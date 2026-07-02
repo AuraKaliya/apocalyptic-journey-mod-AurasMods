@@ -8,37 +8,38 @@ Shader "SunExp/CardFaceEffect"
         _TextureSampleAdd ("Texture Sample Add", Vector) = (0, 0, 0, 0)
         _SunExpEffectMode ("Effect Mode", Float) = 0
         _SunExpOverlayMode ("Overlay Mode", Float) = 0
-        _SunExpFoilMode ("Foil Mode", Float) = 2
+        _SunExpFrameOnlyOverlay ("Frame Only Overlay", Float) = 0
+        _SunExpFoilMode ("Foil Mode", Float) = 1
         _SunExpHoloColorA ("Holo Color A", Color) = (1, 0.94, 0.65, 1)
         _SunExpHoloColorB ("Holo Color B", Color) = (0.65, 0.95, 1, 1)
         _SunExpHoloColorC ("Holo Color C", Color) = (0.82, 0.72, 1, 1)
         _SunExpStardustColorA ("Stardust Core", Color) = (0.86, 0.94, 1, 1)
         _SunExpStardustColorB ("Stardust Warm", Color) = (1, 0.85, 0.44, 1)
-        _SunExpFlowSpeed ("Flow Speed", Float) = 0.42
-        _SunExpFlowScale ("Flow Scale", Float) = 1.25
+        _SunExpFlowSpeed ("Flow Speed", Float) = 0.55
+        _SunExpFlowScale ("Flow Scale", Float) = 1.22
         _SunExpNoiseScale ("Noise Scale", Float) = 4.0
-        _SunExpDistortion ("Distortion", Float) = 0.012
-        _SunExpEffectIntensity ("Effect Intensity", Range(0, 2)) = 0.74
+        _SunExpDistortion ("Distortion", Float) = 0.009
+        _SunExpEffectIntensity ("Effect Intensity", Range(0, 2)) = 1.04
         _SunExpQualityScale ("Quality Scale", Range(0, 1)) = 1
-        _SunExpEdgeGlow ("Edge Glow", Range(0, 1)) = 0.18
-        _SunExpSweepFrequency ("Sweep Frequency", Float) = 3.6
-        _SunExpSweepWidth ("Sweep Width", Range(0.01, 1)) = 0.18
-        _SunExpSweepIntensity ("Sweep Intensity", Range(0, 2)) = 0.62
-        _SunExpPrismScale ("Prism Scale", Float) = 11
-        _SunExpPrismStrength ("Prism Strength", Range(0, 1)) = 0.82
-        _SunExpFoilGrain ("Foil Grain", Range(0, 1)) = 0.12
-        _SunExpMirrorSweep ("Mirror Sweep", Range(0, 2)) = 0.32
-        _SunExpSwirlStrength ("Swirl Strength", Range(0, 1)) = 0.08
-        _SunExpFoilShardScale ("Foil Shard Scale", Float) = 12
-        _SunExpFoilShardWarp ("Foil Shard Warp", Range(0, 1)) = 0.18
-        _SunExpFoilGalaxyDensity ("Foil Galaxy Density", Range(0, 1)) = 0.04
-        _SunExpFoilGlintSpeed ("Foil Glint Speed", Float) = 0.85
-        _SunExpFoilTextureStrength ("Foil Texture Strength", Range(0, 2)) = 0.92
-        _SunExpRainbowStrength ("Rainbow Strength", Range(0, 2)) = 1.24
-        _SunExpRidgeStrength ("Ridge Strength", Range(0, 2)) = 0.76
-        _SunExpGlareStrength ("Glare Strength", Range(0, 2)) = 0.38
-        _SunExpPointerAutoSpeed ("Pointer Auto Speed", Float) = 0.72
-        _SunExpFoilOverlayAlpha ("Foil Overlay Alpha", Range(0, 2)) = 0.54
+        _SunExpEdgeGlow ("Edge Glow", Range(0, 1)) = 0.28
+        _SunExpSweepFrequency ("Sweep Frequency", Float) = 4.4
+        _SunExpSweepWidth ("Sweep Width", Range(0.01, 1)) = 0.13
+        _SunExpSweepIntensity ("Sweep Intensity", Range(0, 2)) = 1.12
+        _SunExpPrismScale ("Prism Scale", Float) = 13.5
+        _SunExpPrismStrength ("Prism Strength", Range(0, 1)) = 1
+        _SunExpFoilGrain ("Foil Grain", Range(0, 1)) = 0.08
+        _SunExpMirrorSweep ("Mirror Sweep", Range(0, 2)) = 0.58
+        _SunExpSwirlStrength ("Swirl Strength", Range(0, 1)) = 0.06
+        _SunExpFoilShardScale ("Foil Shard Scale", Float) = 18
+        _SunExpFoilShardWarp ("Foil Shard Warp", Range(0, 1)) = 0.08
+        _SunExpFoilGalaxyDensity ("Foil Galaxy Density", Range(0, 1)) = 0.015
+        _SunExpFoilGlintSpeed ("Foil Glint Speed", Float) = 1.1
+        _SunExpFoilTextureStrength ("Foil Texture Strength", Range(0, 2)) = 0.6
+        _SunExpRainbowStrength ("Rainbow Strength", Range(0, 2)) = 1.25
+        _SunExpRidgeStrength ("Ridge Strength", Range(0, 2)) = 0.7
+        _SunExpGlareStrength ("Glare Strength", Range(0, 2)) = 0.35
+        _SunExpPointerAutoSpeed ("Pointer Auto Speed", Float) = 0.78
+        _SunExpFoilOverlayAlpha ("Foil Overlay Alpha", Range(0, 2)) = 1
         _SunExpPointerX ("Pointer X", Float) = -1
         _SunExpPointerY ("Pointer Y", Float) = -1
         _SunExpStardustDensity ("Stardust Density", Range(0, 1)) = 0.38
@@ -125,6 +126,7 @@ Shader "SunExp/CardFaceEffect"
             float4 _ClipRect;
             float _SunExpEffectMode;
             float _SunExpOverlayMode;
+            float _SunExpFrameOnlyOverlay;
             float _SunExpFoilMode;
             fixed4 _SunExpHoloColorA;
             fixed4 _SunExpHoloColorB;
@@ -212,6 +214,21 @@ Shader "SunExp/CardFaceEffect"
                 return saturate((mask - neighbor) * 5.5);
             }
 
+            float frameOnlyOverlayMask(float2 uv, float mask)
+            {
+                if (_SunExpFrameOnlyOverlay < 0.5)
+                {
+                    return mask;
+                }
+
+                float2 border = min(uv, 1.0 - uv);
+                float outer = 1.0 - smoothstep(0.055, 0.18, min(border.x, border.y));
+                float titleBand = smoothstep(0.835, 0.895, uv.y) * smoothstep(0.04, 0.12, uv.x) * smoothstep(0.96, 0.88, uv.x);
+                float textBoxBand = smoothstep(0.08, 0.16, uv.y) * smoothstep(0.28, 0.36, 1.0 - uv.y);
+                float frameBand = saturate(outer + titleBand * 0.45 + textBoxBand * 0.35);
+                return mask * frameBand;
+            }
+
             float starCell(float2 uv, float time, float density)
             {
                 float2 grid = uv * 34.0 + float2(time * 0.18, -time * 0.13);
@@ -279,7 +296,7 @@ Shader "SunExp/CardFaceEffect"
             {
                 float2 border = min(uv, 1.0 - uv);
                 float outerRim = 1.0 - smoothstep(0.018, 0.17, min(border.x, border.y));
-                return saturate(edge * 1.45 + outerRim * 0.58 + 0.24);
+                return saturate(edge * 1.65 + outerRim * 0.82 + 0.16);
             }
 
             float prismSheen(float2 uv, float time, float3 noise, float frameWeight)
@@ -291,7 +308,7 @@ Shader "SunExp/CardFaceEffect"
                 float broadB = sin((-warped.x * 1.14 + warped.y * 0.44 + noise.g * 0.18 - time * 0.038) * _SunExpPrismScale * 0.72);
                 float membrane = saturate((broadA * 0.5 + 0.5) * 0.62 + (broadB * 0.5 + 0.5) * 0.38);
                 float slowFlow = sin((uv.x - uv.y * 0.52 + time * 0.1 + noise.r * 0.08) * _SunExpFlowScale * 6.2831853) * 0.5 + 0.5;
-                return saturate((membrane * 0.72 + slowFlow * 0.28) * frameWeight);
+                return saturate((membrane * 0.82 + slowFlow * 0.36) * frameWeight);
             }
 
             float diffractionLine(float2 uv, float time, float3 noise, float frameWeight)
@@ -303,7 +320,7 @@ Shader "SunExp/CardFaceEffect"
                 float fineA = pow(saturate(1.0 - lineA), 5.5);
                 float fineB = pow(saturate(1.0 - lineB), 7.0) * 0.55;
                 float grainGate = smoothstep(0.36, 0.9, noise.r) * _SunExpFoilGrain;
-                return saturate((fineA + fineB) * (0.22 + grainGate) * frameWeight);
+                return saturate((fineA * 1.25 + fineB * 0.85) * (0.34 + grainGate) * frameWeight);
             }
 
             float cornerGlint(float2 uv, float time, float3 noise, float frameWeight)
@@ -312,7 +329,7 @@ Shader "SunExp/CardFaceEffect"
                 float cornerMask = 1.0 - smoothstep(0.055, 0.25, length(corner));
                 float sweepPos = frac(time * 0.16 * _SunExpFoilGlintSpeed + noise.g * 0.04) * 2.2 - 0.6;
                 float diagonal = uv.x + uv.y * 0.78;
-                float glint = pow(saturate(1.0 - abs(diagonal - sweepPos) * 4.2), 6.0) * cornerMask;
+                float glint = pow(saturate(1.0 - abs(diagonal - sweepPos) * 3.2), 5.4) * cornerMask;
                 float sparse = pow(saturate(noise.b * 0.72 + hash21(floor(uv * 18.0)) * 0.28), 12.0) * _SunExpFoilGalaxyDensity;
                 return saturate((glint + sparse * 0.55) * frameWeight);
             }
@@ -365,7 +382,7 @@ Shader "SunExp/CardFaceEffect"
                 float stripe = abs(frac(stripeAxis * 7.2) - 0.5) * 2.0;
                 float lightStripe = pow(saturate(1.0 - stripe), 3.2);
                 float darkStripe = smoothstep(0.18, 0.86, stripe);
-                fixed3 stripeColor = lerp(fixed3(0.05, 0.08, 0.16), fixed3(0.72, 0.86, 0.82), lightStripe);
+                fixed3 stripeColor = lerp(fixed3(0.32, 0.38, 0.78), fixed3(1.08, 1.12, 0.96), lightStripe);
 
                 float radial = 1.0 - smoothstep(0.0, 0.82, distance(uv, pointer));
                 fixed3 pointerColor = holoRamp(uv.x * 0.42 + uv.y * 0.58 + radial * 0.42 + time * 0.025);
@@ -388,11 +405,11 @@ Shader "SunExp/CardFaceEffect"
                 float ridgeAxis = uv.x * 0.72 + uv.y * 1.08 + pointer.x * 0.35 - time * 0.04;
                 float ridgeLine = abs(frac(ridgeAxis * 12.0) - 0.5) * 2.0;
                 float ridge = pow(saturate(1.0 - ridgeLine), 4.6) * _SunExpRidgeStrength;
-                fixed3 ridgeColor = lerp(fixed3(0.04, 0.06, 0.13), fixed3(0.72, 0.92, 0.92), ridge);
+                fixed3 ridgeColor = lerp(fixed3(0.22, 0.28, 0.62), fixed3(0.96, 1.08, 1.04), ridge);
 
                 fixed3 textureLayer = lightenBlend(pillars * (0.35 + pillarBand * 0.75), ridgeColor);
                 textureLayer = lerp(textureLayer, textureLayer * (0.65 + foilTex * 0.95), saturate(_SunExpFoilTextureStrength));
-                textureLayer += holoRamp(uv.x * 1.1 - uv.y * 0.28 + foilGrain + time * 0.02) * foilGrain * _SunExpFoilTextureStrength * 0.38;
+                textureLayer += holoRamp(uv.x * 1.1 - uv.y * 0.28 + foilGrain + time * 0.02) * foilGrain * _SunExpFoilTextureStrength * 0.62;
                 return saturate(textureLayer);
             }
 
@@ -411,13 +428,13 @@ Shader "SunExp/CardFaceEffect"
                 fixed3 textureShine = pokemonTextureShine(uv, time, noise, pointer);
                 float glare = pokemonGlare(uv, pointer, fromCenter);
 
-                fixed3 shineStack = colorDodgeBlend(baseColor, mainShine, 0.58 * _SunExpPrismStrength);
-                shineStack = lightenBlend(shineStack, textureShine * (0.38 + fromCenter * 0.28));
+                fixed3 shineStack = colorDodgeBlend(baseColor, mainShine, 0.76 * _SunExpPrismStrength);
+                shineStack = lightenBlend(shineStack, textureShine * (0.58 + fromCenter * 0.36));
                 shineStack = hardLightBlend(shineStack, fixed3(glare, glare, glare));
 
-                float effect = saturate((foilLuma(mainShine) * 0.38 + foilLuma(textureShine) * 0.32 + glare * 0.38 + edge * 0.18) * intensity * cardWeight);
+                float effect = saturate((foilLuma(mainShine) * 0.56 + foilLuma(textureShine) * 0.48 + glare * 0.42 + edge * 0.22) * intensity * cardWeight);
                 fixed3 color = lerp(baseColor, shineStack, effect);
-                color += (mainShine * 0.12 + textureShine * 0.1 + fixed3(glare, glare, glare) * 0.1) * intensity * cardWeight;
+                color += (mainShine * 0.24 + textureShine * 0.22 + fixed3(glare, glare, glare) * 0.14) * intensity * cardWeight;
                 return saturate(color);
             }
 
@@ -436,10 +453,10 @@ Shader "SunExp/CardFaceEffect"
                 float mirror = pow(saturate(1.0 - abs(effectUv.x + effectUv.y * 0.36 - frac(time * 0.12) * 1.35 + 0.18) * 2.1), 4.0) * _SunExpMirrorSweep * frameWeight;
 
                 fixed3 holo = holoRamp(effectUv.x * 0.72 + effectUv.y * 0.58 + sheen * 0.2 + lines * 0.09 + noise.b * 0.12 + time * 0.026);
-                float foil = saturate(sheen * 0.54 + lines * 0.36 + sweep * 0.48 + mirror * 0.42 + glint * 0.92 + edge * 0.34);
-                fixed3 foilColor = lerp(baseColor, saturate(baseColor * 0.9 + holo * 0.95), _SunExpPrismStrength);
+                float foil = saturate(sheen * 0.62 + lines * 0.58 + sweep * 0.74 + mirror * 0.6 + glint * 1.08 + edge * 0.42);
+                fixed3 foilColor = lerp(baseColor, saturate(baseColor * 0.86 + holo * 1.1), _SunExpPrismStrength);
                 fixed3 color = lerp(baseColor, foilColor, foil * intensity);
-                color += holo * (glint * 0.46 + lines * 0.14 + sweep * 0.18 + edge * 0.18) * intensity;
+                color += holo * (glint * 0.58 + lines * 0.22 + sweep * 0.3 + mirror * 0.16 + edge * 0.22) * intensity;
                 fixed3 result = color;
                 if (_SunExpFoilMode > 1.5)
                 {
@@ -479,10 +496,10 @@ Shader "SunExp/CardFaceEffect"
                 float mirror = pow(saturate(1.0 - abs(effectUv.x + effectUv.y * 0.36 - frac(time * 0.12) * 1.35 + 0.18) * 2.1), 4.0) * _SunExpMirrorSweep * frameWeight;
                 fixed3 holo = holoRamp(effectUv.x * 0.72 + effectUv.y * 0.58 + sheen * 0.2 + lines * 0.09 + noise.b * 0.12 + time * 0.026);
 
-                float sparkle = saturate(sheen * 0.48 + lines * 0.38 + sweep * 0.52 + mirror * 0.42 + glint * 1.0 + edge * 0.44);
-                float alpha = saturate((sparkle * 0.94 + glint * 0.24 + edge * 0.18) * intensity);
-                fixed3 color = holo * saturate(0.48 + sparkle * 0.82);
-                color += _SunExpHoloColorA.rgb * (glint * 0.18 + edge * 0.16) * intensity;
+                float sparkle = saturate(sheen * 0.7 + lines * 0.62 + sweep * 0.9 + mirror * 0.72 + glint * 1.1 + edge * 0.5);
+                float alpha = saturate((sparkle * 1.05 + glint * 0.34 + edge * 0.22) * intensity);
+                fixed3 color = holo * saturate(0.72 + sparkle * 1.05);
+                color += _SunExpHoloColorA.rgb * (glint * 0.26 + edge * 0.2) * intensity;
                 fixed4 result = fixed4(color, alpha * mask);
                 if (_SunExpFoilMode > 1.5)
                 {
@@ -491,12 +508,12 @@ Shader "SunExp/CardFaceEffect"
                     fixed3 mainShine = pokemonMainShine(uv, time, noise, pointer, fromCenter);
                     fixed3 textureShine = pokemonTextureShine(uv, time, noise, pointer);
                     float glare = pokemonGlare(uv, pointer, fromCenter);
-                    fixed3 shineStack = colorDodgeBlend(mainShine * 0.38, textureShine, 0.52);
-                    shineStack = lightenBlend(shineStack, textureShine * 0.46);
+                    fixed3 shineStack = colorDodgeBlend(mainShine * 0.68, textureShine, 0.76);
+                    shineStack = lightenBlend(shineStack, textureShine * 0.78);
                     shineStack = hardLightBlend(shineStack, fixed3(glare, glare, glare));
-                    float pokemonSparkle = saturate(foilLuma(mainShine) * 0.34 + foilLuma(textureShine) * 0.36 + glare * 0.38 + edge * 0.16);
-                    float pokemonAlpha = saturate((pokemonSparkle * 0.58 + fromCenter * 0.08 + edge * 0.14) * intensity * _SunExpFoilOverlayAlpha);
-                    result = fixed4(saturate(shineStack * (0.42 + pokemonSparkle * 0.46)), pokemonAlpha * mask);
+                    float pokemonSparkle = saturate(foilLuma(mainShine) * 0.54 + foilLuma(textureShine) * 0.52 + glare * 0.42 + edge * 0.28);
+                    float pokemonAlpha = saturate((pokemonSparkle * 0.98 + fromCenter * 0.12 + edge * 0.28) * intensity * _SunExpFoilOverlayAlpha);
+                    result = fixed4(saturate(shineStack * (0.86 + pokemonSparkle * 0.82) + mainShine * 0.22), pokemonAlpha * mask);
                 }
 
                 return result;
@@ -518,11 +535,14 @@ Shader "SunExp/CardFaceEffect"
             {
                 fixed4 face = (tex2D(_MainTex, i.uv) + _TextureSampleAdd) * i.color;
                 float mask = saturate(face.a);
+                float overlayMask = frameOnlyOverlayMask(i.uv, mask);
                 float time = _Time.y * _SunExpFlowSpeed;
                 float2 noiseUv = i.uv * _SunExpNoiseScale + float2(time * 0.19, -time * 0.13);
                 float3 noise = tex2D(_NoiseTex, noiseUv).rgb;
                 float edge = innerEdge(i.uv, mask) * _SunExpEdgeGlow;
                 float intensity = _SunExpEffectIntensity * _SunExpQualityScale * mask;
+                float overlayEdge = max(edge, innerEdge(i.uv, overlayMask) * _SunExpEdgeGlow);
+                float overlayIntensity = _SunExpEffectIntensity * _SunExpQualityScale * overlayMask;
 
                 fixed3 foilColor = applyFoil(face.rgb, i.uv, mask, time, noise, edge, intensity);
                 fixed3 starColor = applyStardust(face.rgb, i.uv, mask, time, noise, edge, intensity);
@@ -532,11 +552,11 @@ Shader "SunExp/CardFaceEffect"
                 {
                     if (_SunExpEffectMode > 0.5)
                     {
-                        result = buildStardustOverlay(i.uv, mask, time, noise, edge, intensity);
+                        result = buildStardustOverlay(i.uv, overlayMask, time, noise, overlayEdge, overlayIntensity);
                     }
                     else
                     {
-                        result = buildFoilOverlay(i.uv, mask, time, noise, edge, intensity);
+                        result = buildFoilOverlay(i.uv, overlayMask, time, noise, overlayEdge, overlayIntensity);
                     }
 
                     result.rgb *= i.color.rgb;
