@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <Compile Include="..\AuraDecisionShared\*.cs" Link="Decision\%(Filename)%(Extension)" />
+    <Compile Include="..\AuraCombatSimulationShared\*.cs" Link="Simulation\%(Filename)%(Extension)" />
     <Compile Include="..\AuraCombatAiShared\*.cs" Link="Combat\%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>
