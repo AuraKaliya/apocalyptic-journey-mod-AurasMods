@@ -1,4 +1,5 @@
 using UnityEngine;
+using AuraTools.DetailUi;
 
 namespace AuraToolsExp.Dll.Features.Settings;
 
@@ -20,15 +21,15 @@ internal static class ToolboxVisualSpec
     internal const float CategorySize = 16f;
     internal const float CountSize = 14f;
 
-    internal static readonly Color Workspace = new(0.031f, 0.016f, 0.227f, 1f);
-    internal static readonly Color Row = new(0.063f, 0.078f, 0.227f, 1f);
-    internal static readonly Color RowHighlighted = new(0.098f, 0.118f, 0.302f, 1f);
-    internal static readonly Color Control = new(0.106f, 0.122f, 0.275f, 1f);
-    internal static readonly Color Text = new(0.933f, 0.902f, 0.741f, 1f);
-    internal static readonly Color MutedText = new(0.710f, 0.682f, 0.565f, 1f);
-    internal static readonly Color Accent = new(0.761f, 0.643f, 0.384f, 1f);
-    internal static readonly Color Success = new(0.396f, 0.827f, 0.639f, 1f);
-    internal static readonly Color Warning = new(0.906f, 0.686f, 0.337f, 1f);
-    internal static readonly Color Error = new(0.875f, 0.435f, 0.435f, 1f);
-    internal static readonly Color Disabled = new(0.447f, 0.435f, 0.400f, 1f);
+    internal static readonly Color Workspace = ToolboxDesignTokens.Canvas;
+    internal static readonly Color Row = ToolboxDesignTokens.Surface;
+    internal static readonly Color RowHighlighted = ToolboxDesignTokens.SurfaceRaised;
+    internal static readonly Color Control = ToolboxDesignTokens.Control;
+    internal static readonly Color Text = ToolboxDesignTokens.Text;
+    internal static readonly Color MutedText = ToolboxDesignTokens.Muted;
+    internal static readonly Color Accent = ToolboxDesignTokens.Accent;
+    internal static readonly Color Success = ToolboxDesignTokens.Success;
+    internal static readonly Color Warning = ToolboxDesignTokens.Warning;
+    internal static readonly Color Error = ToolboxDesignTokens.Danger;
+    internal static readonly Color Disabled = ToolboxDesignTokens.Disabled;
 }

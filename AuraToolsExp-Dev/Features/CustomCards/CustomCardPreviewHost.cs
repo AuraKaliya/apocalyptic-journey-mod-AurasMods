@@ -12,6 +12,13 @@ namespace AuraToolsExp.Dll.Features.CustomCards;
 
 internal static class CustomCardPreviewHost
 {
+    internal interface IDefinitionPreview : IDisposable
+    {
+        Transform Root { get; }
+        void BindFields(IReadOnlyDictionary<string,string> fields);
+        void Fit(Vector2 size);
+    }
+    internal static IDefinitionPreview CreateDefinition(RectTransform parent) => (IDefinitionPreview)Create(parent,null);
     internal static ICustomCardPreviewContent Create(RectTransform parent,Action? clicked)
     {
         var prefab=AuraToolsResourceCache.Load<GameObject>("UI/DictionaryUI",false);
@@ -24,7 +31,7 @@ internal static class CustomCardPreviewHost
         catch{view.gameObject.SetActive(false);Object.Destroy(view.gameObject);throw;}
     }
 
-    private sealed class NativeContent : ICustomCardPreviewContent
+    private sealed class NativeContent : ICustomCardPreviewContent, IDefinitionPreview
     {
         private readonly DictionaryShowItem view;
         private readonly Vector2 bounds;
@@ -34,6 +41,7 @@ internal static class CustomCardPreviewHost
         private Sprite? sprite;
         private string artKey="";
         private bool disposed;
+        public Transform Root => view.transform;
         internal NativeContent(DictionaryShowItem item,Action? clicked)
         {
             view=item;view.gameObject.name="DictionaryCard";view.ItemType="Card";view.dictionaryUI=null;
@@ -84,6 +92,18 @@ internal static class CustomCardPreviewHost
                 else throw new InvalidOperationException("图鉴卡面组件不可用。");
                 var keyword=view.GetComponent<KeywordDisplay>();if(keyword!=null)keyword.icon=sprite;
             }
+        }
+        public void BindFields(IReadOnlyDictionary<string,string> fields)
+        {
+            if(disposed)return;
+            ResetSnapshot();ReleaseArtwork();artKey="";
+            var data=new Dictionary<string,string>(StringComparer.Ordinal);
+            foreach(var pair in fields)data[pair.Key]=pair.Value;
+            data.TryGetValue("Tag",out var tag);
+            snapshot=new DataConfig(data,new Dictionary<string,string>{{"Tag",tag??""}},false,DataType.Card);
+            // Display source metadata without executing a source card's script.
+            snapshot.scriptExecutor.ScriptDict["InitScript"]=(Action)(()=>{});
+            view.Init(snapshot);view.gameObject.SetActive(true);
         }
         public void Fit(Vector2 size)
         {

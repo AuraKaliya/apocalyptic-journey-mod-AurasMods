@@ -54,7 +54,7 @@ internal static class MatchReplayMediaSection
                 var directory = Path.GetDirectoryName(MatchReplayMediaStore.ResolvePath(current.FilePath));
                 if (!string.IsNullOrWhiteSpace(directory)) FileResourceUtil.OpenDirectory(directory);
             }, 72f);
-            AuraToolsUi.AddButton(row, "删除", () =>
+            AuraToolsUi.AddDestructiveButton(row, "删除", () =>
             {
                 MatchReplayMediaStore.Delete(current.MediaId);
                 notify("媒体文件已删除。");
@@ -67,7 +67,7 @@ internal static class MatchReplayMediaSection
         var row = AuraToolsUi.CreateLayout(name, parent);
         AuraToolsUi.SetFixedHeight(row, height);
         if (withBackground) AuraToolsUi.AddImage(row, AuraToolsUi.Row);
-        var layout = row.AddComponent<HorizontalLayoutGroup>();
+        var layout = row.AddComponent<AuraTools.DetailUi.ToolboxFlowLayout>();
         layout.padding = withBackground ? new RectOffset(10, 10, 6, 6) : new RectOffset();
         layout.spacing = 8f;
         layout.childControlWidth = true;

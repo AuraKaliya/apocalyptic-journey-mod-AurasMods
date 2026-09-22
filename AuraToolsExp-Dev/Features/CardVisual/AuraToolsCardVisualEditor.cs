@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using AuraTools.DetailUi;
 using AuraToolsExp.Dll.Config;
 using AuraToolsExp.Dll.Features.Settings;
 using AuraUi.Shared;
@@ -12,394 +13,182 @@ namespace AuraToolsExp.Dll.Features.CardVisual;
 
 public static class AuraToolsCardVisualEditor
 {
-    private static int themeIndex;
-    private static int skinIndex;
-    private static int themeModeIndex;
-    private static int effectIndex;
-    private static int effectModeIndex;
-    private static string themeQuery = "";
-    private static string themeTarget = "";
-    private static string effectQuery = "";
-    private static string effectTarget = "";
-    private static Transform? currentContent;
-    private static readonly Dictionary<string, Dictionary<string, float>> EffectDrafts =
-        new(StringComparer.OrdinalIgnoreCase);
+    private static int themeIndex, skinIndex, effectIndex, modeIndex, task;
+    private static string query = "", target = "";
+    private static Transform? currentContent, windowRoot;
+    private static AuraToolsCardVisualPreview? preview;
+    private static Text? previewCaption;
+    private static Text? targetSummary, actionSummary;
+    private static Action? refreshActions;
+    private static readonly Dictionary<string,Dictionary<string,float>> EffectDrafts = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string,bool> ThemeEnabledDrafts = new(StringComparer.OrdinalIgnoreCase);
 
     public static void Show(Transform parent)
     {
-        var window = AuraToolsUi.CreateOverlay(
-            "AuraTools.CardVisual",
-            parent,
-            "卡牌视觉",
-            Save);
-        currentContent = AuraToolsUi.CreateScroll(
-            window.transform,
-            "CardVisualSettings");
+        var window = AuraToolsUi.CreateOverlay("AuraTools.CardVisual",parent,"卡牌视觉",Save);
+        windowRoot = window.transform;
+        var root = AuraToolsUi.CreateLayout("CardVisualPage",windowRoot);
+        AuraToolsUi.EnsureLayoutElement(root).flexibleHeight = 1;
+        var stack = root.AddComponent<VerticalLayoutGroup>();
+        stack.spacing = 16; stack.childControlWidth = stack.childControlHeight = true;
+        stack.childForceExpandWidth = true; stack.childForceExpandHeight = false;
+        currentContent = root.transform;
+        ToolboxDetailUi.Constrain(currentContent,1144);
         RefreshContent();
     }
 
     private static void RefreshContent()
     {
-        if (currentContent == null)
-        {
-            return;
-        }
+        if(currentContent == null || windowRoot == null)return;
         var state = AuraUiViewState.CaptureForContent(currentContent);
         AuraToolsUi.ClearChildren(currentContent);
-        AddThemeEditor(currentContent);
-        AddEffectEditor(currentContent);
-        AddCurrentMappings(currentContent);
-        AuraUiViewState.RestoreAfterLayout(
-            currentContent,
-            state,
-            "AuraTools.CardVisual.Rows");
+        preview = null; previewCaption = null;
+        targetSummary = actionSummary = null; refreshActions = null;
+        var tabs = ToolboxDetailUi.Actions(currentContent,"CardVisualTasks");
+        foreach(var item in new[]{(0,"卡框外观"),(1,"卡牌特效"),(2,"当前映射")})
+        {
+            int index = item.Item1;
+            var button = AuraToolsUi.AddButton(tabs,item.Item2,()=>{task=index;RefreshContent();},112,40);
+            ToolboxDetailUi.Selected(button,task==index);
+        }
+        var open = AuraToolsUi.AddButton(tabs,"卡牌预览",OpenPreview,112,40);
+        var workspace = AuraToolsUi.CreateLayout("CardVisualWorkspace",currentContent);
+        var split = workspace.AddComponent<ToolboxWorkspaceLayout>();
+        var content = AuraToolsUi.CreateScroll(workspace.transform,"CardVisualSettings");
+        AuraToolsUi.AddSectionImage(content.GetComponentInParent<ScrollRect>().gameObject);
+        var dock = ToolboxDetailUi.Section(workspace.transform,"当前目标");
+        var host = AuraToolsUi.CreateLayout("CardVisualNativePreview",dock);
+        AuraToolsUi.EnsureLayoutElement(host).flexibleHeight=1;
+        preview = host.AddComponent<AuraToolsCardVisualPreview>();
+        previewCaption = ToolboxDetailUi.Paragraph(dock,"");
+        var responsive = workspace.AddComponent<CardVisualDockLayout>();
+        responsive.Owner=currentContent; responsive.Dock=dock.gameObject; responsive.Open=open; responsive.Refresh=RefreshPreview;
+        if(task==2)
+        {
+            AddCurrentMappings(ToolboxDetailUi.Section(content,"已应用的外观"));
+        }
+        else
+        {
+            var sheet = ToolboxDetailUi.FormSheet(content,"CardVisual",800,surface:false);
+            var targets = ToolboxDetailUi.FormGroup(sheet,"选择目标");
+            var selection = ToolboxDetailUi.Field(targets,"应用范围",valueWidth:520,labelWidth:120);
+            AuraToolsUi.AddSelectButton(selection,ModeLabels,modeIndex,index=>{modeIndex=index;query="";target="";RefreshContent();},240,40);
+            ToolboxSearchPickerV3.Create(selection,AuraToolsCardVisualTargetCatalog.Options(ModeValue(modeIndex)),query,target,
+                text=>query=text,choice=>{target=choice;RefreshSelection();},520);
+            targetSummary=ToolboxDetailUi.Paragraph(selection,AuraToolsCardVisualTargetCatalog.SelectionSummary(ModeValue(modeIndex),target));
+            targetSummary.fontSize=14;
+            if(task==0)AddThemeEditor(ToolboxDetailUi.FormGroup(sheet,"卡框外观"));
+            else AddEffectEditor(ToolboxDetailUi.FormGroup(sheet,"特效与参数"));
+        }
+        var actions = ToolboxDetailUi.Actions(currentContent,"CardVisualActions");
+        actionSummary = AuraToolsUi.AddText(actions,AuraToolsCardVisualTargetCatalog.SelectionSummary(ModeValue(modeIndex),target),14,TextAnchor.MiddleLeft,AuraToolsUi.MutedText,40,1);
+        bool available = AuraToolsCardVisualRuntime.SelectCards(ModeValue(modeIndex),target).Count>0;
+        if(task==0)
+        {
+            var themes=AuraToolsCardVisualRegistry.Themes;
+            var theme=themes.Count>0?themes[ClampIndex(themeIndex,themes.Count)]:null;
+            var restore=AuraToolsUi.AddButton(actions,"恢复主题预设",()=>
+            {
+                if(theme==null)return;
+                AuraToolsCardVisualRuntime.ResetThemePreset(theme.ThemeId);
+                ThemeEnabledDrafts.Remove(theme.ThemeId);RefreshContent();
+            },136,40);
+            restore.interactable=theme!=null;
+            var apply=ToolboxDetailUi.Primary(AuraToolsUi.AddButton(actions,"应用卡框",()=>
+            {
+                if(theme==null||theme.Skins.Count==0)return;
+                EnsureThemeProfile(theme.ThemeId).Enabled=ThemeEnabled(theme.ThemeId);
+                AuraToolsCardVisualRuntime.ApplyThemeSelection(theme.ThemeId,theme.Skins[ClampIndex(skinIndex,theme.Skins.Count)].SkinId,ModeValue(modeIndex),target);
+                RefreshContent();
+            },112,40));
+            apply.interactable=available&&theme!=null&&theme.Skins.Count>0;
+            refreshActions=()=>apply.interactable=AuraToolsCardVisualRuntime.SelectCards(ModeValue(modeIndex),target).Count>0&&theme!=null&&theme.Skins.Count>0;
+        }
+        else if(task==1)
+        {
+            var effects=AuraToolsCardVisualRegistry.Effects;
+            var effect=effects.Count>0?effects[ClampIndex(effectIndex,effects.Count)]:null;
+            var disable=AuraToolsUi.AddButton(actions,"停用效果",()=>{AuraToolsCardVisualRuntime.ApplyDynamicEffectSelection(AuraToolsCardVisualRuntime.SelectCards(ModeValue(modeIndex),target),"");RefreshContent();},104,40);
+            var restore=AuraToolsUi.AddButton(actions,"恢复默认",()=>{AuraToolsCardVisualRuntime.RestoreDynamicEffectDefaults(AuraToolsCardVisualRuntime.SelectCards(ModeValue(modeIndex),target));RefreshContent();},104,40);
+            var apply=ToolboxDetailUi.Primary(AuraToolsUi.AddButton(actions,"应用效果",()=>
+            {
+                if(effect==null)return;
+                AuraToolsCardVisualRuntime.ApplyDynamicEffectSelection(AuraToolsCardVisualRuntime.SelectCards(ModeValue(modeIndex),target),effect.EffectId,Draft(effect));RefreshContent();
+            },112,40));
+            disable.interactable=restore.interactable=available;apply.interactable=available&&effect!=null;
+            refreshActions=()=>{bool matches=AuraToolsCardVisualRuntime.SelectCards(ModeValue(modeIndex),target).Count>0;disable.interactable=restore.interactable=matches;apply.interactable=matches&&effect!=null;};
+        }
+        else actions.gameObject.SetActive(false);
+        RefreshSelection();
+        AuraUiViewState.RestoreAfterLayout(currentContent,state,"AuraTools.CardVisual.Rows");
     }
 
+    private static bool ThemeEnabled(string id)
+    {
+        if(!ThemeEnabledDrafts.TryGetValue(id,out var enabled))
+            ThemeEnabledDrafts[id]=enabled=!AuraToolsConfigService.CardVisual.Themes.TryGetValue(id,out var profile)||profile.Enabled;
+        return enabled;
+    }
     private static void AddThemeEditor(Transform parent)
     {
-        AddSection(parent, "卡框主题");
-        var themes = AuraToolsCardVisualRegistry.Themes.ToArray();
-        if (themes.Length == 0)
-        {
-            AddEmptyState(parent, "当前没有可用的卡框主题资源。");
-            return;
-        }
-
-        themeIndex = ClampIndex(themeIndex, themes.Length);
-        var currentTheme = themes[themeIndex];
-        var skins = currentTheme.Skins.ToArray();
-        skinIndex = ClampIndex(skinIndex, skins.Length);
-        var profile = EnsureThemeProfile(currentTheme.ThemeId);
-
-        var resourceRow = Row(parent, "ThemeResource");
-        AddFieldLabel(resourceRow.transform, "主题");
-        AuraToolsUi.AddSelectButton(
-            resourceRow.transform,
-            themes.Select(value => value.DisplayName).ToArray(),
-            themeIndex,
-            value =>
-            {
-                themeIndex = value;
-                skinIndex = 0;
-                RefreshContent();
-            },
-            190f,
-            AuraToolsUi.StandardButtonHeight);
-        AuraToolsUi.AddSelectButton(
-            resourceRow.transform,
-            skins.Select(value => value.DisplayName).ToArray(),
-            skinIndex,
-            value => skinIndex = value,
-            170f,
-            AuraToolsUi.StandardButtonHeight);
-        AuraToolsUi.AddToggle(resourceRow.transform, profile.Enabled, value =>
-        {
-            profile.Enabled = value;
-            Save();
-        });
-        AuraToolsUi.AddText(
-            resourceRow.transform,
-            "启用",
-            AuraToolsUi.HintFontSize,
-            TextAnchor.MiddleLeft,
-            AuraToolsUi.Text,
-            AuraToolsUi.TextMinHeight,
-            0f,
-            52f);
-        var mode = ModeValue(themeModeIndex);
-        var options = AuraToolsCardVisualTargetCatalog.Options(mode);
-        Text? previewText = null;
-        Button? applyButton = null;
-        var targetRow = Row(parent, "ThemeTarget");
-        AddFieldLabel(targetRow.transform, "应用范围");
-        AuraToolsUi.AddSelectButton(
-            targetRow.transform,
-            ModeLabels,
-            themeModeIndex,
-            value =>
-            {
-                themeModeIndex = value;
-                themeQuery = "";
-                themeTarget = "";
-                RefreshContent();
-            },
-            126f,
-            AuraToolsUi.StandardButtonHeight);
-        ToolboxSearchPickerV3.Create(
-            targetRow.transform,
-            options,
-            themeQuery,
-            themeTarget,
-            value => themeQuery = value,
-            value =>
-            {
-                themeTarget = value;
-                if (previewText != null)
-                {
-                    previewText.text = AuraToolsCardVisualTargetCatalog
-                        .SelectionSummary(mode, themeTarget);
-                    previewText.color = HasMatches(mode, themeTarget)
-                        ? AuraToolsUi.SuccessText
-                        : AuraToolsUi.MutedText;
-                }
-                if (applyButton != null)
-                {
-                    applyButton.interactable = HasMatches(mode, themeTarget);
-                }
-            });
-
-        var actionRow = Row(parent, "ThemeAction");
-        previewText = AuraToolsUi.AddText(
-            actionRow.transform,
-            AuraToolsCardVisualTargetCatalog.SelectionSummary(mode, themeTarget),
-            AuraToolsUi.HintFontSize,
-            TextAnchor.MiddleLeft,
-            string.IsNullOrWhiteSpace(themeTarget)
-                ? AuraToolsUi.MutedText
-                : AuraToolsUi.SuccessText,
-            AuraToolsUi.TextMinHeight,
-            1f);
-        AuraToolsUi.AddButton(
-            actionRow.transform,
-            "恢复主题预设",
-            () =>
-            {
-                AuraToolsCardVisualRuntime.ResetThemePreset(
-                    themes[ClampIndex(themeIndex, themes.Length)].ThemeId);
-                RefreshContent();
-            },
-            124f,
-            AuraToolsUi.StandardButtonHeight);
-        applyButton = AuraToolsUi.AddButton(
-            actionRow.transform,
-            "应用卡框",
-            () =>
-            {
-                var theme = themes[ClampIndex(themeIndex, themes.Length)];
-                var availableSkins = theme.Skins.ToArray();
-                if (availableSkins.Length == 0)
-                {
-                    return;
-                }
-                AuraToolsCardVisualRuntime.ApplyThemeSelection(
-                    theme.ThemeId,
-                    availableSkins[ClampIndex(skinIndex, availableSkins.Length)].SkinId,
-                    mode,
-                    themeTarget);
-                RefreshContent();
-            },
-            104f,
-            AuraToolsUi.StandardButtonHeight);
-        applyButton.interactable = HasMatches(mode, themeTarget);
+        var themes=AuraToolsCardVisualRegistry.Themes;
+        if(themes.Count==0){AddEmptyState(parent,"当前没有可用的卡框主题资源。");return;}
+        themeIndex=ClampIndex(themeIndex,themes.Count);var theme=themes[themeIndex];
+        var field=ToolboxDetailUi.Field(parent,"主题",valueWidth:360,labelWidth:120);
+        AuraToolsUi.AddSelectButton(field,themes.Select(t=>t.DisplayName).ToArray(),themeIndex,index=>{themeIndex=index;skinIndex=0;RefreshContent();},320,40);
+        skinIndex=ClampIndex(skinIndex,theme.Skins.Count);
+        if(theme.Skins.Count>0)
+            AuraToolsUi.AddSelectButton(ToolboxDetailUi.Field(parent,"外观",valueWidth:360,labelWidth:120),theme.Skins.Select(t=>t.DisplayName).ToArray(),skinIndex,index=>{skinIndex=index;RefreshPreview();},240,40);
+        var enabled=ToolboxDetailUi.Field(parent,"使用状态",valueWidth:360,labelWidth:120);
+        var row=ToolboxDetailUi.Actions(enabled,"FrameEnabled");
+        AuraToolsUi.AddToggle(row,ThemeEnabled(theme.ThemeId),value=>{ThemeEnabledDrafts[theme.ThemeId]=value;RefreshPreview();});
+        AuraToolsUi.AddText(row,"启用卡框",16,TextAnchor.MiddleLeft,AuraToolsUi.Text,40);
     }
 
     private static void AddEffectEditor(Transform parent)
     {
-        AddSection(parent, "动态效果");
-        var effects = AuraToolsCardVisualRegistry.Effects.ToArray();
-        if (effects.Length == 0)
+        var effects=AuraToolsCardVisualRegistry.Effects;
+        if(effects.Count==0){AddEmptyState(parent,"当前没有可用的动态效果资源。");return;}
+        effectIndex=ClampIndex(effectIndex,effects.Count);var effect=effects[effectIndex];
+        AuraToolsUi.AddSelectButton(ToolboxDetailUi.Field(parent,"效果",valueWidth:360,labelWidth:120),effects.Select(e=>e.DisplayName).ToArray(),effectIndex,index=>{effectIndex=index;RefreshContent();},320,40);
+        var draft=Draft(effect);
+        foreach(var parameter in effect.ExposedParameters.OrderBy(p=>p.Value.Order).ThenBy(p=>p.Value.DisplayName,StringComparer.Ordinal))
         {
-            AddEmptyState(parent, "当前没有可用的动态效果资源。");
-            return;
+            var range=parameter.Value;
+            var help=string.IsNullOrWhiteSpace(range.Unit)?"范围 "+FormatParameter(range.Min,range)+" – "+FormatParameter(range.Max,range):range.Unit;
+            var field=ToolboxDetailUi.Field(parent,parameter.Value.DisplayName,help,360,120);
+            ToolboxDetailUi.Range(field,draft[parameter.Key],range.Min,range.Max,range.Step,range.Decimals,value=>
+            {draft[parameter.Key]=NormalizeParameter(value,range);RefreshPreview();});
         }
-
-        effectIndex = ClampIndex(effectIndex, effects.Length);
-        var selected = effects[effectIndex];
-        var resourceRow = Row(parent, "EffectResource");
-        AddFieldLabel(resourceRow.transform, "效果");
-        AuraToolsUi.AddSelectButton(
-            resourceRow.transform,
-            effects.Select(value => value.DisplayName).ToArray(),
-            effectIndex,
-            value =>
-            {
-                effectIndex = value;
-                RefreshContent();
-            },
-            210f,
-            AuraToolsUi.StandardButtonHeight);
-        AuraToolsUi.AddText(
-            resourceRow.transform,
-            "先选择范围，再应用、停用或恢复随工具提供的默认效果",
-            AuraToolsUi.HintFontSize,
-            TextAnchor.MiddleLeft,
-            AuraToolsUi.MutedText,
-            AuraToolsUi.TextMinHeight,
-            1f);
-
-        var mode = ModeValue(effectModeIndex);
-        var options = AuraToolsCardVisualTargetCatalog.Options(mode);
-        Text? previewText = null;
-        Button? applyButton = null;
-        Button? restoreButton = null;
-        Button? defaultButton = null;
-        var targetRow = Row(parent, "EffectTarget");
-        AddFieldLabel(targetRow.transform, "应用范围");
-        AuraToolsUi.AddSelectButton(
-            targetRow.transform,
-            ModeLabels,
-            effectModeIndex,
-            value =>
-            {
-                effectModeIndex = value;
-                effectQuery = "";
-                effectTarget = "";
-                RefreshContent();
-            },
-            126f,
-            AuraToolsUi.StandardButtonHeight);
-        ToolboxSearchPickerV3.Create(
-            targetRow.transform,
-            options,
-            effectQuery,
-            effectTarget,
-            value => effectQuery = value,
-            value =>
-            {
-                effectTarget = value;
-                var hasMatches = HasMatches(mode, effectTarget);
-                if (previewText != null)
-                {
-                    previewText.text = AuraToolsCardVisualTargetCatalog
-                        .SelectionSummary(mode, effectTarget);
-                    previewText.color = hasMatches
-                        ? AuraToolsUi.SuccessText
-                        : AuraToolsUi.MutedText;
-                }
-                if (applyButton != null)
-                {
-                    applyButton.interactable = hasMatches;
-                }
-                if (restoreButton != null)
-                {
-                    restoreButton.interactable = hasMatches;
-                }
-                if (defaultButton != null)
-                {
-                    defaultButton.interactable = hasMatches;
-                }
-            });
-
-        var actionRow = Row(parent, "EffectAction");
-        previewText = AuraToolsUi.AddText(
-            actionRow.transform,
-            AuraToolsCardVisualTargetCatalog.SelectionSummary(mode, effectTarget),
-            AuraToolsUi.HintFontSize,
-            TextAnchor.MiddleLeft,
-            string.IsNullOrWhiteSpace(effectTarget)
-                ? AuraToolsUi.MutedText
-                : AuraToolsUi.SuccessText,
-            AuraToolsUi.TextMinHeight,
-            1f);
-        applyButton = AuraToolsUi.AddButton(
-            actionRow.transform,
-            "应用效果",
-            () =>
-            {
-                var effect = effects[ClampIndex(effectIndex, effects.Length)];
-                var draft = Draft(effect);
-                AuraToolsCardVisualRuntime.ApplyDynamicEffectSelection(
-                    AuraToolsCardVisualRuntime.SelectCards(mode, effectTarget),
-                    effect.EffectId,
-                    draft);
-                RefreshContent();
-            },
-            88f,
-            AuraToolsUi.StandardButtonHeight);
-        restoreButton = AuraToolsUi.AddButton(
-            actionRow.transform,
-            "停用效果",
-            () =>
-            {
-                AuraToolsCardVisualRuntime.ApplyDynamicEffectSelection(
-                    AuraToolsCardVisualRuntime.SelectCards(mode, effectTarget),
-                    "");
-                RefreshContent();
-            },
-            88f,
-            AuraToolsUi.StandardButtonHeight);
-        defaultButton = AuraToolsUi.AddButton(
-            actionRow.transform,
-            "恢复默认",
-            () =>
-            {
-                AuraToolsCardVisualRuntime.RestoreDynamicEffectDefaults(
-                    AuraToolsCardVisualRuntime.SelectCards(mode, effectTarget));
-                RefreshContent();
-            },
-            88f,
-            AuraToolsUi.StandardButtonHeight);
-        applyButton.interactable = HasMatches(mode, effectTarget);
-        restoreButton.interactable = applyButton.interactable;
-        defaultButton.interactable = applyButton.interactable;
-
-        AddEffectParameters(parent, selected);
     }
 
-    private static void AddEffectParameters(
-        Transform parent,
-        CardDynamicEffectDefinition effect)
+    private static void BindPreview(AuraToolsCardVisualPreview targetPreview)
     {
-        var parameters = effect.ExposedParameters
-            .OrderBy(value => value.Value.Order)
-            .ThenBy(value => value.Value.DisplayName, StringComparer.Ordinal)
-            .ToArray();
-        if (parameters.Length == 0)
-        {
-            return;
-        }
-
-        AddSection(parent, "效果参数");
-        var draft = Draft(effect);
-        foreach (var parameter in parameters)
-        {
-            var parameterRow = Row(parent, "EffectParameter-" + parameter.Key);
-            AuraToolsUi.AddText(
-                parameterRow.transform,
-                parameter.Value.DisplayName,
-                AuraToolsUi.HintFontSize,
-                TextAnchor.MiddleLeft,
-                AuraToolsUi.Text,
-                AuraToolsUi.TextMinHeight,
-                0f,
-                180f);
-            AuraToolsUi.AddInput(
-                parameterRow.transform,
-                FormatParameter(draft[parameter.Key], parameter.Value),
-                value =>
-                {
-                    if (float.TryParse(
-                            value,
-                            NumberStyles.Float,
-                            CultureInfo.InvariantCulture,
-                            out var parsed))
-                    {
-                        draft[parameter.Key] = NormalizeParameter(
-                            parsed,
-                            parameter.Value);
-                    }
-                },
-                110f,
-                AuraToolsUi.StandardButtonHeight);
-            AuraToolsUi.AddText(
-                parameterRow.transform,
-                string.IsNullOrWhiteSpace(parameter.Value.Unit)
-                    ? "可调范围 "
-                      + FormatParameter(parameter.Value.Min, parameter.Value)
-                      + " ～ "
-                      + FormatParameter(parameter.Value.Max, parameter.Value)
-                    : parameter.Value.Unit,
-                AuraToolsUi.HintFontSize,
-                TextAnchor.MiddleLeft,
-                AuraToolsUi.MutedText,
-                AuraToolsUi.TextMinHeight,
-                1f);
-        }
+        var cards=AuraToolsCardVisualRuntime.SelectCards(ModeValue(modeIndex),target);
+        var themes=AuraToolsCardVisualRegistry.Themes;var effects=AuraToolsCardVisualRegistry.Effects;
+        var theme=themes.Count>0?themes[ClampIndex(themeIndex,themes.Count)]:null;
+        var skin=theme!=null&&theme.Skins.Count>0?theme.Skins[ClampIndex(skinIndex,theme.Skins.Count)]:null;
+        var effect=effects.Count>0?effects[ClampIndex(effectIndex,effects.Count)]:null;
+        targetPreview.Bind(cards.FirstOrDefault()??"",task!=1,theme!=null&&ThemeEnabled(theme.ThemeId)?theme.ThemeId:"",skin?.SkinId??"",effect?.EffectId??"",effect!=null?Draft(effect):null);
+        if(previewCaption!=null)previewCaption.text=cards.Count>1?"预览范围内第 1 张，共 "+cards.Count+" 张。":cards.Count==1?AuraToolsPlayerDisplay.CardName(cards[0]):"尚未选择有效目标";
     }
-
+    private static void RefreshPreview(){if(preview!=null)BindPreview(preview);}
+    private static void RefreshSelection()
+    {
+        string summary=AuraToolsCardVisualTargetCatalog.SelectionSummary(ModeValue(modeIndex),target);
+        if(targetSummary!=null)targetSummary.text=summary;
+        if(actionSummary!=null)actionSummary.text=summary;
+        refreshActions?.Invoke();RefreshPreview();
+    }
+    private static void OpenPreview()
+    {
+        if(windowRoot==null)return;
+        var window=AuraToolsUi.CreateOverlay("AuraTools.CardVisual.Preview",windowRoot,"卡牌视觉预览");
+        var root=AuraToolsUi.CreateLayout("Preview",window.transform);AuraToolsUi.EnsureLayoutElement(root).flexibleHeight=1;
+        BindPreview(root.AddComponent<AuraToolsCardVisualPreview>());
+    }
     private static void AddCurrentMappings(Transform parent)
     {
-        AddSection(parent, "当前配置");
         var count = 0;
         foreach (var theme in AuraToolsConfigService.CardVisual.Themes
                      .OrderBy(value => value.Key))
@@ -435,7 +224,7 @@ public static class AuraToolsCardVisualEditor
                     230f);
                 var themeId = theme.Key;
                 var cardId = mapping.Key;
-                AuraToolsUi.AddButton(row.transform, "移除", () =>
+                AuraToolsUi.AddDestructiveButton(row.transform, "移除", () =>
                 {
                     AuraToolsCardVisualRuntime.RemoveThemeCard(themeId, cardId);
                     RefreshContent();
@@ -577,67 +366,8 @@ public static class AuraToolsCardVisualEditor
             CultureInfo.InvariantCulture);
     }
 
-    private static void AddSection(Transform parent, string title)
-    {
-        var row = AuraToolsUi.CreateSettingsRow(
-            parent,
-            "CardVisualSection-" + title,
-            "card-visual.section." + title,
-            AuraToolsUi.SectionHeight,
-            padding: new RectOffset(12, 12, 3, 3));
-        AuraToolsUi.AddSectionImage(row);
-        AuraToolsUi.AddText(
-            row.transform,
-            title,
-            AuraToolsUi.SectionFontSize,
-            TextAnchor.MiddleLeft,
-            AuraToolsUi.Accent,
-            AuraToolsUi.TextMinHeight,
-            1f);
-    }
-
-    private static void AddEmptyState(Transform parent, string message)
-    {
-        AuraToolsUi.AddText(
-            parent,
-            message,
-            AuraToolsUi.HintFontSize,
-            TextAnchor.MiddleLeft,
-            AuraToolsUi.MutedText,
-            AuraToolsUi.TextMinHeight,
-            1f);
-    }
-
-    private static void AddFieldLabel(
-        Transform parent,
-        string value,
-        float width = 92f)
-    {
-        AuraToolsUi.AddText(
-            parent,
-            value,
-            AuraToolsUi.BodyFontSize,
-            TextAnchor.MiddleLeft,
-            AuraToolsUi.Text,
-            AuraToolsUi.TextMinHeight,
-            0f,
-            width);
-    }
-
-    private static GameObject Row(Transform parent, string name)
-    {
-        return AuraToolsUi.CreateSettingsRow(
-            parent,
-            "CardVisual-" + name,
-            "card-visual.row." + name);
-    }
-
-    private static bool HasMatches(string mode, string target)
-    {
-        return !string.IsNullOrWhiteSpace(target)
-               && AuraToolsCardVisualRuntime.SelectCards(mode, target).Count > 0;
-    }
-
+    private static void AddEmptyState(Transform parent,string message)=>ToolboxDetailUi.Paragraph(parent,message);
+    private static GameObject Row(Transform parent,string name)=>ToolboxDetailUi.DataRow(parent,"CardVisual-"+name,new float[]{-1,240,104});
     private static int ClampIndex(int index, int count)
     {
         return count <= 0 ? 0 : Math.Max(0, Math.Min(index, count - 1));

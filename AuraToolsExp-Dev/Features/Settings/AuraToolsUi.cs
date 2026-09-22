@@ -5,6 +5,7 @@ using System.Linq;
 using AuraShared.Core;
 using AuraToolsExp.Dll.Infrastructure;
 using AuraUi.Shared;
+using AuraTools.DetailUi;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -53,8 +54,8 @@ internal static class AuraToolsUi
     public const float OverlayTitleHeight = 52f;
     public const float ModuleHeaderHeight = 45f;
     public const float InlineRowHeight = 50f;
-    public const float ButtonHeight = 46f;
-    public const float CompactButtonHeight = 34f;
+    public const float ButtonHeight = 40f;
+    public const float CompactButtonHeight = 32f;
     public const float StandardButtonHeight = 40f;
     public const float ButtonMinWidth = 120f;
     public const float TextMinHeight = 40f;
@@ -121,7 +122,7 @@ internal static class AuraToolsUi
     {
         var image = ToolboxSurfaceV2.ApplyControl(go);
         image.fillCenter = true;
-        image.color = image.sprite != null ? Color.white : fallbackTint;
+        image.color = ToolboxVisualSpec.Control;
         return image;
     }
 
@@ -182,13 +183,12 @@ internal static class AuraToolsUi
             AuraUiStableId.Assign(row, stableId);
         }
         SetFixedHeight(row, height);
-        ConfigureHorizontalLayout(
-            row,
-            spacing,
-            padding,
-            expandWidth: false,
-            expandHeight: false,
-            alignment: TextAnchor.MiddleLeft);
+        var layout = row.AddComponent<ToolboxFlowLayout>();
+        layout.spacing = spacing;
+        layout.padding = padding ?? new RectOffset(0, 0, 4, 4);
+        layout.childForceExpandWidth = false;
+        layout.childForceExpandHeight = false;
+        layout.childAlignment = TextAnchor.MiddleLeft;
         return row;
     }
 
@@ -221,11 +221,13 @@ internal static class AuraToolsUi
 
     public static Text AddText(Transform parent, string value, int fontSize, TextAnchor anchor, Color color, float preferredHeight = TextMinHeight, float flexibleWidth = 0f, float preferredWidth = 0f)
     {
+        var associatedToggle = parent.childCount > 0 ? parent.GetChild(parent.childCount - 1).GetComponent<ToolboxCheckboxV2>()?.Toggle : null;
         var go = CreateLayout("Text", parent);
         var element = EnsureLayoutElement(go);
         var height = Mathf.Max(preferredHeight, TextMinHeight);
         element.minHeight = height;
-        element.preferredHeight = height;
+        // The requested height is a floor. Text measures wrapped content at its final width.
+        element.preferredHeight = -1f;
         element.flexibleHeight = 0f;
         if (flexibleWidth > 0f)
         {
@@ -238,7 +240,13 @@ internal static class AuraToolsUi
             element.preferredWidth = preferredWidth;
         }
 
-        return ConfigureText(go, value, fontSize, anchor, color);
+        var text = ConfigureText(go, value, fontSize, anchor, color);
+        if (associatedToggle != null && !string.IsNullOrWhiteSpace(value))
+        {
+            text.raycastTarget = true;
+            go.AddComponent<ToolboxToggleLabel>().Target = associatedToggle;
+        }
+        return text;
     }
 
     public static Text AddFillText(Transform parent, string value, int fontSize, TextAnchor anchor, Color color)
@@ -376,6 +384,7 @@ internal static class AuraToolsUi
         input.lineType = TMP_InputField.LineType.SingleLine;
         input.text = value ?? "";
         var committedText = input.text;
+        ToolboxControlStyle.Attach(input, ToolboxControlKind.Field);
         input.onValueChanged.AddListener(v =>
         {
             if (RunConfigAction(() => changed(v))) committedText = v;
@@ -392,6 +401,13 @@ internal static class AuraToolsUi
             action,
             Mathf.Max(width, 64f),
             Mathf.Max(height, CompactButtonHeight));
+    }
+
+    public static Button AddDestructiveButton(Transform parent, string label, Action action, float width = 108f, float height = ButtonHeight)
+    {
+        var button = AddButton(parent, label, action, width, height);
+        button.GetComponent<ToolboxTextButtonV2>()?.SetKind(ToolboxControlKind.Destructive);
+        return button;
     }
 
     public static void SetButtonState(
@@ -481,10 +497,12 @@ internal static class AuraToolsUi
         var placeholder = ConfigureText(placeholderObject, "输入...", HintFontSize, TextAnchor.MiddleLeft, MutedText);
 
         var input = root.AddComponent<InputField>();
+        input.targetGraphic = root.GetComponent<Image>();
         input.textComponent = text;
         input.placeholder = placeholder;
         input.text = value ?? "";
         input.onEndEdit.AddListener(changed.Invoke);
+        ToolboxControlStyle.Attach(input, ToolboxControlKind.Field);
         return input;
     }
 
@@ -507,7 +525,7 @@ internal static class AuraToolsUi
         labelRect.offsetMin = new Vector2(8f, 2f);
         labelRect.offsetMax = new Vector2(-30f, -2f);
         var caption = ConfigureText(labelObject, "", HintFontSize, TextAnchor.MiddleLeft, Text);
-        caption.horizontalOverflow = HorizontalWrapMode.Overflow;
+        caption.horizontalOverflow = HorizontalWrapMode.Wrap;
 
         var arrowObject = CreateRect("Arrow", root.transform, new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(1f, 0.5f), new Vector2(24f, 0f));
         var arrowRect = arrowObject.GetComponent<RectTransform>();
@@ -519,7 +537,8 @@ internal static class AuraToolsUi
         caption.text = normalizedLabels[currentIndex];
 
         var button = root.AddComponent<Button>();
-        AuraUiButtonFeedback.Apply(button, image, Accent);
+        button.targetGraphic = image;
+        ToolboxControlStyle.Attach(button, ToolboxControlKind.Field);
         button.onClick.AddListener(() =>
         {
             ShowSelectPopup(root, normalizedLabels, currentIndex, index =>
@@ -544,15 +563,15 @@ internal static class AuraToolsUi
 
         var viewport = CreateRect("Viewport", root.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
         viewport.GetComponent<RectTransform>().offsetMin = Vector2.zero;
-        viewport.GetComponent<RectTransform>().offsetMax = Vector2.zero;
+        viewport.GetComponent<RectTransform>().offsetMax = new Vector2(-12f, 0);
         AddImage(viewport, new Color(0f, 0f, 0f, 0.01f));
         viewport.AddComponent<Mask>().showMaskGraphic = false;
 
         var content = CreateRect("Content", viewport.transform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), Vector2.zero);
         AuraUiStableId.Assign(content, "scroll." + name + ".content");
         var layout = content.AddComponent<VerticalLayoutGroup>();
-        layout.spacing = 8f;
-        layout.padding = new RectOffset(0, 0, 0, 0);
+        layout.spacing = 12f;
+        layout.padding = new RectOffset(0, 0, 0, 16);
         layout.childControlWidth = true;
         layout.childControlHeight = true;
         layout.childForceExpandWidth = true;
@@ -566,6 +585,18 @@ internal static class AuraToolsUi
         scroll.horizontal = false;
         scroll.vertical = true;
         scroll.scrollSensitivity = 24f;
+        scroll.movementType = ScrollRect.MovementType.Clamped;
+        var track = CreateRect("Scrollbar", root.transform, new Vector2(1, 0), Vector2.one,
+            new Vector2(1, .5f), new Vector2(6, 0));
+        AddImage(track, ToolboxVisualSpec.Control);
+        var thumb = CreateRect("Thumb", track.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        var thumbImage = AddImage(thumb, ToolboxVisualSpec.MutedText);
+        var scrollbar = track.AddComponent<Scrollbar>();
+        scrollbar.handleRect = (RectTransform)thumb.transform;
+        scrollbar.targetGraphic = thumbImage;
+        scrollbar.direction = Scrollbar.Direction.BottomToTop;
+        scroll.verticalScrollbar = scrollbar;
+        scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
         return content.transform;
     }
 
@@ -609,19 +640,18 @@ internal static class AuraToolsUi
         try { AuraToolsWindowHost.Attach(window, parent, fullWindow, maxWidth, preferredHeight); }
         catch { overlay.SetActive(false); Object.Destroy(overlay); throw; }
         var layout = window.AddComponent<VerticalLayoutGroup>();
-        layout.padding = new RectOffset(16, 16, 12, 12);
-        layout.spacing = 8f;
+        layout.padding = new RectOffset(24, 24, 16, 16);
+        layout.spacing = 16f;
         layout.childControlWidth = true;
         layout.childControlHeight = true;
         layout.childForceExpandWidth = true;
         layout.childForceExpandHeight = false;
 
         var header = CreateLayout("Header", window.transform);
-        SetFixedHeight(header, OverlayTitleHeight);
-        ToolboxSurfaceV2.ApplyControl(header);
+        SetFixedHeight(header, fullWindow ? 64 : OverlayTitleHeight);
         var headerLayout = header.AddComponent<HorizontalLayoutGroup>();
-        headerLayout.padding = new RectOffset(12, 8, 4, 4);
-        headerLayout.spacing = 8f;
+        headerLayout.padding = new RectOffset(0, 0, 4, 8);
+        headerLayout.spacing = 16f;
         headerLayout.childControlHeight = true;
         headerLayout.childControlWidth = true;
         headerLayout.childForceExpandWidth = false;
@@ -629,13 +659,15 @@ internal static class AuraToolsUi
         var titleText = AddTmpText(
             header.transform,
             title,
-            Theme.Typography.SectionSize,
+            fullWindow ? 24 : Theme.Typography.SectionSize,
             TextAnchor.MiddleLeft,
-            Accent,
+            Text,
             TextMinHeight,
             1f,
-            autoSize: true);
+            autoSize: false);
         titleText.textWrappingMode = TextWrappingModes.NoWrap;
+        titleText.overflowMode = TextOverflowModes.Ellipsis;
+        titleText.fontStyle = FontStyles.Bold;
         void Close()
         {
             if (canClose != null && !canClose()) return;
@@ -650,7 +682,7 @@ internal static class AuraToolsUi
         ToolboxIconButtonV2.Create(header.transform, "action.clear", "关闭", Close, 42f, "×");
         if (fullWindow)
         {
-            var back = AddButton(header.transform, "返回", Close, 64f, 36f);
+            var back = AddButton(header.transform, "返回", Close, 80f, 40f);
             back.transform.SetAsFirstSibling();
         }
 
@@ -802,6 +834,7 @@ internal static class AuraToolsUi
 
         var popup = CreateLayout("SelectPopup", layer.transform);
         AddSectionImage(popup);
+        popup.AddComponent<ToolboxClickShield>();
 
         var popupRect = popup.GetComponent<RectTransform>();
         var anchorRect = anchor.GetComponent<RectTransform>();
@@ -818,21 +851,23 @@ internal static class AuraToolsUi
         layout.childForceExpandWidth = true;
         layout.childForceExpandHeight = false;
 
+        var options = CreateScroll(popup.transform, "SelectOptions");
         for (var i = 0; i < labels.Count; i++)
         {
             var index = i;
             var label = labels[i];
-            var row = CreateLayout("SelectItem-" + index, popup.transform);
+            var row = CreateLayout("SelectItem-" + index, options);
             SetFixedHeight(row, rowHeight);
             var image = AddImage(row, index == selectedIndex ? Header : Row);
             var button = row.AddComponent<Button>();
-            AuraUiButtonFeedback.Apply(button, image, Accent);
+            button.targetGraphic = image;
             button.onClick.AddListener(() =>
             {
                 selected(index);
                 CloseSelectPopup();
             });
             AddFillText(row.transform, label, HintFontSize, TextAnchor.MiddleLeft, Text);
+            ToolboxControlStyle.Attach(button, ToolboxControlKind.Menu).SetSelected(index == selectedIndex);
         }
     }
 

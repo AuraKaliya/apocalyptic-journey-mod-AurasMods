@@ -20,6 +20,7 @@ namespace AuraTools.UnityUiPreview
         public int edgeAccentPixels;
         public string sha256;
         public string[] errors;
+        public string evidence = "historical-ui-fixture";
     }
 
     [Serializable]
@@ -161,6 +162,8 @@ namespace AuraTools.UnityUiPreview
                 });
                 yield return null;
             }
+
+            yield return DetailWorkspacePreview.CaptureSuite(output, results, allErrors);
 
             foreach (var duplicate in results.GroupBy(result => result.sha256).Where(group => group.Count() > 1))
             {

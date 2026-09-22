@@ -14,6 +14,7 @@ internal sealed class CustomCardInputFeedback : MonoBehaviour,IPointerEnterHandl
     private TMP_InputField input=null!;
     private Image surface=null!;
     private CustomCardControlBorder border=null!;
+    private AuraTools.DetailUi.ToolboxControlStyle visual=null!;
     private Func<string,string?>? validate;
     private Action<string>? commit;
     private string accepted="",error="";
@@ -43,6 +44,7 @@ internal sealed class CustomCardInputFeedback : MonoBehaviour,IPointerEnterHandl
     internal void SetSurface(GameObject owner)
     {
         surface=owner.GetComponent<Image>();CustomCardControls.Border(owner,CustomCardVisuals.Border);border=owner.transform.Find("ControlBorder").GetComponent<CustomCardControlBorder>();
+        visual=AuraTools.DetailUi.ToolboxControlStyle.Attach(input,AuraTools.DetailUi.ToolboxControlKind.Field,owner);
         state=-1;Apply();
     }
     internal static void Bind(TMP_InputField input,Action<string> commit,Func<string,string?>? validate=null)
@@ -100,10 +102,8 @@ internal sealed class CustomCardInputFeedback : MonoBehaviour,IPointerEnterHandl
         if(input==null||surface==null||border==null)return;
         int next=!input.interactable||input.readOnly?0:HasError?4:input.isFocused?3:hovered?2:1;
         if(next==state)return;state=next;
-        surface.color=next==3?CustomCardVisuals.Raised:next==2?Color.Lerp(CustomCardVisuals.Well,CustomCardVisuals.Raised,.45f):CustomCardVisuals.Well;
-        surface.CrossFadeColor(Color.white,0,true,true);
-        border.color=next==4?CustomCardVisuals.Error:next==3?CustomCardVisuals.Gold:next==2?CustomCardVisuals.Muted:CustomCardVisuals.Border;
-        border.Pixels=next==3||next==4?2:1.25f;border.SetVerticesDirty();
+        visual.SetInvalid(HasError);
+        visual.Refresh();
         if(!HasError||!input.isFocused&&!hovered)ClosePopup();
     }
     public void OnPointerEnter(PointerEventData e){hovered=true;state=-1;Apply();if(HasError)ShowPopup();}

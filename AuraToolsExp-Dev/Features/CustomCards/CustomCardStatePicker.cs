@@ -56,7 +56,7 @@ internal sealed class CustomCardStatePicker:MonoBehaviour
     private void Build()
     {
         var toolbar=CommandRow(transform,"StateSearch");
-        Quiet(Button(toolbar,"返回编辑",Close,90));
+        Secondary(Button(toolbar,"返回编辑",Close,90));
         var search=CustomCardUi.AddTmpInput(toolbar,"","搜索名称、标识或来源",v=>{query=v;page=0;Fill();},320);CustomCardFormStyle.Input(search);
         var sources=entries.Select(e=>e.Source).Distinct().OrderBy(s=>s,StringComparer.Ordinal).ToArray();
         var filters=new[]{"全部来源"}.Concat(sources.Select(s=>entries.First(e=>e.Source==s).SourceLabel)).ToArray();
@@ -79,7 +79,7 @@ internal sealed class CustomCardStatePicker:MonoBehaviour
             var item=entry;
             var button=Button(list,(item.Id==current?"✓  ":"")+item.Name+"\n"+item.SourceLabel+" · "+item.Id,()=>{focused=item.Id;Fill();},400,68);
             button.gameObject.name="StateResult."+item.Id;button.GetComponent<LayoutElement>().flexibleWidth=1;
-            CustomCardControls.Style(button,item.Id==focused?CardControlKind.Selected:CardControlKind.Quiet);
+            CustomCardControls.Style(button,item.Id==focused?CardControlKind.Selected:CardControlKind.Menu);
             var text=button.GetComponentInChildren<TMP_Text>();text.alignment=TextAlignmentOptions.MidlineLeft;text.fontSize=14;text.richText=false;text.rectTransform.offsetMin=new(50,4);
             CustomCardStateSelector.Icon(button.transform,item,36);
         }

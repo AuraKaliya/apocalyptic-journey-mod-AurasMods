@@ -89,6 +89,18 @@ namespace AuraToolsExp.Dll.Features.CustomCards
             var colors=new Color32[pixels.Length];for(int i=0;i<pixels.Length;i++){var p=AuraToolsExp.Dll.Features.PixelEmoji.PixelEmojiCodec.PaletteRgba[pixels[i]];colors[i]=new Color32((byte)(p>>24),(byte)(p>>16),(byte)(p>>8),(byte)p);}t.SetPixels32(colors);t.Apply();
         }
     }
+
+    // Standalone geometry tests have no host resource catalog. Runtime discovery and
+    // real artwork are accepted by AuraToolsUiGameProbe against the installed game.
+    internal static class CustomCardArtworkCatalog
+    {
+        internal static CustomCardArtworkSnapshot Capture(string key)=>new CustomCardArtworkSnapshot
+        {Ready=false,Entries=Array.Empty<CustomCardArtworkEntry>()};
+        internal static Sprite Load(CustomCardArtworkEntry entry)=>null;
+        internal static void RefreshImages(){}
+        internal static IDisposable Watch(Action action)=>new Subscription();
+        private sealed class Subscription:IDisposable { public void Dispose(){} }
+    }
 }
 namespace AuraToolsExp.Dll.Features.Settings
 {

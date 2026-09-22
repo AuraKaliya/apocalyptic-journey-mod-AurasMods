@@ -9,7 +9,7 @@ using UnityEngine.UI;
 
 namespace AuraToolsExp.Dll.Features.CustomCards;
 
-internal enum CardControlKind { Secondary, Primary, Quiet, Tab, ActiveTab, Selected, Segment }
+internal enum CardControlKind { Secondary, Primary, Menu, Navigation, Tab, ActiveTab, Selected, Segment, Destructive }
 internal enum CardIcon { Close, More, Undo, Redo, Library, Layers, Expand, Panel, Help, Pencil, Eraser, Fill, Pick }
 
 /// <summary>The workshop owns its controls; shared input, sound and focus services remain shared.</summary>
@@ -23,7 +23,7 @@ internal static class CustomCardControls
         button.onClick.AddListener(()=>CustomCardUi.RunConfigAction(action));
         var graphic=CustomCardUi.CreateRect("Icon",root.transform,new(.5f,.5f),new(.5f,.5f),new(.5f,.5f),new(16,16)).AddComponent<CustomCardIcon>();
         graphic.Icon=icon;graphic.color=CustomCardVisuals.Muted;graphic.raycastTarget=false;
-        Style(button,CardControlKind.Quiet);root.AddComponent<CustomCardTooltip>().Text=label;return button;
+        Style(button,CardControlKind.Secondary);root.AddComponent<CustomCardTooltip>().Text=label;return button;
     }
     internal static void Style(Button button, CardControlKind kind)
     {
@@ -69,7 +69,7 @@ internal static class CustomCardControls
             int index=i;
             var button=CustomCardWorkshopController.Button(row,labels[i],()=>changed(index),width,32);
             button.GetComponent<LayoutElement>().flexibleWidth=1;
-            Style(button,index==selected?CardControlKind.Segment:CardControlKind.Quiet);
+            Style(button,index==selected?CardControlKind.Segment:CardControlKind.Menu);
         }
         return row;
     }
@@ -82,7 +82,7 @@ internal static class CustomCardControls
         var background=CustomCardUi.AddImage(box,CustomCardVisuals.Well);Border(box,CustomCardVisuals.Border);
         var mark=CustomCardUi.CreateRect("Mark",box.transform,Vector2.zero,Vector2.one,new(.5f,.5f),Vector2.zero);
         mark.GetComponent<RectTransform>().offsetMin=new(4,4);mark.GetComponent<RectTransform>().offsetMax=new(-4,-4);
-        var graphic=CustomCardUi.AddImage(mark,CustomCardVisuals.Gold);graphic.raycastTarget=false;
+        var graphic=mark.AddComponent<AuraTools.DetailUi.ToolboxCheckmark>();graphic.color=CustomCardVisuals.Gold;graphic.raycastTarget=false;
         var text=CustomCardUi.AddTmpText(root.transform,label,16,TextAnchor.MiddleLeft,CustomCardVisuals.Ink,40);
         text.rectTransform.offsetMin=new(30,0);text.rectTransform.offsetMax=Vector2.zero;
         var toggle=root.AddComponent<Toggle>();toggle.targetGraphic=background;toggle.graphic=graphic;toggle.isOn=value;
@@ -97,79 +97,26 @@ internal static class CustomCardControls
     }
 }
 
-internal sealed class CustomCardControlBorder : MonoBehaviour
+// Compatibility entry for workshop-owned references; geometry and visual states have one implementation.
+internal sealed class CustomCardControlBorder : AuraTools.DetailUi.ToolboxOutline { }
+
+internal sealed class CustomCardControlFeedback : MonoBehaviour
 {
-    internal bool Underline;
-    internal float Pixels=1.25f;
-    private readonly Image[] edges=new Image[4];
-    private Color tint;
-    private Canvas? rootCanvas;
-    internal Color color{get=>tint;set{tint=value;Refresh();}}
-    internal bool raycastTarget{get=>false;set{}}
-    private void Awake()
+    internal void Configure(Button button, CardControlKind kind)
     {
-        rootCanvas=GetComponentInParent<Canvas>()?.rootCanvas;
-        var anchors=new[]{(new Vector2(0,0),new Vector2(1,0),new Vector2(.5f,0),new Vector2(0,1)),(new Vector2(0,1),new Vector2(1,1),new Vector2(.5f,1),new Vector2(0,1)),(new Vector2(0,0),new Vector2(0,1),new Vector2(0,.5f),new Vector2(1,0)),(new Vector2(1,0),new Vector2(1,1),new Vector2(1,.5f),new Vector2(1,0))};
-        for(int i=0;i<4;i++)
-        {var a=anchors[i];var go=CustomCardUi.CreateRect("Edge"+i,transform,a.Item1,a.Item2,a.Item3,a.Item4);edges[i]=CustomCardUi.AddImage(go,tint);edges[i].raycastTarget=false;}
-        Refresh();
-    }
-    internal void SetVerticesDirty()=>Refresh();
-    private void OnRectTransformDimensionsChange()=>Refresh();
-    private void Refresh()
-    {
-        var rootScale=rootCanvas!=null?rootCanvas.transform.lossyScale:Vector3.one;var ownScale=transform.lossyScale;
-        float pixelsX=rootCanvas!=null?rootCanvas.scaleFactor*Mathf.Abs(ownScale.x/Mathf.Max(.00001f,Mathf.Abs(rootScale.x))):1;
-        float pixelsY=rootCanvas!=null?rootCanvas.scaleFactor*Mathf.Abs(ownScale.y/Mathf.Max(.00001f,Mathf.Abs(rootScale.y))):1;
-        float vertical=Pixels/Mathf.Max(.1f,pixelsX),horizontal=(Underline?2:Pixels)/Mathf.Max(.1f,pixelsY);
-        for(int i=0;i<4;i++)if(edges[i]!=null){edges[i].color=tint;edges[i].gameObject.SetActive(!Underline||i==0);}
-        if(edges[0]!=null)edges[0].rectTransform.sizeDelta=new(0,horizontal);
-        if(edges[1]!=null)edges[1].rectTransform.sizeDelta=new(0,horizontal);
-        for(int i=2;i<4;i++)if(edges[i]!=null)edges[i].rectTransform.sizeDelta=new(vertical,0);
+        CustomCardControls.Border(gameObject, CustomCardVisuals.Border);
+        var role = kind == CardControlKind.Primary ? AuraTools.DetailUi.ToolboxControlKind.Primary
+            : kind == CardControlKind.Destructive ? AuraTools.DetailUi.ToolboxControlKind.Destructive
+            : kind == CardControlKind.Tab || kind == CardControlKind.ActiveTab ? AuraTools.DetailUi.ToolboxControlKind.Tab
+            : kind == CardControlKind.Navigation ? AuraTools.DetailUi.ToolboxControlKind.Quiet
+            : kind == CardControlKind.Menu ? AuraTools.DetailUi.ToolboxControlKind.Menu
+            : AuraTools.DetailUi.ToolboxControlKind.Secondary;
+        var style = AuraTools.DetailUi.ToolboxControlStyle.Attach(button, role);
+        style.SetSelected(kind == CardControlKind.Selected || kind == CardControlKind.ActiveTab || kind == CardControlKind.Segment);
+        var icon = button.GetComponentInChildren<CustomCardIcon>();
+        if (icon != null) style.BindIcon(icon);
     }
 }
-
-internal sealed class CustomCardControlFeedback : MonoBehaviour,IPointerEnterHandler,IPointerExitHandler,IPointerDownHandler,IPointerUpHandler,ISelectHandler,IDeselectHandler
-{
-    private Button button=null!;
-    private CardControlKind kind;
-    private bool hovered,pressed,focused,enabledState;
-    internal void Configure(Button value,CardControlKind style)
-    {
-        button=value;kind=style;button.transition=Selectable.Transition.None;
-        if(button.targetGraphic is Image image)image.sprite=null;
-        CustomCardControls.Border(gameObject,CustomCardVisuals.Border);Apply();
-    }
-    private void Apply()
-    {
-        if(button==null)return;enabledState=button.IsInteractable();
-        bool primary=kind==CardControlKind.Primary,selected=kind==CardControlKind.Selected||kind==CardControlKind.ActiveTab||kind==CardControlKind.Segment;
-        bool tab=kind==CardControlKind.Tab||kind==CardControlKind.ActiveTab;
-        bool quiet=kind==CardControlKind.Quiet||tab;
-        var fill=tab?Color.clear:primary?CustomCardVisuals.Gold:selected?CustomCardVisuals.Raised:quiet?Color.clear:CustomCardVisuals.Node;
-        if(pressed)fill=Color.Lerp(fill,CustomCardVisuals.Gold,.2f);
-        else if(hovered||focused)fill=Color.Lerp(quiet?CustomCardVisuals.Canvas:fill,CustomCardVisuals.Raised,.65f);
-        if(tab)fill=Color.clear;
-        if(!enabledState)fill=quiet?Color.clear:Color.Lerp(fill,CustomCardVisuals.Canvas,.55f);
-        button.targetGraphic.color=fill;button.targetGraphic.CrossFadeColor(Color.white,0,true,true);
-        foreach(var text in button.GetComponentsInChildren<TMP_Text>())
-            text.color=!enabledState?CustomCardVisuals.Muted:primary?CustomCardVisuals.Canvas:selected?CustomCardVisuals.Gold:quiet&&!hovered?CustomCardVisuals.Muted:CustomCardVisuals.Ink;
-        foreach(var icon in button.GetComponentsInChildren<CustomCardIcon>())icon.color=!enabledState?Color.Lerp(CustomCardVisuals.Muted,CustomCardVisuals.Canvas,.6f):hovered?CustomCardVisuals.Ink:CustomCardVisuals.Muted;
-        var border=transform.Find("ControlBorder").GetComponent<CustomCardControlBorder>();
-        border.Underline=tab;
-        border.color=kind==CardControlKind.Segment?Color.clear:selected||primary?CustomCardVisuals.Gold:quiet?Color.clear:hovered||focused?CustomCardVisuals.Gold:CustomCardVisuals.Border;
-        border.SetVerticesDirty();
-    }
-    private void LateUpdate(){if(button!=null&&enabledState!=button.IsInteractable())Apply();}
-    public void OnPointerEnter(PointerEventData e){hovered=true;Apply();}
-    public void OnPointerExit(PointerEventData e){hovered=pressed=false;Apply();}
-    public void OnPointerDown(PointerEventData e){pressed=true;Apply();}
-    public void OnPointerUp(PointerEventData e){pressed=false;Apply();}
-    public void OnSelect(BaseEventData e){focused=true;Apply();}
-    public void OnDeselect(BaseEventData e){focused=pressed=false;Apply();}
-    private void OnDisable(){hovered=pressed=focused=false;}
-}
-
 internal sealed class CustomCardChevron : MaskableGraphic
 {
     protected override void OnPopulateMesh(VertexHelper mesh)
@@ -206,7 +153,7 @@ internal sealed class CustomCardPopover : MonoBehaviour
         for(int i=0;i<labels.Count;i++)
         {
             int index=i;var button=CustomCardWorkshopController.Button(list,labels[i],()=>{menu.Close();choose(index);},width-16,36);
-            CustomCardControls.Style(button,index==selected?CardControlKind.Selected:CardControlKind.Quiet);
+            CustomCardControls.Style(button,index==selected?CardControlKind.Selected:CardControlKind.Menu);
             button.GetComponent<LayoutElement>().flexibleWidth=1;
             button.GetComponentInChildren<TMP_Text>().alignment=TextAlignmentOptions.MidlineLeft;
         }

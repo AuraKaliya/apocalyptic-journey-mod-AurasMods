@@ -1,119 +1,32 @@
-namespace AuraToolsExp.Dll.Features.PixelEmoji;
+using System;
 
-internal enum PixelEmojiWorkshopLayoutTier
-{
-    Stacked,
-    Compact,
-    Wide
-}
+namespace AuraToolsExp.Dll.Features.PixelEmoji;
 
 internal readonly struct PixelEmojiWorkshopLayoutMetrics
 {
-    internal PixelEmojiWorkshopLayoutMetrics(
-        PixelEmojiWorkshopLayoutTier tier,
-        bool stackVertically,
-        float workspaceHeight,
-        float contentHeight,
-        float canvasColumnWidth,
-        float canvasSize,
-        float toolsMinimumWidth,
-        float toolsPreferredWidth,
-        float paletteCellWidth,
-        float paletteCellHeight,
-        float paletteSpacing,
-        float paletteHeight,
-        float frameSlotWidth,
-        float frameArtSize,
-        float animationPanelHeight)
-    {
-        Tier = tier;
-        StackVertically = stackVertically;
-        WorkspaceHeight = workspaceHeight;
-        ContentHeight = contentHeight;
-        CanvasColumnWidth = canvasColumnWidth;
-        CanvasSize = canvasSize;
-        ToolsMinimumWidth = toolsMinimumWidth;
-        ToolsPreferredWidth = toolsPreferredWidth;
-        PaletteCellWidth = paletteCellWidth;
-        PaletteCellHeight = paletteCellHeight;
-        PaletteSpacing = paletteSpacing;
-        PaletteHeight = paletteHeight;
-        FrameSlotWidth = frameSlotWidth;
-        FrameArtSize = frameArtSize;
-        AnimationPanelHeight = animationPanelHeight;
-    }
-
-    internal PixelEmojiWorkshopLayoutTier Tier { get; }
-    internal bool StackVertically { get; }
-    internal float WorkspaceHeight { get; }
-    internal float ContentHeight { get; }
-    internal float CanvasColumnWidth { get; }
+    internal PixelEmojiWorkshopLayoutMetrics(bool drawer, float inspector, float region, float stageHeight, float canvas, float filmstrip)
+    { Drawer=drawer; InspectorWidth=inspector; CanvasRegionWidth=region; StageHeight=stageHeight; CanvasSize=canvas; FilmstripHeight=filmstrip; }
+    internal bool Drawer { get; }
+    internal float InspectorWidth { get; }
+    internal float CanvasRegionWidth { get; }
+    internal float StageHeight { get; }
     internal float CanvasSize { get; }
-    internal float ToolsMinimumWidth { get; }
-    internal float ToolsPreferredWidth { get; }
-    internal float PaletteCellWidth { get; }
-    internal float PaletteCellHeight { get; }
-    internal float PaletteSpacing { get; }
-    internal float PaletteHeight { get; }
-    internal float FrameSlotWidth { get; }
-    internal float FrameArtSize { get; }
-    internal float AnimationPanelHeight { get; }
+    internal float FilmstripHeight { get; }
 }
 
 internal static class PixelEmojiWorkshopLayoutPolicy
 {
-    internal const float WideMinimumWidth = 820f;
-    internal const float CompactMinimumWidth = 740f;
-    internal const float ColumnGap = 12f;
-    internal const float ContentHeight = 620f;
-
-    internal static PixelEmojiWorkshopLayoutMetrics Resolve(float availableWidth)
+    internal const float ColumnGap=16;
+    internal static PixelEmojiWorkshopLayoutMetrics Resolve(float width, float height, float physicalScale=1)
     {
-        if (availableWidth >= WideMinimumWidth)
-        {
-            return Wide(false);
-        }
-
-        if (availableWidth >= CompactMinimumWidth)
-        {
-            return new PixelEmojiWorkshopLayoutMetrics(
-                PixelEmojiWorkshopLayoutTier.Compact,
-                false,
-                ContentHeight,
-                ContentHeight,
-                376f,
-                360f,
-                352f,
-                360f,
-                34f,
-                34f,
-                8f,
-                160f,
-                42f,
-                34f,
-                188f);
-        }
-
-        return Wide(true);
-    }
-
-    private static PixelEmojiWorkshopLayoutMetrics Wide(bool stacked)
-    {
-        return new PixelEmojiWorkshopLayoutMetrics(
-            stacked ? PixelEmojiWorkshopLayoutTier.Stacked : PixelEmojiWorkshopLayoutTier.Wide,
-            stacked,
-            stacked ? ContentHeight * 2f + ColumnGap : ContentHeight,
-            ContentHeight,
-            424f,
-            408f,
-            384f,
-            416f,
-            38f,
-            36f,
-            8f,
-            168f,
-            48f,
-            38f,
-            188f);
+        width=Math.Max(1,width);height=Math.Max(1,height);physicalScale=Math.Max(.1f,physicalScale);
+        bool drawer=width<960;
+        float inspector=Math.Min(width,Math.Max(280,Math.Min(336,width*.23f)));
+        float region=drawer?width:Math.Max(1,width-inspector-ColumnGap);
+        float filmstrip=height<560?104:112;
+        float stage=Math.Max(1,height-filmstrip-12);
+        float budget=Math.Max(1,Math.Min(region-24,stage-24));
+        float canvas=Math.Max(1,24*(float)Math.Floor(budget*physicalScale/24))/physicalScale;
+        return new PixelEmojiWorkshopLayoutMetrics(drawer,inspector,region,stage,canvas,filmstrip);
     }
 }

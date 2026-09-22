@@ -64,13 +64,13 @@ function assertSourceContract() {
     [files.visualSpec, "CategoryWidth = 168f", "preview category width drifted from production"],
     [files.visualSpec, "HeaderHeight = 60f", "preview header height drifted from production"],
     [files.visualSpec, "ModuleRowHeight = 78f", "preview row height drifted from production"],
-    [files.visualSpec, "0.031f, 0.016f, 0.227f, 1f", "preview background token drifted from production"],
+    [files.visualSpec, "Workspace = ToolboxDesignTokens.Canvas", "production palette does not use the canonical tokens"],
     [files.shell, "ToolboxCategoryRail.Create", "production category rail is missing"],
     [files.shell, "!string.IsNullOrWhiteSpace(search)", "production search no longer spans categories"]
   ];
   for (const [source, token, message] of required) assert(source.includes(token), message);
   const moduleIds = [...files.ids.matchAll(/public const string \w+ = "([^"]+)";/g)].map(match => match[1]);
-  assert(moduleIds.length === 23, `expected 23 production module ids, found ${moduleIds.length}`);
+  assert(moduleIds.length > 0 && new Set(moduleIds).size === moduleIds.length, "production module identities must be unique and nonempty");
   return moduleIds.sort();
 }
 

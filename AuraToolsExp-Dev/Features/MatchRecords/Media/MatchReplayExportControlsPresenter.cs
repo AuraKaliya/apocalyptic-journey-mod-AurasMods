@@ -30,7 +30,7 @@ internal static class MatchReplayExportControlsPresenter
             new Vector2(0.5f, 0f), new Vector2(760f, 62f));
         toolbar.GetComponent<RectTransform>().anchoredPosition = new Vector2(0f, 22f);
         AuraToolsUi.AddSectionImage(toolbar);
-        var layout = toolbar.AddComponent<HorizontalLayoutGroup>();
+        var layout = toolbar.AddComponent<AuraTools.DetailUi.ToolboxFlowLayout>();
         layout.padding = new RectOffset(10, 10, 8, 8);
         layout.spacing = 8f;
         layout.childControlWidth = true;

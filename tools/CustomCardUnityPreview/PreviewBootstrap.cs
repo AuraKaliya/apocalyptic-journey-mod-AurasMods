@@ -252,11 +252,12 @@ public sealed class CustomCardPreviewBootstrap:MonoBehaviour
         var width=((RectTransform)owner.transform).rect.width;
         var window=(RectTransform)owner.transform;var bounds=(RectTransform)window.parent;
         if(Mathf.Abs(window.rect.width*window.localScale.x-bounds.rect.width+24)>2||Mathf.Abs(window.rect.height*window.localScale.y-bounds.rect.height+24)>2)throw new Exception("Detailed editor did not fill its game window with a 12px safe margin.");
-        if((page==1||page==2)&&width>=680&&!Find("CustomCardSidePreview").gameObject.activeInHierarchy)throw new Exception("Design sidebar disappeared at a supported width.");
+        if(page==1&&width-48>=960&&!Find("CustomCardSidePreview").gameObject.activeInHierarchy)throw new Exception("Property preview dock disappeared at a supported width.");
         if(page==1)
         {
             var cost=Find("Cost");var rarity=Find("Rarity");
             if(Mathf.Abs(cost.position.y-rarity.position.y)>1)throw new Exception("Cost and rarity no longer share the designed row.");
+            if(((RectTransform)Find("CostStepper")).rect.width>161)throw new Exception("Cost stepper exceeded its declared width.");
             var segments=Find("Segments");var buttons=segments.GetComponentsInChildren<Button>();
             if(buttons.Length!=2||Mathf.Abs(((RectTransform)buttons[0].transform).rect.width-((RectTransform)buttons[1].transform).rect.width)>1)throw new Exception("Card type is not an equal-width segmented control.");
         }
@@ -303,7 +304,8 @@ public sealed class CustomCardPreviewBootstrap:MonoBehaviour
         var input=Field();if(input.text!="50")throw new Exception("Percent input did not display 50 for ratio .5.");
         EventSystem.current.SetSelectedGameObject(input.gameObject);input.ActivateInputField();yield return null;yield return null;
         var border=input.transform.Find("ControlBorder").GetComponent<CustomCardControlBorder>();
-        if(!input.isFocused||border.color!=CustomCardVisuals.Gold||border.Pixels<2||input.targetGraphic.color!=CustomCardVisuals.Raised||input.caretWidth<2||input.selectionColor.a<.25f)throw new Exception("Input has no visible editing state.");
+        var focus=input.transform.Find("FocusBorder").GetComponent<AuraTools.DetailUi.ToolboxOutline>();
+        if(!input.isFocused||focus.color!=AuraTools.DetailUi.ToolboxDesignTokens.Focus||focus.Pixels<2||input.targetGraphic.color!=CustomCardVisuals.Raised||input.caretWidth<2||input.selectionColor.a<.25f)throw new Exception("Input has no visible editing state: focused="+input.isFocused+", focus="+focus.color+", pixels="+focus.Pixels+", fill="+input.targetGraphic.color+", expected="+CustomCardVisuals.Raised+", caret="+input.caretWidth+", selection="+input.selectionColor.a);
         Capture("input-edit-"+size.x,root.transform,size);
         input.text="12.3456789012345";input.onEndEdit.Invoke(input.text);yield return null;yield return null;
         if(Math.Abs(node.Second-.123456789012345)<1e-16==false||node.Operand("b").Kind!=CardNumberKind.Ratio)throw new Exception("Percent editing lost precision or meaning.");
@@ -334,7 +336,7 @@ public sealed class CustomCardPreviewBootstrap:MonoBehaviour
         if(owner.GetComponentsInChildren<TMP_Text>().Any(t=>t.text=="试算")||typeof(CustomCardWorkshop).Assembly.GetType("AuraToolsExp.Dll.Features.CustomCards.CustomCardTrial")!=null)throw new Exception("Removed trial feature is still shipped.");
         Set(owner,"tab",1);Invoke(owner,"Render");yield return null;yield return null;
         var cost=owner.GetComponentsInChildren<Transform>().First(t=>t.name=="CostStepper");var costInput=cost.GetComponentInChildren<TMP_InputField>();costInput.Select();costInput.ActivateInputField();yield return null;yield return null;
-        if(cost.GetComponent<Image>().color!=CustomCardVisuals.Raised||cost.Find("ControlBorder").GetComponent<CustomCardControlBorder>().color!=CustomCardVisuals.Gold)throw new Exception("Compound input did not show editing state on its shared border.");
+        if(cost.GetComponent<Image>().color!=CustomCardVisuals.Raised||cost.Find("FocusBorder").GetComponent<AuraTools.DetailUi.ToolboxOutline>().color!=AuraTools.DetailUi.ToolboxDesignTokens.Focus)throw new Exception("Compound input did not show editing state on its shared border.");
         Capture("input-cost-"+size.x,root.transform,size);costInput.DeactivateInputField();yield return null;
         Set(owner,"doc",Sample());Set(owner,"tab",0);Invoke(owner,"Render");yield return null;yield return null;
     }

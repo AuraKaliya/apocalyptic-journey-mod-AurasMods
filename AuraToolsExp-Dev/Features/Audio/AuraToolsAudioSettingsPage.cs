@@ -4,7 +4,6 @@ using AuraShared.Core;
 using AuraToolsExp.Dll.Config;
 using AuraToolsExp.Dll.Features.Settings;
 using AuraToolsExp.Dll.Infrastructure;
-using AuraUi.Shared;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -13,147 +12,70 @@ namespace AuraToolsExp.Dll.Features.Audio;
 public static class AuraToolsAudioSettingsPage
 {
     public static void ShowBattleBgm(Transform parent) => Show(parent, true);
-
     public static void ShowCardUse(Transform parent) => Show(parent, false);
 
     private static void Show(Transform parent, bool battleBgm)
     {
-        var title = battleBgm ? "战斗背景音乐设置" : "出牌音效设置";
-        var window = AuraToolsUi.CreateOverlay(
-            "AuraTools.AudioSettings." + (battleBgm ? "BattleBgm" : "CardUse"),
-            parent,
-            title);
+        var window = AuraToolsUi.CreateOverlay("AuraTools.AudioSettings." + (battleBgm ? "BattleBgm" : "CardUse"),
+            parent, battleBgm ? "战斗背景音乐设置" : "出牌音效设置");
         var content = AuraToolsUi.CreateScroll(window.transform, "AudioSettings");
-        var settings = battleBgm
-            ? AuraToolsConfigService.Audio.BattleBgm
-            : AuraToolsConfigService.Audio.CardUse;
-        CreateModeRow(content, settings, battleBgm, window.transform);
-        CreateAudioCommonRows(content, settings, battleBgm);
-        AuraToolsUi.AddText(
-            content,
-            battleBgm
-                ? "通用模式对所有角色使用同一首战斗音乐；高级模式可为每个角色单独配置。"
-                : "通用模式对所有角色使用同一出牌音效；高级模式可为每个角色单独配置。",
-            AuraToolsUi.HintFontSize,
-            TextAnchor.MiddleLeft,
-            AuraToolsUi.MutedText,
-            AuraToolsUi.TextMinHeight,
-            1f);
-    }
+        var settings = battleBgm ? AuraToolsConfigService.Audio.BattleBgm : AuraToolsConfigService.Audio.CardUse;
+        var sheet = ToolboxDetailUi.FormSheet(content, "Audio");
+        var scope = ToolboxDetailUi.FormGroup(sheet, "播放范围");
+        var mode = ToolboxDetailUi.Actions(ToolboxDetailUi.Field(scope, "配置模式", "选择通用音频，或为不同角色分别配置。"), "AudioMode");
+        Button? common = null, role = null;
+        void SelectMode(string next)
+        {
+            settings.Mode = next;
+            AuraToolsConfigService.SaveAudioFeature(battleBgm);
+            RefreshMode();
+        }
+        void RefreshMode()
+        {
+            ToolboxDetailUi.Selected(common, settings.Mode != AudioModes.Advanced);
+            ToolboxDetailUi.Selected(role, settings.Mode == AudioModes.Advanced);
+        }
+        common = AuraToolsUi.AddButton(mode, "通用", () => SelectMode(AudioModes.Common), 144, 40);
+        role = AuraToolsUi.AddButton(mode, "按角色", () => SelectMode(AudioModes.Advanced), 144, 40);
+        RefreshMode();
+        AuraToolsUi.AddButton(ToolboxDetailUi.Field(scope, "角色配置", "已有角色配置会继续保留。"),
+            "管理角色配置", () => AuraToolsAudioRoleEditor.Show(window.transform, battleBgm), 144, 40);
 
-    private static void CreateModeRow(
-        Transform parent,
-        AudioFeatureSettings settings,
-        bool battleBgm,
-        Transform overlayParent)
-    {
-        var row = CreateInlineRow(parent, "ModeRow");
-        var modeText = AuraToolsUi.AddText(
-            row.transform,
-            "模式：" + (settings.Mode == AudioModes.Advanced ? "高级（按角色）" : "通用"),
-            AuraToolsUi.BodyFontSize,
-            TextAnchor.MiddleLeft,
-            AuraToolsUi.Text,
-            AuraToolsUi.TextMinHeight,
-            1f);
-        Button? modeButton = null;
-        modeButton = AuraToolsUi.AddButton(
-            row.transform,
-            settings.Mode == AudioModes.Advanced ? "切到通用" : "切到高级",
-            () =>
-            {
-                settings.Mode = settings.Mode == AudioModes.Advanced
-                    ? AudioModes.Common
-                    : AudioModes.Advanced;
-                AuraToolsConfigService.SaveAudioFeature(battleBgm);
-                modeText.text = "模式：" + (settings.Mode == AudioModes.Advanced
-                    ? "高级（按角色）"
-                    : "通用");
-                AuraToolsUi.SetButtonLabel(
-                    modeButton,
-                    settings.Mode == AudioModes.Advanced ? "切到通用" : "切到高级");
-            },
-            96f);
-        AuraToolsUi.AddButton(
-            row.transform,
-            "角色配置",
-            () => AuraToolsAudioRoleEditor.Show(overlayParent, battleBgm),
-            96f);
-    }
-
-    private static void CreateAudioCommonRows(
-        Transform parent,
-        AudioFeatureSettings settings,
-        bool battleBgm)
-    {
-        var pathRow = CreateInlineRow(parent, "CommonAudioPathRow");
-        AuraToolsUi.AddText(
-            pathRow.transform,
-            "通用音频",
-            AuraToolsUi.BodyFontSize,
-            TextAnchor.MiddleLeft,
-            AuraToolsUi.Text,
-            AuraToolsUi.TextMinHeight,
-            0f,
-            86f);
-        InputField? pathInput = null;
-
-        var actionRow = CreateInlineRow(parent, "CommonAudioActionRow");
-        var pathStatus = AuraToolsUi.AddText(
-            actionRow.transform,
-            DescribeAudioPathStatus(settings.Common.RelativePath)
-            + " / 优先级 " + settings.Common.Priority,
-            AuraToolsUi.BodyFontSize,
-            TextAnchor.MiddleLeft,
-            AuraToolsUi.MutedText,
-            AuraToolsUi.TextMinHeight,
-            1f);
+        var group = ToolboxDetailUi.FormGroup(sheet, "通用音频");
+        var file = ToolboxDetailUi.Field(group, "音频文件", "选择文件后自动保存。留空恢复默认播放。路径可编辑或完整复制。");
+        string FileName()
+        {
+            if (string.IsNullOrWhiteSpace(settings.Common.RelativePath)) return "使用默认音频";
+            var name = Path.GetFileNameWithoutExtension(settings.Common.RelativePath);
+            return string.Equals(name,"content",StringComparison.OrdinalIgnoreCase)
+                ? Path.GetFileName(Path.GetDirectoryName(settings.Common.RelativePath)) : name;
+        }
+        var fileTitle = AuraToolsUi.AddText(file, FileName(),16,TextAnchor.MiddleLeft,AuraToolsUi.Text,32,1);
+        InputField? input = null;
+        Text? pathStatus = null;
         void RefreshPath()
         {
-            if (pathInput != null)
-            {
-                pathInput.text = settings.Common.RelativePath;
-            }
-            pathStatus.text = DescribeAudioPathStatus(settings.Common.RelativePath)
-                              + " / 优先级 " + settings.Common.Priority;
+            if (window == null) return;
+            fileTitle.text = FileName();
+            if (input != null) input.SetTextWithoutNotify(settings.Common.RelativePath);
+            if (pathStatus != null) pathStatus.text = DescribeAudioPathStatus(settings.Common.RelativePath);
         }
-
-        pathInput = AuraToolsUi.AddInput(
-            pathRow.transform,
-            settings.Common.RelativePath,
-            value => ApplyCommonAudioPath(settings, battleBgm, value, RefreshPath),
-            260f,
-            AuraToolsUi.StandardButtonHeight,
-            flexibleWidth: true);
-        AuraToolsUi.AddButton(actionRow.transform, "选择音频", () =>
-        {
-            OptionalFileDialog.PickAudioFileAsync(
-                FileResourceUtil.CommonAudioDirectory(),
-                result =>
-                {
-                    if (result.Selected)
-                    {
-                        ApplyCommonAudioPath(
-                            settings,
-                            battleBgm,
-                            result.Path,
-                            RefreshPath);
-                        return;
-                    }
-
-                    if (result.Status != OptionalFileDialogStatus.Cancelled)
-                    {
-                        AuraToolsLog.Warn(
-                            "[AudioSettings] audio picker unavailable: "
-                            + result.Message);
-                    }
-                });
-        }, 88f);
-        AuraToolsUi.AddButton(
-            actionRow.transform,
-            "打开目录",
-            () => FileResourceUtil.OpenDirectory(FileResourceUtil.CommonAudioDirectory()),
-            88f);
+        input = AuraToolsUi.AddInput(file, settings.Common.RelativePath,
+            value => ApplyCommonAudioPath(settings, battleBgm, value, RefreshPath), 480, 40);
+        var actions = ToolboxDetailUi.Actions(file, "AudioFileActions");
+        AuraToolsUi.AddButton(actions, "选择音频", () => OptionalFileDialog.PickAudioFileAsync(
+            FileResourceUtil.CommonAudioDirectory(), result =>
+            {
+                if (window == null) return;
+                if (result.Selected) ApplyCommonAudioPath(settings, battleBgm, result.Path, RefreshPath);
+                else if (result.Status != OptionalFileDialogStatus.Cancelled)
+                    AuraToolsLog.Warn("[AudioSettings] audio picker unavailable: " + result.Message);
+            }), 104, 40);
+        AuraToolsUi.AddButton(actions, "打开目录", () => FileResourceUtil.OpenDirectory(FileResourceUtil.CommonAudioDirectory()), 104, 40);
+        pathStatus = AuraToolsUi.AddText(ToolboxDetailUi.Field(group, "文件状态"),
+            DescribeAudioPathStatus(settings.Common.RelativePath), 16, TextAnchor.MiddleLeft, AuraToolsUi.MutedText, 40, 1);
+        AuraToolsUi.AddText(ToolboxDetailUi.Field(group, "播放优先级", "当前资源的优先级信息。"),
+            settings.Common.Priority.ToString(), 16, TextAnchor.MiddleLeft, AuraToolsUi.Text, 40, 1);
     }
 
     private static void ApplyCommonAudioPath(
@@ -213,17 +135,4 @@ public static class AuraToolsAudioSettingsPage
             : "文件缺失";
     }
 
-    private static GameObject CreateInlineRow(Transform parent, string name)
-    {
-        var row = AuraToolsUi.CreateLayout(name, parent);
-        AuraUiStableId.Assign(row, "audio-settings." + name);
-        AuraToolsUi.SetFixedHeight(row, AuraToolsUi.InlineRowHeight);
-        var layout = row.AddComponent<HorizontalLayoutGroup>();
-        layout.spacing = 8f;
-        layout.childControlWidth = true;
-        layout.childControlHeight = true;
-        layout.childForceExpandWidth = false;
-        layout.childForceExpandHeight = false;
-        return row;
-    }
 }

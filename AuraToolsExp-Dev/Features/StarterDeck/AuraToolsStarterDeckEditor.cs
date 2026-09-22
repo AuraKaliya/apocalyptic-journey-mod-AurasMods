@@ -82,7 +82,7 @@ public static class AuraToolsStarterDeckEditor
         {
             var toolbar = Settings.AuraToolsUi.CreateLayout("CustomStartToolbar", window);
             Settings.AuraToolsUi.SetFixedHeight(toolbar, Settings.AuraToolsUi.ToolbarHeight);
-            var toolbarLayout = toolbar.AddComponent<HorizontalLayoutGroup>();
+            var toolbarLayout = toolbar.AddComponent<AuraTools.DetailUi.ToolboxFlowLayout>();
             toolbarLayout.spacing = 8f;
             toolbarLayout.childControlWidth = true;
             toolbarLayout.childControlHeight = true;
@@ -116,11 +116,11 @@ public static class AuraToolsStarterDeckEditor
             body = Settings.AuraToolsUi.CreateLayout("CustomStartBody", window).transform;
             var bodyElement = body.gameObject.AddComponent<LayoutElement>();
             bodyElement.flexibleHeight = 1f;
-            bodyElement.minHeight = 420f;
+            bodyElement.minHeight = 0f;
 
             var footer = Settings.AuraToolsUi.CreateLayout("CustomStartFooter", window);
             Settings.AuraToolsUi.SetFixedHeight(footer, Settings.AuraToolsUi.FooterHeight);
-            var footerLayout = footer.AddComponent<HorizontalLayoutGroup>();
+            var footerLayout = footer.AddComponent<AuraTools.DetailUi.ToolboxFlowLayout>();
             footerLayout.spacing = 8f;
             footerLayout.childControlWidth = true;
             footerLayout.childControlHeight = true;
@@ -138,8 +138,8 @@ public static class AuraToolsStarterDeckEditor
             {
                 Settings.AuraToolsUi.AddButton(footer.transform, "恢复全局", RestoreCurrentTab, 96f);
             }
-            Settings.AuraToolsUi.AddButton(footer.transform, "清空当前", ClearCurrentTab, 96f);
-            Settings.AuraToolsUi.AddButton(footer.transform, "保存", Save, 88f);
+            Settings.AuraToolsUi.AddDestructiveButton(footer.transform, "清空当前", ClearCurrentTab, 96f);
+            ToolboxDetailUi.Primary(Settings.AuraToolsUi.AddButton(footer.transform, "保存", Save, 88f));
             RefreshTabButtons();
             RebuildBody();
         }
@@ -198,7 +198,7 @@ public static class AuraToolsStarterDeckEditor
             var header = Settings.AuraToolsUi.CreateLayout("Header", column.transform);
             Settings.AuraToolsUi.SetFixedHeight(header, Settings.AuraToolsUi.ColumnHeaderHeight);
             Settings.AuraToolsUi.AddImage(header, Settings.AuraToolsUi.Header);
-            var headerLayout = header.AddComponent<HorizontalLayoutGroup>();
+            var headerLayout = header.AddComponent<AuraTools.DetailUi.ToolboxFlowLayout>();
             headerLayout.padding = new RectOffset(10, 10, 2, 2);
             headerLayout.childControlWidth = true;
             headerLayout.childControlHeight = true;
@@ -317,7 +317,7 @@ public static class AuraToolsStarterDeckEditor
                 if (expanded) expandedGroups.Add(groupId); else expandedGroups.Remove(groupId);
                 Bind();
             });
-            var headerLayout = header.AddComponent<HorizontalLayoutGroup>();
+            var headerLayout = header.AddComponent<AuraTools.DetailUi.ToolboxFlowLayout>();
             headerLayout.padding = new RectOffset(10, 10, 2, 2);
             headerLayout.childControlWidth = true;
             headerLayout.childControlHeight = true;
@@ -345,7 +345,7 @@ public static class AuraToolsStarterDeckEditor
 
         private void CreateCardCandidateRow(Transform parent, string cardId)
         {
-            var row = CreateRow(parent, "Card-" + cardId);
+            var row = CreateRow(parent, "Card-" + cardId, new float[]{48,-1,94,76});
             CreateIcon(row.transform, AuraToolsStarterDeckRuntime.TryLoadCardIcon(cardId), AuraToolsStarterDeckRuntime.CardCost(cardId));
             Settings.AuraToolsUi.AddText(
                 row.transform,
@@ -379,7 +379,7 @@ public static class AuraToolsStarterDeckEditor
 
         private void CreateRelicCandidateRow(Transform parent, string relicId)
         {
-            var row = CreateRow(parent, "Relic-" + relicId);
+            var row = CreateRow(parent, "Relic-" + relicId, new float[]{48,-1,94,76});
             CreateIcon(row.transform, AuraToolsStarterDeckRuntime.TryLoadRelicIcon(relicId), AuraToolsStarterDeckRuntime.RelicRarity(relicId));
             Settings.AuraToolsUi.AddText(
                 row.transform,
@@ -429,7 +429,7 @@ public static class AuraToolsStarterDeckEditor
             {
                 var captured = index;
                 var id = ids[index];
-                var row = CreateRow(selectedContent, "Selected-" + index);
+                var row = CreateRow(selectedContent, "Selected-" + index, new float[]{48,-1,48,48,76});
                 var icon = cardTab
                     ? AuraToolsStarterDeckRuntime.TryLoadCardIcon(id)
                     : AuraToolsStarterDeckRuntime.TryLoadRelicIcon(id);
@@ -446,7 +446,7 @@ public static class AuraToolsStarterDeckEditor
                     1f);
                 Settings.AuraToolsUi.AddButton(row.transform, "↑", () => Move(ids, captured, -1), 42f, 30f).interactable = index > 0;
                 Settings.AuraToolsUi.AddButton(row.transform, "↓", () => Move(ids, captured, 1), 42f, 30f).interactable = index + 1 < ids.Count;
-                Settings.AuraToolsUi.AddButton(row.transform, "移除", () =>
+                Settings.AuraToolsUi.AddDestructiveButton(row.transform, "移除", () =>
                 {
                     if (captured >= 0 && captured < ids.Count)
                     {
@@ -680,7 +680,7 @@ public static class AuraToolsStarterDeckEditor
             }
             var footer = Settings.AuraToolsUi.CreateLayout("ImportFooter", window.transform);
             Settings.AuraToolsUi.SetFixedHeight(footer, Settings.AuraToolsUi.FooterHeight);
-            var layout = footer.AddComponent<HorizontalLayoutGroup>();
+            var layout = footer.AddComponent<AuraTools.DetailUi.ToolboxFlowLayout>();
             layout.spacing = 8f;
             layout.childControlWidth = true;
             layout.childControlHeight = true;
@@ -760,12 +760,12 @@ public static class AuraToolsStarterDeckEditor
             if (cardTabButton != null)
             {
                 Settings.AuraToolsUi.SetButtonLabel(cardTabButton, "卡牌 " + cards.Count + "/15");
-                cardTabButton.interactable = !cardTab;
+                ToolboxDetailUi.Selected(cardTabButton, cardTab);
             }
             if (relicTabButton != null)
             {
                 Settings.AuraToolsUi.SetButtonLabel(relicTabButton, "遗物 " + relics.Count + "/6");
-                relicTabButton.interactable = cardTab;
+                ToolboxDetailUi.Selected(relicTabButton, !cardTab);
             }
         }
 
@@ -778,12 +778,13 @@ public static class AuraToolsStarterDeckEditor
         }
     }
 
-    private static GameObject CreateRow(Transform parent, string name)
+    private static GameObject CreateRow(Transform parent, string name, float[]? columns = null)
     {
+        if(columns!=null)return Settings.ToolboxDetailUi.DataRow(parent,name,columns,56);
         var row = Settings.AuraToolsUi.CreateLayout(name, parent);
         Settings.AuraToolsUi.SetFixedHeight(row, Settings.AuraToolsUi.DataRowHeight);
         Settings.AuraToolsUi.AddImage(row, Settings.AuraToolsUi.Row);
-        var layout = row.AddComponent<HorizontalLayoutGroup>();
+        var layout = row.AddComponent<AuraTools.DetailUi.ToolboxFlowLayout>();
         layout.padding = new RectOffset(8, 8, 2, 2);
         layout.spacing = 8f;
         layout.childControlWidth = true;

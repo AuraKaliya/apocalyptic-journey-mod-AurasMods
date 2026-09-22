@@ -13,6 +13,14 @@ if ($roles.Count -eq 0 -or @($roles | Group-Object id | Where-Object Count -ne 1
 $sharedRoot = Join-Path $root 'AuraToolsExp/SharedResources'
 $registry = Get-Content -LiteralPath (Join-Path $sharedRoot 'cg.registry.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 $registration = Get-Content -LiteralPath (Join-Path $sharedRoot 'aura.registration.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+# The supported v4 installation already owned this resource. Replacing its
+# contents without a version increase rejects the entire package at activation.
+$previousCareer18Hash = '2E0C9B1750D59C3AFA062F4448EBAB93D229023254D80F135319A99BD15B1B77'
+$career18 = @($registration.resources | Where-Object { $_.featureId -eq 'Feast' -and $_.scopeId -eq 'career_18' })
+if ($career18.Count -eq 1 -and [long]$registration.packageVersion -le 4 -and
+    (Get-FileHash -LiteralPath (Join-Path $sharedRoot $career18[0].source)).Hash -ne $previousCareer18Hash) {
+    throw 'Changed official feast content must upgrade the supported v4 resource package; bump packageVersion, not schemaVersion.'
+}
 if (@($registry.entries | Group-Object cgId | Where-Object Count -ne 1).Count -gt 0) { throw 'Duplicate CG identity.' }
 $entries = @($registry.entries | Where-Object {
     $_.subjectType -eq 'role' -and $_.tags -contains 'official-role' -and $_.signals -contains 'aura.role.feast.completed'
@@ -30,6 +38,7 @@ foreach ($role in $roles) {
     })
     if ($resources.Count -ne 1) { throw "Official feast resource/alias missing or ambiguous: $($role.id)" }
     $resource = $resources[0]
+    if ($resource.metadata.displayName -ne $entry.displayName) { throw "Official feast catalog must display its declared player-facing name: $($role.id)" }
     $logical = "CG/Role/$($resource.scopeId)/Feast/AuraToolsExp/$($resource.resourceId)/$($resource.fileName)"
     if ($entry.media.resource -ne $logical -or $entry.media.fallbackImage -ne $logical) { throw "Feast resource does not resolve: $($entry.cgId)" }
     $path = [IO.Path]::GetFullPath((Join-Path $sharedRoot $resource.source))

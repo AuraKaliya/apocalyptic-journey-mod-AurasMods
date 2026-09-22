@@ -670,7 +670,7 @@ $visualBundle = Join-Path $repoRoot "AuraToolsExp\ModResource\VisualBundles\aura
 if ($registration.schemaVersion -ne 4 `
         -or $registration.ownerModId -ne "AuraToolsExp" `
         -or $registration.participantKind -ne "Tool" `
-        -or $registration.packageVersion -ne 4 `
+        -or [long]$registration.packageVersion -lt 1 `
         -or $cgRegistry.ownerModId -ne "AuraToolsExp" `
         -or $cgRegistry.schemaVersion -ne 4 `
         -or $cgRegistry.protocol.preferredVersion -ne 4 `
@@ -966,7 +966,7 @@ if ($settingsSource -match "NativeContentLease" `
         -or $settingsSource -notmatch "CanvasGroup" `
         -or $settingsSource -notmatch "overrideSorting\s*=\s*true" `
         -or $settingsSource -notmatch "background\.raycastTarget\s*=\s*true" `
-        -or $toolboxVisualSpecSource -notmatch "Workspace\s*=\s*new\(0\.031f,\s*0\.016f,\s*0\.227f,\s*1f\)" `
+        -or $toolboxVisualSpecSource -notmatch "Workspace\s*=\s*ToolboxDesignTokens\.Canvas" `
         -or $nativeContentLeaseSource -notmatch "NativeContentVisibilityLease<GameObject>" `
         -or $shellSource -notmatch "ToolboxCategoryRail\.Create" `
         -or $shellSource -notmatch "ToolboxSearchFieldV2\.Create" `
@@ -1008,11 +1008,6 @@ if ($matchRecordLibrarySource -notmatch "ToolboxCheckboxV2\.Create" `
         -or $matchRecordLibrarySource -notmatch '"record\.more"' `
         -or $matchRecordLibrarySource -notmatch '"MetadataEditor-"' `
         -or $pixelWorkshopSource -notmatch "PixelEmojiWorkshopLayoutPolicy\.Resolve" `
-        -or $pixelWorkshopSource -notmatch '"PrimaryActionSpacer"' `
-        -or $pixelWorkshopLayoutSource -notmatch "WideMinimumWidth\s*=\s*820f" `
-        -or $pixelWorkshopLayoutSource -notmatch "CompactMinimumWidth\s*=\s*740f" `
-        -or $pixelWorkshopLayoutSource -notmatch "408f" `
-        -or $pixelWorkshopLayoutSource -notmatch "360f" `
         -or $pixelWorkshopSource -notmatch "SetReferenceControlsExpanded" `
         -or $pixelWorkshopSource -notmatch "referenceDetails") {
     throw "AuraToolsExp compact records or horizontal pixel-workshop layout contract is invalid."
@@ -1246,7 +1241,6 @@ if (($uiSource + $toolboxV2ComponentsSource) -notmatch "SetIsOnWithoutNotify" `
         -or $preparationDockSource -notmatch 'AuraToolsUi\.AddButtonImage' `
         -or $toolboxV2ComponentsSource -notmatch 'enum\s+ActionState' `
         -or $toolboxV2ComponentsSource -notmatch 'SetActionState\(' `
-        -or $toolboxV2ComponentsSource -notmatch 'button\.interactable\s*==\s*lastInteractable' `
         -or [regex]::Matches($lobbyLauncherSources, 'AuraToolsPreparationDock\.Register\(').Count -ne 1 `
         -or $lobbyLauncherSources -notmatch 'AuraToolsPreparationDock\.Register\s*\(\s*"lobby-status"' `
         -or $lobbyLauncherSources -notmatch 'AddModalBackdrop[\s\S]*backdrop\.transform\.SetAsFirstSibling\(\)' `

@@ -5,6 +5,7 @@ using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
+using Data.Save;
 using AuraGameData.Shared;
 using AuraGameData.Shared.GameApi;
 using AuraMode.Shared;
@@ -24,6 +25,7 @@ using UnityEngine;
 using Witch;
 using Witch.Core;
 using Witch.Mod;
+using Witch.UI.Window;
 
 namespace AuraToolsExp.Dll.Features.AdventureArchive;
 
@@ -32,19 +34,22 @@ internal static class AdventureArchiveRuntime
     private const string Owner = "AdventureArchive";
     private static bool initialized;
     private static ModConfig? currentConfig;
-    private static string activeAdventureId = "";
+    private static AdventureArchiveSession? session;
+    private static AdventureArchiveSession Session => session ??= new AdventureArchiveSession(AdventureArchiveStorage.Database);
+    private static string activeAdventureId => session?.AdventureId ?? "";
+    private static bool adventureEntered;
+    private static string enteredSaveKey = "";
     private static string activeNetworkAdventureId = "";
     private static string activePerspectivePlayerId = "";
     private static long captureRoomGeneration = -1;
     private static DateTime associationRetryAt;
-    private static string lastCompletedAdventureId = "";
     private static IDisposable? lifecycle;
     private static RoleTable? observedRole;
     private static AdventureArchiveSnapshot? lastSnapshot;
     private static string lastSnapshotSignature = "";
     private static string pendingSnapshotReason = "";
     private static string activeEventId = "";
-    private static int eventOccurrence;
+    private static string eventOccurrence = "";
     private static string lastMapIdentity = "";
     private static int cachedCount;
 
@@ -64,21 +69,24 @@ internal static class AdventureArchiveRuntime
         initialized = true;
         currentConfig = modConfig;
         AuraNetworkIdentityRuntime.Changed += OnNetworkIdentityChanged;
-        AuraNetworkIdentityRuntime.Updating += RetryPendingAssociation;
+        AuraNetworkIdentityRuntime.Updating += Tick;
+        Application.quitting += OnApplicationQuitting;
         AuraToolsConfigService.SubscribeModule(AuraToolModuleIds.AdventureArchive, OnConfigChanged);
-        AuraToolsHookRegistry.After(modConfig, "GameEntryUI.StartGame", _ => BeginNewAdventure(), Owner);
-        AuraToolsHookRegistry.After(modConfig, "NormalMapManager.InitRoleTable", _ => ScheduleAdventureReady(), Owner);
-        AuraToolsHookRegistry.After(modConfig, "SublimationManager.InitRoleTable", _ => ScheduleAdventureReady(), Owner);
-        AuraToolsHookRegistry.After(modConfig, "SlotMachineManager.InitRoleTable", _ => ScheduleAdventureReady(), Owner);
+        // These lifecycle witnesses also maintain already recorded adventures while
+        // collection is disabled. Preparation and StartGame's early returns do not commit a run.
+        AuraToolsHookRegistry.AfterRouted(modConfig, "RoleTable.Listen", OnRoleCommitted, Owner);
+        AuraToolsHookRegistry.BeforeRouted(modConfig, "GameSaveManager.Select", OnSaveSelecting, Owner);
+        AuraToolsHookRegistry.AfterRouted(modConfig, "SaveInfo.Delete", OnSaveDeleted, Owner);
+        AuraToolsHookRegistry.BeforeRouted(modConfig, "GameApp.ReturnToMenu", _ => LeaveAdventure("返回主菜单"), Owner);
+        AuraToolsHookRegistry.BeforeRouted(modConfig, "GameExitUI.Start", _ => CompleteSave(GameSaveManager.GetNowSave(), GameExitUI.loss ? "Loss" : "Win", "settlement"), Owner);
+        AuraToolsHookRegistry.BeforeRouted(modConfig, "SlotSettlementUI.Start", _ => CompleteSave(GameSaveManager.GetNowSave(), SlotSettlementUI.PendingRecordClearAchievement ? "Win" : "Ended", "settlement"), Owner);
         AuraToolsHookRegistry.After(modConfig, "MapSelectUI.ReadyToSelect", _ => ScheduleSnapshot("map-ready"), Owner);
         AuraToolsHookRegistry.Before(modConfig, "MapManager.CmdNextMap", _ => CaptureMapDeparture(), Owner);
         AuraToolsHookRegistry.After(modConfig, "CardChoiceUI.Select", CaptureReward, Owner);
         AuraToolsHookRegistry.After(modConfig, "ShopItem.TryBuy", _ => ScheduleSnapshot("shop"), Owner);
         AuraToolsHookRegistry.After(modConfig, "EventUI.Init", CaptureEventStart, Owner);
         AuraToolsHookRegistry.After(modConfig, "EventUI.Entry", _ => ScheduleSnapshot("event-complete"), Owner);
-        AuraToolsHookRegistry.Before(modConfig, "GameApp.GameOver", CompleteFromHook, Owner);
-        AuraToolsHookRegistry.Before(modConfig, "PlayerManager.GameOver", CompleteFromHook, Owner);
-        AuraToolsHookRegistry.After(modConfig, "GameExitUI.Start", context => Complete("Exited", HookSource(context)), Owner);
+        Run("recover archived sessions", () => { _ = Session; RefreshCount(); });
         ApplyModuleActivation(Enabled);
         if (!Enabled) return;
         Run("initialize", () =>
@@ -104,10 +112,10 @@ internal static class AdventureArchiveRuntime
         if (!initialized || currentConfig == null) return;
         if (!enabled)
         {
+            Run("pause disabled capture", () => SuspendCapture("暂停记录"));
             lifecycle?.Dispose();
             lifecycle = null;
             UnbindRoleTable();
-            ResetActiveState();
             return;
         }
 
@@ -124,24 +132,76 @@ internal static class AdventureArchiveRuntime
             },
             AuraToolsLog.Debug,
             AuraToolsLog.Warn);
+        if (adventureEntered) BeginAdventure(partial: true);
     }
 
-    private static void BeginNewAdventure()
+    private static void OnRoleCommitted(ModHookContext context)
     {
-        if (!Enabled) return;
+        if (context.Target is not RoleTable role || !ReferenceEquals(role, RoleTable.Instance) || !role.IsStarted) return;
+        if (GameApp.Instance == null || GameApp.Instance.HouseItem == null || GameApp.Instance.HouseItem.activeSelf) return;
+        adventureEntered = true;
+        enteredSaveKey = SaveKey(GameSaveManager.GetNowSave());
+        BeginAdventure();
+    }
+
+    private static void OnSaveSelecting(ModHookContext context)
+    {
+        var save = context.Arguments?.OfType<SaveInfo>().FirstOrDefault();
+        if (adventureEntered && enteredSaveKey == SaveKey(save)) return;
+        LeaveAdventure("切换存档");
+    }
+
+    private static void OnSaveDeleted(ModHookContext context)
+    {
+        if (context.Target is SaveInfo save) CompleteSave(save, "Abandoned", "save-deleted");
+    }
+
+    private static void CompleteSave(SaveInfo? save, string result, string source)
+    {
+        if (save == null) return;
+        Run("finish saved adventure", () =>
+        {
+            foreach (var id in AdventureArchiveStorage.Database.FindForDeletedSave(SaveKey(save), NetworkId(save)))
+            {
+                if (id == activeAdventureId)
+                {
+                    if (source == "settlement") CaptureSnapshot("adventure-end", emitChanges: true);
+                    Session.Complete(result, source);
+                    UnbindRoleTable();
+                    ResetActiveState();
+                    adventureEntered = false;
+                }
+                else AdventureArchiveStorage.Database.Complete(id, result, source: source);
+            }
+            RefreshCount();
+            AuraToolModuleHost.RefreshState(AuraToolModuleIds.AdventureArchive);
+        });
+    }
+
+    private static string SaveKey(SaveInfo? save)
+        => save == null || string.IsNullOrWhiteSpace(save.Name) ? "" : save.Name + "|" + save.CreatedTime + "|" + save.Seed;
+
+    private static string NetworkId(SaveInfo save)
+        => save.GameVars != null && save.GameVars.TryGetValue(AuraNetworkIdentityRuntime.AdventureKey, out var id)
+            && AuraNetworkIdentityState.ValidId(id) ? id : "";
+
+    private static void BeginAdventure(bool partial = false)
+    {
+        if (!Enabled || !adventureEntered || GameSaveManager.GetNowSave() == null) return;
         Run("begin adventure", () =>
         {
-            UnbindRoleTable();
-            ResetCaptureState();
             AuraNetworkIdentityRuntime.EnsureCurrentAdventure();
+            adventureEntered = true;
             activeNetworkAdventureId = AuraNetworkIdentityRuntime.AdventureId;
             activePerspectivePlayerId = AuraNetworkIdentityRuntime.LocalPlayerId;
             captureRoomGeneration = AuraNetworkIdentityRuntime.RoomGeneration;
-            activeAdventureId = activeNetworkAdventureId.Length == 0 ? ""
-                : AdventureArchiveStorage.Database.FindForNetworkAdventure(activeNetworkAdventureId, activePerspectivePlayerId);
-            if (activeAdventureId.Length == 0) activeAdventureId = Guid.NewGuid().ToString("N");
-            lastCompletedAdventureId = "";
-            BeginRecord("start-game");
+            var record = BuildRecord("start-game");
+            record.DurationState = partial ? AdventureArchiveSchema.PartialDuration : AdventureArchiveSchema.RecordedDuration;
+            var started = Session.Start(record);
+            activeNetworkAdventureId = Session.NetworkAdventureId;
+            if (!started) return;
+            UnbindRoleTable();
+            ResetCaptureState();
             var modeId = ResolveModeId();
             AppendEvent(
                 "adventure-start",
@@ -149,6 +209,7 @@ internal static class AdventureArchiveRuntime
                 AuraToolsPlayerDisplay.ModeName(modeId),
                 new JObject { ["modeId"] = modeId },
                 "adventure-start");
+            ScheduleAdventureReady();
             AdventureArchiveStorage.Database.Prune(AuraToolsConfigService.AdventureArchive.MaximumAdventures);
             RefreshCount();
             AuraToolModuleHost.RefreshState(AuraToolModuleIds.AdventureArchive);
@@ -157,16 +218,7 @@ internal static class AdventureArchiveRuntime
 
     private static bool EnsureActive(string stage)
     {
-        if (!string.IsNullOrWhiteSpace(activeAdventureId)) return true;
-        if (AuraNetworkIdentityRuntime.AdventureId.Length == 0) return false;
-        activeNetworkAdventureId = AuraNetworkIdentityRuntime.AdventureId;
-        activePerspectivePlayerId = AuraNetworkIdentityRuntime.LocalPlayerId;
-        captureRoomGeneration = AuraNetworkIdentityRuntime.RoomGeneration;
-        activeAdventureId = AdventureArchiveStorage.Database.FindForNetworkAdventure(activeNetworkAdventureId, activePerspectivePlayerId);
-        if (activeAdventureId.Length == 0) activeAdventureId = Guid.NewGuid().ToString("N");
-        if (activeAdventureId == lastCompletedAdventureId) { activeAdventureId = ""; return false; }
-        BeginRecord(stage);
-        return true;
+        return Enabled && adventureEntered && activeAdventureId.Length > 0;
     }
 
     private static void OnNetworkIdentityChanged()
@@ -175,27 +227,28 @@ internal static class AdventureArchiveRuntime
         if (captureRoomGeneration != AuraNetworkIdentityRuntime.RoomGeneration
             || activePerspectivePlayerId != AuraNetworkIdentityRuntime.LocalPlayerId)
         {
-            UnbindRoleTable();
-            ResetActiveState();
+            LeaveAdventure("离开房间");
             return;
         }
         var id = AuraNetworkIdentityRuntime.AdventureId;
         if (id.Length == 0) return;
         if (activeNetworkAdventureId.Length == 0)
         {
-            activeAdventureId = AdventureArchiveStorage.Database.BindPendingAdventure(activeAdventureId, id, activePerspectivePlayerId);
+            var previousId = activeAdventureId;
+            Session.BindNetwork(id, activePerspectivePlayerId);
             activeNetworkAdventureId = id;
+            if (previousId != activeAdventureId) ScheduleAdventureReady();
             RefreshCount();
         }
         else if (id != activeNetworkAdventureId)
         {
-            UnbindRoleTable();
-            ResetActiveState();
+            LeaveAdventure("切换冒险");
         }
     }
 
-    private static void RetryPendingAssociation()
+    private static void Tick()
     {
+        session?.Checkpoint();
         if (!Enabled || activeAdventureId.Length == 0 || activeNetworkAdventureId.Length > 0
             || AuraNetworkIdentityRuntime.AdventureId.Length == 0 || DateTime.UtcNow < associationRetryAt) return;
         associationRetryAt = DateTime.UtcNow.AddSeconds(5);
@@ -203,15 +256,19 @@ internal static class AdventureArchiveRuntime
     }
 
     private static void BeginRecord(string stage)
+        => AdventureArchiveStorage.Database.Begin(BuildRecord(stage));
+
+    private static AdventureArchiveRecord BuildRecord(string stage)
     {
         var roleId = ResolveRoleId();
         var modeId = ResolveModeId();
-        AdventureArchiveStorage.Database.Begin(new AdventureArchiveRecord
+        return new AdventureArchiveRecord
         {
             AdventureId = activeAdventureId,
             NetworkAdventureId = activeNetworkAdventureId,
             PerspectivePlayerId = activePerspectivePlayerId,
             AssociationState = activeNetworkAdventureId.Length == 0 ? "Pending" : "Ready",
+            SaveKey = SaveKey(GameSaveManager.GetNowSave()),
             StartedUtc = DateTime.UtcNow.ToString("O"),
             ModeId = modeId,
             ModeName = AuraToolsPlayerDisplay.ModeName(modeId),
@@ -221,18 +278,20 @@ internal static class AdventureArchiveRuntime
             ToolBuild = typeof(AuraToolsMatchRecordsRuntime).Assembly.GetName().Version?.ToString() ?? "unknown",
             ModFingerprint = MatchReplayRecorder.CurrentRuntimeFingerprint(),
             LatestStage = stage
-        });
+        };
     }
 
     private static void ScheduleAdventureReady()
     {
         if (!Enabled || !EnsureActive("adventure-ready")) return;
+        var generation = Session.Generation;
+        var id = activeAdventureId;
         AuraSharedFrameScheduler.RunOnceNextFrame(new AuraSharedFrameActionRequest
         {
             OwnerId = AuraToolsIds.ModId,
             Key = "adventure-archive-ready:" + activeAdventureId,
             Source = "AdventureArchive.AdventureReady",
-            Action = BindRoleTableAndCaptureInitialState
+            Action = () => { if (Session.Matches(generation, id)) BindRoleTableAndCaptureInitialState(); }
         });
     }
 
@@ -283,6 +342,8 @@ internal static class AdventureArchiveRuntime
     private static void ScheduleSnapshot(string reason)
     {
         if (!Enabled || !EnsureActive(reason)) return;
+        var generation = Session.Generation;
+        var id = activeAdventureId;
         pendingSnapshotReason = PreferReason(pendingSnapshotReason, reason);
         AuraSharedFrameScheduler.RunOnceNextFrame(new AuraSharedFrameActionRequest
         {
@@ -291,6 +352,7 @@ internal static class AdventureArchiveRuntime
             Source = "AdventureArchive." + reason,
             Action = () =>
             {
+                if (!Session.Matches(generation, id)) return;
                 var pending = pendingSnapshotReason;
                 pendingSnapshotReason = "";
                 CaptureSnapshot(string.IsNullOrWhiteSpace(pending) ? reason : pending, emitChanges: true);
@@ -427,7 +489,7 @@ internal static class AdventureArchiveRuntime
     {
         if (!Enabled || !EnsureActive("event")) return;
         activeEventId = context.Arguments?.OfType<string>().FirstOrDefault() ?? "";
-        eventOccurrence++;
+        eventOccurrence = Guid.NewGuid().ToString("N");
         var name = EventName(activeEventId);
         AppendEvent("event", "触发事件", name,
             new JObject { ["eventId"] = activeEventId, ["eventName"] = name },
@@ -438,6 +500,9 @@ internal static class AdventureArchiveRuntime
     private static void AttachEventChoiceObservers(UnityEngine.Component? eventUi)
     {
         if (eventUi == null) return;
+        var generation = Session.Generation;
+        var adventureId = activeAdventureId;
+        var occurrence = eventOccurrence;
         var config = ReflectionUtil.GetMemberValue(eventUi, "dataConfig") as IDataConfig;
         for (var option = 1; option <= 4; option++)
         {
@@ -445,7 +510,11 @@ internal static class AdventureArchiveRuntime
             var root = eventUi.transform.Find("Windows/Map0/Content/Selector/option" + option);
             var manager = root?.GetComponent<ButtonManager>();
             if (manager == null) continue;
-            manager.onClick.AddListener(() => CaptureEventChoice(config, index));
+            manager.onClick.AddListener(() =>
+            {
+                if (Session.Matches(generation, adventureId) && occurrence == eventOccurrence)
+                    CaptureEventChoice(config, index);
+            });
         }
     }
 
@@ -496,27 +565,24 @@ internal static class AdventureArchiveRuntime
         AuraToolModuleHost.RefreshState(AuraToolModuleIds.AdventureArchive);
     }
 
-    private static void CompleteFromHook(ModHookContext context)
+    private static void LeaveAdventure(string reason)
     {
-        Complete(DamageMeterSettlementRuntime.FightResult(context), HookSource(context));
+        adventureEntered = false;
+        enteredSaveKey = "";
+        Run("suspend adventure", () => SuspendCapture(reason));
     }
 
-    private static void Complete(string result, string source)
+    private static void SuspendCapture(string reason)
     {
-        if (!Enabled || string.IsNullOrWhiteSpace(activeAdventureId)) return;
-        Run("complete adventure", () =>
-        {
-            CaptureSnapshot("adventure-end", emitChanges: true);
-            AppendEvent("adventure-end", "冒险结束", AuraToolsPlayerDisplay.BattleResult(result),
-                new JObject { ["result"] = result, ["source"] = source }, "adventure-end");
-            AdventureArchiveStorage.Database.Complete(activeAdventureId, result);
-            lastCompletedAdventureId = activeAdventureId;
-            UnbindRoleTable();
-            ResetActiveState();
-            RefreshCount();
-            AuraToolModuleHost.RefreshState(AuraToolModuleIds.AdventureArchive);
-        });
+        session?.Suspend(reason);
+        UnbindRoleTable();
+        ResetActiveState();
     }
+
+    private static void OnApplicationQuitting() => LeaveAdventure("退出游戏");
+
+    internal static long? LiveElapsedMilliseconds(string adventureId)
+        => session?.Active == true && session.AdventureId == adventureId ? session.ElapsedMilliseconds : (long?)null;
 
     private static void AppendEvent(
         string kind,
@@ -691,12 +757,6 @@ internal static class AdventureArchiveRuntime
 
     private static string Signed(int value) => value > 0 ? "+" + value : value.ToString();
 
-    private static string HookSource(ModHookContext context)
-    {
-        try { return context.Target?.GetType().Name ?? "unknown"; }
-        catch { return "unknown"; }
-    }
-
     private static void UnbindRoleTable()
     {
         if (observedRole == null) return;
@@ -715,7 +775,7 @@ internal static class AdventureArchiveRuntime
         lastSnapshotSignature = "";
         pendingSnapshotReason = "";
         activeEventId = "";
-        eventOccurrence = 0;
+        eventOccurrence = "";
         lastMapIdentity = "";
     }
 
@@ -724,7 +784,6 @@ internal static class AdventureArchiveRuntime
         activeNetworkAdventureId = "";
         activePerspectivePlayerId = "";
         captureRoomGeneration = -1;
-        activeAdventureId = "";
         ResetCaptureState();
     }
 

@@ -1,5 +1,15 @@
 # AuraToolsExp 妙妙工具组件视觉重构方案
 
+> 2026-09-22：本轮生产控件和页面调整已实施，实际范围及实机证据见
+> [实施验收记录](toolbox-ui-iteration-acceptance.md)。本文后续章节保留此前V2设计历史。
+
+> 实机反馈后的下一轮目标见 [完整迭代方案](toolbox-ui-iteration-plan.md) 与
+> [组件规格](toolbox-ui-component-spec.md)。旧阶段的“已完成”不代表当前所有详情页已通过视觉验收。
+
+> 2026-09-21：详情页已经进一步切换为全窗口工作区，新增分组网格、分栏、自动换行行组件。
+> 本文的 V2 数值属于此前设计记录；当前详情页以
+> [全窗口详情页规范](toolbox-detail-workspace-design.md) 和生产源码为准。
+
 > 实施状态（2026-08-18）：P0 至 P4 已完成。五个 Toolbox V2 资源、
 > `ToolboxVisualSpec`、V2 分类/搜索/图标按钮/复选框/模块行已经同时接入
 > AuraToolsExp、HTML 预览和独立 Unity Player。920 x 848、长文本、异常、

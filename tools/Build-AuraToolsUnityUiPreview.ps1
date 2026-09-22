@@ -19,6 +19,14 @@ $editorLog = Join-Path $OutputDirectory "unity-editor-build.log"
 $playerLog = Join-Path $OutputDirectory "unity-player-capture.log"
 
 function Sync-PreviewIcons {
+    # Compile the actual product layout algorithms into the isolated preview.
+    $detailSource = Join-Path $repoRoot "AuraToolsExp-Dev\Features\Settings\Components"
+    $detailTarget = Join-Path $projectPath "Assets\AuraToolsUnityUiPreview\GeneratedDetailComponents"
+    [System.IO.Directory]::CreateDirectory($detailTarget) | Out-Null
+    Get-ChildItem -LiteralPath $detailSource -Filter "*.cs" -File | Copy-Item -Destination $detailTarget -Force
+    $tokens = [System.IO.File]::ReadAllText((Join-Path $repoRoot "AuraToolsExp-Dev\Features\Settings\ToolboxVisualSpec.cs"))
+    $tokens = $tokens.Replace('namespace AuraToolsExp.Dll.Features.Settings;', 'namespace AuraTools.UnityUiPreview {') + "`n}"
+    [System.IO.File]::WriteAllText((Join-Path $detailTarget 'ToolboxVisualSpec.cs'), $tokens)
     $source = Join-Path $repoRoot "AuraToolsExp\ModResource\Images\UI\ToolboxIcons"
     $target = Join-Path $projectPath "Assets\AuraToolsUnityUiPreview\Resources\ToolboxIcons"
     [System.IO.Directory]::CreateDirectory($target) | Out-Null
@@ -179,7 +187,7 @@ if (-not $SkipCapture) {
         throw "Unity preview capture failed with exit code $exitCode. See $playerLog"
     }
     $report = Get-Content -Raw -LiteralPath $reportPath | ConvertFrom-Json
-    if (-not $report.passed -or $report.captures -ne 22) {
+    if (-not $report.passed -or $report.captures -ne 42) {
         throw "Unity preview validation failed: $($report.errors -join '; ')"
     }
     foreach ($result in $report.results) {

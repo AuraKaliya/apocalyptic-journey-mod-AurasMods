@@ -163,29 +163,30 @@ internal static class LobbyStatusRuntime
         var window = AuraToolsUi.CreateOverlay("AuraTools.LobbyStatus", parent, "大厅状态面板");
         var toolbar = Row(window.transform, "Tabs", AuraToolsUi.ToolbarHeight);
         var statusTab = AuraToolsUi.AddButton(toolbar.transform, "玩家状态", () => { }, 96f);
-        statusTab.interactable = false;
+        ToolboxDetailUi.Selected(statusTab, true);
         var syncButton = AuraToolsUi.AddButton(toolbar.transform, "MOD 同步", AuraToolsModSyncRuntime.ShowOverlayFromLobbyStatus, 96f);
         syncButton.interactable = AuraToolsModSyncRuntime.CanShowOverlay;
-        AuraToolsUi.AddText(toolbar.transform, "本机健康摘要", AuraToolsUi.HintFontSize,
-            TextAnchor.MiddleLeft, AuraToolsUi.MutedText, AuraToolsUi.TextMinHeight, 0f, 96f);
         AuraToolsUi.AddToggle(toolbar.transform, AuraToolsConfigService.LobbyStatus.ShowLocalHealthSummary, value =>
         {
             AuraToolsConfigService.LobbyStatus.ShowLocalHealthSummary = value;
             AuraToolsConfigService.SaveLobbyStatus();
         });
+        AuraToolsUi.AddText(toolbar.transform, "本机健康摘要", AuraToolsUi.HintFontSize,
+            TextAnchor.MiddleLeft, AuraToolsUi.MutedText, AuraToolsUi.TextMinHeight, 0f, 96f);
         AuraToolsUi.AddText(toolbar.transform,
             Current.Players.Count == 0 ? "当前不在可观察的联机大厅" : "玩家 " + Current.Players.Count,
             AuraToolsUi.HintFontSize, TextAnchor.MiddleLeft, AuraToolsUi.MutedText, AuraToolsUi.TextMinHeight, 1f);
         var content = AuraToolsUi.CreateScroll(window.transform, "LobbyPlayers");
+        if (Current.Players.Count == 0)
+            ToolboxDetailUi.Empty(content, "尚未加入大厅", "加入联机大厅后，可在这里查看玩家准备状态和 MOD 差异。");
         foreach (var player in Current.Players)
         {
-            var row = Row(content, "Player-" + player.PlayerId, 78f);
-            AuraToolsUi.AddText(row.transform,
-                (player.IsHost ? "房主 · " : "") + (player.IsLocal ? "本机 · " : "") + player.PlayerName
-                + "\n" + (string.IsNullOrWhiteSpace(player.RoleId)
+            var row = ToolboxDetailUi.DataRow(content,"Player-"+player.PlayerId,new float[]{-1,240,200},78);
+            ToolboxDetailUi.Identity(row.transform,
+                (player.IsHost ? "房主 · " : "") + (player.IsLocal ? "本机 · " : "") + player.PlayerName,
+                (string.IsNullOrWhiteSpace(player.RoleId)
                     ? (player.RoleSynced ? "角色已同步" : "角色未同步")
-                    : AuraToolsPlayerDisplay.RoleName(player.RoleId)),
-                AuraToolsUi.BodyFontSize, TextAnchor.MiddleLeft, AuraToolsUi.Text, 70f, 1f);
+                    : AuraToolsPlayerDisplay.RoleName(player.RoleId)));
             AuraToolsUi.AddText(row.transform,
                 "游戏 " + (string.IsNullOrWhiteSpace(player.GameVersion) ? "未知" : player.GameVersion)
                 + "\nMOD 差异 " + player.ModDifferenceCount,
@@ -226,7 +227,7 @@ internal static class LobbyStatusRuntime
         var row = AuraToolsUi.CreateLayout(name, parent);
         AuraToolsUi.SetFixedHeight(row, height);
         AuraToolsUi.AddListRowImage(row, AuraToolsUi.Row);
-        var layout = row.AddComponent<HorizontalLayoutGroup>();
+        var layout = row.AddComponent<AuraTools.DetailUi.ToolboxFlowLayout>();
         layout.padding = new RectOffset(8, 8, 4, 4);
         layout.spacing = 8f;
         layout.childControlWidth = true;

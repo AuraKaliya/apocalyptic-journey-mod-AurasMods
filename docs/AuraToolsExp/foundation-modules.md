@@ -31,11 +31,14 @@
 ## 冒险历程
 
 - 稳定 ID：`records.adventure-archive`，默认关闭采集。
-- 与 DPT/战斗回放共用 `MatchRecords.sqlite3` 物理数据库，但只拥有 `adventure_archives`、`adventure_archive_events` 和 `adventure_archive_snapshots` 三张表；当前冒险历程 Schema 为 2。
-- 使用相同 `AdventureId` 关联 `battle_records`，不复制回放数据；删除档案不会删除战斗记录。
-- 冒险初始化提交后绑定角色的卡牌、遗物和祝福集合；地图前进、事件与选择、商店、奖励、战斗开始/结束和冒险结束会生成结构化时间线。
+- 与 DPT/战斗回放共用 `MatchRecords.sqlite3` 物理数据库，但只拥有 `adventure_archives`、`adventure_archive_events` 和 `adventure_archive_snapshots` 三张表；当前冒险历程 Schema 为 4。
+- 本地档案按存档身份与玩家视角续接，通过 `network_adventure_id` 关联 `battle_records`；Legacy 记录仍使用原档案 ID 关联，不猜测网络身份，不复制或修改回放数据。删除档案不会删除战斗记录。
+- 原生 `GameApp.ContinueGame` 的切场回调绑定当前角色、设置 `IsStarted` 并调用 `RoleTable.Listen` 后才建立记录；准备阶段的 `InitRoleTable` 和可能提前返回的 `GameEntryUI.StartGame` 不建立档案。续档沿用同一记录。
+- 返回主菜单、切换存档、离开房间和退出游戏冻结计时并暂存；`SaveInfo.Delete` 成功后只将对应旧存档档案标为“丢弃”。正常结算由 `GameExitUI.Start` 或 `SlotSettlementUI.Start` 收尾，重复结算和过期回调不再修改终态记录。
+- 时长是单调时钟累计的游玩毫秒数，包含暂停菜单、思考和设置时间，排除主菜单及离线间隔，不受 `Time.timeScale` 或系统改时影响。每 10 秒写检查点，正常离开即时保存；崩溃后只恢复已提交时间，并标记为“已记录”部分时长。
+- 地图前进、事件与选择、商店、奖励、战斗开始/结束和冒险结束生成结构化时间线。异步快照和事件按钮回调绑定会话代次；续档事件采用独立发生身份，避免重置计数后吞掉新事件。
 - 快照同时保存稳定内容 ID、所有者、当时的本地化名称、所在区域、数量、金币、理智、层数与地图节点。界面按快照差异生成卡牌、遗物、祝福和金币变化。
-- 旧 Schema 1 记录在数据库初始化时单向迁移到 Schema 2，并标记为“旧版简要记录”；不保留第二套读取或写入路径。
+- Schema 1 的旧数组先转换为结构化快照，再与 Schema 2/3 一起单向迁移到 Schema 4。旧未收尾记录标为“历史记录未完整结束”，时长未知，保留最后观测时间、全部事件、快照和战斗关联；有明确存档身份与删除证据时才补丢弃。不会将迁移时刻伪装为真实结束时间，也不会按相近时间强行合并准备记录。
 - 一级模块状态使用缓存计数，不在工具箱渲染路径查询数据库。
 
 ## 验证

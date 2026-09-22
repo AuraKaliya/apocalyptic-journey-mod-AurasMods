@@ -104,6 +104,12 @@ Canvas、静态 Sprite 字典或播放器。
 角色姓名来自接收端本地资源元数据，用作队伍署名，不进入场景计划或RPC。
 本地关闭轻动态时，接收远端场景也不启用镜头、图层位移或光效脉动。
 注册默认、AuraToolsExp 默认和玩家覆盖必须分层保存，恢复默认就是删除本地覆盖。
+工具默认资源内容更新必须提升 `aura.registration.json` 的 `packageVersion`，
+该版本独立于协议 `schemaVersion`。支持从已有 v4 安装升级到 v5；同版本内容冲突会阻止
+整包激活，即使某个角色的图片已经存在于共享目录，也不代表其注册处于可用状态。
+美餐空列表遇到默认资源包加载失败时指向 MOD 健康检查，健康检查报告本次启动的实际
+激活结果；升级保留玩家覆盖与人工导入资源。官方资源校验覆盖已发布 v4 的内容版本边界，
+共享行为测试覆盖拒绝、升级激活、重复注册与玩家资源保留。
 技能与低生命资源的当前选择按“角色 + CG 类型 + 技能上下文”保存到
 `roleSelections`；版本以 [AuraToolsSkillCgSettings.CurrentSchemaVersion](../../AuraToolsExp-Dev/Config/AuraToolsSkillCgSettings.cs)
 为准，资源级 `roleEntries` 只保存表现覆盖。美餐标签当前仍通过 Feast 的

@@ -28,7 +28,6 @@ public static class AuraToolsModSyncRuntime
 {
     private const string OverlayName = "AuraToolsModConfigOverlay";
     private const float OverlayWidth = 880f;
-    private const float OverlayHeight = 560f;
     private const float ModColumnWidth = 190f;
     private const float PlayerColumnWidth = 132f;
     private const int MaxManifestTransferBytes = 512 * 1024;
@@ -194,7 +193,7 @@ public static class AuraToolsModSyncRuntime
             true,
             OverlayWidth);
         activeOverlay = window.transform.parent.gameObject;
-        PositionOverlayWindow(window);
+
 
         var content = AuraToolsUi.CreateLayout("ModSyncContent", window.transform);
         activeOverlayContent = content.transform;
@@ -216,32 +215,6 @@ public static class AuraToolsModSyncRuntime
     {
         RefreshButton();
         ShowOverlay();
-    }
-
-    private static void PositionOverlayWindow(GameObject window)
-    {
-        if (window.transform is not RectTransform windowRect)
-        {
-            return;
-        }
-
-        var parentRect = windowRect.parent as RectTransform;
-        var available = parentRect == null || parentRect.rect.width <= 0f || parentRect.rect.height <= 0f
-            ? new Vector2(OverlayWidth, OverlayHeight)
-            : new Vector2(parentRect.rect.width, parentRect.rect.height);
-        windowRect.anchorMin = new Vector2(0.5f, 0.5f);
-        windowRect.anchorMax = new Vector2(0.5f, 0.5f);
-        windowRect.pivot = new Vector2(0.5f, 0.5f);
-        windowRect.anchoredPosition = Vector2.zero;
-        windowRect.sizeDelta = new Vector2(
-            Mathf.Min(OverlayWidth, Mathf.Max(520f, available.x - 32f)),
-            Mathf.Min(OverlayHeight, Mathf.Max(420f, available.y - 32f)));
-        windowRect.offsetMin = new Vector2(
-            windowRect.anchoredPosition.x - windowRect.sizeDelta.x * 0.5f,
-            windowRect.anchoredPosition.y - windowRect.sizeDelta.y * 0.5f);
-        windowRect.offsetMax = new Vector2(
-            windowRect.anchoredPosition.x + windowRect.sizeDelta.x * 0.5f,
-            windowRect.anchoredPosition.y + windowRect.sizeDelta.y * 0.5f);
     }
 
     private static void RefreshOverlay()
@@ -331,7 +304,7 @@ public static class AuraToolsModSyncRuntime
     {
         var row = AuraToolsUi.CreateLayout("ModSyncFooter", parent);
         AuraToolsUi.SetFixedHeight(row, AuraToolsUi.FooterHeight);
-        var layout = row.AddComponent<HorizontalLayoutGroup>();
+        var layout = row.AddComponent<AuraTools.DetailUi.ToolboxFlowLayout>();
         layout.spacing = 8f;
         layout.childControlWidth = true;
         layout.childControlHeight = true;
@@ -366,20 +339,20 @@ public static class AuraToolsModSyncRuntime
     private static void AddTableRow(Transform parent, string name, IReadOnlyList<CellSpec> cells, Color color, float height)
     {
         var row = AuraToolsUi.CreateLayout(name, parent);
-        AuraToolsUi.SetFixedHeight(row, height);
+        AuraToolsUi.EnsureLayoutElement(row).minHeight = height;
         AuraToolsUi.AddImage(row, color);
-        var layout = row.AddComponent<HorizontalLayoutGroup>();
-        layout.padding = new RectOffset(8, 8, 3, 3);
-        layout.spacing = 6f;
-        layout.childControlWidth = true;
-        layout.childControlHeight = true;
-        layout.childForceExpandWidth = false;
-        layout.childForceExpandHeight = false;
+        var layout=row.AddComponent<AuraTools.DetailUi.ToolboxDataRowLayout>();
+        layout.Columns=cells.Select(cell=>-cell.Width).ToArray();
+        layout.padding=new RectOffset(8,8,6,6);
+        layout.MinimumHeight=height;
 
         foreach (var cell in cells)
         {
             var text = AuraToolsUi.AddText(row.transform, cell.Text, AuraToolsUi.HintFontSize, TextAnchor.MiddleLeft, cell.Color, AuraToolsUi.TextMinHeight, 0f, cell.Width);
             text.horizontalOverflow = HorizontalWrapMode.Wrap;
+            var cellSize = AuraToolsUi.EnsureLayoutElement(text.gameObject);
+            cellSize.minWidth = 0; cellSize.flexibleWidth = cell.Width;
+            cellSize.preferredHeight = -1;
         }
     }
 

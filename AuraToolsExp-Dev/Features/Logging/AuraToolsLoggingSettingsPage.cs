@@ -58,8 +58,12 @@ public static class AuraToolsLoggingSettingsPage
         string status)
     {
         var settings = AuraToolsConfigService.Logging;
+        var columns = ToolboxDetailUi.FormSheet(content, "Logging");
+        var general = ToolboxDetailUi.FormGroup(columns, "记录内容", "决定要保存哪些日志。");
+        var engine = ToolboxDetailUi.FormGroup(columns, "游戏引擎", "按日志类型筛选引擎输出。");
+        var storage = ToolboxDetailUi.FormGroup(columns, "写入与存储", "控制缓存和写入频率，或打开日志目录。");
         AuraToolsUi.AddText(
-            content,
+            general,
             status,
             AuraToolsUi.HintFontSize,
             TextAnchor.MiddleLeft,
@@ -72,19 +76,19 @@ public static class AuraToolsLoggingSettingsPage
             1f);
 
         CreateToggleRow(
-            content,
+            general,
             "Enabled",
             "写入妙妙工具文件日志",
             settings.Enabled,
             value => commit(candidate => candidate.Enabled = value));
         CreateToggleRow(
-            content,
+            general,
             "PerformanceDiagnostics",
             "性能诊断（重启后完整生效）",
             settings.PerformanceDiagnostics,
             value => commit(candidate => candidate.PerformanceDiagnostics = value));
 
-        var levelRow = CreateRow(content, "Level");
+        var levelRow = CreateRow(general, "Level");
         var levelLabels = new[] { "调试", "一般", "警告", "错误" };
         var levelValues = new[]
         {
@@ -109,13 +113,13 @@ public static class AuraToolsLoggingSettingsPage
             AuraToolsUi.StandardButtonHeight);
 
         CreateToggleRow(
-            content,
+            engine,
             "MirrorUnity",
             "同时记录游戏引擎日志",
             settings.MirrorUnityLog,
             value => commit(candidate => candidate.MirrorUnityLog = value));
 
-        var unityRow = CreateRow(content, "UnityTypes");
+        var unityRow = CreateRow(engine, "UnityTypes");
         AddFieldLabel(unityRow.transform, "游戏引擎日志类型", 132f);
         foreach (var type in new[]
                  {
@@ -137,7 +141,7 @@ public static class AuraToolsLoggingSettingsPage
         if (settings.MirrorUnityLog && settings.UnityLogTypes.Count == 0)
         {
             AuraToolsUi.AddText(
-                content,
+                engine,
                 "尚未选择游戏引擎日志类型，因此当前不会写入引擎日志。",
                 AuraToolsUi.HintFontSize,
                 TextAnchor.MiddleLeft,
@@ -147,13 +151,13 @@ public static class AuraToolsLoggingSettingsPage
         }
 
         CreateToggleRow(
-            content,
+            general,
             "MirrorCommands",
             "同时记录控制台命令",
             settings.MirrorCommandsLog,
             value => commit(candidate => candidate.MirrorCommandsLog = value));
 
-        var stackRow = CreateRow(content, "Stack");
+        var stackRow = CreateRow(engine, "Stack");
         var stackLabels = new[] { "不记录", "仅错误", "全部" };
         var stackValues = new[]
         {
@@ -176,7 +180,7 @@ public static class AuraToolsLoggingSettingsPage
             180f,
             AuraToolsUi.StandardButtonHeight);
 
-        var queueRow = CreateRow(content, "Writer");
+        var queueRow = CreateRow(storage, "Writer");
         AddFieldLabel(queueRow.transform, "缓存记录数");
         AuraToolsUi.AddInput(
             queueRow.transform,
@@ -212,7 +216,7 @@ public static class AuraToolsLoggingSettingsPage
             110f,
             AuraToolsUi.StandardButtonHeight);
 
-        var directoryRow = CreateRow(content, "Directory");
+        var directoryRow = CreateRow(storage, "Directory");
         AuraToolsUi.AddText(
             directoryRow.transform,
             "日志保存在妙妙工具的数据目录中",
@@ -237,16 +241,7 @@ public static class AuraToolsLoggingSettingsPage
         bool value,
         Action<bool> changed)
     {
-        var row = CreateRow(parent, name);
-        AuraToolsUi.AddToggle(row.transform, value, changed);
-        AuraToolsUi.AddText(
-            row.transform,
-            label,
-            AuraToolsUi.BodyFontSize,
-            TextAnchor.MiddleLeft,
-            AuraToolsUi.Text,
-            AuraToolsUi.TextMinHeight,
-            1f);
+        ToolboxDetailUi.ToggleField(parent, label, value, changed);
     }
 
     private static void CreateMembershipToggle(
@@ -260,9 +255,11 @@ public static class AuraToolsLoggingSettingsPage
             item,
             value,
             StringComparison.OrdinalIgnoreCase));
-        AuraToolsUi.AddToggle(parent, enabled, changed);
+        var pair = AuraToolsUi.CreateSettingsRow(parent, "Type-" + value);
+        AuraToolsUi.SetFixedSize(pair, 100, 48);
+        AuraToolsUi.AddToggle(pair.transform, enabled, changed);
         AuraToolsUi.AddText(
-            parent,
+            pair.transform,
             label,
             AuraToolsUi.BodyFontSize,
             TextAnchor.MiddleLeft,
@@ -292,23 +289,12 @@ public static class AuraToolsLoggingSettingsPage
         string label,
         float width = 112f)
     {
-        AuraToolsUi.AddText(
-            parent,
-            label,
-            AuraToolsUi.BodyFontSize,
-            TextAnchor.MiddleLeft,
-            AuraToolsUi.Text,
-            AuraToolsUi.TextMinHeight,
-            0f,
-            width);
+        ToolboxDetailUi.SetFieldLabel(parent, label);
     }
 
     private static GameObject CreateRow(Transform parent, string name)
     {
-        return AuraToolsUi.CreateSettingsRow(
-            parent,
-            "Logging-" + name,
-            "logging-settings." + name);
+        return ToolboxDetailUi.FormValueRow(parent, "Logging-" + name);
     }
 
     private static int SelectedLevelIndex(string level)

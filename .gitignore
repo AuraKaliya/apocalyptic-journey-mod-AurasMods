@@ -1,5 +1,7 @@
 # Local game references and machine-specific source dumps.
 /开发参考资料/
+# External reference checkout; its contents are versioned by its own repository.
+/apocalyptic-journey-mod-tutorial/
 
 # Operating-system and editor metadata.
 .DS_Store
@@ -68,6 +70,8 @@ crash.dmp
 /AuraToolsUnityUiPreview/*.csproj
 /AuraToolsUnityUiPreview/*.sln
 /AuraToolsUnityUiPreview/*.user
+/AuraToolsUnityUiPreview/Assets/AuraToolsUnityUiPreview/GeneratedDetailComponents/
+/AuraToolsUnityUiPreview/Assets/AuraToolsUnityUiPreview/GeneratedDetailComponents.meta
 
 # Node, browser automation, and package-manager state.
 node_modules/
@@ -121,6 +125,14 @@ env/
 /outputs/
 /AuraToolsExp/TrainingWorker/.publish-staging/
 /artifacts/AuraToolsExp/toolbox-*-contact-sheet.png
+
+# Local investigation evidence, database copies, and dated UI capture/export
+# bundles. Authored documentation, prototypes, test tools, and product assets
+# remain trackable; these generated files remain available locally.
+/artifacts/adventure-cg-fix/
+/docs/AuraToolsExp/assets/layout-v[0-9]*-20[0-9]*/
+/docs/AuraToolsExp/assets/ui-audit-20[0-9]*/
+/docs/AuraToolsExp/assets/ui-iteration-20[0-9]*/
 
 # Rebuildable Unity visual-bundle workspace.
 /Terrias-Dev/VisualAssets/UnityProject/

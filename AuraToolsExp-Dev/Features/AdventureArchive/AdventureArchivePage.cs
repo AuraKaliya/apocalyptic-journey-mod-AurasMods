@@ -54,7 +54,7 @@ internal static class AdventureArchivePage
             foreach (var record in rows)
             {
                 var captured = record.AdventureId;
-                var row = Row(content, "Adventure-" + captured, 84f);
+                var row = ToolboxDetailUi.DataRow(content,"Adventure-"+captured,new float[]{-1,80,80},84);
                 var title = RoleLabel(record) + " · " + ModeLabel(record) + " · " + StatusLabel(record);
                 var detail = FormatDate(record.StartedUtc)
                              + " · " + DurationLabel(record)
@@ -68,16 +68,14 @@ internal static class AdventureArchivePage
                 {
                     detail += " · 旧版续接记录";
                 }
-                AuraToolsUi.AddText(row.transform, title + "\n" + detail,
-                    AuraToolsUi.BodyFontSize, TextAnchor.MiddleLeft,
-                    record.Status == "complete" ? AuraToolsUi.Text : AuraToolsUi.SuccessText, 68f, 1f);
+                ToolboxDetailUi.Identity(row.transform, title, detail,
+                    record.Status == "in-progress" ? AuraToolsUi.SuccessText : AuraToolsUi.Text);
                 AuraToolsUi.AddButton(row.transform, "查看", () => ShowDetails(captured), 64f, AuraToolsUi.CompactButtonHeight);
-                AuraToolsUi.AddButton(row.transform, "删除", () => Delete(captured), 64f, AuraToolsUi.CompactButtonHeight);
+                AuraToolsUi.AddDestructiveButton(row.transform, "删除", () => Delete(captured), 64f, AuraToolsUi.CompactButtonHeight);
             }
             if (rows.Count == 0)
             {
-                AuraToolsUi.AddText(content, "完成一次冒险后，这里会显示完整历程。",
-                    AuraToolsUi.BodyFontSize, TextAnchor.MiddleCenter, AuraToolsUi.MutedText, 80f, 1f);
+                ToolboxDetailUi.Empty(content, "还没有冒险历程", "完成一次冒险后，这里会显示完整历程。");
             }
             SetStatus("共 " + rows.Count + " 轮冒险");
         }
@@ -126,44 +124,51 @@ internal static class AdventureArchivePage
                 TextAnchor.MiddleCenter, AuraToolsUi.WarningText, 48f, 0f, 120f);
         }
 
-        AddSectionTitle(list, "时间线");
+        var tabs=ToolboxDetailUi.Actions(list,"AdventureDetailTabs");
+        var timeline=ToolboxDetailUi.Section(list,"时间线");
+        var current=ToolboxDetailUi.Section(list,"当前状态");
+        var battles=ToolboxDetailUi.Section(list,"关联战斗");
+        var pages=new[]{timeline,current,battles};
+        var buttons=new List<Button>();
+        void SelectPage(int selected)
+        {
+            for(int i=0;i<pages.Length;i++){pages[i].gameObject.SetActive(i==selected);ToolboxDetailUi.Selected(buttons[i],i==selected);}
+        }
+        foreach(var item in new[]{(0,"时间线"),(1,"当前状态"),(2,"关联战斗")})
+        {int index=item.Item1;buttons.Add(AuraToolsUi.AddButton(tabs,item.Item2,()=>SelectPage(index),112,40));}
+        SelectPage(0);
         foreach (var item in details.Events.OrderBy(item => item.Sequence))
         {
             var hasDetail = !string.IsNullOrWhiteSpace(item.Detail);
-            var row = Row(list, "Event-" + item.Sequence, hasDetail ? 70f : 52f);
-            AuraToolsUi.AddText(row.transform,
-                FormatTime(item.OccurredUtc) + "  " + item.Title
-                + (hasDetail ? "\n" + Compact(item.Detail, 150) : ""),
-                AuraToolsUi.HintFontSize, TextAnchor.MiddleLeft, AuraToolsUi.Text,
-                hasDetail ? 58f : 40f, 1f);
+            var row = ToolboxDetailUi.DataRow(timeline,"Event-"+item.Sequence,new float[]{-1,104},hasDetail?70:52);
+            ToolboxDetailUi.Identity(row.transform, item.Title,
+                FormatTime(item.OccurredUtc) + (hasDetail ? " · " + item.Detail : ""));
             AuraToolsUi.AddText(row.transform, AuraToolsPlayerDisplay.TimelineKind(item.Kind),
                 AuraToolsUi.HintFontSize, TextAnchor.MiddleRight, AuraToolsUi.MutedText,
                 hasDetail ? 58f : 40f, 0f, 100f);
         }
         if (details.Events.Count == 0)
         {
-            AddEmptyRow(list, "这轮冒险没有可读取的时间线。", 54f);
+            AddEmptyRow(timeline, "这轮冒险没有可读取的时间线。", 54f);
         }
 
-        AddSectionTitle(list, "当前状态");
         var latest = details.Snapshots.LastOrDefault();
         if (latest == null)
         {
-            AddEmptyRow(list, "这条旧记录没有可读取的状态快照。", 54f);
+            AddEmptyRow(current, "这条旧记录没有可读取的状态快照。", 54f);
         }
         else
         {
-            AddStateRow(list, latest);
-            AddContentGroup(list, "卡牌", AdventureArchiveProjection.ReadEntries(latest.CardsJson, "牌组"),
+            AddStateRow(current, latest);
+            AddContentGroup(current, "卡牌", AdventureArchiveProjection.ReadEntries(latest.CardsJson, "牌组"),
                 entry => string.IsNullOrWhiteSpace(entry.DisplayName) ? AuraToolsPlayerDisplay.CardName(entry.Id) : entry.DisplayName);
-            AddContentGroup(list, "遗物", AdventureArchiveProjection.ReadEntries(latest.RelicsJson, "遗物"),
+            AddContentGroup(current, "遗物", AdventureArchiveProjection.ReadEntries(latest.RelicsJson, "遗物"),
                 entry => string.IsNullOrWhiteSpace(entry.DisplayName) ? AuraToolsPlayerDisplay.RelicName(entry.Id) : entry.DisplayName);
-            AddContentGroup(list, "祝福", AdventureArchiveProjection.ReadEntries(latest.BlessingsJson, "祝福"),
+            AddContentGroup(current, "祝福", AdventureArchiveProjection.ReadEntries(latest.BlessingsJson, "祝福"),
                 entry => string.IsNullOrWhiteSpace(entry.DisplayName) ? AuraToolsPlayerDisplay.BlessingName(entry.Id) : entry.DisplayName);
         }
 
-        AddSectionTitle(list, "关联战斗");
-        AddBattleRows(list, window.transform, details.BattleRecordIds);
+        AddBattleRows(battles, window.transform, details.BattleRecordIds);
     }
 
     private static void AddStateRow(Transform parent, AdventureArchiveSnapshot snapshot)
@@ -200,7 +205,7 @@ internal static class AdventureArchivePage
         }
         foreach (var entry in entries)
         {
-            var row = Row(parent, "ContentItem-" + title + "-" + entry.Id + "-" + entry.Zone, 44f);
+            var row = ToolboxDetailUi.DataRow(parent,"ContentItem-"+title+"-"+entry.Id+"-"+entry.Zone,new float[]{-1,112},44);
             AuraToolsUi.AddText(row.transform,
                 displayName(entry) + (entry.Count > 1 ? " ×" + entry.Count : ""),
                 AuraToolsUi.HintFontSize, TextAnchor.MiddleLeft, AuraToolsUi.Text, 34f, 1f);
@@ -220,7 +225,7 @@ internal static class AdventureArchivePage
         {
             var record = MatchRecordStorage.Database.Get(recordId);
             if (record == null) continue;
-            var row = Row(parent, "Battle-" + recordId, 64f);
+            var row = ToolboxDetailUi.DataRow(parent,"Battle-"+recordId,new float[]{-1,80,80},64);
             AuraToolsUi.AddText(row.transform,
                 AuraToolsPlayerDisplay.LevelName(record.LevelId)
                 + " · " + AuraToolsPlayerDisplay.BattleResult(record.Result)
@@ -247,13 +252,6 @@ internal static class AdventureArchivePage
             AuraToolsUi.HintFontSize, TextAnchor.MiddleLeft, AuraToolsUi.MutedText, 36f, 1f);
         AuraToolsUi.AddButton(open.transform, "打开资料库", () => AuraToolsMatchRecordsRuntime.OpenLibrary(window),
             104f, AuraToolsUi.CompactButtonHeight);
-    }
-
-    private static void AddSectionTitle(Transform parent, string title)
-    {
-        var row = Row(parent, "Section-" + title, 42f, section: true);
-        AuraToolsUi.AddText(row.transform, title, AuraToolsUi.ModuleTitleFontSize,
-            TextAnchor.MiddleLeft, AuraToolsUi.Accent, 34f, 1f);
     }
 
     private static void AddEmptyRow(Transform parent, string message, float height)
@@ -313,7 +311,7 @@ internal static class AdventureArchivePage
 
     private static string StatusLabel(AdventureArchiveRecord record)
     {
-        return record.Status == "complete" ? AuraToolsPlayerDisplay.BattleResult(record.Result) : "进行中";
+        return AdventureArchiveDisplay.Status(record);
     }
 
     private static string StageLabel(string value)
@@ -323,14 +321,7 @@ internal static class AdventureArchivePage
 
     private static string DurationLabel(AdventureArchiveRecord record)
     {
-        if (!DateTime.TryParse(record.StartedUtc, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var start))
-            return "时长未知";
-        var end = DateTime.TryParse(record.EndedUtc, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var parsedEnd)
-            ? parsedEnd
-            : DateTime.UtcNow;
-        var duration = end.ToUniversalTime() - start.ToUniversalTime();
-        if (duration.TotalHours >= 1) return ((int)duration.TotalHours) + "小时" + duration.Minutes + "分钟";
-        return Math.Max(0, (int)duration.TotalMinutes) + "分钟";
+        return AdventureArchiveDisplay.Duration(record, AdventureArchiveRuntime.LiveElapsedMilliseconds(record.AdventureId));
     }
 
     private static string FormatDate(string value)
@@ -347,12 +338,6 @@ internal static class AdventureArchivePage
             : "";
     }
 
-    private static string Compact(string value, int maximum)
-    {
-        var text = (value ?? "").Trim();
-        return text.Length <= maximum ? text : text.Substring(0, maximum - 1) + "…";
-    }
-
     private static JObject ParseObject(string value)
     {
         try { return JObject.Parse(string.IsNullOrWhiteSpace(value) ? "{}" : value); }
@@ -365,7 +350,7 @@ internal static class AdventureArchivePage
         AuraToolsUi.SetFixedHeight(row, height);
         if (section) AuraToolsUi.AddSectionImage(row);
         else AuraToolsUi.AddListRowImage(row, AuraToolsUi.Row);
-        var layout = row.AddComponent<HorizontalLayoutGroup>();
+        var layout = row.AddComponent<AuraTools.DetailUi.ToolboxFlowLayout>();
         layout.padding = new RectOffset(10, 10, 4, 4);
         layout.spacing = 8f;
         layout.childControlWidth = true;

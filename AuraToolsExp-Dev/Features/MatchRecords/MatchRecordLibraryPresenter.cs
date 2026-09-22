@@ -109,7 +109,7 @@ internal static partial class MatchRecordLibraryPresenter
         AuraToolsUi.ClearChildren(body);
         var tabs = AuraToolsUi.CreateLayout("CollectionTabs", body);
         AuraToolsUi.SetFixedHeight(tabs, AuraToolsUi.ToolbarHeight);
-        var tabsLayout = tabs.AddComponent<HorizontalLayoutGroup>();
+        var tabsLayout = tabs.AddComponent<AuraTools.DetailUi.ToolboxFlowLayout>();
         tabsLayout.spacing = 8f;
         tabsLayout.childControlWidth = true;
         tabsLayout.childControlHeight = true;
@@ -157,7 +157,7 @@ internal static partial class MatchRecordLibraryPresenter
 
         var filters = AuraToolsUi.CreateLayout("LibraryFilters", body);
         AuraToolsUi.SetFixedHeight(filters, AuraToolsUi.ToolbarHeight);
-        var filterLayout = filters.AddComponent<HorizontalLayoutGroup>();
+        var filterLayout = filters.AddComponent<AuraTools.DetailUi.ToolboxFlowLayout>();
         filterLayout.spacing = 8f;
         filterLayout.childControlWidth = true;
         filterLayout.childControlHeight = true;
@@ -221,7 +221,7 @@ internal static partial class MatchRecordLibraryPresenter
 
         var footer = AuraToolsUi.CreateLayout("Paging", body);
         AuraToolsUi.SetFixedHeight(footer, AuraToolsUi.FooterHeight);
-        var footerLayout = footer.AddComponent<HorizontalLayoutGroup>();
+        var footerLayout = footer.AddComponent<AuraTools.DetailUi.ToolboxFlowLayout>();
         footerLayout.spacing = 8f;
         footerLayout.childControlWidth = true;
         footerLayout.childControlHeight = true;
@@ -258,13 +258,9 @@ internal static partial class MatchRecordLibraryPresenter
         AuraUiStableId.Assign(row, "match-record." + item.RecordId);
         AuraToolsUi.SetFixedHeight(row, 72f);
         AuraToolsUi.AddImage(row, AuraToolsUi.Row);
-        var layout = row.AddComponent<HorizontalLayoutGroup>();
-        layout.padding = new RectOffset(12, 12, 8, 8);
-        layout.spacing = 8f;
-        layout.childControlWidth = true;
-        layout.childControlHeight = true;
-        layout.childForceExpandWidth = false;
-        layout.childForceExpandHeight = false;
+        var layout = row.AddComponent<AuraTools.DetailUi.ToolboxDataRowLayout>();
+        layout.Columns = new float[]{32,-1,42,80,80,42};
+        layout.padding = new RectOffset(12,12,8,8);
 
         var title = (string.IsNullOrWhiteSpace(item.BattleTitle)
                         ? AuraToolsPlayerDisplay.LevelName(item.LevelId)
@@ -282,7 +278,7 @@ internal static partial class MatchRecordLibraryPresenter
             SelectedIds.Contains(item.RecordId),
             _ => ToggleSelection(item.RecordId),
             30f);
-        AuraToolsUi.AddText(row.transform, title + "\n" + detail, AuraToolsUi.HintFontSize, TextAnchor.MiddleLeft, AuraToolsUi.Text, 56f, 1f);
+        ToolboxDetailUi.Identity(row.transform, title, detail);
         ToolboxIconButtonV2.Create(
             row.transform,
             "record.favorite",
@@ -311,7 +307,7 @@ internal static partial class MatchRecordLibraryPresenter
         if (editingId == item.RecordId)
         {
             var editor = AuraToolsUi.CreateLayout("MetadataEditor-" + item.RecordId, parent);
-            AuraToolsUi.SetFixedHeight(editor, 104f);
+            ToolboxDetailUi.FluidHeight(editor);
             ToolboxSurfaceV2.ApplyControl(editor).raycastTarget = false;
             var editorLayout = editor.AddComponent<VerticalLayoutGroup>();
             editorLayout.padding = new RectOffset(12, 12, 6, 6);
@@ -323,7 +319,7 @@ internal static partial class MatchRecordLibraryPresenter
 
             var fields = AuraToolsUi.CreateLayout("MetadataFields", editor.transform);
             AuraToolsUi.SetFixedHeight(fields, 44f);
-            var fieldLayout = fields.AddComponent<HorizontalLayoutGroup>();
+            var fieldLayout = fields.AddComponent<AuraTools.DetailUi.ToolboxFlowLayout>();
             fieldLayout.spacing = 8f;
             fieldLayout.childControlWidth = true;
             fieldLayout.childControlHeight = true;
@@ -335,7 +331,7 @@ internal static partial class MatchRecordLibraryPresenter
 
             var actions = AuraToolsUi.CreateLayout("SecondaryActions", editor.transform);
             AuraToolsUi.SetFixedHeight(actions, 42f);
-            var actionLayout = actions.AddComponent<HorizontalLayoutGroup>();
+            var actionLayout = actions.AddComponent<AuraTools.DetailUi.ToolboxFlowLayout>();
             actionLayout.spacing = 8f;
             actionLayout.childControlWidth = true;
             actionLayout.childControlHeight = true;
@@ -499,7 +495,7 @@ internal static partial class MatchRecordLibraryPresenter
 
         var tabs = AuraToolsUi.CreateLayout("CollectionTabs", body);
         AuraToolsUi.SetFixedHeight(tabs, AuraToolsUi.ToolbarHeight);
-        var layout = tabs.AddComponent<HorizontalLayoutGroup>();
+        var layout = tabs.AddComponent<AuraTools.DetailUi.ToolboxFlowLayout>();
         layout.spacing = 8f;
         layout.childControlWidth = true;
         layout.childControlHeight = true;
@@ -538,7 +534,7 @@ internal static partial class MatchRecordLibraryPresenter
 
         var footer = AuraToolsUi.CreateLayout("Paging", body);
         AuraToolsUi.SetFixedHeight(footer, AuraToolsUi.FooterHeight);
-        var footerLayout = footer.AddComponent<HorizontalLayoutGroup>();
+        var footerLayout = footer.AddComponent<AuraTools.DetailUi.ToolboxFlowLayout>();
         footerLayout.spacing = 8f;
         footerLayout.childControlWidth = true;
         footerLayout.childControlHeight = true;

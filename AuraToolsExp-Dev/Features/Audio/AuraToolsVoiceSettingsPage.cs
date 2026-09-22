@@ -22,10 +22,14 @@ public static class AuraToolsVoiceSettingsPage
             "角色语音管理",
             Save);
         var content = AuraToolsUi.CreateScroll(window.transform, "VoiceBindings");
-        foreach (var entry in Entries())
+        var entries = Entries();
+        ToolboxDetailUi.Constrain(content,1144);
+        var columns = content;
+        foreach (var entry in entries)
         {
-            AddBinding(content, entry);
+            AddBinding(columns, entry);
         }
+        if (entries.Count == 0) ToolboxDetailUi.Empty(content, "暂无角色语音", "启用包含角色语音的内容 MOD 后，可在这里管理播放与触发配置。");
     }
 
     private static IReadOnlyList<VoiceEntry> Entries()
@@ -67,83 +71,31 @@ public static class AuraToolsVoiceSettingsPage
 
     private static void AddBinding(Transform parent, VoiceEntry entry)
     {
-        var binding = entry.Settings;
-        var block = AuraToolsUi.CreateLayout("Voice-" + binding.ProviderId, parent);
-        AuraToolsUi.SetFixedHeight(block, 104f);
-        AuraToolsUi.AddListRowImage(block, AuraToolsUi.Row);
-        var vertical = block.AddComponent<VerticalLayoutGroup>();
-        vertical.padding = new RectOffset(10, 10, 7, 7);
-        vertical.spacing = 6f;
-        vertical.childControlWidth = true;
-        vertical.childControlHeight = true;
-        vertical.childForceExpandWidth = true;
-        vertical.childForceExpandHeight = false;
+        var binding=entry.Settings;
+        var row=ToolboxDetailUi.DataRow(parent,"Voice-"+binding.ProviderId,new float[]{32,-1,220,104},72);
+        AuraToolsUi.AddToggle(row.transform,binding.Enabled,value=>binding.Enabled=value);
+        ToolboxDetailUi.Identity(row.transform,entry.DisplayName,TargetName(entry));
+        AuraToolsUi.AddText(row.transform,AuraToolsPlayerDisplay.AudioTrigger(
+            string.IsNullOrWhiteSpace(binding.Signal)?entry.Provider.kind:binding.Signal,
+            string.IsNullOrWhiteSpace(binding.Stage)?entry.Provider.match?.stages?.FirstOrDefault()??"":binding.Stage),
+            14,TextAnchor.MiddleLeft,AuraToolsUi.MutedText,48,1);
+        AuraToolsUi.AddButton(row.transform,"调整参数",()=>OpenBinding(row.transform,entry),104,40);
+    }
 
-        var header = Row(block.transform, "Header", 40f);
-        AuraToolsUi.AddToggle(header, binding.Enabled, value => binding.Enabled = value);
-        AuraToolsUi.AddText(
-            header,
-            entry.DisplayName,
-            AuraToolsUi.BodyFontSize,
-            TextAnchor.MiddleLeft,
-            AuraToolsUi.Text,
-            AuraToolsUi.TextMinHeight,
-            1f);
-        AuraToolsUi.AddText(
-            header,
-            AuraToolsPlayerDisplay.AudioTrigger(
-                string.IsNullOrWhiteSpace(binding.Signal) ? entry.Provider.kind : binding.Signal,
-                string.IsNullOrWhiteSpace(binding.Stage)
-                    ? entry.Provider.match?.stages?.FirstOrDefault() ?? ""
-                    : binding.Stage),
-            AuraToolsUi.HintFontSize,
-            TextAnchor.MiddleRight,
-            AuraToolsUi.MutedText,
-            AuraToolsUi.TextMinHeight,
-            0f,
-            220f);
-
-        var controls = Row(block.transform, "Controls", 40f);
-        var target = TargetName(entry);
-        if (!string.IsNullOrWhiteSpace(target))
-        {
-            AuraToolsUi.AddText(
-                controls,
-                target,
-                AuraToolsUi.HintFontSize,
-                TextAnchor.MiddleLeft,
-                AuraToolsUi.MutedText,
-                AuraToolsUi.TextMinHeight,
-                1f);
-        }
-        AuraToolsUi.AddText(
-            controls,
-            AuraToolsPlayerDisplay.ResourceName(
-                string.IsNullOrWhiteSpace(binding.ResourcePath)
-                    ? entry.Provider.path
-                    : binding.ResourcePath),
-            AuraToolsUi.HintFontSize,
-            TextAnchor.MiddleLeft,
-            AuraToolsUi.Text,
-            AuraToolsUi.TextMinHeight,
-            target.Length == 0 ? 1f : 0f,
-            target.Length == 0 ? 0f : 180f);
-        NumberField(controls, "音量", binding.GainDb ?? entry.Provider.gainDb ?? entry.Defaults.gainDb,
-            value => binding.GainDb = value);
-        NumberField(controls, "间隔", binding.CooldownSeconds ?? entry.Provider.cooldownSeconds ?? entry.Defaults.cooldownSeconds,
-            value => binding.CooldownSeconds = value);
-        if (string.Equals(entry.Provider.kind, SoundEventKinds.SkillVoice, StringComparison.OrdinalIgnoreCase))
-        {
-            NumberField(
-                controls,
-                "技能序号",
-                binding.SkillSlot ?? entry.Provider.match?.skillSlot,
-                value => binding.SkillSlot = NormalizeSkillSlot(entry.Provider, value));
-        }
-        if (!string.IsNullOrWhiteSpace(binding.ResourcePath))
-        {
-            AuraToolsUi.AddButton(controls, "恢复默认", () => binding.ResourcePath = "", 88f, 38f);
-        }
+    private static void OpenBinding(Transform parent,VoiceEntry entry)
+    {
+        var binding=entry.Settings;
+        var window=AuraToolsUi.CreateOverlay("AuraTools.VoiceBinding",parent,entry.DisplayName,Save);
+        var content=AuraToolsUi.CreateScroll(window.transform,"VoiceParameters");
+        var sheet=ToolboxDetailUi.FormSheet(content,"VoiceParameters");
+        var group=ToolboxDetailUi.FormGroup(sheet,"资源与播放");
+        var resource=ToolboxDetailUi.Field(group,"音频资源");
+        var caption=AuraToolsUi.AddText(resource,AuraToolsPlayerDisplay.ResourceName(string.IsNullOrWhiteSpace(binding.ResourcePath)?entry.Provider.path:binding.ResourcePath),16,TextAnchor.MiddleLeft,AuraToolsUi.Text,40,1);
+        if(!string.IsNullOrWhiteSpace(binding.ResourcePath))AuraToolsUi.AddButton(resource,"恢复默认",()=>{binding.ResourcePath="";caption.text=AuraToolsPlayerDisplay.ResourceName(entry.Provider.path);},112,40);
+        NumberField(group,"音量",binding.GainDb??entry.Provider.gainDb??entry.Defaults.gainDb,value=>binding.GainDb=value);
+        NumberField(group,"播放间隔",binding.CooldownSeconds??entry.Provider.cooldownSeconds??entry.Defaults.cooldownSeconds,value=>binding.CooldownSeconds=value);
+        if(string.Equals(entry.Provider.kind,SoundEventKinds.SkillVoice,StringComparison.OrdinalIgnoreCase))
+            NumberField(group,"技能序号",binding.SkillSlot??entry.Provider.match?.skillSlot,value=>binding.SkillSlot=NormalizeSkillSlot(entry.Provider,value));
     }
 
     private static void NumberField(
@@ -152,34 +104,8 @@ public static class AuraToolsVoiceSettingsPage
         float? value,
         Action<float?> changed)
     {
-        AuraToolsUi.AddText(
-            parent,
-            label,
-            AuraToolsUi.HintFontSize,
-            TextAnchor.MiddleCenter,
-            AuraToolsUi.MutedText,
-            AuraToolsUi.TextMinHeight,
-            0f,
-            62f);
-        AuraToolsUi.AddInput(
-            parent,
-            value?.ToString("0.##") ?? "",
-            text => changed(float.TryParse(text, out var parsed) ? parsed : null),
-            88f,
-            38f);
-    }
-
-    private static Transform Row(Transform parent, string name, float height)
-    {
-        var row = AuraToolsUi.CreateLayout(name, parent);
-        AuraToolsUi.SetFixedHeight(row, height);
-        var layout = row.AddComponent<HorizontalLayoutGroup>();
-        layout.spacing = 8f;
-        layout.childControlWidth = true;
-        layout.childControlHeight = true;
-        layout.childForceExpandWidth = false;
-        layout.childForceExpandHeight = false;
-        return row.transform;
+        AuraToolsUi.AddInput(ToolboxDetailUi.Field(parent,label),value?.ToString("0.##")??"",
+            text=>changed(float.TryParse(text,out var parsed)?parsed:null),120,40);
     }
 
     private static string TargetName(VoiceEntry entry)

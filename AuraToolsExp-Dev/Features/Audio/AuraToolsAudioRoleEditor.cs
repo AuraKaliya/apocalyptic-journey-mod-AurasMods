@@ -24,7 +24,7 @@ public static class AuraToolsAudioRoleEditor
 
         var toolbar = AuraToolsUi.CreateLayout("Toolbar", window.transform);
         AuraToolsUi.SetFixedHeight(toolbar, AuraToolsUi.ToolbarHeight);
-        var toolbarLayout = toolbar.AddComponent<HorizontalLayoutGroup>();
+        var toolbarLayout = toolbar.AddComponent<AuraTools.DetailUi.ToolboxFlowLayout>();
         toolbarLayout.spacing = 10f;
         toolbarLayout.childControlWidth = true;
         toolbarLayout.childControlHeight = true;
@@ -77,9 +77,10 @@ public static class AuraToolsAudioRoleEditor
 
         var viewState = AuraUiViewState.CaptureForContent(roleContent);
         AuraToolsUi.ClearChildren(roleContent);
+        var columns = ToolboxDetailUi.FormSheet(roleContent, "RoleAudio");
         foreach (var pair in Feature.Roles.OrderBy(pair => pair.Value.DisplayName).ThenBy(pair => pair.Key))
         {
-            CreateRoleBlock(pair.Key, pair.Value);
+            CreateRoleBlock(columns, pair.Key, pair.Value);
         }
         AuraUiViewState.RestoreAfterLayout(
             roleContent,
@@ -87,57 +88,17 @@ public static class AuraToolsAudioRoleEditor
             "AuraTools.Audio.Roles");
     }
 
-    private static void CreateRoleBlock(string key, AudioRoleSettings settings)
+    private static void CreateRoleBlock(Transform parent, string key, AudioRoleSettings settings)
     {
-        var block = AuraToolsUi.CreateLayout("RoleAudioBlock-" + key, roleContent!);
-        AuraToolsUi.SetFixedHeight(block, AuraToolsUi.RuleBlockHeight);
-        AuraToolsUi.AddImage(block, AuraToolsUi.Row);
-        var blockLayout = block.AddComponent<VerticalLayoutGroup>();
-        blockLayout.padding = new RectOffset(8, 8, 5, 5);
-        blockLayout.spacing = 6f;
-        blockLayout.childControlWidth = true;
-        blockLayout.childControlHeight = true;
-        blockLayout.childForceExpandWidth = true;
-        blockLayout.childForceExpandHeight = false;
-
-        var top = AuraToolsUi.CreateLayout("AudioRoleTop", block.transform);
-        AuraToolsUi.SetFixedHeight(top, AuraToolsUi.ButtonHeight);
-        var topLayout = top.AddComponent<HorizontalLayoutGroup>();
-        topLayout.spacing = 8f;
-        topLayout.childControlWidth = true;
-        topLayout.childControlHeight = true;
-        topLayout.childForceExpandWidth = false;
-        topLayout.childForceExpandHeight = false;
-
-        AuraToolsUi.AddToggle(top.transform, settings.Enabled, value => settings.Enabled = value);
-        AuraToolsUi.AddText(top.transform, RoleDisplayName(settings), AuraToolsUi.BodyFontSize, TextAnchor.MiddleLeft, AuraToolsUi.Text, AuraToolsUi.TextMinHeight, 1f);
-        AuraToolsUi.AddText(top.transform, "\u4f18\u5148", AuraToolsUi.HintFontSize, TextAnchor.MiddleCenter, AuraToolsUi.MutedText, AuraToolsUi.TextMinHeight, 0f, 52f);
-        AuraToolsUi.AddInput(top.transform, settings.Priority.ToString(), value =>
-        {
-            if (int.TryParse(value, out var priority))
-            {
-                settings.Priority = priority;
-            }
-        }, 80f);
-        AuraToolsUi.AddButton(top.transform, "\u9009\u62e9\u97f3\u9891", () =>
-        {
-            PickRoleAudio(settings);
-        });
-        AuraToolsUi.AddButton(top.transform, "\u6253\u5f00\u76ee\u5f55", () => FileResourceUtil.OpenDirectory(FileResourceUtil.RoleAudioDirectory(settings.RoleId)));
-
-        var bottom = AuraToolsUi.CreateLayout("AudioRoleBottom", block.transform);
-        AuraToolsUi.SetFixedHeight(bottom, AuraToolsUi.ButtonHeight);
-        var bottomLayout = bottom.AddComponent<HorizontalLayoutGroup>();
-        bottomLayout.spacing = 8f;
-        bottomLayout.childControlWidth = true;
-        bottomLayout.childControlHeight = true;
-        bottomLayout.childForceExpandWidth = false;
-        bottomLayout.childForceExpandHeight = false;
-
-        AuraToolsUi.AddText(bottom.transform, "\u97f3\u9891", AuraToolsUi.HintFontSize, TextAnchor.MiddleCenter, AuraToolsUi.MutedText, AuraToolsUi.TextMinHeight, 0f, 52f);
-        AuraToolsUi.AddInput(bottom.transform, settings.RelativePath,
-            value => ApplyRoleAudioPath(settings, value, false), 240f,
-            AuraToolsUi.StandardButtonHeight, flexibleWidth: true);
+        var block=ToolboxDetailUi.FormGroup(parent,RoleDisplayName(settings));
+        ToolboxDetailUi.ToggleField(block,"角色音频",settings.Enabled,value=>settings.Enabled=value);
+        AuraToolsUi.AddInput(ToolboxDetailUi.Field(block,"优先级"),settings.Priority.ToString(),value=>
+        {if(int.TryParse(value,out var priority))settings.Priority=priority;},120,40);
+        var file=ToolboxDetailUi.Field(block,"音频文件","留空时沿用默认配置。");
+        AuraToolsUi.AddInput(file,settings.RelativePath,value=>ApplyRoleAudioPath(settings,value,false),480,40);
+        var actions=ToolboxDetailUi.Actions(file,"RoleAudioActions");
+        AuraToolsUi.AddButton(actions,"选择音频",()=>PickRoleAudio(settings),104,40);
+        AuraToolsUi.AddButton(actions,"打开目录",()=>FileResourceUtil.OpenDirectory(FileResourceUtil.RoleAudioDirectory(settings.RoleId)),104,40);
     }
 
     private static void PickRoleAudio(AudioRoleSettings settings)
@@ -207,37 +168,6 @@ public static class AuraToolsAudioRoleEditor
         {
             RefreshRows();
         }
-    }
-
-    private static void CreateRoleRow(string key, AudioRoleSettings settings)
-    {
-        var row = AuraToolsUi.CreateLayout("RoleAudio-" + key, roleContent!);
-        AuraToolsUi.SetFixedHeight(row, AuraToolsUi.RoleRowHeight);
-        AuraToolsUi.AddImage(row, AuraToolsUi.Row);
-        var layout = row.AddComponent<HorizontalLayoutGroup>();
-        layout.padding = new RectOffset(8, 8, 4, 4);
-        layout.spacing = 8f;
-        layout.childControlWidth = true;
-        layout.childControlHeight = true;
-        layout.childForceExpandWidth = false;
-        layout.childForceExpandHeight = false;
-
-        AuraToolsUi.AddToggle(row.transform, settings.Enabled, value => settings.Enabled = value);
-        AuraToolsUi.AddText(row.transform, RoleDisplayName(settings), AuraToolsUi.BodyFontSize, TextAnchor.MiddleLeft, AuraToolsUi.Text, AuraToolsUi.TextMinHeight, 0f, 220f);
-        AuraToolsUi.AddInput(row.transform, settings.RelativePath, value => ApplyRoleAudioPath(settings, value, false), 320f);
-        AuraToolsUi.AddText(row.transform, "优先级", 12, TextAnchor.MiddleCenter, AuraToolsUi.MutedText, 30f, 0f, 48f);
-        AuraToolsUi.AddInput(row.transform, settings.Priority.ToString(), value =>
-        {
-            if (int.TryParse(value, out var priority))
-            {
-                settings.Priority = priority;
-            }
-        }, 80f);
-        AuraToolsUi.AddButton(row.transform, "选择音频", () =>
-        {
-            PickRoleAudio(settings);
-        }, 88f, 30f);
-        AuraToolsUi.AddButton(row.transform, "打开目录", () => FileResourceUtil.OpenDirectory(FileResourceUtil.RoleAudioDirectory(settings.RoleId)), 82f, 30f);
     }
 
     private static string RoleDisplayName(AudioRoleSettings settings)

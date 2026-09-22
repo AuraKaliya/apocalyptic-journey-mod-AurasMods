@@ -26,7 +26,7 @@ public static class AuraToolsSkillCgManager
             RefreshRows);
         var toolbar = AuraToolsUi.CreateLayout("Toolbar", window.transform);
         AuraToolsUi.SetFixedHeight(toolbar, AuraToolsUi.ToolbarHeight);
-        var toolbarLayout = toolbar.AddComponent<HorizontalLayoutGroup>();
+        var toolbarLayout = toolbar.AddComponent<AuraTools.DetailUi.ToolboxFlowLayout>();
         toolbarLayout.spacing = 10f;
         toolbarLayout.childControlWidth = true;
         toolbarLayout.childControlHeight = true;
@@ -89,7 +89,7 @@ public static class AuraToolsSkillCgManager
         var header = AuraToolsUi.CreateLayout("Owner-" + ownerModId, content!);
         AuraToolsUi.SetFixedHeight(header, AuraToolsUi.SectionHeight);
         AuraToolsUi.AddImage(header, AuraToolsUi.Header);
-        var layout = header.AddComponent<HorizontalLayoutGroup>();
+        var layout = header.AddComponent<AuraTools.DetailUi.ToolboxFlowLayout>();
         layout.padding = new RectOffset(12, 12, 3, 3);
         layout.childControlWidth = true;
         layout.childControlHeight = true;
@@ -111,13 +111,9 @@ public static class AuraToolsSkillCgManager
         AuraUiStableId.Assign(row, "card-use-cg." + entry.QualifiedCgId);
         AuraToolsUi.SetFixedHeight(row, 54f);
         AuraToolsUi.AddListRowImage(row, entry.Enabled ? AuraToolsUi.ActiveRow : AuraToolsUi.Row);
-        var layout = row.AddComponent<HorizontalLayoutGroup>();
-        layout.padding = new RectOffset(10, 10, 6, 6);
-        layout.spacing = 8f;
-        layout.childControlWidth = true;
-        layout.childControlHeight = true;
-        layout.childForceExpandWidth = false;
-        layout.childForceExpandHeight = false;
+        var layout = row.AddComponent<AuraTools.DetailUi.ToolboxDataRowLayout>();
+        layout.Columns = new float[]{32,-1,80,80,80};
+        layout.padding = new RectOffset(12,12,8,8);
 
         var toggle = AuraToolsUi.AddToggle(row.transform, entry.Enabled, enabled =>
         {
@@ -173,7 +169,8 @@ public static class AuraToolsSkillCgManager
                 settings.Normalize();
                 AuraToolsConfigService.SaveCardUseCg();
             });
-        var editor = AuraToolsUi.CreateScroll(window.transform, "CardUseCgPresentation");
+        var settingsContent = AuraToolsUi.CreateScroll(window.transform, "CardUseCgPresentation");
+        var editor=ToolboxDetailUi.FormSheet(settingsContent,"CardCgPresentation");
         AddChoiceSettingRow(editor, settings);
         AddSettingRow(editor, "\u65f6\u957f", new[]
         {
@@ -203,17 +200,7 @@ public static class AuraToolsSkillCgManager
 
     private static void AddChoiceSettingRow(Transform parent, CardUseCgPresentationOverrideSettings settings)
     {
-        var row = AuraToolsUi.CreateLayout("CardUseCgChoices", parent);
-        AuraToolsUi.SetFixedHeight(row, 42f);
-        var layout = row.AddComponent<HorizontalLayoutGroup>();
-        layout.padding = new RectOffset(8, 8, 5, 5);
-        layout.spacing = 6f;
-        layout.childControlWidth = true;
-        layout.childControlHeight = true;
-        layout.childForceExpandWidth = false;
-        layout.childForceExpandHeight = false;
-        AuraToolsUi.AddText(row.transform, "\u6a21\u5f0f", AuraToolsUi.HintFontSize, TextAnchor.MiddleLeft,
-            AuraToolsUi.MutedText, AuraToolsUi.TextMinHeight, 0f, 70f);
+        var row=ToolboxDetailUi.FormGroup(parent,"显示方式").gameObject;
         AddChoice(row.transform, "\u8868\u73b0", settings.PresentationMode,
             new[] { "", SkillCgPresentationModes.Slide, SkillCgPresentationModes.FullscreenFade, SkillCgPresentationModes.CenterFade },
             value => settings.PresentationMode = value);
@@ -230,11 +217,9 @@ public static class AuraToolsSkillCgManager
 
     private static void AddChoice(Transform parent, string label, string current, string[] values, Action<string> apply)
     {
-        AuraToolsUi.AddText(parent, label, AuraToolsUi.HintFontSize, TextAnchor.MiddleCenter,
-            AuraToolsUi.MutedText, AuraToolsUi.TextMinHeight, 0f, 48f);
-        var labels = values.Select(value => ChoiceLabel(label, value)).ToArray();
-        var selected = Array.FindIndex(values, value => string.Equals(value, current, StringComparison.OrdinalIgnoreCase));
-        AuraToolsUi.AddSelectButton(parent, labels, Math.Max(0, selected), value => apply(values[value]), 126f);
+        var labels=values.Select(value=>ChoiceLabel(label,value)).ToArray();
+        var index=Array.FindIndex(values,value=>string.Equals(value,current,StringComparison.OrdinalIgnoreCase));
+        AuraToolsUi.AddSelectButton(ToolboxDetailUi.Field(parent,label),labels,Math.Max(0,index),value=>apply(values[value]),240,40);
     }
 
     private static string ChoiceLabel(string field, string value)
@@ -248,23 +233,9 @@ public static class AuraToolsSkillCgManager
 
     private static void AddSettingRow(Transform parent, string title, System.Collections.Generic.IEnumerable<SettingField> fields)
     {
-        var row = AuraToolsUi.CreateLayout(title, parent);
-        AuraToolsUi.SetFixedHeight(row, 42f);
-        var layout = row.AddComponent<HorizontalLayoutGroup>();
-        layout.padding = new RectOffset(8, 8, 5, 5);
-        layout.spacing = 6f;
-        layout.childControlWidth = true;
-        layout.childControlHeight = true;
-        layout.childForceExpandWidth = false;
-        layout.childForceExpandHeight = false;
-        AuraToolsUi.AddText(row.transform, title, AuraToolsUi.HintFontSize, TextAnchor.MiddleLeft,
-            AuraToolsUi.MutedText, AuraToolsUi.TextMinHeight, 0f, 70f);
-        foreach (var field in fields)
-        {
-            AuraToolsUi.AddText(row.transform, field.Label, AuraToolsUi.HintFontSize, TextAnchor.MiddleCenter,
-                AuraToolsUi.MutedText, AuraToolsUi.TextMinHeight, 0f, 58f);
-            AuraToolsUi.AddInput(row.transform, field.Value, value => field.Apply(value.Trim()), 102f);
-        }
+        var section=ToolboxDetailUi.FormGroup(parent,title);
+        foreach(var field in fields)
+            AuraToolsUi.AddInput(ToolboxDetailUi.Field(section,field.Label),field.Value,value=>field.Apply(value.Trim()),120,40);
     }
 
     private static SettingField Field(string label, string value, Action<string> apply)

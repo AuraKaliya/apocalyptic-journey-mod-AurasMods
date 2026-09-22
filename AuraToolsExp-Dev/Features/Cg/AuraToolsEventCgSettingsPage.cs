@@ -85,12 +85,12 @@ public static class AuraToolsEventCgSettingsPage
             return;
         }
 
-        if (victoryTab != null) victoryTab.interactable = !string.Equals(category, CategoryVictory, StringComparison.Ordinal);
-        if (openingTab != null) openingTab.interactable = !string.Equals(category, CategoryOpening, StringComparison.Ordinal);
-        if (defeatTab != null) defeatTab.interactable = !string.Equals(category, CategoryDefeat, StringComparison.Ordinal);
-        if (settlementTab != null) settlementTab.interactable = !string.Equals(category, CategorySettlement, StringComparison.Ordinal);
+        ToolboxDetailUi.Selected(victoryTab, string.Equals(category, CategoryVictory, StringComparison.Ordinal));
+        ToolboxDetailUi.Selected(openingTab, string.Equals(category, CategoryOpening, StringComparison.Ordinal));
+        ToolboxDetailUi.Selected(defeatTab, string.Equals(category, CategoryDefeat, StringComparison.Ordinal));
+        ToolboxDetailUi.Selected(settlementTab, string.Equals(category, CategorySettlement, StringComparison.Ordinal));
         if (configTab != null) configTab.interactable = previewMode;
-        if (previewTab != null) previewTab.interactable = !previewMode;
+        ToolboxDetailUi.Selected(previewTab, previewMode);
         RefreshContext();
         ReleaseEmbeddedPreview();
         AuraToolsUi.ClearChildren(bodyContent);
@@ -457,7 +457,7 @@ public static class AuraToolsEventCgSettingsPage
     {
         var row = AuraToolsUi.CreateLayout(name, parent);
         AuraToolsUi.SetFixedHeight(row, height);
-        var layout = row.AddComponent<HorizontalLayoutGroup>();
+        var layout = row.AddComponent<AuraTools.DetailUi.ToolboxFlowLayout>();
         layout.spacing = spacing;
         layout.childControlWidth = true;
         layout.childControlHeight = true;

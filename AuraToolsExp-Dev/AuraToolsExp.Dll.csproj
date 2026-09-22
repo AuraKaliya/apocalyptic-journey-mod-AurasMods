@@ -36,6 +36,8 @@
       <HintPath>$(DllPath)\netstandard.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="Unity.Addressables"><HintPath>$(DllPath)\Unity.Addressables.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Unity.ResourceManager"><HintPath>$(DllPath)\Unity.ResourceManager.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.IMGUIModule"><HintPath>$(DllPath)\UnityEngine.IMGUIModule.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Newtonsoft.Json">
       <HintPath>$(DllPath)\Newtonsoft.Json.dll</HintPath>

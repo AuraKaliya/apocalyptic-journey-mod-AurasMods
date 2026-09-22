@@ -73,10 +73,10 @@ internal sealed class CustomCardGraphEditor : MonoBehaviour
         var layout=gameObject.AddComponent<VerticalLayoutGroup>();layout.spacing=0;layout.childControlWidth=true;layout.childControlHeight=true;layout.childForceExpandHeight=false;
         var bar=CommandRow(transform,"BlueprintToolbar");toolbar=bar;CustomCardUi.SetFixedHeight(bar.gameObject,52);bar.GetComponent<HorizontalLayoutGroup>().padding=new(16,16,6,6);
         CustomCardControls.IconButton(bar,CardIcon.Panel,"节点库",()=>{paletteCollapsed=!paletteCollapsed;Resize();});
-        Button(bar,"添加节点",()=>ShowPalette(null),108);Quiet(Button(bar,"整理",Arrange,64));Quiet(Button(bar,"适合画布",Fit,100));
+        Button(bar,"添加节点",()=>ShowPalette(null),108);Secondary(Button(bar,"整理",Arrange,64));Secondary(Button(bar,"适合画布",Fit,100));
         CustomCardControls.IconButton(bar,CardIcon.More,"编辑",ShowEditMenu);
         inspectorButton=CustomCardControls.IconButton(bar,CardIcon.Panel,"参数",()=>{if(layoutWidth>=680){inspectorCollapsed=!inspectorCollapsed;Resize();}else ShowInspector();});Spacer(bar);
-        diagnostics=Quiet(Button(bar,"检查通过",ShowDiagnostics,108));CustomCardControls.Rule(transform);
+        diagnostics=Secondary(Button(bar,"检查通过",ShowDiagnostics,108));CustomCardControls.Rule(transform);
         var body=CustomCardUi.CreateLayout("GraphWorkspace",transform);
         var bodyLayout=body.AddComponent<HorizontalLayoutGroup>();bodyLayout.spacing=0;bodyLayout.childControlHeight=true;bodyLayout.childControlWidth=true;bodyLayout.childForceExpandWidth=false;bodyLayout.childForceExpandHeight=true;
         workspaceSize=CustomCardUi.SetFixedHeight(body,Math.Max(240,Math.Min(570,Screen.height-430)));
@@ -307,7 +307,7 @@ internal sealed class CustomCardGraphEditor : MonoBehaviour
             var edge=Graph.Edges.First(e=>e.To==n.Id&&e.Input==p.Id);var source=Graph.Nodes.FirstOrDefault(s=>s.Id==edge.From);
             var text=source==null?"来源不存在":CardNodeCatalog.Title(source);
             if(source!=null&&p.Type==CardPortType.Number&&CardBlueprintNumbers.Output(Graph,source).Kind==CardNumberKind.Ratio)text+="（比例）";
-            var link=Quiet(Button(parent,text,()=>FocusNode(edge.From),NodeWidth-144,30));Place(link.gameObject,110,y,NodeWidth-144,30);link.GetComponentInChildren<TMP_Text>().fontSize=12;
+            var link=Secondary(Button(parent,text,()=>FocusNode(edge.From),NodeWidth-144,30));Place(link.gameObject,110,y,NodeWidth-144,30);link.GetComponentInChildren<TMP_Text>().fontSize=12;
             link.gameObject.AddComponent<CustomCardTooltip>().Text="来自："+text;
         }
         else if(defaults&&!p.Output&&p.Required)
@@ -523,12 +523,12 @@ internal sealed class CustomCardGraphEditor : MonoBehaviour
             {
                 if(compact||query.Length>0)return true;
                 var header=Button(list,name+(collapsedCategories.Contains(name)?"  ＋":"  −"),()=>{if(!collapsedCategories.Remove(name))collapsedCategories.Add(name);Fill(query);},170,36);
-                Quiet(header);var title=header.GetComponentInChildren<TMP_Text>();title.color=CustomCardVisuals.Muted;title.fontSize=12;title.alignment=TextAlignmentOptions.MidlineLeft;
+                Secondary(header);var title=header.GetComponentInChildren<TMP_Text>();title.color=CustomCardVisuals.Muted;title.fontSize=12;title.alignment=TextAlignmentOptions.MidlineLeft;
                 return !collapsedCategories.Contains(name);
             }
             if(compact&&pendingNode==null&&insertingEdge==null&&(category=="全部"||category=="常用组合")&&Header("常用组合"))
                 foreach(int index in new[]{1,3,4,5,6})
-                {int template=index;var name=CardBlueprintTemplates.Names[index];if(!CardNodeCatalog.TemplateMatches(index,query))continue;matches++;Quiet(Button(list,name,()=>InsertTemplateFragment(template,position),compact?420:170,42));}
+                {int template=index;var name=CardBlueprintTemplates.Names[index];if(!CardNodeCatalog.TemplateMatches(index,query))continue;matches++;Secondary(Button(list,name,()=>InsertTemplateFragment(template,position),compact?420:170,42));}
             var headings=new HashSet<string>();
             foreach(var candidate in CardNodeCatalog.Library().Where(n=>(!compact||category=="全部"||CardNodeCatalog.Category(n)==category)&&CardNodeCatalog.Matches(n,query)).OrderBy(n=>Array.IndexOf(categories,CardNodeCatalog.Category(n))))
             {
@@ -549,9 +549,9 @@ internal sealed class CustomCardGraphEditor : MonoBehaviour
                 var item=candidate;var pin=compatible;
                 matches++;
                 var button=Button(list,CardNodeCatalog.Title(item),()=>{if(existing!=null)FocusNode(existing.Id);else AddNode(item,position,pin);},compact?420:170,36);
-                CustomCardControls.Style(button,CardControlKind.Quiet);button.GetComponentInChildren<TMP_Text>().alignment=TextAlignmentOptions.MidlineLeft;
+                CustomCardControls.Style(button,CardControlKind.Menu);button.GetComponentInChildren<TMP_Text>().alignment=TextAlignmentOptions.MidlineLeft;
             }
-            if(!compact&&Header("常用组合"))foreach(int index in new[]{1,3,4,5,6}){int template=index;if(!CardNodeCatalog.TemplateMatches(index,query))continue;matches++;Quiet(Button(list,CardBlueprintTemplates.Names[index],()=>InsertTemplateFragment(template,position),170,40));}
+            if(!compact&&Header("常用组合"))foreach(int index in new[]{1,3,4,5,6}){int template=index;if(!CardNodeCatalog.TemplateMatches(index,query))continue;matches++;Secondary(Button(list,CardBlueprintTemplates.Names[index],()=>InsertTemplateFragment(template,position),170,40));}
             if(matches==0&&(query.Length>0||compact))Hint(list,"没有匹配的节点或组合。试试名称、用途或 BUFF。");
         }
         input.onValueChanged.RemoveAllListeners();input.onValueChanged.AddListener(Fill);Fill(search);
@@ -639,7 +639,7 @@ internal sealed class CustomCardGraphEditor : MonoBehaviour
             foreach(var member in Graph.Nodes.Where(m=>m.GroupId==selectedGroup.Id))
             {
                 var item=member;CustomCardControls.Rule(target);Hint(target,CardNodeCatalog.Title(item),CustomCardVisuals.Gold);
-                Quiet(Button(target,"定位此节点",()=>{if(CustomCardInputFeedback.CommitAll(transform))FocusNode(item.Id);},120));
+                Secondary(Button(target,"定位此节点",()=>{if(CustomCardInputFeedback.CommitAll(transform))FocusNode(item.Id);},120));
                 FillNodeParameters(target,item);
             }
             Button(target,"展开组合",()=>Update(()=>selectedGroup.Collapsed=false),218);return;
@@ -651,7 +651,7 @@ internal sealed class CustomCardGraphEditor : MonoBehaviour
             Button(target,group.Collapsed?"展开组合":"折叠组合",()=>Update(()=>group.Collapsed=!group.Collapsed),218);
             Button(target,"取消组合",()=>Update(()=>{foreach(var member in Graph.Nodes.Where(m=>m.GroupId==group.Id))member.GroupId="";Graph.Groups.Remove(group);}),218);
         }
-        if(n.Label.Length==0)Quiet(Button(target,"添加备注",()=>Update(()=>n.Label="备注"),110));
+        if(n.Label.Length==0)Secondary(Button(target,"添加备注",()=>Update(()=>n.Label="备注"),110));
     }
     private void FillNodeParameters(Transform target,CardGraphNode n)
     {
@@ -702,7 +702,7 @@ internal sealed class CustomCardGraphEditor : MonoBehaviour
         {
             var pin=p;Hint(target,p.Name+(Graph.Edges.Any(e=>e.To==n.Id&&e.Input==p.Id)?"（由连线提供）":""));
             var edge=Graph.Edges.FirstOrDefault(e=>e.To==n.Id&&e.Input==p.Id);
-            if(edge!=null){var source=Graph.Nodes.FirstOrDefault(s=>s.Id==edge.From);Quiet(Button(target,"来自："+(source==null?"来源不存在":CardNodeCatalog.Title(source)),()=>FocusNode(edge.From),218));continue;}
+            if(edge!=null){var source=Graph.Nodes.FirstOrDefault(s=>s.Id==edge.From);Secondary(Button(target,"来自："+(source==null?"来源不存在":CardNodeCatalog.Title(source)),()=>FocusNode(edge.From),218));continue;}
             NumericEditor(CommandRow(target,"NumberParameter."+p.Id),n,p.Id,0,0,218,true);
         }
         if(n.Kind==CardNodeKind.If||n.Kind==CardNodeKind.Repeat||n.Kind==CardNodeKind.ForEach)Hint(target,"子流程末端返回本节点，再执行“完成后”。结束本次流程会直接结束整个入口。");

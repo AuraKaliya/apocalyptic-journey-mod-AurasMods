@@ -4,13 +4,17 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using AuraTools.DetailUi;
 
 namespace AuraToolsExp.Dll.Features.CustomCards;
 
 /// <summary>Owned palette for both the shipped editor and its Unity acceptance scenes.</summary>
 internal static class CustomCardVisuals
 {
-    internal static readonly Color Canvas=Hex(0x100e20),Well=Hex(0x110f20),Node=Hex(0x191629),Raised=Hex(0x30253d),Ink=Hex(0xece7dc),Muted=Hex(0xaaa1b9),Border=Hex(0x393247),Selected=Hex(0xd4b475),Gold=Hex(0xd4b475),Error=Hex(0xef9a97),Visited=Hex(0x9acaad),Note=Hex(0x302938);
+    internal static readonly Color Canvas=ToolboxDesignTokens.Canvas,Well=ToolboxDesignTokens.Field,Node=ToolboxDesignTokens.Surface,
+        Raised=ToolboxDesignTokens.SurfaceRaised,Ink=ToolboxDesignTokens.Text,Muted=ToolboxDesignTokens.Muted,
+        Border=ToolboxDesignTokens.BorderControl,Selected=ToolboxDesignTokens.Accent,Gold=ToolboxDesignTokens.Accent,
+        Error=ToolboxDesignTokens.Danger,Visited=ToolboxDesignTokens.Success,Note=Hex(0x302938);
     private static Color Hex(uint n)=>new((n>>16)/255f,((n>>8)&255)/255f,(n&255)/255f,1);
     internal static Color Category(CardNodeKind k)=>k switch
     {

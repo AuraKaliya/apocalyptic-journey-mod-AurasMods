@@ -15,6 +15,14 @@ using Newtonsoft.Json;
 using static AuraToolsTestSuite;
 
 assertions = 0;
+if (args.Length == 2 && args[0] == "--suite" && args[1] == "adventure-archive")
+{
+    TestAdventureArchiveDatabase();
+    TestAdventureArchiveLifecycle();
+    TestMultiplayerDeliveryAndArchiveIdentity();
+    Console.WriteLine($"Adventure archive suite passed: {assertions} assertions.");
+    return;
+}
 if (args.Length == 2 && args[0] == "--suite" && args[1] == "custom-cards")
 {
     TestCustomCards(executeLua: true);
@@ -59,6 +67,7 @@ TestFilteringAndGrandTotal();
 TestDetailLimit();
 TestAdventureHistory();
 TestAdventureArchiveDatabase();
+TestAdventureArchiveLifecycle();
 TestMultiplayerDeliveryAndArchiveIdentity();
 TestDamageNetworkRuntimeRecovery();
 TestPlayerContentIdentity();

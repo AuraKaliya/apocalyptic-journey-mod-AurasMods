@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using AuraUi.Shared;
+using AuraTools.DetailUi;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -35,18 +36,22 @@ internal static class ToolboxSurfaceV2
     internal static Image ApplySettingsWindow(GameObject root)
     {
         var image = root.GetComponent<Image>() ?? root.AddComponent<Image>();
-        image.sprite = AuraToolsToolboxAssets.Control;
-        image.type = image.sprite == null ? Image.Type.Simple : Image.Type.Sliced;
-        image.color = image.sprite == null ? ToolboxVisualSpec.Workspace : Color.white;
+        image.sprite = null;
+        image.type = Image.Type.Simple;
+        image.color = ToolboxVisualSpec.Workspace;
+        ToolboxSurfaceShape.Apply(image, 8);
+        ToolboxOutline.Attach(root, ToolboxDesignTokens.BorderSubtle, radius: 8);
         return image;
     }
 
     internal static Image ApplySection(GameObject root)
     {
         var image = root.GetComponent<Image>() ?? root.AddComponent<Image>();
-        image.sprite = AuraToolsToolboxAssets.Control;
-        image.type = image.sprite == null ? Image.Type.Simple : Image.Type.Sliced;
-        image.color = image.sprite == null ? ToolboxVisualSpec.Control : Color.white;
+        image.sprite = null;
+        image.type = Image.Type.Simple;
+        image.color = ToolboxVisualSpec.Row;
+        ToolboxSurfaceShape.Apply(image, 8);
+        ToolboxOutline.Attach(root, ToolboxDesignTokens.BorderSubtle, radius: 8);
         return image;
     }
 
@@ -56,32 +61,26 @@ internal static class ToolboxSurfaceV2
         image.sprite = null;
         image.type = Image.Type.Simple;
         image.color = color;
+        ToolboxOutline.Attach(root, ToolboxDesignTokens.BorderSubtle, radius: 4);
         return image;
     }
 
     internal static Image ApplyControl(GameObject root)
     {
         var image = root.GetComponent<Image>() ?? root.AddComponent<Image>();
-        image.sprite = AuraToolsToolboxAssets.Control;
-        image.type = image.sprite == null ? Image.Type.Simple : Image.Type.Sliced;
-        image.color = image.sprite == null ? ToolboxVisualSpec.Control : Color.white;
+        image.sprite = null;
+        image.type = Image.Type.Simple;
+        image.color = ToolboxVisualSpec.Control;
+        ToolboxSurfaceShape.Apply(image);
+        ToolboxOutline.Attach(root, ToolboxDesignTokens.BorderControl);
         return image;
     }
 }
 
-internal sealed class ToolboxIconButtonV2 : MonoBehaviour,
-    IPointerEnterHandler,
-    IPointerExitHandler,
-    IPointerDownHandler,
-    IPointerUpHandler,
-    ISelectHandler,
-    IDeselectHandler
+internal sealed class ToolboxIconButtonV2 : MonoBehaviour
 {
     private Button? button;
     private Image? background;
-    private bool hovered;
-    private bool pressed;
-    private bool focused;
 
     internal static ToolboxIconButtonV2 Create(
         Transform parent,
@@ -134,6 +133,9 @@ internal sealed class ToolboxIconButtonV2 : MonoBehaviour,
         var view = root.AddComponent<ToolboxIconButtonV2>();
         view.button = button;
         view.background = image;
+        var controlStyle = ToolboxControlStyle.Attach(button);
+        var glyph = iconRoot.GetComponent<Graphic>();
+        if (glyph != null) controlStyle.BindIcon(glyph);
         view.Refresh();
         return view;
     }
@@ -157,298 +159,86 @@ internal sealed class ToolboxIconButtonV2 : MonoBehaviour,
         Root.SetActive(visible);
     }
 
-    public void OnPointerEnter(PointerEventData eventData)
-    {
-        hovered = true;
-        Refresh();
-    }
-
-    public void OnPointerExit(PointerEventData eventData)
-    {
-        hovered = false;
-        pressed = false;
-        Refresh();
-    }
-
-    public void OnPointerDown(PointerEventData eventData)
-    {
-        pressed = eventData.button == PointerEventData.InputButton.Left;
-        Refresh();
-    }
-
-    public void OnPointerUp(PointerEventData eventData)
-    {
-        pressed = false;
-        Refresh();
-    }
-
-    public void OnSelect(BaseEventData eventData)
-    {
-        focused = true;
-        Refresh();
-    }
-
-    public void OnDeselect(BaseEventData eventData)
-    {
-        focused = false;
-        Refresh();
-    }
-
-    private void OnDisable()
-    {
-        hovered = false;
-        pressed = false;
-        focused = false;
-    }
-
     private void Refresh()
     {
         if (background == null || button == null)
         {
             return;
         }
-        var state = !button.interactable
-            ? ToolboxIconButtonVisualState.Disabled
-            : pressed
-                ? ToolboxIconButtonVisualState.Pressed
-                : hovered || focused
-                    ? ToolboxIconButtonVisualState.Hover
-                    : ToolboxIconButtonVisualState.Normal;
-        background.sprite = AuraToolsToolboxAssets.IconButton(state);
-        background.type = Image.Type.Simple;
-        background.color = background.sprite == null ? ToolboxVisualSpec.Control : Color.white;
+        button.GetComponent<ToolboxControlStyle>()?.Refresh();
     }
 }
 
-internal sealed class ToolboxTextButtonV2 : MonoBehaviour,
-    IPointerEnterHandler,
-    IPointerExitHandler,
-    IPointerDownHandler,
-    IPointerUpHandler,
-    ISelectHandler,
-    IDeselectHandler
+internal sealed class ToolboxTextButtonV2 : MonoBehaviour
 {
-    internal enum ActionState
-    {
-        Ready,
-        Busy,
-        Unavailable
-    }
-
+    internal enum ActionState { Ready, Busy, Unavailable }
     private Button? button;
-    private Image? background;
-    private bool hovered;
-    private bool pressed;
-    private bool focused;
-    private bool lastInteractable;
-    private bool stateInitialized;
-    private ActionState actionState = ActionState.Ready;
-    private string unavailableReason = "";
-
-    internal static Button Create(
-        Transform parent,
-        string label,
-        Action action,
-        float width,
-        float height)
+    private AuraTools.DetailUi.ToolboxControlStyle? style;
+    internal static Button Create(Transform parent, string label, Action action, float width, float height)
     {
         var root = AuraToolsUi.CreateLayout("ToolboxTextButton-" + label, parent);
+        var text = AuraToolsUi.AddTmpFillText(root.transform, label, 16, TextAnchor.MiddleCenter, ToolboxVisualSpec.Text);
+        var textWidth = text.GetPreferredValues(label).x + 32;
         var element = AuraToolsUi.EnsureLayoutElement(root);
-        element.minWidth = Mathf.Min(Mathf.Max(64f, width * 0.55f), 112f);
-        element.preferredWidth = Mathf.Max(width, 64f);
-        element.minHeight = Mathf.Max(34f, height);
-        element.preferredHeight = Mathf.Max(34f, height);
-        element.flexibleWidth = 0f;
-        element.flexibleHeight = 0f;
+        element.minWidth = Mathf.Min(112, Mathf.Max(64, width));
+        element.preferredWidth = Mathf.Max(width, Mathf.Min(320, textWidth));
+        element.minHeight = element.preferredHeight = Mathf.Max(32, height);
+        element.flexibleWidth = element.flexibleHeight = 0;
+        text.margin = new Vector4(12, 2, 12, 2);
         var image = ToolboxSurfaceV2.ApplyControl(root);
-        var button = root.AddComponent<Button>();
-        button.targetGraphic = image;
-        button.transition = Selectable.Transition.None;
+        var button = root.AddComponent<Button>(); button.targetGraphic = image;
         button.onClick.AddListener(() => AuraToolsUi.RunConfigAction(action));
-        var relay = root.AddComponent<AuraUiButtonSoundRelay>();
-        relay.Configure(button, AuraUiButtonSoundStyle.Pure);
-        AuraToolsUi.AddTmpFillText(
-            root.transform,
-            label,
-            ToolboxVisualSpec.CategorySize,
-            TextAnchor.MiddleCenter,
-            ToolboxVisualSpec.Text,
-            true);
-        var view = root.AddComponent<ToolboxTextButtonV2>();
-        view.button = button;
-        view.background = image;
-        view.lastInteractable = button.interactable;
-        view.stateInitialized = true;
-        view.Refresh();
+        root.AddComponent<AuraUiButtonSoundRelay>().Configure(button, AuraUiButtonSoundStyle.Pure);
+        var view = root.AddComponent<ToolboxTextButtonV2>(); view.button = button;
+        view.style = AuraTools.DetailUi.ToolboxControlStyle.Attach(button);
         return button;
     }
-
+    internal void SetPrimary() => SetKind(AuraTools.DetailUi.ToolboxControlKind.Primary);
+    internal void SetKind(AuraTools.DetailUi.ToolboxControlKind kind)
+    {
+        if (button != null) style = AuraTools.DetailUi.ToolboxControlStyle.Attach(button, kind);
+    }
+    internal void SetSelected(bool selected) { style?.SetSelected(selected); }
     internal void SetActionState(ActionState state, string reason = "")
     {
-        actionState = state;
-        unavailableReason = (reason ?? "").Trim();
-        if (button != null)
-        {
-            button.interactable = state == ActionState.Ready;
-            lastInteractable = button.interactable;
-            stateInitialized = true;
-        }
-        ToolboxTooltipTrigger.Attach(
-            gameObject,
-            state == ActionState.Ready
-                ? ""
-                : unavailableReason.Length > 0
-                    ? unavailableReason
-                    : state == ActionState.Busy ? "正在处理" : "当前不可用");
-        Refresh();
-    }
-
-    public void OnPointerEnter(PointerEventData eventData) { hovered = true; Refresh(); }
-    public void OnPointerExit(PointerEventData eventData) { hovered = false; pressed = false; Refresh(); }
-    public void OnPointerDown(PointerEventData eventData) { pressed = eventData.button == PointerEventData.InputButton.Left; Refresh(); }
-    public void OnPointerUp(PointerEventData eventData) { pressed = false; Refresh(); }
-    public void OnSelect(BaseEventData eventData) { focused = true; Refresh(); }
-    public void OnDeselect(BaseEventData eventData) { focused = false; Refresh(); }
-
-    private void OnDisable()
-    {
-        hovered = false;
-        pressed = false;
-        focused = false;
-        Refresh();
-    }
-
-    private void Update()
-    {
         if (button == null) return;
-        if (stateInitialized && button.interactable == lastInteractable) return;
-        lastInteractable = button.interactable;
-        stateInitialized = true;
-        actionState = button.interactable ? ActionState.Ready : ActionState.Unavailable;
-        Refresh();
-    }
-
-    private void Refresh()
-    {
-        if (background == null || button == null) return;
-        background.color = !button.interactable
-            ? actionState == ActionState.Busy
-                ? Color.Lerp(ToolboxVisualSpec.Disabled, ToolboxVisualSpec.Accent, 0.14f)
-                : new Color(ToolboxVisualSpec.Disabled.r, ToolboxVisualSpec.Disabled.g, ToolboxVisualSpec.Disabled.b, 1f)
-            : pressed
-                ? ToolboxVisualSpec.RowHighlighted
-                : hovered || focused
-                    ? Color.Lerp(Color.white, ToolboxVisualSpec.Accent, 0.24f)
-                    : Color.white;
+        button.interactable = state == ActionState.Ready;
+        style?.SetBusy(state == ActionState.Busy);
+        ToolboxTooltipTrigger.Attach(gameObject, state == ActionState.Ready ? "" :
+            !string.IsNullOrWhiteSpace(reason) ? reason : state == ActionState.Busy ? "正在处理" : "当前不可用");
     }
 }
-
-internal sealed class ToolboxCheckboxV2 : MonoBehaviour,
-    IPointerEnterHandler,
-    IPointerExitHandler,
-    ISelectHandler,
-    IDeselectHandler
+internal sealed class ToolboxCheckboxV2 : MonoBehaviour
 {
     private Toggle? toggle;
-    private Image? image;
-    private bool hovered;
-    private bool focused;
-
-    internal static ToolboxCheckboxV2 Create(
-        Transform parent,
-        bool value,
-        Action<bool> changed,
-        float size = ToolboxVisualSpec.CheckboxSize)
+    private ToolboxControlStyle? style;
+    internal static ToolboxCheckboxV2 Create(Transform parent, bool value, Action<bool> changed, float size = ToolboxVisualSpec.CheckboxSize)
     {
         var root = AuraToolsUi.CreateLayout("ToolboxCheckbox", parent);
         AuraToolsUi.SetFixedSize(root, size, size);
-        var visual = AuraToolsUi.CreateRect(
-            "Square",
-            root.transform,
-            new Vector2(0.5f, 0.5f),
-            new Vector2(0.5f, 0.5f),
-            new Vector2(0.5f, 0.5f),
-            new Vector2(size, size));
-        var image = visual.AddComponent<Image>();
-        var toggle = visual.AddComponent<Toggle>();
-        toggle.targetGraphic = image;
-        toggle.transition = Selectable.Transition.None;
+        var visual = AuraToolsUi.CreateRect("Square", root.transform, new Vector2(.5f,.5f), new Vector2(.5f,.5f), new Vector2(.5f,.5f), new Vector2(size,size));
+        var image = AuraToolsUi.AddImage(visual, ToolboxDesignTokens.Field);
+        var checkRoot = AuraToolsUi.CreateLayout("Check", visual.transform);
+        var check = checkRoot.AddComponent<ToolboxCheckmark>(); check.color = ToolboxDesignTokens.Accent; check.raycastTarget = false;
+        var toggle = visual.AddComponent<Toggle>(); toggle.targetGraphic = image; toggle.graphic = check;
         toggle.SetIsOnWithoutNotify(value);
+        var view = root.AddComponent<ToolboxCheckboxV2>(); view.toggle = toggle;
+        view.style = ToolboxControlStyle.Attach(toggle, ToolboxControlKind.Field);
         var committedValue = value;
         toggle.onValueChanged.AddListener(enabled =>
         {
             if (AuraToolsUi.RunConfigAction(() => changed(enabled))) committedValue = toggle.isOn;
             else toggle.SetIsOnWithoutNotify(committedValue);
+            view.Refresh();
         });
-        var view = root.AddComponent<ToolboxCheckboxV2>();
-        view.toggle = toggle;
-        view.image = image;
-        toggle.onValueChanged.AddListener(_ => view.Refresh());
-        view.Refresh();
-        return view;
+        view.Refresh(); return view;
     }
-
     internal GameObject Root => gameObject;
-
     internal Toggle Toggle => toggle!;
-
-    internal void SetValueWithoutNotify(bool value)
-    {
-        toggle?.SetIsOnWithoutNotify(value);
-        Refresh();
-    }
-
-    internal void SetInteractable(bool value)
-    {
-        if (toggle != null) toggle.interactable = value;
-        Refresh();
-    }
-
-    public void OnPointerEnter(PointerEventData eventData)
-    {
-        hovered = true;
-        Refresh();
-    }
-
-    public void OnPointerExit(PointerEventData eventData)
-    {
-        hovered = false;
-        Refresh();
-    }
-
-    public void OnSelect(BaseEventData eventData)
-    {
-        focused = true;
-        Refresh();
-    }
-
-    public void OnDeselect(BaseEventData eventData)
-    {
-        focused = false;
-        Refresh();
-    }
-
-    private void Refresh()
-    {
-        if (toggle == null || image == null)
-        {
-            return;
-        }
-        var state = !toggle.interactable
-            ? ToolboxCheckboxVisualState.Disabled
-            : hovered || focused
-                ? toggle.isOn
-                    ? ToolboxCheckboxVisualState.HoverOn
-                    : ToolboxCheckboxVisualState.HoverOff
-                : toggle.isOn
-                    ? ToolboxCheckboxVisualState.On
-                    : ToolboxCheckboxVisualState.Off;
-        image.sprite = AuraToolsToolboxAssets.Checkbox(state);
-        image.type = Image.Type.Simple;
-        image.color = image.sprite == null ? ToolboxVisualSpec.Control : Color.white;
-    }
+    internal void SetValueWithoutNotify(bool value) { toggle?.SetIsOnWithoutNotify(value); Refresh(); }
+    internal void SetInteractable(bool value) { if (toggle != null) toggle.interactable = value; Refresh(); }
+    private void Refresh() { if (toggle != null) style?.SetSelected(toggle.isOn); }
 }
-
 internal sealed class ToolboxSearchOption
 {
     internal ToolboxSearchOption(string value, string label, string searchText = "")
@@ -556,7 +346,7 @@ internal sealed class ToolboxSearchPickerV3 : MonoBehaviour
         picker.candidateButton = buttonRoot.AddComponent<Button>();
         AuraUiButtonFeedback.Apply(picker.candidateButton, background, AuraToolsUi.Accent);
         picker.candidateButton.onClick.AddListener(picker.ShowCandidates);
-        picker.ApplyFilter(query ?? "", notifySelection: true);
+        picker.ApplyFilter(query ?? "", notifySelection: false);
         return picker;
     }
 
@@ -575,18 +365,19 @@ internal sealed class ToolboxSearchPickerV3 : MonoBehaviour
         var terms = (query ?? "")
             .Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
         filtered.Clear();
-        filtered.AddRange(options
+        var matches = options
             .Where(option => terms.All(term =>
                 option.SearchText.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0
                 || option.Label.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0))
-            .Take(MaximumVisibleCandidates));
+            .ToArray();
+        filtered.AddRange(matches.Take(MaximumVisibleCandidates));
 
-        if (filtered.Count == 1)
+        if (notifySelection && matches.Length == 1)
         {
             Select(filtered[0], notifySelection);
         }
         else if (selectedValue.Length > 0
-                 && filtered.All(option => !string.Equals(
+                 && options.All(option => !string.Equals(
                      option.Value,
                      selectedValue,
                      StringComparison.OrdinalIgnoreCase)))

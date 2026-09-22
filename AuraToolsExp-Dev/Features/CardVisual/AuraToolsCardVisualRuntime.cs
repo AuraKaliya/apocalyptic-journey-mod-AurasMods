@@ -292,6 +292,29 @@ public static class AuraToolsCardVisualRuntime
             .ToArray();
     }
 
+    internal static void ApplyEditorPreview(Transform isolatedRoot, bool frame, string themeId, string skinId,
+        string effectId, IReadOnlyDictionary<string,float>? parameters)
+    {
+        // The caller owns an isolated dictionary clone. This never writes an account card or mapping.
+        var root = FindVisualRoot(isolatedRoot, AuraCardPresentationSurface.Dictionary);
+        if (root == null) return;
+        var marker = root.GetComponent<AuraToolsCardVisualMarker>() ?? root.gameObject.AddComponent<AuraToolsCardVisualMarker>();
+        if (frame)
+        {
+            var theme = AuraToolsCardVisualRegistry.Theme(themeId);
+            marker.ApplySkin(theme, theme == null ? null : AuraToolsCardVisualRegistry.Skin(themeId, skinId));
+        }
+        else
+        {
+            var effect = AuraToolsCardVisualRegistry.Effect(effectId);
+            marker.ApplyEffect(effect, effect == null ? null : new CardDynamicEffectSettings
+            {
+                Enabled = true, EffectId = effectId,
+                Parameters = (parameters ?? new Dictionary<string,float>()).ToDictionary(p => p.Key,p => p.Value,StringComparer.Ordinal)
+            });
+        }
+    }
+
     private static void EnsureThemePresetState()
     {
         if (!AuraToolsConfigService.CardVisual.Enabled || !AuraGameDataHostApi.IsNativeCatalogReady) return;
@@ -717,6 +740,8 @@ internal sealed class AuraToolsCardVisualMarker : MonoBehaviour
         skinSignature = "";
         effectSignature = "";
     }
+
+
 
     public void PrepareNativeExit()
     {

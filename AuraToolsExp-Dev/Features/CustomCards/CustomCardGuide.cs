@@ -32,7 +32,7 @@ internal sealed class CustomCardGuide:MonoBehaviour
     private void OnDisable(){editing?.Dispose();editing=null;}
     private void Build()
     {
-        var top=CommandRow(transform,"GuideToolbar");Quiet(Button(top,"返回编辑",Close,94));
+        var top=CommandRow(transform,"GuideToolbar");Secondary(Button(top,"返回编辑",Close,94));
         var search=CustomCardUi.AddTmpInput(top,"","搜索节点、用途或 BUFF",v=>{query=v;chapter=6;nodeIdentity=null;indexPage=0;Render();},400);CustomCardFormStyle.Input(search);
         var columns=TwoColumns(transform,"GuideColumns");columns.gameObject.AddComponent<LayoutElement>().flexibleHeight=1;
         columns.GetComponent<HorizontalLayoutGroup>().childForceExpandHeight=true;columns.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth=false;
@@ -48,7 +48,7 @@ internal sealed class CustomCardGuide:MonoBehaviour
     private void Render()
     {
         CustomCardUiLifetime.Clear(body);
-        foreach(var pair in navigation)CustomCardControls.Style(pair.Value,pair.Key==chapter?CardControlKind.Selected:CardControlKind.Quiet);
+        foreach(var pair in navigation)CustomCardControls.Style(pair.Value,pair.Key==chapter?CardControlKind.Selected:CardControlKind.Menu);
         if(chapter==6)
         {
             var node=nodeIdentity==null?null:CardNodeCatalog.Library().FirstOrDefault(n=>CardNodeCatalog.Identity(n)==nodeIdentity);
@@ -98,7 +98,7 @@ internal sealed class CustomCardGuide:MonoBehaviour
                 Paragraph("制作","没有阻止制作的问题后，可将当前版本制作到仓库。继续修改设计稿不会替换已经制作出的卡牌。");break;
         }
         var actions=Row(body,"GuideChapterActions");
-        if(chapter>0)Quiet(Button(actions,"上一节",()=>{chapter--;Render();},90));
+        if(chapter>0)Secondary(Button(actions,"上一节",()=>{chapter--;Render();},90));
         Button(actions,chapter==5?"查看节点索引":"下一节",()=>{chapter++;nodeIdentity=null;Render();},140);
     }
     private void Index()
@@ -129,7 +129,7 @@ internal sealed class CustomCardGuide:MonoBehaviour
     }
     private void Node(CardGraphNode node)
     {
-        Quiet(Button(body,"返回节点索引",()=>{nodeIdentity=null;Render();},140));Heading(CardNodeCatalog.Title(node));
+        Secondary(Button(body,"返回节点索引",()=>{nodeIdentity=null;Render();},140));Heading(CardNodeCatalog.Title(node));
         Paragraph("用途",CardNodeCatalog.Description(node));Paragraph("必填项与配置",CardNodeCatalog.ParameterSummary(node));
         Paragraph("接口",string.Join("\n",CardNodeCatalog.Ports(node).Select(p=>(p.Output?"输出":"输入")+" · "+p.Name+" · "+CardBlueprintCompiler.TypeName(p.Type)+(p.Required?" · 必须连线":""))));
         Paragraph("示例",CardNodeCatalog.Example(node));Hint(body,"相关节点",CustomCardVisuals.Gold);
@@ -137,6 +137,6 @@ internal sealed class CustomCardGuide:MonoBehaviour
     }
     private void NodeLink(CardGraphNode node)
     {
-        var button=Quiet(Button(body,CardNodeCatalog.Title(node),()=>{chapter=6;nodeIdentity=CardNodeCatalog.Identity(node);Render();},300));button.GetComponent<LayoutElement>().flexibleWidth=1;
+        var button=Secondary(Button(body,CardNodeCatalog.Title(node),()=>{chapter=6;nodeIdentity=CardNodeCatalog.Identity(node);Render();},300));button.GetComponent<LayoutElement>().flexibleWidth=1;
     }
 }

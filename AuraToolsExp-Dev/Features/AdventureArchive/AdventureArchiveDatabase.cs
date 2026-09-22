@@ -5,7 +5,7 @@ using AuraToolsExp.Dll.Features.DamageMeter.Storage;
 
 namespace AuraToolsExp.Dll.Features.AdventureArchive;
 
-internal sealed class AdventureArchiveDatabase
+internal sealed partial class AdventureArchiveDatabase
 {
     private readonly object gate = new();
     private readonly string databasePath;
@@ -34,8 +34,8 @@ internal sealed class AdventureArchiveDatabase
             try
             {
                 using (var insert = connection.Prepare(
-                           "INSERT OR IGNORE INTO adventure_archives(adventure_id, started_utc, ended_utc, status, result, mode_id, role_id, game_build, tool_build, mod_fingerprint, latest_stage, event_count, snapshot_count, schema_version, data_completeness, role_name, mode_name, network_adventure_id, perspective_player_id, association_state) "
-                           + "VALUES(?, ?, '', 'in-progress', '', ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?, ?, ?);"))
+                           "INSERT OR IGNORE INTO adventure_archives(adventure_id, started_utc, ended_utc, status, result, mode_id, role_id, game_build, tool_build, mod_fingerprint, latest_stage, event_count, snapshot_count, schema_version, data_completeness, role_name, mode_name, network_adventure_id, perspective_player_id, association_state, save_key, duration_state) "
+                           + "VALUES(?, ?, '', 'in-progress', '', ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?);"))
                 {
                     insert.Bind(1, record.AdventureId);
                     insert.Bind(2, record.StartedUtc);
@@ -52,11 +52,13 @@ internal sealed class AdventureArchiveDatabase
                     insert.Bind(13, record.NetworkAdventureId);
                     insert.Bind(14, record.PerspectivePlayerId);
                     insert.Bind(15, record.AssociationState);
+                    insert.Bind(16, record.SaveKey);
+                    insert.Bind(17, record.DurationState);
                     insert.Execute();
                 }
 
                 using (var update = connection.Prepare(
-                           "UPDATE adventure_archives SET mode_id=?, role_id=?, game_build=?, tool_build=?, mod_fingerprint=?, latest_stage=?, schema_version=?, data_completeness=CASE WHEN data_completeness='summary-only' THEN 'partial' ELSE ? END, role_name=?, mode_name=?, network_adventure_id=?, perspective_player_id=?, association_state=? WHERE adventure_id=?;"))
+                           "UPDATE adventure_archives SET mode_id=?, role_id=?, game_build=?, tool_build=?, mod_fingerprint=?, latest_stage=?, schema_version=?, data_completeness=CASE WHEN data_completeness='summary-only' THEN 'partial' ELSE ? END, role_name=?, mode_name=?, network_adventure_id=?, perspective_player_id=?, association_state=?, save_key=CASE WHEN ?<>'' THEN ? ELSE save_key END WHERE adventure_id=? AND status<>'complete';"))
                 {
                     update.Bind(1, record.ModeId);
                     update.Bind(2, record.RoleId);
@@ -71,7 +73,9 @@ internal sealed class AdventureArchiveDatabase
                     update.Bind(11, record.NetworkAdventureId);
                     update.Bind(12, record.PerspectivePlayerId);
                     update.Bind(13, record.AssociationState);
-                    update.Bind(14, record.AdventureId);
+                    update.Bind(14, record.SaveKey);
+                    update.Bind(15, record.SaveKey);
+                    update.Bind(16, record.AdventureId);
                     update.Execute();
                 }
                 connection.Execute("COMMIT;");
@@ -91,6 +95,7 @@ internal sealed class AdventureArchiveDatabase
         {
             EnsureInitialized();
             using var connection = Open();
+            if (IsComplete(connection, adventureId)) return;
             if (!string.IsNullOrWhiteSpace(item.DedupeKey)
                 && EventExists(connection, adventureId, item.DedupeKey))
             {
@@ -131,6 +136,7 @@ internal sealed class AdventureArchiveDatabase
         {
             EnsureInitialized();
             using var connection = Open();
+            if (IsComplete(connection, adventureId)) return;
             connection.Execute("BEGIN IMMEDIATE;");
             try
             {
@@ -167,22 +173,6 @@ internal sealed class AdventureArchiveDatabase
         }
     }
 
-    internal void Complete(string adventureId, string result)
-    {
-        if (string.IsNullOrWhiteSpace(adventureId)) return;
-        lock (gate)
-        {
-            EnsureInitialized();
-            using var connection = Open();
-            using var update = connection.Prepare(
-                "UPDATE adventure_archives SET ended_utc=?, status='complete', result=? WHERE adventure_id=?;");
-            update.Bind(1, DateTime.UtcNow.ToString("O"));
-            update.Bind(2, string.IsNullOrWhiteSpace(result) ? "Ended" : result.Trim());
-            update.Bind(3, adventureId);
-            update.Execute();
-        }
-    }
-
     internal IReadOnlyList<AdventureArchiveRecord> List(int maximum)
     {
         lock (gate)
@@ -192,7 +182,7 @@ internal sealed class AdventureArchiveDatabase
             var battleTable = TableExists(connection, "battle_records");
             var sql = "SELECT a.adventure_id, a.started_utc, a.ended_utc, a.status, a.result, a.mode_id, a.role_id, a.game_build, a.tool_build, a.mod_fingerprint, a.latest_stage, a.event_count, a.snapshot_count, "
                       + (battleTable ? "(SELECT COUNT(*) FROM battle_records b WHERE b.adventure_id=CASE WHEN a.association_state=\'Legacy\' THEN a.adventure_id ELSE a.network_adventure_id END)" : "0")
-                      + ", a.schema_version, a.data_completeness, a.role_name, a.mode_name, a.network_adventure_id, a.perspective_player_id, a.association_state"
+                      + ", a.schema_version, a.data_completeness, a.role_name, a.mode_name, a.network_adventure_id, a.perspective_player_id, a.association_state, a.save_key, a.elapsed_ms, a.duration_state, a.last_observed_utc"
                       + " FROM adventure_archives a ORDER BY a.started_utc DESC LIMIT ?;";
             using var query = connection.Prepare(sql);
             query.Bind(1, Math.Max(1, Math.Min(2000, maximum)));
@@ -213,7 +203,7 @@ internal sealed class AdventureArchiveDatabase
             var battleTable = TableExists(connection, "battle_records");
             var sql = "SELECT a.adventure_id, a.started_utc, a.ended_utc, a.status, a.result, a.mode_id, a.role_id, a.game_build, a.tool_build, a.mod_fingerprint, a.latest_stage, a.event_count, a.snapshot_count, "
                       + (battleTable ? "(SELECT COUNT(*) FROM battle_records b WHERE b.adventure_id=CASE WHEN a.association_state=\'Legacy\' THEN a.adventure_id ELSE a.network_adventure_id END)" : "0")
-                      + ", a.schema_version, a.data_completeness, a.role_name, a.mode_name, a.network_adventure_id, a.perspective_player_id, a.association_state"
+                      + ", a.schema_version, a.data_completeness, a.role_name, a.mode_name, a.network_adventure_id, a.perspective_player_id, a.association_state, a.save_key, a.elapsed_ms, a.duration_state, a.last_observed_utc"
                       + " FROM adventure_archives a WHERE a.adventure_id=? LIMIT 1;";
             using (var query = connection.Prepare(sql))
             {
@@ -326,10 +316,10 @@ internal sealed class AdventureArchiveDatabase
             connection.Execute("BEGIN IMMEDIATE;");
             try
             {
-                using (var check = connection.Prepare("SELECT association_state, perspective_player_id FROM adventure_archives WHERE adventure_id=?;"))
+                using (var check = connection.Prepare("SELECT association_state, perspective_player_id, status FROM adventure_archives WHERE adventure_id=?;"))
                 {
                     check.Bind(1, localId);
-                    if (!check.Read() || check.Text(0) != "Pending" || check.Text(1) != playerId)
+                    if (!check.Read() || check.Text(0) != "Pending" || check.Text(1) != playerId || check.Text(2) == "complete")
                         throw new InvalidOperationException("Pending archive ownership changed.");
                 }
                 var target = localId;
@@ -340,12 +330,20 @@ internal sealed class AdventureArchiveDatabase
                 }
                 if (target != localId)
                 {
+                    if (IsComplete(connection, target)) throw new InvalidOperationException("Cannot merge capture into a completed adventure.");
                     var eventOffset = NextSequence(connection, "adventure_archive_events", target) - 1;
                     using (var copy = connection.Prepare("INSERT OR IGNORE INTO adventure_archive_events(adventure_id,sequence,occurred_utc,kind,title,detail,payload_json,dedupe_key) SELECT ?,sequence+?,occurred_utc,kind,title,detail,payload_json,dedupe_key FROM adventure_archive_events WHERE adventure_id=?;"))
                     { copy.Bind(1,target); copy.Bind(2,eventOffset); copy.Bind(3,localId); copy.Execute(); }
                     var snapshotOffset = NextSequence(connection, "adventure_archive_snapshots", target) - 1;
                     using (var copy = connection.Prepare("INSERT INTO adventure_archive_snapshots(adventure_id,sequence,occurred_utc,reason,stage,role_id,cards_json,relics_json,state_json,blessings_json) SELECT ?,sequence+?,occurred_utc,reason,stage,role_id,cards_json,relics_json,state_json,blessings_json FROM adventure_archive_snapshots WHERE adventure_id=?;"))
                     { copy.Bind(1,target); copy.Bind(2,snapshotOffset); copy.Bind(3,localId); copy.Execute(); }
+                    using (var merge = connection.Prepare(
+                               "UPDATE adventure_archives SET elapsed_ms=elapsed_ms+(SELECT elapsed_ms FROM adventure_archives WHERE adventure_id=?1), "
+                               + "duration_state=CASE WHEN duration_state='recorded' AND (SELECT duration_state FROM adventure_archives WHERE adventure_id=?1)='recorded' THEN 'recorded' ELSE 'partial' END, "
+                               + "last_observed_utc=MAX(last_observed_utc,(SELECT last_observed_utc FROM adventure_archives WHERE adventure_id=?1)), "
+                               + "status=(SELECT status FROM adventure_archives WHERE adventure_id=?1), "
+                               + "save_key=COALESCE(NULLIF((SELECT save_key FROM adventure_archives WHERE adventure_id=?1),''),save_key) WHERE adventure_id=?2;"))
+                    { merge.Bind(1,localId); merge.Bind(2,target); merge.Execute(); }
                     DeleteChildren(connection, localId);
                     using (var remove = connection.Prepare("DELETE FROM adventure_archives WHERE adventure_id=?;"))
                     { remove.Bind(1,localId); remove.Execute(); }
@@ -381,9 +379,14 @@ internal sealed class AdventureArchiveDatabase
         EnsureColumn(connection, "adventure_archives", "network_adventure_id", "TEXT NOT NULL DEFAULT ''");
         EnsureColumn(connection, "adventure_archives", "perspective_player_id", "TEXT NOT NULL DEFAULT ''");
         EnsureColumn(connection, "adventure_archives", "association_state", "TEXT NOT NULL DEFAULT 'Legacy'");
+        EnsureColumn(connection, "adventure_archives", "save_key", "TEXT NOT NULL DEFAULT ''");
+        EnsureColumn(connection, "adventure_archives", "elapsed_ms", "INTEGER NOT NULL DEFAULT 0");
+        EnsureColumn(connection, "adventure_archives", "duration_state", "TEXT NOT NULL DEFAULT 'unknown'");
+        EnsureColumn(connection, "adventure_archives", "last_observed_utc", "TEXT NOT NULL DEFAULT ''");
         MigrateLegacyRows(connection);
-        connection.Execute("UPDATE adventure_archives SET schema_version=3 WHERE schema_version<3;");
+        MigrateLifecycleRows(connection);
         connection.Execute("CREATE INDEX IF NOT EXISTS idx_adventure_network_perspective ON adventure_archives(network_adventure_id, perspective_player_id);");
+        connection.Execute("CREATE INDEX IF NOT EXISTS idx_adventure_save_perspective ON adventure_archives(save_key, perspective_player_id);");
         connection.Execute("CREATE INDEX IF NOT EXISTS idx_adventure_archives_started ON adventure_archives(started_utc DESC);");
         connection.Execute("CREATE INDEX IF NOT EXISTS idx_adventure_events_kind ON adventure_archive_events(adventure_id, kind);");
         connection.Execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_adventure_events_dedupe ON adventure_archive_events(adventure_id, dedupe_key) WHERE dedupe_key<>'';");
@@ -497,7 +500,8 @@ internal sealed class AdventureArchiveDatabase
             EventCount = (int)query.Int64(11), SnapshotCount = (int)query.Int64(12), BattleCount = (int)query.Int64(13),
             SchemaVersion = (int)query.Int64(14), DataCompleteness = query.Text(15),
             RoleName = query.Text(16), ModeName = query.Text(17),
-            NetworkAdventureId = query.Text(18), PerspectivePlayerId = query.Text(19), AssociationState = query.Text(20)
+            NetworkAdventureId = query.Text(18), PerspectivePlayerId = query.Text(19), AssociationState = query.Text(20),
+            SaveKey = query.Text(21), ElapsedMilliseconds = query.Int64(22), DurationState = query.Text(23), LastObservedUtc = query.Text(24)
         };
     }
 

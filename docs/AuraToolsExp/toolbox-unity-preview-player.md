@@ -1,5 +1,19 @@
 # AuraToolsExp 独立 Unity UI Preview Player
 
+> 2026-09-22：详情页的生产验收入口是 `tools/Test-AuraToolsUiGame.ps1`，直接在真实游戏中
+> 枚举已开放的内置模块工厂，使用原生字体和Canvas。卡牌工坊另外使用
+> `tools/Test-CustomCardUnity.ps1` 编译生产页面进行交互回归。
+> 本文的22个旧UI mock和20个布局fixture不计入生产页面覆盖；fixture报告已显式标记证据类型。
+> 当前验收结果见 [实施记录](toolbox-ui-iteration-acceptance.md)。
+
+> 实机复核：当前详情示例没有覆盖所有生产页面，且尚未复用生产页面构建代码。
+> 42张截图属于已有自动检查证据，不能等同于完整视觉/生命周期验收。
+> 验证改造安排见 [第二轮方案](toolbox-ui-iteration-plan.md#8-验证方案的必要修正)。
+
+> 2026-09-21：新增全窗口详情组件截图，构建时直接编译生产布局组件与调色规范。
+> 当前报告共 42 张（原有 22 张 + 四种尺寸下的 20 张详情组件截图）。
+> 新布局与验证边界见 [全窗口详情页规范](toolbox-detail-workspace-design.md)。
+
 > 妙妙工具内部组件的下一轮视觉重构见
 > [toolbox-ui-component-redesign-plan.md](toolbox-ui-component-redesign-plan.md)。
 

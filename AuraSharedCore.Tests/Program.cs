@@ -453,6 +453,7 @@ try
 
     TestIdentityContracts();
     TestResourceProtocolV4();
+    TestResourcePackageUpgradeActivation();
     TestSharedDiscoveryProtocol();
     TestQualifiedResourceIdentityConflicts();
     TestRoleRegistryContracts();

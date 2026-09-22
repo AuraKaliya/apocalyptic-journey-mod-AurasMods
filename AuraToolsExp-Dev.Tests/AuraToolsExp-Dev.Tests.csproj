@@ -131,6 +131,8 @@
              Link="AdventureArchive\AdventureArchiveProjection.cs" />
     <Compile Include="..\AuraToolsExp-Dev\Features\AdventureArchive\AdventureArchiveDatabase.cs"
              Link="AdventureArchive\AdventureArchiveDatabase.cs" />
+    <Compile Include="..\AuraToolsExp-Dev\Features\AdventureArchive\AdventureArchiveDatabase.Lifecycle.cs" Link="AdventureArchive\AdventureArchiveDatabase.Lifecycle.cs" />
+    <Compile Include="..\AuraToolsExp-Dev\Features\AdventureArchive\AdventureArchiveSession.cs" Link="AdventureArchive\AdventureArchiveSession.cs" />
     <Compile Include="..\AuraToolsExp-Dev\Features\MatchRecords\Model\MatchRecordModels.cs"
              Link="MatchRecords\MatchRecordModels.cs" />
     <Compile Include="..\AuraToolsExp-Dev\Features\MatchRecords\ReplayV17\Core\*.cs"

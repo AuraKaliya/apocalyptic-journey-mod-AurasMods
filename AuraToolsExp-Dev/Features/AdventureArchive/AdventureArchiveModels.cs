@@ -12,6 +12,10 @@ internal sealed class AdventureArchiveRecord
     internal string AssociationState { get; set; } = "Legacy";
     internal string StartedUtc { get; set; } = "";
     internal string EndedUtc { get; set; } = "";
+    internal string SaveKey { get; set; } = "";
+    internal long ElapsedMilliseconds { get; set; }
+    internal string DurationState { get; set; } = AdventureArchiveSchema.RecordedDuration;
+    internal string LastObservedUtc { get; set; } = "";
     internal string Status { get; set; } = "in-progress";
     internal string Result { get; set; } = "";
     internal string ModeId { get; set; } = "";
@@ -53,7 +57,10 @@ internal sealed class AdventureArchiveSnapshot
 
 internal static class AdventureArchiveSchema
 {
-    internal const int CurrentVersion = 3;
+    internal const int CurrentVersion = 4;
+    internal const string RecordedDuration = "recorded";
+    internal const string PartialDuration = "partial";
+    internal const string UnknownDuration = "unknown";
     internal const string Rich = "rich";
     internal const string Partial = "partial";
     internal const string SummaryOnly = "summary-only";

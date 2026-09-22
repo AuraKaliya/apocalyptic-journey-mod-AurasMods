@@ -93,95 +93,108 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
         ? frames[Mathf.Clamp(previewFrameIndex, 0, frames.Count - 1)]
         : pixels;
 
+    private RectTransform workspace = null!, canvasColumn = null!, canvasHolder = null!, inspectorRoot = null!;
+    private Button? inspectorButton;
+    private bool inspectorOpen;
+    private Vector2 workspaceSize;
+    private float workspaceScale;
+    private readonly Dictionary<PixelEmojiTool, Button> toolButtons = new();
+    private readonly Dictionary<byte, AuraTools.DetailUi.ToolboxOutline> paletteBorders = new();
+
     public void Build(Transform parent)
     {
-        var body = AuraToolsUi.CreateScroll(parent, "PixelEmojiWorkshopBody");
-        var settingsRow = HorizontalRow(
-            body,
-            "WorkshopSettings",
-            AuraToolsUi.InlineRowHeight);
-        AuraToolsUi.AddToggle(
-            settingsRow.transform,
-            AuraToolsConfigService.PixelEmoji.SyncRemote,
-            value =>
-            {
-                AuraToolsConfigService.PixelEmoji.SyncRemote = value;
-                AuraToolsConfigService.SavePixelEmoji();
-            });
-        AuraToolsUi.AddText(
-            settingsRow.transform,
-            "联机展示收藏表情",
-            AuraToolsUi.BodyFontSize,
-            TextAnchor.MiddleLeft,
-            AuraToolsUi.Text,
-            AuraToolsUi.TextMinHeight,
-            1f);
-        Canvas.ForceUpdateCanvases();
-        var availableWidth = (parent as RectTransform)?.rect.width ?? 0f;
-        layoutMetrics = PixelEmojiWorkshopLayoutPolicy.Resolve(availableWidth);
-        var workspace = AuraToolsUi.CreateLayout("Workspace", body);
-        AuraToolsUi.SetFixedHeight(workspace, layoutMetrics.WorkspaceHeight);
-        HorizontalOrVerticalLayoutGroup workspaceLayout;
-        if (layoutMetrics.StackVertically)
-        {
-            workspaceLayout = workspace.AddComponent<VerticalLayoutGroup>();
-        }
-        else
-        {
-            workspaceLayout = workspace.AddComponent<HorizontalLayoutGroup>();
-        }
-        workspaceLayout.spacing = PixelEmojiWorkshopLayoutPolicy.ColumnGap;
-        workspaceLayout.childControlHeight = true;
-        workspaceLayout.childControlWidth = true;
-        workspaceLayout.childForceExpandHeight = false;
-        workspaceLayout.childForceExpandWidth = layoutMetrics.StackVertically;
-
-        BuildCanvas(workspace.transform);
-        BuildTools(workspace.transform);
-
-        var libraryHeader = AuraToolsUi.CreateLayout("LibraryHeader", body);
-        AuraToolsUi.SetFixedHeight(libraryHeader, AuraToolsUi.ToolbarHeight);
-        var libraryHeaderLayout = libraryHeader.AddComponent<HorizontalLayoutGroup>();
-        libraryHeaderLayout.spacing = 8f;
-        libraryHeaderLayout.childControlHeight = true;
-        libraryHeaderLayout.childControlWidth = true;
-        libraryHeaderLayout.childForceExpandWidth = false;
-        libraryHeaderLayout.childForceExpandHeight = false;
-        AuraToolsUi.AddText(libraryHeader.transform, "作品库", AuraToolsUi.ModuleTitleFontSize, TextAnchor.MiddleLeft, AuraToolsUi.Accent, 46f, 1f);
-        AddCompactButton(libraryHeader.transform, "新建", NewDocument, 72f);
-        ToolboxIconButtonV2.Create(
-            libraryHeader.transform,
-            "action.folder",
-            "打开表情作品目录",
-            () => FileResourceUtil.OpenDirectory(PixelEmojiLibraryStore.DataDirectory),
-            42f,
-            "夹");
-
-        libraryContent = AuraToolsUi.CreateFixedScroll(body, "PixelEmojiLibrary", 180f);
-        RebuildLibrary();
-        RefreshCanvas();
+        var windowLayout=parent.GetComponent<VerticalLayoutGroup>();
+        windowLayout.spacing=12;windowLayout.padding=new RectOffset(24,24,12,12);
+        var header = parent.Find("Header");
+        nameInput = AuraToolsUi.AddInput(header, currentName, value => currentName = NormalizeName(value), 140, 40);
+        AddCompactButton(header, "保存", () => Save(false), 72, 40);
+        ToolboxDetailUi.Primary(AddCompactButton(header, "保存收藏", () => Save(true), 104, 40));
+        header.Find("ToolboxIconButton-action.clear")?.SetAsLastSibling();
+        var toolbar = HorizontalRow(parent, "PixelTools", 40);
+        AddToolButton(toolbar.transform, "画笔", PixelEmojiTool.Pencil);
+        AddToolButton(toolbar.transform, "橡皮", PixelEmojiTool.Eraser);
+        AddToolButton(toolbar.transform, "填充", PixelEmojiTool.Fill);
+        AddToolButton(toolbar.transform, "吸色", PixelEmojiTool.Eyedropper);
+        AddCompactButton(toolbar.transform, "撤销", Undo, 64, 40);
+        AddCompactButton(toolbar.transform, "重做", Redo, 64, 40);
+        AddCompactButton(toolbar.transform, "新建", NewDocument, 64, 40);
+        AddCompactButton(toolbar.transform, "作品库", ShowLibrary, 80, 40);
+        inspectorButton = AddCompactButton(toolbar.transform, "参数", () => { inspectorOpen=!inspectorOpen; ResizeWorkspace(true); }, 64, 40);
+        var body = AuraToolsUi.CreateLayout("PixelWorkspace", parent);
+        AuraToolsUi.EnsureLayoutElement(body).flexibleHeight=1;
+        workspace=(RectTransform)body.transform;
+        BuildCanvas(workspace);
+        var inspectorContent=AuraToolsUi.CreateScroll(workspace,"PixelInspector");
+        inspectorRoot=(RectTransform)inspectorContent.parent.parent;
+        AuraToolsUi.AddSectionImage(inspectorRoot.gameObject);
+        BuildTools(inspectorContent);
+        status=AuraToolsUi.AddText(parent,"",14,TextAnchor.MiddleLeft,AuraToolsUi.MutedText,24);
+        var statusSize=status.GetComponent<LayoutElement>();statusSize.minHeight=statusSize.preferredHeight=24;
+        RefreshCanvas(); RefreshStatus("画笔 · 色板 #01");
+        ResizeWorkspace(true);
     }
 
+    private void ShowLibrary()
+    {
+        var window=AuraToolsUi.CreateOverlay("AuraTools.PixelEmojiLibrary",transform,"表情作品库",()=>{DestroyLibraryPreviews();libraryContent=null;});
+        libraryContent=AuraToolsUi.CreateScroll(window.transform,"PixelEmojiLibrary");
+        RebuildLibrary();
+    }
+
+    private void LateUpdate() => ResizeWorkspace();
+    private void ResizeWorkspace(bool force=false)
+    {
+        if(workspace==null||inspectorRoot==null||canvasColumn==null)return;
+        var rootCanvas=GetComponentInParent<Canvas>()?.rootCanvas;
+        float scale=rootCanvas!=null?rootCanvas.scaleFactor*transform.lossyScale.x/rootCanvas.transform.lossyScale.x:1;
+        var size=workspace.rect.size;
+        if(!force&&(size-workspaceSize).sqrMagnitude<.1f&&Mathf.Abs(scale-workspaceScale)<.001f)return;
+        workspaceSize=size;workspaceScale=scale;
+        layoutMetrics=PixelEmojiWorkshopLayoutPolicy.Resolve(size.x,size.y,scale);
+        var header=transform.Find("Header");
+        if(header!=null)
+        {
+            AuraToolsUi.SetFixedHeight(header.gameObject,((RectTransform)transform).rect.height<700?48:64);
+            header.GetComponent<HorizontalLayoutGroup>().padding=new RectOffset();
+        }
+        var framesPanel=canvasColumn.Find("AnimationFrames");
+        if(framesPanel!=null)AuraToolsUi.SetFixedHeight(framesPanel.gameObject,layoutMetrics.FilmstripHeight);
+        canvasColumn.anchorMin=canvasColumn.anchorMax=canvasColumn.pivot=new Vector2(0,1);
+        canvasColumn.anchoredPosition=Vector2.zero;
+        canvasColumn.sizeDelta=new Vector2(layoutMetrics.CanvasRegionWidth,size.y);
+        inspectorRoot.anchorMin=inspectorRoot.anchorMax=inspectorRoot.pivot=new Vector2(1,1);
+        inspectorRoot.anchoredPosition=Vector2.zero;
+        inspectorRoot.sizeDelta=new Vector2(layoutMetrics.InspectorWidth,size.y);
+        inspectorRoot.gameObject.SetActive(!layoutMetrics.Drawer||inspectorOpen);
+        if(inspectorButton!=null)inspectorButton.gameObject.SetActive(layoutMetrics.Drawer);
+        if(inspectorRoot.gameObject.activeSelf)inspectorRoot.SetAsLastSibling();
+        if(referenceViewportRect!=null)
+        {
+            float old=referenceViewportRect.rect.width;
+            referenceViewportRect.sizeDelta=new Vector2(layoutMetrics.CanvasSize,layoutMetrics.CanvasSize);
+            if(referenceTexture!=null&&referenceRect!=null)
+            {
+                if(old>0)referenceRect.anchoredPosition*=layoutMetrics.CanvasSize/old;
+                UseReferenceLogicalSize();
+            }
+        }
+        LayoutRebuilder.MarkLayoutForRebuild(canvasColumn);
+    }
     private void BuildCanvas(Transform parent)
     {
         var column = AuraToolsUi.CreateLayout("CanvasColumn", parent);
-        AuraToolsUi.SetFixedSize(
-            column,
-            layoutMetrics.CanvasColumnWidth,
-            layoutMetrics.ContentHeight);
+        canvasColumn = (RectTransform)column.transform;
         var columnLayout = column.AddComponent<VerticalLayoutGroup>();
         columnLayout.spacing = 8f;
         columnLayout.childControlWidth = true;
         columnLayout.childControlHeight = true;
-        columnLayout.childForceExpandWidth = false;
+        columnLayout.childForceExpandWidth = true;
         columnLayout.childForceExpandHeight = false;
 
         var holder = AuraToolsUi.CreateLayout("CanvasHolder", column.transform);
-        AuraToolsUi.SetFixedSize(
-            holder,
-            layoutMetrics.CanvasColumnWidth,
-            layoutMetrics.CanvasColumnWidth);
-        ToolboxSurfaceV2.ApplyControl(holder).raycastTarget = false;
+        canvasHolder = (RectTransform)holder.transform;
+        AuraToolsUi.EnsureLayoutElement(holder).flexibleHeight = 1;
+        ToolboxSurfaceV2.ApplySection(holder).raycastTarget = false;
 
         var canvasObject = AuraToolsUi.CreateRect(
             "PixelCanvas",
@@ -189,7 +202,7 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
             new Vector2(0.5f, 0.5f),
             new Vector2(0.5f, 0.5f),
             new Vector2(0.5f, 0.5f),
-            new Vector2(layoutMetrics.CanvasSize, layoutMetrics.CanvasSize));
+            new Vector2(24, 24));
         referenceViewportRect = canvasObject.GetComponent<RectTransform>();
         canvasObject.AddComponent<RectMask2D>();
         var checkerObject = AuraToolsUi.CreateRect(
@@ -256,20 +269,17 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
     private void BuildAnimationPanel(Transform parent)
     {
         var panel = AuraToolsUi.CreateLayout("AnimationFrames", parent);
-        AuraToolsUi.SetFixedSize(
-            panel,
-            layoutMetrics.CanvasColumnWidth,
-            layoutMetrics.AnimationPanelHeight);
-        ToolboxSurfaceV2.ApplyControl(panel).raycastTarget = false;
+        AuraToolsUi.SetFixedHeight(panel, 112);
+        ToolboxSurfaceV2.ApplySection(panel).raycastTarget = false;
         var panelLayout = panel.AddComponent<VerticalLayoutGroup>();
-        panelLayout.padding = new RectOffset(6, 6, 6, 6);
+        panelLayout.padding = new RectOffset(4, 4, 4, 4);
         panelLayout.spacing = 4f;
         panelLayout.childControlWidth = true;
         panelLayout.childControlHeight = true;
-        panelLayout.childForceExpandWidth = false;
+        panelLayout.childForceExpandWidth = true;
         panelLayout.childForceExpandHeight = false;
 
-        var strip = HorizontalRow(panel.transform, "FrameStrip", 64f);
+        var strip = HorizontalRow(panel.transform, "FrameStrip", 56f);
         var stripLayout = strip.GetComponent<HorizontalLayoutGroup>();
         stripLayout.padding = new RectOffset(0, 0, 0, 0);
         stripLayout.spacing = 4f;
@@ -278,30 +288,25 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
             AddFrameSlot(strip.transform, index);
         }
 
-        var controls = HorizontalRow(panel.transform, "FrameControls", 44f);
+        var controls = HorizontalRow(panel.transform, "FrameControls", 32f);
         var controlsLayout = controls.GetComponent<HorizontalLayoutGroup>();
         controlsLayout.padding = new RectOffset(0, 0, 0, 0);
         controlsLayout.spacing = 4f;
-        AddCompactButton(controls.transform, "+空", AddBlankFrame, 44f, 42f);
-        AddCompactButton(controls.transform, "+继", DuplicateFrame, 44f, 42f);
-        AddCompactButton(controls.transform, "删除", DeleteSelectedFrame, 52f, 42f);
-        movePreviousButton = AddCompactButton(controls.transform, "←", () => MoveSelectedFrame(-1), 44f, 42f);
-        moveNextButton = AddCompactButton(controls.transform, "→", () => MoveSelectedFrame(1), 44f, 42f);
-
-        var playback = HorizontalRow(panel.transform, "PlaybackControls", 44f);
-        var playbackLayout = playback.GetComponent<HorizontalLayoutGroup>();
-        playbackLayout.padding = new RectOffset(0, 0, 0, 0);
-        playbackLayout.spacing = 4f;
-        previewButton = AddCompactButton(playback.transform, "播放", TogglePreview, 64f, 42f);
-        loopButton = AddCompactButton(playback.transform, "循环", () => SetPlaybackMode(PixelEmojiPlaybackMode.Loop), 64f, 42f);
-        onceButton = AddCompactButton(playback.transform, "单次", () => SetPlaybackMode(PixelEmojiPlaybackMode.Once), 64f, 42f);
+        AddCompactButton(controls.transform, "新帧", AddBlankFrame, 64f, 32f);
+        AddCompactButton(controls.transform, "复制", DuplicateFrame, 64f, 32f);
+        AddCompactButton(controls.transform, "删除", DeleteSelectedFrame, 64f, 32f);
+        movePreviousButton = AddCompactButton(controls.transform, "前移", () => MoveSelectedFrame(-1), 64f, 32f);
+        moveNextButton = AddCompactButton(controls.transform, "后移", () => MoveSelectedFrame(1), 64f, 32f);
+        previewButton = AddCompactButton(controls.transform, "播放", TogglePreview, 64f, 32f);
+        loopButton = AddCompactButton(controls.transform, "循环", () => SetPlaybackMode(PixelEmojiPlaybackMode.Loop), 64f, 32f);
+        onceButton = AddCompactButton(controls.transform, "单次", () => SetPlaybackMode(PixelEmojiPlaybackMode.Once), 64f, 32f);
         RefreshAnimationPanel(true);
     }
 
     private void AddFrameSlot(Transform parent, int frameIndex)
     {
         var slot = AuraToolsUi.CreateLayout("Frame-" + (frameIndex + 1), parent);
-        AuraToolsUi.SetFixedSize(slot, layoutMetrics.FrameSlotWidth, 60f);
+        AuraToolsUi.SetFixedSize(slot, 48, 56);
         var border = slot.AddComponent<PixelEmojiFrameBorderGraphic>();
         border.raycastTarget = false;
 
@@ -315,7 +320,7 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
             new Vector2(0.5f, 1f),
             new Vector2(0.5f, 1f),
             new Vector2(0.5f, 1f),
-            new Vector2(layoutMetrics.FrameArtSize, layoutMetrics.FrameArtSize));
+            new Vector2(32, 32));
         var artRect = art.GetComponent<RectTransform>();
         artRect.anchoredPosition = new Vector2(0f, -4f);
         var checker = art.AddComponent<PixelEmojiCheckerboardGraphic>();
@@ -339,7 +344,7 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
             new Vector2(0f, 0f),
             new Vector2(1f, 0f),
             new Vector2(0.5f, 0f),
-            new Vector2(0f, 14f));
+            new Vector2(0f, 18f));
         numberObject.GetComponent<RectTransform>().anchoredPosition = new Vector2(0f, 2f);
         var number = AuraToolsUi.AddFillText(
             numberObject.transform,
@@ -387,60 +392,24 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
 
     private void BuildTools(Transform parent)
     {
-        var tools = AuraToolsUi.CreateLayout("Tools", parent);
-        var toolsElement = AuraToolsUi.EnsureLayoutElement(tools);
-        toolsElement.minWidth = layoutMetrics.ToolsMinimumWidth;
-        toolsElement.preferredWidth = layoutMetrics.ToolsPreferredWidth;
-        toolsElement.flexibleWidth = 1f;
-        toolsElement.minHeight = layoutMetrics.ContentHeight;
-        toolsElement.preferredHeight = layoutMetrics.ContentHeight;
-        ToolboxSurfaceV2.ApplySection(tools).raycastTarget = false;
-        var layout = tools.AddComponent<VerticalLayoutGroup>();
-        layout.padding = new RectOffset(10, 10, 10, 10);
-        layout.spacing = 8f;
-        layout.childControlWidth = true;
-        layout.childControlHeight = true;
-        layout.childForceExpandWidth = true;
-        layout.childForceExpandHeight = false;
-
-        AuraToolsUi.AddText(tools.transform, "有限色板 · 32 色（左上角透明）", AuraToolsUi.HintFontSize, TextAnchor.MiddleLeft, AuraToolsUi.MutedText, 32f);
-        var palette = AuraToolsUi.CreateLayout("Palette", tools.transform);
-        AuraToolsUi.SetFixedHeight(palette, layoutMetrics.PaletteHeight);
-        var paletteGrid = palette.AddComponent<GridLayoutGroup>();
-        paletteGrid.cellSize = new Vector2(
-            layoutMetrics.PaletteCellWidth,
-            layoutMetrics.PaletteCellHeight);
-        paletteGrid.spacing = new Vector2(
-            layoutMetrics.PaletteSpacing,
-            layoutMetrics.PaletteSpacing);
-        paletteGrid.childAlignment = TextAnchor.UpperCenter;
-        paletteGrid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
-        paletteGrid.constraintCount = 8;
-        for (byte index = 0; index < PixelEmojiCodec.PaletteRgba.Length; index++)
-        {
-            AddPaletteButton(palette.transform, index);
-        }
-
-        var toolRow = HorizontalRow(tools.transform, "ToolRow", 46f);
-        var toolLayout = toolRow.GetComponent<HorizontalLayoutGroup>();
-        toolLayout.padding = new RectOffset(0, 0, 0, 0);
-        toolLayout.spacing = 6f;
-        AddToolButton(toolRow.transform, "画笔", PixelEmojiTool.Pencil);
-        AddToolButton(toolRow.transform, "橡皮", PixelEmojiTool.Eraser);
-        AddToolButton(toolRow.transform, "填充", PixelEmojiTool.Fill);
-        AddToolButton(toolRow.transform, "吸色", PixelEmojiTool.Eyedropper);
-
-        var editRow = HorizontalRow(tools.transform, "EditRow", 42f);
-        var editLayout = editRow.GetComponent<HorizontalLayoutGroup>();
-        editLayout.padding = new RectOffset(0, 0, 0, 0);
-        editLayout.spacing = 6f;
-        AuraToolsUi.AddText(editRow.transform, "编辑", AuraToolsUi.HintFontSize, TextAnchor.MiddleLeft, AuraToolsUi.MutedText, 40f, 1f);
-        ToolboxIconButtonV2.Create(editRow.transform, "history.undo", "撤销", Undo, 42f, "↶");
-        ToolboxIconButtonV2.Create(editRow.transform, "history.redo", "重做", Redo, 42f, "↷");
-        ToolboxIconButtonV2.Create(editRow.transform, "action.clear", "清空当前帧", Clear, 42f, "清");
-
+        var tools=AuraToolsUi.CreateLayout("Tools",parent);
+        var layout=tools.AddComponent<VerticalLayoutGroup>();
+        layout.padding=new RectOffset(8,8,12,12);layout.spacing=12;
+        layout.childControlWidth=layout.childControlHeight=true;layout.childForceExpandWidth=true;layout.childForceExpandHeight=false;
+        AuraToolsUi.AddText(tools.transform,"颜色与参数",18,TextAnchor.MiddleLeft,AuraToolsUi.Text,32);
+        var sync=HorizontalRow(tools.transform,"Sync",40);
+        AuraToolsUi.AddToggle(sync.transform,AuraToolsConfigService.PixelEmoji.SyncRemote,value=>
+        {AuraToolsConfigService.PixelEmoji.SyncRemote=value;AuraToolsConfigService.SavePixelEmoji();});
+        AuraToolsUi.AddText(sync.transform,"联机展示收藏表情",14,TextAnchor.MiddleLeft,AuraToolsUi.Text,32,1);
+        AuraToolsUi.AddText(tools.transform,"色板 · 32 色",14,TextAnchor.MiddleLeft,AuraToolsUi.MutedText,24);
+        var palette=AuraToolsUi.CreateLayout("Palette",tools.transform);
+        AuraToolsUi.SetFixedHeight(palette,124);
+        var paletteGrid=palette.AddComponent<GridLayoutGroup>();paletteGrid.cellSize=new Vector2(28,28);
+        paletteGrid.spacing=new Vector2(4,4);paletteGrid.childAlignment=TextAnchor.UpperCenter;
+        paletteGrid.constraint=GridLayoutGroup.Constraint.FixedColumnCount;paletteGrid.constraintCount=8;
+        for(byte index=0;index<PixelEmojiCodec.PaletteRgba.Length;index++)AddPaletteButton(palette.transform,index);
         var referencePanel = AuraToolsUi.CreateLayout("ReferencePanel", tools.transform);
-        referencePanelElement = AuraToolsUi.SetFixedHeight(referencePanel, 46f);
+        referencePanelElement = AuraToolsUi.EnsureLayoutElement(referencePanel);
         ToolboxSurfaceV2.ApplyControl(referencePanel).raycastTarget = false;
         var referenceLayout = referencePanel.AddComponent<VerticalLayoutGroup>();
         referenceLayout.padding = new RectOffset(4, 4, 2, 2);
@@ -453,18 +422,12 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
         var referenceHeader = HorizontalRow(referencePanel.transform, "ReferenceHeader", 42f);
         var referenceHeaderLayout = referenceHeader.GetComponent<HorizontalLayoutGroup>();
         referenceHeaderLayout.padding = new RectOffset(4, 0, 0, 0);
-        AuraToolsUi.AddText(referenceHeader.transform, "参考叠图", AuraToolsUi.HintFontSize, TextAnchor.MiddleLeft, AuraToolsUi.Text, 40f, 1f);
+        AuraToolsUi.AddText(referenceHeader.transform, "参考叠图", AuraToolsUi.HintFontSize, TextAnchor.MiddleLeft, AuraToolsUi.Text, 40f, 0f, 88f);
         AddCompactButton(referenceHeader.transform, "导入", ImportReference, 64f, 40f);
-        ToolboxIconButtonV2.Create(
-            referenceHeader.transform,
-            "reference.expand",
-            "展开或收起参考图控制",
-            () => SetReferenceControlsExpanded(!referenceControlsExpanded),
-            40f,
-            "⌄");
+        AddCompactButton(referenceHeader.transform,"展开",()=>SetReferenceControlsExpanded(!referenceControlsExpanded),64,40);
 
         referenceDetails = AuraToolsUi.CreateLayout("ReferenceDetails", referencePanel.transform);
-        AuraToolsUi.SetFixedHeight(referenceDetails, 104f);
+        ToolboxDetailUi.FluidHeight(referenceDetails);
         var detailsLayout = referenceDetails.AddComponent<VerticalLayoutGroup>();
         detailsLayout.spacing = 3f;
         detailsLayout.childControlWidth = true;
@@ -495,39 +458,18 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
             value => SetReferenceOpacity((int)value),
             "%");
 
-        var actionSpacer = AuraToolsUi.CreateLayout("PrimaryActionSpacer", tools.transform);
-        var actionSpacerElement = AuraToolsUi.EnsureLayoutElement(actionSpacer);
-        actionSpacerElement.minHeight = 0f;
-        actionSpacerElement.preferredHeight = 0f;
-        actionSpacerElement.flexibleHeight = 1f;
-
-        var nameRow = HorizontalRow(tools.transform, "Name", 46f);
-        var nameLayout = nameRow.GetComponent<HorizontalLayoutGroup>();
-        nameLayout.padding = new RectOffset(0, 0, 0, 0);
-        nameInput = AuraToolsUi.AddInput(nameRow.transform, currentName, value => currentName = NormalizeName(value), 100f, 42f);
-        var nameElement = AuraToolsUi.EnsureLayoutElement(nameInput.gameObject);
-        nameElement.minWidth = 100f;
-        nameElement.preferredWidth = 100f;
-        nameElement.minHeight = 42f;
-        nameElement.preferredHeight = 42f;
-        nameElement.flexibleWidth = 1f;
-        ToolboxSurfaceV2.ApplyControl(nameInput.gameObject);
-        var namePlaceholder = nameInput.placeholder as Text;
-        if (namePlaceholder != null) namePlaceholder.text = "作品名称";
-        AddCompactButton(nameRow.transform, "仅保存", () => Save(false), 64f, 42f);
-        AddCompactButton(nameRow.transform, "保存收藏", () => Save(true), 104f, 42f);
-
-        status = AuraToolsUi.AddText(tools.transform, "", AuraToolsUi.HintFontSize, TextAnchor.MiddleLeft, AuraToolsUi.SuccessText, 36f);
+        var clear=AddCompactButton(tools.transform,"清空当前帧",Clear,140,40);
+        clear.GetComponent<ToolboxTextButtonV2>()?.SetKind(AuraTools.DetailUi.ToolboxControlKind.Destructive);
         SetReferenceControlsExpanded(false);
-        RefreshStatus("画笔 · 色板 #01");
     }
-
     private void AddToolButton(Transform parent, string label, PixelEmojiTool value)
     {
-        AddCompactButton(parent, label, () =>
+        var button = AddCompactButton(parent, label, () =>
         {
             SetTool(value, label + " · 色板 #" + selectedColor.ToString("00"));
-        }, 68f, 42f);
+        }, 64f, 40f);
+        toolButtons[value] = button;
+        ToolboxDetailUi.Selected(button, tool == value);
     }
 
     private void AddPaletteButton(Transform parent, byte index)
@@ -537,12 +479,14 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
         var buttonObject = AuraToolsUi.CreateLayout("Palette-" + index, parent);
         AuraToolsUi.SetFixedSize(
             buttonObject,
-            layoutMetrics.PaletteCellWidth,
-            layoutMetrics.PaletteCellHeight);
+            28,
+            28);
         var image = AuraToolsUi.AddImage(buttonObject, index == 0 ? new Color(0.42f, 0.42f, 0.45f, 1f) : color);
         var button = buttonObject.AddComponent<Button>();
         AuraUiButtonFeedback.Apply(button, image, AuraToolsUi.Accent);
         button.onClick.AddListener(() => SetSelectedColor(index));
+        var outline=AuraTools.DetailUi.ToolboxOutline.Attach(buttonObject,index==selectedColor?AuraToolsUi.Accent:AuraTools.DetailUi.ToolboxDesignTokens.BorderControl);
+        outline.Pixels=index==selectedColor?2:1;paletteBorders[index]=outline;
         if (index == 0)
         {
             AuraToolsUi.AddFillText(buttonObject.transform, "×", 22, TextAnchor.MiddleCenter, Color.white);
@@ -664,8 +608,8 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
         }
         if (referencePanelElement != null)
         {
-            referencePanelElement.minHeight = expanded ? 154f : 46f;
-            referencePanelElement.preferredHeight = expanded ? 154f : 46f;
+            referencePanelElement.minHeight = 0;
+            referencePanelElement.preferredHeight = -1;
         }
         if (referencePanelElement?.transform.parent is RectTransform layoutRoot)
         {
@@ -895,6 +839,7 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
     {
         StopPreview(true);
         tool = value;
+        foreach(var pair in toolButtons)ToolboxDetailUi.Selected(pair.Value,pair.Key==value);
         if (referenceMoveButton != null)
         {
             var label = referenceMoveButton.GetComponentInChildren<Text>(true);
@@ -1371,10 +1316,7 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
 
     private static void SetModeButtonState(Button? button, bool selected)
     {
-        if (button?.targetGraphic != null)
-        {
-            button.targetGraphic.color = selected ? AuraToolsUi.Accent : new Color(0.16f, 0.13f, 0.22f, 0.98f);
-        }
+        ToolboxDetailUi.Selected(button, selected);
     }
 
     private PixelEmojiAnimationSnapshot CaptureSnapshot()
@@ -1399,6 +1341,11 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
     private void SetSelectedColor(byte color)
     {
         selectedColor = color;
+        foreach(var pair in paletteBorders)
+        {
+            pair.Value.color=pair.Key==color?AuraToolsUi.Accent:AuraTools.DetailUi.ToolboxDesignTokens.BorderControl;
+            pair.Value.Pixels=pair.Key==color?2:1;pair.Value.SetVerticesDirty();
+        }
         if (tool == PixelEmojiTool.Eraser || tool == PixelEmojiTool.ReferenceMove)
         {
             SetTool(PixelEmojiTool.Pencil, "色板 #" + selectedColor.ToString("00"));
@@ -1468,7 +1415,7 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
     {
         var row = AuraToolsUi.CreateLayout(name, parent);
         AuraToolsUi.SetFixedHeight(row, height);
-        var layout = row.AddComponent<HorizontalLayoutGroup>();
+        var layout = row.AddComponent<AuraTools.DetailUi.ToolboxFlowLayout>();
         layout.padding = new RectOffset(6, 6, 4, 4);
         layout.spacing = 7f;
         layout.childControlWidth = true;

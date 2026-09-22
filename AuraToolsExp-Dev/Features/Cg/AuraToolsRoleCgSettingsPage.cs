@@ -42,33 +42,30 @@ public static class AuraToolsRoleCgSettingsPage
             true,
             AuraToolsCgSettingsLayoutPolicy.MaximumRolePageWidth);
         windowRoot = window.transform;
+        ToolboxDetailUi.Split(window.transform, "RoleCgWorkspace", out var controls, out var candidates);
+        controls = ToolboxDetailUi.FormGroup(ToolboxDetailUi.FormSheet(controls,"RoleCgControls",360), "角色与触发");
 
-        var roleRow = Horizontal("Role", window.transform, AuraToolsUi.ToolbarHeight, 8f);
-        AuraToolsUi.AddText(roleRow.transform, "角色", AuraToolsUi.BodyFontSize,
-            TextAnchor.MiddleLeft, AuraToolsUi.MutedText, AuraToolsUi.TextMinHeight, 0f, 52f);
-        roleButton = AuraToolsUi.AddButton(roleRow.transform, RoleName(), () => ShowRolePicker(window.transform), 300f);
-        AuraToolsUi.EnsureLayoutElement(roleButton.gameObject).flexibleWidth = 1f;
-        AuraToolsUi.AddToggle(roleRow.transform, AuraToolsConfigService.SkillCg.SyncRemote, enabled =>
+        var roleField=ToolboxDetailUi.Field(controls,"角色");
+        roleButton=AuraToolsUi.AddButton(roleField,RoleName(),()=>ShowRolePicker(window.transform),280,40);
+        ToolboxDetailUi.ToggleField(controls,"联机同步",AuraToolsConfigService.SkillCg.SyncRemote,enabled=>
         {
-            AuraToolsConfigService.SkillCg.SyncRemote = enabled;
-            AuraToolsConfigService.SaveSkillCg();
-            SetStatus(enabled ? "已开启联机同步。" : "已关闭联机同步。", warning: !enabled);
+            AuraToolsConfigService.SkillCg.SyncRemote=enabled;AuraToolsConfigService.SaveSkillCg();
+            SetStatus(enabled?"已开启联机同步。":"已关闭联机同步。",warning:!enabled);
         });
-        AuraToolsUi.AddText(roleRow.transform, "联机同步", AuraToolsUi.BodyFontSize,
-            TextAnchor.MiddleLeft, AuraToolsUi.Text, AuraToolsUi.TextMinHeight, 0f, 90f);
-
-        var tabs = Horizontal("Types", window.transform, 44f, 8f);
-        skillTab = AuraToolsUi.AddButton(tabs.transform, "技能", () => SelectChannel(AuraToolsRoleCgChannels.Skill), 148f, 40f);
-        feastTab = AuraToolsUi.AddButton(tabs.transform, "美餐", () => SelectChannel(AuraToolsRoleCgChannels.Feast), 148f, 40f);
-        lowHealthTab = AuraToolsUi.AddButton(tabs.transform, "低生命", () => SelectChannel(AuraToolsRoleCgChannels.LowHealth), 148f, 40f);
+        var tabs = Horizontal("Types", controls, 44f, 8f);
+        skillTab = AuraToolsUi.AddButton(tabs.transform, "技能", () => SelectChannel(AuraToolsRoleCgChannels.Skill), 72f, 40f);
+        feastTab = AuraToolsUi.AddButton(tabs.transform, "美餐", () => SelectChannel(AuraToolsRoleCgChannels.Feast), 72f, 40f);
+        lowHealthTab = AuraToolsUi.AddButton(tabs.transform, "低生命", () => SelectChannel(AuraToolsRoleCgChannels.LowHealth), 80f, 40f);
         AuraToolsUi.AddText(tabs.transform, "", AuraToolsUi.HintFontSize,
             TextAnchor.MiddleLeft, AuraToolsUi.MutedText, AuraToolsUi.TextMinHeight, 1f);
 
-        contextHost = AuraToolsUi.CreateLayout("Context", window.transform).transform;
-        AuraToolsUi.SetFixedHeight(contextHost.gameObject, 48f);
-        resourceContent = AuraToolsUi.CreateScroll(window.transform, "RoleCgCandidates");
+        contextHost = AuraToolsUi.CreateLayout("Context", controls).transform;
+        var contextLayout = contextHost.gameObject.AddComponent<VerticalLayoutGroup>();
+        contextLayout.childControlWidth = contextLayout.childControlHeight = true;
+        contextLayout.childForceExpandWidth = true; contextLayout.childForceExpandHeight = false;
+        resourceContent = candidates;
 
-        var footer = Horizontal("Footer", window.transform, AuraToolsUi.FooterHeight, 8f);
+        var footer = Horizontal("Footer", controls, AuraToolsUi.FooterHeight, 8f);
         statusText = AuraToolsUi.AddText(footer.transform, "", AuraToolsUi.HintFontSize,
             TextAnchor.MiddleLeft, AuraToolsUi.MutedText, AuraToolsUi.TextMinHeight, 1f);
         AuraToolsUi.AddButton(footer.transform, "导入图片", PickImage, 104f, 40f);
@@ -84,9 +81,9 @@ public static class AuraToolsRoleCgSettingsPage
         }
 
         AuraToolsUi.SetButtonLabel(roleButton, RoleName());
-        if (skillTab != null) skillTab.interactable = !IsChannel(AuraToolsRoleCgChannels.Skill);
-        if (feastTab != null) feastTab.interactable = !IsChannel(AuraToolsRoleCgChannels.Feast);
-        if (lowHealthTab != null) lowHealthTab.interactable = !IsChannel(AuraToolsRoleCgChannels.LowHealth);
+        ToolboxDetailUi.Selected(skillTab, IsChannel(AuraToolsRoleCgChannels.Skill));
+        ToolboxDetailUi.Selected(feastTab, IsChannel(AuraToolsRoleCgChannels.Feast));
+        ToolboxDetailUi.Selected(lowHealthTab, IsChannel(AuraToolsRoleCgChannels.LowHealth));
         RefreshContext();
         RefreshCandidates();
     }
@@ -94,7 +91,7 @@ public static class AuraToolsRoleCgSettingsPage
     private static void RefreshContext()
     {
         AuraToolsUi.ClearChildren(contextHost!);
-        var row = Horizontal("ContextRow", contextHost!, 48f, 8f);
+        var row = ToolboxDetailUi.FormValueRow(contextHost!,"CgContext");
         if (IsChannel(AuraToolsRoleCgChannels.Skill))
         {
             var skills = AuraToolsRoleCgCatalog.SkillOptions(selectedRoleId).ToList();
@@ -107,8 +104,7 @@ public static class AuraToolsRoleCgSettingsPage
                 selectedSkillId = skills[0].Id;
             }
 
-            AuraToolsUi.AddText(row.transform, "触发技能", AuraToolsUi.BodyFontSize,
-                TextAnchor.MiddleLeft, AuraToolsUi.MutedText, AuraToolsUi.TextMinHeight, 0f, 88f);
+            ToolboxDetailUi.SetFieldLabel(row.transform,"触发技能");
             var selected = Math.Max(0, skills.FindIndex(skill =>
                 string.Equals(skill.Id, selectedSkillId, StringComparison.OrdinalIgnoreCase)));
             AuraToolsUi.AddSelectButton(
@@ -129,8 +125,7 @@ public static class AuraToolsRoleCgSettingsPage
 
         if (IsChannel(AuraToolsRoleCgChannels.LowHealth))
         {
-            AuraToolsUi.AddText(row.transform, "原生低生命", AuraToolsUi.BodyFontSize,
-                TextAnchor.MiddleLeft, AuraToolsUi.MutedText, AuraToolsUi.TextMinHeight, 0f, 96f);
+            ToolboxDetailUi.SetFieldLabel(row.transform,"低生命触发");
             AuraToolsUi.AddText(row.transform,
                 "沿用游戏主体的“濒危（Dying）”判定；每场战斗首次进入时播放。",
                 AuraToolsUi.HintFontSize,
@@ -141,6 +136,7 @@ public static class AuraToolsRoleCgSettingsPage
             return;
         }
 
+        ToolboxDetailUi.SetFieldLabel(row.transform,"美餐触发");
         var feastEnabled = AuraToolsConfigService.MatchExperience.Feast.Enabled;
         AuraToolsUi.AddText(row.transform,
             feastEnabled ? "一键美餐完成后，按当前角色播放所选资源。" : "一键美餐未开启；资源配置会保留，但不会自动播放。",
@@ -220,7 +216,9 @@ public static class AuraToolsRoleCgSettingsPage
 
         if (candidates.Count == 0)
         {
-            AddEmptyState("当前角色没有可用的美餐 CG。可导入一张图片作为玩家资源。");
+            AddEmptyState(AuraToolsResourceBootstrap.LastResult?.Success == false
+                ? "默认美餐资源加载失败。请在“MOD 健康检查”中查看资源加载问题。"
+                : "当前角色没有可用的美餐 CG。可导入一张图片作为玩家资源。");
         }
     }
 
@@ -277,13 +275,9 @@ public static class AuraToolsRoleCgSettingsPage
         AuraUiStableId.Assign(row, "role-cg.candidate." + stableId);
         AuraToolsUi.SetFixedHeight(row, CandidateRowHeight);
         AuraToolsUi.AddListRowImage(row, enabled ? AuraToolsUi.ActiveRow : AuraToolsUi.Row);
-        var layout = row.AddComponent<HorizontalLayoutGroup>();
-        layout.padding = new RectOffset(8, 8, 8, 8);
-        layout.spacing = 8f;
-        layout.childControlWidth = true;
-        layout.childControlHeight = true;
-        layout.childForceExpandWidth = false;
-        layout.childForceExpandHeight = false;
+        var layout = row.AddComponent<AuraTools.DetailUi.ToolboxDataRowLayout>();
+        layout.Columns = new float[]{80,-1,328};
+        layout.padding = new RectOffset(12,12,8,8);
 
         AddThumbnail(row.transform, ownerModId, resource);
         AuraToolsUi.AddText(
@@ -294,15 +288,14 @@ public static class AuraToolsRoleCgSettingsPage
             enabled ? AuraToolsUi.Text : AuraToolsUi.MutedText,
             66f,
             1f);
-        AuraToolsUi.AddText(row.transform, enabled ? "已选择" : "", AuraToolsUi.HintFontSize,
-            TextAnchor.MiddleCenter, AuraToolsUi.Accent, AuraToolsUi.TextMinHeight, 0f, 58f);
-        AuraToolsUi.AddButton(row.transform, "预览", preview, 68f, 36f);
-        var selectButton = AuraToolsUi.AddButton(row.transform, enabled ? "已选择" : "选择", select, 72f, 36f);
-        selectButton.interactable = !enabled;
-        AuraToolsUi.AddButton(row.transform, "调整", settings, 68f, 36f);
+        var actions=ToolboxDetailUi.Actions(row.transform,"CandidateActions");
+        AuraToolsUi.AddButton(actions,"预览",preview,68,36);
+        var selectButton = AuraToolsUi.AddButton(actions, enabled ? "已选择" : "选择", select, 72f, 36f);
+        ToolboxDetailUi.Selected(selectButton, enabled);
+        AuraToolsUi.AddButton(actions, "调整", settings, 68f, 36f);
         if (manual && remove != null)
         {
-            AuraToolsUi.AddButton(row.transform, "移除", remove, 68f, 36f);
+            AuraToolsUi.AddDestructiveButton(actions, "移除", remove, 68f, 36f);
         }
     }
 
@@ -545,7 +538,8 @@ public static class AuraToolsRoleCgSettingsPage
             save,
             true,
             780f);
-        var content = AuraToolsUi.CreateScroll(window.transform, "RoleCgPresentation");
+        var scrollContent = AuraToolsUi.CreateScroll(window.transform, "RoleCgPresentation");
+        var content=ToolboxDetailUi.FormSheet(scrollContent,"RoleCgPresentation");
         AddChoiceRow(content, presentation, save);
         AddNumberRow(content, "时长", new[]
         {
@@ -591,31 +585,17 @@ public static class AuraToolsRoleCgSettingsPage
         CardUseCgPresentationOverrideSettings presentation,
         Action save)
     {
-        var row = Horizontal("Choices", parent, 48f, 8f);
-        AuraToolsUi.AddText(row.transform, "演出", AuraToolsUi.HintFontSize,
-            TextAnchor.MiddleLeft, AuraToolsUi.MutedText, AuraToolsUi.TextMinHeight, 0f, 52f);
-        var modes = new[] { "", SkillCgPresentationModes.Slide, SkillCgPresentationModes.FullscreenFade, SkillCgPresentationModes.CenterFade };
-        var modeLabels = new[] { "沿用默认", "从右到左", "全屏淡入淡出", "居中淡入淡出" };
-        AuraToolsUi.AddSelectButton(row.transform, modeLabels,
-            Math.Max(0, Array.FindIndex(modes, value => string.Equals(value, presentation.PresentationMode, StringComparison.OrdinalIgnoreCase))),
-            index =>
-            {
-                presentation.PresentationMode = modes[Mathf.Clamp(index, 0, modes.Length - 1)];
-                save();
-            }, 220f, 40f);
-        AuraToolsUi.AddText(row.transform, "适配", AuraToolsUi.HintFontSize,
-            TextAnchor.MiddleLeft, AuraToolsUi.MutedText, AuraToolsUi.TextMinHeight, 0f, 52f);
-        var fits = new[] { "", SkillCgFitModes.Contain, SkillCgFitModes.Cover, SkillCgFitModes.Stretch };
-        var fitLabels = new[] { "沿用默认", "完整显示", "裁切填满", "拉伸填充" };
-        AuraToolsUi.AddSelectButton(row.transform, fitLabels,
-            Math.Max(0, Array.FindIndex(fits, value => string.Equals(value, presentation.FitMode, StringComparison.OrdinalIgnoreCase))),
-            index =>
-            {
-                presentation.FitMode = fits[Mathf.Clamp(index, 0, fits.Length - 1)];
-                save();
-            }, 180f, 40f);
-        AuraToolsUi.AddText(row.transform, "", AuraToolsUi.HintFontSize,
-            TextAnchor.MiddleLeft, AuraToolsUi.MutedText, AuraToolsUi.TextMinHeight, 1f);
+        var group=ToolboxDetailUi.FormGroup(parent,"演出方式");
+        var modes=new[]{"",SkillCgPresentationModes.Slide,SkillCgPresentationModes.FullscreenFade,SkillCgPresentationModes.CenterFade};
+        var labels=new[]{"沿用默认","从右到左","全屏淡入淡出","居中淡入淡出"};
+        AuraToolsUi.AddSelectButton(ToolboxDetailUi.Field(group,"演出"),labels,
+            Math.Max(0,Array.FindIndex(modes,value=>string.Equals(value,presentation.PresentationMode,StringComparison.OrdinalIgnoreCase))),
+            index=>{presentation.PresentationMode=modes[Mathf.Clamp(index,0,modes.Length-1)];save();},240,40);
+        var fits=new[]{"",SkillCgFitModes.Contain,SkillCgFitModes.Cover,SkillCgFitModes.Stretch};
+        var fitLabels=new[]{"沿用默认","完整显示","裁切填满","拉伸填充"};
+        AuraToolsUi.AddSelectButton(ToolboxDetailUi.Field(group,"适配"),fitLabels,
+            Math.Max(0,Array.FindIndex(fits,value=>string.Equals(value,presentation.FitMode,StringComparison.OrdinalIgnoreCase))),
+            index=>{presentation.FitMode=fits[Mathf.Clamp(index,0,fits.Length-1)];save();},240,40);
     }
 
     private static void AddNumberRow(
@@ -624,28 +604,16 @@ public static class AuraToolsRoleCgSettingsPage
         IEnumerable<NumberField> fields,
         Action save)
     {
-        var row = Horizontal("Numbers-" + title, parent, 48f, 8f);
-        AuraToolsUi.AddText(row.transform, title, AuraToolsUi.HintFontSize,
-            TextAnchor.MiddleLeft, AuraToolsUi.MutedText, AuraToolsUi.TextMinHeight, 0f, 52f);
-        foreach (var field in fields)
-        {
-            AuraToolsUi.AddText(row.transform, field.Label, AuraToolsUi.HintFontSize,
-                TextAnchor.MiddleLeft, AuraToolsUi.MutedText, AuraToolsUi.TextMinHeight, 0f, 74f);
-            AuraToolsUi.AddInput(row.transform, Format(field.Value), raw =>
-            {
-                field.Apply(ParseNullable(raw));
-                save();
-            }, 90f, 40f);
-        }
-        AuraToolsUi.AddText(row.transform, "", AuraToolsUi.HintFontSize,
-            TextAnchor.MiddleLeft, AuraToolsUi.MutedText, AuraToolsUi.TextMinHeight, 1f);
+        var group=ToolboxDetailUi.FormGroup(parent,title);
+        foreach(var field in fields)
+            AuraToolsUi.AddInput(ToolboxDetailUi.Field(group,field.Label),Format(field.Value),raw=>{field.Apply(ParseNullable(raw));save();},120,40);
     }
 
     private static GameObject Horizontal(string name, Transform parent, float height, float spacing)
     {
         var row = AuraToolsUi.CreateLayout(name, parent);
         AuraToolsUi.SetFixedHeight(row, height);
-        var layout = row.AddComponent<HorizontalLayoutGroup>();
+        var layout = row.AddComponent<AuraTools.DetailUi.ToolboxFlowLayout>();
         layout.spacing = spacing;
         layout.childControlWidth = true;
         layout.childControlHeight = true;

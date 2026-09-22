@@ -45,9 +45,9 @@ internal sealed class CardPixelEditorController : MonoBehaviour
         var actions=CommandRow(parent,"PixelActions");
         sizeButton=Select(actions,new[]{"32 × 32","64 × 64","128 × 128"},Array.IndexOf(CardPixelCanvas.Sizes,art.Size),i=>
         {BeginChange();pixels=IndexedPixelCanvas.Resize(pixels,art.Size,CardPixelCanvas.Sizes[i]);art.Size=CardPixelCanvas.Sizes[i];Refresh();},116);
-        Quiet(Button(actions,"导入底图",Import,92));
+        Secondary(Button(actions,"导入底图",Import,92));
         Button templates=null!;
-        templates=Quiet(Button(actions,"模板",()=>CustomCardPopover.Show(templates.transform,CardPixelCanvas.Templates,-1,i=>{BeginChange();pixels=CardPixelCanvas.Template(art.Size,i);Refresh();}),60));
+        templates=Secondary(Button(actions,"模板",()=>CustomCardPopover.Show(templates.transform,CardPixelCanvas.Templates,-1,i=>{BeginChange();pixels=CardPixelCanvas.Template(art.Size,i);Refresh();}),60));
         var body=CustomCardUi.CreateLayout("PixelWorkspace",parent);var bodySize=body.AddComponent<LayoutElement>();bodySize.flexibleHeight=1;bodySize.minHeight=160;
         var bodyLayout=body.AddComponent<HorizontalLayoutGroup>();bodyLayout.spacing=16;bodyLayout.childControlWidth=bodyLayout.childControlHeight=true;bodyLayout.childForceExpandWidth=false;bodyLayout.childForceExpandHeight=true;
         var palette=CustomCardUi.CreateLayout("PixelPalette",body.transform);var shelf=palette.AddComponent<LayoutElement>();shelf.minWidth=0;shelf.preferredWidth=92;
@@ -56,7 +56,7 @@ internal sealed class CardPixelEditorController : MonoBehaviour
         for(byte i=0;i<PixelEmojiCodec.PaletteRgba.Length;i++)
         {
             byte index=i;var button=Button(palette.transform,i==0?"×":"",()=>{color=index;RefreshTools();},20,20);swatches.Add(button);
-            button.GetComponent<CustomCardControlFeedback>().enabled=false;button.transform.Find("ControlBorder").gameObject.SetActive(false);button.transition=Selectable.Transition.ColorTint;
+            button.GetComponent<CustomCardControlFeedback>().enabled=false;button.GetComponent<AuraTools.DetailUi.ToolboxControlStyle>().enabled=false;button.transform.Find("ControlBorder").gameObject.SetActive(false);button.transform.Find("FocusBorder").gameObject.SetActive(false);button.transition=Selectable.Transition.ColorTint;
             var p=PixelEmojiCodec.PaletteRgba[i];var value=i==0?new Color(.14f,.12f,.2f):(Color)new Color32((byte)(p>>24),(byte)(p>>16),(byte)(p>>8),255);
             var tint=button.colors;tint.normalColor=value;tint.highlightedColor=tint.selectedColor=Color.Lerp(value,Color.white,.2f);tint.pressedColor=Color.Lerp(value,Color.black,.15f);button.colors=tint;button.targetGraphic.color=Color.white;button.targetGraphic.CrossFadeColor(value,0,true,true);
             var border=button.gameObject.AddComponent<Outline>();border.effectColor=CustomCardVisuals.Gold;border.effectDistance=new(2,2);border.enabled=false;
@@ -70,8 +70,8 @@ internal sealed class CardPixelEditorController : MonoBehaviour
         var overlay=CustomCardUi.CreateRect("Grid",go.transform,Vector2.zero,Vector2.one,new(.5f,.5f),Vector2.zero);
         grid=overlay.AddComponent<CardPixelGrid>();grid.raycastTarget=false;CustomCardControls.Border(go,CustomCardVisuals.Border);
         var viewTools=CommandRow(parent,"PixelViewTools");Spacer(viewTools);
-        Quiet(Button(viewTools,"适合画布",()=>{zoom=1;FitCanvas(true);},92));
-        Quiet(Button(viewTools,"−",()=>Zoom(-1),28));zoomLabel=CustomCardUi.AddTmpText(viewTools,"1.0×",12,TextAnchor.MiddleCenter,CustomCardVisuals.Muted,32,0,40);Quiet(Button(viewTools,"＋",()=>Zoom(1),28));
+        Secondary(Button(viewTools,"适合画布",()=>{zoom=1;FitCanvas(true);},92));
+        Secondary(Button(viewTools,"−",()=>Zoom(-1),28));zoomLabel=CustomCardUi.AddTmpText(viewTools,"1.0×",12,TextAnchor.MiddleCenter,CustomCardVisuals.Muted,32,0,40);Secondary(Button(viewTools,"＋",()=>Zoom(1),28));
         CustomCardControls.Check(viewTools,"网格",true,v=>{grid.Visible=v;grid.SetVerticesDirty();},84);
         Refresh(false);
     }

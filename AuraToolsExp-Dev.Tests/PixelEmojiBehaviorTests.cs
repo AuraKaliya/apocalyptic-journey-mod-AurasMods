@@ -328,40 +328,27 @@ internal static partial class AuraToolsTestSuite
 
     private static void TestPixelEmojiWorkshopLayoutPolicy()
     {
-        var wide = PixelEmojiWorkshopLayoutPolicy.Resolve(850f);
-        Assert(wide.Tier == PixelEmojiWorkshopLayoutTier.Wide
-               && !wide.StackVertically
-               && wide.CanvasSize == 408f
-               && wide.CanvasColumnWidth == 424f
-               && wide.PaletteCellWidth == 38f,
-            "pixel emoji wide workshop gives equal visual weight to canvas and palette tools");
-        Assert(wide.CanvasSize % PixelEmojiCodec.SourceSize == 0f
-               && wide.CanvasColumnWidth
-                  + PixelEmojiWorkshopLayoutPolicy.ColumnGap
-                  + wide.ToolsMinimumWidth
-                  <= PixelEmojiWorkshopLayoutPolicy.WideMinimumWidth,
-            "pixel emoji wide workshop uses integer-sized pixels and fits its declared breakpoint");
-
-        var compact = PixelEmojiWorkshopLayoutPolicy.Resolve(780f);
-        Assert(compact.Tier == PixelEmojiWorkshopLayoutTier.Compact
-               && !compact.StackVertically
-               && compact.CanvasSize == 360f
-               && compact.CanvasSize % PixelEmojiCodec.SourceSize == 0f,
-            "pixel emoji compact workshop preserves a usable integer-pixel canvas");
-        Assert(compact.CanvasColumnWidth
-               + PixelEmojiWorkshopLayoutPolicy.ColumnGap
-               + compact.ToolsMinimumWidth
-               <= PixelEmojiWorkshopLayoutPolicy.CompactMinimumWidth,
-            "pixel emoji compact workshop fits its declared breakpoint");
-
-        var stacked = PixelEmojiWorkshopLayoutPolicy.Resolve(700f);
-        Assert(stacked.Tier == PixelEmojiWorkshopLayoutTier.Stacked
-               && stacked.StackVertically
-               && stacked.WorkspaceHeight
-                  == stacked.ContentHeight * 2f + PixelEmojiWorkshopLayoutPolicy.ColumnGap,
-            "pixel emoji workshop stacks only below the compact horizontal breakpoint");
+        var wide=PixelEmojiWorkshopLayoutPolicy.Resolve(1528,680);
+        Assert(!wide.Drawer && wide.InspectorWidth<=336 && wide.CanvasRegionWidth/1528>=.68f,
+            "pixel workspace gives new width to the canvas, with a bounded inspector");
+        Assert(wide.CanvasSize>=480 && wide.CanvasSize<=wide.StageHeight-24,
+            "1600x900 canvas fits its height budget without whole-page scrolling");
+        var standard=PixelEmojiWorkshopLayoutPolicy.Resolve(1208,516);
+        Assert(standard.CanvasSize>=336 && standard.CanvasRegionWidth+standard.InspectorWidth+16<=1208,
+            "720p keeps a useful canvas and does not overflow its workspace");
+        var compact=PixelEmojiWorkshopLayoutPolicy.Resolve(952,436);
+        Assert(compact.Drawer && compact.CanvasRegionWidth==952 && compact.CanvasSize>=288,
+            "compact workspace retains the canvas and exposes parameters as a drawer");
+        foreach(var scale in new[]{.75f,1f,1.25f,1.5f,2f})
+        {
+            var metrics=PixelEmojiWorkshopLayoutPolicy.Resolve(1208/scale,516/scale,scale);
+            Assert(Math.Abs(metrics.CanvasSize*scale/24-Math.Round(metrics.CanvasSize*scale/24))<.01 && metrics.CanvasSize>0,
+                "pixel workspace uses integer physical source pixels at each canvas scale");
+        }
+        var portrait=PixelEmojiWorkshopLayoutPolicy.Resolve(850,620);
+        Assert(portrait.Drawer && portrait.CanvasRegionWidth==850,
+            "portrait windows retain full canvas width without destroying the document");
     }
-
     private static uint ReadRgba(byte[] rgba, int x, int y)
     {
         var offset = (y * PixelEmojiCodec.NativeSize + x) * 4;

@@ -69,7 +69,8 @@ public static class AuraToolsAutoBattleSettingsPage
         Transform content,
         AutoBattleSettings autoBattle)
     {
-        CreateSectionLabel(content, "自动接管");
+        var columns = ToolboxDetailUi.FormSheet(content,"AutoBattle");
+        content = ToolboxDetailUi.FormGroup(columns, "自动接管", "选择战斗模型和策略，调整接管与提示方式。");
         CreatePlayerModelSelector(content, autoBattle);
         CreateAutoBattleModelApplicationRows(content);
         CreateAutoBattleToggleRow(
@@ -91,9 +92,8 @@ public static class AuraToolsAutoBattleSettingsPage
                 AuraToolsConfigService.SaveAutoBattle();
             });
 
-        var profileRow = CreateInlineRow(content, "AutoBattlePlayerProfile");
-        AuraToolsUi.AddText(profileRow.transform, "策略风格", AuraToolsUi.BodyFontSize,
-            TextAnchor.MiddleLeft, AuraToolsUi.Text, AuraToolsUi.TextMinHeight, 0f, 112f);
+        var profileRow = ToolboxDetailUi.FormValueRow(content, "AutoBattlePlayerProfile");
+        ToolboxDetailUi.SetFieldLabel(profileRow.transform,"策略风格");
         var profileValues = new[] { "balanced", "aggressive", "defensive" };
         var profileLabels = new[] { "均衡", "进攻", "稳健" };
         AuraToolsUi.AddSelectButton(profileRow.transform, profileLabels,
@@ -107,17 +107,15 @@ public static class AuraToolsAutoBattleSettingsPage
                 AuraToolsAutoBattleUiSnapshotRuntime.RequestRefresh(autoBattle.Profile, autoBattle.SelectedModelId, force: true);
             }, 180f, AuraToolsUi.StandardButtonHeight);
 
-        CreateGameParametersSection(content);
+        CreateGameParametersSection(ToolboxDetailUi.FormGroup(columns, "适用范围"));
     }
 
     private static void BuildStrategyLab(Transform content, AutoBattleSettings autoBattle)
     {
-        CreateSectionLabel(content, "模型库与导入");
-        CreateAutoBattleModelManagementSection(content, autoBattle);
-        CreateSectionLabel(content, "玩家偏好训练");
-        CreateAutoBattlePlayerAdaptationSection(content, autoBattle);
-        CreateSectionLabel(content, "评估与诊断");
-        CreateAutoBattleAdvancedDiagnosticsSection(content, autoBattle);
+        var columns = ToolboxDetailUi.FormSheet(content,"StrategyLab");
+        CreateAutoBattleModelManagementSection(ToolboxDetailUi.FormGroup(columns, "模型库与导入"), autoBattle);
+        CreateAutoBattlePlayerAdaptationSection(ToolboxDetailUi.FormGroup(columns, "玩家偏好训练"), autoBattle);
+        CreateAutoBattleAdvancedDiagnosticsSection(ToolboxDetailUi.FormGroup(columns, "评估与诊断"), autoBattle);
     }
 
     private static void CreatePlayerModelSelector(Transform parent, AutoBattleSettings autoBattle)
@@ -126,9 +124,8 @@ public static class AuraToolsAutoBattleSettingsPage
         var models = snapshot.Models
             .Where(item => string.Equals(item.ModelPurpose, "foundation", StringComparison.Ordinal))
             .ToList();
-        var row = CreateInlineRow(parent, "AutoBattlePlayerModel");
-        AuraToolsUi.AddText(row.transform, "战斗模型", AuraToolsUi.BodyFontSize,
-            TextAnchor.MiddleLeft, AuraToolsUi.Text, AuraToolsUi.TextMinHeight, 0f, 112f);
+        var row = ToolboxDetailUi.FormValueRow(parent, "AutoBattlePlayerModel");
+        ToolboxDetailUi.SetFieldLabel(row.transform,"战斗模型");
         var labels = new List<string> { "未选择" };
         labels.AddRange(models.Select(item =>
             ModelQualityBadge(item) + item.DisplayName));
@@ -192,17 +189,10 @@ public static class AuraToolsAutoBattleSettingsPage
             .AddComponent<AuraToolsAutoBattleJourneyStatusView>()
             .Configure(journeyCaptureText);
 
-        var trainingModeRow = CreateInlineRow(
+        var trainingModeRow = ToolboxDetailUi.FormValueRow(
             parent,
             "AutoBattleTrainingModeRow");
-        var trainingModeText = AuraToolsUi.AddText(
-            trainingModeRow.transform,
-            "采集模式：" + AutoBattleTrainingModeLabel(autoBattle.TrainingMode),
-            AuraToolsUi.BodyFontSize,
-            TextAnchor.MiddleLeft,
-            AuraToolsUi.Text,
-            AuraToolsUi.TextMinHeight,
-            1f);
+        var trainingModeText = ToolboxDetailUi.SetFieldLabel(trainingModeRow.transform,"采集模式：" + AutoBattleTrainingModeLabel(autoBattle.TrainingMode));
         var trainingModeButton = AuraToolsUi.AddButton(
             trainingModeRow.transform,
             "切换模式",
@@ -219,18 +209,10 @@ public static class AuraToolsAutoBattleSettingsPage
             96f);
         AttachAutoBattleWorkLock(trainingModeRow, trainingModeButton);
 
-        var trainingPresetRow = CreateInlineRow(
+        var trainingPresetRow = ToolboxDetailUi.FormValueRow(
             parent,
             "AutoBattleTrainingPresetRow");
-        AuraToolsUi.AddText(
-            trainingPresetRow.transform,
-            "偏好训练预设",
-            AuraToolsUi.HintFontSize,
-            TextAnchor.MiddleLeft,
-            AuraToolsUi.MutedText,
-            AuraToolsUi.TextMinHeight,
-            0f,
-            112f);
+        ToolboxDetailUi.SetFieldLabel(trainingPresetRow.transform,"偏好训练预设");
         Text? trainingPresetSummary = null;
         var trainingPresetButton = AuraToolsUi.AddSelectButton(
             trainingPresetRow.transform,
@@ -297,17 +279,10 @@ public static class AuraToolsAutoBattleSettingsPage
         trainingStatusText.text =
             "训练、进化和大规模模拟只在独立 Worker 中运行；游戏进程仅记录样本与加载结果。";
 
-        var promotionRow = CreateInlineRow(
+        var promotionRow = ToolboxDetailUi.FormValueRow(
             parent,
             "AutoBattlePromotionActionRow");
-        AuraToolsUi.AddText(
-            promotionRow.transform,
-            "玩家偏好版本",
-            AuraToolsUi.HintFontSize,
-            TextAnchor.MiddleLeft,
-            AuraToolsUi.MutedText,
-            AuraToolsUi.TextMinHeight,
-            1f);
+        ToolboxDetailUi.SetFieldLabel(promotionRow.transform,"玩家偏好版本");
         var importButton = AuraToolsUi.AddButton(
             promotionRow.transform,
             "保存已验证版本",
@@ -341,7 +316,7 @@ public static class AuraToolsAutoBattleSettingsPage
         Transform parent,
         AutoBattleSettings autoBattle)
     {
-        var datasetRow = CreateInlineRow(parent, "AutoBattleDatasetExportRow");
+        var datasetRow = ToolboxDetailUi.FormValueRow(parent, "AutoBattleDatasetExportRow");
         var datasetStatus = AuraToolsUi.AddText(
             parent,
             "导出当前游戏版本已加载的卡牌、Buff、敌人、关卡、遗物与祝福。",
@@ -350,14 +325,7 @@ public static class AuraToolsAutoBattleSettingsPage
             AuraToolsUi.MutedText,
             AuraToolsUi.TextMinHeight,
             1f);
-        AuraToolsUi.AddText(
-            datasetRow.transform,
-            "游戏数据集",
-            AuraToolsUi.BodyFontSize,
-            TextAnchor.MiddleLeft,
-            AuraToolsUi.Text,
-            AuraToolsUi.TextMinHeight,
-            1f);
+        ToolboxDetailUi.SetFieldLabel(datasetRow.transform,"游戏数据集");
         AuraToolsUi.AddButton(
             datasetRow.transform,
             "导出数据表",
@@ -384,15 +352,8 @@ public static class AuraToolsAutoBattleSettingsPage
             AuraToolsCombatKnowledgeRuntime.OpenBaseGameTableExportDirectory,
             112f);
 
-        var packageRow = CreateInlineRow(parent, "AutoBattleKnowledgePackageRow");
-        AuraToolsUi.AddText(
-            packageRow.transform,
-            "发布版知识包",
-            AuraToolsUi.BodyFontSize,
-            TextAnchor.MiddleLeft,
-            AuraToolsUi.Text,
-            AuraToolsUi.TextMinHeight,
-            1f);
+        var packageRow = ToolboxDetailUi.FormValueRow(parent, "AutoBattleKnowledgePackageRow");
+        ToolboxDetailUi.SetFieldLabel(packageRow.transform,"发布版知识包");
         AuraToolsUi.AddButton(
             packageRow.transform,
             "导出并安装",
@@ -482,7 +443,7 @@ public static class AuraToolsAutoBattleSettingsPage
                 openGameValidationButton);
 
         var gameValidationSettings = autoBattle.GameValidation;
-        var gameValidationOptionsRow = CreateInlineRow(
+        var gameValidationOptionsRow = ToolboxDetailUi.FormValueRow(
             parent,
             "AutoBattleGameValidationOptionsRow");
         AuraToolsUi.AddToggle(
@@ -494,17 +455,9 @@ public static class AuraToolsAutoBattleSettingsPage
                 autoBattle.Normalize();
                 AuraToolsConfigService.SaveAutoBattle();
             });
-        AuraToolsUi.AddText(
-            gameValidationOptionsRow.transform,
-            "隐藏战斗画面",
-            AuraToolsUi.HintFontSize,
-            TextAnchor.MiddleLeft,
-            AuraToolsUi.Text,
-            AuraToolsUi.TextMinHeight,
-            0f,
-            112f);
+        ToolboxDetailUi.SetFieldLabel(gameValidationOptionsRow.transform,"隐藏战斗画面");
         AddAutoBattleSimulationInt(
-            gameValidationOptionsRow.transform,
+            parent,
             "每名最终首领场次",
             gameValidationSettings.RepetitionsPerFinalBoss,
             1,
@@ -566,16 +519,8 @@ public static class AuraToolsAutoBattleSettingsPage
         var parameters = autoBattle.GameParameters;
         var preset = parameters.ActivePreset;
 
-        var presetRow = CreateInlineRow(parent, "AutoBattleGamePresetRow");
-        AuraToolsUi.AddText(
-            presetRow.transform,
-            "角色 + 使魔预设",
-            AuraToolsUi.BodyFontSize,
-            TextAnchor.MiddleLeft,
-            AuraToolsUi.Text,
-            AuraToolsUi.TextMinHeight,
-            0f,
-            128f);
+        var presetRow = ToolboxDetailUi.FormValueRow(parent, "AutoBattleGamePresetRow");
+        ToolboxDetailUi.SetFieldLabel(presetRow.transform,"角色 + 使魔预设");
         var presetButton = AuraToolsUi.AddSelectButton(
             presetRow.transform,
             parameters.Presets.Select(item => item.DisplayName).ToArray(),
@@ -619,7 +564,7 @@ public static class AuraToolsAutoBattleSettingsPage
                 RebuildGameParametersSection(parent);
             },
             88f);
-        var deletePresetButton = AuraToolsUi.AddButton(
+        var deletePresetButton = AuraToolsUi.AddDestructiveButton(
             presetRow.transform,
             "删除",
             () =>
@@ -644,16 +589,8 @@ public static class AuraToolsAutoBattleSettingsPage
 
         var roles = RoleCatalog.GetRoles();
         var partners = PartnerCatalog.GetPartners();
-        var identityRow = CreateInlineRow(parent, "AutoBattleGameIdentityRow");
-        AuraToolsUi.AddText(
-            identityRow.transform,
-            "角色",
-            AuraToolsUi.BodyFontSize,
-            TextAnchor.MiddleLeft,
-            AuraToolsUi.Text,
-            AuraToolsUi.TextMinHeight,
-            0f,
-            56f);
+        var identityRow = ToolboxDetailUi.FormValueRow(parent, "AutoBattleGameIdentityRow");
+        ToolboxDetailUi.SetFieldLabel(identityRow.transform,"角色");
         var roleItems = roles.Count > 0
             ? roles.ToList()
             : new List<RoleInfo>
@@ -736,7 +673,7 @@ public static class AuraToolsAutoBattleSettingsPage
             164f);
         AttachAutoBattleWorkLock(identityRow, roleButton, partnerButton);
 
-        var deckRow = CreateInlineRow(parent, "AutoBattlePreferredDeckSizeRow");
+        var deckRow = CreateVerticalStack(parent, "AutoBattlePreferredDeckSizeRow");
         var deckMinimum = AddAutoBattleSimulationInt(
             deckRow.transform,
             "卡组倾向下限",
@@ -915,16 +852,7 @@ public static class AuraToolsAutoBattleSettingsPage
 
     private static void SetSegmentActive(Button button, bool active)
     {
-        var label = button.GetComponentInChildren<Text>(true);
-        if (label != null)
-        {
-            label.color = active ? AuraToolsUi.Accent : AuraToolsUi.Text;
-        }
-        var image = button.GetComponent<Image>();
-        if (image != null && active)
-        {
-            image.color = new Color(0.22f, 0.17f, 0.32f, 1f);
-        }
+        ToolboxDetailUi.Selected(button,active);
     }
 
     private static void AttachAutoBattleWorkLock(
@@ -939,17 +867,14 @@ public static class AuraToolsAutoBattleSettingsPage
         bool value,
         Action<bool> changed)
     {
-        var row = CreateInlineRow(parent, "AutoBattleToggle-" + label);
-        var toggle = AuraToolsUi.AddToggle(row.transform, value, changed);
-        AuraToolsUi.AddText(row.transform, label, AuraToolsUi.BodyFontSize, TextAnchor.MiddleLeft, AuraToolsUi.Text, AuraToolsUi.TextMinHeight, 1f);
-        return toggle;
+        return ToolboxDetailUi.ToggleField(parent,label,value,changed);
     }
 
     private static void CreateAutoBattleTrainingParameterRows(
         Transform parent,
         AutoBattleSettings autoBattle)
     {
-        var first = CreateInlineRow(parent, "AutoBattleTrainingParameters1");
+        var first = CreateVerticalStack(parent, "AutoBattleTrainingParameters1");
         AddAutoBattleTrainingInt(
             first.transform,
             "训练轮数",
@@ -966,7 +891,7 @@ public static class AuraToolsAutoBattleSettingsPage
             first,
             first.GetComponentsInChildren<Selectable>(true));
 
-        var second = CreateInlineRow(parent, "AutoBattleTrainingParameters2");
+        var second = CreateVerticalStack(parent, "AutoBattleTrainingParameters2");
         AddAutoBattleTrainingDouble(
             second.transform,
             "防止过拟合强度",
@@ -983,7 +908,7 @@ public static class AuraToolsAutoBattleSettingsPage
             second,
             second.GetComponentsInChildren<Selectable>(true));
 
-        var third = CreateInlineRow(parent, "AutoBattleTrainingParameters3");
+        var third = CreateVerticalStack(parent, "AutoBattleTrainingParameters3");
         AddAutoBattleTrainingInt(
             third.transform,
             "最低偏好对",
@@ -1000,7 +925,7 @@ public static class AuraToolsAutoBattleSettingsPage
             third,
             third.GetComponentsInChildren<Selectable>(true));
 
-        var fourth = CreateInlineRow(parent, "AutoBattleTrainingParameters4");
+        var fourth = CreateVerticalStack(parent, "AutoBattleTrainingParameters4");
         AddAutoBattleTrainingInt(
             fourth.transform,
             "完整战斗数",
@@ -1067,18 +992,10 @@ public static class AuraToolsAutoBattleSettingsPage
             AuraToolsUi.Text,
             AuraToolsUi.TextMinHeight,
             1f);
-        var row = CreateInlineRow(
+        var row = ToolboxDetailUi.FormValueRow(
             parent,
             "AutoBattleModelApplicationModeRow");
-        AuraToolsUi.AddText(
-            row.transform,
-            "运行方式",
-            AuraToolsUi.HintFontSize,
-            TextAnchor.MiddleLeft,
-            AuraToolsUi.MutedText,
-            AuraToolsUi.TextMinHeight,
-            0f,
-            92f);
+        ToolboxDetailUi.SetFieldLabel(row.transform,"运行方式");
         AuraToolsAutoBattleModelApplicationStatusView? view = null;
         Button AddModeButton(string mode, string label)
         {
@@ -1264,16 +1181,8 @@ public static class AuraToolsAutoBattleSettingsPage
                 "foundation",
                 StringComparison.Ordinal))
             .ToList();
-        var modelRow = CreateInlineRow(parent, "AutoBattleModelLibraryRow");
-        AuraToolsUi.AddText(
-            modelRow.transform,
-            "模型",
-            AuraToolsUi.HintFontSize,
-            TextAnchor.MiddleLeft,
-            AuraToolsUi.Text,
-            AuraToolsUi.TextMinHeight,
-            0f,
-            64f);
+        var modelRow = ToolboxDetailUi.FormValueRow(parent, "AutoBattleModelLibraryRow");
+        ToolboxDetailUi.SetFieldLabel(modelRow.transform,"模型");
         var modelLabels = new List<string> { "未选择底模" };
         modelLabels.AddRange(library.Select(item =>
             ModelQualityBadge(item) + item.DisplayName));
@@ -1313,18 +1222,10 @@ public static class AuraToolsAutoBattleSettingsPage
         var renameValue = selectedModelIndex >= 0
             ? library[selectedModelIndex].DisplayName
             : "";
-        var renameRow = CreateInlineRow(
+        var renameRow = ToolboxDetailUi.FormValueRow(
             parent,
             "AutoBattleModelRenameRow");
-        AuraToolsUi.AddText(
-            renameRow.transform,
-            "名称",
-            AuraToolsUi.HintFontSize,
-            TextAnchor.MiddleLeft,
-            AuraToolsUi.MutedText,
-            AuraToolsUi.TextMinHeight,
-            0f,
-            64f);
+        ToolboxDetailUi.SetFieldLabel(renameRow.transform,"名称");
         var renameInput = AuraToolsUi.AddInput(
             renameRow.transform,
             renameValue,
@@ -1616,15 +1517,8 @@ public static class AuraToolsAutoBattleSettingsPage
             AuraToolsUi.TextMinHeight,
             1f);
 
-        var modeRow = CreateInlineRow(parent, "AutoBattleSimulationModeRow");
-        AuraToolsUi.AddText(
-            modeRow.transform,
-            "评估方式",
-            AuraToolsUi.BodyFontSize,
-            TextAnchor.MiddleLeft,
-            AuraToolsUi.Text,
-            AuraToolsUi.TextMinHeight,
-            1f);
+        var modeRow = ToolboxDetailUi.FormValueRow(parent, "AutoBattleSimulationModeRow");
+        ToolboxDetailUi.SetFieldLabel(modeRow.transform,"评估方式");
         var pairedModeButton = AuraToolsUi.AddButton(
             modeRow.transform,
             "对照评估",
@@ -1669,16 +1563,8 @@ public static class AuraToolsAutoBattleSettingsPage
                 id,
                 autoBattle.Simulation.ScenarioId,
                 StringComparison.OrdinalIgnoreCase)));
-        var scenarioRow = CreateInlineRow(parent, "AutoBattleSimulationScenarioRow");
-        AuraToolsUi.AddText(
-            scenarioRow.transform,
-            "场景",
-            AuraToolsUi.HintFontSize,
-            TextAnchor.MiddleLeft,
-            AuraToolsUi.Text,
-            AuraToolsUi.TextMinHeight,
-            0f,
-            106f);
+        var scenarioRow = ToolboxDetailUi.FormValueRow(parent, "AutoBattleSimulationScenarioRow");
+        ToolboxDetailUi.SetFieldLabel(scenarioRow.transform,"场景");
         var scenarioButton = AuraToolsUi.AddSelectButton(
             scenarioRow.transform,
             scenarioLabels,
@@ -1735,16 +1621,8 @@ public static class AuraToolsAutoBattleSettingsPage
                 1f);
         }
 
-        var difficultyRow = CreateInlineRow(parent, "AutoBattleSimulationDifficultyRow");
-        AuraToolsUi.AddText(
-            difficultyRow.transform,
-            "敌人难度",
-            AuraToolsUi.HintFontSize,
-            TextAnchor.MiddleLeft,
-            AuraToolsUi.Text,
-            AuraToolsUi.TextMinHeight,
-            0f,
-            106f);
+        var difficultyRow = ToolboxDetailUi.FormValueRow(parent, "AutoBattleSimulationDifficultyRow");
+        ToolboxDetailUi.SetFieldLabel(difficultyRow.transform,"敌人难度");
         var difficulties = new List<string> { "普通难度（无词条）", "高级难度（本体满词条）" };
         var difficultyButton = AuraToolsUi.AddSelectButton(
             difficultyRow.transform,
@@ -1774,7 +1652,7 @@ public static class AuraToolsAutoBattleSettingsPage
 
         if (AutoBattleEvolutionView)
         {
-            var evolutionRow = CreateInlineRow(parent, "AutoBattleEvolutionParameterRow");
+            var evolutionRow = CreateVerticalStack(parent, "AutoBattleEvolutionParameterRow");
             lockedControls.Add(AddAutoBattleSimulationInt(
                 evolutionRow.transform,
                 "进化轮数",
@@ -1814,7 +1692,7 @@ public static class AuraToolsAutoBattleSettingsPage
         }
         else
         {
-            var parameterRow = CreateInlineRow(parent, "AutoBattleSimulationParameterRow");
+            var parameterRow = CreateVerticalStack(parent, "AutoBattleSimulationParameterRow");
             lockedControls.Add(AddAutoBattleSimulationInt(
                 parameterRow.transform,
                 "对照局数",
@@ -1947,17 +1825,9 @@ public static class AuraToolsAutoBattleSettingsPage
         Action<int> apply,
         AutoBattleSettings autoBattle)
     {
-        AuraToolsUi.AddText(
-            parent,
-            label,
-            AuraToolsUi.HintFontSize,
-            TextAnchor.MiddleLeft,
-            AuraToolsUi.Text,
-            AuraToolsUi.TextMinHeight,
-            0f,
-            86f);
+        var field=ToolboxDetailUi.Field(parent,label);
         InputField? input = null;
-        input = AuraToolsUi.AddInput(parent, value.ToString(CultureInfo.InvariantCulture), raw =>
+        input = AuraToolsUi.AddInput(field, value.ToString(CultureInfo.InvariantCulture), raw =>
         {
             var parsed = int.TryParse(
                 raw,
@@ -1974,7 +1844,7 @@ public static class AuraToolsAutoBattleSettingsPage
             {
                 input.text = parsed.ToString(CultureInfo.InvariantCulture);
             }
-        }, 72f);
+        }, 120f);
         input.contentType = InputField.ContentType.IntegerNumber;
         return input;
     }
@@ -1986,16 +1856,8 @@ public static class AuraToolsAutoBattleSettingsPage
         Action<int> apply,
         AutoBattleSettings autoBattle)
     {
-        AuraToolsUi.AddText(
-            parent,
-            label,
-            AuraToolsUi.HintFontSize,
-            TextAnchor.MiddleLeft,
-            AuraToolsUi.Text,
-            AuraToolsUi.TextMinHeight,
-            0f,
-            106f);
-        var input = AuraToolsUi.AddInput(parent, value.ToString(CultureInfo.InvariantCulture), raw =>
+        var field=ToolboxDetailUi.Field(parent,label);
+        var input = AuraToolsUi.AddInput(field, value.ToString(CultureInfo.InvariantCulture), raw =>
         {
             if (int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed))
             {
@@ -2004,7 +1866,7 @@ public static class AuraToolsAutoBattleSettingsPage
             autoBattle.Training.MarkCustom();
             autoBattle.Normalize();
             AuraToolsConfigService.SaveAutoBattle();
-        }, 86f);
+        }, 120f);
         input.contentType = InputField.ContentType.IntegerNumber;
     }
 
@@ -2015,16 +1877,8 @@ public static class AuraToolsAutoBattleSettingsPage
         Action<double> apply,
         AutoBattleSettings autoBattle)
     {
-        AuraToolsUi.AddText(
-            parent,
-            label,
-            AuraToolsUi.HintFontSize,
-            TextAnchor.MiddleLeft,
-            AuraToolsUi.Text,
-            AuraToolsUi.TextMinHeight,
-            0f,
-            106f);
-        var input = AuraToolsUi.AddInput(parent, value.ToString("0.####", CultureInfo.InvariantCulture), raw =>
+        var field=ToolboxDetailUi.Field(parent,label);
+        var input = AuraToolsUi.AddInput(field, value.ToString("0.####", CultureInfo.InvariantCulture), raw =>
         {
             if (TryParseTrainingDouble(raw, out var parsed))
             {
@@ -2033,7 +1887,7 @@ public static class AuraToolsAutoBattleSettingsPage
             autoBattle.Training.MarkCustom();
             autoBattle.Normalize();
             AuraToolsConfigService.SaveAutoBattle();
-        }, 86f);
+        }, 120f);
         input.contentType = InputField.ContentType.DecimalNumber;
     }
 

@@ -93,6 +93,15 @@ internal static class ModHealthRuntime
             GameVersion = GameConfigManager.Version ?? "",
             ScannedUtc = DateTime.UtcNow.ToString("O")
         };
+        var bootstrap = AuraToolsResourceBootstrap.LastResult;
+        if (bootstrap?.Success == false)
+        {
+            var conflict = bootstrap.Responses.Any(item => !item.Success && item.Status == "Conflict");
+            Add(report, ModHealthSeverities.Error, "sharedresources.activation-failed", AuraToolsIds.ModId,
+                "SharedResources/aura.registration.json", conflict
+                    ? "妙妙工具默认资源更新发生版本冲突，资源包未激活。请安装更新后的完整 MOD；玩家导入资源和选择设置会保留。"
+                    : "妙妙工具默认资源包加载失败，相关默认资源暂不可用。请检查 MOD 安装完整性及日志。" );
+        }
         var roots = Directory.Exists(Globals.ModsPath)
             ? Directory.GetDirectories(Globals.ModsPath)
             : Array.Empty<string>();

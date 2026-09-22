@@ -3,7 +3,7 @@
   "ownerModId": "AuraToolsExp",
   "participantKind": "Tool",
   "packageId": "AuraToolsExp.SharedResources.V4",
-  "packageVersion": 4,
+  "packageVersion": 5,
   "resources": [
     {
       "moduleId": "Audio",
@@ -141,7 +141,11 @@
       "archived": false,
       "scopeOwnerModId": "Witch",
       "scopeAliases": [],
-      "originKind": "ToolRegistered"
+      "originKind": "ToolRegistered",
+      "metadata": {
+        "displayName": "阿米莉娅 - 美餐",
+        "mediaType": "image"
+      }
     },
     {
       "moduleId": "CG",
@@ -166,7 +170,11 @@
       "scopeAliases": [
         "career_4"
       ],
-      "originKind": "ToolRegistered"
+      "originKind": "ToolRegistered",
+      "metadata": {
+        "displayName": "奈奈 - 美餐",
+        "mediaType": "image"
+      }
     },
     {
       "moduleId": "CG",
@@ -189,7 +197,11 @@
       "archived": false,
       "scopeOwnerModId": "Witch",
       "scopeAliases": [],
-      "originKind": "ToolRegistered"
+      "originKind": "ToolRegistered",
+      "metadata": {
+        "displayName": "阿黛拉 - 美餐",
+        "mediaType": "image"
+      }
     },
     {
       "moduleId": "CG",
@@ -212,7 +224,11 @@
       "archived": false,
       "scopeOwnerModId": "Witch",
       "scopeAliases": [],
-      "originKind": "ToolRegistered"
+      "originKind": "ToolRegistered",
+      "metadata": {
+        "displayName": "卡洛琳 - 美餐",
+        "mediaType": "image"
+      }
     },
     {
       "moduleId": "CG",
@@ -235,7 +251,11 @@
       "archived": false,
       "scopeOwnerModId": "Witch",
       "scopeAliases": [],
-      "originKind": "ToolRegistered"
+      "originKind": "ToolRegistered",
+      "metadata": {
+        "displayName": "厄米娅 - 美餐",
+        "mediaType": "image"
+      }
     },
     {
       "moduleId": "CG",
@@ -258,7 +278,11 @@
       "archived": false,
       "scopeOwnerModId": "Witch",
       "scopeAliases": [],
-      "originKind": "ToolRegistered"
+      "originKind": "ToolRegistered",
+      "metadata": {
+        "displayName": "可可 - 美餐",
+        "mediaType": "image"
+      }
     },
     {
       "moduleId": "CG",
@@ -281,7 +305,11 @@
       "archived": false,
       "scopeOwnerModId": "Witch",
       "scopeAliases": [],
-      "originKind": "ToolRegistered"
+      "originKind": "ToolRegistered",
+      "metadata": {
+        "displayName": "薇薇安 - 美餐",
+        "mediaType": "image"
+      }
     },
     {
       "moduleId": "CG",
@@ -304,7 +332,11 @@
       "archived": false,
       "scopeOwnerModId": "Witch",
       "scopeAliases": [],
-      "originKind": "ToolRegistered"
+      "originKind": "ToolRegistered",
+      "metadata": {
+        "displayName": "失心躯壳 - 美餐",
+        "mediaType": "image"
+      }
     },
     {
       "moduleId": "CG",
@@ -518,7 +550,11 @@
       "archived": false,
       "scopeOwnerModId": "Witch",
       "scopeAliases": [],
-      "originKind": "ToolRegistered"
+      "originKind": "ToolRegistered",
+      "metadata": {
+        "displayName": "权天使 可可 - 美餐",
+        "mediaType": "image"
+      }
     },
     {
       "moduleId": "CG",
@@ -541,7 +577,11 @@
       "archived": false,
       "scopeOwnerModId": "Witch",
       "scopeAliases": [],
-      "originKind": "ToolRegistered"
+      "originKind": "ToolRegistered",
+      "metadata": {
+        "displayName": "启明天使 卡洛琳 - 美餐",
+        "mediaType": "image"
+      }
     },
     {
       "moduleId": "CG",
@@ -566,7 +606,11 @@
       "scopeAliases": [
         "career_13"
       ],
-      "originKind": "ToolRegistered"
+      "originKind": "ToolRegistered",
+      "metadata": {
+        "displayName": "混沌天使 厄米娅 - 美餐",
+        "mediaType": "image"
+      }
     },
     {
       "moduleId": "CG",
@@ -589,7 +633,11 @@
       "archived": false,
       "scopeOwnerModId": "Witch",
       "scopeAliases": [],
-      "originKind": "ToolRegistered"
+      "originKind": "ToolRegistered",
+      "metadata": {
+        "displayName": "赛琳妮 - 美餐",
+        "mediaType": "image"
+      }
     },
     {
       "moduleId": "CG",
@@ -612,7 +660,11 @@
       "archived": false,
       "scopeOwnerModId": "Witch",
       "scopeAliases": [],
-      "originKind": "ToolRegistered"
+      "originKind": "ToolRegistered",
+      "metadata": {
+        "displayName": "境界旅人 露 - 美餐",
+        "mediaType": "image"
+      }
     },
     {
       "moduleId": "CG",
@@ -635,7 +687,11 @@
       "archived": false,
       "scopeOwnerModId": "Witch",
       "scopeAliases": [],
-      "originKind": "ToolRegistered"
+      "originKind": "ToolRegistered",
+      "metadata": {
+        "displayName": "墨丝汀 - 美餐",
+        "mediaType": "image"
+      }
     },
     {
       "moduleId": "CG",
@@ -658,7 +714,11 @@
       "archived": false,
       "scopeOwnerModId": "Witch",
       "scopeAliases": [],
-      "originKind": "ToolRegistered"
+      "originKind": "ToolRegistered",
+      "metadata": {
+        "displayName": "闪耀偶像 阿米莉娅 - 美餐",
+        "mediaType": "image"
+      }
     },
     {
       "moduleId": "CG",
@@ -681,7 +741,11 @@
       "archived": false,
       "scopeOwnerModId": "Witch",
       "scopeAliases": [],
-      "originKind": "ToolRegistered"
+      "originKind": "ToolRegistered",
+      "metadata": {
+        "displayName": "极限突破 厄米娅 - 美餐",
+        "mediaType": "image"
+      }
     }
   ],
   "defaults": [

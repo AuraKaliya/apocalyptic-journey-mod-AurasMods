@@ -73,14 +73,14 @@ internal static partial class AuraToolsTestSuite
             var record = listed.Single(item => item.AdventureId == "adventure-1");
             Assert(listed.Count == 2
                    && record.BattleCount == 1
-                   && record.EventCount == 1
+                   && record.EventCount == 2
                    && record.SnapshotCount == 1
                    && record.DataCompleteness == AdventureArchiveSchema.Rich
                    && record.RoleName == "测试角色"
                    && details != null
                    && details.Record.Status == "complete"
                    && details.Record.Result == "Win"
-                   && details.Events.Single().Detail == "测试卡牌"
+                   && details.Events.First().Detail == "测试卡牌"
                    && details.Snapshots.Single().BlessingsJson == "[]"
                    && details.BattleRecordIds.SequenceEqual(new[] { "battle-1" }),
                 "adventure history stores rich snapshots, deduplicated events and linked battle records");

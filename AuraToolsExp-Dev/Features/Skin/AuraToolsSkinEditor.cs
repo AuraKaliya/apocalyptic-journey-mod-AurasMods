@@ -77,7 +77,7 @@ public static class AuraToolsSkinEditor
             Settings.AuraToolsUi.TextMinHeight,
             1f);
 
-        careerContent = Settings.AuraToolsUi.CreateFixedScroll(window.transform, "SkinCareers", 560f);
+        careerContent = Settings.AuraToolsUi.CreateScroll(window.transform, "SkinCareers");
         RefreshCareers();
     }
 
@@ -104,9 +104,13 @@ public static class AuraToolsSkinEditor
             return;
         }
 
+        Settings.ToolboxDetailUi.Constrain(careerContent, 1240);
+        var cards = Settings.ToolboxDetailUi.Columns(careerContent, "SkinRoleCards", 340);
+        cards.GetComponent<AuraTools.DetailUi.ToolboxSectionLayout>().MaximumColumns = 3;
+        cards.GetComponent<AuraTools.DetailUi.ToolboxSectionLayout>().EqualHeight = true;
         foreach (var careerId in careerIds)
         {
-            CreateCareerCard(careerId);
+            CreateCareerCard(cards, careerId);
         }
         AuraUi.Shared.AuraUiViewState.RestoreAfterLayout(
             careerContent,
@@ -114,20 +118,15 @@ public static class AuraToolsSkinEditor
             "AuraTools.Skin.Careers");
     }
 
-    private static void CreateCareerCard(string careerId)
+    private static void CreateCareerCard(Transform parent, string careerId)
     {
         var candidates = AuraToolsSkinRuntime.CandidateDefinitions(careerId);
         var enabled = candidates.Count(candidate =>
             AuraToolsConfigService.Skin.IsCandidateEnabled(candidate.QualifiedSkinId));
         var selected = AuraToolsSkinRuntime.SelectedQualifiedSkinId(careerId);
-        var card = Settings.AuraToolsUi.CreateLayout("SkinCareer-" + careerId, careerContent!);
-        Settings.AuraToolsUi.SetFixedHeight(card, 104f);
-        Settings.AuraToolsUi.AddListRowImage(
-            card,
-            enabled > 0 ? Settings.AuraToolsUi.ActiveRow : Settings.AuraToolsUi.Row);
-        var layout = card.AddComponent<HorizontalLayoutGroup>();
-        layout.padding = new RectOffset(10, 10, 8, 8);
-        layout.spacing = 10f;
+        var card = Settings.ToolboxDetailUi.Section(parent, Settings.AuraToolsPlayerDisplay.RoleName(careerId)).gameObject;
+        var layout = card.GetComponent<VerticalLayoutGroup>();
+        layout.spacing = 16f;
         layout.childControlWidth = true;
         layout.childControlHeight = true;
         layout.childForceExpandWidth = false;
@@ -136,18 +135,24 @@ public static class AuraToolsSkinEditor
         var selectedDefinition = candidates.FirstOrDefault(candidate =>
             string.Equals(candidate.QualifiedSkinId, selected, StringComparison.OrdinalIgnoreCase));
         var selectedLabel = selectedDefinition == null ? "当前：默认皮肤" : "当前：" + selectedDefinition.Name;
-        Settings.AuraToolsUi.AddText(
-            card.transform,
-            Settings.AuraToolsPlayerDisplay.RoleName(careerId)
-            + " · 待选 " + enabled + "/" + candidates.Count
-            + "\n" + selectedLabel,
-            Settings.AuraToolsUi.BodyFontSize,
-            TextAnchor.MiddleLeft,
-            Settings.AuraToolsUi.Text,
-            82f,
-            1f);
+        AddSkinPreview(card.transform,selectedDefinition??candidates.FirstOrDefault(),144);
+        if(selectedDefinition==null&&candidates.Count>0)
+            Settings.ToolboxDetailUi.Paragraph(card.transform,"候选预览："+candidates[0].Name);
+        Settings.ToolboxDetailUi.Paragraph(card.transform, selectedLabel, Settings.AuraToolsUi.Text);
+        Settings.ToolboxDetailUi.Badge(card.transform, "待选 " + enabled + "/" + candidates.Count);
         Settings.AuraToolsUi.AddButton(card.transform, "管理待选", () =>
             ShowCareerSkins(card.transform, careerId), 104f);
+    }
+
+    private static void AddSkinPreview(Transform parent,SkinDefinition? definition,float height)
+    {
+        var root=Settings.AuraToolsUi.CreateLayout("SkinPreview",parent);
+        Settings.AuraToolsUi.SetFixedSize(root,height,height);
+        var image=Settings.AuraToolsUi.AddImage(root,Color.white);image.preserveAspect=true;image.raycastTarget=false;
+        var path=definition==null?"":!string.IsNullOrWhiteSpace(definition.PreviewPath)?definition.PreviewPath:definition.Assets.CareerImage;
+        try { if(!string.IsNullOrWhiteSpace(path))image.sprite=AuraToolsResourceCache.Load<Sprite>(AuraSkin.Shared.Infrastructure.SkinPaths.ToRawResourcePath(path),true); }
+        catch(Exception ex){AuraToolsLog.Warn("[SkinPreview] "+ex.Message);}
+        if(image.sprite==null){image.color=Settings.AuraToolsUi.Panel;Settings.AuraToolsUi.AddFillText(root.transform,"无预览",14,TextAnchor.MiddleCenter,Settings.AuraToolsUi.MutedText);}
     }
 
     private static void ShowCareerSkins(Transform parent, string careerId)
@@ -169,7 +174,8 @@ public static class AuraToolsSkinEditor
             Settings.AuraToolsUi.MutedText,
             Settings.AuraToolsUi.TextMinHeight,
             1f);
-        skinContent = Settings.AuraToolsUi.CreateFixedScroll(window.transform, "SkinCandidates", 540f);
+        skinContent = Settings.AuraToolsUi.CreateScroll(window.transform, "SkinCandidates");
+        Settings.ToolboxDetailUi.Constrain(skinContent, 1120);
         RefreshSkinCards();
     }
 
@@ -210,14 +216,11 @@ public static class AuraToolsSkinEditor
         Settings.AuraToolsUi.AddListRowImage(
             card,
             enabled ? Settings.AuraToolsUi.ActiveRow : Settings.AuraToolsUi.Row);
-        var layout = card.AddComponent<HorizontalLayoutGroup>();
-        layout.padding = new RectOffset(10, 10, 8, 8);
-        layout.spacing = 10f;
-        layout.childControlWidth = true;
-        layout.childControlHeight = true;
-        layout.childForceExpandWidth = false;
-        layout.childForceExpandHeight = false;
+        var layout = card.AddComponent<AuraTools.DetailUi.ToolboxDataRowLayout>();
+        layout.Columns = new float[]{80,32,-1,112};
+        layout.padding = new RectOffset(12,12,8,8);
 
+        AddSkinPreview(card.transform,candidate,72);
         var toggle = Settings.AuraToolsUi.AddToggle(card.transform, enabled, value =>
         {
             AuraToolsSkinRuntime.SetCandidateEnabled(candidate.QualifiedSkinId, value);
@@ -253,7 +256,7 @@ public static class AuraToolsSkinEditor
     {
         var row = Settings.AuraToolsUi.CreateLayout(name, parent);
         Settings.AuraToolsUi.SetFixedHeight(row, height);
-        var layout = row.AddComponent<HorizontalLayoutGroup>();
+        var layout = row.AddComponent<AuraTools.DetailUi.ToolboxFlowLayout>();
         layout.spacing = 8f;
         layout.childControlWidth = true;
         layout.childControlHeight = true;

@@ -18,7 +18,7 @@ public static class AuraToolsStarterDeckRoleManager
             "【世界推演】按角色自定义开局");
         var toolbar = Settings.AuraToolsUi.CreateLayout("Toolbar", window.transform);
         Settings.AuraToolsUi.SetFixedHeight(toolbar, Settings.AuraToolsUi.ToolbarHeight);
-        var toolbarLayout = toolbar.AddComponent<HorizontalLayoutGroup>();
+        var toolbarLayout = toolbar.AddComponent<AuraTools.DetailUi.ToolboxFlowLayout>();
         toolbarLayout.spacing = 8f;
         toolbarLayout.childControlWidth = true;
         toolbarLayout.childControlHeight = true;
@@ -60,13 +60,9 @@ public static class AuraToolsStarterDeckRoleManager
         var row = Settings.AuraToolsUi.CreateLayout("Role-" + role.Id, parent);
         Settings.AuraToolsUi.SetFixedHeight(row, Settings.AuraToolsUi.RoleRowHeight);
         Settings.AuraToolsUi.AddImage(row, Settings.AuraToolsUi.Row);
-        var layout = row.AddComponent<HorizontalLayoutGroup>();
-        layout.padding = new RectOffset(8, 8, 2, 2);
-        layout.spacing = 8f;
-        layout.childControlWidth = true;
-        layout.childControlHeight = true;
-        layout.childForceExpandWidth = false;
-        layout.childForceExpandHeight = false;
+        var layout = row.AddComponent<AuraTools.DetailUi.ToolboxDataRowLayout>();
+        layout.Columns = new float[]{220,-1,80,104};
+        layout.padding = new RectOffset(12,12,8,8);
 
         Settings.AuraToolsUi.AddText(
             row.transform,

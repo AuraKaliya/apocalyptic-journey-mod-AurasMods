@@ -260,12 +260,14 @@ internal static class MatchAnalysisPresenter
 
     private static void AddTab(Transform parent, string label, string value)
     {
-        AuraToolsUi.AddButton(parent, (tab == value ? "· " : "") + label, () =>
+        var button = AuraToolsUi.AddButton(parent, label, () =>
         {
             tab = value;
             message = "";
             Build();
         }, 96f);
+        button.GetComponent<ToolboxTextButtonV2>()?.SetKind(AuraTools.DetailUi.ToolboxControlKind.Tab);
+        ToolboxDetailUi.Selected(button, tab == value);
     }
 
     private static Transform Row(string name, Transform parent, float height, bool withBackground = false)
@@ -277,7 +279,7 @@ internal static class MatchAnalysisPresenter
             AuraToolsUi.AddImage(row, AuraToolsUi.Row);
         }
 
-        var layout = row.AddComponent<HorizontalLayoutGroup>();
+        var layout = row.AddComponent<AuraTools.DetailUi.ToolboxFlowLayout>();
         layout.padding = withBackground ? new RectOffset(10, 10, 6, 6) : new RectOffset();
         layout.spacing = 8f;
         layout.childControlWidth = true;

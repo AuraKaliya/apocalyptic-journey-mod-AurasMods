@@ -22,26 +22,21 @@ internal static class AuraPresetLibraryPage
     {
         var window = AuraToolsUi.CreateOverlay("AuraTools.PresetLibrary", parent, "妙妙方案库", Refresh);
         overlayRoot = window.transform;
-        var toolbar = Row(window.transform, "Toolbar", AuraToolsUi.ToolbarHeight);
-        AuraToolsUi.AddSectionImage(toolbar);
-        nameInput = AuraToolsUi.AddInput(toolbar.transform, "我的妙妙方案", _ => { }, 180f,
-            AuraToolsUi.StandardButtonHeight, flexibleWidth: true);
-        AuraToolsUi.AddButton(toolbar.transform, "保存当前", CreateCurrent, 96f, AuraToolsUi.CompactButtonHeight);
-        AuraToolsUi.AddButton(toolbar.transform, "导入", Import, 76f, AuraToolsUi.CompactButtonHeight);
-        AuraToolsUi.AddButton(toolbar.transform, "配置范围", ShowAudit, 96f, AuraToolsUi.CompactButtonHeight);
-
-        var options = Row(window.transform, "Options", AuraToolsUi.ToolbarHeight);
-        AuraToolsUi.AddSectionImage(options);
-        AuraToolsUi.AddText(options.transform, "保留上限", AuraToolsUi.HintFontSize, TextAnchor.MiddleLeft,
-            AuraToolsUi.MutedText, AuraToolsUi.TextMinHeight, 0f, 72f);
-        maximumInput = AuraToolsUi.AddInput(options.transform,
-            AuraToolsExp.Dll.Config.AuraToolsConfigService.PresetLibrary.MaximumPresets.ToString(CultureInfo.InvariantCulture), _ => { }, 58f);
-        AuraToolsUi.AddButton(options.transform, "应用", ApplyMaximum, 60f, AuraToolsUi.CompactButtonHeight);
-        statusText = AuraToolsUi.AddText(options.transform, "", AuraToolsUi.HintFontSize, TextAnchor.MiddleLeft,
-            AuraToolsUi.MutedText, AuraToolsUi.TextMinHeight, 1f);
-        ToolboxIconButtonV2.Create(options.transform, "action.folder", "打开方案目录",
-            () => FileResourceUtil.OpenDirectory(AuraPresetLibraryService.DirectoryPath), 40f, "夹");
-        content = AuraToolsUi.CreateScroll(window.transform, "PresetLibrary");
+        ToolboxDetailUi.Split(window.transform, "PresetWorkspace", out var sidebar, out var library);
+        content = library;
+        var sheet=ToolboxDetailUi.FormSheet(sidebar,"PresetOptions",360);
+        var create=ToolboxDetailUi.FormGroup(sheet,"保存与导入");
+        nameInput=AuraToolsUi.AddInput(ToolboxDetailUi.Field(create,"方案名称"),"我的妙妙方案",_=>{},280,40);
+        var actions=ToolboxDetailUi.Actions(create,"PresetActions");
+        ToolboxDetailUi.Primary(AuraToolsUi.AddButton(actions,"保存当前",CreateCurrent,112,40));
+        AuraToolsUi.AddButton(actions,"导入",Import,80,40);
+        AuraToolsUi.AddButton(actions,"配置范围",ShowAudit,112,40);
+        var options=ToolboxDetailUi.FormGroup(sheet,"方案库设置");
+        var limit=ToolboxDetailUi.Field(options,"保留上限");
+        maximumInput=AuraToolsUi.AddInput(limit,AuraToolsExp.Dll.Config.AuraToolsConfigService.PresetLibrary.MaximumPresets.ToString(CultureInfo.InvariantCulture),_=>{},120,40);
+        AuraToolsUi.AddButton(limit,"应用上限",ApplyMaximum,112,40);
+        AuraToolsUi.AddButton(options,"打开方案目录",()=>FileResourceUtil.OpenDirectory(AuraPresetLibraryService.DirectoryPath),144,40);
+        statusText=ToolboxDetailUi.Paragraph(options,"");
         Refresh();
     }
 
@@ -49,25 +44,26 @@ internal static class AuraPresetLibraryPage
     {
         if (content == null) return;
         AuraToolsUi.ClearChildren(content);
-        foreach (var path in AuraPresetLibraryService.ListPresetFiles())
+        var files = AuraPresetLibraryService.ListPresetFiles();
+        foreach (var path in files)
         {
             var captured = path;
             var summary = AuraPresetLibraryService.ReadSummary(path);
-            var row = Row(content, "Preset-" + Path.GetFileName(path), 68f);
-            AuraToolsUi.AddText(row.transform,
-                summary.DisplayName + "\n" + summary.ModuleCount + " 个模块"
+            var row = ToolboxDetailUi.DataRow(content,"Preset-"+Path.GetFileName(path),new float[]{-1,80,72,96,80},68);
+            ToolboxDetailUi.Identity(row.transform,
+                summary.DisplayName, summary.ModuleCount + " 个模块"
                 + (string.IsNullOrWhiteSpace(summary.Warning) ? " · 预检后显示差异" : " · " + summary.Warning),
-                AuraToolsUi.BodyFontSize, TextAnchor.MiddleLeft,
-                summary.CompatibleFormat ? AuraToolsUi.Text : AuraToolsUi.WarningText, 60f, 1f);
+                summary.CompatibleFormat ? AuraToolsUi.Text : AuraToolsUi.WarningText);
             AuraToolsUi.AddButton(row.transform, "预检", () => ShowInspection(captured), 72f, 34f);
             AuraToolsUi.AddButton(row.transform, "复制", () => Run(() => AuraPresetLibraryService.Duplicate(captured), "已复制方案。"), 68f, 34f);
             AuraToolsUi.AddButton(row.transform, "重命名", () => Run(() => AuraPresetLibraryService.Rename(captured, nameInput?.text ?? ""), "已重命名方案。"), 82f, 34f);
-            AuraToolsUi.AddButton(row.transform, "删除", () =>
+            AuraToolsUi.AddDestructiveButton(row.transform, "删除", () =>
             {
                 try { AuraPresetLibraryService.Delete(captured); SetStatus("已删除方案。"); Refresh(); }
                 catch (Exception ex) { SetStatus("删除失败：" + ex.Message); }
             }, 68f, 34f);
         }
+        if (!files.Any()) ToolboxDetailUi.Empty(content, "还没有保存的方案", "在左侧输入名称并保存当前配置，或导入一个已有方案。");
     }
 
     private static void CreateCurrent()
@@ -119,7 +115,7 @@ internal static class AuraPresetLibraryPage
         var list = AuraToolsUi.CreateScroll(window.transform, "PresetInspection");
         foreach (var module in inspection.Modules)
         {
-            var row = Row(list, "Inspect-" + module.ModuleId, 64f);
+            var row = ToolboxDetailUi.DataRow(list,"Inspect-"+module.ModuleId,new float[]{-2,-1},64);
             AuraToolsUi.AddText(row.transform,
                 module.DisplayName + "\n" + (module.Changed ? "将更新" : "无变化")
                 + (string.IsNullOrWhiteSpace(module.Error) ? "" : " · " + module.Error),
@@ -161,6 +157,7 @@ internal static class AuraPresetLibraryPage
             }
         }, 96f);
         apply.interactable = inspection.Compatible;
+        ToolboxDetailUi.Primary(apply);
     }
 
     private static void ShowAudit()
@@ -171,7 +168,7 @@ internal static class AuraPresetLibraryPage
         foreach (var codec in AuraToolConfigCodecRegistry.All)
         {
             var audit = codec.Audit;
-            var row = Row(list, "Audit-" + codec.ModuleId, 78f);
+            var row = ToolboxDetailUi.DataRow(list,"Audit-"+codec.ModuleId,new float[]{-1,200},78);
             AuraToolsUi.AddText(row.transform,
                 audit.DisplayName + " · 配置版本 " + codec.SchemaVersion + " · " + RiskLabel(audit.Risk)
                 + "\n包含：" + audit.ExportedSurface + "　排除：" + audit.ExcludedSurface,
@@ -193,7 +190,7 @@ internal static class AuraPresetLibraryPage
         var row = AuraToolsUi.CreateLayout(name, parent);
         AuraToolsUi.SetFixedHeight(row, height);
         AuraToolsUi.AddListRowImage(row, AuraToolsUi.Row);
-        var layout = row.AddComponent<HorizontalLayoutGroup>();
+        var layout = row.AddComponent<AuraTools.DetailUi.ToolboxFlowLayout>();
         layout.padding = new RectOffset(8, 8, 4, 4);
         layout.spacing = 8f;
         layout.childControlWidth = true;

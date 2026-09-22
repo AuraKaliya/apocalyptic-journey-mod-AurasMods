@@ -5,6 +5,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using AuraToolsExp.Dll.Features.Settings;
+using AuraTools.DetailUi;
 using AuraToolsExp.Dll.Infrastructure;
 using AuraUi.Shared;
 using Newtonsoft.Json;
@@ -53,7 +54,6 @@ internal sealed class CustomCardWorkshopController : MonoBehaviour
     private int renderedTab=-1;
     private readonly Dictionary<int,float> scrollPositions=new();
     private readonly Dictionary<string,float> innerScrollPositions=new();
-    private bool previewCollapsed;
     private int editorTab;
     private string graphDocumentId="";
     private string[] graphSelection=Array.Empty<string>();
@@ -67,12 +67,12 @@ internal sealed class CustomCardWorkshopController : MonoBehaviour
         var title=header.GetComponentInChildren<TMP_Text>();title.GetComponent<LayoutElement>().flexibleWidth=0;title.GetComponent<LayoutElement>().preferredWidth=100;
         var mark=CustomCardUi.CreateRect("WorkshopMark",header,new(.5f,.5f),new(.5f,.5f),new(.5f,.5f),new(18,18));CustomCardUi.SetFixedSize(mark,20,20);var glyph=mark.AddComponent<CustomCardIcon>();glyph.Icon=CardIcon.Layers;glyph.color=CustomCardVisuals.Gold;glyph.raycastTarget=false;mark.transform.SetAsFirstSibling();
         title.transform.SetSiblingIndex(1);
-        if(close!=null)Quiet(Button(header,"返回",()=>close.onClick.Invoke(),56)).transform.SetAsFirstSibling();
+        if(close!=null)Secondary(Button(header,"返回",()=>close.onClick.Invoke(),56)).transform.SetAsFirstSibling();
         documentTitle=CustomCardUi.AddTmpText(header,"",16,TextAnchor.MiddleLeft,CustomCardVisuals.Ink,36,0,160);
         documentTitle.textWrappingMode=TextWrappingModes.NoWrap;
         saveState=CustomCardUi.AddTmpText(header,"",12,TextAnchor.MiddleLeft,CustomCardVisuals.Muted,36,0,52);
         Spacer(header);
-        Quiet(Button(header,"作品库",Library,84));Button(header,"保存",Save,56);
+        Secondary(Button(header,"作品库",Library,84));Button(header,"保存",Save,56);
         craft=Button(header,"制作到仓库",Craft,124);CustomCardControls.Style(craft,CardControlKind.Primary);
         moreButton=CustomCardControls.IconButton(header,CardIcon.More,"更多",DocumentMenu);if(close!=null)close.transform.SetAsLastSibling();
         CustomCardUi.SetFixedHeight(header.gameObject,60);CustomCardControls.Rule(parent);
@@ -81,18 +81,20 @@ internal sealed class CustomCardWorkshopController : MonoBehaviour
         foreach(var item in new[]{(0,"效果蓝图"),(1,"卡牌属性"),(2,"卡面")})
         {int index=item.Item1;workspaceTabs[index]=Button(tabs,item.Item2,()=>Navigate(index),index<2?78:48,48);}
         Spacer(tabs);
-        Quiet(Button(tabs,"节点指南",()=>Guide(),88));
+        Secondary(Button(tabs,"节点指南",()=>Guide(),88));
         undoButton=CustomCardControls.IconButton(tabs,CardIcon.Undo,"撤销",()=>History(undo,redo));redoButton=CustomCardControls.IconButton(tabs,CardIcon.Redo,"重做",()=>History(redo,undo));
-        CustomCardControls.IconButton(tabs,CardIcon.Panel,"预览侧栏",()=>{previewCollapsed=!previewCollapsed;UpdateSidebarVisibility();});
-        previewButton=CustomCardControls.IconButton(tabs,CardIcon.Expand,"预览",Preview);CustomCardControls.Rule(parent);
+        previewButton=Secondary(Button(tabs,"成品预览",Preview,104,40));CustomCardControls.Rule(parent);
         var body=CustomCardUi.CreateLayout("CustomCardWorkspace",parent);workspace=body.transform;body.AddComponent<LayoutElement>().flexibleHeight=1;
-        var workspaceLayout=body.AddComponent<HorizontalLayoutGroup>();workspaceLayout.spacing=0;workspaceLayout.childControlWidth=true;workspaceLayout.childControlHeight=true;workspaceLayout.childForceExpandWidth=false;workspaceLayout.childForceExpandHeight=true;
+        var workspaceLayout=body.AddComponent<ToolboxWorkspaceLayout>();workspaceLayout.padding=new(24,24,20,20);
         content=CustomCardUi.CreateScroll(workspace,"CustomCards");
         var side=Column(workspace,"CustomCardSidePreview");sideRoot=side.gameObject;
         var sideLayout=sideRoot.AddComponent<LayoutElement>();sideLayout.minWidth=0;sideLayout.preferredWidth=248;sideLayout.flexibleWidth=0;
         side.GetComponent<VerticalLayoutGroup>().padding=new(16,16,20,20);CustomCardUi.AddImage(sideRoot,CustomCardVisuals.Node);
+        CustomCardControls.Border(sideRoot,ToolboxDesignTokens.BorderSubtle);
         var heading=CommandRow(side,"PreviewHeading");CustomCardUi.AddTmpText(heading,"实时预览",12,TextAnchor.MiddleLeft,CustomCardVisuals.Muted,36,1);CustomCardControls.IconButton(heading,CardIcon.Expand,"放大",Preview);
         sidePreview=CustomCardPreview.Create(side,320,Preview);previewIssue=CustomCardUi.AddTmpText(side,"",13,TextAnchor.UpperLeft,CustomCardVisuals.Error,60);
+        var previewLayout=sidePreview.GetComponent<LayoutElement>();previewLayout.minHeight=240;previewLayout.flexibleHeight=1;
+        var issueLayout=previewIssue.GetComponent<LayoutElement>();issueLayout.minHeight=0;issueLayout.preferredHeight=-1;
         CustomCardControls.Rule(parent);status=CustomCardUi.AddTmpText(parent,"",12,TextAnchor.MiddleLeft,CustomCardVisuals.Muted,24);status.margin=new(20,0,20,0);
         Render();
     }
@@ -108,7 +110,14 @@ internal sealed class CustomCardWorkshopController : MonoBehaviour
         var position=scrollPositions.TryGetValue(tab,out var savedPosition)?savedPosition:1;renderedTab=tab;
         if(graphEditor!=null&&graphDocumentId==doc.Id)graphSelection=graphEditor.Selection.ToArray();
         CustomCardUiLifetime.Clear(content);
-        var contentLayout=content.GetComponent<VerticalLayoutGroup>();contentLayout.childForceExpandWidth=true;contentLayout.childAlignment=TextAnchor.UpperLeft;contentLayout.spacing=16;contentLayout.padding=tab==0?new RectOffset():new(24,14,20,20);
+        var contentLayout=content.GetComponent<VerticalLayoutGroup>();contentLayout.childForceExpandWidth=true;contentLayout.childAlignment=TextAnchor.UpperLeft;contentLayout.spacing=16;contentLayout.padding=tab==0?new RectOffset():new(0,0,0,12);
+        if(scroll!=null)
+        {
+            var surface=scroll.GetComponent<Image>()??scroll.gameObject.AddComponent<Image>();
+            surface.color=tab==1?CustomCardVisuals.Node:Color.clear;
+            if(tab==1)CustomCardControls.Border(scroll.gameObject,ToolboxDesignTokens.BorderSubtle);
+            var surfaceBorder=scroll.transform.Find("ControlBorder");if(surfaceBorder!=null)surfaceBorder.gameObject.SetActive(tab==1);
+        }
         graphEditor=null;
         foreach(var item in workspaceTabs)CustomCardControls.Style(item.Value,item.Key==tab?CardControlKind.ActiveTab:CardControlKind.Tab);
         UpdateSidebarVisibility();
@@ -197,7 +206,7 @@ internal sealed class CustomCardWorkshopController : MonoBehaviour
         Hint(window.transform,"「"+doc.Name+"」有未保存的修改。");var row=Row(window.transform,"SwitchActions");
         void Close()=>CustomCardUiLifetime.Destroy(window.transform.parent.gameObject);
         Button(row,"保存并切换",()=>{if(SaveCurrent()){Close();Apply();}},140);
-        Quiet(Button(row,"丢弃并切换",()=>{Close();Apply();},130));Quiet(Button(row,"取消",Close,70));
+        Secondary(Button(row,"丢弃并切换",()=>{Close();Apply();},130));Secondary(Button(row,"取消",Close,70));
     }
     private void Library()
     {
@@ -206,9 +215,9 @@ internal sealed class CustomCardWorkshopController : MonoBehaviour
     private void LibraryPage()
     {
         var toolbar=Row(content,"LibraryToolbar");
-        Quiet(Button(toolbar,"返回编辑",()=>Navigate(editorTab),94));
+        Secondary(Button(toolbar,"返回编辑",()=>Navigate(editorTab),94));
         CustomCardControls.Segments(toolbar,new[]{"我的作品","内置模板"},libraryTemplates?1:0,i=>{libraryTemplates=i==1;QueueRender();},110,false);
-        Button(toolbar,"新建卡牌",()=>Switch(new()),110);Quiet(Button(toolbar,"导入作品",Import,96));
+        Button(toolbar,"新建卡牌",()=>Switch(new()),110);Secondary(Button(toolbar,"导入作品",Import,96));
         var input=CustomCardUi.AddTmpInput(content,librarySearch,"搜索作品",_=>{},320);CustomCardFormStyle.Input(input);
         var list=Column(content,"LibraryItems");
         void Fill()
@@ -230,34 +239,45 @@ internal sealed class CustomCardWorkshopController : MonoBehaviour
                 var actions=Row(details,"LibraryActions");
                 Button(actions,libraryTemplates?"从模板新建":"编辑",()=>Switch(item),libraryTemplates?132:72);
                 if(!libraryTemplates)
-                {Quiet(Button(actions,"复制",()=>Switch(item.Duplicate()),64));Quiet(Button(actions,"删除",()=>Confirm(root,"CustomCards.Delete","删除设计稿","已制作的卡牌会保留。","删除",()=>Do(()=>{CustomCardLibrary.Delete(item);if(doc.Id==item.Id){doc=new();dirty=false;undo.Clear();redo.Clear();}QueueRender();})),64));}
+                {Secondary(Button(actions,"复制",()=>Switch(item.Duplicate()),64));Destructive(Button(actions,"删除",()=>Confirm(root,"CustomCards.Delete","删除设计稿","已制作的卡牌会保留。","删除",()=>Do(()=>{CustomCardLibrary.Delete(item);if(doc.Id==item.Id){doc=new();dirty=false;undo.Clear();redo.Clear();}QueueRender();})),64));}
             }
         }
         input.onValueChanged.RemoveAllListeners();input.onValueChanged.AddListener(v=>{librarySearch=v;Fill();});Do(Fill);
     }
     private void Basics()
     {
-        var layout=content.GetComponent<VerticalLayoutGroup>();layout.childForceExpandWidth=false;layout.childAlignment=TextAnchor.UpperCenter;
-        var basic=Section(content,"基础属性");
-        basic.gameObject.AddComponent<LayoutElement>().preferredWidth=780;
+        var sheet=Column(content,"CardPropertiesSheet");
+        var stack=sheet.GetComponent<VerticalLayoutGroup>();stack.padding=new(24,24,16,16);stack.spacing=16;
+        var basic=Section(sheet,"基础属性");
+        var basicTitle=basic.GetComponentInChildren<TMP_Text>();basicTitle.fontSize=20;CustomCardUi.SetFixedHeight(basicTitle.gameObject,32);
         Field(basic,"卡牌名称",doc.Name,v=>Change(()=>doc.Name=v,false));
-        var row=TwoColumns(basic,"CostAndRarity");
-        var cost=FlexibleColumn(row,"Cost");CustomCardUi.AddTmpText(cost,"能量费用",12,TextAnchor.MiddleLeft,CustomCardVisuals.Muted,18);
-        var stepper=CommandRow(cost,"CostStepper");CustomCardUi.AddImage(stepper.gameObject,CustomCardVisuals.Well);CustomCardControls.Border(stepper.gameObject,CustomCardVisuals.Border);
-        Quiet(Button(stepper,"−",()=>Change(()=>doc.Cost=Math.Max(0,doc.Cost-1)),32));
+        var pair=CustomCardUi.CreateLayout("CostAndRarity",basic);pair.AddComponent<ToolboxFieldPairLayout>();
+        var cost=Bound(pair.transform,200,"Cost");
+        CustomCardUi.AddTmpText(cost,"能量费用",14,TextAnchor.MiddleLeft,CustomCardVisuals.Muted,24);
+        var stepper=CommandRow(cost,"CostStepper");CustomCardUi.SetFixedSize(stepper.gameObject,160,40);
+        stepper.GetComponent<HorizontalLayoutGroup>().spacing=0;
+        CustomCardUi.AddImage(stepper.gameObject,CustomCardVisuals.Well);CustomCardControls.Border(stepper.gameObject,CustomCardVisuals.Border);
+        Secondary(Button(stepper,"−",()=>Change(()=>doc.Cost=Math.Max(0,doc.Cost-1)),32));
         var costInput=NumberInput(stepper,doc.Cost,v=>Change(()=>doc.Cost=double.IsNaN(v)?-1:(int)v,false),70);
-        CustomCardFormStyle.Input(costInput);costInput.textComponent.alignment=TextAlignmentOptions.Center;costInput.targetGraphic.color=Color.clear;costInput.transform.Find("ControlBorder").gameObject.SetActive(false);
+        CustomCardFormStyle.Input(costInput,false);costInput.textComponent.alignment=TextAlignmentOptions.Center;costInput.targetGraphic.color=Color.clear;
+        var costSize=costInput.GetComponent<LayoutElement>();costSize.minWidth=0;costSize.flexibleWidth=1;
+        costInput.transform.Find("ControlBorder").gameObject.SetActive(false);
         CustomCardInputFeedback.Attach(costInput).SetSurface(stepper.gameObject);
         CustomCardInputFeedback.BindNumber(costInput,CardNumber.Plain(doc.Cost),v=>Change(()=>doc.Cost=(int)v,false),true,0,99);
-        Quiet(Button(stepper,"＋",()=>Change(()=>doc.Cost++),32));
-        var rarity=FlexibleColumn(row,"Rarity");CustomCardUi.AddTmpText(rarity,"稀有度",12,TextAnchor.MiddleLeft,CustomCardVisuals.Muted,18);
-        Select(rarity,new[]{"普通","稀有","传奇"},doc.Rarity-1,i=>Change(()=>doc.Rarity=i+1),160).GetComponent<LayoutElement>().flexibleWidth=1;
-        CustomCardUi.AddTmpText(basic,"卡牌类型",12,TextAnchor.MiddleLeft,CustomCardVisuals.Muted,18);CustomCardControls.Segments(basic,new[]{"攻击牌","技能牌"},doc.Targeted?0:1,i=>Change(()=>doc.Targeted=i==0),140);
-        CustomCardControls.Rule(content);
-        var traits=Section(content,"特性与风味");
-        traits.gameObject.AddComponent<LayoutElement>().preferredWidth=780;
-        row=Row(traits,"Tags");CustomCardControls.Check(row,"焚毁",doc.Burnout,v=>Change(()=>doc.Burnout=v,false));CustomCardControls.Check(row,"保留",doc.Retain,v=>Change(()=>doc.Retain=v,false));
-        Field(traits,"风味文字 · 可选",doc.Note,v=>Change(()=>doc.Note=v,false),80);
+        Secondary(Button(stepper,"＋",()=>Change(()=>doc.Cost=Math.Min(99,doc.Cost+1)),32));
+        var rarity=Bound(pair.transform,240,"Rarity");
+        CustomCardUi.AddTmpText(rarity,"稀有度",14,TextAnchor.MiddleLeft,CustomCardVisuals.Muted,24);
+        Select(rarity,new[]{"普通","稀有","传奇"},doc.Rarity-1,i=>Change(()=>doc.Rarity=i+1,false),240);
+        var type=Bound(basic,320,"CardType");
+        CustomCardUi.AddTmpText(type,"卡牌类型",14,TextAnchor.MiddleLeft,CustomCardVisuals.Muted,24);
+        CustomCardControls.Segments(type,new[]{"攻击牌","技能牌"},doc.Targeted?0:1,i=>Change(()=>doc.Targeted=i==0),160,false);
+        CustomCardControls.Rule(sheet);
+        var traits=Section(sheet,"特性与风味");
+        var traitsTitle=traits.GetComponentInChildren<TMP_Text>();traitsTitle.fontSize=20;CustomCardUi.SetFixedHeight(traitsTitle.gameObject,32);
+        var tags=Row(Bound(traits,560,"Traits"),"Tags");
+        CustomCardControls.Check(tags,"焚毁",doc.Burnout,v=>Change(()=>doc.Burnout=v,false));
+        CustomCardControls.Check(tags,"保留",doc.Retain,v=>Change(()=>doc.Retain=v,false));
+        Field(traits,"风味文字 · 可选",doc.Note,v=>Change(()=>doc.Note=v,false),96,560);
     }
     private void Rules()
     {
@@ -292,15 +312,21 @@ internal sealed class CustomCardWorkshopController : MonoBehaviour
     }
     private void Artwork()
     {
-        CustomCardControls.Segments(content,new[]{"自绘卡面","游戏卡面"},doc.Artwork.UsePixels?0:1,i=>Change(()=>doc.Artwork.UsePixels=i==0),140);
+        var source=Bound(content,320,"ArtworkSource");
+        CustomCardControls.Segments(source,new[]{"自绘卡面","游戏卡面"},doc.Artwork.UsePixels?0:1,i=>Change(()=>doc.Artwork.UsePixels=i==0),160,false);
         if(!doc.Artwork.UsePixels)
         {
-            var source=Section(content,"选择游戏卡面");
-            Select(source,new[]{"元素升华","双刃剑盾","禁果"},Array.IndexOf(new[]{"Icon/Card/元素升华","Icon/Card/双刃剑盾","Icon/Card/禁果"},doc.Artwork.TemplateIcon),i=>Change(()=>doc.Artwork.TemplateIcon=new[]{"Icon/Card/元素升华","Icon/Card/双刃剑盾","Icon/Card/禁果"}[i]),270);
+            var browser=CustomCardUi.CreateLayout("GameArtworkBrowser",content);
+            browser.AddComponent<CustomCardFillAvailable>().Configure(content.GetComponentInParent<ScrollRect>().viewport,68,240);
+            browser.AddComponent<CustomCardArtworkBrowser>().Build(doc,key=>
+            {
+                Change(()=>doc.Artwork.TemplateIcon=key,false);
+                return doc.Artwork.TemplateIcon==key;
+            },(RectTransform)workspace,48);
             return;
         }
         var host=Column(content,"EmbeddedPixelEditor");
-        host.gameObject.AddComponent<CustomCardFillAvailable>().Configure(content.GetComponentInParent<ScrollRect>().viewport,96,320);
+        host.gameObject.AddComponent<CustomCardFillAvailable>().Configure(content.GetComponentInParent<ScrollRect>().viewport,68,240);
         host.gameObject.AddComponent<CardPixelEditorController>().Build(host,doc.Artwork,Record,()=>{dirty=true;RefreshState();});
     }
     private void Preview()
@@ -316,7 +342,7 @@ internal sealed class CustomCardWorkshopController : MonoBehaviour
     }
     private void Scripts()
     {
-        Quiet(Button(content,"返回编辑",()=>Navigate(editorTab),94));
+        Secondary(Button(content,"返回编辑",()=>Navigate(editorTab),94));
         var compilation=CustomCardCompiler.Compile(doc);
         if(!compilation.Success){foreach(var issue in compilation.Issues)Hint(content,issue.Message,CustomCardUi.ErrorText);return;}
         var row=Row(content,"ScriptActions");Button(row,"检查游戏 Lua 语法",()=>Do(()=>{CustomCardNative.CheckLua(compilation);Report("所有生成脚本的 Lua 语法检查通过；未执行战斗效果。");}),230);
@@ -334,11 +360,16 @@ internal sealed class CustomCardWorkshopController : MonoBehaviour
     private void OnRectTransformDimensionsChange()=>UpdateSidebarVisibility();
     private void UpdateSidebarVisibility()
     {
-        if(sideRoot==null||root==null)return;float width=(root as RectTransform)?.rect.width??0;
-        bool visible=(tab==1||tab==2)&&width>=680&&!previewCollapsed;
-        var layout=sideRoot.GetComponent<LayoutElement>();layout.preferredWidth=width>=1200?300:width>=920?248:216;
+        if(sideRoot==null||root==null)return;
+        float width=Mathf.Max(0,((root as RectTransform)?.rect.width??0)-48);
+        bool visible=tab==1&&width>=960;
+        var layout=workspace.GetComponent<ToolboxWorkspaceLayout>();
+        layout.Maximum=tab==1?1144:tab==2||tab==6?1440:float.MaxValue;
+        layout.PreviewWidth=width>=1200?320:280;
+        layout.padding=tab==0?new RectOffset():new(24,24,20,20);
         if(sideRoot.activeSelf!=visible)sideRoot.SetActive(visible);
-        if(previewButton!=null)previewButton.gameObject.SetActive(!visible);
+        if(previewButton!=null)previewButton.gameObject.SetActive(tab==1||tab==2);
+        LayoutRebuilder.MarkLayoutForRebuild((RectTransform)workspace);
     }
     internal static Transform Row(Transform parent,string name)
     {
@@ -358,7 +389,8 @@ internal sealed class CustomCardWorkshopController : MonoBehaviour
         label.rectTransform.anchorMin=Vector2.zero;label.rectTransform.anchorMax=Vector2.one;label.rectTransform.offsetMin=new(6,2);label.rectTransform.offsetMax=new(-6,-2);
         CustomCardVisuals.Button(button);return button;
     }
-    internal static Button Quiet(Button button){CustomCardControls.Style(button,CardControlKind.Quiet);return button;}
+    internal static Button Secondary(Button button){CustomCardControls.Style(button,CardControlKind.Secondary);return button;}
+    internal static Button Destructive(Button button){CustomCardControls.Style(button,CardControlKind.Destructive);return button;}
     internal static GameObject Overlay(string name,Transform parent,string title,Action? close=null,float maxWidth=1180,Func<bool>? canClose=null,float preferredHeight=0,bool fullWindow=false)
     {
         var window=CustomCardUi.CreateOverlay(name,parent,title,close,maxWidth:maxWidth,canClose:canClose,fullWindow:fullWindow,preferredHeight:preferredHeight);window.transform.parent.gameObject.AddComponent<CustomCardFocusOwner>();CustomCardWindowStyle.Skin(window);return window;
@@ -370,10 +402,17 @@ internal sealed class CustomCardWorkshopController : MonoBehaviour
         if(subtitle.Length>0)CustomCardUi.AddTmpText(panel,subtitle,12,TextAnchor.MiddleLeft,CustomCardVisuals.Muted,22);
         return panel;
     }
-    private static void Field(Transform parent,string title,string value,Action<string> change,float height=40)
+    private static Transform Bound(Transform parent,float maximum,string name)
     {
-        CustomCardUi.AddTmpText(parent,title,12,TextAnchor.MiddleLeft,CustomCardVisuals.Muted,18);
-        var input=CustomCardUi.AddTmpInput(parent,value,height>40?"为这张卡留下一句话…":title,_=>{},300,height);CustomCardFormStyle.Input(input);if(height>40){input.lineType=TMP_InputField.LineType.MultiLineNewline;input.textComponent.textWrappingMode=TextWrappingModes.Normal;input.textComponent.alignment=TextAlignmentOptions.TopLeft;}
+        var root=CustomCardUi.CreateLayout(name,parent);root.AddComponent<ToolboxFieldSlot>().Maximum=maximum;return root.transform;
+    }
+    private static void Field(Transform parent,string title,string value,Action<string> change,float height=40,float maximum=480)
+    {
+        var slot=Bound(parent,maximum,"Field."+title);
+        CustomCardUi.AddTmpText(slot,title,14,TextAnchor.MiddleLeft,CustomCardVisuals.Muted,24);
+        var input=CustomCardUi.AddTmpInput(slot,value,height>40?"为这张卡留下一句话…":title,_=>{},maximum,height);
+        CustomCardFormStyle.Input(input,false);
+        if(height>40){input.lineType=TMP_InputField.LineType.MultiLineNewline;input.textComponent.textWrappingMode=TextWrappingModes.Normal;input.textComponent.alignment=TextAlignmentOptions.TopLeft;}
         input.characterLimit=height>40?300:40;
         CustomCardInputFeedback.Bind(input,change,height>40?null:v=>string.IsNullOrWhiteSpace(v)?"请填写卡牌名称。":null);
     }
@@ -390,7 +429,7 @@ internal sealed class CustomCardWorkshopController : MonoBehaviour
     {var result=Column(parent,name);var e=result.gameObject.AddComponent<LayoutElement>();e.minWidth=0;e.preferredWidth=0;e.flexibleWidth=1;return result;}
     private static void Confirm(Transform parent,string name,string title,string explanation,string confirm,Action action)
     {
-        var window=Overlay(name,parent,title,maxWidth:560,preferredHeight:250);Hint(window.transform,explanation);var row=Row(window.transform,"ConfirmationActions");Button(row,"取消",()=>CustomCardUiLifetime.Destroy(window.transform.parent.gameObject),80);Button(row,confirm,()=>{action();CustomCardUiLifetime.Destroy(window.transform.parent.gameObject);},160);
+        var window=Overlay(name,parent,title,maxWidth:560,preferredHeight:250);Hint(window.transform,explanation);var row=Row(window.transform,"ConfirmationActions");Button(row,"取消",()=>CustomCardUiLifetime.Destroy(window.transform.parent.gameObject),80);Destructive(Button(row,confirm,()=>{action();CustomCardUiLifetime.Destroy(window.transform.parent.gameObject);},160));
     }
     internal static void Hint(Transform parent,string text,Color? color=null)
     {
