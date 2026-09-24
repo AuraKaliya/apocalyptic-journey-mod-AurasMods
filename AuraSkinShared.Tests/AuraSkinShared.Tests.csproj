@@ -8,6 +8,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="..\AuraSkinShared\Models\SkinCharacterGroup.cs" Link="Shared\SkinCharacterGroup.cs" />
+    <Compile Include="..\AuraSkinShared\Services\SkinCharacterRegistry.cs" Link="Shared\SkinCharacterRegistry.cs" />
+    <Compile Include="..\AuraSkinShared\Services\SkinAppearanceResources.cs" Link="Shared\SkinAppearanceResources.cs" />
+    <Compile Include="..\AuraSkinShared\Mechanics\SkinRuntime.cs" Link="Shared\SkinRuntime.cs" />
     <Compile Include="..\AuraSharedCore\AuraSharedIdentity.cs" Link="Core\AuraSharedIdentity.cs" />
     <Compile Include="..\AuraSkinShared\Models\SkinManifest.cs" Link="Shared\SkinManifest.cs" />
     <Compile Include="..\AuraSkinShared\Models\SkinPackageManifest.cs" Link="Shared\SkinPackageManifest.cs" />

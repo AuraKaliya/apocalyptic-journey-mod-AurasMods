@@ -40,7 +40,11 @@ foreach ($consumer in $consumers) {
 }
 $manifestPath = Join-Path $repoRoot "artifacts\shared-release\$Configuration\shared-package-manifest.json"
 $snapshotPath = Join-Path $repoRoot "artifacts/shared-release/$Configuration/build-input.json"
-$snapshot = New-AuraReleaseInputSnapshot $repoRoot $snapshotPath
+$candidateSnapshotPath=Join-Path $repoRoot 'candidate-input.json'
+$snapshot = New-AuraReleaseInputSnapshot $repoRoot $candidateSnapshotPath
+[IO.Directory]::CreateDirectory((Split-Path -Parent $snapshotPath))|Out-Null
+$snapshot.createdUtc='previous publication'
+$snapshot|ConvertTo-Json -Depth 8|Set-Content -LiteralPath $snapshotPath -Encoding UTF8
 [IO.File]::WriteAllText($manifestPath, '{"previous":true}')
 $trackedPaths = New-Object System.Collections.Generic.List[string]
 foreach ($consumer in $consumers) {
@@ -49,6 +53,7 @@ foreach ($consumer in $consumers) {
     }
 }
 $trackedPaths.Add($manifestPath)
+$trackedPaths.Add($snapshotPath)
 
 $beforeHashes = @{}
 foreach ($path in $trackedPaths) {
@@ -70,7 +75,7 @@ try {
         -NoProfile `
         -ExecutionPolicy Bypass `
         -File (Join-Path $repoRoot "tools\Publish-MainSharedConsumers.ps1") `
-        -Configuration $Configuration 2>&1)
+        -Configuration $Configuration -InputSnapshotPath $candidateSnapshotPath 2>&1)
     $childExitCode = $LASTEXITCODE
 }
 finally {
@@ -122,8 +127,8 @@ $receiptPath = Join-Path (Split-Path -Parent $manifestPath) 'validation.json'
     ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $receiptPath -Encoding UTF8
 $terrias = @($consumers | Where-Object id -eq 'Terrias')[0]
 $runtimeArtifacts = @(Get-SharedConsumerPackageArtifacts $repoRoot $terrias $Configuration | Where-Object Kind -eq runtime)
-if ($runtimeArtifacts.Count -ne 2 -or @($runtimeArtifacts.Target) -notcontains 'Terrias/Scripts/Aura.Director.DetourBackend.dll' -or @($runtimeArtifacts.Target) -notcontains 'Terrias/Scripts/0Harmony.dll') {
-    throw 'Terrias runtime package contract must include the detour backend and Harmony.'
+if ($runtimeArtifacts.Count -ne 3 -or @($runtimeArtifacts.Target) -notcontains 'Terrias/Scripts/Aura.Skin.Native.dll' -or @($runtimeArtifacts.Target) -notcontains 'Terrias/Scripts/Aura.Director.DetourBackend.dll' -or @($runtimeArtifacts.Target) -notcontains 'Terrias/Scripts/0Harmony.dll') {
+    throw 'Terrias runtime package contract must include the director backend, skin adapter and Harmony.'
 }
 foreach ($artifact in $runtimeArtifacts) {
     $originalBytes = [IO.File]::ReadAllBytes($artifact.Source)
@@ -152,8 +157,9 @@ foreach ($artifact in $runtimeArtifacts) {
     } finally { [IO.File]::WriteAllBytes($artifact.Source, $originalBytes) }
 }
 
-& $windowsPowerShell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repoRoot 'tools/Publish-MainSharedConsumers.ps1') -Configuration $Configuration -ValidationReceiptPath $receiptPath
+& $windowsPowerShell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repoRoot 'tools/Publish-MainSharedConsumers.ps1') -Configuration $Configuration -ValidationReceiptPath $receiptPath -InputSnapshotPath $candidateSnapshotPath
 if ($LASTEXITCODE -ne 0) { throw 'Validated publish fixture failed.' }
+if((Get-FileHash $snapshotPath).Hash -ne (Get-FileHash $candidateSnapshotPath).Hash){throw 'Published input evidence did not commit with the package.'}
 $published = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
 foreach ($consumer in $consumers) {
     $manifestConsumer = @($published.consumers | Where-Object id -eq $consumer.id)

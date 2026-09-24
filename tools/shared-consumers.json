@@ -11,7 +11,11 @@
       "runtimeDependencies": [
         {
           "projectPath": "AuraDirectorDetour-Dev/Aura.Director.DetourBackend.csproj",
-          "files": ["Aura.Director.DetourBackend.dll", "0Harmony.dll"]
+          "files": ["Aura.Director.DetourBackend.dll"]
+        },
+        {
+          "projectPath": "AuraSkinNative-Dev/Aura.Skin.Native.csproj",
+          "files": ["Aura.Skin.Native.dll", "0Harmony.dll"]
         }
       ]
     },
@@ -21,7 +25,13 @@
       "defaultBuild": true,
       "projectPath": "AuraToolsExp-Dev/AuraToolsExp.Dll.csproj",
       "assemblyName": "AuraToolsExp.Aura",
-      "packagePath": "AuraToolsExp/Scripts"
+      "packagePath": "AuraToolsExp/Scripts",
+      "runtimeDependencies": [
+        {
+          "projectPath": "AuraSkinNative-Dev/Aura.Skin.Native.csproj",
+          "files": ["Aura.Skin.Native.dll", "0Harmony.dll"]
+        }
+      ]
     },
     {
       "id": "SkinExp",

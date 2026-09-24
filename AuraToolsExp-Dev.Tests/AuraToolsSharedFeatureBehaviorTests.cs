@@ -26,12 +26,12 @@ internal static partial class AuraToolsTestSuite
                 DefaultSkin = false
             }),
             "missing remote skin resources retain the latest state for reconciliation");
-        Assert(!SkinRemoteSelectionPolicy.ShouldRetain(snapshot, new SkinSelectionResolveResult
+        Assert(SkinRemoteSelectionPolicy.ShouldRetain(snapshot, new SkinSelectionResolveResult
             {
                 Success = true,
                 DefaultSkin = true
             }),
-            "explicit default skin clears a previous remote override");
+            "explicit remote default is retained so it cannot inherit the local skin");
         snapshot.SkinId = "";
         Assert(!SkinRemoteSelectionPolicy.ShouldRetain(snapshot, new SkinSelectionResolveResult()),
             "invalid remote skin identity is not retained");

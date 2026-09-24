@@ -9,6 +9,7 @@ public static class SkinScopedSelectionStore
     private static readonly object Gate = new();
     private static readonly Dictionary<string, List<Entry>> Entries = new(StringComparer.OrdinalIgnoreCase);
     private static long sequence;
+    internal static event Action? Changed;
 
     public static IDisposable Push(
         string ownerId,
@@ -20,10 +21,10 @@ public static class SkinScopedSelectionStore
         var career = CareerConfigApi.NormalizeId(careerId);
         var instance = (instanceId ?? "").Trim();
         var skin = (qualifiedSkinId ?? "").Trim();
-        if (owner.Length == 0 || career.Length == 0 || skin.Length == 0
-            || SkinRegistry.ResolveReference(career, skin, effectiveOnly: false) == null)
+        if (owner.Length == 0 || career.Length == 0 || SkinCharacterRegistry.IsExcluded(career)
+            || (skin.Length > 0 && SkinRegistry.ResolveReference(career, skin, effectiveOnly: false) == null))
             return EmptyScope.Instance;
-        var entry = new Entry { OwnerId = owner, Token = ++sequence, QualifiedSkinId = skin };
+        var entry = new Entry { OwnerId = owner, Token = System.Threading.Interlocked.Increment(ref sequence), QualifiedSkinId = skin };
         var key = Key(career, instance);
         lock (Gate)
         {
@@ -34,20 +35,23 @@ public static class SkinScopedSelectionStore
             }
             values.Add(entry);
         }
+        Changed?.Invoke();
         return new Handle(key, entry.Token);
     }
 
-    public static string Get(string careerId, string instanceId = "")
+    public static string Get(string careerId, string instanceId = "") => TryGet(careerId, instanceId, out var value) ? value : "";
+
+    internal static bool TryGet(string careerId, string instanceId, out string value)
     {
         var career = CareerConfigApi.NormalizeId(careerId);
         var instance = (instanceId ?? "").Trim();
         lock (Gate)
         {
             if (instance.Length > 0 && Entries.TryGetValue(Key(career, instance), out var exact) && exact.Count > 0)
-                return exact[exact.Count - 1].QualifiedSkinId;
-            return Entries.TryGetValue(Key(career, ""), out var careerWide) && careerWide.Count > 0
-                ? careerWide[careerWide.Count - 1].QualifiedSkinId
-                : "";
+            { value = exact[exact.Count - 1].QualifiedSkinId; return true; }
+            if (Entries.TryGetValue(Key(career, ""), out var careerWide) && careerWide.Count > 0)
+            { value = careerWide[careerWide.Count - 1].QualifiedSkinId; return true; }
+            value = ""; return false;
         }
     }
 
@@ -64,6 +68,7 @@ public static class SkinScopedSelectionStore
             values.RemoveAll(value => value.Token == token);
             if (values.Count == 0) Entries.Remove(key);
         }
+        Changed?.Invoke();
     }
 
     private sealed class Entry

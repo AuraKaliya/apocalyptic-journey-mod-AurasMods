@@ -140,8 +140,11 @@ env/
 
 # Rebuildable shipped binary destinations. Existing tracked release binaries
 # remain tracked; these rules prevent accidental addition of new binaries.
-/Terrias/Scripts/
-/AuraToolsExp/Scripts/
+/Terrias/Scripts/*
+!/Terrias/Scripts/Aura.Skin.Native.dll
+/AuraToolsExp/Scripts/*
+!/AuraToolsExp/Scripts/Aura.Skin.Native.dll
+!/AuraToolsExp/Scripts/0Harmony.dll
 /TestMods/SanGuoShaExp/Scripts/
 /TestMods/*.dll
 /artifacts/shared-release/

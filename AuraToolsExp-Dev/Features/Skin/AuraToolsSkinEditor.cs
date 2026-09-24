@@ -149,8 +149,8 @@ public static class AuraToolsSkinEditor
         var root=Settings.AuraToolsUi.CreateLayout("SkinPreview",parent);
         Settings.AuraToolsUi.SetFixedSize(root,height,height);
         var image=Settings.AuraToolsUi.AddImage(root,Color.white);image.preserveAspect=true;image.raycastTarget=false;
-        var path=definition==null?"":!string.IsNullOrWhiteSpace(definition.PreviewPath)?definition.PreviewPath:definition.Assets.CareerImage;
-        try { if(!string.IsNullOrWhiteSpace(path))image.sprite=AuraToolsResourceCache.Load<Sprite>(AuraSkin.Shared.Infrastructure.SkinPaths.ToRawResourcePath(path),true); }
+        var path=definition==null?"":AuraSkin.Shared.Services.SkinAppearanceResources.PreviewPath(definition);
+        try { if(!string.IsNullOrWhiteSpace(path))image.sprite=AuraToolsResourceCache.Load<Sprite>(path,true); }
         catch(Exception ex){AuraToolsLog.Warn("[SkinPreview] "+ex.Message);}
         if(image.sprite==null){image.color=Settings.AuraToolsUi.Panel;Settings.AuraToolsUi.AddFillText(root.transform,"无预览",14,TextAnchor.MiddleCenter,Settings.AuraToolsUi.MutedText);}
     }
@@ -174,6 +174,11 @@ public static class AuraToolsSkinEditor
             Settings.AuraToolsUi.MutedText,
             Settings.AuraToolsUi.TextMinHeight,
             1f);
+        Settings.AuraToolsUi.AddButton(toolbar.transform, "恢复默认", () =>
+        {
+            AuraToolsSkinRuntime.Select(careerId, "");
+            RefreshSkinCards(); RefreshCareers();
+        }, 104f);
         skinContent = Settings.AuraToolsUi.CreateScroll(window.transform, "SkinCandidates");
         Settings.ToolboxDetailUi.Constrain(skinContent, 1120);
         RefreshSkinCards();
@@ -203,7 +208,7 @@ public static class AuraToolsSkinEditor
     {
         var enabled = AuraToolsConfigService.Skin.IsCandidateEnabled(candidate.QualifiedSkinId);
         var selected = string.Equals(
-            AuraToolsSkinRuntime.SelectedQualifiedSkinId(candidate.TargetCareerId),
+            AuraToolsSkinRuntime.SelectedQualifiedSkinId(activeCareerId),
             candidate.QualifiedSkinId,
             StringComparison.OrdinalIgnoreCase);
         var card = Settings.AuraToolsUi.CreateLayout(
@@ -217,7 +222,7 @@ public static class AuraToolsSkinEditor
             card,
             enabled ? Settings.AuraToolsUi.ActiveRow : Settings.AuraToolsUi.Row);
         var layout = card.AddComponent<AuraTools.DetailUi.ToolboxDataRowLayout>();
-        layout.Columns = new float[]{80,32,-1,112};
+        layout.Columns = new float[]{80,32,-1,96,112};
         layout.padding = new RectOffset(12,12,8,8);
 
         AddSkinPreview(card.transform,candidate,72);
@@ -233,23 +238,23 @@ public static class AuraToolsSkinEditor
         Settings.AuraToolsUi.AddText(
             card.transform,
             candidate.Name
-            + " · " + Settings.AuraToolsPlayerDisplay.OwnerName(candidate.OwnerModId)
+            + " · " + (candidate.NativeAppearance ? (candidate.OwnerModId == "BaseGame" ? "游戏原生" : candidate.Author + "原始外观") : Settings.AuraToolsPlayerDisplay.OwnerName(candidate.OwnerModId))
             + (selected ? " · 当前已选" : ""),
             Settings.AuraToolsUi.BodyFontSize,
             TextAnchor.MiddleLeft,
             enabled ? Settings.AuraToolsUi.Text : Settings.AuraToolsUi.MutedText,
             72f,
             1f);
-        Settings.AuraToolsUi.AddButton(card.transform, "打开目录", () =>
+        Settings.AuraToolsUi.AddButton(card.transform, selected ? "已使用" : "使用", () =>
         {
-            var directory = string.IsNullOrWhiteSpace(candidate.ManifestPath)
-                ? ""
-                : Path.GetDirectoryName(candidate.ManifestPath);
-            if (!string.IsNullOrWhiteSpace(directory))
-            {
-                FileResourceUtil.OpenDirectory(directory);
-            }
-        }, 92f);
+            AuraToolsSkinRuntime.Select(activeCareerId, candidate.QualifiedSkinId);
+            RefreshSkinCards(); RefreshCareers();
+        }, 88f).interactable = enabled;
+        Settings.AuraToolsUi.AddButton(card.transform, candidate.NativeAppearance ? "原生资源" : "打开目录", () =>
+        {
+            var directory = string.IsNullOrWhiteSpace(candidate.ManifestPath) ? "" : Path.GetDirectoryName(candidate.ManifestPath);
+            if (!string.IsNullOrWhiteSpace(directory)) FileResourceUtil.OpenDirectory(directory);
+        }, 96f).interactable = !candidate.NativeAppearance;
     }
 
     private static GameObject CreateHorizontal(string name, Transform parent, float height)

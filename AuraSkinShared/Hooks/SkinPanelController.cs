@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using AuraSkin.Shared.Mechanics;
 using AuraSkin.Shared.Models;
+using AuraUi.Shared;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -50,7 +51,8 @@ public sealed class SkinPanelController : MonoBehaviour
         }
 
         career = ResolveCurrentCareer();
-        var active = career != null;
+        var active = career != null && SkinRuntime.FeatureEnabled && SkinRuntime.EntryPanelEnabled
+            && !AuraSkin.Shared.Services.SkinCharacterRegistry.IsExcluded(SkinRuntime.CareerId(career));
         if (triggerButton != null)
         {
             triggerButton.gameObject.SetActive(active);
@@ -91,8 +93,9 @@ public sealed class SkinPanelController : MonoBehaviour
         {
             authorText.text = selected == null
                 ? "官方 / 角色 MOD 原始资源"
-                : (string.IsNullOrWhiteSpace(selected.Author) ? "作者：未注明" : "作者：" + selected.Author)
-                  + " / " + selected.OwnerModId;
+                : selected.NativeAppearance
+                    ? (selected.OwnerModId == "BaseGame" ? "游戏原生外观" : "角色 MOD 原始外观")
+                    : (string.IsNullOrWhiteSpace(selected.Author) ? "作者：未注明" : "作者：" + selected.Author);
         }
 
         if (countText != null)
@@ -102,7 +105,7 @@ public sealed class SkinPanelController : MonoBehaviour
 
         if (hintText != null)
         {
-            hintText.text = skins.Count == 0 ? "未发现该角色的额外皮肤包" : "切换会立即生效，并保存在本机";
+            hintText.text = skins.Count == 0 ? "未发现该角色的额外皮肤包" : "仅保存当前形态的选择 · 同角色共享候选";
         }
 
         if (previewImage != null)
@@ -134,39 +137,94 @@ public sealed class SkinPanelController : MonoBehaviour
     {
         triggerButton = AddButton(transform, "SkinTrigger", new Vector2(62f, 146f), new Vector2(-42f, 0f),
             new Vector2(1f, 0.5f), ToggleDrawer, out triggerText, "皮肤\n1/1", 19);
-
-        drawer = AddImageObject(transform, "SkinDrawer", new Vector2(380f, 390f), new Vector2(-265f, 0f),
+        drawer = AddImageObject(transform, "SkinDrawer", new Vector2(440f, 560f), Vector2.zero,
             new Vector2(1f, 0.5f), PanelColor);
         AddOutline(drawer, BorderColor, 2f);
+        var layout = drawer.AddComponent<VerticalLayoutGroup>();
+        layout.padding = new RectOffset(16, 16, 16, 16);
+        layout.spacing = 8f;
+        layout.childControlWidth = layout.childControlHeight = true;
+        layout.childForceExpandWidth = true;
+        layout.childForceExpandHeight = false;
 
-        AddText(drawer.transform, "Title", "角色皮肤", 26, TextAnchor.MiddleLeft,
-            new Vector2(270f, 42f), new Vector2(-38f, 166f), TextColor);
-        AddButton(drawer.transform, "Close", new Vector2(42f, 42f), new Vector2(164f, 166f),
-            new Vector2(0.5f, 0.5f), () => drawer.SetActive(false), out _, "×", 27);
+        var header = Row(drawer.transform, "Header", 36f);
+        var title = AddText(header, "Title", "角色皮肤", 24, TextAnchor.MiddleLeft, Vector2.zero, Vector2.zero, TextColor);
+        title.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+        var close = AddButton(header, "Close", new Vector2(36f, 36f), Vector2.zero,
+            new Vector2(.5f,.5f), () => drawer.SetActive(false), out _, "×", 24);
+        Fixed(close.gameObject, 36f, 36f);
 
-        var preview = AddImageObject(drawer.transform, "Preview", new Vector2(184f, 232f), new Vector2(-83f, 18f),
-            new Vector2(0.5f, 0.5f), new Color(0.02f, 0.025f, 0.07f, 0.95f));
-        AddOutline(preview, new Color(0.35f, 0.42f, 0.65f, 0.9f), 1f);
-        previewImage = preview.GetComponent<Image>();
+        nameText = AddText(drawer.transform, "SkinName", "默认皮肤", 22, TextAnchor.MiddleCenter,
+            Vector2.zero, Vector2.zero, TextColor);
+        nameText.enableAutoSizing = true; nameText.fontSizeMin = 18; nameText.fontSizeMax = 22;
+        Fixed(nameText.gameObject, 52f);
+        authorText = AddText(drawer.transform, "Author", "", 14, TextAnchor.MiddleCenter,
+            Vector2.zero, Vector2.zero, new Color(.78f,.82f,.92f,1f));
+        Fixed(authorText.gameObject, 28f);
+
+        var frame = AddImageObject(drawer.transform, "PreviewFrame", Vector2.zero, Vector2.zero,
+            new Vector2(.5f,.5f), new Color(.02f,.025f,.07f,.95f));
+        var previewLayout = frame.AddComponent<LayoutElement>();
+        previewLayout.minHeight = 0; previewLayout.preferredHeight = 184; previewLayout.flexibleHeight = 1;
+        frame.GetComponent<Image>().raycastTarget = false;
+        var preview = AuraUiComponents.CreateRect("Preview", frame.transform, Vector2.zero, Vector2.one, new Vector2(.5f,.5f), Vector2.zero);
+        var previewRect = (RectTransform)preview.transform;
+        previewRect.offsetMin = new Vector2(8,8); previewRect.offsetMax = new Vector2(-8,-8);
+        previewImage = preview.AddComponent<Image>();
+        previewImage.color = Color.white;
         previewImage.preserveAspect = true;
+        previewImage.raycastTarget = false;
 
-        nameText = AddText(drawer.transform, "SkinName", "默认皮肤", 23, TextAnchor.MiddleCenter,
-            new Vector2(165f, 50f), new Vector2(93f, 92f), TextColor);
-        authorText = AddText(drawer.transform, "Author", "", 15, TextAnchor.UpperCenter,
-            new Vector2(165f, 56f), new Vector2(93f, 48f), new Color(0.78f, 0.82f, 0.92f, 1f));
-
-        previousButton = AddButton(drawer.transform, "Previous", new Vector2(52f, 52f), new Vector2(28f, -32f),
-            new Vector2(0.5f, 0.5f), () => Move(-1), out _, "‹", 34);
-        nextButton = AddButton(drawer.transform, "Next", new Vector2(52f, 52f), new Vector2(158f, -32f),
-            new Vector2(0.5f, 0.5f), () => Move(1), out _, "›", 34);
-        countText = AddText(drawer.transform, "Count", "1 / 1", 18, TextAnchor.MiddleCenter,
-            new Vector2(80f, 45f), new Vector2(93f, -32f), TextColor);
-
-        AddButton(drawer.transform, "Default", new Vector2(165f, 48f), new Vector2(93f, -98f),
-            new Vector2(0.5f, 0.5f), SelectDefault, out _, "恢复默认", 18);
+        var navigation = Row(drawer.transform, "Navigation", 42f);
+        previousButton = AddButton(navigation, "Previous", new Vector2(42f,42f), Vector2.zero,
+            new Vector2(.5f,.5f), () => Move(-1), out _, "‹", 28);
+        Fixed(previousButton.gameObject, 42f, 42f);
+        countText = AddText(navigation, "Count", "1 / 1", 18, TextAnchor.MiddleCenter, Vector2.zero, Vector2.zero, TextColor);
+        countText.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1;
+        nextButton = AddButton(navigation, "Next", new Vector2(42f,42f), Vector2.zero,
+            new Vector2(.5f,.5f), () => Move(1), out _, "›", 28);
+        Fixed(nextButton.gameObject, 42f, 42f);
+        var reset = AddButton(drawer.transform, "Default", new Vector2(408,38), Vector2.zero,
+            new Vector2(.5f,.5f), SelectDefault, out _, "恢复默认", 17);
+        Fixed(reset.gameObject, 38f);
         hintText = AddText(drawer.transform, "Hint", "", 14, TextAnchor.MiddleCenter,
-            new Vector2(340f, 42f), new Vector2(0f, -164f), new Color(0.70f, 0.76f, 0.88f, 1f));
+            Vector2.zero, Vector2.zero, new Color(.70f,.76f,.88f,1));
+        Fixed(hintText.gameObject, 32f);
+        FitDrawer();
         drawer.SetActive(false);
+    }
+
+    private static Transform Row(Transform parent, string name, float height)
+    {
+        var row = AuraUiComponents.CreateLayout(name, parent);
+        Fixed(row, height);
+        var layout = row.AddComponent<HorizontalLayoutGroup>();
+        layout.spacing = 12;
+        layout.childControlWidth = layout.childControlHeight = true;
+        layout.childForceExpandWidth = layout.childForceExpandHeight = false;
+        return row.transform;
+    }
+
+    private static void Fixed(GameObject node, float height, float width = -1)
+    {
+        var element = node.GetComponent<LayoutElement>() ?? node.AddComponent<LayoutElement>();
+        element.minHeight = element.preferredHeight = height;
+        element.flexibleHeight = 0;
+        if (width >= 0) { element.minWidth = element.preferredWidth = width; element.flexibleWidth = 0; }
+    }
+
+    private void OnRectTransformDimensionsChange() => FitDrawer();
+
+    private void FitDrawer()
+    {
+        if (drawer == null) return;
+        var parent = ((RectTransform)transform).rect;
+        var width = Mathf.Min(440, parent.width > 24 ? parent.width - 24 : 440);
+        var height = Mathf.Min(560, parent.height > 24 ? parent.height - 24 : 560);
+        var rect = (RectTransform)drawer.transform;
+        rect.pivot = new Vector2(1,.5f);
+        rect.sizeDelta = new Vector2(width,height);
+        rect.anchoredPosition = new Vector2(-Mathf.Clamp(88,12,Mathf.Max(12,parent.width-width-12)),0);
     }
 
     private IEnumerator RefreshAfterFrame()
@@ -281,6 +339,9 @@ public sealed class SkinPanelController : MonoBehaviour
         button.onClick.AddListener(() => action());
         label = AddText(gameObject.transform, "Text", text, fontSize, TextAnchor.MiddleCenter,
             size - new Vector2(8f, 8f), Vector2.zero, TextColor);
+        var textRect = (RectTransform)label.transform;
+        textRect.anchorMin = Vector2.zero; textRect.anchorMax = Vector2.one;
+        textRect.offsetMin = new Vector2(4,2); textRect.offsetMax = new Vector2(-4,-2);
         return button;
     }
 
@@ -290,17 +351,11 @@ public sealed class SkinPanelController : MonoBehaviour
         var gameObject = new GameObject(name, typeof(RectTransform));
         gameObject.transform.SetParent(parent, false);
         SetRect((RectTransform)gameObject.transform, size, position, new Vector2(0.5f, 0.5f));
-        var text = gameObject.AddComponent<TextMeshProUGUI>();
-        if (font != null)
-        {
-            text.font = font;
-        }
-
-        text.text = value;
-        text.fontSize = fontSize;
-        text.color = color;
-        text.alignment = ToTmpAlignment(anchor);
-        text.raycastTarget = false;
+        var text = AuraUiComponents.ConfigureTmpText(gameObject, value, fontSize, 14, anchor, color);
+        if (font != null && font.material != null) text.font = font;
+        text.overflowMode = TextOverflowModes.Ellipsis;
+        text.richText = false;
+        SetRect((RectTransform)gameObject.transform, size, position, new Vector2(.5f,.5f));
         return text;
     }
 
@@ -331,13 +386,4 @@ public sealed class SkinPanelController : MonoBehaviour
         rect.anchoredPosition = position;
     }
 
-    private static TextAlignmentOptions ToTmpAlignment(TextAnchor anchor)
-    {
-        return anchor switch
-        {
-            TextAnchor.MiddleLeft => TextAlignmentOptions.MidlineLeft,
-            TextAnchor.UpperCenter => TextAlignmentOptions.Top,
-            _ => TextAlignmentOptions.Center
-        };
-    }
 }

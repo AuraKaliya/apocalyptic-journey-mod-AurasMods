@@ -28,6 +28,7 @@ public static class Entry
         var arg=Environment.GetCommandLineArgs().FirstOrDefault(s=>s.StartsWith("-aura-workshop-probe=",StringComparison.Ordinal));
         if(arg==null)return;
         var probe=new GameObject("AuraWorkshopUiAcceptance").AddComponent<Probe>();probe.Output=Path.GetFullPath(arg.Substring("-aura-workshop-probe=".Length));
+        Aura.Testing.ProbeEnvironment.Initialize(probe.Output);
         UnityEngine.Object.DontDestroyOnLoad(probe.gameObject);
     }
 }

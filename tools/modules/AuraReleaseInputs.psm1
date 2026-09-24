@@ -30,6 +30,10 @@ function Get-AuraReleaseFiles {
             $relative = $file.FullName.Substring($root.Length + 1).Replace('\','/')
             if ($relative -match '/(?:bin|obj|Library|Temp|Logs|node_modules|\.git|UnderTest)/' -or $relative -match '/VisualAssets/UnityProject/') { continue }
             if ($relative -match '\.publish-[a-f0-9]+\.(tmp|bak)$' -or $generatedFiles.Contains($relative)) { continue }
+            # Unity rewrites these ignored fixture outputs during tests, including on a clean checkout.
+            # Keep fixture source, package manifest and ProjectVersion in the fingerprint.
+            if ($relative -match '^AuraToolsExp.ReplayUnity.Tests/(?:Assets/Tests/NativeHudFixtures/|ProjectSettings/(?!ProjectVersion\.txt$)|Packages/packages-lock\.json$)' -or
+                ($relative.StartsWith('AuraToolsExp.ReplayUnity.Tests/') -and $file.Extension -eq '.meta')) { continue }
             $package = $relative -match '^(Terrias|AuraToolsExp)/'
             if (-not $package -and $file.Extension -notin @('.cs','.csproj','.props','.targets','.ps1','.psm1','.json','.dll','.txt','.py','.yaml','.yml','.asmdef','.unity','.prefab','.asset','.meta','.csv')) { continue }
             if (($file.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw "Release input is a reparse point: $relative" }

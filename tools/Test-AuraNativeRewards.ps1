@@ -1,5 +1,6 @@
 param(
     [string]$Configuration = "Release",
+    [switch]$SkipProductBuild,
     [ValidateRange(0, 10000)]
     [int]$IntegritySweepCampaigns = 64
 )
@@ -11,7 +12,9 @@ $project = Join-Path $root "AuraToolsExp.NativeReward.Tests\AuraToolsExp.NativeR
 $campaign = Join-Path $root "AuraToolsExp\Config\combat-simulation\witch-world-simulation-v2.campaign.json"
 $ruleset = Join-Path $root "AuraToolsExp\Config\combat-simulation\witch-base-evaluation-v2.ruleset.json"
 
-& dotnet build $project -c $Configuration
+$buildArguments=@()
+if($SkipProductBuild){$buildArguments+='/p:BuildProjectReferences=false'}
+& dotnet build $project -c $Configuration @buildArguments
 if ($LASTEXITCODE -ne 0) {
     throw "Native reward test build failed with exit code $LASTEXITCODE."
 }

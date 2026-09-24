@@ -1,0 +1,165 @@
+{
+  "schemaVersion": 1,
+  "runtimeVersion": "v1.1.25437821",
+  "witchSha256": "7C8DE7B153C94B494450B3E46C5C98862A9CAE71525D6CE9C72DED45AAC2F98C",
+  "sourceTables": {
+    "Data": "E10A559EAE7E968FB4EE61278605C9AD70810AFD782828B548885967C0B7B454",
+    "Text": "7F1445F794CC166B4A8395853C7874D1071C384FAB85E7B54C9C58B88C980757"
+  },
+  "sourceBundles": [
+    {
+      "path": "StreamingAssets\\aa\\StandaloneWindows64\\dataconfig_assets_dataconfigs\\data\\career_2b09ad38ac9e5285d24b7c175250afd3.bundle",
+      "sha256": "C54A998CB3EC7B543C6661FEA5C44631800EBAF5317685EEA365D8BD78FCEB60"
+    },
+    {
+      "path": "StreamingAssets\\aa\\StandaloneWindows64\\dataconfig_assets_dataconfigs\\text\\career_3306b3d8276c0e6e0ea723be8705d226.bundle",
+      "sha256": "0C42AE7B9F73CEF6F9A1ADDB0630C2E5E836A18CDD81DBBAD13769117A0117CC"
+    }
+  ],
+  "roles": [
+    {
+      "id": "career_1",
+      "sourceId": "1",
+      "character": "Images/Character/阿米莉娅",
+      "animation": "AnimationLib/原初魔女",
+      "name": "阿米莉娅",
+      "title": "原初魔女"
+    },
+    {
+      "id": "career_2",
+      "sourceId": "2",
+      "character": "Images/Character/奈奈",
+      "animation": "AnimationLib/见习魔女",
+      "name": "奈奈",
+      "title": "见习魔女"
+    },
+    {
+      "id": "career_3",
+      "sourceId": "*3",
+      "character": "Images/Character/新阿黛拉",
+      "animation": "AnimationLib/支配魔女",
+      "name": "阿黛拉",
+      "title": "支配魔女"
+    },
+    {
+      "id": "career_4",
+      "sourceId": "*4",
+      "character": "Images/Character/奈奈",
+      "animation": "AnimationLib/灾厄化身",
+      "name": "灾厄化身",
+      "title": "灾厄化身"
+    },
+    {
+      "id": "career_5",
+      "sourceId": "*5",
+      "character": "Images/Character/卡洛琳",
+      "animation": "AnimationLib/卡洛琳",
+      "name": "卡洛琳",
+      "title": "猎杀魔女"
+    },
+    {
+      "id": "career_6",
+      "sourceId": "*6",
+      "character": "Images/Character/厄米娅",
+      "animation": "AnimationLib/混沌魔女",
+      "name": "厄米娅",
+      "title": "混沌魔女"
+    },
+    {
+      "id": "career_7",
+      "sourceId": "*7",
+      "character": "Images/Character/可可",
+      "animation": "AnimationLib/可可",
+      "name": "可可",
+      "title": "见习天使"
+    },
+    {
+      "id": "career_8",
+      "sourceId": "*8",
+      "character": "Images/Character/薇薇安",
+      "animation": "AnimationLib/薇薇安",
+      "name": "薇薇安",
+      "title": "拟态魔女"
+    },
+    {
+      "id": "career_9",
+      "sourceId": "*9",
+      "character": "Images/Character/失心躯壳",
+      "animation": "AnimationLib/失心躯壳",
+      "name": "失心躯壳",
+      "title": "失心躯壳"
+    },
+    {
+      "id": "career_10",
+      "sourceId": "*10",
+      "character": "Images/Character/异色可可",
+      "animation": "AnimationLib/权天使可可",
+      "name": "权天使 可可",
+      "title": "权天使"
+    },
+    {
+      "id": "career_11",
+      "sourceId": "*11",
+      "character": "Images/Character/异色卡洛琳",
+      "animation": "AnimationLib/异色卡洛琳",
+      "name": "启明天使 卡洛琳",
+      "title": "启明天使"
+    },
+    {
+      "id": "career_12",
+      "sourceId": "*12",
+      "character": "Images/Character/异色厄米娅",
+      "animation": "AnimationLib/异色厄米娅",
+      "name": "混沌天使  厄米娅",
+      "title": "混沌天使"
+    },
+    {
+      "id": "career_13",
+      "sourceId": "*13",
+      "character": "Images/Character/异色厄米娅",
+      "animation": "AnimationLib/异色厄米娅变身",
+      "name": "混沌天使  厄米娅",
+      "title": "混沌天使"
+    },
+    {
+      "id": "career_14",
+      "sourceId": "*14",
+      "character": "Images/Character/赛琳妮",
+      "animation": "AnimationLib/赛琳妮",
+      "name": "赛琳妮",
+      "title": "阻绝天使"
+    },
+    {
+      "id": "career_15",
+      "sourceId": "*15",
+      "character": "Images/Character/露",
+      "animation": "AnimationLib/露",
+      "name": "境界旅人 露",
+      "title": "境界旅人"
+    },
+    {
+      "id": "career_16",
+      "sourceId": "*16",
+      "character": "Images/Character/墨丝汀",
+      "animation": "AnimationLib/墨丝汀",
+      "name": "墨丝汀",
+      "title": "降临天使"
+    },
+    {
+      "id": "career_17",
+      "sourceId": "*17",
+      "character": "Images/Character/偶像阿米莉娅",
+      "animation": "AnimationLib/偶像阿米莉娅",
+      "name": "闪耀偶像 阿米莉娅",
+      "title": "闪耀偶像"
+    },
+    {
+      "id": "career_18",
+      "sourceId": "*18",
+      "character": "Images/Character/极限突破",
+      "animation": "AnimationLib/极限突破",
+      "name": "极限突破 厄米娅",
+      "title": ""
+    }
+  ]
+}

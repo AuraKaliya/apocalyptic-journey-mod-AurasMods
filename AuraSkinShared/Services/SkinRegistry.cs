@@ -19,7 +19,16 @@ public static class SkinRegistry
     private static readonly Dictionary<string, bool> CandidateOverrides = new(StringComparer.OrdinalIgnoreCase);
     private static readonly HashSet<string> AmbiguityWarnings = new(StringComparer.OrdinalIgnoreCase);
 
-    public static IEnumerable<string> CareerIds => ByCareer.Keys;
+    public static IEnumerable<string> CareerIds => ByCareer.Keys.SelectMany(SkinCharacterRegistry.Members)
+        .Distinct(StringComparer.OrdinalIgnoreCase);
+
+    internal static void RegisterNative(SkinDefinition skin)
+    {
+        ByQualifiedId[skin.QualifiedSkinId] = skin;
+        if (!ByCareer.TryGetValue(skin.TargetCareerId, out var list)) ByCareer[skin.TargetCareerId] = list = new List<SkinDefinition>();
+        list.RemoveAll(value => value.QualifiedSkinId == skin.QualifiedSkinId);
+        list.Add(skin);
+    }
 
     public static void Reload()
     {
@@ -67,17 +76,17 @@ public static class SkinRegistry
     public static IReadOnlyList<SkinDefinition> GetForCareer(string careerId)
     {
         var normalizedCareerId = CareerConfigApi.NormalizeId(careerId);
-        return !string.IsNullOrWhiteSpace(normalizedCareerId) && ByCareer.TryGetValue(normalizedCareerId, out var list)
-            ? list.Where(IsEffectivelyEnabled).ToArray()
-            : Array.Empty<SkinDefinition>();
+        return GetAllForCareer(normalizedCareerId).Where(IsEffectivelyEnabled).ToArray();
     }
 
     public static IReadOnlyList<SkinDefinition> GetAllForCareer(string careerId)
     {
         var normalizedCareerId = CareerConfigApi.NormalizeId(careerId);
-        return !string.IsNullOrWhiteSpace(normalizedCareerId) && ByCareer.TryGetValue(normalizedCareerId, out var list)
-            ? list
-            : Array.Empty<SkinDefinition>();
+        return SkinCharacterRegistry.Members(normalizedCareerId)
+            .SelectMany(id => ByCareer.TryGetValue(id, out var list) ? list : Enumerable.Empty<SkinDefinition>())
+            .Where(skin => !skin.NativeAppearance || !string.Equals(skin.TargetCareerId, normalizedCareerId, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(skin => skin.NativeAppearance)
+            .ThenBy(skin => skin, Comparer<SkinDefinition>.Create(CompareCandidates)).ToArray();
     }
 
     public static IReadOnlyList<SkinDefinition> GetAll()
@@ -186,7 +195,7 @@ public static class SkinRegistry
             ? reference
             : SkinDefinition.Qualify(ownerModId, normalizedCareerId, reference);
         var exact = FindQualified(exactReference, effectiveOnly);
-        if (exact != null && string.Equals(exact.TargetCareerId, normalizedCareerId, StringComparison.OrdinalIgnoreCase))
+        if (exact != null && SkinCharacterRegistry.CanUse(normalizedCareerId, exact))
         {
             return exact;
         }
@@ -200,15 +209,11 @@ public static class SkinRegistry
             semanticReference = reference.Substring(separator + 1);
         }
 
-        if (!BySemanticKey.TryGetValue(ResourceKey(normalizedCareerId, semanticReference), out var semanticCandidates))
-        {
-            return null;
-        }
-
-        var candidates = semanticCandidates
+        var candidates = GetAllForCareer(normalizedCareerId)
+            .Where(candidate => string.Equals(candidate.SkinId, semanticReference, StringComparison.OrdinalIgnoreCase))
             .Where(candidate => !effectiveOnly || IsEffectivelyEnabled(candidate))
-            .Where(candidate => string.IsNullOrWhiteSpace(legacyOwner)
-                                || string.Equals(candidate.OwnerModId, legacyOwner, StringComparison.OrdinalIgnoreCase))
+            .Where(candidate => string.IsNullOrWhiteSpace(ownerModId) || string.Equals(candidate.OwnerModId, ownerModId, StringComparison.OrdinalIgnoreCase))
+            .Where(candidate => string.IsNullOrWhiteSpace(legacyOwner) || string.Equals(candidate.OwnerModId, legacyOwner, StringComparison.OrdinalIgnoreCase))
             .ToArray();
         if (!string.IsNullOrWhiteSpace(contentHash))
         {

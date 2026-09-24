@@ -125,7 +125,7 @@ public sealed class AuraToolsCgSceneAssetResolver
         if (character == null && !string.IsNullOrWhiteSpace(roleVariantId))
         {
             var skin = SkinRegistry.FindQualified(roleVariantId, effectiveOnly: false);
-            foreach (var resource in new[] { skin?.Assets?.Character, skin?.Assets?.CareerImage })
+            foreach (var resource in skin == null ? Array.Empty<string>() : new[] { SkinAppearanceResources.AssetPath(skin, "Character"), SkinAppearanceResources.AssetPath(skin, "CareerImage") })
             {
                 if (string.IsNullOrWhiteSpace(resource)) continue;
                 var portrait = ResolvePortraitResource(resource!, assetId + "." + StableHash(normalizedRole + "|" + roleVariantId + "|" + resource), displayName);
@@ -175,7 +175,8 @@ public sealed class AuraToolsCgSceneAssetResolver
     {
         try
         {
-            var path = File.Exists(resource) ? Path.GetFullPath(resource) : AuraToolsConfigService.ResolveConfiguredPath(resource);
+            var fileResource = resource.StartsWith("Raw:", StringComparison.OrdinalIgnoreCase) ? resource.Substring(4) : resource;
+            var path = File.Exists(fileResource) ? Path.GetFullPath(fileResource) : AuraToolsConfigService.ResolveConfiguredPath(fileResource);
             if (File.Exists(path))
                 return new AuraCgResolvedSceneAsset
                 {

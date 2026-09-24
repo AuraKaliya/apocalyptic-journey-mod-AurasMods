@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "scenarios": [
+    {"id":"toolbox","project":"tools/AuraToolsUiGameProbe/AuraToolsUiGameProbe.csproj","assembly":"AuraToolsUiProbe","argument":"aura-toolbox-probe","timeoutSeconds":600,"why":"所有实际模块设置页面、子页面、分辨率、关闭重开和延迟展开。"},
+    {"id":"workshop","project":"tools/CustomCardGameProbe/CustomCardGameProbe.csproj","assembly":"AuraWorkshopUiProbe","argument":"aura-workshop-probe","timeoutSeconds":180,"why":"真实游戏中的自定义卡编辑、数值输入、图形工作区与草稿清理。"},
+    {"id":"archive","project":"tools/AdventureArchiveGameProbe/AdventureArchiveGameProbe.csproj","assembly":"AuraAdventureArchiveProbe","argument":"aura-archive-probe","timeoutSeconds":180,"why":"隔离存档中的记录恢复、原生版本角色和真实 CG 资源。"},
+    {"id":"skins","project":"tools/SkinGameProbe/SkinGameProbe.csproj","assembly":"AuraSkinGameProbe","argument":"aura-skin-probe","timeoutSeconds":180,"why":"共享皮肤、独立选择、变身边界和原生资源／字体／显示入口。"}
+  ]
+}

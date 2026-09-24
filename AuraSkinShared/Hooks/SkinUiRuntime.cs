@@ -71,7 +71,7 @@ public static class SkinUiRuntime
 
             var career = context.Arguments[0] as DataConfig;
             var parent = context.Arguments[1] as Transform;
-            ApplyCareerImage(parent, career, false);
+            ApplyCareerImage(parent, career, true);
             var controller = EnsureController(entry);
             controller?.RefreshState();
             controller?.QueueRefresh();
@@ -87,7 +87,7 @@ public static class SkinUiRuntime
                 return;
             }
 
-            ApplyImage(item.transform, "Image", context.Arguments[0] as DataConfig, "ChoiceIcon", true, "", false);
+            ApplyImage(item.transform, "Image", context.Arguments[0] as DataConfig, "ChoiceIcon", true, "", true);
         });
     }
 
@@ -97,7 +97,7 @@ public static class SkinUiRuntime
         {
             if (context.Target is UnityEngine.Component component)
             {
-                ApplyImage(component.transform, "Content/PlayerStatus/Avatar", RoleTable.Instance?.Career, "Avatar", false, RoleTable.Instance?.Id ?? "", false);
+                ApplyImage(component.transform, "Content/PlayerStatus/Avatar", RoleTable.Instance?.Career, "Avatar", false, RoleTable.Instance?.Id ?? "", true);
             }
         });
     }
@@ -109,7 +109,7 @@ public static class SkinUiRuntime
             if (context.Target is UnityEngine.Component component && context.Arguments is { Length: > 0 })
             {
                 var role = context.Arguments[0] as RoleTable;
-                ApplyImage(component.transform, "Avatar", role?.Career, "Avatar", false, role?.Id ?? "", false);
+                ApplyImage(component.transform, "Avatar", role?.Career, "Avatar", false, role?.Id ?? "", true);
             }
         });
     }
@@ -122,7 +122,7 @@ public static class SkinUiRuntime
                 && context.Arguments is { Length: > 0 }
                 && context.Arguments[0] is StatusUIData data)
             {
-                ApplyImage(component.transform, "Avatar", data.career, "Avatar", false, data.instanceId, false);
+                ApplyImage(component.transform, "Avatar", data.career, "Avatar", false, data.instanceId, true);
             }
         });
     }
@@ -139,8 +139,8 @@ public static class SkinUiRuntime
                 return;
             }
 
-            ApplyImage(component.transform, "Content/RoleMsg/Avatar", data.career, "DollIcon", true, data.instanceId, false);
-            ApplyImage(component.transform, "Background", data.career, "Character", false, data.instanceId, false);
+            ApplyImage(component.transform, "Content/RoleMsg/Avatar", data.career, "DollIcon", true, data.instanceId, true);
+            ApplyImage(component.transform, "Background", data.career, "Character", false, data.instanceId, true);
         });
     }
 
@@ -154,8 +154,8 @@ public static class SkinUiRuntime
         SkinRuntime.EnsureAnimation(career);
         var careerWindow = FindCareerWindow(entry);
         var careerId = SkinRuntime.CareerId(career);
-        ApplyCareerImage(careerWindow, career, true);
-        ApplyCareerChoiceIcons(entry, careerId);
+        ApplyCareerImage(careerWindow, career, false);
+        ApplyCareerChoiceIcons(entry);
 
         foreach (var animatorRole in entry.GetComponentsInChildren<AnimatorRole>(true))
         {
@@ -221,23 +221,18 @@ public static class SkinUiRuntime
         return entry.careerChoiceParent ?? entry.transform.Find("Window Manager/Windows/职业选择");
     }
 
-    private static void ApplyCareerChoiceIcons(GameEntryUI entry, string refreshCareerId = "")
+    private static void ApplyCareerChoiceIcons(GameEntryUI entry)
     {
         foreach (var showCareer in entry.showCareers)
         {
             if (showCareer != null)
             {
-                var applyDefault = !string.IsNullOrWhiteSpace(refreshCareerId)
-                                   && string.Equals(
-                                       SkinRuntime.CareerId(showCareer.dataConfig),
-                                       refreshCareerId,
-                                       StringComparison.OrdinalIgnoreCase);
-                ApplyImage(showCareer.transform, "Image", showCareer.dataConfig, "ChoiceIcon", true, "", applyDefault);
+                ApplyImage(showCareer.transform, "Image", showCareer.dataConfig, "ChoiceIcon", true, "", false);
             }
         }
     }
 
-    private static void ApplyCareerImage(Transform? root, DataConfig? career, bool fallbackToDefault)
+    private static void ApplyCareerImage(Transform? root, DataConfig? career, bool nativeAssigned)
     {
         var image = root?.Find("RoleBack")?.GetComponent<Image>();
         if (image != null)
@@ -249,7 +244,7 @@ public static class SkinUiRuntime
         // A selected skin replaces that sprite after the native method returns, so
         // mirror the host contract for the replacement instead of retaining the
         // dimensions of the native career image.
-        ApplyImage(root, "RoleBack", career, "CareerImage", true, "", fallbackToDefault);
+        ApplyImage(root, "RoleBack", career, "CareerImage", true, "", nativeAssigned);
     }
 
     private static void ApplyImage(
@@ -259,7 +254,7 @@ public static class SkinUiRuntime
         string field,
         bool nativeSize,
         string instanceId,
-        bool fallbackToDefault)
+        bool nativeAssigned)
     {
         if (root == null || career == null)
         {
@@ -268,19 +263,7 @@ public static class SkinUiRuntime
 
         var target = string.IsNullOrWhiteSpace(childPath) ? root : root.Find(childPath);
         var image = target?.GetComponent<Image>();
-        var sprite = fallbackToDefault
-            ? SkinRuntime.LoadSprite(career, field, instanceId)
-            : SkinRuntime.LoadSelectedSprite(career, field, instanceId);
-        if (image == null || sprite == null)
-        {
-            return;
-        }
-
-        image.sprite = sprite;
-        if (nativeSize)
-        {
-            image.SetNativeSize();
-        }
+        if (image != null) SkinImageBinding.Bind(image, career, field, instanceId, nativeSize, nativeAssigned);
     }
 
     private static bool IsNormalMode()

@@ -7,6 +7,23 @@ internal static partial class AuraToolsTestSuite
 {
     public static void TestMatchReplayV17Core()
     {
+        var nativeDescriptor = "entity:BaseGame:career_1";
+        var idolDescriptor = ReplayAppearanceIdentityV17.Entity(nativeDescriptor, "native://BaseGame/career_17", "v1");
+        var summerDescriptor = ReplayAppearanceIdentityV17.Entity(nativeDescriptor, "AuraToolsExp:career_1:summer", "v1");
+        Assert(idolDescriptor != summerDescriptor && idolDescriptor != nativeDescriptor,
+            "same-career players with different skins have separate replay presentation descriptors");
+        Assert(ReplayAppearanceIdentityV17.Entity(nativeDescriptor, "", "") == nativeDescriptor,
+            "unskinned entity descriptor identities remain compatible with existing records");
+        Assert(idolDescriptor == ReplayAppearanceIdentityV17.Entity(nativeDescriptor, "native://BaseGame/career_17", "v1")
+            && idolDescriptor != ReplayAppearanceIdentityV17.Entity(nativeDescriptor, "native://BaseGame/career_17", "v2"),
+            "appearance identities are stable and separate changed resource content");
+        var appearanceEnvelope = BuildReplayV17();
+        var appearanceCopy = Newtonsoft.Json.JsonConvert.DeserializeObject<ReplayEntityDescriptorV17>(
+            Newtonsoft.Json.JsonConvert.SerializeObject(appearanceEnvelope.Document.Presentation.Entities[0]))!;
+        appearanceCopy.DescriptorId = idolDescriptor;
+        appearanceEnvelope.Document.Presentation.Entities.Add(appearanceCopy);
+        Assert(ReplayDocumentFinalizerV17.FinalizeAndValidate(appearanceEnvelope).IsValid,
+            "v17 accepts separate appearance descriptors for one gameplay provenance");
         var envelope = BuildReplayV17();
         var validation = ReplayDocumentFinalizerV17.FinalizeAndValidate(envelope);
         Assert(validation.IsValid,

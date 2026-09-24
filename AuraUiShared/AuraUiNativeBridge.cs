@@ -18,9 +18,13 @@ public static class AuraUiNativeBridge
 
     public static TMP_FontAsset? ResolveGameFont(Action<string>? warn = null)
     {
-        if (gameFont != null || gameFontLoadAttempted)
+        // A lookup before GameApp/font readiness must not permanently cache failure.
+        if (IsUsable(gameFont)) return gameFont;
+        if (gameFontLoadAttempted)
         {
-            return gameFont;
+            var hostFont = GameApp.Instance != null ? GameApp.Instance.MainFontAsset : null;
+            if (IsUsable(hostFont)) return gameFont = hostFont;
+            return IsUsable(TMP_Settings.defaultFontAsset) ? TMP_Settings.defaultFontAsset : null;
         }
 
         gameFontLoadAttempted = true;
@@ -32,7 +36,7 @@ public static class AuraUiNativeBridge
                 true,
                 "ui.font",
                 warn);
-            if (gameFont == null && GameApp.Instance != null)
+            if (!IsUsable(gameFont) && GameApp.Instance != null)
             {
                 gameFont = GameApp.Instance.MainFontAsset;
             }
@@ -42,8 +46,10 @@ public static class AuraUiNativeBridge
             warn?.Invoke("[AuraUi] game TMP font unavailable: " + ex.Message);
         }
 
-        return gameFont;
+        return IsUsable(gameFont) ? gameFont : IsUsable(TMP_Settings.defaultFontAsset) ? TMP_Settings.defaultFontAsset : null;
     }
+
+    private static bool IsUsable(TMP_FontAsset? font) => font != null && font.material != null && font.atlasTexture != null;
 
     public static Font ResolveLegacyFont(Action<string>? warn = null)
     {
@@ -87,6 +93,11 @@ public static class AuraUiNativeBridge
             }
         }
 
+        // Inactive hierarchies have not run TMP.Awake. Bind a complete font/material pair.
+        if (text.font == null && IsUsable(TMP_Settings.defaultFontAsset))
+            text.font = TMP_Settings.defaultFontAsset;
+        if (text.font != null && text.fontSharedMaterial == null && text.font.material != null)
+            text.fontSharedMaterial = text.font.material;
         text.raycastTarget = false;
     }
 

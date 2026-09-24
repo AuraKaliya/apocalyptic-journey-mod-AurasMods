@@ -75,6 +75,20 @@
             "\\bAuraCombatActionRouter\\b",
             "\\bAuraCombatActionContext\\b"
           ]
+        },
+        {
+          "id": "replay-playback-isolation",
+          "description": "Playback consumes sealed facts without entering live gameplay state or script executors.",
+          "roots": [
+            "AuraToolsExp-Dev/Features/MatchRecords/ReplayV17/Playback"
+          ],
+          "filePattern": "*.cs",
+          "deny": [
+            "\\bFightManager\\b",
+            "typeof\\s*\\(\\s*FightUI\\s*\\)|GetUI\\s*<\\s*FightUI\\s*>|new\\s+FightUI\\s*\\(",
+            "\\bIScriptExecutor\\b",
+            "\\bRoleTable\\s*\\."
+          ]
         }
       ]
     },

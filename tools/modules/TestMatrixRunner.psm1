@@ -115,20 +115,6 @@ function Invoke-TestMatrix {
         }
     }
 
-    if ($List) {
-        $enabledSteps | ForEach-Object {
-            [pscustomobject]@{
-                Id = $_.id
-                Owner = $_.owner
-                Category = $_.category
-                Cost = $_.cost
-                Profiles = (Get-MatrixValues -Object $_ -Name "profiles") -join ","
-                Tags = (Get-MatrixValues -Object $_ -Name "impactTags") -join ","
-            }
-        } | Format-Table -AutoSize
-        return
-    }
-
     $selectedSteps = $enabledSteps
     if ($StepId.Count -gt 0) {
         $unknownIds = @($StepId | Where-Object { $stepIds -notcontains $_ })
@@ -146,7 +132,7 @@ function Invoke-TestMatrix {
             throw "Unknown or empty test profile '$Profile'. Available profiles: $($profiles -join ', ')"
         }
     }
-    elseif ($Tag.Count -eq 0) {
+    elseif ($Tag.Count -eq 0 -and -not $List) {
         throw "Select a test profile, impact tag, or explicit step id."
     }
 
@@ -158,6 +144,20 @@ function Invoke-TestMatrix {
     }
     if ($selectedSteps.Count -eq 0) {
         throw "No enabled test steps matched the requested selection."
+    }
+
+    if ($List) {
+        $selectedSteps | ForEach-Object {
+            [pscustomobject]@{
+                Id = $_.id
+                Owner = $_.owner
+                Category = $_.category
+                Cost = $_.cost
+                Profiles = (Get-MatrixValues -Object $_ -Name "profiles") -join ","
+                Tags = (Get-MatrixValues -Object $_ -Name "impactTags") -join ","
+            }
+        } | Format-Table -AutoSize
+        return
     }
 
     Write-Host "Selected test matrix: $($matrix.name)"

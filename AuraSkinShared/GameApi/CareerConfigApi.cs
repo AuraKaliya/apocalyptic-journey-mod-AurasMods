@@ -14,6 +14,9 @@ public static class CareerConfigApi
         return AuraSharedIdentity.NormalizeCareerId(careerId);
     }
 
+    internal static string Owner(string careerId) => AuraGameDataHostApi.Query(DataType.Career).Items
+        .FirstOrDefault(item => string.Equals(NormalizeId(item.Id), NormalizeId(careerId), StringComparison.OrdinalIgnoreCase))?.OwnerModId ?? "";
+
     public static bool TryCreate(string? careerId, out DataConfig? career)
     {
         return TryCreate(careerId, out career, warnOnFailure: true);

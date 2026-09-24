@@ -49,7 +49,7 @@
 - Unity Preview 使用生产编辑源码，在 1600×1000、1280×900、960×720、760×640 验证。覆盖主页面、菜单、放大预览容器、试算、内嵌画板、焦点费用提交、节点拖动/连线/重接/插入/复制/组合/轨迹、注释生命周期和窗口关闭后的预览释放。
 - 隔离 Unity 环境明确以占位内容适配游戏预览宿主；`nativeDictionaryRendering=false`。它验证布局和资源所有权，不冒充原生图鉴渲染。报告为 `output/unity/custom-cards/captures/report.json`，生产输入哈希为 `output/unity/custom-cards/production-source-hashes.json`。
 
-游戏内验收入口为 `tools/Test-CustomCardGame.ps1`。它临时安装仅在指定启动参数下运行的验收模块，在主菜单就绪后打开生产工坊，捕获四个页面，验证原生图鉴绑定与费用刷新、按钮射线命中、初始节点范围和关闭后释放，并比较仓库卡牌数量。验收结束移除临时模块；报告写入 `output/custom-card-game/latest.json`。只有该报告成功时才能声明对应实机项目通过。长说明、关键词悬浮和真实对局仍是独立场景。包发布与安装以 `artifacts/shared-release/Release/validation.json` 和本轮部署收据为准。
+游戏内验收入口为 `tools/Test-AuraGame.ps1 -Scenario workshop`。它在隔离的完整游戏副本中装载已发布的两个产品包，以真实字体和 Canvas 检查编辑、输入、状态选择、图形工作区、关闭重开与草稿清理。每次运行保存独立报告和截图，并校验用户存档未变。完整流程与证据边界见 [统一验收流程](../testing/README.md)。长说明、关键词悬浮和真实对局仍是独立场景。包发布与安装以 `artifacts/shared-release/Release/validation.json` 和本轮部署收据为准。
 
 ## 最终交付证据
 

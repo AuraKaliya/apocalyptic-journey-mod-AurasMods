@@ -129,6 +129,10 @@ namespace AuraSkin.Shared.GameApi
 {
     public static class CareerConfigApi
     {
+        public static string Owner(string careerId) => careerId.StartsWith("career_", StringComparison.Ordinal) ? "BaseGame" : "Content";
+        public static readonly Dictionary<string, DataConfig> Careers = new(StringComparer.OrdinalIgnoreCase);
+        public static bool TryCreate(string? id, out DataConfig? career, bool warnOnFailure = true)
+            => Careers.TryGetValue(NormalizeId(id), out career);
         public static string NormalizeId(string? careerId)
         {
             return AuraShared.Core.AuraSharedIdentity.NormalizeCareerId(careerId);
@@ -140,6 +144,7 @@ namespace AuraSkin.Shared.Infrastructure
 {
     public static class SkinLog
     {
+        public static void DebugOnce(string key, string text) { }
         public static readonly List<string> Warnings = new();
 
         public static void Info(string message)

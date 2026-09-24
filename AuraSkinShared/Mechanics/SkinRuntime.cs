@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using AuraGameData.Shared;
 using AuraGameData.Shared.GameApi;
@@ -15,12 +14,6 @@ namespace AuraSkin.Shared.Mechanics;
 
 public static class SkinRuntime
 {
-    private static readonly string[] AnimationStates =
-    {
-        "Idle", "Attack", "Hit", "Buff", "Debuff", "Skill", "Special", "Special1", "Special2", "Defend"
-    };
-
-    private static readonly Dictionary<string, string> AppliedAnimationSkin = new(StringComparer.OrdinalIgnoreCase);
     private static readonly Dictionary<string, SkinSelectionSnapshot> RemoteSelections = new(StringComparer.OrdinalIgnoreCase);
     private static readonly Dictionary<string, SkinSelectionResolveResult> RemoteStatuses = new(StringComparer.OrdinalIgnoreCase);
     private static bool catalogListenerRegistered;
@@ -33,12 +26,15 @@ public static class SkinRuntime
     public static bool EntryPanelEnabled { get; private set; } = true;
 
     public static event Action<SkinSelectionSnapshot>? LocalSelectionChanged;
+    public static event Action? PresentationChanged;
 
     public static void Initialize()
     {
         if (!catalogListenerRegistered)
         {
             AuraGameDataCatalogRuntime.SnapshotChanged += OnGameDataSnapshotChanged;
+            SkinCharacterRegistry.Changed += Reload;
+            SkinScopedSelectionStore.Changed += () => { selectionRevision++; ScheduleApplyAllKnownSelections(); };
             catalogListenerRegistered = true;
         }
 
@@ -47,11 +43,11 @@ public static class SkinRuntime
 
     public static void Reload()
     {
-        ResourceRedirectApi.RestoreAll();
-        AppliedAnimationSkin.Clear();
+        SkinAppearanceResources.Reload();
         // Remote selections are synchronized state. Preserve the latest snapshots
         // while the local registry is rebuilt so they can be reconciled afterwards.
         SkinRegistry.Reload();
+        SkinAppearanceResources.RefreshNativeSkins();
         SkinSelectionStore.Load();
         selectionRevision++;
         lastAppliedSelectionRevision = -1;
@@ -81,30 +77,27 @@ public static class SkinRuntime
 
     public static void ConfigurePresentation(bool featureEnabled, bool entryPanelEnabled)
     {
+        var changed = FeatureEnabled != featureEnabled || EntryPanelEnabled != entryPanelEnabled;
         FeatureEnabled = featureEnabled;
         EntryPanelEnabled = entryPanelEnabled;
-        if (!FeatureEnabled)
-        {
-            ResourceRedirectApi.RestoreAll();
-            AppliedAnimationSkin.Clear();
-        }
+        if (changed) { selectionRevision++; ScheduleApplyAllKnownSelections(); }
     }
 
     public static SkinDefinition? GetSelectedSkin(string careerId, string instanceId = "")
     {
-        if (!FeatureEnabled)
+        if (!FeatureEnabled || SkinCharacterRegistry.IsExcluded(careerId))
         {
             return null;
         }
 
-        var scoped = SkinScopedSelectionStore.Get(careerId, instanceId);
-        if (!string.IsNullOrWhiteSpace(scoped))
+        if (SkinScopedSelectionStore.TryGet(careerId, instanceId, out var scoped))
             return SkinRegistry.ResolveReference(careerId, scoped, effectiveOnly: false);
 
         var remote = GetRemoteSelection(instanceId);
-        if (remote != null
-            && string.Equals(remote.CareerId, CareerConfigApi.NormalizeId(careerId), StringComparison.OrdinalIgnoreCase))
+        if (remote != null)
         {
+            if (!string.Equals(remote.CareerId, CareerConfigApi.NormalizeId(careerId), StringComparison.OrdinalIgnoreCase)
+                || !ResolveRemoteSelection(remote).Success || string.IsNullOrWhiteSpace(remote.SkinId)) return null;
             var remoteReference = string.IsNullOrWhiteSpace(remote.QualifiedSkinId)
                 ? remote.SkinId
                 : remote.QualifiedSkinId;
@@ -115,6 +108,9 @@ public static class SkinRuntime
                 remote.ContentHash);
         }
 
+        var localPlayer = PlayerManager.Instance?.PlayerId ?? "";
+        if (instanceId.Length > 0 && localPlayer.Length > 0
+            && !string.Equals(instanceId, localPlayer, StringComparison.OrdinalIgnoreCase)) return null;
         return SkinRegistry.ResolveReference(careerId, SkinSelectionStore.Get(careerId));
     }
 
@@ -145,15 +141,16 @@ public static class SkinRuntime
         }
 
         var careerId = CareerId(career);
-        if (string.IsNullOrWhiteSpace(careerId))
+        if (string.IsNullOrWhiteSpace(careerId) || SkinCharacterRegistry.IsExcluded(careerId))
         {
             return;
         }
 
         var skin = SkinRegistry.ResolveReference(careerId, skinId);
+        if (!string.IsNullOrWhiteSpace(skinId) && skin == null) return;
         SkinSelectionStore.Set(careerId, skin?.QualifiedSkinId ?? "");
         selectionRevision++;
-        ApplyAnimation(career, true);
+        ScheduleApplyAllKnownSelections();
         LocalSelectionChanged?.Invoke(CreateLocalSelectionSnapshot(career, "", ""));
     }
 
@@ -173,20 +170,23 @@ public static class SkinRuntime
         return changed;
     }
 
-    public static void EnsureAnimation(DataConfig? career)
-    {
-        if (FeatureEnabled && career != null)
-        {
-            ApplyAnimation(career, false);
-        }
-    }
+    public static void EnsureAnimation(DataConfig? career) => EnsureAnimation(career, "");
 
     public static void EnsureAnimation(DataConfig? career, string instanceId)
     {
-        if (FeatureEnabled && career != null)
-        {
-            ApplyAnimation(career, false, instanceId);
-        }
+        if (career != null) ResolveAnimationRoot(CareerId(career), instanceId);
+    }
+
+    public static string ResolveAnimationRoot(string careerId, string instanceId = "")
+    {
+        var skin = GetSelectedSkin(careerId, instanceId);
+        return skin == null ? "" : SkinAppearanceResources.AnimationRoot(skin);
+    }
+
+    public static void ClearRemoteSelections()
+    {
+        RemoteSelections.Clear(); RemoteStatuses.Clear();
+        selectionRevision++; ScheduleApplyAllKnownSelections();
     }
 
     public static void ApplyAllKnownSelections()
@@ -209,40 +209,12 @@ public static class SkinRuntime
                 return;
             }
 
-            // A registered skin candidate is not an active selection. Only
-            // materialize careers for selections that actually need applying.
-            var careerIds = SkinSelectionStore.CareerIds
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToArray();
-            foreach (var careerId in careerIds)
-            {
-                var normalizedCareerId = CareerConfigApi.NormalizeId(careerId);
-                if (!CareerConfigApi.TryCreate(careerId, out var career, warnOnFailure: false) || career == null)
-                {
-                    if (!string.IsNullOrWhiteSpace(normalizedCareerId))
-                    {
-                        SkinLog.DebugOnce("deferred-selection:" + normalizedCareerId,
-                            "Saved skin application deferred for a career outside the effective game-data catalog: "
-                            + normalizedCareerId + ".");
-                    }
-
-                    continue;
-                }
-
-                try
-                {
-                    ApplyAnimation(career, false);
-                }
-                catch (Exception ex)
-                {
-                    SkinLog.Warn("Could not apply saved skin for career " + normalizedCareerId + ": " + ex.Message);
-                }
-            }
-
+            if (lastAppliedCatalogEpoch != catalogEpoch) SkinAppearanceResources.RefreshNativeSkins();
             ReconcileRemoteSelections();
 
             lastAppliedCatalogEpoch = catalogEpoch;
             lastAppliedSelectionRevision = selectionRevision;
+            PresentationChanged?.Invoke();
         }
         finally
         {
@@ -265,7 +237,7 @@ public static class SkinRuntime
 
     public static Sprite? LoadSprite(DataConfig? career, string field, string instanceId = "")
     {
-        if (!FeatureEnabled || career?.data == null || !career.data.TryGetValue(field, out var defaultPath))
+        if (career?.data == null || !career.data.TryGetValue(field, out var defaultPath))
         {
             return null;
         }
@@ -278,7 +250,7 @@ public static class SkinRuntime
 
         try
         {
-            return ResourceLoader.Load<Sprite>(resourcePath, true);
+            return AuraSharedResourceCache.Load<Sprite>("AuraSkinShared", resourcePath, true, "Skin", SkinLog.Warn);
         }
         catch (Exception ex)
         {
@@ -295,7 +267,7 @@ public static class SkinRuntime
         }
 
         var skin = GetSelectedSkin(CareerId(career), instanceId);
-        var assetPath = skin?.Assets.Get(field) ?? "";
+        var assetPath = skin == null ? "" : SkinAppearanceResources.AssetPath(skin, field);
         if (string.IsNullOrWhiteSpace(assetPath))
         {
             return null;
@@ -303,7 +275,7 @@ public static class SkinRuntime
 
         try
         {
-            return ResourceLoader.Load<Sprite>(SkinPaths.ToRawResourcePath(assetPath), true);
+            return AuraSharedResourceCache.Load<Sprite>("AuraSkinShared", assetPath, true, "Skin", SkinLog.Warn);
         }
         catch (Exception ex)
         {
@@ -320,7 +292,7 @@ public static class SkinRuntime
         }
 
         var skin = GetSelectedSkin(CareerId(career));
-        var path = skin?.PreviewPath;
+        var path = skin == null ? "" : SkinAppearanceResources.PreviewPath(skin);
         if (string.IsNullOrWhiteSpace(path))
         {
             return LoadSprite(career, "CareerImage");
@@ -328,7 +300,7 @@ public static class SkinRuntime
 
         try
         {
-            return ResourceLoader.Load<Sprite>(SkinPaths.ToRawResourcePath(path ?? ""), true);
+            return AuraSharedResourceCache.Load<Sprite>("AuraSkinShared", path, true, "Skin", SkinLog.Warn);
         }
         catch
         {
@@ -371,7 +343,7 @@ public static class SkinRuntime
         }
 
         RemoteStatuses[playerId] = result;
-        if (result.DefaultSkin || !SkinRemoteSelectionPolicy.ShouldRetain(snapshot, result))
+        if (!SkinRemoteSelectionPolicy.ShouldRetain(snapshot, result))
         {
             if (RemoteSelections.Remove(playerId))
             {
@@ -403,10 +375,7 @@ public static class SkinRuntime
             return result;
         }
 
-        if (CareerConfigApi.TryCreate(normalized.CareerId, out var career) && career != null)
-        {
-            ApplyAnimation(career, true, playerId);
-        }
+        ScheduleApplyAllKnownSelections();
 
         return result;
     }
@@ -437,11 +406,6 @@ public static class SkinRuntime
                 continue;
             }
 
-            if (CareerConfigApi.TryCreate(result.CareerId, out var career, warnOnFailure: false)
-                && career != null)
-            {
-                ApplyAnimation(career, true, playerId);
-            }
         }
     }
 
@@ -456,56 +420,8 @@ public static class SkinRuntime
     private static string ResolveResourcePath(DataConfig career, string field, string defaultPath, string instanceId)
     {
         var skin = GetSelectedSkin(CareerId(career), instanceId);
-        var assetPath = skin?.Assets.Get(field) ?? "";
-        return string.IsNullOrWhiteSpace(assetPath) ? defaultPath : SkinPaths.ToRawResourcePath(assetPath);
-    }
-
-    private static void ApplyAnimation(DataConfig career, bool force, string instanceId = "")
-    {
-        var careerId = CareerId(career);
-        if (string.IsNullOrWhiteSpace(careerId) || career.data == null)
-        {
-            return;
-        }
-
-        var skin = GetSelectedSkin(careerId, instanceId);
-        var selectedId = skin?.QualifiedSkinId ?? "";
-        if (!force
-            && AppliedAnimationSkin.TryGetValue(careerId, out var applied)
-            && string.Equals(applied, selectedId, StringComparison.OrdinalIgnoreCase))
-        {
-            return;
-        }
-
-        ResourceRedirectApi.RestoreCareer(careerId);
-        AppliedAnimationSkin[careerId] = selectedId;
-        if (skin == null
-            || string.IsNullOrWhiteSpace(skin.Assets.Animation)
-            || !career.data.TryGetValue("Animation", out var defaultAnimation)
-            || string.IsNullOrWhiteSpace(defaultAnimation))
-        {
-            return;
-        }
-
-        var redirectedCount = 0;
-        foreach (var state in AnimationStates)
-        {
-            var replacementDirectory = Path.Combine(skin.Assets.Animation, state);
-            if (!Directory.Exists(replacementDirectory))
-            {
-                continue;
-            }
-
-            if (ResourceRedirectApi.TryRedirect(
-                    careerId,
-                    defaultAnimation.TrimEnd('/', '\\') + "/" + state,
-                    SkinPaths.ToRawResourcePath(replacementDirectory)))
-            {
-                redirectedCount++;
-            }
-        }
-
-        SkinLog.Info("Applied skin " + skin.SkinId + " to " + careerId + " with " + redirectedCount + " animation state(s)");
+        var assetPath = skin == null ? "" : SkinAppearanceResources.AssetPath(skin, field);
+        return string.IsNullOrWhiteSpace(assetPath) ? defaultPath : assetPath;
     }
 
     private static SkinSelectionSnapshot? GetRemoteSelection(string instanceId)
@@ -518,11 +434,7 @@ public static class SkinRuntime
         return RemoteSelections.TryGetValue(instanceId.Trim(), out var remote) ? remote : null;
     }
 
-    private static void OnGameDataSnapshotChanged(AuraGameDataCatalogVersion version)
-    {
-        lastAppliedCatalogEpoch = -1;
-        ScheduleApplyAllKnownSelections();
-    }
+    private static void OnGameDataSnapshotChanged(AuraGameDataCatalogVersion version) => Reload();
 
     private static SkinSelectionResolveResult ResolveRemoteSelection(SkinSelectionSnapshot? snapshot)
     {

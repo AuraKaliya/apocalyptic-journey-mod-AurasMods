@@ -37,6 +37,7 @@ public static class AuraToolsSkinRuntime
     public static void Initialize(ModConfig modConfig)
     {
         currentConfig = modConfig;
+        AuraToolsNativeSkinGroups.Register();
         AuraSkinRuntime.Initialize(modConfig, AuraToolsIds.ModId);
         if (!initialized)
         {
@@ -64,6 +65,8 @@ public static class AuraToolsSkinRuntime
             }
             lobbySubscription?.Dispose();
             lobbySubscription = null;
+            lastBroadcastFingerprint = "";
+            SkinRuntime.ClearRemoteSelections();
             SkinRuntime.ConfigurePresentation(false, false);
             return;
         }
@@ -171,8 +174,7 @@ public static class AuraToolsSkinRuntime
 
     public static IReadOnlyList<string> CandidateCareerIds()
     {
-        return SkinRuntime.GetAllSkinCandidates()
-            .Select(candidate => candidate.TargetCareerId)
+        return AuraSkin.Shared.Services.SkinRegistry.CareerIds
             .Where(candidate => !string.IsNullOrWhiteSpace(candidate))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(candidate => candidate, StringComparer.OrdinalIgnoreCase)
@@ -182,6 +184,12 @@ public static class AuraToolsSkinRuntime
     public static string SelectedQualifiedSkinId(string careerId)
     {
         return SkinRuntime.GetSelectedQualifiedSkinId(careerId);
+    }
+
+    public static void Select(string careerId, string qualifiedSkinId)
+    {
+        if (AuraSkin.Shared.GameApi.CareerConfigApi.TryCreate(careerId, out var career) && career != null)
+            SkinRuntime.Select(career, qualifiedSkinId);
     }
 
     public static void SetCandidateEnabled(string qualifiedSkinId, bool enabled)
@@ -231,6 +239,7 @@ public static class AuraToolsSkinRuntime
 
     private static void ConfigureFromSettings()
     {
+        if (!AuraToolsConfigService.Skin.SyncRemote) { lastBroadcastFingerprint = ""; SkinRuntime.ClearRemoteSelections(); }
         var candidates = SkinRuntime.GetAllSkinCandidates();
         if (!migratingSelection
             && AuraToolsConfigService.Skin.MigrateLegacyCandidateSelection(

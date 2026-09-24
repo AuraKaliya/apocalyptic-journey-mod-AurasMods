@@ -1,11 +1,16 @@
 # Validation Selection
 
-Select evidence for the changed contract. The executable inventories are
+Select evidence for the changed contract. The canonical combined inventory is
+[acceptance catalog](../../../../tools/acceptance-catalog.json); every check declares
+its rationale, coverage and prerequisites. Use
+`tools/Invoke-AuraAcceptance.ps1 -Profile comprehensive -List` to inspect the
+resolved plan. The [game acceptance guide](../../../../docs/testing/README.md)
+defines real-game evidence, scenarios and manual gaps.
+
 [Terrias matrix](../../../../tools/terrias-test-matrix.json) and
-[shared matrix](../../../../tools/shared-release-matrix.json). Inspect their
-current steps with `tools/Get-AuraProjectContext.ps1` or the gate's `-List`.
-The current `-List` output is the full enabled inventory; it does not apply
-profile/tag filters or execute the selected checks.
+[shared matrix](../../../../tools/shared-release-matrix.json) remain focused
+domain selectors, including explicitly selected offline training tasks.
+Their `-List` now applies the supplied filters.
 
 ## Impact selection
 
@@ -21,13 +26,13 @@ profile/tag filters or execute the selected checks.
 | Shared internal behavior | focused shared-domain suite and tools/Build-AuraSharedRuntime.ps1 |
 | Shared public API or compatibility | shared compatibility and consumer checks after reviewing the API delta |
 | Shared RPC authority, dedupe or transport | shared network profile, including tools/Test-MultiplayerRuntime.ps1 |
-| AuraTools module/config/UI | tools/Test-AuraToolsExp.ps1; runtime preview for Unity UI changes |
+| AuraTools module/config/UI | tools/Test-AuraToolsExp.ps1; Unity fixture plus tools/Test-AuraGame.ps1 for affected production pages |
 | AI decision or simulation | focused AI behavior/knowledge/simulation checks from the combat-ai skill |
 | Worker storage or recovery | tools/Test-AuraFoundationTrainerStorage.ps1 |
 | Worker integration | foundation profile or explicitly selected worker checks |
 | Product references or DLL publication | product build transaction and tools/Test-SharedDllPackaging.ps1 |
-| Terrias release candidate | tools/Test-TerriasGate.ps1 -Profile full-release |
-| Shared/product release candidate | tools/Test-SharedReleaseGate.ps1 -Profile full-release |
+| Terrias release candidate | tools/Invoke-AuraAcceptance.ps1 -Profile comprehensive |
+| Shared/product release candidate | tools/Invoke-AuraAcceptance.ps1 -Profile comprehensive |
 | Prototype maintenance | tools/Test-TestMods.ps1 only |
 
 Profiles and tags are selectors, not dependency resolution. `-StepId` or
@@ -103,8 +108,10 @@ separately. A large assertion count or clean top-level log is insufficient.
 
 ## Validated release receipt
 
-Use tools/Invoke-AuraValidatedRelease.ps1 for the combined remediation release.
-It binds current input hashes, both product assemblies and Aura.Shared to test
+Use tools/Invoke-AuraAcceptance.ps1 -Profile comprehensive with GameDataDirectory
+for the combined release and isolated real-game run. Its publish node follows
+the automated prerequisites; actual-game checks run against those published bytes.
+The runner binds current input hashes, both product assemblies and Aura.Shared to test
 receipts before the single publisher runs. Full package deployment and interrupted
 installation recovery use Deploy-AuraProducts.ps1 and Restore-AuraProductDeployment.ps1.
 A direct development build remains valid for compilation, but is not a validated

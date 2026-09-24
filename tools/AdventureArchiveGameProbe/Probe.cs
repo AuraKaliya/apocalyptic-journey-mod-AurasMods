@@ -30,26 +30,12 @@ public static class Entry
         var argument = Environment.GetCommandLineArgs().FirstOrDefault(a => a.StartsWith("-aura-archive-probe=", StringComparison.Ordinal));
         if (argument == null) return;
         var output = Path.GetFullPath(argument.Substring("-aura-archive-probe=".Length));
-        // This mod is only installed in a disposable game copy. Redirect native
-        // save writes before any test action; no production save is deleted.
-        if (!Path.GetFullPath(Application.dataPath).StartsWith(output + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("Archive probe requires an isolated game directory.");
-        var profile = Path.Combine(output, "profile");
-        CopyProfile(Globals.SavePath, profile);
-        typeof(Globals).GetField("resolvedSavePath", BindingFlags.NonPublic | BindingFlags.Static)!.SetValue(null, profile);
-        typeof(Globals).GetField("saveDataMigrationChecked", BindingFlags.NonPublic | BindingFlags.Static)!.SetValue(null, true);
+        Aura.Testing.ProbeEnvironment.Initialize(output);
         var probe = new GameObject("Aura.ArchiveProbe").AddComponent<Probe>();
         probe.Output = output;
         UnityEngine.Object.DontDestroyOnLoad(probe.gameObject);
     }
 
-    private static void CopyProfile(string source, string target)
-    {
-        Directory.CreateDirectory(target);
-        if (!Directory.Exists(source)) return;
-        foreach (var file in Directory.GetFiles(source)) File.Copy(file, Path.Combine(target, Path.GetFileName(file)), true);
-        foreach (var directory in Directory.GetDirectories(source)) CopyProfile(directory, Path.Combine(target, Path.GetFileName(directory)));
-    }
 }
 
 public sealed class Probe : MonoBehaviour
@@ -85,7 +71,7 @@ public sealed class Probe : MonoBehaviour
         while (UIManager.Instance?.GetUI<MainMenuUI>("MainMenuUI") == null
                || !AuraGameData.Shared.GameApi.AuraGameDataHostApi.IsNativeCatalogReady) yield return null;
         yield return new WaitForSecondsRealtime(2);
-        Check(AuraSharedPaths.RootDirectory.StartsWith(Output, StringComparison.OrdinalIgnoreCase), "shared storage is isolated");
+        Check(AuraSharedPaths.RootDirectory.StartsWith(Path.GetFullPath(Application.dataPath) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase), "shared storage is isolated");
         Check(Globals.SavePath == Path.Combine(Output, "profile"), "native saves are isolated");
         Check(AuraToolsResourceBootstrap.LastResult?.Success == true, "full production resource package activates after v4 upgrade");
         foreach (var roleId in new[] { "career_17", "career_18" })

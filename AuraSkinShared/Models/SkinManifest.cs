@@ -1,3 +1,4 @@
+using System;
 using Newtonsoft.Json;
 
 namespace AuraSkin.Shared.Models;
@@ -67,6 +68,8 @@ public sealed class SkinAssets
 
 public sealed class SkinDefinition
 {
+    /// <summary>Native career appearance; Assets contain game resource addresses instead of package files.</summary>
+    public bool NativeAppearance { get; set; }
     public string OwnerModId { get; set; } = "";
     public string SkinId { get; set; } = "";
     public string TargetCareerId { get; set; } = "";
@@ -81,7 +84,9 @@ public sealed class SkinDefinition
     public int Priority { get; set; }
 
     [JsonIgnore]
-    public string QualifiedSkinId => Qualify(OwnerModId, TargetCareerId, SkinId);
+    public string QualifiedSkinId => NativeAppearance
+        ? "native://" + Uri.EscapeDataString(OwnerModId) + "/" + Uri.EscapeDataString(TargetCareerId)
+        : Qualify(OwnerModId, TargetCareerId, SkinId);
 
     [JsonIgnore]
     public string SemanticKey => TargetCareerId + "::" + SkinId;
@@ -133,9 +138,8 @@ internal static class SkinRemoteSelectionPolicy
     {
         return snapshot != null
                && result != null
-               && !result.DefaultSkin
                && !string.IsNullOrWhiteSpace(snapshot.PlayerId)
                && !string.IsNullOrWhiteSpace(snapshot.CareerId)
-               && !string.IsNullOrWhiteSpace(snapshot.SkinId);
+               && (result.DefaultSkin || !string.IsNullOrWhiteSpace(snapshot.SkinId));
     }
 }

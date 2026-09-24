@@ -115,6 +115,21 @@ try {
     }
 
     [System.IO.Directory]::CreateDirectory($artifactRoot) | Out-Null
+    # Commit evidence with the DLLs; a failed publication restores the old package's evidence too.
+    $evidence = @(@{ Source=$InputSnapshotPath; Name='build-input.json' })
+    if ($null -ne $validation) { $evidence += @{ Source=$ValidationReceiptPath; Name='validation.json' } }
+    foreach ($item in $evidence) {
+        $target = Join-Path $artifactRoot $item.Name
+        $operation = [pscustomobject]@{
+            Consumer=''; Kind='evidence'; Source=$item.Source
+            SourceHash=(Get-FileHash -LiteralPath $item.Source -Algorithm SHA256).Hash
+            Target=$target; Stage="$target.publish-$transactionId.tmp"; Backup="$target.publish-$transactionId.bak"
+            Existed=(Test-Path -LiteralPath $target -PathType Leaf); Committed=$false
+        }
+        $operations.Add($operation)
+        Copy-Item -LiteralPath $operation.Source -Destination $operation.Stage -Force
+        if ((Get-FileHash -LiteralPath $operation.Stage).Hash -ne $operation.SourceHash) { throw 'Staged evidence hash mismatch.' }
+    }
     $manifestOperation = [pscustomobject]@{
         Consumer = ""
         Kind = "manifest"

@@ -1,6 +1,6 @@
 # AuraToolsExp 独立 Unity UI Preview Player
 
-> 2026-09-22：详情页的生产验收入口是 `tools/Test-AuraToolsUiGame.ps1`，直接在真实游戏中
+> 2026-09-22：详情页的生产验收入口是 `tools/Test-AuraGame.ps1 -Scenario toolbox`，直接在真实游戏中
 > 枚举已开放的内置模块工厂，使用原生字体和Canvas。卡牌工坊另外使用
 > `tools/Test-CustomCardUnity.ps1` 编译生产页面进行交互回归。
 > 本文的22个旧UI mock和20个布局fixture不计入生产页面覆盖；fixture报告已显式标记证据类型。

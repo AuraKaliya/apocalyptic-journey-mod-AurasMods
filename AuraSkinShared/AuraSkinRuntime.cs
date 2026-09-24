@@ -17,9 +17,9 @@ public static class AuraSkinRuntime
     private const string GlobalObjectName = "AuraSkin.Global";
     private const string ComponentFullName = "AuraSkin.Shared.AuraSkinRuntime+AuraSkinComponent";
 
-    public const string CurrentBuildId = "aura-skin-shared-2026-08-07-v9";
-    public const int CurrentProtocolVersion = 7;
-    public const int MinimumSupportedProtocolVersion = 7;
+    public const string CurrentBuildId = "aura-skin-shared-2026-09-22-v10";
+    public const int CurrentProtocolVersion = 8;
+    public const int MinimumSupportedProtocolVersion = 8;
 
     private static readonly HashSet<string> ReuseLogOwners = new(StringComparer.OrdinalIgnoreCase);
     private static readonly HashSet<string> CompatibilityErrorsShown = new(StringComparer.OrdinalIgnoreCase);
@@ -225,6 +225,7 @@ public static class AuraSkinRuntime
 
             if (!initialized)
             {
+                GameApi.SkinNativeAdapter.Install(modConfig);
                 SkinRuntime.Initialize();
                 SkinRuntimeHooks.Initialize(modConfig);
                 initialized = true;

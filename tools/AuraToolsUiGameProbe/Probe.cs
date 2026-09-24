@@ -30,6 +30,7 @@ public static class Entry
         if (arg == null) return;
         var probe = new GameObject("AuraTools.ProductionUiProbe").AddComponent<Probe>();
         probe.Output = Path.GetFullPath(arg.Substring("-aura-toolbox-probe=".Length));
+        Aura.Testing.ProbeEnvironment.Initialize(probe.Output);
         Object.DontDestroyOnLoad(probe.gameObject);
     }
 }
@@ -40,6 +41,8 @@ public sealed partial class Probe : MonoBehaviour
     private readonly List<object> cases = new();
     private readonly List<string> errors = new();
     private readonly List<string> exercised = new();
+    private readonly List<string> reopenedPages = new();
+    private int expandedRelicGroups;
     private string[] expected = Array.Empty<string>();
     private bool complete;
     private float started;
@@ -74,8 +77,7 @@ public sealed partial class Probe : MonoBehaviour
         var settings = UIManager.Instance.ShowUI<SettingUI>("SettingUI");
         yield return Settle();
         parent = settings.transform;
-        var modules = AuraToolModuleHost.Catalog.VisibleModules.Where(m => m.Descriptor.HasSettingsPage
-            && m.GetType().Name == "DelegateAuraToolModule").ToArray();
+        var modules = AuraToolModuleHost.Catalog.VisibleModules.Where(m => m.Descriptor.HasSettingsPage).ToArray();
         expected = modules.Select(m => m.Descriptor.ModuleId).ToArray();
         if (expected.Length == 0) throw new Exception("Production module inventory is empty.");
         foreach (var size in new[] { new Vector2Int(1600, 900), new Vector2Int(1280, 720), new Vector2Int(922, 838), new Vector2Int(1024, 640), new Vector2Int(1920, 1080) })
@@ -120,6 +122,7 @@ public sealed partial class Probe : MonoBehaviour
                     var next = TopWindow();
                     if (next == window) throw new Exception("Reopen reused a destroyed hierarchy: " + id);
                     Click(CloseButton(next)); yield return Settle(); reopened.Deactivate(); reopened.Dispose();
+                    reopenedPages.Add(id);
                 }
             }
         }
@@ -138,11 +141,33 @@ public sealed partial class Probe : MonoBehaviour
         foreach (var label in labels)
         {
             var button = Buttons(window).FirstOrDefault(b => Label(b) == label && b.IsInteractable());
-            if (button == null) continue;
+            if (button == null) throw new Exception("Expected settings route is unavailable: " + id + "/" + label);
             Click(button); yield return Settle();
             var child = TopWindow();
             if (child == window) throw new Exception("Child route did not open: " + id + "/" + label);
             CaptureCase(child, id + "." + label, size);
+            if (id == "gameplay.starter-deck" && label == "编辑全局")
+            {
+                var relicTab = Buttons(child).First(button => Label(button).StartsWith("遗物 ", StringComparison.Ordinal));
+                Click(relicTab); yield return Settle();
+                var header = Buttons(child).First(button => button.name.StartsWith("Header-", StringComparison.Ordinal));
+                var content = header.transform.parent.Cast<Transform>().Single(node => node.name.StartsWith("Content-", StringComparison.Ordinal));
+                if (content.gameObject.activeSelf) throw new Exception("Relic regression requires an initially collapsed group.");
+                Click(header); yield return Settle();
+                if (!content.gameObject.activeInHierarchy || content.childCount == 0)
+                    throw new Exception("Expanding a relic group failed to create visible rows.");
+                int rowCount = content.childCount;
+                foreach (var relicButton in content.GetComponentsInChildren<Button>())
+                {
+                    var text = relicButton.GetComponentInChildren<TMP_Text>();
+                    if (text != null && (text.font == null || text.fontSharedMaterial == null))
+                        throw new Exception("Expanded relic button has no initialized font/material.");
+                }
+                CaptureCase(child, id + ".遗物展开", size);
+                Click(header); yield return Settle(); Click(header); yield return Settle();
+                if (content.childCount != rowCount) throw new Exception("Reopening a relic group duplicated its rows.");
+                expandedRelicGroups++;
+            }
             Click(CloseButton(child)); yield return Settle();
             if (window == null || !window.gameObject.activeInHierarchy) throw new Exception("Child close removed its owner.");
         }
@@ -209,6 +234,7 @@ public sealed partial class Probe : MonoBehaviour
 
     private void CaptureCase(Transform window,string id,Vector2Int requested)
     {
+        if (Screen.width != requested.x || Screen.height != requested.y) throw new Exception("Requested resolution was not applied: " + requested);
         ValidateStructuredLayout(window,id);
         var rect=(RectTransform)window;
         var canvas=window.GetComponentInParent<Canvas>().rootCanvas;
@@ -251,6 +277,7 @@ public sealed partial class Probe : MonoBehaviour
         if(clipping.Count>0)throw new Exception("Production text clipping in "+id+": "+string.Join(" | ",clipping));
         cases.Add(new{id,width=Screen.width,height=Screen.height,file,sharedControls=styles.Length,outlines=outlines.Length,
             canvasRegion,canvasPixels,textClipping=clipping,source="production module factory",font=window.GetComponentsInChildren<TMP_Text>().FirstOrDefault()?.font?.name});
+        File.WriteAllText(Path.Combine(Output,"progress.json"),JsonConvert.SerializeObject(new { cases = cases.Count, last = id, size = requested.ToString() }));
     }
 
     private void Capture(Canvas canvas,string file)
@@ -284,7 +311,7 @@ public sealed partial class Probe : MonoBehaviour
     private void Finish(string? error)
     {
         if(complete)return;complete=true;if(error!=null)errors.Add(error);
-        File.WriteAllText(Path.Combine(Output,"report.json"),JsonConvert.SerializeObject(new{success=errors.Count==0,expected,exercised,cases,errors,
+        File.WriteAllText(Path.Combine(Output,"report.json"),JsonConvert.SerializeObject(new{success=errors.Count==0,expected,exercised,cases,errors,reopenedPages,expandedRelicGroups,
             unity=Application.unityVersion,entry=typeof(CustomCardWorkshop).Assembly.Location,renderedPixels=true,
             evidence="Real game; live production factories; native fonts; read-only page browsing; text clipping is a failure."},Formatting.Indented));
         Application.Quit(errors.Count==0?0:1);

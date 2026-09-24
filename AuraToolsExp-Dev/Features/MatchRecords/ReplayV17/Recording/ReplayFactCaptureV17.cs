@@ -181,8 +181,17 @@ internal sealed class ReplayCaptureCatalogV17
         string stableId)
     {
         var provenance = Provenance(EntityContentKind(archetype), stableId);
-        var descriptorId = DescriptorId("entity", provenance);
+        var player = status?.fatherObject is FightPlayer || status?.fatherObject is OtherPlayer ? status?.fatherObject : null;
+        var skin = player == null ? null : AuraSkin.Shared.Mechanics.SkinRuntime.GetSelectedSkin(player.Id, player.InstanceId ?? "");
+        var boundIdle = status?.fatherObject?.AnimatedStateSprites != null
+            && status.fatherObject.AnimatedStateSprites.TryGetValue(IStatusManager.AnimatedState.Idle, out var idleFrames)
+                ? AuraSkin.Shared.Services.SkinAppearanceResources.DescribeFrames(idleFrames) : null;
+        var descriptorId = ReplayAppearanceIdentityV17.Entity(
+            DescriptorId("entity", provenance),
+            boundIdle?.QualifiedSkinId ?? skin?.QualifiedSkinId ?? "",
+            boundIdle == null ? skin?.ContentHash ?? "" : boundIdle.ContentHash + "|" + boundIdle.ResourcePath + "|" + boundIdle.ConfigurationJson);
         if (entities.TryGetValue(descriptorId, out var existing)) return existing;
+        var animationRoot = (status?.fatherObject as IRole)?.AnimationLocation ?? "";
         var descriptor = new ReplayEntityDescriptorV17
         {
             DescriptorId = descriptorId,
@@ -191,8 +200,11 @@ internal sealed class ReplayCaptureCatalogV17
             Name = First(Read(config?.Vars, "Name"), Localize(config, "Name"), Read(config?.data, "Name"), stableId),
             Subtitle = First(Read(config?.Vars, "Tag"), Read(config?.data, "Tag"), EntityContentKind(archetype)),
             NativePrefabResourcePath = First(Read(config?.Vars, "Model"), Read(config?.data, "Model")),
-            IdleResourcePath = AnimationResource(config, "Idle"),
+            IdleResourcePath = boundIdle?.ResourcePath ?? AuraSkin.Shared.Services.SkinAppearanceResources.ResolveAnimationPath(
+                string.IsNullOrWhiteSpace(animationRoot) ? AnimationResource(config, "Idle") : animationRoot.TrimEnd('/') + "/Idle"),
             PortraitResourcePath = First(
+                boundIdle?.PortraitResourcePath ?? (skin == null ? "" : AuraSkin.Shared.Services.SkinAppearanceResources.AssetPath(skin, "CareerImage")),
+                boundIdle != null || skin == null ? "" : AuraSkin.Shared.Services.SkinAppearanceResources.AssetPath(skin, "Avatar"),
                 Read(config?.Vars, "CareerImage"), Read(config?.data, "CareerImage"),
                 Read(config?.Vars, "Avatar"), Read(config?.data, "Avatar"),
                 Read(config?.Vars, "ChoiceIcon"), Read(config?.data, "ChoiceIcon"))
@@ -501,8 +513,14 @@ internal sealed class ReplayCaptureCatalogV17
         {
             var state = pair.Key;
             var animationLocation = role?.AnimationLocation ?? "";
+            var boundFrames = AuraSkin.Shared.Services.SkinAppearanceResources.DescribeFrames(pair.Value.Frames);
             IRole.AnimationConfig? animationConfig = null;
-            if (role != null && pair.Value.State.HasValue)
+            if (boundFrames != null && !string.IsNullOrWhiteSpace(boundFrames.ConfigurationJson))
+            {
+                animationConfig = JsonUtility.FromJson<IRole.AnimationConfig>(boundFrames.ConfigurationJson);
+                if (animationConfig?.AnimationPerFrame <= 0f) animationConfig = null;
+            }
+            if (boundFrames == null && role != null && pair.Value.State.HasValue)
             {
                 try { animationConfig = role.TryGetAnimationConfig(pair.Value.State.Value); }
                 catch { animationConfig = null; }
@@ -520,9 +538,9 @@ internal sealed class ReplayCaptureCatalogV17
             descriptor.Animations.Add(new ReplayAnimationDescriptorV17
             {
                 State = state,
-                ResourcePath = !string.IsNullOrWhiteSpace(animationLocation)
+                ResourcePath = boundFrames?.ResourcePath ?? AuraSkin.Shared.Services.SkinAppearanceResources.ResolveAnimationPath(!string.IsNullOrWhiteSpace(animationLocation)
                     ? animationLocation.TrimEnd('/') + "/" + state
-                    : AnimationResource(config, state),
+                    : AnimationResource(config, state)),
                 FrameDurationTicks = Math.Max(1L, (long)Math.Round(perFrame * ReplayProtocolV17.TimebaseTicksPerSecond)),
                 Loop = animationConfig?.isLoop
                        ?? (string.Equals(state, "Idle", StringComparison.OrdinalIgnoreCase)

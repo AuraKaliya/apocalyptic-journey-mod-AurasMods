@@ -77,6 +77,7 @@ public static class AuraUiComponents
         AuraUiTheme? theme = null)
     {
         var text = go.AddComponent<TextMeshProUGUI>();
+        text.autoSizeTextContainer = false;
         AuraUiNativeBridge.Apply(text, theme);
         text.text = value;
         text.fontSize = Math.Max(fontSize, minimumFontSize);

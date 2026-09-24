@@ -116,6 +116,7 @@ try
     Assert(!SkinPackageValidationPolicy.TryResolveSourceDirectory(packageDirectory, "character/missing", out _, out _, out _),
         "missing package sources are rejected");
 
+    TestSharing();
     Console.WriteLine($"AuraSkinShared tests passed: {assertions} assertions.");
 }
 finally
@@ -184,4 +185,82 @@ void Assert(bool condition, string name)
         throw new InvalidOperationException("Assertion failed: " + name);
     }
     assertions++;
+}
+
+void TestSharing()
+{
+    var groups = new[] {
+        new SkinCharacterGroup { GroupId = "amelia", Name = "阿米莉娅", CareerIds = new() { "career_1", "career_17" } },
+        new SkinCharacterGroup { GroupId = "emiya", Name = "厄米娅", CareerIds = new() { "career_6", "career_12", "career_18" } }
+    };
+    SkinCharacterRegistry.Register("Official", groups, new[] { "career_4", "career_13" });
+    SkinCharacterRegistry.Register("Official", groups, new[] { "career_4", "career_13" });
+    Assert(SkinRegistry.GetForCareer("17").Count == 2, "group members share existing package candidates without duplicating packages");
+    Assert(SkinRegistry.ResolveReference("career_17", "OwnerA:career_1:summer")?.OwnerModId == "OwnerA", "cross-form qualified references preserve their original owner");
+    Assert(SkinRegistry.ResolveReference("career_17", "summer", "OwnerA")?.OwnerModId == "OwnerA", "legacy owner references cannot select another owner");
+    Assert(SkinRegistry.ResolveReference("career_6", "OwnerA:career_1:summer") == null, "unrelated groups cannot borrow skins");
+    Assert(SkinRegistry.GetAllForCareer("career_13").Count == 0 && SkinCharacterRegistry.Members("career_4").Count == 0, "temporary forms are excluded");
+    var rejected = false;
+    try { SkinCharacterRegistry.Register("Foreign", new[] { new SkinCharacterGroup { GroupId = "collision", CareerIds = new() { "career_1", "Foreign_role" } } }); }
+    catch (ArgumentException) { rejected = true; }
+    Assert(rejected && SkinCharacterRegistry.Members("career_1").Count == 2, "conflicting foreign group registration is atomic");
+    groups[0].CareerIds.Clear();
+    Assert(SkinCharacterRegistry.Members("career_1").Count == 2, "caller mutation cannot change registered membership");
+    foreach (var id in new[] { "career_1", "career_17", "career_6", "career_12", "career_18", "career_13" })
+    {
+        AuraSkin.Shared.GameApi.CareerConfigApi.Careers[id] = new DataConfig {
+            data = new Dictionary<string,string> { ["Id"] = id, ["Name"] = id, ["Animation"] = "Native/" + id,
+                ["Character"] = "Portrait/" + id, ["CareerImage"] = "Portrait/" + id }
+        };
+        ResourceLoader.Frames["Native/" + id + "/Idle"] = new[] { new UnityEngine.Sprite { name = id } };
+    }
+    PlayerManager.Instance = new PlayerManager();
+    AuraSkin.Shared.Mechanics.SkinRuntime.Initialize();
+    Assert(SkinRegistry.GetForCareer("career_17").Any(skin => skin.QualifiedSkinId == "native://BaseGame/career_1"), "native appearances join package candidates");
+    Assert(!SkinRegistry.GetForCareer("career_17").Any(skin => skin.QualifiedSkinId == "native://BaseGame/career_17"), "own native appearance is the default, not a duplicate candidate");
+    var one = AuraSkin.Shared.GameApi.CareerConfigApi.Careers["career_1"];
+    var idol = AuraSkin.Shared.GameApi.CareerConfigApi.Careers["career_17"];
+    AuraSkin.Shared.Mechanics.SkinRuntime.Select(one, "native://BaseGame/career_17");
+    AuraSkin.Shared.Mechanics.SkinRuntime.Select(idol, "OwnerA:career_1:summer");
+    Assert(SkinSelectionStore.Get("career_1") == "native://BaseGame/career_17"
+        && SkinSelectionStore.Get("career_17") == "OwnerA:career_1:summer", "each form persists an independent selection");
+    AuraSkin.Shared.Mechanics.SkinRuntime.Select(idol, "not-a-skin");
+    Assert(SkinSelectionStore.Get("career_17") == "OwnerA:career_1:summer", "invalid selection does not erase an existing choice");
+    var native = SkinRegistry.FindQualified("native://BaseGame/career_17")!;
+    var rootA = AuraSkin.Shared.Mechanics.SkinRuntime.ResolveAnimationRoot("career_1", "local");
+    Assert(SkinAppearanceResources.ResolveAnimationPath(rootA + "/Idle") == "Native/career_17/Idle", "native appearance resolves original resources");
+    Assert(SkinAppearanceResources.ResolveAnimationPath(rootA + "/Special") == "Native/career_17/Idle", "missing native action uses the chosen appearance idle and config together");
+    Assert(!ResourceLoader.redirectedPaths.ContainsKey("Native/career_1/Idle"), "native addresses are never redirected");
+    AuraSkin.Shared.Mechanics.SkinRuntime.ApplyRemoteSelection(new SkinSelectionSnapshot { PlayerId = "remote", CareerId = "career_1" });
+    Assert(AuraSkin.Shared.Mechanics.SkinRuntime.GetSelectedSkin("career_1", "remote") == null, "remote default must not inherit the local skin");
+    AuraSkin.Shared.Mechanics.SkinRuntime.ApplyRemoteSelection(new SkinSelectionSnapshot { PlayerId = "remote", CareerId = "career_1", SkinId = "native",
+        QualifiedSkinId = native.QualifiedSkinId, ContentHash = "wrong" });
+    Assert(AuraSkin.Shared.Mechanics.SkinRuntime.GetSelectedSkin("career_1", "remote") == null, "hash mismatch stays at native presentation");
+    AuraSkin.Shared.Mechanics.SkinRuntime.ApplyRemoteSelection(new SkinSelectionSnapshot { PlayerId = "remote", CareerId = "career_1", SkinId = "native",
+        QualifiedSkinId = "native://BaseGame/career_1" });
+    var rootB = AuraSkin.Shared.Mechanics.SkinRuntime.ResolveAnimationRoot("career_1", "remote");
+    Assert(rootA != rootB && SkinAppearanceResources.ResolveAnimationPath(rootB + "/Idle") == "Native/career_1/Idle", "same-career players resolve independent animations");
+    AuraSkin.Shared.Mechanics.SkinRuntime.Reload();
+    Assert(AuraSkin.Shared.Mechanics.SkinRuntime.GetSelectedSkin("career_1", "remote")?.TargetCareerId == "career_1", "catalog reload retains remote selection");
+    var emiya = AuraSkin.Shared.GameApi.CareerConfigApi.Careers["career_12"];
+    AuraSkin.Shared.Mechanics.SkinRuntime.Select(emiya, "native://BaseGame/career_6");
+    Assert(AuraSkin.Shared.Mechanics.SkinRuntime.ResolveAnimationRoot("career_13", "local") == "", "battle transformation leaves native visuals in control");
+    Assert(AuraSkin.Shared.Mechanics.SkinRuntime.GetSelectedSkin("career_12", "local")?.TargetCareerId == "career_6", "returning from transformation restores the stored form selection");
+    AuraSkin.Shared.Mechanics.SkinRuntime.ConfigurePresentation(false, false);
+    Assert(AuraSkin.Shared.Mechanics.SkinRuntime.ResolveAnimationRoot("career_1", "local") == "", "module disable restores native lookup");
+    AuraSkin.Shared.Mechanics.SkinRuntime.ConfigurePresentation(true, true);
+    Assert(AuraSkin.Shared.Mechanics.SkinRuntime.GetSelectedSkin("career_1", "local")?.TargetCareerId == "career_17", "module reenable retains choices");
+    using (AuraSkin.Shared.Mechanics.SkinRuntime.PushScopedSelection("Test", "career_1", "local", ""))
+        Assert(AuraSkin.Shared.Mechanics.SkinRuntime.GetSelectedSkin("career_1", "local") == null, "explicit scoped default overrides a persisted custom skin");
+    Assert(AuraSkin.Shared.Mechanics.SkinRuntime.GetSelectedSkin("career_1", "local")?.TargetCareerId == "career_17", "scope disposal restores the persistent appearance");
+    SkinCharacterRegistry.Register("Content", new[] { new SkinCharacterGroup { GroupId = "amelia", Name = "阿米莉娅", CareerIds = new() { "Content_a", "Content_b" } } });
+    foreach (var id in new[] { "Content_a", "Content_b" })
+        AuraSkin.Shared.GameApi.CareerConfigApi.Careers[id] = new DataConfig { data = new Dictionary<string,string> { ["Id"] = id, ["Animation"] = "Mod/" + id } };
+    AuraSkin.Shared.Mechanics.SkinRuntime.Reload();
+    Assert(SkinRegistry.FindQualified("native://Content/Content_a")?.OwnerModId == "Content", "MOD original appearances preserve the content owner");
+    Assert(SkinRegistry.ResolveReference("career_1", "native://Content/Content_a") == null, "identical display names in another MOD never join a native group");
+    SkinCharacterRegistry.Unregister("Content");
+    SkinCharacterRegistry.Unregister("Official");
+    Assert(SkinRegistry.ResolveReference("career_17", "OwnerA:career_1:summer") == null
+        && SkinSelectionStore.Get("career_17") == "OwnerA:career_1:summer", "unregistering a group removes applicability without destroying retained user data");
 }

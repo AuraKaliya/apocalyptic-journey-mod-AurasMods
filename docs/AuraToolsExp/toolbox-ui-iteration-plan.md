@@ -210,7 +210,7 @@ MOD同步虽然没有自身设置入口，其大厅路径必须验收。事件CG
 源码稳定后执行一次 `tools/Build-MainSharedConsumers.ps1` 和 `tools/Test-SharedDllPackaging.ps1`。
 重复发布只能由新的源码修改/失败恢复触发。无关训练与回放协议测试不因UI目录共用而扩大执行。
 方案编写阶段不构建MOD；本轮实施已执行受控发布与安装校验。实机验证入口为
-`tools/Test-AuraToolsUiGame.ps1 -GameDataDirectory <游戏_Data目录>`，直接使用生产模块目录和工厂。
+`tools/Test-AuraGame.ps1 -Scenario toolbox -GameDataDirectory <游戏_Data目录>`，直接使用生产模块目录和工厂。
 
 ## 9. 终验收标准
 

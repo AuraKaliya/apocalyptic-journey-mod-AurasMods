@@ -1,0 +1,966 @@
+{
+  "schemaVersion": 1,
+  "name": "Aura acceptance",
+  "defaultProfile": "comprehensive",
+  "checks": [
+    {
+      "id": "build",
+      "layer": "build",
+      "kind": "script",
+      "path": "tools/Build-MainSharedConsumers.ps1",
+      "why": "先得到一组来自同一源码和宿主参考的产物，避免分别构建造成共享 DLL 不一致。",
+      "covers": [
+        "product-build"
+      ],
+      "arguments": {
+        "SkipPublish": true
+      },
+      "profiles": [
+        "comprehensive"
+      ],
+      "requires": []
+    },
+    {
+      "id": "tools-behavior",
+      "layer": "behavior",
+      "kind": "dotnet",
+      "path": "AuraToolsExp-Dev.Tests/AuraToolsExp-Dev.Tests.csproj",
+      "why": "验证配置、回放数据、开局、资源选择等可确定行为；不把断言数量当作界面正确的证据。",
+      "covers": [
+        "auratools"
+      ],
+      "arguments": {},
+      "profiles": [
+        "comprehensive",
+        "fast",
+        "automated"
+      ],
+      "requires": []
+    },
+    {
+      "id": "tools-content",
+      "layer": "content",
+      "kind": "script",
+      "path": "tools/Test-AuraToolsContent.ps1",
+      "why": "验证发布的配置、协议和资源引用闭合，能发现缺文件或错误归属。",
+      "covers": [
+        "auratools",
+        "cg",
+        "skins"
+      ],
+      "arguments": {},
+      "profiles": [
+        "comprehensive",
+        "fast",
+        "automated"
+      ],
+      "requires": []
+    },
+    {
+      "id": "media-runtime",
+      "layer": "artifact",
+      "kind": "script",
+      "path": "tools/Test-AuraToolsMedia.ps1",
+      "why": "实际编码和探测媒体，确认随包工具可用；检查源代码字符串不能证明编码成功。",
+      "covers": [
+        "replay-export"
+      ],
+      "arguments": {},
+      "profiles": [
+        "comprehensive",
+        "automated"
+      ],
+      "requires": []
+    },
+    {
+      "id": "terrias-behavior",
+      "layer": "behavior",
+      "kind": "script",
+      "path": "tools/Test-TerriasCSharp.ps1",
+      "why": "验证内容 MOD 的核心运行规则，复用本次构建避免二次发布。",
+      "covers": [
+        "terrias"
+      ],
+      "arguments": {
+        "SkipBuild": true
+      },
+      "profiles": [
+        "comprehensive",
+        "automated"
+      ],
+      "requires": []
+    },
+    {
+      "id": "terrias-content",
+      "layer": "content",
+      "kind": "script",
+      "path": "tools/Test-TerriasContent.ps1",
+      "why": "按全部 Data/Text 条目验证格式、引用和文本，避免只抽样可见界面。",
+      "covers": [
+        "terrias",
+        "cards",
+        "relics",
+        "roles"
+      ],
+      "arguments": {},
+      "profiles": [
+        "comprehensive",
+        "fast",
+        "automated"
+      ],
+      "requires": []
+    },
+    {
+      "id": "terrias-resources",
+      "layer": "content",
+      "kind": "script",
+      "path": "tools/Test-TerriasResources.ps1",
+      "why": "检查资源文件与注册声明的一致性。",
+      "covers": [
+        "terrias",
+        "visuals"
+      ],
+      "arguments": {},
+      "profiles": [
+        "comprehensive",
+        "fast",
+        "automated"
+      ],
+      "requires": []
+    },
+    {
+      "id": "terrias-events",
+      "layer": "content",
+      "kind": "script",
+      "path": "tools/Test-TerriasEvents.ps1",
+      "why": "验证事件链、选项和数据入口的一致性。",
+      "covers": [
+        "events",
+        "modes"
+      ],
+      "arguments": {},
+      "profiles": [
+        "comprehensive",
+        "automated"
+      ],
+      "requires": []
+    },
+    {
+      "id": "native-events",
+      "layer": "behavior",
+      "kind": "script",
+      "path": "tools/Test-WitchEventDataContracts.ps1",
+      "why": "保护宿主事件数据和联机事件的契约边界。",
+      "covers": [
+        "events",
+        "network"
+      ],
+      "arguments": {},
+      "profiles": [
+        "comprehensive",
+        "automated"
+      ],
+      "requires": []
+    },
+    {
+      "id": "elemental",
+      "layer": "behavior",
+      "kind": "script",
+      "path": "tools/Test-TerriasElemental.ps1",
+      "why": "元素结算和反应必须用结果断言验证，不能靠脚本包含某方法名。",
+      "covers": [
+        "elemental"
+      ],
+      "arguments": {},
+      "profiles": [
+        "comprehensive",
+        "automated"
+      ],
+      "requires": []
+    },
+    {
+      "id": "columbina",
+      "layer": "behavior",
+      "kind": "script",
+      "path": "tools/Test-TerriasColumbina.ps1",
+      "why": "覆盖角色状态机、技能与相关资源声明。",
+      "covers": [
+        "roles",
+        "columbina"
+      ],
+      "arguments": {},
+      "profiles": [
+        "comprehensive",
+        "automated"
+      ],
+      "requires": []
+    },
+    {
+      "id": "olimya",
+      "layer": "behavior",
+      "kind": "script",
+      "path": "tools/Test-TerriasOlimya.ps1",
+      "why": "覆盖货币、债务和角色规则的边界。",
+      "covers": [
+        "roles",
+        "olimya"
+      ],
+      "arguments": {},
+      "profiles": [
+        "comprehensive",
+        "automated"
+      ],
+      "requires": []
+    },
+    {
+      "id": "moon-return",
+      "layer": "behavior",
+      "kind": "script",
+      "path": "tools/Test-TerriasMoonHomecoming.ps1",
+      "why": "覆盖回归过程和保留状态，避免只测正常触发。",
+      "covers": [
+        "roles",
+        "columbina"
+      ],
+      "arguments": {},
+      "profiles": [
+        "comprehensive",
+        "automated"
+      ],
+      "requires": []
+    },
+    {
+      "id": "spirit-runtime",
+      "layer": "behavior",
+      "kind": "script",
+      "path": "tools/Test-SpiritRuntime.ps1",
+      "why": "召唤、成长、释放与身份关系需要可重放的边界案例。",
+      "covers": [
+        "spirit"
+      ],
+      "arguments": {},
+      "profiles": [
+        "comprehensive",
+        "automated"
+      ],
+      "requires": []
+    },
+    {
+      "id": "spirit-registry",
+      "layer": "content",
+      "kind": "script",
+      "path": "tools/Test-SpiritRegistry.ps1",
+      "why": "所有可捕获／可召唤条目需要完整注册。",
+      "covers": [
+        "spirit"
+      ],
+      "arguments": {},
+      "profiles": [
+        "comprehensive",
+        "automated"
+      ],
+      "requires": []
+    },
+    {
+      "id": "familiar-growth",
+      "layer": "behavior",
+      "kind": "script",
+      "path": "tools/Test-FamiliarGrowth.ps1",
+      "why": "验证成长计算及升级边界。",
+      "covers": [
+        "spirit"
+      ],
+      "arguments": {},
+      "profiles": [
+        "comprehensive",
+        "automated"
+      ],
+      "requires": []
+    },
+    {
+      "id": "field-presentation",
+      "layer": "behavior",
+      "kind": "script",
+      "path": "tools/Test-TerriasFieldPresentation.ps1",
+      "why": "验证领域表现状态的归属和生命周期。",
+      "covers": [
+        "visuals",
+        "roles"
+      ],
+      "arguments": {},
+      "profiles": [
+        "comprehensive",
+        "automated"
+      ],
+      "requires": []
+    },
+    {
+      "id": "core",
+      "layer": "behavior",
+      "kind": "script",
+      "path": "tools/Test-AuraSharedCore.ps1",
+      "why": "公共存储、注册、事务、恢复是所有产品的共同基础。",
+      "covers": [
+        "foundation"
+      ],
+      "arguments": {},
+      "profiles": [
+        "comprehensive",
+        "fast",
+        "automated"
+      ],
+      "requires": []
+    },
+    {
+      "id": "skin",
+      "layer": "behavior",
+      "kind": "script",
+      "path": "tools/Test-AuraSkinShared.ps1",
+      "why": "组内可用性、每形态选择、实例隔离及默认恢复需要单独保护。",
+      "covers": [
+        "skins"
+      ],
+      "arguments": {},
+      "profiles": [
+        "comprehensive",
+        "fast",
+        "automated"
+      ],
+      "requires": []
+    },
+    {
+      "id": "cg",
+      "layer": "behavior",
+      "kind": "script",
+      "path": "tools/Test-AuraCgShared.ps1",
+      "why": "验证 CG 选择、排队、冲突和释放，不代替真实解码与显示。",
+      "covers": [
+        "cg"
+      ],
+      "arguments": {},
+      "profiles": [
+        "comprehensive",
+        "automated"
+      ],
+      "requires": []
+    },
+    {
+      "id": "audio",
+      "layer": "behavior",
+      "kind": "script",
+      "path": "tools/Test-AudioArbiterShared.ps1",
+      "why": "验证声音归属和仲裁，不代替实际听感。",
+      "covers": [
+        "audio"
+      ],
+      "arguments": {},
+      "profiles": [
+        "comprehensive",
+        "automated"
+      ],
+      "requires": []
+    },
+    {
+      "id": "tooling",
+      "layer": "behavior",
+      "kind": "script",
+      "path": "tools/Test-AuraToolingShared.ps1",
+      "why": "第三方工具注册与卸载不得依赖具体内置模块数量。",
+      "covers": [
+        "extensions"
+      ],
+      "arguments": {},
+      "profiles": [
+        "comprehensive",
+        "automated"
+      ],
+      "requires": []
+    },
+    {
+      "id": "network",
+      "layer": "behavior",
+      "kind": "script",
+      "path": "tools/Test-MultiplayerRuntime.ps1",
+      "why": "验证发送者、去重、恢复和事务；真实传输仍需多机证据。",
+      "covers": [
+        "network"
+      ],
+      "arguments": {},
+      "profiles": [
+        "comprehensive",
+        "fast",
+        "automated"
+      ],
+      "requires": []
+    },
+    {
+      "id": "ai",
+      "layer": "behavior",
+      "kind": "script",
+      "path": "tools/Test-AuraCombatAi.ps1",
+      "why": "验证游戏内决策契约；不在常规游戏验收中启动长期训练。",
+      "covers": [
+        "ai"
+      ],
+      "arguments": {},
+      "profiles": [
+        "comprehensive",
+        "automated"
+      ],
+      "requires": []
+    },
+    {
+      "id": "ai-knowledge",
+      "layer": "content",
+      "kind": "script",
+      "path": "tools/Test-AuraCombatKnowledge.ps1",
+      "why": "验证支持的随包知识快照与编译规则；不代表覆盖当前宿主新增内容。",
+      "covers": [
+        "ai"
+      ],
+      "arguments": {},
+      "profiles": [
+        "comprehensive",
+        "automated"
+      ],
+      "requires": []
+    },
+    {
+      "id": "director",
+      "layer": "compatibility",
+      "kind": "script",
+      "path": "tools/Test-AuraDirectorDetour.ps1",
+      "why": "宿主控制流拦截需要匹配当前程序集与经过审查的能力。",
+      "covers": [
+        "opening",
+        "host"
+      ],
+      "arguments": {
+        "SkipProductBuild": true
+      },
+      "profiles": [
+        "comprehensive",
+        "automated"
+      ],
+      "requires": [
+        "build"
+      ]
+    },
+    {
+      "id": "native-map",
+      "layer": "compatibility",
+      "kind": "script",
+      "path": "tools/Test-TerriasNativeMapPreview.ps1",
+      "why": "地图预览跨越原生资源加载边界。",
+      "covers": [
+        "maps",
+        "host"
+      ],
+      "arguments": {},
+      "profiles": [
+        "comprehensive",
+        "automated"
+      ],
+      "requires": [
+        "build"
+      ]
+    },
+    {
+      "id": "native-rewards",
+      "layer": "behavior",
+      "kind": "script",
+      "path": "tools/Test-AuraNativeRewards.ps1",
+      "why": "保护原生奖励和内容扩展的归属。",
+      "covers": [
+        "rewards"
+      ],
+      "arguments": {
+        "SkipProductBuild": true
+      },
+      "profiles": [
+        "comprehensive",
+        "automated"
+      ],
+      "requires": [
+        "build"
+      ]
+    },
+    {
+      "id": "public-api",
+      "layer": "compatibility",
+      "kind": "script",
+      "path": "tools/Test-SharedRuntimeCompatibility.ps1",
+      "why": "保护公共 ABI，新增或删除都要审查后更新基线。",
+      "covers": [
+        "foundation"
+      ],
+      "arguments": {
+        "SkipBuild": true
+      },
+      "profiles": [
+        "comprehensive",
+        "automated"
+      ],
+      "requires": [
+        "build"
+      ]
+    },
+    {
+      "id": "architecture",
+      "layer": "architecture",
+      "kind": "script",
+      "path": "tools/Test-SharedArchitectureGuidelines.ps1",
+      "why": "只限制依赖方向和禁止的职责，不要求私有类名或实现顺序。",
+      "covers": [
+        "foundation"
+      ],
+      "arguments": {},
+      "profiles": [
+        "comprehensive",
+        "fast",
+        "automated"
+      ],
+      "requires": []
+    },
+    {
+      "id": "terrias-architecture",
+      "layer": "architecture",
+      "kind": "script",
+      "path": "tools/Test-TerriasArchitecture.ps1",
+      "why": "内容层与宿主接口的依赖边界需要静态防线。",
+      "covers": [
+        "terrias"
+      ],
+      "arguments": {},
+      "profiles": [
+        "comprehensive",
+        "automated"
+      ],
+      "requires": []
+    },
+    {
+      "id": "content-tool-boundary",
+      "layer": "architecture",
+      "kind": "script",
+      "path": "tools/Test-ContentToolSharedBoundary.ps1",
+      "why": "内容 MOD 与工具 MOD 保持独立，资源所有者不被工具冒领。",
+      "covers": [
+        "extensions",
+        "foundation"
+      ],
+      "arguments": {},
+      "profiles": [
+        "comprehensive",
+        "fast",
+        "automated"
+      ],
+      "requires": []
+    },
+    {
+      "id": "write-boundary",
+      "layer": "architecture",
+      "kind": "script",
+      "path": "tools/Test-SharedWriteEntrypoints.ps1",
+      "why": "持久写入必须经过既有事务与存储边界。",
+      "covers": [
+        "foundation"
+      ],
+      "arguments": {},
+      "profiles": [
+        "comprehensive",
+        "fast",
+        "automated"
+      ],
+      "requires": []
+    },
+    {
+      "id": "rpc-authority",
+      "layer": "architecture",
+      "kind": "script",
+      "path": "tools/Test-NetworkRpcAuthority.ps1",
+      "why": "静态扫描阻止未经发送者绑定的 RPC 入口；行为套件负责结果。",
+      "covers": [
+        "network"
+      ],
+      "arguments": {},
+      "profiles": [
+        "comprehensive",
+        "fast",
+        "automated"
+      ],
+      "requires": []
+    },
+    {
+      "id": "publication-recovery",
+      "layer": "behavior",
+      "kind": "script",
+      "path": "tools/Test-MainSharedConsumerPublishTransaction.ps1",
+      "why": "发布失败、缺文件和中断必须可回滚。",
+      "covers": [
+        "packaging"
+      ],
+      "arguments": {},
+      "profiles": [
+        "comprehensive",
+        "automated"
+      ],
+      "requires": []
+    },
+    {
+      "id": "release-inputs",
+      "layer": "behavior",
+      "kind": "script",
+      "path": "tools/Test-AuraReleaseInputs.ps1",
+      "why": "验证输入指纹和部署恢复，不允许拿旧测试收据给新产物放行。",
+      "covers": [
+        "packaging"
+      ],
+      "arguments": {},
+      "profiles": [
+        "comprehensive",
+        "automated"
+      ],
+      "requires": []
+    },
+    {
+      "id": "ui-design",
+      "layer": "content",
+      "kind": "script",
+      "path": "tools/Test-AuraToolsUiDesign.ps1",
+      "why": "设计令牌与对比度可静态计算，布局和操作要交给渲染测试。",
+      "covers": [
+        "ui"
+      ],
+      "arguments": {},
+      "profiles": [
+        "comprehensive",
+        "automated"
+      ],
+      "requires": []
+    },
+    {
+      "id": "unity-skin-ui",
+      "layer": "unity",
+      "kind": "script",
+      "path": "tools/Test-AuraSkinUnity.ps1",
+      "why": "真实 TMP/UGUI/Harmony 验证隐藏首次创建、长文本、比例、复用和异常释放。",
+      "covers": [
+        "skins",
+        "ui"
+      ],
+      "arguments": {
+        "UnityPath": "$UnityPath"
+      },
+      "profiles": [
+        "comprehensive",
+        "automated"
+      ],
+      "requires": []
+    },
+    {
+      "id": "unity-replay",
+      "layer": "unity",
+      "kind": "script",
+      "path": "tools/Test-AuraToolsReplayNativeUi.ps1",
+      "why": "验证回放的渲染宿主、UI 投影和资源生命周期。",
+      "covers": [
+        "replay",
+        "ui"
+      ],
+      "arguments": {
+        "UnityPath": "$UnityPath",
+        "GameDataDirectory": "$GameDataDirectory"
+      },
+      "profiles": [
+        "comprehensive",
+        "automated"
+      ],
+      "requires": []
+    },
+    {
+      "id": "unity-custom-card",
+      "layer": "unity",
+      "kind": "script",
+      "path": "tools/Test-CustomCardUnity.ps1",
+      "why": "通过生产 UI 验证编辑器交互和布局，不使用只长得相似的替代页面。",
+      "covers": [
+        "custom-cards",
+        "ui"
+      ],
+      "arguments": {
+        "GameDataDirectory": "$GameDataDirectory",
+        "UnityPath": "$UnityPath"
+      },
+      "profiles": [
+        "comprehensive",
+        "automated"
+      ],
+      "requires": []
+    },
+    {
+      "id": "host-xlua",
+      "layer": "unity",
+      "kind": "script",
+      "path": "tools/Test-CustomCardXLua.ps1",
+      "why": "用安装版本的 XLua 绑定执行生成脚本，覆盖 .NET 模拟无法证明的边界。",
+      "covers": [
+        "custom-cards",
+        "host"
+      ],
+      "arguments": {
+        "UnityPath": "$UnityPath",
+        "GameDataDirectory": "$GameDataDirectory"
+      },
+      "profiles": [
+        "comprehensive",
+        "automated"
+      ],
+      "requires": []
+    },
+    {
+      "id": "acceptance-harness",
+      "layer": "orchestration",
+      "kind": "script",
+      "path": "tools/Test-AuraAcceptanceHarness.ps1",
+      "why": "验证依赖闭包、失败阻断、空报告与未执行项目；测试入口本身不能制造假通过。",
+      "covers": [
+        "acceptance-harness"
+      ],
+      "arguments": {},
+      "profiles": [
+        "automated",
+        "comprehensive"
+      ],
+      "requires": []
+    },
+    {
+      "id": "host-renderer",
+      "layer": "compatibility",
+      "kind": "script",
+      "path": "tools/Test-AuraToolsUrpReplayRendererContractV17.ps1",
+      "why": "宿主 URP 私有成员变化会改变渲染安全边界，需要对真实程序集进行反射验证。",
+      "covers": [
+        "host-renderer"
+      ],
+      "arguments": {},
+      "profiles": [
+        "automated",
+        "comprehensive"
+      ],
+      "requires": []
+    },
+    {
+      "id": "model-registration",
+      "layer": "behavior",
+      "kind": "script",
+      "path": "tools/Test-AuraToolsBundledModelRegistrationIntegration.ps1",
+      "why": "验证随包模型注册及进程重启，不启动训练。",
+      "covers": [
+        "model-registration"
+      ],
+      "arguments": {
+        "SkipBuild": true
+      },
+      "profiles": [
+        "automated",
+        "comprehensive"
+      ],
+      "requires": [
+        "build"
+      ]
+    },
+    {
+      "id": "publish",
+      "layer": "publication",
+      "kind": "internal",
+      "path": "Publish-MainSharedConsumers",
+      "why": "所有所选自动化检查结束后统一发布并核对每个 DLL。",
+      "covers": [
+        "packaging"
+      ],
+      "arguments": {},
+      "profiles": [
+        "comprehensive"
+      ],
+      "requires": [
+        "build",
+        "tools-behavior",
+        "tools-content",
+        "media-runtime",
+        "terrias-behavior",
+        "terrias-content",
+        "terrias-resources",
+        "terrias-events",
+        "native-events",
+        "elemental",
+        "columbina",
+        "olimya",
+        "moon-return",
+        "spirit-runtime",
+        "spirit-registry",
+        "familiar-growth",
+        "field-presentation",
+        "core",
+        "skin",
+        "cg",
+        "audio",
+        "tooling",
+        "network",
+        "ai",
+        "ai-knowledge",
+        "director",
+        "native-map",
+        "native-rewards",
+        "public-api",
+        "architecture",
+        "terrias-architecture",
+        "content-tool-boundary",
+        "write-boundary",
+        "rpc-authority",
+        "publication-recovery",
+        "release-inputs",
+        "ui-design",
+        "unity-skin-ui",
+        "unity-replay",
+        "unity-custom-card",
+        "host-xlua",
+        "acceptance-harness",
+        "host-renderer",
+        "model-registration"
+      ]
+    },
+    {
+      "id": "game-toolbox",
+      "layer": "game",
+      "kind": "game",
+      "path": "toolbox",
+      "why": "在真实游戏中枚举实际模块工厂、缩放、展开子页并关闭重开，检查字体、层级和输入。",
+      "covers": [
+        "auratools",
+        "ui"
+      ],
+      "arguments": {},
+      "profiles": [
+        "comprehensive",
+        "game"
+      ],
+      "requires": [
+        "publish"
+      ]
+    },
+    {
+      "id": "game-workshop",
+      "layer": "game",
+      "kind": "game",
+      "path": "workshop",
+      "why": "在真实游戏中验证草稿不污染、输入编辑、工作区缩放和原生卡牌预览。",
+      "covers": [
+        "custom-cards",
+        "ui"
+      ],
+      "arguments": {},
+      "profiles": [
+        "comprehensive",
+        "game"
+      ],
+      "requires": [
+        "publish"
+      ]
+    },
+    {
+      "id": "game-archive",
+      "layer": "game",
+      "kind": "game",
+      "path": "archive",
+      "why": "隔离存档中验证冒险记录恢复及真实 CG 资源加载。",
+      "covers": [
+        "archive",
+        "cg"
+      ],
+      "arguments": {},
+      "profiles": [
+        "comprehensive",
+        "game"
+      ],
+      "requires": [
+        "publish"
+      ]
+    },
+    {
+      "id": "game-skins",
+      "layer": "game",
+      "kind": "game",
+      "path": "skins",
+      "why": "在真实宿主中验证原生外观互换、每形态记忆、变身边界和皮肤抽屉。",
+      "covers": [
+        "skins",
+        "ui"
+      ],
+      "arguments": {},
+      "profiles": [
+        "comprehensive",
+        "game"
+      ],
+      "requires": [
+        "publish"
+      ]
+    }
+  ],
+  "manual": [
+    {
+      "id": "two-peer-authority",
+      "covers": [
+        "network"
+      ],
+      "why": "单进程与桩不能证明真实发送者、网络次序和房主迁移。",
+      "requires": "两台独立客户端或真实独立进程网络会话",
+      "steps": [
+        "相同角色不同皮肤，双方显示独立；变身与变回保持角色设置。",
+        "加入、离开、重连；模块关闭和缺资源时不污染另一玩家。",
+        "由非房主触发并验证发送者绑定、去重和结算归属。"
+      ]
+    },
+    {
+      "id": "campaign-mechanics",
+      "covers": [
+        "roles",
+        "spirit",
+        "modes",
+        "events",
+        "maps",
+        "rewards"
+      ],
+      "why": "数据闭合和机制单测不能证明完整冒险调用顺序。",
+      "requires": "可控战斗与存档矩阵",
+      "steps": [
+        "乌娜、洛奈尔、哥伦比娅、奥莉米娅分别完成主动、被动、战斗结束及下一场。",
+        "捕获、召唤、死亡/收回、成长和跨战斗复用。",
+        "普通模式、太阳记忆、无尽之海/深渊：进入、分支、奖励、保存/读取、结算。"
+      ]
+    },
+    {
+      "id": "replay-av-session",
+      "covers": [
+        "replay",
+        "replay-export",
+        "audio"
+      ],
+      "why": "渲染夹具和结构验证不能证明完整录制、回放、导出及听感。",
+      "requires": "包含角色/意图/自定义卡/变身的真实对局",
+      "steps": [
+        "录制后关闭并重开资料库，连续播放、暂停、跳转及下一次打开。",
+        "导出视频并核对声音、节奏、画面和结束清理。"
+      ]
+    }
+  ],
+  "excluded": [
+    {
+      "id": "training",
+      "why": "长期训练和训练档案维护属于离线产品任务，另行显式运行。"
+    },
+    {
+      "id": "prototype-archive",
+      "why": "TestMods 是隔离原型，不作为两个正式产品的默认验收对象。"
+    }
+  ]
+}
