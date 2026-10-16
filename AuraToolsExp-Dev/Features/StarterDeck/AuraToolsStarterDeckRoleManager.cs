@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using AuraToolsExp.Dll.Config;
 using AuraToolsExp.Dll.Infrastructure;
@@ -15,7 +16,7 @@ public static class AuraToolsStarterDeckRoleManager
         var window = Settings.AuraToolsUi.CreateOverlay(
             "AuraTools.CustomStartRoleManager",
             parent,
-            "【世界推演】按角色自定义开局");
+            TextCatalog.Text("【世界推演】按角色自定义开局"));
         var toolbar = Settings.AuraToolsUi.CreateLayout("Toolbar", window.transform);
         Settings.AuraToolsUi.SetFixedHeight(toolbar, Settings.AuraToolsUi.ToolbarHeight);
         var toolbarLayout = toolbar.AddComponent<AuraTools.DetailUi.ToolboxFlowLayout>();
@@ -32,7 +33,7 @@ public static class AuraToolsStarterDeckRoleManager
             Settings.AuraToolsUi.MutedText,
             Settings.AuraToolsUi.TextMinHeight,
             1f);
-        Settings.AuraToolsUi.AddButton(toolbar.transform, "刷新", () => Show(parent), 78f);
+        Settings.AuraToolsUi.AddButton(toolbar.transform, TextCatalog.Text("刷新"), () => Show(parent), 78f);
 
         var content = Settings.AuraToolsUi.CreateScroll(window.transform, "CustomStartRoles");
         var roles = RoleCatalog.GetRoles(true);
@@ -40,7 +41,7 @@ public static class AuraToolsStarterDeckRoleManager
         {
             Settings.AuraToolsUi.AddText(
                 content,
-                "未检索到可配置角色。",
+                TextCatalog.Text("未检索到可配置角色。"),
                 Settings.AuraToolsUi.BodyFontSize,
                 TextAnchor.MiddleLeft,
                 Settings.AuraToolsUi.MutedText,
@@ -77,11 +78,11 @@ public static class AuraToolsStarterDeckRoleManager
         settings.Roles.TryGetValue(RoleCatalog.NormalizeRoleId(role.Id), out var local);
         var resolved = AuraToolsStarterDeckRuntime.ResolveEffectiveLoadout(role.Id);
         var cardStatus = local == null || local.InheritCards
-            ? "卡牌：继承全局 " + resolved.CardIds.Count + "/15"
-            : local.CardIds.Count == 0 ? "卡牌：游戏默认" : "卡牌：本角色 " + local.CardIds.Count + "/15";
+            ? TextCatalog.Text("卡牌：继承全局 {0}/15", resolved.CardIds.Count)
+            : local.CardIds.Count == 0 ? TextCatalog.Text("卡牌：游戏默认") : TextCatalog.Text("卡牌：本角色 {0}/15", local.CardIds.Count);
         var relicStatus = local == null || local.InheritRelics
-            ? "遗物：继承全局 " + resolved.RelicIds.Count + "/6"
-            : "遗物：本角色 " + local.RelicIds.Count + "/6";
+            ? TextCatalog.Text("遗物：继承全局 {0}/6", resolved.RelicIds.Count)
+            : TextCatalog.Text("遗物：本角色 {0}/6", local.RelicIds.Count);
         Settings.AuraToolsUi.AddText(
             row.transform,
             cardStatus + "　" + relicStatus,
@@ -92,7 +93,7 @@ public static class AuraToolsStarterDeckRoleManager
             1f);
         Settings.AuraToolsUi.AddButton(
             row.transform,
-            "编辑",
+            TextCatalog.Text("编辑"),
             () => AuraToolsStarterDeckEditor.ShowRole(overlayParent, role.Id, role.DisplayName),
             76f,
             34f);
@@ -100,7 +101,7 @@ public static class AuraToolsStarterDeckRoleManager
         {
             Settings.AuraToolsUi.AddButton(
                 row.transform,
-                "恢复全局",
+                TextCatalog.Text("恢复全局"),
                 () =>
                 {
                     AuraToolsStarterDeckRuntime.DeleteRoleSettings(role.Id);

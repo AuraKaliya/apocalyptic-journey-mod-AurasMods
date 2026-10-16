@@ -131,6 +131,41 @@ internal static partial class AuraToolsTestSuite
             ReplayOfflineAudioMixer.MixToWave(document, 30, 30, _ => source, mixed);
             Assert(File.ReadAllBytes(mixed).Skip(44).Any(value => value != 0),
                 "offline mixer resamples recorded PCM cues into the fixed 48 kHz stereo timeline");
+
+            var cue = document.PresentationEvents[0].Presentation!.Audio!;
+            cue.AssetSha256 = ""; cue.ResourcePath = "Effect/Hit"; cue.ProviderId = "Native.Effect";
+            Assert(ReplayAudioResourceIdentityV17.ResourcePath(cue) == "Sounds/Effect/Hit",
+                "sealed native short effect paths use the verified AudioManager qualification");
+            var unresolvedRejected = false;
+            try { ReplayOfflineAudioMixer.MixToWave(document, 30, 30, _ => source, mixed); }
+            catch (InvalidDataException) { unresolvedRejected = true; }
+            Assert(unresolvedRejected, "resource-only sound cannot silently disappear from exported audio");
+            var prepared = ReplayAudioDataV17.FromWave(File.ReadAllBytes(source));
+            ReplayOfflineAudioMixer.MixToWave(document, 30, 30, _ => source, mixed, _ => prepared);
+            var decoded = ReplayAudioDataV17.FromWave(File.ReadAllBytes(mixed));
+            Assert(decoded.Samples.Take(4800 * 2).All(value => value == 0)
+                && decoded.Samples.Skip(4800 * 2).Take(4800 * 2).Any(value => value != 0),
+                "resolved resource audio retains its actual samples and timeline offset in the export");
+            cue.GainQ16 = 0;
+            ReplayOfflineAudioMixer.MixToWave(document, 30, 30, _ => source, mixed, _ => prepared);
+            Assert(ReplayAudioDataV17.FromWave(File.ReadAllBytes(mixed)).Samples.All(value => value == 0),
+                "an explicitly muted cue produces legitimate silence");
+            cue.GainQ16 = 65_536;
+            cue.LoopStartSample = 0; cue.LoopEndSample = prepared.Samples.Length / prepared.Channels;
+            cue.DurationSamples = 24_000;
+            ReplayOfflineAudioMixer.MixToWave(document, 30, 30, _ => source, mixed, _ => prepared);
+            var looped = ReplayAudioDataV17.FromWave(File.ReadAllBytes(mixed)).Samples;
+            Assert(looped.Skip(14_400 * 2).Take(4_800 * 2).Any(value => value != 0)
+                && looped.Skip(33_600 * 2).All(value => value == 0),
+                "looping recorded sound survives the first clip length and stops at its recorded duration");
+            cue.ResourcePath = "Sounds/Effect/Hit";
+            Assert(ReplayAudioResourceIdentityV17.ResourcePath(cue) == cue.ResourcePath,
+                "already qualified native sound paths are not prefixed twice");
+            cue.ResourcePath = "Clip/Hit";
+            var historicalRejected = false;
+            try { ReplayAudioResourceIdentityV17.ResourcePath(cue); }
+            catch (InvalidDataException ex) { historicalRejected = ex.Message.Contains("重新录制", StringComparison.Ordinal); }
+            Assert(historicalRejected, "ambiguous historical clip names require re-recording rather than guessed sound assets");
         }
         finally
         {

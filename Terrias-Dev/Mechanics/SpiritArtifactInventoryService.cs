@@ -1,3 +1,5 @@
+using Terrias.Dll.Infrastructure;
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -69,7 +71,7 @@ public static class SpiritArtifactInventoryService
     {
         var pool = SpiritArtifactRegistry.Pool(poolId);
         if (pool == null || !pool.SetIds.Contains(setId ?? "", StringComparer.Ordinal))
-            return Failure("目标套装不属于所选祈愿池。");
+            return Failure(TextCatalog.Text("目标套装不属于所选祈愿池。"));
         var normalizedSetId = (setId ?? "").Trim();
         var changed = !string.Equals(document.ArtifactInventory.SelectedPoolId, pool.Id, StringComparison.Ordinal)
                       || !string.Equals(document.ArtifactInventory.TargetSetId, normalizedSetId, StringComparison.Ordinal);
@@ -85,9 +87,9 @@ public static class SpiritArtifactInventoryService
         string token)
     {
         var inventory = document.ArtifactInventory;
-        if (inventory.PreparedDraw != null) return Failure("已有一笔圣遗物抽取正在结算。");
+        if (inventory.PreparedDraw != null) return Failure(TextCatalog.Text("已有一笔圣遗物抽取正在结算。"));
         if (inventory.ProcessedDrawTokens.Contains(token, StringComparer.Ordinal))
-            return Failure("该抽取操作已经结算。");
+            return Failure(TextCatalog.Text("该抽取操作已经结算。"));
         var plan = SpiritArtifactRoller.PrepareTenDraw(
             inventory,
             inventory.SelectedPoolId,
@@ -119,9 +121,9 @@ public static class SpiritArtifactInventoryService
         var inventory = document.ArtifactInventory;
         var prepared = inventory.PreparedDraw;
         if (prepared == null || !string.Equals(prepared.Token, token, StringComparison.Ordinal))
-            return Failure("找不到待结算的圣遗物抽取。");
+            return Failure(TextCatalog.Text("找不到待结算的圣遗物抽取。"));
         if (inventory.Artifacts.Count + prepared.Results.Count > SpiritArtifactRegistry.InventoryCapacity)
-            return Failure("圣遗物仓库空间不足，无法结算抽取。");
+            return Failure(TextCatalog.Text("圣遗物仓库空间不足，无法结算抽取。"));
         if (inventory.ProcessedDrawTokens.Contains(token, StringComparer.Ordinal))
         {
             inventory.PreparedDraw = null;
@@ -129,11 +131,11 @@ public static class SpiritArtifactInventoryService
         }
         var existing = new HashSet<string>(inventory.Artifacts.Select(value => value.ArtifactUid), StringComparer.Ordinal);
         if (prepared.Results.Any(value => string.IsNullOrWhiteSpace(value.ArtifactUid) || !existing.Add(value.ArtifactUid)))
-            return Failure("抽取结果包含重复的圣遗物实例标识。");
+            return Failure(TextCatalog.Text("抽取结果包含重复的圣遗物实例标识。"));
         foreach (var artifact in prepared.Results)
         {
             if (!SpiritArtifactLoadoutResolver.ValidateItem(SpiritArtifactLoadoutResolver.ToBattleItem(artifact), out var reason))
-                return Failure("抽取结果校验失败：" + reason);
+                return Failure(TextCatalog.Text("抽取结果校验失败：{0}", reason));
         }
 
         var committed = prepared.Results.Select(value => value.Clone()).ToList();
@@ -161,7 +163,7 @@ public static class SpiritArtifactInventoryService
     {
         if (document.ArtifactInventory.PreparedDraw == null) return Success();
         if (!string.Equals(document.ArtifactInventory.PreparedDraw.Token, token ?? "", StringComparison.Ordinal))
-            return Failure("待取消的抽取令牌不匹配。");
+            return Failure(TextCatalog.Text("待取消的抽取令牌不匹配。"));
         document.ArtifactInventory.PreparedDraw = null;
         return Success();
     }
@@ -172,10 +174,10 @@ public static class SpiritArtifactInventoryService
         ISpiritArtifactRandom random)
     {
         var artifact = Find(document, artifactUid);
-        if (artifact == null) return Failure("未找到圣遗物。");
-        if (artifact.Level >= 5) return Failure("圣遗物已经达到最高等级。");
+        if (artifact == null) return Failure(TextCatalog.Text("未找到圣遗物。"));
+        if (artifact.Level >= 5) return Failure(TextCatalog.Text("圣遗物已经达到最高等级。"));
         var cost = SpiritArtifactRegistry.UpgradeCost(artifact.Level);
-        if (cost <= 0 || document.ArtifactInventory.Essence < cost) return Failure("精粹不足。");
+        if (cost <= 0 || document.ArtifactInventory.Essence < cost) return Failure(TextCatalog.Text("精粹不足。"));
         var roll = SpiritArtifactRoller.RollSubStat(artifact.Rarity, random);
         document.ArtifactInventory.Essence -= cost;
         artifact.InvestedEssence += cost;
@@ -188,7 +190,7 @@ public static class SpiritArtifactInventoryService
     public static SpiritArtifactOperationResult ToggleLock(SpiritCollectionDocument document, string artifactUid)
     {
         var artifact = Find(document, artifactUid);
-        if (artifact == null) return Failure("未找到圣遗物。");
+        if (artifact == null) return Failure(TextCatalog.Text("未找到圣遗物。"));
         artifact.Locked = !artifact.Locked;
         return new SpiritArtifactOperationResult { Success = true, Artifact = artifact.Clone() };
     }
@@ -199,10 +201,10 @@ public static class SpiritArtifactInventoryService
         bool locked)
     {
         var requested = new HashSet<string>(artifactUids ?? Array.Empty<string>(), StringComparer.Ordinal);
-        if (requested.Count == 0) return Failure("请选择需要操作的圣遗物。");
+        if (requested.Count == 0) return Failure(TextCatalog.Text("请选择需要操作的圣遗物。"));
         var artifacts = document.ArtifactInventory.Artifacts
             .Where(value => requested.Contains(value.ArtifactUid)).ToList();
-        if (artifacts.Count != requested.Count) return Failure("部分圣遗物已经不存在。");
+        if (artifacts.Count != requested.Count) return Failure(TextCatalog.Text("部分圣遗物已经不存在。"));
         foreach (var artifact in artifacts) artifact.Locked = locked;
         return new SpiritArtifactOperationResult
         {
@@ -216,15 +218,15 @@ public static class SpiritArtifactInventoryService
         IReadOnlyCollection<string> artifactUids)
     {
         var requested = new HashSet<string>(artifactUids ?? Array.Empty<string>(), StringComparer.Ordinal);
-        if (requested.Count == 0) return Failure("请选择需要分解的圣遗物。");
+        if (requested.Count == 0) return Failure(TextCatalog.Text("请选择需要分解的圣遗物。"));
         var artifacts = document.ArtifactInventory.Artifacts.Where(value => requested.Contains(value.ArtifactUid)).ToList();
-        if (artifacts.Count != requested.Count) return Failure("部分圣遗物已经不存在。");
+        if (artifacts.Count != requested.Count) return Failure(TextCatalog.Text("部分圣遗物已经不存在。"));
         var presetProtected = SpiritArtifactPresetService.ProtectedArtifactUids(document);
         if (artifacts.Any(value => presetProtected.Contains(value.ArtifactUid)))
-            return Failure("预设中的圣遗物无法分解。");
-        if (artifacts.Any(value => value.Locked)) return Failure("锁定的圣遗物无法分解。");
+            return Failure(TextCatalog.Text("预设中的圣遗物无法分解。"));
+        if (artifacts.Any(value => value.Locked)) return Failure(TextCatalog.Text("锁定的圣遗物无法分解。"));
         var equipped = EquippedUids(document);
-        if (artifacts.Any(value => equipped.Contains(value.ArtifactUid))) return Failure("已装备的圣遗物无法分解。");
+        if (artifacts.Any(value => equipped.Contains(value.ArtifactUid))) return Failure(TextCatalog.Text("已装备的圣遗物无法分解。"));
         var essence = artifacts.Sum(SpiritArtifactRoller.DismantleValue);
         document.ArtifactInventory.Artifacts.RemoveAll(value => requested.Contains(value.ArtifactUid));
         document.ArtifactInventory.Essence += essence;
@@ -254,7 +256,7 @@ public static class SpiritArtifactInventoryService
     public static SpiritArtifactOperationResult AcknowledgeReveal(SpiritCollectionDocument document, string token)
     {
         var removed = document.ArtifactInventory.PendingReveals.RemoveAll(value => Same(value.Token, token));
-        return removed > 0 ? Success() : Failure("抽取结果已经确认或不存在。");
+        return removed > 0 ? Success() : Failure(TextCatalog.Text("抽取结果已经确认或不存在。"));
     }
 
     public static SpiritArtifactInstance? Find(SpiritCollectionDocument document, string artifactUid)
@@ -296,7 +298,7 @@ public static class SpiritArtifactInventoryService
         => new(document.Instances.SelectMany(value => value.ArtifactLoadout?.ArtifactUids() ?? Array.Empty<string>()), StringComparer.Ordinal);
 
     private static SpiritArtifactOperationResult Success() => new() { Success = true };
-    private static SpiritArtifactOperationResult Failure(string reason) => new() { Reason = reason ?? "圣遗物操作失败。" };
+    private static SpiritArtifactOperationResult Failure(string reason) => new() { Reason = reason ?? TextCatalog.Text("圣遗物操作失败。") };
     private static bool Same(string? left, string? right) => string.Equals(left ?? "", right ?? "", StringComparison.Ordinal);
 }
 

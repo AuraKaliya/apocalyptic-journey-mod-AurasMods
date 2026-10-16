@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
@@ -63,11 +64,11 @@ public static class OptionalFileDialog
     public static void PickAudioFileAsync(string initialDirectory, Action<OptionalFileDialogResult> completed)
     {
         PickFileAsync(
-            "选择音频文件",
+            TextCatalog.Text("选择音频文件"),
             new[]
             {
-                new OptionalFileDialogFilter("音频文件", "*.mp3;*.wav;*.ogg"),
-                new OptionalFileDialogFilter("所有文件", "*.*")
+                new OptionalFileDialogFilter(TextCatalog.Text("音频文件"), "*.mp3;*.wav;*.ogg"),
+                new OptionalFileDialogFilter(TextCatalog.Text("所有文件"), "*.*")
             },
             "mp3",
             initialDirectory,
@@ -77,11 +78,11 @@ public static class OptionalFileDialog
     public static void PickImageFileAsync(string initialDirectory, Action<OptionalFileDialogResult> completed)
     {
         PickFileAsync(
-            "选择图片文件",
+            TextCatalog.Text("选择图片文件"),
             new[]
             {
-                new OptionalFileDialogFilter("图片文件", "*.png;*.jpg;*.jpeg"),
-                new OptionalFileDialogFilter("所有文件", "*.*")
+                new OptionalFileDialogFilter(TextCatalog.Text("图片文件"), "*.png;*.jpg;*.jpeg"),
+                new OptionalFileDialogFilter(TextCatalog.Text("所有文件"), "*.*")
             },
             "png",
             initialDirectory,
@@ -222,7 +223,7 @@ public static class OptionalFileDialog
     {
         if (filters.Length == 0)
         {
-            return new[] { new FilterSpec("所有文件", "*.*") };
+            return new[] { new FilterSpec(TextCatalog.Text("所有文件"), "*.*") };
         }
 
         var specs = new FilterSpec[filters.Length];

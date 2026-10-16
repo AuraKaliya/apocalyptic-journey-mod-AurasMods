@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using Terrias.Dll.Infrastructure;
@@ -118,7 +119,7 @@ public static class SpiritElementService
     {
         if (snapshot == null || !TryParse(snapshot.SpiritElementId, out _))
         {
-            reason = "精灵的元素快照无效。";
+            reason = TextCatalog.Text("精灵的元素快照无效。");
             return false;
         }
 

@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -12,35 +13,6 @@ using Newtonsoft.Json.Linq;
 using Witch;
 
 namespace AuraToolsExp.Dll.Features.PresetLibrary;
-
-internal sealed class AuraToolConfigCodecAudit
-{
-    internal string ModuleId { get; set; } = "";
-    internal string DisplayName { get; set; } = "";
-    internal string Risk { get; set; } = "low";
-    internal string ExportedSurface { get; set; } = "settings";
-    internal string ExcludedSurface { get; set; } = "runtime state";
-    internal string[] Dependencies { get; set; } = Array.Empty<string>();
-}
-
-internal sealed class AuraToolConfigCodecInspection
-{
-    internal bool Compatible { get; set; }
-    internal JObject NormalizedPayload { get; set; } = new();
-    internal List<string> Warnings { get; set; } = new();
-    internal string Error { get; set; } = "";
-}
-
-internal interface IAuraToolConfigCodec
-{
-    string ModuleId { get; }
-    int SchemaVersion { get; }
-    int MinimumReaderVersion { get; }
-    AuraToolConfigCodecAudit Audit { get; }
-    JObject Export();
-    AuraToolConfigCodecInspection Inspect(JObject payload, int schemaVersion, int minimumReaderVersion);
-    void Commit(JObject normalizedPayload);
-}
 
 internal sealed class DelegateAuraToolConfigCodec<T> : IAuraToolConfigCodec where T : class, new()
 {
@@ -90,12 +62,12 @@ internal sealed class DelegateAuraToolConfigCodec<T> : IAuraToolConfigCodec wher
         var result = new AuraToolConfigCodecInspection();
         if (minimumReaderVersion > SchemaVersion)
         {
-            result.Error = "配置需要更新版本的模块 Codec。";
+            result.Error = TextCatalog.Text("配置需要更新版本的模块 Codec。");
             return result;
         }
         if (schemaVersion > SchemaVersion)
         {
-            result.Warnings.Add("文件来自更新 Schema；只读取当前版本识别的字段。");
+            result.Warnings.Add(TextCatalog.Text("文件来自更新 Schema；只读取当前版本识别的字段。"));
         }
         try
         {
@@ -129,7 +101,7 @@ internal sealed class DelegateAuraToolConfigCodec<T> : IAuraToolConfigCodec wher
 
     public void Commit(JObject normalizedPayload)
     {
-        var value = normalizedPayload.ToObject<T>() ?? throw new InvalidDataException("模块配置无法反序列化：" + ModuleId);
+        var value = normalizedPayload.ToObject<T>() ?? throw new InvalidDataException(TextCatalog.Text("模块配置无法反序列化：{0}", ModuleId));
         normalize(value);
         commit(value);
     }
@@ -175,7 +147,7 @@ internal static class AuraToolConfigCodecRegistry
     {
         var result = new List<IAuraToolConfigCodec>
         {
-            Codec(Audit(AuraToolModuleIds.StarterDeck, "自定义开局", "resource", "卡牌、遗物、继承和模式", "运行时应用标记"),
+            Codec(Audit(AuraToolModuleIds.StarterDeck, TextCatalog.Text("自定义开局"), "resource", TextCatalog.Text("卡牌、遗物、继承和模式"), TextCatalog.Text("运行时应用标记")),
                 StarterDeckSettings.CurrentSchemaVersion,
                 () => AuraToolsConfigService.MatchExperience.StarterDeck,
                 value => value.Normalize(),
@@ -183,12 +155,12 @@ internal static class AuraToolConfigCodecRegistry
                     item => AuraToolsConfigService.MatchExperience.StarterDeck = item, AuraToolsConfigService.SaveStarterDeck),
                 importSanitize: SanitizeStarterDeck,
                 warnings: StarterDeckWarnings),
-            Codec(Audit(AuraToolModuleIds.CardRefresh, "卡牌刷新", "low"), 1,
+            Codec(Audit(AuraToolModuleIds.CardRefresh, TextCatalog.Text("卡牌刷新"), "low"), 1,
                 () => AuraToolsConfigService.MatchExperience.CardRefresh,
                 _ => { },
                 value => CommitSetting(AuraToolModuleIds.CardRefresh, value,
                     item => AuraToolsConfigService.MatchExperience.CardRefresh = item, AuraToolsConfigService.SaveCardRefresh)),
-            Codec(Audit(AuraToolModuleIds.Feast, "一键美餐", "low", "主开关与批处理上限", "角色 CG 的美餐资源子配置"),
+            Codec(Audit(AuraToolModuleIds.Feast, TextCatalog.Text("一键美餐"), "low", TextCatalog.Text("主开关与批处理上限"), TextCatalog.Text("角色 CG 的美餐资源子配置")),
                 FeastSettings.CurrentSchemaVersion,
                 () => new FeastGameplayPortableSettings
                 {
@@ -205,40 +177,36 @@ internal static class AuraToolConfigCodecRegistry
                         current.MaxBatchCount = item.MaxBatchCount;
                     }, AuraToolsConfigService.SaveFeast);
                 }),
-            Codec(Audit(AuraToolModuleIds.FeastCg, "角色 CG · 美餐资源", "resource", "美餐角色规则、选择与相对资源引用", "图片文件正文", AuraToolModuleIds.SkillCg, AuraToolModuleIds.Feast),
+            Codec(Audit(AuraToolModuleIds.FeastCg, TextCatalog.Text("角色 CG · 美餐资源"), "resource", TextCatalog.Text("美餐角色规则、选择与相对资源引用"), TextCatalog.Text("图片文件正文"), AuraToolModuleIds.SkillCg, AuraToolModuleIds.Feast),
                 FeastCgSettings.CurrentSchemaVersion,
                 () => AuraToolsConfigService.MatchExperience.Feast.Cg,
                 value => value.Normalize(),
                 value => CommitSetting(AuraToolModuleIds.FeastCg, value,
                     item => AuraToolsConfigService.MatchExperience.Feast.Cg = item, AuraToolsConfigService.SaveFeastCg)),
-            Codec(Audit(AuraToolModuleIds.SafeBox, "随身保险箱", "low"), 1,
+            Codec(Audit(AuraToolModuleIds.SafeBox, TextCatalog.Text("随身保险箱"), "low"), 1,
                 () => AuraToolsConfigService.MatchExperience.SafeBox,
                 _ => { },
                 value => CommitSetting(AuraToolModuleIds.SafeBox, value,
                     item => AuraToolsConfigService.MatchExperience.SafeBox = item, AuraToolsConfigService.SaveSafeBox)),
-            Codec(Audit(AuraToolModuleIds.Skin, "角色皮肤", "resource", "开关、选择与资源引用", "皮肤包文件"), 3,
-                () => AuraToolsConfigService.Skin,
-                value => value.Normalize(),
-                value => CommitSetting(AuraToolModuleIds.Skin, value,
-                    item => AuraToolsConfigService.Skin = item, AuraToolsConfigService.SaveSkin)),
-            Codec(Audit(AuraToolModuleIds.BattleBgm, "战斗背景音乐", "resource", "模式、角色规则与相对音频路径", "音频文件正文"), 1,
+            new AuraSkinConfigCodec(),
+            Codec(Audit(AuraToolModuleIds.BattleBgm, TextCatalog.Text("战斗背景音乐"), "resource", TextCatalog.Text("模式、角色规则与相对音频路径"), TextCatalog.Text("音频文件正文")), 1,
                 () => AuraToolsConfigService.Audio.BattleBgm,
                 value => value.Normalize("Audio/Global/all/BattleBgm/AuraToolsExp/default-battle-bgm/content.mp3", -1000, false),
                 value => CommitSetting(AuraToolModuleIds.BattleBgm, value,
                     item => AuraToolsConfigService.Audio.BattleBgm = item, AuraToolsConfigService.SaveBattleBgm),
                 warnings: AudioWarnings),
-            Codec(Audit(AuraToolModuleIds.CardUseAudio, "出牌音效", "resource", "模式、角色规则与相对音频路径", "音频文件正文"), 1,
+            Codec(Audit(AuraToolModuleIds.CardUseAudio, TextCatalog.Text("出牌音效"), "resource", TextCatalog.Text("模式、角色规则与相对音频路径"), TextCatalog.Text("音频文件正文")), 1,
                 () => AuraToolsConfigService.Audio.CardUse,
                 value => value.Normalize("Audio/Global/all/CardUse/AuraToolsExp/default-card-use/content.mp3", -1000, false),
                 value => CommitSetting(AuraToolModuleIds.CardUseAudio, value,
                     item => AuraToolsConfigService.Audio.CardUse = item, AuraToolsConfigService.SaveCardUseAudio),
                 warnings: AudioWarnings),
-            Codec(Audit(AuraToolModuleIds.PixelEmoji, "像素表情", "data", "启停、同步和收藏引用", "作品库帧数据"), AuraToolsPixelEmojiSettings.CurrentSchemaVersion,
+            Codec(Audit(AuraToolModuleIds.PixelEmoji, TextCatalog.Text("像素表情"), "data", TextCatalog.Text("启停、同步和收藏引用"), TextCatalog.Text("作品库帧数据")), AuraToolsPixelEmojiSettings.CurrentSchemaVersion,
                 () => AuraToolsConfigService.PixelEmoji,
                 value => value.Normalize(),
                 value => CommitSetting(AuraToolModuleIds.PixelEmoji, value,
                     item => AuraToolsConfigService.PixelEmoji = item, AuraToolsConfigService.SavePixelEmoji)),
-            Codec(Audit(AuraToolModuleIds.SkillCg, "角色 CG", "resource", "技能、美餐与低生命规则和资源引用", "卡牌/事件 CG 子配置、图片正文"), AuraToolsSkillCgSettings.CurrentSchemaVersion,
+            Codec(Audit(AuraToolModuleIds.SkillCg, TextCatalog.Text("角色 CG"), "resource", TextCatalog.Text("技能、美餐与低生命规则和资源引用"), TextCatalog.Text("卡牌/事件 CG 子配置、图片正文")), AuraToolsSkillCgSettings.CurrentSchemaVersion,
                 () => AuraToolsConfigService.SkillCg,
                 value => value.Normalize(),
                 value =>
@@ -254,58 +222,58 @@ internal static class AuraToolConfigCodecRegistry
                     payload.Remove("eventCg");
                     return payload;
                 }),
-            Codec(Audit(AuraToolModuleIds.CardUseCg, "卡牌 CG", "resource", "注册项启停引用", "CG 图片正文"), AuraToolsCardUseCgSettings.CurrentSchemaVersion,
+            Codec(Audit(AuraToolModuleIds.CardUseCg, TextCatalog.Text("卡牌 CG"), "resource", TextCatalog.Text("注册项启停引用"), TextCatalog.Text("CG 图片正文")), AuraToolsCardUseCgSettings.CurrentSchemaVersion,
                 () => AuraToolsConfigService.SkillCg.CardUseCg,
                 value => value.Normalize(),
                 value => CommitSetting(AuraToolModuleIds.CardUseCg, value,
                     item => AuraToolsConfigService.SkillCg.CardUseCg = item, AuraToolsConfigService.SaveCardUseCg)),
-            Codec(Audit(AuraToolModuleIds.EventCg, "事件 CG", "resource", "事件触发、背景与队伍场景表现", "CG 图片正文"), AuraToolsEventCgSettings.CurrentSchemaVersion,
+            Codec(Audit(AuraToolModuleIds.EventCg, TextCatalog.Text("事件 CG"), "resource", TextCatalog.Text("事件触发、背景与队伍场景表现"), TextCatalog.Text("CG 图片正文")), AuraToolsEventCgSettings.CurrentSchemaVersion,
                 () => AuraToolsConfigService.SkillCg.EventCg,
                 value => value.Normalize(),
                 value => CommitSetting(AuraToolModuleIds.EventCg, value,
                     item => AuraToolsConfigService.SkillCg.EventCg = item, AuraToolsConfigService.SaveEventCg)),
-            Codec(Audit(AuraToolModuleIds.DamageStatistics, "DPT 统计", "data", "统计展示与采集设置", "伤害数据库"), 1,
+            Codec(Audit(AuraToolModuleIds.DamageStatistics, TextCatalog.Text("DPT 统计"), "data", TextCatalog.Text("统计展示与采集设置"), TextCatalog.Text("伤害数据库")), 1,
                 () => AuraToolsConfigService.MatchExperience.DamageMeter,
                 value => value.Normalize(),
                 value => CommitSetting(AuraToolModuleIds.DamageStatistics, value,
                     item => AuraToolsConfigService.MatchExperience.MatchRecords.Statistics = item, AuraToolsConfigService.SaveDamageStatistics)),
-            Codec(Audit(AuraToolModuleIds.BattleReplay, "战斗回放", "data", "记录、保留与导出设置", "回放数据库、视频和临时帧"), 1,
+            Codec(Audit(AuraToolModuleIds.BattleReplay, TextCatalog.Text("战斗回放"), "data", TextCatalog.Text("记录、保留与导出设置"), TextCatalog.Text("回放数据库、视频和临时帧")), 1,
                 () => AuraToolsConfigService.MatchExperience.MatchRecords.Replay,
                 value => value.Normalize(),
                 value => CommitSetting(AuraToolModuleIds.BattleReplay, value,
                     item => AuraToolsConfigService.MatchExperience.MatchRecords.Replay = item, AuraToolsConfigService.SaveBattleReplay)),
-            Codec(Audit(AuraToolModuleIds.ModSync, "MOD 配置同步", "low"), 1,
+            Codec(Audit(AuraToolModuleIds.ModSync, TextCatalog.Text("MOD 配置同步"), "low"), 1,
                 () => AuraToolsConfigService.MatchExperience.ModSync,
                 _ => { },
                 value => CommitSetting(AuraToolModuleIds.ModSync, value,
                     item => AuraToolsConfigService.MatchExperience.ModSync = item, AuraToolsConfigService.SaveModSync)),
-            Codec(Audit(AuraToolModuleIds.AutoBattle, "自动战斗与策略模型实验室", "high", "运行模式、模型引用和评估参数", "模型文件、训练样本、模型风险确认记录"), 1,
+            Codec(Audit(AuraToolModuleIds.AutoBattle, TextCatalog.Text("自动战斗与策略模型实验室"), "high", TextCatalog.Text("运行模式、模型引用和评估参数"), TextCatalog.Text("模型文件、训练样本、模型风险确认记录")), 1,
                 () => AuraToolsConfigService.MatchExperience.AutoBattle,
                 value => value.Normalize(),
                 value => CommitSetting(AuraToolModuleIds.AutoBattle, value,
                     item => AuraToolsConfigService.MatchExperience.AutoBattle = item, AuraToolsConfigService.SaveAutoBattle),
                 SanitizeAutoBattle),
-            Codec(Audit(AuraToolModuleIds.FileLogging, "文件日志", "low", "日志等级、镜像与保留设置", "日志正文和机器路径"), 5,
+            Codec(Audit(AuraToolModuleIds.FileLogging, TextCatalog.Text("文件日志"), "low", TextCatalog.Text("日志等级、镜像与保留设置"), TextCatalog.Text("日志正文和机器路径")), 5,
                 () => AuraToolsConfigService.Logging,
                 value => value.Normalize(),
                 value => CommitSetting(AuraToolModuleIds.FileLogging, value,
                     item => AuraToolsConfigService.Logging = item, AuraToolsConfigService.SaveLogging)),
-            Codec(Audit(AuraToolModuleIds.PresetLibrary, "妙妙方案库", "low", "启停与方案数量上限", "方案文件与应用前备份"), 1,
+            Codec(Audit(AuraToolModuleIds.PresetLibrary, TextCatalog.Text("妙妙方案库"), "low", TextCatalog.Text("启停与方案数量上限"), TextCatalog.Text("方案文件与应用前备份")), 1,
                 () => AuraToolsConfigService.PresetLibrary,
                 value => value.Normalize(),
                 value => CommitSetting(AuraToolModuleIds.PresetLibrary, value,
                     item => AuraToolsConfigService.PresetLibrary = item, AuraToolsConfigService.SavePresetLibrary)),
-            Codec(Audit(AuraToolModuleIds.ModHealth, "MOD 健康检查", "low"), 1,
+            Codec(Audit(AuraToolModuleIds.ModHealth, TextCatalog.Text("MOD 健康检查"), "low"), 1,
                 () => AuraToolsConfigService.ModHealth,
                 value => value.Normalize(),
                 value => CommitSetting(AuraToolModuleIds.ModHealth, value,
                     item => AuraToolsConfigService.ModHealth = item, AuraToolsConfigService.SaveModHealth)),
-            Codec(Audit(AuraToolModuleIds.LobbyStatus, "大厅状态面板", "low"), 1,
+            Codec(Audit(AuraToolModuleIds.LobbyStatus, TextCatalog.Text("大厅状态面板"), "low"), 1,
                 () => AuraToolsConfigService.LobbyStatus,
                 value => value.Normalize(),
                 value => CommitSetting(AuraToolModuleIds.LobbyStatus, value,
                     item => AuraToolsConfigService.LobbyStatus = item, AuraToolsConfigService.SaveLobbyStatus)),
-            Codec(Audit(AuraToolModuleIds.AdventureArchive, "冒险历程", "data", "记录开关与保留策略", "冒险数据库"), 1,
+            Codec(Audit(AuraToolModuleIds.AdventureArchive, TextCatalog.Text("冒险历程"), "data", TextCatalog.Text("记录开关与保留策略"), TextCatalog.Text("冒险数据库")), 1,
                 () => AuraToolsConfigService.AdventureArchive,
                 value => value.Normalize(),
                 value => CommitSetting(AuraToolModuleIds.AdventureArchive, value,
@@ -347,8 +315,8 @@ internal static class AuraToolConfigCodecRegistry
             ModuleId = moduleId,
             DisplayName = displayName,
             Risk = risk,
-            ExportedSurface = exported,
-            ExcludedSurface = excluded,
+            ExportedSurface = TextCatalog.Text(exported),
+            ExcludedSurface = TextCatalog.Text(excluded),
             Dependencies = dependencies ?? Array.Empty<string>()
         };
     }
@@ -404,11 +372,11 @@ internal static class AuraToolConfigCodecRegistry
             var resolved = StarterDeckCardCatalog.ResolveCardId(cardId);
             if (!StarterDeckCardCatalog.IsValidCard(resolved))
             {
-                yield return "当前未注册卡牌，导入时已忽略：" + cardId;
+                yield return TextCatalog.Text("当前未注册卡牌，导入时已忽略：{0}", cardId);
             }
             else if (StarterDeckCardCatalog.IsStarterDeckExcludedCard(resolved))
             {
-                yield return "卡牌按现有自定义开局规则不可选，导入时已忽略：" + cardId;
+                yield return TextCatalog.Text("卡牌按现有自定义开局规则不可选，导入时已忽略：{0}", cardId);
             }
         }
         foreach (var relicId in profiles.SelectMany(profile => profile?.RelicIds ?? new List<string>())
@@ -418,13 +386,13 @@ internal static class AuraToolConfigCodecRegistry
             var resolved = StarterRelicCatalog.ResolveRelicId(relicId);
             if (!StarterRelicCatalog.IsValidRelic(resolved))
             {
-                yield return "当前未注册遗物，导入时已忽略：" + relicId;
+                yield return TextCatalog.Text("当前未注册遗物，导入时已忽略：{0}", relicId);
             }
         }
         foreach (var roleId in (settings.Roles ?? new Dictionary<string, StarterDeckLocalProfileSettings>()).Keys
                      .Where(id => !IsRegisteredRole(id)))
         {
-            yield return "当前未注册角色，其覆盖配置已忽略：" + roleId;
+            yield return TextCatalog.Text("当前未注册角色，其覆盖配置已忽略：{0}", roleId);
         }
     }
 
@@ -468,7 +436,7 @@ internal static class AuraToolConfigCodecRegistry
             var resolved = AuraToolsConfigService.ResolveConfiguredPath(path!);
             if (!string.IsNullOrWhiteSpace(resolved) && !File.Exists(resolved))
             {
-                yield return "当前未找到音频引用：" + path;
+                yield return TextCatalog.Text("当前未找到音频引用：{0}", path);
             }
         }
     }

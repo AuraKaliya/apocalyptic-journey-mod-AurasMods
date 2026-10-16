@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using Terrias.Dll.Contracts;
 using System;
 using System.Collections.Generic;
@@ -40,6 +41,7 @@ public static class SpiritSummonService
 
     public static void FlushPendingCardReturns(string source)
     {
+        if (!BattleLifecycleApi.AcceptsCompanionContinuation) return;
         PendingCardGrant[] pending;
         lock (NetworkSync)
         {
@@ -50,6 +52,11 @@ public static class SpiritSummonService
         {
             TryDeliverCard(item, null, source);
         }
+    }
+
+    public static bool HasPendingCardReturns
+    {
+        get { lock (NetworkSync) return PendingCardGrants.Count > 0; }
     }
 
     public static bool TrySummon(ScriptExecutor self)
@@ -244,19 +251,19 @@ public static class SpiritSummonService
         snapshot = decoded;
         if (owner == null)
         {
-            reason = "召唤信息已经失效。";
+            reason = TextCatalog.Text("召唤信息已经失效。");
             return false;
         }
 
         if (FightManager.Instance == null || FightManager.Instance.fightType == FightType.None)
         {
-            reason = "只能在战斗中召唤。";
+            reason = TextCatalog.Text("只能在战斗中召唤。");
             return false;
         }
 
         if (!HasIdle(snapshot.IdlePath))
         {
-            reason = "来源动画暂时不可用。";
+            reason = TextCatalog.Text("来源动画暂时不可用。");
             return false;
         }
 
@@ -875,7 +882,8 @@ public static class SpiritSummonService
                 return;
             }
 
-            PendingCardGrants[pending.EventId] = pending;
+            if (PendingCardGrants.TryGetValue(pending.EventId, out var existing)) pending = existing;
+            else PendingCardGrants.Add(pending.EventId, pending);
         }
 
         TryDeliverCard(pending, preferredExecutor, source);
@@ -894,6 +902,10 @@ public static class SpiritSummonService
 
         var localStatus = FightPlayer.Instance?.Status;
         if (localStatus == null || !IsLocalOwner(pending.OwnerStatusId))
+        {
+            return false;
+        }
+        if (!BattleLifecycleApi.AcceptsCompanionContinuation || CardApi.AvailableHandSlots() == 0)
         {
             return false;
         }

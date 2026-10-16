@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -260,7 +261,7 @@ public sealed class FeastRoleSettings
             ManualResources.Add(new FeastManualResourceSettings
             {
                 ManualId = "legacy-local",
-                DisplayName = string.IsNullOrWhiteSpace(DisplayName) ? "人工配置" : DisplayName + " - 人工配置",
+                DisplayName = string.IsNullOrWhiteSpace(DisplayName) ? TextCatalog.Text("人工配置") : TextCatalog.Text("{0} - 人工配置", DisplayName),
                 Resource = LocalResource,
                 SeedHash = LocalSeedHash,
                 ContentHash = LocalContentHash,
@@ -363,7 +364,7 @@ public sealed class FeastManualResourceSettings
     public void Normalize()
     {
         ManualId = (ManualId ?? "").Trim();
-        DisplayName = string.IsNullOrWhiteSpace(DisplayName) ? "人工配置" : DisplayName.Trim();
+        DisplayName = string.IsNullOrWhiteSpace(DisplayName) ? TextCatalog.Text("人工配置") : DisplayName.Trim();
         Resource = (Resource ?? "").Trim().Replace('\\', '/').TrimStart('/');
         SeedHash = (SeedHash ?? "").Trim();
         ContentHash = (ContentHash ?? "").Trim();

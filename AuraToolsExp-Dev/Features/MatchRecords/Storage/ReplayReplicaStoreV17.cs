@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.IO;
 using AuraToolsExp.Dll.Features.MatchRecords.Analysis;
@@ -23,7 +24,7 @@ internal static class ReplayReplicaStoreV17
         var existing = database.Get(id);
         if (existing != null)
         {
-            if (string.Equals(existing.ContentSha256, root, StringComparison.OrdinalIgnoreCase)) return "联机权威回放已存在，根哈希一致。";
+            if (string.Equals(existing.ContentSha256, root, StringComparison.OrdinalIgnoreCase)) return TextCatalog.Text("联机权威回放已存在，根哈希一致。");
             throw new InvalidDataException("Canonical replay record identity collision.");
         }
         var record = transfer.Record;
@@ -33,7 +34,7 @@ internal static class ReplayReplicaStoreV17
         if (!database.SaveV17(record, transfer.Envelope, MatchAnalysisBuilder.BuildV17(record, transfer.Envelope.Document)))
             throw new IOException("Canonical replay replica was not committed.");
         database.EnforceAutoLimit(limit);
-        return "联机权威回放已验证并提交：" + record.RecordId + "。";
+        return TextCatalog.Text("联机权威回放已验证并提交：{0}。", record.RecordId);
     }
 
     internal static int Recover(MatchRecordDatabase database, int limit, Action<string>? rejected = null)

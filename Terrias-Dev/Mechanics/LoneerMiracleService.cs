@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -85,7 +86,7 @@ public static class LoneerMiracleService
         TerriasLog.Info("Loneer fight state initialized: owner=" + self.Self.InstanceId
             + ", starStoneBlack=" + StarStonePouchService.CurrentBlackStones(self)
             + ", clock=" + state.ClockValue);
-        RequestGuidanceSelection(self, state, "\u9009\u62e9\u3010\u6307\u5f15\u724c\u3011");
+        RequestGuidanceSelection(self, state, TextCatalog.Text("选择【指引牌】"));
     }
 
     public static void PreparePolymorphEntry(ScriptExecutor self)
@@ -122,7 +123,7 @@ public static class LoneerMiracleService
             && !state.SelectionPending
             && !state.SelectionScheduled)
         {
-            RequestGuidanceSelection(self, state, "\u9009\u62e9\u3010\u6307\u5f15\u724c\u3011");
+            RequestGuidanceSelection(self, state, TextCatalog.Text("选择【指引牌】"));
         }
 
         TerriasLog.Info("Loneer polymorph state prepared: owner=" + self.Self.InstanceId
@@ -416,7 +417,7 @@ public static class LoneerMiracleService
     {
         if (!IsActive())
         {
-            PlayerApi.ShowCaption("\u767e\u53d8\uff1a\u6d1b\u5948\u5c14\u6280\u80fd\u5df2\u88ab\u5f53\u524d\u5316\u8eab\u8986\u76d6\u3002");
+            PlayerApi.ShowCaption(TextCatalog.Text("百变：洛奈尔技能已被当前化身覆盖。"));
             return;
         }
 
@@ -438,13 +439,13 @@ public static class LoneerMiracleService
         if (cooldown > 0)
         {
             SetMorningPrayerCooldown(self, state, cooldown);
-            PlayerApi.ShowCaption("\u6668\u661f\u7948\u613f\u5c1a\u672a\u51b7\u5374\u3002");
+            PlayerApi.ShowCaption(TextCatalog.Text("晨星祈愿尚未冷却。"));
             return;
         }
 
         if (state.SelectionPending || state.SelectionScheduled)
         {
-            PlayerApi.ShowCaption("【指引牌】选择尚未提交，晨星祈愿未释放。");
+            PlayerApi.ShowCaption(TextCatalog.Text("【指引牌】选择尚未提交，晨星祈愿未释放。"));
             TerriasLog.InfoAlways("[MorningPrayerAttempt] guidance selection still pending before use: owner="
                 + self.Self.InstanceId
                 + ", pending="
@@ -457,8 +458,8 @@ public static class LoneerMiracleService
 
         if (string.IsNullOrWhiteSpace(state.GuidanceCardId))
         {
-            PlayerApi.ShowCaption("\u5c1a\u672a\u9009\u5b9a\u3010\u6307\u5f15\u724c\u3011\u3002");
-            RequestGuidanceSelection(self, state, "\u9009\u62e9\u3010\u6307\u5f15\u724c\u3011");
+            PlayerApi.ShowCaption(TextCatalog.Text("尚未选定【指引牌】。"));
+            RequestGuidanceSelection(self, state, TextCatalog.Text("选择【指引牌】"));
             return;
         }
 
@@ -546,14 +547,14 @@ public static class LoneerMiracleService
                             ReduceBlackStoneMax(self, state, blackStoneCapReduction);
                         }
                         MiracleClockService.ResetToMaxAndGrantStarlight(self, state, "NaturalMorningStar:" + source);
-                        PlayerApi.ShowCaption("\u81ea\u7136\u6668\u661f\uff1a\u83b7\u5f97\u6307\u5f15\u724c\u590d\u5236\u3002");
+                        PlayerApi.ShowCaption(TextCatalog.Text("自然晨星：获得指引牌复制。"));
                         TerriasLog.Info("Natural Morning Star resolved: owner=" + ownerId + ", copied=" + copiedGuide + ", success=" + copied);
                     }),
                     new TerriasFrameStep("RequestGuidanceSelection", () =>
                     {
                         if (IsActiveOwner(owner, state))
                         {
-                            RequestGuidanceSelectionDeferred(self, state, "\u91cd\u65b0\u9009\u62e9\u3010\u6307\u5f15\u724c\u3011", "NaturalMorningStar");
+                            RequestGuidanceSelectionDeferred(self, state, TextCatalog.Text("重新选择【指引牌】"), "NaturalMorningStar");
                         }
                     })
                 },
@@ -601,14 +602,14 @@ public static class LoneerMiracleService
 
                         MiracleClockService.ReduceMax(self, state, 1, MinClockMax, "BorrowedMiracle");
                         MiracleClockService.ResetToMaxAndGrantStarlight(self, state, "BorrowedMiracle");
-                        PlayerApi.ShowCaption("\u501f\u6765\u7684\u5947\u8ff9\uff1a\u65f6\u949f\u4e0a\u9650\u4e0b\u964d\u3002");
+                        PlayerApi.ShowCaption(TextCatalog.Text("借来的奇迹：时钟上限下降。"));
                         TerriasLog.Info("Borrowed Miracle resolved: owner=" + ownerId + ", copied=" + copiedGuide + ", success=" + copied + ", clockMax=" + state.ClockMax);
                     }),
                     new TerriasFrameStep("RequestGuidanceSelection", () =>
                     {
                         if (IsActiveOwner(owner, state))
                         {
-                            RequestGuidanceSelectionDeferred(self, state, "\u91cd\u65b0\u9009\u62e9\u3010\u6307\u5f15\u724c\u3011", "BorrowedMiracle");
+                            RequestGuidanceSelectionDeferred(self, state, TextCatalog.Text("重新选择【指引牌】"), "BorrowedMiracle");
                         }
                     })
                 },
@@ -629,7 +630,7 @@ public static class LoneerMiracleService
 
         InitializeState(state);
         MiracleClockService.Initialize(self, state, InitialClockMax);
-        RequestGuidanceSelection(self, state, "\u9009\u62e9\u3010\u6307\u5f15\u724c\u3011");
+        RequestGuidanceSelection(self, state, TextCatalog.Text("选择【指引牌】"));
     }
 
     private static void InitializeState(LoneerCombatState state)
@@ -664,8 +665,8 @@ public static class LoneerMiracleService
             if (source.Count == 0)
             {
                 state.SelectionPending = false;
-                SetGuidance(state, TerriasIds.WitchStarScoreCardId, "\u9b54\u5973\u7684\u661f\u8c31");
-                PlayerApi.ShowCaption("\u6307\u5f15\u724c\uff1a\u9b54\u5973\u7684\u661f\u8c31");
+                SetGuidance(state, TerriasIds.WitchStarScoreCardId, TextCatalog.Text("魔女的星谱"));
+                PlayerApi.ShowCaption(TextCatalog.Text("指引牌：魔女的星谱"));
                 TerriasLog.Info("Loneer guidance fallback to Witch Star Score: owner=" + owner.InstanceId + ", version=" + selectionVersion);
                 RecordLoneerSegment("Loneer.RequestGuidanceSelection.EmptyFallback", segment);
                 return;
@@ -769,7 +770,7 @@ public static class LoneerMiracleService
         state.SelectionPending = false;
         var displayName = CardDisplayName(card);
         SetGuidance(state, CardConfigApi.Id(card), displayName);
-        PlayerApi.ShowCaption("\u6307\u5f15\u724c\uff1a" + displayName);
+        PlayerApi.ShowCaption(TextCatalog.Text("指引牌：{0}", displayName));
         TerriasLog.Info("Loneer guidance " + source + ": owner=" + owner.InstanceId + ", card=" + state.GuidanceCardId + ", version=" + selectionVersion);
     }
 
@@ -793,8 +794,8 @@ public static class LoneerMiracleService
         }
 
         state.SelectionPending = false;
-        SetGuidance(state, TerriasIds.WitchStarScoreCardId, "\u9b54\u5973\u7684\u661f\u8c31");
-        PlayerApi.ShowCaption("\u6307\u5f15\u724c\uff1a\u9b54\u5973\u7684\u661f\u8c31");
+        SetGuidance(state, TerriasIds.WitchStarScoreCardId, TextCatalog.Text("魔女的星谱"));
+        PlayerApi.ShowCaption(TextCatalog.Text("指引牌：魔女的星谱"));
         TerriasLog.Warn("Loneer guidance random fallback exhausted candidates; owner=" + owner.InstanceId + ", reason=" + reason + ", version=" + selectionVersion);
     }
 

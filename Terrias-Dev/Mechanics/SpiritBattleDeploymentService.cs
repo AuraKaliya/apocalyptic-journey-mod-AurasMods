@@ -1,3 +1,5 @@
+using Terrias.Dll.Infrastructure;
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -77,7 +79,7 @@ public static class SpiritBattleDeploymentService
         {
             if (snapshot == null || string.IsNullOrWhiteSpace(snapshot.DeploymentToken))
             {
-                reason = "这张精灵卡不属于本场战斗的出战快照。";
+                reason = TextCatalog.Text("这张精灵卡不属于本场战斗的出战快照。");
                 return false;
             }
             if (!SpiritDeploymentFeatureRegistry.Validate(snapshot, out reason))
@@ -88,7 +90,7 @@ public static class SpiritBattleDeploymentService
                                          || active == null
                                          || !string.Equals(snapshot.SpiritUid, active.SpiritUid, StringComparison.Ordinal)))
             {
-                reason = "出战精灵快照已经失效。";
+                reason = TextCatalog.Text("出战精灵快照已经失效。");
                 return false;
             }
             reason = "";

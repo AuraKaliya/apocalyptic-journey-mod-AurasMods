@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using Data.Save;
 using Terrias.Dll.GameApi;
@@ -179,20 +180,12 @@ public static class OriginCapService
 
     public static void ShowIncreaseCaption(OriginCapState state)
     {
-        PlayerApi.ShowCaption("四大本源上限 +10 · 主"
-            + state.Main
-            + " / 次"
-            + state.Secondary
-            + " / 其他"
-            + state.Other);
+        PlayerApi.ShowCaption(TextCatalog.Text("四大本源上限 +10 · 主{0} / 次{1} / 其他{2}", state.Main, state.Secondary, state.Other));
     }
 
     public static void ShowPrimaryIncreaseCaption(OriginCapState state)
     {
-        PlayerApi.ShowCaption("主次本源上限 +10 · 主"
-            + state.Main
-            + " / 次"
-            + state.Secondary);
+        PlayerApi.ShowCaption(TextCatalog.Text("主次本源上限 +10 · 主{0} / 次{1}", state.Main, state.Secondary));
     }
 
     private static int AddClamped(int current, int amount)

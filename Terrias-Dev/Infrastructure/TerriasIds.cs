@@ -438,9 +438,9 @@ public static class TerriasIds
 
     public static readonly string[] SolarMemoryLayerNames =
     {
-        "\u7279\u745e\u5384\u65af",
-        "\u767d\u66dc\u5723\u5ead",
-        "\u5723\u8f6e"
+        "特瑞厄斯",
+        "白曜圣庭",
+        "圣轮"
     };
     public const string SolarMemoryTitle = "日耀回忆";
     public const string SolarMemoryDescription = "乌娜的专属回忆";

@@ -10,7 +10,8 @@ internal sealed class ToolboxCategoryDefinition
 {
     internal string Id { get; set; } = "";
 
-    internal string Label { get; set; } = "";
+    private string label = "";
+    internal string Label { get => Infrastructure.AuraToolsText.Text(label); set => label = value; }
 
     internal string IconKey { get; set; } = "";
 }

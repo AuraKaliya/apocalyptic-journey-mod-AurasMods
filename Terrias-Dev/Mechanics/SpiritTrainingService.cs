@@ -1,3 +1,5 @@
+using Terrias.Dll.Infrastructure;
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -176,7 +178,7 @@ public static class SpiritTrainingService
             || snapshot.LoadoutRevision < 1
             || snapshot.SpiritSpeed != ExpectedSpeed(snapshot.SpiritUid, snapshot.ProfileId))
         {
-            reason = "精灵养成快照与当前注册表不兼容。";
+            reason = TextCatalog.Text("精灵养成快照与当前注册表不兼容。");
             return false;
         }
 
@@ -184,7 +186,7 @@ public static class SpiritTrainingService
         if (equippedIntents.Count != (snapshot.EquippedIntentIds?.Count ?? 0)
             || equippedIntents.Count > EquippedIntentCapacity)
         {
-            reason = "精灵意图配置包含重复、空白或超额槽位。";
+            reason = TextCatalog.Text("精灵意图配置包含重复、空白或超额槽位。");
             return false;
         }
 
@@ -201,13 +203,13 @@ public static class SpiritTrainingService
         if (equippedIntents.Any(id => !reconstructed.LearnedIntentIds.Contains(id, StringComparer.Ordinal))
             || !reconstructed.LearnedPassiveIds.Contains(snapshot.EquippedPassiveId ?? "", StringComparer.Ordinal))
         {
-            reason = "精灵配置包含尚未解锁的能力。";
+            reason = TextCatalog.Text("精灵配置包含尚未解锁的能力。");
             return false;
         }
         if (string.IsNullOrWhiteSpace(snapshot.LoadoutHash)
             || !string.Equals(snapshot.LoadoutHash, LoadoutHash(snapshot), StringComparison.Ordinal))
         {
-            reason = "精灵配置摘要无效。";
+            reason = TextCatalog.Text("精灵配置摘要无效。");
             return false;
         }
 
@@ -256,9 +258,9 @@ public static class SpiritTrainingService
             {
                 Id = id,
                 Kind = kind,
-                DisplayName = passive?.DisplayName ?? id,
-                Description = passive?.Description ?? "",
-                Type = passive?.Pool ?? "种族固有",
+                DisplayName = TerriasTextCatalog.ResolveLegacy(passive?.DisplayName ?? id),
+                Description = TerriasTextCatalog.ResolveLegacy(passive?.Description ?? ""),
+                Type = passive?.Pool ?? TextCatalog.Text("种族固有"),
                 IsNew = isNew
             };
         }

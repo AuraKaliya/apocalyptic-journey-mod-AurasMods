@@ -44,7 +44,7 @@ public static class SolarMemoryModeEntryRuntime
             100,
             ConfigureRegisteredEntry,
             modeChoice => SolarMemoryRunLauncher.Start(modeChoice, SolarMemoryDeckIsolationRuntime.InitialPackSelection().ToList()),
-            TerriasIds.SolarMemoryTitle,
+            TerriasTextCatalog.ResolveLegacy(TerriasIds.SolarMemoryTitle),
             TerriasIds.SolarMemorySemanticModeId));
     }
 
@@ -55,6 +55,10 @@ public static class SolarMemoryModeEntryRuntime
             ConfigureEntryUnlocked(entry.transform);
             ConfigureEntryHoverState(entry);
             ConfigureEntryTexts(entry.transform);
+            if (entry.GetComponent<Ui.TerriasLocalizationScope>() == null)
+            {
+                Ui.TerriasLocalizationScope.Attach(entry).RegisterRefresh(() => ConfigureEntryTexts(entry.transform));
+            }
             ResetEntryVisualState(entry);
             ConfigureEntryClick(entry, modeChoice);
             entry.SetActive(true);
@@ -89,7 +93,7 @@ public static class SolarMemoryModeEntryRuntime
 
     private static void ConfigureEntryTexts(Transform entry)
     {
-        SetTmpText(entry.Find("Text/Text"), TerriasIds.SolarMemoryDescription + "\n" + TerriasIds.SolarMemorySubtitle);
+        SetTmpText(entry.Find("Text/Text"), TerriasTextCatalog.ResolveLegacy(TerriasIds.SolarMemoryDescription) + "\n" + TerriasTextCatalog.ResolveLegacy(TerriasIds.SolarMemorySubtitle));
         var hasTitleSprites = ConfigureEntryTitleSprites(entry);
 
         var title = entry.Find("TerriasTitle");
@@ -114,14 +118,14 @@ public static class SolarMemoryModeEntryRuntime
             rect.offsetMin = Vector2.zero;
             rect.offsetMax = Vector2.zero;
             var text = go.AddComponent<Text>();
-            ConfigureText(text, TerriasIds.SolarMemoryTitle, 30, FontStyle.Bold, TextAnchor.MiddleCenter, Color.white);
+            ConfigureText(text, TerriasTextCatalog.ResolveLegacy(TerriasIds.SolarMemoryTitle), 30, FontStyle.Bold, TextAnchor.MiddleCenter, Color.white);
         }
         else
         {
             var text = title.GetComponent<Text>();
             if (text != null)
             {
-                text.text = TerriasIds.SolarMemoryTitle;
+                text.text = TerriasTextCatalog.ResolveLegacy(TerriasIds.SolarMemoryTitle);
             }
 
             title.gameObject.SetActive(true);
@@ -130,6 +134,16 @@ public static class SolarMemoryModeEntryRuntime
 
     private static bool ConfigureEntryTitleSprites(Transform entry)
     {
+        var locale = TerriasLanguageApi.CurrentLocale;
+        var useTitleArt = locale == TerriasLocale.ZhHans || locale == TerriasLocale.ZhHant;
+        foreach (var state in new[] { "Normal", "HighLighted", "Pressed" })
+        {
+            var stateRoot = entry.Find(state);
+            var stateTitle = stateRoot?.Find("Title");
+            if (stateTitle != null) stateTitle.gameObject.SetActive(useTitleArt);
+            ClearEntryStateImages(stateRoot, useTitleArt ? stateTitle : null);
+        }
+        if (!useTitleArt) return false;
         var normalSprite = GetEntryTitleSprite();
         var highlightedSprite = GetEntryHighlightedTitleSprite();
         if (normalSprite == null || highlightedSprite == null)

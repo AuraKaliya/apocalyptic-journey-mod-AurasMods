@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -19,7 +20,7 @@ public sealed class CardNumber
     public bool IsSet { get; set; }
     public CardNumber Copy()=>new(){Value=Value,Kind=Kind,Format=Format,IsSet=IsSet};
     [JsonIgnore] public string EditText=>IsSet?CardBlueprintNumbers.Format(Value,Format):"";
-    [JsonIgnore] public string Suffix=>Format==CardNumberFormat.Percent?"%":Kind==CardNumberKind.Ratio?"比例":"";
+    [JsonIgnore] public string Suffix=>Format==CardNumberFormat.Percent?"%":Kind==CardNumberKind.Ratio?TextCatalog.Text("比例"):"";
     public static CardNumber Plain(double value)=>new(){Value=value,IsSet=true};
 }
 
@@ -29,16 +30,16 @@ public static class CardBlueprintNumbers
     public static readonly CardValueKind[] Comparisons={CardValueKind.Less,CardValueKind.AtMost,CardValueKind.Equal,CardValueKind.NotEqual,CardValueKind.AtLeast,CardValueKind.Greater,CardValueKind.Approximately};
     public static bool Comparison(CardValueKind kind)=>Comparisons.Contains(kind);
     public static bool Conversion(CardValueKind kind)=>kind==CardValueKind.AsRatio||kind==CardValueKind.AsNumber||kind==CardValueKind.PercentPoints;
-    public static string Operator(CardValueKind kind)=>kind switch{CardValueKind.Less=>"< 小于",CardValueKind.AtMost=>"≤ 小于等于",CardValueKind.Equal=>"= 等于",CardValueKind.NotEqual=>"≠ 不等于",CardValueKind.AtLeast=>"≥ 大于等于",CardValueKind.Greater=>"> 大于",CardValueKind.Approximately=>"≈ 约等于",_=>""};
+    public static string Operator(CardValueKind kind)=>kind switch{CardValueKind.Less=>TextCatalog.Text("< 小于"),CardValueKind.AtMost=>TextCatalog.Text("≤ 小于等于"),CardValueKind.Equal=>TextCatalog.Text("= 等于"),CardValueKind.NotEqual=>TextCatalog.Text("≠ 不等于"),CardValueKind.AtLeast=>TextCatalog.Text("≥ 大于等于"),CardValueKind.Greater=>TextCatalog.Text("> 大于"),CardValueKind.Approximately=>TextCatalog.Text("≈ 约等于"),_=>""};
     public static string Format(double value,CardNumberFormat format)=> (format==CardNumberFormat.Percent?value*100:value).ToString("R",CultureInfo.InvariantCulture);
     public static bool TryParse(string text,CardNumberFormat format,out double value,out string error)
     {
         text=(text??"").Trim();bool suffix=text.EndsWith("%",StringComparison.Ordinal)||text.EndsWith("％",StringComparison.Ordinal);
-        if(suffix&&format!=CardNumberFormat.Percent){value=0;error="请先选择百分比格式。";return false;}
+        if(suffix&&format!=CardNumberFormat.Percent){value=0;error=TextCatalog.Text("请先选择百分比格式。");return false;}
         if(suffix)text=text.Substring(0,text.Length-1).Trim();
-        if(!double.TryParse(text,NumberStyles.Float,CultureInfo.InvariantCulture,out value)||double.IsNaN(value)||double.IsInfinity(value)) {error="请输入有效数字。";return false;}
+        if(!double.TryParse(text,NumberStyles.Float,CultureInfo.InvariantCulture,out value)||double.IsNaN(value)||double.IsInfinity(value)) {error=TextCatalog.Text("请输入有效数字。");return false;}
         if(format==CardNumberFormat.Percent)value/=100;
-        if(Math.Abs(value)>1000000){error=format==CardNumberFormat.Percent?"百分比不能超过 ±100,000,000%。":"数值不能超过 ±1,000,000。";return false;}
+        if(Math.Abs(value)>1000000){error=format==CardNumberFormat.Percent?TextCatalog.Text("百分比不能超过 ±100,000,000%。"):TextCatalog.Text("数值不能超过 ±1,000,000。");return false;}
         error="";return true;
     }
     public static bool Valid(CardNumber? n)=>n!=null&&Enum.IsDefined(typeof(CardNumberKind),n.Kind)&&Enum.IsDefined(typeof(CardNumberFormat),n.Format)
@@ -65,18 +66,18 @@ public static class CardBlueprintNumbers
             if(n.Kind==CardNodeKind.Effect||n.Kind==CardNodeKind.Repeat)
             {
                 if(CardNodeCatalog.Ports(n).Any(p=>p.Id=="value")&&analysis.Input(n,"value").Kind==CardNumberKind.Ratio)
-                    Error(n,"value","此处需要实际数量，请将比例乘以基础数值，或使用明确的转换节点。");
+                    Error(n,"value",TextCatalog.Text("此处需要实际数量，请将比例乘以基础数值，或使用明确的转换节点。"));
                 continue;
             }
             if(n.Kind!=CardNodeKind.Value||CustomCardNames.Boolean(n.ValueKind)&&!Comparison(n.ValueKind))continue;
             var a=analysis.Input(n,"a");var b=analysis.Input(n,"b");var c=analysis.Input(n,"c");
             bool Has(string port)=>graph.Edges.Any(e=>e.To==n.Id&&e.Input==port)||n.PeekOperand(port).IsSet;
             bool same=Comparison(n.ValueKind)||n.ValueKind==CardValueKind.Add||n.ValueKind==CardValueKind.Subtract||n.ValueKind==CardValueKind.Minimum||n.ValueKind==CardValueKind.Maximum||n.ValueKind==CardValueKind.Clamp;
-            if(same&&Has("a")&&Has("b")&&a.Kind!=b.Kind)Error(n,"b","普通数值与比例不能直接比较或相加，请选择对应格式或转换节点。");
-            if((n.ValueKind==CardValueKind.Clamp||n.ValueKind==CardValueKind.Approximately)&&Has("a")&&Has("c")&&a.Kind!=c.Kind)Error(n,"c","范围或容差必须与输入数值使用相同的含义。");
-            if(n.ValueKind==CardValueKind.AsRatio&&Has("a")&&a.Kind!=CardNumberKind.Value)Error(n,"a","数值转比例需要普通数值输入。");
-            if((n.ValueKind==CardValueKind.AsNumber||n.ValueKind==CardValueKind.PercentPoints)&&Has("a")&&a.Kind!=CardNumberKind.Ratio)Error(n,"a","此转换需要比例输入。");
-            if(n.ValueKind==CardValueKind.Approximately&&!graph.Edges.Any(e=>e.To==n.Id&&e.Input=="c")&&n.PeekOperand("c").IsSet&&n.Third<0)Error(n,"c","容差不能为负数。");
+            if(same&&Has("a")&&Has("b")&&a.Kind!=b.Kind)Error(n,"b",TextCatalog.Text("普通数值与比例不能直接比较或相加，请选择对应格式或转换节点。"));
+            if((n.ValueKind==CardValueKind.Clamp||n.ValueKind==CardValueKind.Approximately)&&Has("a")&&Has("c")&&a.Kind!=c.Kind)Error(n,"c",TextCatalog.Text("范围或容差必须与输入数值使用相同的含义。"));
+            if(n.ValueKind==CardValueKind.AsRatio&&Has("a")&&a.Kind!=CardNumberKind.Value)Error(n,"a",TextCatalog.Text("数值转比例需要普通数值输入。"));
+            if((n.ValueKind==CardValueKind.AsNumber||n.ValueKind==CardValueKind.PercentPoints)&&Has("a")&&a.Kind!=CardNumberKind.Ratio)Error(n,"a",TextCatalog.Text("此转换需要比例输入。"));
+            if(n.ValueKind==CardValueKind.Approximately&&!graph.Edges.Any(e=>e.To==n.Id&&e.Input=="c")&&n.PeekOperand("c").IsSet&&n.Third<0)Error(n,"c",TextCatalog.Text("容差不能为负数。"));
         }
         return issues;
     }

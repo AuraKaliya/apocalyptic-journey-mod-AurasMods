@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using AuraToolsExp.Dll.Config;
 using AuraToolsExp.Dll.Features.DamageMeter.Model;
@@ -38,15 +39,15 @@ public static class AuraToolsDamageMeterRuntime
         {
             if (!DamageMeterNetworkRuntime.NetworkActive)
             {
-                return "单机统计";
+                return TextCatalog.Text("单机统计");
             }
 
             if (!Ledger.SharedEnabled)
             {
-                return "联机统计未启用";
+                return TextCatalog.Text("联机统计未启用");
             }
 
-            return "主机同步 #" + Ledger.ServerSequence;
+            return TextCatalog.Text("主机同步 #{0}", Ledger.ServerSequence);
         }
     }
 

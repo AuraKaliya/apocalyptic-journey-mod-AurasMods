@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Linq;
 using AuraShared.Core;
@@ -46,7 +47,7 @@ internal sealed class AuraToolsControlledSoloSession : IDisposable
             && players != null && players.Count == 1 && players[0].Id == manager.PlayerId
             && LobbyManager.Instance != null && LobbyManager.Instance.lobbyId == 0
             && AuraNetworkIdentityRuntime.EnsureCurrentAdventure();
-        reason = allowed ? "" : "实机验证仅支持受控单机会话，请先离开联机房间并进入单机冒险。";
+        reason = allowed ? "" : TextCatalog.Text("实机验证仅支持受控单机会话，请先离开联机房间并进入单机冒险。");
         return allowed;
     }
 
@@ -76,7 +77,7 @@ internal sealed class AuraToolsControlledSoloSession : IDisposable
     internal bool CanRun => IsCurrent && IsAvailable(out _);
     internal void BeginBattle(string requestedLevel)
     {
-        if (!CanRun) throw new InvalidOperationException("验证会话已变化。");
+        if (!CanRun) throw new InvalidOperationException(TextCatalog.Text("验证会话已变化。"));
         cancelled = false; queuedLevel = requestedLevel; pendingStart = this; fight.IsFake = true;
     }
     internal void CancelStart() => cancelled = true;

@@ -718,6 +718,17 @@
       "requires": []
     },
     {
+      "id": "replay-export-content-harness",
+      "layer": "orchestration",
+      "kind": "script",
+      "path": "tools/Test-AuraReplayExportContentHarness.ps1",
+      "why": "证明声音内容验收能拒绝有音轨但全静音的导出、错误哈希和缺少源声音证据，同时接受真实有声样本。",
+      "covers": ["replay-export", "acceptance-harness"],
+      "arguments": {},
+      "profiles": ["automated", "comprehensive"],
+      "requires": []
+    },
+    {
       "id": "acceptance-harness",
       "layer": "orchestration",
       "kind": "script",
@@ -825,6 +836,7 @@
         "unity-custom-card",
         "host-xlua",
         "acceptance-harness",
+        "replay-export-content-harness",
         "host-renderer",
         "model-registration"
       ]
@@ -885,6 +897,28 @@
       "requires": [
         "publish"
       ]
+    },
+    {
+      "id": "game-masquerade",
+      "layer": "game",
+      "kind": "game",
+      "path": "masquerade",
+      "why": "在隔离真实宿主验证千面诸我14张卡、旧卡词条迁移、记录成长与最值、四项交换、过牌、永久生命上限及回滚、冒险存档、临时变牌和下一场恢复。",
+      "covers": ["masquerade", "content", "native-script-entry", "persistence", "combat", "ui"],
+      "arguments": {},
+      "profiles": ["comprehensive", "game"],
+      "requires": ["publish"]
+    },
+    {
+      "id": "game-spirit",
+      "layer": "game",
+      "kind": "game",
+      "path": "spirit",
+      "why": "精灵退场成功不能证明返卡成功；以原生战斗验证召唤、换下、再次召唤、完整状态、重复消息、死亡清理与下一场。",
+      "covers": ["spirit", "combat", "persistence", "native-script-entry"],
+      "arguments": {},
+      "profiles": ["comprehensive", "game"],
+      "requires": ["publish"]
     },
     {
       "id": "game-skins",

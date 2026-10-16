@@ -63,6 +63,10 @@ public sealed partial class Probe
     private IEnumerator StructuredCardCases(Transform window,Vector2Int size)
     {
         var controller=window.GetComponents<MonoBehaviour>().First(c=>c.GetType().Name=="CustomCardWorkshopController");
+        if(!(bool)Field(controller,"hasDocument")!)
+        {
+            Click(Buttons(window).First(button=>Label(button)=="新建蓝图"));yield return Settle();
+        }
         var document=(CustomCardDocument)Field(controller,"doc")!;
         string originalIcon=document.Artwork.TemplateIcon;
         bool originalPixels=document.Artwork.UsePixels;
@@ -75,7 +79,7 @@ public sealed partial class Probe
         var catalogEvent=typeof(AuraGameData.Shared.AuraGameDataCatalogRuntime).GetField("SnapshotChanged",All)!;
         int Subscribers()=>((Delegate?)catalogEvent.GetValue(null))?.GetInvocationList().Length??0;
         int initialSubscribers=Subscribers();
-        document.Artwork.UsePixels=false;
+        Set(controller,"showGameArtwork",true);
         Invoke(controller,"Navigate",2);yield return Settle();
         for(int i=0;i<32;i++)yield return null;
         var browser=window.GetComponentsInChildren<MonoBehaviour>().First(c=>c.GetType().Name=="CustomCardArtworkBrowser");
@@ -112,7 +116,7 @@ public sealed partial class Probe
                 Click((Button)Field(tile,"Button")!);yield return Settle();
                 var image=(Image)Field(browser,"image")!;
                 var expectedSprite=ResourceLoader.Load<Sprite>(key,true);
-                if(document.Artwork.TemplateIcon!=key||image.sprite==null||!image.enabled||image.sprite!=expectedSprite)throw new Exception("Selected artwork is not the requested native sprite: "+key);
+                if(document.Artwork.TemplateIcon!=originalIcon||document.Artwork.UsePixels!=originalPixels||image.sprite==null||!image.enabled||image.sprite!=expectedSprite)throw new Exception("Material selection changed canvas data or did not show the requested native sprite: "+key);
                 checks.Add(new{key,loaded=true,unreferenced=((IEnumerable)Field(Field(tile,"Entry")!,"CardIds")!).Cast<object>().Count()==0});
             }
             Invoke(browser,"SetPreview",1);yield return Settle();
@@ -133,8 +137,7 @@ public sealed partial class Probe
             if(((Array)Field(browser,"filtered")!).Length!=0||document.Artwork.TemplateIcon!=beforeMissing)throw new Exception("Search mutated the current artwork.");
             File.WriteAllText(Path.Combine(Output,"artwork-catalog.json"),JsonConvert.SerializeObject(new{nativeCount=nativeKeys.Count,cardReferenceCount=cardKeys.Count,mergedCount=keys.Count,viewCount=tileCount,checks},Formatting.Indented));
         }
-        document.Artwork.TemplateIcon=originalIcon;document.Artwork.UsePixels=originalPixels;
-        ((IList)Field(controller,"undo")!).Clear();((IList)Field(controller,"redo")!).Clear();Set(controller,"dirty",false);
+        Set(controller,"showGameArtwork",false);Invoke(Field(controller,"history")!,"Clear");Set(controller,"dirty",false);
         if(size.x==1600){Invoke(controller,"Navigate",6);yield return Settle();CaptureCase(window,"gameplay.custom-cards.library",size);}
         Invoke(controller,"Navigate",0);yield return Settle();
         if(Subscribers()!=initialSubscribers)throw new Exception("Artwork catalog listener survived page teardown.");

@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -173,6 +174,7 @@ internal sealed class ToolboxCheckboxV2 : MonoBehaviour
 {
     private Toggle? toggle;
     private ToolboxControlStyle? style;
+    private bool committedValue;
     internal static ToolboxCheckboxV2 Create(Transform parent, bool value, Action<bool> changed, float size = ToolboxVisualSpec.CheckboxSize)
     {
         var root = AuraToolsUi.CreateLayout("ToolboxCheckbox", parent);
@@ -185,18 +187,18 @@ internal sealed class ToolboxCheckboxV2 : MonoBehaviour
         toggle.SetIsOnWithoutNotify(value);
         var view = root.AddComponent<ToolboxCheckboxV2>(); view.toggle = toggle;
         view.style = ToolboxControlStyle.Attach(toggle, ToolboxControlKind.Field);
-        var committedValue = value;
+        view.committedValue = value;
         toggle.onValueChanged.AddListener(enabled =>
         {
-            if (AuraToolsUi.RunConfigAction(() => changed(enabled))) committedValue = toggle.isOn;
-            else toggle.SetIsOnWithoutNotify(committedValue);
+            if (AuraToolsUi.RunConfigAction(() => changed(enabled))) view.committedValue = toggle.isOn;
+            else toggle.SetIsOnWithoutNotify(view.committedValue);
             view.Refresh();
         });
         view.Refresh(); return view;
     }
     internal GameObject Root => gameObject;
     internal Toggle Toggle => toggle!;
-    internal void SetValueWithoutNotify(bool value) { toggle?.SetIsOnWithoutNotify(value); Refresh(); }
+    internal void SetValueWithoutNotify(bool value) { committedValue=value;toggle?.SetIsOnWithoutNotify(value); Refresh(); }
     internal void SetInteractable(bool value) { if (toggle != null) toggle.interactable = value; Refresh(); }
     private void Refresh() { if (toggle != null) style?.SetSelected(toggle.isOn); }
 }
@@ -257,7 +259,7 @@ internal sealed class ToolboxSearchPickerV3 : MonoBehaviour
         var input = AuraToolsUi.AddTmpInput(
             root.transform,
             query ?? "",
-            "输入名称搜索…",
+            TextCatalog.Text("输入名称搜索…"),
             picker.OnQueryChanged,
             240f,
             AuraToolsUi.StandardButtonHeight);
@@ -406,8 +408,8 @@ internal sealed class ToolboxSearchPickerV3 : MonoBehaviour
             StringComparison.OrdinalIgnoreCase));
         caption.text = selected?.Label
                        ?? (filtered.Count == 0
-                           ? "没有匹配项"
-                           : "选择候选（" + filtered.Count + "）");
+                           ? TextCatalog.Text("没有匹配项")
+                           : TextCatalog.Text("选择候选（{0}）", filtered.Count));
         candidateButton.interactable = filtered.Count > 0;
     }
 }
@@ -423,7 +425,7 @@ internal static class ToolboxSearchFieldV2
         var input = AuraToolsUi.AddTmpInput(
             parent,
             value,
-            "搜索工具…",
+            TextCatalog.Text("搜索工具…"),
             changed,
             width,
             44f);

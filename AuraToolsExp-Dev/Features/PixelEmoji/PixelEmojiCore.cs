@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -285,7 +286,7 @@ public static class PixelEmojiExportPolicy
             .TrimEnd('.');
         if (safe.Length == 0)
         {
-            safe = "未命名表情";
+            safe = TextCatalog.Text("未命名表情");
         }
         if (safe.Length > 64)
         {
@@ -403,7 +404,7 @@ public sealed class PixelEmojiDocument
         Name = (Name ?? "").Trim();
         if (Name.Length == 0)
         {
-            Name = "未命名表情";
+            Name = TextCatalog.Text("未命名表情");
         }
         if (Name.Length > 32)
         {
@@ -514,39 +515,39 @@ public sealed class PixelEmojiPresentation
             RequiredCapabilities);
         if (!compatibility.Compatible)
         {
-            rejection = "协议不兼容：" + compatibility.Message;
+            rejection = TextCatalog.Text("协议不兼容：{0}", compatibility.Message);
             return false;
         }
         if (PaletteVersion != PixelEmojiCodec.PaletteVersion)
         {
-            rejection = "不支持的色板版本：" + PaletteVersion;
+            rejection = TextCatalog.Text("不支持的色板版本：{0}", PaletteVersion);
             return false;
         }
         if (string.IsNullOrWhiteSpace(EventId) || EventId.Length > 80)
         {
-            rejection = "事件编号无效";
+            rejection = TextCatalog.Text("事件编号无效");
             return false;
         }
         if (!PixelEmojiAnimationCodec.IsSupportedFrameDuration(
                 FrameDurationMilliseconds))
         {
-            rejection = "动画帧间隔无效";
+            rejection = TextCatalog.Text("动画帧间隔无效");
             return false;
         }
         if (!PixelEmojiAnimationCodec.IsValidPlaybackMode(PlaybackMode))
         {
-            rejection = "动画播放模式无效";
+            rejection = TextCatalog.Text("动画播放模式无效");
             return false;
         }
         if (!PixelEmojiAnimationCodec.TryDecodeFrames(FramesBase64, out frames))
         {
-            rejection = "动画帧数据无效";
+            rejection = TextCatalog.Text("动画帧数据无效");
             return false;
         }
         var actualHash = PixelEmojiAnimationCodec.Sha256(frames, PlaybackMode);
         if (!string.Equals(actualHash, (ContentHash ?? "").Trim(), StringComparison.OrdinalIgnoreCase))
         {
-            rejection = "内容校验失败";
+            rejection = TextCatalog.Text("内容校验失败");
             return false;
         }
 
@@ -581,17 +582,17 @@ internal sealed class PixelEmojiServerAcceptancePolicy
         rejection = "";
         if (sender == null || !sender.IsAvailable || !sender.IsLobbyMember)
         {
-            rejection = "发送者不是当前房间成员";
+            rejection = TextCatalog.Text("发送者不是当前房间成员");
             return false;
         }
         if (presentation == null)
         {
-            rejection = "表情事件为空";
+            rejection = TextCatalog.Text("表情事件为空");
             return false;
         }
         if (serverUtcTicks < DateTime.MinValue.Ticks || serverUtcTicks > DateTime.MaxValue.Ticks)
         {
-            rejection = "服务端时间无效";
+            rejection = TextCatalog.Text("服务端时间无效");
             return false;
         }
         if (!presentation.TryReadFrames(out _, out rejection))
@@ -608,7 +609,7 @@ internal sealed class PixelEmojiServerAcceptancePolicy
             Prune(lastAcceptedByPlayer, now, EventRetentionMilliseconds);
             if (seenRequests.ContainsKey(requestKey))
             {
-                rejection = "表情事件重复";
+                rejection = TextCatalog.Text("表情事件重复");
                 return false;
             }
 
@@ -621,7 +622,7 @@ internal sealed class PixelEmojiServerAcceptancePolicy
             if (lastAcceptedByPlayer.TryGetValue(playerId, out var lastAccepted)
                 && ElapsedMilliseconds(lastAccepted, now) < SendCooldownMilliseconds)
             {
-                rejection = "表情发送过于频繁";
+                rejection = TextCatalog.Text("表情发送过于频繁");
                 return false;
             }
 

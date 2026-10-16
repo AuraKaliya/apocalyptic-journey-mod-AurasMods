@@ -1,3 +1,5 @@
+using Terrias.Dll.Infrastructure;
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -101,14 +103,14 @@ public static class SpiritArtifactLoadoutResolver
         if (snapshot == null || snapshot.ProtocolVersion != SpiritArtifactRegistry.BattleProtocolVersion
             || !string.Equals(snapshot.RegistryHash, SpiritArtifactRegistry.RegistryHash, StringComparison.Ordinal))
         {
-            reason = "圣遗物战斗协议或注册表不兼容。";
+            reason = TextCatalog.Text("圣遗物战斗协议或注册表不兼容。");
             return false;
         }
         if (snapshot.Items == null || snapshot.Items.Count > SpiritArtifactSlots.All.Count
             || snapshot.Items.Select(value => value.SlotId).Distinct(StringComparer.Ordinal).Count() != snapshot.Items.Count
             || snapshot.Items.Select(value => value.ArtifactUid).Distinct(StringComparer.Ordinal).Count() != snapshot.Items.Count)
         {
-            reason = "圣遗物战斗快照包含重复或超额部件。";
+            reason = TextCatalog.Text("圣遗物战斗快照包含重复或超额部件。");
             return false;
         }
         foreach (var item in snapshot.Items)
@@ -128,7 +130,7 @@ public static class SpiritArtifactLoadoutResolver
             || snapshot.StartExtraordinary != rebuilt.StartExtraordinary
             || !SameEffects(snapshot.ActiveEffects, rebuilt.ActiveEffects))
         {
-            reason = "圣遗物战斗快照的词条、套装效果或哈希不一致。";
+            reason = TextCatalog.Text("圣遗物战斗快照的词条、套装效果或哈希不一致。");
             return false;
         }
         reason = "";
@@ -139,7 +141,7 @@ public static class SpiritArtifactLoadoutResolver
     {
         if (item == null || string.IsNullOrWhiteSpace(item.ArtifactUid))
         {
-            reason = "圣遗物实例标识为空。";
+            reason = TextCatalog.Text("圣遗物实例标识为空。");
             return false;
         }
         var piece = SpiritArtifactRegistry.Piece(item.PieceId);
@@ -147,13 +149,13 @@ public static class SpiritArtifactLoadoutResolver
             || !string.Equals(item.SetId, SpiritArtifactRegistry.Sets()
                 .FirstOrDefault(set => set.Pieces.Any(value => value.Id == item.PieceId))?.Id, StringComparison.Ordinal))
         {
-            reason = "圣遗物套装、部件或槽位不一致。";
+            reason = TextCatalog.Text("圣遗物套装、部件或槽位不一致。");
             return false;
         }
         if (item.Rarity is < 1 or > 3 || item.Level is < 1 or > 5
             || (item.SubStatRolls?.Count ?? 0) != item.Level - 1)
         {
-            reason = "圣遗物星级、等级或副词条数量无效。";
+            reason = TextCatalog.Text("圣遗物星级、等级或副词条数量无效。");
             return false;
         }
         var expectedMain = item.SlotId == SpiritArtifactSlots.Flower
@@ -162,7 +164,7 @@ public static class SpiritArtifactLoadoutResolver
         if (item.MainStat == null || !expectedMain.Contains(item.MainStat.StatId, StringComparer.Ordinal)
             || !Within(item.MainStat, item.Rarity, main: true))
         {
-            reason = "圣遗物主词条无效。";
+            reason = TextCatalog.Text("圣遗物主词条无效。");
             return false;
         }
         foreach (var roll in item.SubStatRolls ?? new List<SpiritArtifactStatRoll>())
@@ -170,7 +172,7 @@ public static class SpiritArtifactLoadoutResolver
             if (!SpiritArtifactStats.SubStats.Contains(roll.StatId, StringComparer.Ordinal)
                 || !Within(roll, item.Rarity, main: false))
             {
-                reason = "圣遗物副词条无效。";
+                reason = TextCatalog.Text("圣遗物副词条无效。");
                 return false;
             }
         }

@@ -38,6 +38,7 @@ public static class Entry
         RunStep("gameplay service bindings", () =>
         {
             BuffApi.ConfigureClassification(TerriasBuffClassificationPolicy.IsExcludedFromPositiveEffects);
+            MasqueradeBattleDeckApi.CardTransformed = Hooks.Visual.MasqueradeCardVisuals.OnTransformed;
             BuffApi.ConfigureEmberPersistence((status, level, source) => EmberAdventureStateService.CommitLocal(status, level, source));
             ProjectionLifecycle.Configure(new Application.ProjectionLifecycleOwner());
             Application.ProjectionSummonService.ConfigureTransport(new Network.ProjectionNetworkAdapter());
@@ -49,7 +50,7 @@ public static class Entry
         });
         RunStep("endless sea application network", EndlessSeaNetworkAdapter.Initialize, "shared core", "rpc authority");
         RunStep("endless sea state projection", EndlessSeaStateProjectionRuntime.Initialize);
-        RunStep("localization catalog", () => TerriasTextCatalog.Load(modConfig));
+        RunStep("localization catalog", () => TerriasTextCatalog.Load(modConfig, () => TerriasLanguageApi.CurrentLocale));
         RunStep("role registry", () => AuraRoleRegistryRuntime.RegisterManifest(modConfig, "Terrias"));
         RunStep("visual registry", () => VisualRegistry.Load(modConfig));
         RunStep("spirit artifact registry", () => SpiritArtifactRegistry.Load(modConfig));

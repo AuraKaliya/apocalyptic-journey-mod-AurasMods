@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -106,13 +107,13 @@ internal static class SpiritArtifactPanel
         ((RectTransform)equipmentTitleRoot.transform).anchoredPosition = new Vector2(10f, -6f);
         TerriasUiComponents.ConfigureText(
             equipmentTitleRoot,
-            "当前精灵装备",
+            TextCatalog.Text("当前精灵装备"),
             15,
             TextAnchor.MiddleLeft,
             Gold).raycastTarget = false;
         presetButton = TerriasUiComponents.CreateTextButton(
             equipment.transform,
-            "我的预设 0/20 ›",
+            TextCatalog.Text("我的预设 0/20 ›"),
             new Vector2(132f, 28f),
             TerriasUiSprites.Button("[SpiritArtifact.Preset]"),
             Item,
@@ -457,7 +458,7 @@ internal static class SpiritArtifactPanel
             Vector2.zero);
         TerriasUiComponents.ConfigureText(
             targetCaptionRoot,
-            "目标套装",
+            TextCatalog.Text("目标套装"),
             12,
             TextAnchor.MiddleLeft,
             Muted).raycastTarget = false;
@@ -491,12 +492,12 @@ internal static class SpiritArtifactPanel
             TextAnchor.MiddleCenter,
             Muted).raycastTarget = false;
         Add(targetHost, "", 12, Muted, 40f, 1f);
-        Add(targetHost, "精粹 " + inventory.Essence, 12, Gold, 40f, 0f, 80f);
-        Add(targetHost, "真理之晶 " + SpiritArtifactApplicationService.TruthBalance(), 12, Gold, 40f, 0f, 112f);
+        Add(targetHost, TextCatalog.Text("精粹 {0}", inventory.Essence), 12, Gold, 40f, 0f, 80f);
+        Add(targetHost, TextCatalog.Text("真理之晶 {0}", SpiritArtifactApplicationService.TruthBalance()), 12, Gold, 40f, 0f, 112f);
         var pending = inventory.PendingReveals.FirstOrDefault();
         if (pending != null)
         {
-            TerriasUiComponents.CreateTextButton(targetHost, "未确认结果", new Vector2(112f, 40f),
+            TerriasUiComponents.CreateTextButton(targetHost, TextCatalog.Text("未确认结果"), new Vector2(112f, 40f),
                 TerriasUiSprites.Button("[SpiritArtifact]"), Item, Pale, 12, () =>
                 {
                     ClearArtifactSelection();
@@ -504,7 +505,7 @@ internal static class SpiritArtifactPanel
                     SpiritArtifactWishPresenter.Play(pending.Token, values, () => Refresh(true));
                 });
         }
-        TerriasUiComponents.CreateTextButton(targetHost, "抽取 ×10", new Vector2(124f, 40f),
+        TerriasUiComponents.CreateTextButton(targetHost, TextCatalog.Text("抽取 ×10"), new Vector2(124f, 40f),
             TerriasUiSprites.Button("[SpiritArtifact]"), Selected, Pale, 15, DrawTen);
     }
 
@@ -523,13 +524,13 @@ internal static class SpiritArtifactPanel
         }
         Add(
             categoryHost,
-            "仓库 " + boundCollection.ArtifactInventory.Artifacts.Count + "/" + SpiritArtifactRegistry.InventoryCapacity,
+            TextCatalog.Text("仓库 {0}/{1}", boundCollection.ArtifactInventory.Artifacts.Count, SpiritArtifactRegistry.InventoryCapacity),
             12,
             Gold,
             32f,
             0f,
             compact ? 84f : 96f);
-        var labels = new[] { "全部", "生之花", "死之羽", "时之沙", "空之杯", "理之冠" };
+        var labels = new[] { TextCatalog.Text("全部"), TextCatalog.Text("生之花"), TextCatalog.Text("死之羽"), TextCatalog.Text("时之沙"), TextCatalog.Text("空之杯"), TextCatalog.Text("理之冠") };
         for (var index = 0; index < labels.Length; index++)
         {
             var captured = index;
@@ -545,7 +546,7 @@ internal static class SpiritArtifactPanel
                           + (InventoryFilter.CleanableOnly ? 1 : 0);
         TerriasUiComponents.CreateTextButton(
             categoryHost,
-            filterCount > 0 ? "筛选·" + filterCount : "筛选",
+            filterCount > 0 ? TextCatalog.Text("筛选·{0}", filterCount) : TextCatalog.Text("筛选"),
             new Vector2(actionWidth, 32f),
             TerriasUiSprites.Button("[SpiritArtifact]"),
             filterCount > 0 ? Selected : Item,
@@ -554,7 +555,7 @@ internal static class SpiritArtifactPanel
             OpenFilter);
         TerriasUiComponents.CreateTextButton(
             categoryHost,
-            BatchSelection.IsActive ? "完成" : "多选",
+            BatchSelection.IsActive ? TextCatalog.Text("完成") : TextCatalog.Text("多选"),
             new Vector2(actionWidth, 32f),
             TerriasUiSprites.Button("[SpiritArtifact]"),
             BatchSelection.IsActive ? Selected : Item,
@@ -587,8 +588,7 @@ internal static class SpiritArtifactPanel
         if (presetButton == null) return;
         var label = presetButton.GetComponentInChildren<Text>();
         if (label != null)
-            label.text = "我的预设 " + boundCollection.ArtifactInventory.Presets.Count
-                         + "/" + SpiritSystemContract.ArtifactPresetCapacity + " ›";
+            label.text = TextCatalog.Text("我的预设 {0}/{1} ›", boundCollection.ArtifactInventory.Presets.Count, SpiritSystemContract.ArtifactPresetCapacity);
         var button = presetButton.GetComponent<Button>();
         if (button != null) button.interactable = !BatchSelection.IsActive;
     }
@@ -624,26 +624,26 @@ internal static class SpiritArtifactPanel
             value => value.ArtifactUid == Selection.SelectedArtifactUid);
         if (artifact == null)
         {
-            Add(actionHost, "选择圣遗物后可装备、强化、锁定或分解", 13, Muted, 34f, 1f);
+            Add(actionHost, TextCatalog.Text("选择圣遗物后可装备、强化、锁定或分解"), 13, Muted, 34f, 1f);
             return;
         }
         var piece = SpiritArtifactRegistry.Piece(artifact.PieceId);
         Add(actionHost, SpiritArtifactRegistry.Name(piece) + "  Lv." + artifact.Level, 14, Gold, 34f, 1f);
-        TerriasUiComponents.CreateTextButton(actionHost, "装备", new Vector2(82f, 34f),
+        TerriasUiComponents.CreateTextButton(actionHost, TextCatalog.Text("装备"), new Vector2(82f, 34f),
             TerriasUiSprites.Button("[SpiritArtifact]"), Item, Pale, 13, () => Apply(SpiritArtifactApplicationService.Equip(spirit?.SpiritUid ?? "", artifact.ArtifactUid)));
         if (spirit?.ArtifactLoadout?.Get(artifact.SlotId) == artifact.ArtifactUid)
-            TerriasUiComponents.CreateTextButton(actionHost, "卸下", new Vector2(82f, 34f),
+            TerriasUiComponents.CreateTextButton(actionHost, TextCatalog.Text("卸下"), new Vector2(82f, 34f),
                 TerriasUiSprites.Button("[SpiritArtifact]"), Item, Pale, 13, () => Apply(SpiritArtifactApplicationService.Unequip(spirit.SpiritUid, artifact.SlotId)));
-        TerriasUiComponents.CreateTextButton(actionHost, artifact.Level >= 5 ? "已满级" : "强化", new Vector2(82f, 34f),
+        TerriasUiComponents.CreateTextButton(actionHost, artifact.Level >= 5 ? TextCatalog.Text("已满级") : TextCatalog.Text("强化"), new Vector2(82f, 34f),
             TerriasUiSprites.Button("[SpiritArtifact]"), Item, Pale, 13, () => Apply(SpiritArtifactApplicationService.Upgrade(artifact.ArtifactUid)));
-        TerriasUiComponents.CreateTextButton(actionHost, artifact.Locked ? "解锁" : "锁定", new Vector2(82f, 34f),
+        TerriasUiComponents.CreateTextButton(actionHost, artifact.Locked ? TextCatalog.Text("解锁") : TextCatalog.Text("锁定"), new Vector2(82f, 34f),
             TerriasUiSprites.Button("[SpiritArtifact]"), Item, Pale, 13, () => Apply(SpiritArtifactApplicationService.ToggleLock(artifact.ArtifactUid)));
         var protectedByPreset = presetProtectedUids.Contains(artifact.ArtifactUid);
         var equippedElsewhere = SpiritArtifactInventoryService.EquippedSpiritUid(collection, artifact.ArtifactUid).Length > 0;
         var dismantleBlocked = protectedByPreset || equippedElsewhere || artifact.Locked;
         var dismantleLabel = protectedByPreset
-            ? "预设保护"
-            : equippedElsewhere ? "已装备" : artifact.Locked ? "已锁定" : "分解";
+            ? TextCatalog.Text("预设保护")
+            : equippedElsewhere ? TextCatalog.Text("已装备") : artifact.Locked ? TextCatalog.Text("已锁定") : TextCatalog.Text("分解");
         var dismantle = TerriasUiComponents.CreateTextButton(
             actionHost,
             dismantleLabel,
@@ -667,22 +667,19 @@ internal static class SpiritArtifactPanel
         var protectedCount = Math.Max(0, summary.SelectedCount - summary.CleanableCount);
         Add(
             actionHost,
-            "已选 " + summary.SelectedCount
-            + "｜可分解 " + summary.CleanableCount
-            + (protectedCount > 0 ? "｜受保护 " + protectedCount : "")
-            + "｜预计精粹 +" + summary.EstimatedEssence,
+            TextCatalog.Text("已选 {0}｜可分解 {1}{2}｜预计精粹 +{3}", summary.SelectedCount, summary.CleanableCount, (protectedCount > 0 ? TextCatalog.Text("｜受保护 {0}", protectedCount) : ""), summary.EstimatedEssence),
             12,
             summary.SelectedCount > 0 ? Pale : Muted,
             34f,
             1f);
-        TerriasUiComponents.CreateTextButton(actionHost, "全选 " + selectAllCandidates.Count, new Vector2(76f, 34f),
+        TerriasUiComponents.CreateTextButton(actionHost, TextCatalog.Text("全选 {0}", selectAllCandidates.Count), new Vector2(76f, 34f),
             TerriasUiSprites.Button("[SpiritArtifact.Batch]"), Item, Pale, 12, () =>
             {
                 BatchSelection.Replace(selectAllCandidates);
                 grid?.SetSelectionState(Selection.SelectedArtifactUid, BatchSelection.SelectedArtifactUids);
                 RebuildActions(boundCollection, CurrentSpirit());
             });
-        TerriasUiComponents.CreateTextButton(actionHost, "清空", new Vector2(58f, 34f),
+        TerriasUiComponents.CreateTextButton(actionHost, TextCatalog.Text("清空"), new Vector2(58f, 34f),
             TerriasUiSprites.Button("[SpiritArtifact.Batch]"), Item, Pale, 12, () =>
             {
                 BatchSelection.Clear();
@@ -690,18 +687,18 @@ internal static class SpiritArtifactPanel
                 RebuildActions(boundCollection, CurrentSpirit());
             });
         var canAct = summary.SelectedCount > 0;
-        var lockButton = TerriasUiComponents.CreateTextButton(actionHost, "锁定", new Vector2(58f, 34f),
+        var lockButton = TerriasUiComponents.CreateTextButton(actionHost, TextCatalog.Text("锁定"), new Vector2(58f, 34f),
             TerriasUiSprites.Button("[SpiritArtifact.Batch]"), Item, canAct ? Pale : Muted, 12,
             () => ApplyBatchLock(true));
         lockButton.interactable = canAct;
-        var unlockButton = TerriasUiComponents.CreateTextButton(actionHost, "解锁", new Vector2(58f, 34f),
+        var unlockButton = TerriasUiComponents.CreateTextButton(actionHost, TextCatalog.Text("解锁"), new Vector2(58f, 34f),
             TerriasUiSprites.Button("[SpiritArtifact.Batch]"), Item, canAct ? Pale : Muted, 12,
             () => ApplyBatchLock(false));
         unlockButton.interactable = canAct;
         var canDismantle = summary.SelectedCount > 0 && summary.CleanableCount == summary.SelectedCount;
         var dismantle = TerriasUiComponents.CreateTextButton(
             actionHost,
-            "分解 +" + summary.EstimatedEssence,
+            TextCatalog.Text("分解 +{0}", summary.EstimatedEssence),
             new Vector2(92f, 34f),
             TerriasUiSprites.Button("[SpiritArtifact.Batch]"),
             new Color(0.35f, 0.12f, 0.12f, 1f),
@@ -717,7 +714,7 @@ internal static class SpiritArtifactPanel
             BatchSelection.SelectedArtifactUids,
             locked);
         PlayerApi.ShowCaption(result.Success
-            ? (locked ? "已批量锁定圣遗物。" : "已批量解锁圣遗物。")
+            ? (locked ? TextCatalog.Text("已批量锁定圣遗物。") : TextCatalog.Text("已批量解锁圣遗物。"))
             : result.Reason);
         if (result.Success) Refresh(false);
     }
@@ -849,7 +846,7 @@ internal static class SpiritArtifactPanel
             new Color(0.42f, 0.16f, 0.16f, 0.96f));
         TerriasUiComponents.AddTextFill(
             lockBadge.transform,
-            "锁",
+            TextCatalog.Text("锁"),
             9,
             TextAnchor.MiddleCenter,
             Color.white).raycastTarget = false;
@@ -863,7 +860,7 @@ internal static class SpiritArtifactPanel
             new Color(0.47f, 0.34f, 0.10f, 0.96f));
         TerriasUiComponents.AddTextFill(
             presetBadge.transform,
-            "案",
+            TextCatalog.Text("案"),
             9,
             TextAnchor.MiddleCenter,
             Color.white).raycastTarget = false;
@@ -912,7 +909,7 @@ internal static class SpiritArtifactPanel
         var ownerFallback = TerriasUiComponents.CreateFillRect("Fallback", ownerClip.transform);
         var fallbackText = TerriasUiComponents.ConfigureText(
             ownerFallback,
-            "装",
+            TextCatalog.Text("装"),
             9,
             TextAnchor.MiddleCenter,
             new Color(0.23f, 0.18f, 0.09f, 1f));
@@ -1013,7 +1010,7 @@ internal static class SpiritArtifactPanel
         {
             if (presetProtectedUids.Contains(uid))
             {
-                PlayerApi.ShowCaption("该圣遗物受到玩家预设保护，不能加入清理选择。");
+                PlayerApi.ShowCaption(TextCatalog.Text("该圣遗物受到玩家预设保护，不能加入清理选择。"));
                 return;
             }
             BatchSelection.Toggle(uid);
@@ -1111,7 +1108,7 @@ internal static class SpiritArtifactPanel
     {
         if (BatchSelection.IsActive)
         {
-            PlayerApi.ShowCaption("请先完成圣遗物多选操作。");
+            PlayerApi.ShowCaption(TextCatalog.Text("请先完成圣遗物多选操作。"));
             return;
         }
         ClearArtifactSelection();
@@ -1122,7 +1119,7 @@ internal static class SpiritArtifactPanel
 
     private static void Apply(SpiritArtifactOperationResult result)
     {
-        PlayerApi.ShowCaption(result.Success ? "圣遗物操作成功。" : result.Reason);
+        PlayerApi.ShowCaption(result.Success ? TextCatalog.Text("圣遗物操作成功。") : result.Reason);
         if (result.Success) Refresh(false);
     }
 
@@ -1169,11 +1166,11 @@ internal static class SpiritArtifactPanel
         if (filterPanel == null || pendingFilter == null) return;
         Clear(filterPanel.transform);
         TerriasUiComponents.ConfigureVerticalLayout(filterPanel, new RectOffset(16, 16, 12, 12), 8f);
-        Add(filterPanel.transform, "筛选圣遗物", 20, Gold, 32f);
+        Add(filterPanel.transform, TextCatalog.Text("筛选圣遗物"), 20, Gold, 32f);
         CreateFilterButtonRow(
             filterPanel.transform,
-            "星级",
-            new[] { "全部", "1★", "2★", "3★" },
+            TextCatalog.Text("星级"),
+            new[] { TextCatalog.Text("全部"), "1★", "2★", "3★" },
             index => index == 0 ? pendingFilter.RarityMask == 0 : (pendingFilter.RarityMask & (1 << index)) != 0,
             index =>
             {
@@ -1183,12 +1180,12 @@ internal static class SpiritArtifactPanel
             });
         CreateFilterButtonRow(
             filterPanel.transform,
-            "等级",
-            new[] { "全部", "Lv.1", "Lv.2–4", "Lv.5" },
+            TextCatalog.Text("等级"),
+            new[] { TextCatalog.Text("全部"), "Lv.1", "Lv.2–4", "Lv.5" },
             index => pendingFilter.LevelBand == index,
             index => { pendingFilter.LevelBand = index; RebuildFilterPanel(); });
 
-        Add(filterPanel.transform, "套装", 12, Muted, 22f);
+        Add(filterPanel.transform, TextCatalog.Text("套装"), 12, Muted, 22f);
         var setGrid = TerriasUiComponents.CreateUniformGridScrollArea(
             filterPanel.transform,
             "FilterSets",
@@ -1200,7 +1197,7 @@ internal static class SpiritArtifactPanel
             new RectOffset(2, 2, 2, 2),
             20f,
             new Color(0f, 0f, 0f, 0.08f));
-        CreateFilterChoice(setGrid.Content, "全部套装", pendingFilter.SetId.Length == 0, () =>
+        CreateFilterChoice(setGrid.Content, TextCatalog.Text("全部套装"), pendingFilter.SetId.Length == 0, () =>
         {
             pendingFilter.SetId = "";
             RebuildFilterPanel();
@@ -1216,7 +1213,7 @@ internal static class SpiritArtifactPanel
                 }, new Vector2(146f, 30f));
         }
 
-        Add(filterPanel.transform, "主词条", 12, Muted, 22f);
+        Add(filterPanel.transform, TextCatalog.Text("主词条"), 12, Muted, 22f);
         var statRow = Layout("FilterStats", filterPanel.transform, 34f);
         TerriasUiComponents.ConfigureHorizontalLayout(statRow, new RectOffset(0, 0, 0, 0), 6f);
         var stats = new[] { "", SpiritArtifactStats.Life, SpiritArtifactStats.Magic, SpiritArtifactStats.Spirit,
@@ -1225,7 +1222,7 @@ internal static class SpiritArtifactPanel
         {
             var captured = stat;
             CreateFilterChoice(statRow.transform,
-                captured.Length == 0 ? "全部" : SpiritArtifactStats.DisplayName(captured),
+                captured.Length == 0 ? TextCatalog.Text("全部") : SpiritArtifactStats.DisplayName(captured),
                 string.Equals(pendingFilter.MainStatId, captured, StringComparison.Ordinal), () =>
                 {
                     pendingFilter.MainStatId = captured;
@@ -1237,20 +1234,20 @@ internal static class SpiritArtifactPanel
         TerriasUiComponents.ConfigureHorizontalLayout(footer, new RectOffset(0, 0, 2, 2), 8f);
         CreateFilterChoice(
             footer.transform,
-            pendingFilter.CleanableOnly ? "✓ 仅可清理" : "仅可清理",
+            pendingFilter.CleanableOnly ? TextCatalog.Text("✓ 仅可清理") : TextCatalog.Text("仅可清理"),
             pendingFilter.CleanableOnly,
             () => { pendingFilter.CleanableOnly = !pendingFilter.CleanableOnly; RebuildFilterPanel(); },
             new Vector2(110f, 34f));
         Add(footer.transform, "", 10, Muted, 34f, 1f);
-        TerriasUiComponents.CreateTextButton(footer.transform, "重置", new Vector2(72f, 34f),
+        TerriasUiComponents.CreateTextButton(footer.transform, TextCatalog.Text("重置"), new Vector2(72f, 34f),
             TerriasUiSprites.Button("[SpiritArtifact.Filter]"), Item, Pale, 12, () =>
             {
                 pendingFilter.Reset();
                 RebuildFilterPanel();
             });
-        TerriasUiComponents.CreateTextButton(footer.transform, "取消", new Vector2(72f, 34f),
+        TerriasUiComponents.CreateTextButton(footer.transform, TextCatalog.Text("取消"), new Vector2(72f, 34f),
             TerriasUiSprites.Button("[SpiritArtifact.Filter]"), Item, Pale, 12, CloseFilter);
-        TerriasUiComponents.CreateTextButton(footer.transform, "应用", new Vector2(82f, 34f),
+        TerriasUiComponents.CreateTextButton(footer.transform, TextCatalog.Text("应用"), new Vector2(82f, 34f),
             TerriasUiSprites.Button("[SpiritArtifact.Filter]"), Selected, Pale, 13, ApplyFilter);
     }
 
@@ -1329,19 +1326,18 @@ internal static class SpiritArtifactPanel
         ApplyPanel(panel, new Color(0.02f, 0.03f, 0.05f, 0.995f));
         panel.AddComponent<SpiritArtifactPointerBlocker>();
         TerriasUiComponents.ConfigureVerticalLayout(panel, new RectOffset(18, 18, 16, 16), 10f);
-        Add(panel.transform, "确认分解圣遗物", 20, Gold, 34f);
+        Add(panel.transform, TextCatalog.Text("确认分解圣遗物"), 20, Gold, 34f);
         Add(panel.transform,
-            "即将永久分解 " + summary.SelectedCount + " 件圣遗物，预计获得 "
-            + summary.EstimatedEssence + " 精粹。该操作无法撤销。",
+            TextCatalog.Text("即将永久分解 {0} 件圣遗物，预计获得 {1} 精粹。该操作无法撤销。", summary.SelectedCount, summary.EstimatedEssence),
             14,
             Pale,
             72f);
         var footer = Layout("DismantleFooter", panel.transform, 38f);
         TerriasUiComponents.ConfigureHorizontalLayout(footer, new RectOffset(0, 0, 2, 2), 10f);
         Add(footer.transform, "", 10, Muted, 34f, 1f);
-        TerriasUiComponents.CreateTextButton(footer.transform, "取消", new Vector2(92f, 34f),
+        TerriasUiComponents.CreateTextButton(footer.transform, TextCatalog.Text("取消"), new Vector2(92f, 34f),
             TerriasUiSprites.Button("[SpiritArtifact.Dismantle]"), Item, Pale, 13, CloseDismantleConfirmation);
-        TerriasUiComponents.CreateTextButton(footer.transform, "确认分解", new Vector2(112f, 34f),
+        TerriasUiComponents.CreateTextButton(footer.transform, TextCatalog.Text("确认分解"), new Vector2(112f, 34f),
             TerriasUiSprites.Button("[SpiritArtifact.Dismantle]"), new Color(0.42f, 0.12f, 0.12f, 1f), Pale, 13,
             ConfirmBatchDismantle);
         panel.transform.SetAsLastSibling();
@@ -1353,7 +1349,7 @@ internal static class SpiritArtifactPanel
         CloseDismantleConfirmation();
         var result = SpiritArtifactApplicationService.Dismantle(selected);
         PlayerApi.ShowCaption(result.Success
-            ? "已分解 " + result.Artifacts.Count + " 件圣遗物，获得 " + result.EssenceDelta + " 精粹。"
+            ? TextCatalog.Text("已分解 {0} 件圣遗物，获得 {1} 精粹。", result.Artifacts.Count, result.EssenceDelta)
             : result.Reason);
         if (result.Success)
         {
@@ -1377,7 +1373,7 @@ internal static class SpiritArtifactPanel
         if (root == null) return;
         if (BatchSelection.IsActive)
         {
-            PlayerApi.ShowCaption("请先完成圣遗物多选操作。");
+            PlayerApi.ShowCaption(TextCatalog.Text("请先完成圣遗物多选操作。"));
             return;
         }
         ClearArtifactSelection();
@@ -1410,7 +1406,7 @@ internal static class SpiritArtifactPanel
         ApplyPanel(targetSelector, new Color(0.02f, 0.03f, 0.05f, 0.995f));
         targetSelector.AddComponent<SpiritArtifactPointerBlocker>();
         TerriasUiComponents.ConfigureVerticalLayout(targetSelector, new RectOffset(14, 14, 12, 12), 8f);
-        Add(targetSelector.transform, "选择目标套装", 20, Gold, 34f);
+        Add(targetSelector.transform, TextCatalog.Text("选择目标套装"), 20, Gold, 34f);
         var gridArea = TerriasUiComponents.CreateUniformGridScrollArea(targetSelector.transform, "Targets", selectorLayout.GridHeight, 1f,
             selectorLayout.Columns, new Vector2(selectorLayout.CellWidth, selectorLayout.CellHeight),
             new Vector2(8f, 8f), new RectOffset(4, 4, 4, 4), 24f,
@@ -1457,7 +1453,7 @@ internal static class SpiritArtifactPanel
                 image.raycastTarget = false;
             }
         }
-        TerriasUiComponents.CreateTextButton(targetSelector.transform, "关闭", new Vector2(100f, 34f),
+        TerriasUiComponents.CreateTextButton(targetSelector.transform, TextCatalog.Text("关闭"), new Vector2(100f, 34f),
             TerriasUiSprites.Button("[SpiritArtifact.Target]"), Item, Pale, 13, () =>
             {
                 CloseTargetSelector();
@@ -1489,7 +1485,15 @@ internal static class SpiritArtifactPanel
             _ => ""
         };
         if (id.Length == 0) return null;
-        var fileName = SpiritArtifactSlots.DisplayName(slot) + ".png";
+        var fileName = slot switch
+        {
+            SpiritArtifactSlots.Flower => "生之花.png",
+            SpiritArtifactSlots.Plume => "死之羽.png",
+            SpiritArtifactSlots.Sands => "时之沙.png",
+            SpiritArtifactSlots.Goblet => "空之杯.png",
+            SpiritArtifactSlots.Circlet => "理之冠.png",
+            _ => ""
+        };
         var fallback = "Mods/Terrias/ModResource/Images/Artifacts/空素材/" + fileName;
         var path = VisualRegistry.TexturePath(id, fallback) ?? fallback;
         return TerriasResourceCache.Load<Sprite>(path, true, "spirit.artifact.empty-slot");

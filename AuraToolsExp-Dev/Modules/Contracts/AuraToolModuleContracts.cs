@@ -25,9 +25,11 @@ public sealed class AuraToolModuleDescriptor
 
     public int InitializationOrder { get; set; }
 
-    public string DisplayName { get; set; } = "";
+    private string displayName = "";
+    public string DisplayName { get => Infrastructure.AuraToolsText.Text(displayName); set => displayName = value; }
 
-    public string Description { get; set; } = "";
+    private string description = "";
+    public string Description { get => Infrastructure.AuraToolsText.Text(description); set => description = value; }
 
     public string IconKey { get; set; } = "";
 

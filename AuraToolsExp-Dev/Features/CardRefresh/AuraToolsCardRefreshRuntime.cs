@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using AuraShared.Core;
@@ -202,7 +203,7 @@ internal sealed class AuraToolsCardRefreshController : MonoBehaviour
             Template = templateManager,
             Parent = parent,
             CloneName = RefreshButtonName,
-            Label = "刷新",
+            Label = TextCatalog.Text("刷新"),
             OnClick = RefreshChoices
         });
         if (!result.Success || result.Root == null)

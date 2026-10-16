@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -177,7 +178,7 @@ public static class SolarMemoryDeckIsolationRuntime
             SolarMemoryPlayerSetupState.SetFlag(TerriasIds.SolarMemoryDeckConfiguredKey, true);
         }
 
-        UIManager.Instance?.ShowTip("\u65e5\u8000\u56de\u5fc6\u5907\u9009\u724c\u5df2\u6e05\u7a7a", null);
+        UIManager.Instance?.ShowTip(TextCatalog.Text("日耀回忆备选牌已清空"), null);
     }
 
     private static List<Dictionary<string, string>> VisibleCardPacks()

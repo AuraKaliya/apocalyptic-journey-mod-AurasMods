@@ -233,10 +233,13 @@ try {
             Assert-True ($key -match '^[a-z0-9_]+(?:\.[A-Za-z0-9_]+)+$') "Invalid localization key: $key"
 
             $referencePlaceholders = $null
-            foreach ($locale in $requiredLocales) {
+            # Source messages add English to existing Chinese UI. Other locales use
+            # TerriasLocalizedText's declared fallback; semantic keys retain all four.
+            $entryLocales = if ($key.StartsWith('text.')) { @('zh-Hans', 'en') } else { $requiredLocales }
+            foreach ($locale in $entryLocales) {
                 $value = [string]$entry.$locale
                 Assert-True (-not [string]::IsNullOrWhiteSpace($value)) "Localization '$key' is missing locale '$locale'."
-                $placeholders = @([regex]::Matches($value, '\{([A-Za-z][A-Za-z0-9_]*)\}') |
+                $placeholders = @([regex]::Matches($value, '\{([A-Za-z0-9_]+)(?:,-?\d+)?(?::[^{}]+)?\}') |
                     ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
                 if ($null -eq $referencePlaceholders) {
                     $referencePlaceholders = $placeholders
@@ -294,38 +297,55 @@ try {
         Assert-True (-not [string]::IsNullOrWhiteSpace([string]$entry.avatarPath)) "Witch Archive avatar path is missing: $($entry.id)"
         Assert-True (-not [string]::IsNullOrWhiteSpace([string]$entry.portraitPath)) "Witch Archive portrait path is missing: $($entry.id)"
         Assert-True (-not [string]::IsNullOrWhiteSpace([string]$entry.name.'zh-Hans')) "Witch Archive Simplified Chinese name is missing: $($entry.id)"
-        Assert-True (-not [string]::IsNullOrWhiteSpace([string]$entry.background.'zh-Hans')) "Witch Archive Simplified Chinese background is missing: $($entry.id)"
+        $archiveLocales = @('zh-Hans', 'zh-Hant', 'en', 'ja')
+        $archiveBackgrounds = @{}
+        Assert-True (-not [string]::IsNullOrWhiteSpace([string]$entry.backgroundFiles.'zh-Hans')) "Witch Archive Simplified Chinese background file is missing: $($entry.id)"
+        foreach ($locale in $archiveLocales) {
+            $backgroundTextPath = [string]$entry.backgroundFiles.$locale
+            if ([string]::IsNullOrWhiteSpace($backgroundTextPath)) {
+                $archiveBackgrounds[$locale] = [string]$entry.background.$locale
+                Assert-True (-not [string]::IsNullOrWhiteSpace($archiveBackgrounds[$locale])) "Witch Archive background is missing: $($entry.id)/$locale"
+                continue
+            }
 
-        $backgroundTextPath = [string]$entry.backgroundFiles.'zh-Hans'
-        Assert-True (-not [string]::IsNullOrWhiteSpace($backgroundTextPath)) "Witch Archive Simplified Chinese background file is missing: $($entry.id)"
-        if ([string]::IsNullOrWhiteSpace($backgroundTextPath)) {
-            continue
-        }
+            $normalizedBackgroundTextPath = $backgroundTextPath.Trim().Replace('/', [IO.Path]::DirectorySeparatorChar)
+            $isRelativeArchiveText = -not [IO.Path]::IsPathRooted($normalizedBackgroundTextPath)
+            $isTextArchiveResource = [IO.Path]::GetExtension($normalizedBackgroundTextPath) -eq '.txt'
+            Assert-True $isRelativeArchiveText "Witch Archive background file must be relative: $($entry.id)/$locale"
+            Assert-True $isTextArchiveResource "Witch Archive background file must use .txt: $($entry.id)/$locale"
+            if (-not $isRelativeArchiveText -or -not $isTextArchiveResource) { continue }
 
-        $normalizedBackgroundTextPath = $backgroundTextPath.Trim().Replace('/', [IO.Path]::DirectorySeparatorChar)
-        $isRelativeArchiveText = -not [IO.Path]::IsPathRooted($normalizedBackgroundTextPath)
-        $isTextArchiveResource = [IO.Path]::GetExtension($normalizedBackgroundTextPath) -eq '.txt'
-        Assert-True $isRelativeArchiveText "Witch Archive background file must be relative: $($entry.id)"
-        Assert-True $isTextArchiveResource "Witch Archive background file must use .txt: $($entry.id)"
-        if (-not $isRelativeArchiveText -or -not $isTextArchiveResource) {
-            continue
-        }
-
-        try {
-            $archiveRoot = [IO.Path]::GetFullPath($modRoot).TrimEnd([IO.Path]::DirectorySeparatorChar, [IO.Path]::AltDirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
-            $archiveTextFile = [IO.Path]::GetFullPath((Join-Path $archiveRoot $normalizedBackgroundTextPath))
-            $insideModRoot = $archiveTextFile.StartsWith($archiveRoot, [StringComparison]::OrdinalIgnoreCase)
-            Assert-True $insideModRoot "Witch Archive background file escapes the mod root: $($entry.id)"
-            if ($insideModRoot) {
-                Assert-True ([IO.File]::Exists($archiveTextFile)) "Witch Archive background file does not exist: $($entry.id)"
+            try {
+                $archiveRoot = [IO.Path]::GetFullPath($modRoot).TrimEnd([IO.Path]::DirectorySeparatorChar, [IO.Path]::AltDirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
+                $archiveTextFile = [IO.Path]::GetFullPath((Join-Path $archiveRoot $normalizedBackgroundTextPath))
+                $insideModRoot = $archiveTextFile.StartsWith($archiveRoot, [StringComparison]::OrdinalIgnoreCase)
+                Assert-True $insideModRoot "Witch Archive background file escapes the mod root: $($entry.id)/$locale"
+                if (-not $insideModRoot) { continue }
+                Assert-True ([IO.File]::Exists($archiveTextFile)) "Witch Archive background file does not exist: $($entry.id)/$locale"
                 if ([IO.File]::Exists($archiveTextFile)) {
-                    $archiveText = Get-Content -LiteralPath $archiveTextFile -Raw -Encoding UTF8
-                    Assert-True (-not [string]::IsNullOrWhiteSpace($archiveText)) "Witch Archive background file is empty: $($entry.id)"
+                    $archiveText = [IO.File]::ReadAllText($archiveTextFile, [Text.UTF8Encoding]::new($false, $true)).Trim()
+                    Assert-True (-not [string]::IsNullOrWhiteSpace($archiveText)) "Witch Archive background file is empty: $($entry.id)/$locale"
+                    $archiveBackgrounds[$locale] = $archiveText
                 }
             }
+            catch {
+                Add-Failure "Witch Archive background cannot be read for '$($entry.id)/$locale': $($_.Exception.Message)"
+            }
         }
-        catch {
-            Add-Failure "Witch Archive background file path is invalid for '$($entry.id)': $($_.Exception.Message)"
+
+        # A translated background must cover the source story's paragraphs, not a
+        # short inline introduction left behind when the Chinese story was expanded.
+        if (-not [string]::IsNullOrWhiteSpace($archiveBackgrounds['zh-Hans'])) {
+            $sourceParagraphs = @([regex]::Split($archiveBackgrounds['zh-Hans'].Trim(), '\r?\n\s*\r?\n')).Count
+            foreach ($locale in $archiveLocales | Where-Object { $_ -ne 'zh-Hans' }) {
+                $localized = [string]$archiveBackgrounds[$locale]
+                if ([string]::IsNullOrWhiteSpace($localized)) { continue }
+                $paragraphs = @([regex]::Split($localized.Trim(), '\r?\n\s*\r?\n')).Count
+                Assert-True ($paragraphs -eq $sourceParagraphs) "Witch Archive background must preserve the full source paragraph structure: $($entry.id)/$locale ($paragraphs vs $sourceParagraphs)"
+                if ($locale -eq 'en') {
+                    Assert-True (-not [regex]::IsMatch($localized, '[\p{IsCJKUnifiedIdeographs}]')) "Witch Archive English background contains untranslated Chinese: $($entry.id)"
+                }
+            }
         }
     }
 

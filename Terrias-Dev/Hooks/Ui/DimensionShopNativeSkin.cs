@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using AuraUi.Shared;
@@ -183,12 +184,12 @@ internal sealed class DimensionShopNativeSkin : IDisposable
             var hintPresenter = hintText.gameObject.GetComponent<DimensionShopNativeHintPresenter>()
                                 ?? hintText.gameObject.AddComponent<DimensionShopNativeHintPresenter>();
             hintPresenter.Configure(hintText, DefaultBackpackHint);
-            ReplaceHeader(shell.transform, "Content/List View Custom/Title", "\u6b21\u5143\u5546\u5e97");
-            ReplaceHeader(shell.transform, "Content/Backpack/Title", "\u80cc\u5305");
+            ReplaceHeader(shell.transform, "Content/List View Custom/Title", TextCatalog.Text("次元商店"));
+            ReplaceHeader(shell.transform, "Content/Backpack/Title", TextCatalog.Text("背包"));
 
             var refreshButton = BindNativeButton(
                 refreshRoot,
-                "\u5237\u65b0",
+                TextCatalog.Text("刷新"),
                 refresh,
                 interactable: true);
             var exitButton = BindNativeButton(
@@ -198,8 +199,8 @@ internal sealed class DimensionShopNativeSkin : IDisposable
                 interactable: true);
             ApplyPortraitOverride(shell.transform);
             shell.SetActive(true);
-            ReplaceHeader(shell.transform, "Content/List View Custom/Title", "\u6b21\u5143\u5546\u5e97");
-            ReplaceHeader(shell.transform, "Content/Backpack/Title", "\u80cc\u5305");
+            ReplaceHeader(shell.transform, "Content/List View Custom/Title", TextCatalog.Text("次元商店"));
+            ReplaceHeader(shell.transform, "Content/Backpack/Title", TextCatalog.Text("背包"));
             hintPresenter.RestoreDefault();
 
             view = new DimensionShopNativeSkin(
@@ -265,7 +266,7 @@ internal sealed class DimensionShopNativeSkin : IDisposable
         RenderHeldRelics(state.HeldRelics);
         RebuildInteractiveLayout();
 
-        refreshButton.SetLabel("\u5237\u65b0 " + state.RefreshPrice);
+        refreshButton.SetLabel(TextCatalog.Text("刷新 {0}", state.RefreshPrice));
         refreshButton.SetTextColor(state.CanRefresh ? TruthColor : InsufficientColor);
         refreshButton.SetInteractable(state.CanRefresh && !busy);
         hintPresenter.SetDefault(DefaultBackpackHint);
@@ -1039,7 +1040,7 @@ internal sealed class DimensionShopNativeSkin : IDisposable
         textRect.offsetMin = Vector2.zero;
         textRect.offsetMax = Vector2.zero;
         var text = textObject.GetComponent<TextMeshProUGUI>();
-        text.text = string.IsNullOrWhiteSpace(status) ? "\u5df2\u552e\u7f44" : status;
+        text.text = string.IsNullOrWhiteSpace(status) ? TextCatalog.Text("已售罄") : status;
         text.alignment = TextAlignmentOptions.Center;
         text.fontSize = 28f;
         text.color = TruthColor;

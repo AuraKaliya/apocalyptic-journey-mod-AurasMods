@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -390,14 +391,14 @@ public static class StarStonePouchService
         var starlightGain = stone == WhiteStone ? blackStonesRemaining : 1;
         StarScoreService.AddStarlight(self, starlightGain);
 
-        var pouchName = channelId == RelicChannel ? "备用星石袋" : "星石袋";
+        var pouchName = channelId == RelicChannel ? TextCatalog.Text("备用星石袋") : TextCatalog.Text("星石袋");
         if (stone == WhiteStone)
         {
-            PlayerApi.ShowCaption(pouchName + "：抽出白石，星辉+" + starlightGain + "。");
+            PlayerApi.ShowCaption(TextCatalog.Text("{0}：抽出白石，星辉+{1}。", pouchName, starlightGain));
         }
         else
         {
-            PlayerApi.ShowCaption(pouchName + "：抽出黑石，星辉+1。");
+            PlayerApi.ShowCaption(TextCatalog.Text("{0}：抽出黑石，星辉+1。", pouchName));
         }
 
         PublishDrawn(self, new StarStonePouchDrawResult(
@@ -463,7 +464,7 @@ public static class StarStonePouchService
         {
             ResetStoneBag(state);
             SyncBuff(self, state, channelId);
-            PlayerApi.ShowCaption("备用星石袋已重新装填。");
+            PlayerApi.ShowCaption(TextCatalog.Text("备用星石袋已重新装填。"));
             return;
         }
 
@@ -471,7 +472,7 @@ public static class StarStonePouchService
         {
             BuffApi.SetExactLevel(self.Self, BuffId(channelId), 0);
             Clear(self, channelId);
-            PlayerApi.ShowCaption("备用星石袋已经用尽。");
+            PlayerApi.ShowCaption(TextCatalog.Text("备用星石袋已经用尽。"));
             return;
         }
 

@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -213,7 +214,7 @@ public static class OutOfRunDamageHistoryBuilder
         var displayName = stat?.DisplayName?.Trim() ?? "";
         return string.IsNullOrWhiteSpace(displayName)
                || string.Equals(displayName, instanceId, StringComparison.OrdinalIgnoreCase)
-            ? "未知玩家"
+            ? TextCatalog.Text("未知玩家")
             : displayName;
     }
 }

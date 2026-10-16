@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -57,7 +58,7 @@ public sealed class CardRuleBlock
     [Newtonsoft.Json.JsonProperty(ObjectCreationHandling = Newtonsoft.Json.ObjectCreationHandling.Replace)]
     public CardValue Condition { get; set; } = CardValue.Compare(CardValueKind.Greater, CardValue.Reading(CardDataField.Shield), CardValue.Constant(0));
     public string ResourceId { get; set; } = "";
-    public string VariableName { get; set; } = "记住的数值";
+    public string VariableName { get; set; } = TextCatalog.Text("记住的数值");
     [Newtonsoft.Json.JsonProperty(ObjectCreationHandling = Newtonsoft.Json.ObjectCreationHandling.Replace)]
     public List<CardRuleBlock> Then { get; set; } = new();
     [Newtonsoft.Json.JsonProperty(ObjectCreationHandling = Newtonsoft.Json.ObjectCreationHandling.Replace)]
@@ -79,21 +80,23 @@ public sealed class CustomCardRule
 
 public sealed class CustomCardArtwork
 {
+    public const string NativeFallbackIcon="Icon/Card/元素升华";
     public static bool SupportsNativeCardVersion(string version)=>version=="1"||version=="2";
     public int Size { get; set; } = 64;
     public string Pixels { get; set; } = Convert.ToBase64String(new byte[64 * 64]);
-    public bool UsePixels { get; set; }
-    public string TemplateIcon { get; set; } = "Icon/Card/元素升华";
+    // False is only a pending legacy image conversion, never a second crafting source.
+    public bool UsePixels { get; set; } = true;
+    public string TemplateIcon { get; set; } = "";
 }
 
 public sealed class CustomCardDocument
 {
     public const string FormatId = "AuraTools.CustomCard";
-    public const int CurrentVersion = 4;
+    public const int CurrentVersion = 5;
     public string Format { get; set; } = FormatId;
     public int SchemaVersion { get; set; } = CurrentVersion;
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
-    public string Name { get; set; } = "未命名魔法";
+    public string Name { get; set; } = TextCatalog.Text("未命名魔法");
     public long Revision { get; set; }
     public string Note { get; set; } = "";
     public int Cost { get; set; } = 1;
@@ -112,6 +115,8 @@ public sealed class CustomCardDocument
     public string BlueprintV2Backup { get; set; } = "";
     [JsonProperty(ObjectCreationHandling = ObjectCreationHandling.Replace)]
     public List<string> MigrationReview { get; set; } = new();
+    [JsonProperty(NullValueHandling = NullValueHandling.Ignore, ObjectCreationHandling = ObjectCreationHandling.Replace)]
+    public List<CardBlueprintReference>? References { get; set; }
 
     public CustomCardDocument Copy() => JsonConvert.DeserializeObject<CustomCardDocument>(JsonConvert.SerializeObject(this))!;
 
@@ -120,7 +125,7 @@ public sealed class CustomCardDocument
         var copy = Copy();
         copy.Id = Guid.NewGuid().ToString("N");
         copy.Revision = 0;
-        copy.Name += " 副本";
+        copy.Name += TextCatalog.Text(" 副本");
         return copy;
     }
 }
@@ -158,7 +163,7 @@ internal static class CustomCardNames
     internal static string Name<T>(T value, string[] names) where T : Enum
     {
         var index = Convert.ToInt32(value);
-        return index >= 0 && index < names.Length ? names[index] : "未知选项";
+        return index >= 0 && index < names.Length ? TextCatalog.Text(names[index]) : TextCatalog.Text("未知选项");
     }
     internal static bool Boolean(CardValueKind kind) => CardBlueprintNumbers.Comparison(kind)||kind==CardValueKind.And||kind==CardValueKind.Or||kind==CardValueKind.Not||kind==CardValueKind.Exists;
     internal static bool Single(CardObjectKind kind) => kind <= CardObjectKind.Saved || kind == CardObjectKind.RandomEnemy || kind == CardObjectKind.RandomFriend;

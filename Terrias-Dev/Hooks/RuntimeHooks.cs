@@ -144,6 +144,7 @@ public static class RuntimeHooks
         RunHookStep("role action animation", () => RoleActionAnimationRuntime.Initialize(modConfig));
         RunHookStep("wuna orbit fire", () => WunaOrbitFireRuntime.Initialize(modConfig));
         RunHookStep("star score runtime", () => StarScoreRuntime.Initialize(modConfig));
+        RunHookStep("masquerade runtime", () => MasqueradeRuntime.Initialize(modConfig));
         RunHookStep("star score HUD", () => StarScoreHudRuntime.Initialize(modConfig));
         RunHookStep("loneer runtime", () => LoneerRuntime.Initialize(modConfig));
         TerriasLog.InfoAlways("Runtime hooks: " + Initialization.Summary);

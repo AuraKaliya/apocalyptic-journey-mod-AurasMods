@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -352,7 +353,7 @@ internal sealed partial class MatchRecordDatabase
                 {
                     state.Bind(1, recordId.Trim());
                     if (state.Read() && (state.Text(0) == MatchReplayStates.Recording || state.Text(0) == MatchReplayStates.Finalizing))
-                        throw new InvalidOperationException("录制或保存中的对局暂不能删除。");
+                        throw new InvalidOperationException(TextCatalog.Text("录制或保存中的对局暂不能删除。"));
                 }
                 DeleteRecord(connection, recordId.Trim());
                 var changed = connection.Changes > 0;

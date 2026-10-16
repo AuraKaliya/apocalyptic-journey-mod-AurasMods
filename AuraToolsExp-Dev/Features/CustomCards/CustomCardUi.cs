@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using AuraUi.Shared;
 using TMPro;
@@ -80,7 +81,7 @@ internal static class CustomCardUi
         var layout=header.GetComponent<HorizontalLayoutGroup>();layout.padding=new(4,4,0,0);layout.spacing=8;layout.childAlignment=TextAnchor.MiddleLeft;
         layout.childControlHeight=layout.childControlWidth=true;layout.childForceExpandHeight=layout.childForceExpandWidth=false;
         AddTmpText(header,title,20,TextAnchor.MiddleLeft,Text,40,1);
-        CustomCardControls.IconButton(header,CardIcon.Close,"关闭",()=>close.Invoke());
+        CustomCardControls.IconButton(header,CardIcon.Close,TextCatalog.Text("关闭"),()=>close.Invoke());
         return window;
     }
 }

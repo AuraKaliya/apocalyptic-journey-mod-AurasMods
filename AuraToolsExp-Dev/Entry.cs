@@ -25,6 +25,8 @@ public static class Entry
         AuraNetworkIdentityRuntime.RegisterLegacyAdventureIdKey("AuraTools.DamageMeter.AdventureId.v2");
         Initialization.Reset();
         RunStep("shared core", () => AuraSharedRuntime.Initialize(modConfig, AuraToolsIds.ModId));
+        RunStep("localization catalog", () => AuraToolsText.Load(
+            System.IO.Path.Combine(modConfig.DirectoryName, "localization.registry.json"), () => Globals.Language));
         RunStep("shared game data", () =>
         {
             var result = AuraGameDataHostApi.RegisterNativeOwnershipV5(AuraToolsIds.ModId, "AuraToolsExp_");
@@ -42,7 +44,7 @@ public static class Entry
         RunStep("CG registry", () => AuraCgRegistryRuntime.RegisterManifest(modConfig, AuraToolsIds.ModId));
         RunStep("content shared resource discovery", () => AuraToolsSharedResourceDiscoveryRuntime.Initialize(modConfig), "shared core", "config");
         RunStep("ui transition guard", () => UiTransitionGuardRuntime.Initialize(modConfig, AuraToolsIds.ModId));
-        RunStep("tool modules", () => AuraToolModuleHost.Initialize(modConfig), "shared core", "shared game data", "rpc authority", "config");
+        RunStep("tool modules", () => AuraToolModuleHost.Initialize(modConfig), "shared core", "shared game data", "rpc authority", "config", "localization catalog");
         RunStep("settings", () => AuraToolsSettingsRuntime.Initialize(modConfig), "shared core", "config", "tool modules");
 
         AuraToolsLog.Info("Initialization " + AuraToolsIds.DisplayName + ": " + Initialization.Summary);

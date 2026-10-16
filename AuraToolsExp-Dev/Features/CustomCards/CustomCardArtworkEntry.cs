@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -15,7 +16,7 @@ internal sealed class CustomCardArtworkEntry
     internal readonly HashSet<string> ReferencingSources = new(StringComparer.Ordinal);
     internal CardArtworkAvailability Availability;
     internal string Failure = "";
-    internal string SourceLabel => NativeIndexed ? "原生目录" : ReferencingSources.Count > 0 ? string.Join("、", ReferencingSources.OrderBy(s => s, StringComparer.Ordinal)) : CurrentReference ? "当前作品引用" : "来源待确认";
+    internal string SourceLabel => NativeIndexed ? TextCatalog.Text("原生目录") : ReferencingSources.Count > 0 ? string.Join("、", ReferencingSources.OrderBy(s => s, StringComparer.Ordinal)) : CurrentReference ? TextCatalog.Text("当前作品引用") : TextCatalog.Text("来源待确认");
     internal bool Matches(string query) => string.IsNullOrWhiteSpace(query)
         || Key.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0
         || Name.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0

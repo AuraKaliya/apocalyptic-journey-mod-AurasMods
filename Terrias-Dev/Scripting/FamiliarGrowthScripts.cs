@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using Terrias.Dll.GameApi;
 using Terrias.Dll.Infrastructure;
@@ -25,13 +26,13 @@ public static class FamiliarGrowthScripts
             var result = FamiliarGrowthApi.GrantActiveExperience(Math.Max(0, amount));
             if (result == null)
             {
-                PlayerApi.ShowCaption("使魔成长：当前未选择原生使魔。");
+                PlayerApi.ShowCaption(TextCatalog.Text("使魔成长：当前未选择原生使魔。"));
                 return;
             }
 
             PlayerApi.ShowCaption(result.Value.LeveledUp
-                ? "使魔成长：" + result.Value.Instance.Name + " Lv." + result.Value.Instance.Level
-                : "使魔成长：经验+" + result.Value.GainedExperience);
+                ? TextCatalog.Text("使魔成长：{0} Lv.{1}", result.Value.Instance.Name, result.Value.Instance.Level)
+                : TextCatalog.Text("使魔成长：经验+{0}", result.Value.GainedExperience));
         }
         catch (Exception ex)
         {

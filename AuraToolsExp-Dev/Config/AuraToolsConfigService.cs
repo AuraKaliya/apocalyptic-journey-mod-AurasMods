@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -96,7 +97,7 @@ public static class AuraToolsConfigService
         {
             if (!LastModuleSaveResults.TryGetValue(moduleId ?? "", out var succeeded) || !succeeded)
             {
-                throw new IOException("模块配置未能持久化：" + moduleId);
+                throw new IOException(TextCatalog.Text("模块配置未能持久化：{0}", moduleId));
             }
         }
     }
@@ -208,7 +209,7 @@ public static class AuraToolsConfigService
     {
         if (update == null)
         {
-            message = "没有可保存的设置变更";
+            message = TextCatalog.Text("没有可保存的设置变更");
             return false;
         }
 
@@ -223,7 +224,7 @@ public static class AuraToolsConfigService
             }
             catch (Exception ex)
             {
-                message = "设置无效：" + ex.Message;
+                message = TextCatalog.Text("设置无效：{0}", ex.Message);
                 return false;
             }
         }
@@ -756,8 +757,8 @@ public static class AuraToolsConfigService
                 LastModuleSaveResults[AuraToolModuleIds.FileLogging] = false;
                 Logging = CloneLogging(lastCommittedLogging);
                 message = ModuleStore.IsReadOnly(AuraToolModuleIds.FileLogging)
-                    ? "配置由更高版本创建，当前版本只能读取，未覆盖原文件"
-                    : "写入模块配置失败，已恢复上一次保存的设置";
+                    ? TextCatalog.Text("配置由更高版本创建，当前版本只能读取，未覆盖原文件")
+                    : TextCatalog.Text("写入模块配置失败，已恢复上一次保存的设置");
                 return false;
             }
 
@@ -769,7 +770,7 @@ public static class AuraToolsConfigService
         AuraToolConfigChangeBus.Publish(AuraToolModuleIds.FileLogging, revision);
         AuraToolsPerformanceSettings.PublishSharedOverride();
         LoggingChanged?.Invoke();
-        message = "已保存";
+        message = TextCatalog.Text("已保存");
         return true;
     }
 

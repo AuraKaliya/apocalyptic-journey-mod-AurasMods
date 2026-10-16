@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -58,7 +59,7 @@ public static class AuraToolModuleHost
                         ConfiguredEnabled = false,
                         EffectiveEnabled = false,
                         Availability = AuraToolModuleAvailability.Unavailable,
-                        Summary = "初始化失败",
+                        Summary = TextCatalog.Text("初始化失败"),
                         Attention = ex.Message
                     });
                 });
@@ -74,12 +75,12 @@ public static class AuraToolModuleHost
     {
         if (!Catalog.TryGet(moduleId, out var module))
         {
-            return AuraToolOperationResult.Fail("未找到工具模块：" + moduleId);
+            return AuraToolOperationResult.Fail(TextCatalog.Text("未找到工具模块：{0}", moduleId));
         }
         if (AuraToolsConfigService.IsModuleConfigReadOnly(moduleId))
         {
             return AuraToolOperationResult.Fail(
-                "该模块配置来自更新版本，当前为只读状态。");
+                TextCatalog.Text("该模块配置来自更新版本，当前为只读状态。"));
         }
 
         try
@@ -105,7 +106,7 @@ public static class AuraToolModuleHost
             {
                 ModuleId = moduleId ?? "",
                 Availability = AuraToolModuleAvailability.Unavailable,
-                Summary = "模块不存在"
+                Summary = TextCatalog.Text("模块不存在")
             };
         }
 
@@ -156,7 +157,7 @@ public static class AuraToolModuleHost
             ConfiguredEnabled = configured,
             EffectiveEnabled = false,
             Availability = AuraToolModuleAvailability.Degraded,
-            Summary = "状态读取失败",
+            Summary = TextCatalog.Text("状态读取失败"),
             Attention = message ?? ""
         });
     }

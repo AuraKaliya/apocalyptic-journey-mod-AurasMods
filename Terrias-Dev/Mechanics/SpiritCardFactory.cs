@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -28,7 +29,7 @@ public static class SpiritCardFactory
         SpiritCardBattleState battleState,
         string source)
     {
-        return Grant(self, snapshot, exchangeCount, battleState, source);
+        return Grant(self, snapshot, exchangeCount, battleState, source, requireHandAdmission: true);
     }
 
     private static CardGrantResult Grant(
@@ -36,7 +37,8 @@ public static class SpiritCardFactory
         SpiritDeploymentSnapshot snapshot,
         int exchangeCount,
         SpiritCardBattleState battleState,
-        string source)
+        string source,
+        bool requireHandAdmission = false)
     {
         var started = TerriasPerformanceCounters.Timestamp();
         var success = false;
@@ -52,6 +54,7 @@ public static class SpiritCardFactory
                 .WithRuntimePresentation(runtime)
                 .RequireMutations()
                 .Configure("spirit-card", config => Configure(config, runtime));
+            if (requireHandAdmission) request.RequireHandAdmission();
             var result = CardApi.GrantCardToHand(self, request);
             success = result.Success;
             failureStep = result.FailureStep;
@@ -146,7 +149,7 @@ public static class SpiritCardFactory
         snapshot = new SpiritDeploymentSnapshot();
         if (!IsSpiritCard(config))
         {
-            reason = "目标卡牌不是精灵部署卡。";
+            reason = TextCatalog.Text("目标卡牌不是精灵部署卡。");
             return false;
         }
         return SpiritDeploymentCodec.TryDeserialize(

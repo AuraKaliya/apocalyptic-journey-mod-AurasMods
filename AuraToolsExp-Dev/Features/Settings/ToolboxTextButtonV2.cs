@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using AuraUi.Shared;
 using TMPro;
@@ -59,7 +60,7 @@ internal sealed class ToolboxTextButtonV2 : MonoBehaviour, ILayoutElement
         button.interactable = state == ActionState.Ready;
         style?.SetBusy(state == ActionState.Busy);
         ToolboxTooltipTrigger.Attach(gameObject, state == ActionState.Ready ? "" :
-            !string.IsNullOrWhiteSpace(reason) ? reason : state == ActionState.Busy ? "正在处理" : "当前不可用");
+            !string.IsNullOrWhiteSpace(reason) ? reason : state == ActionState.Busy ? TextCatalog.Text("正在处理") : TextCatalog.Text("当前不可用"));
     }
 }
 

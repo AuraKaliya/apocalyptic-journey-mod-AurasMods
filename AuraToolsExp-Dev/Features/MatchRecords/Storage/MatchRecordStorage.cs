@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.IO;
 using AuraToolsExp.Dll.Config;
@@ -16,7 +17,7 @@ internal static class MatchRecordStorage
     private static bool countsPending;
     private static bool countsDirty;
     internal static bool Ready { get; private set; }
-    internal static string Status { get; private set; } = "等待初始化";
+    internal static string Status { get; private set; } = TextCatalog.Text("等待初始化");
     internal static int AutoCount { get; private set; }
     internal static int FavoriteCount { get; private set; }
     internal static int AdventureCount { get; private set; }
@@ -44,7 +45,7 @@ internal static class MatchRecordStorage
     {
         if (Ready || initializing) return;
         initializing = true;
-        Status = "正在恢复对局资料";
+        Status = TextCatalog.Text("正在恢复对局资料");
         var store = Database;
         var limit = AuraToolsConfigService.MatchExperience.MatchRecords.Replay.AutoRecordLimit;
         ReplayBackgroundWork.Storage.Enqueue("InitializeRecords", () =>
@@ -59,11 +60,11 @@ internal static class MatchRecordStorage
         }, recovered =>
         {
             initializing = false; Ready = true;
-            Status = recovered > 0 ? "已恢复 " + recovered + " 条对局" : "对局资料已就绪";
+            Status = recovered > 0 ? TextCatalog.Text("已恢复 {0} 条对局", recovered) : TextCatalog.Text("对局资料已就绪");
             countsDirty = true;
         }, ex =>
         {
-            initializing = false; Status = "对局资料初始化失败：" + ex.Message;
+            initializing = false; Status = TextCatalog.Text("对局资料初始化失败：{0}", ex.Message);
             AuraToolsLog.Warn("[MatchRecords] " + Status);
         });
     }

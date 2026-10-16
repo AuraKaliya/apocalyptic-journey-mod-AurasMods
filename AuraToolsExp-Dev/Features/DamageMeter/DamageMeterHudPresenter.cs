@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -25,20 +26,18 @@ internal static class DamageMeterHudPresenter
         var rows = BuildRows(source, settings.TeamFilter, averagingRounds, adventureScope ? null : ledger);
         var showStats = adventureScope ? runAggregate.HasDamage : ledger.InFight;
         var total = rows.Sum(row => row.Total);
-        var scopeLabel = adventureScope ? "本轮冒险" : "本场战斗";
+        var scopeLabel = adventureScope ? TextCatalog.Text("本轮冒险") : TextCatalog.Text("本场战斗");
         var title = adventureScope
-            ? "DPS统计（DPT）  本轮冒险 · " + runAggregate.EncounterCount + " 场"
-            : "DPS统计（DPT）  本场 · 回合 " + ledger.CurrentRoundIndex;
+            ? TextCatalog.Text("DPT 统计  本轮冒险 · {0} 场", runAggregate.EncounterCount)
+            : TextCatalog.Text("DPT 统计  本场 · 回合 {0}", ledger.CurrentRoundIndex);
         var emptyMessage = adventureScope
-            ? "本轮冒险尚无伤害记录。"
+            ? TextCatalog.Text("本轮冒险尚无伤害记录。")
             : history.TotalCount > 0
-                ? "当前没有进行中的战斗。\n可通过“查看历史”回顾本轮冒险的输出记录。"
-                : "等待下一场战斗开始。";
-        var footer = scopeLabel + "合计 " + total
-                     + "  /  " + averagingRounds + " 回合"
-                     + "  /  " + networkStatus;
+                ? TextCatalog.Text("当前没有进行中的战斗。\n可通过“查看历史”回顾本轮冒险的输出记录。")
+                : TextCatalog.Text("等待下一场战斗开始。");
+        var footer = TextCatalog.Text("{0}合计 {1}  /  {2} 回合  /  {3}", scopeLabel, total, averagingRounds, networkStatus);
         var incomplete = adventureScope ? runAggregate.IncompleteReason : ledger.IncompleteReason;
-        if (incomplete.Length > 0) footer += "  /  统计不完整：" + incomplete;
+        if (incomplete.Length > 0) footer += TextCatalog.Text("  /  统计不完整：{0}", incomplete);
 
         return new DamageMeterHudPresentation(
             showStats,

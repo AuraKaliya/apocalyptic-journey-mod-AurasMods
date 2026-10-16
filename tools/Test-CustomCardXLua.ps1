@@ -10,6 +10,7 @@ $managed=Join-Path $repo 'Managed'
 foreach($name in @('Witch.dll','Witch.Core.dll','AllScripts.dll')){if((Get-FileHash -LiteralPath (Join-Path $managed $name)).Hash -ne (Get-FileHash -LiteralPath (Join-Path $GameDataDirectory "Managed/$name")).Hash){throw "Game reference mismatch: $name"}}
 $files=@('CustomCardDocument.cs','CustomCardCompiler.cs','CustomCardLuaSupport.cs','CustomCardDescription.cs','CardPixelCanvas.cs')
 $sources=@($files|ForEach-Object{Join-Path $repo "AuraToolsExp-Dev/Features/CustomCards/$_"})
+$sources+=Join-Path $repo 'AuraToolsExp-Dev/Infrastructure/AuraToolsText.cs'
 $sources+=@(Get-ChildItem -LiteralPath (Join-Path $repo 'AuraToolsExp-Dev/Features/CustomCards') -Filter 'CardBlueprint*.cs'|ForEach-Object{$_.FullName})
 $sources+=Join-Path $repo 'AuraToolsExp-Dev/Features/PixelEmoji/IndexedPixelCanvas.cs'
 $sources+=Join-Path $repo 'AuraToolsExp-Dev/Features/PixelEmoji/PixelEmojiCore.cs'

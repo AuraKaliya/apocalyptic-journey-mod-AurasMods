@@ -1,8 +1,15 @@
 {
   "schemaVersion": 1,
-  "releaseBaseline": "0.12.1",
+  "releaseBaseline": "0.12.2",
   "globalExactModVersionRequired": false,
   "features": [
+    {
+      "id": "presentation.skin",
+      "currentVersion": 1,
+      "minimumSupportedVersion": 1,
+      "requiredCapabilities": ["owner-bound-choice.v1", "room-ordered-snapshots.v1", "snapshot-request.v1"],
+      "fallback": "legacy-selection-notifications-without-snapshot-recovery"
+    },
     {
       "id": "multiplayer.mod-sync",
       "currentVersion": 2,

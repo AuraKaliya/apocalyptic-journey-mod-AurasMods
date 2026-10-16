@@ -44,7 +44,7 @@ public static class EndlessSeaModeEntryRuntime
             110,
             ConfigureRegisteredEntry,
             EndlessSeaRunLauncher.Start,
-            TerriasIds.EndlessSeaTitle,
+            TerriasTextCatalog.ResolveLegacy(TerriasIds.EndlessSeaTitle),
             TerriasIds.EndlessAbyssSemanticModeId));
     }
 
@@ -55,6 +55,10 @@ public static class EndlessSeaModeEntryRuntime
             ConfigureEntryUnlocked(entry.transform);
             ConfigureEntryHoverState(entry);
             ConfigureEntryTexts(entry.transform);
+            if (entry.GetComponent<Ui.TerriasLocalizationScope>() == null)
+            {
+                Ui.TerriasLocalizationScope.Attach(entry).RegisterRefresh(() => ConfigureEntryTexts(entry.transform));
+            }
             ResetEntryVisualState(entry);
             ConfigureEntryClick(entry, modeChoice);
             entry.SetActive(true);
@@ -114,14 +118,14 @@ public static class EndlessSeaModeEntryRuntime
             rect.offsetMin = Vector2.zero;
             rect.offsetMax = Vector2.zero;
             var text = go.AddComponent<Text>();
-            ConfigureText(text, TerriasIds.EndlessSeaTitle, 30, FontStyle.Bold, TextAnchor.MiddleCenter, Color.white);
+            ConfigureText(text, TerriasTextCatalog.ResolveLegacy(TerriasIds.EndlessSeaTitle), 30, FontStyle.Bold, TextAnchor.MiddleCenter, Color.white);
             return;
         }
 
         var titleText = title.GetComponent<Text>();
         if (titleText != null)
         {
-            titleText.text = TerriasIds.EndlessSeaTitle;
+            titleText.text = TerriasTextCatalog.ResolveLegacy(TerriasIds.EndlessSeaTitle);
         }
 
         title.gameObject.SetActive(true);
@@ -129,13 +133,23 @@ public static class EndlessSeaModeEntryRuntime
 
     private static string EntryDescription()
     {
-        var description = TerriasIds.EndlessSeaDescription;
-        var subtitle = TerriasIds.EndlessSeaSubtitle;
+        var description = TerriasTextCatalog.ResolveLegacy(TerriasIds.EndlessSeaDescription);
+        var subtitle = TerriasTextCatalog.ResolveLegacy(TerriasIds.EndlessSeaSubtitle);
         return string.IsNullOrWhiteSpace(subtitle) ? description : description + "\n" + subtitle;
     }
 
     private static bool ConfigureEntryTitleSprites(Transform entry)
     {
+        var locale = TerriasLanguageApi.CurrentLocale;
+        var useTitleArt = locale == TerriasLocale.ZhHans || locale == TerriasLocale.ZhHant;
+        foreach (var state in new[] { "Normal", "HighLighted", "Pressed" })
+        {
+            var stateRoot = entry.Find(state);
+            var stateTitle = stateRoot?.Find("Title");
+            if (stateTitle != null) stateTitle.gameObject.SetActive(useTitleArt);
+            ClearEntryStateImages(stateRoot, useTitleArt ? stateTitle : null);
+        }
+        if (!useTitleArt) return false;
         var normalSprite = GetEntryTitleSprite();
         var highlightedSprite = GetEntryHighlightedTitleSprite();
         if (normalSprite == null || highlightedSprite == null)

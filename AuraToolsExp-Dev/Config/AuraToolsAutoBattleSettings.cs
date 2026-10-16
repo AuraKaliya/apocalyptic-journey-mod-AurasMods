@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -435,7 +436,7 @@ public sealed class AutoBattleGameParameterPreset
     public string Id { get; set; } = "standard";
 
     [JsonProperty("displayName")]
-    public string DisplayName { get; set; } = "标准预设";
+    public string DisplayName { get; set; } = TextCatalog.Text("标准预设");
 
     [JsonProperty("roleId")]
     public string RoleId { get; set; } = "career_1";
@@ -541,7 +542,7 @@ public sealed class AutoBattleGameParameterPreset
     {
         Id = NormalizeId(Id, "preset-" + (index + 1));
         DisplayName = string.IsNullOrWhiteSpace(DisplayName)
-            ? "游戏预设 " + (index + 1)
+            ? TextCatalog.Text("游戏预设 {0}", (index + 1))
             : DisplayName.Trim();
         RoleId = string.IsNullOrWhiteSpace(RoleId) ? "career_1" : RoleId.Trim();
         PartnerId = string.IsNullOrWhiteSpace(PartnerId)

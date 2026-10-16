@@ -33,6 +33,7 @@ public sealed class AuraToolsRpcSender
     public string SourceHook { get; }
 
     public bool IsAvailable { get; }
+    public int ConnectionId { get; private set; } = -1;
 
     internal static AuraToolsRpcSender FromAura(AuraRpcSender sender)
     {
@@ -47,7 +48,7 @@ public sealed class AuraToolsRpcSender
             sender.IsLobbyMember,
             sender.IsLobbyHost,
             sender.SourceHook,
-            sender.IsAvailable);
+            sender.IsAvailable) { ConnectionId = sender.ConnectionId };
     }
 }
 

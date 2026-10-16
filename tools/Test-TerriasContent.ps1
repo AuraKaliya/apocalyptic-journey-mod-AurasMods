@@ -126,7 +126,7 @@ function Get-AddDescriptionIndexes {
     if ([string]::IsNullOrWhiteSpace($ScriptText)) {
         return @()
     }
-    if ($ScriptText -match "CS\.Terrias\.Dll\.Scripting\.CardScripts\.Init\s*\(") {
+    if ($ScriptText -match "CS\.Terrias\.Dll\.Scripting\.(?:CardScripts|MasqueradeCardScripts)\.Init\s*\(") {
         return @(1, 2, 3, 4, 5, 6, 7, 8, 9)
     }
     $pattern = "(?:Terrias_AddDamageDescription\s*\(\s*[^,]+,\s*|AddDescription\s*\(\s*)[""'](\d+)[""']"
@@ -650,4 +650,5 @@ if ($script:Failures.Count -gt 0) {
     exit 1
 }
 
+& (Join-Path $PSScriptRoot 'Test-AuraLocalization.ps1') -Product Terrias
 Write-Host "Terrias validation passed: cards=$($cards.Count), relics=$($relics.Count), buffs=$($buffs.Count), packs=$($packs.Count), enemies=$($enemies.Count), warnings=$($script:Warnings.Count)."

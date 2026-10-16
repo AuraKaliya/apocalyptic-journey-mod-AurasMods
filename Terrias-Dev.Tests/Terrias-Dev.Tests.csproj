@@ -14,6 +14,16 @@
       <Private>true</Private>
     </Reference>
     <Compile Include="TestStubs.cs" />
+    <Compile Include="LocalizationBehaviorTests.cs" />
+    <Compile Include="MasqueradeTests.cs" />
+    <Compile Include="..\Terrias-Dev\Contracts\MasqueradeArchive.cs" Link="Source\MasqueradeArchive.cs" />
+    <Compile Include="..\Terrias-Dev\Mechanics\MasqueradeArchiveCodec.cs" Link="Source\MasqueradeArchiveCodec.cs" />
+    <Compile Include="..\Terrias-Dev\Infrastructure\MasqueradeIds.cs" Link="Source\MasqueradeIds.cs" />
+    <Compile Include="..\Terrias-Dev\Contracts\MasqueradeSnapshot.cs" Link="Source\MasqueradeSnapshot.cs" />
+    <Compile Include="..\Terrias-Dev\Mechanics\MasqueradeState.cs" Link="Source\MasqueradeState.cs" />
+    <Compile Include="..\Terrias-Dev\Mechanics\MasqueradeCardRules.cs" Link="Source\MasqueradeCardRules.cs" />
+    <Compile Include="..\Terrias-Dev\Mechanics\MasqueradeBuffCatalog.cs" Link="Source\MasqueradeBuffCatalog.cs" />
+    <Compile Include="..\Terrias-Dev\Mechanics\MasqueradeKeywordMigration.cs" Link="Source\MasqueradeKeywordMigration.cs" />
     <Compile Include="SolarMemoryMapPreviewTests.cs" />
     <Compile Include="..\Terrias-Dev\GameApi\SolarMemoryMapPreviewOverride.cs" Link="Source\SolarMemoryMapPreviewOverride.cs" />
     <Compile Include="EndlessAbyssChoiceTests.cs" />
@@ -126,7 +136,8 @@
     <Compile Include="..\Terrias-Dev\Mechanics\SolarMemoryContentIsolationService.cs" Link="Source\SolarMemoryContentIsolationService.cs" />
     <Compile Include="..\Terrias-Dev\Mechanics\WitchArchiveSelectionPolicy.cs" Link="Source\WitchArchiveSelectionPolicy.cs" />
     <Compile Include="..\Terrias-Dev\Mechanics\WitchArchiveTextLoader.cs" Link="Source\WitchArchiveTextLoader.cs" />
-    <Compile Include="..\Terrias-Dev\Mechanics\TerriasLocalizedText.cs" Link="Source\TerriasLocalizedText.cs" />
+    <Compile Include="..\Terrias-Dev\Infrastructure\TerriasLocalizedText.cs" Link="Source\TerriasLocalizedText.cs" />
+    <Compile Include="..\Terrias-Dev\Infrastructure\TerriasTextCatalog.cs" Link="Source\TerriasTextCatalog.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="..\Terrias-Dev\Mechanics\EndlessAbyssLedgerCodec.cs" Link="Source\EndlessAbyssLedgerCodec.cs" />
     <Compile Include="LedgerCommitTests.cs" />

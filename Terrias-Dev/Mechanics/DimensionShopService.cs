@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -209,7 +210,7 @@ public static class DimensionShopService
         {
             if (transactionRunning)
             {
-                message = "\u5546\u5e97\u6b63\u5728\u7ed3\u7b97\uff0c\u8bf7\u7a0d\u5019\u3002";
+                message = TextCatalog.Text("商店正在结算，请稍候。");
                 return false;
             }
 
@@ -221,7 +222,7 @@ public static class DimensionShopService
             EnsurePlayerState("BuyCard");
             if (!IsOfferSlot(slot))
             {
-                message = "\u5361\u724c\u8d27\u67b6\u4f4d\u7f6e\u65e0\u6548\u3002";
+                message = TextCatalog.Text("卡牌货架位置无效。");
                 return false;
             }
 
@@ -230,14 +231,14 @@ public static class DimensionShopService
             var cardId = cardIds[slot];
             if (string.IsNullOrWhiteSpace(cardId) || boughtSlots[slot])
             {
-                message = "\u5f53\u524d\u5361\u724c\u5df2\u65e0\u6cd5\u8d2d\u4e70\u3002";
+                message = TextCatalog.Text("当前卡牌已无法购买。");
                 return false;
             }
 
             var price = DimensionShopConfigStore.Current.CardPrice;
             if (!DimensionShopGameApi.TrySpendTruth(price))
             {
-                message = "\u771f\u7406\u4e4b\u6676\u4e0d\u8db3\u3002";
+                message = TextCatalog.Text("真理之晶不足。");
                 return false;
             }
 
@@ -249,13 +250,13 @@ public static class DimensionShopService
                 SetCardBoughtSlots(boughtSlots);
                 DimensionShopGameApi.RefundTruth(price);
                 message = error == "reserve is full"
-                    ? "\u5361\u724c\u4ed3\u5e93\u5df2\u6ee1\uff0c\u65e0\u6cd5\u8d2d\u4e70\u3002"
-                    : "\u5361\u724c\u53d1\u653e\u5931\u8d25\uff0c\u672a\u6263\u9664\u771f\u7406\u4e4b\u6676\u3002";
+                    ? TextCatalog.Text("卡牌仓库已满，无法购买。")
+                    : TextCatalog.Text("卡牌发放失败，未扣除真理之晶。");
                 return false;
             }
 
             DimensionShopGameApi.PersistRole("DimensionShop.BuyCard.State");
-            message = "\u8d2d\u4e70\u6210\u529f\uff1a" + DisplayName(DataType.Card, cardId);
+            message = TextCatalog.Text("购买成功：{0}", DisplayName(DataType.Card, cardId));
             return true;
         }
         finally
@@ -273,7 +274,7 @@ public static class DimensionShopService
         {
             if (transactionRunning)
             {
-                message = "\u5546\u5e97\u6b63\u5728\u7ed3\u7b97\uff0c\u8bf7\u7a0d\u5019\u3002";
+                message = TextCatalog.Text("商店正在结算，请稍候。");
                 return false;
             }
 
@@ -285,40 +286,40 @@ public static class DimensionShopService
             EnsurePlayerState("BuyRelic");
             if (!IsOfferSlot(slot))
             {
-                message = "\u9057\u7269\u8d27\u67b6\u4f4d\u7f6e\u65e0\u6548\u3002";
+                message = TextCatalog.Text("遗物货架位置无效。");
                 return false;
             }
 
             if (IsPlayerFlagSet(TerriasIds.DimensionShopRelicPurchaseUsedKey))
             {
-                message = "\u672c\u5c40\u7684\u9057\u7269\u8d2d\u4e70\u673a\u4f1a\u5df2\u4f7f\u7528\u3002";
+                message = TextCatalog.Text("本局的遗物购买机会已使用。");
                 return false;
             }
 
             var relicId = CurrentOffers(TerriasIds.DimensionShopCurrentRelicsKey)[slot];
             if (string.IsNullOrWhiteSpace(relicId))
             {
-                message = "\u5f53\u524d\u6ca1\u6709\u53ef\u8d2d\u4e70\u7684\u9057\u7269\u3002";
+                message = TextCatalog.Text("当前没有可购买的遗物。");
                 return false;
             }
 
             if (DimensionShopGameApi.HasRelic(relicId))
             {
-                message = "\u4f60\u5df2\u7ecf\u643a\u5e26\u8be5\u9057\u7269\u3002";
+                message = TextCatalog.Text("你已经携带该遗物。");
                 return false;
             }
 
             var price = DimensionShopConfigStore.Current.RelicPrice;
             if (!DimensionShopGameApi.TrySpendTruth(price))
             {
-                message = "\u771f\u7406\u4e4b\u6676\u4e0d\u8db3\u3002";
+                message = TextCatalog.Text("真理之晶不足。");
                 return false;
             }
 
             if (!DimensionShopGameApi.TryGrantRelicToWarehouse(relicId, out _))
             {
                 DimensionShopGameApi.RefundTruth(price);
-                message = "\u9057\u7269\u53d1\u653e\u5931\u8d25\uff0c\u672a\u6263\u9664\u771f\u7406\u4e4b\u6676\u3002";
+                message = TextCatalog.Text("遗物发放失败，未扣除真理之晶。");
                 return false;
             }
 
@@ -326,7 +327,7 @@ public static class DimensionShopService
             SetPlayerValue(TerriasIds.DimensionShopPurchasedRelicIdKey, Canonical(relicId));
             SetPlayerValue(TerriasIds.DimensionShopBoughtRelicsKey, Canonical(relicId));
             DimensionShopGameApi.PersistRole("DimensionShop.BuyRelic.State");
-            message = "\u8d2d\u4e70\u6210\u529f\uff1a" + DisplayName(DataType.Relic, relicId);
+            message = TextCatalog.Text("购买成功：{0}", DisplayName(DataType.Relic, relicId));
             return true;
         }
         finally
@@ -344,7 +345,7 @@ public static class DimensionShopService
         {
             if (transactionRunning)
             {
-                message = "\u5546\u5e97\u6b63\u5728\u7ed3\u7b97\uff0c\u8bf7\u7a0d\u5019\u3002";
+                message = TextCatalog.Text("商店正在结算，请稍候。");
                 return false;
             }
 
@@ -358,14 +359,14 @@ public static class DimensionShopService
             var relics = EligibleRelics();
             if (cards.Count == 0 && relics.Count == 0)
             {
-                message = "\u5f53\u524d\u6ca1\u6709\u53ef\u5237\u65b0\u7684\u5546\u54c1\u3002";
+                message = TextCatalog.Text("当前没有可刷新的商品。");
                 return false;
             }
 
             var price = DimensionShopConfigStore.Current.RefreshPrice;
             if (!DimensionShopGameApi.TrySpendTruth(price))
             {
-                message = "\u771f\u7406\u4e4b\u6676\u4e0d\u8db3\u3002";
+                message = TextCatalog.Text("真理之晶不足。");
                 return false;
             }
 
@@ -380,7 +381,7 @@ public static class DimensionShopService
                 DimensionShopRandom.Sample(relics, seed, "refresh.relics", next, OfferCount));
             SetCardBoughtSlots(new bool[OfferCount]);
             DimensionShopGameApi.PersistRole("DimensionShop.Refresh");
-            message = "\u8d27\u67b6\u5df2\u5237\u65b0\u3002";
+            message = TextCatalog.Text("货架已刷新。");
             return true;
         }
         finally
@@ -457,7 +458,7 @@ public static class DimensionShopService
     {
         if (string.IsNullOrWhiteSpace(id))
         {
-            return EmptyItem(price, "\u6682\u65e0\u53ef\u8d2d\u4e70\u9057\u7269", DimensionShopItemState.Empty);
+            return EmptyItem(price, TextCatalog.Text("暂无可购买遗物"), DimensionShopItemState.Empty);
         }
 
         if (purchaseUsed)
@@ -479,7 +480,7 @@ public static class DimensionShopService
         {
             if (transactionRunning)
             {
-                message = "\u5546\u5e97\u6b63\u5728\u7ed3\u7b97\uff0c\u8bf7\u7a0d\u5019\u3002";
+                message = TextCatalog.Text("商店正在结算，请稍候。");
                 return false;
             }
 
@@ -492,7 +493,7 @@ public static class DimensionShopService
             var card = FindHeldCard(role, instanceId);
             if (role == null || card == null)
             {
-                message = "\u8be5\u5361\u724c\u5df2\u4e0d\u5728\u80cc\u5305\u4e2d\u3002";
+                message = TextCatalog.Text("该卡牌已不在背包中。");
                 return false;
             }
 
@@ -508,13 +509,13 @@ public static class DimensionShopService
             role.UnCardList.Remove(card);
             role.Money += baseGold;
             DimensionShopGameApi.PersistRole("DimensionShop.SellCard");
-            message = "\u51fa\u552e\u6210\u529f\uff1a" + CardName(card) + "\uff0c\u83b7\u5f97 " + sellPrice + " \u91d1\u5e01\u3002";
+            message = TextCatalog.Text("出售成功：{0}，获得 {1} 金币。", CardName(card), sellPrice);
             return true;
         }
         catch (Exception ex)
         {
             TerriasLog.Error("[DimensionShop] card sale failed", ex);
-            message = "\u5361\u724c\u51fa\u552e\u5931\u8d25\uff0c\u8bf7\u7a0d\u540e\u91cd\u8bd5\u3002";
+            message = TextCatalog.Text("卡牌出售失败，请稍后重试。");
             return false;
         }
         finally
@@ -532,7 +533,7 @@ public static class DimensionShopService
         {
             if (transactionRunning)
             {
-                message = "\u5546\u5e97\u6b63\u5728\u7ed3\u7b97\uff0c\u8bf7\u7a0d\u5019\u3002";
+                message = TextCatalog.Text("商店正在结算，请稍候。");
                 return false;
             }
 
@@ -545,7 +546,7 @@ public static class DimensionShopService
             var relic = FindHeldRelic(role, instanceId);
             if (role == null || relic == null)
             {
-                message = "\u8be5\u9057\u7269\u5df2\u4e0d\u5728\u80cc\u5305\u4e2d\u3002";
+                message = TextCatalog.Text("该遗物已不在背包中。");
                 return false;
             }
 
@@ -560,17 +561,13 @@ public static class DimensionShopService
 
             role.Money += baseGold;
             DimensionShopGameApi.PersistRole("DimensionShop.SellRelic");
-            message = "\u51fa\u552e\u6210\u529f\uff1a"
-                      + ItemName(relic)
-                      + "\uff0c\u83b7\u5f97 "
-                      + sellPrice
-                      + " \u91d1\u5e01\u3002";
+            message = TextCatalog.Text("出售成功：{0}，获得 {1} 金币。", ItemName(relic), sellPrice);
             return true;
         }
         catch (Exception ex)
         {
             TerriasLog.Error("[DimensionShop] relic sale failed", ex);
-            message = "\u9057\u7269\u51fa\u552e\u5931\u8d25\uff0c\u8bf7\u7a0d\u540e\u91cd\u8bd5\u3002";
+            message = TextCatalog.Text("遗物出售失败，请稍后重试。");
             return false;
         }
         finally
@@ -588,7 +585,7 @@ public static class DimensionShopService
         {
             if (transactionRunning)
             {
-                message = "\u5546\u5e97\u6b63\u5728\u7ed3\u7b97\uff0c\u8bf7\u7a0d\u5019\u3002";
+                message = TextCatalog.Text("商店正在结算，请稍候。");
                 return false;
             }
 
@@ -602,20 +599,20 @@ public static class DimensionShopService
                 string.Equals(item?.InstanceID, instanceId, StringComparison.Ordinal));
             if (role == null || relic == null)
             {
-                message = "\u8be5\u9057\u7269\u5df2\u672a\u88c5\u5907\u3002";
+                message = TextCatalog.Text("该遗物已未装备。");
                 return false;
             }
 
             role.relicList.Remove(relic);
             role.WithoutArmedRelicList.Add(relic);
             DimensionShopGameApi.PersistRole("DimensionShop.UnequipRelic");
-            message = "\u5df2\u8131\u4e0b\u9057\u7269\uff1a" + ItemName(relic) + "\u3002";
+            message = TextCatalog.Text("已脱下遗物：{0}。", ItemName(relic));
             return true;
         }
         catch (Exception ex)
         {
             TerriasLog.Error("[DimensionShop] relic unequip failed", ex);
-            message = "\u9057\u7269\u8131\u4e0b\u5931\u8d25\uff0c\u8bf7\u7a0d\u540e\u91cd\u8bd5\u3002";
+            message = TextCatalog.Text("遗物脱下失败，请稍后重试。");
             return false;
         }
         finally
@@ -638,14 +635,14 @@ public static class DimensionShopService
         {
             return EmptyItem(
                 price,
-                type == DataType.Card ? "\u5361\u724c\u6c60\u4e3a\u7a7a" : "\u9057\u7269\u6c60\u4e3a\u7a7a",
+                type == DataType.Card ? TextCatalog.Text("卡牌池为空") : TextCatalog.Text("遗物池为空"),
                 DimensionShopItemState.Empty);
         }
 
         var row = TerriasConfigIndex.Row(type, id);
         if (row == null)
         {
-            return EmptyItem(price, "\u5546\u54c1\u6570\u636e\u4e0d\u53ef\u7528", DimensionShopItemState.Unavailable);
+            return EmptyItem(price, TextCatalog.Text("商品数据不可用"), DimensionShopItemState.Unavailable);
         }
 
         var description = Localized(row, "Description");
@@ -659,7 +656,7 @@ public static class DimensionShopService
         if (state == DimensionShopItemState.Available && truth < price)
         {
             state = DimensionShopItemState.InsufficientTruth;
-            status = "\u771f\u7406\u4e4b\u6676\u4e0d\u8db3";
+            status = TextCatalog.Text("真理之晶不足");
         }
 
         return new DimensionShopItemView
@@ -794,13 +791,13 @@ public static class DimensionShopService
         var tags = DictionaryUtil.Get(card?.Vars, "Tag", DictionaryUtil.Get(card?.data, "Tag"));
         if (tags.IndexOf("Eternal", StringComparison.OrdinalIgnoreCase) >= 0)
         {
-            message = "\u8be5\u5361\u724c\u65e0\u6cd5\u79fb\u9664\u3002";
+            message = TextCatalog.Text("该卡牌无法移除。");
             return false;
         }
 
         if (equipped && role.cardList.Count <= role.CardBottomCount)
         {
-            message = "\u4e3b\u724c\u7ec4\u5361\u724c\u6570\u91cf\u5df2\u8fbe\u4e0b\u9650\u3002";
+            message = TextCatalog.Text("主牌组卡牌数量已达下限。");
             return false;
         }
 
@@ -866,9 +863,9 @@ public static class DimensionShopService
     {
         return state switch
         {
-            DimensionShopItemState.Purchased => "\u5df2\u8d2d\u4e70",
-            DimensionShopItemState.SoldOut => "\u5df2\u552e\u7f44",
-            DimensionShopItemState.Owned => "\u5df2\u62e5\u6709",
+            DimensionShopItemState.Purchased => TextCatalog.Text("已购买"),
+            DimensionShopItemState.SoldOut => TextCatalog.Text("已售罄"),
+            DimensionShopItemState.Owned => TextCatalog.Text("已拥有"),
             _ => ""
         };
     }

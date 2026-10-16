@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.IO;
 using AuraAudio.Shared;
@@ -141,7 +142,7 @@ public static class FileResourceUtil
         var candidate = NormalizePathInput(inputPath);
         if (string.IsNullOrWhiteSpace(candidate))
         {
-            message = "音频路径为空。";
+            message = TextCatalog.Text("音频路径为空。");
             return "";
         }
 
@@ -152,7 +153,7 @@ public static class FileResourceUtil
         }
         catch (Exception ex)
         {
-            message = "音频路径无效：" + ex.Message;
+            message = TextCatalog.Text("音频路径无效：{0}", ex.Message);
             LogAudioImportFailure("invalid-path", candidate, null, message);
             return "";
         }
@@ -165,8 +166,7 @@ public static class FileResourceUtil
             + ", " + descriptor.Describe());
         if (!descriptor.Success)
         {
-            message = "无法导入音频：" + descriptor.Message
-                      + "（" + Display(descriptor.FailureCode) + "）";
+            message = TextCatalog.Text("无法导入音频：{0}（{1}）", descriptor.Message, Display(descriptor.FailureCode));
             LogAudioImportFailure(descriptor.FailureCode, fullPath, descriptor, message);
             return "";
         }
@@ -181,17 +181,17 @@ public static class FileResourceUtil
                 descriptor);
             if (string.IsNullOrWhiteSpace(relative))
             {
-                message = "复制音频失败。";
+                message = TextCatalog.Text("复制音频失败。");
                 LogAudioImportFailure("copy-failed", fullPath, descriptor, message);
                 return "";
             }
 
-            message = "已识别为 " + descriptor.Codec + " 并复制为规范文件。";
+            message = TextCatalog.Text("已识别为 {0} 并复制为规范文件。", descriptor.Codec);
             return relative;
         }
         catch (Exception ex)
         {
-            message = "复制音频失败：" + ex.Message;
+            message = TextCatalog.Text("复制音频失败：{0}", ex.Message);
             LogAudioImportFailure("registry-commit-failed", fullPath, descriptor, message);
             return "";
         }
@@ -204,8 +204,8 @@ public static class FileResourceUtil
             targetDirectory,
             targetBaseName,
             IsSupportedImageFile,
-            "图片",
-            "仅支持 png、jpg、jpeg 图片文件。",
+            TextCatalog.Text("图片"),
+            TextCatalog.Text("仅支持 png、jpg、jpeg 图片文件。"),
             out message);
     }
 
@@ -295,7 +295,7 @@ public static class FileResourceUtil
         var candidate = NormalizePathInput(inputPath);
         if (string.IsNullOrWhiteSpace(candidate))
         {
-            message = label + "路径为空。";
+            message = TextCatalog.Text("{0}路径为空。", label);
             return "";
         }
 
@@ -306,13 +306,13 @@ public static class FileResourceUtil
         }
         catch (Exception ex)
         {
-            message = label + "路径无效：" + ex.Message;
+            message = TextCatalog.Text("{0}路径无效：{1}", label, ex.Message);
             return "";
         }
 
         if (!File.Exists(fullPath))
         {
-            message = label + "文件不存在：" + candidate;
+            message = TextCatalog.Text("{0}文件不存在：{1}", label, candidate);
             return "";
         }
 
@@ -330,12 +330,12 @@ public static class FileResourceUtil
                     fullPath,
                     Path.GetDirectoryName(fullPath) ?? targetDirectory,
                     Path.GetFileNameWithoutExtension(fullPath));
-                message = "已使用 ModsData 内" + label + "。";
+                message = TextCatalog.Text("已使用 ModsData 内{0}。", label);
                 return registered;
             }
             catch (Exception ex)
             {
-                message = label + "注册失败：" + ex.Message;
+                message = TextCatalog.Text("{0}注册失败：{1}", label, ex.Message);
                 return "";
             }
         }
@@ -343,12 +343,12 @@ public static class FileResourceUtil
         try
         {
             var relative = CopyIntoData(fullPath, targetDirectory, targetBaseName);
-            message = string.IsNullOrWhiteSpace(relative) ? "复制" + label + "失败。" : "已复制" + label + "。";
+            message = string.IsNullOrWhiteSpace(relative) ? TextCatalog.Text("复制{0}失败。", label) : TextCatalog.Text("已复制{0}。", label);
             return relative;
         }
         catch (Exception ex)
         {
-            message = "复制" + label + "失败：" + ex.Message;
+            message = TextCatalog.Text("复制{0}失败：{1}", label, ex.Message);
             return "";
         }
     }

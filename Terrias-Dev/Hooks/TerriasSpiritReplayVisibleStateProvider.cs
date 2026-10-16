@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -48,7 +49,7 @@ internal sealed class TerriasSpiritReplayVisibleStateProvider : IAuraReplayVisib
             new AuraReplayVisibleStateItem
             {
                 InstanceId = snapshot.SpiritUid,
-                DisplayText = "精灵 " + name + "  Lv." + snapshot.SpiritLevel + "  ★" + snapshot.SpiritStarRank,
+                DisplayText = TextCatalog.Text("精灵 {0}  Lv.{1}  ★{2}", name, snapshot.SpiritLevel, snapshot.SpiritStarRank),
                 PayloadJson = AuraSharedJson.SerializeCompact(new SpiritReplayPayload
                 {
                     Aptitude = snapshot.SpiritAptitude,
@@ -88,7 +89,7 @@ internal sealed class TerriasProjectionReplayVisibleStateProvider : IAuraReplayV
             .Select(state => new AuraReplayVisibleStateItem
             {
                 InstanceId = state.StatusId,
-                DisplayText = "投影 " + state.RoleId,
+                DisplayText = TextCatalog.Text("投影 {0}", state.RoleId),
                 PayloadJson = AuraSharedJson.SerializeCompact(new
                 {
                     state.RoleId,

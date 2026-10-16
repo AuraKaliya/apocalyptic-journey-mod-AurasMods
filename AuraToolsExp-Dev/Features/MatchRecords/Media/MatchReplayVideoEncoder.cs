@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Concurrent;
 using System.Diagnostics;
@@ -97,7 +98,7 @@ internal sealed class ReplayFramePipeline : IDisposable
                 RedirectStandardError = true
             }
         };
-        if (!process.Start()) throw new IOException("无法启动受控 FFmpeg 编码器。");
+        if (!process.Start()) throw new IOException(TextCatalog.Text("无法启动受控 FFmpeg 编码器。"));
         var errors = process.StandardError.ReadToEndAsync();
         try
         {
@@ -111,7 +112,7 @@ internal sealed class ReplayFramePipeline : IDisposable
             var error = errors.GetAwaiter().GetResult();
             if (process.ExitCode != 0 || !File.Exists(outputPath))
             {
-                throw new IOException("FFmpeg MP4 编码失败：" + error);
+                throw new IOException(TextCatalog.Text("FFmpeg MP4 编码失败：{0}", error));
             }
         }
         finally

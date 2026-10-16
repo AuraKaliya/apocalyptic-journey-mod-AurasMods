@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Linq;
 using AuraToolsExp.Dll.Config;
@@ -21,7 +22,7 @@ internal static class DamageDetailsPresenter
             return;
         }
 
-        Show(stat, Math.Max(1, ledger.AveragingRoundCount), "本场战斗", stat.DisplayCurrentRound(true));
+        Show(stat, Math.Max(1, ledger.AveragingRoundCount), TextCatalog.Text("本场战斗"), stat.DisplayCurrentRound(true));
     }
 
     internal static void Show(CombatantDamageStat stat, int averagingRounds, string scopeLabel, long currentRound)
@@ -70,9 +71,9 @@ internal static class DamageDetailsPresenter
         layout.childControlHeight = true;
         layout.childForceExpandWidth = false;
         layout.childForceExpandHeight = false;
-        AuraToolsDamageMeterUi.AddText(header.transform, displayName + " 伤害明细", 16,
+        AuraToolsDamageMeterUi.AddText(header.transform, TextCatalog.Text("{0} 伤害明细", displayName), 16,
             TextAnchor.MiddleLeft, AuraToolsUi.Accent, 32f, 1f);
-        AuraToolsDamageMeterUi.AddButton(header.transform, "关闭", AuraToolsDamageMeterUi.CloseDetails, 74f, 32f);
+        AuraToolsDamageMeterUi.AddButton(header.transform, TextCatalog.Text("关闭"), AuraToolsDamageMeterUi.CloseDetails, 74f, 32f);
     }
 
     private static void RenderSummary(
@@ -82,17 +83,9 @@ internal static class DamageDetailsPresenter
         string scopeLabel,
         long currentRound)
     {
-        var summary = scopeLabel == "本轮冒险"
-            ? scopeLabel + " " + stat.DisplayTotal(true)
-              + "　 平均DPT " + stat.AveragePerCompletedRound(true, averagingRounds).ToString("0.0")
-              + "\nHP伤害 " + stat.TotalHpDamage
-              + "　 护盾伤害 " + stat.TotalShieldDamage
-            : "本回合 " + currentRound
-              + "　 " + scopeLabel + " " + stat.DisplayTotal(true)
-              + "　 平均DPT " + stat.AveragePerCompletedRound(true, averagingRounds).ToString("0.0")
-              + "\nHP伤害 " + stat.TotalHpDamage
-              + "　 护盾伤害 " + stat.TotalShieldDamage
-              + "　 最高单回合 " + stat.HighestRound(true);
+        var summary = scopeLabel == TextCatalog.Text("本轮冒险")
+            ? TextCatalog.Text("{0} {1}　 平均DPT {2}\nHP伤害 {3}　 护盾伤害 {4}", scopeLabel, stat.DisplayTotal(true), stat.AveragePerCompletedRound(true, averagingRounds).ToString("0.0"), stat.TotalHpDamage, stat.TotalShieldDamage)
+            : TextCatalog.Text("本回合 {0}　 {1} {2}　 平均DPT {3}\nHP伤害 {4}　 护盾伤害 {5}　 最高单回合 {6}", currentRound, scopeLabel, stat.DisplayTotal(true), stat.AveragePerCompletedRound(true, averagingRounds).ToString("0.0"), stat.TotalHpDamage, stat.TotalShieldDamage, stat.HighestRound(true));
         AuraToolsDamageMeterUi.AddText(parent, summary, 13, TextAnchor.MiddleLeft, AuraToolsUi.Text, 48f, 1f);
     }
 
@@ -135,10 +128,10 @@ internal static class DamageDetailsPresenter
     {
         return confidence switch
         {
-            DamageAttributionConfidence.Exact => "精确",
-            DamageAttributionConfidence.Derived => "推导",
-            DamageAttributionConfidence.Mixed => "混合",
-            _ => "未知"
+            DamageAttributionConfidence.Exact => TextCatalog.Text("精确"),
+            DamageAttributionConfidence.Derived => TextCatalog.Text("推导"),
+            DamageAttributionConfidence.Mixed => TextCatalog.Text("混合"),
+            _ => TextCatalog.Text("未知")
         };
     }
 }

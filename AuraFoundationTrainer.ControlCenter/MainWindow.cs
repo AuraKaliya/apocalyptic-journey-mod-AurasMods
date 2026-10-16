@@ -19,7 +19,7 @@ using Newtonsoft.Json;
 
 namespace AuraFoundationTrainer.ControlCenter;
 
-internal sealed class MainWindow : Window
+internal sealed partial class MainWindow : Window
 {
     private readonly Dictionary<string, TextBox> inputs =
         new(StringComparer.Ordinal);
@@ -182,20 +182,9 @@ internal sealed class MainWindow : Window
 
     private UIElement BuildParametersTab()
     {
-        parametersScroll = new ScrollViewer
-        {
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            Background = TrainerTheme.Window
-        };
-        var panel = new StackPanel
-        {
-            Margin = new Thickness(2, 0, 12, 0),
-            MaxWidth = 920,
-            HorizontalAlignment = HorizontalAlignment.Left
-        };
-        parametersScroll.Content = panel;
-
-        panel.Children.Add(Section("运行环境"));
+        workflow = new TrainerWorkflow();
+        parametersScroll = workflow.Scrolls[0];
+        var panel = workflow.Data;
         modRootInput = AddPathRow(panel, "MOD 目录", BrowseModRoot);
         dataRootInput = AddPathRow(panel, "ModsData 目录", BrowseDataRoot);
         environmentStatus = Hint(panel, "");
@@ -203,6 +192,9 @@ internal sealed class MainWindow : Window
             panel,
             "默认按控制台 EXE 的相对位置自动定位；“选择”仅用于本次运行的临时覆盖。");
 
+        BuildTrainingDataControls(workflow.Data);
+        BuildResourceBudgetControls(workflow.Resources);
+        panel = workflow.Review;
         panel.Children.Add(Section("最近一次训练"));
         var recentResultPanel = new StackPanel();
         recentResultStatus = new TextBlock
@@ -232,10 +224,10 @@ internal sealed class MainWindow : Window
             Child = recentResultPanel
         });
 
-        BuildGameSubjectSection(panel);
+        BuildGameSubjectSection(workflow.Subjects);
 
-        panel.Children.Add(Section("工作量与性能"));
-        AddGovernanceProfileSelect(panel);
+        panel = workflow.Plan;
+        AddGovernanceProfileSelect(workflow.Review);
         AddProfileSelect(panel);
         AddNumber(
             panel,
@@ -298,13 +290,13 @@ internal sealed class MainWindow : Window
             panel,
             "CapabilityProbeMinimumDepthGain",
             "能力探针最少生存深度增益");
-        panel.Children.Add(Section("模型训练"));
+        panel = workflow.Learning;
         AddNumber(panel, "ModelEpochs", "最大 Epoch", 5, 200);
         AddNumber(panel, "ModelMinimumEpochs", "最小 Epoch", 1, 200);
         AddNumber(panel, "ModelEarlyStoppingPatience", "早停耐心", 1, 30);
         AddDouble(panel, "ModelEarlyStoppingMinimumDelta", "早停最小增益");
         AddNumber(panel, "ModelBatchSize", "Minibatch", 8, 512);
-        AddInferenceModeSelect(panel);
+        AddInferenceModeSelect(workflow.Resources);
         AddNumber(panel, "InferenceParallelism", "推理并行上下文", 0, 64);
         AddNumber(panel, "InferenceLaneCount", "推理 Lane 数（0 自动）", 0, 64);
         AddNumber(panel, "InferenceBatchSize", "推理批大小（0 自动）", 0, 32);
@@ -321,7 +313,7 @@ internal sealed class MainWindow : Window
             "Checkpoint 序列化线程",
             0,
             2);
-        AddGradientShardSelect(panel);
+        AddGradientShardSelect(workflow.Resources);
         AddNumber(panel, "MinimumEpisodes", "最少训练 Episodes", 2, 1000);
         AddNumber(panel, "ModelReplayEpisodeLimit", "Replay 上限", 64, 20000);
         AddNumber(panel, "ModelReplayFrameLimit", "Replay 总帧上限", 4096, 2000000);
@@ -389,10 +381,10 @@ internal sealed class MainWindow : Window
         AddNumber(panel, "ModelActionDimensions", "动作维度", 16, 2048);
         AddNumber(panel, "ModelHiddenDimensions", "隐藏维度", 8, 1024);
 
-        panel.Children.Add(Section("Transformer 教师蒸馏"));
-        AddTransformerBackendSelect(panel);
-        AddTransformerPythonRow(panel);
-        transformerRuntimeStatus = Hint(panel, "等待检测 Python/PyTorch 运行时……");
+        panel = workflow.Learning;
+        AddTransformerBackendSelect(workflow.Resources);
+        AddTransformerPythonRow(workflow.Resources);
+        transformerRuntimeStatus = Hint(workflow.Resources, "等待检测 Python/PyTorch 运行时……");
         AddNumber(panel, "TransformerTeacherEpochs", "教师 Epoch", 1, 100);
         AddNumber(panel, "TransformerTeacherBatchSize", "教师 Minibatch", 8, 512);
         AddNumber(panel, "TransformerTeacherStateDimensions", "教师状态维度", 32, 2048);
@@ -541,7 +533,7 @@ internal sealed class MainWindow : Window
             "启用可复现的确定性训练");
         AddDouble(panel, "TransformerDistillationWeight", "固定教师蒸馏权重");
 
-        panel.Children.Add(Section("课程、探索与验收"));
+        panel = workflow.Plan;
         AddToggle(panel, "EnableCurriculum", "启用课程难度");
         AddToggle(panel, "EnableStratifiedReplay", "启用分层回放");
         AddToggle(panel, "EnablePrioritizedReplay", "启用优先级回放");
@@ -601,13 +593,14 @@ internal sealed class MainWindow : Window
         AddDouble(panel, "SelfPlayExplorationProbability", "自博弈探索率");
         AddDouble(panel, "SelfPlayExplorationTemperature", "探索温度");
 
-        panel.Children.Add(Section("复现种子"));
+        panel = workflow.Plan;
         AddUlong(panel, "RunSeed", "RunSeed（0 自动生成）");
         AddUlong(panel, "TrainingSeedStart", "训练种子起点");
         AddUlong(panel, "ArenaSeedStart", "竞技场种子起点");
         AddUlong(panel, "TuningSeedStart", "调优种子起点");
         AddUlong(panel, "ValidationSeedStart", "验证种子起点");
 
+        panel = workflow.Review;
         panel.Children.Add(Section("检查点续训"));
         var checkpointRow = NewRow();
         checkpointRow.Children.Add(Label("检查点", 100));
@@ -658,18 +651,18 @@ internal sealed class MainWindow : Window
         panel.Children.Add(checkpointModeRow);
         checkpointDetails = Hint(panel, "尚未发现可选检查点");
 
-        var actions = new StackPanel
+        var actions = new WrapPanel
         {
             Orientation = Orientation.Horizontal,
             Margin = new Thickness(0, 16, 0, 20)
         };
         startButton = ActionButton(
-            "恢复兼容训练",
+            "继续训练",
             StartTraining,
             TrainerButtonTone.Primary);
         freshStartButton = ActionButton("重新开始", FreshStartTraining);
         continueButton = ActionButton(
-            "以上轮 Champion 开新一代",
+            "使用上轮模型新建任务",
             ContinueTraining);
         cancelButton = ActionButton(
             "安全取消",
@@ -681,8 +674,8 @@ internal sealed class MainWindow : Window
         actions.Children.Add(continueButton);
         actions.Children.Add(cancelButton);
         actions.Children.Add(openButton);
-        panel.Children.Add(actions);
-        return parametersScroll;
+        workflow.Footer.Children.Add(actions);
+        return workflow.View;
     }
 
     private void BuildGameSubjectSection(Panel panel)
@@ -1280,6 +1273,7 @@ internal sealed class MainWindow : Window
         {
             throw new InvalidOperationException("已有训练进程正在运行");
         }
+        ValidateTrainingDataSelection();
         var workerPath = Path.Combine(
             settings.ModRoot,
             "TrainingWorker",
@@ -1341,7 +1335,6 @@ internal sealed class MainWindow : Window
                 + string.Join("；", packageAudit.Errors.Take(5)));
         }
 
-        ApplyIndependentTrainerExecutionContract(settings.Parameters);
         var parameters = settings.Parameters.Normalized();
         CombatFoundationWorkerCheckpoint? selectedCheckpoint = null;
         if (resumeFromCheckpoint
@@ -1381,6 +1374,14 @@ internal sealed class MainWindow : Window
         var resultsRoot = TrainingResultsRoot(settings.DataRoot);
         var resultDirectory = Path.Combine(resultsRoot, jobId);
         Directory.CreateDirectory(resultDirectory);
+        WriteAtomic(Path.Combine(resultDirectory, "training-data-receipt.json"), Serialize(new
+        {
+            schemaVersion = 1,
+            source = importedTrainingData == null ? "bundled-catalog" : "game-export",
+            sourceSha256 = settings.TrainingDataSha256,
+            gameBuild = gameSubjectCatalog.GameBuild,
+            subject = settings.GameSubject.Clone()
+        }));
         var checkpointRoot = Path.Combine(
             resultsRoot,
             "foundation-controller-checkpoint",
@@ -2374,26 +2375,12 @@ internal sealed class MainWindow : Window
         settings.Parameters ??= new CombatFoundationTrainingParameters();
         settings.GameSubject ??= LoadDefaultGameSubject(modRoot);
         settings.GameSubject.Normalize();
-        gameSubjectCatalog = LoadGameSubjectCatalog(modRoot);
+        LoadTrainingData();
         gameSubjectCatalog.ResolveReferences(settings.GameSubject);
         settings.SchemaVersion = ControllerSettings.CurrentSchemaVersion;
-        ApplyIndependentTrainerExecutionContract(settings.Parameters);
         settings.Parameters.Normalized();
     }
 
-    private static void ApplyIndependentTrainerExecutionContract(
-        CombatFoundationTrainingParameters parameters)
-    {
-        parameters.ParallelismProfile =
-            CombatFoundationExecutionProfileNames.Auto;
-        parameters.MaximumDegreeOfParallelism = 0;
-        parameters.ModelTrainingParallelism = Math.Max(
-            1,
-            Math.Min(
-                CombatFoundationParallelismProtocol.MaximumSupportedParallelism,
-                Environment.ProcessorCount));
-        parameters.EnableMemoryCapacityParallelism = true;
-    }
 
     private static CombatGameSubjectPreset LoadDefaultGameSubject(
         string modRoot)
@@ -2443,7 +2430,7 @@ internal sealed class MainWindow : Window
             "witch-world-simulation-v2.campaign.json");
     }
 
-    private void SaveSettings()
+    private void SaveSettings(bool throwOnError = false)
     {
         try
         {
@@ -2453,6 +2440,7 @@ internal sealed class MainWindow : Window
         catch (Exception ex)
         {
             AppendLog("保存控制台设置失败：" + ex.Message);
+            if (throwOnError) throw;
         }
     }
 
@@ -2541,12 +2529,7 @@ internal sealed class MainWindow : Window
             Int("CapabilityProbeMinimumVictoryGain");
         p.CapabilityProbeMinimumDepthGain =
             Double("CapabilityProbeMinimumDepthGain");
-        p.MaximumDegreeOfParallelism = 0;
-        p.ModelTrainingParallelism = Math.Max(
-            1,
-            Math.Min(
-                CombatFoundationParallelismProtocol.MaximumSupportedParallelism,
-                Environment.ProcessorCount));
+        ReadResourceBudget(p);
         p.InferenceExecutionMode = Convert.ToString(
                                        inferenceModeInput.SelectedItem,
                                        CultureInfo.InvariantCulture)
@@ -2748,7 +2731,6 @@ internal sealed class MainWindow : Window
         p.ArenaSeedStart = Ulong("ArenaSeedStart");
         p.TuningSeedStart = Ulong("TuningSeedStart");
         p.ValidationSeedStart = Ulong("ValidationSeedStart");
-        ApplyIndependentTrainerExecutionContract(p);
         p.Normalized();
         SaveSettings();
         ApplySettingsToUi();
@@ -2760,6 +2742,7 @@ internal sealed class MainWindow : Window
         dataRootInput.Text = settings.DataRoot;
         ApplyGameSubjectToUi();
         var p = settings.Parameters;
+        ApplyResourceBudget(p);
         governanceProfileInput.SelectedItem =
             CombatFoundationGovernanceProfiles.Normalize(p.GovernanceProfile);
         SelectProfile(p.DecisionProfile);
@@ -3171,6 +3154,15 @@ internal sealed class MainWindow : Window
             gameSubjectCatalog.Roles.Count > 0
                 ? TrainerTheme.Success
                 : TrainerTheme.Warning;
+        if (importedTrainingData != null)
+        {
+            try { importedTrainingData.ValidateSelection(subject); }
+            catch (InvalidOperationException error)
+            {
+                gameSubjectStatus.Text += "\n" + error.Message;
+                gameSubjectStatus.Foreground = TrainerTheme.Warning;
+            }
+        }
     }
 
     private static List<GameSubjectChoice> Choices(
@@ -4040,7 +4032,7 @@ internal sealed class MainWindow : Window
         if (dialog.ShowDialog(this) == true)
         {
             modRootInput.Text = dialog.FolderName;
-            gameSubjectCatalog = LoadGameSubjectCatalog(dialog.FolderName);
+            LoadTrainingData();
             gameSubjectCatalog.ResolveReferences(settings.GameSubject);
             ApplyGameSubjectToUi();
             ValidateEnvironment();
@@ -4424,6 +4416,7 @@ internal sealed class MainWindow : Window
         int minimum,
         int maximum)
     {
+        panel = workflow.Field(key);
         var row = NewRow();
         row.Children.Add(Label(label, 240));
         var input = Input(180);
@@ -4619,9 +4612,10 @@ internal sealed class MainWindow : Window
 
     private void AddToggle(Panel panel, string key, string label)
     {
+        panel = workflow.Field(key);
         var check = new CheckBox
         {
-            Content = label,
+            Content = new TextBlock { Text = label, TextWrapping = TextWrapping.Wrap, MaxWidth = 520 },
             Margin = new Thickness(0, 4, 0, 4),
             Foreground = TrainerTheme.Text
         };
@@ -4629,9 +4623,9 @@ internal sealed class MainWindow : Window
         panel.Children.Add(check);
     }
 
-    private static StackPanel NewRow()
+    private static WrapPanel NewRow()
     {
-        return new StackPanel
+        return new WrapPanel
         {
             Orientation = Orientation.Horizontal,
             Margin = new Thickness(0, 4, 0, 4)
@@ -4657,6 +4651,7 @@ internal sealed class MainWindow : Window
             Text = text,
             Width = width,
             Foreground = TrainerTheme.Text,
+            TextWrapping = TextWrapping.Wrap,
             VerticalAlignment = VerticalAlignment.Center
         };
     }

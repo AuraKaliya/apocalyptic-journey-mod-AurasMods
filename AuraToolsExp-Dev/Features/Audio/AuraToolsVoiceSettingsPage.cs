@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -19,7 +20,7 @@ public static class AuraToolsVoiceSettingsPage
         var window = AuraToolsUi.CreateOverlay(
             "AuraTools.VoiceSettings",
             parent,
-            "角色语音管理",
+            TextCatalog.Text("角色语音管理"),
             Save);
         var content = AuraToolsUi.CreateScroll(window.transform, "VoiceBindings");
         var entries = Entries();
@@ -29,7 +30,7 @@ public static class AuraToolsVoiceSettingsPage
         {
             AddBinding(columns, entry);
         }
-        if (entries.Count == 0) ToolboxDetailUi.Empty(content, "暂无角色语音", "启用包含角色语音的内容 MOD 后，可在这里管理播放与触发配置。");
+        if (entries.Count == 0) ToolboxDetailUi.Empty(content, TextCatalog.Text("暂无角色语音"), TextCatalog.Text("启用包含角色语音的内容 MOD 后，可在这里管理播放与触发配置。"));
     }
 
     private static IReadOnlyList<VoiceEntry> Entries()
@@ -79,7 +80,7 @@ public static class AuraToolsVoiceSettingsPage
             string.IsNullOrWhiteSpace(binding.Signal)?entry.Provider.kind:binding.Signal,
             string.IsNullOrWhiteSpace(binding.Stage)?entry.Provider.match?.stages?.FirstOrDefault()??"":binding.Stage),
             14,TextAnchor.MiddleLeft,AuraToolsUi.MutedText,48,1);
-        AuraToolsUi.AddButton(row.transform,"调整参数",()=>OpenBinding(row.transform,entry),104,40);
+        AuraToolsUi.AddButton(row.transform,TextCatalog.Text("调整参数"),()=>OpenBinding(row.transform,entry),104,40);
     }
 
     private static void OpenBinding(Transform parent,VoiceEntry entry)
@@ -88,14 +89,14 @@ public static class AuraToolsVoiceSettingsPage
         var window=AuraToolsUi.CreateOverlay("AuraTools.VoiceBinding",parent,entry.DisplayName,Save);
         var content=AuraToolsUi.CreateScroll(window.transform,"VoiceParameters");
         var sheet=ToolboxDetailUi.FormSheet(content,"VoiceParameters");
-        var group=ToolboxDetailUi.FormGroup(sheet,"资源与播放");
-        var resource=ToolboxDetailUi.Field(group,"音频资源");
+        var group=ToolboxDetailUi.FormGroup(sheet,TextCatalog.Text("资源与播放"));
+        var resource=ToolboxDetailUi.Field(group,TextCatalog.Text("音频资源"));
         var caption=AuraToolsUi.AddText(resource,AuraToolsPlayerDisplay.ResourceName(string.IsNullOrWhiteSpace(binding.ResourcePath)?entry.Provider.path:binding.ResourcePath),16,TextAnchor.MiddleLeft,AuraToolsUi.Text,40,1);
-        if(!string.IsNullOrWhiteSpace(binding.ResourcePath))AuraToolsUi.AddButton(resource,"恢复默认",()=>{binding.ResourcePath="";caption.text=AuraToolsPlayerDisplay.ResourceName(entry.Provider.path);},112,40);
-        NumberField(group,"音量",binding.GainDb??entry.Provider.gainDb??entry.Defaults.gainDb,value=>binding.GainDb=value);
-        NumberField(group,"播放间隔",binding.CooldownSeconds??entry.Provider.cooldownSeconds??entry.Defaults.cooldownSeconds,value=>binding.CooldownSeconds=value);
+        if(!string.IsNullOrWhiteSpace(binding.ResourcePath))AuraToolsUi.AddButton(resource,TextCatalog.Text("恢复默认"),()=>{binding.ResourcePath="";caption.text=AuraToolsPlayerDisplay.ResourceName(entry.Provider.path);},112,40);
+        NumberField(group,TextCatalog.Text("音量"),binding.GainDb??entry.Provider.gainDb??entry.Defaults.gainDb,value=>binding.GainDb=value);
+        NumberField(group,TextCatalog.Text("播放间隔"),binding.CooldownSeconds??entry.Provider.cooldownSeconds??entry.Defaults.cooldownSeconds,value=>binding.CooldownSeconds=value);
         if(string.Equals(entry.Provider.kind,SoundEventKinds.SkillVoice,StringComparison.OrdinalIgnoreCase))
-            NumberField(group,"技能序号",binding.SkillSlot??entry.Provider.match?.skillSlot,value=>binding.SkillSlot=NormalizeSkillSlot(entry.Provider,value));
+            NumberField(group,TextCatalog.Text("技能序号"),binding.SkillSlot??entry.Provider.match?.skillSlot,value=>binding.SkillSlot=NormalizeSkillSlot(entry.Provider,value));
     }
 
     private static void NumberField(
@@ -116,8 +117,8 @@ public static class AuraToolsVoiceSettingsPage
             var slot = entry.Settings.SkillSlot ?? provider.match?.skillSlot;
             var skill = ResolveProviderSkills(provider).FirstOrDefault(value => value.Slot == slot);
             return slot.HasValue
-                ? "技能" + slot.Value + "·" + (skill?.DisplayName ?? skill?.Id ?? "未配置")
-                : "技能序号未配置";
+                ? TextCatalog.Text("技能{0}·{1}", slot.Value, (skill?.DisplayName ?? skill?.Id ?? "未配置"))
+                : TextCatalog.Text("技能序号未配置");
         }
 
         var card = (provider.match?.cardIds ?? Array.Empty<string>())
@@ -127,10 +128,10 @@ public static class AuraToolsVoiceSettingsPage
             .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value) && !value.Contains("*"));
         if (!string.IsNullOrWhiteSpace(buff)) return AuraToolsPlayerDisplay.BuffName(buff);
         var result = provider.match?.battleResults?.FirstOrDefault();
-        if (string.Equals(result, "Win", StringComparison.OrdinalIgnoreCase)) return "胜利时";
+        if (string.Equals(result, "Win", StringComparison.OrdinalIgnoreCase)) return TextCatalog.Text("胜利时");
         if (string.Equals(provider.kind, SoundEventKinds.VocalState, StringComparison.OrdinalIgnoreCase)
             && string.Equals(provider.vocalState, "Dying", StringComparison.OrdinalIgnoreCase))
-            return "游戏主体濒危判定";
+            return TextCatalog.Text("游戏主体濒危判定");
         return "";
     }
 
@@ -197,7 +198,7 @@ public static class AuraToolsVoiceSettingsPage
         {
             get
             {
-                if (!string.IsNullOrWhiteSpace(Provider.displayName)) return Provider.displayName.Trim();
+                if (!string.IsNullOrWhiteSpace(Provider.displayName)) return TextCatalog.Text(Provider.displayName.Trim());
                 var role = Provider.match?.roleIds?.FirstOrDefault()
                            ?? Provider.match?.careerIds?.FirstOrDefault()
                            ?? "";

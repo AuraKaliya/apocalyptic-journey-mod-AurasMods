@@ -41,7 +41,7 @@ internal static partial class AuraToolsTestSuite
             }
         };
         skin.Normalize();
-        Assert(skin.SchemaVersion == 4
+        Assert(skin.SchemaVersion == AuraToolsSkinSettings.CurrentSchemaVersion
                && skin.ResourceOverrides.ContainsKey("AuraToolsExp:Terrias_wuna_wuna:AuraToolsExp.Terrias_wuna_wuna.summer_cool")
                && skin.ResourceOverrides.ContainsKey("AuraToolsExp:Terrias_columbina_columbina:AuraToolsExp.Terrias_columbina_columbina.restore_colors")
                && skin.MigrateLegacyCandidateSelection(Array.Empty<string>()),
@@ -631,7 +631,7 @@ internal static partial class AuraToolsTestSuite
         var skin = JsonConvert.DeserializeObject<AuraToolsSkinSettings>(
             "{\"schemaVersion\":0,\"autoInstallBundledSkins\":false}")!;
         skin.Normalize();
-        Assert(skin.SchemaVersion == 4 && skin.AutoInstallBundledSkins,
+        Assert(skin.SchemaVersion == AuraToolsSkinSettings.CurrentSchemaVersion && skin.AutoInstallBundledSkins,
             "skin config keeps its always-on bundled installation policy after the file split");
         skin.SetCandidateEnabled("ContentB:summer", false, new[] { "ContentA:summer", "ContentB:summer" });
         Assert(!skin.CandidateSelectionConfigured

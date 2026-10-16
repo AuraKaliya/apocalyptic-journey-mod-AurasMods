@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -112,7 +113,7 @@ internal static class AuraToolsCombatContentRuntime
                     StringComparison.Ordinal))
             {
                 episodes = new List<CombatEpisode>();
-                diagnostic = "内容集合在训练语料读取前已变化";
+                diagnostic = TextCatalog.Text("内容集合在训练语料读取前已变化");
                 return false;
             }
             sources = packages.Where(item => item.FoundationTrainingReady)
@@ -146,7 +147,7 @@ internal static class AuraToolsCombatContentRuntime
                     diagnostic = SourceError(
                         source,
                         0,
-                        "训练工件超过单文件或内容集合字节上限");
+                        TextCatalog.Text("训练工件超过单文件或内容集合字节上限"));
                     return false;
                 }
                 var sourceEpisodes = 0;
@@ -161,7 +162,7 @@ internal static class AuraToolsCombatContentRuntime
                     var episode = AuraSharedJson.Deserialize<CombatEpisode>(line);
                     if (episode == null)
                     {
-                        diagnostic = SourceError(source, lineNumber, "Episode JSON 为空");
+                        diagnostic = SourceError(source, lineNumber, TextCatalog.Text("Episode JSON 为空"));
                         return false;
                     }
                     var originalEpisodeId = episode.EpisodeId ?? "";
@@ -206,7 +207,7 @@ internal static class AuraToolsCombatContentRuntime
                         diagnostic = SourceError(
                             source,
                             lineNumber,
-                            "EpisodeId 在同一内容集合中重复");
+                            TextCatalog.Text("EpisodeId 在同一内容集合中重复"));
                         return false;
                     }
                     episodes.Add(episode);
@@ -215,22 +216,21 @@ internal static class AuraToolsCombatContentRuntime
                         > CombatContentTrainingEpisodeProtocol
                             .MaximumEpisodesPerContentSet)
                     {
-                        diagnostic = "内容训练 Episode 超过集合上限 "
-                                     + CombatContentTrainingEpisodeProtocol
-                                         .MaximumEpisodesPerContentSet;
+                        diagnostic = TextCatalog.Text("内容训练 Episode 超过集合上限 {0}", CombatContentTrainingEpisodeProtocol
+                                         .MaximumEpisodesPerContentSet);
                         return false;
                     }
                 }
                 if (sourceEpisodes == 0)
                 {
-                    diagnostic = SourceError(source, 0, "训练工件不含 Episode");
+                    diagnostic = SourceError(source, 0, TextCatalog.Text("训练工件不含 Episode"));
                     return false;
                 }
             }
         }
         catch (Exception ex)
         {
-            diagnostic = "内容训练 Episode 读取失败：" + ex.Message;
+            diagnostic = TextCatalog.Text("内容训练 Episode 读取失败：{0}", ex.Message);
             return false;
         }
         var latest = SnapshotContentSet();
@@ -244,12 +244,12 @@ internal static class AuraToolsCombatContentRuntime
                 StringComparison.Ordinal))
         {
             episodes.Clear();
-            diagnostic = "内容集合在训练语料读取期间发生变化";
+            diagnostic = TextCatalog.Text("内容集合在训练语料读取期间发生变化");
             return false;
         }
         diagnostic = sources.Length == 0
-            ? "未注册内容训练 Episode"
-            : "已读取内容训练 Episode " + episodes.Count + " 条";
+            ? TextCatalog.Text("未注册内容训练 Episode")
+            : TextCatalog.Text("已读取内容训练 Episode {0} 条", episodes.Count);
         return true;
     }
 
@@ -325,14 +325,14 @@ internal static class AuraToolsCombatContentRuntime
                 snapshot);
             var selected = snapshot.Count(item => item.FoundationTrainingReady);
             diagnostic = selected == 0
-                ? "未启用内容 MOD 训练包"
-                : "已合并 " + selected + " 个通过转移审计的内容 MOD 训练包";
+                ? TextCatalog.Text("未启用内容 MOD 训练包")
+                : TextCatalog.Text("已合并 {0} 个通过转移审计的内容 MOD 训练包", selected);
             return true;
         }
         catch (Exception ex)
         {
             mergedRuleset = baseRuleset;
-            diagnostic = "内容 MOD 训练包合并失败：" + ex.Message;
+            diagnostic = TextCatalog.Text("内容 MOD 训练包合并失败：{0}", ex.Message);
             return false;
         }
     }
@@ -456,7 +456,7 @@ internal static class AuraToolsCombatContentRuntime
                 batch.Diagnostics.Add(
                     descriptor.OwnerModId + ":" + descriptor.PackageId + "："
                     + (result.Errors.Count == 0
-                        ? "内容包加载失败"
+                        ? TextCatalog.Text("内容包加载失败")
                         : string.Join("；", result.Errors)));
             }
         }
@@ -491,8 +491,7 @@ internal static class AuraToolsCombatContentRuntime
                     {
                         knowledgeRegistration.Dispose();
                         batch.Diagnostics.Add(
-                            item.Package.OwnerModId + ":" + item.Package.PackageId
-                            + " 知识包：" + string.Join("；", errors));
+                            TextCatalog.Text("{0}:{1} 知识包：{2}", item.Package.OwnerModId, item.Package.PackageId, string.Join("；", errors)));
                         continue;
                     }
                 }
@@ -600,9 +599,7 @@ internal static class AuraToolsCombatContentRuntime
                     {
                         rejected.Add(item);
                         batch.Diagnostics.Add(
-                            item.Package.OwnerModId + ":" + item.Package.PackageId
-                            + " 缺少依赖 " + dependency.OwnerModId + ":"
-                            + dependency.PackageId + "@" + dependency.MinimumVersion);
+                            TextCatalog.Text("{0}:{1} 缺少依赖 {2}:{3}@{4}", item.Package.OwnerModId, item.Package.PackageId, dependency.OwnerModId, dependency.PackageId, dependency.MinimumVersion));
                     }
                 }
             }
@@ -644,7 +641,7 @@ internal static class AuraToolsCombatContentRuntime
                 rejected.Add(item.Package);
             }
             batch.Diagnostics.Add(
-                "公开模型特征契约冲突：" + conflict.Key.Replace('\n', ':'));
+                TextCatalog.Text("公开模型特征契约冲突：{0}", conflict.Key.Replace('\n', ':')));
         }
         if (rejected.Count > 0)
         {
@@ -713,10 +710,7 @@ internal static class AuraToolsCombatContentRuntime
         int lineNumber,
         string message)
     {
-        return source.OwnerModId + ":" + source.PackageId
-               + " 训练工件 " + Path.GetFileName(source.Path)
-               + (lineNumber > 0 ? " 第 " + lineNumber + " 行" : "")
-               + "：" + message;
+        return TextCatalog.Text("{0}:{1} 训练工件 {2}{3}：{4}", source.OwnerModId, source.PackageId, Path.GetFileName(source.Path), (lineNumber > 0 ? TextCatalog.Text(" 第 {0} 行", lineNumber) : ""), message);
     }
 
     private sealed class ContentEpisodeSource

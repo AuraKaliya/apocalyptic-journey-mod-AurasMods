@@ -35,6 +35,10 @@ public static class SkinRuntime
             AuraGameDataCatalogRuntime.SnapshotChanged += OnGameDataSnapshotChanged;
             SkinCharacterRegistry.Changed += Reload;
             SkinScopedSelectionStore.Changed += () => { selectionRevision++; ScheduleApplyAllKnownSelections(); };
+            SkinSelectionStore.Changed += () =>
+            {
+                selectionRevision++; ScheduleApplyAllKnownSelections();
+            };
             catalogListenerRegistered = true;
         }
 
@@ -149,9 +153,7 @@ public static class SkinRuntime
         var skin = SkinRegistry.ResolveReference(careerId, skinId);
         if (!string.IsNullOrWhiteSpace(skinId) && skin == null) return;
         SkinSelectionStore.Set(careerId, skin?.QualifiedSkinId ?? "");
-        selectionRevision++;
-        ScheduleApplyAllKnownSelections();
-        LocalSelectionChanged?.Invoke(CreateLocalSelectionSnapshot(career, "", ""));
+        LocalSelectionChanged?.Invoke(CreateLocalSelectionSnapshot(career,"",""));
     }
 
     public static bool TryRemapSelection(string careerId, string oldSkinId, string newSkinId)
@@ -318,7 +320,9 @@ public static class SkinRuntime
     public static SkinSelectionSnapshot CreateLocalSelectionSnapshot(DataConfig? career, string playerId, string playerName)
     {
         var careerId = CareerId(career);
-        var skin = GetSelectedSkin(careerId);
+        // Network declarations describe the saved local choice, never a replay's temporary scope.
+        var skin = !FeatureEnabled || SkinCharacterRegistry.IsExcluded(careerId) ? null
+            : SkinRegistry.ResolveReference(careerId,SkinSelectionStore.Get(careerId));
         return new SkinSelectionSnapshot
         {
             PlayerId = playerId?.Trim() ?? "",

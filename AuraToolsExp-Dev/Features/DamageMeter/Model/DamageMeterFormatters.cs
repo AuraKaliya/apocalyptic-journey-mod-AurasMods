@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Globalization;
 
@@ -35,7 +36,7 @@ public static class DamageMeterFormatters
 
     public static string TrimDisplayName(string value, int maxLength = DamageMeterProtocol.MaxHistoryNameLength)
     {
-        value = string.IsNullOrWhiteSpace(value) ? "未知成员" : value.Trim();
+        value = string.IsNullOrWhiteSpace(value) ? TextCatalog.Text("未知成员") : value.Trim();
         maxLength = Math.Max(1, maxLength);
         var indexes = StringInfo.ParseCombiningCharacters(value);
         if (indexes.Length <= maxLength)

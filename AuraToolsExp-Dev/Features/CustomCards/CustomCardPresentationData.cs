@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -14,8 +15,8 @@ internal static class CustomCardPresentationData
             ["Id"]=id,["Name"]=document.Name,["Expend"]=document.Cost.ToString(CultureInfo.InvariantCulture),
             ["Rarity"]=document.Rarity.ToString(CultureInfo.InvariantCulture),["Type"]=document.Targeted?"攻击牌":"技能牌",
             ["Tag"]=(document.Burnout?"Burnout,":"")+(document.Retain?"Retain,":""),
-            ["Description"]=compilation.Success?compilation.Description:"效果尚未完成",
-            ["Note"]=document.Note,["Effects"]="",["Icon"]=document.Artwork.TemplateIcon
+            ["Description"]=compilation.Success?compilation.Description:TextCatalog.Text("效果尚未完成"),
+            ["Note"]=document.Note,["Effects"]="",["Icon"]=CustomCardArtwork.NativeFallbackIcon
         };
     }
 }

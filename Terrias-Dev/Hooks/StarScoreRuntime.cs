@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using AuraShared.Core;
@@ -167,14 +168,14 @@ public static class StarScoreRuntime
                 solarFlameGain = HasSolarFlameSeal(config)
                     ? SolarFlameSealFormula.GatheredFlameGain(actualPaidCost)
                     : 0;
-                PlayerApi.ShowCaption("\u661f\u8fb0\u795d\u798f\uff1a\u672c\u6b21\u51fa\u724c\u8017\u8d39\u51cf\u534a\u3002");
+                PlayerApi.ShowCaption(TextCatalog.Text("星辰祝福：本次出牌耗费减半。"));
             }
             else if (player != null && actualPaidCost > 0)
             {
                 var paidByResonance = BeginResonancePayment(player, config, actualPaidCost);
                 if (paidByResonance > 0)
                 {
-                    PlayerApi.ShowCaption("\u4f59\u97f3\uff1a\u4ee3\u66ff\u6d88\u8017" + paidByResonance + "\u70b9\u9b54\u80fd\u3002");
+                    PlayerApi.ShowCaption(TextCatalog.Text("余音：代替消耗{0}点魔能。", paidByResonance));
                 }
             }
 
@@ -333,21 +334,21 @@ public static class StarScoreRuntime
             if (pending.Executor != null && pending.BlessingOverturePending)
             {
                 CardApi.AddCardToHand(pending.Executor, StarScoreService.RandomBlessingOvertureCardId());
-                PlayerApi.ShowCaption("\u661f\u8fb0\u795d\u798f\uff1a\u83b7\u5f97\u968f\u673a\u661f\u8fb0\u5e8f\u66f2\u3002");
+                PlayerApi.ShowCaption(TextCatalog.Text("星辰祝福：获得随机星辰序曲。"));
             }
 
             if (pending.Executor != null && pending.SealBlessingGain > 0)
             {
                 pending.Executor.SetStatus("Self");
                 pending.Executor.AddBuff(TerriasIds.StarBlessing, pending.SealBlessingGain.ToString());
-                PlayerApi.ShowCaption("\u542f\u660e\u661f\uff1a\u661f\u8fb0\u795d\u798f+" + pending.SealBlessingGain);
+                PlayerApi.ShowCaption(TextCatalog.Text("启明星：星辰祝福+{0}", pending.SealBlessingGain));
             }
 
             if (pending.Executor != null && pending.SolarFlameGain > 0)
             {
                 pending.Executor.SetStatus("Self");
                 pending.Executor.AddBuff(TerriasIds.GatheredFlame, pending.SolarFlameGain.ToString());
-                PlayerApi.ShowCaption("阳炣：聚焰+" + pending.SolarFlameGain);
+                PlayerApi.ShowCaption(TextCatalog.Text("阳炣：聚焰+{0}", pending.SolarFlameGain));
             }
 
             MorningStarOvertureService.OnActionCommitted(

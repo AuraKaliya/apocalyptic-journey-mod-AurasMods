@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using AuraTools.DetailUi;
 using AuraUi.Shared;
@@ -105,7 +106,7 @@ internal static partial class ToolboxDetailUi
         var field = Field(parent, label, help);
         var line = Actions(field, "ToggleValue");
         var toggle = AuraToolsUi.AddToggle(line, value, changed);
-        AuraToolsUi.AddText(line, caption, 16, TextAnchor.MiddleLeft, AuraToolsUi.Text, 40);
+        AuraToolsUi.AddText(line, TextCatalog.Text(caption), 16, TextAnchor.MiddleLeft, AuraToolsUi.Text, 40);
         return toggle;
     }
 

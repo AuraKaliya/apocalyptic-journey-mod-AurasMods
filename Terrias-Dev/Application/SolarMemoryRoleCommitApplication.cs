@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -130,7 +131,7 @@ public static class SolarMemoryRoleCommitApplication
         }
         if (pending != null && attempts >= 8)
         {
-            pending.Status = "Unknown"; pending.Diagnostic = "提交结果尚未确认，重新进入整备可继续确认。";
+            pending.Status = "Unknown"; pending.Diagnostic = TextCatalog.Text("提交结果尚未确认，重新进入整备可继续确认。");
             Save(pending); PlayerApi.ShowCaption(pending.Diagnostic);
         }
     }
@@ -170,33 +171,33 @@ public static class SolarMemoryRoleCommitApplication
         reason = "";
         if (protocol != 2 || !sender.IsAvailable || !sender.IsLobbyMember || commit == null
             || commit.PlayerId != sender.PlayerId || !AuraNetworkIdentityRuntime.MatchesAdventure(commit.AdventureId))
-        { reason = "会话或玩家身份不匹配。"; return "Rejected"; }
+        { reason = TextCatalog.Text("会话或玩家身份不匹配。"); return "Rejected"; }
         var save = GameSaveManager.GetNowSave();
         if (save == null || GameSaveManager.GetValue<string>(TerriasIds.SolarMemoryModeKey) != "1")
-        { reason = "当前不是日耀回忆冒险。"; return "Rejected"; }
+        { reason = TextCatalog.Text("当前不是日耀回忆冒险。"); return "Rejected"; }
         try
         {
             MigrateLegacyCommits();
             var key = ReceiptKey(commit.PlayerId);
             var previousReceipt = save.GameVars.TryGetValue(key, out var receiptJson) ? receiptJson : null;
             var receipt = string.IsNullOrWhiteSpace(previousReceipt) ? new AuraVersionedReceipt()
-                : JsonConvert.DeserializeObject<AuraVersionedReceipt>(previousReceipt!) ?? throw new InvalidOperationException("整备提交记录损坏。");
+                : JsonConvert.DeserializeObject<AuraVersionedReceipt>(previousReceipt!) ?? throw new InvalidOperationException(TextCatalog.Text("整备提交记录损坏。"));
             var decision = receipt.Decide(commit.Token, commit.PayloadHash, 0);
             if (receipt.Recent.Exists(item => item.RequestId == commit.Token && item.PayloadHash == ""))
-            { reason = "旧存档中的整备已经保存，未重新应用提交内容。"; return "Accepted"; }
+            { reason = TextCatalog.Text("旧存档中的整备已经保存，未重新应用提交内容。"); return "Accepted"; }
             if (decision == AuraMutationDecision.Duplicate) return "Accepted";
             if (decision != AuraMutationDecision.Apply)
-            { reason = "该整备已完成或提交内容发生冲突。"; return "Rejected"; }
+            { reason = TextCatalog.Text("该整备已完成或提交内容发生冲突。"); return "Rejected"; }
             if (queryOnly) return "NotFound";
-            if (!commit.IsValid) { reason = "整备提交数据不完整。"; return "Rejected"; }
+            if (!commit.IsValid) { reason = TextCatalog.Text("整备提交数据不完整。"); return "Rejected"; }
             var json = AuraBoundedCompressedJson.Decode(commit.Payload, 2 * 1024 * 1024);
-            if (AuraVersionedReceipt.Hash(json) != commit.PayloadHash) throw new InvalidOperationException("整备内容校验失败。");
+            if (AuraVersionedReceipt.Hash(json) != commit.PayloadHash) throw new InvalidOperationException(TextCatalog.Text("整备内容校验失败。"));
             var role = JsonConvert.DeserializeObject<RoleTable>(json);
             if (role == null || role.Id != sender.PlayerId || role.SpecialVarMap == null
                 || !role.SpecialVarMap.TryGetValue(TerriasIds.SolarMemorySetupFinishedKey, out var finished) || finished != "1"
                 || !role.SpecialVarMap.TryGetValue(TerriasIds.SolarMemorySetupCommitTokenKey, out var token) || token != commit.Token)
-                throw new InvalidOperationException("整备尚未完成或角色不匹配。");
-            var server = GameServer.Instance ?? throw new InvalidOperationException("主机不可用。");
+                throw new InvalidOperationException(TextCatalog.Text("整备尚未完成或角色不匹配。"));
+            var server = GameServer.Instance ?? throw new InvalidOperationException(TextCatalog.Text("主机不可用。"));
             var oldServerRole = server.RoleTables.TryGetValue(role.Id, out var old) ? old : null;
             var oldSavedRole = save.roleTable.TryGetValue(role.Id, out var saved) ? saved : null;
             role.SpecialVarMap[SolarMemoryCommitRecord.ConfirmedTokenKey] = commit.Token;

@@ -9,6 +9,7 @@ public static class TerriasBuffClassificationPolicy
 {
     private static readonly HashSet<string> PositiveExcludeIds = new(StringComparer.Ordinal)
     {
+        MasqueradeIds.RecordBuff,
         "scorching_canopy",
         "ember_cloak",
         "solar_crown",

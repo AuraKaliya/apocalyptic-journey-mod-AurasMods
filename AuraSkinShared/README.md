@@ -52,6 +52,28 @@ Selections and multiplayer snapshots persist the qualified id; legacy bare ids a
 on the next explicit selection. AuraToolsExp can enable or disable individual qualified candidates while leaving inactive
 or temporarily missing MOD ids in JSON. With no tool override, all content-owned candidates remain enabled.
 
+AuraTools skin settings schema 5 is the sole candidate-override authority. Its
+one-way migration preserves the former effective scoped values (including
+unloaded roles), then removes only the retired skin fields after the module
+commit is durable. Cleanup progress survives interruption. Scoped overrides
+are no longer an operational input once migration completes.
+
+Selections remain in the shared selection store. `Snapshot` returns a copy;
+`Update` commits a batch before publishing `Changed`, and failed writes do not
+alter live selection state. Skin presets include persistent per-career choices;
+older presets without choices preserve them. The tool uses a recoverable commit
+intent for the module settings and shared choices, then publishes one batched
+configuration notification. Remote and replay-scoped choices are not exported.
+
+The existing skin RPC wire type now optionally carries sync protocol 1, client
+epoch/revision, server-issued room/revision, and request/reply tokens. Enabling
+sync or changing membership requests fresh peer state. Effective local appearance
+changes publish even when the stored choice is unchanged. Disabling sync withdraws
+the published appearance without deleting the local choice. Requests reuse the
+known wire type and always include a valid ordinary selection, so older peers can
+read the snapshot; they cannot satisfy snapshot recovery and are reported as such.
+Delivery retries are bounded and old room or owner revisions are rejected.
+
 Repeated registration of one package is idempotent. A second active package from the same owner cannot claim an existing
 qualified resource identity. Equal content hashes may share physical package storage, but their owner registrations remain
 independent.

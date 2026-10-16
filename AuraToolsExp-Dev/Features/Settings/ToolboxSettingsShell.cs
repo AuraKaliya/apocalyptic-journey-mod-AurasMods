@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -27,14 +28,14 @@ internal sealed class ToolboxSettingsShell : MonoBehaviour
 {
     private static readonly ToolboxCategoryDefinition[] Categories =
     {
-        new() { Id = "all", Label = "全部", IconKey = "category.all" },
-        new() { Id = "gameplay", Label = "游戏体验", IconKey = "category.gameplay" },
-        new() { Id = "presentation", Label = "表现资源", IconKey = "category.presentation" },
-        new() { Id = "records", Label = "对局记录", IconKey = "category.records" },
-        new() { Id = "multiplayer", Label = "联机工具", IconKey = "category.multiplayer" },
-        new() { Id = "intelligence", Label = "智能战斗", IconKey = "category.intelligence" },
-        new() { Id = "extensions", Label = "扩展工具", IconKey = "category.extensions" },
-        new() { Id = "system", Label = "系统数据", IconKey = "category.system" }
+        new() { Id = "all", Label = TextCatalog.Text("全部"), IconKey = "category.all" },
+        new() { Id = "gameplay", Label = TextCatalog.Text("游戏体验"), IconKey = "category.gameplay" },
+        new() { Id = "presentation", Label = TextCatalog.Text("表现资源"), IconKey = "category.presentation" },
+        new() { Id = "records", Label = TextCatalog.Text("对局记录"), IconKey = "category.records" },
+        new() { Id = "multiplayer", Label = TextCatalog.Text("联机工具"), IconKey = "category.multiplayer" },
+        new() { Id = "intelligence", Label = TextCatalog.Text("智能战斗"), IconKey = "category.intelligence" },
+        new() { Id = "extensions", Label = TextCatalog.Text("扩展工具"), IconKey = "category.extensions" },
+        new() { Id = "system", Label = TextCatalog.Text("系统数据"), IconKey = "category.system" }
     };
 
     private static readonly ToolboxSettingsShellState SessionState = new();
@@ -64,6 +65,18 @@ internal sealed class ToolboxSettingsShell : MonoBehaviour
     public void Activate()
     {
         RefreshVisibleStates();
+    }
+
+    internal void RefreshLanguage()
+    {
+        CaptureCurrentCategoryView();
+        if (workspace != null)
+        {
+            workspace.SetActive(false);
+            Destroy(workspace);
+            workspace = null;
+        }
+        BuildOnce(transform);
     }
 
     private void BuildOnce(Transform panel)
@@ -153,7 +166,7 @@ internal sealed class ToolboxSettingsShell : MonoBehaviour
         clearSearchButton = ToolboxIconButtonV2.Create(
             header.transform,
             "action.clear",
-            "清空搜索",
+            TextCatalog.Text("清空搜索"),
             ClearSearch,
             ToolboxVisualSpec.IconButtonSize,
             "×");
@@ -162,20 +175,20 @@ internal sealed class ToolboxSettingsShell : MonoBehaviour
         var directoryButton = ToolboxIconButtonV2.Create(
             header.transform,
             "action.folder",
-            "打开数据目录",
+            TextCatalog.Text("打开数据目录"),
             () => FileResourceUtil.OpenDirectory(
                 AuraToolsExp.Dll.Config.AuraToolsConfigService.DataRootDirectory),
             ToolboxVisualSpec.IconButtonSize,
-            "夹");
+            TextCatalog.Text("夹"));
         AuraUiStableId.Assign(directoryButton.Root, "toolbox.data-directory");
 
         var refreshResourcesButton = ToolboxIconButtonV2.Create(
             header.transform,
             "action.refresh",
-            "刷新共享资源",
+            TextCatalog.Text("刷新共享资源"),
             () => AuraToolsSharedResourceDiscoveryRuntime.Refresh("toolbox"),
             ToolboxVisualSpec.IconButtonSize,
-            "刷");
+            TextCatalog.Text("刷"));
         AuraUiStableId.Assign(refreshResourcesButton.Root, "toolbox.resources.refresh");
 
         var listArea = AuraToolsUi.CreateLayout("ToolboxListArea", content.transform);
@@ -202,7 +215,7 @@ internal sealed class ToolboxSettingsShell : MonoBehaviour
             Vector2.zero);
         emptyStateText = AuraToolsUi.AddTmpFillText(
             emptyState.transform,
-            "没有符合当前分类和搜索条件的工具。",
+            TextCatalog.Text("没有符合当前分类和搜索条件的工具。"),
             ToolboxVisualSpec.StatusSize,
             TextAnchor.MiddleCenter,
             ToolboxVisualSpec.MutedText);
@@ -281,14 +294,14 @@ internal sealed class ToolboxSettingsShell : MonoBehaviour
         if (emptyStateText != null)
         {
             emptyStateText.text = string.IsNullOrWhiteSpace(SessionState.SearchText)
-                ? "当前分类暂无工具。"
-                : "没有符合搜索条件的工具。";
+                ? TextCatalog.Text("当前分类暂无工具。")
+                : TextCatalog.Text("没有符合搜索条件的工具。");
         }
         if (resultText != null)
         {
             resultText.text = string.IsNullOrWhiteSpace(SessionState.SearchText)
                 ? CategoryLabel(SessionState.CategoryId) + "  ·  " + modules.Count
-                : "搜索结果  ·  " + modules.Count;
+                : TextCatalog.Text("搜索结果  ·  {0}", modules.Count);
         }
         clearSearchButton?.SetVisible(
             !string.IsNullOrWhiteSpace(SessionState.SearchText));
@@ -451,7 +464,7 @@ internal sealed class ToolboxSettingsShell : MonoBehaviour
     private static string CategoryLabel(string categoryId)
     {
         return Categories.FirstOrDefault(category => category.Id == categoryId)?.Label
-               ?? "全部";
+               ?? TextCatalog.Text("全部");
     }
 }
 

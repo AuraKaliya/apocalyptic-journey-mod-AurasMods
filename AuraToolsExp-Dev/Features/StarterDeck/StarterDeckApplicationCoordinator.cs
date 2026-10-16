@@ -26,6 +26,12 @@ internal static class StarterDeckApplicationCoordinator
     private const string Owner = "AuraTools.StarterDeck";
     private static int lastForeignRoleTableSkipLogFrame = -100000;
 
+    internal static void Prepare(RoleTable? roleTable, string source)
+    {
+        if (roleTable != null && IsLocalPlayerRoleTable(roleTable, source) && !IsWorldSimulationRun())
+            ReconcileIneligibleLoadout(roleTable, source);
+    }
+
     internal static void Apply(RoleTable? roleTable, ModHookContext context, string source)
     {
         if (roleTable == null)
@@ -58,6 +64,8 @@ internal static class StarterDeckApplicationCoordinator
         }
 
         var loadout = StarterDeckProfileResolver.ResolveEffectiveLoadout(roleId);
+        var cardsWereApplied = IsAppliedForRole(roleTable, CardsAppliedKey, CardsAppliedRoleKey, roleId);
+        var relicsWereApplied = IsAppliedForRole(roleTable, RelicsAppliedKey, RelicsAppliedRoleKey, roleId);
         try
         {
             ApplyCards(roleTable, roleId, loadout.CardIds, source);
@@ -75,6 +83,10 @@ internal static class StarterDeckApplicationCoordinator
         {
             AuraToolsLog.Error("[CustomStart] relic replacement failed", ex);
         }
+
+        if ((!cardsWereApplied && IsAppliedForRole(roleTable, CardsAppliedKey, CardsAppliedRoleKey, roleId))
+            || (!relicsWereApplied && IsAppliedForRole(roleTable, RelicsAppliedKey, RelicsAppliedRoleKey, roleId)))
+            StarterDeckArbiterRuntime.SyncRoleTable(roleTable, "AuraTools.CustomStart.NativeInitialized");
     }
 
     private static void ApplyCards(RoleTable roleTable, string roleId, IReadOnlyCollection<string> configured, string source)

@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -170,7 +171,7 @@ public static class PolymorphRoleSelectionWindow
         layout.childForceExpandHeight = true;
         hintText = AddTextBlock(footer.transform, request.FooterHint, 14, TextAnchor.MiddleLeft, TextColor, 30f, 1f);
         localization.Bind(hintText, () => TerriasTextCatalog.ResolveLegacy(request.FooterHint));
-        CreateButton(footer.transform, "关闭", new Vector2(102f, 30f), () => Close("PolymorphRoleSelection.CloseButton"));
+        CreateButton(footer.transform, TextCatalog.Text("关闭"), new Vector2(102f, 30f), () => Close("PolymorphRoleSelection.CloseButton"));
     }
 
     private static void CreateRoleCard(Transform parent, ScriptExecutor executor, PolymorphRoleSpec role, int index, PolymorphRoleSelectionRequest request)
@@ -373,7 +374,7 @@ public static class PolymorphRoleSelectionWindow
                 }
                 else
                 {
-                    lockText.text = role.IsLocked ? "未解锁" : "";
+                    lockText.text = role.IsLocked ? TextCatalog.Text("未解锁") : "";
                 }
             }
 

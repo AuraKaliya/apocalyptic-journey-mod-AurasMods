@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -25,7 +26,7 @@ public static class SolarMemoryBlessingPickerRuntime
 
     private const string PanelName = "Terrias_SolarMemoryBlessingPicker";
     private const float HeaderHeight = 42f;
-    private const float BlessRowHeight = 54f;
+    private static float BlessRowHeight => TerriasLanguageApi.CurrentLocale == TerriasLocale.English ? 84f : 54f;
     private const float IconColumnWidth = 44f;
     private const float BlessIconSize = 36f;
     private const float TierColumnWidth = 58f;
@@ -161,8 +162,8 @@ public static class SolarMemoryBlessingPickerRuntime
         headerLayout.childControlHeight = true;
         headerLayout.childControlWidth = true;
         headerLayout.childForceExpandHeight = false;
-        AddTextBlock(header.transform, "\u65e5\u8000\u56de\u5fc6\u00b7\u795d\u798f\u9009\u53d6", 28, TextAnchor.MiddleCenter, PaleGold, 34f);
-        AddTextBlock(header.transform, "\u4e00\u6b21\u6027\u9009\u5b9a\u672c\u5c40\u521d\u59cb\u795d\u798f\u3002", 15, TextAnchor.MiddleCenter, Gold, 22f);
+        AddTextBlock(header.transform, TextCatalog.Text("日耀回忆·祝福选取"), 28, TextAnchor.MiddleCenter, PaleGold, 34f);
+        AddTextBlock(header.transform, TextCatalog.Text("一次性选定本局初始祝福。"), 15, TextAnchor.MiddleCenter, Gold, 22f);
 
         var tierTabs = CreateLayoutObject("TierTabs", window.transform);
         tierTabs.AddComponent<LayoutElement>().preferredHeight = 42f;
@@ -185,8 +186,8 @@ public static class SolarMemoryBlessingPickerRuntime
         labelLayout.childControlHeight = true;
         labelLayout.childForceExpandWidth = true;
         labelLayout.childForceExpandHeight = true;
-        CreateColumnHeader(labelRow.transform, "\u53ef\u9009\u795d\u798f", out _);
-        CreateColumnHeader(labelRow.transform, "\u5df2\u9009\u795d\u798f", out selectedCounterText);
+        CreateColumnHeader(labelRow.transform, TextCatalog.Text("可选祝福"), out _);
+        CreateColumnHeader(labelRow.transform, TextCatalog.Text("已选祝福"), out selectedCounterText);
 
         var listRow = CreateLayoutObject("ListRow", window.transform);
         var listElement = listRow.AddComponent<LayoutElement>();
@@ -231,9 +232,9 @@ public static class SolarMemoryBlessingPickerRuntime
         footerButtonsLayout.childForceExpandWidth = false;
         footerButtonsLayout.childForceExpandHeight = false;
 
-        CreateButton(footerButtons.transform, "\u81ea\u52a8\u586b\u5145", new Vector2(MainButtonWidth, ButtonHeight), AutoFillSelection);
-        CreateButton(footerButtons.transform, "\u6e05\u7a7a", new Vector2(MainButtonWidth, ButtonHeight), ClearSelection);
-        CreateButton(footerButtons.transform, "\u786e\u8ba4", new Vector2(MainButtonWidth, ButtonHeight), () => ConfirmSelection(onCompleted));
+        CreateButton(footerButtons.transform, TextCatalog.Text("自动填充"), new Vector2(MainButtonWidth, ButtonHeight), AutoFillSelection);
+        CreateButton(footerButtons.transform, TextCatalog.Text("清空"), new Vector2(MainButtonWidth, ButtonHeight), ClearSelection);
+        CreateButton(footerButtons.transform, TextCatalog.Text("确认"), new Vector2(MainButtonWidth, ButtonHeight), () => ConfirmSelection(onCompleted));
 
         RefreshAll();
     }
@@ -344,7 +345,7 @@ public static class SolarMemoryBlessingPickerRuntime
             }
 
             ClearChildren(candidateListContent);
-            AddTextBlock(candidateListContent, "\u5f53\u524d\u9636\u5c42\u6ca1\u6709\u53ef\u9009\u795d\u798f\u3002", 15, TextAnchor.MiddleCenter, Gold, 40f);
+            AddTextBlock(candidateListContent, TextCatalog.Text("当前阶层没有可选祝福。"), 15, TextAnchor.MiddleCenter, Gold, 40f);
             return;
         }
 
@@ -448,8 +449,8 @@ public static class SolarMemoryBlessingPickerRuntime
         }
 
         UpdateHint(IsSelectionComplete()
-            ? "\u53ef\u4ee5\u786e\u8ba4\u3002"
-            : "\u8bf7\u6309\u5404\u9636\u5c42\u914d\u989d\u9009\u6ee1\u795d\u798f\u3002");
+            ? TextCatalog.Text("可以确认。")
+            : TextCatalog.Text("请按各阶层配额选满祝福。"));
     }
 
     private static void CreateCandidateRow(Transform parent, BlessingEntry entry)
@@ -460,7 +461,7 @@ public static class SolarMemoryBlessingPickerRuntime
             entry.Description,
             TryLoadBlessIcon(entry),
             entry.Tier.ToString(),
-            "\u6dfb\u52a0",
+            TextCatalog.Text("添加"),
             () => AddBlessing(entry)));
     }
 
@@ -480,7 +481,7 @@ public static class SolarMemoryBlessingPickerRuntime
             entry.Description,
             TryLoadBlessIcon(entry),
             entry.Tier.ToString(),
-            "\u79fb\u9664",
+            TextCatalog.Text("移除"),
             () => RemoveBlessing(tier, index));
     }
 
@@ -489,7 +490,7 @@ public static class SolarMemoryBlessingPickerRuntime
         var selected = selectedByTier[entry.Tier];
         if (selected.Count >= QuotaForTier(entry.Tier))
         {
-            UpdateHint(TierLabel(entry.Tier) + "\u5df2\u8fbe\u5230\u53ef\u9009\u6570\u91cf\u4e0a\u9650\u3002");
+            UpdateHint(TextCatalog.Text("{0}已达到可选数量上限。", TierLabel(entry.Tier)));
             return;
         }
 
@@ -552,7 +553,7 @@ public static class SolarMemoryBlessingPickerRuntime
 
         if (!IsSelectionComplete())
         {
-            UpdateHint("\u8bf7\u5148\u9009\u6ee1\u6240\u6709\u9636\u5c42\u914d\u989d\u3002");
+            UpdateHint(TextCatalog.Text("请先选满所有阶层配额。"));
             return;
         }
 
@@ -574,7 +575,7 @@ public static class SolarMemoryBlessingPickerRuntime
         {
             isConfirming = false;
             TerriasLog.Error("Failed to confirm solar memory blessings", ex);
-            UpdateHint("\u795d\u798f\u53d1\u653e\u5931\u8d25\uff0c\u8bf7\u91cd\u8bd5\u3002");
+            UpdateHint(TextCatalog.Text("祝福发放失败，请重试。"));
         }
     }
 
@@ -658,7 +659,7 @@ public static class SolarMemoryBlessingPickerRuntime
 
     private static string TierLabel(int tier)
     {
-        return tier + "\u9636";
+        return TextCatalog.Text("{0}阶", tier);
     }
 
     private static void CreateTierButton(Transform parent, int tier)
@@ -740,10 +741,10 @@ public static class SolarMemoryBlessingPickerRuntime
         layout.childForceExpandWidth = false;
         layout.childForceExpandHeight = true;
 
-        AddTextBlock(header.transform, "\u56fe\u6807", 14, TextAnchor.MiddleCenter, PaleGold, HeaderHeight, 0f, IconColumnWidth);
-        AddTextBlock(header.transform, "\u540d\u79f0", 14, TextAnchor.MiddleCenter, PaleGold, HeaderHeight, 0f, 124f);
-        AddTextBlock(header.transform, "\u9636\u5c42", 14, TextAnchor.MiddleCenter, PaleGold, HeaderHeight, 0f, TierColumnWidth);
-        AddTextBlock(header.transform, "\u6548\u679c", 14, TextAnchor.MiddleCenter, PaleGold, HeaderHeight, 1f);
+        AddTextBlock(header.transform, TextCatalog.Text("图标"), 14, TextAnchor.MiddleCenter, PaleGold, HeaderHeight, 0f, IconColumnWidth);
+        AddTextBlock(header.transform, TextCatalog.Text("名称"), 14, TextAnchor.MiddleCenter, PaleGold, HeaderHeight, 0f, 124f);
+        AddTextBlock(header.transform, TextCatalog.Text("阶层"), 14, TextAnchor.MiddleCenter, PaleGold, HeaderHeight, 0f, TierColumnWidth);
+        AddTextBlock(header.transform, TextCatalog.Text("效果"), 14, TextAnchor.MiddleCenter, PaleGold, HeaderHeight, 1f);
         AddTextBlock(header.transform, "", 14, TextAnchor.MiddleCenter, PaleGold, HeaderHeight, 0f, InlineButtonWidth);
         return header;
     }

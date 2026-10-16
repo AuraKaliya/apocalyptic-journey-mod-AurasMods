@@ -6,6 +6,8 @@ using System.Linq;
 using System.Reflection;
 using AuraToolsExp.Dll.Features.CustomCards;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using AuraShared.Core;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -48,8 +50,12 @@ public sealed class Probe:MonoBehaviour
     private bool legacyDescription,scaledNodeText;
     private bool inputEditing,percentInputs,trialRemoved;
     private bool stateEditing,guideNavigation;
+    private bool libraryRecovery;
+    private bool blueprintDependencies;
+    private bool canvasArtwork;
     private int loadedStates;
     private bool pristineDraftLifecycle;
+    private AuraSharedConfigSnapshot<JObject>? editorBefore;
     private readonly List<object> detailWorkspaces=new();
     private void Awake(){Application.runInBackground=true;started=Time.realtimeSinceStartup;}
     private void Start(){Directory.CreateDirectory(Output);StartCoroutine(RunGuarded());}
@@ -87,25 +93,21 @@ public sealed class Probe:MonoBehaviour
         var library=typeof(CustomCardWorkshop).Assembly.GetType("AuraToolsExp.Dll.Features.CustomCards.CustomCardLibrary")!;
         string LibrarySnapshot()=>string.Join("|",((IReadOnlyList<CustomCardDocument>)library.GetMethod("List",BindingFlags.Static|BindingFlags.NonPublic)!.Invoke(null,null)!).OrderBy(d=>d.Id).Select(d=>d.Id+"@"+d.Revision));
         string libraryBefore=LibrarySnapshot();
-        for(int attempt=0;attempt<3;attempt++)
-        {
-            toolboxEntry.onClick.Invoke();for(int frame=0;frame<8;frame++)yield return null;
-            controller=UnityEngine.Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None).First(c=>c.GetType().Name=="CustomCardWorkshopController");
-            if((bool)controller.GetType().GetField("dirty",Private)!.GetValue(controller)!)throw new Exception("Opening the real workshop marks its default blueprint as edited.");
-            foreach(var page in new[]{1,2,6,0}){controller.GetType().GetMethod("Navigate",Private)!.Invoke(controller,new object[]{page});yield return null;yield return null;}
-            var browsingGraph=controller.GetComponentsInChildren<MonoBehaviour>().First(c=>c.GetType().Name=="CustomCardGraphEditor");
-            browsingGraph.GetType().GetMethod("Fit",Private)!.Invoke(browsingGraph,null);
-            browsingGraph.GetType().GetMethod("PanTo",Private)!.Invoke(browsingGraph,new object[]{new Vector2(100,200)});
-            if((bool)controller.GetType().GetField("dirty",Private)!.GetValue(controller)!||LibrarySnapshot()!=libraryBefore)throw new Exception("Browsing a default blueprint creates a library work.");
-            if(attempt==1){var owner=controller.transform.parent.gameObject;owner.SetActive(false);Destroy(owner);}
-            else controller.GetComponentsInChildren<Button>().First(b=>b.name=="CardAction.关闭").onClick.Invoke();
-            controller=null;yield return null;yield return null;
-            if(LibrarySnapshot()!=libraryBefore)throw new Exception("Closing an untouched workshop mutates the library.");
-        }
+        editorBefore=AuraSharedConfigStore.ReadOwner("AuraToolsExp","AuraTools","CustomCardEditor.json",new JObject());
+        var cleared=AuraSharedConfigStore.WriteOwner("AuraToolsExp","AuraTools","CustomCardEditor.json",new CardBlueprintEditorState(),editorBefore.Revision,1);
+        if(!cleared.Success)throw new Exception(cleared.Message);
+        var editorCases=VerifyEditorPersistence(library,LibrarySnapshot);
+        while(editorCases.MoveNext())yield return editorCases.Current;
         pristineDraftLifecycle=true;
         EventSystem.current.SetSelectedGameObject(toolboxEntry.gameObject);toolboxEntry.onClick.Invoke();
         yield return null;yield return null;
         controller=UnityEngine.Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None).First(c=>c.GetType().Name=="CustomCardWorkshopController");
+        var recovery=VerifyLibraryRecovery(library);
+        while(recovery.MoveNext())yield return recovery.Current;
+        var sharing=VerifyBlueprintDependencies();
+        while(sharing.MoveNext())yield return sharing.Current;
+        var artwork=VerifyCanvasArtwork();
+        while(artwork.MoveNext())yield return artwork.Current;
         var document=new CustomCardDocument{Name="星火"};Set("doc",document);
         foreach(int page in new[]{0,1,2})
         {
@@ -284,13 +286,221 @@ public sealed class Probe:MonoBehaviour
         if(UnityEngine.Object.FindObjectsByType<DictionaryShowItem>(FindObjectsSortMode.None).Any(c=>c.name=="DictionaryCard"))throw new Exception("Native preview survived close.");
         Finish(null);
     }
+    private IEnumerator VerifyEditorPersistence(Type library,Func<string> librarySnapshot)
+    {
+        string original=librarySnapshot();
+        CustomCardDocument Document()=>(CustomCardDocument)controller!.GetType().GetField("doc",Private)!.GetValue(controller)!;
+        void Locate()=>controller=UnityEngine.Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None).First(c=>c.GetType().Name=="CustomCardWorkshopController");
+        void Close(){controller!.GetComponentsInChildren<Button>().First(b=>b.name=="CardAction.关闭").onClick.Invoke();controller=null;}
+        Button Named(string text)=>controller!.GetComponentsInChildren<Button>().First(b=>b.GetComponentInChildren<TMP_Text>()?.text==text||b.name=="CardAction."+text);
+        IReadOnlyList<CustomCardDocument> Works()=>(IReadOnlyList<CustomCardDocument>)library.GetMethod("List",BindingFlags.Static|BindingFlags.NonPublic)!.Invoke(null,null)!;
+        toolboxEntry!.onClick.Invoke();for(int i=0;i<8;i++)yield return null;Locate();
+        if((bool)controller!.GetType().GetField("hasDocument",Private)!.GetValue(controller)!)throw new Exception("First workshop open implicitly created a document.");
+        Named("新建蓝图").onClick.Invoke();yield return null;yield return null;
+        var id=Document().Id;
+        controller.GetType().GetMethod("Navigate",Private)!.Invoke(controller,new object[]{1});yield return null;yield return null;
+        TMP_InputField Cost()=>controller!.GetComponentsInChildren<Transform>().First(t=>t.name=="CostStepper").GetComponentInChildren<TMP_InputField>();
+        Cost().text="6";Cost().onEndEdit.Invoke("6");Named("保存").onClick.Invoke();yield return null;yield return null;
+        var saved=Works().Single(d=>d.Id==id);if(saved.Cost!=6||saved.Revision!=1)throw new Exception("Explicit initial save failed.");
+        Cost().text="8";Close();yield return null;yield return null;
+        if(Works().Single(d=>d.Id==id).Cost!=6)throw new Exception("Closing unsaved edits overwrote the saved library version.");
+        toolboxEntry.onClick.Invoke();for(int i=0;i<8;i++)yield return null;Locate();
+        if(Document().Id!=id||Document().Cost!=8||Cost().text!="8"||!(bool)controller!.GetType().GetField("dirty",Private)!.GetValue(controller)!)throw new Exception("Reopening did not restore complete unsaved editing state.");
+        Capture(controller.GetComponentInParent<Canvas>().rootCanvas,(RectTransform)controller.transform,Path.Combine(Output,"native-restored-unsaved.png"));
+        Cost().text="1e";Close();yield return null;yield return null;
+        toolboxEntry.onClick.Invoke();for(int i=0;i<8;i++)yield return null;Locate();
+        if(Cost().text!="1e"||Works().Single(d=>d.Id==id).Cost!=6)throw new Exception("Incomplete input was lost or changed the library.");
+        Cost().text="8";Cost().onEndEdit.Invoke("8");Named("保存").onClick.Invoke();yield return null;yield return null;
+        var latest=Works().Single(d=>d.Id==id);
+        if(latest.Revision!=2||latest.Cost!=8)throw new Exception("Explicit save did not update the original identity.");
+        controller!.GetType().GetMethod("Navigate",Private)!.Invoke(controller,new object[]{6});yield return null;yield return null;
+        Named("新建卡牌").onClick.Invoke();yield return null;yield return null;
+        var newId=Document().Id;
+        if(newId==id||Works().Count!=editorBeforeLibraryCount(original)+1)throw new Exception("New wrote a library record.");
+        Close();yield return null;yield return null;
+        toolboxEntry.onClick.Invoke();for(int i=0;i<8;i++)yield return null;Locate();
+        if(Document().Id!=newId)throw new Exception("Unsaved new draft identity was not resumed.");
+        Close();yield return null;yield return null;
+        library.GetMethod("Delete",BindingFlags.Static|BindingFlags.NonPublic)!.Invoke(null,new object[]{latest});
+        if(librarySnapshot()!=original)throw new Exception("Editor-session checks changed existing library identities/revisions.");
+        var current=AuraSharedConfigStore.ReadOwner("AuraToolsExp","AuraTools","CustomCardEditor.json",new CardBlueprintEditorState());
+        var clear=AuraSharedConfigStore.WriteOwner("AuraToolsExp","AuraTools","CustomCardEditor.json",new CardBlueprintEditorState(),current.Revision,1);
+        if(!clear.Success)throw new Exception(clear.Message);
+    }
+    private static int editorBeforeLibraryCount(string snapshot)=>snapshot.Length==0?0:snapshot.Split('|').Length;
+
+    private IEnumerator VerifyLibraryRecovery(Type library)
+    {
+        const string owner="AuraToolsExp",system="AuraTools",file="CustomCardLibrary.json";
+        var original=AuraSharedConfigStore.ReadOwner(owner,system,file,new CustomCardLibraryDocument());
+        object? Call(string method,params object[] arguments)=>library.GetMethod(method,BindingFlags.NonPublic|BindingFlags.Static)!.Invoke(null,arguments);
+        try
+        {
+            var old=new CustomCardDocument {SchemaVersion=2,Name="大草稿恢复验收"};
+            while(old.Graph.Nodes.Count<512)old.Graph.Add(CardNodeKind.Note).Label=new string('注',500);
+            foreach(var node in old.Graph.Nodes)node.Version=1;
+            for(int i=0;i<128;i++){var group=new CardGraphGroup{Name=new string('组',500)};old.Graph.Groups.Add(group);old.Graph.Nodes[i+2].GroupId=group.Id;}
+            var migrated=CardBlueprintMigration.Read(JsonConvert.SerializeObject(old));
+            Call("Save",migrated);
+            var stored=((IReadOnlyList<CustomCardDocument>)Call("List")!).Single(d=>d.Id==migrated.Id);
+            var exported=(string)Call("Export",stored)!;
+            var imported=(CustomCardDocument)Call("Import",exported)!;
+            if(imported.BlueprintV2Backup!=stored.BlueprintV2Backup||stored.Revision!=1||!CustomCardCompiler.Compile(imported).Success)
+                throw new Exception("Production large-work storage roundtrip failed.");
+            var current=AuraSharedConfigStore.ReadOwner(owner,system,file,new CustomCardLibraryDocument());
+            var sample=new CustomCardLibraryDocument {Items=new(){JObject.FromObject(new CustomCardDocument{Name="正常作品"}),JObject.FromObject(new CustomCardDocument {Name="较新版本的作品",SchemaVersion=99}),JValue.CreateNull()}};
+            var write=AuraSharedConfigStore.WriteOwner(owner,system,file,sample,current.Revision,3);
+            if(!write.Success)throw new Exception(write.Message);
+            Set("tab",6);Invoke("Render");Canvas.ForceUpdateCanvases();
+            for(int frame=0;frame<8;frame++)yield return null;
+            Canvas.ForceUpdateCanvases();
+            var labels=controller!.GetComponentsInChildren<TMP_Text>().Select(t=>t.text).ToArray();
+            if(!labels.Any(t=>t.Contains("正常作品"))||labels.Count(t=>t=="导出原始数据")!=2)
+                throw new Exception("Unreadable library records hide healthy work or recovery controls.");
+            foreach(var button in controller.GetComponentsInChildren<Button>().Where(b=>b.GetComponentInChildren<TMP_Text>()?.text=="导出原始数据"))
+                AssertHitWithin(button.transform,button.transform,"Recovery export control is not reachable after layout.");
+            Capture(controller.GetComponentInParent<Canvas>().rootCanvas,(RectTransform)controller.transform,Path.Combine(Output,"native-library-recovery.png"));
+            libraryRecovery=true;
+        }
+        finally
+        {
+            var current=AuraSharedConfigStore.ReadOwner(owner,system,file,new CustomCardLibraryDocument());
+            var restored=AuraSharedConfigStore.WriteOwner(owner,system,file,original.Value,current.Revision,3);
+            if(!restored.Success)throw new Exception("Fixture library restoration failed: "+restored.Message);
+            Set("tab",0);Invoke("Render");
+        }
+    }
+    private IEnumerator VerifyBlueprintDependencies()
+    {
+        var draft=new CustomCardDocument{Name="蓝图分享验收"};
+        var state=draft.Graph.Nodes[1];state.Effect=CardEffectKind.AddBuff;state.ResourceId="AuraProbe_missing_external_state";
+        draft.References=new(){new(){Kind=CardBlueprintReferenceKind.State,Id=state.ResourceId,Name="缺失状态示例",OwnerId="Example.Mod",OwnerName="示例来源",ObservedVersion="1.0"}};
+        draft.Artwork.TemplateIcon="Icon/Card/AuraProbe_missing_art";
+        draft.Artwork.UsePixels=false;
+        Set("doc",draft);Set("tab",0);Set("dirty",false);Invoke("Render");yield return null;yield return null;
+        controller!.GetType().GetMethod("ShowDependencies",Private)!.Invoke(controller,new object[]{"导入蓝图资源检查"});
+        for(int frame=0;frame<8;frame++)yield return null;
+        var window=controller.GetComponentInParent<Canvas>().rootCanvas.transform.Find("CustomCards.Dependencies");
+        if(window==null)throw new Exception("Dependency window did not open under the workshop root canvas.");
+        var labels=window.GetComponentsInChildren<TMP_Text>().Select(t=>t.text).ToArray();
+        if(!labels.Contains("缺失状态示例")||!labels.Any(t=>t.Contains("本地缺失")))throw new Exception("Dependency report lost missing resources or recorded names.");
+        var replacement=window.GetComponentsInChildren<Button>().First(b=>b.GetComponentInChildren<TMP_Text>()?.text=="使用空白画布");
+        AssertHitWithin(replacement.transform,replacement.transform,"Dependency replacement is not reachable.");
+        Capture(window.GetComponent<Canvas>().rootCanvas,(RectTransform)window.Find("Window"),Path.Combine(Output,"native-blueprint-dependencies.png"));
+        replacement.onClick.Invoke();yield return null;yield return null;
+        if(!draft.Artwork.UsePixels||draft.Artwork.TemplateIcon!=""||!draft.Graph.Nodes.Any(n=>n.ResourceId==state.ResourceId))throw new Exception("Canvas replacement changed the effect reference.");
+        var craft=controller.GetComponentsInChildren<Button>().First(b=>b.name=="CardAction.制作到仓库");
+        if(craft.interactable)throw new Exception("Missing active state did not block crafting.");
+        controller.GetType().GetMethod("ShowDependencies",Private)!.Invoke(controller,new object[]{""});yield return null;yield return null;
+        window=controller.GetComponentInParent<Canvas>().rootCanvas.transform.Find("CustomCards.Dependencies");
+        if(window==null)throw new Exception("Dependency window did not reopen.");
+        window.GetComponentsInChildren<Button>().First(b=>b.GetComponentInChildren<TMP_Text>()?.text=="定位：施加已有状态").onClick.Invoke();yield return null;yield return null;
+        var graph=controller.GetComponentsInChildren<MonoBehaviour>().First(c=>c.GetType().Name=="CustomCardGraphEditor");
+        var selection=(IReadOnlyCollection<string>)graph.GetType().GetProperty("Selection",Private)!.GetValue(graph)!;
+        if(!selection.Contains(state.Id))throw new Exception("Dependency report did not focus the native editor node.");
+        Set("dirty",false);blueprintDependencies=true;
+    }
     private static void AssertFullWindow(RectTransform window)
     {
         var canvas=window.GetComponentInParent<Canvas>().rootCanvas;var camera=canvas.renderMode==RenderMode.ScreenSpaceOverlay?null:canvas.worldCamera;
         var corners=new Vector3[4];window.GetWorldCorners(corners);var a=RectTransformUtility.WorldToScreenPoint(camera,corners[0]);var b=RectTransformUtility.WorldToScreenPoint(camera,corners[2]);
         if(Mathf.Abs(a.x-12)>2||Mathf.Abs(a.y-12)>2||Mathf.Abs(Screen.width-b.x-12)>2||Mathf.Abs(Screen.height-b.y-12)>2)throw new Exception("Detailed page does not fill the game window: "+a+" / "+b);
     }
-    private void Set(string name,object value)=>controller!.GetType().GetField(name,Private)!.SetValue(controller,value);
+    private IEnumerator VerifyCanvasArtwork()
+    {
+        var assembly=typeof(CustomCardWorkshop).Assembly;
+        var draft=new CustomCardDocument{Name="画布制作验收"};Set("doc",draft);Set("tab",2);Set("dirty",false);Set("showGameArtwork",true);Invoke("Render");
+        for(int frame=0;frame<8;frame++)yield return null;
+        var browser=controller!.GetComponentsInChildren<MonoBehaviour>().First(c=>c.GetType().Name=="CustomCardArtworkBrowser");
+        var snapshot=browser.GetType().GetField("snapshot",Private)!.GetValue(browser)!;
+        var entries=(IEnumerable)snapshot.GetType().GetField("Entries",Private)!.GetValue(snapshot)!;
+        var entry=entries.Cast<object>().First(e=>(string)e.GetType().GetField("Key",Private)!.GetValue(e)! == CustomCardArtwork.NativeFallbackIcon);
+        string before=JsonConvert.SerializeObject(draft.Artwork);bool dirtyBefore=(bool)controller.GetType().GetField("dirty",Private)!.GetValue(controller)!;
+        browser.GetType().GetMethod("Select",Private)!.Invoke(browser,new[]{entry});yield return null;
+        if(JsonConvert.SerializeObject(draft.Artwork)!=before||(bool)controller.GetType().GetField("dirty",Private)!.GetValue(controller)! !=dirtyBefore)throw new Exception("Selecting a game material changed the draft canvas.");
+        ((Button)browser.GetType().GetField("recreateButton",Private)!.GetValue(browser)!).onClick.Invoke();
+        for(int frame=0;frame<8;frame++)yield return null;
+        if(!draft.Artwork.UsePixels||draft.Artwork.TemplateIcon!=""||!Convert.FromBase64String(draft.Artwork.Pixels).Any(p=>p!=0))throw new Exception("Native sprite recreation did not produce independent canvas pixels.");
+        Capture(controller.GetComponentInParent<Canvas>().rootCanvas,(RectTransform)controller.transform,Path.Combine(Output,"native-artwork-recreation.png"));
+        Set("tab",1);Invoke("Render");yield return null;yield return null;
+        var rarity=controller.GetComponentsInChildren<Transform>().First(t=>t.name=="Rarity");
+        rarity.GetComponentsInChildren<Button>().First().onClick.Invoke();yield return null;yield return null;
+        var canvas=controller.GetComponentInParent<Canvas>().rootCanvas;
+        if(!new[]{"一阶","二阶","三阶"}.All(label=>canvas.GetComponentsInChildren<TMP_Text>().Any(t=>t.text==label)))throw new Exception("Tier labels are incomplete.");
+        canvas.GetComponentsInChildren<Button>().Last(b=>b.GetComponentInChildren<TMP_Text>()?.text=="三阶").onClick.Invoke();yield return null;
+        if(draft.Rarity!=3)throw new Exception("Tier label changed the numeric mapping.");
+        Set("tab",2);Invoke("Render");yield return null;yield return null;
+        var pixelEditor=controller.GetComponentsInChildren<MonoBehaviour>().First(c=>c.GetType().Name=="CardPixelEditorController");
+        var commit=(Func<CustomCardArtwork,bool>)Delegate.CreateDelegate(typeof(Func<CustomCardArtwork,bool>),pixelEditor,pixelEditor.GetType().GetMethod("CommitImport",Private)!);
+        var file=Path.Combine(Output,"crop-input.png");var texture=new Texture2D(128,64,TextureFormat.RGBA32,false);
+        var colors=new Color32[128*64];for(int y=0;y<64;y++)for(int x=0;x<128;x++)colors[y*128+x]=x<64?new Color32(255,255,255,255):new Color32(184,46,53,255);
+        texture.SetPixels32(colors);texture.Apply();File.WriteAllBytes(file,texture.EncodeToPNG());Destroy(texture);
+        var imageType=assembly.GetType("AuraToolsExp.Dll.Features.CustomCards.CustomCardImageSource")!;
+        var dialogType=assembly.GetType("AuraToolsExp.Dll.Features.CustomCards.CustomCardCropDialog")!;
+        void Open()
+        {
+            var source=imageType.GetMethod("FromFile",BindingFlags.Static|BindingFlags.NonPublic)!.Invoke(null,new object[]{file})!;
+            dialogType.GetMethod("Show",BindingFlags.Static|BindingFlags.NonPublic)!.Invoke(null,new object[]{pixelEditor.transform,source,128,commit});
+        }
+        MonoBehaviour Crop()=>UnityEngine.Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None).First(c=>c.GetType()==dialogType);
+        before=JsonConvert.SerializeObject(draft.Artwork);Open();for(int frame=0;frame<10;frame++)yield return null;
+        var crop=Crop();var confirm=crop.GetComponentsInChildren<Button>().First(b=>b.name=="CardAction.确定");
+        AssertHitWithin(confirm.transform,confirm.transform,"Crop confirmation is not reachable.");
+        Capture(crop.GetComponentInParent<Canvas>().rootCanvas,(RectTransform)crop.transform,Path.Combine(Output,"native-crop-preview.png"));
+        if(JsonConvert.SerializeObject(draft.Artwork)!=before)throw new Exception("Native crop preview mutated the canvas before confirmation.");
+        crop.GetComponentsInChildren<Button>().First(b=>b.name=="CardAction.取消").onClick.Invoke();yield return null;yield return null;
+        if(JsonConvert.SerializeObject(draft.Artwork)!=before||(int)imageType.GetProperty("LiveSources",BindingFlags.Static|BindingFlags.NonPublic)!.GetValue(null)! !=0)throw new Exception("Native crop cancellation changed pixels or retained its image.");
+        Open();for(int frame=0;frame<8;frame++)yield return null;crop=Crop();
+        var expected=(CustomCardArtwork)dialogType.GetMethod("Generate",Private)!.Invoke(crop,null)!;
+        crop.GetComponentsInChildren<Button>().First(b=>b.name=="CardAction.确定").onClick.Invoke();yield return null;yield return null;
+        if(draft.Artwork.Size!=128||draft.Artwork.Pixels!=expected.Pixels)throw new Exception("Confirmed pixels differ from crop preview data.");
+        var native=assembly.GetType("AuraToolsExp.Dll.Features.CustomCards.CustomCardNative")!;
+        var runtime=Singleton<GameRuntimeData>.Instance;DataConfig? created=null;
+        try
+        {
+            created=(DataConfig)native.GetMethod("Craft",BindingFlags.Static|BindingFlags.NonPublic)!.Invoke(null,new object[]{draft})!;
+            var payload=JsonConvert.DeserializeObject<Dictionary<string,string>>(GZip.DecompressToString(Convert.FromBase64String(created.Vars["RawData"])))!;
+            var art=JsonConvert.DeserializeObject<CustomCardArtwork>(payload["AuraToolsCustomCardArt"])!;
+            if(!art.UsePixels||art.Size!=128||art.Pixels!=draft.Artwork.Pixels||art.TemplateIcon!="")throw new Exception("Crafted portable data does not contain the confirmed canvas.");
+            string sealedArtwork=created.data["AuraToolsCustomCardArt"];draft.Artwork.Pixels=Convert.ToBase64String(new byte[128*128]);
+            if(created.data["AuraToolsCustomCardArt"]!=sealedArtwork)throw new Exception("Draft edits changed an independent crafted card.");draft.Artwork.Pixels=art.Pixels;
+        }
+        finally{if(created!=null){runtime.CardData.Remove(created);runtime.Save();}}
+        ((Button)controller.GetType().GetField("undoButton",Private)!.GetValue(controller)!).onClick.Invoke();
+        yield return null;yield return null;
+        if(JsonConvert.SerializeObject(draft.Artwork)!=before)throw new Exception("Native import undo failed to recover the previous canvas.");
+        Set("dirty",false);
+        var legacy=new CustomCardDocument{SchemaVersion=4,Artwork=new(){UsePixels=false,TemplateIcon=CustomCardArtwork.NativeFallbackIcon}};
+        var migrated=CardBlueprintMigration.Read(JsonConvert.SerializeObject(legacy));
+        controller.GetType().GetMethod("Switch",Private)!.Invoke(controller,new object[]{migrated});yield return null;yield return null;
+        var switchWindow=canvas.GetComponentsInChildren<Transform>().FirstOrDefault(t=>t.name=="CustomCards.Switch");
+        if(switchWindow!=null)
+        {
+            switchWindow.GetComponentsInChildren<Button>().First(b=>b.GetComponentInChildren<TMP_Text>()?.text=="丢弃并切换").onClick.Invoke();
+            yield return null;yield return null;
+        }
+        if(!migrated.Artwork.UsePixels||migrated.Artwork.TemplateIcon!=""||migrated.SchemaVersion!=5)throw new Exception("Opening legacy native artwork did not finish canvas conversion.");
+        Set("dirty",false);canvasArtwork=true;
+    }
+    private void Set(string name,object value)
+    {
+        if(name=="dirty"&&value is bool dirty&&!dirty)
+        {
+            var document=controller!.GetType().GetField("doc",Private)!.GetValue(controller);
+            var history=controller.GetType().GetField("history",Private)!.GetValue(controller)!;
+            history.GetType().GetMethod("MarkSaved",Private)!.Invoke(history,new[]{document});
+        }
+        controller!.GetType().GetField(name,Private)!.SetValue(controller,value);
+        if(name=="doc")
+        {
+            controller.GetType().GetField("hasDocument",Private)!.SetValue(controller,true);
+            ((IDictionary)controller.GetType().GetField("inputBuffers",Private)!.GetValue(controller)!).Clear();
+            controller.GetType().GetField("graphView",Private)!.SetValue(controller,null);
+            controller.GetType().GetField("graphDocumentId",Private)!.SetValue(controller,"");
+            var history=controller.GetType().GetField("history",Private)!.GetValue(controller)!;
+            history.GetType().GetMethod("Clear",Private)!.Invoke(history,null);
+        }
+    }
     private void Invoke(string name)=>controller!.GetType().GetMethod(name,Private)!.Invoke(controller,null);
     private static void AssertHitWithin(Transform target,Transform owner,string error)
     {
@@ -336,7 +546,19 @@ public sealed class Probe:MonoBehaviour
         if(complete)return;complete=true;if(error!=null)errors.Add(error);
         if(controller!=null){try{Set("dirty",false);Destroy(controller.transform.parent.gameObject);}catch(Exception ex){errors.Add(ex.Message);}}
         Directory.CreateDirectory(Output);
-        File.WriteAllText(Path.Combine(Output,"report.json"),JsonConvert.SerializeObject(new{success=errors.Count==0,cases,errors,detailWorkspaces,legacyDescription,scaledNodeText,inputEditing,percentInputs,trialRemoved,stateEditing,guideNavigation,loadedStates,pristineDraftLifecycle,unity=Application.unityVersion,entryAssembly=typeof(CustomCardWorkshop).Assembly.Location,sharedAssembly=typeof(AuraShared.Core.AuraSharedPaths).Assembly.Location,warehouseUnchanged=errors.Count==0,renderedPixelCapture=errors.Count==0,openedFromToolbox=true,nestedLayers,toolboxRestored,reopened},Formatting.Indented));
+        if(editorBefore!=null)
+        {
+            try
+            {
+                var current=AuraSharedConfigStore.ReadOwner("AuraToolsExp","AuraTools","CustomCardEditor.json",new JObject());
+                var original=editorBefore.Found?editorBefore.Value:JObject.FromObject(new CardBlueprintEditorState());
+                var restored=AuraSharedConfigStore.WriteOwner("AuraToolsExp","AuraTools","CustomCardEditor.json",original,current.Revision,editorBefore.Found?editorBefore.SchemaVersion:1);
+                if(!restored.Success)errors.Add("Editor recovery fixture restoration failed: "+restored.Message);
+            }
+            catch(Exception ex){errors.Add(ex.Message);}
+            editorBefore=null;
+        }
+        File.WriteAllText(Path.Combine(Output,"report.json"),JsonConvert.SerializeObject(new{success=errors.Count==0,cases,errors,detailWorkspaces,legacyDescription,scaledNodeText,inputEditing,percentInputs,trialRemoved,stateEditing,guideNavigation,loadedStates,pristineDraftLifecycle,editorSessionRecovery=pristineDraftLifecycle,libraryRecovery,blueprintDependencies,canvasArtwork,unity=Application.unityVersion,entryAssembly=typeof(CustomCardWorkshop).Assembly.Location,sharedAssembly=typeof(AuraShared.Core.AuraSharedPaths).Assembly.Location,warehouseUnchanged=errors.Count==0,renderedPixelCapture=errors.Count==0,openedFromToolbox=true,nestedLayers,toolboxRestored,reopened},Formatting.Indented));
         Application.Quit(errors.Count==0?0:1);
     }
 }

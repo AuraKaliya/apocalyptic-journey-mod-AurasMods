@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.Reflection;
@@ -207,7 +208,7 @@ internal static class DamageMeterFightIndex
         }
 
         var safeFallback = fallback ?? "";
-        return string.IsNullOrWhiteSpace(safeFallback) ? "未知单位" : safeFallback.Trim();
+        return string.IsNullOrWhiteSpace(safeFallback) ? TextCatalog.Text("未知单位") : safeFallback.Trim();
     }
 
     public static bool IsBuff(string dataId)
@@ -246,7 +247,7 @@ internal static class DamageMeterFightIndex
         dataId = dataId?.Trim() ?? "";
         if (string.IsNullOrWhiteSpace(dataId))
         {
-                return string.IsNullOrWhiteSpace(damageType) ? "未知来源" : damageType.Trim();
+                return string.IsNullOrWhiteSpace(damageType) ? TextCatalog.Text("未知来源") : damageType.Trim();
         }
 
         var catalogReady = EnsureGameDataCacheEpoch();

@@ -1,3 +1,5 @@
+using Terrias.Dll.Infrastructure;
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -8,19 +10,22 @@ public sealed class StarScoreCadenceInfo
     public StarScoreCadenceInfo(string pattern, string combination, string title, string effect, bool isDefault = false)
     {
         Pattern = pattern ?? "";
-        Combination = combination ?? "";
-        Title = title ?? "";
-        Effect = effect ?? "";
+        titleSource = title ?? "";
+        effectSource = effect ?? "";
         IsDefault = isDefault;
     }
 
     public string Pattern { get; }
 
-    public string Combination { get; }
+    private readonly string titleSource;
+    private readonly string effectSource;
 
-    public string Title { get; }
+    public string Combination => StarScoreCadenceCatalog.CombinationForPattern(Pattern)
+        + (IsDefault && Pattern.Length < 3 ? TextCatalog.Text("其它") : "");
 
-    public string Effect { get; }
+    public string Title => TextCatalog.Text(titleSource);
+
+    public string Effect => TextCatalog.Text(effectSource);
 
     public bool IsDefault { get; }
 
@@ -40,19 +45,19 @@ public static class StarScoreCadenceCatalog
     private static readonly Dictionary<string, StarScoreCadenceInfo> NamedCadences = new()
     {
         [StarScoreNoteCodes.Opening + StarScoreNoteCodes.Opening + StarScoreNoteCodes.Opening] =
-            Create("SSS", "\u6025\u677f", "\u53cb\u65b9\u5168\u4f53\u4f59\u97f3+1\uff1b\u53cb\u65b9\u5168\u4f53\u62bd2\u5f20\u724c"),
+            Create("SSS", TextCatalog.Text("急板"), TextCatalog.Text("友方全体余音+1；友方全体抽2张牌")),
         [StarScoreNoteCodes.Sustain + StarScoreNoteCodes.Sustain + StarScoreNoteCodes.Sustain] =
-            Create("UUU", "\u957f\u97f3", "\u53cb\u65b9\u5168\u4f53\u62a4\u76fe\u7ffb\u500d\uff1b\u53cb\u65b9\u5168\u4f53\u6b63\u9762Buff\u5c42\u6570+2"),
+            Create("UUU", TextCatalog.Text("长音"), TextCatalog.Text("友方全体护盾翻倍；友方全体正面Buff层数+2")),
         [StarScoreNoteCodes.Turn + StarScoreNoteCodes.Turn + StarScoreNoteCodes.Turn] =
-            Create("TTT", "\u5931\u8c03", "\u654c\u65b9\u5168\u4f53\u6240\u6709\u8d1f\u9762Buff\u5c42\u6570\u7ffb\u500d"),
+            Create("TTT", TextCatalog.Text("失调"), TextCatalog.Text("敌方全体所有负面Buff层数翻倍")),
         [StarScoreNoteCodes.Close + StarScoreNoteCodes.Close + StarScoreNoteCodes.Close] =
-            Create("CCC", "\u7ec8\u6b62\u5f0f", "\u5bf9\u654c\u65b9\u5168\u4f53\u9020\u62101+\u53cb\u65b9\u5168\u4f53Buff\u79cd\u7c7b\u603b\u6570*\u654c\u65b9\u5168\u4f53Buff\u79cd\u7c7b\u603b\u6570\u4f24\u5bb3"),
+            Create("CCC", TextCatalog.Text("终止式"), TextCatalog.Text("对敌方全体造成1+友方全体Buff种类总数*敌方全体Buff种类总数伤害")),
         [StarScoreNoteCodes.Opening + StarScoreNoteCodes.Sustain + StarScoreNoteCodes.Turn] =
-            Create("SUT", "\u8c03\u5f8b", "\u81ea\u8eab\u4f59\u97f3+1\uff1b\u53cb\u65b9\u5168\u4f53\u4f59\u97f3+1"),
+            Create("SUT", TextCatalog.Text("调律"), TextCatalog.Text("自身余音+1；友方全体余音+1")),
         [StarScoreNoteCodes.Sustain + StarScoreNoteCodes.Turn + StarScoreNoteCodes.Close] =
-            Create("UTC", "\u5408\u594f", "\u81ea\u8eab\u83b7\u5f97\u53cb\u65b9\u5168\u4f53Buff\u79cd\u7c7b\u603b\u6570\u5c42\u8d85\u51e1"),
+            Create("UTC", TextCatalog.Text("合奏"), TextCatalog.Text("自身获得友方全体Buff种类总数层超凡")),
         [StarScoreNoteCodes.Turn + StarScoreNoteCodes.Sustain + StarScoreNoteCodes.Opening] =
-            Create("TUS", "\u56de\u65f6", "\u53cb\u65b9\u5168\u4f53\u83b7\u5f9730\u5c42\u91cd\u751f")
+            Create("TUS", TextCatalog.Text("回时"), TextCatalog.Text("友方全体获得30层重生"))
     };
 
     public static IReadOnlyList<StarScoreCadenceInfo> CandidatesForPrefix(IReadOnlyList<StarScoreNote> notes)
@@ -102,7 +107,7 @@ public static class StarScoreCadenceCatalog
         var normalized = NormalizePrefix(notes);
         if (normalized.Count == 0)
         {
-            return "\u65e0";
+            return TextCatalog.Text("无");
         }
 
         return string.Join("", normalized.Select(DisplayName));
@@ -112,10 +117,10 @@ public static class StarScoreCadenceCatalog
     {
         return note switch
         {
-            StarScoreNote.Opening => "\u542f",
-            StarScoreNote.Sustain => "\u627f",
-            StarScoreNote.Turn => "\u8f6c",
-            StarScoreNote.Close => "\u5408",
+            StarScoreNote.Opening => TextCatalog.Text("启"),
+            StarScoreNote.Sustain => TextCatalog.Text("承"),
+            StarScoreNote.Turn => TextCatalog.Text("转"),
+            StarScoreNote.Close => TextCatalog.Text("合"),
             _ => ""
         };
     }
@@ -129,9 +134,9 @@ public static class StarScoreCadenceCatalog
     {
         return new StarScoreCadenceInfo(
             pattern,
-            string.IsNullOrWhiteSpace(pattern) ? "\u5176\u5b83" : CombinationForPattern(pattern),
-            "\u4e09\u58f0\u548c\u5f26",
-            "\u53cb\u65b9\u5168\u4f53\u62bd1\u5f20\u724c",
+            string.IsNullOrWhiteSpace(pattern) ? TextCatalog.Text("其它") : CombinationForPattern(pattern),
+            TextCatalog.Text("三声和弦"),
+            TextCatalog.Text("友方全体抽1张牌"),
             isDefault: true);
     }
 
@@ -139,17 +144,17 @@ public static class StarScoreCadenceCatalog
     {
         var pattern = StarScoreNoteCodes.PatternFromNotes(prefix);
         var combination = string.IsNullOrWhiteSpace(pattern)
-            ? "\u5176\u5b83"
-            : CombinationForPattern(pattern) + "\u5176\u5b83";
+            ? TextCatalog.Text("其它")
+            : TextCatalog.Text("{0}其它", CombinationForPattern(pattern));
         return new StarScoreCadenceInfo(
             pattern,
             combination,
-            "\u4e09\u58f0\u548c\u5f26",
-            "\u53cb\u65b9\u5168\u4f53\u62bd1\u5f20\u724c",
+            TextCatalog.Text("三声和弦"),
+            TextCatalog.Text("友方全体抽1张牌"),
             isDefault: true);
     }
 
-    private static string CombinationForPattern(string pattern)
+    internal static string CombinationForPattern(string pattern)
     {
         return string.Join("", (pattern ?? "").Select(NoteNameForCode));
     }
@@ -158,10 +163,10 @@ public static class StarScoreCadenceCatalog
     {
         return code switch
         {
-            'S' => "\u542f",
-            'U' => "\u627f",
-            'T' => "\u8f6c",
-            'C' => "\u5408",
+            'S' => TextCatalog.Text("启"),
+            'U' => TextCatalog.Text("承"),
+            'T' => TextCatalog.Text("转"),
+            'C' => TextCatalog.Text("合"),
             _ => ""
         };
     }

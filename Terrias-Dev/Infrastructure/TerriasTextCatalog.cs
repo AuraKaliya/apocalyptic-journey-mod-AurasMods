@@ -3,11 +3,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Newtonsoft.Json;
-using Terrias.Dll.GameApi;
-using Terrias.Dll.Infrastructure;
 using Witch.Mod;
 
-namespace Terrias.Dll.Mechanics;
+namespace Terrias.Dll.Infrastructure;
 
 public sealed class TerriasTextCatalogDocument
 {
@@ -21,13 +19,14 @@ public sealed class TerriasTextCatalogDocument
 public static class TerriasTextCatalog
 {
     private const int SupportedSchemaVersion = 1;
+    private static Func<string> currentLocale = () => TerriasLocale.ZhHans;
     private static readonly object SyncRoot = new();
     private static IReadOnlyDictionary<string, TerriasLocalizedText> entries =
         new Dictionary<string, TerriasLocalizedText>(StringComparer.Ordinal);
     private static IReadOnlyDictionary<string, string> aliases =
         new Dictionary<string, string>(StringComparer.Ordinal);
 
-    public static void Load(ModConfig modConfig)
+    public static void Load(ModConfig modConfig, Func<string>? localeProvider = null)
     {
         var path = Path.Combine(modConfig.DirectoryName, TerriasIds.LocalizationRegistryFile);
         if (!File.Exists(path))
@@ -55,6 +54,13 @@ public static class TerriasTextCatalog
         }
 
         var aliasIndex = new Dictionary<string, string>(StringComparer.Ordinal);
+        // Authored Chinese is authoritative. A Japanese translation such as 魔力
+        // must never shadow the distinct Chinese Magic stat with the Mana entry.
+        foreach (var pair in normalized.OrderBy(item => item.Key, StringComparer.Ordinal))
+        {
+            var source = pair.Value.Exact(TerriasLocale.ZhHans);
+            if (source.Length > 0 && !aliasIndex.ContainsKey(source)) aliasIndex[source] = pair.Key;
+        }
         foreach (var pair in normalized.OrderBy(item => item.Key, StringComparer.Ordinal))
         {
             foreach (var locale in TerriasLocale.Supported)
@@ -71,6 +77,7 @@ public static class TerriasTextCatalog
         {
             entries = normalized;
             aliases = aliasIndex;
+            if (localeProvider != null) currentLocale = localeProvider;
         }
 
         TerriasLog.Info("[Localization] registry loaded: entries=" + normalized.Count);
@@ -78,7 +85,7 @@ public static class TerriasTextCatalog
 
     public static string Get(string key, IReadOnlyDictionary<string, string>? arguments = null)
     {
-        return GetForLocale(key, TerriasLanguageApi.CurrentLocale, arguments);
+        return GetForLocale(key, currentLocale(), arguments);
     }
 
     public static string Format(string key, params string[] argumentPairs)
@@ -127,6 +134,12 @@ public static class TerriasTextCatalog
     public static string ResolveLegacy(string source)
     {
         return TryResolveLegacy(source, out var localized) ? localized : source ?? "";
+    }
+
+    // Translate the complete message before inserting values or expanding host markup.
+    public static string Text(string source, params object?[] values)
+    {
+        return TerriasLocalizedText.FormatValues(ResolveLegacy(source), values);
     }
 
     public static bool TryResolveLegacy(string source, out string localized)

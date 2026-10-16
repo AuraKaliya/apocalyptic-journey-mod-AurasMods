@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -34,7 +35,7 @@ internal static partial class MatchRecordLibraryPresenter
         foreach (var pair in SelectionViews)
             if (pair.Value != null) pair.Value.SetValueWithoutNotify(SelectedIds.Contains(pair.Key));
         if (selectionExportButton != null)
-            AuraToolsUi.SetButtonAvailable(selectionExportButton, SelectedIds.Count > 0, "请先选择对局");
+            AuraToolsUi.SetButtonAvailable(selectionExportButton, SelectedIds.Count > 0, TextCatalog.Text("请先选择对局"));
     }
 
     private static void RefreshRecordRow(string id)
@@ -60,7 +61,7 @@ internal static partial class MatchRecordLibraryPresenter
     {
         if (cachedQuery == QueryKey()) return true;
         if (body != null && body.childCount == 0)
-            statusLabel = AuraToolsUi.AddText(body, "正在读取对局资料…", AuraToolsUi.HintFontSize,
+            statusLabel = AuraToolsUi.AddText(body, TextCatalog.Text("正在读取对局资料…"), AuraToolsUi.HintFontSize,
                 TextAnchor.MiddleLeft, AuraToolsUi.MutedText, 44f, 1f);
         PumpQuery();
         return false;
@@ -111,7 +112,7 @@ internal static partial class MatchRecordLibraryPresenter
         {
             if (taskVersion != queryTaskVersion) return;
             queryRunning = false;
-            message = "读取对局资料失败：" + ex.Message;
+            message = TextCatalog.Text("读取对局资料失败：{0}", ex.Message);
             queryDue = Time.unscaledTime + 2f;
             RefreshStatus();
         }, 512 * 1024)) queryRunning = false;
@@ -119,11 +120,11 @@ internal static partial class MatchRecordLibraryPresenter
 
     private static void RunLibraryOperation<T>(string source, Func<T> work, Action<T> apply)
     {
-        if (operationRunning) { message = "已有资料操作正在执行，请稍候。"; RefreshStatus(); return; }
+        if (operationRunning) { message = TextCatalog.Text("已有资料操作正在执行，请稍候。"); RefreshStatus(); return; }
         var generation = queryGeneration;
         operationRunning = true;
         var version = ++operationVersion;
-        message = "正在处理对局资料…"; RefreshStatus();
+        message = TextCatalog.Text("正在处理对局资料…"); RefreshStatus();
         ReplayBackgroundWork.Storage.Enqueue(source, work, result =>
         {
             if (version != operationVersion) return;
@@ -136,7 +137,7 @@ internal static partial class MatchRecordLibraryPresenter
             if (version != operationVersion) return;
             operationRunning = false;
             if (body == null || generation != queryGeneration) return;
-            message = "操作未完成：" + ex.Message; RefreshStatus();
+            message = TextCatalog.Text("操作未完成：{0}", ex.Message); RefreshStatus();
         });
     }
 

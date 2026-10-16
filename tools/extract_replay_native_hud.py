@@ -13,6 +13,10 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     packed = args.game_data / "data.unity3d"
+    if not packed.is_file():
+        packed = args.game_data / "resources.assets"
+    if not packed.is_file():
+        raise FileNotFoundError("Installed native resources are missing: data.unity3d/resources.assets")
     environment = UnityPy.load(str(packed))
     hp = [obj for obj in environment.objects
           if obj.type.name == "GameObject" and obj.read().m_Name == "HpItem"]
@@ -22,7 +26,7 @@ def main():
     paths = {"HpItem/background": "background", "HpItem/DefendShow/Small": "defense"}
     with packed.open("rb") as packed_file:
         source_hash = hashlib.file_digest(packed_file, "sha256").hexdigest()
-    receipt = {"gameDataSha256": source_hash, "sprites": []}
+    receipt = {"gameDataSha256": source_hash, "sourceFile": packed.name, "sprites": []}
 
     def visit(game_object, path):
         components = [part.component.deref() for part in game_object.m_Component]

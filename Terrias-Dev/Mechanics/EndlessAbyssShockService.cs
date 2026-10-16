@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -156,7 +157,7 @@ public static class EndlessAbyssShockService
             return new EndlessAbyssShockResult
             {
                 Success = false,
-                Message = "\u6ca1\u6709\u5f85\u5904\u7406\u7684\u6df1\u6e0a\u9707\u8361\u3002"
+                Message = TextCatalog.Text("没有待处理的深渊震荡。")
             };
         }
 
@@ -164,7 +165,7 @@ public static class EndlessAbyssShockService
         var choices = Choices(request);
         if (!choices.IsReady(EndlessAbyssGazeService.RequiredShockChoices(), _ => true)
             || selected.Count != choices.Selected.Count || selected.Any(id => !choices.Selected.Contains(id)))
-            return new EndlessAbyssShockResult { Success = false, Message = "请选择当前展示的深渊震荡选项。" };
+            return new EndlessAbyssShockResult { Success = false, Message = TextCatalog.Text("请选择当前展示的深渊震荡选项。") };
         return Apply(request, selected, source, broadcast: true, validateRequired: true);
     }
 
@@ -178,7 +179,7 @@ public static class EndlessAbyssShockService
             return new EndlessAbyssShockResult
             {
                 Success = false,
-                Message = "\u6df1\u6e0a\u9707\u8361\u7f51\u7edc\u7ed3\u7b97\u7f3a\u5c11\u8bf7\u6c42\u3002"
+                Message = TextCatalog.Text("深渊震荡网络结算缺少请求。")
             };
         }
 
@@ -187,7 +188,7 @@ public static class EndlessAbyssShockService
             return new EndlessAbyssShockResult
             {
                 Success = true,
-                Message = "\u672c\u6b21\u6df1\u6e0a\u9707\u8361\u5df2\u7ed3\u7b97\u3002"
+                Message = TextCatalog.Text("本次深渊震荡已结算。")
             };
         }
 
@@ -242,7 +243,7 @@ public static class EndlessAbyssShockService
             return new EndlessAbyssShockResult
             {
                 Success = false,
-                Message = "\u9700\u8981\u9009\u62e9 " + required + " \u4e2a\u6df1\u6e0a\u9707\u8361\u51b3\u7b56\u3002"
+                Message = TextCatalog.Text("需要选择 {0} 个深渊震荡决策。", required)
             };
         }
 
@@ -252,7 +253,7 @@ public static class EndlessAbyssShockService
             return new EndlessAbyssShockResult
             {
                 Success = true,
-                Message = "\u672c\u6b21\u6df1\u6e0a\u9707\u8361\u5df2\u7ed3\u7b97\u3002"
+                Message = TextCatalog.Text("本次深渊震荡已结算。")
             };
         }
 
@@ -271,10 +272,7 @@ public static class EndlessAbyssShockService
 
         EndlessAbyssRunLedger.TryClaim(request.Key, source);
         ClearPending("applied");
-        result.Message = "\u6df1\u6e0a\u9707\u8361\u5df2\u7ed3\u7b97\uff0c\u5f53\u524d"
-            + TerriasIds.EndlessAbyssGazeName
-            + "\uff1a"
-            + EndlessAbyssGazeService.CurrentLevel();
+        result.Message = TextCatalog.Text("深渊震荡已结算，当前{0}：{1}", TerriasIds.EndlessAbyssGazeName, EndlessAbyssGazeService.CurrentLevel());
         PlayerApi.ShowCaption(result.Message);
         if (broadcast)
         {

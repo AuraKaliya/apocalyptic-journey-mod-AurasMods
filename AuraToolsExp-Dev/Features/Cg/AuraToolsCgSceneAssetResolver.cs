@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -58,8 +59,8 @@ public sealed class AuraToolsCgSceneAssetResolver
         get
         {
             var current = EnsureCatalog();
-            return current == null ? "主题素材未就绪"
-                : current.Characters.Count + " 套形象 · " + current.PoseCount + " 张事件姿势 · " + current.Themes.Count + " 个主题";
+            return current == null ? TextCatalog.Text("主题素材未就绪")
+                : TextCatalog.Text("{0} 套形象 · {1} 张事件姿势 · {2} 个主题", current.Characters.Count, current.PoseCount, current.Themes.Count);
         }
     }
 

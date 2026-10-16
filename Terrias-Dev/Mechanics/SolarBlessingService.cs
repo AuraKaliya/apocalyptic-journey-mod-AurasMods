@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Linq;
 using Terrias.Dll.GameApi;
@@ -102,7 +103,7 @@ public static class SolarBlessingService
         var nextMaxHp = (int)Math.Min(int.MaxValue, (long)Math.Max(1, owner.MaxHp) + removedLevel);
         if (PlayerMaxHpApi.TrySetNativeMaxHp(owner, nextMaxHp, true, "Blessing.SolarWitch"))
         {
-            PlayerApi.ShowCaption("曜日魔女：生命上限 +" + removedLevel);
+            PlayerApi.ShowCaption(TextCatalog.Text("曜日魔女：生命上限 +{0}", removedLevel));
         }
     }
 

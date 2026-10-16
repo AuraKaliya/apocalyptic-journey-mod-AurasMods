@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using AuraToolsExp.Dll.Features.DamageMeter.Storage;
@@ -42,7 +43,7 @@ internal sealed partial class AdventureArchiveDatabase
         {
             using var update = connection.Prepare("UPDATE adventure_archives SET status='in-progress', last_observed_utc=?, duration_state=CASE WHEN duration_state='unknown' OR ?=1 THEN 'partial' ELSE duration_state END WHERE adventure_id=?;");
             update.Bind(1, utc); update.Bind(2, partial ? 1 : 0); update.Bind(3, adventureId); update.Execute();
-            if (resumed) InsertLifecycleEvent(connection, adventureId, utc, "adventure-resume", "继续冒险", "继续累计游玩时间", "", "");
+            if (resumed) InsertLifecycleEvent(connection, adventureId, utc, "adventure-resume", TextCatalog.Text("继续冒险"), TextCatalog.Text("继续累计游玩时间"), "", "");
         });
     }
 
@@ -64,7 +65,7 @@ internal sealed partial class AdventureArchiveDatabase
             using var update = connection.Prepare("UPDATE adventure_archives SET status='paused', elapsed_ms=MAX(elapsed_ms,?), last_observed_utc=? WHERE adventure_id=? AND status='in-progress';");
             update.Bind(1, Math.Max(0, elapsed)); update.Bind(2, utc); update.Bind(3, adventureId); update.Execute();
             if (connection.Changes > 0)
-                InsertLifecycleEvent(connection, adventureId, utc, "adventure-pause", "冒险暂存", reason, "", "");
+                InsertLifecycleEvent(connection, adventureId, utc, "adventure-pause", TextCatalog.Text("冒险暂存"), reason, "", "");
         });
     }
 
@@ -77,7 +78,7 @@ internal sealed partial class AdventureArchiveDatabase
         {
             using var update = connection.Prepare("UPDATE adventure_archives SET ended_utc=?, status='complete', result=?, elapsed_ms=MAX(elapsed_ms,?), last_observed_utc=? WHERE adventure_id=?;");
             update.Bind(1, utc); update.Bind(2, result); update.Bind(3, Math.Max(0, elapsed)); update.Bind(4, utc); update.Bind(5, adventureId); update.Execute();
-            InsertLifecycleEvent(connection, adventureId, utc, "adventure-end", "冒险结束", AdventureArchiveDisplay.Result(result), result, source);
+            InsertLifecycleEvent(connection, adventureId, utc, "adventure-end", TextCatalog.Text("冒险结束"), AdventureArchiveDisplay.Result(result), result, source);
         });
     }
 

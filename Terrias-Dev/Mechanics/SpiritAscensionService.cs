@@ -1,3 +1,5 @@
+using Terrias.Dll.Infrastructure;
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 
@@ -164,7 +166,7 @@ public static class SpiritAscensionService
             || snapshot.SpiritGuiyuanValue > MaximumGuiyuanValue
             || snapshot.SpiritStarRank != StarRankFor(snapshot.SpiritGuiyuanValue))
         {
-            reason = "精灵归元星级快照无效。";
+            reason = TextCatalog.Text("精灵归元星级快照无效。");
             return false;
         }
 
@@ -177,7 +179,7 @@ public static class SpiritAscensionService
         };
         if (!IsValidAllocation(allocations, snapshot.SpiritGuiyuanValue))
         {
-            reason = "精灵归元本源分配快照无效。";
+            reason = TextCatalog.Text("精灵归元本源分配快照无效。");
             return false;
         }
 
@@ -190,7 +192,7 @@ public static class SpiritAscensionService
         if (snapshot.SpiritLevel < 1 || snapshot.SpiritLevel > maxLevel
             || snapshot.SpiritAptitude < roll.Minimum || snapshot.SpiritAptitude > roll.Maximum)
         {
-            reason = "精灵归元成长参数快照无效。";
+            reason = TextCatalog.Text("精灵归元成长参数快照无效。");
             return false;
         }
         var expected = AddAllocations(
@@ -201,7 +203,7 @@ public static class SpiritAscensionService
             || snapshot.OriginLuck != expected.Luck
             || snapshot.OriginPerception != expected.Perception)
         {
-            reason = "精灵归元本源数值与成长快照不一致。";
+            reason = TextCatalog.Text("精灵归元本源数值与成长快照不一致。");
             return false;
         }
 

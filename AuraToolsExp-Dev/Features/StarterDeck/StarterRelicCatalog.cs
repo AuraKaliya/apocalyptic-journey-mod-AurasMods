@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -214,7 +215,7 @@ internal static class StarterRelicCatalog
             {
                 PackId = group.Key,
                 DisplayName = group.Key == OtherGroupId
-                    ? "其它"
+                    ? TextCatalog.Text("其它")
                     : packNames.TryGetValue(group.Key, out var name) ? name : group.Key,
                 RelicIds = group
                     .OrderBy(entry => entry.Rarity)

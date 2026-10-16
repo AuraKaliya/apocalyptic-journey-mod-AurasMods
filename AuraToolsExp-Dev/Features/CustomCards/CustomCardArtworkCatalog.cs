@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -79,13 +80,13 @@ internal static class CustomCardArtworkCatalog
         {
             var sprite = AuraSharedResourceCache.Load<Sprite>("AuraTools", entry.Key, true, CacheCategory);
             entry.Availability = sprite != null ? CardArtworkAvailability.Available : CardArtworkAvailability.Unavailable;
-            entry.Failure = sprite != null ? "" : "资源不可用，请确认相关 MOD 或文件已加载。";
+            entry.Failure = sprite != null ? "" : TextCatalog.Text("资源不可用，请确认相关 MOD 或文件已加载。");
             return sprite;
         }
         catch (Exception ex)
         {
             entry.Availability = CardArtworkAvailability.Unavailable;
-            entry.Failure = "卡面加载失败：" + ex.Message;
+            entry.Failure = TextCatalog.Text("卡面加载失败：{0}", ex.Message);
             return null;
         }
     }

@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -72,7 +73,7 @@ internal static class AuraToolsBundledFoundationModelLayout
         var result = new BundledFoundationModelLayoutDiscovery();
         if (string.IsNullOrWhiteSpace(modelRoot) || !Directory.Exists(modelRoot))
         {
-            Reject(result, "内置底模目录不存在：" + (modelRoot ?? ""));
+            Reject(result, TextCatalog.Text("内置底模目录不存在：{0}", (modelRoot ?? "")));
             return result;
         }
 
@@ -82,13 +83,13 @@ internal static class AuraToolsBundledFoundationModelLayout
             root = NormalizeDirectory(modelRoot);
             if (HasReparsePoint(root))
             {
-                Reject(result, "内置底模根目录不能是 reparse point：" + root);
+                Reject(result, TextCatalog.Text("内置底模根目录不能是 reparse point：{0}", root));
                 return result;
             }
         }
         catch (Exception ex)
         {
-            Reject(result, "内置底模根目录不可用：" + ex.Message);
+            Reject(result, TextCatalog.Text("内置底模根目录不可用：{0}", ex.Message));
             return result;
         }
 
@@ -138,13 +139,13 @@ internal static class AuraToolsBundledFoundationModelLayout
                 legacyLayoutValid = false;
                 Reject(
                     result,
-                    relative + "：Model 根目录只允许旧版单包的固定文件名，或角色目录");
+                    TextCatalog.Text("{0}：Model 根目录只允许旧版单包的固定文件名，或角色目录", relative));
             }
         }
 
         if (legacyManifests.Count > 1)
         {
-            Reject(result, "Model 根目录只允许一个 legacy 底模清单");
+            Reject(result, TextCatalog.Text("Model 根目录只允许一个 legacy 底模清单"));
         }
         else if (legacyManifests.Count == 1 && legacyLayoutValid)
         {
@@ -163,7 +164,7 @@ internal static class AuraToolsBundledFoundationModelLayout
                          WeightsFileName,
                          StringComparison.Ordinal)))
         {
-            Reject(result, WeightsFileName + "：根目录权重缺少配套固定清单");
+            Reject(result, TextCatalog.Text("{0}：根目录权重缺少配套固定清单", WeightsFileName));
         }
 
         foreach (var roleDirectory in roleDirectories
@@ -201,14 +202,14 @@ internal static class AuraToolsBundledFoundationModelLayout
                 }
                 else
                 {
-                    Reject(result, relative + "：角色目录下只允许使魔目录");
+                    Reject(result, TextCatalog.Text("{0}：角色目录下只允许使魔目录", relative));
                 }
             }
 
             if (partnerDirectories.Count == 0)
             {
                 TryRelativePath(root, roleDirectory, out var roleRelative);
-                Reject(result, roleRelative + "：角色目录不包含使魔目录");
+                Reject(result, TextCatalog.Text("{0}：角色目录不包含使魔目录", roleRelative));
                 continue;
             }
 
@@ -262,7 +263,7 @@ internal static class AuraToolsBundledFoundationModelLayout
                     TryRelativePath(root, partnerDirectory, out var partnerRelative);
                     Reject(
                         result,
-                        partnerRelative + "：使魔目录不能同时包含模型文件和发布子目录");
+                        TextCatalog.Text("{0}：使魔目录不能同时包含模型文件和发布子目录", partnerRelative));
                     continue;
                 }
                 if (partnerFiles.Count > 0)
@@ -283,7 +284,7 @@ internal static class AuraToolsBundledFoundationModelLayout
                 if (releaseDirectories.Count == 0)
                 {
                     TryRelativePath(root, partnerDirectory, out var partnerRelative);
-                    Reject(result, partnerRelative + "：使魔目录不包含模型文件或发布目录");
+                    Reject(result, TextCatalog.Text("{0}：使魔目录不包含模型文件或发布目录", partnerRelative));
                     continue;
                 }
 
@@ -299,7 +300,7 @@ internal static class AuraToolsBundledFoundationModelLayout
                         TryRelativePath(root, releaseDirectory, out var releaseRelative);
                         Reject(
                             result,
-                            releaseRelative + "：发布目录名称无效：" + releaseDiagnostic);
+                            TextCatalog.Text("{0}：发布目录名称无效：{1}", releaseRelative, releaseDiagnostic));
                         continue;
                     }
                     if (!TryEnumerateEntries(
@@ -331,7 +332,7 @@ internal static class AuraToolsBundledFoundationModelLayout
                         if (isDirectory)
                         {
                             releaseValid = false;
-                            Reject(result, relative + "：发布底模最多允许角色/使魔/发布三层目录");
+                            Reject(result, TextCatalog.Text("{0}：发布底模最多允许角色/使魔/发布三层目录", relative));
                             continue;
                         }
 
@@ -367,11 +368,7 @@ internal static class AuraToolsBundledFoundationModelLayout
         {
             Reject(
                 result,
-                "发布底模包数量超过上限 "
-                + MaximumPackageCount
-                + "；仅处理相对路径排序后的前 "
-                + MaximumPackageCount
-                + " 个");
+                TextCatalog.Text("发布底模包数量超过上限 {0}；仅处理相对路径排序后的前 {1} 个", MaximumPackageCount, MaximumPackageCount));
         }
         return result;
     }
@@ -398,14 +395,14 @@ internal static class AuraToolsBundledFoundationModelLayout
             {
                 valid = false;
                 TryRelativePath(root, entry, out var relative);
-                Reject(result, relative + "：模型目录只允许固定清单和权重文件名");
+                Reject(result, TextCatalog.Text("{0}：模型目录只允许固定清单和权重文件名", relative));
             }
         }
 
         if (string.IsNullOrWhiteSpace(manifestPath))
         {
             TryRelativePath(root, packageDirectory, out var relative);
-            Reject(result, relative + "：模型目录缺少 " + ManifestFileName);
+            Reject(result, TextCatalog.Text("{0}：模型目录缺少 {1}", relative, ManifestFileName));
             return false;
         }
         if (!valid)
@@ -432,7 +429,7 @@ internal static class AuraToolsBundledFoundationModelLayout
     {
         if (source == null)
         {
-            diagnostic = "模型布局来源为空";
+            diagnostic = TextCatalog.Text("模型布局来源为空");
             return false;
         }
         if (source.LegacyRootPackage)
@@ -445,7 +442,7 @@ internal static class AuraToolsBundledFoundationModelLayout
                 out _,
                 out var declaredRoleId))
         {
-            diagnostic = "角色目录必须使用“可读名 [RoleId]”格式";
+            diagnostic = TextCatalog.Text("角色目录必须使用“可读名 [RoleId]”格式");
             return false;
         }
         if (!string.Equals(
@@ -453,10 +450,7 @@ internal static class AuraToolsBundledFoundationModelLayout
                 (roleId ?? "").Trim(),
                 StringComparison.OrdinalIgnoreCase))
         {
-            diagnostic = "角色目录 RoleId 后缀与模型包不一致："
-                         + declaredRoleId
-                         + " != "
-                         + (roleId ?? "").Trim();
+            diagnostic = TextCatalog.Text("角色目录 RoleId 后缀与模型包不一致：{0} != {1}", declaredRoleId, (roleId ?? "").Trim());
             return false;
         }
         if (!TryReadBracketedSuffix(
@@ -464,7 +458,7 @@ internal static class AuraToolsBundledFoundationModelLayout
                 out _,
                 out var declaredPartnerId))
         {
-            diagnostic = "使魔目录必须使用“可读名 [PartnerId]”格式";
+            diagnostic = TextCatalog.Text("使魔目录必须使用“可读名 [PartnerId]”格式");
             return false;
         }
         var expectedPartnerId = (partnerId ?? "").Trim();
@@ -478,7 +472,7 @@ internal static class AuraToolsBundledFoundationModelLayout
                     source.ReleaseDirectoryName,
                     out diagnostic))
             {
-                diagnostic = "发布目录名称无效：" + diagnostic;
+                diagnostic = TextCatalog.Text("发布目录名称无效：{0}", diagnostic);
                 return false;
             }
             diagnostic = "";
@@ -489,16 +483,13 @@ internal static class AuraToolsBundledFoundationModelLayout
         // <Role>/<Release [PackageSha12]> layout. New layouts never need this.
         if (!string.IsNullOrWhiteSpace(source.ReleaseDirectoryName))
         {
-            diagnostic = "使魔目录 PartnerId 后缀与模型包不一致："
-                         + declaredPartnerId
-                         + " != "
-                         + expectedPartnerId;
+            diagnostic = TextCatalog.Text("使魔目录 PartnerId 后缀与模型包不一致：{0} != {1}", declaredPartnerId, expectedPartnerId);
             return false;
         }
         var sha = (packageSha256 ?? "").Trim();
         if (sha.Length != 64 || !sha.All(IsHex))
         {
-            diagnostic = "模型包 SHA-256 无效";
+            diagnostic = TextCatalog.Text("模型包 SHA-256 无效");
             return false;
         }
         var expectedSha12 = sha.Substring(0, 12);
@@ -507,10 +498,7 @@ internal static class AuraToolsBundledFoundationModelLayout
                 expectedSha12,
                 StringComparison.OrdinalIgnoreCase))
         {
-            diagnostic = "使魔目录 PartnerId 后缀与模型包不一致："
-                         + declaredPartnerId
-                         + " != "
-                         + expectedPartnerId;
+            diagnostic = TextCatalog.Text("使魔目录 PartnerId 后缀与模型包不一致：{0} != {1}", declaredPartnerId, expectedPartnerId);
             return false;
         }
 
@@ -526,17 +514,17 @@ internal static class AuraToolsBundledFoundationModelLayout
         var name = directoryName ?? "";
         if (name.Length == 0 || name.Length > MaximumDirectorySegmentLength)
         {
-            diagnostic = "长度必须在 1 至 " + MaximumDirectorySegmentLength + " 之间";
+            diagnostic = TextCatalog.Text("长度必须在 1 至 {0} 之间", MaximumDirectorySegmentLength);
             return false;
         }
         if (!string.Equals(name, name.Trim(), StringComparison.Ordinal))
         {
-            diagnostic = "名称首尾不能包含空白";
+            diagnostic = TextCatalog.Text("名称首尾不能包含空白");
             return false;
         }
         if (name.Any(IsUnsafeDisplayCharacter))
         {
-            diagnostic = "名称不能包含控制字符或双向格式字符";
+            diagnostic = TextCatalog.Text("名称不能包含控制字符或双向格式字符");
             return false;
         }
         diagnostic = "";
@@ -552,7 +540,7 @@ internal static class AuraToolsBundledFoundationModelLayout
         weightsPath = "";
         if (source == null || string.IsNullOrWhiteSpace(source.ManifestDirectory))
         {
-            diagnostic = "模型布局来源为空";
+            diagnostic = TextCatalog.Text("模型布局来源为空");
             return false;
         }
         if (!string.Equals(
@@ -560,7 +548,7 @@ internal static class AuraToolsBundledFoundationModelLayout
                 WeightsFileName,
                 StringComparison.Ordinal))
         {
-            diagnostic = "FP32 权重必须使用固定文件名 " + WeightsFileName;
+            diagnostic = TextCatalog.Text("FP32 权重必须使用固定文件名 {0}", WeightsFileName);
             return false;
         }
         try
@@ -574,19 +562,19 @@ internal static class AuraToolsBundledFoundationModelLayout
                     directory,
                     StringComparison.OrdinalIgnoreCase))
             {
-                diagnostic = "FP32 权重文件必须与清单位于同一目录";
+                diagnostic = TextCatalog.Text("FP32 权重文件必须与清单位于同一目录");
                 return false;
             }
             if (!File.Exists(candidate))
             {
-                diagnostic = "FP32 权重文件缺失";
+                diagnostic = TextCatalog.Text("FP32 权重文件缺失");
                 return false;
             }
             var attributes = File.GetAttributes(candidate);
             if ((attributes & FileAttributes.Directory) != 0
                 || (attributes & FileAttributes.ReparsePoint) != 0)
             {
-                diagnostic = "FP32 权重文件不能是目录或 reparse point";
+                diagnostic = TextCatalog.Text("FP32 权重文件不能是目录或 reparse point");
                 return false;
             }
             weightsPath = candidate;
@@ -595,7 +583,7 @@ internal static class AuraToolsBundledFoundationModelLayout
         }
         catch (Exception ex)
         {
-            diagnostic = "FP32 权重路径无效：" + ex.Message;
+            diagnostic = TextCatalog.Text("FP32 权重路径无效：{0}", ex.Message);
             return false;
         }
     }
@@ -609,8 +597,7 @@ internal static class AuraToolsBundledFoundationModelLayout
             || aggregateBytes < 0
             || aggregateBytes > MaximumAggregateBytes - bytes)
         {
-            diagnostic = "内置底模扫描总字节数超过上限 "
-                         + MaximumAggregateBytes;
+            diagnostic = TextCatalog.Text("内置底模扫描总字节数超过上限 {0}", MaximumAggregateBytes);
             return false;
         }
         aggregateBytes += bytes;
@@ -628,7 +615,7 @@ internal static class AuraToolsBundledFoundationModelLayout
     {
         if (!TryRelativePath(root, manifestPath, out var relative))
         {
-            throw new InvalidDataException("模型清单路径越出 Model 根目录");
+            throw new InvalidDataException(TextCatalog.Text("模型清单路径越出 Model 根目录"));
         }
         return new BundledFoundationModelLayoutSource
         {
@@ -660,15 +647,14 @@ internal static class AuraToolsBundledFoundationModelLayout
                     NormalizeDirectory(directory),
                     StringComparison.OrdinalIgnoreCase))
             {
-                Reject(result, "目录越出 Model 根目录：" + directory);
+                Reject(result, TextCatalog.Text("目录越出 Model 根目录：{0}", directory));
                 return true;
             }
             if (HasReparsePoint(directory))
             {
                 Reject(
                     result,
-                    (string.IsNullOrWhiteSpace(relative) ? "." : relative)
-                    + "：目录不能是 reparse point");
+                    TextCatalog.Text("{0}：目录不能是 reparse point", (string.IsNullOrWhiteSpace(relative) ? "." : relative)));
                 return true;
             }
             foreach (var entry in Directory.EnumerateFileSystemEntries(directory))
@@ -679,7 +665,7 @@ internal static class AuraToolsBundledFoundationModelLayout
                 {
                     Reject(
                         result,
-                        "Model 布局条目数超过上限 " + MaximumLayoutEntryCount);
+                        TextCatalog.Text("Model 布局条目数超过上限 {0}", MaximumLayoutEntryCount));
                     return false;
                 }
                 entries.Add(entry);
@@ -699,9 +685,7 @@ internal static class AuraToolsBundledFoundationModelLayout
             TryRelativePath(root, directory, out var relative);
             Reject(
                 result,
-                (string.IsNullOrWhiteSpace(relative) ? "." : relative)
-                + "：目录枚举失败："
-                + ex.Message);
+                TextCatalog.Text("{0}：目录枚举失败：{1}", (string.IsNullOrWhiteSpace(relative) ? "." : relative), ex.Message));
             return true;
         }
     }
@@ -719,13 +703,13 @@ internal static class AuraToolsBundledFoundationModelLayout
         {
             if (!TryRelativePath(root, entry, out relative))
             {
-                Reject(result, "路径越出 Model 根目录：" + entry);
+                Reject(result, TextCatalog.Text("路径越出 Model 根目录：{0}", entry));
                 return false;
             }
             var attributes = File.GetAttributes(entry);
             if ((attributes & FileAttributes.ReparsePoint) != 0)
             {
-                Reject(result, relative + "：不允许 reparse point");
+                Reject(result, TextCatalog.Text("{0}：不允许 reparse point", relative));
                 return false;
             }
             isDirectory = (attributes & FileAttributes.Directory) != 0;
@@ -733,7 +717,7 @@ internal static class AuraToolsBundledFoundationModelLayout
         }
         catch (Exception ex)
         {
-            Reject(result, relative + "：布局条目不可用：" + ex.Message);
+            Reject(result, TextCatalog.Text("{0}：布局条目不可用：{1}", relative, ex.Message));
             return false;
         }
     }
@@ -858,6 +842,6 @@ internal static class AuraToolsBundledFoundationModelLayout
         string diagnostic)
     {
         result.Rejected++;
-        result.Diagnostics.Add(diagnostic ?? "内置底模布局无效");
+        result.Diagnostics.Add(diagnostic ?? TextCatalog.Text("内置底模布局无效"));
     }
 }

@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -109,14 +110,14 @@ internal static class AdventureArchiveProjection
     {
         var diff = new AdventureArchiveSnapshotDiff();
         AddDeltas(diff.Cards,
-            previous == null ? Array.Empty<AdventureArchiveContentEntry>() : ReadEntries(previous.CardsJson, "牌组"),
-            ReadEntries(current.CardsJson, "牌组"));
+            previous == null ? Array.Empty<AdventureArchiveContentEntry>() : ReadEntries(previous.CardsJson, TextCatalog.Text("牌组")),
+            ReadEntries(current.CardsJson, TextCatalog.Text("牌组")));
         AddDeltas(diff.Relics,
-            previous == null ? Array.Empty<AdventureArchiveContentEntry>() : ReadEntries(previous.RelicsJson, "遗物"),
-            ReadEntries(current.RelicsJson, "遗物"));
+            previous == null ? Array.Empty<AdventureArchiveContentEntry>() : ReadEntries(previous.RelicsJson, TextCatalog.Text("遗物")),
+            ReadEntries(current.RelicsJson, TextCatalog.Text("遗物")));
         AddDeltas(diff.Blessings,
-            previous == null ? Array.Empty<AdventureArchiveContentEntry>() : ReadEntries(previous.BlessingsJson, "祝福"),
-            ReadEntries(current.BlessingsJson, "祝福"));
+            previous == null ? Array.Empty<AdventureArchiveContentEntry>() : ReadEntries(previous.BlessingsJson, TextCatalog.Text("祝福")),
+            ReadEntries(current.BlessingsJson, TextCatalog.Text("祝福")));
         diff.MoneyDelta = ReadInt(current.StateJson, "money")
                           - (previous == null ? ReadInt(current.StateJson, "money") : ReadInt(previous.StateJson, "money"));
         return diff;

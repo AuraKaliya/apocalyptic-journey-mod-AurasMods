@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -181,7 +182,7 @@ public static class SpiritManagementPanel
         ApplyPanel(header, BandTint);
         TerriasUiComponents.AddTextBlock(
             header.transform,
-            mode == PanelMode.Adventure ? "精灵背包" : "精灵仓库",
+            mode == PanelMode.Adventure ? TextCatalog.Text("精灵背包") : TextCatalog.Text("精灵仓库"),
             24,
             TextAnchor.MiddleCenter,
             Gold,
@@ -211,7 +212,7 @@ public static class SpiritManagementPanel
             gridContent = grid.Content;
             gridEmptyText = TerriasUiComponents.AddTextFill(
                 grid.Viewport,
-                "暂无精灵",
+                TextCatalog.Text("暂无精灵"),
                 15,
                 TextAnchor.MiddleCenter,
                 Pale);
@@ -287,8 +288,8 @@ public static class SpiritManagementPanel
         TerriasUiComponents.AddTextBlock(
             partyBand.transform,
             mode == PanelMode.Adventure
-                ? "本次旅程编队 · 调整将在下一场战斗生效"
-                : "下次旅程编队 · 通过下方按钮加入或移除精灵",
+                ? TextCatalog.Text("本次旅程编队 · 调整将在下一场战斗生效")
+                : TextCatalog.Text("下次旅程编队 · 通过下方按钮加入或移除精灵"),
             13,
             TextAnchor.MiddleLeft,
             Gold,
@@ -496,7 +497,7 @@ public static class SpiritManagementPanel
         {
             AddFixedTextBlock(
                 selectedIdentityContent,
-                "请选择一只精灵",
+                TextCatalog.Text("请选择一只精灵"),
                 17,
                 TextAnchor.MiddleLeft,
                 Muted,
@@ -584,7 +585,7 @@ public static class SpiritManagementPanel
         var item = FindSpirit(selectedUid);
         if (item == null)
         {
-            TerriasUiComponents.AddTextBlock(detailContent, "请选择一只精灵", 17, TextAnchor.MiddleCenter, Pale, 80f);
+            TerriasUiComponents.AddTextBlock(detailContent, TextCatalog.Text("请选择一只精灵"), 17, TextAnchor.MiddleCenter, Pale, 80f);
             return;
         }
 
@@ -681,7 +682,7 @@ public static class SpiritManagementPanel
             14, TextAnchor.MiddleLeft, Muted, 34f, 1f);
         if (selected != null && party.PartySlots.Contains(selected.SpiritUid, StringComparer.Ordinal))
         {
-            TerriasUiComponents.CreateTextButton(actionContent, "设为出战", new Vector2(112f, 34f), TerriasUiSprites.Button("[SpiritManagement]"), SelectedTint, Pale, 14, SetActive);
+            TerriasUiComponents.CreateTextButton(actionContent, TextCatalog.Text("设为出战"), new Vector2(112f, 34f), TerriasUiSprites.Button("[SpiritManagement]"), SelectedTint, Pale, 14, SetActive);
         }
         if (mode == PanelMode.Warehouse && selected != null
             && !party.PartySlots.Contains(selected.SpiritUid, StringComparer.Ordinal))
@@ -689,7 +690,7 @@ public static class SpiritManagementPanel
             var hasEmptySlot = party.PartySlots.Any(string.IsNullOrWhiteSpace);
             var addButton = TerriasUiComponents.CreateTextButton(
                 actionContent,
-                hasEmptySlot ? "加入携带" : "队伍已满",
+                hasEmptySlot ? TextCatalog.Text("加入携带") : TextCatalog.Text("队伍已满"),
                 new Vector2(112f, 34f),
                 TerriasUiSprites.Button("[SpiritManagement]"),
                 BandTint,
@@ -700,14 +701,14 @@ public static class SpiritManagementPanel
         }
         if (mode == PanelMode.Warehouse && selected != null && party.PartySlots.Contains(selected.SpiritUid, StringComparer.Ordinal))
         {
-            TerriasUiComponents.CreateTextButton(actionContent, "放回仓库", new Vector2(124f, 34f), TerriasUiSprites.Button("[SpiritManagement]"), BandTint, Pale, 14, RemoveSelected);
+            TerriasUiComponents.CreateTextButton(actionContent, TextCatalog.Text("放回仓库"), new Vector2(124f, 34f), TerriasUiSprites.Button("[SpiritManagement]"), BandTint, Pale, 14, RemoveSelected);
         }
         if (mode == PanelMode.Adventure && selected != null
             && party.PartySlots.Contains(selected.SpiritUid, StringComparer.Ordinal))
         {
-            TerriasUiComponents.CreateTextButton(actionContent, "放回仓库", new Vector2(124f, 34f), TerriasUiSprites.Button("[SpiritManagement]"), BandTint, Pale, 14, RemoveSelected);
+            TerriasUiComponents.CreateTextButton(actionContent, TextCatalog.Text("放回仓库"), new Vector2(124f, 34f), TerriasUiSprites.Button("[SpiritManagement]"), BandTint, Pale, 14, RemoveSelected);
         }
-        TerriasUiComponents.CreateTextButton(actionContent, "关闭", new Vector2(96f, 34f), TerriasUiSprites.Button("[SpiritManagement]"), BandTint, Pale, 14, Close);
+        TerriasUiComponents.CreateTextButton(actionContent, TextCatalog.Text("关闭"), new Vector2(96f, 34f), TerriasUiSprites.Button("[SpiritManagement]"), BandTint, Pale, 14, Close);
     }
 
     private static void CreateFilterBar(Transform parent)
@@ -809,10 +810,10 @@ public static class SpiritManagementPanel
     {
         if (parent == null) return;
         ClearChildren(parent);
-        CreateDetailTab(parent, "属性", 0);
-        CreateDetailTab(parent, "养成", 1);
-        CreateDetailTab(parent, "归元", 2);
-        CreateDetailTab(parent, "圣遗物", 3);
+        CreateDetailTab(parent, TextCatalog.Text("属性"), 0);
+        CreateDetailTab(parent, TextCatalog.Text("养成"), 1);
+        CreateDetailTab(parent, TextCatalog.Text("归元"), 2);
+        CreateDetailTab(parent, TextCatalog.Text("圣遗物"), 3);
     }
 
     private static void CreateDetailTab(Transform parent, string label, int index)
@@ -859,10 +860,10 @@ public static class SpiritManagementPanel
         var radarSurface = TerriasUiComponents.CreateFillRect("RadarSurface", radarRoot.transform);
         var graphic = radarSurface.AddComponent<SpiritRadarGraphic>();
         graphic.color = Color.white;
-        AddOverlayLabel(radarRoot.transform, "魔力", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(64f, 24f), new Vector2(0f, -4f));
-        AddOverlayLabel(radarRoot.transform, "感知", new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(60f, 24f), new Vector2(-4f, 0f));
-        AddOverlayLabel(radarRoot.transform, "精神", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(64f, 24f), new Vector2(0f, 4f));
-        AddOverlayLabel(radarRoot.transform, "幸运", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(60f, 24f), new Vector2(4f, 0f));
+        AddOverlayLabel(radarRoot.transform, TextCatalog.Text("魔力"), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(64f, 24f), new Vector2(0f, -4f));
+        AddOverlayLabel(radarRoot.transform, TextCatalog.Text("感知"), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(60f, 24f), new Vector2(-4f, 0f));
+        AddOverlayLabel(radarRoot.transform, TextCatalog.Text("精神"), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(64f, 24f), new Vector2(0f, 4f));
+        AddOverlayLabel(radarRoot.transform, TextCatalog.Text("幸运"), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(60f, 24f), new Vector2(4f, 0f));
         var hover = TerriasUiComponents.AddTextBlock(radarRoot.transform, "", 1, TextAnchor.MiddleCenter, new Color(0f, 0f, 0f, 0f), 1f);
         graphic.Configure(growth.RadarAxes, index =>
         {
@@ -872,11 +873,11 @@ public static class SpiritManagementPanel
         var stats = LayoutObject("BattleStats", overview.transform, 218f, 0f);
         ApplyPanel(stats, ItemTint);
         TerriasUiComponents.ConfigureVerticalLayout(stats, new RectOffset(12, 12, 10, 10), 4f);
-        CreateVerticalStat(stats.transform, "生命", growth.BattleStats.MaxHp);
-        CreateVerticalStat(stats.transform, "攻击", growth.BattleStats.Attack);
-        CreateVerticalStat(stats.transform, "护甲", growth.BattleStats.Armor);
-        CreateVerticalStat(stats.transform, "魔能", growth.BattleStats.MaxMagic);
-        CreateVerticalStat(stats.transform, "速度", growth.BattleStats.Speed);
+        CreateVerticalStat(stats.transform, TextCatalog.Text("生命"), growth.BattleStats.MaxHp);
+        CreateVerticalStat(stats.transform, TextCatalog.Text("攻击"), growth.BattleStats.Attack);
+        CreateVerticalStat(stats.transform, TextCatalog.Text("护甲"), growth.BattleStats.Armor);
+        CreateVerticalStat(stats.transform, TextCatalog.Text("魔能"), growth.BattleStats.MaxMagic);
+        CreateVerticalStat(stats.transform, TextCatalog.Text("速度"), growth.BattleStats.Speed);
 
         CreateExperienceProgress(parent, growth);
         var localizedDescription = SpiritPresentationResolver.Description(item);
@@ -906,7 +907,7 @@ public static class SpiritManagementPanel
             }, L("ui.spirit.ability.slot", "slot", (index + 1).ToString()));
         }
 
-        TerriasUiComponents.AddTextBlock(parent, "已装备被动", 12, TextAnchor.MiddleLeft, Muted, 22f, 1f);
+        TerriasUiComponents.AddTextBlock(parent, TextCatalog.Text("已装备被动"), 12, TextAnchor.MiddleLeft, Muted, 22f, 1f);
         CreateCompactAbilityCard(parent, training.EquippedPassive, 58f, focused: false,
             targeted: TrainingSelection.TargetsPassiveSlot, TextAnchor.MiddleLeft, compactMeta: false, () =>
             {
@@ -914,17 +915,17 @@ public static class SpiritManagementPanel
                 RefreshPreviewAndDetail();
             }, L("ui.spirit.ability.passive_empty"));
 
-        TerriasUiComponents.AddTextBlock(parent, "当前查看能力", 13, TextAnchor.MiddleLeft, Pale, 26f, 1f);
+        TerriasUiComponents.AddTextBlock(parent, TextCatalog.Text("当前查看能力"), 13, TextAnchor.MiddleLeft, Pale, 26f, 1f);
         CreateTrainingAbilityDetail(parent, item, training, focused);
 
-        TerriasUiComponents.AddTextBlock(parent, "已学会意图", 13, TextAnchor.MiddleLeft, Pale, 26f, 1f);
+        TerriasUiComponents.AddTextBlock(parent, TextCatalog.Text("已学会意图"), 13, TextAnchor.MiddleLeft, Pale, 26f, 1f);
         CreateAbilityList(parent, training.LearnedIntents, ability =>
         {
             TrainingSelection.PreviewAbility(ability.Id);
             RefreshPreviewAndDetail();
         });
 
-        TerriasUiComponents.AddTextBlock(parent, "已学会被动", 13, TextAnchor.MiddleLeft, Pale, 26f, 1f);
+        TerriasUiComponents.AddTextBlock(parent, TextCatalog.Text("已学会被动"), 13, TextAnchor.MiddleLeft, Pale, 26f, 1f);
         CreateAbilityList(parent, training.LearnedPassives, ability =>
         {
             TrainingSelection.PreviewAbility(ability.Id);
@@ -956,14 +957,14 @@ public static class SpiritManagementPanel
         var points = LayoutObject("OriginPointSummary", parent, 34f);
         ApplyPanel(points, new Color(0.025f, 0.050f, 0.070f, 0.94f));
         TerriasUiComponents.ConfigureHorizontalLayout(points, new RectOffset(10, 10, 0, 0), 8f);
-        AddFixedTextBlock(points.transform, "四大本源", 14, TextAnchor.MiddleLeft, Pale, 32f, 1f, FontStyle.Bold);
+        AddFixedTextBlock(points.transform, TextCatalog.Text("四大本源"), 14, TextAnchor.MiddleLeft, Pale, 32f, 1f, FontStyle.Bold);
         AddFixedTextBlock(points.transform, L("ui.spirit.guiyuan.allocated", "current", allocations.Total.ToString(), "maximum", budget.ToString()),
             13, TextAnchor.MiddleRight, allocations.Total < budget ? Cyan : Gold, 32f, 0f, FontStyle.Normal, 118f);
 
-        CreateOriginAllocationRow(parent, item, growth, allocations, "魔力", "magic");
-        CreateOriginAllocationRow(parent, item, growth, allocations, "感知", "perception");
-        CreateOriginAllocationRow(parent, item, growth, allocations, "精神", "spirit");
-        CreateOriginAllocationRow(parent, item, growth, allocations, "幸运", "luck");
+        CreateOriginAllocationRow(parent, item, growth, allocations, TextCatalog.Text("魔力"), "magic");
+        CreateOriginAllocationRow(parent, item, growth, allocations, TextCatalog.Text("感知"), "perception");
+        CreateOriginAllocationRow(parent, item, growth, allocations, TextCatalog.Text("精神"), "spirit");
+        CreateOriginAllocationRow(parent, item, growth, allocations, TextCatalog.Text("幸运"), "luck");
 
         var action = LayoutObject("GuiyuanEntry", parent, 42f);
         TerriasUiComponents.ConfigureHorizontalLayout(action, new RectOffset(0, 0, 2, 2), 8f);
@@ -1086,7 +1087,7 @@ public static class SpiritManagementPanel
                 "stars", StarText(preview.ResultStarRank));
         AddFixedTextBlock(actionContent, summary, 13, TextAnchor.MiddleLeft,
             preview.OverflowValue > 0 ? Gold : Muted, 34f, 1f);
-        TerriasUiComponents.CreateTextButton(actionContent, "取消", new Vector2(88f, 34f),
+        TerriasUiComponents.CreateTextButton(actionContent, TextCatalog.Text("取消"), new Vector2(88f, 34f),
             TerriasUiSprites.Button("[SpiritManagement]"), BandTint, Pale, 14, () =>
             {
                 ResetGuiyuanSelection();
@@ -1571,7 +1572,7 @@ public static class SpiritManagementPanel
             ActiveStampFill,
             ActiveStampOuter,
             ActiveStampInner);
-        var text = TerriasUiComponents.AddTextFill(stamp.transform, "出战", 13, TextAnchor.MiddleCenter, ActiveStampText);
+        var text = TerriasUiComponents.AddTextFill(stamp.transform, TextCatalog.Text("出战"), 13, TextAnchor.MiddleCenter, ActiveStampText);
         text.resizeTextForBestFit = false;
         text.fontSize = 13;
         text.fontStyle = FontStyle.Bold;

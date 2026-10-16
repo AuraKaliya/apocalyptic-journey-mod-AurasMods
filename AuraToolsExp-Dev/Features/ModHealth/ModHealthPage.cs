@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Linq;
 using AuraToolsExp.Dll.Features.Settings;
@@ -16,20 +17,20 @@ internal static class ModHealthPage
 
     internal static void Show(Transform parent)
     {
-        var window = AuraToolsUi.CreateOverlay("AuraTools.ModHealth", parent, "MOD 健康检查");
+        var window = AuraToolsUi.CreateOverlay("AuraTools.ModHealth", parent, TextCatalog.Text("MOD 健康检查"));
         var toolbar = Row(window.transform, "Toolbar", AuraToolsUi.ToolbarHeight);
         AuraToolsUi.AddToggle(toolbar.transform, AuraToolsExp.Dll.Config.AuraToolsConfigService.ModHealth.ScanOnOpen, value =>
         {
             AuraToolsExp.Dll.Config.AuraToolsConfigService.ModHealth.ScanOnOpen = value;
             AuraToolsExp.Dll.Config.AuraToolsConfigService.SaveModHealth();
         });
-        AuraToolsUi.AddText(toolbar.transform, "打开时扫描", AuraToolsUi.HintFontSize, TextAnchor.MiddleLeft,
+        AuraToolsUi.AddText(toolbar.transform, TextCatalog.Text("打开时扫描"), AuraToolsUi.HintFontSize, TextAnchor.MiddleLeft,
             AuraToolsUi.MutedText, AuraToolsUi.TextMinHeight, 0f, 82f);
         summary = AuraToolsUi.AddText(toolbar.transform, "", AuraToolsUi.BodyFontSize, TextAnchor.MiddleLeft,
             AuraToolsUi.Text, AuraToolsUi.TextMinHeight, 1f);
-        ToolboxDetailUi.Primary(AuraToolsUi.AddButton(toolbar.transform, "重新扫描", Scan, 96f));
-        AuraToolsUi.AddButton(toolbar.transform, "导出报告", Export, 96f);
-        AuraToolsUi.AddButton(toolbar.transform, "打开 MOD 目录", () => FileResourceUtil.OpenDirectory(Globals.ModsPath), 116f);
+        ToolboxDetailUi.Primary(AuraToolsUi.AddButton(toolbar.transform, TextCatalog.Text("重新扫描"), Scan, 96f));
+        AuraToolsUi.AddButton(toolbar.transform, TextCatalog.Text("导出报告"), Export, 96f);
+        AuraToolsUi.AddButton(toolbar.transform, TextCatalog.Text("打开 MOD 目录"), () => FileResourceUtil.OpenDirectory(Globals.ModsPath), 116f);
         ToolboxDetailUi.Split(window.transform, "HealthWorkspace", out var issues, out var inspection);
         content = issues;
         details = inspection;
@@ -40,7 +41,7 @@ internal static class ModHealthPage
     private static void Scan()
     {
         try { Refresh(ModHealthRuntime.Scan()); }
-        catch (Exception ex) { if (summary != null) summary.text = "扫描失败：" + ex.Message; }
+        catch (Exception ex) { if (summary != null) summary.text = TextCatalog.Text("扫描失败：{0}", ex.Message); }
     }
 
     private static void Refresh(ModHealthReport report)
@@ -48,8 +49,8 @@ internal static class ModHealthPage
         if (summary != null)
         {
             summary.text = report.Issues.Count == 0
-                ? "未发现需要处理的问题"
-                : "需要处理 " + report.Issues.Count + " 项";
+                ? TextCatalog.Text("未发现需要处理的问题")
+                : TextCatalog.Text("需要处理 {0} 项", report.Issues.Count);
             summary.color = report.CriticalCount + report.ErrorCount > 0
                 ? AuraToolsUi.WarningText
                 : report.WarningCount > 0 ? AuraToolsUi.Accent : AuraToolsUi.SuccessText;
@@ -73,13 +74,13 @@ internal static class ModHealthPage
                 + (string.IsNullOrWhiteSpace(modName) ? "" : " · " + modName),
                 Compact(issue.Message, 60),
                 issue.Severity == ModHealthSeverities.Info ? AuraToolsUi.Text : AuraToolsUi.WarningText);
-            AuraToolsUi.AddButton(row.transform, "查看详情", () => Inspect(issue, modName), 96, 40);
+            AuraToolsUi.AddButton(row.transform, TextCatalog.Text("查看详情"), () => Inspect(issue, modName), 96, 40);
             if (first) { Inspect(issue, modName); first = false; }
         }
         if (report.Issues.Count == 0)
         {
-            ToolboxDetailUi.Empty(content, "检查完成", "未发现需要处理的问题。");
-            if (details != null) ToolboxDetailUi.Empty(details, "当前状态正常", "游戏 MOD 加载检查通过。可随时重新扫描或导出报告。");
+            ToolboxDetailUi.Empty(content, TextCatalog.Text("检查完成"), TextCatalog.Text("未发现需要处理的问题。"));
+            if (details != null) ToolboxDetailUi.Empty(details, TextCatalog.Text("当前状态正常"), TextCatalog.Text("游戏 MOD 加载检查通过。可随时重新扫描或导出报告。"));
         }
     }
 
@@ -87,11 +88,11 @@ internal static class ModHealthPage
     {
         if (details == null) return;
         AuraToolsUi.ClearChildren(details);
-        var section = ToolboxDetailUi.Section(details, string.IsNullOrWhiteSpace(modName) ? "检查详情" : modName);
+        var section = ToolboxDetailUi.Section(details, string.IsNullOrWhiteSpace(modName) ? TextCatalog.Text("检查详情") : modName);
         ToolboxDetailUi.Paragraph(section, SeverityLabel(issue.Severity),
             issue.Severity == ModHealthSeverities.Info ? AuraToolsUi.MutedText : AuraToolsUi.WarningText);
         ToolboxDetailUi.Paragraph(section, issue.Message, AuraToolsUi.Text);
-        if (!string.IsNullOrWhiteSpace(issue.RelativePath)) ToolboxDetailUi.Paragraph(section, "相关文件：" + issue.RelativePath);
+        if (!string.IsNullOrWhiteSpace(issue.RelativePath)) ToolboxDetailUi.Paragraph(section, TextCatalog.Text("相关文件：{0}", issue.RelativePath));
     }
 
     private static void Export()
@@ -99,11 +100,11 @@ internal static class ModHealthPage
         try
         {
             _ = ModHealthRuntime.ExportReport();
-            if (summary != null) summary.text = "报告已导出";
+            if (summary != null) summary.text = TextCatalog.Text("报告已导出");
         }
         catch (Exception ex)
         {
-            if (summary != null) summary.text = "导出失败：" + ex.Message;
+            if (summary != null) summary.text = TextCatalog.Text("导出失败：{0}", ex.Message);
         }
     }
 
@@ -116,9 +117,9 @@ internal static class ModHealthPage
 
     private static string SeverityLabel(string severity)
     {
-        return severity == ModHealthSeverities.Critical ? "严重"
-            : severity == ModHealthSeverities.Error ? "错误"
-            : severity == ModHealthSeverities.Warning ? "警告" : "信息";
+        return severity == ModHealthSeverities.Critical ? TextCatalog.Text("严重")
+            : severity == ModHealthSeverities.Error ? TextCatalog.Text("错误")
+            : severity == ModHealthSeverities.Warning ? TextCatalog.Text("警告") : TextCatalog.Text("信息");
     }
 
     private static GameObject Row(Transform parent, string name, float height)

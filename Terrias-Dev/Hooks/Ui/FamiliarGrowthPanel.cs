@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -114,7 +115,7 @@ public static class FamiliarGrowthPanel
         headerLayout.childControlWidth = true;
         headerLayout.childControlHeight = true;
         headerLayout.childForceExpandHeight = false;
-        AddTextBlock(header.transform, "\u4f7f\u9b54\u6863\u6848", 27, TextAnchor.MiddleCenter, Gold, 34f);
+        AddTextBlock(header.transform, TextCatalog.Text("使魔档案"), 27, TextAnchor.MiddleCenter, Gold, 34f);
 
         var body = CreateLayoutObject("Body", window.transform);
         var bodyElement = body.AddComponent<LayoutElement>();
@@ -149,7 +150,7 @@ public static class FamiliarGrowthPanel
         TerriasLocalizationScope.Find(hintText.transform)?.Bind(hintText, () => hintResolver?.Invoke() ?? "");
         TerriasUiComponents.CreateTextButton(
             footer.transform,
-            "使魔祝福图鉴",
+            TextCatalog.Text("使魔祝福图鉴"),
             new Vector2(150f, ButtonHeight),
             TerriasUiSprites.Button("[FamiliarGrowth]"),
             HeaderTint,
@@ -158,7 +159,7 @@ public static class FamiliarGrowthPanel
             FamiliarBlessingCodexPanel.Open);
         TerriasUiComponents.CreateTextButton(
             footer.transform,
-            "\u5173\u95ed",
+            TextCatalog.Text("关闭"),
             new Vector2(InlineButtonWidth, ButtonHeight),
             TerriasUiSprites.Button("[FamiliarGrowth]"),
             HeaderTint,
@@ -187,7 +188,7 @@ public static class FamiliarGrowthPanel
         var species = FamiliarGrowthService.Species();
         if (roster.Instances.Count == 0)
         {
-            AddTextBlock(listContent, "\u5c1a\u672a\u767b\u8bb0\u4f7f\u9b54\u3002", 15, TextAnchor.MiddleCenter, Gold, 46f);
+            AddTextBlock(listContent, TextCatalog.Text("尚未登记使魔。"), 15, TextAnchor.MiddleCenter, Gold, 46f);
             return;
         }
 
@@ -215,7 +216,7 @@ public static class FamiliarGrowthPanel
                        ?? roster.Instances.FirstOrDefault();
         if (instance == null)
         {
-            AddTextBlock(detailContent, "\u6ca1\u6709\u53ef\u7528\u4e2a\u4f53\u3002", 16, TextAnchor.MiddleCenter, Gold, 48f);
+            AddTextBlock(detailContent, TextCatalog.Text("没有可用个体。"), 16, TextAnchor.MiddleCenter, Gold, 48f);
             RefreshActions(null);
             return;
         }
@@ -289,17 +290,17 @@ public static class FamiliarGrowthPanel
 
         CreateRenameButton(title.transform, instance);
 
-        AddInfo(detailContent, "\u7f16\u53f7", instance.InstanceId);
-        AddInfo(detailContent, "\u79cd\u7c7b", SpeciesDisplayName(instance, species));
-        AddInfo(detailContent, "\u7b49\u7ea7", "Lv." + instance.Level + " / " + FamiliarRosterService.MaxLevel);
-        AddInfo(detailContent, "\u7ecf\u9a8c", ExperienceText(instance));
-        AddInfo(detailContent, "\u8d44\u8d28",
+        AddInfo(detailContent, TextCatalog.Text("编号"), instance.InstanceId);
+        AddInfo(detailContent, TextCatalog.Text("种类"), SpeciesDisplayName(instance, species));
+        AddInfo(detailContent, TextCatalog.Text("等级"), "Lv." + instance.Level + " / " + FamiliarRosterService.MaxLevel);
+        AddInfo(detailContent, TextCatalog.Text("经验"), ExperienceText(instance));
+        AddInfo(detailContent, TextCatalog.Text("资质"),
             TerriasTextCatalog.ResolveLegacy(FamiliarBlessingRoller.AptitudeLabel(instance.Aptitude))
             + " (" + instance.Aptitude + ")");
-        AddInfo(detailContent, "重生次数", instance.RebirthCount.ToString());
+        AddInfo(detailContent, TextCatalog.Text("重生次数"), instance.RebirthCount.ToString());
         if (species != null && !string.IsNullOrWhiteSpace(species.NativeBlessingId))
         {
-            AddInfo(detailContent, "\u539f\u751f\u795d\u798f", BlessingDisplayName(species.NativeBlessingId));
+            AddInfo(detailContent, TextCatalog.Text("原生祝福"), BlessingDisplayName(species.NativeBlessingId));
         }
 
         CreatePendingBlessingList(detailContent, instance);
@@ -316,11 +317,11 @@ public static class FamiliarGrowthPanel
         ClearChildren(actionContent);
         if (instance == null)
         {
-            AddTextBlock(actionContent, "\u8bf7\u9009\u62e9\u4f7f\u9b54\u3002", 14, TextAnchor.MiddleLeft, Pale, 38f, 1f);
+            AddTextBlock(actionContent, TextCatalog.Text("请选择使魔。"), 14, TextAnchor.MiddleLeft, Pale, 38f, 1f);
             return;
         }
 
-        AddTextBlock(actionContent, "进度", 14, TextAnchor.MiddleLeft, Gold, ButtonHeight, 0f, 64f);
+        AddTextBlock(actionContent, TextCatalog.Text("进度"), 14, TextAnchor.MiddleLeft, Gold, ButtonHeight, 0f, 64f);
         var next = instance.PendingBlessingChoices.FirstOrDefault();
         var progress = next != null
             ? TerriasTextCatalog.Format("ui.familiar.pending_progress",
@@ -338,7 +339,7 @@ public static class FamiliarGrowthPanel
         }
 
         var confirming = string.Equals(confirmingRebirthId, instance.InstanceId, StringComparison.Ordinal);
-        CreateButton(actionContent, confirming ? "确认重生" : "重生", new Vector2(104f, ButtonHeight), () =>
+        CreateButton(actionContent, confirming ? TextCatalog.Text("确认重生") : TextCatalog.Text("重生"), new Vector2(104f, ButtonHeight), () =>
         {
             if (!string.Equals(confirmingRebirthId, instance.InstanceId, StringComparison.Ordinal))
             {
@@ -373,7 +374,7 @@ public static class FamiliarGrowthPanel
             return;
         }
 
-        AddTextBlock(parent, "\u5f85\u9009\u62e9\u795d\u798f", 17, TextAnchor.MiddleLeft, Gold, 34f);
+        AddTextBlock(parent, TextCatalog.Text("待选择祝福"), 17, TextAnchor.MiddleLeft, Gold, 34f);
         foreach (var choice in choices.OrderBy(choice => choice.Level).ThenBy(choice => choice.ChoiceId, StringComparer.Ordinal))
         {
             var choiceTitle = CreateLayoutObject("BlessingChoice-" + choice.ChoiceId, parent);
@@ -408,12 +409,12 @@ public static class FamiliarGrowthPanel
                 layout.childForceExpandWidth = false;
                 AddTextBlock(row.transform, TerriasTextCatalog.Format("ui.familiar.tier", "tier", blessing.Tier.ToString()), 14, TextAnchor.MiddleCenter, Green, 60f, 0f, 44f);
                 AddTextBlock(row.transform, BlessingDetailText(blessing), 13, TextAnchor.MiddleLeft, Pale, 60f, 1f);
-                CreateButton(row.transform, "\u9009\u62e9", new Vector2(82f, ButtonHeight), () =>
+                CreateButton(row.transform, TextCatalog.Text("选择"), new Vector2(82f, ButtonHeight), () =>
                 {
                     if (FamiliarGrowthApi.ChooseBlessing(instance.InstanceId, localChoiceId, localBlessingId))
                     {
                         UpdateLocalizedHint("ui.familiar.blessing_received",
-                            "name", blessing.Name);
+                            "name", TerriasTextCatalog.ResolveLegacy(blessing.Name));
                     }
                     else
                     {
@@ -428,11 +429,11 @@ public static class FamiliarGrowthPanel
 
     private static void CreateBlessingList(Transform parent, FamiliarInstance instance)
     {
-        AddTextBlock(parent, "\u5df2\u83b7\u5f97\u795d\u798f", 17, TextAnchor.MiddleLeft, Gold, 34f);
+        AddTextBlock(parent, TextCatalog.Text("已获得祝福"), 17, TextAnchor.MiddleLeft, Gold, 34f);
         var blessings = FamiliarGrowthService.BlessingsFor(instance);
         if (blessings.Count == 0)
         {
-            AddTextBlock(parent, "\u6682\u65e0\u3002\u63d0\u5347\u7b49\u7ea7\u540e\u4f1a\u751f\u6210\u5019\u9009\u795d\u798f\u3002", 14, TextAnchor.MiddleLeft, Pale, 42f);
+            AddTextBlock(parent, TextCatalog.Text("暂无。提升等级后会生成候选祝福。"), 14, TextAnchor.MiddleLeft, Pale, 42f);
             return;
         }
 
@@ -513,7 +514,7 @@ public static class FamiliarGrowthPanel
 
         if (image.sprite == null)
         {
-            AddTextFill(go.transform, "\u6539", 14, TextAnchor.MiddleCenter, Gold);
+            AddTextFill(go.transform, TextCatalog.Text("改"), 14, TextAnchor.MiddleCenter, Gold);
         }
     }
 
@@ -604,7 +605,7 @@ public static class FamiliarGrowthPanel
 
         try
         {
-            return TerriasTextCatalog.ResolveLegacy(raw.Description());
+            return TerriasTextCatalog.ResolveLegacy(raw).Description();
         }
         catch (Exception ex)
         {

@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 
 namespace AuraToolsExp.Dll.Features.MatchRecords.Playback;
@@ -59,14 +60,14 @@ internal sealed class MatchReplayLifecycleState
         if (Phase != MatchReplayLifecyclePhase.Idle)
         {
             message = Phase == MatchReplayLifecyclePhase.Exiting
-                ? "上一场回放仍在退出并恢复对局记录页面，请稍候再试。"
-                : "已有对局正在准备或回放。";
+                ? TextCatalog.Text("上一场回放仍在退出并恢复对局记录页面，请稍候再试。")
+                : TextCatalog.Text("已有对局正在准备或回放。");
             return false;
         }
 
         if (string.IsNullOrWhiteSpace(recordId))
         {
-            message = "回放记录标识为空。";
+            message = TextCatalog.Text("回放记录标识为空。");
             return false;
         }
 
@@ -131,19 +132,19 @@ internal sealed class MatchReplayLifecycleState
         var normalized = (detail ?? "").Trim();
         return kind switch
         {
-            MatchReplayExitKind.Completed => "回放已结束。",
-            MatchReplayExitKind.Cancelled => "已退出回放。",
-            MatchReplayExitKind.ExportCompleted => "回放视频导出已完成。",
-            MatchReplayExitKind.ModuleDisabled => "回放已停止：战斗回放模块已关闭。",
+            MatchReplayExitKind.Completed => TextCatalog.Text("回放已结束。"),
+            MatchReplayExitKind.Cancelled => TextCatalog.Text("已退出回放。"),
+            MatchReplayExitKind.ExportCompleted => TextCatalog.Text("回放视频导出已完成。"),
+            MatchReplayExitKind.ModuleDisabled => TextCatalog.Text("回放已停止：战斗回放模块已关闭。"),
             MatchReplayExitKind.StartFailed => normalized.Length == 0
-                ? "无法开始回放。"
+                ? TextCatalog.Text("无法开始回放。")
                 : normalized,
             MatchReplayExitKind.ExportFailed => normalized.Length == 0
-                ? "回放视频导出失败。"
-                : "回放视频导出失败：" + normalized,
+                ? TextCatalog.Text("回放视频导出失败。")
+                : TextCatalog.Text("回放视频导出失败：{0}", normalized),
             _ => normalized.Length == 0
-                ? "回放因运行错误而中止。"
-                : "回放因运行错误而中止：" + normalized
+                ? TextCatalog.Text("回放因运行错误而中止。")
+                : TextCatalog.Text("回放因运行错误而中止：{0}", normalized)
         };
     }
 }

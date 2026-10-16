@@ -33,7 +33,13 @@ internal static class ProbeEnvironment
         originalProfile = Path.Combine(Application.persistentDataPath, "SaveData");
         originalDigest = Digest(originalProfile);
         var profile = Path.Combine(output, "profile");
-        Copy(originalProfile, profile);
+        var restart = Environment.GetCommandLineArgs().Any(value => value == "-aura-probe-launch=1");
+        if (restart)
+        {
+            if (!Directory.Exists(profile) || !File.Exists(Path.Combine(output, "report-launch-0.json")))
+                throw new InvalidOperationException("Restart acceptance requires its owned first-launch evidence and profile.");
+        }
+        else Copy(originalProfile, profile);
         var flags = BindingFlags.NonPublic | BindingFlags.Static;
         typeof(Globals).GetField("resolvedSavePath", flags)!.SetValue(null, profile);
         typeof(Globals).GetField("saveDataMigrationChecked", flags)!.SetValue(null, true);

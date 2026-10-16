@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -28,8 +29,8 @@ public static class EndlessSeaIntroBoardRuntime
     private const float TooltipWidth = 360f;
     private const float TooltipHeight = 224f;
     private const string DefaultCoverPackId = "cardpack_1";
-    private const string DefaultStarterDeckHint = "请选择一个主题。开局卡组 = 固定 11 张官方基础卡 + 当前主题 4 张。";
-    private const string DefaultOnlyStarterDeckHint = "未检测到可用扩展主题；请确认已开启对应官方卡包。当前可选择默认主题。";
+    private static string DefaultStarterDeckHint => TextCatalog.Text("请选择一个主题。开局卡组 = 固定 11 张官方基础卡 + 当前主题 4 张。");
+    private static string DefaultOnlyStarterDeckHint => TextCatalog.Text("未检测到可用扩展主题；请确认已开启对应官方卡包。当前可选择默认主题。");
 
     private static readonly Color Gold = new(0.92f, 0.74f, 0.34f);
     private static readonly Color PaleGold = new(1f, 0.91f, 0.62f);
@@ -159,11 +160,11 @@ public static class EndlessSeaIntroBoardRuntime
         element.preferredHeight = 68f;
         element.minHeight = 68f;
 
-        var title = AddTextFill(header.transform, TerriasIds.EndlessSeaTitle, 32, TextAnchor.UpperCenter, Gold);
+        var title = AddTextFill(header.transform, TerriasTextCatalog.ResolveLegacy(TerriasIds.EndlessSeaTitle), 32, TextAnchor.UpperCenter, Gold);
         title.fontStyle = FontStyle.Bold;
         AddTextShadow(title, new Color(0f, 0f, 0f, 0.72f), new Vector2(1.5f, -1.5f));
 
-        var subtitle = AddTextFill(header.transform, "玩法说明 · 主题卡包", 17, TextAnchor.LowerCenter, PaleGold);
+        var subtitle = AddTextFill(header.transform, TextCatalog.Text("玩法说明 · 主题卡包"), 17, TextAnchor.LowerCenter, PaleGold);
         subtitle.fontStyle = FontStyle.Bold;
         var subtitleRect = subtitle.GetComponent<RectTransform>();
         subtitleRect.offsetMin = new Vector2(0f, 3f);
@@ -213,7 +214,7 @@ public static class EndlessSeaIntroBoardRuntime
         layout.childForceExpandWidth = true;
         layout.childForceExpandHeight = false;
 
-        var label = AddTextBlock(pane.transform, "玩法说明", 19, TextAnchor.MiddleLeft, PaleGold, 28f);
+        var label = AddTextBlock(pane.transform, TextCatalog.Text("玩法说明"), 19, TextAnchor.MiddleLeft, PaleGold, 28f);
         label.fontStyle = FontStyle.Bold;
         AddTextShadow(label, new Color(0f, 0f, 0f, 0.55f), new Vector2(1f, -1f));
 
@@ -254,14 +255,17 @@ public static class EndlessSeaIntroBoardRuntime
         contentLayout.childForceExpandHeight = false;
         content.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
-        CreateRuleSection(content, "一、开局卡组", "1. 开局时需要选择一个主题卡包。\n2. 开局卡组由两部分组成：\n   固定 11 张基础卡 + 当前主题 4 张主题卡。\n3. 【学院必修】为默认主题，始终可选。\n4. 其它主题会根据当前已启用的卡包动态显示。\n5. 鼠标悬停主题卡包时，可以查看该主题包含的 4 张主题卡牌。");
-        CreateRuleSection(content, "二、地图节点", "1. 无尽之渊以“层”为单位推进，每层包含 6 个地图节点。\n2. 每层第一个节点固定为当前层怪物，最后一个节点固定为【首领】或【无尽首领】。\n3. 中间 4 个节点初始为空，需要从手牌中的节点牌拖入配置。\n4. 每轮可选节点牌的配比为：\n   1 张【休息处】 + 1 张【建筑牌】 + 若干【普通怪/精英】节点牌。\n5. 战斗节点会根据当前层数、当前模式和节点类型进行抽取。");
-        CreateRuleSection(content, "三、战斗奖励与卡牌规则", "1. 无尽之渊使用本玩法专属奖励规则。\n2. 战斗结束后会根据当前层数和节点类型提供不同奖励。\n3. 本模式内通过任意渠道获得的卡牌，都会默认附着【焚毁】。\n4. 从第 2 层开始，每层可展开一次专属里程碑奖励选择。");
-        CreateRuleSection(content, "四、潜行模式", "1. 第 1 至第 6 层为【潜行模式】。\n2. 随着层数提升，敌人强度和战斗奖励都会逐步提高。\n3. 潜行模式下，每层会在地图节点场景触发一次【深渊震荡】。");
-        CreateRuleSection(content, "五、无尽模式", "1. 第 7 层起进入【无尽模式】。\n2. 无尽模式没有固定终点。\n3. 无尽模式下，每场战斗会触发一次【深渊震荡】。\n4. 【注视等级】越高，深渊震荡中必须选择的策略数量越多，最高为 3。");
-        CreateRuleSection(content, "六、深渊震荡", "1. 深渊震荡会提供 3 个互斥策略：\n   【遗物坠落】：随机销毁 1 件已装备遗物。\n   【湮灭浸染】：给当前卡组内随机 3 张卡添加【湮灭】。\n   【注视加深】：【注视等级】+1。\n2. 必须选满当前要求数量并结算后，才能继续推进。");
-        CreateRuleSection(content, "七、本源上限", "1. 无尽之渊中，魔力、精神、幸运、感知的上限至少提高到 50。\n2. 50 层奖励属于通用本源里程碑；在其它游玩模式中，只要本源上限与实际层数足够，也能解锁。\n\n<color=#FFD36A>魔力达到 50：</color>\n1. 每场战斗开始时，获得 2 张附着【绝灭】火漆的【不稳定思绪】。\n\n<color=#FFD36A>精神达到 50：</color>\n1. 每场战斗开始时，魔能上限提高 3 点。\n\n<color=#FFD36A>幸运达到 50：</color>\n1. 每场战斗中，检定骰与数值骰获得额外50点加成，达到150点数时效果可再额外触发2次。\n\n<color=#FFD36A>感知达到 50：</color>\n1. 每场战斗结束后，生命值恢复至上限。");
-        CreateRuleSection(content, "八、玩法目标", "1. 在有限资源与持续损耗中完成更高层数的挑战。\n2. 合理选择主题卡组、节点路线、奖励类型和深渊震荡策略。\n3. 通过休息处、建筑节点和里程碑奖励调整状态，通过战斗奖励维持卡组强度。\n4. 在无尽模式中，尽可能延缓牌库湮灭、遗物损耗、注视等级和战斗压力的累积。");
+        CreateRuleSection(content, TextCatalog.Text("一、开局卡组"), TextCatalog.Text("1. 开局时需要选择一个主题卡包。\n2. 开局卡组由两部分组成：\n   固定 11 张基础卡 + 当前主题 4 张主题卡。\n3. 【学院必修】为默认主题，始终可选。\n4. 其它主题会根据当前已启用的卡包动态显示。\n5. 鼠标悬停主题卡包时，可以查看该主题包含的 4 张主题卡牌。"));
+        CreateRuleSection(content, TextCatalog.Text("二、地图节点"), TextCatalog.Text("1. 无尽之渊以“层”为单位推进，每层包含 6 个地图节点。\n2. 每层第一个节点固定为当前层怪物，最后一个节点固定为【首领】或【无尽首领】。\n3. 中间 4 个节点初始为空，需要从手牌中的节点牌拖入配置。\n4. 每轮可选节点牌的配比为：\n   1 张【休息处】 + 1 张【建筑牌】 + 若干【普通怪/精英】节点牌。\n5. 战斗节点会根据当前层数、当前模式和节点类型进行抽取。"));
+        CreateRuleSection(content, TextCatalog.Text("三、战斗奖励与卡牌规则"), TextCatalog.Text("1. 无尽之渊使用本玩法专属奖励规则。\n2. 战斗结束后会根据当前层数和节点类型提供不同奖励。\n3. 本模式内通过任意渠道获得的卡牌，都会默认附着【焚毁】。\n4. 从第 2 层开始，每层可展开一次专属里程碑奖励选择。"));
+        CreateRuleSection(content, TextCatalog.Text("四、潜行模式"), TextCatalog.Text("1. 第 1 至第 6 层为【潜行模式】。\n2. 随着层数提升，敌人强度和战斗奖励都会逐步提高。\n3. 潜行模式下，每层会在地图节点场景触发一次【深渊震荡】。"));
+        CreateRuleSection(content, TextCatalog.Text("五、无尽模式"), TextCatalog.Text("1. 第 7 层起进入【无尽模式】。\n2. 无尽模式没有固定终点。\n3. 无尽模式下，每场战斗会触发一次【深渊震荡】。\n4. 【注视等级】越高，深渊震荡中必须选择的策略数量越多，最高为 3。"));
+        CreateRuleSection(content, TextCatalog.Text("六、深渊震荡"),
+            TextCatalog.Text("深渊震荡会展示若干策略。选满界面要求的数量并结算后才能继续。可用策略如下：")
+            + "\n\n" + string.Join("\n\n", EndlessAbyssChoiceCatalog.ShockOptions()
+                .Select(option => option.Name + ": " + option.Description)));
+        CreateRuleSection(content, TextCatalog.Text("七、本源上限"), TextCatalog.Text("1. 无尽之渊中，魔力、精神、幸运、感知的上限至少提高到 50。\n2. 50 层奖励属于通用本源里程碑；在其它游玩模式中，只要本源上限与实际层数足够，也能解锁。\n\n<color=#FFD36A>魔力达到 50：</color>\n1. 每场战斗开始时，获得 2 张附着【绝灭】火漆的【不稳定思绪】。\n\n<color=#FFD36A>精神达到 50：</color>\n1. 每场战斗开始时，魔能上限提高 3 点。\n\n<color=#FFD36A>幸运达到 50：</color>\n1. 每场战斗中，检定骰与数值骰获得额外50点加成，达到150点数时效果可再额外触发2次。\n\n<color=#FFD36A>感知达到 50：</color>\n1. 每场战斗结束后，生命值恢复至上限。"));
+        CreateRuleSection(content, TextCatalog.Text("八、玩法目标"), TextCatalog.Text("1. 在有限资源与持续损耗中完成更高层数的挑战。\n2. 合理选择主题卡组、节点路线、奖励类型和深渊震荡策略。\n3. 通过休息处、建筑节点和里程碑奖励调整状态，通过战斗奖励维持卡组强度。\n4. 在无尽模式中，尽可能延缓牌库湮灭、遗物损耗、注视等级和战斗压力的累积。"));
 
         var scroll = scrollRoot.AddComponent<ScrollRect>();
         scroll.viewport = viewport;
@@ -317,9 +321,9 @@ public static class EndlessSeaIntroBoardRuntime
         titleLayout.childForceExpandWidth = false;
         titleLayout.childForceExpandHeight = true;
 
-        var label = AddTextBlock(titleRow.transform, "选择开局主题", 19, TextAnchor.MiddleLeft, PaleGold, 30f, 1f);
+        var label = AddTextBlock(titleRow.transform, TextCatalog.Text("选择开局主题"), 19, TextAnchor.MiddleLeft, PaleGold, 30f, 1f);
         label.fontStyle = FontStyle.Bold;
-        AddTextBlock(titleRow.transform, "悬停查看 4 张主题卡", 13, TextAnchor.MiddleRight, MutedText, 30f, 0f, 170f);
+        AddTextBlock(titleRow.transform, TextCatalog.Text("悬停查看 4 张主题卡"), 13, TextAnchor.MiddleRight, MutedText, 30f, 0f, 170f);
 
         var profiles = EndlessSeaStarterDeckCatalog.AvailableProfiles();
         starterDeckHint = profiles.Any(profile => !string.IsNullOrWhiteSpace(profile.RequiredPackId))
@@ -544,7 +548,7 @@ public static class EndlessSeaIntroBoardRuntime
         layout.childForceExpandWidth = true;
         layout.childForceExpandHeight = false;
 
-        var title = AddTextBlock(activeTooltip.transform, profile.Title + " · 主题卡", 16, TextAnchor.MiddleLeft, PaleGold, 24f);
+        var title = AddTextBlock(activeTooltip.transform, TextCatalog.Text("{0} · 主题卡", profile.Title), 16, TextAnchor.MiddleLeft, PaleGold, 24f);
         title.fontStyle = FontStyle.Bold;
 
         var gridRoot = CreateLayoutObject("Cards", activeTooltip.transform);
@@ -669,11 +673,11 @@ public static class EndlessSeaIntroBoardRuntime
             }
 
             HideTooltip();
-            UpdateHint("正在应用：" + profile.Title + "...");
+            UpdateHint(TextCatalog.Text("正在应用：{0}...", profile.Title));
             SetDeckButtonsInteractable(false);
             if (profile.CardIds.Count != EndlessSeaStarterDeckCatalog.DeckSize)
             {
-                UpdateHint("开局卡组配置数量异常，请检查硬编码卡组。");
+                UpdateHint(TextCatalog.Text("开局卡组配置数量异常，请检查硬编码卡组。"));
                 SetDeckButtonsInteractable(true);
                 return;
             }
@@ -684,7 +688,7 @@ public static class EndlessSeaIntroBoardRuntime
                 .ToList();
             if (invalidCards.Count > 0)
             {
-                UpdateHint("开局卡组存在无效卡牌：" + string.Join(" / ", invalidCards));
+                UpdateHint(TextCatalog.Text("开局卡组存在无效卡牌：{0}", string.Join(" / ", invalidCards)));
                 TerriasLog.Warn("[EndlessSeaIntro] rejected invalid starter deck "
                     + profile.Id
                     + ": "
@@ -701,7 +705,7 @@ public static class EndlessSeaIntroBoardRuntime
                         EndlessSeaStarterDeckCatalog.IsInvalidCardId,
                         sync: true)))
             {
-                UpdateHint("卡组写入失败，请重新选择。");
+                UpdateHint(TextCatalog.Text("卡组写入失败，请重新选择。"));
                 SetDeckButtonsInteractable(true);
                 return;
             }
@@ -717,7 +721,7 @@ public static class EndlessSeaIntroBoardRuntime
             TerriasFrameDispatcher.RunOnceNextFrame(
                 "EndlessAbyss.MapPanels.AfterStarterDeck",
                 () => EndlessSeaModeRuntime.TryOpenAbyssMapPanels("EndlessSeaIntroBoard.ApplyStarterDeck"));
-            UIManager.Instance?.ShowTip(TerriasIds.EndlessAbyssTitle + "\u5f00\u5c40\u5361\u7ec4\uff1a" + profile.Title);
+            UIManager.Instance?.ShowTip(TextCatalog.Text("{0}开局卡组：{1}", TerriasTextCatalog.ResolveLegacy(TerriasIds.EndlessAbyssTitle), profile.Title));
             TerriasLog.Info("[EndlessSeaIntro] applied starter deck "
                 + profile.Id
                 + "; cards="
@@ -726,7 +730,7 @@ public static class EndlessSeaIntroBoardRuntime
         catch (Exception ex)
         {
             TerriasLog.Error("Endless Sea starter deck apply failed", ex);
-            UpdateHint("卡组写入异常，请查看日志。");
+            UpdateHint(TextCatalog.Text("卡组写入异常，请查看日志。"));
             SetDeckButtonsInteractable(true);
         }
     }

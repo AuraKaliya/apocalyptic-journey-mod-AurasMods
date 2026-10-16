@@ -1,4 +1,6 @@
 using System;
+using System.Reflection;
+using HarmonyLib;
 using Terrias.Dll.Infrastructure;
 using Witch;
 using Witch.Core;
@@ -11,14 +13,12 @@ public static class SolarMemorySettlementCoordinator
 {
     private const int LegacySolarFinaleMapLevel = 30;
     private const string HookOwner = "SolarMemorySettlement";
+    private const string LegacyPatchOwner = "Terrias.SolarMemory.LegacyMapItemSettlement";
+    private static bool legacyGuardInstalled;
 
     public static void Initialize(ModConfig modConfig)
     {
-        TerriasHookRegistry.Before(
-            modConfig,
-            "NormalMapManager.MapItemInit",
-            SettleLegacyTerminalLevelBeforeMapItems,
-            HookOwner);
+        InstallLegacyMapItemGuard();
         TerriasHookRegistry.Before(
             modConfig,
             "NormalMapManager.ReadyToChangeMap",
@@ -71,32 +71,47 @@ public static class SolarMemorySettlementCoordinator
         }
     }
 
-    private static void SettleLegacyTerminalLevelBeforeMapItems(ModHookContext context)
+    private static void InstallLegacyMapItemGuard()
+    {
+        if (legacyGuardInstalled) return;
+        var original = typeof(NormalMapManager).GetMethod(nameof(NormalMapManager.MapItemInit), new[] { typeof(Witch.UI.Window.MapSelectUI) })
+            ?? throw new MissingMethodException("NormalMapManager.MapItemInit(MapSelectUI)");
+        var prefix = typeof(SolarMemorySettlementCoordinator).GetMethod(nameof(AllowMapItemInitialization), BindingFlags.NonPublic | BindingFlags.Static)
+            ?? throw new MissingMethodException(nameof(AllowMapItemInitialization));
+        new Harmony(LegacyPatchOwner).Patch(original, prefix: new HarmonyMethod(prefix));
+        legacyGuardInstalled = true;
+    }
+
+    private static bool AllowMapItemInitialization(NormalMapManager __instance)
     {
         try
         {
             if (!SolarMemoryModeRuntime.IsSolarMemoryRun()
-                || context.Target is not NormalMapManager manager
-                || manager.Level < LegacySolarFinaleMapLevel)
+                || __instance == null
+                || __instance.Level < LegacySolarFinaleMapLevel)
             {
-                return;
+                return true;
             }
 
             if (SolarMemoryBossTransitionCoordinator.IsSettlementPending)
             {
                 TerriasLog.Info("[SolarMemoryStory] deferred legacy terminal settlement while story dialogue is pending.");
-                return;
+                return false;
             }
 
             RouteToNativeSettlement(
-                manager,
+                __instance,
                 "NormalMapManager.MapItemInit",
-                TerriasIds.SolarMemoryMaxLayer * 6);
+                32);
             ShowSolarMemorySettlement();
+            // Native before-hooks cannot cancel the original method. It must
+            // not resume and index a three-layer save as a native six-layer map.
+            return false;
         }
         catch (Exception ex)
         {
             TerriasLog.Error("Solar memory legacy terminal-level settlement failed", ex);
+            return false;
         }
     }
 

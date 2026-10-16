@@ -743,6 +743,20 @@ Assert(executableLoadout.Length == 3
        && boundedEmptyFallback.Length == SpiritTrainingService.EmergencyFallbackIntentIds.Count
        && boundedEmptyFallback.All(id => SpiritTrainingService.EmergencyFallbackIntentIds.Contains(id, StringComparer.Ordinal)),
     "spirit battle selection uses the frozen loadout and only the bounded compatibility pair when that loadout is invalid");
+var attackOnlyId = commonIntentIds.First(id => CompanionIntentRegistry.IntentType(SpiritIntentRegistry.Find(id))
+    is CompanionIntentType.Attack or CompanionIntentType.Interference);
+var defenseOnlyId = commonIntentIds.First(id => CompanionIntentRegistry.IntentType(SpiritIntentRegistry.Find(id))
+    is CompanionIntentType.Defense or CompanionIntentType.Recovery or CompanionIntentType.Support);
+var oneTendencyState = new CompanionBattleState(
+    "one-tendency", "base-game.10009", "owner", 0, new CompanionStats(10, 3, 3, 2, 100), "player", entityKind: "SpiritAttachment");
+oneTendencyState.ConfigureLoadout(new[] { attackOnlyId }, "", 1, "attack-only");
+Assert(CompanionIntentResolver.IntentsFor(oneTendencyState, CompanionIntentTendency.Attack).Single().Id == attackOnlyId
+       && CompanionIntentResolver.IntentsFor(oneTendencyState, CompanionIntentTendency.Defense).Count == 0,
+    "an attack-only loadout must not invent an unequipped defensive fallback");
+oneTendencyState.ConfigureLoadout(new[] { defenseOnlyId }, "", 2, "defense-only");
+Assert(CompanionIntentResolver.IntentsFor(oneTendencyState, CompanionIntentTendency.Defense).Single().Id == defenseOnlyId
+       && CompanionIntentResolver.IntentsFor(oneTendencyState, CompanionIntentTendency.Attack).Count == 0,
+    "a defense-only loadout must not invent an unequipped attacking fallback");
 var compactLoadout = new SpiritInstance
 {
     SpiritUid = "compact-loadout",

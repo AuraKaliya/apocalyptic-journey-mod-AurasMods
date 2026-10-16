@@ -146,7 +146,7 @@ public static class EndlessAbyssEvacuationButtonRuntime
             }
         }
 
-        AuraUiNativeHoverHint.Attach(buttonObject, HoverHint);
+        AuraUiNativeHoverHint.Attach(buttonObject, Terrias.Dll.Infrastructure.TerriasTextCatalog.ResolveLegacy(HoverHint));
 
         if (buttonObject.GetComponent<EndlessAbyssEvacuationButtonRelay>() == null)
         {
@@ -156,7 +156,7 @@ public static class EndlessAbyssEvacuationButtonRuntime
 
     private static void Configure(GameObject buttonObject, bool logDiagnostics)
     {
-        const string label = "\u64a4\u79bb";
+        var label = Terrias.Dll.Infrastructure.TerriasTextCatalog.Text("撤离");
         var manager = buttonObject.GetComponent<ButtonManager>();
         if (manager != null)
         {

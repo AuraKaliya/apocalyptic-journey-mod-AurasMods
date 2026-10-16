@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using Terrias.Dll.Contracts;
 using System;
 using System.Collections.Generic;
@@ -218,7 +219,7 @@ public static class ConstellationService
             var applied = ApplyToStatus(status, roleId, next, before, "FateStar.SinglePlayer");
             RegisterProvisionalState(status, roleId, next, "FateStar.SinglePlayer");
             LogLightUp(roleId, next, applied, "single-player");
-            PlayerApi.ShowCaption("命之座 · 第" + next + "层");
+            PlayerApi.ShowCaption(TextCatalog.Text("命之座 · 第{0}层", next));
             return next;
         }
 
@@ -253,7 +254,7 @@ public static class ConstellationService
         {
             if (string.Equals(rejection, "constellation already complete", StringComparison.Ordinal))
             {
-                PlayerApi.ShowCaption("命之座已全部点亮。");
+                PlayerApi.ShowCaption(TextCatalog.Text("命之座已全部点亮。"));
             }
             else
             {
@@ -756,7 +757,7 @@ public static class ConstellationService
             return;
         }
 
-        PlayerApi.ShowCaption("命之座 · 第" + snapshot.Level + "层");
+        PlayerApi.ShowCaption(TextCatalog.Text("命之座 · 第{0}层", snapshot.Level));
         LogLightUp(snapshot.RoleId, snapshot.Level, Level(FightPlayer.Instance?.Status), source);
     }
 

@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -32,7 +33,7 @@ internal sealed class BundledFoundationImportStatus
 {
     public BundledFoundationImportStage Stage { get; set; }
 
-    public string Message { get; set; } = "Model 底模尚未批量扫描";
+    public string Message { get; set; } = TextCatalog.Text("Model 底模尚未批量扫描");
 
     public int Scanned { get; set; }
 
@@ -165,7 +166,7 @@ internal static class AuraToolsBundledFoundationModelRuntime
     {
         if (string.IsNullOrWhiteSpace(modRoot) || !Directory.Exists(modRoot))
         {
-            message = "AuraToolsExp 模组目录不可用";
+            message = TextCatalog.Text("AuraToolsExp 模组目录不可用");
             SetStatus(BundledFoundationImportStage.Failed, message);
             return false;
         }
@@ -176,11 +177,11 @@ internal static class AuraToolsBundledFoundationModelRuntime
             {
                 if (string.Equals(source, "shared-resource-discovery", StringComparison.Ordinal))
                     pendingDiscoveryScan = true;
-                message = "Model 底模批量导入正在进行";
+                message = TextCatalog.Text("Model 底模批量导入正在进行");
                 return false;
             }
             status.Stage = BundledFoundationImportStage.Queued;
-            status.Message = "Model 底模批量扫描已排队";
+            status.Message = TextCatalog.Text("Model 底模批量扫描已排队");
             status.Trigger = source;
             status.SourceDirectory = Path.Combine(
                 modRoot,
@@ -211,7 +212,7 @@ internal static class AuraToolsBundledFoundationModelRuntime
                 {
                     SetStatus(
                         BundledFoundationImportStage.Failed,
-                        "Model 底模批量扫描失败：" + ex.Message);
+                        TextCatalog.Text("Model 底模批量扫描失败：{0}", ex.Message));
                     AuraToolsLog.Warn(
                         "[AutoBattle][BundledModels] scan failed: " + ex);
                 },
@@ -219,7 +220,7 @@ internal static class AuraToolsBundledFoundationModelRuntime
                 {
                     SetStatus(
                         BundledFoundationImportStage.Idle,
-                        "模型目录扫描已取消：" + reason);
+                        TextCatalog.Text("模型目录扫描已取消：{0}", reason));
                     lock (Gate)
                     {
                         pendingDiscoveryScan = false;
@@ -228,12 +229,12 @@ internal static class AuraToolsBundledFoundationModelRuntime
             });
         if (!queued)
         {
-            message = "Model 底模批量扫描任务未能提交";
+            message = TextCatalog.Text("Model 底模批量扫描任务未能提交");
             SetStatus(BundledFoundationImportStage.Failed, message);
             return false;
         }
 
-        message = "Model 底模批量扫描已提交";
+        message = TextCatalog.Text("Model 底模批量扫描已提交");
         return true;
     }
 
@@ -248,7 +249,7 @@ internal static class AuraToolsBundledFoundationModelRuntime
         string root,
         CancellationToken cancellation)
     {
-        SetStatus(BundledFoundationImportStage.Scanning, "正在批量扫描 Model 底模");
+        SetStatus(BundledFoundationImportStage.Scanning, TextCatalog.Text("正在批量扫描 Model 底模"));
         var result = new BundledFoundationScanResult();
         var directory = Path.Combine(
             root,
@@ -256,7 +257,7 @@ internal static class AuraToolsBundledFoundationModelRuntime
         if (!Directory.Exists(directory))
         {
             result.Failed++;
-            result.Diagnostics.Add("内置底模目录不存在：" + directory);
+            result.Diagnostics.Add(TextCatalog.Text("内置底模目录不存在：{0}", directory));
             return result;
         }
 
@@ -292,7 +293,7 @@ internal static class AuraToolsBundledFoundationModelRuntime
                     || info.Length
                     > AuraToolsBundledFoundationModelLayout.MaximumManifestBytes)
                 {
-                    throw new InvalidDataException("文件大小必须在 1 字节至 64MB 之间");
+                    throw new InvalidDataException(TextCatalog.Text("文件大小必须在 1 字节至 64MB 之间"));
                 }
                 if (!AuraToolsBundledFoundationModelLayout.TryReserveBytes(
                         ref aggregateBytes,
@@ -327,7 +328,7 @@ internal static class AuraToolsBundledFoundationModelRuntime
                         || package.ModelArtifact == null))
                 {
                     throw new InvalidDataException(
-                        "角色/使魔发布目录只接受当前 v5 FP32 双文件底模包");
+                        TextCatalog.Text("角色/使魔发布目录只接受当前 v5 FP32 双文件底模包"));
                 }
                 if (package.ModelArtifact != null)
                 {
@@ -405,13 +406,13 @@ internal static class AuraToolsBundledFoundationModelRuntime
                 if (string.IsNullOrWhiteSpace(version))
                 {
                     throw new InvalidDataException(
-                        "内置底模必须声明当前语义版本 ModelVersion");
+                        TextCatalog.Text("内置底模必须声明当前语义版本 ModelVersion"));
                 }
 
                 if (!ModelVersionPattern.IsMatch(version))
                 {
                     throw new InvalidDataException(
-                        "内置底模必须声明语义版本 ModelVersion，例如 1.0.0");
+                        TextCatalog.Text("内置底模必须声明语义版本 ModelVersion，例如 1.0.0"));
                 }
                 if (!seenPackageHashes.Add(sourceSha256))
                 {
@@ -484,7 +485,7 @@ internal static class AuraToolsBundledFoundationModelRuntime
         cancellation.ThrowIfCancellationRequested();
         SetStatus(
             BundledFoundationImportStage.Registering,
-            "正在将 AuraToolsExp 模型目录中的底模加入模型库");
+            TextCatalog.Text("正在将 AuraToolsExp 模型目录中的底模加入模型库"));
         var registration = AuraToolsAutoBattleModelRuntime
             .RegisterBundledFoundationPackages(
                 scan.Candidates,
@@ -502,23 +503,10 @@ internal static class AuraToolsBundledFoundationModelRuntime
         var registration = result.Registration;
         var failed = scan.Failed + registration.Failed;
         var deduplicated = scan.Deduplicated + registration.Deduplicated;
-        var message = "AuraToolsExp 模型目录扫描完成：扫描 "
-                      + scan.Scanned
-                      + "，官方 "
-                      + scan.OfficialTrusted
-                      + "，玩家训练 "
-                      + scan.PlayerValidated
-                      + "，新增 "
-                      + registration.Installed
-                      + "，已存在 "
-                      + deduplicated
-                      + "，冲突 "
-                      + registration.Conflicts
-                      + "，失败 "
-                      + failed;
+        var message = TextCatalog.Text("AuraToolsExp 模型目录扫描完成：扫描 {0}，官方 {1}，玩家训练 {2}，新增 {3}，已存在 {4}，冲突 {5}，失败 {6}", scan.Scanned, scan.OfficialTrusted, scan.PlayerValidated, registration.Installed, deduplicated, registration.Conflicts, failed);
         var autoSelectedModelId = TryAutoSelectSingleCompatibleModel(result);
         if (!string.IsNullOrWhiteSpace(autoSelectedModelId))
-            message += "；已选择唯一兼容底模（自动战斗仍保持关闭）";
+            message += TextCatalog.Text("；已选择唯一兼容底模（自动战斗仍保持关闭）");
         lock (Gate)
         {
             status = new BundledFoundationImportStatus
@@ -625,7 +613,7 @@ internal static class AuraToolsBundledFoundationModelRuntime
                     Path.DirectorySeparatorChar));
             if (!File.Exists(path))
             {
-                diagnostic = "官方底模精确信任目录不存在；玩家训练底模仍按本地完整门禁导入";
+                diagnostic = TextCatalog.Text("官方底模精确信任目录不存在；玩家训练底模仍按本地完整门禁导入");
                 return new AuraDirectorFoundationTrustCatalog();
             }
 
@@ -638,7 +626,7 @@ internal static class AuraToolsBundledFoundationModelRuntime
                 != AuraDirectorFoundationTrustProtocol.SchemaVersion
                 || catalog.Entries == null)
             {
-                diagnostic = "官方底模精确信任目录为空或不兼容；玩家训练底模仍按本地完整门禁导入";
+                diagnostic = TextCatalog.Text("官方底模精确信任目录为空或不兼容；玩家训练底模仍按本地完整门禁导入");
                 return new AuraDirectorFoundationTrustCatalog();
             }
             diagnostic = "";
@@ -646,9 +634,7 @@ internal static class AuraToolsBundledFoundationModelRuntime
         }
         catch (Exception ex)
         {
-            diagnostic = "读取官方底模精确信任目录失败："
-                         + ex.Message
-                         + "；玩家训练底模仍按本地完整门禁导入";
+            diagnostic = TextCatalog.Text("读取官方底模精确信任目录失败：{0}；玩家训练底模仍按本地完整门禁导入", ex.Message);
             return new AuraDirectorFoundationTrustCatalog();
         }
     }
@@ -689,13 +675,7 @@ internal static class AuraToolsBundledFoundationModelRuntime
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Count();
         var version = NormalizeVersion(modelVersion);
-        return roleName
-               + "-"
-               + familiarName
-               + "-"
-               + cardPackCount
-               + "卡包-"
-               + (string.IsNullOrWhiteSpace(version) ? "底模" : "v" + version);
+        return TextCatalog.Text("{0}-{1}-{2}卡包-{3}", roleName, familiarName, cardPackCount, (string.IsNullOrWhiteSpace(version) ? TextCatalog.Text("底模") : "v" + version));
     }
 
     private static string NormalizeVersion(string value)

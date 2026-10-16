@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -29,7 +30,7 @@ public static class EndlessAbyssShockPanel
             if (parent == null) return false;
             choices = EndlessAbyssShockService.Choices(request);
             onClosed = closed;
-            view = new EndlessAbyssChoiceView("Terrias_EndlessAbyssShockPanel", parent, "深渊震荡");
+            view = new EndlessAbyssChoiceView("Terrias_EndlessAbyssShockPanel", parent, TextCatalog.Text("深渊震荡"));
             TerriasTransientUiRegistry.Register("EndlessAbyssShock", Close);
             ShowChoices();
             TerriasLog.Info("[EndlessAbyssShock] opened from " + source + "; key=" + request.Key);
@@ -48,8 +49,7 @@ public static class EndlessAbyssShockPanel
         if (view == null || request == null) return;
         choices = EndlessAbyssShockService.Choices(request);
         options = EndlessAbyssChoiceCatalog.ShockOptions();
-        view.SetSubtitle("第 " + request.Floor + " 层 · 深渊注视 " + EndlessAbyssGazeService.CurrentLevel()
-            + " · 需选择 " + EndlessAbyssGazeService.RequiredShockChoices() + " 项");
+        view.SetSubtitle(TextCatalog.Text("第 {0} 层 · 深渊注视 {1} · 需选择 {2} 项", request.Floor, EndlessAbyssGazeService.CurrentLevel(), EndlessAbyssGazeService.RequiredShockChoices()));
         view.ShowChoices(true, choices, options, id => Run(() => Select(id)), slot => Run(() => Refresh(slot)));
         view.Confirm.onClick.AddListener(() => Run(Confirm));
         view.RefreshSelection(choices, options, EndlessAbyssGazeService.RequiredShockChoices());
@@ -71,7 +71,7 @@ public static class EndlessAbyssShockPanel
         var next = EndlessAbyssShockService.Choices(request);
         if (!next.Refresh(slot, EndlessAbyssChoiceCatalog.ShockIds, _ => true, EndlessAbyssChoiceStore.PickIndex))
         {
-            view?.SetHint("该卡位的刷新次数已用完。");
+            view?.SetHint(TextCatalog.Text("该卡位的刷新次数已用完。"));
             return;
         }
         EndlessAbyssChoiceStore.Save(EndlessAbyssChoiceStore.Shock, next);
@@ -109,7 +109,7 @@ public static class EndlessAbyssShockPanel
             if (view != null && choices != null)
             {
                 view.RefreshSelection(choices, options, EndlessAbyssGazeService.RequiredShockChoices());
-                view.SetHint("操作未完成，请重试。");
+                view.SetHint(TextCatalog.Text("操作未完成，请重试。"));
             }
         }
     }

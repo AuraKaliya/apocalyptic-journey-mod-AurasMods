@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -94,8 +95,7 @@ internal static class MatchAnalysisBuilder
                     moments.Add(new MatchAnalysisMoment
                     {
                         Kind = "Damage",
-                        Label = (transactions.TryGetValue(value.TransactionId, out var source) ? source.Label : "行动")
-                                + " 造成 " + damage + " 点伤害",
+                        Label = TextCatalog.Text("{0} 造成 {1} 点伤害", (transactions.TryGetValue(value.TransactionId, out var source) ? source.Label : TextCatalog.Text("行动")), damage),
                         TurnIndex = round,
                         EventSequence = value.Sequence,
                         ElapsedMilliseconds = value.TimeTicks * 1000L / ReplayProtocolV17.TimebaseTicksPerSecond,
@@ -186,7 +186,7 @@ internal static class MatchAnalysisBuilder
             .Select(item => new MatchAnalysisCombatant
             {
                 InstanceId = item.InstanceId ?? "",
-                DisplayName = string.IsNullOrWhiteSpace(item.DisplayName) ? item.InstanceId ?? "未知单位" : item.DisplayName,
+                DisplayName = string.IsNullOrWhiteSpace(item.DisplayName) ? item.InstanceId ?? TextCatalog.Text("未知单位") : item.DisplayName,
                 Team = item.Team.ToString(),
                 Damage = Math.Max(0, item.TotalHpDamage) + Math.Max(0, item.TotalShieldDamage),
                 BestTurnDamage = item.HighestRound(true),

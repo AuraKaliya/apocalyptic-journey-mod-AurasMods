@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using AuraShared.Core;
 using AuraSkin.Shared.GameApi;
 using AuraSkin.Shared.Infrastructure;
@@ -21,6 +23,30 @@ public static class SkinSelectionStore
     private static long revision;
 
     public static IEnumerable<string> CareerIds => state.Selections.Keys;
+    public static event Action? Changed;
+
+    public static Dictionary<string,string> Snapshot() => new(state.Selections,StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Commit one complete selection update; failed writes never become visible.</summary>
+    public static void Update(IReadOnlyDictionary<string,string> selections, bool replace = false)
+    {
+        var next = replace ? new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase) : Snapshot();
+        foreach(var item in selections)
+        {
+            var career = CareerConfigApi.NormalizeId(item.Key);
+            if(string.IsNullOrWhiteSpace(career) || career.Length>200 || item.Value==null || item.Value.Length>600)
+                throw new InvalidDataException("Invalid persistent skin selection.");
+            var reference=item.Value.Trim();
+            if(reference.Length==0)next.Remove(career);else next[career]=reference;
+        }
+        if(next.Count==state.Selections.Count && next.All(pair=>state.Selections.TryGetValue(pair.Key,out var value)&&value==pair.Value))return;
+        var candidate=new SelectionFile { Selections=next };
+        var result=AuraSharedConfigStore.WriteShared(AuthorityId,AuraSharedSystems.Skin,ConfigFileName,candidate,revision,2);
+        if(!result.Success)throw new IOException("Failed to save skin selections: "+result.Message);
+        state=candidate;revision=result.Revision;
+        foreach(var callback in Changed?.GetInvocationList()??Array.Empty<Delegate>())
+            try {((Action)callback)();}catch(Exception error){SkinLog.Error("Skin selection observer failed after commit",error);}
+    }
 
     public static void Load()
     {
@@ -58,15 +84,7 @@ public static class SkinSelectionStore
             return;
         }
 
-        ApplySelection(normalizedCareerId, skinId);
-        if (Save())
-        {
-            return;
-        }
-
-        Load();
-        ApplySelection(normalizedCareerId, skinId);
-        Save();
+        Update(new Dictionary<string,string>{{normalizedCareerId,skinId??""}});
     }
 
     public static bool TryRemapSelection(string careerId, string oldSkinId, string newSkinId)
@@ -94,21 +112,8 @@ public static class SkinSelectionStore
             return false;
         }
 
-        state.Selections[normalizedCareerId] = newId;
-        if (Save())
-        {
-            return true;
-        }
-
-        Load();
-        if (!state.Selections.TryGetValue(normalizedCareerId, out current)
-            || !MatchesReference(NormalizeSkinId(current), oldId))
-        {
-            return false;
-        }
-
-        state.Selections[normalizedCareerId] = newId;
-        return Save();
+        Set(normalizedCareerId,newId);
+        return true;
     }
 
     private static void NormalizeSelectionKeys()
@@ -140,19 +145,6 @@ public static class SkinSelectionStore
         if (changed)
         {
             Save();
-        }
-    }
-
-    private static void ApplySelection(string careerId, string skinId)
-    {
-        skinId = NormalizeSkinId(skinId);
-        if (string.IsNullOrWhiteSpace(skinId))
-        {
-            state.Selections.Remove(careerId);
-        }
-        else
-        {
-            state.Selections[careerId] = skinId;
         }
     }
 

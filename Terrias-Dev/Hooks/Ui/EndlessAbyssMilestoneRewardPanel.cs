@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -29,7 +30,7 @@ public static class EndlessAbyssMilestoneRewardPanel
             if (!EndlessAbyssMilestoneRewardService.CanClaim(activeFloor)) return false;
             var parent = TerriasModalHost.ModalParent();
             if (parent == null) return false;
-            view = new EndlessAbyssChoiceView("Terrias_EndlessAbyssMilestoneRewardPanel", parent, "深渊里程碑奖励");
+            view = new EndlessAbyssChoiceView("Terrias_EndlessAbyssMilestoneRewardPanel", parent, TextCatalog.Text("深渊里程碑奖励"));
             TerriasTransientUiRegistry.Register("EndlessAbyssMilestone", Close);
             view.Back.onClick.AddListener(() => Run(ShowChoices));
             ShowChoices();
@@ -57,7 +58,7 @@ public static class EndlessAbyssMilestoneRewardPanel
         ReleaseCards();
         choices = EndlessAbyssMilestoneRewardService.Choices(activeFloor);
         options = EndlessAbyssChoiceCatalog.MilestoneOptions();
-        view.SetSubtitle("第 " + activeFloor + " 层 · 选择 1 项奖励");
+        view.SetSubtitle(TextCatalog.Text("第 {0} 层 · 选择 1 项奖励", activeFloor));
         view.ShowChoices(false, choices, options, id => Run(() => Select(id)), slot => Run(() => Refresh(slot)));
         view.Confirm.onClick.AddListener(() => Run(ConfirmChoice));
         view.RefreshSelection(choices, options, 1);
@@ -80,7 +81,7 @@ public static class EndlessAbyssMilestoneRewardPanel
         if (!next.Refresh(slot, EndlessAbyssChoiceCatalog.MilestoneIds,
                 id => available.Any(option => option.Id == id && option.Available), EndlessAbyssChoiceStore.PickIndex))
         {
-            view?.SetHint("没有可用刷新，次数未消耗。");
+            view?.SetHint(TextCatalog.Text("没有可用刷新，次数未消耗。"));
             return;
         }
         EndlessAbyssChoiceStore.Save(EndlessAbyssChoiceStore.Milestone, next);
@@ -95,7 +96,7 @@ public static class EndlessAbyssMilestoneRewardPanel
         if (!state.IsReady(1, id => available.Any(option => option.Id == id && option.Available)))
         {
             ShowChoices();
-            view?.SetHint("所选奖励当前不可用，请重新选择。");
+            view?.SetHint(TextCatalog.Text("所选奖励当前不可用，请重新选择。"));
             return;
         }
         switch (state.Selected[0])
@@ -115,7 +116,7 @@ public static class EndlessAbyssMilestoneRewardPanel
     private static void ShowRelicPicker()
     {
         if (view == null) return;
-        BeginPicker("选择 1 件遗物");
+        BeginPicker(TextCatalog.Text("选择 1 件遗物"));
         var list = TerriasUiComponents.CreateVerticalScrollArea(view.Content, "AbyssRelics", 660f, 1f, 10f, 34f,
             new Color(0.04f, 0.05f, 0.08f, 0.95f));
         foreach (var relic in EndlessAbyssMilestoneRewardService.RelicCandidates())
@@ -123,7 +124,7 @@ public static class EndlessAbyssMilestoneRewardPanel
             var row = TerriasUiComponents.CreateTextButton(list.Content, "T" + relic.Tier + "  " + relic.Name,
                 new Vector2(1300f, 66f), TerriasUiSprites.Button("[EndlessAbyssMilestone]"), new Color(0.1f, 0.1f, 0.14f),
                 EndlessAbyssChoiceView.TextColor, 26, () => Run(() => {
-                    view!.SetHint("已选：" + relic.Name);
+                    view!.SetHint(TextCatalog.Text("已选：{0}", relic.Name));
                     view.Confirm.interactable = true;
                     view.Confirm.onClick.RemoveAllListeners();
                     view.Confirm.onClick.AddListener(() => Resolve(() => {
@@ -138,16 +139,16 @@ public static class EndlessAbyssMilestoneRewardPanel
     {
         ReleaseCards();
         view!.ClearContent();
-        view.SetSubtitle("第 " + activeFloor + " 层 · " + subtitle);
+        view.SetSubtitle(TextCatalog.Text("第 {0} 层 · {1}", activeFloor, subtitle));
         view.Back.gameObject.SetActive(true);
         view.Confirm.interactable = false;
-        view.SetHint("选中目标后点击确定。");
+        view.SetHint(TextCatalog.Text("选中目标后点击确定。"));
     }
 
     private static void ShowCardPicker(bool removeBurnout)
     {
         if (view == null) return;
-        BeginPicker(removeBurnout ? "选择 1 张卡牌清除焚毁" : "选择 1 张卡牌附加绝灭");
+        BeginPicker(removeBurnout ? TextCatalog.Text("选择 1 张卡牌清除焚毁") : TextCatalog.Text("选择 1 张卡牌附加绝灭"));
         var cards = removeBurnout ? EndlessAbyssMilestoneRewardService.BurnoutCards()
             : EndlessAbyssMilestoneRewardService.ExtinctionTargets();
         var gridHost = TerriasUiComponents.CreateFillRect("CardPicker", view.Content);
@@ -155,10 +156,10 @@ public static class EndlessAbyssMilestoneRewardPanel
         cardGrid.Show((RectTransform)gridHost.transform, cards, option => {
             selectedCard = option;
             cardGrid?.Select(option.InstanceId);
-            view!.SetHint("已选：" + option.Name);
+            view!.SetHint(TextCatalog.Text("已选：{0}", option.Name));
             view.Confirm.interactable = true;
         });
-        if (cards.Count == 0) view.SetHint("当前没有可选卡牌，请返回选择其他奖励。");
+        if (cards.Count == 0) view.SetHint(TextCatalog.Text("当前没有可选卡牌，请返回选择其他奖励。"));
         view.Confirm.onClick.AddListener(() => {
             var card = selectedCard;
             if (card == null) return;
@@ -191,7 +192,7 @@ public static class EndlessAbyssMilestoneRewardPanel
         catch (Exception ex)
         {
             TerriasLog.Error("Endless abyss milestone resolution failed", ex);
-            view?.SetHint("奖励结算未完成，请重试。");
+            view?.SetHint(TextCatalog.Text("奖励结算未完成，请重试。"));
             if (view != null) view.Confirm.interactable = true;
         }
         finally { resolving = false; }
@@ -203,7 +204,7 @@ public static class EndlessAbyssMilestoneRewardPanel
         catch (Exception ex)
         {
             TerriasLog.Error("Endless abyss milestone selection failed", ex);
-            view?.SetHint("操作未完成，可返回后重试。");
+            view?.SetHint(TextCatalog.Text("操作未完成，可返回后重试。"));
         }
     }
 

@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -134,7 +135,7 @@ public static class EndlessAbyssMilestoneRewardService
         message = "";
         if (!CanClaim(floor))
         {
-            message = "\u5f53\u524d\u91cc\u7a0b\u7891\u5df2\u7ed3\u7b97\u3002";
+            message = TextCatalog.Text("当前里程碑已结算。");
             return false;
         }
 
@@ -142,7 +143,7 @@ public static class EndlessAbyssMilestoneRewardService
 
         if (ids.Count == 0)
         {
-            message = "\u5f02\u6b21\u5143\u5361\u6c60\u4e3a\u7a7a\u3002";
+            message = TextCatalog.Text("异次元卡池为空。");
             return false;
         }
 
@@ -213,7 +214,7 @@ public static class EndlessAbyssMilestoneRewardService
         var floor = Math.Max(1, resolution?.Floor ?? 1);
         if (resolution == null || !CanClaim(floor))
         {
-            message = "\u5f53\u524d\u91cc\u7a0b\u7891\u5df2\u7ed3\u7b97\u3002";
+            message = TextCatalog.Text("当前里程碑已结算。");
             return true;
         }
 
@@ -224,7 +225,7 @@ public static class EndlessAbyssMilestoneRewardService
                 var choice = Choices(floor);
                 if (!choice.IsReady(1, _ => true) || choice.Selected[0] != resolution.Kind)
                 {
-                    message = "请先选中一个当前展示的里程碑奖励。";
+                    message = TextCatalog.Text("请先选中一个当前展示的里程碑奖励。");
                     return false;
                 }
             }
@@ -241,7 +242,7 @@ public static class EndlessAbyssMilestoneRewardService
         }
         catch (Exception ex)
         {
-            message = "\u91cc\u7a0b\u7891\u5956\u52b1\u7ed3\u7b97\u5931\u8d25\uff0c\u8bf7\u7a0d\u540e\u91cd\u8bd5\u3002";
+            message = TextCatalog.Text("里程碑奖励结算失败，请稍后重试。");
             TerriasLog.Warn("[EndlessAbyssMilestone] resolution failed from "
                 + source
                 + ": "
@@ -254,13 +255,13 @@ public static class EndlessAbyssMilestoneRewardService
     {
         if (string.IsNullOrWhiteSpace(resolution.RelicId) || !RelicCandidates().Any(option => option.Id == resolution.RelicId))
         {
-            message = "\u9057\u7269\u7ed3\u7b97\u7f3a\u5c11 ID\u3002";
+            message = TextCatalog.Text("遗物结算缺少 ID。");
             return false;
         }
 
         PlayerApi.AddRelic(resolution.RelicId);
         Claim(floor, "relic:" + resolution.RelicId);
-        message = "\u83b7\u5f97\u9057\u7269\uff1a" + RelicName(resolution.RelicId);
+        message = TextCatalog.Text("获得遗物：{0}", RelicName(resolution.RelicId));
         PlayerApi.ShowCaption(message);
         return true;
     }
@@ -269,13 +270,13 @@ public static class EndlessAbyssMilestoneRewardService
     {
         if (string.IsNullOrWhiteSpace(resolution.CardId))
         {
-            message = "\u5f02\u6b21\u5143\u5361\u7ed3\u7b97\u7f3a\u5c11 ID\u3002";
+            message = TextCatalog.Text("异次元卡结算缺少 ID。");
             return false;
         }
 
         if (!PlayerApi.TryAddCardToDeck(resolution.CardId, out var grantedCardId, out var error))
         {
-            message = "\u5f02\u6b21\u5143\u5361\u83b7\u53d6\u5931\u8d25\uff0c\u8bf7\u7a0d\u540e\u91cd\u8bd5\u3002";
+            message = TextCatalog.Text("异次元卡获取失败，请稍后重试。");
             TerriasLog.Warn("[EndlessAbyssMilestone] other-dimension card grant failed; card="
                 + resolution.CardId
                 + "; error="
@@ -286,7 +287,7 @@ public static class EndlessAbyssMilestoneRewardService
         EndlessSeaCardAffixService.NormalizeOwnedCards("EndlessAbyssMilestone.OtherDimensionCard");
         EndlessSeaCardAffixService.TryPersistCurrentRole("EndlessAbyssMilestone.OtherDimensionCard");
         Claim(floor, "other-dimension:" + grantedCardId);
-        message = "\u83b7\u5f97\u5f02\u6b21\u5143\u5361\uff1a" + CardName(grantedCardId);
+        message = TextCatalog.Text("获得异次元卡：{0}", CardName(grantedCardId));
         PlayerApi.ShowCaption(message);
         return true;
     }
@@ -296,7 +297,7 @@ public static class EndlessAbyssMilestoneRewardService
         var card = ResolveDeckCard(resolution, BurnoutCards);
         if (card == null)
         {
-            message = "所选卡牌已不可净化，请重新选择。奖励尚未消耗。";
+            message = TextCatalog.Text("所选卡牌已不可净化，请重新选择。奖励尚未消耗。");
             return false;
         }
 
@@ -307,11 +308,11 @@ public static class EndlessAbyssMilestoneRewardService
                 Claim(floor, "remove-burnout:" + card.InstanceID);
             }))
         {
-            message = "该卡牌已不可净化，请重新选择。奖励尚未消耗。";
+            message = TextCatalog.Text("该卡牌已不可净化，请重新选择。奖励尚未消耗。");
             return false;
         }
 
-        message = "\u5df2\u6e05\u9664\u711a\u6bc1\uff1a" + CardDisplayName(card);
+        message = TextCatalog.Text("已清除焚毁：{0}", CardDisplayName(card));
         PlayerApi.ShowCaption(message);
         return true;
     }
@@ -321,19 +322,19 @@ public static class EndlessAbyssMilestoneRewardService
         var card = ResolveDeckCard(resolution, ExtinctionTargets);
         if (card == null)
         {
-            message = "所选卡牌已不可附加绝灭，请重新选择。奖励尚未消耗。";
+            message = TextCatalog.Text("所选卡牌已不可附加绝灭，请重新选择。奖励尚未消耗。");
             return false;
         }
 
         if (HasExtinction(card))
         {
-            message = "\u8be5\u5361\u5df2\u7ecf\u62e5\u6709\u7edd\u706d\u3002";
+            message = TextCatalog.Text("该卡已经拥有绝灭。");
             return false;
         }
 
         if (card is not DataConfig dataConfig)
         {
-            message = "\u8be5\u5361\u6682\u4e0d\u652f\u6301\u7edd\u706d\u9644\u7740\u3002";
+            message = TextCatalog.Text("该卡暂不支持绝灭附着。");
             return false;
         }
 
@@ -349,17 +350,17 @@ public static class EndlessAbyssMilestoneRewardService
                 Claim(floor, "add-extinction:" + card.InstanceID);
             }, () => role?.enchasedDict?.Remove(card.InstanceID)))
         {
-            message = "未能附加绝灭，请重新选择。奖励尚未消耗。";
+            message = TextCatalog.Text("未能附加绝灭，请重新选择。奖励尚未消耗。");
             return false;
         }
-        message = "\u5df2\u6dfb\u52a0\u7edd\u706d\uff1a" + CardDisplayName(card);
+        message = TextCatalog.Text("已添加绝灭：{0}", CardDisplayName(card));
         PlayerApi.ShowCaption(message);
         return true;
     }
 
     private static bool UnknownResolution(EndlessAbyssMilestoneResolution resolution, out string message)
     {
-        message = "\u672a\u77e5\u7684\u91cc\u7a0b\u7891\u5956\u52b1\uff1a" + (resolution.Kind ?? "");
+        message = TextCatalog.Text("未知的里程碑奖励：{0}", (resolution.Kind ?? ""));
         return false;
     }
 

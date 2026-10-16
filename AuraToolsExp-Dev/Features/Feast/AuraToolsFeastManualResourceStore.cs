@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.IO;
 using System.Linq;
@@ -30,7 +31,7 @@ public static class AuraToolsFeastManualResourceStore
         var source = ResolveInputPath(sourcePath);
         if (string.IsNullOrWhiteSpace(normalizedRole))
         {
-            message = "角色标识无效。";
+            message = TextCatalog.Text("角色标识无效。");
             return false;
         }
 
@@ -66,7 +67,7 @@ public static class AuraToolsFeastManualResourceStore
 
         if (!result.Success)
         {
-            message = "导入失败：" + result.Message;
+            message = TextCatalog.Text("导入失败：{0}", result.Message);
             return false;
         }
 
@@ -76,15 +77,14 @@ public static class AuraToolsFeastManualResourceStore
             role.ManualResources.Add(existing);
         }
 
-        existing.DisplayName = (string.IsNullOrWhiteSpace(role.DisplayName) ? role.RoleId : role.DisplayName)
-                               + " - 人工配置";
+        existing.DisplayName = TextCatalog.Text("{0} - 人工配置", (string.IsNullOrWhiteSpace(role.DisplayName) ? role.RoleId : role.DisplayName));
         existing.Resource = destination;
         existing.SeedHash = "";
         existing.ContentHash = "";
         existing.Priority = 1000;
         role.ResourceOverrides[FeastRoleResourceIdentity.ManualId(normalizedRole, LocalManualId)] = true;
         AuraToolsFeastRuntime.SaveRoleSettings(role);
-        message = "已按共享资源协议 v4 注册人工美餐 CG。";
+        message = TextCatalog.Text("已按共享资源协议 v4 注册人工美餐 CG。");
         return true;
     }
 
@@ -106,8 +106,8 @@ public static class AuraToolsFeastManualResourceStore
         role.ResourceOverrides.Remove(FeastRoleResourceIdentity.ManualId(normalizedRole, LocalManualId));
         AuraToolsFeastRuntime.SaveRoleSettings(role);
         message = removed > 0 && archived.Success
-            ? "已停用人工配置；资源已移入历史资源视图。"
-            : "当前角色没有可移除的人工配置。";
+            ? TextCatalog.Text("已停用人工配置；资源已移入历史资源视图。")
+            : TextCatalog.Text("当前角色没有可移除的人工配置。");
         return removed > 0 && archived.Success;
     }
 
@@ -154,7 +154,7 @@ public static class AuraToolsFeastManualResourceStore
             MissingPolicy = AuraSharedMissingPolicies.Skip,
             Metadata = new System.Collections.Generic.Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             {
-                ["displayName"] = RoleCatalog.GetDisplayName(normalized) + " - 人工配置",
+                ["displayName"] = TextCatalog.Text("{0} - 人工配置", RoleCatalog.GetDisplayName(normalized)),
                 ["mediaType"] = "image"
             }
         };
@@ -203,7 +203,7 @@ public static class AuraToolsFeastManualResourceStore
         temporarySource = false;
         if (string.IsNullOrWhiteSpace(source) || !File.Exists(source))
         {
-            message = "所选图片文件不存在。";
+            message = TextCatalog.Text("所选图片文件不存在。");
             return false;
         }
 
@@ -218,7 +218,7 @@ public static class AuraToolsFeastManualResourceStore
         if (!string.Equals(extension, ".jpg", StringComparison.OrdinalIgnoreCase)
             && !string.Equals(extension, ".jpeg", StringComparison.OrdinalIgnoreCase))
         {
-            message = "仅支持 PNG、JPG 或 JPEG 图片。";
+            message = TextCatalog.Text("仅支持 PNG、JPG 或 JPEG 图片。");
             return false;
         }
 
@@ -228,14 +228,14 @@ public static class AuraToolsFeastManualResourceStore
             texture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
             if (!LoadImageIntoTexture(texture, File.ReadAllBytes(source)))
             {
-                message = "所选 JPG/JPEG 无法解析为有效图片。";
+                message = TextCatalog.Text("所选 JPG/JPEG 无法解析为有效图片。");
                 return false;
             }
 
             var bytes = ImageConversion.EncodeToPNG(texture);
             if (bytes == null || bytes.Length == 0)
             {
-                message = "图片转换为 PNG 失败。";
+                message = TextCatalog.Text("图片转换为 PNG 失败。");
                 return false;
             }
 
@@ -251,7 +251,7 @@ public static class AuraToolsFeastManualResourceStore
         }
         catch (Exception ex)
         {
-            message = "图片解析失败：" + ex.Message;
+            message = TextCatalog.Text("图片解析失败：{0}", ex.Message);
             return false;
         }
         finally

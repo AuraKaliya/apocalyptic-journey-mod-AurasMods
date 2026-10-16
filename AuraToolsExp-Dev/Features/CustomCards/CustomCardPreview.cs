@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using AuraToolsExp.Dll.Features.Settings;
 using TMPro;
@@ -39,7 +40,7 @@ internal sealed class CustomCardPreview : MonoBehaviour
         {
             native?.Dispose();native=null;
             failure??=CustomCardUi.AddTmpText(transform,"",14,TextAnchor.MiddleCenter,CustomCardVisuals.Muted,80);
-            failure.alignment=TextAlignmentOptions.Center;failure.text="卡牌预览暂不可用\n"+ex.Message;failure.gameObject.SetActive(true);
+            failure.alignment=TextAlignmentOptions.Center;failure.text=TextCatalog.Text("卡牌预览暂不可用\n{0}", ex.Message);failure.gameObject.SetActive(true);
             var r=failure.rectTransform;r.anchorMin=Vector2.zero;r.anchorMax=Vector2.one;r.offsetMin=new(8,8);r.offsetMax=new(-8,-8);
         }
     }

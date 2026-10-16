@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections;
 using System.IO;
@@ -14,12 +15,12 @@ internal sealed class ReplayLoadedRecord
     internal static ReplayLoadedRecord Read(string id)
     {
         var database = MatchRecordStorage.Database;
-        var record = database.Get(id) ?? throw new InvalidDataException("找不到这条对局记录。");
-        var envelope = database.LoadV17(id, loadAssetPayloads: true) ?? throw new InvalidDataException("找不到经过验证的回放文档。");
+        var record = database.Get(id) ?? throw new InvalidDataException(TextCatalog.Text("找不到这条对局记录。"));
+        var envelope = database.LoadV17(id, loadAssetPayloads: true) ?? throw new InvalidDataException(TextCatalog.Text("找不到经过验证的回放文档。"));
         foreach (var asset in envelope.Document.Assets)
         {
             var error = ReplayAssetContractV17.Validate(asset, requirePayload: true);
-            if (error.Length > 0) throw new InvalidDataException("回放内嵌资源缺失或损坏：" + error);
+            if (error.Length > 0) throw new InvalidDataException(TextCatalog.Text("回放内嵌资源缺失或损坏：{0}", error));
         }
         return new ReplayLoadedRecord { Record = record, Envelope = envelope };
     }

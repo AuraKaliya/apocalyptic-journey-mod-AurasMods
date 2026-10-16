@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -31,7 +32,7 @@ internal static class AuraToolsCardVisualTargetCatalog
         var cards = AuraToolsCardVisualRuntime.SelectCards(mode, value);
         if (cards.Count == 0)
         {
-            return "尚未选择有效范围";
+            return TextCatalog.Text("尚未选择有效范围");
         }
 
         var examples = cards
@@ -39,13 +40,10 @@ internal static class AuraToolsCardVisualTargetCatalog
             .Select(AuraToolsPlayerDisplay.CardName)
             .Where(name => !string.IsNullOrWhiteSpace(name))
             .ToArray();
-        return "将应用到 "
-               + cards.Count
-               + " 张卡牌"
-               + (examples.Length == 0
+        return TextCatalog.Text("将应用到 {0} 张卡牌{1}", cards.Count, (examples.Length == 0
                    ? ""
                    : "：" + string.Join("、", examples)
-                     + (cards.Count > examples.Length ? " 等" : ""));
+                     + (cards.Count > examples.Length ? TextCatalog.Text(" 等") : "")));
     }
 
     private static IReadOnlyList<ToolboxSearchOption> CardOptions(
@@ -55,7 +53,7 @@ internal static class AuraToolsCardVisualTargetCatalog
         var entries = cards.Select(card => new
             {
                 Card = card,
-                Name = DisplayName(card, "未命名卡牌"),
+                Name = DisplayName(card, TextCatalog.Text("未命名卡牌")),
                 PackName = ResolvePackName(card, packs),
                 QualifiedId = Qualify(card.OwnerModId, card.Id)
             })
@@ -103,7 +101,7 @@ internal static class AuraToolsCardVisualTargetCatalog
             .Select(pack => new
             {
                 Pack = pack,
-                Name = DisplayName(pack, "未命名卡包"),
+                Name = DisplayName(pack, TextCatalog.Text("未命名卡包")),
                 Count = cards.Count(card =>
                     string.Equals(
                         card.OwnerModId,
@@ -130,7 +128,7 @@ internal static class AuraToolsCardVisualTargetCatalog
                     : "";
                 return new ToolboxSearchOption(
                     Qualify(entry.Pack.OwnerModId, entry.Pack.Id),
-                    entry.Name + owner + "（" + entry.Count + " 张）",
+                    TextCatalog.Text("{0}{1}（{2} 张）", entry.Name, owner, entry.Count),
                     entry.Name
                     + " "
                     + entry.Pack.Id
@@ -151,8 +149,8 @@ internal static class AuraToolsCardVisualTargetCatalog
             .ThenBy(group => group.Key, StringComparer.OrdinalIgnoreCase)
             .Select(group => new ToolboxSearchOption(
                 group.Key,
-                "稀有度 " + group.Key + "（" + group.Count() + " 张）",
-                "稀有度 " + group.Key))
+                TextCatalog.Text("稀有度 {0}（{1} 张）", group.Key, group.Count()),
+                TextCatalog.Text("稀有度 {0}", group.Key)))
             .ToArray();
     }
 

@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -223,7 +224,7 @@ public static class AuraToolsSafeBoxRuntime
             }
         }
 
-        AuraUiNativeHoverHint.Attach(buttonObject, HoverHint);
+        AuraUiNativeHoverHint.Attach(buttonObject, TextCatalog.Text(HoverHint));
 
         var relay = buttonObject.GetComponent<AuraToolsSafeBoxButtonRelay>();
         if (relay == null)
@@ -234,7 +235,7 @@ public static class AuraToolsSafeBoxRuntime
 
     private static void ConfigureButton(GameObject buttonObject, bool logDiagnostics)
     {
-        const string label = "保险箱";
+        var label = TextCatalog.Text("保险箱");
         var manager = buttonObject.GetComponent<ButtonManager>();
         if (manager != null)
         {
@@ -354,7 +355,7 @@ public static class AuraToolsSafeBoxRuntime
             var blockReason = GetOpenBlockReason();
             if (blockReason != "ok")
             {
-                GameUIManager.Instance?.ShowTip("当前状态不能打开随身保险箱");
+                GameUIManager.Instance?.ShowTip(TextCatalog.Text("当前状态不能打开随身保险箱"));
                 AuraToolsLog.Warn("[SafeBox] open blocked: " + blockReason);
                 return;
             }
@@ -740,10 +741,10 @@ public static class AuraToolsSafeBoxRuntime
 
     private static void ReplaceCountShowWithUnlimited(SafeBoxUI safeBox)
     {
-        SetText(safeBox.transform, "Content/Backpack/Windows/卡牌/Right/SafeCount/Title", "可存放卡牌: 不限");
-        SetText(safeBox.transform, "Content/Backpack/Windows/遗物/Right/SafeCount/Title", "可存放遗物: 不限");
-        SetText(safeBox.transform, "Content/Backpack/Windows/卡牌/Left/CanOut/text", "可带出: 不限");
-        SetText(safeBox.transform, "Content/Backpack/Windows/遗物/Left/CanOut/text", "可带出: 不限");
+        SetText(safeBox.transform, "Content/Backpack/Windows/卡牌/Right/SafeCount/Title", TextCatalog.Text("可存放卡牌: 不限"));
+        SetText(safeBox.transform, "Content/Backpack/Windows/遗物/Right/SafeCount/Title", TextCatalog.Text("可存放遗物: 不限"));
+        SetText(safeBox.transform, "Content/Backpack/Windows/卡牌/Left/CanOut/text", TextCatalog.Text("可带出: 不限"));
+        SetText(safeBox.transform, "Content/Backpack/Windows/遗物/Left/CanOut/text", TextCatalog.Text("可带出: 不限"));
     }
 
     private static void SetText(Transform root, string path, string value)

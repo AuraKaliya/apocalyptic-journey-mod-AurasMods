@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -88,7 +89,7 @@ public static class MorningStarCurseService
             curses,
             _ => true,
             selected => ResolveOmenTransfer(self, selected, target),
-            "选择1张手牌诅咒进行转移。",
+            TextCatalog.Text("选择1张手牌诅咒进行转移。"),
             interactionHint: new CombatInteractionHint
             {
                 OwnerModId = TerriasIds.ModId,
@@ -122,7 +123,7 @@ public static class MorningStarCurseService
         var selected = missing[UnityEngine.Random.Range(0, missing.Count)];
         if (AdventureBlessingApi.TryGrantLocalAdventureBlessing(self, selected, "MorningStar.AllBeingsAspect"))
         {
-            PlayerApi.ShowCaption("众生相：获得【" + selected + "】。");
+            PlayerApi.ShowCaption(TextCatalog.Text("众生相：获得【{0}】。", selected));
         }
     }
 
@@ -230,8 +231,8 @@ public static class MorningStarCurseService
                 SelectNextReverseFormulaCard(self, ordered, selected);
             },
             selected.Count == 0
-                ? "选择诅咒；选择【完成选择】可取消。"
-                : "已选择" + selected.Count + "张诅咒；继续选择或完成。",
+                ? TextCatalog.Text("选择诅咒；选择【完成选择】可取消。")
+                : TextCatalog.Text("已选择{0}张诅咒；继续选择或完成。", selected.Count),
             () => ResolveReverseFormula(self, ordered, selected),
             new CombatInteractionHint
             {

@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -55,7 +56,7 @@ internal sealed class CustomStartTransferDocument
     public int MinimumReaderSchemaVersion { get; set; } = CurrentSchemaVersion;
 
     [JsonProperty("displayName")]
-    public string DisplayName { get; set; } = "自定义开局";
+    public string DisplayName { get; set; } = TextCatalog.Text("自定义开局");
 
     [JsonProperty("exportedUtc")]
     public string ExportedUtc { get; set; } = "";
@@ -88,8 +89,7 @@ internal sealed class CustomStartImportPlan
 
     internal List<string> Warnings { get; set; } = new();
 
-    internal string Summary => "卡牌 " + CardIds.Count + "/" + StarterDeckSettings.MaximumCardCount
-                               + "；遗物 " + RelicIds.Count + "/" + StarterDeckSettings.MaximumRelicCount;
+    internal string Summary => TextCatalog.Text("卡牌 {0}/{1}；遗物 {2}/{3}", CardIds.Count, StarterDeckSettings.MaximumCardCount, RelicIds.Count, StarterDeckSettings.MaximumRelicCount);
 }
 
 internal static class CustomStartTransferService
@@ -103,8 +103,8 @@ internal static class CustomStartTransferService
             ? AuraToolsConfigService.MatchExperience.StarterDeck.GlobalProfile.Clone()
             : StarterDeckProfileResolver.EffectiveSettingsForExport(normalizedRole);
         var displayName = global
-            ? "全局自定义开局"
-            : RoleCatalog.GetDisplayName(normalizedRole) + " 自定义开局";
+            ? TextCatalog.Text("全局自定义开局")
+            : TextCatalog.Text("{0} 自定义开局", RoleCatalog.GetDisplayName(normalizedRole));
         var document = new CustomStartTransferDocument
         {
             DisplayName = displayName,
@@ -133,20 +133,20 @@ internal static class CustomStartTransferService
         var plan = new CustomStartImportPlan { SourcePath = path ?? "" };
         if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
         {
-            plan.Warnings.Add("导入文件不存在。");
+            plan.Warnings.Add(TextCatalog.Text("导入文件不存在。"));
             return plan;
         }
 
         var info = new FileInfo(path);
         if (info.Length <= 0 || info.Length > MaximumFileBytes)
         {
-            plan.Warnings.Add("导入文件大小不合法。");
+            plan.Warnings.Add(TextCatalog.Text("导入文件大小不合法。"));
             return plan;
         }
 
         if (!AuraGameDataHostApi.IsNativeCatalogReady)
         {
-            plan.Warnings.Add("游戏内容目录尚未就绪，请稍后重试。");
+            plan.Warnings.Add(TextCatalog.Text("游戏内容目录尚未就绪，请稍后重试。"));
             return plan;
         }
 
@@ -167,11 +167,11 @@ internal static class CustomStartTransferService
                 return plan;
             }
 
-            plan.Warnings.Add("无法识别的自定义开局文件格式。");
+            plan.Warnings.Add(TextCatalog.Text("无法识别的自定义开局文件格式。"));
         }
         catch (Exception ex)
         {
-            plan.Warnings.Add("导入文件无法读取：" + ex.Message);
+            plan.Warnings.Add(TextCatalog.Text("导入文件无法读取：{0}", ex.Message));
         }
 
         return plan;
@@ -213,11 +213,11 @@ internal static class CustomStartTransferService
     {
         if (plan == null || !plan.Compatible)
         {
-            throw new InvalidOperationException("导入计划不兼容，不能覆盖当前配置。");
+            throw new InvalidOperationException(TextCatalog.Text("导入计划不兼容，不能覆盖当前配置。"));
         }
         if (AuraToolsConfigService.IsModuleConfigReadOnly(AuraToolModuleIds.StarterDeck))
         {
-            throw new InvalidOperationException("当前自定义开局配置来自更新版本，处于只读状态。");
+            throw new InvalidOperationException(TextCatalog.Text("当前自定义开局配置来自更新版本，处于只读状态。"));
         }
 
         BackupCurrent(roleId, global);
@@ -259,7 +259,7 @@ internal static class CustomStartTransferService
         }
 
         RestorePrevious();
-        throw new IOException("自定义开局配置写入失败，已恢复导入前配置。");
+        throw new IOException(TextCatalog.Text("自定义开局配置写入失败，已恢复导入前配置。"));
 
         void RestorePrevious()
         {
@@ -277,23 +277,23 @@ internal static class CustomStartTransferService
 
     private static void InspectCurrent(CustomStartTransferDocument document, CustomStartImportPlan plan)
     {
-        plan.DisplayName = string.IsNullOrWhiteSpace(document.DisplayName) ? "自定义开局" : document.DisplayName.Trim();
+        plan.DisplayName = string.IsNullOrWhiteSpace(document.DisplayName) ? TextCatalog.Text("自定义开局") : document.DisplayName.Trim();
         plan.SchemaVersion = document.SchemaVersion;
         if (!string.Equals(document.Format, CustomStartTransferDocument.FormatId, StringComparison.Ordinal))
         {
-            plan.Warnings.Add("自定义开局格式标识不匹配。");
+            plan.Warnings.Add(TextCatalog.Text("自定义开局格式标识不匹配。"));
             return;
         }
 
         if (document.MinimumReaderSchemaVersion > CustomStartTransferDocument.CurrentSchemaVersion)
         {
-            plan.Warnings.Add("该文件需要更新版本的 AuraToolsExp。");
+            plan.Warnings.Add(TextCatalog.Text("该文件需要更新版本的 AuraToolsExp。"));
             return;
         }
 
         if (document.SchemaVersion > CustomStartTransferDocument.CurrentSchemaVersion)
         {
-            plan.Warnings.Add("文件包含新版本扩展字段；本次只导入当前版本可识别的内容。");
+            plan.Warnings.Add(TextCatalog.Text("文件包含新版本扩展字段；本次只导入当前版本可识别的内容。"));
         }
 
         ResolveReferences(document.Cards, DataType.Card, StarterDeckSettings.MaximumCardCount, preserveDuplicates: true, plan.CardIds, plan.Warnings);
@@ -306,7 +306,7 @@ internal static class CustomStartTransferService
         var profile = profiles.OfType<JObject>().FirstOrDefault();
         if (profile == null)
         {
-            plan.Warnings.Add("旧版 Profile 文件不包含可导入项。");
+            plan.Warnings.Add(TextCatalog.Text("旧版 Profile 文件不包含可导入项。"));
             return;
         }
 
@@ -317,7 +317,7 @@ internal static class CustomStartTransferService
     {
         plan.Legacy = true;
         plan.SchemaVersion = root.Value<int?>("schemaVersion") ?? 1;
-        plan.DisplayName = profile.Value<string>("displayName") ?? profile.Value<string>("profileId") ?? "旧版开局配置";
+        plan.DisplayName = profile.Value<string>("displayName") ?? profile.Value<string>("profileId") ?? TextCatalog.Text("旧版开局配置");
         var owner = root.Value<string>("ownerModId") ?? "";
         var cards = (profile["cardIds"] as JArray)?.Values<string>()
             .Where(value => !string.IsNullOrWhiteSpace(value))
@@ -325,12 +325,12 @@ internal static class CustomStartTransferService
             .ToList() ?? new List<CustomStartContentReference>();
         if ((profile["candidatePackIds"] as JArray)?.Count > 0)
         {
-            plan.Warnings.Add("旧版候选卡包不会自动补牌，只导入显式 cardIds。");
+            plan.Warnings.Add(TextCatalog.Text("旧版候选卡包不会自动补牌，只导入显式 cardIds。"));
         }
 
         ResolveReferences(cards, DataType.Card, StarterDeckSettings.MaximumCardCount, preserveDuplicates: true, plan.CardIds, plan.Warnings);
         plan.RelicIds.Clear();
-        plan.Warnings.Add("旧版文件没有遗物字段；导入后开局遗物配置为空。");
+        plan.Warnings.Add(TextCatalog.Text("旧版文件没有遗物字段；导入后开局遗物配置为空。"));
         plan.Compatible = true;
     }
 
@@ -349,26 +349,26 @@ internal static class CustomStartTransferService
             index++;
             if (output.Count >= maximum)
             {
-                warnings.Add(dataType + " 超过上限，已忽略第 " + index + " 项及后续内容。");
+                warnings.Add(TextCatalog.Text("{0} 超过上限，已忽略第 {1} 项及后续内容。", dataType, index));
                 break;
             }
 
             var resolved = ResolveReference(dataType, reference);
             if (string.IsNullOrWhiteSpace(resolved))
             {
-                warnings.Add("未检索到 " + dataType + "：" + DisplayReference(reference) + "，已忽略。");
+                warnings.Add(TextCatalog.Text("未检索到 {0}：{1}，已忽略。", dataType, DisplayReference(reference)));
                 continue;
             }
 
             if (dataType == DataType.Card && StarterDeckCardCatalog.IsStarterDeckExcludedCard(resolved))
             {
-                warnings.Add("卡牌按当前开局过滤规则不可用：" + DisplayReference(reference) + "，已忽略。");
+                warnings.Add(TextCatalog.Text("卡牌按当前开局过滤规则不可用：{0}，已忽略。", DisplayReference(reference)));
                 continue;
             }
 
             if (!preserveDuplicates && !seen.Add(resolved))
             {
-                warnings.Add("重复遗物已忽略：" + DisplayReference(reference) + "。");
+                warnings.Add(TextCatalog.Text("重复遗物已忽略：{0}。", DisplayReference(reference)));
                 continue;
             }
 
@@ -423,7 +423,7 @@ internal static class CustomStartTransferService
             return reference.DisplayName;
         }
 
-        return "已失效内容";
+        return TextCatalog.Text("已失效内容");
     }
 
     private static void BackupCurrent(string roleId, bool global)
@@ -453,8 +453,8 @@ internal static class CustomStartTransferService
     private static string SafeFileName(string value)
     {
         var invalid = Path.GetInvalidFileNameChars();
-        var safe = new string((value ?? "自定义开局").Select(character => invalid.Contains(character) ? '_' : character).ToArray()).Trim();
-        if (safe.Length == 0) safe = "自定义开局";
+        var safe = new string((value ?? TextCatalog.Text("自定义开局")).Select(character => invalid.Contains(character) ? '_' : character).ToArray()).Trim();
+        if (safe.Length == 0) safe = TextCatalog.Text("自定义开局");
         return safe.Length > 64 ? safe.Substring(0, 64) : safe;
     }
 

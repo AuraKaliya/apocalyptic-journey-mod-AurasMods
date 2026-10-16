@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -64,7 +65,7 @@ public sealed class AuraToolsProtocolContract
         {
             return AuraToolsProtocolNegotiation.Reject(
                 FeatureId,
-                "远端协议范围无效。");
+                TextCatalog.Text("远端协议范围无效。"));
         }
 
         var negotiatedVersion = Math.Min(CurrentVersion, remoteCurrentVersion);
@@ -73,7 +74,7 @@ public sealed class AuraToolsProtocolContract
         {
             return AuraToolsProtocolNegotiation.Reject(
                 FeatureId,
-                "本机与远端没有重叠的协议版本。");
+                TextCatalog.Text("本机与远端没有重叠的协议版本。"));
         }
 
         var required = NormalizeCapabilities(remoteRequiredCapabilities)
@@ -82,7 +83,7 @@ public sealed class AuraToolsProtocolContract
         {
             return AuraToolsProtocolNegotiation.Reject(
                 FeatureId,
-                "更新的协议必须显式声明必要能力。");
+                TextCatalog.Text("更新的协议必须显式声明必要能力。"));
         }
 
         var missing = required
@@ -92,7 +93,7 @@ public sealed class AuraToolsProtocolContract
         {
             return AuraToolsProtocolNegotiation.Reject(
                 FeatureId,
-                "缺少必要能力：" + string.Join("、", missing),
+                TextCatalog.Text("缺少必要能力：{0}", string.Join("、", missing)),
                 missing);
         }
 
@@ -140,7 +141,7 @@ public sealed class AuraToolsProtocolNegotiation
             Compatible = true,
             Degraded = degraded,
             NegotiatedVersion = negotiatedVersion,
-            Message = degraded ? "使用兼容协议运行。" : "协议完全兼容。"
+            Message = degraded ? TextCatalog.Text("使用兼容协议运行。") : TextCatalog.Text("协议完全兼容。")
         };
     }
 
@@ -152,7 +153,7 @@ public sealed class AuraToolsProtocolNegotiation
         return new AuraToolsProtocolNegotiation
         {
             FeatureId = featureId,
-            Message = message ?? "协议不兼容。",
+            Message = message ?? TextCatalog.Text("协议不兼容。"),
             MissingCapabilities = missingCapabilities ?? Array.Empty<string>()
         };
     }
@@ -197,7 +198,7 @@ public static class AuraToolsPeerCompatibility
         var missing = missingStates
             .Select(peer => string.IsNullOrWhiteSpace(peer.PlayerName)
                 ? string.IsNullOrWhiteSpace(peer.PlayerId)
-                    ? "未知玩家"
+                    ? TextCatalog.Text("未知玩家")
                     : peer.PlayerId
                 : peer.PlayerName)
             .Distinct(StringComparer.Ordinal)

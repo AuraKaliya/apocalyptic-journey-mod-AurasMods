@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -37,8 +38,8 @@ internal static class MatchReplayMediaStore
             }
         }
 
-        message = imported > 0 ? "已归一化并导入 " + imported + " 个 MP4。" : "导入目录中没有 MP4。";
-        if (failures.Count > 0) message += " 失败 " + failures.Count + " 个。";
+        message = imported > 0 ? TextCatalog.Text("已归一化并导入 {0} 个 MP4。", imported) : TextCatalog.Text("导入目录中没有 MP4。");
+        if (failures.Count > 0) message += TextCatalog.Text(" 失败 {0} 个。", failures.Count);
         return imported;
     }
 
@@ -73,7 +74,7 @@ internal static class MatchReplayMediaStore
             ProfileId = MatchReplayVideoEncodingPolicy.ImportedCodecProfileId,
             StagingPath = staging,
             TargetPath = target,
-            Message = "正在验证并归一化导入视频"
+            Message = TextCatalog.Text("正在验证并归一化导入视频")
         };
         MatchRecordStorage.Database.CreateExportJob(job);
         try
@@ -86,10 +87,10 @@ internal static class MatchReplayMediaStore
             job.AudioSampleFrames = sourceVerification.HasAudio ? 1 : 0;
             job.State = MatchReplayExportStates.Encoding;
             job.Progress = 0.35f;
-            job.Message = "正在归一化为固定 MP4 profile";
+            job.Message = TextCatalog.Text("正在归一化为固定 MP4 profile");
             if (!MatchRecordStorage.Database.UpdateExportJob(job))
             {
-                throw new IOException("导入任务状态发生并发冲突。");
+                throw new IOException(TextCatalog.Text("导入任务状态发生并发冲突。"));
             }
 
             RunNormalize(dependency, source, staging);
@@ -103,17 +104,17 @@ internal static class MatchReplayMediaStore
             job.AudioSampleFrames = verification.HasAudio ? 1 : 0;
             job.State = MatchReplayExportStates.Validating;
             job.Progress = 0.9f;
-            job.Message = "归一化 MP4 已完整解码验证";
+            job.Message = TextCatalog.Text("归一化 MP4 已完整解码验证");
             if (!MatchRecordStorage.Database.UpdateExportJob(job))
             {
-                throw new IOException("导入验证状态发生并发冲突。");
+                throw new IOException(TextCatalog.Text("导入验证状态发生并发冲突。"));
             }
             job.State = MatchReplayExportStates.Committing;
             job.Progress = 0.96f;
-            job.Message = "正在提交归一化 MP4";
+            job.Message = TextCatalog.Text("正在提交归一化 MP4");
             if (!MatchRecordStorage.Database.UpdateExportJob(job))
             {
-                throw new IOException("导入任务状态发生并发冲突。");
+                throw new IOException(TextCatalog.Text("导入任务状态发生并发冲突。"));
             }
             AuraSharedFileStore.MoveFile(AuraToolsIds.ModId, staging, target);
             var asset = new MatchMediaAsset
@@ -133,10 +134,10 @@ internal static class MatchReplayMediaStore
                 Sha256 = verification.Sha256,
                 TimelineJson = "[]"
             };
-            job.Message = "视频已归一化、验证并导入";
+            job.Message = TextCatalog.Text("视频已归一化、验证并导入");
             if (!MatchRecordStorage.Database.CommitExportMedia(job, asset))
             {
-                throw new IOException("导入 MP4 的数据库提交失败；启动恢复将继续登记。");
+                throw new IOException(TextCatalog.Text("导入 MP4 的数据库提交失败；启动恢复将继续登记。"));
             }
             return asset;
         }
@@ -147,7 +148,7 @@ internal static class MatchReplayMediaStore
                 TryDelete(staging);
                 job.State = MatchReplayExportStates.Failed;
                 job.ErrorCode = "import-failed";
-                job.Message = "MP4 导入失败";
+                job.Message = TextCatalog.Text("MP4 导入失败");
                 MatchRecordStorage.Database.UpdateExportJob(job);
             }
             throw;
@@ -167,12 +168,12 @@ internal static class MatchReplayMediaStore
                 RedirectStandardError = true
             }
         };
-        if (!process.Start()) throw new IOException("无法启动受控 FFmpeg 媒体归一化任务。");
+        if (!process.Start()) throw new IOException(TextCatalog.Text("无法启动受控 FFmpeg 媒体归一化任务。"));
         var error = process.StandardError.ReadToEndAsync();
         process.WaitForExit();
         if (process.ExitCode != 0 || !File.Exists(output))
         {
-            throw new IOException("FFmpeg 媒体归一化失败：" + error.GetAwaiter().GetResult());
+            throw new IOException(TextCatalog.Text("FFmpeg 媒体归一化失败：{0}", error.GetAwaiter().GetResult()));
         }
     }
 
@@ -219,7 +220,7 @@ internal static class MatchReplayMediaStore
         var resolved = Path.GetFullPath(Path.Combine(root, storedPath.Replace('/', Path.DirectorySeparatorChar)));
         if (!resolved.StartsWith(root, StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidDataException("媒体相对路径超出对局记录目录。");
+            throw new InvalidDataException(TextCatalog.Text("媒体相对路径超出对局记录目录。"));
         }
         return resolved;
     }
@@ -231,7 +232,7 @@ internal static class MatchReplayMediaStore
         var resolved = Path.GetFullPath(fullPath);
         if (!resolved.StartsWith(root, StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidDataException("媒体路径超出对局记录目录。");
+            throw new InvalidDataException(TextCatalog.Text("媒体路径超出对局记录目录。"));
         }
         return resolved.Substring(root.Length).Replace(Path.DirectorySeparatorChar, '/');
     }

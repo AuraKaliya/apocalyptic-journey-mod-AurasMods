@@ -1,9 +1,11 @@
 param(
     [Parameter(Mandatory)][string]$GameDataDirectory,
-    [ValidateSet('all','toolbox','workshop','archive','skins')][string]$Scenario='all',
+    [ValidateSet('all','localization','localization-solar','localization-endless','toolbox','workshop','archive','skins','masquerade','spirit','content','roles-wuna','roles-loneer','roles-columbina','roles-olimya','settings','mode-solar','mode-endless','replay','replay-legacy','tools-runtime','rewards-feast','solar-bosses','starter-matrix','starter-default','normal-campaign','solar-campaign','solar-campaign-key','endless-campaign','solar-legacy-settlement','dimensional-mechanics','spirit-management')][string]$Scenario='all',
     [string]$OutputDirectory='',
+    [ValidateSet('full','singleplayer')][string]$Scope='full',
     [string]$Configuration='Release',
-    [string]$FixtureRoot=''
+    [string]$FixtureRoot='',
+    [string]$HistoricalRecordDirectory=''
 )
 $ErrorActionPreference='Stop'
 $repo=Split-Path -Parent $PSScriptRoot
@@ -90,14 +92,33 @@ foreach($case in $selected){
                 if((Get-FileHash -LiteralPath $target).Hash -ne $file.sha256){throw 'Fixture package hash mismatch.'}
             }
         }
+        $probeInputs=@(Get-AuraGameProbeInputs $repo @($case.project))
+        $probeInputs|ConvertTo-Json -Depth 4|Set-Content -LiteralPath (Join-Path $caseRoot 'probe-inputs.json') -Encoding UTF8
+        $probeInputSignature=$probeInputs|ConvertTo-Json -Depth 4 -Compress
         & dotnet build (Join-Path $repo $case.project) -c $Configuration /v:quiet
         if($LASTEXITCODE -ne 0){throw 'Native probe compilation failed.'}
+        if((@(Get-AuraGameProbeInputs $repo @($case.project))|ConvertTo-Json -Depth 4 -Compress) -ne $probeInputSignature){throw 'Probe inputs changed during compilation; rerun with frozen inputs.'}
         $probe=Join-Path $mods ('Acceptance-'+$case.id);[IO.Directory]::CreateDirectory((Join-Path $probe 'Scripts'))|Out-Null
         [ordered]@{ModName=('AuraAcceptance-'+$case.id);ModVersion='0.0.1';ModAuthor='Local acceptance';ModDescription=$case.why;IconPath='';Enabled=$true;Dependencies=@('AuraToolsExp.Aura');MustSame=$false}|
             ConvertTo-Json|Set-Content -LiteralPath (Join-Path $probe 'ModConfig.json') -Encoding UTF8
         $dll=Join-Path (Split-Path -Parent (Join-Path $repo $case.project)) "bin/$Configuration/net472/$($case.assembly).dll"
         Copy-Item -LiteralPath $dll -Destination (Join-Path $probe 'Scripts/Entry.dll')
-        $arguments=@('-screen-fullscreen','0','-screen-width','1600','-screen-height','900','-force-d3d11',("-"+$case.argument+'='+$caseRoot),'-logFile',(Join-Path $caseRoot 'player.log'))
+        [ordered]@{assemblySha256=(Get-FileHash -LiteralPath $dll).Hash;packageTransactionId=$manifest.transactionId;inputs=$probeInputs}|
+            ConvertTo-Json -Depth 5|Set-Content -LiteralPath (Join-Path $caseRoot 'probe-receipt.json') -Encoding UTF8
+        if($case.id -eq 'replay-legacy'){
+            if(-not $HistoricalRecordDirectory -or -not(Test-Path -LiteralPath (Join-Path $HistoricalRecordDirectory 'MatchRecords.sqlite3'))){throw 'A historical record directory is required for native legacy replay acceptance.'}
+            $historicalSource=(Resolve-Path -LiteralPath $HistoricalRecordDirectory).Path
+            $historicalTarget=Join-Path $fixtureData 'ModsData/AuraShared/Data/Owners/AuraToolsExp/MatchRecords'
+            [IO.Directory]::CreateDirectory($historicalTarget)|Out-Null
+            foreach($historicalEntry in Get-ChildItem -LiteralPath $historicalSource){Copy-Item -LiteralPath $historicalEntry.FullName -Destination $historicalTarget -Recurse}
+            [ordered]@{sourceDirectory=$historicalSource;databaseSha256=(Get-FileHash -LiteralPath (Join-Path $historicalSource 'MatchRecords.sqlite3')).Hash}|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $caseRoot 'historical-source.json') -Encoding UTF8
+        }
+        $launchCount=1
+        if('launchCount' -in $case.PSObject.Properties.Name){$launchCount=[int]$case.launchCount}
+        if($launchCount -notin @(1,2)){throw 'Unsupported game acceptance launch count.'}
+        for($launchIndex=0;$launchIndex -lt $launchCount;$launchIndex++){
+        $logName=$(if($launchIndex -eq 0){'player.log'}else{'player-restart.log'})
+        $arguments=@('-screen-fullscreen','0','-screen-width','1600','-screen-height','900','-force-d3d11',("-"+$case.argument+'='+$caseRoot),('-aura-acceptance-scope='+$Scope),('-aura-probe-launch='+$launchIndex),'-logFile',(Join-Path $caseRoot $logName))
         $process=Start-Process -FilePath (Join-Path $fixture $exeName) -ArgumentList (($arguments|ForEach-Object{'"'+$_+'"'}) -join ' ') -WorkingDirectory $fixture -WindowStyle Hidden -PassThru
         Write-Host "Game scenario $($case.id): pid=$($process.Id), evidence=$caseRoot"
         $deadline=[DateTime]::UtcNow.AddSeconds($case.timeoutSeconds)
@@ -107,6 +128,9 @@ foreach($case in $selected){
         $initialEnvironment=Get-Content -LiteralPath (Join-Path $caseRoot 'environment.json') -Raw|ConvertFrom-Json
         if((Get-AuraAcceptanceProfileDigest $initialEnvironment.originalProfile) -ne $initialEnvironment.originalDigest){throw 'User profile changed by the end of the game process.'}
         Assert-AuraGameProbeReport $case.id $report
+        if($case.id -eq 'replay'){
+            & (Join-Path $PSScriptRoot 'Test-AuraReplayExportContent.ps1') -EvidenceDirectory $caseRoot
+        }
         if($process.ExitCode -ne 0){throw 'Game process exited unsuccessfully.'}
         if(-not $environment.isolated -or -not $environment.userProfileUnchanged -or @($environment.unhandledExceptions).Count){throw 'Isolation or unhandled-exception gate failed.'}
         foreach($product in $manifest.consumers){
@@ -125,6 +149,11 @@ foreach($case in $selected){
                 throw "Runtime was not loaded from the published fixture: $name"
             }
         }
+        foreach($evidenceName in @('report','environment','environment-final')){
+            Copy-Item -LiteralPath (Join-Path $caseRoot ($evidenceName+'.json')) -Destination (Join-Path $caseRoot ($evidenceName+'-launch-'+$launchIndex+'.json'))
+        }
+        }
+        if($launchCount -eq 2 -and -not $report.details.restartedProcess){throw 'Missing real game restart postcondition.'}
         $entry.status='passed'
     }catch{$entry.status='failed';$entry.message=$_.Exception.Message
         ($_|Out-String)+$_.ScriptStackTrace|Set-Content -LiteralPath (Join-Path $caseRoot 'harness-error.txt')

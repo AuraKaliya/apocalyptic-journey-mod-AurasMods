@@ -1,5 +1,7 @@
 # 卡牌工坊：游戏卡面目录与预览设计
 
+当前交互已在 2026-09-26 调整为画布统一来源：目录选择只用于预览，点击“再创作”才转换到画布；见[画布与图像入口记录](custom-card-canvas-2026-09.md)。以下保留目录建设时的设计与验收依据，旧“选中即用于成品”的流程已退出生产。
+
 2026-09-22。已完成实施、发布与实机验证，见 [实施验收记录](toolbox-structured-layout-acceptance.md)。
 以下保留设计合同与调研依据。
 配套：[页面布局合同](toolbox-structured-layout-design.md) · [交互样板](toolbox-structured-layout-prototype.html?view=artwork)。

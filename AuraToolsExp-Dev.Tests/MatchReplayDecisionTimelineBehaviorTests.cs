@@ -216,6 +216,7 @@ internal static partial class AuraToolsTestSuite
     {
         var source = BuildDecisionReplay(20_000_000).Document;
         source.PresentationEvents.Single(item => item.Presentation?.Audio?.Bus == "Effect").Presentation!.Audio!.AssetSha256 = new string('a', 64);
+        source.PresentationEvents.Single(item => item.Presentation?.Audio?.Bus == "Bgm").Presentation!.Audio!.GainQ16 = 0;
         var plan = new ReplayDecisionTimelineV17(source);
         var root = Path.Combine(Path.GetTempPath(), "AuraReplayDecisionAudio-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
@@ -225,7 +226,8 @@ internal static partial class AuraToolsTestSuite
             var mixed = Path.Combine(root, "mixed.wav");
             WritePcmWave(clip, 48_000, 1, 24_000, 4096);
             var frames = (long)Math.Ceiling(plan.DurationTicks * 30d / ReplayProtocolV17.TimebaseTicksPerSecond) + 1;
-            AuraToolsExp.Dll.Features.MatchRecords.Media.ReplayOfflineAudioMixer.MixToWave(plan.Document, frames, 30, _ => clip, mixed);
+            AuraToolsExp.Dll.Features.MatchRecords.Media.ReplayOfflineAudioMixer.MixToWave(plan.Document, frames, 30, _ => clip, mixed,
+                _ => ReplayAudioDataV17.FromWave(File.ReadAllBytes(clip)));
             var bytes = File.ReadAllBytes(mixed);
             var firstSound = plan.Document.PresentationEvents.Single(item => item.Presentation?.Audio?.Bus == "Effect").Presentation!.Audio!.StartSample;
             Assert(BitConverter.ToInt16(bytes, (int)(44 + (firstSound - 1) * 4)) == 0

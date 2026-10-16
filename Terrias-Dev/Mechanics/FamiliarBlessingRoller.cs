@@ -1,3 +1,5 @@
+using Terrias.Dll.Infrastructure;
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -37,25 +39,25 @@ public static class FamiliarBlessingRoller
         var value = NormalizeAptitude(aptitude);
         if (value >= 90)
         {
-            return "完美";
+            return TextCatalog.Text("完美");
         }
 
         if (value >= 70)
         {
-            return "了不起的天分";
+            return TextCatalog.Text("了不起的天分");
         }
 
         if (value >= 50)
         {
-            return "优秀";
+            return TextCatalog.Text("优秀");
         }
 
         if (value >= 30)
         {
-            return "良好";
+            return TextCatalog.Text("良好");
         }
 
-        return "普通";
+        return TextCatalog.Text("普通");
     }
 
     public static int ChoiceSize(int aptitude)

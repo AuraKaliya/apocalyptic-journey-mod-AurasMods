@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -34,20 +35,21 @@ internal sealed class CardPixelEditorController : MonoBehaviour
     private float zoom=1;
     private Vector2 lastView,panOrigin,panPointer;
     private bool panning;
+    private CardBlueprintPixelView? pendingView;
+    internal CardBlueprintPixelView CaptureView()=>pendingView??new(){Zoom=zoom,PanX=viewport!=null&&viewport.rect.width>0?canvas.anchoredPosition.x/viewport.rect.width:0,PanY=viewport!=null&&viewport.rect.height>0?canvas.anchoredPosition.y/viewport.rect.height:0,Tool=mode,Color=color,Grid=grid.Visible};
+    internal void RestoreView(CardBlueprintPixelView view)=>pendingView=view;
     internal void Build(Transform parent,CustomCardArtwork artwork,Action beforeChange,Action afterChange)
     {
         art=artwork;record=beforeChange;changed=afterChange;pixels=Convert.FromBase64String(art.Pixels);
         parent.GetComponent<VerticalLayoutGroup>().spacing=12;
         var toolsRow=CommandRow(parent,"PaintTools");
-        string[] names={"画笔","橡皮","填充","吸色"};
+        string[] names={TextCatalog.Text("画笔"),TextCatalog.Text("橡皮"),TextCatalog.Text("填充"),TextCatalog.Text("吸色")};
         for(int i=0;i<names.Length;i++){int selected=i;toolButtons.Add(Button(toolsRow,names[i],()=>{mode=selected;RefreshTools();},60,36));}
-        Spacer(toolsRow);CustomCardControls.IconButton(toolsRow,CardIcon.Help,"画板帮助",()=>ReportHelp(toolsRow));
+        Spacer(toolsRow);CustomCardControls.IconButton(toolsRow,CardIcon.Help,TextCatalog.Text("画板帮助"),()=>ReportHelp(toolsRow));
         var actions=CommandRow(parent,"PixelActions");
-        sizeButton=Select(actions,new[]{"32 × 32","64 × 64","128 × 128"},Array.IndexOf(CardPixelCanvas.Sizes,art.Size),i=>
+        sizeButton=Select(actions,new[]{"64 × 64","128 × 128"},Math.Max(0,Array.IndexOf(CardPixelCanvas.Sizes,art.Size)),i=>
         {BeginChange();pixels=IndexedPixelCanvas.Resize(pixels,art.Size,CardPixelCanvas.Sizes[i]);art.Size=CardPixelCanvas.Sizes[i];Refresh();},116);
-        Secondary(Button(actions,"导入底图",Import,92));
-        Button templates=null!;
-        templates=Secondary(Button(actions,"模板",()=>CustomCardPopover.Show(templates.transform,CardPixelCanvas.Templates,-1,i=>{BeginChange();pixels=CardPixelCanvas.Template(art.Size,i);Refresh();}),60));
+        Secondary(Button(actions,TextCatalog.Text("导入底图"),Import,92));
         var body=CustomCardUi.CreateLayout("PixelWorkspace",parent);var bodySize=body.AddComponent<LayoutElement>();bodySize.flexibleHeight=1;bodySize.minHeight=160;
         var bodyLayout=body.AddComponent<HorizontalLayoutGroup>();bodyLayout.spacing=16;bodyLayout.childControlWidth=bodyLayout.childControlHeight=true;bodyLayout.childForceExpandWidth=false;bodyLayout.childForceExpandHeight=true;
         var palette=CustomCardUi.CreateLayout("PixelPalette",body.transform);var shelf=palette.AddComponent<LayoutElement>();shelf.minWidth=0;shelf.preferredWidth=92;
@@ -70,9 +72,9 @@ internal sealed class CardPixelEditorController : MonoBehaviour
         var overlay=CustomCardUi.CreateRect("Grid",go.transform,Vector2.zero,Vector2.one,new(.5f,.5f),Vector2.zero);
         grid=overlay.AddComponent<CardPixelGrid>();grid.raycastTarget=false;CustomCardControls.Border(go,CustomCardVisuals.Border);
         var viewTools=CommandRow(parent,"PixelViewTools");Spacer(viewTools);
-        Secondary(Button(viewTools,"适合画布",()=>{zoom=1;FitCanvas(true);},92));
+        Secondary(Button(viewTools,TextCatalog.Text("适合画布"),()=>{zoom=1;FitCanvas(true);},92));
         Secondary(Button(viewTools,"−",()=>Zoom(-1),28));zoomLabel=CustomCardUi.AddTmpText(viewTools,"1.0×",12,TextAnchor.MiddleCenter,CustomCardVisuals.Muted,32,0,40);Secondary(Button(viewTools,"＋",()=>Zoom(1),28));
-        CustomCardControls.Check(viewTools,"网格",true,v=>{grid.Visible=v;grid.SetVerticesDirty();},84);
+        CustomCardControls.Check(viewTools,TextCatalog.Text("网格"),true,v=>{grid.Visible=v;grid.SetVerticesDirty();},84);
         Refresh(false);
     }
     private void RefreshTools()
@@ -89,7 +91,17 @@ internal sealed class CardPixelEditorController : MonoBehaviour
         if(zoomLabel!=null)zoomLabel.text=zoom.ToString("0.0")+"×";grid.SetVerticesDirty();
     }
     internal void Zoom(float amount){zoom=Mathf.Clamp(zoom*Mathf.Pow(1.2f,amount),.5f,8);FitCanvas();}
-    private void LateUpdate(){if(viewport!=null&&lastView!=viewport.rect.size){lastView=viewport.rect.size;FitCanvas(true);}if(notifyPending&&!drawing){notifyPending=false;changed();}}
+    private void LateUpdate()
+    {
+        if(viewport!=null&&lastView!=viewport.rect.size){lastView=viewport.rect.size;FitCanvas(true);}
+        if(pendingView!=null&&viewport!=null&&viewport.rect.width>0&&viewport.rect.height>0)
+        {
+            var view=pendingView;pendingView=null;zoom=view.Zoom;mode=view.Tool;color=view.Color;grid.Visible=view.Grid;FitCanvas();
+            canvas.anchoredPosition=new(view.PanX*viewport.rect.width,view.PanY*viewport.rect.height);RefreshTools();
+            var toggle=GetComponentInChildren<Toggle>();if(toggle!=null)toggle.SetIsOnWithoutNotify(view.Grid);
+        }
+        if(notifyPending&&!drawing){notifyPending=false;changed();}
+    }
     private void BeginChange()
     {
         record();
@@ -121,7 +133,7 @@ internal sealed class CardPixelEditorController : MonoBehaviour
     }
     private void Refresh(bool edited=true)
     {
-        art.Pixels=Convert.ToBase64String(pixels);if(edited)art.UsePixels=true;
+        art.Pixels=Convert.ToBase64String(pixels);if(edited){art.UsePixels=true;art.TemplateIcon="";}
         if(texture==null||texture.width!=art.Size){if(texture!=null)Destroy(texture);texture=CustomCardArtworkRuntime.Texture(art);image.texture=texture;}
         else CustomCardArtworkRuntime.Refresh(texture,pixels);
         grid.Size=art.Size;grid.SetVerticesDirty();
@@ -132,33 +144,25 @@ internal sealed class CardPixelEditorController : MonoBehaviour
         OptionalFileDialog.PickImageFileAsync(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures),result=>
         {
             if(this==null||!result.Selected)return;
-            Texture2D? source=null;
             try
             {
-                var info=new FileInfo(result.Path);if(info.Length>8*1024*1024)throw new InvalidOperationException("底图不能超过 8 MB。");
-                source=ResourceLoader.Load<Texture>("Raw:"+info.FullName) as Texture2D;
-                if(source==null||source.width>4096||source.height>4096)throw new InvalidOperationException("图片无效或超过 4096 × 4096。");
-                BeginChange();
-                for(int y=0;y<art.Size;y++)for(int x=0;x<art.Size;x++)
-                {
-                    var pixel=source.GetPixelBilinear((x+0.5f)/art.Size,(y+0.5f)/art.Size);byte best=0;float distance=float.MaxValue;
-                    if(pixel.a>0.3f)for(byte c=1;c<PixelEmojiCodec.PaletteRgba.Length;c++)
-                    {
-                        var packed=PixelEmojiCodec.PaletteRgba[c];var sample=(Color)new Color32((byte)(packed>>24),(byte)(packed>>16),(byte)(packed>>8),255);
-                        float d=(sample.r-pixel.r)*(sample.r-pixel.r)+(sample.g-pixel.g)*(sample.g-pixel.g)+(sample.b-pixel.b)*(sample.b-pixel.b);if(d<distance){distance=d;best=c;}
-                    }
-                    pixels[y*art.Size+x]=best;
-                }
-                Refresh();
+                CustomCardCropDialog.Show(transform,CustomCardImageSource.FromFile(result.Path),art.Size,CommitImport);
             }
-            catch(Exception ex){AuraToolsLog.Warn("[CustomCard] import artwork: "+ex.Message);Witch.UI.UIManager.Instance?.ShowModalWindow("卡面导入",ex.Message,null,1f);}
-            finally{if(source!=null)Destroy(source);}
+            catch(Exception ex){AuraToolsLog.Warn("[CustomCard] import artwork: "+ex.Message);Witch.UI.UIManager.Instance?.ShowModalWindow(TextCatalog.Text("卡面导入"),ex.Message,null,1f);}
         });
+    }
+    internal bool CommitImport(CustomCardArtwork next)
+    {
+        if(this==null||!isActiveAndEnabled)return false;
+        if(!next.UsePixels||(next.Size!=64&&next.Size!=128)||!CardPixelCanvas.IsValid(next.Size,next.Pixels))throw new InvalidOperationException(TextCatalog.Text("导入的画布数据无效。"));
+        var converted=Convert.FromBase64String(next.Pixels);
+        BeginChange();art.Size=next.Size;art.UsePixels=true;art.TemplateIcon="";pixels=converted;
+        Refresh();zoom=1;FitCanvas(true);return true;
     }
     private void ReportHelp(Transform parent)
     {
-        var window=Overlay("CustomCards.PaintHelp",parent,"画板操作",maxWidth:520,preferredHeight:260);
-        Hint(window.transform,"右键擦除 · 中键移动 · 滚轮缩放");Hint(window.transform,"底图会转换为当前色板。撤销可恢复导入前的卡面。");
+        var window=Overlay("CustomCards.PaintHelp",parent,TextCatalog.Text("画板操作"),maxWidth:520,preferredHeight:260);
+        Hint(window.transform,TextCatalog.Text("右键擦除 · 中键移动 · 滚轮缩放"));Hint(window.transform,TextCatalog.Text("导入底图后先调整裁剪预览，确定后写入画布色板。撤销可恢复导入前的卡面。"));
     }
     private void OnDisable(){End();notifyPending=false;}
     private void OnDestroy(){if(texture!=null)Destroy(texture);}

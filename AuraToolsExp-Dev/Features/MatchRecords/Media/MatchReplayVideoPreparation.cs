@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Concurrent;
 using System.IO;
@@ -19,7 +20,7 @@ internal static partial class MatchReplayVideoExporter
     internal static bool TryStart(string recordId, MatchRecordLibraryViewState returnState, out string message)
     {
         if (recoveryLoading || workerRunning || current != null && !IsTerminal(current.State))
-        { message = "已有视频任务正在准备或运行。"; return false; }
+        { message = TextCatalog.Text("已有视频任务正在准备或运行。"); return false; }
         if (!MatchRecordStorage.Ready) { message = MatchRecordStorage.Status; return false; }
         var settings = SnapshotSettings();
         var dimensions = Dimensions(settings.Quality);
@@ -38,7 +39,7 @@ internal static partial class MatchReplayVideoExporter
                 CreatedUtc = DateTime.UtcNow.ToString("O"), UpdatedUtc = DateTime.UtcNow.ToString("O"),
                 ProfileId = ProfileId(settings), Width = dimensions.width, Height = dimensions.height,
                 FramesPerSecond = settings.FramesPerSecond, StagingPath = target + ".partial.mp4", TargetPath = target,
-                Message = "任务已计划", EstimatedBytes = EstimateOutputBytes(data.Envelope.Document,
+                Message = TextCatalog.Text("任务已计划"), EstimatedBytes = EstimateOutputBytes(data.Envelope.Document,
                     dimensions.width, dimensions.height, settings.FramesPerSecond, settings.IncludeAudio)
             };
             MatchRecordStorage.Database.CreateExportJob(job);
@@ -50,7 +51,7 @@ internal static partial class MatchReplayVideoExporter
             {
                 MatchReplayExportControlsPresenter.Show();
                 if (AuraToolsMatchRecordsRuntime.StartRuntimeCoroutine(Export(prepared.Job, settings, prepared.Dependency, prepared.Data.Envelope)) != null) return;
-                workerRunning = false; Fail(prepared.Job, "worker-unavailable", "无法启动视频导出。", true);
+                workerRunning = false; Fail(prepared.Job, "worker-unavailable", TextCatalog.Text("无法启动视频导出。"), true);
             }, failure =>
             {
                 workerRunning = false; Fail(prepared.Job, "replay-launch-failed", failure, true);
@@ -62,9 +63,9 @@ internal static partial class MatchReplayVideoExporter
         {
             workerRunning = false;
             AuraToolsLog.Warn("[MatchRecords] video preparation failed: " + ex.Message);
-            Witch.UI.UIManager.Instance?.ShowModalWindow("AuraTools", "无法准备视频导出：" + ex.Message, null, 1f);
+            Witch.UI.UIManager.Instance?.ShowModalWindow("AuraTools", TextCatalog.Text("无法准备视频导出：{0}", ex.Message), null, 1f);
         });
-        message = accepted ? "正在后台读取回放并准备视频任务…" : "视频任务未能进入后台队列。";
+        message = accepted ? TextCatalog.Text("正在后台读取回放并准备视频任务…") : TextCatalog.Text("视频任务未能进入后台队列。");
         return accepted;
     }
 
@@ -86,7 +87,7 @@ internal static partial class MatchReplayVideoExporter
             ThrowPersistenceFailure(job.JobId);
             try
             {
-                if (!MatchRecordStorage.Database.UpdateExportJob(snapshot)) throw new IOException("视频任务状态发生并发冲突。");
+                if (!MatchRecordStorage.Database.UpdateExportJob(snapshot)) throw new IOException(TextCatalog.Text("视频任务状态发生并发冲突。"));
                 return true;
             }
             catch (Exception ex) { PersistenceErrors[job.JobId] = ex; throw; }
@@ -99,7 +100,7 @@ internal static partial class MatchReplayVideoExporter
 
     private static void ThrowPersistenceFailure(string id)
     {
-        if (PersistenceErrors.TryGetValue(id, out var error)) throw new IOException("视频状态保存失败。", error);
+        if (PersistenceErrors.TryGetValue(id, out var error)) throw new IOException(TextCatalog.Text("视频状态保存失败。"), error);
     }
 
     private static void ApplyCommittedJob(MatchReplayExportJob source, MatchReplayExportJob target)

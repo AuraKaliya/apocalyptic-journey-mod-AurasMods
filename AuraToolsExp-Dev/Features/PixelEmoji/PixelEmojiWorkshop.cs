@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -31,7 +32,7 @@ public static class PixelEmojiWorkshop
 
     public static void Show(Transform parent)
     {
-        var window = AuraToolsUi.CreateOverlay(OverlayName, parent, "像素表情工坊 · 24×24", maxWidth: 1080f);
+        var window = AuraToolsUi.CreateOverlay(OverlayName, parent, TextCatalog.Text("像素表情工坊 · 24×24"), maxWidth: 1080f);
         var controller = window.AddComponent<PixelEmojiWorkshopController>();
         controller.Build(window.transform);
     }
@@ -55,7 +56,7 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
     private int previewFrameIndex;
     private float previewElapsed;
     private string currentId = "";
-    private string currentName = "未命名表情";
+    private string currentName = TextCatalog.Text("未命名表情");
     private string pendingDeleteId = "";
     private byte selectedColor = 1;
     private PixelEmojiTool tool = PixelEmojiTool.Pencil;
@@ -107,19 +108,19 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
         windowLayout.spacing=12;windowLayout.padding=new RectOffset(24,24,12,12);
         var header = parent.Find("Header");
         nameInput = AuraToolsUi.AddInput(header, currentName, value => currentName = NormalizeName(value), 140, 40);
-        AddCompactButton(header, "保存", () => Save(false), 72, 40);
-        ToolboxDetailUi.Primary(AddCompactButton(header, "保存收藏", () => Save(true), 104, 40));
+        AddCompactButton(header, TextCatalog.Text("保存"), () => Save(false), 72, 40);
+        ToolboxDetailUi.Primary(AddCompactButton(header, TextCatalog.Text("保存收藏"), () => Save(true), 104, 40));
         header.Find("ToolboxIconButton-action.clear")?.SetAsLastSibling();
         var toolbar = HorizontalRow(parent, "PixelTools", 40);
-        AddToolButton(toolbar.transform, "画笔", PixelEmojiTool.Pencil);
-        AddToolButton(toolbar.transform, "橡皮", PixelEmojiTool.Eraser);
-        AddToolButton(toolbar.transform, "填充", PixelEmojiTool.Fill);
-        AddToolButton(toolbar.transform, "吸色", PixelEmojiTool.Eyedropper);
-        AddCompactButton(toolbar.transform, "撤销", Undo, 64, 40);
-        AddCompactButton(toolbar.transform, "重做", Redo, 64, 40);
-        AddCompactButton(toolbar.transform, "新建", NewDocument, 64, 40);
-        AddCompactButton(toolbar.transform, "作品库", ShowLibrary, 80, 40);
-        inspectorButton = AddCompactButton(toolbar.transform, "参数", () => { inspectorOpen=!inspectorOpen; ResizeWorkspace(true); }, 64, 40);
+        AddToolButton(toolbar.transform, TextCatalog.Text("画笔"), PixelEmojiTool.Pencil);
+        AddToolButton(toolbar.transform, TextCatalog.Text("橡皮"), PixelEmojiTool.Eraser);
+        AddToolButton(toolbar.transform, TextCatalog.Text("填充"), PixelEmojiTool.Fill);
+        AddToolButton(toolbar.transform, TextCatalog.Text("吸色"), PixelEmojiTool.Eyedropper);
+        AddCompactButton(toolbar.transform, TextCatalog.Text("撤销"), Undo, 64, 40);
+        AddCompactButton(toolbar.transform, TextCatalog.Text("重做"), Redo, 64, 40);
+        AddCompactButton(toolbar.transform, TextCatalog.Text("新建"), NewDocument, 64, 40);
+        AddCompactButton(toolbar.transform, TextCatalog.Text("作品库"), ShowLibrary, 80, 40);
+        inspectorButton = AddCompactButton(toolbar.transform, TextCatalog.Text("参数"), () => { inspectorOpen=!inspectorOpen; ResizeWorkspace(true); }, 64, 40);
         var body = AuraToolsUi.CreateLayout("PixelWorkspace", parent);
         AuraToolsUi.EnsureLayoutElement(body).flexibleHeight=1;
         workspace=(RectTransform)body.transform;
@@ -130,13 +131,13 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
         BuildTools(inspectorContent);
         status=AuraToolsUi.AddText(parent,"",14,TextAnchor.MiddleLeft,AuraToolsUi.MutedText,24);
         var statusSize=status.GetComponent<LayoutElement>();statusSize.minHeight=statusSize.preferredHeight=24;
-        RefreshCanvas(); RefreshStatus("画笔 · 色板 #01");
+        RefreshCanvas(); RefreshStatus(TextCatalog.Text("画笔 · 色板 #01"));
         ResizeWorkspace(true);
     }
 
     private void ShowLibrary()
     {
-        var window=AuraToolsUi.CreateOverlay("AuraTools.PixelEmojiLibrary",transform,"表情作品库",()=>{DestroyLibraryPreviews();libraryContent=null;});
+        var window=AuraToolsUi.CreateOverlay("AuraTools.PixelEmojiLibrary",transform,TextCatalog.Text("表情作品库"),()=>{DestroyLibraryPreviews();libraryContent=null;});
         libraryContent=AuraToolsUi.CreateScroll(window.transform,"PixelEmojiLibrary");
         RebuildLibrary();
     }
@@ -292,14 +293,14 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
         var controlsLayout = controls.GetComponent<HorizontalLayoutGroup>();
         controlsLayout.padding = new RectOffset(0, 0, 0, 0);
         controlsLayout.spacing = 4f;
-        AddCompactButton(controls.transform, "新帧", AddBlankFrame, 64f, 32f);
-        AddCompactButton(controls.transform, "复制", DuplicateFrame, 64f, 32f);
-        AddCompactButton(controls.transform, "删除", DeleteSelectedFrame, 64f, 32f);
-        movePreviousButton = AddCompactButton(controls.transform, "前移", () => MoveSelectedFrame(-1), 64f, 32f);
-        moveNextButton = AddCompactButton(controls.transform, "后移", () => MoveSelectedFrame(1), 64f, 32f);
-        previewButton = AddCompactButton(controls.transform, "播放", TogglePreview, 64f, 32f);
-        loopButton = AddCompactButton(controls.transform, "循环", () => SetPlaybackMode(PixelEmojiPlaybackMode.Loop), 64f, 32f);
-        onceButton = AddCompactButton(controls.transform, "单次", () => SetPlaybackMode(PixelEmojiPlaybackMode.Once), 64f, 32f);
+        AddCompactButton(controls.transform, TextCatalog.Text("新帧"), AddBlankFrame, 64f, 32f);
+        AddCompactButton(controls.transform, TextCatalog.Text("复制"), DuplicateFrame, 64f, 32f);
+        AddCompactButton(controls.transform, TextCatalog.Text("删除"), DeleteSelectedFrame, 64f, 32f);
+        movePreviousButton = AddCompactButton(controls.transform, TextCatalog.Text("前移"), () => MoveSelectedFrame(-1), 64f, 32f);
+        moveNextButton = AddCompactButton(controls.transform, TextCatalog.Text("后移"), () => MoveSelectedFrame(1), 64f, 32f);
+        previewButton = AddCompactButton(controls.transform, TextCatalog.Text("播放"), TogglePreview, 64f, 32f);
+        loopButton = AddCompactButton(controls.transform, TextCatalog.Text("循环"), () => SetPlaybackMode(PixelEmojiPlaybackMode.Loop), 64f, 32f);
+        onceButton = AddCompactButton(controls.transform, TextCatalog.Text("单次"), () => SetPlaybackMode(PixelEmojiPlaybackMode.Once), 64f, 32f);
         RefreshAnimationPanel(true);
     }
 
@@ -396,12 +397,12 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
         var layout=tools.AddComponent<VerticalLayoutGroup>();
         layout.padding=new RectOffset(8,8,12,12);layout.spacing=12;
         layout.childControlWidth=layout.childControlHeight=true;layout.childForceExpandWidth=true;layout.childForceExpandHeight=false;
-        AuraToolsUi.AddText(tools.transform,"颜色与参数",18,TextAnchor.MiddleLeft,AuraToolsUi.Text,32);
+        AuraToolsUi.AddText(tools.transform,TextCatalog.Text("颜色与参数"),18,TextAnchor.MiddleLeft,AuraToolsUi.Text,32);
         var sync=HorizontalRow(tools.transform,"Sync",40);
         AuraToolsUi.AddToggle(sync.transform,AuraToolsConfigService.PixelEmoji.SyncRemote,value=>
         {AuraToolsConfigService.PixelEmoji.SyncRemote=value;AuraToolsConfigService.SavePixelEmoji();});
-        AuraToolsUi.AddText(sync.transform,"联机展示收藏表情",14,TextAnchor.MiddleLeft,AuraToolsUi.Text,32,1);
-        AuraToolsUi.AddText(tools.transform,"色板 · 32 色",14,TextAnchor.MiddleLeft,AuraToolsUi.MutedText,24);
+        AuraToolsUi.AddText(sync.transform,TextCatalog.Text("联机展示收藏表情"),14,TextAnchor.MiddleLeft,AuraToolsUi.Text,32,1);
+        AuraToolsUi.AddText(tools.transform,TextCatalog.Text("色板 · 32 色"),14,TextAnchor.MiddleLeft,AuraToolsUi.MutedText,24);
         var palette=AuraToolsUi.CreateLayout("Palette",tools.transform);
         AuraToolsUi.SetFixedHeight(palette,124);
         var paletteGrid=palette.AddComponent<GridLayoutGroup>();paletteGrid.cellSize=new Vector2(28,28);
@@ -422,9 +423,9 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
         var referenceHeader = HorizontalRow(referencePanel.transform, "ReferenceHeader", 42f);
         var referenceHeaderLayout = referenceHeader.GetComponent<HorizontalLayoutGroup>();
         referenceHeaderLayout.padding = new RectOffset(4, 0, 0, 0);
-        AuraToolsUi.AddText(referenceHeader.transform, "参考叠图", AuraToolsUi.HintFontSize, TextAnchor.MiddleLeft, AuraToolsUi.Text, 40f, 0f, 88f);
-        AddCompactButton(referenceHeader.transform, "导入", ImportReference, 64f, 40f);
-        AddCompactButton(referenceHeader.transform,"展开",()=>SetReferenceControlsExpanded(!referenceControlsExpanded),64,40);
+        AuraToolsUi.AddText(referenceHeader.transform, TextCatalog.Text("参考叠图"), AuraToolsUi.HintFontSize, TextAnchor.MiddleLeft, AuraToolsUi.Text, 40f, 0f, 88f);
+        AddCompactButton(referenceHeader.transform, TextCatalog.Text("导入"), ImportReference, 64f, 40f);
+        AddCompactButton(referenceHeader.transform,TextCatalog.Text("展开"),()=>SetReferenceControlsExpanded(!referenceControlsExpanded),64,40);
 
         referenceDetails = AuraToolsUi.CreateLayout("ReferenceDetails", referencePanel.transform);
         ToolboxDetailUi.FluidHeight(referenceDetails);
@@ -437,13 +438,13 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
         var referenceActions = HorizontalRow(referenceDetails.transform, "ReferenceActions", 34f);
         var referenceActionLayout = referenceActions.GetComponent<HorizontalLayoutGroup>();
         referenceActionLayout.padding = new RectOffset(0, 0, 0, 0);
-        referenceMoveButton = AddCompactButton(referenceActions.transform, "移动参考图", ToggleReferenceMove, 92f, 34f);
-        AddCompactButton(referenceActions.transform, "居中", CenterReference, 64f, 34f);
-        AddCompactButton(referenceActions.transform, "移除", RemoveReference, 64f, 34f);
+        referenceMoveButton = AddCompactButton(referenceActions.transform, TextCatalog.Text("移动参考图"), ToggleReferenceMove, 92f, 34f);
+        AddCompactButton(referenceActions.transform, TextCatalog.Text("居中"), CenterReference, 64f, 34f);
+        AddCompactButton(referenceActions.transform, TextCatalog.Text("移除"), RemoveReference, 64f, 34f);
 
         referenceScaleSlider = AddRangeSlider(
             referenceDetails.transform,
-            "缩放",
+            TextCatalog.Text("缩放"),
             PixelEmojiReferencePolicy.MinimumScalePercent,
             PixelEmojiReferencePolicy.MaximumScalePercent,
             referenceScalePercent,
@@ -451,14 +452,14 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
             "%");
         referenceOpacitySlider = AddRangeSlider(
             referenceDetails.transform,
-            "透明度",
+            TextCatalog.Text("透明度"),
             PixelEmojiReferencePolicy.MinimumOpacityPercent,
             PixelEmojiReferencePolicy.MaximumOpacityPercent,
             referenceOpacityPercent,
             value => SetReferenceOpacity((int)value),
             "%");
 
-        var clear=AddCompactButton(tools.transform,"清空当前帧",Clear,140,40);
+        var clear=AddCompactButton(tools.transform,TextCatalog.Text("清空当前帧"),Clear,140,40);
         clear.GetComponent<ToolboxTextButtonV2>()?.SetKind(AuraTools.DetailUi.ToolboxControlKind.Destructive);
         SetReferenceControlsExpanded(false);
     }
@@ -466,7 +467,7 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
     {
         var button = AddCompactButton(parent, label, () =>
         {
-            SetTool(value, label + " · 色板 #" + selectedColor.ToString("00"));
+            SetTool(value, TextCatalog.Text("{0} · 色板 #{1}", label, selectedColor.ToString("00")));
         }, 64f, 40f);
         toolButtons[value] = button;
         ToolboxDetailUi.Selected(button, tool == value);
@@ -619,7 +620,7 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
 
     private void ImportReference()
     {
-        RefreshStatus("正在打开参考图片选择器……");
+        RefreshStatus(TextCatalog.Text("正在打开参考图片选择器……"));
         var initialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
         var sequence = ++referenceLoadSequence;
         OptionalFileDialog.PickImageFileAsync(initialDirectory, result =>
@@ -630,12 +631,12 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
             }
             if (result.Status == OptionalFileDialogStatus.Cancelled)
             {
-                RefreshStatus("已取消导入参考图");
+                RefreshStatus(TextCatalog.Text("已取消导入参考图"));
                 return;
             }
             if (!result.Selected)
             {
-                RefreshStatus("无法打开参考图片：" + result.Message, true);
+                RefreshStatus(TextCatalog.Text("无法打开参考图片：{0}", result.Message), true);
                 return;
             }
 
@@ -650,7 +651,7 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
             var file = new FileInfo(path);
             if (!file.Exists || file.Length <= 0 || file.Length > PixelEmojiReferencePolicy.MaximumSourceBytes)
             {
-                RefreshStatus("参考图片不存在、为空或超过 32 MB。", true);
+                RefreshStatus(TextCatalog.Text("参考图片不存在、为空或超过 32 MB。"), true);
                 return;
             }
             StartCoroutine(LoadReferenceCoroutine(file.FullName, file.Length, sequence));
@@ -658,13 +659,13 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
         catch (Exception ex)
         {
             AuraToolsLog.Warn("[PixelEmoji] reference image load failed: " + ex.Message);
-            RefreshStatus("参考图片读取失败：" + ex.Message, true);
+            RefreshStatus(TextCatalog.Text("参考图片读取失败：{0}", ex.Message), true);
         }
     }
 
     private IEnumerator LoadReferenceCoroutine(string path, long sourceBytes, int sequence)
     {
-        RefreshStatus("正在读取参考图片……");
+        RefreshStatus(TextCatalog.Text("正在读取参考图片……"));
         UnityWebRequest? request = null;
         try
         {
@@ -673,7 +674,7 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
         catch (Exception ex)
         {
             AuraToolsLog.Warn("[PixelEmoji] reference request creation failed: " + ex.Message);
-            RefreshStatus("无法读取参考图片：" + ex.Message, true);
+            RefreshStatus(TextCatalog.Text("无法读取参考图片：{0}", ex.Message), true);
             yield break;
         }
 
@@ -686,7 +687,7 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
             }
             if (request.result != UnityWebRequest.Result.Success)
             {
-                RefreshStatus("参考图片读取失败：" + request.error, true);
+                RefreshStatus(TextCatalog.Text("参考图片读取失败：{0}", request.error), true);
                 yield break;
             }
 
@@ -695,7 +696,7 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
                 || !PixelEmojiReferencePolicy.IsSupportedSource(sourceBytes, loaded.width, loaded.height))
             {
                 if (loaded != null) Object.Destroy(loaded);
-                RefreshStatus("参考图片无法读取，或尺寸超过 8192×8192。", true);
+                RefreshStatus(TextCatalog.Text("参考图片无法读取，或尺寸超过 8192×8192。"), true);
                 yield break;
             }
 
@@ -726,20 +727,20 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
         SetReferenceControlsExpanded(true);
         UseReferenceLogicalSize();
         CenterReference(false);
-        SetTool(PixelEmojiTool.ReferenceMove, "参考图已导入；100%=1源像素/1画布格，可拖动定位");
+        SetTool(PixelEmojiTool.ReferenceMove, TextCatalog.Text("参考图已导入；100%=1源像素/1画布格，可拖动定位"));
     }
 
     private void ToggleReferenceMove()
     {
         if (referenceTexture == null)
         {
-            RefreshStatus("请先导入参考图。", true);
+            RefreshStatus(TextCatalog.Text("请先导入参考图。"), true);
             return;
         }
 
         SetTool(
             tool == PixelEmojiTool.ReferenceMove ? PixelEmojiTool.Pencil : PixelEmojiTool.ReferenceMove,
-            tool == PixelEmojiTool.ReferenceMove ? "已停止移动参考图" : "移动参考图：在画布内拖动定位");
+            tool == PixelEmojiTool.ReferenceMove ? TextCatalog.Text("已停止移动参考图") : TextCatalog.Text("移动参考图：在画布内拖动定位"));
     }
 
     private void SetReferenceScale(int value)
@@ -778,12 +779,12 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
     {
         if (referenceTexture == null || referenceRect == null)
         {
-            if (showStatus) RefreshStatus("当前没有参考图。", true);
+            if (showStatus) RefreshStatus(TextCatalog.Text("当前没有参考图。"), true);
             return;
         }
 
         referenceRect.anchoredPosition = Vector2.zero;
-        if (showStatus) RefreshStatus("参考图已居中");
+        if (showStatus) RefreshStatus(TextCatalog.Text("参考图已居中"));
     }
 
     private void RemoveReference()
@@ -791,7 +792,7 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
         referenceLoadSequence++;
         if (referenceTexture == null)
         {
-            RefreshStatus("当前没有参考图；未完成的导入已取消。", true);
+            RefreshStatus(TextCatalog.Text("当前没有参考图；未完成的导入已取消。"), true);
             return;
         }
 
@@ -807,7 +808,7 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
             referenceRect.anchoredPosition = Vector2.zero;
             referenceRect.localScale = Vector3.one;
         }
-        SetTool(PixelEmojiTool.Pencil, "参考图已移除");
+        SetTool(PixelEmojiTool.Pencil, TextCatalog.Text("参考图已移除"));
     }
 
     private void UseReferenceLogicalSize()
@@ -845,7 +846,7 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
             var label = referenceMoveButton.GetComponentInChildren<Text>(true);
             if (label != null)
             {
-                label.text = tool == PixelEmojiTool.ReferenceMove ? "停止移动" : "移动参考图";
+                label.text = tool == PixelEmojiTool.ReferenceMove ? TextCatalog.Text("停止移动") : TextCatalog.Text("移动参考图");
             }
         }
         RefreshStatus(message);
@@ -877,7 +878,7 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
         var items = PixelEmojiLibraryStore.GetItems();
         if (items.Count == 0)
         {
-            AuraToolsUi.AddText(libraryContent, "暂无作品。先在上方画布创作，然后选择保存。", AuraToolsUi.BodyFontSize, TextAnchor.MiddleLeft, AuraToolsUi.MutedText, 54f);
+            AuraToolsUi.AddText(libraryContent, TextCatalog.Text("暂无作品。先在上方画布创作，然后选择保存。"), AuraToolsUi.BodyFontSize, TextAnchor.MiddleLeft, AuraToolsUi.MutedText, 54f);
             return;
         }
 
@@ -918,19 +919,19 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
             preview.color = Color.white;
             preview.preserveAspect = true;
             preview.raycastTarget = false;
-            var playbackLabel = item.PlaybackMode == PixelEmojiPlaybackMode.Loop ? "循环" : "单次";
+            var playbackLabel = item.PlaybackMode == PixelEmojiPlaybackMode.Loop ? TextCatalog.Text("循环") : TextCatalog.Text("单次");
             AuraToolsUi.AddText(
                 row.transform,
-                item.Name + " · " + itemFrames.Count + "帧 · " + playbackLabel,
+                TextCatalog.Text("{0} · {1}帧 · {2}", item.Name, itemFrames.Count, playbackLabel),
                 AuraToolsUi.BodyFontSize,
                 TextAnchor.MiddleLeft,
                 AuraToolsUi.Text,
                 66f,
                 1f);
             var favorite = AuraToolsConfigService.PixelEmoji.IsFavorite(item.Id);
-            AuraToolsUi.AddButton(row.transform, favorite ? "取消收藏" : "收藏", () => ToggleFavorite(item.Id, !favorite), 104f);
-            AuraToolsUi.AddButton(row.transform, "编辑", () => LoadDocument(item), 76f);
-            AuraToolsUi.AddButton(row.transform, pendingDeleteId == item.Id ? "确认删除" : "删除", () => DeleteDocument(item.Id), 94f);
+            AuraToolsUi.AddButton(row.transform, favorite ? TextCatalog.Text("取消收藏") : TextCatalog.Text("收藏"), () => ToggleFavorite(item.Id, !favorite), 104f);
+            AuraToolsUi.AddButton(row.transform, TextCatalog.Text("编辑"), () => LoadDocument(item), 76f);
+            AuraToolsUi.AddButton(row.transform, pendingDeleteId == item.Id ? TextCatalog.Text("确认删除") : TextCatalog.Text("删除"), () => DeleteDocument(item.Id), 94f);
         }
     }
 
@@ -938,7 +939,7 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
     {
         StopPreview(false);
         currentId = "";
-        currentName = "未命名表情";
+        currentName = TextCatalog.Text("未命名表情");
         frames = new List<byte[]> { PixelEmojiCodec.Blank() };
         selectedFrameIndex = 0;
         playbackMode = PixelEmojiPlaybackMode.Loop;
@@ -948,14 +949,14 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
         if (nameInput != null) nameInput.text = currentName;
         RefreshCanvas();
         RefreshAnimationPanel(true);
-        RefreshStatus("已新建空白作品");
+        RefreshStatus(TextCatalog.Text("已新建空白作品"));
     }
 
     private void LoadDocument(PixelEmojiDocument item)
     {
         if (!item.TryReadFrames(out var loadedFrames))
         {
-            RefreshStatus("作品数据损坏，无法编辑", true);
+            RefreshStatus(TextCatalog.Text("作品数据损坏，无法编辑"), true);
             return;
         }
         StopPreview(false);
@@ -970,7 +971,7 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
         if (nameInput != null) nameInput.text = currentName;
         RefreshCanvas();
         RefreshAnimationPanel(true);
-        RefreshStatus("正在编辑：" + currentName + "（" + frames.Count + "帧）");
+        RefreshStatus(TextCatalog.Text("正在编辑：{0}（{1}帧）", currentName, frames.Count));
     }
 
     private void Save(bool favorite)
@@ -1001,17 +1002,16 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
 
         if (favorite && !AuraToolsPixelEmojiRuntime.SetFavorite(saved.Id, true, out error))
         {
-            RefreshStatus("作品已保存，但收藏失败：" + error, true);
+            RefreshStatus(TextCatalog.Text("作品已保存，但收藏失败：{0}", error), true);
         }
         else if (exportError.Length > 0)
         {
-            RefreshStatus("作品已保存，但PNG序列导出失败：" + exportError, true);
+            RefreshStatus(TextCatalog.Text("作品已保存，但PNG序列导出失败：{0}", exportError), true);
         }
         else
         {
             RefreshStatus(
-                (favorite ? "已保存并加入冒险表情列表尾部" : "作品已保存（未收藏）")
-                + "；已导出 " + frames.Count + " 帧PNG");
+                TextCatalog.Text("{0}；已导出 {1} 帧PNG", (favorite ? TextCatalog.Text("已保存并加入冒险表情列表尾部") : TextCatalog.Text("作品已保存（未收藏）")), frames.Count));
         }
         RebuildLibrary();
     }
@@ -1025,7 +1025,7 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
         }
         else
         {
-            RefreshStatus(favorite ? "已收藏，下次打开冒险表情列表时生效" : "已取消收藏");
+            RefreshStatus(favorite ? TextCatalog.Text("已收藏，下次打开冒险表情列表时生效") : TextCatalog.Text("已取消收藏"));
         }
         RebuildLibrary();
     }
@@ -1035,7 +1035,7 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
         if (!string.Equals(pendingDeleteId, itemId, StringComparison.OrdinalIgnoreCase))
         {
             pendingDeleteId = itemId;
-            RefreshStatus("再次点击“确认删除”将永久删除该作品", true);
+            RefreshStatus(TextCatalog.Text("再次点击“确认删除”将永久删除该作品"), true);
             RebuildLibrary();
             return;
         }
@@ -1050,7 +1050,7 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
         {
             NewDocument();
         }
-        RefreshStatus("作品已删除");
+        RefreshStatus(TextCatalog.Text("作品已删除"));
         RebuildLibrary();
     }
 
@@ -1090,14 +1090,14 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
         BeginMutation();
         pixels = PixelEmojiCodec.Blank();
         RefreshCanvas();
-        RefreshStatus("画布已清空，可撤销");
+        RefreshStatus(TextCatalog.Text("画布已清空，可撤销"));
     }
 
     private void AddBlankFrame()
     {
         if (frames.Count >= PixelEmojiAnimationCodec.MaximumFrames)
         {
-            RefreshStatus("动画帧已达到8帧上限。", true);
+            RefreshStatus(TextCatalog.Text("动画帧已达到8帧上限。"), true);
             return;
         }
 
@@ -1106,14 +1106,14 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
         frames.Insert(selectedFrameIndex, PixelEmojiCodec.Blank());
         RefreshCanvas();
         RefreshAnimationPanel(true);
-        RefreshStatus("已添加空白帧 " + (selectedFrameIndex + 1) + "/" + frames.Count);
+        RefreshStatus(TextCatalog.Text("已添加空白帧 {0}/{1}", (selectedFrameIndex + 1), frames.Count));
     }
 
     private void DuplicateFrame()
     {
         if (frames.Count >= PixelEmojiAnimationCodec.MaximumFrames)
         {
-            RefreshStatus("动画帧已达到8帧上限。", true);
+            RefreshStatus(TextCatalog.Text("动画帧已达到8帧上限。"), true);
             return;
         }
 
@@ -1123,14 +1123,14 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
         frames.Insert(selectedFrameIndex, inherited);
         RefreshCanvas();
         RefreshAnimationPanel(true);
-        RefreshStatus("已继承上一帧为第 " + (selectedFrameIndex + 1) + " 帧");
+        RefreshStatus(TextCatalog.Text("已继承上一帧为第 {0} 帧", (selectedFrameIndex + 1)));
     }
 
     private void DeleteSelectedFrame()
     {
         if (frames.Count <= PixelEmojiAnimationCodec.MinimumFrames)
         {
-            RefreshStatus("作品必须至少保留1帧。", true);
+            RefreshStatus(TextCatalog.Text("作品必须至少保留1帧。"), true);
             return;
         }
 
@@ -1139,14 +1139,14 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
         selectedFrameIndex = Mathf.Clamp(selectedFrameIndex, 0, frames.Count - 1);
         RefreshCanvas();
         RefreshAnimationPanel(true);
-        RefreshStatus("已删除所选帧，可撤销");
+        RefreshStatus(TextCatalog.Text("已删除所选帧，可撤销"));
     }
 
     private void MoveSelectedFrame(int direction)
     {
         if (!PixelEmojiAnimationCodec.CanSwapAdjacent(frames, selectedFrameIndex, direction))
         {
-            RefreshStatus("所选帧已经位于边界。", true);
+            RefreshStatus(TextCatalog.Text("所选帧已经位于边界。"), true);
             return;
         }
 
@@ -1159,14 +1159,14 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
                 out selectedFrameIndex))
         {
             undo.RemoveAt(undo.Count - 1);
-            RefreshStatus("帧交换失败，作品顺序未改变。", true);
+            RefreshStatus(TextCatalog.Text("帧交换失败，作品顺序未改变。"), true);
             return;
         }
 
         RefreshCanvas();
         RefreshAnimationPanel(true);
         RefreshStatus(
-            "已交换第 " + (previousIndex + 1) + " 帧与第 " + (selectedFrameIndex + 1) + " 帧");
+            TextCatalog.Text("已交换第 {0} 帧与第 {1} 帧", (previousIndex + 1), (selectedFrameIndex + 1)));
     }
 
     private void SelectFrame(int frameIndex)
@@ -1180,7 +1180,7 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
         selectedFrameIndex = frameIndex;
         RefreshCanvas();
         RefreshAnimationPanel(false);
-        RefreshStatus("正在编辑第 " + (selectedFrameIndex + 1) + "/" + frames.Count + " 帧");
+        RefreshStatus(TextCatalog.Text("正在编辑第 {0}/{1} 帧", (selectedFrameIndex + 1), frames.Count));
     }
 
     private void SetPlaybackMode(PixelEmojiPlaybackMode mode)
@@ -1193,7 +1193,7 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
         BeginMutation();
         playbackMode = mode;
         RefreshAnimationPanel(false);
-        RefreshStatus(mode == PixelEmojiPlaybackMode.Loop ? "动画将循环播放" : "动画将单次播放并停在末帧");
+        RefreshStatus(mode == PixelEmojiPlaybackMode.Loop ? TextCatalog.Text("动画将循环播放") : TextCatalog.Text("动画将单次播放并停在末帧"));
     }
 
     private void TogglePreview()
@@ -1201,7 +1201,7 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
         if (previewPlaying)
         {
             StopPreview(true);
-            RefreshStatus("动画预览已停止");
+            RefreshStatus(TextCatalog.Text("动画预览已停止"));
             return;
         }
 
@@ -1210,7 +1210,7 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
         previewElapsed = 0f;
         canvas?.Refresh();
         RefreshAnimationPanel(false);
-        RefreshStatus("正在以0.2秒/帧预览 · " + (playbackMode == PixelEmojiPlaybackMode.Loop ? "循环" : "单次"));
+        RefreshStatus(TextCatalog.Text("正在以0.2秒/帧预览 · {0}", (playbackMode == PixelEmojiPlaybackMode.Loop ? TextCatalog.Text("循环") : TextCatalog.Text("单次"))));
     }
 
     private void StopPreview(bool refresh)
@@ -1256,7 +1256,7 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
             previewElapsed = 0f;
             canvas?.Refresh();
             RefreshAnimationPanel(false);
-            RefreshStatus("单次预览已完成，已返回编辑帧");
+            RefreshStatus(TextCatalog.Text("单次预览已完成，已返回编辑帧"));
             return;
         }
         else
@@ -1299,7 +1299,7 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
         if (previewButton != null)
         {
             var label = previewButton.GetComponentInChildren<Text>(true);
-            if (label != null) label.text = previewPlaying ? "停止" : "播放";
+            if (label != null) label.text = previewPlaying ? TextCatalog.Text("停止") : TextCatalog.Text("播放");
         }
         SetModeButtonState(loopButton, playbackMode == PixelEmojiPlaybackMode.Loop);
         SetModeButtonState(onceButton, playbackMode == PixelEmojiPlaybackMode.Once);
@@ -1348,10 +1348,10 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
         }
         if (tool == PixelEmojiTool.Eraser || tool == PixelEmojiTool.ReferenceMove)
         {
-            SetTool(PixelEmojiTool.Pencil, "色板 #" + selectedColor.ToString("00"));
+            SetTool(PixelEmojiTool.Pencil, TextCatalog.Text("色板 #{0}", selectedColor.ToString("00")));
             return;
         }
-        RefreshStatus("色板 #" + selectedColor.ToString("00"));
+        RefreshStatus(TextCatalog.Text("色板 #{0}", selectedColor.ToString("00")));
     }
 
     private void RefreshCanvas()
@@ -1370,7 +1370,7 @@ internal sealed class PixelEmojiWorkshopController : MonoBehaviour
     private static string NormalizeName(string value)
     {
         var name = (value ?? "").Trim();
-        if (name.Length == 0) name = "未命名表情";
+        if (name.Length == 0) name = TextCatalog.Text("未命名表情");
         return name.Length <= 32 ? name : name.Substring(0, 32);
     }
 

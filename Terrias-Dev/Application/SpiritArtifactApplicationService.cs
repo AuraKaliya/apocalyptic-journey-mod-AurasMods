@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -44,7 +45,7 @@ public static class SpiritArtifactApplicationService
     {
         lock (Gate)
         {
-            if (!IsReady) return Failure("圣遗物系统或账号档案尚未就绪。");
+            if (!IsReady) return Failure(TextCatalog.Text("圣遗物系统或账号档案尚未就绪。"));
             ReconcilePreparedDraw();
             var token = Guid.NewGuid().ToString("N");
             SpiritArtifactOperationResult prepared;
@@ -88,14 +89,14 @@ public static class SpiritArtifactApplicationService
                 }
                 catch { }
                 TerriasLog.Error("[SpiritArtifact] draw commit failed", ex);
-                return Failure("圣遗物入库失败，真理之晶已经退还。");
+                return Failure(TextCatalog.Text("圣遗物入库失败，真理之晶已经退还。"));
             }
         }
     }
 
     public static SpiritArtifactOperationResult SetTarget(string poolId, string setId)
     {
-        if (!IsReady) return Failure("圣遗物系统尚未就绪。");
+        if (!IsReady) return Failure(TextCatalog.Text("圣遗物系统尚未就绪。"));
         return SpiritCollectionService.ArtifactTransaction(
             document => SpiritArtifactInventoryService.SetTarget(document, poolId, setId),
             result => result.Success);
@@ -103,7 +104,7 @@ public static class SpiritArtifactApplicationService
 
     public static SpiritArtifactOperationResult Upgrade(string artifactUid)
     {
-        if (!IsReady) return Failure("圣遗物系统尚未就绪。");
+        if (!IsReady) return Failure(TextCatalog.Text("圣遗物系统尚未就绪。"));
         using var random = new SpiritArtifactCryptoRandom();
         return SpiritCollectionService.ArtifactTransaction(
             document => SpiritArtifactInventoryService.Upgrade(document, artifactUid, random),
@@ -112,7 +113,7 @@ public static class SpiritArtifactApplicationService
 
     public static SpiritArtifactOperationResult ToggleLock(string artifactUid)
     {
-        if (!IsReady) return Failure("圣遗物系统尚未就绪。");
+        if (!IsReady) return Failure(TextCatalog.Text("圣遗物系统尚未就绪。"));
         return SpiritCollectionService.ArtifactTransaction(
             document => SpiritArtifactInventoryService.ToggleLock(document, artifactUid),
             result => result.Success);
@@ -120,7 +121,7 @@ public static class SpiritArtifactApplicationService
 
     public static SpiritArtifactOperationResult SetLock(IReadOnlyCollection<string> artifactUids, bool locked)
     {
-        if (!IsReady) return Failure("圣遗物系统尚未就绪。");
+        if (!IsReady) return Failure(TextCatalog.Text("圣遗物系统尚未就绪。"));
         return SpiritCollectionService.ArtifactTransaction(
             document => SpiritArtifactInventoryService.SetLock(document, artifactUids, locked),
             result => result.Success);
@@ -128,7 +129,7 @@ public static class SpiritArtifactApplicationService
 
     public static SpiritArtifactOperationResult Dismantle(IReadOnlyCollection<string> artifactUids)
     {
-        if (!IsReady) return Failure("圣遗物系统尚未就绪。");
+        if (!IsReady) return Failure(TextCatalog.Text("圣遗物系统尚未就绪。"));
         return SpiritCollectionService.ArtifactTransaction(
             document => SpiritArtifactInventoryService.Dismantle(document, artifactUids),
             result => result.Success);
@@ -136,7 +137,7 @@ public static class SpiritArtifactApplicationService
 
     public static SpiritArtifactOperationResult Equip(string spiritUid, string artifactUid)
     {
-        if (!IsReady) return Failure("圣遗物系统尚未就绪。");
+        if (!IsReady) return Failure(TextCatalog.Text("圣遗物系统尚未就绪。"));
         return SpiritCollectionService.ArtifactTransaction(
             document => SpiritArtifactInventoryService.Equip(document, spiritUid, artifactUid),
             result => result.Success);
@@ -144,7 +145,7 @@ public static class SpiritArtifactApplicationService
 
     public static SpiritArtifactOperationResult Unequip(string spiritUid, string slotId)
     {
-        if (!IsReady) return Failure("圣遗物系统尚未就绪。");
+        if (!IsReady) return Failure(TextCatalog.Text("圣遗物系统尚未就绪。"));
         return SpiritCollectionService.ArtifactTransaction(
             document => SpiritArtifactInventoryService.Unequip(document, spiritUid, slotId),
             result => result.Success);
@@ -152,7 +153,7 @@ public static class SpiritArtifactApplicationService
 
     public static SpiritArtifactOperationResult SaveCurrentPreset(string spiritUid, string name = "")
     {
-        if (!IsReady) return Failure("圣遗物系统尚未就绪。");
+        if (!IsReady) return Failure(TextCatalog.Text("圣遗物系统尚未就绪。"));
         return SpiritCollectionService.ArtifactTransaction(
             document =>
             {
@@ -167,7 +168,7 @@ public static class SpiritArtifactApplicationService
 
     public static SpiritArtifactOperationResult SavePreset(SpiritArtifactPreset preset)
     {
-        if (!IsReady) return Failure("圣遗物系统尚未就绪。");
+        if (!IsReady) return Failure(TextCatalog.Text("圣遗物系统尚未就绪。"));
         var draft = preset?.Clone() ?? new SpiritArtifactPreset();
         return SpiritCollectionService.ArtifactTransaction(
             document => SpiritArtifactPresetService.Save(document, draft),
@@ -176,7 +177,7 @@ public static class SpiritArtifactApplicationService
 
     public static SpiritArtifactOperationResult DeletePreset(string presetUid)
     {
-        if (!IsReady) return Failure("圣遗物系统尚未就绪。");
+        if (!IsReady) return Failure(TextCatalog.Text("圣遗物系统尚未就绪。"));
         return SpiritCollectionService.ArtifactTransaction(
             document => SpiritArtifactPresetService.Delete(document, presetUid),
             result => result.Success);
@@ -184,7 +185,7 @@ public static class SpiritArtifactApplicationService
 
     public static SpiritArtifactOperationResult MovePreset(string presetUid, int delta)
     {
-        if (!IsReady) return Failure("圣遗物系统尚未就绪。");
+        if (!IsReady) return Failure(TextCatalog.Text("圣遗物系统尚未就绪。"));
         return SpiritCollectionService.ArtifactTransaction(
             document => SpiritArtifactPresetService.Move(document, presetUid, delta),
             result => result.Success);
@@ -192,7 +193,7 @@ public static class SpiritArtifactApplicationService
 
     public static SpiritArtifactOperationResult ApplyPreset(string spiritUid, string presetUid)
     {
-        if (!IsReady) return Failure("圣遗物系统尚未就绪。");
+        if (!IsReady) return Failure(TextCatalog.Text("圣遗物系统尚未就绪。"));
         return SpiritCollectionService.ArtifactTransaction(
             document => SpiritArtifactPresetService.Apply(document, spiritUid, presetUid),
             result => result.Success);
@@ -200,7 +201,7 @@ public static class SpiritArtifactApplicationService
 
     public static SpiritArtifactOperationResult AcknowledgeReveal(string token)
     {
-        if (!IsReady) return Failure("圣遗物系统尚未就绪。");
+        if (!IsReady) return Failure(TextCatalog.Text("圣遗物系统尚未就绪。"));
         return SpiritCollectionService.ArtifactTransaction(
             document => SpiritArtifactInventoryService.AcknowledgeReveal(document, token),
             result => result.Success);
@@ -257,6 +258,6 @@ public static class SpiritArtifactApplicationService
         }
     }
 
-    private static SpiritArtifactOperationResult Failure(string reason) => new() { Reason = reason ?? "圣遗物操作失败。" };
+    private static SpiritArtifactOperationResult Failure(string reason) => new() { Reason = reason ?? TextCatalog.Text("圣遗物操作失败。") };
     private static bool Same(string? left, string? right) => string.Equals(left ?? "", right ?? "", StringComparison.Ordinal);
 }

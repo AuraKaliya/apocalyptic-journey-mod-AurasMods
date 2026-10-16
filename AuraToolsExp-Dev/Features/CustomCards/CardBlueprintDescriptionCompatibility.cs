@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -25,7 +26,7 @@ public static class CardBlueprintDescriptionCompatibility
             var line=lines[i];var body=line.TrimStart(' ');int indent=line.Length-body.Length;
             bool triggerEnd=i==lines.Length-1||lines[i+1].Length>0&&lines[i+1][0]!=' ';
             if(indent==2&&body=="结束本次流程。"&&triggerEnd)continue;
-            if(body=="结束本次流程。")body="不再执行此次触发的后续效果。";
+            if(body=="结束本次流程。")body=TextCatalog.Text("不再执行此次触发的后续效果。");
             int separator=body.IndexOf(" · ",StringComparison.Ordinal);
             if(separator>0)
             {

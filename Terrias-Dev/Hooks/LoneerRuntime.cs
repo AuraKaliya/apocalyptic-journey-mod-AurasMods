@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using AuraShared.Core;
@@ -138,15 +139,15 @@ public static class LoneerRuntime
     {
         if (string.Equals(reason, "card-ui-busy", StringComparison.Ordinal))
         {
-            PlayerApi.ShowCaption("当前动作尚未结束，晨星祈愿未释放。");
+            PlayerApi.ShowCaption(TextCatalog.Text("当前动作尚未结束，晨星祈愿未释放。"));
         }
         else if (reason.StartsWith("fight-", StringComparison.Ordinal) || reason.StartsWith("status-", StringComparison.Ordinal))
         {
-            PlayerApi.ShowCaption("当前尚不可行动，晨星祈愿未释放。");
+            PlayerApi.ShowCaption(TextCatalog.Text("当前尚不可行动，晨星祈愿未释放。"));
         }
         else if (string.Equals(reason, "skill-time-missing", StringComparison.Ordinal))
         {
-            PlayerApi.ShowCaption("晨星祈愿状态正在同步，请重新使用。");
+            PlayerApi.ShowCaption(TextCatalog.Text("晨星祈愿状态正在同步，请重新使用。"));
         }
     }
 

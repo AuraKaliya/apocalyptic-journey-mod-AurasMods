@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using Terrias.Dll.Contracts;
 using System;
 using System.Collections.Generic;
@@ -110,7 +111,7 @@ public static class SpiritCaptureService
             state.Success = EnemyCaptureSettlementApi.Settle(target, snapshot, resolution.Profile, token ?? "");
             if (!state.Success)
             {
-                state.Reason = "敌人离场结算失败。";
+                state.Reason = TextCatalog.Text("敌人离场结算失败。");
             }
         }
 
@@ -212,17 +213,17 @@ public static class SpiritCaptureService
     {
         if (protocolVersion != CompanionAuthorityService.ProjectionProtocolVersion)
         {
-            return "捕获协议版本不一致。";
+            return TextCatalog.Text("捕获协议版本不一致。");
         }
         if (battleEpoch != CompanionAuthorityService.BattleEpoch)
         {
-            return "当前战斗状态已失效。";
+            return TextCatalog.Text("当前战斗状态已失效。");
         }
         if (!sender.IsAvailable || !sender.IsLobbyMember)
         {
-            return "无法确认操作玩家。";
+            return TextCatalog.Text("无法确认操作玩家。");
         }
-        return SenderOwnsStatus(sender.PlayerId, ownerStatusId) ? "" : "当前角色不属于该玩家。";
+        return SenderOwnsStatus(sender.PlayerId, ownerStatusId) ? "" : TextCatalog.Text("当前角色不属于该玩家。");
     }
 
     private static bool SenderOwnsStatus(string playerId, string ownerStatusId)

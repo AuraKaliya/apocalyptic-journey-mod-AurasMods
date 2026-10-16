@@ -1,3 +1,5 @@
+using Terrias.Dll.Infrastructure;
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using AuraUi.Shared;
 using Terrias.Dll.Mechanics;
@@ -50,7 +52,7 @@ public sealed class StarScoreHudTooltipView : MonoBehaviour
         }
 
         lastContentKey = contentKey;
-        headerText.text = "\u5f53\u524d\u661f\u8c31\uff1a" + StarScoreCadenceCatalog.CurrentStateText(snapshot.Notes);
+        headerText.text = TextCatalog.Text("当前星谱：{0}", StarScoreCadenceCatalog.CurrentStateText(snapshot.Notes));
         ClearChildren(contentRoot);
 
         var rows = StarScoreCadenceCatalog.CandidatesForPrefix(snapshot.Notes);
@@ -62,7 +64,7 @@ public sealed class StarScoreHudTooltipView : MonoBehaviour
 
         if (rows.Count > MaxRows)
         {
-            CreateRow(contentRoot, "\u5176\u4f59\u7ec4\u5408\uff1a\u4e09\u58f0\u548c\u5f26\u3002\u4f59\u97f3+1\uff1b\u62bd1\u5f20\u724c", RowTint, MutedTextColor);
+            CreateRow(contentRoot, TextCatalog.Text("其余组合：三声和弦。余音+1；抽1张牌"), RowTint, MutedTextColor);
         }
 
         gameObject.SetActive(true);

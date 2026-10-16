@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System.Collections.Generic;
 using System.Linq;
 using AuraToolsExp.Dll.Config;
@@ -50,8 +51,8 @@ internal static class StarterDeckProfileResolver
         {
             RoleId = resolved.RoleId,
             DisplayName = string.IsNullOrWhiteSpace(resolved.RoleId)
-                ? "全局自定义开局"
-                : RoleCatalog.GetDisplayName(resolved.RoleId) + " 自定义开局",
+                ? TextCatalog.Text("全局自定义开局")
+                : TextCatalog.Text("{0} 自定义开局", RoleCatalog.GetDisplayName(resolved.RoleId)),
             InheritCards = false,
             InheritRelics = false,
             CardIds = resolved.CardIds,

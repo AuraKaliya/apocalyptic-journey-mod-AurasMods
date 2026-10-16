@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -269,7 +270,7 @@ public static class AuraToolsAutoBattleRuntime
             && string.IsNullOrWhiteSpace(selectedModelId))
         {
             status = SnapshotModelApplicationStatus();
-            message = "请先从模型库选择一个模型";
+            message = TextCatalog.Text("请先从模型库选择一个模型");
             return false;
         }
         if (!string.Equals(mode, "off", StringComparison.Ordinal)
@@ -280,7 +281,7 @@ public static class AuraToolsAutoBattleRuntime
                 out var gateReason))
         {
             status = SnapshotModelApplicationStatus();
-            message = "所选模型尚不能应用：" + gateReason;
+            message = TextCatalog.Text("所选模型尚不能应用：{0}", gateReason);
             return false;
         }
         if ((string.Equals(mode, "trial", StringComparison.Ordinal)
@@ -292,7 +293,7 @@ public static class AuraToolsAutoBattleRuntime
                     out var riskReason))
         {
             status = SnapshotModelApplicationStatus();
-            message = "所选模型尚不能主动接管：" + riskReason;
+            message = TextCatalog.Text("所选模型尚不能主动接管：{0}", riskReason);
             return false;
         }
 
@@ -306,10 +307,8 @@ public static class AuraToolsAutoBattleRuntime
             mode,
             StringComparison.Ordinal);
         message = applied
-            ? "模型应用状态已切换为" + ModelApplicationModeLabel(mode)
-            : "配置已保存，但运行时实际状态为"
-              + ModelApplicationModeLabel(status.EffectiveMode)
-              + "：" + status.Diagnostic;
+            ? TextCatalog.Text("模型应用状态已切换为{0}", ModelApplicationModeLabel(mode))
+            : TextCatalog.Text("配置已保存，但运行时实际状态为{0}：{1}", ModelApplicationModeLabel(status.EffectiveMode), status.Diagnostic);
         AuraToolsLog.Info(
             "[AutoBattle][ModelActivation] configured="
             + status.ConfiguredMode
@@ -336,7 +335,7 @@ public static class AuraToolsAutoBattleRuntime
                    EffectiveMode = "off",
                    SelectedModelId = settings.SelectedModelId ?? "",
                    LoadedModelId = "none",
-                   Diagnostic = "自动战斗运行时尚未初始化"
+                   Diagnostic = TextCatalog.Text("自动战斗运行时尚未初始化")
                };
     }
 
@@ -363,10 +362,10 @@ public static class AuraToolsAutoBattleRuntime
     {
         return value switch
         {
-            "shadow" => "观察模式",
-            "trial" => "试用",
-            "full" => "正式接管",
-            _ => "关闭"
+            "shadow" => TextCatalog.Text("观察模式"),
+            "trial" => TextCatalog.Text("试用"),
+            "full" => TextCatalog.Text("正式接管"),
+            _ => TextCatalog.Text("已关闭")
         };
     }
 
@@ -1139,7 +1138,7 @@ internal sealed class AuraToolsLiveCombatSession : MonoBehaviour
                 "[AutoBattle] live decision task could not be submitted: "
                 + ex.Message);
             lastModelDiagnostic =
-                "实时决策通道提交失败（未计入模型健康）：" + ex.Message;
+                TextCatalog.Text("实时决策通道提交失败（未计入模型健康）：{0}", ex.Message);
         }
     }
 
@@ -1211,17 +1210,17 @@ internal sealed class AuraToolsLiveCombatSession : MonoBehaviour
                 return;
             }
             AuraToolsAutoBattleGameValidationRuntime.RecordExecutionFailure(
-                "模型在事务看门狗期限内始终没有返回可执行动作");
+                TextCatalog.Text("模型在事务看门狗期限内始终没有返回可执行动作"));
             if (result.Authority == CombatLiveDecisionAuthority.Model)
             {
                 ReportTechnicalModelFailure(
                     "model-no-action",
-                    "模型在动作看门狗期限内没有返回合法动作");
+                    TextCatalog.Text("模型在动作看门狗期限内没有返回合法动作"));
                 ResetNoActionWatchdog();
                 nextDecisionAt = Time.unscaledTime + 0.05f;
                 return;
             }
-            StopWithReason("紧急策略也没有获得可执行动作");
+            StopWithReason(TextCatalog.Text("紧急策略也没有获得可执行动作"));
             return;
         }
 
@@ -1232,7 +1231,7 @@ internal sealed class AuraToolsLiveCombatSession : MonoBehaviour
             && string.Equals(settings.UnknownActionPolicy, "handoff", StringComparison.OrdinalIgnoreCase)
             && decision.Action.Semantics.Uncertainty >= 1.5d)
         {
-            StopWithReason("遇到未识别动作，已交还玩家");
+            StopWithReason(TextCatalog.Text("遇到未识别动作，已交还玩家"));
             return;
         }
 
@@ -1823,7 +1822,7 @@ internal sealed class AuraToolsLiveCombatSession : MonoBehaviour
             ClearPendingAction();
             transaction.Reset();
             DeactivateWithReason(
-                "交互动作在超时前未完成，已交还玩家，未将其误判为无效果动作");
+                TextCatalog.Text("交互动作在超时前未完成，已交还玩家，未将其误判为无效果动作"));
             return true;
         }
 
@@ -2388,13 +2387,13 @@ internal sealed class AuraToolsLiveCombatSession : MonoBehaviour
             modelLoadPending = false;
             modelLoadFailureReason = modelAvailable
                 ? ""
-                : "游戏主体验证模型缺少策略价值网络";
+                : TextCatalog.Text("游戏主体验证模型缺少策略价值网络");
             if (modelAvailable)
             {
                 technicalFallback.ModelRecovered();
             }
             ClearDecisionCache();
-            lastModelDiagnostic = "游戏主体验证专用加载=" + validationModelId;
+            lastModelDiagnostic = TextCatalog.Text("游戏主体验证专用加载={0}", validationModelId);
             AuraToolsLog.Info("[AutoBattle] " + lastModelDiagnostic);
             return;
         }
@@ -2414,8 +2413,7 @@ internal sealed class AuraToolsLiveCombatSession : MonoBehaviour
                     out var riskReason))
         {
             configuredMode = "shadow";
-            riskFallbackReason = "尚未确认模型使用风险，暂时只进行观察："
-                                 + riskReason;
+            riskFallbackReason = TextCatalog.Text("尚未确认模型使用风险，暂时只进行观察：{0}", riskReason);
         }
         var configurationKey = configuredMode
                                + "\n"
@@ -2453,7 +2451,7 @@ internal sealed class AuraToolsLiveCombatSession : MonoBehaviour
         {
             trainedModelMode = "off";
             AuraToolsAutoBattleModelRuntime.UnloadResidentModels();
-            lastModelDiagnostic = "模型应用已关闭，驻留权重已卸载";
+            lastModelDiagnostic = TextCatalog.Text("模型应用已关闭，驻留权重已卸载");
             currentDecisionOwner = "baseline";
             AuraToolsLog.Info("[AutoBattle] " + lastModelDiagnostic);
             return;
@@ -2461,8 +2459,8 @@ internal sealed class AuraToolsLiveCombatSession : MonoBehaviour
         trainedModelMode = configuredMode;
         modelLoadPending = true;
         lastModelDiagnostic = string.IsNullOrWhiteSpace(riskFallbackReason)
-            ? "模型正在后台加载"
-            : riskFallbackReason + "；模型正在后台加载";
+            ? TextCatalog.Text("模型正在后台加载")
+            : TextCatalog.Text("{0}；模型正在后台加载", riskFallbackReason);
         var queued = AuraSharedBackgroundWorkScheduler.Queue(
             new AuraSharedBackgroundWorkRequest<AutoBattleResidentModelSet>
             {
@@ -2496,7 +2494,7 @@ internal sealed class AuraToolsLiveCombatSession : MonoBehaviour
                     {
                         return;
                     }
-                    lastModelDiagnostic = "模型后台加载失败：" + ex.Message;
+                    lastModelDiagnostic = TextCatalog.Text("模型后台加载失败：{0}", ex.Message);
                     modelLoadPending = false;
                     modelAvailable = false;
                     modelLoadFailureReason = ex.Message;
@@ -2514,7 +2512,7 @@ internal sealed class AuraToolsLiveCombatSession : MonoBehaviour
             });
         if (!queued)
         {
-            lastModelDiagnostic = "模型后台加载任务未能提交";
+            lastModelDiagnostic = TextCatalog.Text("模型后台加载任务未能提交");
             modelLoadPending = false;
             modelAvailable = false;
             modelLoadFailureReason = lastModelDiagnostic;
@@ -2559,7 +2557,7 @@ internal sealed class AuraToolsLiveCombatSession : MonoBehaviour
         modelAvailable = loaded.PolicyValueLoaded;
         modelLoadFailureReason = modelAvailable
             ? ""
-            : "所选模型没有成功加载策略价值网络";
+            : TextCatalog.Text("所选模型没有成功加载策略价值网络");
         var diagnostic = loaded.Diagnostic;
         if (modelAvailable)
         {
@@ -2577,7 +2575,7 @@ internal sealed class AuraToolsLiveCombatSession : MonoBehaviour
                 modelLoadFailureReason,
                 isolateImmediately: true);
             currentDecisionOwner = "emergency-baseline";
-            diagnostic += "；已进入技术兜底：" + modelLoadFailureReason;
+            diagnostic += TextCatalog.Text("；已进入技术兜底：{0}", modelLoadFailureReason);
         }
         ClearDecisionCache();
         if (!string.Equals(lastModelDiagnostic, diagnostic, StringComparison.Ordinal))
@@ -2730,7 +2728,7 @@ internal sealed class AuraToolsLiveCombatSession : MonoBehaviour
 
         modelAvailable = false;
         modelLoadFailureReason = exception.Message;
-        lastModelDiagnostic = "影子模型推理异常：" + exception.Message;
+        lastModelDiagnostic = TextCatalog.Text("影子模型推理异常：{0}", exception.Message);
         AuraToolsLog.Warn(
             "[AutoBattle][ModelFailure] source="
             + source
@@ -2742,8 +2740,7 @@ internal sealed class AuraToolsLiveCombatSession : MonoBehaviour
     {
         technicalFallback.ReportFailure(kind, detail);
         currentDecisionOwner = "emergency-baseline";
-        lastModelDiagnostic = "模型技术故障，已启用可用性兜底："
-                              + technicalFallback.LastReason;
+        lastModelDiagnostic = TextCatalog.Text("模型技术故障，已启用可用性兜底：{0}", technicalFallback.LastReason);
         ClearDecisionCache();
         AuraToolsLog.Warn(
             "[AutoBattle][TechnicalFallback] reason="
@@ -2911,9 +2908,9 @@ internal sealed class AuraToolsLiveCombatSession : MonoBehaviour
         {
             return currentDecisionOwner switch
             {
-                "model" => "自动战斗：模型",
-                "emergency-baseline" => "自动战斗：兜底",
-                _ => "自动战斗：规则"
+                "model" => TextCatalog.Text("自动战斗：模型"),
+                "emergency-baseline" => TextCatalog.Text("自动战斗：兜底"),
+                _ => TextCatalog.Text("自动战斗：规则")
             };
         }
         return string.Equals(
@@ -2921,8 +2918,8 @@ internal sealed class AuraToolsLiveCombatSession : MonoBehaviour
                    "shadow",
                    StringComparison.OrdinalIgnoreCase)
                && modelAvailable
-            ? "影子模型：观察"
-            : "自动战斗：关";
+            ? TextCatalog.Text("影子模型：观察")
+            : TextCatalog.Text("自动战斗：关");
     }
 
     private static void PositionButton(Transform native, Transform clone)
@@ -2959,7 +2956,7 @@ internal sealed class AuraToolsLiveCombatSession : MonoBehaviour
     private void DeactivateWithReason(string reason)
     {
         var resolvedReason = string.IsNullOrWhiteSpace(reason)
-            ? "自动战斗已停止（未提供原因）"
+            ? TextCatalog.Text("自动战斗已停止（未提供原因）")
             : reason.Trim();
         AuraToolsLog.Warn(
             "[AutoBattle] stopped: " + resolvedReason
@@ -3453,8 +3450,7 @@ internal sealed class AuraToolsAutoBattleTrainingSink :
         {
             return false;
         }
-        writerDiagnostic = "正在重启训练样本 writer；上一故障："
-                           + writerDiagnostic;
+        writerDiagnostic = TextCatalog.Text("正在重启训练样本 writer；上一故障：{0}", writerDiagnostic);
         writerState = (int)TrainingWriterState.Running;
         writerThread = StartWriterThread();
         AuraToolsLog.Info(

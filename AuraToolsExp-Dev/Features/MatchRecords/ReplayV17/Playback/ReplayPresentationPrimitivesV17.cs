@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -279,22 +280,25 @@ internal sealed class ReplayAudioRuntimeV17 : IDisposable
         AudioClip? clip = null;
         var ownsClip = false;
         var bytes = assets.Bytes(cue.AssetSha256);
-        if (TryDecodePcm16(bytes, out var samples, out var channels, out var sampleRate))
+        var channels = 0;
+        var sampleRate = 0;
+        if (!string.IsNullOrWhiteSpace(cue.AssetSha256))
         {
+            var decoded = ReplayAudioDataV17.FromWave(bytes);
+            var samples = decoded.Samples; channels = decoded.Channels; sampleRate = decoded.SampleRate;
             clip = AudioClip.Create("ReplayAudio:" + cue.AssetSha256, samples.Length / channels, channels, sampleRate, false);
             if (AudioClipSetData?.Invoke(clip, new object[] { samples, 0 }) is not true)
             {
                 Object.Destroy(clip);
-                return;
+                throw new InvalidOperationException(TextCatalog.Text("回放 PCM 声音无法加载到 Unity。"));
             }
             ownsClip = true;
         }
         else if (!string.IsNullOrWhiteSpace(cue.ResourcePath))
         {
-            clip = AuraToolsResourceCache.Load<AudioClip>(cue.ResourcePath, true)
-                   ?? AuraToolsResourceCache.Load<AudioClip>(cue.ResourcePath, false);
+            clip = ReplayAudioResourcesV17.LoadResource(cue);
         }
-        if (clip == null) return;
+        if (clip == null) throw new InvalidOperationException(TextCatalog.Text("回放声音没有可解析的数据或资源。"));
         sampleRate = Math.Max(1, clip.frequency);
         if (ownsClip) clips.Add(clip);
         var source = root.AddComponent<AudioSource>();
@@ -404,42 +408,4 @@ internal sealed class ReplayAudioRuntimeV17 : IDisposable
         internal long FadeOutSamples { get; }
     }
 
-    private static bool TryDecodePcm16(byte[] bytes, out float[] samples, out int channels, out int sampleRate)
-    {
-        samples = Array.Empty<float>();
-        channels = 0;
-        sampleRate = 0;
-        if (bytes == null || bytes.Length < 44
-            || Encoding(bytes, 0, 4) != "RIFF"
-            || Encoding(bytes, 8, 4) != "WAVE"
-            || BitConverter.ToInt16(bytes, 20) != 1
-            || BitConverter.ToInt16(bytes, 34) != 16)
-            return false;
-        channels = BitConverter.ToInt16(bytes, 22);
-        sampleRate = BitConverter.ToInt32(bytes, 24);
-        var offset = 12;
-        var dataOffset = -1;
-        var dataLength = 0;
-        while (offset + 8 <= bytes.Length)
-        {
-            var id = Encoding(bytes, offset, 4);
-            var length = BitConverter.ToInt32(bytes, offset + 4);
-            if (length < 0 || offset + 8L + length > bytes.Length) return false;
-            if (id == "data")
-            {
-                dataOffset = offset + 8;
-                dataLength = length;
-                break;
-            }
-            offset += 8 + length + (length & 1);
-        }
-        if (channels is < 1 or > 2 || sampleRate <= 0 || dataOffset < 0 || dataLength % 2 != 0) return false;
-        samples = new float[dataLength / 2];
-        for (var index = 0; index < samples.Length; index++)
-            samples[index] = BitConverter.ToInt16(bytes, dataOffset + index * 2) / 32768f;
-        return true;
-    }
-
-    private static string Encoding(byte[] bytes, int offset, int count) =>
-        System.Text.Encoding.ASCII.GetString(bytes, offset, count);
 }

@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System.Linq;
 using System;
 using System.Collections.Generic;
@@ -69,21 +70,21 @@ public static class EmberAdventureStateService
         if (request == null || !AuraNetworkIdentityRuntime.IsAuthority || !sender.IsAvailable || !sender.IsLobbyMember
             || request.PlayerId != sender.PlayerId || !AuraNetworkIdentityRuntime.MatchesAdventure(request.AdventureId)
             || !AuraNetworkIdentityState.ValidId(request.RequestId))
-        { result.Reason = "冒险或玩家身份不匹配。"; return result; }
+        { result.Reason = TextCatalog.Text("冒险或玩家身份不匹配。"); return result; }
         var save = GameSaveManager.GetNowSave();
-        if (save == null) { result.Reason = "权威存档不可用。"; return result; }
+        if (save == null) { result.Reason = TextCatalog.Text("权威存档不可用。"); return result; }
         var key = StateKey(sender.PlayerId);
         var previous = save.GameVars.TryGetValue(key, out var json) ? json : null;
         var state = previous == null ? new EmberPersistentValue { Level = ReadLegacy(sender.PlayerId, sender.PlayerId) }
-            : JsonConvert.DeserializeObject<EmberPersistentValue>(previous) ?? throw new InvalidDataException("余烬状态损坏。");
+            : JsonConvert.DeserializeObject<EmberPersistentValue>(previous) ?? throw new InvalidDataException(TextCatalog.Text("余烬状态损坏。"));
         result.Snapshot = Snapshot(request.AdventureId, sender.PlayerId, state);
         if (request.Query) { result.Status = "Snapshot"; return result; }
-        if (request.Level < 0 || request.Level > 99) { result.Reason = "余烬数值无效。"; return result; }
+        if (request.Level < 0 || request.Level > 99) { result.Reason = TextCatalog.Text("余烬数值无效。"); return result; }
         var hash = AuraVersionedReceipt.Hash(request.Level.ToString(System.Globalization.CultureInfo.InvariantCulture));
         var decision = state.Receipt.Decide(request.RequestId, hash, request.ExpectedVersion);
         if (decision == AuraMutationDecision.Duplicate) { result.Status = "Duplicate"; return result; }
         if (decision != AuraMutationDecision.Apply)
-        { result.Status = "Conflict"; result.Reason = "余烬版本冲突，已返回房主确认状态。"; return result; }
+        { result.Status = "Conflict"; result.Reason = TextCatalog.Text("余烬版本冲突，已返回房主确认状态。"); return result; }
         var next = new EmberPersistentValue { Level = request.Level, Receipt = state.Receipt.Commit(request.RequestId, hash) };
         var legacyKey = OwnerGameVarKey(TerriasIds.PersistentEmber, sender.PlayerId);
         var oldLegacy = save.GameVars.TryGetValue(legacyKey, out var legacy) ? legacy : null;
@@ -178,7 +179,7 @@ public static class EmberAdventureStateService
         if (attempts >= 8 && local != null)
         {
             local.Status = "Unknown"; SaveOutbox();
-            PlayerApi.ShowCaption("余烬更新尚未确认，已保留待恢复记录。");
+            PlayerApi.ShowCaption(TextCatalog.Text("余烬更新尚未确认，已保留待恢复记录。"));
         }
     }
 

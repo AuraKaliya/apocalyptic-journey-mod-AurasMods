@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using AuraToolsExp.Dll.Infrastructure;
 using AuraToolsExp.Dll.Features.Settings;
@@ -83,7 +84,7 @@ internal static class MatchReplayControlsPresenter
         AuraToolsUi.AddListRowImage(revealTab, AuraToolsUi.Header);
         AuraToolsUi.AddFillText(
             revealTab.transform,
-            "回放控制",
+            TextCatalog.Text("回放控制"),
             12,
             TextAnchor.MiddleCenter,
             AuraToolsUi.MutedText);
@@ -95,10 +96,10 @@ internal static class MatchReplayControlsPresenter
         layout.childForceExpandWidth = false;
         layout.childForceExpandHeight = false;
 
-        previousButton = AuraToolsUi.AddButton(toolbar.transform, "上一回合", () => InvokeAndWake(() => MatchReplayPlayer.SeekTurn(-1)), 104f);
-        playButton = AuraToolsUi.AddButton(toolbar.transform, "暂停", () => InvokeAndWake(MatchReplayPlayer.TogglePause), 82f);
+        previousButton = AuraToolsUi.AddButton(toolbar.transform, TextCatalog.Text("上一回合"), () => InvokeAndWake(() => MatchReplayPlayer.SeekTurn(-1)), 104f);
+        playButton = AuraToolsUi.AddButton(toolbar.transform, TextCatalog.Text("暂停"), () => InvokeAndWake(MatchReplayPlayer.TogglePause), 82f);
         playLabel = playButton.GetComponentInChildren<Text>();
-        nextButton = AuraToolsUi.AddButton(toolbar.transform, "下一回合", () => InvokeAndWake(() => MatchReplayPlayer.SeekTurn(1)), 104f);
+        nextButton = AuraToolsUi.AddButton(toolbar.transform, TextCatalog.Text("下一回合"), () => InvokeAndWake(() => MatchReplayPlayer.SeekTurn(1)), 104f);
 
         speedButton = AuraToolsUi.AddButton(toolbar.transform, "1x", () => InvokeAndWake(MatchReplayPlayer.CycleSpeed), 64f);
         speedLabel = speedButton.GetComponentInChildren<Text>();
@@ -111,7 +112,7 @@ internal static class MatchReplayControlsPresenter
             AuraToolsUi.Text,
             AuraToolsUi.TextMinHeight,
             1f);
-        AuraToolsUi.AddButton(toolbar.transform, "退出回放", () => InvokeAndWake(MatchReplayPlayer.Stop), 104f);
+        AuraToolsUi.AddButton(toolbar.transform, TextCatalog.Text("退出回放"), () => InvokeAndWake(MatchReplayPlayer.Stop), 104f);
         pointerInside = false;
         idleMilliseconds = 0f;
         targetY = ExpandedY;
@@ -152,7 +153,7 @@ internal static class MatchReplayControlsPresenter
 
         if (playLabel != null)
         {
-            playLabel.text = MatchReplayPlayer.IsPaused ? "播放" : "暂停";
+            playLabel.text = MatchReplayPlayer.IsPaused ? TextCatalog.Text("播放") : TextCatalog.Text("暂停");
         }
 
         if (speedLabel != null)
@@ -163,13 +164,9 @@ internal static class MatchReplayControlsPresenter
         if (status != null)
         {
             status.text = MatchReplayPlayer.IsRuntimeReady
-                ? "回合 " + MatchReplayPlayer.CurrentTurn + "/" + Math.Max(1, MatchReplayPlayer.TurnCount)
-                  + (MatchReplayPlayer.HasDecisionTiming ? "   决策 " : "   动作 ")
-                  + MatchReplayPlayer.CompletedActionCount + "/" + MatchReplayPlayer.ActionCount
-                  + (MatchReplayPlayer.HasDecisionTiming ? "   统一节奏" : "   原始节奏（旧记录）")
-                  + (string.IsNullOrWhiteSpace(MatchReplayPlayer.PlaybackIssue)
+                ? TextCatalog.Text("回合 {0}/{1}{2}{3}/{4}{5}{6}", MatchReplayPlayer.CurrentTurn, Math.Max(1, MatchReplayPlayer.TurnCount), (MatchReplayPlayer.HasDecisionTiming ? TextCatalog.Text("   决策 ") : TextCatalog.Text("   动作 ")), MatchReplayPlayer.CompletedActionCount, MatchReplayPlayer.ActionCount, (MatchReplayPlayer.HasDecisionTiming ? TextCatalog.Text("   统一节奏") : TextCatalog.Text("   原始节奏（旧记录）")), (string.IsNullOrWhiteSpace(MatchReplayPlayer.PlaybackIssue)
                       ? ""
-                      : "   " + MatchReplayPlayer.PlaybackIssue)
+                      : "   " + MatchReplayPlayer.PlaybackIssue))
                 : MatchReplayPlayer.PreparationStatus;
         }
 

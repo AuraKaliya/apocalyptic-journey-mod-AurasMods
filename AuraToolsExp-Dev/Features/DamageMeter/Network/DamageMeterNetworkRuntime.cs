@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using AuraShared.Core;
 using System;
 using System.Collections.Generic;
@@ -68,8 +69,8 @@ internal static class DamageMeterNetworkRuntime
     {
         var localBattle = AuraBattleLifecycleRouter.CurrentBattleSessionId;
         if (LedgerInstance.InFight && activeLocalBattle == localBattle && activeRoomGeneration == AuraNetworkIdentityRuntime.RoomGeneration) return;
-        if (IsHost && closingReporters != null) FinishClosing("下一场开始时仍有未确认事件。");
-        else if (LedgerInstance.InFight) ArchiveInterruptedFight("新战斗开始前，上一场统计未完整结束。");
+        if (IsHost && closingReporters != null) FinishClosing(TextCatalog.Text("下一场开始时仍有未确认事件。"));
+        else if (LedgerInstance.InFight) ArchiveInterruptedFight(TextCatalog.Text("新战斗开始前，上一场统计未完整结束。"));
         ResetTransient();
         activeRoomGeneration = AuraNetworkIdentityRuntime.RoomGeneration;
         activeLocalBattle = localBattle;
@@ -101,7 +102,7 @@ internal static class DamageMeterNetworkRuntime
 
     public static void BeginAdventure()
     {
-        if (LedgerInstance.InFight) ArchiveInterruptedFight("冒险已切换，上一场统计未完整结束。");
+        if (LedgerInstance.InFight) ArchiveInterruptedFight(TextCatalog.Text("冒险已切换，上一场统计未完整结束。"));
         ResetTransient();
         AuraNetworkIdentityRuntime.EnsureCurrentAdventure();
         currentAdventureId = AuraNetworkIdentityRuntime.AdventureId;
@@ -129,7 +130,7 @@ internal static class DamageMeterNetworkRuntime
     {
         if (LedgerInstance.InFight && activeRoomGeneration >= 0 && activeRoomGeneration != AuraNetworkIdentityRuntime.RoomGeneration)
         {
-            ArchiveInterruptedFight("网络会话已变化，统计未完整结束。");
+            ArchiveInterruptedFight(TextCatalog.Text("网络会话已变化，统计未完整结束。"));
             ResetTransient();
             activeRoomGeneration = -1;
             return;
@@ -149,7 +150,7 @@ internal static class DamageMeterNetworkRuntime
         if (IsHost && closingReporters != null)
         {
             if (closingReporters.All(id => ReporterStreams.TryGetValue(id, out var stream) && stream.IsComplete)) FinishClosing("");
-            else if (DateTime.UtcNow >= closingDeadline) FinishClosing("结算时仍有玩家的伤害事件未确认。");
+            else if (DateTime.UtcNow >= closingDeadline) FinishClosing(TextCatalog.Text("结算时仍有玩家的伤害事件未确认。"));
         }
     }
 
@@ -288,7 +289,7 @@ internal static class DamageMeterNetworkRuntime
             && bytes <= DamageSubmissionProtocol.MaximumBatchBytes);
         if (candidates.Count == 0)
         {
-            LedgerInstance.MarkIncomplete("单条伤害事件超过传输预算。");
+            LedgerInstance.MarkIncomplete(TextCatalog.Text("单条伤害事件超过传输预算。"));
             return;
         }
         Send(new DamageMeterSubmitBatchCommand
@@ -299,7 +300,7 @@ internal static class DamageMeterNetworkRuntime
     {
         if (!SubmitOutbox.Add(damage))
         {
-            LedgerInstance.MarkIncomplete("未确认伤害事件超过缓存上限。");
+            LedgerInstance.MarkIncomplete(TextCatalog.Text("未确认伤害事件超过缓存上限。"));
             return;
         }
         if (nextSubmitBatchFlushAtMs == 0) nextSubmitBatchFlushAtMs = NowMs() + SubmitBatchIntervalMs();
@@ -310,7 +311,7 @@ internal static class DamageMeterNetworkRuntime
         if (reply.ReplyPlayerId != LocalPlayerId || reply.SessionId != LedgerInstance.SessionId) return;
         if (reply.AcknowledgementProtocol != DamageMeterProtocol.Version)
         {
-            LedgerInstance.MarkIncomplete("房主 DPT 协议不支持可靠确认，已暂停本机提交。");
+            LedgerInstance.MarkIncomplete(TextCatalog.Text("房主 DPT 协议不支持可靠确认，已暂停本机提交。"));
             SubmitOutbox.Clear(); localEnding = true; finalMarkerAcknowledged = true;
             return;
         }
@@ -438,7 +439,7 @@ internal static class DamageMeterNetworkRuntime
         }
         else if (string.Equals(confirmed.SourceInstanceId, "unknown", StringComparison.OrdinalIgnoreCase))
         {
-            confirmed.SourceDisplayName = "未知来源";
+            confirmed.SourceDisplayName = TextCatalog.Text("未知来源");
             confirmed.SourceTeam = DamageTeam.Unknown;
         }
 

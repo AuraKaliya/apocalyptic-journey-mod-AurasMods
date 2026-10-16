@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using AuraToolsExp.Dll.Features.DamageMeter.Model;
@@ -137,7 +138,7 @@ public sealed class DamageMeterSnapshotCommand : RpcCommandBase, IAuraToolsServe
 
             if (snapshot == null)
             {
-                RejectionReason = "快照为空。";
+                RejectionReason = TextCatalog.Text("快照为空。");
                 Snapshot = null;
                 return;
             }
@@ -152,7 +153,7 @@ public sealed class DamageMeterSnapshotCommand : RpcCommandBase, IAuraToolsServe
         }
         else
         {
-            RejectionReason = "协议不兼容。";
+            RejectionReason = TextCatalog.Text("协议不兼容。");
             Snapshot = null;
         }
     }

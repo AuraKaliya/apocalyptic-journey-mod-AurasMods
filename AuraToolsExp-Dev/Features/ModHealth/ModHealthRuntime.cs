@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -67,7 +68,7 @@ internal sealed class ModHealthReport
     [JsonIgnore]
     internal int WarningCount => Issues.Count(issue => issue.Severity == ModHealthSeverities.Warning);
     [JsonIgnore]
-    internal string Level => CriticalCount > 0 ? "严重" : ErrorCount > 0 ? "错误" : WarningCount > 0 ? "警告" : "正常";
+    internal string Level => CriticalCount > 0 ? TextCatalog.Text("严重") : ErrorCount > 0 ? TextCatalog.Text("错误") : WarningCount > 0 ? TextCatalog.Text("警告") : TextCatalog.Text("正常");
 }
 
 internal static class ModHealthRuntime
@@ -99,8 +100,8 @@ internal static class ModHealthRuntime
             var conflict = bootstrap.Responses.Any(item => !item.Success && item.Status == "Conflict");
             Add(report, ModHealthSeverities.Error, "sharedresources.activation-failed", AuraToolsIds.ModId,
                 "SharedResources/aura.registration.json", conflict
-                    ? "妙妙工具默认资源更新发生版本冲突，资源包未激活。请安装更新后的完整 MOD；玩家导入资源和选择设置会保留。"
-                    : "妙妙工具默认资源包加载失败，相关默认资源暂不可用。请检查 MOD 安装完整性及日志。" );
+                    ? TextCatalog.Text("妙妙工具默认资源更新发生版本冲突，资源包未激活。请安装更新后的完整 MOD；玩家导入资源和选择设置会保留。")
+                    : TextCatalog.Text("妙妙工具默认资源包加载失败，相关默认资源暂不可用。请检查 MOD 安装完整性及日志。") );
         }
         var roots = Directory.Exists(Globals.ModsPath)
             ? Directory.GetDirectories(Globals.ModsPath)
@@ -109,7 +110,7 @@ internal static class ModHealthRuntime
         if (!loadedStateKnown)
         {
             Add(report, ModHealthSeverities.Warning, "loader.state-unavailable", "", "",
-                "当前游戏版本未暴露可读取的已加载 MOD 集合；已跳过加载结果判定。");
+                TextCatalog.Text("当前游戏版本未暴露可读取的已加载 MOD 集合；已跳过加载结果判定。"));
         }
         var byId = new Dictionary<string, ModHealthModSnapshot>(StringComparer.OrdinalIgnoreCase);
         var registrations = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
@@ -122,7 +123,7 @@ internal static class ModHealthRuntime
             var configPath = Path.Combine(root, "ModConfig.json");
             if (!File.Exists(configPath))
             {
-                Add(report, ModHealthSeverities.Error, "modconfig.missing", "", directoryName + "/ModConfig.json", "MOD 目录缺少 ModConfig.json。");
+                Add(report, ModHealthSeverities.Error, "modconfig.missing", "", directoryName + "/ModConfig.json", TextCatalog.Text("MOD 目录缺少 ModConfig.json。"));
                 continue;
             }
             JObject config;
@@ -132,7 +133,7 @@ internal static class ModHealthRuntime
             }
             catch (Exception ex)
             {
-                Add(report, ModHealthSeverities.Error, "modconfig.invalid", "", directoryName + "/ModConfig.json", "ModConfig.json 无法解析：" + ex.Message, ex);
+                Add(report, ModHealthSeverities.Error, "modconfig.invalid", "", directoryName + "/ModConfig.json", TextCatalog.Text("ModConfig.json 无法解析：{0}", ex.Message), ex);
                 continue;
             }
             var name = Text(config, "ModName");
@@ -140,7 +141,7 @@ internal static class ModHealthRuntime
             var modId = name + "." + author;
             if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(author))
             {
-                Add(report, ModHealthSeverities.Error, "modconfig.identity", modId, directoryName + "/ModConfig.json", "ModName 或 ModAuthor 为空，无法形成稳定 ModId。");
+                Add(report, ModHealthSeverities.Error, "modconfig.identity", modId, directoryName + "/ModConfig.json", TextCatalog.Text("ModName 或 ModAuthor 为空，无法形成稳定 ModId。"));
             }
             var snapshot = new ModHealthModSnapshot
             {
@@ -161,7 +162,7 @@ internal static class ModHealthRuntime
             {
                 Add(report, ModHealthSeverities.Error, "sharedresources.invalid", modId,
                     directoryName + "/SharedResources/aura.discovery.json",
-                    "共享资源配置无效：" + discovery.Message);
+                    TextCatalog.Text("共享资源配置无效：{0}", discovery.Message));
             }
             else if (discovery.Source != null)
             {
@@ -175,7 +176,7 @@ internal static class ModHealthRuntime
             }
             if (byId.ContainsKey(modId))
             {
-                Add(report, ModHealthSeverities.Error, "modid.duplicate", modId, directoryName, "重复 ModId；游戏只会接受其中一个目录。");
+                Add(report, ModHealthSeverities.Error, "modid.duplicate", modId, directoryName, TextCatalog.Text("重复 ModId；游戏只会接受其中一个目录。"));
             }
             else
             {
@@ -183,18 +184,18 @@ internal static class ModHealthRuntime
             }
             if (string.IsNullOrWhiteSpace(snapshot.ModVersion))
             {
-                Add(report, ModHealthSeverities.Warning, "modconfig.version", modId, directoryName + "/ModConfig.json", "ModVersion 为空，无法判断发行版本。");
+                Add(report, ModHealthSeverities.Warning, "modconfig.version", modId, directoryName + "/ModConfig.json", TextCatalog.Text("ModVersion 为空，无法判断发行版本。"));
             }
             var icon = Text(config, "IconPath");
             if (!string.IsNullOrWhiteSpace(icon) && !ResourceExists(root, icon))
             {
-                Add(report, ModHealthSeverities.Warning, "resource.icon", modId, directoryName + "/" + icon, "ModConfig.IconPath 无法解析。");
+                Add(report, ModHealthSeverities.Warning, "resource.icon", modId, directoryName + "/" + icon, TextCatalog.Text("ModConfig.IconPath 无法解析。"));
             }
             var ownConfig = Path.Combine(root, "Configuration.json");
             if (File.Exists(ownConfig))
             {
                 try { _ = JObject.Parse(File.ReadAllText(ownConfig, Encoding.UTF8)); }
-                catch (Exception ex) { Add(report, ModHealthSeverities.Warning, "configuration.invalid", modId, directoryName + "/Configuration.json", "Configuration.json 无法解析：" + ex.Message, ex); }
+                catch (Exception ex) { Add(report, ModHealthSeverities.Warning, "configuration.invalid", modId, directoryName + "/Configuration.json", TextCatalog.Text("Configuration.json 无法解析：{0}", ex.Message), ex); }
             }
             ValidateEntryDll(report, root, snapshot);
             foreach (var kind in new[] { "Data", "Text" })
@@ -211,14 +212,14 @@ internal static class ModHealthRuntime
                     {
                         Add(report, ModHealthSeverities.Error, "csv.enumerate", modId,
                             directoryName + "/" + kind + "/" + folder,
-                            "游戏表目录无法枚举：" + ex.Message, ex);
+                            TextCatalog.Text("游戏表目录无法枚举：{0}", ex.Message), ex);
                         continue;
                     }
                     foreach (var csv in csvFiles)
                     {
                         if (scannedCsv >= MaximumCsvFiles)
                         {
-                            Add(report, ModHealthSeverities.Warning, "csv.limit", modId, directoryName, "CSV 数量超过健康检查上限，后续文件未扫描。");
+                            Add(report, ModHealthSeverities.Warning, "csv.limit", modId, directoryName, TextCatalog.Text("CSV 数量超过健康检查上限，后续文件未扫描。"));
                             break;
                         }
                         scannedCsv++;
@@ -241,12 +242,12 @@ internal static class ModHealthRuntime
                 "",
                 "",
                 fingerprints == 1
-                    ? names + " 存在重复安装；共享资源只会注册一次。"
-                    : names + " 的共享资源内容互相冲突，已停止注册。\n请只保留一个版本。");
+                    ? TextCatalog.Text("{0} 存在重复安装；共享资源只会注册一次。", names)
+                    : TextCatalog.Text("{0} 的共享资源内容互相冲突，已停止注册。\n请只保留一个版本。", names));
         }
         foreach (var duplicate in registrations.Where(pair => pair.Value.Count > 1))
         {
-            Add(report, ModHealthSeverities.Warning, "registration.duplicate", "", "", "多个游戏表注册了相同 ID：" + duplicate.Key + "；" + string.Join("、", duplicate.Value));
+            Add(report, ModHealthSeverities.Warning, "registration.duplicate", "", "", TextCatalog.Text("多个游戏表注册了相同 ID：{0}；{1}", duplicate.Key, string.Join("、", duplicate.Value)));
         }
         report.Fingerprint = Fingerprint(report);
         Current = report;
@@ -276,16 +277,16 @@ internal static class ModHealthRuntime
             {
                 if (!byId.TryGetValue(dependency, out var target))
                 {
-                    Add(report, ModHealthSeverities.Error, "dependency.missing", mod.ModId, mod.DirectoryName, "依赖不存在：" + dependency);
+                    Add(report, ModHealthSeverities.Error, "dependency.missing", mod.ModId, mod.DirectoryName, TextCatalog.Text("依赖不存在：{0}", dependency));
                 }
                 else if (!target.Enabled)
                 {
-                    Add(report, ModHealthSeverities.Error, "dependency.disabled", mod.ModId, mod.DirectoryName, "依赖未启用：" + dependency);
+                    Add(report, ModHealthSeverities.Error, "dependency.disabled", mod.ModId, mod.DirectoryName, TextCatalog.Text("依赖未启用：{0}", dependency));
                 }
             }
             if (mod.LoadedStateKnown && !mod.Loaded)
             {
-                Add(report, ModHealthSeverities.Error, "loader.not-loaded", mod.ModId, mod.DirectoryName, "MOD 已启用但未进入游戏的已加载集合；请检查依赖和入口异常。");
+                Add(report, ModHealthSeverities.Error, "loader.not-loaded", mod.ModId, mod.DirectoryName, TextCatalog.Text("MOD 已启用但未进入游戏的已加载集合；请检查依赖和入口异常。"));
             }
         }
         var visiting = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -297,7 +298,7 @@ internal static class ModHealthRuntime
             if (visited.Contains(id) || !byId.TryGetValue(id, out var mod)) return;
             if (!visiting.Add(id))
             {
-                Add(report, ModHealthSeverities.Error, "dependency.cycle", id, mod.DirectoryName, "检测到循环依赖：" + string.Join(" -> ", path.Concat(new[] { id })));
+                Add(report, ModHealthSeverities.Error, "dependency.cycle", id, mod.DirectoryName, TextCatalog.Text("检测到循环依赖：{0}", string.Join(" -> ", path.Concat(new[] { id }))));
                 return;
             }
             path.Add(id);
@@ -324,12 +325,12 @@ internal static class ModHealthRuntime
         {
             var details = string.Join(" | ", (ex.LoaderExceptions ?? Array.Empty<Exception>()).Select(error => error?.Message).Where(text => !string.IsNullOrWhiteSpace(text)));
             Add(report, ModHealthSeverities.Error, "dll.game-api-incompatible", mod.ModId, mod.DirectoryName + "/Scripts/Entry.dll",
-                "DLL 类型加载失败，疑似与当前游戏 API 不兼容：" + details, ex);
+                TextCatalog.Text("DLL 类型加载失败，疑似与当前游戏 API 不兼容：{0}", details), ex);
         }
         catch (Exception ex)
         {
             Add(report, ModHealthSeverities.Error, "dll.load-failed", mod.ModId, mod.DirectoryName + "/Scripts/Entry.dll",
-                "Entry.dll 无法加载：" + ex.Message, ex);
+                TextCatalog.Text("Entry.dll 无法加载：{0}", ex.Message), ex);
         }
     }
 
@@ -346,7 +347,7 @@ internal static class ModHealthRuntime
         var info = new FileInfo(csvPath);
         if (info.Length > MaximumCsvBytes)
         {
-            Add(report, ModHealthSeverities.Warning, "csv.too-large", mod.ModId, mod.DirectoryName + "/" + relative, "CSV 超过健康检查大小上限。");
+            Add(report, ModHealthSeverities.Warning, "csv.too-large", mod.ModId, mod.DirectoryName + "/" + relative, TextCatalog.Text("CSV 超过健康检查大小上限。"));
             return;
         }
         try
@@ -362,14 +363,14 @@ internal static class ModHealthRuntime
             using var csv = new CsvReader(stream, config);
             if (!csv.Read() || !csv.ReadHeader())
             {
-                Add(report, ModHealthSeverities.Error, "csv.header", mod.ModId, mod.DirectoryName + "/" + relative, "CSV 缺少表头。");
+                Add(report, ModHealthSeverities.Error, "csv.header", mod.ModId, mod.DirectoryName + "/" + relative, TextCatalog.Text("CSV 缺少表头。"));
                 return;
             }
             var headers = csv.HeaderRecord ?? Array.Empty<string>();
             var idIndex = Array.FindIndex(headers, header => string.Equals(header?.Trim(), "Id", StringComparison.OrdinalIgnoreCase));
             if (idIndex < 0)
             {
-                Add(report, ModHealthSeverities.Error, "csv.id-column", mod.ModId, mod.DirectoryName + "/" + relative, "游戏表缺少 Id 列。");
+                Add(report, ModHealthSeverities.Error, "csv.id-column", mod.ModId, mod.DirectoryName + "/" + relative, TextCatalog.Text("游戏表缺少 Id 列。"));
                 return;
             }
             var rowIndex = 0;
@@ -389,7 +390,7 @@ internal static class ModHealthRuntime
                     {
                         Add(report, ModHealthSeverities.Error, "resource.unresolved", mod.ModId,
                             mod.DirectoryName + "/" + relative + ":" + (rowIndex + 1),
-                            "已注册的游戏表资源无法解析：" + value);
+                            TextCatalog.Text("已注册的游戏表资源无法解析：{0}", value));
                     }
                 }
             }
@@ -397,7 +398,7 @@ internal static class ModHealthRuntime
         catch (Exception ex)
         {
             Add(report, ModHealthSeverities.Error, "csv.parse", mod.ModId, mod.DirectoryName + "/" + relative,
-                "CSV 无法按游戏表读取：" + ex.Message, ex);
+                TextCatalog.Text("CSV 无法按游戏表读取：{0}", ex.Message), ex);
         }
     }
 

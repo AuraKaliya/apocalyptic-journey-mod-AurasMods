@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -686,7 +687,7 @@ public static class TerriasHardTagRuntime
                 TerriasLog.Debug("[StagnantWater] skill UI refresh skipped: " + ex.Message);
             }
 
-            PlayerApi.ShowCaption("迟滞之水：技能冷却翻倍。");
+            PlayerApi.ShowCaption(TextCatalog.Text("迟滞之水：技能冷却翻倍。"));
             TerriasLog.Info("[StagnantWater] doubled skill cooldown from "
                 + source
                 + ": "
@@ -723,12 +724,12 @@ public static class TerriasHardTagRuntime
             case 0:
                 var changed = AddFragmentedToRandomDeckCards(2, source + ":boundary:" + boundary);
                 PlayerApi.ShowCaption(changed > 0
-                    ? "深渊震荡：" + changed + "张卡牌获得【碎裂】。"
-                    : "深渊震荡：没有可添加【碎裂】的卡牌。");
+                    ? TextCatalog.Text("深渊震荡：{0}张卡牌获得【碎裂】。", changed)
+                    : TextCatalog.Text("深渊震荡：没有可添加【碎裂】的卡牌。"));
                 break;
             case 1:
                 var stacks = CombatVarApi.AddInt(AbyssalShockHpStacksKey, 1);
-                PlayerApi.ShowCaption("深渊震荡：敌方全体生命值提高30%。");
+                PlayerApi.ShowCaption(TextCatalog.Text("深渊震荡：敌方全体生命值提高30%。"));
                 TerriasLog.Info("[AbyssalShock] HP stack increased to "
                     + stacks
                     + " at boundary "
@@ -740,8 +741,8 @@ public static class TerriasHardTagRuntime
             default:
                 var destroyed = DestroyRandomEquippedRelic(source + ":boundary:" + boundary);
                 PlayerApi.ShowCaption(destroyed
-                    ? "深渊震荡：随机已装备遗物被销毁。"
-                    : "深渊震荡：没有可销毁的已装备遗物。");
+                    ? TextCatalog.Text("深渊震荡：随机已装备遗物被销毁。")
+                    : TextCatalog.Text("深渊震荡：没有可销毁的已装备遗物。"));
                 break;
         }
     }

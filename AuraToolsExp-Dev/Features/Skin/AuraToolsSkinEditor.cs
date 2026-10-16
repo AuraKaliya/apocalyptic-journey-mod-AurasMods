@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.IO;
 using System.Linq;
@@ -21,19 +22,19 @@ public static class AuraToolsSkinEditor
         var window = Settings.AuraToolsUi.CreateOverlay(
             "AuraTools.SkinEditor",
             parent,
-            "角色皮肤 - 待选资源");
+            TextCatalog.Text("角色皮肤"));
         var toolbar = CreateHorizontal("Toolbar", window.transform, Settings.AuraToolsUi.ToolbarHeight);
         Settings.AuraToolsUi.AddText(
             toolbar.transform,
-            "按角色管理已注册皮肤",
+            TextCatalog.Text("选择角色，查看和使用皮肤"),
             Settings.AuraToolsUi.HintFontSize,
             TextAnchor.MiddleLeft,
             Settings.AuraToolsUi.MutedText,
             Settings.AuraToolsUi.TextMinHeight,
             1f);
-        Settings.AuraToolsUi.AddButton(toolbar.transform, "打开共享目录", () =>
+        Settings.AuraToolsUi.AddButton(toolbar.transform, TextCatalog.Text("打开共享目录"), () =>
             FileResourceUtil.OpenDirectory(AuraToolsConfigService.SkinDirectory), 128f);
-        Settings.AuraToolsUi.AddButton(toolbar.transform, "扫描新皮肤", () =>
+        Settings.AuraToolsUi.AddButton(toolbar.transform, TextCatalog.Text("扫描新皮肤"), () =>
         {
             AuraToolsSkinRuntime.RegisterBundledPackage();
             AuraToolsSkinRuntime.Reload();
@@ -44,7 +45,7 @@ public static class AuraToolsSkinEditor
             "Behavior",
             window.transform,
             Settings.AuraToolsUi.InlineRowHeight);
-        Settings.AuraToolsUi.AddToggle(
+        var syncToggle=Settings.AuraToolsUi.AddToggle(
             behavior.transform,
             AuraToolsConfigService.Skin.SyncRemote,
             value =>
@@ -54,13 +55,13 @@ public static class AuraToolsSkinEditor
             });
         Settings.AuraToolsUi.AddText(
             behavior.transform,
-            "联机同步皮肤选择",
+            TextCatalog.Text("联机同步皮肤选择"),
             Settings.AuraToolsUi.BodyFontSize,
             TextAnchor.MiddleLeft,
             Settings.AuraToolsUi.Text,
             Settings.AuraToolsUi.TextMinHeight,
             1f);
-        Settings.AuraToolsUi.AddToggle(
+        var entryToggle=Settings.AuraToolsUi.AddToggle(
             behavior.transform,
             AuraToolsConfigService.Skin.ShowEntrySkinButton,
             value =>
@@ -70,15 +71,21 @@ public static class AuraToolsSkinEditor
             });
         Settings.AuraToolsUi.AddText(
             behavior.transform,
-            "角色选择页显示皮肤按钮",
+            TextCatalog.Text("角色选择页显示皮肤按钮"),
             Settings.AuraToolsUi.BodyFontSize,
             TextAnchor.MiddleLeft,
             Settings.AuraToolsUi.Text,
             Settings.AuraToolsUi.TextMinHeight,
             1f);
 
+        var syncState=CreateHorizontal("SyncState",window.transform,Settings.AuraToolsUi.InlineRowHeight);
+        var syncLabel=Settings.AuraToolsUi.AddText(syncState.transform,AuraToolsSkinSync.Status,Settings.AuraToolsUi.HintFontSize,
+            TextAnchor.MiddleLeft,Settings.AuraToolsUi.MutedText,Settings.AuraToolsUi.TextMinHeight,1f);
+        syncLabel.gameObject.name="SkinSyncStatus";
+        var retry=Settings.AuraToolsUi.AddButton(syncState.transform,TextCatalog.Text("重新同步"),AuraToolsSkinSync.RequestRefresh,104f);
+        syncState.AddComponent<AuraToolsSkinSyncStatus>().Bind(syncLabel,retry);
         careerContent = Settings.AuraToolsUi.CreateScroll(window.transform, "SkinCareers");
-        RefreshCareers();
+        window.AddComponent<AuraToolsSkinEditorState>().Bind(syncToggle,entryToggle,()=>{RefreshCareers();RefreshSkinCards();});
     }
 
     private static void RefreshCareers()
@@ -95,7 +102,7 @@ public static class AuraToolsSkinEditor
         {
             Settings.AuraToolsUi.AddText(
                 careerContent,
-                "未扫描到已注册皮肤。",
+                TextCatalog.Text("未扫描到已注册皮肤。"),
                 Settings.AuraToolsUi.BodyFontSize,
                 TextAnchor.MiddleLeft,
                 Settings.AuraToolsUi.MutedText,
@@ -122,7 +129,7 @@ public static class AuraToolsSkinEditor
     {
         var candidates = AuraToolsSkinRuntime.CandidateDefinitions(careerId);
         var enabled = candidates.Count(candidate =>
-            AuraToolsConfigService.Skin.IsCandidateEnabled(candidate.QualifiedSkinId));
+            AuraToolsSkinRuntime.IsCandidateEnabled(candidate.QualifiedSkinId));
         var selected = AuraToolsSkinRuntime.SelectedQualifiedSkinId(careerId);
         var card = Settings.ToolboxDetailUi.Section(parent, Settings.AuraToolsPlayerDisplay.RoleName(careerId)).gameObject;
         var layout = card.GetComponent<VerticalLayoutGroup>();
@@ -134,13 +141,15 @@ public static class AuraToolsSkinEditor
 
         var selectedDefinition = candidates.FirstOrDefault(candidate =>
             string.Equals(candidate.QualifiedSkinId, selected, StringComparison.OrdinalIgnoreCase));
-        var selectedLabel = selectedDefinition == null ? "当前：默认皮肤" : "当前：" + selectedDefinition.Name;
+        var selectedLabel = selectedDefinition == null ? TextCatalog.Text("当前：默认皮肤") : TextCatalog.Text("当前：{0}", TextCatalog.Text(selectedDefinition.Name));
         AddSkinPreview(card.transform,selectedDefinition??candidates.FirstOrDefault(),144);
         if(selectedDefinition==null&&candidates.Count>0)
-            Settings.ToolboxDetailUi.Paragraph(card.transform,"候选预览："+candidates[0].Name);
+            Settings.ToolboxDetailUi.Paragraph(card.transform,TextCatalog.Text("正在预览：{0}", TextCatalog.Text(candidates[0].Name)));
         Settings.ToolboxDetailUi.Paragraph(card.transform, selectedLabel, Settings.AuraToolsUi.Text);
-        Settings.ToolboxDetailUi.Badge(card.transform, "待选 " + enabled + "/" + candidates.Count);
-        Settings.AuraToolsUi.AddButton(card.transform, "管理待选", () =>
+        var selectionStatus=AuraToolsSkinRuntime.SelectionStatus(careerId);
+        if(selectionStatus.Length>0)Settings.ToolboxDetailUi.Paragraph(card.transform,selectionStatus);
+        Settings.ToolboxDetailUi.Badge(card.transform, TextCatalog.Text("可用皮肤 {0}/{1}", enabled, candidates.Count));
+        Settings.AuraToolsUi.AddButton(card.transform, TextCatalog.Text("选择皮肤"), () =>
             ShowCareerSkins(card.transform, careerId), 104f);
     }
 
@@ -152,7 +161,7 @@ public static class AuraToolsSkinEditor
         var path=definition==null?"":AuraSkin.Shared.Services.SkinAppearanceResources.PreviewPath(definition);
         try { if(!string.IsNullOrWhiteSpace(path))image.sprite=AuraToolsResourceCache.Load<Sprite>(path,true); }
         catch(Exception ex){AuraToolsLog.Warn("[SkinPreview] "+ex.Message);}
-        if(image.sprite==null){image.color=Settings.AuraToolsUi.Panel;Settings.AuraToolsUi.AddFillText(root.transform,"无预览",14,TextAnchor.MiddleCenter,Settings.AuraToolsUi.MutedText);}
+        if(image.sprite==null){image.color=Settings.AuraToolsUi.Panel;Settings.AuraToolsUi.AddFillText(root.transform,TextCatalog.Text("无预览"),14,TextAnchor.MiddleCenter,Settings.AuraToolsUi.MutedText);}
     }
 
     private static void ShowCareerSkins(Transform parent, string careerId)
@@ -161,7 +170,7 @@ public static class AuraToolsSkinEditor
         var window = Settings.AuraToolsUi.CreateOverlay(
             "AuraTools.SkinCandidateEditor",
             parent,
-            "角色皮肤 - " + Settings.AuraToolsPlayerDisplay.RoleName(careerId),
+            TextCatalog.Text("角色皮肤 - {0}", Settings.AuraToolsPlayerDisplay.RoleName(careerId)),
             () => activeCareerId = "",
             true,
             1040f);
@@ -174,7 +183,7 @@ public static class AuraToolsSkinEditor
             Settings.AuraToolsUi.MutedText,
             Settings.AuraToolsUi.TextMinHeight,
             1f);
-        Settings.AuraToolsUi.AddButton(toolbar.transform, "恢复默认", () =>
+        Settings.AuraToolsUi.AddButton(toolbar.transform, TextCatalog.Text("恢复默认"), () =>
         {
             AuraToolsSkinRuntime.Select(careerId, "");
             RefreshSkinCards(); RefreshCareers();
@@ -206,7 +215,7 @@ public static class AuraToolsSkinEditor
 
     private static void CreateSkinCard(SkinDefinition candidate)
     {
-        var enabled = AuraToolsConfigService.Skin.IsCandidateEnabled(candidate.QualifiedSkinId);
+        var enabled = AuraToolsSkinRuntime.IsCandidateEnabled(candidate.QualifiedSkinId);
         var selected = string.Equals(
             AuraToolsSkinRuntime.SelectedQualifiedSkinId(activeCareerId),
             candidate.QualifiedSkinId,
@@ -222,7 +231,7 @@ public static class AuraToolsSkinEditor
             card,
             enabled ? Settings.AuraToolsUi.ActiveRow : Settings.AuraToolsUi.Row);
         var layout = card.AddComponent<AuraTools.DetailUi.ToolboxDataRowLayout>();
-        layout.Columns = new float[]{80,32,-1,96,112};
+        layout.Columns = new float[]{80,32,-1,96,96};
         layout.padding = new RectOffset(12,12,8,8);
 
         AddSkinPreview(card.transform,candidate,72);
@@ -237,24 +246,21 @@ public static class AuraToolsSkinEditor
             "skin.candidate." + candidate.QualifiedSkinId + ".toggle");
         Settings.AuraToolsUi.AddText(
             card.transform,
-            candidate.Name
-            + " · " + (candidate.NativeAppearance ? (candidate.OwnerModId == "BaseGame" ? "游戏原生" : candidate.Author + "原始外观") : Settings.AuraToolsPlayerDisplay.OwnerName(candidate.OwnerModId))
-            + (selected ? " · 当前已选" : ""),
+            TextCatalog.Text(candidate.Name)
+            + " · " + (candidate.NativeAppearance ? (candidate.OwnerModId == "BaseGame" ? TextCatalog.Text("游戏原生") : TextCatalog.Text("{0}原始外观", candidate.Author)) : Settings.AuraToolsPlayerDisplay.OwnerName(candidate.OwnerModId))
+            + (selected ? TextCatalog.Text(" · 当前已选") : ""),
             Settings.AuraToolsUi.BodyFontSize,
             TextAnchor.MiddleLeft,
             enabled ? Settings.AuraToolsUi.Text : Settings.AuraToolsUi.MutedText,
             72f,
             1f);
-        Settings.AuraToolsUi.AddButton(card.transform, selected ? "已使用" : "使用", () =>
+        Settings.AuraToolsUi.AddButton(card.transform, selected ? TextCatalog.Text("已使用") : TextCatalog.Text("使用"), () =>
         {
             AuraToolsSkinRuntime.Select(activeCareerId, candidate.QualifiedSkinId);
             RefreshSkinCards(); RefreshCareers();
-        }, 88f).interactable = enabled;
-        Settings.AuraToolsUi.AddButton(card.transform, candidate.NativeAppearance ? "原生资源" : "打开目录", () =>
-        {
-            var directory = string.IsNullOrWhiteSpace(candidate.ManifestPath) ? "" : Path.GetDirectoryName(candidate.ManifestPath);
-            if (!string.IsNullOrWhiteSpace(directory)) FileResourceUtil.OpenDirectory(directory);
-        }, 96f).interactable = !candidate.NativeAppearance;
+        }, 88f).interactable = enabled && AuraToolsConfigService.Skin.Enabled;
+        Settings.AuraToolsUi.AddButton(card.transform, TextCatalog.Text("动作预览"), () =>
+            AuraToolsSkinActionPreview.Show(card.transform, candidate), 88f);
     }
 
     private static GameObject CreateHorizontal(string name, Transform parent, float height)
@@ -268,5 +274,44 @@ public static class AuraToolsSkinEditor
         layout.childForceExpandWidth = false;
         layout.childForceExpandHeight = false;
         return row;
+    }
+}
+
+internal sealed class AuraToolsSkinSyncStatus : MonoBehaviour
+{
+    private Text? label;
+    private Button? retry;
+    internal void Bind(Text text,Button button){label=text;retry=button;Refresh();}
+    private void OnEnable(){AuraToolsSkinSync.StatusChanged+=Refresh;Refresh();}
+    private void OnDisable()=>AuraToolsSkinSync.StatusChanged-=Refresh;
+    private void Refresh()
+    {
+        if(label!=null)label.text=AuraToolsSkinSync.Status;
+        if(retry!=null)retry.interactable=AuraToolsConfigService.Skin.Enabled&&AuraToolsConfigService.Skin.SyncRemote;
+    }
+}
+
+internal sealed class AuraToolsSkinEditorState : MonoBehaviour
+{
+    private Toggle? sync,entry;
+    private Action? refreshCards;
+    private IDisposable? subscription;
+    internal void Bind(Toggle syncToggle,Toggle entryToggle,Action refresh)
+    {sync=syncToggle;entry=entryToggle;refreshCards=refresh;Refresh();}
+    private void OnEnable()
+    {
+        subscription=AuraToolsConfigService.SubscribeModule(AuraToolsExp.Dll.Modules.AuraToolModuleIds.Skin,Refresh);
+        AuraSkin.Shared.Mechanics.SkinRuntime.PresentationChanged+=Refresh;
+    }
+    private void OnDisable()
+    {
+        subscription?.Dispose();subscription=null;
+        AuraSkin.Shared.Mechanics.SkinRuntime.PresentationChanged-=Refresh;
+    }
+    private void Refresh()
+    {
+        if(sync!=null)sync.GetComponentInParent<Settings.ToolboxCheckboxV2>().SetValueWithoutNotify(AuraToolsConfigService.Skin.SyncRemote);
+        if(entry!=null)entry.GetComponentInParent<Settings.ToolboxCheckboxV2>().SetValueWithoutNotify(AuraToolsConfigService.Skin.ShowEntrySkinButton);
+        refreshCards?.Invoke();
     }
 }

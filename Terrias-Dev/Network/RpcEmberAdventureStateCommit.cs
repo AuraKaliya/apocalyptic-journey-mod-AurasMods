@@ -1,3 +1,5 @@
+using Terrias.Dll.Infrastructure;
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using Network.Command;
 using Terrias.Dll.Contracts;
@@ -16,7 +18,7 @@ public sealed class RpcEmberAdventureStateCommit : RpcCommandBase, ITerriasServe
     public override void CmdExecute()
     {
         Result = ProtocolVersion == 2 ? EmberAdventureStateService.Resolve(Request, sender)
-            : new EmberSyncResult { RequestId = Request?.RequestId ?? "", Reason = "余烬同步协议不兼容。" };
+            : new EmberSyncResult { RequestId = Request?.RequestId ?? "", Reason = TextCatalog.Text("余烬同步协议不兼容。") };
     }
     public override void RpcExecute() => EmberAdventureStateService.Receive(Result);
 }

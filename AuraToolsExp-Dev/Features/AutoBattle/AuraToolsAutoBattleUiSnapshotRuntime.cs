@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -18,7 +19,7 @@ internal sealed class AutoBattleUiSnapshot
 
     public bool Loading { get; set; }
 
-    public string Message { get; set; } = "正在读取自动战斗索引";
+    public string Message { get; set; } = TextCatalog.Text("正在读取自动战斗索引");
 
     public IReadOnlyList<string> ScenarioIds { get; set; } =
         Array.Empty<string>();
@@ -165,7 +166,7 @@ internal static class AuraToolsAutoBattleUiSnapshotRuntime
                             Revision = current.Revision + 1,
                             Profile = normalizedProfile,
                             ModelId = normalizedModel,
-                            Message = "自动战斗索引读取失败：" + ex.Message
+                            Message = TextCatalog.Text("自动战斗索引读取失败：{0}", ex.Message)
                         };
                         rerun = refreshPending;
                         nextProfile = pendingProfile;
@@ -188,7 +189,7 @@ internal static class AuraToolsAutoBattleUiSnapshotRuntime
                         if (requestGeneration != generation) return;
                         queued = false;
                         current.Loading = false;
-                        current.Message = "自动战斗索引刷新已取消";
+                        current.Message = TextCatalog.Text("自动战斗索引刷新已取消");
                         current.Revision++;
                         rerun = refreshPending;
                         nextProfile = pendingProfile;
@@ -208,7 +209,7 @@ internal static class AuraToolsAutoBattleUiSnapshotRuntime
             if (requestGeneration == generation)
             {
                 queued = false;
-                current.Message = "自动战斗索引任务未能提交";
+                current.Message = TextCatalog.Text("自动战斗索引任务未能提交");
                 current.Loading = false;
                 current.Revision++;
             }
@@ -242,7 +243,7 @@ internal static class AuraToolsAutoBattleUiSnapshotRuntime
             Profile = profile,
             ModelId = modelId,
             Ready = true,
-            Message = "自动战斗索引已就绪",
+            Message = TextCatalog.Text("自动战斗索引已就绪"),
             ScenarioIds = AuraToolsAutoBattleSimulationRuntime
                 .AvailableScenarioIds()
                 .ToArray(),

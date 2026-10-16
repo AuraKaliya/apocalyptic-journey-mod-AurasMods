@@ -1,13 +1,32 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Text.RegularExpressions;
 using Newtonsoft.Json;
-using Terrias.Dll.Infrastructure;
 
-namespace Terrias.Dll.Mechanics;
+namespace Terrias.Dll.Infrastructure;
 
 [Serializable]
 public sealed class TerriasLocalizedText
 {
+    private static readonly Regex ValuePlaceholder = new(@"\{(\d+)(?:,(-?\d+))?(?::([^{}]+))?\}", RegexOptions.CultureInvariant);
+
+    public static string FormatValues(string template, params object?[] values)
+    {
+        return ValuePlaceholder.Replace(template ?? "", match =>
+        {
+            var index = int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture);
+            if (index >= values.Length) return match.Value;
+            var value = values[index];
+            var text = value is IFormattable formatted
+                ? formatted.ToString(match.Groups[3].Success ? match.Groups[3].Value : null, CultureInfo.InvariantCulture)
+                : value?.ToString() ?? "";
+            if (!match.Groups[2].Success) return text;
+            var width = int.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture);
+            return width < 0 ? text.PadRight(-width) : text.PadLeft(width);
+        });
+    }
+
     [JsonProperty("zh-Hans")]
     public string ZhHans { get; set; } = "";
 
@@ -130,5 +149,5 @@ public sealed class TerriasLocalizedText
         return "";
     }
 
-    private static string Clean(string? value) => value?.Trim() ?? "";
+    private static string Clean(string? value) => string.IsNullOrWhiteSpace(value) ? "" : value!;
 }

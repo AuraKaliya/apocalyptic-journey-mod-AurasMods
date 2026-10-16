@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -93,7 +94,7 @@ public static class StarScoreService
 
         SyncScoreBuff(self, state.Notes.Count);
         PublishChanged(self?.Self, state);
-        PlayerApi.ShowCaption("星律重订：星谱改为" + StarScoreCadenceCatalog.DisplayName(next));
+        PlayerApi.ShowCaption(TextCatalog.Text("星律重订：星谱改为{0}", StarScoreCadenceCatalog.DisplayName(next)));
         return true;
     }
 
@@ -112,7 +113,7 @@ public static class StarScoreService
         }
 
         ApplyCadenceEffect(self!, pattern);
-        PlayerApi.ShowCaption("晨星：复奏：复奏最近谱句。");
+        PlayerApi.ShowCaption(TextCatalog.Text("晨星：复奏：复奏最近谱句。"));
         return true;
     }
 
@@ -353,7 +354,7 @@ public static class StarScoreService
         var completed = state?.CompletedCadences.ToList() ?? new List<string>();
         if (completed.Count == 0)
         {
-            PlayerApi.ShowCaption("\u9b54\u5973\u7684\u661f\u8c31\uff1a\u5c1a\u672a\u5b8c\u6210\u661f\u8c31\u3002");
+            PlayerApi.ShowCaption(TextCatalog.Text("魔女的星谱：尚未完成星谱。"));
             return;
         }
 
@@ -362,7 +363,7 @@ public static class StarScoreService
             ApplyCadenceEffect(self, pattern);
         }
 
-        PlayerApi.ShowCaption("\u9b54\u5973\u7684\u661f\u8c31\uff1a\u91cd\u594f\u5df2\u5b8c\u6210\u661f\u8c31\u00d7" + completed.Count + "\u3002");
+        PlayerApi.ShowCaption(TextCatalog.Text("魔女的星谱：重奏已完成星谱×{0}。", completed.Count));
     }
 
     private static void ApplyCadenceEffect(ScriptExecutor self, string pattern)
@@ -372,29 +373,29 @@ public static class StarScoreService
             case NoteStart + NoteStart + NoteStart:
                 AddBuffToFriendlyParty(self, TerriasIds.Resonance, 1);
                 DrawCardsForFriendlyParty(self, 2);
-                PlayerApi.ShowCaption("星律：急板");
+                PlayerApi.ShowCaption(TextCatalog.Text("星律：急板"));
                 break;
             case NoteSustain + NoteSustain + NoteSustain:
                 DoubleDefenceForFriendlyParty(self);
                 IncreaseAllPositiveBuffsForFriendlyParty(self, 2);
-                PlayerApi.ShowCaption("星律：长音");
+                PlayerApi.ShowCaption(TextCatalog.Text("星律：长音"));
                 break;
             case NoteTurn + NoteTurn + NoteTurn:
                 foreach (var target in ExecutorApi.EnemyTargets(self))
                 {
                     BuffApi.DoubleAllNegativeBuffs(target);
                 }
-                PlayerApi.ShowCaption("星律：失谐");
+                PlayerApi.ShowCaption(TextCatalog.Text("星律：失谐"));
                 break;
             case NoteClose + NoteClose + NoteClose:
                 DealDamageAllEnemies(self, CalcPartyCloseDamage(self));
-                PlayerApi.ShowCaption("星律：终止式");
+                PlayerApi.ShowCaption(TextCatalog.Text("星律：终止式"));
                 break;
             case NoteStart + NoteSustain + NoteTurn:
                 self.SetStatus("Self");
                 self.AddBuff(TerriasIds.Resonance, "1");
                 AddBuffToFriendlyParty(self, TerriasIds.Resonance, 1);
-                PlayerApi.ShowCaption("星律：调律");
+                PlayerApi.ShowCaption(TextCatalog.Text("星律：调律"));
                 break;
             case NoteSustain + NoteTurn + NoteClose:
                 var allyBuffKinds = BuffApi.PartyBuffKindSum(ExecutorApi.FriendlyTargets(self, includeSelf: true));
@@ -403,15 +404,15 @@ public static class StarScoreService
                     self.SetStatus("Self");
                     self.AddBuff(TerriasIds.Extraordinary, allyBuffKinds.ToString());
                 }
-                PlayerApi.ShowCaption("星律：合奏");
+                PlayerApi.ShowCaption(TextCatalog.Text("星律：合奏"));
                 break;
             case NoteTurn + NoteSustain + NoteStart:
                 AddBuffToFriendlyParty(self, TerriasIds.Rebirth, 30);
-                PlayerApi.ShowCaption("星律：回旋");
+                PlayerApi.ShowCaption(TextCatalog.Text("星律：回旋"));
                 break;
             default:
                 DrawCardsForFriendlyParty(self, 1);
-                PlayerApi.ShowCaption("星律：三声和弦");
+                PlayerApi.ShowCaption(TextCatalog.Text("星律：三声和弦"));
                 break;
         }
     }
@@ -525,13 +526,13 @@ public static class StarScoreService
         {
             self.SetStatus("Self");
             self.AddBuff(TerriasIds.StarBlessing, gain.ToString());
-            PlayerApi.ShowCaption("星辰祝福+" + gain + "：下一张非序曲牌耗费减半。");
+            PlayerApi.ShowCaption(TextCatalog.Text("星辰祝福+{0}：下一张非序曲牌耗费减半。", gain));
         }
 
         if (before < 30 && after >= 30)
         {
             CardApi.AddCardToHand(self, TerriasIds.StellarOvertureCloseCardId);
-            PlayerApi.ShowCaption("星辉抵达30：获得星辰序曲·合。");
+            PlayerApi.ShowCaption(TextCatalog.Text("星辉抵达30：获得星辰序曲·合。"));
         }
     }
 

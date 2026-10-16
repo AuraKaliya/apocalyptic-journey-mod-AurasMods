@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -57,12 +58,12 @@ public static class AuraToolsPixelEmojiRuntime
         {
             if (PixelEmojiLibraryStore.Find(itemId) == null)
             {
-                error = "作品不存在。";
+                error = TextCatalog.Text("作品不存在。");
                 return false;
             }
             if (settings.FavoriteIds.Count >= settings.MaxFavorites)
             {
-                error = "收藏已达到 " + settings.MaxFavorites + " 个上限。";
+                error = TextCatalog.Text("收藏已达到 {0} 个上限。", settings.MaxFavorites);
                 return false;
             }
 
@@ -91,19 +92,19 @@ public static class AuraToolsPixelEmojiRuntime
         error = "";
         if (!Enabled)
         {
-            error = "像素表情工坊尚未启用。";
+            error = TextCatalog.Text("像素表情工坊尚未启用。");
             return false;
         }
         if (document == null || !document.TryReadFrames(out var frames))
         {
-            error = "表情数据无效。";
+            error = TextCatalog.Text("表情数据无效。");
             return false;
         }
 
         var manager = PlayerManager.Instance;
         if (manager == null || string.IsNullOrWhiteSpace(manager.PlayerId))
         {
-            error = "当前不在可发送表情的冒险中。";
+            error = TextCatalog.Text("当前不在可发送表情的冒险中。");
             return false;
         }
 
@@ -132,7 +133,7 @@ public static class AuraToolsPixelEmojiRuntime
                 "PixelEmoji.Presentation",
                 excludeOwner: true))
         {
-            error = "本地已显示，但联机表情发送失败。";
+            error = TextCatalog.Text("本地已显示，但联机表情发送失败。");
             return false;
         }
 

@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Diagnostics;
 using System.Globalization;
@@ -33,27 +34,27 @@ internal static class ReplayVideoVerifier
     {
         if (!File.Exists(path) || new FileInfo(path).Length == 0)
         {
-            throw new InvalidDataException("编码器没有产生 MP4 文件。");
+            throw new InvalidDataException(TextCatalog.Text("编码器没有产生 MP4 文件。"));
         }
 
         var probe = Run(dependency.FfprobeExecutable, MatchReplayVideoEncodingPolicy.BuildFfprobeArguments(path));
-        if (probe.ExitCode != 0) throw new InvalidDataException("ffprobe 验证失败：" + probe.Error);
+        if (probe.ExitCode != 0) throw new InvalidDataException(TextCatalog.Text("ffprobe 验证失败：{0}", probe.Error));
         var json = JObject.Parse(probe.Output);
         var streams = json["streams"] as JArray ?? new JArray();
         var video = streams.OfType<JObject>().SingleOrDefault(item => (string?)item["codec_type"] == "video")
-                    ?? throw new InvalidDataException("MP4 缺少唯一视频流。");
+                    ?? throw new InvalidDataException(TextCatalog.Text("MP4 缺少唯一视频流。"));
         var audioStreams = streams.OfType<JObject>().Where(item => (string?)item["codec_type"] == "audio").ToList();
         if (streams.Count != 1 + audioStreams.Count)
         {
-            throw new InvalidDataException("MP4 包含 profile 未声明的额外流。");
+            throw new InvalidDataException(TextCatalog.Text("MP4 包含 profile 未声明的额外流。"));
         }
         if ((int?)video["width"] != expectedWidth || (int?)video["height"] != expectedHeight)
         {
-            throw new InvalidDataException("MP4 分辨率与导出 profile 不一致。");
+            throw new InvalidDataException(TextCatalog.Text("MP4 分辨率与导出 profile 不一致。"));
         }
         if (!string.Equals((string?)video["codec_name"], "mpeg4", StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidDataException("MP4 视频 codec 与固定 profile 不一致。");
+            throw new InvalidDataException(TextCatalog.Text("MP4 视频 codec 与固定 profile 不一致。"));
         }
         if (!string.Equals((string?)video["pix_fmt"], "yuv420p", StringComparison.OrdinalIgnoreCase)
             || !string.Equals((string?)video["color_range"], "tv", StringComparison.OrdinalIgnoreCase)
@@ -61,29 +62,29 @@ internal static class ReplayVideoVerifier
             || !string.Equals((string?)video["color_transfer"], "bt709", StringComparison.OrdinalIgnoreCase)
             || !string.Equals((string?)video["color_primaries"], "bt709", StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidDataException("MP4 像素格式或 BT.709 limited-range 元数据与固定 profile 不一致。");
+            throw new InvalidDataException(TextCatalog.Text("MP4 像素格式或 BT.709 limited-range 元数据与固定 profile 不一致。"));
         }
 
         var fps = ParseRate((string?)video["r_frame_rate"]);
-        if (Math.Abs(fps - expectedFps) > 0.01d) throw new InvalidDataException("MP4 帧率与导出 profile 不一致。");
+        if (Math.Abs(fps - expectedFps) > 0.01d) throw new InvalidDataException(TextCatalog.Text("MP4 帧率与导出 profile 不一致。"));
         var frames = long.TryParse((string?)video["nb_read_frames"], NumberStyles.Integer, CultureInfo.InvariantCulture, out var count)
             ? count
             : 0;
         if (frames <= 0 || Math.Abs(frames - expectedFrames) > 1)
         {
-            throw new InvalidDataException("MP4 完整帧数与渲染任务不一致。");
+            throw new InvalidDataException(TextCatalog.Text("MP4 完整帧数与渲染任务不一致。"));
         }
 
         if (expectedAudio != (audioStreams.Count == 1))
         {
-            throw new InvalidDataException("MP4 音轨数量与导出 profile 不一致。");
+            throw new InvalidDataException(TextCatalog.Text("MP4 音轨数量与导出 profile 不一致。"));
         }
         if (expectedAudio)
         {
             var audio = audioStreams[0];
             if (!string.Equals((string?)audio["codec_name"], "aac", StringComparison.OrdinalIgnoreCase))
             {
-                throw new InvalidDataException("MP4 音频 codec 与固定 profile 不一致。");
+                throw new InvalidDataException(TextCatalog.Text("MP4 音频 codec 与固定 profile 不一致。"));
             }
             var sampleRate = int.TryParse((string?)audio["sample_rate"], NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedRate)
                 ? parsedRate
@@ -97,12 +98,12 @@ internal static class ReplayVideoVerifier
                 || channels != ReplayOfflineAudioMixer.Channels
                 || Math.Abs(audioDuration - expectedDuration) > 0.12d)
             {
-                throw new InvalidDataException("MP4 音频采样率、声道或时长与离线混音轨道不一致。");
+                throw new InvalidDataException(TextCatalog.Text("MP4 音频采样率、声道或时长与离线混音轨道不一致。"));
             }
         }
 
         var decode = Run(dependency.FfmpegExecutable, MatchReplayVideoEncodingPolicy.BuildDecodeArguments(path));
-        if (decode.ExitCode != 0) throw new InvalidDataException("MP4 完整解码失败：" + decode.Error);
+        if (decode.ExitCode != 0) throw new InvalidDataException(TextCatalog.Text("MP4 完整解码失败：{0}", decode.Error));
         var durationSeconds = double.TryParse(
             (string?)json["format"]?["duration"],
             NumberStyles.Float,
@@ -140,18 +141,18 @@ internal static class ReplayVideoVerifier
     {
         if (!File.Exists(path))
         {
-            throw new FileNotFoundException("视频文件不存在。", path);
+            throw new FileNotFoundException(TextCatalog.Text("视频文件不存在。"), path);
         }
 
         var probe = Run(dependency.FfprobeExecutable, MatchReplayVideoEncodingPolicy.BuildFfprobeArguments(path));
-        if (probe.ExitCode != 0) throw new InvalidDataException("ffprobe 验证失败：" + probe.Error);
+        if (probe.ExitCode != 0) throw new InvalidDataException(TextCatalog.Text("ffprobe 验证失败：{0}", probe.Error));
         var json = JObject.Parse(probe.Output);
         var streams = json["streams"] as JArray ?? new JArray();
         var videos = streams.OfType<JObject>().Where(item => (string?)item["codec_type"] == "video").ToList();
         var audios = streams.OfType<JObject>().Where(item => (string?)item["codec_type"] == "audio").ToList();
         if (videos.Count != 1 || audios.Count > 1 || streams.Count != videos.Count + audios.Count)
         {
-            throw new InvalidDataException("源媒体必须包含一个视频流、至多一个音频流且不得包含额外流。");
+            throw new InvalidDataException(TextCatalog.Text("源媒体必须包含一个视频流、至多一个音频流且不得包含额外流。"));
         }
         var video = videos[0];
         var videoCodec = (string?)video["codec_name"] ?? "";
@@ -169,18 +170,18 @@ internal static class ReplayVideoVerifier
             : 0;
         if (width < 16 || height < 16 || fps <= 0d || frames <= 0)
         {
-            throw new InvalidDataException("源媒体视频元数据不完整或分辨率低于 16x16。");
+            throw new InvalidDataException(TextCatalog.Text("源媒体视频元数据不完整或分辨率低于 16x16。"));
         }
         if (requireNormalizedProfile)
         {
             if (Math.Abs(fps - 30d) > 0.01d)
             {
-                throw new InvalidDataException("导入媒体没有归一化为固定 30 FPS profile。");
+                throw new InvalidDataException(TextCatalog.Text("导入媒体没有归一化为固定 30 FPS profile。"));
             }
             if (!string.Equals(videoCodec, "mpeg4", StringComparison.OrdinalIgnoreCase)
                 || audios.Count == 1 && !string.Equals(audioCodec, "aac", StringComparison.OrdinalIgnoreCase))
             {
-                throw new InvalidDataException("导入媒体没有归一化为固定 MPEG4/AAC profile。");
+                throw new InvalidDataException(TextCatalog.Text("导入媒体没有归一化为固定 MPEG4/AAC profile。"));
             }
             if (!string.Equals((string?)video["pix_fmt"], "yuv420p", StringComparison.OrdinalIgnoreCase)
                 || !string.Equals((string?)video["color_range"], "tv", StringComparison.OrdinalIgnoreCase)
@@ -188,12 +189,12 @@ internal static class ReplayVideoVerifier
                 || !string.Equals((string?)video["color_transfer"], "bt709", StringComparison.OrdinalIgnoreCase)
                 || !string.Equals((string?)video["color_primaries"], "bt709", StringComparison.OrdinalIgnoreCase))
             {
-                throw new InvalidDataException("导入媒体没有归一化为固定 YUV420P BT.709 limited-range profile。");
+                throw new InvalidDataException(TextCatalog.Text("导入媒体没有归一化为固定 YUV420P BT.709 limited-range profile。"));
             }
             if (audios.Count == 1
                 && ((int?)audios[0]["channels"] ?? 0) != ReplayOfflineAudioMixer.Channels)
             {
-                throw new InvalidDataException("导入媒体没有归一化为固定双声道音频 profile。");
+                throw new InvalidDataException(TextCatalog.Text("导入媒体没有归一化为固定双声道音频 profile。"));
             }
             var sampleRate = audios.Count == 1
                 && int.TryParse((string?)audios[0]["sample_rate"], NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedRate)
@@ -201,12 +202,12 @@ internal static class ReplayVideoVerifier
                     : 0;
             if (audios.Count == 1 && sampleRate != ReplayOfflineAudioMixer.SampleRate)
             {
-                throw new InvalidDataException("导入媒体没有归一化为固定 48 kHz 音频 profile。");
+                throw new InvalidDataException(TextCatalog.Text("导入媒体没有归一化为固定 48 kHz 音频 profile。"));
             }
         }
 
         var decode = Run(dependency.FfmpegExecutable, MatchReplayVideoEncodingPolicy.BuildDecodeArguments(path));
-        if (decode.ExitCode != 0) throw new InvalidDataException("MP4 完整解码失败：" + decode.Error);
+        if (decode.ExitCode != 0) throw new InvalidDataException(TextCatalog.Text("MP4 完整解码失败：{0}", decode.Error));
         var durationSeconds = double.TryParse(
             (string?)json["format"]?["duration"],
             NumberStyles.Float,

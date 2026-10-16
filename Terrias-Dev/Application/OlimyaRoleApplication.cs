@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -26,10 +27,10 @@ public static class OlimyaRoleApplication
             || !OlimyaDamageService.IsDreamweaver(self.Self)) return false;
         if (PlayerApi.GetSkillTime(OlimyaIds.GoldenTouch) > 0)
         {
-            PlayerApi.ShowCaption("点金尚未冷却。");
+            PlayerApi.ShowCaption(TextCatalog.Text("点金尚未冷却。"));
             return false;
         }
-        if (pending != null) { PlayerApi.ShowCaption("点金正在等待主机确认。"); return false; }
+        if (pending != null) { PlayerApi.ShowCaption(TextCatalog.Text("点金正在等待主机确认。")); return false; }
         var target = TargetApi.PrimaryTarget(self);
         if (!OlimyaGameApi.IsHostileEnemy(target)
             || !TargetApi.OpposingSideTargets(self, self.Self).Any(enemy => enemy.InstanceId == target!.InstanceId)) return false;
@@ -75,7 +76,7 @@ public static class OlimyaRoleApplication
             || pending.OwnerStatusId != command.OwnerStatusId || !AuraNetworkIdentityRuntime.MatchesBattle(battleId)) return;
         pending = null;
         if (accepted) PlayerApi.SetSkillTime(OlimyaIds.GoldenTouch, OlimyaIds.GoldenTouchCooldown);
-        else PlayerApi.ShowCaption("点金未被主机接受，未进入冷却。");
+        else PlayerApi.ShowCaption(TextCatalog.Text("点金未被主机接受，未进入冷却。"));
     }
 
     public static void TickPending()
@@ -83,7 +84,7 @@ public static class OlimyaRoleApplication
         if (pending == null || !battleReady || DateTime.UtcNow < retryAt || attempts >= 8) return;
         attempts++; retryAt = DateTime.UtcNow.AddSeconds(2);
         DispatchCommand?.Invoke(pending);
-        if (pending != null && attempts >= 8) PlayerApi.ShowCaption("点金结果尚未确认，本场等待主机恢复，避免重复执行。");
+        if (pending != null && attempts >= 8) PlayerApi.ShowCaption(TextCatalog.Text("点金结果尚未确认，本场等待主机恢复，避免重复执行。"));
     }
 
     public static bool HandleLocalAuthoritative(OlimyaGoldenizationCommand command)

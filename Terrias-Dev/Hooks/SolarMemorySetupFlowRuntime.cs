@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using AuraUi.Shared;
@@ -73,7 +74,7 @@ public static class SolarMemorySetupFlowRuntime
                 new Vector2(-44f, 86f));
             header.anchoredPosition = new Vector2(0f, -22f);
             ApplyPanelImage(header.gameObject, HeaderTint, true);
-            AddText(header, "Title", "\u65e5\u8000\u56de\u5fc6\u00b7\u672c\u6e90\u52a0\u70b9", 28, FontStyle.Bold, TextAnchor.MiddleCenter, PaleGold,
+            AddText(header, "Title", TextCatalog.Text("日耀回忆·本源加点"), 28, FontStyle.Bold, TextAnchor.MiddleCenter, PaleGold,
                 Vector2.zero, new Vector2(700f, 42f));
             originSummaryText = AddText(header, "Summary", "", 17, FontStyle.Normal, TextAnchor.MiddleCenter, Gold,
                 new Vector2(0f, -30f), new Vector2(700f, 28f));
@@ -87,8 +88,8 @@ public static class SolarMemorySetupFlowRuntime
 
             originHintText = AddText(window, "Hint", "", 15, FontStyle.Normal, TextAnchor.MiddleLeft, PaleGold,
                 new Vector2(36f, -448f), new Vector2(330f, 40f));
-            CreateButton(window, "Reset", "\u91cd\u7f6e", new Vector2(380f, -448f), new Vector2(140f, 44f), ResetOriginPending);
-            CreateButton(window, "Confirm", "\u786e\u8ba4", new Vector2(550f, -448f), new Vector2(140f, 44f), ConfirmOriginSetup);
+            CreateButton(window, "Reset", TextCatalog.Text("重置"), new Vector2(380f, -448f), new Vector2(140f, 44f), ResetOriginPending);
+            CreateButton(window, "Confirm", TextCatalog.Text("确认"), new Vector2(550f, -448f), new Vector2(140f, 44f), ConfirmOriginSetup);
             RefreshOriginTexts();
         }
         catch (Exception ex)
@@ -134,8 +135,8 @@ public static class SolarMemorySetupFlowRuntime
         {
             var cap = OriginCapFor(key);
             SetOriginHint(OriginRemaining() <= 0
-                ? "\u672c\u6e90\u70b9\u6570\u5df2\u5206\u914d\u5b8c\u6210\u3002"
-                : "\u8be5\u672c\u6e90\u5df2\u8fbe\u5230 " + cap + " \u70b9\u4e0a\u9650\u3002");
+                ? TextCatalog.Text("本源点数已分配完成。")
+                : TextCatalog.Text("该本源已达到 {0} 点上限。", cap));
             return;
         }
 
@@ -143,7 +144,7 @@ public static class SolarMemorySetupFlowRuntime
         RefreshOriginTexts();
         if (add < amount)
         {
-            SetOriginHint("\u5df2\u6dfb\u52a0 " + add + " \u70b9\uff0c\u53d7\u5269\u4f59\u70b9\u6570\u6216\u672c\u6e90\u52a8\u6001\u4e0a\u9650\u9650\u5236\u3002");
+            SetOriginHint(TextCatalog.Text("已添加 {0} 点，受剩余点数或本源动态上限限制。", add));
         }
     }
 
@@ -173,7 +174,7 @@ public static class SolarMemorySetupFlowRuntime
         NormalizePendingOriginAdds();
         if (OriginRemaining() > 0)
         {
-            SetOriginHint("\u8bf7\u5148\u5206\u914d\u5b8c\u6240\u6709\u672c\u6e90\u70b9\u6570\u3002");
+            SetOriginHint(TextCatalog.Text("请先分配完所有本源点数。"));
             RefreshOriginTexts();
             return;
         }
@@ -255,9 +256,9 @@ public static class SolarMemorySetupFlowRuntime
             new Vector2(0.5f, 1f), new Vector2(720f, 82f));
         header.anchoredPosition = new Vector2(0f, -24f);
         ApplyPanelImage(header.gameObject, HeaderTint, false);
-        AddText(header, "Title", "\u65e5\u8000\u56de\u5fc6\u00b7\u795d\u798f\u9009\u53d6", 28, FontStyle.Bold, TextAnchor.MiddleCenter,
+        AddText(header, "Title", TextCatalog.Text("日耀回忆·祝福选取"), 28, FontStyle.Bold, TextAnchor.MiddleCenter,
             PaleGold, new Vector2(0f, -8f), new Vector2(680f, 40f));
-        AddText(header, "Progress", "\u795d\u798f " + Math.Min(5, step) + "/5", 18, FontStyle.Normal, TextAnchor.MiddleCenter,
+        AddText(header, "Progress", TextCatalog.Text("祝福 {0}/5", Math.Min(5, step)), 18, FontStyle.Normal, TextAnchor.MiddleCenter,
             Gold, new Vector2(0f, -46f), new Vector2(680f, 28f));
     }
 
@@ -323,12 +324,12 @@ public static class SolarMemorySetupFlowRuntime
 
         if (originSummaryText != null)
         {
-            originSummaryText.text = "\u5269\u4f59\u672c\u6e90\u70b9\u6570\uff1a" + OriginRemaining() + "/" + OriginAssignablePointTotal();
+            originSummaryText.text = TextCatalog.Text("剩余本源点数：{0}/{1}", OriginRemaining(), OriginAssignablePointTotal());
         }
 
         SetOriginHint(OriginRemaining() == 0
-            ? "\u53ef\u4ee5\u786e\u8ba4\uff0c\u4e0b\u4e00\u6b65\u5c06\u8fdb\u5165\u795d\u798f\u9009\u53d6\u3002"
-            : "\u8bf7\u5206\u914d " + OriginAssignablePointTotal() + " \u70b9\u672c\u6e90\u70b9\u6570\u3002");
+            ? TextCatalog.Text("可以确认，下一步将进入祝福选取。")
+            : TextCatalog.Text("请分配 {0} 点本源点数。", OriginAssignablePointTotal()));
     }
 
     private static int AllowedOriginAdd(string key, int amount)
@@ -423,15 +424,15 @@ public static class SolarMemorySetupFlowRuntime
         var chosen = role?.ChooseVars;
         if (chosen != null && chosen.Count > 0 && string.Equals(chosen[0], key, StringComparison.Ordinal))
         {
-            return "\u4e3b";
+            return TextCatalog.Text("主");
         }
 
         if (chosen != null && chosen.Contains(key))
         {
-            return "\u6b21";
+            return TextCatalog.Text("次");
         }
 
-        return "\u672a\u9009";
+        return TextCatalog.Text("未选");
     }
 
     private static int OriginBaseValue(string key)
@@ -450,10 +451,10 @@ public static class SolarMemorySetupFlowRuntime
 
     private static IEnumerable<(string Key, string Label)> OriginSpecs()
     {
-        yield return ("Strength", "\u9b54\u529b");
-        yield return ("Lucky", "\u7cbe\u795e");
-        yield return ("Perceive", "\u611f\u77e5");
-        yield return ("Wisdom", "\u5e78\u8fd0");
+        yield return ("Strength", TextCatalog.Text("魔力"));
+        yield return ("Lucky", TextCatalog.Text("精神"));
+        yield return ("Perceive", TextCatalog.Text("感知"));
+        yield return ("Wisdom", TextCatalog.Text("幸运"));
     }
 
     private static IEnumerable<string> OriginSpecKeys()

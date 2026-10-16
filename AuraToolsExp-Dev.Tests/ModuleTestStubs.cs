@@ -96,9 +96,14 @@ namespace AuraShared.Core
 
     public static class AuraSharedConfigStore
     {
+        public static string ConfigPath(string owner, string system, string file)=>System.IO.Path.Combine(AuraToolsExp.Dll.Config.AuraToolsConfigService.DataRootDirectory,system,file);
         private static readonly Dictionary<string, (string Json, long Revision, int SchemaVersion)>
             Values = new();
         public static bool FailNextWriteForTests { get; set; }
+        public static int WriteAttempts {get;private set;}
+        public static HashSet<int> FailWriteAttempts {get;}=new();
+        public static AuraSharedConfigSnapshot<T> ReadShared<T>(string owner,string system,string file,T fallback)=>ReadOwner(owner,"Shared/"+system,file,fallback);
+        public static AuraSharedConfigWriteResult WriteShared<T>(string owner,string system,string file,T value,long expectedRevision,int schemaVersion)=>WriteOwner(owner,"Shared/"+system,file,value,expectedRevision,schemaVersion);
 
         public static AuraSharedConfigSnapshot<T> ReadOwner<T>(
             string ownerModId,
@@ -134,7 +139,7 @@ namespace AuraShared.Core
         {
             var key = ownerModId + "|" + system + "|" + fileName;
             var currentRevision = Values.TryGetValue(key, out var stored) ? stored.Revision : 0;
-            if (FailNextWriteForTests || expectedRevision >= 0 && expectedRevision != currentRevision)
+            if (FailWriteAttempts.Contains(++WriteAttempts) || FailNextWriteForTests || expectedRevision >= 0 && expectedRevision != currentRevision)
             {
                 FailNextWriteForTests = false;
                 return new AuraSharedConfigWriteResult { Success = false, Revision = currentRevision, Message = "injected failure or revision conflict" };
@@ -148,7 +153,7 @@ namespace AuraShared.Core
             };
         }
 
-        public static void ResetForTests() { Values.Clear(); FailNextWriteForTests = false; }
+        public static void ResetForTests() { Values.Clear(); FailNextWriteForTests = false;WriteAttempts=0;FailWriteAttempts.Clear(); }
 
         public static void SetForTests<T>(
             string ownerModId,
@@ -166,8 +171,10 @@ namespace AuraShared.Core
 
 namespace AuraToolsExp.Dll.Infrastructure
 {
+    public static class AuraToolsPaths { public const string ConfigSystem="AuraTools"; }
     public static class AuraToolsLog
     {
+        public static void Debug(string message) { }
         public static void Info(string message)
         {
         }

@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -112,7 +113,7 @@ public static class FamiliarBlessingCodexPanel
             50f,
             50f);
         TerriasUiComponents.ConfigureVerticalLayout(header, new RectOffset(12, 12, 6, 6), 0f);
-        TerriasUiComponents.AddTextBlock(header.transform, "使魔祝福图鉴", 27, TextAnchor.MiddleCenter, Gold, 38f);
+        TerriasUiComponents.AddTextBlock(header.transform, TextCatalog.Text("使魔祝福图鉴"), 27, TextAnchor.MiddleCenter, Gold, 38f);
     }
 
     private static void CreateBody(Transform parent, Vector2 windowSize)
@@ -148,7 +149,7 @@ public static class FamiliarBlessingCodexPanel
         element.preferredWidth = PoolPanelWidth;
         element.flexibleWidth = 0f;
         TerriasUiComponents.ConfigureVerticalLayout(section, new RectOffset(10, 10, 10, 10), 8f);
-        TerriasUiComponents.AddTextBlock(section.transform, "祝福池", 19, TextAnchor.MiddleLeft, Gold, 30f);
+        TerriasUiComponents.AddTextBlock(section.transform, TextCatalog.Text("祝福池"), 19, TextAnchor.MiddleLeft, Gold, 30f);
         poolContent = TerriasUiComponents.CreateVerticalScrollArea(
             section.transform,
             "BlessingPools",
@@ -197,7 +198,7 @@ public static class FamiliarBlessingCodexPanel
         TerriasUiComponents.AddTextBlock(footer.transform, "", 13, TextAnchor.MiddleLeft, Pale, 34f, 1f);
         TerriasUiComponents.CreateTextButton(
             footer.transform,
-            "关闭",
+            TextCatalog.Text("关闭"),
             new Vector2(112f, 34f),
             TerriasUiSprites.Button(LogPrefix),
             HeaderTint,
@@ -314,7 +315,7 @@ public static class FamiliarBlessingCodexPanel
 
         try
         {
-            return TerriasTextCatalog.ResolveLegacy(blessing.Description.Description());
+            return TerriasTextCatalog.ResolveLegacy(blessing.Description).Description();
         }
         catch (Exception ex)
         {

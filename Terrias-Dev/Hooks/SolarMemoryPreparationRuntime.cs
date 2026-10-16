@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using Terrias.Dll.Contracts;
 using Terrias.Dll.Application;
 using System;
@@ -157,7 +158,7 @@ public static class SolarMemoryPreparationRuntime
 
         if (submission == SolarMemoryRoleCommitSubmission.Pending)
         {
-            UIManager.Instance?.ShowTip("日耀回忆整备已提交，等待主机确认", null);
+            UIManager.Instance?.ShowTip(TextCatalog.Text("日耀回忆整备已提交，等待主机确认"), null);
             TerriasLog.Info("[SolarMemoryPrep] final role commit is awaiting host acknowledgement. snapshot=" + StateSnapshot());
             return;
         }
@@ -179,7 +180,7 @@ public static class SolarMemoryPreparationRuntime
     private static void CompleteAfterRoleCommit()
     {
         SolarMemorySetupFlowRuntime.ClosePreparationWindows();
-        UIManager.Instance?.ShowTip("日耀回忆整备完成", null);
+        UIManager.Instance?.ShowTip(TextCatalog.Text("日耀回忆整备完成"), null);
         TerriasLog.Info("[SolarMemoryPrep] Complete; setupFinished=1; snapshot=" + StateSnapshot());
     }
 
@@ -191,7 +192,7 @@ public static class SolarMemoryPreparationRuntime
                         + reason
                         + ", snapshot="
                         + StateSnapshot());
-        UIManager.Instance?.ShowTip("日耀回忆整备提交失败，请重试", null);
+        UIManager.Instance?.ShowTip(TextCatalog.Text("日耀回忆整备提交失败，请重试"), null);
     }
 
     private static SolarMemoryPrepStep ReadOrInferStep()

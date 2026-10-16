@@ -15,6 +15,14 @@ using Newtonsoft.Json;
 using static AuraToolsTestSuite;
 
 assertions = 0;
+TestEnglishLocalization();
+if (args.Length == 2 && args[0] == "--suite" && args[1] == "skin")
+{
+    TestSkinProfiles();
+    TestSkinSync();
+    Console.WriteLine($"AuraTools skin suite passed: {assertions} assertions.");
+    return;
+}
 if (args.Length == 2 && args[0] == "--suite" && args[1] == "adventure-archive")
 {
     TestAdventureArchiveDatabase();
@@ -109,6 +117,8 @@ TestEventCgArtCatalog();
 TestSkillCgPresentationNormalization();
 TestFeastRoleResourceIdentity();
 TestSkinRemoteSelectionPolicy();
+TestSkinProfiles();
+TestSkinSync();
 TestSafeBoxDataCompatibility();
 TestRpcPayloadBudgetUsesUtf8Bytes();
 TestProtocolCompatibilityContracts();

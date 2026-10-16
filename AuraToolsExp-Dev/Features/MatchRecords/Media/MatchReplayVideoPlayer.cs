@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -31,7 +32,7 @@ internal static class MatchReplayVideoPlayer
             return;
         }
 
-        var window = AuraToolsUi.CreateOverlay(OverlayName, parent, "视频回放", Close, maxWidth: 1320f);
+        var window = AuraToolsUi.CreateOverlay(OverlayName, parent, TextCatalog.Text("视频回放"), Close, maxWidth: 1320f);
         var body = AuraToolsUi.CreateLayout("VideoPlayerBody", window.transform);
         var layout = body.AddComponent<VerticalLayoutGroup>();
         layout.spacing = 8f;
@@ -55,18 +56,18 @@ internal static class MatchReplayVideoPlayer
         controlsLayout.childForceExpandWidth = false;
         controlsLayout.childForceExpandHeight = false;
 
-        var previous = AuraToolsUi.AddButton(controls.transform, "上一回合", () => controller?.SeekTurn(-1), 104f);
-        var play = AuraToolsUi.AddButton(controls.transform, "播放", () => controller?.TogglePlay(), 82f);
-        var next = AuraToolsUi.AddButton(controls.transform, "下一回合", () => controller?.SeekTurn(1), 104f);
+        var previous = AuraToolsUi.AddButton(controls.transform, TextCatalog.Text("上一回合"), () => controller?.SeekTurn(-1), 104f);
+        var play = AuraToolsUi.AddButton(controls.transform, TextCatalog.Text("播放"), () => controller?.TogglePlay(), 82f);
+        var next = AuraToolsUi.AddButton(controls.transform, TextCatalog.Text("下一回合"), () => controller?.SeekTurn(1), 104f);
         var slider = CreateSlider(controls.transform);
-        var status = AuraToolsUi.AddText(controls.transform, "准备视频...", AuraToolsUi.HintFontSize,
+        var status = AuraToolsUi.AddText(controls.transform, TextCatalog.Text("准备视频..."), AuraToolsUi.HintFontSize,
             TextAnchor.MiddleCenter, AuraToolsUi.Text, AuraToolsUi.TextMinHeight, 1f);
 
         controller = window.AddComponent<MatchReplayVideoController>();
         controller.Initialize(asset, image, slider, play.GetComponentInChildren<Text>(), status);
         var timeline = controller.HasTimeline;
-        AuraToolsUi.SetButtonAvailable(previous, timeline, "该视频没有结构化回合时间轴");
-        AuraToolsUi.SetButtonAvailable(next, timeline, "该视频没有结构化回合时间轴");
+        AuraToolsUi.SetButtonAvailable(previous, timeline, TextCatalog.Text("该视频没有结构化回合时间轴"));
+        AuraToolsUi.SetButtonAvailable(next, timeline, TextCatalog.Text("该视频没有结构化回合时间轴"));
     }
 
     internal static void Close()
@@ -146,11 +147,11 @@ internal sealed class MatchReplayVideoController : MonoBehaviour
         player.audioOutputMode = VideoAudioOutputMode.Direct;
         player.prepareCompleted += value =>
         {
-            if (status != null) status.text = "已就绪   " + FormatTime(0) + " / " + FormatTime(value.length);
+            if (status != null) status.text = TextCatalog.Text("已就绪   {0} / {1}", FormatTime(0), FormatTime(value.length));
         };
         player.errorReceived += (_, error) =>
         {
-            if (status != null) status.text = "视频无法播放：" + error;
+            if (status != null) status.text = TextCatalog.Text("视频无法播放：{0}", error);
         };
         player.Prepare();
     }
@@ -228,14 +229,14 @@ internal sealed class MatchReplayVideoController : MonoBehaviour
 
         if (playLabel != null)
         {
-            playLabel.text = player.isPlaying ? "暂停" : "播放";
+            playLabel.text = player.isPlaying ? TextCatalog.Text("暂停") : TextCatalog.Text("播放");
         }
 
         if (status != null && player.isPrepared)
         {
             var turn = timeline.Where(item => item.VideoMilliseconds <= player.time * 1000d)
                 .OrderByDescending(item => item.VideoMilliseconds).FirstOrDefault()?.TurnIndex ?? 0;
-            status.text = (turn > 0 ? "回合 " + turn + "   " : "")
+            status.text = (turn > 0 ? TextCatalog.Text("回合 {0}   ", turn) : "")
                           + FormatTime(player.time) + " / " + FormatTime(player.length);
         }
 

@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using AuraOnline.Shared;
@@ -103,7 +104,7 @@ public sealed class AuraToolsModSyncManifestCommand : RpcCommandBase, IAuraTools
             RequiredCapabilities);
         if (!compatibility.Compatible)
         {
-            RejectionReason = "协议不兼容：" + compatibility.Message;
+            RejectionReason = TextCatalog.Text("协议不兼容：{0}", compatibility.Message);
             HostManifest = null;
             return;
         }
@@ -118,7 +119,7 @@ public sealed class AuraToolsModSyncManifestCommand : RpcCommandBase, IAuraTools
 
         if (manifest == null)
         {
-            RejectionReason = "房主MOD配置为空。";
+            RejectionReason = TextCatalog.Text("房主MOD配置为空。");
             HostManifest = null;
             return;
         }

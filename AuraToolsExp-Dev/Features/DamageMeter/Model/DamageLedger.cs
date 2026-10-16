@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -362,6 +363,6 @@ public sealed class DamageLedger
     private static string NormalizeDisplayName(string value, string fallback)
     {
         var result = string.IsNullOrWhiteSpace(value) ? fallback : value.Trim();
-        return string.IsNullOrWhiteSpace(result) ? "未知单位" : result;
+        return string.IsNullOrWhiteSpace(result) ? TextCatalog.Text("未知单位") : result;
     }
 }

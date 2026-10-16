@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -195,22 +196,22 @@ internal static class DamageMeterSettlementRuntime
         if (string.Equals(modeType, "Normal", StringComparison.OrdinalIgnoreCase)
             || string.Equals(modeType, "NormalMapManager", StringComparison.OrdinalIgnoreCase))
         {
-            return new PlayModeInfo("Normal", "世界推演");
+            return new PlayModeInfo("Normal", TextCatalog.Text("世界推演"));
         }
 
         if (string.Equals(modeType, "Sublimation", StringComparison.OrdinalIgnoreCase)
             || string.Equals(modeType, "SublimationManager", StringComparison.OrdinalIgnoreCase))
         {
-            return new PlayModeInfo("Sublimation", "弑神模拟");
+            return new PlayModeInfo("Sublimation", TextCatalog.Text("弑神模拟"));
         }
 
         if (string.Equals(modeType, "Slot", StringComparison.OrdinalIgnoreCase)
             || string.Equals(modeType, "SlotMachineManager", StringComparison.OrdinalIgnoreCase))
         {
-            return new PlayModeInfo("Slot", "老虎机模式");
+            return new PlayModeInfo("Slot", TextCatalog.Text("老虎机模式"));
         }
 
-        return new PlayModeInfo(string.IsNullOrWhiteSpace(modeType) ? "Unknown" : modeType, "未知模式");
+        return new PlayModeInfo(string.IsNullOrWhiteSpace(modeType) ? "Unknown" : modeType, TextCatalog.Text("未知模式"));
     }
 
     internal static bool IsCurrentAdventureCompleted(string? expectedModeId = null)

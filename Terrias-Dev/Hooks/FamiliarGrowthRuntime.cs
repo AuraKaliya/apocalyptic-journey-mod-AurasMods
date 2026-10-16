@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Linq;
 using AuraShared.Core;
@@ -20,7 +21,7 @@ public static class FamiliarGrowthRuntime
         TerriasLibrarySubMenuRuntime.Register(new TerriasLibrarySubMenuEntry(
             "familiar-archive",
             "Terrias_FamiliarArchiveLibraryButton",
-            () => "\u4f7f\u9b54\u6863\u6848",
+            () => TextCatalog.Text("使魔档案"),
             TerriasLibrarySubMenuSlot.BottomRight,
             OpenPanel));
         RegisterAfter(modConfig, "GameEntryUI.NormalGame", MarkActiveForRun);
@@ -122,7 +123,7 @@ public static class FamiliarGrowthRuntime
 
             if (result.Value.LeveledUp)
             {
-                PlayerApi.ShowCaption("\u4f7f\u9b54\u6210\u957f\uff1a" + result.Value.Instance.Name + " Lv." + result.Value.Instance.Level);
+                PlayerApi.ShowCaption(TextCatalog.Text("使魔成长：{0} Lv.{1}", result.Value.Instance.Name, result.Value.Instance.Level));
             }
 
             TerriasLog.Debug(LogPrefix + " battle win exp +" + result.Value.GainedExperience + " -> " + result.Value.Instance.InstanceId);
@@ -180,7 +181,7 @@ public static class FamiliarGrowthRuntime
 
         if (PlayerApi.AddMoney(gold))
         {
-            PlayerApi.ShowCaption("\u4f7f\u9b54\u795d\u798f\uff1a\u91d1\u5e01+" + gold);
+            PlayerApi.ShowCaption(TextCatalog.Text("使魔祝福：金币+{0}", gold));
         }
     }
 }

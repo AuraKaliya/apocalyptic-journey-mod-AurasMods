@@ -1,3 +1,5 @@
+using Terrias.Dll.Infrastructure;
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using AuraUi.Shared;
 using Terrias.Dll.GameApi;
@@ -50,7 +52,7 @@ public sealed class FieldBuffHudTooltipView : MonoBehaviour
         {
             lastContentKey = contentKey;
             titleText.text = DisplayName(snapshot);
-            subtitleText.text = "\u573a\u5730 Buff \u00b7 " + snapshot.Stacks + "/" + snapshot.MaxStacks + " \u5c42";
+            subtitleText.text = TextCatalog.Text("场地 Buff · {0}/{1} 层", snapshot.Stacks, snapshot.MaxStacks);
             descriptionText.text = Description(snapshot);
         }
 

@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using AuraTooling.Shared;
@@ -82,7 +83,7 @@ internal sealed class AuraToolSharedExtensionAdapter : IAuraToolModule
     {
         var result = provider.SetEnabled(enabled);
         return result == null
-            ? AuraToolOperationResult.Fail("扩展工具没有返回启停结果。")
+            ? AuraToolOperationResult.Fail(TextCatalog.Text("扩展工具没有返回启停结果。"))
             : new AuraToolOperationResult
             {
                 Success = result.Success,

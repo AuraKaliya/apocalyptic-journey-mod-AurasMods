@@ -615,10 +615,12 @@ public static class CompanionIntentResolver
         if (!IsSpirit(state)) return CompanionIntentRegistry.IntentsForRole(state.RoleId, tendency);
         var equipped = state.EquippedIntentIds
             .Select(SpiritIntentRegistry.Find)
-            .Where(intent => intent != null && MatchesTendency(intent, tendency))
+            .Where(intent => intent != null)
             .Cast<CompanionIntentDefinition>()
             .ToArray();
-        if (equipped.Length > 0) return equipped;
+        // A valid loadout may intentionally contain only one tendency. The selector
+        // already chooses the non-empty branch; fallback is only for an invalid loadout.
+        if (equipped.Length > 0) return equipped.Where(intent => MatchesTendency(intent, tendency)).ToArray();
 
         try
         {

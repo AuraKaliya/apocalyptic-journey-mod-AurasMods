@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using Terrias.Dll.GameApi;
 using Terrias.Dll.Infrastructure;
@@ -100,7 +101,7 @@ public static class StarClayDollRuntime
         var nextMax = Math.Max(1, status.MaxHp / 2);
         if (StatusApi.TryStarClayResurrection(status, nextMax))
         {
-            PlayerApi.ShowCaption("\u661f\u6ce5\u5080\u8eab\u66ff\u4f60\u627f\u53d7\u4e86\u8fd9\u6b21\u5931\u8d25\u3002");
+            PlayerApi.ShowCaption(TextCatalog.Text("星泥傀身替你承受了这次失败。"));
         }
     }
 }

@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -13,6 +14,8 @@ internal sealed class CustomCardArtworkBrowser : MonoBehaviour
 {
     private CustomCardDocument document = null!;
     private Func<string, bool> selected = null!;
+    private Action<Sprite>? recreate;
+    private string selectedKey="";
     private CustomCardArtworkSnapshot snapshot = new();
     private CustomCardArtworkEntry[] filtered = Array.Empty<CustomCardArtworkEntry>();
     private CustomCardArtworkEntry? inspected;
@@ -24,34 +27,37 @@ internal sealed class CustomCardArtworkBrowser : MonoBehaviour
     private CustomCardPreview preview = null!;
     private ScrollRect previewScroll = null!;
     private Button openPreview = null!, closePreview = null!;
+    private Button recreateButton=null!;
     private IDisposable? subscription;
     private readonly Queue<(CustomCardArtworkTile Tile, CustomCardArtworkEntry Entry, int Generation)> loads = new();
     private readonly List<CustomCardArtworkTile> tiles = new();
     private bool loading, drawer, cardMode;
     private volatile bool refreshPending;
     private float previousWidth = -1;
-    private string query = "", source = "全部来源";
+    private string query = "";
+    private int sourceIndex;
     private RectTransform? widthReference;
     private float widthInset;
     private float PageWidth => widthReference != null ? Mathf.Max(0,widthReference.rect.width-widthInset) : ((RectTransform)body).rect.width;
 
-    internal void Build(CustomCardDocument draft, Func<string, bool> choose, RectTransform? widthSource = null, float inset = 0)
+    internal void Build(CustomCardDocument draft, Func<string, bool> choose, RectTransform? widthSource = null, float inset = 0,Action<Sprite>? recreateCanvas=null,string selection="")
     {
         document = draft; selected = choose;
+        recreate=recreateCanvas;selectedKey=selection.Length>0?selection:draft.Artwork.TemplateIcon;
         widthReference = widthSource; widthInset = inset;
         var stack = gameObject.AddComponent<VerticalLayoutGroup>();
         stack.spacing = 12; stack.childControlWidth = stack.childControlHeight = true;
         stack.childForceExpandWidth = true; stack.childForceExpandHeight = false;
         var toolbar = CustomCardWorkshopController.Row(transform, "ArtworkSearch");
-        var search = CustomCardUi.AddTmpInput(toolbar, "", "搜索卡面名称、资源键或卡牌 ID…", _ => { }, 420);
+        var search = CustomCardUi.AddTmpInput(toolbar, "", TextCatalog.Text("搜索卡面名称、资源键或卡牌 ID…"), _ => { }, 420);
         search.GetComponent<LayoutElement>().flexibleWidth = 1;
         search.onValueChanged.RemoveAllListeners();
         search.onValueChanged.AddListener(value => { query = value.Trim(); Filter(true); });
-        var sources = CustomCardWorkshopController.Select(toolbar, new[] { "全部来源", "原生目录", "MOD / 其他内容", "未被卡牌引用" }, 0,
-            index => { source = new[] { "全部来源", "原生目录", "MOD / 其他内容", "未被卡牌引用" }[index]; Filter(true); }, 176);
-        CustomCardWorkshopController.Secondary(CustomCardWorkshopController.Button(toolbar, "刷新目录", () => Refresh(true), 104, 40));
-        openPreview = CustomCardWorkshopController.Secondary(CustomCardWorkshopController.Button(toolbar, "卡面预览", () => { drawer = true; UpdateDock(true); }, 104, 40));
-        count = CustomCardUi.AddTmpText(transform, "正在读取卡面目录…", 14, TextAnchor.MiddleLeft, CustomCardVisuals.Muted, 24, 1);
+        var sources = CustomCardWorkshopController.Select(toolbar, new[] { TextCatalog.Text("全部来源"), TextCatalog.Text("原生目录"), TextCatalog.Text("MOD / 其他内容"), TextCatalog.Text("未被卡牌引用") }, 0,
+            index => { sourceIndex = index; Filter(true); }, 176);
+        CustomCardWorkshopController.Secondary(CustomCardWorkshopController.Button(toolbar, TextCatalog.Text("刷新目录"), () => Refresh(true), 104, 40));
+        openPreview = CustomCardWorkshopController.Secondary(CustomCardWorkshopController.Button(toolbar, TextCatalog.Text("卡面预览"), () => { drawer = true; UpdateDock(true); }, 104, 40));
+        count = CustomCardUi.AddTmpText(transform, TextCatalog.Text("正在读取卡面目录…"), 14, TextAnchor.MiddleLeft, CustomCardVisuals.Muted, 24, 1);
         var workspace = CustomCardUi.CreateLayout("ArtworkWorkspace", transform);
         workspace.AddComponent<LayoutElement>().flexibleHeight = 1;
         var split = workspace.AddComponent<ToolboxWorkspaceLayout>(); split.Maximum = 1440;
@@ -80,9 +86,14 @@ internal sealed class CustomCardArtworkBrowser : MonoBehaviour
         CustomCardUi.AddImage(dock.gameObject, CustomCardVisuals.Node);
         CustomCardControls.Border(dock.gameObject, ToolboxDesignTokens.BorderSubtle);
         var heading = CustomCardWorkshopController.CommandRow(dock, "ArtworkPreviewHeading");
-        CustomCardUi.AddTmpText(heading, "所选卡面", 18, TextAnchor.MiddleLeft, CustomCardVisuals.Ink, 40, 1);
-        closePreview = CustomCardControls.IconButton(heading, CardIcon.Close, "收起预览", () => { drawer = false; UpdateDock(true); });
-        CustomCardControls.Segments(dock, new[] { "原图", "成品卡牌" }, 0, SetPreview, 120);
+        CustomCardUi.AddTmpText(heading, TextCatalog.Text("所选卡面"), 18, TextAnchor.MiddleLeft, CustomCardVisuals.Ink, 40, 1);
+        closePreview = CustomCardControls.IconButton(heading, CardIcon.Close, TextCatalog.Text("收起预览"), () => { drawer = false; UpdateDock(true); });
+        recreateButton=CustomCardWorkshopController.Button(dock,TextCatalog.Text("再创作"),()=>
+        {
+            if(inspected==null)return;var sprite=CustomCardArtworkCatalog.Load(inspected);if(sprite!=null)recreate?.Invoke(sprite);
+        },120,40);
+        CustomCardControls.Style(recreateButton,CardControlKind.Primary);
+        CustomCardControls.Segments(dock, new[] { TextCatalog.Text("素材原图"), TextCatalog.Text("画布卡面") }, 0, SetPreview, 120);
         var previewContent = CustomCardUi.CreateScroll(dock, "ArtworkPreview");
         previewScroll = previewContent.GetComponentInParent<ScrollRect>();
         original = CustomCardUi.CreateLayout("OriginalArtwork", previewContent);
@@ -128,8 +139,8 @@ internal sealed class CustomCardArtworkBrowser : MonoBehaviour
         var tile = root.GetComponent<CustomCardArtworkTile>();
         var entry = filtered[index]; tile.Entry = entry; tile.Generation++;
         tile.Picture.sprite = null; tile.Picture.enabled = false;
-        tile.Caption.text = entry.Name; tile.Detail.text = "加载中…";
-        CustomCardControls.Style(tile.Button, entry.Key == document.Artwork.TemplateIcon ? CardControlKind.Selected : CardControlKind.Secondary);
+        tile.Caption.text = entry.Name; tile.Detail.text = TextCatalog.Text("加载中…");
+        CustomCardControls.Style(tile.Button, entry.Key == selectedKey ? CardControlKind.Selected : CardControlKind.Secondary);
         loads.Enqueue((tile, entry, tile.Generation));
         if (!loading && isActiveAndEnabled) StartCoroutine(LoadVisible());
     }
@@ -148,7 +159,7 @@ internal sealed class CustomCardArtworkBrowser : MonoBehaviour
                 var sprite = request.Entry.Availability == CardArtworkAvailability.Unavailable ? null : CustomCardArtworkCatalog.Load(request.Entry);
                 if (request.Tile == null || request.Tile.Generation != request.Generation) continue;
                 request.Tile.Picture.sprite = sprite; request.Tile.Picture.enabled = sprite != null;
-                request.Tile.Detail.text = sprite != null ? request.Entry.SourceLabel : "资源不可用";
+                request.Tile.Detail.text = sprite != null ? request.Entry.SourceLabel : TextCatalog.Text("资源不可用");
                 budget--;
             }
             yield return null;
@@ -159,23 +170,23 @@ internal sealed class CustomCardArtworkBrowser : MonoBehaviour
     private void Refresh(bool explicitRefresh)
     {
         if (explicitRefresh || refreshPending) CustomCardArtworkCatalog.RefreshImages();
-        snapshot = CustomCardArtworkCatalog.Capture(document.Artwork.TemplateIcon);
+        snapshot = CustomCardArtworkCatalog.Capture(selectedKey);
         Filter(false);
-        inspected = snapshot.Entries.FirstOrDefault(e => e.Key == document.Artwork.TemplateIcon);
+        inspected = snapshot.Entries.FirstOrDefault(e => e.Key == selectedKey);
         ShowInspected();
         UpdateDock(true);
     }
 
     private void Filter(bool reset)
     {
-        filtered = snapshot.Entries.Where(e => e.Matches(query) && (source == "全部来源"
-            || source == "原生目录" && e.NativeIndexed
-            || source == "MOD / 其他内容" && (!e.NativeIndexed || e.ReferencingSources.Count > 0)
-            || source == "未被卡牌引用" && e.CardIds.Count == 0)).ToArray();
-        count.text = snapshot.Ready ? filtered.Length + " 个卡面 · 原生目录 " + snapshot.NativeKeys + " · 已合并当前游戏内容"
-            : "游戏内容加载中；目录就绪后将自动更新。";
+        filtered = snapshot.Entries.Where(e => e.Matches(query) && (sourceIndex == 0
+            || sourceIndex == 1 && e.NativeIndexed
+            || sourceIndex == 2 && (!e.NativeIndexed || e.ReferencingSources.Count > 0)
+            || sourceIndex == 3 && e.CardIds.Count == 0)).ToArray();
+        count.text = snapshot.Ready ? TextCatalog.Text("{0} 个卡面 · 原生目录 {1} · 已合并当前游戏内容", filtered.Length, snapshot.NativeKeys)
+            : TextCatalog.Text("游戏内容加载中；目录就绪后将自动更新。");
         empty.gameObject.SetActive(filtered.Length == 0);
-        empty.text = snapshot.Ready ? "未找到匹配卡面，请调整搜索或来源筛选。" : "正在等待游戏资源目录…";
+        empty.text = snapshot.Ready ? TextCatalog.Text("未找到匹配卡面，请调整搜索或来源筛选。") : TextCatalog.Text("正在等待游戏资源目录…");
         loads.Clear();
         grid.SetCount(filtered.Length, reset);
     }
@@ -185,9 +196,12 @@ internal sealed class CustomCardArtworkBrowser : MonoBehaviour
         inspected = entry;
         var sprite = CustomCardArtworkCatalog.Load(entry);
         if (sprite != null && selected(entry.Key))
+        {
+            selectedKey=entry.Key;
             foreach (var tile in tiles)
                 if (tile != null && tile.Entry != null)
-                    CustomCardControls.Style(tile.Button, tile.Entry.Key == document.Artwork.TemplateIcon ? CardControlKind.Selected : CardControlKind.Secondary);
+                    CustomCardControls.Style(tile.Button, tile.Entry.Key == selectedKey ? CardControlKind.Selected : CardControlKind.Secondary);
+        }
         ShowInspected();
         if (PageWidth < 960) { drawer = true; UpdateDock(true); }
     }
@@ -195,17 +209,16 @@ internal sealed class CustomCardArtworkBrowser : MonoBehaviour
     private void ShowInspected()
     {
         image.sprite = null; image.enabled = false;
-        if (inspected == null) { title.text = "尚未选择卡面"; availability.text = "从左侧目录选择图像。"; metadata.text = ""; preview.gameObject.SetActive(false); return; }
+        if (inspected == null) { title.text = TextCatalog.Text("尚未选择卡面"); availability.text = TextCatalog.Text("从左侧目录选择图像。"); metadata.text = ""; preview.gameObject.SetActive(false);recreateButton.interactable=false; return; }
         var sprite = CustomCardArtworkCatalog.Load(inspected);
         image.sprite = sprite; image.enabled = sprite != null;
         title.text = inspected.Name;
-        bool current = inspected.Key == document.Artwork.TemplateIcon;
-        availability.text = sprite == null ? inspected.Failure : current ? "✓ 当前草稿使用此卡面" : "可预览；当前草稿选择未更改。";
+        bool current = inspected.Key == selectedKey;
+        recreateButton.interactable=sprite!=null&&current&&recreate!=null;
+        availability.text = sprite == null ? inspected.Failure : TextCatalog.Text("点击“再创作”可等比转换到画布；当前选择仅用于预览。");
         availability.color = sprite == null ? CustomCardVisuals.Error : CustomCardVisuals.Muted;
-        metadata.text = "来源：" + inspected.SourceLabel + "\n" + inspected.CardIds.Count + " 张卡牌引用"
-            + (inspected.ReferencingSources.Count > 0 ? "\n引用来源：" + string.Join("、", inspected.ReferencingSources) : "")
-            + "\n" + inspected.Key;
-        preview.gameObject.SetActive(cardMode && sprite != null && current);
+        metadata.text = TextCatalog.Text("来源：{0}\n{1} 张卡牌引用{2}\n{3}", inspected.SourceLabel, inspected.CardIds.Count, (inspected.ReferencingSources.Count > 0 ? TextCatalog.Text("\n引用来源：{0}", string.Join("、", inspected.ReferencingSources)) : ""), inspected.Key);
+        preview.gameObject.SetActive(cardMode);
         if (preview.gameObject.activeSelf) preview.Bind(document, CustomCardCompiler.Compile(document, CustomCardNative.BuffName));
     }
 

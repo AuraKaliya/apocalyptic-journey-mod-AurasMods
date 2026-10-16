@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -95,7 +96,7 @@ public static class MoonHomecomingMechanics
                 StatusApi.TryHeal(self.Self, recovery);
             }
             finally { CompleteOffering(generation); }
-        }, "选择1张手牌供奉：焚毁后按其当前费用恢复生命。",
+        }, TextCatalog.Text("选择1张手牌供奉：焚毁后按其当前费用恢复生命。"),
         onCancelled: () => CompleteOffering(generation), interactionHint: new CombatInteractionHint
         {
             OwnerModId = TerriasIds.ModId,

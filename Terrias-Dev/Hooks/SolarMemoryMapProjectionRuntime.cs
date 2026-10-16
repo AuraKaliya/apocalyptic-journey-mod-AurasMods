@@ -31,6 +31,7 @@ internal static class SolarMemoryMapProjectionRuntime
             var layer = CurrentSolarMemoryLayer();
             var title = TerriasIds.SolarMemoryLayerNames[
                 Math.Max(0, Math.Min(TerriasIds.SolarMemoryLayerNames.Length - 1, layer))];
+            title = TerriasTextCatalog.ResolveLegacy(title);
             SetTmpText(mapSelect.transform.Find("Title/Text/text"), title);
 
             var text = mapSelect.transform.Find("Title/Text/text")?.GetComponent<Text>();

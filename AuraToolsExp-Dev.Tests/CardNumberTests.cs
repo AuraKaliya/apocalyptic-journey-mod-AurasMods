@@ -61,7 +61,7 @@ internal static partial class AuraToolsTestSuite
         var effect=old.Graph.Add(CardNodeKind.Effect);effect.Effect=CardEffectKind.Shield;
         old.Graph.Link(entry,"next",effect,"in");old.Graph.Link(read,"result",multiply,"a");old.Graph.Link(multiply,"result",effect,"value");
         var legacy=LegacyNumericJson(old);var upgraded=CardBlueprintMigration.Read(legacy);
-        Assert(upgraded.SchemaVersion==4&&upgraded.Graph.Nodes.Any(n=>n.ValueKind==CardValueKind.PercentPoints),"v3 percentage reads migrate through an explicit value conversion");
+        Assert(upgraded.SchemaVersion==CustomCardDocument.CurrentVersion&&upgraded.Graph.Nodes.Any(n=>n.ValueKind==CardValueKind.PercentPoints),"v3 percentage reads migrate through an explicit value conversion");
         var upgradedCompile=CustomCardCompiler.Compile(upgraded);Assert(upgradedCompile.Success,"migrated percentage arithmetic compiles");
         var second=CardBlueprintMigration.Read(JsonConvert.SerializeObject(upgraded));Assert(second.Graph.Nodes.Count==upgraded.Graph.Nodes.Count,"numeric migration is one-way and idempotent");
         var spaced=old.Copy();spaced.Graph.Nodes[0].X=320;spaced.Graph.Nodes[0].Y=160;

@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -24,14 +25,14 @@ internal sealed class AuraToolsCardVisualPreview : MonoBehaviour
             var identity = AuraToolsContentIdentity.Parse(qualifiedId);
             var card = AuraGameDataHostApi.Table(DataType.Card).FirstOrDefault(c => string.Equals(c.Id,identity.ContentId,StringComparison.OrdinalIgnoreCase)
                 && (!identity.IsQualified || string.Equals(c.OwnerModId,identity.OwnerModId,StringComparison.OrdinalIgnoreCase)));
-            if (card == null) { Clear(); ShowMessage("选择目标后查看卡牌预览。"); return; }
+            if (card == null) { Clear(); ShowMessage(TextCatalog.Text("选择目标后查看卡牌预览。")); return; }
             view ??= CustomCardPreviewHost.CreateDefinition((RectTransform)transform);
             if (currentId != qualifiedId) { view.BindFields(card.Fields); currentId = qualifiedId; }
             AuraToolsCardVisualRuntime.ApplyEditorPreview(view.Root, frame, themeId, skinId, effectId, parameters);
             view.Fit(((RectTransform)transform).rect.size);
             if (message != null) message.gameObject.SetActive(false);
         }
-        catch (Exception ex) { Clear(); ShowMessage("卡牌预览暂不可用\n" + ex.Message); }
+        catch (Exception ex) { Clear(); ShowMessage(TextCatalog.Text("卡牌预览暂不可用\n{0}", ex.Message)); }
     }
     private void ShowMessage(string value)
     {

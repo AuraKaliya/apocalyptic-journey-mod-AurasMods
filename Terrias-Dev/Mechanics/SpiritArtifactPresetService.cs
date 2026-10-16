@@ -1,3 +1,5 @@
+using Terrias.Dll.Infrastructure;
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -69,20 +71,20 @@ public static class SpiritArtifactPresetService
         SpiritCollectionDocument document,
         SpiritArtifactPreset draft)
     {
-        if (document?.ArtifactInventory == null || draft == null) return Failure("预设数据不存在。");
+        if (document?.ArtifactInventory == null || draft == null) return Failure(TextCatalog.Text("预设数据不存在。"));
         NormalizeInventory(document.ArtifactInventory);
         var inventory = document.ArtifactInventory;
         var existing = inventory.Presets.FirstOrDefault(value => Same(value.PresetUid, draft.PresetUid));
         if (existing == null && inventory.Presets.Count >= SpiritSystemContract.ArtifactPresetCapacity)
-            return Failure("圣遗物预设已经达到20套上限。");
+            return Failure(TextCatalog.Text("圣遗物预设已经达到20套上限。"));
 
         var name = NormalizeName(draft.Name, inventory.Presets.Count + 1);
         if (inventory.Presets.Any(value => !ReferenceEquals(value, existing)
                                            && SameName(value.Name, name)))
-            return Failure("已经存在同名圣遗物预设。");
+            return Failure(TextCatalog.Text("已经存在同名圣遗物预设。"));
         if (!Validate(document, draft, out var reason)) return Failure(reason);
         if (existing == null && inventory.Presets.Any(value => SameArtifacts(value, draft)))
-            return Failure("已经存在内容完全相同的圣遗物预设。");
+            return Failure(TextCatalog.Text("已经存在内容完全相同的圣遗物预设。"));
 
         var now = DateTimeOffset.UtcNow.ToString("O");
         var saved = existing ?? new SpiritArtifactPreset
@@ -106,9 +108,9 @@ public static class SpiritArtifactPresetService
         string spiritUid,
         string name)
     {
-        if (document == null) return Failure("精灵收藏档案不存在。");
+        if (document == null) return Failure(TextCatalog.Text("精灵收藏档案不存在。"));
         var spirit = (document.Instances ?? new List<SpiritInstance>()).FirstOrDefault(value => Same(value.SpiritUid, spiritUid));
-        if (spirit == null) return Failure("目标精灵不存在。");
+        if (spirit == null) return Failure(TextCatalog.Text("目标精灵不存在。"));
         var preset = new SpiritArtifactPreset { Name = name };
         foreach (var slot in SpiritArtifactSlots.All) preset.Set(slot, spirit.ArtifactLoadout?.Get(slot));
         return Save(document, preset);
@@ -117,9 +119,9 @@ public static class SpiritArtifactPresetService
     public static SpiritArtifactOperationResult Delete(SpiritCollectionDocument document, string presetUid)
     {
         var inventory = document?.ArtifactInventory;
-        if (inventory == null) return Failure("圣遗物仓库不存在。");
+        if (inventory == null) return Failure(TextCatalog.Text("圣遗物仓库不存在。"));
         var removed = inventory.Presets?.RemoveAll(value => Same(value.PresetUid, presetUid)) ?? 0;
-        if (removed == 0) return Failure("圣遗物预设已经不存在。");
+        if (removed == 0) return Failure(TextCatalog.Text("圣遗物预设已经不存在。"));
         NormalizeInventory(inventory);
         return Success();
     }
@@ -127,10 +129,10 @@ public static class SpiritArtifactPresetService
     public static SpiritArtifactOperationResult Move(SpiritCollectionDocument document, string presetUid, int delta)
     {
         var inventory = document?.ArtifactInventory;
-        if (inventory == null) return Failure("圣遗物仓库不存在。");
+        if (inventory == null) return Failure(TextCatalog.Text("圣遗物仓库不存在。"));
         NormalizeInventory(inventory);
         var index = inventory.Presets.FindIndex(value => Same(value.PresetUid, presetUid));
-        if (index < 0) return Failure("圣遗物预设已经不存在。");
+        if (index < 0) return Failure(TextCatalog.Text("圣遗物预设已经不存在。"));
         var next = Math.Max(0, Math.Min(inventory.Presets.Count - 1, index + Math.Sign(delta)));
         if (next == index) return Success();
         var value = inventory.Presets[index];
@@ -145,9 +147,9 @@ public static class SpiritArtifactPresetService
         string spiritUid,
         string presetUid)
     {
-        if (document == null) return Failure("精灵收藏档案不存在。");
+        if (document == null) return Failure(TextCatalog.Text("精灵收藏档案不存在。"));
         var preset = document.ArtifactInventory?.Presets?.FirstOrDefault(value => Same(value.PresetUid, presetUid));
-        if (preset == null) return Failure("圣遗物预设已经不存在。");
+        if (preset == null) return Failure(TextCatalog.Text("圣遗物预设已经不存在。"));
         if (!Validate(document, preset, out var reason)) return Failure(reason);
         var desired = SpiritArtifactSlots.All.ToDictionary(slot => slot, slot => preset.Get(slot), StringComparer.Ordinal);
         var result = SpiritArtifactLoadoutMutationService.ApplyExact(document, spiritUid, desired, requireComplete: true);
@@ -162,13 +164,13 @@ public static class SpiritArtifactPresetService
     {
         if (document?.ArtifactInventory == null || preset == null)
         {
-            reason = "预设数据不存在。";
+            reason = TextCatalog.Text("预设数据不存在。");
             return false;
         }
         var uids = preset.ArtifactUids();
         if (uids.Count != SpiritArtifactSlots.All.Count || uids.Distinct(StringComparer.Ordinal).Count() != uids.Count)
         {
-            reason = "完整预设必须包含五个不同部件。";
+            reason = TextCatalog.Text("完整预设必须包含五个不同部件。");
             return false;
         }
         var known = document.ArtifactInventory.Artifacts.ToDictionary(value => value.ArtifactUid, StringComparer.Ordinal);
@@ -177,12 +179,12 @@ public static class SpiritArtifactPresetService
             var uid = preset.Get(slot);
             if (!known.TryGetValue(uid, out var artifact))
             {
-                reason = "预设中的圣遗物已经不存在。";
+                reason = TextCatalog.Text("预设中的圣遗物已经不存在。");
                 return false;
             }
             if (!string.Equals(artifact.SlotId, slot, StringComparison.Ordinal))
             {
-                reason = "预设中的圣遗物部件与槽位不匹配。";
+                reason = TextCatalog.Text("预设中的圣遗物部件与槽位不匹配。");
                 return false;
             }
         }
@@ -218,7 +220,7 @@ public static class SpiritArtifactPresetService
 
     public static string SuggestName(SpiritCollectionDocument document, SpiritArtifactLoadout? loadout)
     {
-        if (document == null) return "圣遗物预设";
+        if (document == null) return TextCatalog.Text("圣遗物预设");
         document.ArtifactInventory ??= new SpiritArtifactInventory();
         var inventory = document.ArtifactInventory;
         inventory.Presets ??= new List<SpiritArtifactPreset>();
@@ -231,7 +233,7 @@ public static class SpiritArtifactPresetService
             .OrderByDescending(group => group.Count())
             .ThenBy(group => group.Key, StringComparer.Ordinal)
             .FirstOrDefault();
-        var baseName = set == null ? "圣遗物预设" : SpiritArtifactRegistry.Name(SpiritArtifactRegistry.Set(set.Key));
+        var baseName = set == null ? TextCatalog.Text("圣遗物预设") : SpiritArtifactRegistry.Name(SpiritArtifactRegistry.Set(set.Key));
         var used = new HashSet<string>(inventory.Presets.Select(value => value.Name), StringComparer.OrdinalIgnoreCase);
         if (!used.Contains(baseName)) return baseName;
         for (var index = 2; index <= SpiritSystemContract.ArtifactPresetCapacity + 1; index++)
@@ -239,7 +241,7 @@ public static class SpiritArtifactPresetService
             var candidate = baseName + " " + index;
             if (!used.Contains(candidate)) return candidate;
         }
-        return "圣遗物预设 " + (inventory.Presets.Count + 1);
+        return TextCatalog.Text("圣遗物预设 {0}", (inventory.Presets.Count + 1));
     }
 
     private static string OwnerUid(SpiritCollectionDocument document, string artifactUid)
@@ -250,7 +252,7 @@ public static class SpiritArtifactPresetService
     private static string NormalizeName(string? value, int fallbackIndex)
     {
         var result = (value ?? "").Trim();
-        if (result.Length == 0) result = "预设 " + Math.Max(1, fallbackIndex);
+        if (result.Length == 0) result = TextCatalog.Text("预设 {0}", Math.Max(1, fallbackIndex));
         if (result.Length > SpiritSystemContract.ArtifactPresetNameMaximumLength)
             result = result.Substring(0, SpiritSystemContract.ArtifactPresetNameMaximumLength);
         return result;
@@ -267,7 +269,7 @@ public static class SpiritArtifactPresetService
             var candidate = prefix + suffix;
             if (usedNames.Add(candidate)) return candidate;
         }
-        var fallback = "预设 " + (usedNames.Count + 1);
+        var fallback = TextCatalog.Text("预设 {0}", (usedNames.Count + 1));
         usedNames.Add(fallback);
         return fallback;
     }
@@ -284,5 +286,5 @@ public static class SpiritArtifactPresetService
     private static SpiritArtifactOperationResult Success() => new() { Success = true };
 
     private static SpiritArtifactOperationResult Failure(string reason)
-        => new() { Reason = reason ?? "圣遗物预设操作失败。" };
+        => new() { Reason = reason ?? TextCatalog.Text("圣遗物预设操作失败。") };
 }

@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using AuraToolsExp.Dll.Modules;
 using AuraToolsExp.Dll.Modules.Contracts;
 using AuraUi.Shared;
@@ -100,10 +101,10 @@ internal sealed class ToolboxModuleListItem : MonoBehaviour,
         settingsButton = ToolboxIconButtonV2.Create(
             transform,
             "action.settings",
-            "设置 " + value.Descriptor.DisplayName,
+            TextCatalog.Text("设置 {0}", value.Descriptor.DisplayName),
             OpenSettings,
             ToolboxVisualSpec.IconButtonSize,
-            "设");
+            TextCatalog.Text("设"));
         AuraUiStableId.Assign(
             settingsButton.Root,
             "toolbox.module." + value.Descriptor.ModuleId + ".settings");
@@ -119,7 +120,7 @@ internal sealed class ToolboxModuleListItem : MonoBehaviour,
         enableLayout.childForceExpandHeight = false;
         AuraToolsUi.AddTmpText(
             enableRoot.transform,
-            "启用",
+            TextCatalog.Text("启用"),
             ToolboxVisualSpec.DescriptionSize,
             TextAnchor.MiddleRight,
             ToolboxVisualSpec.MutedText,
@@ -140,7 +141,7 @@ internal sealed class ToolboxModuleListItem : MonoBehaviour,
         if (titleText != null)
         {
             titleText.text = value.Descriptor.DisplayName
-                             + (value.Descriptor.Experimental ? "  ·  实验" : "");
+                             + (value.Descriptor.Experimental ? TextCatalog.Text("  ·  实验") : "");
         }
         if (settingsButton != null)
         {

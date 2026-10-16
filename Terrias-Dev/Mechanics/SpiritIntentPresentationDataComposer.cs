@@ -72,10 +72,9 @@ public static class SpiritIntentPresentationDataComposer
             return;
         }
 
-        var arguments = new[] { "element", SpiritElementService.DisplayName(elementId) };
-        Append(presentation, "Description", TerriasTextCatalog.Format("ui.spirit.element_segment_rule", arguments));
         foreach (var locale in TerriasLocale.Supported)
         {
+            var arguments = new[] { "element", TerriasTextCatalog.GetForLocale("element." + SpiritElementService.NormalizeId(elementId), locale) };
             Append(
                 presentation,
                 TerriasLocale.FieldName("Description", locale),

@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -36,7 +37,7 @@ internal sealed class AutoBattleGameValidationStatus
 {
     public AutoBattleGameValidationStage Stage { get; set; }
 
-    public string Message { get; set; } = "尚未进行游戏主体验证";
+    public string Message { get; set; } = TextCatalog.Text("尚未进行游戏主体验证");
 
     public string ModelId { get; set; } = "";
 
@@ -193,14 +194,14 @@ internal static class AuraToolsAutoBattleGameValidationRuntime
         if (!GameApi.AuraToolsControlledSoloSession.IsAvailable(out message)) return false;
         if (!AuraToolsAutoBattleRuntime.ModuleEnabled)
         {
-            message = "请先启用自动战斗";
+            message = TextCatalog.Text("请先启用自动战斗");
             return false;
         }
         if (FightManager.Instance == null
             || FightManager.Instance.fightType != FightType.None
             || RoleTable.Instance == null)
         {
-            message = "仅可在非战斗状态下启动游戏主体验证";
+            message = TextCatalog.Text("仅可在非战斗状态下启动游戏主体验证");
             return false;
         }
         message = "";
@@ -215,7 +216,7 @@ internal static class AuraToolsAutoBattleGameValidationRuntime
         {
             if (status.Busy)
             {
-                message = "游戏主体验证已经在运行";
+                message = TextCatalog.Text("游戏主体验证已经在运行");
                 return false;
             }
         }
@@ -240,7 +241,7 @@ internal static class AuraToolsAutoBattleGameValidationRuntime
                 out _,
                 out var modelDiagnostic))
         {
-            message = "没有可验证的候选或模型库模型：" + modelDiagnostic;
+            message = TextCatalog.Text("没有可验证的候选或模型库模型：{0}", modelDiagnostic);
             return false;
         }
         if (!AuraToolsAutoBattleSimulationRuntime.TryResolveFoundationPackage(
@@ -301,17 +302,17 @@ internal static class AuraToolsAutoBattleGameValidationRuntime
             WriteJson(RequestPath(nextRequest.ModelId), nextRequest);
             SetStatus(
                 AutoBattleGameValidationStage.Queued,
-                "已排队，准备在隐藏战斗界面中验证四名最终首领",
+                TextCatalog.Text("已排队，准备在隐藏战斗界面中验证四名最终首领"),
                 modelId,
                 0,
                 runs.Count);
-            message = "游戏主体验证已排队：" + modelId;
+            message = TextCatalog.Text("游戏主体验证已排队：{0}", modelId);
             return true;
         }
         catch (Exception ex)
         {
             ResetSession();
-            message = "创建游戏主体验证失败：" + ex.Message;
+            message = TextCatalog.Text("创建游戏主体验证失败：{0}", ex.Message);
             return false;
         }
     }
@@ -326,7 +327,7 @@ internal static class AuraToolsAutoBattleGameValidationRuntime
             }
             cancelRequested = true;
             status.Stage = AutoBattleGameValidationStage.Cancelling;
-            status.Message = "正在取消并还原游戏状态";
+            status.Message = TextCatalog.Text("正在取消并还原游戏状态");
         }
     }
 
@@ -370,7 +371,7 @@ internal static class AuraToolsAutoBattleGameValidationRuntime
             report!.TotalDecisions++;
             if (currentDecisions > request.MaximumActionsPerBattle)
             {
-                MarkCurrentInvalid("超过单场最大动作数");
+                MarkCurrentInvalid(TextCatalog.Text("超过单场最大动作数"));
             }
         }
     }
@@ -381,7 +382,7 @@ internal static class AuraToolsAutoBattleGameValidationRuntime
         {
             if (request != null && status.Busy)
             {
-                MarkCurrentInvalid("动作执行失败：" + reason);
+                MarkCurrentInvalid(TextCatalog.Text("动作执行失败：{0}", reason));
             }
         }
     }
@@ -391,7 +392,7 @@ internal static class AuraToolsAutoBattleGameValidationRuntime
         var settings = AuraToolsConfigService.MatchExperience.AutoBattle;
         if (!settings.GameValidation.RequiredForPromotion)
         {
-            reason = "配置允许跳过游戏主体验证";
+            reason = TextCatalog.Text("配置允许跳过游戏主体验证");
             return true;
         }
         if (!AuraToolsAutoBattleModelRuntime.TryResolveGameValidationArtifact(
@@ -410,14 +411,14 @@ internal static class AuraToolsAutoBattleGameValidationRuntime
                 out reason)
             || !string.Equals(resolvedModelId, modelId, StringComparison.Ordinal))
         {
-            reason = "无法解析当前模型工件：" + reason;
+            reason = TextCatalog.Text("无法解析当前模型工件：{0}", reason);
             return false;
         }
         var requestPath = RequestPath(modelId);
         var reportPath = ReportPath(modelId);
         if (!File.Exists(requestPath) || !File.Exists(reportPath))
         {
-            reason = "尚无当前模型的游戏主体验证回执";
+            reason = TextCatalog.Text("尚无当前模型的游戏主体验证回执");
             return false;
         }
         try
@@ -428,7 +429,7 @@ internal static class AuraToolsAutoBattleGameValidationRuntime
                 File.ReadAllText(reportPath));
             if (savedRequest == null)
             {
-                reason = "游戏主体验证请求损坏";
+                reason = TextCatalog.Text("游戏主体验证请求损坏");
                 return false;
             }
             if (!AuraToolsAutoBattleSimulationRuntime.TryResolveFoundationPackage(
@@ -464,7 +465,7 @@ internal static class AuraToolsAutoBattleGameValidationRuntime
                     savedCompatibilityKey,
                     StringComparison.Ordinal))
             {
-                reason = "模型或权威语义包已变化，必须重新进行游戏主体验证";
+                reason = TextCatalog.Text("模型或权威语义包已变化，必须重新进行游戏主体验证");
                 return false;
             }
             return CombatGameValidationProtocol.ValidateReport(
@@ -474,7 +475,7 @@ internal static class AuraToolsAutoBattleGameValidationRuntime
         }
         catch (Exception ex)
         {
-            reason = "读取游戏主体验证回执失败：" + ex.Message;
+            reason = TextCatalog.Text("读取游戏主体验证回执失败：{0}", ex.Message);
             return false;
         }
     }
@@ -491,7 +492,7 @@ internal static class AuraToolsAutoBattleGameValidationRuntime
             {
                 report.Completed = true;
                 report.Passed = false;
-                report.FailureReason = "验证会话已变化，未将旧快照写入新会话。";
+                report.FailureReason = TextCatalog.Text("验证会话已变化，未将旧快照写入新会话。");
                 report.CompletedUtc = DateTime.UtcNow.ToString("O");
                 report.ReceiptHash = CombatGameValidationProtocol.BuildReceiptHash(report);
                 WriteJson(ReportPath(request.ModelId), report);
@@ -507,13 +508,13 @@ internal static class AuraToolsAutoBattleGameValidationRuntime
                 RestoreRole();
                 report.Completed = true;
                 report.Passed = false;
-                report.FailureReason = "用户取消";
+                report.FailureReason = TextCatalog.Text("用户取消");
                 report.CompletedUtc = DateTime.UtcNow.ToString("O");
                 report.ReceiptHash = CombatGameValidationProtocol.BuildReceiptHash(report);
                 WriteJson(ReportPath(request.ModelId), report);
                 SetStatus(
                     AutoBattleGameValidationStage.Cancelled,
-                    "验证已取消，角色状态已还原",
+                    TextCatalog.Text("验证已取消，角色状态已还原"),
                     request.ModelId,
                     runIndex,
                     runs.Count);
@@ -543,7 +544,7 @@ internal static class AuraToolsAutoBattleGameValidationRuntime
             {
                 if (Time.unscaledTime - currentStartedAt > request.BattleTimeoutSeconds)
                 {
-                    MarkCurrentInvalid("单场战斗超时");
+                    MarkCurrentInvalid(TextCatalog.Text("单场战斗超时"));
                     AbortCurrentBattle();
                     cleanupPending = true;
                 }
@@ -560,7 +561,7 @@ internal static class AuraToolsAutoBattleGameValidationRuntime
 
     private static void StartCurrentBattle()
     {
-        if (validationSession?.CanRun != true) throw new InvalidOperationException("验证启动前会话检查失败。");
+        if (validationSession?.CanRun != true) throw new InvalidOperationException(TextCatalog.Text("验证启动前会话检查失败。"));
         RestoreRole();
         var run = runs[runIndex];
         currentDecisions = 0;
@@ -568,8 +569,7 @@ internal static class AuraToolsAutoBattleGameValidationRuntime
         battleStarted = true;
         SetStatus(
             AutoBattleGameValidationStage.Running,
-            "正在验证 " + run.Case.CaseId + "（"
-            + (run.Repetition + 1) + "/" + run.Case.Repetitions + "）",
+            TextCatalog.Text("正在验证 {0}（{1}/{2}）", run.Case.CaseId, (run.Repetition + 1), run.Case.Repetitions),
             request!.ModelId,
             runIndex,
             runs.Count);
@@ -689,7 +689,7 @@ internal static class AuraToolsAutoBattleGameValidationRuntime
         });
         currentReport.FailureReason = currentReport.Passed
             ? ""
-            : "至少一个最终首领用例未达到动作覆盖、可选胜场或无效运行门槛";
+            : TextCatalog.Text("至少一个最终首领用例未达到动作覆盖、可选胜场或无效运行门槛");
         currentReport.ReceiptHash =
             CombatGameValidationProtocol.BuildReceiptHash(currentReport);
         WriteJson(ReportPath(currentRequest.ModelId), currentReport);
@@ -698,8 +698,8 @@ internal static class AuraToolsAutoBattleGameValidationRuntime
                 ? AutoBattleGameValidationStage.Passed
                 : AutoBattleGameValidationStage.Failed,
             currentReport.Passed
-                ? "游戏主体验证通过，可进入晋升流程"
-                : "游戏主体验证未通过，请查看回执",
+                ? TextCatalog.Text("游戏主体验证通过，可进入晋升流程")
+                : TextCatalog.Text("游戏主体验证未通过，请查看回执"),
             currentRequest.ModelId,
             runs.Count,
             runs.Count);

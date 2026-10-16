@@ -1,3 +1,5 @@
+using Terrias.Dll.Infrastructure;
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -150,17 +152,17 @@ public static class FamiliarBlessingCodexService
     {
         if (string.Equals(poolId, "common", StringComparison.OrdinalIgnoreCase))
         {
-            return "通用祝福";
+            return TextCatalog.Text("通用祝福");
         }
 
         if (string.Equals(poolId, "final_common", StringComparison.OrdinalIgnoreCase))
         {
-            return "通用最终祝福";
+            return TextCatalog.Text("通用最终祝福");
         }
 
         if (string.Equals(poolId, "final_tag", StringComparison.OrdinalIgnoreCase))
         {
-            return "羁绊最终祝福";
+            return TextCatalog.Text("羁绊最终祝福");
         }
 
         if (profileIndex >= 0
@@ -212,12 +214,12 @@ public static class FamiliarBlessingCodexService
     {
         return tier switch
         {
-            1 => "Ⅰ阶",
-            2 => "Ⅱ阶",
-            3 => "Ⅲ阶",
-            4 => "Ⅳ阶",
-            5 => "Ⅴ阶",
-            _ => tier + "阶"
+            1 => TextCatalog.Text("Ⅰ阶"),
+            2 => TextCatalog.Text("Ⅱ阶"),
+            3 => TextCatalog.Text("Ⅲ阶"),
+            4 => TextCatalog.Text("Ⅳ阶"),
+            5 => TextCatalog.Text("Ⅴ阶"),
+            _ => TextCatalog.Text("{0}阶", tier)
         };
     }
 }

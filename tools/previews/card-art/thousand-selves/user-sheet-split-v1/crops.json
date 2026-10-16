@@ -1,0 +1,233 @@
+{
+  "source_size": [
+    1254,
+    1254
+  ],
+  "source_sha256": "144d7fba0d31306b901a318f5608da2287450290d69eb16a5559ece62845fdf4",
+  "order": "left-to-right, top-to-bottom; centered final card last",
+  "originals": "Lossless source-pixel crops. No repainting or color changes.",
+  "resized": "Black padding to square, then proportional Lanczos downsampling. No stretching.",
+  "cards": [
+    {
+      "index": 1,
+      "id": "initial",
+      "name": "千面·初相",
+      "source_box_xyxy": [
+        0,
+        0,
+        311,
+        308
+      ],
+      "original_size": [
+        311,
+        308
+      ],
+      "original_file": "original-size/01-initial-千面·初相.png",
+      "game_size_file": "256x256/01-initial-千面·初相.png"
+    },
+    {
+      "index": 2,
+      "id": "trace",
+      "name": "千面·留影",
+      "source_box_xyxy": [
+        311,
+        0,
+        626,
+        308
+      ],
+      "original_size": [
+        315,
+        308
+      ],
+      "original_file": "original-size/02-trace-千面·留影.png",
+      "game_size_file": "256x256/02-trace-千面·留影.png"
+    },
+    {
+      "index": 3,
+      "id": "smile",
+      "name": "千面·笑痕",
+      "source_box_xyxy": [
+        626,
+        0,
+        938,
+        308
+      ],
+      "original_size": [
+        312,
+        308
+      ],
+      "original_file": "original-size/03-smile-千面·笑痕.png",
+      "game_size_file": "256x256/03-smile-千面·笑痕.png"
+    },
+    {
+      "index": 4,
+      "id": "faces",
+      "name": "千面·百态",
+      "source_box_xyxy": [
+        938,
+        0,
+        1254,
+        308
+      ],
+      "original_size": [
+        316,
+        308
+      ],
+      "original_file": "original-size/04-faces-千面·百态.png",
+      "game_size_file": "256x256/04-faces-千面·百态.png"
+    },
+    {
+      "index": 5,
+      "id": "sorrow",
+      "name": "千面·悲喜",
+      "source_box_xyxy": [
+        0,
+        308,
+        311,
+        627
+      ],
+      "original_size": [
+        311,
+        319
+      ],
+      "original_file": "original-size/05-sorrow-千面·悲喜.png",
+      "game_size_file": "256x256/05-sorrow-千面·悲喜.png"
+    },
+    {
+      "index": 6,
+      "id": "switch",
+      "name": "诸我·易面",
+      "source_box_xyxy": [
+        311,
+        308,
+        626,
+        627
+      ],
+      "original_size": [
+        315,
+        319
+      ],
+      "original_file": "original-size/06-switch-诸我·易面.png",
+      "game_size_file": "256x256/06-switch-诸我·易面.png"
+    },
+    {
+      "index": 7,
+      "id": "encore",
+      "name": "诸我·续演",
+      "source_box_xyxy": [
+        626,
+        308,
+        938,
+        627
+      ],
+      "original_size": [
+        312,
+        319
+      ],
+      "original_file": "original-size/07-encore-诸我·续演.png",
+      "game_size_file": "256x256/07-encore-诸我·续演.png"
+    },
+    {
+      "index": 8,
+      "id": "borrow",
+      "name": "诸我·借锋",
+      "source_box_xyxy": [
+        938,
+        308,
+        1254,
+        627
+      ],
+      "original_size": [
+        316,
+        319
+      ],
+      "original_file": "original-size/08-borrow-诸我·借锋.png",
+      "game_size_file": "256x256/08-borrow-诸我·借锋.png"
+    },
+    {
+      "index": 9,
+      "id": "other",
+      "name": "诸我·异相",
+      "source_box_xyxy": [
+        0,
+        627,
+        311,
+        924
+      ],
+      "original_size": [
+        311,
+        297
+      ],
+      "original_file": "original-size/09-other-诸我·异相.png",
+      "game_size_file": "256x256/09-other-诸我·异相.png"
+    },
+    {
+      "index": 10,
+      "id": "cleanse",
+      "name": "诸我·洗面",
+      "source_box_xyxy": [
+        311,
+        627,
+        626,
+        924
+      ],
+      "original_size": [
+        315,
+        297
+      ],
+      "original_file": "original-size/10-cleanse-诸我·洗面.png",
+      "game_size_file": "256x256/10-cleanse-诸我·洗面.png"
+    },
+    {
+      "index": 11,
+      "id": "gild",
+      "name": "诸我·描金",
+      "source_box_xyxy": [
+        626,
+        627,
+        938,
+        924
+      ],
+      "original_size": [
+        312,
+        297
+      ],
+      "original_file": "original-size/11-gild-诸我·描金.png",
+      "game_size_file": "256x256/11-gild-诸我·描金.png"
+    },
+    {
+      "index": 12,
+      "id": "change",
+      "name": "诸我·更衣",
+      "source_box_xyxy": [
+        938,
+        627,
+        1254,
+        924
+      ],
+      "original_size": [
+        316,
+        297
+      ],
+      "original_file": "original-size/12-change-诸我·更衣.png",
+      "game_size_file": "256x256/12-change-诸我·更衣.png"
+    },
+    {
+      "index": 13,
+      "id": "unity",
+      "name": "千面诸我·归一",
+      "source_box_xyxy": [
+        459,
+        924,
+        791,
+        1254
+      ],
+      "original_size": [
+        332,
+        330
+      ],
+      "original_file": "original-size/13-unity-千面诸我·归一.png",
+      "game_size_file": "256x256/13-unity-千面诸我·归一.png"
+    }
+  ]
+}

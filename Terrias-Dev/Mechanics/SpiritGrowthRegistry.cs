@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -186,7 +187,7 @@ public static class SpiritGrowthRegistry
         lock (SyncRoot)
         {
             var key = profile?.FormLabelKey ?? "";
-            return key.Length > 0 && document.FormLabels.TryGetValue(key, out var label) ? label : "";
+            return key.Length > 0 && document.FormLabels.TryGetValue(key, out var label) ? TerriasTextCatalog.ResolveLegacy(label) : "";
         }
     }
 

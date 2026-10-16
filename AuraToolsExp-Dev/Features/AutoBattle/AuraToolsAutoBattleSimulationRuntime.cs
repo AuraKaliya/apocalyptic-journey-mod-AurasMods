@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -40,7 +41,7 @@ internal sealed class AutoBattleSimulationStatus
 
     public AutoBattleSimulationOperation Operation { get; set; }
 
-    public string Message { get; set; } = "尚未运行模拟评估";
+    public string Message { get; set; } = TextCatalog.Text("尚未运行模拟评估");
 
     public int CompletedPairs { get; set; }
 
@@ -54,7 +55,7 @@ internal sealed class AutoBattleSimulationStatus
 
     public bool GatePassed { get; set; }
 
-    public string ProgressUnit { get; set; } = "局";
+    public string ProgressUnit { get; set; } = TextCatalog.Text("局");
 
     public DateTime UpdatedUtc { get; set; } = DateTime.UtcNow;
 
@@ -190,7 +191,7 @@ internal sealed class AutoBattleSimulationResultPresentation
 
     public bool GatePassed { get; set; }
 
-    public string Title { get; set; } = "尚无模拟结果";
+    public string Title { get; set; } = TextCatalog.Text("尚无模拟结果");
 
     public string Primary { get; set; } = "";
 
@@ -299,7 +300,7 @@ internal static class AuraToolsAutoBattleSimulationRuntime
         AutoBattleSettings settings,
         out string message)
     {
-        message = "游戏内模拟评估已停用；请从 TrainingWorker 启动独立训练器";
+        message = TextCatalog.Text("游戏内模拟评估已停用；请从 TrainingWorker 启动独立训练器");
         return false;
     }
 
@@ -307,7 +308,7 @@ internal static class AuraToolsAutoBattleSimulationRuntime
         AutoBattleSettings settings,
         out string message)
     {
-        message = "游戏内策略进化已停用；请从 TrainingWorker 启动独立训练器";
+        message = TextCatalog.Text("游戏内策略进化已停用；请从 TrainingWorker 启动独立训练器");
         return false;
     }
 
@@ -320,8 +321,8 @@ internal static class AuraToolsAutoBattleSimulationRuntime
             {
                 status.Stage = AutoBattleSimulationStage.Cancelling;
                 status.Message = status.Operation == AutoBattleSimulationOperation.PolicyEvolution
-                    ? "正在取消策略进化训练"
-                    : "正在取消对照评估";
+                    ? TextCatalog.Text("正在取消策略进化训练")
+                    : TextCatalog.Text("正在取消对照评估");
                 status.UpdatedUtc = DateTime.UtcNow;
             }
         }
@@ -370,14 +371,14 @@ internal static class AuraToolsAutoBattleSimulationRuntime
         if (string.IsNullOrWhiteSpace(campaign.CampaignId))
         {
             ruleset = CombatRuleset.Empty;
-            message = "未找到随 MOD 发布的固定七层世界推演包";
+            message = TextCatalog.Text("未找到随 MOD 发布的固定七层世界推演包");
             return false;
         }
         var build = ResolveRuleset(campaign.RulesetVersion);
         if (!build.Success)
         {
             ruleset = CombatRuleset.Empty;
-            message = "底模规则集构建失败：" + string.Join("；", build.Errors);
+            message = TextCatalog.Text("底模规则集构建失败：{0}", string.Join("；", build.Errors));
             return false;
         }
         var baseDocument = new CombatRulesetDocument
@@ -401,15 +402,14 @@ internal static class AuraToolsAutoBattleSimulationRuntime
         if (!mergedBuild.Success)
         {
             ruleset = CombatRuleset.Empty;
-            message = "内容 MOD 合并规则集构建失败："
-                      + string.Join("；", mergedBuild.Errors);
+            message = TextCatalog.Text("内容 MOD 合并规则集构建失败：{0}", string.Join("；", mergedBuild.Errors));
             return false;
         }
         ruleset = mergedBuild.Ruleset;
         var readinessProblems = FoundationReadinessProblems(campaign, ruleset);
         if (readinessProblems.Count > 0)
         {
-            message = "底模评估尚未就绪：" + string.Join("；", readinessProblems);
+            message = TextCatalog.Text("底模评估尚未就绪：{0}", string.Join("；", readinessProblems));
             return false;
         }
         lock (FoundationPackageCacheGate)
@@ -459,7 +459,7 @@ internal static class AuraToolsAutoBattleSimulationRuntime
         var problems = new List<string>();
         if (!campaign.RequireAuthoritativeRules)
         {
-            problems.Add("世界推演包仍允许近似规则");
+            problems.Add(TextCatalog.Text("世界推演包仍允许近似规则"));
         }
 
         var requiredCardIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -614,10 +614,7 @@ internal static class AuraToolsAutoBattleSimulationRuntime
         if (missingCards > 0 || projectedCards > 0)
         {
             problems.Add(
-                "全卡包卡牌语义缺失 "
-                + missingCards
-                + "、非权威 "
-                + projectedCards);
+                TextCatalog.Text("全卡包卡牌语义缺失 {0}、非权威 {1}", missingCards, projectedCards));
         }
 
         var missingEnemies = 0;
@@ -636,10 +633,7 @@ internal static class AuraToolsAutoBattleSimulationRuntime
         if (missingEnemies > 0 || projectedEnemies > 0)
         {
             problems.Add(
-                "本体敌人意图缺失 "
-                + missingEnemies
-                + "、非权威 "
-                + projectedEnemies);
+                TextCatalog.Text("本体敌人意图缺失 {0}、非权威 {1}", missingEnemies, projectedEnemies));
         }
 
         var missingStatuses = 0;
@@ -658,10 +652,7 @@ internal static class AuraToolsAutoBattleSimulationRuntime
         if (missingStatuses > 0 || projectedStatuses > 0)
         {
             problems.Add(
-                "战斗状态语义缺失 "
-                + missingStatuses
-                + "、非权威 "
-                + projectedStatuses);
+                TextCatalog.Text("战斗状态语义缺失 {0}、非权威 {1}", missingStatuses, projectedStatuses));
         }
 
         var projectedRewards = campaign.Rewards.Count(reward =>
@@ -669,17 +660,14 @@ internal static class AuraToolsAutoBattleSimulationRuntime
             && reward.Fidelity != CombatRuleFidelity.Authoritative);
         if (projectedRewards > 0)
         {
-            problems.Add("遗物/祝福效果仍有 " + projectedRewards + " 项非权威");
+            problems.Add(TextCatalog.Text("遗物/祝福效果仍有 {0} 项非权威", projectedRewards));
         }
         var rewardScriptFailures =
             AuraToolsNativeRewardScriptAudit.Validate(campaign);
         if (rewardScriptFailures.Count > 0)
         {
             problems.Add(
-                "遗物/祝福原生脚本兼容失败 "
-                + rewardScriptFailures.Count
-                + " 项："
-                + string.Join("；", rewardScriptFailures.Take(3)));
+                TextCatalog.Text("遗物/祝福原生脚本兼容失败 {0} 项：{1}", rewardScriptFailures.Count, string.Join("；", rewardScriptFailures.Take(3))));
         }
 
         var missingAffixes = campaign.Difficulties
@@ -687,7 +675,7 @@ internal static class AuraToolsAutoBattleSimulationRuntime
             .Count(affix => affix.CombatRelevant && !affix.Implemented);
         if (missingAffixes > 0)
         {
-            problems.Add("高级难度仍有 " + missingAffixes + " 个战斗词条未实现");
+            problems.Add(TextCatalog.Text("高级难度仍有 {0} 个战斗词条未实现", missingAffixes));
         }
         return problems;
     }
@@ -789,30 +777,12 @@ internal static class AuraToolsAutoBattleSimulationRuntime
             {
                 Available = true,
                 GatePassed = evolution.GatePassed,
-                Title = "最近结果 · 策略进化 · "
-                        + evolution.CompletedUtc.ToLocalTime().ToString("MM-dd HH:mm"),
-                Primary = "晋升 "
-                          + evolution.PromotedCount
-                          + "/"
-                          + evolution.Iterations.Count
-                          + " · 轨迹 "
-                          + evolution.ReplayEpisodes
-                          + " · 战斗 "
-                          + evolution.CompletedBattles
-                          + "/"
-                          + evolution.RequestedBattles,
+                Title = TextCatalog.Text("最近结果 · 策略进化 · {0}", evolution.CompletedUtc.ToLocalTime().ToString("MM-dd HH:mm")),
+                Primary = TextCatalog.Text("晋升 {0}/{1} · 轨迹 {2} · 战斗 {3}/{4}", evolution.PromotedCount, evolution.Iterations.Count, evolution.ReplayEpisodes, evolution.CompletedBattles, evolution.RequestedBattles),
                 Secondary = last == null
                     ? evolution.Message
-                    : "末轮候选胜率 "
-                      + last.CandidateWinRate.ToString("P1")
-                      + " · Champion "
-                      + last.ChampionWinRate.ToString("P1")
-                      + " · 综合分 "
-                      + last.CandidateArenaScore.ToString("0.00"),
-                Detail = "门禁"
-                         + (evolution.GatePassed ? "通过" : "未通过")
-                         + " · Champion "
-                         + CompactId(evolution.ChampionId),
+                    : TextCatalog.Text("末轮候选胜率 {0} · Champion {1} · 综合分 {2}", last.CandidateWinRate.ToString("P1"), last.ChampionWinRate.ToString("P1"), last.CandidateArenaScore.ToString("0.00")),
+                Detail = TextCatalog.Text("门禁{0} · Champion {1}", (evolution.GatePassed ? TextCatalog.Text("通过") : TextCatalog.Text("未通过")), CompactId(evolution.ChampionId)),
                 ResultDirectory = evolution.ResultDirectory
             });
         }
@@ -826,51 +796,12 @@ internal static class AuraToolsAutoBattleSimulationRuntime
         {
             Available = true,
             GatePassed = paired.GatePassed,
-            Title = "最近结果 · 世界推演评估 · "
-                    + paired.CompletedUtc.ToLocalTime().ToString("MM-dd HH:mm"),
+            Title = TextCatalog.Text("最近结果 · 世界推演评估 · {0}", paired.CompletedUtc.ToLocalTime().ToString("MM-dd HH:mm")),
             Primary = formalAvailable
-                ? "正式有效样本 "
-                  + paired.AuthoritativePairs
-                  + "/"
-                  + paired.CompletedPairs
-                  + " · 学习模型 "
-                  + paired.LearnedWinRate.ToString("P1")
-                  + " · 底模 "
-                  + paired.BaselineWinRate.ToString("P1")
-                : "正式胜率不可用 · 正式有效样本 0/"
-                  + paired.CompletedPairs
-                  + "（不能显示为 0% 胜率）",
-            Secondary = "探索性原始通关：学习模型 "
-                        + paired.RawLearnedVictories
-                        + "/"
-                        + paired.CompletedPairs
-                        + "（"
-                        + paired.RawLearnedWinRate.ToString("P1")
-                        + "） · 底模 "
-                        + paired.RawBaselineVictories
-                        + "/"
-                        + paired.CompletedPairs
-                        + "（"
-                        + paired.RawBaselineWinRate.ToString("P1")
-                        + "） · 学习模型最远 "
-                        + paired.LearnedMaximumCompletedBattles
-                        + "/37 战",
-            Detail = "验证门槛"
-                     + (paired.GatePassed ? "通过" : "未通过")
-                     + " · 普通"
-                     + ValidationBadge(ReadSummary<AutoBattleSimulationSummary>(normalPath), paired.ModelId)
-                     + " · 高级"
-                     + ValidationBadge(advanced, paired.ModelId)
-                     + " · 当前难度验证线 "
-                     + paired.RequiredLearnedWinRate.ToString("P0")
-                     + " · 规则覆盖 "
-                     + paired.AuthoritativeCoverage.ToString("P1")
-                     + " · 无效 "
-                     + paired.InvalidPairs
-                     + " · 分歧 "
-                     + paired.DivergentPairs
-                     + " · "
-                     + paired.GateReason,
+                ? TextCatalog.Text("正式有效样本 {0}/{1} · 学习模型 {2} · 底模 {3}", paired.AuthoritativePairs, paired.CompletedPairs, paired.LearnedWinRate.ToString("P1"), paired.BaselineWinRate.ToString("P1"))
+                : TextCatalog.Text("正式胜率不可用 · 正式有效样本 0/{0}（不能显示为 0% 胜率）", paired.CompletedPairs),
+            Secondary = TextCatalog.Text("探索性原始通关：学习模型 {0}/{1}（{2}） · 底模 {3}/{4}（{5}） · 学习模型最远 {6}/37 战", paired.RawLearnedVictories, paired.CompletedPairs, paired.RawLearnedWinRate.ToString("P1"), paired.RawBaselineVictories, paired.CompletedPairs, paired.RawBaselineWinRate.ToString("P1"), paired.LearnedMaximumCompletedBattles),
+            Detail = TextCatalog.Text("验证门槛{0} · 普通{1} · 高级{2} · 当前难度验证线 {3} · 规则覆盖 {4} · 无效 {5} · 分歧 {6} · {7}", (paired.GatePassed ? TextCatalog.Text("通过") : TextCatalog.Text("未通过")), ValidationBadge(ReadSummary<AutoBattleSimulationSummary>(normalPath), paired.ModelId), ValidationBadge(advanced, paired.ModelId), paired.RequiredLearnedWinRate.ToString("P0"), paired.AuthoritativeCoverage.ToString("P1"), paired.InvalidPairs, paired.DivergentPairs, paired.GateReason),
             ResultDirectory = paired.ResultDirectory
         });
     }
@@ -932,7 +863,7 @@ internal static class AuraToolsAutoBattleSimulationRuntime
             .ToArray();
         if (paths.Length == 0)
         {
-            reason = "尚未完成同种子底模对照模拟";
+            reason = TextCatalog.Text("尚未完成同种子底模对照模拟");
             return false;
         }
         try
@@ -964,11 +895,11 @@ internal static class AuraToolsAutoBattleSimulationRuntime
             if (!passed)
             {
                 reason = externalPromotion
-                    ? "外部待验底模必须分别通过普通与高级正式世界推演"
+                    ? TextCatalog.Text("外部待验底模必须分别通过普通与高级正式世界推演")
                     : summaries
                           .OrderByDescending(item => item.CompletedUtc)
                           .FirstOrDefault()?.GateReason
-                      ?? "模拟评估结果与当前模型不匹配";
+                      ?? TextCatalog.Text("模拟评估结果与当前模型不匹配");
                 return false;
             }
             if (!AuraToolsAutoBattleGameValidationRuntime.CanPromote(
@@ -978,12 +909,12 @@ internal static class AuraToolsAutoBattleSimulationRuntime
             {
                 return false;
             }
-            reason = "分组验证、外部同种子评测与游戏主体回执均已通过";
+            reason = TextCatalog.Text("分组验证、外部同种子评测与游戏主体回执均已通过");
             return true;
         }
         catch (Exception ex)
         {
-            reason = "读取模拟门禁失败：" + ex.Message;
+            reason = TextCatalog.Text("读取模拟门禁失败：{0}", ex.Message);
             return false;
         }
     }
@@ -1048,7 +979,7 @@ internal static class AuraToolsAutoBattleSimulationRuntime
     {
         SetStatus(
             AutoBattleSimulationStage.Resolving,
-            "正在解析权威规则与场景",
+            TextCatalog.Text("正在解析权威规则与场景"),
             requested: request.Simulation.SimulationCount,
             scenarioId: request.Simulation.ScenarioId);
         var campaign = ResolveCampaign(request.Simulation.ScenarioId);
@@ -1067,7 +998,7 @@ internal static class AuraToolsAutoBattleSimulationRuntime
         if (scenario == null && journey == null && campaign == null)
         {
             return SimulationWorkResult.Failed(
-                "未找到评估场景。请检查随 MOD 发布的 *.campaign.json，或将自定义旅程/场景放入高级输入目录。",
+                TextCatalog.Text("未找到评估场景。请检查随 MOD 发布的 *.campaign.json，或将自定义旅程/场景放入高级输入目录。"),
                 request);
         }
         var scenarioId = campaign?.CampaignId ?? journey?.JourneyId ?? scenario!.ScenarioId;
@@ -1078,7 +1009,7 @@ internal static class AuraToolsAutoBattleSimulationRuntime
         if (!rulesetResult.Success)
         {
             return SimulationWorkResult.Failed(
-                "权威规则集构建失败：" + string.Join("；", rulesetResult.Errors),
+                TextCatalog.Text("权威规则集构建失败：{0}", string.Join("；", rulesetResult.Errors)),
                 request,
                 scenarioId);
         }
@@ -1103,8 +1034,8 @@ internal static class AuraToolsAutoBattleSimulationRuntime
                 out var externalDiagnostic))
         {
             residualDiagnostic = externalDiagnostic;
-            guidanceDiagnostic = "外部待验底模不含独立搜索引导";
-            policyValueDiagnostic = "外部待验长期策略价值";
+            guidanceDiagnostic = TextCatalog.Text("外部待验底模不含独立搜索引导");
+            policyValueDiagnostic = TextCatalog.Text("外部待验长期策略价值");
         }
         else if (!string.IsNullOrWhiteSpace(request.Settings.SelectedModelId)
             && AuraToolsAutoBattleModelRuntime.TryLoadLibraryModel(
@@ -1117,8 +1048,8 @@ internal static class AuraToolsAutoBattleSimulationRuntime
                 out var libraryDiagnostic))
         {
             residualDiagnostic = libraryDiagnostic;
-            guidanceDiagnostic = "模型库内搜索引导";
-            policyValueDiagnostic = "模型库内长期策略价值";
+            guidanceDiagnostic = TextCatalog.Text("模型库内搜索引导");
+            policyValueDiagnostic = TextCatalog.Text("模型库内长期策略价值");
         }
         else if (AuraToolsAutoBattleModelRuntime.TryLoadCandidate(
                 profile.Id,
@@ -1129,8 +1060,8 @@ internal static class AuraToolsAutoBattleSimulationRuntime
                 out var candidateDiagnostic))
         {
             residualDiagnostic = candidateDiagnostic;
-            guidanceDiagnostic = "候选包内搜索引导";
-            policyValueDiagnostic = "候选包内长期策略价值";
+            guidanceDiagnostic = TextCatalog.Text("候选包内搜索引导");
+            policyValueDiagnostic = TextCatalog.Text("候选包内长期策略价值");
         }
         else
         {
@@ -1225,7 +1156,7 @@ internal static class AuraToolsAutoBattleSimulationRuntime
 
         SetStatus(
             AutoBattleSimulationStage.Running,
-            "正在执行同种子底模 / 学习模型对照",
+            TextCatalog.Text("正在执行同种子底模 / 学习模型对照"),
             requested: request.Simulation.SimulationCount,
             scenarioId: scenario.ScenarioId,
             resultDirectory: resultDirectory);
@@ -1303,7 +1234,7 @@ internal static class AuraToolsAutoBattleSimulationRuntime
                             {
                                 SetStatus(
                                     AutoBattleSimulationStage.Running,
-                                    "正在执行同种子底模 / 学习模型对照",
+                                    TextCatalog.Text("正在执行同种子底模 / 学习模型对照"),
                                     aggregate.CompletedPairs,
                                     request.Simulation.SimulationCount,
                                     scenario.ScenarioId,
@@ -1326,7 +1257,7 @@ internal static class AuraToolsAutoBattleSimulationRuntime
 
         SetStatus(
             AutoBattleSimulationStage.Writing,
-            "正在汇总模拟结果",
+            TextCatalog.Text("正在汇总模拟结果"),
             aggregate.CompletedPairs,
             request.Simulation.SimulationCount,
             scenario.ScenarioId,
@@ -1361,12 +1292,8 @@ internal static class AuraToolsAutoBattleSimulationRuntime
                                    File.ReadAllText(summaryPath))
                                ?? summary;
         var message = persistedSummary.Cancelled
-            ? "模拟评估已取消，已完成 " + persistedSummary.CompletedPairs + "/" + persistedSummary.RequestedPairs
-            : "模拟完成：学习模型胜率 "
-              + persistedSummary.LearnedWinRate.ToString("P1")
-              + "，底模胜率 " + persistedSummary.BaselineWinRate.ToString("P1")
-              + "，权威覆盖 " + persistedSummary.AuthoritativeCoverage.ToString("P1")
-              + "，门禁" + (persistedSummary.GatePassed ? "通过" : "未通过");
+            ? TextCatalog.Text("模拟评估已取消，已完成 {0}/{1}", persistedSummary.CompletedPairs, persistedSummary.RequestedPairs)
+            : TextCatalog.Text("模拟完成：学习模型胜率 {0}，底模胜率 {1}，权威覆盖 {2}，门禁{3}", persistedSummary.LearnedWinRate.ToString("P1"), persistedSummary.BaselineWinRate.ToString("P1"), persistedSummary.AuthoritativeCoverage.ToString("P1"), (persistedSummary.GatePassed ? TextCatalog.Text("通过") : TextCatalog.Text("未通过")));
         return new SimulationWorkResult
         {
             Success = !persistedSummary.Cancelled,
@@ -1403,7 +1330,7 @@ internal static class AuraToolsAutoBattleSimulationRuntime
         catch (Exception ex)
         {
             return SimulationWorkResult.Failed(
-                "七层情景模拟定义无效：" + ex.Message,
+                TextCatalog.Text("七层情景模拟定义无效：{0}", ex.Message),
                 request,
                 campaign.CampaignId);
         }
@@ -1442,7 +1369,7 @@ internal static class AuraToolsAutoBattleSimulationRuntime
 
         SetStatus(
             AutoBattleSimulationStage.Running,
-            "正在执行固定七层完整冒险对照（每次 37 场战斗）",
+            TextCatalog.Text("正在执行固定七层完整冒险对照（每次 37 场战斗）"),
             requested: request.Simulation.SimulationCount,
             scenarioId: campaign.CampaignId,
             resultDirectory: resultDirectory);
@@ -1509,7 +1436,7 @@ internal static class AuraToolsAutoBattleSimulationRuntime
                             {
                                 SetStatus(
                                     AutoBattleSimulationStage.Running,
-                                    "正在执行固定七层完整冒险对照（每次 37 场战斗）",
+                                    TextCatalog.Text("正在执行固定七层完整冒险对照（每次 37 场战斗）"),
                                     aggregate.CompletedPairs,
                                     request.Simulation.SimulationCount,
                                     campaign.CampaignId,
@@ -1532,7 +1459,7 @@ internal static class AuraToolsAutoBattleSimulationRuntime
 
         SetStatus(
             AutoBattleSimulationStage.Writing,
-            "正在汇总七层完整冒险结果",
+            TextCatalog.Text("正在汇总七层完整冒险结果"),
             aggregate.CompletedPairs,
             request.Simulation.SimulationCount,
             campaign.CampaignId,
@@ -1581,26 +1508,12 @@ internal static class AuraToolsAutoBattleSimulationRuntime
             Success = !summary.Cancelled,
             Cancelled = summary.Cancelled,
             Message = summary.Cancelled
-                ? "七层情景模拟已取消"
-                : (string.Equals(summary.DifficultyId, "advanced", StringComparison.Ordinal)
-                    ? "高级难度"
-                    : "普通难度")
-                  + "评估任务已完成：正式有效样本 "
-                  + summary.AuthoritativePairs
-                  + "/"
-                  + summary.CompletedPairs
-                  + (summary.FormalRatesAvailable
-                      ? "，正式学习/底模胜率 "
-                        + summary.LearnedWinRate.ToString("P1")
-                        + "/"
-                        + summary.BaselineWinRate.ToString("P1")
-                      : "，正式胜率不可用（不能按 0% 解读）")
-                  + "；探索性原始学习/底模通关 "
-                  + summary.RawLearnedVictories
-                  + "/"
-                  + summary.RawBaselineVictories
-                  + "；验证标记"
-                  + (summary.GatePassed ? "已获得" : "未获得"),
+                ? TextCatalog.Text("七层情景模拟已取消")
+                : TextCatalog.Text("{0}评估任务已完成：正式有效样本 {1}/{2}{3}；探索性原始学习/底模通关 {4}/{5}；验证标记{6}", (string.Equals(summary.DifficultyId, "advanced", StringComparison.Ordinal)
+                    ? TextCatalog.Text("高级难度")
+                    : TextCatalog.Text("普通难度")), summary.AuthoritativePairs, summary.CompletedPairs, (summary.FormalRatesAvailable
+                      ? TextCatalog.Text("，正式学习/底模胜率 {0}/{1}", summary.LearnedWinRate.ToString("P1"), summary.BaselineWinRate.ToString("P1"))
+                      : TextCatalog.Text("，正式胜率不可用（不能按 0% 解读）")), summary.RawLearnedVictories, summary.RawBaselineVictories, (summary.GatePassed ? TextCatalog.Text("已获得") : TextCatalog.Text("未获得"))),
             CompletedPairs = summary.CompletedPairs,
             RequestedPairs = summary.RequestedPairs,
             ScenarioId = summary.ScenarioId,
@@ -1647,39 +1560,26 @@ internal static class AuraToolsAutoBattleSimulationRuntime
             }));
 
         var markdown = new StringBuilder();
-        markdown.AppendLine("# 世界推演训练 / 评估批次报告");
+        markdown.AppendLine(TextCatalog.Text("# 世界推演训练 / 评估批次报告"));
         markdown.AppendLine();
         markdown.AppendLine("- 角色：`" + campaign.Player.RoleId + "`");
-        markdown.AppendLine("- 卡池：本体离线卡包全部解锁；排除联机包、诅咒、衍生/无归属牌和 MOD 牌");
-        markdown.AppendLine("- 难度：`" + summary.DifficultyId + "`");
-        markdown.AppendLine("- 模型：`" + summary.ModelId + "`");
-        markdown.AppendLine("- 正式有效样本："
-                            + summary.AuthoritativePairs
-                            + "/"
-                            + summary.CompletedPairs);
+        markdown.AppendLine(TextCatalog.Text("- 卡池：本体离线卡包全部解锁；排除联机包、诅咒、衍生/无归属牌和 MOD 牌"));
+        markdown.AppendLine(TextCatalog.Text("- 难度：`{0}`", summary.DifficultyId));
+        markdown.AppendLine(TextCatalog.Text("- 模型：`{0}`", summary.ModelId));
+        markdown.AppendLine(TextCatalog.Text("- 正式有效样本：{0}/{1}", summary.AuthoritativePairs, summary.CompletedPairs));
         markdown.AppendLine(summary.FormalRatesAvailable
-            ? "- 正式胜率：学习模型 "
-              + summary.LearnedWinRate.ToString("P1")
-              + "；底模 "
-              + summary.BaselineWinRate.ToString("P1")
-            : "- 正式胜率：不可用（没有满足规则覆盖门槛的样本，不能按 0% 解读）");
-        markdown.AppendLine("- 探索性原始通关：学习模型 "
-                            + summary.RawLearnedVictories
-                            + "/"
-                            + summary.CompletedPairs
-                            + "；底模 "
-                            + summary.RawBaselineVictories
-                            + "/"
-                            + summary.CompletedPairs);
-        markdown.AppendLine("- 验证标记：" + (summary.GatePassed ? "通过" : "未通过"));
+            ? TextCatalog.Text("- 正式胜率：学习模型 {0}；底模 {1}", summary.LearnedWinRate.ToString("P1"), summary.BaselineWinRate.ToString("P1"))
+            : TextCatalog.Text("- 正式胜率：不可用（没有满足规则覆盖门槛的样本，不能按 0% 解读）"));
+        markdown.AppendLine(TextCatalog.Text("- 探索性原始通关：学习模型 {0}/{1}；底模 {2}/{3}", summary.RawLearnedVictories, summary.CompletedPairs, summary.RawBaselineVictories, summary.CompletedPairs));
+        markdown.AppendLine(TextCatalog.Text("- 验证标记：{0}", (summary.GatePassed ? TextCatalog.Text("通过") : TextCatalog.Text("未通过"))));
         markdown.AppendLine();
 
         foreach (var pair in pairs)
         {
-            markdown.AppendLine("## 世界种子 " + pair.WorldPlan.WorldSeed);
+            markdown.AppendLine(TextCatalog.Text("## 世界种子 {0}", pair.WorldPlan.WorldSeed));
             markdown.AppendLine();
-            AppendCampaignSide(markdown, "学习模型", pair.Learned, ruleset);
-            AppendCampaignSide(markdown, "底模", pair.Baseline, ruleset);
+            AppendCampaignSide(markdown, TextCatalog.Text("学习模型"), pair.Learned, ruleset);
+            AppendCampaignSide(markdown, TextCatalog.Text("底模"), pair.Baseline, ruleset);
         }
         WriteText(
             Path.Combine(resultDirectory, "training-report.md"),
@@ -1694,48 +1594,29 @@ internal static class AuraToolsAutoBattleSimulationRuntime
     {
         markdown.AppendLine("### " + label);
         markdown.AppendLine();
-        markdown.AppendLine("- 结果："
-                            + (result.FinalBossVictory ? "最终首领胜利" : "未通关")
-                            + "；完成 "
-                            + result.CompletedBattles
-                            + "/37 战；到达最终首领："
-                            + (result.ReachedFinalBoss ? "是" : "否"));
-        markdown.AppendLine("- 最终生命："
-                            + result.FinalState.CurrentHp
-                            + "/"
-                            + result.FinalState.MaxHp);
-        markdown.AppendLine("- 最终战斗余额："
-                            + result.FinalState.Money);
-        markdown.AppendLine("- 最终属性："
-                            + string.Join(
+        markdown.AppendLine(TextCatalog.Text("- 结果：{0}；完成 {1}/37 战；到达最终首领：{2}", (result.FinalBossVictory ? TextCatalog.Text("最终首领胜利") : TextCatalog.Text("未通关")), result.CompletedBattles, (result.ReachedFinalBoss ? TextCatalog.Text("是") : TextCatalog.Text("否"))));
+        markdown.AppendLine(TextCatalog.Text("- 最终生命：{0}/{1}", result.FinalState.CurrentHp, result.FinalState.MaxHp));
+        markdown.AppendLine(TextCatalog.Text("- 最终战斗余额：{0}", result.FinalState.Money));
+        markdown.AppendLine(TextCatalog.Text("- 最终属性：{0}", string.Join(
                                 "，",
                                 result.FinalState.Attributes
                                     .OrderBy(item => item.Key, StringComparer.Ordinal)
-                                    .Select(item => item.Key + "=" + item.Value)));
-        markdown.AppendLine("- 最终牌组（"
-                            + result.FinalState.Deck.Count
-                            + "）："
-                            + FormatDeck(result.FinalState.Deck, ruleset));
-        markdown.AppendLine("- 遗物（"
-                            + result.FinalState.Relics.Count
-                            + "/6）："
-                            + FormatIds(result.FinalState.Relics));
-        markdown.AppendLine("- 祝福（"
-                            + result.FinalState.Blessings.Count
-                            + "，无上限）："
-                            + FormatIds(result.FinalState.Blessings));
+                                    .Select(item => item.Key + "=" + item.Value))));
+        markdown.AppendLine(TextCatalog.Text("- 最终牌组（{0}）：{1}", result.FinalState.Deck.Count, FormatDeck(result.FinalState.Deck, ruleset)));
+        markdown.AppendLine(TextCatalog.Text("- 遗物（{0}/6）：{1}", result.FinalState.Relics.Count, FormatIds(result.FinalState.Relics)));
+        markdown.AppendLine(TextCatalog.Text("- 祝福（{0}，无上限）：{1}", result.FinalState.Blessings.Count, FormatIds(result.FinalState.Blessings)));
         markdown.AppendLine();
-        markdown.AppendLine("#### 构筑过程");
+        markdown.AppendLine(TextCatalog.Text("#### 构筑过程"));
         markdown.AppendLine();
         if (result.Rewards.Count == 0)
         {
-            markdown.AppendLine("- 尚未获得战斗奖励。");
+            markdown.AppendLine(TextCatalog.Text("- 尚未获得战斗奖励。"));
         }
         foreach (var reward in result.Rewards.OrderBy(item => item.EncounterIndex))
         {
-            markdown.Append("- 第 ")
+            markdown.Append(TextCatalog.Text("- 第 "))
                 .Append(reward.EncounterIndex + 1)
-                .Append(" 战 `")
+                .Append(TextCatalog.Text(" 战 `"))
                 .Append(reward.EncounterId)
                 .Append("`：");
             foreach (var card in reward.Cards.OrderBy(item => item.Round))
@@ -1745,12 +1626,12 @@ internal static class AuraToolsAutoBattleSimulationRuntime
                         item.RewardId,
                         card.SelectedId,
                         StringComparison.OrdinalIgnoreCase));
-                markdown.Append(" 第")
+                markdown.Append(TextCatalog.Text(" 第"))
                     .Append(card.Round)
-                    .Append("轮[")
+                    .Append(TextCatalog.Text("轮["))
                     .Append(string.Join(", ", card.OfferedIds))
                     .Append("]→")
-                    .Append(card.Skipped ? "跳过" : card.SelectedId);
+                    .Append(card.Skipped ? TextCatalog.Text("跳过") : card.SelectedId);
                 if (selectedScore != null)
                 {
                     markdown.Append("(")
@@ -1759,7 +1640,7 @@ internal static class AuraToolsAutoBattleSimulationRuntime
                 }
                 markdown.Append("；");
             }
-            markdown.Append(" 遗物 ")
+            markdown.Append(TextCatalog.Text(" 遗物 "))
                 .Append(reward.Relic.OfferedId)
                 .Append("→")
                 .Append(reward.Relic.Decision);
@@ -1769,78 +1650,47 @@ internal static class AuraToolsAutoBattleSimulationRuntime
                     reward.Relic.OfferedId,
                     StringComparison.OrdinalIgnoreCase))
             {
-                markdown.Append("（实际转化为 ")
+                markdown.Append(TextCatalog.Text("（实际转化为 "))
                     .Append(reward.Relic.ResolvedId)
                     .Append("）");
             }
             if (!string.IsNullOrWhiteSpace(reward.Relic.ReplacedId))
             {
-                markdown.Append("（替换 ")
+                markdown.Append(TextCatalog.Text("（替换 "))
                     .Append(reward.Relic.ReplacedId)
                     .Append("）");
             }
-            markdown.Append("；祝福 ")
+            markdown.Append(TextCatalog.Text("；祝福 "))
                 .Append(reward.Blessing.OfferedId)
-                .Append(reward.Blessing.Acquired ? "→获取" : "→未获取")
+                .Append(reward.Blessing.Acquired ? TextCatalog.Text("→获取") : TextCatalog.Text("→未获取"))
                 .AppendLine();
         }
         markdown.AppendLine();
         markdown.AppendLine("#### "
-                            + (result.ReachedFinalBoss ? "最终首领完整战斗流程" : "失败战斗完整流程"));
+                            + (result.ReachedFinalBoss ? TextCatalog.Text("最终首领完整战斗流程") : TextCatalog.Text("失败战斗完整流程")));
         markdown.AppendLine();
         var terminal = result.Battles.LastOrDefault();
         if (terminal == null)
         {
-            markdown.AppendLine("- 没有战斗记录。");
+            markdown.AppendLine(TextCatalog.Text("- 没有战斗记录。"));
             markdown.AppendLine();
             return;
         }
-        markdown.AppendLine("- 场景：`"
-                            + terminal.ScenarioId
-                            + "`；结果："
-                            + terminal.Outcome
-                            + "；终局判定："
-                            + terminal.TerminalResolution
-                            + "；回合："
-                            + terminal.Turns
-                            + "；最终生命："
-                            + terminal.FinalPlayerHp);
+        markdown.AppendLine(TextCatalog.Text("- 场景：`{0}`；结果：{1}；终局判定：{2}；回合：{3}；最终生命：{4}", terminal.ScenarioId, terminal.Outcome, terminal.TerminalResolution, terminal.Turns, terminal.FinalPlayerHp));
         if (terminal.InitialTerminalOutcome
             != CombatSimulationOutcome.None
             && (terminal.InitialTerminalOutcome != terminal.Outcome
                 || terminal.InitialTerminationReason
                 != terminal.TerminationReason))
         {
-            markdown.AppendLine("- 初始终局："
-                                + terminal.InitialTerminalOutcome
-                                + "/"
-                                + terminal.InitialTerminationReason
-                                + "；玩家生命 "
-                                + terminal.InitialTerminalPlayerHp
-                                + "；存活敌人 "
-                                + terminal.InitialTerminalLivingEnemyCount
-                                + "；结算后改判为 "
-                                + terminal.Outcome
-                                + "/"
-                                + terminal.TerminationReason);
+            markdown.AppendLine(TextCatalog.Text("- 初始终局：{0}/{1}；玩家生命 {2}；存活敌人 {3}；结算后改判为 {4}/{5}", terminal.InitialTerminalOutcome, terminal.InitialTerminationReason, terminal.InitialTerminalPlayerHp, terminal.InitialTerminalLivingEnemyCount, terminal.Outcome, terminal.TerminationReason));
         }
         foreach (var turn in terminal.TurnsSummary)
         {
-            markdown.AppendLine("- 回合 "
-                                + turn.Turn
-                                + "：玩家 "
-                                + turn.PlayerHpAtStart
-                                + "→"
-                                + turn.PlayerHpAtEnd
-                                + "；敌方总生命 "
-                                + turn.EnemyHpAtStart
-                                + "→"
-                                + turn.EnemyHpAtEnd
-                                + "；动作 "
-                                + turn.Actions);
+            markdown.AppendLine(TextCatalog.Text("- 回合 {0}：玩家 {1}→{2}；敌方总生命 {3}→{4}；动作 {5}", turn.Turn, turn.PlayerHpAtStart, turn.PlayerHpAtEnd, turn.EnemyHpAtStart, turn.EnemyHpAtEnd, turn.Actions));
         }
         markdown.AppendLine();
-        markdown.AppendLine("事件序列：");
+        markdown.AppendLine(TextCatalog.Text("事件序列："));
         markdown.AppendLine();
         foreach (var item in terminal.Events)
         {
@@ -1860,13 +1710,13 @@ internal static class AuraToolsAutoBattleSimulationRuntime
             }
             if (item.Amount != 0)
             {
-                markdown.Append(" 数值=").Append(item.Amount);
+                markdown.Append(TextCatalog.Text(" 数值=")).Append(item.Amount);
             }
             if (item.SourceActorId != 0 || item.TargetActorId != 0)
             {
-                markdown.Append(" 来源=")
+                markdown.Append(TextCatalog.Text(" 来源="))
                     .Append(item.SourceActorId)
-                    .Append(" 目标=")
+                    .Append(TextCatalog.Text(" 目标="))
                     .Append(item.TargetActorId);
             }
             markdown.AppendLine();
@@ -1890,7 +1740,7 @@ internal static class AuraToolsAutoBattleSimulationRuntime
     private static string FormatIds(IEnumerable<string> ids)
     {
         var values = ids.Where(item => !string.IsNullOrWhiteSpace(item)).ToArray();
-        return values.Length == 0 ? "无" : string.Join("，", values);
+        return values.Length == 0 ? TextCatalog.Text("无") : string.Join("，", values);
     }
 
     private static string DisplayDefinition(string id, CombatRuleset ruleset)
@@ -1933,7 +1783,7 @@ internal static class AuraToolsAutoBattleSimulationRuntime
         catch (Exception ex)
         {
             return SimulationWorkResult.Failed(
-                "情景旅程定义无效：" + ex.Message,
+                TextCatalog.Text("情景旅程定义无效：{0}", ex.Message),
                 request,
                 journey.JourneyId);
         }
@@ -1971,7 +1821,7 @@ internal static class AuraToolsAutoBattleSimulationRuntime
 
         SetStatus(
             AutoBattleSimulationStage.Running,
-            "正在执行同世界种子的完整情景旅程对照",
+            TextCatalog.Text("正在执行同世界种子的完整情景旅程对照"),
             requested: request.Simulation.SimulationCount,
             scenarioId: journey.JourneyId,
             resultDirectory: resultDirectory);
@@ -2048,7 +1898,7 @@ internal static class AuraToolsAutoBattleSimulationRuntime
                             {
                                 SetStatus(
                                     AutoBattleSimulationStage.Running,
-                                    "正在执行同世界种子的完整情景旅程对照",
+                                    TextCatalog.Text("正在执行同世界种子的完整情景旅程对照"),
                                     aggregate.CompletedPairs,
                                     request.Simulation.SimulationCount,
                                     journey.JourneyId,
@@ -2071,7 +1921,7 @@ internal static class AuraToolsAutoBattleSimulationRuntime
 
         SetStatus(
             AutoBattleSimulationStage.Writing,
-            "正在汇总情景旅程结果",
+            TextCatalog.Text("正在汇总情景旅程结果"),
             aggregate.CompletedPairs,
             request.Simulation.SimulationCount,
             journey.JourneyId,
@@ -2107,11 +1957,8 @@ internal static class AuraToolsAutoBattleSimulationRuntime
             Success = !summary.Cancelled,
             Cancelled = summary.Cancelled,
             Message = summary.Cancelled
-                ? "情景旅程评估已取消，检查点已保留"
-                : "情景旅程完成：学习模型全旅程成功率 "
-                  + summary.LearnedWinRate.ToString("P1")
-                  + "，底模 " + summary.BaselineWinRate.ToString("P1")
-                  + "，门禁" + (summary.GatePassed ? "通过" : "未通过"),
+                ? TextCatalog.Text("情景旅程评估已取消，检查点已保留")
+                : TextCatalog.Text("情景旅程完成：学习模型全旅程成功率 {0}，底模 {1}，门禁{2}", summary.LearnedWinRate.ToString("P1"), summary.BaselineWinRate.ToString("P1"), (summary.GatePassed ? TextCatalog.Text("通过") : TextCatalog.Text("未通过"))),
             CompletedPairs = summary.CompletedPairs,
             RequestedPairs = summary.RequestedPairs,
             ScenarioId = summary.ScenarioId,
@@ -2200,14 +2047,14 @@ internal static class AuraToolsAutoBattleSimulationRuntime
         var requestedBattles = EvolutionBattleCount(request.Simulation);
         SetStatus(
             AutoBattleSimulationStage.Resolving,
-            "正在解析策略进化所需的权威规则与场景",
+            TextCatalog.Text("正在解析策略进化所需的权威规则与场景"),
             requested: requestedBattles,
             scenarioId: request.Simulation.ScenarioId);
         var selected = ResolveScenario(request.Simulation.ScenarioId);
         if (selected == null)
         {
             return SimulationWorkResult.Failed(
-                "未找到战斗场景，无法启动策略进化训练",
+                TextCatalog.Text("未找到战斗场景，无法启动策略进化训练"),
                 request,
                 requestedBattles: requestedBattles);
         }
@@ -2215,7 +2062,7 @@ internal static class AuraToolsAutoBattleSimulationRuntime
         if (!rulesetResult.Success)
         {
             return SimulationWorkResult.Failed(
-                "权威规则集构建失败：" + string.Join("；", rulesetResult.Errors),
+                TextCatalog.Text("权威规则集构建失败：{0}", string.Join("；", rulesetResult.Errors)),
                 request,
                 selected.ScenarioId,
                 requestedBattles);
@@ -2232,7 +2079,7 @@ internal static class AuraToolsAutoBattleSimulationRuntime
         Directory.CreateDirectory(resultDirectory);
         SetStatus(
             AutoBattleSimulationStage.Running,
-            "正在生成完整战斗轨迹",
+            TextCatalog.Text("正在生成完整战斗轨迹"),
             requested: requestedBattles,
             scenarioId: selected.ScenarioId,
             resultDirectory: resultDirectory);
@@ -2290,7 +2137,7 @@ internal static class AuraToolsAutoBattleSimulationRuntime
             return new SimulationWorkResult
             {
                 Cancelled = true,
-                Message = "策略进化训练已取消",
+                Message = TextCatalog.Text("策略进化训练已取消"),
                 RequestedPairs = requestedBattles,
                 ScenarioId = selected.ScenarioId,
                 ResultDirectory = resultDirectory
@@ -2302,7 +2149,7 @@ internal static class AuraToolsAutoBattleSimulationRuntime
             Math.Max(evolution.Replay.Count, GetStatus().CompletedPairs));
         SetStatus(
             AutoBattleSimulationStage.Writing,
-            "正在写入策略进化结果与长期训练轨迹",
+            TextCatalog.Text("正在写入策略进化结果与长期训练轨迹"),
             completedBattles,
             requestedBattles,
             selected.ScenarioId,
@@ -2360,13 +2207,9 @@ internal static class AuraToolsAutoBattleSimulationRuntime
                 promotedCount,
                 updatedUtc = DateTime.UtcNow
             }));
-        var message = evolution.Message
-                      + "；完整轨迹="
-                      + evolution.Replay.Count
-                      + "；候选="
-                      + (string.IsNullOrWhiteSpace(candidatePath)
-                          ? "未生成"
-                          : Path.GetFileName(candidatePath));
+        var message = TextCatalog.Text("{0}；完整轨迹={1}；候选={2}", evolution.Message, evolution.Replay.Count, (string.IsNullOrWhiteSpace(candidatePath)
+                          ? TextCatalog.Text("未生成")
+                          : Path.GetFileName(candidatePath)));
         return new SimulationWorkResult
         {
             Success = evolution.Success,
@@ -2539,7 +2382,7 @@ internal static class AuraToolsAutoBattleSimulationRuntime
             return registered.Success
                 ? new CombatRulesetBuildResult
                 {
-                    Errors = { "没有已注册规则，且输入目录中不存在 ruleset.json" }
+                    Errors = { TextCatalog.Text("没有已注册规则，且输入目录中不存在 ruleset.json") }
                 }
                 : registered;
         }
@@ -2551,10 +2394,7 @@ internal static class AuraToolsAutoBattleSimulationRuntime
         {
             Errors =
             {
-                "输入 ruleset.json 版本与场景不一致：scenario="
-                + version
-                + "，可用 ruleset="
-                + string.Join(",", discoveredVersions.Distinct(StringComparer.OrdinalIgnoreCase))
+                TextCatalog.Text("输入 ruleset.json 版本与场景不一致：scenario={0}，可用 ruleset={1}", version, string.Join(",", discoveredVersions.Distinct(StringComparer.OrdinalIgnoreCase)))
             }
         };
     }
@@ -2651,7 +2491,7 @@ internal static class AuraToolsAutoBattleSimulationRuntime
         var available = AvailableScenarioIds();
         if (available.Count == 0)
         {
-            message = "未找到标准评估包或自定义场景";
+            message = TextCatalog.Text("未找到标准评估包或自定义场景");
             return false;
         }
         if (!available.Contains(
@@ -3122,18 +2962,16 @@ internal static class AuraToolsAutoBattleSimulationRuntime
                 LearnedMeanFinalPlayerHp = AuthoritativePairs == 0 ? 0d : learnedHp / AuthoritativePairs,
                 GatePassed = gatePassed,
                 GateReason = !complete
-                    ? "模拟未完整完成"
+                    ? TextCatalog.Text("模拟未完整完成")
                     : !coveragePassed
-                        ? "权威语义覆盖率不足"
+                        ? TextCatalog.Text("权威语义覆盖率不足")
                         : !regressionPassed
-                            ? "学习模型胜率回退超过阈值"
+                            ? TextCatalog.Text("学习模型胜率回退超过阈值")
                             : !targetPassed
-                                ? "学习模型未达到当前难度验证线（要求 "
-                                  + requiredLearnedWinRate.ToString("P0")
-                                  + "）"
+                                ? TextCatalog.Text("学习模型未达到当前难度验证线（要求 {0}）", requiredLearnedWinRate.ToString("P0"))
                             : AuthoritativePairs == 0
-                                ? "没有权威有效样本"
-                                : "通过",
+                                ? TextCatalog.Text("没有权威有效样本")
+                                : TextCatalog.Text("通过"),
                 Cancelled = Cancelled,
                 CompletedUtc = DateTime.UtcNow
             };

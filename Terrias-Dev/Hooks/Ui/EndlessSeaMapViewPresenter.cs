@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using Terrias.Dll.Application;
 using System.Collections.Generic;
@@ -138,7 +139,7 @@ public static class EndlessSeaMapViewPresenter
 
     public static void SetLayerTitle(MapSelectUI mapSelect, int floor)
     {
-        var title = TerriasIds.EndlessSeaTitle + " \u7b2c" + Math.Max(1, floor) + "\u5c42";
+        var title = TextCatalog.Text("{0} 第{1}层", TerriasTextCatalog.ResolveLegacy(TerriasIds.EndlessSeaTitle), Math.Max(1, floor));
         SetTmpText(mapSelect.transform.Find("Title/Text/text"), title);
 
         var text = mapSelect.transform.Find("Title/Text/text")?.GetComponent<Text>();

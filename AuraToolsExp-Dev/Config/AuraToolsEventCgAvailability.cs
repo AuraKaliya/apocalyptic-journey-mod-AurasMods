@@ -8,6 +8,6 @@ namespace AuraToolsExp.Dll.Config;
 public static class AuraToolsEventCgAvailability
 {
     public static bool IsAvailable => false;
-    public const string Status = "暂时停用";
-    public const string Description = "事件 CG 暂时停用，待后续调整后开放。";
+    public static string Status => Infrastructure.AuraToolsText.Text("暂时停用");
+    public static string Description => Infrastructure.AuraToolsText.Text("事件 CG 暂时停用，待后续调整后开放。");
 }

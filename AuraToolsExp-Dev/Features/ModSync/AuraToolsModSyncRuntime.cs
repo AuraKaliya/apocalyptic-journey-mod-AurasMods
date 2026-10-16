@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -184,7 +185,7 @@ public static class AuraToolsModSyncRuntime
         var window = AuraToolsUi.CreateOverlay(
             OverlayName,
             parent,
-            "联机MOD配置",
+            TextCatalog.Text("联机MOD配置"),
             () =>
             {
                 activeOverlay = null;
@@ -239,7 +240,7 @@ public static class AuraToolsModSyncRuntime
         var state = currentState;
         if (state == null || state.Players.Count == 0)
         {
-            AuraToolsUi.AddText(content, "当前无联机玩家信息。", AuraToolsUi.BodyFontSize, TextAnchor.MiddleLeft, AuraToolsUi.MutedText, AuraToolsUi.TextMinHeight, 1f);
+            AuraToolsUi.AddText(content, TextCatalog.Text("当前无联机玩家信息。"), AuraToolsUi.BodyFontSize, TextAnchor.MiddleLeft, AuraToolsUi.MutedText, AuraToolsUi.TextMinHeight, 1f);
             return;
         }
 
@@ -247,7 +248,7 @@ public static class AuraToolsModSyncRuntime
         var local = state.Players.FirstOrDefault(player => string.Equals(player.PlayerId, state.LocalPlayerId, StringComparison.Ordinal));
         AuraToolsUi.AddText(
             content,
-            "房主：" + DisplayPlayer(host) + " / 本机：" + DisplayPlayer(local),
+            TextCatalog.Text("房主：{0} / 本机：{1}", DisplayPlayer(host), DisplayPlayer(local)),
             AuraToolsUi.BodyFontSize,
             TextAnchor.MiddleLeft,
             AuraToolsUi.Text,
@@ -278,7 +279,7 @@ public static class AuraToolsModSyncRuntime
             AddTableRow(
                 parent,
                 "Empty",
-                new List<CellSpec> { new("当前没有已启用的联机MOD。", ModColumnWidth + PlayerColumnWidth * Math.Max(1, state.Players.Count), AuraToolsUi.MutedText) },
+                new List<CellSpec> { new(TextCatalog.Text("当前没有已启用的联机MOD。"), ModColumnWidth + PlayerColumnWidth * Math.Max(1, state.Players.Count), AuraToolsUi.MutedText) },
                 AuraToolsUi.Row,
                 AuraToolsUi.DataRowHeight);
             return;
@@ -318,21 +319,21 @@ public static class AuraToolsModSyncRuntime
             : SyncSession.IsRunning
             ? SyncSession.ActionStatus
             : isHost
-                ? "当前玩家是房主，只需查看配置。"
+                ? TextCatalog.Text("当前玩家是房主，只需查看配置。")
                 : pending > 0
-                    ? "待同步 " + pending + " 项。同步完成后需要重启游戏生效。"
-                    : "当前没有需要同步的房主MOD差异。";
+                    ? TextCatalog.Text("待同步 {0} 项。同步完成后需要重启游戏生效。", pending)
+                    : TextCatalog.Text("当前没有需要同步的房主MOD差异。");
         if (IsClientMisidentifiedAsHost(state) && !SyncSession.IsRunning)
         {
-            text = "无法确认本机玩家身份，暂不能同步。";
+            text = TextCatalog.Text("无法确认本机玩家身份，暂不能同步。");
         }
         else if (!IsKnownLocalPlayer(state) && !SyncSession.IsRunning)
         {
-            text = "无法识别本机玩家，暂不能同步。";
+            text = TextCatalog.Text("无法识别本机玩家，暂不能同步。");
         }
 
         AuraToolsUi.AddText(row.transform, text, AuraToolsUi.BodyFontSize, TextAnchor.MiddleLeft, AuraToolsUi.MutedText, AuraToolsUi.TextMinHeight, 1f);
-        var syncButton = AuraToolsUi.AddButton(row.transform, SyncSession.IsRunning ? "同步中" : "一键同步", StartSyncFromUi, 128f, AuraToolsUi.ButtonHeight);
+        var syncButton = AuraToolsUi.AddButton(row.transform, SyncSession.IsRunning ? TextCatalog.Text("同步中") : TextCatalog.Text("一键同步"), StartSyncFromUi, 128f, AuraToolsUi.ButtonHeight);
         syncButton.interactable = IsKnownLocalPlayer(state) && !isHost && pending > 0 && !SyncSession.IsRunning && !ManifestRequest.IsPending;
     }
 
@@ -361,12 +362,12 @@ public static class AuraToolsModSyncRuntime
         var label = DisplayPlayer(player);
         if (string.Equals(player.PlayerId, state.HostPlayerId, StringComparison.Ordinal))
         {
-            label += " 房主";
+            label += TextCatalog.Text(" 房主");
         }
 
         if (string.Equals(player.PlayerId, state.LocalPlayerId, StringComparison.Ordinal))
         {
-            label += " 本机";
+            label += TextCatalog.Text(" 本机");
         }
 
         return label;
@@ -381,7 +382,7 @@ public static class AuraToolsModSyncRuntime
     {
         if (mod == null)
         {
-            return "缺失";
+            return TextCatalog.Text("缺失");
         }
 
         if (!mod.Enabled)
@@ -533,10 +534,10 @@ public static class AuraToolsModSyncRuntime
                 : TargetedManifestRequestTimeout;
             ManifestRequest.Begin(requestId, DateTime.UtcNow, timeout, mode);
             SyncSession.SetActionStatus(mode == AuraToolsModSyncRequestMode.LegacyBroadcastFallback
-                ? "正在使用旧版兼容协议请求房主配置..."
+                ? TextCatalog.Text("正在使用旧版兼容协议请求房主配置...")
                 : forceBroadcast
-                    ? "定向响应超时，正在使用兼容传输重试..."
-                    : "正在向房主请求完整MOD配置...");
+                    ? TextCatalog.Text("定向响应超时，正在使用兼容传输重试...")
+                    : TextCatalog.Text("正在向房主请求完整MOD配置..."));
 
             if (TryUseCachedHostManifest(state, requestId))
             {
@@ -559,7 +560,7 @@ public static class AuraToolsModSyncRuntime
                     mode = AuraToolsModSyncRequestMode.BroadcastFallback;
                     timeout = BroadcastManifestRequestTimeout;
                     ManifestRequest.Begin(requestId, DateTime.UtcNow, timeout, mode);
-                    SyncSession.SetActionStatus("定向传输不可用，正在使用兼容传输...");
+                    SyncSession.SetActionStatus(TextCatalog.Text("定向传输不可用，正在使用兼容传输..."));
                 }
             }
 
@@ -581,7 +582,7 @@ public static class AuraToolsModSyncRuntime
             if (!AuraToolsRpcTransport.Send(manager, command, "ModSync.ManifestRequest"))
             {
                 ClearPendingManifestRequest();
-                SyncSession.SetActionStatus("请求房主完整配置失败，改用大厅配置尝试同步。");
+                SyncSession.SetActionStatus(TextCatalog.Text("请求房主完整配置失败，改用大厅配置尝试同步。"));
                 return false;
             }
 
@@ -601,7 +602,7 @@ public static class AuraToolsModSyncRuntime
         {
             ClearPendingManifestRequest();
             AuraToolsLog.Warn("[ModSync] host manifest request failed, fallback to lobby state: " + ex.Message);
-            SyncSession.SetActionStatus("请求房主完整配置失败，改用大厅配置尝试同步。");
+            SyncSession.SetActionStatus(TextCatalog.Text("请求房主完整配置失败，改用大厅配置尝试同步。"));
             return false;
         }
     }
@@ -664,7 +665,7 @@ public static class AuraToolsModSyncRuntime
         }
 
         FallbackToLobbySummary(
-            "房主响应超时，已改用大厅配置尝试同步。",
+            TextCatalog.Text("房主响应超时，已改用大厅配置尝试同步。"),
             "host manifest request timed out; request=" + requestId);
         return AuraSharedFrameStepResult.Complete;
     }
@@ -804,13 +805,13 @@ public static class AuraToolsModSyncRuntime
         var manager = PlayerManager.Instance;
         if (manager == null || !manager.isServer)
         {
-            rejection = "当前玩家不是房主。";
+            rejection = TextCatalog.Text("当前玩家不是房主。");
             return false;
         }
 
         if (!sender.IsAvailable || !sender.IsLobbyMember)
         {
-            rejection = "请求者不在当前大厅。";
+            rejection = TextCatalog.Text("请求者不在当前大厅。");
             return false;
         }
 
@@ -922,7 +923,7 @@ public static class AuraToolsModSyncRuntime
                                   + AuraToolsModSyncManifestCommand.CurrentProtocolVersion
                                   + ".");
                 FallbackToLobbySummary(
-                    "房主与本机的MOD同步协议不兼容，已改用大厅配置。",
+                    TextCatalog.Text("房主与本机的MOD同步协议不兼容，已改用大厅配置。"),
                     "protocol mismatch");
             }
 
@@ -970,14 +971,15 @@ public static class AuraToolsModSyncRuntime
         {
             var reason = string.IsNullOrWhiteSpace(command.RejectionReason) ? "host manifest unavailable" : command.RejectionReason;
             AuraToolsLog.Warn("[ModSync] host manifest unavailable: " + reason);
-            if (reason.IndexOf("协议", StringComparison.OrdinalIgnoreCase) >= 0
+            if ((reason.IndexOf("协议", StringComparison.OrdinalIgnoreCase) >= 0
+                 || reason.IndexOf("protocol", StringComparison.OrdinalIgnoreCase) >= 0)
                 && ManifestRequest.Mode
                 != AuraToolsModSyncRequestMode.LegacyBroadcastFallback
                 && TryRetryLegacyManifestRequest())
             {
                 return;
             }
-            FallbackToLobbySummary("房主完整配置不可用：" + reason, reason);
+            FallbackToLobbySummary(TextCatalog.Text("房主完整配置不可用：{0}", reason), reason);
             return;
         }
 
@@ -986,7 +988,7 @@ public static class AuraToolsModSyncRuntime
         var state = currentState;
         if (state == null || !IsKnownLocalPlayer(state))
         {
-            SyncSession.SetActionStatus("本机玩家信息不可用，无法应用房主配置。");
+            SyncSession.SetActionStatus(TextCatalog.Text("本机玩家信息不可用，无法应用房主配置。"));
             RefreshOverlay();
             return;
         }
@@ -1116,7 +1118,7 @@ public static class AuraToolsModSyncRuntime
             if (isActiveLocalRequester)
             {
                 FallbackToLobbySummary(
-                    "房主配置传输校验失败，已改用大厅配置。",
+                    TextCatalog.Text("房主配置传输校验失败，已改用大厅配置。"),
                     "manifest chunk checksum mismatch");
             }
             AuraToolsLog.Warn("[ModSync] manifest chunk checksum mismatch. transfer=" + command.TransferId);
@@ -1155,7 +1157,7 @@ public static class AuraToolsModSyncRuntime
             if (isActiveLocalRequester)
             {
                 FallbackToLobbySummary(
-                    "房主配置传输失败，已改用大厅配置。",
+                    TextCatalog.Text("房主配置传输失败，已改用大厅配置。"),
                     "manifest chunk transfer failed: " + ex.Message);
             }
             AuraToolsLog.Warn("[ModSync] manifest chunk transfer failed: " + ex.Message);

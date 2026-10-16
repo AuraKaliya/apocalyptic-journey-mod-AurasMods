@@ -40,6 +40,7 @@ internal sealed class ReplayBattleSceneRuntimeV17 : IDisposable
         {
             createdAssets = new ReplayAssetCacheV17(document.Assets);
             assets = createdAssets;
+            ReplayAudioResourcesV17.ValidateResources(document, assets.Bytes);
             createdHost = new ReplayRenderHostV17(root.transform, document.Presentation.Scene);
             renderHost = createdHost;
             createdView = new ReplayVisibleBattleViewV17(

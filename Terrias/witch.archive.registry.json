@@ -29,14 +29,11 @@
         "en": "Witch of the Sun and Ashes.",
         "ja": "太陽と灰燼の魔女。"
       },
-      "background": {
-        "zh-Hans": "她曾是白曜圣庭的圣女。\n特瑞厄斯毁灭之后，她成为残存在灰烬中的火焰，记录战场上的灼烧，并判断那些火焰是否值得继续存在。",
-        "zh-Hant": "她曾是白曜聖庭的聖女。\n特瑞厄斯毀滅之後，她成為殘存在灰燼中的火焰，記錄戰場上的灼燒，並判斷那些火焰是否值得繼續存在。",
-        "en": "She was once a saint of the White Radiance Court.\nAfter Terrias fell, she became a flame left among the ashes, recording every burn on the battlefield and deciding which fires deserve to remain.",
-        "ja": "かつて白曜聖庭の聖女だった。\n特瑞厄斯滅亡後、灰燼に残る炎となり、戦場の火傷を記録し、その炎が残る価値を持つかを見定めている。"
-      },
       "backgroundFiles": {
-        "zh-Hans": "Config/WitchArchive/Text/wuna/background.zh-Hans.txt"
+        "zh-Hans": "Config/WitchArchive/Text/wuna/background.zh-Hans.txt",
+        "zh-Hant": "Config/WitchArchive/Text/wuna/background.zh-Hant.txt",
+        "en": "Config/WitchArchive/Text/wuna/background.en.txt",
+        "ja": "Config/WitchArchive/Text/wuna/background.ja.txt"
       },
       "enabled": true
     },
@@ -67,14 +64,11 @@
         "en": "Witch of the Morning Star and Miracles.",
         "ja": "明けの明星と奇跡の魔女。"
       },
-      "background": {
-        "zh-Hans": "晨星仍在长夜尽头亮着。\n洛奈尔将奇迹封存在星石袋中，以白石指引可能的未来，以黑石偿还向黎明借来的时间。",
-        "zh-Hant": "晨星仍在長夜盡頭亮著。\n洛奈爾將奇蹟封存在星石袋中，以白石指引可能的未來，以黑石償還向黎明借來的時間。",
-        "en": "The morning star still shines at the end of the long night.\nLoneer seals miracles inside her pouch: white stones guide possible futures, while black stones repay the time borrowed from dawn.",
-        "ja": "晨星は長い夜の果てで今も輝いている。\nロネールは奇跡を星石袋に封じ、白石で未来を導き、黒石で夜明けから借りた時間を返していく。"
-      },
       "backgroundFiles": {
-        "zh-Hans": "Config/WitchArchive/Text/loneer/background.zh-Hans.txt"
+        "zh-Hans": "Config/WitchArchive/Text/loneer/background.zh-Hans.txt",
+        "zh-Hant": "Config/WitchArchive/Text/loneer/background.zh-Hant.txt",
+        "en": "Config/WitchArchive/Text/loneer/background.en.txt",
+        "ja": "Config/WitchArchive/Text/loneer/background.ja.txt"
       },
       "enabled": true
     },
@@ -143,14 +137,11 @@
         "en": "Witch of Gold and Dreamweaving.",
         "ja": "黄金と夢織りの魔女。"
       },
-      "background": {
-        "zh-Hans": "以紫晶之心编织黄金梦乡的魔女。黑日之后，她开始学会让梦里的一把椅子空着。",
-        "zh-Hant": "以紫晶之心編織黃金夢鄉的魔女。黑日之後，她開始學會讓夢裡的一把椅子空著。",
-        "en": "A witch who wove the Golden Dream with her amethyst heart. After the Black Sun, she began learning to leave one chair in her dream empty.",
-        "ja": "紫晶の心で黄金の夢郷を織った魔女。黒日の災いの後、夢の中の椅子を一つ空けておくことを学び始めた。"
-      },
       "backgroundFiles": {
-        "zh-Hans": "Config/WitchArchive/Text/olimya/background.zh-Hans.txt"
+        "zh-Hans": "Config/WitchArchive/Text/olimya/background.zh-Hans.txt",
+        "zh-Hant": "Config/WitchArchive/Text/olimya/background.zh-Hant.txt",
+        "en": "Config/WitchArchive/Text/olimya/background.en.txt",
+        "ja": "Config/WitchArchive/Text/olimya/background.ja.txt"
       },
       "enabled": true
     }

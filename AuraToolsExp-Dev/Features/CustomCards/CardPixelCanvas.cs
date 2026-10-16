@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -10,11 +11,12 @@ namespace AuraToolsExp.Dll.Features.CustomCards;
 
 public static class CardPixelCanvas
 {
-    public static readonly int[] Sizes = { 32, 64, 128 };
-    public static readonly string[] Templates = { "空白", "火焰", "冰晶", "叶片", "星光", "盾牌" };
+    public static readonly int[] Sizes = { 64, 128 };
+    public static readonly string[] Templates = { TextCatalog.Text("空白"), TextCatalog.Text("火焰"), TextCatalog.Text("冰晶"), TextCatalog.Text("叶片"), TextCatalog.Text("星光"), TextCatalog.Text("盾牌") };
     public static bool IsValid(int size, string? encoded)
     {
-        if (!Sizes.Contains(size) || encoded==null || encoded.Length!=(size*size+2)/3*4) return false;
+        // Retained reader for independently crafted legacy 32px cards.
+        if ((size!=32&&!Sizes.Contains(size)) || encoded==null || encoded.Length!=(size*size+2)/3*4) return false;
         try { var pixels=Convert.FromBase64String(encoded); return pixels.Length==size*size && pixels.All(x=>x<PixelEmojiCodec.PaletteRgba.Length); }
         catch (FormatException) { return false; }
     }

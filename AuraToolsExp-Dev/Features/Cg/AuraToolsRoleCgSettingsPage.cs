@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -37,25 +38,25 @@ public static class AuraToolsRoleCgSettingsPage
         var window = AuraToolsUi.CreateOverlay(
             "AuraTools.RoleCgSettings",
             parent,
-            "角色 CG 配置",
+            TextCatalog.Text("角色 CG 配置"),
             Cleanup,
             true,
             AuraToolsCgSettingsLayoutPolicy.MaximumRolePageWidth);
         windowRoot = window.transform;
         ToolboxDetailUi.Split(window.transform, "RoleCgWorkspace", out var controls, out var candidates);
-        controls = ToolboxDetailUi.FormGroup(ToolboxDetailUi.FormSheet(controls,"RoleCgControls",360), "角色与触发");
+        controls = ToolboxDetailUi.FormGroup(ToolboxDetailUi.FormSheet(controls,"RoleCgControls",360), TextCatalog.Text("角色与触发"));
 
-        var roleField=ToolboxDetailUi.Field(controls,"角色");
+        var roleField=ToolboxDetailUi.Field(controls,TextCatalog.Text("角色"));
         roleButton=AuraToolsUi.AddButton(roleField,RoleName(),()=>ShowRolePicker(window.transform),280,40);
-        ToolboxDetailUi.ToggleField(controls,"联机同步",AuraToolsConfigService.SkillCg.SyncRemote,enabled=>
+        ToolboxDetailUi.ToggleField(controls,TextCatalog.Text("联机同步"),AuraToolsConfigService.SkillCg.SyncRemote,enabled=>
         {
             AuraToolsConfigService.SkillCg.SyncRemote=enabled;AuraToolsConfigService.SaveSkillCg();
-            SetStatus(enabled?"已开启联机同步。":"已关闭联机同步。",warning:!enabled);
+            SetStatus(enabled?TextCatalog.Text("已开启联机同步。"):TextCatalog.Text("已关闭联机同步。"),warning:!enabled);
         });
         var tabs = Horizontal("Types", controls, 44f, 8f);
-        skillTab = AuraToolsUi.AddButton(tabs.transform, "技能", () => SelectChannel(AuraToolsRoleCgChannels.Skill), 72f, 40f);
-        feastTab = AuraToolsUi.AddButton(tabs.transform, "美餐", () => SelectChannel(AuraToolsRoleCgChannels.Feast), 72f, 40f);
-        lowHealthTab = AuraToolsUi.AddButton(tabs.transform, "低生命", () => SelectChannel(AuraToolsRoleCgChannels.LowHealth), 80f, 40f);
+        skillTab = AuraToolsUi.AddButton(tabs.transform, TextCatalog.Text("技能"), () => SelectChannel(AuraToolsRoleCgChannels.Skill), 72f, 40f);
+        feastTab = AuraToolsUi.AddButton(tabs.transform, TextCatalog.Text("美餐"), () => SelectChannel(AuraToolsRoleCgChannels.Feast), 72f, 40f);
+        lowHealthTab = AuraToolsUi.AddButton(tabs.transform, TextCatalog.Text("低生命"), () => SelectChannel(AuraToolsRoleCgChannels.LowHealth), 80f, 40f);
         AuraToolsUi.AddText(tabs.transform, "", AuraToolsUi.HintFontSize,
             TextAnchor.MiddleLeft, AuraToolsUi.MutedText, AuraToolsUi.TextMinHeight, 1f);
 
@@ -68,8 +69,8 @@ public static class AuraToolsRoleCgSettingsPage
         var footer = Horizontal("Footer", controls, AuraToolsUi.FooterHeight, 8f);
         statusText = AuraToolsUi.AddText(footer.transform, "", AuraToolsUi.HintFontSize,
             TextAnchor.MiddleLeft, AuraToolsUi.MutedText, AuraToolsUi.TextMinHeight, 1f);
-        AuraToolsUi.AddButton(footer.transform, "导入图片", PickImage, 104f, 40f);
-        AuraToolsUi.AddButton(footer.transform, "恢复默认", ResetCurrent, 104f, 40f);
+        AuraToolsUi.AddButton(footer.transform, TextCatalog.Text("导入图片"), PickImage, 104f, 40f);
+        AuraToolsUi.AddButton(footer.transform, TextCatalog.Text("恢复默认"), ResetCurrent, 104f, 40f);
         Refresh();
     }
 
@@ -97,14 +98,14 @@ public static class AuraToolsRoleCgSettingsPage
             var skills = AuraToolsRoleCgCatalog.SkillOptions(selectedRoleId).ToList();
             if (skills.Count == 0)
             {
-                skills.Add(new RoleSkillInfo { Id = "*", DisplayName = "任意技能", Slot = 1 });
+                skills.Add(new RoleSkillInfo { Id = "*", DisplayName = TextCatalog.Text("任意技能"), Slot = 1 });
             }
             if (!skills.Any(skill => string.Equals(skill.Id, selectedSkillId, StringComparison.OrdinalIgnoreCase)))
             {
                 selectedSkillId = skills[0].Id;
             }
 
-            ToolboxDetailUi.SetFieldLabel(row.transform,"触发技能");
+            ToolboxDetailUi.SetFieldLabel(row.transform,TextCatalog.Text("触发技能"));
             var selected = Math.Max(0, skills.FindIndex(skill =>
                 string.Equals(skill.Id, selectedSkillId, StringComparison.OrdinalIgnoreCase)));
             AuraToolsUi.AddSelectButton(
@@ -125,9 +126,9 @@ public static class AuraToolsRoleCgSettingsPage
 
         if (IsChannel(AuraToolsRoleCgChannels.LowHealth))
         {
-            ToolboxDetailUi.SetFieldLabel(row.transform,"低生命触发");
+            ToolboxDetailUi.SetFieldLabel(row.transform,TextCatalog.Text("低生命触发"));
             AuraToolsUi.AddText(row.transform,
-                "沿用游戏主体的“濒危（Dying）”判定；每场战斗首次进入时播放。",
+                TextCatalog.Text("沿用游戏主体的“濒危（Dying）”判定；每场战斗首次进入时播放。"),
                 AuraToolsUi.HintFontSize,
                 TextAnchor.MiddleLeft,
                 AuraToolsUi.Text,
@@ -136,10 +137,10 @@ public static class AuraToolsRoleCgSettingsPage
             return;
         }
 
-        ToolboxDetailUi.SetFieldLabel(row.transform,"美餐触发");
+        ToolboxDetailUi.SetFieldLabel(row.transform,TextCatalog.Text("美餐触发"));
         var feastEnabled = AuraToolsConfigService.MatchExperience.Feast.Enabled;
         AuraToolsUi.AddText(row.transform,
-            feastEnabled ? "一键美餐完成后，按当前角色播放所选资源。" : "一键美餐未开启；资源配置会保留，但不会自动播放。",
+            feastEnabled ? TextCatalog.Text("一键美餐完成后，按当前角色播放所选资源。") : TextCatalog.Text("一键美餐未开启；资源配置会保留，但不会自动播放。"),
             AuraToolsUi.BodyFontSize,
             TextAnchor.MiddleLeft,
             feastEnabled ? AuraToolsUi.Text : AuraToolsUi.WarningText,
@@ -165,7 +166,7 @@ public static class AuraToolsRoleCgSettingsPage
             }
             if (candidates.Count == 0)
             {
-                AddEmptyState("当前角色和类型还没有可用 CG。可使用下方“导入图片”创建玩家资源。");
+                AddEmptyState(TextCatalog.Text("当前角色和类型还没有可用 CG。可使用下方“导入图片”创建玩家资源。"));
             }
         }
         AuraUiViewState.RestoreAfterLayout(resourceContent!, viewState, "AuraTools.RoleCg.Candidates");
@@ -180,7 +181,7 @@ public static class AuraToolsRoleCgSettingsPage
             var enabled = role.IsCandidateEnabled(candidate.QualifiedCgId);
             CreateCandidateRow(
                 candidate.QualifiedCgId,
-                candidate.DisplayName,
+                TextCatalog.Text(candidate.DisplayName),
                 FeastSource(candidate),
                 candidate.OwnerModId,
                 candidate.ImageResource,
@@ -201,7 +202,7 @@ public static class AuraToolsRoleCgSettingsPage
                 () =>
                 {
                     var played = AuraToolsFeastRuntime.PreviewCandidate(selectedRoleId, candidate.QualifiedCgId);
-                    SetStatus(played ? "正在预览“" + candidate.DisplayName + "”。" : "无法预览该资源。", !played);
+                    SetStatus(played ? TextCatalog.Text("正在预览“{0}”。", TextCatalog.Text(candidate.DisplayName)) : TextCatalog.Text("无法预览该资源。"), !played);
                 },
                 () => OpenFeastPresentation(role),
                 candidate.SourceKind == FeastCgSourceKind.Manual
@@ -217,8 +218,8 @@ public static class AuraToolsRoleCgSettingsPage
         if (candidates.Count == 0)
         {
             AddEmptyState(AuraToolsResourceBootstrap.LastResult?.Success == false
-                ? "默认美餐资源加载失败。请在“MOD 健康检查”中查看资源加载问题。"
-                : "当前角色没有可用的美餐 CG。可导入一张图片作为玩家资源。");
+                ? TextCatalog.Text("默认美餐资源加载失败。请在“MOD 健康检查”中查看资源加载问题。")
+                : TextCatalog.Text("当前角色没有可用的美餐 CG。可导入一张图片作为玩家资源。"));
         }
     }
 
@@ -226,8 +227,8 @@ public static class AuraToolsRoleCgSettingsPage
     {
         CreateCandidateRow(
             candidate.QualifiedCgId,
-            candidate.DisplayName,
-            candidate.Manual ? "玩家资源" : AuraToolsPlayerDisplay.OwnerName(candidate.OwnerModId) + " · 默认资源",
+            TextCatalog.Text(candidate.DisplayName),
+            candidate.Manual ? TextCatalog.Text("玩家资源") : TextCatalog.Text("{0} · 默认资源", AuraToolsPlayerDisplay.OwnerName(candidate.OwnerModId)),
             candidate.OwnerModId,
             candidate.Resource,
             candidate.Enabled,
@@ -239,20 +240,20 @@ public static class AuraToolsRoleCgSettingsPage
                     selectedChannel,
                     selectedSkillId,
                     candidate.QualifiedCgId);
-                SetStatus("已选择“" + candidate.DisplayName + "”。");
+                SetStatus(TextCatalog.Text("已选择“{0}”。", TextCatalog.Text(candidate.DisplayName)));
                 Refresh();
             },
             () =>
             {
                 var played = AuraToolsRoleCgCatalog.Preview(candidate);
-                SetStatus(played ? "正在预览“" + candidate.DisplayName + "”。" : "无法预览该资源。", !played);
+                SetStatus(played ? TextCatalog.Text("正在预览“{0}”。", TextCatalog.Text(candidate.DisplayName)) : TextCatalog.Text("无法预览该资源。"), !played);
             },
             () => OpenRolePresentation(candidate),
             candidate.Manual
                 ? () =>
                 {
                     AuraToolsRoleCgCatalog.RemoveManual(candidate.QualifiedCgId);
-                    SetStatus("已移除玩家资源配置。");
+                    SetStatus(TextCatalog.Text("已移除玩家资源配置。"));
                     Refresh();
                 }
                 : null);
@@ -289,13 +290,13 @@ public static class AuraToolsRoleCgSettingsPage
             66f,
             1f);
         var actions=ToolboxDetailUi.Actions(row.transform,"CandidateActions");
-        AuraToolsUi.AddButton(actions,"预览",preview,68,36);
-        var selectButton = AuraToolsUi.AddButton(actions, enabled ? "已选择" : "选择", select, 72f, 36f);
+        AuraToolsUi.AddButton(actions,TextCatalog.Text("预览"),preview,68,36);
+        var selectButton = AuraToolsUi.AddButton(actions, enabled ? TextCatalog.Text("已选择") : TextCatalog.Text("选择"), select, 72f, 36f);
         ToolboxDetailUi.Selected(selectButton, enabled);
-        AuraToolsUi.AddButton(actions, "调整", settings, 68f, 36f);
+        AuraToolsUi.AddButton(actions, TextCatalog.Text("调整"), settings, 68f, 36f);
         if (manual && remove != null)
         {
-            AuraToolsUi.AddDestructiveButton(actions, "移除", remove, 68f, 36f);
+            AuraToolsUi.AddDestructiveButton(actions, TextCatalog.Text("移除"), remove, 68f, 36f);
         }
     }
 
@@ -309,7 +310,7 @@ public static class AuraToolsRoleCgSettingsPage
         root.AddComponent<RectMask2D>();
         AuraToolsUi.AddFillText(
             root.transform,
-            "无图",
+            TextCatalog.Text("无图"),
             AuraToolsUi.HintFontSize,
             TextAnchor.MiddleCenter,
             AuraToolsUi.MutedText);
@@ -359,12 +360,12 @@ public static class AuraToolsRoleCgSettingsPage
         var window = AuraToolsUi.CreateOverlay(
             "AuraTools.RoleCg.RolePicker",
             parent,
-            "选择角色",
+            TextCatalog.Text("选择角色"),
             null,
             true,
             720f);
         var filterRow = Horizontal("Filter", window.transform, AuraToolsUi.ToolbarHeight, 8f);
-        AuraToolsUi.AddText(filterRow.transform, "搜索", AuraToolsUi.BodyFontSize,
+        AuraToolsUi.AddText(filterRow.transform, TextCatalog.Text("搜索"), AuraToolsUi.BodyFontSize,
             TextAnchor.MiddleLeft, AuraToolsUi.MutedText, AuraToolsUi.TextMinHeight, 0f, 52f);
         var list = AuraToolsUi.CreateScroll(window.transform, "RoleCgRolePicker");
         void Rebuild(string filter)
@@ -383,7 +384,7 @@ public static class AuraToolsRoleCgSettingsPage
                 AuraToolsUi.AddText(row.transform, role.DisplayName, AuraToolsUi.BodyFontSize,
                     TextAnchor.MiddleLeft, AuraToolsUi.Text, AuraToolsUi.TextMinHeight, 1f);
                 AuraToolsUi.AddButton(row.transform,
-                    string.Equals(role.Id, selectedRoleId, StringComparison.OrdinalIgnoreCase) ? "当前" : "选择",
+                    string.Equals(role.Id, selectedRoleId, StringComparison.OrdinalIgnoreCase) ? TextCatalog.Text("当前") : TextCatalog.Text("选择"),
                     () =>
                     {
                         selectedRoleId = captured.Id;
@@ -395,7 +396,7 @@ public static class AuraToolsRoleCgSettingsPage
                     36f);
             }
         }
-        AuraToolsUi.AddTmpInput(filterRow.transform, "", "输入角色名称", Rebuild, 420f, 40f);
+        AuraToolsUi.AddTmpInput(filterRow.transform, "", TextCatalog.Text("输入角色名称"), Rebuild, 420f, 40f);
         Rebuild("");
     }
 
@@ -404,14 +405,14 @@ public static class AuraToolsRoleCgSettingsPage
         var directory = IsChannel(AuraToolsRoleCgChannels.Feast)
             ? AuraToolsFeastManualResourceStore.RoleDirectory(selectedRoleId)
             : FileResourceUtil.RoleSkillCgDirectory(selectedRoleId);
-        SetStatus("正在打开图片选择器……");
+        SetStatus(TextCatalog.Text("正在打开图片选择器……"));
         OptionalFileDialog.PickImageFileAsync(directory, result =>
         {
             if (!result.Selected)
             {
                 SetStatus(result.Status == OptionalFileDialogStatus.Cancelled
-                    ? "已取消选择。"
-                    : "无法打开图片选择器：" + result.Message, result.Status != OptionalFileDialogStatus.Cancelled);
+                    ? TextCatalog.Text("已取消选择。")
+                    : TextCatalog.Text("无法打开图片选择器：{0}", result.Message), result.Status != OptionalFileDialogStatus.Cancelled);
                 return;
             }
 
@@ -467,7 +468,7 @@ public static class AuraToolsRoleCgSettingsPage
         {
             AuraToolsRoleCgCatalog.ResetContext(selectedRoleId, selectedChannel, selectedSkillId);
         }
-        SetStatus("已恢复当前角色与类型的默认方案。");
+        SetStatus(TextCatalog.Text("已恢复当前角色与类型的默认方案。"));
         Refresh();
     }
 
@@ -475,7 +476,7 @@ public static class AuraToolsRoleCgSettingsPage
     {
         var local = AuraToolsRoleCgCatalog.GetOrCreateOverride(candidate.QualifiedCgId);
         OpenPresentationEditor(
-            candidate.DisplayName,
+            TextCatalog.Text(candidate.DisplayName),
             local.Presentation,
             () =>
             {
@@ -500,7 +501,7 @@ public static class AuraToolsRoleCgSettingsPage
             SafeScale = role.EffectivePresentation.SafeScale
         };
         OpenPresentationEditor(
-            "美餐 CG 表现",
+            TextCatalog.Text("美餐 CG 表现"),
             bridge,
             () =>
             {
@@ -541,29 +542,29 @@ public static class AuraToolsRoleCgSettingsPage
         var scrollContent = AuraToolsUi.CreateScroll(window.transform, "RoleCgPresentation");
         var content=ToolboxDetailUi.FormSheet(scrollContent,"RoleCgPresentation");
         AddChoiceRow(content, presentation, save);
-        AddNumberRow(content, "时长", new[]
+        AddNumberRow(content, TextCatalog.Text("时长"), new[]
         {
-            Field("淡入", presentation.FadeIn, value => presentation.FadeIn = value),
-            Field("停留", presentation.Hold, value => presentation.Hold = value),
-            Field("淡出", presentation.FadeOut, value => presentation.FadeOut = value)
+            Field(TextCatalog.Text("淡入"), presentation.FadeIn, value => presentation.FadeIn = value),
+            Field(TextCatalog.Text("停留"), presentation.Hold, value => presentation.Hold = value),
+            Field(TextCatalog.Text("淡出"), presentation.FadeOut, value => presentation.FadeOut = value)
         }, save);
-        AddNumberRow(content, "画面", new[]
+        AddNumberRow(content, TextCatalog.Text("画面"), new[]
         {
-            Field("横向焦点", presentation.FocusX, value => presentation.FocusX = value),
-            Field("纵向焦点", presentation.FocusY, value => presentation.FocusY = value),
-            Field("缩放", presentation.SafeScale, value => presentation.SafeScale = value)
+            Field(TextCatalog.Text("横向焦点"), presentation.FocusX, value => presentation.FocusX = value),
+            Field(TextCatalog.Text("纵向焦点"), presentation.FocusY, value => presentation.FocusY = value),
+            Field(TextCatalog.Text("缩放"), presentation.SafeScale, value => presentation.SafeScale = value)
         }, save);
         var resetRow = Horizontal("Reset", content, 48f, 8f);
-        AuraToolsUi.AddText(resetRow.transform, "清空表现覆盖后，将重新使用资源提供方的默认参数。",
+        AuraToolsUi.AddText(resetRow.transform, TextCatalog.Text("清空表现覆盖后，将重新使用资源提供方的默认参数。"),
             AuraToolsUi.HintFontSize, TextAnchor.MiddleLeft, AuraToolsUi.MutedText,
             AuraToolsUi.TextMinHeight, 1f);
-        AuraToolsUi.AddButton(resetRow.transform, "沿用默认", () =>
+        AuraToolsUi.AddButton(resetRow.transform, TextCatalog.Text("沿用默认"), () =>
         {
             if (reset != null)
             {
                 reset();
                 AuraToolsUi.CloseOverlay(windowRoot!, "AuraTools.RoleCg.Presentation");
-                SetStatus("已恢复资源默认表现。");
+                SetStatus(TextCatalog.Text("已恢复资源默认表现。"));
                 return;
             }
             presentation.PresentationMode = "";
@@ -576,7 +577,7 @@ public static class AuraToolsRoleCgSettingsPage
             presentation.SafeScale = null;
             save();
             AuraToolsUi.CloseOverlay(windowRoot!, "AuraTools.RoleCg.Presentation");
-            SetStatus("已恢复资源默认表现。");
+            SetStatus(TextCatalog.Text("已恢复资源默认表现。"));
         }, 104f, 40f);
     }
 
@@ -585,15 +586,15 @@ public static class AuraToolsRoleCgSettingsPage
         CardUseCgPresentationOverrideSettings presentation,
         Action save)
     {
-        var group=ToolboxDetailUi.FormGroup(parent,"演出方式");
+        var group=ToolboxDetailUi.FormGroup(parent,TextCatalog.Text("演出方式"));
         var modes=new[]{"",SkillCgPresentationModes.Slide,SkillCgPresentationModes.FullscreenFade,SkillCgPresentationModes.CenterFade};
-        var labels=new[]{"沿用默认","从右到左","全屏淡入淡出","居中淡入淡出"};
-        AuraToolsUi.AddSelectButton(ToolboxDetailUi.Field(group,"演出"),labels,
+        var labels=new[]{TextCatalog.Text("沿用默认"),TextCatalog.Text("从右到左"),TextCatalog.Text("全屏淡入淡出"),TextCatalog.Text("居中淡入淡出")};
+        AuraToolsUi.AddSelectButton(ToolboxDetailUi.Field(group,TextCatalog.Text("演出")),labels,
             Math.Max(0,Array.FindIndex(modes,value=>string.Equals(value,presentation.PresentationMode,StringComparison.OrdinalIgnoreCase))),
             index=>{presentation.PresentationMode=modes[Mathf.Clamp(index,0,modes.Length-1)];save();},240,40);
         var fits=new[]{"",SkillCgFitModes.Contain,SkillCgFitModes.Cover,SkillCgFitModes.Stretch};
-        var fitLabels=new[]{"沿用默认","完整显示","裁切填满","拉伸填充"};
-        AuraToolsUi.AddSelectButton(ToolboxDetailUi.Field(group,"适配"),fitLabels,
+        var fitLabels=new[]{TextCatalog.Text("沿用默认"),TextCatalog.Text("完整显示"),TextCatalog.Text("裁切填满"),TextCatalog.Text("拉伸填充")};
+        AuraToolsUi.AddSelectButton(ToolboxDetailUi.Field(group,TextCatalog.Text("适配")),fitLabels,
             Math.Max(0,Array.FindIndex(fits,value=>string.Equals(value,presentation.FitMode,StringComparison.OrdinalIgnoreCase))),
             index=>{presentation.FitMode=fits[Mathf.Clamp(index,0,fits.Length-1)];save();},240,40);
     }
@@ -662,9 +663,9 @@ public static class AuraToolsRoleCgSettingsPage
 
     private static string FeastSource(FeastCgCandidate candidate)
     {
-        if (candidate.SourceKind == FeastCgSourceKind.Manual) return "玩家资源";
-        if (candidate.SourceKind == FeastCgSourceKind.Default) return "AuraToolsExp 默认资源";
-        return AuraToolsPlayerDisplay.OwnerName(candidate.OwnerModId) + " · 注册资源";
+        if (candidate.SourceKind == FeastCgSourceKind.Manual) return TextCatalog.Text("玩家资源");
+        if (candidate.SourceKind == FeastCgSourceKind.Default) return TextCatalog.Text("AuraToolsExp 默认资源");
+        return TextCatalog.Text("{0} · 注册资源", AuraToolsPlayerDisplay.OwnerName(candidate.OwnerModId));
     }
 
     private static string Format(float? value)

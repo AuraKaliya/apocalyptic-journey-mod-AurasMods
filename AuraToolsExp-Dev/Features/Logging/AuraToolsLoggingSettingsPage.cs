@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -17,11 +18,11 @@ public static class AuraToolsLoggingSettingsPage
         var window = AuraToolsUi.CreateOverlay(
             "AuraTools.LoggingSettings",
             parent,
-            "文件日志设置");
+            TextCatalog.Text("文件日志设置"));
         var content = AuraToolsUi.CreateScroll(
             window.transform,
             "LoggingSettings");
-        var status = "更改选项后会立即保存";
+        var status = TextCatalog.Text("更改选项后会立即保存");
 
         void Rebuild()
         {
@@ -40,8 +41,8 @@ public static class AuraToolsLoggingSettingsPage
                 update,
                 out var message);
             status = success
-                ? "已保存，重新打开页面或重启游戏后仍会保留"
-                : "保存失败：" + message;
+                ? TextCatalog.Text("已保存，重新打开页面或重启游戏后仍会保留")
+                : TextCatalog.Text("保存失败：{0}", message);
             if (!success)
             {
                 AuraToolsLog.Warn("[LoggingSettings] " + message);
@@ -59,17 +60,17 @@ public static class AuraToolsLoggingSettingsPage
     {
         var settings = AuraToolsConfigService.Logging;
         var columns = ToolboxDetailUi.FormSheet(content, "Logging");
-        var general = ToolboxDetailUi.FormGroup(columns, "记录内容", "决定要保存哪些日志。");
-        var engine = ToolboxDetailUi.FormGroup(columns, "游戏引擎", "按日志类型筛选引擎输出。");
-        var storage = ToolboxDetailUi.FormGroup(columns, "写入与存储", "控制缓存和写入频率，或打开日志目录。");
+        var general = ToolboxDetailUi.FormGroup(columns, TextCatalog.Text("记录内容"), TextCatalog.Text("决定要保存哪些日志。"));
+        var engine = ToolboxDetailUi.FormGroup(columns, TextCatalog.Text("游戏引擎"), TextCatalog.Text("按日志类型筛选引擎输出。"));
+        var storage = ToolboxDetailUi.FormGroup(columns, TextCatalog.Text("写入与存储"), TextCatalog.Text("控制缓存和写入频率，或打开日志目录。"));
         AuraToolsUi.AddText(
             general,
             status,
             AuraToolsUi.HintFontSize,
             TextAnchor.MiddleLeft,
-            status.StartsWith("保存失败", StringComparison.Ordinal)
+            status.StartsWith(TextCatalog.Text("保存失败"), StringComparison.Ordinal)
                 ? AuraToolsUi.ErrorText
-                : status.StartsWith("已保存", StringComparison.Ordinal)
+                : status.StartsWith(TextCatalog.Text("已保存"), StringComparison.Ordinal)
                     ? AuraToolsUi.SuccessText
                     : AuraToolsUi.MutedText,
             AuraToolsUi.TextMinHeight,
@@ -78,18 +79,18 @@ public static class AuraToolsLoggingSettingsPage
         CreateToggleRow(
             general,
             "Enabled",
-            "写入妙妙工具文件日志",
+            TextCatalog.Text("写入妙妙工具文件日志"),
             settings.Enabled,
             value => commit(candidate => candidate.Enabled = value));
         CreateToggleRow(
             general,
             "PerformanceDiagnostics",
-            "性能诊断（重启后完整生效）",
+            TextCatalog.Text("性能诊断（重启后完整生效）"),
             settings.PerformanceDiagnostics,
             value => commit(candidate => candidate.PerformanceDiagnostics = value));
 
         var levelRow = CreateRow(general, "Level");
-        var levelLabels = new[] { "调试", "一般", "警告", "错误" };
+        var levelLabels = new[] { TextCatalog.Text("调试"), TextCatalog.Text("一般"), TextCatalog.Text("警告"), TextCatalog.Text("错误") };
         var levelValues = new[]
         {
             LoggingLevelNames.Debug,
@@ -97,7 +98,7 @@ public static class AuraToolsLoggingSettingsPage
             LoggingLevelNames.Warning,
             LoggingLevelNames.Error
         };
-        AddFieldLabel(levelRow.transform, "最低记录等级");
+        AddFieldLabel(levelRow.transform, TextCatalog.Text("最低记录等级"));
         AuraToolsUi.AddSelectButton(
             levelRow.transform,
             levelLabels,
@@ -115,19 +116,19 @@ public static class AuraToolsLoggingSettingsPage
         CreateToggleRow(
             engine,
             "MirrorUnity",
-            "同时记录游戏引擎日志",
+            TextCatalog.Text("同时记录游戏引擎日志"),
             settings.MirrorUnityLog,
             value => commit(candidate => candidate.MirrorUnityLog = value));
 
         var unityRow = CreateRow(engine, "UnityTypes");
-        AddFieldLabel(unityRow.transform, "游戏引擎日志类型", 132f);
+        AddFieldLabel(unityRow.transform, TextCatalog.Text("游戏引擎日志类型"), 132f);
         foreach (var type in new[]
                  {
-                     (Value: "Log", Label: "一般"),
-                     (Value: "Warning", Label: "警告"),
-                     (Value: "Error", Label: "错误"),
-                     (Value: "Exception", Label: "异常"),
-                     (Value: "Assert", Label: "断言")
+                     (Value: "Log", Label: TextCatalog.Text("一般")),
+                     (Value: "Warning", Label: TextCatalog.Text("警告")),
+                     (Value: "Error", Label: TextCatalog.Text("错误")),
+                     (Value: "Exception", Label: TextCatalog.Text("异常")),
+                     (Value: "Assert", Label: TextCatalog.Text("断言"))
                  })
         {
             CreateMembershipToggle(
@@ -142,7 +143,7 @@ public static class AuraToolsLoggingSettingsPage
         {
             AuraToolsUi.AddText(
                 engine,
-                "尚未选择游戏引擎日志类型，因此当前不会写入引擎日志。",
+                TextCatalog.Text("尚未选择游戏引擎日志类型，因此当前不会写入引擎日志。"),
                 AuraToolsUi.HintFontSize,
                 TextAnchor.MiddleLeft,
                 AuraToolsUi.WarningText,
@@ -153,19 +154,19 @@ public static class AuraToolsLoggingSettingsPage
         CreateToggleRow(
             general,
             "MirrorCommands",
-            "同时记录控制台命令",
+            TextCatalog.Text("同时记录控制台命令"),
             settings.MirrorCommandsLog,
             value => commit(candidate => candidate.MirrorCommandsLog = value));
 
         var stackRow = CreateRow(engine, "Stack");
-        var stackLabels = new[] { "不记录", "仅错误", "全部" };
+        var stackLabels = new[] { TextCatalog.Text("不记录"), TextCatalog.Text("仅错误"), TextCatalog.Text("全部") };
         var stackValues = new[]
         {
             LoggingStackTraceModes.Off,
             LoggingStackTraceModes.ErrorsOnly,
             LoggingStackTraceModes.All
         };
-        AddFieldLabel(stackRow.transform, "堆栈信息");
+        AddFieldLabel(stackRow.transform, TextCatalog.Text("堆栈信息"));
         AuraToolsUi.AddSelectButton(
             stackRow.transform,
             stackLabels,
@@ -181,7 +182,7 @@ public static class AuraToolsLoggingSettingsPage
             AuraToolsUi.StandardButtonHeight);
 
         var queueRow = CreateRow(storage, "Writer");
-        AddFieldLabel(queueRow.transform, "缓存记录数");
+        AddFieldLabel(queueRow.transform, TextCatalog.Text("缓存记录数"));
         AuraToolsUi.AddInput(
             queueRow.transform,
             settings.MaxQueueLength.ToString(CultureInfo.InvariantCulture),
@@ -198,7 +199,7 @@ public static class AuraToolsLoggingSettingsPage
             },
             110f,
             AuraToolsUi.StandardButtonHeight);
-        AddFieldLabel(queueRow.transform, "写入间隔（毫秒）", 136f);
+        AddFieldLabel(queueRow.transform, TextCatalog.Text("写入间隔（毫秒）"), 136f);
         AuraToolsUi.AddInput(
             queueRow.transform,
             settings.FlushIntervalMs.ToString(CultureInfo.InvariantCulture),
@@ -219,7 +220,7 @@ public static class AuraToolsLoggingSettingsPage
         var directoryRow = CreateRow(storage, "Directory");
         AuraToolsUi.AddText(
             directoryRow.transform,
-            "日志保存在妙妙工具的数据目录中",
+            TextCatalog.Text("日志保存在妙妙工具的数据目录中"),
             AuraToolsUi.HintFontSize,
             TextAnchor.MiddleLeft,
             AuraToolsUi.MutedText,
@@ -227,7 +228,7 @@ public static class AuraToolsLoggingSettingsPage
             1f);
         AuraToolsUi.AddButton(
             directoryRow.transform,
-            "打开日志目录",
+            TextCatalog.Text("打开日志目录"),
             () => FileResourceUtil.OpenDirectory(
                 AuraToolsConfigService.LogsDirectory),
             116f,

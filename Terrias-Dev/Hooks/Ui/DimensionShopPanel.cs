@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using Terrias.Dll.GameApi;
 using Terrias.Dll.Infrastructure;
@@ -125,7 +126,7 @@ public static class DimensionShopPanel
             childForceExpandHeight: true);
         TerriasUiComponents.AddTextBlock(
             header.transform,
-            "\u6b21\u5143\u5546\u5e97",
+            TextCatalog.Text("次元商店"),
             30,
             TextAnchor.MiddleLeft,
             Accent,
@@ -177,7 +178,7 @@ public static class DimensionShopPanel
             1f);
         refreshButton = TerriasUiComponents.CreateTextButton(
             footer.transform,
-            "\u5237\u65b0",
+            TextCatalog.Text("刷新"),
             new Vector2(128f, 48f),
             TerriasUiSprites.Button("[DimensionShop]"),
             new Color(0.055f, 0.09f, 0.1f, 1f),
@@ -186,7 +187,7 @@ public static class DimensionShopPanel
             Refresh);
         TerriasUiComponents.CreateTextButton(
             footer.transform,
-            "\u79bb\u5f00",
+            TextCatalog.Text("离开"),
             new Vector2(112f, 48f),
             TerriasUiSprites.Button("[DimensionShop]"),
             new Color(0.1f, 0.06f, 0.075f, 1f),
@@ -221,13 +222,13 @@ public static class DimensionShopPanel
         }
 
         TerriasUiPool.ReleaseOrDestroyChildren(productRoot, "DimensionShop.Render", "[DimensionShop]");
-        balanceText!.text = "\u771f\u7406\u4e4b\u6676  " + view.Truth;
+        balanceText!.text = TextCatalog.Text("真理之晶  {0}", view.Truth);
         for (var slot = 0; slot < view.Cards.Count; slot++)
         {
             var capturedSlot = slot;
             CreateProductCard(
                 productRoot,
-                "\u5361\u724c",
+                TextCatalog.Text("卡牌"),
                 view.Cards[slot],
                 () => Purchase(capturedSlot, DimensionShopService.BuyCard));
         }
@@ -237,15 +238,11 @@ public static class DimensionShopPanel
             var capturedSlot = slot;
             CreateProductCard(
                 productRoot,
-                "\u9057\u7269",
+                TextCatalog.Text("遗物"),
                 view.Relics[slot],
                 () => Purchase(capturedSlot, DimensionShopService.BuyRelic));
         }
-        SetHint("\u5237\u65b0\u6d88\u8017 "
-                + view.RefreshPrice
-                + " \u679a\u771f\u7406\u4e4b\u6676\uff0c\u5df2\u5237\u65b0 "
-                + view.RefreshCount
-                + " \u6b21\u3002");
+        SetHint(TextCatalog.Text("刷新消耗 {0} 枚真理之晶，已刷新 {1} 次。", view.RefreshPrice, view.RefreshCount));
 
         if (refreshButton != null)
         {
@@ -299,7 +296,7 @@ public static class DimensionShopPanel
         CreateIcon(card.transform, item.IconPath);
         TerriasUiComponents.AddTextBlock(
             card.transform,
-            string.IsNullOrWhiteSpace(item.Name) ? "\u6682\u65e0\u5546\u54c1" : item.Name,
+            string.IsNullOrWhiteSpace(item.Name) ? TextCatalog.Text("暂无商品") : item.Name,
             15,
             TextAnchor.MiddleCenter,
             SoftText,
@@ -314,7 +311,7 @@ public static class DimensionShopPanel
             1f);
         TerriasUiComponents.AddTextBlock(
             card.transform,
-            string.IsNullOrWhiteSpace(item.Status) ? "\u53ef\u8d2d\u4e70" : item.Status,
+            string.IsNullOrWhiteSpace(item.Status) ? TextCatalog.Text("可购买") : item.Status,
             11,
             TextAnchor.MiddleCenter,
             item.CanBuy ? Accent : MutedText,
@@ -322,7 +319,7 @@ public static class DimensionShopPanel
 
         var button = TerriasUiComponents.CreateTextButton(
             card.transform,
-            "\u8d2d\u4e70  " + item.Price,
+            TextCatalog.Text("购买  {0}", item.Price),
             new Vector2(124f, 30f),
             TerriasUiSprites.Button("[DimensionShop]"),
             new Color(0.055f, 0.09f, 0.1f, 1f),
@@ -367,7 +364,7 @@ public static class DimensionShopPanel
         catch (Exception ex)
         {
             TerriasLog.Error("[DimensionShop] purchase action failed", ex);
-            SetHint("\u7ed3\u7b97\u5931\u8d25\uff0c\u8bf7\u7a0d\u540e\u91cd\u8bd5\u3002");
+            SetHint(TextCatalog.Text("结算失败，请稍后重试。"));
         }
         finally
         {
@@ -393,7 +390,7 @@ public static class DimensionShopPanel
         catch (Exception ex)
         {
             TerriasLog.Error("[DimensionShop] refresh failed", ex);
-            SetHint("\u5237\u65b0\u5931\u8d25\uff0c\u8bf7\u7a0d\u540e\u91cd\u8bd5\u3002");
+            SetHint(TextCatalog.Text("刷新失败，请稍后重试。"));
         }
         finally
         {
@@ -420,7 +417,7 @@ public static class DimensionShopPanel
         catch (Exception ex)
         {
             TerriasLog.Error("[DimensionShop] card sale failed", ex);
-            SetHint("\u5361\u724c\u51fa\u552e\u5931\u8d25\uff0c\u8bf7\u7a0d\u540e\u91cd\u8bd5\u3002");
+            SetHint(TextCatalog.Text("卡牌出售失败，请稍后重试。"));
         }
         finally
         {
@@ -447,7 +444,7 @@ public static class DimensionShopPanel
         catch (Exception ex)
         {
             TerriasLog.Error("[DimensionShop] relic sale failed", ex);
-            SetHint("\u9057\u7269\u51fa\u552e\u5931\u8d25\uff0c\u8bf7\u7a0d\u540e\u91cd\u8bd5\u3002");
+            SetHint(TextCatalog.Text("遗物出售失败，请稍后重试。"));
         }
         finally
         {
@@ -474,7 +471,7 @@ public static class DimensionShopPanel
         catch (Exception ex)
         {
             TerriasLog.Error("[DimensionShop] relic unequip failed", ex);
-            SetHint("\u9057\u7269\u8131\u4e0b\u5931\u8d25\uff0c\u8bf7\u7a0d\u540e\u91cd\u8bd5\u3002");
+            SetHint(TextCatalog.Text("遗物脱下失败，请稍后重试。"));
         }
         finally
         {

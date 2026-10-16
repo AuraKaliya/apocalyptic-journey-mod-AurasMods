@@ -107,6 +107,7 @@ public static class SpiritWithdrawService
             Deployment = state.Snapshot.Clone(),
             OwnerStatusId = state.OwnerStatusId,
             OwnerPlayerId = state.OwnerPlayerId,
+            ExecutionRoutePlayerId = spirit.ExecutionRoutePlayerId,
             StatusId = state.StatusId,
             Generation = state.Generation,
             Accepted = true,
@@ -116,7 +117,10 @@ public static class SpiritWithdrawService
             CardGrantEventId = token + ":withdraw",
             ReturnedCardOnly = true
         };
-        SpiritStateStore.Withdraw(state.StatusId, "SpiritWithdrawService.Withdraw");
+        if (!SpiritStateStore.Withdraw(state.StatusId, "SpiritWithdrawService.Withdraw"))
+        {
+            return;
+        }
         SpiritSummonService.ApplyNetworkState(snapshot, "SpiritWithdrawService.LocalReturnedCard");
         if (TerriasNetworkQueries.NetworkActive())
         {

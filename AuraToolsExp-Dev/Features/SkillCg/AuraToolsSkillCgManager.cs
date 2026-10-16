@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Globalization;
 using System.IO;
@@ -22,7 +23,7 @@ public static class AuraToolsSkillCgManager
         var window = AuraToolsUi.CreateOverlay(
             "AuraTools.SkillCgManager",
             parent,
-            "\u5361\u724c\u4f7f\u7528CG",
+            TextCatalog.Text("卡牌使用CG"),
             RefreshRows);
         var toolbar = AuraToolsUi.CreateLayout("Toolbar", window.transform);
         AuraToolsUi.SetFixedHeight(toolbar, AuraToolsUi.ToolbarHeight);
@@ -34,13 +35,13 @@ public static class AuraToolsSkillCgManager
         toolbarLayout.childForceExpandHeight = false;
         hintText = AuraToolsUi.AddText(
             toolbar.transform,
-            "\u5df2\u6ce8\u518c\u7684\u5361\u724c\u4f7f\u7528CG\uff1a\u53ef\u9884\u89c8\u3001\u542f\u7528\u6216\u5173\u95ed\uff0c\u4e0d\u4fee\u6539\u5185\u5bb9 Mod \u914d\u7f6e\u3002",
+            TextCatalog.Text("已注册的卡牌使用CG：可预览、启用或关闭，不修改内容 Mod 配置。"),
             14,
             TextAnchor.MiddleLeft,
             AuraToolsUi.MutedText,
             34f,
             1f);
-        AuraToolsUi.AddButton(toolbar.transform, "\u5237\u65b0", RefreshRows, 82f);
+        AuraToolsUi.AddButton(toolbar.transform, TextCatalog.Text("刷新"), RefreshRows, 82f);
 
         content = AuraToolsUi.CreateScroll(window.transform, "SkillCgRegisteredEntries");
         RefreshRows();
@@ -56,12 +57,12 @@ public static class AuraToolsSkillCgManager
         var viewState = AuraUiViewState.CaptureForContent(content);
         AuraToolsUi.ClearChildren(content);
         var entries = SkillCgArbiterRuntime.GetRegisteredCardUseCgEntries().ToList();
-        SetHint("\u5171 " + entries.Count + " \u4e2a\u5df2\u6ce8\u518c\u5361\u724c\u4f7f\u7528CG\u3002");
+        SetHint(TextCatalog.Text("共 {0} 个已注册卡牌使用CG。", entries.Count));
         if (entries.Count == 0)
         {
             AuraToolsUi.AddText(
                 content,
-                "\u5c1a\u672a\u68c0\u6d4b\u5230\u5df2\u6ce8\u518c\u7684\u5361\u724c\u4f7f\u7528CG\u3002",
+                TextCatalog.Text("尚未检测到已注册的卡牌使用CG。"),
                 AuraToolsUi.BodyFontSize,
                 TextAnchor.MiddleLeft,
                 AuraToolsUi.MutedText,
@@ -124,7 +125,7 @@ public static class AuraToolsSkillCgManager
                 entry.CgId,
                 enabled);
             AuraToolsConfigService.SaveCardUseCg();
-            SetHint((enabled ? "\u5df2\u542f\u7528\uff1a" : "\u5df2\u5173\u95ed\uff1a") + DisplayName(entry));
+            SetHint((enabled ? TextCatalog.Text("已启用：") : TextCatalog.Text("已关闭：")) + DisplayName(entry));
             RefreshRows();
         });
         AuraUiStableId.Assign(
@@ -140,15 +141,15 @@ public static class AuraToolsSkillCgManager
             AuraToolsUi.TextMinHeight,
             1f);
 
-        AuraToolsUi.AddButton(row.transform, "\u9884\u89c8", () => PreviewEntry(entry), 68f, 34f);
-        AuraToolsUi.AddButton(row.transform, "\u914d\u7f6e", () => OpenEntrySettings(entry), 68f, 34f);
-        AuraToolsUi.AddButton(row.transform, "\u76ee\u5f55", () => OpenEntryDirectory(entry), 68f, 34f);
+        AuraToolsUi.AddButton(row.transform, TextCatalog.Text("预览"), () => PreviewEntry(entry), 68f, 34f);
+        AuraToolsUi.AddButton(row.transform, TextCatalog.Text("配置"), () => OpenEntrySettings(entry), 68f, 34f);
+        AuraToolsUi.AddButton(row.transform, TextCatalog.Text("目录"), () => OpenEntryDirectory(entry), 68f, 34f);
     }
 
     private static void PreviewEntry(SkillCgRegisteredEntryView entry)
     {
         var played = AuraToolsSkillCgRuntime.PreviewRegisteredCardUseCg(entry.OwnerModId, entry.CgId);
-        SetHint((played ? "\u5df2\u9884\u89c8\uff1a" : "\u9884\u89c8\u5931\u8d25\uff1a") + DisplayName(entry));
+        SetHint((played ? TextCatalog.Text("已预览：") : TextCatalog.Text("预览失败：")) + DisplayName(entry));
     }
 
     private static void OpenEntrySettings(SkillCgRegisteredEntryView entry)
@@ -172,45 +173,45 @@ public static class AuraToolsSkillCgManager
         var settingsContent = AuraToolsUi.CreateScroll(window.transform, "CardUseCgPresentation");
         var editor=ToolboxDetailUi.FormSheet(settingsContent,"CardCgPresentation");
         AddChoiceSettingRow(editor, settings);
-        AddSettingRow(editor, "\u65f6\u957f", new[]
+        AddSettingRow(editor, TextCatalog.Text("时长"), new[]
         {
-            Field("\u6de1\u5165", Format(settings.FadeIn), value => settings.FadeIn = ParseFloat(value)),
-            Field("\u505c\u7559", Format(settings.Hold), value => settings.Hold = ParseFloat(value)),
-            Field("\u6de1\u51fa", Format(settings.FadeOut), value => settings.FadeOut = ParseFloat(value))
+            Field(TextCatalog.Text("淡入"), Format(settings.FadeIn), value => settings.FadeIn = ParseFloat(value)),
+            Field(TextCatalog.Text("停留"), Format(settings.Hold), value => settings.Hold = ParseFloat(value)),
+            Field(TextCatalog.Text("淡出"), Format(settings.FadeOut), value => settings.FadeOut = ParseFloat(value))
         });
-        AddSettingRow(editor, "\u5e8f\u5217", new[]
+        AddSettingRow(editor, TextCatalog.Text("序列"), new[]
         {
-            Field("\u5e27\u95f4\u9694", Format(settings.FrameSeconds), value => settings.FrameSeconds = ParseFloat(value)),
-            Field("\u9ed1\u952e", Format(settings.KeyThreshold), value => settings.KeyThreshold = ParseFloat(value)),
-            Field("\u8fb9\u7f18", Format(settings.KeySoftness), value => settings.KeySoftness = ParseFloat(value))
+            Field(TextCatalog.Text("帧间隔"), Format(settings.FrameSeconds), value => settings.FrameSeconds = ParseFloat(value)),
+            Field(TextCatalog.Text("黑键"), Format(settings.KeyThreshold), value => settings.KeyThreshold = ParseFloat(value)),
+            Field(TextCatalog.Text("边缘"), Format(settings.KeySoftness), value => settings.KeySoftness = ParseFloat(value))
         });
-        AddSettingRow(editor, "\u95ea\u5c4f", new[]
+        AddSettingRow(editor, TextCatalog.Text("闪屏"), new[]
         {
-            Field("\u65f6\u523b", Format(settings.FlashAtSeconds), value => settings.FlashAtSeconds = ParseFloat(value)),
-            Field("\u65f6\u957f", Format(settings.FlashDuration), value => settings.FlashDuration = ParseFloat(value)),
-            Field("\u5f3a\u5ea6", Format(settings.FlashStrength), value => settings.FlashStrength = ParseFloat(value))
+            Field(TextCatalog.Text("时刻"), Format(settings.FlashAtSeconds), value => settings.FlashAtSeconds = ParseFloat(value)),
+            Field(TextCatalog.Text("时长"), Format(settings.FlashDuration), value => settings.FlashDuration = ParseFloat(value)),
+            Field(TextCatalog.Text("强度"), Format(settings.FlashStrength), value => settings.FlashStrength = ParseFloat(value))
         });
-        AddSettingRow(editor, "\u5e27\u95ea\u5c4f", new[]
+        AddSettingRow(editor, TextCatalog.Text("帧闪屏"), new[]
         {
-            Field("\u8d77\u59cb\u5e27", Format(settings.FlashStartFrame), value => settings.FlashStartFrame = ParseInt(value)),
-            Field("\u7ed3\u675f\u5e27", Format(settings.FlashEndFrame), value => settings.FlashEndFrame = ParseInt(value)),
-            Field("\u8109\u51b2\u95f4\u9694", Format(settings.FlashPulseEveryFrames), value => settings.FlashPulseEveryFrames = ParseInt(value))
+            Field(TextCatalog.Text("起始帧"), Format(settings.FlashStartFrame), value => settings.FlashStartFrame = ParseInt(value)),
+            Field(TextCatalog.Text("结束帧"), Format(settings.FlashEndFrame), value => settings.FlashEndFrame = ParseInt(value)),
+            Field(TextCatalog.Text("脉冲间隔"), Format(settings.FlashPulseEveryFrames), value => settings.FlashPulseEveryFrames = ParseInt(value))
         });
     }
 
     private static void AddChoiceSettingRow(Transform parent, CardUseCgPresentationOverrideSettings settings)
     {
-        var row=ToolboxDetailUi.FormGroup(parent,"显示方式").gameObject;
-        AddChoice(row.transform, "\u8868\u73b0", settings.PresentationMode,
+        var row=ToolboxDetailUi.FormGroup(parent,TextCatalog.Text("显示方式")).gameObject;
+        AddChoice(row.transform, TextCatalog.Text("表现"), settings.PresentationMode,
             new[] { "", SkillCgPresentationModes.Slide, SkillCgPresentationModes.FullscreenFade, SkillCgPresentationModes.CenterFade },
             value => settings.PresentationMode = value);
-        AddChoice(row.transform, "\u9002\u914d", settings.FitMode,
+        AddChoice(row.transform, TextCatalog.Text("适配"), settings.FitMode,
             new[] { "", SkillCgFitModes.Contain, SkillCgFitModes.Cover, SkillCgFitModes.Stretch },
             value => settings.FitMode = value);
-        AddChoice(row.transform, "背景", settings.AlphaMode,
+        AddChoice(row.transform, TextCatalog.Text("背景"), settings.AlphaMode,
             new[] { "", SkillCgAlphaModes.None, SkillCgAlphaModes.BlackKey },
             value => settings.AlphaMode = value);
-        AddChoice(row.transform, "\u95ea\u5c4f", settings.FlashMode,
+        AddChoice(row.transform, TextCatalog.Text("闪屏"), settings.FlashMode,
             new[] { "", SkillCgFlashModes.Screen, SkillCgFlashModes.MaskedInvert, SkillCgFlashModes.ScreenBwPulse, SkillCgFlashModes.HybridBwPulse },
             value => settings.FlashMode = value);
     }
@@ -224,11 +225,11 @@ public static class AuraToolsSkillCgManager
 
     private static string ChoiceLabel(string field, string value)
     {
-        if (field == "\u8868\u73b0") return AuraToolsPlayerDisplay.PresentationMode(value);
-        if (field == "\u9002\u914d") return AuraToolsPlayerDisplay.FitMode(value);
-        if (field == "背景") return AuraToolsPlayerDisplay.AlphaMode(value);
-        if (field == "\u95ea\u5c4f") return AuraToolsPlayerDisplay.FlashMode(value);
-        return string.IsNullOrWhiteSpace(value) ? "\u6cbf\u7528\u8d44\u6e90\u8bbe\u7f6e" : value;
+        if (field == TextCatalog.Text("表现")) return AuraToolsPlayerDisplay.PresentationMode(value);
+        if (field == TextCatalog.Text("适配")) return AuraToolsPlayerDisplay.FitMode(value);
+        if (field == TextCatalog.Text("背景")) return AuraToolsPlayerDisplay.AlphaMode(value);
+        if (field == TextCatalog.Text("闪屏")) return AuraToolsPlayerDisplay.FlashMode(value);
+        return string.IsNullOrWhiteSpace(value) ? TextCatalog.Text("沿用资源设置") : value;
     }
 
     private static void AddSettingRow(Transform parent, string title, System.Collections.Generic.IEnumerable<SettingField> fields)
@@ -291,7 +292,7 @@ public static class AuraToolsSkillCgManager
 
     private static string DisplayName(SkillCgRegisteredEntryView entry)
     {
-        return string.IsNullOrWhiteSpace(entry.DisplayName) ? entry.CgId : entry.DisplayName;
+        return string.IsNullOrWhiteSpace(entry.DisplayName) ? entry.CgId : TextCatalog.Text(entry.DisplayName);
     }
 
     private static string JoinOrAny(System.Collections.Generic.IEnumerable<string> values)

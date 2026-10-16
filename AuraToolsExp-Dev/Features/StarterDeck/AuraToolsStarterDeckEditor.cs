@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -18,8 +19,8 @@ public static class AuraToolsStarterDeckEditor
     public static void ShowGlobal(Transform parent)
     {
         var profile = AuraToolsConfigService.MatchExperience.StarterDeck.GlobalProfile;
-        profile.Normalize("", "全局自定义开局");
-        Show(parent, profile, "", "【世界推演】全局自定义开局", global: true);
+        profile.Normalize("", TextCatalog.Text("全局自定义开局"));
+        Show(parent, profile, "", TextCatalog.Text("【世界推演】全局自定义开局"), global: true);
     }
 
     public static void ShowRole(Transform parent, string roleId, string displayName = "")
@@ -30,7 +31,7 @@ public static class AuraToolsStarterDeckEditor
             parent,
             profile,
             normalizedRole,
-            "【世界推演】角色自定义开局 - " + (string.IsNullOrWhiteSpace(displayName) ? normalizedRole : displayName),
+            TextCatalog.Text("【世界推演】角色自定义开局 - {0}", (string.IsNullOrWhiteSpace(displayName) ? normalizedRole : displayName)),
             global: false);
     }
 
@@ -89,12 +90,12 @@ public static class AuraToolsStarterDeckEditor
             toolbarLayout.childForceExpandWidth = false;
             toolbarLayout.childForceExpandHeight = false;
 
-            cardTabButton = Settings.AuraToolsUi.AddButton(toolbar.transform, "卡牌 " + cards.Count + "/15", () => SwitchTab(true), 128f);
-            relicTabButton = Settings.AuraToolsUi.AddButton(toolbar.transform, "遗物 " + relics.Count + "/6", () => SwitchTab(false), 128f);
+            cardTabButton = Settings.AuraToolsUi.AddButton(toolbar.transform, TextCatalog.Text("卡牌 {0}/15", cards.Count), () => SwitchTab(true), 128f);
+            relicTabButton = Settings.AuraToolsUi.AddButton(toolbar.transform, TextCatalog.Text("遗物 {0}/6", relics.Count), () => SwitchTab(false), 128f);
             searchInput = Settings.AuraToolsUi.AddTmpInput(
                 toolbar.transform,
                 "",
-                "搜索名称",
+                TextCatalog.Text("搜索名称"),
                 value =>
                 {
                     search = (value ?? "").Trim();
@@ -110,8 +111,8 @@ public static class AuraToolsStarterDeckEditor
                 Settings.AuraToolsUi.MutedText,
                 Settings.AuraToolsUi.TextMinHeight,
                 1f);
-            Settings.AuraToolsUi.AddButton(toolbar.transform, "导入", PickImport, 78f);
-            Settings.AuraToolsUi.AddButton(toolbar.transform, "导出", Export, 78f);
+            Settings.AuraToolsUi.AddButton(toolbar.transform, TextCatalog.Text("导入"), PickImport, 78f);
+            Settings.AuraToolsUi.AddButton(toolbar.transform, TextCatalog.Text("导出"), Export, 78f);
 
             body = Settings.AuraToolsUi.CreateLayout("CustomStartBody", window).transform;
             var bodyElement = body.gameObject.AddComponent<LayoutElement>();
@@ -136,10 +137,10 @@ public static class AuraToolsStarterDeckEditor
                 1f);
             if (!global)
             {
-                Settings.AuraToolsUi.AddButton(footer.transform, "恢复全局", RestoreCurrentTab, 96f);
+                Settings.AuraToolsUi.AddButton(footer.transform, TextCatalog.Text("恢复全局"), RestoreCurrentTab, 96f);
             }
-            Settings.AuraToolsUi.AddDestructiveButton(footer.transform, "清空当前", ClearCurrentTab, 96f);
-            ToolboxDetailUi.Primary(Settings.AuraToolsUi.AddButton(footer.transform, "保存", Save, 88f));
+            Settings.AuraToolsUi.AddDestructiveButton(footer.transform, TextCatalog.Text("清空当前"), ClearCurrentTab, 96f);
+            ToolboxDetailUi.Primary(Settings.AuraToolsUi.AddButton(footer.transform, TextCatalog.Text("保存"), Save, 88f));
             RefreshTabButtons();
             RebuildBody();
         }
@@ -171,8 +172,8 @@ public static class AuraToolsStarterDeckEditor
             layout.childForceExpandWidth = true;
             layout.childForceExpandHeight = true;
 
-            candidateContent = CreateColumn(body, cardTab ? "可选卡牌" : "可选遗物", out _);
-            selectedContent = CreateColumn(body, cardTab ? "当前卡牌" : "当前遗物", out countText);
+            candidateContent = CreateColumn(body, cardTab ? TextCatalog.Text("可选卡牌") : TextCatalog.Text("可选遗物"), out _);
+            selectedContent = CreateColumn(body, cardTab ? TextCatalog.Text("当前卡牌") : TextCatalog.Text("当前遗物"), out countText);
             if (cardTab)
             {
                 BuildCardCandidates();
@@ -364,11 +365,11 @@ public static class AuraToolsStarterDeckEditor
                 Settings.AuraToolsUi.TextMinHeight,
                 0f,
                 94f);
-            Settings.AuraToolsUi.AddButton(row.transform, "添加", () =>
+            Settings.AuraToolsUi.AddButton(row.transform, TextCatalog.Text("添加"), () =>
             {
                 if (cards.Count >= StarterDeckSettings.MaximumCardCount)
                 {
-                    SetHint("卡牌已达到 15 张上限。");
+                    SetHint(TextCatalog.Text("卡牌已达到 15 张上限。"));
                     return;
                 }
                 inheritCards = false;
@@ -398,7 +399,7 @@ public static class AuraToolsStarterDeckEditor
                 Settings.AuraToolsUi.TextMinHeight,
                 0f,
                 64f);
-            var add = Settings.AuraToolsUi.AddButton(row.transform, relics.Contains(relicId, StringComparer.OrdinalIgnoreCase) ? "已选择" : "添加", () =>
+            var add = Settings.AuraToolsUi.AddButton(row.transform, relics.Contains(relicId, StringComparer.OrdinalIgnoreCase) ? TextCatalog.Text("已选择") : TextCatalog.Text("添加"), () =>
             {
                 if (relics.Contains(relicId, StringComparer.OrdinalIgnoreCase))
                 {
@@ -406,7 +407,7 @@ public static class AuraToolsStarterDeckEditor
                 }
                 if (relics.Count >= StarterDeckSettings.MaximumRelicCount)
                 {
-                    SetHint("遗物已达到 6 个上限。");
+                    SetHint(TextCatalog.Text("遗物已达到 6 个上限。"));
                     return;
                 }
                 inheritRelics = false;
@@ -446,7 +447,7 @@ public static class AuraToolsStarterDeckEditor
                     1f);
                 Settings.AuraToolsUi.AddButton(row.transform, "↑", () => Move(ids, captured, -1), 42f, 30f).interactable = index > 0;
                 Settings.AuraToolsUi.AddButton(row.transform, "↓", () => Move(ids, captured, 1), 42f, 30f).interactable = index + 1 < ids.Count;
-                Settings.AuraToolsUi.AddDestructiveButton(row.transform, "移除", () =>
+                Settings.AuraToolsUi.AddDestructiveButton(row.transform, TextCatalog.Text("移除"), () =>
                 {
                     if (captured >= 0 && captured < ids.Count)
                     {
@@ -516,7 +517,7 @@ public static class AuraToolsStarterDeckEditor
         {
             if (AuraToolsConfigService.IsModuleConfigReadOnly(AuraToolModuleIds.StarterDeck))
             {
-                SetHint("当前配置由更新版本创建，处于只读状态。");
+                SetHint(TextCatalog.Text("当前配置由更新版本创建，处于只读状态。"));
                 return false;
             }
 
@@ -525,7 +526,7 @@ public static class AuraToolsStarterDeckEditor
             profile.InheritRelics = !global && inheritRelics;
             profile.CardIds = profile.InheritCards ? new List<string>() : cards.ToList();
             profile.RelicIds = profile.InheritRelics ? new List<string>() : relics.ToList();
-            profile.Normalize(roleId, global ? "全局自定义开局" : RoleCatalog.GetDisplayName(roleId) + " 自定义开局");
+            profile.Normalize(roleId, global ? TextCatalog.Text("全局自定义开局") : TextCatalog.Text("{0} 自定义开局", RoleCatalog.GetDisplayName(roleId)));
             bool saved;
             try
             {
@@ -534,17 +535,16 @@ public static class AuraToolsStarterDeckEditor
             catch (Exception ex)
             {
                 RestorePrevious();
-                SetHint("保存失败：" + ex.Message);
+                SetHint(TextCatalog.Text("保存失败：{0}", ex.Message));
                 return false;
             }
             if (!saved)
             {
                 RestorePrevious();
-                SetHint("保存失败，已恢复保存前配置。");
+                SetHint(TextCatalog.Text("保存失败，已恢复保存前配置。"));
                 return false;
             }
-            SetHint("已保存：卡牌 " + (profile.InheritCards ? "继承全局" : profile.CardIds.Count + "/15")
-                    + "；遗物 " + (profile.InheritRelics ? "继承全局" : profile.RelicIds.Count + "/6") + "。");
+            SetHint(TextCatalog.Text("已保存：卡牌 {0}；遗物 {1}。", (profile.InheritCards ? TextCatalog.Text("继承全局") : profile.CardIds.Count + "/15"), (profile.InheritRelics ? TextCatalog.Text("继承全局") : profile.RelicIds.Count + "/6")));
             return true;
 
             void RestorePrevious()
@@ -567,22 +567,22 @@ public static class AuraToolsStarterDeckEditor
                     return;
                 }
                 var path = CustomStartTransferService.Export(roleId, global);
-                SetHint("已导出到 " + path);
+                SetHint(TextCatalog.Text("已导出到 {0}", path));
             }
             catch (Exception ex)
             {
-                SetHint("导出失败：" + ex.Message);
+                SetHint(TextCatalog.Text("导出失败：{0}", ex.Message));
             }
         }
 
         private void PickImport()
         {
             OptionalFileDialog.PickFileAsync(
-                "导入自定义开局",
+                TextCatalog.Text("导入自定义开局"),
                 new[]
                 {
-                    new OptionalFileDialogFilter("自定义开局", "*.aurastart.json;*.json"),
-                    new OptionalFileDialogFilter("JSON 文件", "*.json")
+                    new OptionalFileDialogFilter(TextCatalog.Text("自定义开局"), "*.aurastart.json;*.json"),
+                    new OptionalFileDialogFilter(TextCatalog.Text("JSON 文件"), "*.json")
                 },
                 "json",
                 PathForImports(),
@@ -592,7 +592,7 @@ public static class AuraToolsStarterDeckEditor
                     {
                         if (result.Status == OptionalFileDialogStatus.Error)
                         {
-                            SetHint("文件选择失败：" + result.Message);
+                            SetHint(TextCatalog.Text("文件选择失败：{0}", result.Message));
                         }
                         return;
                     }
@@ -617,7 +617,7 @@ public static class AuraToolsStarterDeckEditor
             var window = Settings.AuraToolsUi.CreateOverlay(
                 "AuraTools.CustomStartImportCandidates",
                 body,
-                "选择要导入的旧版 Profile");
+                TextCatalog.Text("选择要导入的旧版 Profile"));
             var content = Settings.AuraToolsUi.CreateScroll(window.transform, "CustomStartImportCandidates");
             foreach (var plan in plans)
             {
@@ -640,7 +640,7 @@ public static class AuraToolsStarterDeckEditor
                     Settings.AuraToolsUi.TextMinHeight,
                     0f,
                     180f);
-                Settings.AuraToolsUi.AddButton(row.transform, "预览", () =>
+                Settings.AuraToolsUi.AddButton(row.transform, TextCatalog.Text("预览"), () =>
                 {
                     UnityEngine.Object.Destroy(window);
                     ShowImportPreview(captured);
@@ -657,7 +657,7 @@ public static class AuraToolsStarterDeckEditor
             var window = Settings.AuraToolsUi.CreateOverlay(
                 "AuraTools.CustomStartImportPreview",
                 body,
-                "导入预览 - " + (string.IsNullOrWhiteSpace(plan.DisplayName) ? "自定义开局" : plan.DisplayName));
+                TextCatalog.Text("导入预览 - {0}", (string.IsNullOrWhiteSpace(plan.DisplayName) ? TextCatalog.Text("自定义开局") : plan.DisplayName)));
             var content = Settings.AuraToolsUi.CreateScroll(window.transform, "CustomStartImportPreview");
             Settings.AuraToolsUi.AddText(
                 content,
@@ -688,13 +688,13 @@ public static class AuraToolsStarterDeckEditor
             layout.childForceExpandHeight = false;
             Settings.AuraToolsUi.AddText(
                 footer.transform,
-                "确认后将覆盖当前配置",
+                TextCatalog.Text("确认后将覆盖当前配置"),
                 Settings.AuraToolsUi.HintFontSize,
                 TextAnchor.MiddleLeft,
                 Settings.AuraToolsUi.MutedText,
                 Settings.AuraToolsUi.TextMinHeight,
                 1f);
-            var replace = Settings.AuraToolsUi.AddButton(footer.transform, "替换当前配置", () =>
+            var replace = Settings.AuraToolsUi.AddButton(footer.transform, TextCatalog.Text("替换当前配置"), () =>
             {
                 try
                 {
@@ -711,11 +711,11 @@ public static class AuraToolsStarterDeckEditor
                     profile.RelicIds = relics.ToList();
                     UnityEngine.Object.Destroy(window);
                     RebuildBody();
-                    SetHint("导入完成：" + plan.Summary + "。");
+                    SetHint(TextCatalog.Text("导入完成：{0}。", plan.Summary));
                 }
                 catch (Exception ex)
                 {
-                    SetHint("导入失败：" + ex.Message);
+                    SetHint(TextCatalog.Text("导入失败：{0}", ex.Message));
                 }
             }, 128f);
             replace.interactable = plan.Compatible;
@@ -744,14 +744,14 @@ public static class AuraToolsStarterDeckEditor
             if (cardTab)
             {
                 SetHint(inherited
-                    ? "卡牌继承全局配置。"
-                    : cards.Count == 0 ? "卡牌为空：开局保留游戏默认卡组。" : "开局精确替换为 " + cards.Count + " 张卡牌。");
+                    ? TextCatalog.Text("卡牌继承全局配置。")
+                    : cards.Count == 0 ? TextCatalog.Text("卡牌为空：开局保留游戏默认卡组。") : TextCatalog.Text("开局精确替换为 {0} 张卡牌。", cards.Count));
             }
             else
             {
                 SetHint(inherited
-                    ? "遗物继承全局配置。"
-                    : relics.Count == 0 ? "遗物为空：开局精确清空装备遗物。" : "开局精确替换为 " + relics.Count + " 个遗物。");
+                    ? TextCatalog.Text("遗物继承全局配置。")
+                    : relics.Count == 0 ? TextCatalog.Text("遗物为空：开局精确清空装备遗物。") : TextCatalog.Text("开局精确替换为 {0} 个遗物。", relics.Count));
             }
         }
 
@@ -759,12 +759,12 @@ public static class AuraToolsStarterDeckEditor
         {
             if (cardTabButton != null)
             {
-                Settings.AuraToolsUi.SetButtonLabel(cardTabButton, "卡牌 " + cards.Count + "/15");
+                Settings.AuraToolsUi.SetButtonLabel(cardTabButton, TextCatalog.Text("卡牌 {0}/15", cards.Count));
                 ToolboxDetailUi.Selected(cardTabButton, cardTab);
             }
             if (relicTabButton != null)
             {
-                Settings.AuraToolsUi.SetButtonLabel(relicTabButton, "遗物 " + relics.Count + "/6");
+                Settings.AuraToolsUi.SetButtonLabel(relicTabButton, TextCatalog.Text("遗物 {0}/6", relics.Count));
                 ToolboxDetailUi.Selected(relicTabButton, !cardTab);
             }
         }

@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -238,7 +239,7 @@ internal static class StarterDeckCardCatalog
             var sortedOtherCards = SortedDistinctCards(otherCards);
             if (sortedOtherCards.Count > 0)
             {
-                groups.Add(new StarterDeckCardPackGroup(StarterDeckCardPackGroup.OtherGroupId, "\u5176\u5b83", sortedOtherCards));
+                groups.Add(new StarterDeckCardPackGroup(StarterDeckCardPackGroup.OtherGroupId, TextCatalog.Text("其它"), sortedOtherCards));
             }
 
             var selectableCards = groups

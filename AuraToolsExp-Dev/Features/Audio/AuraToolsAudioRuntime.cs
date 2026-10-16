@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -66,14 +67,14 @@ public static class AuraToolsAudioRuntime
 
     public static string DescribeBattleBgmMode()
     {
-        var mode = AuraToolsConfigService.Audio.BattleBgm.Mode == AudioModes.Advanced ? "高级" : "通用";
-        return AuraToolsConfigService.Audio.BattleBgm.Enabled ? mode : "关闭";
+        var mode = AuraToolsConfigService.Audio.BattleBgm.Mode == AudioModes.Advanced ? TextCatalog.Text("高级") : TextCatalog.Text("通用");
+        return AuraToolsConfigService.Audio.BattleBgm.Enabled ? mode : TextCatalog.Text("关闭");
     }
 
     public static string DescribeCardUseMode()
     {
-        var mode = AuraToolsConfigService.Audio.CardUse.Mode == AudioModes.Advanced ? "高级" : "通用";
-        return AuraToolsConfigService.Audio.CardUse.Enabled ? mode : "关闭";
+        var mode = AuraToolsConfigService.Audio.CardUse.Mode == AudioModes.Advanced ? TextCatalog.Text("高级") : TextCatalog.Text("通用");
+        return AuraToolsConfigService.Audio.CardUse.Enabled ? mode : TextCatalog.Text("关闭");
     }
 
     private static void RegisterBattleBgmProviders(ModConfig config)

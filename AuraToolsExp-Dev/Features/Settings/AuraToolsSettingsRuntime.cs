@@ -36,6 +36,7 @@ public static class AuraToolsSettingsRuntime
     private static bool loggedNoTabParent;
     private static bool loggedNativeTabCloneFallback;
     private static bool loggedPanelHostProbe;
+    private static readonly object LanguageOwner = new();
 
     public static void Initialize(ModConfig modConfig)
     {
@@ -45,11 +46,21 @@ public static class AuraToolsSettingsRuntime
         RegisterAfter(modConfig, "SettingUI.Close", ClosePanel);
         RegisterAfter(modConfig, "SettingUI.Hide", ClosePanel);
         RegisterAfter(modConfig, "SettingUI.OnDestroy", ClearPanel);
+        var languageEvent = LanguageEvent.LanguageChange.ToString();
+        Singleton<EventCenter>.Instance.RemoveEventListener(languageEvent, LanguageOwner);
+        Singleton<EventCenter>.Instance.AddEventListener(languageEvent, RefreshLanguage, LanguageOwner);
         if (!loggedHookRegistration)
         {
             loggedHookRegistration = true;
             AuraToolsLog.Info("[Settings] hooks registered.");
         }
+    }
+
+    private static void RefreshLanguage()
+    {
+        if (activeSetting == null) return;
+        if (activeTabParent != null) EnsureTabButton(activeSetting, activeTabParent);
+        activePanel?.GetComponent<ToolboxSettingsShell>()?.RefreshLanguage();
     }
 
     internal static void HideActivePanel()
@@ -212,7 +223,7 @@ public static class AuraToolsSettingsRuntime
             var configured = AuraUiNativeButtonCloneAdapter.TryConfigureClone(
                 template,
                 existing.gameObject,
-                AuraToolsIds.SettingsTabName,
+                AuraToolsText.Text(AuraToolsIds.SettingsTabName),
                 ShowAuraPanel,
                 AuraTabTextSize,
                 AuraTabMinimumTextSize);
@@ -250,7 +261,7 @@ public static class AuraToolsSettingsRuntime
                     Template = template,
                     Parent = tabParent,
                     CloneName = AuraTabButtonName,
-                    Label = AuraToolsIds.SettingsTabName,
+                    Label = AuraToolsText.Text(AuraToolsIds.SettingsTabName),
                     OnClick = ShowAuraPanel,
                     TextSizeOverride = AuraTabTextSize,
                     MinimumTextSizeOverride = AuraTabMinimumTextSize
@@ -296,7 +307,7 @@ public static class AuraToolsSettingsRuntime
         }
 
         RemoveTextChildren(buttonObject.transform);
-        AuraToolsUi.AddFillText(buttonObject.transform, AuraToolsIds.SettingsTabName, AuraToolsUi.TabFontSize, TextAnchor.MiddleCenter, AuraToolsUi.Accent);
+        AuraToolsUi.AddFillText(buttonObject.transform, AuraToolsText.Text(AuraToolsIds.SettingsTabName), AuraToolsUi.TabFontSize, TextAnchor.MiddleCenter, AuraToolsUi.Accent);
     }
 
     private static void RejectUnsafeTabClone(GameObject buttonObject, string reason)
@@ -372,7 +383,7 @@ public static class AuraToolsSettingsRuntime
             new Vector2(124f, AuraTabHeight));
         AuraToolsUi.AddButtonImage(go, new Color(0.08f, 0.07f, 0.16f, 0.98f));
         go.AddComponent<Button>();
-        AuraToolsUi.AddFillText(go.transform, AuraToolsIds.SettingsTabName, AuraToolsUi.TabFontSize, TextAnchor.MiddleCenter, AuraToolsUi.Accent);
+        AuraToolsUi.AddFillText(go.transform, AuraToolsText.Text(AuraToolsIds.SettingsTabName), AuraToolsUi.TabFontSize, TextAnchor.MiddleCenter, AuraToolsUi.Accent);
         return go;
     }
 

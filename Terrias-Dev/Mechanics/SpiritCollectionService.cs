@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -105,14 +106,12 @@ public static class SpiritCollectionService
             if (store is ISpiritInitialRosterGrantGuard guard && !guard.CanGrantInitialRoster)
             {
                 return InitialRosterFailure(string.IsNullOrWhiteSpace(guard.InitialRosterGrantBlockReason)
-                    ? "精灵档案当前禁止自动初始发放。"
+                    ? TextCatalog.Text("精灵档案当前禁止自动初始发放。")
                     : guard.InitialRosterGrantBlockReason);
             }
             if (seeds == null || seeds.Count != SpiritSystemContract.InitialRosterProfileCount)
             {
-                return InitialRosterFailure("初始精灵清单必须恰好包含 "
-                                            + SpiritSystemContract.InitialRosterProfileCount
-                                            + " 个 Profile。");
+                return InitialRosterFailure(TextCatalog.Text("初始精灵清单必须恰好包含 {0} 个 Profile。", SpiritSystemContract.InitialRosterProfileCount));
             }
 
             var expectedProfileIds = new HashSet<string>(StringComparer.Ordinal);
@@ -121,11 +120,11 @@ public static class SpiritCollectionService
                 var profileId = (seed?.ProfileId ?? "").Trim();
                 if (profileId.Length == 0 || !expectedProfileIds.Add(profileId))
                 {
-                    return InitialRosterFailure("初始精灵清单包含空白或重复的 ProfileId。");
+                    return InitialRosterFailure(TextCatalog.Text("初始精灵清单包含空白或重复的 ProfileId。"));
                 }
                 if (seed?.Snapshot == null || string.IsNullOrWhiteSpace(seed.Snapshot.EnemyId))
                 {
-                    return InitialRosterFailure("初始精灵 Profile " + profileId + " 缺少有效捕获快照。");
+                    return InitialRosterFailure(TextCatalog.Text("初始精灵 Profile {0} 缺少有效捕获快照。", profileId));
                 }
             }
 
@@ -145,11 +144,7 @@ public static class SpiritCollectionService
                 if (identity.UsedFallback
                     || !Same(instance.ProfileId, seed.ProfileId.Trim()))
                 {
-                    return InitialRosterFailure("初始精灵 Profile 解析漂移：expected="
-                                                + seed.ProfileId.Trim()
-                                                + ", actual="
-                                                + instance.ProfileId
-                                                + ".");
+                    return InitialRosterFailure(TextCatalog.Text("初始精灵 Profile 解析漂移：expected={0}, actual={1}.", seed.ProfileId.Trim(), instance.ProfileId));
                 }
                 if (instance.ResolvedInherentIntentIds.Count == 0
                     || instance.ResolvedInherentIntentIds.Any(id => SpiritIntentRegistry.Find(id) == null)
@@ -159,9 +154,7 @@ public static class SpiritCollectionService
                     || SpiritTrainingRegistry.FindPassive(instance.EquippedPassiveId) == null
                     || !SpiritElementService.TryParse(instance.ElementId, out _))
                 {
-                    return InitialRosterFailure("初始精灵 Profile 依赖的意图、被动或元素注册表尚未就绪："
-                                                + seed.ProfileId.Trim()
-                                                + ".");
+                    return InitialRosterFailure(TextCatalog.Text("初始精灵 Profile 依赖的意图、被动或元素注册表尚未就绪：{0}.", seed.ProfileId.Trim()));
                 }
 
                 candidate.Instances.Add(instance);
@@ -200,7 +193,7 @@ public static class SpiritCollectionService
 
             if (snapshot == null || string.IsNullOrWhiteSpace(snapshot.EnemyId))
             {
-                return new SpiritCaptureRecordResult { Reason = "捕获快照无效。" };
+                return new SpiritCaptureRecordResult { Reason = TextCatalog.Text("捕获快照无效。") };
             }
 
             var candidate = CloneDocument(document);
@@ -338,10 +331,10 @@ public static class SpiritCollectionService
         {
             var candidate = CloneDocument(document);
             var target = candidate.Instances.FirstOrDefault(item => Same(item.SpiritUid, targetUid));
-            if (target == null) return GuiyuanFailure("目标精灵不存在。");
+            if (target == null) return GuiyuanFailure(TextCatalog.Text("目标精灵不存在。"));
             if (target.GuiyuanValue >= SpiritAscensionService.MaximumGuiyuanValue)
             {
-                return GuiyuanFailure("该精灵已经达到五星。");
+                return GuiyuanFailure(TextCatalog.Text("该精灵已经达到五星。"));
             }
 
             var forbidden = new HashSet<string>(forbiddenPartyUids ?? Array.Empty<string>(), StringComparer.Ordinal);
@@ -349,22 +342,22 @@ public static class SpiritCollectionService
                 .Where(uid => !string.IsNullOrWhiteSpace(uid))
                 .Distinct(StringComparer.Ordinal)
                 .ToArray();
-            if (distinctUids.Length == 0) return GuiyuanFailure("尚未选择归元材料。");
-            if (distinctUids.Any(uid => Same(uid, target.SpiritUid))) return GuiyuanFailure("目标精灵不能作为归元材料。");
+            if (distinctUids.Length == 0) return GuiyuanFailure(TextCatalog.Text("尚未选择归元材料。"));
+            if (distinctUids.Any(uid => Same(uid, target.SpiritUid))) return GuiyuanFailure(TextCatalog.Text("目标精灵不能作为归元材料。"));
 
             var byUid = candidate.Instances.ToDictionary(item => item.SpiritUid, StringComparer.Ordinal);
             var donors = new List<SpiritInstance>();
             foreach (var uid in distinctUids)
             {
-                if (!byUid.TryGetValue(uid, out var donor)) return GuiyuanFailure("所选材料已经不存在，请重新选择。");
-                if (!Same(donor.SpeciesId, target.SpeciesId)) return GuiyuanFailure("只能选择 SpeciesId 相同的精灵作为材料。");
-                if (donor.Locked) return GuiyuanFailure("已锁定的精灵不能作为归元材料。");
-                if (forbidden.Contains(uid)) return GuiyuanFailure("编队中的精灵不能作为归元材料，请先放回仓库。");
+                if (!byUid.TryGetValue(uid, out var donor)) return GuiyuanFailure(TextCatalog.Text("所选材料已经不存在，请重新选择。"));
+                if (!Same(donor.SpeciesId, target.SpeciesId)) return GuiyuanFailure(TextCatalog.Text("只能选择 SpeciesId 相同的精灵作为材料。"));
+                if (donor.Locked) return GuiyuanFailure(TextCatalog.Text("已锁定的精灵不能作为归元材料。"));
+                if (forbidden.Contains(uid)) return GuiyuanFailure(TextCatalog.Text("编队中的精灵不能作为归元材料，请先放回仓库。"));
                 donors.Add(donor);
             }
 
             var preview = SpiritAscensionService.Preview(target, donors);
-            if (preview.AppliedValue <= 0) return GuiyuanFailure("此次归元不会增加有效归元值。");
+            if (preview.AppliedValue <= 0) return GuiyuanFailure(TextCatalog.Text("此次归元不会增加有效归元值。"));
             target.GuiyuanValue = preview.ResultValue;
             target.GuiyuanAllocations = SpiritAscensionService.NormalizeAllocations(
                 target.GuiyuanAllocations,
@@ -721,12 +714,12 @@ public static class SpiritCollectionService
 
     private static SpiritGuiyuanResult GuiyuanFailure(string reason)
     {
-        return new SpiritGuiyuanResult { Reason = reason ?? "归元失败。" };
+        return new SpiritGuiyuanResult { Reason = reason ?? TextCatalog.Text("归元失败。") };
     }
 
     private static SpiritInitialRosterGrantResult InitialRosterFailure(string reason)
     {
-        return new SpiritInitialRosterGrantResult { Reason = reason ?? "初始精灵发放失败。" };
+        return new SpiritInitialRosterGrantResult { Reason = reason ?? TextCatalog.Text("初始精灵发放失败。") };
     }
 
     private static bool HasPresentation(SpiritLocalizedPresentation presentation)

@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
@@ -775,7 +776,7 @@ internal sealed class BuffAttributionEngine
                 owner = new OwnerSlot
                 {
                     SourceId = string.IsNullOrWhiteSpace(sourceId) ? "unknown" : sourceId.Trim(),
-                    SourceName = string.IsNullOrWhiteSpace(sourceName) ? "未知来源" : sourceName.Trim(),
+                    SourceName = string.IsNullOrWhiteSpace(sourceName) ? TextCatalog.Text("未知来源") : sourceName.Trim(),
                     SourceTeam = sourceTeam,
                     Confidence = confidence
                 };
@@ -799,7 +800,7 @@ internal sealed class BuffAttributionEngine
 
         public void AddUnknown(int units)
         {
-            Add("unknown", "未知来源", DamageTeam.Unknown, units, DamageAttributionConfidence.Unknown);
+            Add("unknown", TextCatalog.Text("未知来源"), DamageTeam.Unknown, units, DamageAttributionConfidence.Unknown);
         }
 
         public int TotalUnits()

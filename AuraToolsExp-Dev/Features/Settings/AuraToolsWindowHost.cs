@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -40,7 +41,7 @@ internal sealed class AuraToolsWindowHost : MonoBehaviour
                 if(otherValue>currentValue){layerId=other.surface.sortingLayerID;order=other.surface.sortingOrder;}
                 else if(otherValue==currentValue)order=Math.Max(order,other.surface.sortingOrder);
             }
-            if(order>=short.MaxValue)throw new InvalidOperationException("当前界面层级已满，请关闭上层窗口后重试。");
+            if(order>=short.MaxValue)throw new InvalidOperationException(TextCatalog.Text("当前界面层级已满，请关闭上层窗口后重试。"));
             host.surface=overlay.AddComponent<Canvas>();host.surface.overrideSorting=true;
             host.surface.sortingLayerID=layerId;host.surface.sortingOrder=order+1;host.surface.worldCamera=rootCanvas.worldCamera;
             overlay.AddComponent<GraphicRaycaster>();

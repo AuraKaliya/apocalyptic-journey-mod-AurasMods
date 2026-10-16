@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using Terrias.Dll.Contracts;
 using System;
 using System.Collections.Generic;
@@ -363,8 +364,8 @@ public static class ElementalCrystalChallengeService
         }
 
         PlayerApi.ShowCaption(claimed
-            ? "结晶成功：获得 " + shield + " 点护盾"
-            : "结晶消散：敌人获得 " + shield + " 点护盾");
+            ? TextCatalog.Text("结晶成功：获得 {0} 点护盾", shield)
+            : TextCatalog.Text("结晶消散：敌人获得 {0} 点护盾", shield));
     }
 
     private static bool ClaimOwnerIsValid(TerriasRpcSender sender, string requestedOwnerStatusId)

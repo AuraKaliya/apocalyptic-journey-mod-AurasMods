@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -33,6 +34,7 @@ internal static partial class MatchReplayRecorder
     private static readonly object Gate = new();
     private static readonly List<string> Diagnostics = new();
     private static readonly ReplayNativeAudioCallTracker NativeAudioCalls = new();
+    private static readonly Dictionary<AudioClip, string> CapturedAudioAssets = new();
     private static readonly MatchReplayBaselineGate BaselineGate = new();
     private static readonly MatchReplayTerminalGate TerminalGate = new();
     private static readonly ReplayTransactionLedgerV17 Ledger = new();
@@ -1637,6 +1639,33 @@ internal static partial class MatchReplayRecorder
             ProviderId = string.IsNullOrWhiteSpace(usage) ? "" : usage.Trim(),
             GainQ16 = 65_536
         };
+        try
+        {
+            if (!CapturedAudioAssets.TryGetValue(clip, out var audioHash))
+            {
+                var pcm = AuraToolsExp.Dll.Features.MatchRecords.ReplayV17.Playback.ReplayAudioResourcesV17.ReadClip(clip);
+                var payload = pcm.ToWave();
+                if (catalog!.AssetBytes + payload.LongLength > ReplayLimitsV17.MaximumAssetBytes)
+                    throw new InvalidOperationException(TextCatalog.Text("声音附件超出回放资源预算。"));
+                audioHash = catalog.RegisterAsset(new ReplayAssetV17
+                {
+                    Sha256 = ReplayCanonicalJsonV17.Sha256(payload), MediaType = "audio/wav", Extension = ".wav",
+                    Usage = "Audio", ByteLength = payload.LongLength, SampleRate = pcm.SampleRate,
+                    Channels = pcm.Channels, SampleFrames = pcm.Samples.Length / pcm.Channels, Payload = payload
+                });
+                CapturedAudioAssets.Add(clip, audioHash);
+            }
+            cue.AssetSha256 = audioHash;
+            if (string.Equals(bus, "Bgm", StringComparison.OrdinalIgnoreCase)
+                && AudioManager.Instance?.bgmSource?.loop == true)
+                cue.LoopEndSample = clip.samples;
+        }
+        catch (Exception ex)
+        {
+            // A summary remains available, but incomplete recorded media must
+            // never be sealed as a complete, silently different replay.
+            AddDiagnosticNoLock("audio-capture-failed:" + clip.name + ":" + ex.Message);
+        }
         var audioEvent = builder!.AddPresentation(transactionId, ReplayEventTypesV17.AudioPresented, new ReplayPresentationMessageV17
         {
             Kind = kind ?? "Audio",
@@ -1659,7 +1688,9 @@ internal static partial class MatchReplayRecorder
         var endSample = ElapsedTicks() * 48_000L / ReplayProtocolV17.TimebaseTicksPerSecond;
         var observedDuration = Math.Max(0L, endSample - activeBgmCue.StartSample);
         if (observedDuration > 0)
-            activeBgmCue.DurationSamples = activeBgmCue.DurationSamples > 0
+            activeBgmCue.DurationSamples = activeBgmCue.LoopEndSample > activeBgmCue.LoopStartSample
+                ? observedDuration
+                : activeBgmCue.DurationSamples > 0
                 ? Math.Min(activeBgmCue.DurationSamples, observedDuration)
                 : observedDuration;
         activeBgmCue = null;
@@ -1746,8 +1777,8 @@ internal static partial class MatchReplayRecorder
                     Stored = saved,
                     RecordId = completion.Record.RecordId,
                     Message = saved
-                        ? "对局摘要已保存；v17 结构化回放被拒绝：" + string.Join("; ", diagnostics)
-                        : "v17 回放和摘要均未保存。"
+                        ? TextCatalog.Text("对局摘要已保存；v17 结构化回放被拒绝：{0}", string.Join("; ", diagnostics))
+                        : TextCatalog.Text("v17 回放和摘要均未保存。")
                 };
             }
             var sealMs = ElapsedMilliseconds(sealStarted);
@@ -1766,7 +1797,7 @@ internal static partial class MatchReplayRecorder
                 ReplayReady = stored,
                 RecordId = completion.Record.RecordId,
                 Removed = removed,
-                Message = stored ? "Replay Document v17 已验证并保存。" : "记录 ID 已存在，v17 回放未重复保存。",
+                Message = stored ? TextCatalog.Text("Replay Document v17 已验证并保存。") : TextCatalog.Text("记录 ID 已存在，v17 回放未重复保存。"),
                 Record = stored ? completion.Record : null,
                 Envelope = stored ? completion.Envelope : null,
                 Analysis = stored ? analysis : null,
@@ -1787,7 +1818,7 @@ internal static partial class MatchReplayRecorder
                 {
                     Stored = stored,
                     RecordId = completion.Record.RecordId,
-                    Message = stored ? "仅保存了对局摘要：" + ex.Message : ex.Message
+                    Message = stored ? TextCatalog.Text("仅保存了对局摘要：{0}", ex.Message) : ex.Message
                 };
             }
             catch (Exception fallback)
@@ -1874,6 +1905,7 @@ internal static partial class MatchReplayRecorder
         AudioArbiterRuntime.ResolvedPlayback -= OnResolvedPlayback;
         ReplayNetworkAuthorityV17.CapabilityChanged -= OnReplayCapabilityChanged;
         NativeAudioCalls.Reset();
+        CapturedAudioAssets.Clear();
         BaselineGate.Reset();
         TerminalGate.Reset();
         Ledger.Reset();

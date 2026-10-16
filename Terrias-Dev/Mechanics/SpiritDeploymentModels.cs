@@ -1,3 +1,5 @@
+using Terrias.Dll.Infrastructure;
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -185,7 +187,7 @@ public static class SpiritDeploymentCodec
             || value.Length > MaximumSerializedBytes
             || Encoding.UTF8.GetByteCount(value) > MaximumSerializedBytes)
         {
-            reason = "精灵部署载荷为空或超过限制。";
+            reason = TextCatalog.Text("精灵部署载荷为空或超过限制。");
             return false;
         }
         try
@@ -196,7 +198,7 @@ public static class SpiritDeploymentCodec
         }
         catch (Exception ex)
         {
-            reason = "精灵部署载荷无法解析：" + ex.Message;
+            reason = TextCatalog.Text("精灵部署载荷无法解析：{0}", ex.Message);
             return false;
         }
     }
@@ -205,7 +207,7 @@ public static class SpiritDeploymentCodec
     {
         if (snapshot == null || snapshot.ProtocolVersion != SpiritSystemContract.DeploymentProtocolVersion)
         {
-            reason = "精灵部署协议不兼容。";
+            reason = TextCatalog.Text("精灵部署协议不兼容。");
             return false;
         }
         if (snapshot.Identity == null || snapshot.Source == null || snapshot.Growth == null
@@ -213,13 +215,13 @@ public static class SpiritDeploymentCodec
             || snapshot.Artifacts == null || string.IsNullOrWhiteSpace(snapshot.SpiritUid)
             || string.IsNullOrWhiteSpace(snapshot.EnemyId))
         {
-            reason = "精灵部署载荷缺少必需组件。";
+            reason = TextCatalog.Text("精灵部署载荷缺少必需组件。");
             return false;
         }
         var actual = snapshot.PayloadHash ?? "";
         if (actual.Length == 0 || !string.Equals(actual, ComputeHash(snapshot), StringComparison.Ordinal))
         {
-            reason = "精灵部署载荷哈希不一致。";
+            reason = TextCatalog.Text("精灵部署载荷哈希不一致。");
             return false;
         }
         reason = "";

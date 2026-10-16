@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -92,13 +93,9 @@ internal static class AuraToolsAutoBattleJourneyRuntime
         var run = current;
         if (run == null)
         {
-            return "实战采集待开始";
+            return TextCatalog.Text("实战采集待开始");
         }
-        return "本次旅程：战斗 "
-               + run.Battles.Count
-               + " · 奖励 "
-               + run.Rewards.Count
-               + (run.Complete ? " · 已结束" : " · 记录中");
+        return TextCatalog.Text("本次旅程：战斗 {0} · 奖励 {1}{2}", run.Battles.Count, run.Rewards.Count, (run.Complete ? TextCatalog.Text(" · 已结束") : TextCatalog.Text(" · 记录中")));
     }
 
     internal static void ObserveExecutedAction(bool automated)

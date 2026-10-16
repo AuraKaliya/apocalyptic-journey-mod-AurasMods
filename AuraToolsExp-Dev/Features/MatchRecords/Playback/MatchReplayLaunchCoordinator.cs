@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections;
 using AuraToolsExp.Dll.Infrastructure;
@@ -37,7 +38,7 @@ internal static class MatchReplayLaunchCoordinator
                 const string detail = "无法调度回放主渲染帧确认。";
                 MatchReplayPlayer.FailPreparedStart(detail); failed?.Invoke(detail);
             }
-        }, ex => { loading = false; failed?.Invoke("读取回放失败：" + ex.Message); });
+        }, ex => { loading = false; failed?.Invoke(TextCatalog.Text("读取回放失败：{0}", ex.Message)); });
     }
 
     internal static bool TryStartForExport(
@@ -65,12 +66,12 @@ internal static class MatchReplayLaunchCoordinator
                 failed));
         if (transition == null)
         {
-            message = "无法调度视频导出的主渲染帧确认。";
+            message = TextCatalog.Text("无法调度视频导出的主渲染帧确认。");
             MatchReplayPlayer.FailPreparedStart(message);
             failed?.Invoke(message);
             return false;
         }
-        message = "回放首帧已生成，正在等待游戏主渲染帧确认。";
+        message = TextCatalog.Text("回放首帧已生成，正在等待游戏主渲染帧确认。");
         return true;
     }
 
@@ -114,7 +115,7 @@ internal static class MatchReplayLaunchCoordinator
         }
         catch (Exception ex)
         {
-            var detail = (export ? "无法提交视频导出界面切换：" : "无法提交回放界面切换：")
+            var detail = (export ? TextCatalog.Text("无法提交视频导出界面切换：") : TextCatalog.Text("无法提交回放界面切换："))
                          + ex.Message;
             MatchReplayPlayer.FailCommittedStart(detail);
             if (!originCommitted) failed?.Invoke(detail);
@@ -123,18 +124,18 @@ internal static class MatchReplayLaunchCoordinator
 
     private static bool CanLaunch(out string message)
     {
-        if (loading) { message = "正在读取回放数据，请稍候。"; return false; }
+        if (loading) { message = TextCatalog.Text("正在读取回放数据，请稍候。"); return false; }
         if (MatchReplayReturnCoordinator.IsReturning)
         {
-            message = "上一场回放正在恢复对局记录页面，请稍候再试。";
+            message = TextCatalog.Text("上一场回放正在恢复对局记录页面，请稍候再试。");
             return false;
         }
 
         if (MatchReplaySessionState.Phase != MatchReplayLifecyclePhase.Idle)
         {
             message = MatchReplaySessionState.IsExiting
-                ? "上一场回放仍在退出并恢复对局记录页面，请稍候再试。"
-                : "已有对局正在准备或回放。";
+                ? TextCatalog.Text("上一场回放仍在退出并恢复对局记录页面，请稍候再试。")
+                : TextCatalog.Text("已有对局正在准备或回放。");
             return false;
         }
 

@@ -135,19 +135,19 @@ public static class SpiritTrainingRegistry
     {
         var intent = SpiritIntentRegistry.Find(intentId);
         if (intent == null) return intentId ?? "";
-        if (!string.IsNullOrWhiteSpace(intent.DisplayName)) return intent.DisplayName;
+        if (!string.IsNullOrWhiteSpace(intent.DisplayName)) return TerriasTextCatalog.ResolveLegacy(intent.DisplayName);
         var card = (intent.EnemyCardId ?? "").Replace("Terrias_terrias_", "").Replace("enemycard_", "");
         return card.Length == 0 ? intent.Id : card;
     }
 
     public static string IntentDescription(string intentId)
     {
-        return SpiritIntentRegistry.Find(intentId)?.Description ?? "";
+        return TerriasTextCatalog.ResolveLegacy(SpiritIntentRegistry.Find(intentId)?.Description ?? "");
     }
 
     public static string AbilityDisplayName(string abilityId)
     {
-        return FindPassive(abilityId)?.DisplayName ?? IntentDisplayName(abilityId);
+        return TerriasTextCatalog.ResolveLegacy(FindPassive(abilityId)?.DisplayName ?? IntentDisplayName(abilityId));
     }
 
     private static SpiritTrainingRegistryDocument Normalize(SpiritTrainingRegistryDocument source)

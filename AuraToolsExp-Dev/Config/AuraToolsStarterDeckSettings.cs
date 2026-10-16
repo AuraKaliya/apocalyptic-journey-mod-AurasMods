@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -93,7 +94,7 @@ public sealed class StarterDeckSettings
 
         GlobalProfile.InheritCards = false;
         GlobalProfile.InheritRelics = false;
-        GlobalProfile.Normalize("", "全局自定义开局");
+        GlobalProfile.Normalize("", TextCatalog.Text("全局自定义开局"));
 
         var normalizedRoles = new Dictionary<string, StarterDeckLocalProfileSettings>(StringComparer.OrdinalIgnoreCase);
         foreach (var pair in Roles)
@@ -225,7 +226,7 @@ public sealed class StarterDeckLocalProfileSettings
         return new StarterDeckLocalProfileSettings
         {
             RoleId = "",
-            DisplayName = "全局自定义开局",
+            DisplayName = TextCatalog.Text("全局自定义开局"),
             InheritCards = false,
             InheritRelics = false
         };

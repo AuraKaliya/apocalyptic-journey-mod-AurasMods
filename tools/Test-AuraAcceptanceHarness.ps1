@@ -35,6 +35,16 @@ Reject {Assert-AuraGameProbeReport toolbox ([pscustomobject]@{success=$true;expe
 Reject {Assert-AuraGameProbeReport skins ([pscustomobject]@{success=$true;checks=@()})} 'empty'
 Reject {Assert-AuraGameProbeReport skins ([pscustomobject]@{success=$true;checks=@('anything')})} 'required'
 Reject {Assert-AuraGameProbeReport archive ([pscustomobject]@{success=$false})} 'failed'
+Reject {Assert-AuraGameProbeReport localization ([pscustomobject]@{success=$true;checks=@()})} 'Missing localization'
+Reject {Assert-AuraGameProbeReport localization-solar ([pscustomobject]@{success=$true;checks=@();details=[pscustomobject]@{localizationSurfaces=[pscustomobject]@{}}})} 'Missing localization evidence'
+Reject {Assert-AuraGameProbeReport masquerade ([pscustomobject]@{success=$true;checks=@()})} 'Missing native masquerade'
+Reject {Assert-AuraGameProbeReport spirit ([pscustomobject]@{success=$true;checks=@()})} 'Missing Spirit native evidence'
+Reject {Assert-AuraGameProbeReport content ([pscustomobject]@{success=$true;scenario='content';checks=@();error=$null})} 'Empty'
+Reject {Assert-AuraGameProbeReport replay ([pscustomobject]@{success=$true;scenario='replay';checks=@('real native battle seals a Ready replay document');error=$null})} 'Missing single-player'
+$roleProof=@('native battle uses the selected role: wuna','native disk save reload retains the role: wuna','next native battle restores the role: wuna')
+Assert-AuraGameProbeReport roles-wuna ([pscustomobject]@{success=$true;scenario='wuna';checks=$roleProof;error=$null})
+Check $true 'Role postconditions must remain independent strings.'
+Reject {Assert-AuraGameProbeReport roles-wuna ([pscustomobject]@{success=$true;scenario='wuna';checks=$roleProof[0..1];error=$null})} 'next native battle'
 $arguments=Convert-AuraAcceptanceArguments ([pscustomobject]@{SkipBuild=$true;Disabled=$false;UnityPath='$UnityPath'}) @{'$UnityPath'='D:/Unity/Unity.exe'}
 Check (($arguments -join '|') -eq '-SkipBuild|-UnityPath|D:/Unity/Unity.exe') 'Boolean switches must not be coerced into placeholder paths.'
 Reject {Convert-AuraAcceptanceArguments ([pscustomobject]@{Path='$GameDataDirectory'}) @{}} 'unavailable'
@@ -45,4 +55,16 @@ $before=Get-AuraAcceptanceProfileDigest $profileRoot
 Check ((Get-AuraAcceptanceProfileDigest $profileRoot) -ne $before) 'Profile creation must be detected after process exit.'
 $plan=Get-AuraAcceptancePlan $repo (Join-Path $PSScriptRoot 'acceptance-catalog.json') comprehensive
 Check ($plan.Checks[-1].layer -eq 'game') 'Real-game checks must follow publish prerequisites.'
+$probeDirectory=Join-Path $fixture 'tools/FixtureProbe'
+[IO.Directory]::CreateDirectory($probeDirectory)|Out-Null
+[IO.Directory]::CreateDirectory((Join-Path $fixture 'tools/GameAcceptance'))|Out-Null
+$probeSource=Join-Path $probeDirectory 'Probe.cs'
+[IO.File]::WriteAllText($probeSource,'first probe behavior')
+[IO.File]::WriteAllText((Join-Path $probeDirectory 'FixtureProbe.csproj'),'<Project />')
+$probeBefore=@(Get-AuraGameProbeInputs $fixture @('tools/FixtureProbe/FixtureProbe.csproj'))|ConvertTo-Json -Compress
+[IO.Directory]::CreateDirectory((Join-Path $probeDirectory 'obj'))|Out-Null
+[IO.File]::WriteAllText((Join-Path $probeDirectory 'obj/generated.cs'),'generated build output')
+Check ((@(Get-AuraGameProbeInputs $fixture @('tools/FixtureProbe/FixtureProbe.csproj'))|ConvertTo-Json -Compress) -eq $probeBefore) 'Generated build files must not invalidate the frozen probe inputs.'
+[IO.File]::WriteAllText($probeSource,'changed probe behavior')
+Check ((@(Get-AuraGameProbeInputs $fixture @('tools/FixtureProbe/FixtureProbe.csproj'))|ConvertTo-Json -Compress) -ne $probeBefore) 'Probe source mutation must invalidate the batch input receipt.'
 Write-Host "Acceptance harness passed $count behavior checks."

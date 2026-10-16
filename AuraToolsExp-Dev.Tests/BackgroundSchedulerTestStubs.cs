@@ -8,6 +8,7 @@ namespace AuraShared.Core
     public sealed class AuraSharedFrameActionRequest
     {
         public string OwnerId { get; set; } = "";
+        public string Key { get; set; } = "";
         public string Source { get; set; } = "";
         public int DelayFrames { get; set; }
         public AuraSharedFramePhase Phase { get; set; }
@@ -21,6 +22,7 @@ namespace AuraShared.Core
         public static long Frame { get; private set; }
         public static bool RunnerAvailable { get; set; } = true;
         public static bool EnsureMainThreadRunner() => RunnerAvailable;
+        public static bool RunOnceNextFrame(AuraSharedFrameActionRequest request){request.DelayFrames=1;return RunOnceAfterFrames(request);}
 
         public static bool RunOnceAfterFrames(
             AuraSharedFrameActionRequest request)

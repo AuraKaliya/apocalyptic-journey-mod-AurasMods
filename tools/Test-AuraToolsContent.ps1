@@ -12,6 +12,7 @@ $protocolManifest = Get-Content -Raw -Encoding UTF8 -LiteralPath (
     Join-Path $repoRoot "AuraToolsExp\protocol.compatibility.json") |
     ConvertFrom-Json
 $requiredProtocolFeatures = @{
+    "presentation.skin" = @(1, 1)
     "multiplayer.mod-sync" = @(1, 2)
     "presentation.pixel-emoji" = @(2, 2)
     "records.damage-meter" = @(5, 5)
@@ -417,5 +418,5 @@ foreach ($assetName in @(
         throw "AuraToolsExp Toolbox V2 asset is missing: $assetName"
     }
 }
+& (Join-Path $PSScriptRoot 'Test-AuraLocalization.ps1') -Product AuraToolsExp
 Write-Host "AuraTools structured configuration, protocol and resource content passed."
-

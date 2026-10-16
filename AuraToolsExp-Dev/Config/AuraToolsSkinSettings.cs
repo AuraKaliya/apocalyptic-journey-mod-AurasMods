@@ -8,8 +8,15 @@ namespace AuraToolsExp.Dll.Config;
 
 public sealed class AuraToolsSkinSettings
 {
+    public const int CurrentSchemaVersion = 5;
     [JsonProperty("schemaVersion")]
-    public int SchemaVersion { get; set; } = 4;
+    public int SchemaVersion { get; set; } = CurrentSchemaVersion;
+
+    [JsonProperty("overrideMigrationVersion")]
+    public int OverrideMigrationVersion { get; set; }
+
+    [JsonProperty("legacyOverrideCleanup")]
+    public List<string> LegacyOverrideCleanup { get; set; } = new();
 
     [JsonProperty("enabled")]
     public bool Enabled { get; set; } = true;
@@ -37,7 +44,8 @@ public sealed class AuraToolsSkinSettings
 
     public void Normalize()
     {
-        SchemaVersion = Math.Max(4, SchemaVersion);
+        SchemaVersion = Math.Max(CurrentSchemaVersion, SchemaVersion);
+        LegacyOverrideCleanup = (LegacyOverrideCleanup ?? new List<string>()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         AutoInstallBundledSkins = true;
         EnabledSkinIds = (EnabledSkinIds ?? new List<string>())
             .Select(value => MigrateQualifiedSkinId((value ?? "").Trim()))
@@ -80,7 +88,7 @@ public sealed class AuraToolsSkinSettings
         if (CandidateSelectionConfigured)
         {
             var legacyEnabled = new HashSet<string>(EnabledSkinIds ?? new List<string>(), StringComparer.OrdinalIgnoreCase);
-            foreach (var candidate in currentCandidateIds ?? Array.Empty<string>())
+            foreach (var candidate in (currentCandidateIds ?? Array.Empty<string>()).Concat(legacyEnabled))
             {
                 var id = (candidate ?? "").Trim();
                 if (id.Length > 0 && !ResourceOverrides.ContainsKey(id))

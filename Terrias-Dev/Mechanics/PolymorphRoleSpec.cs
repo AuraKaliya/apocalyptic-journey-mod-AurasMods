@@ -1,3 +1,4 @@
+using Terrias.Dll.Infrastructure;
 using System;
 using Terrias.Dll.GameApi;
 

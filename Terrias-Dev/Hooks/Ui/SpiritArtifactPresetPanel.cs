@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -107,7 +108,7 @@ internal static class SpiritArtifactPresetPanel
         if (editing && editDirty && !discardArmed)
         {
             discardArmed = true;
-            PlayerApi.ShowCaption("预设修改尚未保存，再次关闭将放弃修改。");
+            PlayerApi.ShowCaption(TextCatalog.Text("预设修改尚未保存，再次关闭将放弃修改。"));
             RebuildDetail();
             return;
         }
@@ -151,11 +152,11 @@ internal static class SpiritArtifactPresetPanel
     {
         var header = Layout("PresetHeader", parent, 42f);
         TerriasUiComponents.ConfigureHorizontalLayout(header, new RectOffset(0, 0, 2, 2), 8f);
-        Add(header.transform, "我的圣遗物预设", 20, Gold, 38f, 0f, 180f);
+        Add(header.transform, TextCatalog.Text("我的圣遗物预设"), 20, Gold, 38f, 0f, 180f);
         Add(header.transform, "", 10, Muted, 38f, 1f);
         saveCurrentButton = TerriasUiComponents.CreateTextButton(
             header.transform,
-            "保存当前搭配",
+            TextCatalog.Text("保存当前搭配"),
             new Vector2(112f, 34f),
             TerriasUiSprites.Button("[SpiritArtifact.Preset]"),
             Item,
@@ -164,7 +165,7 @@ internal static class SpiritArtifactPresetPanel
             SaveCurrent);
         createButton = TerriasUiComponents.CreateTextButton(
             header.transform,
-            "＋新建预设",
+            TextCatalog.Text("＋新建预设"),
             new Vector2(102f, 34f),
             TerriasUiSprites.Button("[SpiritArtifact.Preset]"),
             Selected,
@@ -202,7 +203,7 @@ internal static class SpiritArtifactPresetPanel
         TerriasUiComponents.ConfigureVerticalLayout(listPanel, new RectOffset(8, 8, 8, 8), 6f);
         var listTitle = Layout("PresetListTitle", listPanel.transform, 28f);
         TerriasUiComponents.ConfigureHorizontalLayout(listTitle, new RectOffset(2, 2, 0, 0), 4f);
-        Add(listTitle.transform, "预设列表", 13, Pale, 28f, 1f);
+        Add(listTitle.transform, TextCatalog.Text("预设列表"), 13, Pale, 28f, 1f);
         presetCountText = Add(listTitle.transform,
             collection.ArtifactInventory.Presets.Count + "/" + SpiritSystemContract.ArtifactPresetCapacity,
             12,
@@ -263,8 +264,8 @@ internal static class SpiritArtifactPresetPanel
         {
             var empty = Layout("PresetEmpty", listHost, 160f);
             TerriasUiComponents.ConfigureVerticalLayout(empty, new RectOffset(10, 10, 18, 18), 8f);
-            Add(empty.transform, "尚未创建预设", 15, Pale, 32f);
-            Add(empty.transform, "可保存当前精灵搭配，或从空白五槽开始新建。", 12, Muted, 72f);
+            Add(empty.transform, TextCatalog.Text("尚未创建预设"), 15, Pale, 32f);
+            Add(empty.transform, TextCatalog.Text("可保存当前精灵搭配，或从空白五槽开始新建。"), 12, Muted, 72f);
             return;
         }
         for (var index = 0; index < presets.Count; index++) CreatePresetRow(presets[index], index);
@@ -367,8 +368,8 @@ internal static class SpiritArtifactPresetPanel
         var preset = SelectedPreset();
         if (preset == null)
         {
-            Add(detailHost, "我的预设", 20, Gold, 36f);
-            Add(detailHost, "保存五个具体圣遗物实例后，可以一键转移并装备到当前精灵。", 14, Muted, 88f);
+            Add(detailHost, TextCatalog.Text("我的预设"), 20, Gold, 36f);
+            Add(detailHost, TextCatalog.Text("保存五个具体圣遗物实例后，可以一键转移并装备到当前精灵。"), 14, Muted, 88f);
             if (detailScrollRect != null) detailScrollRect.verticalNormalizedPosition = 1f;
             return;
         }
@@ -393,29 +394,29 @@ internal static class SpiritArtifactPresetPanel
         foreach (var slot in SpiritArtifactSlots.All)
             CreateMiniArtifact(slots.transform, slot, FindArtifact(preset.Get(slot)));
 
-        Add(detailHost, "套装效果", 12, Gold, 22f);
+        Add(detailHost, TextCatalog.Text("套装效果"), 12, Gold, 22f);
         Add(detailHost, SetEffectSummary(preset), 12, Pale, 48f);
-        Add(detailHost, "总词条", 12, Gold, 22f);
+        Add(detailHost, TextCatalog.Text("总词条"), 12, Gold, 22f);
         Add(detailHost, StatSummary(preset), 12, Pale, 58f);
 
         var transfer = view.TransferCountFor(currentSpiritUid);
         var transferText = transfer > 0
-            ? "应用后将从 " + transfer + " 只其他精灵的装备中自动转移圣遗物。"
-            : "应用后不会从其他精灵身上转移圣遗物。";
+            ? TextCatalog.Text("应用后将从 {0} 只其他精灵的装备中自动转移圣遗物。", transfer)
+            : TextCatalog.Text("应用后不会从其他精灵身上转移圣遗物。");
         Add(detailHost, transferText, 12, transfer > 0 ? Gold : Muted, 32f);
         Add(detailHost, "", 10, Muted, 0f, 1f);
 
         var managementActions = Layout("PresetManagementActions", detailHost, 38f);
         TerriasUiComponents.ConfigureHorizontalLayout(managementActions, new RectOffset(0, 0, 2, 2), 6f);
-        TerriasUiComponents.CreateTextButton(managementActions.transform, "上移", new Vector2(58f, 34f),
+        TerriasUiComponents.CreateTextButton(managementActions.transform, TextCatalog.Text("上移"), new Vector2(58f, 34f),
             TerriasUiSprites.Button("[SpiritArtifact.Preset]"), Item, Pale, 11, () => MovePreset(-1));
-        TerriasUiComponents.CreateTextButton(managementActions.transform, "下移", new Vector2(58f, 34f),
+        TerriasUiComponents.CreateTextButton(managementActions.transform, TextCatalog.Text("下移"), new Vector2(58f, 34f),
             TerriasUiSprites.Button("[SpiritArtifact.Preset]"), Item, Pale, 11, () => MovePreset(1));
-        TerriasUiComponents.CreateTextButton(managementActions.transform, "编辑", new Vector2(58f, 34f),
+        TerriasUiComponents.CreateTextButton(managementActions.transform, TextCatalog.Text("编辑"), new Vector2(58f, 34f),
             TerriasUiSprites.Button("[SpiritArtifact.Preset]"), Item, Pale, 11, BeginEdit);
         TerriasUiComponents.CreateTextButton(
             managementActions.transform,
-            deleteArmed ? "确认删除" : "删除",
+            deleteArmed ? TextCatalog.Text("确认删除") : TextCatalog.Text("删除"),
             new Vector2(deleteArmed ? 78f : 58f, 34f),
             TerriasUiSprites.Button("[SpiritArtifact.Preset]"),
             Danger,
@@ -428,7 +429,7 @@ internal static class SpiritArtifactPresetPanel
         var current = view.IsValid && Same(view.MatchingSpiritUid, currentSpiritUid);
         var apply = TerriasUiComponents.CreateTextButton(
             applyActions.transform,
-            current ? "当前已使用" : "应用到当前精灵",
+            current ? TextCatalog.Text("当前已使用") : TextCatalog.Text("应用到当前精灵"),
             new Vector2(132f, 34f),
             TerriasUiSprites.Button("[SpiritArtifact.Preset]"),
             Selected,
@@ -444,7 +445,7 @@ internal static class SpiritArtifactPresetPanel
         var titleRow = Layout("PresetEditorTitle", detailHost, 38f);
         TerriasUiComponents.ConfigureHorizontalLayout(titleRow, new RectOffset(0, 0, 0, 0), 8f);
         Add(titleRow.transform,
-            draft.PresetUid.Length == 0 ? "新建预设" : "编辑预设",
+            draft.PresetUid.Length == 0 ? TextCatalog.Text("新建预设") : TextCatalog.Text("编辑预设"),
             18,
             Gold,
             36f,
@@ -477,8 +478,8 @@ internal static class SpiritArtifactPresetPanel
 
         var pickerTitle = Layout("PresetPickerTitle", detailHost, 26f);
         TerriasUiComponents.ConfigureHorizontalLayout(pickerTitle, new RectOffset(0, 0, 0, 0), 6f);
-        Add(pickerTitle.transform, "选择" + SpiritArtifactSlots.DisplayName(selectedDraftSlot), 12, Gold, 24f, 1f);
-        Add(pickerTitle.transform, "可与其他预设共享", 10, Muted, 24f, 0f, 100f);
+        Add(pickerTitle.transform, TextCatalog.Text("选择{0}", SpiritArtifactSlots.DisplayName(selectedDraftSlot)), 12, Gold, 24f, 1f);
+        Add(pickerTitle.transform, TextCatalog.Text("可与其他预设共享"), 10, Muted, 24f, 0f, 100f);
         var pickerArea = TerriasUiComponents.CreateVirtualizedGridScrollArea(
             detailHost,
             "PresetPicker",
@@ -511,17 +512,17 @@ internal static class SpiritArtifactPresetPanel
         TerriasUiComponents.ConfigureHorizontalLayout(footer, new RectOffset(0, 0, 2, 2), 8f);
         var completed = SpiritArtifactSlots.All.All(slot => draft.Get(slot).Length > 0);
         Add(footer.transform,
-            completed ? "五个部件已完整" : "请选择五个不同部件后保存",
+            completed ? TextCatalog.Text("五个部件已完整") : TextCatalog.Text("请选择五个不同部件后保存"),
             11,
             completed ? Pale : Muted,
             34f,
             1f);
-        TerriasUiComponents.CreateTextButton(footer.transform, "取消", new Vector2(72f, 34f),
+        TerriasUiComponents.CreateTextButton(footer.transform, TextCatalog.Text("取消"), new Vector2(72f, 34f),
             TerriasUiSprites.Button("[SpiritArtifact.Preset]"), Item, Pale, 12, CancelEdit);
         var existing = draft.PresetUid.Length > 0;
         var save = TerriasUiComponents.CreateTextButton(
             footer.transform,
-            existing && saveArmed ? "确认覆盖" : "保存预设",
+            existing && saveArmed ? TextCatalog.Text("确认覆盖") : TextCatalog.Text("保存预设"),
             new Vector2(92f, 34f),
             TerriasUiSprites.Button("[SpiritArtifact.Preset]"),
             Selected,
@@ -557,7 +558,7 @@ internal static class SpiritArtifactPresetPanel
     private static void SaveCurrent()
     {
         var result = SpiritArtifactApplicationService.SaveCurrentPreset(currentSpiritUid);
-        PlayerApi.ShowCaption(result.Success ? "已保存当前圣遗物搭配。" : result.Reason);
+        PlayerApi.ShowCaption(result.Success ? TextCatalog.Text("已保存当前圣遗物搭配。") : result.Reason);
         if (!result.Success) return;
         selectedPresetUid = result.Preset?.PresetUid ?? selectedPresetUid;
         Rebuild();
@@ -615,7 +616,7 @@ internal static class SpiritArtifactPresetPanel
             return;
         }
         var result = SpiritArtifactApplicationService.SavePreset(draft);
-        PlayerApi.ShowCaption(result.Success ? "圣遗物预设已经保存。" : result.Reason);
+        PlayerApi.ShowCaption(result.Success ? TextCatalog.Text("圣遗物预设已经保存。") : result.Reason);
         if (!result.Success)
         {
             saveArmed = false;
@@ -637,7 +638,7 @@ internal static class SpiritArtifactPresetPanel
         if (preset == null) return;
         var result = SpiritArtifactApplicationService.ApplyPreset(currentSpiritUid, preset.PresetUid);
         PlayerApi.ShowCaption(result.Success
-            ? "已应用预设「" + preset.Name + "」，从其他精灵转移 " + result.TransferredArtifactCount + " 件圣遗物。"
+            ? TextCatalog.Text("已应用预设「{0}」，从其他精灵转移 {1} 件圣遗物。", preset.Name, result.TransferredArtifactCount)
             : result.Reason);
         if (result.Success) CloseInternal(invokeCallback: true);
         else Rebuild();
@@ -654,7 +655,7 @@ internal static class SpiritArtifactPresetPanel
             return;
         }
         var result = SpiritArtifactApplicationService.DeletePreset(preset.PresetUid);
-        PlayerApi.ShowCaption(result.Success ? "圣遗物预设已经删除。" : result.Reason);
+        PlayerApi.ShowCaption(result.Success ? TextCatalog.Text("圣遗物预设已经删除。") : result.Reason);
         deleteArmed = false;
         if (result.Success) selectedPresetUid = "";
         Rebuild();
@@ -741,18 +742,18 @@ internal static class SpiritArtifactPresetPanel
     private static string StatusText(SpiritArtifactPreset preset)
     {
         var view = SpiritArtifactPresetService.ResolveView(collection, preset);
-        if (!view.IsValid) return "失效 · " + view.InvalidReason;
-        if (Same(view.MatchingSpiritUid, currentSpiritUid)) return "当前精灵使用";
-        if (view.MatchingSpiritUid.Length > 0) return "由「" + SpiritName(view.MatchingSpiritUid) + "」使用";
-        if (view.OwnerSpiritUids.Count > 1) return "分散于 " + view.OwnerSpiritUids.Count + " 只精灵";
-        if (view.OwnerSpiritUids.Count == 1) return "部分由「" + SpiritName(view.OwnerSpiritUids[0]) + "」装备";
-        return "全部位于仓库";
+        if (!view.IsValid) return TextCatalog.Text("失效 · {0}", view.InvalidReason);
+        if (Same(view.MatchingSpiritUid, currentSpiritUid)) return TextCatalog.Text("当前精灵使用");
+        if (view.MatchingSpiritUid.Length > 0) return TextCatalog.Text("由「{0}」使用", SpiritName(view.MatchingSpiritUid));
+        if (view.OwnerSpiritUids.Count > 1) return TextCatalog.Text("分散于 {0} 只精灵", view.OwnerSpiritUids.Count);
+        if (view.OwnerSpiritUids.Count == 1) return TextCatalog.Text("部分由「{0}」装备", SpiritName(view.OwnerSpiritUids[0]));
+        return TextCatalog.Text("全部位于仓库");
     }
 
     private static string SpiritName(string spiritUid)
     {
         var spirit = collection.Instances.FirstOrDefault(value => Same(value.SpiritUid, spiritUid));
-        return spirit == null ? "未知精灵" : SpiritPresentationResolver.Name(spirit);
+        return spirit == null ? TextCatalog.Text("未知精灵") : SpiritPresentationResolver.Name(spirit);
     }
 
     private static string SetSummary(SpiritArtifactPreset preset)
@@ -764,9 +765,9 @@ internal static class SpiritArtifactPresetPanel
             .GroupBy(value => value.SetId, StringComparer.Ordinal)
             .OrderByDescending(group => group.Count())
             .ThenBy(group => group.Key, StringComparer.Ordinal)
-            .Select(group => SpiritArtifactRegistry.Name(SpiritArtifactRegistry.Set(group.Key)) + group.Count() + "件")
+            .Select(group => TextCatalog.Text("{0}{1}件", SpiritArtifactRegistry.Name(SpiritArtifactRegistry.Set(group.Key)), group.Count()))
             .ToArray();
-        return groups.Length == 0 ? "无有效部件" : string.Join(" + ", groups);
+        return groups.Length == 0 ? TextCatalog.Text("无有效部件") : string.Join(" + ", groups);
     }
 
     private static string SetEffectSummary(SpiritArtifactPreset preset)
@@ -783,11 +784,10 @@ internal static class SpiritArtifactPresetPanel
             foreach (var bonus in set.Bonuses.Where(value => value.RequiredPieces <= pair.Value)
                          .OrderBy(value => value.RequiredPieces))
             {
-                lines.Add(SpiritArtifactRegistry.Name(set) + " " + bonus.RequiredPieces + "件："
-                          + SpiritArtifactRegistry.Description(bonus));
+                lines.Add(TextCatalog.Text("{0} {1}件：{2}", SpiritArtifactRegistry.Name(set), bonus.RequiredPieces, SpiritArtifactRegistry.Description(bonus)));
             }
         }
-        return lines.Count == 0 ? "未激活套装效果" : string.Join("\n", lines);
+        return lines.Count == 0 ? TextCatalog.Text("未激活套装效果") : string.Join("\n", lines);
     }
 
     private static string StatSummary(SpiritArtifactPreset preset)
@@ -796,15 +796,15 @@ internal static class SpiritArtifactPresetPanel
             .Cast<SpiritArtifactInstance>().Select(SpiritArtifactLoadoutResolver.ToBattleItem).ToArray();
         var battle = SpiritArtifactLoadoutResolver.Build(items, 0).Battle;
         var values = new List<string>();
-        AddStat(values, "生命", battle.FlatLife);
-        AddStat(values, "魔力", battle.OriginMagic);
-        AddStat(values, "精神", battle.OriginSpirit);
-        AddStat(values, "幸运", battle.OriginLuck);
-        AddStat(values, "感知", battle.OriginPerception);
-        AddStat(values, "速度", battle.Speed);
-        AddStat(values, "魔能上限", battle.MaxMagic);
-        AddStat(values, "开局超凡", battle.StartExtraordinary);
-        return values.Count == 0 ? "无词条加成" : string.Join("　", values);
+        AddStat(values, TextCatalog.Text("生命"), battle.FlatLife);
+        AddStat(values, TextCatalog.Text("魔力"), battle.OriginMagic);
+        AddStat(values, TextCatalog.Text("精神"), battle.OriginSpirit);
+        AddStat(values, TextCatalog.Text("幸运"), battle.OriginLuck);
+        AddStat(values, TextCatalog.Text("感知"), battle.OriginPerception);
+        AddStat(values, TextCatalog.Text("速度"), battle.Speed);
+        AddStat(values, TextCatalog.Text("魔能上限"), battle.MaxMagic);
+        AddStat(values, TextCatalog.Text("开局超凡"), battle.StartExtraordinary);
+        return values.Count == 0 ? TextCatalog.Text("无词条加成") : string.Join("　", values);
     }
 
     private static void AddStat(ICollection<string> values, string name, int value)

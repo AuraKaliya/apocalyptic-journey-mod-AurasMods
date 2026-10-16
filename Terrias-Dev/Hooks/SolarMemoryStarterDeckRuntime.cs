@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -311,8 +312,8 @@ public static class SolarMemoryStarterDeckRuntime
         headerLayout.childControlHeight = true;
         headerLayout.childControlWidth = true;
         headerLayout.childForceExpandHeight = false;
-        AddTextBlock(header.transform, "\u65e5\u8000\u56de\u5fc6\u00b7\u521d\u59cb\u5957\u5361", 28, TextAnchor.MiddleCenter, PaleGold, 34f);
-        AddTextBlock(header.transform, "\u4ece\u672c\u6b21\u65e5\u8000\u56de\u5fc6\u542f\u7528\u5361\u5305\u4e2d\u9009\u62e9 11 \u5f20\u521d\u59cb\u724c\u3002\u53ea\u66ff\u6362\u672c\u5c40\u521d\u59cb\u724c\u7ec4\uff0c\u4e0d\u5199\u5165\u5956\u52b1\u5019\u9009\u6c60\u3002", 15, TextAnchor.MiddleCenter, Gold, 22f);
+        AddTextBlock(header.transform, TextCatalog.Text("日耀回忆·初始套卡"), 28, TextAnchor.MiddleCenter, PaleGold, 34f);
+        AddTextBlock(header.transform, TextCatalog.Text("从本次日耀回忆启用卡包中选择 11 张初始牌。只替换本局初始牌组，不写入奖励候选池。"), 15, TextAnchor.MiddleCenter, Gold, 22f);
 
         var labelRow = CreateLayoutObject("ColumnLabels", window.transform);
         labelRow.AddComponent<LayoutElement>().preferredHeight = 48f;
@@ -322,8 +323,8 @@ public static class SolarMemoryStarterDeckRuntime
         labelLayout.childControlHeight = true;
         labelLayout.childForceExpandWidth = true;
         labelLayout.childForceExpandHeight = true;
-        CreateColumnHeader(labelRow.transform, "\u53ef\u9009\u5361\u724c", out _);
-        CreateColumnHeader(labelRow.transform, "\u5df2\u9009\u5957\u5361", out deckCounterText);
+        CreateColumnHeader(labelRow.transform, TextCatalog.Text("可选卡牌"), out _);
+        CreateColumnHeader(labelRow.transform, TextCatalog.Text("已选套卡"), out deckCounterText);
 
         var listRow = CreateLayoutObject("ListRow", window.transform);
         var listElement = listRow.AddComponent<LayoutElement>();
@@ -372,19 +373,19 @@ public static class SolarMemoryStarterDeckRuntime
         footerButtonsLayout.childForceExpandWidth = false;
         footerButtonsLayout.childForceExpandHeight = false;
 
-        CreateButton(footerButtons.transform, "\u81ea\u52a8\u586b\u5145", new Vector2(MainButtonWidth, ButtonHeight), () =>
+        CreateButton(footerButtons.transform, TextCatalog.Text("自动填充"), new Vector2(MainButtonWidth, ButtonHeight), () =>
         {
             editingDeck.Clear();
             editingDeck.AddRange(BuildAutoDeck(candidates));
             RefreshDeckList(roleTable);
         });
-        CreateButton(footerButtons.transform, "\u6e05\u7a7a", new Vector2(MainButtonWidth, ButtonHeight), () =>
+        CreateButton(footerButtons.transform, TextCatalog.Text("清空"), new Vector2(MainButtonWidth, ButtonHeight), () =>
         {
             editingDeck.Clear();
             RefreshDeckList(roleTable);
         });
-        CreateButton(footerButtons.transform, "\u4fdd\u7559\u9ed8\u8ba4", new Vector2(MainButtonWidth, ButtonHeight), () => KeepOfficialDeck(roleTable));
-        CreateButton(footerButtons.transform, "\u4f7f\u7528\u5957\u5361", new Vector2(MainButtonWidth, ButtonHeight), () =>
+        CreateButton(footerButtons.transform, TextCatalog.Text("保留默认"), new Vector2(MainButtonWidth, ButtonHeight), () => KeepOfficialDeck(roleTable));
+        CreateButton(footerButtons.transform, TextCatalog.Text("使用套卡"), new Vector2(MainButtonWidth, ButtonHeight), () =>
         {
             if (editingDeck.Count == StarterDeckSize)
             {
@@ -392,7 +393,7 @@ public static class SolarMemoryStarterDeckRuntime
                 return;
             }
 
-            UpdateHint("\u9700\u8981\u9009\u62e9\u6ee1 11 \u5f20\u724c\u624d\u80fd\u4f7f\u7528\u5957\u5361\u3002");
+            UpdateHint(TextCatalog.Text("需要选择满 11 张牌才能使用套卡。"));
         });
 
         RefreshDeckList(roleTable);
@@ -418,12 +419,12 @@ public static class SolarMemoryStarterDeckRuntime
             CardCost(cardId),
             TryLoadCardIcon(cardId),
             CardCost(cardId),
-            "\u6dfb\u52a0",
+            TextCatalog.Text("添加"),
             () =>
         {
             if (editingDeck.Count >= StarterDeckSize)
             {
-                UpdateHint("\u5957\u5361\u5df2\u6ee1\uff0c\u9700\u8981\u5148\u79fb\u9664\u4e00\u5f20\u724c\u3002");
+                UpdateHint(TextCatalog.Text("套卡已满，需要先移除一张牌。"));
                 return;
             }
 
@@ -459,7 +460,7 @@ public static class SolarMemoryStarterDeckRuntime
                 CardCost(cardId),
                 TryLoadCardIcon(cardId),
                 (i + 1).ToString(),
-                "\u79fb\u9664",
+                TextCatalog.Text("移除"),
                 () =>
             {
                 if (index >= 0 && index < editingDeck.Count)
@@ -482,8 +483,8 @@ public static class SolarMemoryStarterDeckRuntime
         }
 
         UpdateHint(editingDeck.Count == StarterDeckSize
-            ? "\u53ef\u4ee5\u786e\u8ba4\u3002"
-            : "\u9700\u8981\u9009\u62e9\u6ee1 11 \u5f20\u724c\u624d\u80fd\u4f7f\u7528\u5957\u5361\u3002");
+            ? TextCatalog.Text("可以确认。")
+            : TextCatalog.Text("需要选择满 11 张牌才能使用套卡。"));
     }
 
     private static Transform CreateScroll(Transform parent, string name)
@@ -547,10 +548,10 @@ public static class SolarMemoryStarterDeckRuntime
         layout.childForceExpandWidth = false;
         layout.childForceExpandHeight = true;
 
-        AddTextBlock(header.transform, "\u5361\u56fe", 14, TextAnchor.MiddleCenter, PaleGold, CardInfoHeaderHeight, 0f, CardImageColumnWidth);
-        AddTextBlock(header.transform, "\u5361\u724c\u540d\u79f0", 14, TextAnchor.MiddleCenter, PaleGold, CardInfoHeaderHeight, 1f);
-        AddTextBlock(header.transform, "\u7a00\u6709\u5ea6", 14, TextAnchor.MiddleCenter, PaleGold, CardInfoHeaderHeight, 0f, 58f);
-        AddTextBlock(header.transform, "\u8d39\u7528", 14, TextAnchor.MiddleCenter, PaleGold, CardInfoHeaderHeight, 0f, 48f);
+        AddTextBlock(header.transform, TextCatalog.Text("卡图"), 14, TextAnchor.MiddleCenter, PaleGold, CardInfoHeaderHeight, 0f, CardImageColumnWidth);
+        AddTextBlock(header.transform, TextCatalog.Text("卡牌名称"), 14, TextAnchor.MiddleCenter, PaleGold, CardInfoHeaderHeight, 1f);
+        AddTextBlock(header.transform, TextCatalog.Text("稀有度"), 14, TextAnchor.MiddleCenter, PaleGold, CardInfoHeaderHeight, 0f, 58f);
+        AddTextBlock(header.transform, TextCatalog.Text("费用"), 14, TextAnchor.MiddleCenter, PaleGold, CardInfoHeaderHeight, 0f, 48f);
         AddTextBlock(header.transform, "", 14, TextAnchor.MiddleCenter, PaleGold, CardInfoHeaderHeight, 0f, InlineButtonWidth);
         return header;
     }
@@ -883,7 +884,7 @@ public static class SolarMemoryStarterDeckRuntime
                 .ToList();
             if (filteredDeck.Count != StarterDeckSize)
             {
-                UpdateHint("\u4e8b\u4ef6\u5361\u5df2\u88ab\u8fc7\u6ee4\uff0c\u9700\u8981\u91cd\u65b0\u9009\u6ee1 11 \u5f20\u724c\u3002");
+                UpdateHint(TextCatalog.Text("事件卡已被过滤，需要重新选满 11 张牌。"));
                 return;
             }
 
@@ -895,7 +896,7 @@ public static class SolarMemoryStarterDeckRuntime
                     SolarMemoryDeckIsolationRuntime.IsSolarMemoryEventCard,
                     sync: false))
             {
-                UpdateHint("\u5957\u5361\u5199\u5165\u5931\u8d25\uff0c\u8bf7\u91cd\u65b0\u9009\u62e9\u3002");
+                UpdateHint(TextCatalog.Text("套卡写入失败，请重新选择。"));
                 return;
             }
 

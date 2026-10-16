@@ -17,16 +17,19 @@ internal static class StarterDeckHookAdapter
             StarterDeckCardCatalog.Warm("GameEntryUI.Init");
         });
         RegisterAfter(modConfig, "GameEntryUI.ShowCareer", _ => StarterDeckCardCatalog.Warm("GameEntryUI.ShowCareer"));
-        RegisterBefore(modConfig, "GameEntryUI.StartGame", ApplyStarterDeckBeforeGameStart);
-        // Each client mutates its owned RoleTable immediately before native submission.
-        RegisterBefore(modConfig, "PlayerManager.CmdSyncRoleTable", ApplyStarterDeckBeforeRoleSubmit);
+        RegisterBefore(modConfig, "GameEntryUI.StartGame", PrepareStarterDeckBeforeGameStart);
+        RegisterBefore(modConfig, "PlayerManager.CmdSyncRoleTable", PrepareStarterDeckBeforeRoleSubmit);
+        // NormalGame completes career/attribute/default-card initialization. A
+        // replacement submitted earlier is subsequently extended by that method.
+        RegisterAfter(modConfig, "GameEntryUI.NormalGame", context =>
+            StarterDeckApplicationCoordinator.Apply(RoleTable.Instance, context, "GameEntryUI.NormalGame"));
     }
 
-    private static void ApplyStarterDeckBeforeGameStart(ModHookContext context)
+    private static void PrepareStarterDeckBeforeGameStart(ModHookContext context)
     {
         try
         {
-            StarterDeckApplicationCoordinator.Apply(RoleTable.Instance, context, "GameEntryUI.StartGame");
+            StarterDeckApplicationCoordinator.Prepare(RoleTable.Instance, "GameEntryUI.StartGame");
         }
         catch (Exception ex)
         {
@@ -34,12 +37,12 @@ internal static class StarterDeckHookAdapter
         }
     }
 
-    private static void ApplyStarterDeckBeforeRoleSubmit(ModHookContext context)
+    private static void PrepareStarterDeckBeforeRoleSubmit(ModHookContext context)
     {
         try
         {
             var roleTable = context.Arguments?.OfType<RoleTable>().FirstOrDefault() ?? RoleTable.Instance;
-            StarterDeckApplicationCoordinator.Apply(roleTable, context, "PlayerManager.CmdSyncRoleTable");
+            StarterDeckApplicationCoordinator.Prepare(roleTable, "PlayerManager.CmdSyncRoleTable");
         }
         catch (Exception ex)
         {

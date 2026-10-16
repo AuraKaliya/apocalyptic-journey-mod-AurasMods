@@ -20,12 +20,14 @@ internal static partial class Program
     private static void Main()
     {
         TestDictionaryUtil();
+        TestMasquerade();
         TestAbyssChoicesAndBurnout();
         TestSilhouetteGlow();
         TestLedgerCommitFailures();
         TestProjectionWireIdentity();
         TestRuntimeMemberApi();
         TestTerriasLocalizationValues();
+        TestEnglishLocalizationCatalog();
         TestCardCostHelpers();
         TestGoldDreamRules();
         TestBuffPresentationDependencies();
@@ -351,10 +353,14 @@ internal static partial class Program
 
     private static void TestBuffPresentationDependencies()
     {
-        Equal(57, TerriasBuffPresentationDependencyCatalog.OwnedBuffIds.Count,
-            "Every shipped Terrias Buff has an explicit presentation dependency rule");
-        Equal(57, TerriasBuffPresentationDependencyCatalog.OwnedBuffIds.Distinct(StringComparer.Ordinal).Count(),
+        // Full CSV coverage is owned by Test-TerriasContent; behavior tests verify resolution.
+        Equal(TerriasBuffPresentationDependencyCatalog.OwnedBuffIds.Count,
+            TerriasBuffPresentationDependencyCatalog.OwnedBuffIds.Distinct(StringComparer.Ordinal).Count(),
             "Terrias Buff presentation dependency ids are unique");
+        True(TerriasBuffPresentationDependencyCatalog.TryResolve(MasqueradeIds.RecordBuff, out var record)
+             && record.CardIds.Contains(MasqueradeIds.Staff)
+             && (record.Fields & TerriasPresentationDirtyFields.Description) != 0,
+            "aspects stacks invalidate the derived staff's actual damage preview");
         foreach (var buffId in TerriasBuffPresentationDependencyCatalog.OwnedBuffIds)
         {
             True(TerriasBuffPresentationDependencyCatalog.TryResolve(buffId, out _),
@@ -2437,6 +2443,42 @@ internal static partial class Program
         FightCardManager.Instance.usedCardList.Clear();
         True(CardApi.AddCardToDiscardPile(executor, TerriasIds.ForgottenCardId), "CardApi can create a combat card directly in the discard pile");
         Equal(TerriasIds.ForgottenCardId, CardConfigApi.Id(FightCardManager.Instance.usedCardList.Single()), "Discard-pile grants preserve the resolved card id");
+        var previousUi = Witch.UI.UIManager.Instance.FightUi;
+        var previousHand = Witch.UI.Window.FightUI.cardItemList.ToArray();
+        var handUi = new Witch.UI.Window.FightUI { CardTopCount = 1 };
+        Witch.UI.UIManager.Instance.FightUi = handUi;
+        Witch.UI.Window.FightUI.cardItemList.Clear();
+        FightCardManager.Instance.cardList.Clear();
+        try
+        {
+            handUi.createCardQueue.Enqueue(new DataConfig(new Dictionary<string, string> { ["Id"] = "occupied" }));
+            var full = CardApi.GrantCardToHand(executor, CardGrantRequest.ToHand("spark").RequireHandAdmission());
+            False(full.Success, "a required-hand grant rejects a slot already reserved by the native queue");
+            Equal("hand-capacity", full.FailureStep, "full-hand failure is classified before creating a card");
+            Equal(0, FightCardManager.Instance.cardList.Count, "a full-hand grant leaves no new card in the draw pile");
+            handUi.createCardQueue.Clear();
+            var accepting = new ScriptExecutor { CardDelivery = data =>
+            {
+                FightCardManager.Instance.cardList.Remove((DataConfig)data);
+                handUi.createCardQueue.Enqueue((DataConfig)data);
+            }};
+            var accepted = CardApi.GrantCardToHand(accepting, CardGrantRequest.ToHand("spark").RequireHandAdmission());
+            True(accepted.Success && handUi.createCardQueue.Contains(accepted.Config!), "required-hand success means native hand admission");
+            handUi.createCardQueue.Clear();
+            var competing = new DataConfig(new Dictionary<string, string> { ["Id"] = "competing" });
+            var raced = new ScriptExecutor { CardDelivery = _ => handUi.createCardQueue.Enqueue(competing) };
+            var deferred = CardApi.GrantCardToHand(raced, CardGrantRequest.ToHand("spark").RequireHandAdmission());
+            False(deferred.Success, "a slot taken during delivery cannot be reported as hand success");
+            Equal("hand-admission", deferred.FailureStep, "native fallback is distinguished from accepted hand delivery");
+            Equal(0, FightCardManager.Instance.cardList.Count, "rejected hand delivery removes its temporary draw-pile instance");
+            True(handUi.createCardQueue.Single() == competing, "rollback preserves another caller's queued card");
+        }
+        finally
+        {
+            Witch.UI.UIManager.Instance.FightUi = previousUi;
+            Witch.UI.Window.FightUI.cardItemList.Clear();
+            Witch.UI.Window.FightUI.cardItemList.AddRange(previousHand);
+        }
         AuraBattleLifecycleStateRuntime.End(71);
     }
 

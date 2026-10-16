@@ -70,6 +70,8 @@ public sealed class CustomCardPreviewBootstrap:MonoBehaviour
             yield return NodeZoomContract(controller,go,size);
             yield return NumericInputContract(controller,go,size);
             yield return StateGuideContract(controller,go,size);
+            yield return EditingAndSharingContract(controller,go,size);
+            yield return CanvasArtworkContract(controller,go,size);
             Invoke(controller,"Preview");yield return null;yield return null;Capture("preview-"+size.x,go.transform,size);Click("关闭",last:true);yield return null;
             Click("更多");yield return null;Capture("menu-"+size.x,go.transform,size);Click("节点指南",last:true);yield return null;
             Click("返回编辑",last:true);yield return null;
@@ -95,7 +97,7 @@ public sealed class CustomCardPreviewBootstrap:MonoBehaviour
             if(CustomCardPreviewHost.LiveViews!=0)throw new Exception("Closed workspace retained native preview content.");
         }
         yield return NativeUiRenderProbe.Run(canvas,camera,output);
-        File.WriteAllText(Path.Combine(output,"report.json"),JsonConvert.SerializeObject(new{success=!failed,cases,interactions,lifecycle,performance,productionFeatureSources=true,hostServicesAdapted=true,nativePngDecoded=true,nativeDictionaryRendering=false,previewLifecycle=true,stableWorkspace=true,embeddedPainting=true,designGeometry=true,scaledClipping=true,modalLayering=true,fullWindow=true,nodeZoomBounds=true,inputEditing=true,numericFormats=true,trialRemoved=true,stateWorkflow=true,guideContextPreserved=true,draftLifecycle=true,unityVersion=Application.unityVersion},Formatting.Indented));
+        File.WriteAllText(Path.Combine(output,"report.json"),JsonConvert.SerializeObject(new{success=!failed,cases,interactions,lifecycle,performance,productionFeatureSources=true,hostServicesAdapted=true,nativePngDecoded=true,nativeDictionaryRendering=false,previewLifecycle=true,stableWorkspace=true,embeddedPainting=true,designGeometry=true,scaledClipping=true,modalLayering=true,fullWindow=true,nodeZoomBounds=true,inputEditing=true,numericFormats=true,trialRemoved=true,stateWorkflow=true,guideContextPreserved=true,draftLifecycle=true,editingAndSharing=true,canvasArtwork=true,unityVersion=Application.unityVersion},Formatting.Indented));
         Application.Quit(failed?1:0);
     }
     private IEnumerator GraphInteractions(CustomCardWorkshopController controller,GameObject canvas,Vector2Int size)
@@ -211,7 +213,7 @@ public sealed class CustomCardPreviewBootstrap:MonoBehaviour
         if(!note.Label.Contains("\n"))throw new Exception("Focus refresh erased note text at "+size.x);
         graph.SelectNode(note.Id);graph.Delete();yield return null;Click("撤销");yield return null;yield return null;
         doc=(CustomCardDocument)controller.GetType().GetField("doc",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(controller);graph=FindObjectOfType<CustomCardGraphEditor>();
-        if(!doc.Graph.Nodes.Any(n=>n.Kind==CardNodeKind.Note&&n.Label.Contains("\n")))throw new Exception("Undo lost annotation text at "+size.x+"; notes="+string.Join(";",doc.Graph.Nodes.Where(n=>n.Kind==CardNodeKind.Note).Select(n=>n.Label))+"; history="+((List<string>)controller.GetType().GetField("undo",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(controller)).Count);
+        if(!doc.Graph.Nodes.Any(n=>n.Kind==CardNodeKind.Note&&n.Label.Contains("\n")))throw new Exception("Undo lost annotation text at "+size.x+"; notes="+string.Join(";",doc.Graph.Nodes.Where(n=>n.Kind==CardNodeKind.Note).Select(n=>n.Label)));
         // The right-click canvas menu uses the same authoritative note factory.
         var e=new PointerEventData(EventSystem.current){button=PointerEventData.InputButton.Right,position=RectTransformUtility.WorldToScreenPoint(camera,graph.Viewport.TransformPoint(new Vector3(100,-100,0))),pointerPressRaycast=new RaycastResult{module=canvas.GetComponent<GraphicRaycaster>()}};
         graph.BackgroundClick(e);yield return null;Click("注释",last:true);yield return null;
@@ -245,7 +247,28 @@ public sealed class CustomCardPreviewBootstrap:MonoBehaviour
         var d=new CustomCardDocument{Name="星火"};d.Artwork=new(){UsePixels=true,Size=64,Pixels=Convert.ToBase64String(CardPixelCanvas.Template(64,0))};
         return d;
     }
-    private static void Set(object o,string n,object v)=>o.GetType().GetField(n,BindingFlags.Instance|BindingFlags.NonPublic).SetValue(o,v);
+    private static void Set(object o,string n,object v)
+    {
+        // Synthetic scenarios discard their temporary edits explicitly; lifecycle
+        // regressions below use normal close and never call this reset.
+        if(o is CustomCardWorkshopController&&n=="dirty"&&v is bool dirty&&!dirty)
+        {
+            var flags=BindingFlags.Instance|BindingFlags.NonPublic;
+            var doc=(CustomCardDocument)o.GetType().GetField("doc",flags).GetValue(o);
+            ((CardBlueprintHistory)o.GetType().GetField("history",flags).GetValue(o)).MarkSaved(doc);
+
+        }
+        o.GetType().GetField(n,BindingFlags.Instance|BindingFlags.NonPublic).SetValue(o,v);
+        if(o is CustomCardWorkshopController&&n=="doc")
+        {
+            var flags=BindingFlags.Instance|BindingFlags.NonPublic;
+            o.GetType().GetField("hasDocument",flags).SetValue(o,true);
+            ((Dictionary<string,string>)o.GetType().GetField("inputBuffers",flags).GetValue(o)).Clear();
+            o.GetType().GetField("graphView",flags).SetValue(o,null);
+            o.GetType().GetField("graphDocumentId",flags).SetValue(o,"");
+            ((CardBlueprintHistory)o.GetType().GetField("history",flags).GetValue(o)).Clear();
+        }
+    }
     private static void ValidateDesign(CustomCardWorkshopController owner,int page)
     {
         Transform Find(string name)=>owner.GetComponentsInChildren<Transform>().First(t=>t.name==name);
@@ -292,6 +315,101 @@ public sealed class CustomCardPreviewBootstrap:MonoBehaviour
             if(factor==.4f)Capture("graph-overview-"+size.x,root.transform,size);
         }
         graph.Blueprint.Zoom=zoom;graph.Blueprint.PanX=pan.x;graph.Blueprint.PanY=pan.y;graph.ApplyView();yield return null;
+    }
+    private IEnumerator CanvasArtworkContract(CustomCardWorkshopController controller,GameObject canvas,Vector2Int size)
+    {
+        var doc=new CustomCardDocument{Name="画布卡面验收"};Set(controller,"doc",doc);Set(controller,"dirty",false);Set(controller,"tab",2);Set(controller,"showGameArtwork",false);Invoke(controller,"Render");yield return null;yield return null;
+        if(controller.GetComponentsInChildren<TMP_Text>().Any(t=>t.text=="模板"||t.text=="32 × 32"))throw new Exception("Retired pixel template or 32px control remains.");
+        var atlas=new Texture2D(256,128,TextureFormat.RGBA32,false);var colors=Enumerable.Repeat(new Color32(0,255,0,255),256*128).ToArray();
+        for(int y=32;y<96;y++)for(int x=64;x<192;x++)colors[y*256+x]=x<128?new Color32(255,255,255,255):new Color32(184,46,53,128);
+        atlas.SetPixels32(colors);atlas.Apply(false,true);
+        var sprite=Sprite.Create(atlas,new Rect(64,32,128,64),new(.5f,.5f));
+        using(var extracted=CustomCardImageSource.FromSprite(sprite))
+        {
+            if(extracted.Raster.Width!=128||extracted.Raster.Height!=64||extracted.Raster.Pixels.Any(p=>p==0x00FF00FF))throw new Exception("Sprite extraction included neighboring atlas images.");
+            uint pixel=extracted.Raster.Pixels[127];
+            if(Math.Abs((int)(pixel>>24)-184)>3||Math.Abs((int)(pixel&255)-128)>2)throw new Exception("GPU readback changed sprite color/alpha: "+pixel.ToString("X8"));
+        }
+        CustomCardArtworkCatalog.FixtureSprite=sprite;Set(controller,"showGameArtwork",true);Invoke(controller,"Render");yield return null;yield return null;
+        var browser=controller.GetComponentInChildren<CustomCardArtworkBrowser>();var original=JsonConvert.SerializeObject(doc.Artwork);var dirtyBefore=(bool)controller.GetType().GetField("dirty",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(controller);
+        browser.GetType().GetMethod("Select",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(browser,new object[]{new CustomCardArtworkEntry{Key="fixture-art",Name="图集卡面"}});yield return null;
+        if(JsonConvert.SerializeObject(doc.Artwork)!=original||(bool)controller.GetType().GetField("dirty",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(controller)!=dirtyBefore)throw new Exception("Material browsing altered the canvas.");
+        Click("再创作");yield return null;yield return null;
+        var converted=Convert.FromBase64String(doc.Artwork.Pixels);
+        if(!doc.Artwork.UsePixels||doc.Artwork.TemplateIcon!=""||converted.Take(16*64).Any(p=>p!=0)||!converted.Any(p=>p!=0))throw new Exception("Recreation did not fit image into a portable canvas.");
+        Capture("recreate-"+size.x,canvas.transform,size);Click("撤销");yield return null;yield return null;
+        if(JsonConvert.SerializeObject(doc.Artwork)!=original)throw new Exception("Recreation cannot undo to the original canvas.");
+        var editor=controller.GetComponentInChildren<CardPixelEditorController>();
+        var pixels=new uint[128*64];for(int y=0;y<64;y++)for(int x=0;x<128;x++)pixels[y*128+x]=x<64?0xFFFFFFFFu:0xB82E35FFu;
+        CustomCardCropDialog.Show(editor.transform,CustomCardImageSource.FromRaster(new CardImageRaster(128,64,pixels)),64,editor.CommitImport);yield return null;yield return null;
+        var crop=FindObjectOfType<CustomCardCropDialog>();Click("裁剪铺满");crop.Zoom(2);yield return null;
+        var viewport=crop.GetComponentsInChildren<RectTransform>().First(r=>r.name=="CropViewport");
+        var pointer=new PointerEventData(EventSystem.current){position=RectTransformUtility.WorldToScreenPoint(camera,viewport.position),button=PointerEventData.InputButton.Left,pointerPressRaycast=new RaycastResult{module=canvas.GetComponent<GraphicRaycaster>()}};
+        crop.Begin(pointer);pointer.position+=new Vector2(80,0);crop.Drag(pointer);yield return null;yield return null;
+        var expected=crop.Generate();yield return new WaitForSeconds(.08f);Capture("crop-preview-"+size.x,canvas.transform,size);
+        var outputPreview=crop.GetComponentsInChildren<Transform>().First(t=>t.name=="CropPixels") as RectTransform;
+        if(Mathf.Abs(outputPreview.rect.width-outputPreview.rect.height)>1)throw new Exception("Pixel result preview was stretched by its layout.");
+        if(JsonConvert.SerializeObject(doc.Artwork)!=original)throw new Exception("Crop preview altered canvas before confirmation.");
+        Click("取消");yield return null;yield return null;
+        if(JsonConvert.SerializeObject(doc.Artwork)!=original||CustomCardImageSource.LiveSources!=0)throw new Exception("Crop cancellation changed the canvas or leaked its image.");
+        CustomCardCropDialog.Show(editor.transform,CustomCardImageSource.FromRaster(new CardImageRaster(128,64,pixels)),128,editor.CommitImport);yield return null;yield return null;
+        crop=FindObjectOfType<CustomCardCropDialog>();expected=crop.Generate();Click("确定");yield return null;yield return null;
+        if(doc.Artwork.Size!=128||doc.Artwork.Pixels!=expected.Pixels||CustomCardImageSource.LiveSources!=0)throw new Exception("Crop confirmation did not commit the exact staged result and release the image.");
+        Click("撤销");yield return null;yield return null;
+        if(JsonConvert.SerializeObject(doc.Artwork)!=original)throw new Exception("Import undo lost the original artwork partition.");
+        editor=controller.GetComponentInChildren<CardPixelEditorController>();
+        CustomCardCropDialog.Show(editor.transform,CustomCardImageSource.FromRaster(new CardImageRaster(128,64,pixels)),64,editor.CommitImport);yield return null;
+        var cropRoot=FindObjectOfType<CustomCardCropDialog>().transform.parent.gameObject;cropRoot.SetActive(false);Destroy(cropRoot);yield return null;yield return null;
+        if(CustomCardImageSource.LiveSources!=0)throw new Exception("Interrupted crop preview retained its image.");
+        CustomCardArtworkCatalog.FixtureSprite=null;Destroy(sprite);Destroy(atlas);
+        Set(controller,"tab",0);Invoke(controller,"Render");yield return null;
+        var map=controller.GetComponentsInChildren<Transform>(true).First(t=>t.name=="GraphMiniMap");
+        if(map.Find("ControlBorder")==null)throw new Exception("Minimap has no independent outer border.");
+        Capture("minimap-frame-"+size.x,canvas.transform,size);
+        Set(controller,"doc",Sample());Set(controller,"dirty",false);Invoke(controller,"Render");yield return null;
+    }
+    private IEnumerator EditingAndSharingContract(CustomCardWorkshopController controller,GameObject canvas,Vector2Int size)
+    {
+        var doc=new CustomCardDocument {Name="资源依赖验收"};
+        var effect=doc.Graph.Nodes[1];effect.Effect=CardEffectKind.AddBuff;effect.ResourceId="missing_mod_state";
+        doc.References=new(){new(){Kind=CardBlueprintReferenceKind.State,Id=effect.ResourceId,Name="外部状态示例",OwnerId="Example.Mod",OwnerName="示例 MOD",ObservedVersion="1.0"}};
+        Set(controller,"doc",doc);Set(controller,"tab",0);Set(controller,"dirty",false);Invoke(controller,"Render");yield return null;yield return null;
+        controller.GetType().GetMethod("ShowDependencies",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(controller,new object[]{""});yield return null;yield return null;
+        Capture("dependencies-"+size.x,canvas.transform,size);
+        if(!canvas.GetComponentsInChildren<TMP_Text>().Any(t=>t.text.Contains("本地缺失"))||controller.GetComponentsInChildren<Button>().First(b=>b.name=="CardAction.制作到仓库").interactable)
+            throw new Exception("Missing dependencies do not explain or block crafting.");
+        Click("定位：施加已有状态");yield return null;yield return null;
+        var graph=controller.GetComponentInChildren<CustomCardGraphEditor>();
+        if(!graph.Selection.Contains(effect.Id))throw new Exception("Dependency action did not locate its node.");
+        doc=new();var note=doc.Graph.Add(CardNodeKind.Note,550,100);Set(controller,"doc",doc);Invoke(controller,"Render");yield return null;yield return null;
+        graph=controller.GetComponentInChildren<CustomCardGraphEditor>();
+        var cache=(CardBlueprintCompilationCache)controller.GetType().GetField("compilationCache",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(controller);
+        int before=cache.CompilationCount;graph.BeginNoteResize();var timer=System.Diagnostics.Stopwatch.StartNew();
+        for(int i=0;i<12;i++)graph.ResizeNote(note,new Vector2(350+i,180+i));
+        graph.EndNoteResize();timer.Stop();
+        if(cache.CompilationCount!=before)throw new Exception("Layout-only annotation gesture recompiled effects.");
+        performance.Add(new{width=size.x,operation="annotation-layout",updates=12,milliseconds=timer.Elapsed.TotalMilliseconds,compilations=cache.CompilationCount-before});
+        if(size.x==1280)
+        {
+            var temporary=new List<CustomCardDocument>();
+            for(int i=0;i<128-CustomCardLibrary.List().Count;i++)temporary.Add(new(){Name="规模作品 "+i.ToString("D3")});
+            foreach(var item in temporary)CustomCardLibrary.Save(item);
+            Set(controller,"dirty",false);Set(controller,"tab",6);Invoke(controller,"Render");yield return null;yield return null;yield return null;
+            var browser=controller.GetComponentInChildren<CustomCardLibraryBrowser>();
+            var grid=browser.GetComponentInChildren<AuraTools.DetailUi.ToolboxVirtualGrid>();int reads=CustomCardLibrary.Reads;
+            var watch=System.Diagnostics.Stopwatch.StartNew();browser.Search("规");browser.Search("规模");browser.Search("规模作品");watch.Stop();yield return null;
+            if(CustomCardLibrary.Reads!=reads||grid.ViewCount>8)throw new Exception("Library search rereads storage or creates offscreen previews.");
+            var scroll=grid.GetComponentInParent<ScrollRect>();scroll.content.anchoredPosition=new Vector2(0,3000);scroll.onValueChanged.Invoke(Vector2.zero);yield return null;
+            var row=browser.GetComponentsInChildren<CustomCardLibraryRow>().First();string expected=row.Entry.Document.Id;
+            Capture("library-scale-"+size.x,canvas.transform,size);
+            performance.Add(new{operation="library-search",works=CustomCardLibrary.List().Count,searches=3,milliseconds=watch.Elapsed.TotalMilliseconds,storageReads=CustomCardLibrary.Reads-reads,views=grid.ViewCount});
+            row.Edit.onClick.Invoke();yield return null;yield return null;
+            if(canvas.transform.Find("CustomCards.Switch")!=null){Click("丢弃并切换",last:true);yield return null;yield return null;}
+            var selected=(CustomCardDocument)controller.GetType().GetField("doc",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(controller);
+            if(selected.Id!=expected)throw new Exception("Recycled library action opened an old row.");
+            foreach(var item in temporary)CustomCardLibrary.Delete(item);
+        }
+        Set(controller,"doc",Sample());Set(controller,"tab",0);Set(controller,"dirty",false);Invoke(controller,"Render");yield return null;
     }
     private IEnumerator NumericInputContract(CustomCardWorkshopController owner,GameObject root,Vector2Int size)
     {
@@ -391,58 +509,75 @@ public sealed class CustomCardPreviewBootstrap:MonoBehaviour
         var selected=graph.Selection.ToArray();var pan=new Vector2(doc.Graph.PanX,doc.Graph.PanY);
         Click("作品库");yield return null;yield return null;Click("返回编辑",last:true);yield return null;yield return null;
         graph=owner.GetComponentInChildren<CustomCardGraphEditor>();if(!selected.SequenceEqual(graph.Selection)||pan!=new Vector2(doc.Graph.PanX,doc.Graph.PanY))throw new Exception("Library return lost selection/viewport.");
-        Set(owner,"dirty",true);Click("作品库");yield return null;yield return null;Click("新建卡牌");yield return null;Click("保存并切换",last:true);yield return null;yield return null;
+        owner.Change(()=>doc.Note="切换保存验收",false);Click("作品库");yield return null;yield return null;Click("新建卡牌");yield return null;Click("保存并切换",last:true);yield return null;yield return null;
         if(CustomCardLibrary.List().All(d=>d.Id!=doc.Id)||ReferenceEquals(doc,typeof(CustomCardWorkshopController).GetField("doc",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(owner)))throw new Exception("Save-and-switch lost the previous work or did not switch.");
         Set(owner,"doc",Sample());Set(owner,"tab",0);Invoke(owner,"Render");yield return null;yield return null;
     }
     private IEnumerator DraftLifecycleContract(GameObject root)
     {
-        int initialCount=CustomCardLibrary.List().Count;
+        CustomCardEditorStore.Reset();int initialCount=CustomCardLibrary.List().Count;
         CustomCardWorkshopController Open()=>FindObjectOfType<CustomCardWorkshopController>();
-        bool Dirty(CustomCardWorkshopController editor)=>(bool)typeof(CustomCardWorkshopController).GetField("dirty",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(editor);
-        CustomCardDocument Document(CustomCardWorkshopController editor)=>(CustomCardDocument)typeof(CustomCardWorkshopController).GetField("doc",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(editor);
-        for(int i=0;i<3;i++)
-        {
-            CustomCardWorkshop.Show(root.transform);yield return null;yield return null;yield return null;
-            var editor=Open();var graph=editor.GetComponentInChildren<CustomCardGraphEditor>();var doc=Document(editor);
-            if(Dirty(editor))throw new Exception("Opening a pristine draft marks it modified through automatic viewport fitting.");
-            graph.Fit();graph.FocusNode(doc.Graph.Nodes.First(n=>n.Kind==CardNodeKind.Effect).Id);graph.PanTo(new Vector2(180,240));
-            var wheel=new PointerEventData(EventSystem.current){position=RectTransformUtility.WorldToScreenPoint(camera,graph.Viewport.TransformPoint(graph.Viewport.rect.center)),scrollDelta=new Vector2(0,1)};
-            graph.Scroll(wheel);yield return null;
-            Click("卡牌属性");yield return null;Click("卡面");yield return null;Click("作品库");yield return null;Click("返回编辑",last:true);yield return null;Click("效果蓝图");yield return null;yield return null;
-            if(Dirty(editor)||CustomCardLibrary.List().Count!=initialCount)throw new Exception("Browsing pages or moving the viewport creates a library work.");
-            if(i==1){var window=editor.transform.parent.gameObject;window.SetActive(false);Destroy(window);}
-            else editor.GetComponentsInChildren<Button>().Single(b=>b.name=="CardAction.关闭").onClick.Invoke();
-            yield return null;yield return null;
-            if(CustomCardLibrary.List().Count!=initialCount)throw new Exception("Closing/reopening an untouched draft changes the library.");
-        }
-        // A deliberate edit must still be protected by the normal close/save path.
+        CustomCardDocument Document(CustomCardWorkshopController owner)=>(CustomCardDocument)owner.GetType().GetField("doc",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(owner);
+        void Close(CustomCardWorkshopController owner)=>owner.GetComponentsInChildren<Button>().Single(button=>button.name=="CardAction.关闭").onClick.Invoke();
         CustomCardWorkshop.Show(root.transform);yield return null;yield return null;
-        var edited=Open();var current=Document(edited);var id=current.Id;
-        edited.Change(()=>current.Name="主动编辑的作品");yield return null;yield return null;
-        edited.GetComponentsInChildren<Button>().Single(b=>b.name=="CardAction.关闭").onClick.Invoke();yield return null;yield return null;
+        var owner=Open();
+        if((bool)owner.GetType().GetField("hasDocument",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(owner))throw new Exception("First launch created a blueprint implicitly.");
+        Close(owner);yield return null;yield return null;
+        CustomCardWorkshop.Show(root.transform);yield return null;yield return null;Click("新建蓝图");yield return null;yield return null;
+        owner=Open();var doc=Document(owner);var id=doc.Id;
+        owner.Change(()=>doc.Graph.Nodes[1].Number=8,false,CardBlueprintEditPart.Graph);
+        var graph=owner.GetComponentInChildren<CustomCardGraphEditor>();graph.PanTo(new Vector2(140,230));graph.SelectNode(doc.Graph.Nodes[0].Id);
+        var pan=new Vector2(doc.Graph.PanX,doc.Graph.PanY);
+        Close(owner);yield return null;yield return null;
+        if(CustomCardLibrary.List().Count!=initialCount)throw new Exception("Closing unsaved edits wrote the library.");
+        CustomCardWorkshop.Show(root.transform);yield return null;yield return null;
+        owner=Open();doc=Document(owner);graph=owner.GetComponentInChildren<CustomCardGraphEditor>();
+        if(doc.Id!=id||doc.Graph.Nodes[1].Number!=8||new Vector2(doc.Graph.PanX,doc.Graph.PanY)!=pan||!graph.Selection.Contains(doc.Graph.Nodes[0].Id))
+            throw new Exception("Reopen did not restore the same unsaved blueprint, viewport and selection.");
+        Click("卡牌属性");yield return null;yield return null;
+        var cost=owner.GetComponentsInChildren<Transform>().First(t=>t.name=="CostStepper").GetComponentInChildren<TMP_InputField>();
+        cost.text="1e";Close(owner);yield return null;yield return null;
+        CustomCardWorkshop.Show(root.transform);yield return null;yield return null;
+        owner=Open();doc=Document(owner);
+        cost=owner.GetComponentsInChildren<Transform>().First(t=>t.name=="CostStepper").GetComponentInChildren<TMP_InputField>();
+        if(cost.text!="1e")throw new Exception("Closing lost an unfinished numeric input.");
+        Click("保存");yield return null;
+        if(CustomCardLibrary.List().Count!=initialCount)throw new Exception("Saving invalid pending input changed the library.");
+        cost.text="3";cost.onEndEdit.Invoke("3");Click("保存");yield return null;yield return null;
         var saved=CustomCardLibrary.List().Single(d=>d.Id==id);
-        if(saved.Name!="主动编辑的作品"||saved.Revision!=1||CustomCardLibrary.List().Count!=initialCount+1)throw new Exception("Closing an edited draft must save exactly once.");
-        CustomCardWorkshop.Show(root.transform);yield return null;yield return null;var reopened=Open();
-        typeof(CustomCardWorkshopController).GetMethod("Switch",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(reopened,new object[]{saved});yield return null;yield return null;
-        reopened.GetComponentInChildren<CustomCardGraphEditor>().Fit();reopened.GetComponentsInChildren<Button>().Single(b=>b.name=="CardAction.关闭").onClick.Invoke();yield return null;yield return null;
-        if(CustomCardLibrary.List().Single(d=>d.Id==id).Revision!=1)throw new Exception("Viewing an existing work writes a new revision.");
-        CustomCardLibrary.Delete(saved);
-        // Explicit Save may persist the starting blueprint; no content/name heuristic may block it.
-        CustomCardWorkshop.Show(root.transform);yield return null;yield return null;var explicitEditor=Open();var explicitDoc=Document(explicitEditor);
-        Click("保存");yield return null;explicitEditor.GetComponentsInChildren<Button>().Single(b=>b.name=="CardAction.关闭").onClick.Invoke();yield return null;yield return null;
-        var explicitSaved=CustomCardLibrary.List().Single(d=>d.Id==explicitDoc.Id);
-        if(explicitSaved.Revision!=1)throw new Exception("An explicitly saved default blueprint was lost or saved twice.");CustomCardLibrary.Delete(explicitSaved);
-        // Authored layout edits and interrupted closing must still save, even though they do not alter Lua.
-        CustomCardWorkshop.Show(root.transform);yield return null;yield return null;var layoutEditor=Open();var layoutDoc=Document(layoutEditor);var graphEditor=layoutEditor.GetComponentInChildren<CustomCardGraphEditor>();
-        var effect=layoutDoc.Graph.Nodes.First(n=>n.Kind==CardNodeKind.Effect);graphEditor.SelectNode(effect.Id);
-        var drag=new PointerEventData(EventSystem.current){position=RectTransformUtility.WorldToScreenPoint(camera,graphEditor.Viewport.TransformPoint(graphEditor.Viewport.rect.center)),button=PointerEventData.InputButton.Left};
-        graphEditor.BeginMove(effect.Id,drag);drag.position+=new Vector2(80,-40);graphEditor.Move(drag);graphEditor.EndMove();
-        if(!Dirty(layoutEditor))throw new Exception("Authored node layout edit was mistaken for viewport browsing.");
-        var owned=layoutEditor.transform.parent.gameObject;owned.SetActive(false);Destroy(owned);yield return null;yield return null;
-        var layoutSaved=CustomCardLibrary.List().Single(d=>d.Id==layoutDoc.Id);
-        if(layoutSaved.Revision!=1||layoutSaved.Graph.Nodes.First(n=>n.Id==effect.Id).X!=effect.X)throw new Exception("Interrupted close lost an authored node layout edit.");CustomCardLibrary.Delete(layoutSaved);
-        if(CustomCardLibrary.List().Count!=initialCount)throw new Exception("Draft lifecycle acceptance left temporary works.");
+        if(saved.Cost!=3||saved.Graph.Nodes[1].Number!=8||saved.Revision!=1)throw new Exception("Explicit save did not commit current work.");
+        owner.Change(()=>doc.Graph.Nodes[1].Number=10,false,CardBlueprintEditPart.Graph);
+        Click("卡面");yield return null;yield return null;Click("填充");
+        var pixel=owner.GetComponentInChildren<CardPixelEditorController>();pixel.Zoom(2);
+        var pixelView=pixel.CaptureView();var interrupted=owner.transform.parent.gameObject;
+        interrupted.SetActive(false);Destroy(interrupted);yield return null;yield return null;
+        CustomCardWorkshop.Show(root.transform);yield return null;yield return null;yield return null;
+        owner=Open();doc=Document(owner);pixel=owner.GetComponentInChildren<CardPixelEditorController>();
+        if(doc.Graph.Nodes[1].Number!=10||CustomCardLibrary.List().Single(d=>d.Id==id).Graph.Nodes[1].Number!=8||pixel.CaptureView().Zoom!=pixelView.Zoom||pixel.CaptureView().Tool!=2)
+            throw new Exception("Editor recovery overwrote saved content or lost painting state.");
+        Click("撤销");yield return null;yield return null;
+        if(Document(owner).Graph.Nodes[1].Number!=8)throw new Exception("Recovered undo history is incomplete.");
+        Click("重做");yield return null;yield return null;
+        if(Document(owner).Graph.Nodes[1].Number!=10)throw new Exception("Recovered redo history is incomplete.");
+        Click("作品库");yield return null;Click("新建卡牌");yield return null;Click("取消",last:true);yield return null;
+        if(Document(owner).Id!=id)throw new Exception("Canceling new changed the current work.");
+        Click("新建卡牌");yield return null;Click("丢弃并切换",last:true);yield return null;yield return null;
+        var newId=Document(owner).Id;
+        if(newId==id||CustomCardLibrary.List().Count!=initialCount+1)throw new Exception("New/discard wrote an extra library row.");
+        Close(owner);yield return null;yield return null;
+        CustomCardWorkshop.Show(root.transform);yield return null;yield return null;owner=Open();
+        if(Document(owner).Id!=newId)throw new Exception("Untitled new draft did not resume with stable identity.");
+        owner.GetType().GetMethod("Switch",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(owner,new object[]{saved});yield return null;
+        Click("丢弃并切换",last:true);yield return null;yield return null;doc=Document(owner);
+        owner.Change(()=>doc.Graph.Nodes[1].Number=12,false,CardBlueprintEditPart.Graph);
+        Click("作品库");yield return null;Click("新建卡牌");yield return null;Click("保存并切换",last:true);yield return null;yield return null;
+        var latest=CustomCardLibrary.List().Single(d=>d.Id==id);
+        if(latest.Graph.Nodes[1].Number!=12||latest.Revision!=2||CustomCardLibrary.List().Count!=initialCount+1)throw new Exception("Save-and-new did not update the original work exactly once.");
+        CustomCardEditorStore.FailNext=true;
+        if(owner.SaveBeforeClose()||!owner.gameObject.activeInHierarchy)throw new Exception("Checkpoint failure allowed destructive close.");
+        Close(owner);yield return null;yield return null;
+        CustomCardLibrary.Delete(latest);CustomCardEditorStore.Reset();
+        if(CustomCardLibrary.List().Count!=initialCount)throw new Exception("Editor-session acceptance left library records.");
     }
     private IEnumerator ModalLayerContract(GameObject root,Canvas canvas)
     {
@@ -452,6 +587,7 @@ public sealed class CustomCardPreviewBootstrap:MonoBehaviour
         CustomCardUi.AddImage(source,new Color(.08f,.06f,.25f));
         var launch=CustomCardWorkshopController.Button(source.transform,"打开工坊",()=>CustomCardWorkshop.Show(source.transform),100);
         launch.onClick.Invoke();yield return null;yield return null;
+        Click("新建蓝图");yield return null;yield return null;
         var controller=FindObjectOfType<CustomCardWorkshopController>();var modal=controller.transform.parent;
         void BlockedBy(Transform expected)
         {

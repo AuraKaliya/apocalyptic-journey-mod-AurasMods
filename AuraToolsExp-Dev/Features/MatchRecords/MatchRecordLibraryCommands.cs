@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -20,7 +21,7 @@ internal static partial class MatchRecordLibraryPresenter
         var id = editingId; var tags = editingTags; var notes = editingNotes;
         RunLibraryOperation("LibrarySaveMetadata", () => MatchRecordStorage.Database.UpdateMetadata(id, tags, notes), saved =>
         {
-            message = saved ? "标签和备注已保存。" : "记录不存在，未保存。";
+            message = saved ? TextCatalog.Text("标签和备注已保存。") : TextCatalog.Text("记录不存在，未保存。");
             if (saved && editingId == id) editingId = "";
         });
     }
@@ -40,8 +41,8 @@ internal static partial class MatchRecordLibraryPresenter
         }, result =>
         {
             SelectedIds.ExceptWith(result.exported);
-            message = "已导出 " + result.exported.Count + " 条回放。";
-            if (result.errors.Count > 0) message += "失败 " + result.errors.Count + " 条：" + string.Join("；", result.errors.Take(2));
+            message = TextCatalog.Text("已导出 {0} 条回放。", result.exported.Count);
+            if (result.errors.Count > 0) message += TextCatalog.Text("失败 {0} 条：{1}", result.errors.Count, string.Join("；", result.errors.Take(2)));
         });
     }
 
@@ -53,11 +54,11 @@ internal static partial class MatchRecordLibraryPresenter
         RunLibraryOperation("LibraryMove", () =>
         {
             var store = MatchRecordStorage.Database;
-            if (store.Get(id) == null) throw new InvalidOperationException("对局记录已不存在。");
-            if (!store.SetCollection(id, destination)) throw new InvalidOperationException("对局记录已不存在。");
+            if (store.Get(id) == null) throw new InvalidOperationException(TextCatalog.Text("对局记录已不存在。"));
+            if (!store.SetCollection(id, destination)) throw new InvalidOperationException(TextCatalog.Text("对局记录已不存在。"));
             if (destination == MatchRecordCollections.Auto) store.EnforceAutoLimit(limit);
             return destination;
-        }, value => message = value == MatchRecordCollections.Favorite ? "已移入收藏。" : "已移回自动记录。");
+        }, value => message = value == MatchRecordCollections.Favorite ? TextCatalog.Text("已移入收藏。") : TextCatalog.Text("已移回自动记录。"));
     }
 
     private static void ImportPackages()
@@ -70,24 +71,24 @@ internal static partial class MatchRecordLibraryPresenter
         }, preview =>
         {
             pendingImportPreview = preview; pendingImportPath = preview?.Path ?? "";
-            message = preview == null ? "导入目录中没有回放包。" : preview.CompatibilityMessage + " 请确认当前预览后导入。";
+            message = preview == null ? TextCatalog.Text("导入目录中没有回放包。") : TextCatalog.Text("{0} 请确认当前预览后导入。", preview.CompatibilityMessage);
         });
     }
 
     private static void PickPackage()
     {
-        OptionalFileDialog.PickFileAsync("导入 AuraTools 对局回放",
-            new[] { new OptionalFileDialogFilter("AuraTools 回放包", "*.aurareplay"), new OptionalFileDialogFilter("所有文件", "*.*") },
+        OptionalFileDialog.PickFileAsync(TextCatalog.Text("导入 AuraTools 对局回放"),
+            new[] { new OptionalFileDialogFilter(TextCatalog.Text("AuraTools 回放包"), "*.aurareplay"), new OptionalFileDialogFilter(TextCatalog.Text("所有文件"), "*.*") },
             "aurareplay", MatchRecordStorage.ImportsDirectory, result =>
             {
                 if (result.Selected)
                     RunLibraryOperation("LibraryInspect", () => MatchReplayPackageService.Inspect(result.Path), preview =>
                     {
                         pendingImportPreview = preview; pendingImportPath = result.Path;
-                        message = preview.CompatibilityMessage + " 请确认后导入。";
+                        message = TextCatalog.Text("{0} 请确认后导入。", preview.CompatibilityMessage);
                     });
                 else if (result.Status != OptionalFileDialogStatus.Cancelled)
-                { message = "文件选择器不可用，可将回放包放入导入目录后扫描。"; RefreshStatus(); }
+                { message = TextCatalog.Text("文件选择器不可用，可将回放包放入导入目录后扫描。"); RefreshStatus(); }
             });
     }
 
@@ -108,13 +109,13 @@ internal static partial class MatchRecordLibraryPresenter
                     var completed = Path.Combine(inbox, "Imported"); Directory.CreateDirectory(completed);
                     AuraSharedFileStore.MoveFile(AuraToolsIds.ModId, path, UniqueLibraryPath(Path.Combine(completed, Path.GetFileName(path))));
                 }
-                catch (Exception ex) { warning = " 源文件归档失败：" + ex.Message; }
+                catch (Exception ex) { warning = TextCatalog.Text(" 源文件归档失败：{0}", ex.Message); }
             return warning;
         }, warning =>
         {
             collection = MatchRecordCollections.Favorite; ResetPaging();
             pendingImportPath = ""; pendingImportPreview = null;
-            message = "回放包已写入收藏。" + warning;
+            message = TextCatalog.Text("回放包已写入收藏。{0}", warning);
         });
     }
 
@@ -122,13 +123,13 @@ internal static partial class MatchRecordLibraryPresenter
     {
         if (!string.Equals(armedDeleteId, id, StringComparison.Ordinal))
         {
-            armedDeleteId = id; message = "再次点击该记录的“确认删除”即可永久删除。";
+            armedDeleteId = id; message = TextCatalog.Text("再次点击该记录的“确认删除”即可永久删除。");
             RefreshRecordRow(id); RefreshStatus(); return;
         }
         RunLibraryOperation("LibraryDelete", () => MatchRecordStorage.Database.Delete(id), removed =>
         {
             SelectedIds.Remove(id); armedDeleteId = "";
-            message = removed ? "对局记录已删除。" : "该记录已不存在。";
+            message = removed ? TextCatalog.Text("对局记录已删除。") : TextCatalog.Text("该记录已不存在。");
         });
     }
 
@@ -136,14 +137,14 @@ internal static partial class MatchRecordLibraryPresenter
     {
         if (!clearArmed)
         {
-            clearArmed = true; message = "再次点击将清空当前分类中已经结束的记录。"; Build(); return;
+            clearArmed = true; message = TextCatalog.Text("再次点击将清空当前分类中已经结束的记录。"); Build(); return;
         }
         var selectedCollection = collection;
         RunLibraryOperation("LibraryClear", () => selectedCollection == AdventureCollection
             ? DamageHistoryStorage.Database.ClearAdventures() : MatchRecordStorage.Database.Clear(selectedCollection), removed =>
         {
             clearArmed = false; SelectedIds.Clear(); ResetPaging();
-            message = "已清空 " + removed + " 条记录。";
+            message = TextCatalog.Text("已清空 {0} 条记录。", removed);
         });
     }
 }

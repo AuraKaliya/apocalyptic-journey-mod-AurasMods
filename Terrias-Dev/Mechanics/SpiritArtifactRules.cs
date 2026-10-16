@@ -1,3 +1,5 @@
+using Terrias.Dll.Infrastructure;
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -68,15 +70,15 @@ public static class SpiritArtifactRoller
     {
         inventory ??= new SpiritArtifactInventory();
         if (!SpiritArtifactRegistry.IsReady)
-            return Failure("圣遗物注册表尚未就绪。");
+            return Failure(TextCatalog.Text("圣遗物注册表尚未就绪。"));
 
         var rules = SpiritArtifactRegistry.DrawRules;
         var pool = SpiritArtifactRegistry.Pool(requestedPoolId);
         var targetSetId = (requestedTargetSetId ?? "").Trim();
         if (pool == null || !pool.SetIds.Contains(targetSetId, StringComparer.Ordinal))
-            return Failure("请选择当前祈愿池中的目标套装。");
+            return Failure(TextCatalog.Text("请选择当前祈愿池中的目标套装。"));
         if ((inventory.Artifacts?.Count ?? 0) + rules.Count > SpiritArtifactRegistry.InventoryCapacity)
-            return Failure("圣遗物仓库空间不足。");
+            return Failure(TextCatalog.Text("圣遗物仓库空间不足。"));
 
         var rarities = new List<int>(rules.Count);
         var rarityPity = Math.Max(0, inventory.RarityPity);
@@ -113,12 +115,12 @@ public static class SpiritArtifactRoller
             }
             var slotId = SpiritArtifactSlots.All[random.Next(SpiritArtifactSlots.All.Count)];
             var piece = SpiritArtifactRegistry.PieceFor(setId, slotId);
-            if (piece == null) return Failure("目标套装缺少有效部件：" + setId + "/" + slotId);
+            if (piece == null) return Failure(TextCatalog.Text("目标套装缺少有效部件：{0}/{1}", setId, slotId));
             var mainStatId = slotId == SpiritArtifactSlots.Flower
                 ? SpiritArtifactStats.Life
                 : SpiritArtifactStats.MainChoiceStats[random.Next(SpiritArtifactStats.MainChoiceStats.Count)];
             var mainRange = SpiritArtifactRegistry.Range(mainStatId, rarity, main: true);
-            if (mainRange.Minimum <= 0) return Failure("主词条数值范围缺失：" + mainStatId);
+            if (mainRange.Minimum <= 0) return Failure(TextCatalog.Text("主词条数值范围缺失：{0}", mainStatId));
             results.Add(new SpiritArtifactInstance
             {
                 ArtifactUid = Guid.NewGuid().ToString("N"),
@@ -197,6 +199,6 @@ public static class SpiritArtifactRoller
 
     private static SpiritArtifactDrawPlan Failure(string reason)
     {
-        return new SpiritArtifactDrawPlan { Reason = reason ?? "圣遗物抽取失败。" };
+        return new SpiritArtifactDrawPlan { Reason = reason ?? TextCatalog.Text("圣遗物抽取失败。") };
     }
 }

@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using AuraUi.Shared;
@@ -82,12 +83,12 @@ public static class EndlessSeaRunLauncher
             saveInfo.GetValue<string>(TerriasIds.EndlessSeaRunPhaseKey),
             EndlessSeaRunPhase.Evacuating,
             StringComparison.Ordinal);
-        AddTextBlock(window.transform, TerriasIds.EndlessAbyssTitle, 28, FontStyle.Bold, TextAnchor.MiddleCenter, PromptTitle, 42f);
+        AddTextBlock(window.transform, TerriasTextCatalog.ResolveLegacy(TerriasIds.EndlessAbyssTitle), 28, FontStyle.Bold, TextAnchor.MiddleCenter, PromptTitle, 42f);
         AddTextBlock(
             window.transform,
             resumingEvacuation
-                ? "\u68c0\u6d4b\u5230\u5c1a\u672a\u5b8c\u6210\u7684\u64a4\u79bb\u7ed3\u7b97\u3002\u662f\u5426\u7ee7\u7eed\u7ed3\u7b97\uff1f"
-                : "\u68c0\u6d4b\u5230\u672a\u5b8c\u6210\u7684\u6311\u6218\u3002\u662f\u5426\u7ee7\u7eed\u4e0a\u6b21\u8fdb\u5ea6\uff1f",
+                ? TextCatalog.Text("检测到尚未完成的撤离结算。是否继续结算？")
+                : TextCatalog.Text("检测到未完成的挑战。是否继续上次进度？"),
             18,
             FontStyle.Normal,
             TextAnchor.MiddleCenter,
@@ -106,12 +107,12 @@ public static class EndlessSeaRunLauncher
         buttonLayout.childForceExpandWidth = false;
         buttonLayout.childForceExpandHeight = true;
 
-        CreatePromptButton(buttons.transform, resumingEvacuation ? "\u7ee7\u7eed\u7ed3\u7b97" : "\u7ee7\u7eed\u6311\u6218", () =>
+        CreatePromptButton(buttons.transform, resumingEvacuation ? TextCatalog.Text("继续结算") : TextCatalog.Text("继续挑战"), () =>
         {
             CloseContinuePrompt();
             ContinueRun(modeChoice, saveInfo);
         });
-        CreatePromptButton(buttons.transform, "\u91cd\u65b0\u5f00\u59cb", () =>
+        CreatePromptButton(buttons.transform, TextCatalog.Text("重新开始"), () =>
         {
             CloseContinuePrompt();
             StartNewRun(modeChoice, deleteExistingRuns: true);

@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -29,14 +30,15 @@ public static class AuraToolsSkinRuntime
     private static ModConfig? currentConfig;
     private static bool initialized;
     private static bool migratingSelection;
-    private static bool localSelectionSubscribed;
-    private static string lastBroadcastFingerprint = "";
+
+
     private static string lastInstallStatus = "Skin package not installed yet.";
-    private static IDisposable? lobbySubscription;
+
 
     public static void Initialize(ModConfig modConfig)
     {
         currentConfig = modConfig;
+        AuraToolsSkinSync.Initialize(modConfig);
         AuraToolsNativeSkinGroups.Register();
         AuraSkinRuntime.Initialize(modConfig, AuraToolsIds.ModId);
         if (!initialized)
@@ -54,37 +56,7 @@ public static class AuraToolsSkinRuntime
 
     internal static void ApplyModuleActivation(bool enabled)
     {
-        if (!initialized || currentConfig == null) return;
-        if (!enabled)
-        {
-            if (localSelectionSubscribed)
-            {
-                SkinRuntime.LocalSelectionChanged -=
-                    OnLocalSelectionChanged;
-                localSelectionSubscribed = false;
-            }
-            lobbySubscription?.Dispose();
-            lobbySubscription = null;
-            lastBroadcastFingerprint = "";
-            SkinRuntime.ClearRemoteSelections();
-            SkinRuntime.ConfigurePresentation(false, false);
-            return;
-        }
-
-        if (!localSelectionSubscribed)
-        {
-            SkinRuntime.LocalSelectionChanged += OnLocalSelectionChanged;
-            localSelectionSubscribed = true;
-        }
-        lobbySubscription ??= AuraLobbySnapshotRuntime.Register(
-            currentConfig,
-            AuraToolsIds.ModId,
-            "Skin.Selection",
-            _ => BroadcastLocalSelection(),
-            AuraToolsLog.Debug,
-            AuraToolsLog.Warn);
-        ConfigureFromSettings();
-        BroadcastLocalSelection();
+        if(initialized && currentConfig!=null)ConfigureFromSettings();
     }
 
     public static void RegisterBundledPackage()
@@ -119,7 +91,7 @@ public static class AuraToolsSkinRuntime
         if (migrated)
         {
             AuraToolsLog.Info("[Skin] migrated legacy skin selections to AuraToolsExp ownership.");
-            BroadcastLocalSelection();
+            AuraToolsSkinSync.Queue();
         }
     }
 
@@ -134,7 +106,7 @@ public static class AuraToolsSkinRuntime
         if (reloaded)
         {
             ConfigureFromSettings();
-            BroadcastLocalSelection();
+            AuraToolsSkinSync.Queue();
         }
 
         return reloaded;
@@ -146,10 +118,8 @@ public static class AuraToolsSkinRuntime
         var semanticGroups = candidates
             .GroupBy(candidate => candidate.SemanticKey, StringComparer.OrdinalIgnoreCase)
             .ToArray();
-        var summary = "共享皮肤候选：" + candidates.Count
-                      + "，语义分组：" + semanticGroups.Length
-                      + "，多提供者分组：" + semanticGroups.Count(group => group.Count() > 1);
-        var remote = SkinRuntime.RemoteStatusLines();
+        var summary = TextCatalog.Text("共享皮肤候选：{0}，语义分组：{1}，多提供者分组：{2}", candidates.Count, semanticGroups.Length, semanticGroups.Count(group => group.Count() > 1));
+        var remote = new[]{AuraToolsSkinSync.Status}.Concat(SkinRuntime.RemoteStatusLines()).ToArray();
         if (remote.Length == 0)
         {
             return new[] { lastInstallStatus, summary, "No remote skin selections received." };
@@ -175,6 +145,7 @@ public static class AuraToolsSkinRuntime
     public static IReadOnlyList<string> CandidateCareerIds()
     {
         return AuraSkin.Shared.Services.SkinRegistry.CareerIds
+            .Concat(AuraSkin.Shared.Services.SkinSelectionStore.CareerIds)
             .Where(candidate => !string.IsNullOrWhiteSpace(candidate))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(candidate => candidate, StringComparer.OrdinalIgnoreCase)
@@ -184,6 +155,17 @@ public static class AuraToolsSkinRuntime
     public static string SelectedQualifiedSkinId(string careerId)
     {
         return SkinRuntime.GetSelectedQualifiedSkinId(careerId);
+    }
+
+    internal static bool IsCandidateEnabled(string id) => AuraSkin.Shared.Services.SkinRegistry.FindQualified(id)!=null;
+
+    internal static string SelectionStatus(string careerId)
+    {
+        if(!AuraToolsConfigService.Skin.Enabled)return TextCatalog.Text("模块已关闭，显示原始外观");
+        var saved=AuraSkin.Shared.Services.SkinSelectionStore.Get(careerId);
+        if(saved.Length==0 || SelectedQualifiedSkinId(careerId).Length>0)return "";
+        return AuraToolsConfigService.Skin.IsCandidateEnabled(saved)
+            ? TextCatalog.Text("已保存的皮肤暂不可用，显示原始外观") : TextCatalog.Text("已保存的皮肤已禁用，显示原始外观");
     }
 
     public static void Select(string careerId, string qualifiedSkinId)
@@ -209,7 +191,7 @@ public static class AuraToolsSkinRuntime
             .ToArray();
         AuraToolsConfigService.Skin.SetCandidateEnabled(qualifiedSkinId, enabled, candidateIds);
         AuraToolsConfigService.SaveSkin();
-        SaveCareerOverrides(candidate.TargetCareerId);
+
         ConfigureFromSettings();
     }
 
@@ -233,215 +215,26 @@ public static class AuraToolsSkinRuntime
 
     private static void RegisterHooks(ModConfig modConfig)
     {
-        AuraToolsHookRegistry.After(modConfig, "TopBarUI.ChangeCareer", _ => BroadcastLocalSelection(), "Skin");
-        AuraToolsHookRegistry.After(modConfig, "TopBarUI.ChangeCareerAvator", _ => BroadcastLocalSelection(), "Skin");
+        AuraToolsHookRegistry.After(modConfig, "TopBarUI.ChangeCareer", _ => AuraToolsSkinSync.Queue(), "Skin");
+        AuraToolsHookRegistry.After(modConfig, "TopBarUI.ChangeCareerAvator", _ => AuraToolsSkinSync.Queue(), "Skin");
     }
 
     private static void ConfigureFromSettings()
     {
-        if (!AuraToolsConfigService.Skin.SyncRemote) { lastBroadcastFingerprint = ""; SkinRuntime.ClearRemoteSelections(); }
-        var candidates = SkinRuntime.GetAllSkinCandidates();
-        if (!migratingSelection
-            && AuraToolsConfigService.Skin.MigrateLegacyCandidateSelection(
-                candidates.Select(candidate => candidate.QualifiedSkinId)))
-        {
-            migratingSelection = true;
-            try
-            {
-                AuraToolsConfigService.SaveSkin();
-                foreach (var careerId in candidates
-                             .Select(candidate => candidate.TargetCareerId)
-                             .Distinct(StringComparer.OrdinalIgnoreCase))
-                {
-                    SaveCareerOverrides(careerId);
-                }
-            }
-            finally
-            {
-                migratingSelection = false;
-            }
-        }
-
-        var effectiveOverrides = new Dictionary<string, bool>(
-            AuraToolsConfigService.Skin.ResourceOverrides,
-            StringComparer.OrdinalIgnoreCase);
-        foreach (var careerId in candidates
-                     .Select(candidate => candidate.TargetCareerId)
-                     .Distinct(StringComparer.OrdinalIgnoreCase))
-        {
-            foreach (var pair in ReadCareerOverrides(careerId))
-            {
-                effectiveOverrides[pair.Key] = pair.Value;
-            }
-        }
-
-        SkinRuntime.ConfigurePresentation(
-            AuraToolsConfigService.Skin.Enabled,
-            AuraToolsConfigService.Skin.ShowEntrySkinButton);
-        SkinRuntime.ConfigureCandidateOverrides(effectiveOverrides);
-    }
-
-    private static AuraSharedScopeKey SkinScope(string careerId)
-    {
-        return new AuraSharedScopeKey
-        {
-            ModuleId = AuraSharedSystems.Skin,
-            FeatureId = "Skin",
-            ScopeType = "Role",
-            ScopeId = (careerId ?? "").Trim()
-        };
-    }
-
-    private static Dictionary<string, bool> ReadCareerOverrides(string careerId)
-    {
-        var document = AuraSharedResourceProtocol.ReadUserOverride(AuraToolsIds.ModId, SkinScope(careerId));
-        if (document.Revision <= 0
-            || document.Override?.Values == null
-            || !document.Override.Values.TryGetValue("resourceOverrides", out var json))
-        {
-            return new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
-        }
-
-        var parsed = AuraSharedJson.Deserialize<Dictionary<string, bool>>(json);
-        return parsed == null
-            ? new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase)
-            : new Dictionary<string, bool>(parsed, StringComparer.OrdinalIgnoreCase);
-    }
-
-    private static void SaveCareerOverrides(string careerId)
-    {
-        var normalizedCareerId = (careerId ?? "").Trim();
-        if (normalizedCareerId.Length == 0)
-        {
-            return;
-        }
-
-        var candidateIds = SkinRuntime.GetAllSkins(normalizedCareerId)
-            .Select(candidate => candidate.QualifiedSkinId)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var scopedOverrides = ReadCareerOverrides(normalizedCareerId);
-        foreach (var pair in AuraToolsConfigService.Skin.ResourceOverrides
-                     .Where(pair => candidateIds.Contains(pair.Key)))
-        {
-            scopedOverrides[pair.Key] = pair.Value;
-        }
-        var scope = SkinScope(normalizedCareerId);
-        var current = AuraSharedResourceProtocol.ReadUserOverride(AuraToolsIds.ModId, scope);
-        var values = current.Override?.Values == null
-            ? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-            : new Dictionary<string, string>(current.Override.Values, StringComparer.OrdinalIgnoreCase);
-        values["selectionMode"] = "ManualSelection";
-        values["resourceOverrides"] = AuraSharedJson.Serialize(scopedOverrides);
-        var localOverride = new AuraSharedLocalOverrideV4
-        {
-            Enabled = current.Override?.Enabled,
-            SelectionMode = AuraSharedSelectionModes.Priority,
-            ResourceOverrides = scopedOverrides,
-            Values = values
-        };
-        var written = AuraSharedResourceProtocol.WriteUserOverride(
-            AuraToolsIds.ModId,
-            scope,
-            localOverride,
-            current.Revision);
-        if (written.Conflict)
-        {
-            current = AuraSharedResourceProtocol.ReadUserOverride(AuraToolsIds.ModId, scope);
-            written = AuraSharedResourceProtocol.WriteUserOverride(
-                AuraToolsIds.ModId,
-                scope,
-                localOverride,
-                current.Revision);
-        }
-        if (!written.Success)
-        {
-            AuraToolsLog.Warn("[Skin] failed to persist role resource overrides for "
-                              + normalizedCareerId + ": " + written.Message);
-        }
-    }
-
-    private static void OnLocalSelectionChanged(SkinSelectionSnapshot snapshot)
-    {
-        BroadcastLocalSelection();
-    }
-
-    private static void BroadcastLocalSelection()
-    {
-        if (!AuraToolsConfigService.Skin.Enabled
-            || !AuraToolsConfigService.Skin.SyncRemote)
-        {
-            return;
-        }
-
-        var manager = PlayerManager.Instance;
-        if (manager == null)
-        {
-            return;
-        }
-
-        var career = RoleTable.Instance?.Career ?? GameEntryUI.career;
-        var snapshot = SkinRuntime.CreateLocalSelectionSnapshot(
-            career,
-            manager.PlayerId,
-            manager.playerInfo?.Name ?? "");
-        if (string.IsNullOrWhiteSpace(snapshot.PlayerId) || string.IsNullOrWhiteSpace(snapshot.CareerId))
-        {
-            return;
-        }
-
-        var lobbyFingerprint = string.Join(",", manager.LobbyInfos?.AddedPlayers?
-            .Where(player => player != null && !string.IsNullOrWhiteSpace(player.Id))
-            .Select(player => player.Id)
-            .OrderBy(playerId => playerId, StringComparer.Ordinal)
-            ?? Enumerable.Empty<string>());
-        var fingerprint = AuraSharedJson.Serialize(snapshot) + "|lobby=" + lobbyFingerprint;
-        if (string.Equals(lastBroadcastFingerprint, fingerprint, StringComparison.Ordinal))
-        {
-            return;
-        }
-
+        if(migratingSelection || AuraToolsSkinProfile.IsCommitting)return;
+        migratingSelection=true;
         try
         {
-            var command = new AuraSkinSelectionCommand(snapshot);
-            if (AuraToolsRpcTransport.Send(manager, command, "Skin.Selection", excludeOwner: true))
-            {
-                lastBroadcastFingerprint = fingerprint;
-            }
+            AuraToolsSkinProfile.Recover();
+            var candidates=SkinRuntime.GetAllSkinCandidates();
+            if(AuraToolsConfigService.Skin.MigrateLegacyCandidateSelection(candidates.Select(candidate=>candidate.QualifiedSkinId)))
+                AuraToolsConfigService.SaveSkin();
+            AuraToolsSkinOverrideMigration.Run(candidates.Select(candidate=>candidate.TargetCareerId).Distinct(StringComparer.OrdinalIgnoreCase).ToArray());
+            SkinRuntime.ConfigurePresentation(AuraToolsConfigService.Skin.Enabled,AuraToolsConfigService.Skin.ShowEntrySkinButton);
+            SkinRuntime.ConfigureCandidateOverrides(AuraToolsConfigService.Skin.ResourceOverrides);
         }
-        catch (Exception ex)
-        {
-            AuraToolsLog.Warn("[Skin] remote sync failed: " + ex.Message);
-        }
-    }
-}
-
-[Serializable]
-public sealed class AuraSkinSelectionCommand : RpcCommandBase, IAuraToolsServerBoundRpcCommand
-{
-    private AuraToolsRpcSender sender = AuraToolsRpcSender.Unbound;
-    public bool Accepted { get; set; }
-    public void BindServerSender(AuraToolsRpcSender value) => sender = value;
-    public override void CmdExecute()
-    {
-        Accepted = sender.IsAvailable && sender.IsLobbyMember && Snapshot != null;
-        if (!Accepted) { Snapshot = new SkinSelectionSnapshot(); return; }
-        Snapshot!.PlayerId = sender.PlayerId;
-        Snapshot.PlayerName = sender.PlayerName;
-    }
-    public AuraSkinSelectionCommand()
-    {
-        Snapshot = new SkinSelectionSnapshot();
-    }
-
-    public AuraSkinSelectionCommand(SkinSelectionSnapshot snapshot)
-    {
-        Snapshot = snapshot ?? new SkinSelectionSnapshot();
-    }
-
-    public SkinSelectionSnapshot Snapshot { get; set; }
-
-    public override void RpcExecute()
-    {
-        if (Accepted) AuraToolsSkinRuntime.ReceiveRemoteSelection(Snapshot);
+        finally {migratingSelection=false;}
+        AuraToolsSkinSync.Configure(AuraToolsConfigService.Skin.Enabled && AuraToolsConfigService.Skin.SyncRemote);
+        AuraToolsSkinSync.Queue();
     }
 }

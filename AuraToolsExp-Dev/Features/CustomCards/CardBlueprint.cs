@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -56,7 +57,7 @@ public sealed class CardGraphEdge
 public sealed class CardGraphGroup
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
-    public string Name { get; set; } = "组合片段";
+    public string Name { get; set; } = TextCatalog.Text("组合片段");
     public bool Collapsed { get; set; }
 }
 
@@ -98,14 +99,24 @@ public sealed class CardBlueprint
         var copy=fragment.Copy();var ids=copy.Nodes.ToDictionary(n=>n.Id,_=>Guid.NewGuid().ToString("N"));
         var groups=copy.Groups.ToDictionary(g=>g.Id,_=>Guid.NewGuid().ToString("N"));
         foreach(var n in copy.Nodes){n.Id=ids[n.Id];n.X+=offsetX;n.Y+=offsetY;n.GroupId=groups.TryGetValue(n.GroupId,out var group)?group:"";if(ids.TryGetValue(n.VariableId,out var captured))n.VariableId=captured;else if(n.VariableId.Length>0)n.VariableId=Guid.NewGuid().ToString("N");}
-        foreach(var e in copy.Edges){e.Id=Guid.NewGuid().ToString("N");e.From=ids[e.From];e.To=ids[e.To];}
+        var unresolved=new Dictionary<string,string>(StringComparer.Ordinal);
+        string Reference(string id)
+        {
+            if(ids.TryGetValue(id,out var mapped))return mapped;
+            if(!unresolved.TryGetValue(id,out mapped))unresolved[id]=mapped=Guid.NewGuid().ToString("N");
+            return mapped;
+        }
+        foreach(var e in copy.Edges){e.Id=Guid.NewGuid().ToString("N");e.From=Reference(e.From);e.To=Reference(e.To);}
         foreach(var g in copy.Groups)g.Id=groups[g.Id];
         Nodes.AddRange(copy.Nodes);Edges.AddRange(copy.Edges);Groups.AddRange(copy.Groups);return copy.Nodes.Select(n=>n.Id).ToArray();
     }
     public CardBlueprint Fragment(IEnumerable<string> selection)
     {
         var ids=new HashSet<string>(selection,StringComparer.Ordinal);var copy=Copy();
-        copy.Nodes.RemoveAll(n=>!ids.Contains(n.Id));copy.Edges.RemoveAll(e=>!ids.Contains(e.From)||!ids.Contains(e.To));
+        var existing=new HashSet<string>(Nodes.Select(n=>n.Id),StringComparer.Ordinal);
+        copy.Nodes.RemoveAll(n=>!ids.Contains(n.Id));
+        // An already unresolved reference is part of the draft's error state, not an external wire to discard.
+        copy.Edges.RemoveAll(e=>!ids.Contains(e.To)||(existing.Contains(e.From)&&!ids.Contains(e.From)));
         copy.Groups.RemoveAll(g=>!copy.Nodes.Any(n=>n.GroupId==g.Id));return copy;
     }
 }

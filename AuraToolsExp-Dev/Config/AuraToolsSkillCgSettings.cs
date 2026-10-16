@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -247,7 +248,7 @@ public sealed class AuraToolsSkillCgSettings
                 var manual = new RoleCgManualEntrySettings
                 {
                     CgId = "user.legacy." + SafeManualId(roleId) + "." + (index + 1),
-                    DisplayName = string.IsNullOrWhiteSpace(rule.DisplayName) ? "导入的技能 CG" : rule.DisplayName,
+                    DisplayName = string.IsNullOrWhiteSpace(rule.DisplayName) ? TextCatalog.Text("导入的技能 CG") : rule.DisplayName,
                     RoleId = roleId,
                     SignalId = "aura.role.skill.committed",
                     SkillId = rule.CardId,
@@ -762,7 +763,7 @@ public sealed class RoleCgManualEntrySettings
     public void Normalize()
     {
         CgId = (CgId ?? "").Trim();
-        DisplayName = string.IsNullOrWhiteSpace(DisplayName) ? "玩家自定义 CG" : DisplayName.Trim();
+        DisplayName = string.IsNullOrWhiteSpace(DisplayName) ? TextCatalog.Text("玩家自定义 CG") : DisplayName.Trim();
         RoleId = RoleCatalog.NormalizeRoleId(RoleId);
         SignalId = (SignalId ?? "").Trim().ToLowerInvariant();
         SkillId = (SkillId ?? "").Trim();

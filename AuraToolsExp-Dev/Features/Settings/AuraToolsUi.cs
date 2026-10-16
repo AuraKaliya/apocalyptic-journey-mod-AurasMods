@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -66,7 +67,8 @@ internal static class AuraToolsUi
     public const float RoleRowHeight = 48f;
     public const float RuleBlockHeight = 112f;
     public const float ToggleSize = 28f;
-    public const float ToolboxCategoryWidth = ToolboxVisualSpec.CategoryWidth;
+    public static float ToolboxCategoryWidth => AuraToolsText.CurrentLocale.StartsWith("en", StringComparison.OrdinalIgnoreCase)
+        ? 208f : ToolboxVisualSpec.CategoryWidth;
     public const float ToolboxHeaderHeight = ToolboxVisualSpec.HeaderHeight;
     public const float ToolboxModuleRowHeight = ToolboxVisualSpec.ModuleRowHeight;
     private static GameObject? activeSelectPopup;
@@ -494,7 +496,7 @@ internal static class AuraToolsUi
         var placeholderRect = placeholderObject.GetComponent<RectTransform>();
         placeholderRect.offsetMin = new Vector2(8f, 2f);
         placeholderRect.offsetMax = new Vector2(-8f, -2f);
-        var placeholder = ConfigureText(placeholderObject, "输入...", HintFontSize, TextAnchor.MiddleLeft, MutedText);
+        var placeholder = ConfigureText(placeholderObject, TextCatalog.Text("输入..."), HintFontSize, TextAnchor.MiddleLeft, MutedText);
 
         var input = root.AddComponent<InputField>();
         input.targetGraphic = root.GetComponent<Image>();
@@ -679,10 +681,10 @@ internal static class AuraToolsUi
                 "AuraTools.Overlay.RestoreFocus",
                 RestoreFocusNextFrame(returnFocus));
         }
-        ToolboxIconButtonV2.Create(header.transform, "action.clear", "关闭", Close, 42f, "×");
+        ToolboxIconButtonV2.Create(header.transform, "action.clear", TextCatalog.Text("关闭"), Close, 42f, "×");
         if (fullWindow)
         {
-            var back = AddButton(header.transform, "返回", Close, 80f, 40f);
+            var back = AddButton(header.transform, TextCatalog.Text("返回"), Close, 80f, 40f);
             back.transform.SetAsFirstSibling();
         }
 
@@ -742,7 +744,7 @@ internal static class AuraToolsUi
             Object.Destroy(overlay);
         }
 
-        AddButton(actions.transform, "取消", Close, 88f, StandardButtonHeight);
+        AddButton(actions.transform, TextCatalog.Text("取消"), Close, 88f, StandardButtonHeight);
         AddButton(actions.transform, confirmLabel, () =>
         {
             confirmed();

@@ -79,7 +79,7 @@ public static class TerriasBuffPresentationDependencyCatalog
 {
     private static readonly string[] TerriasOwnedBuffIds =
     {
-        "solar_radiance", "solar_coefficient", "element_pyro", "element_electro", "element_cryo",
+        "record", "solar_radiance", "solar_coefficient", "element_pyro", "element_electro", "element_cryo",
         "element_hydro", "element_dendro", "dendro_core", "frozen", "gathered_flame",
         "scorching_canopy", "samsara_garden", "body_burn", "ember", "ember_cloak",
         "solar_crown", "solar_crown_tier", "origin_core_radiance", "cycle_gathered_flame",
@@ -135,6 +135,12 @@ public static class TerriasBuffPresentationDependencyCatalog
             "blazing_crown_collapse",
             "morning_light_bulwark"
         };
+        rules["record"] = new TerriasBuffPresentationRule(
+            TerriasPresentationDirtyFields.Description | TerriasPresentationDirtyFields.Usability,
+            MasqueradeIds.Staff, MasqueradeIds.Prefix + "switch", MasqueradeIds.Prefix + "encore",
+            MasqueradeIds.Prefix + "borrow", MasqueradeIds.Prefix + "other", MasqueradeIds.Prefix + "cleanse",
+            MasqueradeIds.Prefix + "gild", MasqueradeIds.Prefix + "change", MasqueradeIds.Prefix + "unity");
+        rules[MasqueradeIds.RecordBuff] = rules["record"];
         rules["solar_radiance"] = new TerriasBuffPresentationRule(
             TerriasPresentationDirtyFields.Description,
             solarCards);

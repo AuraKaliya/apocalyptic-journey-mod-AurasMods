@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -41,12 +42,12 @@ internal static class ReplayMediaSourcePolicy
 
     internal static void ValidateManualPath(string path)
     {
-        ValidateExtension(path, ManualExtensions, "手动导入只接受 MP4 文件。");
+        ValidateExtension(path, ManualExtensions, TextCatalog.Text("手动导入只接受 MP4 文件。"));
     }
 
     internal static void ValidateLegacyPath(string path)
     {
-        ValidateExtension(path, LegacyExtensions, "旧媒体迁移只接受 AVI、MKV、MOV、MP4 或 WebM 文件。");
+        ValidateExtension(path, LegacyExtensions, TextCatalog.Text("旧媒体迁移只接受 AVI、MKV、MOV、MP4 或 WebM 文件。"));
     }
 
     internal static void ValidateProbe(string path, string formatNames, string videoCodec, string? audioCodec)
@@ -57,7 +58,7 @@ internal static class ReplayMediaSourcePolicy
         var container = reported.FirstOrDefault(Containers.Contains);
         if (string.IsNullOrWhiteSpace(container))
         {
-            throw new InvalidDataException("视频容器不在受控导入白名单中。");
+            throw new InvalidDataException(TextCatalog.Text("视频容器不在受控导入白名单中。"));
         }
         var extension = Path.GetExtension(path) ?? "";
         bool extensionMatches;
@@ -81,15 +82,15 @@ internal static class ReplayMediaSourcePolicy
         }
         if (!extensionMatches)
         {
-            throw new InvalidDataException("视频扩展名与探测到的受控容器不一致。");
+            throw new InvalidDataException(TextCatalog.Text("视频扩展名与探测到的受控容器不一致。"));
         }
         if (!VideoCodecs.Contains(videoCodec ?? ""))
         {
-            throw new InvalidDataException("视频 codec 不在受控导入白名单中：" + videoCodec);
+            throw new InvalidDataException(TextCatalog.Text("视频 codec 不在受控导入白名单中：{0}", videoCodec));
         }
         if (!string.IsNullOrWhiteSpace(audioCodec) && !AudioCodecs.Contains(audioCodec ?? ""))
         {
-            throw new InvalidDataException("音频 codec 不在受控导入白名单中：" + audioCodec);
+            throw new InvalidDataException(TextCatalog.Text("音频 codec 不在受控导入白名单中：{0}", audioCodec));
         }
     }
 
@@ -97,7 +98,7 @@ internal static class ReplayMediaSourcePolicy
     {
         if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
         {
-            throw new FileNotFoundException("视频文件不存在。", path);
+            throw new FileNotFoundException(TextCatalog.Text("视频文件不存在。"), path);
         }
         if (!allowed.Contains(Path.GetExtension(path) ?? ""))
         {

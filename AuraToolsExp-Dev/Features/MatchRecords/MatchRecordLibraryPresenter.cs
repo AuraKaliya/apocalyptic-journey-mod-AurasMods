@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -67,7 +68,7 @@ internal static partial class MatchRecordLibraryPresenter
         var window = AuraToolsUi.CreateOverlay(
             OverlayName,
             parent,
-            "对局记录",
+            TextCatalog.Text("对局记录"),
             () => { if (viewGeneration == queryGeneration) ResetState(); },
             maxWidth: 1120f);
         body = AuraToolsUi.CreateLayout("MatchRecordBody", window.transform).transform;
@@ -115,14 +116,14 @@ internal static partial class MatchRecordLibraryPresenter
         tabsLayout.childControlHeight = true;
         tabsLayout.childForceExpandWidth = false;
         tabsLayout.childForceExpandHeight = false;
-        AddCompactButton(tabs.transform, "自动记录 " + AuraToolsMatchRecordsRuntime.AutoRecordCount, () => SwitchCollection(MatchRecordCollections.Auto), 112f);
-        AddCompactButton(tabs.transform, "收藏对局 " + AuraToolsMatchRecordsRuntime.FavoriteRecordCount, () => SwitchCollection(MatchRecordCollections.Favorite), 112f);
-        AddCompactButton(tabs.transform, "冒险统计 " + MatchRecordStorage.AdventureCount, () => SwitchCollection(AdventureCollection), 112f);
+        AddCompactButton(tabs.transform, TextCatalog.Text("自动记录 {0}", AuraToolsMatchRecordsRuntime.AutoRecordCount), () => SwitchCollection(MatchRecordCollections.Auto), 112f);
+        AddCompactButton(tabs.transform, TextCatalog.Text("收藏对局 {0}", AuraToolsMatchRecordsRuntime.FavoriteRecordCount), () => SwitchCollection(MatchRecordCollections.Favorite), 112f);
+        AddCompactButton(tabs.transform, TextCatalog.Text("冒险统计 {0}", MatchRecordStorage.AdventureCount), () => SwitchCollection(AdventureCollection), 112f);
         AuraToolsUi.AddText(
             tabs.transform,
             collection == MatchRecordCollections.Auto
-                ? "上限 " + AuraToolsConfigService.MatchExperience.MatchRecords.Replay.AutoRecordLimit + " 场 · " + DatabaseSizeLabel()
-                : "永久收藏 · " + DatabaseSizeLabel(),
+                ? TextCatalog.Text("上限 {0} 场 · {1}", AuraToolsConfigService.MatchExperience.MatchRecords.Replay.AutoRecordLimit, DatabaseSizeLabel())
+                : TextCatalog.Text("永久收藏 · {0}", DatabaseSizeLabel()),
             AuraToolsUi.HintFontSize,
             TextAnchor.MiddleLeft,
             AuraToolsUi.MutedText,
@@ -130,30 +131,30 @@ internal static partial class MatchRecordLibraryPresenter
             1f);
         AddCompactButton(
             tabs.transform,
-            pendingImportPreview == null ? "导入回放" : "确认导入",
+            pendingImportPreview == null ? TextCatalog.Text("导入回放") : TextCatalog.Text("确认导入"),
             pendingImportPreview == null ? PickPackage : ConfirmImport,
             104f);
         ToolboxIconButtonV2.Create(
             tabs.transform,
             "action.folder",
-            "打开导入目录",
+            TextCatalog.Text("打开导入目录"),
             () => FileResourceUtil.OpenDirectory(MatchRecordStorage.ImportsDirectory),
             42f,
-            "夹");
+            TextCatalog.Text("夹"));
         ToolboxIconButtonV2.Create(
             tabs.transform,
             "action.search",
-            "扫描导入目录",
+            TextCatalog.Text("扫描导入目录"),
             ImportPackages,
             42f,
-            "扫");
+            TextCatalog.Text("扫"));
         ToolboxIconButtonV2.Create(
             tabs.transform,
             "action.clear",
-            clearArmed ? "再次点击，确认清空当前分类" : "清空当前分类",
+            clearArmed ? TextCatalog.Text("再次点击，确认清空当前分类") : TextCatalog.Text("清空当前分类"),
             ClearCurrent,
             42f,
-            clearArmed ? "!" : "清");
+            clearArmed ? "!" : TextCatalog.Text("清"));
 
         var filters = AuraToolsUi.CreateLayout("LibraryFilters", body);
         AuraToolsUi.SetFixedHeight(filters, AuraToolsUi.ToolbarHeight);
@@ -163,28 +164,28 @@ internal static partial class MatchRecordLibraryPresenter
         filterLayout.childControlHeight = true;
         filterLayout.childForceExpandWidth = false;
         filterLayout.childForceExpandHeight = false;
-        searchField = AddFlexibleInput(filters.transform, searchText, "搜索关卡、标签或备注…", value => SetSearch(value));
+        searchField = AddFlexibleInput(filters.transform, searchText, TextCatalog.Text("搜索关卡、标签或备注…"), value => SetSearch(value));
         AddCompactButton(filters.transform, ResultFilterLabel(), CycleResultFilter, 88f);
         AddCompactButton(filters.transform, DateFilterLabel(), CycleDateFilter, 88f);
-        AddCompactButton(filters.transform, compatibleOnly ? "仅可回放" : "全部兼容", () =>
+        AddCompactButton(filters.transform, compatibleOnly ? TextCatalog.Text("仅可回放") : TextCatalog.Text("全部兼容"), () =>
         {
             compatibleOnly = !compatibleOnly;
             ResetPaging();
             Build();
         }, 96f);
-        ToolboxIconButtonV2.Create(filters.transform, "selection.all", "选择本页", () =>
+        ToolboxIconButtonV2.Create(filters.transform, "selection.all", TextCatalog.Text("选择本页"), () =>
         {
             foreach (var item in page.Items) SelectedIds.Add(item.RecordId);
             UpdateSelectionUi();
-        }, 42f, "全");
-            selectionExportButton = AddCompactButton(filters.transform, "导出已选", ExportSelected, 112f);
+        }, 42f, TextCatalog.Text("全"));
+            selectionExportButton = AddCompactButton(filters.transform, TextCatalog.Text("导出已选"), ExportSelected, 112f);
             ToolboxIconButtonV2.Create(
                 filters.transform,
                 "action.clear",
-                "取消全部选择",
+                TextCatalog.Text("取消全部选择"),
                 () => { SelectedIds.Clear(); UpdateSelectionUi(); },
                 42f,
-                "消");
+                TextCatalog.Text("消"));
         statusLabel = AuraToolsUi.AddText(body, message, AuraToolsUi.HintFontSize, TextAnchor.MiddleLeft, AuraToolsUi.WarningText, 44f, 1f);
         statusLabel.gameObject.SetActive(!string.IsNullOrWhiteSpace(message));
 
@@ -194,10 +195,7 @@ internal static partial class MatchRecordLibraryPresenter
             var preview = pendingImportPreview;
             AuraToolsUi.AddText(
                 body,
-                "导入预览：" + AuraToolsPlayerDisplay.LevelName(preview.LevelId)
-                + " · " + FormatBytes(preview.PackageBytes)
-                + (preview.Duplicate ? " · 已在资料库中" : " · 可以导入")
-                + "\n" + Path.GetFileName(preview.Path),
+                TextCatalog.Text("导入预览：{0} · {1}{2}\n{3}", AuraToolsPlayerDisplay.LevelName(preview.LevelId), FormatBytes(preview.PackageBytes), (preview.Duplicate ? TextCatalog.Text(" · 已在资料库中") : TextCatalog.Text(" · 可以导入")), Path.GetFileName(preview.Path)),
                 AuraToolsUi.HintFontSize,
                 TextAnchor.MiddleLeft,
                 preview.Duplicate ? AuraToolsUi.WarningText : AuraToolsUi.MutedText,
@@ -209,7 +207,7 @@ internal static partial class MatchRecordLibraryPresenter
         recordScrollContent = scroll;
         if (page.Items.Count == 0)
         {
-            AuraToolsUi.AddText(scroll, "这里还没有可回放的对局。", AuraToolsUi.BodyFontSize, TextAnchor.MiddleCenter, AuraToolsUi.MutedText, 72f, 1f);
+            AuraToolsUi.AddText(scroll, TextCatalog.Text("这里还没有可回放的对局。"), AuraToolsUi.BodyFontSize, TextAnchor.MiddleCenter, AuraToolsUi.MutedText, 72f, 1f);
         }
         else
         {
@@ -227,11 +225,11 @@ internal static partial class MatchRecordLibraryPresenter
         footerLayout.childControlHeight = true;
         footerLayout.childForceExpandWidth = false;
         footerLayout.childForceExpandHeight = false;
-        var previous = AuraToolsUi.AddButton(footer.transform, "上一页", PreviousPage, 88f);
-        AuraToolsUi.SetButtonAvailable(previous, pageIndex > 0, "已经是第一页");
-        AuraToolsUi.AddText(footer.transform, "第 " + (pageIndex + 1) + " 页，共 " + page.TotalCount + " 条", AuraToolsUi.HintFontSize, TextAnchor.MiddleCenter, AuraToolsUi.Text, AuraToolsUi.TextMinHeight, 1f);
-        var next = AuraToolsUi.AddButton(footer.transform, "下一页", () => NextPage(page.NextCursor), 88f);
-        AuraToolsUi.SetButtonAvailable(next, page.HasMore, "已经是最后一页");
+        var previous = AuraToolsUi.AddButton(footer.transform, TextCatalog.Text("上一页"), PreviousPage, 88f);
+        AuraToolsUi.SetButtonAvailable(previous, pageIndex > 0, TextCatalog.Text("已经是第一页"));
+        AuraToolsUi.AddText(footer.transform, TextCatalog.Text("第 {0} 页，共 {1} 条", (pageIndex + 1), page.TotalCount), AuraToolsUi.HintFontSize, TextAnchor.MiddleCenter, AuraToolsUi.Text, AuraToolsUi.TextMinHeight, 1f);
+        var next = AuraToolsUi.AddButton(footer.transform, TextCatalog.Text("下一页"), () => NextPage(page.NextCursor), 88f);
+        AuraToolsUi.SetButtonAvailable(next, page.HasMore, TextCatalog.Text("已经是最后一页"));
         RestoreScrollState(scroll, viewState);
         UpdateSelectionUi();
         if (hadSearchFocus && searchField != null)
@@ -267,12 +265,7 @@ internal static partial class MatchRecordLibraryPresenter
                         : item.BattleTitle)
                     + "   " + ResultLabel(item.Result)
                     + "   " + LocalTime(item.EndedUtc);
-        var detail = "回合 " + item.TurnCount
-                     + "   事件 " + item.EventCount
-                     + "   DPT伤害 " + TotalDamage(item.StatisticsJson)
-                     + "   " + FormatBytes(item.CompressedBytes)
-                     + "   " + ReplayAvailabilityLabel(item)
-                     + (string.IsNullOrWhiteSpace(item.Tags) ? "" : "   标签 " + item.Tags);
+        var detail = TextCatalog.Text("回合 {0}   事件 {1}   DPT伤害 {2}   {3}   {4}{5}", item.TurnCount, item.EventCount, TotalDamage(item.StatisticsJson), FormatBytes(item.CompressedBytes), ReplayAvailabilityLabel(item), (string.IsNullOrWhiteSpace(item.Tags) ? "" : TextCatalog.Text("   标签 {0}", item.Tags)));
         SelectionViews[item.RecordId] = ToolboxCheckboxV2.Create(
             row.transform,
             SelectedIds.Contains(item.RecordId),
@@ -282,14 +275,14 @@ internal static partial class MatchRecordLibraryPresenter
         ToolboxIconButtonV2.Create(
             row.transform,
             "record.favorite",
-            item.Collection == MatchRecordCollections.Favorite ? "移回自动记录" : "收藏此对局",
+            item.Collection == MatchRecordCollections.Favorite ? TextCatalog.Text("移回自动记录") : TextCatalog.Text("收藏此对局"),
             () => Move(item),
             42f,
             item.Collection == MatchRecordCollections.Favorite ? "★" : "☆");
-        AddCompactButton(row.transform, "分析", () => MatchAnalysisPresenter.Show(host!, item), 68f);
+        AddCompactButton(row.transform, TextCatalog.Text("分析"), () => MatchAnalysisPresenter.Show(host!, item), 68f);
         var replayButton = AddCompactButton(
             row.transform,
-            canPlay ? "回放" : "仅分析",
+            canPlay ? TextCatalog.Text("回放") : TextCatalog.Text("仅分析"),
             () => Replay(item.RecordId),
             68f);
         AuraToolsUi.SetButtonAvailable(
@@ -299,7 +292,7 @@ internal static partial class MatchRecordLibraryPresenter
         ToolboxIconButtonV2.Create(
             row.transform,
             "record.more",
-            editingId == item.RecordId ? "收起更多操作" : "标签、备注与删除",
+            editingId == item.RecordId ? TextCatalog.Text("收起更多操作") : TextCatalog.Text("标签、备注与删除"),
             () => EditMetadata(item),
             42f,
             editingId == item.RecordId ? "⌃" : "⋯");
@@ -325,9 +318,9 @@ internal static partial class MatchRecordLibraryPresenter
             fieldLayout.childControlHeight = true;
             fieldLayout.childForceExpandWidth = false;
             fieldLayout.childForceExpandHeight = false;
-            AddFlexibleInput(fields.transform, editingTags, "标签（用逗号分隔）", value => editingTags = value, 180f);
-            AddFlexibleInput(fields.transform, editingNotes, "备注", value => editingNotes = value, 260f);
-            AddCompactButton(fields.transform, "保存", SaveMetadata, 68f);
+            AddFlexibleInput(fields.transform, editingTags, TextCatalog.Text("标签（用逗号分隔）"), value => editingTags = value, 180f);
+            AddFlexibleInput(fields.transform, editingNotes, TextCatalog.Text("备注"), value => editingNotes = value, 260f);
+            AddCompactButton(fields.transform, TextCatalog.Text("保存"), SaveMetadata, 68f);
 
             var actions = AuraToolsUi.CreateLayout("SecondaryActions", editor.transform);
             AuraToolsUi.SetFixedHeight(actions, 42f);
@@ -337,16 +330,16 @@ internal static partial class MatchRecordLibraryPresenter
             actionLayout.childControlHeight = true;
             actionLayout.childForceExpandWidth = false;
             actionLayout.childForceExpandHeight = false;
-            AuraToolsUi.AddText(actions.transform, "次要操作", AuraToolsUi.HintFontSize, TextAnchor.MiddleLeft, AuraToolsUi.MutedText, 40f, 1f);
+            AuraToolsUi.AddText(actions.transform, TextCatalog.Text("次要操作"), AuraToolsUi.HintFontSize, TextAnchor.MiddleLeft, AuraToolsUi.MutedText, 40f, 1f);
             AddCompactButton(
                 actions.transform,
-                item.Collection == MatchRecordCollections.Favorite ? "移回自动记录" : "移入收藏",
+                item.Collection == MatchRecordCollections.Favorite ? TextCatalog.Text("移回自动记录") : TextCatalog.Text("移入收藏"),
                 () => Move(item),
                 112f,
                 42f);
             AddCompactButton(
                 actions.transform,
-                armedDeleteId == item.RecordId ? "确认删除" : "删除记录",
+                armedDeleteId == item.RecordId ? TextCatalog.Text("确认删除") : TextCatalog.Text("删除记录"),
                 () => Delete(item.RecordId),
                 92f,
                 42f);
@@ -391,7 +384,7 @@ internal static partial class MatchRecordLibraryPresenter
 
     private static void Replay(string recordId)
     {
-        message = "正在读取回放数据…";
+        message = TextCatalog.Text("正在读取回放数据…");
         RefreshStatus();
         var returnState = CaptureReturnState(recordId);
         MatchReplayLaunchCoordinator.Start(
@@ -413,14 +406,14 @@ internal static partial class MatchRecordLibraryPresenter
 
     private static string ReplayAvailabilityLabel(MatchRecord item)
     {
-        if (CanPlayV17(item)) return "v17 可回放";
+        if (CanPlayV17(item)) return TextCatalog.Text("v17 可回放");
         if (string.Equals(item.ReplayState, MatchReplayStates.Rejected, StringComparison.OrdinalIgnoreCase))
-            return "记录已拒绝，仅保留摘要";
+            return TextCatalog.Text("记录已拒绝，仅保留摘要");
         if (string.Equals(item.ReplayState, MatchReplayStates.SummaryOnly, StringComparison.OrdinalIgnoreCase))
-            return item.CaptureDiagnostics.Count > 0 ? "回放捕获失败" : "仅保留对局摘要";
+            return item.CaptureDiagnostics.Count > 0 ? TextCatalog.Text("回放捕获失败") : TextCatalog.Text("仅保留对局摘要");
         if (string.Equals(item.ReplayState, MatchReplayStates.Corrupt, StringComparison.OrdinalIgnoreCase))
-            return "记录已损坏";
-        return "回放未完成，仅可分析";
+            return TextCatalog.Text("记录已损坏");
+        return TextCatalog.Text("回放未完成，仅可分析");
     }
 
     private static string ReplayAvailabilityDetail(MatchRecord item)
@@ -428,7 +421,7 @@ internal static partial class MatchRecordLibraryPresenter
         var label = ReplayAvailabilityLabel(item);
         return item.CaptureDiagnostics.Count == 0
             ? label
-            : label + "；诊断草稿已保留：" + string.Join("；", item.CaptureDiagnostics);
+            : TextCatalog.Text("{0}；诊断草稿已保留：{1}", label, string.Join("；", item.CaptureDiagnostics));
     }
 
     private static void SetSearch(string value)
@@ -448,7 +441,7 @@ internal static partial class MatchRecordLibraryPresenter
 
     private static string ResultFilterLabel()
     {
-        return resultFilter == "win" ? "仅胜利" : resultFilter == "loss" ? "仅失败" : "全部结果";
+        return resultFilter == "win" ? TextCatalog.Text("仅胜利") : resultFilter == "loss" ? TextCatalog.Text("仅失败") : TextCatalog.Text("全部结果");
     }
 
     private static void CycleDateFilter()
@@ -460,7 +453,7 @@ internal static partial class MatchRecordLibraryPresenter
 
     private static string DateFilterLabel()
     {
-        return dateRangeDays == 7 ? "最近7天" : dateRangeDays == 30 ? "最近30天" : "全部日期";
+        return dateRangeDays == 7 ? TextCatalog.Text("最近7天") : dateRangeDays == 30 ? TextCatalog.Text("最近30天") : TextCatalog.Text("全部日期");
     }
 
     private static void ToggleSelection(string recordId)
@@ -501,12 +494,12 @@ internal static partial class MatchRecordLibraryPresenter
         layout.childControlHeight = true;
         layout.childForceExpandWidth = false;
         layout.childForceExpandHeight = false;
-        AuraToolsUi.AddButton(tabs.transform, "自动记录 " + AuraToolsMatchRecordsRuntime.AutoRecordCount, () => SwitchCollection(MatchRecordCollections.Auto), 132f);
-        AuraToolsUi.AddButton(tabs.transform, "收藏对局 " + AuraToolsMatchRecordsRuntime.FavoriteRecordCount, () => SwitchCollection(MatchRecordCollections.Favorite), 132f);
-        AuraToolsUi.AddButton(tabs.transform, "冒险统计 " + page.TotalCount, () => SwitchCollection(AdventureCollection), 132f);
-        AuraToolsUi.AddText(tabs.transform, "DPT 冒险结算与完整对局共用一个资料库入口", AuraToolsUi.HintFontSize,
+        AuraToolsUi.AddButton(tabs.transform, TextCatalog.Text("自动记录 {0}", AuraToolsMatchRecordsRuntime.AutoRecordCount), () => SwitchCollection(MatchRecordCollections.Auto), 132f);
+        AuraToolsUi.AddButton(tabs.transform, TextCatalog.Text("收藏对局 {0}", AuraToolsMatchRecordsRuntime.FavoriteRecordCount), () => SwitchCollection(MatchRecordCollections.Favorite), 132f);
+        AuraToolsUi.AddButton(tabs.transform, TextCatalog.Text("冒险统计 {0}", page.TotalCount), () => SwitchCollection(AdventureCollection), 132f);
+        AuraToolsUi.AddText(tabs.transform, TextCatalog.Text("DPT 冒险结算与完整对局共用一个资料库入口"), AuraToolsUi.HintFontSize,
             TextAnchor.MiddleLeft, AuraToolsUi.MutedText, AuraToolsUi.TextMinHeight, 1f);
-        AuraToolsUi.AddButton(tabs.transform, clearArmed ? "确认清空" : "清空冒险统计", ClearCurrent, 112f);
+        AuraToolsUi.AddButton(tabs.transform, clearArmed ? TextCatalog.Text("确认清空") : TextCatalog.Text("清空冒险统计"), ClearCurrent, 112f);
 
         if (!string.IsNullOrWhiteSpace(message))
         {
@@ -517,7 +510,7 @@ internal static partial class MatchRecordLibraryPresenter
         recordScrollContent = scroll;
         if (page.Items.Count == 0)
         {
-            AuraToolsUi.AddText(scroll, "这里还没有冒险结算统计。", AuraToolsUi.BodyFontSize, TextAnchor.MiddleCenter, AuraToolsUi.MutedText, 72f, 1f);
+            AuraToolsUi.AddText(scroll, TextCatalog.Text("这里还没有冒险结算统计。"), AuraToolsUi.BodyFontSize, TextAnchor.MiddleCenter, AuraToolsUi.MutedText, 72f, 1f);
         }
         else
         {
@@ -526,7 +519,7 @@ internal static partial class MatchRecordLibraryPresenter
             {
                 DamageHistoryWindowRenderer.RenderOutOfRunRow(scroll, item, _ =>
                 {
-                    message = "冒险统计已删除。";
+                    message = TextCatalog.Text("冒险统计已删除。");
                     Build();
                 });
             }
@@ -540,12 +533,12 @@ internal static partial class MatchRecordLibraryPresenter
         footerLayout.childControlHeight = true;
         footerLayout.childForceExpandWidth = false;
         footerLayout.childForceExpandHeight = false;
-        var previous = AuraToolsUi.AddButton(footer.transform, "上一页", PreviousPage, 88f);
-        AuraToolsUi.SetButtonAvailable(previous, pageIndex > 0, "已经是第一页");
-        AuraToolsUi.AddText(footer.transform, "第 " + (pageIndex + 1) + " 页，共 " + page.TotalCount + " 条",
+        var previous = AuraToolsUi.AddButton(footer.transform, TextCatalog.Text("上一页"), PreviousPage, 88f);
+        AuraToolsUi.SetButtonAvailable(previous, pageIndex > 0, TextCatalog.Text("已经是第一页"));
+        AuraToolsUi.AddText(footer.transform, TextCatalog.Text("第 {0} 页，共 {1} 条", (pageIndex + 1), page.TotalCount),
             AuraToolsUi.HintFontSize, TextAnchor.MiddleCenter, AuraToolsUi.Text, AuraToolsUi.TextMinHeight, 1f);
-        var next = AuraToolsUi.AddButton(footer.transform, "下一页", () => NextPage(page.NextCursor), 88f);
-        AuraToolsUi.SetButtonAvailable(next, page.HasMore, "已经是最后一页");
+        var next = AuraToolsUi.AddButton(footer.transform, TextCatalog.Text("下一页"), () => NextPage(page.NextCursor), 88f);
+        AuraToolsUi.SetButtonAvailable(next, page.HasMore, TextCatalog.Text("已经是最后一页"));
         RestoreScrollState(scroll, viewState);
     }
 
@@ -710,10 +703,10 @@ internal static partial class MatchRecordLibraryPresenter
 
     private static string ResultLabel(string value)
     {
-        return value.IndexOf("win", StringComparison.OrdinalIgnoreCase) >= 0 ? "胜利"
-            : value.IndexOf("loss", StringComparison.OrdinalIgnoreCase) >= 0 ? "失败"
-            : value.IndexOf("escape", StringComparison.OrdinalIgnoreCase) >= 0 ? "撤退"
-            : value.IndexOf("restart", StringComparison.OrdinalIgnoreCase) >= 0 ? "重开"
+        return value.IndexOf("win", StringComparison.OrdinalIgnoreCase) >= 0 ? TextCatalog.Text("胜利")
+            : value.IndexOf("loss", StringComparison.OrdinalIgnoreCase) >= 0 ? TextCatalog.Text("失败")
+            : value.IndexOf("escape", StringComparison.OrdinalIgnoreCase) >= 0 ? TextCatalog.Text("撤退")
+            : value.IndexOf("restart", StringComparison.OrdinalIgnoreCase) >= 0 ? TextCatalog.Text("重开")
             : value;
     }
 
@@ -728,7 +721,7 @@ internal static partial class MatchRecordLibraryPresenter
     {
         try
         {
-            return "数据库 " + FormatBytes(MatchRecordStorage.DatabaseBytes);
+            return TextCatalog.Text("数据库 {0}", FormatBytes(MatchRecordStorage.DatabaseBytes));
         }
         catch
         {

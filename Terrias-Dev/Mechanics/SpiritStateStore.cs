@@ -149,12 +149,13 @@ public static class SpiritStateStore
         {
             RemoveFightRecords(state.StatusId);
             CompanionBattleStateStore.Remove(state.StatusId);
+            ClearScripts(state, source);
             var spirit = state.Spirit;
             if (spirit != null)
             {
                 UnityEngine.Object.Destroy(spirit.gameObject);
             }
-            Retired?.Invoke(state);
+            NotifyRetired(state, source);
         }
 
         TerriasLog.Debug("[Spirit] cleared from " + source + ": count=" + states.Length);
@@ -189,36 +190,46 @@ public static class SpiritStateStore
             return false;
         }
 
-        if (broadcast)
-        {
-            SpiritSummonService.BroadcastRemoval(state, source, playDeathEffect);
-        }
-
         var spirit = state.Spirit;
-        if (spirit != null)
+        try
         {
-            if (playDeathEffect)
+            if (broadcast) SpiritSummonService.BroadcastRemoval(state, source, playDeathEffect);
+            if (playDeathEffect && spirit?.Status != null && spirit.Status.state != IStatusManager.State.Dead)
             {
-                if (spirit.Status != null && spirit.Status.state != IStatusManager.State.Dead)
-                {
-                    spirit.Status.state = IStatusManager.State.Dead;
-                }
-                spirit.DeadEffect();
-            }
-            else
-            {
-                UnityEngine.Object.Destroy(spirit.gameObject);
+                spirit.Status.state = IStatusManager.State.Dead;
             }
         }
-
-        RemoveFightRecords(state.StatusId);
-        CompanionBattleStateStore.Remove(state.StatusId);
-
-        Retired?.Invoke(state);
+        finally
+        {
+            // Spirit uses a player prefab and its own attached visual proxy. Native
+            // OtherObj.DeadEffect assumes enemy death VFX and must not own this teardown.
+            RemoveFightRecords(state.StatusId);
+            CompanionBattleStateStore.Remove(state.StatusId);
+            ClearScripts(state, source);
+            NotifyRetired(state, source);
+            if (spirit != null) UnityEngine.Object.Destroy(spirit.gameObject);
+        }
         TerriasLog.Info("[Spirit] " + (playDeathEffect ? "retired" : "withdrawn") + " from " + source
             + ": status=" + state.StatusId + ", enemy=" + state.Snapshot.EnemyId);
         TerriasPerformanceCounters.Record(playDeathEffect ? "Spirit.Retired" : "Spirit.Withdrawn");
         return true;
+    }
+
+    private static void ClearScripts(SpiritState state, string source)
+    {
+        try { state.Spirit?.dataConfig?.scriptExecutor?.Clear(); }
+        catch (Exception ex) { TerriasLog.Warn("[Spirit] script cleanup failed from " + source + ": " + ex.Message); }
+    }
+
+    private static void NotifyRetired(SpiritState state, string source)
+    {
+        var handlers = Retired;
+        if (handlers == null) return;
+        foreach (Action<SpiritState> handler in handlers.GetInvocationList())
+        {
+            try { handler(state); }
+            catch (Exception ex) { TerriasLog.Warn("[Spirit] retirement observer failed from " + source + ": " + ex.Message); }
+        }
     }
 
     private static void RemoveFightRecords(string statusId)

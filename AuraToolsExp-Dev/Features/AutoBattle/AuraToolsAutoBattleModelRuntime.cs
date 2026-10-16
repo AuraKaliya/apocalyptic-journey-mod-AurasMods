@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -37,7 +38,7 @@ internal sealed class AutoBattleTrainingStatus
 
     public AutoBattleTrainingStage Stage { get; set; }
 
-    public string Message { get; set; } = "尚未开始训练";
+    public string Message { get; set; } = TextCatalog.Text("尚未开始训练");
 
     public int SampleCount { get; set; }
 
@@ -509,7 +510,7 @@ internal static class AuraToolsAutoBattleModelRuntime
             NullCombatSearchGuidanceModel.Instance;
         var policyValue = (ICombatPolicyValueModel)
             NullCombatPolicyValueModel.Instance;
-        var libraryDiagnostic = "所选模型库底模没有可加载模型";
+        var libraryDiagnostic = TextCatalog.Text("所选模型库底模没有可加载模型");
         if (TryReadLibraryBundle(
                 profile,
                 selected,
@@ -552,8 +553,7 @@ internal static class AuraToolsAutoBattleModelRuntime
                     "none",
                     StringComparison.Ordinal))
             {
-                libraryDiagnostic = "已加载驻留模型库="
-                                    + CandidateModelId(bundle);
+                libraryDiagnostic = TextCatalog.Text("已加载驻留模型库={0}", CandidateModelId(bundle));
             }
         }
 
@@ -589,22 +589,15 @@ internal static class AuraToolsAutoBattleModelRuntime
                 "none",
                 StringComparison.Ordinal)
         };
-        loaded.Diagnostic = "模型组件：策略价值="
-                            + (loaded.PolicyValueLoaded
+        loaded.Diagnostic = TextCatalog.Text("模型组件：策略价值={0}；搜索引导={1}；残差={2}；effective={3}{4}", (loaded.PolicyValueLoaded
                                 ? policyValue.ModelId
-                                : "未提供")
-                            + "；搜索引导="
-                            + (loaded.SearchGuidanceLoaded
+                                : TextCatalog.Text("未提供")), (loaded.SearchGuidanceLoaded
                                 ? guidance.ModelId
-                                : "未提供（由策略价值+PUCT运行）")
-                            + "；残差="
-                            + (loaded.ResidualLoaded
+                                : TextCatalog.Text("未提供（由策略价值+PUCT运行）")), (loaded.ResidualLoaded
                                 ? residual.ModelId
-                                : "未提供（底模可正常运行）")
-                            + "；effective=" + loaded.ModelId
-                            + (ids.Length == 0
+                                : TextCatalog.Text("未提供（底模可正常运行）")), loaded.ModelId, (ids.Length == 0
                                 ? "；" + libraryDiagnostic
-                                : "");
+                                : ""));
         lock (ResidentGate)
         {
             if (residentGeneration == generation)
@@ -634,7 +627,7 @@ internal static class AuraToolsAutoBattleModelRuntime
         var profile = NormalizeProfile(decisionProfile);
         if (!enabled)
         {
-            diagnostic = "学习型评分修正已关闭";
+            diagnostic = TextCatalog.Text("学习型评分修正已关闭");
             return NullDecisionResidualModel.Instance;
         }
 
@@ -645,7 +638,7 @@ internal static class AuraToolsAutoBattleModelRuntime
             new DecisionResidualModelDefinition());
         if (!snapshot.Found)
         {
-            diagnostic = "当前决策风格没有已安装的本地模型：" + profile;
+            diagnostic = TextCatalog.Text("当前决策风格没有已安装的本地模型：{0}", profile);
             return NullDecisionResidualModel.Instance;
         }
         if (!TryValidate(snapshot.Value, profile, out diagnostic))
@@ -660,9 +653,7 @@ internal static class AuraToolsAutoBattleModelRuntime
             return NullDecisionResidualModel.Instance;
         }
 
-        diagnostic = "已加载本地模型=" + snapshot.Value.ModelId
-                     + "，风格=" + profile
-                     + "，revision=" + snapshot.Revision;
+        diagnostic = TextCatalog.Text("已加载本地模型={0}，风格={1}，revision={2}", snapshot.Value.ModelId, profile, snapshot.Revision);
         return new BoundedLinearDecisionResidualModel(snapshot.Value);
     }
 
@@ -675,7 +666,7 @@ internal static class AuraToolsAutoBattleModelRuntime
         var profile = NormalizeProfile(decisionProfile);
         if (!enabled)
         {
-            diagnostic = "搜索引导模型已关闭";
+            diagnostic = TextCatalog.Text("搜索引导模型已关闭");
             return NullCombatSearchGuidanceModel.Instance;
         }
 
@@ -686,11 +677,11 @@ internal static class AuraToolsAutoBattleModelRuntime
                 profile,
                 out diagnostic))
         {
-            diagnostic = "已加载模型库搜索引导=" + libraryBundle.SearchGuidance.ModelId;
+            diagnostic = TextCatalog.Text("已加载模型库搜索引导={0}", libraryBundle.SearchGuidance.ModelId);
             return new BoundedTreeCombatSearchGuidanceModel(libraryBundle.SearchGuidance);
         }
 
-        diagnostic = "所选底模未携带搜索引导；旧本地搜索模型不会跨底模复用";
+        diagnostic = TextCatalog.Text("所选底模未携带搜索引导；旧本地搜索模型不会跨底模复用");
         return NullCombatSearchGuidanceModel.Instance;
     }
 
@@ -703,7 +694,7 @@ internal static class AuraToolsAutoBattleModelRuntime
         var profile = NormalizeProfile(decisionProfile);
         if (!enabled)
         {
-            diagnostic = "长期策略价值网络已关闭";
+            diagnostic = TextCatalog.Text("长期策略价值网络已关闭");
             return NullCombatPolicyValueModel.Instance;
         }
         if (TryReadLibraryBundle(
@@ -718,11 +709,9 @@ internal static class AuraToolsAutoBattleModelRuntime
                     libraryBundle.PolicyValue,
                     out diagnostic))
             {
-                diagnostic = "已加载模型库策略价值="
-                             + libraryBundle.PolicyValue.ModelId
-                             + (assessment == null
+                diagnostic = TextCatalog.Text("已加载模型库策略价值={0}{1}", libraryBundle.PolicyValue.ModelId, (assessment == null
                                  ? ""
-                                 : "；" + assessment.Summary);
+                                 : "；" + assessment.Summary));
                 return CreateCoverageAwarePolicyValue(
                     libraryBundle.PolicyValue,
                     libraryBundle);
@@ -734,18 +723,16 @@ internal static class AuraToolsAutoBattleModelRuntime
                     out var runtimeModel,
                     out diagnostic))
             {
-                diagnostic = "已加载 FP32 模型库策略价值="
-                             + runtimeModel.ModelId
-                             + (assessment == null
+                diagnostic = TextCatalog.Text("已加载 FP32 模型库策略价值={0}{1}", runtimeModel.ModelId, (assessment == null
                                  ? ""
-                                 : "；" + assessment.Summary);
+                                 : "；" + assessment.Summary));
                 return CreateCoverageAwarePolicyValue(
                     runtimeModel,
                     libraryBundle);
             }
         }
 
-        diagnostic = "所选模型库底模没有当前 v2 策略价值网络";
+        diagnostic = TextCatalog.Text("所选模型库底模没有当前 v2 策略价值网络");
         return NullCombatPolicyValueModel.Instance;
     }
 
@@ -804,8 +791,7 @@ internal static class AuraToolsAutoBattleModelRuntime
             out guidance,
             out policyValue);
         modelId = CandidateModelId(bundle);
-        diagnostic = "已加载候选原子包 " + bundle.BundleId
-                     + "，训练快照=" + bundle.TrainingSnapshotId;
+        diagnostic = TextCatalog.Text("已加载候选原子包 {0}，训练快照={1}", bundle.BundleId, bundle.TrainingSnapshotId);
         return true;
     }
 
@@ -834,12 +820,9 @@ internal static class AuraToolsAutoBattleModelRuntime
             out policyValue);
         modelId = CandidateModelId(bundle);
         var assessment = AssessBundleCoverage(bundle);
-        diagnostic = "已从模型库加载“"
-                     + LibraryDisplayName(modelId)
-                     + "”"
-                     + (assessment == null
+        diagnostic = TextCatalog.Text("已从模型库加载“{0}”{1}", LibraryDisplayName(modelId), (assessment == null
                          ? ""
-                         : "；" + assessment.Summary);
+                         : "；" + assessment.Summary));
         return true;
     }
 
@@ -854,13 +837,13 @@ internal static class AuraToolsAutoBattleModelRuntime
         {
             if (!File.Exists(path))
             {
-                message = "待验底模包不存在";
+                message = TextCatalog.Text("待验底模包不存在");
                 return false;
             }
             var file = new FileInfo(path);
             if (file.Length <= 0L || file.Length > 64L * 1024L * 1024L)
             {
-                message = "待验底模包大小必须在 1 字节到 64MB 之间";
+                message = TextCatalog.Text("待验底模包大小必须在 1 字节到 64MB 之间");
                 return false;
             }
             if (!CombatFoundationModelPackageProtocol.TryValidateSerializedSize(
@@ -915,7 +898,7 @@ internal static class AuraToolsAutoBattleModelRuntime
             if (string.IsNullOrWhiteSpace(modelId)
                 || string.Equals(modelId, "none", StringComparison.Ordinal))
             {
-                message = "待验底模没有稳定模型 ID";
+                message = TextCatalog.Text("待验底模没有稳定模型 ID");
                 return false;
             }
             var packageHash = HashBytes(Encoding.UTF8.GetBytes(json))
@@ -990,21 +973,12 @@ internal static class AuraToolsAutoBattleModelRuntime
                         }),
                     createBackup: true);
             }
-            message = "底模兼容性校验通过，已解析并暂存“"
-                      + stagedDisplayName
-                      + "”；"
-                      + "质量标记："
-                      + evidence.DisplayName
-                      + "；"
-                      + evidence.Summary
-                      + "；"
-                      + coverageAssessment.Summary
-                      + "；尚未加入模型库";
+            message = TextCatalog.Text("底模兼容性校验通过，已解析并暂存“{0}”；质量标记：{1}；{2}；{3}；尚未加入模型库", stagedDisplayName, evidence.DisplayName, evidence.Summary, coverageAssessment.Summary);
             return true;
         }
         catch (Exception ex)
         {
-            message = "导入待验底模失败：" + ex.Message;
+            message = TextCatalog.Text("导入待验底模失败：{0}", ex.Message);
             return false;
         }
     }
@@ -1076,13 +1050,10 @@ internal static class AuraToolsAutoBattleModelRuntime
             package,
             out var subject,
             out var coverage);
-        diagnostic = "外部待验底模“"
-                     + package.DisplayName
-                     + "”；"
-                     + CombatFoundationModelCoverageProtocol.Assess(
+        diagnostic = TextCatalog.Text("外部待验底模“{0}”；{1}", package.DisplayName, CombatFoundationModelCoverageProtocol.Assess(
                          subject,
                          coverage,
-                         CurrentRuntimeContext()).Summary;
+                         CurrentRuntimeContext()).Summary);
         return true;
     }
 
@@ -1101,11 +1072,7 @@ internal static class AuraToolsAutoBattleModelRuntime
         }
         var evidence = CombatFoundationModelPackageProtocol
             .AssessEvidence(package);
-        reason = "底模文件、权重、运行时契约与内容绑定兼容；质量标记："
-                 + evidence.DisplayName
-                 + "（"
-                 + evidence.Summary
-                 + "）";
+        reason = TextCatalog.Text("底模文件、权重、运行时契约与内容绑定兼容；质量标记：{0}（{1}）", evidence.DisplayName, evidence.Summary);
         return true;
     }
 
@@ -1130,7 +1097,7 @@ internal static class AuraToolsAutoBattleModelRuntime
             || bundle.PolicyValue == null
                && bundle.PolicyValueArtifact == null)
         {
-            reason = "所选模型不是与当前运行时兼容的可加载底模";
+            reason = TextCatalog.Text("所选模型不是与当前运行时兼容的可加载底模");
             return false;
         }
         var contentSet = AuraToolsCombatContentRuntime.SnapshotContentSet();
@@ -1148,14 +1115,13 @@ internal static class AuraToolsAutoBattleModelRuntime
                     contentSet.OwnerModSetHash,
                     StringComparison.Ordinal)))
         {
-            reason = "底模绑定的内容集合与当前 AuraShared 内容目录不一致";
+            reason = TextCatalog.Text("底模绑定的内容集合与当前 AuraShared 内容目录不一致");
             return false;
         }
         var assessment = AssessBundleCoverage(bundle);
-        reason = "底模兼容性校验已通过"
-                 + (assessment == null
+        reason = TextCatalog.Text("底模兼容性校验已通过{0}", (assessment == null
                      ? ""
-                     : "；" + assessment.Summary);
+                     : "；" + assessment.Summary));
         return true;
     }
 
@@ -1175,10 +1141,10 @@ internal static class AuraToolsAutoBattleModelRuntime
         if (!FoundationRequiresRiskAcknowledgement(bundle)
             || RiskAcknowledgementMatches(bundle))
         {
-            reason = "模型使用风险已确认";
+            reason = TextCatalog.Text("模型使用风险已确认");
             return true;
         }
-        reason = "该模型尚未取得正式质量认证；第一次进入试用或正式接管前需要确认效果差异风险";
+        reason = TextCatalog.Text("该模型尚未取得正式质量认证；第一次进入试用或正式接管前需要确认效果差异风险");
         return false;
     }
 
@@ -1271,14 +1237,10 @@ internal static class AuraToolsAutoBattleModelRuntime
         }
         promotedModelId = CandidateModelId(bundle);
         RegisterLibraryBundle(bundle, promotedModelId);
-        message = FoundationTierDisplayName(bundle.FoundationDeploymentTier)
-                  + "已加入模型库，默认保持关闭；"
-                  + evidence.Summary
-                  + "；"
-                  + CombatFoundationModelCoverageProtocol.Assess(
+        message = TextCatalog.Text("{0}已加入模型库，默认保持关闭；{1}；{2}", FoundationTierDisplayName(bundle.FoundationDeploymentTier), evidence.Summary, CombatFoundationModelCoverageProtocol.Assess(
                       trainingSubject,
                       declaredCoverage,
-                      CurrentRuntimeContext()).Summary;
+                      CurrentRuntimeContext()).Summary);
         return true;
     }
 
@@ -1366,7 +1328,7 @@ internal static class AuraToolsAutoBattleModelRuntime
                     Encoding.UTF8.GetBytes(
                         AuraSharedJson.Serialize(externalPackage)))
                 .ToLowerInvariant();
-            diagnostic = "外部待验底模";
+            diagnostic = TextCatalog.Text("外部待验底模");
             return true;
         }
 
@@ -1383,7 +1345,7 @@ internal static class AuraToolsAutoBattleModelRuntime
             artifactHash = HashBytes(
                 Encoding.UTF8.GetBytes(AuraSharedJson.Serialize(candidateBundle)))
                 .ToLowerInvariant();
-            diagnostic = "待导入候选模型";
+            diagnostic = TextCatalog.Text("待导入候选模型");
             return true;
         }
 
@@ -1396,7 +1358,7 @@ internal static class AuraToolsAutoBattleModelRuntime
         artifactHash = HashBytes(
             Encoding.UTF8.GetBytes(AuraSharedJson.Serialize(libraryBundle)))
             .ToLowerInvariant();
-        diagnostic = "模型库模型";
+        diagnostic = TextCatalog.Text("模型库模型");
         return true;
     }
 
@@ -1438,12 +1400,12 @@ internal static class AuraToolsAutoBattleModelRuntime
         var name = (displayName ?? "").Trim();
         if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(name))
         {
-            message = "请先选择模型并填写新名称";
+            message = TextCatalog.Text("请先选择模型并填写新名称");
             return false;
         }
         if (name.Length > 40)
         {
-            message = "模型名称不能超过 40 个字符";
+            message = TextCatalog.Text("模型名称不能超过 40 个字符");
             return false;
         }
         var outcome = "";
@@ -1456,21 +1418,21 @@ internal static class AuraToolsAutoBattleModelRuntime
                 var library = ReadLibraryNoMigration();
                 if (library.ReadOnlyDueToNewerSchema)
                 {
-                    outcome = "模型库来自更新版本，当前只能查看，不能改名";
+                    outcome = TextCatalog.Text("模型库来自更新版本，当前只能查看，不能改名");
                     return false;
                 }
                 var entry = library.Models.FirstOrDefault(item =>
                     string.Equals(item.ModelId, id, StringComparison.Ordinal));
                 if (entry == null)
                 {
-                    outcome = "模型库中不存在该模型";
+                    outcome = TextCatalog.Text("模型库中不存在该模型");
                     return false;
                 }
                 entry.DisplayName = name;
                 entry.DisplayNameMode = "user";
                 WriteLibraryNoLock(library, storage);
                 renamed = true;
-                outcome = "模型已改名为“" + name + "”";
+                outcome = TextCatalog.Text("模型已改名为“{0}”", name);
                 return true;
             });
         }
@@ -1485,7 +1447,7 @@ internal static class AuraToolsAutoBattleModelRuntime
         var id = (modelId ?? "").Trim();
         if (string.IsNullOrWhiteSpace(id))
         {
-            message = "请先选择模型";
+            message = TextCatalog.Text("请先选择模型");
             return false;
         }
 
@@ -1499,14 +1461,14 @@ internal static class AuraToolsAutoBattleModelRuntime
                 var library = ReadLibraryNoMigration();
                 if (library.ReadOnlyDueToNewerSchema)
                 {
-                    outcome = "模型库来自更新版本，当前只能查看，不能修改命名";
+                    outcome = TextCatalog.Text("模型库来自更新版本，当前只能查看，不能修改命名");
                     return false;
                 }
                 var entry = library.Models.FirstOrDefault(item =>
                     string.Equals(item.ModelId, id, StringComparison.Ordinal));
                 if (entry == null)
                 {
-                    outcome = "模型库中不存在该模型";
+                    outcome = TextCatalog.Text("模型库中不存在该模型");
                     return false;
                 }
                 if (!string.Equals(
@@ -1514,7 +1476,7 @@ internal static class AuraToolsAutoBattleModelRuntime
                         "foundation",
                         StringComparison.Ordinal))
                 {
-                    outcome = "只有底模支持恢复规范自动命名";
+                    outcome = TextCatalog.Text("只有底模支持恢复规范自动命名");
                     return false;
                 }
 
@@ -1529,7 +1491,7 @@ internal static class AuraToolsAutoBattleModelRuntime
                     : entry.GeneratedDisplayName.Trim();
                 if (string.IsNullOrWhiteSpace(generatedName))
                 {
-                    outcome = "当前模型缺少自动命名所需的主体或版本信息";
+                    outcome = TextCatalog.Text("当前模型缺少自动命名所需的主体或版本信息");
                     return false;
                 }
 
@@ -1538,7 +1500,7 @@ internal static class AuraToolsAutoBattleModelRuntime
                 entry.DisplayNameMode = "generated";
                 WriteLibraryNoLock(library, storage);
                 restored = true;
-                outcome = "模型已恢复自动命名：“" + generatedName + "”";
+                outcome = TextCatalog.Text("模型已恢复自动命名：“{0}”", generatedName);
                 return true;
             });
         }
@@ -1565,22 +1527,20 @@ internal static class AuraToolsAutoBattleModelRuntime
                 "groupedValidationAccuracy");
             if (battleSessions < 2)
             {
-                reason = "候选至少需要覆盖 2 场独立战斗";
+                reason = TextCatalog.Text("候选至少需要覆盖 2 场独立战斗");
                 return false;
             }
             if (groupedAccuracy < 0.55d)
             {
-                reason = "候选按战斗分组验证准确率低于 55%（当前 "
-                         + groupedAccuracy.ToString("P1")
-                         + "）";
+                reason = TextCatalog.Text("候选按战斗分组验证准确率低于 55%（当前 {0}）", groupedAccuracy.ToString("P1"));
                 return false;
             }
-            reason = "候选人工残差分组验证通过";
+            reason = TextCatalog.Text("候选人工残差分组验证通过");
             return true;
         }
         if (bundle.PolicyValue == null)
         {
-            reason = "候选包没有可验证的残差或策略价值组件";
+            reason = TextCatalog.Text("候选包没有可验证的残差或策略价值组件");
             return false;
         }
         var episodeCount = MetricCount(bundle.PolicyValue.Metrics, "episodeCount");
@@ -1590,17 +1550,15 @@ internal static class AuraToolsAutoBattleModelRuntime
         var valueMae = Metric(bundle.PolicyValue.Metrics, "validationValueMae");
         if (episodeCount < 8 || validationEpisodes < 2)
         {
-            reason = "候选策略价值网络至少需要 8 条轨迹和 2 条验证轨迹";
+            reason = TextCatalog.Text("候选策略价值网络至少需要 8 条轨迹和 2 条验证轨迹");
             return false;
         }
         if (valueMae > 1.25d)
         {
-            reason = "候选策略价值验证 MAE 超过 1.25（当前 "
-                     + valueMae.ToString("0.000")
-                     + "）";
+            reason = TextCatalog.Text("候选策略价值验证 MAE 超过 1.25（当前 {0}）", valueMae.ToString("0.000"));
             return false;
         }
-        reason = "候选长期策略价值验证通过";
+        reason = TextCatalog.Text("候选长期策略价值验证通过");
         return true;
     }
 
@@ -1625,7 +1583,7 @@ internal static class AuraToolsAutoBattleModelRuntime
                 profile,
                 StringComparison.Ordinal))
         {
-            throw new InvalidOperationException("策略价值候选无效：" + reason);
+            throw new InvalidOperationException(TextCatalog.Text("策略价值候选无效：{0}", reason));
         }
         var path = CandidateBundlePath(profile);
         var bundle = ReadCandidateBundle(profile) ?? NewCandidateBundle(profile, "", "");
@@ -1650,7 +1608,7 @@ internal static class AuraToolsAutoBattleModelRuntime
                 profile,
                 StringComparison.Ordinal))
         {
-            throw new InvalidOperationException("底模策略价值网络无效：" + reason);
+            throw new InvalidOperationException(TextCatalog.Text("底模策略价值网络无效：{0}", reason));
         }
         if (validation == null
             || !validation.Passed
@@ -1663,8 +1621,7 @@ internal static class AuraToolsAutoBattleModelRuntime
             || validation.InteractiveActionContractFailures != 0)
         {
             throw new InvalidOperationException(
-                "底模尚未通过正式隔离验收线：普通难度须 200/200，"
-                + "高级难度须至少 400/500，且不得出现无效冒险");
+                TextCatalog.Text("底模尚未通过正式隔离验收线：普通难度须 200/200，高级难度须至少 400/500，且不得出现无效冒险"));
         }
         var bundle = NewCandidateBundle(profile, "foundation-self-play", "");
         bundle.BundleId = NewRunId("foundation");
@@ -1706,7 +1663,7 @@ internal static class AuraToolsAutoBattleModelRuntime
             modelId = "";
             groupedValidationAccuracy = 0d;
             battleSessionCount = 0;
-            reason = "当前决策风格没有已安装的本地模型：" + profile;
+            reason = TextCatalog.Text("当前决策风格没有已安装的本地模型：{0}", profile);
             return false;
         }
         if (!TryValidate(snapshot.Value, profile, out reason))
@@ -1737,17 +1694,15 @@ internal static class AuraToolsAutoBattleModelRuntime
         {
             if (battleSessions < 2)
             {
-                reason = "至少需要覆盖 2 场独立战斗才能进行分组验证";
+                reason = TextCatalog.Text("至少需要覆盖 2 场独立战斗才能进行分组验证");
                 return false;
             }
             if (groupedAccuracy < 0.55d)
             {
-                reason = "按战斗分组验证准确率低于 55%（当前 "
-                         + groupedAccuracy.ToString("P1")
-                         + "）";
+                reason = TextCatalog.Text("按战斗分组验证准确率低于 55%（当前 {0}）", groupedAccuracy.ToString("P1"));
                 return false;
             }
-            reason = "人工残差分组验证通过";
+            reason = TextCatalog.Text("人工残差分组验证通过");
             return true;
         }
 
@@ -1767,15 +1722,15 @@ internal static class AuraToolsAutoBattleModelRuntime
         var valueMae = Metric(policyValue.Value.Metrics, "validationValueMae");
         if (episodeCount < 8 || validationFrames < 2)
         {
-            reason = "长期策略价值网络至少需要 8 场训练战斗和 2 场独立验证战斗";
+            reason = TextCatalog.Text("长期策略价值网络至少需要 8 场训练战斗和 2 场独立验证战斗");
             return false;
         }
         if (valueMae > 0.75d)
         {
-            reason = "长期价值验证误差过高（当前 " + valueMae.ToString("0.000") + "）";
+            reason = TextCatalog.Text("长期价值验证误差过高（当前 {0}）", valueMae.ToString("0.000"));
             return false;
         }
-        reason = "长期策略价值网络分组验证通过";
+        reason = TextCatalog.Text("长期策略价值网络分组验证通过");
         return true;
     }
 
@@ -1802,7 +1757,7 @@ internal static class AuraToolsAutoBattleModelRuntime
         {
             return false;
         }
-        SetStatus(profile, AutoBattleTrainingStage.Importing, "正在校验并导入候选模型");
+        SetStatus(profile, AutoBattleTrainingStage.Importing, TextCatalog.Text("正在校验并导入候选模型"));
         var queued = AuraSharedBackgroundWorkScheduler.Queue(
             new AuraSharedBackgroundWorkRequest<ImportWorkResult>
             {
@@ -1823,7 +1778,7 @@ internal static class AuraToolsAutoBattleModelRuntime
                 },
                 OnFailedOnMainThread = ex =>
                 {
-                    var message = "候选模型导入失败：" + ex.Message;
+                    var message = TextCatalog.Text("候选模型导入失败：{0}", ex.Message);
                     SetStatus(profile, AutoBattleTrainingStage.Failed, message);
                     AuraToolsLog.Warn("[AutoBattle][Import] " + message);
                     completed?.Invoke(message);
@@ -1831,7 +1786,7 @@ internal static class AuraToolsAutoBattleModelRuntime
             });
         if (!queued)
         {
-            SetStatus(profile, AutoBattleTrainingStage.Failed, "候选导入任务未能提交");
+            SetStatus(profile, AutoBattleTrainingStage.Failed, TextCatalog.Text("候选导入任务未能提交"));
         }
         return queued;
     }
@@ -1846,7 +1801,7 @@ internal static class AuraToolsAutoBattleModelRuntime
         {
             return false;
         }
-        SetStatus(profile, AutoBattleTrainingStage.Importing, "正在回退到上一个冠军模型");
+        SetStatus(profile, AutoBattleTrainingStage.Importing, TextCatalog.Text("正在回退到上一个冠军模型"));
         var queued = AuraSharedBackgroundWorkScheduler.Queue(
             new AuraSharedBackgroundWorkRequest<ImportWorkResult>
             {
@@ -1873,14 +1828,14 @@ internal static class AuraToolsAutoBattleModelRuntime
                 },
                 OnFailedOnMainThread = ex =>
                 {
-                    var message = "冠军模型回退失败：" + ex.Message;
+                    var message = TextCatalog.Text("冠军模型回退失败：{0}", ex.Message);
                     SetStatus(profile, AutoBattleTrainingStage.Failed, message);
                     completed?.Invoke(message);
                 }
             });
         if (!queued)
         {
-            SetStatus(profile, AutoBattleTrainingStage.Failed, "冠军模型回退任务未能提交");
+            SetStatus(profile, AutoBattleTrainingStage.Failed, TextCatalog.Text("冠军模型回退任务未能提交"));
         }
         return queued;
     }
@@ -1898,7 +1853,7 @@ internal static class AuraToolsAutoBattleModelRuntime
         if (AnyTrainingBusy()
             || AuraToolsAutoBattleSimulationRuntime.GetStatus().Busy)
         {
-            message = "训练、模拟或导入任务仍在运行，不能清理";
+            message = TextCatalog.Text("训练、模拟或导入任务仍在运行，不能清理");
             return false;
         }
         try
@@ -1939,7 +1894,7 @@ internal static class AuraToolsAutoBattleModelRuntime
                         directory,
                         AuraSharedPaths.OwnerConfigDirectory(AuraToolsIds.ModId)))
                 {
-                    throw new InvalidOperationException("拒绝清理范围外目录：" + directory);
+                    throw new InvalidOperationException(TextCatalog.Text("拒绝清理范围外目录：{0}", directory));
                 }
                 if (Directory.Exists(directory))
                 {
@@ -1996,12 +1951,12 @@ internal static class AuraToolsAutoBattleModelRuntime
             settings.Normalize();
             AuraToolsConfigService.SaveAutoBattle();
             AuraToolsAutoBattleRuntime.ReloadModels();
-            message = "旧战斗样本、训练快照、候选/冠军/模型库和模拟结果已直接删除；知识包与规则配置已保留";
+            message = TextCatalog.Text("旧战斗样本、训练快照、候选/冠军/模型库和模拟结果已直接删除；知识包与规则配置已保留");
             return true;
         }
         catch (Exception ex)
         {
-            message = "清理失败：" + ex.Message;
+            message = TextCatalog.Text("清理失败：{0}", ex.Message);
             return false;
         }
     }
@@ -2025,10 +1980,10 @@ internal static class AuraToolsAutoBattleModelRuntime
     {
         var profile = NormalizeProfile(decisionProfile);
         var bundlePath = CandidateBundlePath(profile);
-        SetStatus(profile, AutoBattleTrainingStage.Importing, "正在校验并导入候选模型");
+        SetStatus(profile, AutoBattleTrainingStage.Importing, TextCatalog.Text("正在校验并导入候选模型"));
         if (!File.Exists(bundlePath))
         {
-            message = "未找到原子候选包；旧版零散候选不会自动导入，请重新训练";
+            message = TextCatalog.Text("未找到原子候选包；旧版零散候选不会自动导入，请重新训练");
             SetStatus(profile, AutoBattleTrainingStage.Failed, message);
             return false;
         }
@@ -2049,7 +2004,7 @@ internal static class AuraToolsAutoBattleModelRuntime
                     && bundle.PolicyValue == null
                     && bundle.PolicyValueArtifact == null))
             {
-                message = "候选包协议、风格或组件无效";
+                message = TextCatalog.Text("候选包协议、风格或组件无效");
                 SetStatus(profile, AutoBattleTrainingStage.Failed, message);
                 return false;
             }
@@ -2081,7 +2036,7 @@ internal static class AuraToolsAutoBattleModelRuntime
                     StringComparison.Ordinal)
                 || !bindingValid)
             {
-                message = "玩家适配器绑定无效：" + bindingReason;
+                message = TextCatalog.Text("玩家适配器绑定无效：{0}", bindingReason);
                 SetStatus(profile, AutoBattleTrainingStage.Failed, message);
                 return false;
             }
@@ -2092,7 +2047,7 @@ internal static class AuraToolsAutoBattleModelRuntime
                     candidateModelId,
                     out var promotionReason))
             {
-                message = "候选尚不能提升：" + promotionReason;
+                message = TextCatalog.Text("候选尚不能提升：{0}", promotionReason);
                 SetStatus(profile, AutoBattleTrainingStage.Failed, message);
                 return false;
             }
@@ -2103,7 +2058,7 @@ internal static class AuraToolsAutoBattleModelRuntime
             if (bundle.Residual != null
                 && !TryValidate(bundle.Residual, profile, out var residualReason))
             {
-                validationFailures.Add("人工残差：" + residualReason);
+                validationFailures.Add(TextCatalog.Text("人工残差：{0}", residualReason));
             }
             if (bundle.SearchGuidance != null
                 && !TryValidateSearchGuidance(
@@ -2111,7 +2066,7 @@ internal static class AuraToolsAutoBattleModelRuntime
                     profile,
                     out var searchReason))
             {
-                validationFailures.Add("搜索引导：" + searchReason);
+                validationFailures.Add(TextCatalog.Text("搜索引导：{0}", searchReason));
             }
             if (bundle.PolicyValue != null
                 && (!CombatPolicyValueNetworkValidator.TryValidate(
@@ -2122,11 +2077,11 @@ internal static class AuraToolsAutoBattleModelRuntime
                         profile,
                         StringComparison.Ordinal)))
             {
-                validationFailures.Add("长期策略价值网络：" + policyReason);
+                validationFailures.Add(TextCatalog.Text("长期策略价值网络：{0}", policyReason));
             }
             if (validationFailures.Count > 0)
             {
-                message = "候选包校验失败：" + string.Join("；", validationFailures);
+                message = TextCatalog.Text("候选包校验失败：{0}", string.Join("；", validationFailures));
                 SetStatus(profile, AutoBattleTrainingStage.Failed, message);
                 return false;
             }
@@ -2146,7 +2101,7 @@ internal static class AuraToolsAutoBattleModelRuntime
                     schemaVersion: 1);
                 if (!bindingWrite.Success)
                 {
-                    failures.Add("适配器绑定写入：" + bindingWrite.Message);
+                    failures.Add(TextCatalog.Text("适配器绑定写入：{0}", bindingWrite.Message));
                 }
             }
             if (failures.Count == 0)
@@ -2159,12 +2114,12 @@ internal static class AuraToolsAutoBattleModelRuntime
                     schemaVersion: 2);
                 if (!write.Success)
                 {
-                    failures.Add("残差模型写入：" + write.Message);
+                    failures.Add(TextCatalog.Text("残差模型写入：{0}", write.Message));
                 }
             }
             if (bundle.Residual != null && failures.Count == 0)
             {
-                imported.Add("人工残差");
+                imported.Add(TextCatalog.Text("人工残差"));
                 weightCount += bundle.Residual.Weights.Count;
                 preferencePairs = MetricCount(bundle.Residual.Metrics, "pairCount");
             }
@@ -2175,17 +2130,11 @@ internal static class AuraToolsAutoBattleModelRuntime
             var success = imported.Count > 0 && failures.Count == 0;
             if (success)
             {
-                imported.Add("底模绑定");
+                imported.Add(TextCatalog.Text("底模绑定"));
             }
             message = success
-                ? "玩家残差适配器已导入；底模未修改，风格="
-                  + profile
-                  + "，组件="
-                  + string.Join("、", imported)
-                : "模型导入未完整完成：已导入="
-                  + string.Join("、", imported)
-                  + "；失败="
-                  + string.Join("；", failures);
+                ? TextCatalog.Text("玩家残差适配器已导入；底模未修改，风格={0}，组件={1}", profile, string.Join("、", imported))
+                : TextCatalog.Text("模型导入未完整完成：已导入={0}；失败={1}", string.Join("、", imported), string.Join("；", failures));
             SetStatus(
                 profile,
                 success ? AutoBattleTrainingStage.Imported : AutoBattleTrainingStage.Failed,
@@ -2197,7 +2146,7 @@ internal static class AuraToolsAutoBattleModelRuntime
         }
         catch (Exception ex)
         {
-            message = "模型导入失败：" + ex.Message;
+            message = TextCatalog.Text("模型导入失败：{0}", ex.Message);
             SetStatus(profile, AutoBattleTrainingStage.Failed, message);
             return false;
         }
@@ -2222,7 +2171,7 @@ internal static class AuraToolsAutoBattleModelRuntime
             {
                 Profile = profile,
                 Stage = AutoBattleTrainingStage.CandidateReady,
-                Message = "检测到可导入的候选模型",
+                Message = TextCatalog.Text("检测到可导入的候选模型"),
                 CandidatePath = path
             };
         }
@@ -2238,7 +2187,7 @@ internal static class AuraToolsAutoBattleModelRuntime
                 {
                     Profile = profile,
                     Stage = AutoBattleTrainingStage.Imported,
-                    Message = "检测到已安装的本地模型",
+                    Message = TextCatalog.Text("检测到已安装的本地模型"),
                     PreferencePairCount = MetricCount(installed.Value.Metrics, "pairCount"),
                     WeightCount = installed.Value.Weights.Count
                 }
@@ -2279,7 +2228,7 @@ internal static class AuraToolsAutoBattleModelRuntime
                != CombatTrainingProtocol.FeatureSchemaVersion
             || model.ApplicabilityProtocolVersion != 1)
         {
-            reason = "模型协议、特征版本或适用性协议不兼容";
+            reason = TextCatalog.Text("模型协议、特征版本或适用性协议不兼容");
             return false;
         }
         if (!string.Equals(
@@ -2287,14 +2236,12 @@ internal static class AuraToolsAutoBattleModelRuntime
                 profile,
                 StringComparison.Ordinal))
         {
-            reason = "模型决策风格不匹配：模型="
-                     + NormalizeProfile(model.DecisionProfile)
-                     + "，当前=" + profile;
+            reason = TextCatalog.Text("模型决策风格不匹配：模型={0}，当前={1}", NormalizeProfile(model.DecisionProfile), profile);
             return false;
         }
         if (model.Weights == null || model.Weights.Count == 0 || model.Weights.Count > 512)
         {
-            reason = "模型权重数量无效";
+            reason = TextCatalog.Text("模型权重数量无效");
             return false;
         }
         if (model.FeatureMinimums == null
@@ -2304,7 +2251,7 @@ internal static class AuraToolsAutoBattleModelRuntime
             || model.FeatureMaximums.Count == 0
             || model.CategoryObservationCounts.Count == 0)
         {
-            reason = "模型缺少适用范围或动作类别支持数据";
+            reason = TextCatalog.Text("模型缺少适用范围或动作类别支持数据");
             return false;
         }
         if (!Finite(model.Bias)
@@ -2312,14 +2259,14 @@ internal static class AuraToolsAutoBattleModelRuntime
             || model.MaximumCorrection <= 0d
             || model.MaximumCorrection > 2d)
         {
-            reason = "模型偏置或修正边界无效";
+            reason = TextCatalog.Text("模型偏置或修正边界无效");
             return false;
         }
         foreach (var pair in model.Weights)
         {
             if (string.IsNullOrWhiteSpace(pair.Key) || !Finite(pair.Value))
             {
-                reason = "模型包含无效权重";
+                reason = TextCatalog.Text("模型包含无效权重");
                 return false;
             }
         }
@@ -2358,7 +2305,7 @@ internal static class AuraToolsAutoBattleModelRuntime
             || model.Value.Trees.Count > 256
             || model.Risk.Trees.Count > 256)
         {
-            reason = "搜索引导模型协议、风格或树数量无效";
+            reason = TextCatalog.Text("搜索引导模型协议、风格或树数量无效");
             return false;
         }
         foreach (var tree in model.Policy.Trees
@@ -2370,7 +2317,7 @@ internal static class AuraToolsAutoBattleModelRuntime
                 || !Finite(tree.LeftValue)
                 || !Finite(tree.RightValue))
             {
-                reason = "搜索引导模型包含无效树节点";
+                reason = TextCatalog.Text("搜索引导模型包含无效树节点");
                 return false;
             }
         }
@@ -2385,13 +2332,13 @@ internal static class AuraToolsAutoBattleModelRuntime
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArchiveExistingCandidate(profile);
-        SetStatus(profile, AutoBattleTrainingStage.ReadingSamples, "正在读取训练样本");
+        SetStatus(profile, AutoBattleTrainingStage.ReadingSamples, TextCatalog.Text("正在读取训练样本"));
         var snapshot = CaptureTrainingSnapshot(profile, cancellationToken);
         if (string.IsNullOrWhiteSpace(snapshot.BaseModelId))
         {
             return new TrainingWorkResult(
                 false,
-                "玩家适配器训练前必须先选择可直接使用的底模",
+                TextCatalog.Text("玩家适配器训练前必须先选择可直接使用的底模"),
                 0,
                 0,
                 0);
@@ -2443,7 +2390,7 @@ internal static class AuraToolsAutoBattleModelRuntime
         SetStatus(
             profile,
             AutoBattleTrainingStage.Training,
-            "正在训练人工残差模型",
+            TextCatalog.Text("正在训练人工残差模型"),
             samples.Count,
             invalidLines);
         var result = CombatResidualTrainer.Train(
@@ -2455,11 +2402,7 @@ internal static class AuraToolsAutoBattleModelRuntime
         {
             return new TrainingWorkResult(
                 false,
-                result.Message
-                + "；读取样本="
-                + samples.Count
-                + "，无效行="
-                + invalidLines,
+                TextCatalog.Text("{0}；读取样本={1}，无效行={2}", result.Message, samples.Count, invalidLines),
                 samples.Count,
                 invalidLines,
                 result.PreferencePairCount);
@@ -2470,7 +2413,7 @@ internal static class AuraToolsAutoBattleModelRuntime
         SetStatus(
             profile,
             AutoBattleTrainingStage.WritingCandidate,
-            "正在写入候选模型",
+            TextCatalog.Text("正在写入候选模型"),
             samples.Count,
             invalidLines,
             result.PreferencePairCount,
@@ -2499,12 +2442,7 @@ internal static class AuraToolsAutoBattleModelRuntime
             null);
         return new TrainingWorkResult(
             true,
-            result.Message
-            + "；底模保持冻结，仅生成玩家偏好残差适配器"
-            + "；候选包已写入=" + candidatePath
-            + "；训练快照=" + snapshot.SnapshotId
-            + " sha256=" + snapshot.AggregateSha256
-            + "；无效行=" + invalidLines,
+            TextCatalog.Text("{0}；底模保持冻结，仅生成玩家偏好残差适配器；候选包已写入={1}；训练快照={2} sha256={3}；无效行={4}", result.Message, candidatePath, snapshot.SnapshotId, snapshot.AggregateSha256, invalidLines),
             samples.Count,
             invalidLines,
             result.PreferencePairCount,
@@ -2861,7 +2799,7 @@ internal static class AuraToolsAutoBattleModelRuntime
                     && bundle.PolicyValue == null
                     && bundle.PolicyValueArtifact == null))
             {
-                reason = "候选包协议、标识、风格或组件无效";
+                reason = TextCatalog.Text("候选包协议、标识、风格或组件无效");
                 return false;
             }
             if (string.Equals(
@@ -2905,7 +2843,7 @@ internal static class AuraToolsAutoBattleModelRuntime
                     StringComparison.Ordinal)
                 && !bundle.FoundationArtifactValidated)
             {
-                reason = "底模没有完成当前运行时的兼容性校验";
+                reason = TextCatalog.Text("底模没有完成当前运行时的兼容性校验");
                 return false;
             }
             reason = "";
@@ -2914,7 +2852,7 @@ internal static class AuraToolsAutoBattleModelRuntime
         catch (Exception ex)
         {
             bundle = new AutoBattleCandidateBundle();
-            reason = "读取候选原子包失败：" + ex.Message;
+            reason = TextCatalog.Text("读取候选原子包失败：{0}", ex.Message);
             return false;
         }
     }
@@ -3096,8 +3034,7 @@ internal static class AuraToolsAutoBattleModelRuntime
                             "foundation",
                             StringComparison.Ordinal)
                             ? generatedName
-                            : bundle.RoleId + " 战斗模型 "
-                                      + DateTime.Now.ToString("yyyy-MM-dd HH:mm"),
+                            : TextCatalog.Text("{0} 战斗模型 {1}", bundle.RoleId, DateTime.Now.ToString("yyyy-MM-dd HH:mm")),
                         DisplayNameMode = string.Equals(
                             bundle.ModelPurpose,
                             "foundation",
@@ -3122,7 +3059,7 @@ internal static class AuraToolsAutoBattleModelRuntime
                 var coverage = AssessBundleCoverage(bundle);
                 existing.CoverageLevel = coverage?.Level ?? "exact-local";
                 existing.CoverageSummary = coverage?.Summary
-                                           ?? "当前角色与卡池专属模型";
+                                           ?? TextCatalog.Text("当前角色与卡池专属模型");
                 existing.ModelPurpose = bundle.ModelPurpose;
                 existing.ProjectionNormalWinRate = bundle.ProjectionNormalWinRate;
                 existing.ProjectionAdvancedWinRate =
@@ -3297,9 +3234,7 @@ internal static class AuraToolsAutoBattleModelRuntime
                 {
                     summary.Failed++;
                     summary.Diagnostics.Add(
-                        BundledCandidateSourceLabel(candidate)
-                        + "：入库前复验失败："
-                        + diagnostic);
+                        TextCatalog.Text("{0}：入库前复验失败：{1}", BundledCandidateSourceLabel(candidate), diagnostic));
                 }
             }
 
@@ -3333,7 +3268,7 @@ internal static class AuraToolsAutoBattleModelRuntime
                                 RecordBundledRegistrationFailure(
                                     transactionSummary,
                                     new[] { preparedCandidate.SourceReference },
-                                    "提交前复验失败：" + stabilityDiagnostic);
+                                    TextCatalog.Text("提交前复验失败：{0}", stabilityDiagnostic));
                             }
                         }
                         if (transactionPrepared.Count == 0)
@@ -3406,7 +3341,7 @@ internal static class AuraToolsAutoBattleModelRuntime
                         RecordBundledRegistrationFailure(
                             transactionSummary,
                             members.Select(item => item.Candidate.SourceReference),
-                            "既有模型 ID 在提交前不再唯一");
+                            TextCatalog.Text("既有模型 ID 在提交前不再唯一"));
                         continue;
                     }
 
@@ -3442,7 +3377,7 @@ internal static class AuraToolsAutoBattleModelRuntime
                         RecordBundledRegistrationFailure(
                             transactionSummary,
                             members.Select(item => item.Candidate.SourceReference),
-                            "修复既有注册失败：" + ex.Message);
+                            TextCatalog.Text("修复既有注册失败：{0}", ex.Message));
                     }
                 }
 
@@ -3491,7 +3426,7 @@ internal static class AuraToolsAutoBattleModelRuntime
                         RecordBundledRegistrationFailure(
                             transactionSummary,
                             members.Select(item => item.Candidate.SourceReference),
-                            "安装失败：" + ex.Message);
+                            TextCatalog.Text("安装失败：{0}", ex.Message));
                     }
                 }
 
@@ -3533,12 +3468,9 @@ internal static class AuraToolsAutoBattleModelRuntime
                             RecordBundledRegistrationFailure(
                                 transactionSummary,
                                 outcome.SourceReferences,
-                                "模型库索引原子提交失败："
-                                + (commitFailure?.Message ?? "未知错误")
-                                + (string.IsNullOrWhiteSpace(rollbackDiagnostic)
+                                TextCatalog.Text("模型库索引原子提交失败：{0}{1}", (commitFailure?.Message ?? "未知错误"), (string.IsNullOrWhiteSpace(rollbackDiagnostic)
                                     ? ""
-                                    : "；发布文件回滚失败："
-                                      + rollbackDiagnostic));
+                                    : TextCatalog.Text("；发布文件回滚失败：{0}", rollbackDiagnostic))));
                         }
                     }
                 }
@@ -3559,7 +3491,7 @@ internal static class AuraToolsAutoBattleModelRuntime
                 RecordBundledRegistrationFailure(
                     summary,
                     prepared.Select(item => item.SourceReference),
-                    "共享模型库事务失败：" + ex.Message);
+                    TextCatalog.Text("共享模型库事务失败：{0}", ex.Message));
             }
         }
         if (summary.LibraryChanged)
@@ -3594,7 +3526,7 @@ internal static class AuraToolsAutoBattleModelRuntime
                 || sourceInfo.Length <= 0
                 || sourceInfo.Length > MaximumBundledFoundationPackageBytes)
             {
-                diagnostic = "来源清单缺失或大小不合法";
+                diagnostic = TextCatalog.Text("来源清单缺失或大小不合法");
                 return false;
             }
 
@@ -3606,7 +3538,7 @@ internal static class AuraToolsAutoBattleModelRuntime
                     candidate.SourceSha256,
                     StringComparison.OrdinalIgnoreCase))
             {
-                diagnostic = "来源清单在扫描后发生变化，SHA-256 不匹配";
+                diagnostic = TextCatalog.Text("来源清单在扫描后发生变化，SHA-256 不匹配");
                 return false;
             }
             var json = new UTF8Encoding(false, true).GetString(sourceBytes);
@@ -3640,7 +3572,7 @@ internal static class AuraToolsAutoBattleModelRuntime
                            ?? "").Trim();
             if (string.IsNullOrWhiteSpace(modelId))
             {
-                diagnostic = "模型 ID 为空";
+                diagnostic = TextCatalog.Text("模型 ID 为空");
                 return false;
             }
             var modelVersion = (package.ModelVersion ?? "")
@@ -3655,7 +3587,7 @@ internal static class AuraToolsAutoBattleModelRuntime
                     scannedVersion,
                     StringComparison.OrdinalIgnoreCase))
             {
-                diagnostic = "来源清单的 ModelVersion 在扫描后发生变化";
+                diagnostic = TextCatalog.Text("来源清单的 ModelVersion 在扫描后发生变化");
                 return false;
             }
 
@@ -3691,7 +3623,7 @@ internal static class AuraToolsAutoBattleModelRuntime
         }
         catch (Exception ex)
         {
-            diagnostic = "读取来源清单失败：" + ex.Message;
+            diagnostic = TextCatalog.Text("读取来源清单失败：{0}", ex.Message);
             return false;
         }
     }
@@ -3754,12 +3686,12 @@ internal static class AuraToolsAutoBattleModelRuntime
         }
         if (entry == null)
         {
-            message = "模型库中不存在该底模";
+            message = TextCatalog.Text("模型库中不存在该底模");
             return false;
         }
         if (IsFormalTier(entry.DeploymentTier))
         {
-            message = "正式底模无需风险确认";
+            message = TextCatalog.Text("正式底模无需风险确认");
             return true;
         }
         var settings = AuraToolsConfigService.MatchExperience.AutoBattle;
@@ -3789,15 +3721,15 @@ internal static class AuraToolsAutoBattleModelRuntime
                         key,
                         StringComparison.OrdinalIgnoreCase));
             }
-            message = "风险确认未能保存：" + ex.Message;
+            message = TextCatalog.Text("风险确认未能保存：{0}", ex.Message);
             return false;
         }
         message = string.Equals(
                 entry.CapabilityStatus,
                 CombatFoundationModelPackageProtocol.CapabilityStatusFail,
                 StringComparison.Ordinal)
-            ? "已确认该模型的能力证据检测到回退；现在允许进入试用或正式接管"
-            : "已确认该模型尚未取得正式质量认证；现在允许进入试用或正式接管";
+            ? TextCatalog.Text("已确认该模型的能力证据检测到回退；现在允许进入试用或正式接管")
+            : TextCatalog.Text("已确认该模型尚未取得正式质量认证；现在允许进入试用或正式接管");
         return true;
     }
 
@@ -3823,7 +3755,7 @@ internal static class AuraToolsAutoBattleModelRuntime
                     prepared.Identity.SourceSha256,
                     StringComparison.OrdinalIgnoreCase))
             {
-                diagnostic = "来源清单 SHA-256 在规划后发生变化";
+                diagnostic = TextCatalog.Text("来源清单 SHA-256 在规划后发生变化");
                 return false;
             }
             var artifact = prepared.Candidate.Package.ModelArtifact;
@@ -3840,7 +3772,7 @@ internal static class AuraToolsAutoBattleModelRuntime
         }
         catch (Exception ex)
         {
-            diagnostic = "复验来源失败：" + ex.Message;
+            diagnostic = TextCatalog.Text("复验来源失败：{0}", ex.Message);
             return false;
         }
     }
@@ -4094,7 +4026,7 @@ internal static class AuraToolsAutoBattleModelRuntime
                 if (index < 0)
                 {
                     throw new InvalidOperationException(
-                        "既有模型条目在原子提交前已从模型库消失");
+                        TextCatalog.Text("既有模型条目在原子提交前已从模型库消失"));
                 }
                 library.Models[index] = stagedEntry;
             }
@@ -4108,7 +4040,7 @@ internal static class AuraToolsAutoBattleModelRuntime
             if (!rolledBack)
             {
                 throw new IOException(
-                    ex.Message + "；发布回滚失败：" + rollbackDiagnostic,
+                    TextCatalog.Text("{0}；发布回滚失败：{1}", ex.Message, rollbackDiagnostic),
                     ex);
             }
             throw;
@@ -4130,7 +4062,7 @@ internal static class AuraToolsAutoBattleModelRuntime
         }
         return failures.Count == 0
             ? ""
-            : "；发布文件回滚失败：" + string.Join("；", failures);
+            : TextCatalog.Text("；发布文件回滚失败：{0}", string.Join("；", failures));
     }
 
     private static void RecordBundledRegistrationFailure(
@@ -4290,7 +4222,7 @@ internal static class AuraToolsAutoBattleModelRuntime
                     stagedArtifact = CombatPolicyValueArtifactProtocol.Write(
                         stagedPath,
                         package.Model
-                        ?? throw new InvalidDataException("底模网络为空"));
+                        ?? throw new InvalidDataException(TextCatalog.Text("底模网络为空")));
                     installed = CloneArtifact(stagedArtifact, fileName);
                 }
                 else
@@ -4328,7 +4260,7 @@ internal static class AuraToolsAutoBattleModelRuntime
             });
         if (installed == null)
         {
-            throw new InvalidDataException("暂存权重没有生成工件清单");
+            throw new InvalidDataException(TextCatalog.Text("暂存权重没有生成工件清单"));
         }
         if (!CombatPolicyValueArtifactProtocol.TryValidatePayload(
                 ModelLibraryDirectory(),
@@ -4442,7 +4374,7 @@ internal static class AuraToolsAutoBattleModelRuntime
         entry.PreferredDeckSizeMaximum = bundle.PreferredDeckSizeMaximum;
         var coverage = AssessBundleCoverage(bundle, runtimeContext);
         entry.CoverageLevel = coverage?.Level ?? "exact-local";
-        entry.CoverageSummary = coverage?.Summary ?? "当前角色与卡池专属模型";
+        entry.CoverageSummary = coverage?.Summary ?? TextCatalog.Text("当前角色与卡池专属模型");
         entry.ModelPurpose = bundle.ModelPurpose;
         entry.ProjectionNormalWinRate = bundle.ProjectionNormalWinRate;
         entry.ProjectionAdvancedWinRate = bundle.ProjectionAdvancedWinRate;
@@ -4467,7 +4399,7 @@ internal static class AuraToolsAutoBattleModelRuntime
         var id = (selectedModelId ?? "").Trim();
         if (string.IsNullOrWhiteSpace(id))
         {
-            reason = "未选择模型库模型";
+            reason = TextCatalog.Text("未选择模型库模型");
             return false;
         }
         try
@@ -4478,7 +4410,7 @@ internal static class AuraToolsAutoBattleModelRuntime
                 var library = ReadLibrary();
                 if (library.ReadOnlyDueToNewerSchema)
                 {
-                    reason = "模型库来自更新版本，当前仅可查看模型信息";
+                    reason = TextCatalog.Text("模型库来自更新版本，当前仅可查看模型信息");
                     return false;
                 }
                 entry = library.Models.FirstOrDefault(item =>
@@ -4502,7 +4434,7 @@ internal static class AuraToolsAutoBattleModelRuntime
             }
             if (entry == null)
             {
-                reason = "所选模型不属于当前决策风格";
+                reason = TextCatalog.Text("所选模型不属于当前决策风格");
                 return false;
             }
             var path = Path.Combine(ModelLibraryDirectory(), entry.BundleFile);
@@ -4518,7 +4450,7 @@ internal static class AuraToolsAutoBattleModelRuntime
                 || !MatchesCurrentRoleScope(bundle)
                 || !MatchesContentBinding(bundle))
             {
-                reason = "模型库索引与模型包不一致";
+                reason = TextCatalog.Text("模型库索引与模型包不一致");
                 return false;
             }
             if (bundle.Residual != null
@@ -4559,7 +4491,7 @@ internal static class AuraToolsAutoBattleModelRuntime
         }
         catch (Exception ex)
         {
-            reason = "读取模型库失败：" + ex.Message;
+            reason = TextCatalog.Text("读取模型库失败：{0}", ex.Message);
             return false;
         }
     }
@@ -4582,7 +4514,7 @@ internal static class AuraToolsAutoBattleModelRuntime
                 profile,
                 StringComparison.Ordinal))
         {
-            reason = "未选择匹配的外部待验底模";
+            reason = TextCatalog.Text("未选择匹配的外部待验底模");
             return false;
         }
         try
@@ -4592,7 +4524,7 @@ internal static class AuraToolsAutoBattleModelRuntime
                 Path.GetFileName(entry.PackageFile));
             if (!File.Exists(path))
             {
-                reason = "外部待验底模文件已丢失";
+                reason = TextCatalog.Text("外部待验底模文件已丢失");
                 return false;
             }
             var json = File.ReadAllText(path);
@@ -4603,7 +4535,7 @@ internal static class AuraToolsAutoBattleModelRuntime
                     entry.PackageSha256,
                     StringComparison.OrdinalIgnoreCase))
             {
-                reason = "外部待验底模暂存哈希不匹配";
+                reason = TextCatalog.Text("外部待验底模暂存哈希不匹配");
                 return false;
             }
             package = AuraSharedJson.Deserialize<CombatFoundationModelPackage>(
@@ -4637,7 +4569,7 @@ internal static class AuraToolsAutoBattleModelRuntime
         }
         catch (Exception ex)
         {
-            reason = "读取外部待验底模失败：" + ex.Message;
+            reason = TextCatalog.Text("读取外部待验底模失败：{0}", ex.Message);
             return false;
         }
     }
@@ -4700,7 +4632,7 @@ internal static class AuraToolsAutoBattleModelRuntime
                         out var runtimeModel,
                         out reason))
                 {
-                    reason = "底模权重无法按生产路径加载：" + reason;
+                    reason = TextCatalog.Text("底模权重无法按生产路径加载：{0}", reason);
                     return false;
                 }
                 _ = new ManagedCombatPolicyValueModel(runtimeModel);
@@ -4710,7 +4642,7 @@ internal static class AuraToolsAutoBattleModelRuntime
         }
         catch (Exception ex)
         {
-            reason = "底模运行时构造失败：" + ex.Message;
+            reason = TextCatalog.Text("底模运行时构造失败：{0}", ex.Message);
             return false;
         }
     }
@@ -4726,10 +4658,10 @@ internal static class AuraToolsAutoBattleModelRuntime
     private static string FoundationTierDisplayName(string value)
     {
         return IsFormalTier(value)
-            ? "正式底模"
+            ? TextCatalog.Text("正式底模")
             : IsExperimentalTier(value)
-                ? "实验底模"
-                : "未验证底模";
+                ? TextCatalog.Text("实验底模")
+                : TextCatalog.Text("未验证底模");
     }
 
     private static string FoundationTierDisplayName(
@@ -4741,7 +4673,7 @@ internal static class AuraToolsAutoBattleModelRuntime
                    capabilityStatus,
                    CombatFoundationModelPackageProtocol.CapabilityStatusFail,
                    StringComparison.Ordinal)
-            ? "实验底模（能力回退）"
+            ? TextCatalog.Text("实验底模（能力回退）")
             : FoundationTierDisplayName(value);
     }
 
@@ -4815,18 +4747,18 @@ internal static class AuraToolsAutoBattleModelRuntime
             "AuraFoundationTrainer.Worker.exe");
         if (string.IsNullOrWhiteSpace(package.WorkerSha256))
         {
-            return "训练 Worker 未记录；模型语义协议已验证";
+            return TextCatalog.Text("训练 Worker 未记录；模型语义协议已验证");
         }
         if (!File.Exists(workerPath))
         {
-            return "训练 Worker SHA256=" + package.WorkerSha256;
+            return TextCatalog.Text("训练 Worker SHA256={0}", package.WorkerSha256);
         }
         return string.Equals(
             HashFile(workerPath),
             package.WorkerSha256,
             StringComparison.OrdinalIgnoreCase)
-            ? "训练 Worker 与本机一致"
-            : "训练 Worker 与本机不同；仅作为来源提示，不影响导入";
+            ? TextCatalog.Text("训练 Worker 与本机一致")
+            : TextCatalog.Text("训练 Worker 与本机不同；仅作为来源提示，不影响导入");
     }
 
     private static string LibraryDisplayName(string modelId)
@@ -4904,7 +4836,7 @@ internal static class AuraToolsAutoBattleModelRuntime
             || library.SchemaVersion > 6)
         {
             throw new InvalidOperationException(
-                "模型库来自更新版本，当前只能查看，不能覆盖");
+                TextCatalog.Text("模型库来自更新版本，当前只能查看，不能覆盖"));
         }
     }
 
@@ -5168,7 +5100,7 @@ internal static class AuraToolsAutoBattleModelRuntime
         var directory = ChampionHistoryDirectory(profile);
         if (!Directory.Exists(directory))
         {
-            message = "没有可回退的冠军模型";
+            message = TextCatalog.Text("没有可回退的冠军模型");
             return false;
         }
         var path = Directory.EnumerateFiles(directory, "champion-*.json")
@@ -5177,7 +5109,7 @@ internal static class AuraToolsAutoBattleModelRuntime
             .FirstOrDefault();
         if (string.IsNullOrWhiteSpace(path))
         {
-            message = "没有可回退的冠军模型";
+            message = TextCatalog.Text("没有可回退的冠军模型");
             return false;
         }
         if (!RestoreChampionBundle(path, profile, out message))
@@ -5193,7 +5125,7 @@ internal static class AuraToolsAutoBattleModelRuntime
         {
             storage.MoveFileInsideRoot(path, restoredPath);
         }
-        message = "已回退到上一个冠军模型；当前 active 开关未改变";
+        message = TextCatalog.Text("已回退到上一个冠军模型；当前 active 开关未改变");
         return true;
     }
 
@@ -5212,7 +5144,7 @@ internal static class AuraToolsAutoBattleModelRuntime
                     profile,
                     StringComparison.Ordinal))
             {
-                message = "冠军历史包无效";
+                message = TextCatalog.Text("冠军历史包无效");
                 return false;
             }
             var writes = new[]
@@ -5245,15 +5177,15 @@ internal static class AuraToolsAutoBattleModelRuntime
             var failed = writes.FirstOrDefault(write => !write.Success);
             if (failed != null)
             {
-                message = "冠军历史恢复写入失败：" + failed.Message;
+                message = TextCatalog.Text("冠军历史恢复写入失败：{0}", failed.Message);
                 return false;
             }
-            message = "冠军历史恢复成功";
+            message = TextCatalog.Text("冠军历史恢复成功");
             return true;
         }
         catch (Exception ex)
         {
-            message = "冠军历史恢复失败：" + ex.Message;
+            message = TextCatalog.Text("冠军历史恢复失败：{0}", ex.Message);
             return false;
         }
     }
@@ -5331,7 +5263,7 @@ internal static class AuraToolsAutoBattleModelRuntime
             new CombatDecisionAdapterManifest());
         if (!snapshot.Found)
         {
-            diagnostic = "已安装残差缺少底模/内容集合绑定，请重新训练玩家适配器";
+            diagnostic = TextCatalog.Text("已安装残差缺少底模/内容集合绑定，请重新训练玩家适配器");
             return false;
         }
         return CombatModelAdapterValidator.TryValidate(
@@ -5404,7 +5336,7 @@ internal static class AuraToolsAutoBattleModelRuntime
 
         public static TrainingWorkResult CancelledResult()
         {
-            return new TrainingWorkResult(false, "候选训练已取消", 0, 0, 0)
+            return new TrainingWorkResult(false, TextCatalog.Text("候选训练已取消"), 0, 0, 0)
             {
                 Cancelled = true
             };

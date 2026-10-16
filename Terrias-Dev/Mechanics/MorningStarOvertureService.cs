@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -64,7 +65,7 @@ public static class MorningStarOvertureService
         }
 
         EnsureRoundHooks(self);
-        PlayerApi.ShowCaption("伏谱：" + StarScoreCadenceCatalog.DisplayName(note));
+        PlayerApi.ShowCaption(TextCatalog.Text("伏谱：{0}", StarScoreCadenceCatalog.DisplayName(note)));
     }
 
     public static void ResolveScheduledPreludes(ScriptExecutor? self)
@@ -102,7 +103,7 @@ public static class MorningStarOvertureService
         {
             self.SetStatus("Self");
             self.AddBuff(TerriasIds.StarBlessing, "1");
-            PlayerApi.ShowCaption("谱曲：未找到曲牌，星辰祝福+1。");
+            PlayerApi.ShowCaption(TextCatalog.Text("谱曲：未找到曲牌，星辰祝福+1。"));
             return;
         }
 
@@ -136,10 +137,10 @@ public static class MorningStarOvertureService
                     CardMutationService.SetTemporaryCost(config, 1);
                     CardMutationService.SetRuntimeMarkers(config, "TerriasMorningStarTransposed");
                     TerriasCardInvalidationService.Invalidate(config, TerriasCardDirtyFields.TagIndex, "MorningStarTranspose");
-                    PlayerApi.ShowCaption("星轨换位：临时费用变为1。");
+                    PlayerApi.ShowCaption(TextCatalog.Text("星轨换位：临时费用变为1。"));
                 }
             },
-            "选择一张手牌，使其本回合费用视为1。",
+            TextCatalog.Text("选择一张手牌，使其本回合费用视为1。"),
             interactionHint: new AuraCombatAi.Shared.CombatInteractionHint
             {
                 OwnerModId = TerriasIds.ModId,
@@ -151,7 +152,7 @@ public static class MorningStarOvertureService
             });
         if (!opened)
         {
-            PlayerApi.ShowCaption("星轨换位：没有可选择的手牌。");
+            PlayerApi.ShowCaption(TextCatalog.Text("星轨换位：没有可选择的手牌。"));
         }
     }
 

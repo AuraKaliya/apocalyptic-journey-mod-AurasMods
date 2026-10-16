@@ -1,3 +1,5 @@
+using Terrias.Dll.Infrastructure;
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using Terrias.Dll.Contracts;
 using System;
 using System.Collections.Generic;
@@ -46,24 +48,24 @@ public static class ProjectionSummonFailureCatalog
         return code switch
         {
             ProjectionSummonFailureCode.None => New(code, ProjectionSummonFailureCategory.None, true, false, false, ""),
-            ProjectionSummonFailureCode.TransportNotSent => New(code, ProjectionSummonFailureCategory.Transport, true, false, true, "网络尚未建立，投影卡牌已返还。"),
-            ProjectionSummonFailureCode.ProtocolMismatch => New(code, ProjectionSummonFailureCategory.Compatibility, true, false, true, "投影协议版本不一致。"),
-            ProjectionSummonFailureCode.BattleEpochMismatch => New(code, ProjectionSummonFailureCategory.Synchronization, true, false, true, "当前战斗状态已失效，请重新使用。"),
-            ProjectionSummonFailureCode.CardModelMismatch => New(code, ProjectionSummonFailureCategory.Compatibility, true, false, true, "投影卡牌模型版本不一致。"),
-            ProjectionSummonFailureCode.RoleDeckUnavailable => New(code, ProjectionSummonFailureCategory.Synchronization, false, true, false, "主机正在同步你的牌组。"),
-            ProjectionSummonFailureCode.RoleDeckTimedOut => New(code, ProjectionSummonFailureCategory.Synchronization, true, false, true, "主机未能取得你的牌组，投影卡牌已返还。"),
-            ProjectionSummonFailureCode.UnknownRole => New(code, ProjectionSummonFailureCategory.Content, true, false, true, "投影目标已失效。"),
-            ProjectionSummonFailureCode.MissingSender => New(code, ProjectionSummonFailureCategory.Authorization, true, false, false, "无法确认操作玩家。"),
-            ProjectionSummonFailureCode.SenderOutsideLobby => New(code, ProjectionSummonFailureCategory.Authorization, true, false, false, "操作玩家不在当前房间中。"),
-            ProjectionSummonFailureCode.OwnerMismatch => New(code, ProjectionSummonFailureCategory.Authorization, true, false, false, "当前角色不属于该玩家。"),
-            ProjectionSummonFailureCode.TokenConflict => New(code, ProjectionSummonFailureCategory.Authorization, true, false, false, "投影同步标识与原请求不一致。"),
-            ProjectionSummonFailureCode.OwnerAlreadyHasProjection => New(code, ProjectionSummonFailureCategory.Capacity, true, false, true, "投影位置已被占用。"),
-            ProjectionSummonFailureCode.FriendlySeatsFull => New(code, ProjectionSummonFailureCategory.Capacity, true, false, true, "友方角色位置已达到4人上限。"),
-            ProjectionSummonFailureCode.SeatReservationExpired => New(code, ProjectionSummonFailureCategory.Synchronization, true, false, true, "投影位置预约已失效。"),
-            ProjectionSummonFailureCode.TurnTransactionUnavailable => New(code, ProjectionSummonFailureCategory.Synchronization, true, false, true, "当前玩家阶段已关闭，投影卡牌已返还。"),
-            ProjectionSummonFailureCode.SpawnFailed => New(code, ProjectionSummonFailureCategory.Runtime, true, false, true, "投影召唤失败，请稍后重试。"),
-            ProjectionSummonFailureCode.Cancelled => New(code, ProjectionSummonFailureCategory.Cancelled, true, false, true, "投影同步已取消。"),
-            _ => New(code, ProjectionSummonFailureCategory.Runtime, true, false, true, "投影召唤失败，请稍后重试。")
+            ProjectionSummonFailureCode.TransportNotSent => New(code, ProjectionSummonFailureCategory.Transport, true, false, true, TextCatalog.Text("网络尚未建立，投影卡牌已返还。")),
+            ProjectionSummonFailureCode.ProtocolMismatch => New(code, ProjectionSummonFailureCategory.Compatibility, true, false, true, TextCatalog.Text("投影协议版本不一致。")),
+            ProjectionSummonFailureCode.BattleEpochMismatch => New(code, ProjectionSummonFailureCategory.Synchronization, true, false, true, TextCatalog.Text("当前战斗状态已失效，请重新使用。")),
+            ProjectionSummonFailureCode.CardModelMismatch => New(code, ProjectionSummonFailureCategory.Compatibility, true, false, true, TextCatalog.Text("投影卡牌模型版本不一致。")),
+            ProjectionSummonFailureCode.RoleDeckUnavailable => New(code, ProjectionSummonFailureCategory.Synchronization, false, true, false, TextCatalog.Text("主机正在同步你的牌组。")),
+            ProjectionSummonFailureCode.RoleDeckTimedOut => New(code, ProjectionSummonFailureCategory.Synchronization, true, false, true, TextCatalog.Text("主机未能取得你的牌组，投影卡牌已返还。")),
+            ProjectionSummonFailureCode.UnknownRole => New(code, ProjectionSummonFailureCategory.Content, true, false, true, TextCatalog.Text("投影目标已失效。")),
+            ProjectionSummonFailureCode.MissingSender => New(code, ProjectionSummonFailureCategory.Authorization, true, false, false, TextCatalog.Text("无法确认操作玩家。")),
+            ProjectionSummonFailureCode.SenderOutsideLobby => New(code, ProjectionSummonFailureCategory.Authorization, true, false, false, TextCatalog.Text("操作玩家不在当前房间中。")),
+            ProjectionSummonFailureCode.OwnerMismatch => New(code, ProjectionSummonFailureCategory.Authorization, true, false, false, TextCatalog.Text("当前角色不属于该玩家。")),
+            ProjectionSummonFailureCode.TokenConflict => New(code, ProjectionSummonFailureCategory.Authorization, true, false, false, TextCatalog.Text("投影同步标识与原请求不一致。")),
+            ProjectionSummonFailureCode.OwnerAlreadyHasProjection => New(code, ProjectionSummonFailureCategory.Capacity, true, false, true, TextCatalog.Text("投影位置已被占用。")),
+            ProjectionSummonFailureCode.FriendlySeatsFull => New(code, ProjectionSummonFailureCategory.Capacity, true, false, true, TextCatalog.Text("友方角色位置已达到4人上限。")),
+            ProjectionSummonFailureCode.SeatReservationExpired => New(code, ProjectionSummonFailureCategory.Synchronization, true, false, true, TextCatalog.Text("投影位置预约已失效。")),
+            ProjectionSummonFailureCode.TurnTransactionUnavailable => New(code, ProjectionSummonFailureCategory.Synchronization, true, false, true, TextCatalog.Text("当前玩家阶段已关闭，投影卡牌已返还。")),
+            ProjectionSummonFailureCode.SpawnFailed => New(code, ProjectionSummonFailureCategory.Runtime, true, false, true, TextCatalog.Text("投影召唤失败，请稍后重试。")),
+            ProjectionSummonFailureCode.Cancelled => New(code, ProjectionSummonFailureCategory.Cancelled, true, false, true, TextCatalog.Text("投影同步已取消。")),
+            _ => New(code, ProjectionSummonFailureCategory.Runtime, true, false, true, TextCatalog.Text("投影召唤失败，请稍后重试。"))
         };
     }
 

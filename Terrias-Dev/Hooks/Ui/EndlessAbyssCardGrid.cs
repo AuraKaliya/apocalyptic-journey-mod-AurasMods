@@ -1,3 +1,5 @@
+using Terrias.Dll.Infrastructure;
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using AuraShared.Core;
@@ -21,7 +23,7 @@ internal sealed class EndlessAbyssCardGrid : MonoBehaviour
         var templateRoot = dictionary?.CardList?.parent?.parent?.Find("TempList");
         var template = templateRoot != null && templateRoot.childCount > 0
             ? templateRoot.GetChild(0).GetComponent<DictionaryShowItem>() : null;
-        if (template == null) throw new InvalidOperationException("游戏卡牌图鉴模板加载失败，请返回重试。");
+        if (template == null) throw new InvalidOperationException(TextCatalog.Text("游戏卡牌图鉴模板加载失败，请返回重试。"));
 
         var area = TerriasUiComponents.CreateUniformGridScrollArea(parent, "AbyssCards", 660f, 1f, 5,
             new Vector2(272f, 375f), new Vector2(14f, 22f), new RectOffset(16, 16, 12, 12), 38f, new Color(0.06f, 0.07f, 0.10f, 0.6f));
@@ -80,7 +82,7 @@ internal sealed class EndlessAbyssCardCell : TerriasPooledUiBehaviour
         cell.view.name = "DictionaryCard";
         var rect = (RectTransform)cell.view.transform;
         var bounds = rect.rect.size;
-        if (bounds.x <= 0f || bounds.y <= 0f) throw new InvalidOperationException("游戏图鉴卡牌尺寸无效。");
+        if (bounds.x <= 0f || bounds.y <= 0f) throw new InvalidOperationException(TextCatalog.Text("游戏图鉴卡牌尺寸无效。"));
         rect.anchorMin = rect.anchorMax = Vector2.one * 0.5f;
         rect.pivot = Vector2.one * 0.5f;
         rect.sizeDelta = bounds;

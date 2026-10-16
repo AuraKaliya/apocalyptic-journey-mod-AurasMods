@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -100,10 +101,10 @@ internal static class MatchReplayPlayer
             ActivatePreparedAfterRenderBarrier());
         if (activation != null)
         {
-            message = "回放首帧已生成，正在等待游戏主渲染帧确认。";
+            message = TextCatalog.Text("回放首帧已生成，正在等待游戏主渲染帧确认。");
             return true;
         }
-        message = "无法调度回放主渲染帧确认。";
+        message = TextCatalog.Text("无法调度回放主渲染帧确认。");
         FailPreparedStart(message);
         return false;
     }
@@ -118,7 +119,7 @@ internal static class MatchReplayPlayer
             || scene == null
             || !scene.IsActivationReady)
         {
-            message = "回放数据、首帧或游戏主渲染帧确认尚未准备完成。";
+            message = TextCatalog.Text("回放数据、首帧或游戏主渲染帧确认尚未准备完成。");
             return false;
         }
 
@@ -147,12 +148,12 @@ internal static class MatchReplayPlayer
                               + ", renderer=auratools-dedicated-native-profile"
                               + ", gameplay-scripts=disabled.");
             RefreshControls();
-            message = "开始回放。";
+            message = TextCatalog.Text("开始回放。");
             return true;
         }
         catch (Exception ex)
         {
-            lastStartFailure = "无法创建独立回放场景：" + ex.Message;
+            lastStartFailure = TextCatalog.Text("无法创建独立回放场景：{0}", ex.Message);
             AuraToolsLog.Error("[MatchRecords] perspective replay activation failed", ex);
             BeginStop(MatchReplayExitKind.RuntimeFailed, lastStartFailure);
             message = lastStartFailure;
@@ -171,19 +172,19 @@ internal static class MatchReplayPlayer
             || scene == null
             || !scene.IsPreflighted)
         {
-            message = "回放首帧尚未进入游戏主渲染帧确认阶段。";
+            message = TextCatalog.Text("回放首帧尚未进入游戏主渲染帧确认阶段。");
             return false;
         }
         try
         {
             scene.ConfirmFrameBarrier();
-            preparationStatus = "v17 数据、独立 renderer、首帧和游戏主渲染帧均已通过预检。";
+            preparationStatus = TextCatalog.Text("v17 数据、独立 renderer、首帧和游戏主渲染帧均已通过预检。");
             message = preparationStatus;
             return true;
         }
         catch (Exception ex)
         {
-            lastStartFailure = "游戏主渲染帧确认失败：" + ex.Message;
+            lastStartFailure = TextCatalog.Text("游戏主渲染帧确认失败：{0}", ex.Message);
             AuraToolsLog.Error("[MatchRecords] replay render frame barrier failed", ex);
             message = lastStartFailure;
             return false;
@@ -205,7 +206,7 @@ internal static class MatchReplayPlayer
         {
             failedEventCount++;
             playbackHealth = "Failed";
-            playbackIssue = "回放离屏渲染失败：" + ex.Message;
+            playbackIssue = TextCatalog.Text("回放离屏渲染失败：{0}", ex.Message);
             lastStartFailure = playbackIssue;
             paused = true;
             runtimeReady = false;
@@ -284,7 +285,7 @@ internal static class MatchReplayPlayer
     internal static ReplayRenderExportLeaseV17 AcquireExportTarget(RenderTexture target)
     {
         return scene?.AcquireExportTarget(target)
-               ?? throw new InvalidOperationException("独立回放渲染宿主不可用。");
+               ?? throw new InvalidOperationException(TextCatalog.Text("独立回放渲染宿主不可用。"));
     }
 
     internal static void Stop() => BeginStop(MatchReplayExitKind.Cancelled);
@@ -307,25 +308,25 @@ internal static class MatchReplayPlayer
         lastStartFailure = "";
         var recordId = data.Record.RecordId;
         if (MatchReplaySessionState.Phase != MatchReplayLifecyclePhase.Idle)
-            return Reject("已有对局正在准备或回放。", out message);
+            return Reject(TextCatalog.Text("已有对局正在准备或回放。"), out message);
         if (!AuraToolsMatchRecordsRuntime.Enabled)
-            return Reject("对局记录模块尚未开启。", out message);
+            return Reject(TextCatalog.Text("对局记录模块尚未开启。"), out message);
         if (MatchReplayRecorder.IsRecording)
-            return Reject("当前战斗仍在记录，不能同时启动回放。", out message);
+            return Reject(TextCatalog.Text("当前战斗仍在记录，不能同时启动回放。"), out message);
         if (NetworkServer.active || NetworkClient.active)
-            return Reject("请先离开联机会话再开始回放。", out message);
+            return Reject(TextCatalog.Text("请先离开联机会话再开始回放。"), out message);
         if (!MatchReplaySessionState.TryBeginPreparation(recordId, returnToLibrary, out message)) return false;
 
         try
         {
-            preparationStatus = "正在校验 Replay Document v17...";
+            preparationStatus = TextCatalog.Text("正在校验 Replay Document v17...");
             var loadedRecord = data.Record
-                               ?? throw new InvalidOperationException("找不到这条对局记录。");
+                               ?? throw new InvalidOperationException(TextCatalog.Text("找不到这条对局记录。"));
             if (loadedRecord.ReplayProtocol != ReplayProtocolV17.DocumentVersion
                 || !string.Equals(loadedRecord.ReplayState, MatchReplayStates.Ready, StringComparison.Ordinal))
-                throw new InvalidOperationException("该记录不是可播放的 Replay Document v17；旧记录仅保留摘要与分析。");
+                throw new InvalidOperationException(TextCatalog.Text("该记录不是可播放的 Replay Document v17；旧记录仅保留摘要与分析。"));
             var loadedEnvelope = data.Envelope
-                                 ?? throw new InvalidOperationException("Replay Document v17 数据不存在。");
+                                 ?? throw new InvalidOperationException(TextCatalog.Text("Replay Document v17 数据不存在。"));
             ValidatePerspectiveRuntime(loadedEnvelope.Document);
             ValidatePresentationModules(loadedEnvelope.Document);
 
@@ -371,11 +372,11 @@ internal static class MatchReplayPlayer
             scene.Tick(0);
             if (HasBlockingError)
                 throw new InvalidOperationException(
-                    string.IsNullOrWhiteSpace(playbackIssue) ? "回放首帧投影失败。" : playbackIssue);
-            preparationStatus = "正在执行回放首帧离屏渲染预检...";
+                    string.IsNullOrWhiteSpace(playbackIssue) ? TextCatalog.Text("回放首帧投影失败。") : playbackIssue);
+            preparationStatus = TextCatalog.Text("正在执行回放首帧离屏渲染预检...");
             scene.PreflightRender();
             MatchReplaySessionState.MarkPrepared();
-            preparationStatus = "v17 数据、独立 renderer 与首帧已通过，等待游戏主渲染帧确认。";
+            preparationStatus = TextCatalog.Text("v17 数据、独立 renderer 与首帧已通过，等待游戏主渲染帧确认。");
             message = preparationStatus;
             return true;
         }
@@ -462,7 +463,7 @@ internal static class MatchReplayPlayer
             {
                 failedEventCount++;
                 playbackHealth = "Desynced";
-                playbackIssue = "回放在事件 " + events[eventIndex].Sequence + " 停止：" + ex.Message;
+                playbackIssue = TextCatalog.Text("回放在事件 {0} 停止：{1}", events[eventIndex].Sequence, ex.Message);
                 paused = true;
                 scene?.SetPaused(true);
                 AuraToolsLog.Error("[MatchRecords] perspective replay event failed", ex);
@@ -525,7 +526,7 @@ internal static class MatchReplayPlayer
         {
             failedEventCount++;
             playbackHealth = "Failed";
-            playbackIssue = "定位回放失败：" + ex.Message;
+            playbackIssue = TextCatalog.Text("定位回放失败：{0}", ex.Message);
             paused = true;
             AuraToolsLog.Error("[MatchRecords] perspective replay seek failed", ex);
         }
@@ -691,11 +692,10 @@ internal static class MatchReplayPlayer
         var currentGameBuild = ReplayResourceCompatibilityApi.CurrentGameBuild;
         if (!string.Equals(document.Header.GameBuildProvenance, currentGameBuild, StringComparison.Ordinal))
             throw new InvalidOperationException(
-                "该记录的战斗资源版本与当前游戏不一致：recorded="
-                + document.Header.GameBuildProvenance + "，current=" + currentGameBuild + "。");
+                TextCatalog.Text("该记录的战斗资源版本与当前游戏不一致：recorded={0}，current={1}。", document.Header.GameBuildProvenance, currentGameBuild));
         if (string.IsNullOrWhiteSpace(document.Header.PerspectivePlayerId)
             || !string.Equals(document.Header.PerspectivePlayerId, document.InitialState.PerspectivePlayerId, StringComparison.Ordinal))
-            throw new InvalidOperationException("回放固定视角身份缺失或与初始可见状态不一致。");
+            throw new InvalidOperationException(TextCatalog.Text("回放固定视角身份缺失或与初始可见状态不一致。"));
     }
 
     private static void ValidatePresentationModules(ReplayDocumentV17 document)
@@ -704,8 +704,7 @@ internal static class MatchReplayPlayer
             document.Presentation.Modules, AuraReplayPresentationRuntime.SnapshotModules());
         if (missing != null)
             throw new InvalidOperationException(
-                "回放缺少兼容的必要表现模块：" + missing.OwnerModId + "/" + missing.TypeId
-                + " schema=" + missing.SchemaVersion + " capability=" + missing.RendererCapability + "。");
+                TextCatalog.Text("回放缺少兼容的必要表现模块：{0}/{1} schema={2} capability={3}。", missing.OwnerModId, missing.TypeId, missing.SchemaVersion, missing.RendererCapability));
     }
 
     private static bool IsAction(string kind)

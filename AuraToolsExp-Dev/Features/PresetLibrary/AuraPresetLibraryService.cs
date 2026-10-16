@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -121,7 +122,7 @@ internal static class AuraPresetLibraryService
         var document = new AuraPresetDocument
         {
             PresetId = Guid.NewGuid().ToString("N"),
-            DisplayName = string.IsNullOrWhiteSpace(displayName) ? "我的妙妙方案" : displayName.Trim(),
+            DisplayName = string.IsNullOrWhiteSpace(displayName) ? TextCatalog.Text("我的妙妙方案") : displayName.Trim(),
             CreatedUtc = now,
             UpdatedUtc = now,
             Modules = AuraToolConfigCodecRegistry.All
@@ -149,24 +150,24 @@ internal static class AuraPresetLibraryService
             var info = new FileInfo(path);
             if (!info.Exists || info.Length <= 0 || info.Length > MaximumFileBytes)
             {
-                result.Warning = "文件大小不合法";
+                result.Warning = TextCatalog.Text("文件大小不合法");
                 return result;
             }
             var document = JsonConvert.DeserializeObject<AuraPresetDocument>(File.ReadAllText(path));
             if (document == null)
             {
-                result.Warning = "方案内容为空";
+                result.Warning = TextCatalog.Text("方案内容为空");
                 return result;
             }
             result.DisplayName = string.IsNullOrWhiteSpace(document.DisplayName) ? result.DisplayName : document.DisplayName;
             result.ModuleCount = document.Modules?.Count ?? 0;
             result.CompatibleFormat = string.Equals(document.Format, AuraPresetDocument.FormatId, StringComparison.Ordinal)
                                       && document.MinimumReaderVersion <= AuraPresetDocument.CurrentSchemaVersion;
-            if (!result.CompatibleFormat) result.Warning = "需要更新版本读取";
+            if (!result.CompatibleFormat) result.Warning = TextCatalog.Text("需要更新版本读取");
         }
         catch (Exception ex)
         {
-            result.Warning = "无法读取：" + ex.Message;
+            result.Warning = TextCatalog.Text("无法读取：{0}", ex.Message);
         }
         return result;
     }
@@ -176,24 +177,24 @@ internal static class AuraPresetLibraryService
         var result = new AuraPresetInspection { Path = path ?? "" };
         if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
         {
-            result.Warnings.Add("方案文件不存在。");
+            result.Warnings.Add(TextCatalog.Text("方案文件不存在。"));
             return result;
         }
         var info = new FileInfo(path);
         if (info.Length <= 0 || info.Length > MaximumFileBytes)
         {
-            result.Warnings.Add("方案文件大小不合法。");
+            result.Warnings.Add(TextCatalog.Text("方案文件大小不合法。"));
             return result;
         }
         try
         {
             var document = JsonConvert.DeserializeObject<AuraPresetDocument>(File.ReadAllText(path))
-                           ?? throw new InvalidDataException("方案内容为空。");
+                           ?? throw new InvalidDataException(TextCatalog.Text("方案内容为空。"));
             result.Document = document;
             if (!string.Equals(document.Format, AuraPresetDocument.FormatId, StringComparison.Ordinal)
                 || document.MinimumReaderVersion > AuraPresetDocument.CurrentSchemaVersion)
             {
-                result.Warnings.Add("方案格式或最低读取版本不兼容。");
+                result.Warnings.Add(TextCatalog.Text("方案格式或最低读取版本不兼容。"));
                 return result;
             }
             var seen = new HashSet<string>(StringComparer.Ordinal);
@@ -206,20 +207,20 @@ internal static class AuraPresetLibraryService
                     {
                         ModuleId = moduleId,
                         DisplayName = moduleId,
-                        Error = "方案包含重复模块配置。"
+                        Error = TextCatalog.Text("方案包含重复模块配置。")
                     });
                     continue;
                 }
                 if (!AuraToolConfigCodecRegistry.TryGet(moduleId, out var codec))
                 {
-                    result.Warnings.Add("当前版本没有模块 Codec：" + moduleId + "，已忽略。");
+                    result.Warnings.Add(TextCatalog.Text("当前版本没有模块 Codec：{0}，已忽略。", moduleId));
                     continue;
                 }
                 var inspected = codec.Inspect(entry.Payload ?? new JObject(), entry.SchemaVersion, entry.MinimumReaderVersion);
                 if (AuraToolsConfigService.IsModuleConfigReadOnly(moduleId))
                 {
                     inspected.Compatible = false;
-                    inspected.Error = "模块配置来自更新版本，当前为只读状态。";
+                    inspected.Error = TextCatalog.Text("模块配置来自更新版本，当前为只读状态。");
                 }
                 result.Modules.Add(new AuraPresetModuleInspection
                 {
@@ -236,7 +237,7 @@ internal static class AuraPresetLibraryService
         }
         catch (Exception ex)
         {
-            result.Warnings.Add("方案无法读取：" + ex.Message);
+            result.Warnings.Add(TextCatalog.Text("方案无法读取：{0}", ex.Message));
         }
         return result;
     }
@@ -245,7 +246,7 @@ internal static class AuraPresetLibraryService
     {
         if (inspection == null || !inspection.Compatible)
         {
-            throw new InvalidOperationException("方案尚未通过兼容性预检。");
+            throw new InvalidOperationException(TextCatalog.Text("方案尚未通过兼容性预检。"));
         }
         var applicable = inspection.Modules
             .Where(module => module.Compatible && module.Changed)
@@ -256,12 +257,12 @@ internal static class AuraPresetLibraryService
         {
             if (AuraToolsConfigService.IsModuleConfigReadOnly(module.ModuleId))
             {
-                throw new InvalidOperationException("模块配置处于只读状态：" + module.ModuleId);
+                throw new InvalidOperationException(TextCatalog.Text("模块配置处于只读状态：{0}", module.ModuleId));
             }
         }
         Directory.CreateDirectory(BackupDirectory);
         var backupPath = CreateFromCurrent(
-            "应用前备份-" + DateTime.Now.ToString("yyyyMMdd-HHmmss"),
+            TextCatalog.Text("应用前备份-{0}", DateTime.Now.ToString("yyyyMMdd-HHmmss")),
             applicable.Select(module => module.ModuleId),
             countAgainstLimit: false);
         var movedBackup = Path.Combine(BackupDirectory, Path.GetFileName(backupPath));
@@ -270,7 +271,8 @@ internal static class AuraPresetLibraryService
 
         var previous = applicable.ToDictionary(
             module => module.ModuleId,
-            module => AuraToolConfigCodecRegistry.TryGet(module.ModuleId, out var codec) ? codec.Export() : new JObject(),
+            module => AuraToolConfigCodecRegistry.TryGet(module.ModuleId, out var codec)
+                ? codec is AuraSkinConfigCodec skin ? skin.CaptureRollback(module.NormalizedPayload) : codec.Export() : new JObject(),
             StringComparer.Ordinal);
         var committed = new List<string>();
         using var batch = AuraToolConfigChangeBus.BeginBatch();
@@ -305,7 +307,7 @@ internal static class AuraPresetLibraryService
         var inspection = Inspect(sourcePath);
         if (!inspection.Compatible)
         {
-            throw new InvalidDataException("导入方案未通过兼容性预检。");
+            throw new InvalidDataException(TextCatalog.Text("导入方案未通过兼容性预检。"));
         }
         Directory.CreateDirectory(DirectoryPath);
         var target = UniquePath(Path.Combine(DirectoryPath, SafeName(inspection.Document.DisplayName) + ".aurapreset.json"));
@@ -318,9 +320,9 @@ internal static class AuraPresetLibraryService
     {
         EnsureCapacity();
         var inspection = Inspect(path);
-        if (!inspection.Compatible) throw new InvalidDataException("方案无法复制。");
+        if (!inspection.Compatible) throw new InvalidDataException(TextCatalog.Text("方案无法复制。"));
         inspection.Document.PresetId = Guid.NewGuid().ToString("N");
-        inspection.Document.DisplayName += " 副本";
+        inspection.Document.DisplayName += TextCatalog.Text(" 副本");
         inspection.Document.UpdatedUtc = DateTime.UtcNow.ToString("O");
         var target = UniquePath(Path.Combine(DirectoryPath, SafeName(inspection.Document.DisplayName) + ".aurapreset.json"));
         WriteAtomic(target, JsonConvert.SerializeObject(inspection.Document, Formatting.Indented));
@@ -332,7 +334,7 @@ internal static class AuraPresetLibraryService
     {
         path = RequireLibraryFile(path);
         var inspection = Inspect(path);
-        if (!inspection.Compatible) throw new InvalidDataException("方案无法重命名。");
+        if (!inspection.Compatible) throw new InvalidDataException(TextCatalog.Text("方案无法重命名。"));
         inspection.Document.DisplayName = string.IsNullOrWhiteSpace(displayName) ? inspection.Document.DisplayName : displayName.Trim();
         inspection.Document.UpdatedUtc = DateTime.UtcNow.ToString("O");
         var target = UniquePath(Path.Combine(DirectoryPath, SafeName(inspection.Document.DisplayName) + ".aurapreset.json"));
@@ -355,7 +357,7 @@ internal static class AuraPresetLibraryService
         var root = Path.GetFullPath(DirectoryPath).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
         if (!full.StartsWith(root, StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidOperationException("拒绝修改方案库之外的文件。");
+            throw new InvalidOperationException(TextCatalog.Text("拒绝修改方案库之外的文件。"));
         }
         return full;
     }
@@ -370,7 +372,7 @@ internal static class AuraPresetLibraryService
         var maximum = Math.Max(1, AuraToolsConfigService.PresetLibrary.MaximumPresets);
         if (ListPresetFiles().Count >= maximum)
         {
-            throw new InvalidOperationException("方案库已达到上限 " + maximum + "。请先删除不需要的方案。");
+            throw new InvalidOperationException(TextCatalog.Text("方案库已达到上限 {0}。请先删除不需要的方案。", maximum));
         }
     }
 
@@ -401,8 +403,8 @@ internal static class AuraPresetLibraryService
     private static string SafeName(string value)
     {
         var invalid = Path.GetInvalidFileNameChars();
-        var safe = new string((value ?? "妙妙方案").Select(ch => invalid.Contains(ch) ? '_' : ch).ToArray()).Trim();
-        if (safe.Length == 0) safe = "妙妙方案";
+        var safe = new string((value ?? TextCatalog.Text("妙妙方案")).Select(ch => invalid.Contains(ch) ? '_' : ch).ToArray()).Trim();
+        if (safe.Length == 0) safe = TextCatalog.Text("妙妙方案");
         return safe.Length > 64 ? safe.Substring(0, 64) : safe;
     }
 

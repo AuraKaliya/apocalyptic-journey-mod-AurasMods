@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using Terrias.Dll.GameApi;
 using Terrias.Dll.Infrastructure;
@@ -33,7 +34,7 @@ public static class ColumbinaScripts
             if (self == null
                 || !PolymorphStateStore.IsEffectiveCombatRoleFor(self.Self, "columbina"))
             {
-                PlayerApi.ShowCaption("当前化身无法使用哥伦比娅的技能。");
+                PlayerApi.ShowCaption(TextCatalog.Text("当前化身无法使用哥伦比娅的技能。"));
                 return;
             }
 
@@ -57,7 +58,7 @@ public static class ColumbinaScripts
     {
         if (PlayerApi.GetSkillTime(TerriasIds.ColumbinaEternalTideCardId) > 0)
         {
-            PlayerApi.ShowCaption("万古潮汐尚未冷却。");
+            PlayerApi.ShowCaption(TextCatalog.Text("万古潮汐尚未冷却。"));
             return;
         }
 
@@ -70,7 +71,7 @@ public static class ColumbinaScripts
     {
         if (PlayerApi.GetSkillTime(TerriasIds.ColumbinaHomesicknessCardId) > 0)
         {
-            PlayerApi.ShowCaption("她的乡愁尚未冷却。");
+            PlayerApi.ShowCaption(TextCatalog.Text("她的乡愁尚未冷却。"));
             return;
         }
 

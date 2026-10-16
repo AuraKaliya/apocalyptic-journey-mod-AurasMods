@@ -7,7 +7,13 @@ internal static partial class AuraToolsTestSuite
 {
     public static void TestCustomCards(bool executeLua=false)
     {
+        TestCustomCardLibraryRecovery();
+        TestCustomCardEditing();
+        TestCustomCardImages();
+        TestCustomCardDraftChanges();
+        TestCustomCardEditorSession();
         TestCardNodeContracts(executeLua);
+        TestCardGraphCompleteness(executeLua);
         TestCardScriptRepair(executeLua);
         TestCardDescriptions();
         TestCardNumbers(executeLua);

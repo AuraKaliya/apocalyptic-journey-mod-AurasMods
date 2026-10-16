@@ -120,7 +120,13 @@ public static class SpiritAttachmentPresenter
         }
     }
 
-    private static void Detach(SpiritState state) => RemoveProxy(state?.StatusId ?? "", false);
+    private static void Detach(SpiritState state)
+    {
+        var status = state?.Spirit?.Status;
+        var fade = status != null && (status.CurHp <= 0 || status.state == IStatusManager.State.Dead)
+            && BattleLifecycleApi.AcceptsCompanionContinuation;
+        RemoveProxy(state?.StatusId ?? "", false, fade);
+    }
 
     private static void PlayActionFocus(SpiritState state)
     {
@@ -130,7 +136,7 @@ public static class SpiritAttachmentPresenter
         }
     }
 
-    private static void RemoveProxy(string statusId, bool restore)
+    private static void RemoveProxy(string statusId, bool restore, bool fade = false)
     {
         if (!Proxies.TryGetValue(statusId, out var proxy))
         {
@@ -147,6 +153,19 @@ public static class SpiritAttachmentPresenter
         {
             proxy.GetComponent<SpiritDetachedStatusBarPresenter>()?.RestorePresentation();
             proxy.GetComponent<ProjectionVisualProxy>()?.RestoreSourcePresentation();
+        }
+
+        if (fade && proxy.activeInHierarchy)
+        {
+            var visual = proxy.GetComponent<ProjectionVisualProxy>();
+            if (visual != null) visual.enabled = false;
+            var bar = proxy.GetComponent<SpiritDetachedStatusBarPresenter>();
+            if (bar != null) bar.enabled = false;
+            var hover = proxy.GetComponent<SpiritStatusHoverRelay>();
+            if (hover != null) hover.enabled = false;
+            foreach (var collider in proxy.GetComponents<Collider>()) collider.enabled = false;
+            proxy.AddComponent<SpiritRetirementFade>().Begin();
+            return;
         }
 
         proxy.SetActive(false);

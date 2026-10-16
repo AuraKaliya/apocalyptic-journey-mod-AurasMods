@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -74,11 +75,11 @@ internal sealed class BundledFoundationFileTransaction : IDisposable
     {
         if (completed)
         {
-            throw new InvalidOperationException("底模文件事务已经结束");
+            throw new InvalidOperationException(TextCatalog.Text("底模文件事务已经结束"));
         }
         if (string.IsNullOrWhiteSpace(targetPath))
         {
-            throw new ArgumentException("发布目标路径为空", nameof(targetPath));
+            throw new ArgumentException(TextCatalog.Text("发布目标路径为空"), nameof(targetPath));
         }
         if (writeStagedFile == null)
         {
@@ -87,7 +88,7 @@ internal sealed class BundledFoundationFileTransaction : IDisposable
 
         var target = Path.GetFullPath(targetPath);
         var directory = Path.GetDirectoryName(target)
-                        ?? throw new InvalidDataException("发布目标缺少父目录");
+                        ?? throw new InvalidDataException(TextCatalog.Text("发布目标缺少父目录"));
         Directory.CreateDirectory(directory);
         var token = Guid.NewGuid().ToString("N");
         var fileName = Path.GetFileName(target);
@@ -107,7 +108,7 @@ internal sealed class BundledFoundationFileTransaction : IDisposable
             writeStagedFile(staged);
             if (!File.Exists(staged))
             {
-                throw new IOException("暂存写入未生成文件：" + staged);
+                throw new IOException(TextCatalog.Text("暂存写入未生成文件：{0}", staged));
             }
 
             beforePublish?.Invoke(target);
@@ -247,7 +248,7 @@ internal sealed class BundledFoundationFileTransaction : IDisposable
             {
                 if (publication.Published)
                 {
-                    throw new IOException("回滚备份不存在");
+                    throw new IOException(TextCatalog.Text("回滚备份不存在"));
                 }
                 return;
             }
@@ -331,7 +332,7 @@ internal static class AuraToolsBundledFoundationRegistrationPlanner
                 || string.IsNullOrWhiteSpace(reference)
                 || Path.IsPathRooted(reference))
             {
-                diagnostic = "来源清单路径无效";
+                diagnostic = TextCatalog.Text("来源清单路径无效");
                 return false;
             }
             reference = reference
@@ -345,7 +346,7 @@ internal static class AuraToolsBundledFoundationRegistrationPlanner
                     || string.Equals(segment, "..", StringComparison.Ordinal)
                     || segment.Any(char.IsControl)))
             {
-                diagnostic = "来源清单相对路径包含不安全段";
+                diagnostic = TextCatalog.Text("来源清单相对路径包含不安全段");
                 return false;
             }
 
@@ -360,7 +361,7 @@ internal static class AuraToolsBundledFoundationRegistrationPlanner
                         Path.AltDirectorySeparatorChar),
                     StringComparison.OrdinalIgnoreCase))
             {
-                diagnostic = "来源清单文件必须位于声明的清单目录";
+                diagnostic = TextCatalog.Text("来源清单文件必须位于声明的清单目录");
                 return false;
             }
             manifestPath = path;
@@ -370,7 +371,7 @@ internal static class AuraToolsBundledFoundationRegistrationPlanner
         }
         catch (Exception ex)
         {
-            diagnostic = "来源清单路径无效：" + ex.Message;
+            diagnostic = TextCatalog.Text("来源清单路径无效：{0}", ex.Message);
             return false;
         }
     }
@@ -408,7 +409,7 @@ internal static class AuraToolsBundledFoundationRegistrationPlanner
             {
                 MarkConflict(
                     modelGroup,
-                    "同批次模型 ID 对应多个来源工件或不一致的发布身份");
+                    TextCatalog.Text("同批次模型 ID 对应多个来源工件或不一致的发布身份"));
                 continue;
             }
 
@@ -422,7 +423,7 @@ internal static class AuraToolsBundledFoundationRegistrationPlanner
             {
                 MarkConflict(
                     modelGroup,
-                    "模型库包含重复模型 ID，无法安全判定来源工件");
+                    TextCatalog.Text("模型库包含重复模型 ID，无法安全判定来源工件"));
                 continue;
             }
 
@@ -444,14 +445,14 @@ internal static class AuraToolsBundledFoundationRegistrationPlanner
                             BundledFoundationRegistrationPlanDisposition
                                 .DeduplicateExisting;
                         node.Decision.Diagnostic =
-                            "模型 ID 与来源工件 SHA-256 已存在";
+                            TextCatalog.Text("模型 ID 与来源工件 SHA-256 已存在");
                     }
                     else
                     {
                         node.Decision.Disposition =
                             BundledFoundationRegistrationPlanDisposition.Conflict;
                         node.Decision.Diagnostic =
-                            "模型 ID 已存在，但来源工件 SHA-256 不同或不可验证";
+                            TextCatalog.Text("模型 ID 已存在，但来源工件 SHA-256 不同或不可验证");
                     }
                 }
                 continue;
@@ -461,14 +462,14 @@ internal static class AuraToolsBundledFoundationRegistrationPlanner
             canonical.Decision.Disposition =
                 BundledFoundationRegistrationPlanDisposition.Install;
             canonical.Decision.CanonicalCandidate = canonical.Identity;
-            canonical.Decision.Diagnostic = "新模型待安装";
+            canonical.Decision.Diagnostic = TextCatalog.Text("新模型待安装");
             foreach (var duplicate in modelGroup.Skip(1))
             {
                 duplicate.Decision.Disposition =
                     BundledFoundationRegistrationPlanDisposition.DeduplicateBatch;
                 duplicate.Decision.CanonicalCandidate = canonical.Identity;
                 duplicate.Decision.Diagnostic =
-                    "同批次模型 ID 与来源工件 SHA-256 完全相同";
+                    TextCatalog.Text("同批次模型 ID 与来源工件 SHA-256 完全相同");
             }
         }
 
@@ -504,8 +505,7 @@ internal static class AuraToolsBundledFoundationRegistrationPlanner
             }
 
             var diagnostic =
-                "相同角色、使魔、卡池与 ModelVersion 包含多个模型 ID，整组拒绝："
-                + string.Join(", ", distinctModelIds);
+                TextCatalog.Text("相同角色、使魔、卡池与 ModelVersion 包含多个模型 ID，整组拒绝：{0}", string.Join(", ", distinctModelIds));
             foreach (var node in releaseGroup)
             {
                 node.Decision.Disposition =
@@ -558,7 +558,7 @@ internal static class AuraToolsBundledFoundationRegistrationPlanner
             {
                 Candidate = identity,
                 Disposition = BundledFoundationRegistrationPlanDisposition.Conflict,
-                Diagnostic = "尚未完成批量注册规划"
+                Diagnostic = TextCatalog.Text("尚未完成批量注册规划")
             };
         }
 

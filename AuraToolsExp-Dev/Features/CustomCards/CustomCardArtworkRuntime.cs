@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -42,9 +43,11 @@ internal static class CustomCardArtworkRuntime
     {
         if(card?.data==null||!card.data.TryGetValue("AuraToolsCustomCardArt",out var json))return;
         if(!card.data.TryGetValue("AuraToolsCustomCardVersion",out var version)||!CustomCardArtwork.SupportsNativeCardVersion(version))return;
-        if(json.Length>30000)throw new InvalidOperationException("自建卡牌的像素数据过大。");
-        var art=JsonConvert.DeserializeObject<CustomCardArtwork>(json,new JsonSerializerSettings{MaxDepth=8,TypeNameHandling=TypeNameHandling.None});
-        if(art==null||!art.UsePixels||!CardPixelCanvas.IsValid(art.Size,art.Pixels))throw new InvalidOperationException("自建卡牌的像素数据无效。");
+        if(json.Length>30000)throw new InvalidOperationException(TextCatalog.Text("自建卡牌的像素数据过大。"));
+        // Persisted native cards keep their original explicit opt-in contract.
+        var art=new CustomCardArtwork{UsePixels=false};
+        JsonConvert.PopulateObject(json,art,new JsonSerializerSettings{MaxDepth=8,TypeNameHandling=TypeNameHandling.None});
+        if(art==null||!art.UsePixels||!CardPixelCanvas.IsValid(art.Size,art.Pixels))throw new InvalidOperationException(TextCatalog.Text("自建卡牌的像素数据无效。"));
         string key;
         using(var sha=SHA256.Create())key=string.Concat(sha.ComputeHash(Encoding.UTF8.GetBytes("1|"+art.Size+"|"+art.Pixels)).Select(b=>b.ToString("x2")));
         var path=Path.Combine(AuraSharedPaths.OwnerSystemDataDirectory(AuraToolsIds.ModId,"CustomCards"),"Artwork",key+".png");

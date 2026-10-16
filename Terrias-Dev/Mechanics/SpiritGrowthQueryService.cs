@@ -1,3 +1,5 @@
+using Terrias.Dll.Infrastructure;
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 
@@ -123,11 +125,11 @@ public static class SpiritGrowthQueryService
     {
         return key switch
         {
-            "magic" => "魔力",
-            "perception" => "感知",
-            "spirit" => "精神",
-            "luck" => "幸运",
-            "total" => "总值",
+            "magic" => TextCatalog.Text("魔力"),
+            "perception" => TextCatalog.Text("感知"),
+            "spirit" => TextCatalog.Text("精神"),
+            "luck" => TextCatalog.Text("幸运"),
+            "total" => TextCatalog.Text("总值"),
             _ => key ?? ""
         };
     }

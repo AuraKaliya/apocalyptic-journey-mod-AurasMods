@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -20,6 +21,8 @@ internal sealed class CustomCardGraphEditor : MonoBehaviour
     internal const float NodeWidth=340;
     private CustomCardDocument document=null!;
     private Action record=null!;
+    private Action recordLayout=null!;
+    private Func<CustomCardCompilation> compile=null!;
     private Action<CustomCardGraphChange> changed=null!;
     private Action<Transform,string,Action<string>> pickBuff=null!;
     private Action<CardGraphNode>? guide;
@@ -48,8 +51,8 @@ internal sealed class CustomCardGraphEditor : MonoBehaviour
     private GameObject? popup;
     private Transform? popupInspector;
     private string search="";
-    private string category="全部";
-    private readonly HashSet<string> collapsedCategories=new(){"对象与选择","读取数据","数值与条件","流程控制","本次变量","画布注释","常用组合"};
+    private string category=TextCatalog.Text("全部");
+    private readonly HashSet<string> collapsedCategories=new(){TextCatalog.Text("对象与选择"),TextCatalog.Text("读取数据"),TextCatalog.Text("数值与条件"),TextCatalog.Text("流程控制"),TextCatalog.Text("本次变量"),TextCatalog.Text("画布注释"),TextCatalog.Text("常用组合")};
     private bool building;
     private float layoutWidth;
     private bool resizePending=true;
@@ -66,17 +69,24 @@ internal sealed class CustomCardGraphEditor : MonoBehaviour
     internal CardBlueprint Blueprint=>Graph;
     internal IReadOnlyCollection<string> Selection=>selected;
     internal RectTransform Viewport=>viewport;
+    internal CardBlueprintGraphView CaptureView()=>new(){Search=search,Category=category,CollapsedCategories=collapsedCategories.ToArray(),PaletteCollapsed=paletteCollapsed,InspectorCollapsed=inspectorCollapsed};
+    internal void RestoreView(CardBlueprintGraphView view)
+    {
+        search=view.Search;category=view.Category;collapsedCategories.Clear();foreach(var item in view.CollapsedCategories)collapsedCategories.Add(item);
+        paletteCollapsed=view.PaletteCollapsed;inspectorCollapsed=view.InspectorCollapsed;FillPalette(palette,false,null);resizePending=true;
+    }
 
-    internal void Build(CustomCardDocument doc,Action beforeChange,Action<CustomCardGraphChange> afterChange,Action<Transform,string,Action<string>> resourcePicker,Action<string> message,Action<CardGraphNode>? nodeGuide=null)
+    internal void Build(CustomCardDocument doc,Action beforeChange,Action<CustomCardGraphChange> afterChange,Action<Transform,string,Action<string>> resourcePicker,Action<string> message,Action<CardGraphNode>? nodeGuide=null,Func<CustomCardCompilation>? compilation=null,Action? beforeLayoutChange=null)
     {
         document=doc;record=beforeChange;changed=afterChange;pickBuff=resourcePicker;report=message;guide=nodeGuide;
+        compile=compilation??(()=>CustomCardCompiler.Compile(document,CustomCardNative.BuffName));recordLayout=beforeLayoutChange??beforeChange;
         var layout=gameObject.AddComponent<VerticalLayoutGroup>();layout.spacing=0;layout.childControlWidth=true;layout.childControlHeight=true;layout.childForceExpandHeight=false;
         var bar=CommandRow(transform,"BlueprintToolbar");toolbar=bar;CustomCardUi.SetFixedHeight(bar.gameObject,52);bar.GetComponent<HorizontalLayoutGroup>().padding=new(16,16,6,6);
-        CustomCardControls.IconButton(bar,CardIcon.Panel,"节点库",()=>{paletteCollapsed=!paletteCollapsed;Resize();});
-        Button(bar,"添加节点",()=>ShowPalette(null),108);Secondary(Button(bar,"整理",Arrange,64));Secondary(Button(bar,"适合画布",Fit,100));
-        CustomCardControls.IconButton(bar,CardIcon.More,"编辑",ShowEditMenu);
-        inspectorButton=CustomCardControls.IconButton(bar,CardIcon.Panel,"参数",()=>{if(layoutWidth>=680){inspectorCollapsed=!inspectorCollapsed;Resize();}else ShowInspector();});Spacer(bar);
-        diagnostics=Secondary(Button(bar,"检查通过",ShowDiagnostics,108));CustomCardControls.Rule(transform);
+        CustomCardControls.IconButton(bar,CardIcon.Panel,TextCatalog.Text("节点库"),()=>{paletteCollapsed=!paletteCollapsed;Resize();});
+        Button(bar,TextCatalog.Text("添加节点"),()=>ShowPalette(null),108);Secondary(Button(bar,TextCatalog.Text("整理"),Arrange,64));Secondary(Button(bar,TextCatalog.Text("适合画布"),Fit,100));
+        CustomCardControls.IconButton(bar,CardIcon.More,TextCatalog.Text("编辑"),ShowEditMenu);
+        inspectorButton=CustomCardControls.IconButton(bar,CardIcon.Panel,TextCatalog.Text("参数"),()=>{if(layoutWidth>=680){inspectorCollapsed=!inspectorCollapsed;Resize();}else ShowInspector();});Spacer(bar);
+        diagnostics=Secondary(Button(bar,TextCatalog.Text("检查通过"),ShowDiagnostics,108));CustomCardControls.Rule(transform);
         var body=CustomCardUi.CreateLayout("GraphWorkspace",transform);
         var bodyLayout=body.AddComponent<HorizontalLayoutGroup>();bodyLayout.spacing=0;bodyLayout.childControlHeight=true;bodyLayout.childControlWidth=true;bodyLayout.childForceExpandWidth=false;bodyLayout.childForceExpandHeight=true;
         workspaceSize=CustomCardUi.SetFixedHeight(body,Math.Max(240,Math.Min(570,Screen.height-430)));
@@ -94,6 +104,7 @@ internal sealed class CustomCardGraphEditor : MonoBehaviour
         lines=edgeObject.AddComponent<CustomCardGraphLines>();lines.Editor=this;lines.raycastTarget=false;
         var map=CustomCardUi.CreateRect("GraphMiniMap",canvas.transform,new(1,0),new(1,0),new(1,0),new(136,88));
         map.GetComponent<RectTransform>().anchoredPosition=new(-8,8);miniMap=map.AddComponent<CustomCardGraphMiniMap>();miniMap.Editor=this;
+        CustomCardControls.Border(map,CustomCardVisuals.Border);
         inspector=CustomCardUi.CreateScroll(body.transform,"NodeInspector");inspectorRoot=inspector.parent.parent.gameObject;
         var il=inspectorRoot.GetComponent<LayoutElement>();il.minWidth=0;il.preferredWidth=232;il.flexibleWidth=0;
         CustomCardUi.AddImage(inspectorRoot,CustomCardVisuals.Node);inspector.GetComponent<VerticalLayoutGroup>().padding=new(16,6,20,16);inspector.GetComponent<VerticalLayoutGroup>().spacing=12;
@@ -105,7 +116,7 @@ internal sealed class CustomCardGraphEditor : MonoBehaviour
     private void Edit(Action action,bool semantic=true)
     {
         if(!CustomCardInputFeedback.CommitAll(transform))return;
-        record();action();CardBlueprintNumbers.AdoptEmptyInputs(Graph);changed(semantic?CustomCardGraphChange.Content:CustomCardGraphChange.Layout);Refresh();
+        if(semantic)record();else recordLayout();action();if(semantic)CardBlueprintNumbers.AdoptEmptyInputs(Graph);changed(semantic?CustomCardGraphChange.Content:CustomCardGraphChange.Layout);Refresh();
     }
     internal void RestoreSelection(IEnumerable<string> ids)
     {
@@ -122,7 +133,8 @@ internal sealed class CustomCardGraphEditor : MonoBehaviour
         if(building||surface==null)return;building=true;
         ports.Clear();foldedRepresentative.Clear();foldedPorts.Clear();var kept=new HashSet<string>();
         selected.RemoveWhere(id=>!Graph.Nodes.Any(n=>n.Id==id));
-        var validation=CustomCardCompiler.Compile(document,CustomCardNative.BuffName);
+        var validation=compile();
+        var nodeIndex=Graph.Nodes.GroupBy(n=>n.Id).ToDictionary(g=>g.Key,g=>g.First());var incoming=Graph.Edges.ToLookup(e=>e.To);var outgoing=Graph.Edges.ToLookup(e=>e.From);
         foreach(var n in Graph.Nodes)
         {
             var group=Graph.Groups.FirstOrDefault(g=>g.Id==n.GroupId&&g.Collapsed);
@@ -132,8 +144,8 @@ internal sealed class CustomCardGraphEditor : MonoBehaviour
                 continue;
             }
             var signature=JsonConvert.SerializeObject(new{n.Kind,n.Version,n.Trigger,n.Effect,n.ManyTargets,n.ValueKind,n.Subject,n.Field,n.ResourceId,n.VariableId,n.VariableName,n.Label,n.NoteWidth,n.NoteHeight,n.Numbers,
-                Sources=Graph.Edges.Where(e=>e.To==n.Id).Select(e=>Graph.Nodes.FirstOrDefault(s=>s.Id==e.From)).Where(s=>s!=null).Select(s=>new{s!.Id,s.Field,s.ValueKind,s.Numbers}),
-                Connections=Graph.Edges.Where(e=>e.To==n.Id||e.From==n.Id).Select(e=>e.From+e.Output+e.To+e.Input).OrderBy(p=>p).ToArray(),Error=validation.Issues.FirstOrDefault(i=>i.NodeId==n.Id)?.Message,Unused=validation.Warnings.Any(i=>i.NodeId==n.Id)});
+                Sources=incoming[n.Id].Select(e=>nodeIndex.TryGetValue(e.From,out var source)?source:null).Where(s=>s!=null).Select(s=>new{s!.Id,s.Field,s.ValueKind,s.Numbers}),
+                Connections=incoming[n.Id].Concat(outgoing[n.Id]).Distinct().Select(e=>e.From+e.Output+e.To+e.Input).OrderBy(p=>p).ToArray(),Error=validation.Issues.FirstOrDefault(i=>i.NodeId==n.Id)?.Message,Unused=validation.Warnings.Any(i=>i.NodeId==n.Id)});
             if(!views.ContainsKey(n.Id)||!signatures.TryGetValue(n.Id,out var previous)||signature!=previous){ReleaseView(n.Id);DrawNode(n,validation,null);signatures[n.Id]=signature;}
             else views[n.Id].anchoredPosition=new(n.X,-n.Y);
             kept.Add(n.Id);
@@ -180,8 +192,8 @@ internal sealed class CustomCardGraphEditor : MonoBehaviour
         float x=rep.X,y=rep.Y,height=94+extra+32*Math.Max(ins.Length,outs.Length);
         var go=CustomCardUi.CreateRect("Group."+group.Id,surface,new(0,1),new(0,1),new(0,1),new(NodeWidth,height));
         views[rep.Id]=Place(go,x,y,NodeWidth,height);var chrome=go.AddComponent<CustomCardNodeChrome>();chrome.Invalid=validation.Issues.Any(i=>ids.Contains(i.NodeId))||stateMembers.Any(n=>string.IsNullOrEmpty(n.ResourceId)||CustomCardNative.State(n.ResourceId)==null);
-        Text(go.transform,"组合 · "+group.Name,14,7,NodeWidth-28,30,17);Text(go.transform,members.Length+" 个节点 · 双击展开",14,48,NodeWidth-28,27,13,CustomCardVisuals.Muted);
-        if(extra>0)Text(go.transform,"状态："+string.Join("、",stateMembers.Select(n=>CustomCardNative.BuffName(n.ResourceId)??"待选择")),14,77,NodeWidth-28,27,13,chrome.Invalid?CustomCardVisuals.Error:CustomCardVisuals.Gold);
+        Text(go.transform,TextCatalog.Text("组合 · {0}", group.Name),14,7,NodeWidth-28,30,17);Text(go.transform,TextCatalog.Text("{0} 个节点 · 双击展开", members.Length),14,48,NodeWidth-28,27,13,CustomCardVisuals.Muted);
+        if(extra>0)Text(go.transform,TextCatalog.Text("状态：{0}", string.Join("、",stateMembers.Select(n=>CustomCardNative.BuffName(n.ResourceId)??TextCatalog.Text("待选择")))),14,77,NodeWidth-28,27,13,chrome.Invalid?CustomCardVisuals.Error:CustomCardVisuals.Gold);
         var header=CustomCardUi.CreateRect("GroupDrag",go.transform,new(0,1),new(0,1),new(0,1),new(NodeWidth,35));CustomCardUi.AddImage(header,new Color(1,1,1,.001f));var input=header.AddComponent<CustomCardGraphNodeInput>();input.Editor=this;input.NodeId=rep.Id;
         foreach(var side in new[]{ins,outs})for(int i=0;i<side.Length;i++)
         {
@@ -216,7 +228,7 @@ internal sealed class CustomCardGraphEditor : MonoBehaviour
         CustomCardUi.AddImage(header,new Color(1,1,1,.001f));var drag=header.AddComponent<CustomCardGraphNodeInput>();drag.Editor=this;drag.NodeId=n.Id;
         if(n.Kind==CardNodeKind.Note)
         {
-            var note=Text(go.transform,string.IsNullOrWhiteSpace(n.Label)?"双击标题编辑说明\n拖动右下角调整尺寸":n.Label,14,52,width-28,height-68,15,CustomCardVisuals.Gold);note.alignment=TextAlignmentOptions.TopLeft;
+            var note=Text(go.transform,string.IsNullOrWhiteSpace(n.Label)?TextCatalog.Text("双击标题编辑说明\n拖动右下角调整尺寸"):n.Label,14,52,width-28,height-68,15,CustomCardVisuals.Gold);note.alignment=TextAlignmentOptions.TopLeft;
             var grip=CustomCardUi.CreateRect("ResizeNote",go.transform,new(0,1),new(0,1),new(0,1),new(24,24));Place(grip,width-26,height-26,24,24);CustomCardUi.AddImage(grip,new Color(1,1,1,.03f));
             Text(grip.transform,"◢",3,0,20,24,17,CustomCardVisuals.Gold);var resize=grip.AddComponent<CustomCardNoteResize>();resize.Editor=this;resize.Node=n;
             var noteLod=go.AddComponent<CustomCardNodeLod>();noteLod.Title=title;noteLod.Details.Add(note.gameObject);noteLod.Details.Add(grip);
@@ -226,20 +238,20 @@ internal sealed class CustomCardGraphEditor : MonoBehaviour
         string fullTitle=CardNodeCatalog.Title(n);
         if(n.Kind==CardNodeKind.Value&&CardBlueprintNumbers.Comparison(n.ValueKind))
         {
-            fullTitle="数值比较";Place(title.gameObject,12,3,126,36);
+            fullTitle=TextCatalog.Text("数值比较");Place(title.gameObject,12,3,126,36);
             var relation=Select(go.transform,CardBlueprintNumbers.Comparisons.Select(CardBlueprintNumbers.Operator).ToArray(),Array.IndexOf(CardBlueprintNumbers.Comparisons,n.ValueKind),i=>Edit(()=>n.ValueKind=CardBlueprintNumbers.Comparisons[i]),180);
             Place(relation.gameObject,148,6,180,30);
         }
         if(n.Kind==CardNodeKind.Value&&n.ValueKind==CardValueKind.Read)
         {
-            fullTitle="读取数值";Place(title.gameObject,12,3,126,36);
+            fullTitle=TextCatalog.Text("读取数值");Place(title.gameObject,12,3,126,36);
             var field=Select(go.transform,CustomCardNames.Fields,(int)n.Field,i=>Edit(()=>{n.Field=(CardDataField)i;if(CardNodeCatalog.FixedOwner(n)){n.Subject=CardObjectKind.Self;Graph.Edges.RemoveAll(e=>e.To==n.Id&&e.Input=="object");}}),180);
             Place(field.gameObject,148,6,180,30);
         }
         if(CardNodeCatalog.RequiresState(n))
         {
             float y=n.Label.Length>0?80:52;
-            Text(go.transform,"状态",30,y,76,36,13);
+            Text(go.transform,TextCatalog.Text("状态"),30,y,76,36,13);
             var stateChoice=CustomCardStateSelector.Create(go.transform,n.ResourceId,()=>ChooseState(transform,n),NodeWidth-124);
             Place(stateChoice.gameObject,110,y,NodeWidth-124,36);
         }
@@ -252,8 +264,8 @@ internal sealed class CustomCardGraphEditor : MonoBehaviour
         chrome.IdleState=state;chrome.StatusLabel=Text(go.transform,state,14,height-28,NodeWidth-28,24,11,issue!=null?CustomCardVisuals.Error:CustomCardVisuals.Muted);
         var lod=go.AddComponent<CustomCardNodeLod>();lod.Title=title;lod.FullTitle=(issue!=null?"! ":"")+fullTitle;lod.CompactTitle=title.text;
         foreach(Transform child in go.transform)if(child.gameObject!=title.gameObject&&child.gameObject!=header)lod.Details.Add(child.gameObject);
-        string summary=issue!=null?"需要修正":CardNodeCatalog.RequiresState(n)?CustomCardNative.BuffName(n.ResourceId)??"待选择状态":n.Kind==CardNodeKind.Effect&&CustomCardNames.HasAmount(n.Effect)
-            ?(Graph.Edges.Any(e=>e.To==n.Id&&e.Input=="value")?"数值由连线提供":n.Number.ToString("0.###",CultureInfo.InvariantCulture)+" "+CardNodeCatalog.Unit(n,"value"))
+        string summary=issue!=null?TextCatalog.Text("需要修正"):CardNodeCatalog.RequiresState(n)?CustomCardNative.BuffName(n.ResourceId)??TextCatalog.Text("待选择状态"):n.Kind==CardNodeKind.Effect&&CustomCardNames.HasAmount(n.Effect)
+            ?(Graph.Edges.Any(e=>e.To==n.Id&&e.Input=="value")?TextCatalog.Text("数值由连线提供"):n.Number.ToString("0.###",CultureInfo.InvariantCulture)+" "+CardNodeCatalog.Unit(n,"value"))
             :n.Kind==CardNodeKind.Value&&n.ValueKind==CardValueKind.Number?n.PeekOperand("a").EditText+n.PeekOperand("a").Suffix:n.Label;
         lod.Overview=Text(go.transform,summary,14,48,NodeWidth-28,Math.Min(32,height-60),18,issue!=null?CustomCardVisuals.Error:CustomCardVisuals.Muted);
         lod.Overview.textWrappingMode=TextWrappingModes.NoWrap;lod.Apply(Graph.Zoom);
@@ -291,7 +303,7 @@ internal sealed class CustomCardGraphEditor : MonoBehaviour
         if(p.Output)label.alignment=TextAlignmentOptions.MidlineRight;
         if(p.Output&&p.Type==CardPortType.Number)
         {
-            var format=CardBlueprintNumbers.Output(Graph,n);label.text=format.Kind==CardNumberKind.Ratio?format.Format==CardNumberFormat.Percent?"比例（%）":"比例（小数）":p.Name;
+            var format=CardBlueprintNumbers.Output(Graph,n);label.text=format.Kind==CardNumberKind.Ratio?format.Format==CardNumberFormat.Percent?TextCatalog.Text("比例（%）"):TextCatalog.Text("比例（小数）"):p.Name;
         }
         if(inline)
         {
@@ -305,41 +317,42 @@ internal sealed class CustomCardGraphEditor : MonoBehaviour
         if(defaults&&!p.Output&&p.Type!=CardPortType.Execution&&glyph.Connected)
         {
             var edge=Graph.Edges.First(e=>e.To==n.Id&&e.Input==p.Id);var source=Graph.Nodes.FirstOrDefault(s=>s.Id==edge.From);
-            var text=source==null?"来源不存在":CardNodeCatalog.Title(source);
-            if(source!=null&&p.Type==CardPortType.Number&&CardBlueprintNumbers.Output(Graph,source).Kind==CardNumberKind.Ratio)text+="（比例）";
+            var text=source==null?TextCatalog.Text("来源不存在"):CardNodeCatalog.Title(source);
+            if(source!=null&&p.Type==CardPortType.Number&&CardBlueprintNumbers.Output(Graph,source).Kind==CardNumberKind.Ratio)text+=TextCatalog.Text("（比例）");
             var link=Secondary(Button(parent,text,()=>FocusNode(edge.From),NodeWidth-144,30));Place(link.gameObject,110,y,NodeWidth-144,30);link.GetComponentInChildren<TMP_Text>().fontSize=12;
-            link.gameObject.AddComponent<CustomCardTooltip>().Text="来自："+text;
+            link.gameObject.AddComponent<CustomCardTooltip>().Text=TextCatalog.Text("来自：{0}", text);
         }
         else if(defaults&&!p.Output&&p.Required)
         {
-            Text(parent,p.Type==CardPortType.Boolean?"连接条件":"连接来源",110,y,NodeWidth-144,28,12,CustomCardVisuals.Muted);
+            Text(parent,p.Type==CardPortType.Boolean?TextCatalog.Text("连接条件"):TextCatalog.Text("连接来源"),110,y,NodeWidth-144,28,12,CustomCardVisuals.Muted);
         }
         ports[Key(n.Id,p.Id,p.Output)]=new(n.X+(p.Output?NodeWidth-14:14),-(n.Y+y+14));
     }
     private void NumericEditor(Transform parent,CardGraphNode node,string port,float x,float y,float width,bool flow=false)
     {
         var number=CardBlueprintNumbers.Input(Graph,node,port);var literal=node.PeekOperand(port);number.Value=literal.Value;number.IsSet=literal.IsSet;
-        var input=CustomCardUi.AddTmpInput(parent,number.EditText,"输入数值",_=>{},width-64,30);
+        var input=CustomCardUi.AddTmpInput(parent,number.EditText,TextCatalog.Text("输入数值"),_=>{},width-64,30);
         if(flow){var size=input.GetComponent<LayoutElement>();size.preferredWidth=0;size.flexibleWidth=1;}else Place(input.gameObject,x,y,width-64,30);
         bool scalarOnly=node.Kind==CardNodeKind.Effect||node.Kind==CardNodeKind.Repeat;
         CustomCardInputFeedback.BindNumber(input,number,value=>Edit(()=>{var item=node.Operand(port);item.Value=value;item.Kind=number.Kind;item.Format=number.Format;item.IsSet=true;}),node.Kind==CardNodeKind.Repeat,scalarOnly||node.ValueKind==CardValueKind.Approximately&&port=="c"?0:-1000000,node.Kind==CardNodeKind.Repeat?64:1000000);
+        CustomCardInputFeedback.SetRecoveryKey(input,"node:"+node.Id+":number:"+port);
         if(scalarOnly)
         {
             var unit=CustomCardUi.AddTmpText(parent,CardNodeCatalog.Unit(node,port),12,TextAnchor.MiddleLeft,CustomCardVisuals.Muted,30,0,60);
             if(!flow)Place(unit.gameObject,x+width-60,y,60,30);return;
         }
         int mode=number.Kind==CardNumberKind.Value?0:number.Format==CardNumberFormat.Percent?1:2;
-        var format=Select(parent,new[]{"数值","%","比例"},mode,index=>Edit(()=>{var item=node.Operand(port);item.Kind=index==0?CardNumberKind.Value:CardNumberKind.Ratio;item.Format=index==1?CardNumberFormat.Percent:CardNumberFormat.Number;}),60);
-        if(!flow)Place(format.gameObject,x+width-60,y,60,30);format.gameObject.AddComponent<CustomCardTooltip>().Text="输入格式；比例 0.5 = 50%";
+        var format=Select(parent,new[]{TextCatalog.Text("数值"),"%",TextCatalog.Text("比例")},mode,index=>{if(index!=mode)Edit(()=>{var item=node.Operand(port);item.Kind=index==0?CardNumberKind.Value:CardNumberKind.Ratio;item.Format=index==1?CardNumberFormat.Percent:CardNumberFormat.Number;});},60);
+        if(!flow)Place(format.gameObject,x+width-60,y,60,30);format.gameObject.AddComponent<CustomCardTooltip>().Text=TextCatalog.Text("输入格式；比例 0.5 = 50%");
     }
     private static string Key(string node,string port,bool output)=>node+"/"+port+(output?"/o":"/i");
     internal static Color PortColor(CardPortType type)=>CustomCardVisuals.Port(type);
     private void UpdateInfo(CustomCardCompilation validation)
     {
         lastValidation=validation;
-        information.text=Graph.Nodes.Count+" 个节点 · "+validation.Issues.Count+" 个问题"+(validation.Warnings.Count>0?" · "+validation.Warnings.Count+" 个提示":"");
+        information.text=TextCatalog.Text("{0} 个节点 · {1} 个问题{2}", Graph.Nodes.Count, validation.Issues.Count, (validation.Warnings.Count>0?TextCatalog.Text(" · {0} 个提示", validation.Warnings.Count):""));
         if(zoomText!=null)zoomText.text=Mathf.RoundToInt(Graph.Zoom*100)+"%";
-        if(diagnostics!=null){CustomCardUi.SetButtonLabel(diagnostics,inputError?"输入待修正":validation.Success?"检查通过":validation.Issues.Count+" 个问题");diagnostics.GetComponentInChildren<TMP_Text>().color=validation.Success&&!inputError?CustomCardVisuals.Visited:CustomCardVisuals.Error;}
+        if(diagnostics!=null){CustomCardUi.SetButtonLabel(diagnostics,inputError?TextCatalog.Text("输入待修正"):validation.Success?TextCatalog.Text("检查通过"):TextCatalog.Text("{0} 个问题", validation.Issues.Count));diagnostics.GetComponentInChildren<TMP_Text>().color=validation.Success&&!inputError?CustomCardVisuals.Visited:CustomCardVisuals.Error;}
         information.color=validation.Success?CustomCardVisuals.Muted:CustomCardVisuals.Error;
     }
     internal void SetInputError(bool invalid){inputError=invalid;if(lastValidation!=null)UpdateInfo(lastValidation);}
@@ -373,7 +386,7 @@ internal sealed class CustomCardGraphEditor : MonoBehaviour
         if(!selected.Contains(id)){selected.Clear();selected.Add(id);}
         var clicked=Graph.Nodes.First(n=>n.Id==id);var group=Graph.Groups.FirstOrDefault(g=>g.Id==clicked.GroupId&&g.Collapsed);
         if(group!=null)foreach(var node in Graph.Nodes.Where(n=>n.GroupId==group.Id))selected.Add(node.Id);
-        record();moving=true;gestureStart=Point(e);dragStart.Clear();
+        recordLayout();moving=true;gestureStart=Point(e);dragStart.Clear();
         foreach(var n in Graph.Nodes.Where(n=>selected.Contains(n.Id)))dragStart[n.Id]=new(n.X,n.Y);
     }
     internal void Move(PointerEventData e)
@@ -404,7 +417,7 @@ internal sealed class CustomCardGraphEditor : MonoBehaviour
         }
     }
     internal void EndMove(){if(!moving)return;moving=false;changed(CustomCardGraphChange.Layout);FillInspector(inspector);}
-    internal void BeginNoteResize()=>record();
+    internal void BeginNoteResize()=>recordLayout();
     internal void ResizeNote(CardGraphNode node,Vector2 size)
     {
         node.NoteWidth=Mathf.Clamp(size.x,180,1400);node.NoteHeight=Mathf.Clamp(size.y,96,1400);Refresh();
@@ -443,7 +456,7 @@ internal sealed class CustomCardGraphEditor : MonoBehaviour
     {
         if(e.button==PointerEventData.InputButton.Right){ShowPalette(Point(e));return;}
         if(e.button!=PointerEventData.InputButton.Left)return;
-        var p=Point(e);selectedEdge=HitEdge(new(p.x,-p.y));if(selectedEdge!=null){selected.Clear();information.text="已选中连线；Delete 删除，右键空白处添加节点。";lines.SetVerticesDirty();}
+        var p=Point(e);selectedEdge=HitEdge(new(p.x,-p.y));if(selectedEdge!=null){selected.Clear();information.text=TextCatalog.Text("已选中连线；Delete 删除，右键空白处添加节点。");lines.SetVerticesDirty();}
     }
     internal void Scroll(PointerEventData e)
     {
@@ -462,7 +475,7 @@ internal sealed class CustomCardGraphEditor : MonoBehaviour
             var glyph=candidate.GetComponent<CustomCardPortGlyph>();
             glyph.Compatible=candidate.Node.Id!=node.Id&&candidate.Port.Output!=port.Output&&candidate.Port.Type==port.Type;glyph.SetVerticesDirty();
         }
-        information.text="青色为同类型候选；悬停检查作用域，拖到空白处选择节点。Esc 取消。";
+        information.text=TextCatalog.Text("青色为同类型候选；悬停检查作用域，拖到空白处选择节点。Esc 取消。");
     }
     internal void HoverNode(string id,bool hovered)
     {
@@ -485,12 +498,12 @@ internal sealed class CustomCardGraphEditor : MonoBehaviour
         if(pendingNode==null||pendingPort==null)
         {
             var links=Graph.Edges.Where(e=>port.Output?e.From==other.Id&&e.Output==port.Id:e.To==other.Id&&e.Input==port.Id).ToArray();
-            string state=links.Length>0?"已连接 "+links.Length+" 条":port.Output?"尚未连接":port.Required?"必须连接":port.Type==CardPortType.Number?"使用输入框数值":"默认："+CustomCardNames.Name(other.Subject,CustomCardNames.Objects);
+            string state=links.Length>0?TextCatalog.Text("已连接 {0} 条", links.Length):port.Output?TextCatalog.Text("尚未连接"):port.Required?TextCatalog.Text("必须连接"):port.Type==CardPortType.Number?TextCatalog.Text("使用输入框数值"):TextCatalog.Text("默认：{0}", CustomCardNames.Name(other.Subject,CustomCardNames.Objects));
             information.text=CardNodeCatalog.Title(other)+" · "+port.Name+" / "+CardBlueprintCompiler.TypeName(port.Type)+" · "+state;information.color=CustomCardVisuals.Muted;return;
         }
-        if(port.Output==pendingPort.Output){information.text="请连接一个输出和一个输入。";return;}
+        if(port.Output==pendingPort.Output){information.text=TextCatalog.Text("请连接一个输出和一个输入。");return;}
         var error=CardBlueprintCompiler.ConnectionError(Graph,Edge(other,port),document.Targeted);
-        information.text=error??"可以连接："+port.Name;information.color=error==null?CustomCardUi.SuccessText:CustomCardUi.ErrorText;
+        information.text=error??TextCatalog.Text("可以连接：{0}", port.Name);information.color=error==null?CustomCardUi.SuccessText:CustomCardUi.ErrorText;
         foreach(var glyph in surface.GetComponentsInChildren<CustomCardPortGlyph>()){var handler=glyph.GetComponent<CustomCardGraphPortInput>();glyph.Rejected=handler.Node.Id==other.Id&&handler.Port.Id==port.Id&&handler.Port.Output==port.Output&&error!=null;glyph.SetVerticesDirty();}
     }
     private void FinishConnection(CardGraphNode node,CardNodePort port)
@@ -511,9 +524,9 @@ internal sealed class CustomCardGraphEditor : MonoBehaviour
     private void FillPalette(Transform target,bool compact,Vector2? position)
     {
         CustomCardUiLifetime.Clear(target,viewport.gameObject);
-        if(!compact)CustomCardUi.AddTmpText(target,"节点库",12,TextAnchor.MiddleLeft,CustomCardVisuals.Muted,20);
-        var input=CustomCardUi.AddTmpInput(target,search,"搜索节点",_=>{},compact?420:170,36);CustomCardFormStyle.Input(input);
-        var categories=new[]{"全部","触发入口","卡牌效果","流程控制","读取数据","数值与条件","对象与选择","本次变量","画布注释","常用组合"};
+        if(!compact)CustomCardUi.AddTmpText(target,TextCatalog.Text("节点库"),12,TextAnchor.MiddleLeft,CustomCardVisuals.Muted,20);
+        var input=CustomCardUi.AddTmpInput(target,search,TextCatalog.Text("搜索节点"),_=>{},compact?420:170,36);CustomCardFormStyle.Input(input);
+        var categories=new[]{TextCatalog.Text("全部"),TextCatalog.Text("触发入口"),TextCatalog.Text("卡牌效果"),TextCatalog.Text("流程控制"),TextCatalog.Text("读取数据"),TextCatalog.Text("数值与条件"),TextCatalog.Text("对象与选择"),TextCatalog.Text("本次变量"),TextCatalog.Text("画布注释"),TextCatalog.Text("常用组合")};
         if(compact)Select(target,categories,Array.IndexOf(categories,category),i=>{category=categories[i];FillPalette(target,compact,position);},420);
         var list=Column(target,"PaletteItems");
         void Fill(string query)
@@ -526,11 +539,11 @@ internal sealed class CustomCardGraphEditor : MonoBehaviour
                 Secondary(header);var title=header.GetComponentInChildren<TMP_Text>();title.color=CustomCardVisuals.Muted;title.fontSize=12;title.alignment=TextAlignmentOptions.MidlineLeft;
                 return !collapsedCategories.Contains(name);
             }
-            if(compact&&pendingNode==null&&insertingEdge==null&&(category=="全部"||category=="常用组合")&&Header("常用组合"))
+            if(compact&&pendingNode==null&&insertingEdge==null&&(category==TextCatalog.Text("全部")||category==TextCatalog.Text("常用组合"))&&Header(TextCatalog.Text("常用组合")))
                 foreach(int index in new[]{1,3,4,5,6})
                 {int template=index;var name=CardBlueprintTemplates.Names[index];if(!CardNodeCatalog.TemplateMatches(index,query))continue;matches++;Secondary(Button(list,name,()=>InsertTemplateFragment(template,position),compact?420:170,42));}
             var headings=new HashSet<string>();
-            foreach(var candidate in CardNodeCatalog.Library().Where(n=>(!compact||category=="全部"||CardNodeCatalog.Category(n)==category)&&CardNodeCatalog.Matches(n,query)).OrderBy(n=>Array.IndexOf(categories,CardNodeCatalog.Category(n))))
+            foreach(var candidate in CardNodeCatalog.Library().Where(n=>(!compact||category==TextCatalog.Text("全部")||CardNodeCatalog.Category(n)==category)&&CardNodeCatalog.Matches(n,query)).OrderBy(n=>Array.IndexOf(categories,CardNodeCatalog.Category(n))))
             {
                 var existing=candidate.Kind==CardNodeKind.Entry?Graph.Nodes.FirstOrDefault(n=>n.Kind==CardNodeKind.Entry&&n.Trigger==candidate.Trigger):null;
                 if(existing!=null&&compact)continue;
@@ -551,14 +564,14 @@ internal sealed class CustomCardGraphEditor : MonoBehaviour
                 var button=Button(list,CardNodeCatalog.Title(item),()=>{if(existing!=null)FocusNode(existing.Id);else AddNode(item,position,pin);},compact?420:170,36);
                 CustomCardControls.Style(button,CardControlKind.Menu);button.GetComponentInChildren<TMP_Text>().alignment=TextAlignmentOptions.MidlineLeft;
             }
-            if(!compact&&Header("常用组合"))foreach(int index in new[]{1,3,4,5,6}){int template=index;if(!CardNodeCatalog.TemplateMatches(index,query))continue;matches++;Secondary(Button(list,CardBlueprintTemplates.Names[index],()=>InsertTemplateFragment(template,position),170,40));}
-            if(matches==0&&(query.Length>0||compact))Hint(list,"没有匹配的节点或组合。试试名称、用途或 BUFF。");
+            if(!compact&&Header(TextCatalog.Text("常用组合")))foreach(int index in new[]{1,3,4,5,6}){int template=index;if(!CardNodeCatalog.TemplateMatches(index,query))continue;matches++;Secondary(Button(list,CardBlueprintTemplates.Names[index],()=>InsertTemplateFragment(template,position),170,40));}
+            if(matches==0&&(query.Length>0||compact))Hint(list,TextCatalog.Text("没有匹配的节点或组合。试试名称、用途或 BUFF。"));
         }
         input.onValueChanged.RemoveAllListeners();input.onValueChanged.AddListener(Fill);Fill(search);
     }
     private void ShowPalette(Vector2? position)
     {
-        ClosePopup();insertingEdge=null;popup=Overlay("CustomCards.NodePalette",transform,"添加节点",()=>{popup=null;insertingEdge=null;CancelConnection();},maxWidth:640);
+        ClosePopup();insertingEdge=null;popup=Overlay("CustomCards.NodePalette",transform,TextCatalog.Text("添加节点"),()=>{popup=null;insertingEdge=null;CancelConnection();},maxWidth:640);
         var list=CustomCardUi.CreateScroll(popup.transform,"CompatibleNodes");FillPalette(list,true,position);
     }
     private void AddNode(CardGraphNode prototype,Vector2? position,CardNodePort? compatible)
@@ -589,7 +602,7 @@ internal sealed class CustomCardGraphEditor : MonoBehaviour
         if(origin!=null&&originPort!=null&&compatible!=null)
         {
             var edge=Edge(n,compatible);
-            if(!CardBlueprintCompiler.Connect(Graph,edge,document.Targeted,out var error)){Graph.Nodes.Remove(n);report(error??"无法连接。");return;}
+            if(!CardBlueprintCompiler.Connect(Graph,edge,document.Targeted,out var error)){Graph.Nodes.Remove(n);report(error??TextCatalog.Text("无法连接。"));return;}
         }
         selected.Clear();selected.Add(n.Id);CancelConnection();ClosePopup();changed(CustomCardGraphChange.Content);Refresh();
     }
@@ -603,30 +616,30 @@ internal sealed class CustomCardGraphEditor : MonoBehaviour
     private void ClosePopup(){popupInspector=null;if(popup!=null){var old=popup;popup=null;CustomCardUiLifetime.Destroy(old.transform.parent.gameObject,viewport!=null?viewport.gameObject:null);}insertingEdge=null;}
     private void ShowEditMenu()
     {
-        ClosePopup();popup=Overlay("CustomCards.GraphEdit",transform,"蓝图编辑",()=>popup=null,maxWidth:480,preferredHeight:430);
+        ClosePopup();popup=Overlay("CustomCards.GraphEdit",transform,TextCatalog.Text("蓝图编辑"),()=>popup=null,maxWidth:480,preferredHeight:430);
         var list=CustomCardUi.CreateScroll(popup.transform,"GraphEditActions");
-        Button(list,"复制选中节点 · Ctrl+C",()=>{Copy();ClosePopup();},300);
-        Button(list,"粘贴节点 · Ctrl+V",()=>{Paste();ClosePopup();},300);
-        Button(list,"删除选中内容 · Delete",()=>{Delete();ClosePopup();},300);
-        Button(list,"组合 / 折叠",()=>{Group();ClosePopup();},300);
-        Button(list,"在线路中插入节点",()=>{if(selectedEdge==null){report("先点击一条连线，再插入节点。");ClosePopup();return;}var id=selectedEdge.Id;ShowPalette(null);insertingEdge=id;var list=popup!.GetComponentsInChildren<ScrollRect>().First().content;FillPalette(list,true,null);},300);
-        Hint(list,"拖动标题移动节点；空格或中键平移；滚轮缩放；右击接口断线。",CustomCardVisuals.Muted);
+        Button(list,TextCatalog.Text("复制选中节点 · Ctrl+C"),()=>{Copy();ClosePopup();},300);
+        Button(list,TextCatalog.Text("粘贴节点 · Ctrl+V"),()=>{Paste();ClosePopup();},300);
+        Button(list,TextCatalog.Text("删除选中内容 · Delete"),()=>{Delete();ClosePopup();},300);
+        Button(list,TextCatalog.Text("组合 / 折叠"),()=>{Group();ClosePopup();},300);
+        Button(list,TextCatalog.Text("在线路中插入节点"),()=>{if(selectedEdge==null){report(TextCatalog.Text("先点击一条连线，再插入节点。"));ClosePopup();return;}var id=selectedEdge.Id;ShowPalette(null);insertingEdge=id;var list=popup!.GetComponentsInChildren<ScrollRect>().First().content;FillPalette(list,true,null);},300);
+        Hint(list,TextCatalog.Text("拖动标题移动节点；空格或中键平移；滚轮缩放；右击接口断线。"),CustomCardVisuals.Muted);
     }
     internal void ShowInspector()
     {
         var selectedNode=Graph.Nodes.FirstOrDefault(n=>selected.Contains(n.Id));var collapsed=Graph.Groups.FirstOrDefault(g=>g.Id==selectedNode?.GroupId&&g.Collapsed);
         if(collapsed!=null){Edit(()=>collapsed.Collapsed=false,false);return;}
         if(layoutWidth>=680&&selectedNode!=null){ClosePopup();inspectorCollapsed=false;Resize();FillInspector(inspector);return;}
-        ClosePopup();popup=Overlay("CustomCards.NodeInspector",transform,"节点参数",()=>{popup=null;popupInspector=null;},maxWidth:560,preferredHeight:720);
+        ClosePopup();popup=Overlay("CustomCards.NodeInspector",transform,TextCatalog.Text("节点参数"),()=>{popup=null;popupInspector=null;},maxWidth:560,preferredHeight:720);
         var list=CustomCardUi.CreateScroll(popup.transform,"NodeParameters");popupInspector=list;FillInspector(list);
     }
     private void FillInspector(Transform target)
     {
         if(target==null)return;CustomCardUiLifetime.Clear(target,viewport.gameObject);var n=Graph.Nodes.FirstOrDefault(x=>selected.Contains(x.Id));
-        CustomCardUi.AddTmpText(target,"节点参数",12,TextAnchor.MiddleLeft,CustomCardVisuals.Muted,24);
-        if(n==null){Hint(target,selectedEdge!=null?"选中连线，按 Delete 删除。":"选中节点后修改参数。");return;}
+        CustomCardUi.AddTmpText(target,TextCatalog.Text("节点参数"),12,TextAnchor.MiddleLeft,CustomCardVisuals.Muted,24);
+        if(n==null){Hint(target,selectedEdge!=null?TextCatalog.Text("选中连线，按 Delete 删除。"):TextCatalog.Text("选中节点后修改参数。"));return;}
         var heading=CommandRow(target,"InspectorHeading");CustomCardUi.AddTmpText(heading,CardNodeCatalog.Title(n),16,TextAnchor.MiddleLeft,CustomCardVisuals.Ink,36,1);
-        CustomCardControls.IconButton(heading,CardIcon.Help,"节点说明",()=>
+        CustomCardControls.IconButton(heading,CardIcon.Help,TextCatalog.Text("节点说明"),()=>
         {
             if(guide!=null)guide(n);else CustomCardGuide.Show(transform,transform,n);
         });
@@ -634,79 +647,84 @@ internal sealed class CustomCardGraphEditor : MonoBehaviour
         var selectedGroup=Graph.Groups.FirstOrDefault(g=>g.Id==n.GroupId&&g.Collapsed);
         if(selectedGroup!=null)
         {
-            Hint(target,"组合："+selectedGroup.Name);
-            var nameInput=CustomCardUi.AddTmpInput(target,selectedGroup.Name,"组合名称",_=>{},218,38);CustomCardFormStyle.Input(nameInput);CustomCardInputFeedback.Bind(nameInput,v=>Update(()=>selectedGroup.Name=v));
+            Hint(target,TextCatalog.Text("组合：{0}", selectedGroup.Name));
+            var nameInput=CustomCardUi.AddTmpInput(target,selectedGroup.Name,TextCatalog.Text("组合名称"),_=>{},218,38);CustomCardFormStyle.Input(nameInput);CustomCardInputFeedback.Bind(nameInput,v=>Update(()=>selectedGroup.Name=v));
+            CustomCardInputFeedback.SetRecoveryKey(nameInput,"group:"+selectedGroup.Id+":name");
             foreach(var member in Graph.Nodes.Where(m=>m.GroupId==selectedGroup.Id))
             {
                 var item=member;CustomCardControls.Rule(target);Hint(target,CardNodeCatalog.Title(item),CustomCardVisuals.Gold);
-                Secondary(Button(target,"定位此节点",()=>{if(CustomCardInputFeedback.CommitAll(transform))FocusNode(item.Id);},120));
+                Secondary(Button(target,TextCatalog.Text("定位此节点"),()=>{if(CustomCardInputFeedback.CommitAll(transform))FocusNode(item.Id);},120));
                 FillNodeParameters(target,item);
             }
-            Button(target,"展开组合",()=>Update(()=>selectedGroup.Collapsed=false),218);return;
+            Button(target,TextCatalog.Text("展开组合"),()=>Update(()=>selectedGroup.Collapsed=false),218);return;
         }
         FillNodeParameters(target,n);
         var group=Graph.Groups.FirstOrDefault(g=>g.Id==n.GroupId);
         if(group!=null)
         {
-            Button(target,group.Collapsed?"展开组合":"折叠组合",()=>Update(()=>group.Collapsed=!group.Collapsed),218);
-            Button(target,"取消组合",()=>Update(()=>{foreach(var member in Graph.Nodes.Where(m=>m.GroupId==group.Id))member.GroupId="";Graph.Groups.Remove(group);}),218);
+            Button(target,group.Collapsed?TextCatalog.Text("展开组合"):TextCatalog.Text("折叠组合"),()=>Update(()=>group.Collapsed=!group.Collapsed),218);
+            Button(target,TextCatalog.Text("取消组合"),()=>Update(()=>{foreach(var member in Graph.Nodes.Where(m=>m.GroupId==group.Id))member.GroupId="";Graph.Groups.Remove(group);}),218);
         }
-        if(n.Label.Length==0)Secondary(Button(target,"添加备注",()=>Update(()=>n.Label="备注"),110));
+        if(n.Label.Length==0)Secondary(Button(target,TextCatalog.Text("添加备注"),()=>Update(()=>n.Label=TextCatalog.Text("备注")),110));
     }
     private void FillNodeParameters(Transform target,CardGraphNode n)
     {
         void Update(Action action)=>Edit(action);
         if(n.Kind==CardNodeKind.Value&&n.ValueKind==CardValueKind.Read)
         {
-            Hint(target,"读取属性");Select(target,CustomCardNames.Fields,(int)n.Field,i=>Update(()=>{n.Field=(CardDataField)i;if(CardNodeCatalog.FixedOwner(n)){n.Subject=CardObjectKind.Self;Graph.Edges.RemoveAll(e=>e.To==n.Id&&e.Input=="object");}}),218);
+            Hint(target,TextCatalog.Text("读取属性"));Select(target,CustomCardNames.Fields.Select(value=>TextCatalog.Text(value)).ToArray(),(int)n.Field,i=>Update(()=>{n.Field=(CardDataField)i;if(CardNodeCatalog.FixedOwner(n)){n.Subject=CardObjectKind.Self;Graph.Edges.RemoveAll(e=>e.To==n.Id&&e.Input=="object");}}),218);
         }
         if(n.Kind==CardNodeKind.Value&&CardBlueprintNumbers.Comparison(n.ValueKind))
         {
-            Hint(target,"比较关系");Select(target,CardBlueprintNumbers.Comparisons.Select(CardBlueprintNumbers.Operator).ToArray(),Array.IndexOf(CardBlueprintNumbers.Comparisons,n.ValueKind),i=>Update(()=>n.ValueKind=CardBlueprintNumbers.Comparisons[i]),218);
+            Hint(target,TextCatalog.Text("比较关系"));Select(target,CardBlueprintNumbers.Comparisons.Select(CardBlueprintNumbers.Operator).ToArray(),Array.IndexOf(CardBlueprintNumbers.Comparisons,n.ValueKind),i=>Update(()=>n.ValueKind=CardBlueprintNumbers.Comparisons[i]),218);
         }
         if(n.Kind==CardNodeKind.Note||n.Label.Length>0)
         {
-            Hint(target,n.Kind==CardNodeKind.Note?"注释内容":"备注");
-            var label=CustomCardUi.AddTmpInput(target,n.Label,n.Kind==CardNodeKind.Note?"在这里填写说明":"可选备注",_=>{},218,n.Kind==CardNodeKind.Note?150:38);
+            Hint(target,n.Kind==CardNodeKind.Note?TextCatalog.Text("注释内容"):TextCatalog.Text("备注"));
+            var label=CustomCardUi.AddTmpInput(target,n.Label,n.Kind==CardNodeKind.Note?TextCatalog.Text("在这里填写说明"):TextCatalog.Text("可选备注"),_=>{},218,n.Kind==CardNodeKind.Note?150:38);
             CustomCardFormStyle.Input(label);label.characterLimit=500;
             if(n.Kind==CardNodeKind.Note){label.lineType=TMP_InputField.LineType.MultiLineNewline;label.textComponent.textWrappingMode=TextWrappingModes.Normal;label.textComponent.alignment=TextAlignmentOptions.TopLeft;}
             CustomCardInputFeedback.Bind(label,v=>Update(()=>n.Label=v));
+            CustomCardInputFeedback.SetRecoveryKey(label,"node:"+n.Id+":label");
         }
         if(CardNodeCatalog.HasResultName(n))
         {
-            Hint(target,"结果名称");var name=CustomCardUi.AddTmpInput(target,n.VariableName,"结果名称",_=>{},218,38);CustomCardFormStyle.Input(name);name.characterLimit=32;CustomCardInputFeedback.Bind(name,v=>Update(()=>n.VariableName=v),v=>string.IsNullOrWhiteSpace(v)?"请填写结果名称。":null);
+            Hint(target,TextCatalog.Text("结果名称"));var name=CustomCardUi.AddTmpInput(target,n.VariableName,TextCatalog.Text("结果名称"),_=>{},218,38);CustomCardFormStyle.Input(name);name.characterLimit=32;CustomCardInputFeedback.Bind(name,v=>Update(()=>n.VariableName=v),v=>string.IsNullOrWhiteSpace(v)?TextCatalog.Text("请填写结果名称。"):null);
+            CustomCardInputFeedback.SetRecoveryKey(name,"node:"+n.Id+":result-name");
         }
-        if(n.Kind==CardNodeKind.Unsupported){Hint(target,"此旧稿监听不再执行。原始规则已保留在导出稿件中。请明确删除，或重新设计离散入口。",CustomCardUi.ErrorText);return;}
-        if(n.Kind==CardNodeKind.Entry){Hint(target,"本牌的离散时点。每次触发执行一次；不持续监听战斗。使用和丢弃遵循原生卡牌规则，使用后的入弃牌堆也可能触发丢弃。");return;}
+        if(n.Kind==CardNodeKind.Unsupported){Hint(target,TextCatalog.Text("此旧稿监听不再执行。原始规则已保留在导出稿件中。请明确删除，或重新设计离散入口。"),CustomCardUi.ErrorText);return;}
+        if(n.Kind==CardNodeKind.Entry){Hint(target,TextCatalog.Text("本牌的离散时点。每次触发执行一次；不持续监听战斗。使用和丢弃遵循原生卡牌规则，使用后的入弃牌堆也可能触发丢弃。"));return;}
         if(n.Kind==CardNodeKind.Note)
         {
-            void Size(double value,bool width){if(double.IsNaN(value)||double.IsInfinity(value)){report("请输入有效的注释尺寸。");return;}Update(()=>{if(width)n.NoteWidth=(float)Math.Max(180,Math.Min(1400,value));else n.NoteHeight=(float)Math.Max(96,Math.Min(1400,value));});}
-            Hint(target,"宽度 / 高度（也可拖动右下角）");NumberInput(target,n.NoteWidth,v=>Size(v,true),218);NumberInput(target,n.NoteHeight,v=>Size(v,false),218);return;
+            void Size(double value,bool width){if(double.IsNaN(value)||double.IsInfinity(value)){report(TextCatalog.Text("请输入有效的注释尺寸。"));return;}Update(()=>{if(width)n.NoteWidth=(float)Math.Max(180,Math.Min(1400,value));else n.NoteHeight=(float)Math.Max(96,Math.Min(1400,value));});}
+            Hint(target,TextCatalog.Text("宽度 / 高度（也可拖动右下角）"));
+            CustomCardInputFeedback.SetRecoveryKey(NumberInput(target,n.NoteWidth,v=>Size(v,true),218),"node:"+n.Id+":width");
+            CustomCardInputFeedback.SetRecoveryKey(NumberInput(target,n.NoteHeight,v=>Size(v,false),218),"node:"+n.Id+":height");return;
         }
         if(CardNodeCatalog.EditableObjectDefault(n))
         {
             var objects=CardNodeCatalog.ObjectDefaults(n).ToArray();
-            if(Graph.Edges.Any(e=>e.To==n.Id&&e.Input=="object"))Hint(target,"对象由连线提供；断开后恢复默认："+CustomCardNames.Name(n.Subject,CustomCardNames.Objects));
-            else {Hint(target,"目标");Select(target,objects.Select(o=>CustomCardNames.Name(o,CustomCardNames.Objects)).ToArray(),Array.IndexOf(objects,n.Subject),i=>Update(()=>n.Subject=objects[i]),218);}
+            if(Graph.Edges.Any(e=>e.To==n.Id&&e.Input=="object"))Hint(target,TextCatalog.Text("对象由连线提供；断开后恢复默认：{0}", CustomCardNames.Name(n.Subject,CustomCardNames.Objects)));
+            else {Hint(target,TextCatalog.Text("目标"));Select(target,objects.Select(o=>CustomCardNames.Name(o,CustomCardNames.Objects)).ToArray(),Array.IndexOf(objects,n.Subject),i=>Update(()=>n.Subject=objects[i]),218);}
         }
         if(CardNodeCatalog.RequiresState(n))
         {
-            Hint(target,"具体状态 · 必选");CustomCardStateSelector.Create(target,n.ResourceId,()=>ChooseState(transform,n));
+            Hint(target,TextCatalog.Text("具体状态 · 必选"));CustomCardStateSelector.Create(target,n.ResourceId,()=>ChooseState(transform,n));
             var state=CustomCardNative.State(n.ResourceId);
-            if(state!=null)Hint(target,"来源："+state.SourceLabel);
-            else Hint(target,n.ResourceId.Length==0?"尚未选择具体状态。":"原状态未加载，请重新选择。",CustomCardVisuals.Error);
-            Hint(target,n.Kind==CardNodeKind.Value?"读取当前层数；未持有时为 0。":n.Effect==CardEffectKind.RemoveBuff?"移除整个指定状态。":"添加指定层数；叠加规则由状态决定。");
+            if(state!=null)Hint(target,TextCatalog.Text("来源：{0}", state.SourceLabel));
+            else Hint(target,n.ResourceId.Length==0?TextCatalog.Text("尚未选择具体状态。"):TextCatalog.Text("原状态未加载，请重新选择。"),CustomCardVisuals.Error);
+            Hint(target,n.Kind==CardNodeKind.Value?TextCatalog.Text("读取当前层数；未持有时为 0。"):n.Effect==CardEffectKind.RemoveBuff?TextCatalog.Text("移除整个指定状态。"):TextCatalog.Text("添加指定层数；叠加规则由状态决定。"));
         }
-        if(n.Kind==CardNodeKind.Value&&n.ValueKind==CardValueKind.Number){Hint(target,"固定数值");NumericEditor(CommandRow(target,"ConstantNumber"),n,"a",0,0,218,true);}
+        if(n.Kind==CardNodeKind.Value&&n.ValueKind==CardValueKind.Number){Hint(target,TextCatalog.Text("固定数值"));NumericEditor(CommandRow(target,"ConstantNumber"),n,"a",0,0,218,true);}
         foreach(var p in CardNodeCatalog.Ports(n).Where(p=>!p.Output&&p.Type==CardPortType.Number))
         {
-            var pin=p;Hint(target,p.Name+(Graph.Edges.Any(e=>e.To==n.Id&&e.Input==p.Id)?"（由连线提供）":""));
+            var pin=p;Hint(target,p.Name+(Graph.Edges.Any(e=>e.To==n.Id&&e.Input==p.Id)?TextCatalog.Text("（由连线提供）"):""));
             var edge=Graph.Edges.FirstOrDefault(e=>e.To==n.Id&&e.Input==p.Id);
-            if(edge!=null){var source=Graph.Nodes.FirstOrDefault(s=>s.Id==edge.From);Secondary(Button(target,"来自："+(source==null?"来源不存在":CardNodeCatalog.Title(source)),()=>FocusNode(edge.From),218));continue;}
+            if(edge!=null){var source=Graph.Nodes.FirstOrDefault(s=>s.Id==edge.From);Secondary(Button(target,TextCatalog.Text("来自：{0}", (source==null?TextCatalog.Text("来源不存在"):CardNodeCatalog.Title(source))),()=>FocusNode(edge.From),218));continue;}
             NumericEditor(CommandRow(target,"NumberParameter."+p.Id),n,p.Id,0,0,218,true);
         }
-        if(n.Kind==CardNodeKind.If||n.Kind==CardNodeKind.Repeat||n.Kind==CardNodeKind.ForEach)Hint(target,"子流程末端返回本节点，再执行“完成后”。结束本次流程会直接结束整个入口。");
-        if(CardNodeCatalog.IsPicker(n.Kind))Hint(target,"只执行一个出口。选择结果仅能用于“已选中”分支及其内部流程；多个数据连线不会重复抽样。");
+        if(n.Kind==CardNodeKind.If||n.Kind==CardNodeKind.Repeat||n.Kind==CardNodeKind.ForEach)Hint(target,TextCatalog.Text("子流程末端返回本节点，再执行“完成后”。结束本次流程会直接结束整个入口。"));
+        if(CardNodeCatalog.IsPicker(n.Kind))Hint(target,TextCatalog.Text("只执行一个出口。选择结果仅能用于“已选中”分支及其内部流程；多个数据连线不会重复抽样。"));
     }
     internal void FocusNode(string id)
     {
@@ -717,43 +735,43 @@ internal sealed class CustomCardGraphEditor : MonoBehaviour
     private void ShowDiagnostics()
     {
         if(!CustomCardInputFeedback.CommitAll(transform))return;
-        ClosePopup();popup=Overlay("CustomCards.GraphIssues",transform,"蓝图检查",()=>popup=null,maxWidth:840);
+        ClosePopup();popup=Overlay("CustomCards.GraphIssues",transform,TextCatalog.Text("蓝图检查"),()=>popup=null,maxWidth:840);
         var list=CustomCardUi.CreateScroll(popup.transform,"GraphIssues");var validation=CustomCardCompiler.Compile(document,CustomCardNative.BuffName);
-        Hint(list,validation.Success?"可以制作。" : "请修正以下问题后制作。",validation.Success?CustomCardUi.SuccessText:CustomCardUi.ErrorText);
-        foreach(var section in new[]{(Title:"需要修正",Items:validation.Issues),(Title:"提示",Items:validation.Warnings)})
+        Hint(list,validation.Success?TextCatalog.Text("可以制作。") : TextCatalog.Text("请修正以下问题后制作。"),validation.Success?CustomCardUi.SuccessText:CustomCardUi.ErrorText);
+        foreach(var section in new[]{(Title:TextCatalog.Text("需要修正"),Items:validation.Issues),(Title:TextCatalog.Text("提示"),Items:validation.Warnings)})
         {
             if(section.Items.Count==0)continue;
-            Hint(list,section.Title+" · "+section.Items.Count,section.Title=="提示"?CustomCardVisuals.Muted:CustomCardVisuals.Error);
+            Hint(list,section.Title+" · "+section.Items.Count,section.Title==TextCatalog.Text("提示")?CustomCardVisuals.Muted:CustomCardVisuals.Error);
             foreach(var issue in section.Items)
             {
                 var item=issue;var node=Graph.Nodes.FirstOrDefault(n=>n.Id==item.NodeId);
-                string field=item.FieldId==CardNodeCatalog.StateParameter?"具体状态":node==null?"":CardNodeCatalog.Ports(node).FirstOrDefault(p=>p.Id==item.PortId)?.Name??"";
+                string field=item.FieldId==CardNodeCatalog.StateParameter?TextCatalog.Text("具体状态"):node==null?"":CardNodeCatalog.Ports(node).FirstOrDefault(p=>p.Id==item.PortId)?.Name??"";
                 var entry=Column(list,"Diagnostic");CustomCardUi.AddImage(entry.gameObject,CustomCardVisuals.Node);entry.GetComponent<VerticalLayoutGroup>().padding=new(12,12,10,10);
-                Hint(entry,(node==null?"作品":CardNodeCatalog.Title(node))+(field.Length>0?" · "+field:""),CustomCardVisuals.Ink);Hint(entry,item.Message);
+                Hint(entry,(node==null?TextCatalog.Text("作品"):CardNodeCatalog.Title(node))+(field.Length>0?" · "+field:""),CustomCardVisuals.Ink);Hint(entry,item.Message);
                 var actions=Row(entry,"DiagnosticActions");
-                if(node!=null)Button(actions,"定位节点",()=>{ClosePopup();FocusNode(node.Id);},100);
-                if(node!=null&&item.FieldId==CardNodeCatalog.StateParameter)Button(actions,"选择状态",()=>{ClosePopup();FocusNode(node.Id);ChooseState(transform,node);},110);
-                if(item.EdgeId.Length>0)Button(actions,"删除这条无效连接",()=>{Edit(()=>Graph.Edges.RemoveAll(e=>e.Id==item.EdgeId));ShowDiagnostics();},190);
+                if(node!=null)Button(actions,TextCatalog.Text("定位节点"),()=>{ClosePopup();FocusNode(node.Id);},100);
+                if(node!=null&&item.FieldId==CardNodeCatalog.StateParameter)Button(actions,TextCatalog.Text("选择状态"),()=>{ClosePopup();FocusNode(node.Id);ChooseState(transform,node);},110);
+                if(item.EdgeId.Length>0)Button(actions,TextCatalog.Text("删除这条无效连接"),()=>{Edit(()=>Graph.Edges.RemoveAll(e=>e.Id==item.EdgeId));ShowDiagnostics();},190);
             }
         }
     }
     private void Copy()
     {
-        GUIUtility.systemCopyBuffer=JsonConvert.SerializeObject(new {Format="AuraTools.CardFragment",Graph=Graph.Fragment(selected)});information.text="已复制选中的节点及内部连线。";
+        GUIUtility.systemCopyBuffer=JsonConvert.SerializeObject(new {Format="AuraTools.CardFragment",Graph=Graph.Fragment(selected)});information.text=TextCatalog.Text("已复制选中的节点及内部连线。");
     }
     private void Paste()
     {
         try
         {
-            string json=GUIUtility.systemCopyBuffer;if(json.Length>1024*1024)throw new InvalidOperationException("片段过大。");
+            string json=GUIUtility.systemCopyBuffer;if(json.Length>1024*1024)throw new InvalidOperationException(TextCatalog.Text("片段过大。"));
             using var reader=new JsonTextReader(new System.IO.StringReader(json)){MaxDepth=80};var obj=Newtonsoft.Json.Linq.JObject.Load(reader);
-            if((string?)obj["Format"]!="AuraTools.CardFragment")throw new InvalidOperationException("剪贴板不是蓝图片段。");
+            if((string?)obj["Format"]!="AuraTools.CardFragment")throw new InvalidOperationException(TextCatalog.Text("剪贴板不是蓝图片段。"));
             var fragment=obj["Graph"]!.ToObject<CardBlueprint>()!;CardBlueprintMigration.CheckEnvelope(new(){Graph=fragment});
-            if(fragment.Nodes.Any(n=>n.Kind==CardNodeKind.Entry&&Graph.Nodes.Any(x=>x.Kind==CardNodeKind.Entry&&x.Trigger==n.Trigger)))throw new InvalidOperationException("粘贴包含重复入口，请仅复制入口后的片段。");
-            if(Graph.Nodes.Count+fragment.Nodes.Count>1024)throw new InvalidOperationException("草稿节点数量超限。");
+            if(fragment.Nodes.Any(n=>n.Kind==CardNodeKind.Entry&&Graph.Nodes.Any(x=>x.Kind==CardNodeKind.Entry&&x.Trigger==n.Trigger)))throw new InvalidOperationException(TextCatalog.Text("粘贴包含重复入口，请仅复制入口后的片段。"));
+            if(Graph.Nodes.Count+fragment.Nodes.Count>1024)throw new InvalidOperationException(TextCatalog.Text("草稿节点数量超限。"));
             Edit(()=>{selected.Clear();foreach(var id in Graph.Paste(fragment))selected.Add(id);});
         }
-        catch(Exception ex){report("无法粘贴："+ex.Message);}
+        catch(Exception ex){report(TextCatalog.Text("无法粘贴：{0}", ex.Message));}
     }
     internal void Delete()
     {
@@ -767,7 +785,7 @@ internal sealed class CustomCardGraphEditor : MonoBehaviour
         Edit(()=>
         {
             if(existing!=null){existing.Collapsed=!existing.Collapsed;return;}
-            var group=new CardGraphGroup{Name="组合片段"};Graph.Groups.Add(group);foreach(var n in Graph.Nodes.Where(n=>selected.Contains(n.Id)))n.GroupId=group.Id;
+            var group=new CardGraphGroup{Name=TextCatalog.Text("组合片段")};Graph.Groups.Add(group);foreach(var n in Graph.Nodes.Where(n=>selected.Contains(n.Id)))n.GroupId=group.Id;
         },false);
     }
     internal void Fit()
@@ -934,7 +952,7 @@ internal sealed class CustomCardGraphMiniMap : MaskableGraphic,IPointerDownHandl
     protected override void OnPopulateMesh(VertexHelper mesh)
     {
         mesh.Clear();if(Editor==null)return;var nodes=Editor.Blueprint.Nodes;if(nodes.Count==0)return;
-        var r=rectTransform.rect;Fill(mesh,r,CustomCardVisuals.Canvas);
+        var r=rectTransform.rect;Fill(mesh,r,CustomCardVisuals.Well);
         bounds=Rect.MinMaxRect(nodes.Min(n=>n.X)-40,nodes.Min(n=>n.Y)-40,nodes.Max(n=>n.X+CustomCardGraphEditor.NodeWidth)+40,nodes.Max(n=>n.Y+180)+40);
         scale=Math.Min((r.width-12)/Math.Max(1,bounds.width),(r.height-12)/Math.Max(1,bounds.height));offset=new(r.xMin+6,r.yMax-6);
         foreach(var n in nodes)

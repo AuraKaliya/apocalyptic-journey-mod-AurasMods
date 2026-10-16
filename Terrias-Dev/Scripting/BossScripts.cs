@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -270,7 +271,7 @@ public static class BossScripts
 
         if (MoveSavedNameToBurned())
         {
-            PlayerApi.ShowCaption("第二日轮焚毁了一个保存名字。");
+            PlayerApi.ShowCaption(TextCatalog.Text("第二日轮焚毁了一个保存名字。"));
         }
         else
         {
@@ -279,7 +280,7 @@ public static class BossScripts
                 ExecutorApi.AddStatusBuff(self, target, TerriasIds.BodyBurn, MercilessDaylightBodyBurn);
             }
 
-            PlayerApi.ShowCaption("无名可焚，白昼转为焚身压力。");
+            PlayerApi.ShowCaption(TextCatalog.Text("无名可焚，白昼转为焚身压力。"));
         }
     }
 
@@ -290,7 +291,7 @@ public static class BossScripts
             var shield = Math.Max(1, ExecutorApi.StatusMaxHp(self.Self) / 10);
             AddSelfBuff(self, TerriasIds.SolarRadiance, WhiteRadianceSaintRadiance);
             ChangeSelfDefence(self, shield);
-            PlayerApi.ShowCaption("白曜圣女将一个保存名字焚尽。");
+            PlayerApi.ShowCaption(TextCatalog.Text("白曜圣女将一个保存名字焚尽。"));
         }
 
         var crownedBefore = IsWhiteRadianceCrowned(self);
@@ -366,7 +367,7 @@ public static class BossScripts
 
         ExecutorApi.SetVar(self, "TerriasBossWhiteRadianceCrowned", "1");
         SetWhiteRadianceTier(self, 1);
-        PlayerApi.ShowCaption("白曜圣女进入【圣冕显化·白曜】。");
+        PlayerApi.ShowCaption(TextCatalog.Text("白曜圣女进入【圣冕显化·白曜】。"));
         return true;
     }
 

@@ -62,17 +62,45 @@ namespace AuraToolsExp.Dll.Features.CustomCards
             public void Dispose(){if(disposed)return;disposed=true;LiveViews--;if(root!=null){root.SetActive(false);UnityEngine.Object.Destroy(root);}}
         }
     }
+    internal sealed class CustomCardLibraryEntry
+    {
+        internal CustomCardDocument Document;
+        internal string Name="",Error="";
+    }
+    internal static class CustomCardEditorStore
+    {
+        private static CardBlueprintEditorState saved=new();
+        private static long revision;
+        internal static bool FailNext;
+        internal static CardBlueprintEditorState Read(out long version){version=revision;return Newtonsoft.Json.JsonConvert.DeserializeObject<CardBlueprintEditorState>(Newtonsoft.Json.JsonConvert.SerializeObject(saved));}
+        internal static long Write(CardBlueprintEditorState state,long expected)
+        {
+            state.Validate();if(FailNext||expected!=revision){FailNext=false;throw new InvalidOperationException("Injected editor checkpoint conflict/failure");}
+            saved=Newtonsoft.Json.JsonConvert.DeserializeObject<CardBlueprintEditorState>(Newtonsoft.Json.JsonConvert.SerializeObject(state));return ++revision;
+        }
+        internal static void Reset(){saved=new();revision=0;FailNext=false;}
+    }
     internal static class CustomCardLibrary
     {
+        internal static IDisposable Watch(Action action)=>new Subscription(action);
+        private static event Action Changed;
+        private sealed class Subscription:IDisposable{private Action action;internal Subscription(Action value){action=value;Changed+=action;}public void Dispose(){Changed-=action;}}
         private static readonly List<CustomCardDocument> Items=new();
+        internal static int Reads;
         public static IReadOnlyList<CustomCardDocument> List()=>Items.Select(i=>i.Copy()).ToArray();
-        public static void Save(CustomCardDocument d){Items.RemoveAll(i=>i.Id==d.Id);d.Revision++;Items.Add(d.Copy());}
-        public static void Delete(CustomCardDocument d)=>Items.RemoveAll(i=>i.Id==d.Id);
+        public static IReadOnlyList<CustomCardLibraryEntry> ReadEntries(){Reads++;return List().Select(doc=>new CustomCardLibraryEntry{Document=doc,Name=doc.Name}).ToArray();}
+        public static string ExportRaw(CustomCardLibraryEntry entry)=>"preview-recovery.json";
+        public static void DeleteUnreadable(CustomCardLibraryEntry entry)=>throw new InvalidOperationException("No unreadable fixture item");
+        public static void Save(CustomCardDocument d){Items.RemoveAll(i=>i.Id==d.Id);d.Revision++;Items.Add(d.Copy());Changed?.Invoke();}
+        public static void Delete(CustomCardDocument d){Items.RemoveAll(i=>i.Id==d.Id);Changed?.Invoke();}
         public static string Export(CustomCardDocument d)=>"preview.auracard.json";
+        public static string ExportWithReferences(CustomCardDocument d,IReadOnlyList<CardBlueprintReference> references)=>"preview.auracard.json";
         public static CustomCardDocument Import(string p)=>new();
     }
     internal static class CustomCardNative
     {
+        internal static CardBlueprintReferenceResolution ResolveReference(CardBlueprintReferenceKind kind,string id)=>kind==CardBlueprintReferenceKind.State?
+            new(){Available=State(id)!=null,Name=State(id)?.Name??"",OwnerId=State(id)?.Source??""}:new(){Available=id=="Icon/Card/元素升华",Name=id.Substring(id.LastIndexOf('/')+1)};
         internal static int LastCraftedCost;
         public static IReadOnlyList<CardStateOption> States()=>new[]{new CardStateOption{Id="poison",Name="中毒",Description="示例状态：在回合结束时结算。",Source="BaseGame"},new CardStateOption{Id="strength",Name="力量",Description="示例状态说明。",Source="BaseGame"},new CardStateOption{Id="mod_poison",Name="中毒",Source="测试 MOD",Description="同名状态，标识与来源不同。"}}
             .Concat(Enumerable.Range(1,95).Select(i=>new CardStateOption{Id="preview_"+i,Name="示例状态 "+i.ToString("D2"),Source="测试 MOD",Description="用于验证分页和长说明。"})).ToArray();
@@ -94,9 +122,10 @@ namespace AuraToolsExp.Dll.Features.CustomCards
     // real artwork are accepted by AuraToolsUiGameProbe against the installed game.
     internal static class CustomCardArtworkCatalog
     {
+        internal static Sprite FixtureSprite;
         internal static CustomCardArtworkSnapshot Capture(string key)=>new CustomCardArtworkSnapshot
-        {Ready=false,Entries=Array.Empty<CustomCardArtworkEntry>()};
-        internal static Sprite Load(CustomCardArtworkEntry entry)=>null;
+        {Ready=FixtureSprite!=null,Entries=FixtureSprite==null?Array.Empty<CustomCardArtworkEntry>():new[]{new CustomCardArtworkEntry{Key="fixture-art",Name="图集卡面",NativeIndexed=true}}};
+        internal static Sprite Load(CustomCardArtworkEntry entry)=>entry.Key=="fixture-art"?FixtureSprite:null;
         internal static void RefreshImages(){}
         internal static IDisposable Watch(Action action)=>new Subscription();
         private sealed class Subscription:IDisposable { public void Dispose(){} }

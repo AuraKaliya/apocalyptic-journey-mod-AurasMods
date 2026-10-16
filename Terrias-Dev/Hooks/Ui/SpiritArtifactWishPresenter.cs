@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -54,11 +55,11 @@ public static class SpiritArtifactWishPresenter
         var surface = TerriasUiComponents.CreateFillRect("VideoSurface", root.transform).AddComponent<RawImage>();
         surface.color = Color.white;
         surface.raycastTarget = false;
-        var status = OverlayText(root.transform, "祈愿准备中…", new Vector2(0.5f, 0.08f), new Vector2(0.5f, 0.5f),
+        var status = OverlayText(root.transform, TextCatalog.Text("祈愿准备中…"), new Vector2(0.5f, 0.08f), new Vector2(0.5f, 0.5f),
             new Vector2(420f, 42f), Vector2.zero, 18, Color.white);
         var skip = CreateCornerButton(
             root.transform,
-            "跳过  ›",
+            TextCatalog.Text("跳过  ›"),
             new Vector2(-34f, -30f),
             () => controller?.Skip(),
             new Vector2(140f, 48f));
@@ -86,9 +87,9 @@ public static class SpiritArtifactWishPresenter
         backgroundImage.type = Image.Type.Simple;
         backgroundImage.color = backgroundImage.sprite == null ? new Color(0.04f, 0.06f, 0.10f, 1f) : Color.white;
         backgroundImage.raycastTarget = true;
-        OverlayText(root.transform, "圣遗物祈愿结果", new Vector2(0.5f, 0.92f), new Vector2(0.5f, 0.5f),
+        OverlayText(root.transform, TextCatalog.Text("圣遗物祈愿结果"), new Vector2(0.5f, 0.92f), new Vector2(0.5f, 0.5f),
             new Vector2(700f, 54f), Vector2.zero, 28, new Color(1f, 0.88f, 0.55f, 1f));
-        OverlayText(root.transform, "按 Esc 或点击右上角【确认并返回  ×】", new Vector2(0.5f, 0.08f), new Vector2(0.5f, 0.5f),
+        OverlayText(root.transform, TextCatalog.Text("按 Esc 或点击右上角【确认并返回  ×】"), new Vector2(0.5f, 0.08f), new Vector2(0.5f, 0.5f),
             new Vector2(620f, 42f), Vector2.zero, 16, new Color(0.88f, 0.91f, 0.96f, 0.92f));
 
         var row = TerriasUiComponents.CreateRect("ResultCards", root.transform,
@@ -103,7 +104,7 @@ public static class SpiritArtifactWishPresenter
         controller?.EnableResultClose(() => Close(acknowledge: true));
         CreateCornerButton(
             root.transform,
-            "确认并返回  ×",
+            TextCatalog.Text("确认并返回  ×"),
             new Vector2(-34f, -30f),
             () => controller?.RequestClose(),
             new Vector2(176f, 48f));
@@ -249,7 +250,7 @@ internal sealed class SpiritArtifactWishController : MonoBehaviour
         completed = onCompleted;
         resultClose = null;
         navigation.Reset();
-        if (!File.Exists(path)) { Finish("祈愿视频缺失，直接展示结果。"); return; }
+        if (!File.Exists(path)) { Finish(TextCatalog.Text("祈愿视频缺失，直接展示结果。")); return; }
         texture = new RenderTexture(1920, 1080, 0, RenderTextureFormat.ARGB32);
         texture.Create();
         surface.texture = texture;
@@ -310,7 +311,7 @@ internal sealed class SpiritArtifactWishController : MonoBehaviour
         if (KeyboardInputApi.WasPressedThisFrame(TerriasKeyboardKey.Escape))
             ExecuteNavigation(navigation.RequestEscape());
         if (!finished && player != null && !player.isPrepared && Time.unscaledTime - prepareStarted > 8f)
-            Finish("祈愿视频准备超时，直接展示结果。");
+            Finish(TextCatalog.Text("祈愿视频准备超时，直接展示结果。"));
     }
 
     private void OnPrepared(VideoPlayer source)
@@ -320,7 +321,7 @@ internal sealed class SpiritArtifactWishController : MonoBehaviour
     }
 
     private void OnEnded(VideoPlayer _) => Finish("");
-    private void OnError(VideoPlayer _, string error) => Finish("祈愿视频无法播放：" + error);
+    private void OnError(VideoPlayer _, string error) => Finish(TextCatalog.Text("祈愿视频无法播放：{0}", error));
 
     private void Finish(string message)
     {

@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -56,11 +57,11 @@ internal sealed class ReplayEncoderDependency
         var noticePath = Path.Combine(directory, "NOTICE.md");
         if (!File.Exists(manifestPath) || !File.Exists(licensePath) || !File.Exists(noticePath))
         {
-            throw new FileNotFoundException("受控 FFmpeg 运行时不完整。请重新安装 AuraToolsExp。", manifestPath);
+            throw new FileNotFoundException(TextCatalog.Text("受控 FFmpeg 运行时不完整。请重新安装 AuraToolsExp。"), manifestPath);
         }
 
         var manifest = AuraSharedJson.Deserialize<ReplayEncoderManifest>(File.ReadAllText(manifestPath))
-                       ?? throw new InvalidDataException("FFmpeg 运行时清单无法读取。");
+                       ?? throw new InvalidDataException(TextCatalog.Text("FFmpeg 运行时清单无法读取。"));
         if (manifest.SchemaVersion != 2
             || !string.Equals(manifest.Version, "9.0.1-aura-minimal.1", StringComparison.Ordinal)
             || !string.Equals(manifest.Platform, "win-x64", StringComparison.Ordinal)
@@ -74,7 +75,7 @@ internal sealed class ReplayEncoderDependency
                 StringComparison.OrdinalIgnoreCase)
             || manifest.SourceDateEpoch != 1786990956)
         {
-            throw new InvalidDataException("FFmpeg 运行时版本、平台、许可证或构建 profile 不匹配。");
+            throw new InvalidDataException(TextCatalog.Text("FFmpeg 运行时版本、平台、许可证或构建 profile 不匹配。"));
         }
 
         var declared = new Dictionary<string, ReplayEncoderFileManifest>(StringComparer.OrdinalIgnoreCase);
@@ -87,7 +88,7 @@ internal sealed class ReplayEncoderDependency
                 || string.IsNullOrWhiteSpace(file.Sha256)
                 || declared.ContainsKey(name))
             {
-                throw new InvalidDataException("FFmpeg 运行时文件清单包含非法或重复路径。");
+                throw new InvalidDataException(TextCatalog.Text("FFmpeg 运行时文件清单包含非法或重复路径。"));
             }
             declared.Add(name, file);
             var path = Path.Combine(directory, name);
@@ -95,7 +96,7 @@ internal sealed class ReplayEncoderDependency
                 || new FileInfo(path).Length != file.Bytes
                 || !string.Equals(Sha256(path), file.Sha256, StringComparison.OrdinalIgnoreCase))
             {
-                throw new InvalidDataException("FFmpeg 运行时文件缺失、大小错误或哈希不匹配：" + name);
+                throw new InvalidDataException(TextCatalog.Text("FFmpeg 运行时文件缺失、大小错误或哈希不匹配：{0}", name));
             }
         }
 
@@ -109,7 +110,7 @@ internal sealed class ReplayEncoderDependency
             || !declared.ContainsKey("ffmpeg.exe") || !declared.ContainsKey("ffprobe.exe")
             || !declared.Keys.Any(name => name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)))
         {
-            throw new InvalidDataException("FFmpeg 运行时文件与受控共享运行时清单不一致。");
+            throw new InvalidDataException(TextCatalog.Text("FFmpeg 运行时文件与受控共享运行时清单不一致。"));
         }
 
         var ffmpeg = Path.Combine(directory, "ffmpeg.exe");

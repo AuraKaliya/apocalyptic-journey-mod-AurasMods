@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using Terrias.Dll.GameApi;
 using System;
 using Terrias.Dll.Application;
@@ -49,7 +50,7 @@ public static class EndlessAbyssEvacuationRuntime
                            + ".");
             if (!canLocalInitiate)
             {
-                GameUIManager.Instance?.ShowTip("\u4ec5\u623f\u4e3b\u53ef\u4ee5\u53d1\u8d77\u64a4\u79bb");
+                GameUIManager.Instance?.ShowTip(TextCatalog.Text("仅房主可以发起撤离"));
                 TerriasLog.Warn("[EndlessAbyssEvacuation] request blocked: local peer is not authoritative.");
                 return;
             }
@@ -57,7 +58,7 @@ public static class EndlessAbyssEvacuationRuntime
             var blockReason = GetBlockReason();
             if (blockReason != "ok")
             {
-                GameUIManager.Instance?.ShowTip("\u5f53\u524d\u72b6\u6001\u4e0d\u80fd\u4e3b\u52a8\u64a4\u79bb");
+                GameUIManager.Instance?.ShowTip(TextCatalog.Text("当前状态不能主动撤离"));
                 TerriasLog.Warn("[EndlessAbyssEvacuation] request blocked: " + blockReason);
                 return;
             }
@@ -65,26 +66,22 @@ public static class EndlessAbyssEvacuationRuntime
             var depth = EndlessAbyssEvacuationService.CalculateSettlementDepth(
                 floor,
                 level);
-            var message = "\u64a4\u79bb\u540e\uff0c\u672c\u6b21\u6311\u6218\u5c06\u6309\u7b2c "
-                          + floor
-                          + " \u5c42\u3001\u5df2\u63a8\u8fdb "
-                          + depth
-                          + " \u4e2a\u8282\u70b9\u7ed3\u7b97\uff0c\u5e76\u8bb0\u5f55\u4e3a\u6a21\u5f0f\u901a\u5173\u3002\n\u7ed3\u7b97\u540e\u65e0\u6cd5\u7ee7\u7eed\u672c\u6b21\u6311\u6218\u3002";
+            var message = TextCatalog.Text("撤离后，本次挑战将按第 {0} 层、已推进 {1} 个节点结算，并记录为模式通关。\n结算后无法继续本次挑战。", floor, depth);
             TerriasLog.Info("[EndlessAbyssEvacuation] confirmation presenting: floor="
                            + floor
                            + ", depth="
                            + depth
                            + ".");
             GameUIManager.Instance?.ShowModalWindow(
-                "\u4e3b\u52a8\u64a4\u79bb",
+                TextCatalog.Text("主动撤离"),
                 message,
                 ConfirmFromModal,
                 0f,
                 null,
                 true,
                 true,
-                "\u64a4\u79bb",
-                "\u53d6\u6d88",
+                TextCatalog.Text("撤离"),
+                TextCatalog.Text("取消"),
                 true);
         }
         catch (Exception ex)
@@ -149,14 +146,14 @@ public static class EndlessAbyssEvacuationRuntime
                        + ".");
         if (!canLocalInitiate || blockReason != "ok")
         {
-            GameUIManager.Instance?.ShowTip("\u5f53\u524d\u72b6\u6001\u4e0d\u80fd\u4e3b\u52a8\u64a4\u79bb");
+            GameUIManager.Instance?.ShowTip(TextCatalog.Text("当前状态不能主动撤离"));
             TerriasLog.Warn("[EndlessAbyssEvacuation] confirmation blocked: " + blockReason);
             return;
         }
 
         if (!EndlessAbyssEvacuationService.TryBegin(source, out var resolution, out var rejection))
         {
-            GameUIManager.Instance?.ShowTip("\u64a4\u79bb\u5931\u8d25\uff0c\u8bf7\u7a0d\u540e\u91cd\u8bd5");
+            GameUIManager.Instance?.ShowTip(TextCatalog.Text("撤离失败，请稍后重试"));
             TerriasLog.Warn("[EndlessAbyssEvacuation] begin rejected: " + rejection);
             return;
         }

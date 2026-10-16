@@ -329,6 +329,7 @@ namespace Witch.Mod
 {
     public sealed class ModConfig
     {
+        public string DirectoryName { get; set; } = "";
     }
 }
 
@@ -454,7 +455,10 @@ public sealed class ScriptExecutor
         {
             throw new InvalidOperationException("delivery failed");
         }
+        CardDelivery?.Invoke(data);
     }
+
+    public Action<IDataConfig>? CardDelivery { get; set; }
 
     public void DrawCount(string value)
     {
@@ -814,6 +818,7 @@ namespace Terrias.Dll.Infrastructure
 
     public static class TerriasLog
     {
+        public static void WarnOnce(string key, string message) { }
         public static void Warn(string message)
         {
         }
@@ -915,6 +920,8 @@ namespace Witch.UI.Window
         public static List<CardItem> WaitCard { get; } = new();
 
         public Queue<DataConfig> createCardQueue { get; } = new();
+
+        public int CardTopCount { get; set; } = 10;
 
         public bool NeedUpdateCardMsg { get; set; }
 

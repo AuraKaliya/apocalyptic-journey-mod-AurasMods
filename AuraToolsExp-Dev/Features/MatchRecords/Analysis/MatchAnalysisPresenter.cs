@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.IO;
 using System.Linq;
@@ -47,10 +48,10 @@ internal static class MatchAnalysisPresenter
         catch (Exception ex)
         {
             report = null;
-            message = "分析数据读取失败：" + ex.Message;
+            message = TextCatalog.Text("分析数据读取失败：{0}", ex.Message);
         }
 
-        var window = AuraToolsUi.CreateOverlay(OverlayName, parent, "牌局分析", Reset, maxWidth: 1240f);
+        var window = AuraToolsUi.CreateOverlay(OverlayName, parent, TextCatalog.Text("牌局分析"), Reset, maxWidth: 1240f);
         body = AuraToolsUi.CreateLayout("MatchAnalysisBody", window.transform).transform;
         var layout = body.gameObject.AddComponent<VerticalLayoutGroup>();
         layout.spacing = 8f;
@@ -71,27 +72,27 @@ internal static class MatchAnalysisPresenter
 
         AuraToolsUi.ClearChildren(body);
         var tabs = Row("AnalysisTabs", body, AuraToolsUi.ToolbarHeight);
-        AddTab(tabs, "总览", "Overview");
-        AddTab(tabs, "回合", "Turns");
-        AddTab(tabs, "卡牌", "Cards");
-        AddTab(tabs, "关键节点", "Moments");
-        AddTab(tabs, "媒体", "Media");
-        AuraToolsUi.AddText(tabs, "事实统计，不生成未观测到的反事实建议", AuraToolsUi.HintFontSize,
+        AddTab(tabs, TextCatalog.Text("总览"), "Overview");
+        AddTab(tabs, TextCatalog.Text("回合"), "Turns");
+        AddTab(tabs, TextCatalog.Text("卡牌"), "Cards");
+        AddTab(tabs, TextCatalog.Text("关键节点"), "Moments");
+        AddTab(tabs, TextCatalog.Text("媒体"), "Media");
+        AuraToolsUi.AddText(tabs, TextCatalog.Text("事实统计，不生成未观测到的反事实建议"), AuraToolsUi.HintFontSize,
             TextAnchor.MiddleRight, AuraToolsUi.MutedText, AuraToolsUi.TextMinHeight, 1f);
 
         var actions = Row("AnalysisActions", body, AuraToolsUi.ToolbarHeight);
-        AddReplayButton(actions, "完整回放", 0, 96f);
-        var packageButton = AuraToolsUi.AddButton(actions, "导出回放包", ExportPackage, 108f);
+        AddReplayButton(actions, TextCatalog.Text("完整回放"), 0, 96f);
+        var packageButton = AuraToolsUi.AddButton(actions, TextCatalog.Text("导出回放包"), ExportPackage, 108f);
         AuraToolsUi.SetButtonAvailable(
             packageButton,
             CanReplay,
-            "当前记录仅保留摘要，不能导出结构化回放包");
-        var videoButton = AuraToolsUi.AddButton(actions, "导出视频", () => StartVideoExport(record.RecordId), 96f);
+            TextCatalog.Text("当前记录仅保留摘要，不能导出结构化回放包"));
+        var videoButton = AuraToolsUi.AddButton(actions, TextCatalog.Text("导出视频"), () => StartVideoExport(record.RecordId), 96f);
         AuraToolsUi.SetButtonAvailable(
             videoButton,
             CanReplay,
-            "当前记录没有可用于视频导出的完整回放");
-        AuraToolsUi.AddButton(actions, "打开导出目录", () => FileResourceUtil.OpenDirectory(MatchRecordStorage.ExportsDirectory), 120f);
+            TextCatalog.Text("当前记录没有可用于视频导出的完整回放"));
+        AuraToolsUi.AddButton(actions, TextCatalog.Text("打开导出目录"), () => FileResourceUtil.OpenDirectory(MatchRecordStorage.ExportsDirectory), 120f);
         if (!string.IsNullOrWhiteSpace(message))
         {
             AuraToolsUi.AddText(body, message, AuraToolsUi.HintFontSize, TextAnchor.MiddleLeft,
@@ -101,7 +102,7 @@ internal static class MatchAnalysisPresenter
         var scroll = AuraToolsUi.CreateScroll(body, "AnalysisContent");
         if (report == null)
         {
-            AuraToolsUi.AddText(scroll, "本对局没有可用的分析数据。", AuraToolsUi.BodyFontSize,
+            AuraToolsUi.AddText(scroll, TextCatalog.Text("本对局没有可用的分析数据。"), AuraToolsUi.BodyFontSize,
                 TextAnchor.MiddleCenter, AuraToolsUi.MutedText, 72f, 1f);
             return;
         }
@@ -134,16 +135,9 @@ internal static class MatchAnalysisPresenter
         }
 
         AuraToolsUi.AddText(parent,
-            (string.IsNullOrWhiteSpace(record.BattleTitle)
+            TextCatalog.Text("{0}   {1}   {2} 回合\n我方造成 {3}   敌方造成 {4}   我方承受 {5}\n生命伤害 {6}   护盾伤害 {7}   最高回合 {8}{9}   使用卡牌 {10}", (string.IsNullOrWhiteSpace(record.BattleTitle)
                 ? AuraToolsPlayerDisplay.LevelName(record.LevelId)
-                : record.BattleTitle)
-            + "   " + AuraToolsPlayerDisplay.BattleResult(record.Result) + "   " + report.TurnCount + " 回合\n"
-            + "我方造成 " + report.FriendlyDamageDealt + "   敌方造成 " + report.EnemyDamageDealt
-            + "   我方承受 " + report.FriendlyDamageTaken + "\n"
-            + "生命伤害 " + report.HpDamage + "   护盾伤害 " + report.ShieldDamage
-            + "   最高回合 " + report.BestTurnDamage
-            + (report.BestTurnIndex > 0 ? "（第 " + report.BestTurnIndex + " 回合）" : "")
-            + "   使用卡牌 " + report.CardUseCount,
+                : record.BattleTitle), AuraToolsPlayerDisplay.BattleResult(record.Result), report.TurnCount, report.FriendlyDamageDealt, report.EnemyDamageDealt, report.FriendlyDamageTaken, report.HpDamage, report.ShieldDamage, report.BestTurnDamage, (report.BestTurnIndex > 0 ? TextCatalog.Text("（第 {0} 回合）", report.BestTurnIndex) : ""), report.CardUseCount),
             AuraToolsUi.BodyFontSize, TextAnchor.MiddleLeft, AuraToolsUi.Text, 72f, 1f);
 
         foreach (var item in report.Combatants)
@@ -151,8 +145,7 @@ internal static class MatchAnalysisPresenter
             var row = Row("Combatant-" + item.InstanceId, parent, 58f, withBackground: true);
             AuraToolsUi.AddText(row, item.DisplayName + "   " + TeamLabel(item.Team), AuraToolsUi.HintFontSize,
                 TextAnchor.MiddleLeft, AuraToolsUi.Text, 44f, 1f);
-            AuraToolsUi.AddText(row, "伤害 " + item.Damage + "   平均/回合 " + item.AverageDamagePerTurn.ToString("0.0")
-                                      + "   最高回合 " + item.BestTurnDamage,
+            AuraToolsUi.AddText(row, TextCatalog.Text("伤害 {0}   平均/回合 {1}   最高回合 {2}", item.Damage, item.AverageDamagePerTurn.ToString("0.0"), item.BestTurnDamage),
                 AuraToolsUi.HintFontSize, TextAnchor.MiddleRight, AuraToolsUi.MutedText, 44f, 0f, 360f);
         }
     }
@@ -162,14 +155,14 @@ internal static class MatchAnalysisPresenter
         foreach (var item in report!.Turns)
         {
             var row = Row("Turn-" + item.TurnIndex, parent, 54f, withBackground: true);
-            AuraToolsUi.AddText(row, "第 " + item.TurnIndex + " 回合", AuraToolsUi.HintFontSize,
+            AuraToolsUi.AddText(row, TextCatalog.Text("第 {0} 回合", item.TurnIndex), AuraToolsUi.HintFontSize,
                 TextAnchor.MiddleLeft, AuraToolsUi.Text, 42f, 0f, 110f);
-            AuraToolsUi.AddText(row, "伤害 " + item.Damage + "   卡牌 " + item.CardUses + "   事件 " + item.ActionCount,
+            AuraToolsUi.AddText(row, TextCatalog.Text("伤害 {0}   卡牌 {1}   事件 {2}", item.Damage, item.CardUses, item.ActionCount),
                 AuraToolsUi.HintFontSize, TextAnchor.MiddleLeft, AuraToolsUi.MutedText, 42f, 1f);
             if (item.FirstEventSequence > 0)
             {
                 var sequence = item.FirstEventSequence;
-                AddReplayButton(row, "跳转", sequence, 76f);
+                AddReplayButton(row, TextCatalog.Text("跳转"), sequence, 76f);
             }
         }
     }
@@ -181,11 +174,10 @@ internal static class MatchAnalysisPresenter
             var row = Row("Card-" + item.CardId, parent, 54f, withBackground: true);
             AuraToolsUi.AddText(row, item.DisplayName, AuraToolsUi.HintFontSize, TextAnchor.MiddleLeft,
                 AuraToolsUi.Text, 42f, 1f);
-            AuraToolsUi.AddText(row, "使用 " + item.Uses + "   归因伤害 " + item.AttributedDamage
-                                      + (item.ObservedFollowUpDamage > 0 ? "   推断 " + item.ObservedFollowUpDamage : ""),
+            AuraToolsUi.AddText(row, TextCatalog.Text("使用 {0}   归因伤害 {1}{2}", item.Uses, item.AttributedDamage, (item.ObservedFollowUpDamage > 0 ? TextCatalog.Text("   推断 {0}", item.ObservedFollowUpDamage) : "")),
                 AuraToolsUi.HintFontSize, TextAnchor.MiddleRight, AuraToolsUi.MutedText, 42f, 0f, 280f);
             var sequence = item.FirstEventSequence;
-            AddReplayButton(row, "首次", sequence, 72f);
+            AddReplayButton(row, TextCatalog.Text("首次"), sequence, 72f);
         }
     }
 
@@ -194,12 +186,12 @@ internal static class MatchAnalysisPresenter
         foreach (var item in report!.KeyMoments)
         {
             var row = Row("Moment-" + item.EventSequence, parent, 58f, withBackground: true);
-            AuraToolsUi.AddText(row, "第 " + item.TurnIndex + " 回合   " + item.Label,
+            AuraToolsUi.AddText(row, TextCatalog.Text("第 {0} 回合   {1}", item.TurnIndex, item.Label),
                 AuraToolsUi.HintFontSize, TextAnchor.MiddleLeft, AuraToolsUi.Text, 46f, 1f);
             if (item.EventSequence > 0)
             {
                 var sequence = item.EventSequence;
-                AddReplayButton(row, "回看", sequence, 76f);
+                AddReplayButton(row, TextCatalog.Text("回看"), sequence, 76f);
             }
         }
     }
@@ -209,11 +201,11 @@ internal static class MatchAnalysisPresenter
         try
         {
             var path = MatchReplayPackageService.Export(record!.RecordId);
-            message = "回放包已导出：" + Path.GetFileName(path);
+            message = TextCatalog.Text("回放包已导出：{0}", Path.GetFileName(path));
         }
         catch (Exception ex)
         {
-            message = "导出失败：" + ex.Message;
+            message = TextCatalog.Text("导出失败：{0}", ex.Message);
         }
 
         Build();
@@ -254,7 +246,7 @@ internal static class MatchAnalysisPresenter
         AuraToolsUi.SetButtonAvailable(
             button,
             CanReplay,
-            "当前记录仅保留摘要，不能进行结构化回放");
+            TextCatalog.Text("当前记录仅保留摘要，不能进行结构化回放"));
         return button;
     }
 
@@ -291,9 +283,9 @@ internal static class MatchAnalysisPresenter
 
     private static string TeamLabel(string value)
     {
-        return string.Equals(value, "Friendly", StringComparison.OrdinalIgnoreCase) ? "友方"
-            : string.Equals(value, "Enemy", StringComparison.OrdinalIgnoreCase) ? "敌方"
-            : "未知阵营";
+        return string.Equals(value, "Friendly", StringComparison.OrdinalIgnoreCase) ? TextCatalog.Text("友方")
+            : string.Equals(value, "Enemy", StringComparison.OrdinalIgnoreCase) ? TextCatalog.Text("敌方")
+            : TextCatalog.Text("未知阵营");
     }
 
     private static void SetMessageAndBuild(string value)

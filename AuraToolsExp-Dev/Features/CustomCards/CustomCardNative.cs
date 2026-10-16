@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -16,17 +17,33 @@ namespace AuraToolsExp.Dll.Features.CustomCards;
 
 internal static class CustomCardNative
 {
+    internal static CardBlueprintReferenceResolution ResolveReference(CardBlueprintReferenceKind kind,string id)
+    {
+        if(kind==CardBlueprintReferenceKind.State)
+        {
+            var state=State(id);if(state==null)return new();
+            var owner=Singleton<GameConfigManager>.Instance.modConfigs.FirstOrDefault(m=>m.ModId==state.Source);
+            return new(){Available=true,Name=state.Name,OwnerId=state.Source,OwnerName=state.SourceName,ObservedVersion=owner?.ModVersion??""};
+        }
+        // Referencing card MODs do not establish ownership of the image resource.
+        bool available=false;try{available=AuraToolsResourceCache.Load<Sprite>(id,true)!=null;}catch(Exception){ }
+        int slash=Math.Max(id.LastIndexOf('/'),id.LastIndexOf('\\'));
+        return new(){Available=available,Name=slash>=0?id.Substring(slash+1):id};
+    }
     internal static string? BuffName(string id)
     {
         var row=AuraGameDataHostApi.CopyRow(DataType.Buff,id);
-        return row==null ? null : row.TryGetValue("Name",out var name) ? name : id;
+        return row==null ? null : row.Localize("Name");
     }
     internal static IReadOnlyList<CardStateOption> States()=>AuraGameDataHostApi.Table(DataType.Buff).Select(row=>State(row.Id)).Where(row=>row!=null).Cast<CardStateOption>().ToArray();
     internal static CardStateOption? State(string id)
     {
         var row=AuraGameDataHostApi.Resolve(DataType.Buff,id);
         if(row==null)return null;
-        row.Fields.TryGetValue("Name",out var name);row.Fields.TryGetValue("Description",out var description);row.Fields.TryGetValue("Icon",out var icon);
+        var localized = row.Fields.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
+        var name = localized.Localize("Name");
+        var description = localized.Localize("Description");
+        row.Fields.TryGetValue("Icon",out var icon);
         string source=row.OwnerModId??"",sourceName="";
         var manager=Singleton<GameConfigManager>.Instance;
         if(row.SourceKind==AuraGameDataSourceKinds.Native)
@@ -42,7 +59,7 @@ internal static class CustomCardNative
     internal static void CheckLua(CustomCardCompilation compilation)
     {
         if(!compilation.Success)throw new InvalidOperationException(string.Join("；",compilation.Issues.Select(i=>i.Message)));
-        if(ScriptExecutor.luaEnv==null)throw new InvalidOperationException("游戏脚本环境尚未就绪。");
+        if(ScriptExecutor.luaEnv==null)throw new InvalidOperationException(TextCatalog.Text("游戏脚本环境尚未就绪。"));
         foreach(var script in compilation.Scripts)
         {
             // Loading compiles syntax, without executing a card or touching live battle state.
@@ -51,22 +68,20 @@ internal static class CustomCardNative
     }
     internal static DataConfig Craft(CustomCardDocument document)
     {
-        if(!AuraGameDataHostApi.IsNativeCatalogReady)throw new InvalidOperationException("游戏内容尚未加载完成。");
+        if(!AuraGameDataHostApi.IsNativeCatalogReady)throw new InvalidOperationException(TextCatalog.Text("游戏内容尚未加载完成。"));
         var compilation=CustomCardCompiler.Compile(document,BuffName);
         CheckLua(compilation);
-        if(!document.Artwork.UsePixels && AuraToolsResourceCache.Load<Sprite>(document.Artwork.TemplateIcon,true)==null)
-            throw new InvalidOperationException("卡面模板资源不可用。");
         var id="AuraToolsExp_custom_"+Guid.NewGuid().ToString("N");
         var data=CustomCardPresentationData.Create(document,compilation,id);
         foreach(var script in compilation.Scripts)data[script.Key]=script.Value;
         data["AuraToolsCustomCardVersion"]="2";
         data["AuraToolsCustomCardRuntime"]=CardBlueprintScriptCompatibility.RuntimeRevision;
         data[CardBlueprintDescriptionCompatibility.RevisionField]=CardBlueprintDescriptionCompatibility.Revision;
-        if(document.Artwork.UsePixels)data["AuraToolsCustomCardArt"]=JsonConvert.SerializeObject(document.Artwork);
+        data["AuraToolsCustomCardArt"]=JsonConvert.SerializeObject(document.Artwork);
         var vars=new Dictionary<string,string> { ["Id"]=id,["Tag"]=data["Tag"],["RawData"]=Convert.ToBase64String(GZip.CompressString(JsonConvert.SerializeObject(data))) };
         var card=new DataConfig(data,vars,true,DataType.Card);
         CustomCardArtworkRuntime.Restore(card);
-        var runtime=Singleton<GameRuntimeData>.Instance ?? throw new InvalidOperationException("账号仓库尚未就绪。");
+        var runtime=Singleton<GameRuntimeData>.Instance ?? throw new InvalidOperationException(TextCatalog.Text("账号仓库尚未就绪。"));
         runtime.CardData.Add(card);
         try { runtime.Save(); }
         catch { runtime.CardData.Remove(card);throw; }
@@ -88,10 +103,10 @@ internal static class CustomCardNative
             string? replacementRaw=null;
             if(card.Vars.TryGetValue("RawData",out var raw))
             {
-                var portable=JsonConvert.DeserializeObject<Dictionary<string,string>>(GZip.DecompressToString(Convert.FromBase64String(raw)))??throw new InvalidOperationException("旧卡牌原始数据为空。");
+                var portable=JsonConvert.DeserializeObject<Dictionary<string,string>>(GZip.DecompressToString(Convert.FromBase64String(raw)))??throw new InvalidOperationException(TextCatalog.Text("旧卡牌原始数据为空。"));
                 Repair(portable,out var migrated,out _);
                 migrated.TryGetValue("Description",out var portableDescription);repaired.TryGetValue("Description",out var liveDescription);
-                if(migrated["Id"]!=repaired["Id"]||portableDescription!=liveDescription||keys.Any(key=>!migrated.TryGetValue(key,out var script)||script!=repaired[key]))throw new InvalidOperationException("旧卡牌原始数据与运行数据不一致，已保留原数据。");
+                if(migrated["Id"]!=repaired["Id"]||portableDescription!=liveDescription||keys.Any(key=>!migrated.TryGetValue(key,out var script)||script!=repaired[key]))throw new InvalidOperationException(TextCatalog.Text("旧卡牌原始数据与运行数据不一致，已保留原数据。"));
                 string hash;using(var sha=SHA256.Create())hash=string.Concat(sha.ComputeHash(Encoding.UTF8.GetBytes(raw)).Select(b=>b.ToString("x2")));
                 var backup=Path.Combine(AuraSharedPaths.OwnerSystemDataDirectory(AuraToolsIds.ModId,"CustomCards"),"ScriptRepairs",hash+".rawdata.txt");
                 if(!File.Exists(backup))AuraSharedFileStore.WriteAllText(AuraToolsIds.ModId,backup,raw);

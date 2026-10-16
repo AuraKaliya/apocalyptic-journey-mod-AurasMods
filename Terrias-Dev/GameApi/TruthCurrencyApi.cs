@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -63,7 +64,7 @@ public static class TruthCurrencyApi
         token = (token ?? "").Trim();
         if (amount <= 0 || token.Length == 0)
         {
-            reason = "真理之晶扣除参数无效。";
+            reason = TextCatalog.Text("真理之晶扣除参数无效。");
             return false;
         }
         lock (Gate)
@@ -71,7 +72,7 @@ public static class TruthCurrencyApi
             var runtime = Singleton<GameRuntimeData>.Instance;
             if (runtime == null)
             {
-                reason = "当前账号货币档案尚未就绪。";
+                reason = TextCatalog.Text("当前账号货币档案尚未就绪。");
                 return false;
             }
             if (HasDebitTokenUnlocked(runtime, token))
@@ -81,7 +82,7 @@ public static class TruthCurrencyApi
             }
             if (runtime.Truth < amount)
             {
-                reason = "真理之晶不足。";
+                reason = TextCatalog.Text("真理之晶不足。");
                 return false;
             }
 
@@ -109,7 +110,7 @@ public static class TruthCurrencyApi
                     TerriasLog.Error("[TruthCurrency] debit rollback persistence failed", rollbackEx);
                 }
                 TerriasLog.Warn("[TruthCurrency] account debit persistence failed: " + ex.Message);
-                reason = "真理之晶扣除未能持久化，抽取已经回滚。";
+                reason = TextCatalog.Text("真理之晶扣除未能持久化，抽取已经回滚。");
                 return false;
             }
         }

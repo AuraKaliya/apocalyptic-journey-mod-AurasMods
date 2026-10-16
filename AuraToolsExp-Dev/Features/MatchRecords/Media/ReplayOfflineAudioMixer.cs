@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -14,22 +15,22 @@ internal static class ReplayOfflineAudioMixer
     internal const int SampleRate = 48_000;
     internal const int Channels = 2;
     private const int BlockFrames = 4096;
-    private const int MaximumDecodedClipSamples = 32 * 1024 * 1024;
 
     internal static long MixToWave(
         ReplayDocumentV17 document,
         long videoFrameCount,
         int framesPerSecond,
         Func<string, string> resolveAsset,
-        string outputPath)
+        string outputPath,
+        Func<ReplayAudioCueV17, ReplayAudioDataV17>? resolveAudio = null)
     {
         var sampleFrames = Math.Max(1L, videoFrameCount * SampleRate / Math.Max(1, framesPerSecond));
         if (sampleFrames > (int.MaxValue - 44L) / (Channels * 2L))
         {
-            throw new IOException("离线音频轨道超过 WAV 安全大小。");
+            throw new IOException(TextCatalog.Text("离线音频轨道超过 WAV 安全大小。"));
         }
 
-        var cache = new Dictionary<string, DecodedAudio>(StringComparer.OrdinalIgnoreCase);
+        var cache = new Dictionary<string, ReplayAudioDataV17>(StringComparer.Ordinal);
         var cues = new List<DecodedCue>();
         long decodedSampleCount = 0;
         foreach (var cue in document.PresentationEvents
@@ -37,24 +38,19 @@ internal static class ReplayOfflineAudioMixer
                      .Where(item => item != null)
                      .Select(item => item!))
         {
-            if (string.IsNullOrWhiteSpace(cue.AssetSha256))
+            var key = ReplayAudioResourceIdentityV17.Key(cue);
+            if (!cache.TryGetValue(key, out var audio))
             {
-                if (string.IsNullOrWhiteSpace(cue.ResourcePath))
-                    throw new InvalidDataException("v17 回放音频既没有资源引用，也没有内嵌 PCM。");
-                continue;
-            }
-            if (!cache.TryGetValue(cue.AssetSha256, out var audio))
-            {
-                var path = resolveAsset(cue.AssetSha256);
-                if (!TryReadPcm16Wave(path, out var decoded))
-                    throw new InvalidDataException("v17 回放音频资源无法解码：" + cue.AssetSha256);
-                audio = decoded;
+                if (resolveAudio != null) audio = resolveAudio(cue);
+                else if (!string.IsNullOrWhiteSpace(cue.AssetSha256))
+                    audio = ReplayAudioDataV17.FromWave(File.ReadAllBytes(resolveAsset(cue.AssetSha256)));
+                else throw new InvalidDataException(TextCatalog.Text("回放声音资源尚未解析：{0}", cue.ResourcePath));
                 decodedSampleCount += audio.Samples.LongLength;
                 if (decodedSampleCount > 64L * 1024L * 1024L)
                 {
-                    throw new InvalidDataException("回放音频附件的解码内存预算超限。");
+                    throw new InvalidDataException(TextCatalog.Text("回放音频附件的解码内存预算超限。"));
                 }
-                cache[cue.AssetSha256] = audio;
+                cache[key] = audio;
             }
             if (audio.Samples.Length > 0) cues.Add(new DecodedCue(cue, audio));
         }
@@ -95,11 +91,12 @@ internal static class ReplayOfflineAudioMixer
         var availableOutputFrames = (long)Math.Floor(
             (sourceFrames - sourceStart) / (double)audio.SampleRate * SampleRate / playbackRate);
         var targetStart = Math.Max(0, cue.StartSample);
+        var playableOutputFrames = cue.LoopEndSample > cue.LoopStartSample
+            ? Math.Max(0, totalOutputFrames - targetStart)
+            : availableOutputFrames;
         var requested = cue.DurationSamples > 0
-            ? Math.Min(cue.DurationSamples, availableOutputFrames)
-            : cue.LoopEndSample > cue.LoopStartSample
-                ? Math.Max(0, totalOutputFrames - targetStart)
-                : availableOutputFrames;
+            ? Math.Min(cue.DurationSamples, playableOutputFrames)
+            : playableOutputFrames;
         var targetEnd = Math.Min(totalOutputFrames, targetStart + requested);
         var overlapStart = Math.Max(blockStart, targetStart);
         var overlapEnd = Math.Min(blockStart + blockFrames, targetEnd);
@@ -142,53 +139,18 @@ internal static class ReplayOfflineAudioMixer
         }
     }
 
-    private static bool TryReadPcm16Wave(string path, out DecodedAudio result)
-    {
-        result = DecodedAudio.Empty;
-        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) return false;
-        try
-        {
-            var payload = File.ReadAllBytes(path);
-            if (!ReplayPcm16WaveContractV17.TryRead(payload, out var wave, out _)) return false;
-            var samples = ReplayPcm16WaveContractV17.DecodeSamples(
-                payload,
-                wave,
-                MaximumDecodedClipSamples);
-            result = new DecodedAudio(samples, wave.SampleRate, wave.Channels);
-            return true;
-        }
-        catch
-        {
-            return false;
-        }
-    }
-
     private static float Clamp(float value) => Math.Max(-1f, Math.Min(1f, value));
 
     private static float Lerp(float first, float second, float amount) => first + (second - first) * amount;
 
     private readonly struct DecodedCue
     {
-        internal DecodedCue(ReplayAudioCueV17 cue, DecodedAudio audio)
+        internal DecodedCue(ReplayAudioCueV17 cue, ReplayAudioDataV17 audio)
         {
             Cue = cue;
             Audio = audio;
         }
         internal ReplayAudioCueV17 Cue { get; }
-        internal DecodedAudio Audio { get; }
-    }
-
-    private readonly struct DecodedAudio
-    {
-        internal static readonly DecodedAudio Empty = new(Array.Empty<float>(), 0, 0);
-        internal DecodedAudio(float[] samples, int sampleRate, int channels)
-        {
-            Samples = samples;
-            SampleRate = sampleRate;
-            Channels = channels;
-        }
-        internal float[] Samples { get; }
-        internal int SampleRate { get; }
-        internal int Channels { get; }
+        internal ReplayAudioDataV17 Audio { get; }
     }
 }

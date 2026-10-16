@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using Terrias.Dll.Contracts;
 using System;
 using System.Collections.Generic;
@@ -48,14 +49,14 @@ public static class HeartChangeControlService
             TerriasNetworkRuntime.Send(
                 new RpcHeartChangeControlRequest(StatusId(target), StatusId(self.Self), token),
                 "HeartChangeControlService.TryControlFromCard");
-            PlayerApi.ShowCaption("心变：正在同步控制结果。");
+            PlayerApi.ShowCaption(TextCatalog.Text("心变：正在同步控制结果。"));
             RestoreCardTarget(self, target);
             return true;
         }
 
         if (!ExecutorApi.AddStatusBuff(self, target, TerriasIds.HeartChangeBuffId, 1, "Target"))
         {
-            PlayerApi.ShowCaption("心变：控制效果施加失败。");
+            PlayerApi.ShowCaption(TextCatalog.Text("心变：控制效果施加失败。"));
             RestoreCardTarget(self, target);
             return false;
         }
@@ -879,19 +880,19 @@ public static class HeartChangeControlService
     {
         var message = reason switch
         {
-            ReasonNoCaster => "施放者状态无效。",
-            ReasonCombatOnly => "只能在战斗中使用。",
-            ReasonChooseEnemy => "请选择一名敌人。",
-            ReasonTargetDead => "目标已无法行动。",
-            ReasonAlreadyControlled => "该目标已处于心变控制中。",
-            ReasonNeedTwoEnemies => "敌方至少需要两名未被控制的存活敌人。",
-            ReasonTargetMissing => "目标已离开战场。",
-            ReasonMissingSender => "无法确认操作玩家。",
-            ReasonSenderOutsideLobby => "操作玩家不在当前房间中。",
-            ReasonOwnerMismatch => "该目标不属于当前玩家。",
-            _ => "控制失败，请稍后重试。"
+            ReasonNoCaster => TextCatalog.Text("施放者状态无效。"),
+            ReasonCombatOnly => TextCatalog.Text("只能在战斗中使用。"),
+            ReasonChooseEnemy => TextCatalog.Text("请选择一名敌人。"),
+            ReasonTargetDead => TextCatalog.Text("目标已无法行动。"),
+            ReasonAlreadyControlled => TextCatalog.Text("该目标已处于心变控制中。"),
+            ReasonNeedTwoEnemies => TextCatalog.Text("敌方至少需要两名未被控制的存活敌人。"),
+            ReasonTargetMissing => TextCatalog.Text("目标已离开战场。"),
+            ReasonMissingSender => TextCatalog.Text("无法确认操作玩家。"),
+            ReasonSenderOutsideLobby => TextCatalog.Text("操作玩家不在当前房间中。"),
+            ReasonOwnerMismatch => TextCatalog.Text("该目标不属于当前玩家。"),
+            _ => TextCatalog.Text("控制失败，请稍后重试。")
         };
-        PlayerApi.ShowCaption("心变：" + message);
+        PlayerApi.ShowCaption(TextCatalog.Text("心变：{0}", message));
     }
 
     private static bool SenderOwnsStatus(string playerId, string ownerStatusId)

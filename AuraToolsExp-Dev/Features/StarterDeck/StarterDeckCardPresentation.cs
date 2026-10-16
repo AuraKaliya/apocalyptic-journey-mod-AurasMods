@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -91,7 +92,7 @@ internal static class StarterDeckCardPresentation
             var data = CardData(cardId);
             var rarity = data.TryGetValue("Rarity", out var r) ? "R" + r : "R?";
             var cost = data.TryGetValue("Expend", out var c) ? c : "?";
-            return rarity + " / 费 " + cost + " / " + cardId;
+            return TextCatalog.Text("{0} / 费 {1} / {2}", rarity, cost, cardId);
         }
         catch
         {

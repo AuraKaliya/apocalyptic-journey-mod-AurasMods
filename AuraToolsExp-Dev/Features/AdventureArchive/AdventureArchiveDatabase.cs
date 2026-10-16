@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -476,8 +477,8 @@ internal sealed partial class AdventureArchiveDatabase
         {
             using var update = connection.Prepare(
                 "UPDATE adventure_archive_snapshots SET cards_json=?, relics_json=?, blessings_json='[]' WHERE adventure_id=? AND sequence=?;");
-            update.Bind(1, AdventureArchiveProjection.MigrateLegacyArray(snapshot.Cards, "牌组"));
-            update.Bind(2, AdventureArchiveProjection.MigrateLegacyArray(snapshot.Relics, "遗物"));
+            update.Bind(1, AdventureArchiveProjection.MigrateLegacyArray(snapshot.Cards, TextCatalog.Text("牌组")));
+            update.Bind(2, AdventureArchiveProjection.MigrateLegacyArray(snapshot.Relics, TextCatalog.Text("遗物")));
             update.Bind(3, snapshot.AdventureId);
             update.Bind(4, snapshot.Sequence);
             update.Execute();

@@ -1,3 +1,5 @@
+using Terrias.Dll.Infrastructure;
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 
@@ -97,7 +99,7 @@ public static class SpiritDeploymentFeatureRegistry
             if (!string.Equals(snapshot.IntentRegistryHash, SpiritIntentRegistry.RegistryHash, StringComparison.Ordinal)
                 || !string.Equals(snapshot.GrowthRegistryHash, SpiritGrowthRegistry.RegistryHash, StringComparison.Ordinal))
             {
-                reason = "精灵核心成长或意图注册表不兼容。";
+                reason = TextCatalog.Text("精灵核心成长或意图注册表不兼容。");
                 return false;
             }
             reason = "";
@@ -172,7 +174,7 @@ public static class SpiritDeploymentFeatureRegistry
         {
             if (!string.Equals(snapshot.ArtifactRegistryHash, SpiritArtifactRegistry.RegistryHash, StringComparison.Ordinal))
             {
-                reason = "精灵圣遗物注册表不兼容。";
+                reason = TextCatalog.Text("精灵圣遗物注册表不兼容。");
                 return false;
             }
             return SpiritArtifactLoadoutResolver.ValidateBattleSnapshot(snapshot.ArtifactBattle, out reason);

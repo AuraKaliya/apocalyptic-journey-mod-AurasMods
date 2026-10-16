@@ -8,6 +8,11 @@ using AuraSkin.Shared.Hooks;
 using AuraSkin.Shared.Mechanics;
 using AuraSkin.Shared.Services;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using System.Reflection;
+using AuraShared.Core;
+using AuraToolsExp.Dll.Config;
+using AuraToolsExp.Dll.Features.Skin;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -64,6 +69,7 @@ public sealed class Probe : MonoBehaviour
         while (UIManager.Instance == null || UIManager.Instance.GetUI<MainMenuUI>("MainMenuUI") == null
             || !AuraGameData.Shared.GameApi.AuraGameDataHostApi.IsNativeCatalogReady) yield return null;
         yield return new WaitForSecondsRealtime(2);
+        VerifyProfileAndMigration();
         SkinRuntime.ConfigurePresentation(true, true);
         SkinRuntime.ConfigureCandidates(false, Array.Empty<string>());
         foreach (var group in new[] { new[] { "career_1", "career_17" }, new[] { "career_5", "career_11" },
@@ -140,9 +146,52 @@ public sealed class Probe : MonoBehaviour
         GameEntryUI.career = Career("career_13"); panel.RefreshState();
         Check(!panelRoot.transform.Find("SkinTrigger").gameObject.activeSelf, "transform drawer is hidden");
         Destroy(panelRoot); Destroy(context);
+        AuraToolsSkinEditor.Show(UIManager.Instance.canvasTf);
+        for(int frame=0;frame<8;frame++)yield return null;
+        var syncLabel=Resources.FindObjectsOfTypeAll<Text>().Single(text=>text.gameObject.name=="SkinSyncStatus"&&text.gameObject.activeInHierarchy);
+        Check(!string.IsNullOrWhiteSpace(syncLabel.text),"production skin settings expose synchronization state");
+        AuraToolsConfigService.Skin.SyncRemote=false;AuraToolsConfigService.SaveSkin();
+        yield return new WaitForSecondsRealtime(.25f);
+        Check(syncLabel.text.Contains("关闭")||syncLabel.text.Contains("未启用"),"sync disable updates the visible status without polling");
+        var syncToggle=syncLabel.transform.parent.parent.Find("Behavior").GetComponentsInChildren<Toggle>()[0];
+        Check(!syncToggle.isOn,"open editor toggle follows externally committed settings");
+        Check(syncToggle.graphic.canvasRenderer.GetAlpha()<.05f,"committed toggle also clears its rendered checkmark");
+        Capture(syncLabel.GetComponentInParent<Canvas>().rootCanvas,Path.Combine(Output,"skin-settings.png"));
+        Destroy(syncLabel.transform.parent.parent.parent.gameObject);
         Finish(null);
     }
     private void Check(bool passed, string name) { if (!passed) throw new Exception(name); checks.Add(name); }
+    private void VerifyProfileAndMigration()
+    {
+        var candidate=SkinRuntime.GetAllSkins("career_1").First(s=>!s.NativeAppearance);
+        var scope=new AuraSharedScopeKey{ModuleId="Skin",FeatureId="Skin",ScopeType="Role",ScopeId="career_1"};
+        var old=AuraSharedResourceProtocol.ReadUserOverride("AuraToolsExp",scope);
+        var payload=old.Override;payload.ResourceOverrides[candidate.QualifiedSkinId]=false;
+        payload.Values["resourceOverrides"]=JsonConvert.SerializeObject(new Dictionary<string,bool>{{candidate.QualifiedSkinId,false}});
+        payload.Values["probe-unrelated"]="preserve";
+        var write=AuraSharedResourceProtocol.WriteUserOverride("AuraToolsExp",scope,payload,old.Revision);
+        Check(write.Success,"legacy scoped override prepared");
+        var settings=AuraToolsConfigService.Skin;
+        settings.OverrideMigrationVersion=0;settings.ResourceOverrides[candidate.QualifiedSkinId]=true;AuraToolsConfigService.SaveSkin();
+        var cleaned=AuraSharedResourceProtocol.ReadUserOverride("AuraToolsExp",scope);
+        Check(!settings.IsCandidateEnabled(candidate.QualifiedSkinId)&&settings.OverrideMigrationVersion==1,"production migration preserves effective disabled choice");
+        Check(!cleaned.Values.ContainsKey("resourceOverrides")&&cleaned.Values["probe-unrelated"]=="preserve","migration cleans owned fields and preserves unrelated fields");
+        AuraToolsSkinRuntime.SetCandidateEnabled(candidate.QualifiedSkinId,true);
+        AuraToolsSkinRuntime.Select("career_1",candidate.QualifiedSkinId);
+        var codecType=typeof(AuraToolsSkinRuntime).Assembly.GetType("AuraToolsExp.Dll.Features.PresetLibrary.AuraSkinConfigCodec")!;
+        var codec=Activator.CreateInstance(codecType,true)!;
+        var preset=(JObject)codecType.GetMethod("Export")!.Invoke(codec,null)!;
+        AuraToolsSkinRuntime.SetCandidateEnabled(candidate.QualifiedSkinId,false);
+        Check(SkinRuntime.GetSelectedSkin("career_1")==null,"disabling selected candidate falls back to native");
+        codecType.GetMethod("Commit")!.Invoke(codec,new object[]{preset});
+        Check(SkinRuntime.GetSelectedQualifiedSkinId("career_1")==candidate.QualifiedSkinId&&AuraToolsConfigService.Skin.IsCandidateEnabled(candidate.QualifiedSkinId),"preset restores actual selection and effective enablement");
+        var legacy=(JObject)preset.DeepClone();legacy.Remove("selectedSkins");
+        codecType.GetMethod("Commit")!.Invoke(codec,new object[]{legacy});
+        Check(SkinSelectionStore.Get("career_1")==candidate.QualifiedSkinId,"old preset preserves actual appearance");
+        preset["selectedSkins"]!["MissingMod_role"]="MissingMod:MissingMod_role:appearance";
+        codecType.GetMethod("Commit")!.Invoke(codec,new object[]{preset});
+        Check(SkinSelectionStore.Get("MissingMod_role").Length>0&&SkinRuntime.GetSelectedSkin("MissingMod_role")==null,"missing resource choice remains persistent while native presentation is used");
+    }
     private void Capture(Canvas canvas,string file)
     {
         var mode=canvas.renderMode;var worldCamera=canvas.worldCamera;var plane=canvas.planeDistance;

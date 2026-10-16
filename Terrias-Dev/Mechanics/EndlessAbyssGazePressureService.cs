@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -154,7 +155,7 @@ public static class EndlessAbyssGazePressureService
             if (ReferenceEquals(state.ActiveCostConfig, config))
             {
                 state.ActiveCostPreview = false;
-                PlayerApi.ShowCaption("\u6df1\u6e0a\u51dd\u89c6\uff1a\u672c\u6b21\u51fa\u724c\u8017\u8d39+1\u3002");
+                PlayerApi.ShowCaption(TextCatalog.Text("深渊凝视：本次出牌耗费+1。"));
                 return;
             }
 
@@ -254,7 +255,7 @@ public static class EndlessAbyssGazePressureService
                 {
                     try
                     {
-                        PlayerApi.ShowCaption("\u6df1\u6e0a\u51dd\u89c6\u8fbe\u523020\u5c42\uff0c\u9b54\u5973\u56de\u5408\u88ab\u5f3a\u5236\u7ed3\u675f\u3002");
+                        PlayerApi.ShowCaption(TextCatalog.Text("深渊凝视达到20层，魔女回合被强制结束。"));
                         FightManager.Instance?.TurnEnd();
                     }
                     catch (Exception ex)
@@ -280,7 +281,7 @@ public static class EndlessAbyssGazePressureService
         CardMutationService.SetRuntimeMarkers(config, CostAppliedMarker);
         if (!preview)
         {
-            PlayerApi.ShowCaption("\u6df1\u6e0a\u51dd\u89c6\uff1a\u672c\u6b21\u51fa\u724c\u8017\u8d39+1\u3002");
+            PlayerApi.ShowCaption(TextCatalog.Text("深渊凝视：本次出牌耗费+1。"));
         }
 
         TerriasLog.Debug("[EndlessAbyssGaze] next card cost +1 marker applied to "

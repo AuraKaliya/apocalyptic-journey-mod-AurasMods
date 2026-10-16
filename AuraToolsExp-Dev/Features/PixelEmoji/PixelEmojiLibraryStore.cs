@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -53,7 +54,7 @@ public static class PixelEmojiLibraryStore
         if (!PixelEmojiAnimationCodec.IsValidFrames(frames)
             || !PixelEmojiAnimationCodec.IsValidPlaybackMode(playbackMode))
         {
-            error = "作品动画数据无效。";
+            error = TextCatalog.Text("作品动画数据无效。");
             return false;
         }
 
@@ -64,7 +65,7 @@ public static class PixelEmojiLibraryStore
             EnsureLoadedNoLock();
             if (readOnly)
             {
-                error = "作品库来自更新版本，当前仅可查看，不能覆盖。";
+                error = TextCatalog.Text("作品库来自更新版本，当前仅可查看，不能覆盖。");
                 return false;
             }
             var id = (itemId ?? "").Trim();
@@ -74,7 +75,7 @@ public static class PixelEmojiLibraryStore
             {
                 if (library.Items.Count >= PixelEmojiLibrary.MaximumItems)
                 {
-                    error = "作品库已达到 256 个上限。";
+                    error = TextCatalog.Text("作品库已达到 256 个上限。");
                     return false;
                 }
 
@@ -94,7 +95,7 @@ public static class PixelEmojiLibraryStore
             existing.ModifiedUtcTicks = now;
             if (!existing.TryNormalize())
             {
-                error = "作品数据无法标准化。";
+                error = TextCatalog.Text("作品数据无法标准化。");
                 return false;
             }
 
@@ -118,13 +119,13 @@ public static class PixelEmojiLibraryStore
             EnsureLoadedNoLock();
             if (readOnly)
             {
-                error = "作品库来自更新版本，当前仅可查看，不能覆盖。";
+                error = TextCatalog.Text("作品库来自更新版本，当前仅可查看，不能覆盖。");
                 return false;
             }
             var removed = library.Items.RemoveAll(value => string.Equals(value.Id, itemId, StringComparison.OrdinalIgnoreCase));
             if (removed == 0)
             {
-                error = "作品不存在。";
+                error = TextCatalog.Text("作品不存在。");
                 return false;
             }
 
@@ -169,7 +170,7 @@ public static class PixelEmojiLibraryStore
             || pngFrames.Count > PixelEmojiAnimationCodec.MaximumFrames
             || pngFrames.Any(bytes => bytes == null || bytes.Length == 0))
         {
-            error = "PNG序列数据无效。";
+            error = TextCatalog.Text("PNG序列数据无效。");
             return false;
         }
 
@@ -221,7 +222,7 @@ public static class PixelEmojiLibraryStore
             }
             catch (Exception restoreEx)
             {
-                error += "；旧序列恢复失败：" + restoreEx.Message;
+                error += TextCatalog.Text("；旧序列恢复失败：{0}", restoreEx.Message);
             }
             return false;
         }
@@ -285,7 +286,7 @@ public static class PixelEmojiLibraryStore
     {
         if (readOnly)
         {
-            error = "作品库来自更新版本，当前仅可查看，不能覆盖。";
+            error = TextCatalog.Text("作品库来自更新版本，当前仅可查看，不能覆盖。");
             return false;
         }
         var result = AuraSharedConfigStore.WriteOwner(
@@ -328,7 +329,7 @@ public static class PixelEmojiLibraryStore
 
         if (!result.Success)
         {
-            error = string.IsNullOrWhiteSpace(result.Message) ? "作品库写入失败。" : result.Message;
+            error = string.IsNullOrWhiteSpace(result.Message) ? TextCatalog.Text("作品库写入失败。") : result.Message;
             return false;
         }
 

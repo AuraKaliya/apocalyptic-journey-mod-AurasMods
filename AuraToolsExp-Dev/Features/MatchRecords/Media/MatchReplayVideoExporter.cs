@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -11,6 +12,7 @@ using AuraToolsExp.Dll.Features.MatchRecords.Model;
 using AuraToolsExp.Dll.Features.MatchRecords.Recording;
 using AuraToolsExp.Dll.Features.MatchRecords.Playback;
 using AuraToolsExp.Dll.Features.MatchRecords.ReplayV17.Core;
+using AuraToolsExp.Dll.Features.MatchRecords.ReplayV17.Playback;
 using AuraToolsExp.Dll.Features.MatchRecords.Storage;
 using AuraToolsExp.Dll.Infrastructure;
 using UnityEngine;
@@ -65,7 +67,7 @@ internal static partial class MatchReplayVideoExporter
         if (AuraToolsMatchRecordsRuntime.StartRuntimeCoroutine(routine) == null)
         {
             workerRunning = false;
-            Fail(job, "worker-unavailable", "无法启动回放导出恢复任务。", deleteStaging: true);
+            Fail(job, "worker-unavailable", TextCatalog.Text("无法启动回放导出恢复任务。"), deleteStaging: true);
             ResumePending();
         }
     }
@@ -81,13 +83,13 @@ internal static partial class MatchReplayVideoExporter
 
         if (current.State == MatchReplayExportStates.Committing)
         {
-            current.Message = "正在提交已验证文件，此阶段不能取消";
+            current.Message = TextCatalog.Text("正在提交已验证文件，此阶段不能取消");
             MatchReplayExportControlsPresenter.Refresh(current);
             return;
         }
 
         current.CancelRequested = true;
-        current.Message = "正在取消";
+        current.Message = TextCatalog.Text("正在取消");
         Persist(current);
     }
 
@@ -111,7 +113,7 @@ internal static partial class MatchReplayVideoExporter
         if (failure is OperationCanceledException)
         {
             job.CancelRequested = true;
-            Transition(job, MatchReplayExportStates.Cancelled, job.Progress, "导出任务已取消");
+            Transition(job, MatchReplayExportStates.Cancelled, job.Progress, TextCatalog.Text("导出任务已取消"));
             QueueDelete(job.StagingPath);
         }
         else if (failure != null)
@@ -164,26 +166,30 @@ internal static partial class MatchReplayVideoExporter
             while (MatchReplayPlayer.IsActive && !MatchReplayPlayer.IsReadyForExport && readyFrames++ < 900)
                 yield return null;
             if (!MatchReplayPlayer.IsReadyForExport)
-                throw new TimeoutException("独立回放场景准备超时：" + MatchReplayPlayer.PreparationStatus);
+                throw new TimeoutException(TextCatalog.Text("独立回放场景准备超时：{0}", MatchReplayPlayer.PreparationStatus));
             job.AttemptCount++;
             var frameCount = Math.Max(1L, (long)Math.Ceiling(
                 Math.Max(1000L, MatchReplayPlayer.DurationMilliseconds)
                 / 1000d * settings.FramesPerSecond) + 1L);
             job.FrameCount = frameCount;
             var sourceDocument = MatchReplayPlayer.ViewingDocument;
+            var preparedAudio = settings.IncludeAudio
+                ? ReplayAudioResourcesV17.Prepare(sourceDocument, MatchRecordStorage.Database.ResolveReplayAsset)
+                : null;
             var prepareMedia = new ReplayIoOperation<long>("PrepareVideoMedia", () =>
             {
                 DeleteIfExists(job.StagingPath); DeleteIfExists(audioPath);
                 if (!HasFreeSpace(job.EstimatedBytes, out var available))
-                    throw new IOException("预计需要 " + FormatBytes(job.EstimatedBytes) + "，媒体目录仅剩 " + FormatBytes(available) + "。");
+                    throw new IOException(TextCatalog.Text("预计需要 {0}，媒体目录仅剩 {1}。", FormatBytes(job.EstimatedBytes), FormatBytes(available)));
                 return settings.IncludeAudio ? ReplayOfflineAudioMixer.MixToWave(sourceDocument, frameCount,
-                    settings.FramesPerSecond, MatchRecordStorage.Database.ResolveReplayAsset, audioPath) : 0L;
+                    settings.FramesPerSecond, MatchRecordStorage.Database.ResolveReplayAsset, audioPath,
+                    cue => preparedAudio![ReplayAudioResourceIdentityV17.Key(cue)]) : 0L;
             });
             yield return prepareMedia;
             var audioSampleFrames = prepareMedia.Result;
             job.AudioSampleFrames = audioSampleFrames;
             Transition(job, MatchReplayExportStates.Rendering, 0.02f,
-                "固定时间步渲染 " + job.Width + "x" + job.Height + " / " + job.FramesPerSecond + " FPS");
+                TextCatalog.Text("固定时间步渲染 {0}x{1} / {2} FPS", job.Width, job.Height, job.FramesPerSecond));
             target = new RenderTexture(job.Width, job.Height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
             target.Create();
             reader = new Texture2D(job.Width, job.Height, TextureFormat.RGB24, mipChain: false);
@@ -207,13 +213,13 @@ internal static partial class MatchReplayVideoExporter
                     {
                         throw new InvalidOperationException(
                             string.IsNullOrWhiteSpace(MatchReplayPlayer.PlaybackIssue)
-                                ? "独立回放投影在视频导出期间失败。"
+                                ? TextCatalog.Text("独立回放投影在视频导出期间失败。")
                                 : MatchReplayPlayer.PlaybackIssue);
                     }
                 }
                 if (!MatchReplayPlayer.IsActive)
                 {
-                    throw new InvalidOperationException("独立回放会话在视频导出完成前退出。");
+                    throw new InvalidOperationException(TextCatalog.Text("独立回放会话在视频导出完成前退出。"));
                 }
                 yield return new WaitForEndOfFrame();
                 surface.Render();
@@ -224,7 +230,7 @@ internal static partial class MatchReplayVideoExporter
                     if (pipeline.Completion.IsFaulted)
                     {
                         throw pipeline.Completion.Exception?.GetBaseException()
-                              ?? new IOException("FFmpeg 编码管道失败。");
+                              ?? new IOException(TextCatalog.Text("FFmpeg 编码管道失败。"));
                     }
                     yield return null;
                 }
@@ -232,13 +238,13 @@ internal static partial class MatchReplayVideoExporter
                 if (frameIndex % Math.Max(1, job.FramesPerSecond) == 0)
                 {
                     job.Progress = 0.02f + 0.73f * (frameIndex + 1f) / frameCount;
-                    job.Message = "已渲染 " + (frameIndex + 1) + "/" + frameCount + " 帧";
+                    job.Message = TextCatalog.Text("已渲染 {0}/{1} 帧", (frameIndex + 1), frameCount);
                     Persist(job);
                 }
             }
 
             pipeline.Complete();
-            Transition(job, MatchReplayExportStates.Encoding, 0.78f, "受控 FFmpeg 正在完成 MP4 编码");
+            Transition(job, MatchReplayExportStates.Encoding, 0.78f, TextCatalog.Text("受控 FFmpeg 正在完成 MP4 编码"));
             while (!pipeline.Completion.IsCompleted)
             {
                 if (job.CancelRequested) pipeline.Cancel();
@@ -246,11 +252,11 @@ internal static partial class MatchReplayVideoExporter
             }
             if (pipeline.Completion.IsFaulted)
             {
-                throw pipeline.Completion.Exception?.GetBaseException() ?? new IOException("FFmpeg MP4 编码失败。");
+                throw pipeline.Completion.Exception?.GetBaseException() ?? new IOException(TextCatalog.Text("FFmpeg MP4 编码失败。"));
             }
             if (job.CancelRequested) throw new OperationCanceledException();
 
-            Transition(job, MatchReplayExportStates.Validating, 0.86f, "正在检查容器并完整解码所有音视频");
+            Transition(job, MatchReplayExportStates.Validating, 0.86f, TextCatalog.Text("正在检查容器并完整解码所有音视频"));
             var verifyTask = Task.Run(() => ReplayVideoVerifier.Verify(
                 dependency,
                 job.StagingPath,
@@ -262,20 +268,20 @@ internal static partial class MatchReplayVideoExporter
             while (!verifyTask.IsCompleted) yield return null;
             if (verifyTask.IsFaulted)
             {
-                throw verifyTask.Exception?.GetBaseException() ?? new InvalidDataException("MP4 验证失败。");
+                throw verifyTask.Exception?.GetBaseException() ?? new InvalidDataException(TextCatalog.Text("MP4 验证失败。"));
             }
 
             var verification = verifyTask.Result;
             job.OutputSha256 = verification.Sha256;
             job.FileBytes = verification.FileBytes;
             job.FrameCount = verification.FrameCount;
-            Transition(job, MatchReplayExportStates.Committing, 0.96f, "正在原子提交已验证 MP4");
+            Transition(job, MatchReplayExportStates.Committing, 0.96f, TextCatalog.Text("正在原子提交已验证 MP4"));
             var snapshot = ReplayCanonicalJsonV17.Clone(job);
             var document = MatchReplayPlayer.ViewingDocument;
             var commit = new ReplayIoOperation<MatchReplayExportJob>("CommitVideo", () =>
             {
                 ThrowPersistenceFailure(snapshot.JobId);
-                if (File.Exists(snapshot.TargetPath)) throw new IOException("MP4 目标文件已经存在。");
+                if (File.Exists(snapshot.TargetPath)) throw new IOException(TextCatalog.Text("MP4 目标文件已经存在。"));
                 AuraSharedFileStore.MoveFile(AuraToolsIds.ModId, snapshot.StagingPath, snapshot.TargetPath);
                 var asset = new MatchMediaAsset
                 {
@@ -286,9 +292,9 @@ internal static partial class MatchReplayVideoExporter
                     FileBytes = verification.FileBytes, Sha256 = verification.Sha256,
                     TimelineJson = AuraSharedJson.SerializeCompact(BuildTimeline(document, snapshot.FramesPerSecond))
                 };
-                snapshot.Message = "已保存并验证 " + Path.GetFileName(snapshot.TargetPath);
+                snapshot.Message = TextCatalog.Text("已保存并验证 {0}", Path.GetFileName(snapshot.TargetPath));
                 if (!MatchRecordStorage.Database.CommitExportMedia(snapshot, asset))
-                    throw new IOException("已生成 MP4，但数据库提交发生并发冲突；启动恢复将继续登记。");
+                    throw new IOException(TextCatalog.Text("已生成 MP4，但数据库提交发生并发冲突；启动恢复将继续登记。"));
                 return snapshot;
             });
             yield return commit;
@@ -354,7 +360,7 @@ internal static partial class MatchReplayVideoExporter
             existence.Result.Target);
         if (recoveryAction == ReplayExportRecoveryActions.FailAndDeletePartial)
         {
-            Fail(job, "interrupted", "上次导出在渲染或编码时中断，可重新创建任务。", deleteStaging: true);
+            Fail(job, "interrupted", TextCatalog.Text("上次导出在渲染或编码时中断，可重新创建任务。"), deleteStaging: true);
             yield break;
         }
 
@@ -362,7 +368,7 @@ internal static partial class MatchReplayVideoExporter
         yield return load;
         var dependency = load.Result;
         var candidate = existence.Result.Target ? job.TargetPath : job.StagingPath;
-        if (!existence.Result.Target && !existence.Result.Staging) throw new FileNotFoundException("恢复任务找不到部分输出。", candidate);
+        if (!existence.Result.Target && !existence.Result.Staging) throw new FileNotFoundException(TextCatalog.Text("恢复任务找不到部分输出。"), candidate);
         var importedProfile = string.Equals(
             job.ProfileId,
             MatchReplayVideoEncodingPolicy.ImportedCodecProfileId,
@@ -380,7 +386,7 @@ internal static partial class MatchReplayVideoExporter
         while (!verificationTask.IsCompleted) yield return null;
         if (verificationTask.IsFaulted)
         {
-            throw verificationTask.Exception?.GetBaseException() ?? new InvalidDataException("恢复验证失败。");
+            throw verificationTask.Exception?.GetBaseException() ?? new InvalidDataException(TextCatalog.Text("恢复验证失败。"));
         }
         var verification = verificationTask.Result;
         if (importedProfile)
@@ -395,7 +401,7 @@ internal static partial class MatchReplayVideoExporter
         job.FileBytes = verification.FileBytes;
         if (job.State != MatchReplayExportStates.Committing)
         {
-            Transition(job, MatchReplayExportStates.Committing, 0.96f, "恢复已验证输出的提交");
+            Transition(job, MatchReplayExportStates.Committing, 0.96f, TextCatalog.Text("恢复已验证输出的提交"));
         }
         var asset = new MatchMediaAsset
         {
@@ -414,13 +420,13 @@ internal static partial class MatchReplayVideoExporter
             Sha256 = verification.Sha256,
             TimelineJson = "[]"
         };
-        job.Message = "启动恢复已完成 MP4 登记";
+        job.Message = TextCatalog.Text("启动恢复已完成 MP4 登记");
         var snapshot = ReplayCanonicalJsonV17.Clone(job);
         var commit = new ReplayIoOperation<MatchReplayExportJob>("CommitRecoveredVideo", () =>
         {
             ThrowPersistenceFailure(snapshot.JobId);
             if (!File.Exists(snapshot.TargetPath)) AuraSharedFileStore.MoveFile(AuraToolsIds.ModId, snapshot.StagingPath, snapshot.TargetPath);
-            if (!MatchRecordStorage.Database.CommitExportMedia(snapshot, asset)) throw new IOException("恢复提交发生并发冲突。");
+            if (!MatchRecordStorage.Database.CommitExportMedia(snapshot, asset)) throw new IOException(TextCatalog.Text("恢复提交发生并发冲突。"));
             return snapshot;
         });
         yield return commit;
@@ -462,7 +468,7 @@ internal static partial class MatchReplayVideoExporter
         }
         job.State = MatchReplayExportStates.Failed;
         job.ErrorCode = code ?? "export-failed";
-        job.Message = message ?? "视频导出失败。";
+        job.Message = message ?? TextCatalog.Text("视频导出失败。");
         Persist(job);
         current = job;
     }

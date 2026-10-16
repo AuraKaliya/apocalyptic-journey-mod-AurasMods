@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -33,7 +34,7 @@ public static class EnemyCatalogApi
         var normalizedEnemyId = (enemyId ?? "").Trim().TrimStart('*');
         if (normalizedEnemyId.Length == 0 || normalizedEnemyId == "*")
         {
-            return SpiritEligibilityResult.Reject("初始精灵 Profile 缺少具体敌人标识。");
+            return SpiritEligibilityResult.Reject(TextCatalog.Text("初始精灵 Profile 缺少具体敌人标识。"));
         }
 
         var resolved = AuraGameDataHostApi.Resolve(
@@ -41,7 +42,7 @@ public static class EnemyCatalogApi
             ConfiguredEnemyLookupCandidates(sourceModId, normalizedEnemyId).ToArray());
         if (resolved == null)
         {
-            return SpiritEligibilityResult.Reject("初始精灵 Profile 无法解析敌人配置：" + normalizedEnemyId);
+            return SpiritEligibilityResult.Reject(TextCatalog.Text("初始精灵 Profile 无法解析敌人配置：{0}", normalizedEnemyId));
         }
 
         var data = resolved.Fields.ToDictionary(
@@ -53,7 +54,7 @@ public static class EnemyCatalogApi
         var animation = DictionaryUtil.Get(data, "Animation").TrimEnd('/');
         if (animation.Length == 0)
         {
-            return SpiritEligibilityResult.Reject("初始精灵 Profile 没有动画资源：" + normalizedEnemyId);
+            return SpiritEligibilityResult.Reject(TextCatalog.Text("初始精灵 Profile 没有动画资源：{0}", normalizedEnemyId));
         }
 
         var normalizedVariantId = (variantId ?? "").Trim();
@@ -122,50 +123,50 @@ public static class EnemyCatalogApi
     {
         if (target?.fatherObject is not Enemy enemy || enemy.dataConfig?.data == null)
         {
-            return SpiritEligibilityResult.Reject("目标不是敌人。");
+            return SpiritEligibilityResult.Reject(TextCatalog.Text("目标不是敌人。"));
         }
 
         if (target.CurHp <= 0 || target.state == IStatusManager.State.Dead)
         {
-            return SpiritEligibilityResult.Reject("目标已经离场。");
+            return SpiritEligibilityResult.Reject(TextCatalog.Text("目标已经离场。"));
         }
 
         var data = enemy.dataConfig.data;
         var enemyId = DictionaryUtil.Get(data, "Id").Replace("*", "").Trim();
         if (enemyId.Length == 0)
         {
-            return SpiritEligibilityResult.Reject("目标缺少敌人标识。");
+            return SpiritEligibilityResult.Reject(TextCatalog.Text("目标缺少敌人标识。"));
         }
 
         try
         {
             if (requireDictionaryVisible && Singleton<GameRuntimeData>.Instance?.IsLocked(enemyId) == true)
             {
-                return SpiritEligibilityResult.Reject("目标尚未在图鉴中解锁。");
+                return SpiritEligibilityResult.Reject(TextCatalog.Text("目标尚未在图鉴中解锁。"));
             }
         }
         catch (Exception ex)
         {
             TerriasLog.Debug("[SpiritCatalog] dictionary lock fallback used: " + ex.Message);
-            return SpiritEligibilityResult.Reject("暂时无法确认目标的图鉴状态。");
+            return SpiritEligibilityResult.Reject(TextCatalog.Text("暂时无法确认目标的图鉴状态。"));
         }
 
         var animation = DictionaryUtil.Get(data, "Animation").TrimEnd('/');
         if (animation.Length == 0)
         {
-            return SpiritEligibilityResult.Reject("目标没有动画资源。");
+            return SpiritEligibilityResult.Reject(TextCatalog.Text("目标没有动画资源。"));
         }
 
         var dictPath = animation + "/Dict";
         var idlePath = animation + "/Idle";
         if (!HasSprite(dictPath, "Spirit.Catalog.DictProbe"))
         {
-            return SpiritEligibilityResult.Reject("目标没有可用的图鉴图片。");
+            return SpiritEligibilityResult.Reject(TextCatalog.Text("目标没有可用的图鉴图片。"));
         }
 
         if (!HasSprite(idlePath, "Spirit.Catalog.IdleProbe"))
         {
-            return SpiritEligibilityResult.Reject("目标没有可用的待机动画。");
+            return SpiritEligibilityResult.Reject(TextCatalog.Text("目标没有可用的待机动画。"));
         }
 
         return SpiritEligibilityResult.Allow(BuildSnapshot(

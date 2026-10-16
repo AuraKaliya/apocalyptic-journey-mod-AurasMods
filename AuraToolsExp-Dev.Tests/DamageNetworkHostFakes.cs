@@ -4,7 +4,8 @@ using AuraToolsExp.Dll.Features.DamageMeter.Storage;
 using AuraToolsExp.Dll.Infrastructure;
 using Network.Command;
 
-public sealed class PlayerManager { public static PlayerManager Instance = new(); }
+public sealed class PlayerManager { public static PlayerManager Instance = new(); public TestPlayerInfo playerInfo=new(); }
+public sealed class TestPlayerInfo { public string Name="Host"; }
 public sealed class GameServer
 {
     public static GameServer Instance = new();
@@ -20,6 +21,8 @@ namespace AuraShared.Core
 {
     public static class AuraNetworkIdentityRuntime
     {
+        public static event Action? Changed;
+        public static void ChangeRoom(){RoomGeneration++;Changed?.Invoke();}
         public static string AdventureId = Guid.NewGuid().ToString("N");
         public static long RoomGeneration;
         public static bool EnsureCurrentAdventure() => true;
@@ -34,14 +37,17 @@ namespace AuraToolsExp.Dll.GameApi
         internal static bool IsAuthority = true;
         internal static string LocalPlayerId = "host";
         internal static string[] PlayerIds = new[] { "host", "guest" };
+        internal static bool HasRemotePeers=>PlayerIds.Any(id=>id!=LocalPlayerId);
     }
 }
 namespace AuraToolsExp.Dll.Infrastructure
 {
     public static class AuraToolsRpcTransport
     {
-        public static bool Send(PlayerManager? manager, RpcCommandBase command, string source)
+        internal static Func<AuraToolsExp.Dll.Features.Skin.AuraSkinSelectionCommand,bool>? SkinSend;
+        public static bool Send(PlayerManager? manager, RpcCommandBase command, string source,bool excludeOwner=false)
         {
+            if(command is AuraToolsExp.Dll.Features.Skin.AuraSkinSelectionCommand skin)return SkinSend?.Invoke(skin)??false;
             if (command is IAuraToolsServerBoundRpcCommand bound)
                 bound.BindServerSender(new AuraToolsRpcSender("host", "", true, true, "test", true));
             command.CmdExecute(); command.RpcExecute(); return true;

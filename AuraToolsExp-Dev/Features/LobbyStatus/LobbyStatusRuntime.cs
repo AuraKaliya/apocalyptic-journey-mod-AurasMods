@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -30,7 +31,7 @@ internal sealed class LobbyPlayerStatus
     internal bool IsHost { get; set; }
     internal bool IsLocal { get; set; }
     internal int ModDifferenceCount { get; set; }
-    internal string HealthLevel { get; set; } = "未提供";
+    internal string HealthLevel { get; set; } = TextCatalog.Text("未提供");
 }
 
 internal sealed class LobbyStatusSnapshot
@@ -66,7 +67,7 @@ internal static class LobbyStatusRuntime
         AuraToolsConfigService.SubscribeModule(AuraToolModuleIds.ModSync, RefreshButton);
         AuraToolsPreparationDock.Register(
             "lobby-status",
-            "大厅状态",
+            TextCatalog.Text("大厅状态"),
             20,
             () => AuraToolsConfigService.LobbyStatus.Enabled
                   && currentEntry != null
@@ -133,8 +134,8 @@ internal static class LobbyStatusRuntime
                         player),
                     HealthLevel = player.IsLocal
                                   && AuraToolsConfigService.LobbyStatus.ShowLocalHealthSummary
-                        ? (ModHealthRuntime.Current.ScannedUtc.Length == 0 ? "尚未扫描" : ModHealthRuntime.Current.Level)
-                        : "未提供"
+                        ? (ModHealthRuntime.Current.ScannedUtc.Length == 0 ? TextCatalog.Text("尚未扫描") : ModHealthRuntime.Current.Level)
+                        : TextCatalog.Text("未提供")
                 };
             }).ToList()
         };
@@ -147,8 +148,8 @@ internal static class LobbyStatusRuntime
         foreach (var player in Current.Players.Where(player => player.IsLocal))
         {
             player.HealthLevel = AuraToolsConfigService.LobbyStatus.ShowLocalHealthSummary
-                ? (ModHealthRuntime.Current.ScannedUtc.Length == 0 ? "尚未扫描" : ModHealthRuntime.Current.Level)
-                : "未提供";
+                ? (ModHealthRuntime.Current.ScannedUtc.Length == 0 ? TextCatalog.Text("尚未扫描") : ModHealthRuntime.Current.Level)
+                : TextCatalog.Text("未提供");
         }
     }
 
@@ -160,40 +161,39 @@ internal static class LobbyStatusRuntime
 
     internal static void Show(Transform parent)
     {
-        var window = AuraToolsUi.CreateOverlay("AuraTools.LobbyStatus", parent, "大厅状态面板");
+        var window = AuraToolsUi.CreateOverlay("AuraTools.LobbyStatus", parent, TextCatalog.Text("大厅状态面板"));
         var toolbar = Row(window.transform, "Tabs", AuraToolsUi.ToolbarHeight);
-        var statusTab = AuraToolsUi.AddButton(toolbar.transform, "玩家状态", () => { }, 96f);
+        var statusTab = AuraToolsUi.AddButton(toolbar.transform, TextCatalog.Text("玩家状态"), () => { }, 96f);
         ToolboxDetailUi.Selected(statusTab, true);
-        var syncButton = AuraToolsUi.AddButton(toolbar.transform, "MOD 同步", AuraToolsModSyncRuntime.ShowOverlayFromLobbyStatus, 96f);
+        var syncButton = AuraToolsUi.AddButton(toolbar.transform, TextCatalog.Text("MOD 同步"), AuraToolsModSyncRuntime.ShowOverlayFromLobbyStatus, 96f);
         syncButton.interactable = AuraToolsModSyncRuntime.CanShowOverlay;
         AuraToolsUi.AddToggle(toolbar.transform, AuraToolsConfigService.LobbyStatus.ShowLocalHealthSummary, value =>
         {
             AuraToolsConfigService.LobbyStatus.ShowLocalHealthSummary = value;
             AuraToolsConfigService.SaveLobbyStatus();
         });
-        AuraToolsUi.AddText(toolbar.transform, "本机健康摘要", AuraToolsUi.HintFontSize,
+        AuraToolsUi.AddText(toolbar.transform, TextCatalog.Text("本机健康摘要"), AuraToolsUi.HintFontSize,
             TextAnchor.MiddleLeft, AuraToolsUi.MutedText, AuraToolsUi.TextMinHeight, 0f, 96f);
         AuraToolsUi.AddText(toolbar.transform,
-            Current.Players.Count == 0 ? "当前不在可观察的联机大厅" : "玩家 " + Current.Players.Count,
+            Current.Players.Count == 0 ? TextCatalog.Text("当前不在可观察的联机大厅") : TextCatalog.Text("玩家 {0}", Current.Players.Count),
             AuraToolsUi.HintFontSize, TextAnchor.MiddleLeft, AuraToolsUi.MutedText, AuraToolsUi.TextMinHeight, 1f);
         var content = AuraToolsUi.CreateScroll(window.transform, "LobbyPlayers");
         if (Current.Players.Count == 0)
-            ToolboxDetailUi.Empty(content, "尚未加入大厅", "加入联机大厅后，可在这里查看玩家准备状态和 MOD 差异。");
+            ToolboxDetailUi.Empty(content, TextCatalog.Text("尚未加入大厅"), TextCatalog.Text("加入联机大厅后，可在这里查看玩家准备状态和 MOD 差异。"));
         foreach (var player in Current.Players)
         {
             var row = ToolboxDetailUi.DataRow(content,"Player-"+player.PlayerId,new float[]{-1,240,200},78);
             ToolboxDetailUi.Identity(row.transform,
-                (player.IsHost ? "房主 · " : "") + (player.IsLocal ? "本机 · " : "") + player.PlayerName,
+                (player.IsHost ? TextCatalog.Text("房主 · ") : "") + (player.IsLocal ? TextCatalog.Text("本机 · ") : "") + player.PlayerName,
                 (string.IsNullOrWhiteSpace(player.RoleId)
-                    ? (player.RoleSynced ? "角色已同步" : "角色未同步")
+                    ? (player.RoleSynced ? TextCatalog.Text("角色已同步") : TextCatalog.Text("角色未同步"))
                     : AuraToolsPlayerDisplay.RoleName(player.RoleId)));
             AuraToolsUi.AddText(row.transform,
-                "游戏 " + (string.IsNullOrWhiteSpace(player.GameVersion) ? "未知" : player.GameVersion)
-                + "\nMOD 差异 " + player.ModDifferenceCount,
+                TextCatalog.Text("游戏 {0}\nMOD 差异 {1}", (string.IsNullOrWhiteSpace(player.GameVersion) ? TextCatalog.Text("未知") : player.GameVersion), player.ModDifferenceCount),
                 AuraToolsUi.HintFontSize, TextAnchor.MiddleLeft,
                 player.ModDifferenceCount == 0 ? AuraToolsUi.SuccessText : AuraToolsUi.WarningText, 70f, 0f, 180f);
             AuraToolsUi.AddText(row.transform,
-                (player.Ready ? "已准备" : "未准备") + "\n健康 " + player.HealthLevel,
+                TextCatalog.Text("{0}\n健康 {1}", (player.Ready ? TextCatalog.Text("已准备") : TextCatalog.Text("未准备")), player.HealthLevel),
                 AuraToolsUi.HintFontSize, TextAnchor.MiddleRight,
                 player.Ready ? AuraToolsUi.SuccessText : AuraToolsUi.MutedText, 70f, 0f, 150f);
         }

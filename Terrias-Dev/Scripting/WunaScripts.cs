@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using Terrias.Dll.Application;
 using System;
 using System.Linq;
@@ -124,14 +125,14 @@ public static class WunaScripts
     {
         if (!IsWunaRuntimeActive(self))
         {
-            PlayerApi.ShowCaption("\u767e\u53d8\uff1a\u4e4c\u5a1c\u6280\u80fd\u5df2\u88ab\u5f53\u524d\u5316\u8eab\u8986\u76d6\u3002");
+            PlayerApi.ShowCaption(TextCatalog.Text("百变：乌娜技能已被当前化身覆盖。"));
             return;
         }
 
         var cooldown = PlayerApi.GetSkillTime(TerriasIds.WunaWhiteSunPrayerCardId);
         if (cooldown > 0)
         {
-            PlayerApi.ShowCaption("白曜圣祷尚未冷却。");
+            PlayerApi.ShowCaption(TextCatalog.Text("白曜圣祷尚未冷却。"));
             return;
         }
 
@@ -156,21 +157,21 @@ public static class WunaScripts
     {
         if (!IsWunaRuntimeActive(self))
         {
-            PlayerApi.ShowCaption("\u767e\u53d8\uff1a\u4e4c\u5a1c\u6280\u80fd\u5df2\u88ab\u5f53\u524d\u5316\u8eab\u8986\u76d6\u3002");
+            PlayerApi.ShowCaption(TextCatalog.Text("百变：乌娜技能已被当前化身覆盖。"));
             return;
         }
 
         var cooldown = PlayerApi.GetSkillTime(GraveSongCardId);
         if (cooldown > 0)
         {
-            PlayerApi.ShowCaption("圣庭墓曲尚未冷却。");
+            PlayerApi.ShowCaption(TextCatalog.Text("圣庭墓曲尚未冷却。"));
             return;
         }
 
         var ember = ExecutorApi.SelfBuffLevel(self, TerriasIds.Ember);
         if (ember <= 30)
         {
-            PlayerApi.ShowCaption("余烬不足。");
+            PlayerApi.ShowCaption(TextCatalog.Text("余烬不足。"));
             return;
         }
 

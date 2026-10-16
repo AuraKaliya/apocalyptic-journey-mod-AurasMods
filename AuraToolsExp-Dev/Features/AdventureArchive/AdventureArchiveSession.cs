@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Diagnostics;
 
@@ -39,7 +40,7 @@ internal sealed class AdventureArchiveSession
             existing = database.FindForSave(record.SaveKey, record.PerspectivePlayerId);
         record.AdventureId = existing.Length > 0 ? existing : Guid.NewGuid().ToString("N");
         if (record.AdventureId == AdventureId) return false;
-        Suspend("切换冒险");
+        Suspend(TextCatalog.Text("切换冒险"));
         var previous = existing.Length == 0 ? null : database.Load(existing)?.Record;
         if (previous?.Status == "complete") return false;
         if (record.NetworkAdventureId.Length == 0 && previous?.NetworkAdventureId.Length > 0)
@@ -123,10 +124,10 @@ internal static class AdventureArchiveDisplay
     {
         switch (result.ToLowerInvariant())
         {
-            case "win": case "victory": return "胜利";
-            case "loss": case "lose": case "defeat": return "失败";
-            case "abandoned": return "丢弃";
-            default: return "已结束";
+            case "win": case "victory": return TextCatalog.Text("胜利");
+            case "loss": case "lose": case "defeat": return TextCatalog.Text("失败");
+            case "abandoned": return TextCatalog.Text("丢弃");
+            default: return TextCatalog.Text("已结束");
         }
     }
 
@@ -135,18 +136,18 @@ internal static class AdventureArchiveDisplay
         switch (record.Status)
         {
             case "complete": return Result(record.Result);
-            case "paused": return "暂存";
-            case "interrupted": return "历史记录未完整结束";
-            case "in-progress": return "进行中";
-            default: return "状态未知";
+            case "paused": return TextCatalog.Text("暂存");
+            case "interrupted": return TextCatalog.Text("历史记录未完整结束");
+            case "in-progress": return TextCatalog.Text("进行中");
+            default: return TextCatalog.Text("状态未知");
         }
     }
 
     internal static string Duration(AdventureArchiveRecord record, long? liveMilliseconds = null)
     {
-        if (record.DurationState == AdventureArchiveSchema.UnknownDuration) return "时长未知";
+        if (record.DurationState == AdventureArchiveSchema.UnknownDuration) return TextCatalog.Text("时长未知");
         var minutes = Math.Max(0, liveMilliseconds ?? record.ElapsedMilliseconds) / 60000;
-        var value = minutes >= 60 ? minutes / 60 + "小时" + minutes % 60 + "分钟" : minutes + "分钟";
-        return record.DurationState == AdventureArchiveSchema.PartialDuration ? "已记录 " + value : value;
+        var value = minutes >= 60 ? TextCatalog.Text("{0}小时{1}分钟", minutes / 60, minutes % 60) : TextCatalog.Text("{0}分钟", minutes);
+        return record.DurationState == AdventureArchiveSchema.PartialDuration ? TextCatalog.Text("已记录 {0}", value) : value;
     }
 }

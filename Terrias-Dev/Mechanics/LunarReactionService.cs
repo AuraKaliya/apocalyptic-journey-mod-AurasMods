@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using Terrias.Dll.GameApi;
 using Terrias.Dll.Infrastructure;
@@ -16,9 +17,9 @@ public static class LunarReactionService
     {
         return reaction switch
         {
-            ElementalReactionType.ElectroCharged => "月感电",
-            ElementalReactionType.Bloom => "月绽放",
-            ElementalReactionType.Crystallize => "月结晶",
+            ElementalReactionType.ElectroCharged => TextCatalog.Text("月感电"),
+            ElementalReactionType.Bloom => TextCatalog.Text("月绽放"),
+            ElementalReactionType.Crystallize => TextCatalog.Text("月结晶"),
             _ => fallback
         };
     }

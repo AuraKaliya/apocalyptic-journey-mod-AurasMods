@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -106,7 +107,7 @@ public static class SpiritCollectionApi
     {
         if (!EnsureProfileBound())
         {
-            return new SpiritCaptureRecordResult { Reason = "玩家档案尚未就绪，请稍后重试。" };
+            return new SpiritCaptureRecordResult { Reason = TextCatalog.Text("玩家档案尚未就绪，请稍后重试。") };
         }
 
         var party = CurrentParty();
@@ -122,7 +123,7 @@ public static class SpiritCollectionApi
         catch (Exception ex)
         {
             TerriasLog.Warn("[SpiritCollection] capture persistence failed: " + ex.Message);
-            return new SpiritCaptureRecordResult { Reason = "精灵档案写入失败。" };
+            return new SpiritCaptureRecordResult { Reason = TextCatalog.Text("精灵档案写入失败。") };
         }
     }
 
@@ -269,7 +270,7 @@ public static class SpiritCollectionApi
 
     public static SpiritGuiyuanResult Guiyuan(string targetUid, IReadOnlyList<string> donorUids)
     {
-        if (!EnsureProfileBound()) return new SpiritGuiyuanResult { Reason = "玩家档案尚未就绪，请稍后重试。" };
+        if (!EnsureProfileBound()) return new SpiritGuiyuanResult { Reason = TextCatalog.Text("玩家档案尚未就绪，请稍后重试。") };
         var forbidden = new HashSet<string>(StringComparer.Ordinal);
         foreach (var uid in DefaultParty().PartySlots.Where(uid => !string.IsNullOrWhiteSpace(uid))) forbidden.Add(uid);
         foreach (var uid in CurrentParty().PartySlots.Where(uid => !string.IsNullOrWhiteSpace(uid))) forbidden.Add(uid);
@@ -280,7 +281,7 @@ public static class SpiritCollectionApi
         catch (Exception ex)
         {
             TerriasLog.Warn("[SpiritCollection] guiyuan persistence failed: " + ex.Message);
-            return new SpiritGuiyuanResult { Reason = "归元档案写入失败，未消耗任何精灵。" };
+            return new SpiritGuiyuanResult { Reason = TextCatalog.Text("归元档案写入失败，未消耗任何精灵。") };
         }
     }
 
@@ -661,7 +662,7 @@ public static class SpiritCollectionApi
         public bool CanGrantInitialRoster => loadState != ProfileLoadState.Invalid;
 
         public string InitialRosterGrantBlockReason => loadState == ProfileLoadState.Invalid
-            ? "精灵档案损坏且无法从备份恢复，已阻止自动初始发放以避免覆盖原文件。"
+            ? TextCatalog.Text("精灵档案损坏且无法从备份恢复，已阻止自动初始发放以避免覆盖原文件。")
             : "";
 
         public SpiritCollectionDocument Load()

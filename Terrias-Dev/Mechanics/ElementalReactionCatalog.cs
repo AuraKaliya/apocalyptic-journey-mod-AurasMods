@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -166,20 +167,20 @@ public static class ElementalReactionRegistry
     {
         var result = new Dictionary<(ElementalAttachmentType, ElementalType), ElementalReactionDefinition>();
 
-        AddPair(result, ElementalAttachmentType.Cryo, ElementalType.Pyro, ElementalAttachmentType.Pyro, ElementalType.Cryo, ElementalReactionType.Melt, "融化");
-        AddPair(result, ElementalAttachmentType.Hydro, ElementalType.Pyro, ElementalAttachmentType.Pyro, ElementalType.Hydro, ElementalReactionType.Vaporize, "蒸发");
-        AddPair(result, ElementalAttachmentType.Electro, ElementalType.Pyro, ElementalAttachmentType.Pyro, ElementalType.Electro, ElementalReactionType.Overloaded, "超载");
-        AddPair(result, ElementalAttachmentType.Electro, ElementalType.Cryo, ElementalAttachmentType.Cryo, ElementalType.Electro, ElementalReactionType.Superconduct, "超导");
-        AddPair(result, ElementalAttachmentType.Electro, ElementalType.Hydro, ElementalAttachmentType.Hydro, ElementalType.Electro, ElementalReactionType.ElectroCharged, "感电");
-        AddPair(result, ElementalAttachmentType.Cryo, ElementalType.Hydro, ElementalAttachmentType.Hydro, ElementalType.Cryo, ElementalReactionType.Freeze, "冻结");
-        AddPair(result, ElementalAttachmentType.Dendro, ElementalType.Pyro, ElementalAttachmentType.Pyro, ElementalType.Dendro, ElementalReactionType.Burning, "燃烧");
-        AddPair(result, ElementalAttachmentType.Dendro, ElementalType.Hydro, ElementalAttachmentType.Hydro, ElementalType.Dendro, ElementalReactionType.Bloom, "绽放");
-        AddPair(result, ElementalAttachmentType.Dendro, ElementalType.Electro, ElementalAttachmentType.Electro, ElementalType.Dendro, ElementalReactionType.Quicken, "激化");
+        AddPair(result, ElementalAttachmentType.Cryo, ElementalType.Pyro, ElementalAttachmentType.Pyro, ElementalType.Cryo, ElementalReactionType.Melt, TextCatalog.Text("融化"));
+        AddPair(result, ElementalAttachmentType.Hydro, ElementalType.Pyro, ElementalAttachmentType.Pyro, ElementalType.Hydro, ElementalReactionType.Vaporize, TextCatalog.Text("蒸发"));
+        AddPair(result, ElementalAttachmentType.Electro, ElementalType.Pyro, ElementalAttachmentType.Pyro, ElementalType.Electro, ElementalReactionType.Overloaded, TextCatalog.Text("超载"));
+        AddPair(result, ElementalAttachmentType.Electro, ElementalType.Cryo, ElementalAttachmentType.Cryo, ElementalType.Electro, ElementalReactionType.Superconduct, TextCatalog.Text("超导"));
+        AddPair(result, ElementalAttachmentType.Electro, ElementalType.Hydro, ElementalAttachmentType.Hydro, ElementalType.Electro, ElementalReactionType.ElectroCharged, TextCatalog.Text("感电"));
+        AddPair(result, ElementalAttachmentType.Cryo, ElementalType.Hydro, ElementalAttachmentType.Hydro, ElementalType.Cryo, ElementalReactionType.Freeze, TextCatalog.Text("冻结"));
+        AddPair(result, ElementalAttachmentType.Dendro, ElementalType.Pyro, ElementalAttachmentType.Pyro, ElementalType.Dendro, ElementalReactionType.Burning, TextCatalog.Text("燃烧"));
+        AddPair(result, ElementalAttachmentType.Dendro, ElementalType.Hydro, ElementalAttachmentType.Hydro, ElementalType.Dendro, ElementalReactionType.Bloom, TextCatalog.Text("绽放"));
+        AddPair(result, ElementalAttachmentType.Dendro, ElementalType.Electro, ElementalAttachmentType.Electro, ElementalType.Dendro, ElementalReactionType.Quicken, TextCatalog.Text("激化"));
 
-        Add(result, ElementalAttachmentType.Frozen, ElementalType.Pyro, ElementalReactionType.Melt, "融化");
-        Add(result, ElementalAttachmentType.Frozen, ElementalType.Electro, ElementalReactionType.Superconduct, "超导");
-        Add(result, ElementalAttachmentType.DendroCore, ElementalType.Pyro, ElementalReactionType.Burgeon, "烈绽放");
-        Add(result, ElementalAttachmentType.DendroCore, ElementalType.Electro, ElementalReactionType.Hyperbloom, "超绽放");
+        Add(result, ElementalAttachmentType.Frozen, ElementalType.Pyro, ElementalReactionType.Melt, TextCatalog.Text("融化"));
+        Add(result, ElementalAttachmentType.Frozen, ElementalType.Electro, ElementalReactionType.Superconduct, TextCatalog.Text("超导"));
+        Add(result, ElementalAttachmentType.DendroCore, ElementalType.Pyro, ElementalReactionType.Burgeon, TextCatalog.Text("烈绽放"));
+        Add(result, ElementalAttachmentType.DendroCore, ElementalType.Electro, ElementalReactionType.Hyperbloom, TextCatalog.Text("超绽放"));
 
         foreach (var attachment in new[]
                  {
@@ -189,8 +190,8 @@ public static class ElementalReactionRegistry
                      ElementalAttachmentType.Hydro
                  })
         {
-            Add(result, attachment, ElementalType.Anemo, ElementalReactionType.Swirl, "扩散");
-            Add(result, attachment, ElementalType.Geo, ElementalReactionType.Crystallize, "结晶");
+            Add(result, attachment, ElementalType.Anemo, ElementalReactionType.Swirl, TextCatalog.Text("扩散"));
+            Add(result, attachment, ElementalType.Geo, ElementalReactionType.Crystallize, TextCatalog.Text("结晶"));
         }
 
         return result;

@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -24,9 +25,9 @@ internal static class MatchReplayPackageService
     internal static string Export(string recordId)
     {
         var envelope = MatchRecordStorage.Database.LoadV17(recordId, loadAssetPayloads: true)
-                       ?? throw new InvalidOperationException("找不到经过验证的 Replay Document v17。");
+                       ?? throw new InvalidOperationException(TextCatalog.Text("找不到经过验证的 Replay Document v17。"));
         var record = MatchRecordStorage.Database.Get(recordId)
-                     ?? throw new InvalidOperationException("找不到回放对应的对局摘要。");
+                     ?? throw new InvalidOperationException(TextCatalog.Text("找不到回放对应的对局摘要。"));
         var document = envelope.Document;
         var analysis = MatchRecordStorage.Database.GetAnalysis(recordId)
                        ?? MatchAnalysisBuilder.BuildV17(record, document);
@@ -91,9 +92,9 @@ internal static class MatchReplayPackageService
         var parsed = ReadAndValidate(archive);
         var document = parsed.Envelope.Document;
         if (MatchRecordStorage.Database.ContainsContentHash(parsed.Envelope.DeclaredDocumentRoot))
-            throw new InvalidDataException("相同内容的 v17 回放已经存在。");
+            throw new InvalidDataException(TextCatalog.Text("相同内容的 v17 回放已经存在。"));
         if (MatchRecordStorage.Database.Get(document.Header.RecordId) != null)
-            throw new InvalidDataException("回放记录标识已存在；为保持权威根哈希，导入不会改写记录标识。");
+            throw new InvalidDataException(TextCatalog.Text("回放记录标识已存在；为保持权威根哈希，导入不会改写记录标识。"));
 
         var record = new MatchRecord
         {
@@ -122,7 +123,7 @@ internal static class MatchReplayPackageService
         var analysis = MatchAnalysisBuilder.BuildV17(record, document);
         analysis.RecordId = record.RecordId;
         if (!MatchRecordStorage.Database.SaveV17(record, parsed.Envelope, analysis))
-            throw new IOException("v17 回放写入数据库失败。");
+            throw new IOException(TextCatalog.Text("v17 回放写入数据库失败。"));
         return record;
     }
 
@@ -140,11 +141,11 @@ internal static class MatchReplayPackageService
             PackageBytes = file.Length,
             ReplayProtocol = ReplayProtocolV17.DocumentVersion,
             Compatibility = "Compatible",
-            CompatibilityMessage = "Replay Document v17 已通过双通道、固定视角状态、表现指令、资源与根哈希验证。",
+            CompatibilityMessage = TextCatalog.Text("Replay Document v17 已通过双通道、固定视角状态、表现指令、资源与根哈希验证。"),
             Duplicate = MatchRecordStorage.Database.ContainsContentHash(parsed.Envelope.DeclaredDocumentRoot),
             ContentSha256 = parsed.Envelope.DeclaredDocumentRoot,
             ContentDependencies = ProvenanceOwners(document),
-            PrivacySummary = "包内仅含记录玩家视角下可见的战斗状态与表现指令；不包含抽牌堆顺序或不可见对手数据。"
+            PrivacySummary = TextCatalog.Text("包内仅含记录玩家视角下可见的战斗状态与表现指令；不包含抽牌堆顺序或不可见对手数据。")
         };
     }
 
@@ -159,37 +160,37 @@ internal static class MatchReplayPackageService
         }
         catch (JsonException ex)
         {
-            throw new InvalidDataException("回放包清单无法读取。", ex);
+            throw new InvalidDataException(TextCatalog.Text("回放包清单无法读取。"), ex);
         }
         if (manifest.Format != "AuraTools.MatchReplay"
             || manifest.PackageVersion != ReplayProtocolV17.PackageVersion
             || manifest.DocumentVersion != ReplayProtocolV17.DocumentVersion)
-            throw new InvalidDataException("运行时只接受 Replay Package v17；旧包不再进入可播放集合。");
+            throw new InvalidDataException(TextCatalog.Text("运行时只接受 Replay Package v17；旧包不再进入可播放集合。"));
         if (manifest.Entries == null
             || manifest.Entries.Any(item => item == null || !ValidManifestEntry(item))
             || manifest.Entries.Count(item => item.Kind == "Document") != 1
             || manifest.Entries.Count(item => item.Kind == "Analysis") != 1)
-            throw new InvalidDataException("v17 回放包清单 entry 类型或路径无效。");
+            throw new InvalidDataException(TextCatalog.Text("v17 回放包清单 entry 类型或路径无效。"));
         var declaredPaths = new HashSet<string>(manifest.Entries.Select(item => item.Path), StringComparer.Ordinal);
         if (declaredPaths.Count != manifest.Entries.Count || declaredPaths.Any(path => !SafeEntryPath(path)))
-            throw new InvalidDataException("v17 回放包清单包含重复或不安全路径。");
+            throw new InvalidDataException(TextCatalog.Text("v17 回放包清单包含重复或不安全路径。"));
         var actualPaths = new HashSet<string>(archive.Entries.Where(item => item.FullName != "manifest.json")
             .Select(item => item.FullName), StringComparer.Ordinal);
         if (!actualPaths.SetEquals(declaredPaths))
-            throw new InvalidDataException("v17 回放包包含未声明或缺失的 entry。");
+            throw new InvalidDataException(TextCatalog.Text("v17 回放包包含未声明或缺失的 entry。"));
         var payloads = new Dictionary<string, byte[]>(StringComparer.Ordinal);
         foreach (var entry in manifest.Entries)
         {
             if (entry.ByteLength < 0 || entry.ByteLength > MaximumEntryBytes)
-                throw new InvalidDataException("v17 回放包 entry 大小超限：" + entry.Path);
+                throw new InvalidDataException(TextCatalog.Text("v17 回放包 entry 大小超限：{0}", entry.Path));
             var payload = ReadEntry(archive, entry.Path, MaximumEntryBytes);
             if (payload.LongLength != entry.ByteLength
                 || !string.Equals(ReplayCanonicalJsonV17.Sha256(payload), entry.Sha256, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("v17 回放包 entry 校验失败：" + entry.Path);
+                throw new InvalidDataException(TextCatalog.Text("v17 回放包 entry 校验失败：{0}", entry.Path));
             payloads[entry.Path] = payload;
         }
         if (!payloads.TryGetValue("document.json.gz", out var documentPayload))
-            throw new InvalidDataException("v17 回放包缺少 document.json.gz。");
+            throw new InvalidDataException(TextCatalog.Text("v17 回放包缺少 document.json.gz。"));
         var envelope = ReplayPayloadV17.Decode<ReplayDocumentEnvelopeV17>(documentPayload);
         envelope.Document.TruthEvents = DecodeChunks(manifest, payloads, "TruthChunk", ReplayJournalLanesV17.Truth);
         envelope.Document.PresentationEvents = DecodeChunks(manifest, payloads, "PresentationChunk", ReplayJournalLanesV17.Presentation);
@@ -205,13 +206,13 @@ internal static class MatchReplayPackageService
             .ToHashSet(StringComparer.Ordinal);
         if (assetEntries.Count != envelope.Document.Assets.Count
             || !expectedAssetPaths.SetEquals(assetEntries.Select(item => item.Path)))
-            throw new InvalidDataException("v17 回放包资源 entry 与文档清单不一致。");
+            throw new InvalidDataException(TextCatalog.Text("v17 回放包资源 entry 与文档清单不一致。"));
         var assets = assetEntries
             .ToDictionary(item => AssetHashFromPath(item.Path), item => payloads[item.Path], StringComparer.OrdinalIgnoreCase);
         foreach (var asset in envelope.Document.Assets)
         {
             if (!assets.TryGetValue(asset.Sha256, out var payload))
-                throw new InvalidDataException("v17 回放包缺少资源：" + asset.Sha256);
+                throw new InvalidDataException(TextCatalog.Text("v17 回放包缺少资源：{0}", asset.Sha256));
             asset.Payload = payload;
         }
         ValidateAssetPayloads(envelope.Document.Assets);
@@ -219,16 +220,16 @@ internal static class MatchReplayPackageService
             || !string.Equals(manifest.DocumentRoot, envelope.DeclaredDocumentRoot, StringComparison.OrdinalIgnoreCase)
             || !string.Equals(manifest.TruthRoot, envelope.Document.Header.TruthRoot, StringComparison.OrdinalIgnoreCase)
             || !string.Equals(manifest.PresentationRoot, envelope.Document.Header.PresentationRoot, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("v17 回放包清单与文档根不一致。");
+            throw new InvalidDataException(TextCatalog.Text("v17 回放包清单与文档根不一致。"));
         var validation = ReplayDocumentValidatorV17.Validate(envelope);
-        if (!validation.IsValid) throw new InvalidDataException("v17 回放包验证失败：" + validation.Message);
+        if (!validation.IsValid) throw new InvalidDataException(TextCatalog.Text("v17 回放包验证失败：{0}", validation.Message));
         MatchAnalysisReport? analysis = null;
         if (payloads.TryGetValue("analysis/summary.json.gz", out var analysisPayload))
         {
             analysis = ReplayPayloadV17.Decode<MatchAnalysisReport>(analysisPayload);
             if (!string.IsNullOrWhiteSpace(analysis.RecordId)
                 && !string.Equals(analysis.RecordId, envelope.Document.Header.RecordId, StringComparison.Ordinal))
-                throw new InvalidDataException("v17 回放分析摘要与文档标识不一致。");
+                throw new InvalidDataException(TextCatalog.Text("v17 回放分析摘要与文档标识不一致。"));
         }
         return new ParsedPackage(envelope, analysis);
     }
@@ -262,7 +263,7 @@ internal static class MatchReplayPackageService
         {
             var error = ReplayAssetContractV17.Validate(asset, requirePayload: true);
             if (error.Length > 0)
-                throw new InvalidDataException("回放资源无效：" + asset.Sha256 + "，" + error);
+                throw new InvalidDataException(TextCatalog.Text("回放资源无效：{0}，{1}", asset.Sha256, error));
         }
     }
 
@@ -278,30 +279,30 @@ internal static class MatchReplayPackageService
     private static string AssetHashFromPath(string path)
     {
         var name = Path.GetFileName(path ?? "");
-        if (name.Length < 64) throw new InvalidDataException("v17 回放资源路径无效：" + path);
+        if (name.Length < 64) throw new InvalidDataException(TextCatalog.Text("v17 回放资源路径无效：{0}", path));
         return name.Substring(0, 64);
     }
 
     private static FileStream OpenPackage(string path)
     {
-        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) throw new FileNotFoundException("回放包不存在。", path);
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) throw new FileNotFoundException(TextCatalog.Text("回放包不存在。"), path);
         var info = new FileInfo(path);
-        if (info.Length <= 0 || info.Length > MaximumPackageBytes) throw new InvalidDataException("回放包大小超限。");
+        if (info.Length <= 0 || info.Length > MaximumPackageBytes) throw new InvalidDataException(TextCatalog.Text("回放包大小超限。"));
         return new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
     }
 
     private static void ValidateArchive(ZipArchive archive)
     {
         if (archive.Entries.Count <= 0 || archive.Entries.Count > MaximumEntries)
-            throw new InvalidDataException("回放包 entry 数量异常。");
+            throw new InvalidDataException(TextCatalog.Text("回放包 entry 数量异常。"));
         long total = 0;
         var paths = new HashSet<string>(StringComparer.Ordinal);
         foreach (var entry in archive.Entries)
         {
             if (!paths.Add(entry.FullName) || !SafeEntryPath(entry.FullName) || entry.Length > MaximumEntryBytes)
-                throw new InvalidDataException("回放包包含不安全或重复 entry。");
+                throw new InvalidDataException(TextCatalog.Text("回放包包含不安全或重复 entry。"));
             total = checked(total + Math.Max(0, entry.Length));
-            if (total > MaximumPackageBytes) throw new InvalidDataException("回放包解压后大小超限。");
+            if (total > MaximumPackageBytes) throw new InvalidDataException(TextCatalog.Text("回放包解压后大小超限。"));
         }
     }
 
@@ -351,8 +352,8 @@ internal static class MatchReplayPackageService
 
     private static byte[] ReadEntry(ZipArchive archive, string name, long maximum)
     {
-        var entry = archive.GetEntry(name) ?? throw new InvalidDataException("回放包缺少 " + name + "。");
-        if (entry.Length < 0 || entry.Length > maximum) throw new InvalidDataException("回放包 entry 大小超限：" + name);
+        var entry = archive.GetEntry(name) ?? throw new InvalidDataException(TextCatalog.Text("回放包缺少 {0}。", name));
+        if (entry.Length < 0 || entry.Length > maximum) throw new InvalidDataException(TextCatalog.Text("回放包 entry 大小超限：{0}", name));
         using var stream = entry.Open();
         using var output = new MemoryStream();
         var buffer = new byte[81920];
@@ -360,7 +361,7 @@ internal static class MatchReplayPackageService
         while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
         {
             output.Write(buffer, 0, read);
-            if (output.Length > maximum) throw new InvalidDataException("回放包 entry 解压后大小超限：" + name);
+            if (output.Length > maximum) throw new InvalidDataException(TextCatalog.Text("回放包 entry 解压后大小超限：{0}", name));
         }
         return output.ToArray();
     }

@@ -1,3 +1,5 @@
+using Terrias.Dll.Infrastructure;
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using Terrias.Dll.GameApi;
 using System;
 using Terrias.Dll.Mechanics;
@@ -170,7 +172,7 @@ public sealed class EndlessAbyssSettlementBarrierView : MonoBehaviour
 
         actionButton = TerriasUiComponents.CreateTextButton(
             panel.transform,
-            "结算",
+            TextCatalog.Text("结算"),
             new Vector2(180f, 56f),
             null,
             ButtonColor,

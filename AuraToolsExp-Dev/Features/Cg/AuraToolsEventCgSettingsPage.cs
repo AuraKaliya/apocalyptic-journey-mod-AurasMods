@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -43,17 +44,17 @@ public static class AuraToolsEventCgSettingsPage
         var window = AuraToolsUi.CreateOverlay(
             "AuraTools.EventCgSettings",
             parent,
-            "事件 CG 配置",
+            TextCatalog.Text("事件 CG 配置"),
             Cleanup,
             true,
             AuraToolsCgSettingsLayoutPolicy.MaximumEventPageWidth);
         windowRoot = window.transform;
 
         var categories = Horizontal("Categories", window.transform, 44f, 8f);
-        victoryTab = AuraToolsUi.AddButton(categories.transform, "胜利", () => SelectCategory(CategoryVictory), 150f, 40f);
-        openingTab = AuraToolsUi.AddButton(categories.transform, "战斗开场", () => SelectCategory(CategoryOpening), 150f, 40f);
-        defeatTab = AuraToolsUi.AddButton(categories.transform, "战斗失败", () => SelectCategory(CategoryDefeat), 150f, 40f);
-        settlementTab = AuraToolsUi.AddButton(categories.transform, "冒险结算", () => SelectCategory(CategorySettlement), 150f, 40f);
+        victoryTab = AuraToolsUi.AddButton(categories.transform, TextCatalog.Text("胜利"), () => SelectCategory(CategoryVictory), 150f, 40f);
+        openingTab = AuraToolsUi.AddButton(categories.transform, TextCatalog.Text("战斗开场"), () => SelectCategory(CategoryOpening), 150f, 40f);
+        defeatTab = AuraToolsUi.AddButton(categories.transform, TextCatalog.Text("战斗失败"), () => SelectCategory(CategoryDefeat), 150f, 40f);
+        settlementTab = AuraToolsUi.AddButton(categories.transform, TextCatalog.Text("冒险结算"), () => SelectCategory(CategorySettlement), 150f, 40f);
         AuraToolsUi.AddText(categories.transform, "", AuraToolsUi.HintFontSize,
             TextAnchor.MiddleLeft, AuraToolsUi.MutedText, AuraToolsUi.TextMinHeight, 1f);
 
@@ -61,17 +62,17 @@ public static class AuraToolsEventCgSettingsPage
         AuraToolsUi.SetFixedHeight(contextHost.gameObject, 48f);
 
         var views = Horizontal("Views", window.transform, 44f, 8f);
-        configTab = AuraToolsUi.AddButton(views.transform, "配置", () => SelectView(false), 120f, 40f);
-        previewTab = AuraToolsUi.AddButton(views.transform, "预览", () => SelectView(true), 120f, 40f);
+        configTab = AuraToolsUi.AddButton(views.transform, TextCatalog.Text("配置"), () => SelectView(false), 120f, 40f);
+        previewTab = AuraToolsUi.AddButton(views.transform, TextCatalog.Text("预览"), () => SelectView(true), 120f, 40f);
         statusText = AuraToolsUi.AddText(views.transform, "", AuraToolsUi.HintFontSize,
             TextAnchor.MiddleLeft, AuraToolsUi.MutedText, AuraToolsUi.TextMinHeight, 1f);
         AuraToolsUi.AddToggle(views.transform, AuraToolsConfigService.SkillCg.EventCg.SyncRemote, enabled =>
         {
             AuraToolsConfigService.SkillCg.EventCg.SyncRemote = enabled;
             Save();
-            SetStatus(enabled ? "已开启联机同步。" : "已关闭联机同步。", !enabled);
+            SetStatus(enabled ? TextCatalog.Text("已开启联机同步。") : TextCatalog.Text("已关闭联机同步。"), !enabled);
         });
-        AuraToolsUi.AddText(views.transform, "联机同步", AuraToolsUi.HintFontSize,
+        AuraToolsUi.AddText(views.transform, TextCatalog.Text("联机同步"), AuraToolsUi.HintFontSize,
             TextAnchor.MiddleLeft, AuraToolsUi.Text, AuraToolsUi.TextMinHeight, 0f, 86f);
 
         bodyContent = AuraToolsUi.CreateScroll(window.transform, "EventCgScene");
@@ -111,10 +112,10 @@ public static class AuraToolsEventCgSettingsPage
         if (string.Equals(category, CategoryVictory, StringComparison.Ordinal))
         {
             var ids = AuraToolsEventCgSceneIds.Victory;
-            var labels = new[] { "普通胜利", "点金手胜利", "仪式胜利", "诅咒胜利" };
+            var labels = new[] { TextCatalog.Text("普通胜利"), TextCatalog.Text("点金手胜利"), TextCatalog.Text("仪式胜利"), TextCatalog.Text("诅咒胜利") };
             var selected = Math.Max(0, Array.FindIndex(ids, value =>
                 string.Equals(value, victorySceneId, StringComparison.OrdinalIgnoreCase)));
-            AuraToolsUi.AddText(row.transform, "胜利类型", AuraToolsUi.BodyFontSize,
+            AuraToolsUi.AddText(row.transform, TextCatalog.Text("胜利类型"), AuraToolsUi.BodyFontSize,
                 TextAnchor.MiddleLeft, AuraToolsUi.MutedText, AuraToolsUi.TextMinHeight, 0f, 88f);
             AuraToolsUi.AddSelectButton(row.transform, labels, selected, index =>
             {
@@ -137,7 +138,7 @@ public static class AuraToolsEventCgSettingsPage
             Save();
             Refresh();
         });
-        AuraToolsUi.AddText(row.transform, "启用此场景", AuraToolsUi.BodyFontSize,
+        AuraToolsUi.AddText(row.transform, TextCatalog.Text("启用此场景"), AuraToolsUi.BodyFontSize,
             TextAnchor.MiddleLeft, scene.Enabled ? AuraToolsUi.Text : AuraToolsUi.MutedText,
             AuraToolsUi.TextMinHeight, 0f, 104f);
     }
@@ -146,42 +147,42 @@ public static class AuraToolsEventCgSettingsPage
     {
         var scene = CurrentScene();
         AddSummaryRow(
-            "使用方案",
-            scene.UsesDefaultPresentation ? "AuraToolsExp 默认方案" : "本地自定义方案",
+            TextCatalog.Text("使用方案"),
+            scene.UsesDefaultPresentation ? TextCatalog.Text("AuraToolsExp 默认方案") : TextCatalog.Text("本地自定义方案"),
             scene.UsesDefaultPresentation ? AuraToolsUi.SuccessText : AuraToolsUi.Accent,
             scene.UsesDefaultPresentation ? null : ResetPresentation);
         AddSummaryRow(
-            "背景",
+            TextCatalog.Text("背景"),
             string.IsNullOrWhiteSpace(scene.BackgroundResource)
-                ? "主题默认插画"
-                : "自定义：" + Path.GetFileName(scene.EffectiveBackgroundResource),
+                ? TextCatalog.Text("主题默认插画")
+                : TextCatalog.Text("自定义：{0}", Path.GetFileName(scene.EffectiveBackgroundResource)),
             AuraToolsUi.Text,
             PickBackground,
-            "替换");
+            TextCatalog.Text("替换"));
         AddSummaryRow(
-            "冒险队伍",
-            "跟随实际参与玩家 · 当前角色皮肤 · 1–8 人自动布局",
+            TextCatalog.Text("冒险队伍"),
+            TextCatalog.Text("跟随实际参与玩家 · 当前角色皮肤 · 1–8 人自动布局"),
             AuraToolsUi.Text);
-        AddSummaryRow("主题素材", AuraToolsCgSceneAssetResolver.CoverageSummary, AuraToolsUi.Text);
-        AddSummaryRow("角色姿势", "按事件选择 · 缺少专用姿势时使用角色立绘", AuraToolsUi.Text);
-        AddSummaryRow("轻动态", scene.MotionEnabled ? "开启" : "关闭", AuraToolsUi.Text, () =>
+        AddSummaryRow(TextCatalog.Text("主题素材"), AuraToolsCgSceneAssetResolver.CoverageSummary, AuraToolsUi.Text);
+        AddSummaryRow(TextCatalog.Text("角色姿势"), TextCatalog.Text("按事件选择 · 缺少专用姿势时使用角色立绘"), AuraToolsUi.Text);
+        AddSummaryRow(TextCatalog.Text("轻动态"), scene.MotionEnabled ? TextCatalog.Text("开启") : TextCatalog.Text("关闭"), AuraToolsUi.Text, () =>
         {
             scene.MotionEnabled = !scene.MotionEnabled;
             Save();
             Refresh();
-        }, "切换");
+        }, TextCatalog.Text("切换"));
 
         var duration = Horizontal("Duration", bodyContent!, 50f, 8f);
-        AuraToolsUi.AddText(duration.transform, "展示时长", AuraToolsUi.BodyFontSize,
+        AuraToolsUi.AddText(duration.transform, TextCatalog.Text("展示时长"), AuraToolsUi.BodyFontSize,
             TextAnchor.MiddleLeft, AuraToolsUi.MutedText, AuraToolsUi.TextMinHeight, 0f, 112f);
         var durationValues = new List<float?> { null, 2f, 3f, 5f };
-        var durationLabels = new List<string> { "沿用默认", "短 · 2 秒", "标准 · 3 秒", "长 · 5 秒" };
+        var durationLabels = new List<string> { TextCatalog.Text("沿用默认"), TextCatalog.Text("短 · 2 秒"), TextCatalog.Text("标准 · 3 秒"), TextCatalog.Text("长 · 5 秒") };
         var selected = DurationIndex(scene.Hold);
         if (selected < 0 && scene.Hold.HasValue)
         {
             selected = durationValues.Count;
             durationValues.Add(scene.Hold);
-            durationLabels.Add("自定义 · " + scene.Hold.Value.ToString("0.##", CultureInfo.InvariantCulture) + " 秒");
+            durationLabels.Add(TextCatalog.Text("自定义 · {0} 秒", scene.Hold.Value.ToString("0.##", CultureInfo.InvariantCulture)));
         }
         AuraToolsUi.AddSelectButton(duration.transform, durationLabels, selected, index =>
         {
@@ -191,20 +192,20 @@ public static class AuraToolsEventCgSettingsPage
         }, 220f, 40f);
         AuraToolsUi.AddText(duration.transform, "", AuraToolsUi.HintFontSize,
             TextAnchor.MiddleLeft, AuraToolsUi.MutedText, AuraToolsUi.TextMinHeight, 1f);
-        AuraToolsUi.AddButton(duration.transform, "高级调整", OpenAdvanced, 104f, 40f);
+        AuraToolsUi.AddButton(duration.transform, TextCatalog.Text("高级调整"), OpenAdvanced, 104f, 40f);
 
         if (string.Equals(scene.SceneId, AuraToolsEventCgSceneIds.BattleOpening, StringComparison.OrdinalIgnoreCase))
         {
             AddSummaryRow(
-                "适用战斗",
-                scene.BattleIds.Count == 0 ? "全部战斗" : "保留迁移范围 · " + scene.BattleIds.Count + " 个战斗",
+                TextCatalog.Text("适用战斗"),
+                scene.BattleIds.Count == 0 ? TextCatalog.Text("全部战斗") : TextCatalog.Text("保留迁移范围 · {0} 个战斗", scene.BattleIds.Count),
                 AuraToolsUi.Text);
         }
 
         if (string.Equals(scene.SceneId, AuraToolsEventCgSceneIds.AdventureSettlement, StringComparison.OrdinalIgnoreCase))
         {
             var row = Horizontal("SettlementPolicy", bodyContent!, 50f, 8f);
-            AuraToolsUi.AddText(row.transform, "连续终局", AuraToolsUi.BodyFontSize,
+            AuraToolsUi.AddText(row.transform, TextCatalog.Text("连续终局"), AuraToolsUi.BodyFontSize,
                 TextAnchor.MiddleLeft, AuraToolsUi.MutedText, AuraToolsUi.TextMinHeight, 0f, 112f);
             AuraToolsUi.AddToggle(row.transform,
                 AuraToolsConfigService.SkillCg.EventCg.PlaySettlementAfterBattleScene,
@@ -214,7 +215,7 @@ public static class AuraToolsEventCgSettingsPage
                     Save();
                 });
             AuraToolsUi.AddText(row.transform,
-                "战斗失败或胜利 CG 后仍播放冒险结算",
+                TextCatalog.Text("战斗失败或胜利 CG 后仍播放冒险结算"),
                 AuraToolsUi.BodyFontSize,
                 TextAnchor.MiddleLeft,
                 AuraToolsUi.Text,
@@ -249,20 +250,20 @@ public static class AuraToolsEventCgSettingsPage
                 request,
                 success => SetStatus(
                     success
-                        ? "主题预览已就绪。"
-                        : "未能加载该主题的立绘或背景。",
+                        ? TextCatalog.Text("主题预览已就绪。")
+                        : TextCatalog.Text("未能加载该主题的立绘或背景。"),
                     !success));
         }
         else
         {
-            SetStatus("当前场景不可预览，请确认场景已启用且角色目录可用。", true);
+            SetStatus(TextCatalog.Text("当前场景不可预览，请确认场景已启用且角色目录可用。"), true);
         }
 
         AuraToolsUi.AddText(stageRow.transform, "", AuraToolsUi.HintFontSize,
             TextAnchor.MiddleLeft, AuraToolsUi.MutedText, AuraToolsUi.TextMinHeight, 1f);
 
         var controls = Horizontal("PreviewControls", bodyContent!, 52f, 8f);
-        AuraToolsUi.AddText(controls.transform, "预览人数", AuraToolsUi.BodyFontSize,
+        AuraToolsUi.AddText(controls.transform, TextCatalog.Text("预览人数"), AuraToolsUi.BodyFontSize,
             TextAnchor.MiddleLeft, AuraToolsUi.MutedText, AuraToolsUi.TextMinHeight, 0f, 92f);
         AuraToolsUi.AddButton(controls.transform, "−", () =>
         {
@@ -278,21 +279,21 @@ public static class AuraToolsEventCgSettingsPage
             Refresh();
         }, 48f, 40f).interactable = previewParticipants < 8;
         AuraToolsUi.AddText(controls.transform,
-            "实际播放使用当前冒险的真实玩家与角色。",
+            TextCatalog.Text("实际播放使用当前冒险的真实玩家与角色。"),
             AuraToolsUi.HintFontSize,
             TextAnchor.MiddleLeft,
             AuraToolsUi.MutedText,
             AuraToolsUi.TextMinHeight,
             1f);
-        AuraToolsUi.AddButton(controls.transform, "换一组", () =>
+        AuraToolsUi.AddButton(controls.transform, TextCatalog.Text("换一组"), () =>
         {
             previewRoleOffset += previewParticipants;
             Refresh();
         }, 88f, 40f);
-        AuraToolsUi.AddButton(controls.transform, "播放预览", () =>
+        AuraToolsUi.AddButton(controls.transform, TextCatalog.Text("播放预览"), () =>
         {
             var played = AuraToolsCgEventSignalService.Preview(scene.SceneId, previewParticipants, previewRoleOffset);
-            SetStatus(played ? "正在播放场景预览。" : "当前场景不可预览，请确认场景已启用且角色目录可用。", !played);
+            SetStatus(played ? TextCatalog.Text("正在播放场景预览。") : TextCatalog.Text("当前场景不可预览，请确认场景已启用且角色目录可用。"), !played);
         }, 112f, 40f);
     }
 
@@ -310,7 +311,7 @@ public static class AuraToolsEventCgSettingsPage
             TextAnchor.MiddleLeft, valueColor, AuraToolsUi.TextMinHeight, 1f);
         if (action != null)
         {
-            AuraToolsUi.AddButton(row.transform, actionLabel, action, 104f, 40f);
+            AuraToolsUi.AddButton(row.transform, TextCatalog.Text(actionLabel), action, 104f, 40f);
         }
     }
 
@@ -318,14 +319,14 @@ public static class AuraToolsEventCgSettingsPage
     {
         var scene = CurrentScene();
         var directory = FileResourceUtil.EventCgDirectory(scene.SceneId);
-        SetStatus("正在打开图片选择器……");
+        SetStatus(TextCatalog.Text("正在打开图片选择器……"));
         OptionalFileDialog.PickImageFileAsync(directory, result =>
         {
             if (!result.Selected)
             {
                 SetStatus(result.Status == OptionalFileDialogStatus.Cancelled
-                    ? "已取消选择。"
-                    : "无法打开图片选择器：" + result.Message,
+                    ? TextCatalog.Text("已取消选择。")
+                    : TextCatalog.Text("无法打开图片选择器：{0}", result.Message),
                     result.Status != OptionalFileDialogStatus.Cancelled);
                 return;
             }
@@ -352,7 +353,7 @@ public static class AuraToolsEventCgSettingsPage
                 directory,
                 out _);
             Save();
-            SetStatus(message + " 已替换当前场景背景。");
+            SetStatus(TextCatalog.Text("{0} 已替换当前场景背景。", message));
             Refresh();
         });
     }
@@ -361,7 +362,7 @@ public static class AuraToolsEventCgSettingsPage
     {
         CurrentScene().ResetPresentation();
         Save();
-        SetStatus("已恢复 AuraToolsExp 默认场景方案。");
+        SetStatus(TextCatalog.Text("已恢复 AuraToolsExp 默认场景方案。"));
         Refresh();
     }
 
@@ -371,21 +372,21 @@ public static class AuraToolsEventCgSettingsPage
         var window = AuraToolsUi.CreateOverlay(
             "AuraTools.EventCg.Advanced",
             windowRoot!,
-            SceneName(scene.SceneId) + " · 高级调整",
+            TextCatalog.Text("{0} · 高级调整", SceneName(scene.SceneId)),
             Save,
             true,
             760f);
         var content = AuraToolsUi.CreateScroll(window.transform, "EventCgAdvanced");
-        AddAdvancedRow(content, "时长", new[]
+        AddAdvancedRow(content, TextCatalog.Text("时长"), new[]
         {
-            Field("淡入", scene.FadeIn, value => scene.FadeIn = value),
-            Field("停留", scene.Hold, value => scene.Hold = value),
-            Field("淡出", scene.FadeOut, value => scene.FadeOut = value)
+            Field(TextCatalog.Text("淡入"), scene.FadeIn, value => scene.FadeIn = value),
+            Field(TextCatalog.Text("停留"), scene.Hold, value => scene.Hold = value),
+            Field(TextCatalog.Text("淡出"), scene.FadeOut, value => scene.FadeOut = value)
         });
-        AddAdvancedRow(content, "逻辑画布", new[]
+        AddAdvancedRow(content, TextCatalog.Text("逻辑画布"), new[]
         {
-            Field("宽度", scene.BaseWidth, value => scene.BaseWidth = value.HasValue ? (int?)Math.Round(value.Value) : null),
-            Field("高度", scene.BaseHeight, value => scene.BaseHeight = value.HasValue ? (int?)Math.Round(value.Value) : null)
+            Field(TextCatalog.Text("宽度"), scene.BaseWidth, value => scene.BaseWidth = value.HasValue ? (int?)Math.Round(value.Value) : null),
+            Field(TextCatalog.Text("高度"), scene.BaseHeight, value => scene.BaseHeight = value.HasValue ? (int?)Math.Round(value.Value) : null)
         });
     }
 
@@ -435,13 +436,13 @@ public static class AuraToolsEventCgSettingsPage
 
     private static string SceneName(string sceneId)
     {
-        if (string.Equals(sceneId, AuraToolsEventCgSceneIds.VictoryStandard, StringComparison.OrdinalIgnoreCase)) return "普通胜利";
-        if (string.Equals(sceneId, AuraToolsEventCgSceneIds.VictoryMidas, StringComparison.OrdinalIgnoreCase)) return "点金手胜利";
-        if (string.Equals(sceneId, AuraToolsEventCgSceneIds.VictoryRitual, StringComparison.OrdinalIgnoreCase)) return "仪式胜利";
-        if (string.Equals(sceneId, AuraToolsEventCgSceneIds.VictoryCurse, StringComparison.OrdinalIgnoreCase)) return "诅咒胜利";
-        if (string.Equals(sceneId, AuraToolsEventCgSceneIds.BattleOpening, StringComparison.OrdinalIgnoreCase)) return "战斗开场";
-        if (string.Equals(sceneId, AuraToolsEventCgSceneIds.BattleDefeat, StringComparison.OrdinalIgnoreCase)) return "战斗失败";
-        return "冒险结算";
+        if (string.Equals(sceneId, AuraToolsEventCgSceneIds.VictoryStandard, StringComparison.OrdinalIgnoreCase)) return TextCatalog.Text("普通胜利");
+        if (string.Equals(sceneId, AuraToolsEventCgSceneIds.VictoryMidas, StringComparison.OrdinalIgnoreCase)) return TextCatalog.Text("点金手胜利");
+        if (string.Equals(sceneId, AuraToolsEventCgSceneIds.VictoryRitual, StringComparison.OrdinalIgnoreCase)) return TextCatalog.Text("仪式胜利");
+        if (string.Equals(sceneId, AuraToolsEventCgSceneIds.VictoryCurse, StringComparison.OrdinalIgnoreCase)) return TextCatalog.Text("诅咒胜利");
+        if (string.Equals(sceneId, AuraToolsEventCgSceneIds.BattleOpening, StringComparison.OrdinalIgnoreCase)) return TextCatalog.Text("战斗开场");
+        if (string.Equals(sceneId, AuraToolsEventCgSceneIds.BattleDefeat, StringComparison.OrdinalIgnoreCase)) return TextCatalog.Text("战斗失败");
+        return TextCatalog.Text("冒险结算");
     }
 
     private static int DurationIndex(float? hold)

@@ -77,7 +77,9 @@ public sealed partial class Probe : MonoBehaviour
         var settings = UIManager.Instance.ShowUI<SettingUI>("SettingUI");
         yield return Settle();
         parent = settings.transform;
-        var modules = AuraToolModuleHost.Catalog.VisibleModules.Where(m => m.Descriptor.HasSettingsPage).ToArray();
+        bool singlePlayer = Environment.GetCommandLineArgs().Contains("-aura-acceptance-scope=singleplayer");
+        var modules = AuraToolModuleHost.Catalog.VisibleModules.Where(m => m.Descriptor.HasSettingsPage
+            && (!singlePlayer || !m.Descriptor.ModuleId.StartsWith("multiplayer.", StringComparison.Ordinal))).ToArray();
         expected = modules.Select(m => m.Descriptor.ModuleId).ToArray();
         if (expected.Length == 0) throw new Exception("Production module inventory is empty.");
         foreach (var size in new[] { new Vector2Int(1600, 900), new Vector2Int(1280, 720), new Vector2Int(922, 838), new Vector2Int(1024, 640), new Vector2Int(1920, 1080) })
@@ -96,9 +98,36 @@ public sealed partial class Probe : MonoBehaviour
                     exercised.Add(id);
                     yield return NestedCases(id, window, size);
                 }
+                else if (id == "presentation.skin") yield return NestedCases(id, window, size);
+                if (id == "intelligence.auto-battle")
+                {
+                    foreach (var tab in new[] { "模型选择", "运行配置", "状态与数据" })
+                    {
+                        Click(Buttons(window).First(button => Label(button) == tab)); yield return Settle();
+                        if (Buttons(window).Any(button => new[] { "训练候选", "开始验证", "打开独立训练器", "清空玩家训练数据" }.Contains(Label(button))))
+                            throw new Exception("Retired training action is still exposed in game.");
+                        CaptureCase(window, id + "." + tab, size);
+                        if (tab == "状态与数据" && size.x == 1600)
+                        {
+                            var clipboard = GUIUtility.systemCopyBuffer;
+                            try
+                            {
+                                Click(Buttons(window).First(button => Label(button) == "导出基础数据")); yield return Settle();
+                                var exported = GUIUtility.systemCopyBuffer;
+                                if (!File.Exists(exported)) throw new Exception("Game data export did not produce a readable file.");
+                                var document = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(exported));
+                                if ((int?)document["SchemaVersion"] != 2 || !document["Subjects"]!.Any())
+                                    throw new Exception("Game data export has no dynamic subject catalog.");
+                                File.Copy(exported, Path.Combine(Output, "game-training-data.json"), true);
+                            }
+                            finally { GUIUtility.systemCopyBuffer = clipboard; }
+                        }
+                    }
+                    Click(Buttons(window).First(button => Label(button) == "运行配置")); yield return Settle();
+                }
                 if (id == "gameplay.custom-cards") yield return StructuredCardCases(window, size);
                 if (id == "presentation.card-visual") yield return StructuredVisualCases(window, size);
-                if (size.x == 1600 && (id == "intelligence.auto-battle" || id == "intelligence.strategy-model-lab"))
+                if (size.x == 1600 && id == "intelligence.auto-battle")
                     yield return ExpandedSettingsCases(window, id, size);
                 if (id == "presentation.pixel-emoji" && size.x == 1600)
                 {
@@ -133,7 +162,7 @@ public sealed partial class Probe : MonoBehaviour
     private IEnumerator NestedCases(string id, Transform window, Vector2Int size)
     {
         string[] labels = id == "gameplay.starter-deck" ? new[] { "编辑全局", "管理角色" }
-            : id == "presentation.skin" ? new[] { "管理待选" }
+            : id == "presentation.skin" ? new[] { "选择皮肤" }
             : id == "presentation.battle-bgm" || id == "presentation.card-use-audio" ? new[] { "管理角色配置" }
             : id == "system.preset-library" ? new[] { "配置范围" }
             : id == "records.battle-replay" ? new[] { "打开对局资料库" }
@@ -142,10 +171,82 @@ public sealed partial class Probe : MonoBehaviour
         {
             var button = Buttons(window).FirstOrDefault(b => Label(b) == label && b.IsInteractable());
             if (button == null) throw new Exception("Expected settings route is unavailable: " + id + "/" + label);
+            yield return Reveal(button);
             Click(button); yield return Settle();
             var child = TopWindow();
             if (child == window) throw new Exception("Child route did not open: " + id + "/" + label);
             CaptureCase(child, id + "." + label, size);
+            if (id == "presentation.skin")
+            {
+                var product = typeof(AuraToolModuleHost).Assembly;
+                var editorType = product.GetType("AuraToolsExp.Dll.Features.Skin.AuraToolsSkinEditor", true)!;
+                var skinRuntime = product.GetType("AuraToolsExp.Dll.Features.Skin.AuraToolsSkinRuntime", true)!;
+                var career = (string)editorType.GetField("activeCareerId", All)!.GetValue(null)!;
+                var selectionMethod = skinRuntime.GetMethod("SelectedQualifiedSkinId", All)!;
+                var selectionBefore = (string)selectionMethod.Invoke(null, new object[] { career })!;
+                var preview = Buttons(child).First(button => Label(button) == "动作预览");
+                Click(preview); yield return Settle();
+                var animationWindow = TopWindow();
+                var controller = animationWindow.GetComponentsInChildren<MonoBehaviour>()
+                    .Single(component => component.GetType().Name == "AuraToolsSkinActionPreview");
+                for (var step = 0; step < 180 && !(bool)Field(controller, "loaded")!; step++) yield return null;
+                if (!(bool)Field(controller, "loaded")!) throw new Exception("Skin action resources did not finish loading.");
+                var clips = (System.Collections.IList)Field(controller, "clips")!;
+                if (clips.Count == 0) throw new Exception("Bundled skin has no animation preview.");
+                for (var action = 0; action < clips.Count; action++)
+                {
+                    controller.GetType().GetMethod("Select", All)!.Invoke(controller, new object[] { action });
+                    yield return null;
+                    var display = (Image)Field(controller, "display")!;
+                    if (display.sprite == null) throw new Exception("An advertised skin action has no visible frame.");
+                }
+                var animated = Enumerable.Range(0, clips.Count).FirstOrDefault(index => ((Sprite[])Field(clips[index]!, "Frames")!).Length > 1);
+                controller.GetType().GetMethod("Select", All)!.Invoke(controller, new object[] { animated });
+                ((Toggle)Field(controller, "loopToggle")!).isOn = true;
+                var interval = (float)Field(clips[animated]!, "Interval")!;
+                yield return new WaitForSecondsRealtime(Math.Min(1f, interval * 1.5f));
+                var pause = Buttons(animationWindow).First(button => Label(button) == "暂停");
+                Click(pause); yield return null;
+                var pausedFrame = (int)Field(controller, "frame")!;
+                yield return new WaitForSecondsRealtime(Math.Min(1f, interval * 1.5f));
+                if ((int)Field(controller, "frame")! != pausedFrame || (bool)Field(controller, "playing")!)
+                    throw new Exception("Skin action pause did not preserve the current frame.");
+                Click(Buttons(animationWindow).First(button => Label(button) == "播放")); yield return null;
+                if (!(bool)Field(controller, "playing")!) throw new Exception("Skin action preview did not resume.");
+                if ((string)selectionMethod.Invoke(null, new object[] { career })! != selectionBefore)
+                    throw new Exception("Skin preview changed the equipped skin.");
+                CaptureCase(animationWindow, id + ".actions", size);
+                var previewRoot = animationWindow.parent.gameObject;
+                Click(CloseButton(animationWindow)); yield return Settle();
+                if (previewRoot != null) throw new Exception("Skin action preview leaked its window.");
+                Click(preview); yield return Settle();
+                var reopened = TopWindow();
+                Click(CloseButton(reopened)); yield return Settle();
+                if (size.x == 1600)
+                {
+                    // The native atlas and bundled Raw: PNG sequences are separate resource paths.
+                    var custom = AuraToolsExp.Dll.Features.Skin.AuraToolsSkinRuntime.CandidateDefinitions()
+                        .First(candidate => !candidate.NativeAppearance);
+                    var customSelection = AuraToolsExp.Dll.Features.Skin.AuraToolsSkinRuntime.SelectedQualifiedSkinId(custom.TargetCareerId);
+                    Click(CloseButton(child)); yield return Settle();
+                    editorType.GetMethod("ShowCareerSkins", All)!.Invoke(null, new object[] { window, custom.TargetCareerId });
+                    yield return Settle(); child = TopWindow();
+                    var row = child.GetComponentsInChildren<Transform>().Single(item => item.name == "SkinCandidate-" + custom.QualifiedSkinId);
+                    var customButton = Buttons(row).Single(item => Label(item) == "动作预览");
+                    yield return Reveal(customButton);
+                    Click(customButton); yield return Settle();
+                    var customWindow = TopWindow();
+                    var customController = customWindow.GetComponentsInChildren<MonoBehaviour>()
+                        .Single(component => component.GetType().Name == "AuraToolsSkinActionPreview");
+                    for (var step = 0; step < 180 && !(bool)Field(customController, "loaded")!; step++) yield return null;
+                    if (!(bool)Field(customController, "loaded")! || ((Image)Field(customController, "display")!).sprite == null)
+                        throw new Exception("Bundled skin PNG action preview has no rendered frame.");
+                    if (AuraToolsExp.Dll.Features.Skin.AuraToolsSkinRuntime.SelectedQualifiedSkinId(custom.TargetCareerId) != customSelection)
+                        throw new Exception("Bundled skin preview changed the equipped appearance.");
+                    CaptureCase(customWindow, id + ".bundled-actions", size);
+                    Click(CloseButton(customWindow)); yield return Settle();
+                }
+            }
             if (id == "gameplay.starter-deck" && label == "编辑全局")
             {
                 var relicTab = Buttons(child).First(button => Label(button).StartsWith("遗物 ", StringComparison.Ordinal));
@@ -308,12 +409,27 @@ public sealed partial class Probe : MonoBehaviour
             RenderTexture.active=previous;if(image!=null)Destroy(image);target.Release();Destroy(target);Destroy(go);
         }
     }
+    private IEnumerator Reveal(Button button)
+    {
+        var scroll = button.GetComponentInParent<ScrollRect>();
+        if (scroll == null || scroll.viewport == null || scroll.content == null) yield break;
+        Canvas.ForceUpdateCanvases();
+        var bounds = RectTransformUtility.CalculateRelativeRectTransformBounds(scroll.viewport, button.transform);
+        var visible = scroll.viewport.rect;
+        var offset = bounds.min.y < visible.yMin ? visible.yMin - bounds.min.y + 8
+            : bounds.max.y > visible.yMax ? visible.yMax - bounds.max.y - 8 : 0;
+        if (Mathf.Abs(offset) < 1) yield break;
+        scroll.StopMovement();
+        scroll.content.anchoredPosition += new Vector2(0, offset);
+        yield return Settle();
+    }
+
     private void Finish(string? error)
     {
         if(complete)return;complete=true;if(error!=null)errors.Add(error);
         File.WriteAllText(Path.Combine(Output,"report.json"),JsonConvert.SerializeObject(new{success=errors.Count==0,expected,exercised,cases,errors,reopenedPages,expandedRelicGroups,
             unity=Application.unityVersion,entry=typeof(CustomCardWorkshop).Assembly.Location,renderedPixels=true,
-            evidence="Real game; live production factories; native fonts; read-only page browsing; text clipping is a failure."},Formatting.Indented));
+            evidence="Real game; production factories and native fonts; page browsing and isolated game-data export; no training; text clipping is a failure."},Formatting.Indented));
         Application.Quit(errors.Count==0?0:1);
     }
 }

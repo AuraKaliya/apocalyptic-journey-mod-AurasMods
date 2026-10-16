@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.Collections.Specialized;
@@ -77,7 +78,7 @@ internal static class AdventureArchiveRuntime
         AuraToolsHookRegistry.AfterRouted(modConfig, "RoleTable.Listen", OnRoleCommitted, Owner);
         AuraToolsHookRegistry.BeforeRouted(modConfig, "GameSaveManager.Select", OnSaveSelecting, Owner);
         AuraToolsHookRegistry.AfterRouted(modConfig, "SaveInfo.Delete", OnSaveDeleted, Owner);
-        AuraToolsHookRegistry.BeforeRouted(modConfig, "GameApp.ReturnToMenu", _ => LeaveAdventure("返回主菜单"), Owner);
+        AuraToolsHookRegistry.BeforeRouted(modConfig, "GameApp.ReturnToMenu", _ => LeaveAdventure(TextCatalog.Text("返回主菜单")), Owner);
         AuraToolsHookRegistry.BeforeRouted(modConfig, "GameExitUI.Start", _ => CompleteSave(GameSaveManager.GetNowSave(), GameExitUI.loss ? "Loss" : "Win", "settlement"), Owner);
         AuraToolsHookRegistry.BeforeRouted(modConfig, "SlotSettlementUI.Start", _ => CompleteSave(GameSaveManager.GetNowSave(), SlotSettlementUI.PendingRecordClearAchievement ? "Win" : "Ended", "settlement"), Owner);
         AuraToolsHookRegistry.After(modConfig, "MapSelectUI.ReadyToSelect", _ => ScheduleSnapshot("map-ready"), Owner);
@@ -112,7 +113,7 @@ internal static class AdventureArchiveRuntime
         if (!initialized || currentConfig == null) return;
         if (!enabled)
         {
-            Run("pause disabled capture", () => SuspendCapture("暂停记录"));
+            Run("pause disabled capture", () => SuspendCapture(TextCatalog.Text("暂停记录")));
             lifecycle?.Dispose();
             lifecycle = null;
             UnbindRoleTable();
@@ -148,7 +149,7 @@ internal static class AdventureArchiveRuntime
     {
         var save = context.Arguments?.OfType<SaveInfo>().FirstOrDefault();
         if (adventureEntered && enteredSaveKey == SaveKey(save)) return;
-        LeaveAdventure("切换存档");
+        LeaveAdventure(TextCatalog.Text("切换存档"));
     }
 
     private static void OnSaveDeleted(ModHookContext context)
@@ -205,7 +206,7 @@ internal static class AdventureArchiveRuntime
             var modeId = ResolveModeId();
             AppendEvent(
                 "adventure-start",
-                "冒险开始",
+                TextCatalog.Text("冒险开始"),
                 AuraToolsPlayerDisplay.ModeName(modeId),
                 new JObject { ["modeId"] = modeId },
                 "adventure-start");
@@ -227,7 +228,7 @@ internal static class AdventureArchiveRuntime
         if (captureRoomGeneration != AuraNetworkIdentityRuntime.RoomGeneration
             || activePerspectivePlayerId != AuraNetworkIdentityRuntime.LocalPlayerId)
         {
-            LeaveAdventure("离开房间");
+            LeaveAdventure(TextCatalog.Text("离开房间"));
             return;
         }
         var id = AuraNetworkIdentityRuntime.AdventureId;
@@ -242,7 +243,7 @@ internal static class AdventureArchiveRuntime
         }
         else if (id != activeNetworkAdventureId)
         {
-            LeaveAdventure("切换冒险");
+            LeaveAdventure(TextCatalog.Text("切换冒险"));
         }
     }
 
@@ -315,9 +316,8 @@ internal static class AdventureArchiveRuntime
         var snapshot = CaptureSnapshot("adventure-ready", emitChanges: false);
         AppendEvent(
             "adventure-ready",
-            "冒险准备完成",
-            "卡牌 " + AdventureArchiveProjection.ReadEntries(snapshot?.CardsJson ?? "[]", "牌组").Sum(item => item.Count)
-            + " · 遗物 " + AdventureArchiveProjection.ReadEntries(snapshot?.RelicsJson ?? "[]", "遗物").Sum(item => item.Count),
+            TextCatalog.Text("冒险准备完成"),
+            TextCatalog.Text("卡牌 {0} · 遗物 {1}", AdventureArchiveProjection.ReadEntries(snapshot?.CardsJson ?? "[]", TextCatalog.Text("牌组")).Sum(item => item.Count), AdventureArchiveProjection.ReadEntries(snapshot?.RelicsJson ?? "[]", TextCatalog.Text("遗物")).Sum(item => item.Count)),
             new JObject { ["roleId"] = ResolveRoleId() },
             "adventure-ready");
         AuraToolModuleHost.RefreshState(AuraToolModuleIds.AdventureArchive);
@@ -383,11 +383,11 @@ internal static class AdventureArchiveRuntime
     private static AdventureArchiveSnapshot BuildSnapshot(string reason, string stageOverride)
     {
         var role = RoleTable.Instance;
-        var cards = ReadContent(role?.cardList, DataType.Card, "当前卡组")
-            .Concat(ReadContent(role?.UnCardList, DataType.Card, "卡牌背包"));
-        var relics = ReadContent(role?.relicList, DataType.Relic, "已装备")
-            .Concat(ReadContent(role?.WithoutArmedRelicList, DataType.Relic, "遗物背包"));
-        var blessings = ReadContent(role?.blessingConfigs, DataType.Bless, "祝福");
+        var cards = ReadContent(role?.cardList, DataType.Card, TextCatalog.Text("当前卡组"))
+            .Concat(ReadContent(role?.UnCardList, DataType.Card, TextCatalog.Text("卡牌背包")));
+        var relics = ReadContent(role?.relicList, DataType.Relic, TextCatalog.Text("已装备"))
+            .Concat(ReadContent(role?.WithoutArmedRelicList, DataType.Relic, TextCatalog.Text("遗物背包")));
+        var blessings = ReadContent(role?.blessingConfigs, DataType.Bless, TextCatalog.Text("祝福"));
         var node = CurrentNode();
         var state = new JObject
         {
@@ -439,12 +439,12 @@ internal static class AdventureArchiveRuntime
     private static void AppendDiffEvents(AdventureArchiveSnapshotDiff diff, string reason)
     {
         if (!diff.HasChanges) return;
-        AppendContentDelta("card-change", "卡牌变化", diff.Cards, reason);
-        AppendContentDelta("relic-change", "遗物变化", diff.Relics, reason);
-        AppendContentDelta("blessing-change", "祝福变化", diff.Blessings, reason);
+        AppendContentDelta("card-change", TextCatalog.Text("卡牌变化"), diff.Cards, reason);
+        AppendContentDelta("relic-change", TextCatalog.Text("遗物变化"), diff.Relics, reason);
+        AppendContentDelta("blessing-change", TextCatalog.Text("祝福变化"), diff.Blessings, reason);
         if (diff.MoneyDelta != 0)
         {
-            AppendEvent("resource-change", "金币变化", Signed(diff.MoneyDelta) + " 金币",
+            AppendEvent("resource-change", TextCatalog.Text("金币变化"), TextCatalog.Text("{0} 金币", Signed(diff.MoneyDelta)),
                 new JObject { ["moneyDelta"] = diff.MoneyDelta, ["reason"] = reason });
         }
     }
@@ -480,7 +480,7 @@ internal static class AdventureArchiveRuntime
         var identity = ResolveLevel() + "|" + NodeField(node, "NodeId") + "|" + NodeField(node, "Id");
         if (identity == lastMapIdentity) return;
         lastMapIdentity = identity;
-        AppendEvent("map", "前往 " + (string.IsNullOrWhiteSpace(name) ? "下一地点" : name),
+        AppendEvent("map", TextCatalog.Text("前往 {0}", (string.IsNullOrWhiteSpace(name) ? TextCatalog.Text("下一地点") : name)),
             NodeTypeLabel(NodeField(node, "Type")), NodePayload(node), "map:" + identity);
         CaptureSnapshot("map-node", emitChanges: true, stageOverride: name);
     }
@@ -491,7 +491,7 @@ internal static class AdventureArchiveRuntime
         activeEventId = context.Arguments?.OfType<string>().FirstOrDefault() ?? "";
         eventOccurrence = Guid.NewGuid().ToString("N");
         var name = EventName(activeEventId);
-        AppendEvent("event", "触发事件", name,
+        AppendEvent("event", TextCatalog.Text("触发事件"), name,
             new JObject { ["eventId"] = activeEventId, ["eventName"] = name },
             "event-start:" + eventOccurrence);
         AttachEventChoiceObservers(context.Target as UnityEngine.Component);
@@ -525,7 +525,7 @@ internal static class AdventureArchiveRuntime
         if (eventId.Length == 0) eventId = activeEventId;
         var eventName = EventName(eventId);
         var choice = CleanRichText(LocalizedField(config, index + "Describe"));
-        AppendEvent("event-choice", "事件选择", eventName + (choice.Length == 0 ? "" : " · " + choice),
+        AppendEvent("event-choice", TextCatalog.Text("事件选择"), eventName + (choice.Length == 0 ? "" : " · " + choice),
             new JObject
             {
                 ["eventId"] = eventId,
@@ -542,7 +542,7 @@ internal static class AdventureArchiveRuntime
         if (!Enabled || !EnsureActive("reward")) return;
         var reward = context.Arguments?.OfType<IDataConfig>().Select(ReadDataId)
             .FirstOrDefault(id => id.Length > 0) ?? "";
-        AppendEvent("reward", "选择卡牌奖励", AuraToolsPlayerDisplay.CardName(reward),
+        AppendEvent("reward", TextCatalog.Text("选择卡牌奖励"), AuraToolsPlayerDisplay.CardName(reward),
             new JObject { ["cardId"] = reward, ["cardName"] = AuraToolsPlayerDisplay.CardName(reward) });
         ScheduleSnapshot("reward");
     }
@@ -551,7 +551,7 @@ internal static class AdventureArchiveRuntime
     {
         if (!Enabled || !EnsureActive("battle-start")) return;
         var node = CurrentNode();
-        AppendEvent("battle", "进入战斗", NodeName(node), NodePayload(node));
+        AppendEvent("battle", TextCatalog.Text("进入战斗"), NodeName(node), NodePayload(node));
         CaptureSnapshot("battle-start", emitChanges: true);
         AuraToolModuleHost.RefreshState(AuraToolModuleIds.AdventureArchive);
     }
@@ -559,7 +559,7 @@ internal static class AdventureArchiveRuntime
     private static void CaptureBattleEnd(string result)
     {
         if (!Enabled || !EnsureActive("battle-end")) return;
-        AppendEvent("battle", "战斗结束", AuraToolsPlayerDisplay.BattleResult(result),
+        AppendEvent("battle", TextCatalog.Text("战斗结束"), AuraToolsPlayerDisplay.BattleResult(result),
             new JObject { ["result"] = result });
         CaptureSnapshot("battle-end", emitChanges: true);
         AuraToolModuleHost.RefreshState(AuraToolModuleIds.AdventureArchive);
@@ -579,7 +579,7 @@ internal static class AdventureArchiveRuntime
         ResetActiveState();
     }
 
-    private static void OnApplicationQuitting() => LeaveAdventure("退出游戏");
+    private static void OnApplicationQuitting() => LeaveAdventure(TextCatalog.Text("退出游戏"));
 
     internal static long? LiveElapsedMilliseconds(string adventureId)
         => session?.Active == true && session.AdventureId == adventureId ? session.ElapsedMilliseconds : (long?)null;
@@ -701,17 +701,17 @@ internal static class AdventureArchiveRuntime
         if (type == DataType.Card) return AuraToolsPlayerDisplay.CardName(id);
         if (type == DataType.Relic) return AuraToolsPlayerDisplay.RelicName(id);
         if (type == DataType.Bless) return AuraToolsPlayerDisplay.BlessingName(id);
-        return "内容";
+        return TextCatalog.Text("内容");
     }
 
     private static string Display(AdventureArchiveContentEntry entry)
     {
-        return string.IsNullOrWhiteSpace(entry.DisplayName) ? "已失效内容" : entry.DisplayName;
+        return string.IsNullOrWhiteSpace(entry.DisplayName) ? TextCatalog.Text("已失效内容") : entry.DisplayName;
     }
 
     private static string EventName(string eventId)
     {
-        if (string.IsNullOrWhiteSpace(eventId)) return "事件";
+        if (string.IsNullOrWhiteSpace(eventId)) return TextCatalog.Text("事件");
         try
         {
             var row = AuraGameDataHostApi.CopyRow(DataType.Event, eventId);
@@ -723,7 +723,7 @@ internal static class AdventureArchiveRuntime
             }
         }
         catch { }
-        return "事件";
+        return TextCatalog.Text("事件");
     }
 
     private static string LocalizedField(IDataConfig? config, string field)
@@ -741,11 +741,11 @@ internal static class AdventureArchiveRuntime
     private static string NodeTypeLabel(string type)
     {
         var normalized = (type ?? "").Trim().ToLowerInvariant();
-        if (normalized.Contains("battle") || normalized.Contains("enemy")) return "战斗地点";
-        if (normalized.Contains("event")) return "事件地点";
-        if (normalized.Contains("shop")) return "商店";
-        if (normalized.Contains("rest")) return "休整地点";
-        return "冒险地点";
+        if (normalized.Contains("battle") || normalized.Contains("enemy")) return TextCatalog.Text("战斗地点");
+        if (normalized.Contains("event")) return TextCatalog.Text("事件地点");
+        if (normalized.Contains("shop")) return TextCatalog.Text("商店");
+        if (normalized.Contains("rest")) return TextCatalog.Text("休整地点");
+        return TextCatalog.Text("冒险地点");
     }
 
     private static string PreferReason(string current, string next)

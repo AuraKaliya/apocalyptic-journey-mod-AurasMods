@@ -8,7 +8,18 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="..\AuraToolsExp-Dev\Infrastructure\AuraToolsText.cs" Link="Infrastructure\AuraToolsText.cs" />
     <Compile Include="..\AuraToolsExp-Dev\Features\CustomCards\CustomCardDocument.cs" Link="CustomCards\CustomCardDocument.cs" />
+    <Compile Include="..\AuraToolsExp-Dev\Features\CustomCards\CustomCardLibrary.cs" Link="CustomCards\CustomCardLibrary.cs" />
+    <Compile Include="..\AuraToolsExp-Dev\Features\CustomCards\CustomCardEditorStore.cs" Link="CustomCards\CustomCardEditorStore.cs" />
+    <Compile Include="..\AuraToolsExp-Dev\Features\PresetLibrary\AuraToolConfigCodecContracts.cs" Link="Skin\AuraToolConfigCodecContracts.cs" />
+    <Compile Include="..\AuraToolsExp-Dev\Features\PresetLibrary\AuraSkinConfigCodec.cs" Link="Skin\AuraSkinConfigCodec.cs" />
+    <Compile Include="..\AuraToolsExp-Dev\Features\Skin\AuraToolsSkinProfile.cs" Link="Skin\AuraToolsSkinProfile.cs" />
+    <Compile Include="..\AuraToolsExp-Dev\Features\Skin\SkinSyncOrdering.cs" Link="Skin\SkinSyncOrdering.cs" />
+    <Compile Include="..\AuraToolsExp-Dev\Features\Skin\AuraToolsSkinSync.cs" Link="Skin\AuraToolsSkinSync.cs" />
+    <Compile Include="..\AuraToolsExp-Dev\Features\Skin\AuraSkinSelectionCommand.cs" Link="Skin\AuraSkinSelectionCommand.cs" />
+    <Compile Include="..\AuraToolsExp-Dev\Config\SkinOverrideMigrationPolicy.cs" Link="Skin\SkinOverrideMigrationPolicy.cs" />
+    <Compile Include="..\AuraSkinShared\Services\SkinSelectionStore.cs" Link="Skin\SkinSelectionStore.cs" />
     <Compile Include="..\AuraToolsExp-Dev\Features\CustomCards\CardBlueprint*.cs" Link="CustomCards\%(Filename)%(Extension)" />
     <Compile Include="..\AuraToolsExp-Dev\Features\CustomCards\CustomCardCompiler.cs" Link="CustomCards\CustomCardCompiler.cs" />
     <Compile Include="..\AuraToolsExp-Dev\Features\CustomCards\CustomCardLuaSupport.cs" Link="CustomCards\CustomCardLuaSupport.cs" />

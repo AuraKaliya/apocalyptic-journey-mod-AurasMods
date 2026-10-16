@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using AuraToolsExp.Dll.Config;
@@ -302,7 +303,7 @@ internal static class AuraToolsDamageMeterUi
         headerLayout.childForceExpandHeight = false;
         title = AddText(
             header.transform,
-            "DPT 统计（世界推演）",
+            TextCatalog.Text("DPT 统计（世界推演）"),
             17,
             TextAnchor.MiddleLeft,
             AuraToolsUi.Accent,
@@ -324,14 +325,14 @@ internal static class AuraToolsDamageMeterUi
 
         historyButton = AddButton(
             headerActions.transform,
-            "查看历史",
+            TextCatalog.Text("查看历史"),
             () => FightDamageHistoryPresenter.Show(
                 AuraToolsDamageMeterRuntime.History,
                 AuraToolsConfigService.MatchExperience.DamageMeter),
             82f,
             30f);
         historyButton.interactable = false;
-        AddButton(headerActions.transform, "收起", () => AuraToolsDamageMeterRuntime.SetVisible(false), 58f, 30f);
+        AddButton(headerActions.transform, TextCatalog.Text("收起"), () => AuraToolsDamageMeterRuntime.SetVisible(false), 58f, 30f);
 
         var viewControls = CreateLayout("ViewControls", panel.transform);
         SetHeight(viewControls, 32f);
@@ -341,10 +342,10 @@ internal static class AuraToolsDamageMeterUi
         viewControlsLayout.childControlHeight = true;
         viewControlsLayout.childForceExpandWidth = false;
         viewControlsLayout.childForceExpandHeight = false;
-        AddText(viewControls.transform, "视图", 11, TextAnchor.MiddleLeft, AuraToolsUi.MutedText, 28f, 1f);
-        displayModeButton = AddButton(viewControls.transform, "表格", CycleDisplayMode, 72f, 28f);
-        displayScopeButton = AddButton(viewControls.transform, "本场", CycleDisplayScope, 72f, 28f);
-        teamFilterButton = AddButton(viewControls.transform, "全部", CycleTeamFilter, 64f, 28f);
+        AddText(viewControls.transform, TextCatalog.Text("视图"), 11, TextAnchor.MiddleLeft, AuraToolsUi.MutedText, 28f, 1f);
+        displayModeButton = AddButton(viewControls.transform, TextCatalog.Text("表格"), CycleDisplayMode, 72f, 28f);
+        displayScopeButton = AddButton(viewControls.transform, TextCatalog.Text("本场"), CycleDisplayScope, 72f, 28f);
+        teamFilterButton = AddButton(viewControls.transform, TextCatalog.Text("全部"), CycleTeamFilter, 64f, 28f);
 
         columns = CreateLayout("Columns", panel.transform);
         SetHeight(columns, 22f);
@@ -354,12 +355,12 @@ internal static class AuraToolsDamageMeterUi
         columnLayout.childControlHeight = true;
         columnLayout.childForceExpandWidth = false;
         columnLayout.childForceExpandHeight = false;
-        AddText(columns.transform, "队", 11, TextAnchor.MiddleCenter, AuraToolsUi.MutedText, 20f, 0f, 28f);
-        AddText(columns.transform, "角色", 11, TextAnchor.MiddleLeft, AuraToolsUi.MutedText, 20f, 1f);
-        AddText(columns.transform, "当前", 11, TextAnchor.MiddleRight, AuraToolsUi.MutedText, 20f, 0f, 62f);
-        AddText(columns.transform, "总计", 11, TextAnchor.MiddleRight, AuraToolsUi.MutedText, 20f, 0f, 66f);
+        AddText(columns.transform, TextCatalog.Text("队"), 11, TextAnchor.MiddleCenter, AuraToolsUi.MutedText, 20f, 0f, 28f);
+        AddText(columns.transform, TextCatalog.Text("角色"), 11, TextAnchor.MiddleLeft, AuraToolsUi.MutedText, 20f, 1f);
+        AddText(columns.transform, TextCatalog.Text("当前"), 11, TextAnchor.MiddleRight, AuraToolsUi.MutedText, 20f, 0f, 62f);
+        AddText(columns.transform, TextCatalog.Text("总计"), 11, TextAnchor.MiddleRight, AuraToolsUi.MutedText, 20f, 0f, 66f);
         AddText(columns.transform, "DPT", 11, TextAnchor.MiddleRight, AuraToolsUi.MutedText, 20f, 0f, 66f);
-        AddText(columns.transform, "占比", 11, TextAnchor.MiddleRight, AuraToolsUi.MutedText, 20f, 0f, 50f);
+        AddText(columns.transform, TextCatalog.Text("占比"), 11, TextAnchor.MiddleRight, AuraToolsUi.MutedText, 20f, 0f, 50f);
         AddText(columns.transform, "", 11, TextAnchor.MiddleCenter, AuraToolsUi.MutedText, 20f, 0f, 58f);
 
         rowsViewport = CreateLayout("RowsViewport", panel.transform);
@@ -510,7 +511,7 @@ internal static class AuraToolsDamageMeterUi
         var total = AddText(row.transform, "", 12, TextAnchor.MiddleRight, AuraToolsUi.Accent, 30f, 0f, 66f);
         var average = AddText(row.transform, "", 12, TextAnchor.MiddleRight, AuraToolsUi.Text, 30f, 0f, 66f);
         var share = AddText(row.transform, "", 12, TextAnchor.MiddleRight, AuraToolsUi.Text, 30f, 0f, 50f);
-        var details = AddButton(row.transform, "明细", () => { }, 58f, 30f);
+        var details = AddButton(row.transform, TextCatalog.Text("明细"), () => { }, 58f, 30f);
         row.SetActive(false);
         return new DamageMeterRowView(row, background, bar.GetComponent<RectTransform>(), barImage, team, name, round, total, average, share, details);
     }
@@ -554,11 +555,11 @@ internal static class AuraToolsDamageMeterUi
 
     private static void UpdateViewControlLabels(DamageMeterSettings settings)
     {
-        SetButtonText(displayModeButton, settings.DisplayMode == DamageMeterDisplayModes.Bars ? "进度条" : "表格");
-        SetButtonText(displayScopeButton, settings.DisplayScope == DamageMeterDisplayScopes.Adventure ? "本轮" : "本场");
+        SetButtonText(displayModeButton, settings.DisplayMode == DamageMeterDisplayModes.Bars ? TextCatalog.Text("进度条") : TextCatalog.Text("表格"));
+        SetButtonText(displayScopeButton, settings.DisplayScope == DamageMeterDisplayScopes.Adventure ? TextCatalog.Text("本轮") : TextCatalog.Text("本场"));
         SetButtonText(teamFilterButton, settings.TeamFilter == DamageMeterTeamFilters.Friendly
-            ? "友方"
-            : settings.TeamFilter == DamageMeterTeamFilters.Enemy ? "敌方" : "全部");
+            ? TextCatalog.Text("友方")
+            : settings.TeamFilter == DamageMeterTeamFilters.Enemy ? TextCatalog.Text("敌方") : TextCatalog.Text("全部"));
     }
 
     private static void SetButtonText(Button? button, string value)
@@ -734,7 +735,7 @@ internal static class AuraToolsDamageMeterUi
 
     internal static string TrimName(string value)
     {
-        value = string.IsNullOrWhiteSpace(value) ? "未知单位" : value.Trim();
+        value = string.IsNullOrWhiteSpace(value) ? TextCatalog.Text("未知单位") : value.Trim();
         return value.Length <= 14 ? value : value.Substring(0, 14);
     }
 
@@ -742,8 +743,8 @@ internal static class AuraToolsDamageMeterUi
     {
         return team switch
         {
-            DamageTeam.Friendly => "友",
-            DamageTeam.Enemy => "敌",
+            DamageTeam.Friendly => TextCatalog.Text("友"),
+            DamageTeam.Enemy => TextCatalog.Text("敌"),
             _ => "?"
         };
     }
@@ -829,8 +830,8 @@ internal static class AuraToolsDamageMeterUi
                 team,
                 stat.Team switch
                 {
-                    DamageTeam.Friendly => "友",
-                    DamageTeam.Enemy => "敌",
+                    DamageTeam.Friendly => TextCatalog.Text("友"),
+                    DamageTeam.Enemy => TextCatalog.Text("敌"),
                     _ => "?"
                 });
             SetColorIfChanged(
@@ -843,7 +844,7 @@ internal static class AuraToolsDamageMeterUi
                 });
             SetTextIfChanged(name, "#" + row.Rank + " " + TrimName(stat.DisplayName));
             SetColorIfChanged(name, stat.IsDead ? AuraToolsUi.MutedText : AuraToolsUi.Text);
-            SetTextIfChanged(round, scopeLabel == "本轮冒险" ? "-" : row.CurrentRound.ToString());
+            SetTextIfChanged(round, scopeLabel == TextCatalog.Text("本轮冒险") ? "-" : row.CurrentRound.ToString());
             SetTextIfChanged(total, row.Total.ToString());
             SetTextIfChanged(average, row.Dpt.ToString("0.0"));
             SetTextIfChanged(share, row.Share.ToString("P0"));

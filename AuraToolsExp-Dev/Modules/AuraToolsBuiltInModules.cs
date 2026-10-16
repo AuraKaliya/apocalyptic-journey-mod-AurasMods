@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -49,7 +50,6 @@ internal static class AuraToolsBuiltInModules
             CardRefreshModule(),
             PixelEmojiModule(),
             AutoBattleModule(),
-            StrategyLabModule(),
             ModSyncModule(),
             LobbyStatusModule(),
             DamageStatisticsModule(),
@@ -71,8 +71,8 @@ internal static class AuraToolsBuiltInModules
             "system",
             610,
             10,
-            "文件日志",
-            "将工具运行信息写入独立日志文件。",
+            TextCatalog.Text("文件日志"),
+            TextCatalog.Text("将工具运行信息写入独立日志文件。"),
             context => AuraToolsFileLogRuntime.Initialize(context.ModConfig),
             () => AuraToolsConfigService.Logging.Enabled,
             enabled =>
@@ -83,19 +83,19 @@ internal static class AuraToolsBuiltInModules
             () => State(
                 AuraToolModuleIds.FileLogging,
                 AuraToolsConfigService.Logging.Enabled,
-                AuraToolsConfigService.Logging.MinimumLevel + " 及以上"),
+                TextCatalog.Text("{0} 及以上", AuraToolsConfigService.Logging.MinimumLevel)),
             AuraToolsLoggingSettingsPage.Show,
-            new[] { "日志", "log", "诊断" });
+            new[] { TextCatalog.Text("日志"), "log", TextCatalog.Text("诊断") });
     }
 
     private static IAuraToolModule CustomCardsModule()
     {
         return Module(AuraToolModuleIds.CustomCards, "gameplay", 115, 35,
-            "卡牌工坊", "设计卡牌效果、绘制卡面并制作到仓库。",
+            TextCatalog.Text("卡牌工坊"), TextCatalog.Text("设计卡牌效果、绘制卡面并制作到仓库。"),
             context => CustomCardArtworkRuntime.Initialize(context.ModConfig),
             () => true, _ => { },
-            () => State(AuraToolModuleIds.CustomCards, true, "设计稿与成品独立保存"),
-            CustomCardWorkshop.Show, new[] { "自建", "卡牌", "创造魔法", "编辑", "像素", "条件", "蓝图", "模板", "节点" },
+            () => State(AuraToolModuleIds.CustomCards, true, TextCatalog.Text("设计稿与成品独立保存")),
+            CustomCardWorkshop.Show, new[] { TextCatalog.Text("自建"), TextCatalog.Text("卡牌"), TextCatalog.Text("创造魔法"), TextCatalog.Text("编辑"), TextCatalog.Text("像素"), TextCatalog.Text("条件"), TextCatalog.Text("蓝图"), TextCatalog.Text("模板"), TextCatalog.Text("节点") },
             showEnableControl: false, iconKey: AuraToolModuleIds.StarterDeck);
     }
 
@@ -106,8 +106,8 @@ internal static class AuraToolsBuiltInModules
             "presentation",
             210,
             20,
-            "角色皮肤",
-            "管理已注册皮肤并选择本地显示效果。",
+            TextCatalog.Text("角色皮肤"),
+            TextCatalog.Text("选择角色外观并预览动作。"),
             context => AuraToolsSkinRuntime.Initialize(context.ModConfig),
             () => AuraToolsConfigService.Skin.Enabled,
             enabled =>
@@ -124,16 +124,16 @@ internal static class AuraToolsBuiltInModules
             {
                 var candidates = AuraToolsSkinRuntime.CandidateDefinitions();
                 var enabledCount = candidates.Count(candidate =>
-                    AuraToolsConfigService.Skin.IsCandidateEnabled(
+                    AuraToolsSkinRuntime.IsCandidateEnabled(
                         candidate.QualifiedSkinId));
                 return State(
                     AuraToolModuleIds.Skin,
                     AuraToolsConfigService.Skin.Enabled,
-                    "已启用 " + enabledCount + "/" + candidates.Count + " 个候选皮肤",
+                    TextCatalog.Text("已启用 {0}/{1} 个皮肤", enabledCount, candidates.Count),
                     candidates.Count);
             },
             AuraToolsSkinEditor.Show,
-            new[] { "皮肤", "角色", "外观" });
+            new[] { TextCatalog.Text("皮肤"), TextCatalog.Text("角色"), TextCatalog.Text("外观") });
     }
 
     private static IAuraToolModule CardVisualModule()
@@ -143,8 +143,8 @@ internal static class AuraToolsBuiltInModules
             "presentation",
             215,
             21,
-            "卡牌视觉",
-            "按逐卡白名单配置卡框主题与动态效果。",
+            TextCatalog.Text("卡牌视觉"),
+            TextCatalog.Text("按逐卡白名单配置卡框主题与动态效果。"),
             context => AuraToolsCardVisualRuntime.Initialize(context.ModConfig),
             () => AuraToolsConfigService.CardVisual.Enabled,
             enabled =>
@@ -156,13 +156,11 @@ internal static class AuraToolsBuiltInModules
             () => State(
                 AuraToolModuleIds.CardVisual,
                 AuraToolsConfigService.CardVisual.Enabled,
-                "主题 " + AuraToolsCardVisualRegistry.Themes.Count
-                + " 个 · 卡框 " + AuraToolsConfigService.CardVisual.Themes.Values.Sum(value => value.Cards.Count)
-                + " 条 · 动效 " + AuraToolsCardVisualRuntime.EffectiveDynamicEffects().Count + " 条",
+                TextCatalog.Text("主题 {0} 个 · 卡框 {1} 条 · 动效 {2} 条", AuraToolsCardVisualRegistry.Themes.Count, AuraToolsConfigService.CardVisual.Themes.Values.Sum(value => value.Cards.Count), AuraToolsCardVisualRuntime.EffectiveDynamicEffects().Count),
                 AuraToolsConfigService.CardVisual.Themes.Values.Sum(value => value.Cards.Count)
                 + AuraToolsCardVisualRuntime.EffectiveDynamicEffects().Count),
             AuraToolsCardVisualEditor.Show,
-            new[] { "卡框", "卡面", "主题", "动态效果", "稀有度", "卡包" });
+            new[] { TextCatalog.Text("卡框"), TextCatalog.Text("卡面"), TextCatalog.Text("主题"), TextCatalog.Text("动态效果"), TextCatalog.Text("稀有度"), TextCatalog.Text("卡包") });
     }
 
     private static IAuraToolModule BattleBgmModule()
@@ -172,8 +170,8 @@ internal static class AuraToolsBuiltInModules
             "presentation",
             220,
             30,
-            "战斗背景音乐",
-            "替换战斗音乐，并可按角色设置不同曲目。",
+            TextCatalog.Text("战斗背景音乐"),
+            TextCatalog.Text("替换战斗音乐，并可按角色设置不同曲目。"),
             context => AuraToolsAudioRuntime.Initialize(context.ModConfig),
             () => AuraToolsConfigService.Audio.BattleBgm.Enabled,
             enabled =>
@@ -186,7 +184,7 @@ internal static class AuraToolsBuiltInModules
                 AuraToolsConfigService.Audio.BattleBgm.Enabled,
                 AudioModeSummary(AuraToolsConfigService.Audio.BattleBgm)),
             AuraToolsAudioSettingsPage.ShowBattleBgm,
-            new[] { "音乐", "BGM", "音频" });
+            new[] { TextCatalog.Text("音乐"), "BGM", TextCatalog.Text("音频") });
     }
 
     private static IAuraToolModule CardUseAudioModule()
@@ -196,8 +194,8 @@ internal static class AuraToolsBuiltInModules
             "presentation",
             230,
             31,
-            "出牌音效",
-            "替换卡牌使用音效，并可按角色设置。",
+            TextCatalog.Text("出牌音效"),
+            TextCatalog.Text("替换卡牌使用音效，并可按角色设置。"),
             context => AuraToolsAudioRuntime.Initialize(context.ModConfig),
             () => AuraToolsConfigService.Audio.CardUse.Enabled,
             enabled =>
@@ -210,7 +208,7 @@ internal static class AuraToolsBuiltInModules
                 AuraToolsConfigService.Audio.CardUse.Enabled,
                 AudioModeSummary(AuraToolsConfigService.Audio.CardUse)),
             AuraToolsAudioSettingsPage.ShowCardUse,
-            new[] { "音效", "出牌", "音频" });
+            new[] { TextCatalog.Text("音效"), TextCatalog.Text("出牌"), TextCatalog.Text("音频") });
     }
 
     private static IAuraToolModule VoiceModule()
@@ -220,8 +218,8 @@ internal static class AuraToolsBuiltInModules
             "presentation",
             240,
             32,
-            "角色语音",
-            "按稳定信号、阶段和动作管理角色语音。",
+            TextCatalog.Text("角色语音"),
+            TextCatalog.Text("按稳定信号、阶段和动作管理角色语音。"),
             context => AuraToolsAudioRuntime.Initialize(context.ModConfig),
             () => AuraToolsConfigService.Audio.Voice.Enabled,
             enabled =>
@@ -233,10 +231,10 @@ internal static class AuraToolsBuiltInModules
             () => State(
                 AuraToolModuleIds.Voice,
                 AuraToolsConfigService.Audio.Voice.Enabled,
-                "语音绑定 " + AuraToolsConfigService.Audio.Voice.Bindings.Count + " 条",
+                TextCatalog.Text("语音绑定 {0} 条", AuraToolsConfigService.Audio.Voice.Bindings.Count),
                 AuraToolsConfigService.Audio.Voice.Bindings.Count),
             AuraToolsVoiceSettingsPage.Show,
-            new[] { "语音", "角色", "技能", "低血量", "结算" });
+            new[] { TextCatalog.Text("语音"), TextCatalog.Text("角色"), TextCatalog.Text("技能"), TextCatalog.Text("低血量"), TextCatalog.Text("结算") });
     }
 
     private static IAuraToolModule StarterDeckModule()
@@ -246,8 +244,8 @@ internal static class AuraToolsBuiltInModules
             "gameplay",
             110,
             40,
-            "自定义开局",
-            "为世界推演配置全局或按角色的开局卡牌与遗物。",
+            TextCatalog.Text("自定义开局"),
+            TextCatalog.Text("为世界推演配置全局或按角色的开局卡牌与遗物。"),
             context => AuraToolsStarterDeckRuntime.Initialize(context.ModConfig),
             () => AuraToolsConfigService.MatchExperience.StarterDeck.Enabled,
             enabled =>
@@ -259,9 +257,8 @@ internal static class AuraToolsBuiltInModules
             {
                 var settings = AuraToolsConfigService.MatchExperience.StarterDeck;
                 var summary = settings.Mode == StarterDeckModes.RoleSpecific
-                    ? "按角色覆盖 " + settings.Roles.Count + " 个"
-                    : "全局 · 卡牌 " + settings.GlobalProfile.CardIds.Count
-                      + "/15 · 遗物 " + settings.GlobalProfile.RelicIds.Count + "/6";
+                    ? TextCatalog.Text("按角色覆盖 {0} 个", settings.Roles.Count)
+                    : TextCatalog.Text("全局 · 卡牌 {0}/15 · 遗物 {1}/6", settings.GlobalProfile.CardIds.Count, settings.GlobalProfile.RelicIds.Count);
                 return State(
                     AuraToolModuleIds.StarterDeck,
                     settings.Enabled,
@@ -269,7 +266,7 @@ internal static class AuraToolsBuiltInModules
                     settings.Roles.Count);
             },
             AuraToolsStarterDeckSettingsPage.Show,
-            new[] { "自定义开局", "开局卡组", "遗物", "卡组", "世界推演" });
+            new[] { TextCatalog.Text("自定义开局"), TextCatalog.Text("开局卡组"), TextCatalog.Text("遗物"), TextCatalog.Text("卡组"), TextCatalog.Text("世界推演") });
     }
 
     private static IAuraToolModule CardRefreshModule()
@@ -279,8 +276,8 @@ internal static class AuraToolsBuiltInModules
             "gameplay",
             120,
             60,
-            "卡牌刷新",
-            "在战斗奖励选牌时提供一次重新抽取。",
+            TextCatalog.Text("卡牌刷新"),
+            TextCatalog.Text("在战斗奖励选牌时提供一次重新抽取。"),
             context => AuraToolsCardRefreshRuntime.Initialize(context.ModConfig),
             () => AuraToolsConfigService.MatchExperience.CardRefresh.Enabled,
             enabled =>
@@ -291,9 +288,9 @@ internal static class AuraToolsBuiltInModules
             () => State(
                 AuraToolModuleIds.CardRefresh,
                 AuraToolsConfigService.MatchExperience.CardRefresh.Enabled,
-                "战斗奖励选牌可刷新"),
+                TextCatalog.Text("战斗奖励选牌可刷新")),
             null,
-            new[] { "卡牌", "奖励", "刷新" });
+            new[] { TextCatalog.Text("卡牌"), TextCatalog.Text("奖励"), TextCatalog.Text("刷新") });
     }
 
     private static IAuraToolModule FeastModule()
@@ -303,8 +300,8 @@ internal static class AuraToolsBuiltInModules
             "gameplay",
             130,
             50,
-            "一键美餐",
-            "进食一次后自动处理剩余食物。",
+            TextCatalog.Text("一键美餐"),
+            TextCatalog.Text("进食一次后自动处理剩余食物。"),
             context => AuraToolsFeastRuntime.Initialize(context.ModConfig),
             () => AuraToolsConfigService.MatchExperience.Feast.Enabled,
             enabled =>
@@ -316,9 +313,9 @@ internal static class AuraToolsBuiltInModules
             () => State(
                 AuraToolModuleIds.Feast,
                 AuraToolsConfigService.MatchExperience.Feast.Enabled,
-                "单次最多处理 " + AuraToolsConfigService.MatchExperience.Feast.MaxBatchCount + " 份食物"),
+                TextCatalog.Text("单次最多处理 {0} 份食物", AuraToolsConfigService.MatchExperience.Feast.MaxBatchCount)),
             null,
-            new[] { "食物", "美餐", "自动进食" });
+            new[] { TextCatalog.Text("食物"), TextCatalog.Text("美餐"), TextCatalog.Text("自动进食") });
     }
 
     private static IAuraToolModule FeastCgModule()
@@ -328,8 +325,8 @@ internal static class AuraToolsBuiltInModules
             "presentation",
             240,
             51,
-            "美餐 CG",
-            "在一键美餐完成后播放按角色配置的 CG。",
+            TextCatalog.Text("美餐 CG"),
+            TextCatalog.Text("在一键美餐完成后播放按角色配置的 CG。"),
             null,
             () => AuraToolsConfigService.MatchExperience.Feast.Cg.Enabled,
             enabled =>
@@ -339,7 +336,7 @@ internal static class AuraToolsBuiltInModules
             },
             FeastCgState,
             null,
-            new[] { "美餐", "CG", "食物", "角色", "表现资源" },
+            new[] { TextCatalog.Text("美餐"), "CG", TextCatalog.Text("食物"), TextCatalog.Text("角色"), TextCatalog.Text("表现资源") },
             visible: false);
     }
 
@@ -350,8 +347,8 @@ internal static class AuraToolsBuiltInModules
             "gameplay",
             140,
             70,
-            "随身保险箱",
-            "在冒险顶部栏直接打开保险箱。",
+            TextCatalog.Text("随身保险箱"),
+            TextCatalog.Text("在冒险顶部栏直接打开保险箱。"),
             context => AuraToolsSafeBoxRuntime.Initialize(context.ModConfig),
             () => AuraToolsConfigService.MatchExperience.SafeBox.Enabled,
             enabled =>
@@ -362,9 +359,9 @@ internal static class AuraToolsBuiltInModules
             () => State(
                 AuraToolModuleIds.SafeBox,
                 AuraToolsConfigService.MatchExperience.SafeBox.Enabled,
-                "冒险顶部栏显示入口"),
+                TextCatalog.Text("冒险顶部栏显示入口")),
             null,
-            new[] { "保险箱", "仓库", "冒险" });
+            new[] { TextCatalog.Text("保险箱"), TextCatalog.Text("仓库"), TextCatalog.Text("冒险") });
     }
 
     private static IAuraToolModule PixelEmojiModule()
@@ -374,8 +371,8 @@ internal static class AuraToolsBuiltInModules
             "presentation",
             240,
             80,
-            "像素表情",
-            "制作并收藏可在冒险中使用的像素表情。",
+            TextCatalog.Text("像素表情"),
+            TextCatalog.Text("制作并收藏可在冒险中使用的像素表情。"),
             context => AuraToolsPixelEmojiRuntime.Initialize(context.ModConfig),
             () => AuraToolsConfigService.PixelEmoji.Enabled,
             enabled =>
@@ -389,12 +386,11 @@ internal static class AuraToolsBuiltInModules
                 return NetworkState(
                     AuraToolModuleIds.PixelEmoji,
                     AuraToolsConfigService.PixelEmoji.Enabled,
-                    "作品 " + items.Count + " · 收藏 "
-                    + AuraToolsConfigService.PixelEmoji.FavoriteIds.Count,
+                    TextCatalog.Text("作品 {0} · 收藏 {1}", items.Count, AuraToolsConfigService.PixelEmoji.FavoriteIds.Count),
                     items.Count);
             },
             PixelEmojiWorkshop.Show,
-            new[] { "表情", "像素", "工坊" });
+            new[] { TextCatalog.Text("表情"), TextCatalog.Text("像素"), TextCatalog.Text("工坊") });
     }
 
     private static IAuraToolModule ModSyncModule()
@@ -404,8 +400,8 @@ internal static class AuraToolsBuiltInModules
             "multiplayer",
             510,
             100,
-            "MOD 配置同步",
-            "在联机大厅同步房主的 MOD 启用状态。",
+            TextCatalog.Text("MOD 配置同步"),
+            TextCatalog.Text("在联机大厅同步房主的 MOD 启用状态。"),
             context => AuraToolsModSyncRuntime.Initialize(context.ModConfig),
             () => AuraToolsConfigService.MatchExperience.ModSync.Enabled,
             enabled =>
@@ -416,9 +412,9 @@ internal static class AuraToolsBuiltInModules
             () => NetworkState(
                 AuraToolModuleIds.ModSync,
                 AuraToolsConfigService.MatchExperience.ModSync.Enabled,
-                "联机大厅由房主发起同步"),
+                TextCatalog.Text("联机大厅由房主发起同步")),
             null,
-            new[] { "联机", "MOD", "同步", "房主" });
+            new[] { TextCatalog.Text("联机"), "MOD", TextCatalog.Text("同步"), TextCatalog.Text("房主") });
     }
 
     private static IAuraToolModule LobbyStatusModule()
@@ -428,8 +424,8 @@ internal static class AuraToolsBuiltInModules
             "multiplayer",
             520,
             101,
-            "大厅状态面板",
-            "集中查看玩家、角色、准备状态、游戏版本与 MOD 差异。",
+            TextCatalog.Text("大厅状态面板"),
+            TextCatalog.Text("集中查看玩家、角色、准备状态、游戏版本与 MOD 差异。"),
             context => LobbyStatusRuntime.Initialize(context.ModConfig),
             () => AuraToolsConfigService.LobbyStatus.Enabled,
             enabled =>
@@ -441,11 +437,11 @@ internal static class AuraToolsBuiltInModules
                 AuraToolModuleIds.LobbyStatus,
                 AuraToolsConfigService.LobbyStatus.Enabled,
                 LobbyStatusRuntime.Current.Players.Count == 0
-                    ? "等待进入联机大厅"
-                    : "大厅玩家 " + LobbyStatusRuntime.Current.Players.Count,
+                    ? TextCatalog.Text("等待进入联机大厅")
+                    : TextCatalog.Text("大厅玩家 {0}", LobbyStatusRuntime.Current.Players.Count),
                 LobbyStatusRuntime.Current.Players.Count),
             LobbyStatusRuntime.Show,
-            new[] { "大厅", "玩家", "准备", "版本", "MOD" });
+            new[] { TextCatalog.Text("大厅"), TextCatalog.Text("玩家"), TextCatalog.Text("准备"), TextCatalog.Text("版本"), "MOD" });
     }
 
     private static IAuraToolModule DamageStatisticsModule()
@@ -455,8 +451,8 @@ internal static class AuraToolsBuiltInModules
             "records",
             310,
             110,
-            "DPT 统计",
-            "统计本场和本轮冒险中的伤害与贡献。",
+            TextCatalog.Text("DPT 统计"),
+            TextCatalog.Text("统计本场和本轮冒险中的伤害与贡献。"),
             context => AuraToolsMatchRecordsRuntime.Initialize(context.ModConfig),
             DamageStatisticsEnabled,
             enabled =>
@@ -483,7 +479,7 @@ internal static class AuraToolsBuiltInModules
                     summary);
             },
             null,
-            new[] { "DPT", "伤害", "统计", "贡献" });
+            new[] { "DPT", TextCatalog.Text("伤害"), TextCatalog.Text("统计"), TextCatalog.Text("贡献") });
     }
 
     private static IAuraToolModule BattleReplayModule()
@@ -493,8 +489,8 @@ internal static class AuraToolsBuiltInModules
             "records",
             320,
             111,
-            "战斗回放",
-            "自动保存结构化战斗回放并管理对局资料。",
+            TextCatalog.Text("战斗回放"),
+            TextCatalog.Text("自动保存结构化战斗回放并管理对局资料。"),
             context => AuraToolsMatchRecordsRuntime.Initialize(context.ModConfig),
             BattleReplayEnabled,
             enabled =>
@@ -509,7 +505,7 @@ internal static class AuraToolsBuiltInModules
                 var state = State(
                     AuraToolModuleIds.BattleReplay,
                     BattleReplayEnabled(),
-                    "自动保存上限 " + replay.AutoRecordLimit + " 场");
+                    TextCatalog.Text("自动保存上限 {0} 场", replay.AutoRecordLimit));
                 if (BattleReplayEnabled() && !AuraToolsMatchRecordsRuntime.StorageReady)
                 {
                     state.EffectiveEnabled = false;
@@ -520,7 +516,7 @@ internal static class AuraToolsBuiltInModules
                 return state;
             },
             AuraToolsReplaySettingsPage.Show,
-            new[] { "回放", "录像", "对局", "视频" });
+            new[] { TextCatalog.Text("回放"), TextCatalog.Text("录像"), TextCatalog.Text("对局"), TextCatalog.Text("视频") });
     }
 
     private static IAuraToolModule AdventureArchiveModule()
@@ -530,8 +526,8 @@ internal static class AuraToolsBuiltInModules
             "records",
             330,
             112,
-            "冒险历程",
-            "记录整轮冒险中的地点、选择、收藏变化与战斗。",
+            TextCatalog.Text("冒险历程"),
+            TextCatalog.Text("记录整轮冒险中的地点、选择、收藏变化与战斗。"),
             context => AdventureArchiveRuntime.Initialize(context.ModConfig),
             () => AuraToolsConfigService.AdventureArchive.Enabled,
             enabled =>
@@ -544,10 +540,10 @@ internal static class AuraToolsBuiltInModules
                 AuraToolsConfigService.AdventureArchive.Enabled,
                 AuraToolsConfigService.AdventureArchive.Enabled
                     ? ""
-                    : "历程记录已关闭",
+                    : TextCatalog.Text("历程记录已关闭"),
                 AuraToolsConfigService.AdventureArchive.Enabled ? AdventureArchiveRuntime.Count : 0),
             AdventureArchivePage.Show,
-            new[] { "冒险", "档案", "时间线", "快照", "对局" });
+            new[] { TextCatalog.Text("冒险"), TextCatalog.Text("档案"), TextCatalog.Text("时间线"), TextCatalog.Text("快照"), TextCatalog.Text("对局") });
     }
 
     private static IAuraToolModule AutoBattleModule()
@@ -557,8 +553,8 @@ internal static class AuraToolsBuiltInModules
             "intelligence",
             410,
             90,
-            "自动战斗",
-            "选择战斗策略并控制自动接管方式。",
+            TextCatalog.Text("自动战斗"),
+            TextCatalog.Text("选择模型并配置自动接管与运行预算。"),
             context => AuraToolsAutoBattleRuntime.Initialize(context.ModConfig),
             () => AuraToolsConfigService.MatchExperience.AutoBattle.Enabled,
             enabled =>
@@ -575,7 +571,7 @@ internal static class AuraToolsBuiltInModules
                 var settings = AuraToolsConfigService.MatchExperience.AutoBattle;
                 var status = AuraToolsAutoBattleRuntime.SnapshotModelApplicationStatus();
                 var summary = string.IsNullOrWhiteSpace(settings.SelectedModelId)
-                    ? "尚未选择模型"
+                    ? TextCatalog.Text("尚未选择模型")
                     : AutoBattleModeLabel(status.EffectiveMode)
                       + " · " + ShortModelId(settings.SelectedModelId);
                 return State(
@@ -588,32 +584,8 @@ internal static class AuraToolsBuiltInModules
                     experimental: true);
             },
             AuraToolsAutoBattleSettingsPage.Show,
-            new[] { "AI", "自动战斗", "策略", "接管" },
+            new[] { "AI", TextCatalog.Text("自动战斗"), TextCatalog.Text("模型"), TextCatalog.Text("配置"), TextCatalog.Text("导入"), TextCatalog.Text("策略"), TextCatalog.Text("接管") },
             experimental: true);
-    }
-
-    private static IAuraToolModule StrategyLabModule()
-    {
-        return Module(
-            AuraToolModuleIds.StrategyLab,
-            "intelligence",
-            420,
-            91,
-            "策略模型实验室",
-            "管理、训练和评估自动战斗模型。",
-            null,
-            () => true,
-            _ => { },
-            () => State(
-                AuraToolModuleIds.StrategyLab,
-                true,
-                "",
-                experimental: true),
-            AuraToolsAutoBattleSettingsPage.ShowStrategyLab,
-            new[] { "AI", "模型", "训练", "评估", "开发者" },
-            experimental: true,
-            showEnableControl: false,
-            iconKey: AuraToolModuleIds.AutoBattle);
     }
 
     private static IAuraToolModule SkillCgModule()
@@ -623,8 +595,8 @@ internal static class AuraToolsBuiltInModules
             "presentation",
             250,
             130,
-            "角色 CG",
-            "管理角色的技能、美餐与低生命表现。",
+            TextCatalog.Text("角色 CG"),
+            TextCatalog.Text("管理角色的技能、美餐与低生命表现。"),
             context => AuraToolsSkillCgRuntime.Initialize(context.ModConfig),
             () => AuraToolsConfigService.SkillCg.Enabled,
             enabled =>
@@ -641,12 +613,11 @@ internal static class AuraToolsBuiltInModules
                 return State(
                     AuraToolModuleIds.SkillCg,
                     AuraToolsConfigService.SkillCg.Enabled,
-                    "角色资源 " + count + " 个 · 原生濒危判定 · 联机同步"
-                    + (AuraToolsConfigService.SkillCg.SyncRemote ? "开启" : "关闭"),
+                    TextCatalog.Text("角色资源 {0} 个 · 原生濒危判定 · 联机同步{1}", count, (AuraToolsConfigService.SkillCg.SyncRemote ? TextCatalog.Text("开启") : TextCatalog.Text("关闭"))),
                     count);
             },
             AuraToolsRoleCgSettingsPage.Show,
-            new[] { "技能", "美餐", "低生命", "CG", "角色", "特效" });
+            new[] { TextCatalog.Text("技能"), TextCatalog.Text("美餐"), TextCatalog.Text("低生命"), "CG", TextCatalog.Text("角色"), TextCatalog.Text("特效") });
     }
 
     private static IAuraToolModule CardUseCgModule()
@@ -656,8 +627,8 @@ internal static class AuraToolsBuiltInModules
             "presentation",
             260,
             131,
-            "卡牌 CG",
-            "管理按卡牌使用信号触发的注册表现。",
+            TextCatalog.Text("卡牌 CG"),
+            TextCatalog.Text("管理按卡牌使用信号触发的注册表现。"),
             context => AuraToolsSkillCgRuntime.Initialize(context.ModConfig),
             () => AuraToolsConfigService.SkillCg.CardUseCg.Enabled,
             enabled =>
@@ -675,11 +646,11 @@ internal static class AuraToolsBuiltInModules
                 return State(
                     AuraToolModuleIds.CardUseCg,
                     AuraToolsConfigService.SkillCg.CardUseCg.Enabled,
-                    "已启用 " + enabledCount + "/" + entries.Count + " 个注册项",
+                    TextCatalog.Text("已启用 {0}/{1} 个注册项", enabledCount, entries.Count),
                     entries.Count);
             },
             AuraToolsSkillCgManager.Show,
-            new[] { "卡牌", "CG", "注册项", "特效" });
+            new[] { TextCatalog.Text("卡牌"), "CG", TextCatalog.Text("注册项"), TextCatalog.Text("特效") });
     }
 
     private static IAuraToolModule EventCgModule()
@@ -689,7 +660,7 @@ internal static class AuraToolsBuiltInModules
             "presentation",
             270,
             132,
-            "事件 CG",
+            TextCatalog.Text("事件 CG"),
             AuraToolsEventCgAvailability.Description,
             context => AuraToolsSkillCgRuntime.Initialize(context.ModConfig),
             () => AuraToolsConfigService.SkillCg.EventCg.Enabled,
@@ -707,7 +678,7 @@ internal static class AuraToolsBuiltInModules
                 var state = State(
                     AuraToolModuleIds.EventCg,
                     settings.Enabled,
-                    "场景 " + triggerCount + "/" + AuraToolsEventCgSceneIds.All.Length + " · 队伍自动布局",
+                    TextCatalog.Text("场景 {0}/{1} · 队伍自动布局", triggerCount, AuraToolsEventCgSceneIds.All.Length),
                     triggerCount);
                 if (!AuraToolsEventCgAvailability.IsAvailable)
                 {
@@ -723,7 +694,7 @@ internal static class AuraToolsBuiltInModules
                 return state;
             },
             AuraToolsEventCgAvailability.IsAvailable ? (Action<UnityEngine.Transform>)AuraToolsEventCgSettingsPage.Show : null,
-            new[] { "事件", "CG", "战斗开场", "胜利", "失败", "冒险结算", "队伍" });
+            new[] { TextCatalog.Text("事件"), "CG", TextCatalog.Text("战斗开场"), TextCatalog.Text("胜利"), TextCatalog.Text("失败"), TextCatalog.Text("冒险结算"), TextCatalog.Text("队伍") });
     }
 
     private static IAuraToolModule DiagnosticsModule()
@@ -733,12 +704,12 @@ internal static class AuraToolsBuiltInModules
             "system",
             990,
             120,
-            "卡牌 UI 诊断",
-            "内部性能诊断服务。",
+            TextCatalog.Text("卡牌 UI 诊断"),
+            TextCatalog.Text("内部性能诊断服务。"),
             context => AuraToolsCardUiBenchmarkRuntime.Initialize(context.ModConfig),
             () => true,
             _ => { },
-            () => State(AuraToolModuleIds.Diagnostics, true, "内部服务"),
+            () => State(AuraToolModuleIds.Diagnostics, true, TextCatalog.Text("内部服务")),
             null,
             Array.Empty<string>(),
             visible: false);
@@ -751,8 +722,8 @@ internal static class AuraToolsBuiltInModules
             "system",
             620,
             140,
-            "妙妙方案库",
-            "保存、预检并事务式应用跨模块配置方案。",
+            TextCatalog.Text("妙妙方案库"),
+            TextCatalog.Text("保存、预检并事务式应用跨模块配置方案。"),
             _ => AuraPresetLibraryService.RefreshCount(),
             () => AuraToolsConfigService.PresetLibrary.Enabled,
             enabled =>
@@ -763,10 +734,10 @@ internal static class AuraToolsBuiltInModules
             () => State(
                 AuraToolModuleIds.PresetLibrary,
                 AuraToolsConfigService.PresetLibrary.Enabled,
-                "本地方案 " + AuraPresetLibraryService.CachedCount + " 个",
+                TextCatalog.Text("本地方案 {0} 个", AuraPresetLibraryService.CachedCount),
                 AuraPresetLibraryService.CachedCount),
             AuraPresetLibraryPage.Show,
-            new[] { "方案", "预设", "导入", "导出", "配置", "Codec" });
+            new[] { TextCatalog.Text("方案"), TextCatalog.Text("预设"), TextCatalog.Text("导入"), TextCatalog.Text("导出"), TextCatalog.Text("配置"), "Codec" });
     }
 
     private static IAuraToolModule ModHealthModule()
@@ -776,8 +747,8 @@ internal static class AuraToolsBuiltInModules
             "system",
             630,
             150,
-            "MOD 健康检查",
-            "按游戏原生 MOD 加载契约检查依赖、入口与注册资源。",
+            TextCatalog.Text("MOD 健康检查"),
+            TextCatalog.Text("按游戏原生 MOD 加载契约检查依赖、入口与注册资源。"),
             null,
             () => AuraToolsConfigService.ModHealth.Enabled,
             enabled =>
@@ -789,17 +760,17 @@ internal static class AuraToolsBuiltInModules
             {
                 var report = ModHealthRuntime.Current;
                 var summary = string.IsNullOrWhiteSpace(report.ScannedUtc)
-                    ? "尚未扫描"
-                    : report.Level + " · 问题 " + report.Issues.Count;
+                    ? TextCatalog.Text("尚未扫描")
+                    : TextCatalog.Text("{0} · 问题 {1}", report.Level, report.Issues.Count);
                 return State(
                     AuraToolModuleIds.ModHealth,
                     AuraToolsConfigService.ModHealth.Enabled,
                     summary,
                     report.Issues.Count,
-                    report.CriticalCount + report.ErrorCount > 0 ? "检测到需要处理的 MOD 加载问题。" : "");
+                    report.CriticalCount + report.ErrorCount > 0 ? TextCatalog.Text("检测到需要处理的 MOD 加载问题。") : "");
             },
             ModHealthPage.Show,
-            new[] { "MOD", "健康", "依赖", "加载", "版本", "资源" });
+            new[] { "MOD", TextCatalog.Text("健康"), TextCatalog.Text("依赖"), TextCatalog.Text("加载"), TextCatalog.Text("版本"), TextCatalog.Text("资源") });
     }
 
     private static IAuraToolModule Module(
@@ -867,7 +838,7 @@ internal static class AuraToolsBuiltInModules
         {
             state.Availability = AuraToolModuleAvailability.Degraded;
             state.Attention =
-                "配置来自更新版本；当前使用安全默认值并保持原文件只读。";
+                TextCatalog.Text("配置来自更新版本；当前使用安全默认值并保持原文件只读。");
         }
         return state;
     }
@@ -883,7 +854,7 @@ internal static class AuraToolsBuiltInModules
         {
             state.Availability = AuraToolModuleAvailability.Degraded;
             var networkAttention =
-                "当前房间有玩家未启用妙妙工具；联机部分已暂停，本地功能仍可使用。";
+                TextCatalog.Text("当前房间有玩家未启用妙妙工具；联机部分已暂停，本地功能仍可使用。");
             state.Attention = string.IsNullOrWhiteSpace(state.Attention)
                 ? networkAttention
                 : state.Attention + " " + networkAttention;
@@ -906,8 +877,8 @@ internal static class AuraToolsBuiltInModules
                 ? AuraToolModuleAvailability.Ready
                 : AuraToolModuleAvailability.Disabled,
             Summary = feast.Enabled
-                ? "已配置 " + count + " 个角色"
-                : "随一键美餐暂停 · 已配置 " + count + " 个角色",
+                ? TextCatalog.Text("已配置 {0} 个角色", count)
+                : TextCatalog.Text("随一键美餐暂停 · 已配置 {0} 个角色", count),
             ItemCount = count,
             EnableControlInteractable = feast.Enabled,
             SettingsControlInteractable = true
@@ -915,7 +886,7 @@ internal static class AuraToolsBuiltInModules
         if (AuraToolsConfigService.IsModuleConfigReadOnly(AuraToolModuleIds.FeastCg))
         {
             state.Availability = AuraToolModuleAvailability.Degraded;
-            state.Attention = "配置来自更新版本；当前保持只读。";
+            state.Attention = TextCatalog.Text("配置来自更新版本；当前保持只读。");
         }
         return state;
     }
@@ -924,12 +895,12 @@ internal static class AuraToolsBuiltInModules
     {
         if (settings.Mode == AudioModes.Advanced)
         {
-            return "按角色配置 " + settings.Roles.Count + " 个";
+            return TextCatalog.Text("按角色配置 {0} 个", settings.Roles.Count);
         }
 
         return string.IsNullOrWhiteSpace(settings.Common.RelativePath)
-            ? "尚未设置通用音频"
-            : "通用音频";
+            ? TextCatalog.Text("尚未设置通用音频")
+            : TextCatalog.Text("通用音频");
     }
 
     private static bool DamageStatisticsEnabled()
@@ -948,29 +919,29 @@ internal static class AuraToolsBuiltInModules
 
     private static string DamageDisplayLabel(string value)
     {
-        return value == DamageMeterDisplayModes.Bars ? "进度条" : "表格";
+        return value == DamageMeterDisplayModes.Bars ? TextCatalog.Text("进度条") : TextCatalog.Text("表格");
     }
 
     private static string DamageScopeLabel(string value)
     {
-        return value == DamageMeterDisplayScopes.Adventure ? "本轮" : "本场";
+        return value == DamageMeterDisplayScopes.Adventure ? TextCatalog.Text("本轮") : TextCatalog.Text("本场");
     }
 
     private static string DamageTeamLabel(string value)
     {
         return value == DamageMeterTeamFilters.Friendly
-            ? "友方"
-            : value == DamageMeterTeamFilters.Enemy ? "敌方" : "全部阵营";
+            ? TextCatalog.Text("友方")
+            : value == DamageMeterTeamFilters.Enemy ? TextCatalog.Text("敌方") : TextCatalog.Text("全部阵营");
     }
 
     private static string AutoBattleModeLabel(string value)
     {
         return value switch
         {
-            "shadow" => "观察模式",
-            "trial" => "试用",
-            "full" => "正式接管",
-            _ => "未应用"
+            "shadow" => TextCatalog.Text("观察模式"),
+            "trial" => TextCatalog.Text("试用"),
+            "full" => TextCatalog.Text("正式接管"),
+            _ => TextCatalog.Text("未应用")
         };
     }
 
@@ -1020,7 +991,7 @@ internal sealed class DelegateAuraToolModule : IAuraToolModule
         }
 
         setEnabled(value);
-        return AuraToolOperationResult.Ok(value ? "已启用" : "已关闭");
+        return AuraToolOperationResult.Ok(value ? TextCatalog.Text("已启用") : TextCatalog.Text("已关闭"));
     }
 
     public void ApplyCurrentConfiguration()

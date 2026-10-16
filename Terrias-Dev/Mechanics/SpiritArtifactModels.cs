@@ -1,3 +1,5 @@
+using Terrias.Dll.Infrastructure;
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -24,12 +26,12 @@ public static class SpiritArtifactSlots
     {
         return Normalize(value) switch
         {
-            Flower => "生之花",
-            Plume => "死之羽",
-            Sands => "时之沙",
-            Goblet => "空之杯",
-            Circlet => "理之冠",
-            _ => "未知部件"
+            Flower => TextCatalog.Text("生之花"),
+            Plume => TextCatalog.Text("死之羽"),
+            Sands => TextCatalog.Text("时之沙"),
+            Goblet => TextCatalog.Text("空之杯"),
+            Circlet => TextCatalog.Text("理之冠"),
+            _ => TextCatalog.Text("未知部件")
         };
     }
 }
@@ -61,15 +63,15 @@ public static class SpiritArtifactStats
     {
         return Normalize(value) switch
         {
-            Life => "生命",
-            Magic => "魔力",
-            Spirit => "精神",
-            Luck => "幸运",
-            Perception => "感知",
-            Speed => "速度",
-            MaxMagic => "魔能上限",
-            Extraordinary => "超凡",
-            _ => "未知词条"
+            Life => TextCatalog.Text("生命"),
+            Magic => TextCatalog.Text("魔力"),
+            Spirit => TextCatalog.Text("精神"),
+            Luck => TextCatalog.Text("幸运"),
+            Perception => TextCatalog.Text("感知"),
+            Speed => TextCatalog.Text("速度"),
+            MaxMagic => TextCatalog.Text("魔能上限"),
+            Extraordinary => TextCatalog.Text("超凡"),
+            _ => TextCatalog.Text("未知词条")
         };
     }
 }

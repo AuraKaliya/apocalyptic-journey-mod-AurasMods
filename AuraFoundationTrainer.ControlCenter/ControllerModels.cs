@@ -20,6 +20,10 @@ internal sealed class ControllerSettings
 
     public string LastRunDirectory { get; set; } = "";
 
+    public string TrainingDataPath { get; set; } = "";
+
+    public string TrainingDataSha256 { get; set; } = "";
+
     public int ContinueGeneration { get; set; }
 
     public CombatGameSubjectPreset GameSubject { get; set; } = new();

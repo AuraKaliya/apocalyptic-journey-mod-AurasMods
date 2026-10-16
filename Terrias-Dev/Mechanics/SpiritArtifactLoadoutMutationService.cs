@@ -1,3 +1,5 @@
+using Terrias.Dll.Infrastructure;
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -13,7 +15,7 @@ public static class SpiritArtifactLoadoutMutationService
     {
         var target = FindSpirit(document, spiritUid);
         var artifact = SpiritArtifactInventoryService.Find(document, artifactUid);
-        if (target == null || artifact == null) return Failure("精灵或圣遗物不存在。");
+        if (target == null || artifact == null) return Failure(TextCatalog.Text("精灵或圣遗物不存在。"));
 
         var desired = Snapshot(target.ArtifactLoadout);
         desired[artifact.SlotId] = artifact.ArtifactUid;
@@ -29,7 +31,7 @@ public static class SpiritArtifactLoadoutMutationService
     {
         var target = FindSpirit(document, spiritUid);
         var normalizedSlot = SpiritArtifactSlots.Normalize(slotId);
-        if (target == null || normalizedSlot.Length == 0) return Failure("精灵或圣遗物槽位不存在。");
+        if (target == null || normalizedSlot.Length == 0) return Failure(TextCatalog.Text("精灵或圣遗物槽位不存在。"));
 
         var desired = Snapshot(target.ArtifactLoadout);
         desired[normalizedSlot] = "";
@@ -42,9 +44,9 @@ public static class SpiritArtifactLoadoutMutationService
         IReadOnlyDictionary<string, string>? requested,
         bool requireComplete)
     {
-        if (document == null) return Failure("精灵收藏档案不存在。");
+        if (document == null) return Failure(TextCatalog.Text("精灵收藏档案不存在。"));
         var target = FindSpirit(document, spiritUid);
-        if (target == null) return Failure("目标精灵不存在。");
+        if (target == null) return Failure(TextCatalog.Text("目标精灵不存在。"));
 
         var desired = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var slot in SpiritArtifactSlots.All)
@@ -57,9 +59,9 @@ public static class SpiritArtifactLoadoutMutationService
 
         var desiredUids = desired.Values.Where(value => value.Length > 0).ToArray();
         if (requireComplete && desiredUids.Length != SpiritArtifactSlots.All.Count)
-            return Failure("完整预设必须包含五个圣遗物部件。");
+            return Failure(TextCatalog.Text("完整预设必须包含五个圣遗物部件。"));
         if (desiredUids.Distinct(StringComparer.Ordinal).Count() != desiredUids.Length)
-            return Failure("配置中存在重复的圣遗物实例。");
+            return Failure(TextCatalog.Text("配置中存在重复的圣遗物实例。"));
 
         var artifacts = (document.ArtifactInventory?.Artifacts ?? new List<SpiritArtifactInstance>())
             .Where(value => value != null && !string.IsNullOrWhiteSpace(value.ArtifactUid))
@@ -68,9 +70,9 @@ public static class SpiritArtifactLoadoutMutationService
         {
             if (pair.Value.Length == 0) continue;
             if (!artifacts.TryGetValue(pair.Value, out var artifact))
-                return Failure("配置中的圣遗物已经不存在。");
+                return Failure(TextCatalog.Text("配置中的圣遗物已经不存在。"));
             if (!string.Equals(artifact.SlotId, pair.Key, StringComparison.Ordinal))
-                return Failure("配置中的圣遗物部件与槽位不匹配。");
+                return Failure(TextCatalog.Text("配置中的圣遗物部件与槽位不匹配。"));
         }
 
         document.Instances ??= new List<SpiritInstance>();
@@ -138,5 +140,5 @@ public static class SpiritArtifactLoadoutMutationService
         => string.Join("|", SpiritArtifactSlots.All.Select(slot => loadout?.Get(slot) ?? ""));
 
     private static SpiritArtifactOperationResult Failure(string reason)
-        => new() { Reason = reason ?? "圣遗物配置操作失败。" };
+        => new() { Reason = reason ?? TextCatalog.Text("圣遗物配置操作失败。") };
 }

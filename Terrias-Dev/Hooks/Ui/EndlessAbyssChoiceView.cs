@@ -1,3 +1,5 @@
+using Terrias.Dll.Infrastructure;
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -38,9 +40,9 @@ internal sealed class EndlessAbyssChoiceView
         Content = TerriasUiBuilder.CreateRect("Content", surface, Vector2.one * 0.5f, Vector2.one * 0.5f,
             Vector2.one * 0.5f, new Vector2(1460f, 700f));
         hint = AddText(surface, "Hint", "", 23, TextAnchor.MiddleCenter, TextColor, new Vector2(0f, -383f), new Vector2(1400f, 38f));
-        Confirm = CreateButton(surface, "确定", new Vector2(220f, 62f), new Vector2(0f, -433f), () => { });
+        Confirm = CreateButton(surface, TextCatalog.Text("确定"), new Vector2(220f, 62f), new Vector2(0f, -433f), () => { });
         Confirm.interactable = false;
-        Back = CreateButton(surface, "返回", new Vector2(180f, 58f), new Vector2(-610f, -433f), () => { });
+        Back = CreateButton(surface, TextCatalog.Text("返回"), new Vector2(180f, 58f), new Vector2(-610f, -433f), () => { });
         Back.gameObject.SetActive(false);
     }
 
@@ -63,7 +65,7 @@ internal sealed class EndlessAbyssChoiceView
         ClearContent();
         Back.gameObject.SetActive(false);
         var sprite = TerriasResourceCache.Load<Sprite>(shock ? ShockArt : MilestoneArt, true, "abyss-choice");
-        if (sprite == null) throw new InvalidOperationException("无尽之渊选项卡片素材加载失败。");
+        if (sprite == null) throw new InvalidOperationException(TextCatalog.Text("无尽之渊选项卡片素材加载失败。"));
         var cardWidth = 600f * sprite.rect.width / sprite.rect.height;
         for (var slot = 0; slot < state.Offers.Count; slot++)
         {
@@ -95,7 +97,7 @@ internal sealed class EndlessAbyssChoiceView
                 shock ? new Vector2(0.23f, 0.14f) : new Vector2(0.20f, 0.14f),
                 shock ? new Vector2(0.77f, 0.49f) : new Vector2(0.80f, 0.44f));
             body.resizeTextMinSize = 23;
-            selectionLabels[option.Id] = RelativeText(card, "Selection", "已选", 23, TextAnchor.MiddleCenter, Gold,
+            selectionLabels[option.Id] = RelativeText(card, "Selection", TextCatalog.Text("已选"), 23, TextAnchor.MiddleCenter, Gold,
                 new Vector2(0.2f, 0.065f), new Vector2(0.8f, 0.12f));
             if (!option.Available)
                 RelativeText(card, "Unavailable", option.UnavailableReason, 21, TextAnchor.MiddleCenter, new Color(1f, 0.77f, 0.7f),
@@ -123,11 +125,11 @@ internal sealed class EndlessAbyssChoiceView
         {
             var canRefresh = state.CanRefresh(pair.Key, ids, Available);
             pair.Value.interactable = canRefresh;
-            refreshLabels[pair.Key].text = state.Refreshed[pair.Key] ? "刷新已用完"
-                : canRefresh ? "免费刷新 1 次" : "暂无其他可用选项 · 未消耗";
+            refreshLabels[pair.Key].text = state.Refreshed[pair.Key] ? TextCatalog.Text("刷新已用完")
+                : canRefresh ? TextCatalog.Text("免费刷新 1 次") : TextCatalog.Text("暂无其他可用选项 · 未消耗");
         }
         Confirm.interactable = state.IsReady(required, Available);
-        SetHint("已选 " + state.Selected.Count + " / " + required);
+        SetHint(TextCatalog.Text("已选 {0} / {1}", state.Selected.Count, required));
     }
 
     internal static Button CreateButton(Transform parent, string label, Vector2 size, Vector2 position, Action action)

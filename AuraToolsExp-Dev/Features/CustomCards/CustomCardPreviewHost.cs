@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using AuraShared.Core;
@@ -25,7 +26,7 @@ internal static class CustomCardPreviewHost
         var dictionary=prefab!=null?prefab.GetComponent<DictionaryUI>():null;
         var templates=dictionary?.CardList?.parent?.parent?.Find("TempList");
         var template=templates!=null&&templates.childCount>0?templates.GetChild(0).GetComponent<DictionaryShowItem>():null;
-        if(template==null)throw new InvalidOperationException("游戏图鉴尚未加载。");
+        if(template==null)throw new InvalidOperationException(TextCatalog.Text("游戏图鉴尚未加载。"));
         var view=Object.Instantiate(template,parent,false);
         try{return new NativeContent(view,clicked);}
         catch{view.gameObject.SetActive(false);Object.Destroy(view.gameObject);throw;}
@@ -46,7 +47,7 @@ internal static class CustomCardPreviewHost
         {
             view=item;view.gameObject.name="DictionaryCard";view.ItemType="Card";view.dictionaryUI=null;
             var rect=(RectTransform)view.transform;bounds=rect.rect.size;
-            if(bounds.x<=0||bounds.y<=0)throw new InvalidOperationException("图鉴卡牌尺寸无效。");
+            if(bounds.x<=0||bounds.y<=0)throw new InvalidOperationException(TextCatalog.Text("图鉴卡牌尺寸无效。"));
             rect.anchorMin=rect.anchorMax=rect.pivot=new(.5f,.5f);rect.anchoredPosition=Vector2.zero;
             foreach(var graphic in view.GetComponentsInChildren<Graphic>(true))graphic.raycastTarget=false;
             // DictionaryShowItem has its own pointer handlers. A button on the same root
@@ -74,11 +75,11 @@ internal static class CustomCardPreviewHost
             // compiled gameplay scripts, account card, RawData writer or battle context.
             snapshot.scriptExecutor.ScriptDict["InitScript"]=(Action)(()=>{});
             view.Init(snapshot);view.gameObject.SetActive(true);
-            var next=document.Artwork.UsePixels?document.Artwork.Size+"|"+document.Artwork.Pixels:"";
+            var next=document.Artwork.Size+"|"+document.Artwork.Pixels;
             if(next!=artKey)
             {
                 ReleaseArtwork();artKey=next;
-                if(document.Artwork.UsePixels)
+                if(CardPixelCanvas.IsValid(document.Artwork.Size,document.Artwork.Pixels))
                 {
                     texture=CustomCardArtworkRuntime.Texture(document.Artwork);
                     sprite=Sprite.Create(texture,new Rect(0,0,texture.width,texture.height),new(.5f,.5f));
@@ -89,7 +90,7 @@ internal static class CustomCardPreviewHost
                 var icon=view.transform.Find("Front/icon");
                 if(icon.TryGetComponent<Image>(out var image))image.sprite=sprite;
                 else if(icon.TryGetComponent<MeshRenderer>(out var renderer))renderer.material.mainTexture=texture;
-                else throw new InvalidOperationException("图鉴卡面组件不可用。");
+                else throw new InvalidOperationException(TextCatalog.Text("图鉴卡面组件不可用。"));
                 var keyword=view.GetComponent<KeywordDisplay>();if(keyword!=null)keyword.icon=sprite;
             }
         }

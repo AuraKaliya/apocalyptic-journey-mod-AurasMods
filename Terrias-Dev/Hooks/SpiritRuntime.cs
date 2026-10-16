@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -26,7 +27,7 @@ public static class SpiritRuntime
         TerriasLibrarySubMenuRuntime.Register(new TerriasLibrarySubMenuEntry(
             "spirit-warehouse",
             "Terrias_SpiritWarehouseLibraryButton",
-            () => "精灵仓库",
+            () => TextCatalog.Text("精灵仓库"),
             TerriasLibrarySubMenuSlot.TopLeftUpper,
             SpiritManagementPanel.OpenWarehouse));
         ProjectionIntentPresenter.Initialize();
@@ -45,6 +46,13 @@ public static class SpiritRuntime
             AfterCommonCardUse = RestoreSpiritCardUseGate,
             BeforeAttackCardUse = GateCaptureUse,
             AfterAttackCardUse = RestoreCaptureUse
+        });
+        TerriasCardLifecycleRouter.Register("SpiritPendingCardReturns", new TerriasCardLifecycleSubscription
+        {
+            AfterCommonCardUse = _ => ScheduleCardReturns("AfterCommonCardUse"),
+            AfterAttackCardUse = _ => ScheduleCardReturns("AfterAttackCardUse"),
+            AfterCardItemDataUpdate = _ => ScheduleCardReturns("AfterCardItemDataUpdate"),
+            AfterAttackCardItemDataUpdate = _ => ScheduleCardReturns("AfterAttackCardItemDataUpdate")
         });
         TerriasBattleLifecycleRouter.Register("Spirit", new TerriasBattleLifecycleSubscription
         {
@@ -93,6 +101,16 @@ public static class SpiritRuntime
         RunCleanupStep("StateStore", source, () => SpiritStateStore.ClearAll(source));
         RunCleanupStep("VisualProxies", source, () => SpiritAttachmentPresenter.ClearAll(source, sweepVisualOrphans));
         RunCleanupStep("UseGates", source, ResetUseGates);
+    }
+
+    private static void ScheduleCardReturns(string source)
+    {
+        if (!SpiritSummonService.HasPendingCardReturns) return;
+        var epoch = CompanionAuthorityService.BattleEpoch;
+        TerriasFrameDispatcher.RunOnceNextFrame("Spirit.CardReturns." + epoch, () =>
+        {
+            if (epoch == CompanionAuthorityService.BattleEpoch) SpiritSummonService.FlushPendingCardReturns(source);
+        });
     }
 
     private static void RunCleanupStep(string step, string source, Action action)

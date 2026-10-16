@@ -1,3 +1,5 @@
+using BaseGameTableExport = AuraCombatSimulation.Shared.CombatTrainingDataSnapshot;
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -69,14 +71,7 @@ internal static class AuraToolsCombatKnowledgeRuntime
             nonAuthoritative += packages[i].Enemies.FindAll(item =>
                 item.Fidelity != CombatKnowledgeFidelity.Authoritative).Count;
         }
-        return "知识包 " + packages.Count
-               + " · 动作 " + actions
-               + " · Buff " + statuses
-               + " · 敌人 " + enemies
-               + " · 遭遇 " + encounters
-               + " · 权威 " + authoritative
-               + " · 待验证 " + nonAuthoritative
-               + "（待验证内容可用于探索模拟，不会获得正式验证标记）";
+        return TextCatalog.Text("知识包 {0} · 动作 {1} · Buff {2} · 敌人 {3} · 遭遇 {4} · 权威 {5} · 待验证 {6}（待验证内容可用于探索模拟，不会获得正式验证标记）", packages.Count, actions, statuses, enemies, encounters, authoritative, nonAuthoritative);
     }
 
     public static bool TryExportBaseGameTables(
@@ -103,8 +98,7 @@ internal static class AuraToolsCombatKnowledgeRuntime
                     AuraSharedJson.Serialize(export),
                     createBackup: false);
             }
-            message = "已导出 " + export.Tables.Sum(item => item.Value.Count)
-                      + " 行游戏数据";
+            message = TextCatalog.Text("已导出 {0} 行游戏数据", export.Tables.Sum(item => item.Value.Count));
             AuraToolsLog.Info(
                 "[AutoBattle][Knowledge] " + message + "：" + exportedPath);
             return true;
@@ -112,7 +106,7 @@ internal static class AuraToolsCombatKnowledgeRuntime
         catch (Exception ex)
         {
             exportedPath = "";
-            message = "导出失败，请查看 AuraToolsExp 日志";
+            message = TextCatalog.Text("导出失败，请查看 AuraToolsExp 日志");
             AuraToolsLog.Warn("[AutoBattle][Knowledge] 游戏数据表导出失败：" + ex);
             return false;
         }
@@ -143,18 +137,14 @@ internal static class AuraToolsCombatKnowledgeRuntime
             }
 
             Register(package, installedPath);
-            message = "已导出并安装当前版本知识包：动作 "
-                      + package.Actions.Count
-                      + "、Buff " + package.Statuses.Count
-                      + "、敌人 " + package.Enemies.Count
-                      + "、遭遇 " + package.Encounters.Count;
+            message = TextCatalog.Text("已导出并安装当前版本知识包：动作 {0}、Buff {1}、敌人 {2}、遭遇 {3}", package.Actions.Count, package.Statuses.Count, package.Enemies.Count, package.Encounters.Count);
             AuraToolsLog.Info("[AutoBattle][Knowledge] " + message);
             return true;
         }
         catch (Exception ex)
         {
             installedPath = "";
-            message = "知识包导出/安装失败，请查看 AuraToolsExp 日志";
+            message = TextCatalog.Text("知识包导出/安装失败，请查看 AuraToolsExp 日志");
             AuraToolsLog.Warn("[AutoBattle][Knowledge] runtime package export failed: " + ex);
             return false;
         }
@@ -221,7 +211,7 @@ internal static class AuraToolsCombatKnowledgeRuntime
             || state.InformationBoundaryVersion < 2
             || string.IsNullOrWhiteSpace(state.ObservationId))
         {
-            reason = "玩家观察协议不是 v2";
+            reason = TextCatalog.Text("玩家观察协议不是 v2");
             return false;
         }
         if (state.Actions.Any(action =>
@@ -231,7 +221,7 @@ internal static class AuraToolsCombatKnowledgeRuntime
                     state.ObservationId,
                     StringComparison.Ordinal)))
         {
-            reason = "动作令牌未绑定当前公开观察";
+            reason = TextCatalog.Text("动作令牌未绑定当前公开观察");
             return false;
         }
 
@@ -338,7 +328,7 @@ internal static class AuraToolsCombatKnowledgeRuntime
                 {
                     Path = path,
                     Package = package,
-                    Error = package == null ? "知识包为空" : ""
+                    Error = package == null ? TextCatalog.Text("知识包为空") : ""
                 });
             }
             catch (Exception ex)
@@ -423,7 +413,7 @@ internal static class AuraToolsCombatKnowledgeRuntime
         var manager = GameConfigManager.Instance;
         if (manager == null)
         {
-            message = "游戏数据表尚未初始化，请进入主界面后重试";
+            message = TextCatalog.Text("游戏数据表尚未初始化，请进入主界面后重试");
             AuraToolsLog.Warn("[AutoBattle][Knowledge] " + message);
             return false;
         }
@@ -441,7 +431,35 @@ internal static class AuraToolsCombatKnowledgeRuntime
                 ?? new List<Dictionary<string, string>>();
         }
 
-        message = "已读取 " + export.Tables.Sum(item => item.Value.Count) + " 行游戏数据";
+        foreach (var type in new[] { DataType.Career, DataType.Partner, DataType.CardPack })
+        {
+            var query = AuraGameData.Shared.GameApi.AuraGameDataHostApi.Query(type, includeAllCandidates: false);
+            foreach (var item in query.Items.Where(item => item.Enabled && !item.Retired))
+            {
+                var fields = item.Fields.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.OrdinalIgnoreCase);
+                if (type == DataType.Career)
+                {
+                    var cardIds = export.Tables["Card"].Where(row => row.ContainsKey("Id")).Select(row => row["Id"]).ToArray();
+                    foreach (var key in fields.Keys.Where(key => key.StartsWith("Skill", StringComparison.OrdinalIgnoreCase)
+                                 && key.Length > 5 && key.Substring(5).All(char.IsDigit)).ToArray())
+                    {
+                        // Metadata uses the authoritative identity resolver; Tables preserves the original game rows.
+                        fields[key] = string.Join(",", fields[key].Split(new[] { ',', ';', '|' }, StringSplitOptions.RemoveEmptyEntries)
+                            .Select(id =>
+                            {
+                                var resolved = AuraSharedContentId.Resolve(id, cardIds, item.OwnerModId, "careercard_");
+                                return resolved.Success ? resolved.ResolvedId : id.Trim();
+                            }));
+                    }
+                }
+                export.Subjects.Add(new AuraCombatSimulation.Shared.CombatTrainingSubjectSource
+                {
+                    Kind = type.ToString(), Id = item.Id, OwnerModId = item.OwnerModId,
+                    DisplayName = fields.Localize("Name"), Fields = fields
+                });
+            }
+        }
+        message = TextCatalog.Text("已读取 {0} 行游戏数据", export.Tables.Sum(item => item.Value.Count));
         return true;
     }
 
@@ -751,15 +769,6 @@ internal static class AuraToolsCombatKnowledgeRuntime
         DataType.Hard
     };
 
-    private sealed class BaseGameTableExport
-    {
-        public string GameBuild { get; set; } = "";
-
-        public DateTime ExportedAtUtc { get; set; }
-
-        public Dictionary<string, List<Dictionary<string, string>>> Tables { get; set; } =
-            new(StringComparer.OrdinalIgnoreCase);
-    }
 
     private sealed class VerifiedBaseSimulationProvider : ICombatRulesetProvider
     {

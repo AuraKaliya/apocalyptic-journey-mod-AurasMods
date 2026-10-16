@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -55,8 +56,8 @@ internal static class DamageHistoryWindowRenderer
         headerLayout.childControlHeight = true;
         headerLayout.childForceExpandWidth = false;
         headerLayout.childForceExpandHeight = false;
-        AuraToolsDamageMeterUi.AddText(header.transform, "本轮冒险输出历史", 17, TextAnchor.MiddleLeft, AuraToolsUi.Accent, 34f, 1f);
-        AuraToolsDamageMeterUi.AddButton(header.transform, "清空", () =>
+        AuraToolsDamageMeterUi.AddText(header.transform, TextCatalog.Text("本轮冒险输出历史"), 17, TextAnchor.MiddleLeft, AuraToolsUi.Accent, 34f, 1f);
+        AuraToolsDamageMeterUi.AddButton(header.transform, TextCatalog.Text("清空"), () =>
         {
             try
             {
@@ -70,7 +71,7 @@ internal static class DamageHistoryWindowRenderer
                 AuraToolsLog.Warn("[DamageMeter] clear fight history failed: " + ex.Message);
             }
         }, 72f, 32f);
-        AuraToolsDamageMeterUi.AddButton(header.transform, "关闭", AuraToolsDamageMeterUi.CloseHistory, 72f, 32f);
+        AuraToolsDamageMeterUi.AddButton(header.transform, TextCatalog.Text("关闭"), AuraToolsDamageMeterUi.CloseHistory, 72f, 32f);
 
         var body = AuraToolsDamageMeterUi.CreateLayout("Body", window.transform);
         body.AddComponent<LayoutElement>().flexibleHeight = 1f;
@@ -165,10 +166,10 @@ internal static class DamageHistoryWindowRenderer
         headerLayout.childControlHeight = true;
         headerLayout.childForceExpandWidth = false;
         headerLayout.childForceExpandHeight = false;
-        AuraToolsDamageMeterUi.AddText(header.transform, "局外历史记录", 17, TextAnchor.MiddleLeft, AuraToolsUi.Accent, 34f, 1f);
+        AuraToolsDamageMeterUi.AddText(header.transform, TextCatalog.Text("局外历史记录"), 17, TextAnchor.MiddleLeft, AuraToolsUi.Accent, 34f, 1f);
         AuraToolsDamageMeterUi.AddButton(
             header.transform,
-            "清空",
+            TextCatalog.Text("清空"),
             () =>
             {
                 AuraToolsDamageMeterRuntime.ClearOutOfRunHistory();
@@ -176,7 +177,7 @@ internal static class DamageHistoryWindowRenderer
             },
             72f,
             32f);
-        AuraToolsDamageMeterUi.AddButton(header.transform, "关闭", AuraToolsDamageMeterUi.CloseHistory, 72f, 32f);
+        AuraToolsDamageMeterUi.AddButton(header.transform, TextCatalog.Text("关闭"), AuraToolsDamageMeterUi.CloseHistory, 72f, 32f);
 
         var viewport = AuraToolsDamageMeterUi.CreateLayout("HistoryList", window.transform);
         viewport.AddComponent<LayoutElement>().flexibleHeight = 1f;
@@ -189,7 +190,7 @@ internal static class DamageHistoryWindowRenderer
             var page = DamageHistoryStorage.Database.LoadAdventurePage(pageSize: DamageHistoryDatabase.DefaultPageSize);
             if (page.Items.Count == 0)
             {
-                AuraToolsDamageMeterUi.AddText(content, "暂无局外历史记录", 14, TextAnchor.MiddleCenter, AuraToolsUi.MutedText, 64f, 1f);
+                AuraToolsDamageMeterUi.AddText(content, TextCatalog.Text("暂无局外历史记录"), 14, TextAnchor.MiddleCenter, AuraToolsUi.MutedText, 64f, 1f);
             }
             else
             {
@@ -199,7 +200,7 @@ internal static class DamageHistoryWindowRenderer
         catch (Exception ex)
         {
             AuraToolsLog.Warn("[DamageMeter] out-of-run history query failed: " + ex.Message);
-            AuraToolsDamageMeterUi.AddText(content, "历史记录读取失败", 14, TextAnchor.MiddleCenter, AuraToolsUi.WarningText, 64f, 1f);
+            AuraToolsDamageMeterUi.AddText(content, TextCatalog.Text("历史记录读取失败"), 14, TextAnchor.MiddleCenter, AuraToolsUi.WarningText, 64f, 1f);
         }
 
         overlay.transform.SetAsLastSibling();
@@ -223,7 +224,7 @@ internal static class DamageHistoryWindowRenderer
         }
 
         Button? loadMore = null;
-        loadMore = AuraToolsDamageMeterUi.AddButton(listContent, "加载更早记录", () =>
+        loadMore = AuraToolsDamageMeterUi.AddButton(listContent, TextCatalog.Text("加载更早记录"), () =>
         {
             if (loadMore != null)
             {
@@ -253,10 +254,9 @@ internal static class DamageHistoryWindowRenderer
         layout.childControlHeight = true;
         layout.childForceExpandWidth = false;
         layout.childForceExpandHeight = false;
-        var label = "第 " + record.Sequence + " 场  " + ResultLabel(record.Result)
-                    + "  " + record.Snapshot.CompletedRoundCount + "回合";
+        var label = TextCatalog.Text("第 {0} 场  {1}  {2}回合", record.Sequence, ResultLabel(record.Result), record.Snapshot.CompletedRoundCount);
         AuraToolsDamageMeterUi.AddButton(row.transform, label, () => RenderHistoryRecord(details, record, settings), 174f, 34f);
-        AuraToolsDamageMeterUi.AddButton(row.transform, "删", () =>
+        AuraToolsDamageMeterUi.AddButton(row.transform, TextCatalog.Text("删"), () =>
         {
             if (!DamageHistoryStorage.Database.DeleteFight(DamageMeterNetworkRuntime.CurrentAdventureId, record.Sequence))
             {
@@ -294,7 +294,7 @@ internal static class DamageHistoryWindowRenderer
         }
 
         Button? loadMore = null;
-        loadMore = AuraToolsDamageMeterUi.AddButton(content, "加载更早记录", () =>
+        loadMore = AuraToolsDamageMeterUi.AddButton(content, TextCatalog.Text("加载更早记录"), () =>
         {
             if (loadMore != null)
             {
@@ -320,11 +320,11 @@ internal static class DamageHistoryWindowRenderer
         layout.childControlHeight = true;
         layout.childForceExpandWidth = false;
         layout.childForceExpandHeight = false;
-        AuraToolsDamageMeterUi.AddText(row.transform, "游玩模式", 12, TextAnchor.MiddleLeft, AuraToolsUi.MutedText, 22f, 0f, 120f);
-        AuraToolsDamageMeterUi.AddText(row.transform, "状态", 12, TextAnchor.MiddleCenter, AuraToolsUi.MutedText, 22f, 0f, 58f);
-        AuraToolsDamageMeterUi.AddText(row.transform, "队伍成员", 12, TextAnchor.MiddleLeft, AuraToolsUi.MutedText, 22f, 0f, 460f);
-        AuraToolsDamageMeterUi.AddText(row.transform, "最强一击", 12, TextAnchor.MiddleLeft, AuraToolsUi.MutedText, 22f, 0f, 178f);
-        AuraToolsDamageMeterUi.AddText(row.transform, "队伍DPT", 12, TextAnchor.MiddleLeft, AuraToolsUi.MutedText, 22f, 0f, 112f);
+        AuraToolsDamageMeterUi.AddText(row.transform, TextCatalog.Text("游玩模式"), 12, TextAnchor.MiddleLeft, AuraToolsUi.MutedText, 22f, 0f, 120f);
+        AuraToolsDamageMeterUi.AddText(row.transform, TextCatalog.Text("状态"), 12, TextAnchor.MiddleCenter, AuraToolsUi.MutedText, 22f, 0f, 58f);
+        AuraToolsDamageMeterUi.AddText(row.transform, TextCatalog.Text("队伍成员"), 12, TextAnchor.MiddleLeft, AuraToolsUi.MutedText, 22f, 0f, 460f);
+        AuraToolsDamageMeterUi.AddText(row.transform, TextCatalog.Text("最强一击"), 12, TextAnchor.MiddleLeft, AuraToolsUi.MutedText, 22f, 0f, 178f);
+        AuraToolsDamageMeterUi.AddText(row.transform, TextCatalog.Text("队伍DPT"), 12, TextAnchor.MiddleLeft, AuraToolsUi.MutedText, 22f, 0f, 112f);
         AuraToolsDamageMeterUi.AddText(row.transform, "MVP", 12, TextAnchor.MiddleLeft, AuraToolsUi.MutedText, 22f, 1f);
         AuraToolsDamageMeterUi.AddText(row.transform, "", 12, TextAnchor.MiddleCenter, AuraToolsUi.MutedText, 22f, 0f, 46f);
     }
@@ -370,7 +370,7 @@ internal static class DamageHistoryWindowRenderer
         AuraToolsDamageMeterUi.AddText(row.transform, BestHitLabel(record.BestHit), 12, TextAnchor.MiddleLeft, AuraToolsUi.Accent, 40f, 0f, 178f);
         AuraToolsDamageMeterUi.AddText(row.transform, DamageMeterFormatters.FormatScientific(record.TeamDps), 12, TextAnchor.MiddleLeft, AuraToolsUi.Text, 40f, 0f, 112f);
         AuraToolsDamageMeterUi.AddText(row.transform, DamageMeterFormatters.TrimDisplayName(record.Mvp?.DisplayName ?? ""), 12, TextAnchor.MiddleLeft, AuraToolsUi.Text, 40f, 1f);
-        AuraToolsDamageMeterUi.AddButton(row.transform, "删", () =>
+        AuraToolsDamageMeterUi.AddButton(row.transform, TextCatalog.Text("删"), () =>
         {
             if (DamageHistoryStorage.Database.DeleteAdventure(record.Sequence))
             {
@@ -561,7 +561,7 @@ internal static class DamageHistoryWindowRenderer
         var ledger = new DamageLedger();
         if (!ledger.ApplySnapshot(record.Snapshot))
         {
-            AuraToolsDamageMeterUi.AddText(parent, "历史记录无法读取。", 14, TextAnchor.MiddleCenter, AuraToolsUi.WarningText, 80f, 1f);
+            AuraToolsDamageMeterUi.AddText(parent, TextCatalog.Text("历史记录无法读取。"), 14, TextAnchor.MiddleCenter, AuraToolsUi.WarningText, 80f, 1f);
             return;
         }
 
@@ -573,9 +573,7 @@ internal static class DamageHistoryWindowRenderer
         var grandTotal = visibleRows.Sum(row => row.Total);
         AuraToolsDamageMeterUi.AddText(
             parent,
-            "第 " + record.Sequence + " 场  " + ResultLabel(record.Result)
-            + "  /  " + ledger.CompletedRoundCount + " 回合"
-            + "  /  合计 " + grandTotal,
+            TextCatalog.Text("第 {0} 场  {1}  /  {2} 回合  /  合计 {3}", record.Sequence, ResultLabel(record.Result), ledger.CompletedRoundCount, grandTotal),
             15,
             TextAnchor.MiddleLeft,
             AuraToolsUi.Accent,
@@ -584,7 +582,7 @@ internal static class DamageHistoryWindowRenderer
 
         AuraToolsDamageMeterUi.AddText(
             parent,
-            "最强一击 " + BestHitLabel(record.Snapshot.BestHit),
+            TextCatalog.Text("最强一击 {0}", BestHitLabel(record.Snapshot.BestHit)),
             13,
             TextAnchor.MiddleLeft,
             AuraToolsUi.Text,
@@ -599,12 +597,12 @@ internal static class DamageHistoryWindowRenderer
         columnsLayout.childControlHeight = true;
         columnsLayout.childForceExpandWidth = false;
         columnsLayout.childForceExpandHeight = false;
-        AuraToolsDamageMeterUi.AddText(columns.transform, "队", 11, TextAnchor.MiddleCenter, AuraToolsUi.MutedText, 22f, 0f, 28f);
-        AuraToolsDamageMeterUi.AddText(columns.transform, "角色", 11, TextAnchor.MiddleLeft, AuraToolsUi.MutedText, 22f, 1f);
-        AuraToolsDamageMeterUi.AddText(columns.transform, "总计", 11, TextAnchor.MiddleRight, AuraToolsUi.MutedText, 22f, 0f, 78f);
-        AuraToolsDamageMeterUi.AddText(columns.transform, "最强一击", 11, TextAnchor.MiddleRight, AuraToolsUi.MutedText, 22f, 0f, 112f);
-        AuraToolsDamageMeterUi.AddText(columns.transform, "平均", 11, TextAnchor.MiddleRight, AuraToolsUi.MutedText, 22f, 0f, 72f);
-        AuraToolsDamageMeterUi.AddText(columns.transform, "占比", 11, TextAnchor.MiddleRight, AuraToolsUi.MutedText, 22f, 0f, 58f);
+        AuraToolsDamageMeterUi.AddText(columns.transform, TextCatalog.Text("队"), 11, TextAnchor.MiddleCenter, AuraToolsUi.MutedText, 22f, 0f, 28f);
+        AuraToolsDamageMeterUi.AddText(columns.transform, TextCatalog.Text("角色"), 11, TextAnchor.MiddleLeft, AuraToolsUi.MutedText, 22f, 1f);
+        AuraToolsDamageMeterUi.AddText(columns.transform, TextCatalog.Text("总计"), 11, TextAnchor.MiddleRight, AuraToolsUi.MutedText, 22f, 0f, 78f);
+        AuraToolsDamageMeterUi.AddText(columns.transform, TextCatalog.Text("最强一击"), 11, TextAnchor.MiddleRight, AuraToolsUi.MutedText, 22f, 0f, 112f);
+        AuraToolsDamageMeterUi.AddText(columns.transform, TextCatalog.Text("平均 DPT"), 11, TextAnchor.MiddleRight, AuraToolsUi.MutedText, 22f, 0f, 72f);
+        AuraToolsDamageMeterUi.AddText(columns.transform, TextCatalog.Text("占比"), 11, TextAnchor.MiddleRight, AuraToolsUi.MutedText, 22f, 0f, 58f);
         AuraToolsDamageMeterUi.AddText(columns.transform, "", 11, TextAnchor.MiddleCenter, AuraToolsUi.MutedText, 22f, 0f, 58f);
 
         foreach (var historyRow in visibleRows)
@@ -652,11 +650,11 @@ internal static class DamageHistoryWindowRenderer
                 58f);
             AuraToolsDamageMeterUi.AddButton(
                 row.transform,
-                "明细",
+                TextCatalog.Text("明细"),
                 () => DamageDetailsPresenter.Show(
                     stat,
                     Math.Max(1, ledger.CompletedRoundCount),
-                    "本场战斗",
+                    TextCatalog.Text("本场战斗"),
                     stat.DisplayCurrentRound(true)),
                 58f,
                 30f);
@@ -667,10 +665,10 @@ internal static class DamageHistoryWindowRenderer
     {
         return result switch
         {
-            "Win" => "胜利",
-            "Escape" => "撤退",
-            "Loss" => "失败",
-            _ => "已结束"
+            "Win" => TextCatalog.Text("胜利"),
+            "Escape" => TextCatalog.Text("撤退"),
+            "Loss" => TextCatalog.Text("失败"),
+            _ => TextCatalog.Text("已结束")
         };
     }
 

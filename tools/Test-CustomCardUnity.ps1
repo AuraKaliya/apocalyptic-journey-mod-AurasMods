@@ -16,10 +16,11 @@ foreach($retired in @('CustomCardModalLayer.cs','CustomCardTrial.cs')) {
     if(Test-Path -LiteralPath $retiredSource){Remove-Item -LiteralPath $retiredSource}
 }
 $sources=@($files|ForEach-Object{Join-Path $repo ('AuraToolsExp-Dev\Features\CustomCards\'+$_)})
-$sources+=@('CustomCardArtworkBrowser.cs','CustomCardArtworkEntry.cs')|ForEach-Object{Join-Path $repo ('AuraToolsExp-Dev/Features/CustomCards/'+$_)}
+$sources+=@('CustomCardArtworkBrowser.cs','CustomCardArtworkEntry.cs','CustomCardLibraryBrowser.cs','CustomCardWorkshopDependencies.cs','CustomCardWorkshopSession.cs','CustomCardImageSource.cs','CustomCardCropDialog.cs')|ForEach-Object{Join-Path $repo ('AuraToolsExp-Dev/Features/CustomCards/'+$_)}
 $sources+=@(Get-ChildItem -LiteralPath (Join-Path $repo 'AuraToolsExp-Dev\Features\CustomCards') -Filter 'CardBlueprint*.cs' | ForEach-Object {$_.FullName})
 $sources+=Join-Path $repo 'AuraToolsExp-Dev\Features\CustomCards\CustomCardGraphEditor.cs'
 $sources+=Join-Path $repo 'AuraToolsExp-Dev\Features\Settings\AuraToolsWindowHost.cs'
+$sources+=Join-Path $repo 'AuraToolsExp-Dev\Infrastructure\AuraToolsText.cs'
 $sources+=@(Get-ChildItem -LiteralPath (Join-Path $repo 'AuraToolsExp-Dev/Features/Settings/Components') -Filter '*.cs' | ForEach-Object {$_.FullName})
 $sources+=Join-Path $repo 'AuraToolsExp-Dev\Features\PixelEmoji\IndexedPixelCanvas.cs'
 $sources+=Join-Path $repo 'AuraToolsExp-Dev\Features\PixelEmoji\PixelEmojiCore.cs'

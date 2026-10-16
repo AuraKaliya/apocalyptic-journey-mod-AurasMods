@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -239,7 +240,7 @@ public static class AuraToolsRoleCgCatalog
         var entry = new RoleCgManualEntrySettings
         {
             CgId = cgId,
-            DisplayName = string.IsNullOrWhiteSpace(displayName) ? "玩家自定义 CG" : displayName,
+            DisplayName = string.IsNullOrWhiteSpace(displayName) ? TextCatalog.Text("玩家自定义 CG") : displayName,
             RoleId = normalizedRole,
             SignalId = AuraToolsRoleCgChannels.Signal(channel),
             SkillId = string.Equals(channel, AuraToolsRoleCgChannels.Skill, StringComparison.OrdinalIgnoreCase)
@@ -254,7 +255,7 @@ public static class AuraToolsRoleCgCatalog
         AuraToolsConfigService.SkillCg.ManualRoleEntries.Add(entry);
         SaveAndApply();
         Select(normalizedRole, channel, skillId, AuraToolsIds.ModId + ":" + entry.CgId);
-        message += " 已加入当前角色的候选资源。";
+        message += TextCatalog.Text(" 已加入当前角色的候选资源。");
         return true;
     }
 

@@ -1,3 +1,5 @@
+using Terrias.Dll.Infrastructure;
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -44,19 +46,19 @@ internal sealed class SpiritArtifactPreviewView
     {
         var specs = new List<RowSpec>
         {
-            new("总词条预览", 17, Gold, 28f, FontStyle.Bold)
+            new(TextCatalog.Text("总词条预览"), 17, Gold, 28f, FontStyle.Bold)
         };
         var view = SpiritArtifactLoadoutResolver.Resolve(collection, spirit);
         var battle = view.Battle;
-        AddStat(specs, "生命", battle.FlatLife);
-        AddStat(specs, "魔力", battle.OriginMagic);
-        AddStat(specs, "精神", battle.OriginSpirit);
-        AddStat(specs, "幸运", battle.OriginLuck);
-        AddStat(specs, "感知", battle.OriginPerception);
-        AddStat(specs, "速度", battle.Speed);
-        AddStat(specs, "护甲", battle.FlatArmor);
-        AddStat(specs, "魔能上限", battle.MaxMagic);
-        AddStat(specs, "开局超凡", battle.StartExtraordinary);
+        AddStat(specs, TextCatalog.Text("生命"), battle.FlatLife);
+        AddStat(specs, TextCatalog.Text("魔力"), battle.OriginMagic);
+        AddStat(specs, TextCatalog.Text("精神"), battle.OriginSpirit);
+        AddStat(specs, TextCatalog.Text("幸运"), battle.OriginLuck);
+        AddStat(specs, TextCatalog.Text("感知"), battle.OriginPerception);
+        AddStat(specs, TextCatalog.Text("速度"), battle.Speed);
+        AddStat(specs, TextCatalog.Text("护甲"), battle.FlatArmor);
+        AddStat(specs, TextCatalog.Text("魔能上限"), battle.MaxMagic);
+        AddStat(specs, TextCatalog.Text("开局超凡"), battle.StartExtraordinary);
         foreach (var pair in view.SetCounts.Where(value => value.Value >= 2).OrderByDescending(value => value.Value))
         {
             var set = SpiritArtifactRegistry.Set(pair.Key);
@@ -64,13 +66,12 @@ internal sealed class SpiritArtifactPreviewView
                 .OrderBy(value => value.RequiredPieces).ToArray() ?? Array.Empty<SpiritArtifactSetBonusDefinition>();
             foreach (var bonus in active)
             {
-                var description = SpiritArtifactRegistry.Name(set) + " " + bonus.RequiredPieces + "件："
-                                  + SpiritArtifactRegistry.Description(bonus);
+                var description = TextCatalog.Text("{0} {1}件：{2}", SpiritArtifactRegistry.Name(set), bonus.RequiredPieces, SpiritArtifactRegistry.Description(bonus));
                 specs.Add(new RowSpec(description, 11, Muted, description.Length > 28 ? 42f : 30f));
             }
         }
         if (specs.Count == 1)
-            specs.Add(new RowSpec("当前没有已装备圣遗物词条", 12, Muted, 24f));
+            specs.Add(new RowSpec(TextCatalog.Text("当前没有已装备圣遗物词条"), 12, Muted, 24f));
         Apply(specs, animate);
     }
 
@@ -83,17 +84,17 @@ internal sealed class SpiritArtifactPreviewView
         var set = SpiritArtifactRegistry.Set(artifact.SetId);
         var specs = new List<RowSpec>
         {
-            new("圣遗物详情", 11, Muted, 18f),
+            new(TextCatalog.Text("圣遗物详情"), 11, Muted, 18f),
             new(SpiritArtifactRegistry.Name(piece), 18, Gold, 26f, FontStyle.Bold),
             new(new string('★', artifact.Rarity) + "   Lv." + artifact.Level + "/5", 13, Pale, 18f),
-            new("主词条", 11, Muted, 16f),
+            new(TextCatalog.Text("主词条"), 11, Muted, 16f),
             new(
                 SpiritArtifactStats.DisplayName(artifact.MainStat.StatId) + "  +" + artifact.MainStat.Value,
                 16,
                 Pale,
                 26f,
                 FontStyle.Bold),
-            new("副词条", 11, Muted, 16f)
+            new(TextCatalog.Text("副词条"), 11, Muted, 16f)
         };
         var grouped = (artifact.SubStatRolls ?? new List<SpiritArtifactStatRoll>())
             .GroupBy(value => value.StatId, StringComparer.Ordinal)
@@ -109,11 +110,11 @@ internal sealed class SpiritArtifactPreviewView
                 20f));
         }
         if ((artifact.SubStatRolls?.Count ?? 0) == 0)
-            specs.Add(new RowSpec("升级后获得副词条", 12, Muted, 20f));
-        specs.Add(new RowSpec("套装 · " + SpiritArtifactRegistry.Name(set), 13, Gold, 20f, FontStyle.Bold));
+            specs.Add(new RowSpec(TextCatalog.Text("升级后获得副词条"), 12, Muted, 20f));
+        specs.Add(new RowSpec(TextCatalog.Text("套装 · {0}", SpiritArtifactRegistry.Name(set)), 13, Gold, 20f, FontStyle.Bold));
         foreach (var bonus in set?.Bonuses ?? new List<SpiritArtifactSetBonusDefinition>())
         {
-            var description = bonus.RequiredPieces + "件套：" + SpiritArtifactRegistry.Description(bonus);
+            var description = TextCatalog.Text("{0}件套：{1}", bonus.RequiredPieces, SpiritArtifactRegistry.Description(bonus));
             specs.Add(new RowSpec(description, 11, Muted, description.Length > 28 ? 42f : 28f));
         }
         var ownerUid = SpiritArtifactInventoryService.EquippedSpiritUid(collection, artifact.ArtifactUid);
@@ -121,7 +122,7 @@ internal sealed class SpiritArtifactPreviewView
         {
             var owner = collection.Instances.FirstOrDefault(value => value.SpiritUid == ownerUid);
             specs.Add(new RowSpec(
-                "装备者 · " + (owner == null ? ownerUid : SpiritPresentationResolver.Name(owner)),
+                TextCatalog.Text("装备者 · {0}", (owner == null ? ownerUid : SpiritPresentationResolver.Name(owner))),
                 12,
                 Gold,
                 20f));
@@ -133,7 +134,7 @@ internal sealed class SpiritArtifactPreviewView
             .ToArray();
         if (presetNames.Length > 0)
         {
-            var value = "预设保护 · " + string.Join("、", presetNames);
+            var value = TextCatalog.Text("预设保护 · {0}", string.Join(TextCatalog.Text("、"), presetNames));
             specs.Add(new RowSpec(value, 12, Gold, value.Length > 28 ? 36f : 20f));
         }
         Apply(specs, animate);

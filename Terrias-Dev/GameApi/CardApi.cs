@@ -1,3 +1,4 @@
+using TextCatalog = Terrias.Dll.Infrastructure.TerriasTextCatalog;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -6,6 +7,8 @@ using System.Reflection;
 using AuraGameData.Shared.GameApi;
 using AuraShared.Core;
 using Terrias.Dll.Infrastructure;
+using Witch.UI;
+using Witch.UI.Window;
 
 namespace Terrias.Dll.GameApi;
 
@@ -28,6 +31,8 @@ public sealed class CardGrantRequest
     public bool AbortOnMutationFailure { get; private set; }
 
     public bool RequiresWritableRuntimeConfig { get; private set; }
+
+    public bool RequiresHandAdmission { get; private set; }
 
     public IReadOnlyList<CardGrantMutation> Mutations => mutations;
 
@@ -60,6 +65,12 @@ public sealed class CardGrantRequest
     public CardGrantRequest WithWritableRuntimeConfig()
     {
         RequiresWritableRuntimeConfig = true;
+        return this;
+    }
+
+    public CardGrantRequest RequireHandAdmission()
+    {
+        RequiresHandAdmission = true;
         return this;
     }
 
@@ -180,6 +191,20 @@ public sealed class CardGrantResult
 
 public static class CardApi
 {
+    public static int AvailableHandSlots()
+    {
+        var ui = UIManager.Instance?.GetUI<FightUI>("FightUI");
+        return ui == null ? 0 : Math.Max(0, ui.CardTopCount - FightUI.cardItemList.Count - ui.createCardQueue.Count);
+    }
+
+    private static bool IsInHandOrQueued(DataConfig config)
+    {
+        var ui = UIManager.Instance?.GetUI<FightUI>("FightUI");
+        return ui != null && (FightUI.cardItemList.Any(card => card != null && card.dataConfig != null
+                && card.dataConfig.InstanceID == config.InstanceID)
+            || ui.createCardQueue.Any(card => card != null && card.InstanceID == config.InstanceID));
+    }
+
     private static Action<IDataConfig, string>? acknowledgeNativeDraw;
     public static void ConfigureNativeDrawAcknowledgement(Action<IDataConfig, string> acknowledge) => acknowledgeNativeDraw = acknowledge;
     public static int HandCardCount(ScriptExecutor? self)
@@ -228,7 +253,7 @@ public static class CardApi
             return false;
         }
 
-        var caption = "\u9009\u62e9" + burnCount + "\u5f20\u5361\u724c\u711a\u6bc1";
+        var caption = TextCatalog.Text("选择{0}张卡牌焚毁", burnCount);
         var opened = CardSelectionApi.SelectCardsFromCards(
             self,
             cards,
@@ -376,6 +401,10 @@ public static class CardApi
         {
             return Fail(resolved, null, "manager", "combat card manager unavailable", warnings);
         }
+        if (request?.RequiresHandAdmission == true && AvailableHandSlots() == 0)
+        {
+            return Fail(resolved, null, "hand-capacity", "hand is full", warnings);
+        }
 
         DataConfig? added = null;
         try
@@ -433,6 +462,13 @@ public static class CardApi
             // animations and destruction. Dynamic data remains per-card; resource
             // caches do not require reusing an interactive CardItem instance.
             self.GetCardFromDeck(added);
+            if (request?.RequiresHandAdmission == true && !IsInHandOrQueued(added))
+            {
+                // Native CreateCardItem falls back to the draw pile when the hand fills.
+                // Roll back our new instance so the caller can retain and retry its payload.
+                CleanupCreatedCard(cards, added);
+                return Fail(resolved, added, "hand-admission", "native hand queue did not accept the card", warnings);
+            }
             try { acknowledgeNativeDraw?.Invoke(added, "CardApi.GrantCardToHand" + SourceSuffix(request)); }
             catch (Exception ex) { TerriasLog.Warn("Native card was granted; presentation acknowledgement failed: " + ex.Message); }
             return CardGrantResult.Ok(resolved, added, warnings);

@@ -1,3 +1,4 @@
+using TextCatalog = AuraToolsExp.Dll.Infrastructure.AuraToolsText;
 using System;
 using System.Collections;
 using System.Linq;
@@ -23,6 +24,7 @@ internal sealed class CustomCardInputFeedback : MonoBehaviour,IPointerEnterHandl
     private GameObject? popup;
     private int state=-1;
     private int suspended;
+    private string recoveryKey="";
     internal bool HasError=>error.Length>0;
     internal static CustomCardInputFeedback Attach(TMP_InputField input)
     {
@@ -38,7 +40,7 @@ internal sealed class CustomCardInputFeedback : MonoBehaviour,IPointerEnterHandl
         SetSurface(input.gameObject);
         input.onSelect.AddListener(_=>{state=-1;Apply();});
         input.onDeselect.AddListener(_=>{state=-1;Apply();});
-        input.onValueChanged.AddListener(_=>{if(error.Length>0){error=validate?.Invoke(input.text)??"";ClosePopup();NotifyOwner();if(HasError)ShowPopup();}state=-1;Apply();});
+        input.onValueChanged.AddListener(_=>{if(error.Length>0){error=validate?.Invoke(input.text)??"";ClosePopup();if(HasError)ShowPopup();}state=-1;Apply();NotifyOwner();});
         input.onEndEdit.AddListener(_=>{if(!TryCommit()&&isActiveAndEnabled)StartCoroutine(RefocusError());});
     }
     internal void SetSurface(GameObject owner)
@@ -57,8 +59,8 @@ internal sealed class CustomCardInputFeedback : MonoBehaviour,IPointerEnterHandl
         Bind(input,text=>{CardBlueprintNumbers.TryParse(text,number.Format,out var value,out _);changed(value);},text=>
         {
             if(!CardBlueprintNumbers.TryParse(text,number.Format,out var value,out var problem))return problem;
-            if(integer&&value!=Math.Truncate(value))return "此处需要整数。";
-            if(value<minimum||value>maximum)return "数值需在 "+minimum+"～"+maximum+" 之间。";
+            if(integer&&value!=Math.Truncate(value))return TextCatalog.Text("此处需要整数。");
+            if(value<minimum||value>maximum)return TextCatalog.Text("数值需在 {0}～{1} 之间。", minimum, maximum);
             return null;
         });
     }
@@ -91,7 +93,29 @@ internal sealed class CustomCardInputFeedback : MonoBehaviour,IPointerEnterHandl
         finally{committingAll=false;}
     }
     private void LateUpdate()=>Apply();
-    private void NotifyOwner()=>GetComponentInParent<CustomCardWorkshopController>()?.InputStateChanged();
+    private void NotifyOwner()
+    {
+        var owner=GetComponentInParent<CustomCardWorkshopController>();
+        if(owner==null)return;
+        if(recoveryKey.Length>0)owner.TrackInput(recoveryKey,input.text,input.text!=accepted);
+        owner.InputStateChanged();
+    }
+    internal static void SetRecoveryKey(TMP_InputField input,string key)
+    {
+        var feedback=Attach(input);feedback.recoveryKey=key;
+        var owner=feedback.GetComponentInParent<CustomCardWorkshopController>();
+        if(owner!=null&&owner.TryRestoreInput(key,out var text))
+        {
+            input.SetTextWithoutNotify(text);feedback.error=feedback.validate?.Invoke(text)??"";feedback.state=-1;feedback.Apply();feedback.NotifyOwner();
+        }
+    }
+    internal static void CommitForRecovery(Transform root)
+    {
+        if(committingAll||root==null)return;
+        committingAll=true;
+        try{foreach(var field in root.GetComponentsInChildren<CustomCardInputFeedback>().ToArray())if(field!=null&&field.suspended==0){field.TryCommit();field.NotifyOwner();}}
+        finally{committingAll=false;}
+    }
     private IEnumerator RefocusError()
     {
         yield return null;
