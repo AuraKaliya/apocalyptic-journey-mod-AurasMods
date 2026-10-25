@@ -135,6 +135,7 @@ TestBundledFoundationRegistrationPlanner();
 TestBundledFoundationModelLayout();
 TestAutoBattleTechnicalFallbackState();
 TestAuraToolModuleCatalogAndStateStore();
+TestRandomRoleSelection();
 TestAuraRoutedHookOwnershipAndLeases();
 TestAuraToolsHookOwnerActivation();
 TestBackgroundWorkOwnerCancellation();

@@ -18,6 +18,7 @@ $checks = @($catalog.checks | Where-Object {
     $_.kind -in @('script','dotnet') -and $_.id -notin @('build','network','rpc-authority')
 })
 $scenarios = @(Get-Content -LiteralPath (Join-Path $PSScriptRoot 'game-acceptance-scenarios.json') -Raw | ConvertFrom-Json).scenarios
+$scenarios = @($scenarios | Where-Object { 'parallelPeers' -notin $_.PSObject.Properties.Name })
 if ($Scenario.Count) {
     foreach ($id in $Scenario) { if ($id -notin $scenarios.id) { throw "Unknown real-game scenario: $id" } }
     $scenarios = @($scenarios | Where-Object { $_.id -in $Scenario })

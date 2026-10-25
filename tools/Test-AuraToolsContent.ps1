@@ -12,6 +12,7 @@ $protocolManifest = Get-Content -Raw -Encoding UTF8 -LiteralPath (
     Join-Path $repoRoot "AuraToolsExp\protocol.compatibility.json") |
     ConvertFrom-Json
 $requiredProtocolFeatures = @{
+    "gameplay.random-role" = @(2, 2)
     "presentation.skin" = @(1, 1)
     "multiplayer.mod-sync" = @(1, 2)
     "presentation.pixel-emoji" = @(2, 2)

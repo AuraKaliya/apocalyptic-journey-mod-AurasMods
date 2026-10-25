@@ -27,6 +27,7 @@ internal static class AuraToolsIconRegistry
             ["presentation.character-voice"] = "card-use-audio.png",
             ["presentation.card-visual"] = "skin.png",
             ["gameplay.starter-deck"] = "starter-deck.png",
+            ["gameplay.random-role"] = "card-refresh.png",
             ["gameplay.card-refresh"] = "card-refresh.png",
             ["gameplay.feast"] = "feast.png",
             ["presentation.feast-cg"] = "feast-cg.png",

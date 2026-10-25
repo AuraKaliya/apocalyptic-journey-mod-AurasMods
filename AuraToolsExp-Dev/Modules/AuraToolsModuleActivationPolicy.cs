@@ -64,6 +64,9 @@ internal static class AuraToolsModuleActivationPolicy
 
         switch (moduleId)
         {
+            case AuraToolModuleIds.RandomRole:
+                Features.RandomRole.AuraToolsRandomRoleRuntime.ApplyModuleActivation(enabled);
+                break;
             case AuraToolModuleIds.CustomCards:
                 if (enabled) Features.CustomCards.CustomCardArtworkRuntime.Activate();
                 else Features.CustomCards.CustomCardArtworkRuntime.Deactivate();

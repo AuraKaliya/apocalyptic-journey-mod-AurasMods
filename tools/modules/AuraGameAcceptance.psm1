@@ -3,6 +3,58 @@ function Assert-AuraGameProbeReport {
     param([string]$Scenario,[object]$Report)
     if(-not $Report.success){throw "Native $Scenario scenario failed; inspect its report and player log."}
     switch($Scenario){
+        { $_ -like 'chosen-*' } {
+            $required=@('chosen mode attaches both choices on natural entry',
+                'chosen mode renames the existing module without changing its persisted identity',
+                'partner pool contains every enabled unlocked selectable companion exactly once',
+                'chosen mode keeps concrete selections unchanged before start',
+                'random companion does not change selected origins',
+                'chosen mode ready and duplicate synchronization do not draw',
+                'chosen final retry preserves both committed results',
+                'native initialization applies exactly one selected companion blessing',
+                'content owner retains the chosen familiar and cleans only its technical placeholder',
+                'native initialization does not retain unselected companion blessings',
+                'duplicate synchronization neither rerolls choices nor duplicates companion effects')
+            if($Report.details.chosenMode.randomPartner){$required+=@('reselecting only the partner preserves the committed role',
+                'partner question preserves native origin-control positions')}
+            if($Scenario -notlike '*network'){$required+='one switch disables and clears both random choices'}
+            if($Scenario -like '*network' -and $Report.details.chosenMode.peer -eq 'host'){
+                $required+="host receives the guest's actual character and committed companion outcome"
+                if($Scenario -eq 'chosen-mixed-network'){$required+='unsupported random intent blocks native start instead of silently choosing a default'}
+            }
+            foreach($step in $required){if($step -notin $Report.checks){throw "Missing chosen-mode evidence: $step"}}
+        }
+        { $_ -in @('random-role','random-role-network') } {
+            $required=@('question selection keeps the native career unchanged before host start',
+                'natural role-ready selector entry creates the random tile without rebuilding careers',
+                'reopening the native selector preserves exactly one random tile',
+                'random role icon participates in the native character row',
+                'random selection uses the correct native art for its surface: filled hexagonal avatar',
+                'random selection uses the correct native art for its surface: large character illustration',
+                'large illustration crop aligns with the viewport and stays behind the avatar rail',
+                'random selection uses the correct native art for its surface: static small illustration',
+                'random selection uses the correct native art for its surface: preparation lobby',
+                'selection corner contains exactly one static small illustration',
+                'lobby static silhouette uses Amelia dimensions and native slot orientation',
+                'direct and every career-to-question transition match native Amelia ground placement',
+                'random pool contains every enabled unlocked selectable career exactly once',
+                'random pool includes enabled registered mod careers',
+                'independent random sampling covers the full pool and permits consecutive repeats',
+                'ordinary role synchronization before host start does not draw',
+                'native adventure uses the original resolved role after retry',
+                'duplicate native role synchronization never rerolls the result')
+            if($Report.details.randomRole.peer -eq 'client'){
+                $required+=@('guest ready and unready do not reveal a character','guest reveals only after the host starts',
+                    'cancelled network start retains the guest result')
+            }else{
+                $required+=@('failed start retains the first draw without entering adventure','start retry does not reroll the host character')
+                if($Scenario -eq 'random-role-network'){$required+='host stores the exact role revealed by the remote client'}
+                else{$required+=@('disabling random role removes its native selection tile','native start exception preserves the draw and restores retry')}
+            }
+            foreach($step in $required){if($step -notin $Report.checks){throw "Missing random-role evidence: $step"}}
+            if($Report.details.randomRole.draws -ne 1 -or -not $Report.details.randomRole.started -or
+                $Report.details.randomRole.role -ne $Report.details.randomRole.nativeCareer){throw 'Random-role final state is inconsistent.'}
+        }
         { $_ -in @('localization','localization-solar','localization-endless') } {
             if ('details' -notin $Report.PSObject.Properties.Name -or
                 'localizationSurfaces' -notin $Report.details.PSObject.Properties.Name) { throw 'Missing localization surfaces.' }
@@ -170,7 +222,7 @@ function Get-AuraGameProbeInputs {
     $directories+=Join-Path $root 'tools/GameAcceptance'
     $files=@($directories|Sort-Object -Unique|ForEach-Object {
         Get-ChildItem -LiteralPath $_ -Recurse -File|Where-Object {
-            $_.FullName -notmatch '[\\/](bin|obj)[\\/]' -and $_.Extension -in @('.cs','.csproj','.props','.targets')
+            $_.FullName -notmatch '[\\/](bin|obj|__pycache__)[\\/]' -and $_.Extension -in @('.cs','.csproj','.props','.targets','.py')
         }
     }|Sort-Object FullName -Unique)
     return @($files|ForEach-Object {[ordered]@{path=$_.FullName.Substring($root.Length+1).Replace('\','/');sha256=(Get-FileHash -LiteralPath $_.FullName).Hash}})

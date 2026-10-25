@@ -147,6 +147,10 @@ internal static class AuraToolConfigCodecRegistry
     {
         var result = new List<IAuraToolConfigCodec>
         {
+            Codec(Audit(AuraToolModuleIds.RandomRole, TextCatalog.Text("天选模式"), "low"), 1,
+                () => AuraToolsConfigService.RandomRole, _ => { },
+                value => CommitSetting(AuraToolModuleIds.RandomRole, value,
+                    item => AuraToolsConfigService.RandomRole = item, AuraToolsConfigService.SaveRandomRole)),
             Codec(Audit(AuraToolModuleIds.StarterDeck, TextCatalog.Text("自定义开局"), "resource", TextCatalog.Text("卡牌、遗物、继承和模式"), TextCatalog.Text("运行时应用标记")),
                 StarterDeckSettings.CurrentSchemaVersion,
                 () => AuraToolsConfigService.MatchExperience.StarterDeck,

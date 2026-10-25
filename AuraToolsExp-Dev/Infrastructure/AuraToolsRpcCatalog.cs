@@ -4,6 +4,8 @@ internal static class AuraToolsRpcCatalog
 {
     internal static void Register()
     {
+        AuraRpcAdmission.Register<Features.RandomRole.RandomRoleChoiceCommand>(AuraRpcPublication.MemberRequest);
+        AuraRpcAdmission.Register<Features.RandomRole.RandomRoleStartCommand>(AuraRpcPublication.HostOnly);
         AuraRpcAdmission.Register<AuraToolsExp.Dll.Features.Skin.AuraSkinSelectionCommand>(AuraRpcPublication.MemberRequest);
         AuraRpcAdmission.Register<AuraToolsExp.Dll.Features.PixelEmoji.AuraToolsPixelEmojiCommand>(AuraRpcPublication.MemberRequest);
         AuraRpcAdmission.Register<AuraToolsExp.Dll.Features.ModSync.AuraToolsModSyncManifestCommand>(AuraRpcPublication.MemberRequest);

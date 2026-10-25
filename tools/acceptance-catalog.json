@@ -729,6 +729,17 @@
       "requires": []
     },
     {
+      "id": "fixture-lifecycle",
+      "layer": "orchestration",
+      "kind": "script",
+      "path": "tools/Test-AuraGameFixtureLifecycle.ps1",
+      "why": "验证隔离副本在成功、失败、中断后的安全回收，保留日志与证据，拒绝活动进程、越界路径及重解析点，并保护硬链接原文件。",
+      "covers": ["acceptance-harness", "fixture-cleanup"],
+      "arguments": {},
+      "profiles": ["automated", "comprehensive"],
+      "requires": []
+    },
+    {
       "id": "acceptance-harness",
       "layer": "orchestration",
       "kind": "script",
@@ -836,10 +847,105 @@
         "unity-custom-card",
         "host-xlua",
         "acceptance-harness",
+        "fixture-lifecycle",
         "replay-export-content-harness",
         "host-renderer",
         "model-registration"
       ]
+    },
+    {
+      "id": "game-chosen-partner",
+      "layer": "game",
+      "kind": "game",
+      "path": "chosen-partner",
+      "why": "天选模式角色与使魔独立选择、联合开局、单项重选、重试及原生使魔效果一致性。",
+      "covers": [
+        "auratools",
+        "chosen-mode",
+        "ui"
+      ],
+      "arguments": {},
+      "profiles": [
+        "comprehensive",
+        "game"
+      ],
+      "requires": "publish"
+    },
+    {
+      "id": "game-chosen-both",
+      "layer": "game",
+      "kind": "game",
+      "path": "chosen-both",
+      "why": "天选模式角色与使魔独立选择、联合开局、单项重选、重试及原生使魔效果一致性。",
+      "covers": [
+        "auratools",
+        "chosen-mode",
+        "ui"
+      ],
+      "arguments": {},
+      "profiles": [
+        "comprehensive",
+        "game"
+      ],
+      "requires": "publish"
+    },
+    {
+      "id": "game-chosen-both-network",
+      "layer": "game",
+      "kind": "game",
+      "path": "chosen-both-network",
+      "why": "天选模式角色与使魔独立选择、联合开局、单项重选、重试及原生使魔效果一致性。",
+      "covers": [
+        "auratools",
+        "chosen-mode",
+        "network"
+      ],
+      "arguments": {},
+      "profiles": [
+        "comprehensive",
+        "game"
+      ],
+      "requires": [
+        "publish",
+        "network",
+        "rpc-authority"
+      ]
+    },
+    {
+      "id": "game-chosen-mixed-network",
+      "layer": "game",
+      "kind": "game",
+      "path": "chosen-mixed-network",
+      "why": "天选模式角色与使魔独立选择、联合开局、单项重选、重试及原生使魔效果一致性。",
+      "covers": [
+        "auratools",
+        "chosen-mode",
+        "network"
+      ],
+      "arguments": {},
+      "profiles": [
+        "comprehensive",
+        "game"
+      ],
+      "requires": [
+        "publish",
+        "network",
+        "rpc-authority"
+      ]
+    },
+    {
+      "id": "game-random-role",
+      "layer": "game", "kind": "game", "path": "random-role",
+      "why": "问号选角、开始前同步不揭晓、确认丢失后的开局重试与重复同步只抽一次。",
+      "covers": ["auratools", "random-role", "ui"], "arguments": {},
+      "profiles": ["comprehensive", "game"], "requires": ["publish"]
+    },
+    {
+      "id": "game-random-role-network",
+      "layer": "game", "kind": "game", "path": "random-role-network",
+      "why": "两个隔离进程通过原生 KCP 联机，验证房主开始授权、客机隐藏、开局重试与角色提交一致性。",
+      "covers": ["auratools", "random-role", "network"], "arguments": {},
+      "profiles": ["comprehensive", "game"], "requires": ["publish", "network", "rpc-authority"]
     },
     {
       "id": "game-toolbox",

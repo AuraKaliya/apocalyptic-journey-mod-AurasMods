@@ -75,6 +75,9 @@ public sealed partial class Probe : MonoBehaviour
         yield return new WaitForSecondsRealtime(1);
         switch (Kind)
         {
+            case "random-role": case "random-role-network": yield return RandomRole(); break;
+            case "chosen-partner": case "chosen-both": case "chosen-both-network": case "chosen-mixed-network":
+                yield return ChosenMode(); break;
             case "content": yield return Content(); break;
             case "wuna": case "loneer": case "columbina": case "olimya": yield return Role(); break;
             case "replay": yield return Replay(); break;
@@ -301,7 +304,8 @@ public sealed partial class Probe : MonoBehaviour
         File.WriteAllText(Path.Combine(Output, "report.json"), JsonConvert.SerializeObject(new
         {
             success = error == null && failures.Count == 0, scenario = Kind, checks, failures, stage, error, details,
-            excluded = new[] { "remote-network", "subjective-balance", "physical-input" },
+            excluded = Kind == "random-role-network" ? new[] { "steam-relay", "physical-input" }
+                : new[] { "remote-network", "subjective-balance", "physical-input" },
             evidence = "Isolated native game; the report lists exact production operations and outcomes. Initial fixture state and terminal lifecycle signals are distinguished from player journey coverage."
         }, Formatting.Indented));
         Application.Quit(error == null && failures.Count == 0 ? 0 : 1);

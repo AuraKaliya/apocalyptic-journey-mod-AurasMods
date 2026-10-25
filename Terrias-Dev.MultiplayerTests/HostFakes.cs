@@ -57,7 +57,7 @@ public interface IStatusManager { string InstanceId { get; } object? MirrorSc { 
 public sealed class ScriptExecutor { }
 public sealed class FightPlayer { public static FightPlayer? Instance; public IStatusManager? Status; }
 namespace Witch { public class Marker { } }
-namespace Witch.Mod { public sealed class ModConfig { } }
+namespace Witch.Mod { public sealed class ModConfig { public string DirectoryName { get; set; } = ""; } }
 namespace Witch.Core { public sealed class ModHookContext { public object? Target; public object[]? Arguments; } }
 namespace Data.Save
 {
@@ -133,7 +133,13 @@ namespace AuraShared.Core
 }
 namespace Terrias.Dll.Infrastructure
 {
-    public static class TerriasLog { public static void Warn(string message) { } public static void Error(string message, Exception exception) { } }
+    public static class TerriasLog
+    {
+        public static void Info(string message) { }
+        public static void Warn(string message) { }
+        public static void WarnOnce(string key, string message) { }
+        public static void Error(string message, Exception exception) { }
+    }
     public static class DictionaryUtil { public static int ParseInt(string value) => int.TryParse(value, out var result) ? result : 0; }
 }
 namespace Terrias.Dll.GameApi

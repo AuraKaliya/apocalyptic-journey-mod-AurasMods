@@ -1,6 +1,12 @@
 {
   "schemaVersion": 1,
   "scenarios": [
+    {"id":"chosen-partner","project":"tools/SinglePlayerGameProbe/SinglePlayerGameProbe.csproj","assembly":"AuraSinglePlayerGameProbe","argument":"aura-singleplayer-chosen-partner","timeoutSeconds":300,"why":"天选模式仅随机使魔：共用开关、候选池、开始前隐藏、独立重选、失败重试和原生祝福恰好应用一次。"},
+    {"id":"chosen-both","project":"tools/SinglePlayerGameProbe/SinglePlayerGameProbe.csproj","assembly":"AuraSinglePlayerGameProbe","argument":"aura-singleplayer-chosen-both","timeoutSeconds":300,"why":"天选模式同时随机角色和使魔：只重选使魔不重抽角色，起源选择不变，原生开局效果一致。"},
+    {"id":"chosen-both-network","project":"tools/SinglePlayerGameProbe/SinglePlayerGameProbe.csproj","assembly":"AuraSinglePlayerGameProbe","argument":"aura-singleplayer-chosen-both-network","timeoutSeconds":360,"parallelPeers":2,"why":"双进程 KCP 双方同时随机角色使魔，房主开始后揭晓、丢失确认和独立重选后的重试、服务器结果及祝福一致。"},
+    {"id":"chosen-mixed-network","project":"tools/SinglePlayerGameProbe/SinglePlayerGameProbe.csproj","assembly":"AuraSinglePlayerGameProbe","argument":"aura-singleplayer-chosen-mixed-network","timeoutSeconds":360,"parallelPeers":2,"why":"双进程 KCP 房主仅角色随机、客机仅使魔随机，共同开局确认不漏参与者，重试不额外抽取。"},
+    {"id":"random-role","project":"tools/SinglePlayerGameProbe/SinglePlayerGameProbe.csproj","assembly":"AuraSinglePlayerGameProbe","argument":"aura-singleplayer-random-role","timeoutSeconds":300,"why":"随机问号真实选角、开始前普通同步不揭晓、确认消息丢失后的开局重试、真实角色初始化及重复同步只抽一次。"},
+    {"id":"random-role-network","project":"tools/SinglePlayerGameProbe/SinglePlayerGameProbe.csproj","assembly":"AuraSinglePlayerGameProbe","argument":"aura-singleplayer-random-role-network","timeoutSeconds":360,"parallelPeers":2,"why":"两个隔离游戏进程经原生 KCP 联机：客机准备保持问号、房主开始才揭晓、丢失确认后双方重试保留结果、房主接收的角色与客机一致。"},
     {"id":"localization-solar","project":"tools/SinglePlayerGameProbe/SinglePlayerGameProbe.csproj","assembly":"AuraSinglePlayerGameProbe","argument":"aura-singleplayer-localization-solar","timeoutSeconds":600,"why":"日耀回忆英文初始牌组、本源分配、祝福说明与完整整备提交。"},
     {"id":"localization-endless","project":"tools/SinglePlayerGameProbe/SinglePlayerGameProbe.csproj","assembly":"AuraSinglePlayerGameProbe","argument":"aura-singleplayer-localization-endless","timeoutSeconds":600,"why":"无尽之渊英文玩法说明、当前震荡策略说明、开局主题选择与卡组落地。"},
     {"id":"localization","project":"tools/SinglePlayerGameProbe/SinglePlayerGameProbe.csproj","assembly":"AuraSinglePlayerGameProbe","argument":"aura-singleplayer-localization","timeoutSeconds":600,"why":"英文模式标题与语言切换、工具模块设置、精灵属性养成与圣遗物、使魔祝福图鉴的真实显示。"},

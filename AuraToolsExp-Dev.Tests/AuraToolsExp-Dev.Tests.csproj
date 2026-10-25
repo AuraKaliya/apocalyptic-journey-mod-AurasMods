@@ -8,6 +8,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="..\AuraToolsExp-Dev\Features\RandomRole\RandomRoleSelection.cs" Link="RandomRole\RandomRoleSelection.cs" />
     <Compile Include="..\AuraToolsExp-Dev\Infrastructure\AuraToolsText.cs" Link="Infrastructure\AuraToolsText.cs" />
     <Compile Include="..\AuraToolsExp-Dev\Features\CustomCards\CustomCardDocument.cs" Link="CustomCards\CustomCardDocument.cs" />
     <Compile Include="..\AuraToolsExp-Dev\Features\CustomCards\CustomCardLibrary.cs" Link="CustomCards\CustomCardLibrary.cs" />

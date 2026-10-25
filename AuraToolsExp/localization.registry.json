@@ -1,6 +1,15 @@
 {
   "schemaVersion": 1,
   "entries": {
+    "random-role.title": { "zh-Hans": "天选模式", "en": "Chosen Mode" },
+    "random-role.peers": { "zh-Hans": "联机天选模式需要所有玩家启用支持角色与使魔随机选择的 AuraToolsExp，并完成房间能力确认。", "en": "Multiplayer Chosen Mode requires compatible character and companion selection support from every player." },
+    "random-role.description": { "zh-Hans": "角色与使魔均可选择问号，在房主开始冒险时独立随机揭晓。", "en": "Choose question marks for your character and companion. Each is drawn independently when the host starts." },
+    "random-role.summary": { "zh-Hans": "从当前可选角色和使魔中独立等概率抽取", "en": "Independent equal chances for selectable characters and companions" },
+    "random-partner.choice": { "zh-Hans": "随机使魔", "en": "Random Companion" },
+    "random-partner.pending": { "zh-Hans": "随机使魔\n房主开始冒险时揭晓。", "en": "Random Companion\nRevealed when the host starts the adventure." },
+    "random-role.choice": { "zh-Hans": "随机角色", "en": "Random Character" },
+    "random-role.pending": { "zh-Hans": "随机角色\n准备时保持问号，房主开始冒险后揭晓。", "en": "Random Character\nYour character stays hidden until the host starts the adventure." },
+    "random-role.failure": { "zh-Hans": "天选模式未能完成，请检查可选角色、使魔或等待玩家重新准备后重试。已抽出的结果会保留。", "en": "Chosen Mode could not finish. Check available characters and companions or wait for players to ready up, then retry. Existing results will be kept." },
     "text.71ef88ae540c": {
       "zh-Hans": "标准预设",
       "en": "Standard Preset"

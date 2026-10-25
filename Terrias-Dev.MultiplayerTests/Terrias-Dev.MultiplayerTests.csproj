@@ -11,6 +11,9 @@
     <Compile Include="../Terrias-Dev/Contracts/EmberSynchronizationContracts.cs" Link="Production/EmberSynchronizationContracts.cs" />
     <Compile Include="../Terrias-Dev/Contracts/TerriasRpcSender.cs" Link="Production/TerriasRpcSender.cs" />
     <Compile Include="../Terrias-Dev/Infrastructure/TerriasIds.cs" Link="Production/TerriasIds.cs" />
+    <Compile Include="../Terrias-Dev/Infrastructure/TerriasLocale.cs" Link="Production/TerriasLocale.cs" />
+    <Compile Include="../Terrias-Dev/Infrastructure/TerriasLocalizedText.cs" Link="Production/TerriasLocalizedText.cs" />
+    <Compile Include="../Terrias-Dev/Infrastructure/TerriasTextCatalog.cs" Link="Production/TerriasTextCatalog.cs" />
     <Compile Include="../Terrias-Dev/Infrastructure/TerriasContentIdCompatibility.cs" Link="Production/TerriasContentIdCompatibility.cs" />
   </ItemGroup>
 </Project>

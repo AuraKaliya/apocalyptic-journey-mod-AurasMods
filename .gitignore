@@ -158,3 +158,6 @@ env/
 !/AuraToolsExp/TrainingWorker/AuraFoundationTrainer.SimulationViewer.exe
 
 /artifacts
+
+/outputs
+/output

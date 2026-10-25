@@ -1,8 +1,15 @@
 {
   "schemaVersion": 1,
-  "releaseBaseline": "0.12.2",
+  "releaseBaseline": "0.13.0",
   "globalExactModVersionRequired": false,
   "features": [
+    {
+      "id": "gameplay.random-role",
+      "minimumSupportedVersion": 2,
+      "currentVersion": 2,
+      "requiredCapabilities": ["independent-role-partner-selection.v2", "host-start-barrier.v2"],
+      "fallback": "Reject Chosen Mode selections until every lobby peer acknowledges the required v2 capabilities; keep ordinary native choices available."
+    },
     {
       "id": "presentation.skin",
       "currentVersion": 1,

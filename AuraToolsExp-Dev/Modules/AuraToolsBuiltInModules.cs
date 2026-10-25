@@ -43,6 +43,7 @@ internal static class AuraToolsBuiltInModules
             CardUseAudioModule(),
             VoiceModule(),
             StarterDeckModule(),
+            RandomRoleModule(),
             CustomCardsModule(),
             FeastModule(),
             FeastCgModule(),
@@ -87,6 +88,16 @@ internal static class AuraToolsBuiltInModules
             AuraToolsLoggingSettingsPage.Show,
             new[] { TextCatalog.Text("日志"), "log", TextCatalog.Text("诊断") });
     }
+
+    private static IAuraToolModule RandomRoleModule() => Module(
+        AuraToolModuleIds.RandomRole, "gameplay", 112, 39,
+        TextCatalog.Text("天选模式"), TextCatalog.Text("角色与使魔均可选择问号，在房主开始冒险时独立随机揭晓。"),
+        context => Features.RandomRole.AuraToolsRandomRoleRuntime.Initialize(context.ModConfig),
+        () => AuraToolsConfigService.RandomRole.Enabled,
+        enabled => { AuraToolsConfigService.RandomRole.Enabled = enabled; AuraToolsConfigService.SaveRandomRole(); },
+        () => State(AuraToolModuleIds.RandomRole, AuraToolsConfigService.RandomRole.Enabled,
+            TextCatalog.Text("从当前可选角色和使魔中独立等概率抽取")),
+        null, new[] { TextCatalog.Text("天选模式"), TextCatalog.Text("角色") });
 
     private static IAuraToolModule CustomCardsModule()
     {

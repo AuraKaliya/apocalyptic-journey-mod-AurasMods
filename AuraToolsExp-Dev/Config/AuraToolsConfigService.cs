@@ -46,6 +46,7 @@ public static class AuraToolsConfigService
     public static LobbyStatusSettings LobbyStatus { get; internal set; } = new();
 
     public static AdventureArchiveSettings AdventureArchive { get; internal set; } = new();
+    public static AuraToolsRandomRoleSettings RandomRole { get; internal set; } = new();
 
     public static string ModDirectory => AuraToolsPaths.PackageDirectory;
 
@@ -247,6 +248,8 @@ public static class AuraToolsConfigService
         PresetLibrary.Normalize();
         SaveModuleSetting(AuraToolModuleIds.PresetLibrary, PresetLibrary);
     }
+
+    public static void SaveRandomRole() => SaveModuleSetting(AuraToolModuleIds.RandomRole, RandomRole);
 
     public static void SaveModHealth()
     {
@@ -589,6 +592,7 @@ public static class AuraToolsConfigService
             AuraToolModuleIds.AdventureArchive,
             AdventureArchive,
             ref migrated);
+        RandomRole = LoadModuleSetting(AuraToolModuleIds.RandomRole, new AuraToolsRandomRoleSettings(), ref migrated);
 
         Audio.Normalize();
         MatchExperience.Normalize();
@@ -704,6 +708,7 @@ public static class AuraToolsConfigService
         SaveModuleSetting(
             AuraToolModuleIds.AdventureArchive,
             AdventureArchive);
+        SaveRandomRole();
     }
 
     private static void SaveMatchExperienceModule<T>(string moduleId, T settings)
