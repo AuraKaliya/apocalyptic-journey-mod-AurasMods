@@ -48,6 +48,7 @@ public sealed partial class Probe
         yield return Stable();
         yield return Until(() => FightUI.cardItemList.All(c => c.enabled), "native draw views ready");
         CommonApiCase();
+        VerifyStatusAnchors();
         yield return Stable();
         var exported = BattleRulesExport.Capture(); File.WriteAllBytes(Path.Combine(Output, "action-catalogue.aurarules"), exported.Bytes);
         var catalogue = RuleArchive.ReadCandidate(exported.Bytes);
@@ -89,6 +90,7 @@ public sealed partial class Probe
             stage = "independent action prediction " + definition;
             var item = FightUI.cardItemList.First(c => c.dataConfig.data["Id"] == definition);
             var physical = item.dataConfig;
+            RecordGeometry("before-" + label);
             var before = Capture("before-" + label);
             var card = before.Snapshot.Entities.Single(e => e.Kind == EntityKind.Card && e.Fields["vars/InstanceID"].AsText() == physical.InstanceID).Id;
             var battle = before.Snapshot.Entities.Single(e => e.Kind == EntityKind.Battle);
@@ -106,6 +108,7 @@ public sealed partial class Probe
             Check(!frameTrace.Overflowed && frameTrace.Samples.Count > 0, "native frame inputs are complete: " + label);
             File.WriteAllText(Path.Combine(Output, "frame-inputs-" + label + ".json"), JsonConvert.SerializeObject(frameTrace.Samples, Formatting.Indented));
             var after = Capture("after-" + label);
+            RecordGeometry("after-" + label);
             RecordWorldTransition(label, "play", "before-" + label, "after-" + label, frameTrace,
                 new Newtonsoft.Json.Linq.JObject { ["card"] = card, ["target"] = target });
             Check(true, "native action and ready boundary captured: " + label);

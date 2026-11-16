@@ -34,7 +34,9 @@ public static class RuleArchive
 {
     public const int MaximumArchiveBytes = 64 * 1024 * 1024;
     public const int MaximumMemberBytes = 32 * 1024 * 1024;
+    public const int MaximumProgramMemberBytes = 64 * 1024 * 1024;
     public const int MaximumExpandedBytes = 128 * 1024 * 1024;
+    private static int MemberLimit(string name) => name == "manifest.json" ? RuleProgramJson.MaximumRecordBytes : name == "programs.jsonl" ? MaximumProgramMemberBytes : MaximumMemberBytes;
     public static readonly IReadOnlyList<string> MemberNames = Array.AsReadOnly(new[]
         { "definitions.jsonl", "programs.jsonl", "acquisition.jsonl", "campaign.json", "scenario.json", "coverage.jsonl", "encoding.json" });
     private static readonly UTF8Encoding Utf8 = new(false, true);
@@ -48,7 +50,8 @@ public static class RuleArchive
         foreach (var name in MemberNames)
         {
             var bytes = files[name] ?? throw new InvalidDataException("Null rule member.");
-            if (bytes.Length > MaximumMemberBytes || (total += bytes.Length) > MaximumExpandedBytes) throw new InvalidDataException("Rule members exceed size limits.");
+            if (bytes.Length > MemberLimit(name)) throw new InvalidDataException("Rule member exceeds size limit: " + name + " (" + bytes.Length + "/" + MemberLimit(name) + ").");
+            if ((total += bytes.Length) > MaximumExpandedBytes) throw new InvalidDataException("Rule members exceed total expanded size limit.");
             copy.Add(name, (byte[])bytes.Clone());
         }
         ValidateContent(copy);
@@ -80,14 +83,14 @@ public static class RuleArchive
             {
                 var name = entry.FullName;
                 if (name != "manifest.json" && !MemberNames.Contains(name) || !names.Add(name)) throw new InvalidDataException("Unknown, duplicate or noncanonical archive path.");
-                if (entry.Length < 0 || entry.Length > (name == "manifest.json" ? RuleProgramJson.MaximumRecordBytes : MaximumMemberBytes))
+                if (entry.Length < 0 || entry.Length > MemberLimit(name))
                     throw new InvalidDataException("Expanded member exceeds limit.");
                 using var input = entry.Open(); using var output = new MemoryStream(); var buffer = new byte[65536];
                 int count;
                 while ((count = input.Read(buffer, 0, buffer.Length)) != 0)
                 {
                     expanded += count;
-                    if (output.Length + count > MaximumMemberBytes || expanded > MaximumExpandedBytes) throw new InvalidDataException("Expanded archive exceeds limit.");
+                    if (output.Length + count > MemberLimit(name) || expanded > MaximumExpandedBytes) throw new InvalidDataException("Expanded archive exceeds limit.");
                     output.Write(buffer, 0, count);
                 }
                 if (output.Length != entry.Length) throw new InvalidDataException("Archive member length changed while reading.");

@@ -44,6 +44,7 @@ public static class Entry
         RunStep("CG registry", () => AuraCgRegistryRuntime.RegisterManifest(modConfig, AuraToolsIds.ModId));
         RunStep("content shared resource discovery", () => AuraToolsSharedResourceDiscoveryRuntime.Initialize(modConfig), "shared core", "config");
         RunStep("ui transition guard", () => UiTransitionGuardRuntime.Initialize(modConfig, AuraToolsIds.ModId));
+        RunStep("status anchor projection", () => Features.BattlePresentation.StatusAnchorRuntime.Initialize());
         RunStep("tool modules", () => AuraToolModuleHost.Initialize(modConfig), "shared core", "shared game data", "rpc authority", "config", "localization catalog");
         RunStep("settings", () => AuraToolsSettingsRuntime.Initialize(modConfig), "shared core", "config", "tool modules");
 

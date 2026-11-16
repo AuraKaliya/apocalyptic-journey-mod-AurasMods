@@ -298,6 +298,7 @@ internal sealed partial class NativeCapturePass
         }
         var blessingRuntime = ReadField(typeof(Singleton<BlessingRelic>), "Instance");
         var effects = ReadField(typeof(Singleton<EffectManager>), "Instance");
+        PutScalar(battle, "entry/playerCount", ReadField(typeof(GameEntryUI), "playerCount"));
         battle["presentation/mainCameraPresent"] = StateValue.Boolean(UnityEngine.Camera.main != null);
         battle["presentation/timeScale"] = StateValue.Float32(UnityEngine.Time.timeScale);
         var uiManager = ReadField(typeof(Witch.UI.UIManager), "Instance");

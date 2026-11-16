@@ -24,12 +24,13 @@ if (args.Length == 6 && args[0] == "--freeze-scope")
         "tools/AuraToolsRuleCompiler/BindingSourceIdentity.cs", "tools/AuraToolsRuleCompiler/Program.cs", "tools/AuraToolsRuleCompiler/AuraToolsRuleCompiler.csproj" }) identities.Add(FileIdentity(toolSource));
     // Binding/compiler/runtime edits invalidate their prior compilation proof too,
     // even when the report file itself has not been regenerated yet.
-    foreach (var sourceRoot in new[] { "AuraToolsExp.BattleCore", "AuraToolsExp-Dev/Features/BattleCapture" })
+    foreach (var sourceRoot in new[] { "AuraToolsExp.BattleCore", "AuraToolsExp-Dev/Features/BattleCapture", "AuraToolsExp-Dev/Features/BattlePresentation" })
         foreach (var source in Directory.EnumerateFiles(sourceRoot, "*.cs", SearchOption.AllDirectories)
             .Where(p => !p.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Any(part => part is "bin" or "obj"))
             .OrderBy(p => p, StringComparer.Ordinal)) identities.Add(FileIdentity(source));
     identities.Add(FileIdentity("AuraToolsExp.BattleCore/AuraToolsExp.BattleCore.csproj"));
     identities.Add(FileIdentity("AuraToolsExp-Dev/AuraToolsExp.Dll.csproj"));
+    identities.Add(FileIdentity("AuraToolsExp-Dev/Entry.cs"));
     scope["inputs"] = identities.DeepClone();
     var scopePath = Path.Combine(directory, "required-scope.json"); File.WriteAllText(scopePath, scope.ToString(Formatting.Indented));
     identities.Add(FileIdentity(scopePath));

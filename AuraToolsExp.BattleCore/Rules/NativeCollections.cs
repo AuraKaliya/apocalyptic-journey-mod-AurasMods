@@ -46,11 +46,13 @@ public static class NativeCollections
         return context;
     }
     public static IEnumerable<KeyValuePair<string, RulePrimitive>> Bindings => new[] { "count", "at", "copy", "remove-at", "enumerator", "move-next", "current", "effect-list", "effect-callback", "buffs", "array-at", "array-count" }
-        .Concat(new[]{"new-reference","new-string","new-status","add","add-string","at-string","where","where-iterator","set-current","effect-create","clear","remove","contains","select","distinct","reverse","sequence-kind","distinct-accept","reverse-ready","contains-value","remove-value","add-range","copy-status"}).Select(key => new KeyValuePair<string, RulePrimitive>("native.collection." + key, (s,a) => Apply(s,key,a)));
+        .Concat(new[]{"to-array","new-reference","new-string","new-status","add","add-string","at-string","where","where-iterator","set-current","effect-create","clear","remove","contains","select","distinct","reverse","sequence-kind","distinct-accept","reverse-ready","contains-value","remove-value","add-range","copy-status"}).Select(key => new KeyValuePair<string, RulePrimitive>("native.collection." + key, (s,a) => Apply(s,key,a)));
     private static StateValue Apply(SnapshotBuilder state, string key, IReadOnlyList<StateValue> a)
     {
+        if(key=="to-array")return StateValue.Reference(Create(state,Items(state,a[0].AsReference()),array:true));
         if(key.StartsWith("new-",StringComparison.Ordinal)){var fresh=Create(state,System.Array.Empty<long>());if(key=="new-status"){var row=state.Entities[fresh];state.Entities[fresh]=new StateEntity(row.Id,row.Kind,NativeStatusLists.Definition,row.OwnerId,row.Lifetime,row.Fields);}return StateValue.Reference(fresh);}
         var id = a[0].AsReference();
+        if (key == "enumerator" && id == 0) throw new ArgumentNullException("source");
         if(key=="select"||key=="distinct"||key=="reverse"){var sequence=CilHeap.Next(state);state.Entities[sequence]=new StateEntity(sequence,EntityKind.StateBlock,Sequence,0,StateLifetime.Continuation,new Dictionary<string,StateValue>{["source"]=a[0],["operation"]=StateValue.Text(key),["predicate"]=a.Count>1?a[1]:StateValue.Reference(0)});return StateValue.Reference(sequence);}
         if(key=="sequence-kind")return StateValue.Text(state.Entities[id].Fields.TryGetValue("operation",out var operation)?operation.AsText():"list");
         if(key=="distinct-accept")
@@ -92,7 +94,7 @@ public static class NativeCollections
                 var found=items.Select((item,index)=>(value:Unbox(state,item),index)).FirstOrDefault(p=>p.value.Kind==a[1].Kind&&(p.value.Kind==StateValueKind.Text?p.value.AsText()==a[1].AsText():p.value.AsReference()==a[1].AsReference()));
                 if(found.value==null)return StateValue.Boolean(false);if(key=="remove-value"){var changed=items.ToList();changed.RemoveAt(found.index);Replace(state,id,changed);}return StateValue.Boolean(true);
             case "count": case "array-count": return StateValue.Int32(items.Count);
-            case "at": case "array-at": var index = a[1].AsInt32(); if (index < 0 || index >= items.Count) { if (key == "array-at") throw new IndexOutOfRangeException(); throw new ArgumentOutOfRangeException("index"); } return StateValue.Reference(items[index]);
+            case "at": case "array-at": var index = a[1].AsInt32(); if (index < 0 || index >= items.Count) { if (key == "array-at") throw new IndexOutOfRangeException(); throw new ArgumentOutOfRangeException("index"); } return key == "array-at" ? Unbox(state,items[index]) : StateValue.Reference(items[index]);
             case "copy-status":var clone=Create(state,items);var cloned=state.Entities[clone];state.Entities[clone]=new StateEntity(clone,cloned.Kind,NativeStatusLists.Definition,cloned.OwnerId,cloned.Lifetime,cloned.Fields);return StateValue.Reference(clone);
             case "copy": return StateValue.Reference(Create(state, items));
             case "remove-at": var copy = items.ToList(); copy.RemoveAt(a[1].AsInt32());Replace(state,id,copy); return StateValue.Reference(0);

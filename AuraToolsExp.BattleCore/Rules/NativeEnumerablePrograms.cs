@@ -24,6 +24,7 @@ public static class NativeEnumerablePrograms
         }
         foreach(var operation in new[]{"count","first","any"}){b=new NativeFlowBuilder("native.collection.");b.I("where","filtered","source","predicate");b.Call(Prefix+operation,"value","filtered");b.Return("value");result.Add(b.Build(Prefix+operation+"-if","source","predicate"));}
         result.Add(new RuleProgram(Prefix+"invoke-action",new[]{"callback","item"},new[]{new RuleInstruction(RuleCode.CallDelegate,arguments:new[]{"callback","item"}),new RuleInstruction(RuleCode.Return)}));
+        b = new NativeFlowBuilder("native.collection."); b.Call(Prefix + "to-list", "list", "source"); b.I("to-array", "array", "list"); b.Return("array"); result.Add(b.Build(Prefix + "to-array", "source"));
         return result.ToArray();
     }
 }

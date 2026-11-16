@@ -266,7 +266,7 @@ public static class CilRuleCompiler
         void Constant(string target, StateValue value) => Emit(new RuleInstruction(RuleCode.Constant, target, value: value));
         void Scalar(string key, string target, params string[] inputs) => Emit(new RuleInstruction(RuleCode.Scalar, target, key: key, arguments: inputs));
         CilValue Pop() { if (flow.Stack.Count == 0) throw new InvalidOperationException("stack-underflow:" + op.Offset); var last = flow.Stack[flow.Stack.Count - 1]; flow.Stack.RemoveAt(flow.Stack.Count - 1); return last; }
-        void Need(CilValue value, string type) { if (value.Type != type && !(value.Type == "null" && Reference(type)) && !(type == "object" && Reference(value.Type)) && !(type.EndsWith("-list",StringComparison.Ordinal)&&value.Type=="array:"+type.Substring(0,type.Length-5)) && !(type=="unity-object"&&value.Type=="card-view") && !(type.StartsWith("delegate:System.Delegate", StringComparison.Ordinal) && value.Type.StartsWith("delegate:", StringComparison.Ordinal)) && !(type == "method" && value.Type == "method")) throw new NotSupportedException("operand-type:" + op.Offset + ":" + value.Type + "/" + type); }
+        void Need(CilValue value, string type) { if (value.Type != type && !(value.Type == "null" && Reference(type)) && !(type == "object" && Reference(value.Type)) && !(type.EndsWith("-list",StringComparison.Ordinal)&&value.Type=="array:"+type.Substring(0,type.Length-5)) && !(type=="unity-object"&&(value.Type=="card-view"||value.Type=="actor")) && !(type.StartsWith("delegate:System.Delegate", StringComparison.Ordinal) && value.Type.StartsWith("delegate:", StringComparison.Ordinal)) && !(type == "method" && value.Type == "method")) throw new NotSupportedException("operand-type:" + op.Offset + ":" + value.Type + "/" + type); }
         void Push(CilValue value) => flow.Stack.Add(value);
         var name = op.Code.Name!; var height = flow.Stack.Count;
         var fallthrough = new[] { op.Next };
@@ -394,7 +394,7 @@ public static class CilRuleCompiler
         }
         Push(new CilValue("i4")); return fallthrough;
     }
-    private static bool Reference(string type) => type == "null" || type == "text" || type == "object" || type.StartsWith("heap:", StringComparison.Ordinal) || type.StartsWith("delegate:", StringComparison.Ordinal) || type.StartsWith("array:", StringComparison.Ordinal) || type.EndsWith("-list",StringComparison.Ordinal) || new[]{"card-manager","role","card-view","unity-object","string-set","float-map"}.Contains(type) || type == "config" || type == "executor" || type == "vars" || type == "int-map" || type == "status" || type == "buff" || type == "dice-wrapper" || type == "dice" || type == "dice-state";
+    private static bool Reference(string type) => type == "null" || type == "text" || type == "object" || type.StartsWith("heap:", StringComparison.Ordinal) || type.StartsWith("delegate:", StringComparison.Ordinal) || type.StartsWith("array:", StringComparison.Ordinal) || type.EndsWith("-list",StringComparison.Ordinal) || new[]{"actor","card-manager","role","card-view","unity-object","string-set","float-map"}.Contains(type) || type == "config" || type == "executor" || type == "vars" || type == "int-map" || type == "status" || type == "buff" || type == "dice-wrapper" || type == "dice" || type == "dice-state";
 
     private static List<Op> Decode(MethodInfo method, byte[] bytes)
     {

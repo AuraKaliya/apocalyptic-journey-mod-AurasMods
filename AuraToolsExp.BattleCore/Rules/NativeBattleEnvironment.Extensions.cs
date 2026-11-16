@@ -8,7 +8,7 @@ namespace AuraToolsExp.BattleCore.Rules;
 public sealed partial class NativeBattleEnvironment
 {
     private IEnumerable<KeyValuePair<string, RulePrimitive>> ExtensionBindings => new[] { "buff-config", "definition", "dynamic", "dynamic-get", "dynamic-get-zero", "dynamic-set", "text-contains", "null", "log", "achievement", "level", "enemy-level", "payload-id", "payload-damageType", "role", "blessings", "truth", "clear-status", "payload", "route", "PureChangeHp", "ChangeMaxHp", "RemoveBuff", "RemoveAllBadBuff", "is-player", "power", "power-empty", "power-payload", "draw-valid", "draw-refill", "shuffle-event", "random-card", "change-skill", "process-effect", "spend", "popularity-buff", "popularity", "refresh-skills", "add-deck-targets", "restore-add-deck", "add-deck", "random-pool", "unarmed-create", "relic-own-finish", "equip-allowed", "relic-context", "equip-move", "dirty-relic-views", "old-relic-views", "old-view-owner", "relic-configs", "relic-view-add", "relic-view-finish" }
-        .Concat(new[]{"repeat-count","repeat-more","difficulty","power-cost","max-power","dynamic-item","dynamic-has","deck-arguments","deck-route","ui-present","cache-tag","has-init","relic-dirty","battle","cache-tag-arg"}).Select(key => new KeyValuePair<string, RulePrimitive>("native.extension." + key, (s,a) => new NativeBattleEnvironment(s,this).ExtensionStep(key,a)));
+        .Concat(new[]{"player-count","enemy-count","repeat-count","repeat-more","difficulty","power-cost","max-power","dynamic-item","dynamic-has","deck-arguments","deck-route","ui-present","cache-tag","has-init","relic-dirty","battle","cache-tag-arg"}).Select(key => new KeyValuePair<string, RulePrimitive>("native.extension." + key, (s,a) => new NativeBattleEnvironment(s,this).ExtensionStep(key,a)));
     private StateValue? ExtensionStep(string op, IReadOnlyList<StateValue> a)
     {
         var owner = a.Count > 0 && a[0].Kind == StateValueKind.EntityReference ? a[0].AsReference() : 0;
@@ -17,13 +17,13 @@ public sealed partial class NativeBattleEnvironment
             case "battle":return StateValue.Reference(battle);case "cache-tag-arg":RefreshCardTags(a[1].AsReference());return null;
             case "buff-config": return Field(owner, "config");
             case "definition":
-                var hash = state.Entities[owner].Definition; if (state.Entities[battle].Fields.TryGetValue("definitions/" + hash, out var existing)) return existing;
-                var id = CilHeap.Next(state); var values = ((JObject)Definition(owner)).Properties().ToDictionary(p => "vars/" + p.Name, p => StateValue.Text((string?)p.Value ?? ""));
-                state.Entities[id] = new StateEntity(id, EntityKind.StateBlock, "native:DefinitionMap", 0, StateLifetime.Instance, values); Write(battle, "definitions/" + hash, StateValue.Reference(id)); return StateValue.Reference(id);
+                return StateValue.Reference(DefinitionMap(new JObject { ["hash"] = state.Entities[owner].Definition, ["fields"] = Definition(owner) }));
             case "dynamic": return Field(owner, "status/dynamicMap");
             case "dynamic-get": case "dynamic-get-zero": if (owner == 0) throw new ArgumentNullException("dictionary"); return NativeFloatMaps.Get(state, owner, a[1], op == "dynamic-get" ? a[2] : StateValue.Float32(0));
             case "dynamic-item": return NativeFloatMaps.Get(state, owner, a[1]);
             case "dynamic-has": return StateValue.Boolean(NativeFloatMaps.Contains(state, owner, a[1]));
+            case "player-count": return Field(battle,"entry/playerCount");
+            case "enemy-count": return Field(battle,"enemy/count");
             case "difficulty": return StateValue.Text(Int(adventure, "save/HardLevel").ToString(culture));
             case "power-cost": return Field(battle, "player/TotalCost");
             case "max-power":
@@ -111,6 +111,15 @@ public sealed partial class NativeBattleEnvironment
             case "relic-view-finish":Write(owner,"moneyDirty",StateValue.Boolean(true));return null;
             default: throw new NotSupportedException(op);
         }
+    }
+    private long DefinitionMap(JObject row)
+    {
+        var hash = (string)row["hash"]!;
+        if (state.Entities[battle].Fields.TryGetValue("definitions/" + hash, out var existing)) return existing.AsReference();
+        var id = CilHeap.Next(state);
+        state.Entities[id] = new StateEntity(id, EntityKind.StateBlock, "native:DefinitionMap", 0, StateLifetime.Instance,
+            ((JObject)row["fields"]!).Properties().ToDictionary(p => "vars/" + p.Name, p => StateValue.Text((string?)p.Value ?? "")));
+        Write(battle, "definitions/" + hash, StateValue.Reference(id)); return id;
     }
     private IReadOnlyList<long> DrawRewardDefinitions(string type,int count)
     {

@@ -12,9 +12,11 @@ internal sealed class NativeCilBindings : ICilInstructionBindings
     internal static readonly NativeCilBindings Instance = new();
     public string TypeOf(Type type)
     {
+        if (type.IsArray && type.GetArrayRank() == 1 && !type.GetElementType()!.IsValueType) { var element = TypeOf(type.GetElementType()!); if (!element.StartsWith("opaque:", StringComparison.Ordinal)) return "array:" + element; }
         var collection=CollectionType(type);if(collection!=null)return collection;
         if (type.IsByRef) return "&" + TypeOf(type.GetElementType()!);
         if (type == typeof(object)) return "object";
+        if (typeof(OtherObj).IsAssignableFrom(type)) return "actor";
         if (type == typeof(IntPtr)) return "method";
         if (typeof(Delegate).IsAssignableFrom(type)) return "delegate:" + type.AssemblyQualifiedName;
         if (type == typeof(int) || type == typeof(uint) || type == typeof(bool) || type == typeof(IStatusManager.State)) return "i4";
@@ -74,6 +76,7 @@ internal sealed class NativeCilBindings : ICilInstructionBindings
         }
         if(type==typeof(Enumerable)&&method.IsGenericMethod&&parameters.Length>0&&(inputs[0].EndsWith("-list",StringComparison.Ordinal)||inputs[0].StartsWith("array:",StringComparison.Ordinal)))
         {
+            if(name=="ToArray" && parameters.Length==1)return new CilEffectBinding(inputs,result,NativeEnumerablePrograms.Prefix+"to-array",operation:RuleCode.Call);
             if(name=="Where")return Primitive("native.collection.where");
             if(name=="Select")return Primitive("native.collection.select");
             if(name=="Distinct"&&parameters.Length==1)return Primitive("native.collection.distinct");
@@ -81,6 +84,8 @@ internal sealed class NativeCilBindings : ICilInstructionBindings
             var entry=name switch{"ToList"=>result=="status-list"?"to-status":"to-list","Count"=>"count","FirstOrDefault"=>"first","Any"=>"any",_=>null};
             if(entry!=null)return new CilEffectBinding(inputs,result,NativeEnumerablePrograms.Prefix+entry+(parameters.Length==2?"-if":""),operation:RuleCode.Call,booleanResult:method.ReturnType==typeof(bool));
         }
+        if (type == typeof(OtherObj) && new[] { "get_Attack", "set_Attack", "get_Defend", "set_Defend", "get_ActionCount", "set_ActionCount", "get_MaxActionCount", "set_MaxActionCount" }.Contains(name))
+            return Primitive("native.actor." + name.Replace('_', '-'));
         if(type==typeof(HashSet<string>)&&name=="Contains")return Primitive("native.card-object.tag");
         if(type==typeof(UnityEngine.Object)&&(name=="op_Equality"||name=="op_Inequality"))return Primitive(name=="op_Equality"?"native.card-object.equal":"native.card-object.not-equal");
         if(type!=null&&typeof(CardItem).IsAssignableFrom(type))
@@ -129,6 +134,9 @@ internal sealed class NativeCilBindings : ICilInstructionBindings
         if (type == typeof(ScriptExecutor.PlayerInfo) && name == "get_SkillTime" && parameters.Length == 0) return Primitive("native.int-map.skill-time");
         if (type == typeof(ScriptExecutor.PlayerInfo))
         {
+            if (name == "EventTrigger") return new CilEffectBinding(inputs, result, NativeCombatExtensionPrograms.Prefix + "emit-global", operation: RuleCode.Call);
+            if (name == "get_PlayerCount") return Primitive("native.extension.player-count");
+            if (name == "get_enemyCount") return Primitive("native.extension.enemy-count");
             if (name == "GetTagDiff") return Primitive("native.extension.difficulty");
             if (name == "get_PowerCost") return Primitive("native.extension.power-cost");
             if(new[]{"get_Hp","get_MaxHp","get_Power","get_MaxPower","get_MoneyMultiplier","get_MainVarUpperBound","get_SecondaryVarUpperBound","get_OtherVarUpperBound"}.Contains(name))return Primitive("native.role-api."+name.Replace('_','-'));
@@ -167,6 +175,10 @@ internal sealed class NativeCilBindings : ICilInstructionBindings
         }
         if (type == typeof(ScriptExecutor) || type == typeof(IScriptExecutor))
         {
+            if (name == "UpdateSkillTime") return Primitive("native.extension.refresh-skills");
+            if (name == "GetEnemy" || name == "GetPartner") return Primitive("native.actor." + (name == "GetEnemy" ? "enemy" : "partner"));
+            if (name == "GetcardsByRarity") return Primitive("native.p3.cards-by-rarity");
+            if (name == "AddDamageFilter") return Primitive("native.p3.add-damage-filter");
             if (name == "RepeatByBuffLevel" && parameters.SequenceEqual(new[] { typeof(string), typeof(Action) }))
                 return new CilEffectBinding(inputs, result, NativeCombatExtensionPrograms.Prefix + "repeat-buff", operation: RuleCode.Call);
             if(name=="Resentment")return new CilEffectBinding(inputs,result,NativeAdventureScriptPrograms.Prefix+"resentment",operation:RuleCode.Call);if(name=="OutFightSelectCardToAction")return new CilEffectBinding(inputs,result,NativeAdventureScriptPrograms.Prefix+"out-deck",operation:RuleCode.Call);if(name=="MoonUse")return new CilEffectBinding(inputs,result,NativeAdventureScriptPrograms.Prefix+"moon",operation:RuleCode.Call);if(name=="EnchGetCard")return Primitive("native.adventure-script.ench-card");if(name=="GetMainOriginKey")return Primitive("native.adventure-script.main-origin");if(name=="EndTheGame")return Primitive("native.adventure-script.end-game");if(name=="set_Self")return Primitive("native.adventure-script.set-self");
@@ -219,6 +231,7 @@ internal sealed class NativeCilBindings : ICilInstructionBindings
         if ((type == typeof(IDataConfig)||type==typeof(DataConfig)) && name == "get_Vars") return new CilEffectBinding(inputs, result, identityArgument: 0);
         if (type == typeof(IStatusManager) || type == typeof(StatusManager))
         {
+            if(name=="UnDamageCalucate")return Primitive("native.p3.received-damage");
             if(name=="DamageCalculate")return Primitive("native.p3.damage-calculate");
             if (name == "get_InstanceId" && parameters.Length == 0) return Primitive("native.skill-effect.unit-id");
             if (name == "get_state" && parameters.Length == 0) return Primitive("native.cil.state");

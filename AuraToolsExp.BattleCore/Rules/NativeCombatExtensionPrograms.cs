@@ -77,6 +77,7 @@ public static class NativeCombatExtensionPrograms
         a.Label("loop"); a.I("repeat-more", "more", "index", "count"); a.Branch("more", "invoke"); a.Return();
         a.Label("invoke"); a.Delegate("", "callback"); a.Increment("index"); a.Jump("loop"); a.Return();
         result.Add(a.Build(Prefix + "repeat-buff", "executor", "buffId", "callback"));
+        a = B(); a.C("nil", StateValue.Reference(0)); a.Emit("name", "nil", "nil"); a.Return(); result.Add(a.Build(Prefix + "emit-global", "name"));
         return result.ToArray();
     }
 }

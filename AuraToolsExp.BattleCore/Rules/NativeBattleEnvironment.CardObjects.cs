@@ -24,7 +24,7 @@ public sealed partial class NativeBattleEnvironment
     private StateValue? CardObjectStep(string op,IReadOnlyList<StateValue>a)
     {
         var id=a.Count>0&&a[0].Kind==StateValueKind.EntityReference?a[0].AsReference():0;
-        bool Null(long value)=>value==0||state.Entities[value].Fields.TryGetValue("destroyed",out var destroyed)&&destroyed.AsBoolean();
+        bool Null(long value) => NativeActorPrimitives.IsNull(state, value);
         switch(op)
         {
             case "as-config":return StateValue.Reference(id!=0&&state.Entities[id].Fields.ContainsKey("definitionId")&&state.Entities[id].Fields.ContainsKey("executor")?id:0);

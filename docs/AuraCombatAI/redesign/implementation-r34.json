@@ -1,0 +1,148 @@
+{
+  "schemaVersion": 1,
+  "recordId": "implementation-r34",
+  "recordedDate": "2026-11-16",
+  "previousRecord": "implementation-r33.json",
+  "productScope": "AuraToolsExp",
+  "baselineCommit": "81d0696ba00425ba88b39fbd9a1adace78e4d6b8",
+  "recordStatus": "status-anchor-boundary-repair-qualified-common-bindings-extended",
+  "activeStage": "P5",
+  "lastQualifiedStage": "P1",
+  "phaseQualified": false,
+  "modelDecisionReady": false,
+  "modelDevelopmentStarted": false,
+  "trainingEligible": false,
+  "automaticControlEnabled": false,
+  "counts": {
+    "rootGroups": 35,
+    "nativeEntries": 103,
+    "externalOperations": 32,
+    "definitions": 2376,
+    "bindings": 4168,
+    "compiledBindings": 4023,
+    "uncompiledBindings": 145,
+    "verifiedEmptyCallbacks": 561,
+    "dispatchEvolutionPending": 0,
+    "acquisitionCandidates": 639
+  },
+  "repairDelta": {
+    "newlyCompiledBindings": 21,
+    "regressions": 0,
+    "remainingBindings": 145,
+    "remainingNonemptyLua": 12
+  },
+  "geometryRepair": {
+    "owner": "AuraToolsExp.Dll.Features.BattlePresentation.StatusAnchorRuntime",
+    "boundary": "Canvas.willRenderCanvases; native StatusManager.UpdateObjPos remains the position writer",
+    "originalDeltaPixels": 1.1264038,
+    "unchangedTolerancePixels": 1,
+    "maximumIndependentDeltaPixels": 6.1035156e-05,
+    "nativeProjectionResidual": 0.0,
+    "measurements": {
+      "path": "output/auratools-ai-redesign/implementation-r34/status-anchor-measurements.json",
+      "sha256": "2cdd30340ee59654c45050f0d5fa6ab8a88a3f2c924eadc95c4ba6e6c2fcfd29"
+    },
+    "qualifiedRoot": "repair:r34/status-anchor-boundaries"
+  },
+  "archiveCapacity": {
+    "formatChanged": false,
+    "programMemberBytes": 67108864,
+    "otherMemberBytes": 33554432,
+    "expandedTotalBytes": 134217728,
+    "compressedBytes": 67108864
+  },
+  "validation": {
+    "coreAssertions": 11906,
+    "fourthRepairAssertions": 105,
+    "archiveCapacityAssertions": 4,
+    "toolsBehaviorAssertions": 9632,
+    "toolsContentPassed": false,
+    "existingTranslationFailure": {
+      "path": "output/auratools-ai-redesign/implementation-r34/tools-content-failure.json",
+      "sha256": "e60a53695fd408fdf6fd954422db8a1b5127b1f826bd9d4a253abd23cea12a4f"
+    },
+    "nativeMaximumPowerChecks": 4,
+    "nativeAnchorChecks": 5,
+    "independentWorldTransitions": 12,
+    "independentWorldPassed": 12,
+    "mechanicalAndAsyncDifferences": 0,
+    "nativeReport": {
+      "path": "output/auratools-ai-redesign/implementation-r34/native-02/battle-action/report.json",
+      "sha256": "e93c5b643556d67d9409912f8b6cbd1d3e36ebca0ca004ed5b222b8b5bbae8f1"
+    },
+    "independentReport": {
+      "path": "output/auratools-ai-redesign/implementation-r34/native-02/battle-action/independent/report.json",
+      "sha256": "03ccdf563d7ec933b8a87292c9a016b039905938d606f32ee1f5933aebcadd2e"
+    },
+    "coreReport": {
+      "path": "output/auratools-ai-redesign/implementation-r34/core-tests-final.json",
+      "sha256": "a51fee58fcd537b751795351055c912dc10099e92685bfb787955604183f489b"
+    },
+    "scopeAuditAssertions": 25,
+    "qualificationAssertions": 22,
+    "requiredScopeAndDispatchAssertions": 26,
+    "fixtureIsolationChecks": 10,
+    "acceptanceHarnessChecks": 68,
+    "scopeTests": {
+      "path": "output/auratools-ai-redesign/implementation-r34/audit-tests.log",
+      "sha256": "9aab4da9fafec24ec01dc06005c6e919a9c2a6bf05ec4ba927481ca99ef3fad4"
+    },
+    "harnessTests": {
+      "path": "output/auratools-ai-redesign/implementation-r34/harness-tests.log",
+      "sha256": "796d4091ce1636d1bda1b85535a8501eaa6f29be400b575fcd87d6a096288e90"
+    },
+    "packaging": {
+      "path": "output/auratools-ai-redesign/implementation-r34/package-final.log",
+      "sha256": "e21f26ec9e2a364b3634c0a40af2d3bbb9fe1f12a92514bfeaaf466470f47e53"
+    },
+    "compileReport": {
+      "path": "output/auratools-ai-redesign/implementation-r34/compile-final.json",
+      "sha256": "78e9dca176fba01d4250d6d4226214a78e6d50acc038b1b679e8f1c99cc0a3ba"
+    },
+    "repairBacklog": {
+      "path": "output/auratools-ai-redesign/implementation-r34/repair-backlog-r34.json",
+      "sha256": "add2e091824bf02a5e65a8860712efd205d717637afb9ddeedc0bf89f679a70d"
+    },
+    "currentIdentityInputs": 252,
+    "qualifiedRequiredScopeRoots": 0,
+    "qualifiedBoundedRepairRoots": 1,
+    "nativeBaseline": "Reused immutable matching-host native audit from r32; refreshed effective audit with the final r34 package.",
+    "effectiveAudit": {
+      "path": "output/auratools-ai-redesign/implementation-r34/effective-audit-02/rule-audit-effective/report.json",
+      "sha256": "7c476748accf28cfb17a87af3b3fe4487018496034719394d413e8b0d6a25e89"
+    },
+    "failedAttempt": {
+      "path": "output/auratools-ai-redesign/implementation-r34/native-01",
+      "reason": "Five native status anchor checks passed; complete native run rejected programs.jsonl above its former member-size bound. Final candidate was rebuilt and rerun after the reader/writer capacity fix."
+    }
+  },
+  "publication": {
+    "kind": "development-test-candidate",
+    "transactionId": "e253c0cd394a4dc8a9f219af9b0f795d",
+    "manifest": {
+      "path": "output/auratools-ai-redesign/implementation-r34/publication.json",
+      "sha256": "caab3887977e45925b49fc3f94f78863c573317e28b2f582db798a4af018428c"
+    },
+    "scope": "AuraToolsExp-only",
+    "sharedRuntimeChanged": false
+  },
+  "qualification": {
+    "scope": {
+      "path": "output/auratools-ai-redesign/implementation-r34/frozen-scope-r34/required-scope.json",
+      "sha256": "2f443825aec95481a287c34781061472a279ac017b1e9965db5546f10af9b914"
+    },
+    "ledger": {
+      "path": "output/auratools-ai-redesign/implementation-r34/frozen-scope-r34/qualification-ledger.json",
+      "sha256": "67cab1382e700f92f5f0c715277831eb43a0da692254ae74f90d12a0bbb80c2e"
+    },
+    "evaluation": {
+      "path": "output/auratools-ai-redesign/implementation-r34/frozen-scope-r34/qualification-evaluation.json",
+      "sha256": "bb16de46d86a57ca02e81f5e0db9691d29645a5f1ab4d8ffbb335bda71fe205d"
+    }
+  },
+  "remaining": [
+    "145 uncompiled bindings, including 12 nonempty Lua environments and remaining card burn/generation, save/reward and complex closure/exception semantics.",
+    "Complete P5 required membership, effective global hooks and P3/P4 native matrices remain unqualified.",
+    "Three pre-existing export-page translations fail the broader owned-content validation."
+  ]
+}
