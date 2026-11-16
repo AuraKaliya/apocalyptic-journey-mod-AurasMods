@@ -47,6 +47,19 @@ internal static class RequiredScopeTests
         var materialized = Build(changed);
         Check(!(bool)materialized["bindings"]![0]!["emptyVerified"]! && !(bool)materialized["bindings"]![0]!["dispatchIdentityResolved"]!, "An empty field later bound to Lua remains unresolved.");
         Check((int)materialized["counts"]!["dispatchEvolutionPending"]! == 1, "Load-boundary dispatch changes stay visible.");
+        const string emptyHash = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+        native["bindings"]![0]!["textHash"] = emptyHash; effective["bindings"]![0]!["textHash"] = emptyHash;
+        changed["bindings"]![0]!["shape"] = "lua-observed-source"; changed["bindings"]![0]!["compiled"] = true;
+        changed["bindings"]![0]!["luaSource"] = new JObject { ["schema"] = "aura.lua-dispatch-source.v1", ["source"] = "", ["sourceSha256"] = emptyHash,
+            ["chunkName"] = "UseScript", ["origin"] = "observed-load-string-result", ["wrapperVerified"] = true, ["disposed"] = false };
+        var observedLua = Build(changed);
+        Check((bool)observedLua["bindings"]![0]!["dispatchIdentityResolved"]! && !(bool)observedLua["bindings"]![0]!["emptyVerified"]! && !(bool)observedLua["bindings"]![0]!["semanticQualified"]!,
+            "Observed Lua source resolves dispatch identity without qualifying environment execution as an absent callback.");
+        changed["bindings"]![0]!["luaSource"]!["source"] = "side_effect()";
+        Check(!(bool)Build(changed)["bindings"]![0]!["dispatchIdentityResolved"]!, "An observed wrapper cannot authenticate different source text.");
+        changed["bindings"]![0]!["luaSource"]!["source"] = ""; changed["bindings"]![0]!["luaSource"]!["disposed"] = true;
+        Check(!(bool)Build(changed)["bindings"]![0]!["dispatchIdentityResolved"]!, "Disposed Lua function evidence cannot resolve dispatch.");
+        native["bindings"]![0]!["textHash"] = "empty"; effective["bindings"]![0]!["textHash"] = "empty";
         var row = new JObject { ["path"] = "scope.json", ["sha256"] = new string('a', 64) };
         var ledger = RequiredScope.Ledger(scope, row, row, compilation, new JArray(row));
         Check(((JArray)ledger["capabilities"]!).Any(c => (string?)c["id"] == "membership:root:use" && (string?)c["disposition"] == "unknown"), "Generated ledgers retain unresolved membership.");

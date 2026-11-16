@@ -33,7 +33,7 @@ public static class NativeScalarPrimitives
             },
             [NativeDescriptionRules.PrimitiveId] = NativeDescriptionRules.Apply,
             ["native.targets.select"] = (s, a) => { Count(a, 2); NativeTargetRules.Select(s, a[0].AsReference(), a[1].AsText()); return StateValue.Reference(NativeStatusLists.ObjectList(s,s.Entities[a[0].AsReference()].Fields["executor"].AsReference())); }
-        }.Concat(NativeCilPrimitives.Bindings).Concat(NativeIntegerMaps.Bindings).Concat(NativeStringMaps.Bindings).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal));
+        }.Concat(NativeCilPrimitives.Bindings).Concat(NativeIntegerMaps.Bindings).Concat(NativeLuaDispatch.Bindings).Concat(NativeStringMaps.Bindings).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal));
     private static StateValue ActorValue(SnapshotBuilder state,IReadOnlyList<StateValue> arguments,string field,bool acceptsNull)
     {
         Count(arguments,1);var config=state.Entities[arguments[0].AsReference()];var executor=state.Entities[config.Fields["executor"].AsReference()];var self=executor.Fields["Self"].AsReference();

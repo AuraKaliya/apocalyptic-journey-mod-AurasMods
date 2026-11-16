@@ -207,6 +207,7 @@ internal sealed partial class NativeCapturePass
             fields["status/localControlled"] = StateValue.Boolean(!string.IsNullOrEmpty(localId) && ownerMap != null && ownerMap.Contains(localId) &&
                 NullableItems(ownerMap[localId], "status/local-control").Any(value => value is string controlledId && controlledId == nativeId));
             CopyMap(ReadField(status, "dynamicVariables"), fields, "status/dynamic/");
+            fields["status/dynamicMap"] = StateValue.Reference(ReadField(status, "dynamicVariables") is Dictionary<string, float> floats ? CaptureFloatMap(floats, id) : 0);
             CopyMap(ReadField(status, "DamageFilter"), fields, "status/damageFilter/");
             if (ReadField(status, "dynamicVariablesLog") is IDictionary log)
                 foreach (DictionaryEntry entry in log)

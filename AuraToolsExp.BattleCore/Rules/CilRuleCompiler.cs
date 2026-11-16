@@ -82,7 +82,7 @@ public static class CilRuleCompiler
     public static CilCompilation Reject(string reason) => new(null, new[] { reason }, 0, 0);
     private sealed class Op
     {
-        internal int Offset, Next, Number; internal OpCode Code; internal string? Text; internal MemberInfo? Member;
+        internal int Offset, Next, Number; internal long Wide; internal OpCode Code; internal string? Text; internal MemberInfo? Member;
         internal int[] Targets = Array.Empty<int>(); internal CilEffectBinding? Binding;
     }
     private sealed class Flow
@@ -96,11 +96,11 @@ public static class CilRuleCompiler
     private static readonly Dictionary<short, OpCode> Codes = typeof(OpCodes).GetFields(BindingFlags.Public | BindingFlags.Static)
         .Where(f => f.FieldType == typeof(OpCode)).Select(f => (OpCode)f.GetValue(null)!).GroupBy(c => c.Value).ToDictionary(g => g.Key, g => g.First());
     private static readonly HashSet<string> Simple = new(StringComparer.Ordinal) {
-        "nop", "ldarg.0", "ldarg.1", "ldarg.2", "ldarg.3", "ldarg", "ldarg.s", "ldstr", "ldnull", "pop", "dup", "ret",
+        "nop", "starg", "starg.s", "ldarg.0", "ldarg.1", "ldarg.2", "ldarg.3", "ldarg", "ldarg.s", "ldstr", "ldnull", "pop", "dup", "ret",
         "ldc.i4.m1", "ldc.i4.0", "ldc.i4.1", "ldc.i4.2", "ldc.i4.3", "ldc.i4.4", "ldc.i4.5", "ldc.i4.6", "ldc.i4.7", "ldc.i4.8", "ldc.i4", "ldc.i4.s",
         "ldloc.0", "ldloc.1", "ldloc.2", "ldloc.3", "ldloc", "ldloc.s", "stloc.0", "stloc.1", "stloc.2", "stloc.3", "stloc", "stloc.s", "ldloca", "ldloca.s",
         "add", "sub", "mul", "div", "div.un", "rem", "rem.un", "and", "or", "xor", "neg", "not", "shl", "shr", "shr.un", "ceq", "clt", "clt.un", "cgt", "cgt.un",
-        "conv.i4", "conv.u4", "conv.r4", "br", "br.s", "brtrue", "brtrue.s", "brfalse", "brfalse.s", "beq", "beq.s", "bne.un", "bne.un.s",
+        "conv.i4", "conv.u4", "conv.r4", "conv.r8", "ldc.r8", "br", "br.s", "brtrue", "brtrue.s", "brfalse", "brfalse.s", "beq", "beq.s", "bne.un", "bne.un.s",
         "bge", "bge.s", "bge.un", "bge.un.s", "bgt", "bgt.s", "bgt.un", "bgt.un.s", "ble", "ble.s", "ble.un", "ble.un.s", "blt", "blt.s", "blt.un", "blt.un.s", "switch",
         "call", "callvirt", "ldfld", "ldsfld", "stfld", "stsfld", "newobj", "ldftn", "initobj", "castclass", "isinst", "ldlen", "ldelem.ref", "ldc.r4" };
 
@@ -196,7 +196,7 @@ public static class CilRuleCompiler
             if (body.InitLocals)
                 for (var i = 0; i < localTypes.Length; i++)
                     output.Add(new Emission { Instruction = new RuleInstruction(RuleCode.Constant, "l" + i,
-                        value: localTypes[i] == "i4" ? StateValue.Int32(0) : localTypes[i] == "f4" ? StateValue.Float32(0) : StateValue.Reference(0)) });
+                        value: localTypes[i] == "i4" ? StateValue.Int32(0) : localTypes[i] == "f4" ? StateValue.Float32(0) : localTypes[i] == "f8" ? StateValue.Float64(0) : StateValue.Reference(0)) });
             var starts = new Dictionary<int, int>();
             foreach (var op in ops) { starts.Add(op.Offset, output.Count); output.AddRange(emitted[op.Offset]); }
             // Keep an explicit final Return even when the final lexical instruction
@@ -271,9 +271,18 @@ public static class CilRuleCompiler
         var name = op.Code.Name!; var height = flow.Stack.Count;
         var fallthrough = new[] { op.Next };
         if (name == "nop") return fallthrough;
+        if (name == "starg" || name == "starg.s")
+        {
+            if (op.Number < 0 || op.Number >= args.Length) throw new InvalidOperationException("invalid-argument-index");
+            var value = Pop(); Need(value, args[op.Number].Type);
+            if (value.Type == "f4") Scalar("f4.store", parameterNames[op.Number], S(height - 1));
+            else Copy(parameterNames[op.Number], S(height - 1));
+            return fallthrough;
+        }
         if (name.StartsWith("ldarg", StringComparison.Ordinal))
         { if (op.Number >= args.Length) throw new InvalidOperationException("invalid-argument-index"); Copy(S(height), parameterNames[op.Number]); Push(args[op.Number]); return fallthrough; }
         if (name.StartsWith("ldc.i4", StringComparison.Ordinal)) { Constant(S(height), StateValue.Int32(op.Number)); Push(new CilValue("i4")); return fallthrough; }
+        if (name == "ldc.r8") { Constant(S(height), StateValue.Float64Bits(op.Wide)); Push(new CilValue("f8")); return fallthrough; }
         if (name == "ldc.r4") { Constant(S(height), StateValue.Float32Bits(op.Number)); Push(new CilValue("f4")); return fallthrough; }
         if (name == "ldstr") { Constant(S(height), StateValue.Text(op.Text!)); Push(new CilValue("text", op.Text)); return fallthrough; }
         if (name == "ldnull") { Constant(S(height), StateValue.Reference(0)); Push(new CilValue("null")); return fallthrough; }
@@ -346,19 +355,20 @@ public static class CilRuleCompiler
             { Constant("case", StateValue.Int32(i)); Scalar("i4.eq", "predicate-int", S(height - 1), "case"); Scalar("truth", "predicate", "predicate-int"); Emit(new RuleInstruction(RuleCode.Branch, input: "predicate"), op.Targets[i]); }
             return op.Targets.Concat(new[] { op.Next }).Distinct().ToArray();
         }
-        if(name=="conv.r4"){var value=Pop();if(value.Type!="i4"&&value.Type!="f4")throw new NotSupportedException("Unbound Single conversion.");Scalar(value.Type=="i4"?"f4.from-i4":"f4.store",S(height-1),S(height-1));Push(new CilValue("f4"));return fallthrough;}
-        if (name == "conv.i4" || name == "conv.u4") { var value=Pop();if(value.Type=="f4"&&name=="conv.i4")Scalar("f4.to-i4",S(height-1),S(height-1));else Need(value, "i4"); Push(new CilValue("i4")); return fallthrough; }
-        if (name == "neg" || name == "not") { var value=Pop();if(value.Type=="f4"&&name=="neg"){Scalar("f4.neg",S(height-1),S(height-1));Push(value);return fallthrough;}Need(value, "i4"); Scalar("i4." + name, S(height - 1), S(height - 1)); Push(new CilValue("i4")); return fallthrough; }
+        if(name=="conv.r8"){var value=Pop();if(value.Type!="i4"&&value.Type!="f4"&&value.Type!="f8")throw new NotSupportedException("Unbound Double conversion.");Scalar(value.Type=="i4"?"f8.from-i4":"f8.store",S(height-1),S(height-1));Push(new CilValue("f8"));return fallthrough;}
+        if(name=="conv.r4"){var value=Pop();if(value.Type!="i4"&&value.Type!="f4"&&value.Type!="f8")throw new NotSupportedException("Unbound Single conversion.");Scalar(value.Type=="i4"?"f4.from-i4":"f4.store",S(height-1),S(height-1));Push(new CilValue("f4"));return fallthrough;}
+        if (name == "conv.i4" || name == "conv.u4") { var value=Pop();if((value.Type=="f4"||value.Type=="f8")&&name=="conv.i4")Scalar("f4.to-i4",S(height-1),S(height-1));else Need(value, "i4"); Push(new CilValue("i4")); return fallthrough; }
+        if (name == "neg" || name == "not") { var value=Pop();if((value.Type=="f4"||value.Type=="f8")&&name=="neg"){Scalar("f4.neg",S(height-1),S(height-1));Push(value);return fallthrough;}Need(value, "i4"); Scalar("i4." + name, S(height - 1), S(height - 1)); Push(new CilValue("i4")); return fallthrough; }
         var right = Pop(); var left = Pop();
         var branch = op.Code.FlowControl == FlowControl.Cond_Branch;
         var baseName = name.EndsWith(".s", StringComparison.Ordinal) ? name.Substring(0, name.Length - 2) : name;
         var equal = baseName == "ceq" || baseName == "beq" || baseName == "bne.un";
-        if (left.Type == "f4" && right.Type == "f4")
+        if ((left.Type == "f4" || left.Type == "f8") && left.Type == right.Type)
         {
             if(!new[]{"add","sub","mul","div","rem","ceq","clt","cgt","clt.un","cgt.un","beq","bne.un","blt","bgt","bge","ble","blt.un","bgt.un","bge.un","ble.un"}.Contains(baseName))throw new NotSupportedException("floating-evaluation-stack-operation-requires-binding");
             Scalar("f4." + baseName, S(height - 2), S(height - 2), S(height - 1));
             if (branch) { Scalar("truth", "predicate", S(height - 2)); Emit(new RuleInstruction(RuleCode.Branch, input:"predicate"), op.Targets[0]); return new[] { op.Targets[0], op.Next }; }
-            Push(new CilValue(new[]{"add","sub","mul","div","rem"}.Contains(baseName)?"f4":"i4")); return fallthrough;
+            Push(new CilValue(new[]{"add","sub","mul","div","rem"}.Contains(baseName)?left.Type:"i4")); return fallthrough;
         }
         var reference = Reference(left.Type) && Reference(right.Type) && (left.Type == right.Type || left.Type == "null" || right.Type == "null");
         if (reference && (baseName == "cgt.un" && right.Type == "null" || baseName == "clt.un" && left.Type == "null"))
@@ -409,7 +419,7 @@ public static class CilRuleCompiler
                 case OperandType.InlineBrTarget: { var delta = I4(); op.Targets = new[] { checked(position + delta) }; break; }
                 case OperandType.InlineSwitch:
                 { var count = I4(); if (count < 0 || count > 16384) throw new InvalidOperationException("invalid-switch-size"); var deltas = new int[count]; for (var i = 0; i < count; i++) deltas[i] = I4(); op.Targets = deltas.Select(d => checked(position + d)).ToArray(); break; }
-                case OperandType.InlineI8: case OperandType.InlineR: Read(8); break;
+                case OperandType.InlineI8: case OperandType.InlineR: op.Wide = BitConverter.ToInt64(bytes, Read(8)); break;
                 case OperandType.ShortInlineR: op.Number = I4(); break;
                 case OperandType.InlineSig: Read(4); break;
                 default: throw new NotSupportedException("unsupported-operand-shape");

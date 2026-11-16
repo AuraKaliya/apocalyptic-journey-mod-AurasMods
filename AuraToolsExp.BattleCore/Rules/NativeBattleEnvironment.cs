@@ -110,7 +110,7 @@ public sealed partial class NativeBattleEnvironment : INativeScriptCombatEffects
     }
     private void EnsureCached(long config, string phase)
     {
-        var executor = Ref(config, "executor"); if (state.Entities[executor].Fields.ContainsKey("program/" + phase)) return;
+        var executor = Ref(config, "executor"); if (state.Entities[executor].Fields.ContainsKey("program/" + phase) || state.Entities[executor].Fields.ContainsKey("lua/function/" + phase)) return;
         var key = "binding:" + Field(config, "dataType").AsText() + "/" + Field(config, "definitionId").AsText() + "/" + phase;
         if (!bindings.TryGetValue(key, out var binding) || binding["method"] is not JObject method) return;
         if ((string?)method["assembly"] != "AllScripts" || method["targetType"]?.Type != JTokenType.Null || (int?)method["invocationCount"] != 1)

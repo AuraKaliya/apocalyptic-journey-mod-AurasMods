@@ -47,6 +47,8 @@ public sealed partial class Probe
             for (var i = FightUI.cardItemList.Count(c => c.dataConfig.data["Id"] == id); i < (id == "card_1" ? 2 : 1); i++) ui.CreateCardItem(new DataConfig(id, DataType.Card));
         yield return Stable();
         yield return Until(() => FightUI.cardItemList.All(c => c.enabled), "native draw views ready");
+        CommonApiCase();
+        yield return Stable();
         var exported = BattleRulesExport.Capture(); File.WriteAllBytes(Path.Combine(Output, "action-catalogue.aurarules"), exported.Bytes);
         var catalogue = RuleArchive.ReadCandidate(exported.Bytes);
         var types = new Dictionary<string, NativeDamageType>();

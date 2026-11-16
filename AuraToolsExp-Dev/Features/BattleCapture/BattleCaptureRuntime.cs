@@ -30,7 +30,7 @@ public static partial class BattleCaptureRuntime
     private static string previous = "";
     private static SortedDictionary<string, string>? assemblyHashes;
 
-    public static void Initialize() { mainThread = Thread.CurrentThread.ManagedThreadId; NativeCoroutineCapture.Initialize(); NativeDicePresentationObserver.Initialize(); }
+    public static void Initialize() { mainThread = Thread.CurrentThread.ManagedThreadId; NativeCoroutineCapture.Initialize(); NativeDicePresentationObserver.Initialize(); NativeLuaSourceObserver.Initialize(); }
 
     public static BattleCaptureResult Capture()
     {
@@ -409,6 +409,7 @@ internal sealed partial class NativeCapturePass
             case int v: output[key] = StateValue.Int32(v); break;
             case long v: output[key] = StateValue.Int64(v); break;
             case float v: output[key] = StateValue.Float32(v); break;
+            case double v: output[key] = StateValue.Float64(v); break;
             case string v: output[key] = StateValue.Text(v); break;
             case Enum v: output[key] = StateValue.Int64(Convert.ToInt64(v)); break;
             default: Gap("unsupported-value", key, value.GetType().FullName ?? "unknown"); break;

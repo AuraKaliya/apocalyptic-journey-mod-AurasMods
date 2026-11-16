@@ -24,6 +24,7 @@ internal sealed class NativeCilBindings : ICilInstructionBindings
         if(type==typeof(HashSet<string>))return "string-set";
         if(type==typeof(DataType))return "i4";
         if (type == typeof(float)) return "f4";
+        if (type == typeof(double)) return "f8";
         if (type == typeof(Dictionary<string, float>) || type == typeof(IReadOnlyDictionary<string,float>) || type == typeof(IDictionary<string,float>)) return "float-map";
         if (type == typeof(List<IStatusManager>.Enumerator)) return "status-enumerator";
         if (type == typeof(IBuffItemConfig[]) || type == typeof(IBuffItem[])) return "array:buff";
@@ -37,8 +38,8 @@ internal sealed class NativeCilBindings : ICilInstructionBindings
         if (type == typeof(int?)) return "nullable-i4";
         if (type == typeof(ScriptExecutor) || type == typeof(IScriptExecutor)) return "executor";
         if (typeof(IDataConfig).IsAssignableFrom(type)) return "config";
-        if (type == typeof(IDictionary<string, string>) || type == typeof(Dictionary<string, string>)) return "vars";
-        if (type == typeof(IDictionary<string, int>) || type == typeof(Dictionary<string, int>)) return "int-map";
+        if (type == typeof(IDictionary<string, string>) || type == typeof(IReadOnlyDictionary<string, string>) || type == typeof(Dictionary<string, string>)) return "vars";
+        if (type == typeof(IDictionary<string, int>) || type == typeof(IReadOnlyDictionary<string, int>) || type == typeof(Dictionary<string, int>)) return "int-map";
         if (typeof(IStatusManager).IsAssignableFrom(type)) return "status";
         if (type == typeof(List<IStatusManager>) || type == typeof(IEnumerable<IStatusManager>) || type == typeof(ICollection<IStatusManager>)) return "status-list";
         if (type == typeof(IBuffItem) || type == typeof(IBuffItemConfig)) return "buff";
@@ -106,6 +107,11 @@ internal sealed class NativeCilBindings : ICilInstructionBindings
         if (type == typeof(IDataConfig) || type == typeof(DataConfig)) { if (name == "get_data") return Primitive("native.extension.definition"); }
         if (type == typeof(IStatusManager) && name == "GetBuffs") return Primitive("native.collection.buffs");
         if (type == typeof(IStatusManager) && name == "get_dynamicVariables") return Primitive("native.extension.dynamic");
+        if (type == typeof(Dictionary<string,float>) || type == typeof(IDictionary<string,float>) || type == typeof(IReadOnlyDictionary<string,float>))
+        {
+            if (name == "get_Item") return Primitive("native.extension.dynamic-item");
+            if (name == "ContainsKey") return Primitive("native.extension.dynamic-has");
+        }
         if (type == typeof(Dictionary<string,float>) && name == "set_Item") return Primitive("native.extension.dynamic-set");
         if (name == "GetValueOrDefault" && method.IsStatic && inputs.SequenceEqual(new[] { "float-map", "text", "f4" })) return Primitive("native.extension.dynamic-get");
         if (name == "GetValueOrDefault" && method.IsStatic && inputs.SequenceEqual(new[] { "float-map", "text" })) return Primitive("native.extension.dynamic-get-zero");
@@ -123,6 +129,8 @@ internal sealed class NativeCilBindings : ICilInstructionBindings
         if (type == typeof(ScriptExecutor.PlayerInfo) && name == "get_SkillTime" && parameters.Length == 0) return Primitive("native.int-map.skill-time");
         if (type == typeof(ScriptExecutor.PlayerInfo))
         {
+            if (name == "GetTagDiff") return Primitive("native.extension.difficulty");
+            if (name == "get_PowerCost") return Primitive("native.extension.power-cost");
             if(new[]{"get_Hp","get_MaxHp","get_Power","get_MaxPower","get_MoneyMultiplier","get_MainVarUpperBound","get_SecondaryVarUpperBound","get_OtherVarUpperBound"}.Contains(name))return Primitive("native.role-api."+name.Replace('_','-'));
             if(name=="set_Hp"||name=="set_MaxHp")return new CilEffectBinding(inputs,result,NativeVitalPrograms.Prefix+(name=="set_Hp"?"role-san":"role-max"),operation:RuleCode.Call);
             if(name=="set_MoneyMultiplier")return Primitive("native.role-api.set-MoneyMultiplier");
@@ -147,8 +155,9 @@ internal sealed class NativeCilBindings : ICilInstructionBindings
             if (parameters.SequenceEqual(new[] { typeof(int) }) && new[] { "set_Money", "set_Strength", "set_Perceive", "set_Lucky", "set_Wisdom" }.Contains(name))
                 return new CilEffectBinding(inputs, result, NativeSkillEffectsPrograms.Prefix + (name == "set_Money" ? "money" : name.Replace('_', '-')), operation: RuleCode.Call);
         }
-        if (type == typeof(Dictionary<string, int>) || type == typeof(IDictionary<string, int>))
+        if (type == typeof(Dictionary<string, int>) || type == typeof(IDictionary<string, int>) || type == typeof(IReadOnlyDictionary<string, int>))
         {
+            if (name == "Add") return Primitive("native.int-map.add");
             if (name == "ContainsKey") return Primitive("native.int-map.has");
             if (name == "get_Item") return Primitive("native.int-map.get");
             if (name == "set_Item") return Primitive("native.int-map.set");
@@ -158,6 +167,8 @@ internal sealed class NativeCilBindings : ICilInstructionBindings
         }
         if (type == typeof(ScriptExecutor) || type == typeof(IScriptExecutor))
         {
+            if (name == "RepeatByBuffLevel" && parameters.SequenceEqual(new[] { typeof(string), typeof(Action) }))
+                return new CilEffectBinding(inputs, result, NativeCombatExtensionPrograms.Prefix + "repeat-buff", operation: RuleCode.Call);
             if(name=="Resentment")return new CilEffectBinding(inputs,result,NativeAdventureScriptPrograms.Prefix+"resentment",operation:RuleCode.Call);if(name=="OutFightSelectCardToAction")return new CilEffectBinding(inputs,result,NativeAdventureScriptPrograms.Prefix+"out-deck",operation:RuleCode.Call);if(name=="MoonUse")return new CilEffectBinding(inputs,result,NativeAdventureScriptPrograms.Prefix+"moon",operation:RuleCode.Call);if(name=="EnchGetCard")return Primitive("native.adventure-script.ench-card");if(name=="GetMainOriginKey")return Primitive("native.adventure-script.main-origin");if(name=="EndTheGame")return Primitive("native.adventure-script.end-game");if(name=="set_Self")return Primitive("native.adventure-script.set-self");
             if(NativeP3OperationPrograms.ForEach.ContainsKey(name))return new CilEffectBinding(inputs,result,NativeP3OperationPrograms.Prefix+name,operation:RuleCode.Call);
             if(name=="DiceCheck"||name=="UseCard")return new CilEffectBinding(inputs,result,NativeP3OperationPrograms.Prefix+(name=="DiceCheck"?"dice-check":"use-card"),operation:RuleCode.Call);
@@ -166,7 +177,7 @@ internal sealed class NativeCilBindings : ICilInstructionBindings
             if((name=="AddEvent"||name=="AddTempEvent")&&method.IsGenericMethod&&typeof(ISourceData).IsAssignableFrom(method.GetGenericArguments().Single()))return new CilEffectBinding(inputs,result,(name=="AddEvent"?"native-add-payload/":"native-add-temp-payload/")+method.GetGenericArguments().Single().FullName,operation:RuleCode.Event);
             if(name=="ReplaceSelfRelicWithRandomRelic")return new CilEffectBinding(inputs,result,NativeRewardPrograms.Prefix+"replace-request",operation:RuleCode.Call);if(name=="RandomAddGoodBuff")return new CilEffectBinding(inputs,result,NativeRewardPrograms.Prefix+"random-buffs",operation:RuleCode.Call);if(name=="AddCardToFightManager")return new CilEffectBinding(inputs,result,NativeRewardPrograms.Prefix+"add-fight-card",operation:RuleCode.Call);
             if(name=="get_HandCard")return Primitive("native.card-object.hand");if(name=="get_DeckCard")return Primitive("native.card-object.deck");if(name=="get_UsedCard")return Primitive("native.card-object.used");if(name=="CardGetEnch")return Primitive("native.card-object.ench");if(name=="TagCheck")return Primitive("native.card-object.tag-check");if(name=="CreateCard")return Primitive("native.card-object.create");
-            if (new[]{"PureChangeHp","ChangeMaxHp","Resurrection","RemoveBuff","RemoveAllBadBuff","ChangePower","DrawCount","RandomAddCard"}.Contains(name)&&parameters.SequenceEqual(new[]{typeof(string)})) return new CilEffectBinding(inputs,result,NativeCombatExtensionPrograms.Prefix+name,operation:RuleCode.Call);
+            if (new[]{"PureChangeHp","SetHp","ChangeMaxHp","Resurrection","RemoveBuff","RemoveAllBadBuff","ChangePower","ChangeMaxPower","DrawCount","RandomAddCard"}.Contains(name)&&parameters.SequenceEqual(new[]{typeof(string)})) return new CilEffectBinding(inputs,result,NativeCombatExtensionPrograms.Prefix+name,operation:RuleCode.Call);
             if(name=="ChangeSkill")return Primitive("native.extension.change-skill"); if(name=="ProcessEffect")return Primitive("native.extension.process-effect"); if(name=="Log")return Primitive("native.extension.log");
             if(name=="TrySpendIdolPopularity") return new CilEffectBinding(inputs,result,NativeCombatExtensionPrograms.Prefix+"spend",operation:RuleCode.Call,booleanResult:true);
             if(name=="AddCardToDeckById") return new CilEffectBinding(inputs,result,NativeCombatExtensionPrograms.Prefix+"add-deck",operation:RuleCode.Call);
@@ -229,7 +240,7 @@ internal sealed class NativeCilBindings : ICilInstructionBindings
         if(type==typeof(IBuffItemConfig)&&name=="get_BuffId")return Primitive("native.card-object.buff-id");
         if (type == typeof(IBuffItemConfig) && name == "set_Level" && parameters.SequenceEqual(new[] { typeof(int) }))
             return new CilEffectBinding(inputs, result, NativeBuffPrograms.Prefix + "set-level", operation: RuleCode.Call);
-        if (type == typeof(IDictionary<string, string>) || type == typeof(Dictionary<string, string>))
+        if (type == typeof(IDictionary<string, string>) || type == typeof(IReadOnlyDictionary<string, string>) || type == typeof(Dictionary<string, string>))
         {
             if (name == "get_Item") return Primitive("native.cil.vars-get");
             if (name == "set_Item") return Primitive("native.cil.vars-set");
@@ -242,6 +253,13 @@ internal sealed class NativeCilBindings : ICilInstructionBindings
             return Primitive("native.scalar.vars-try-add");
         if (name == "GetValueOrDefault" && method.IsStatic && inputs.SequenceEqual(new[] { "vars", "text", "text" }) && (type == typeof(LocalizeEx) || type?.FullName == "System.Collections.Generic.CollectionExtensions"))
             return Primitive("native.cil.vars-get-or-default");
+        if (type?.FullName == "System.Collections.Generic.CollectionExtensions" && name == "GetValueOrDefault")
+        {
+            if (inputs.SequenceEqual(new[] { "vars", "text" })) return Primitive("native.cil.vars-get-or-null");
+            if (inputs.SequenceEqual(new[] { "int-map", "text" })) return Primitive("native.int-map.get-or-zero");
+            if (inputs.SequenceEqual(new[] { "int-map", "text", "i4" })) return Primitive("native.int-map.get-or-default");
+        }
+        if (type == typeof(string) && name == "IsNullOrEmpty" && parameters.SequenceEqual(new[] { typeof(string) })) return Primitive("native.cil.text-empty");
         if (type == typeof(CustomConverter) && name == "ToInt" && parameters.SequenceEqual(new[] { typeof(string) })) return Primitive("native.scalar.text-to-int");
         if (type == typeof(int) && name == "Parse" && parameters.SequenceEqual(new[] { typeof(string) })) return Primitive("native.cil.int-parse");
         if (type == typeof(int) && name == "ToString" && parameters.Length == 0) return Primitive("native.scalar.int-to-text");
@@ -259,6 +277,7 @@ internal sealed class NativeCilBindings : ICilInstructionBindings
         if (type == typeof(List<IStatusManager>) && name == "get_Count") return Primitive("native.cil.status-count");
         if (type == typeof(List<IStatusManager>) && name == "get_Item" && parameters.SequenceEqual(new[] { typeof(int) })) return Primitive("native.cil.status-at");
         if (type == typeof(System.Linq.Enumerable) && name == "Count" && inputs.SequenceEqual(new[] { "status-list" })) return Primitive("native.cil.enumerable-status-count");
+        if (type == typeof(Math) && name == "Ceiling" && parameters.SequenceEqual(new[] { typeof(double) })) return Primitive("native.cil.ceiling");
         if (type == typeof(Math) && (name == "Max" || name == "Min") && parameters.SequenceEqual(new[] { typeof(int), typeof(int) })) return Primitive("native.cil.int-" + name.ToLowerInvariant());
         return null;
     }
@@ -276,6 +295,8 @@ internal sealed class NativeCilBindings : ICilInstructionBindings
             return operation == System.Reflection.Emit.OpCodes.Stfld ? new CilEffectBinding(new[] { "dice-wrapper", TypeOf(field.FieldType) }, null, "native.dice.set-callback") : new CilEffectBinding(new[] { "dice-wrapper" }, TypeOf(field.FieldType), "native.dice.get-callback");
         if (member is ConstructorInfo constructor && operation == System.Reflection.Emit.OpCodes.Newobj)
         {
+            if (constructor.DeclaringType == typeof(Dictionary<string, int>) && constructor.GetParameters().Length == 0)
+                return new CilEffectBinding(Array.Empty<string>(), "int-map", "native.int-map.new");
             if(CollectionType(constructor.DeclaringType!) is string copied&&constructor.GetParameters().Length==1&&CollectionType(constructor.GetParameters()[0].ParameterType)!=null)return new CilEffectBinding(new[]{TypeOf(constructor.GetParameters()[0].ParameterType)},copied,copied=="status-list"?"native.collection.copy-status":"native.collection.copy");
             if(CollectionType(constructor.DeclaringType!)is string collection&&constructor.GetParameters().Length==0)return new CilEffectBinding(System.Array.Empty<string>(),collection,collection=="text-list"?"native.collection.new-string":collection=="status-list"?"native.collection.new-status":"native.collection.new-reference");
             if(constructor.DeclaringType==typeof((IDataConfig,Action)))return new CilEffectBinding(new[]{"config",TypeOf(typeof(Action))},"effect-entry","native.collection.effect-create");

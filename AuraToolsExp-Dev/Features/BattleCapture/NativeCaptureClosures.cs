@@ -27,6 +27,7 @@ internal sealed partial class NativeCapturePass
         if (entities.ContainsKey(id)) return id;
         var fields = new Dictionary<string, StateValue>();
         entities[id] = new StateEntity(id, EntityKind.StateBlock, "native:ScriptExecutor", owner, StateLifetime.Instance, fields);
+        if (executor is VisualScriptExecutor visual) return CaptureLuaExecutor(visual, id, owner);
         if (executor is not ScriptExecutor)
         { Gap("unsupported-executor", "entity/" + id, executor.GetType().FullName ?? "unknown"); return id; }
         foreach (var name in new[] { "Self", "Target", "status" }) fields[name] = StateValue.Reference(StatusReference(ReadField(executor, name)));
@@ -119,6 +120,7 @@ internal sealed partial class NativeCapturePass
         if (value is IDictionary<string, string> strings) return CaptureStringMap(strings);
         if(value is Witch.UI.Window.ShopUI shop)return CaptureShop(shop);
         if (value is Witch.UI.Window.TopBarUI topBar) return CaptureTopBar(topBar);
+        if (value is Dictionary<string, float> floats) return CaptureFloatMap(floats);
         if (value is Dictionary<string, int> integers) return CaptureIntegerMap(integers);
         if (ReferenceEquals(value, RoleTable.Instance)) return 1;
         if (value is DataConfig) return Data(value, EntityKind.StateBlock, owner);
@@ -170,8 +172,9 @@ internal sealed partial class NativeCapturePass
     private void CapturedValue(Dictionary<string, StateValue> fields, string key, object? value, long owner, int depth)
     {
         if (value is IDictionary<string, string> strings) { fields[key] = StateValue.Reference(CaptureStringMap(strings)); return; }
+        if (value is Dictionary<string, float> floats) { fields[key] = StateValue.Reference(CaptureFloatMap(floats)); return; }
         if (value is Dictionary<string, int> integers) { fields[key] = StateValue.Reference(CaptureIntegerMap(integers)); return; }
-        if (value == null || value is bool || value is int || value is long || value is float || value is string || value is Enum)
+        if (value == null || value is bool || value is int || value is long || value is float || value is double || value is string || value is Enum)
         { PutScalar(fields, key, value); return; }
         if (depth > 8) { fields[key] = StateValue.Reference(Opaque(value, "closure-depth-limit")); return; }
         if (value.GetType().IsValueType)

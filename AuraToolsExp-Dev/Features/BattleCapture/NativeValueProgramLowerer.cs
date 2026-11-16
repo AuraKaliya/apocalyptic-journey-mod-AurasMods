@@ -16,7 +16,9 @@ public static class NativeValueProgramLowerer
             return CilRuleCompiler.Reject("not-a-native-static-script");
         var bindings = new CilClosureBindings(NativeCilBindings.Instance, type =>
             type.Module.Assembly.GetName().Name == "AllScripts" && type.FullName?.StartsWith("AllScripts.AllScripts+", StringComparison.Ordinal) == true &&
-            (type.Name.StartsWith("<>c__DisplayClass", StringComparison.Ordinal) || CilClosureBindings.IsStatelessSingleton(type)) && type.IsDefined(typeof(System.Runtime.CompilerServices.CompilerGeneratedAttribute), false));
+            (type.Name.StartsWith("<>c__DisplayClass", StringComparison.Ordinal) || CilClosureBindings.IsStatelessSingleton(type)) && type.IsDefined(typeof(System.Runtime.CompilerServices.CompilerGeneratedAttribute), false),
+            local => local.DeclaringType == method.DeclaringType && local.Name.Contains(">g__") &&
+                local.IsDefined(typeof(System.Runtime.CompilerServices.CompilerGeneratedAttribute), false));
         var result = CilRuleCompiler.Compile(method, programId, new[] { "config" }, bindings, new[] { new[] { "executor" } });
         var dependencies = bindings.Programs;
         if (result.Program != null && dependencies.Append(result.Program).SelectMany(p => p.Instructions).Any(i => i.Code == RuleCode.Call && i.Key.StartsWith(NativeSkillEffectsPrograms.Prefix, StringComparison.Ordinal)))

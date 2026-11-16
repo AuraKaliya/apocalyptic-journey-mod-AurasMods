@@ -26,6 +26,8 @@ internal static class Program
         var archive = RuleArchive.ReadCandidate(File.ReadAllBytes(archivePath)); var path = Path.Combine(managed, "AllScripts.dll");
         using var sha = SHA256.Create(); var hash = BitConverter.ToString(sha.ComputeHash(File.ReadAllBytes(path))).Replace("-", "").ToLowerInvariant();
         if (archive.NativeAssemblies["AllScripts"] != hash) throw new InvalidDataException("The frozen content and inspected IL differ.");
+        var witchHash = BitConverter.ToString(sha.ComputeHash(File.ReadAllBytes(Path.Combine(managed, "Witch.dll")))).Replace("-", "").ToLowerInvariant();
+        if (archive.NativeAssemblies["Witch"] != witchHash) throw new InvalidDataException("The frozen Lua host and inspected assembly differ.");
         var assembly = Assembly.LoadFrom(path);
         var definitions = Encoding.UTF8.GetString(archive.Files["definitions.jsonl"].ToArray()).Split('\n').Where(s => s.Length != 0).Select(JObject.Parse).ToDictionary(d => (string)d["id"]!);
         var coverage = Encoding.UTF8.GetString(archive.Files["coverage.jsonl"].ToArray()).Split('\n').Where(s => s.Length != 0).Select(JObject.Parse).Where(d => ((string)d["id"]!).StartsWith("binding:")).ToArray();
@@ -54,10 +56,17 @@ internal static class Program
                     foreach (var method in Methods(native!.DeclaringType!)) foreach (var literal in Strings(method)) if (definitions.ContainsKey(literal)) { pending.Enqueue((literal,null)); edges.Add(new JObject { ["from"] = id, ["to"] = literal }); }
                     if (!supported) { var result = NativeValueProgramLowerer.Analyze(programId, native!.CreateDelegate(typeof(Action<ScriptExecutor>))); supported = result.Program != null; issues = new JArray(result.Issues);if(result.Program!=null)foreach(var program in result.Dependencies.Append(result.Program))linked[program.Id]=program; }
                 }
+                else if (binding["luaSource"] is JObject luaSource && BindingSourceIdentity.LuaWrapperMatches(binding["method"], Assembly.LoadFrom(Path.Combine(managed, "Witch.dll"))))
+                {
+                    var phase = bindingId.Substring(bindingId.LastIndexOf('/') + 1);
+                    var result = NativeLuaDispatch.Compile(programId, phase, luaSource);
+                    supported = result.Program != null; shape = "lua-observed-source"; issues = new JArray(result.Issues);
+                    if (result.Program != null) linked[result.Program.Id] = result.Program;
+                }
                 else if (binding["dispatch"]?.ToString() == "empty" && binding["method"]?.Type == JTokenType.Null &&
                     (string?)binding["scriptFieldHash"] == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855") { supported = true; shape = "empty"; }
                 else issues.Add(native == null ? "unresolved-effective-dispatch" : "effective-dispatch-identity-mismatch");
-                rows.Add(new JObject { ["binding"] = binding["id"], ["definitionHash"] = binding["definitionHash"], ["dispatch"] = binding["dispatch"], ["sourceMethod"] = binding["method"],
+                rows.Add(new JObject { ["binding"] = binding["id"], ["definitionHash"] = binding["definitionHash"], ["dispatch"] = binding["dispatch"], ["sourceMethod"] = binding["method"], ["luaSource"] = shape == "lua-observed-source" ? binding["luaSource"] : null,
                     ["program"] = programId, ["compiled"] = supported, ["shape"] = shape, ["issues"] = issues });
             }
         }

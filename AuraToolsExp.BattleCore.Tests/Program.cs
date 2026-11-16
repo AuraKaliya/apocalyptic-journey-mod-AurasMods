@@ -179,6 +179,7 @@ RunSuite("ActorValueTests", () => ActorValueTests.Run());
 RunSuite("CilCompilerTests", () => CilCompilerTests.Run(restored));
 RunSuite("NativeCilGoldenTests", () => NativeCilGoldenTests.Run(restored));
 RunSuite("CilHeapTests", () => CilHeapTests.Run(restored));
+RunSuite("CommonApiRepairTests", () => CommonApiRepairTests.Run(restored));
 RunSuite("CilClosureCompilerTests", () => CilClosureCompilerTests.Run(restored));
 RunSuite("CilEventBindingTests", () => CilEventBindingTests.Run(restored));
 RunSuite("CilCapturedHeapTests", () => CilCapturedHeapTests.Run(restored));

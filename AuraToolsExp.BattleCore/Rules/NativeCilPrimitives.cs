@@ -30,6 +30,8 @@ public static class NativeCilPrimitives
         ["native.cil.int-parse"] = (s, a) => { Count(a, 1); return StateValue.Int32(int.Parse(Text(a[0])!, NumberStyles.Integer, Culture(s))); },
         ["native.cil.text-equal"] = (_, a) => { Count(a, 2); return StateValue.Boolean(Text(a[0]) == Text(a[1])); },
         ["native.cil.text-not-equal"] = (_, a) => { Count(a, 2); return StateValue.Boolean(Text(a[0]) != Text(a[1])); },
+        ["native.cil.ceiling"] = (_, a) => { Count(a, 1); return StateValue.Float64(Math.Ceiling(a[0].AsFloat64())); },
+        ["native.cil.text-empty"] = (_, a) => { Count(a, 1); return StateValue.Boolean(string.IsNullOrEmpty(Text(a[0]))); },
         ["native.cil.text-concat"] = (_, a) => { Count(a, 2); return StateValue.Text(string.Concat(Text(a[0]), Text(a[1]))); },
         ["native.cil.vars-get"] = (s, a) => { Count(a, 2); return NativeStringMaps.TryRead(s, a[0].AsReference(), Key(a[1]), out var value) ? value : throw new KeyNotFoundException("Missing native variable: " + Key(a[1])); },
         ["native.cil.vars-get-or-null"] = (s, a) => { Count(a, 2); return NativeStringMaps.TryRead(s, a[0].AsReference(), Key(a[1]), out var value) ? value : StateValue.Reference(0); },

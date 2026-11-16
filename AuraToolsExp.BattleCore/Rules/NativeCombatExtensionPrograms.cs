@@ -10,7 +10,7 @@ public static class NativeCombatExtensionPrograms
     private static RuleProgram[] Build()
     {
         var result = new List<RuleProgram>();
-        foreach (var method in new[] { "PureChangeHp", "ChangeMaxHp", "Resurrection", "RemoveBuff", "RemoveAllBadBuff", "ChangePower", "DrawCount", "RandomAddCard" })
+        foreach (var method in new[] { "PureChangeHp", "SetHp", "ChangeMaxHp", "Resurrection", "RemoveBuff", "RemoveAllBadBuff", "ChangePower", "ChangeMaxPower", "DrawCount", "RandomAddCard" })
         {
             var b = B(); b.Read("target", "executor", "status"); b.C("nil", StateValue.Reference(0)); b.Equal("none", "target", "nil"); b.Branch("none", "targets"); b.Call(Prefix + method + "-one", "", "executor", "value"); b.Return();
             b.Label("targets"); b.Defer("clear-status", "executor"); b.Read("self", "executor", "Self"); b.Primitive("native.buff.script-valid-target", "valid", "self"); b.Branch("valid", "start"); b.Return();
@@ -22,6 +22,8 @@ public static class NativeCombatExtensionPrograms
             b = B(); b.Read("owner", "executor", "status");
             if (method == "PureChangeHp" || method == "ChangeMaxHp")
             { b.I(method, "amount", "owner", "value"); b.Call(NativeVitalPrograms.Prefix + (method == "PureChangeHp" ? "hp" : "max-hp"), "", "owner", "amount"); }
+            else if (method == "SetHp") { b.Primitive("native.scalar.text-to-int", "amount", "value"); b.Call(NativeVitalPrograms.Prefix + "hp", "", "owner", "amount"); }
+            else if (method == "ChangeMaxPower") { b.I("is-player", "local", "owner"); b.Branch("local", "change"); b.Return(); b.Label("change"); b.I("max-power", "", "value"); }
             else if (method == "Resurrection") { b.Primitive("native.scalar.text-to-int", "amount", "value"); b.Call(NativeLifecyclePrograms.Prefix + "resurrect", "", "owner", "amount"); }
             else if (method == "RemoveBuff" || method == "RemoveAllBadBuff")
             {
@@ -69,6 +71,12 @@ public static class NativeCombatExtensionPrograms
         a.Label("old");a.Primitive("native.flow.at","oldView","old","oldIndex");a.I("old-view-owner","nativeOwner","oldView");a.Event("clear-native-owner","","nativeOwner");a.Increment("oldIndex");a.Jump("old-loop");
         a.Label("configs");a.I("relic-configs","configs");a.Primitive("native.collection.enumerator","configIterator","configs");a.Label("config-loop");a.Primitive("native.collection.move-next","more","configIterator");a.Branch("more","config");a.I("relic-view-finish","","view");a.Increment("index");a.Jump("loop");
         a.Label("config");a.Primitive("native.collection.current","config","configIterator");a.I("relic-view-add","","view","config");a.I("has-init","hasInit","config");a.Branch("hasInit","init");a.Jump("config-loop");a.Label("init");a.C("phase",StateValue.Text("InitScript"));a.Primitive("native.action.script","program","config","phase");a.DynamicCall("program","config");a.Jump("config-loop");a.Return();result.Add(a.Build(Prefix+"refresh-relics"));
+        // The native method captures the initial buff level once. The callback may
+        // suspend, mutate/remove the buff, or reenter; its loop state belongs to this frame.
+        a = B(); a.I("repeat-count", "count", "executor", "buffId", "callback"); a.C("index", StateValue.Int32(0));
+        a.Label("loop"); a.I("repeat-more", "more", "index", "count"); a.Branch("more", "invoke"); a.Return();
+        a.Label("invoke"); a.Delegate("", "callback"); a.Increment("index"); a.Jump("loop"); a.Return();
+        result.Add(a.Build(Prefix + "repeat-buff", "executor", "buffId", "callback"));
         return result.ToArray();
     }
 }

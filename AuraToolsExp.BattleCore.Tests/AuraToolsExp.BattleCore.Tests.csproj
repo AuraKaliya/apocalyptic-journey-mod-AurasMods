@@ -8,6 +8,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
+    <Reference Include="Newtonsoft.Json"><HintPath>../Managed/Newtonsoft.Json.dll</HintPath><Private>true</Private></Reference>
     <Compile Include="../tools/AuraToolsBattleProbe/NativeMechanicalSurface.cs" Link="NativeMechanicalSurface.cs" />
     <Compile Include="../tools/AuraToolsBattleProbe/NativeAsyncProjection.cs" Link="NativeAsyncProjection.cs" />
     <Reference Include="UniTask"><HintPath>../Managed/UniTask.dll</HintPath></Reference>

@@ -8,7 +8,7 @@ namespace AuraToolsExp.BattleCore.Rules;
 public sealed partial class NativeBattleEnvironment
 {
     private IEnumerable<KeyValuePair<string, RulePrimitive>> ExtensionBindings => new[] { "buff-config", "definition", "dynamic", "dynamic-get", "dynamic-get-zero", "dynamic-set", "text-contains", "null", "log", "achievement", "level", "enemy-level", "payload-id", "payload-damageType", "role", "blessings", "truth", "clear-status", "payload", "route", "PureChangeHp", "ChangeMaxHp", "RemoveBuff", "RemoveAllBadBuff", "is-player", "power", "power-empty", "power-payload", "draw-valid", "draw-refill", "shuffle-event", "random-card", "change-skill", "process-effect", "spend", "popularity-buff", "popularity", "refresh-skills", "add-deck-targets", "restore-add-deck", "add-deck", "random-pool", "unarmed-create", "relic-own-finish", "equip-allowed", "relic-context", "equip-move", "dirty-relic-views", "old-relic-views", "old-view-owner", "relic-configs", "relic-view-add", "relic-view-finish" }
-        .Concat(new[]{"deck-arguments","deck-route","ui-present","cache-tag","has-init","relic-dirty","battle","cache-tag-arg"}).Select(key => new KeyValuePair<string, RulePrimitive>("native.extension." + key, (s,a) => new NativeBattleEnvironment(s,this).ExtensionStep(key,a)));
+        .Concat(new[]{"repeat-count","repeat-more","difficulty","power-cost","max-power","dynamic-item","dynamic-has","deck-arguments","deck-route","ui-present","cache-tag","has-init","relic-dirty","battle","cache-tag-arg"}).Select(key => new KeyValuePair<string, RulePrimitive>("native.extension." + key, (s,a) => new NativeBattleEnvironment(s,this).ExtensionStep(key,a)));
     private StateValue? ExtensionStep(string op, IReadOnlyList<StateValue> a)
     {
         var owner = a.Count > 0 && a[0].Kind == StateValueKind.EntityReference ? a[0].AsReference() : 0;
@@ -20,9 +20,17 @@ public sealed partial class NativeBattleEnvironment
                 var hash = state.Entities[owner].Definition; if (state.Entities[battle].Fields.TryGetValue("definitions/" + hash, out var existing)) return existing;
                 var id = CilHeap.Next(state); var values = ((JObject)Definition(owner)).Properties().ToDictionary(p => "vars/" + p.Name, p => StateValue.Text((string?)p.Value ?? ""));
                 state.Entities[id] = new StateEntity(id, EntityKind.StateBlock, "native:DefinitionMap", 0, StateLifetime.Instance, values); Write(battle, "definitions/" + hash, StateValue.Reference(id)); return StateValue.Reference(id);
-            case "dynamic": return a[0];
-            case "dynamic-get": case "dynamic-get-zero": return state.Entities[owner].Fields.TryGetValue("status/dynamic/" + a[1].AsText(), out var number) ? number : op == "dynamic-get" ? a[2] : StateValue.Float32(0);
-            case "dynamic-set": Write(owner, "status/dynamic/" + a[1].AsText(), a[2]); return null;
+            case "dynamic": return Field(owner, "status/dynamicMap");
+            case "dynamic-get": case "dynamic-get-zero": if (owner == 0) throw new ArgumentNullException("dictionary"); return NativeFloatMaps.Get(state, owner, a[1], op == "dynamic-get" ? a[2] : StateValue.Float32(0));
+            case "dynamic-item": return NativeFloatMaps.Get(state, owner, a[1]);
+            case "dynamic-has": return StateValue.Boolean(NativeFloatMaps.Contains(state, owner, a[1]));
+            case "difficulty": return StateValue.Text(Int(adventure, "save/HardLevel").ToString(culture));
+            case "power-cost": return Field(battle, "player/TotalCost");
+            case "max-power":
+                NativeCommonApi.ChangeMaximumPower(state, player, NativeCombatNumbers.TextToInt(a[0].AsText(), culture)); return null;
+            case "repeat-count": return StateValue.Int32(NativeCommonApi.RepeatCount(state, owner, a[1], a[2]));
+            case "repeat-more": return StateValue.Boolean(a[0].AsInt32() < a[1].AsInt32());
+            case "dynamic-set": NativeFloatMaps.Set(state, owner, a[1], a[2]); return null;
             case "text-contains": return StateValue.Boolean(a[0].AsText().Contains(a[1].AsText()));
             case "null": return StateValue.Boolean(owner == 0 || state.Entities[owner].Fields.TryGetValue("status/isNull", out var missing) && missing.AsBoolean());
             case "log": Trace("script-log:" + a[1].AsText()); return null;

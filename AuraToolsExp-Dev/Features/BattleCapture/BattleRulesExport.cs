@@ -98,7 +98,9 @@ public static class BattleRulesExport
                         callback.Method.Module.Assembly.GetName().Name == "AllScripts" &&
                         context.Document.NativeAssemblies["AllScripts"] == NativeDifficultyPrograms.AssemblyHash && known.ContainsKey(candidateId);
                     if (isKnown) AddProgram(known[candidateId]);
-                    var compilation = !isKnown && callback != null ? NativeValueProgramLowerer.Analyze(candidateId, callback) : null;
+                    var luaSource = callback == null ? null : NativeLuaSourceObserver.Describe(callback);
+                    var compilation = luaSource != null ? NativeLuaDispatch.Compile(candidateId, field.Key, luaSource) :
+                        !isKnown && callback != null ? NativeValueProgramLowerer.Analyze(candidateId, callback) : null;
                     var loweringReason = compilation == null ? "" : string.Join("; ", compilation.Issues);
                     var literalProgram = compilation?.Program;
                     var literal = literalProgram != null;
@@ -110,12 +112,13 @@ public static class BattleRulesExport
                     {
                         ["id"] = node, ["definitionHash"] = hash, ["scriptFieldHash"] = BattleCaptureRuntime.HashText(field.Value),
                         ["compiledKey"] = compiledKey, ["dispatch"] = cachedCallback != null ? "cached-delegate" : callback != null ? "compiled" : field.Value.Length == 0 ? "empty" : "unadapted-lua",
+                        ["luaSource"] = luaSource,
                         ["method"] = callback == null ? JValue.CreateNull() : MethodIdentity(callback),
                         ["loweredProgram"] = isKnown || literal || emptyScript ? new JValue(candidateId) : JValue.CreateNull(),
                         ["support"] = isKnown || literal || emptyScript ? "implemented-awaiting-bound-certificate" : "unverified",
                         ["loweringReason"] = loweringReason,
                         ["loweringIssues"] = new JArray(compilation?.Issues ?? Array.Empty<string>()),
-                        ["cilTypesValidated"] = compilation?.TypesValidated ?? false,
+                        ["cilTypesValidated"] = luaSource == null && (compilation?.TypesValidated ?? false),
                         ["cilInstructions"] = compilation?.InstructionCount ?? 0, ["cilBlocks"] = compilation?.BlockCount ?? 0,
                         ["dependenciesComplete"] = false
                     });

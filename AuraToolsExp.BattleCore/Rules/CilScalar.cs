@@ -10,12 +10,12 @@ public static class CilScalar
     {
         // Native Mono keeps F-stack intermediates at double precision. Float64 cells carry their exact IEEE bits;
         // method arguments, fields and locals narrow explicitly to the declared Single storage type.
-        if(operation.StartsWith("f4.",StringComparison.Ordinal))
+        if(operation.StartsWith("f4.",StringComparison.Ordinal) || operation.StartsWith("f8.",StringComparison.Ordinal))
         {
             double Number(StateValue value)=>value.Kind==StateValueKind.Float32?value.AsFloat32():value.AsFloat64();
             StateValue Packed(double value)=>StateValue.Float64(value);var op=operation.Substring(3);
-            if(op=="from-i4")return StateValue.Float32((float)values[0].AsInt32());var x=Number(values[0]);
-            if(op=="store")return StateValue.Float32((float)x);if(op=="to-i4")return StateValue.Int32(NativeCombatNumbers.UncheckedInt(x));if(op=="neg")return Packed(-x);
+            if(op=="from-i4")return operation.StartsWith("f8.",StringComparison.Ordinal)?StateValue.Float64(values[0].AsInt32()):StateValue.Float32((float)values[0].AsInt32());var x=Number(values[0]);
+            if(op=="store")return operation.StartsWith("f8.",StringComparison.Ordinal)?StateValue.Float64(x):StateValue.Float32((float)x);if(op=="to-i4")return StateValue.Int32(NativeCombatNumbers.UncheckedInt(x));if(op=="neg")return Packed(-x);
             var y=Number(values[1]);if(op=="add")return Packed(x+y);if(op=="sub")return Packed(x-y);if(op=="mul")return Packed(x*y);if(op=="div")return Packed(x/y);if(op=="rem")return Packed(x%y);
             var unordered=double.IsNaN(x)||double.IsNaN(y);return StateValue.Int32((op switch {"ceq" or "beq"=>x==y,"bne.un"=>x!=y,"clt" or "blt"=>x<y,"cgt" or "bgt"=>x>y,"bge"=>x>=y,"ble"=>x<=y,"clt.un" or "blt.un"=>unordered||x<y,"cgt.un" or "bgt.un"=>unordered||x>y,"bge.un"=>unordered||x>=y,"ble.un"=>unordered||x<=y,_=>throw new NotSupportedException("Unbound F-stack operation.")})?1:0);
         }

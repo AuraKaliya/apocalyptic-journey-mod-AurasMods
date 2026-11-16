@@ -62,6 +62,7 @@ public sealed partial class NativeBattleEnvironment
             fields["ui/effects/templateBehaviours"] = Field(player, "ui/effects/templateBehaviours"); fields["grave/bodyAvailable"] = StateValue.Boolean(true); fields["grave/bodyEnabled"] = StateValue.Boolean(true);
             fields["presentation/statusBar/x"] = Field(battle, "enemy/spawnStatusBarX"); fields["presentation/statusBar/y"] = Field(battle, "enemy/spawnStatusBarY");
             state.Entities[owner] = new StateEntity(owner, EntityKind.Unit, "native:Enemy", 0, StateLifetime.Battle, fields);
+            NativeFloatMaps.BindNewStatus(state, owner);
             Write(owner, "config", StateValue.Reference(NewConfig(args[0].AsText(), "Enemy", owner)));
             var mirrorTemplate = state.Entities[Ref(player, "status/mirrorConfig")]; var mirror = CilHeap.Next(state); var mirrorExecutor = CilHeap.Next(state); var mirrorList = CilHeap.Next(state);
             var mirrorFields = mirrorTemplate.Fields.Where(p => !p.Key.StartsWith("vars/", StringComparison.Ordinal) && p.Key != "executor").ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal);

@@ -55,6 +55,10 @@ internal static class RequiredScope
             }
             else if (materialized)
             {
+                var phase = pair.Key.Substring(pair.Key.LastIndexOf('/') + 1);
+                dispatchResolved = AuraToolsExp.BattleCore.Rules.NativeLuaDispatch.Verify(conversion["luaSource"], phase) &&
+                    (string?)conversion["luaSource"]?["sourceSha256"] == (string?)binding["textHash"] &&
+                    (string?)conversion["shape"] == "lua-observed-source";
                 // Lazy Lua/function environments are not captured at the same load
                 // boundary as the battle catalogue. Preserve both observations;
                 // never convert an initially empty text field into a proven no-op.
@@ -67,7 +71,7 @@ internal static class RequiredScope
             var empty = verified && dispatchResolved && delegates.Count == 0 && (string?)binding["dispatch"] == "empty" && (string?)conversion["dispatch"] == "empty" && (string?)binding["text"] == "";
             rows.Add(new JObject { ["id"] = pair.Key, ["definition"] = owner, ["definitionHash"] = binding["definitionHash"], ["sourceVerified"] = verified,
                 ["dispatch"] = binding["dispatch"], ["compilerCaptureDispatch"] = conversion["dispatch"], ["dispatchIdentityResolved"] = dispatchResolved,
-                ["laterMethod"] = conversion["sourceMethod"], ["emptyVerified"] = empty, ["compiled"] = conversion["compiled"], ["program"] = conversion["program"],
+                ["laterMethod"] = conversion["sourceMethod"], ["luaSource"] = conversion["luaSource"], ["emptyVerified"] = empty, ["compiled"] = conversion["compiled"], ["program"] = conversion["program"],
                 ["issues"] = conversion["issues"], ["semanticQualified"] = empty, ["membership"] = "conservative-candidate" });
         }
         var rootRows = new JArray();

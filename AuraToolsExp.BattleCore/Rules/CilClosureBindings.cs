@@ -11,6 +11,7 @@ public sealed class CilClosureBindings : ICilInstructionBindings
 {
     private readonly ICilEffectBindings effects;
     private readonly Func<Type, bool> permitted;
+    private readonly Func<MethodInfo, bool> permittedStatic;
     private readonly Dictionary<Type, CilHeapLayout> layouts = new();
     private readonly Dictionary<string, RuleProgram> callbacks = new(StringComparer.Ordinal);
     private readonly HashSet<MethodInfo> compiling = new();
@@ -24,8 +25,8 @@ public sealed class CilClosureBindings : ICilInstructionBindings
         return constructor != null && constructor.DeclaringType == type && constructor.GetParameters().Length == 0 && field != null && ctor != null && ctor.Length == 7 && ctor[0] == 0x02 && ctor[1] == 0x28 && ctor[6] == 0x2a &&
             constructor.Module.ResolveMethod(BitConverter.ToInt32(ctor, 2)) == typeof(object).GetConstructor(Type.EmptyTypes) && field.DeclaringType == type && field.FieldType == type && field.Name == "<>9" && field.IsStatic && field.IsInitOnly;
     }
-    public CilClosureBindings(ICilEffectBindings effects, Func<Type, bool> permitted)
-    { this.effects = effects; this.permitted = permitted; }
+    public CilClosureBindings(ICilEffectBindings effects, Func<Type, bool> permitted, Func<MethodInfo, bool>? permittedStatic = null)
+    { this.effects = effects; this.permitted = permitted; this.permittedStatic = permittedStatic ?? (_ => false); }
     public IReadOnlyList<RuleProgram> Programs => callbacks.Values.OrderBy(p => p.Id, StringComparer.Ordinal).ToArray();
     public bool SupportsInstance(Type type) => permitted(type) && !type.IsValueType && type.BaseType == typeof(object);
     public string TypeOf(Type type)
@@ -46,6 +47,7 @@ public sealed class CilClosureBindings : ICilInstructionBindings
             var mapped = TypeOf(field);
             if (mapped == "i4") return StateValueKind.Int32;
             if (mapped == "f4") return StateValueKind.Float32;
+            if (mapped == "f8") return StateValueKind.Float64;
             if (mapped == "text") return StateValueKind.Text;
             if (!field.IsValueType && !mapped.StartsWith("opaque:", StringComparison.Ordinal)) return StateValueKind.EntityReference;
             throw new NotSupportedException("unbound-closure-field:" + field);
@@ -58,13 +60,13 @@ public sealed class CilClosureBindings : ICilInstructionBindings
     {
         var id = "cil:callback/" + method.Module.ModuleVersionId.ToString("N") + "/" + method.MetadataToken + "/" + method.DeclaringType!.FullName + "." + method.Name;
         if (callbacks.TryGetValue(id, out var existing)) return existing;
-        if (method.IsStatic || method.IsVirtual || !SupportsInstance(method.DeclaringType!) || method.ContainsGenericParameters)
+        if (method.IsVirtual || (method.IsStatic ? !permittedStatic(method) : !SupportsInstance(method.DeclaringType!)) || method.ContainsGenericParameters)
             throw new NotSupportedException("unbound-delegate-method:" + method);
         if (!compiling.Add(method)) throw new NotSupportedException("recursive-callback-dependency:" + method);
         try
         {
-            _ = Layout(method.DeclaringType!);
-            var parameters = new[] { "receiver" }.Concat(method.GetParameters().Select((_, i) => "argument" + i)).ToArray();
+            if (!method.IsStatic) _ = Layout(method.DeclaringType!);
+            var parameters = (method.IsStatic ? Array.Empty<string>() : new[] { "receiver" }).Concat(method.GetParameters().Select((_, i) => "argument" + i)).ToArray();
             var compiled = CilRuleCompiler.Compile(method, id, parameters, this);
             if (compiled.Program == null) throw new NotSupportedException("callback:" + method.Name + ":" + string.Join(";", compiled.Issues));
             callbacks.Add(id, compiled.Program); return compiled.Program;
@@ -115,6 +117,11 @@ public sealed class CilClosureBindings : ICilInstructionBindings
         {
             var program = Callback(method); methodSignatures[program.Id] = method;
             return new CilEffectBinding(Array.Empty<string>(), "method", constant: StateValue.Symbol(program.Id), resultLiteral: program.Id);
+        }
+        if (operation == OpCodes.Call && member is MethodInfo staticLocal && staticLocal.IsStatic && permittedStatic(staticLocal))
+        {
+            var program = Callback(staticLocal);
+            return new CilEffectBinding(staticLocal.GetParameters().Select(p => TypeOf(p.ParameterType)), staticLocal.ReturnType == typeof(void) ? null : TypeOf(staticLocal.ReturnType), program.Id, operation: RuleCode.Call);
         }
         if((operation==OpCodes.Call||operation==OpCodes.Callvirt)&&member is MethodInfo local&&!local.IsStatic&&SupportsInstance(local.DeclaringType!)&&local.Name.Contains(">g__"))
         {var program=Callback(local);return new CilEffectBinding(new[]{TypeOf(local.DeclaringType!)}.Concat(local.GetParameters().Select(p=>TypeOf(p.ParameterType))),local.ReturnType==typeof(void)?null:TypeOf(local.ReturnType),program.Id,operation:RuleCode.Call);}
