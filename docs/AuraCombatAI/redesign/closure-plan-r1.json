@@ -118,13 +118,14 @@
         "independent validation report and scenario matrix"
       ],
       "exit": "required C/A closure has no unresolved semantics provenance or dynamic dependency edges; documented native qualification matrix passes",
-      "developmentRecord": "implementation-r31.json",
-      "qualificationStatus": "pending-full-required-scope-and-matrices",
-      "firstRoundComplete": true
+      "developmentRecord": "implementation-r32.json",
+      "qualificationStatus": "pending-dynamic-membership-semantics-and-matrices",
+      "firstRoundComplete": true,
+      "declaredScope": "required-scope-r32.json"
     }
   ],
   "metrics": {
-    "scopeRevision": "ordinary-native-scope-r1",
+    "scopeRevision": "ordinary-native-scope-r2",
     "confirmedCombatRequired": null,
     "confirmedAdventureRequired": null,
     "conservativeUnresolved": null,
@@ -132,10 +133,12 @@
     "qualifiedAdventureRoots": 0,
     "rawCatalogueCountsAreQualification": false,
     "conservativeUnresolvedBindings": 4168,
-    "initialOperationRoots": 17,
+    "initialOperationRoots": 35,
     "rootDiscoveryComplete": false,
     "latestCatalogueUncompiledBindings": 537,
-    "latestAuditBlockingObligations": 9302
+    "latestAuditBlockingObligations": 9302,
+    "latestAuditNativeEntries": 103,
+    "latestDispatchEvolutionPending": 322
   },
   "autoAdvanceAfterVerifiedStage": true,
   "routineStageApprovalRequired": false,
@@ -143,7 +146,7 @@
   "automaticControlEnabled": false,
   "trainingEligible": false,
   "terriasChangesAllowed": false,
-  "latestImplementationRecord": "implementation-r31.json",
+  "latestImplementationRecord": "implementation-r32.json",
   "lastVerifiedImplementationRecord": "implementation-r31.json",
-  "completionBoundary": "First repair round completed: shared frame-driven native collection and independent external replay; 12 transitions passed with zero mechanical/async differences and bounded geometry, core behavior tests passed, and evidence ledger computes a qualified first-round root. Complete P5 C/A membership, 537 unresolved catalogue candidates and full P3/P4 matrices remain pending. Model/decision development is not started."
+  "completionBoundary": "The r31 baseline is committed. r32 freezes 35 declared native operation groups / 103 entries and all 4168 conservative binding candidates, repairs dispatch identity and immutable scope gating, and passes native/effective provenance audits. Dynamic membership, 322 load-boundary dispatch transitions, 537 uncompiled bindings and full P3/P4 qualification remain pending. Model/decision work has not started."
 }

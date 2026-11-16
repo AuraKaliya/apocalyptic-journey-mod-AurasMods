@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 1,
+  "recordId": "implementation-r32",
+  "recordedDate": "2026-11-16",
+  "previousRecord": "implementation-r31.json",
+  "productScope": "AuraToolsExp",
+  "baselineCommit": "1ddb5ecb1b49a155aaff2d6912201733c17aa3e1",
+  "recordStatus": "declared-scope-frozen-qualification-tools-repaired",
+  "activeStage": "P5",
+  "lastQualifiedStage": "P1",
+  "phaseQualified": false,
+  "modelDecisionReady": false,
+  "modelDevelopmentStarted": false,
+  "trainingEligible": false,
+  "automaticControlEnabled": false,
+  "scope": "Freeze declared native entries and conservative content domains; bind immutable scope obligations to qualification and verify effective dispatch before static lowering.",
+  "counts": {
+    "rootGroups": 35,
+    "nativeEntries": 103,
+    "externalOperations": 32,
+    "definitions": 2376,
+    "bindings": 4168,
+    "compiledBindings": 3631,
+    "uncompiledBindings": 537,
+    "verifiedEmptyCallbacks": 561,
+    "dispatchEvolutionPending": 322,
+    "acquisitionCandidates": 639
+  },
+  "semanticClosureComplete": false,
+  "rootDiscoveryComplete": false,
+  "validation": {
+    "nativeAuditRuns": [
+      {
+        "path": "output/auratools-ai-redesign/implementation-r32/native-audit-01/rule-audit-native/report.json",
+        "sha256": "dc1721563fcd8b88423d8aeea49306c49f8b77263d9552dad9462c32f1362f48"
+      },
+      {
+        "path": "output/auratools-ai-redesign/implementation-r32/effective-audit-01/rule-audit-effective/report.json",
+        "sha256": "7c476748accf28cfb17a87af3b3fe4487018496034719394d413e8b0d6a25e89"
+      }
+    ],
+    "scopeAuditAssertions": 25,
+    "qualificationAssertions": 22,
+    "requiredScopeAndDispatchAssertions": 23,
+    "fixtureIsolationChecks": 10,
+    "acceptanceHarnessChecks": 68,
+    "scopeTests": {
+      "path": "output/auratools-ai-redesign/implementation-r32/tests-final.log",
+      "sha256": "f3e5045b3a2a1f87077f884711a783d63a7f9e66cc2ba63ab7e5152a73e1ae03"
+    },
+    "harnessTests": {
+      "path": "output/auratools-ai-redesign/implementation-r32/harness-tests-final.log",
+      "sha256": "796d4091ce1636d1bda1b85535a8501eaa6f29be400b575fcd87d6a096288e90"
+    },
+    "productRuntimeChanged": false,
+    "productPublicationExecuted": false,
+    "retainedR31ReceiptRevalidated": true
+  },
+  "artifacts": {
+    "scope": {
+      "path": "output/auratools-ai-redesign/implementation-r32/frozen-scope-r32/required-scope.json",
+      "sha256": "7007f72fdeb0a1d6e75d015995f0bd32f5f2d4708d8aa656a6f1de4e89f7b315"
+    },
+    "ledger": {
+      "path": "output/auratools-ai-redesign/implementation-r32/frozen-scope-r32/qualification-ledger.json",
+      "sha256": "d0bcc704703da8ee56eb2f1da20a37c53b0885f9473c847e195ad76115dda5ac"
+    },
+    "evaluation": {
+      "path": "output/auratools-ai-redesign/implementation-r32/frozen-scope-r32/qualification-evaluation.json",
+      "sha256": "86d4a22183082eb0124cedc5e9e07181f60e4c3deb03eded61b98b1c30958252"
+    }
+  },
+  "compilation": {
+    "path": "output/auratools-ai-redesign/implementation-r32/compile-final.json",
+    "sha256": "880acf09f8d7dbc8539f98210a5d59ede9e54859609c3d0de63d11894610af30"
+  },
+  "rootContract": {
+    "path": "tools/AuraToolsRuleAuditProbe/ordinary-native-roots-r2.json",
+    "sha256": "9c825cb2c579ec76ee87c7b865332ab0092224e713919c292841e2a7fa2d7fda"
+  },
+  "qualification": {
+    "capabilities": 15022,
+    "requiredRoots": 35,
+    "qualifiedRoots": 0,
+    "modelDecisionReady": false
+  },
+  "remaining": [
+    "Resolve dynamic membership and global effects within the frozen conservative domains.",
+    "Resolve the 322 cross-boundary Lua/effective environment observations without treating empty fields as no-ops.",
+    "Implement and qualify remaining common rule/API families; 537 catalogue bindings remain uncompiled.",
+    "Complete P3/P4 full native scenario matrices before entering model and decision development."
+  ]
+}

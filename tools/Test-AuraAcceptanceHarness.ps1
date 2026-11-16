@@ -71,45 +71,46 @@ Reject {Assert-AuraGameProbeReport battle-capture ([pscustomobject]@{success=$tr
 Reject {Assert-AuraGameProbeReport battle-difficulty ([pscustomobject]@{success=$true;checks=@();trainingEligible=$false})} 'Missing difficulty rule evidence'
 Reject {Assert-AuraGameProbeReport battle-vitals ([pscustomobject]@{success=$true;checks=@();trainingEligible=$false})} 'Missing native vital evidence'
 Reject {Assert-AuraGameProbeReport battle-end ([pscustomobject]@{success=$true;checks=@();trainingEligible=$false})} 'Missing battle-end evidence'
-$actionProof=[pscustomobject]@{success=$true;trainingEligible=$false;checks=@('AuraToolsExp only','action prediction leaves the native source snapshot unchanged: card_1','action prediction leaves the native source snapshot unchanged: card_2',
-    'independent card action reaches the next native decision state: card_1','independent card action reaches the next native decision state: card_2',
-    'action path advances its own programs events commands and completion fences','presentation RNG verification restores the native source state','captured Unity and Mono presentation random transitions match','native State command uses reliable action transport',
-    'live async capture retains continuation targets awaiter references and cancellation identities without executing them');
-    details=[pscustomobject]@{independentActions=@('card_2','card_1','perceivecard_1','card_1-with-buff')|ForEach-Object {[pscustomobject]@{label=$_;differences=0;restores=1;renderGeometry=[pscustomobject]@{fields=6;maxPixelDelta=0.01;tolerancePixels=1}}};
-        independentIntents=@('execute','end-round','update-cooldowns','plan')|ForEach-Object {[pscustomobject]@{operation=$_;differences=0;restores=1}};
-        independentLifecycle=[pscustomobject]@{differences=0;restores=1;delayMilliseconds=200;pendingWork=0;sourceUnchanged=$true};
-        independentEnemyDeath=[pscustomobject]@{differences=0;restores=1;pendingWork=0};
-        nativePlayerLoopChecks=1;nativeContinuationQueueChecks=1;nativeDelayChecks=36;ownedAsyncRuleChecks=1;
-        nativeTaskCompletionChecks=1;nativeWaitUntilChecks=1;nativeWhenAnyChecks=1;nativeTaskPoolChecks=1;nativeCancellationChecks=1;
-        independentStateCommands=@('NoAction','Default')|ForEach-Object {[pscustomobject]@{state=$_;differences=0;restores=1}}}}
+$actionProof=[pscustomobject]@{success=$true;trainingEligible=$false;checks=@('AuraToolsExp only','native world inputs captured for independent external comparison','presentation RNG verification restores the native source state','captured Unity and Mono presentation random transitions match')+@('card_2','card_1','perceivecard_1','card_1-with-buff'|ForEach-Object {'native action and ready boundary captured: '+$_});
+    details=[pscustomobject]@{nativeWorldTransitions=12;independentComparisonsDeferred=$true;nativePlayerLoopChecks=1;nativeContinuationQueueChecks=1;nativeDelayChecks=40;ownedAsyncRuleChecks=1;
+        nativeTaskCompletionChecks=1;nativeWaitUntilChecks=1;nativeWhenAnyChecks=1;nativeTaskPoolChecks=1;nativeCancellationChecks=1}}
 Assert-AuraGameProbeReport battle-action $actionProof
-Check $true 'All four saved action and BUFF postconditions are required.'
+Check $true 'Native capture is accepted only as an oracle awaiting independent comparison.'
 foreach($name in @('nativeTaskCompletionChecks','nativeWaitUntilChecks','nativeWhenAnyChecks','nativeTaskPoolChecks','nativeCancellationChecks')){
     $actionProof.details.$name=0
     Reject {Assert-AuraGameProbeReport battle-action $actionProof} 'Incomplete native task ownership evidence'
     $actionProof.details.$name=1
 }
-$actionProof.details.nativeDelayChecks=35
+$actionProof.details.nativeDelayChecks=36
 Reject {Assert-AuraGameProbeReport battle-action $actionProof} 'Incomplete native async'
-$actionProof.details.nativeDelayChecks=36;$actionProof.details.ownedAsyncRuleChecks=0
-Reject {Assert-AuraGameProbeReport battle-action $actionProof} 'Incomplete native async'
-$actionProof.details.ownedAsyncRuleChecks=1
-$actionProof.details.independentActions[2].differences=1
-Reject {Assert-AuraGameProbeReport battle-action $actionProof} 'Incomplete saved action'
-$actionProof.details.independentActions[2].differences=0;$actionProof.details.independentActions[3].restores=0
-Reject {Assert-AuraGameProbeReport battle-action $actionProof} 'Incomplete saved action'
-$actionProof.details.independentActions[3].restores=1;$actionProof.details.independentActions[3].label='card_1'
-Reject {Assert-AuraGameProbeReport battle-action $actionProof} 'Incomplete saved action'
-$actionProof.details.independentActions[3].label='card_1-with-buff';$actionProof.trainingEligible=$true
-Reject {Assert-AuraGameProbeReport battle-action $actionProof} 'false full-rule qualification'
-$actionProof.trainingEligible=$false;$actionProof.details.independentActions[0].renderGeometry.maxPixelDelta=2
-Reject {Assert-AuraGameProbeReport battle-action $actionProof} 'render-only geometry'
-$actionProof.details.independentActions[0].renderGeometry.maxPixelDelta=0.01;$actionProof.details.independentIntents[2].differences=1
-Reject {Assert-AuraGameProbeReport battle-action $actionProof} 'Incomplete saved enemy'
-$actionProof.details.independentIntents[3].restores=1;$actionProof.details.independentIntents[2].differences=0;$actionProof.details.independentLifecycle.pendingWork=1
-Reject {Assert-AuraGameProbeReport battle-action $actionProof} 'Incomplete saved resurrection'
-$actionProof.details.independentLifecycle.pendingWork=0;$actionProof.details.independentEnemyDeath.differences=1
-Reject {Assert-AuraGameProbeReport battle-action $actionProof} 'Incomplete saved final-death'
-$actionProof.details.independentIntents[2].differences=0;$actionProof.details.independentIntents[3].restores=0
-Reject {Assert-AuraGameProbeReport battle-action $actionProof} 'Incomplete saved enemy'
+$actionProof.details.nativeDelayChecks=40;$actionProof.details.nativeWorldTransitions=11
+Reject {Assert-AuraGameProbeReport battle-action $actionProof} 'Incomplete native transition'
+$actionProof.details.nativeWorldTransitions=12;$actionProof.details.independentComparisonsDeferred=$false
+Reject {Assert-AuraGameProbeReport battle-action $actionProof} 'Incomplete native transition'
+$actionProof.details.independentComparisonsDeferred=$true;$actionProof.trainingEligible=$true
+Reject {Assert-AuraGameProbeReport battle-action $actionProof} 'false qualification'
+$ids=@('card_2','card_1','perceivecard_1','card_1-with-buff','intent-execute','intent-end-round','intent-update-cooldowns','intent-plan','state-NoAction','state-Default','lifecycle','enemy-death')
+$worldProof=[pscustomobject]@{schemaVersion=1;kind='independent-world-comparison';success=$true;qualified=$false;trainingEligible=$false;nativeOutcomeInjected=$false;
+    cases=@($ids|ForEach-Object {[pscustomobject]@{id=$_;success=$true;differences=0;geometryPassed=$true;restores=1;instructions=10;phases=2;sourceUnchanged=$true;boundary='Action'}})}
+Assert-AuraWorldComparisonReport $worldProof
+Check $true 'Independent comparison requires all 12 scoped transitions.'
+foreach($id in $ids){
+    $case=$worldProof.cases|Where-Object id -eq $id
+    $case.differences=1;Reject {Assert-AuraWorldComparisonReport $worldProof} 'Incomplete independent evidence';$case.differences=0
+}
+foreach($field in @('restores','instructions','phases')){
+    $worldProof.cases[0].$field=0;Reject {Assert-AuraWorldComparisonReport $worldProof} 'Incomplete independent evidence';$worldProof.cases[0].$field=1
+}
+foreach($field in @('geometryPassed','sourceUnchanged','success')){
+    $worldProof.cases[0].$field=$false;Reject {Assert-AuraWorldComparisonReport $worldProof} 'Incomplete independent evidence';$worldProof.cases[0].$field=$true
+}
+$worldProof.cases[0].boundary='PostAction';Reject {Assert-AuraWorldComparisonReport $worldProof} 'Incomplete independent evidence';$worldProof.cases[0].boundary='Action'
+$worldProof.cases[0].id='duplicate';Reject {Assert-AuraWorldComparisonReport $worldProof} 'Incomplete independent transition inventory';$worldProof.cases[0].id='card_2'
+$worldProof.nativeOutcomeInjected=$true;Reject {Assert-AuraWorldComparisonReport $worldProof} 'false qualification';$worldProof.nativeOutcomeInjected=$false
+$worldProof.trainingEligible=$true;Reject {Assert-AuraWorldComparisonReport $worldProof} 'false qualification';$worldProof.trainingEligible=$false
+$worldProof.qualified=$true;Reject {Assert-AuraWorldComparisonReport $worldProof} 'false qualification';$worldProof.qualified=$false
+$worldProof.success=$false;Reject {Assert-AuraWorldComparisonReport $worldProof} 'Incomplete independent comparison';$worldProof.success=$true
+$beforeJson=@(Get-AuraGameProbeInputs $fixture @('tools/FixtureProbe/FixtureProbe.csproj'))|ConvertTo-Json -Compress
+[IO.File]::WriteAllText((Join-Path $probeDirectory 'roots.json'),'{}')
+Check ((@(Get-AuraGameProbeInputs $fixture @('tools/FixtureProbe/FixtureProbe.csproj'))|ConvertTo-Json -Compress) -ne $beforeJson) 'Embedded root contracts must enter the probe source identity.'
 Write-Host "Acceptance harness passed $count behavior checks."

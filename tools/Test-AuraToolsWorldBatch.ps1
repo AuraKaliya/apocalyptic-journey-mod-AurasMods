@@ -1,6 +1,7 @@
 param([Parameter(Mandatory)][string]$EvidenceDirectory,[Parameter(Mandatory)][string]$OutputDirectory,[string]$Configuration='Release')
 $ErrorActionPreference='Stop'
 $repo=Split-Path -Parent $PSScriptRoot
+Import-Module (Join-Path $PSScriptRoot 'modules/AuraGameAcceptance.psm1') -Force
 $evidence=(Resolve-Path -LiteralPath $EvidenceDirectory).Path
 $publication=Get-Content -LiteralPath (Join-Path $repo "artifacts/shared-release/$Configuration/AuraToolsExp/shared-package-manifest.json") -Raw|ConvertFrom-Json
 $receipt=Get-Content -LiteralPath (Join-Path $evidence 'probe-receipt.json') -Raw|ConvertFrom-Json
@@ -17,5 +18,5 @@ if($LASTEXITCODE -ne 0){throw 'Independent world comparison compilation failed.'
 & dotnet (Join-Path $repo "tools/AuraToolsWorldProbe/bin/$Configuration/net8.0/AuraToolsWorldProbe.dll") --batch $evidence $OutputDirectory
 if($LASTEXITCODE -ne 0){throw "Independent world comparisons failed: $OutputDirectory"}
 $result=Get-Content -LiteralPath (Join-Path $OutputDirectory 'report.json') -Raw|ConvertFrom-Json
-if(-not $result.success -or $result.trainingEligible -ne $false -or $result.nativeOutcomeInjected -ne $false -or @($result.cases).Count -ne 12){throw 'Incomplete independent world comparison receipt.'}
+Assert-AuraWorldComparisonReport $result
 Write-Host 'Independent native world comparisons passed: 12 transitions.'

@@ -4,7 +4,31 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using AuraToolsRuleAudit;
 
-if (args.SequenceEqual(new[] { "--self-test" })) { AuditTests.Run(); QualificationTests.Run(); return; }
+if (args.SequenceEqual(new[] { "--self-test" })) { AuditTests.Run(); QualificationTests.Run(); RequiredScopeTests.Run(); return; }
+if (args.Length == 6 && args[0] == "--freeze-scope")
+{
+    var native = ReadEvidence(args[1], "native"); var runtime = ReadEvidence(args[2], "effective");
+    var compilation = JObject.Parse(File.ReadAllText(args[3])); var contract = JObject.Parse(File.ReadAllText(args[4]));
+    var scope = RequiredScope.Build(native, runtime, compilation, contract, FileHash(args[4]));
+    var directory = Path.GetFullPath(args[5]); if (Directory.Exists(directory)) throw new IOException("Use a new frozen scope directory.");
+    Directory.CreateDirectory(directory);
+    JObject FileIdentity(string path)
+    {
+        var relative = Path.GetRelativePath(Directory.GetCurrentDirectory(), Path.GetFullPath(path));
+        if (relative.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(relative)) throw new InvalidDataException("Scope evidence must be within the workspace.");
+        return new JObject { ["path"] = relative.Replace('\\', '/'), ["sha256"] = FileHash(path) };
+    }
+    var identities = new JArray(new[] { args[1], args[2] }.SelectMany(d => new[] { "inventory.json", "report.json", "environment-final.json", "mod-isolation-result.json", "probe-receipt.json" }.Select(f => FileIdentity(Path.Combine(d, f)))));
+    identities.Add(FileIdentity(args[3])); identities.Add(FileIdentity(args[4]));
+    foreach (var toolSource in new[] { "tools/AuraToolsRuleAudit/RequiredScope.cs", "tools/AuraToolsRuleAudit/ScopeAudit.cs", "tools/AuraToolsRuleAudit/QualificationLedger.cs", "tools/AuraToolsRuleAudit/Program.cs", "tools/AuraToolsRuleAudit/AuraToolsRuleAudit.csproj",
+        "tools/AuraToolsRuleCompiler/BindingSourceIdentity.cs", "tools/AuraToolsRuleCompiler/Program.cs", "tools/AuraToolsRuleCompiler/AuraToolsRuleCompiler.csproj" }) identities.Add(FileIdentity(toolSource));
+    scope["inputs"] = identities.DeepClone();
+    var scopePath = Path.Combine(directory, "required-scope.json"); File.WriteAllText(scopePath, scope.ToString(Formatting.Indented));
+    identities.Add(FileIdentity(scopePath));
+    var ledger = RequiredScope.Ledger(scope, FileIdentity(scopePath), FileIdentity(args[3]), compilation, identities);
+    File.WriteAllText(Path.Combine(directory, "qualification-ledger.json"), ledger.ToString(Formatting.Indented));
+    Console.WriteLine(scope["counts"]!.ToString(Formatting.None)); Console.WriteLine("Declared roots and conservative domains frozen; required semantic membership and qualification remain pending."); return;
+}
 if (args.Length == 4 && args[0] == "--qualify")
 {
     var evaluation = QualificationLedger.Evaluate(JObject.Parse(File.ReadAllText(args[1])), args[2]);

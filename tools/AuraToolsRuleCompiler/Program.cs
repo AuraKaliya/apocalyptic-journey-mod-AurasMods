@@ -45,15 +45,20 @@ internal static class Program
             {
                 if(!visitedBindings.Add((string)binding["id"]!))continue;
                 var key = (string)binding["compiledKey"]!; var native = assembly.GetType("AllScripts.AllScripts+" + key)?.GetMethod("Execute", BindingFlags.Static | BindingFlags.Public);
-                var programId = "native:" + id + "/" + key.Substring(id.Length + 1); var issues = new JArray(); var supported = known.ContainsKey(programId); var shape = supported ? "frozen-program" : "cil";
-                if (native != null)
+                var bindingId = (string)binding["id"]!;
+                var programId = "native:" + id + "/" + bindingId.Substring(bindingId.LastIndexOf('/') + 1); var issues = new JArray(); var supported = false; var shape = "cil";
+                var sourceMatches = native != null && BindingSourceIdentity.Matches(binding["method"], BindingSourceIdentity.Describe(native));
+                if (sourceMatches)
                 {
-                    foreach (var method in Methods(native.DeclaringType!)) foreach (var literal in Strings(method)) if (definitions.ContainsKey(literal)) { pending.Enqueue((literal,null)); edges.Add(new JObject { ["from"] = id, ["to"] = literal }); }
-                    if (!supported) { var result = NativeValueProgramLowerer.Analyze(programId, native.CreateDelegate(typeof(Action<ScriptExecutor>))); supported = result.Program != null; issues = new JArray(result.Issues);if(result.Program!=null)foreach(var program in result.Dependencies.Append(result.Program))linked[program.Id]=program; }
+                    supported = known.ContainsKey(programId); shape = supported ? "frozen-program" : "cil";
+                    foreach (var method in Methods(native!.DeclaringType!)) foreach (var literal in Strings(method)) if (definitions.ContainsKey(literal)) { pending.Enqueue((literal,null)); edges.Add(new JObject { ["from"] = id, ["to"] = literal }); }
+                    if (!supported) { var result = NativeValueProgramLowerer.Analyze(programId, native!.CreateDelegate(typeof(Action<ScriptExecutor>))); supported = result.Program != null; issues = new JArray(result.Issues);if(result.Program!=null)foreach(var program in result.Dependencies.Append(result.Program))linked[program.Id]=program; }
                 }
-                else if (binding["dispatch"]?.ToString() == "empty") { supported = true; shape = "empty"; }
-                else issues.Add("missing-static-native-body");
-                rows.Add(new JObject { ["binding"] = binding["id"], ["program"] = programId, ["compiled"] = supported, ["shape"] = shape, ["issues"] = issues });
+                else if (binding["dispatch"]?.ToString() == "empty" && binding["method"]?.Type == JTokenType.Null &&
+                    (string?)binding["scriptFieldHash"] == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855") { supported = true; shape = "empty"; }
+                else issues.Add(native == null ? "unresolved-effective-dispatch" : "effective-dispatch-identity-mismatch");
+                rows.Add(new JObject { ["binding"] = binding["id"], ["definitionHash"] = binding["definitionHash"], ["dispatch"] = binding["dispatch"], ["sourceMethod"] = binding["method"],
+                    ["program"] = programId, ["compiled"] = supported, ["shape"] = shape, ["issues"] = issues });
             }
         }
         var linkIssues=new JArray();foreach(var program in linked.Values)foreach(var instruction in program.Instructions.Where(i=>i.Key.Length>0&&(i.Code is RuleCode.Call or RuleCode.TryCall)))
@@ -74,6 +79,11 @@ internal static class Program
         }
         var instant=Assembly.LoadFrom(Path.Combine(managed,"Witch.dll")).GetTypes().SelectMany(Methods).Where(CilRuleCompiler.IsInstantCardCallback).Select(m=>m.DeclaringType!.FullName+"."+m.Name).Distinct().ToArray();
         var report = new JObject { ["kind"] = "static-rule-compilation",["phase"]=fullScope?"P5":adventure?"P4":"P3", ["testsExecuted"] = false, ["gameStarted"] = false, ["qualified"] = false, ["assembly"] = hash,["linkedPrograms"]=linked.Count,["programIdentities"]=new JArray(linked.Values.OrderBy(p=>p.Id,StringComparer.Ordinal).Select(p=>new JObject{["id"]=p.Id,["fingerprint"]=p.Fingerprint})),["linkIssues"]=linkIssues,["instantCallbackRecipes"]=new JArray(instant),
+            ["archiveSha256"] = BitConverter.ToString(sha.ComputeHash(File.ReadAllBytes(archivePath))).Replace("-", "").ToLowerInvariant(),
+            ["nativeAssemblies"] = JObject.FromObject(archive.NativeAssemblies), ["externalOperations"] = new JArray(NativeAdventureContract.Operations),
+            ["definitionInventory"] = new JArray(definitions.Values.OrderBy(d => (string)d["type"]!, StringComparer.Ordinal).ThenBy(d => (string)d["id"]!, StringComparer.Ordinal)
+                .Select(d => new JObject { ["key"] = "definition:" + d["type"] + "/" + d["id"], ["hash"] = d["hash"], ["type"] = d["type"], ["id"] = d["id"] })),
+            ["acquisitionInventory"] = new JArray(Encoding.UTF8.GetString(archive.Files["acquisition.jsonl"].ToArray()).Split('\n').Where(s => s.Length != 0).Select(JObject.Parse)),
             ["roots"] = new JArray(roots), ["definitions"] = new JArray(seen.OrderBy(x => x)), ["bindings"] = rows, ["literalDependencyEdges"] = edges,
             ["uncompiled"] = rows.Count(r => !(bool)r["compiled"]!), ["dependencyDiscovery"] = "conservative literal references; dynamic dependencies require the separate root contract" };
         Directory.CreateDirectory(Path.GetDirectoryName(output)!); File.WriteAllText(output, report.ToString(Formatting.Indented), new UTF8Encoding(false));

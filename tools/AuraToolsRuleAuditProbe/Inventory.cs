@@ -95,7 +95,7 @@ internal static class Inventory
             ["trainingEligible"] = false, ["nativeAssemblies"] = Assemblies(), ["definitions"] = definitions,
             ["bindings"] = bindings, ["compiled"] = new JArray(compiled.OrderBy(x => (string)x["key"]!, StringComparer.Ordinal)),
             ["methods"] = new JArray(methods.Values), ["luaSources"] = lua, ["patches"] = Patches(), ["nativeModHooks"] = hooks,
-            ["scopeRevision"] = "ordinary-native-scope-r1", ["roots"] = roots,
+            ["scopeRevision"] = HostRoots.ScopeRevision, ["rootContractSha256"] = HostRoots.ContractHash, ["roots"] = roots,
             ["dependencyAnalysis"] = "CIL static references and string clues only; dynamic and effect semantics remain unresolved" };
     }
 

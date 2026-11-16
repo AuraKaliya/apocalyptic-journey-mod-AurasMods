@@ -37,6 +37,22 @@ internal static class QualificationTests
             Check((bool)Evaluate(pending)["profileQualified"]!, "Evidence-backed exclusion closes only its declared capability.");
             pending = (JObject)ledger.DeepClone(); pending["profileRoots"] = new JArray("combat", "adventure");
             Check(!(bool)Evaluate(pending)["modelDecisionReady"]!, "A missing required adventure root blocks the model gate.");
+            var scope = new JObject { ["schemaVersion"] = 1, ["kind"] = "aura-frozen-required-scope", ["profile"] = "test", ["scopeRevision"] = "fixture-v1",
+                ["roots"] = new JArray(new JObject { ["id"] = "combat", ["membershipComplete"] = false, ["requiredCapabilities"] = new JArray("action") }),
+                ["requiredDependencies"] = new JObject { ["action"] = new JArray("missing-dynamic-target") } };
+            void SaveScope(JObject target) { File.WriteAllText(Path.Combine(folder, "scope.json"), scope.ToString()); target["scope"] = FileRow("scope.json"); }
+            var bound = (JObject)ledger.DeepClone(); bound["roots"]![0]!["scopeRoot"] = "combat"; SaveScope(bound);
+            Check(!(bool)Evaluate(bound)["roots"]![0]!["membershipComplete"]!, "A ledger cannot override incomplete frozen membership.");
+            scope["roots"]![0]!["membershipComplete"] = true; SaveScope(bound);
+            Check(((JArray)Evaluate(bound)["roots"]![0]!["blockers"]!).Any(b => (string?)b["id"] == "missing-dynamic-target"), "Frozen transitive edges survive deletion from the editable ledger.");
+            pending = (JObject)bound.DeepClone(); ((JObject)pending["roots"]![0]!).Remove("scopeRoot"); Reject(() => Evaluate(pending));
+            pending = (JObject)bound.DeepClone(); pending["roots"] = new JArray(); pending["profileRoots"] = new JArray(); Reject(() => Evaluate(pending));
+            pending = (JObject)bound.DeepClone(); pending["profileRoots"] = new JArray("substitute-root"); Reject(() => Evaluate(pending));
+            pending = (JObject)bound.DeepClone(); pending["scopeRevision"] = "another-scope"; Reject(() => Evaluate(pending));
+            scope["requiredDependencies"]!["action"] = new JArray(); SaveScope(bound);
+            Check((bool)Evaluate(bound)["profileQualified"]!, "A complete frozen graph with current passing evidence can qualify.");
+            File.AppendAllText(Path.Combine(folder, "scope.json"), " ");
+            Check((string?)Evaluate(bound)["scopeStatus"] == "stale" && !(bool)Evaluate(bound)["profileQualified"]!, "A changed scope invalidates the whole bound profile.");
             File.WriteAllText(Path.Combine(folder, "proof.json"), "{\"success\":false}");
             Check((string?)Evaluate()["capabilities"]![0]!["status"] == "stale", "Changing evidence invalidates the receipt.");
             ledger["capabilities"]![0]!["evidence"]![0]!["sha256"] = FileRow("proof.json")["sha256"];
@@ -47,6 +63,6 @@ internal static class QualificationTests
             pending = (JObject)ledger.DeepClone(); pending["identities"]![0]!["sha256"] = "invalid"; Reject(() => Evaluate(pending));
             Console.WriteLine("Qualification ledger: " + count + " assertions passed.");
         }
-        finally { File.Delete(Path.Combine(folder, "source.txt")); File.Delete(Path.Combine(folder, "proof.json")); Directory.Delete(folder); }
+        finally { File.Delete(Path.Combine(folder, "source.txt")); File.Delete(Path.Combine(folder, "proof.json")); File.Delete(Path.Combine(folder, "scope.json")); Directory.Delete(folder); }
     }
 }

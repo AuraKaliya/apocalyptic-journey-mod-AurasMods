@@ -316,6 +316,21 @@ function Get-AuraAcceptanceProfileDigest {
     try{return [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($inventory))).Replace('-','')}
     finally{$sha.Dispose()}
 }
+function Assert-AuraWorldComparisonReport {
+    param([object]$Report)
+    if($Report.kind -ne 'independent-world-comparison' -or $Report.schemaVersion -ne 1 -or -not $Report.success -or
+        $Report.qualified -ne $false -or $Report.trainingEligible -ne $false -or $Report.nativeOutcomeInjected -ne $false){throw 'Incomplete independent comparison or false qualification.'}
+    $expected=@('card_2','card_1','perceivecard_1','card_1-with-buff','intent-execute','intent-end-round','intent-update-cooldowns','intent-plan','state-NoAction','state-Default','lifecycle','enemy-death')
+    $cases=@($Report.cases)
+    if($cases.Count -ne $expected.Count -or ($cases.id -join '|') -ne ($expected -join '|')){throw 'Incomplete independent transition inventory.'}
+    foreach($case in $cases){
+        foreach($field in @('success','differences','geometryPassed','restores','instructions','phases','sourceUnchanged','boundary')){
+            if($field -notin $case.PSObject.Properties.Name){throw "Incomplete independent evidence: $($case.id)/$field"}
+        }
+        if(-not $case.success -or $case.differences -ne 0 -or -not $case.geometryPassed -or $case.restores -le 0 -or $case.instructions -le 0 -or
+            $case.phases -le 0 -or $case.sourceUnchanged -ne $true -or $case.boundary -ne 'Action'){throw "Incomplete independent evidence: $($case.id)"}
+    }
+}
 function Get-AuraGameProbeInputs {
     param([string]$RepositoryRoot,[string[]]$Projects)
     $root=[IO.Path]::GetFullPath($RepositoryRoot).TrimEnd('\','/')
@@ -323,9 +338,9 @@ function Get-AuraGameProbeInputs {
     $directories+=Join-Path $root 'tools/GameAcceptance'
     $files=@($directories|Sort-Object -Unique|ForEach-Object {
         Get-ChildItem -LiteralPath $_ -Recurse -File|Where-Object {
-            $_.FullName -notmatch '[\\/](bin|obj|__pycache__)[\\/]' -and $_.Extension -in @('.cs','.csproj','.props','.targets','.py')
+            $_.FullName -notmatch '[\\/](bin|obj|__pycache__)[\\/]' -and $_.Extension -in @('.cs','.csproj','.props','.targets','.py','.json')
         }
     }|Sort-Object FullName -Unique)
     return @($files|ForEach-Object {[ordered]@{path=$_.FullName.Substring($root.Length+1).Replace('\','/');sha256=(Get-FileHash -LiteralPath $_.FullName).Hash}})
 }
-Export-ModuleMember -Function Assert-AuraGameProbeReport,Get-AuraAcceptanceProfileDigest,Get-AuraGameProbeInputs
+Export-ModuleMember -Function Assert-AuraGameProbeReport,Assert-AuraWorldComparisonReport,Get-AuraAcceptanceProfileDigest,Get-AuraGameProbeInputs

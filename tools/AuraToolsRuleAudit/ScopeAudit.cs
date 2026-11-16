@@ -117,6 +117,8 @@ internal static class ScopeAudit
             var key = (string)row["key"]!;
             Node(key, "profile-root", "declared-ordinary-native-profile", (string)row["need"]!, "required", (string)row["reason"]!, row);
             if (row["method"]?.Type == JTokenType.String) Edge(key, (string)row["method"]!, "host-operation", true);
+            if (row["methods"] is JArray rootMethods)
+                foreach (var entry in rootMethods.Cast<JObject>()) Edge(key, (string)entry["key"]!, (string?)entry["role"] == "state-machine-body" ? "state-machine-entry" : "host-operation", true);
             var candidates = ((JArray)row["candidateTables"]!).Select(t => (string)t!).ToHashSet(StringComparer.Ordinal);
             foreach (var definition in actualDefinitions)
                 if (candidates.Contains("*") || candidates.Contains((string)definition.Value["type"]!)) Edge(key, definition.Key, "conservative-table-candidate", false);
