@@ -55,7 +55,8 @@ Use `tools/Test-AuraToolsExp.ps1` for module/config behavior and owned content.
 Use the [impact guide](../aura-project-dev/references/validation.md) for shared,
 ABI, packaging and specialist checks.
 
-Publish changed product C# with one `tools/Build-MainSharedConsumers.ps1`
-transaction. Trainer builds are separate. Verify changed Unity pages with the
+Publish tool-only C# with `tools/Build-AuraToolsExpDll.ps1`; its transaction
+requires unchanged shared dependencies and preserves Terrias. Use the full
+consumer transaction only for an authorized shared/product change. Verify Unity pages with the
 production module inventory and representative sizes; .NET tests cannot prove
 layout, input, media release or the next window reuse.

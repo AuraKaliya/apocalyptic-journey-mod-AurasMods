@@ -98,12 +98,6 @@
              Link="StarterDeck\StarterDeckDeckBuilder.cs" />
     <Compile Include="..\AuraToolsExp-Dev\Features\Logging\AuraToolsMirrorDeduplicator.cs"
              Link="Logging\AuraToolsMirrorDeduplicator.cs" />
-    <Compile Include="..\AuraToolsExp-Dev\Features\AutoBattle\AuraToolsBundledFoundationModelLayout.cs"
-             Link="AutoBattle\AuraToolsBundledFoundationModelLayout.cs" />
-    <Compile Include="..\AuraToolsExp-Dev\Features\AutoBattle\AuraToolsBundledFoundationRegistrationPlanner.cs"
-             Link="AutoBattle\AuraToolsBundledFoundationRegistrationPlanner.cs" />
-    <Compile Include="..\AuraToolsExp-Dev\Features\AutoBattle\AutoBattleTechnicalFallbackState.cs"
-             Link="AutoBattle\AutoBattleTechnicalFallbackState.cs" />
     <Compile Include="..\AuraToolsExp-Dev\Features\DamageMeter\Model\DamageMeterModels.cs"
              Link="DamageMeter\DamageMeterModels.cs" />
     <Compile Include="..\AuraToolsExp-Dev\Features\DamageMeter\Model\DamageLedger.cs"

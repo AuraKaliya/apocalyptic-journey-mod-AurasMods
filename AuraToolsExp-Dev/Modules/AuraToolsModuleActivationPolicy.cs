@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using AuraToolsExp.Dll.Features.AutoBattle;
 using AuraToolsExp.Dll.Features.AdventureArchive;
 using AuraToolsExp.Dll.Features.CardRefresh;
 using AuraToolsExp.Dll.Features.CardVisual;
@@ -28,11 +27,6 @@ internal static class AuraToolsModuleActivationPolicy
             [AuraToolModuleIds.SafeBox] = new[] { "SafeBox" },
             [AuraToolModuleIds.CardRefresh] = new[] { "CardRefresh" },
             [AuraToolModuleIds.PixelEmoji] = new[] { "PixelEmoji" },
-            [AuraToolModuleIds.AutoBattle] = new[]
-            {
-                "AutoBattle",
-                "AutoBattleJourneyTraining"
-            },
             [AuraToolModuleIds.ModSync] = new[] { "ModSync" },
             [AuraToolModuleIds.LobbyStatus] = new[] { "LobbyStatus" },
             [AuraToolModuleIds.AdventureArchive] = new[]
@@ -76,9 +70,6 @@ internal static class AuraToolsModuleActivationPolicy
                 break;
             case AuraToolModuleIds.CardVisual:
                 AuraToolsCardVisualRuntime.ApplyModuleActivation(enabled);
-                break;
-            case AuraToolModuleIds.AutoBattle:
-                AuraToolsAutoBattleRuntime.ApplyModuleActivation(enabled);
                 break;
             case AuraToolModuleIds.BattleReplay:
             case AuraToolModuleIds.DamageStatistics:

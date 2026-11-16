@@ -2,7 +2,9 @@ param(
     [ValidateSet("Debug", "Release")]
     [string]$Configuration = "Release",
     [string]$InputSnapshotPath = "",
-    [string]$ValidationReceiptPath = ""
+    [string]$ValidationReceiptPath = "",
+    [ValidateSet("All", "AuraToolsExp")]
+    [string]$Product = "All"
 )
 
 $ErrorActionPreference = "Stop"
@@ -12,7 +14,13 @@ Import-Module (Join-Path $repoRoot "tools\modules\RepositoryPath.psm1") -Force
 Import-Module (Join-Path $repoRoot "tools\modules\AuraReleaseInputs.psm1") -Force
 $releaseMutex = Enter-AuraReleaseLock -RepoRoot $repoRoot
 try {
-if ([string]::IsNullOrWhiteSpace($InputSnapshotPath)) { $InputSnapshotPath = Join-Path $repoRoot "artifacts/shared-release/$Configuration/build-input.json" }
+$artifactRoot = Join-Path $repoRoot "artifacts/shared-release/$Configuration"
+$boundary = $null
+if ($Product -eq 'AuraToolsExp') {
+    $boundary = Assert-AuraToolsOnlyBoundary $repoRoot $Configuration
+    $artifactRoot = Join-Path $artifactRoot 'AuraToolsExp'
+}
+if ([string]::IsNullOrWhiteSpace($InputSnapshotPath)) { $InputSnapshotPath = Join-Path $artifactRoot 'build-input.json' }
 $inputSnapshot = Assert-AuraReleaseInputSnapshot -RepoRoot $repoRoot -Path $InputSnapshotPath
 $validation = $null
 if (-not [string]::IsNullOrWhiteSpace($ValidationReceiptPath)) {
@@ -26,6 +34,16 @@ if ($consumers.Count -ne 2 `
     -or @($consumers.id) -notcontains "AuraToolsExp") {
     throw "Product shared consumers must be exactly Terrias and AuraToolsExp."
 }
+$protectedPackages = @()
+if ($Product -eq 'AuraToolsExp') {
+    $protectedPackages = @(foreach ($consumer in @($consumers | Where-Object id -ne AuraToolsExp)) {
+        foreach ($item in @(Get-SharedConsumerPackageArtifacts $repoRoot $consumer $Configuration)) {
+            $path = Resolve-ConsumerPath $repoRoot $item.Target
+            [pscustomobject]@{ path=$path; sha256=(Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash }
+        }
+    })
+    $consumers = @($consumers | Where-Object id -eq AuraToolsExp)
+}
 
 $sharedSource = Join-Path $repoRoot "AuraSharedRuntime-Dev\bin\$Configuration\net472\Aura.Shared.dll"
 if (-not (Test-Path -LiteralPath $sharedSource -PathType Leaf)) {
@@ -36,7 +54,7 @@ if ($null -ne $validation -and $validation.sharedSha256 -ne $sharedHash) { throw
 $transactionId = [Guid]::NewGuid().ToString("N")
 $operations = New-Object System.Collections.Generic.List[object]
 $transactionCommitted = $false
-$artifactRoot = Join-Path $repoRoot "artifacts\shared-release\$Configuration"
+[IO.Directory]::CreateDirectory($artifactRoot) | Out-Null
 $manifestPath = Join-Path $artifactRoot "shared-package-manifest.json"
 
 try {
@@ -87,6 +105,8 @@ try {
     $packageOperations = $operations.ToArray()
     $publishManifest = [ordered]@{
         schemaVersion = 2
+        productScope = $Product
+        parentFullTransaction = $boundary
         transactionId = $transactionId
         configuration = $Configuration
         sharedSha256 = $sharedHash
@@ -170,6 +190,11 @@ try {
         $actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $operation.Target).Hash
         if ($actual -ne $operation.SourceHash) {
             throw "Published artifact hash mismatch: $($operation.Target)"
+        }
+    }
+    foreach ($protected in $protectedPackages) {
+        if ((Get-FileHash -LiteralPath $protected.path -Algorithm SHA256).Hash -ne $protected.sha256) {
+            throw "An unselected product artifact changed during publication: $($protected.path)"
         }
     }
     $transactionCommitted = $true

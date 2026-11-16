@@ -69,8 +69,6 @@ namespace AuraTools.UnityUiPreview
             Module("records.adventure-archive", "records", "冒险历程", "记录整轮冒险中的地点、选择、收藏变化与战斗。", "", "adventure-archive", true, true),
             Module("multiplayer.mod-sync", "multiplayer", "MOD 配置同步", "在联机大厅中检查并同步工具配置。", "当前不在联机大厅", "mod-sync", true, true),
             Module("multiplayer.lobby-status", "multiplayer", "大厅状态面板", "集中查看玩家、角色、准备状态、游戏版本与 MOD 差异。", "大厅玩家 3", "lobby-status", true, true),
-            Module("intelligence.auto-battle", "intelligence", "自动战斗", "选择战斗策略并控制自动接管方式。", "", "auto-battle", false, true, true),
-            Module("intelligence.strategy-model-lab", "intelligence", "策略模型实验室", "管理、训练和评估自动战斗模型。", "", "auto-battle", true, true, true, false),
             Module("system.file-logging", "system", "文件日志", "将工具运行信息写入独立日志文件。", "Info 及以上", "file-logging", true, true),
             Module("system.preset-library", "system", "妙妙方案库", "保存、预检并事务式应用跨模块配置方案。", "本地方案 6 个", "preset-library", true, true),
             Module("system.mod-health", "system", "MOD 健康检查", "按游戏原生 MOD 加载契约检查依赖、入口与注册资源。", "警告 · 问题 2", "mod-health", true, true)
@@ -86,10 +84,6 @@ namespace AuraTools.UnityUiPreview
                     starter.Name = "自定义开局与按角色卡牌遗物配置管理";
                     starter.Summary = "全局 · 卡牌 15/15 · 遗物 6/6 · 已配置 12 个角色覆盖";
                     starter.Description = "为世界推演配置全局或按角色的开局卡牌与遗物，并支持版本兼容的配置导入导出。";
-                    var auto = modules.First(module => module.Id == "intelligence.auto-battle");
-                    auto.Summary = "完整应用";
-                    auto.Attention = "候选模型尚未完成高级难度验证";
-                    auto.Availability = "warning";
                     break;
                 case "warning":
                     var roleCg = modules.First(module => module.Id == "presentation.skill-cg");
@@ -100,10 +94,6 @@ namespace AuraTools.UnityUiPreview
                     skin.Summary = "已启用 2/3 个候选皮肤";
                     skin.Attention = "1 个资源目录缺失";
                     skin.Availability = "warning";
-                    auto = modules.First(module => module.Id == "intelligence.auto-battle");
-                    auto.Summary = "模型扫描中";
-                    auto.Attention = "请等待当前索引任务完成";
-                    auto.Availability = "busy";
                     var sync = modules.First(module => module.Id == "multiplayer.mod-sync");
                     sync.Summary = "联机协议不可用";
                     sync.Attention = "当前版本不兼容";

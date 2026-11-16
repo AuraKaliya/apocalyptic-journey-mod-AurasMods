@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../tools/AuraToolsBattleProbe/NativeMechanicalSurface.cs" Link="NativeMechanicalSurface.cs" />
+    <Compile Include="../tools/AuraToolsBattleProbe/NativeAsyncProjection.cs" Link="NativeAsyncProjection.cs" />
+    <Reference Include="UniTask"><HintPath>../Managed/UniTask.dll</HintPath></Reference>
+    <Reference Include="UnityEngine.CoreModule"><HintPath>../Managed/UnityEngine.CoreModule.dll</HintPath></Reference>
+    <Compile Include="../tools/AuraToolsBattleProbe/PlayerLoopScenario.cs" Link="PlayerLoopScenario.cs" />
+    <Compile Include="../tools/AuraToolsBattleProbe/ContinuationQueueScenario.cs" Link="ContinuationQueueScenario.cs" />
+    <Compile Include="../tools/AuraToolsBattleProbe/AsyncRuleScenario.cs" Link="AsyncRuleScenario.cs" />
+    <Compile Include="../tools/AuraToolsBattleProbe/TaskCompletionScenario.cs" Link="TaskCompletionScenario.cs" />
+    <Compile Include="../tools/AuraToolsBattleProbe/WaitUntilScenario.cs" Link="WaitUntilScenario.cs" />
+    <Compile Include="../tools/AuraToolsBattleProbe/WhenAnyScenario.cs" Link="WhenAnyScenario.cs" />
+    <Compile Include="../tools/AuraToolsBattleProbe/TaskPoolScenario.cs" Link="TaskPoolScenario.cs" />
+    <None Update="Fixtures/native-combat-numbers-v25641160.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Fixtures/native-enemy-growth-v25641160.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Fixtures/native-vital-v25641160.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Fixtures/native-presentation-random-v25641160.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Fixtures/native-cil-scalars-v25641160.json" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="../tools/AuraToolsBattleProbe/EventOrderingScenario.cs" Link="EventOrderingScenario.cs" />
+    <Compile Include="../tools/AuraToolsBattleProbe/LegacyBuffLifecycleOracle.cs" Link="LegacyBuffLifecycleOracle.cs" />
+    <Compile Include="../tools/AuraToolsBattleProbe/LegacyDeathOracle.cs" Link="LegacyDeathOracle.cs" />
+    <Compile Include="../tools/AuraToolsBattleProbe/LegacyStatusResolutionOracle.cs" Link="LegacyStatusResolutionOracle.cs" />
+    <Compile Include="../tools/AuraToolsBattleProbe/RuleMachineScenario.cs" Link="RuleMachineScenario.cs" />
+    <Compile Include="../tools/AuraToolsBattleProbe/RuleArchiveScenario.cs" Link="RuleArchiveScenario.cs" />
+    <Compile Include="../tools/AuraToolsBattleProbe/DifficultyScenario.cs" Link="DifficultyScenario.cs" />
+    <Compile Include="../tools/AuraToolsBattleProbe/RetrievalProgramScenario.cs" Link="RetrievalProgramScenario.cs" />
+    <Compile Include="../AuraToolsExp-Dev/Features/BattleCapture/NativeFieldReader.cs" Link="NativeFieldReader.cs" />
+    <ProjectReference Include="../AuraToolsExp.BattleCore/AuraToolsExp.BattleCore.csproj" />
+  </ItemGroup>
+</Project>

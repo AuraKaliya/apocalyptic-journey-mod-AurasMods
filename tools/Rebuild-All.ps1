@@ -2,8 +2,7 @@ param(
     [ValidateSet("Debug", "Release")]
     [string]$Configuration = "Release",
     [string]$ManagedPath = "",
-    [switch]$RunTests,
-    [switch]$StopRunningFoundationTrainer
+    [switch]$RunTests
 )
 
 $ErrorActionPreference = "Stop"
@@ -49,15 +48,6 @@ Write-Host "Rebuilding repository deliverables"
 Write-Host "Configuration: $Configuration"
 Write-Host "Managed references: $ManagedPath"
 
-# Trainer deliverables are package payload inputs to the MOD release snapshot.
-Invoke-BuildStep `
-    -Name "External foundation trainer" `
-    -Script "Build-AuraFoundationTrainer.ps1" `
-    -Arguments @{
-        Configuration = $Configuration
-        StopRunningTrainer = $StopRunningFoundationTrainer
-    }
-
 Invoke-BuildStep `
     -Name "Main MOD assemblies" `
     -Script "Build-MainSharedConsumers.ps1" `
@@ -73,13 +63,6 @@ if ($RunTests) {
         -Arguments @{
             Configuration = $Configuration
         }
-    Invoke-BuildStep `
-        -Name "Foundation trainer smoke test" `
-        -Script "Test-AuraFoundationTrainer.ps1" `
-        -Arguments @{
-            Configuration = $Configuration
-            SkipPublish = $true
-        }
 }
 
 $expectedOutputs = @(
@@ -87,9 +70,6 @@ $expectedOutputs = @(
         Get-SharedConsumerPackageArtifacts -RepoRoot $repoRoot -Consumer $consumer -Configuration $Configuration |
             ForEach-Object { $_.Target }
     }
-    "AuraToolsExp\TrainingWorker\AuraFoundationTrainer.Worker.exe",
-    "AuraToolsExp\TrainingWorker\AuraFoundationTrainer.ControlCenter.exe",
-    "AuraToolsExp\TrainingWorker\AuraFoundationTrainer.SimulationViewer.exe"
 )
 
 $artifacts = foreach ($relativePath in $expectedOutputs) {

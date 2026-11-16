@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "recordId": "implementation-r24",
+  "recordedDate": "2026-11-09",
+  "productScope": "AuraToolsExp",
+  "previousRecord": "implementation-r23.json",
+  "recordStatus": "development-only-unverified",
+  "stage": "P2-owned-coroutine-continuations-and-native-phase-driving",
+  "activeImplementationStage": "P2",
+  "completedImplementationStage": "P1",
+  "phaseComplete": false,
+  "automaticControlEnabled": false,
+  "trainingEligible": false,
+  "terriasChangesAllowed": false,
+  "validation": {
+    "policy": "User requested one development round without testing",
+    "testsExecuted": false,
+    "compilationExecuted": false,
+    "gameStarted": false,
+    "dllPublicationExecuted": false,
+    "lastVerifiedRecord": "implementation-r23.json",
+    "priorEvidenceAppliesToCurrentSource": false
+  },
+  "protocolDevelopment": {
+    "ruleProgramWriteMaximum": 7,
+    "ruleProgramRead": [1, 2, 3, 4, 5, 6, 7],
+    "eventMachineWrite": 2,
+    "eventMachineRead": [1, 2],
+    "coroutineState": 1,
+    "frameSchedule": 1,
+    "optionalCoroutineInventory": 1,
+    "qualified": false
+  },
+  "implementedSource": [
+    "Coroutine activation, task-await completion resumption, saved choice suspension and shared-world execution inside EventRuleMachine",
+    "Typed saved frame entities preserving locals, payment ledger, finally, exception handlers, prompt prefix and frame identities",
+    "Native fault and cancellation-source propagation across awaited task completion",
+    "Explicit mechanical-versus-background decision ownership and root coroutine status",
+    "One admitted UniTask phase clock with frozen queue ownership, Yield-before-runner order, sequential phase inputs and duplicate rejection",
+    "Deferred continuation entry with pooled native delays and pre-cancelled AutoReset source lifetime",
+    "Product host entry points and candidate rule-export registration",
+    "Weak native IEnumerator observation and optional diagnostic ownership inventory"
+  ],
+  "changedSources": [
+    "AuraToolsExp.BattleCore/Rules/NativeCoroutineState.cs",
+    "AuraToolsExp.BattleCore/Rules/NativeCoroutinePrograms.cs",
+    "AuraToolsExp.BattleCore/Rules/NativeFrameSchedule.cs",
+    "AuraToolsExp.BattleCore/Rules/EventRuleMachine.Tasks.cs",
+    "AuraToolsExp.BattleCore/Rules/EventRuleMachine.cs",
+    "AuraToolsExp.BattleCore/Rules/RuleMachine.cs",
+    "AuraToolsExp.BattleCore/Rules/RuleProgram.cs",
+    "AuraToolsExp.BattleCore/Rules/RuleProgramJson.cs",
+    "AuraToolsExp.BattleCore/Rules/NativeAsyncPrograms.cs",
+    "AuraToolsExp.BattleCore/Rules/NativePromiseLifetime.cs",
+    "AuraToolsExp.BattleCore/Rules/NativeBattleEnvironment.Continuation.cs",
+    "AuraToolsExp-Dev/Features/BattleCapture/NativeCoroutineCapture.cs",
+    "AuraToolsExp-Dev/Features/BattleCapture/BattleCaptureRuntime.cs",
+    "AuraToolsExp-Dev/Features/BattleCapture/NativeAsyncInventory.cs",
+    "AuraToolsExp-Dev/Features/BattleCapture/NativeAsyncGraph.cs"
+  ],
+  "remaining": [
+    "Bind concrete captured game IEnumerator and async state-machine programs to the new coroutine runtime; the diagnostic graph is not an executable import",
+    "Complete Unity coroutine, DOTween, implicit owner destruction and shared-handle lifecycle coverage",
+    "Connect concurrent burn/retain/discard, the complete actor round and next-player draw/shuffle",
+    "Connect narration, TombUse/grave, player final defeat and final wave/wheel victory with terminal cleanup",
+    "Migrate NativeTimedWork only with whole-scene clock ownership; mixed-clock rejection remains",
+    "Compile and validate the changed source in a later verification round before publication or P2 qualification"
+  ],
+  "note": "This is a source development record, not a sealed test receipt, publication receipt or complete P2 certificate. Existing package DLLs remain at r23."
+}

@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "recordId": "retirement-r1-static-generator-audit",
+  "createdUtc": "2026-10-25T15:37:36.526732+00:00",
+  "reason": "Final residual-path audit identified two unreferenced legacy campaign/display generators and obsolete native acceptance expectations.",
+  "archive": {
+    "path": "output/auratools-ai-redesign/retirement-r1/static-generators.zip",
+    "sha256": "2cbface98e57413fab061800c50b4d5cc6b80e1d80dae0be8c0fd0b272a6a704"
+  },
+  "files": [
+    {
+      "path": "tools/Build-AuraStandardCampaign.ps1",
+      "bytes": 164287,
+      "sha256": "34aa31019ea730ecb0954a1da8bc6534a27501398a291cdf3666ec4eba4a3998"
+    },
+    {
+      "path": "tools/Build-AuraContentDisplayCatalog.ps1",
+      "bytes": 4403,
+      "sha256": "b8b60f5e7a75cb8a81c29a13aabcd59cb1b51308a3e00de9de6709cc7aab19d2"
+    }
+  ],
+  "status": "retired"
+}

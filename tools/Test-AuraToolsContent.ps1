@@ -92,8 +92,7 @@ if ($terriasSkins.Count -ne 2) {
 
 $matchSettings = Get-Content -Raw -Encoding UTF8 -LiteralPath (
     Join-Path $repoRoot "AuraToolsExp\Config\MatchExperienceSettings.json") | ConvertFrom-Json
-$standardPreset = @($matchSettings.autoBattle.gameParameters.presets | Where-Object id -eq "standard")
-if ($matchSettings.schemaVersion -ne 32 `
+if ($matchSettings.schemaVersion -ne 33 `
         -or $matchSettings.starterDeck.schemaVersion -ne 2 `
         -or $matchSettings.starterDeck.globalProfile.cardIds.Count -ne 0 `
         -or $matchSettings.starterDeck.globalProfile.relicIds.Count -ne 0 `
@@ -104,16 +103,8 @@ if ($matchSettings.schemaVersion -ne 32 `
         -or $matchSettings.feast.enabled -ne $true `
         -or $matchSettings.feast.cg.enabled -ne $true `
         -or $matchSettings.feast.PSObject.Properties.Name -contains "playCg" `
-        -or @($matchSettings.autoBattle.modelRiskAcknowledgements).Count -ne 0 `
-        -or $matchSettings.autoBattle.PSObject.Properties.Name -contains "experimentalModelAcknowledgement" `
         -or $matchSettings.cardRefresh.enabled -ne $false `
-        -or $matchSettings.autoBattle.enabled -ne $false `
-        -or $matchSettings.autoBattle.training.preset -ne "steady" `
-        -or $matchSettings.autoBattle.simulation.scenarioId -ne "witch.world-simulation.standard-v2" `
-        -or $matchSettings.autoBattle.simulation.difficultyId -ne "normal" `
-        -or $standardPreset.Count -ne 1 `
-        -or $standardPreset[0].partnerId -ne "Partner_10001" `
-        -or $standardPreset[0].preferredDeckSizeMinimum -ne 15) {
+        -or $matchSettings.PSObject.Properties.Name -contains "autoBattle") {
     throw "AuraToolsExp match-experience configuration contract is invalid."
 }
 if ($matchSettings.matchRecords.enabled -ne $false `

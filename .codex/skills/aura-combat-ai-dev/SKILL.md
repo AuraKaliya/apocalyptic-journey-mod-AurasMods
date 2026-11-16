@@ -1,6 +1,6 @@
 ---
 name: aura-combat-ai-dev
-description: Develop Aura gameplay AI, authoritative simulation, Foundation training, model artifacts, checkpoint recovery and training datasets. Use for online decision or offline training contracts; recorded battle viewing and video export belong to the battle-replay skill.
+description: Develop Aura gameplay AI, exact simulation, model artifacts and training datasets. Distinguish the AuraToolsExp player-AI rebuild from retained shared actor decisions. Recorded battle viewing and video export belong to the battle-replay skill.
 ---
 
 # Aura Combat AI Dev
@@ -14,12 +14,10 @@ active or a content package has been certified.
 
 | Surface | Owner |
 | --- | --- |
-| Player-equivalent observation, legal actions, search, value and risk | AuraCombatAiShared |
-| Online session, native action transactions and bounded recorder | AuraToolsExp-Dev/Features/AutoBattle |
-| Deterministic simulation and scenarios | AuraCombatSimulationShared and AuraCombatSimulation.Cli |
-| External training, checkpoint/replay recovery and progress | AuraFoundationTrainer.Worker |
-| Job configuration and supervision | AuraFoundationTrainer.ControlCenter |
-| Simulation viewing | AuraFoundationTrainer.SimulationViewer |
+| Retained actor observation, legal actions, search and value | AuraCombatAiShared; preserve independent consumers |
+| AuraToolsExp player AI, state/rules and new execution | Current implementation status and ownership in documents 15–19 |
+| Retained shared simulation | AuraCombatSimulationShared; not the new player rules environment |
+| New external training and model deployment | Follow the new design and actual source; retired Foundation executables are not available |
 | Shared content/rule semantics | AuraGameDataShared and declared AI content contracts |
 
 Read [decision/execution](references/live-decision.md) or
@@ -28,8 +26,9 @@ surface. Avoid loading the playback skill for training Replay Warehouse data.
 
 ## Invariants
 
-- Online decisions use only information available to the player. Validate action
-  legality and session/sequence/target/interaction state again at commit.
+- Use the observation boundary of the owning capability. AuraToolsExp's new
+  player design permits full runtime state; retained actor observation contracts
+  are separate. Revalidate legality, session, target and interaction at commit.
 - The live session owns online execution. UI/transaction failures return control
   according to that contract; they do not automatically prove model failure.
 - Training, evolution and large-scale simulation run outside the game process.
@@ -55,7 +54,6 @@ Full worker runs and archive maintenance are explicit work, not default checks
 for unrelated tool UI or shared edits.
 
 Use the [impact guide](../aura-project-dev/references/validation.md) for
-publication. Build changed trainer executables with
-`tools/Build-AuraFoundationTrainer.ps1`; game product builds do not publish
-the trainer. Runtime model qualification requires the documented game evidence
+publication. Old Foundation build and maintenance entry points are retired;
+do not recreate them to satisfy historical instructions. Runtime model qualification requires the documented game evidence
 in addition to offline tests.

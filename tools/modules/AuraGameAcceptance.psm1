@@ -3,6 +3,107 @@ function Assert-AuraGameProbeReport {
     param([string]$Scenario,[object]$Report)
     if(-not $Report.success){throw "Native $Scenario scenario failed; inspect its report and player log."}
     switch($Scenario){
+        'battle-action' {
+            foreach($step in @('AuraToolsExp only','native world inputs captured for independent external comparison','presentation RNG verification restores the native source state','captured Unity and Mono presentation random transitions match')){
+                if($step -notin $Report.checks){throw "Missing native input evidence: $step"}
+            }
+            if($Report.trainingEligible -ne $false -or $Report.details.nativeWorldTransitions -ne 12 -or $Report.details.independentComparisonsDeferred -ne $true){throw 'Incomplete native transition collection or false qualification.'}
+            if($Report.details.nativePlayerLoopChecks -le 0 -or $Report.details.nativeContinuationQueueChecks -le 0 -or $Report.details.nativeDelayChecks -ne 40 -or $Report.details.ownedAsyncRuleChecks -le 0){throw 'Incomplete native async scheduler evidence.'}
+            foreach($name in @('nativeTaskCompletionChecks','nativeWaitUntilChecks','nativeWhenAnyChecks','nativeTaskPoolChecks','nativeCancellationChecks')){
+                if($name -notin $Report.details.PSObject.Properties.Name -or $Report.details.$name -le 0){throw "Incomplete native task ownership evidence: $name"}
+            }
+            foreach($label in @('card_2','card_1','perceivecard_1','card_1-with-buff')){
+                if(('native action and ready boundary captured: '+$label) -notin $Report.checks){throw "Missing native action capture: $label"}
+            }
+            # This validates only the independent native oracle. Test-AuraGame
+            # additionally requires the external pure-core comparison to pass.
+        }
+        {$_ -in @('rule-audit-native','rule-audit-effective')} {
+            foreach($step in @('exact MOD allowlist matches','empty isolated profile','consecutive read-only catalogues match','native assemblies retain installed bytes')){
+                if($step -notin $Report.checks){throw "Missing rule audit evidence: $step"}
+            }
+            if($Report.trainingEligible -ne $false -or $Report.details.definitions -lt 1 -or $Report.details.bindings -lt 1){throw 'Empty rule audit or false training qualification.'}
+        }
+        'battle-end' {
+            $required=@('AuraToolsExp only','diagnostic export integrity','missing random pool is rejected','native program observer completed',
+                'ordinary mode settlement default is bound','native wheel queue and creation request ordering match',
+                'native victory resets temporary card state twice and clears shared target aliases','native victory cooldown score and battle-none transition match',
+                'real lethal hits remove enemies and request victory once','battle victory remains separate from adventure terminal labels',
+                'settlement capture retains battle identity without reopening combat control')
+            foreach($step in $required){if($step -notin $Report.checks){throw "Missing battle-end evidence: $step"}}
+            if($Report.trainingEligible -ne $false -or $Report.details.wheelRequestCases -ne 3 -or $Report.details.enemyFinalizations -lt 2){throw 'Incomplete battle-end comparisons or false full-rule qualification.'}
+        }
+        'battle-vitals' {
+            $required=@('AuraToolsExp only','diagnostic export integrity','missing random pool is rejected','native program observer completed',
+                'native hit matrix matches HP shield caps filters event order and commands','native HP maximum shield healing and adventure role persistence match',
+                'native server HP shield and maximum records preserve copy and version semantics','native health callbacks reread maximum and retain already computed healing',
+                'real lethal hit server settlement life consumption and delayed resurrection match')
+            foreach($step in $required){if($step -notin $Report.checks){throw "Missing native vital evidence: $step"}}
+            if($Report.trainingEligible -ne $false -or $Report.details.vitalHitCases -ne 216 -or $Report.details.vitalSetterCases -ne 32 -or $Report.details.vitalRecordCases -ne 45 -or $Report.details.vitalCallbackCases -ne 3 -or $Report.details.vitalResurrectionCases -ne 2){throw 'Incomplete vital comparisons or false full-rule qualification.'}
+        }
+        'battle-targets' {
+            $required=@('AuraToolsExp only','diagnostic export integrity','missing random pool is rejected','native program observer completed','native target filters order duplicates state and random callbacks match',
+                'native capture preserves target-list identity across executors','native in-place target changes reach every captured alias')
+            foreach($step in $required){if($step -notin $Report.checks){throw "Missing target selection evidence: $step"}}
+            if($Report.trainingEligible -ne $false -or $Report.details.targetCases -ne 1008){throw 'Incomplete target comparisons or false training qualification.'}
+        }
+        'battle-buff' {
+            $required=@('AuraToolsExp only','diagnostic export integrity','missing random pool is rejected','native program observer completed',
+                'buff fixture has only the declared native level callbacks','native buff level event reverses contributions without rewriting cached stack',
+                'native buff duration uses the level setter and returns false','native buff clear is reentrant-safe and retains callbacks registered by ClearScript until destruction',
+                'native buff destruction clears newly registered callbacks again')
+            foreach($step in $required){if($step -notin $Report.checks){throw "Missing native buff evidence: $step"}}
+            if($Report.trainingEligible -ne $false){throw 'A lifecycle fixture cannot certify complete content programs.'}
+        }
+        'battle-numbers' {
+            $required=@('AuraToolsExp only','diagnostic export integrity','missing random pool is rejected','native program observer completed',
+                'native numeric conversions damage defence and receiving values match','native description strings match targets filters enemy-card redirection and cultures',
+                'native actor attack defence and null-Self behavior match')
+            foreach($step in $required){if($step -notin $Report.checks){throw "Missing native numeric evidence: $step"}}
+            if($Report.trainingEligible -ne $false){throw 'Numerical primitives cannot certify a complete battle.'}
+        }
+        'battle-difficulty' {
+            $required=@('AuraToolsExp only','diagnostic export integrity','missing random pool is rejected','native program observer completed',
+                'all native difficulty UseScript entries are present','native difficulty programs match ordered repeated instances and cultures',
+                'effective rule catalogue is deterministic read-only and candidate only','full native catalogue retains unresolved scripts and lowered difficulty programs',
+                'every compiled scalar script matches native results or faults without changing the battle','unadapted native IL cannot become a partial executable program',
+                '343 native map growth values match exact float bits','native enemy creation matches difficulty and layer boundaries')
+            foreach($step in $required){if($step -notin $Report.checks){throw "Missing difficulty rule evidence: $step"}}
+            if($Report.trainingEligible -ne $false -or @($Report.details.difficultyDifferences).Count -ne 0 -or @($Report.details.nativeEnemyGrowthSamples).Count -ne 9){throw 'Incomplete difficulty comparison or false full-rule qualification.'}
+        }
+        'battle-primitives' {
+            $required=@('AuraToolsExp only','diagnostic export integrity','missing random pool is rejected','native program observer completed',
+                'pooled random arithmetic aliases and wraparound match native','random search fork leaves parent and native state unchanged',
+                'candidate rule archive validates without self-promotion','resumable rule interpreter leaves native state unchanged','refill fixture has no unmodeled Shuffle listeners','native refill order and random consumption match','native draw removes the final ordered instance')
+            $required+=@('native full-hand overflow retains repeated physical occurrences','native retrieval removes one occurrence before overflow reappend','native draw consumes one repeated occurrence')
+            $required+=@('native event owner slots and free lists are captured','native authoritative status data is captured separately','native queued status command payloads survive capture')
+            foreach($step in $required){if($step -notin $Report.checks){throw "Missing rule primitive evidence: $step"}}
+            if($Report.trainingEligible -ne $false){throw 'Rule primitives cannot self-certify a complete battle environment.'}
+        }
+        {$_ -in @('battle-blessing','battle-form','battle-popularity')} {
+            $required=@('AuraToolsExp only','diagnostic export integrity','missing random pool is rejected','native program observer completed')
+            $required+=switch($Scenario){
+                'battle-blessing' {@('conversion choice retains paid cooldown','conversion cancellation refunds only its cooldown','conversion removes the instance and adds a persistent blessing','blessing OwnScript precedes explicit FightScript','converted deck and blessing persist into next battle')}
+                'battle-form' {@('form keeps original identity and captured increment','form clear uses saved increment exactly once','form temporary growth clears while adventure growth persists')}
+                'battle-popularity' {@('popularity battle start and first round initialization','popularity payment precedes generated choices','popularity cancellation and UI refresh preserve paid count','unaffordable popularity action is rejected','generated card retains identity and escalating payment','generated card executes native creation initialization','later round grows popularity without resetting skill','popularity persists and new skill instance resets next battle')}
+            }
+            if($Scenario -eq 'battle-popularity'){$required+=@('partial generated selection retains click order','closing a partial selection commits chosen cards','full hand does not forbid popularity skill','full hand generation appends the same instance to draw pile')}
+            foreach($step in $required){if($step -notin $Report.checks){throw "Missing complex skill evidence: $step"}}
+            if($Report.trainingEligible -ne $false){throw 'A skill projection cannot claim complete training eligibility.'}
+        }
+        'battle-capture' {
+            $required=@('native ordered event kernel comparison','native adventure graph resources and packs','native executor and closure state',
+                'AuraToolsExp only','read-only consecutive native captures','physical card identity and draw order',
+                'native retrieval selection frame','native retrieval cancellation projection','native retrieval confirmation projection',
+                'native retrieval program suspends at its paid choice','restored retrieval program matches native cancellation',
+                'confirmed retrieval program leaves explicit creation work','retrieval request matches native zones before asynchronous creation',
+                'difficulty instances and game variables','generated cards retained without truncation','diagnostic export integrity',
+                'battle capture page opens and exports','rule catalogue page exports a candidate archive','capture page reopens','capture page has rendered pixels',
+                'native buff counters are captured','missing random pool is rejected','next battle has a fresh execution identity')
+            $required+=@('active battle roster is separate from retained destroyed unit references')
+            foreach($step in $required){if($step -notin $Report.checks){throw "Missing battle capture evidence: $step"}}
+            if($Report.trainingEligible -ne $false){throw 'Diagnostic capture cannot claim training eligibility.'}
+        }
         { $_ -like 'chosen-*' } {
             $required=@('chosen mode attaches both choices on natural entry',
                 'chosen mode renames the existing module without changing its persisted identity',
@@ -184,7 +285,7 @@ function Assert-AuraGameProbeReport {
                 'mode-endless' { @('native Endless launcher selects its semantic mode','native disk save retains Endless mode identity','native Endless challenge starts the next battle after teardown') }
                 'replay' { @('real native battle seals a Ready replay document','native recording preserves every observed sound as immutable sampled audio','native recording contains independently readable non-silent source sounds','native replay seeks forward','native replay seeks backward','native video export commits a verified MP4','recorded replay reopens after export','a native battle starts after replay and export teardown') }
                 'replay-legacy' { @('historical fixture contains an unrecoverable clip-name-only audio reference','historical incomplete sounds fail preflight with an explicit re-recording requirement','historical audio rejection preserves the original sealed recording bytes','native battle remains usable after historical audio preflight rejection') }
-                'tools-runtime' { @('native starter configuration changes the actual adventure deck','native portable safe box opens the production storage window','native model runtime loads the selected model for active play','native autonomous decision commits a legal action','native automatic battle releases its battle session') }
+                'tools-runtime' { @('native starter configuration changes the actual adventure deck','native portable safe box opens the production storage window','retired automatic battle controller is absent from the product assembly') }
                 'rewards-feast' { @('native feast applies each food effect exactly once','native damage completes the battle and reaches victory rewards','native reward refresh replaces all three production card choices','native refreshed reward grants exactly one adventure card') }
                 'solar-bosses' { @('native Solar boss completes its enemy action cycle: Terrias_terrias_level_orbit_mirror_array','native Solar boss completes its enemy action cycle: Terrias_terrias_level_second_sun_last_day','native Solar boss completes its enemy action cycle: Terrias_terrias_level_saint_wuna') }
                 'starter-matrix' { if($Report.details.restartPending){@('native role-specific starter preserves ordered duplicate cards: career_1','native disk save keeps the final configured starter: career_1','first native battle keeps the final configured starter: career_1')}else{@('native role-specific starter preserves ordered duplicate cards: career_1','native role-specific starter preserves ordered duplicate cards: career_17','native disk save keeps the final configured starter: career_17','first native battle keeps the final configured starter: career_17')} }

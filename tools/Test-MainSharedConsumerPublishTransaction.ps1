@@ -42,6 +42,7 @@ $manifestPath = Join-Path $repoRoot "artifacts\shared-release\$Configuration\sha
 $snapshotPath = Join-Path $repoRoot "artifacts/shared-release/$Configuration/build-input.json"
 $candidateSnapshotPath=Join-Path $repoRoot 'candidate-input.json'
 $snapshot = New-AuraReleaseInputSnapshot $repoRoot $candidateSnapshotPath
+if ('AuraToolsExp.BattleCore/AuraToolsExp.BattleCore.csproj' -notin $snapshot.files.path) { throw 'Product-local source is missing from release input identity.' }
 [IO.Directory]::CreateDirectory((Split-Path -Parent $snapshotPath))|Out-Null
 $snapshot.createdUtc='previous publication'
 $snapshot|ConvertTo-Json -Depth 8|Set-Content -LiteralPath $snapshotPath -Encoding UTF8
@@ -175,35 +176,67 @@ foreach ($consumer in $consumers) {
 }
 $null = Assert-AuraReleaseInputSnapshot $repoRoot $snapshotPath
 
-# Run the real orchestration with lightweight builders: trainer payload changes
-# must precede the snapshot and publication, including on the first build.
-Copy-Item -LiteralPath (Join-Path $sourceRoot 'tools/Rebuild-All.ps1') -Destination (Join-Path $repoRoot 'tools/Rebuild-All.ps1')
-[IO.Directory]::CreateDirectory((Join-Path $repoRoot 'Managed')) | Out-Null
-@'
-param([string]$Configuration, [switch]$StopRunningTrainer)
-$root = Split-Path -Parent $PSScriptRoot
-$output = Join-Path $root 'AuraToolsExp/TrainingWorker'
-[IO.Directory]::CreateDirectory($output) | Out-Null
-foreach ($name in @('Worker','ControlCenter','SimulationViewer')) {
-    [IO.File]::WriteAllText((Join-Path $output "AuraFoundationTrainer.$name.exe"), [Guid]::NewGuid().ToString())
+# A product-only transaction keeps the full baseline and all Terrias bytes intact.
+$fullManifestHash = (Get-FileHash -LiteralPath $manifestPath).Hash
+$fullSnapshotHash = (Get-FileHash -LiteralPath $snapshotPath).Hash
+$terrias = @($consumers | Where-Object id -eq Terrias)[0]
+$protected = @{}
+foreach ($artifact in @(Get-SharedConsumerPackageArtifacts $repoRoot $terrias $Configuration)) {
+    $target = Join-Path $repoRoot $artifact.Target
+    $protected[$target] = (Get-FileHash -LiteralPath $target).Hash
 }
-'@ | Set-Content -LiteralPath (Join-Path $repoRoot 'tools/Build-AuraFoundationTrainer.ps1') -Encoding UTF8
-@'
-param([string]$Configuration, [string]$ManagedPath)
-$root = Split-Path -Parent $PSScriptRoot
-Import-Module (Join-Path $PSScriptRoot 'modules/AuraReleaseInputs.psm1') -Force
-$inputPath = Join-Path $root "artifacts/shared-release/$Configuration/build-input.json"
-$null = New-AuraReleaseInputSnapshot $root $inputPath
-& (Join-Path $PSScriptRoot 'Publish-MainSharedConsumers.ps1') -Configuration $Configuration -InputSnapshotPath $inputPath
-'@ | Set-Content -LiteralPath (Join-Path $repoRoot 'tools/Build-MainSharedConsumers.ps1') -Encoding UTF8
-& (Join-Path $repoRoot 'tools/Rebuild-All.ps1') -Configuration $Configuration
-$null = Assert-AuraReleaseInputSnapshot $repoRoot $snapshotPath
-$rebuilt = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
-$trainerPayload = @($rebuilt.consumers | Where-Object id -eq AuraToolsExp | ForEach-Object files | Where-Object target -like 'AuraToolsExp/TrainingWorker/*.exe')
-if ($trainerPayload.Count -ne 3) { throw 'Rebuild-All omitted freshly built trainer payload from the release manifest.' }
-foreach ($file in $trainerPayload) {
-    if ((Get-FileHash -LiteralPath (Join-Path $repoRoot $file.target)).Hash -ne $file.sha256) { throw "Rebuild-All left stale package payload: $($file.target)" }
+$aura = @($consumers | Where-Object id -eq AuraToolsExp)[0]
+$entry = @(Get-SharedConsumerPackageArtifacts $repoRoot $aura $Configuration | Where-Object kind -eq entry)[0]
+[IO.File]::WriteAllText($entry.Source, 'AuraToolsExp-only new entry')
+$localRuntime = @(Get-SharedConsumerPackageArtifacts $repoRoot $aura $Configuration | Where-Object { (Split-Path -Leaf $_.Target) -eq 'AuraToolsExp.BattleCore.dll' })[0]
+[IO.File]::WriteAllText($localRuntime.Source, 'AuraToolsExp-only new core')
+$null = New-AuraReleaseInputSnapshot $repoRoot $candidateSnapshotPath
+& (Join-Path $repoRoot 'tools/Publish-MainSharedConsumers.ps1') -Configuration $Configuration -Product AuraToolsExp -InputSnapshotPath $candidateSnapshotPath
+$partialRoot = Join-Path $repoRoot "artifacts/shared-release/$Configuration/AuraToolsExp"
+$partialManifestPath = Join-Path $partialRoot 'shared-package-manifest.json'
+$partial = Get-Content -LiteralPath $partialManifestPath -Raw | ConvertFrom-Json
+if (@($partial.consumers).Count -ne 1 -or $partial.consumers[0].id -ne 'AuraToolsExp' -or $partial.productScope -ne 'AuraToolsExp') {
+    throw 'Product-only publication included an unselected consumer.'
 }
+if ((Get-FileHash -LiteralPath $manifestPath).Hash -ne $fullManifestHash -or (Get-FileHash -LiteralPath $snapshotPath).Hash -ne $fullSnapshotHash) {
+    throw 'Product-only publication overwrote the full baseline.'
+}
+foreach ($path in $protected.Keys) { if ((Get-FileHash -LiteralPath $path).Hash -ne $protected[$path]) { throw 'Terrias bytes changed.' } }
+if ([IO.File]::ReadAllText((Join-Path $repoRoot $localRuntime.Target)) -ne 'AuraToolsExp-only new core') { throw 'Product-local core was not published.' }
+
+function Assert-PartialPublishRejected {
+    $before = (Get-FileHash -LiteralPath (Join-Path $repoRoot $entry.Target)).Hash
+    $previousErrorAction = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    $result = @(& $windowsPowerShell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repoRoot 'tools/Publish-MainSharedConsumers.ps1') -Configuration $Configuration -Product AuraToolsExp -InputSnapshotPath $candidateSnapshotPath 2>&1)
+    $exitCode = $LASTEXITCODE
+    $ErrorActionPreference = $previousErrorAction
+    if ($exitCode -eq 0) { throw 'Unsafe partial publication was accepted.' }
+    if ((Get-FileHash -LiteralPath (Join-Path $repoRoot $entry.Target)).Hash -ne $before) { throw 'Rejected partial transaction changed the package.' }
+}
+$sharedSource = Join-Path $repoRoot "AuraSharedRuntime-Dev/bin/$Configuration/net472/Aura.Shared.dll"
+$sharedOriginal = [IO.File]::ReadAllBytes($sharedSource)
+try {
+    [IO.File]::WriteAllText($sharedSource, 'changed shared dependency')
+    Assert-PartialPublishRejected
+} finally { [IO.File]::WriteAllBytes($sharedSource, $sharedOriginal) }
+$protectedProject = Join-Path $repoRoot $terrias.projectPath
+$projectOriginal = [IO.File]::ReadAllBytes($protectedProject)
+try {
+    [IO.File]::WriteAllText($protectedProject, '<Project Changed="true" />')
+    $null = New-AuraReleaseInputSnapshot $repoRoot $candidateSnapshotPath
+    Assert-PartialPublishRejected
+} finally { [IO.File]::WriteAllBytes($protectedProject, $projectOriginal) }
+$null = New-AuraReleaseInputSnapshot $repoRoot $candidateSnapshotPath
+$partialBefore = (Get-FileHash -LiteralPath $partialManifestPath).Hash
+$localBefore = (Get-FileHash -LiteralPath (Join-Path $repoRoot $localRuntime.Target)).Hash
+[IO.File]::WriteAllText($localRuntime.Source, 'core that must be rolled back')
+[IO.File]::WriteAllText($entry.Source, 'entry that must be rolled back')
+$partialLock = [IO.File]::Open($partialManifestPath, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::None)
+try { Assert-PartialPublishRejected } finally { $partialLock.Dispose() }
+if ((Get-FileHash -LiteralPath $partialManifestPath).Hash -ne $partialBefore) { throw 'Partial rollback lost its prior manifest.' }
+if ((Get-FileHash -LiteralPath (Join-Path $repoRoot $localRuntime.Target)).Hash -ne $localBefore) { throw 'Partial rollback lost its prior product-local core.' }
+foreach ($path in $protected.Keys) { if ((Get-FileHash -LiteralPath $path).Hash -ne $protected[$path]) { throw 'Partial failure touched Terrias.' } }
 
 $global:LASTEXITCODE = 0
-Write-Host "Main shared consumer publication passed: rollback, missing dependencies, validated runtime hashes, Rebuild-All payload ordering and PowerShell 5.1 compatibility."
+Write-Host "Publication passed: full and AuraToolsExp-only transactions, rollback, protected-source/shared-DLL rejection, unchanged Terrias, runtime hashes and PowerShell 5.1 compatibility."

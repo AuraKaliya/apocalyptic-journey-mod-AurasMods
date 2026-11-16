@@ -11,8 +11,6 @@
     <Compile Include="..\AuraDecisionShared\*.cs" Link="Decision\%(Filename)%(Extension)" />
     <Compile Include="..\AuraCombatSimulationShared\*.cs" Link="Simulation\%(Filename)%(Extension)" />
     <Compile Include="..\AuraCombatAiShared\*.cs" Link="Combat\%(Filename)%(Extension)" />
-    <Compile Include="..\AuraFoundationTrainer.ControlCenter\ControllerModels.cs"
-             Link="ControlCenter\ControllerModels.cs" />
   </ItemGroup>
 
   <ItemGroup>

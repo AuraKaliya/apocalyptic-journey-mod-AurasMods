@@ -1,6 +1,7 @@
 param(
     [Parameter(Mandatory)][string]$GameDataDirectory,
-    [ValidateSet('all','chosen-partner','chosen-both','chosen-both-network','chosen-mixed-network','random-role','random-role-network','localization','localization-solar','localization-endless','toolbox','workshop','archive','skins','masquerade','spirit','content','roles-wuna','roles-loneer','roles-columbina','roles-olimya','settings','mode-solar','mode-endless','replay','replay-legacy','tools-runtime','rewards-feast','solar-bosses','starter-matrix','starter-default','normal-campaign','solar-campaign','solar-campaign-key','endless-campaign','solar-legacy-settlement','dimensional-mechanics','spirit-management')][string]$Scenario='all',
+    [Alias('Product')][ValidateSet('All','AuraToolsExp')][string]$ProductScope='All',
+    [ValidateSet('all','battle-action','rule-audit-native','rule-audit-effective','battle-end','battle-vitals','battle-targets','battle-buff','battle-numbers','battle-difficulty','battle-primitives','battle-blessing','battle-form','battle-popularity','battle-capture','chosen-partner','chosen-both','chosen-both-network','chosen-mixed-network','random-role','random-role-network','localization','localization-solar','localization-endless','toolbox','workshop','archive','skins','masquerade','spirit','content','roles-wuna','roles-loneer','roles-columbina','roles-olimya','settings','mode-solar','mode-endless','replay','replay-legacy','tools-runtime','rewards-feast','solar-bosses','starter-matrix','starter-default','normal-campaign','solar-campaign','solar-campaign-key','endless-campaign','solar-legacy-settlement','dimensional-mechanics','spirit-management')][string]$Scenario='all',
     [string]$OutputDirectory='',
     [ValidateSet('full','singleplayer')][string]$Scope='full',
     [string]$Configuration='Release',
@@ -18,10 +19,16 @@ if(@(Get-Process -Name "Witch's Apocalyptic Journey" -ErrorAction SilentlyContin
 foreach($file in @('Witch.dll','Witch.Core.dll','AllScripts.dll','Unity.TextMeshPro.dll')){
     if((Get-FileHash -LiteralPath (Join-Path $repo "Managed/$file")).Hash -ne (Get-FileHash -LiteralPath (Join-Path $gameData "Managed/$file")).Hash){throw "Host/reference mismatch: $file. Refresh and review the Managed snapshot before testing."}
 }
-& (Join-Path $PSScriptRoot 'Test-SharedDllPackaging.ps1') -Configuration $Configuration
-$manifest=Get-Content -LiteralPath (Join-Path $repo "artifacts/shared-release/$Configuration/shared-package-manifest.json") -Raw|ConvertFrom-Json
+& (Join-Path $PSScriptRoot 'Test-SharedDllPackaging.ps1') -Configuration $Configuration -Product $ProductScope
+$manifestRoot="artifacts/shared-release/$Configuration"
+if($ProductScope -eq 'AuraToolsExp'){$manifestRoot+='/AuraToolsExp'}
+$manifest=Get-Content -LiteralPath (Join-Path $repo "$manifestRoot/shared-package-manifest.json") -Raw|ConvertFrom-Json
 $catalog=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'game-acceptance-scenarios.json') -Raw|ConvertFrom-Json
 $selected=@($catalog.scenarios|Where-Object {$Scenario -eq 'all' -or $_.id -eq $Scenario})
+$selected=@($selected|Where-Object {
+    $scopeValue=if('productScope' -in $_.PSObject.Properties.Name){[string]$_.productScope}else{'All'}
+    $scopeValue -eq $ProductScope
+})
 if($Scope -eq 'singleplayer'){$selected=@($selected|Where-Object {'parallelPeers' -notin $_.PSObject.Properties.Name})}
 if($selected.Count -eq 0){throw 'No scenarios match the requested scope.'}
 if([string]::IsNullOrWhiteSpace($OutputDirectory)){$OutputDirectory=Join-Path $repo ('output/game-acceptance/'+(Get-Date -Format 'yyyyMMdd-HHmmss'))}
@@ -29,6 +36,7 @@ $output=[IO.Path]::GetFullPath($OutputDirectory)
 [IO.Directory]::CreateDirectory($output)|Out-Null
 Import-Module (Join-Path $PSScriptRoot 'modules/AuraGameAcceptance.psm1') -Force
 Import-Module (Join-Path $PSScriptRoot 'modules/AuraGameFixtureLifecycle.psm1') -Force
+if($ProductScope -eq 'AuraToolsExp'){Import-Module (Join-Path $PSScriptRoot 'modules/AuraToolsRuleIsolation.psm1') -Force}
 $registryPath="HKCU:/Software/MeowAlive/Witch's Apocalyptic Journey"
 $registry=@{}
 if(Test-Path -LiteralPath $registryPath){
@@ -66,6 +74,8 @@ function Copy-NativeTree([string]$Source,[string]$Target){
     }
 }
 foreach($case in $selected){
+    $nativeBaseline=$case.id -eq 'rule-audit-native'
+    $caseConsumers=@($manifest.consumers|Where-Object {-not $nativeBaseline})
     $caseRoot=Join-Path $output $case.id
     if(Test-Path -LiteralPath $caseRoot){throw "Evidence directory already exists: $caseRoot"}
     [IO.Directory]::CreateDirectory($caseRoot)|Out-Null
@@ -86,7 +96,7 @@ foreach($case in $selected){
             if($native.PSIsContainer){Copy-NativeTree $native.FullName $target}else{Copy-NativeFile $native.FullName $target}
         }
         $mods=Join-Path $fixtureData 'Mods';[IO.Directory]::CreateDirectory($mods)|Out-Null
-        foreach($product in $manifest.consumers){
+        foreach($product in $caseConsumers){
             foreach($file in $product.files){
                 $source=Join-Path $repo $file.target
                 if((Get-FileHash -LiteralPath $source).Hash -ne $file.sha256){throw "Published input changed: $($file.target)"}
@@ -100,14 +110,16 @@ foreach($case in $selected){
         $probeInputs=@(Get-AuraGameProbeInputs $repo @($case.project))
         $probeInputs|ConvertTo-Json -Depth 4|Set-Content -LiteralPath (Join-Path $caseRoot 'probe-inputs.json') -Encoding UTF8
         $probeInputSignature=$probeInputs|ConvertTo-Json -Depth 4 -Compress
-        & dotnet build (Join-Path $repo $case.project) -c $Configuration /v:quiet
+        & dotnet build (Join-Path $repo $case.project) -c $Configuration /v:quiet -p:BuildProjectReferences=false
         if($LASTEXITCODE -ne 0){throw 'Native probe compilation failed.'}
         if((@(Get-AuraGameProbeInputs $repo @($case.project))|ConvertTo-Json -Depth 4 -Compress) -ne $probeInputSignature){throw 'Probe inputs changed during compilation; rerun with frozen inputs.'}
         $probe=Join-Path $mods ('Acceptance-'+$case.id);[IO.Directory]::CreateDirectory((Join-Path $probe 'Scripts'))|Out-Null
-        [ordered]@{ModName=('AuraAcceptance-'+$case.id);ModVersion='0.0.1';ModAuthor='Local acceptance';ModDescription=$case.why;IconPath='';Enabled=$true;Dependencies=@('AuraToolsExp.Aura');MustSame=$false}|
+        $probeDependencies=@();if(-not $nativeBaseline){$probeDependencies=@('AuraToolsExp.Aura')}
+        [ordered]@{ModName=('AuraAcceptance-'+$case.id);ModVersion='0.0.1';ModAuthor='Local acceptance';ModDescription=$case.why;IconPath='';Enabled=$true;Dependencies=$probeDependencies;MustSame=$false}|
             ConvertTo-Json|Set-Content -LiteralPath (Join-Path $probe 'ModConfig.json') -Encoding UTF8
         $dll=Join-Path (Split-Path -Parent (Join-Path $repo $case.project)) "bin/$Configuration/net472/$($case.assembly).dll"
         Copy-Item -LiteralPath $dll -Destination (Join-Path $probe 'Scripts/Entry.dll')
+        if($ProductScope -eq 'AuraToolsExp'){Initialize-AuraToolsRuleIsolation $fixtureData $gameData $caseRoot}
         [ordered]@{assemblySha256=(Get-FileHash -LiteralPath $dll).Hash;packageTransactionId=$manifest.transactionId;inputs=$probeInputs}|
             ConvertTo-Json -Depth 5|Set-Content -LiteralPath (Join-Path $caseRoot 'probe-receipt.json') -Encoding UTF8
         if($case.id -eq 'replay-legacy'){
@@ -163,12 +175,20 @@ foreach($case in $selected){
         $initialEnvironment=Get-Content -LiteralPath (Join-Path $caseRoot 'environment.json') -Raw|ConvertFrom-Json
         if((Get-AuraAcceptanceProfileDigest $initialEnvironment.originalProfile) -ne $initialEnvironment.originalDigest){throw 'User profile changed by the end of the game process.'}
         Assert-AuraGameProbeReport $case.id $report
+        if($case.id -eq 'battle-action'){
+            & (Join-Path $PSScriptRoot 'Test-AuraToolsWorldBatch.ps1') -EvidenceDirectory $caseRoot -OutputDirectory (Join-Path $caseRoot 'independent') -Configuration $Configuration
+        }
         if($case.id -eq 'replay'){
             & (Join-Path $PSScriptRoot 'Test-AuraReplayExportContent.ps1') -EvidenceDirectory $caseRoot
         }
         if($process.ExitCode -ne 0){throw 'Game process exited unsuccessfully.'}
         if(-not $environment.isolated -or -not $environment.userProfileUnchanged -or @($environment.unhandledExceptions).Count){throw 'Isolation or unhandled-exception gate failed.'}
-        foreach($product in $manifest.consumers){
+        if($ProductScope -eq 'AuraToolsExp'){
+            $isolation=Get-Content -LiteralPath (Join-Path $caseRoot 'mod-isolation-result.json') -Raw|ConvertFrom-Json
+            if(-not $isolation.passed){throw 'Native rule evidence contains undeclared MOD inputs.'}
+            if($initialEnvironment.profileSeed -ne 'empty'){throw 'AuraToolsExp rule acceptance requires an empty profile with explicit scenario setup.'}
+        }
+        foreach($product in $caseConsumers){
             $loaded=@($environment.products|Where-Object id -eq $product.id)
             $expected=($product.files|Where-Object kind -eq 'entry').sha256
             if($loaded.Count -ne 1 -or -not $loaded[0].ready -or $loaded[0].sha256 -ne $expected -or
@@ -176,7 +196,7 @@ foreach($case in $selected){
                 throw "Product was not initialized from the published fixture: $($product.id)"
             }
         }
-        foreach($runtime in @($manifest.consumers.files|Where-Object {$_.kind -in @('shared','runtime')}|Group-Object {Split-Path -Leaf $_.target})){
+        foreach($runtime in @($caseConsumers.files|Where-Object {$_.kind -in @('shared','runtime')}|Group-Object {Split-Path -Leaf $_.target})){
             $name=[IO.Path]::GetFileNameWithoutExtension($runtime.Name)
             $loaded=@($environment.runtimes|Where-Object name -eq $name)
             if($loaded.Count -ne 1 -or $loaded[0].sha256 -ne $runtime.Group[0].sha256 -or

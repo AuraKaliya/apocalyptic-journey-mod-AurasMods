@@ -1,7 +1,6 @@
 using AuraCombatAi.Shared;
 using AuraCombatSimulation.Shared;
 using AuraDecision.Shared;
-using AuraFoundationTrainer.ControlCenter;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading;
@@ -4596,70 +4595,6 @@ internal static class CombatAiFoundationTrainingBehaviorTests
                && restoredExpiredHealthState.InferenceHealthFailureCount == 0
                && !restoredExpiredHealthState.InferenceFallbackActive,
             "only a complete healthy production window on the recalibrated plan clears the failure history");
-        var migratedControllerSettings = new ControllerSettings
-        {
-            SchemaVersion = ControllerSettings.PreviousSchemaVersion,
-            LastRunDirectory = "preserve-this-run",
-            Parameters = new CombatFoundationTrainingParameters
-            {
-                ReuseAutoTuneCache = false,
-                Iterations = 37,
-                TrainingCampaignsPerIteration = 73,
-                TransformerTeacherDatasetShardFrames = 512,
-                ModelStateDimensions = 1024,
-                TransformerTeacherStateDimensions = 1024,
-                MaximumStateFeatureCollisionRate = 0.20d
-            }
-        };
-        var currentControllerSettings = new ControllerSettings
-        {
-            SchemaVersion = ControllerSettings.CurrentSchemaVersion,
-            Parameters = new CombatFoundationTrainingParameters
-            {
-                ReuseAutoTuneCache = false,
-                Iterations = 19
-            }
-        };
-        Assert(migratedControllerSettings.MigrateFromPreviousSchema()
-               && migratedControllerSettings.SchemaVersion
-                  == ControllerSettings.CurrentSchemaVersion
-               && !migratedControllerSettings.Parameters.ReuseAutoTuneCache
-               && migratedControllerSettings.Parameters.Iterations == 37
-               && migratedControllerSettings.Parameters
-                      .TrainingCampaignsPerIteration == 73
-               && migratedControllerSettings.Parameters
-                      .IterationsPerIsolatedProcess == 3
-               && migratedControllerSettings.Parameters
-                      .ModelStateDimensions == 2048
-               && migratedControllerSettings.Parameters
-                      .TransformerTeacherStateDimensions == 2048
-               && migratedControllerSettings.Parameters
-                      .MaximumStateFeatureCollisionRate == 0.05d
-               && migratedControllerSettings.LastRunDirectory
-                  == "preserve-this-run"
-               && !currentControllerSettings.MigrateFromPreviousSchema()
-               && !currentControllerSettings.Parameters.ReuseAutoTuneCache
-               && currentControllerSettings.Parameters.Iterations == 19,
-            "controller v21 migration preserves unrelated settings and upgrades the shipped state encoding contract");
-        var shippedPresetMigration = new ControllerSettings
-        {
-            SchemaVersion = ControllerSettings.PreviousSchemaVersion,
-            Parameters = new CombatFoundationTrainingParameters
-            {
-                GovernanceProfile =
-                    CombatFoundationGovernanceProfileNames.Development,
-                Iterations = 12,
-                TrainingCampaignsPerIteration = 96,
-                ArenaCampaignsPerDifficulty = 8,
-                ArenaConfirmationCampaignsPerDifficulty = 48,
-                ArenaEvaluationInterval = 6,
-                ArenaConfirmationFinalIterationOnly = true
-            }
-        };
-        Assert(shippedPresetMigration.MigrateFromPreviousSchema()
-               && shippedPresetMigration.Parameters
-                      .ArenaConfirmationCampaignsPerDifficulty == 56,
-            "controller v21 preserves the shipped 64-pair Arena evidence migration");
         var stableAutoTuneCampaign = new CombatCampaignDefinition
         {
             CampaignId = "cache-campaign",

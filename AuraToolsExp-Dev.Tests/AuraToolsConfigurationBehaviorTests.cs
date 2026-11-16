@@ -109,38 +109,6 @@ internal static partial class AuraToolsTestSuite
             "Terrias Feast CG preferences migrate back to the content resource owner");
     }
 
-    public static void TestAutoBattleTechnicalFallbackState()
-    {
-        var state = new AuraToolsExp.Dll.Features.AutoBattle
-            .AutoBattleTechnicalFallbackState();
-        state.ResetBattle(modelAvailable: true);
-        Assert(!state.ShouldUseEmergencyBaseline
-               && state.FallbackDecisionCount == 0,
-            "a healthy loaded model starts without emergency fallback");
-
-        state.ReportFailure("inference-timeout", "hard watchdog");
-        Assert(state.ShouldUseEmergencyBaseline
-               && state.TryConsumeEmergencyFallback()
-               && !state.ShouldUseEmergencyBaseline
-               && state.FallbackDecisionCount == 1,
-            "a transient technical failure schedules exactly one emergency decision");
-
-        state.ReportFailure("invalid-output", "candidate missing");
-        state.TryConsumeEmergencyFallback();
-        state.ReportFailure("no-progress-loop", "same state and action");
-        Assert(state.IsolatedForBattle
-               && state.ShouldUseEmergencyBaseline,
-            "three consecutive technical failures isolate the model for the battle");
-
-        state.ResetBattle(modelAvailable: false, "weights missing");
-        Assert(state.IsolatedForBattle
-               && state.LastReason.Contains("model-load-failed"),
-            "model load failure starts the battle in availability fallback");
-        state.ModelRecovered();
-        Assert(!state.ShouldUseEmergencyBaseline,
-            "a successfully reloaded model clears availability fallback");
-    }
-
     public static void TestDamageMeterSettingsNormalization()
     {
         var settings = new DamageMeterSettings
@@ -152,7 +120,7 @@ internal static partial class AuraToolsTestSuite
             SubmitBatchIntervalMs = 0,
             MaxEventsPerBatch = 0
         };
-    
+
         settings.Normalize();
         Assert(settings.DisplayMode == DamageMeterDisplayModes.Table
                && settings.DisplayScope == DamageMeterDisplayScopes.Fight
@@ -163,7 +131,7 @@ internal static partial class AuraToolsTestSuite
         Assert(settings.MaxEventsPerBatch == 24, "DPS network submit batch size falls back to the bounded default");
         Assert(!JsonConvert.SerializeObject(settings).Contains("settlementCg", StringComparison.Ordinal),
             "damage settings no longer serialize an independent settlement CG subsystem");
-    
+
         var legacy = JsonConvert.DeserializeObject<DamageMeterSettings>("{\"friendlyOnly\":true}")!;
         legacy.Normalize();
         Assert(legacy.TeamFilter == DamageMeterTeamFilters.Friendly,
@@ -203,7 +171,7 @@ internal static partial class AuraToolsTestSuite
         var legacy = JsonConvert.DeserializeObject<AuraToolsMatchExperienceSettings>(
             "{\"schemaVersion\":29,\"damageMeter\":{\"enabled\":true,\"displayMode\":\"Bars\",\"teamFilter\":\"Enemy\"}}")!;
         legacy.Normalize();
-        Assert(legacy.SchemaVersion == 32
+        Assert(legacy.SchemaVersion == 33
                && legacy.MatchRecords.Enabled
                && legacy.MatchRecords.Statistics.Enabled
                && legacy.MatchRecords.Statistics.DisplayMode == DamageMeterDisplayModes.Bars
@@ -224,7 +192,7 @@ internal static partial class AuraToolsTestSuite
                && !json.Contains("\"damageMeter\"", StringComparison.Ordinal),
             "new configuration files serialize only the matchRecords ownership model");
     }
-    
+
     public static void TestConfigModelSerializationCompatibility()
     {
         var root = JsonConvert.DeserializeObject<AuraToolsRootConfig>(
@@ -239,7 +207,7 @@ internal static partial class AuraToolsTestSuite
                && root.CardVisual.ConfigFile == "CardVisualSettings.json"
                && root.Logging.ConfigFile == "LoggingSettings.json",
             "root config preserves module-file defaults after JSON deserialization");
-    
+
         var rootJson = JsonConvert.SerializeObject(root);
         var restoredRoot = JsonConvert.DeserializeObject<AuraToolsRootConfig>(rootJson)!;
         Assert(restoredRoot.Audio.Enabled
@@ -273,7 +241,7 @@ internal static partial class AuraToolsTestSuite
         Assert(!migratedArchiveJson.Contains("captureSnapshots", StringComparison.Ordinal)
                && migratedArchiveJson.Contains("\"schemaVersion\":2", StringComparison.Ordinal),
             "adventure history retires the optional snapshot path and migrates to the required v2 contract");
-    
+
         var audio = JsonConvert.DeserializeObject<AuraToolsAudioSettings>(
             "{\"schemaVersion\":1,\"audioSystemVersion\":\" \",\"battleBgm\":{\"common\":{\"relativePath\":\"Audio/Common/battle_bgm.mp3\"}},\"cardUse\":null}")!;
         audio.Normalize();
@@ -400,11 +368,11 @@ internal static partial class AuraToolsTestSuite
                    },
                    supportedValue: new AuraToolsAudioSettings()),
             "config schema policy migrates older values but keeps newer envelopes and values read-only");
-    
+
         var matchExperience = JsonConvert.DeserializeObject<AuraToolsMatchExperienceSettings>(
             "{\"schemaVersion\":1,\"starterDeck\":{\"globalProfile\":{\"cardIds\":[\"card_1\"],\"deckSize\":11},\"roles\":{\"role_a\":{\"roleId\":\"role_a\",\"cardIds\":[\"card_2\"]}}},\"safeBox\":null,\"modSync\":null,\"feast\":null,\"damageMeter\":null,\"cardRefresh\":null,\"autoBattle\":null}")!;
         matchExperience.Normalize();
-        Assert(matchExperience.SchemaVersion == 32
+        Assert(matchExperience.SchemaVersion == 33
                && matchExperience.StarterDeck.SchemaVersion == StarterDeckSettings.CurrentSchemaVersion
                && matchExperience.StarterDeck.GlobalProfile.CardIds.SequenceEqual(new[] { "card_1" })
                && matchExperience.StarterDeck.GlobalProfile.RelicIds.Count == 0
@@ -418,40 +386,8 @@ internal static partial class AuraToolsTestSuite
                && matchExperience.Feast.Enabled
                && matchExperience.DamageMeter != null
                && matchExperience.CardRefresh != null
-               && matchExperience.AutoBattle != null
-               && matchExperience.AutoBattle.Profile == "balanced"
-               && matchExperience.AutoBattle.UnknownActionPolicy == "conservative"
-               && matchExperience.AutoBattle.TrainingMode == "hybrid"
-               && matchExperience.AutoBattle.ShowPredictionMarkers
-               && matchExperience.AutoBattle.TrainedModelMode == "off"
-               && matchExperience.AutoBattle.SearchQuality == "balanced"
-               && matchExperience.AutoBattle.GameParameters.ActivePreset.RoleId
-                  == "career_1"
-               && matchExperience.AutoBattle.GameParameters.ActivePreset.PartnerId
-                  == "Partner_10001"
-               && matchExperience.AutoBattle.GameParameters.ActivePreset
-                   .EnabledRewardCardPackIds.Contains("cardpack_1")
-               && matchExperience.AutoBattle.GameParameters.ActivePreset
-                   .EnabledRewardCardPackIds.Contains("cardpack_2")
-               && !matchExperience.AutoBattle.GameParameters.ActivePreset
-                   .EnabledRewardCardPackIds.Contains("cardpack_13")
-               && matchExperience.AutoBattle.GameParameters.ActivePreset
-                      .PreferredDeckSizeMinimum == 15
-               && matchExperience.AutoBattle.GameParameters.ActivePreset
-                      .PreferredDeckSizeMaximum == 24
-               && matchExperience.AutoBattle.Training.Preset == AutoBattleTrainingSettings.SteadyPreset
-               && matchExperience.AutoBattle.Training.Epochs == 80
-               && matchExperience.AutoBattle.Training.MaximumCorrection == 0.75d
-               && matchExperience.AutoBattle.SelectedModelId == ""
-               && matchExperience.AutoBattle.ModelRiskAcknowledgements.Count
-                  == 0
-               && matchExperience.AutoBattle.EvaluationModelId == ""
-               && matchExperience.AutoBattle.Simulation.ScenarioId
-               == "witch.world-simulation.standard-v2"
-               && matchExperience.AutoBattle.Simulation.DifficultyId == "normal"
-               && matchExperience.AutoBattle.Simulation.SimulationCount == 8
-               && matchExperience.AutoBattle.Simulation.Parallelism == 2,
-            "match-experience config reconstructs the sole current auto-battle defaults");
+               && JObject.FromObject(matchExperience)["autoBattle"] == null,
+            "retired auto-battle data is ignored while supported aggregate settings remain available");
 
         var customStart = new StarterDeckSettings
         {
@@ -495,92 +431,7 @@ internal static partial class AuraToolsTestSuite
                && effectiveCustomStart.CardSource == "global"
                && effectiveCustomStart.RelicSource == "global",
             "role inheritance resolves the two custom-start domains independently from global settings");
-    
-        var steadyTraining = AutoBattleTrainingSettings.CreateSteady();
-        Assert(steadyTraining.Preset == AutoBattleTrainingSettings.SteadyPreset
-               && steadyTraining.Epochs == 80
-               && steadyTraining.MinimumPreferencePairs == 15
-               && steadyTraining.MaximumCorrection == 0.75d,
-            "new auto-battle training settings default to the bounded steady preset");
-        steadyTraining.ApplyPreset(AutoBattleTrainingSettings.AdaptivePreset);
-        Assert(steadyTraining.Epochs == 180
-               && steadyTraining.MinimumPreferencePairs == 30
-               && steadyTraining.MaximumCorrection == 2d,
-            "auto-battle training presets apply a complete reproducible parameter set");
-    
-        var trainedModel = JsonConvert.DeserializeObject<AutoBattleSettings>(
-            "{\"trainedModelMode\":\"active\",\"inferenceParallelism\":2,\"experimentalModelAcknowledgement\":\"  sha256:abc  \"}")!;
-        trainedModel.Normalize();
-        Assert(trainedModel.TrainedModelMode == "trial"
-               && trainedModel.ModelRiskAcknowledgements.SequenceEqual(
-                   new[] { "sha256:abc" })
-               && !JsonConvert.SerializeObject(trainedModel).Contains(
-                   "experimentalModelAcknowledgement",
-                   StringComparison.Ordinal)
-               && !JsonConvert.SerializeObject(trainedModel).Contains(
-                   "inferenceParallelism",
-                   StringComparison.Ordinal),
-            "legacy active mode, acknowledgement and dual-tree input migrate without retaining retired fields");
-        trainedModel.TrainedModelMode = "full";
-        trainedModel.ModelRiskAcknowledgements.Add("sha256:def");
-        trainedModel.Normalize();
-        Assert(trainedModel.TrainedModelMode == "full"
-               && trainedModel.ModelRiskAcknowledgements.SequenceEqual(
-                   new[] { "sha256:abc", "sha256:def" }),
-            "full model application and per-model risk confirmations survive normalization");
-        trainedModel.TrainedModelMode = "off";
-        trainedModel.Normalize();
-        Assert(trainedModel.TrainedModelMode == "off",
-            "explicitly disabling the trained model survives normalization");
-        trainedModel.Simulation.SimulationCount = 500000;
-        trainedModel.Simulation.Parallelism = 99;
-        trainedModel.Simulation.MinimumAuthoritativeCoverage = double.NaN;
-        trainedModel.NetworkDeathRiskWeight = double.NaN;
-        trainedModel.SemanticCoverageRiskWeight = 2d;
-        trainedModel.Normalize();
-        Assert(trainedModel.Simulation.SimulationCount == 100000
-               && trainedModel.Simulation.Parallelism == 16
-               && trainedModel.Simulation.MinimumAuthoritativeCoverage == 1d
-               && trainedModel.NetworkDeathRiskWeight == 1d
-               && trainedModel.SemanticCoverageRiskWeight == 1d,
-            "headless simulation settings clamp workload and release-gate thresholds");
 
-        var replacedPresets = JsonConvert.DeserializeObject<AutoBattleGameParameterSettings>(
-            "{\"selectedPresetId\":\"standard\",\"presets\":[{\"id\":\"standard\",\"displayName\":\"标准预设\"}]}")!;
-        replacedPresets.Normalize();
-        Assert(replacedPresets.Presets.Count == 1,
-            "deserializing game presets replaces the initialized default list instead of appending to it");
-
-        var standard = AutoBattleGameParameterPreset.CreateDefault();
-        var resolvedStandard = standard.CloneAs("standard-2", standard.DisplayName);
-        resolvedStandard.ResolvedRoleMaximumHp = 100;
-        var legacyPresetChain = new AutoBattleGameParameterSettings
-        {
-            SelectedPresetId = "standard-2-2",
-            Presets = new List<AutoBattleGameParameterPreset>
-            {
-                standard,
-                resolvedStandard,
-                resolvedStandard.CloneAs("standard-2-2", standard.DisplayName),
-                standard.CloneAs("standard-copy", "我的标准预设")
-            }
-        };
-        legacyPresetChain.Normalize();
-        Assert(legacyPresetChain.Presets.Count == 2
-               && legacyPresetChain.SelectedPresetId == "standard"
-               && legacyPresetChain.ActivePreset.ResolvedRoleMaximumHp == 100
-               && legacyPresetChain.Presets.Any(item => item.Id == "standard-copy"),
-            "legacy generated duplicate chains collapse into the richest resolved state while an intentionally renamed clone and selection remain stable");
-        for (var pass = 0; pass < 5; pass++)
-        {
-            legacyPresetChain = JsonConvert.DeserializeObject<AutoBattleGameParameterSettings>(
-                JsonConvert.SerializeObject(legacyPresetChain))!;
-            legacyPresetChain.Normalize();
-        }
-        Assert(legacyPresetChain.Presets.Count == 2
-               && legacyPresetChain.SelectedPresetId == "standard",
-            "preset migration is idempotent across repeated config save and reload cycles");
-    
         var legacyFeast = JsonConvert.DeserializeObject<FeastSettings>(
             "{\"enabled\":true,\"playCg\":true,\"roles\":{\"role-a\":{\"selectedCgId\":\"Terrias:feast-a\"}}}")!;
         legacyFeast.Normalize();
@@ -627,7 +478,7 @@ internal static partial class AuraToolsTestSuite
                && splitFeastObject["playCg"] == null
                && splitFeastObject["roles"] == null,
             "Feast serialization moves presentation configuration under the Feast CG child without legacy flat fields");
-    
+
         var skin = JsonConvert.DeserializeObject<AuraToolsSkinSettings>(
             "{\"schemaVersion\":0,\"autoInstallBundledSkins\":false}")!;
         skin.Normalize();
@@ -651,7 +502,7 @@ internal static partial class AuraToolsTestSuite
                && SkinDefinition.Qualify("ContentA", "role-b", "summer") != qualifiedSkin.QualifiedSkinId,
             "skin hard identity includes owner, canonical role, and local skin id while semantic grouping omits owner");
     }
-    
+
     public static void TestCardRefreshSettingsAndPoolPolicy()
     {
         var settings = new AuraToolsMatchExperienceSettings
@@ -660,17 +511,17 @@ internal static partial class AuraToolsTestSuite
             CardRefresh = null!
         };
         settings.Normalize();
-        Assert(settings.SchemaVersion == 32, "match-experience settings migrate to the current Feast-CG split schema");
+        Assert(settings.SchemaVersion == 33, "match-experience settings migrate to the retired-auto-battle schema");
         Assert(settings.CardRefresh != null && !settings.CardRefresh.Enabled,
             "card refresh is restored with a disabled default during normalization");
         var removedFoundationConfig =
             JsonConvert.DeserializeObject<AuraToolsMatchExperienceSettings>(
                 "{\"schemaVersion\":25,\"autoBattle\":{\"foundationTraining\":{\"parallelismProfile\":\"auto\",\"iterations\":8}}}")!;
         removedFoundationConfig.Normalize();
-        Assert(removedFoundationConfig.SchemaVersion == 32
-               && removedFoundationConfig.AutoBattle.Training.Preset
-                  == AutoBattleTrainingSettings.SteadyPreset,
-            "removed in-game foundation-training settings are ignored by the current config schema");
+        Assert(removedFoundationConfig.SchemaVersion == 33
+               && JObject.FromObject(removedFoundationConfig)["autoBattle"] == null
+               && removedFoundationConfig.CardRefresh != null,
+            "retired automatic-battle and training fields cannot reactivate a module or replace retained settings");
         var candidates = new[] { "a", "b", "c", "d", "e", "f" };
         var alternatives = CardRefreshPoolPolicy.PreferDifferentChoices(
             candidates,
@@ -679,7 +530,7 @@ internal static partial class AuraToolsTestSuite
             id => id);
         Assert(alternatives.SequenceEqual(new[] { "d", "e", "f" }),
             "refresh excludes the visible trio when a full alternative trio exists");
-    
+
         var fallback = CardRefreshPoolPolicy.PreferDifferentChoices(
             candidates.Take(4),
             new[] { "a", "b", "c" },
@@ -688,7 +539,7 @@ internal static partial class AuraToolsTestSuite
         Assert(fallback.SequenceEqual(candidates.Take(4)),
             "refresh falls back to the full eligible pool when alternatives are insufficient");
     }
-    
+
     public static void TestLoggingSettingsNormalization()
     {
         var defaults = new AuraToolsLoggingSettings();
@@ -730,7 +581,7 @@ internal static partial class AuraToolsTestSuite
                    "replay initialized",
                    now.AddMilliseconds(40)),
             "command and Unity mirrors collapse one cross-source echo without suppressing legitimate same-source repeats");
-    
+
         var legacy = new AuraToolsLoggingSettings
         {
             SchemaVersion = 1,
@@ -750,7 +601,7 @@ internal static partial class AuraToolsTestSuite
                && legacy.StackTraceMode == LoggingStackTraceModes.ErrorsOnly
                && legacy.MaxQueueLength == 1024,
             "legacy high-volume logging defaults migrate to low-overhead AuraTools values");
-    
+
         var legacyInfoMirror = new AuraToolsLoggingSettings
         {
             SchemaVersion = 1,
@@ -764,7 +615,7 @@ internal static partial class AuraToolsTestSuite
                && !legacyInfoMirror.MirrorUnityLog
                && !legacyInfoMirror.MirrorCommandsLog,
             "schema-v1 Info mirror defaults migrate away from Unity and command mirrors");
-    
+
         var warningOnly = new AuraToolsLoggingSettings
         {
             SchemaVersion = 2,
@@ -781,7 +632,7 @@ internal static partial class AuraToolsTestSuite
                && !warningOnly.MirrorUnityLog
                && !warningOnly.MirrorCommandsLog,
             "schema-v2 warning-only defaults migrate so host logs are not empty");
-    
+
         var custom = new AuraToolsLoggingSettings
         {
             SchemaVersion = 5,
@@ -835,7 +686,7 @@ internal static partial class AuraToolsTestSuite
         Assert(emptyUnityTypes.UnityLogTypes.Count == 0,
             "an intentionally empty Unity type selection remains empty instead of silently restoring defaults");
     }
-    
+
     public static void TestUnifiedEventCgSettingsAndLegacyMigration()
     {
         var settings = JsonConvert.DeserializeObject<AuraToolsEventCgSettings>(
@@ -998,7 +849,7 @@ internal static partial class AuraToolsTestSuite
                 + " without a permanent side rail or nested scroll area");
         }
     }
-    
+
     public static void TestTeamScenePlanning()
     {
         var source = new AuraCgSceneSourceSnapshot
@@ -1049,7 +900,7 @@ internal static partial class AuraToolsTestSuite
                && wire.Contains("event.background.settlement", StringComparison.Ordinal),
             "the transmitted scene plan contains logical assets and positions, never rich player or damage source data");
     }
-    
+
     public static void TestEventCgArtCatalog()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);

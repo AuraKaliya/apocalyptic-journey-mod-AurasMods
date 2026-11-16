@@ -25,6 +25,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\AuraSharedRuntime-Dev\Aura.Shared.csproj" Private="true" ReferenceOutputAssembly="true" />
+    <ProjectReference Include="..\AuraToolsExp.BattleCore\AuraToolsExp.BattleCore.csproj" Private="true" ReferenceOutputAssembly="true" />
     <PackageReference Include="Lib.Harmony" Version="2.4.2" />
   </ItemGroup>
 
@@ -38,6 +39,7 @@
       <Private>false</Private>
     </Reference>
     <Reference Include="Unity.Addressables"><HintPath>$(DllPath)\Unity.Addressables.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.AnimationModule"><HintPath>$(DllPath)\UnityEngine.AnimationModule.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Unity.ResourceManager"><HintPath>$(DllPath)\Unity.ResourceManager.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.IMGUIModule"><HintPath>$(DllPath)\UnityEngine.IMGUIModule.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Newtonsoft.Json">
@@ -163,22 +165,5 @@
     <Reference Include="System.IO.Compression" />
     <Reference Include="System.IO.Compression.FileSystem" />
   </ItemGroup>
-
-  <Target
-      Name="GenerateAuraNativePrograms"
-      BeforeTargets="BeforeCompile"
-      Condition="'$(DesignTimeBuild)' != 'true'">
-    <Exec Command="dotnet run --project &quot;$(MSBuildProjectDirectory)\..\tools\AuraNativeProgramCompiler\AuraNativeProgramCompiler.csproj&quot; -c Release -- --campaign &quot;$(MSBuildProjectDirectory)\..\AuraToolsExp\Config\combat-simulation\witch-world-simulation-v2.campaign.json&quot; --ruleset &quot;$(MSBuildProjectDirectory)\..\AuraToolsExp\Config\combat-simulation\witch-base-evaluation-v2.ruleset.json&quot; --subjects &quot;$(MSBuildProjectDirectory)\..\AuraToolsExp\Config\combat-simulation\witch-game-subjects-v1.catalog.json&quot; --output &quot;$(MSBuildProjectDirectory)\Features\AutoBattle\Generated\AuraToolsNativePrograms.g.cs&quot; --manifest &quot;$(MSBuildProjectDirectory)\..\AuraToolsExp\Config\combat-programs.base-game.manifest.json&quot;" />
-  </Target>
-
-  <Target Name="PublishAuraFoundationTrainer"
-          AfterTargets="Build"
-          Condition="'$(Configuration)' == 'Release' and '$(BuildFoundationTrainer)' == 'true'">
-    <PropertyGroup>
-      <FoundationTrainerStopArgument
-          Condition="'$(StopRunningFoundationTrainer)' == 'true'">-StopRunningTrainer</FoundationTrainerStopArgument>
-    </PropertyGroup>
-    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\..\tools\Build-AuraFoundationTrainer.ps1&quot; -Configuration $(Configuration) $(FoundationTrainerStopArgument)" />
-  </Target>
 
 </Project>

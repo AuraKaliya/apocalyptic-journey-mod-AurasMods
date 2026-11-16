@@ -12,8 +12,13 @@ function Get-AuraReleaseFiles {
         }
     }
     $files = New-Object 'System.Collections.Generic.List[string]'
+    $localRoots = @(Get-SharedConsumers -RepoRoot $root -Classification product -DefaultOnly | ForEach-Object {
+        Get-SharedConsumerRuntimeDependencies $_ | Where-Object { Test-ConsumerLocalDependency $_ } | ForEach-Object {
+            ([string]$_.projectPath).Replace('\','/').Split('/')[0]
+        }
+    })
     $roots = @(Get-ChildItem -LiteralPath $root -Directory | Where-Object {
-        $_.Name -in @('Terrias','AuraToolsExp','Managed','tools') -or $_.Name -match '(?:Shared|SharedCore|SharedRuntime-Dev|-Dev|Tests)$'
+        $_.Name -in @('Terrias','AuraToolsExp','Managed','tools') -or $_.Name -in $localRoots -or $_.Name -match '(?:Shared|SharedCore|SharedRuntime-Dev|-Dev|Tests)$'
     })
     foreach ($directory in $roots) {
         $directories = New-Object 'System.Collections.Generic.Stack[string]'
@@ -95,4 +100,57 @@ function Enter-AuraReleaseLock {
     } catch { $mutex.Dispose(); throw }
 }
 
-Export-ModuleMember -Function Get-AuraReleaseFiles,Get-AuraInputFingerprint,New-AuraReleaseInputSnapshot,Assert-AuraReleaseInputSnapshot,Enter-AuraReleaseLock
+function Assert-AuraToolsOnlyBoundary {
+    param([Parameter(Mandatory)][string]$RepoRoot, [Parameter(Mandatory)][string]$Configuration)
+    $baselineRoot = Join-Path $RepoRoot "artifacts/shared-release/$Configuration"
+    $manifestPath = Join-Path $baselineRoot 'shared-package-manifest.json'
+    $snapshotPath = Join-Path $baselineRoot 'build-input.json'
+    if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf) -or
+        -not (Test-Path -LiteralPath $snapshotPath -PathType Leaf)) {
+        throw 'AuraToolsExp-only publication requires a previous full publication baseline.'
+    }
+    $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    $snapshot = Get-Content -LiteralPath $snapshotPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ($manifest.schemaVersion -ne 2 -or $snapshot.schemaVersion -ne 1 -or
+        $manifest.inputFingerprint -ne $snapshot.fingerprint -or
+        (Get-AuraInputFingerprint @($snapshot.files)) -ne $snapshot.fingerprint) {
+        throw 'The full publication baseline has inconsistent input evidence.'
+    }
+    # These are unchanged dependencies, not participants in this transaction.
+    $protectedPattern = '^(Terrias|Terrias-Dev|Managed|AuraSharedCore|AuraSharedRuntime-Dev|AuraSkinNative-Dev|AuraDirectorDetour-Dev|[^/]*Shared)/|^(Directory\.Build\.(props|targets)|global\.json|NuGet\.config)$'
+    $expected = @($snapshot.files | Where-Object { [string]$_.path -match $protectedPattern })
+    $actual = @(Get-AuraReleaseFiles $RepoRoot | Where-Object { $_ -match $protectedPattern })
+    if (@(Compare-Object @($expected | ForEach-Object path) $actual).Count -gt 0) {
+        throw 'Protected source inventory changed; cannot publish only AuraToolsExp.'
+    }
+    foreach ($entry in $expected) {
+        if ((Get-FileHash -LiteralPath (Join-Path $RepoRoot $entry.path) -Algorithm SHA256).Hash -ne $entry.sha256) {
+            throw "Protected source changed; cannot publish only AuraToolsExp: $($entry.path)"
+        }
+    }
+    $shared = Join-Path $RepoRoot "AuraSharedRuntime-Dev/bin/$Configuration/net472/Aura.Shared.dll"
+    if ((Get-FileHash -LiteralPath $shared -Algorithm SHA256).Hash -ne $manifest.sharedSha256) {
+        throw 'The canonical shared DLL differs from the full publication baseline.'
+    }
+    foreach ($consumer in @(Get-SharedConsumers $RepoRoot -Classification product -DefaultOnly)) {
+        $packagedShared = Join-Path $RepoRoot ($consumer.packagePath + '/Aura.Shared.dll')
+        if ((Get-FileHash -LiteralPath $packagedShared -Algorithm SHA256).Hash -ne $manifest.sharedSha256) {
+            throw "Packaged shared DLL identity changed: $($consumer.id)"
+        }
+    }
+    $selected = @(Get-SharedConsumers $RepoRoot -Classification product -Id AuraToolsExp)[0]
+    if ([string]$selected.packagePath -ne 'AuraToolsExp/Scripts' -or
+        [string]$selected.projectPath -ne 'AuraToolsExp-Dev/AuraToolsExp.Dll.csproj') {
+        throw 'AuraToolsExp-only publication requires the declared product-local project and package paths.'
+    }
+    $localFiles = @($selected.runtimeDependencies | Where-Object { Test-ConsumerLocalDependency $_ } | ForEach-Object files)
+    foreach ($artifact in @(Get-SharedConsumerPackageArtifacts $RepoRoot $selected $Configuration | Where-Object { $_.kind -eq 'runtime' -and $localFiles -notcontains (Split-Path -Leaf $_.Target) })) {
+        if ((Get-FileHash -LiteralPath $artifact.Source -Algorithm SHA256).Hash -ne
+            (Get-FileHash -LiteralPath (Join-Path $RepoRoot $artifact.Target) -Algorithm SHA256).Hash) {
+            throw "Shared runtime dependency differs from the current package: $($artifact.Target)"
+        }
+    }
+    return [pscustomobject]@{ parentTransactionId=$manifest.transactionId; sharedSha256=$manifest.sharedSha256 }
+}
+
+Export-ModuleMember -Function Get-AuraReleaseFiles,Get-AuraInputFingerprint,New-AuraReleaseInputSnapshot,Assert-AuraReleaseInputSnapshot,Enter-AuraReleaseLock,Assert-AuraToolsOnlyBoundary

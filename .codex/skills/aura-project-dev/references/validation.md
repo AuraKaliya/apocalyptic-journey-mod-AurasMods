@@ -28,7 +28,7 @@ Their `-List` now applies the supplied filters.
 | Shared RPC authority, dedupe or transport | shared network profile, including tools/Test-MultiplayerRuntime.ps1 |
 | AuraTools module/config/UI | tools/Test-AuraToolsExp.ps1; Unity fixture plus tools/Test-AuraGame.ps1 for affected production pages |
 | AI decision or simulation | focused AI behavior/knowledge/simulation checks from the combat-ai skill |
-| Worker storage or recovery | tools/Test-AuraFoundationTrainerStorage.ps1 |
+| New player-AI storage or recovery | current AuraToolsExp AI implementation checks; old Foundation tools are retired |
 | Worker integration | foundation profile or explicitly selected worker checks |
 | Product references or DLL publication | product build transaction and tools/Test-SharedDllPackaging.ps1 |
 | Terrias release candidate | tools/Invoke-AuraAcceptance.ps1 -Profile comprehensive |
@@ -44,20 +44,27 @@ When combining selections, execute each required suite/build once.
 
 - `tools/Build-MainSharedConsumers.ps1` builds the canonical shared assembly,
   compiles the products in the consumer manifest, then publishes both packages.
-- `tools/Build-TerriasDll.ps1` and `tools/Build-AuraToolsExpDll.ps1` are
-  product-facing entries into that same transaction. Choose one, not both.
+- `tools/Build-TerriasDll.ps1` retains the full transaction. `tools/Build-AuraToolsExpDll.ps1`
+  selects only AuraToolsExp and requires unchanged shared/protected dependencies
+  against the last full publication. It never builds or publishes Terrias.
 - `tools/Test-TerriasCSharp.ps1` builds products unless `-SkipBuild` is set.
   The csharp matrix already runs one build and passes that switch to tests.
 - Direct `dotnet build` and `Build-AuraSharedRuntime.ps1` do not by themselves
   publish current product packages. Use the product transaction before claiming
   a shipped C# fix; focused internal checks may stop at compilation during work.
-- Training executables use `tools/Build-AuraFoundationTrainer.ps1` explicitly.
-  Ordinary tool UI or shared changes do not require rebuilding the trainer.
+- Old Foundation executables and their build entry are retired. Follow the
+  current player-AI implementation for new trainer checks; ordinary UI work
+  does not start training.
 - `Publish-MainSharedConsumers.ps1` is the sole writer of product Entry/shared
   DLLs. The manifest commits last and failures roll back staged publication.
 - Run commands sharing DLL outputs serially. Read-only discovery may run in
   parallel. Deploying repository packages into an actual game installation is
   a separate operation with installed-path/hash verification.
+
+AuraToolsExp-only publication writes its own receipt under the configuration's
+`AuraToolsExp/` artifact directory and preserves the full publication baseline.
+Validate it with `tools/Test-SharedDllPackaging.ps1 -Product AuraToolsExp`;
+do not claim this partial receipt certifies a fresh combined product release.
 
 Example for ordinary Terrias C# work, without a preceding Build:
 

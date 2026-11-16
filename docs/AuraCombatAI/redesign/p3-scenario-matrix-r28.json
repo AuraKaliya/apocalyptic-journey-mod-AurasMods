@@ -1,0 +1,353 @@
+{
+  "schemaVersion": 1,
+  "matrixId": "p3-scenario-matrix-r28",
+  "kind": "qualification-scenario-definition",
+  "executionStatus": "not-executed",
+  "testsExecuted": false,
+  "gameStarted": false,
+  "qualified": false,
+  "policy": "用户要求本轮只开发；矩阵定义不构成验收结果",
+  "profile": "ordinary-native",
+  "requiredComparison": [
+    "独立推进的规则结果与随后采集的原生结果",
+    "逐帧随机流和任务／监听所有权",
+    "完整战斗终局及持久状态",
+    "禁止注入原生未来结果"
+  ],
+  "cases": [
+    {
+      "id": "retrieve-full-battle",
+      "family": "careercard_1",
+      "setup": "普通难度；抽牌／弃牌堆同实例出现",
+      "path": "检索→入手→出牌→敌人回合→胜败结算",
+      "observations": [
+        "实际牌区次数",
+        "冷却",
+        "支付一次",
+        "事件顺序"
+      ],
+      "status": "not-executed",
+      "evidence": []
+    },
+    {
+      "id": "retrieve-partial-close",
+      "family": "careercard_1",
+      "setup": "已开 DeckUI；取消或已有选择",
+      "path": "导入→关闭→冷却补偿→下一决策",
+      "observations": [
+        "视图槽位",
+        "有序结果",
+        "监听清理"
+      ],
+      "status": "not-executed",
+      "evidence": []
+    },
+    {
+      "id": "conversion-full-battle",
+      "family": "careercard_9",
+      "setup": "可转祝福的实际牌",
+      "path": "支付→选择→移除→祝福 Own/Fight→后续回合",
+      "observations": [
+        "永久牌区",
+        "战斗祝福实例",
+        "变量别名"
+      ],
+      "status": "not-executed",
+      "evidence": []
+    },
+    {
+      "id": "conversion-repeated-view",
+      "family": "careercard_9",
+      "setup": "同配置对应多个展示槽",
+      "path": "选择／取消一个槽→关闭→续执行",
+      "observations": [
+        "首个相等项移除",
+        "独立槽位状态"
+      ],
+      "status": "not-executed",
+      "evidence": []
+    },
+    {
+      "id": "career-switch-chain",
+      "family": "careercard_3",
+      "setup": "career_2 与 career_17；已有事件与祝福",
+      "path": "形态切换→属性通知→技能恢复→战斗结束",
+      "observations": [
+        "真实职业配置",
+        "角色状态",
+        "订阅顺序"
+      ],
+      "status": "not-executed",
+      "evidence": []
+    },
+    {
+      "id": "idol-generation-chain",
+      "family": "careercard_23",
+      "setup": "人气足够／不足；大量生成的 nocard_9～12",
+      "path": "扣人气→开窗→连续生成→队列入手→出牌",
+      "observations": [
+        "人气一次结算",
+        "生成实例唯一性",
+        "手牌上限",
+        "待创建队列"
+      ],
+      "status": "not-executed",
+      "evidence": []
+    },
+    {
+      "id": "generated-friendly-target",
+      "family": "careercard_23",
+      "setup": "治疗生成牌与受伤友方",
+      "path": "选择生成牌→入手→治疗／复活→下一决策",
+      "observations": [
+        "目标合法性",
+        "血量",
+        "事件及命令"
+      ],
+      "status": "not-executed",
+      "evidence": []
+    },
+    {
+      "id": "instant-early-late",
+      "family": "Instant",
+      "setup": "分别启用与关闭 Hard_15 LateThrow",
+      "path": "出牌→timelock入队→回合触发→副作用清理",
+      "observations": [
+        "基础与附魔顺序",
+        "重复次数",
+        "LastCard",
+        "队列与层数"
+      ],
+      "status": "not-executed",
+      "evidence": []
+    },
+    {
+      "id": "instant-shared-transform",
+      "family": "Instant",
+      "setup": "瞬发回调持有卡牌视图；期间发生同型／异型变身",
+      "path": "入队→变身→回调恢复",
+      "observations": [
+        "视图与配置引用",
+        "附魔实际引用",
+        "旧组件生命周期"
+      ],
+      "status": "not-executed",
+      "evidence": []
+    },
+    {
+      "id": "instant-copy-clear",
+      "family": "buff_timelock",
+      "setup": "多个延迟效果；触发时清层数",
+      "path": "复制队列→顺序调用→原队列清理",
+      "observations": [
+        "副本存续",
+        "列表版本",
+        "效果显示列表"
+      ],
+      "status": "not-executed",
+      "evidence": []
+    },
+    {
+      "id": "combo-cache-order",
+      "family": "Combo",
+      "setup": "牌堆含未缓存条目和首张连击牌",
+      "path": "Combo→revelation→交换→抽牌",
+      "observations": [
+        "扫描计数",
+        "原生牌堆位置",
+        "创建事件"
+      ],
+      "status": "not-executed",
+      "evidence": []
+    },
+    {
+      "id": "recycle-ouroboros",
+      "family": "Recycle/Ouroboros",
+      "setup": "与烧毁／移除及 LateThrow 分别组合",
+      "path": "出牌→回调→重新入手／回牌堆→第二次出牌",
+      "observations": [
+        "费用",
+        "hasUse",
+        "hasDone",
+        "视图销毁"
+      ],
+      "status": "not-executed",
+      "evidence": []
+    },
+    {
+      "id": "dice-multicast-reentry",
+      "family": "DiceWrapper",
+      "setup": "多播回调修改结果并嵌套 Roll",
+      "path": "OnDiceCheck→取回调→抽样→回调→重置",
+      "observations": [
+        "共享游标",
+        "结果对象",
+        "回调顺序",
+        "重入最终结果"
+      ],
+      "status": "not-executed",
+      "evidence": []
+    },
+    {
+      "id": "dice-direct-random-target",
+      "family": "Dice/SetStatus",
+      "setup": "随机目标与 WithRange 混用",
+      "path": "逐目标抽样→稳定排序→执行",
+      "observations": [
+        "流别名",
+        "同键顺序",
+        "直接骰与包装器区别"
+      ],
+      "status": "not-executed",
+      "evidence": []
+    },
+    {
+      "id": "dice-presentation-rng",
+      "family": "DiceIcon",
+      "setup": "已观察打乱状态；有／无 Lucky；已运行的文字动画",
+      "path": "采集→导入→按原帧阶段推进",
+      "observations": [
+        "Unity随机状态",
+        "动画延迟和进度",
+        "最后打乱种子"
+      ],
+      "status": "not-executed",
+      "evidence": []
+    },
+    {
+      "id": "hand-open-import",
+      "family": "ChooseCardToAction",
+      "setup": "已选择部分手牌；迭代器暂停在选择等待",
+      "path": "导入→切换视图→确认→Unity阶段回调",
+      "observations": [
+        "原选择列表身份",
+        "前缀",
+        "不重做支付／开窗"
+      ],
+      "status": "not-executed",
+      "evidence": []
+    },
+    {
+      "id": "hand-transform-callback",
+      "family": "ChooseCardToAction",
+      "setup": "选中手牌变身或直接使用",
+      "path": "回调→变身→后续列表访问→清理",
+      "observations": [
+        "SelectedCard替换",
+        "旧视图引用",
+        "迭代版本"
+      ],
+      "status": "not-executed",
+      "evidence": []
+    },
+    {
+      "id": "throw-modes",
+      "family": "ThrowCard",
+      "setup": "必选／可提前确认；冰冻牌；数量大于手牌",
+      "path": "等待创建→选牌或全弃→Drop→清理",
+      "observations": [
+        "自动正序／选择逆序",
+        "特殊计数",
+        "空手牌"
+      ],
+      "status": "not-executed",
+      "evidence": []
+    },
+    {
+      "id": "owner-cancellation",
+      "family": "selection",
+      "setup": "DeckUI或手牌选择中；应用／UI销毁",
+      "path": "请求取消→停止选择→调度清理",
+      "observations": [
+        "取消来源",
+        "回调不重放",
+        "任务所有权"
+      ],
+      "status": "not-executed",
+      "evidence": []
+    },
+    {
+      "id": "rewards-delayed-identity",
+      "family": "Reward",
+      "setup": "遗物 OwnScript 链式给予奖励",
+      "path": "延迟帧→领取→集合通知→自动装备／溢出",
+      "observations": [
+        "延迟帧",
+        "Own一次账本",
+        "集合版本",
+        "装备上限"
+      ],
+      "status": "not-executed",
+      "evidence": []
+    },
+    {
+      "id": "rewards-random-replace",
+      "family": "Reward",
+      "setup": "启用卡包和解锁集合；替换遗物；随机BUFF",
+      "path": "筛池→抽样→顺序发放→后续事件",
+      "observations": [
+        "随机流",
+        "权重累计",
+        "有放回抽样",
+        "精确实例移除"
+      ],
+      "status": "not-executed",
+      "evidence": []
+    },
+    {
+      "id": "difficulty-late-cost",
+      "family": "Hard_15/Hard_17",
+      "setup": "技能生成牌与复杂标签",
+      "path": "难度应用→费用→早晚弃牌→整个战斗",
+      "observations": [
+        "难度实例顺序",
+        "重复叠加",
+        "费用与回调"
+      ],
+      "status": "not-executed",
+      "evidence": []
+    },
+    {
+      "id": "difficulty-growth-tomb",
+      "family": "Hard_3/Hard_4/Hard_18/Hard_20",
+      "setup": "敌人成长、墓碑和跨回合复活",
+      "path": "组合应用→攻击死亡→墓碑复活→终局",
+      "observations": [
+        "数值位值",
+        "敌人生成",
+        "墓碑状态",
+        "终局来源"
+      ],
+      "status": "not-executed",
+      "evidence": []
+    },
+    {
+      "id": "difficulty-wisdom-reward",
+      "family": "Hard_16/Hard_21",
+      "setup": "智慧变化、卡牌容量和奖励",
+      "path": "组合应用→属性变化→生成／奖励→终局",
+      "observations": [
+        "卡牌上下限",
+        "储备上限",
+        "奖励数量",
+        "永久状态"
+      ],
+      "status": "not-executed",
+      "evidence": []
+    },
+    {
+      "id": "pause-resume-all-families",
+      "family": "all-four-skills",
+      "setup": "每个 Choice、await、事件重入及原生异常边界",
+      "path": "保存→复载→继续至战斗终局",
+      "observations": [
+        "无重复支付",
+        "程序指纹",
+        "Float64位值",
+        "命令及回调完整性"
+      ],
+      "status": "not-executed",
+      "evidence": []
+    }
+  ]
+}

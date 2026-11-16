@@ -28,6 +28,11 @@
       "packagePath": "AuraToolsExp/Scripts",
       "runtimeDependencies": [
         {
+          "projectPath": "AuraToolsExp.BattleCore/AuraToolsExp.BattleCore.csproj",
+          "productLocal": true,
+          "files": ["AuraToolsExp.BattleCore.dll"]
+        },
+        {
           "projectPath": "AuraSkinNative-Dev/Aura.Skin.Native.csproj",
           "files": ["Aura.Skin.Native.dll", "0Harmony.dll"]
         }

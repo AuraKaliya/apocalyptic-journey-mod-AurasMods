@@ -1,5 +1,7 @@
 param(
-    [string]$Configuration = "Release"
+    [string]$Configuration = "Release",
+    [ValidateSet("All", "AuraToolsExp")]
+    [string]$Product = "All"
 )
 
 $ErrorActionPreference = "Stop"
@@ -23,6 +25,7 @@ if ($consumers.Count -ne 2 `
     -or @($consumers.id) -notcontains "AuraToolsExp") {
     throw "Product shared consumers must be exactly Terrias and AuraToolsExp."
 }
+if ($Product -eq 'AuraToolsExp') { $consumers = @($consumers | Where-Object id -eq AuraToolsExp) }
 $packagedDlls = @($consumers | ForEach-Object {
     ([string]$_.packagePath).Replace('/', '\') + "\Aura.Shared.dll"
 })
@@ -58,7 +61,9 @@ foreach ($relative in $consumerProjects) {
     }
 }
 
-$publishManifestPath = Join-Path $repoRoot "artifacts\shared-release\$Configuration\shared-package-manifest.json"
+$artifactRoot = Join-Path $repoRoot "artifacts/shared-release/$Configuration"
+if ($Product -eq 'AuraToolsExp') { $artifactRoot = Join-Path $artifactRoot 'AuraToolsExp' }
+$publishManifestPath = Join-Path $artifactRoot 'shared-package-manifest.json'
 if (-not (Test-Path -LiteralPath $publishManifestPath -PathType Leaf)) {
     throw "Product package publish manifest is missing: $publishManifestPath"
 }
@@ -113,7 +118,7 @@ foreach ($consumer in $consumers) {
     }
 }
 
-$inputSnapshot = Get-Content -LiteralPath (Join-Path $repoRoot "artifacts/shared-release/$Configuration/build-input.json") -Raw -Encoding UTF8 | ConvertFrom-Json
+$inputSnapshot = Get-Content -LiteralPath (Join-Path $artifactRoot 'build-input.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 if ($inputSnapshot.fingerprint -ne $publishManifest.inputFingerprint) { throw 'Manifest input fingerprint is stale.' }
 foreach ($consumer in $publishManifest.consumers) {
     $prefix = [string]$consumer.id + '/'

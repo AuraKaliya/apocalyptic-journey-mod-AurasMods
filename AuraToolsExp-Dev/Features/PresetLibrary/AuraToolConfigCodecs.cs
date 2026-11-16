@@ -251,12 +251,6 @@ internal static class AuraToolConfigCodecRegistry
                 _ => { },
                 value => CommitSetting(AuraToolModuleIds.ModSync, value,
                     item => AuraToolsConfigService.MatchExperience.ModSync = item, AuraToolsConfigService.SaveModSync)),
-            Codec(Audit(AuraToolModuleIds.AutoBattle, TextCatalog.Text("自动战斗与策略模型实验室"), "high", TextCatalog.Text("运行模式、模型引用和评估参数"), TextCatalog.Text("模型文件、训练样本、模型风险确认记录")), 1,
-                () => AuraToolsConfigService.MatchExperience.AutoBattle,
-                value => value.Normalize(),
-                value => CommitSetting(AuraToolModuleIds.AutoBattle, value,
-                    item => AuraToolsConfigService.MatchExperience.AutoBattle = item, AuraToolsConfigService.SaveAutoBattle),
-                SanitizeAutoBattle),
             Codec(Audit(AuraToolModuleIds.FileLogging, TextCatalog.Text("文件日志"), "low", TextCatalog.Text("日志等级、镜像与保留设置"), TextCatalog.Text("日志正文和机器路径")), 5,
                 () => AuraToolsConfigService.Logging,
                 value => value.Normalize(),
@@ -323,15 +317,6 @@ internal static class AuraToolConfigCodecRegistry
             ExcludedSurface = TextCatalog.Text(excluded),
             Dependencies = dependencies ?? Array.Empty<string>()
         };
-    }
-
-    private static JObject SanitizeAutoBattle(JObject payload)
-    {
-        payload.Remove("experimentalModelAcknowledgement");
-        payload["modelRiskAcknowledgements"] = new JArray();
-        payload["captureTrainingSamples"] = false;
-        RemoveResolvedFields(payload);
-        return payload;
     }
 
     private static JObject SanitizeStarterDeck(JObject payload)
@@ -404,31 +389,6 @@ internal static class AuraToolConfigCodecRegistry
     {
         try { return AuraGameDataHostApi.Resolve(DataType.Career, roleId) != null; }
         catch { return false; }
-    }
-
-    private static void RemoveResolvedFields(JToken token)
-    {
-        if (token is JObject obj)
-        {
-            foreach (var property in obj.Properties().ToArray())
-            {
-                if (property.Name.StartsWith("resolved", StringComparison.OrdinalIgnoreCase))
-                {
-                    property.Remove();
-                }
-                else
-                {
-                    RemoveResolvedFields(property.Value);
-                }
-            }
-        }
-        else if (token is JArray array)
-        {
-            foreach (var child in array)
-            {
-                RemoveResolvedFields(child);
-            }
-        }
     }
 
     private static IEnumerable<string> AudioWarnings(AudioFeatureSettings settings)

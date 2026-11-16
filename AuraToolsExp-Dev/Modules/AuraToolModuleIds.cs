@@ -21,10 +21,9 @@ public static class AuraToolModuleIds
     public const string DamageStatistics = "records.damage-statistics";
     public const string BattleReplay = "records.battle-replay";
     public const string AdventureArchive = "records.adventure-archive";
+    public const string BattleCapture = "records.battle-capture";
     public const string ModSync = "multiplayer.mod-sync";
     public const string LobbyStatus = "multiplayer.lobby-status";
-    public const string AutoBattle = "intelligence.auto-battle";
-    public const string StrategyLab = "intelligence.strategy-model-lab";
     public const string FileLogging = "system.file-logging";
     public const string PresetLibrary = "system.preset-library";
     public const string ModHealth = "system.mod-health";
@@ -52,7 +51,6 @@ public static class AuraToolModuleIds
         AdventureArchive,
         ModSync,
         LobbyStatus,
-        AutoBattle,
         FileLogging,
         PresetLibrary,
         ModHealth

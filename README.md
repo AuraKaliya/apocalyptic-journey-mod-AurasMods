@@ -11,7 +11,7 @@ Aura 共享运行时，以及独立战斗模拟与训练工具。
 | AuraToolsExp / AuraToolsExp-Dev | 游戏加载的工具包 / C# 实现 |
 | AuraSharedRuntime-Dev | 将共享组件编译为 Aura.Shared.dll |
 | AuraSharedCore、各 Aura*Shared 与 ArbiterShared | 通用基础设施与共享领域运行时 |
-| AuraFoundationTrainer.*、AuraCombatSimulation.* | 独立训练、控制台与模拟工具 |
+| AuraToolsExp 自动战斗重建 | 旧专用训练链已退役；当前实现状态见 AI 文档索引 |
 | Managed / 开发参考资料 | 当前编译程序集 / 本地宿主反编译资料 |
 | tools / *Tests | 构建、发布、内容检查和行为验证 |
 | TestMods | 显式维护的历史原型，不进入产品发布 |
@@ -57,7 +57,7 @@ tools/Test-TerriasGate.ps1 -Profile csharp
 ```
 
 无需先单独 Build。其它检查按验证指南选择，完整发布矩阵不作为日常默认检查。
-训练器发布使用独立的 tools/Build-AuraFoundationTrainer.ps1。
+仅更新 AuraToolsExp 时使用 `tools/Build-AuraToolsExpDll.ps1`，保留公共依赖身份且不构建或发布 Terrias。旧 Foundation 训练器及其发布入口已退役。
 
 skill 检查工具的依赖与命令见
 [维护验证](.codex/skills/aura-skill-evolution/references/validation.md)。

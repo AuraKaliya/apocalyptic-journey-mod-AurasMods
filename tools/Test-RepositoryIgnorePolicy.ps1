@@ -18,9 +18,9 @@ function Test-Ignored {
 }
 
 $mustRemainAddable = @(
+    "AuraToolsExp/Scripts/AuraToolsExp.BattleCore.dll",
     "AuraToolsExp-Dev/Features/Settings/ToolboxVisualSpec.cs",
     "AuraToolsExp/ModResource/Images/UI/ToolboxV2/toolbox-surface-9slice.png",
-    "AuraToolsExp/TrainingWorker/AuraFoundationTrainer.SimulationViewer.exe",
     "AuraToolsUnityUiPreview/Assets/AuraToolsUnityUiPreview/Scripts/ToolboxPreviewPage.cs",
     "AuraToolsUnityUiPreview/Assets/AuraToolsUnityUiPreview/Scripts/ToolboxPreviewPage.cs.meta",
     "AuraToolsUnityUiPreview/Packages/manifest.json",

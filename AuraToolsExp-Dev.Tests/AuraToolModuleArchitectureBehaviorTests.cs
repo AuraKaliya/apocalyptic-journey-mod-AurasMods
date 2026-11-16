@@ -15,8 +15,9 @@ internal static partial class AuraToolsTestSuite
                && AuraToolModuleIds.Persisted.Contains(AuraToolModuleIds.ModHealth)
                && AuraToolModuleIds.Persisted.Contains(AuraToolModuleIds.LobbyStatus)
                && AuraToolModuleIds.Persisted.Contains(AuraToolModuleIds.AdventureArchive)
-               && !AuraToolModuleIds.Persisted.Contains(AuraToolModuleIds.StrategyLab),
-            "tool module config inventory has unique persisted identities including random role while the strategy lab remains a view over auto-battle configuration");
+               && !AuraToolModuleIds.Persisted.Contains("intelligence.strategy-model-lab")
+               && !AuraToolModuleIds.Persisted.Contains("intelligence.auto-battle"),
+            "tool module config inventory has unique persisted identities including random role and exclude retired automatic battle and strategy lab identities");
         var second = new FakeModule("module.second", "presentation", 20, visible: true);
         var first = new FakeModule("module.first", "gameplay", 10, visible: true);
         var hidden = new FakeModule("module.hidden", "system", 1, visible: false);

@@ -1,0 +1,2395 @@
+{
+  "schemaVersion": 1,
+  "recordId": "implementation-r19",
+  "recordedUtc": "2026-10-27T12:20:56.3430137Z",
+  "productScope": "AuraToolsExp",
+  "previousRecord": "implementation-r18.json",
+  "sourceHead": "b362ea5b984e887b5ca3e4ece45a03db58f43fb9",
+  "stage": "P2-buff-source-transport-and-observer-state",
+  "currentPlanPhase": "native-state-and-exact-rules",
+  "phaseComplete": false,
+  "activeImplementationStage": "P2",
+  "completedImplementationStage": "P1",
+  "autoAdvanceAfterVerifiedStage": true,
+  "routineStageApprovalRequired": false,
+  "automaticControlEnabled": false,
+  "trainingEligible": false,
+  "terriasChangesAllowed": false,
+  "protocol": {
+    "snapshotWrite": 2,
+    "snapshotRead": [
+      1,
+      2
+    ],
+    "diagnosticEncoding": 14,
+    "ruleProgramWrite": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "ruleProgramRead": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "eventContinuation": 1,
+    "eventMachine": 1,
+    "candidateArchive": 1
+  },
+  "coverage": {
+    "definitions": 2376,
+    "scriptBindings": 4168,
+    "loweredBindings": 2992,
+    "unloweredBindings": 1176,
+    "typeValidatedBindings": 2394,
+    "explicitEmptyBindings": 561,
+    "handAuthoredBindings": 37,
+    "callbackPrograms": 83,
+    "frameworkPrograms": 16,
+    "totalPrograms": 3091,
+    "newLoweredBindingsSinceR18": 210,
+    "rawCatalogueCountsAreQualification": false,
+    "fullRequiredRootsQualified": 0
+  },
+  "qualification": {
+    "buffSourceAndLocalReceiver": true,
+    "transportCommandFieldInventoryCompared": true,
+    "mirrorConfigurationAndListRestoration": true,
+    "nonemptyObserverRemovalOrder": true,
+    "observerNotificationContinuation": "offline-bound-callbacks",
+    "buffCreationResumeBoundaries": 153,
+    "transportResumeBoundaries": 17,
+    "presentationAndOtherCommands": "explicit-fixture-bindings",
+    "wholeBuffBattlePostState": false,
+    "generalCardHost": false
+  },
+  "validation": {
+    "coreAssertions": 6592,
+    "productAssertions": 9632,
+    "localizationMessages": 3130,
+    "acceptanceHarnessAssertions": 32,
+    "nativeScenarioCount": 14,
+    "nativeCheckCount": 218,
+    "nativeCases": [
+      {
+        "id": "battle-action",
+        "directory": "output/auratools-ai-redesign/implementation-r19/native-07/battle-action",
+        "checks": [
+          "AuraToolsExp only",
+          "presentation RNG verification restores the native source state",
+          "captured Unity and Mono presentation random transitions match",
+          "native Mono CIL scalar values and fault types are frozen",
+          "diagnostic export integrity",
+          "missing random pool is rejected",
+          "unbound action target is rejected before native execution: card_2",
+          "action prediction leaves the native source snapshot unchanged: card_2",
+          "independent card action reaches the next native decision state: card_2",
+          "unbound action target is rejected before native execution: card_1",
+          "action prediction leaves the native source snapshot unchanged: card_1",
+          "independent card action reaches the next native decision state: card_1",
+          "action path advances its own programs events commands and completion fences",
+          "native program observer completed"
+        ]
+      },
+      {
+        "id": "rule-audit-native",
+        "directory": "output/auratools-ai-redesign/implementation-r19/native-07/rule-audit-native",
+        "checks": [
+          "exact MOD allowlist matches",
+          "empty isolated profile",
+          "consecutive read-only catalogues match",
+          "native assemblies retain installed bytes"
+        ]
+      },
+      {
+        "id": "rule-audit-effective",
+        "directory": "output/auratools-ai-redesign/implementation-r19/native-07/rule-audit-effective",
+        "checks": [
+          "exact MOD allowlist matches",
+          "empty isolated profile",
+          "consecutive read-only catalogues match",
+          "native assemblies retain installed bytes"
+        ]
+      },
+      {
+        "id": "battle-end",
+        "directory": "output/auratools-ai-redesign/implementation-r19/native-07/battle-end",
+        "checks": [
+          "AuraToolsExp only",
+          "ordinary mode settlement default is bound",
+          "native wheel queue and creation request ordering match",
+          "diagnostic export integrity",
+          "missing random pool is rejected",
+          "native victory resets temporary card state twice and clears shared target aliases",
+          "native victory cooldown score and battle-none transition match",
+          "real lethal hits remove enemies and request victory once",
+          "battle victory remains separate from adventure terminal labels",
+          "settlement capture retains battle identity without reopening combat control",
+          "native program observer completed"
+        ]
+      },
+      {
+        "id": "battle-vitals",
+        "directory": "output/auratools-ai-redesign/implementation-r19/native-07/battle-vitals",
+        "checks": [
+          "AuraToolsExp only",
+          "diagnostic export integrity",
+          "missing random pool is rejected",
+          "native hit matrix matches HP shield caps filters event order and commands",
+          "native HP maximum shield healing and adventure role persistence match",
+          "native health callbacks reread maximum and retain already computed healing",
+          "native server HP shield and maximum records preserve copy and version semantics",
+          "real lethal hit server settlement life consumption and delayed resurrection match",
+          "native program observer completed"
+        ]
+      },
+      {
+        "id": "battle-targets",
+        "directory": "output/auratools-ai-redesign/implementation-r19/native-07/battle-targets",
+        "checks": [
+          "AuraToolsExp only",
+          "native target filters order duplicates state and random callbacks match",
+          "diagnostic export integrity",
+          "missing random pool is rejected",
+          "native capture preserves target-list identity across executors",
+          "native in-place target changes reach every captured alias",
+          "native program observer completed"
+        ]
+      },
+      {
+        "id": "battle-buff",
+        "directory": "output/auratools-ai-redesign/implementation-r19/native-07/battle-buff",
+        "checks": [
+          "AuraToolsExp only",
+          "diagnostic export integrity",
+          "missing random pool is rejected",
+          "Mirror execution configuration is not classified as a playable card",
+          "Native target command has a durable receiver queue before applying BUFF",
+          "Native target command field inventory matches without omitted fields",
+          "Native target command field matches: Fight.ObjTarget.ObjTargetBase/<From>k__BackingField",
+          "Native target command field matches: Fight.ObjTarget.ObjTargetBase/<Identity>k__BackingField",
+          "Native target command field matches: Fight.ObjTarget.ObjTargetBase/<InstanceId>k__BackingField",
+          "Native target command field matches: Fight.ObjTarget.ObjTargetBase/<SourceInstanceId>k__BackingField",
+          "Native target command field matches: Fight.ObjTarget.ObjTargetBase/<Value>k__BackingField/isNull",
+          "Native target command field matches: Fight.ObjTarget.ObjTargetBase/FromDataConfigId",
+          "Native target command field matches: Fight.ObjTarget.ObjTargetBase/ThisVars/0",
+          "Native target command field matches: Fight.ObjTarget.ObjTargetBase/ThisVars/1",
+          "Native target command field matches: Fight.ObjTarget.ObjTargetBase/ThisVars/capturedCount",
+          "Native target command field matches: Fight.ObjTarget.ObjTargetBase/ToAction",
+          "Native target command field matches: Fight.ObjTarget.ObjTargetBase/Type",
+          "Native target command field matches: Fight.ObjTarget.ObjTargetBase/isExecuted",
+          "Native target command field matches: Fight.ObjTarget.ObjTargetBase/theData/isNull",
+          "Native target command field matches: type",
+          "Saved receiver executes captured native BUFF callbacks and applies exactly once",
+          "Receiver restores mirror status and target-list contents with exact native mutation version",
+          "Receiver replaces effective data while retaining mirror configuration identity",
+          "Receiver processing queue drains",
+          "BUFF prediction preserves source and has no swallowed callback fault: created",
+          "BUFF dynamic contribution bitwise comparison: create",
+          "BUFF dictionary order and reusable slots match: create",
+          "Constructed BUFF field matches native: level",
+          "Constructed BUFF field matches native: UpperBound",
+          "Constructed BUFF field matches native: ReducePerTurn",
+          "Constructed BUFF field matches native: ReducePerUse",
+          "Constructed BUFF field matches native: ReducePerAttacked",
+          "Constructor variables match; fresh opaque GUID identities are compared separately",
+          "New executor aliases and target-list mutation version match native",
+          "BUFF prediction preserves source and has no swallowed callback fault: merge-5",
+          "BUFF dynamic contribution bitwise comparison: merge-5",
+          "BUFF dictionary order and reusable slots match: merge-5",
+          "Merge preserves physical BUFF and config identity: merge-5",
+          "BUFF prediction preserves source and has no swallowed callback fault: merge--2",
+          "BUFF dynamic contribution bitwise comparison: merge--2",
+          "BUFF dictionary order and reusable slots match: merge--2",
+          "Merge preserves physical BUFF and config identity: merge--2",
+          "BUFF prediction preserves source and has no swallowed callback fault: source-add",
+          "BUFF dynamic contribution bitwise comparison: source-add",
+          "BUFF dictionary order and reusable slots match: source-add",
+          "Native AddBuff emits self/target ScriptExecute with a shared argument array and a separate source config",
+          "Saved AddBuff source/target path matches native merge and finally cleanup",
+          "Repeated capture preserves observer and subscription identities",
+          "Nonempty native PropertyWatcher handlers are captured and drained",
+          "PropertyWatcher cleanup preserves the exact remaining native subscription order",
+          "BUFF prediction preserves source and has no swallowed callback fault: clear",
+          "BUFF dynamic contribution bitwise comparison: clear",
+          "BUFF dictionary order and reusable slots match: clear",
+          "BUFF prediction preserves source and has no swallowed callback fault: destroy",
+          "Deferred BUFF destruction drains its saved successor queue",
+          "native buff CIL and recursive callback dependency compile: ApplyScript:",
+          "native buff CIL and recursive callback dependency compile: ClearScript:",
+          "native activation preserves owner slots and cleanup-before-content callback disposal order",
+          "native captured Self and executor aliases match independently constructed closure",
+          "compiled BUFF callback and source contribution agree bitwise: level=4",
+          "native BUFF post-event presentation sets the reviewed glow value",
+          "compiled BUFF callback and source contribution agree bitwise: level=1",
+          "native BUFF post-event presentation sets the reviewed glow value",
+          "compiled BUFF callback and source contribution agree bitwise: level=3",
+          "native BUFF post-event presentation sets the reviewed glow value",
+          "compiled BUFF callback and source contribution agree bitwise: clear",
+          "compiled BUFF clear removes owner callbacks and gameplay membership",
+          "compiled BUFF cleanup, callback, presentation and destruction order drains: cleanup,command:DynamicVariableSync,command:DynamicVariableSync,animation,command:UpdateBuff,cleanup,command:DynamicVariableSync,command:DynamicVariableSync,animation,command:UpdateBuff,cleanup,command:DynamicVariableSync,command:DynamicVariableSync,animation,command:UpdateBuff,schedule-destroy,clear-executor,command:RemoveBuff,command:ClearBuffVar,command:DynamicVariableSync,clear-executor",
+          "buff fixture has only the declared native level callbacks",
+          "native buff level event reverses contributions without rewriting cached stack",
+          "native buff duration uses the level setter and returns false",
+          "native buff clear is reentrant-safe and retains callbacks registered by ClearScript until destruction",
+          "native buff destruction clears newly registered callbacks again",
+          "native program observer completed"
+        ]
+      },
+      {
+        "id": "battle-numbers",
+        "directory": "output/auratools-ai-redesign/implementation-r19/native-07/battle-numbers",
+        "checks": [
+          "AuraToolsExp only",
+          "native actor attack defence and null-Self behavior match",
+          "diagnostic export integrity",
+          "missing random pool is rejected",
+          "native numeric conversions damage defence and receiving values match",
+          "native description strings match targets filters enemy-card redirection and cultures",
+          "native program observer completed"
+        ]
+      },
+      {
+        "id": "battle-difficulty",
+        "directory": "output/auratools-ai-redesign/implementation-r19/native-07/battle-difficulty",
+        "checks": [
+          "AuraToolsExp only",
+          "diagnostic export integrity",
+          "missing random pool is rejected",
+          "effective rule catalogue is deterministic read-only and candidate only",
+          "full native catalogue retains unresolved scripts and lowered difficulty programs",
+          "every compiled scalar script matches native results or faults without changing the battle",
+          "unadapted native IL cannot become a partial executable program",
+          "all native difficulty UseScript entries are present",
+          "native difficulty programs match ordered repeated instances and cultures",
+          "343 native map growth values match exact float bits",
+          "native enemy creation matches difficulty and layer boundaries",
+          "native program observer completed"
+        ]
+      },
+      {
+        "id": "battle-primitives",
+        "directory": "output/auratools-ai-redesign/implementation-r19/native-07/battle-primitives",
+        "checks": [
+          "AuraToolsExp only",
+          "pooled random arithmetic aliases and wraparound match native",
+          "random search fork leaves parent and native state unchanged",
+          "diagnostic export integrity",
+          "missing random pool is rejected",
+          "native event owner slots and free lists are captured",
+          "native authoritative status data is captured separately",
+          "native queued status command payloads survive capture",
+          "candidate rule archive validates without self-promotion",
+          "resumable rule interpreter leaves native state unchanged",
+          "refill fixture has no unmodeled Shuffle listeners",
+          "native refill order and random consumption match",
+          "native draw removes the final ordered instance",
+          "native full-hand overflow retains repeated physical occurrences",
+          "native retrieval removes one occurrence before overflow reappend",
+          "native draw consumes one repeated occurrence",
+          "native program observer completed"
+        ]
+      },
+      {
+        "id": "battle-blessing",
+        "directory": "output/auratools-ai-redesign/implementation-r19/native-07/battle-blessing",
+        "checks": [
+          "AuraToolsExp only",
+          "diagnostic export integrity",
+          "missing random pool is rejected",
+          "conversion choice retains paid cooldown",
+          "conversion cancellation refunds only its cooldown",
+          "conversion removes the instance and adds a persistent blessing",
+          "blessing OwnScript precedes explicit FightScript",
+          "converted deck and blessing persist into next battle",
+          "native program observer completed"
+        ]
+      },
+      {
+        "id": "battle-form",
+        "directory": "output/auratools-ai-redesign/implementation-r19/native-07/battle-form",
+        "checks": [
+          "AuraToolsExp only",
+          "diagnostic export integrity",
+          "missing random pool is rejected",
+          "form keeps original identity and captured increment",
+          "form clear uses saved increment exactly once",
+          "form temporary growth clears while adventure growth persists",
+          "native program observer completed"
+        ]
+      },
+      {
+        "id": "battle-popularity",
+        "directory": "output/auratools-ai-redesign/implementation-r19/native-07/battle-popularity",
+        "checks": [
+          "AuraToolsExp only",
+          "diagnostic export integrity",
+          "missing random pool is rejected",
+          "popularity battle start and first round initialization",
+          "popularity first action is affordable",
+          "popularity payment precedes generated choices",
+          "popularity cancellation and UI refresh preserve paid count",
+          "unaffordable popularity action is rejected",
+          "generated card retains identity and escalating payment",
+          "generated card executes native creation initialization",
+          "later round grows popularity without resetting skill",
+          "partial generated selection retains click order",
+          "closing a partial selection commits chosen cards",
+          "full hand does not forbid popularity skill",
+          "full hand generation appends the same instance to draw pile",
+          "popularity persists and new skill instance resets next battle",
+          "native program observer completed"
+        ]
+      },
+      {
+        "id": "battle-capture",
+        "directory": "output/auratools-ai-redesign/implementation-r19/native-07/battle-capture",
+        "checks": [
+          "AuraToolsExp only",
+          "native ordered event kernel comparison",
+          "diagnostic export integrity",
+          "missing random pool is rejected",
+          "native adventure graph resources and packs",
+          "native executor and closure state",
+          "read-only consecutive native captures",
+          "physical card identity and draw order",
+          "native retrieval program suspends at its paid choice",
+          "retrieval native preconditions",
+          "native retrieval selection frame",
+          "restored retrieval program matches native cancellation",
+          "native retrieval cancellation projection",
+          "confirmed retrieval program leaves explicit creation work",
+          "native retrieval confirmation projection",
+          "retrieval request matches native zones before asynchronous creation",
+          "difficulty instances and game variables",
+          "native buff counters are captured",
+          "generated cards retained without truncation",
+          "capture page is visible",
+          "battle capture page opens and exports",
+          "rule catalogue page exports a candidate archive",
+          "capture page has rendered pixels",
+          "capture page reopens",
+          "next battle has a fresh execution identity",
+          "active battle roster is separate from retained destroyed unit references"
+        ]
+      }
+    ],
+    "independentActionDifferences": 0,
+    "protectedFileCount": 1969,
+    "protectedChanges": [],
+    "productPackaging": "passed",
+    "diffCheck": "passed",
+    "legacyArchivesRead": [
+      {
+        "path": "output/auratools-ai-redesign/implementation-r14/native-10/battle-action/action-catalogue.aurarules",
+        "sha256": "6f168347079dbeaa3e368b5a50d39a0a9d92ae79806e42adaa31aab62d8af507",
+        "programs": 2745,
+        "schemaVersions": [
+          1,
+          2
+        ],
+        "trainingEligible": false,
+        "read": "passed"
+      },
+      {
+        "path": "output/auratools-ai-redesign/implementation-r17/native-02/battle-action/action-catalogue.aurarules",
+        "sha256": "f53eae6a576df40f3c38d53ce05ef590cd040eef463aa77e431ad60eda6586b2",
+        "programs": 2809,
+        "schemaVersions": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "trainingEligible": false,
+        "read": "passed"
+      },
+      {
+        "path": "output/auratools-ai-redesign/implementation-r18/native-02/battle-action/action-catalogue.aurarules",
+        "sha256": "aa938aaed394811722e279a4ca8438a12905a4f8dd3fb42419c2938770fae337",
+        "programs": 2822,
+        "schemaVersions": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "trainingEligible": false,
+        "read": "passed"
+      }
+    ]
+  },
+  "files": [
+    {
+      "path": "AuraToolsExp-Dev/Features/BattleCapture/BattleCaptureDocument.cs",
+      "bytes": 2575,
+      "sha256": "9db6d967801e75d39c7aa938738c54d77223280ea7aae7a4844487822df8596b"
+    },
+    {
+      "path": "AuraToolsExp-Dev/Features/BattleCapture/BattleCaptureExport.cs",
+      "bytes": 4071,
+      "sha256": "859572c6170ddcfb7a13a36f5995d54345585c0e231523502a20f4429ff2ff18"
+    },
+    {
+      "path": "AuraToolsExp-Dev/Features/BattleCapture/BattleCapturePage.cs",
+      "bytes": 2722,
+      "sha256": "25cc56af4eadcd898a97a8a80371412156a2c3a59d4b86878c6442490b3bc659"
+    },
+    {
+      "path": "AuraToolsExp-Dev/Features/BattleCapture/BattleCaptureRuntime.cs",
+      "bytes": 31884,
+      "sha256": "17e18a6efd502f69977006ac2ceb3ce8ffe98de1746e7e72a0694d6c6708c726"
+    },
+    {
+      "path": "AuraToolsExp-Dev/Features/BattleCapture/BattleRulesExport.cs",
+      "bytes": 15755,
+      "sha256": "36fc3b0e246c29f64ed58ef3002b6ff97ee6c37d6d92f661161d3097269c1d93"
+    },
+    {
+      "path": "AuraToolsExp-Dev/Features/BattleCapture/NativeCaptureAdventure.cs",
+      "bytes": 8747,
+      "sha256": "5043b6bd76bfd49d83cf2b487b75d7a23f1ee81e0c8ab6adcca1d8ae12f58924"
+    },
+    {
+      "path": "AuraToolsExp-Dev/Features/BattleCapture/NativeCaptureClosures.cs",
+      "bytes": 12294,
+      "sha256": "bfe2ef294a10ebe66e3463edf387faf276ff7bebdff655e1c5e548438761f049"
+    },
+    {
+      "path": "AuraToolsExp-Dev/Features/BattleCapture/NativeCaptureEntities.cs",
+      "bytes": 19508,
+      "sha256": "4b32c445bf38452329c35d5f1288d12f25d05874214824cebf6da68ff1cee98f"
+    },
+    {
+      "path": "AuraToolsExp-Dev/Features/BattleCapture/NativeCaptureInteractions.cs",
+      "bytes": 17123,
+      "sha256": "abaed47c5cdbc22d9b526a8822833d803f65d210c3770a912a5b3649db9df9c1"
+    },
+    {
+      "path": "AuraToolsExp-Dev/Features/BattleCapture/NativeCaptureWatchers.cs",
+      "bytes": 2932,
+      "sha256": "894e23a89a22e9470cc83ab41d076730b90a4c0b6808fadcc8f68a60b62ae112"
+    },
+    {
+      "path": "AuraToolsExp-Dev/Features/BattleCapture/NativeCilBindings.cs",
+      "bytes": 8851,
+      "sha256": "5bb31b64af7d04c4b532e8f1d35b008a395f4c2c8eba33fbe18bde737209437c"
+    },
+    {
+      "path": "AuraToolsExp-Dev/Features/BattleCapture/NativeDictionarySlots.cs",
+      "bytes": 3439,
+      "sha256": "fc6095a040a38c550b420f009fec81f119e8453b65f7f193b43b077dfaf7aaed"
+    },
+    {
+      "path": "AuraToolsExp-Dev/Features/BattleCapture/NativeFieldReader.cs",
+      "bytes": 1353,
+      "sha256": "65c3dd40e707be3171c597c46f94459423bb64ac88b656fc543d10623e9e2a55"
+    },
+    {
+      "path": "AuraToolsExp-Dev/Features/BattleCapture/NativeValueProgramLowerer.cs",
+      "bytes": 2458,
+      "sha256": "1604fe5740f7012f7ab1504938f801dcf6ec1a86265895b18ac27ad61a1eb72b"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/ActorValueTests.cs",
+      "bytes": 2263,
+      "sha256": "4b38d0564fa2267a07820c2c066a747126e01bd04dff1b78e3bbe9cecada2785"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/AuraToolsExp.BattleCore.Tests.csproj",
+      "bytes": 1775,
+      "sha256": "54ae0f274b9ca86e5b15a06b8f311fe2df3ca88564e6be6de2199473342fa61d"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/BattleEndTests.cs",
+      "bytes": 12253,
+      "sha256": "d25bd26c4f3f5142acbca82d6c6a8923008ec3bbb772afc2b22628d6f2764ce7"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/BuffLifecycleTests.cs",
+      "bytes": 7342,
+      "sha256": "e1d35aa9883d5426fbff421296394e5807a75b8308c949e2bfb5a3299d371385"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/BuffProgramTests.cs",
+      "bytes": 17724,
+      "sha256": "419130ab241a83a0e5009b2fdd7701a58dd7fc17c67b4dd8a0478ed2374cb3fe"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/CaptureBehaviorTests.cs",
+      "bytes": 4955,
+      "sha256": "ff74575fade72fa4ff7ba257c71778e51008dc94e2745c26955cd67b750806f9"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/CilCapturedHeapTests.cs",
+      "bytes": 3567,
+      "sha256": "f41adca2900575d0565f90237090b891fcd5fcb4e128869e35eb4f55950f1ec7"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/CilClosureCompilerTests.cs",
+      "bytes": 4076,
+      "sha256": "e7a5ac2eefbaba04a282fe2c0aa9d7e04a310b72210a999ac9719ec0fd74bfd0"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/CilCompilerTests.cs",
+      "bytes": 11244,
+      "sha256": "8cc930b4737c6175b77328d8553e48c5a22b888d3e6eab7294c403328b15d7f2"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/CilEventBindingTests.cs",
+      "bytes": 5838,
+      "sha256": "35edc35b5879685815c2a7d61f88109b721ad71f95416f9fdcf82339d20977ff"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/CilHeapTests.cs",
+      "bytes": 4561,
+      "sha256": "b2594b5499f562ee3c2f892efc156c84fd761dd0039be09591cd3aa2cde0bc09"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/ComplexSkillTests.cs",
+      "bytes": 3943,
+      "sha256": "0018e4320d94acdf5fa62d0f54bde8f6ac1ec344f42b998bd4e1b836493c4221"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/DeferredScopeTests.cs",
+      "bytes": 3288,
+      "sha256": "a47cbb60e6182abd2388cc48413d259e1517dcf70180bf410c5af66024eff4cb"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/EventContinuationTests.cs",
+      "bytes": 14058,
+      "sha256": "a1101e7774ecc39a17ae24d65229d6219b989ae5214afad3dd4b0505b3851691"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/EventKernelTests.cs",
+      "bytes": 6296,
+      "sha256": "0d684e4f157fedaf5c3b459410f7396a257c6cce82c9a496b3479e91f64d495a"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/Fixtures/native-cil-scalars-v25641160.json",
+      "bytes": 349044,
+      "sha256": "8993745c1c3b982a562a25b933f17efe7eda794bac53cfc6b5dfcc865db0705f"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/Fixtures/native-combat-numbers-v25641160.json",
+      "bytes": 451359,
+      "sha256": "0faca9754f5646e648abd037be07ef2c5f0d93c645fae646579792502736cfdd"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/Fixtures/native-enemy-growth-v25641160.json",
+      "bytes": 4050,
+      "sha256": "dfbed196057a6a206ca35ba8826407116379059aba0f36a59c6beb3fd3093c18"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/Fixtures/native-presentation-random-v25641160.json",
+      "bytes": 288916,
+      "sha256": "9fe1cb5fb6c60b29708f9e98ee8c4c8166a7a14fb2c9bbc3197d19ec22719372"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/Fixtures/native-vital-v25641160.json",
+      "bytes": 58363,
+      "sha256": "7806956c7a02ca37dfa6829f8dcacda272b8fe90916d61283481d597f1ee8c13"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/NativeCilGoldenTests.cs",
+      "bytes": 2997,
+      "sha256": "c58051e05e7d010ab278c09265fb0aedc64856e2c550c4b079bfad8df537f4fa"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/NativeNumberGoldenTests.cs",
+      "bytes": 3724,
+      "sha256": "8d6a79bd4c145863cc9fc2ce9a1d37530bbbb765149c9577391fa7da7aaed43e"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/Program.cs",
+      "bytes": 15331,
+      "sha256": "e8a273e670a2715d8250e1de4ebaf9284de6f2c426c03f924a4e6560c357bcac"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/RoleWatcherTests.cs",
+      "bytes": 4045,
+      "sha256": "9a95f0bd5a3b5349e87c167a351bc3ff8438013f844b066defa71774146182af"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/RulePrimitiveTests.cs",
+      "bytes": 4346,
+      "sha256": "6ea674836f8afe51d4a841e3169313eb4177a76fe6ab308df74372f752b59417"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/TargetRuleTests.cs",
+      "bytes": 6981,
+      "sha256": "3b72651645c8dbaae6c8349f107a629b47ff02490c5fed69ff151dc38d27bfa2"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/VitalRuleTests.cs",
+      "bytes": 16561,
+      "sha256": "97df51cca8b3aa00e78ba9f3ed8b5e00266b15b210090744da274aafa7dfa22c"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/AuraToolsExp.BattleCore.csproj",
+      "bytes": 660,
+      "sha256": "0c4e677be92341b5cfda2c61e3a9ed1f28a00dd8681c07fc47496b30d2d0c1f0"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/BattleSnapshot.cs",
+      "bytes": 10719,
+      "sha256": "8042a0ea2ce9aab7516b36df8f9981a4624067553bf1048246682c2018daa405"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/CaptureIdentityTable.cs",
+      "bytes": 1344,
+      "sha256": "1ab53dcc187b7597dc0225b3ad7e07e15cb80e9ed8a31a4cde26c1500131a7cd"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/DecisionContracts.cs",
+      "bytes": 2826,
+      "sha256": "2910e4efa309190e5cdfef09d31a41f5404716318ff38a68f47870d6c3bec1e3"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/README.md",
+      "bytes": 4059,
+      "sha256": "755f54d6766ee648f4066b703d7e3d430c5db70f8f5356faf31e4625ad52a864"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/CapturedEventRegistry.cs",
+      "bytes": 17776,
+      "sha256": "65d7634feb1c7e4e2f56843742d5f3be3cf1919be76077cc7aece88988fbdbfd"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/CilCapturedHeap.cs",
+      "bytes": 4132,
+      "sha256": "974b8ce7b31cc17c357912488248529fbc6469c58371c4dca674c781bd95b264"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/CilClosureBindings.cs",
+      "bytes": 7953,
+      "sha256": "f0a1b583f9c25821a7ec47645491174f4205a54acda96ea9fc62c7782b962f88"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/CilHeap.cs",
+      "bytes": 9450,
+      "sha256": "fdc125cbb43ffa6de2518bb7b49bf77e1852f115483802c866c6ef392c152973"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/CilRuleCompiler.cs",
+      "bytes": 30307,
+      "sha256": "bc6ffcff260c0f5d65b33918fcfb46926bf8e3293dfc96e6afcf0bd62211e85c"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/CilScalar.cs",
+      "bytes": 3507,
+      "sha256": "2009c1f2ea757a4d4248049d854415c25009d22f56d894416f2604558d7892f1"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/ComplexSkillTransitions.cs",
+      "bytes": 6198,
+      "sha256": "817a99f45a9a129a76865d4bbc000d9e782639cc6965258a14cbfde35e76434e"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/DeckRefillRules.cs",
+      "bytes": 2688,
+      "sha256": "94b741ce31027bdb24a78aaba85aa694887c4000a5942384a04c0330fe80e6b0"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/DeckRetrievalProjection.cs",
+      "bytes": 4260,
+      "sha256": "90cda63fa7890707e0c17286f2e9a32262ab81144067654d3d4ea6d4b7a200a2"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/EventRegistryState.cs",
+      "bytes": 2906,
+      "sha256": "a2a7382beea7418e49dad77de6e503aa554e7cff3897e38cc60fedefe5481709"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/EventRuleMachine.cs",
+      "bytes": 22536,
+      "sha256": "b121a7e92e9d95f948a66c92adbe6e832ca638480c3e24e8624896691e5ae268"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBasicActionEnvironment.cs",
+      "bytes": 30437,
+      "sha256": "96acb9e0a9f5ff2a28ba61319ed4ec0b32b50572703841591218bd2ac1214b98"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBattleEndRules.cs",
+      "bytes": 12326,
+      "sha256": "c2b97b1f37c77f435ac2ff886e7e825bcc7edf7365697623e2d4ee06f9472c65"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBuffCatalogue.cs",
+      "bytes": 5818,
+      "sha256": "895a417fd5e29a7cff40f4b9ae319109387b0439987279f1da615a5524c2815b"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBuffDictionary.cs",
+      "bytes": 3781,
+      "sha256": "c0f6c3a432d8c14f51ff3e98a393d6fb425dfbd1e8b89ed1c37fc6f5066a9e0d"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBuffEnvironment.cs",
+      "bytes": 4882,
+      "sha256": "3cb94c39bb0c0d4cfa9080670a005490b86b759a8719cf6025cc9b2514b7d935"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBuffPrograms.cs",
+      "bytes": 11717,
+      "sha256": "e59e5a43d1ab20ed53e42ee07461baf8c4abd23d633067735b8290683f231bb3"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBuffRuntime.cs",
+      "bytes": 14142,
+      "sha256": "f49d2d7783b60bb30816a8eea65724410321dfbcb49693c3879bb0cc5f6660c8"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBuffTransport.cs",
+      "bytes": 8944,
+      "sha256": "e7e6b935ff4efadc3bc1b1c5de2f0e38be57bfe688cbf9c3831bae221881bb06"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeCapturedCallbacks.cs",
+      "bytes": 2526,
+      "sha256": "4e66e73619e81ac955edecf11c46478af9273d43a0619f7278ebd77a21dd7efb"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeCapturedRandom.cs",
+      "bytes": 4333,
+      "sha256": "a322455b01378b2aa59c9110fd71e4d5ed4f7c07444c265c33e7c5e05b81c663"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeCilEvents.cs",
+      "bytes": 2104,
+      "sha256": "16d23f6ff75f33e3cf2a5492a76fb7ed3f97fb9fd1eb445f962533dac93ae32a"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeCilPrimitives.cs",
+      "bytes": 6306,
+      "sha256": "8c316d8a9a18f5c3bfb8598d1c455d54e0c2615ae576d21a896687c265d3561a"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeCombatNumbers.cs",
+      "bytes": 3740,
+      "sha256": "219fd922731638e4bc85ccd465b5120c0a3ecedb85fdcc721becb7ee951b4446"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeDeathRules.cs",
+      "bytes": 7837,
+      "sha256": "23218a239f55cb811fbbb897dd67f8a71bd09999a84f5e07f7915d0ec01cfb1c"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeDescriptionRules.cs",
+      "bytes": 5623,
+      "sha256": "7c199747237e9f22e9a7510820ffc906ff3f8ecf4142d83797b20e02eb2225f8"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeDifficultyPrograms.cs",
+      "bytes": 6700,
+      "sha256": "927329cef90fec6178935b302019efe83aa693c95b1511b13565df63b2a41417"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeEnemyGrowth.cs",
+      "bytes": 3543,
+      "sha256": "b9d74c9f28f79bb33bca040ca2db60c6c7612dabdfc7f23ccce84012728de329"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeEventBroadcast.cs",
+      "bytes": 1198,
+      "sha256": "0b21e18bd15c19b970894c582897101a028f15deaa73373b05934d2160a1d5a0"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeRetrievalProgram.cs",
+      "bytes": 6484,
+      "sha256": "5fe5ae5c7bd790ddba0531959f7d1a08fb0b6378e493805993da0abd721b4da9"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeRoleWatchers.cs",
+      "bytes": 7917,
+      "sha256": "fcfc6022273651abd23071545fb0824ad74dc537b86bf645c6bf98e78f97ebfa"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeScalarPrimitives.cs",
+      "bytes": 3827,
+      "sha256": "f680d940b5ec83a054e7ac43e314782159a8707cfe8c9b795beea3c5ed90a386"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeScriptBuffRuntime.cs",
+      "bytes": 5064,
+      "sha256": "34c2b3f1a526835ea8fc5ed37f182e2711bb6030709469b0baac6f698d5a1d42"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeScriptCombatRules.cs",
+      "bytes": 11531,
+      "sha256": "1babe0c5838716532f2a27677617f1d97de2cd8b078ec47eaa3c2a2be4f1df55"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeStatusLists.cs",
+      "bytes": 1833,
+      "sha256": "dd474af3baf59214af37589189b5fd37c8c0e2d816b75c8e997dbc373672d9e7"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeStatusRecords.cs",
+      "bytes": 5280,
+      "sha256": "342a4b10a4e163e78458909f5d9ae1a42d2b51f38b1f38283ce6a52587a63be7"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeTargetRules.cs",
+      "bytes": 7072,
+      "sha256": "6a5c0391d4ba0fec8b2705d62843fec2719891fbb82aaef119fd48f134d270d7"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeVitalRules.cs",
+      "bytes": 15834,
+      "sha256": "bf2b02b2a93b1035f30b833a6491d8fe486a8bd63e61918ca0f54962cc941419"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/OrderedEventKernel.Codec.cs",
+      "bytes": 11850,
+      "sha256": "66e1eaf0db2664a3cef171d17f501353025ee2ca63bc3d081f363f4fbe075885"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/OrderedEventKernel.Continuation.cs",
+      "bytes": 7442,
+      "sha256": "187452d5bf3f6f8bed2acfe8a66a4d5513cf6355f4e50e4968e635e41057a6df"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/OrderedEventKernel.cs",
+      "bytes": 10733,
+      "sha256": "606a12f1418b456bbce7a569297feda27393f9198c83b2245d52a215cd768da2"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/PooledRandom.cs",
+      "bytes": 3149,
+      "sha256": "bdd0e63ccbbd773fb386242296347df80bcdec8890d25108a2d17556eedb20fc"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/RuleArchive.cs",
+      "bytes": 11661,
+      "sha256": "d045f70d5d3a1aa569f7343c426181988053ad7ee327dde457e640aafa0e2646"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/RuleDependencyClosure.cs",
+      "bytes": 4043,
+      "sha256": "172fa150e73a5c99b1e040149f2183c4553290e3c1124e14d761678c528da9c4"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/RuleMachine.cs",
+      "bytes": 30593,
+      "sha256": "42c634da9aebaa8a970694a0afe3718e3d9381f6e3eee4a22ecf5fccdc48082e"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/RuleProgram.cs",
+      "bytes": 6027,
+      "sha256": "120886280596e44f2a111cf3147c0919985a287e21c211b2ca856619faeff9ff"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/RuleProgramJson.cs",
+      "bytes": 10335,
+      "sha256": "abd5d2abd09b1c1316d40082269f283efcc7f08cb6e4534a2dd414aac5e1d0dd"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/SelectionPrompt.cs",
+      "bytes": 3503,
+      "sha256": "4fb99370be752a3fa1488380d5796d00caf53dce3a013a977c89a78b7a1c8c73"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/SnapshotCodec.cs",
+      "bytes": 13602,
+      "sha256": "630ad5bcfc83cc3dc73e4fc16416f2eaa48cbd8242504b729d3629019f98b431"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/SnapshotDiff.cs",
+      "bytes": 4575,
+      "sha256": "0e56de0e25ca468b830429e7c0aa485f1f5b453b6d63bb1a6e536ab05e92df45"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/StateValue.cs",
+      "bytes": 4523,
+      "sha256": "34d9023a2cf43e1ac43bca8328ca5d1d1924f2b4ba663d58c2ccd0c0b345ea42"
+    },
+    {
+      "path": "docs/AuraCombatAI/19-实施收口与阶段验收.md",
+      "bytes": 4990,
+      "sha256": "11b95d3fe36ff6476a5c1269b4bc8af9b6b4dd7609e957a870ce3f33740a1289"
+    },
+    {
+      "path": "docs/AuraCombatAI/26-敌人移除与战斗胜利验收.md",
+      "bytes": 5912,
+      "sha256": "93fc9f7193b3ab7da34bc4770f1786a840e7e8cf5ced98d64121a39acc297e4b"
+    },
+    {
+      "path": "docs/AuraCombatAI/27-规则范围与批量转换纠偏方案.md",
+      "bytes": 18213,
+      "sha256": "bc3a0d6f9c1a163ea13ae396e0c7702752db09d6843be5f5a64ff5e1a094d818"
+    },
+    {
+      "path": "docs/AuraCombatAI/28-本体来源隔离与批量控制流审计.md",
+      "bytes": 6757,
+      "sha256": "ea5d719699c279ac2791f905035da7ef94c842097a4a65c595882318fae70336"
+    },
+    {
+      "path": "docs/AuraCombatAI/29-类型合流与独立出牌路径验收.md",
+      "bytes": 7461,
+      "sha256": "0f5823bbb82833aec9f74da7c2a1f8d0cbdbe449554d0710de02ee8faeade131"
+    },
+    {
+      "path": "docs/AuraCombatAI/30-闭包构造与BUFF回调接线.md",
+      "bytes": 5498,
+      "sha256": "1be4f56c51167601ed7be2e9bc7a6a43740cb17846f779cbdf6182be80c72aae"
+    },
+    {
+      "path": "docs/AuraCombatAI/31-事件调度续执行与宿主接线.md",
+      "bytes": 4231,
+      "sha256": "305b0fb53007e7308bb6a589338d7a3f12ea04291bd063d66e56cdde89c3f0a9"
+    },
+    {
+      "path": "docs/AuraCombatAI/32-BUFF创建合并与生命周期程序.md",
+      "bytes": 4654,
+      "sha256": "ae8b8c611ea7eb8452dbfa9c19e0e101a1f707590cb7588ff2c943d917e387e8"
+    },
+    {
+      "path": "docs/AuraCombatAI/33-加BUFF来源运输与观察器状态.md",
+      "bytes": 5389,
+      "sha256": "a94ba8572d6e805364bf03888ab0d9b70fd53beb96490fa60d1343a5252844c2"
+    },
+    {
+      "path": "docs/AuraCombatAI/README.md",
+      "bytes": 8659,
+      "sha256": "804b14bb49af785bc5c39c46517d98f021299a03382043977b7770beaa5081d2"
+    },
+    {
+      "path": "docs/AuraCombatAI/redesign/CHANGELOG.md",
+      "bytes": 26870,
+      "sha256": "157eef76b2d9d238219c3f133a9c11847f401c532e7f2b1a7042e97ffed08d11"
+    },
+    {
+      "path": "docs/AuraCombatAI/redesign/closure-plan-r1.json",
+      "bytes": 5564,
+      "sha256": "6ca9733f17d564d1f6c04b5c6dd53f731208fdd1b9519836d334ae38345e40f0"
+    },
+    {
+      "path": "docs/AuraCombatAI/redesign/development-state.json",
+      "bytes": 1643,
+      "sha256": "26dbf5e9945d5d91b8b5f307586843af5defda99fc3cb8dd92190f0e9447742f"
+    },
+    {
+      "path": "docs/AuraCombatAI/redesign/rule-closure-r12.json",
+      "bytes": 13629,
+      "sha256": "253bd8c731a2183d99b531dfe8311d46b5b0bbe2ead4d244e02b365e0c1a2098"
+    },
+    {
+      "path": "docs/AuraCombatAI/redesign/rule-closure-r14.json",
+      "bytes": 156350,
+      "sha256": "b66ec6d07f7914cdffc21e9188b56bc08ee0b25a60824af94a933f1263b892cb"
+    },
+    {
+      "path": "docs/AuraCombatAI/redesign/rule-closure-r16.json",
+      "bytes": 217805,
+      "sha256": "b3447d448f6f0f448033a12cb1f942cbb86357e11eb8a0ccbd53c903c4a15d11"
+    },
+    {
+      "path": "docs/AuraCombatAI/redesign/rule-closure-r17.json",
+      "bytes": 217819,
+      "sha256": "c4a2f2b30a9dc5de7ff620a885c0975bd0fe1751e370aa9bfc791e62062d730c"
+    },
+    {
+      "path": "docs/AuraCombatAI/redesign/rule-closure-r18.json",
+      "bytes": 216899,
+      "sha256": "9606a12737099774a8b6169d5ac3d9062f139496f22364fb3161bfb1b56f943a"
+    },
+    {
+      "path": "docs/AuraCombatAI/redesign/rule-closure-r19.json",
+      "bytes": 210015,
+      "sha256": "860043a6419943b6d6029432758bf00c879fb7dcb37cb71efc88b1e98f57fd7c"
+    },
+    {
+      "path": "docs/AuraCombatAI/redesign/rule-scope-audit-r13.json",
+      "bytes": 3748,
+      "sha256": "adf9ef4bb2f9d93569c7569d5fdf8ee370afdaaadb68b51c56a8c331a6c82cd0"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/ActionCases.cs",
+      "bytes": 10065,
+      "sha256": "dd9e75c98087037f104ef77794f0f97f5d12ebb7c1216879d3f5af1837e173f9"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/AuraToolsBattleProbe.csproj",
+      "bytes": 3726,
+      "sha256": "8d59e349f5e2cf99e07636d9050cdcc9037b7b1737d217471c16ec8b478cf790"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/BattleEndCases.cs",
+      "bytes": 12451,
+      "sha256": "5380cf9f3dc6f69fa925c532fa015874587c528385619414597a21fd98b7cd1c"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/BuffCases.cs",
+      "bytes": 8655,
+      "sha256": "0d8bc80149dc3e901cc93317eef75e366a8fee7dc952cb72063b50be27c9d04f"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/BuffCreationCases.cs",
+      "bytes": 16338,
+      "sha256": "f709759f5f3489af01b33a5ec497794df4c16890cc274a80c901484051417e68"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/BuffTransportCases.cs",
+      "bytes": 8401,
+      "sha256": "7056b6af1f5af26c3336ccd9d5feddd3b63685b50b37de4a5f73d9bd97dd6530"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/CilScalarCases.cs",
+      "bytes": 2473,
+      "sha256": "0f2b926a0554e5cfb467154ee860c7260cd3c08e33d6d232c477a397214c35d9"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/CompiledBuffCases.cs",
+      "bytes": 15473,
+      "sha256": "5bc8f0a9a047c3973b1e1ac3aefd0540a8eafba63238d03452c66b9811315e1b"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/DifficultyCases.cs",
+      "bytes": 10177,
+      "sha256": "57b9d54251874380a25522c7c7a19fea3b3368ff74d9871b238b472bf3c59a9c"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/DifficultyScenario.cs",
+      "bytes": 4604,
+      "sha256": "54b3d9e0d96016788ff2c24b632f436a4588f41dda468a96a9687e892cad3549"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/EventOrderingScenario.cs",
+      "bytes": 1575,
+      "sha256": "27598cf63334ab635476cfd9d520468d028fc64278d2e20a0381c7160e100f95"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/LegacyBuffLifecycleOracle.cs",
+      "bytes": 9287,
+      "sha256": "0296b091f93f59bd6ffa301e697f94429e869c73b3d96653c6272bd2022e59eb"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/LiteralProgramCases.cs",
+      "bytes": 8315,
+      "sha256": "716182c4addb05b0d05cef152b4a6569639e3ad7bb0c821a82e51c22e3e13bc6"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/NativeBattleEndObservation.cs",
+      "bytes": 5000,
+      "sha256": "006c6dfa4cadff12274408a76fd61ca93d303978f85105097be96dd0abc07c28"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/NativeCommandCapture.cs",
+      "bytes": 1554,
+      "sha256": "a12234c686d04812b3e9298ade4c14e23d3c3d76a29e202ad30ca1e846cd2bd7"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/NativeEventComparison.cs",
+      "bytes": 7649,
+      "sha256": "9d9f7a34e00692c1871ce0e7a17a3175a2cef8b6442d3941503375b40453b965"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/NativeMapTransitionObservation.cs",
+      "bytes": 1395,
+      "sha256": "e3b3bdd0c80425e0c4cf385c3a99c4e22c4fc58514ae8a9cc6e5924798f3289b"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/NativeProgramTrace.cs",
+      "bytes": 2062,
+      "sha256": "37e53f191cfb8cdc0e6687b4b2f33ee63e33aff505c26a9d8bfbb1a335783bee"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/NativeVitalObservation.cs",
+      "bytes": 8906,
+      "sha256": "5b07f2f9a5a5ec37568a0b073c58b8e44f7c274c6e37434104f242df7ee09455"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/NumberCases.cs",
+      "bytes": 14150,
+      "sha256": "9e88eea99c1d0d3e39b288b13d86bb7186a4244bf7d7eaf6ea59f328799d2655"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/PresentationRandomCases.cs",
+      "bytes": 4437,
+      "sha256": "7c93c2a1b675b4776d4a1fbf540e1d733f1b40753a01006633e415f7ee1e2636"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/PrimitiveCases.cs",
+      "bytes": 10466,
+      "sha256": "028a43ffad4bbe92d719e006f8172f788d9b86a8d99bb5e5c01f30acf35f57bb"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/Probe.cs",
+      "bytes": 26743,
+      "sha256": "1111a4e6751e05b4bdb06abfc47617ff12314cb66673dcb9d95bac6c6ed1da5f"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/RetrievalProgramScenario.cs",
+      "bytes": 6342,
+      "sha256": "30ca0a047e401dc443f5d3087579040c00ab67dd73349ac6a640664cf98a3b77"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/RuleArchiveScenario.cs",
+      "bytes": 4975,
+      "sha256": "f2acff4a3a3ef030ce2f39d0e8179e57275011f695f51007fba1eb596b89583d"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/RuleMachineScenario.cs",
+      "bytes": 10558,
+      "sha256": "5113b63aec75fefb828e234eacda52266284dc2b57ac8bab3d39f0c293eca6e7"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/SkillCases.cs",
+      "bytes": 19107,
+      "sha256": "5bb4715dbd66d9a92a8de3fda36ee6126ee09c46e78d98a003344f2da3e9296a"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/TargetCases.cs",
+      "bytes": 9130,
+      "sha256": "ef67d1f480b71ea0ba276f2784e32ea292878bb966595a58dd4c6ab8d845b56e"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/VitalCases.cs",
+      "bytes": 17231,
+      "sha256": "7cfc17789a30136468cc42d216d83623a3ef83613d89c44dd3b2b16609cffe0d"
+    },
+    {
+      "path": "tools/AuraToolsRuleAudit/AuditTests.cs",
+      "bytes": 7242,
+      "sha256": "aad882096062ee537aeb80071b2d6fe0b5b87afd1ad671c205eafbaade0f6ebe"
+    },
+    {
+      "path": "tools/AuraToolsRuleAudit/AuraToolsRuleAudit.csproj",
+      "bytes": 450,
+      "sha256": "2de5cb982437b842bdff2f602c16b3b8f3eb17d5141e8439bf2f39a0d74f2954"
+    },
+    {
+      "path": "tools/AuraToolsRuleAudit/ControlFlowAudit.cs",
+      "bytes": 10185,
+      "sha256": "76a66abc09ca7057f0249f8e037a72d8db3da3a07c9280a5decf174dab4136a4"
+    },
+    {
+      "path": "tools/AuraToolsRuleAudit/Program.cs",
+      "bytes": 6974,
+      "sha256": "12d768a8c0078213a83355e7c22179331b327af1c8270dc3ca64250f1c8f44ae"
+    },
+    {
+      "path": "tools/AuraToolsRuleAudit/ScopeAudit.cs",
+      "bytes": 14425,
+      "sha256": "6cdf735abfa078bd29ddbce4a19dcf8a997414e0c818e4fc7f8205404d9ae7dd"
+    },
+    {
+      "path": "tools/AuraToolsRuleAuditProbe/AuraToolsRuleAuditProbe.csproj",
+      "bytes": 1158,
+      "sha256": "aba41e687530b5d612db8786c8fdab9571eee5597f8d45f4ffa7133152cc118a"
+    },
+    {
+      "path": "tools/AuraToolsRuleAuditProbe/HostRoots.cs",
+      "bytes": 3750,
+      "sha256": "a9819742c1f01bb472a30899bab1911e5edb9b3cba960193cf31d305c1647eaf"
+    },
+    {
+      "path": "tools/AuraToolsRuleAuditProbe/Inventory.cs",
+      "bytes": 15659,
+      "sha256": "ed3af026944b8c500faada95b723955b98ed8559a7d12a570b0a2bbe106d12ab"
+    },
+    {
+      "path": "tools/AuraToolsRuleAuditProbe/Probe.cs",
+      "bytes": 7346,
+      "sha256": "3e8ce5e1de24282f4578f8f28d8626a9bc7a4ae74f23f91c0a08b94ff06d3d38"
+    },
+    {
+      "path": "tools/game-acceptance-scenarios.json",
+      "bytes": 16863,
+      "sha256": "4550d85f257d4c318d6750d7777e7eff7162589416b1817c51baa0e4ac3133c7"
+    },
+    {
+      "path": "tools/GameAcceptance/AuraToolsModIsolation.cs",
+      "bytes": 5056,
+      "sha256": "b367734779452dca82a6b2617098eb56bedff94663c95dee10ee40dfcb264102"
+    },
+    {
+      "path": "tools/GameAcceptance/ProbeEnvironment.cs",
+      "bytes": 6694,
+      "sha256": "4171d6df47a433a7b6b857e297f8a08d47eedc1517cbd19598836eff5fd3a31c"
+    },
+    {
+      "path": "tools/modules/AuraGameAcceptance.psm1",
+      "bytes": 35013,
+      "sha256": "83ba96629d403e372c37bd5624048f7d973929e89dfffba0a6e4d8b56609eba0"
+    },
+    {
+      "path": "tools/modules/AuraToolsRuleIsolation.psm1",
+      "bytes": 3909,
+      "sha256": "8a5f51fd499c64b218020b78af05a5eaf34400afa5f88edb29d655659dbf377f"
+    },
+    {
+      "path": "tools/Test-AuraAcceptanceHarness.ps1",
+      "bytes": 7168,
+      "sha256": "283c0f74a93855a3e505089bf44b005a3583c97f777bf2f205af84d6365dd6d0"
+    },
+    {
+      "path": "tools/Test-AuraGame.ps1",
+      "bytes": 22354,
+      "sha256": "abe519249c5d517b965911ed5c0fda8be9f5c491196f2ca55ec9b9a4e7b0bcab"
+    },
+    {
+      "path": "tools/Test-AuraToolsBattleCore.ps1",
+      "bytes": 558,
+      "sha256": "169b297b46b7de4ed2fc5943b36caf3bd452428e5926b05928699aad15861165"
+    },
+    {
+      "path": "tools/Test-AuraToolsRuleAudit.ps1",
+      "bytes": 3610,
+      "sha256": "a5772cec173807eff243bffdc62abacee17b9e690407afa1a0833b006ed77305"
+    }
+  ],
+  "packages": [
+    {
+      "path": "AuraToolsExp/Scripts/Entry.dll",
+      "bytes": 3190784,
+      "sha256": "0047dfd756d9cbd66a7bbad8f4b7d9baaeeca8269234d46735faa4a30a09604e"
+    },
+    {
+      "path": "AuraToolsExp/Scripts/AuraToolsExp.BattleCore.dll",
+      "bytes": 360448,
+      "sha256": "b7f393f62591a21e28a3f06e9a917138de4dc0f754ec3532fd84d01efcca7728"
+    }
+  ],
+  "publicationTransaction": "d4257cfd2a304e3f97fd28bee937d5eb",
+  "evidence": [
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-action/report.json",
+      "bytes": 79032,
+      "sha256": "0a313ef430d95ddeacbdd3b54b10e13878701294abc7f57f2bff8e614aca92ae"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-action/environment.json",
+      "bytes": 1443,
+      "sha256": "ce93f9981ce19e20f0493f70aa49801031c32b3684e50a2bb75af7638e8c20ae"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-action/environment-final.json",
+      "bytes": 3222,
+      "sha256": "e743797e02ba7cbbce732a31ded550dca4864b6685af575554de72efa075e56c"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-action/probe-inputs.json",
+      "bytes": 5031,
+      "sha256": "b9100f62267245a2c903c489422036e39594f497980c629d6cfaf812e18094f6"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-action/probe-receipt.json",
+      "bytes": 5459,
+      "sha256": "1f11c24baef90d191b2ed027a61ec8c9868d96673dc2c97aaf8cf38596b343d8"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-action/mod-isolation-input.json",
+      "bytes": 71369,
+      "sha256": "920134075f44ad1f44b3b99d88c9d79bc54309e3dbfefe4ca0684405fbbdf5ba"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-action/mod-isolation-result.json",
+      "bytes": 37379,
+      "sha256": "581e113c31f59f261893ac044ae5d45df415988143c6a90c406ba78e871345c0"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-action/fixture-cleanup.json",
+      "bytes": 192,
+      "sha256": "12e5e6609e0ed3fff34ca98ed1e4f362e825258a0aa8025f89cbb2f88877c493"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/rule-audit-native/report.json",
+      "bytes": 383,
+      "sha256": "dc1721563fcd8b88423d8aeea49306c49f8b77263d9552dad9462c32f1362f48"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/rule-audit-native/environment.json",
+      "bytes": 1398,
+      "sha256": "f0b7a1d4253f7c1c96f07a88082be006cfed8cf2fcf342c087065e6ed6ecee98"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/rule-audit-native/environment-final.json",
+      "bytes": 125,
+      "sha256": "a68286a9fe366cd7f5f7579edbc943594867dd4ef07b2a89541c55c212b88ce2"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/rule-audit-native/probe-inputs.json",
+      "bytes": 1088,
+      "sha256": "a12562fbc13f26e5595f16dbfd5259315693daa45e3657f874b586a01662616e"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/rule-audit-native/probe-receipt.json",
+      "bytes": 1316,
+      "sha256": "187a37da085cbe8c82e8eee0fd3be381e56fe217d82a5d1374d6c2ea893c5d1c"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/rule-audit-native/mod-isolation-input.json",
+      "bytes": 1775,
+      "sha256": "692aceb81f7a1e8be0d4a7039093090dd202241e30eaa3b6131756f96a04b304"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/rule-audit-native/mod-isolation-result.json",
+      "bytes": 35311,
+      "sha256": "b5429677ce3dc585a1bc233ea33aef46a9f95eb5482ecad95e1ae9b38728cbeb"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/rule-audit-native/fixture-cleanup.json",
+      "bytes": 192,
+      "sha256": "5984df40852c9082d52918927c56b6db379c7a1c313731c21d8d15b4f1847624"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/rule-audit-effective/report.json",
+      "bytes": 389,
+      "sha256": "7c476748accf28cfb17a87af3b3fe4487018496034719394d413e8b0d6a25e89"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/rule-audit-effective/environment.json",
+      "bytes": 1401,
+      "sha256": "dcd6b43a442322241ad889b472c1cd943bb8f662087602d4d01e40379052eadd"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/rule-audit-effective/environment-final.json",
+      "bytes": 1474,
+      "sha256": "a5bda96f06c5054fc03f58f76bb930da0faa3fd3f12ebb5d16eb8251911ca0bd"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/rule-audit-effective/probe-inputs.json",
+      "bytes": 1088,
+      "sha256": "a12562fbc13f26e5595f16dbfd5259315693daa45e3657f874b586a01662616e"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/rule-audit-effective/probe-receipt.json",
+      "bytes": 1316,
+      "sha256": "187a37da085cbe8c82e8eee0fd3be381e56fe217d82a5d1374d6c2ea893c5d1c"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/rule-audit-effective/mod-isolation-input.json",
+      "bytes": 71397,
+      "sha256": "c3764c143a380a18d4b03f7be5efd0340ca679f638c1cda6afacce30b4b552d2"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/rule-audit-effective/mod-isolation-result.json",
+      "bytes": 36988,
+      "sha256": "23ddb5628540407d1a4ffe6daec73a34dc41561e5efd1dd13a4928c3ad33d412"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/rule-audit-effective/fixture-cleanup.json",
+      "bytes": 192,
+      "sha256": "5445641ef2a7084293874716ff1bb4cf571201ad452e26e136acc0ead16c2d08"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-end/report.json",
+      "bytes": 46763,
+      "sha256": "8d10e06f38b350275f0b649dc465dfe9269891c1b2738776cc8e6771df991770"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-end/environment.json",
+      "bytes": 1440,
+      "sha256": "ae11e34a5e796c442e4338e839b801eed0a656017be2dc5c3ec7c664f53df7c5"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-end/environment-final.json",
+      "bytes": 3222,
+      "sha256": "96bbbef5d0d711ca2695761cd6cca9381cb7c362146373130b31b37832c36e15"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-end/probe-inputs.json",
+      "bytes": 5031,
+      "sha256": "b9100f62267245a2c903c489422036e39594f497980c629d6cfaf812e18094f6"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-end/probe-receipt.json",
+      "bytes": 5459,
+      "sha256": "1f11c24baef90d191b2ed027a61ec8c9868d96673dc2c97aaf8cf38596b343d8"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-end/mod-isolation-input.json",
+      "bytes": 71357,
+      "sha256": "234f2d28fb4a8d44adcb71ae9241c9936c60b89ccd17eff0ddc4bddfec3cfc44"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-end/mod-isolation-result.json",
+      "bytes": 37370,
+      "sha256": "814289796accf051c57b579b97f0237e310243ce4baf4ae1627ec42d6741952e"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-end/fixture-cleanup.json",
+      "bytes": 192,
+      "sha256": "0e86bb666326c0ead2f1de4052295b4c218b8a72109c6a2e3518ce6fa24e4af0"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-vitals/report.json",
+      "bytes": 78819,
+      "sha256": "162c53a563c59d61fdb63562fe84b8106705525d0446b259d87088243b900ce9"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-vitals/environment.json",
+      "bytes": 1443,
+      "sha256": "b317066f954becc15c884cc4de1b1d4bb5c524040fc7c3b9fabb89c2c381068f"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-vitals/environment-final.json",
+      "bytes": 3222,
+      "sha256": "fded9b67e25129ac1c7e4e7e0865a2e3a4fd8783b1e7b15a184100bc3fe83cd7"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-vitals/probe-inputs.json",
+      "bytes": 5031,
+      "sha256": "b9100f62267245a2c903c489422036e39594f497980c629d6cfaf812e18094f6"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-vitals/probe-receipt.json",
+      "bytes": 5459,
+      "sha256": "1f11c24baef90d191b2ed027a61ec8c9868d96673dc2c97aaf8cf38596b343d8"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-vitals/mod-isolation-input.json",
+      "bytes": 71369,
+      "sha256": "b98e3c075007500e68e260bf6e3351466e334e7cf40769d501d02fe30bcff1bc"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-vitals/mod-isolation-result.json",
+      "bytes": 37379,
+      "sha256": "f701268e1b6e3ffa4eb8e709226e0377a97484b1e680d4510ec72ad04895677e"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-vitals/fixture-cleanup.json",
+      "bytes": 192,
+      "sha256": "02fd0ed054b3b83edf982a7fe341d239ef492c8804b0345ab0ece8677f866445"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-targets/report.json",
+      "bytes": 74259,
+      "sha256": "9fc2117c4b8a806b43b7b470f29456b038d35ca6997fe4de864f4b6b19706dff"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-targets/environment.json",
+      "bytes": 1444,
+      "sha256": "3d3ffd4a7cc6184b2fba4ca948e37936f3585826ea516b934489181945490ba2"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-targets/environment-final.json",
+      "bytes": 3222,
+      "sha256": "d76833ecef4ea030c329f7d84c9bd01fb8722a50b1ffbdda76eb148f9166fe09"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-targets/probe-inputs.json",
+      "bytes": 5031,
+      "sha256": "b9100f62267245a2c903c489422036e39594f497980c629d6cfaf812e18094f6"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-targets/probe-receipt.json",
+      "bytes": 5459,
+      "sha256": "1f11c24baef90d191b2ed027a61ec8c9868d96673dc2c97aaf8cf38596b343d8"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-targets/mod-isolation-input.json",
+      "bytes": 71373,
+      "sha256": "57ea4f6c9145b6039575ef039262bb6855a47eefd9cf4f161952a8dafaae44e4"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-targets/mod-isolation-result.json",
+      "bytes": 37382,
+      "sha256": "26d20a97de68f831cfbe151db32ebade2c6e80e48f0c8e53973ba4a1297d2663"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-targets/fixture-cleanup.json",
+      "bytes": 192,
+      "sha256": "fa664d03d13df100bc680c4762d1b4b610da0d91b8530da7080a958c5bf89e34"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-buff/report.json",
+      "bytes": 94645,
+      "sha256": "07cac2b73ebeb06ae902403ed979db890fc4f032d4cc11c5b85a85708e0f4572"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-buff/environment.json",
+      "bytes": 1441,
+      "sha256": "6f3e6ee463dc22eccb3be309187882608fbdded5c01a3bae81a77f956bb688d3"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-buff/environment-final.json",
+      "bytes": 3222,
+      "sha256": "54ca3543bd47090301b66633d798a05e05061ad7882458a8a1e1183eb0253838"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-buff/probe-inputs.json",
+      "bytes": 5031,
+      "sha256": "b9100f62267245a2c903c489422036e39594f497980c629d6cfaf812e18094f6"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-buff/probe-receipt.json",
+      "bytes": 5459,
+      "sha256": "1f11c24baef90d191b2ed027a61ec8c9868d96673dc2c97aaf8cf38596b343d8"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-buff/mod-isolation-input.json",
+      "bytes": 71361,
+      "sha256": "4119619dcb0bf00b1fe987eac88acf718fd9ef93d7fa10b3be71959f06fdf2d6"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-buff/mod-isolation-result.json",
+      "bytes": 37373,
+      "sha256": "0a5a6c8b44e40250c8c38875f137382277a2abca5a8f52f5f465ac7a509d7a67"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-buff/fixture-cleanup.json",
+      "bytes": 192,
+      "sha256": "9d4300f80bb1e91dec7923c48f23e911d895b7ddb39a1676c0a4bc2948a6d97f"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-numbers/report.json",
+      "bytes": 43066,
+      "sha256": "c2744c0fb8f3c99ff644fed75ea4027e09663e186f90a41e5ec32e53e1359fed"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-numbers/environment.json",
+      "bytes": 1444,
+      "sha256": "c45cceee25b8db724301922bbc244ef331298d639e9017b8d09a3b680f7b38e8"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-numbers/environment-final.json",
+      "bytes": 3222,
+      "sha256": "ef641c19f4b41d66f8d4105468e9bd1cabf45216883283806f6be1bda0a48292"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-numbers/probe-inputs.json",
+      "bytes": 5031,
+      "sha256": "b9100f62267245a2c903c489422036e39594f497980c629d6cfaf812e18094f6"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-numbers/probe-receipt.json",
+      "bytes": 5459,
+      "sha256": "1f11c24baef90d191b2ed027a61ec8c9868d96673dc2c97aaf8cf38596b343d8"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-numbers/mod-isolation-input.json",
+      "bytes": 71373,
+      "sha256": "69072207a9aa553471f6503a54a81ef2b1f1c0ccc4cfafd082db6c61afd7660f"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-numbers/mod-isolation-result.json",
+      "bytes": 37382,
+      "sha256": "7529fe10d7b5ab78efbe406fc8c500d5ad536818fe5260f95abaea2a0259ee8e"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-numbers/fixture-cleanup.json",
+      "bytes": 192,
+      "sha256": "88b64e3b2219d4744f6f8dee87d9b5f5aa82600bcfc80b95da6e049c90a32553"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-difficulty/report.json",
+      "bytes": 796501,
+      "sha256": "80de69c5b2cb3961fb18c2685d67e6a80855b1330a3333d31051936ec0cf8960"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-difficulty/environment.json",
+      "bytes": 1447,
+      "sha256": "878d563c42361a63ad49c7cee85fdabebad27ed65a7647d0fd8a1251657ce59c"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-difficulty/environment-final.json",
+      "bytes": 3222,
+      "sha256": "228fcea1da7f4b93c963c6ec31de084a3d972d4e70c046b84a669b29c8bbf72a"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-difficulty/probe-inputs.json",
+      "bytes": 5031,
+      "sha256": "b9100f62267245a2c903c489422036e39594f497980c629d6cfaf812e18094f6"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-difficulty/probe-receipt.json",
+      "bytes": 5459,
+      "sha256": "1f11c24baef90d191b2ed027a61ec8c9868d96673dc2c97aaf8cf38596b343d8"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-difficulty/mod-isolation-input.json",
+      "bytes": 71385,
+      "sha256": "4f923542968a6198443c5b08ad9bd9e9d82e41129fe90ddbf67010570ec6590c"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-difficulty/mod-isolation-result.json",
+      "bytes": 37391,
+      "sha256": "77ad52056089dddab43fa3e2ab582a08a97c0b8122da076ede11f3e87d1b1f9a"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-difficulty/fixture-cleanup.json",
+      "bytes": 192,
+      "sha256": "e2268d7f2907e07de7ea73008e4d1b7145f667db86f096abc727acb8bfb81380"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-primitives/report.json",
+      "bytes": 84043,
+      "sha256": "239f76d909b4de93881d6f9bf8722af69b994020c1096253c33ad4f5f416b594"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-primitives/environment.json",
+      "bytes": 1447,
+      "sha256": "f8e9589b8e33360e81c261059831cc8415cd60b8ca75a157d8209d9226c32a8b"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-primitives/environment-final.json",
+      "bytes": 3222,
+      "sha256": "1056378834931501484613b7d3fc33878af5dd2193a268be3a222fe257ecf50c"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-primitives/probe-inputs.json",
+      "bytes": 5031,
+      "sha256": "b9100f62267245a2c903c489422036e39594f497980c629d6cfaf812e18094f6"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-primitives/probe-receipt.json",
+      "bytes": 5459,
+      "sha256": "1f11c24baef90d191b2ed027a61ec8c9868d96673dc2c97aaf8cf38596b343d8"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-primitives/mod-isolation-input.json",
+      "bytes": 71385,
+      "sha256": "c45ac2f2b3d4f5740174af5870d9f265d13fcf9a71c0ebad57bb8c5dbc13ffa1"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-primitives/mod-isolation-result.json",
+      "bytes": 37391,
+      "sha256": "ff1cf8f877b69efce591e4dac7a65c73e6c864e9223e18a32a0eca5d5d9e78cb"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-primitives/fixture-cleanup.json",
+      "bytes": 192,
+      "sha256": "9c73e8ebc4bec3b71b5355e818f4c749727e1affc9ed0d48e97a6368b9d7663f"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-blessing/report.json",
+      "bytes": 78412,
+      "sha256": "2b3828090a9c8efaff12cd074fddbcf9169226571b46a528494e0bf0998f4280"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-blessing/environment.json",
+      "bytes": 1445,
+      "sha256": "5b6a347a984987837b4f234bf6bcaaa83c394c2e66b9a1bf891948e6409d6032"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-blessing/environment-final.json",
+      "bytes": 3222,
+      "sha256": "9fb73b420bb33873d070be15e165849ebe43967be105f6ac1286ade73fc17b73"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-blessing/probe-inputs.json",
+      "bytes": 5031,
+      "sha256": "b9100f62267245a2c903c489422036e39594f497980c629d6cfaf812e18094f6"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-blessing/probe-receipt.json",
+      "bytes": 5459,
+      "sha256": "1f11c24baef90d191b2ed027a61ec8c9868d96673dc2c97aaf8cf38596b343d8"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-blessing/mod-isolation-input.json",
+      "bytes": 71377,
+      "sha256": "504b426bb562588a7e722a703817608eb2c63d880d7ae259e935693effe41657"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-blessing/mod-isolation-result.json",
+      "bytes": 37385,
+      "sha256": "8a3d5de3edb6fcf1a069c171304091ceb03113b92f94db6c3cebae67215fc4b9"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-blessing/fixture-cleanup.json",
+      "bytes": 192,
+      "sha256": "8d1eea37453152863b20c4d13d105bd726383d2ec92ae0ea3d7d9ba3638cdc57"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-form/report.json",
+      "bytes": 76870,
+      "sha256": "480c41ff9eece28107025b1efd2d9dfa77dbfcf52fa5aef24fe630e67e622ddb"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-form/environment.json",
+      "bytes": 1441,
+      "sha256": "2b8321d26004400744ae2f8f0dcec8faabb029d5a21b72f25618772e84de5455"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-form/environment-final.json",
+      "bytes": 3222,
+      "sha256": "6393486163902f46320e7db58d2c6ccccf277e6f1a2107a6bbe2f58221c059a0"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-form/probe-inputs.json",
+      "bytes": 5031,
+      "sha256": "b9100f62267245a2c903c489422036e39594f497980c629d6cfaf812e18094f6"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-form/probe-receipt.json",
+      "bytes": 5459,
+      "sha256": "1f11c24baef90d191b2ed027a61ec8c9868d96673dc2c97aaf8cf38596b343d8"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-form/mod-isolation-input.json",
+      "bytes": 71361,
+      "sha256": "2fadf55c7f3c2f57e7658b318eebaeca35f893433c3ff0897aa9998bb2ff5927"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-form/mod-isolation-result.json",
+      "bytes": 37373,
+      "sha256": "53ab0d388b307aa4daa2d91dcdbd31749be600e7589e9533963937ce05b82504"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-form/fixture-cleanup.json",
+      "bytes": 192,
+      "sha256": "f600a3e9ac05bd8f6fd1ce108bab02452a4a7e8ad58cdf0a8656f94ae8b409c1"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-popularity/report.json",
+      "bytes": 84211,
+      "sha256": "3e9ee4c1b23bfd108d2e2b382d61067a28902bebaedae3c26d0e69defb371c6e"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-popularity/environment.json",
+      "bytes": 1447,
+      "sha256": "9f983713530e12e9fdee4b16727890269d2f5c16fa57b4dba96520082d82f792"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-popularity/environment-final.json",
+      "bytes": 3222,
+      "sha256": "c758342fa7aaaba9b79214f817e52ec0f3ebafe3bfa9913fe0c5472f3cbecc33"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-popularity/probe-inputs.json",
+      "bytes": 5031,
+      "sha256": "b9100f62267245a2c903c489422036e39594f497980c629d6cfaf812e18094f6"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-popularity/probe-receipt.json",
+      "bytes": 5459,
+      "sha256": "1f11c24baef90d191b2ed027a61ec8c9868d96673dc2c97aaf8cf38596b343d8"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-popularity/mod-isolation-input.json",
+      "bytes": 71385,
+      "sha256": "651e017d94601813b83e201a7ad5244008a2f08099b760222a9e75db60bc9ec6"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-popularity/mod-isolation-result.json",
+      "bytes": 37391,
+      "sha256": "6f4aeba94257614061e76144ff30f122eadd8bce028706fd83ff6f7da98780b1"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-popularity/fixture-cleanup.json",
+      "bytes": 192,
+      "sha256": "191c7144c8f23895223f4176a68807f281ad38126b28ba2bce8afae1a2199230"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-capture/report.json",
+      "bytes": 49930,
+      "sha256": "012722758b9ae53f84cbb4647ce9514d586728415d9c192d29f92ebe33494a24"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-capture/environment.json",
+      "bytes": 1444,
+      "sha256": "73cecbfb904f8b94d8a724af151f08f496d849631fbd8d8f8d1419c7545641a1"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-capture/environment-final.json",
+      "bytes": 3222,
+      "sha256": "ebfc2598f69840fbfb6678665b46de37fd77f8f3f9c338b51296a32bfa582bea"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-capture/probe-inputs.json",
+      "bytes": 5031,
+      "sha256": "b9100f62267245a2c903c489422036e39594f497980c629d6cfaf812e18094f6"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-capture/probe-receipt.json",
+      "bytes": 5459,
+      "sha256": "1f11c24baef90d191b2ed027a61ec8c9868d96673dc2c97aaf8cf38596b343d8"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-capture/mod-isolation-input.json",
+      "bytes": 71373,
+      "sha256": "d35da019f27eead3d8ac349da355f1c1b4f8987595d9ae7a28ebec03f4d0fc29"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-capture/mod-isolation-result.json",
+      "bytes": 37382,
+      "sha256": "ec1d83feb02326df4efd9edfdf993ecd864fd5d4edf99261a72b48240aadd381"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-capture/fixture-cleanup.json",
+      "bytes": 192,
+      "sha256": "bfd76c676b312f6a24e4cb622af3bd450ad08b599c4bde5e2a249c07d6a9b84d"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-buff/buff-clear-before.aurabattle.json",
+      "bytes": 9136250,
+      "sha256": "e4b846f62c409d7425f46b643f4fccb86afa32d4f67e6788310e6e4666b07f04"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-buff/buff-clear-immediate.aurabattle.json",
+      "bytes": 9127911,
+      "sha256": "49bda30d953f42799c6565b6beb2df59836c42be62f6ceaf47c88f5cdf264ccd"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-buff/buff-create-before.aurabattle.json",
+      "bytes": 9126613,
+      "sha256": "7665cf8d42c015d1e0020bcffae8b14e476f044a761fc3a715135a01227caad5"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-buff/buff-created-immediate.aurabattle.json",
+      "bytes": 9133587,
+      "sha256": "c7965d0b0f079c602290f17942561d2845b47e2a58c5d435d3318e38852e3269"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-buff/buff-creation.aurarules",
+      "bytes": 1952174,
+      "sha256": "07098faaab7f35a009fd3d5a642da7833616e7f1b2655c9a240e4621991bead0"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-buff/buff-level-before.aurabattle.json",
+      "bytes": 9136250,
+      "sha256": "e29a4e0093492d391bb6eb05a948d895fd4e58e3b5ac32213d961f5ba30405eb"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-buff/buff-lifecycle-after.aurabattle.json",
+      "bytes": 9130001,
+      "sha256": "c34bfca931fae952b53b6350ee1a2ec4b0181fdf3933046aa7af7cc403bc1cd3"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-buff/buff-merge--2.aurabattle.json",
+      "bytes": 9133587,
+      "sha256": "e968d618049dd06ed984d772e7485eb01dfa13bebccbc2b2e2318984674210d9"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-buff/buff-merge-5.aurabattle.json",
+      "bytes": 9133587,
+      "sha256": "7a7545769c1fab5c2958c4c70b2c286f6c45c742c9246164dd8f92e9a9024c03"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-buff/buff-nonempty-watchers.aurabattle.json",
+      "bytes": 9136001,
+      "sha256": "2e2d3d12ce4d7547d3a36448bfc1832c35fb7da0a68bdaffb16807c600b71067"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-buff/buff-source-add-immediate.aurabattle.json",
+      "bytes": 9134881,
+      "sha256": "64c1363ae4c54912dba410e99454d70889fa4a35c7b07d3fa3f2dd0a425c2736"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-buff/buff-transport.aurarules",
+      "bytes": 1952174,
+      "sha256": "07098faaab7f35a009fd3d5a642da7833616e7f1b2655c9a240e4621991bead0"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-buff/buff-watchers-cleared.aurabattle.json",
+      "bytes": 9131966,
+      "sha256": "e138090e48528f08507fa803e70fb7de695bcf1e79b915ed9ea6105614646ada"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-buff/compiled-buff-activated.aurabattle.json",
+      "bytes": 9134871,
+      "sha256": "bd97530f2eef976eb937c6dc133d318327d007beaf5eff1dca62f60508e92e42"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-buff/compiled-buff-before.aurabattle.json",
+      "bytes": 9131967,
+      "sha256": "922c904423f9f0ed2f68fa363aa8dea8b1d0013df806dac8280105f8b1e05706"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-buff/compiled-buff-predicted-activation.aubs",
+      "bytes": 2444174,
+      "sha256": "3b6ecb25091ce76d6394537763a9378f9178d6791b560881c33ef85631625080"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-buff/compiled-buff-predicted-level-1.aubs",
+      "bytes": 2444580,
+      "sha256": "f30cfab2d44fcd837ca737bc0e375ac17cf8b9f9a6523318e271990c4fd8066c"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-buff/compiled-buff-predicted-level-3.aubs",
+      "bytes": 2444778,
+      "sha256": "d4fbef710ed01cdf80d2d0925066ac1b4adccdb34301f7e8f5c95656dd744885"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-buff/compiled-buff-predicted-level-4.aubs",
+      "bytes": 2444387,
+      "sha256": "678ead0a86c732d3ebe5f572513a4f7bac1dd9f1003769065e74bb2223b29bce"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-buff/predicted-buff-clear.aubs",
+      "bytes": 2443563,
+      "sha256": "882b11cc65afd0498f1507733ea8a0ed7a66bd1f0f1ed4889c5c27859a4c3aa7"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-buff/predicted-buff-created.aubs",
+      "bytes": 2443497,
+      "sha256": "35ef7e76dd7e6ccdf4810ded63c7d69610574ee7ea2d07357fe7fbcfa28103ec"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-buff/predicted-buff-destroy.aubs",
+      "bytes": 2443570,
+      "sha256": "a08f54ab09f66957837b1ea9d6830ddf4e27fb3a01e5f4c533fdff867f6da557"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-buff/predicted-buff-merge--2.aubs",
+      "bytes": 2443767,
+      "sha256": "a78037ee95dab7fe89bdbf880d26717abec26c3c00bc89b81501585cb0a63145"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-buff/predicted-buff-merge-5.aubs",
+      "bytes": 2443632,
+      "sha256": "7c71945cbd94c5277c56cd581163bf7c34e9a63b93fcaa3231ca07d9e6acc41e"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-buff/predicted-buff-source-add.aubs",
+      "bytes": 2445837,
+      "sha256": "7fb9a5378c842fd9b9de33c693713c6ad1b123149c11161aeb9cb0ca0d196bb2"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-buff/predicted-buff-transport-drained.aubs",
+      "bytes": 266887,
+      "sha256": "5dabb58d9a46b643bc9a154ea88e267e480b18e379f15f04321010a0c754809f"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-buff/predicted-buff-transport-queued.aubs",
+      "bytes": 264987,
+      "sha256": "47e4b1d461dbc21232c82e90f385c1b0b67d5660224fbce8066bef9931c205b9"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-buff/transport-before.aurabattle.json",
+      "bytes": 5747835,
+      "sha256": "0c961acace4d0b5af96b2e8d1341152b5842e54b95e42063964879e493a1c4c3"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-buff/transport-drained.aurabattle.json",
+      "bytes": 9133580,
+      "sha256": "4ff1bc73a91c89f2cedbe9bbfee1775857ca7a54a58b8dbb74b9c1794b20d2ed"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-buff/transport-queued.aurabattle.json",
+      "bytes": 9133308,
+      "sha256": "93b9ecdd161a30bc07bfebddb15d3d98fa6e8243789ef3ea205ef0f39c615861"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-action/action-catalogue.aurarules",
+      "bytes": 1952174,
+      "sha256": "4baa9fec85397c5bab1d803bd99a12b1b98ef6fd3ffd5a9f1ecb800f7e90ff85"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-action/action-diff-card_1.json",
+      "bytes": 2,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-action/action-diff-card_2.json",
+      "bytes": 2,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-action/after-card_1.aurabattle.json",
+      "bytes": 9117399,
+      "sha256": "52752215db17b59b2961dc8055cc670e95e1fbf8a9fc9c16a6e7dc70f54dcc2a"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-action/after-card_2.aurabattle.json",
+      "bytes": 9117972,
+      "sha256": "ebfbeda1a14c3b4d7fd7c27157e2ca4def2bda3edefc45d676f9870ad46d361f"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-action/before-card_1.aurabattle.json",
+      "bytes": 9117972,
+      "sha256": "cd90fcc1fc36e5adf524947b8da7bc6033f63f47a4bd2861c65610c54f7ced71"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-action/before-card_2.aurabattle.json",
+      "bytes": 9118475,
+      "sha256": "b17592bfbd98d57a583766ed39c6e891e86442d76a426a613af31f8a5cdeed50"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-action/predicted-card_1.aubs",
+      "bytes": 2436695,
+      "sha256": "f2f05f6b6d38a2f856814fe92cc0442d459f2913e0923899b84ac52d58426bdf"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/battle-action/predicted-card_2.aubs",
+      "bytes": 2436981,
+      "sha256": "8c3987b3860db3ac1236704a00d49b5deee986f5797698c449d970f11026a5bf"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-07/report.json",
+      "bytes": 10270,
+      "sha256": "29948b1a04122a51ea05dbbe8df6e8c1bafdb2a3a96a6ea8b4239d826d05aaed"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/compatibility-read.json",
+      "bytes": 1059,
+      "sha256": "0bdb655b977636f17822b671fc82231b1f2c063fc9dbaa8a22df73d019dccd6d"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/publication-manifest.json",
+      "bytes": 64880,
+      "sha256": "44daeabb86a9230187258eaf02c66841eaccbb1d7ef12a10985025cc86113f39"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-02/report.json",
+      "bytes": 875,
+      "sha256": "52e31591b0f24144379d4fe56b78b4ec19d796873b5a11e5a473fe5d37361b63"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-02/battle-buff/report.json",
+      "bytes": 51554,
+      "sha256": "13b2bafc08dc416558d428d011d04d676790a8c7d08bd4ae79cfa478eef2d8d9"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-03/report.json",
+      "bytes": 875,
+      "sha256": "242a4f28e89b82e3e4f8b7786656eac568956b539d2280f15ba893fbc1e4ae22"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-03/battle-buff/report.json",
+      "bytes": 53341,
+      "sha256": "8950a6baaec293ae8e5c6a53ffecca16f59f771450e910dbeab18826d3978575"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-04/report.json",
+      "bytes": 875,
+      "sha256": "72edd2be5c45b4995eb8ac748a541ab8d6638809875a8a3239d3d7a944ff58d9"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-04/battle-buff/report.json",
+      "bytes": 45131,
+      "sha256": "0d34b91293de91651101fdb76bd922a5992bc74db4e3c6ebcb263cafce086c8a"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-06/report.json",
+      "bytes": 10417,
+      "sha256": "b8bae2e975ff98e300bb428bb016d6e69be78adfbf18076a8e0fb8fd930f042f"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-06/battle-action/report.json",
+      "bytes": 44453,
+      "sha256": "d3eb7739b7379fb849f3493445105f2e8b58e6745a70a5c7747f127c41554bec"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-06/battle-blessing/report.json",
+      "bytes": 45172,
+      "sha256": "802fa8e7d9bf53ac237d929166b528fcf869e751b273717ea577ca176f5c6475"
+    }
+  ],
+  "sourceArchive": {
+    "path": "output/auratools-ai-redesign/implementation-r19/source-and-packages-r19.zip",
+    "bytes": 2066617,
+    "sha256": "cf09b1483d86ea3bf52adbf335f95e2073e786622660dfd151fd41885c035e2a"
+  },
+  "evidenceArchive": {
+    "path": "output/auratools-ai-redesign/implementation-r19/native-evidence-r19.zip",
+    "bytes": 93664518,
+    "sha256": "3767ddd6afef4ea4ab0d822b70c95a1a14ee8a821673d2c4599fed75ac41e7ca"
+  },
+  "fixtureCleanup": [
+    {
+      "fixture": "D:\\AuraAcceptance\\f2f5d89386a8",
+      "status": "removed",
+      "finishedUtc": "2026-10-27T11:29:05.5246048Z",
+      "archivedLogs": 1,
+      "removedCrashes": [],
+      "error": ""
+    },
+    {
+      "fixture": "D:\\AuraAcceptance\\4802ae122281",
+      "status": "removed",
+      "finishedUtc": "2026-10-27T11:40:49.3018168Z",
+      "archivedLogs": 1,
+      "removedCrashes": [],
+      "error": ""
+    },
+    {
+      "fixture": "D:\\AuraAcceptance\\7b5da61e862d",
+      "status": "removed",
+      "finishedUtc": "2026-10-27T11:44:43.8717096Z",
+      "archivedLogs": 1,
+      "removedCrashes": [],
+      "error": ""
+    },
+    {
+      "fixture": "D:\\AuraAcceptance\\99dd5ed340a6",
+      "status": "removed",
+      "finishedUtc": "2026-10-27T11:48:09.7075948Z",
+      "archivedLogs": 1,
+      "removedCrashes": [],
+      "error": ""
+    },
+    {
+      "fixture": "D:\\AuraAcceptance\\fa3de28f7ed1",
+      "status": "removed",
+      "finishedUtc": "2026-10-27T11:53:27.8707792Z",
+      "archivedLogs": 1,
+      "removedCrashes": [],
+      "error": ""
+    },
+    {
+      "fixture": "D:\\AuraAcceptance\\d801f9bd9c75",
+      "status": "removed",
+      "finishedUtc": "2026-10-27T11:54:25.9543324Z",
+      "archivedLogs": 1,
+      "removedCrashes": [],
+      "error": ""
+    },
+    {
+      "fixture": "D:\\AuraAcceptance\\6976cf172579",
+      "status": "removed",
+      "finishedUtc": "2026-10-27T12:02:33.4561165Z",
+      "archivedLogs": 1,
+      "removedCrashes": [],
+      "error": ""
+    },
+    {
+      "fixture": "D:\\AuraAcceptance\\6b8a0ed6762f",
+      "status": "removed",
+      "finishedUtc": "2026-10-27T11:59:20.6911215Z",
+      "archivedLogs": 1,
+      "removedCrashes": [],
+      "error": ""
+    },
+    {
+      "fixture": "D:\\AuraAcceptance\\7b2ca2f3b0ae",
+      "status": "removed",
+      "finishedUtc": "2026-10-27T12:05:01.7423622Z",
+      "archivedLogs": 1,
+      "removedCrashes": [],
+      "error": ""
+    },
+    {
+      "fixture": "D:\\AuraAcceptance\\ef7f0c2ec2ab",
+      "status": "removed",
+      "finishedUtc": "2026-10-27T12:01:18.1494877Z",
+      "archivedLogs": 1,
+      "removedCrashes": [],
+      "error": ""
+    },
+    {
+      "fixture": "D:\\AuraAcceptance\\ad16fe5a5684",
+      "status": "removed",
+      "finishedUtc": "2026-10-27T11:55:30.1667233Z",
+      "archivedLogs": 1,
+      "removedCrashes": [],
+      "error": ""
+    },
+    {
+      "fixture": "D:\\AuraAcceptance\\d2d0874f0ead",
+      "status": "removed",
+      "finishedUtc": "2026-10-27T12:03:13.0047704Z",
+      "archivedLogs": 1,
+      "removedCrashes": [],
+      "error": ""
+    },
+    {
+      "fixture": "D:\\AuraAcceptance\\99a647e703ba",
+      "status": "removed",
+      "finishedUtc": "2026-10-27T11:59:51.518964Z",
+      "archivedLogs": 1,
+      "removedCrashes": [],
+      "error": ""
+    },
+    {
+      "fixture": "D:\\AuraAcceptance\\8a81196f9d38",
+      "status": "removed",
+      "finishedUtc": "2026-10-27T12:04:02.455753Z",
+      "archivedLogs": 1,
+      "removedCrashes": [],
+      "error": ""
+    },
+    {
+      "fixture": "D:\\AuraAcceptance\\5e60b62b82db",
+      "status": "removed",
+      "finishedUtc": "2026-10-27T12:01:57.4240543Z",
+      "archivedLogs": 1,
+      "removedCrashes": [],
+      "error": ""
+    },
+    {
+      "fixture": "D:\\AuraAcceptance\\0e7974cbe465",
+      "status": "removed",
+      "finishedUtc": "2026-10-27T11:56:35.7428205Z",
+      "archivedLogs": 1,
+      "removedCrashes": [],
+      "error": ""
+    },
+    {
+      "fixture": "D:\\AuraAcceptance\\98aa693069a1",
+      "status": "removed",
+      "finishedUtc": "2026-10-27T11:56:05.9882947Z",
+      "archivedLogs": 1,
+      "removedCrashes": [],
+      "error": ""
+    },
+    {
+      "fixture": "D:\\AuraAcceptance\\7915ff9d0cff",
+      "status": "removed",
+      "finishedUtc": "2026-10-27T11:54:57.6488895Z",
+      "archivedLogs": 1,
+      "removedCrashes": [],
+      "error": ""
+    },
+    {
+      "fixture": "D:\\AuraAcceptance\\061c9c9e783f",
+      "status": "removed",
+      "finishedUtc": "2026-10-27T11:54:38.575935Z",
+      "archivedLogs": 0,
+      "removedCrashes": [],
+      "error": ""
+    },
+    {
+      "fixture": "D:\\AuraAcceptance\\9962c04c6d2d",
+      "status": "removed",
+      "finishedUtc": "2026-10-27T12:08:30.3482262Z",
+      "archivedLogs": 1,
+      "removedCrashes": [],
+      "error": ""
+    },
+    {
+      "fixture": "D:\\AuraAcceptance\\3b35426c64fe",
+      "status": "removed",
+      "finishedUtc": "2026-10-27T12:16:40.814143Z",
+      "archivedLogs": 1,
+      "removedCrashes": [],
+      "error": ""
+    },
+    {
+      "fixture": "D:\\AuraAcceptance\\d03475f60a84",
+      "status": "removed",
+      "finishedUtc": "2026-10-27T12:13:20.6520645Z",
+      "archivedLogs": 1,
+      "removedCrashes": [],
+      "error": ""
+    },
+    {
+      "fixture": "D:\\AuraAcceptance\\0c8fad22b1b7",
+      "status": "removed",
+      "finishedUtc": "2026-10-27T12:19:09.9492481Z",
+      "archivedLogs": 1,
+      "removedCrashes": [],
+      "error": ""
+    },
+    {
+      "fixture": "D:\\AuraAcceptance\\979696a2973a",
+      "status": "removed",
+      "finishedUtc": "2026-10-27T12:15:16.7502904Z",
+      "archivedLogs": 1,
+      "removedCrashes": [],
+      "error": ""
+    },
+    {
+      "fixture": "D:\\AuraAcceptance\\ec9e18296c3a",
+      "status": "removed",
+      "finishedUtc": "2026-10-27T12:09:30.8137646Z",
+      "archivedLogs": 1,
+      "removedCrashes": [],
+      "error": ""
+    },
+    {
+      "fixture": "D:\\AuraAcceptance\\5b46532f74a4",
+      "status": "removed",
+      "finishedUtc": "2026-10-27T12:17:21.7688901Z",
+      "archivedLogs": 1,
+      "removedCrashes": [],
+      "error": ""
+    },
+    {
+      "fixture": "D:\\AuraAcceptance\\31a07c0f581a",
+      "status": "removed",
+      "finishedUtc": "2026-10-27T12:13:50.0058609Z",
+      "archivedLogs": 1,
+      "removedCrashes": [],
+      "error": ""
+    },
+    {
+      "fixture": "D:\\AuraAcceptance\\3142b42f921e",
+      "status": "removed",
+      "finishedUtc": "2026-10-27T12:18:12.4099934Z",
+      "archivedLogs": 1,
+      "removedCrashes": [],
+      "error": ""
+    },
+    {
+      "fixture": "D:\\AuraAcceptance\\678ecd739b28",
+      "status": "removed",
+      "finishedUtc": "2026-10-27T12:15:56.1837747Z",
+      "archivedLogs": 1,
+      "removedCrashes": [],
+      "error": ""
+    },
+    {
+      "fixture": "D:\\AuraAcceptance\\862f965363c7",
+      "status": "removed",
+      "finishedUtc": "2026-10-27T12:10:43.5167732Z",
+      "archivedLogs": 1,
+      "removedCrashes": [],
+      "error": ""
+    },
+    {
+      "fixture": "D:\\AuraAcceptance\\99dcf86fed43",
+      "status": "removed",
+      "finishedUtc": "2026-10-27T12:10:06.8045623Z",
+      "archivedLogs": 1,
+      "removedCrashes": [],
+      "error": ""
+    },
+    {
+      "fixture": "D:\\AuraAcceptance\\3a6fb284ba0a",
+      "status": "removed",
+      "finishedUtc": "2026-10-27T12:09:01.7813145Z",
+      "archivedLogs": 1,
+      "removedCrashes": [],
+      "error": ""
+    },
+    {
+      "fixture": "D:\\AuraAcceptance\\a191bfc6cd0b",
+      "status": "removed",
+      "finishedUtc": "2026-10-27T12:08:42.8996994Z",
+      "archivedLogs": 0,
+      "removedCrashes": [],
+      "error": ""
+    }
+  ],
+  "remaining": [
+    "general card-action host and resumable damage/turn/enemy outer paths",
+    "BUFF presentation, attached effects, narration and other command families",
+    "full native observer callbacks, static/multicast delegates, collections and required Lua",
+    "complete ordinary adventure closure and P5 before token/model/search/training"
+  ],
+  "repairedNativeRuns": [
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-02/report.json",
+      "bytes": 875,
+      "sha256": "52e31591b0f24144379d4fe56b78b4ec19d796873b5a11e5a473fe5d37361b63"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-03/report.json",
+      "bytes": 875,
+      "sha256": "242a4f28e89b82e3e4f8b7786656eac568956b539d2280f15ba893fbc1e4ae22"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-04/report.json",
+      "bytes": 875,
+      "sha256": "72edd2be5c45b4995eb8ac748a541ab8d6638809875a8a3239d3d7a944ff58d9"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r19/native-06/report.json",
+      "bytes": 10417,
+      "sha256": "b8bae2e975ff98e300bb428bb016d6e69be78adfbf18076a8e0fb8fd930f042f"
+    }
+  ],
+  "repairedFindings": [
+    "Do not disable FightManager to observe queued commands: OnDisable clears its singleton",
+    "Native null command fields use /isNull markers",
+    "Captured AddEvent forwarding closure must execute its referenced script rather than being treated as the inner callback",
+    "Mirror configurations are execution state even when their default DataType is Card",
+    "Property subscription callback identities must survive GetInvocationList wrapper replacement"
+  ],
+  "limitations": [
+    "P2 is not complete",
+    "No other-client world transport certificate",
+    "No complete presentation/command or arbitrary BUFF combat certificate",
+    "P5 still gates model/search/training"
+  ]
+}

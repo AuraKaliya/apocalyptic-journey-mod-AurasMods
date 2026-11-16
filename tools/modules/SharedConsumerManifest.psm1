@@ -61,6 +61,16 @@ function Get-SharedConsumerManifest {
         [void]$packageNames.Add('Entry.dll')
         [void]$packageNames.Add('Aura.Shared.dll')
         foreach ($dependency in @(Get-SharedConsumerRuntimeDependencies -Consumer $consumer)) {
+            if ($null -ne $dependency.PSObject.Properties['productLocal'] -and $dependency.productLocal -isnot [bool]) {
+                throw 'productLocal must be a boolean.'
+            }
+            if (Test-ConsumerLocalDependency $dependency) {
+                $localPrefix = [string]$consumer.id + '.'
+                $dependencyRoot = ([string]$dependency.projectPath).Replace('\','/').Split('/')[0]
+                if (-not $dependencyRoot.StartsWith($localPrefix, [StringComparison]::Ordinal)) {
+                    throw "Product-local dependency is outside its owner's component namespace: $($dependency.projectPath)"
+                }
+            }
             $dependencyProject = Resolve-ConsumerPath -RepoRoot $resolvedRoot -RelativePath ([string]$dependency.projectPath)
             if (-not (Test-Path -LiteralPath $dependencyProject -PathType Leaf)) {
                 throw "Consumer runtime dependency project is missing: $($dependency.projectPath)"
@@ -119,6 +129,11 @@ function Get-SharedConsumerRuntimeDependencies {
     }
 }
 
+function Test-ConsumerLocalDependency {
+    param([Parameter(Mandatory)][object]$Dependency)
+    return $null -ne $Dependency.PSObject.Properties['productLocal'] -and $Dependency.productLocal -is [bool] -and $Dependency.productLocal
+}
+
 function Get-SharedConsumerPackageArtifacts {
     param(
         [Parameter(Mandatory)][string]$RepoRoot,
@@ -155,4 +170,5 @@ Export-ModuleMember -Function `
     Get-SharedConsumers, `
     Get-SharedConsumerAssemblyPath, `
     Get-SharedConsumerRuntimeDependencies, `
+    Test-ConsumerLocalDependency, `
     Get-SharedConsumerPackageArtifacts

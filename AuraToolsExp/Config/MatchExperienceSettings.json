@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 32,
+  "schemaVersion": 33,
   "starterDeck": {
     "schemaVersion": 2,
     "enabled": false,
@@ -42,107 +42,6 @@
   },
   "cardRefresh": {
     "enabled": false
-  },
-  "autoBattle": {
-    "enabled": false,
-    "startActive": false,
-    "profile": "balanced",
-    "decisionIntervalMs": 350,
-    "actionTimeoutSeconds": 12.0,
-    "unknownActionPolicy": "conservative",
-    "captureTrainingSamples": false,
-    "trainingMode": "hybrid",
-    "trainedModelMode": "off",
-    "selectedModelId": "",
-    "modelRiskAcknowledgements": [],
-    "evaluationModelId": "",
-    "showPredictionMarkers": true,
-    "searchQuality": "balanced",
-    "decisionTimeBudgetMs": 250,
-    "lowConfidenceFallback": true,
-    "minimumSearchConfidence": 0.35,
-    "searchModelEvaluationBudget": 384,
-    "riskPreference": -1.0,
-    "enableActorCandidatePruning": false,
-    "actorCandidateTopK": 12,
-    "actorCandidateProbabilityMass": 0.995,
-    "gameParameters": {
-      "selectedPresetId": "standard",
-      "presets": [
-        {
-          "id": "standard",
-          "displayName": "标准预设",
-          "roleId": "career_1",
-          "partnerId": "Partner_10001",
-          "enabledRewardCardPackIds": [
-            "cardpack_1",
-            "cardpack_2",
-            "cardpack_3",
-            "cardpack_4",
-            "cardpack_5",
-            "cardpack_6",
-            "cardpack_7",
-            "cardpack_8",
-            "cardpack_9",
-            "cardpack_10",
-            "cardpack_11",
-            "cardpack_12",
-            "cardpack_14",
-            "cardpack_15",
-            "cardpack_16",
-            "cardpack_17",
-            "cardpack_18",
-            "cardpack_19"
-          ],
-          "preferredDeckSizeMinimum": 15,
-          "preferredDeckSizeMaximum": 24,
-          "resolvedRoleSkillIds": [
-            "careercard_1"
-          ],
-          "resolvedRoleInitialStatuses": {
-            "buff_impregnable": 2,
-            "buff_elements": 3
-          },
-          "resolvedRoleSkillCooldownTurns": {
-            "careercard_1": 1
-          },
-          "resolvedFamiliarBlessingIds": [
-            "blessing_38"
-          ]
-        }
-      ]
-    },
-    "training": {
-      "preset": "steady",
-      "epochs": 80,
-      "learningRate": 0.03,
-      "l2": 0.003,
-      "maximumCorrection": 0.75,
-      "minimumPreferencePairs": 15,
-      "minimumCategoryObservations": 10,
-      "minimumEpisodes": 8,
-      "policyValueHiddenDimensions": 48
-    },
-    "simulation": {
-      "scenarioId": "witch.world-simulation.standard-v2",
-      "difficultyId": "normal",
-      "simulationCount": 8,
-      "parallelism": 2,
-      "seedStart": 1,
-      "retainDivergentTraces": true,
-      "minimumAuthoritativeCoverage": 1.0,
-      "maximumWinRateRegression": 0.01
-    },
-    "gameValidation": {
-      "requiredForPromotion": true,
-      "hidePresentation": true,
-      "repetitionsPerFinalBoss": 1,
-      "minimumWinsPerFinalBoss": 0,
-      "maximumInvalidRuns": 0,
-      "maximumActionsPerBattle": 400,
-      "minimumDecisionsPerBattle": 1,
-      "battleTimeoutSeconds": 180
-    }
   },
   "matchRecords": {
     "enabled": false,

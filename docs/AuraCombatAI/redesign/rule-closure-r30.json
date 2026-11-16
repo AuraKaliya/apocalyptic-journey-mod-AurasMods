@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "recordId": "rule-closure-r30",
+  "profile": "ordinary-native",
+  "scopeRevision": "ordinary-native-scope-r1",
+  "complete": false,
+  "trainingEligible": false,
+  "modelDecisionReady": false,
+  "activeStage": "P5",
+  "lastQualifiedStage": "P1",
+  "rawCatalogueCountsAreQualification": false,
+  "scriptBindings": 4168,
+  "compiledOrEmptyBindings": 3631,
+  "uncompiledBindings": 537,
+  "uncompiledByType": {
+    "Affection": 1,
+    "Bless": 10,
+    "Buff": 55,
+    "BuyItems": 8,
+    "Card": 78,
+    "Career": 6,
+    "DesList": 3,
+    "Dialogue": 322,
+    "Enemy": 3,
+    "EnemyCard": 12,
+    "Relic": 38,
+    "Task": 1
+  },
+  "staticLinkIssues": [],
+  "rootDiscoveryComplete": false,
+  "fullRequiredRootsQualified": 0,
+  "auditCounts": {
+    "definitions": 2376,
+    "bindings": 4168,
+    "explicitEmptyBindings": 871,
+    "nativeDispatchMatches": 4168,
+    "roots": 17,
+    "nodes": 25540,
+    "edges": 81486,
+    "unresolvedEdges": 70732,
+    "blockingObligations": 9302,
+    "presentationExclusions": 0,
+    "otherProfileExclusions": 0,
+    "qualifiedCombatRoots": 0,
+    "qualifiedAdventureRoots": 0
+  },
+  "blockingWork": [
+    "Complete frame-driven battle/action/lifecycle comparison is not qualified; the legacy action probe retains eight differences and lifecycle probes still call retired millisecond advancement.",
+    "Full phase replay is too expensive for the current diagnostic iteration; two runs were interrupted without qualification. Only six initial-frame phases completed in the bounded diagnostic.",
+    "537 conservative catalogue bindings remain uncompiled, including 322 Dialogue Lua-dispatch wrappers; no table-name exclusion or empty-wrapper substitution is permitted.",
+    "Required combat/adventure membership, dynamic dependencies and Lua environments are not frozen or closed.",
+    "P3 and P4 complete native scenario matrices have not passed. Component tests and observed captures do not supply those results."
+  ],
+  "evidence": [
+    {
+      "path": "output/auratools-ai-redesign/implementation-r30/p5-current-compile.json",
+      "sha256": "c6847d0c3e855f4b1ea7819b8405d74a9d612289d6964c8d1beb638d5b7d9196"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r30/scope-audit-final/scope-audit.json",
+      "sha256": "0d9480b211cea055c85c94469e9d33639af651834e9b4ffe90a6f6b54288bf09"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r30/native-06/battle-action/action-catalogue.aurarules",
+      "sha256": "02a8540844fd0e298c7864c4ce215a90a3698dcc600baf2383c1e89742ca7a35"
+    },
+    {
+      "path": "output/auratools-ai-redesign/implementation-r30/native-06/battle-action/action-diff-card_2.json",
+      "sha256": "e2671e655c6e281f19cd1d763c46569cd273d0b38d0d15e96c099efaa83f52c4"
+    }
+  ]
+}

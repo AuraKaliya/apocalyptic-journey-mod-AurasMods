@@ -1,0 +1,94 @@
+{
+  "schema": "aura.rule-scope-audit.v1",
+  "scopeRevision": "ordinary-native-scope-r1",
+  "profile": "ordinary-native",
+  "auditDispositionComplete": true,
+  "semanticClosureComplete": false,
+  "rootDiscoveryComplete": false,
+  "trainingEligible": false,
+  "rawCatalogueCountsAreQualification": false,
+  "counts": {
+    "definitions": 2376,
+    "bindings": 4168,
+    "explicitEmptyBindings": 871,
+    "nativeDispatchMatches": 4168,
+    "roots": 17,
+    "nodes": 25540,
+    "edges": 81486,
+    "unresolvedEdges": 70732,
+    "blockingObligations": 9302,
+    "presentationExclusions": 0,
+    "otherProfileExclusions": 0,
+    "qualifiedCombatRoots": 0,
+    "qualifiedAdventureRoots": 0
+  },
+  "bindingSourceCounts": {
+    "verified-native-dispatch": 4168
+  },
+  "nextWork": "Resolve required-root membership, dynamic Lua/callback edges and semantic bindings using provenance evidence; independent native scenario qualification remains a separate gate",
+  "inputs": [
+    {
+      "directory": "D:\\Project\\Apocalypic-journey-mods-creator\\ModExp\\output\\auratools-ai-redesign\\implementation-r30\\audit-native\\rule-audit-native",
+      "inventorySha256": "0942ef39ac7f484d717951d018ffaba0330e0c3d28417da2af0f320af6c50e36",
+      "reportSha256": "dc1721563fcd8b88423d8aeea49306c49f8b77263d9552dad9462c32f1362f48",
+      "modIsolationSha256": "2ee9bec367ecadd1cd86ca63a7087106e7d778be9311582c9e37b2bf7d53974a",
+      "probeReceiptSha256": "102be3e977b6539053bb0d88fb0dc02a1b266e2c86e54280a061d5a0b05bd1c1"
+    },
+    {
+      "directory": "D:\\Project\\Apocalypic-journey-mods-creator\\ModExp\\output\\auratools-ai-redesign\\implementation-r30\\audit-effective\\rule-audit-effective",
+      "inventorySha256": "bcb5144668c4c2e298d4b0619c2590f9597f0ee40b31edaf0e19cf39ed4db160",
+      "reportSha256": "7c476748accf28cfb17a87af3b3fe4487018496034719394d413e8b0d6a25e89",
+      "modIsolationSha256": "1e681b70384b81307ae2ef2e29543dab310b2582ba2f042b8b1be5b246e0b457",
+      "probeReceiptSha256": "102be3e977b6539053bb0d88fb0dc02a1b266e2c86e54280a061d5a0b05bd1c1"
+    }
+  ],
+  "historicalComparison": {
+    "candidateSha256": "02a8540844fd0e298c7864c4ce215a90a3698dcc600baf2383c1e89742ca7a35",
+    "rawBindings": 4168,
+    "rawUnlowered": 537,
+    "definitionsAbsentFromCleanBaseline": 0,
+    "nativeDefinitionDifferences": [],
+    "bindingsAbsentFromCleanBaseline": 0,
+    "unloweredAbsentFromCleanBaseline": 0,
+    "remainingRawUnlowered": 537,
+    "remainingRawUnloweredIsRequiredScope": false,
+    "historicalEvidenceQualification": "archive-only; provenance must be established by separate runtime evidence, never inferred from the archive"
+  },
+  "outputs": [
+    {
+      "file": "compiler-worklist.json",
+      "sha256": "f744447db431afaacacb6281e855bade2dd5b4c9ed2b5a29a1a03a47d8488cef",
+      "bytes": 779655
+    },
+    {
+      "file": "control-flow.jsonl",
+      "sha256": "df6d26646dc3fc7252ceb6a92700d5fef7f1b0ec5e1bf18fea02e88aa8375dde",
+      "bytes": 2826527
+    },
+    {
+      "file": "edges.jsonl",
+      "sha256": "4098dc2575c787ff5e88de94892f668960452f96f6d4c9283d32584350ac0459",
+      "bytes": 14502936
+    },
+    {
+      "file": "historical-nonnative-candidates.jsonl",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "file": "nodes.jsonl",
+      "sha256": "97ce91d6674240ce71562ac0ebf3b1679cb2cc0bdb226cd43d3194375dfe8b37",
+      "bytes": 38748390
+    },
+    {
+      "file": "pending.jsonl",
+      "sha256": "a4f72017c4e6cb50fb706dfaf8da998c78b8ad18aef1ba4e0710385558c8cdc8",
+      "bytes": 3220453
+    },
+    {
+      "file": "roots.json",
+      "sha256": "28a03d9511ecd79bb035283ae4424548640410a1c78222419f166c8e3e26d35f",
+      "bytes": 6635
+    }
+  ]
+}

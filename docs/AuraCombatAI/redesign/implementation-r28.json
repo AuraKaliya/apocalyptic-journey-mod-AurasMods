@@ -1,0 +1,109 @@
+{
+  "schemaVersion": 1,
+  "recordId": "implementation-r28",
+  "recordedDate": "2026-11-14",
+  "productScope": "AuraToolsExp",
+  "previousRecord": "implementation-r27.json",
+  "recordStatus": "development-complete-compiled-unverified",
+  "completedDevelopmentStage": "P3",
+  "nextImplementationStage": "P4",
+  "developmentComplete": true,
+  "phaseQualified": false,
+  "automaticControlEnabled": false,
+  "trainingEligible": false,
+  "validation": {
+    "testsExecuted": false,
+    "gameStarted": false,
+    "dllPublicationExecuted": false,
+    "catalogueReexported": false,
+    "compilationExecuted": true,
+    "builds": [
+      {
+        "command": "dotnet build AuraToolsExp-Dev/AuraToolsExp.Dll.csproj -c Release --nologo",
+        "result": "passed",
+        "warnings": 0,
+        "errors": 0
+      },
+      {
+        "command": "dotnet build tools/AuraToolsRuleCompiler/AuraToolsRuleCompiler.csproj -c Release --nologo",
+        "result": "passed",
+        "targets": [
+          "BattleCore/net8.0",
+          "AuraToolsRuleCompiler/net8.0"
+        ],
+        "warnings": 0,
+        "errors": 0
+      }
+    ],
+    "staticCompilation": {
+      "scope": "p3-static-scope-r28.json",
+      "bindings": 618,
+      "uncompiled": 0,
+      "linkedPrograms": 977,
+      "linkIssues": 0
+    },
+    "scenarioMatrix": "p3-scenario-matrix-r28.json",
+    "lastVerifiedRecord": "implementation-r23.json",
+    "lastPublishedRecord": "implementation-r23.json",
+    "priorEvidenceAppliesToCurrentSource": false
+  },
+  "protocolDevelopment": {
+    "nativeDiagnostic": 21,
+    "snapshotWrite": 3,
+    "snapshotRead": [
+      1,
+      2,
+      3
+    ],
+    "asyncInventory": 4,
+    "ruleProgramWriteMaximum": 10,
+    "ruleProgramRead": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "eventMachineWrite": 2,
+    "eventMachineRead": [
+      1,
+      2
+    ],
+    "instantCaptureRecipe": "instant-use/v2"
+  },
+  "implementedSource": [
+    "Saved dice wrappers, result objects, multicast and reentrant callbacks, shared random target ordering",
+    "Dice numeral presentation RNG ownership and observation without forced native static initialization",
+    "Instant/Combo/Recycle/Ouroboros and existing early/late card callbacks",
+    "Hand callback/throw choice state, active iterator import and Unity-phase confirmation dispatch",
+    "Card component identity, transformation, selection reference replacement and generated config ownership",
+    "Collection aliases, versioned enumerators, deferred query programs and proven empty finally lowering",
+    "Float64 F-stack storage with v3 snapshots and v10 RuleProgram serialization",
+    "Combat operations, typed event payloads, reward tasks and relic collection/UI lifecycle",
+    "Difficulty effect registration and explicit complete-battle scenario definitions"
+  ],
+  "remainingP3Development": [],
+  "pendingQualification": [
+    "All P3 scenario comparisons remain unexecuted",
+    "Unknown DOTween scramble state and differing framework profiles reject admission",
+    "Arbitrary dynamic content ID reachability and all-profile dependencies are not certified by the scoped static compiler",
+    "Unmapped active native operations remain explicit admission rejections"
+  ],
+  "compatibility": {
+    "nativeRecaptureRequired": true,
+    "candidateReexportRequired": true,
+    "historicalEvidenceRewritten": false,
+    "publishedArtifactsChanged": false
+  },
+  "artifacts": {
+    "AuraToolsExp-Dev/bin/Release/net472/AuraToolsExp.Aura.dll": "be5241fbeb24cce72177fe30e2979c66c3bb192d0e7a1133ba7c7dd21d24650c",
+    "AuraToolsExp.BattleCore/bin/Release/net472/AuraToolsExp.BattleCore.dll": "fb7d05e191ffb299ec8c8a835296be74432dedb3a88f6b62c06ef3c2de33bc2c",
+    "AuraToolsExp.BattleCore/bin/Release/net8.0/AuraToolsExp.BattleCore.dll": "54c51faaf41c36ae37e7a19952dfc3e141c338195cb88c4e8ea49f36fb40e20a"
+  },
+  "document": "../42-P3复杂技能组合开发收口.md"
+}

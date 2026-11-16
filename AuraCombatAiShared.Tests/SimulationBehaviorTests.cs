@@ -2103,9 +2103,9 @@ internal static class CombatAiSimulationBehaviorTests
         var repositoryRoot = Directory.GetCurrentDirectory();
         var bundledRulesV2Path = Path.Combine(
             repositoryRoot,
-            "AuraToolsExp",
-            "Config",
-            "combat-simulation",
+            "AuraCombatAiShared.Tests",
+            "Fixtures",
+            "LegacySimulation",
             "witch-base-evaluation-v2.ruleset.json");
         if (!File.Exists(bundledRulesV2Path))
         {
@@ -2113,9 +2113,9 @@ internal static class CombatAiSimulationBehaviorTests
                 Path.Combine(AppContext.BaseDirectory, "..", "..", "..", ".."));
             bundledRulesV2Path = Path.Combine(
                 repositoryRoot,
-                "AuraToolsExp",
-                "Config",
-                "combat-simulation",
+                "AuraCombatAiShared.Tests",
+            "Fixtures",
+            "LegacySimulation",
                 "witch-base-evaluation-v2.ruleset.json");
         }
         var bundledJsonOptions = new JsonSerializerOptions
@@ -2125,9 +2125,9 @@ internal static class CombatAiSimulationBehaviorTests
         bundledJsonOptions.Converters.Add(new JsonStringEnumConverter());
         var bundledCampaignPath = Path.Combine(
             repositoryRoot,
-            "AuraToolsExp",
-            "Config",
-            "combat-simulation",
+            "AuraCombatAiShared.Tests",
+            "Fixtures",
+            "LegacySimulation",
             "witch-world-simulation-v2.campaign.json");
         var bundledCampaign = JsonSerializer.Deserialize<CombatCampaignDefinition>(
             File.ReadAllText(bundledCampaignPath),

@@ -14,7 +14,7 @@ public sealed class AuraToolsMatchExperienceSettings
     private bool hasLegacyDamageMeter;
 
     [JsonProperty("schemaVersion")]
-    public int SchemaVersion { get; set; } = 32;
+    public int SchemaVersion { get; set; } = 33;
 
     [JsonProperty("starterDeck")]
     public StarterDeckSettings StarterDeck { get; set; } = new();
@@ -55,9 +55,6 @@ public sealed class AuraToolsMatchExperienceSettings
     [JsonProperty("cardRefresh")]
     public CardRefreshSettings CardRefresh { get; set; } = new();
 
-    [JsonProperty("autoBattle")]
-    public AutoBattleSettings AutoBattle { get; set; } = new();
-
     public void Normalize()
     {
         var loadedSchemaVersion = SchemaVersion;
@@ -66,7 +63,7 @@ public sealed class AuraToolsMatchExperienceSettings
             matchRecords = MatchRecordSettings.FromLegacy(legacyDamageMeter);
         }
 
-        SchemaVersion = Math.Max(32, SchemaVersion);
+        SchemaVersion = Math.Max(33, SchemaVersion);
         StarterDeck ??= new StarterDeckSettings();
         SafeBox ??= new SafeBoxSettings();
         ModSync ??= new ModSyncSettings();
@@ -78,10 +75,8 @@ public sealed class AuraToolsMatchExperienceSettings
 
         matchRecords ??= new MatchRecordSettings();
         CardRefresh ??= new CardRefreshSettings();
-        AutoBattle ??= new AutoBattleSettings();
         StarterDeck.Normalize();
         Feast.Normalize();
         MatchRecords.Normalize();
-        AutoBattle.Normalize();
     }
 }

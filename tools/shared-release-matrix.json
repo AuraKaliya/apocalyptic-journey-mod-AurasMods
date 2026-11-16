@@ -10,8 +10,25 @@
       "owner": "AuraSharedRuntime",
       "category": "build",
       "cost": "medium",
-      "impactTags": ["shared-runtime", "build", "public-api"],
-      "profiles": ["core", "domain", "cg", "skin", "audio", "combat-ai", "director", "compatibility", "consumer", "network", "packaging", "full-release"],
+      "impactTags": [
+        "shared-runtime",
+        "build",
+        "public-api"
+      ],
+      "profiles": [
+        "core",
+        "domain",
+        "cg",
+        "skin",
+        "audio",
+        "combat-ai",
+        "director",
+        "compatibility",
+        "consumer",
+        "network",
+        "packaging",
+        "full-release"
+      ],
       "enabled": true,
       "passConfiguration": true
     },
@@ -22,8 +39,16 @@
       "owner": "AuraSharedCore",
       "category": "behavior",
       "cost": "medium",
-      "impactTags": ["core", "storage", "resource-protocol"],
-      "profiles": ["core", "network", "full-release"],
+      "impactTags": [
+        "core",
+        "storage",
+        "resource-protocol"
+      ],
+      "profiles": [
+        "core",
+        "network",
+        "full-release"
+      ],
       "enabled": true,
       "passConfiguration": true
     },
@@ -34,8 +59,18 @@
       "owner": "AuraToolingShared",
       "category": "behavior",
       "cost": "fast",
-      "impactTags": ["tooling", "public-api", "protocol", "consumer-contract"],
-      "profiles": ["domain", "compatibility", "consumer", "full-release"],
+      "impactTags": [
+        "tooling",
+        "public-api",
+        "protocol",
+        "consumer-contract"
+      ],
+      "profiles": [
+        "domain",
+        "compatibility",
+        "consumer",
+        "full-release"
+      ],
       "enabled": true,
       "passConfiguration": true
     },
@@ -46,11 +81,21 @@
       "owner": "AuraSharedRuntime",
       "category": "compatibility",
       "cost": "medium",
-      "impactTags": ["public-api", "protocol", "consumer-contract"],
-      "profiles": ["compatibility", "consumer", "full-release"],
+      "impactTags": [
+        "public-api",
+        "protocol",
+        "consumer-contract"
+      ],
+      "profiles": [
+        "compatibility",
+        "consumer",
+        "full-release"
+      ],
       "enabled": true,
       "passConfiguration": true,
-      "arguments": { "SkipBuild": true }
+      "arguments": {
+        "SkipBuild": true
+      }
     },
     {
       "id": "auracg-behavior",
@@ -59,8 +104,17 @@
       "owner": "AuraCgShared",
       "category": "behavior",
       "cost": "fast",
-      "impactTags": ["cg", "presentation", "dedupe"],
-      "profiles": ["cg", "domain", "network", "full-release"],
+      "impactTags": [
+        "cg",
+        "presentation",
+        "dedupe"
+      ],
+      "profiles": [
+        "cg",
+        "domain",
+        "network",
+        "full-release"
+      ],
       "enabled": true,
       "passConfiguration": true
     },
@@ -71,8 +125,18 @@
       "owner": "AuraSkinShared",
       "category": "behavior",
       "cost": "fast",
-      "impactTags": ["skin", "selection", "path-safety", "package-installation", "protocol"],
-      "profiles": ["skin", "domain", "full-release"],
+      "impactTags": [
+        "skin",
+        "selection",
+        "path-safety",
+        "package-installation",
+        "protocol"
+      ],
+      "profiles": [
+        "skin",
+        "domain",
+        "full-release"
+      ],
       "enabled": true,
       "passConfiguration": true
     },
@@ -83,8 +147,17 @@
       "owner": "AudioArbiterShared",
       "category": "behavior",
       "cost": "fast",
-      "impactTags": ["audio", "bgm", "dedupe"],
-      "profiles": ["audio", "domain", "network", "full-release"],
+      "impactTags": [
+        "audio",
+        "bgm",
+        "dedupe"
+      ],
+      "profiles": [
+        "audio",
+        "domain",
+        "network",
+        "full-release"
+      ],
       "enabled": true,
       "passConfiguration": true
     },
@@ -95,81 +168,18 @@
       "owner": "AuraCombatAiShared",
       "category": "behavior",
       "cost": "slow",
-      "impactTags": ["combat-ai", "simulation", "model-artifact"],
-      "profiles": ["combat-ai", "domain", "full-release"],
+      "impactTags": [
+        "combat-ai",
+        "simulation",
+        "model-artifact"
+      ],
+      "profiles": [
+        "combat-ai",
+        "domain",
+        "full-release"
+      ],
       "enabled": true,
       "passConfiguration": true
-    },
-    {
-      "id": "combat-ai-knowledge",
-      "kind": "script",
-      "path": "tools/Test-AuraCombatKnowledge.ps1",
-      "owner": "AuraCombatAiShared",
-      "category": "content-contract",
-      "cost": "medium",
-      "impactTags": ["combat-ai", "knowledge", "content-package"],
-      "profiles": ["combat-ai", "full-release"],
-      "enabled": true
-    },
-    {
-      "id": "combat-ai-training-artifacts",
-      "kind": "script",
-      "path": "tools/Test-AuraCombatTrainingArtifacts.ps1",
-      "owner": "AuraCombatAiShared",
-      "category": "artifact",
-      "cost": "fast",
-      "impactTags": ["combat-ai", "training-artifact", "foundation"],
-      "profiles": ["combat-ai", "foundation", "full-release"],
-      "enabled": true,
-      "passConfiguration": true,
-      "isolateProcess": true
-    },
-    {
-      "id": "combat-ai-simulation-acceptance",
-      "kind": "script",
-      "path": "tools/Test-AuraCombatSimulationAcceptance.ps1",
-      "owner": "AuraCombatSimulation",
-      "category": "acceptance",
-      "cost": "medium",
-      "impactTags": ["combat-ai", "simulation", "acceptance"],
-      "profiles": ["combat-ai", "full-release"],
-      "enabled": true,
-      "passConfiguration": true
-    },
-    {
-      "id": "foundation-storage-protocol",
-      "kind": "script",
-      "path": "tools/Test-AuraFoundationTrainerStorage.ps1",
-      "owner": "AuraFoundationTrainer",
-      "category": "behavior",
-      "cost": "fast",
-      "impactTags": ["foundation", "storage", "checkpoint", "replay"],
-      "profiles": ["foundation", "full-release"],
-      "enabled": true,
-      "passConfiguration": true
-    },
-    {
-      "id": "foundation-worker-smoke",
-      "kind": "script",
-      "path": "tools/Test-AuraFoundationTrainer.ps1",
-      "owner": "AuraFoundationTrainer",
-      "category": "integration",
-      "cost": "slow",
-      "impactTags": ["foundation", "training-worker", "deployment"],
-      "profiles": ["foundation", "full-release"],
-      "enabled": true,
-      "passConfiguration": true
-    },
-    {
-      "id": "foundation-archive-maintenance",
-      "kind": "script",
-      "path": "tools/Test-AuraFoundationArchiveMaintenance.ps1",
-      "owner": "AuraFoundationTrainer",
-      "category": "release-maintenance",
-      "cost": "fast",
-      "impactTags": ["foundation", "archive", "release-maintenance"],
-      "profiles": ["full-release"],
-      "enabled": true
     },
     {
       "id": "repository-path-compatibility",
@@ -178,8 +188,18 @@
       "owner": "ProductBuildTooling",
       "category": "behavior",
       "cost": "fast",
-      "impactTags": ["tooling", "path-safety", "powershell-compatibility"],
-      "profiles": ["architecture", "network", "consumer", "packaging", "full-release"],
+      "impactTags": [
+        "tooling",
+        "path-safety",
+        "powershell-compatibility"
+      ],
+      "profiles": [
+        "architecture",
+        "network",
+        "consumer",
+        "packaging",
+        "full-release"
+      ],
       "enabled": true
     },
     {
@@ -189,8 +209,16 @@
       "owner": "AuraSharedCore",
       "category": "architecture",
       "cost": "fast",
-      "impactTags": ["architecture", "write-boundary", "core"],
-      "profiles": ["architecture", "core", "full-release"],
+      "impactTags": [
+        "architecture",
+        "write-boundary",
+        "core"
+      ],
+      "profiles": [
+        "architecture",
+        "core",
+        "full-release"
+      ],
       "enabled": true
     },
     {
@@ -200,8 +228,15 @@
       "owner": "AuraSharedRuntime",
       "category": "architecture",
       "cost": "medium",
-      "impactTags": ["architecture", "dependency-direction", "adapter-boundary"],
-      "profiles": ["architecture", "full-release"],
+      "impactTags": [
+        "architecture",
+        "dependency-direction",
+        "adapter-boundary"
+      ],
+      "profiles": [
+        "architecture",
+        "full-release"
+      ],
       "enabled": true
     },
     {
@@ -211,8 +246,16 @@
       "owner": "AuraSharedRuntime",
       "category": "architecture",
       "cost": "fast",
-      "impactTags": ["architecture", "content-tool-boundary", "ownership"],
-      "profiles": ["architecture", "consumer", "full-release"],
+      "impactTags": [
+        "architecture",
+        "content-tool-boundary",
+        "ownership"
+      ],
+      "profiles": [
+        "architecture",
+        "consumer",
+        "full-release"
+      ],
       "enabled": true
     },
     {
@@ -222,8 +265,16 @@
       "owner": "AuraSharedRuntime",
       "category": "security",
       "cost": "medium",
-      "impactTags": ["network", "rpc", "authority", "payload"],
-      "profiles": ["network", "full-release"],
+      "impactTags": [
+        "network",
+        "rpc",
+        "authority",
+        "payload"
+      ],
+      "profiles": [
+        "network",
+        "full-release"
+      ],
       "enabled": true
     },
     {
@@ -233,8 +284,17 @@
       "owner": "AuraSharedRuntime",
       "category": "behavior",
       "cost": "medium",
-      "impactTags": ["network", "authority", "recovery", "transactions"],
-      "profiles": ["network", "consumer", "full-release"],
+      "impactTags": [
+        "network",
+        "authority",
+        "recovery",
+        "transactions"
+      ],
+      "profiles": [
+        "network",
+        "consumer",
+        "full-release"
+      ],
       "enabled": true,
       "passConfiguration": true
     },
@@ -245,8 +305,16 @@
       "owner": "AuraDirectorDetour",
       "category": "behavior",
       "cost": "medium",
-      "impactTags": ["director", "detour", "local-runtime"],
-      "profiles": ["director", "domain", "full-release"],
+      "impactTags": [
+        "director",
+        "detour",
+        "local-runtime"
+      ],
+      "profiles": [
+        "director",
+        "domain",
+        "full-release"
+      ],
       "enabled": true,
       "passConfiguration": true
     },
@@ -257,20 +325,16 @@
       "owner": "AuraToolsExp",
       "category": "product",
       "cost": "medium",
-      "impactTags": ["auratools", "tool-config", "tool-ui"],
-      "profiles": ["auratools", "consumer", "full-release"],
-      "enabled": true,
-      "passConfiguration": true
-    },
-    {
-      "id": "auratools-native-rewards",
-      "kind": "script",
-      "path": "tools/Test-AuraNativeRewards.ps1",
-      "owner": "AuraToolsExp",
-      "category": "behavior",
-      "cost": "medium",
-      "impactTags": ["auratools", "native-reward", "authority"],
-      "profiles": ["auratools", "full-release"],
+      "impactTags": [
+        "auratools",
+        "tool-config",
+        "tool-ui"
+      ],
+      "profiles": [
+        "auratools",
+        "consumer",
+        "full-release"
+      ],
       "enabled": true,
       "passConfiguration": true
     },
@@ -281,11 +345,21 @@
       "owner": "ProductConsumers",
       "category": "integration",
       "cost": "slow",
-      "impactTags": ["consumer", "public-api", "product-build"],
-      "profiles": ["consumer", "packaging", "full-release"],
+      "impactTags": [
+        "consumer",
+        "public-api",
+        "product-build"
+      ],
+      "profiles": [
+        "consumer",
+        "packaging",
+        "full-release"
+      ],
       "enabled": true,
       "passConfiguration": true,
-      "arguments": { "SkipSharedBuild": true }
+      "arguments": {
+        "SkipSharedBuild": true
+      }
     },
     {
       "id": "shared-dll-packaging",
@@ -294,8 +368,16 @@
       "owner": "AuraSharedRuntime",
       "category": "packaging",
       "cost": "fast",
-      "impactTags": ["packaging", "shared-dll", "consumer"],
-      "profiles": ["packaging", "consumer", "full-release"],
+      "impactTags": [
+        "packaging",
+        "shared-dll",
+        "consumer"
+      ],
+      "profiles": [
+        "packaging",
+        "consumer",
+        "full-release"
+      ],
       "enabled": true,
       "passConfiguration": true
     },
@@ -306,8 +388,38 @@
       "owner": "ProductBuildTooling",
       "category": "integration",
       "cost": "fast",
-      "impactTags": ["packaging", "transaction", "rollback", "powershell-compatibility"],
-      "profiles": ["consumer", "packaging", "full-release"],
+      "impactTags": [
+        "packaging",
+        "transaction",
+        "rollback",
+        "powershell-compatibility"
+      ],
+      "profiles": [
+        "consumer",
+        "packaging",
+        "full-release"
+      ],
+      "enabled": true,
+      "passConfiguration": true
+    },
+    {
+      "id": "auratools-battle-core",
+      "kind": "script",
+      "path": "tools/Test-AuraToolsBattleCore.ps1",
+      "owner": "AuraToolsExp",
+      "category": "behavior",
+      "cost": "fast",
+      "impactTags": [
+        "auratools",
+        "combat-ai",
+        "state-protocol"
+      ],
+      "profiles": [
+        "auratools",
+        "combat-ai",
+        "domain",
+        "full-release"
+      ],
       "enabled": true,
       "passConfiguration": true
     }
@@ -317,7 +429,23 @@
     "buildIdPrefix": "aura-shared-core-v5-",
     "buildIdSource": "assembly-mvid",
     "operationLog": "Logs/Operations/yyyyMMdd.jsonl",
-    "lockOrder": ["Resource", "Registry", "WriteMutex"]
+    "lockOrder": [
+      "Resource",
+      "Registry",
+      "WriteMutex"
+    ]
   },
-  "adapterSurfaces": ["Skin", "Audio", "CG", "CardUseFx", "Decision", "CombatAI", "Director", "GameData", "Log", "Journey", "Mode"]
+  "adapterSurfaces": [
+    "Skin",
+    "Audio",
+    "CG",
+    "CardUseFx",
+    "Decision",
+    "CombatAI",
+    "Director",
+    "GameData",
+    "Log",
+    "Journey",
+    "Mode"
+  ]
 }

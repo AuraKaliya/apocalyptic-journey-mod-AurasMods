@@ -38,7 +38,6 @@ internal static class AuraToolsIconRegistry
             ["records.damage-statistics"] = "damage-statistics.png",
             ["records.battle-replay"] = "battle-replay.png",
             ["records.adventure-archive"] = "adventure-archive.png",
-            ["intelligence.auto-battle"] = "auto-battle.png",
             ["presentation.skill-cg"] = "skill-cg.png",
             ["presentation.card-use-cg"] = "card-use-cg.png",
             ["system.preset-library"] = "preset-library.png",

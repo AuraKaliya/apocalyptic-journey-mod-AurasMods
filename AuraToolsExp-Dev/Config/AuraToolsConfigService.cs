@@ -151,7 +151,6 @@ public static class AuraToolsConfigService
         SaveModSync();
         SaveDamageStatistics();
         SaveBattleReplay();
-        SaveAutoBattle();
         MatchExperienceChanged?.Invoke();
     }
 
@@ -407,14 +406,6 @@ public static class AuraToolsConfigService
             MatchExperience.MatchRecords.Replay);
     }
 
-    public static void SaveAutoBattle()
-    {
-        MatchExperience.AutoBattle.Normalize();
-        SaveMatchExperienceModule(
-            AuraToolModuleIds.AutoBattle,
-            MatchExperience.AutoBattle);
-    }
-
     private static void NotifyAllModules()
     {
         foreach (var moduleId in AuraToolModuleIds.Persisted)
@@ -535,10 +526,6 @@ public static class AuraToolsConfigService
         MatchExperience.MatchRecords.Enabled =
             MatchExperience.MatchRecords.Statistics.Enabled
             || MatchExperience.MatchRecords.Replay.Enabled;
-        MatchExperience.AutoBattle = LoadModuleSetting(
-            AuraToolModuleIds.AutoBattle,
-            MatchExperience.AutoBattle,
-            ref migrated);
         PixelEmoji = LoadModuleSetting(
             AuraToolModuleIds.PixelEmoji,
             PixelEmoji,
@@ -672,9 +659,6 @@ public static class AuraToolsConfigService
         SaveModuleSetting(
             AuraToolModuleIds.BattleReplay,
             MatchExperience.MatchRecords.Replay);
-        SaveModuleSetting(
-            AuraToolModuleIds.AutoBattle,
-            MatchExperience.AutoBattle);
         SaveModuleSetting(
             AuraToolModuleIds.PixelEmoji,
             PixelEmoji);

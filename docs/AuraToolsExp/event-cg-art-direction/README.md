@@ -127,7 +127,7 @@
 ## 依据
 
 - 用户提供的15张角色参考及本次讨论确认的风格、姿势和轻动态方向。
-- [原版角色目录](../../../AuraToolsExp/Config/combat-simulation/witch-game-subjects-v1.catalog.json)与[2026-07-29原版文本导出](../../游戏主体内容/combat-knowledge/table-exports/witch-tables-20260729-041006.json)。
+- [2026-07-29原版文本导出](../../游戏主体内容/combat-knowledge/table-exports/witch-tables-20260729-041006.json)作为历史内容参照；旧训练器随包角色目录已退役，当前本体身份需按匹配的游戏版本核对。
 - [Terrias角色文本](../../../Terrias/Text/Career)与`Terrias-Dev/Infrastructure/OlimyaIds.cs`等当前源码。
 - [现行队伍事件CG合同](../team-event-cg-v2-design.md)、[现行统一CG合同](../unified-cg-system-contract.md)。
 - [OpenAI图像生成说明](https://developers.openai.com/api/docs/guides/image-generation)：本会话于2026-09-06查阅，GPT-Image2使用高保真图像输入，透明背景处于预览支持阶段，一致性仍须检查。

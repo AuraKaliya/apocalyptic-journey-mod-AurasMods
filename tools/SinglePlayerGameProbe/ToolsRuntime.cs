@@ -3,7 +3,6 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using AuraToolsExp.Dll.Config;
-using AuraToolsExp.Dll.Features.AutoBattle;
 using UnityEngine;
 using UnityEngine.UI;
 using Witch;
@@ -22,8 +21,6 @@ public sealed partial class Probe
         starter.GlobalProfile.RelicIds.Clear();
         AuraToolsConfigService.MatchExperience.SafeBox.Enabled = true;
         AuraToolsConfigService.MatchExperience.CardRefresh.Enabled = true;
-        AuraToolsConfigService.MatchExperience.AutoBattle.Enabled = true;
-        AuraToolsConfigService.MatchExperience.AutoBattle.CaptureTrainingSamples = false;
         AuraToolsConfigService.SaveMatchExperience();
         yield return Bootstrap("career_1", keepNativeDeck: true);
         details["starter"] = new { actualDeck=RoleTable.Instance.cardList.Select(card => card.data["Id"]).ToArray(),
@@ -50,34 +47,10 @@ public sealed partial class Probe
         }
         else details["safeBoxBlock"] = Call(Tools("SafeBox.AuraToolsSafeBoxRuntime"), "GetOpenBlockReason")!;
         yield return Battle();
-        var modelRuntime = Tools("AutoBattle.AuraToolsAutoBattleModelRuntime");
-        var library = ((IEnumerable)Call(modelRuntime, "SnapshotModelLibrary", "balanced")!).Cast<object>().ToArray();
-        details["modelLibrary"] = library;
-        var foundation = library.FirstOrDefault(item => Read(item, "ModelPurpose")?.ToString() == "foundation");
-        Check(foundation != null, "native model library exposes a foundation model");
-        var modelId = Read(foundation!, "ModelId")!.ToString()!;
-        var acknowledge = new object?[] { modelId, "" };
-        Call(modelRuntime, "TryAcknowledgeFoundationRisk", acknowledge);
-        AuraToolsConfigService.MatchExperience.AutoBattle.SelectedModelId = modelId;
-        AuraToolsConfigService.SaveAutoBattle();
-        var activated = AuraToolsAutoBattleRuntime.TrySetModelApplicationMode("full", out var status, out var message);
-        details["activation"] = new { activated, status, message };
-        Check(activated && status.EffectiveMode == "full", "native model application accepts the requested active mode");
-        yield return Until(()=>!AuraToolsAutoBattleRuntime.SnapshotModelApplicationStatus().ModelLoading,"native model load completion",60);
-        status=AuraToolsAutoBattleRuntime.SnapshotModelApplicationStatus();details["loadedModelStatus"]=status;
-        Observe(status.ModelLoaded && status.LoadedModelId==modelId,"native model runtime loads the selected model for active play");
-        var health = EnemyManager.Instance.enemyList.Where(enemy => enemy != null).Sum(enemy => enemy.Status.CurHp);
-        var shield = FightPlayer.Instance.Status.Defend; var power = FightPlayer.Instance.CurPowerCount;
-        AuraToolsAutoBattleRuntime.SetActive(true);
-        yield return Until(() => FightManager.Instance.fightType != FightType.Player
-            || FightPlayer.Instance.Status.Defend > shield || FightPlayer.Instance.CurPowerCount < power
-            || EnemyManager.Instance.enemyList.Where(enemy => enemy != null).Sum(enemy => enemy.Status.CurHp) < health,
-            "native autonomous decision commits a legal action", 40);
-        AuraToolsAutoBattleRuntime.SetActive(false);
-        Check(!AuraToolsAutoBattleRuntime.Active, "native automatic battle returns control to the player");
-        checks.Add("native autonomous decision commits a legal action");
+        Check(typeof(AuraToolsConfigService).Assembly.GetType(
+            "AuraToolsExp.Dll.Features.AutoBattle.AuraToolsAutoBattleRuntime") == null,
+            "retired automatic battle controller is absent from the product assembly");
         yield return Screenshot("tools-runtime-combat");
         yield return ExitBattle();
-        Check(!AuraToolsAutoBattleRuntime.Active, "native automatic battle releases its battle session");
     }
 }

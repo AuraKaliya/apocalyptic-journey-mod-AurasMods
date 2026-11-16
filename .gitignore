@@ -145,6 +145,7 @@ env/
 /AuraToolsExp/Scripts/*
 !/AuraToolsExp/Scripts/Aura.Skin.Native.dll
 !/AuraToolsExp/Scripts/0Harmony.dll
+!/AuraToolsExp/Scripts/AuraToolsExp.BattleCore.dll
 /TestMods/SanGuoShaExp/Scripts/
 /TestMods/*.dll
 /artifacts/shared-release/
@@ -152,10 +153,6 @@ env/
 /artifacts/product-deploy/
 
 
-# Trainer executables are normally rebuilt. The Simulation Viewer is an
-# intentional shipped surface and remains addable.
-/AuraToolsExp/TrainingWorker/*.exe
-!/AuraToolsExp/TrainingWorker/AuraFoundationTrainer.SimulationViewer.exe
 
 /artifacts
 

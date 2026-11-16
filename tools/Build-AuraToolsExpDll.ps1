@@ -12,7 +12,8 @@ if ([string]::IsNullOrWhiteSpace($ManagedPath)) {
 
 & (Join-Path $repoRoot "tools\Build-MainSharedConsumers.ps1") `
     -Configuration $Configuration `
-    -ManagedPath $ManagedPath
+    -ManagedPath $ManagedPath `
+    -Product AuraToolsExp
 if ($LASTEXITCODE -ne 0) {
     throw "AuraToolsExp product build transaction failed."
 }

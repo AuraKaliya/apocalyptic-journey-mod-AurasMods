@@ -1,5 +1,11 @@
 # Training, Simulation and Recovery
 
+AuraToolsExp's current rebuild follows documents 15–19 in the AI index.
+The Foundation Worker, ControlCenter, Viewer and dedicated maintenance scripts
+are retired. References below describe historical formats, not an executable
+training workflow. Existing user datasets remain preserved and are not silently
+converted into the new rules/state/model protocols.
+
 Read only the applicable authoritative documents:
 
 - [Simulation and Foundation training](../../../../docs/AuraCombatAI/06-权威模拟与底模训练.md)
@@ -40,11 +46,10 @@ identities; preserve those meanings through recovery and UI.
 
 ## Focused checks
 
-- `tools/Test-AuraFoundationTrainerStorage.ps1`: checkpoint/replay/reset behavior.
-- `tools/Test-AuraCombatTrainingArtifacts.ps1`: model/rule/training packages.
-- `tools/Test-AuraCombatSimulationAcceptance.ps1`: deterministic CLI boundary.
-- `tools/Test-AuraFoundationTrainer.ps1`: external worker integration.
-- `tools/Test-AuraFoundationArchiveMaintenance.ps1`: explicit archive maintenance.
+Select checks from the current implementation and acceptance inventory. The
+former Foundation/CLI checks are no longer runnable. Retained shared behavior
+uses `tools/Test-AuraCombatAi.ps1`; new player-core and training checks belong to
+the AuraToolsExp implementation, not the independent Terrias feature chain.
 
 Use small isolated fixtures for corruption, interruption, backup recovery,
 mismatched identity and migration tests. Do not use real player training

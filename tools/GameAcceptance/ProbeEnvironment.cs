@@ -19,7 +19,7 @@ internal static class ProbeEnvironment
     private static string originalDigest = "";
     private static readonly List<string> exceptions = new();
 
-    internal static void Initialize(string directory)
+    internal static void Initialize(string directory, bool freshProfile = false)
     {
         output = Path.GetFullPath(directory);
         var data = Path.GetFullPath(Application.dataPath);
@@ -39,6 +39,11 @@ internal static class ProbeEnvironment
             if (!Directory.Exists(profile) || !File.Exists(Path.Combine(output, "report-launch-0.json")))
                 throw new InvalidOperationException("Restart acceptance requires its owned first-launch evidence and profile.");
         }
+        else if (freshProfile)
+        {
+            if (Directory.Exists(profile)) throw new InvalidOperationException("Fresh-profile acceptance requires an unused output directory.");
+            Directory.CreateDirectory(profile);
+        }
         else Copy(originalProfile, profile);
         var flags = BindingFlags.NonPublic | BindingFlags.Static;
         typeof(Globals).GetField("resolvedSavePath", flags)!.SetValue(null, profile);
@@ -54,7 +59,7 @@ internal static class ProbeEnvironment
         File.WriteAllText(Path.Combine(output, "environment.json"), JsonConvert.SerializeObject(new
         {
             isolated = true, nativeSavePath = Globals.SavePath, sharedRoot = AuraShared.Core.AuraSharedPaths.RootDirectory,
-            originalProfile, originalDigest, unity = Application.unityVersion,
+            originalProfile, originalDigest, profileSeed = freshProfile ? "empty" : "user-copy", unity = Application.unityVersion,
             assemblies = paths.Select(path => new { path, sha256 = FileHash(path) }).ToArray()
         }, Formatting.Indented));
     }
@@ -69,7 +74,7 @@ internal static class ProbeEnvironment
             unhandledExceptions = exceptions.ToArray(),
             products = new[] { Product("Terrias", "Terrias.Dll.Entry"), Product("AuraToolsExp", "AuraToolsExp.Dll.Entry") },
             runtimes = AppDomain.CurrentDomain.GetAssemblies()
-                .Where(a => new[] { "Aura.Shared", "Aura.Skin.Native", "Aura.Director.DetourBackend", "0Harmony" }.Contains(a.GetName().Name))
+                .Where(a => new[] { "Aura.Shared", "Aura.Skin.Native", "Aura.Director.DetourBackend", "0Harmony", "AuraToolsExp.BattleCore" }.Contains(a.GetName().Name))
                 .Select(a => new { name = a.GetName().Name, path = a.Location, sha256 = File.Exists(a.Location) ? FileHash(a.Location) : "" }).ToArray()
         }, Formatting.Indented));
     }

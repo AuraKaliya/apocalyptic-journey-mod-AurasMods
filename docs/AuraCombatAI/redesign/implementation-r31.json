@@ -1,0 +1,1311 @@
+{
+  "schemaVersion": 1,
+  "recordId": "implementation-r31",
+  "recordedDate": "2026-11-15",
+  "productScope": "AuraToolsExp",
+  "previousRecord": "implementation-r30.json",
+  "recordStatus": "first-round-repair-complete",
+  "firstRoundComplete": true,
+  "phaseQualified": false,
+  "activeStage": "P5",
+  "lastQualifiedStage": "P1",
+  "modelDecisionReady": false,
+  "modelDevelopmentStarted": false,
+  "automaticControlEnabled": false,
+  "trainingEligible": false,
+  "scope": "Shared frame-driven native comparisons, explicit mechanical/async observation contracts, major execution overhead repair, and evidence qualification ledger.",
+  "validation": {
+    "coreAssertions": 11569,
+    "core": {
+      "path": "output/auratools-ai-redesign/implementation-r31/core-final.json",
+      "sha256": "afaa36ad135ee755b48c08439b758907c835d04b52291bfc88b5cf5023e5702d"
+    },
+    "nativeEvidence": "output/auratools-ai-redesign/implementation-r31/native-08/battle-action",
+    "nativeOracle": {
+      "path": "output/auratools-ai-redesign/implementation-r31/native-08/battle-action/report.json",
+      "sha256": "3325691277c4a11f8b1b8ca279af4274f56dd42424b14e6ca549d30d676781dc"
+    },
+    "independentComparison": {
+      "path": "output/auratools-ai-redesign/implementation-r31/native-08/battle-action/independent/report.json",
+      "sha256": "02b029b8604be60c559fc8e7fe8514d8455303deaf7ab73840e16e79f8aeb014"
+    },
+    "independentTransitions": 12,
+    "allDifferencesZero": true,
+    "nativeOutcomeInjected": false,
+    "userProfileUnchanged": true,
+    "publication": {
+      "path": "artifacts/shared-release/Release/AuraToolsExp/shared-package-manifest.json",
+      "sha256": "7c2869fd5c854460371606e9a03b09a69becd9bece77222a69510c505c7be46d"
+    },
+    "packageTransactionId": "62d7730762f14f19a5221f05c5a9483b"
+  },
+  "qualificationLedger": "qualification-ledger-r31.json",
+  "qualificationEvaluation": "qualification-evaluation-r31.json",
+  "remaining": [
+    "Freeze full required C/A roots and resolve dynamic membership.",
+    "Complete remaining rule families and effective Lua environments.",
+    "Complete P3/P4 full scenario qualification before model/decision development."
+  ],
+  "sourceAndToolIdentities": [
+    {
+      "path": "AuraToolsExp/Scripts/AuraToolsExp.BattleCore.dll",
+      "sha256": "fae223e2db20bc02a9aa2a1ac8c2648a825199f7dd804a19086fecd08510fbe5"
+    },
+    {
+      "path": "AuraToolsExp/Scripts/Entry.dll",
+      "sha256": "b0fbb568de75a332f484fda1779dc29415661c2e05a26e86544611bb92a45d56"
+    },
+    {
+      "path": "AuraToolsExp-Dev/Features/BattleCapture/BattleCaptureDocument.cs",
+      "sha256": "37f231f7ae12344d67b405b4eb8ad66bf89079eb5942b042b9ee5b213a6359dd"
+    },
+    {
+      "path": "AuraToolsExp-Dev/Features/BattleCapture/BattleCaptureExport.cs",
+      "sha256": "4f5301d77869d0dbed217d0fe6324b1367e587491bfd82326cab8ec4e21e5b15"
+    },
+    {
+      "path": "AuraToolsExp-Dev/Features/BattleCapture/BattleCapturePage.cs",
+      "sha256": "fbaeff5cfbb621b2eed8cb2adf355ece7f48c1086f36873335949fc6f4f42f85"
+    },
+    {
+      "path": "AuraToolsExp-Dev/Features/BattleCapture/BattleCaptureRuntime.cs",
+      "sha256": "dab329d02ddc40e30910ce44b1a1931e4bbe77d78ca043fea7bd8340a304cb3e"
+    },
+    {
+      "path": "AuraToolsExp-Dev/Features/BattleCapture/BattleRulesExport.cs",
+      "sha256": "2d623d86c840db6b5c2f9c8d678c8307d26a937ae2224d46c4c74cfadf43fc63"
+    },
+    {
+      "path": "AuraToolsExp-Dev/Features/BattleCapture/NativeAdventureAssetCapture.cs",
+      "sha256": "b6671483b3f0116efe96e2329874ec56820cc6e005709444c014dfa53f8eea29"
+    },
+    {
+      "path": "AuraToolsExp-Dev/Features/BattleCapture/NativeAdventureCapture.cs",
+      "sha256": "a1d9c790bd4d6bea93460d5b8ba907c7def62420d254e3ff51a71159c07dbd7c"
+    },
+    {
+      "path": "AuraToolsExp-Dev/Features/BattleCapture/NativeAsyncGraph.cs",
+      "sha256": "9728b105795f6f73d8026a56a61c75199c45717c2eeab47bd74cec912ea99958"
+    },
+    {
+      "path": "AuraToolsExp-Dev/Features/BattleCapture/NativeAsyncInventory.cs",
+      "sha256": "0205cb4769e1796046f961f38d34e4ea2c50bf62cc95009462ecb10d90a85382"
+    },
+    {
+      "path": "AuraToolsExp-Dev/Features/BattleCapture/NativeCaptureAdventure.cs",
+      "sha256": "394868d5f1b9e5269c74426ab299472dd5e658a14d28b11218ce0b58c850b21a"
+    },
+    {
+      "path": "AuraToolsExp-Dev/Features/BattleCapture/NativeCaptureAdventurePanels.cs",
+      "sha256": "76d97da4f91c5bfc14369c0bceec42baef77a0471fff7183249aff7287a02fbd"
+    },
+    {
+      "path": "AuraToolsExp-Dev/Features/BattleCapture/NativeCaptureBattleFlow.cs",
+      "sha256": "2e86a26250debb09d2475f6461c13cdc6337dafbbebeb9b9a9f196afd7c5106c"
+    },
+    {
+      "path": "AuraToolsExp-Dev/Features/BattleCapture/NativeCaptureBuffPresentation.cs",
+      "sha256": "56a4ad55386c5ae34a90bc0cdaff1a5f3f8b6a17549057d43c5c1484461907e4"
+    },
+    {
+      "path": "AuraToolsExp-Dev/Features/BattleCapture/NativeCaptureClosures.cs",
+      "sha256": "ad552c373380c94e0f1e38dcfe0603659f8b2681ab9151a402ff13a7205ff6e5"
+    },
+    {
+      "path": "AuraToolsExp-Dev/Features/BattleCapture/NativeCaptureCollections.cs",
+      "sha256": "f2bda65321f47e5f70985fd783080d7ce26f14bba5c0c552ee90250015c8a34b"
+    },
+    {
+      "path": "AuraToolsExp-Dev/Features/BattleCapture/NativeCaptureCompilerStatics.cs",
+      "sha256": "fe51e32ac4bcdb44060a4558f526c718d5472b15dcf1aa5daccb90ef06d15046"
+    },
+    {
+      "path": "AuraToolsExp-Dev/Features/BattleCapture/NativeCaptureDice.cs",
+      "sha256": "e2c686d17ba510de8379ec847ecf517162fc140590ddcd74f689499a8b9259a1"
+    },
+    {
+      "path": "AuraToolsExp-Dev/Features/BattleCapture/NativeCaptureEntities.cs",
+      "sha256": "d0fd8e3b0d48b513d821d58d374e26923844d779511b2ebe16b319e782b42df4"
+    },
+    {
+      "path": "AuraToolsExp-Dev/Features/BattleCapture/NativeCaptureHandSelection.cs",
+      "sha256": "3d5ac271a2cd40ec464358d6d1ca619dd34e66d7b97816ac58cc3461aa883056"
+    },
+    {
+      "path": "AuraToolsExp-Dev/Features/BattleCapture/NativeCaptureIntegerMaps.cs",
+      "sha256": "563fe189566f23e852317a6bba4390e670cf72bd7372b494e52630be425a8e67"
+    },
+    {
+      "path": "AuraToolsExp-Dev/Features/BattleCapture/NativeCaptureInteractions.cs",
+      "sha256": "4cad3e1e7eedab30a31531b81db8a25ead12115c5377fb47cdc4baa9bced0be8"
+    },
+    {
+      "path": "AuraToolsExp-Dev/Features/BattleCapture/NativeCaptureRoleUi.cs",
+      "sha256": "4e1df953a2cbac477f22fc43fd08ec6c320380b7085fcd2b2816a83cd2dabe7a"
+    },
+    {
+      "path": "AuraToolsExp-Dev/Features/BattleCapture/NativeCaptureStringMaps.cs",
+      "sha256": "26f057002dcb13a12ee3b0e529cbd321bae38abfef359b00eed327804651f9f4"
+    },
+    {
+      "path": "AuraToolsExp-Dev/Features/BattleCapture/NativeCaptureWatchers.cs",
+      "sha256": "894e23a89a22e9470cc83ab41d076730b90a4c0b6808fadcc8f68a60b62ae112"
+    },
+    {
+      "path": "AuraToolsExp-Dev/Features/BattleCapture/NativeCilBindings.cs",
+      "sha256": "b512f8bea0f526066c85dbf7becd9b500e4c82ecf4e237e3636506a5f222eb08"
+    },
+    {
+      "path": "AuraToolsExp-Dev/Features/BattleCapture/NativeCoroutineCapture.cs",
+      "sha256": "11523950d69efbafb21dc7f918ab2f6c5ae09a067b9f54f53cb8942bf3e3c817"
+    },
+    {
+      "path": "AuraToolsExp-Dev/Features/BattleCapture/NativeDicePresentationObserver.cs",
+      "sha256": "76643b86e6b858dd1ad3934898ce453feffbc4177b7e21412d80e01657f1e1af"
+    },
+    {
+      "path": "AuraToolsExp-Dev/Features/BattleCapture/NativeDictionarySlots.cs",
+      "sha256": "fc6095a040a38c550b420f009fec81f119e8453b65f7f193b43b077dfaf7aaed"
+    },
+    {
+      "path": "AuraToolsExp-Dev/Features/BattleCapture/NativeFieldReader.cs",
+      "sha256": "65c3dd40e707be3171c597c46f94459423bb64ac88b656fc543d10623e9e2a55"
+    },
+    {
+      "path": "AuraToolsExp-Dev/Features/BattleCapture/NativePresentationAssetCapture.cs",
+      "sha256": "5d55a97a8914fb765550049166eb9cfd8e69e2a21d3bf6b27c8b0ce8f9d0f753"
+    },
+    {
+      "path": "AuraToolsExp-Dev/Features/BattleCapture/NativeValueProgramLowerer.cs",
+      "sha256": "8fe229f54b37beb3ee1fb2747070df62ccd5dcc0527422d05636148b82ee7554"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/AuraToolsExp.BattleCore.csproj",
+      "sha256": "0c4e677be92341b5cfda2c61e3a9ed1f28a00dd8681c07fc47496b30d2d0c1f0"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/BattleSnapshot.cs",
+      "sha256": "7d5a3f43a1809519c9d2e108a3770d60f2d71ea773af002fa5bd882a77555af3"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/CaptureIdentityTable.cs",
+      "sha256": "1ab53dcc187b7597dc0225b3ad7e07e15cb80e9ed8a31a4cde26c1500131a7cd"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/DecisionContracts.cs",
+      "sha256": "2910e4efa309190e5cdfef09d31a41f5404716318ff38a68f47870d6c3bec1e3"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/RulePerformance.cs",
+      "sha256": "071644528c9eddfeeb48c1a496b7cb356342e8f4b4412425f4bdc4eed63ca644"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/CapturedEventRegistry.cs",
+      "sha256": "747bbec4e2a2d3a63c5bdaf74eb2a2b7c79c48b626e2568a6ec9e2ee32d7e3d4"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/CilCapturedHeap.cs",
+      "sha256": "fcb6a240151129656ddb8e3379ee71cf3cb757e1e38c9f6f89cbee9a8a7a1c9e"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/CilClosureBindings.cs",
+      "sha256": "d3323625b43de74861b0fb184d6eafd7e460ad67301c44a785dcb9cb6819a319"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/CilHeap.cs",
+      "sha256": "a82e33e4ea6d1f5d1996b2fe93895e5eb1b877d5900bca8d18cc2b40dd75356b"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/CilRuleCompiler.cs",
+      "sha256": "e04d6ad1a26ba4a8269c47881c525db2da28e1f9c2aa573a04e6c9a77196b56d"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/CilScalar.cs",
+      "sha256": "5dcc042421165248a19ecb1b53888cf82540afe523e9d68a35bd83c20377dbf3"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/CilStaticCells.cs",
+      "sha256": "6d5ec3d1c88b28d2d7e846f546f40254b29bac5ca23ba0b836b1a10ee9728be9"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/ComplexSkillTransitions.cs",
+      "sha256": "817a99f45a9a129a76865d4bbc000d9e782639cc6965258a14cbfde35e76434e"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/DeckRefillRules.cs",
+      "sha256": "94b741ce31027bdb24a78aaba85aa694887c4000a5942384a04c0330fe80e6b0"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/DeckRetrievalProjection.cs",
+      "sha256": "90cda63fa7890707e0c17286f2e9a32262ab81144067654d3d4ea6d4b7a200a2"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/EventRegistryState.cs",
+      "sha256": "a2a7382beea7418e49dad77de6e503aa554e7cff3897e38cc60fedefe5481709"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/EventRuleMachine.cs",
+      "sha256": "4b30a0683b63160241ebe00501c49b6c6a73583c91ab6fe6a86441b6e37130ef"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/EventRuleMachine.Tasks.cs",
+      "sha256": "ad9b55770b355111709e41aaac7e0175bf715ec2ba5ad160ada8bbe90d76b79d"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeAcquisition.cs",
+      "sha256": "56263be9c4f94f18ebbfe3be9942ababc601f7c81ff288dce65c3852ee295b91"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeActionPrograms.cs",
+      "sha256": "480ad924a0468f53743a0e35c1fa1c3ac32d6497395c986ab06769d84505655c"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeAdventureCheckpoint.cs",
+      "sha256": "530b4538ed86ac3c118292c151243435d340c3f7eb623f8b82fcebcb66f958cd"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeAdventureContract.cs",
+      "sha256": "166be92373fe3a035c7c24d7c47f4c44790dec860ab823b511410822a9f41bdc"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeAdventureDriver.cs",
+      "sha256": "a1643d18f4267702eb88a5f919ff40fbbf2cff0e114e0928accbe2f3adb50f3e"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeAdventureEntropy.cs",
+      "sha256": "87c384649fb3a9dff59f0bf7dd49adcab38a77e5916a0dbf6c90ff780173e846"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeAdventureManifest.cs",
+      "sha256": "f624841fc13ab827443d5b029019fdd2b2caf5bfe391e55b327985515ee3117c"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeAdventurePrograms.cs",
+      "sha256": "5a8955e99b2a92bfeb7d40d90429eadc67f51a773d510786b3ea2e9fdc99665e"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeAdventureRecoveryPrograms.cs",
+      "sha256": "6b50bd3c25e10b781bf1e2ead34f058247f7ee2efea96f33601ef45f5e54c8ce"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeAdventureScriptPrograms.cs",
+      "sha256": "5281d152124ace778cd2ec29ed8335803039c14f08d8e608ae5f1041fb475877"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeAdventureStoragePrograms.cs",
+      "sha256": "b9bf1ada53a3f44a23ea7aebd9d6b02921aab269053032d6cf616895d56157ff"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeAdventureUiPrograms.cs",
+      "sha256": "32edf69be8ec75f2744e40c13e508efa42478fe5cbe60a1d8fd0fafab15744c5"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeAdventureWorldImport.cs",
+      "sha256": "cebc9838ce82770adea36dab2a9974da09b0683382fa903e8d447330314a641f"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeAmbientPrograms.cs",
+      "sha256": "d58afca16fb33943dc2b34e47c5f8c79f66090d6b502e85cf13a59103b0a3d6f"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeAsyncPrograms.cs",
+      "sha256": "c7305a7b93d970e34dce0a5168aae76652dc7c899fa31c144730bdfaeb970301"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBattleBoundary.cs",
+      "sha256": "24cf17b9fe9fba5f0d2060b5ec9e7571d23f34361cb8357f2ee1b0ead0f6561a"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBattleDriver.cs",
+      "sha256": "d93ab06f3433a2ccc75b821b1a3db4c96da1820e92e6c69d320065b1ed317f57"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBattleEndRules.cs",
+      "sha256": "c2b97b1f37c77f435ac2ff886e7e825bcc7edf7365697623e2d4ee06f9472c65"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBattleEntryPrograms.cs",
+      "sha256": "f64c883a0983f660b1493cdef00c5bf725e4ff74178542ef8342263a2d07fcd9"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBattleEnvironment.Adventure.cs",
+      "sha256": "0d0ac28014c04136869d0cd3eb68d3e85a28930e7b4ffef3a41657dc39e8730a"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBattleEnvironment.AdventureBlessings.cs",
+      "sha256": "af3493e16e88a4cca0dbe7d792b5c50cfc3abbadc16e3393525e2ec947496cf3"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBattleEnvironment.AdventureCommerce.cs",
+      "sha256": "0c7f79aa03804b3a82027e6cd69110ee50c9437cd89c24296d2db3191d3231a9"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBattleEnvironment.AdventureEvents.cs",
+      "sha256": "f454f06a461486557f9b031e93ebc00f1bb4d784a0f1c3570c94dd951d3c4ac1"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBattleEnvironment.AdventureMap.cs",
+      "sha256": "c6eef482201c2265d8af7eee037e75365dcbef79ab68be74be8fffca70b7c29b"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBattleEnvironment.AdventurePanels.cs",
+      "sha256": "e08a026230c98a2080755838c975144c8a7ba26b5eea426ad84ecbf6a4b2d720"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBattleEnvironment.AdventureRecovery.cs",
+      "sha256": "cd6218e9b0af8e7c1f362e4d111ee445a016af0d79b084cc5dd878020230b9f4"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBattleEnvironment.AdventureScripts.cs",
+      "sha256": "e7d36b407c60866db4cc5ec840a90e3b99ee614a234a8d4255de777403909b6b"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBattleEnvironment.AdventureStorage.cs",
+      "sha256": "d7bbf93d1c34de2f4b74e3c886b9307872762848ad96a57708eab8f30d02e9de"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBattleEnvironment.AdventureUi.cs",
+      "sha256": "458e5410421b72c14240738457e02bf7823863821d79c2212df9946968a9e429"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBattleEnvironment.Ambient.cs",
+      "sha256": "84e2ca0fdd1227978a6d5b4506adb68062fc4bd3c387b88e2c72d1d49cbeb205"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBattleEnvironment.BattleEntry.cs",
+      "sha256": "361a738ea29979af1dfc3cb1ce5a50488f515a3cc72767b41e20cf231d98776a"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBattleEnvironment.Buffs.cs",
+      "sha256": "b149100d128799e234f37e490e6f9e491cba6a77e8dedd1e92997dc6edaf1f0c"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBattleEnvironment.CardObjects.cs",
+      "sha256": "0f559f15323c862b064c899a073a0ad871b3ff1f21498c0c82ed01df7426ed57"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBattleEnvironment.CardScripts.cs",
+      "sha256": "a8fa311914859e94d3d9616b8925a193f696d32abfc78644691c459590af1040"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBattleEnvironment.ComplexCards.cs",
+      "sha256": "78a224fb35b904e27e9b26045cfd936248a60e4e43ee06c92152e697d9849cc7"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBattleEnvironment.Continuation.cs",
+      "sha256": "ef6e03cfa66fb25daffc4c5bfc678c397d7515f9044752e21522b3bc4e0a20e9"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBattleEnvironment.cs",
+      "sha256": "4d49ce9ef945c501b44bcf73e7009f40caec8980f970cb62f9f94fc5b39d2069"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBattleEnvironment.EnemyDeath.cs",
+      "sha256": "430b05676267143b66ae50ab95bb2e6c6e28cd550cded535d4fed64d16600b61"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBattleEnvironment.EnemySpawn.cs",
+      "sha256": "aa4e5f707aa3f7564de91122a586b01b0a609e8b410ee92eb259bcdf74f8d0d8"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBattleEnvironment.Extensions.cs",
+      "sha256": "4a4862447e699cd02d07646b5539b0040aa07f67effc5f3ca33af595558b14f6"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBattleEnvironment.Flow.cs",
+      "sha256": "43abc5e7d9ff400d79f956b2f7c6b7c15612815645f78652b32de9d0de3af213"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBattleEnvironment.HandSelection.cs",
+      "sha256": "0e134e6924acc3fe903b17bb1d14dc99a3b5cb1a5b5f1f088516e1b72adb3fe5"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBattleEnvironment.Intents.cs",
+      "sha256": "ccbac5d26a31275ba83c44b6326c3e9bff3908f85ef9cb40af17fbc2613fd73d"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBattleEnvironment.Narration.cs",
+      "sha256": "7fb5a08ce6e118bb2a8de9415e7774422d9331371b17e14bf74425755db29747"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBattleEnvironment.P3Operations.cs",
+      "sha256": "7232b16882b865d4e16ab9f299a098b534d3358eda76ea180318781a51694545"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBattleEnvironment.Presentation.cs",
+      "sha256": "119e048f0a6fb5b3ec1e8d7363c0e300dda2f43574d6d8ad1efef43c678280d2"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBattleEnvironment.Rewards.cs",
+      "sha256": "eeab6bec7f92d7a0303a53df62da0ac583af88897b680918f81da3862ae7da13"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBattleEnvironment.RoleApi.cs",
+      "sha256": "3a3713b8a6dae0dc24c60b035bb923bd0e5303051c8c26f6a874547688907ab7"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBattleEnvironment.Selection.cs",
+      "sha256": "ce8ddb435875e068e88fad712a0dbbb25ab417aaf2ac072462835c28f8cba647"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBattleEnvironment.SkillEffects.cs",
+      "sha256": "f0856cf161ebb9f4fe93fdad3054c131fd5b2d672d385b4283ddd6966e5768d4"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBattleEnvironment.Skills.cs",
+      "sha256": "d5d6db3e85dab1bcc2c32afc6e9d0e40d9d0b09813d661324e49e94ef307ae05"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBattleEnvironment.Targets.cs",
+      "sha256": "37107cb72aa774cf08144b9bc58a92c400f235bc02dd117584555249b245a6e9"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBattleEnvironment.Terminal.cs",
+      "sha256": "1bad24ead5bab8ea5fb567671fdd3c758ead6684684c627abe1eb436ab04dc7f"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBattleEnvironment.TurnCards.cs",
+      "sha256": "70f97db8a73a43a2b6e0f0a1f53fccdfbbe8e74505d58fd008a1099e2c5c0348"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBattleEnvironment.Turns.cs",
+      "sha256": "f0e4a5d0bcbba3969f81309843e86dfd3b01d08094ea6591c6fa59e6fe7382c8"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBattleFlowPrograms.cs",
+      "sha256": "94fc861086066ee9ff1018f44e5d77ef7e25121738be5bbf9a12b797163cedc2"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBattleWorldImport.cs",
+      "sha256": "70f68432dc332a04caf1977e68d7a70e505680eaf4dd5c3f89f45bb04cdfa84b"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBuffCatalogue.cs",
+      "sha256": "2be04ed7fabe73baa32984fe7f2e07159cd511c0c5b51e9e41606889b5a76b32"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBuffDictionary.cs",
+      "sha256": "c0f6c3a432d8c14f51ff3e98a393d6fb425dfbd1e8b89ed1c37fc6f5066a9e0d"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBuffEnvironment.cs",
+      "sha256": "f0cb04029fad01a3398506c4b722ec3c5f038ebfbbe91c41f8c97a7e8b27ae39"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBuffPresentation.cs",
+      "sha256": "eebf177426caea638c925c3bc5c4422667a2fe43d2db05dd5c4b816db74abfa2"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBuffPrograms.cs",
+      "sha256": "6025897feb0c25d6349399a2847ff6b878001cbdd6f24dd265e07bd0f2bd08f7"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBuffRuntime.cs",
+      "sha256": "81a88a2aa35e4db9f8442a50b824724acb002c5c5c7632f59241c85fd0a7c69e"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeBuffTransport.cs",
+      "sha256": "e7e6b935ff4efadc3bc1b1c5de2f0e38be57bfe688cbf9c3831bae221881bb06"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeCancellationPrograms.cs",
+      "sha256": "16ea34eb1f3519b7c097fbff60bb7dc05090b932944492c5b758ea85fa52882e"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeCancellationSource.cs",
+      "sha256": "b4d119ed2e8ce4d289a31a613d64e69f8c07530691425b7b8335f97853d72b17"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeCapturedCallbacks.cs",
+      "sha256": "c6a96b56e7787c0daa714c81ec7fe7c9a9116198334f0b90f29a39d7fdf847bd"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeCapturedRandom.cs",
+      "sha256": "077c652e19cd44aa649ff643c96442d0d755978566a2878fe4890c3c2d2b868a"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeCaptureSchemas.cs",
+      "sha256": "1cf9eb7375af88e873eb01eb3ba290deb32990aad1a2afdfba9692f0c6098c29"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeCardControllers.cs",
+      "sha256": "5d87fcc33dfa1f22202f366b7795544f9947b4ad6072e06109c9ee45402b92c2"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeCardObjectPrograms.cs",
+      "sha256": "45174f2b66cdfc39da9f05511146f64805ec4e16585c935df66414968619949f"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeCardScriptPrograms.cs",
+      "sha256": "04f36f94421a8780348733cb94987d1bf2b42e3eb48e4ad286e2cbb3d460749c"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeCardViewLifetime.cs",
+      "sha256": "f99e25d6787f39aa9ee3a6c773af315c883ee3a7e246120f81e34cdfa4134095"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeCilEvents.cs",
+      "sha256": "b501ce95aff5d6489f587911078cda79cb9d2844b4d853695770da2d1b578e31"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeCilPrimitives.cs",
+      "sha256": "5b972cd184211842090ee356e6a42b49fb256a9f4afa13bd09c3bae898fe48fd"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeCollections.cs",
+      "sha256": "30c3bb00a185ed11ebec980a0c2660a85c5187753a458164e083006fa06b71a8"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeCombatExtensionPrograms.cs",
+      "sha256": "86615cf576dcfb9ea631c9f14408d2abb3eb6a1f2f1895ce9802dee0d72b0b10"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeCombatNumbers.cs",
+      "sha256": "219fd922731638e4bc85ccd465b5120c0a3ecedb85fdcc721becb7ee951b4446"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeCommandQueue.cs",
+      "sha256": "b09f426936abd537405d7511b80c4d982872d77bdcfacf0548a54fade1381b27"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeComplexCardPrograms.cs",
+      "sha256": "49a81efb2b58f4387494c82741550bb33f18083642665a8ff33ae9e94daa2dd5"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeContinuationQueue.cs",
+      "sha256": "78e35770908f92d3ca59b749fcc26532f4850a754abfd74359e25295848324ae"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeCoroutinePrograms.cs",
+      "sha256": "d8baadf25119d95309dedbb4f73828509c4907c28852ffce385200b0a95011d8"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeCoroutineState.cs",
+      "sha256": "a8ab94685596bfe35d5dc28a7f4a162188d28ed47e6f257ca793453fd8c66a68"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeDelayPromise.cs",
+      "sha256": "9cb3ab52179f7cca465f54bc6e69286a0d3f3168494fb71930d8f95c3da1fabd"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeDescriptionRules.cs",
+      "sha256": "7c199747237e9f22e9a7510820ffc906ff3f8ecf4142d83797b20e02eb2225f8"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeDicePresentation.cs",
+      "sha256": "eb286d121df794f64143b72324d5763685f8e55ee42e7ff1302d40c2666106c6"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeDicePrograms.cs",
+      "sha256": "595f92ce41fc8ef448f1124ced05ce7e2b09c6884ee3e9d76267824a974b08e6"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeDiceRuntime.cs",
+      "sha256": "80b28eb29e889d48282befe471a96738b21dd4650461f164a2a6951abbe5cc2f"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeDiceState.cs",
+      "sha256": "91c94a98ffa5be0f967844aafc539dfc7d485b4c0db63dac4c5d596a616af41e"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeDifficultyPrograms.cs",
+      "sha256": "927329cef90fec6178935b302019efe83aa693c95b1511b13565df63b2a41417"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeDisplayText.cs",
+      "sha256": "aee84439b235aad1f14af196787f24a19c0555e94fd4c90840f0c22e1cfaea92"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeEffectRules.cs",
+      "sha256": "a4ccf919319721adce0e3a55b7632f8ea76469b0af9cf1c90f877bb983c77530"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeEnemyDeathPrograms.cs",
+      "sha256": "3e5c6a9829feed11054c41b1dc9dfee3813da56e923c537b438c44eab2fe5f04"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeEnemyGrowth.cs",
+      "sha256": "b9d74c9f28f79bb33bca040ca2db60c6c7612dabdfc7f23ccce84012728de329"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeEnemySpawnPrograms.cs",
+      "sha256": "42dc08ce986556967fe22bc6aee12af7b51eeaeb588c6a152dc099ba70ab0639"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeEnumerablePrograms.cs",
+      "sha256": "34b9449541b961fc9719ba48dbc5efd6286612433d23980db302dfcd1aae6b42"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeEventBroadcast.cs",
+      "sha256": "0b21e18bd15c19b970894c582897101a028f15deaa73373b05934d2160a1d5a0"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeFlowBuilder.cs",
+      "sha256": "f162667ed1cf49e8595d846f81c9014c11d253e2625ded431f10f1be2c07bde3"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeFrameSchedule.cs",
+      "sha256": "295a5f96b294ac0a5ba54bda9fa737fa6afa7a384897fad72c6caa1e0899bc66"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeHandSelectionImport.cs",
+      "sha256": "98b6b163a3162d8977baa964ac2ef02d8e3eef56fc9fc94856e7938d877b1ccd"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeHandSelectionPrograms.cs",
+      "sha256": "ee4f790dc8494cf2d143858f6809e97eb31e4fa4daca574fbf1c2e715d0b47a7"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeHandSelectionState.cs",
+      "sha256": "c91bc84e243d1fe42ce813bdd4a0455f742b3cafa6d77fb29fdd4bec5d73e626"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeHitRuntime.cs",
+      "sha256": "5b9d24ab1241e5d07020c1eaba08bb9364a25f0c1c196bb11c21e2d698a85809"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeIntegerMaps.cs",
+      "sha256": "d5ed8301cdfd5d7085515fd4d792f068bb24053fcc35ede22e662b821a7c045d"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeIntentHeap.cs",
+      "sha256": "a777955b3c086906c23b3655f4c71f5253754ceaad137febccc7fbe72bc06e9e"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeIntentPrograms.cs",
+      "sha256": "04813256abb34dc049d8bf5fd849dce19b757d05983131cb4e64fd66285ae5f8"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeLifecyclePrograms.cs",
+      "sha256": "eca84623e2fceab1df44fc30fb54629818ce60c9e1b77a69baeed9ec534c8d68"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeLifecycleRuntime.cs",
+      "sha256": "35ed0b0c10d3165d0e57f06837de884da6d7cea017e3829f8e7a9fa4dcc27b30"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeP2Programs.cs",
+      "sha256": "979998c4c80004dc958e24f310794eb80aa46a4407e772e20e820d8058d67bd0"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeP3OperationPrograms.cs",
+      "sha256": "b37147838af136bd17638b6c5306c9520961a038d36c0f0500cc0c83504763b9"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativePlayerLoop.cs",
+      "sha256": "fd3e42f62424af87d250253224267d75345183f4cb09c05c49b4cda97eb50de7"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativePresentationRecipes.cs",
+      "sha256": "643e9a23e2d54599d1ecbae70d979c82f93e3dc0570c6e987af588b9cc8113db"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativePresentationTimeline.cs",
+      "sha256": "c3b35fe0303daca497a062bb54013e8908850dbeafd66f8b3cb81a65a7bf3a11"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativePromiseLifetime.cs",
+      "sha256": "90003de80a0b16de7c2c1331c45c49946f35ec71ab9fd072cfc5e516306c39b7"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeRetrievalProgram.cs",
+      "sha256": "5fe5ae5c7bd790ddba0531959f7d1a08fb0b6378e493805993da0abd721b4da9"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeRewardPrograms.cs",
+      "sha256": "f2175341fea7805c620f8146ed988b0ea97557b2159a341bbbd42590338db5a5"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeRoleWatchers.cs",
+      "sha256": "97ae0d30c2d28b0b637543f44fef42c4a9f3d6a1471a67fc910caad0ce8db7d9"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeScalarPrimitives.cs",
+      "sha256": "7dbb443c0bd673314ab7bef89ea59554d74dcbda1d9b18ac478076203e2bcac3"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeScriptBuffRuntime.cs",
+      "sha256": "d65affe6490808efd5ebb92abffc917c0050c95ee42a56b64798f969bbbc2fb1"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeScriptCombatPrimitives.cs",
+      "sha256": "a847c236242f8153b9aa6301f856453f4e0e17a8b207b43267a6541d4709f983"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeScriptDamageRuntime.cs",
+      "sha256": "6ec3d9f956703c30d5c260625b6caf28ebac6bf0446cc93b4c7da86ff4b0a443"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeScriptDefenceRuntime.cs",
+      "sha256": "784e606c1a6f8c931d552de9c34f167e421004e240037e6fa7d481d190bb0de8"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeScriptDelegate.cs",
+      "sha256": "2b18bc622fbe955f2d7dec7e794b3f2bb06548035d8095a3466c8a1d75f4d389"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeSkillEffectsPrograms.cs",
+      "sha256": "21b54ffbb489f8ef72b60df1d8e60627da3494f87eea9b551e7f500181e5dec4"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeSkillPrograms.cs",
+      "sha256": "0ad0ce73011c1fb45d781f7d81ca36f752ae870ee69ebc47fd987bfd396a3b57"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeSkillSelection.cs",
+      "sha256": "232673ba5f1ac95354e8a837fe091beb2a6ccff09a6d926d7cd0bb34d3de7083"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeSkillSelectionImport.cs",
+      "sha256": "1a46b4039b10677281dbbf9f5ce460296025ddd7eaf3ee75230f78822c0aeccf"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeSnapshotReachability.cs",
+      "sha256": "abf9c97a844eaeb2a5e71212244faed73237cf17eb6a7cbb8efbcd6d14118b42"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeStatusLists.cs",
+      "sha256": "dd474af3baf59214af37589189b5fd37c8c0e2d816b75c8e997dbc373672d9e7"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeStatusRecords.cs",
+      "sha256": "f83e3238b186170638010a16da2380c18b2be9735daccfed3e468662bc62ee04"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeStringMaps.cs",
+      "sha256": "0760ee6e36284640e4c6614ad7716a3f479c9a6cf28157532df527b8cb7552b2"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeTargetPrograms.cs",
+      "sha256": "4e83ae5a680db96176580dac555518f844582f973e3b8427f20395f0c77d7c43"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeTargetRules.cs",
+      "sha256": "100ab3bed8f4c27bf290d61671216089fdeec2911ea35351d18719f74eb5b154"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeTaskCompletion.cs",
+      "sha256": "5418dcce98d7e54c2e109a8cd64ea79e824ba1c64d4d3cf4f8a03373394117ee"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeTaskPool.cs",
+      "sha256": "31c2cd40ecbaa1ff73aeb416f1f707be651a39222fef29ad98fca8f5c69a248e"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeTaskPrograms.cs",
+      "sha256": "61cde139ba0d5f04c3dba01b7c33059433f628d60119da48b1358ed0d74ca752"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeTerminalPrograms.cs",
+      "sha256": "ffb96282ab9f7a3a6e196855c154adfc739bc7f6235a02a90cdabfacae374b93"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeTimedWork.cs",
+      "sha256": "22cc9a417475fa748d594ac96f0c3fb2fa2e51449d74b1ca0203c02b7738cc47"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeTurnCardPrograms.cs",
+      "sha256": "b084b7d0a98ca20d5d149ff5e026e7151a02883b9eee20ec6e1c959c1ed88350"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeTurnPrograms.cs",
+      "sha256": "96c4768b407eeb12aa5ef3f9b1be56e6ff72c2f284a0e5d6666c37363c618b16"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeUnityCoroutineQueue.cs",
+      "sha256": "57533f736c5888e5cd379124516212e3ba2f14e15db45a0dd65a40eb105fc767"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeVitalPrograms.cs",
+      "sha256": "e0c8855a1a981a45553571f05f0174882e74240c4d0a99fc5fb6bd5c9c7f2284"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeVitalRules.cs",
+      "sha256": "bf2b02b2a93b1035f30b833a6491d8fe486a8bd63e61918ca0f54962cc941419"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeVitalRuntime.cs",
+      "sha256": "7c95db1af389246119ac49000ccc511efdf12e7dda4f316929d45a4c2ff8695c"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeWaitPromise.cs",
+      "sha256": "ec4d56550c6601443b1b05a098439478700edcdc986d322b4f76ed86ae74e0c4"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/NativeWhenAny.cs",
+      "sha256": "c2b519f2591ee9f92d131a4dec78512785162b2e8c7e21f15695cb589b5a8bd0"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/OrderedEventKernel.Codec.cs",
+      "sha256": "66e1eaf0db2664a3cef171d17f501353025ee2ca63bc3d081f363f4fbe075885"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/OrderedEventKernel.Continuation.cs",
+      "sha256": "187452d5bf3f6f8bed2acfe8a66a4d5513cf6355f4e50e4968e635e41057a6df"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/OrderedEventKernel.cs",
+      "sha256": "1c3405f433b86f6156efc75a809bbb601cecaf82df9941c261ffa690f807a6f8"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/PooledRandom.cs",
+      "sha256": "bdd0e63ccbbd773fb386242296347df80bcdec8890d25108a2d17556eedb20fc"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/RuleArchive.cs",
+      "sha256": "40ac0c71830eb8020ee33b5a0396c2cd38a082e4a6751fb5a6ffbf83c5d5b796"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/RuleDependencyClosure.cs",
+      "sha256": "172fa150e73a5c99b1e040149f2183c4553290e3c1124e14d761678c528da9c4"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/RuleMachine.cs",
+      "sha256": "9853c0f53ddfc7b71d53453685b11d4093376c99f37d925ae9f018f17a9db742"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/RuleProgram.cs",
+      "sha256": "a4a766c0a183c22a80746f4c421baeb4dcaf34e54f1f279e51546ac24bd0072e"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/RuleProgramJson.cs",
+      "sha256": "c961e7c1268e1569ae9030323f99f04f5f33a98e744d5eaf9e720de76f28c6a9"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/Rules/RuleProgramSet.cs",
+      "sha256": "f9a0f8bcef39cafae4d69808e5afecbe7f69d8dca3dc90d0a78424616675a523"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/SelectionPrompt.cs",
+      "sha256": "4fb99370be752a3fa1488380d5796d00caf53dce3a013a977c89a78b7a1c8c73"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/SnapshotCodec.cs",
+      "sha256": "91062315c7641699c1ec5d375d25dd6e4cc6753787a416ea53fa5853bd8aaa65"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/SnapshotDiff.cs",
+      "sha256": "019d507ea3a6b76e4a68d6d3e4df3e9a4fbf7931ac3a0b163b6591421d650758"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/StateEntityMap.cs",
+      "sha256": "69eccc5c65dacfadf75dc4d90c99f5da598a09f3844f566deb802983270a865c"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore/StateValue.cs",
+      "sha256": "ce3ce424f40d33f975cf11217851f43c6d864519613bf3dca61001e400bde96c"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/ActionContinuationTests.cs",
+      "sha256": "c0014281ec68a090cf832976445695b32769ba5e68fe52916914abffd1326714"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/ActorValueTests.cs",
+      "sha256": "4b38d0564fa2267a07820c2c066a747126e01bd04dff1b78e3bbe9cecada2785"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/AsyncFailureTests.cs",
+      "sha256": "f3d8bbd89abaaa8c27de524439f29f325856711486612568bdaa8d484f7b8dff"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/AsyncProjectionTests.cs",
+      "sha256": "b7b61676800855b556764b7ce9968bace762dc45ca9b4de2f5b8e45abc025d27"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/AtomicBranchTests.cs",
+      "sha256": "4fc63892da18b2a137735fcc4281b8f798a0b5306b81441c01ccd9af3a30c42a"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/AuraToolsExp.BattleCore.Tests.csproj",
+      "sha256": "02b7bf03cfb3ac2f86c4b747ae60f0f2848bd38001e55dbb3677bb2ea181763f"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/BattleEndTests.cs",
+      "sha256": "d25bd26c4f3f5142acbca82d6c6a8923008ec3bbb772afc2b22628d6f2764ce7"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/BuffLifecycleTests.cs",
+      "sha256": "e1d35aa9883d5426fbff421296394e5807a75b8308c949e2bfb5a3299d371385"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/BuffProgramTests.cs",
+      "sha256": "419130ab241a83a0e5009b2fdd7701a58dd7fc17c67b4dd8a0478ed2374cb3fe"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/CaptureBehaviorTests.cs",
+      "sha256": "7889a360285fee3f2d0c15c8406cd50eaf531f2be8ce6c44184d8abdea08781a"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/CilCapturedHeapTests.cs",
+      "sha256": "f41adca2900575d0565f90237090b891fcd5fcb4e128869e35eb4f55950f1ec7"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/CilClosureCompilerTests.cs",
+      "sha256": "e7a5ac2eefbaba04a282fe2c0aa9d7e04a310b72210a999ac9719ec0fd74bfd0"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/CilCompilerTests.cs",
+      "sha256": "8cc930b4737c6175b77328d8553e48c5a22b888d3e6eab7294c403328b15d7f2"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/CilEventBindingTests.cs",
+      "sha256": "35edc35b5879685815c2a7d61f88109b721ad71f95416f9fdcf82339d20977ff"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/CilHeapTests.cs",
+      "sha256": "b2594b5499f562ee3c2f892efc156c84fd761dd0039be09591cd3aa2cde0bc09"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/ComplexSkillTests.cs",
+      "sha256": "0018e4320d94acdf5fa62d0f54bde8f6ac1ec344f42b998bd4e1b836493c4221"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/DeferredScopeTests.cs",
+      "sha256": "a47cbb60e6182abd2388cc48413d259e1517dcf70180bf410c5af66024eff4cb"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/EventContinuationTests.cs",
+      "sha256": "a1101e7774ecc39a17ae24d65229d6219b989ae5214afad3dd4b0505b3851691"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/EventKernelTests.cs",
+      "sha256": "0d684e4f157fedaf5c3b459410f7396a257c6cce82c9a496b3479e91f64d495a"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/GuardedCallTests.cs",
+      "sha256": "a3926136a2287240a1102a98cd0fe6e2c990191542932baee59a59585199c90f"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/IntentHeapTests.cs",
+      "sha256": "14de94738d648a97b85ebbbd1a5a34646a761d0acf195857396aa87d6e58cce2"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/LifecycleContinuationTests.cs",
+      "sha256": "acaf5b8cd161788fe68b379a611e5249e4a900e6db27587e96605d0f8bdb8931"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/MechanicalSurfaceTests.cs",
+      "sha256": "73c7fe3d2d9cd17377085031a2c4d6cd61e45071ec8d89d88bc2c4eedc5a20f6"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/NativeCilGoldenTests.cs",
+      "sha256": "c58051e05e7d010ab278c09265fb0aedc64856e2c550c4b079bfad8df537f4fa"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/NativeCommandQueueTests.cs",
+      "sha256": "a38afc41363e1e814a0a8692ca15be0e4ce76e09febc34fa1eaa1b6fc56ce108"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/NativeDelayTests.cs",
+      "sha256": "5bef651b7fea9fc55fe0aa2f2d5788859cb36e801e99b35ca92a1dbb3d1e3627"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/NativeIntegerMapTests.cs",
+      "sha256": "a8d37fd04002f6580d8743cc4f53ec421b08846334d92a65ba17a6ae9c74c00d"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/NativeNumberGoldenTests.cs",
+      "sha256": "8d6a79bd4c145863cc9fc2ce9a1d37530bbbb765149c9577391fa7da7aaed43e"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/PresentationFenceTests.cs",
+      "sha256": "c1b50159d737fde28f2e2c808f0dcd53575a379fb04b9c8e2133bf8f4672c0f6"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/Program.cs",
+      "sha256": "596ca7fb92624d60ccc25b6a495673cc21a9d1b100a4ea3def20412522e21e62"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/RoleWatcherTests.cs",
+      "sha256": "9a95f0bd5a3b5349e87c167a351bc3ff8438013f844b066defa71774146182af"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/RulePrimitiveTests.cs",
+      "sha256": "6ea674836f8afe51d4a841e3169313eb4177a76fe6ab308df74372f752b59417"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/ScriptDefenceContinuationTests.cs",
+      "sha256": "b9d8667cbbfdfbd04130bce1c76c1b88b89a49fd724a0168557362004450ff71"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/TargetRuleTests.cs",
+      "sha256": "3b72651645c8dbaae6c8349f107a629b47ff02490c5fed69ff151dc38d27bfa2"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/VitalContinuationTests.cs",
+      "sha256": "0aa83de0194fbe774a14d146f51202b9a5588bd82418cf8ebfac38a9445d489d"
+    },
+    {
+      "path": "AuraToolsExp.BattleCore.Tests/VitalRuleTests.cs",
+      "sha256": "b2302e5e27ad8dddb940a16903f97c7a4633f1a48434b3c77b352632b8efa9f8"
+    },
+    {
+      "path": "Managed/AllScripts.dll",
+      "sha256": "8887d333db482ad066f1e6dfab77ff89a7412c4800a50c1131d9def71c94e90d"
+    },
+    {
+      "path": "Managed/UniTask.dll",
+      "sha256": "6a0968aac90869b77765c264b76981fa8813422319d18af5bffd025288e92f42"
+    },
+    {
+      "path": "Managed/Witch.Core.dll",
+      "sha256": "435399e8c25dbb401bcf3ce64414a986eb8ba10d3521554f6d6e1c72bd986577"
+    },
+    {
+      "path": "Managed/Witch.dll",
+      "sha256": "17f9f212b1dfea9d075e43393b2e83a0da1f1c15f2a54cdb36a432c8a305566b"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/ActionCases.cs",
+      "sha256": "50c1482a65fc257c541c5474994629f729f22e3325be41af8cb49c47f37fc16f"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/ActionIdentityComparison.cs",
+      "sha256": "875e4bbe584f004dcb3dc5a2caf6399804081c8aecba5267a4e6ca9037baa094"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/AsyncHostCases.cs",
+      "sha256": "100d1d25d47fb1ef6c21493d8740060a10f1c3f1228b0f42d8f11c66e2bf4a30"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/AsyncRuleScenario.cs",
+      "sha256": "23fa35eb1d8af9030cc2c45b525fffc91daf2898dd3a807c7b18af49684cae60"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/AuraToolsBattleProbe.csproj",
+      "sha256": "83e737aba981131d5726ed10f4c7aec2ce0348edf9481d0d8702f9af758ff3a5"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/BattleEndCases.cs",
+      "sha256": "7e45bbf79265e6e517b2cdd93bf2826918448b637310af18b4338fe57ba1803b"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/BuffCases.cs",
+      "sha256": "0d8bc80149dc3e901cc93317eef75e366a8fee7dc952cb72063b50be27c9d04f"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/BuffCreationCases.cs",
+      "sha256": "f2537f5b15d6a9802beac6a7239fcd182863cddd20901cb7c17f3715fce65b25"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/BuffTransportCases.cs",
+      "sha256": "a8c701851cfa56872213b7af35868bd141e6c2162b8d5a7954caec3bf1e65574"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/CancellationScenario.cs",
+      "sha256": "4c521a58a5bfd320a47d01e6b426626c061f42aae56c940087ae24c045484f6b"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/CilScalarCases.cs",
+      "sha256": "0f2b926a0554e5cfb467154ee860c7260cd3c08e33d6d232c477a397214c35d9"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/CompiledBuffCases.cs",
+      "sha256": "10b2f066219f526ea2e31ef72e734be64b7d995685f79a72a62893ffe699b64f"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/ContinuationQueueScenario.cs",
+      "sha256": "7f3de364327a9ff566b87c081afd447edc106a251433d5e6eaf99a7cd2b6f67d"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/DifficultyCases.cs",
+      "sha256": "57b9d54251874380a25522c7c7a19fea3b3368ff74d9871b238b472bf3c59a9c"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/DifficultyScenario.cs",
+      "sha256": "54b3d9e0d96016788ff2c24b632f436a4588f41dda468a96a9687e892cad3549"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/EventOrderingScenario.cs",
+      "sha256": "27598cf63334ab635476cfd9d520468d028fc64278d2e20a0381c7160e100f95"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/IntentHostCases.cs",
+      "sha256": "eab0df7f66568922b46a1a9b24481e89b732e2edb688286eab445fcf51d7daa0"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/LegacyBuffLifecycleOracle.cs",
+      "sha256": "0296b091f93f59bd6ffa301e697f94429e869c73b3d96653c6272bd2022e59eb"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/LegacyDeathOracle.cs",
+      "sha256": "a8a77d04d7651a6e044227d58a7c62d3020ef5abba30ad461ed9cb8f217dc31e"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/LegacyStatusResolutionOracle.cs",
+      "sha256": "cfa5f576cdf01ab1ca316f1e3d1e713df9cde9b2cb99259ee7e6d1d442728eb9"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/LifecycleHostCases.cs",
+      "sha256": "0c995f3edc9364cd2bbd4db294d3ded26ebc30ed9566ca06141608ef26656fd3"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/LiteralProgramCases.cs",
+      "sha256": "060d8407e6f88077117bca4ee01c63e36c35f63a7558f51340a13cee12782149"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/NativeActionComparison.cs",
+      "sha256": "f040dac4d601e33a3a2cf7f645e3f2339a9bf387a4a2fc140b8f47aae4d0973c"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/NativeAsyncProjection.cs",
+      "sha256": "7740cc103166fb16d4772caf09f958d6cbb4d4cfc24dd9f4d7e75a9b9c3047f3"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/NativeBattleEndObservation.cs",
+      "sha256": "006c6dfa4cadff12274408a76fd61ca93d303978f85105097be96dd0abc07c28"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/NativeCommandCapture.cs",
+      "sha256": "a12234c686d04812b3e9298ade4c14e23d3c3d76a29e202ad30ca1e846cd2bd7"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/NativeDelayTrace.cs",
+      "sha256": "0adbda8fb855c4ff1433252cb75c99118d7f788a310c9c836c99cc382a0d5a5e"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/NativeEventComparison.cs",
+      "sha256": "9d9f7a34e00692c1871ce0e7a17a3175a2cef8b6442d3941503375b40453b965"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/NativeFrameTrace.cs",
+      "sha256": "7fb25783182727cb4f4f8e893cd0f23d328517db3179092a90f0dee8e8823c71"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/NativeMapTransitionObservation.cs",
+      "sha256": "e3b3bdd0c80425e0c4cf385c3a99c4e22c4fc58514ae8a9cc6e5924798f3289b"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/NativeMechanicalSurface.cs",
+      "sha256": "b1fd47ef058b1f821d210136a99015eb9a911efded391a69bf60150c77707de0"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/NativeProgramTrace.cs",
+      "sha256": "37e53f191cfb8cdc0e6687b4b2f33ee63e33aff505c26a9d8bfbb1a335783bee"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/NativeVitalObservation.cs",
+      "sha256": "5b07f2f9a5a5ec37568a0b073c58b8e44f7c274c6e37434104f242df7ee09455"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/NumberCases.cs",
+      "sha256": "9e88eea99c1d0d3e39b288b13d86bb7186a4244bf7d7eaf6ea59f328799d2655"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/PlayerLoopScenario.cs",
+      "sha256": "8004786a787163fa396f180ba924c38f65d00c5efbae5fbab624c5a9c098eedc"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/PresentationRandomCases.cs",
+      "sha256": "7c93c2a1b675b4776d4a1fbf540e1d733f1b40753a01006633e415f7ee1e2636"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/PrimitiveCases.cs",
+      "sha256": "028a43ffad4bbe92d719e006f8172f788d9b86a8d99bb5e5c01f30acf35f57bb"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/Probe.cs",
+      "sha256": "655ff450cbb6a63790cb58b11f0d1928d11706c9f6df5c7be54bbd1abda89d55"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/RetrievalProgramScenario.cs",
+      "sha256": "30ca0a047e401dc443f5d3087579040c00ab67dd73349ac6a640664cf98a3b77"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/RuleArchiveScenario.cs",
+      "sha256": "f2acff4a3a3ef030ce2f39d0e8179e57275011f695f51007fba1eb596b89583d"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/RuleMachineScenario.cs",
+      "sha256": "5113b63aec75fefb828e234eacda52266284dc2b57ac8bab3d39f0c293eca6e7"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/SkillCases.cs",
+      "sha256": "5bb4715dbd66d9a92a8de3fda36ee6126ee09c46e78d98a003344f2da3e9296a"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/TargetCases.cs",
+      "sha256": "ef67d1f480b71ea0ba276f2784e32ea292878bb966595a58dd4c6ab8d845b56e"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/TaskCompletionScenario.cs",
+      "sha256": "e064a3a608a684e307b81c800e960bc8f6fa6a101728da573bbc9961ef93a9df"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/TaskPoolScenario.cs",
+      "sha256": "02585d1f30366dfe5be10314d9103b2671d6073b8bd2c0e8d8da008de9c8153f"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/VitalCases.cs",
+      "sha256": "f7909506fab629c34821bd1432acd9cb91211b531ff76a9ccbec852ac1559169"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/WaitUntilScenario.cs",
+      "sha256": "94f10301c3218f506e614b374b7e1ca032008c3b0408a548f0e2946515476612"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/WhenAnyScenario.cs",
+      "sha256": "4a5a219d2af061a6fc3ede72d03b70c8ffd4360ac1d3cc861ce933c00ba9d0c9"
+    },
+    {
+      "path": "tools/AuraToolsBattleProbe/WorldTransitionCase.cs",
+      "sha256": "c42d876fd75162e8a4ac30a70f6869569a6d04c960fed7c7b5088cc73eb6ce98"
+    },
+    {
+      "path": "tools/AuraToolsRuleAudit/AuditTests.cs",
+      "sha256": "aad882096062ee537aeb80071b2d6fe0b5b87afd1ad671c205eafbaade0f6ebe"
+    },
+    {
+      "path": "tools/AuraToolsRuleAudit/AuraToolsRuleAudit.csproj",
+      "sha256": "2de5cb982437b842bdff2f602c16b3b8f3eb17d5141e8439bf2f39a0d74f2954"
+    },
+    {
+      "path": "tools/AuraToolsRuleAudit/ControlFlowAudit.cs",
+      "sha256": "76a66abc09ca7057f0249f8e037a72d8db3da3a07c9280a5decf174dab4136a4"
+    },
+    {
+      "path": "tools/AuraToolsRuleAudit/Program.cs",
+      "sha256": "28812e9a81238f93ab8ec5e759703b6c20b891ca2e6c9fddbaaa24fd1db6704e"
+    },
+    {
+      "path": "tools/AuraToolsRuleAudit/QualificationLedger.cs",
+      "sha256": "4cac58911a639f47ce32d3bfc9b5f517cd5fd3621e1124a8343588b80d7cc0b0"
+    },
+    {
+      "path": "tools/AuraToolsRuleAudit/QualificationTests.cs",
+      "sha256": "9c1e437e79c0671c2629429e76206949a7db57bbc07959736f40001d39146390"
+    },
+    {
+      "path": "tools/AuraToolsRuleAudit/ScopeAudit.cs",
+      "sha256": "cd4b680fe0e26384cf8391b6f2c2e6f15f75140569083bc5eca429560fc88ea7"
+    },
+    {
+      "path": "tools/AuraToolsWorldProbe/AuraToolsWorldProbe.csproj",
+      "sha256": "c2da5b8a58bde7eaa52c404bc4f31e10ad97a7b3d81b9a3ae223805c911b4624"
+    },
+    {
+      "path": "tools/AuraToolsWorldProbe/Program.cs",
+      "sha256": "e966fd69f86f9342a69ddf2d4a6e2f03227ae061a7f4a2d50329f94c9f2d332f"
+    },
+    {
+      "path": "tools/AuraToolsWorldProbe/WorldBatch.cs",
+      "sha256": "5be6ab659bffb54927c345685c7912f9016a4683f011597d6c0581a3b9340544"
+    },
+    {
+      "path": "tools/game-acceptance-scenarios.json",
+      "sha256": "1520a68f1077810b5b321003e3ff8d95f3808eb114c1f4da3e8ff4a3296cecac"
+    },
+    {
+      "path": "tools/modules/AuraGameAcceptance.psm1",
+      "sha256": "91a33895c92fe242a3a08c9bf3c7dcb9fe90e073829d5fe5bec048cdfd83b61c"
+    },
+    {
+      "path": "tools/Test-AuraGame.ps1",
+      "sha256": "7cd9aee261f822ff4eab3a070b9c1bf33782582c7739012399ec8fbd43174e01"
+    },
+    {
+      "path": "tools/Test-AuraToolsWorldBatch.ps1",
+      "sha256": "289c4fc39fdd5a188c26081c45e0fcbe9b9b20ecf4954c954170b9701c49e2bb"
+    }
+  ]
+}

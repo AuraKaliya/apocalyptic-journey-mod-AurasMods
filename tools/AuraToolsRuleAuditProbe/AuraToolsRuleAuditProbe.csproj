@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><TargetFramework>net472</TargetFramework><LangVersion>latest</LangVersion><Nullable>enable</Nullable><AssemblyName>AuraToolsRuleAuditProbe</AssemblyName></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../GameAcceptance/AuraToolsModIsolation.cs" Link="AuraToolsModIsolation.cs" />
+    <Reference Include="Witch"><HintPath>../../Managed/Witch.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Witch.Core"><HintPath>../../Managed/Witch.Core.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Loxodon.Framework.Obfuscation"><HintPath>../../Managed/Loxodon.Framework.Obfuscation.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.CoreModule"><HintPath>../../Managed/UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Newtonsoft.Json"><HintPath>../../Managed/Newtonsoft.Json.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="netstandard"><HintPath>../../Managed/netstandard.dll</HintPath><Private>false</Private></Reference>
+  </ItemGroup>
+</Project>

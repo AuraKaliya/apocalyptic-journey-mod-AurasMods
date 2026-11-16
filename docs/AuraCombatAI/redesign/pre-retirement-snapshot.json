@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "recordId": "autobattle-before-retirement-20261025",
+  "stage": "pre-retirement-snapshot-not-retired",
+  "createdUtc": "2026-10-25T11:46:34.684528+00:00",
+  "head": "b362ea5b984e887b5ca3e4ece45a03db58f43fb9",
+  "inventorySha256": "6c2e52e1d52f2e41a9c636efbb1d0ef1a39b462adc871ab6b8e963f8a8c07b2f",
+  "fileCount": 289,
+  "fileBytes": 56255948,
+  "worktreeStatus": " M AuraToolsExp/Scripts/Aura.Shared.dll\n M AuraToolsExp/Scripts/Aura.Skin.Native.dll\n M AuraToolsExp/Scripts/Entry.dll\n M AuraToolsExp/TrainingWorker/AuraFoundationTrainer.ControlCenter.exe\n M AuraToolsExp/TrainingWorker/AuraFoundationTrainer.SimulationViewer.exe\n M AuraToolsExp/TrainingWorker/AuraFoundationTrainer.Worker.exe\n M Terrias/Scripts/Aura.Director.DetourBackend.dll\n M Terrias/Scripts/Aura.Shared.dll\n M Terrias/Scripts/Aura.Skin.Native.dll\n M Terrias/Scripts/Entry.dll\n M docs/AuraCombatAI/README.md\n?? \"docs/AuraCombatAI/15-\\350\\207\\252\\345\\212\\250\\346\\210\\230\\346\\226\\227\\351\\207\\215\\350\\256\\276\\350\\256\\241\\345\\237\\272\\347\\272\\277.md\"\n?? \"docs/AuraCombatAI/16-\\347\\212\\266\\346\\200\\201\\350\\247\\204\\345\\210\\231\\344\\270\\216Token\\345\\256\\236\\346\\226\\275\\345\\220\\210\\345\\220\\214.md\"\n?? \"docs/AuraCombatAI/17-\\346\\216\\250\\347\\220\\206\\350\\256\\255\\347\\273\\203\\344\\270\\216\\351\\252\\214\\346\\224\\266\\350\\256\\241\\345\\210\\222.md\"\n?? \"docs/AuraCombatAI/18-\\346\\227\\247\\346\\250\\241\\345\\235\\227\\351\\200\\200\\345\\275\\271\\344\\270\\216\\347\\211\\210\\346\\234\\254\\350\\256\\260\\345\\275\\225\\350\\256\\241\\345\\210\\222.md\"\n?? docs/AuraCombatAI/redesign/\n",
+  "restoreContract": "Recover selected exact bytes from files/ paths against the recorded Git baseline; do not reset or overwrite unrelated work.",
+  "excluded": "External user data, installed runtimes, unlisted working files, product installation and any claim of runtime qualification.",
+  "archiveRelativePath": "output/auratools-ai-redesign/20261025-before-retirement/legacy-snapshot.zip",
+  "archiveBytes": 21562617,
+  "archiveSha256": "64323cf7ef4b9f016baa50084a161ed75b97a8c821fdf10ead28ba5ae34a7ebb",
+  "verifiedFiles": 289,
+  "verification": "Archive CRC and all per-file lengths/SHA-256 read back successfully; current inventoried sources also still match.",
+  "archiveAvailability": "Local workspace output; not a remote or published release archive.",
+  "retirementExecuted": false,
+  "implementationStarted": false
+}

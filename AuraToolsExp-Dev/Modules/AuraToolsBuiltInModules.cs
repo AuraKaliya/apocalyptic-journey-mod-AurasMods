@@ -5,8 +5,8 @@ using System.Linq;
 using AuraCg.Shared;
 using AuraToolsExp.Dll.Config;
 using AuraToolsExp.Dll.Features.AdventureArchive;
+using AuraToolsExp.Dll.Features.BattleCapture;
 using AuraToolsExp.Dll.Features.Audio;
-using AuraToolsExp.Dll.Features.AutoBattle;
 using AuraToolsExp.Dll.Features.CardRefresh;
 using AuraToolsExp.Dll.Features.CardVisual;
 using AuraToolsExp.Dll.Features.Cg;
@@ -50,12 +50,12 @@ internal static class AuraToolsBuiltInModules
             SafeBoxModule(),
             CardRefreshModule(),
             PixelEmojiModule(),
-            AutoBattleModule(),
             ModSyncModule(),
             LobbyStatusModule(),
             DamageStatisticsModule(),
             BattleReplayModule(),
             AdventureArchiveModule(),
+            BattleCaptureModule(),
             DiagnosticsModule(),
             SkillCgModule(),
             CardUseCgModule(),
@@ -64,6 +64,14 @@ internal static class AuraToolsBuiltInModules
             ModHealthModule()
         };
     }
+
+    private static IAuraToolModule BattleCaptureModule() => Module(
+        AuraToolModuleIds.BattleCapture, "records", 435, 43,
+        TextCatalog.Text("战斗状态导出"), TextCatalog.Text("手动保存当前战斗状态与规则缺口说明。"),
+        _ => BattleCaptureRuntime.Initialize(), () => true, _ => { },
+        () => State(AuraToolModuleIds.BattleCapture, true, TextCatalog.Text("用于规则核对")),
+        BattleCapturePage.Show, new[] { TextCatalog.Text("战斗"), TextCatalog.Text("规则"), TextCatalog.Text("导出") },
+        showEnableControl: false, iconKey: AuraToolModuleIds.AdventureArchive);
 
     private static IAuraToolModule FileLoggingModule()
     {
@@ -557,48 +565,6 @@ internal static class AuraToolsBuiltInModules
             new[] { TextCatalog.Text("冒险"), TextCatalog.Text("档案"), TextCatalog.Text("时间线"), TextCatalog.Text("快照"), TextCatalog.Text("对局") });
     }
 
-    private static IAuraToolModule AutoBattleModule()
-    {
-        return Module(
-            AuraToolModuleIds.AutoBattle,
-            "intelligence",
-            410,
-            90,
-            TextCatalog.Text("自动战斗"),
-            TextCatalog.Text("选择模型并配置自动接管与运行预算。"),
-            context => AuraToolsAutoBattleRuntime.Initialize(context.ModConfig),
-            () => AuraToolsConfigService.MatchExperience.AutoBattle.Enabled,
-            enabled =>
-            {
-                AuraToolsConfigService.MatchExperience.AutoBattle.Enabled = enabled;
-                AuraToolsConfigService.SaveAutoBattle();
-                if (!enabled)
-                {
-                    AuraToolsAutoBattleRuntime.SetActive(false);
-                }
-            },
-            () =>
-            {
-                var settings = AuraToolsConfigService.MatchExperience.AutoBattle;
-                var status = AuraToolsAutoBattleRuntime.SnapshotModelApplicationStatus();
-                var summary = string.IsNullOrWhiteSpace(settings.SelectedModelId)
-                    ? TextCatalog.Text("尚未选择模型")
-                    : AutoBattleModeLabel(status.EffectiveMode)
-                      + " · " + ShortModelId(settings.SelectedModelId);
-                return State(
-                    AuraToolModuleIds.AutoBattle,
-                    settings.Enabled,
-                    summary,
-                    attention: status.ModelIsolatedForBattle
-                        ? status.Diagnostic
-                        : AuraToolsAutoBattleRuntime.TrainingRecorderDiagnostic,
-                    experimental: true);
-            },
-            AuraToolsAutoBattleSettingsPage.Show,
-            new[] { "AI", TextCatalog.Text("自动战斗"), TextCatalog.Text("模型"), TextCatalog.Text("配置"), TextCatalog.Text("导入"), TextCatalog.Text("策略"), TextCatalog.Text("接管") },
-            experimental: true);
-    }
-
     private static IAuraToolModule SkillCgModule()
     {
         return Module(
@@ -943,17 +909,6 @@ internal static class AuraToolsBuiltInModules
         return value == DamageMeterTeamFilters.Friendly
             ? TextCatalog.Text("友方")
             : value == DamageMeterTeamFilters.Enemy ? TextCatalog.Text("敌方") : TextCatalog.Text("全部阵营");
-    }
-
-    private static string AutoBattleModeLabel(string value)
-    {
-        return value switch
-        {
-            "shadow" => TextCatalog.Text("观察模式"),
-            "trial" => TextCatalog.Text("试用"),
-            "full" => TextCatalog.Text("正式接管"),
-            _ => TextCatalog.Text("未应用")
-        };
     }
 
     private static string ShortModelId(string value)
