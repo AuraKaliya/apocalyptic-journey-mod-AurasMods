@@ -7,8 +7,8 @@ public static class NativeP3OperationPrograms
 {
     public const string Prefix="native:framework/p3-operation/";
     public static readonly IReadOnlyDictionary<string,string[]> ForEach=new Dictionary<string,string[]>{
-        ["AddCard"]=new[]{"definition"},["AddCardByData"]=new[]{"definition","tags"},["SetPower"]=new[]{"value"},["ShuffleDeck"]=System.Array.Empty<string>(),["ShuffleHand"]=System.Array.Empty<string>(),
-        ["ChangeMoney"]=new[]{"value","changeMax"},["RunImmediately"]=new[]{"buff","eventName"},["ChangeRound"]=System.Array.Empty<string>(),["ThrowCard"]=new[]{"count","type"}};
+        ["AddCardById"]=new[]{"definition"},["AddCard"]=new[]{"definition"},["AddCardByData"]=new[]{"definition","tags"},["SetPower"]=new[]{"value"},["ShuffleDeck"]=System.Array.Empty<string>(),["ShuffleHand"]=System.Array.Empty<string>(),
+        ["ChangeMoney"]=new[]{"value","changeMax"},["RunImmediately"]=new[]{"buff","eventName"},["ChangeRound"]=System.Array.Empty<string>(),["ThrowCard"]=new[]{"count","type"},["BurnCard"]=new[]{"count","type"}};
     public static IReadOnlyList<RuleProgram> All{get;}=Build();
     private static NativeFlowBuilder B()=>new("native.p3.");
     private static RuleProgram[] Build()
@@ -30,6 +30,8 @@ public static class NativeP3OperationPrograms
             {
                 b.Primitive("native.extension.is-player","local","target");b.Branch("local","local");b.Return();b.Label("local");
                 if(name=="AddCard"||name=="AddCardByData"){if(name=="AddCard")b.C("tags",StateValue.Text(""));b.C("withTags",StateValue.Boolean(name=="AddCardByData"));b.Primitive("native.adventure-script.combat-add-card","","definition","tags","withTags");}
+                if(name=="AddCardById"){b.I("add-card-id","created","definition");b.Branch("created","draw");b.Return();b.Label("draw");b.I("require-ui");b.C("one",StateValue.Int32(1));b.Call(NativeTurnCardPrograms.Prefix+"draw","","target","one");}
+                if(name=="BurnCard"){b.I("require-ui");b.Call(NativeHandSelectionPrograms.Prefix+"burn","","executor","count","type");}
                 if(name=="SetPower")b.I("set-power","","value");
                 if(name=="ShuffleHand"||name=="ShuffleDeck")
                 {if(name=="ShuffleHand")b.I("shuffle-hand");b.Primitive("native.turn-card.has-discard","has");b.Branch("has","event");b.Jump("shuffle");b.Label("event");b.C("name",StateValue.Text("Shuffle"));b.Primitive("native.flow.event","event","target","name");b.C("nil",StateValue.Reference(0));b.Emit("event","nil","nil");b.Label("shuffle");if(name=="ShuffleDeck")b.Primitive("native.turn-card.shuffle");else b.I("shuffle-without-used");}

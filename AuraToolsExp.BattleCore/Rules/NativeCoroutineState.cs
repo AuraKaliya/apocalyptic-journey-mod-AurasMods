@@ -62,6 +62,35 @@ public static class NativeCoroutineState
         .Where(id => Read(state, id).Fields["phase"].AsText() == "selection")
         .Select(id => new NativeCoroutineChoice(id, ReadFrames(state, id).Last().Prompt ?? throw new InvalidOperationException("Saved choice is absent."))).ToArray();
 
+    /// <summary>Snapshot admission for prompts stored in owned coroutine frames rather than the foreground stack.</summary>
+    internal static bool HasOwnedSelection(IReadOnlyDictionary<long, StateEntity> entities, RuleIdentity rules, ExecutionStamp execution)
+    {
+        var battle = entities.Values.Single(e => e.Kind == EntityKind.Battle);
+        if (!battle.Fields.TryGetValue(Registry, out var registered)) return false;
+        var found = false; var prompts = new HashSet<long>();
+        foreach (var id in registered.AsReferences())
+        {
+            var task = entities[id];
+            if (task.Definition != Definition) throw new ArgumentException("Unknown registered coroutine owner.");
+            if (task.Fields["phase"].AsText() != "selection") continue;
+            if (task.Fields["run"].AsText() != execution.RunId || task.Fields["battle"].AsText() != execution.BattleId || task.Fields["control"].AsText() != execution.ControlSessionId ||
+                task.Fields["universe"].AsText() != rules.UniverseHash || task.Fields["encoding"].AsText() != rules.EncodingHash || task.Fields["scenario"].AsText() != rules.ScenarioHash ||
+                task.Fields[NativeTaskCompletion.Prefix + "status"].AsText() != nameof(NativeTaskStatus.Pending))
+                throw new ArgumentException("Selection coroutine identity or completion state differs.");
+            var frames = task.Fields["frames"].AsReferences();
+            if (frames.Count == 0 || frames.Distinct().Count() != frames.Count) throw new ArgumentException("Selection coroutine lacks an owned frame stack.");
+            foreach (var frame in frames)
+                if (entities[frame].Definition != FrameDefinition || entities[frame].OwnerId != id) throw new ArgumentException("Selection frame belongs to another coroutine.");
+            var fields = entities[frames.Last()].Fields;
+            if (!fields.ContainsKey("prompt/id")) throw new ArgumentException("Selection coroutine has no pending prompt.");
+            var prompt = new SelectionPrompt(fields["prompt/id"].AsInt64(), fields["prompt/candidates"].AsReferences(), fields["prompt/minimum"].AsInt32(), fields["prompt/maximum"].AsInt32(),
+                fields["prompt/ordered"].AsBoolean(), fields["prompt/cancel"].AsBoolean(), fields["prompt/selected"].AsReferences());
+            if (!prompts.Add(prompt.Id)) throw new ArgumentException("Duplicate owned selection identity.");
+            found = true;
+        }
+        return found;
+    }
+
     internal static long MinimumFrameIdentity(SnapshotBuilder state)
     {
         var control = state.Entities.Values.Single(e => e.Kind == EntityKind.ControlBudget);

@@ -5,7 +5,7 @@ using System.Linq;
 namespace AuraToolsExp.BattleCore.Rules;
 public sealed partial class NativeBattleEnvironment
 {
-    private IEnumerable<KeyValuePair<string,RulePrimitive>> P3OperationBindings=>new[]{"cards-by-rarity","add-damage-filter","received-damage","arguments","clear-status","route","immediate-owner","set-power","shuffle-hand","shuffle-without-used","money-total","money-value","money-debt","at-least","damage-filter","damage-calculate","reverse","destroy-actions","update-relic-show","available-cards","save-card-context","save-animation-context","restore-card-context","use-animation-init","use-animation"}.Select(key=>new KeyValuePair<string,RulePrimitive>("native.p3."+key,(s,a)=>new NativeBattleEnvironment(s,this).P3Operation(key,a)));
+    private IEnumerable<KeyValuePair<string,RulePrimitive>> P3OperationBindings=>new[]{"add-card-id","require-ui","cards-by-rarity","add-damage-filter","received-damage","arguments","clear-status","route","immediate-owner","set-power","shuffle-hand","shuffle-without-used","money-total","money-value","money-debt","at-least","damage-filter","damage-calculate","reverse","destroy-actions","update-relic-show","available-cards","save-card-context","save-animation-context","restore-card-context","use-animation-init","use-animation"}.Select(key=>new KeyValuePair<string,RulePrimitive>("native.p3."+key,(s,a)=>new NativeBattleEnvironment(s,this).P3Operation(key,a)));
     private long SaveCardContext(long config)
     {
         var executor=Ref(config,"executor");var id=CilHeap.Next(state);state.Entities[id]=new StateEntity(id,EntityKind.StateBlock,"aura:card-executor-context/v1",executor,StateLifetime.Continuation,new Dictionary<string,StateValue>{["Self"]=Field(executor,"Self"),["Target"]=Field(executor,"Target"),["Object"]=StateValue.References(NativeStatusLists.Read(state,NativeStatusLists.ObjectList(state,executor)))});return id;
@@ -19,6 +19,13 @@ public sealed partial class NativeBattleEnvironment
             case "clear-status":Write(id,"status",StateValue.Reference(0));return null;
             case "route":return StateValue.Boolean(TrySendOnline(id,a[1].AsText(),Enumerable.Range(0,Int(a[2].AsReference(),"length")).Select(index=>Field(a[2].AsReference(),index.ToString()).AsText()).ToArray()));
             case "immediate-owner":var buff=Field(id,"buffs").AsReferences().FirstOrDefault(b=>Field(b,"BuffId").AsText()==a[1].AsText());return StateValue.Reference(buff==0?0:Ref(buff,"executor"));
+            case "require-ui": if (!Bool(battle,"ui/present")) throw new NullReferenceException(); return null;
+            case "add-card-id":
+                var cleaned=NativeCardRequest.NormalizeId(NativeCilPrimitives.Text(a[0]));
+                if(string.IsNullOrEmpty(cleaned)||!definitions.Values.Any(d=>(string?)d["type"]=="Card"&&(string?)d["id"]==cleaned))return StateValue.Boolean(false);
+                var appended=NewConfig(cleaned!,"Card",player,false);Zone(CardZoneKind.Draw,Cards(CardZoneKind.Draw).Concat(new[]{appended}));
+                foreach(var tag in NativeCardRequest.IdRequestTags(Field(appended,"vars/Tag").AsText()))Write(appended,"cachedTag/"+tag,StateValue.Boolean(true));
+                Write(appended,"tagsCached",StateValue.Boolean(true));return StateValue.Boolean(true);
             case "set-power":SetPlayerPower(NativeCombatNumbers.TextToInt(a[0].AsText(),culture));return null;
             case "shuffle-hand":foreach(var card in Cards(CardZoneKind.Hand).ToArray()){RemoveHandCard(card);BeginCardExit(card,false);Zone(CardZoneKind.Draw,Cards(CardZoneKind.Draw).Concat(new[]{card}));}return null;
             case "shuffle-without-used":var draw=Cards(CardZoneKind.Draw);Zone(CardZoneKind.Draw,draw.Where(card=>!CardTag(card,"Inherent")).Concat(draw.Where(card=>CardTag(card,"Inherent"))));NativePresentationTimeline.Request(state,battle,"shuffle",1f,NativeTurnCardPrograms.Prefix+"shuffle-finish");return null;

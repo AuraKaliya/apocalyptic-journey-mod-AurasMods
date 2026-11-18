@@ -115,6 +115,7 @@ internal sealed partial class NativeCapturePass
 
     private long CapturedObject(object value, long owner, int depth)
     {
+        if (value is GameRuntimeData) return CaptureRuntimeData(value);
         if(value is CardItem)return CaptureCardView(value,owner);
         if (value is ScriptExecutor.DiceWrapper || value is Dice || value is Dice.State) return CaptureDiceObject(value);
         if (value is IDictionary<string, string> strings) return CaptureStringMap(strings);

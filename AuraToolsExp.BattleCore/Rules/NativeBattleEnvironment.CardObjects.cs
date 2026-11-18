@@ -6,7 +6,7 @@ namespace AuraToolsExp.BattleCore.Rules;
 public sealed partial class NativeBattleEnvironment
 {
     private IEnumerable<KeyValuePair<string,RulePrimitive>> CardObjectBindings=>new[]{"config","data","executor","tags","tag","reverse","equal","not-equal","payload-card","new-config","clone","effect-add","hand","deck","used","permanent","relics","ench","tag-check","create","burn-config","epoch","burn-delay","refresh-tags","transform-self","transform-begin","transform-finish","destroy-native-owner","destroy-view","float-text"}
-        .Concat(new[]{"as-config","buff-id","starts-with"}).Select(key=>new KeyValuePair<string,RulePrimitive>("native.card-object."+key,(s,a)=>new NativeBattleEnvironment(s,this).CardObjectStep(key,a)));
+        .Concat(new[]{"data-config","burn-pile","instance-equal","matching-view","detached-burn-begin","detached-burn-finish","as-config","buff-id","starts-with"}).Select(key=>new KeyValuePair<string,RulePrimitive>("native.card-object."+key,(s,a)=>new NativeBattleEnvironment(s,this).CardObjectStep(key,a)));
     private IEnumerable<KeyValuePair<string,RulePrimitive>> PayloadBindings=>programs.Values.SelectMany(p=>p.Instructions).Where(i=>i.Code==RuleCode.Invoke&&i.Key.StartsWith("native.payload.",StringComparison.Ordinal)).Select(i=>i.Key).Distinct().Select(key=>new KeyValuePair<string,RulePrimitive>(key,(s,a)=>s.Entities[a[0].AsReference()].Fields["field/"+key.Substring(15)]));
     private long CardView(long config)=>state.Entities[config].Fields.TryGetValue("hand/viewIdentity",out var live)?live.AsInt64():Field(config,"inPlay/viewIdentity").AsInt64();
     private long CloneConfig(long original)
@@ -49,6 +49,16 @@ public sealed partial class NativeBattleEnvironment
                 var original=a[1].AsReference();var created=CloneConfig(original);if(state.Entities[adventure].Fields.TryGetValue("role/enchantment/"+Field(original,"vars/InstanceID").AsText(),out var ench))Write(adventure,"role/enchantment/"+Field(created,"vars/InstanceID").AsText(),ench);RequestCreatedCard(created);return null;
             case "effect-add":
                 var root=NativeCollections.Resolve(state,id);var buff=root.Owner;var effect=a[1].AsReference();Write(buff,root.Items,StateValue.References(Field(buff,root.Items).AsReferences().Concat(new[]{effect})));Write(buff,root.Version,StateValue.Int32(unchecked(Int(buff,root.Version)+1)));var owner=state.Entities[buff].OwnerId;Write(owner,"effects",StateValue.References(Field(owner,"effects").AsReferences().Concat(new[]{Ref(effect,"config")})));NativeBuffPresentation.Apply(state,"effects-changed",buff,buffCatalogue,Enqueue);return null;
+            case "burn-pile":return StateValue.References(Cards((CardZoneKind)a[0].AsInt32()));
+            case "instance-equal":return StateValue.Boolean(NativeCardRequest.SameInstance(state,id,a[1].AsReference()));
+            case "matching-view":
+                var match=Cards((CardZoneKind)a[0].AsInt32()).FirstOrDefault(c=>NativeCardRequest.SameInstance(state,c,a[1].AsReference()));
+                return StateValue.Reference(match==0?0:CardView(match));
+            case "detached-burn-begin":
+                var detached=CilHeap.Next(state);state.Entities[detached]=new StateEntity(detached,EntityKind.StateBlock,"aura:detached-card-view/v1",id,StateLifetime.Continuation,
+                    new Dictionary<string,StateValue>{["config"]=a[0],["destroyed"]=StateValue.Boolean(false),["burning"]=StateValue.Boolean(true)});return StateValue.Reference(detached);
+            case "detached-burn-finish":NativePresentationTimeline.Request(state,id,"burn-deck-card",GameDuration(1.8f),NativeSkillEffectsPrograms.Prefix+"destroy-detached-view");return null;
+            case "data-config":return StateValue.Reference(NativeCardRequest.DataUpdateConfig(state,id));
             case "burn-config":return StateValue.Reference(Null(id)?0:Ref(id,"config"));
             case "epoch":return StateValue.Int64(state.Entities.Keys.Max());
             case "burn-delay":foreach(var work in NativePresentationTimeline.Read(state).Where(work=>work>a[2].AsInt64()).ToArray()){var timeline=state.Entities[work];if(timeline.Fields["recipe"].AsText()=="burn-card"&&state.Entities[timeline.OwnerId].OwnerId==id)Write(work,"duration",StateValue.Float32(timeline.Fields["duration"].AsFloat32()+GameDuration(a[1].AsFloat32())));}return null;

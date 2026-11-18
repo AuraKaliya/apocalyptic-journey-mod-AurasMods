@@ -163,7 +163,7 @@ public sealed class BattleSnapshot
             if (!promptIds.Add(frame.Prompt.Id)) throw new ArgumentException("Duplicate prompt identity.");
             foreach (var id in frame.Prompt.Candidates) CheckRef(id);
         }
-        if (boundary == DecisionBoundary.Selection && Frames.All(x => x.Prompt == null)) throw new ArgumentException("Selection boundary has no pending prompt.");
+        if (boundary == DecisionBoundary.Selection && Frames.All(x => x.Prompt == null) && !global::AuraToolsExp.BattleCore.Rules.NativeCoroutineState.HasOwnedSelection(lookup, rules, execution)) throw new ArgumentException("Selection boundary has no pending prompt.");
     }
     public RuleIdentity Rules { get; }
     public ExecutionStamp Execution { get; }
@@ -223,7 +223,7 @@ public sealed class SnapshotBuilder
             if (!frames.Add(frame.Id)) throw new ArgumentException("Duplicate continuation frame."); Reference(frame.OwnerId); Fields(frame.Locals); Fields(frame.CommittedEffects);
             if (frame.Prompt == null) continue; if (!prompts.Add(frame.Prompt.Id)) throw new ArgumentException("Duplicate prompt identity."); foreach (var id in frame.Prompt.Candidates) Reference(id);
         }
-        if (Boundary == DecisionBoundary.Selection && Frames.All(f => f.Prompt == null)) throw new ArgumentException("Selection boundary has no pending prompt.");
+        if (Boundary == DecisionBoundary.Selection && Frames.All(f => f.Prompt == null) && !global::AuraToolsExp.BattleCore.Rules.NativeCoroutineState.HasOwnedSelection(Entities, Rules, Execution)) throw new ArgumentException("Selection boundary has no pending prompt.");
         Entities.Validated();
     }
     public BattleSnapshot Build()

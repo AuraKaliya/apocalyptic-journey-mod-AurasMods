@@ -394,7 +394,7 @@ public static class CilRuleCompiler
         }
         Push(new CilValue("i4")); return fallthrough;
     }
-    private static bool Reference(string type) => type == "null" || type == "text" || type == "object" || type.StartsWith("heap:", StringComparison.Ordinal) || type.StartsWith("delegate:", StringComparison.Ordinal) || type.StartsWith("array:", StringComparison.Ordinal) || type.EndsWith("-list",StringComparison.Ordinal) || new[]{"actor","card-manager","role","card-view","unity-object","string-set","float-map"}.Contains(type) || type == "config" || type == "executor" || type == "vars" || type == "int-map" || type == "status" || type == "buff" || type == "dice-wrapper" || type == "dice" || type == "dice-state";
+    private static bool Reference(string type) => type == "null" || type == "text" || type == "object" || type.StartsWith("heap:", StringComparison.Ordinal) || type.StartsWith("delegate:", StringComparison.Ordinal) || type.StartsWith("array:", StringComparison.Ordinal) || type.EndsWith("-list",StringComparison.Ordinal) || new[]{"runtime-data","actor","card-manager","role","card-view","unity-object","string-set","float-map"}.Contains(type) || type == "config" || type == "executor" || type == "vars" || type == "int-map" || type == "status" || type == "buff" || type == "dice-wrapper" || type == "dice" || type == "dice-state";
 
     private static List<Op> Decode(MethodInfo method, byte[] bytes)
     {

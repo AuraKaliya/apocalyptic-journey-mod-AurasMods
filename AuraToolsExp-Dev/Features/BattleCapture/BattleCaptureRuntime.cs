@@ -137,6 +137,7 @@ internal sealed partial class NativeCapturePass
         CopyMap(ReadField(role, "SpecialVarMap"), adventure, "role/special/");
         adventure["stringMaps/special"] = StateValue.Reference(ReadField(role, "SpecialVarMap") is IDictionary<string, string> specials ? CaptureStringMap(specials) : 0);
         CopyMap(ReadField(runtime, "Gain"), adventure, "account/gain/");
+        adventure["account/runtime"] = StateValue.Reference(CaptureRuntimeData(runtime));
         CopyScalars(fight, battle, "fight/", "fightType", "level", "waitCount", "readyCount", "SumOfEnemyPositive", "EnemyHp", "wantLevel", "IsFake", "isReplayingRemoteActionCommand");
         battle["fight/present"] = StateValue.Boolean(true);
         PutScalar(battle, "network/serverActive", ReadField(typeof(Mirror.NetworkServer), "active"));

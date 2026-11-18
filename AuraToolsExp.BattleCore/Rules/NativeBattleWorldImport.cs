@@ -38,7 +38,7 @@ public static class NativeBattleWorldImport
         {
             var method = (string)entry["Method"]!;
             if ((string?)entry["State"] != "suspended" || ((JArray?)entry["Handles"])?.Count > 1) throw new NotSupportedException("Native coroutine has an executing or ambiguous handle lifetime.");
-            if(handSelection!=null&&((string)entry["Method"]!).Contains("FightUI+<"+(handSelection.Locals["throwing"].AsBoolean()?"Throw":"CardToAction")+">")&&(int?)entry["Iterator"]==(int?)inventory["SelectionGraphRoots"]?["handIterator"])continue;
+            if(handSelection!=null&&((string)entry["Method"]!).Contains("FightUI+<"+NativeHandSelectionImport.Mode(handSelection)+">")&&(int?)entry["Iterator"]==(int?)inventory["SelectionGraphRoots"]?["handIterator"])continue;
             if (!new[] { "FightManager+<DOAllAction>", "FightManager+<DoAction>", "FightPlayer+<DoAction>", "StatusManager+<PlayGraveAnimationState>", "UniTaskExtensions+ToCoroutineEnumerator" }.Any(method.Contains))
                 throw new NotSupportedException("Capture after the active native operation finishes: " + method);
         }

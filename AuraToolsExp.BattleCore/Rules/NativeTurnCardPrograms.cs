@@ -18,11 +18,11 @@ public static class NativeTurnCardPrograms
         var result = new List<RuleProgram>(); var b = B();
         b.I("burn-allowed", "allowed", "card", "force"); b.Branch("allowed", "burn"); b.Return();
         b.Label("burn"); Emit(b, "BurnCard"); b.I("burn-remove", "empty", "card"); b.Branch("empty", "empty"); b.Jump("view");
-        b.Label("empty"); Emit(b, "NoCard"); b.Label("view"); Script(b, "InitScript"); b.I("burn-visual", "", "card"); b.Return(); result.Add(b.Build(Prefix + "burn", "card", "force"));
+        b.Label("empty"); Emit(b, "NoCard"); b.Label("view"); Script(b, "InitScript", false); b.I("burn-visual", "", "card"); b.Return(); result.Add(b.Build(Prefix + "burn", "card", "force"));
         b = B(); b.I("discard-remove", "empty", "card"); b.Branch("empty", "empty"); b.Jump("discard"); b.Label("empty"); Emit(b, "NoCard");
         b.Label("discard"); b.I("discard-zone", "dropped", "card"); b.Branch("dropped", "script"); b.Return();
         b.Label("script"); b.I("fight-active", "active"); b.Branch("active", "drop"); b.Jump("view");
-        b.Label("drop"); b.Call(NativeActionPrograms.Prefix + "drop", "", "card"); b.Label("view"); Script(b, "InitScript"); b.I("discard-visual", "", "card"); b.Return(); result.Add(b.Build(Prefix + "discard", "card"));
+        b.Label("drop"); b.Call(NativeActionPrograms.Prefix + "drop", "", "card"); b.Label("view"); Script(b, "InitScript", false); b.I("discard-visual", "", "card"); b.Return(); result.Add(b.Build(Prefix + "discard", "card"));
 
         foreach (var retain in new[] { false, true })
         {

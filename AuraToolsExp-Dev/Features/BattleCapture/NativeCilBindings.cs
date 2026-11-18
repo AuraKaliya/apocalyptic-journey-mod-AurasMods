@@ -15,6 +15,7 @@ internal sealed class NativeCilBindings : ICilInstructionBindings
         if (type.IsArray && type.GetArrayRank() == 1 && !type.GetElementType()!.IsValueType) { var element = TypeOf(type.GetElementType()!); if (!element.StartsWith("opaque:", StringComparison.Ordinal)) return "array:" + element; }
         var collection=CollectionType(type);if(collection!=null)return collection;
         if (type.IsByRef) return "&" + TypeOf(type.GetElementType()!);
+        if (type == typeof(GameRuntimeData)) return "runtime-data";
         if (type == typeof(object)) return "object";
         if (typeof(OtherObj).IsAssignableFrom(type)) return "actor";
         if (type == typeof(IntPtr)) return "method";
@@ -51,6 +52,7 @@ internal sealed class NativeCilBindings : ICilInstructionBindings
     }
     public CilEffectBinding? Resolve(MemberInfo member)
     {
+        if(member is FieldInfo gain && gain.DeclaringType == typeof(GameRuntimeData) && gain.Name == "Gain") return new CilEffectBinding(new[]{"runtime-data"}, "int-map", "native.runtime.gain");
         if(member is FieldInfo pile&&pile.DeclaringType==typeof(FightCardManager)&&pile.Name=="cardList")return new CilEffectBinding(new[]{"card-manager"},TypeOf(pile.FieldType),"native.card-object.deck");
         if(member is FieldInfo payload&&payload.DeclaringType!.IsValueType&&typeof(ISourceData).IsAssignableFrom(payload.DeclaringType))return new CilEffectBinding(new[]{TypeOf(payload.DeclaringType)},TypeOf(payload.FieldType),"native.payload."+payload.Name,booleanResult:payload.FieldType==typeof(bool));
         if(member is FieldInfo viewField&&typeof(CardItem).IsAssignableFrom(viewField.DeclaringType!))
@@ -91,6 +93,8 @@ internal sealed class NativeCilBindings : ICilInstructionBindings
         if(type!=null&&typeof(CardItem).IsAssignableFrom(type))
         {
             if(name=="Reverse")return Primitive("native.p3.reverse");if(name=="get_Tags")return Primitive("native.card-object.tags");if(name=="get_scriptExecutor")return Primitive("native.card-object.executor");if(name=="get_isReverse")return Primitive("native.card-object.reverse");
+            if(name=="DataUpdate")return new CilEffectBinding(inputs,result,NativeCardObjectPrograms.Prefix+"data-update",operation:RuleCode.Call);
+            if(name=="InternalBurning")return new CilEffectBinding(inputs,result,NativeCardObjectPrograms.Prefix+"internal-burn",operation:RuleCode.Call);
             if(name=="Burning")return new CilEffectBinding(inputs,result,NativeCardObjectPrograms.Prefix+"burn",operation:RuleCode.Call);
             if(name=="RefreshTag")return new CilEffectBinding(inputs,result,NativeCardObjectPrograms.Prefix+"refresh",operation:RuleCode.Call);
             if(name=="TransformToConfiguredType")return new CilEffectBinding(inputs,result,NativeCardObjectPrograms.Prefix+"transform",operation:RuleCode.Call);
@@ -134,6 +138,7 @@ internal sealed class NativeCilBindings : ICilInstructionBindings
         if (type == typeof(ScriptExecutor.PlayerInfo) && name == "get_SkillTime" && parameters.Length == 0) return Primitive("native.int-map.skill-time");
         if (type == typeof(ScriptExecutor.PlayerInfo))
         {
+            if (name == "Getsave") return Primitive("native.runtime.instance");
             if (name == "EventTrigger") return new CilEffectBinding(inputs, result, NativeCombatExtensionPrograms.Prefix + "emit-global", operation: RuleCode.Call);
             if (name == "get_PlayerCount") return Primitive("native.extension.player-count");
             if (name == "get_enemyCount") return Primitive("native.extension.enemy-count");
@@ -175,6 +180,7 @@ internal sealed class NativeCilBindings : ICilInstructionBindings
         }
         if (type == typeof(ScriptExecutor) || type == typeof(IScriptExecutor))
         {
+            if (name == "BurnCardByData") return new CilEffectBinding(inputs,result,NativeCardObjectPrograms.Prefix+"burn-by-data",operation:RuleCode.Call);
             if (name == "UpdateSkillTime") return Primitive("native.extension.refresh-skills");
             if (name == "GetEnemy" || name == "GetPartner") return Primitive("native.actor." + (name == "GetEnemy" ? "enemy" : "partner"));
             if (name == "GetcardsByRarity") return Primitive("native.p3.cards-by-rarity");

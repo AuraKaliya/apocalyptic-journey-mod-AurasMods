@@ -52,6 +52,7 @@ public sealed partial class Probe
         yield return Stable();
         var exported = BattleRulesExport.Capture(); File.WriteAllBytes(Path.Combine(Output, "action-catalogue.aurarules"), exported.Bytes);
         var catalogue = RuleArchive.ReadCandidate(exported.Bytes);
+        yield return FifthRepairCase(catalogue);
         var types = new Dictionary<string, NativeDamageType>();
         foreach (var name in new[] { "Normal", "True", "Dot", "Heal" })
         {
