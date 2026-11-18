@@ -40,7 +40,7 @@ public static class CilCapturedHeap
             throw new NotSupportedException("Legacy capture lacks executable delegate content identity.");
         var identity = "cil:callback/" + module.AsText() + "/" + token.AsInt32() + "/" + callback.Fields["method"].AsText();
         var program = programs.SingleOrDefault(p => p.Id == identity)
-            ?? throw new NotSupportedException("Captured delegate method is absent or ambiguous.");
+            ?? throw new NotSupportedException("Captured delegate method is absent or ambiguous: " + identity);
         var receiver = callback.Fields["target"].AsReference(); Closure(receiver);
         staged.Entities[id] = new StateEntity(id, EntityKind.StateBlock, "cil:delegate/v1", 0, StateLifetime.Instance, new Dictionary<string, StateValue> {
             ["program"] = StateValue.Symbol(program.Id), ["fingerprint"] = StateValue.Text(program.Fingerprint), ["target"] = StateValue.Reference(receiver), ["arity"] = StateValue.Int32(program.Parameters.Count - 1) });

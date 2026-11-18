@@ -8,7 +8,7 @@ using Newtonsoft.Json.Linq;
 
 internal static class WorldBatch
 {
-    internal static int Run(string evidenceDirectory, string outputDirectory)
+    internal static int Run(string evidenceDirectory, string outputDirectory, string? singleAdventureCase = null)
     {
         var input = Path.GetFullPath(evidenceDirectory); var output = Path.GetFullPath(outputDirectory);
         if (Directory.Exists(output)) throw new IOException("Use a new batch output directory."); Directory.CreateDirectory(output);
@@ -35,14 +35,19 @@ internal static class WorldBatch
         var rules = RuleArchive.ReadCandidate(Read(manifest["catalogue"]!));
         var damage = ((JObject)manifest["damageAssets"]!).Properties().ToDictionary(p => p.Name,
             p => new NativeDamageType((bool)p.Value["IgnoreDefend"]!, (bool)p.Value["CanUseTough"]!, (string)p.Value["PopUpType"]!));
-        BattleSnapshot Admit((BattleSnapshot Snapshot, JObject Document) capture)
+        BattleSnapshot Admit((BattleSnapshot Snapshot, JObject Document) capture, bool ordinary = false)
         {
             var blobs = ((JObject)capture.Document["Blobs"]!).Properties().ToDictionary(p => p.Name, p => (string)p.Value!);
             foreach (var blob in blobs) if (Hash(Convert.FromBase64String(blob.Value)) != blob.Key) throw new InvalidDataException("Native blob hash changed.");
-            return NativeBattleWorldImport.Import(capture.Snapshot, rules, (JObject)capture.Document["AsyncInventory"]!, blobs);
+            return ordinary
+                ? NativeAdventureWorldImport.Import(capture.Snapshot, rules, (JObject)capture.Document["AsyncInventory"]!, blobs)
+                : NativeBattleWorldImport.Import(capture.Snapshot, rules, (JObject)capture.Document["AsyncInventory"]!, blobs);
         }
         var rows = new JArray(); var ids = new HashSet<string>();
-        var cases = (JArray)manifest["cases"]!;
+        var recorded = (JArray)manifest["cases"]!;
+        var cases = singleAdventureCase != null ? new JArray(recorded.Single(row => (string?)row["id"] == singleAdventureCase)) : recorded;
+        var adventure = cases.Any(c => ((string?)c["id"])?.StartsWith("adventure-", StringComparison.Ordinal) == true);
+        BattleSnapshot? chained = null;
         foreach (var item in cases)
         {
             var id = (string)item["id"]!; if (!Regex.IsMatch(id, "^[A-Za-z0-9_-]+$") || !ids.Add(id)) throw new InvalidDataException("Invalid case identity.");
@@ -53,7 +58,50 @@ internal static class WorldBatch
                 var before = Capture(item["before"]!); var original = SnapshotCodec.SemanticFingerprint(before.Snapshot);
                 var frames = JArray.Parse(System.Text.Encoding.UTF8.GetString(Read(item["frames"]!)));
                 if (frames.Count == 0 || frames.Count > 20000) throw new InvalidDataException("Invalid clock trace extent.");
-                var world = Admit(before); var environment = new NativeBattleEnvironment(world, rules, damage); var args = item["arguments"]!;
+                if ((string?)item["operation"] == "reward-money")
+                {
+                    var predictedReward = CompareRewardMoney.Predict(Admit(before, true), rules, damage, frames, row);
+                    File.WriteAllBytes(Path.Combine(output, id + ".aubs"), SnapshotCodec.Encode(predictedReward));
+                    var actualReward = Capture(item["after"]!);
+                    var differences = CompareRewardMoney.Differences(predictedReward, actualReward.Snapshot);
+                    File.WriteAllText(Path.Combine(output, id + "-diff.json"), differences.ToString());
+                    row["differences"] = differences.Count;
+                    row["sourceUnchanged"] = original == SnapshotCodec.SemanticFingerprint(before.Snapshot);
+                    row["success"] = differences.Count == 0 && (bool)row["sourceUnchanged"]!;
+                    if (singleAdventureCase == null && chained != null)
+                    {
+                        try
+                        {
+                            chained = CompareRewardMoney.Predict(chained, rules, damage, frames, new JObject());
+                            var chainedDifferences = CompareRewardMoney.Differences(chained, actualReward.Snapshot);
+                            File.WriteAllText(Path.Combine(output, id + "-chain-diff.json"), chainedDifferences.ToString());
+                            row["continuousSuccess"] = chainedDifferences.Count == 0;
+                        }
+                        catch (Exception error) { row["continuousError"] = error.ToString(); chained = null; }
+                    }
+                    continue;
+                }
+                if ((string?)item["operation"] is "fight-win" or "reward-close-next")
+                {
+                    if (singleAdventureCase == "adventure-next") chained = Admit(before, true);
+                    if (chained == null) throw new InvalidOperationException("The preceding independent transition has no state to continue.");
+                    var operation = (string)item["operation"]!;
+                    var priorEpoch = chained.Execution;
+                    var transition = new AdventureTransitionComparison(chained, rules, damage);
+                    chained = operation == "fight-win"
+                        ? transition.Settle(frames, item["arguments"]!)
+                        : transition.InitializeNext(frames, item["arguments"]!);
+                    File.WriteAllBytes(Path.Combine(output, id + ".aubs"), SnapshotCodec.Encode(chained));
+                    var observed = Capture(item["after"]!).Snapshot;
+                    var diff = operation == "fight-win"
+                        ? CompareRewardMoney.Differences(chained, observed)
+                        : AdventureTransitionComparison.NextBattleDifferences(chained, observed, priorEpoch);
+                    File.WriteAllText(Path.Combine(output, id + "-diff.json"), diff.ToString());
+                    row["differences"] = diff.Count; row["instructions"] = transition.Instructions;
+                    row["phases"] = frames.Count; row["boundary"] = chained.Boundary.ToString(); row["success"] = diff.Count == 0;
+                    continue;
+                }
+                var world = Admit(before, adventure); var environment = new NativeBattleEnvironment(world, rules, damage); var args = item["arguments"]!;
                 if ((string?)item["operation"] == "play")
                 {
                     var rejected = false; try { environment.Play((long)args["card"]!, 0); } catch (NotSupportedException) { rejected = true; }
@@ -61,6 +109,7 @@ internal static class WorldBatch
                 }
                 var session = (string)item["operation"]! switch {
                     "play" => environment.Start((long)args["card"]!, (long)args["target"]!),
+                    "burn-confirm" => ConfirmBurn(environment, world, (long)args["card"]!),
                     "hit" => environment.StartHit(world, (long)args["owner"]!, (int)args["amount"]!, (string)args["damageType"]!, (string)args["sourceDefinition"]!, (string)args["sourceUnit"]!),
                     "state" => environment.StartStateChange(world, (long)args["owner"]!, (long)args["value"]!),
                     "intent/execute" => environment.StartIntentAction(world, (long)args["owner"]!),
@@ -91,12 +140,24 @@ internal static class WorldBatch
                     }
                 }
                 var predicted = driver.Snapshot;
+                if (adventure) chained = predicted;
                 if (original != SnapshotCodec.SemanticFingerprint(before.Snapshot)) throw new InvalidOperationException("Prediction mutated its source.");
                 File.WriteAllBytes(Path.Combine(output, id + ".aubs"), SnapshotCodec.Encode(predicted));
                 // The native outcome is read only after prediction has finished.
-                var after = Capture(item["after"]!); var afterWorld = Admit(after);
+                var after = Capture(item["after"]!); var afterWorld = Admit(after, adventure);
                 var expected = NativeActionComparison.Project(NativeMechanicalSurface.Project(predicted), before.Snapshot, rules.Programs);
-                var actual = NativeActionComparison.Project(NativeMechanicalSurface.Project(after.Snapshot), before.Snapshot, rules.Programs);
+                var actualSurface = after.Snapshot;
+                if (adventure)
+                {
+                    var observation = actualSurface.Fork();
+                    var admittedRole = afterWorld.Entities.Single(entity => entity.Kind == EntityKind.Adventure);
+                    var originalRole = observation.Entities[admittedRole.Id];
+                    foreach (var key in new[] { NativeAdventureContract.Admitted, "map/layoutVisualCount", "destiny/baseCost" })
+                        originalRole = originalRole.WithField(key, admittedRole.Fields[key]);
+                    observation.Entities[originalRole.Id] = originalRole;
+                    actualSurface = observation.Build();
+                }
+                var actual = NativeActionComparison.Project(NativeMechanicalSurface.Project(actualSurface), before.Snapshot, rules.Programs);
                 foreach (var pair in NativeAsyncProjection.Project(predicted)) expected["async/" + pair.Key] = pair.Value;
                 foreach (var pair in NativeAsyncProjection.Project(afterWorld)) actual["async/" + pair.Key] = pair.Value;
                 var diffs = expected.Keys.Concat(actual.Keys).Distinct(StringComparer.Ordinal).OrderBy(k => k, StringComparer.Ordinal)
@@ -109,15 +170,30 @@ internal static class WorldBatch
                 row["restores"] = restores; row["instructions"] = instructions; row["phases"] = frames.Count; row["sourceUnchanged"] = true;
                 row["boundary"] = predicted.Boundary.ToString(); row["success"] = diffs.Length == 0 && geometry.All(g => g.WithinTolerance) && restores > 0 && predicted.Boundary == DecisionBoundary.Action;
             }
-            catch (Exception error) { row["error"] = error.ToString(); }
-            row["milliseconds"] = watch.Elapsed.TotalMilliseconds; row["profile"] = JArray.FromObject(profile.Samples); rows.Add(row);
-            File.WriteAllText(Path.Combine(output, id + "-report.json"), row.ToString());
-            Console.WriteLine(id + ": " + ((bool)row["success"]! ? "passed" : "FAILED") + "; " + row["differences"] + " differences; " + row["error"]);
+            catch (Exception error) { row["error"] = error.ToString(); if (adventure) chained = null; }
+            finally
+            {
+                row["milliseconds"] = watch.Elapsed.TotalMilliseconds; row["profile"] = JArray.FromObject(profile.Samples); rows.Add(row);
+                File.WriteAllText(Path.Combine(output, id + "-report.json"), row.ToString());
+                Console.WriteLine(id + ": " + ((bool)row["success"]! ? "passed" : "FAILED") + "; " + row["differences"] + " differences; " + row["error"]);
+            }
         }
         var expectedIds = new[] { "card_2", "card_1", "perceivecard_1", "card_1-with-buff", "intent-execute", "intent-end-round", "intent-update-cooldowns", "intent-plan", "state-NoAction", "state-Default", "lifecycle", "enemy-death" };
-        var success = ids.SetEquals(expectedIds) && rows.All(r => (bool?)r["success"] == true);
-        var report = new JObject { ["schemaVersion"] = 1, ["kind"] = "independent-world-comparison", ["success"] = success, ["qualified"] = false,
+        var expectedCases = singleAdventureCase != null ? new[] { singleAdventureCase } : adventure
+            ? new[] { "adventure-burn", "adventure-victory", "adventure-gold", "adventure-next" } : expectedIds;
+        var success = ids.SetEquals(expectedCases) && rows.All(r => (bool?)r["success"] == true) &&
+            (!adventure || singleAdventureCase != null || rows.Any(row => (bool?)row["continuousSuccess"] == true));
+        var report = new JObject { ["schemaVersion"] = 1, ["kind"] = adventure ? "independent-adventure-comparison" : "independent-world-comparison", ["success"] = success, ["qualified"] = false,
             ["trainingEligible"] = false, ["nativeOutcomeInjected"] = false, ["inputManifestSha256"] = Hash(manifestBytes), ["cases"] = rows };
         File.WriteAllText(Path.Combine(output, "report.json"), report.ToString()); return success ? 0 : 1;
+    }
+
+    private static NativeActionSession ConfirmBurn(NativeBattleEnvironment environment, BattleSnapshot world, long card)
+    {
+        var choice = NativeCoroutineState.Choices(world.Fork()).Single();
+        var view = choice.Prompt.Selected.Single();
+        if (world.Entities.Single(entity => entity.Id == view).Fields["config"].AsReference() != card)
+            throw new InvalidDataException("The confirmed card differs from the captured burn selection.");
+        return environment.ResumeCoroutineChoice(world, choice.Task, choice.Prompt.Id, SelectionEndReason.Confirmed, new[] { view });
     }
 }

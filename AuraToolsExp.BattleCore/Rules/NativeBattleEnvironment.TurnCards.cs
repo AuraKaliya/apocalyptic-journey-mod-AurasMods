@@ -48,7 +48,15 @@ public sealed partial class NativeBattleEnvironment
                 Write(card, "hand/ignore", StateValue.Boolean(true)); Write(card, "hand/hasDone", StateValue.Boolean(true)); Write(card, "hand/enabled", StateValue.Boolean(false));
                 var fightCards = Field(battle, "rawCardView/FightcardList").AsReferences().ToList(); fightCards.Remove(card); Write(battle, "rawCardView/FightcardList", StateValue.References(fightCards));
                 return StateValue.Boolean(RemoveHandCard(card));
-            case "burn-visual": BeginCardExit(card, true); return null;
+            case "burn-visual":
+                BeginCardExit(card, true);
+                if (Field(battle, "fight/fightType").AsInt64() != 0 && state.Entities[battle].Fields.ContainsKey("achievement/burnedCardsThisBattle"))
+                {
+                    var burnCount = unchecked(Int(battle, "achievement/burnedCardsThisBattle") + 1);
+                    Write(battle, "achievement/burnedCardsThisBattle", StateValue.Int32(burnCount));
+                    UpdateNativeAchievement("burn_20", burnCount, 20);
+                }
+                return null;
             case "discard-remove": return StateValue.Boolean(RemoveHandCard(card));
             case "discard-zone":
                 if (NativeCilPrimitives.TryRead(state.Entities[card], "HasBurn", out var burned) && burned.AsText() == "True") return StateValue.Boolean(false);
@@ -75,7 +83,7 @@ public sealed partial class NativeBattleEnvironment
                 var order = !keep && Bool(interaction, "selection/automatic") ? Cards(CardZoneKind.Hand).AsEnumerable() : Cards(CardZoneKind.Hand).AsEnumerable().Reverse();
                 return StateValue.References(order.Where(id => keep ? !chosen.Contains(id) && !CardTag(id, "Retain") : chosen.Contains(id)));
             case "selection-finish":
-                Write(interaction, "selection/selected", StateValue.References(Array.Empty<long>())); Write(interaction, "ui/SpecialCount", StateValue.Int32(0));
+                RemoveFields(interaction, key => key is "selection/selected" or "selection/viewList"); Write(interaction, "ui/SpecialCount", StateValue.Int32(0));
                 Write(interaction, "ui/selectConfirmed", StateValue.Boolean(false)); Write(interaction, "ui/CanBeforeEnd", StateValue.Boolean(false)); Write(interaction, "ui/InIEn", StateValue.Boolean(false));
                 RemoveFields(interaction, key => key == "ui/SelectType"); Write(interaction, "ui/SelectType/isNull", StateValue.Boolean(true)); Write(interaction, "card/canUse", StateValue.Boolean(true)); return null;
             case "capacity": return StateValue.Boolean(Cards(CardZoneKind.Hand).Count + Cards(CardZoneKind.PendingCreation).Count < Int(battle, "handCapacity"));

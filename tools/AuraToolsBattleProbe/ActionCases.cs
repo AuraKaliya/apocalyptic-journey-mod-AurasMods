@@ -20,7 +20,7 @@ public sealed partial class Probe
         UnityEngine.Application.targetFrameRate = 30; UnityEngine.Application.runInBackground = true; UnityEngine.QualitySettings.vSyncCount = 0;
         // This scenario supplies explicit card inputs. Desktop pointer position
         // must not create unrecorded hover continuations in the isolated game.
-        foreach (var input in UnityEngine.Object.FindObjectsByType<UnityEngine.EventSystems.BaseInputModule>(UnityEngine.FindObjectsInactive.Include, UnityEngine.FindObjectsSortMode.None)) input.enabled = false;
+        DisablePointerInput();
         details["externalPointerInput"] = "disabled-in-isolated-fixture";
         Singleton<GameRuntimeData>.Instance.settingTable.SetValue("角色配音", "关闭");
         foreach (var module in new[] { AuraToolModuleIds.SkillCg, AuraToolModuleIds.CardUseCg, AuraToolModuleIds.EventCg, AuraToolModuleIds.DamageStatistics, AuraToolModuleIds.BattleReplay,
@@ -30,10 +30,14 @@ public sealed partial class Probe
             if (!result.Success) throw new InvalidOperationException("Cannot configure isolated baseline module: " + module);
         }
     }
-    private IEnumerator ActionCase()
+    private static void DisablePointerInput()
     {
         foreach (var input in UnityEngine.Object.FindObjectsByType<UnityEngine.EventSystems.BaseInputModule>(UnityEngine.FindObjectsInactive.Include, UnityEngine.FindObjectsSortMode.None)) input.enabled = false;
         foreach (var tooltip in UnityEngine.Object.FindObjectsByType<Witch.UI.KeywordDisplay>(UnityEngine.FindObjectsInactive.Include, UnityEngine.FindObjectsSortMode.None)) tooltip.isHover = false;
+    }
+    private IEnumerator ActionCase()
+    {
+        DisablePointerInput();
         yield return Until(() => Singleton<GameConfigManager>.Instance.isFontWarmup, "native font warmup completes before world admission", 180);
         details["fontWarmupCompleted"] = true;
         yield return Stable();

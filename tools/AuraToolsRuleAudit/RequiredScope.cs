@@ -5,7 +5,8 @@ namespace AuraToolsRuleAudit;
 /// <summary>Freeze evidence-backed entry identities and conservative domains without certifying unknown semantics.</summary>
 internal static class RequiredScope
 {
-    internal static JObject Build(JObject baseline, JObject effective, JObject compilation, JObject contract, string contractHash)
+    internal static JObject Build(JObject baseline, JObject effective, JObject compilation, JObject contract, string contractHash,
+        RewardMoneyQualification? rewardMoney = null)
     {
         _ = ScopeAudit.Build(baseline, effective); // Provenance/type/root inventory checks are shared with discovery.
         if ((int?)contract["schemaVersion"] != 1 || (string?)contract["kind"] != "native-required-root-contract" ||
@@ -80,6 +81,9 @@ internal static class RequiredScope
             var declaration = declarations[pair.Key.Substring(5)]; var entries = (JArray)pair.Value["methods"]!;
             var selectors = entries.Where(e => (string?)e["role"] == "entry").Select(e => (string)e["selector"]!).ToHashSet(StringComparer.Ordinal);
             if (!selectors.SetEquals(((JArray)declaration["methods"]!).Values<string>().Select(s => s!))) throw new InvalidDataException("Native method selector was not resolved: " + pair.Key);
+            var callbacks = entries.Where(e => (string?)e["role"] == "registered-callback").Select(e => (string)e["selector"]!).ToHashSet(StringComparer.Ordinal);
+            if (!callbacks.SetEquals(declaration["callbacks"]?.Values<string>().Select(s => s!) ?? Enumerable.Empty<string>()))
+                throw new InvalidDataException("Native registered callback was not resolved: " + pair.Key);
             foreach (var entry in entries)
             {
                 var key = (string)entry["key"]!;
@@ -89,9 +93,11 @@ internal static class RequiredScope
             }
             var tables = ((JArray)declaration["candidateTables"]!).Values<string>().Select(t => t!).ToArray();
             if (tables.Any(t => t != "*" && !definitions.Values.Any(d => (string?)d["type"] == t))) throw new InvalidDataException("A declared candidate table was not captured.");
+            var rewardReviewed = pair.Key == RewardMoneyQualification.Root && rewardMoney != null;
             rootRows.Add(new JObject { ["id"] = pair.Key, ["need"] = declaration["need"], ["nativeMethods"] = entries,
                 ["entryIdentityVerified"] = entries.Count > 0, ["externalOperations"] = declaration["externalOperations"], ["candidateTables"] = new JArray(tables),
-                ["membershipComplete"] = false, ["requiredCapabilities"] = new JArray(new[] { "host-semantics:" + pair.Key, "membership:" + pair.Key, "runtime-hooks" }
+                ["membershipComplete"] = rewardReviewed, ["requiredCapabilities"] = new JArray(new[] { "host-semantics:" + pair.Key, "membership:" + pair.Key,
+                        rewardReviewed ? RewardMoneyQualification.Hooks : "runtime-hooks" }
                     .Concat(tables.Select(t => "domain:" + t))) });
         }
         var acquisition = (JArray)compilation["acquisitionInventory"]!;
@@ -131,11 +137,17 @@ internal static class RequiredScope
         foreach (var group in definitions.GroupBy(d => (string)d["type"]!)) Add("domain:" + group.Key, group.Select(d => (string)d["id"]!));
         Add("domain:*", definitions.Select(d => (string)d["id"]!)); Add("runtime-hooks", Array.Empty<string>());
         foreach (var root in (JArray)scope["roots"]!)
-        { var id = (string)root["id"]!; Add("entry-identity:" + id, Array.Empty<string>()); Add("host-semantics:" + id, new[] { "entry-identity:" + id }); Add("membership:" + id, Array.Empty<string>()); }
+        {
+            var id = (string)root["id"]!;
+            Add("entry-identity:" + id, Array.Empty<string>()); Add("host-semantics:" + id, new[] { "entry-identity:" + id }); Add("membership:" + id, Array.Empty<string>());
+            if (((JArray)root["requiredCapabilities"]!).Values<string>().Contains(RewardMoneyQualification.Hooks))
+                Add(RewardMoneyQualification.Hooks, new[] { "entry-identity:" + id });
+        }
         return result;
     }
 
-    internal static JObject Ledger(JObject scope, JObject scopeFile, JObject compileFile, JObject compilation, JArray identities)
+    internal static JObject Ledger(JObject scope, JObject scopeFile, JObject compileFile, JObject compilation, JArray identities,
+        JObject? rewardMoneyEvidence = null)
     {
         JObject Proof(JObject file, string select, JToken expected) { var result = (JObject)file.DeepClone(); result["select"] = select; result["expected"] = expected; return result; }
         JObject Capability(string id, string disposition, IEnumerable<string> dependencies, JArray evidence, string reason = "")
@@ -172,10 +184,19 @@ internal static class RequiredScope
         for (var i = 0; i < sourceRoots.Count; i++)
         {
             var root = sourceRoots[i]; var id = (string)root["id"]!;
+            var reviewed = (bool)root["membershipComplete"]!;
             capabilities.Add(Capability("entry-identity:" + id, "required", Array.Empty<string>(), new JArray(Proof(scopeFile, "roots[" + i + "].entryIdentityVerified", true))));
-            capabilities.Add(Capability("host-semantics:" + id, "unknown", new[] { "entry-identity:" + id }, new JArray(), "The declared operation needs a complete host-effect contract and native comparison."));
-            capabilities.Add(Capability("membership:" + id, "unknown", Array.Empty<string>(), new JArray(), "Freeze candidate reachability and dynamic acquisition before reducing its denominator."));
-            roots.Add(new JObject { ["id"] = id, ["scopeRoot"] = id, ["membershipComplete"] = false, ["capabilities"] = root["requiredCapabilities"] });
+            var rewardProof = reviewed && id == RewardMoneyQualification.Root
+                ? rewardMoneyEvidence ?? throw new InvalidDataException("Reviewed money reward scope lacks its evidence.")
+                : null;
+            capabilities.Add(Capability("host-semantics:" + id, rewardProof == null ? "unknown" : "required", new[] { "entry-identity:" + id },
+                rewardProof == null ? new JArray() : new JArray(Proof(rewardProof, "nativeBehaviorMatched", true))));
+            capabilities.Add(Capability("membership:" + id, rewardProof == null ? "unknown" : "required", Array.Empty<string>(),
+                rewardProof == null ? new JArray() : new JArray(Proof(rewardProof, "membershipComplete", true))));
+            if (rewardProof != null)
+                capabilities.Add(Capability(RewardMoneyQualification.Hooks, "required", new[] { "entry-identity:" + id },
+                    new JArray(Proof(rewardProof, "effectiveHooksReviewed", true))));
+            roots.Add(new JObject { ["id"] = id, ["scopeRoot"] = id, ["membershipComplete"] = reviewed, ["capabilities"] = root["requiredCapabilities"] });
         }
         return new JObject { ["schemaVersion"] = 1, ["kind"] = "aura-qualification-ledger", ["profile"] = scope["profile"], ["scopeRevision"] = scope["scopeRevision"],
             ["scope"] = scopeFile.DeepClone(), ["identities"] = identities, ["capabilities"] = capabilities, ["roots"] = roots,

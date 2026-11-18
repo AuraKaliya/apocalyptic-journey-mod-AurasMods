@@ -87,12 +87,17 @@ internal sealed partial class NativeCapturePass
             CopyMap(ReadField(narration, "roleNarrationLastPlayedTimes"), battle, "narration/last/");
             CopyMap(ReadField(narration, "roleNarrationSuppressUntilTimes"), battle, "narration/suppress/");
         }
-        var chat = ChatUI.Instance;
-        battle["chat/present"] = StateValue.Boolean(chat != null);
-        if (chat != null) CopyScalars(chat, battle, "chat/", "nowTime", "isOpen", "isTimerRunning");
+        CaptureChatState();
         var levelRow=ReadField(typeof(EnemyManager),"levelData") as System.Collections.IDictionary;if(levelRow!=null&&levelRow.Contains("Note"))PutScalar(battle,"enemy/levelNote",levelRow["Note"]);
         var mode = MapManager.Instance?.ModeMapManager;
         battle["mode/type"]=StateValue.Text(mode?.GetType().FullName??"");
         battle["win/settlementScoreBonus"] = StateValue.Int32(mode == null ? 0 : mode.GetCurrentSettlementScoreBonus());
+    }
+
+    private void CaptureChatState()
+    {
+        var chat = ChatUI.Instance;
+        battle["chat/present"] = StateValue.Boolean(chat != null);
+        if (chat != null) CopyScalars(chat, battle, "chat/", "nowTime", "isOpen", "isTimerRunning");
     }
 }

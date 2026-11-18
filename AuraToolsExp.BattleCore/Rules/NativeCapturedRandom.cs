@@ -38,6 +38,23 @@ public static class NativeCapturedRandom
         var id=checked(state.RandomStreams.Max(s=>s.Id)+1);var stream=new RandomStreamState(id,"system-random-raw",new byte[]{0});state.RandomStreams.Add(stream);state.RandomAliases[alias]=id;
         Write(state,stream,new[]{new Field{Name="_inext",Kind=1,Number=0},new Field{Name="_inextp",Kind=1,Number=21},new Field{Name="_seedArray",Kind=3,Array=values}});
     }
+    internal static void ValidateInitialSystem(IReadOnlyList<int> values)
+    {
+        if (values.Count != 56 || values[0] != 0 || values.Any(value => value < 0 || value >= int.MaxValue))
+            throw new ArgumentException("The captured constructor did not produce an initial Mono System.Random state.");
+    }
+    internal static void CreateSystemFromInitial(SnapshotBuilder state, string alias, IReadOnlyList<int> values)
+    {
+        ValidateInitialSystem(values);
+        var id = checked(state.RandomStreams.Max(stream => stream.Id) + 1);
+        var stream = new RandomStreamState(id, "system-random-raw", new byte[] { 0 });
+        state.RandomStreams.Add(stream); state.RandomAliases[alias] = id;
+        Write(state, stream, new[] {
+            new Field { Name = "_inext", Kind = 1, Number = 0 },
+            new Field { Name = "_inextp", Kind = 1, Number = 21 },
+            new Field { Name = "_seedArray", Kind = 3, Array = values.ToArray() }
+        });
+    }
     private static List<Field> Read(RandomStreamState stream)
     {
         using var input = new MemoryStream(stream.State.ToArray()); using var reader = new BinaryReader(input, Encoding.UTF8);

@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "scenarios": [
     {"id":"battle-action","productScope":"AuraToolsExp","project":"tools/AuraToolsBattleProbe/AuraToolsBattleProbe.csproj","assembly":"AuraToolsBattleProbe","argument":"aura-battle-action","timeoutSeconds":900,"why":"独立执行普通防御／攻击的付费、脚本、事件、状态命令、清理及下一决策点，再与原生完整后置状态对照。"},
+    {"id":"battle-adventure","productScope":"AuraToolsExp","project":"tools/AuraToolsBattleProbe/AuraToolsBattleProbe.csproj","assembly":"AuraToolsBattleProbe","argument":"aura-battle-adventure","timeoutSeconds":900,"why":"采集焚毁选择、战斗结算、金币领取、回到地图和下一场战斗初始化。"},
     {"id":"rule-audit-native","productScope":"AuraToolsExp","project":"tools/AuraToolsRuleAuditProbe/AuraToolsRuleAuditProbe.csproj","assembly":"AuraToolsRuleAuditProbe","argument":"aura-rule-audit=native","timeoutSeconds":180,"why":"只读探针与空测试档：核对完整加载名单，采集未加载产品的本体目录、实际脚本分派和依赖线索。"},
     {"id":"rule-audit-effective","productScope":"AuraToolsExp","project":"tools/AuraToolsRuleAuditProbe/AuraToolsRuleAuditProbe.csproj","assembly":"AuraToolsRuleAuditProbe","argument":"aura-rule-audit=effective","timeoutSeconds":180,"why":"AuraToolsExp 的独立有效目录与补丁清单，用于和干净本体基线逐项核对。"},
     {"id":"battle-end","productScope":"AuraToolsExp","project":"tools/AuraToolsBattleProbe/AuraToolsBattleProbe.csproj","assembly":"AuraToolsBattleProbe","argument":"aura-battle-end","timeoutSeconds":360,"why":"原生敌人最终死亡、轮战队列请求、实际胜利传递、回调与卡牌/技能清理、冒险持久状态及战斗/冒险标签分离。"},

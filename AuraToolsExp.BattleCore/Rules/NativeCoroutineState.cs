@@ -165,8 +165,11 @@ public static class NativeCoroutineState
         var row = Read(state, task); if (row.Fields["phase"].AsText() != "selection") throw new InvalidOperationException("Only a suspended selection can receive a view prefix.");
         var frame = state.Entities[row.Fields["frames"].AsReferences().Last()];
         if (frame.Fields["prompt/id"].AsInt64() != expectedPrompt || !frame.Fields["prompt/candidates"].AsReferences().SequenceEqual(prompt.Candidates)) throw new InvalidOperationException("Selection identity or candidates changed.");
-        state.Entities[frame.Id] = frame.WithField("prompt/id", StateValue.Int64(prompt.Id)).WithField("prompt/selected", StateValue.References(prompt.Selected));
-        ReserveFrames(state, checked(prompt.Id + 1));
+        var next = checked(prompt.Id + 1);
+        state.Entities[frame.Id] = frame.WithField("prompt/id", StateValue.Int64(prompt.Id))
+            .WithField("prompt/selected", StateValue.References(prompt.Selected))
+            .WithField("local/@vmNextId", StateValue.Int64(Math.Max(next, frame.Fields["local/@vmNextId"].AsInt64())));
+        ReserveFrames(state, next);
     }
     internal static long Complete(SnapshotBuilder state, long task, NativeTaskStatus status, StateValue? value, string error = "", string message = "", long cancellation = 0)
     {

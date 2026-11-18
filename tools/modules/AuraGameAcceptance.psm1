@@ -3,6 +3,17 @@ function Assert-AuraGameProbeReport {
     param([string]$Scenario,[object]$Report)
     if(-not $Report.success){throw "Native $Scenario scenario failed; inspect its report and player log."}
     switch($Scenario){
+        'battle-adventure' {
+            $required = @(
+                'isolated burn input is an admissible owned selection',
+                'confirmed native selection removes the selected card from hand',
+                'fixture encounter has a captured native enemy roster',
+                'native gold claim writes money and consumes the offered reward',
+                'native next initialization preserves the run and opens a new battle')
+            if(@($required | Where-Object { $_ -notin $Report.checks }).Count -or $Report.details.nativeWorldTransitions -ne 4){
+                throw 'Missing native burn, victory, reward or next-battle evidence.'
+            }
+        }
         'battle-action' {
             foreach($step in @('AuraToolsExp only','native world inputs captured for independent external comparison','presentation RNG verification restores the native source state','captured Unity and Mono presentation random transitions match')){
                 if($step -notin $Report.checks){throw "Missing native input evidence: $step"}

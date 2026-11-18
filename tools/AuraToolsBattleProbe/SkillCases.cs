@@ -16,6 +16,15 @@ public sealed partial class Probe
 {
     private IEnumerator RunSkillCase()
     {
+        if (Kind == "adventure")
+        {
+            ConfigureActionFixture();
+            Application.targetFrameRate = 15;
+            yield return Bootstrap();
+            yield return Battle();
+            yield return AdventureCase();
+            yield break;
+        }
         var career = Kind == "action" ? "career_9" : Kind == "blessing" ? "career_7" : Kind == "form" ? "career_2" : Kind == "popularity" ? "career_17" : Kind == "primitives" || Kind == "difficulty" || Kind == "numbers" || Kind == "buff" || Kind == "targets" || Kind == "vitals" || Kind == "end" ? "career_1" : throw new InvalidOperationException("Unknown skill probe: " + Kind);
         if (Kind == "action" || Kind == "buff") ConfigureActionFixture();
         yield return Bootstrap(career);

@@ -139,6 +139,8 @@ internal sealed class NativeCilBindings : ICilInstructionBindings
         if (type == typeof(ScriptExecutor.PlayerInfo))
         {
             if (name == "Getsave") return Primitive("native.runtime.instance");
+            if (name == "AddEvent" && parameters.SequenceEqual(new[] { typeof(string), typeof(Action), typeof(object) }))
+                return new CilEffectBinding(inputs, result, "native-add-global", operation: RuleCode.Event);
             if (name == "EventTrigger") return new CilEffectBinding(inputs, result, NativeCombatExtensionPrograms.Prefix + "emit-global", operation: RuleCode.Call);
             if (name == "get_PlayerCount") return Primitive("native.extension.player-count");
             if (name == "get_enemyCount") return Primitive("native.extension.enemy-count");

@@ -19,8 +19,9 @@ public static class NativeSkillEffectsPrograms
         b = new NativeFlowBuilder("native.skill-effect.");
         b.I("create-blessing", "config", "definition"); b.C("phase", StateValue.Text("OwnScript")); b.Primitive("native.action.script", "script", "config", "phase"); b.DynamicCall("script", "config"); b.Return(); result.Add(b.Build(Prefix + "add-blessing", "definition"));
         b = new NativeFlowBuilder("native.skill-effect."); b.Yield("context"); b.Read("definition", "context", "definition"); b.Call(Prefix + "add-blessing", "", "definition"); b.Return(); result.Add(b.Build(Prefix + "delayed-blessing", "context"));
-        b = new NativeFlowBuilder("native.skill-effect."); b.I("money", "changed", "value"); b.Branch("changed", "notify"); b.Return();
-        b.Label("notify"); b.C("property", StateValue.Text("Money")); b.Call(NativeRoleWatchers.NotifyProgram, "", "property"); b.I("money-audio"); b.Return(); result.Add(b.Build(Prefix + "money", "value"));
+        b = new NativeFlowBuilder("native.skill-effect."); b.I("money", "changed", "value"); b.Branch("changed", "notify"); b.Jump("achievement");
+        b.Label("notify"); b.C("property", StateValue.Text("Money")); b.Call(NativeRoleWatchers.NotifyProgram, "", "property"); b.I("money-audio");
+        b.Label("achievement"); b.I("money-achievement"); b.Return(); result.Add(b.Build(Prefix + "money", "value"));
         foreach (var property in new[] { "Strength", "Perceive", "Lucky", "Wisdom" })
         {
             b = new NativeFlowBuilder("native.skill-effect."); b.C("key", StateValue.Text(property)); b.I("attribute-write", "", "key", "value");if(property=="Wisdom")b.Call(Prefix+"wisdom-cards");b.I("attribute-special","","key"); b.C("property", StateValue.Text("VarsMap")); b.Call(NativeRoleWatchers.NotifyProgram, "", "property");

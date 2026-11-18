@@ -55,9 +55,10 @@ public sealed class NativeActionSession
         var battle = state.Entities.Values.Single(e => e.Kind == EntityKind.Battle);
         if (battle.Fields.TryGetValue("flow/terminalRequests", out var requests) && requests.AsReferences().Count > 0) state.Boundary = DecisionBoundary.PostAction;
         if (battle.Fields.ContainsKey("flow/terminal") && !NativeCoroutineState.HasBlockingWork(state) && NativeCommandQueue.Read(state).Count == 0) state.Boundary = DecisionBoundary.BattleSettlement;
-        if (battle.Fields.TryGetValue("flow/admitted", out var admitted) && admitted.AsBoolean()) state.Boundary = NativeBattleBoundary.Read(state);
+        var adventure=state.Entities.Values.Single(e=>e.Kind==EntityKind.Adventure);
+        if(adventure.Fields.TryGetValue(NativeAdventureContract.Admitted,out var adventureAdmitted)&&adventureAdmitted.AsBoolean())state.Boundary=NativeAdventureContract.Boundary(state);
+        else if (battle.Fields.TryGetValue("flow/admitted", out var admitted) && admitted.AsBoolean()) state.Boundary = NativeBattleBoundary.Read(state);
         if ((!allowsPendingCommands || state.Boundary == DecisionBoundary.Action) && NativeCommandQueue.Read(state).Count != 0) throw new InvalidOperationException("A completed action still owns command obligations.");
-        var adventure=state.Entities.Values.Single(e=>e.Kind==EntityKind.Adventure);if(adventure.Fields.TryGetValue(NativeAdventureContract.Admitted,out var adventureAdmitted)&&adventureAdmitted.AsBoolean())state.Boundary=NativeAdventureContract.Boundary(state);
         NativeSnapshotReachability.Collect(state);
         return state.Build();
     }
@@ -83,7 +84,7 @@ public sealed partial class NativeBattleEnvironment
         var root = snapshot.Frames[1].Program.Split('#')[0];
         var coroutine = snapshot.Frames[0].Locals.TryGetValue("rootTask", out var task) && task.AsReference() != 0;
         return new(this, EventRuleMachine.Restore(snapshot, programSet, AllBindings), finalBoundary,
-            coroutine || root == NativeFrameSchedule.Program.Id || root == NativeBattleFlowPrograms.Prefix + "phase" || root == NativeCoroutinePrograms.Select.Id || NativeSkillPrograms.Framework.Any(p => p.Id == root));
+            coroutine || finalBoundary == DecisionBoundary.AdventureTransition || root == NativeFrameSchedule.Program.Id || root == NativeBattleFlowPrograms.Prefix + "phase" || root == NativeCoroutinePrograms.Select.Id || NativeSkillPrograms.Framework.Any(p => p.Id == root));
     }
     private static DecisionBoundary RestoredBoundary(BattleSnapshot snapshot)
     {
@@ -91,6 +92,10 @@ public sealed partial class NativeBattleEnvironment
         var root = snapshot.Frames[1].Program.Split('#')[0];
         if (snapshot.Frames[0].Locals.TryGetValue("rootTask", out var rootTask) && rootTask.AsReference() != 0) return DecisionBoundary.PostAction;
         if (root == NativeActionPrograms.Prefix + "play") return DecisionBoundary.Action;
+        if (root == NativeAdventurePrograms.Prefix + "choose" || root == NativeAdventurePrograms.Prefix + "progress" ||
+            root == NativeAdventurePrograms.Prefix + "battle-settlement" || root == NativeAdventurePrograms.Prefix + "request-fight")
+            return DecisionBoundary.AdventureTransition;
+        if (root == NativeCoroutinePrograms.Select.Id || root == NativeBattleFlowPrograms.Prefix + "phase") return DecisionBoundary.PostAction;
         if (NativeSkillPrograms.Framework.Any(p => p.Id == root)) return DecisionBoundary.PostAction;
         if (NativeAsyncPrograms.All.Any(p => p.Id == root) || NativeP2Programs.All.Any(p => p.Id == root)) return DecisionBoundary.PostAction;
         if (root == NativeActionPrograms.Prefix + "hit-and-drain" || root == NativeActionPrograms.Prefix + "advance-time-and-drain" || root == NativeActionPrograms.Prefix + "state-and-drain" || NativeIntentPrograms.All.Any(p => p.Id == root)) return DecisionBoundary.PostAction;

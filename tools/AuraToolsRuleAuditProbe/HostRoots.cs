@@ -56,6 +56,13 @@ internal static class HostRoots
                         }
                     }
                 }
+                if (declaration["callbacks"] is JArray callbacks)
+                    foreach (var name in callbacks.Values<string>())
+                    {
+                        var method = owner.GetNestedTypes(flags).SelectMany(type => type.GetMethods(flags))
+                            .Single(candidate => candidate.Name == name);
+                        Add(method, name!, "registered-callback");
+                    }
             }
             result.Add(new JObject { ["key"] = "root:" + id, ["need"] = declaration["need"], ["methods"] = methods,
                 ["candidateTables"] = declaration["candidateTables"], ["externalOperations"] = declaration["externalOperations"],

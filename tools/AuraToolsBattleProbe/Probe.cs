@@ -245,8 +245,10 @@ public sealed partial class Probe : MonoBehaviour
     }
 
     private BattleCaptureResult Capture(string label)
+        => WriteCapture(label, BattleCaptureRuntime.Capture());
+
+    private BattleCaptureResult WriteCapture(string label, BattleCaptureResult capture)
     {
-        var capture = BattleCaptureRuntime.Capture();
         var export = BattleCaptureExport.Write(capture);
         var document = JsonConvert.DeserializeObject<BattleCaptureDocument>(File.ReadAllText(export))!;
         var decoded = BattleCaptureExport.Verify(document);

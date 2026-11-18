@@ -68,6 +68,7 @@ public static class NativeBattleWorldImport
             return id;
         }
         var playerWait = ((JArray)inventory["Tasks"]!).Cast<JObject>().FirstOrDefault(t => t["Callbacks"]?["predicate"]?.ToString().Contains("FightPlayer") == true);
+        if (outside && playerWait != null) throw new NotSupportedException("Wait for the previous battle player's continuation to drain before importing the adventure boundary.");
         const string tokenSourcePath = "/cancellationToken/System.Threading.CancellationToken/_source";
         var nativeUiToken = playerWait == null ? 0 : Reference(graph[(int)playerWait["GraphRoot"]!], tokenSourcePath);
         var worldToken = nativeUiToken == 0 ? NativeCancellationSource.Create(state, battle.Id, buckets) : Token(nativeUiToken); Write("flow/destroyToken", StateValue.Reference(worldToken));

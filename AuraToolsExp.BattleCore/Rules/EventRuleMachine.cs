@@ -153,6 +153,7 @@ public sealed partial class EventRuleMachine
                 nextFrame = Math.Max(nextFrame, current.Machine.NextFrameIdentity); return;
             case "native-add": case "native-add-temporary": case "native-add-hurt": case "native-add-temp-hurt": case "native-add-action": case "native-add-temp-action":
                 var nativeState = world.Fork();
+                if (a.Count == 3 && a[2].AsReference() != 0) _ = CilHeap.Resolve(nativeState, a[2].AsReference(), programs);
                 var typedHurt = request.Operation.EndsWith("hurt", StringComparison.Ordinal); var typedAction=request.Operation.EndsWith("action",StringComparison.Ordinal);
                 NativeCilEvents.Register(nativeState, a, request.Operation == "native-add" || request.Operation == "native-add-hurt" || request.Operation=="native-add-action" ? 2 : 1, (name, owner, callback, disposal) => {
                     var callable = CilHeap.Resolve(nativeState, callback, programs);
@@ -167,6 +168,19 @@ public sealed partial class EventRuleMachine
                 if (bound.Arity != 0) throw new NotSupportedException("Use add-typed for a payload callback.");
                 kernel.Add(a[0].AsText(), a[1].AsReference(), new RuleEventBody(CilHeap.Next(state), bound.Program.ContinuationKey, a[3].AsInt32(),
                     locals: new Dictionary<string, StateValue> { ["callback"] = a[2] })); ConfigureNativeOwner(state, a[1].AsReference()); world = state.Build(); break;
+            case "native-add-global":
+                Count(3);
+                var global = world.Fork();
+                var callbackId = a[1].AsReference();
+                var eventOwner = a[2].AsReference();
+                var globalCallback = CilHeap.Resolve(global, callbackId, programs);
+                if (globalCallback.Arity != 0 || !global.Entities.ContainsKey(eventOwner))
+                    throw new NotSupportedException("The native global event needs a concrete owner and a parameterless callback.");
+                kernel.Add(a[0].AsText(), eventOwner, new RuleEventBody(CilHeap.Next(global), globalCallback.Program.ContinuationKey, 0,
+                    locals: new Dictionary<string, StateValue> { ["callback"] = a[1] }));
+                ConfigureNativeOwner(global, eventOwner);
+                world = global.Build();
+                break;
             case "add-typed":
                 Count(5); var typedState = world.Fork(); var typed = CilHeap.Resolve(typedState, a[2].AsReference(), programs);
                 if (typed.Arity != 1) throw new NotSupportedException("Typed event callback must take one payload.");

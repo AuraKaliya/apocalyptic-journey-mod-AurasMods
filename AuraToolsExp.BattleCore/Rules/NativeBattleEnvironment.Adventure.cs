@@ -11,9 +11,19 @@ public sealed partial class NativeBattleEnvironment
     private IEnumerable<KeyValuePair<string,RulePrimitive>> AdventureBindings=>AdventureOperations.Select(key=>new KeyValuePair<string,RulePrimitive>("native.adventure."+key,(s,a)=>new NativeBattleEnvironment(s,this).AdventureStep(key,a)));
     public NativeActionSession StartAdventure(BattleSnapshot source,string entry,long input)
     {
-        var role=source.Entities.Single(e=>e.Kind==EntityKind.Adventure);if(!role.Fields.TryGetValue(NativeAdventureContract.Admitted,out var admitted)||!admitted.AsBoolean())throw new NotSupportedException("The ordinary adventure is not admitted.");
         if(entry!="choose"&&entry!="progress"&&entry!="battle-settlement")throw new ArgumentException("Unknown adventure driver entry.");
-        return new NativeActionSession(this,EventRuleMachine.StartProgram(source,CapturedEventRegistry.ReadAll(source.Fork()),programSet,NativeAdventurePrograms.Prefix+entry,role.Id,new[]{StateValue.Reference(input)},AllBindings),DecisionBoundary.AdventureTransition,true);
+        return StartAdventureProgram(source, entry, StateValue.Reference(input));
+    }
+    internal NativeActionSession StartObservedEncounter(BattleSnapshot source, string definition)
+    {
+        if (!definitions.Values.Any(row => (string?)row["type"] == "Level" && (string?)row["id"] == definition))
+            throw new ArgumentException("An observed encounter must name a frozen native level.", nameof(definition));
+        return StartAdventureProgram(source, "request-fight", StateValue.Text(definition));
+    }
+    private NativeActionSession StartAdventureProgram(BattleSnapshot source, string entry, StateValue input)
+    {
+        var role=source.Entities.Single(e=>e.Kind==EntityKind.Adventure);if(!role.Fields.TryGetValue(NativeAdventureContract.Admitted,out var admitted)||!admitted.AsBoolean())throw new NotSupportedException("The ordinary adventure is not admitted.");
+        return new NativeActionSession(this,EventRuleMachine.StartProgram(source,CapturedEventRegistry.ReadAll(source.Fork()),programSet,NativeAdventurePrograms.Prefix+entry,role.Id,new[]{input},AllBindings),DecisionBoundary.AdventureTransition,true);
     }
     internal BattleSnapshot AdmitAdventureChoices(BattleSnapshot source)
     {

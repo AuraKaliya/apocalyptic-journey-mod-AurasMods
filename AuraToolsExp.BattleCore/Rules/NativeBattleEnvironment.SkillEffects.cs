@@ -7,7 +7,7 @@ namespace AuraToolsExp.BattleCore.Rules;
 public sealed partial class NativeBattleEnvironment
 {
     private IEnumerable<KeyValuePair<string, RulePrimitive>> SkillEffectBindings => new[] {
-        "create-blessing", "money", "money-audio", "attribute-write", "attribute-blessings", "career-one", "career-arguments", "career-payload", "clear-status", "set-status-id", "payload-source", "money-callback", "add-int", "unit-id", "destroy-detached-view", "hp-payload", "hp-route", "negative", "negate",
+        "create-blessing", "money", "money-audio", "money-achievement", "attribute-write", "attribute-blessings", "career-one", "career-arguments", "career-payload", "clear-status", "set-status-id", "payload-source", "money-callback", "add-int", "unit-id", "destroy-detached-view", "hp-payload", "hp-route", "negative", "negate",
         "get-Money", "get-Strength", "get-Perceive", "get-Lucky", "get-Wisdom", "get-TempStrength", "get-TempPerceive", "set-TempStrength", "set-TempPerceive", "attribute-special", "wisdom-present", "wisdom-bottom", "wisdom-top", "wisdom-reserve", "role-property", "selected-attributes", "attribute-value", "attribute-program"
     }.Select(key => new KeyValuePair<string, RulePrimitive>("native.skill-effect." + key, (s, a) => new NativeBattleEnvironment(s, this).SkillEffectStep(key, a)));
     private IReadOnlyList<string> RoleSequence(string prefix)
@@ -62,6 +62,10 @@ public sealed partial class NativeBattleEnvironment
                 var next = wrapped ? 2147483646L : value > old ? ((long)value - old) * Int(adventure, "role/MoneyMultiplier") / 100 + old : value;
                 Write(adventure, "role/money", StateValue.Int32((int)Math.Max(0, Math.Min(2147483646L, next)))); Write(battle, "flow/moneyGained", StateValue.Boolean(wrapped || value > old)); return StateValue.Boolean(true);
             case "money-audio": if (Bool(battle, "flow/moneyGained")) Trace("presentation:money-gain"); return null;
+            case "money-achievement":
+                // RoleTable.set_Money runs OnMoneyChanged after its setter, including no-op writes.
+                UpdateNativeAchievement("gold_1", Int(adventure, "role/money"), 10000);
+                return null;
             case "attribute-write":
                 var attribute = a[0].AsText(); var chosen = RoleSequence("role/chooseVars"); var position = chosen.ToList().IndexOf(attribute);
                 var cap = Int(adventure, "role/" + (position < 0 ? "OtherVarUpperBound" : position == 0 ? "MainVarUpperBound" : "SecondaryVarUpperBound"));

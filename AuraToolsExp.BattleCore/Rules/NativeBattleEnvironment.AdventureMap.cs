@@ -70,7 +70,15 @@ public sealed partial class NativeBattleEnvironment
         for(var i=0;i<Int(adventure,"map/layoutVisualCount");i++)NativeCapturedRandom.UnityRange(state,-20,20);
     }
     private void CopyMapNode(long source,long target)
-    {RemoveFields(target,k=>k.StartsWith("data/",StringComparison.Ordinal));foreach(var field in state.Entities[source].Fields.Where(p=>p.Key.StartsWith("data/",StringComparison.Ordinal)||p.Key=="diceAlias"))Write(target,field.Key,field.Value);Write(target,"placedFrom",StateValue.Reference(source));}
+    {
+        var node = state.Entities[source];
+        RemoveFields(target, key => key.StartsWith("data/",StringComparison.Ordinal) || key == "diceAlias");
+        foreach (var field in node.Fields.Where(pair => pair.Key.StartsWith("data/",StringComparison.Ordinal) || pair.Key == "diceAlias"))
+            Write(target, field.Key, field.Value);
+        // Captures before layout preparation encode populated native map nodes without a null flag.
+        Write(target, "data/isNull", StateValue.Boolean(node.Fields.TryGetValue("data/isNull", out var missing) && missing.AsBoolean()));
+        Write(target,"placedFrom",StateValue.Reference(source));
+    }
     private void OfferMapPlacements()
     {
         var slots=Field(adventure,"map/layout").AsReferences();var empty=slots.Where(id=>Bool(id,"data/isNull")).ToArray();var used=slots.Where(id=>state.Entities[id].Fields.ContainsKey("placedFrom")).Select(id=>Ref(id,"placedFrom")).ToArray();

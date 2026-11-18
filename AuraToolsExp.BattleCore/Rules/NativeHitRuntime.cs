@@ -38,6 +38,13 @@ public static class NativeHitRuntime
             if (original <= 0 || battle.Fields["fight/fightType"].AsInt64() == 0) return StateValue.Reference(0);
             var type = effects(s).DamageType(damageType); var amount = type.IgnoreDefend ? a[1].AsInt32() : NativeCombatNumbers.Received(a[1].AsInt32(), Dynamic("AttackedDefaultDamage", 0), Dynamic("AttackedPercentDamage", 1));
             if (amount < 0) return StateValue.Reference(0);
+            if (battle.Fields.ContainsKey("achievement/noCardUsedThisFight"))
+            {
+                if (amount >= 2000) NativeBattleEnvironment.UpdateNativeAchievement(s, role.Id, "damage_2000", 2000, 2000);
+                var maximum = Owner().Fields["status/maxHp"].AsInt32();
+                if (Owner().Fields["unit/isEnemy"].AsBoolean() && Owner().Fields["status/curHp"].AsInt32() >= maximum && amount > maximum)
+                    NativeBattleEnvironment.UpdateNativeAchievement(s, role.Id, "one_hit_kill", 1, 1);
+            }
             var id = CilHeap.Next(s); s.Entities[id] = new StateEntity(id, EntityKind.StateBlock, "aura:hit-context/v1", 0, StateLifetime.Continuation, new Dictionary<string, StateValue> {
                 ["owner"] = a[0], ["from"] = StateValue.Reference(from), ["fromId"] = a[4], ["fromDataId"] = a[3], ["type"] = a[2], ["original"] = StateValue.Int32(original),
                 ["amount"] = StateValue.Int32(amount), ["reviveHeal"] = StateValue.Boolean(revive), ["ignoreDefend"] = StateValue.Boolean(type.IgnoreDefend), ["oldShield"] = Owner().Fields["status/defend"], ["oldHp"] = Owner().Fields["status/curHp"],

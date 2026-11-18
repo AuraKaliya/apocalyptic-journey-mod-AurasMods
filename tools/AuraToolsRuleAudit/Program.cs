@@ -5,11 +5,12 @@ using Newtonsoft.Json.Linq;
 using AuraToolsRuleAudit;
 
 if (args.SequenceEqual(new[] { "--self-test" })) { AuditTests.Run(); QualificationTests.Run(); RequiredScopeTests.Run(); return; }
-if (args.Length == 6 && args[0] == "--freeze-scope")
+if (args.Length is 6 or 8 && args[0] == "--freeze-scope")
 {
     var native = ReadEvidence(args[1], "native"); var runtime = ReadEvidence(args[2], "effective");
     var compilation = JObject.Parse(File.ReadAllText(args[3])); var contract = JObject.Parse(File.ReadAllText(args[4]));
-    var scope = RequiredScope.Build(native, runtime, compilation, contract, FileHash(args[4]));
+    var rewardMoney = args.Length == 8 ? RewardMoneyQualification.Read(native, runtime, compilation, args[2], args[6], args[7]) : null;
+    var scope = RequiredScope.Build(native, runtime, compilation, contract, FileHash(args[4]), rewardMoney);
     var directory = Path.GetFullPath(args[5]); if (Directory.Exists(directory)) throw new IOException("Use a new frozen scope directory.");
     Directory.CreateDirectory(directory);
     JObject FileIdentity(string path)
@@ -20,7 +21,7 @@ if (args.Length == 6 && args[0] == "--freeze-scope")
     }
     var identities = new JArray(new[] { args[1], args[2] }.SelectMany(d => new[] { "inventory.json", "report.json", "environment-final.json", "mod-isolation-result.json", "probe-receipt.json" }.Select(f => FileIdentity(Path.Combine(d, f)))));
     identities.Add(FileIdentity(args[3])); identities.Add(FileIdentity(args[4]));
-    foreach (var toolSource in new[] { "tools/AuraToolsRuleAudit/RequiredScope.cs", "tools/AuraToolsRuleAudit/ScopeAudit.cs", "tools/AuraToolsRuleAudit/QualificationLedger.cs", "tools/AuraToolsRuleAudit/Program.cs", "tools/AuraToolsRuleAudit/AuraToolsRuleAudit.csproj",
+    foreach (var toolSource in new[] { "tools/AuraToolsRuleAudit/RequiredScope.cs", "tools/AuraToolsRuleAudit/ScopeAudit.cs", "tools/AuraToolsRuleAudit/QualificationLedger.cs", "tools/AuraToolsRuleAudit/RewardMoneyQualification.cs", "tools/AuraToolsRuleAudit/Program.cs", "tools/AuraToolsRuleAudit/AuraToolsRuleAudit.csproj",
         "tools/AuraToolsRuleCompiler/BindingSourceIdentity.cs", "tools/AuraToolsRuleCompiler/Program.cs", "tools/AuraToolsRuleCompiler/AuraToolsRuleCompiler.csproj" }) identities.Add(FileIdentity(toolSource));
     // Binding/compiler/runtime edits invalidate their prior compilation proof too,
     // even when the report file itself has not been regenerated yet.
@@ -31,12 +32,22 @@ if (args.Length == 6 && args[0] == "--freeze-scope")
     identities.Add(FileIdentity("AuraToolsExp.BattleCore/AuraToolsExp.BattleCore.csproj"));
     identities.Add(FileIdentity("AuraToolsExp-Dev/AuraToolsExp.Dll.csproj"));
     identities.Add(FileIdentity("AuraToolsExp-Dev/Entry.cs"));
+    JObject? rewardMoneyEvidence = null;
+    if (rewardMoney != null)
+    {
+        foreach (var path in rewardMoney.Files.Concat(new[] { "tools/AuraToolsWorldProbe/Program.cs", "tools/AuraToolsWorldProbe/WorldBatch.cs", "tools/AuraToolsWorldProbe/CompareRewardMoney.cs", "tools/AuraToolsBattleProbe/AdventureCases.cs" }))
+            identities.Add(FileIdentity(path));
+        var pathToEvidence = Path.Combine(directory, "reward-money-evidence.json");
+        File.WriteAllText(pathToEvidence, rewardMoney.Result.ToString(Formatting.Indented));
+        rewardMoneyEvidence = FileIdentity(pathToEvidence);
+        identities.Add(rewardMoneyEvidence.DeepClone());
+    }
     scope["inputs"] = identities.DeepClone();
     var scopePath = Path.Combine(directory, "required-scope.json"); File.WriteAllText(scopePath, scope.ToString(Formatting.Indented));
     identities.Add(FileIdentity(scopePath));
-    var ledger = RequiredScope.Ledger(scope, FileIdentity(scopePath), FileIdentity(args[3]), compilation, identities);
+    var ledger = RequiredScope.Ledger(scope, FileIdentity(scopePath), FileIdentity(args[3]), compilation, identities, rewardMoneyEvidence);
     File.WriteAllText(Path.Combine(directory, "qualification-ledger.json"), ledger.ToString(Formatting.Indented));
-    Console.WriteLine(scope["counts"]!.ToString(Formatting.None)); Console.WriteLine("Declared roots and conservative domains frozen; required semantic membership and qualification remain pending."); return;
+    Console.WriteLine(scope["counts"]!.ToString(Formatting.None)); return;
 }
 if (args.Length == 4 && args[0] == "--qualify")
 {

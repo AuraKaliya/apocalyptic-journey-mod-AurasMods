@@ -56,7 +56,7 @@ public sealed partial class NativeBattleEnvironment
                 InitializeFlowQueues(); Write(battle, "fight/fightType", StateValue.Int64(7));
                 if (Bool(adventure, "role/isDead") || Int(adventure, "role/san") <= 0) { Write(adventure, "role/isDead", StateValue.Boolean(false)); new NativeVitalRules(state, this).SetRoleSan(5); }
                 Write(battle, "turn/donePlayers", StateValue.References(Array.Empty<long>())); Write(battle, "turn/announceCount", StateValue.Int32(0)); return StateValue.Boolean(true);
-            case "win-none": Write(battle, "fight/fightType", StateValue.Int64(0)); return null;
+            case "win-none": Write(battle, "fight/fightType", StateValue.Int64(0)); RecordNativeFightWon(); return null;
             case "animations-finished": return StateValue.Boolean(!Bool(battle, "ui/present") || !Bool(battle, "ui/NowAnimation"));
             case "clear-cooldowns": foreach (var key in state.Entities[adventure].Fields.Keys.Where(key => key.StartsWith("skillTime/", StringComparison.Ordinal)).ToArray()) Write(adventure, key, StateValue.Int32(0)); return null;
             case "remaining-enemies": return Field(battle, "roster/enemies");

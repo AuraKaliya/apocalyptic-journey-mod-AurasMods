@@ -20,7 +20,7 @@ public sealed class NativeAdventureDriver
         var role=snapshot.Entities.Single(e=>e.Kind==EntityKind.Adventure);if(!role.Fields.TryGetValue(NativeAdventureContract.Admitted,out var admitted)||!admitted.AsBoolean())throw new NotSupportedException("Import the ordinary adventure before driving it.");
         this.rules=rules;this.damageTypes=new System.Collections.ObjectModel.ReadOnlyDictionary<string,NativeDamageType>(damageTypes.ToDictionary(p=>p.Key,p=>p.Value));world=snapshot;
         this.context=context??new NativeBattleEnvironment(snapshot,rules,this.damageTypes);
-        if(snapshot.Frames.Count!=0)operation=Environment().Restore(snapshot,DecisionBoundary.AdventureTransition);
+        if(snapshot.Frames.Count!=0)operation=Environment().Restore(snapshot);
     }
     private NativeBattleEnvironment Environment()=>context.WithSnapshot(world);
     public BattleSnapshot Snapshot=>operation?.Snapshot()??world;
@@ -48,10 +48,21 @@ public sealed class NativeAdventureDriver
     public void BeginSelectionView(long task,long prompt,long view,ExternalChoiceAuthority authority)
     {Idle();if(!Enum.IsDefined(typeof(ExternalChoiceAuthority),authority))throw new ArgumentOutOfRangeException(nameof(authority));operation=Environment().StartChoiceView(world,task,prompt,view);}
     public void BeginBattleSettlement(){Idle();operation=Environment().StartAdventure(world,"battle-settlement",world.Entities.Single(e=>e.Kind==EntityKind.Battle).Id);}
+    /// <summary>Admits an authoritative native ReadyToInit command observed at the map boundary.</summary>
+    public void BeginObservedEncounter(string definition)
+    {
+        Idle();
+        var role = world.Entities.Single(entity => entity.Kind == EntityKind.Adventure);
+        if (role.Fields[NativeAdventureContract.Stage].AsText() is not ("map-ready" or "map-layout"))
+            throw new InvalidOperationException("An observed encounter requires a prepared map.");
+        operation = Environment().StartObservedEncounter(world, definition);
+    }
     public void ProvideEntropy(long request,ExecutionStamp stamp,IEnumerable<Guid> samples,string provenance)
     {Idle();world=NativeAdventureEntropy.Provide(world,request,stamp,samples,provenance);}
     public void ProvideRandomSeed(long request,ExecutionStamp stamp,int seed,string provenance)
     {Idle();world=NativeAdventureEntropy.ProvideSeed(world,request,stamp,seed,provenance);}
+    public void ProvideInitialSystemRandom(long request, ExecutionStamp stamp, IReadOnlyList<int> values)
+    {Idle();world=NativeAdventureEntropy.ProvideInitialSystemRandom(world,request,stamp,values);}
     public void BeginFramePhase(string phase,NativeFrameClock clock)
     {Idle();var state=world.Fork();var schedule=state.Entities[NativeFrameSchedule.Find(state)];operation=Environment().StartFramePhase(world,phase,checked(schedule.Fields["tick"].AsInt64()+1),clock);}
     public RuleAdvanceResult Advance(int budget,Func<bool>? deadline=null)
