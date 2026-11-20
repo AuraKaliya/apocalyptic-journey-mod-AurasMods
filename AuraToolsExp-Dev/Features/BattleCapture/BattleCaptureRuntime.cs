@@ -202,6 +202,14 @@ internal sealed partial class NativeCapturePass
             battle["action/routerGameplaySubscribers"] = StateValue.Int32(activeHandlers);
         }
         battle["action/routerAssembly"] = StateValue.Text(BattleCaptureRuntime.Hash(System.IO.File.ReadAllBytes(actionRouter.Assembly.Location)));
+        if (ReadField(typeof(AuraBattleLifecycleRouter), "handlerSnapshot") is Array lifecycleHandlers)
+        {
+            var subscriptions = lifecycleHandlers.Cast<object>()
+                .Select(handler => ReadField(handler, "<Subscription>k__BackingField") as AuraBattleLifecycleSubscription).ToArray();
+            if (subscriptions.All(subscription => subscription != null))
+                battle["lifecycle/playerRoundStartingSubscribers"] =
+                    StateValue.Int32(subscriptions.Count(subscription => subscription!.PlayerRoundStarting != null));
+        }
         CopyScalars(typeof(FightUI), interaction, "ui/", "InIEn", "SpecialCount", "CanBeforeEnd", "SelectType");
         CopyScalars(ui, interaction, "ui/", "selectConfirmed");
         CopyScalars(typeof(ScriptExecutor), interaction, "script/", "deckUiSelectBusy");
@@ -214,6 +222,9 @@ internal sealed partial class NativeCapturePass
         {
             CopyScalars(achievements, battle, "achievement/", "currentTurnPlayedCards", "noCardUsedThisFight", "burnedCardsThisBattle", "resurrectedThisRun");
             if (ReadField(achievements, "cardUseBefore") is IDictionary inFlight) battle["achievement/inFlightUses"] = StateValue.Int32(inFlight.Count);
+            var skillHookBlocker = RetrievalSkillHookBlocker(achievements);
+            battle["achievement/retrievalSkillHooksExact"] = StateValue.Boolean(skillHookBlocker == null);
+            if (skillHookBlocker != null) battle["achievement/retrievalSkillHookBlocker"] = StateValue.Text(skillHookBlocker);
         }
         battle["pending/dirtyStatusSync/count"] = StateValue.Int32(Items(ReadField(fight, "dirtyStatusSyncIds"), "status/dirty-sync").Count());
         Zone(role, "cardList", CardZoneKind.PermanentDeck, playerId);

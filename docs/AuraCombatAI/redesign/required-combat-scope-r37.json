@@ -1,0 +1,151 @@
+{
+  "schemaVersion": 1,
+  "kind": "ordinary-combat-scope-summary",
+  "profile": "ordinary-native-combat",
+  "scopeRevision": "ordinary-native-combat-release-r1",
+  "fixture": {
+    "level": "level_10007",
+    "career": "career_1",
+    "permanentDeck": [
+      "card_1",
+      "card_2",
+      "card_1",
+      "card_2",
+      "card_1",
+      "card_2",
+      "card_1",
+      "card_2",
+      "card_1",
+      "card_2",
+      "card_1",
+      "card_2"
+    ],
+    "addedRelics": [],
+    "addedBlessings": [],
+    "addedDifficultyTags": [],
+    "status": "candidate",
+    "selectionRationale": "The initial ordinary encounter uses two instances of the same native enemy, exposes attack, defence and target identity, and has two enemy intent definitions in the r36 catalogue."
+  },
+  "counts": {
+    "fixtureDefinitions": 14,
+    "fixtureBindings": 32,
+    "fixtureStaticallyCompiledBindings": 32,
+    "qualifiedCombatRoots": 3,
+    "requiredCombatRoots": 12
+  },
+  "qualifiedRoots": [
+    "root:combat/start",
+    "root:combat/deck-selection",
+    "root:combat/settlement"
+  ],
+  "profileQualified": false,
+  "modelDecisionReady": false,
+  "roots": [
+    {
+      "id": "root:combat/start",
+      "membershipComplete": true,
+      "requiredCapabilities": [
+        "fixture-evidence:root:combat/start"
+      ]
+    },
+    {
+      "id": "root:combat/card-use",
+      "membershipComplete": false,
+      "requiredCapabilities": [
+        "fixture-evidence:root:combat/card-use"
+      ]
+    },
+    {
+      "id": "root:combat/attack-use",
+      "membershipComplete": false,
+      "requiredCapabilities": [
+        "fixture-evidence:root:combat/attack-use"
+      ]
+    },
+    {
+      "id": "root:combat/card-piles",
+      "membershipComplete": false,
+      "requiredCapabilities": [
+        "fixture-evidence:root:combat/card-piles"
+      ]
+    },
+    {
+      "id": "root:combat/card-lifetime",
+      "membershipComplete": false,
+      "requiredCapabilities": [
+        "fixture-evidence:root:combat/card-lifetime"
+      ]
+    },
+    {
+      "id": "root:combat/skill-use",
+      "membershipComplete": false,
+      "requiredCapabilities": [
+        "fixture-evidence:root:combat/skill-use"
+      ]
+    },
+    {
+      "id": "root:combat/hand-selection",
+      "membershipComplete": false,
+      "requiredCapabilities": [
+        "fixture-evidence:root:combat/hand-selection"
+      ]
+    },
+    {
+      "id": "root:combat/deck-selection",
+      "membershipComplete": true,
+      "requiredCapabilities": [
+        "fixture-evidence:root:combat/deck-selection"
+      ]
+    },
+    {
+      "id": "root:combat/buff-lifetime",
+      "membershipComplete": false,
+      "requiredCapabilities": [
+        "fixture-evidence:root:combat/buff-lifetime"
+      ]
+    },
+    {
+      "id": "root:combat/turn-end",
+      "membershipComplete": false,
+      "requiredCapabilities": [
+        "fixture-evidence:root:combat/turn-end"
+      ]
+    },
+    {
+      "id": "root:combat/status-and-death",
+      "membershipComplete": false,
+      "requiredCapabilities": [
+        "fixture-evidence:root:combat/status-and-death"
+      ]
+    },
+    {
+      "id": "root:combat/settlement",
+      "membershipComplete": true,
+      "requiredCapabilities": [
+        "fixture-evidence:root:combat/settlement"
+      ]
+    }
+  ],
+  "artifacts": {
+    "scope": {
+      "path": "output/auratools-ai-redesign/implementation-r37/qualification-05/required-scope.json",
+      "sha256": "2c98477acb531208f5befd09a11e68f2fa1dcb8991864568d36c2b627396b9d6"
+    },
+    "ledger": {
+      "path": "output/auratools-ai-redesign/implementation-r37/qualification-05/qualification-ledger.json",
+      "sha256": "651fe68f7db620f9a29369f4b5ccc0a26960f7cc8eba9b60f6faf5e71bc33092"
+    },
+    "evaluation": {
+      "path": "output/auratools-ai-redesign/implementation-r37/qualification-05/qualification-evaluation.json",
+      "sha256": "887cecfbf25d7d175bd848cfedcca590c53b4bc709c0360f8208f765986d6d11"
+    },
+    "observedFixture": {
+      "path": "output/auratools-ai-redesign/implementation-r37/qualification-05/observed-fixture-proof.json",
+      "sha256": "6060ff4fa0b1025768f6ee3e5cbcd5034a93d7ac8d4eaf39a58296306d9a36e3"
+    }
+  },
+  "bindingFreeze": {
+    "path": "output/auratools-ai-redesign/implementation-r37/frozen-candidate-dependencies.json",
+    "sha256": "f0c3a3a060830a569b222fca8ef66eec7f152cad732f481404f17e798de48a67"
+  }
+}

@@ -6,13 +6,23 @@ namespace AuraToolsExp.BattleCore.Rules;
 
 internal static class NativeCapturedCallbacks
 {
-    internal static bool IsPassiveActionRouter(SnapshotBuilder state, StateEntity callback)
+    internal static bool IsPassiveRouter(SnapshotBuilder state, StateEntity callback)
     {
         if (callback.Definition != "native:Delegate" || callback.Fields["assembly"].AsText() != "Aura.Shared" ||
-            callback.Fields["method"].AsText() is not ("AuraShared.Core.AuraCardActionTransactionRouter.OnNativeStarted" or "AuraShared.Core.AuraCardActionTransactionRouter.OnCommitted")) return false;
+            callback.Fields.ContainsKey("invocation")) return false;
         var battle = state.Entities.Values.Single(e => e.Kind == EntityKind.Battle);
-        return battle.Fields.TryGetValue("action/routerGameplaySubscribers", out var count) && count.AsInt32() == 0 &&
-            battle.Fields.TryGetValue("action/routerAssembly", out var hash) && hash.AsText() == "6c765ccb7a125ae205942e40db5624f87cbeab8ff17493667643c470cb0e966b";
+        if (!battle.Fields.TryGetValue("action/routerAssembly", out var hash) ||
+            hash.AsText() != "6c765ccb7a125ae205942e40db5624f87cbeab8ff17493667643c470cb0e966b") return false;
+        var subscriberField = callback.Fields["method"].AsText() switch
+        {
+            "AuraShared.Core.AuraCardActionTransactionRouter.OnNativeStarted" or "AuraShared.Core.AuraCardActionTransactionRouter.OnCommitted"
+                => "action/routerGameplaySubscribers",
+            // The pinned router only dispatches its PlayerRoundStarting subscribers.
+            "AuraShared.Core.AuraBattleLifecycleRouter.OnPlayerRoundStarting" when callback.Fields["static"].AsBoolean()
+                => "lifecycle/playerRoundStartingSubscribers",
+            _ => null
+        };
+        return subscriberField != null && battle.Fields.TryGetValue(subscriberField, out var count) && count.AsInt32() == 0;
     }
     internal static void Import(SnapshotBuilder state, long id, IReadOnlyDictionary<string, RuleProgram> programs)
     {

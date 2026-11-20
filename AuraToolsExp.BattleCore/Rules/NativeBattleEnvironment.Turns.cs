@@ -8,7 +8,7 @@ public sealed partial class NativeBattleEnvironment
 {
     private IEnumerable<KeyValuePair<string, RulePrimitive>> TurnBindings => new[] {
         "end-prepare", "end-disable", "alive", "announce", "burn-count", "retain-count", "reset-once-cost", "discard-candidates",
-        "player-begin", "player-tip", "player-can-act", "player-skip", "player-reset", "dying-vocal", "draw-count", "role-alive", "start-idle-vocal",
+        "player-begin", "player-tip", "player-can-act", "player-skip", "player-reset", "player-init-return", "dying-vocal", "draw-count", "role-alive", "start-idle-vocal",
         "other-alive", "other-skip", "set-action-object", "can-intent", "other-continue", "other-update", "round-available", "freeze-order", "publish-intents", "plan-actor", "assign-intents", "next-round",
         "actor-available", "select-actor", "boxed-unit-wait", "actor-this-hp", "is-player", "player-ended", "animation-idle", "unselect-actor", "resume-round", "resume-order", "resume-index", "resume-actor"
     }.Select(key => new KeyValuePair<string, RulePrimitive>("native.turn." + key, (s, a) => new NativeBattleEnvironment(s, this).TurnStep(key, a)));
@@ -47,6 +47,11 @@ public sealed partial class NativeBattleEnvironment
                 if (Bool(battle, "ui/IsReset") && Bool(battle, "ui/present")) { Write(battle, "ui/IsReset", StateValue.Boolean(false)); return StateValue.Boolean(true); }
                 return StateValue.Boolean(false);
             case "player-tip": NativePresentationTimeline.Request(state, battle, "your-turn-caption", 3f, ""); return null; // ShowTip invokes its callback synchronously.
+            case "player-init-return":
+                // The native After:Fight_PlayerTurn.Init achievement hook resets the count for this turn.
+                if (state.Entities[battle].Fields.ContainsKey("achievement/currentTurnPlayedCards"))
+                    Write(battle, "achievement/currentTurnPlayedCards", StateValue.Int32(0));
+                return null;
             case "player-can-act": return StateValue.Boolean(Bool(battle, "ui/present") && Field(owner, "status/_state").AsInt64() == 0);
             case "player-skip":
                 Write(owner, "status/dynamic/thisHP", StateValue.Float32(0));

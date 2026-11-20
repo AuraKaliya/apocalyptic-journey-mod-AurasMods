@@ -111,10 +111,10 @@ public static class CilHeap
     {
         if (id == 0) throw new NullReferenceException();
         if(state.Entities.TryGetValue(id,out var empty)&&empty.Definition==NativeDiceRuntime.Empty){var expected=NativeDicePrograms.All.Single(p=>p.Id==NativeDicePrograms.Prefix+"empty");if(!programs.TryGetValue(expected.Id,out var frozen)||frozen.Fingerprint!=expected.Fingerprint)throw new NotSupportedException("The empty dice callback adapter changed.");return new CilBoundDelegate(frozen,0,1);}
-        if (state.Entities.TryGetValue(id, out var passive) && NativeCapturedCallbacks.IsPassiveActionRouter(state, passive))
+        if (state.Entities.TryGetValue(id, out var passive) && NativeCapturedCallbacks.IsPassiveRouter(state, passive))
         {
             var expected = NativeActionPrograms.All.Single(p => p.Id == NativeActionPrograms.Prefix + "passive-router");
-            if (!programs.TryGetValue(expected.Id, out var noOp) || noOp.Fingerprint != expected.Fingerprint) throw new NotSupportedException("Passive native action router needs its frozen adapter.");
+            if (!programs.TryGetValue(expected.Id, out var noOp) || noOp.Fingerprint != expected.Fingerprint) throw new NotSupportedException("Passive native router needs its frozen adapter.");
             return new CilBoundDelegate(noOp, 0, 0);
         }
         if (state.Entities.TryGetValue(id, out var captured) && captured.Definition == "native:Delegate") NativeCapturedCallbacks.Import(state, id, programs);

@@ -6,6 +6,7 @@ using System.Linq;
 using AuraToolsExp.BattleCore;
 using AuraToolsExp.BattleCore.Rules;
 using AuraToolsExp.Dll.Features.BattleCapture;
+using HarmonyLib;
 using UnityEngine;
 using Witch.UI;
 using Witch.UI.Window;
@@ -16,6 +17,24 @@ public sealed partial class Probe
 {
     private IEnumerator RunSkillCase()
     {
+        if (Kind == "ordinary-release")
+        {
+            var accountSync = new Harmony("AuraToolsBattleProbe.IsolatedSteamAchievements");
+            var unlock = typeof(AchievementRuntimeService).GetMethod("UnlockSteamAchievement", All)!;
+            accountSync.Patch(unlock, prefix: new HarmonyMethod(typeof(Probe), nameof(SuppressExternalAchievementWrite)));
+            details["externalAchievementWritesDisabled"] = true;
+            try
+            {
+                ConfigureActionFixture();
+                Application.targetFrameRate = 12;
+                yield return Bootstrap();
+                level = "level_10007";
+                yield return Battle();
+                yield return OrdinaryReleaseCase();
+            }
+            finally { accountSync.Unpatch(unlock, HarmonyPatchType.Prefix, accountSync.Id); }
+            yield break;
+        }
         if (Kind == "adventure")
         {
             ConfigureActionFixture();
@@ -45,6 +64,8 @@ public sealed partial class Probe
         Check(!trace.Overflow && trace.Error == null, "native program observer completed");
         details["nativeProgramOrder"] = trace.Entries.ToArray();
     }
+
+    private static bool SuppressExternalAchievementWrite() => false;
 
     private IEnumerator BlessingCase(NativeProgramTrace trace)
     {

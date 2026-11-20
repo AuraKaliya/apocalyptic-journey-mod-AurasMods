@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 1,
+  "recordId": "implementation-r37",
+  "recordedDate": "2026-11-18",
+  "previousRecord": "implementation-r36.json",
+  "productScope": "AuraToolsExp",
+  "baselineCommit": "c2984b14",
+  "activeStage": "P5",
+  "lastQualifiedStage": "P1",
+  "recordStatus": "ordinary-fixture-continuous-comparison-passed-partial-formal-qualification",
+  "scopeRevision": "ordinary-native-combat-release-r1",
+  "phaseQualified": false,
+  "modelDecisionReady": false,
+  "automaticControlEnabled": false,
+  "modelDevelopmentStarted": false,
+  "trainingEligible": false,
+  "fixture": {
+    "level": "level_10007",
+    "career": "career_1",
+    "permanentDeck": [
+      "card_1",
+      "card_2",
+      "card_1",
+      "card_2",
+      "card_1",
+      "card_2",
+      "card_1",
+      "card_2",
+      "card_1",
+      "card_2",
+      "card_1",
+      "card_2"
+    ],
+    "addedRelics": [],
+    "addedBlessings": [],
+    "addedDifficultyTags": [],
+    "status": "candidate",
+    "selectionRationale": "The initial ordinary encounter uses two instances of the same native enemy, exposes attack, defence and target identity, and has two enemy intent definitions in the r36 catalogue."
+  },
+  "counts": {
+    "fixtureDefinitions": 14,
+    "fixtureBindings": 32,
+    "fixtureStaticallyCompiledBindings": 32,
+    "qualifiedCombatRoots": 3,
+    "requiredCombatRoots": 12
+  },
+  "qualifiedRoots": [
+    "root:combat/start",
+    "root:combat/deck-selection",
+    "root:combat/settlement"
+  ],
+  "validation": {
+    "offlineBaselineComparisons": 4,
+    "independentOrdinaryCases": 2,
+    "combatCheckpoints": 6,
+    "independentRestores": 2,
+    "equivalentIdlePhases": 18126,
+    "coreAssertions": 12087,
+    "acceptanceHarnessChecks": 68,
+    "ruleAuditAssertions": 73,
+    "offlineBaselineReport": {
+      "path": "output/auratools-ai-redesign/implementation-r37/offline-baseline/report.json",
+      "sha256": "263a5ac95360d33e2668a1f3902069e6134e05830af927cfe2b87037fbf786c7"
+    },
+    "nativeReport": {
+      "path": "output/auratools-ai-redesign/implementation-r37/native-03/ordinary-combat-release/report.json",
+      "sha256": "bb19127661b8f3731ed233ed8bd2c129ca55ba17a821add775c7e61ce42ee48d"
+    },
+    "nativeCleanup": {
+      "path": "output/auratools-ai-redesign/implementation-r37/native-03/ordinary-combat-release/fixture-cleanup.json",
+      "sha256": "ce80270754504b497401b29f502be4bcb18f30b49cbf29e9fa9a69a035226c04"
+    },
+    "independentReport": {
+      "path": "output/auratools-ai-redesign/implementation-r37/independent-05/report.json",
+      "sha256": "a95a03faa7242b0b286ac333c93f2b14e799e6593475e186f06cf5aa213808ec"
+    },
+    "staticFreeze": {
+      "path": "output/auratools-ai-redesign/implementation-r37/frozen-candidate-dependencies.json",
+      "sha256": "f0c3a3a060830a569b222fca8ef66eec7f152cad732f481404f17e798de48a67"
+    },
+    "compileCurrent": {
+      "path": "output/auratools-ai-redesign/implementation-r37/compile-final-03.json",
+      "sha256": "cd2c0cf59d96a1ee86fc1a9301a701800c014a86248894efbd581b1ac9563482"
+    },
+    "coreReport": {
+      "path": "output/auratools-ai-redesign/implementation-r37/core-final.log",
+      "sha256": "ff5e353323a643b6cd618363071e4022ce6b73e561624910ea56b0fe2471cb6a"
+    },
+    "harnessReport": {
+      "path": "output/auratools-ai-redesign/implementation-r37/harness-final.log",
+      "sha256": "796d4091ce1636d1bda1b85535a8501eaa6f29be400b575fcd87d6a096288e90"
+    }
+  },
+  "publication": {
+    "kind": "development-test-candidate",
+    "scope": "AuraToolsExp-only",
+    "manifest": {
+      "path": "output/auratools-ai-redesign/implementation-r37/publication-02.json",
+      "sha256": "41b5f0852530f1a1017e82235545cdd043fc55b852c449516a8fb10bad6a63ca"
+    },
+    "transactionId": "7faa1efe71a5458d85885d0dd12af0f5"
+  },
+  "qualification": {
+    "scope": {
+      "path": "output/auratools-ai-redesign/implementation-r37/qualification-05/required-scope.json",
+      "sha256": "2c98477acb531208f5befd09a11e68f2fa1dcb8991864568d36c2b627396b9d6"
+    },
+    "ledger": {
+      "path": "output/auratools-ai-redesign/implementation-r37/qualification-05/qualification-ledger.json",
+      "sha256": "651fe68f7db620f9a29369f4b5ccc0a26960f7cc8eba9b60f6faf5e71bc33092"
+    },
+    "evaluation": {
+      "path": "output/auratools-ai-redesign/implementation-r37/qualification-05/qualification-evaluation.json",
+      "sha256": "887cecfbf25d7d175bd848cfedcca590c53b4bc709c0360f8208f765986d6d11"
+    },
+    "observedFixture": {
+      "path": "output/auratools-ai-redesign/implementation-r37/qualification-05/observed-fixture-proof.json",
+      "sha256": "6060ff4fa0b1025768f6ee3e5cbcd5034a93d7ac8d4eaf39a58296306d9a36e3"
+    }
+  },
+  "remaining": [
+    "Nine combat roots require formal closure evidence. This qualification is bounded to career_1 and level_10007.",
+    "The native handback scenario covers manual escape, not a separate battle defeat run.",
+    "Review extensions through admitted combat reachability. Full adventure coverage remains outside first release."
+  ]
+}

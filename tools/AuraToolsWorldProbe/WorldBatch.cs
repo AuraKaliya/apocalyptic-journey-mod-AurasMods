@@ -8,7 +8,7 @@ using Newtonsoft.Json.Linq;
 
 internal static class WorldBatch
 {
-    internal static int Run(string evidenceDirectory, string outputDirectory, string? singleAdventureCase = null)
+    internal static int Run(string evidenceDirectory, string outputDirectory, string? singleCase = null, string? ordinaryResume = null)
     {
         var input = Path.GetFullPath(evidenceDirectory); var output = Path.GetFullPath(outputDirectory);
         if (Directory.Exists(output)) throw new IOException("Use a new batch output directory."); Directory.CreateDirectory(output);
@@ -45,8 +45,13 @@ internal static class WorldBatch
         }
         var rows = new JArray(); var ids = new HashSet<string>();
         var recorded = (JArray)manifest["cases"]!;
-        var cases = singleAdventureCase != null ? new JArray(recorded.Single(row => (string?)row["id"] == singleAdventureCase)) : recorded;
+        var cases = singleCase != null ? new JArray(recorded.Single(row => (string?)row["id"] == singleCase)) : recorded;
         var adventure = cases.Any(c => ((string?)c["id"])?.StartsWith("adventure-", StringComparison.Ordinal) == true);
+        var ordinaryRelease = cases.Any(c => (string?)c["operation"] == "ordinary-complete");
+        if (ordinaryResume != null && !ordinaryRelease) throw new InvalidDataException("Resume applies only to the ordinary combat batch.");
+        ExecutionStamp? ordinaryStart = null;
+        if (singleCase == "ordinary-handback")
+            ordinaryStart = Capture(recorded.Single(row => (string?)row["id"] == "ordinary-complete")["before"]!).Snapshot.Execution;
         BattleSnapshot? chained = null;
         foreach (var item in cases)
         {
@@ -57,7 +62,118 @@ internal static class WorldBatch
             {
                 var before = Capture(item["before"]!); var original = SnapshotCodec.SemanticFingerprint(before.Snapshot);
                 var frames = JArray.Parse(System.Text.Encoding.UTF8.GetString(Read(item["frames"]!)));
-                if (frames.Count == 0 || frames.Count > 20000) throw new InvalidDataException("Invalid clock trace extent.");
+                var frameLimit = (string?)item["operation"] == "ordinary-complete" ? 32768 : 20000;
+                if (frames.Count == 0 || frames.Count > frameLimit) throw new InvalidDataException("Invalid clock trace extent.");
+                if ((string?)item["operation"] is "ordinary-complete" or "ordinary-handback" or "ordinary-defeat")
+                {
+                    var releaseDriver = new OrdinaryReleaseComparison(Admit(before), rules, damage);
+                    if ((string?)item["operation"] == "ordinary-complete")
+                    {
+                        ordinaryStart = before.Snapshot.Execution;
+                        var arguments = item["arguments"]!;
+                        var observations = (JArray)arguments["observations"]!;
+                        var prefix = new Dictionary<string, BattleSnapshot>();
+                        var startPhase = 0;
+                        if (ordinaryResume != null)
+                        {
+                            var earlierReport = File.ReadAllBytes(Path.Combine(ordinaryResume, "report.json"));
+                            var prefixReport = JObject.Parse(System.Text.Encoding.UTF8.GetString(earlierReport));
+                            if ((string?)prefixReport["kind"] != "independent-ordinary-combat-comparison" ||
+                                (bool?)prefixReport["nativeOutcomeInjected"] != false || (string?)prefixReport["inputManifestSha256"] != Hash(manifestBytes))
+                                throw new InvalidDataException("The checkpoint belongs to a different native capture.");
+                            var saved = new JArray();
+                            foreach (var observation in observations.OrderBy(value => (int)value["phaseIndex"]!))
+                            {
+                                var name = (string)observation["name"]!;
+                                if (Path.GetFileName(name) != name || name.Contains('/') || name.Contains('\\'))
+                                    throw new InvalidDataException("Invalid ordinary checkpoint filename.");
+                                var path = Path.Combine(ordinaryResume, name + ".aubs");
+                                if (!File.Exists(path)) break;
+                                var bytes = File.ReadAllBytes(path);
+                                var checkpoint = SnapshotCodec.Decode(bytes);
+                                if (!checkpoint.Execution.Matches(ordinaryStart) || checkpoint.Rules.UniverseHash != rules.UniverseHash ||
+                                    checkpoint.Rules.ScenarioHash != rules.ScenarioHash)
+                                    throw new InvalidDataException("The checkpoint belongs to another battle or rule universe.");
+                                prefix.Add(name, checkpoint);
+                                saved.Add(new JObject { ["name"] = name, ["sha256"] = Hash(bytes) });
+                                if (checkpoint.Boundary == DecisionBoundary.Action)
+                                {
+                                    startPhase = (int)observation["phaseIndex"]!;
+                                    releaseDriver = new OrdinaryReleaseComparison(checkpoint, rules, damage);
+                                }
+                            }
+                            if (startPhase == 0 || !prefix.ContainsKey("ordinary-retrieval-confirmed"))
+                                throw new InvalidDataException("Resume requires the persisted post-retrieval checkpoint.");
+                            row["resumedFrom"] = new JObject { ["phaseIndex"] = startPhase, ["prefixReportSha256"] = Hash(earlierReport), ["checkpoints"] = saved };
+                        }
+                        var predictions = releaseDriver.Run(frames, (JArray)arguments["inputs"]!, observations, output, startPhase);
+                        var actualTerminal = Capture(item["after"]!).Snapshot;
+                        var differences = new JArray();
+                        var boundaries = new JArray();
+                        var checkpointHashes = new JObject();
+                        foreach (var observation in (JArray)arguments["observations"]!)
+                        {
+                            var name = (string)observation["name"]!;
+                            var native = Capture(new JObject { ["path"] = name + ".aurabattle.json", ["sha256"] = observation["sha256"] }).Snapshot;
+                            var differencesAtBoundary = OrdinaryReleaseComparison.CompareBoundary(predictions.TryGetValue(name, out var predictedBoundary)
+                                ? predictedBoundary : prefix[name], native, name);
+                            boundaries.Add(new JObject { ["id"] = name, ["differences"] = differencesAtBoundary.Count });
+                            if (predictions.ContainsKey(name))
+                                checkpointHashes[name] = Hash(File.ReadAllBytes(Path.Combine(output, name + ".aubs")));
+                            foreach (var difference in differencesAtBoundary) differences.Add(difference);
+                        }
+                        var terminal = OrdinaryReleaseComparison.CompareTerminal(releaseDriver.Snapshot, actualTerminal);
+                        foreach (var difference in terminal) differences.Add(difference);
+                        File.WriteAllText(Path.Combine(output, id + "-diff.json"), differences.ToString());
+                        row["differences"] = differences.Count;
+                        row["restores"] = releaseDriver.Restores;
+                        row["restoredSelectionInPrefix"] = prefix.ContainsKey("ordinary-retrieval-cancelled") && prefix.ContainsKey("ordinary-retrieval-confirmed");
+                        row["equivalentIdlePhases"] = releaseDriver.IdlePhases;
+                        row["boundaryComparisons"] = boundaries;
+                        row["checkpointSha256"] = checkpointHashes;
+                        row["terminalDifferences"] = terminal.Count;
+                        row["boundary"] = releaseDriver.Snapshot.Boundary.ToString();
+                        row["success"] = differences.Count == 0 && (releaseDriver.Restores > 0 || (bool)row["restoredSelectionInPrefix"]!);
+                    }
+                    else if ((string?)item["operation"] == "ordinary-defeat")
+                    {
+                        releaseDriver.Run(frames, (JArray)item["arguments"]!["inputs"]!, new JArray(), output, caseName: "ordinary-defeat");
+                        var observed = Capture(item["after"]!).Snapshot;
+                        var differences = OrdinaryReleaseComparison.CompareDefeat(releaseDriver.Snapshot, observed);
+                        File.WriteAllText(Path.Combine(output, id + "-diff.json"), differences.ToString());
+                        row["boundary"] = releaseDriver.Snapshot.Boundary.ToString();
+                        row["differences"] = differences.Count;
+                        row["success"] = differences.Count == 0;
+                    }
+                    else
+                    {
+                        if (ordinaryStart == null) throw new InvalidDataException("Missing the preceding encounter's stamp.");
+                        var rejection = releaseDriver.VerifyAdmissionRejections(ordinaryStart, before.Snapshot.Execution);
+                        if (item["arguments"]!["handWindow"] is JObject handWindowFile)
+                        {
+                            var window = Capture(handWindowFile);
+                            var confirmed = Capture(item["arguments"]!["handConfirmed"]!).Snapshot;
+                            var card = (long)item["arguments"]!["handCard"]!;
+                            // The raw capture carries the native choice boundary. Handback must not import an unowned window's active tweens.
+                            rejection["nativeHandWindowRejected"] = releaseDriver.VerifyHandWindowRejection(window.Snapshot);
+                            var hand = window.Snapshot.Zones.Single(zone => zone.Kind == CardZoneKind.Hand).Cards;
+                            rejection["nativeHandWindowRetainedOwnership"] = hand.Contains(card) &&
+                                !confirmed.Zones.Single(zone => zone.Kind == CardZoneKind.Hand).Cards.Contains(card) &&
+                                confirmed.Execution.RunId == window.Snapshot.Execution.RunId && confirmed.Execution.BattleId == window.Snapshot.Execution.BattleId;
+                        }
+                        var native = Capture(item["after"]!).Snapshot;
+                        var nativeMap = native.Entities.Single(entity => entity.Kind == EntityKind.Adventure).Fields;
+                        var mapReady = native.Execution.RunId == before.Snapshot.Execution.RunId &&
+                            nativeMap[NativeAdventureContract.Stage].AsText() is "map-ready" or "map-layout";
+                        row["boundaryChecks"] = rejection;
+                        row["nativeMapReady"] = mapReady;
+                        row["differences"] = mapReady && rejection.Properties().All(check => (bool)check.Value) ? 0 : 1;
+                        row["success"] = (int)row["differences"]! == 0;
+                    }
+                    row["sourceUnchanged"] = original == SnapshotCodec.SemanticFingerprint(before.Snapshot);
+                    row["success"] = (bool)row["success"]! && (bool)row["sourceUnchanged"]!;
+                    continue;
+                }
                 if ((string?)item["operation"] == "reward-money")
                 {
                     var predictedReward = CompareRewardMoney.Predict(Admit(before, true), rules, damage, frames, row);
@@ -68,7 +184,7 @@ internal static class WorldBatch
                     row["differences"] = differences.Count;
                     row["sourceUnchanged"] = original == SnapshotCodec.SemanticFingerprint(before.Snapshot);
                     row["success"] = differences.Count == 0 && (bool)row["sourceUnchanged"]!;
-                    if (singleAdventureCase == null && chained != null)
+                    if (singleCase == null && chained != null)
                     {
                         try
                         {
@@ -83,7 +199,7 @@ internal static class WorldBatch
                 }
                 if ((string?)item["operation"] is "fight-win" or "reward-close-next")
                 {
-                    if (singleAdventureCase == "adventure-next") chained = Admit(before, true);
+                    if (singleCase == "adventure-next") chained = Admit(before, true);
                     if (chained == null) throw new InvalidOperationException("The preceding independent transition has no state to continue.");
                     var operation = (string)item["operation"]!;
                     var priorEpoch = chained.Execution;
@@ -179,11 +295,17 @@ internal static class WorldBatch
             }
         }
         var expectedIds = new[] { "card_2", "card_1", "perceivecard_1", "card_1-with-buff", "intent-execute", "intent-end-round", "intent-update-cooldowns", "intent-plan", "state-NoAction", "state-Default", "lifecycle", "enemy-death" };
-        var expectedCases = singleAdventureCase != null ? new[] { singleAdventureCase } : adventure
-            ? new[] { "adventure-burn", "adventure-victory", "adventure-gold", "adventure-next" } : expectedIds;
+        var expectedCases = singleCase != null ? new[] { singleCase } : adventure
+            ? new[] { "adventure-burn", "adventure-victory", "adventure-gold", "adventure-next" }
+            : ordinaryRelease ? recorded.Any(row => (string?)row["operation"] == "ordinary-defeat")
+                ? new[] { "ordinary-complete", "ordinary-handback", "ordinary-defeat" }
+                : new[] { "ordinary-complete", "ordinary-handback" }
+            : expectedIds;
         var success = ids.SetEquals(expectedCases) && rows.All(r => (bool?)r["success"] == true) &&
-            (!adventure || singleAdventureCase != null || rows.Any(row => (bool?)row["continuousSuccess"] == true));
-        var report = new JObject { ["schemaVersion"] = 1, ["kind"] = adventure ? "independent-adventure-comparison" : "independent-world-comparison", ["success"] = success, ["qualified"] = false,
+            (!adventure || singleCase != null || rows.Any(row => (bool?)row["continuousSuccess"] == true));
+        var comparisonKind = adventure ? "independent-adventure-comparison" : ordinaryRelease ? "independent-ordinary-combat-comparison" :
+            singleCase is "ordinary-defeat" or "ordinary-handback" ? "independent-" + singleCase + "-comparison" : "independent-world-comparison";
+        var report = new JObject { ["schemaVersion"] = 1, ["kind"] = comparisonKind, ["success"] = success, ["qualified"] = false,
             ["trainingEligible"] = false, ["nativeOutcomeInjected"] = false, ["inputManifestSha256"] = Hash(manifestBytes), ["cases"] = rows };
         File.WriteAllText(Path.Combine(output, "report.json"), report.ToString()); return success ? 0 : 1;
     }

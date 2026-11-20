@@ -93,6 +93,22 @@ internal static class CommonApiRepairTests
         state.Entities[61002] = state.Entities[61002].WithField("disposed", StateValue.Boolean(true));
         Reject<System.IO.InvalidDataException>(() => lua(state, args), "Disposed or replaced function must reject");
 
+        const long roundCallback = 61003;
+        const string roundSubscribers = "lifecycle/playerRoundStartingSubscribers";
+        var battle = state.Entities.Values.Single(entity => entity.Kind == EntityKind.Battle);
+        state.Entities[battle.Id] = battle.WithField("action/routerAssembly",
+            StateValue.Text("6c765ccb7a125ae205942e40db5624f87cbeab8ff17493667643c470cb0e966b"));
+        state.Entities[roundCallback] = Entity(roundCallback, "native:Delegate", ("assembly", StateValue.Text("Aura.Shared")),
+            ("method", StateValue.Text("AuraShared.Core.AuraBattleLifecycleRouter.OnPlayerRoundStarting")),
+            ("static", StateValue.Boolean(true)), ("target", StateValue.Reference(0)));
+        var actionPrograms = NativeActionPrograms.All.ToDictionary(program => program.Id);
+        Reject<NotSupportedException>(() => CilHeap.Resolve(state, roundCallback, actionPrograms), "Missing round subscriber evidence must block dispatch");
+        state.Entities[battle.Id] = state.Entities[battle.Id].WithField(roundSubscribers, StateValue.Int32(1));
+        Reject<NotSupportedException>(() => CilHeap.Resolve(state, roundCallback, actionPrograms), "A subscribed round hook cannot use the passive adapter");
+        state.Entities[battle.Id] = state.Entities[battle.Id].WithField(roundSubscribers, StateValue.Int32(0));
+        Check(CilHeap.Resolve(state, roundCallback, actionPrograms).Program.Id == NativeActionPrograms.Prefix + "passive-router",
+            "The pinned native round router with no subscribers binds to the passive adapter");
+
         state.Entities[62000] = Entity(62000, "native:ScriptExecutor", ("Self", StateValue.Reference(5)));
         state.Entities[62001] = Entity(62001, "fixture:buff", ("BuffId", StateValue.Text("echo")), ("level", StateValue.Int32(3)));
         state.Entities[5] = state.Entities[5].WithField("buffs", StateValue.References(new long[] { 62001 })).WithField("buffBar/isDirty", StateValue.Boolean(false));

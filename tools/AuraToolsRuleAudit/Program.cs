@@ -5,6 +5,14 @@ using Newtonsoft.Json.Linq;
 using AuraToolsRuleAudit;
 
 if (args.SequenceEqual(new[] { "--self-test" })) { AuditTests.Run(); QualificationTests.Run(); RequiredScopeTests.Run(); return; }
+if (args.Length is >= 11 and <= 13 && args[0] == "--freeze-ordinary-combat")
+{
+    var native = ReadEvidence(args[3], "native");
+    var ordinaryEffective = ReadEvidence(args[4], "effective");
+    OrdinaryCombatQualification.Freeze(args[1], args[2], args[3], args[4], args[5], args[6], args[7], args[8], args[9], args[10], native, ordinaryEffective,
+        args.ElementAtOrDefault(11), args.ElementAtOrDefault(12));
+    return;
+}
 if (args.Length is 6 or 8 && args[0] == "--freeze-scope")
 {
     var native = ReadEvidence(args[1], "native"); var runtime = ReadEvidence(args[2], "effective");

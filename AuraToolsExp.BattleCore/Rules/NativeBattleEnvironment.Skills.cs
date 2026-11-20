@@ -39,16 +39,28 @@ public sealed partial class NativeBattleEnvironment
                 if (NativeBattleBoundary.Read(state) != DecisionBoundary.Action || !Field(battle, "skills").AsReferences().Contains(first)) throw new InvalidOperationException("The requested skill no longer owns a ready player boundary.");
                 var config = Ref(first, "config"); var id = Field(config, "definitionId").AsText();
                 if (!state.Entities[adventure].Fields.ContainsKey("skillTime/" + id) || SkillTime(id) > 0) throw new InvalidOperationException("The native skill is cooling down or was not initialized.");
+                if (id == "careercard_1" && (!state.Entities[battle].Fields.TryGetValue("achievement/retrievalSkillHooksExact", out var hooks) || !hooks.AsBoolean()))
+                    throw new NotSupportedException("The retrieval skill's achievement hooks were not captured with reviewed identities.");
                 var executor = Ref(config, "executor"); if (Ref(executor, "Self") != player) throw new NotSupportedException("The skill owner differs from the local player.");
                 if (NativeCilPrimitives.TryRead(state.Entities[config], "IdolPopularityBaseCost", out var baseCost) && NativeCilPrimitives.TryRead(state.Entities[config], "IdolPopularityCostStep", out var step) &&
                     Popularity < unchecked(NativeCombatNumbers.TextToInt(baseCost.AsText(), culture) + NativeCombatNumbers.TextToInt(step.AsText(), culture) * Variable(config, "IdolPopularitySpendCount"))) throw new InvalidOperationException("Insufficient native popularity.");
                 var target = a[1].AsReference(); if (target != 0 && (!state.Entities.ContainsKey(target) || !Living(target))) throw new InvalidOperationException("The skill target is unavailable.");
-                InitializeFlowQueues(); Write(executor, "Target", StateValue.Reference(target)); return StateValue.Reference(config);
+                InitializeFlowQueues();
+                if (id == "careercard_1") Write(config, "achievement/cooldownBeforeUse", StateValue.Int32(SkillTime(id)));
+                Write(executor, "Target", StateValue.Reference(target)); return StateValue.Reference(config);
             case "vocal": PlayRoleVocal(Ref(Ref(first, "executor"), "Self"), "Skill"); return null;
             case "refresh": RefreshSkillViews(); return null;
             case "buff-views":
                 if (Bool(player, "buffBar/contentPresent")) foreach (var buff in Field(player, "buffBar/children").AsReferences().Where(id => id != 0)) Write(buff, "ui/isDirty", StateValue.Boolean(true)); return null;
-            case "presentation": ScheduleActionPresentation(first, Ref(first, "executor")); return null;
+            case "presentation":
+                ScheduleActionPresentation(first, Ref(first, "executor"));
+                // TrueUse's After hook runs when the skill returns, before any later choice cancellation.
+                if (state.Entities[first].Fields.TryGetValue("achievement/cooldownBeforeUse", out var before))
+                {
+                    RemoveFields(first, key => key == "achievement/cooldownBeforeUse");
+                    if (SkillTime("careercard_1") > before.AsInt32()) UpdateNativeAchievement("witch_skill", 1, 1);
+                }
+                return null;
             case "self": return StateValue.Reference(SelfConfig(first));
             case "deck": return StateValue.References(Cards(CardZoneKind.Draw));
             case "begin-retrieve": case "begin-convert":

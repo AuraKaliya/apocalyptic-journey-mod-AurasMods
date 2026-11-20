@@ -1,0 +1,165 @@
+{
+  "schemaVersion": 1,
+  "recordId": "implementation-r38",
+  "recordedDate": "2026-11-20",
+  "previousRecord": "implementation-r37.json",
+  "productScope": "AuraToolsExp",
+  "baselineCommit": "c2984b14",
+  "activeStage": "P5",
+  "lastQualifiedStage": "P1",
+  "recordStatus": "ordinary-first-fixture-formally-qualified",
+  "scopeRevision": "ordinary-native-combat-release-r1",
+  "phaseQualified": false,
+  "profileQualified": true,
+  "modelDecisionReady": false,
+  "automaticControlEnabled": false,
+  "modelDevelopmentStarted": false,
+  "trainingEligible": false,
+  "fixture": {
+    "level": "level_10007",
+    "career": "career_1",
+    "permanentDeck": [
+      "card_1",
+      "card_2",
+      "card_1",
+      "card_2",
+      "card_1",
+      "card_2",
+      "card_1",
+      "card_2",
+      "card_1",
+      "card_2",
+      "card_1",
+      "card_2"
+    ],
+    "addedRelics": [],
+    "addedBlessings": [],
+    "addedDifficultyTags": [],
+    "status": "candidate",
+    "selectionRationale": "The initial ordinary encounter uses two instances of the same native enemy, exposes attack, defence and target identity, and has two enemy intent definitions in the r36 catalogue."
+  },
+  "counts": {
+    "fixtureDefinitions": 16,
+    "fixtureBindings": 34,
+    "fixtureStaticallyCompiledBindings": 34,
+    "qualifiedCombatRoots": 12,
+    "requiredCombatRoots": 12
+  },
+  "qualifiedRoots": [
+    "root:combat/start",
+    "root:combat/card-use",
+    "root:combat/attack-use",
+    "root:combat/card-piles",
+    "root:combat/card-lifetime",
+    "root:combat/skill-use",
+    "root:combat/hand-selection",
+    "root:combat/deck-selection",
+    "root:combat/buff-lifetime",
+    "root:combat/turn-end",
+    "root:combat/status-and-death",
+    "root:combat/settlement"
+  ],
+  "unqualifiedRoots": [],
+  "validation": {
+    "offlineBaselineComparisons": 4,
+    "nativeScenarios": 3,
+    "independentOrdinaryCases": 3,
+    "combatCheckpoints": 10,
+    "independentRestores": 2,
+    "equivalentIdlePhases": 17291,
+    "coreAssertions": 12087,
+    "acceptanceHarnessChecks": 72,
+    "ruleAuditAssertions": 73,
+    "offlineBaselineReport": {
+      "path": "output/auratools-ai-redesign/implementation-r38/offline-adventure-01/report.json",
+      "sha256": "0238e081ba78f022d3d3ad2820b3b4d66d590a023a7c39748e7b63b70d16195c"
+    },
+    "nativeReport": {
+      "path": "output/auratools-ai-redesign/implementation-r38/native-07/ordinary-combat-release/report.json",
+      "sha256": "3175f3e9545cc1d79a940b44fd0bced005699c985d1c8f9885d75dfff83e7006"
+    },
+    "nativeCleanup": {
+      "path": "output/auratools-ai-redesign/implementation-r38/native-07/ordinary-combat-release/fixture-cleanup.json",
+      "sha256": "75aa3ee1db09c1b07a89b72c2bb7a180eac38bc813bdcbe5c2e0fa4b38dfb8f4"
+    },
+    "effectiveInventory": {
+      "path": "output/auratools-ai-redesign/implementation-r38/rule-effective-06/rule-audit-effective/inventory.json",
+      "sha256": "d2e58da6ead79ce82fb60b20238ff77398c2083c8ea028720e2cd6922f0d0894"
+    },
+    "effectiveInventoryReport": {
+      "path": "output/auratools-ai-redesign/implementation-r38/rule-effective-06/rule-audit-effective/report.json",
+      "sha256": "7c476748accf28cfb17a87af3b3fe4487018496034719394d413e8b0d6a25e89"
+    },
+    "independentReport": {
+      "path": "output/auratools-ai-redesign/implementation-r38/independent-07/report.json",
+      "sha256": "e680de5d012316fad69d9da5fa199ff6a0881dfb6ec176342f314b5b76d5a444"
+    },
+    "expandedCheckpointReview": {
+      "path": "output/auratools-ai-redesign/implementation-r38/review-final-07.json",
+      "sha256": "a60b2f101d7f0463be63bd37404ec25f109009a1ce6b79832facdf86e80e0d77"
+    },
+    "staticFreeze": {
+      "path": "output/auratools-ai-redesign/implementation-r38/frozen-candidate-dependencies-final.json",
+      "sha256": "87f2c42b9c9fc9fef0353995bd5e0f85f84ae94b59bfa0dcb921007114bf9335"
+    },
+    "compileCurrent": {
+      "path": "output/auratools-ai-redesign/implementation-r38/compile-final-07.json",
+      "sha256": "a3fb276a05a92f0e6d8aa9ac26088a5a846bc49a634851cd76ec283688234a95"
+    },
+    "coreReport": {
+      "path": "output/auratools-ai-redesign/implementation-r38/core-final-06.log",
+      "sha256": "ff7a496bb9ba6530a0a9f978c30a754f1e80ea859e5be2d992249f0280151464"
+    },
+    "harnessReport": {
+      "path": "output/auratools-ai-redesign/implementation-r38/harness-02.log",
+      "sha256": "24e2c6b609b1b1af4d743013fcb8c034935bde8f7b790bf64a74f51956b83879"
+    },
+    "ruleAuditReport": {
+      "path": "output/auratools-ai-redesign/implementation-r38/audit-final-06.log",
+      "sha256": "c6d19afffa68fbdd45aa1a78f9ba6c47b7f36949123a74ae77dfdc3426b55726"
+    },
+    "qualificationInputsChecked": 622,
+    "qualificationRecheck": {
+      "path": "output/auratools-ai-redesign/implementation-r38/qualification-verify-final.json",
+      "sha256": "9e7556053e83e318103ef0712e8522966d9696ac79f5f08ef6c5631afcf8bc60"
+    },
+    "substitutedCheckpointRejected": {
+      "path": "output/auratools-ai-redesign/implementation-r38/qualification-invalid-hash-result.json",
+      "sha256": "fb2232b55ec9100118e16c80c8b118b84e5a33d36606979f567924df00f85916"
+    }
+  },
+  "publication": {
+    "kind": "development-test-candidate",
+    "scope": "AuraToolsExp-only",
+    "manifest": {
+      "path": "output/auratools-ai-redesign/implementation-r38/publication-06.json",
+      "sha256": "fd01af9062cc5eda484513e069670a414c8e2d86f76a82786a83ea83c415c422"
+    },
+    "transactionId": "ab48e339eab045489ffed3f0666b9b0b"
+  },
+  "qualification": {
+    "scope": {
+      "path": "output/auratools-ai-redesign/implementation-r38/qualification-final-07/required-scope.json",
+      "sha256": "5099d256d131d555ea8444c404106214a83489b4e9270318c94c03d16a000034"
+    },
+    "ledger": {
+      "path": "output/auratools-ai-redesign/implementation-r38/qualification-final-07/qualification-ledger.json",
+      "sha256": "3b247b4b3af238b9f34cbfd4a9cc4423d45162805a3ae4cc015b9df3d36fb5d7"
+    },
+    "evaluation": {
+      "path": "output/auratools-ai-redesign/implementation-r38/qualification-final-07/qualification-evaluation.json",
+      "sha256": "9e7556053e83e318103ef0712e8522966d9696ac79f5f08ef6c5631afcf8bc60"
+    },
+    "observedFixture": {
+      "path": "output/auratools-ai-redesign/implementation-r38/qualification-final-07/observed-fixture-proof.json",
+      "sha256": "8d7c12aa95ae20dbbeb48b1406cf93dbc1f36ded29b3f533f66e82e4c428e0b3"
+    }
+  },
+  "evidenceNotes": [
+    "Native retrieval grants account progress before resolution. Cancelling refunds cooldown and leaves progress earned.",
+    "The unsupported native hand window is opened in the fixture and completes through native control before escape.",
+    "The defeat scenario starts from controlled HP and SAN of one, then submits only native end-turn inputs.",
+    "The account keeps the greatest per-turn play count. Native player-turn initialization resets the current count before the next action.",
+    "The final framework program changes the rule archive identity. Historical replays use matching historical framework programs."
+  ]
+}

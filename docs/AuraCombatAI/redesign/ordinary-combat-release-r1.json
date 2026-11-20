@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "kind": "release-qualification-plan",
+  "profile": "ordinary-native-combat",
+  "scopeRevision": "ordinary-native-combat-release-r1",
+  "productScope": "AuraToolsExp",
+  "sourceInventory": "required-scope-r36.json",
+  "baselineCommit": "c2984b14",
+  "status": "defined-awaiting-qualification",
+  "qualificationStatus": {
+    "formalCombatRootsQualified": 0,
+    "formalCombatRootsRequired": 12,
+    "qualifiedEncounterConfigurations": [],
+    "profileQualified": false,
+    "automaticControlEnabled": false,
+    "modelDecisionReady": false,
+    "trainingEligible": false
+  },
+  "admission": {
+    "adventureMode": "Normal",
+    "authority": "single-local-authority",
+    "content": "verified-effective-native",
+    "encounterField": "Level.Note",
+    "encounterValue": "普通",
+    "start": "stable-native-initialized-player-decision",
+    "end": "native-battle-terminal-or-handback",
+    "configurationMembership": "verified-allowlist",
+    "unknownReachableDependency": "hand-back-before-applying-the-action"
+  },
+  "firstQualificationFixture": {
+    "level": "level_10007",
+    "career": "career_1",
+    "permanentDeck": ["card_1", "card_2", "card_1", "card_2", "card_1", "card_2", "card_1", "card_2", "card_1", "card_2", "card_1", "card_2"],
+    "addedRelics": [],
+    "addedBlessings": [],
+    "addedDifficultyTags": [],
+    "status": "candidate",
+    "selectionRationale": "The initial ordinary encounter uses two instances of the same native enemy, exposes attack, defence and target identity, and has two enemy intent definitions in the r36 catalogue."
+  },
+  "requiredRoots": [
+    { "id": "root:combat/start", "releaseBoundary": "admit the existing initialized battle and verify current battle identity and authority" },
+    { "id": "root:combat/card-use", "releaseBoundary": "validate and apply the admitted card action exactly once" },
+    { "id": "root:combat/attack-use", "releaseBoundary": "validate the selected native target and apply ordered attack effects" },
+    { "id": "root:combat/card-piles", "releaseBoundary": "compare admitted draw, discard, hand and queued creation" },
+    { "id": "root:combat/card-lifetime", "releaseBoundary": "compare instances, ordering and lifecycle for admitted card effects" },
+    { "id": "root:combat/skill-use", "releaseBoundary": "compare admitted native skill, cost, cooldown and result" },
+    { "id": "root:combat/hand-selection", "releaseBoundary": "verify a supported owned operation or return control before using an unsupported window" },
+    { "id": "root:combat/deck-selection", "releaseBoundary": "compare the admitted skill's deck selection, cancellation and restoration" },
+    { "id": "root:combat/buff-lifetime", "releaseBoundary": "compare active buffs, event order and expiry reachable from the admitted configuration" },
+    { "id": "root:combat/turn-end", "releaseBoundary": "advance admitted enemy intents and return to a player decision or battle terminal" },
+    { "id": "root:combat/status-and-death", "releaseBoundary": "compare health, defeat and cleanup for the admitted actors" },
+    { "id": "root:combat/settlement", "releaseBoundary": "recognize battle victory, defeat or escape and return control before adventure rewards" }
+  ],
+  "nativeOwnedSurfaces": [
+    "map navigation and native battle initialization",
+    "post-battle reward claiming and next encounter entry",
+    "shop, rest, events, dialogue and tutorials",
+    "special modes and elite or boss encounters",
+    "configurations with unverified effective rules or unsupported external input"
+  ],
+  "dependencyPolicy": {
+    "unresolvedCombatEdgesAreBlocking": true,
+    "adventureEffectsReachedInsideCombatNeedEvidenceOrHandback": true,
+    "knownNonemptyLuaBindings": 12,
+    "luaPolicy": "resolve Lua only where it is reachable from the admitted combat closure",
+    "batchLuaImplementationIsReleaseRequirement": false,
+    "fullAdventureQualificationIsReleaseRequirement": false,
+    "retainExistingEvidenceForRegression": true
+  },
+  "requiredScenarios": [
+    { "id": "battle-admission", "coverage": "ready player turn, stale scene or epoch, wrong authority and unverified encounter" },
+    { "id": "complete-ordinary-battle", "coverage": "basic attack and defence, different instances of the same enemy, end turn, enemy intents, buff lifecycle, next player decision and victory" },
+    { "id": "owned-selection", "coverage": "deck retrieval with partial choice, cancel, checkpoint restoration and accepted choice, plus handback for an unsupported selection" },
+    { "id": "terminal-and-handback", "coverage": "defeat or escape through native control, battle-only stop before rewards, unexpected overlay, stale action, unknown script or effective hook, no duplicate write" }
+  ],
+  "evidencePolicy": {
+    "qualificationRequiresFrozenCombatClosureAndCurrentNativeComparisons": true,
+    "independentPredictionUsesOnlyStartStateAndObservedInputs": true,
+    "nativeOutcomeMayDrivePrediction": false,
+    "reuseEvidenceWhenRelevantInputsAndPackageIdentityMatch": true,
+    "preferredNativeRun": "batch affected scenarios in one isolated launch per candidate",
+    "routineValidation": "targeted core and offline comparison before building and launching the native fixture"
+  }
+}

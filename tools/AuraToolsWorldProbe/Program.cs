@@ -6,7 +6,12 @@ using Newtonsoft.Json.Linq;
 // Reproduce a captured input offline. No after-state is accepted or injected.
 // Passing this probe is diagnostic evidence, never native transition qualification.
 if (args.Length == 3 && args[0] == "--batch") { Environment.ExitCode = WorldBatch.Run(args[1], args[2]); return; }
+if (args.Length == 4 && args[0] == "--review-ordinary")
+{ Environment.ExitCode = OrdinaryFixtureReview.Run(args[1], args[2], args[3]); return; }
+if (args.Length == 4 && args[0] == "--resume-ordinary") { Environment.ExitCode = WorldBatch.Run(args[1], args[2], ordinaryResume: args[3]); return; }
 if (args.Length == 4 && args[0] == "--adventure-case" && args[1] is "adventure-gold" or "adventure-next")
+{ Environment.ExitCode = WorldBatch.Run(args[2], args[3], args[1]); return; }
+if (args.Length == 4 && args[0] == "--ordinary-case" && args[1] is "ordinary-defeat" or "ordinary-handback")
 { Environment.ExitCode = WorldBatch.Run(args[2], args[3], args[1]); return; }
 if (args.Length == 6 && args[0] == "--compare")
 {

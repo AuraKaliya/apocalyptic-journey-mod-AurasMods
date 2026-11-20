@@ -38,10 +38,10 @@ public static class NativeTurnPrograms
 
         b = Builder(); b.I("player-begin", "reset", "owner"); b.Branch("reset", "done"); b.I("player-tip", "", "owner");
         b.I("player-can-act", "ready", "owner"); b.Branch("ready", "start");
-        b.I("player-skip", "", "owner"); b.Call(Prefix + "end-player", "", "owner"); b.Return();
+        b.I("player-skip", "", "owner"); b.I("player-init-return"); b.Call(Prefix + "end-player", "", "owner"); b.Return();
         b.Label("start"); b.I("player-reset", "", "owner"); Emit(b, "StartRound"); b.I("dying-vocal", "", "owner"); b.I("draw-count", "count", "owner"); b.I("role-alive", "alive"); b.Branch("alive", "draw"); b.Jump("done");
         b.Label("draw"); b.I("start-idle-vocal", "", "owner"); b.Call(NativeAmbientPrograms.Prefix + "ensure-bored", "", "owner"); b.Call(NativeTurnCardPrograms.Prefix + "draw", "", "owner", "count"); Emit(b, "StartRoundEnd");
-        b.Label("done"); Drain(b); b.Return(); all.Add(b.Build(Prefix + "begin-player", "owner"));
+        b.Label("done"); b.I("player-init-return"); Drain(b); b.Return(); all.Add(b.Build(Prefix + "begin-player", "owner"));
 
         b = Builder(); b.I("other-alive", "alive", "owner"); b.Branch("alive", "start"); b.Return();
         b.Label("start"); Emit(b, "StartRound"); Emit(b, "StartRoundEnd"); b.Wait("owner", .5f); b.I("other-alive", "alive", "owner"); b.Branch("alive", "state"); b.Return();

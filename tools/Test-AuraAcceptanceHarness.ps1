@@ -110,6 +110,23 @@ $worldProof.nativeOutcomeInjected=$true;Reject {Assert-AuraWorldComparisonReport
 $worldProof.trainingEligible=$true;Reject {Assert-AuraWorldComparisonReport $worldProof} 'false qualification';$worldProof.trainingEligible=$false
 $worldProof.qualified=$true;Reject {Assert-AuraWorldComparisonReport $worldProof} 'false qualification';$worldProof.qualified=$false
 $worldProof.success=$false;Reject {Assert-AuraWorldComparisonReport $worldProof} 'Incomplete independent comparison';$worldProof.success=$true
+$ordinaryBoundaries=@('ordinary-retrieval-open','ordinary-retrieval-cancelled','ordinary-retrieval-confirmed',
+    'ordinary-before-defence','ordinary-defence','ordinary-before-targeted-attack','ordinary-targeted-attack',
+    'ordinary-before-first-turn-end','ordinary-next-player-turn','ordinary-first-death')
+$ordinaryProof=[pscustomobject]@{schemaVersion=1;kind='independent-ordinary-combat-comparison';success=$true;qualified=$false;trainingEligible=$false;nativeOutcomeInjected=$false;
+    cases=@('ordinary-complete','ordinary-handback','ordinary-defeat'|ForEach-Object {[pscustomobject]@{id=$_;success=$true;differences=0;sourceUnchanged=$true;
+        boundary='BattleSettlement';restores=2;terminalDifferences=0;nativeMapReady=$true;
+        boundaryComparisons=@($ordinaryBoundaries|ForEach-Object {[pscustomobject]@{id=$_;differences=0}});
+        boundaryChecks=[pscustomobject]@{nativeHandWindowRejected=$true;nativeHandWindowRetainedOwnership=$true}}})}
+Assert-AuraWorldComparisonReport $ordinaryProof
+Check $true 'Ordinary comparison requires recorded victory, native handback and defeat.'
+$ordinaryProof.cases[1].boundaryChecks.nativeHandWindowRetainedOwnership=$false
+Reject {Assert-AuraWorldComparisonReport $ordinaryProof} 'native ownership'
+$ordinaryProof.cases[1].boundaryChecks.nativeHandWindowRetainedOwnership=$true
+$ordinaryProof.cases[0].boundaryComparisons[-1].differences=1
+Reject {Assert-AuraWorldComparisonReport $ordinaryProof} 'independent ordinary comparison'
+$ordinaryProof.cases[2].boundary='PostAction'
+Reject {Assert-AuraWorldComparisonReport $ordinaryProof} 'independent ordinary comparison'
 $beforeJson=@(Get-AuraGameProbeInputs $fixture @('tools/FixtureProbe/FixtureProbe.csproj'))|ConvertTo-Json -Compress
 [IO.File]::WriteAllText((Join-Path $probeDirectory 'roots.json'),'{}')
 Check ((@(Get-AuraGameProbeInputs $fixture @('tools/FixtureProbe/FixtureProbe.csproj'))|ConvertTo-Json -Compress) -ne $beforeJson) 'Embedded root contracts must enter the probe source identity.'

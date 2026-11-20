@@ -19,4 +19,4 @@ if($LASTEXITCODE -ne 0){throw 'Independent world comparison compilation failed.'
 if($LASTEXITCODE -ne 0){throw "Independent world comparisons failed: $OutputDirectory"}
 $result=Get-Content -LiteralPath (Join-Path $OutputDirectory 'report.json') -Raw|ConvertFrom-Json
 Assert-AuraWorldComparisonReport $result
-Write-Host 'Independent native world comparisons passed: 12 transitions.'
+Write-Host "Independent native world comparisons passed: $($result.cases.Count) transitions."

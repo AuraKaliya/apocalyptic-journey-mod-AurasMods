@@ -3,6 +3,12 @@ function Assert-AuraGameProbeReport {
     param([string]$Scenario,[object]$Report)
     if(-not $Report.success){throw "Native $Scenario scenario failed; inspect its report and player log."}
     switch($Scenario){
+        'ordinary-combat-release' {
+            $required = @('ordinary encounter initialized','native retrieval awards skill progress before the choice resolves','native retrieval cancelled and retried','native retrieval reached the same physical card','native ordinary battle reached victory before rewards','native hand selection is observed before handing control back','native hand selection retains control and consumes its selected card','native escape returned control to the map','ordinary enemy turn reaches the native defeat exit')
+            if(@($required | Where-Object { $_ -notin $Report.checks }).Count -or $Report.details.nativeWorldTransitions -ne 3){
+                throw 'Missing ordinary-combat fixture evidence.'
+            }
+        }
         'battle-adventure' {
             $required = @(
                 'isolated burn input is an admissible owned selection',
@@ -329,8 +335,31 @@ function Get-AuraAcceptanceProfileDigest {
 }
 function Assert-AuraWorldComparisonReport {
     param([object]$Report)
-    if($Report.kind -ne 'independent-world-comparison' -or $Report.schemaVersion -ne 1 -or -not $Report.success -or
+    if($Report.kind -notin @('independent-world-comparison','independent-ordinary-combat-comparison') -or $Report.schemaVersion -ne 1 -or -not $Report.success -or
         $Report.qualified -ne $false -or $Report.trainingEligible -ne $false -or $Report.nativeOutcomeInjected -ne $false){throw 'Incomplete independent comparison or false qualification.'}
+    if($Report.kind -eq 'independent-ordinary-combat-comparison'){
+        if(($Report.cases.id -join '|') -ne 'ordinary-complete|ordinary-handback|ordinary-defeat'){
+            throw 'Incomplete independent ordinary transition inventory.'
+        }
+        foreach($case in $Report.cases){
+            if($case.success -ne $true -or $case.differences -ne 0 -or $case.sourceUnchanged -ne $true){
+                throw "Incomplete independent ordinary evidence: $($case.id)"
+            }
+        }
+        $complete,$handback,$defeat=$Report.cases
+        $expected=@('ordinary-retrieval-open','ordinary-retrieval-cancelled','ordinary-retrieval-confirmed',
+            'ordinary-before-defence','ordinary-defence','ordinary-before-targeted-attack','ordinary-targeted-attack',
+            'ordinary-before-first-turn-end','ordinary-next-player-turn','ordinary-first-death')
+        if($complete.restores -lt 2 -or $complete.terminalDifferences -ne 0 -or
+            @(Compare-Object $expected @($complete.boundaryComparisons.id)).Count -ne 0 -or
+            @($complete.boundaryComparisons | Where-Object differences -ne 0).Count -ne 0 -or
+            $complete.boundary -ne 'BattleSettlement' -or $defeat.boundary -ne 'BattleSettlement' -or
+            $handback.nativeMapReady -ne $true -or $handback.boundaryChecks.nativeHandWindowRejected -ne $true -or
+            $handback.boundaryChecks.nativeHandWindowRetainedOwnership -ne $true){
+            throw 'Incomplete independent ordinary comparison or native ownership evidence.'
+        }
+        return
+    }
     $expected=@('card_2','card_1','perceivecard_1','card_1-with-buff','intent-execute','intent-end-round','intent-update-cooldowns','intent-plan','state-NoAction','state-Default','lifecycle','enemy-death')
     $cases=@($Report.cases)
     if($cases.Count -ne $expected.Count -or ($cases.id -join '|') -ne ($expected -join '|')){throw 'Incomplete independent transition inventory.'}

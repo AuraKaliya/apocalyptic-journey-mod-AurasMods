@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "scenarios": [
     {"id":"battle-action","productScope":"AuraToolsExp","project":"tools/AuraToolsBattleProbe/AuraToolsBattleProbe.csproj","assembly":"AuraToolsBattleProbe","argument":"aura-battle-action","timeoutSeconds":900,"why":"独立执行普通防御／攻击的付费、脚本、事件、状态命令、清理及下一决策点，再与原生完整后置状态对照。"},
+    {"id":"ordinary-combat-release","productScope":"AuraToolsExp","project":"tools/AuraToolsBattleProbe/AuraToolsBattleProbe.csproj","assembly":"AuraToolsBattleProbe","argument":"aura-battle-ordinary-release","timeoutSeconds":900,"why":"在同一次隔离启动中采集普通战斗、检索选择与交还边界的原生输入及结果。"},
     {"id":"battle-adventure","productScope":"AuraToolsExp","project":"tools/AuraToolsBattleProbe/AuraToolsBattleProbe.csproj","assembly":"AuraToolsBattleProbe","argument":"aura-battle-adventure","timeoutSeconds":900,"why":"采集焚毁选择、战斗结算、金币领取、回到地图和下一场战斗初始化。"},
     {"id":"rule-audit-native","productScope":"AuraToolsExp","project":"tools/AuraToolsRuleAuditProbe/AuraToolsRuleAuditProbe.csproj","assembly":"AuraToolsRuleAuditProbe","argument":"aura-rule-audit=native","timeoutSeconds":180,"why":"只读探针与空测试档：核对完整加载名单，采集未加载产品的本体目录、实际脚本分派和依赖线索。"},
     {"id":"rule-audit-effective","productScope":"AuraToolsExp","project":"tools/AuraToolsRuleAuditProbe/AuraToolsRuleAuditProbe.csproj","assembly":"AuraToolsRuleAuditProbe","argument":"aura-rule-audit=effective","timeoutSeconds":180,"why":"AuraToolsExp 的独立有效目录与补丁清单，用于和干净本体基线逐项核对。"},
