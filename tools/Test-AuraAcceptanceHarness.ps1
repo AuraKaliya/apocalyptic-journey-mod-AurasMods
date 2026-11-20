@@ -145,6 +145,18 @@ Assert-AuraWorldComparisonReport $evergreenProof
 Check $true 'Evergreen comparison accepts the observed application, tick and expiry.'
 $expiry.evergreenExpired=$false
 Reject {Assert-AuraWorldComparisonReport $evergreenProof} 'Missing evergreen expiry'
+$drawProof=$ordinaryProof|ConvertTo-Json -Depth 10|ConvertFrom-Json
+$drawProof|Add-Member NoteProperty ordinaryFixtureLevel 'level_10007'
+$drawProof|Add-Member NoteProperty ordinaryFixtureVariant 'card-3'
+$drawProof.cases[1].boundaryChecks|Add-Member NoteProperty unmodifiedDeckRejected $true
+Reject {Assert-AuraWorldComparisonReport $drawProof} 'independent ordinary comparison'
+$drawProof.cases[0].boundaryComparisons+=@('ordinary-before-draw-card','ordinary-after-draw-card'|ForEach-Object {[pscustomobject]@{id=$_;differences=0}})
+Assert-AuraWorldComparisonReport $drawProof
+Check $true 'Draw card comparison accepts the paired boundaries and rejects the unmodified deck.'
+$drawProof.cases[1].boundaryChecks.unmodifiedDeckRejected=$false
+Reject {Assert-AuraWorldComparisonReport $drawProof} 'unmodified ordinary deck'
+$drawProof.ordinaryFixtureLevel='level_10008'
+Reject {Assert-AuraWorldComparisonReport $drawProof} 'Unknown independent ordinary combat fixture variant'
 $beforeJson=@(Get-AuraGameProbeInputs $fixture @('tools/FixtureProbe/FixtureProbe.csproj'))|ConvertTo-Json -Compress
 [IO.File]::WriteAllText((Join-Path $probeDirectory 'roots.json'),'{}')
 Check ((@(Get-AuraGameProbeInputs $fixture @('tools/FixtureProbe/FixtureProbe.csproj'))|ConvertTo-Json -Compress) -ne $beforeJson) 'Embedded root contracts must enter the probe source identity.'

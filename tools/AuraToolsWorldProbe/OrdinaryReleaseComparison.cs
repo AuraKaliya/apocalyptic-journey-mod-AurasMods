@@ -53,7 +53,7 @@ internal sealed class OrdinaryReleaseComparison
                 : !enemies.SequenceEqual(fixture.Enemies))
                 return false;
             var deck = world.Zones.Single(zone => zone.OwnerId == owner && zone.Kind == CardZoneKind.PermanentDeck).Cards;
-            return deck.Count == 12 && deck.Select((id, index) => entities[id].Fields["definitionId"].AsText() == (index % 2 == 0 ? "card_1" : "card_2")).All(match => match);
+            return deck.Select(id => entities[id].Fields["definitionId"].AsText()).SequenceEqual(fixture.PermanentDeck);
         }
     }
 
@@ -81,7 +81,7 @@ internal sealed class OrdinaryReleaseComparison
         var player = source.Entities.Single(entity => entity.Id == battle.Fields["localPlayer"].AsReference());
         var firstDeckCard = source.Zones.Single(zone => zone.OwnerId == player.Id && zone.Kind == CardZoneKind.PermanentDeck).Cards[0];
         var card = source.Entities.Single(entity => entity.Id == firstDeckCard);
-        return new JObject
+        var checks = new JObject
         {
             ["staleEpochRejected"] = Rejected(source, oldBattle),
             ["unverifiedEncounterRejected"] = Rejected(Change(battle, "fight/level", StateValue.Text("level_10001")), current),
@@ -93,6 +93,13 @@ internal sealed class OrdinaryReleaseComparison
             ["unverifiedRulesRejected"] = Rejected(changedRules.Build(), current),
             ["noRuleWriterCalled"] = !driver.HasActiveOperation && SnapshotCodec.SemanticFingerprint(Snapshot) == sourceFingerprint
         };
+        if (fixture.HasDrawCard)
+        {
+            var deck = source.Zones.Single(zone => zone.OwnerId == player.Id && zone.Kind == CardZoneKind.PermanentDeck).Cards;
+            var drawCard = source.Entities.Single(entity => entity.Id == deck[^1]);
+            checks["unmodifiedDeckRejected"] = Rejected(Change(drawCard, "definitionId", StateValue.Text("card_2")), current);
+        }
+        return checks;
     }
 
     internal bool VerifyHandWindowRejection(BattleSnapshot window)

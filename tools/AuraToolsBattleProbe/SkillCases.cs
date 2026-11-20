@@ -17,8 +17,11 @@ public sealed partial class Probe
 {
     private IEnumerator RunSkillCase()
     {
-        if (Kind is "ordinary-release" or "ordinary-release-evergreen")
+        if (Kind is "ordinary-release" or "ordinary-release-evergreen" or "ordinary-release-card-3")
         {
+            var fixture = OrdinaryReleaseFixture.Resolve(Kind == "ordinary-release-evergreen"
+                ? OrdinaryReleaseFixture.EvergreenLevel : OrdinaryReleaseFixture.BaselineLevel,
+                Kind == "ordinary-release-card-3" ? OrdinaryReleaseFixture.DrawCardVariant : null);
             var accountSync = new Harmony("AuraToolsBattleProbe.IsolatedSteamAchievements");
             var unlock = typeof(AchievementRuntimeService).GetMethod("UnlockSteamAchievement", All)!;
             accountSync.Patch(unlock, prefix: new HarmonyMethod(typeof(Probe), nameof(SuppressExternalAchievementWrite)));
@@ -27,10 +30,10 @@ public sealed partial class Probe
             {
                 ConfigureActionFixture();
                 Application.targetFrameRate = 12;
-                yield return Bootstrap();
-                level = Kind == "ordinary-release" ? OrdinaryReleaseFixture.BaselineLevel : OrdinaryReleaseFixture.EvergreenLevel;
+                yield return Bootstrap(permanentDeck: fixture.PermanentDeck);
+                level = fixture.Level;
                 yield return Battle();
-                yield return OrdinaryReleaseCase(OrdinaryReleaseFixture.ForLevel(level));
+                yield return OrdinaryReleaseCase(fixture);
             }
             finally { accountSync.Unpatch(unlock, HarmonyPatchType.Prefix, accountSync.Id); }
             yield break;

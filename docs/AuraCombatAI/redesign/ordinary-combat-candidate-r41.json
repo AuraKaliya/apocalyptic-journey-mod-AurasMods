@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "kind": "ordinary-combat-candidate",
+  "profile": "ordinary-native-combat",
+  "scopeRevision": "ordinary-native-combat-release-r1",
+  "baselineRecord": "implementation-r38.json",
+  "fixture": {
+    "level": "level_10007",
+    "variant": "card-3",
+    "career": "career_1",
+    "permanentDeck": ["card_1", "card_2", "card_1", "card_2", "card_1", "card_2", "card_1", "card_2", "card_1", "card_2", "card_1", "card_3"],
+    "addedRelics": [],
+    "addedBlessings": [],
+    "addedDifficultyTags": [],
+    "status": "candidate",
+    "selectionRationale": "The last card_2 is replaced with card_3 to review its native draw and Burnout paths."
+  }
+}

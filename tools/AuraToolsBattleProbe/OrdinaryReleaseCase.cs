@@ -24,6 +24,9 @@ public sealed partial class Probe
         DisablePointerInput();
         details["fontWarmupCompleted"] = true;
         details["ordinaryFixtureLevel"] = fixture.Level;
+        if (fixture.Variant != null) details["ordinaryFixtureVariant"] = fixture.Variant;
+        Check(RoleTable.Instance.cardList.Select(card => card.data["Id"]).SequenceEqual(fixture.PermanentDeck),
+            "ordinary fixture has the reviewed permanent deck");
         yield return Stable();
         var damage = new Dictionary<string, NativeDamageType>();
         foreach (var name in new[] { "Normal", "True", "Dot", "Heal" })
@@ -86,6 +89,8 @@ public sealed partial class Probe
             yield return Choice();
             var opened = UIManager.Instance.GetUI<DeckUI>("DeckUI");
             var wanted = FightUI.cardItemList.OfType<AttackCardItem>().Any() ? "card_2" : "card_1";
+            if (fixture.HasDrawCard && FightCardManager.Instance.cardList.Any(card => card.data["Id"] == OrdinaryReleaseFixture.DrawCard))
+                wanted = OrdinaryReleaseFixture.DrawCard;
             var view = opened.GetComponentsInChildren<DisplayCard>().First(card => card.dataConfig != null &&
                 card.gameObject.activeInHierarchy && card.dataConfig.data["Id"] == wanted);
             var physical = view.dataConfig;
@@ -95,6 +100,34 @@ public sealed partial class Probe
             yield return Stable();
             Check(!FightCardManager.Instance.cardList.Contains(physical) && !skill.TryUse(), "native retrieval reached the same physical card");
             Observe("ordinary-retrieval-confirmed");
+
+            if (fixture.HasDrawCard)
+            {
+                stage = "ordinary draw and consume";
+                var manager = FightCardManager.Instance;
+                var item = FightUI.cardItemList.OfType<CommonCardItem>().Single(card =>
+                    card.dataConfig.data["Id"] == OrdinaryReleaseFixture.DrawCard);
+                var consumed = item.dataConfig;
+                var drawn = manager.cardList.Reverse().Take(2).ToArray();
+                var expectedDraw = manager.cardList.Take(manager.cardList.Count - 2).ToArray();
+                var hand = FightUI.cardItemList.Where(card => card != item).Select(card => card.dataConfig).ToArray();
+                var energy = FightPlayer.Instance.CurPowerCount;
+                Check(drawn.Length == 2 && manager.FightcardList.Contains(consumed), "native draw starts with two available ordered cards");
+                Observe("ordinary-before-draw-card");
+                var action = Input("play");
+                action["card"] = CardId(initial.Snapshot, consumed.InstanceID);
+                action["target"] = battle.Fields["localPlayer"].AsReference();
+                item.UseCardDirectly();
+                yield return Until(() => item == null && drawn.All(card => FightUI.cardItemList.Any(view => ReferenceEquals(view.dataConfig, card))),
+                    "native draw and consume settle", 30);
+                yield return Stable();
+                Check(FightUI.cardItemList.Select(card => card.dataConfig).SequenceEqual(hand.Concat(drawn)) &&
+                    manager.cardList.SequenceEqual(expectedDraw) && FightPlayer.Instance.CurPowerCount == energy,
+                    "native draw card adds two ordered physical cards at zero cost");
+                Check(!manager.FightcardList.Contains(consumed) && !manager.usedCardList.Contains(consumed) &&
+                    RoleTable.Instance.cardList.Contains(consumed), "native consumed card leaves the battle and stays in the permanent deck");
+                Observe("ordinary-after-draw-card");
+            }
 
             stage = "complete ordinary encounter with native actions";
             var defenceObserved = false;

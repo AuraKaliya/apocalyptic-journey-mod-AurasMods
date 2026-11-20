@@ -267,7 +267,7 @@ public sealed partial class Probe : MonoBehaviour
         return capture;
     }
 
-    private IEnumerator Bootstrap(string careerId = "career_1")
+    private IEnumerator Bootstrap(string careerId = "career_1", IReadOnlyList<string>? permanentDeck = null)
     {
         var achievements = AchievementRuntimeService.Instance;
         foreach (var name in new[] { "userStatsReceivedCallback", "userStatsStoredCallback", "userAchievementStoredCallback" })
@@ -293,7 +293,8 @@ public sealed partial class Probe : MonoBehaviour
         yield return Until(() => RoleTable.Instance.Career?.data["Id"] == careerId, "selected career");
         GameSaveManager.GetNowSave().isCheat = true; RoleTable.Instance.IsStarted = true;
         RoleTable.Instance.cardList.Clear();
-        for (var i = 0; i < 12; i++) RoleTable.Instance.cardList.Add(new DataConfig(i % 2 == 0 ? "card_1" : "card_2", DataType.Card));
+        foreach (var card in permanentDeck ?? OrdinaryReleaseFixture.Resolve(OrdinaryReleaseFixture.BaselineLevel).PermanentDeck)
+            RoleTable.Instance.cardList.Add(new DataConfig(card, DataType.Card));
         entry.SetReady(true, PlayerManager.Instance.PlayerId); entry.StartGame();
         yield return Until(() => FightManager.Instance != null && UIManager.Instance.GetUI<MapSelectUI>("MapSelectUI") != null, "native adventure map", 45);
         level = Singleton<GameConfigManager>.Instance.GetTable(DataType.Level).Getlines().First(x => !x["Id"].StartsWith("*"))["Id"];

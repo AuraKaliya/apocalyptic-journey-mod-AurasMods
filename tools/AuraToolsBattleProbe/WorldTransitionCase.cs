@@ -25,6 +25,8 @@ public sealed partial class Probe
             ["catalogue"] = FileRow("action-catalogue.aurarules"), ["damageAssets"] = JObject.FromObject(details["damageAssets"]), ["cases"] = worldTransitions };
         if (details.TryGetValue("ordinaryFixtureLevel", out var fixture))
             manifest["ordinaryFixtureLevel"] = (string)fixture;
+        if (details.TryGetValue("ordinaryFixtureVariant", out var variant))
+            manifest["ordinaryFixtureVariant"] = (string)variant;
         File.WriteAllText(Path.Combine(Output, "world-transitions.json"), manifest.ToString(Formatting.Indented));
         details["nativeWorldTransitions"] = worldTransitions.Count;
         details["independentComparisonsDeferred"] = true;

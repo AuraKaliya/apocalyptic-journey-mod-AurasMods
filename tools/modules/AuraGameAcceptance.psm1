@@ -3,12 +3,16 @@ function Assert-AuraGameProbeReport {
     param([string]$Scenario,[object]$Report)
     if(-not $Report.success){throw "Native $Scenario scenario failed; inspect its report and player log."}
     switch($Scenario){
-        {$_ -in 'ordinary-combat-release','ordinary-combat-evergreen'} {
+        {$_ -in 'ordinary-combat-release','ordinary-combat-evergreen','ordinary-combat-card-3'} {
             $required = @('ordinary encounter initialized','native retrieval awards skill progress before the choice resolves','native retrieval cancelled and retried','native retrieval reached the same physical card','native ordinary battle reached victory before rewards','native hand selection is observed before handing control back','native hand selection retains control and consumes its selected card','native escape returned control to the map','ordinary enemy turn reaches the native defeat exit')
             $expectedTransitions=3
             if($Scenario -eq 'ordinary-combat-evergreen'){
                 $expectedTransitions=4
                 $required += @('native evergreen heals before reducing its stack','expiry starts with native cooldown withholding evergreen intent','expiry starts with one native evergreen stack','native evergreen heals on its last turn and clears')
+            }
+            if($Scenario -eq 'ordinary-combat-card-3'){
+                $required += @('ordinary fixture has the reviewed permanent deck','native draw starts with two available ordered cards',
+                    'native draw card adds two ordered physical cards at zero cost','native consumed card leaves the battle and stays in the permanent deck')
             }
             if(@($required | Where-Object { $_ -notin $Report.checks }).Count -or $Report.details.nativeWorldTransitions -ne $expectedTransitions){
                 throw 'Missing ordinary-combat fixture evidence.'
@@ -348,6 +352,10 @@ function Assert-AuraWorldComparisonReport {
             throw 'Unknown independent ordinary combat fixture.'
         }
         $evergreen=$fixtureLevel -eq 'level_10008'
+        $variant=if('ordinaryFixtureVariant' -in $Report.PSObject.Properties.Name){$Report.ordinaryFixtureVariant}else{$null}
+        if($null -ne $variant -and ($variant -ne 'card-3' -or $fixtureLevel -ne 'level_10007')){
+            throw 'Unknown independent ordinary combat fixture variant.'
+        }
         $expectedCases=if($evergreen){'ordinary-complete|ordinary-handback|ordinary-evergreen-expiry|ordinary-defeat'}
             else{'ordinary-complete|ordinary-handback|ordinary-defeat'}
         if(($Report.cases.id -join '|') -ne $expectedCases){
@@ -372,6 +380,12 @@ function Assert-AuraWorldComparisonReport {
                 throw 'Missing evergreen expiry or exact fixture admission evidence.'
             }
         }else{$expected+='ordinary-first-death'}
+        if($variant -eq 'card-3'){
+            $expected+=@('ordinary-before-draw-card','ordinary-after-draw-card')
+            if($handback.boundaryChecks.unmodifiedDeckRejected -ne $true){
+                throw 'Missing rejection of the unmodified ordinary deck.'
+            }
+        }
         if($complete.restores -lt 2 -or $complete.terminalDifferences -ne 0 -or
             @(Compare-Object $expected @($complete.boundaryComparisons.id)).Count -ne 0 -or
             @($complete.boundaryComparisons | Where-Object differences -ne 0).Count -ne 0 -or

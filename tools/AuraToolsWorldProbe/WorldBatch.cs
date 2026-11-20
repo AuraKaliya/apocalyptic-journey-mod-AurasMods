@@ -49,6 +49,7 @@ internal static class WorldBatch
         var adventure = cases.Any(c => ((string?)c["id"])?.StartsWith("adventure-", StringComparison.Ordinal) == true);
         var ordinaryRelease = cases.Any(c => (string?)c["operation"] == "ordinary-complete");
         var fixtureLevel = (string?)manifest["ordinaryFixtureLevel"] ?? OrdinaryReleaseFixture.BaselineLevel;
+        var fixtureVariant = (string?)manifest["ordinaryFixtureVariant"];
         if (ordinaryResume != null && !ordinaryRelease) throw new InvalidDataException("Resume applies only to the ordinary combat batch.");
         ExecutionStamp? ordinaryStart = null;
         if (singleCase == "ordinary-handback")
@@ -67,7 +68,7 @@ internal static class WorldBatch
                 if (frames.Count == 0 || frames.Count > frameLimit) throw new InvalidDataException("Invalid clock trace extent.");
                 if ((string?)item["operation"] is "ordinary-complete" or "ordinary-handback" or "ordinary-defeat" or "ordinary-evergreen-expiry")
                 {
-                    var fixture = OrdinaryReleaseFixture.ForLevel(fixtureLevel);
+                    var fixture = OrdinaryReleaseFixture.Resolve(fixtureLevel, fixtureVariant);
                     var releaseDriver = new OrdinaryReleaseComparison(Admit(before), rules, damage, fixture);
                     if ((string?)item["operation"] == "ordinary-complete")
                     {
@@ -338,6 +339,7 @@ internal static class WorldBatch
         var report = new JObject { ["schemaVersion"] = 1, ["kind"] = comparisonKind, ["success"] = success, ["qualified"] = false,
             ["trainingEligible"] = false, ["nativeOutcomeInjected"] = false, ["inputManifestSha256"] = Hash(manifestBytes), ["cases"] = rows };
         if (ordinaryRelease) report["ordinaryFixtureLevel"] = fixtureLevel;
+        if (ordinaryRelease && fixtureVariant != null) report["ordinaryFixtureVariant"] = fixtureVariant;
         File.WriteAllText(Path.Combine(output, "report.json"), report.ToString()); return success ? 0 : 1;
     }
 

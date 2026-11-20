@@ -13,14 +13,16 @@ internal static class OrdinaryFixtureReview
         var manifest = JObject.Parse(System.Text.Encoding.UTF8.GetString(manifestBytes));
         var reportBytes = File.ReadAllBytes(Path.Combine(independentDirectory, "report.json"));
         var report = JObject.Parse(System.Text.Encoding.UTF8.GetString(reportBytes));
-        var fixture = OrdinaryReleaseFixture.ForLevel((string?)manifest["ordinaryFixtureLevel"] ?? OrdinaryReleaseFixture.BaselineLevel);
+        var fixture = OrdinaryReleaseFixture.Resolve((string?)manifest["ordinaryFixtureLevel"] ?? OrdinaryReleaseFixture.BaselineLevel,
+            (string?)manifest["ordinaryFixtureVariant"]);
         var reportedLevel = (string?)report["ordinaryFixtureLevel"] ?? OrdinaryReleaseFixture.BaselineLevel;
         var previous = report["cases"]!.Single(row => (string?)row["id"] == "ordinary-complete");
         if ((string?)manifest["kind"] != "native-world-transitions" ||
             (string?)report["kind"] != "independent-ordinary-combat-comparison" ||
             (string?)report["inputManifestSha256"] != Hash(manifestBytes) ||
             (bool?)report["nativeOutcomeInjected"] != false ||
-            (bool?)previous["success"] != true || previous["resumedFrom"] != null || reportedLevel != fixture.Level)
+            (bool?)previous["success"] != true || previous["resumedFrom"] != null || reportedLevel != fixture.Level ||
+            (string?)report["ordinaryFixtureVariant"] != fixture.Variant)
             throw new InvalidDataException("Review requires the independent full battle from the same native trace.");
         var trace = manifest["cases"]!.Single(row => (string?)row["id"] == "ordinary-complete");
         var inputs = (JArray)trace["arguments"]!["inputs"]!;
@@ -118,8 +120,15 @@ internal static class OrdinaryFixtureReview
         bool Spent(View before, View after, string card) => before.Energy - after.Energy == 1 &&
             before.Zone(CardZoneKind.Hand).Contains(card) && !after.Zone(CardZoneKind.Hand).Contains(card) &&
             after.Zone(CardZoneKind.Discard).Count(id => id == card) == 1;
-        bool Conserved(View view) => view.ActiveCards.Order(StringComparer.Ordinal).SequenceEqual(start.ActiveCards.Order(StringComparer.Ordinal)) &&
-            view.Zone(CardZoneKind.PermanentDeck).SequenceEqual(start.Zone(CardZoneKind.PermanentDeck));
+        var consumed = fixture.HasDrawCard ? start.Card((long)One("before-draw-card", "after-draw-card", "play")["card"]!) : null;
+        var afterConsume = fixture.HasDrawCard ? (int)observations["ordinary-after-draw-card"]["phaseIndex"]! : int.MaxValue;
+        bool Conserved(KeyValuePair<string, View> checkpoint)
+        {
+            var active = (int)observations[checkpoint.Key]["phaseIndex"]! >= afterConsume
+                ? start.ActiveCards.Where(card => card != consumed) : start.ActiveCards;
+            return checkpoint.Value.ActiveCards.Order(StringComparer.Ordinal).SequenceEqual(active.Order(StringComparer.Ordinal)) &&
+                checkpoint.Value.Zone(CardZoneKind.PermanentDeck).SequenceEqual(start.Zone(CardZoneKind.PermanentDeck));
+        }
         One("before-first-turn-end", "next-player-turn", "end-turn");
         bool RejectsWithoutWrite(BattleSnapshot checkpoint, Action<NativeBattleDriver> request, string reason)
         {
@@ -159,7 +168,7 @@ internal static class OrdinaryFixtureReview
             ["selfTargetRejectedWithoutPayment"] = RejectsWithoutWrite(Predicted("before-targeted-attack"),
                 driver => driver.BeginPlay((long)attackInput["card"]!, beforeAttack.PlayerId), "cannot target its owner"),
             ["retainedAndRetrievedCardsPreservePhysicalIdentity"] = start.ActiveCards.Length == 12 && start.ActiveCards.Distinct().Count() == 12 &&
-                native.Values.All(Conserved) && cancelled.Zone(CardZoneKind.Draw).Contains(selected) && !retrieved.Zone(CardZoneKind.Draw).Contains(selected) &&
+                native.All(Conserved) && cancelled.Zone(CardZoneKind.Draw).Contains(selected) && !retrieved.Zone(CardZoneKind.Draw).Contains(selected) &&
                 retrieved.Zone(CardZoneKind.Hand).Count(card => card == selected) == 1 &&
                 beforeEndTurn.Zone(CardZoneKind.Hand).Intersect(nextRound.Zone(CardZoneKind.Hand)).Any(card => start.CardDefinition(card) == "card_2") &&
                 Matches("cards", observations.Keys.ToArray()),
@@ -207,6 +216,32 @@ internal static class OrdinaryFixtureReview
             checks["firstEnemyDeathRemovesOnlyItsInstance"] = death != null && death.Enemies.SequenceEqual(new[] { beforeAttack.Enemies[0] }) &&
                 !death.Enemies.Contains(target) && Matches("units", "ordinary-first-death") && Matches("death", "ordinary-first-death");
         }
+        if (consumed != null)
+        {
+            var before = At("before-draw-card");
+            var after = At("after-draw-card");
+            var predictedBefore = new View(Predicted("before-draw-card"));
+            var predictedAfter = new View(Predicted("after-draw-card"));
+            bool DrawsTwo(View first, View second)
+            {
+                var draw = first.Zone(CardZoneKind.Draw);
+                return draw.Count >= 2 && first.Energy == second.Energy &&
+                    second.Zone(CardZoneKind.Draw).SequenceEqual(draw.Take(draw.Count - 2)) &&
+                    second.Zone(CardZoneKind.Hand).SequenceEqual(first.Zone(CardZoneKind.Hand).Where(card => card != consumed)
+                        .Concat(draw.Reverse().Take(2))) && second.Zone(CardZoneKind.Discard).SequenceEqual(first.Zone(CardZoneKind.Discard));
+            }
+            bool Consumes(View first, View second) => first.FightCards.Count(card => card == consumed) == 1 &&
+                second.FightCards.SequenceEqual(first.FightCards.Where(card => card != consumed)) &&
+                first.ActiveCards.Count(card => card == consumed) == 1 && !second.ActiveCards.Contains(consumed) &&
+                second.Zone(CardZoneKind.PermanentDeck).SequenceEqual(first.Zone(CardZoneKind.PermanentDeck));
+            bool RecordsBurn(View first, View second) => first.BurnProgress == 0 && second.BurnProgress == 1 &&
+                second.BurnedThisBattle == first.BurnedThisBattle + 1;
+            checks["drawCardAddsTwoPhysicalCardsAtZeroCost"] = start.CardDefinition(consumed) == OrdinaryReleaseFixture.DrawCard &&
+                DrawsTwo(before, after) && DrawsTwo(predictedBefore, predictedAfter) &&
+                Matches("cards", "ordinary-before-draw-card", "ordinary-after-draw-card");
+            checks["drawCardConsumedFromCombat"] = Consumes(before, after) && Consumes(predictedBefore, predictedAfter);
+            checks["drawCardNativeBurnProgressMatches"] = RecordsBurn(before, after) && RecordsBurn(predictedBefore, predictedAfter);
+        }
         var result = new JObject
         {
             ["schemaVersion"] = 1,
@@ -220,6 +255,7 @@ internal static class OrdinaryFixtureReview
             ["differences"] = comparisons,
             ["summary"] = JObject.FromObject(native.ToDictionary(pair => pair.Key, pair => pair.Value.Summary()))
         };
+        if (fixture.Variant != null) result["ordinaryFixtureVariant"] = fixture.Variant;
         File.WriteAllText(outputPath, result.ToString());
         Console.WriteLine(checks.ToString());
         return checks.Properties().All(check => (bool)check.Value) ? 0 : 1;
@@ -255,6 +291,9 @@ internal static class OrdinaryFixtureReview
         internal int Cooldown => role.Fields["skillTime/careercard_1"].AsInt32();
         internal int SkillProgress => role.Fields["account/gain/achievement_witch_skill"].AsInt32();
         internal int PerTurnCardCount => battle.Fields["achievement/currentTurnPlayedCards"].AsInt32();
+        internal int BurnedThisBattle => battle.Fields["achievement/burnedCardsThisBattle"].AsInt32();
+        internal int BurnProgress => role.Fields["account/gain/achievement_burn_20"].AsInt32();
+        internal IEnumerable<string> FightCards => battle.Fields["rawCardView/FightcardList"].AsReferences().Select(Card);
         internal long PlayerId => player.Id;
         internal long RetrievalSkillId => battle.Fields["skills"].AsReferences().Single();
         internal long Phase => battle.Fields["fight/fightType"].AsInt64();
