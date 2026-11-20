@@ -3,9 +3,14 @@ function Assert-AuraGameProbeReport {
     param([string]$Scenario,[object]$Report)
     if(-not $Report.success){throw "Native $Scenario scenario failed; inspect its report and player log."}
     switch($Scenario){
-        'ordinary-combat-release' {
+        {$_ -in 'ordinary-combat-release','ordinary-combat-evergreen'} {
             $required = @('ordinary encounter initialized','native retrieval awards skill progress before the choice resolves','native retrieval cancelled and retried','native retrieval reached the same physical card','native ordinary battle reached victory before rewards','native hand selection is observed before handing control back','native hand selection retains control and consumes its selected card','native escape returned control to the map','ordinary enemy turn reaches the native defeat exit')
-            if(@($required | Where-Object { $_ -notin $Report.checks }).Count -or $Report.details.nativeWorldTransitions -ne 3){
+            $expectedTransitions=3
+            if($Scenario -eq 'ordinary-combat-evergreen'){
+                $expectedTransitions=4
+                $required += @('native evergreen heals before reducing its stack','expiry starts with native cooldown withholding evergreen intent','expiry starts with one native evergreen stack','native evergreen heals on its last turn and clears')
+            }
+            if(@($required | Where-Object { $_ -notin $Report.checks }).Count -or $Report.details.nativeWorldTransitions -ne $expectedTransitions){
                 throw 'Missing ordinary-combat fixture evidence.'
             }
         }
@@ -338,7 +343,14 @@ function Assert-AuraWorldComparisonReport {
     if($Report.kind -notin @('independent-world-comparison','independent-ordinary-combat-comparison') -or $Report.schemaVersion -ne 1 -or -not $Report.success -or
         $Report.qualified -ne $false -or $Report.trainingEligible -ne $false -or $Report.nativeOutcomeInjected -ne $false){throw 'Incomplete independent comparison or false qualification.'}
     if($Report.kind -eq 'independent-ordinary-combat-comparison'){
-        if(($Report.cases.id -join '|') -ne 'ordinary-complete|ordinary-handback|ordinary-defeat'){
+        $fixtureLevel=if('ordinaryFixtureLevel' -in $Report.PSObject.Properties.Name){$Report.ordinaryFixtureLevel}else{'level_10007'}
+        if($fixtureLevel -notin @('level_10007','level_10008')){
+            throw 'Unknown independent ordinary combat fixture.'
+        }
+        $evergreen=$fixtureLevel -eq 'level_10008'
+        $expectedCases=if($evergreen){'ordinary-complete|ordinary-handback|ordinary-evergreen-expiry|ordinary-defeat'}
+            else{'ordinary-complete|ordinary-handback|ordinary-defeat'}
+        if(($Report.cases.id -join '|') -ne $expectedCases){
             throw 'Incomplete independent ordinary transition inventory.'
         }
         foreach($case in $Report.cases){
@@ -346,10 +358,20 @@ function Assert-AuraWorldComparisonReport {
                 throw "Incomplete independent ordinary evidence: $($case.id)"
             }
         }
-        $complete,$handback,$defeat=$Report.cases
+        $complete=$Report.cases[0]
+        $handback=$Report.cases[1]
+        $defeat=$Report.cases[-1]
         $expected=@('ordinary-retrieval-open','ordinary-retrieval-cancelled','ordinary-retrieval-confirmed',
             'ordinary-before-defence','ordinary-defence','ordinary-before-targeted-attack','ordinary-targeted-attack',
-            'ordinary-before-first-turn-end','ordinary-next-player-turn','ordinary-first-death')
+            'ordinary-before-first-turn-end','ordinary-next-player-turn')
+        if($evergreen){
+            $expected+=@('ordinary-evergreen-applied','ordinary-evergreen-before-tick','ordinary-evergreen-after-tick')
+            $expiry=$Report.cases[2]
+            if($expiry.evergreenExpired -ne $true -or $expiry.boundary -ne 'Action' -or $complete.finalEnemyRemoved -ne $true -or
+                $handback.boundaryChecks.unverifiedDeckRejected -ne $true -or $handback.boundaryChecks.unverifiedRosterRejected -ne $true){
+                throw 'Missing evergreen expiry or exact fixture admission evidence.'
+            }
+        }else{$expected+='ordinary-first-death'}
         if($complete.restores -lt 2 -or $complete.terminalDifferences -ne 0 -or
             @(Compare-Object $expected @($complete.boundaryComparisons.id)).Count -ne 0 -or
             @($complete.boundaryComparisons | Where-Object differences -ne 0).Count -ne 0 -or

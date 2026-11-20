@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "kind": "ordinary-combat-candidate",
+  "profile": "ordinary-native-combat",
+  "scopeRevision": "ordinary-native-combat-release-r1",
+  "baselineCommit": "618fea39",
+  "fixture": {
+    "level": "level_10008",
+    "career": "career_1",
+    "permanentDeck": ["card_1", "card_2", "card_1", "card_2", "card_1", "card_2", "card_1", "card_2", "card_1", "card_2", "card_1", "card_2"],
+    "addedRelics": [],
+    "addedBlessings": [],
+    "addedDifficultyTags": [],
+    "status": "candidate",
+    "selectionRationale": "The ordinary encounter adds one native intent, which grants evergreen, and keeps the r38 career and deck."
+  }
+}

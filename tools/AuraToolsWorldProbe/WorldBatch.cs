@@ -48,6 +48,7 @@ internal static class WorldBatch
         var cases = singleCase != null ? new JArray(recorded.Single(row => (string?)row["id"] == singleCase)) : recorded;
         var adventure = cases.Any(c => ((string?)c["id"])?.StartsWith("adventure-", StringComparison.Ordinal) == true);
         var ordinaryRelease = cases.Any(c => (string?)c["operation"] == "ordinary-complete");
+        var fixtureLevel = (string?)manifest["ordinaryFixtureLevel"] ?? OrdinaryReleaseFixture.BaselineLevel;
         if (ordinaryResume != null && !ordinaryRelease) throw new InvalidDataException("Resume applies only to the ordinary combat batch.");
         ExecutionStamp? ordinaryStart = null;
         if (singleCase == "ordinary-handback")
@@ -64,9 +65,10 @@ internal static class WorldBatch
                 var frames = JArray.Parse(System.Text.Encoding.UTF8.GetString(Read(item["frames"]!)));
                 var frameLimit = (string?)item["operation"] == "ordinary-complete" ? 32768 : 20000;
                 if (frames.Count == 0 || frames.Count > frameLimit) throw new InvalidDataException("Invalid clock trace extent.");
-                if ((string?)item["operation"] is "ordinary-complete" or "ordinary-handback" or "ordinary-defeat")
+                if ((string?)item["operation"] is "ordinary-complete" or "ordinary-handback" or "ordinary-defeat" or "ordinary-evergreen-expiry")
                 {
-                    var releaseDriver = new OrdinaryReleaseComparison(Admit(before), rules, damage);
+                    var fixture = OrdinaryReleaseFixture.ForLevel(fixtureLevel);
+                    var releaseDriver = new OrdinaryReleaseComparison(Admit(before), rules, damage, fixture);
                     if ((string?)item["operation"] == "ordinary-complete")
                     {
                         ordinaryStart = before.Snapshot.Execution;
@@ -99,7 +101,7 @@ internal static class WorldBatch
                                 if (checkpoint.Boundary == DecisionBoundary.Action)
                                 {
                                     startPhase = (int)observation["phaseIndex"]!;
-                                    releaseDriver = new OrdinaryReleaseComparison(checkpoint, rules, damage);
+                                    releaseDriver = new OrdinaryReleaseComparison(checkpoint, rules, damage, fixture, resumed: true);
                                 }
                             }
                             if (startPhase == 0 || !prefix.ContainsKey("ordinary-retrieval-confirmed"))
@@ -123,6 +125,13 @@ internal static class WorldBatch
                             foreach (var difference in differencesAtBoundary) differences.Add(difference);
                         }
                         var terminal = OrdinaryReleaseComparison.CompareTerminal(releaseDriver.Snapshot, actualTerminal);
+                        if (fixture.HasEvergreen)
+                        {
+                            bool EmptyRoster(BattleSnapshot snapshot) => snapshot.Entities.Single(entity => entity.Kind == EntityKind.Battle)
+                                .Fields["roster/enemies"].AsReferences().Count == 0;
+                            row["finalEnemyRemoved"] = EmptyRoster(releaseDriver.Snapshot) && EmptyRoster(actualTerminal);
+                            if ((bool?)row["finalEnemyRemoved"] != true) terminal.Add(new JObject { ["key"] = "final-enemy-removed" });
+                        }
                         foreach (var difference in terminal) differences.Add(difference);
                         File.WriteAllText(Path.Combine(output, id + "-diff.json"), differences.ToString());
                         row["differences"] = differences.Count;
@@ -134,6 +143,24 @@ internal static class WorldBatch
                         row["terminalDifferences"] = terminal.Count;
                         row["boundary"] = releaseDriver.Snapshot.Boundary.ToString();
                         row["success"] = differences.Count == 0 && (releaseDriver.Restores > 0 || (bool)row["restoredSelectionInPrefix"]!);
+                    }
+                    else if ((string?)item["operation"] == "ordinary-evergreen-expiry")
+                    {
+                        if (!fixture.HasEvergreen) throw new InvalidDataException("Unexpected evergreen expiry case.");
+                        var admitted = releaseDriver.Snapshot;
+                        releaseDriver.Run(frames, (JArray)item["arguments"]!["inputs"]!, new JArray(), output, caseName: id);
+                        var predictedExpiry = releaseDriver.Snapshot;
+                        var observed = Capture(item["after"]!).Snapshot;
+                        var differences = OrdinaryReleaseComparison.CompareBoundary(predictedExpiry, observed, id);
+                        row["evergreenExpired"] = OrdinaryReleaseComparison.EvergreenExpired(admitted, predictedExpiry) &&
+                            OrdinaryReleaseComparison.EvergreenExpired(before.Snapshot, observed);
+                        var snapshotBytes = SnapshotCodec.Encode(predictedExpiry);
+                        File.WriteAllBytes(Path.Combine(output, id + ".aubs"), snapshotBytes);
+                        row["checkpointSha256"] = Hash(snapshotBytes);
+                        File.WriteAllText(Path.Combine(output, id + "-diff.json"), differences.ToString());
+                        row["boundary"] = predictedExpiry.Boundary.ToString();
+                        row["differences"] = differences.Count;
+                        row["success"] = differences.Count == 0 && (bool)row["evergreenExpired"]!;
                     }
                     else if ((string?)item["operation"] == "ordinary-defeat")
                     {
@@ -297,6 +324,8 @@ internal static class WorldBatch
         var expectedIds = new[] { "card_2", "card_1", "perceivecard_1", "card_1-with-buff", "intent-execute", "intent-end-round", "intent-update-cooldowns", "intent-plan", "state-NoAction", "state-Default", "lifecycle", "enemy-death" };
         var expectedCases = singleCase != null ? new[] { singleCase } : adventure
             ? new[] { "adventure-burn", "adventure-victory", "adventure-gold", "adventure-next" }
+            : ordinaryRelease && fixtureLevel == OrdinaryReleaseFixture.EvergreenLevel
+                ? new[] { "ordinary-complete", "ordinary-handback", "ordinary-evergreen-expiry", "ordinary-defeat" }
             : ordinaryRelease ? recorded.Any(row => (string?)row["operation"] == "ordinary-defeat")
                 ? new[] { "ordinary-complete", "ordinary-handback", "ordinary-defeat" }
                 : new[] { "ordinary-complete", "ordinary-handback" }
@@ -304,9 +333,11 @@ internal static class WorldBatch
         var success = ids.SetEquals(expectedCases) && rows.All(r => (bool?)r["success"] == true) &&
             (!adventure || singleCase != null || rows.Any(row => (bool?)row["continuousSuccess"] == true));
         var comparisonKind = adventure ? "independent-adventure-comparison" : ordinaryRelease ? "independent-ordinary-combat-comparison" :
-            singleCase is "ordinary-defeat" or "ordinary-handback" ? "independent-" + singleCase + "-comparison" : "independent-world-comparison";
+            singleCase is "ordinary-defeat" or "ordinary-handback" or "ordinary-evergreen-expiry" ?
+            "independent-" + singleCase + "-comparison" : "independent-world-comparison";
         var report = new JObject { ["schemaVersion"] = 1, ["kind"] = comparisonKind, ["success"] = success, ["qualified"] = false,
             ["trainingEligible"] = false, ["nativeOutcomeInjected"] = false, ["inputManifestSha256"] = Hash(manifestBytes), ["cases"] = rows };
+        if (ordinaryRelease) report["ordinaryFixtureLevel"] = fixtureLevel;
         File.WriteAllText(Path.Combine(output, "report.json"), report.ToString()); return success ? 0 : 1;
     }
 

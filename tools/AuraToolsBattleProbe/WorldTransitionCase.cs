@@ -23,6 +23,8 @@ public sealed partial class Probe
             ["before"] = FileRow(before + ".aurabattle.json"), ["after"] = FileRow(after + ".aurabattle.json"), ["frames"] = FileRow(frameName) });
         var manifest = new JObject { ["schemaVersion"] = 1, ["kind"] = "native-world-transitions", ["trainingEligible"] = false,
             ["catalogue"] = FileRow("action-catalogue.aurarules"), ["damageAssets"] = JObject.FromObject(details["damageAssets"]), ["cases"] = worldTransitions };
+        if (details.TryGetValue("ordinaryFixtureLevel", out var fixture))
+            manifest["ordinaryFixtureLevel"] = (string)fixture;
         File.WriteAllText(Path.Combine(Output, "world-transitions.json"), manifest.ToString(Formatting.Indented));
         details["nativeWorldTransitions"] = worldTransitions.Count;
         details["independentComparisonsDeferred"] = true;

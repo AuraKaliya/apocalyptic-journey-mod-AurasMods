@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "recordId": "implementation-r40",
+  "recordedDate": "2026-11-21",
+  "previousRecord": "implementation-r39.json",
+  "productScope": "AuraToolsExp",
+  "activeStage": "P5",
+  "lastQualifiedStage": "P1",
+  "recordStatus": "ordinary-combat-offline-replay-optimized",
+  "scopeRevision": "ordinary-native-combat-release-r1",
+  "phaseQualified": false,
+  "qualificationChanged": false,
+  "gamePackagePublished": false,
+  "modelDecisionReady": false,
+  "automaticControlEnabled": false,
+  "modelDevelopmentStarted": false,
+  "trainingEligible": false,
+  "mechanism": "Reuse the immutable parsed catalogue and programs when the ordinary replay driver resumes from a checkpoint produced by a verified idle phase. Require the same execution stamp, rule context and admitted world and reject a checkpoint with active frames.",
+  "validation": {
+    "independentlyReplayedCases": 7,
+    "snapshotFilesByteEqual": 28,
+    "coreAssertions": 12095,
+    "idleCheckpointAssertions": 8,
+    "comparison": {
+      "path": "output/auratools-ai-redesign/implementation-r40/offline-equivalence.json",
+      "sha256": "41a6edfae76a3850284c32c93ca2e3fe43b87c06a721df26bdfcce526350645a"
+    },
+    "qualificationBaseline": {
+      "path": "output/auratools-ai-redesign/implementation-r40/r39-baseline-evaluation.json",
+      "sha256": "8c648b861afd99683dc6ded99560a555b274db2f22410a28099a973dc4c697b7"
+    },
+    "preservedQualificationInputs": {
+      "path": "output/auratools-ai-redesign/implementation-r40/r39-historical-evidence-check.json",
+      "sha256": "108e0ee57f0731d4b5f32b48ce38208640ec94ba79e2a5551e9527c54d385b92"
+    }
+  },
+  "existingQualificationRecords": [
+    "implementation-r38.json",
+    "implementation-r39.json"
+  ],
+  "nextCandidate": {
+    "status": "assessed",
+    "fixture": "career_1/level_10007",
+    "deckDelta": "Replace one card_2 with card_3 and keep twelve cards.",
+    "rationale": "Reuse the two-enemy encounter and vary one card. The effective card definition has zero cost, DrawCount(2) and the Burnout tag. All four card_3 catalogue bindings already compile.",
+    "requiredRuntimeEvidence": "Observe drawing the two physical cards and the consumed card leaving play. Compare the maintained piles and revised card admission alongside existing retrieval and terminal coverage."
+  }
+}

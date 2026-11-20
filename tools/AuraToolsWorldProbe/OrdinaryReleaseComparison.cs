@@ -1,3 +1,4 @@
+using AuraToolsBattleProbe;
 using AuraToolsExp.BattleCore;
 using AuraToolsExp.BattleCore.Rules;
 using Newtonsoft.Json.Linq;
@@ -5,16 +6,16 @@ using Newtonsoft.Json.Linq;
 internal sealed class OrdinaryReleaseComparison
 {
     private readonly RuleArchiveCandidate rules;
-    private readonly IReadOnlyDictionary<string, NativeDamageType> damage;
+    private readonly OrdinaryReleaseFixture fixture;
     private readonly Dictionary<string, bool> verifiedIdlePhases = new(StringComparer.Ordinal);
     private NativeBattleDriver driver;
 
     internal OrdinaryReleaseComparison(BattleSnapshot snapshot, RuleArchiveCandidate rules,
-        IReadOnlyDictionary<string, NativeDamageType> damage)
+        IReadOnlyDictionary<string, NativeDamageType> damage, OrdinaryReleaseFixture fixture, bool resumed = false)
     {
         this.rules = rules;
-        this.damage = damage;
-        RequireAdmission(snapshot, snapshot.Execution);
+        this.fixture = fixture;
+        RequireAdmission(snapshot, snapshot.Execution, resumed);
         driver = new NativeBattleDriver(snapshot, rules, damage);
     }
 
@@ -22,7 +23,7 @@ internal sealed class OrdinaryReleaseComparison
     internal int Restores { get; private set; }
     internal int IdlePhases { get; private set; }
 
-    private void RequireAdmission(BattleSnapshot world, ExecutionStamp stamp)
+    private void RequireAdmission(BattleSnapshot world, ExecutionStamp stamp, bool resumed = false)
     {
         var battle = world.Entities.Single(entity => entity.Kind == EntityKind.Battle);
         var interaction = world.Entities.Single(entity => entity.Kind == EntityKind.Interaction);
@@ -30,7 +31,7 @@ internal sealed class OrdinaryReleaseComparison
         if (!world.Execution.Matches(stamp) ||
             world.Rules.UniverseHash != rules.UniverseHash || world.Rules.ScenarioHash != rules.ScenarioHash ||
             battle.Fields["mode/type"].AsText() != "Witch.NormalMapManager" ||
-            battle.Fields["fight/level"].AsText() != "level_10007" || battle.Fields["enemy/levelNote"].AsText() != "普通" ||
+            battle.Fields["fight/level"].AsText() != fixture.Level || battle.Fields["enemy/levelNote"].AsText() != "普通" ||
             !battle.Fields["network/serverActive"].AsBoolean() || !battle.Fields["network/playerIsServer"].AsBoolean() ||
             battle.Fields["network/connectionCount"].AsInt32() != 1 ||
             !ReviewedConfiguration() || interaction.Fields["deckUiOpen"].AsBoolean() || interaction.Fields["ui/InIEn"].AsBoolean() ||
@@ -44,6 +45,12 @@ internal sealed class OrdinaryReleaseComparison
             if (owner == 0 || entities[owner].Fields["player/id"].AsText() != "career_1" ||
                 entities[role.Fields["career"].AsReference()].Fields["definitionId"].AsText() != "career_1" ||
                 new[] { "relics", "blessings", "hardTags" }.Any(field => role.Fields[field].AsReferences().Count != 0))
+                return false;
+            var enemies = battle.Fields["roster/enemies"].AsReferences().Select(id =>
+                entities[entities[id].Fields["config"].AsReference()].Fields["definitionId"].AsText()).ToArray();
+            if (resumed ? enemies.Length == 0 || enemies.Length > fixture.Enemies.Count ||
+                enemies.Where((enemy, index) => enemy != fixture.Enemies[index]).Any()
+                : !enemies.SequenceEqual(fixture.Enemies))
                 return false;
             var deck = world.Zones.Single(zone => zone.OwnerId == owner && zone.Kind == CardZoneKind.PermanentDeck).Cards;
             return deck.Count == 12 && deck.Select((id, index) => entities[id].Fields["definitionId"].AsText() == (index % 2 == 0 ? "card_1" : "card_2")).All(match => match);
@@ -72,12 +79,16 @@ internal sealed class OrdinaryReleaseComparison
         var changedRules = source.Fork();
         changedRules.Rules = new RuleIdentity(new string('0', 64), source.Rules.EncodingHash, source.Rules.ScenarioHash);
         var player = source.Entities.Single(entity => entity.Id == battle.Fields["localPlayer"].AsReference());
+        var firstDeckCard = source.Zones.Single(zone => zone.OwnerId == player.Id && zone.Kind == CardZoneKind.PermanentDeck).Cards[0];
+        var card = source.Entities.Single(entity => entity.Id == firstDeckCard);
         return new JObject
         {
             ["staleEpochRejected"] = Rejected(source, oldBattle),
             ["unverifiedEncounterRejected"] = Rejected(Change(battle, "fight/level", StateValue.Text("level_10001")), current),
             ["wrongAuthorityRejected"] = Rejected(Change(battle, "network/playerIsServer", StateValue.Boolean(false)), current),
             ["unverifiedCareerRejected"] = Rejected(Change(player, "player/id", StateValue.Text("career_2")), current),
+            ["unverifiedDeckRejected"] = Rejected(Change(card, "definitionId", StateValue.Text("card_2")), current),
+            ["unverifiedRosterRejected"] = Rejected(Change(battle, "roster/enemies", StateValue.References(Array.Empty<long>())), current),
             ["unownedWindowRejected"] = Rejected(Change(interaction, "deckUiOpen", StateValue.Boolean(true)), current),
             ["unverifiedRulesRejected"] = Rejected(changedRules.Build(), current),
             ["noRuleWriterCalled"] = !driver.HasActiveOperation && SnapshotCodec.SemanticFingerprint(Snapshot) == sourceFingerprint
@@ -144,7 +155,7 @@ internal sealed class OrdinaryReleaseComparison
                             phase++;
                             IdlePhases++;
                         }
-                        driver = new NativeBattleDriver(OrdinaryIdlePhases.Finish(idle), rules, damage);
+                        driver = driver.ForkAtIdleCheckpoint(OrdinaryIdlePhases.Finish(idle));
                         continue;
                     }
                 }
@@ -228,6 +239,32 @@ internal sealed class OrdinaryReleaseComparison
         return JArray.FromObject(expected.Keys.Union(native.Keys).Order(StringComparer.Ordinal)
             .Where(key => native.GetValueOrDefault(key) != expected.GetValueOrDefault(key))
             .Select(key => new { boundary = name, key, predicted = expected.GetValueOrDefault(key), native = native.GetValueOrDefault(key) }));
+    }
+
+    internal static bool EvergreenExpired(BattleSnapshot before, BattleSnapshot after)
+    {
+        var initial = EvergreenState(before);
+        var final = EvergreenState(after);
+        return before.Execution.RunId == after.Execution.RunId && before.Execution.BattleId == after.Execution.BattleId &&
+            before.Execution.ControlSessionId == after.Execution.ControlSessionId && NativeBattleBoundary.Read(after.Fork()) == DecisionBoundary.Action &&
+            initial.Owner == final.Owner && initial.Level == 1 && initial.Listeners == 1 && initial.Hp < initial.MaxHp &&
+            final.Hp == initial.Hp + 1 && final.Level == 0 && final.Listeners == 0;
+    }
+
+    private static (string Owner, int Hp, int MaxHp, int Level, int Listeners) EvergreenState(BattleSnapshot snapshot)
+    {
+        var battle = snapshot.Entities.Single(entity => entity.Kind == EntityKind.Battle);
+        var state = snapshot.Fork();
+        var enemy = state.Entities[battle.Fields["roster/enemies"].AsReferences().Single()];
+        var owner = enemy.Fields["unit/InstanceId"].AsText();
+        var level = enemy.Fields["buffs"].AsReferences().Select(id => state.Entities[id])
+            .SingleOrDefault(buff => buff.Fields["BuffId"].AsText() == OrdinaryReleaseFixture.Evergreen)?.Fields["level"].AsInt32() ?? 0;
+        var listeners = CapturedEventRegistry.ReadGroup(state, "StartRound" + owner).Slots
+            .Where(slot => slot != null && state.Entities.TryGetValue(slot.Owner, out var executor) &&
+                executor.Definition == "native:ScriptExecutor" &&
+                state.Entities[executor.Fields["config"].AsReference()].Fields["definitionId"].AsText() == OrdinaryReleaseFixture.Evergreen)
+            .Sum(slot => slot!.Bodies.Count(body => !body.Disposed));
+        return (owner, enemy.Fields["status/curHp"].AsInt32(), enemy.Fields["status/maxHp"].AsInt32(), level, listeners);
     }
 
     private static Dictionary<string, string> Project(BattleSnapshot snapshot)

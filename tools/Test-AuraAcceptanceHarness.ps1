@@ -127,6 +127,24 @@ $ordinaryProof.cases[0].boundaryComparisons[-1].differences=1
 Reject {Assert-AuraWorldComparisonReport $ordinaryProof} 'independent ordinary comparison'
 $ordinaryProof.cases[2].boundary='PostAction'
 Reject {Assert-AuraWorldComparisonReport $ordinaryProof} 'independent ordinary comparison'
+$ordinaryProof.cases[2].boundary='BattleSettlement'
+$ordinaryProof.cases[0].boundaryComparisons[-1].differences=0
+$evergreenProof=$ordinaryProof|ConvertTo-Json -Depth 10|ConvertFrom-Json
+$evergreenProof|Add-Member NoteProperty ordinaryFixtureLevel 'level_10008'
+$evergreenComplete=$evergreenProof.cases[0]
+$evergreenComplete|Add-Member NoteProperty finalEnemyRemoved $true
+$evergreenComplete.boundaryComparisons=@($evergreenComplete.boundaryComparisons|Where-Object id -ne 'ordinary-first-death')+
+    @('ordinary-evergreen-applied','ordinary-evergreen-before-tick','ordinary-evergreen-after-tick'|ForEach-Object {[pscustomobject]@{id=$_;differences=0}})
+$evergreenHandback=$evergreenProof.cases[1].boundaryChecks
+$evergreenHandback|Add-Member NoteProperty unverifiedDeckRejected $true
+$evergreenHandback|Add-Member NoteProperty unverifiedRosterRejected $true
+Reject {Assert-AuraWorldComparisonReport $evergreenProof} 'transition inventory'
+$expiry=[pscustomobject]@{id='ordinary-evergreen-expiry';success=$true;sourceUnchanged=$true;differences=0;boundary='Action';evergreenExpired=$true}
+$evergreenProof.cases=@($evergreenProof.cases[0],$evergreenProof.cases[1],$expiry,$evergreenProof.cases[2])
+Assert-AuraWorldComparisonReport $evergreenProof
+Check $true 'Evergreen comparison accepts the observed application, tick and expiry.'
+$expiry.evergreenExpired=$false
+Reject {Assert-AuraWorldComparisonReport $evergreenProof} 'Missing evergreen expiry'
 $beforeJson=@(Get-AuraGameProbeInputs $fixture @('tools/FixtureProbe/FixtureProbe.csproj'))|ConvertTo-Json -Compress
 [IO.File]::WriteAllText((Join-Path $probeDirectory 'roots.json'),'{}')
 Check ((@(Get-AuraGameProbeInputs $fixture @('tools/FixtureProbe/FixtureProbe.csproj'))|ConvertTo-Json -Compress) -ne $beforeJson) 'Embedded root contracts must enter the probe source identity.'

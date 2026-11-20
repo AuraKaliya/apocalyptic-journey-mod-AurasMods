@@ -32,6 +32,16 @@ public sealed class NativeBattleDriver
     public IReadOnlyList<NativeCoroutineChoice> Choices => NativeCoroutineState.Choices(Snapshot.Fork());
     public SelectionPrompt? ActiveChoice => operation?.PendingChoice;
     public NativeBattleDriver Fork() => new(SnapshotCodec.Decode(SnapshotCodec.Encode(Snapshot)), rules, damageTypes, context);
+
+    /// <summary>Continue from a caller-computed idle checkpoint of the same battle using the parsed rules.</summary>
+    public NativeBattleDriver ForkAtIdleCheckpoint(BattleSnapshot checkpoint)
+    {
+        RequireIdle();
+        if (checkpoint.Frames.Count != 0 || !world.Execution.Matches(checkpoint.Execution))
+            throw new InvalidOperationException("An idle checkpoint must retain the current execution stamp and have no active frames.");
+        return new NativeBattleDriver(checkpoint, rules, damageTypes, context.WithSnapshot(checkpoint));
+    }
+
     private NativeBattleEnvironment Environment() => context.WithSnapshot(world);
     private void RequireIdle()
     {

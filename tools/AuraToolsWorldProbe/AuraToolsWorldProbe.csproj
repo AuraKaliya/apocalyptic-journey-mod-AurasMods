@@ -5,6 +5,7 @@
     <Compile Include="../AuraToolsBattleProbe/ActionIdentityComparison.cs" Link="ActionIdentityComparison.cs" />
     <Compile Include="../AuraToolsBattleProbe/NativeMechanicalSurface.cs" Link="NativeMechanicalSurface.cs" />
     <Compile Include="../AuraToolsBattleProbe/NativeAsyncProjection.cs" Link="NativeAsyncProjection.cs" />
+    <Compile Include="../AuraToolsBattleProbe/OrdinaryReleaseFixture.cs" Link="OrdinaryReleaseFixture.cs" />
     <ProjectReference Include="../../AuraToolsExp.BattleCore/AuraToolsExp.BattleCore.csproj" />
     <Reference Include="Newtonsoft.Json"><HintPath>../../Managed/Newtonsoft.Json.dll</HintPath><Private>true</Private></Reference>
   </ItemGroup>

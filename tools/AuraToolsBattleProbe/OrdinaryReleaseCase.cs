@@ -18,11 +18,12 @@ namespace AuraToolsBattleProbe;
 
 public sealed partial class Probe
 {
-    private IEnumerator OrdinaryReleaseCase()
+    private IEnumerator OrdinaryReleaseCase(OrdinaryReleaseFixture fixture)
     {
         yield return Until(() => Singleton<GameConfigManager>.Instance.isFontWarmup, "native font warmup", 180);
         DisablePointerInput();
         details["fontWarmupCompleted"] = true;
+        details["ordinaryFixtureLevel"] = fixture.Level;
         yield return Stable();
         var damage = new Dictionary<string, NativeDamageType>();
         foreach (var name in new[] { "Normal", "True", "Dot", "Heal" })
@@ -36,7 +37,7 @@ public sealed partial class Probe
         var initial = Capture("ordinary-start");
         var battle = initial.Snapshot.Entities.Single(entity => entity.Kind == EntityKind.Battle);
         Check(battle.Fields["fight/level"].AsText() == level && battle.Fields["enemy/levelNote"].AsText() == "普通" &&
-            battle.Fields["roster/enemies"].AsReferences().Count == 2 && EnemyManager.Instance.enemyList.All(enemy => enemy.dataConfig.data["Id"] == "enemy_10054"),
+            EnemyManager.Instance.enemyList.Select(enemy => enemy.dataConfig.data["Id"]).SequenceEqual(fixture.Enemies),
             "ordinary encounter initialized");
         var startRules = RuleArchive.ReadCandidate(archive);
         var admitted = NativeBattleWorldImport.Import(initial.Snapshot, startRules, JObject.FromObject(initial.Document.AsyncInventory!), initial.Document.Blobs);
@@ -99,6 +100,8 @@ public sealed partial class Probe
             var defenceObserved = false;
             var attackObserved = false;
             var deathObserved = false;
+            var evergreenApplied = false;
+            var evergreenTicked = false;
             for (var round = 0; round < 12 && EnemyManager.enemyCount > 0; round++)
             {
                 var player = FightPlayer.Instance;
@@ -106,6 +109,11 @@ public sealed partial class Probe
                 {
                     var cards = FightUI.cardItemList.Where(card => card != null && card.enabled).ToArray();
                     var attack = cards.OfType<AttackCardItem>().FirstOrDefault();
+                    if (fixture.HasEvergreen && !evergreenTicked && attackObserved)
+                    {
+                        var enemy = EnemyManager.Instance.enemyList.Single().Status;
+                        if (enemy.CurHp < enemy.MaxHp || enemy.CurHp <= 18) attack = null;
+                    }
                     var defence = cards.OfType<CommonCardItem>().Skip(round == 0 ? 1 : 0).FirstOrDefault();
                     CardItem? chosen = !defenceObserved && defence != null ? defence : (CardItem?)attack ?? defence;
                     if (chosen == null) break;
@@ -134,13 +142,19 @@ public sealed partial class Probe
                     yield return Stable();
                     if (chosen is AttackCardItem && !attackObserved) { attackObserved = true; Observe("ordinary-targeted-attack"); }
                     else if (chosen is CommonCardItem && !defenceObserved) { defenceObserved = true; Observe("ordinary-defence"); }
-                    if (!deathObserved && EnemyManager.enemyCount == 1)
+                    if (!fixture.HasEvergreen && !deathObserved && EnemyManager.enemyCount == 1)
                     {
                         deathObserved = true;
                         Observe("ordinary-first-death");
                     }
                 }
                 if (EnemyManager.enemyCount == 0 || FightManager.Instance.fightType == FightType.None) break;
+                var actor = fixture.HasEvergreen ? EnemyManager.Instance.enemyList.Single() : null;
+                var beforeLevel = actor == null ? 0 : EvergreenLevel(actor);
+                var beforeHp = actor?.Status.CurHp ?? 0;
+                var canObserveTick = actor != null && !evergreenTicked && beforeLevel > 1 &&
+                    beforeHp < actor.Status.MaxHp && !PlansEvergreen(actor);
+                if (canObserveTick) Observe("ordinary-evergreen-before-tick");
                 if (round == 0) Observe("ordinary-before-first-turn-end");
                 Input("end-turn");
                 FightManager.Instance.TurnEnd();
@@ -149,6 +163,22 @@ public sealed partial class Probe
                     FightPlayer.Instance != null && FightUI.cardItemList.Count > 0, "ordinary next player round", 35);
                 yield return Stable();
                 if (round == 0) Observe("ordinary-next-player-turn");
+                if (actor != null)
+                {
+                    var afterLevel = EvergreenLevel(actor);
+                    if (!evergreenApplied && beforeLevel == 0 && afterLevel > 0)
+                    {
+                        evergreenApplied = true;
+                        Observe("ordinary-evergreen-applied");
+                    }
+                    if (canObserveTick)
+                    {
+                        Check(afterLevel == beforeLevel - 1 && actor.Status.CurHp == Math.Min(actor.Status.MaxHp, beforeHp + beforeLevel),
+                            "native evergreen heals before reducing its stack");
+                        evergreenTicked = true;
+                        Observe("ordinary-evergreen-after-tick");
+                    }
+                }
             }
             // FightType.None is set before ResetStates completes. Use the same
             // finalized host boundary which BattleCaptureRuntime retains for settlement.
@@ -159,7 +189,8 @@ public sealed partial class Probe
             clock.Dispose();
             var terminal = Capture("ordinary-terminal");
             Check(terminal.Snapshot.Boundary == DecisionBoundary.BattleSettlement &&
-                terminal.Snapshot.Execution.BattleId == initial.Snapshot.Execution.BattleId && attackObserved && defenceObserved && deathObserved &&
+                terminal.Snapshot.Execution.BattleId == initial.Snapshot.Execution.BattleId && attackObserved && defenceObserved &&
+                (fixture.HasEvergreen ? evergreenApplied && evergreenTicked : deathObserved) &&
                 inputs.Any(row => (string?)row["operation"] == "end-turn") && EnemyManager.enemyCount == 0,
                 "native ordinary battle reached victory before rewards");
             foreach (var observation in observations)
@@ -213,10 +244,58 @@ public sealed partial class Probe
                 ["handCard"] = offeredId });
 
         yield return Battle();
-        yield return OrdinaryDefeatCase();
+        if (fixture.HasEvergreen) yield return OrdinaryEvergreenExpiryCase();
+        yield return OrdinaryDefeatCase(fixture);
     }
 
-    private IEnumerator OrdinaryDefeatCase()
+    private static int EvergreenLevel(Enemy enemy) => enemy.Status.GetBuff(OrdinaryReleaseFixture.Evergreen)?.buffConfig.Level ?? 0;
+
+    private static bool PlansEvergreen(Enemy enemy) => enemy.ActionCards.Any(card =>
+        card.dataConfig.data["Id"] == OrdinaryReleaseFixture.EvergreenIntent);
+
+    private IEnumerator OrdinaryEvergreenExpiryCase()
+    {
+        var enemy = EnemyManager.Instance.enemyList.Single();
+        for (var round = 0; round < 3 && PlansEvergreen(enemy); round++)
+            yield return EndNativeOrdinaryRound();
+        Check(!PlansEvergreen(enemy), "expiry starts with native cooldown withholding evergreen intent");
+        var owner = (StatusManager)enemy.Status;
+        if (owner.GetBuff(OrdinaryReleaseFixture.Evergreen) is BuffItem existing)
+        {
+            existing.ClearBuff();
+            yield return Until(() => owner.GetBuff(OrdinaryReleaseFixture.Evergreen) == null, "prepare expiry fixture buff");
+        }
+        // The one-stack state precedes recording. The subsequent heal and clear use the native turn.
+        owner.curHp = owner.MaxHp - 2;
+        FightManager.Instance.statusData[owner.InstanceId] = new StatusDataTransfer(owner);
+        owner.AddBuff(OrdinaryReleaseFixture.Evergreen, 1);
+        yield return Stable();
+        yield return Until(NativeYieldBoundaryAdmissible, "ordinary evergreen expiry start has a drained yield queue", 30);
+        Check(EvergreenLevel(enemy) == 1, "expiry starts with one native evergreen stack");
+        Capture("ordinary-evergreen-expiry-start");
+        using var clock = new NativeFrameTrace();
+        yield return EndNativeOrdinaryRound();
+        clock.Dispose();
+        Check(owner.GetBuff(OrdinaryReleaseFixture.Evergreen) == null && owner.CurHp == owner.MaxHp - 1,
+            "native evergreen heals on its last turn and clears");
+        Capture("ordinary-evergreen-expiry-end");
+        RecordWorldTransition("ordinary-evergreen-expiry", "ordinary-evergreen-expiry", "ordinary-evergreen-expiry-start",
+            "ordinary-evergreen-expiry-end", clock, new JObject
+            {
+                ["inputs"] = new JArray(new JObject { ["operation"] = "end-turn", ["phaseIndex"] = 0 })
+            });
+    }
+
+    private IEnumerator EndNativeOrdinaryRound()
+    {
+        FightManager.Instance.TurnEnd();
+        yield return Until(() => !CardItem.canUse || FightManager.Instance.fightType != FightType.Player, "ordinary player submits turn");
+        yield return Until(() => FightManager.Instance.fightType == FightType.Player && CardItem.canUse &&
+            FightPlayer.Instance != null && FightUI.cardItemList.Count > 0, "ordinary next player round", 35);
+        yield return Stable();
+    }
+
+    private IEnumerator OrdinaryDefeatCase(OrdinaryReleaseFixture fixture)
     {
         stage = "ordinary defeat fixture";
         var player = (StatusManager)FightPlayer.Instance.Status;
@@ -225,6 +304,8 @@ public sealed partial class Probe
         RoleTable.Instance.san = 1;
         FightManager.Instance.statusData[player.InstanceId] = new StatusDataTransfer(player);
         yield return Stable();
+        if (fixture.HasEvergreen)
+            yield return Until(NativeYieldBoundaryAdmissible, "ordinary defeat start has a drained yield queue", 30);
         var source = Capture("ordinary-defeat-start");
         Check(source.Snapshot.Entities.Single(entity => entity.Id == source.Snapshot.Entities
             .Single(value => value.Kind == EntityKind.Battle).Fields["localPlayer"].AsReference())

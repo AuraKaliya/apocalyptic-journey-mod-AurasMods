@@ -3,19 +3,19 @@
   "productScope": "AuraToolsExp",
   "autoAdvanceAfterVerifiedStage": false,
   "routineStageApprovalRequired": false,
-  "latestRecord": "implementation-r38.json",
-  "latestSourceStatus": "P5-ordinary-combat-first-fixture-qualified",
+  "latestRecord": "implementation-r40.json",
+  "latestSourceStatus": "P5-ordinary-combat-offline-replay-optimized",
   "activeImplementationStage": "P5",
   "completedDevelopmentStage": "P4",
   "nextImplementationStage": "P5",
   "lastQualifiedStage": "P1",
   "developmentTransitionAuthority": "User requested committing r36 in isolation and selected ordinary native combat for the first release. Active work is combat scope and qualification. Model, decision and training development remain excluded.",
-  "lastVerifiedRecord": "implementation-r38.json",
-  "lastPublishedRecord": "implementation-r38.json",
+  "lastVerifiedRecord": "implementation-r40.json",
+  "lastPublishedRecord": "implementation-r39.json",
   "currentSourceQualified": false,
   "currentPlanPhase": "ordinary-native-combat-qualification",
   "nextWork": [
-    "Keep the first ordinary fixture and its recorded effective rule package as the qualification baseline. Additional ordinary configurations require their own reachability and native evidence."
+    "Freeze the ordinary career_1/level_10007 candidate with one card_2 replaced by card_3. Verify native draw and Burnout in a batched case and qualify the new configuration against its own recording."
   ],
   "laterPhases": [
     "token encoding",
@@ -32,14 +32,14 @@
   "latestScopeAudit": "rule-scope-audit-r30.json",
   "latestClosureRecord": "rule-closure-r31.json",
   "modelDecisionReady": false,
-  "latestValidationRecord": "implementation-r38.json",
+  "latestValidationRecord": "implementation-r40.json",
   "latestPublicationKind": "development-test-candidate",
   "firstRoundComplete": true,
   "firstRoundQualified": true,
-  "qualificationLedger": "output/auratools-ai-redesign/implementation-r38/qualification-final-07/qualification-ledger.json",
-  "qualificationEvaluation": "output/auratools-ai-redesign/implementation-r38/qualification-final-07/qualification-evaluation.json",
+  "qualificationLedger": "output/auratools-ai-redesign/implementation-r39/qualification-final/qualification-ledger.json",
+  "qualificationEvaluation": "output/auratools-ai-redesign/implementation-r39/qualification-final/qualification-evaluation.json",
   "latestScopeRevision": "ordinary-native-combat-release-r1",
-  "latestRequiredScope": "required-combat-scope-r38.json",
+  "latestRequiredScope": "required-combat-scope-r39.json",
   "firstRoundQualificationRecord": "implementation-r31.json",
   "latestQualifiedRepairRoot": "repair:r35/account-and-hand-selection",
   "latestQualifiedRequiredRoot": "root:combat/settlement",
@@ -48,5 +48,14 @@
     "requiredCombatRoots": 12,
     "fixture": "career_1/level_10007",
     "profileQualified": true
-  }
+  },
+  "additionalOrdinaryQualifications": [
+    {
+      "fixture": "career_1/level_10008",
+      "record": "implementation-r39.json",
+      "qualifiedCombatRoots": 12,
+      "requiredCombatRoots": 12,
+      "profileQualified": true
+    }
+  ]
 }

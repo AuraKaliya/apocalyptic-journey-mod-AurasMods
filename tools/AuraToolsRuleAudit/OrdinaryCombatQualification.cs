@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using AuraToolsBattleProbe;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -43,8 +44,24 @@ internal static class OrdinaryCombatQualification
         }
         var plan = Read(planPath);
         var frozen = Read(freezePath);
+        var fixture = OrdinaryReleaseFixture.ForLevel((string)frozen["fixture"]!["level"]!);
+        var baseline = plan["firstQualificationFixture"]!;
+        var expectedFixture = baseline;
+        if (fixture.HasEvergreen)
+        {
+            var source = frozen["fixturePlan"]!;
+            var candidatePath = (string)source["path"]!;
+            var candidate = Read(candidatePath);
+            Require(JToken.DeepEquals(Track(candidatePath)["sha256"], source["sha256"]) &&
+                (int?)candidate["schemaVersion"] == 1 && (string?)candidate["kind"] == "ordinary-combat-candidate" &&
+                JToken.DeepEquals(candidate["profile"], plan["profile"]) && JToken.DeepEquals(candidate["scopeRevision"], plan["scopeRevision"]),
+                "The ordinary candidate plan differs from the freeze.");
+            expectedFixture = candidate["fixture"]!;
+            Require(new[] { "career", "permanentDeck", "addedRelics", "addedBlessings", "addedDifficultyTags" }.All(field =>
+                JToken.DeepEquals(expectedFixture[field], baseline[field])), "The ordinary candidate changed the reviewed career, deck or modifiers.");
+        }
         Require((string?)plan["scopeRevision"] == "ordinary-native-combat-release-r1" &&
-            JToken.DeepEquals(plan["firstQualificationFixture"], frozen["fixture"]),
+            JToken.DeepEquals(expectedFixture, frozen["fixture"]),
             "The planned and frozen ordinary configurations differ.");
         var freezeInputs = frozen["sourceInputs"]!.Concat(frozen["runtimeHookDependencies"]!
             .SelectMany(edge => edge["dependencyEvidence"]!));
@@ -97,6 +114,10 @@ internal static class OrdinaryCombatQualification
         var archive = manifest["catalogue"]!;
         Verify(nativeDirectory, archive);
         Require((string?)comparison["kind"] == "independent-ordinary-combat-comparison" &&
+            ((string?)manifest["ordinaryFixtureLevel"] ?? OrdinaryReleaseFixture.BaselineLevel) == fixture.Level &&
+            ((string?)comparison["ordinaryFixtureLevel"] ?? OrdinaryReleaseFixture.BaselineLevel) == fixture.Level &&
+            ((string?)review["ordinaryFixtureLevel"] ?? OrdinaryReleaseFixture.BaselineLevel) == fixture.Level &&
+            (!fixture.HasEvergreen || (bool?)comparison["success"] == true) &&
             (bool?)comparison["nativeOutcomeInjected"] == false && (bool?)comparison["trainingEligible"] == false &&
             JToken.DeepEquals(comparison["inputManifestSha256"], Track(manifestPath)["sha256"]) &&
             JToken.DeepEquals(review["sourceManifestSha256"], Track(manifestPath)["sha256"]) &&
@@ -131,7 +152,7 @@ internal static class OrdinaryCombatQualification
         {
             var handback = (string?)row["id"] == "ordinary-handback";
             var sealedCaptures = new List<JToken> { row["before"]! };
-            if ((string?)row["id"] == "ordinary-complete") sealedCaptures.Add(row["after"]!);
+            if ((string?)row["id"] is "ordinary-complete" or "ordinary-evergreen-expiry") sealedCaptures.Add(row["after"]!);
             else Verify(nativeDirectory, row["after"]!);
             Verify(nativeDirectory, row["frames"]!);
             foreach (var observation in row["arguments"]?["observations"]?.AsEnumerable() ?? Enumerable.Empty<JToken>())
@@ -185,26 +206,40 @@ internal static class OrdinaryCombatQualification
         var handbackPass = (bool?)back["success"] == true && (int?)back["differences"] == 0 && (bool?)back["sourceUnchanged"] == true;
         var lossPass = (string?)loss["id"] == "ordinary-defeat" && (string?)loss["boundary"] == "BattleSettlement" &&
             (bool?)loss["success"] == true && (int?)loss["differences"] == 0 && (bool?)loss["sourceUnchanged"] == true;
+        var exactAdmission = !fixture.HasEvergreen ||
+            new[] { "staleEpochRejected", "unverifiedEncounterRejected", "unverifiedCareerRejected", "unverifiedDeckRejected",
+                "unverifiedRosterRejected", "wrongAuthorityRejected", "unownedWindowRejected", "unverifiedRulesRejected", "noRuleWriterCalled" }
+                .All(key => (bool?)back["boundaryChecks"]?[key] == true);
+        if (fixture.HasEvergreen)
+            Require(JToken.DeepEquals(Track(Path.Combine(comparisonDirectory, "ordinary-evergreen-expiry.aubs"))["sha256"],
+                cases["ordinary-evergreen-expiry"]["checkpointSha256"]), "The independently predicted expiry checkpoint changed.");
+        var evergreenPass = !fixture.HasEvergreen ||
+            cases.TryGetValue("ordinary-evergreen-expiry", out var expiry) &&
+            (bool?)expiry["success"] == true && (bool?)expiry["sourceUnchanged"] == true && (int?)expiry["differences"] == 0 &&
+            (string?)expiry["boundary"] == "Action" && (bool?)expiry["evergreenExpired"] == true &&
+            nativeChecks.Contains("native evergreen heals on its last turn and clears") && Reviewed("evergreenAppliedAndTicked");
         var eligibility = new Dictionary<string, bool>(StringComparer.Ordinal)
         {
-            ["start"] = handbackPass && nativeChecks.Contains("ordinary start admits the ready player decision"),
+            ["start"] = handbackPass && exactAdmission && nativeChecks.Contains("ordinary start admits the ready player decision"),
             ["card-use"] = completePass && Reviewed("defenceOneCostAndOneDiscard", "attackOneCostAndOneDiscard", "duplicateCardRejectedWithoutPayment", "accountProgressMatches"),
-            ["attack-use"] = completePass && Reviewed("sameDefinitionEnemyTargetIsolated", "selfTargetRejectedWithoutPayment"),
+            ["attack-use"] = completePass && Reviewed(fixture.HasEvergreen ? "ordinaryAttackTargetIsolated" : "sameDefinitionEnemyTargetIsolated",
+                "selfTargetRejectedWithoutPayment"),
             ["card-piles"] = completePass && Reviewed("retainedAndRetrievedCardsPreservePhysicalIdentity", "roundAdvancesIntentAndRestoresPlayer"),
             ["card-lifetime"] = completePass && Reviewed("retainedAndRetrievedCardsPreservePhysicalIdentity", "attackOneCostAndOneDiscard", "defenceOneCostAndOneDiscard"),
             ["skill-use"] = completePass && nativeChecks.Contains("retrieval achievement hooks match native routes") &&
                 Reviewed("retrievalCostAndCooldown", "coolingDownSkillRejectedWithoutPayment", "unverifiedSkillHooksRejectedWithoutPayment",
                     "skillProgressPersistsThroughCancel"),
-            ["hand-selection"] = handbackPass && (bool?)back["boundaryChecks"]?["nativeHandWindowRejected"] == true &&
+            ["hand-selection"] = handbackPass && exactAdmission && (bool?)back["boundaryChecks"]?["nativeHandWindowRejected"] == true &&
                 (bool?)back["boundaryChecks"]?["nativeHandWindowRetainedOwnership"] == true,
             ["deck-selection"] = completePass && (int?)complete["restores"] >= 2 &&
                 nativeChecks.Contains("native retrieval reached the same physical card") && Reviewed("retrievalCostAndCooldown", "skillProgressPersistsThroughCancel"),
-            ["buff-lifetime"] = completePass && Reviewed("activeBuffsMatch") && liveDefinitions.Values.Where(row =>
+            ["buff-lifetime"] = completePass && evergreenPass && Reviewed("activeBuffsMatch") && liveDefinitions.Values.Where(row =>
                     (string?)row["id"] is "buff_elements" or "buff_impregnable" or "buff_extraordinary")
                 .All(row => new[] { "ReducePerUse", "ReducePerAttacked", "ReducePerTurn" }.All(field => (string?)row["fields"]![field] == "0")),
             ["turn-end"] = completePass && Reviewed("roundAdvancesIntentAndRestoresPlayer", "perTurnCardCountResets") &&
                 nativeChecks.Contains("round lifecycle router has no gameplay subscribers"),
-            ["status-and-death"] = completePass && lossPass && Reviewed("firstEnemyDeathRemovesOnlyItsInstance"),
+            ["status-and-death"] = completePass && lossPass && (fixture.HasEvergreen
+                ? (bool?)complete["finalEnemyRemoved"] == true : Reviewed("firstEnemyDeathRemovesOnlyItsInstance")),
             ["settlement"] = completePass && handbackPass && (int?)complete["terminalDifferences"] == 0 &&
                 nativeChecks.Contains("native ordinary battle reached victory before rewards") && nativeChecks.Contains("native escape returned control to the map")
         };
@@ -214,6 +249,7 @@ internal static class OrdinaryCombatQualification
         var proof = new JObject
         {
             ["schemaVersion"] = 1, ["kind"] = "ordinary-combat-observed-fixture", ["packageTransactionId"] = transaction,
+            ["ordinaryFixtureLevel"] = fixture.Level,
             ["compiledClosure"] = true, ["bindingCount"] = bindings.Count, ["definitionCount"] = definitions.Count,
             ["nativeRootsVerified"] = new JArray(required.Select(id => liveRoots[id].DeepClone())),
             ["checkResults"] = JObject.FromObject(eligibility)

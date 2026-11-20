@@ -332,8 +332,44 @@ public static class NativeBattleWorldImport
         var clock = new NativeFrameClock((int)inventory["Frame"]!, StateValue.Float32Bits((int)inventory["DeltaTimeBits"]!).AsFloat32(), StateValue.Float32Bits((int)inventory["UnscaledDeltaTimeBits"]!).AsFloat32());
         NativeFrameSchedule.Create(state, battle.Id, clock, frameBindings);
         if(outside){Write("flow/admitted",StateValue.Boolean(true));if(selectionContext!=0){var outsideInput=state.Build();return new NativeBattleEnvironment(outsideInput,rules,new Dictionary<string,NativeDamageType>()).AdmitSelection(outsideInput,selectionContext,selection!.Prompt!);}return state.Build();}
-        var round = coroutines.SingleOrDefault(e => ((string)e["Method"]!).Contains("FightManager+<DOAllAction>")) ?? throw new NotSupportedException("The native frozen action round was not observed from entry; recapture the next battle.");
-        var roundNode = graph[(int)round["Iterator"]!]; var listRoot = ((JObject)roundNode["References"]!).Properties().Where(p => p.Name.Contains("tempList")).Select(p => (int)p.Value).Single();
+        const string roundMethod = "FightManager+<DOAllAction>d__88";
+        const string actionMethod = "FightManager+<DoAction>d__101";
+        var rounds = coroutines.Where(entry => (string?)entry["Method"] == roundMethod).ToDictionary(entry => (long)entry["Id"]!);
+        var roots = rounds.Values.Where(entry => !rounds.ContainsKey((long)entry["Parent"]!)).ToArray();
+        if (roots.Length != 1)
+            throw new NotSupportedException("The native frozen action round has no unique observed root.");
+        var round = roots[0];
+        var visited = new HashSet<long>();
+        var localPlayer = battle.Fields["localPlayer"].AsReference();
+        JObject roundNode;
+        while (true)
+        {
+            var roundId = (long)round["Id"]!;
+            roundNode = graph[(int)round["Iterator"]!];
+            var host = Reference(roundNode, "/<>4__this");
+            var yielded = Reference(roundNode, "/<>2__current");
+            if (!visited.Add(roundId) || host == 0 || (long?)graph[host]["WorldEntity"] != battle.Id ||
+                (int?)round["Owner"] != host || yielded == 0 || (int?)round["Yielded"] != yielded)
+                throw new NotSupportedException("The native action round lost its observed host or yielded continuation.");
+            var children = coroutines.Where(entry => (long)entry["Parent"]! == roundId).ToArray();
+            if (children.Length != 1 || (int?)children[0]["Iterator"] != yielded || (int?)children[0]["Owner"] != host ||
+                ((JArray)children[0]["Handles"]!).Count != 0)
+                throw new NotSupportedException("The native action round has no unique inline continuation.");
+            var child = children[0];
+            var iteratorState = (int?)Field(roundNode, "/<>1__state");
+            // The reviewed host yields the next round as its final operation.
+            if (iteratorState == 7 && rounds.TryGetValue((long)child["Id"]!, out var next))
+            {
+                round = next;
+                continue;
+            }
+            var actor = Reference(graph[yielded], "/fightObject");
+            if (iteratorState != 3 || (string?)child["Method"] != actionMethod || visited.Count != rounds.Count ||
+                actor == 0 || (long?)graph[actor]["WorldEntity"] != localPlayer)
+                throw new NotSupportedException("The native action round does not uniquely yield the local player's action.");
+            break;
+        }
+        var listRoot = ((JObject)roundNode["References"]!).Properties().Where(p => p.Name.Contains("tempList")).Select(p => (int)p.Value).Single();
         var order = new List<long>();
         void Traverse(int id, HashSet<int> path)
         {
@@ -344,7 +380,7 @@ public static class NativeBattleWorldImport
         }
         Traverse(listRoot, new HashSet<int>());
         var currentIndex = ((JObject)roundNode["Fields"]!).Properties().Where(p => p.Name.Contains("<i>")).Select(p => (int)p.Value).Single();
-        if (currentIndex < 0 || currentIndex >= order.Count || order[currentIndex] != battle.Fields["localPlayer"].AsReference()) throw new NotSupportedException("Native round cursor does not own the player boundary.");
+        if (currentIndex < 0 || currentIndex >= order.Count || order[currentIndex] != localPlayer) throw new NotSupportedException("Native round cursor does not own the player boundary.");
         Write("flow/admitted", StateValue.Boolean(true)); Write("turn/resumeOrder", StateValue.References(order)); Write("turn/resumeIndex", StateValue.Int32(currentIndex));
         state.Boundary = NativeBattleBoundary.Read(state);
         if(handContext!=0){var handInput=state.Build();return new NativeBattleEnvironment(handInput,rules,new Dictionary<string,NativeDamageType>()).AdmitHandSelection(handInput,handContext,handSelection!.Prompt!);}

@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using AuraToolsBattleProbe;
 using AuraToolsExp.BattleCore;
 using AuraToolsExp.BattleCore.Rules;
 using Newtonsoft.Json.Linq;
@@ -12,12 +13,14 @@ internal static class OrdinaryFixtureReview
         var manifest = JObject.Parse(System.Text.Encoding.UTF8.GetString(manifestBytes));
         var reportBytes = File.ReadAllBytes(Path.Combine(independentDirectory, "report.json"));
         var report = JObject.Parse(System.Text.Encoding.UTF8.GetString(reportBytes));
+        var fixture = OrdinaryReleaseFixture.ForLevel((string?)manifest["ordinaryFixtureLevel"] ?? OrdinaryReleaseFixture.BaselineLevel);
+        var reportedLevel = (string?)report["ordinaryFixtureLevel"] ?? OrdinaryReleaseFixture.BaselineLevel;
         var previous = report["cases"]!.Single(row => (string?)row["id"] == "ordinary-complete");
         if ((string?)manifest["kind"] != "native-world-transitions" ||
             (string?)report["kind"] != "independent-ordinary-combat-comparison" ||
             (string?)report["inputManifestSha256"] != Hash(manifestBytes) ||
             (bool?)report["nativeOutcomeInjected"] != false ||
-            (bool?)previous["success"] != true || previous["resumedFrom"] != null)
+            (bool?)previous["success"] != true || previous["resumedFrom"] != null || reportedLevel != fixture.Level)
             throw new InvalidDataException("Review requires the independent full battle from the same native trace.");
         var trace = manifest["cases"]!.Single(row => (string?)row["id"] == "ordinary-complete");
         var inputs = (JArray)trace["arguments"]!["inputs"]!;
@@ -145,9 +148,11 @@ internal static class OrdinaryFixtureReview
             ["defenceOneCostAndOneDiscard"] = Spent(beforeDefence, defended, defenceCard) && defended.Shield - beforeDefence.Shield == 5 &&
                 Matches("cards", "ordinary-before-defence", "ordinary-defence") && Matches("units", "ordinary-defence"),
             ["attackOneCostAndOneDiscard"] = Spent(beforeAttack, attacked, attackCard) && Matches("cards", "ordinary-before-targeted-attack", "ordinary-targeted-attack"),
-            ["sameDefinitionEnemyTargetIsolated"] = beforeAttack.Enemies.Count == 2 && beforeAttack.Enemies[1] == target &&
-                beforeAttack.Enemies.Select(beforeAttack.EnemyDefinition).SequenceEqual(new[] { "enemy_10054", "enemy_10054" }) &&
-                beforeAttack.Hp(target) > attacked.Hp(target) && beforeAttack.Enemies.Where(id => id != target).All(id => beforeAttack.Hp(id) == attacked.Hp(id)) &&
+            [fixture.HasEvergreen ? "ordinaryAttackTargetIsolated" : "sameDefinitionEnemyTargetIsolated"] =
+                beforeAttack.Enemies.Select(beforeAttack.EnemyDefinition).SequenceEqual(fixture.Enemies) &&
+                beforeAttack.Enemies[^1] == target &&
+                (beforeAttack.Hp(target) > attacked.Hp(target) || fixture.HasEvergreen && beforeAttack.EnemyShield(target) > attacked.EnemyShield(target)) &&
+                beforeAttack.Enemies.Where(id => id != target).All(id => beforeAttack.Hp(id) == attacked.Hp(id)) &&
                 Matches("units", "ordinary-targeted-attack"),
             ["duplicateCardRejectedWithoutPayment"] = RejectsWithoutWrite(Predicted("targeted-attack"),
                 driver => driver.BeginPlay((long)attackInput["card"]!, (long)attackInput["target"]!), "ambiguous ready native hand item"),
@@ -173,20 +178,40 @@ internal static class OrdinaryFixtureReview
                 observations.Keys.All(name => comparisons[name]!["account"]!["achievement_witch_skill"] == null),
             ["accountProgressMatches"] = Matches("account", observations.Keys.ToArray()),
             ["perTurnCardCountResets"] = beforeEndTurn.PerTurnCardCount > 0 && nextRound.PerTurnCardCount == 0 &&
-                Matches("perTurnCardCount", "ordinary-before-first-turn-end", "ordinary-next-player-turn", "ordinary-first-death"),
+                Matches("perTurnCardCount", "ordinary-before-first-turn-end", "ordinary-next-player-turn") &&
+                (fixture.HasEvergreen || Matches("perTurnCardCount", "ordinary-first-death")),
             ["roundAdvancesIntentAndRestoresPlayer"] = nextRound.IntentRevision > beforeEndTurn.IntentRevision &&
                 nextRound.Phase == 3 && nextRound.Energy == start.Energy &&
                 nextRound.Zone(CardZoneKind.Draw).Count < beforeEndTurn.Zone(CardZoneKind.Draw).Count &&
                 Matches("units", "ordinary-next-player-turn") && Matches("cards", "ordinary-next-player-turn") && Matches("round", "ordinary-next-player-turn"),
             ["activeBuffsMatch"] = attacked.BuffLevel("buff_extraordinary") > beforeAttack.BuffLevel("buff_extraordinary") &&
-                Matches("buffs", observations.Keys.ToArray()) && Matches("dynamic", "ordinary-defence", "ordinary-targeted-attack", "ordinary-next-player-turn"),
-            ["firstEnemyDeathRemovesOnlyItsInstance"] = death != null && death.Enemies.SequenceEqual(new[] { beforeAttack.Enemies[0] }) &&
-                !death.Enemies.Contains(target) && Matches("units", "ordinary-first-death") && Matches("death", "ordinary-first-death")
+                Matches("buffs", observations.Keys.ToArray()) && Matches("dynamic", "ordinary-defence", "ordinary-targeted-attack", "ordinary-next-player-turn")
         };
+        if (fixture.HasEvergreen)
+        {
+            var applied = At("evergreen-applied");
+            var beforeTick = At("evergreen-before-tick");
+            var afterTick = At("evergreen-after-tick");
+            var stacks = beforeTick.BuffLevel(OrdinaryReleaseFixture.Evergreen, target);
+            One("evergreen-before-tick", "evergreen-after-tick", "end-turn");
+            checks["evergreenAppliedAndTicked"] = start.BuffLevel(OrdinaryReleaseFixture.Evergreen, target) == 0 &&
+                applied.BuffLevel(OrdinaryReleaseFixture.Evergreen, target) > 0 && stacks > 1 &&
+                beforeTick.Hp(target) < beforeTick.MaxHp(target) &&
+                afterTick.Hp(target) == Math.Min(beforeTick.MaxHp(target), beforeTick.Hp(target) + stacks) &&
+                afterTick.BuffLevel(OrdinaryReleaseFixture.Evergreen, target) == stacks - 1 &&
+                Matches("units", "ordinary-evergreen-applied", "ordinary-evergreen-before-tick", "ordinary-evergreen-after-tick") &&
+                Matches("buffs", "ordinary-evergreen-applied", "ordinary-evergreen-before-tick", "ordinary-evergreen-after-tick");
+        }
+        else
+        {
+            checks["firstEnemyDeathRemovesOnlyItsInstance"] = death != null && death.Enemies.SequenceEqual(new[] { beforeAttack.Enemies[0] }) &&
+                !death.Enemies.Contains(target) && Matches("units", "ordinary-first-death") && Matches("death", "ordinary-first-death");
+        }
         var result = new JObject
         {
             ["schemaVersion"] = 1,
             ["kind"] = "ordinary-combat-fixture-review",
+            ["ordinaryFixtureLevel"] = fixture.Level,
             ["sourceManifestSha256"] = Hash(manifestBytes),
             ["independentReportSha256"] = Hash(reportBytes),
             ["checkpointHashesVerified"] = observations.Keys.All(name => previous["checkpointSha256"]?[name] != null),
@@ -223,6 +248,8 @@ internal static class OrdinaryFixtureReview
         internal IReadOnlyList<string> Enemies => enemies.Keys.ToArray();
         internal string EnemyDefinition(string enemy) => ById[enemies[enemy].Fields["config"].AsReference()].Fields["definitionId"].AsText();
         internal int Hp(string enemy) => enemies[enemy].Fields["status/curHp"].AsInt32();
+        internal int MaxHp(string enemy) => enemies[enemy].Fields["status/maxHp"].AsInt32();
+        internal int EnemyShield(string enemy) => enemies[enemy].Fields["status/defend"].AsInt32();
         internal int Energy => player.Fields["player/curPowerCount"].AsInt32();
         internal int Shield => player.Fields["status/defend"].AsInt32();
         internal int Cooldown => role.Fields["skillTime/careercard_1"].AsInt32();
@@ -238,7 +265,8 @@ internal static class OrdinaryFixtureReview
         internal IReadOnlyList<string> Zone(CardZoneKind kind) => snapshot.Zones.SingleOrDefault(zone => zone.OwnerId == player.Id && zone.Kind == kind)
             ?.Cards.Select(Card).ToArray() ?? Array.Empty<string>();
         private IEnumerable<StateEntity> Buffs(StateEntity unit) => unit.Fields["buffs"].AsReferences().Select(id => ById[id]);
-        internal int BuffLevel(string id) => Buffs(player).SingleOrDefault(buff => buff.Fields["BuffId"].AsText() == id)?.Fields["level"].AsInt32() ?? 0;
+        internal int BuffLevel(string id, string? enemy = null) => Buffs(enemy == null ? player : enemies[enemy])
+            .SingleOrDefault(buff => buff.Fields["BuffId"].AsText() == id)?.Fields["level"].AsInt32() ?? 0;
         internal string[] ActiveCards => new[] { CardZoneKind.Draw, CardZoneKind.Discard, CardZoneKind.Hand, CardZoneKind.PendingCreation,
             CardZoneKind.InPlay, CardZoneKind.Exhausted }.SelectMany(Zone).ToArray();
         internal object Summary() => new { Energy, Shield, Cooldown, IntentRevision, draw = Zone(CardZoneKind.Draw).Count,
