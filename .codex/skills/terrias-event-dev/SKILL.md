@@ -5,8 +5,10 @@ description: Author or repair Terrias ordinary events, story chains, map-visible
 
 # Terrias Event Dev
 
+旧实现参考。重构时先商定系统行为和[阶段验收条件](../aura-project-dev/references/validation.md)。
+
 Inspect affected rows under Terrias/Data and Terrias/Text, then
-Terrias-Dev/Scripting/EventScripts.cs and its owning helpers.
+src/Terrias/Runtime/Scripting/EventScripts.cs and its owning helpers.
 
 ## Event classification
 
@@ -17,7 +19,7 @@ Terrias-Dev/Scripting/EventScripts.cs and its owning helpers.
 - Mode-exclusive content requires a mode-owned guarded factory plus cleanup of
   old nodes/sync arrays outside that mode.
 - Repeated events need explicit progress logic.
-- Removed events require aligned Data/Text, entry-point and test cleanup.
+- Removed events require aligned Data/Text, and entry-point cleanup.
 
 ## Authoring contracts
 
@@ -28,24 +30,13 @@ Terrias-Dev/Scripting/EventScripts.cs and its owning helpers.
   events.
 - Breaks_, unreachable Level and Rarity=7 do not establish mode isolation.
   Unknown Text/Map.Note keys may be selected by native weighting and crash.
-- Do not restore retired rows merely to satisfy old tests.
 - Route mode preparation and finale to
   [Solar Memory](../terrias-solar-memory-dev/SKILL.md); ordinary dialogue,
   rewards and visuals remain in their owning runtimes.
 
-## References and tools
+## References
 
 - [Authoring model](references/event-authoring-model.md)
 - [Native map selection](references/map-event-runtime.md)
 - [Reward helpers](references/reward-helper-patterns.md)
 - [CSV alignment](references/csv-sync-checklist.md)
-- [Regression boundaries](references/regression-checks.md)
-- `tools/Get-TerriasEventChain.ps1 -Prefix <current-prefix>`: inspect a chain.
-- `tools/Test-TerriasEvents.ps1`: validate current event content.
-- `tools/Test-TerriasContent.ps1`: general Terrias content alignment.
-
-Choose additional checks through the
-[impact guide](../aura-project-dev/references/validation.md).
-Text-only changes do not require product builds. C# event changes add the
-owning behavior suite and one product transaction; native event-data changes
-select the events profile.

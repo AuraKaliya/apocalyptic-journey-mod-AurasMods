@@ -49,18 +49,8 @@ effect is not evidence that the player is thinking either.
   rewrite them into the new contract. This is data compatibility in one player,
   not an alternate recorder or heuristic playback mode.
 
-## Verification
+## Timing cases
 
-Use the replay behavior suite for different wait lengths with identical
-consequences, nested selections, cancelled input, terminal/reset ownership,
-malformed/overlapping waits, state hash preservation, checkpoint seek, overlap,
-audio cue alignment and unchanged sealed bytes. Verify capability enforcement
-on finalization/import and explicit original-cadence behavior for older records.
+Identical actions can produce the same result after different waits. Nested choices, cancelled input and terminal resets each have their own timing boundaries. Accepted input may coincide with card arrival or a layout change. A zero-effect card can still have a witnessed confirmation.
 
-Use Unity/native adapter fixtures for accepted versus rejected confirmation,
-input during card arrival, cancel-triggered layout, and native queue readiness.
-Real-game acceptance must additionally cover held/returned cards, a zero-effect
-accepted card, skill, end-turn, choice within a chain, partner/remote actions,
-seek/speed and exported audio/video. Compare semantic anchors and viewing
-duration, then close/reopen and enter the next battle. Report unavailable runtime
-evidence separately; compilation and pure timing tests cannot prove host ordering.
+Seeking, speed changes and video export share the same semantic anchors. Audio cues follow cuts in the viewing timeline. A record without the required input witnesses plays at its original cadence.

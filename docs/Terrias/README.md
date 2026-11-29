@@ -2,7 +2,6 @@
 
 > 文档基线：2026-09-06
 > Terrias 版本：`0.5.4`
-> 反编译参考：通过 `tools/Get-AuraProjectContext.ps1` 发现候选，并按所查游戏/Managed 指纹选择。
 > 当前阶段：归家的月亮卡包与奥莉米娅角色
 
 ## 文档目标
@@ -10,7 +9,7 @@
 这套文档从当前仓库实现重新建立，不继承已删除旧文档的结论。它同时描述：
 
 - `Terrias/` 中游戏实际加载的内容、文本、资源、清单和 DLL；
-- `Terrias-Dev/` 中内容脚本、机制服务、宿主适配、Hook、UI、视觉和网络实现；
+- `src/Terrias/Runtime/` 中内容脚本、机制服务、宿主适配、Hook、UI、视觉和网络实现；
 - `Aura.Shared.dll` 中 Aura 核心与共享领域组件；
 - Terrias 对 `Witch`、`Witch.Core`、`Mirror` 和 Unity 运行时的接入方式；
 - 当前源码与反编译参考之间可以验证的调用链。
@@ -20,9 +19,9 @@
 | 术语 | 含义 |
 | --- | --- |
 | 内容交付层 | `Terrias/`，游戏直接读取的 MOD 目录 |
-| Terrias 实现层 | `Terrias-Dev/`，编译为 `Terrias/Scripts/Entry.dll` |
+| Terrias 实现层 | `src/Terrias/Runtime/`，编译为 `Terrias/Scripts/Entry.dll` |
 | Aura 共享领域层 | Journey、Audio、CG、Skin、Online、UI、Arbiter 等跨 MOD 领域协议 |
-| Aura 核心层 | `AuraSharedCore/` 中不理解 Terrias 业务语义的注册、包、存储、Hook、调度等基础设施 |
+| Aura 核心层 | `src/shared/domains/AuraSharedCore/` 中不理解 Terrias 业务语义的注册、包、存储、Hook、调度等基础设施 |
 | 游戏主体或宿主层 | `Witch`、`Witch.Core`、`Mirror` 与 Unity 运行时 |
 
 游戏的 `ModConfig.ModId` 与 Aura 注册所有者不是同一标识域。当前游戏 MOD id 由 `ModName + "." + ModAuthor` 形成，即 `Terrias.Aura`；Aura 共享注册通常使用稳定 owner id `Terrias`。文档在涉及所有权时会明确标注所属标识域。
@@ -84,11 +83,11 @@
 
 - **代码确认**：当前仓库源码、配置或测试直接证明。
 - **反编译确认**：已定位并阅读反编译程序集中的具体类型和方法。
-- **签名确认**：当前 `Managed/` 程序集可用于编译该签名。
+- **签名确认**：当前 `src/host/Managed/` 程序集可用于编译该签名。
 - **合理推断**：调用关系可信，但尚未完成宿主方法体核验。
 - **设计约束**：当前架构门禁或共享协议要求。
 
-反编译用于解释宿主流程，`Managed/` 才是当前编译契约。两者冲突时，文档必须记录差异与兼容分派，不能用反编译快照覆盖当前签名。
+反编译用于解释宿主流程，`src/host/Managed/` 才是当前编译契约。两者冲突时，文档必须记录差异与兼容分派，不能用反编译快照覆盖当前签名。
 
 ## 文档维护
 

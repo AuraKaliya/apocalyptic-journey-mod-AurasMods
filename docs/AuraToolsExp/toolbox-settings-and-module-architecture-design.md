@@ -108,7 +108,7 @@ Content mod -X-> AuraToolsExp concrete module
 建议新增以下目录：
 
 ```text
-AuraToolsExp-Dev/
+src/AuraToolsExp/Runtime/
 ├─ Modules/
 │  ├─ Contracts/
 │  │  ├─ IAuraToolModule.cs
@@ -649,47 +649,6 @@ system.reload-tool-config
 
 当前 v1 采用精简的进程内 Provider 协议，不持久化第三方状态，也不授予网络权威。完整契约见 `docs/aura-tooling-shared-contract.md`。
 
-## 16. 测试设计
-
-### 16.1 纯行为测试
-
-- 模块 ID 唯一、分类有效、顺序稳定。
-- 一个模块初始化失败不影响后续模块。
-- `SetEnabled` 幂等，保存失败可回滚。
-- ConfigStore 只通知对应模块。
-- 旧配置向新模块配置迁移正确。
-- DPT 和回放可以独立启停。
-- 状态 revision 只在可见状态实际变化时增加。
-
-### 16.2 UI 状态测试
-
-- 切换模块总开关不会改变分类、搜索文本和滚动锚点。
-- 切换列表中间项后，该项仍位于原来的视口相对位置。
-- 删除当前焦点项时，焦点移动到合理邻近项。
-- 分类切换后分别恢复各自滚动位置。
-- 打开并关闭二级页后，焦点返回原模块的设置按钮。
-- SettingUI 销毁后不保留 Unity 对象引用。
-
-### 16.3 架构门禁
-
-建议增加以下声明式规则：
-
-- `ToolboxSettingsShell` 不得引用具体 `Features.*` 命名空间。
-- 具体模块不得直接写其他模块的配置文件。
-- Toggle 回调附近禁止页面级 `ClearChildren`，具体行为由测试覆盖。
-- AuraToolsExp 继续禁止引用 Terrias 实现和内容语义。
-- Shared 层继续禁止引用 AuraToolsExp 产品语义。
-- 所有功能 Hook 继续通过 `AuraToolsHookRegistry` 或共享路由注册。
-
-### 16.4 手工验证
-
-1. 在一级页面滚动到中部，连续切换十个模块，不得跳到顶部。
-2. 打开每个分类、二级页并返回，确认分类、滚动和焦点恢复。
-3. 使用鼠标、键盘和手柄分别操作总开关与设置按钮。
-4. 在模型扫描、训练、回放导出和联机状态变化时保持一级页面稳定。
-5. 反复打开/关闭 SettingUI 和进入/退出回放，确认没有残留 Overlay 或射线阻塞。
-6. 在 16:9、16:10、窗口化和低分辨率下确认模块行文本不溢出。
-
 ## 17. 当前迁移状态
 
 以下迁移已经完成，旧运行路径不再保留：
@@ -708,24 +667,6 @@ system.reload-tool-config
 ## 18. 文件级改造落点
 
 实际改造主要落在：
-
-```text
-AuraToolsExp-Dev/Entry.cs
-AuraToolsExp-Dev/Config/AuraToolsConfigService.cs
-AuraToolsExp-Dev/Config/AuraToolModuleConfig.cs
-AuraToolsExp-Dev/Features/Settings/AuraToolsSettingsRuntime.cs
-AuraToolsExp-Dev/Features/Settings/AuraToolsUi.cs
-AuraToolsExp-Dev/Features/Settings/AuraToolsPanelBuildState.cs
-AuraToolsExp-Dev/Features/*/*SettingsPage.cs
-AuraToolsExp-Dev/Modules/**
-AuraUiShared/AuraUiStandardRenderer.cs
-AuraUiShared/AuraUiViewState.cs
-AuraToolingShared/**
-AuraToolsExp-Dev.Tests/**
-AuraToolingShared.Tests/**
-tools/architecture-boundary-rules.json
-tools/shared-release-matrix.json
-```
 
 本次迁移没有改动具体玩法逻辑、模型格式、回放协议、资源身份或多人 RPC 协议。
 

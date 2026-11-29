@@ -45,19 +45,6 @@
 
 `career_12` 的脚本与冻结目录不同，明确拒绝复用旧训练规则；其它未覆盖条目也显示原因。未知 MOD 机制不会因成功解析表格而成为可训练内容。
 
-## 验证记录
-
-- `Test-AuraToolsExp.ps1 -SkipModelIntegration`：9,549 条产品行为断言、内容、本地化及媒体检查通过。
-- `AuraCombatAiShared.Tests --suite training-data`：14 条导入、身份与支持检查通过。
-- `Test-CustomCardUnity.ps1`：113 张捕获和交互检查通过；修复了预览工程漏带生产文本服务的依赖。
-- `Test-CustomCardXLua.ps1`：当前游戏 XLua 绑定 13 例通过。
-- `Test-SharedRuntimeCompatibility.ps1 -SkipBuild`：6,378 个公共 API 基线条目通过。
-- 工具箱：`output/auratools-optimization/game-toolbox-verified/toolbox/report.json`，16 个单机可达设置工厂、五种尺寸、149 个捕获，包含两类皮肤资源和真实数据导出。
-- 工坊：`output/auratools-optimization/game-workshop/workshop/report.json`，草稿/作品库恢复、蓝图依赖、画布导入、制作后的独立成品、关闭重开通过；测试结束仓库恢复。
-- 训练器：`output/auratools-optimization/trainer-acceptance/report.json`，12 张生产 WPF 界面捕获、实际导出导入、手动资源设置持久化、变化快照拒绝通过。
-
-实机验证在隔离游戏目录执行，不覆盖日常安装或玩家存档。DPT 新增辅助事件和真实多人房间不属于本轮已完成的实现；模型保持实验级，本轮未重训或宣称通过新的实战质量认证。
-
 ## 交付产物
 
 - `AuraToolsExp/Scripts/Entry.dll`：`7AFE87914DCE615A720AD9B7C43F43631FBF4943DA1D86897FC4AD6C04D7E22B`

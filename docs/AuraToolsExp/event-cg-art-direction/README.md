@@ -1,10 +1,8 @@
 # 事件CG：立绘海报绘制方案
 
-日期：2026-09-06。状态：**首轮样张已接入事件CG运行时**。六张姿势、15套中性立绘与七个主题已进入仓库MOD包，当前实现与验证见[立绘海报运行合同](../team-event-cg-poster-v3-design.md)。下面保留绘制规格，原始美术样张见[首轮样张说明](../../../output/imagegen/event-cg/README.md)。
+日期：2026-09-06。 状态：**首轮样张已接入事件CG运行时**。 六张姿势、15套中性立绘与七个主题已进入仓库MOD包，当前实现与验证见[立绘海报运行合同](../team-event-cg-poster-v3-design.md)。
 
-优先查看：[四人胜利CG](../../../output/imagegen/event-cg/previews/victory-four-characters.png)、[六张姿势对照](../../../output/imagegen/event-cg/previews/six-pose-contact-sheet.jpg)、[镜头节奏预览](../../../output/imagegen/event-cg/previews/victory-camera-preview.mp4)。
-
-打包下载：[首轮素材与实际提示词](../../../output/imagegen/event-cg/previews/event-cg-pilot-r1.zip)。实际生成素材的占幅与最初示意有所不同，当前样张坐标以输出目录中的`previews/composition.json`为准。
+实际生成素材的占幅与最初示意有所不同，当前样张坐标以输出目录中的`previews/composition.json`为准。
 
 ## 已确定的方向
 
@@ -104,7 +102,7 @@
 
 完整基础规模是15×7=105张角色姿势图、7套事件主题背景与所需装饰层。不同队伍组合复用这些素材。候选图、透明清理修订和拆层输出不计入105张正式姿势的数量。
 
-建议候选归档到`output/imagegen/event-cg/<art-id>/<event-id>/`，记录源参考SHA-256、请求模型、实际工具/可确认模型、最终提示词、生成文件、选定版本和修订理由。正式资源通过后再放入AuraToolsExp拥有的共享资源目录，并建立owner-qualified逻辑ID。不得让游戏运行时依赖本机参考目录的绝对路径。
+正式资源通过后再放入AuraToolsExp拥有的共享资源目录，并建立owner-qualified逻辑ID。 不得让游戏运行时依赖本机参考目录的绝对路径。
 
 本包的短ID和候选RoleId仅为制作管理信息，没有注册到游戏。异色与形态的具体绑定必须结合真实加载资源核对；尤其不能用一张人形参考暗中替代未提供的巨兽形态。
 
@@ -114,21 +112,15 @@
 
 届时一起更新受影响的注册、设置读取与写入、布局、文档和包资源；迁移已支持的玩家背景/时长覆盖。新增资源层或网络字段需要按真实协议变化评估，不能把本设计稿中的坐标直接塞进现行协议。本轮不修改这些运行合同。
 
-## 6. 验收与当前证据
+## 6. 角色辨识与构图
 
-绘制验收：角色身份、手指与持握、原有饰件、真实透明边缘、动作语义；组成四人图后检查所有脸部保留区、动作区、视线、光源和标题。暂停画面仍应成立。
-
-运行验收属于后续接入阶段：1—8人、宽窄画面、当前皮肤、异色/形态绑定、设置页与正式播放一致、连续播放与模块关闭后的释放。不以文档检查或概念图代替真实游戏画面。
-
-本次结构检查通过：15张参考、15套形象、7类事件、105条动作、6条角色提示词、3条场景素材提示词、84处本地链接；构图SVG可以解析，四个脸部保留区与手势区有界且互不交叠。
-
-浏览器工具的URL安全策略阻止了本地HTML预览，因此没有完成该页面的浏览器渲染检查。首轮输出PNG与视频中间帧已直接查看，六张主姿势的真实RGBA与视频规格另外记录在输出目录。美术取舍等待看图反馈，Unity中的最终效果尚未运行验证。
+绘制时关注角色身份、手指与持握、原有饰件、透明边缘和动作语义。四人同框时，每个角色的脸和手势都需要留出空间，光源、视线与标题要兼顾暂停画面的可读性。
 
 ## 依据
 
 - 用户提供的15张角色参考及本次讨论确认的风格、姿势和轻动态方向。
 - [2026-07-29原版文本导出](../../游戏主体内容/combat-knowledge/table-exports/witch-tables-20260729-041006.json)作为历史内容参照；旧训练器随包角色目录已退役，当前本体身份需按匹配的游戏版本核对。
-- [Terrias角色文本](../../../Terrias/Text/Career)与`Terrias-Dev/Infrastructure/OlimyaIds.cs`等当前源码。
+- [Terrias角色文本](../../../src/resource/Terrias/text/Career)与`src/Terrias/Runtime/Infrastructure/OlimyaIds.cs`等当前源码。
 - [现行队伍事件CG合同](../team-event-cg-v2-design.md)、[现行统一CG合同](../unified-cg-system-contract.md)。
 - [OpenAI图像生成说明](https://developers.openai.com/api/docs/guides/image-generation)：本会话于2026-09-06查阅，GPT-Image2使用高保真图像输入，透明背景处于预览支持阶段，一致性仍须检查。
 - [OpenAI图像提示词指南](https://developers.openai.com/cookbook/examples/multimodal/image-gen-models-prompting-guide)：分别注明身份、风格、构图参考的用途。

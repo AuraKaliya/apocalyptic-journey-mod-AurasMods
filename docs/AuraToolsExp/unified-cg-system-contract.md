@@ -111,7 +111,7 @@ Canvas、静态 Sprite 字典或播放器。
 激活结果；升级保留玩家覆盖与人工导入资源。官方资源校验覆盖已发布 v4 的内容版本边界，
 共享行为测试覆盖拒绝、升级激活、重复注册与玩家资源保留。
 技能与低生命资源的当前选择按“角色 + CG 类型 + 技能上下文”保存到
-`roleSelections`；版本以 [AuraToolsSkillCgSettings.CurrentSchemaVersion](../../AuraToolsExp-Dev/Config/AuraToolsSkillCgSettings.cs)
+`roleSelections`；版本以 [AuraToolsSkillCgSettings.CurrentSchemaVersion](../../src/AuraToolsExp/Runtime/Config/AuraToolsSkillCgSettings.cs)
 为准，资源级 `roleEntries` 只保存表现覆盖。美餐标签当前仍通过 Feast 的
 `ResourceOverrides` 与 `SaveRoleSettings` 保存选择，诊断时须区分这条配置路径；
 它不建立独立的共享播放器或 RPC。运行时在发出角色信号前写入
@@ -126,9 +126,7 @@ ID 只迁入战斗开场范围；复制进 `roles[].rules` 的注册项迁为 ow
 伤害结算 RPC、Payload、AssetCache、Canvas 和播放器必须不存在，事件 CG 也不能反向
 引用 DamageMeter。
 
-## 8. 验证门禁
-
-发布前至少验证：
+## 8. 信号与表现边界
 
 1. schema 3 到 schema 4 的有界迁移及 schema 4 严格读取；
 2. 三类主体和全部信号的匹配、优先级与去重；
@@ -137,6 +135,4 @@ ID 只迁入战斗开场范围；复制进 `roles[].rules` 的注册项迁为 ow
 5. owner-qualified 资源在每个客户端本地解析；
 6. 低生命只消费游戏主体 `StatusManager.PlayVocal(Dying)` 判定，每场战斗首次进入时触发，
    新战斗重置；配置中不存在玩家阈值；
-7. 点金手、仪式、诅咒、普通胜利、普通逃跑和失败的原因分类；
-8. 922×838 与 1280×720 下角色/类型和事件/预览页面只有一个滚动区且无溢出；
-9. 旧角色规则编辑器、注册默认复制器、伤害结算运行时和私有表现链路均已移除。
+7. 点金手、仪式、诅咒、普通胜利、普通逃跑和失败的原因分类。

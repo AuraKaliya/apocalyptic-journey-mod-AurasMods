@@ -5,18 +5,16 @@ description: Orient and route work in the Aura workspace across Terrias, AuraToo
 
 # Aura Project Dev
 
+旧实现参考。重构时先商定系统行为和[阶段验收条件](references/validation.md)。
+
 Use this repository-local skill to locate the owner, current contract, and
 appropriate checks. It is a navigation entry, not a prerequisite for every
 specialist task.
 
 ## Working map
 
-- [Project map](references/project-map.md): products, training tools, shared
-  components, document entry points, and Terrias feature navigation.
-- [Validation](references/validation.md): impact selection, build/publication
-  semantics, behavior ownership, and runtime acceptance.
-- Run `tools/Get-AuraProjectContext.ps1` for current manifest-derived facts.
-  Use `-AsJson` when composing tools.
+- [Project map](references/project-map.md) lists the two Mods, shared sources and feature documents.
+- [Phase acceptance](references/validation.md) records the agreed process for designing the replacement systems.
 
 ## Route by changed responsibility
 
@@ -40,14 +38,6 @@ For a multi-domain task, one skill owns the use case; load the specific
 references needed at other boundaries. Following a link to a shared reference
 does not require loading every referenced skill body.
 
-## Evidence and completion
+## Evidence and scope
 
-Current code, schemas, consumer manifests, and test matrices define operational
-facts. Managed defines compilation; a matching decompile and real runtime
-observations establish host semantics. Accepted design documents explain
-intent; check their implementation status. .learnings and old commits are
-historical evidence, not unconditional current instructions.
-
-Keep source, supported data, relevant tests, and shipped artifacts aligned
-when their contract changes. A documentation-only or skill-only task does not
-require rebuilding otherwise unchanged products.
+Use the project files, implementation and resources to establish earlier behavior. Match the host version to its Managed assemblies before drawing conclusions about the game. The design documents and skills describe the earlier systems and inform the redesign.

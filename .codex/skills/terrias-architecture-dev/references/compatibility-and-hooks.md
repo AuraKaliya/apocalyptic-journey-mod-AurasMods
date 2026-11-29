@@ -6,7 +6,7 @@ actions.
 
 ## Managed Compatibility
 
-Treat repository `Managed/` assemblies as the compile contract. Use the
+Treat repository `src/host/Managed/` assemblies as the compile contract. Use the
 decompiled game reference index only to understand official behavior and likely
 signature history.
 
@@ -72,13 +72,3 @@ validation flow as remote RPC paths.
 For event-shape classification, payload fields, timing, duplicate suppression,
 and bulk-transfer requirements, load the shared sync scenario model through
 `aura-shared-runtime-dev`.
-
-## Build Output
-
-The project builds as internal assembly `Terrias.Aura`. Product projects no
-longer copy package DLLs from MSBuild targets. `Build-TerriasDll.ps1` runs the
-main consumer transaction and `Publish-MainSharedConsumers.ps1` publishes the
-validated Entry/Aura.Shared pair to Terrias and AuraToolsExp. Source edits or a
-direct `.csproj` build alone do not change shipped behavior. Product builds and
-C# regression tests remain serial because the product transaction writes the
-same package outputs.

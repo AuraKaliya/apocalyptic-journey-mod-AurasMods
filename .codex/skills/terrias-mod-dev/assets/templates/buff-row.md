@@ -1,7 +1,7 @@
 # Buff Row Template
 
-- Data file: `Terrias/Data/Buff/terrias.csv`
-- Text file: `Terrias/Text/Buff/terrias.csv`
+- Data file: `src/resource/Terrias/data/Buff/terrias.csv`
+- Text file: `src/resource/Terrias/text/Buff/terrias.csv`
 - Runtime full id: `Terrias_terrias_<Id>`
 
 Checklist:

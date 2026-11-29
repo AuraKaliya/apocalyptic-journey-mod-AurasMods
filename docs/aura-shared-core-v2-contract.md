@@ -1,7 +1,6 @@
 # AuraSharedCore v4 契约
 
-> 当前校验日期：2026-07-13。本文以 `AuraSharedCore/*.cs`、
-> `AuraSharedRuntime-Dev/Aura.Shared.csproj` 和 `tools/shared-release-matrix.json`
+> 当前校验日期：2026-07-13。本文以 `src/shared/domains/AuraSharedCore/*.cs`、
 > 为准，描述当前可发布实现，而不是 2026-06 初版设计草案。
 
 AuraSharedCore v4 是参与 Aura 共享生态的 MOD DLL 使用的无业务语义基础层。
@@ -317,41 +316,3 @@ Resource -> Registry -> cross-process write mutex
 ```
 
 不得在持有 Registry 锁时反向获取 Resource 锁。
-
-## Release Gate（发布门禁）
-
-顶层门禁为 `tools/Test-SharedReleaseGate.ps1`，由
-`tools/shared-release-matrix.json` 驱动，并要求显式指定 `-Profile`、`-Tag` 或
-`-StepId`。当前覆盖：Core 契约、共享写入口扫描、架构边界、内容/工具边界、
-网络 RPC authority、AuraTools 功能、主要消费者构建和共享 DLL 打包一致性。
-
-`write-entrypoint-scan` 是共享存储的源码架构扫描，不是运行时报错。它检查产品模块是否绕过
-`AuraSharedStorageCoordinator` / `AuraSharedFileStore`，直接调用 `File.Write*`、`File.Move`、
-`Directory.Move` 或删除 API。扫描失败表示存在跨模块文件写入所有权技术债：原子提交、路径预算、
-备份/恢复和边界校验可能被绕开。正确结果是迁移所有命中点并让门禁归零，而不是添加忽略项。
-
-大文件或流式输出使用 `AuraSharedFileStore.BeginWrite`。短 staging 固定放在
-`Transactions/FileWrites/<Owner>`，验证成功后由协调器提交到存储根内的最终路径；未提交事务在
-释放时清理 staging。普通字节/文本写入、文件/目录移动和删除也必须走相同 owner-scoped facade。
-
-`tools/shared-consumers.json` 是唯一消费者清单。生产分类只包含 Terrias 与
-AuraToolsExp；SanGuoShaExp 已迁入 `TestMods`，仅保留显式原型构建。
-
-`tools/Test-SharedDllPackaging.ps1` 校验：
-
-- Terrias、AuraToolsExp 打包的 `Aura.Shared.dll` 都与 canonical 共享构建产物 SHA-256 一致；
-- 产品消费者引用 `AuraSharedRuntime-Dev/Aura.Shared.csproj`；
-- 消费者项目不私自链接共享源码。
-- 产品 `.csproj` 不包含 Entry/共享 DLL 的 package Copy target。
-- 发布清单逐消费者记录的 Entry/共享 DLL 路径与 SHA-256 均匹配实际包文件。
-- 清单最后提交失败的故障注入会恢复旧 DLL/清单，且不遗留 staging 或 backup 文件。
-
-共享源码变更后的发布顺序为：构建一次 canonical 共享运行时、用该产物编译两个产品消费者、
-运行门禁，再由 `Publish-MainSharedConsumers.ps1` 暂存、校验并将发布清单作为最后提交标记；
-任一步骤失败时按提交逆序回滚 DLL 与清单；最后运行
-`Test-SharedDllPackaging.ps1`。只有正式发布候选才运行
-`Test-SharedReleaseGate.ps1 -Profile full-release`。直接执行某个产品 `.csproj` 不会写正式包。
-
-Terrias 当前接入全景见 `docs/Terrias/04-Aura共享层与核心层接入.md`；同步、authority、
-payload 和去重的细化规则见
-`.codex/skills/aura-shared-runtime-dev/references/sync-scenario-model.md`。

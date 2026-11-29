@@ -1,7 +1,6 @@
 # 妙妙工具：结构化页面布局设计
 
-2026-09-22。已完成生产实施、受控发布和实机检查，见 [实施验收记录](toolbox-structured-layout-acceptance.md)。
-下文保留已认可的设计合同与原始调研证据。
+2026-09-22 的页面布局设计与问题记录。
 配套：[交互样板](toolbox-structured-layout-prototype.html) ·
 [游戏卡面目录与预览方案](custom-card-artwork-catalog-design.md)。
 已认可的靛蓝/暖金配色、边框和状态规范继续沿用；本轮重新定义页面结构、字段轨道与预览区域。
@@ -19,11 +18,11 @@
 
 | 页面 | 当前问题 | 已确认原因 | 设计处置 |
 | --- | --- | --- | --- |
-| [战斗回放](assets/layout-v3-20260922/before-replay.png) | 两块设置高度、说明长度、输入位置不同；数字框与标签离得过远 | 两个独立Section各算自己的行，标签使用flexibleWidth把输入推到边缘 | 一张设置表单，录制/视频为连续分组，共用标签、值、帮助三条轨道 |
-| [战斗背景音乐](assets/layout-v3-20260922/before-bgm.png) | 模式、文件、说明、操作错位；长路径占据视觉中心 | 内容性质不同却等分为两张卡片；模式为循环按钮而文件为文本行 | 一张音频设置表单，播放范围、文件选择、资源状态按行排列；角色管理为独立动作 |
-| [卡牌视觉](assets/layout-v3-20260922/before-card-visual.png) | 两列不同任务、不同高度；左侧空缺，参数与操作没有共同基线 | 通用列布局按内容决定高度，却没有决定页面任务关系 | 顶部“卡框/特效”切换，共用目标选择；主编辑区+固定预览区，映射列表单独呈现 |
-| [卡牌属性](assets/layout-v3-20260922/before-properties.png) | 名称、费用、类型、风味都无限拉宽；加减按钮远离数值 | preferredWidth=780并非最大宽度；子布局继续向上传播flexibleWidth | 限宽字段网格，费用控件固定160，名称/风味有明确上限，右侧保留成品预览 |
-| [游戏卡面](assets/layout-v3-20260922/before-artwork.png) | 一个全宽下拉框，仅三项，没有选择区原图预览 | 三个图标路径写死在Artwork()；主区没有图片浏览器 | 完整卡面目录、搜索/筛选、缩略图网格、常驻原图与成品预览 |
+| 战斗回放 | 两块设置高度、说明长度、输入位置不同；数字框与标签离得过远 | 两个独立Section各算自己的行，标签使用flexibleWidth把输入推到边缘 | 一张设置表单，录制/视频为连续分组，共用标签、值、帮助三条轨道 |
+| 战斗背景音乐 | 模式、文件、说明、操作错位；长路径占据视觉中心 | 内容性质不同却等分为两张卡片；模式为循环按钮而文件为文本行 | 一张音频设置表单，播放范围、文件选择、资源状态按行排列；角色管理为独立动作 |
+| 卡牌视觉 | 两列不同任务、不同高度；左侧空缺，参数与操作没有共同基线 | 通用列布局按内容决定高度，却没有决定页面任务关系 | 顶部“卡框/特效”切换，共用目标选择；主编辑区+固定预览区，映射列表单独呈现 |
+| 卡牌属性 | 名称、费用、类型、风味都无限拉宽；加减按钮远离数值 | preferredWidth=780并非最大宽度；子布局继续向上传播flexibleWidth | 限宽字段网格，费用控件固定160，名称/风味有明确上限，右侧保留成品预览 |
+| 游戏卡面 | 一个全宽下拉框，仅三项，没有选择区原图预览 | 三个图标路径写死在Artwork()；主区没有图片浏览器 | 完整卡面目录、搜索/筛选、缩略图网格、常驻原图与成品预览 |
 
 本轮只读实机探针进一步确认：
 
@@ -33,9 +32,6 @@
 - 游戏卡面选择主区确实没有原图预览。后续设计将其作为必要内容，不依赖可折叠的通用侧栏。
 - 原生卡面目录300个Sprite；当前已加载卡牌表433行、388个不同图标引用。二者不能互相替代。
 
-证据：[运行时审计](assets/layout-v3-20260922/runtime-audit.json)、
-[原生表审计](assets/layout-v3-20260922/native-card-art-audit.json)、
-[原生资源交叉核对](assets/layout-v3-20260922/native-art-coverage.json)。
 
 ## 3. 调研依据
 
@@ -191,28 +187,11 @@
 | MOD健康检查 | DataWorkspace | 状态、问题、建议与详情的稳定列关系 |
 
 联机MOD配置等可达辅助页面也使用相同表格/表单合同。第三方详情仍由提供者拥有；
-事件CG保持当前停用状态。上表是迁移范围，实际实现与验证边界见实施验收记录。
+事件CG保持当前停用状态。上表列出原方案涉及的页面。
 
-## 8. 迭代与验收
+## 8. 表单与预览的布局边界
 
-1. 建立FormRow/FieldSlot/RowTrack/PreviewDock，先验证长中文、帮助、错误、数值与切换尺寸。
-2. 完成回放、BGM、卡牌视觉、属性、卡面五个代表页面；评审整体结构后再推广到其他模块。
-3. 完成卡面目录、懒加载预览、来源/失效状态与旧引用兼容，删除三项硬编码选择路径。
-4. 逐页面族迁移，清理旧自由流式主表单和无上限字段；生产构建与预览使用同一页面工厂。
-5. 执行实机对照及正常发布。没有真实资源预览的占位样例不计为卡面页通过。
-
-验收增加以下硬指标：
-
-- 同一对齐组的值列起点、输入顶边与行操作基线误差≤1物理像素。
-- 数值/步进/选择/文本不得超过声明宽度上限；验证preferredWidth不会被子树flexibleWidth重新撑开。
-- 帮助文字变化仅影响当前行的高度；同排字段同步变化，下一行仍共用行起点。
-- 在1600×900、1920×1080、1280×720、1024×640、922×838检查全部模板；再加入长说明、错误、多语言和大量数据。
-- 属性/游戏卡面页的主预览不能因折叠通用辅助侧栏而消失；窄窗始终有可见的预览入口。
-- 游戏卡面目录与当前运行时原生资源键/卡牌引用逐项对账，数量不写成永久常量；本轮300原生资源只作当前构建证据。
-- 验证第4项、末项、未被卡牌表引用的图、不可用旧引用、同名异来源图；不能只验证三张老模板。
-- 逐页视觉检查与几何断言分别报告。“无裁切”“图片非空”“截图数量”不作为设计完成的替代指标。
-
-实现、实际覆盖、截图与安装哈希见 [实施验收记录](toolbox-structured-layout-acceptance.md)。
+同一对齐组共用值列、输入顶边和操作基线，原设计允许 1 个物理像素的误差。控件受各自的最大宽度约束。帮助文本换行只增加所属行的高度。窄窗保留原图和成品预览入口。游戏卡面目录从有效资源键及卡牌引用生成。
 
 ## 9. Unity落地规则与交互状态
 
@@ -234,28 +213,11 @@
 
 实施落点：
 
-- [公共页面组合](../../AuraToolsExp-Dev/Features/Settings/ToolboxDetailUi.cs) 和
-  [布局组件](../../AuraToolsExp-Dev/Features/Settings/Components/)增加显式规格，复用现有token与控件样式。
-- [卡牌工坊](../../AuraToolsExp-Dev/Features/CustomCards/CustomCardWorkshop.cs)的Basics/Artwork声明EditorSheet与ResourceBrowser，
+- [公共页面组合](../../src/AuraToolsExp/Runtime/Features/Settings/ToolboxDetailUi.cs) 和
+  [布局组件](../../src/AuraToolsExp/Runtime/Features/Settings/Components/)增加显式规格，复用现有token与控件样式。
+- [卡牌工坊](../../src/AuraToolsExp/Runtime/Features/CustomCards/CustomCardWorkshop.cs)的Basics/Artwork声明EditorSheet与ResourceBrowser，
   不在各控件构建后散落补宽度。
-- [卡牌视觉编辑](../../AuraToolsExp-Dev/Features/CardVisual/AuraToolsCardVisualEditor.cs)将目标选择、当前任务与映射分开构建，
+- [卡牌视觉编辑](../../src/AuraToolsExp/Runtime/Features/CardVisual/AuraToolsCardVisualEditor.cs)将目标选择、当前任务与映射分开构建，
   共享FieldSlot和原生预览生命周期。
-- [回放设置](../../AuraToolsExp-Dev/Features/MatchRecords/AuraToolsReplaySettingsPage.cs)与
-  [音频设置](../../AuraToolsExp-Dev/Features/Audio/AuraToolsAudioSettingsPage.cs)替换自由行主表单，保留现有读写回调。
-
-## 10. 本轮样板验证与证据边界
-
-交互样板使用同一份300项真实原生图片样本。已检查5页×5种窗口尺寸共25个布局案例，
-验证值列X坐标、同排输入顶边、字段宽度上限、工作区/动作栏边界、选中缩略图caption基线、
-横向溢出和窄窗预览入口。卡牌视觉的三个特效参数在1600×900默认视图内完整呈现。
-交互检查涵盖第4项、末项、无引用图、筛选、搜索无结果、原图加载、成品切换、跨页草稿预览与预览抽屉。
-
-样板检查报告：[报告](assets/layout-v3-20260922/prototype-report.json)。
-页面截图：[回放](assets/layout-v3-20260922/proposal-replay.png) ·
-[BGM](assets/layout-v3-20260922/proposal-bgm.png) ·
-[视觉参数](assets/layout-v3-20260922/proposal-visual.png) ·
-[属性](assets/layout-v3-20260922/proposal-properties.png) ·
-[游戏卡面](assets/layout-v3-20260922/proposal-artwork.png)。
-
-这些是浏览器中的设计验证，成品卡牌外框为排版示意；正式字体、卡框/特效和成品卡牌仍须由生产Unity页面实机核对。
-运行时目录、MOD引用合并、原生预览与生命周期已实施并单独通过实机验证；本节原型证据不替代生产验收记录。
+- [回放设置](../../src/AuraToolsExp/Runtime/Features/MatchRecords/AuraToolsReplaySettingsPage.cs)与
+  [音频设置](../../src/AuraToolsExp/Runtime/Features/Audio/AuraToolsAudioSettingsPage.cs)替换自由行主表单，保留现有读写回调。

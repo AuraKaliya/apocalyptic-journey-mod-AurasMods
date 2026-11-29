@@ -5,6 +5,8 @@ description: Define and verify complete fixes for defects, compatibility changes
 
 # Aura Complete Solution Gate
 
+旧实现参考。重构时先商定系统行为和[阶段验收条件](../aura-project-dev/references/validation.md)。
+
 Preserve the project's requirement to solve the root cause and finish the
 affected cutover. Define scope from the user's intended result and the actual
 failure chain. Unrelated debt is not added merely because it exists nearby.

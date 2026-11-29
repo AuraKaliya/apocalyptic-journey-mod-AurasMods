@@ -5,6 +5,8 @@ description: Develop Solar Memory mode entry, preparation, map routing, fixed bo
 
 # Terrias Solar Memory Dev
 
+旧实现参考。重构时先商定系统行为和[阶段验收条件](../aura-project-dev/references/validation.md)。
+
 Solar Memory is a guarded mode with preparation, exclusive map content and
 player-scoped role commit. Inspect only the affected Hooks, GameApi, Mechanics,
 Network and Data/Text surfaces.
@@ -43,15 +45,3 @@ deck contracts change, and
 - Do not migrate legacy global preparation values during multiplayer.
 - Use the established Terrias modal, safety, pool, sprite and UI builder
   runtimes for transient preparation UI and cleanup.
-
-## Validation
-
-Select checks from the
-[impact guide](../aura-project-dev/references/validation.md).
-Map/event content needs content validation; behavior/hook changes need the
-owning C# tests and architecture checks. Build the products once when
-publishing C# changes.
-
-For preparation or role-commit changes verify host/client choices remain
-independent, only the final role commits, leaving/reopening clears transient
-state, and old-save handling does not import another player's setup.

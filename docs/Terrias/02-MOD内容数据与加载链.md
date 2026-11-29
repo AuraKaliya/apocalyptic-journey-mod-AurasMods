@@ -1,10 +1,10 @@
 # Terrias MOD 内容数据与加载链
 
-> 证据范围：当前 `Terrias/`、`Terrias-Dev/Entry.cs`、反编译 `Witch.GameConfigManager`、`Witch.Mod.ModConfig`、`ExcelTableReader`、`GameConfigData`
+> 证据范围：当前 `Terrias/`、`src/Terrias/Runtime/Entry.cs`、反编译 `Witch.GameConfigManager`、`Witch.Mod.ModConfig`、`ExcelTableReader`、`GameConfigData`
 
 ## 1. 交付目录
 
-游戏直接消费的是 `Terrias/`，不是 `Terrias-Dev/`：
+游戏直接消费的是 `Terrias/`，不是 `src/Terrias/Runtime/`：
 
 ```text
 Terrias/
@@ -20,7 +20,7 @@ Terrias/
   *.config.json         模式或机制配置
 ```
 
-`Terrias-Dev/` 是默认实现面；修改 C# 源码后，只有重新构建并刷新 `Terrias/Scripts/Entry.dll` 才会改变游戏行为。
+`src/Terrias/Runtime/` 是默认实现面；修改 C# 源码后，只有重新构建并刷新 `Terrias/Scripts/Entry.dll` 才会改变游戏行为。
 
 ## 2. MOD 身份与加载条件
 
@@ -89,9 +89,9 @@ flowchart TD
 **反编译确认**，`ExcelTableReader.ReadByFolder` 对 Mods 路径使用 `BuildPrefix(folderPath, filePath)`：
 
 - 如果表目录的父目录是 `Data` 或 `Text`，前缀取 MOD 根目录名加文件名；
-- `Terrias/Data/Card/terrias.csv` 因而得到前缀 `Terrias_terrias`；
+- `src/resource/Terrias/data/Card/terrias.csv` 因而得到前缀 `Terrias_terrias`；
 - 原始行 id `solar_ignition` 最终成为 `Terrias_terrias_solar_ignition`；
-- `Terrias/Data/Card/wuna.csv` 的前缀为 `Terrias_wuna`。
+- `src/resource/Terrias/data/Card/wuna.csv` 的前缀为 `Terrias_wuna`。
 
 `GameConfigData` 把前缀写入字典 key，也写回行的 `Id` 字段。代码中跨表引用 Terrias 内容时应使用完整 id，不能假设运行时仍保留 CSV 中的短 id。
 
@@ -157,7 +157,7 @@ LuaEnv 缺失或 translator 结构变化时，该步骤只记录错误。此时�
 
 ### 5.3 Dialogue 例外
 
-当前架构门禁明确要求 `Terrias/Data/Dialogue/terrias.csv` 不直接包含 `CS.Terrias.Dll.Scripting`。Terrias 的受管对话扩展由 `DialogueFlowRuntime` 和相关机制服务接入 `DialogueUI.ChooseOption` 等宿主流程，避免把 C# 调用塞入原生 Dialogue 脚本列。
+当前架构门禁明确要求 `src/resource/Terrias/data/Dialogue/terrias.csv` 不直接包含 `CS.Terrias.Dll.Scripting`。Terrias 的受管对话扩展由 `DialogueFlowRuntime` 和相关机制服务接入 `DialogueUI.ChooseOption` 等宿主流程，避免把 C# 调用塞入原生 Dialogue 脚本列。
 
 ## 6. Entry.dll 加载与初始化
 
@@ -196,21 +196,9 @@ JSON 文件不是由 `GameConfigManager.LoadResource` 的 DataType 表机制自�
 
 开局卡牌与遗物的玩家配置由 AuraToolsExp 本地“自定义开局”管理并通过导入导出文件交换；内容 MOD 不再注册 AuraTools 开局 Profile。
 
-## 8. 构建与交付链
+## 8. 游戏宿主依赖
 
-```text
-Terrias-Dev/**/*.cs
-  + AuraSharedRuntime-Dev/Aura.Shared.csproj
-  + Managed/*.dll compile contract
--> dotnet build -c Release
--> Terrias-Dev/bin/Release/net472/Terrias.Aura.dll
--> copy to Terrias/Scripts/Entry.dll
--> copy Aura.Shared.dll to Terrias/Scripts/Aura.Shared.dll
-```
-
-`tools/Build-TerriasDll.ps1` 默认使用仓库 `Managed/`，也可通过 `ManagedPath` 或游戏目录选择编译契约。项目目标框架为 `net472`，直接引用 Witch、Witch.Core、Mirror、Unity、DOTween、ZLinq、MemoryPack 等宿主程序集。
-
-共享源码变化后，仅运行 Terrias 构建不足以证明发布正确；还需要重新构建共享消费者并验证所有打包的 `Aura.Shared.dll` 哈希一致。
+Terrias 的目标框架为 `net472`，直接引用 Witch、Witch.Core、Mirror、Unity、DOTween、ZLinq 与 MemoryPack 等宿主程序集。
 
 ## 9. 内容修改检查
 
@@ -221,5 +209,3 @@ Terrias-Dev/**/*.cs
 - `*` 锁定标记是否只用于需要锁定的内容。
 - JSON 注册表是否由 Entry 或对应 Runtime 加载。
 - 私有资源和共享资源是否放在正确所有权边界。
-- C# 修改后是否已刷新 `Entry.dll`。
-- 共享修改后是否已刷新并验证所有 `Aura.Shared.dll`。

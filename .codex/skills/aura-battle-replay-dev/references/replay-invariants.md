@@ -61,8 +61,7 @@ This prevents a late MOD presentation from being “fixed” by rewriting earlie
 event time or by persisting an event that can still change. It does not permit
 truth time regression or reordering causal sequence.
 
-Enforce with reducer/finalizer tests for late presentation, truth regression,
-open transactions, mutable tracks, crash recovery, and identical final roots.
+After crash recovery the finalized document should have the same root as uninterrupted recording.
 
 ## Shared Extension JSON
 
@@ -74,7 +73,7 @@ This prevents every content MOD from manually sorting properties and prevents a
 valid semantic payload from being rejected only at finalization. It does not
 canonicalize arbitrary display strings or reorder arrays.
 
-Enforce in shared behavior tests and independently in final document validation.
+The replay document applies the same canonicalization when sealing the record.
 
 ## Pooled Presentation Completion
 

@@ -4,27 +4,9 @@ Use local decompilation to understand host control flow. Repository Managed
 assemblies are the current compilation contract; installed game assemblies
 determine the runtime being diagnosed.
 
-## Discover the applicable snapshot
+## Host version
 
-```powershell
-tools/Get-AuraProjectContext.ps1
-```
-
-The decompileCandidates field lists immediate versioned folders under
-开发参考资料. Select the snapshot matching the investigated game/Managed
-fingerprints. A numerically newer folder alone is not proof of a match.
-
-Inspect artifacts/game-reference and 开发参考资料/Managed快照 for input
-fingerprints and decompile results. Existing tools include
-`tools/Export-GameManagedSnapshot.ps1`,
-`tools/Decompile-GameManaged.ps1`, and
-`tools/Compare-GameManagedApi.ps1`; inspect their parameters before generating
-or comparing a snapshot. Reference export/decompilation is explicit work, not
-an automatic prerequisite for every content edit.
-
-If no matching snapshot exists, separate what current Managed signatures prove
-from behavior inferred from an older snapshot. Obtain the needed runtime or
-decompile evidence before relying on that inference for a native fix.
+Use the Managed assemblies supplied for the product and a matching game version when researching native behavior. Record the assembly hash and the method or table used.
 
 ## Search by behavior
 

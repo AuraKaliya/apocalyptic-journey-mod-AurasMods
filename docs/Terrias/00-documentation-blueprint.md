@@ -20,10 +20,10 @@
 | 层级 | 本文档中的定义 | 当前主要位置 |
 | --- | --- | --- |
 | 内容交付层 | 游戏实际加载的 CSV、文本、资源、注册表和 DLL | `Terrias/` |
-| Terrias 实现层 | Terrias 自有业务、适配、Hook、UI 和网络实现 | `Terrias-Dev/` |
+| Terrias 实现层 | Terrias 自有业务、适配、Hook、UI 和网络实现 | `src/Terrias/Runtime/` |
 | Aura 共享领域层 | Journey、CG、音频、皮肤、在线、UI 等可跨 MOD 复用的领域协议 | `Aura*Shared/`、各 Arbiter/Guard 项目 |
-| Aura 核心层 | 不理解 Terrias 业务语义的注册、包、Hook、调度、配置和基础协议 | `AuraSharedCore/`，统一编译进 `Aura.Shared.dll` |
-| 游戏主体或宿主层 | 官方游戏流程、数据模型、UI、脚本执行器和网络框架 | `Managed/` 与反编译目录中的 `Witch`、`Witch.Core`、`Mirror` 等 |
+| Aura 核心层 | 不理解 Terrias 业务语义的注册、包、Hook、调度、配置和基础协议 | `src/shared/domains/AuraSharedCore/`，统一编译进 `Aura.Shared.dll` |
+| 游戏主体或宿主层 | 官方游戏流程、数据模型、UI、脚本执行器和网络框架 | `src/host/Managed/` 与反编译目录中的 `Witch`、`Witch.Core`、`Mirror` 等 |
 
 术语中不单独使用含义不明的“核心层”。出现该词时必须写明是“Aura 核心层”还是“游戏主体核心 API”。
 
@@ -39,9 +39,9 @@
 
 ### 4.1 来源优先级
 
-1. `Terrias/`、`Terrias-Dev/`：当前 Terrias 行为与所有权的主要事实来源。
+1. `Terrias/`、`src/Terrias/Runtime/`：当前 Terrias 行为与所有权的主要事实来源。
 2. Aura 共享源码、架构测试和发布门禁：共享契约与跨消费者约束。
-3. `Managed/`：当前编译签名契约。
+3. `src/host/Managed/`：当前编译签名契约。
 4. `开发参考资料/反编译文件夹v1.0.23816797/`：游戏内部流程和宿主行为参考。
 5. `apocalyptic-journey-mod-tutorial/`：官方 MOD 接入范式的辅助证据。
 6. 已删除旧文档：默认排除，不作为当前事实来源。
@@ -50,11 +50,11 @@
 
 - **代码确认**：当前源码、配置或测试可直接证明。
 - **反编译确认**：已定位到反编译程序集、类型和具体方法。
-- **签名确认**：已与 `Managed/` 当前程序集签名核对。
+- **签名确认**：已与 `src/host/Managed/` 当前程序集签名核对。
 - **合理推断**：根据调用关系或命名推断，但尚无完整宿主证据。
 - **设计约束**：由当前架构门禁或共享协议规定，不等同于官方游戏行为。
 
-正式文档不得把“合理推断”写成既成事实。反编译实现与 `Managed/` 签名冲突时，以 `Managed/` 作为编译契约，并记录兼容分派。
+正式文档不得把“合理推断”写成既成事实。反编译实现与 `src/host/Managed/` 签名冲突时，以 `src/host/Managed/` 作为编译契约，并记录兼容分派。
 
 ## 5. 计划目录
 
@@ -155,7 +155,7 @@ Data/JSON/Entry/Hook 入口
 ## 10. 完成标准
 
 - 覆盖 `Terrias/` 的全部 Data/Text 类别、注册表和共享资源清单。
-- 覆盖 `Terrias-Dev/` 的全部架构层；每个生产 C# 文件至少归属一个模块或横切章节。
+- 覆盖 `src/Terrias/Runtime/` 的全部架构层；每个生产 C# 文件至少归属一个模块或横切章节。
 - 覆盖 `Aura.Shared.csproj` 当前编入的全部共享组件。
 - 每个 Runtime Hook 字符串目标在宿主映射表中有记录或明确标为待核验。
 - 每个 CSV C# 调用入口都能追到 `Scripting` 公共方法。

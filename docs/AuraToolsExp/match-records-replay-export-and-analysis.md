@@ -99,9 +99,3 @@ Renderer Feature 对象和 active 状态始终不修改。
 数据库 schema 14 审计并退役所有 protocol `< 17` 的 structured replay。摘要、分析、收藏、标签、
 备注和已验证 MP4 保留；pre-v17 document/chunk/checkpoint/POV/DOM 与无引用资产删除。不存在旧播放器、
 sidecar 或双 writer。
-
-## 验证
-
-自动门禁覆盖协议、可见状态 reducer、表现指令、持久化恢复、SQLite、包、媒体、网络、共享扩展和
-发布结构。实机验收覆盖背景、HP、BUFF、意图、手牌、牌堆、Partner/精灵、动作、伤害字、特效、
-音频、定位、倍速、视频和退出后的下一场战斗。

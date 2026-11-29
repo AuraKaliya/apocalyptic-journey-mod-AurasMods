@@ -5,14 +5,14 @@ effects, theme presets, and the shared card presentation lifecycle.
 
 ## Ownership
 
-- `AuraSharedCore/AuraCardPresentationRuntime.cs` owns the semantic-free,
+- `src/shared/domains/AuraSharedCore/AuraCardPresentationRuntime.cs` owns the semantic-free,
   owner-qualified lifecycle for combat, reward, display, shop, warehouse,
   dictionary, pack, and safe-box card surfaces.
-- `AuraToolsExp/card-visual.registry.json` declares tool-owned themes, skins,
+- `src/resource/AuraToolsExp/definitions/card-visual.registry.json` declares tool-owned themes, skins,
   preset mappings, dynamic effects, materials, textures, and editable ranges.
-- `AuraToolsExp-Dev/Features/CardVisual/*` owns configuration, batch expansion,
+- `src/AuraToolsExp/Runtime/Features/CardVisual/*` owns configuration, batch expansion,
   Unity visual application, restoration, and the player-facing editor.
-- `AuraToolsExp/SharedResources/CardVisual/*` and the AuraTools VisualBundle own
+- `src/resource/AuraToolsExp/shared/CardVisual/*` and the AuraTools VisualBundle own
   the optional visual resources.
 - Terrias owns only content ids and necessary content presentation such as Star
   Score card-use feedback. It does not register generic card skins or effects.
@@ -102,7 +102,7 @@ frame preset to the five cards that carry effects.
   rollback, external-mutation, and quarantine contract lives in
   `aura-shared-runtime-dev/references/shared-mutable-runtime-ownership.md`;
   do not duplicate or weaken it in either consumer.
-- The current [card-visual registry](../../../../AuraToolsExp-Dev/Features/CardVisual/AuraToolsCardVisualRegistry.cs)
+- The current [card-visual registry](../../../../src/AuraToolsExp/Runtime/Features/CardVisual/AuraToolsCardVisualRegistry.cs)
   declares the protocol and native frame coverage profile. Its `frame` target
   must follow that profile:
   select the whole native presentation mode
@@ -123,9 +123,7 @@ frame preset to the five cards that carry effects.
   unsupported, or zero-pass shaders fail closed instead of producing a purple
   fallback material or silently darkening the card. The UI shader has no
   built-in `UI/Default` fallback.
-- Build `auratools_visuals` with the Unity/URP versions and target declared by
-  [the tracked builder](../../../../tools/Build-AuraToolsVisualBundle.ps1).
-  The build project must bind a real URP Pipeline Asset before
+The build project must bind a real URP Pipeline Asset before
   `BuildAssetBundles`; otherwise Unity's scriptable stripper can serialize the
   URP shader with zero D3D11 programs even when import reported no errors. The
   builder must fail on shader compiler errors, zero compiled D3D11 programs,
@@ -144,10 +142,3 @@ frame preset to the five cards that carry effects.
 - Outcome entry, battle settling, restart, and battle end all perform an
   idempotent hand-view teardown. A settlement screen must not retain pooled
   hand cards behind or below the result UI.
-
-## Validation
-
-Run the affected tool behavior and ownership checks, then build only bundles
-whose tracked sources changed. Use the
-[impact guide](../../aura-project-dev/references/validation.md) for publication
-and the owning runtime matrix for real rendering evidence.

@@ -2,10 +2,10 @@
 
 ## Current source and contracts
 
-- [Tool feature source](../../../../AuraToolsExp-Dev/Features)
+- [Tool feature source](../../../../src/AuraToolsExp/Runtime/Features)
 - [Module/settings architecture](../../../../docs/AuraToolsExp/toolbox-settings-and-module-architecture-design.md)
 - [Presets, health, lobby and archives](../../../../docs/AuraToolsExp/foundation-modules.md)
-- [Unity preview workflow](../../../../docs/AuraToolsExp/toolbox-unity-preview-player.md)
+- Unity preview workflow
 - [Version compatibility](../../../../docs/AuraToolsExp/version-compatibility-contract.md)
 - [Unified CG](../../../../docs/AuraToolsExp/unified-cg-system-contract.md)
 
@@ -25,11 +25,6 @@ Custom-start loadouts require the declared native world-simulation run identity;
 the presence of a particular map manager does not establish ownership of a run.
 Content-defined modes retain their own setup and starter-deck contracts.
 
-## UI acceptance
+## UI state
 
-Verify selection, effective value, reset, close/reopen and module disable.
-For pooled or asynchronous content also exercise replacement during loading,
-listener cleanup, canceled work and next reuse. Check backdrop/content hit
-testing and the current supported preview sizes. Use actual loaded-mod state
-for discovery/health checks; do not instantiate or initialize arbitrary MODs
-merely to produce a status indicator.
+The selected value, effective value and saved value have separate lifetimes. Reset, close, reopen and module disable each affect those lifetimes. Pooled and asynchronous views release listeners and cancel obsolete work on replacement. Discovery uses the loaded Mods already present in the game.

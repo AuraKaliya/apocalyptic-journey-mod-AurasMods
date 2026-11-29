@@ -5,6 +5,8 @@ description: Project-local skill for diagnosing, designing, implementing, review
 
 # Aura Battle Replay Dev
 
+旧实现参考。重构时先商定系统行为和[阶段验收条件](../aura-project-dev/references/validation.md)。
+
 Use this skill for the AuraToolsExp `MatchRecords` structured battle replay.
 The product contract is recorded visible data plus deterministic re-enactment;
 playback must not execute gameplay scripts, AI, rewards, save mutations, RPCs,
@@ -38,16 +40,14 @@ Do not move Terrias content semantics into AuraToolsExp or Aura shared/core.
 3. Find the first incorrect owner or contract, not the last warning. Separate
    recording, finalization, resource/module preflight, render-host preflight,
    active playback, and teardown.
-4. Inspect the newest applicable decompile call chain and current `Managed/`
+4. Inspect the newest applicable decompile call chain and current `src/host/Managed/`
    signatures. Discover the current decompile root; never anchor the skill to an
    old snapshot version.
 5. Classify the failure against
    [references/replay-invariants.md](references/replay-invariants.md). Reject
    fixes based on timeouts, swallowed exceptions, guessed assets/types, or a
    second writer/player.
-6. Choose tests from
-   [references/validation-matrix.md](references/validation-matrix.md). Unity
-   rendering and real cross-MOD presentation require real runtime evidence.
+6. For Unity rendering and cross-Mod presentation, distinguish recorded data from what the player actually saw in the game.
 
 ## Hard Rules
 
@@ -87,14 +87,12 @@ Do not move Terrias content semantics into AuraToolsExp or Aura shared/core.
 - Do not claim completion from core tests or a successful product build alone.
   The highest-risk boundary changed determines the required runtime matrix.
 
-## Completion Evidence
+## Replay diagnostics
 
-For implementation work, report separately:
+The earlier implementation distinguishes these observations:
 
 - recording/finalization result and diagnostics;
 - resource/module preflight result;
 - render-host preflight, normal-frame barrier, activation, and teardown;
 - cross-MOD entity/state/presentation coverage;
-- automated gates and real-game cases actually executed;
-- packaged versus installed DLL hashes;
 - retained-record migration or explicit immutable-record disposition.

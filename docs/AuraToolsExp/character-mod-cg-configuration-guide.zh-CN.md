@@ -367,39 +367,13 @@ SharedResources/CG/Luna/moon-burst-frames/
 
 全部 `SharedResources` 合计最多 4,096 个文件、1 GiB，配置文件和未使用文件也计入。不要把原始视频、制作工程和大量备用帧放进这个目录随 MOD 发布。资源路径也不能越界或依赖符号链接／目录联接。
 
-## 10. 在游戏中验证
+## 10. 角色选择和联机播放
 
-1. 确认角色 MOD 与 AuraToolsExp 已启用且加载成功；选择你的角色进行测试。
-2. 打开 AuraToolsExp 工具箱，点击顶部“刷新共享资源”，等待本次发现完成。
-3. 开启“角色 CG”，打开“角色 CG 配置”。
-4. 顶部选择你的角色，切换“技能”标签，再选择配置的技能。
-5. 找到你填写的 `displayName`，选择该资源并点击预览。
-6. 在实际战斗中使用该技能，确认会播放。
-7. 若添加了其它信号，再测试“一键美餐”完成和新战斗首次原生濒危。
-8. 联机验证时，参与播放的客户端都安装相应角色资源与兼容的 AuraToolsExp，并启用所需的联机同步和本地 CG 功能。
+角色 CG 按角色、类型和技能上下文保存所选资源。美餐的播放还依赖“一键美餐”启用状态。联机发送注册身份和播放请求，参与播放的客户端各自解析已安装的图像。
 
-预览成功只能确认资源与显示链路可用，不能证明技能 ID 或实际触发链路正确。必须补做第 6 步。
+## 11. 资源包身份
 
-角色 CG 的技能／低生命资源选择按“角色＋类型＋技能上下文”保存。同一技能挂了多张默认 CG，不表示会依次全部播放；玩家可选择当前上下文使用哪张。美餐选择在同一页面管理，但还受“一键美餐”功能启用状态影响。
-
-联机传输的是注册身份和播放请求，不会把你的图片文件发给队友。对方未安装相应资源时，不能靠主机自动补齐图片。
-
-## 11. 更新与发布
-
-| 修改内容 | 操作 |
-| --- | --- |
-| 修改已有图片或动画帧的内容 | 提高 `packageVersion`，随 MOD 一起发布配置与素材；刷新后复测 |
-| 新增 CG | 新增资源与 CG 条目，使用新的稳定 ID；本手册建议同时提高包版本 |
-| 只修改名称、技能匹配或默认时长 | 更新 CG 清单并刷新；无需更改 CG schema 版本，包版本可保持不变 |
-| 删除某项 CG | 同步移除 CG 条目、对应资源声明和不再适用的默认引用；刷新会对比并停用移除项 |
-| 更换媒体类型或资源身份 | 使用新的 `resourceId`；本手册建议也使用新的 `cgId`，并更新所有引用 |
-| 发现“更新默认值后没有变化” | 检查玩家是否保存过当前资源／技能上下文的选择或表现覆盖，恢复默认后复测 |
-
-`schemaVersion` 是协议结构版本，不随每次发布递增。`packageVersion` 才是这份资源包的内容版本，也不要求与 `ModConfig.ModVersion` 使用相同编号。
-
-重复副本由工具按 MOD 身份与内容指纹去重。若同一个 MOD ID 的不同共享资源副本同时加载，可能报冲突；排查时只保留一个预期版本处于加载状态。
-
-作者只需维护自己 MOD 内的声明与素材，不需要向发布包附带个人 `ModsData/AuraShared` 配置。不要通过清空整个共享数据目录来让别人安装你的新版本，那会影响其它 MOD 和玩家设置。
+`schemaVersion` 表示协议结构，`packageVersion` 表示资源包内容。图片或动画更换媒体类型时使用新的资源身份。同一 MOD 的重复副本按身份与指纹去重。玩家在本地保存的资源选择和表现覆盖独立于内容包。
 
 ## 12. 常见问题
 
@@ -427,15 +401,15 @@ SharedResources/CG/Luna/moon-burst-frames/
 
 | 内容 | 依据 |
 | --- | --- |
-| 发现入口、身份与目录限制 | [AuraSharedDiscovery.cs](../../AuraSharedCore/AuraSharedDiscovery.cs) |
-| 三类贡献分发、注册顺序与停用 | [AuraToolsSharedResourceDiscoveryRuntime.cs](../../AuraToolsExp-Dev/Features/SharedResources/AuraToolsSharedResourceDiscoveryRuntime.cs) |
-| 通用资源字段与逻辑路径 | [资源模型](../../AuraSharedCore/AuraSharedResourceProtocolModels.cs)、[路径规则](../../AuraSharedCore/AuraSharedResourcePathPolicy.cs) |
-| CG 清单与当前注册 schema | [AuraCgRegistry.cs](../../AuraCgShared/AuraCgRegistry.cs) |
-| 角色信号与条件匹配 | [信号定义](../../AuraCgShared/AuraCgSignalContracts.cs)、[查询匹配](../../AuraCgShared/AuraCgRegistryQueryService.cs) |
-| 原生技能提交接入 | [技能事务路由](../../AuraSharedCore/AuraSkillActionTransactionRouter.cs)、[工具技能运行时](../../AuraToolsExp-Dev/Features/SkillCg/AuraToolsSkillCgRuntime.cs) |
-| 媒体类型与帧排序 | [媒体与表现类型](../../AuraCgShared/AuraCgPresentationContracts.cs)、[序列帧路径](../../AuraCgShared/AuraCgMediaPathResolver.cs) |
-| 当前玩家操作界面 | [角色 CG 页面](../../AuraToolsExp-Dev/Features/Cg/AuraToolsRoleCgSettingsPage.cs) |
-| 实际内容 MOD 范例 | [Terrias 发现清单](../../Terrias/SharedResources/aura.discovery.json)、[资源清单](../../Terrias/SharedResources/aura.registration.json)、[CG 清单](../../Terrias/SharedResources/cg.registry.json) |
+| 发现入口、身份与目录限制 | [AuraSharedDiscovery.cs](../../src/shared/domains/AuraSharedCore/AuraSharedDiscovery.cs) |
+| 三类贡献分发、注册顺序与停用 | [AuraToolsSharedResourceDiscoveryRuntime.cs](../../src/AuraToolsExp/Runtime/Features/SharedResources/AuraToolsSharedResourceDiscoveryRuntime.cs) |
+| 通用资源字段与逻辑路径 | [资源模型](../../src/shared/domains/AuraSharedCore/AuraSharedResourceProtocolModels.cs)、[路径规则](../../src/shared/domains/AuraSharedCore/AuraSharedResourcePathPolicy.cs) |
+| CG 清单与当前注册 schema | [AuraCgRegistry.cs](../../src/shared/domains/AuraCgShared/AuraCgRegistry.cs) |
+| 角色信号与条件匹配 | [信号定义](../../src/shared/domains/AuraCgShared/AuraCgSignalContracts.cs)、[查询匹配](../../src/shared/domains/AuraCgShared/AuraCgRegistryQueryService.cs) |
+| 原生技能提交接入 | [技能事务路由](../../src/shared/domains/AuraSharedCore/AuraSkillActionTransactionRouter.cs)、[工具技能运行时](../../src/AuraToolsExp/Runtime/Features/SkillCg/AuraToolsSkillCgRuntime.cs) |
+| 媒体类型与帧排序 | [媒体与表现类型](../../src/shared/domains/AuraCgShared/AuraCgPresentationContracts.cs)、[序列帧路径](../../src/shared/domains/AuraCgShared/AuraCgMediaPathResolver.cs) |
+| 当前玩家操作界面 | [角色 CG 页面](../../src/AuraToolsExp/Runtime/Features/Cg/AuraToolsRoleCgSettingsPage.cs) |
+| 实际内容 MOD 范例 | [Terrias 发现清单](../../src/resource/Terrias/shared/aura.discovery.json)、[资源清单](../../src/resource/Terrias/shared/aura.registration.json)、[CG 清单](../../src/resource/Terrias/shared/cg.registry.json) |
 | 统一 CG 系统契约 | [统一 CG 系统契约](unified-cg-system-contract.md) |
 
-本手册的三份完整 JSON 已与模板文件逐一核对；在临时目录补入测试图片后，通过当前共享 DLL 的发现、资源注册、逻辑路径解析和重复注册检查，也通过正确技能匹配、错误技能及错误角色不匹配检查。图片测试只验证文件与注册契约，没有执行 Unity 画面播放。作者仍需完成自己的游戏内、技能触发及联机验收。示例包中的身份为虚构值，正式素材由作者提供。
+示例包使用虚构身份，正式素材由内容作者提供。

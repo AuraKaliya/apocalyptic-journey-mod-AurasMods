@@ -1,0 +1,47 @@
+{
+  "resourceRoot": "src/resource",
+  "gameRoot": "Mods",
+  "targetFramework": "net472",
+  "products": {
+    "Terrias": {
+      "resourceDirectories": {
+        "assets": "ModResource",
+        "config": "Config",
+        "data": "Data",
+        "definitions": ".",
+        "manifest": ".",
+        "root-images": ".",
+        "shared": "SharedResources",
+        "text": "Text",
+        "world": "World"
+      },
+      "assemblyDirectory": "Scripts",
+      "assemblies": {
+        "Terrias.Aura.dll": "Entry.dll",
+        "Aura.Shared.dll": "Aura.Shared.dll",
+        "Aura.Skin.Native.dll": "Aura.Skin.Native.dll",
+        "0Harmony.dll": "0Harmony.dll",
+        "Aura.Director.DetourBackend.dll": "Aura.Director.DetourBackend.dll"
+      }
+    },
+    "AuraToolsExp": {
+      "resourceDirectories": {
+        "assets": "ModResource",
+        "config": "Config",
+        "definitions": ".",
+        "manifest": ".",
+        "runtime": "Runtime",
+        "shared": "SharedResources",
+        "toolbox-ui": "ui-img"
+      },
+      "assemblyDirectory": "Scripts",
+      "assemblies": {
+        "AuraToolsExp.Aura.dll": "Entry.dll",
+        "Aura.Shared.dll": "Aura.Shared.dll",
+        "Aura.Skin.Native.dll": "Aura.Skin.Native.dll",
+        "0Harmony.dll": "0Harmony.dll",
+        "AuraToolsExp.BattleCore.dll": "AuraToolsExp.BattleCore.dll"
+      }
+    }
+  }
+}

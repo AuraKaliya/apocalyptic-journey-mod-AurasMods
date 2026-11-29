@@ -208,20 +208,3 @@ SQLite schema 14 执行 `replay-pre17-to-v17-native-presentation-cutover`：
 已经封存但由缺陷 writer 把 `EnemyCard`/`PartnerCard` 写成卡牌 descriptor 的 v17 文档也不做播放端
 修补：错误文档没有保留完整意图字段，原地转换既不能无损也会破坏根哈希。播放器继续拒绝该记录，
 修复后的 writer 只为新战斗生成正确文档。
-
-## 验收
-
-自动门禁覆盖 reducer、hash、checkpoint/seek、late-bound presentation event time、durability watermark、
-真实重叠轨道、共享模块注册/去重/清理、嵌套 payload canonicalization、重复字段/深度/预算拒绝、数据库切换、
-包导入导出、renderer lease、像素预检策略、产品消费者编译和共享 DLL 一致性。
-卡牌视觉生命周期矩阵另行覆盖精确 Reset、错误 root/source、Destroy、失活、实例重绑和真正卡住的 watchdog。
-动作来源矩阵覆盖 `Card`、`EnemyCard`、`PartnerCard`、未知类型、精灵意图适配器的目录路由，以及
-意图事务错误引用卡牌 descriptor 的封存拒绝。
-Renderer 矩阵覆盖 Feature 保留/排除/未知拒绝、Feature 深克隆所有权、FullScreen 中间颜色声明、
-UIBlur RenderGraph 能力探针、相机/target lease 和原生 Renderer 非修改；真实游戏仍必须执行首帧、
-正常帧屏障、定位、导出、关闭重开和下一场战斗。
-
-实机必须对同一场战斗设置语义截图锚点并比较实战/回放：背景、完整 FightUI、血条颜色、BUFF、意图、
-手牌卡框/卡面/文本/费用/附魔/效果、丢弃/焚毁、角色与受击、相机、精灵、Star Score、Wuna 环火、
-伤害字、倍速、定位、MP4、退出后下一场战斗。还必须确认无脚本/RPC/奖励/存档副作用，且退出后无
-Camera、Canvas、material、provider renderer、capture lease 或静态引用残留。

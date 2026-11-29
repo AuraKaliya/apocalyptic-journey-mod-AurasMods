@@ -197,9 +197,3 @@ caps; do not change the process-wide CLR ThreadPool limits. Worker results must
 return through the scheduler completion queue, then apply on the main thread
 after a current-generation check. Coroutines split main-thread work across
 frames; they are not a replacement for background CPU work.
-
-## Tests
-
-Keep architecture tests close to the contract. Shared tests currently scan for
-raw shared writes, required documentation anchors, authority checks, and known
-consumer contracts.

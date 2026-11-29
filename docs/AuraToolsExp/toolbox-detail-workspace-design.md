@@ -1,10 +1,10 @@
 # 妙妙工具详情页：全窗口工作区与组件规范
 
 > 后续布局目标见 [结构化页面设计](toolbox-structured-layout-design.md)：共享字段轨道、限宽编辑与资源预览。
-> 该方案已实施，见 [验收记录](toolbox-structured-layout-acceptance.md)。本文保留历史说明，不再作为自由流式表单的推荐依据。
+> 该方案已实施，见 验收记录。本文保留历史说明，不再作为自由流式表单的推荐依据。
 
 > 2026-09-22：第二轮已实施统一控件状态、边框、限宽表单、独立分组高度和画布工作区。
-> 当前合同以 [组件规格](toolbox-ui-component-spec.md) 为准，结果见 [实施验收记录](toolbox-ui-iteration-acceptance.md)。
+> 当前合同以 [组件规格](toolbox-ui-component-spec.md) 为准，结果见 实施验收记录。
 
 > 实机复核更新（2026-09-21）：本轮实现完成了部分自适应基础，但组件边界、页面比例和生产页面覆盖仍不充分。
 > 后续目标以 [第二轮迭代方案](toolbox-ui-iteration-plan.md) 和
@@ -44,7 +44,7 @@
 
 ## 组件库
 
-源码入口：`AuraToolsExp-Dev/Features/Settings/`。组件只负责呈现，不读取或写入模块配置。
+源码入口：`src/AuraToolsExp/Runtime/Features/Settings/`。组件只负责呈现，不读取或写入模块配置。
 
 | 组件 | 职责 |
 | --- | --- |
@@ -84,30 +84,3 @@
 | 事件 CG | 保留暂时停用策略；内部既有设置行随公共组件更新，不新增开放入口。 |
 
 没有设置入口的模块不新增详情页；战斗中的浮动 DPT 面板不改为全屏。
-
-## 验证与边界
-
-`tools/Build-AuraToolsUnityUiPreview.ps1` 在构建时复制生产的三个布局组件和调色规范，
-在独立 Unity 2022.3 Player 中编译。生成目录被 Git 忽略，没有第二份人工维护的布局算法。
-
-新增截图覆盖日志、角色 CG、方案库、健康检查、对局资料库五类结构，每类包含
-1920×1080、1280×720、922×838、1024×640，共 20 张 `detail-*` 图片。
-自动检查控件范围与重叠、文字高度、断点、滚动到底、窗口射线归属和关闭/重新显示。
-原有 22 个原生页面与历史工具箱预览场景继续保留，总报告为 42 张。
-旧 CG/通用 Overlay mock 不代表本次改版后的实机页面，以新增详情组件截图为本次布局证据。
-
-运行：
-
-```powershell
-tools/Build-AuraToolsUnityUiPreview.ps1
-tools/Test-AuraToolsExp.ps1 -SkipModelIntegration
-tools/Build-MainSharedConsumers.ps1
-tools/Test-SharedDllPackaging.ps1
-```
-
-这是独立 Unity 组件验证，页面数据为固定样例，不读取玩家配置。
-它不证明每个模块在实机中的原生字体、动态内容、文件选择器、媒体加载或游戏状态刷新。
-实机验收应逐模块检查打开/返回、窗口实时缩放、修改并重开、资源列表刷新、CG 加载中切换与关闭，
-以及确认窗/下拉选择器在详情页内的层级和点击归属。
-
-本次无需配置迁移，也不改共享程序集 API；产品 DLL 仍通过唯一发布事务生成。

@@ -5,29 +5,29 @@ boss routing, finale routing, or old-save settlement.
 
 ## Core Files
 
-- `Terrias-Dev/Hooks/SolarMemoryModeRuntime.cs`: mode hooks, map lifecycle,
+- `src/Terrias/Runtime/Hooks/SolarMemoryModeRuntime.cs`: mode hooks, map lifecycle,
   completion, fight abort/loss handling, and UI entry integration.
-- `Terrias-Dev/Hooks/ModeChoiceEntryRegistry.cs`: custom mode entry
+- `src/Terrias/Runtime/Hooks/ModeChoiceEntryRegistry.cs`: custom mode entry
   registration.
-- `Terrias-Dev/Hooks/ModeChoiceLayoutRuntime.cs`: mode-choice layout,
+- `src/Terrias/Runtime/Hooks/ModeChoiceLayoutRuntime.cs`: mode-choice layout,
   native-slot protection, fallback entry creation, and drag surface handling.
-- `Terrias-Dev/Hooks/SolarMemoryModeEntryRuntime.cs`: Solar Memory mode entry
+- `src/Terrias/Runtime/Hooks/SolarMemoryModeEntryRuntime.cs`: Solar Memory mode entry
   integration and title art lookup.
-- `Terrias-Dev/Hooks/SolarMemoryRunLauncher.cs`: save creation and preparation
+- `src/Terrias/Runtime/Hooks/SolarMemoryRunLauncher.cs`: save creation and preparation
   state initialization.
-- `Terrias-Dev/Hooks/SolarMemoryPreparationRuntime.cs`: explicit preparation
+- `src/Terrias/Runtime/Hooks/SolarMemoryPreparationRuntime.cs`: explicit preparation
   state machine and legacy boolean-state inference.
-- `Terrias-Dev/Hooks/SolarMemoryStarterDeckRuntime.cs`: starter deck picker and
+- `src/Terrias/Runtime/Hooks/SolarMemoryStarterDeckRuntime.cs`: starter deck picker and
   candidate filtering.
-- `Terrias-Dev/Hooks/SolarMemorySetupFlowRuntime.cs`: origin allocation UI.
-- `Terrias-Dev/Hooks/SolarMemoryBlessingPickerRuntime.cs`: quota blessing picker.
-- `Terrias-Dev/Hooks/Ui/TerriasModalHost.cs`: shared modal parent and close path.
-- `Terrias-Dev/Hooks/Ui/TerriasUiPool.cs`: pooled repeated rows.
-- `Terrias-Dev/Hooks/Ui/TerriasUiSprites.cs`: cached UI sprites and nine-slice
+- `src/Terrias/Runtime/Hooks/SolarMemorySetupFlowRuntime.cs`: origin allocation UI.
+- `src/Terrias/Runtime/Hooks/SolarMemoryBlessingPickerRuntime.cs`: quota blessing picker.
+- `src/Terrias/Runtime/Hooks/Ui/TerriasModalHost.cs`: shared modal parent and close path.
+- `src/Terrias/Runtime/Hooks/Ui/TerriasUiPool.cs`: pooled repeated rows.
+- `src/Terrias/Runtime/Hooks/Ui/TerriasUiSprites.cs`: cached UI sprites and nine-slice
   creation.
-- `Terrias-Dev/GameApi/SolarMemoryFlowApi.cs`: event-script facade into hook
+- `src/Terrias/Runtime/GameApi/SolarMemoryFlowApi.cs`: event-script facade into hook
   runtimes.
-- `Terrias-Dev/Scripting/EventScripts.cs`: CSV-callable event options.
+- `src/Terrias/Runtime/Scripting/EventScripts.cs`: CSV-callable event options.
 
 ## Event Script Boundary
 
@@ -70,7 +70,7 @@ title art through `VisualRegistry` and route visual work through
 ## Boss And Finale Routing
 
 Solar Memory settles immediately after the third-layer boss through native
-settlement flow. Current tests intentionally reject:
+settlement flow. The old mode deliberately excludes:
 
 - a dedicated finale map layer;
 - pre-boss finale dialogue nodes in map generation;

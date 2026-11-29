@@ -4,8 +4,8 @@ Use this reference for Terrias-specific shared runtime entry points.
 
 ## Shared Runtime DLL
 
-`Terrias-Dev/Terrias.Dll.csproj` references the real shared runtime assembly via
-`AuraSharedRuntime-Dev/Aura.Shared.csproj`. Do not link shared source directly
+`src/Terrias/Runtime/Terrias.Dll.csproj` references the real shared runtime assembly via
+`src/shared/Aura.Shared/Aura.Shared.csproj`. Do not link shared source directly
 into product Mod assemblies. Current shared runtime surfaces include:
 
 - `AuraSharedCore`
@@ -21,16 +21,11 @@ into product Mod assemblies. Current shared runtime surfaces include:
 - `UiRaycastSafetyShared`
 - `UiTransitionGuardShared`
 
-Changes to these shared roots affect their supported consumers. Read product
-classification from tools/shared-consumers.json; publish and verify the
-canonical shared DLL and product package copies together. Archived TestMods
-copies are outside this transaction and are checked only for explicit prototype
-maintenance. Select consumer checks through the
-[impact guide](../../aura-project-dev/references/validation.md).
+The retained project references identify which shared interfaces each Mod uses.
 
 ## Entry Initialization
 
-`Terrias-Dev/Entry.cs` initializes runtime-owned shared systems in separately named `RunStep`
+`src/Terrias/Runtime/Entry.cs` initializes runtime-owned shared systems in separately named `RunStep`
 calls. Preserve step isolation for:
 
 - XLua assembly registration;
@@ -45,7 +40,7 @@ calls. Preserve step isolation for:
 One failed shared step should be logged with its step name and should not hide
 the identity of the failing subsystem.
 
-`Terrias-Dev/Entry.cs` should initialize `TerriasRpcAuthorityRuntime` before
+`src/Terrias/Runtime/Entry.cs` should initialize `TerriasRpcAuthorityRuntime` before
 server-bound Terrias RPC commands can be applied.
 
 ## Resource Paths

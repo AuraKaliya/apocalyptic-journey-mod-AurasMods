@@ -10,7 +10,7 @@
 
 当前安装的 Entry 与修复前仓库包一致，均为 `782C6C03144E1E388C8C7EE3AEA77D1D130708CEF97FFDB2BA4C16C622BFAC11`，并非安装了旧版本。
 
-修复前的实际生产页面复现：打开工坊 → 卡牌属性 → 再次点击已经选中的“攻击牌” → 正常关闭。参数未变，代码仍在 `Record()` 中提前设置 `dirty=true`，关闭自动保存使作品库从 0 条增加到 1 条。原始失败记录保存在 [no-op-save-reproduction.txt](../../output/custom-card-review/no-op-save-reproduction.txt)。
+修复前的实际生产页面复现：打开工坊 → 卡牌属性 → 再次点击已经选中的“攻击牌” → 正常关闭。 参数未变，代码仍在 `Record()` 中提前设置 `dirty=true`，关闭自动保存使作品库从 0 条增加到 1 条。
 
 相同风险包括重复选择当前阶级、当前画布尺寸、没有位移的布局手势，以及撤销全部修改后仍保留旧 dirty 标志。另一个入口是“新建卡牌”：它曾把所有 Revision=0 的文档都视为待保存作品，即使新建后没有任何编辑。
 
@@ -26,27 +26,7 @@
 
 既有作品不自动清理：不能可靠区分历史误存与主动保存。用户现有作品库保持原数据。
 
-## 回归责任
-
-- 新的纯行为检查覆盖无变化属性／节点数值／卡面操作、未提交手势、保存基线、撤销与重做分支、真实布局修改和组合显示状态。
-- 工坊专项：779 项断言通过，包含生成 Lua 测试桩。
-- AuraTools 全行为：2384 项断言通过；结构化配置、协议与资源内容检查通过。
-- Unity 生产页面：113 个截图场景及交互通过。新增回归使用实际按钮点击、正常关闭和强制销毁，逐轮比对作品库；不通过清除 dirty 标志绕过保存。
-- 其他合成界面场景的清理改为显式接受其测试基线，避免继续用旧的布尔标志覆盖真正的保存状态。
-- 主产品编译零警告、零错误；仓库发布事务为 `af26603f677d4c28b8099f1f6a34f406`。
-
-实机证据见 [workshop-noop-save-20260926](../../output/game-acceptance/workshop-noop-save-20260926/workshop/report.json)。该场景在隔离游戏／存档副本中重复打开工坊，重复选择当前攻击牌、一阶、64×64，浏览视口与新建空白蓝图后关闭，并比对整库身份与修订。
-
-最终实机通过：`success=true`、`pristineDraftLifecycle=true`，仓库数量、作品库身份／修订和窗口重开检查均通过。Unity 登记的 52 个源文件哈希与当前文件一致。
-
-验证后的 Entry 已进行定向开发同步，仅替换当前游戏安装中的 AuraToolsExp 模块文件；原文件备份及哈希保存在[同步记录](../../output/development-install/workshop-noop-save-20260926/receipt.json)。仓库、隔离实机与安装文件的 SHA256 均为 `084EAEB817BB3754C9FA49A4E7600B590662018CE7D6A3B89B879E31BA1FA824`。同步前后用户作品库文件哈希完全一致。
-
-这次是定向修复验证与单模块开发更新，没有进行全产品 comprehensive 发布认证。
-
 ## 代码入口
 
-- [编辑历史与保存基线](../../AuraToolsExp-Dev/Features/CustomCards/CardBlueprintHistory.cs)
-- [工坊编辑、关闭与新建入口](../../AuraToolsExp-Dev/Features/CustomCards/CustomCardWorkshop.cs)
-- [领域回归](../../AuraToolsExp-Dev.Tests/CustomCardDraftBehaviorTests.cs)
-- [生产 Unity 交互回归](../../tools/CustomCardUnityPreview/PreviewBootstrap.cs)
-- [真实游戏探针](../../tools/CustomCardGameProbe/Probe.cs)
+- [编辑历史与保存基线](../../src/AuraToolsExp/Runtime/Features/CustomCards/CardBlueprintHistory.cs)
+- [工坊编辑、关闭与新建入口](../../src/AuraToolsExp/Runtime/Features/CustomCards/CustomCardWorkshop.cs)

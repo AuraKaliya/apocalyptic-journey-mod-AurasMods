@@ -110,14 +110,3 @@ AuraShared/Data/AuraToolsExp/AuraCombatAI/Datasets/Live/<ContentSetHash>/
 MLP v2 为每个动作输出 16 个回报分位数。训练目标来自 PUCT 边的经验回报分布：访问量至少 8，目标裁剪到 `[-1, 1]`，使用 Huber 分位损失。未访问边以 70% 均值和 30% 下尾均值组成 FPU；产生真实 rollout 后使用经验均值、风险和尾部统计。
 
 这不是 DDPG：动作空间是离散、动态且带合法性约束，不需要连续动作 actor。也不在游戏进程执行在线 TD 更新；在线数据先持久化、按内容集合隔离，再离线训练和门禁验证，避免灾难性遗忘和权威语义漂移。
-
-## 发布检查
-
-1. AuraShared v4 manifest 能成功注册目录，catalog 显示 active/available/effective。
-2. 包 identity、游戏版本、依赖、路径和全部 SHA-256 通过。
-3. foundation 包通过转移一致性、状态混叠、owner 和 ID 冲突审计。
-4. 底模、MLP 适配器、Transformer LoRA 和玩家适配器绑定正确的 base/content/owner identity，量化兼容性明确。
-5. `Test-SharedReleaseGate.ps1 -Profile combat-ai` 通过；Worker 发生变更时再运行
-   `-Profile foundation`，发布候选运行 `-Profile full-release`。
-
-参考文件：[内容包示例](examples/content-package/package.json) 与 [AuraShared 注册示例](examples/content-package.shared-manifest.example.json)。

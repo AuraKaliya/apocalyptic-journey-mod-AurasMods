@@ -5,6 +5,8 @@ description: Develop Unity presentation in Aura products and shared runtimes, in
 
 # Aura Visual Runtime Dev
 
+旧实现参考。重构时先商定系统行为和[阶段验收条件](../aura-project-dev/references/validation.md)。
+
 First identify whether the changed behavior belongs to content presentation,
 tool configuration, or a shared presentation service.
 
@@ -19,9 +21,7 @@ tool configuration, or a shared presentation service.
 - Shared domains own resource identity, playback, networking, caches and shared
   presentation lifecycles.
 
-Inspect current registries, source and tests for the selected owner. Use
-`tools/Get-AuraProjectContext.ps1` for current protocol sources rather than
-copying version numbers into guidance.
+Inspect the selected owner’s registries and source. Read protocol declarations in the owning source.
 
 ## Focused references
 
@@ -56,11 +56,3 @@ For product settings and module UI, use [AuraTools](../aura-tools-dev/SKILL.md).
 - Keep visual overlays non-blocking for raycasts and honor runtime budgets.
 - A shared CG scene or media lease must release on replacement, disable,
   cancellation and teardown; verify subsequent reuse.
-
-## Validation
-
-Select the owning tests and bundle build from the
-[impact guide](../aura-project-dev/references/validation.md). Build products
-once when publishing C# changes. Build a visual bundle only for changed bundle
-sources. Run Unity/game acceptance for render, layout, raycast, async media or
-lifecycle changes; .NET/member-existence checks do not prove those boundaries.

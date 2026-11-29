@@ -1,6 +1,6 @@
 # 原生同角色多形态共享皮肤：调研与方案草案
 
-日期：2026-09-22。状态：方案已获准实施。本文保留调研时的源码证据；当前实现合同见 [AuraSkinShared README](../../AuraSkinShared/README.md)。
+日期：2026-09-22。状态：方案已获准实施。本文保留调研时的源码证据；当前实现合同见 [AuraSkinShared README](../../src/shared/domains/AuraSkinShared/README.md)。
 
 目标是让同一角色的不同常规 CareerId 共享可选外观：每个形态能穿用其它常规形态的原生外观，也能选用组内适用的 MOD 皮肤。角色归组采用明确的硬编码表。显示外观的选择必须保持实际职业 ID、技能、数值和变身规则的身份独立。
 
@@ -19,9 +19,7 @@
 - v1.1.25405741 反编译快照。已核对仓库 `Managed/Witch.dll`、`Witch.Core.dll`、`AllScripts.dll` 的 SHA-256，均与该版本的 `managed.manifest.json` 一致。
 - `D:/MNRS/Assets/DataConfigs/Data/Career/career.bytes` 与对应 Text 表。两张表的 SHA-256 与该版本 `official-roles.json` 记录一致；包含 18 个职业条目。资源导出来源见该版本 `asset-export-report.json`。
 - 读取相应的原生动画目录、帧文件和配置。未启动游戏验证本次提出的行为；源码推导的限制与真实游戏复现分开记录。
-- 执行 `tools/Test-AuraSkinShared.ps1`：36 项断言通过。这是现有注册、选择、路径约束和协议行为的基线，不证明新功能或 Unity 显示正确。
-
-来源：[版本记录](../../artifacts/game-reference/1.1.25405741/managed.manifest.json)、[角色清单](../../artifacts/game-reference/1.1.25405741/official-roles.json)、[资源导出记录](../../artifacts/game-reference/1.1.25405741/asset-export-report.json)。
+这是现有注册、选择、路径约束和协议行为的基线，不证明新功能或 Unity 显示正确。
 
 **本轮的原生角色分组范围**
 
@@ -62,7 +60,7 @@
 
 第三方包现有公共入口是 `AuraSkinRuntime.RegisterPackage`。当前 AuraTools 的 `SharedResources` 自动发现实现主要处理音频／CG，没有皮肤注册调用，不能把“第三方皮肤组自动发现”写成已有能力。后续若需要纯声明接入，应扩展明确的发现合同。
 
-源码：[模型](../../AuraSkinShared/Models/SkinManifest.cs)、[注册表](../../AuraSkinShared/Services/SkinRegistry.cs)、[包安装](../../AuraSkinShared/Services/SkinPackageInstaller.cs)、[资源路径](../../AuraSkinShared/Infrastructure/SkinPaths.cs)、[选择存储](../../AuraSkinShared/Services/SkinSelectionStore.cs)、[工具适配](../../AuraToolsExp-Dev/Features/Skin/AuraToolsSkinRuntime.cs)、[发现服务](../../AuraToolsExp-Dev/Features/SharedResources/AuraToolsSharedResourceDiscoveryRuntime.cs)。
+源码：[模型](../../src/shared/domains/AuraSkinShared/Models/SkinManifest.cs)、[注册表](../../src/shared/domains/AuraSkinShared/Services/SkinRegistry.cs)、[包安装](../../src/shared/domains/AuraSkinShared/Services/SkinPackageInstaller.cs)、[资源路径](../../src/shared/domains/AuraSkinShared/Infrastructure/SkinPaths.cs)、[选择存储](../../src/shared/domains/AuraSkinShared/Services/SkinSelectionStore.cs)、[工具适配](../../src/AuraToolsExp/Runtime/Features/Skin/AuraToolsSkinRuntime.cs)、[发现服务](../../src/AuraToolsExp/Runtime/Features/SharedResources/AuraToolsSharedResourceDiscoveryRuntime.cs)。
 
 **动画是需要一起解决的边界**
 
@@ -82,7 +80,7 @@
 
 资产存在状态也不同：厄米娅 `career_12` 有 Special，`career_6`／`career_18` 没有。即使排除变身态，常规形态之间借用外观仍须明确缺少动作时用所选外观的 Idle、原形态动作还是专用映射，不能默认所有形态状态齐全。调研发现的 `career_13` Special 和灾厄化身缺少 Hit／Defend 属于宿主原生变身表现，本轮不替它们补齐或覆盖。
 
-源码：[运行时](../../AuraSkinShared/Mechanics/SkinRuntime.cs)、[全局重定向](../../AuraSkinShared/GameApi/ResourceRedirectApi.cs)、[Hook](../../AuraSkinShared/Hooks/SkinRuntimeHooks.cs)。宿主证据位于 `开发参考资料/反编译文件夹v1.1.25405741` 的 `Witch/AnimatorRole.cs`、`Witch/StatusManager.cs`、`Witch/FightPlayer.cs`、`Witch/OtherPlayer.cs`、`Witch/Witch/MapRole.cs`、`Witch/Witch/SceneRole.cs`、`Witch.Core/IRole.cs` 与 `Witch.Core/Modifiable.cs`。
+源码：[运行时](../../src/shared/domains/AuraSkinShared/Mechanics/SkinRuntime.cs)、[Hook](../../src/shared/domains/AuraSkinShared/Hooks/SkinRuntimeHooks.cs)。宿主证据位于 `开发参考资料/反编译文件夹v1.1.25405741` 的 `Witch/AnimatorRole.cs`、`Witch/StatusManager.cs`、`Witch/FightPlayer.cs`、`Witch/OtherPlayer.cs`、`Witch/Witch/MapRole.cs`、`Witch/Witch/SceneRole.cs`、`Witch.Core/IRole.cs` 与 `Witch.Core/Modifiable.cs`。
 
 **推荐的框架方向**
 
@@ -127,7 +125,7 @@
 - 配置与预设：皮肤候选开关既有工具配置，也有按 Role 存储的共享 override；换皮本身还在独立的 shared selections 文件中。已确定保留按 CareerId 独立选择，不迁移成组级选择。若调整候选开关的作用域，仍须一并处理旧 override 与预设，不覆盖同组其它形态的已存选择。
 - 包 schema、作者文档、公共 API／协议兼容基线及测试：新格式和旧支持格式转换进入同一模型，明确旧读取器的支持范围；避免两个注册器或两个动画写入路径长期并存。
 
-具体关联：[CG 团队快照](../../AuraToolsExp-Dev/Features/Cg/AuraToolsCgTeamSnapshotService.cs)、[CG 资源解析](../../AuraToolsExp-Dev/Features/Cg/AuraToolsCgSceneAssetResolver.cs)、[v17 录制](../../AuraToolsExp-Dev/Features/MatchRecords/ReplayV17/Recording/ReplayFactCaptureV17.cs)、[共享临时选择](../../AuraSkinShared/Services/SkinScopedSelectionStore.cs)、[皮肤配置](../../AuraToolsExp-Dev/Config/AuraToolsSkinSettings.cs)、[预设编解码](../../AuraToolsExp-Dev/Features/PresetLibrary/AuraToolConfigCodecs.cs)。
+具体关联：[CG 团队快照](../../src/AuraToolsExp/Runtime/Features/Cg/AuraToolsCgTeamSnapshotService.cs)、[CG 资源解析](../../src/AuraToolsExp/Runtime/Features/Cg/AuraToolsCgSceneAssetResolver.cs)、[v17 录制](../../src/AuraToolsExp/Runtime/Features/MatchRecords/ReplayV17/Recording/ReplayFactCaptureV17.cs)、[共享临时选择](../../src/shared/domains/AuraSkinShared/Services/SkinScopedSelectionStore.cs)、[皮肤配置](../../src/AuraToolsExp/Runtime/Config/AuraToolsSkinSettings.cs)、[预设编解码](../../src/AuraToolsExp/Runtime/Features/PresetLibrary/AuraToolConfigCodecs.cs)。
 
 **后续实现验收范围**
 
@@ -136,6 +134,6 @@
 - 不改变职业、技能和数值；奈奈／厄米娅变身后使用原生外观、变回后恢复原 CareerId 的皮肤，持久选择不发生写入；同组其它形态的设置不受影响；常规形态缺失动作状态的确定行为；图片与配置来自相同来源。
 - 大厅、地图、场景、战斗、状态页、CG 和回放一致；切换、禁用、退出、重开及实例复用后的释放与恢复。
 - 旧选择、候选开关、包身份与预设按约定保留；没有保留旧的永久全局动画写入器与新解析器并行竞争。
-- 自动化从 `Test-AuraSkinShared.ps1`、`Test-AuraToolsExp.ps1` 开始；公共 API 改变再加共享兼容、相关网络与消费者检查。发布时只运行一次主产品构建／发布事务。Unity／游戏内验收单独记录。
+发布时只运行一次主产品构建／发布事务。 Unity／游戏内验收单独记录。
 
 当前没有必要重写 AuraSharedCore 包引擎、重构无关 MOD 或运行训练／原型归档维护。方案讨论的重点是皮肤领域身份、原生来源和实例显示这三处边界。

@@ -1,29 +1,7 @@
 # Aura project
 
-Terrias and AuraToolsExp are sibling product MODs. Shared foundations are
-compiled once into Aura.Shared; product consumers are declared in
-[tools/shared-consumers.json](tools/shared-consumers.json). TestMods is an
-isolated prototype archive.
+Terrias and AuraToolsExp are the two maintained Mods. Their C# projects are under src/Terrias and src/AuraToolsExp. [Resource layout](src/resource/layout.json) maps product resource sources to the game package layout. Reuse the repository build directory for incremental compilation. The shared project lists its source inputs in [Aura.Shared.csproj](src/shared/Aura.Shared/Aura.Shared.csproj). Use the repository src/host/Managed assemblies when inspecting game interfaces.
 
-For repository orientation or work spanning products, read
-[the project skill](.codex/skills/aura-project-dev/SKILL.md). Choose the owning
-domain skill from its routing table; load additional references only for
-boundaries actually changed.
+Use [the project map](.codex/skills/aura-project-dev/references/project-map.md), the domain skills and the design documents as references for discussion. Their earlier implementation decisions have historical scope. The new architecture may intentionally break compatibility and remove superseded systems.
 
-For defect repair, migration, compatibility work, or technical-debt cleanup,
-apply [the complete-solution gate](.codex/skills/aura-complete-solution-gate/SKILL.md)
-to the affected capability. Existing unrelated architecture exceptions do not
-expand a task into a repository-wide refactor.
-
-Use current source and manifests for product facts, repository Managed
-assemblies for compilation, and a matching decompile plus runtime evidence for
-host behavior. Historical notes in .learnings are evidence to revalidate.
-
-Select checks through the
-[validation guide](.codex/skills/aura-project-dev/references/validation.md).
-Product DLL publication has one writer: tools/Publish-MainSharedConsumers.ps1.
-Serialize commands sharing DLL outputs. Do not repeat product builds or run
-training/archive maintenance merely because a task touches a shared file.
-
-Skill maintenance uses tools/Test-ProjectSkills.ps1. Product validators live
-under tools, independently of skill folder names.
+Follow the [refactoring agreement](README.md#重构约定). Agree on the complete behavior, automated coverage, log evidence and manual acceptance procedure before implementing a system. During a phase run automated checks only. Mark a phase ready for manual acceptance when its full agreed scope is implemented. Record reproduction steps and logs from failed acceptance and use them to plan the next phase.

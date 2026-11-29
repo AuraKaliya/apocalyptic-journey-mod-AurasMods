@@ -94,7 +94,7 @@ flowchart TB
 
 ### 4.1 共享层负责什么
 
-`AuraCombatAiShared/CombatAgentRuntime.cs` 提供与 Terrias 内容无关的能力：
+`src/shared/domains/AuraCombatAiShared/CombatAgentRuntime.cs` 提供与 Terrias 内容无关的能力：
 
 - `CombatAutoTurnRunner`：自动 Actor 回合状态机。
 - `ICombatAgentRuntimePort`：观察、预检、执行、结算和结束回合端口。
@@ -611,50 +611,24 @@ deployment token 保证本场只能使用冻结的出战个体；`SpiritStateSto
 
 | 主题 | 主要文件 |
 | --- | --- |
-| 共享 Actor Runner 与自动决策 | `AuraCombatAiShared/CombatAgentRuntime.cs` |
-| 共享 Runner 行为测试 | `AuraCombatAiShared.Tests/CombatAgentRuntimeBehaviorTests.cs` |
-| AuraToolsExp 平级消费者 | `AuraToolsExp-Dev/Features/AutoBattle/AuraToolsAutoBattleRuntime.cs` |
-| 投影对象与 Partner 回合 | `Terrias-Dev/Mechanics/ProjectionOtherObj.cs` |
-| 投影独立牌局与卡牌适配 | `Terrias-Dev/Mechanics/ProjectionCardBattleRuntime.cs`、`ProjectionActorDeckProjection.cs`、`ProjectionDeckCapabilityInspector.cs` |
+| 共享 Actor Runner 与自动决策 | `src/shared/domains/AuraCombatAiShared/CombatAgentRuntime.cs` |
+| AuraToolsExp 平级消费者 | `src/AuraToolsExp/Runtime/Features/AutoBattle/AuraToolsAutoBattleRuntime.cs` |
+| 投影对象与 Partner 回合 | `src/Terrias/Runtime/Mechanics/ProjectionOtherObj.cs` |
+| 投影独立牌局与卡牌适配 | `src/Terrias/Runtime/Mechanics/ProjectionCardBattleRuntime.cs`、`ProjectionActorDeckProjection.cs`、`ProjectionDeckCapabilityInspector.cs` |
 | 投影执行能力与目标声明 | `ProjectionCardExecutionPolicy.cs`、`ProjectionCardTargetPolicy.cs`、`ProjectionScripts.RegisterCardCapability` |
-| 投影请求、序号与客机回合门 | `Terrias-Dev/Mechanics/ProjectionProtocolState.cs` |
-| 投影召唤与公开状态 | `Terrias-Dev/Application/ProjectionSummonService.cs` |
-| 权威 RoleTable 牌组配方 | `Terrias-Dev/Mechanics/ProjectionRoleDeckService.cs`、`ProjectionDeckRecipe.cs` |
-| Partner 队列与召唤轮权威事务 | `Terrias-Dev/Mechanics/ProjectionTurnCoordinator.cs`、`ProjectionSummonTurnTransactionLedger.cs` |
-| 精灵对象与 Partner 回合 | `Terrias-Dev/Mechanics/SpiritOtherObj.cs` |
-| 精灵冻结、召唤和同步 | `Terrias-Dev/Mechanics/SpiritBattleDeploymentService.cs`、`SpiritSummonService.cs` |
-| 精灵固定附着 UI | `Terrias-Dev/Hooks/Visual/SpiritAttachmentPresenter.cs` |
-| 正式友方阵位 | `Terrias-Dev/Mechanics/CompanionSlotService.cs` |
-| 真实友方名单 | `Terrias-Dev/Mechanics/CompanionFriendlyRosterService.cs` |
-| 心变状态与目标改写 | `Terrias-Dev/Mechanics/HeartChangeControlService.cs` |
-| 心变 Hook 接入 | `Terrias-Dev/Hooks/HeartChangeControlRuntime.cs` |
-| 投影与心变 RPC | `Terrias-Dev/Network/RpcProjectionCompanion.cs` |
-| 精灵 RPC | `Terrias-Dev/Network/RpcSpiritCompanion.cs` |
-
-## 14. 验收重点
-
-### 14.1 自动化验证
-
-- 共享 Runner：无合法动作、失败隔离、重复状态、超时、已提交失败、深复制，以及候选特征净化后仍可按稳定路由完成权威预检和出牌。
-- Terrias C#：Partner 队列、`Reserved → Ready → Completed/Failed` 权威事务、阶段先结束/生成先完成两种顺序、快照倒退与冲突拒绝、Actor-safe 牌组投影、基础行动、RoleTable 来源、配方 hash、错误分类、序号时钟、tombstone 与客机回合门。
-- 精灵专项：档案、注册表、意图和运行时行为。
-- 共享兼容：Aura.Shared 公共 API、三方消费者构建和 DLL 打包一致性。
-- 网络：RPC sender authority、协议版本和服务端请求边界。
-
-### 14.2 Unity 实机验证
-
-1. 主机和客机使用完全不同牌组，验证客机投影只使用客机 `RoleTable` 中的卡牌。
-2. 验证投影使用固定 3 能量与最多 5 张 Actor-safe 初始手牌；不安全卡不进入牌局，全部不安全时每轮可使用【投影·基础行动】。
-3. 验证玩家牌局不受投影弃牌、抽牌、焚毁和能量变化影响。
-4. 在玩家阶段召唤投影，分别验证“Actor 先生成”和“结束提交先到达”两种顺序；投影都必须在本轮既有 Partner/Enemy 之前自主出牌至少一次，下一轮只走原生队列且不重复行动。
-5. 验证投影与精灵同时存在时位置、血条、意图和行动顺序。
-6. 验证精灵 hover 面板、缩放、分辨率变化和拥有者死亡。
-7. 验证心变的伤害、治疗、Self、单目标和多目标行动。
-8. 验证主机与客机只产生一次伙伴伤害，召唤过程没有牌组分块 RPC。
-9. 模拟完成帧提前、延迟、重复和丢失，确认客机立即消费提前帧，并在停滞时发起限频状态查询。
-10. 验证胜利、失败、逃跑和重开后不存在残留伙伴、代理或控制状态。
-
-完整人工用例记录在仓库根目录的 `docs/game-test-plan-1.0.24605918.md`。
+| 投影请求、序号与客机回合门 | `src/Terrias/Runtime/Mechanics/ProjectionProtocolState.cs` |
+| 投影召唤与公开状态 | `src/Terrias/Runtime/Application/ProjectionSummonService.cs` |
+| 权威 RoleTable 牌组配方 | `src/Terrias/Runtime/Mechanics/ProjectionRoleDeckService.cs`、`ProjectionDeckRecipe.cs` |
+| Partner 队列与召唤轮权威事务 | `src/Terrias/Runtime/Mechanics/ProjectionTurnCoordinator.cs`、`ProjectionSummonTurnTransactionLedger.cs` |
+| 精灵对象与 Partner 回合 | `src/Terrias/Runtime/Mechanics/SpiritOtherObj.cs` |
+| 精灵冻结、召唤和同步 | `src/Terrias/Runtime/Mechanics/SpiritBattleDeploymentService.cs`、`SpiritSummonService.cs` |
+| 精灵固定附着 UI | `src/Terrias/Runtime/Hooks/Visual/SpiritAttachmentPresenter.cs` |
+| 正式友方阵位 | `src/Terrias/Runtime/Mechanics/CompanionSlotService.cs` |
+| 真实友方名单 | `src/Terrias/Runtime/Mechanics/CompanionFriendlyRosterService.cs` |
+| 心变状态与目标改写 | `src/Terrias/Runtime/Mechanics/HeartChangeControlService.cs` |
+| 心变 Hook 接入 | `src/Terrias/Runtime/Hooks/HeartChangeControlRuntime.cs` |
+| 投影与心变 RPC | `src/Terrias/Runtime/Network/RpcProjectionCompanion.cs` |
+| 精灵 RPC | `src/Terrias/Runtime/Network/RpcSpiritCompanion.cs` |
 
 ## 15. 当前边界与后续关注点
 

@@ -12,7 +12,7 @@ cross-dependency.
   - Use for current Unity concepts, editor/runtime behavior, packages,
     rendering, UI, scripting, profiling, and platform guidance.
 - Unity Scripting API: https://docs.unity3d.com/ScriptReference/index.html
-  - Use for UnityEngine API shape and class/member behavior when `Managed/`
+  - Use for UnityEngine API shape and class/member behavior when `src/host/Managed/`
     does not make intent obvious.
 - AssetBundles introduction:
   https://docs.unity3d.com/Manual/AssetBundlesIntro.html
@@ -32,7 +32,7 @@ cross-dependency.
   behavior.
 - Do not import an external architecture wholesale. Translate the idea into the
   repository's existing surfaces: `AuraSharedCore`, domain shared components,
-  `Terrias-Dev`, and `AuraToolsExp-Dev`.
+  `src/Terrias/Runtime`, and `src/AuraToolsExp/Runtime`.
 - If an external source reveals a durable rule for this project, add a short
   entry here with the source URL and the local project interpretation.
 - If a source is only useful for one debugging session, keep it in the task

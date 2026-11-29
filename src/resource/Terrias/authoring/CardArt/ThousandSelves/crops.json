@@ -1,0 +1,219 @@
+{
+  "source_size": [
+    1254,
+    1254
+  ],
+  "source_sha256": "144d7fba0d31306b901a318f5608da2287450290d69eb16a5559ece62845fdf4",
+  "order": "left-to-right, top-to-bottom; centered final card last",
+  "resized": "Black padding to square, then proportional Lanczos downsampling. No stretching.",
+  "cards": [
+    {
+      "index": 1,
+      "id": "initial",
+      "name": "千面·初相",
+      "source_box_xyxy": [
+        0,
+        0,
+        311,
+        308
+      ],
+      "original_size": [
+        311,
+        308
+      ],
+      "game_size_file": "../../../assets/Images/Card/ThousandSelves/initial.png"
+    },
+    {
+      "index": 2,
+      "id": "trace",
+      "name": "千面·留影",
+      "source_box_xyxy": [
+        311,
+        0,
+        626,
+        308
+      ],
+      "original_size": [
+        315,
+        308
+      ],
+      "game_size_file": "../../../assets/Images/Card/ThousandSelves/trace.png"
+    },
+    {
+      "index": 3,
+      "id": "smile",
+      "name": "千面·笑痕",
+      "source_box_xyxy": [
+        626,
+        0,
+        938,
+        308
+      ],
+      "original_size": [
+        312,
+        308
+      ],
+      "game_size_file": "../../../assets/Images/Card/ThousandSelves/smile.png"
+    },
+    {
+      "index": 4,
+      "id": "faces",
+      "name": "千面·百态",
+      "source_box_xyxy": [
+        938,
+        0,
+        1254,
+        308
+      ],
+      "original_size": [
+        316,
+        308
+      ],
+      "game_size_file": "../../../assets/Images/Card/ThousandSelves/faces.png"
+    },
+    {
+      "index": 5,
+      "id": "sorrow",
+      "name": "千面·悲喜",
+      "source_box_xyxy": [
+        0,
+        308,
+        311,
+        627
+      ],
+      "original_size": [
+        311,
+        319
+      ],
+      "game_size_file": "../../../assets/Images/Card/ThousandSelves/sorrow.png"
+    },
+    {
+      "index": 6,
+      "id": "switch",
+      "name": "诸我·易面",
+      "source_box_xyxy": [
+        311,
+        308,
+        626,
+        627
+      ],
+      "original_size": [
+        315,
+        319
+      ],
+      "game_size_file": "../../../assets/Images/Card/ThousandSelves/switch.png"
+    },
+    {
+      "index": 7,
+      "id": "encore",
+      "name": "诸我·续演",
+      "source_box_xyxy": [
+        626,
+        308,
+        938,
+        627
+      ],
+      "original_size": [
+        312,
+        319
+      ],
+      "game_size_file": "../../../assets/Images/Card/ThousandSelves/encore.png"
+    },
+    {
+      "index": 8,
+      "id": "borrow",
+      "name": "诸我·借锋",
+      "source_box_xyxy": [
+        938,
+        308,
+        1254,
+        627
+      ],
+      "original_size": [
+        316,
+        319
+      ],
+      "game_size_file": "../../../assets/Images/Card/ThousandSelves/borrow.png"
+    },
+    {
+      "index": 9,
+      "id": "other",
+      "name": "诸我·异相",
+      "source_box_xyxy": [
+        0,
+        627,
+        311,
+        924
+      ],
+      "original_size": [
+        311,
+        297
+      ],
+      "game_size_file": "../../../assets/Images/Card/ThousandSelves/other.png"
+    },
+    {
+      "index": 10,
+      "id": "cleanse",
+      "name": "诸我·洗面",
+      "source_box_xyxy": [
+        311,
+        627,
+        626,
+        924
+      ],
+      "original_size": [
+        315,
+        297
+      ],
+      "game_size_file": "../../../assets/Images/Card/ThousandSelves/cleanse.png"
+    },
+    {
+      "index": 11,
+      "id": "gild",
+      "name": "诸我·描金",
+      "source_box_xyxy": [
+        626,
+        627,
+        938,
+        924
+      ],
+      "original_size": [
+        312,
+        297
+      ],
+      "game_size_file": "../../../assets/Images/Card/ThousandSelves/gild.png"
+    },
+    {
+      "index": 12,
+      "id": "change",
+      "name": "诸我·更衣",
+      "source_box_xyxy": [
+        938,
+        627,
+        1254,
+        924
+      ],
+      "original_size": [
+        316,
+        297
+      ],
+      "game_size_file": "../../../assets/Images/Card/ThousandSelves/change.png"
+    },
+    {
+      "index": 13,
+      "id": "unity",
+      "name": "千面诸我·归一",
+      "source_box_xyxy": [
+        459,
+        924,
+        791,
+        1254
+      ],
+      "original_size": [
+        332,
+        330
+      ],
+      "game_size_file": "../../../assets/Images/Card/ThousandSelves/unity.png"
+    }
+  ]
+}

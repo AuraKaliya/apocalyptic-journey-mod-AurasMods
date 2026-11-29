@@ -16,8 +16,6 @@
 | 快照清单与反编译清单中的 `sourceManifestSha256` | 一致 |
 | 反编译清单 | 253 个程序集，完整输入，253 成功、0 失败 |
 
-清单：`开发参考资料/Managed快照/v1.0.24831968/managed.manifest.json`、`artifacts/game-reference/1.0.24831968/decompile.manifest.json`。
-
 这证明选用代码与仓库编译依据一致；本轮没有核对截图对应游戏进程的安装目录或运行中 DLL。大部分 Witch 方法有 Rougamo 包装，行为分析读取其 `_0024Rougamo_*` 实现体。
 
 ## 2. 进入战斗的调用链
@@ -102,7 +100,7 @@ effect（由 UIManager 查找的独立特效容器；其父级需查场景资源
 
 `UIManager.Awake()` 分别查找 `Canvas`、`Upper Canvas`、`effect`。普通 `ShowUI` 从 `UI/{uiName}` 加载到 `canvasTf`；场景型窗口使用另一条直接实例化路径。`UIBase.Show()` 还会按 `IsUpperUI` 调整父级。上述三个容器的完整祖先关系及渲染参数没有由这些 C# 创建。
 
-证据：[UIManager.cs:1131](D:/Project/Apocalypic-journey-mods-creator/ModExp/开发参考资料/反编译文件夹v1.0.24831968/Witch/Witch/UI/UIManager.cs:1131)、[UIBase.cs:488](D:/Project/Apocalypic-journey-mods-creator/ModExp/开发参考资料/反编译文件夹v1.0.24831968/Witch/Witch/UI/UIBase.cs:488)、[FightUI.cs:2683](D:/Project/Apocalypic-journey-mods-creator/ModExp/开发参考资料/反编译文件夹v1.0.24831968/Witch/Witch/UI/Window/FightUI.cs:2683)、[TopBarUI.cs:1115](D:/Project/Apocalypic-journey-mods-creator/ModExp/开发参考资料/反编译文件夹v1.0.24831968/Witch/Witch/UI/Window/TopBarUI.cs:1115)、[BattleHudHost.cs:17](D:/Project/Apocalypic-journey-mods-creator/ModExp/Terrias-Dev/Hooks/Ui/BattleHudHost.cs:17)。
+证据：[UIManager.cs:1131](D:/Project/Apocalypic-journey-mods-creator/ModExp/开发参考资料/反编译文件夹v1.0.24831968/Witch/Witch/UI/UIManager.cs:1131)、[UIBase.cs:488](D:/Project/Apocalypic-journey-mods-creator/ModExp/开发参考资料/反编译文件夹v1.0.24831968/Witch/Witch/UI/UIBase.cs:488)、[FightUI.cs:2683](D:/Project/Apocalypic-journey-mods-creator/ModExp/开发参考资料/反编译文件夹v1.0.24831968/Witch/Witch/UI/Window/FightUI.cs:2683)、[TopBarUI.cs:1115](D:/Project/Apocalypic-journey-mods-creator/ModExp/开发参考资料/反编译文件夹v1.0.24831968/Witch/Witch/UI/Window/TopBarUI.cs:1115)、[BattleHudHost.cs:17](../../src/Terrias/Runtime/Hooks/Ui/BattleHudHost.cs)。
 
 ## 4. 对视觉方案有直接影响的原生细节
 

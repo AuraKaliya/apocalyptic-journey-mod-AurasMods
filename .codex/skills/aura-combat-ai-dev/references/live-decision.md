@@ -23,9 +23,3 @@ player interruption, terminal battle, canceled search and failed native
 transaction. Model health only records failures the current model contract
 owns. UI or gameplay transaction failures should not silently become training
 labels or model technical faults.
-
-[Acceptance](../../../../docs/AuraCombatAI/07-测试与发布验收.md) defines
-offline and real-game evidence.
-`tools/Test-AuraCombatAi.ps1` covers shared AI behavior;
-the former knowledge and CLI gates are retired with their product chain.
-Include the owning tool suite and new-core checks for player adapter changes.

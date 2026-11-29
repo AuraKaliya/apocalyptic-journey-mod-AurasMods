@@ -5,6 +5,8 @@ description: Develop Aura gameplay AI, exact simulation, model artifacts and tra
 
 # Aura Combat AI Dev
 
+旧实现参考。重构时先商定系统行为和[阶段验收条件](../aura-project-dev/references/validation.md)。
+
 Start with the [AI contract index](../../../docs/AuraCombatAI/README.md).
 It distinguishes current production behavior, training/shadow capabilities and
 planned designs. A target architecture is not evidence that an online path is
@@ -44,16 +46,3 @@ surface. Avoid loading the playback skill for training Replay Warehouse data.
 - Change writers, supported readers, fixtures, examples and docs together for a
   protocol cutover; follow the
   [complete-solution gate](../aura-complete-solution-gate/SKILL.md).
-
-## Validation
-
-Inspect the shared matrix's combat-ai/foundation steps and their cost.
-Select behavior, knowledge, training-artifact, simulation-acceptance,
-storage-recovery and worker-integration checks according to the changed boundary.
-Full worker runs and archive maintenance are explicit work, not default checks
-for unrelated tool UI or shared edits.
-
-Use the [impact guide](../aura-project-dev/references/validation.md) for
-publication. Old Foundation build and maintenance entry points are retired;
-do not recreate them to satisfy historical instructions. Runtime model qualification requires the documented game evidence
-in addition to offline tests.

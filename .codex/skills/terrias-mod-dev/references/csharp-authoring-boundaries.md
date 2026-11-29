@@ -5,14 +5,14 @@ when checking game API shape through the indexed game reference project.
 
 ## Terrias Code Boundaries
 
-- `Terrias-Dev/Scripting/*Scripts.cs`: public static methods called directly by CSV script columns.
-- `Terrias-Dev/GameApi/*`: wrappers around game objects, `ScriptExecutor`, player APIs, buffs, cards, vars, audio, and safe runtime access.
-- `Terrias-Dev/Infrastructure/*`: constants, logging, dictionary helpers, parsing helpers, field IDs, and other low-level support.
-- `Terrias-Dev/Mechanics/*`: reusable implementation code shared by multiple scripting entry points. This directory is currently mostly flat; prefer a focused service/model file name over a new subdirectory unless the current repo already has a stable grouped area.
-- `Terrias-Dev/Hooks/*`: code that attaches to game methods, event listeners, UI points, map behavior, or lifecycle points.
-- `Terrias/Data/**/*.csv`: configuration rows and short `CS.Terrias.Dll.Scripting.*` calls.
-- `Terrias/Text/**/*.csv`: localized player-facing text that must match the Data rows when the table has a Text side.
-- `Terrias/SharedResources/audio.registry.json`: Terrias-carried voice
+- `src/Terrias/Runtime/Scripting/*Scripts.cs`: public static methods called directly by CSV script columns.
+- `src/Terrias/Runtime/GameApi/*`: wrappers around game objects, `ScriptExecutor`, player APIs, buffs, cards, vars, audio, and safe runtime access.
+- `src/Terrias/Runtime/Infrastructure/*`: constants, logging, dictionary helpers, parsing helpers, field IDs, and other low-level support.
+- `src/Terrias/Runtime/Mechanics/*`: reusable implementation code shared by multiple scripting entry points. This directory is currently mostly flat; prefer a focused service/model file name over a new subdirectory unless the current repo already has a stable grouped area.
+- `src/Terrias/Runtime/Hooks/*`: code that attaches to game methods, event listeners, UI points, map behavior, or lifecycle points.
+- `src/resource/Terrias/data/**/*.csv`: configuration rows and short `CS.Terrias.Dll.Scripting.*` calls.
+- `src/resource/Terrias/text/**/*.csv`: localized player-facing text that must match the Data rows when the table has a Text side.
+- `src/resource/Terrias/shared/audio.registry.json`: Terrias-carried voice
   declarations discovered and configured by AuraToolsExp; generic card-use
   audio remains tool-owned. Audio registry ids remain runtime ids and must not
   be rendered directly in player UI. Terrias still supplies only declarative
@@ -23,7 +23,7 @@ entry point, then call that entry point from CSV.
 
 ## Host Bridge
 
-`Terrias-Dev/Entry.cs` may use the game's XLua host objects, such as
+`src/Terrias/Runtime/Entry.cs` may use the game's XLua host objects, such as
 `ScriptExecutor.luaEnv`, to expose the Terrias C# assembly to CSV script calls.
 This bridge is necessary interop. It must not grow into production `.lua` files
 or old dynamic helper registration.
@@ -34,8 +34,8 @@ Use the indexed decompiled project only to verify production boundaries, method
 names, signatures, and comparable official script shape. Do not copy large
 chunks of decompiled code into the mod.
 
-The repository `Managed/` assemblies are authoritative for compilation. When
-they disagree with the decompiled snapshot, follow current `Managed/` and add a
+The repository `src/host/Managed/` assemblies are authoritative for compilation. When
+they disagree with the decompiled snapshot, follow current `src/host/Managed/` and add a
 compatibility wrapper if older signatures must remain supported.
 
 Load [the game reference workflow](game-reference-index.md) before searching.
@@ -44,7 +44,7 @@ the focused search routes. Record mismatches as versioned incident evidence.
 
 ## Managed Signature Drift
 
-- Compile against repository `Managed/` after it is updated.
+- Compile against repository `src/host/Managed/` after it is updated.
 - Interpret `MissingMethodException` as binary API drift first. Locate every
   direct caller before changing UI or gameplay logic.
 - Keep reflection in one `GameApi/` wrapper. Resolve the current signature,
@@ -115,10 +115,3 @@ the focused search routes. Record mismatches as versioned incident evidence.
   the game reference index.
 - Keep decompiled-reference findings out of `SKILL.md`; use them only to guide
   the current edit or record versioned corrections in the index.
-
-## Validation
-
-Select checks through the
-[impact guide](../../aura-project-dev/references/validation.md).
-The csharp profile builds once and passes SkipBuild to the behavior entry.
-Add content checks only when the affected Data/Text contract requires them.

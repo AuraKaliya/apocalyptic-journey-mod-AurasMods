@@ -16,9 +16,6 @@ Record only the useful facts:
 - final invariant and fix shape;
 - counterfactual rule that would have prevented the earlier wrong decision;
 - applicability boundary or counterexample;
-- whether the durable result belongs in skill text, a reference, behavior
-  test, deterministic script, compatibility/release gate, manual acceptance,
-  or only `.learnings`.
 
 ## Graduation Decision
 

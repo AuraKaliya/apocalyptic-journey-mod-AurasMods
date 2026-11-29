@@ -25,25 +25,10 @@ v1～v4 读取保留已有迁移链及旧稿备份。32×32 像素设计稿无�
 
 文件导入保留约 8 MiB、宽高不超过 4096 的边界。当前宿主的图片解码同时包含 Span 和数组重载，.NET Framework 产品精确绑定经 Managed 反射核对的 `LoadImage(Texture2D, byte[], bool)`。实际文件解码已在隔离游戏验证，未额外发布框架或运行库 DLL。
 
-## 验证
-
-- 工坊专项：759 项断言通过，包括比例、透明补边、裁剪位移、拉伸、透明阈值、色板转换、旧 32px 迁移、旧外部卡面待处理状态和成品旧数据读取。
-- AuraTools 全行为及拥有内容检查：2364 项断言通过，配置、协议和资源内容检查通过；未选择无关模型集成或媒体资源维护。
-- Unity：113 个截图场景及交互通过，覆盖四种窗口尺寸、不可读图集取样、半透明回读、素材浏览不改稿、再创作与导入的撤销、裁剪取消／确认／中断销毁、资源释放和缩略图边框。
-- [Unity 报告](../../output/unity/custom-cards/captures/report.json)的 [52 个生产源文件哈希](../../output/unity/custom-cards/production-source-hashes.json)与最终源文件一致。
-- [隔离实机报告](../../output/game-acceptance/workshop-canvas-20260926/workshop/report.json)中 `canvasArtwork=true`：实际游戏素材转换、真实 PNG 文件解码、裁剪取消／确认、阶级选项映射、旧卡面自动转换均通过。
-- 实机实际制作了一张临时卡牌，回读其压缩 RawData，确认完整携带已确认的 128px 画布；修改设计稿后成品保持独立。临时卡牌随后清理，仓库数量恢复。原用户存档未改变，无未处理异常。
-- 已查看实际游戏的 `native-artwork-recreation.png`、`native-crop-preview.png`，以及窄窗口裁剪和缩略图截图。
-
-主产品编译零警告、零错误，通过唯一发布事务更新仓库包，事务 ID `7f3964a6ba4948c3ad87014c34908ecf`。AuraTools Entry SHA256：`782C6C03144E1E388C8C7EE3AEA77D1D130708CEF97FFDB2BA4C16C622BFAC11`，与实机加载文件完全一致。
-
-本次为定向验证与开发包发布，游戏验收使用隔离安装与存档副本；没有进行其他领域的 comprehensive 发布认证或完整战斗／联机验收。
-
 ## 实现入口
 
-- [像素转换与迁移](../../AuraToolsExp-Dev/Features/CustomCards/CardBlueprintImage.cs)
-- [图像读取与所有权](../../AuraToolsExp-Dev/Features/CustomCards/CustomCardImageSource.cs)
-- [裁剪预览窗口](../../AuraToolsExp-Dev/Features/CustomCards/CustomCardCropDialog.cs)
-- [游戏素材浏览](../../AuraToolsExp-Dev/Features/CustomCards/CustomCardArtworkBrowser.cs)
-- [画布与工作区](../../AuraToolsExp-Dev/Features/CustomCards/CustomCardWorkshop.cs)
-- [图像行为验证](../../AuraToolsExp-Dev.Tests/CustomCardImageBehaviorTests.cs)
+- [像素转换与迁移](../../src/AuraToolsExp/Runtime/Features/CustomCards/CardBlueprintImage.cs)
+- [图像读取与所有权](../../src/AuraToolsExp/Runtime/Features/CustomCards/CustomCardImageSource.cs)
+- [裁剪预览窗口](../../src/AuraToolsExp/Runtime/Features/CustomCards/CustomCardCropDialog.cs)
+- [游戏素材浏览](../../src/AuraToolsExp/Runtime/Features/CustomCards/CustomCardArtworkBrowser.cs)
+- [画布与工作区](../../src/AuraToolsExp/Runtime/Features/CustomCards/CustomCardWorkshop.cs)

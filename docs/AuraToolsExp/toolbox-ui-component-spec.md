@@ -3,11 +3,11 @@
 状态：2026-09-22 已接入本轮生产实现。实施安排见
 [迭代方案](toolbox-ui-iteration-plan.md)，可视样板见
 [组件与布局样板](toolbox-ui-iteration-prototype.html)，实际覆盖与限制见
-[实施验收记录](toolbox-ui-iteration-acceptance.md)。本文件是组件合同，不以规格文字代替测试证据。
+实施验收记录。本文件是组件合同，不以规格文字代替测试证据。
 
 2026-09-22后续复查：本规格的配色、控件和状态继续使用；页面层的独立分组/自由换行已暴露对齐缺陷。
 页面组合现已按 [结构化布局设计](toolbox-structured-layout-design.md) 实施，
-实际结果见 [结构化布局验收](toolbox-structured-layout-acceptance.md)。
+实际结果见 结构化布局验收。
 
 ## 1. 视觉与职责
 

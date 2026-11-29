@@ -22,10 +22,7 @@ Sub_pack_event_03
 Sub_pack_event_repeat
 ```
 
-Do not restore removed historical ids unless the design is deliberately
-reopened and tests are updated first. Keep concrete old-id lists in
-`aura-skill-evolution` notes or deterministic validation scripts, not in this
-authoring reference.
+Retired event IDs belong to their original story chains. Reintroducing a chain requires an explicit design decision.
 
 Recommended CSV script calls:
 
@@ -51,7 +48,7 @@ Rules:
 - Put option rewards in `1Script` through `4Script`.
 - Put choice visibility and entry gating in `InitScript`.
 - Prefer compact C# entry-point calls in CSV, not long inline logic.
-- If multiple event rows share behavior, implement or reuse a helper in `Terrias-Dev/Scripting/EventScripts.cs` or the relevant C# support layer.
+- If multiple event rows share behavior, implement or reuse a helper in `src/Terrias/Runtime/Scripting/EventScripts.cs` or the relevant C# support layer.
 
 ## Text/EventList
 
@@ -69,8 +66,8 @@ Style:
 
 ## C# Placement
 
-- Put shared event option behavior in `Terrias-Dev/Scripting/EventScripts.cs`.
-- Put repeated player/game-var access behind `Terrias-Dev/GameApi/PlayerApi.cs`.
+- Put shared event option behavior in `src/Terrias/Runtime/Scripting/EventScripts.cs`.
+- Put repeated player/game-var access behind `src/Terrias/Runtime/GameApi/PlayerApi.cs`.
 - Put dialogue flow in `DialogueFlowRuntime` / `DialogueFlowService`, battle
   reward adjustment in `BattleRewardAdjustmentRuntime` /
   `BattleRewardAdjustmentService`, and runtime visual behavior in

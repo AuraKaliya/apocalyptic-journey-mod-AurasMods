@@ -1,7 +1,7 @@
 # AuraToolsExp 妙妙工具组件视觉重构方案
 
 > 2026-09-22：本轮生产控件和页面调整已实施，实际范围及实机证据见
-> [实施验收记录](toolbox-ui-iteration-acceptance.md)。本文后续章节保留此前V2设计历史。
+> 实施验收记录。本文后续章节保留此前V2设计历史。
 
 > 实机反馈后的下一轮目标见 [完整迭代方案](toolbox-ui-iteration-plan.md) 与
 > [组件规格](toolbox-ui-component-spec.md)。旧阶段的“已完成”不代表当前所有详情页已通过视觉验收。
@@ -328,7 +328,7 @@ NPOT 和无压缩是正确的；统一 Point 则不正确。当前 CanvasScaler 
 - 所有截图外框不触边、底层探针为零；
 - 15 张截图保持唯一哈希且无空白。
 
-## 10. 验收标准
+## 10. 视觉层级与交互目标
 
 - 第一眼仍然属于游戏原生设置窗口，但内部不再像金框组件拼贴。
 - 顶层标签最响，页头次之，模块标题再次，说明最弱。
@@ -348,13 +348,3 @@ NPOT 和无压缩是正确的；统一 Point 则不正确。当前 CanvasScaler 
 - 直接修改玩法模块或重新集中二级页所有权。
 
 本方案需要创作新的 UI 组件，但创作范围应限制在五个可复用基础资源和七个工具箱组件，不制作大面积装饰插画。
-
-实施产物：
-
-```text
-AuraToolsExp/ModResource/Images/UI/ToolboxV2/
-AuraToolsExp-Dev/Features/Settings/ToolboxVisualSpec.cs
-AuraToolsExp-Dev/Features/Settings/AuraToolsToolboxAssets.cs
-AuraToolsExp-Dev/Features/Settings/ToolboxV2Components.cs
-artifacts/AuraToolsExp/toolbox-v2-components-contact-sheet.png
-```

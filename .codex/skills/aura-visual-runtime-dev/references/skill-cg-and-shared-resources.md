@@ -3,10 +3,8 @@
 ## Authoritative contract
 
 Use the [unified CG contract](../../../../docs/AuraToolsExp/unified-cg-system-contract.md),
-[current registry source](../../../../AuraCgShared/AuraCgRegistry.cs) and
-[network runtime](../../../../AuraCgShared/AuraCgRuntime.cs). Query current
-schema/protocol values with `tools/Get-AuraProjectContext.ps1`; do not copy
-them into another operational guide.
+[current registry source](../../../../src/shared/domains/AuraCgShared/AuraCgRegistry.cs) and
+[network runtime](../../../../src/shared/domains/AuraCgShared/AuraCgRuntime.cs).
 
 CG registration describes subjectType, subjectIds, signals, optional match,
 scene and presentation. Role, card and event subjects share one matching and
@@ -19,7 +17,7 @@ registrations follow the current source/schema.
   The referenced registration, audio and CG manifests preserve that owner.
 - AuraTools discovery consumes actually loaded MODs and applies local effective
   configuration. Terrias does not actively install or trigger optional media.
-- AuraToolsExp-Dev/Features/Cg owns role/event settings, signal adapters and
+- src/AuraToolsExp/Runtime/Features/Cg owns role/event settings, signal adapters and
   scene source resolution. Features/SkillCg contains the remaining integration
   and visual bootstrap; it is not the complete configuration subsystem.
 - AuraCgShared owns matching, planning, media repositories, playback and network
@@ -55,15 +53,3 @@ Migrate supported old registration/configuration data at the owning reader.
 Keep only the current writer and runtime model. Do not restore historical
 per-feature canvases, private caches, damage-settlement RPCs or a Terrias
 playback fallback.
-
-## Validation
-
-Run focused CG and tool behavior checks. Add network behavior when authority or
-transport changes, bundle builds when bundle sources change, and a coherent
-product transaction when publishing C# changes. Use the
-[impact guide](../../aura-project-dev/references/validation.md).
-
-Verify role/card/event matching, contextual selection, shared preview/playback,
-owner-qualified resource resolution, disable/replace/teardown and next reuse.
-Unity media/render/layout changes need runtime evidence in addition to .NET
-tests.

@@ -1,6 +1,6 @@
 # 闭包构造与 BUFF 回调接线
 
-本轮属于 P2，产品范围为 AuraToolsExp；Terrias 和共享运行实现保持不变。版本记录为 `redesign/implementation-r16.json`。完整 P2 与普通本体闭包尚未通过。
+本轮属于 P2，产品范围为 AuraToolsExp；Terrias 和共享运行实现保持不变。 完整 P2 与普通本体闭包尚未通过。
 
 ## 编译、存储和恢复
 

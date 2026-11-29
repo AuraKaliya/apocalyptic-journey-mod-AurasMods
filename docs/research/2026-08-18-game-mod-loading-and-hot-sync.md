@@ -21,7 +21,6 @@
 ## 调研依据
 
 - 完整反编译快照：`开发参考资料/反编译文件夹v1.0.24605918`。
-- 反编译报告：253 个输入程序集全部成功，`ilspycmd 9.1.0.7988`，见 `artifacts/game-reference/1.0.24605918/decompile-report.md`。
 - 当前仓库 MOD 运行时：`Terrias-Dev`、`AuraToolsExp-Dev`、`AuraOnlineShared`、`AuraSharedCore`。
 - Terrias 和 AuraToolsExp 均面向 `net472`；当前 `Terrias/Scripts/Entry.dll`、`Aura.Shared.dll` 和 Detour Backend 的 AssemblyVersion 均为 `1.0.0.0`。
 
@@ -127,7 +126,7 @@ Lua 的全局 `LuaEnv` 在 `ScriptExecutor` 第一次初始化后常驻；加载
 
 加载器没有保存 `Assembly`/activation handle，也没有调用 MOD 的 `Shutdown`、`Dispose` 或 `Unload`。`hasDLL` 只被写入、不参与卸载。
 
-当前 Terrias 的 `Entry.Initialize()` 会注册共享层、数据所有权、资源、角色、视觉、音频、模式、网络、调度器和大量 hooks；没有对称的停用入口，见 `Terrias-Dev/Entry.cs:22-55`。AuraToolsExp 同样只有初始化入口，见 `AuraToolsExp-Dev/Entry.cs:16-41`。
+当前 Terrias 的 `Entry.Initialize()` 会注册共享层、数据所有权、资源、角色、视觉、音频、模式、网络、调度器和大量 hooks；没有对称的停用入口，见 `src/Terrias/Runtime/Entry.cs:22-55`。AuraToolsExp 同样只有初始化入口，见 `src/AuraToolsExp/Runtime/Entry.cs:16-41`。
 
 ### 9. 建立二级缓存和消费者
 
@@ -178,7 +177,7 @@ Lua 的全局 `LuaEnv` 在 `ScriptExecutor` 第一次初始化后常驻；加载
 - 修改本地 `ModConfig.json.Enabled`。
 - 若有变化，明确提示“需要重启游戏生效”。
 
-更重要的是，`BuildPlan()` 在房主和本机 `Enabled` 相同时直接跳过，因此**双方都启用但版本不同，也不会更新**：`AuraOnlineShared/AuraOnlineHostModSyncSession.cs:140-170`。
+更重要的是，`BuildPlan()` 在房主和本机 `Enabled` 相同时直接跳过，因此**双方都启用但版本不同，也不会更新**：`src/shared/domains/AuraOnlineShared/AuraOnlineHostModSyncSession.cs:140-170`。
 
 本地 manifest 也只有 `ModVersion`，没有文件清单/MVID/SHA-256；见 `AuraOnlineLocalModManifestBuilder.cs:51-84`。
 

@@ -231,9 +231,7 @@ Network 包含：
 
 Infrastructure 可以包装 Aura 核心设施，但不应包含卡牌、剧情、模式奖励等业务策略。当前 `TerriasCombatCardUiDiagnostics` 读取 GameApi 是一个诊断型例外，新基础工具不应据此普遍反向依赖业务适配层。
 
-## 11. 架构门禁
-
-`tools/Test-TerriasArchitecture.ps1` 既检查文件存在，也检查关键依赖规则和实现锚点，包括：
+## 11. 旧实现的依赖边界
 
 - handler registry 不退化；
 - Scripting 不直连 Hooks 或裸事件；
@@ -242,8 +240,6 @@ Infrastructure 可以包装 Aura 核心设施，但不应包含卡牌、剧情�
 - 模式启动、准备、UI teardown、pool、缓存和性能设置保持在指定边界；
 - CSV C# 目标只进入 Scripting；
 - Dialogue CSV 不直连 C#。
-
-`tools/Test-TerriasCSharp.ps1` 使用聚焦测试工程编译选定源码和 stubs，验证关键业务与兼容行为。它不是完整游戏集成测试，因此仍需正式构建和内容验证。
 
 ## 12. 新代码放置决策
 

@@ -17,4 +17,4 @@ Buff 的正面效果排除规则归 `TerriasBuffClassificationPolicy`；GameApi 
 | ElementalCombat | 元素/场地/命座/余烬的提交事件由 Application 驱动 Network | 元素规则、场地同步、命座、冒险持久化 |
 | CombatPresentation | 卡牌索引和展示失效通知使用规则层接口，Hooks 负责表现与订阅 | 卡牌失效、真实出牌生命周期、生产编译 |
 
-每条具体来源与目标层见 `tools/architecture-boundary-exceptions.json`。每批完成后必须移除对应许可并降低 `maxExceptions`；不能单改标签、目录或提高预算来通过门禁。当前门禁仍检查所有生产文件、别名与完整限定类型，禁止新增跨层环。
+每批完成后必须移除对应许可并降低 `maxExceptions`；不能单改标签、目录或提高预算来通过门禁。 当前门禁仍检查所有生产文件、别名与完整限定类型，禁止新增跨层环。

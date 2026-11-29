@@ -16,7 +16,7 @@ Use this reference when adding or editing Data/Text rows. The first row is the s
 
 ## Card
 
-`Terrias/Data/Card/*.csv` fields:
+`src/resource/Terrias/data/Card/*.csv` fields:
 
 - `Id`: local card id.
 - `Rarity`: rarity number.
@@ -31,7 +31,7 @@ Use this reference when adding or editing Data/Text rows. The first row is the s
 - `Action`: usually `Attack` for attack cards.
 - `PackBelong`: full card-pack id.
 
-`Terrias/Text/Card/*.csv` fields include `Type`, `Name`, localized names, and localized descriptions.
+`src/resource/Terrias/text/Card/*.csv` fields include `Type`, `Name`, localized names, and localized descriptions.
 
 Required card checks:
 
@@ -43,7 +43,7 @@ Required card checks:
 
 ## Buff
 
-`Terrias/Data/Buff/*.csv` fields:
+`src/resource/Terrias/data/Buff/*.csv` fields:
 
 - `InitScript`: display setup.
 - `ApplyScript`: runs when Buff is applied.
@@ -56,7 +56,7 @@ Use Buffs for persistent effects and event hooks. Pair event registration with c
 
 ## Relic
 
-`Terrias/Data/Relic/*.csv` fields:
+`src/resource/Terrias/data/Relic/*.csv` fields:
 
 - `Rarity`
 - `OwnScript`: when acquired.
@@ -67,7 +67,7 @@ Use Buffs for persistent effects and event hooks. Pair event registration with c
 When a relic's displayed state can change, expose that update through the C#
 relic script or a supporting wrapper instead of inline CSV logic.
 
-`Terrias/Text/Relic/*.csv` includes display text fields for relic names, descriptions, and tags. `Text/Relic.Tag` can be appended by UI display paths; keep it blank unless a visible relic label is intentionally needed. It is not the same as `Data/Relic.PackBelong` or any logic script field.
+`src/resource/Terrias/text/Relic/*.csv` includes display text fields for relic names, descriptions, and tags. `Text/Relic.Tag` can be appended by UI display paths; keep it blank unless a visible relic label is intentionally needed. It is not the same as `Data/Relic.PackBelong` or any logic script field.
 
 ## CardPack
 

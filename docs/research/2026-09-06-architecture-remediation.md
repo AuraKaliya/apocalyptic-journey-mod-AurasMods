@@ -29,10 +29,6 @@
 
 发布事务 `51357eaf346845508c4f81c9ee8bae9b`，输入指纹 `195D0A5CFE7869E89639191B5D5FBD170A1B1E92964CBD161EF8494455B8B8F5`。最终安装状态 Verified；AuraToolsExp 256 个文件、Terrias 911 个文件，合计核验 1,167 个，变更 41 个。用户存档与 ModsData 未改写。
 
-- [验证收据](../../artifacts/shared-release/Release/validation.json)
-- [完整包清单](../../artifacts/shared-release/Release/shared-package-manifest.json)
-- [安装与备份收据](../../artifacts/product-deploy/51357eaf346845508c4f81c9ee8bae9b/deployment.json)
-
 两份产品包的 Aura.Shared 哈希均为 `8B04EDE1F5A9C5039F0EEFD2EEBFE8DEFA163848A8ACEF110C86B791B19512AC`；AuraTools Entry 为 `A48351E9E39981D90E1188ACB59932ACF8B09BB252DAA14DA46DB1876780E25B`；Terrias Entry 为 `CC876EF307800D1A731C06401E8B143165D73540918CA39A538491C0472F4F1D`。
 
 部署演练发现日志原子替换的空字符串参数问题，已改为显式保留上一份耐久日志，并在 PowerShell 7 与 Windows PowerShell 5.1 中测试连续替换。此前事务 `428d76d9b992407eb3e38b1ea77194b4` 的 41 个文件已恢复并核验，状态为 RolledBack；最终事务在修正后的流程中重新发布并安装成功。失败记录保留用于审计。

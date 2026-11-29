@@ -5,7 +5,9 @@ description: Develop AuraToolsExp modules, settings, presets, local configuratio
 
 # AuraTools Dev
 
-AuraToolsExp is the tool product. Implement in AuraToolsExp-Dev and keep
+旧实现参考。重构时先商定系统行为和[阶段验收条件](../aura-project-dev/references/validation.md)。
+
+AuraToolsExp is the tool product. Implement in src/AuraToolsExp/Runtime and keep
 AuraToolsExp package configuration/resources aligned. Tool code consumes shared
 contracts and must not use Terrias internals as a framework.
 
@@ -48,15 +50,3 @@ Specialist routes:
   evidence must not be converted into invented success or universal failure.
 - Adventure archives and battle replay may share a database while retaining
   separate table ownership and deletion semantics.
-
-## Validation and publication
-
-Use `tools/Test-AuraToolsExp.ps1` for module/config behavior and owned content.
-Use the [impact guide](../aura-project-dev/references/validation.md) for shared,
-ABI, packaging and specialist checks.
-
-Publish tool-only C# with `tools/Build-AuraToolsExpDll.ps1`; its transaction
-requires unchanged shared dependencies and preserves Terrias. Use the full
-consumer transaction only for an authorized shared/product change. Verify Unity pages with the
-production module inventory and representative sizes; .NET tests cannot prove
-layout, input, media release or the next window reuse.

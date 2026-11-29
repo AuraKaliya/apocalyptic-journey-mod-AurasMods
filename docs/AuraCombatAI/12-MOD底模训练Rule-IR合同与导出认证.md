@@ -547,28 +547,6 @@ PatchPrograms
 
 建议创建可分发 Skill：
 
-```text
-aura-combat-ai-mod-export/
-  SKILL.md
-  agents/
-    openai.yaml
-  references/
-    package-schema.md
-    rule-ir-schema.md
-    entity-coverage.md
-    state-contract.md
-    conformance-gates.md
-    csharp-mapping-patterns.md
-  scripts/
-    inventory-mod.ps1
-    validate-package.ps1
-    build-conformance-plan.ps1
-    compare-receipts.ps1
-    seal-package.ps1
-  assets/
-    content-package-v2/
-```
-
 ### Skill 触发范围
 
 当用户要求为内容 MOD 导出、补齐、校验、审查或升级底模训练包、Rule IR、角色主体目录、状态合同或认证案例时使用。

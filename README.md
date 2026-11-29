@@ -1,63 +1,23 @@
-# Aura MOD workspace
+# Aura MOD
 
-本仓库开发《魔女的终末旅途》的 Terrias 内容 MOD、AuraToolsExp 工具 MOD、
-Aura 共享运行时，以及独立战斗模拟与训练工具。
+本仓库保存《魔女的终末旅途》的 Terrias 内容 MOD、AuraToolsExp 工具 MOD，以及两个产品使用的共享实现。
 
-## 项目地图
-
-| 目录 | 职责 |
+| 内容 | 位置 |
 | --- | --- |
-| Terrias / Terrias-Dev | 游戏加载的内容包 / C# 实现 |
-| AuraToolsExp / AuraToolsExp-Dev | 游戏加载的工具包 / C# 实现 |
-| AuraSharedRuntime-Dev | 将共享组件编译为 Aura.Shared.dll |
-| AuraSharedCore、各 Aura*Shared 与 ArbiterShared | 通用基础设施与共享领域运行时 |
-| AuraToolsExp 自动战斗重建 | 旧专用训练链已退役；当前实现状态见 AI 文档索引 |
-| Managed / 开发参考资料 | 当前编译程序集 / 本地宿主反编译资料 |
-| tools / *Tests | 构建、发布、内容检查和行为验证 |
-| TestMods | 显式维护的历史原型，不进入产品发布 |
-| docs / .codex/skills | 产品契约与领域文档 / 开发任务指引 |
+| Terrias 玩法、事件与宿主接入 | [Terrias Runtime](src/Terrias/Runtime/) |
+| Terrias 的卡牌、角色、文本与资源 | [Terrias](src/resource/Terrias/) |
+| AuraToolsExp 工具模块与战斗逻辑 | [AuraToolsExp Runtime](src/AuraToolsExp/Runtime/)、[BattleCore](src/AuraToolsExp/BattleCore/) |
+| AuraToolsExp 配置和资源 | [AuraToolsExp](src/resource/AuraToolsExp/) |
+| 共享程序集的源码范围 | [Aura.Shared.csproj](src/shared/Aura.Shared/Aura.Shared.csproj) |
+| 游戏宿主程序集与原生依赖 | [Managed](src/host/Managed/)、[Plugins](src/host/Plugins/) |
+| 旧玩法、架构和美术设计参考 | [Terrias 技术索引](docs/Terrias/README.md)、[AuraToolsExp](docs/AuraToolsExp/)、[战斗 AI](docs/AuraCombatAI/README.md)、[项目 skills](.codex/skills/) |
 
-正式消费者以[消费者清单](tools/shared-consumers.json)为准。
-生成目录与本地训练数据不等于待维护的产品源码；清理前核对调用方和归属。
+## 当前设计与目录
 
-## 开发入口
+[双 Mod 架构讨论稿](docs/重构设计/README.md)列出实际目录、游戏包映射、两个产品的模块划分、共享依赖和逐模块验收要点。编译输出放在 `build/`；可安装包使用 `dist/<Mod>/`，本地其他资料使用 `materials/`。
 
-- [项目 skill 与任务路由](.codex/skills/aura-project-dev/SKILL.md)
-- [验证选择与发布规则](.codex/skills/aura-project-dev/references/validation.md)
-- [Terrias 技术文档](docs/Terrias/README.md)
-- [AuraTools 模块与配置](docs/AuraToolsExp/toolbox-settings-and-module-architecture-design.md)
-- [角色 MOD 的 CG 配置手册与示例](docs/AuraToolsExp/character-mod-cg-configuration-guide.zh-CN.md)
-- [自动战斗、仿真与训练](docs/AuraCombatAI/README.md)
-- [架构决策与遗留边界](docs/Terrias/13-架构决策与迁移门禁.md)
-- [skill 维护](.codex/skills/aura-skill-evolution/SKILL.md)
+## 重构约定
 
-读取当前消费者、测试入口、CG 协议与反编译候选：
+两个 MOD 将重新设计，允许破坏式、不兼容的改动。现有代码、资源、设计文档和 skill 用于盘点已有能力、讨论取舍。新架构和最终玩法以接下来的设计为准。
 
-```powershell
-tools/Get-AuraProjectContext.ps1
-```
-
-该命令只读。反编译候选按版本排序，不表示它与当前游戏或 Managed 自动匹配。
-
-## 构建与验证
-
-产品 C# 修改使用统一事务构建：
-
-```powershell
-tools/Build-MainSharedConsumers.ps1
-```
-
-它构建共享程序集与两个产品，随后发布到仓库内的 MOD 包；直接
-`dotnet build <project>` 只编译，不发布游戏包。游戏安装目录的部署是另一个步骤。
-
-Terrias 常规 C# 构建和测试可统一选择：
-
-```powershell
-tools/Test-TerriasGate.ps1 -Profile csharp
-```
-
-无需先单独 Build。其它检查按验证指南选择，完整发布矩阵不作为日常默认检查。
-仅更新 AuraToolsExp 时使用 `tools/Build-AuraToolsExpDll.ps1`，保留公共依赖身份且不构建或发布 Terrias。旧 Foundation 训练器及其发布入口已退役。
-
-skill 检查工具的依赖与命令见
-[维护验证](.codex/skills/aura-skill-evolution/references/validation.md)。
+先为各系统明确完整的玩法和行为、自动测试、所需日志与分析方法，以及手动验收步骤和通过条件，再统一安排分阶段开发。每个阶段覆盖该阶段设计中的全部内容。阶段内只执行自动测试；阶段完成表示已具备手动验收条件。手动验收失败时，保留复现操作和对应日志，分析原因并据此制定下一阶段方案。

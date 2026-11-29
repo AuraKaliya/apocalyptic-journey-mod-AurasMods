@@ -16,7 +16,7 @@
 
 ## 配置
 
-配置位于 [visual.registry.json](D:/Project/Apocalypic-journey-mods-creator/ModExp/Terrias/visual.registry.json)。文件按现有视觉注册表生命周期载入，修改后重新载入 MOD/重启游戏生效。
+配置位于 [visual.registry.json](../../../src/resource/Terrias/definitions/visual.registry.json)。文件按现有视觉注册表生命周期载入，修改后重新载入 MOD/重启游戏生效。
 
 ```json
 "fieldPresentation": {
@@ -55,15 +55,7 @@
 
 三个首版背景通过内置 imagegen 生成，原图按工具输出复制到 MOD，未进行额外位图编辑：
 
-- [月之领域](D:/Project/Apocalypic-journey-mods-creator/ModExp/Terrias/ModResource/Images/Field/moon_domain.png)
-- [灼热天幕](D:/Project/Apocalypic-journey-mods-creator/ModExp/Terrias/ModResource/Images/Field/scorching_canopy.png)
-- [轮回花庭](D:/Project/Apocalypic-journey-mods-creator/ModExp/Terrias/ModResource/Images/Field/samsara_garden.png)
-- [完整提示词](D:/Project/Apocalypic-journey-mods-creator/ModExp/docs/Terrias/design/field-background-prompts.json)
-
-## 验证入口
-
-`tools/Test-TerriasFieldPresentation.ps1` 检查视觉插值、快速替换、快照重复、层数上限、低动态、清理、异常隔离、配置和背景资源。
-
-`tools/Test-TerriasFieldPresentationUnity.ps1 -UnityPath <Unity 6000.0.46f1 的 Unity.exe> -GameDataDirectory <游戏 Data 目录>` 使用当前生产渲染源码，在 Unity/URP 中检查实际像素变化、原生卡面保护、射线交互、缺图退化、开关、重复战斗及结算取消。它提取安装包中的 Forest 图层用于验证场景，输出截图及带源文件 SHA-256 的结果。此场景中的控制器边界使用测试替身；截图不冒充完整实机战斗。
-
-渲染证据在 `output/field-presentation-unity`，成功运行后生成 `latest.json`。正式产品构建/发布仍使用 `tools/Build-TerriasDll.ps1` 进入统一主产品事务；复制到游戏安装目录使用 `tools/Deploy-AuraProducts.ps1`。
+- [月之领域](../../../src/resource/Terrias/assets/Images/Field/moon_domain.png)
+- [灼热天幕](../../../src/resource/Terrias/assets/Images/Field/scorching_canopy.png)
+- [轮回花庭](../../../src/resource/Terrias/assets/Images/Field/samsara_garden.png)
+- [完整提示词](field-background-prompts.json)

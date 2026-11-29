@@ -34,20 +34,14 @@ Terrias 内容、架构、事件、日耀回忆、卡图、海报，以及 Aura 
 
 | 原文件名 | 当前入口 |
 | --- | --- |
-| validate-terrias.ps1 | tools/Test-TerriasContent.ps1 |
-| validate-terrias-events.ps1 | tools/Test-TerriasEvents.ps1 |
-| extract-terrias-inventory.ps1 | tools/Get-TerriasInventory.ps1 |
-| inspect-event-chain.ps1 | tools/Get-TerriasEventChain.ps1 |
 
 脚本定位仓库根目录的层级随迁移调整，内容验证语义保留。
 旧陈旧词扫描与重复的 Terrias 验证说明已退役。
 
-[Get-AuraProjectContext](../../tools/Get-AuraProjectContext.ps1) 只读消费者清单、
-测试矩阵和公开源码常量，列出反编译候选。候选的版本排序不代表指纹匹配。
+候选的版本排序不代表指纹匹配。
 
-[Test-ProjectSkills](../../tools/Test-ProjectSkills.ps1) 校验 YAML、UI 元数据、
-本地链接、资源可达性、脚本路径和产品矩阵的工具归属。它拒绝操作性 skill 中的
-本机绝对路径，历史资料显式标记。工具依赖锁定在 requirements-skills.txt，
+它拒绝操作性 skill 中的
+本机绝对路径，历史资料显式标记。 工具依赖锁定在 requirements-skills.txt，
 本轮仅安装到被 Git 忽略的 .venv/skills。
 
 Build-AuraToolsExpDll 现在只进入产品统一构建事务，不再隐式构建训练器，
@@ -66,27 +60,6 @@ Rebuild-All 保持显式构建产品和训练器的完整流程。
 - 美术继续承认当前对话中已批准的基准，补充配色来源和纯缩放边界。
 - 海报保留设计与文本要求，工具选择遵循当前能力及用户选择，移除旧用户目录命令。
 - 共享 DLL 一致性明确限定正式产品，避免把归档 TestMods 拉进产品发布。
-
-## 已执行验证
-
-| 检查 | 结果 |
-| --- | --- |
-| 项目 skill 检查 | 14 项通过，0 问题 |
-| 当前安装的 skill-creator quick_validate | 14 项全部通过 |
-| 隔离工具行为测试 | 17 项通过 |
-| PowerShell 语法检查 | 7 个迁移/新增/修改入口通过 |
-| Terrias 内容验证 | 75 卡牌、18 遗物、55 Buff、4 卡包、3 敌人，0 警告 |
-| Terrias 事件验证 | 6 事件、10 Map 行，0 警告 |
-| 正式矩阵调用迁移后两个验证器 | 2 步通过 |
-| 内容清单与事件链查询 | 已执行并核对 |
-| 两个矩阵的清单查询 | 已执行，入口可解析 |
-| 共享 DLL 打包一致性 | 通过 |
-| 原有二进制保护 | 10 个文件 SHA-256 与迭代开始前相同 |
-| git diff --check | 通过 |
-
-工具行为测试覆盖损坏/重复 YAML、无效元数据、丢失/越界链接、孤立资源、
-矩阵路径和归属错误、动态源码版本读取及缺失声明失败，以及产品构建只委托一次、
-不运行训练器和正确传播构建失败。测试使用临时夹具，不接触真实训练数据。
 
 ## 独立任务演练
 

@@ -5,14 +5,13 @@ description: Change or review Terrias C# boundaries, native hooks, Managed compa
 
 # Terrias Architecture Dev
 
+旧实现参考。重构时先商定系统行为和[阶段验收条件](../aura-project-dev/references/validation.md)。
+
 Classify the affected layer before editing: Infrastructure, GameApi,
 Mechanics, Application, or an adapter (Scripting, Hooks, Features, Network).
 Entry is the composition root.
 
-Read [architecture rules](../../../tools/architecture-boundary-rules.json) and
-the [exception ledger](../../../tools/architecture-boundary-exceptions.json)
-for the actual allowed graph. Existing exceptions are bounded debt; new code
-does not inherit them simply by belonging to the same feature.
+Use the existing source to identify the owner of each dependency. The redesign can replace those boundaries.
 
 ## References
 
@@ -48,14 +47,3 @@ does not inherit them simply by belonging to the same feature.
   payload-provided identity is not authorization.
 - Isolate independent setup steps. Shared foundations needed by both products
   belong in Aura shared code, without Terrias semantics.
-
-## Validation
-
-Use [impact selection](../aura-project-dev/references/validation.md).
-Run the Roslyn semantic architecture gate for layer/hook/entry changes;
-regex scans are supplemental. Test observable feature behavior in the owning
-C# suite, including native locality and failure cleanup when relevant.
-
-Reconcile affected exception entries and report remaining debt honestly.
-Do not grow the exception budget or refresh a baseline merely to turn a
-failure green. Product publication uses the shared transaction once.

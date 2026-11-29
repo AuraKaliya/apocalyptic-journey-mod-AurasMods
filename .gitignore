@@ -1,160 +1,68 @@
-# Local game references and machine-specific source dumps.
+# Local outputs and reference material.
+/build/
+/dist/
+/materials/
+/tmp/
+/output/
+/outputs/
+/artifacts/
+/ModsData/
+/.codex/tmp/
 /开发参考资料/
-# External reference checkout; its contents are versioned by its own repository.
 /apocalyptic-journey-mod-tutorial/
 
-# Operating-system and editor metadata.
-.DS_Store
-Thumbs.db
-Desktop.ini
+# .NET and editor-generated state.
+[Bb]in/
+[Oo]bj/
 .vs/
 .vscode/
 .idea/
-*.suo
 *.user
+*.suo
 *.userprefs
 *.sln.docstates
 *.DotSettings.user
-*.swp
-*.swo
-*~
-
-# .NET build, test, coverage, benchmark, and local tool caches.
-[Bb]in/
-[Oo]bj/
+*.pdb
 [Tt]est[Rr]esults/
-[Bb]enchmark[Dd]ot[Nn]et.[Aa]rtifacts/
+*.trx
+/coverage/
 .dotnet/
 .nuget/
-*.pdb
-*.ilk
-*.iobj
-*.ipdb
-*.tlog
-*.lastbuildstate
-*.trx
-*.coverage
-*.coveragexml
-/coverage/
-/htmlcov/
 
-# Unity transient state. Source Assets, Packages, ProjectSettings, and source
-# .meta files remain addable; generated mirrors are scoped in project ignores.
+# Unity workspaces and imported caches.
 [Ll]ibrary/
 [Tt]emp/
-[Bb]uild/
-[Bb]uilds/
 [Ll]ogs/
 [Uu]ser[Ss]ettings/
-[Mm]emoryCaptures/
-[Rr]ecordings/
-sysinfo.txt
-crash.dmp
-*.pidb
-*.booproj
-*.svd
-*.mdb
-*.opendb
-*.VC.db
-*.unitypackage
-*.apk
-*.aab
+/src/resource/Terrias/authoring/UnityProject/
+/src/resource/AuraToolsExp/authoring/UnityProject/
 
-# Unity-generated IDE files for the repository's standalone preview projects.
-/TerriasCardFrameDebug/*.csproj
-/TerriasCardFrameDebug/*.sln
-/TerriasCardFrameDebug/*.user
-/AuraCardFrameFxLab/*.csproj
-/AuraCardFrameFxLab/*.sln
-/AuraCardFrameFxLab/*.user
-/AuraToolsUnityUiPreview/*.csproj
-/AuraToolsUnityUiPreview/*.sln
-/AuraToolsUnityUiPreview/*.user
-/AuraToolsUnityUiPreview/Assets/AuraToolsUnityUiPreview/GeneratedDetailComponents/
-/AuraToolsUnityUiPreview/Assets/AuraToolsUnityUiPreview/GeneratedDetailComponents.meta
+# Local runtime binaries and generated visual bundles.
+/src/resource/Terrias/assets/VisualBundles/terrias_visuals
+/src/resource/AuraToolsExp/assets/VisualBundles/auratools_visuals
+/src/resource/AuraToolsExp/runtime/ffmpeg/win-x64/
+/TestMods/ChatExp/SharedResources/Chat/catalog.auraenc
 
-# Node, browser automation, and package-manager state.
-node_modules/
-.npm/
-.pnpm-store/
-.yarn/
-.playwright/
-.playwright-cli/
-playwright-report/
-test-results/
-blob-report/
-
-# Python bytecode, environments, and analysis caches.
+# Local scripting environments, machine files and credentials.
 __pycache__/
-*.py[cod]
-*$py.class
+*.pyc
 .pytest_cache/
-.mypy_cache/
-.ruff_cache/
-.tox/
-.nox/
+*.pyo
 .venv/
-venv/
-env/
-.coverage
-
-# Logs, temporary files, crash state, and patch leftovers.
-*.log
-*.tmp
-*.temp
-*.bak
-*.orig
-*.rej
-*.pid
-*.dmp
-
-# Secrets and per-developer environment configuration.
+node_modules/
 .env
 .env.*
 !.env.example
-*.pem
 *.key
+*.pem
 *.pfx
 *.p12
-
-# Runtime saves, diagnostics, training state, and reproducible work output.
-/ModsData/
-/tmp/
-/.codex/tmp/
-/output/
-/outputs/
-/AuraToolsExp/TrainingWorker/.publish-staging/
-/artifacts/AuraToolsExp/toolbox-*-contact-sheet.png
-
-# Local investigation evidence, database copies, and dated UI capture/export
-# bundles. Authored documentation, prototypes, test tools, and product assets
-# remain trackable; these generated files remain available locally.
-/artifacts/adventure-cg-fix/
-/docs/AuraToolsExp/assets/layout-v[0-9]*-20[0-9]*/
-/docs/AuraToolsExp/assets/ui-audit-20[0-9]*/
-/docs/AuraToolsExp/assets/ui-iteration-20[0-9]*/
-
-# Rebuildable Unity visual-bundle workspace.
-/Terrias-Dev/VisualAssets/UnityProject/
-/AuraToolsExp-Dev/VisualAssets/UnityProject/
-
-# Rebuildable shipped binary destinations. Existing tracked release binaries
-# remain tracked; these rules prevent accidental addition of new binaries.
-/Terrias/Scripts/*
-!/Terrias/Scripts/Aura.Skin.Native.dll
-/AuraToolsExp/Scripts/*
-!/AuraToolsExp/Scripts/Aura.Skin.Native.dll
-!/AuraToolsExp/Scripts/0Harmony.dll
-!/AuraToolsExp/Scripts/AuraToolsExp.BattleCore.dll
-/TestMods/SanGuoShaExp/Scripts/
-/TestMods/*.dll
-/artifacts/shared-release/
-/artifacts/replay-performance-deploy/
-/artifacts/product-deploy/
-
-
-
-/artifacts
-
-/outputs
-/output
+*.log
+*.tmp
+*.bak
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+Desktop.ini

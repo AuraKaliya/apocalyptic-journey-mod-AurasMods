@@ -9,8 +9,8 @@ For a new benchmark, locate palette evidence in this order:
 
 1. Current user instructions and approved series design.
 2. The relevant [Terrias design document](../../../../docs/Terrias/design)
-   and existing series review under tools/previews/card-art.
-3. [The scoped palette memo](../../../../卡包色系备忘.txt), only for the
+   and existing series review under src/resource/Terrias/authoring/CardArt.
+3. [The scoped palette memo](../../../../docs/Terrias/美术参考/卡包色系备忘.txt), only for the
    themes it actually names. It is not a palette for every PackBelong.
 
 Data/CardPack identifies pack membership but does not currently define the art
@@ -26,7 +26,5 @@ and complexity. Preserve the scope actually approved by the user.
 
 The final stage only resizes the accepted square stage-three image. Background
 repair, crop, recoloring or subject fitting belong before that boundary.
-Historical tools/card_art_finalize.py performs preprocessing as well as
-resizing and must not be selected merely because its name says finalize.
 Use a verified pure downsampling operation for stage four and inspect its
 actual dimensions and preserved composition.

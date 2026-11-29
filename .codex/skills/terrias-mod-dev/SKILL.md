@@ -5,15 +5,16 @@ description: Develop Terrias content and mechanics in this repository, including
 
 # Terrias Mod Dev
 
-Terrias is the content MOD. Terrias/ is the shipped surface and Terrias-Dev/ is
+旧实现参考。重构时先商定系统行为和[阶段验收条件](../aura-project-dev/references/validation.md)。
+
+Terrias is the content MOD. Terrias/ is the shipped surface and src/Terrias/Runtime/ is
 its C# implementation. The XLua bridge in Entry is host interop, not a separate
 production Lua implementation path.
 
 ## Work from the current content
 
 1. Inspect the affected Data/Text rows, Scripting entry points and owning
-   Mechanics/Application service. Use `tools/Get-TerriasInventory.ps1` for
-   table-wide counts; do not infer totals from one CSV.
+   Mechanics/Application service. Read all applicable tables for a complete content inventory.
 2. Choose only the relevant reference:
    - [CSV schema](references/csv-schema.md): Card, Buff, Relic and CardPack fields.
    - [C# authoring](references/csharp-authoring-boundaries.md): entry points,

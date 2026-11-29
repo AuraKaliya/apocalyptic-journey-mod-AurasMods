@@ -12,8 +12,8 @@
 | --- | ---: | --- |
 | 卡牌 | 86 | `Terrias/Data/Card/*.csv` |
 | Buff | 57 | `Terrias/Data/Buff/*.csv` |
-| 遗物 | 18 | `Terrias/Data/Relic/terrias.csv` |
-| 卡包 | 5 | `Terrias/Data/CardPack/terrias.csv` |
+| 遗物 | 18 | `src/resource/Terrias/data/Relic/terrias.csv` |
+| 卡包 | 5 | `src/resource/Terrias/data/CardPack/terrias.csv` |
 
 卡牌数量按2026-09-06仓库 inventory 脚本统计：66 张归属于五个主题卡包，20 张没有卡包归属。数量不包含 CSV 的 schema 与说明行。
 
@@ -246,16 +246,3 @@ Terrias 会在战斗中创建或修改卡牌副本，例如：
 - 费用和表现更新通过 dirty state/refresh queue 合并。
 - 资源读取集中到 `TerriasResourceCache`。
 - Event 注册使用 token 和 handler registry，避免每次行动重复挂监听。
-
-## 12. 验证
-
-相关修改至少运行：
-
-```powershell
-tools\Build-TerriasDll.ps1
-tools\Test-TerriasArchitecture.ps1
-tools\Test-TerriasCSharp.ps1
-tools\Test-TerriasContent.ps1
-```
-
-检查 Data/Text 对齐、完整 id、handler 覆盖、动态描述、临时标签清理和联机状态同步。视觉 registry 或 bundle 同时变化时再运行视觉构建与验证。

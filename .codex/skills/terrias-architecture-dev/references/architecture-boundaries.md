@@ -4,33 +4,33 @@ Use this reference when deciding where a C# change belongs.
 
 ## Layers
 
-- `Terrias-Dev/Contracts/*`: transport-independent data and protocol values;
+- `src/Terrias/Runtime/Contracts/*`: transport-independent data and protocol values;
   no GameApi, Mechanics, Application, Network or Hooks dependencies.
-- `Terrias-Dev/Scripting/*Scripts.cs`: stable public static methods called from
+- `src/Terrias/Runtime/Scripting/*Scripts.cs`: stable public static methods called from
   CSV. Keep methods small and parameter lists stable.
-- `Terrias-Dev/GameApi/*`: wrappers around game objects, status, buffs, cards,
+- `src/Terrias/Runtime/GameApi/*`: wrappers around game objects, status, buffs, cards,
   damage, vars, events, audio, flow facades, and compatibility dispatch.
-- `Terrias-Dev/Mechanics/*`: reusable Terrias behavior that does not need to be
+- `src/Terrias/Runtime/Mechanics/*`: reusable Terrias behavior that does not need to be
   CSV-callable directly.
-- `Terrias-Dev/Application/*`: use-case transactions, authenticated command
+- `src/Terrias/Runtime/Application/*`: use-case transactions, authenticated command
   handlers, adapter ports, committed application events, and orchestration.
-- `Terrias-Dev/Features/*`: feature runtimes that are initialized by `Entry` or
+- `src/Terrias/Runtime/Features/*`: feature runtimes that are initialized by `Entry` or
   hooks but are not CSV-callable script surfaces, such as Skill CG integration.
-- `Terrias-Dev/Hooks/*`: runtime hook registration, UI integration, map
+- `src/Terrias/Runtime/Hooks/*`: runtime hook registration, UI integration, map
   lifecycle, mode lifecycle, and listener attachment.
-- `Terrias-Dev/Hooks/Ui/*`: reusable UI safety, modal, pooling, sprite, HUD, and
+- `src/Terrias/Runtime/Hooks/Ui/*`: reusable UI safety, modal, pooling, sprite, HUD, and
   tooltip helpers.
-- `Terrias-Dev/Hooks/Visual/*`: Unity visual mutation, shader/material loading,
+- `src/Terrias/Runtime/Hooks/Visual/*`: Unity visual mutation, shader/material loading,
   VisualBundle access, card visual appliers, and visual animation helpers.
-- `Terrias-Dev/Infrastructure/*`: ids, constants, logging, dictionary helpers,
+- `src/Terrias/Runtime/Infrastructure/*`: ids, constants, logging, dictionary helpers,
   field ids, parsing, performance settings/counters, frame dispatch, and
   low-level support.
-- `Terrias-Dev/Network/*`: explicit multiplayer RPC commands and Terrias RPC
+- `src/Terrias/Runtime/Network/*`: explicit multiplayer RPC commands and Terrias RPC
   sender authority binding.
 
 ## Current Mechanics Layout
 
-`Terrias-Dev/Mechanics` is currently a mostly flat directory of focused
+`src/Terrias/Runtime/Mechanics` is currently a mostly flat directory of focused
 services, models, registries, and catalogs. Prefer following the existing flat
 file pattern and clear type names when adding a new mechanic. Create a new
 subdirectory only when the current repository already has a stable sub-domain
@@ -105,11 +105,7 @@ the only composition root that may reference every layer.
 
 Mechanics must not reference ports or events defined by Application. It returns
 domain decisions/events; Application invokes persistence, network, and UI ports
-after commit. The Roslyn semantic gate in `tools/TerriasArchitectureGate`
-enforces symbol references, aliases, fully qualified types, signatures, and
-cycles. Bounded legacy entries live in
-`tools/architecture-boundary-exceptions.json`; stale entries fail and the
-exception budget may only shrink.
+after commit.
 
 Do not let `Scripting` import `Hooks`. If CSV needs hook-owned behavior, create
 a `GameApi` facade and call that facade.

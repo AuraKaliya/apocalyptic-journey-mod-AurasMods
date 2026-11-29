@@ -245,22 +245,21 @@
 
 第一轮，修复页面隔离：
 
-- `AuraToolsExp-Dev/Features/Settings/AuraToolsSettingsRuntime.cs`
-- 新增 `AuraToolsExp-Dev/Features/Settings/NativeSettingsContentLease.cs`
-- `AuraToolsExp-Dev.Tests` 增加租借状态机测试
+- `src/AuraToolsExp/Runtime/Features/Settings/AuraToolsSettingsRuntime.cs`
+- 新增 `src/AuraToolsExp/Runtime/Features/Settings/NativeSettingsContentLease.cs`
 
 第二轮，重排一级壳层：
 
-- `AuraToolsExp-Dev/Features/Settings/ToolboxSettingsShell.cs`
+- `src/AuraToolsExp/Runtime/Features/Settings/ToolboxSettingsShell.cs`
 - 拆出 `ToolboxCategoryRail.cs`
 - 拆出 `ToolboxModuleListItem.cs`
 - 保留现有 `AuraUiKeyedListReconciler` 和滚动快照，不退回全量重建
 
 第三轮，统一主题和控件：
 
-- `AuraToolsExp-Dev/Features/Settings/AuraToolsUiTheme.cs`
-- `AuraToolsExp-Dev/Features/Settings/AuraToolsUi.cs`
-- `AuraUiShared/AuraUiStandardRenderer.cs`
+- `src/AuraToolsExp/Runtime/Features/Settings/AuraToolsUiTheme.cs`
+- `src/AuraToolsExp/Runtime/Features/Settings/AuraToolsUi.cs`
+- `src/shared/domains/AuraUiShared/AuraUiStandardRenderer.cs`
 - 新增 `AuraToolsIconRegistry.cs` 和工具箱图标图集
 - `AuraToolsBuiltInModules.Module(...)` 接收并填写 `IconKey`
 
@@ -295,7 +294,7 @@ P0 可以独立发布，即使视觉改版尚未完成，也必须先消除露�
 
 二/三级管理页的外壳、按钮、Checkbox、输入、选择器、内容 Surface 和弹性布局全部统一为 Toolbox V2。具体功能控件仍由各 Feature 所有，不重新集中回一级设置 Runtime；回放播放界面保持原样。
 
-## 10. 验收清单
+## 10. 界面行为目标
 
 ### 页面隔离
 
@@ -330,31 +329,3 @@ P0 可以独立发布，即使视觉改版尚未完成，也必须先消除露�
 - 重写模块架构或把二级页重新集中回 Settings Runtime：与已经完成的所有权拆分相冲突。
 
 本方案推荐的是“先修页面协议，再换信息布局，最后做轻量资产”的渐进改版。
-
-## 12. HTML + Playwright 快速预览
-
-无需启动实际游戏即可运行：
-
-```powershell
-tools\Preview-AuraToolsToolbox.ps1
-```
-
-交互页面位于 `tools/AuraToolsUiPreview/index.html`，自动化输出位于
-`output/playwright/aura-tools-toolbox/`。当前覆盖：
-
-- 920 x 848、1280 x 720、1280 x 800、1600 x 900、1920 x 1080 和 1024 x 640；
-- 默认、长文本、警告/错误、空结果和外部扩展场景；
-- 工作区完全不透明和底层探针不可命中；
-- 分类与模块文本不溢出、模块行固定 84 像素；
-- 搜索跨分类、设置 Overlay 打开/关闭与焦点恢复；
-- Switch 原地更新和分类方向键导航；
-- 22 个预览模块 ID 与生产模块清单一致。
-
-首次跑图发现并修复了四字分类名被省略的问题；修复同时进入 Unity
-`ToolboxCategoryRail` 和 HTML 镜像，而不是只调整预览样式。
-
-独立 Unity Player 的设计、运行方式和验证矩阵见
-[toolbox-unity-preview-player.md](toolbox-unity-preview-player.md)。
-
-针对原生资源过度复用、金框噪声和组件密度的第二轮调整方案见
-[toolbox-ui-component-redesign-plan.md](toolbox-ui-component-redesign-plan.md)。

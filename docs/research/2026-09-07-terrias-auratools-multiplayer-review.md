@@ -1,6 +1,6 @@
 **Terrias / AuraToolsExp 多人联机审查 · 2026-09-07**
 
-更新：用户已授权完整开发，八项修复已接入生产代码。当前实现、兼容边界、回归及发布结果见[开发记录](D:/Project/Apocalypic-journey-mods-creator/ModExp/docs/research/2026-09-07-terrias-auratools-multiplayer-development.md)。下文保留修复前的审查与逐项设计讨论；其中“尚未实施”“本轮未重建”描述的是审查阶段，不能作为当前开发状态。
+更新：用户已授权完整开发，八项修复已接入生产代码。当前实现、兼容边界、回归及发布结果见[开发记录](2026-09-07-terrias-auratools-multiplayer-development.md)。下文保留修复前的审查与逐项设计讨论；其中“尚未实施”“本轮未重建”描述的是审查阶段，不能作为当前开发状态。
 
 本轮发现 **8 项需要修复的问题：4 项 P1、4 项 P2**。其中 6 项会在特定的正常操作、配置差异或重新组队流程中出现，另外 2 项属于联机权限边界缺陷。当前不宜据此认定两个 MOD 已通过多人联机验收。
 
@@ -258,26 +258,3 @@
 | 隔离测试环境的越权请求和伪造结果 | 以真实连接授权；目标对象或 payload 无法冒充房主／其他玩家 |
 
 建议优先处理 MP-01 至 MP-04，再处理会话恢复、DPT 批量和档案关联。修复时应把上述失败场景纳入拥有该行为的正式测试，并在同一组已发布 DLL 上完成双端／四端验收。
-
-[epoch]: D:/Project/Apocalypic-journey-mods-creator/ModExp/artifacts/multiplayer-audit/2026-09-07/BoundaryProbe/Baseline/CompanionAuthorityService.cs:13
-[capture-validation]: D:/Project/Apocalypic-journey-mods-creator/ModExp/Terrias-Dev/Mechanics/SpiritCaptureService.cs:217
-[sender-binding]: D:/Project/Apocalypic-journey-mods-creator/ModExp/artifacts/multiplayer-audit/2026-09-07/BoundaryProbe/Baseline/AuraRpcAuthorityRuntime.cs:79
-[native-receiver]: D:/Project/Apocalypic-journey-mods-creator/ModExp/开发参考资料/反编译文件夹v1.0.24831968/Witch/PlayerManager.cs:1913
-[mirror-authority]: D:/Project/Apocalypic-journey-mods-creator/ModExp/开发参考资料/反编译文件夹v1.0.24831968/Mirror/Mirror/NetworkServer.cs:274
-[native-relay]: D:/Project/Apocalypic-journey-mods-creator/ModExp/开发参考资料/反编译文件夹v1.0.24831968/Witch/PlayerManager.cs:2777
-[unguarded-snapshot]: D:/Project/Apocalypic-journey-mods-creator/ModExp/Terrias-Dev/Network/RpcElementalMechanics.cs:9
-[validation-entry]: D:/Project/Apocalypic-journey-mods-creator/ModExp/AuraToolsExp-Dev/Features/AutoBattle/AuraToolsAutoBattleGameValidationRuntime.cs:189
-[validation-start]: D:/Project/Apocalypic-journey-mods-creator/ModExp/AuraToolsExp-Dev/Features/AutoBattle/AuraToolsAutoBattleGameValidationRuntime.cs:557
-[solar-pending]: D:/Project/Apocalypic-journey-mods-creator/ModExp/artifacts/multiplayer-audit/2026-09-07/BoundaryProbe/Baseline/SolarMemoryRoleCommitApi.cs:55
-[ember-sequence]: D:/Project/Apocalypic-journey-mods-creator/ModExp/artifacts/multiplayer-audit/2026-09-07/BoundaryProbe/Baseline/EmberAdventureStateService.cs:137
-[damage-batch]: D:/Project/Apocalypic-journey-mods-creator/ModExp/AuraToolsExp-Dev/Features/DamageMeter/Network/DamageMeterNetworkRuntime.cs:313
-[archive-identity]: D:/Project/Apocalypic-journey-mods-creator/ModExp/AuraToolsExp-Dev/Features/AdventureArchive/AdventureArchiveRuntime.cs:139
-[replica-store]: D:/Project/Apocalypic-journey-mods-creator/ModExp/AuraToolsExp-Dev/Features/MatchRecords/Storage/ReplayReplicaStoreV17.cs:29
-[archive-query]: D:/Project/Apocalypic-journey-mods-creator/ModExp/AuraToolsExp-Dev/Features/AdventureArchive/AdventureArchiveDatabase.cs:251
-[fingerprints]: D:/Project/Apocalypic-journey-mods-creator/ModExp/artifacts/multiplayer-audit/2026-09-07/managed-fingerprints.json
-[test-results]: D:/Project/Apocalypic-journey-mods-creator/ModExp/artifacts/multiplayer-audit/2026-09-07/test-results.json
-[domain-results]: D:/Project/Apocalypic-journey-mods-creator/ModExp/artifacts/multiplayer-audit/2026-09-07/test-results-domain.json
-[rpc-inventory]: D:/Project/Apocalypic-journey-mods-creator/ModExp/artifacts/multiplayer-audit/2026-09-07/rpc-inventory.txt
-[probe-project]: D:/Project/Apocalypic-journey-mods-creator/ModExp/artifacts/multiplayer-audit/2026-09-07/BoundaryProbe/BoundaryProbe.csproj
-[probe-results]: D:/Project/Apocalypic-journey-mods-creator/ModExp/artifacts/multiplayer-audit/2026-09-07/boundary-probes.jsonl
-[source-fingerprints]: D:/Project/Apocalypic-journey-mods-creator/ModExp/artifacts/multiplayer-audit/2026-09-07/source-and-binary-fingerprints.json

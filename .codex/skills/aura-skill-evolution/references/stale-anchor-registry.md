@@ -15,7 +15,7 @@ Keep historical anchors here so operational skills stay clean:
 - removed event, map, card, or balance-session ids;
 - old decompile folder versions;
 - versioned corrections where a decompiled snapshot disagreed with the current
-  game, current `Managed/` assemblies, or current repository code.
+  game, current `src/host/Managed/` assemblies, or current repository code.
 
 ## Current Stale Anchors
 
@@ -36,7 +36,7 @@ When a decompiled reference is wrong or outdated, record the correction here or
 in `terrias-mod-dev/references/game-reference-index.md` with:
 
 - decompile folder version;
-- game or `Managed/` version checked;
+- game or `src/host/Managed/` version checked;
 - searched class/method or data row;
 - observed mismatch;
 - current project rule;

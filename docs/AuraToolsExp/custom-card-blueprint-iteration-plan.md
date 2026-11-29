@@ -12,14 +12,12 @@
 
 | 现有位置 | 当前事实 | 本轮改造责任 |
 | --- | --- | --- |
-| `AuraToolsExp-Dev/Features/CustomCards/CustomCardDocument.cs` | v1 文档使用规则、嵌套块和表达式，包含三个直接入口及三个使用后监听入口 | 建立 v2 图文档，保留卡牌属性与卡面；v1 类型只用于明确版本的迁移 |
+| `src/AuraToolsExp/Runtime/Features/CustomCards/CustomCardDocument.cs` | v1 文档使用规则、嵌套块和表达式，包含三个直接入口及三个使用后监听入口 | 建立 v2 图文档，保留卡牌属性与卡面；v1 类型只用于明确版本的迁移 |
 | `CustomCardWorkshop.cs` | 六页编辑器，效果采用纵向积木；普通变更可能清空内容区域重建 | 以主画布、节点库、属性面板和诊断面板组织编辑；按稳定 ID 更新 |
 | `CustomCardCompiler.cs` / `CustomCardLuaSupport.cs` | 生成原生卡牌脚本，已有类型、作用域、有限重复和异步步骤支持 | 接入图校验和统一执行表示，退出新卡生成中的持续监听 |
 | `CustomCardDescription.cs` / `CustomCardTrial.cs` | 描述和模拟各自遍历规则模型，模拟选牌会停止 | 消费统一执行表示，提供带节点身份的结果与可控制的选牌续执行 |
 | `CustomCardLibrary.cs` | 独立配置库、修订检查、导入导出；导入当前必须编译通过 | 区分文件结构安全与制作可用性，允许保存和导入待修订草稿 |
 | `CustomCardNative.cs` | 原生状态查询、Lua 加载检查、免费制作、仓库保存失败回滚；成品 RawData 保存独立脚本 | 保留原生效果和制作事务，新增版本标记并核实成品兼容边界 |
-| `AuraToolsExp-Dev.Tests/CustomCardBehaviorTests.cs` | 有生成 Lua 执行测试及模拟测试 | 增加图、迁移、异步顺序和模拟一致性测试；退出新卡监听能力的旧断言 |
-| `tools/Test-CustomCardUnity.ps1` / `tools/CustomCardUnityPreview` | 显式列出生产源码，当前覆盖三个尺寸和 18 个旧 UI 场景 | 更新生产源码清单和节点编辑场景；用场景清单定义验收，不固定沿用旧数量 |
 
 本轮的可观察完成条件是：玩家从模板或空白稿开始，能够连接本牌入口、对象、条件和效果；检查问题并定位；用模拟数据查看执行路径；保存、关闭、重开和导入导出；通过检查后制作原生卡牌；在游戏中按同样语义运行。设计稿编辑与已制作成品继续相互独立。
 
@@ -206,9 +204,9 @@ P1 的迁移工作应尽早验证真实旧稿，不能等画布完成后才发�
 | 1280×900、960×720、760×640 | 核心编辑操作可达，侧栏不挤毁画布，长文本和问题提示可读 |
 | 制作、读档、仓库取出、三入口及主客机 | 原生行为、权威及卡面按支持范围一致；无主客机重复执行 |
 
-验证入口按现有项目约定选择：领域行为使用 `dotnet run --project AuraToolsExp-Dev.Tests -c Release -- --suite custom-cards`，其中执行真实生成 Lua；模块行为使用 `tools/Test-AuraToolsExp.ps1 -SkipBuild -SkipModelIntegration`；游戏内编辑器布局和交互使用更新后的 `tools/Test-CustomCardUnity.ps1`。Unity Preview 应加载同一节点目录与生产编辑组件，宿主适配不得伪造战斗或状态结算成功。
+Unity Preview 应加载同一节点目录与生产编辑组件，宿主适配不得伪造战斗或状态结算成功。
 
-发布产品 C# 时，统一运行一次 `tools/Build-MainSharedConsumers.ps1` 事务，由 `tools/Publish-MainSharedConsumers.ps1` 作为唯一产物写入者，再核验共享 DLL 打包。共享输出命令串行执行。文档讨论稿本身不触发产品构建或训练工具维护。自动化通过、Unity 预览通过、真实游戏通过分开记录，缺少哪一类证据就明确列出。
+共享输出命令串行执行。 文档讨论稿本身不触发产品构建或训练工具维护。 自动化通过、Unity 预览通过、真实游戏通过分开记录，缺少哪一类证据就明确列出。
 
 首轮完成范围包括：三个离散入口、现有直接效果、已有状态引用、可编辑节点画布、连线和全图校验、常用组合与完整卡牌模板、场景试算及轨迹、草稿库与迁移、原生制作和必要真实游戏验收。远程蓝图市场、联机协同编辑、自定义 Lua/自定义节点插件、BUFF 编辑、被动监听、任意循环、跨卡全局变量不纳入这一轮。
 

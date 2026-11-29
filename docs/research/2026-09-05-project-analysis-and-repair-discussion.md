@@ -15,15 +15,15 @@
 
 战斗效率的首轮测量建议使用同角色、同类敌人、相同模块配置，比较待机、常规出牌、连续生成牌、多段元素结算和战斗结束后的空闲状态。记录帧耗时分布（含较慢的 95%/99% 分位）、GC 分配与停顿、卡牌视图/特效数量、订阅数量、待处理队列，以及状态刷新/录制/日志耗时。跨下一场再测一次，以区分单场历史增长和跨场残留。暂未设定性能达标数值，需先确认实际硬件、目标帧率与可复现负载。
 
-用于归因的模块开关对照只是一种诊断手段，最终仍需在用户需要的功能组合下验收。网络负载应区分单机与联机：[精灵运行态广播](../../Terrias-Dev/Mechanics/SpiritSummonService.cs)已经在构造广播快照前检查多人会话，不能把它直接归因为单机常驻卡顿。
+用于归因的模块开关对照只是一种诊断手段，最终仍需在用户需要的功能组合下验收。网络负载应区分单机与联机：[精灵运行态广播](../../src/Terrias/Runtime/Mechanics/SpiritSummonService.cs)已经在构造广播快照前检查多人会话，不能把它直接归因为单机常驻卡顿。
 
 精灵系统有三个具体设计取舍，均不是已确认的代码 Bug：
 
-- **六槽携带与一只出战**：[战斗部署服务](../../Terrias-Dev/Mechanics/SpiritBattleDeploymentService.cs)冻结唯一 `active`；撤回后可再次召唤，但不能在同场换为另外五只。需要决定其余槽主要承担后续战斗备选/经验培养，还是希望形成同场替换策略。
-- **捕获与首次全量发放**：[发布配置](../../Terrias/Configuration.json)默认开启首次发放全部 58 个 Profile 个体；捕获仍用于重复个体、资质与归元等。需要明确全量发放属于正式体验还是测试便利，再评估捕获的激励。
+- **六槽携带与一只出战**：[战斗部署服务](../../src/Terrias/Runtime/Mechanics/SpiritBattleDeploymentService.cs)冻结唯一 `active`；撤回后可再次召唤，但不能在同场换为另外五只。需要决定其余槽主要承担后续战斗备选/经验培养，还是希望形成同场替换策略。
+- **捕获与首次全量发放**：[发布配置](../../src/resource/Terrias/definitions/Configuration.json)默认开启首次发放全部 58 个 Profile 个体；捕获仍用于重复个体、资质与归元等。需要明确全量发放属于正式体验还是测试便利，再评估捕获的激励。
 - **成长深度与卡组地位**：[精灵规则](../Terrias/modules/08-精灵球捕获与精灵召唤.md)和[圣遗物规格](../Terrias/design/11-精灵圣遗物系统实现规格.md)同时提供多种永久成长渠道。建议先确定“种族带来什么独特战术、养成允许多大数值提升、角色出牌如何影响精灵”，再调整具体层数和数值，避免只增加培养操作。
 
-代码结构的优先候选是 [SpiritSummonService](../../Terrias-Dev/Mechanics/SpiritSummonService.cs)、[SpiritCollectionApi](../../Terrias-Dev/GameApi/SpiritCollectionApi.cs)与[精灵管理界面](../../Terrias-Dev/Hooks/Ui/SpiritManagementPanel.cs)。选择理由是它们处于本轮设计变动的边界，并非文件长就必须拆分。已有 [SpiritReadModelStore](../../Terrias-Dev/Mechanics/SpiritReadModelStore.cs)和[圣遗物应用服务](../../Terrias-Dev/Application/SpiritArtifactApplicationService.cs)可作为复用现有职责的起点。
+代码结构的优先候选是 [SpiritSummonService](../../src/Terrias/Runtime/Mechanics/SpiritSummonService.cs)、[SpiritCollectionApi](../../src/Terrias/Runtime/GameApi/SpiritCollectionApi.cs)与[精灵管理界面](../../src/Terrias/Runtime/Hooks/Ui/SpiritManagementPanel.cs)。选择理由是它们处于本轮设计变动的边界，并非文件长就必须拆分。已有 [SpiritReadModelStore](../../src/Terrias/Runtime/Mechanics/SpiritReadModelStore.cs)和[圣遗物应用服务](../../src/Terrias/Runtime/Application/SpiritArtifactApplicationService.cs)可作为复用现有职责的起点。
 
 **工作区基线**
 
@@ -35,11 +35,10 @@
 
 | 范围 | 当前入口与已查事实 | 下一轮适合按什么流程讨论 |
 | --- | --- | --- |
-| Terrias 内容产品 | [产品清单](../../Terrias/ModConfig.json)版本 0.5.4；内容检查覆盖 75 条卡牌、18 条遗物、55 条 Buff、4 个卡包、3 条敌人数据 | 卡牌与角色机制、事件、日耀回忆、无尽模式、精灵收集与培养、投影和心变 |
-| AuraToolsExp 工具产品 | [产品清单](../../AuraToolsExp/ModConfig.json)版本 0.11.0；[内置目录](../../AuraToolsExp-Dev/Modules/AuraToolsBuiltInModules.cs)有 25 个模块定义，[配置标识](../../AuraToolsExp-Dev/Modules/AuraToolModuleIds.cs)有 23 个持久化项，含内部模块，不能直接当作界面可见数量 | 启停与配置、皮肤/卡框/音频/CG、开局与辅助功能、统计与回放、联机工具、方案库、诊断 |
-| Aura.Shared | [共享项目](../../AuraSharedRuntime-Dev/Aura.Shared.csproj)统一编译 Core、资源、表现、UI、网络、AI 与模拟等领域；[消费者清单](../../tools/shared-consumers.json)明确两个正式产品 | 两产品同时加载、资源所有权、状态写入、生命周期、协议和打包一致性 |
+| Terrias 内容产品 | [产品清单](../../src/resource/Terrias/manifest/ModConfig.json)版本 0.5.4；内容检查覆盖 75 条卡牌、18 条遗物、55 条 Buff、4 个卡包、3 条敌人数据 | 卡牌与角色机制、事件、日耀回忆、无尽模式、精灵收集与培养、投影和心变 |
+| AuraToolsExp 工具产品 | [产品清单](../../src/resource/AuraToolsExp/manifest/ModConfig.json)版本 0.11.0；[内置目录](../../src/AuraToolsExp/Runtime/Modules/AuraToolsBuiltInModules.cs)有 25 个模块定义，[配置标识](../../src/AuraToolsExp/Runtime/Modules/AuraToolModuleIds.cs)有 23 个持久化项，含内部模块，不能直接当作界面可见数量 | 启停与配置、皮肤/卡框/音频/CG、开局与辅助功能、统计与回放、联机工具、方案库、诊断 |
+| Aura.Shared | | 两产品同时加载、资源所有权、状态写入、生命周期、协议和打包一致性 |
 | AI、模拟与训练工具 | [AI 文档入口](../AuraCombatAI/README.md)明确区分在线决策、Shadow/Training 与待实现设计；本轮未审计模型质量或执行训练 | 在线决策是否正确、耗时是否可接受、恢复与模型发布是否可靠；新一代模型设计单列为功能规划 |
-| 历史原型 | [TestMods](../../TestMods/README.md)不进入默认产品发布 | 仅当本轮确实涉及某个原型时单独维护 |
 
 内容条目数是静态数据检查的计数，不等同于全部动态生成内容或玩家可获得数量。具体玩法以[Terrias 模块索引](../Terrias/README.md)和当前实现为准。
 
@@ -47,14 +46,6 @@
 
 | 命令（仓库根目录执行） | 结果 |
 | --- | --- |
-| `tools/Test-TerriasContent.ps1` | 通过；上述内容条目，0 警告 |
-| `tools/Test-TerriasEvents.ps1` | 通过；6 条事件、10 条地图数据，0 警告 |
-| `tools/Test-TerriasResources.ps1` | 通过；270 个 MOD 资源引用、9 个共享资源检查项、3 个角色 |
-| `tools/Test-SharedDllPackaging.ps1` | 通过；已有构建产物、正式产品包与发布清单一致性检查 |
-| `tools/Test-ProjectSkills.ps1` | 通过；14 个项目技能，0 问题 |
-| `tools/Test-ContentToolSharedBoundary.ps1` | 通过；内容、工具与共享层规则扫描 |
-| `tools/Test-SharedWriteEntrypoints.ps1` | 通过；共享写入入口规则扫描 |
-| `tools/Test-SharedArchitectureGuidelines.ps1` | 通过；共享依赖规则扫描 |
 
 本轮没有重新构建产品、运行 C# 行为套件、Unity PlayMode、真实游戏、联机或训练任务。打包检查证明已有产物彼此一致，不能证明当前全部源码变化已进入 DLL，也不能证明游戏安装目录与仓库一致。规则扫描不替代 Terrias Roslyn 语义门禁或真实功能验收。
 
@@ -65,8 +56,8 @@
 | 模块文档计数过时 | [架构文档](../AuraToolsExp/toolbox-settings-and-module-architecture-design.md)的当前实施状态仍写 20 个可持久化模块，源码列出 23 项 | 更新当前状态，优先链接权威目录，避免多份文档重复维护数量 |
 | 已完成方案仍保留“当前缺陷”措辞 | [UI 改版方案](../AuraToolsExp/toolbox-ui-redesign-proposal.md)开头说明图标已接入，正文仍写未赋值/未消费 `IconKey`；当前生产目录和模块行已使用该字段 | 将改版前诊断明确标为历史，整理出简洁的当前行为说明；不能据此认定图标功能仍有缺陷 |
 | 精灵/投影文档的协议基线过时 | [Partner 战斗流程](../Terrias/modules/11-投影精灵与心变的Partner战斗流程.md)开头仍写协议 19；当前 `CompanionAuthorityService.ProjectionProtocolVersion` 为 23，精灵模块文档也已写 23 | 随精灵流程审查更新当前契约，重新核对旧正文，不仅替换版本数字 |
-| 新旧配置继续双写 | [配置服务](../../AuraToolsExp-Dev/Config/AuraToolsConfigService.cs)的 `SaveModuleSetting` 在保存模块配置后调用 `saveLegacy`；文档要求至少两个发布周期保留旧配置读取 | 这是明确存在的兼容路径，尚未证明它造成故障。讨论支持的旧版本、迁移起点与退出条件后，再决定是否收口；保留必要用户数据 |
-| 架构例外仍存在 | [例外清单](../../tools/architecture-boundary-exceptions.json)有 64 项、涉及 54 个文件，多数目标层为 Mechanics 和 Network | 这是登记的架构债务，不是 64 个已复现 Bug。本轮修改触及其责任边界时同步处理，不自动扩成全仓重构 |
+| 新旧配置继续双写 | [配置服务](../../src/AuraToolsExp/Runtime/Config/AuraToolsConfigService.cs)的 `SaveModuleSetting` 在保存模块配置后调用 `saveLegacy`；文档要求至少两个发布周期保留旧配置读取 | 这是明确存在的兼容路径，尚未证明它造成故障。讨论支持的旧版本、迁移起点与退出条件后，再决定是否收口；保留必要用户数据 |
+| 架构例外仍存在 | | 这是登记的架构债务，不是 64 个已复现 Bug。本轮修改触及其责任边界时同步处理，不自动扩成全仓重构 |
 | 近期回放修复仍有实机验收缺口 | [手牌修复记录](2026-09-05-replay-hand-arrival-repair.md)和[卡牌生命周期记录](2026-09-05-native-card-lifecycle-and-replay-iteration.md)明确列出未完成的完整游戏验证 | 以新录制覆盖连续抽牌、生成牌、抽牌时自动消耗、满手牌、再次入手、拖动与焚毁；然后验证播放、变速、定位、导出、重开及下一场战斗 |
 
 用户报告的整场卡顿已列为首要待修复问题，根因和修复效果需要实机测量。上述静态检查尚未发现另一项明确的运行时故障。历史缺失的回放采样不能靠播放器猜测补齐；录制端修复必须使用新记录验收。旧记录则单独验证可读性和封存数据保持不变。

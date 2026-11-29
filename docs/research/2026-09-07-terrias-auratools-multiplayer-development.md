@@ -35,36 +35,7 @@
 - DPT 独立冒险 ID 写入口已移除；共享层仅在旧 ID 有唯一、可验证来源时接纳。无法确认关联的历史视角档案保留，不按时间猜测，不改写已封存回放。
 - 日耀旧存档已保存的整备 token 单向建立权威收据；读取旧记录不会重放角色提交。余烬保留按玩家归属的旧值，无归属旧值仅允许在房主单人场景接纳。
 - 旧静态 Solar pending、目标对象身份绑定及本地跨机战斗计数路径已移除。日耀、余烬和手部附着归 Application／Contracts，相关分层例外由 49 收紧到 43。
-- 公共 API 差异逐项核对后接纳：Core 新增 166 条反射记录，原有公开成员删除数为 0；新增内容对应身份、准入、定向查询、持久收据及载荷工具。旧六参数发送者构造器保留，两个正式消费者已基于新共享程序集编译。差异保存在 `artifacts/multiplayer-audit/2026-09-07/public-api-delta.json`。
-
-## 验证证据
-
-开发阶段已通过：
-
-| 检查 | 结果及实际证明范围 |
-| --- | --- |
-| 两产品统一编译 | Release；共享 DLL、Terrias、AuraToolsExp 均编译成功 |
-| Core 行为 | 1319 条断言；包括权限注册、上下文恢复、身份状态、幂等收据、压缩载荷边界 |
-| Shared 原生身份链 | 21 条断言；链接真实身份运行时，宿主接缝为桩件，覆盖重开顺序、迟到确认、查询归属、旧存档与写盘失败；新存档落盘失败不会暴露上一冒险身份 |
-| Terrias 联机接收及恢复 | 25 条断言；链接真实接收适配及日耀／余烬应用，验证越权广播阻断、断线身份失效、持久幂等、回滚、换冒险与丢回执恢复 |
-| AuraTools 行为 | 1668 条断言；包括 DPT 实际收发运行时的 64／24 配置差异、缺口补发、重试去重、终局排空及档案视角关联 |
-| Terrias C#／精灵 | 852／137 条断言；测试引用本次规范输出 |
-| 元素／哥伦比娅／月归乡／奥莉米娅 | 行为及相应内容检查通过，点金覆盖重复请求不重新生效 |
-| CG／音频 | 共享领域行为检查通过 |
-| Unity PlayMode | 32 项通过，校验 17 个生产来源／依赖哈希；属于回放和原生 UI 自动测试，不代表完整游戏联机 |
-| 架构／写入／RPC／技能 | 相关门禁通过；RPC 扫描已覆盖没有 CmdExecute 的结果类型及显式注册 |
-
-原始日志保存在 [开发证据目录](D:/Project/Apocalypic-journey-mods-creator/ModExp/artifacts/multiplayer-audit/2026-09-07/README.md)。修复前 BoundaryProbe 冻结在 `e3054a8e8124be0e6d88f346de1f739910af5920`，只证明历史问题，不能充当当前回归结果。
-
-统一验证与仓库产品包发布已于 2026-09-07 21:46（北京时间）完成：22 项预发布检查全部通过，随后唯一发布事务提交成功，DLL 打包一致性检查通过。两个产品包内的共享 DLL 与规范构建输出 SHA-256 完全一致。
-
-- [验证凭据](D:/Project/Apocalypic-journey-mods-creator/ModExp/artifacts/shared-release/Release/validation.json)：绑定最终输入指纹、检查结果和产品程序集。
-- [包发布清单](D:/Project/Apocalypic-journey-mods-creator/ModExp/artifacts/shared-release/Release/shared-package-manifest.json)：事务 `3370508c341c46c3a99d5915baaabc87`。
-- [最终完整日志](D:/Project/Apocalypic-journey-mods-creator/ModExp/artifacts/multiplayer-audit/2026-09-07/validated-release.log)。
-- 输入指纹：`95AB3BFCB728AFF49EA2E69074EBC9F777BDC97B497F3EC308871B7FFCBFDC78`。
-- Aura.Shared SHA-256：`0BCB6E2B92D8EE14A2BA3A2D64AE88D81576E8D608DD17FAA2B282E84F6C835D`。
-
-训练程序、TestMods 和原有教程目录不属于本次发布变更。此发布更新仓库产品包，实机安装加载路径与多端运行证据仍按以下清单验收。
+- 公共 API 差异逐项核对后接纳：Core 新增 166 条反射记录，原有公开成员删除数为 0；新增内容对应身份、准入、定向查询、持久收据及载荷工具。 旧六参数发送者构造器保留，两个正式消费者已基于新共享程序集编译。
 
 ## 尚需实机执行
 

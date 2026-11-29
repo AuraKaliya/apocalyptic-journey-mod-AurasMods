@@ -7,7 +7,6 @@
 
 ### 1.1 内容交付层
 
-- 卡牌：86（2026-09-06运行 `tools/Get-TerriasInventory.ps1`；包含归家的月亮10张及奥莉米娅技能）。
 - Buff：57。
 - 遗物：18。
 - 卡包：5。
@@ -35,7 +34,7 @@
 | --- | --- | --- | --- | --- | --- |
 | MOD 初始化 | `Entry.cs` | `[ModInitialize]`、XLua 程序集注册、隔离步骤 | `Witch.ModInitialize`、`ScriptExecutor.luaEnv`、AuraShared hooks/core | 加载链、整体架构 | 已盘点，待逐方法反编译核验 |
 | CSV 脚本边界 | `Scripting/*Scripts.cs`、`Terrias/Data/*` | `CS.Terrias.Dll.Scripting.*` | `ScriptExecutor`、官方 CSV 脚本形态 | 加载链、基础内容模块 | 已盘点，待生成入口清单 |
-| 游戏 API 适配 | `GameApi/*` | 直接 API、反射兼容、确定性回退 | `Witch`、`Witch.Core`、`Managed/` | C# 分层、游戏主体接入 | 已盘点，待签名矩阵 |
+| 游戏 API 适配 | `GameApi/*` | 直接 API、反射兼容、确定性回退 | `Witch`、`Witch.Core`、`src/host/Managed/` | C# 分层、游戏主体接入 | 已盘点，待签名矩阵 |
 | 业务机制 | `Mechanics/*` | 被脚本、Hook 或 Feature 调用 | 通过 GameApi 间接接入 | 各功能模块 | 已按文件名初分域 |
 | 功能运行时 | `Features/SkillCg` | Entry 初始化、共享 CG 请求 | `AuraCgShared` | 音频/BGM/皮肤/CG | 已盘点 |
 | Hook 与生命周期 | `Hooks/*` | AuraShared before/after routed hooks、事件监听 | `Witch` UI/战斗/地图类型 | 游戏主体接入、各模块 | 已盘点，待完整目标清单 |
@@ -76,7 +75,7 @@
 
 ## 4. Aura 共享与核心覆盖
 
-`AuraSharedRuntime-Dev/Aura.Shared.csproj` 当前编入以下组件，正式文档不得遗漏：
+`src/shared/Aura.Shared/Aura.Shared.csproj` 当前编入以下组件，正式文档不得遗漏：
 
 | 组件 | 层级 | Terrias 使用面 | 文档归属 |
 | --- | --- | --- | --- |

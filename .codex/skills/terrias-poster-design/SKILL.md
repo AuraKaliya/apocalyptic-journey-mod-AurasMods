@@ -5,6 +5,8 @@ description: Design and iterate Terrias topic posters from current character, ca
 
 # Terrias Poster Design
 
+旧实现参考。重构时先商定系统行为和[阶段验收条件](../aura-project-dev/references/validation.md)。
+
 Create reviewable topic posters with accurate content and recognizable
 characters. Use the available imagegen skill for generation tools and current
 parameters; preserve any explicit user choice of provider or workflow.
@@ -33,5 +35,5 @@ composition, reference handling and delivery. Runtime CG/shaders belong to
 [aura-visual-runtime-dev](../aura-visual-runtime-dev/SKILL.md); small card/relic
 art follows [its benchmark workflow](../terrias-card-art-style/SKILL.md).
 
-After changing this skill, run `tools/Test-ProjectSkills.ps1`. A metadata pass
+A metadata pass
 does not validate poster content or visual quality.

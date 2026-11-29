@@ -39,6 +39,6 @@ career_4 灾厄化身和 career_13 混沌天使变身态不进入新增共享候
 | 共享写入、架构、内容工具边界、RPC 权限 | 通过 |
 | 发布事务 | 回滚、依赖缺失、文件哈希绑定及 PowerShell 5.1 验证通过 |
 
-Unity 测试使用匹配宿主调用边界的夹具，并执行真实 Unity 对象、生产皮肤代码、Harmony 和共享缓存。其记录位于 `output/unity/aura-skin-tests/receipt.json`，不等同于在真实游戏中完成全部验收。真实游戏的多人联机、大厅完整页面、CG 播放与一次完整回放仍需验收；本轮未部署或启动实际游戏。
+Unity 测试使用匹配宿主调用边界的夹具，并执行真实 Unity 对象、生产皮肤代码、Harmony 和共享缓存。 真实游戏的多人联机、大厅完整页面、CG 播放与一次完整回放仍需验收；本轮未部署或启动实际游戏。
 
-当前接口及第三方接入示例见 [AuraSkinShared README](../../AuraSkinShared/README.md)。最初的调研与决策见 [调研记录](2026-09-22-character-skin-sharing-research.md)。
+当前接口及第三方接入示例见 [AuraSkinShared README](../../src/shared/domains/AuraSkinShared/README.md)。最初的调研与决策见 [调研记录](2026-09-22-character-skin-sharing-research.md)。

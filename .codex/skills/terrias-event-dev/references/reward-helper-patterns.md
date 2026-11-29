@@ -51,9 +51,3 @@ Every helper called by CSV should be exposed as a stable public static C# entry 
 ```text
 CS.Terrias.Dll.Scripting.EventScripts.RewardRelic(1, "Terrias_terrias_morning_shard");
 ```
-
-Then rebuild and test:
-
-```powershell
-tools/Test-TerriasGate.ps1 -Profile csharp
-```

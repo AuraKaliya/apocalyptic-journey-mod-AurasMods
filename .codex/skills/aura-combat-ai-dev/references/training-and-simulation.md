@@ -43,15 +43,3 @@ skill, UI or build task does not authorize training-state deletion.
 Keep model quality and resumable training state distinct. Latest training,
 pending candidate, qualified model and active runtime model can have different
 identities; preserve those meanings through recovery and UI.
-
-## Focused checks
-
-Select checks from the current implementation and acceptance inventory. The
-former Foundation/CLI checks are no longer runnable. Retained shared behavior
-uses `tools/Test-AuraCombatAi.ps1`; new player-core and training checks belong to
-the AuraToolsExp implementation, not the independent Terrias feature chain.
-
-Use small isolated fixtures for corruption, interruption, backup recovery,
-mismatched identity and migration tests. Do not use real player training
-directories as test fixtures. Run performance or training-quality comparisons
-only with controlled inputs and the relevant acceptance budget.

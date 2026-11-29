@@ -9,7 +9,7 @@ workflow is defined around native contracts rather than those feature names.
 
 - Use the newest applicable decompile snapshot to understand host control flow,
   advice/interceptors, return-value meaning, owner indexes, and cleanup.
-- Use repository `Managed/` assemblies as the compilation contract.
+- Use repository `src/host/Managed/` assemblies as the compilation contract.
 - Use runtime logs to build an asymmetry matrix: which target/effect worked,
   which was absent, and whether the top-level transaction still reported
   success.
@@ -103,22 +103,3 @@ Log state transitions, not every frame. Useful fields include:
 A top-level `Completed` action is not proof that each target effect executed.
 Acceptance logs must include at least one local self effect and one target that
 retains its native remote/network route.
-
-## Behavior Test Matrix
-
-- correct registration, idempotent re-registration, stale-route migration, and
-  duplicate repair;
-- failed initialization rollback and all lifecycle cleanup paths;
-- synthetic self classified as local for owner-scoped mutation;
-- enemy or other non-local target still classified for native RPC;
-- normal and exceptional executor-scope restoration using the exact original
-  object/list identities;
-- preservation of an existing native `Vars["Online"]` value and proof that the
-  synthetic path does not invent one;
-- main card plus attachment phases under the same synthetic identity contract;
-- an asymmetry regression where the actor can report successful actions while
-  one target-side effect would otherwise be skipped.
-
-Keep these as observable C# behavior tests. Architecture gates may enforce
-layer placement and routed APIs, but must not snapshot private method names or
-decompiled source text.

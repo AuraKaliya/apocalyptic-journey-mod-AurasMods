@@ -5,19 +5,19 @@ hook.
 
 ## Files To Edit
 
-- `Terrias/Data/Map/terrias.csv`
-- `Terrias/Text/Map/terrias.csv`
-- `Terrias/Data/EventList/terrias.csv`
-- `Terrias/Text/EventList/terrias.csv`
-- `Terrias-Dev/Scripting/EventScripts.cs`
-- `Terrias-Dev/Hooks/*` when map generation or selection code is needed.
+- `src/resource/Terrias/data/Map/terrias.csv`
+- `src/resource/Terrias/text/Map/terrias.csv`
+- `src/resource/Terrias/data/EventList/terrias.csv`
+- `src/resource/Terrias/text/EventList/terrias.csv`
+- `src/Terrias/Runtime/Scripting/EventScripts.cs`
+- `src/Terrias/Runtime/Hooks/*` when map generation or selection code is needed.
 
 ## Authoring Rules
 
 - Keep map rows and map text rows paired by id.
 - Keep event rows and event text rows paired by id.
 - Put event option behavior behind `CS.Terrias.Dll.Scripting.EventScripts.*`.
-- Put map-generation or map-selection hook code under `Terrias-Dev/Hooks/`.
+- Put map-generation or map-selection hook code under `src/Terrias/Runtime/Hooks/`.
 - Verify hook target names and argument shapes in the decompiled reference before editing hook code.
 - Avoid broad map rewrites; target only the custom map id or row being authored.
 
@@ -57,10 +57,3 @@ state on each client.
 Load `terrias-mod-dev/references/game-reference-index.md` before searching the
 decompiled game reference. Use the map selection and event script search routes
 from that index instead of hard-coding a decompile folder version here.
-
-## Validation
-
-```powershell
-tools\Test-TerriasEvents.ps1
-tools\Test-TerriasContent.ps1
-```

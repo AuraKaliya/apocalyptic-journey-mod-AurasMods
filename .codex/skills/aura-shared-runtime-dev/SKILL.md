@@ -5,10 +5,11 @@ description: Develop Aura shared/core contracts used by content and tool MODs, i
 
 # Aura Shared Runtime Dev
 
+旧实现参考。重构时先商定系统行为和[阶段验收条件](../aura-project-dev/references/validation.md)。
+
 Terrias and AuraToolsExp are sibling consumers. Core supplies semantic-free
 coordination; domain components own domain rules; product adapters install,
-observe and delegate. Discover compiled domains and product consumers with
-`tools/Get-AuraProjectContext.ps1`.
+observe and delegate. The existing shared project lists its compiled sources.
 
 ## Choose the affected reference
 
@@ -20,12 +21,11 @@ observe and delegate. Discover compiled domains and product consumers with
   nested temporary mutations, pooled generations and cleanup obligations.
 - [Sync scenarios](references/sync-scenario-model.md): sender binding, payloads,
   ordering, deduplication, local overrides and initialization.
-- [DLL and release](references/shared-dll-and-release-gates.md): canonical
-  assembly, supported consumers, public ABI review and publication.
+- [Shared assembly and consumers](references/shared-dll-and-release-gates.md) identifies the source project and both product dependencies.
 - [Terrias integration](references/terrias-shared-integration.md): only when
   the actual consumer being changed is Terrias.
 
-Read the owner source and its focused behavior tests before selecting a design.
+Read the source that owns the contract before selecting a design.
 For a repair or cutover, use the
 [complete-solution gate](../aura-complete-solution-gate/SKILL.md).
 
@@ -51,15 +51,4 @@ For a repair or cutover, use the
 - Optional feature incompatibility must not abort unrelated initialization.
   Isolate independent setup steps and make failure observable.
 - Shared source must not depend on product internals. Product projects consume
-  one Aura.Shared assembly and the sole publisher updates their package copies.
-
-## Validation
-
-Use the [impact guide](../aura-project-dev/references/validation.md).
-Internal domain work needs the domain suite and shared compilation; public
-changes additionally need ABI review and affected consumer checks. Publishing
-a shared fix requires a coherent product transaction.
-
-The network profile combines domain behavior with a generic RPC registration
-scan. A source scan cannot replace sender, dedupe or lifecycle behavior tests.
-Keep archived TestMods outside product/shared release validation.
+  one Aura.Shared assembly.

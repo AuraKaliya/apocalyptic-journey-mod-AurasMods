@@ -35,25 +35,9 @@
 
 本轮分享范围只涉及蓝图文件。外部 MOD 的状态实现和图片文件没有被自动打包。
 
-## 验证与证据
-
-- `tools/Test-AuraToolsExp.ps1 -SkipMedia -SkipModelIntegration`：最终全行为套件 2361 项断言通过，结构化配置、协议和资源内容检查通过。
-- 最终工坊专项 756 项断言通过，包含生成 Lua 的测试桩执行，以及跨属性／蓝图／卡面的连续撤销、分支重做、修订保留、资源恢复、伪造清单和缺失资源磁盘往返。
-- 最大 1024 节点草稿附两份各 1 MiB 的旧稿，128×128 像素连续 40 笔后可完整撤销。该样本原完整快照字符串保留量估算为 118,210,760 字符，分区历史为 1,734,793 字符；这是序列化字符串指标，不是进程物理内存读数。
-- 91 个相连效果的有效蓝图通过编译。纯 .NET 成本记录见 [editing-costs.json](../../output/custom-card-review/editing-costs.json)，不将其耗时解释为 Unity 帧耗时。
-- `tools/Test-CustomCardUnity.ps1`：101 个截图场景及交互通过，覆盖四种尺寸。128 张作品库连续三次搜索无存储重读，保留 6 个预览行；滚动复用后编辑打开正确作品。注释框连续调整 12 次没有效果编译。
-- [Unity 报告](../../output/unity/custom-cards/captures/report.json)登记的 [49 个源文件](../../output/unity/custom-cards/production-source-hashes.json)与本轮最终产品源文件一致。
-- `tools/Test-AuraGame.ps1 -Scenario workshop`：缺失状态和卡面说明、明确替换卡面、节点定位、异常作品恢复、未编辑草稿关闭、原生展示及窗口重开通过。账号仓库数量和用户存档保持不变，无未处理异常。见 [最终实机报告](../../output/game-acceptance/workshop-performance-sharing-20260926-final/workshop/report.json)。实机截图 `native-blueprint-dependencies.png` 与 `native-library-recovery.png` 已查看。
-- 第一次新增探针使用了错误的原生 Canvas 查找范围；探针改为使用工坊所属根 Canvas 后最终通过。失败记录保留，不计入通过证据。
-
-主产品通过 `tools/Build-MainSharedConsumers.ps1` 统一编译和发布，零警告、零错误。发布事务 `3c615c5e63024894beb548853e45c34b`。AuraTools Entry SHA256 为 `3128F879D5CF2C080A8DEEF26A5776AC2634DB9EC844925C7BCE2D50EA4CFDDC`，与最终实机环境加载的 Entry 完全一致。
-
-此次为定向功能验证与仓库包发布，实机使用隔离游戏和存档副本。未运行其他领域的 comprehensive 发布认证；本次没有修改 Lua 效果运行语义，也不把工坊界面检查解释为完整战斗或联机验收。
-
 ## 主要实现
 
-- [编辑会话与页面](../../AuraToolsExp-Dev/Features/CustomCards/CustomCardWorkshop.cs)
-- [分区历史](../../AuraToolsExp-Dev/Features/CustomCards/CardBlueprintHistory.cs)与[编译复用](../../AuraToolsExp-Dev/Features/CustomCards/CardBlueprintCompilationCache.cs)
-- [作品库浏览](../../AuraToolsExp-Dev/Features/CustomCards/CustomCardLibraryBrowser.cs)
-- [依赖分析](../../AuraToolsExp-Dev/Features/CustomCards/CardBlueprintDependencies.cs)与[依赖窗口](../../AuraToolsExp-Dev/Features/CustomCards/CustomCardWorkshopDependencies.cs)
-- [新增行为测试](../../AuraToolsExp-Dev.Tests/CustomCardEditingBehaviorTests.cs)
+- [编辑会话与页面](../../src/AuraToolsExp/Runtime/Features/CustomCards/CustomCardWorkshop.cs)
+- [分区历史](../../src/AuraToolsExp/Runtime/Features/CustomCards/CardBlueprintHistory.cs)与[编译复用](../../src/AuraToolsExp/Runtime/Features/CustomCards/CardBlueprintCompilationCache.cs)
+- [作品库浏览](../../src/AuraToolsExp/Runtime/Features/CustomCards/CustomCardLibraryBrowser.cs)
+- [依赖分析](../../src/AuraToolsExp/Runtime/Features/CustomCards/CardBlueprintDependencies.cs)与[依赖窗口](../../src/AuraToolsExp/Runtime/Features/CustomCards/CustomCardWorkshopDependencies.cs)

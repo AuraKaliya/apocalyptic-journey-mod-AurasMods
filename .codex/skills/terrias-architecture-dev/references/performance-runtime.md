@@ -61,10 +61,3 @@ resource loads, repeated table scans, UI rebuilds, or visual hot paths.
   diagnostics feature is off. Runtime disable disposes routed subscribers; the
   game exposes no supported native hook-removal API, so a dispatcher installed
   earlier in the process is removed only by restart.
-
-## Validation
-
-`tools/Test-TerriasArchitecture.ps1` should guard cache choke points, raw hook
-registration ownership, and direct `ResourceLoader.Load/LoadAll` bypasses
-through the declarative architecture rule set. Give
-`tools/Test-TerriasCSharp.ps1` a longer timeout for this repository.

@@ -5,6 +5,8 @@ description: Project-local skill for drawing or redesigning Witch's Apocalyptic 
 
 # Witch Mod Card And Relic Art
 
+旧实现参考。重构时先商定系统行为和[阶段验收条件](../aura-project-dev/references/validation.md)。
+
 Use this skill inside this repository for card art and relic icons. Pair it with
 `imagegen` for stages 1-3. Pair it with `terrias-mod-dev` only when installing
 the approved final image into mod resources. Runtime frames, shaders, visual
@@ -110,7 +112,7 @@ also key backgrounds or crop the subject and therefore do not implement this ste
 Keep reviewable stages outside shipped mod resources:
 
 ```text
-tools/previews/card-art/<series>/<target>/
+src/resource/Terrias/authoring/CardArt/<series>/<target>/
   01-theme-source.png
   02-painted-4-6.png
   03-coarse-3-5.png

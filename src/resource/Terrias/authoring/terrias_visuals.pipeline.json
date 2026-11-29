@@ -1,0 +1,50 @@
+{
+  "bundleName": "terrias_visuals",
+  "outputPath": "src/resource/Terrias/assets/VisualBundles/terrias_visuals",
+  "unityAssets": {
+    "shader": "Assets/Terrias/Visuals/Shaders/StarScoreHud.shader",
+    "material": "Assets/Terrias/Visuals/Materials/StarScoreHudLit.mat",
+    "wunaOrbitFireShader": "Assets/Terrias/Visuals/Shaders/WunaOrbitFire.shader",
+    "wunaOrbitFireBackMaterial": "Assets/Terrias/Visuals/Materials/WunaOrbitFireBack.mat",
+    "wunaOrbitFireFrontMaterial": "Assets/Terrias/Visuals/Materials/WunaOrbitFireFront.mat",
+    "cardUseStardustShader": "Assets/Terrias/Visuals/Shaders/CardUseStardust.shader",
+    "cardUseStardustMaterial": "Assets/Terrias/Visuals/Materials/CardUseStardust.mat",
+    "wunaOrbitFireTrailMask": "src/resource/Terrias/assets/Images/Effects/WunaOrbitFire/WunaOrbitTrailMask.png",
+    "wunaOrbitFireTrailNoise": "src/resource/Terrias/assets/Images/Effects/WunaOrbitFire/WunaOrbitTrailNoise.png",
+    "wunaOrbitFireFlameAtlas": "src/resource/Terrias/assets/Images/Effects/WunaOrbitFire/Flame02_16x4.png"
+  },
+  "runtimeAssets": {
+    "shaderName": "Terrias/StarScoreHud",
+    "shaderPath": "Terrias/StarScoreHud",
+    "materialPath": "Terrias/Materials/StarScoreHudLit",
+    "wunaOrbitFireShaderName": "Terrias/WunaOrbitFire",
+    "wunaOrbitFireShaderPath": "Terrias/WunaOrbitFire",
+    "wunaOrbitFireBackMaterialPath": "Terrias/Materials/WunaOrbitFireBack",
+    "wunaOrbitFireFrontMaterialPath": "Terrias/Materials/WunaOrbitFireFront",
+    "cardUseStardustShaderName": "Terrias/CardUseStardust",
+    "cardUseStardustShaderPath": "Terrias/CardUseStardust",
+    "cardUseStardustMaterialPath": "Terrias/Materials/CardUseStardust",
+    "wunaOrbitFireTrailMaskPath": "Mods/Terrias/ModResource/Images/Effects/WunaOrbitFire/WunaOrbitTrailMask.png",
+    "wunaOrbitFireTrailNoisePath": "Mods/Terrias/ModResource/Images/Effects/WunaOrbitFire/WunaOrbitTrailNoise.png",
+    "wunaOrbitFireFlameAtlasPath": "Mods/Terrias/ModResource/Images/Effects/WunaOrbitFire/Flame02_16x4.png"
+  },
+  "defaults": {
+    "_TerriasFlowSpeed": 0.55,
+    "_TerriasFlowScale": 1.2,
+    "_TerriasEdgeGlow": 0.35,
+    "_TerriasGlowColor": "#FFE08AFF",
+    "_TerriasFlowColor": "#9DDCFFFF",
+    "_TerriasWunaBackCoreColor": "#FFE184D9",
+    "_TerriasWunaBackEdgeColor": "#D94B18B8",
+    "_TerriasWunaFrontCoreColor": "#FFF1A8F2",
+    "_TerriasWunaFrontEdgeColor": "#FF6A1FDD",
+    "_TerriasCardUseStardustColorA": "#F3FBFFFF",
+    "_TerriasCardUseStardustColorB": "#FFE6A8FF",
+    "_TerriasCardUseStardustTwinkleSpeed": 2.15,
+    "_TerriasCardUseStardustGlowRadius": 0.18,
+    "_TerriasCardUseStardustGlowPower": 5.4,
+    "_TerriasCardUseStardustSweepSpeed": 1.85,
+    "_TerriasCardUseStardustSweepIntensity": 0.62,
+    "_TerriasCardUseStardustSweepWidth": 0.045
+  }
+}

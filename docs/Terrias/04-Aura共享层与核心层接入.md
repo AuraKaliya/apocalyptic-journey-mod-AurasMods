@@ -34,7 +34,7 @@ Terrias 注册自己拥有的内容和资源；AuraToolsExp 读取共享声明�
 
 ## 2. 物理程序集与逻辑组件
 
-`AuraSharedRuntime-Dev/Aura.Shared.csproj` 把多个源码根编入一个 `Aura.Shared.dll`：
+`src/shared/Aura.Shared/Aura.Shared.csproj` 把多个源码根编入一个 `Aura.Shared.dll`：
 
 | 逻辑组件 | 类型 | 当前职责 |
 | --- | --- | --- |
@@ -140,7 +140,7 @@ Aura 核心使用资源的 owner-qualified unique key。相同 key 的来源可�
 
 Terrias 负责：
 
-- 安装 `Terrias/SharedResources/aura.registration.json`；
+- 安装 `src/resource/Terrias/shared/aura.registration.json`；
 - 注册 Terrias 的 CG、皮肤、音频、Journey、starter deck 等声明；
 - 提交 Terrias 内容触发产生的共享表现请求；
 - 为注册项提供稳定的 `ownerModId` 和 domain id。
@@ -242,29 +242,11 @@ Terrias 单独使用时，其内容声明默认应可用。AuraToolsExp 存在�
 
 server-bound RPC 必须从服务器接收上下文绑定 sender。payload budget 在 Mirror 序列化前检查；大 payload 使用有校验、过期和缓冲上限的分块传输，而不是无限放大单条 JSON 命令。
 
-## 10. 兼容与发布门禁
-
-### 10.1 运行时兼容
+## 10. 运行时兼容
 
 - 全局核心校验 protocol/min protocol/必要方法。
 - domain provider identity 或网络协议变化时需要 build/protocol 版本处理。
 - 不兼容的共享组件应禁用对应服务并记录原因，不应中止无关 Terrias 初始化。
-
-### 10.2 DLL 一致性
-
-`tools/shared-consumers.json` 是唯一消费者清单，生产消费者固定为 Terrias 与 AuraToolsExp；
-SanGuoShaExp 属于显式 TestMods。所有生产消费者打包的 `Aura.Shared.dll` 必须 hash-identical。
-共享源码修改后应：
-
-1. 构建一次 canonical 共享运行时；
-2. 用该产物构建两个生产消费者；
-3. 运行共享架构、核心、RPC authority 和发布门禁；
-4. 由 `Publish-MainSharedConsumers.ps1` 暂存两个产品包，并将发布清单作为事务的最后提交标记；
-5. 运行 `Test-SharedDllPackaging.ps1` 检查包与清单哈希、路径和单写入者约束。
-
-顶层验证入口是 `tools/Test-SharedReleaseGate.ps1`，但必须按影响显式选择
-`-Profile`、`-Tag` 或 `-StepId`；只有正式发布候选才选择
-`-Profile full-release`。只验证 `Terrias.Aura.dll` 能编译，不能证明共享发布完成。
 
 ## 11. 判断能力应放在哪里
 

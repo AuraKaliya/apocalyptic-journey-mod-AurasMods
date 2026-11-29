@@ -123,7 +123,7 @@ their domain schema, but not Terrias content rules.
 
 Treat these as drift:
 
-- AuraToolsExp imports `Terrias-Dev` internals or assumes Terrias private folder
+- AuraToolsExp imports `src/Terrias/Runtime` internals or assumes Terrias private folder
   layout.
 - Terrias owns a generic runtime that AuraToolsExp must call to function.
 - Terrias actively registers or plays optional media from `Entry`, or ships

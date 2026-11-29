@@ -344,7 +344,6 @@
 
 ## 阅读与维护口径
 
-- 本页是玩家侧内容目录；行为细节有冲突时，以当前 `Terrias/Data`、`Terrias/Text`、`Terrias-Dev` 与已打包 DLL 为准。
+- 本页是玩家侧内容目录；行为细节有冲突时，以当前 `src/resource/Terrias/data`、`src/resource/Terrias/text`、`src/Terrias/Runtime` 与已打包 DLL 为准。
 - 卡牌、Buff、遗物和祝福数量来自同一运行时快照，避免把说明行、未加载行或其他 MOD 内容混入统计。
 - `更多的次元` 当前表内说明仍为占位文本，本页只按实际卡牌能力概括其定位，不把占位文案当成正式设计说明。
-- 技术文档中的旧数量可能早于本次运行时导出；更新内容规模时应重新运行 `tools/Export-GameAndTerriasContentDocs.ps1`。
