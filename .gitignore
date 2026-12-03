@@ -34,14 +34,6 @@
 [Tt]emp/
 [Ll]ogs/
 [Uu]ser[Ss]ettings/
-/src/resource/Terrias/authoring/UnityProject/
-/src/resource/AuraToolsExp/authoring/UnityProject/
-
-# Local runtime binaries and generated visual bundles.
-/src/resource/Terrias/assets/VisualBundles/terrias_visuals
-/src/resource/AuraToolsExp/assets/VisualBundles/auratools_visuals
-/src/resource/AuraToolsExp/runtime/ffmpeg/win-x64/
-/TestMods/ChatExp/SharedResources/Chat/catalog.auraenc
 
 # Local scripting environments, machine files and credentials.
 __pycache__/
