@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "productId": "AuraTools",
+  "productVersion": "0.1.0",
+  "requiredApi": {
+    "minInclusive": "0.1.0",
+    "maxExclusive": "0.2.0"
+  },
+  "modules": [
+    {
+      "id": "Runtime",
+      "assembly": "Runtime/AuraTools.Runtime.dll",
+      "entryType": "AuraTools.AuraToolsModule",
+      "dependsOn": [],
+      "requiredCapabilities": [
+        "Hosting.ModuleLifecycle"
+      ],
+      "optionalCapabilities": []
+    }
+  ],
+  "resources": []
+}

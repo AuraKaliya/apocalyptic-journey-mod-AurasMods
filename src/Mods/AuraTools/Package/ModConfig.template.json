@@ -1,0 +1,8 @@
+{
+  "ModName": "AuraTools",
+  "ModAuthor": "Aura",
+  "ModDescription": "AuraTools 工具 MOD · 重构开发版",
+  "Enabled": true,
+  "Dependencies": [],
+  "MustSame": true
+}

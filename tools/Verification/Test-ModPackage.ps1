@@ -1,0 +1,114 @@
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)][string]$PackageRoot,
+    [string]$ExpectedProduct,
+    [string]$GameManagedDir,
+    [string]$DotNet,
+    [switch]$AllowContentDrift,
+    [switch]$Quiet
+)
+$ErrorActionPreference = 'Stop'
+$package = Get-Item -LiteralPath $PackageRoot
+if (-not $package.PSIsContainer -or ($package.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw "Expected a package directory: $PackageRoot" }
+$base = $package.FullName.TrimEnd('\','/') + [IO.Path]::DirectorySeparatorChar
+$all = @(Get-ChildItem -LiteralPath $package.FullName -Recurse -Force)
+if (@($all | Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint }).Count) { throw "Unexpected link in $PackageRoot" }
+$manifest = Get-Content -LiteralPath (Join-Path $base 'CorePackage.json') -Raw | ConvertFrom-Json -AsHashtable
+$native = Get-Content -LiteralPath (Join-Path $base 'ModConfig.json') -Raw | ConvertFrom-Json -AsHashtable
+if (-not $ExpectedProduct) { $ExpectedProduct = $package.Name }
+if ($manifest.schemaVersion -ne 1 -or $manifest.productId -cne $ExpectedProduct -or $native.ModName -cne $ExpectedProduct -or $native.ModVersion -cne $manifest.productVersion) { throw "Package identity or schema mismatch: $PackageRoot" }
+$required = [ordered]@{ entry='Scripts/Entry.dll'; api='Runtime/Aura.Core.Api.dll'; foundation='Runtime/Aura.Foundation.dll'; core='Runtime/Aura.Core.dll'; product="Runtime/$ExpectedProduct.Runtime.dll" }
+$paths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+[void]$paths.Add('CorePackage.json')
+[void]$paths.Add('ModConfig.json')
+$binaryPaths = @{}
+foreach ($entry in $manifest.files) {
+    $relative = [string]$entry.path
+    if (-not $relative -or $relative -match '[:\\]|(^|/)(\.{0,2})(/|$)' -or [IO.Path]::IsPathRooted($relative) -or -not $paths.Add($relative)) { throw "Invalid or duplicate package path $relative" }
+    if ($relative -match '(^|/)(ModData|Source|\.git)(/|$)') { throw "Non-distribution path: $relative" }
+    $path = [IO.Path]::GetFullPath([IO.Path]::Combine($base, $relative))
+    if (-not $path.StartsWith($base,[StringComparison]::OrdinalIgnoreCase)) { throw "Path escapes package: $relative" }
+    if ($required.Contains([string]$entry.role)) {
+        if ($required[$entry.role] -cne $relative -or $binaryPaths.ContainsKey($entry.role)) { throw "Incorrect DLL mapping for $relative" }
+        $binaryPaths[$entry.role] = $path
+    } elseif ($entry.role -cne 'resource' -or $relative -match '\.(dll|exe)$') { throw "Unexpected release file: $relative" }
+    if ($entry.sha256 -notmatch '^[0-9a-fA-F]{64}$' -or $null -eq $entry.size -or [long]$entry.size -lt 0) { throw "Invalid manifest entry: $relative" }
+    # Old generated output may be incomplete. Identity, ownership and link checks still apply.
+    if ($AllowContentDrift -and -not (Test-Path -LiteralPath $path)) { continue }
+    $item = Get-Item -LiteralPath $path -ErrorAction Stop
+    if ($item.PSIsContainer) { throw "Expected a plain file: $relative" }
+    if (-not $AllowContentDrift -and ($item.Length -ne $entry.size -or (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne $entry.sha256)) { throw "Size or SHA-256 mismatch: $relative" }
+}
+foreach ($item in $all) {
+    $relative = [IO.Path]::GetRelativePath($base,$item.FullName).Replace('\','/')
+    if ($item.PSIsContainer) {
+        $prefix = $relative + '/'
+        if (-not @($paths | Where-Object { $_.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase) }).Count) { throw "Unlisted package directory: $relative" }
+    } elseif (-not $paths.Contains($relative)) { throw "Unlisted package file: $relative" }
+}
+if ($binaryPaths.Count -ne $required.Count) { throw 'Package is missing a required assembly.' }
+if ($manifest.modules -isnot [array]) { throw 'Expected an array of module declarations.' }
+$moduleIds = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+foreach ($module in $manifest.modules) {
+    if ($module.id -isnot [string] -or [string]::IsNullOrWhiteSpace($module.id) -or $module.id -cne $module.id.Trim() -or
+        $module.id -match '[/\\\p{Cc}]' -or -not $moduleIds.Add($module.id) -or $module.assembly -cne $required.product -or
+        $module.entryType -isnot [string] -or [string]::IsNullOrWhiteSpace($module.entryType)) {
+        throw "Invalid module declaration: $($module.id)"
+    }
+}
+if (-not $AllowContentDrift) {
+    if (-not $GameManagedDir) {
+        $GameManagedDir = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) "Steam/steamapps/common/Witch's Apocalyptic Journey/Witch's Apocalyptic Journey_Data/Managed"
+    }
+    if (-not ('System.Reflection.MetadataLoadContext' -as [type])) {
+        $sdk = & (Join-Path $PSScriptRoot 'Get-VerificationSdk.ps1') -DotNet $DotNet
+        Add-Type -LiteralPath (Join-Path $sdk.Directory 'System.Reflection.MetadataLoadContext.dll')
+    }
+
+    # Use the target Mono class library, not the verifier's own .NET types. No package code executes.
+    $hostFiles = Get-ChildItem -LiteralPath $GameManagedDir -File -Filter '*.dll'
+    $candidates = [string[]](@($binaryPaths.Values) + @($hostFiles.FullName))
+    $resolver = [Reflection.PathAssemblyResolver]::new($candidates)
+    $context = [Reflection.MetadataLoadContext]::new($resolver, 'mscorlib')
+    try {
+        $api = $context.LoadFromAssemblyPath($binaryPaths.api)
+        $contract = $api.GetType('Aura.Core.Api.Hosting.ICoreModule', $true, $false)
+        foreach ($role in $required.Keys) {
+            $path = $binaryPaths[$role]
+            $assembly = $context.LoadFromAssemblyPath($path)
+            $name = $assembly.GetName()
+            $expected = if ($role -eq 'entry') { "$ExpectedProduct.Entry" } else { [IO.Path]::GetFileNameWithoutExtension($path) }
+            if ($name.Name -cne $expected) { throw "Assembly identity mismatch at $path" }
+            if (($role -eq 'api' -and $name.Version.ToString(3) -ne $manifest.apiVersion) -or ($role -eq 'core' -and $name.Version.ToString(3) -ne $manifest.coreVersion)) { throw "Assembly version mismatch at $path" }
+
+            $references = $assembly.GetReferencedAssemblies()
+            foreach ($reference in $references) {
+                try { [void]$context.LoadFromAssemblyName($reference) }
+                catch { throw "Unresolved reference $($reference.FullName) in $($name.Name): $($_.Exception.GetBaseException().Message)" }
+            }
+            $refs = @($references.Name)
+            $projectRefs = @($refs | Where-Object { $_ -match '^(Aura\.|AuraTools\.|Terrias\.)' })
+            if ($role -eq 'entry' -and ($projectRefs.Count -gt 0 -or $refs -notcontains 'Witch')) { throw "Bootstrap reference boundary: $name ($refs)" }
+            if ($role -eq 'product' -and ($projectRefs.Count -ne 1 -or $projectRefs[0] -cne 'Aura.Core.Api')) { throw "Product reference boundary: $name ($refs)" }
+            if ($role -in @('api','foundation','product')) {
+                $allowed = @('netstandard','mscorlib','System','System.Core')
+                if ($role -eq 'product') { $allowed += 'Aura.Core.Api' }
+                foreach ($reference in $refs) {
+                    if ($reference -notin $allowed -and $reference -notlike 'System.*') { throw "Unexpected $role dependency: $reference" }
+                }
+            }
+            if ($role -eq 'core' -and @($projectRefs | Where-Object { $_ -notin @('Aura.Core.Api','Aura.Foundation') }).Count) { throw "Core references a product: $name" }
+            if ($role -eq 'product') {
+                foreach ($module in $manifest.modules) {
+                    $type = $assembly.GetType($module.entryType, $false, $false)
+                    if (-not $type -or $type.Assembly -ne $assembly -or -not $type.IsVisible -or $type.IsAbstract -or
+                        $type.ContainsGenericParameters -or -not $type.GetConstructor([Type]::EmptyTypes) -or -not $contract.IsAssignableFrom($type)) {
+                        throw "Invalid module entry type '$($module.entryType)' in $($name.Name) for $($module.id): expected a visible, concrete, closed ICoreModule with a public parameterless constructor."
+                    }
+                }
+            }
+        }
+    } finally { $context.Dispose() }
+}
+
+if (-not $Quiet) { Write-Output "Verified package $ExpectedProduct ($($manifest.files.Count) immutable files)." }

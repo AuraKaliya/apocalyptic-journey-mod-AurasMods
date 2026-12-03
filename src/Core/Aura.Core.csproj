@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <Compile Remove="Public/**/*.cs;Hosting/Bootstrap/**/*.cs" />
+    <ProjectReference Include="../Foundation/Aura.Foundation.csproj" />
+    <ProjectReference Include="Public/Aura.Core.Api.csproj" />
+    <Reference Include="Newtonsoft.Json" HintPath="$(GameManagedDir)/Newtonsoft.Json.dll" Private="false" />
+    <Reference Include="System.Reflection.Metadata" HintPath="$(GameManagedDir)/System.Reflection.Metadata.dll" Private="false" />
+    <Reference Include="System.Collections.Immutable" HintPath="$(GameManagedDir)/System.Collections.Immutable.dll" Private="false" />
+  </ItemGroup>
+</Project>
