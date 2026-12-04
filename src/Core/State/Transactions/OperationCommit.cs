@@ -208,7 +208,8 @@ namespace Aura.Core.State.Transactions
             return Execute(contributor, start.Value, handler);
         }
 
-        private Result<Receipt> Execute(SessionAccess access, OperationStart start, Func<IStagingContext, Result<Unit>> handler, SessionAccess? executor = null)
+        private Result<Receipt> Execute(SessionAccess access, OperationStart start, Func<IStagingContext, Result<Unit>> handler, SessionAccess? executor = null,
+            Action<CoreError>? rejected = null)
         {
             if (!start.IsNew) return Get(access, start.Operation);
             var transaction = (WriteToken)start.Transaction!;
@@ -231,10 +232,12 @@ namespace Aura.Core.State.Transactions
                 lock (gate)
                 {
                     Reject(transaction.Entry, result.Error);
+                    rejected?.Invoke(result.Error);
                     return Result<Receipt>.Success(transaction.Entry.Record.ToReceipt());
                 }
             }
             var committed = Commit(access, transaction);
+            if (!committed.IsSuccess) rejected?.Invoke(committed.Error);
             return committed.IsSuccess ? committed : Get(access, start.Operation);
         }
 

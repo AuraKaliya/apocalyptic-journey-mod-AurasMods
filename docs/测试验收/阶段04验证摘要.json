@@ -1,0 +1,131 @@
+{
+  "gameBuild": "25641160",
+  "coreVersion": "0.1.3",
+  "manualAcceptance": "pending",
+  "onlineSteamDownload": "未使用已登录的公开 Steam 工坊进行真实下载",
+  "automated": {
+    "startup": {
+      "passed": 23,
+      "results": "build/verification/startup/1dadbecdc022419fa187db4338838ddc/results.json"
+    },
+    "stage02": {
+      "passed": 9,
+      "results": "build/verification/stage02/435db3592dea414fa63624639b560377/results.json"
+    },
+    "stage03": {
+      "passed": 5,
+      "results": "build/verification/stage03/551231b8f118433cb0db7c60c9993945/results.json"
+    },
+    "stage04": {
+      "passed": 3,
+      "results": "build/verification/stage04/c2d8b21670894bfea0dda2325c1f7728/results.json"
+    }
+  },
+  "player": {
+    "mismatch": {
+      "directory": "build/verification/player-stage04/Host/Runs/20261204-232431-453-mismatch",
+      "result": "[Aura.Stage04.Probe] event=driver.result scenario=mismatch status=pass reason=actual version dialog rechecked and selected verified installed Core",
+      "observed": [
+        "native.version-window=True offlineState=当前安装没有可核实的工坊条目。",
+        "native.version.selected=0.1.3 retainedBothProducts=true"
+      ]
+    },
+    "savedRoleHost": {
+      "directory": "build/verification/player-stage04/Host/Runs/20261204-232437-239-host",
+      "result": "[Aura.Stage04.Probe] event=driver.result scenario=host status=pass reason=native room, authority, saved role and ready/start",
+      "observed": [
+        "native.StartRole.guest=5726348479362648308 existedAtJoin=True samePersistedInstance=True multiplier=137 observedInitCalls=1",
+        "private.after.sha=5acc55f7fbd224485861b96271c7a1373549763132339687d18c567581500f06",
+        "private.after.sha=13fc344f07dd5c7f1629b22cad1d04b68480a788e04f2d787adbebe516ee95ae",
+        "received=AtlasB/ProofGuest size=3244 sha=d35ea1c6edd9dea5e1a587773c53b9a3f264a55c8725a771b400fafebe43dd1e personalDraft=preserved",
+        "vote=Committed player=5104187952310014336 operation=4596e145656a95dad2f1de2050c38f55734b7925bde3ec3091feedeb680d5a5c order=1 reason=",
+        "actualHostWrites=1 winner=5104187952310014336 tableRevision=1",
+        "2026-12-04T15:24:50.9667342Z host-sdk-final shared=7@3,8@1 ownPersonal=1 requester=5726348479362648308",
+        "2026-12-04T15:24:55.4341443Z host-ui-final shared=7@6,8@2 ownPersonal=1"
+      ]
+    },
+    "savedRoleGuest": {
+      "directory": "build/verification/player-stage04/Client/Runs/20261204-232437-221-client",
+      "result": "[Aura.Stage04.Probe] event=driver.result scenario=client status=pass reason=native room, authority, saved role and ready/start",
+      "observed": [
+        "native.guest.projection=5726348479362648308 multiplier=137",
+        "actualPackageJob=6ba9d353f341414dad8e4adea5b602fe differences=AtlasA/Version,AtlasA/Content,Terrias/EnableLocally decisions=AtlasA/ManualInstallation/No verifiable workshop source or local installer.,Terrias/EnableLocally/Verified release is installed. Native activation is managed locally.",
+        "private.after.sha=8143a08424f3378ec5a7359bd818cca3462ffc2a65c40fe340e2b79af676eaa7",
+        "private.after.sha=9f73624cea857067c21bdefb516465539df6f209e947dbfbeba353cd35936c35",
+        "received=AtlasA/ProofHost size=3244 sha=e12df223be56424289e956313c2880f73c42a71153d37eee6e4dc6e6d22abbb7 personalDraft=preserved",
+        "vote=Rejected player=5726348479362648308 operation=3780588fac79600b989749465493bf3803832c003611a8b5c2c38125eb66d643 order=2 reason=Last unit already consumed",
+        "2026-12-04T15:24:50.8042920Z old-shared=Rejected reason=StaleRevision currentRevision=2 personal=5@1",
+        "2026-12-04T15:24:50.9394797Z retry-only-shared=Committed operation=802d23c9d660aa3f62570b4a2e7231643d610b3fd8fe71618e1572cde737ce72 actor=5726348479362648308 projection=7@3,8@1 personal=5@1",
+        "2026-12-04T15:24:54.3579228Z ui-shared-final=主机已应用　AtlasA/NetworkPresetSecond = 8（修订 2），AtlasA/NetworkPresetTeam = 7（修订 6） personal=个人设置已应用@3"
+      ]
+    },
+    "newRoleHost": {
+      "directory": "build/verification/player-stage04/Host/Runs/20261204-232458-943-host",
+      "result": "[Aura.Stage04.Probe] event=driver.result scenario=host status=pass reason=native room, authority, saved role and ready/start",
+      "observed": [
+        "native.StartRole.guest=4864328708486537814 existedAtJoin=False samePersistedInstance=False multiplier=100 observedInitCalls=1",
+        "private.after.sha=0e075346feb02e79f86a7755ca40737bc27daa4711e65a8420796e2390726877",
+        "private.after.sha=06194a72836c5a2990224301934d2f24e65d416a428b3f07c8e224a02218e286",
+        "received=AtlasB/ProofGuest size=3244 sha=d35ea1c6edd9dea5e1a587773c53b9a3f264a55c8725a771b400fafebe43dd1e personalDraft=preserved",
+        "vote=Rejected player=4692495880095952218 operation=b242847a0e66a8d7ed7f95bb9aaca2019f8b139754a23a50e912afa466714e39 order=2 reason=Last unit already consumed",
+        "actualHostWrites=1 winner=4864328708486537814 tableRevision=1",
+        "2026-12-04T15:25:12.2617071Z host-sdk-final shared=7@3,8@1 ownPersonal=1 requester=4864328708486537814",
+        "2026-12-04T15:25:16.9113017Z host-ui-final shared=7@6,8@2 ownPersonal=1"
+      ]
+    },
+    "newRoleGuest": {
+      "directory": "build/verification/player-stage04/Client/Runs/20261204-232458-943-client",
+      "result": "[Aura.Stage04.Probe] event=driver.result scenario=client status=pass reason=native room, authority, saved role and ready/start",
+      "observed": [
+        "native.guest.projection=4864328708486537814 multiplier=100",
+        "private.after.sha=a65529a2d11a0b891d0bd5eac05c6194c9fc7ff2e7eccd52e6707152b4d525ad",
+        "private.after.sha=b8b517183af2348b1c4b1b70f52128086511d24a4bbb150c5fb4f61d2e75bd3e",
+        "received=AtlasA/ProofHost size=3244 sha=e12df223be56424289e956313c2880f73c42a71153d37eee6e4dc6e6d22abbb7 personalDraft=preserved",
+        "vote=Committed player=4864328708486537814 operation=3ce5ecdc3ee16c894c46c7b94108db299c5265ab5c7d05d7a7f81ae59917a021 order=1 reason=",
+        "2026-12-04T15:25:12.0620318Z old-shared=Rejected reason=StaleRevision currentRevision=2 personal=5@1",
+        "2026-12-04T15:25:12.1950700Z retry-only-shared=Committed operation=e9cbf682a8ab4277f1f10c9b9f1168272b40859a2da479cc9c3d8af5f811ccee actor=4864328708486537814 projection=7@3,8@1 personal=5@1",
+        "2026-12-04T15:25:15.8470494Z ui-shared-final=主机已应用　AtlasA/NetworkPresetSecond = 8（修订 2），AtlasA/NetworkPresetTeam = 7（修订 6） personal=个人设置已应用@3"
+      ]
+    }
+  },
+  "packageFiles": {
+    "Terrias": {
+      "Scripts/Entry.dll": "78308e19931dcbeaf37aac401feadf0adff47c396ac3f47ec2b721128114d961",
+      "Runtime/Aura.Core.Api.dll": "238c797d79a22cef357155385070b4eff51ec016f227218d9532af713905dc23",
+      "Runtime/Aura.Foundation.dll": "fcb95f14ea57e7d0cbc198356a39a7b3b26f12385d042641697c82907b9e19b6",
+      "Runtime/Aura.Core.dll": "f5f235a5b69792374f1e37044adcd7ded04b3a47954743cc51514e0befddab59",
+      "Runtime/Terrias.Runtime.dll": "0a6f1355ac95a7660af2a4b50f0c23822447ab3ea277e4e6ded1d2fd51aa6537",
+      "Resources/Images/WunaPortrait.png": "10a76faf7f5bd841cb8b68a87a8a0b891c8ac08bd5a73ce778a2263dd35a180b",
+      "Resources/Audio/WunaSelection.wav": "56ae60029258a60a37c10c509e3cd9e3385b740840d40f651cb0d72d1b590b00"
+    },
+    "AuraTools": {
+      "Scripts/Entry.dll": "db40d6ba5e61e9ab2254bb83823fcbabb5daf7bc6b5bd04606caffef7c59230d",
+      "Runtime/Aura.Core.Api.dll": "238c797d79a22cef357155385070b4eff51ec016f227218d9532af713905dc23",
+      "Runtime/Aura.Foundation.dll": "fcb95f14ea57e7d0cbc198356a39a7b3b26f12385d042641697c82907b9e19b6",
+      "Runtime/Aura.Core.dll": "f5f235a5b69792374f1e37044adcd7ded04b3a47954743cc51514e0befddab59",
+      "Runtime/AuraTools.Runtime.dll": "a36a8cf639634b33e8537ac888e9769fe6eac8f8d1d142ffe0dc382aeb07e5e8"
+    },
+    "AtlasA": {
+      "Scripts/Entry.dll": "9f0977d79f84339191852a44ba84ca798dfe986c385e3489b8844d9ba52ce1a0",
+      "Runtime/AtlasA.Runtime.dll": "bf7be9e7518083acc07fefc9dc2131a5687e69e0a265a10e04e99865fc478355",
+      "Runtime/Aura.Foundation.dll": "fcb95f14ea57e7d0cbc198356a39a7b3b26f12385d042641697c82907b9e19b6",
+      "Runtime/Aura.Core.Api.dll": "238c797d79a22cef357155385070b4eff51ec016f227218d9532af713905dc23",
+      "Runtime/Aura.Core.dll": "f5f235a5b69792374f1e37044adcd7ded04b3a47954743cc51514e0befddab59",
+      "Data/Card/Atlas.csv": "09a3a2ac0dfc7ef18679b7bfcab8da8c6e16691811cf6e8aa857cc330c756c19",
+      "Text/Card/Atlas.csv": "250499b14c030f15bba5ff5f360d8e50e8fbb8096a9c1043bbf412497293f5f3",
+      "Resources/Atlas/Skin.png": "5bf880ec08b1c236d7d1b4919b2d75410b5a0d6160a5babf9cfd467719b81459",
+      "Resources/Atlas/Tone.wav": "e12df223be56424289e956313c2880f73c42a71153d37eee6e4dc6e6d22abbb7"
+    },
+    "AtlasB": {
+      "Scripts/Entry.dll": "729dfe5fd9c600aece6ab07fc8e501bc54c7f4d1b510e5df76c86b8f86647f30",
+      "Runtime/AtlasB.Runtime.dll": "436ca373b24d0e256a71bc3edb6107b5cce0d94f3cb50d461be99d1ecc55aa2c",
+      "Runtime/Aura.Foundation.dll": "fcb95f14ea57e7d0cbc198356a39a7b3b26f12385d042641697c82907b9e19b6",
+      "Runtime/Aura.Core.Api.dll": "238c797d79a22cef357155385070b4eff51ec016f227218d9532af713905dc23",
+      "Runtime/Aura.Core.dll": "f5f235a5b69792374f1e37044adcd7ded04b3a47954743cc51514e0befddab59",
+      "Data/Card/Atlas.csv": "09a3a2ac0dfc7ef18679b7bfcab8da8c6e16691811cf6e8aa857cc330c756c19",
+      "Text/Card/Atlas.csv": "250499b14c030f15bba5ff5f360d8e50e8fbb8096a9c1043bbf412497293f5f3",
+      "Resources/Atlas/Skin.png": "5ce467e2db3400b37f5d06a1b8329272e495e46e818a1ab85038f3d5368e937e",
+      "Resources/Atlas/Tone.wav": "d35ea1c6edd9dea5e1a587773c53b9a3f264a55c8725a771b400fafebe43dd1e"
+    }
+  }
+}

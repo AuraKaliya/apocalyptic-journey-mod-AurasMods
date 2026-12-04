@@ -66,18 +66,25 @@ namespace Aura.Core.Hosting.Modules
                 }
                 var package = group.First();
                 services.Content.AddPackage(package.Id,package.ProductVersion,package.Root,package.Files);
+                services.Consistency.AddPackage(package);
                 log($"event=package.ready provider={package.Id} productVersion={package.ProductVersion} bundledCore={package.BundledCore} bundledApi={package.BundledApi}");
                 foreach (var module in package.Modules) declarations.Add(module.Key, module);
             }
             if (catalogHost != null) services.Content.AttachNative(catalogHost);
             else if (isPlayer) services.Content.AttachNative();
+            if (isPlayer) ObserveGamePackages(modRoot.FullName);
             StartInDependencyOrder(declarations, log);
             if (active.Count != 0) native?.Attach();
+            if (isPlayer && active.Count != 0) services.NetworkActions.AttachMirror();
             if (isPlayer && active.Count != 0)
                 views = UnityViewHost.Attach(services.Scopes,services.Views,services.Choices,services.Content.ResolveFile,
                     () => services.Content.ResourceRevision.Value,log);
             log($"event=runtime.activated core={core} api={api} activeModules={active.Count} hostRoots={successfulRoots.Length}");
         }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private void ObserveGamePackages(string modsRoot) =>
+            services!.Consistency.ObserveNativeInventory(modsRoot, Singleton<GameConfigManager>.Instance.modConfigs);
 
         private void StartInDependencyOrder(Dictionary<string, ModuleDeclaration> modules, Action<string> log)
         {

@@ -78,6 +78,7 @@ namespace Aura.Core.Content.Catalog
         }
         internal IContentApi Bind(SessionAccess access) => new Session(this,access);
         internal IResourceApi BindResources(SessionAccess access) => resources.Bind(access);
+        internal void SetRoomResources(IReadOnlyList<PublishedResource>? effective)=>resources.SetRoomResources(effective);
         internal Revision ResourceRevision => resources.Revision;
         internal PublishedResource? GetPublishedResource(SessionAccess reader,string stableKey,ScopeRef scope)
         {

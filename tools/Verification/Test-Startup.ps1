@@ -10,7 +10,7 @@ $ErrorActionPreference='Stop'
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../..')).Path
 if (-not $GameManagedDir) { $GameManagedDir = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) "Steam/steamapps/common/Witch's Apocalyptic Journey/Witch's Apocalyptic Journey_Data/Managed" }
 $GameManagedDir = (Resolve-Path -LiteralPath $GameManagedDir).Path
-$cases = @('single-terrias','single-auratools','dual','dual-reverse','reload','host-reject','versions','incompatible','restart','native-tables','native-latched','failed-highest','damaged-auratools','damaged-terrias','runtime','packaging')
+$cases = @('single-terrias','single-auratools','dual','dual-reverse','reload','host-reject','versions','incompatible','restart','native-tables','native-latched','failed-highest','subset-after-update','subset-higher-changed','subset-native-dependent','subset-module-dependent','subset-tampered','subset-native-table-changed','subset-strict-existing','damaged-auratools','damaged-terrias','runtime','packaging')
 if (-not $Scenario) { $Scenario = $cases }
 foreach ($name in $Scenario) { if ($name -notin $cases) { throw "Unknown scenario $name" } }
 $testRoot = [IO.Directory]::CreateDirectory((Join-Path $root ('build/verification/startup/' + [Guid]::NewGuid().ToString('N')))).FullName
@@ -32,7 +32,7 @@ try {
         [Environment]::SetEnvironmentVariable($key,$settings[$key],'Process')
     }
     Build-Fixture 'src/tests/Functional/Startup/Aura.Stage01.Tests.csproj' $Configuration @()
-    $versionCases = @('versions','incompatible','restart','failed-highest','damaged-auratools','damaged-terrias')
+    $versionCases = @('versions','incompatible','restart','failed-highest','damaged-auratools','damaged-terrias','subset-after-update','subset-higher-changed','subset-native-dependent','subset-module-dependent','subset-tampered','subset-native-table-changed','subset-strict-existing')
     $needsVersion = @($Scenario | Where-Object {$_ -in $versionCases}).Count -gt 0
     if ($needsVersion) {
         $baseVersion=[Reflection.AssemblyName]::GetAssemblyName((Join-Path $root 'dist/Terrias/Runtime/Aura.Core.dll')).Version

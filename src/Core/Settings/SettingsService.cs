@@ -73,7 +73,7 @@ namespace Aura.Core.Settings
             internal Draft(JObject body,ScopeRef scope,OwnerRef player) { Baseline=body;Body=(JObject)body.DeepClone();Scope=scope;Player=player; }
         }
         private void ReleaseScope(ScopeRef scope) { shared.Remove(scope); }
-        internal void ResourcesChanged() => Changed?.Invoke();
+        internal void ResourcesChanged() { Changed?.Invoke(); network?.ProjectionsChanged(); }
         internal void RefreshProfile()
         {
             if(closed || refreshing) return;
@@ -110,6 +110,7 @@ namespace Aura.Core.Settings
         {
             if(closed)return;
             closed=true;scopes.Released-=ReleaseScope;
+            CloseNetwork();
             storage?.Close(); storage=null;personal=null;storageApi=null;shared.Clear();declarations.Clear();drafts.Clear();Changed=null;ProfileChanged=null;
         }
         private static JObject Empty() => new JObject {["values"]=new JObject(),["versions"]=new JObject()};

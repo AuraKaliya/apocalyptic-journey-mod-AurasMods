@@ -19,24 +19,56 @@ namespace Aura.Core.Content.Resources
         private readonly IReadOnlyDictionary<string,ContentPackage> packages;
         private readonly string cache;
         private readonly Action<string> log;
+        private readonly Action changed;
         private readonly CatalogDeclarations<ResourceDescriptor> declarations;
         private readonly Dictionary<ResourceId,PublishedResource> active = new Dictionary<ResourceId,PublishedResource>();
+        private Dictionary<PublishedResourceRef,PublishedResource>? roomReleases;
+        private Dictionary<ResourceId,PublishedResource>? roomCurrent;
         internal Revision Revision { get; private set; }
 
         internal ResourceCatalog(string dataRoot, IReadOnlyDictionary<string,ContentPackage> packages, Func<Revision> next, Action<string> log, Action changed)
         {
             cache = AtomicFileStore.Resolve(dataRoot, "Cache/Resources");
-            this.packages = packages; this.log = log;
+            this.packages = packages; this.log = log; this.changed=changed;
             declarations = new CatalogDeclarations<ResourceDescriptor>(CatalogDeclarationKind.Resource, CatalogRules.Equal, next, Publish, log, changed);
         }
 
         internal IResourceApi Bind(SessionAccess access) => new Session(this, access);
         internal Result<PublishedResource> Active(ResourceId id)
         {
+            if(roomCurrent==null)return Local(id);
+            return roomCurrent.TryGetValue(id,out var item)?RoomRelease(item.Identity,new HashSet<PublishedResourceRef>()):
+                Missing(id.ToString(),"No verified effective resource in this room.");
+        }
+        internal void SetRoomResources(IReadOnlyList<PublishedResource>? resources)
+        {
+            if(resources==null && roomReleases==null)return;
+            var next=resources?.GroupBy(r=>r.Identity).ToDictionary(g=>g.Key,g=>g.First());
+            if(next!=null && roomReleases!=null && next.Count==roomReleases.Count && next.Keys.All(roomReleases.ContainsKey))return;
+            roomReleases=next;
+            roomCurrent=next?.Values.GroupBy(r=>r.Identity.Id).ToDictionary(g=>g.Key,g=>g.OrderByDescending(r=>r.Identity.Version).First());
+            Revision=new Revision(Revision.Value+1);changed();
+        }
+        private Result<PublishedResource> Local(ResourceId id)
+        {
             if (!active.TryGetValue(id, out var item)) return Missing(id.ToString(), "The source is not active.");
             return CheckSource(item, new HashSet<PublishedResourceRef>());
         }
-        internal Result<PublishedResource> Dependency(PublishedResourceRef reference) => LiveVersion(reference, new HashSet<PublishedResourceRef>());
+        internal Result<PublishedResource> Dependency(PublishedResourceRef reference) => roomReleases==null?LiveVersion(reference,new HashSet<PublishedResourceRef>()):
+            RoomRelease(reference,new HashSet<PublishedResourceRef>());
+        private Result<PublishedResource> RoomRelease(PublishedResourceRef reference,HashSet<PublishedResourceRef> visited)
+        {
+            if(roomReleases==null || !roomReleases.TryGetValue(reference,out var release))return Missing(reference.ToString(),"Room dependency is unavailable.");
+            if(!visited.Add(reference))return Missing(reference.ToString(),"Cyclic room dependency.");
+            try
+            {
+                var found=Stored(reference);
+                if(!found.IsSuccess)return found;
+                foreach(var dep in release.Descriptor.Dependencies){var child=RoomRelease(dep,visited);if(!child.IsSuccess)return child;}
+                return found;
+            }
+            finally{visited.Remove(reference);}
+        }
 
         private Result<PublishedResource> LiveVersion(PublishedResourceRef reference, HashSet<PublishedResourceRef> path)
         {
@@ -97,7 +129,7 @@ namespace Aura.Core.Content.Resources
             {
                 if (!ValidReference(dep) || dep.Equals(reference))
                     return Result<Unit>.Failure(CoreErrorCode.InvalidInput, "Invalid or cyclic dependency: " + dep);
-                var linked = Dependency(dep);
+                var linked = LiveVersion(dep,new HashSet<PublishedResourceRef>());
                 if (!linked.IsSuccess) return Result<Unit>.Failure(linked.Error);
             }
             try
@@ -152,7 +184,7 @@ namespace Aura.Core.Content.Resources
         }
 
         private string MetadataPath(PublishedResourceRef r) => AtomicFileStore.Resolve(cache, "Manifests/" + AtomicFileStore.Key(r.Id + "@" + r.Version) + ".json");
-        private static bool InstallOnce(string target,byte[] bytes)
+        internal static bool InstallOnce(string target,byte[] bytes)
         {
             if (File.Exists(target)) return false;
             string directory=Path.GetDirectoryName(target)!;
@@ -197,7 +229,7 @@ namespace Aura.Core.Content.Resources
                 (string)json[field]! : throw new InvalidDataException("Missing published metadata field: " + field);
         private static PublishedResourceRef ReferenceFrom(JToken json) => new PublishedResourceRef(
             new ResourceId(new ProviderId(Text(json,"provider")),Text(json,"id")),Version.Parse(Text(json,"version")),Text(json,"sha256"));
-        private static JObject Encode(PublishedResource r)
+        internal static JObject Encode(PublishedResource r)
         {
             var json = ReferenceJson(r.Identity);
             json["schema"]=1; json["kind"]=r.Descriptor.Kind.ToString(); json["path"]=r.Descriptor.PackagePath;
@@ -205,7 +237,7 @@ namespace Aura.Core.Content.Resources
             json["size"]=r.ByteLength; json["dependencies"]=new JArray(r.Descriptor.Dependencies.Select(ReferenceJson));
             return json;
         }
-        private static PublishedResource Decode(string jsonText)
+        internal static PublishedResource Decode(string jsonText)
         {
             var j = JObject.Parse(jsonText);
             if ((int?)j["schema"] != 1 || !(j["dependencies"] is JArray deps)) throw new InvalidDataException("Unsupported published resource metadata.");
@@ -258,7 +290,7 @@ namespace Aura.Core.Content.Resources
                 var missing = new Dictionary<ResourceId,CoreError>();
                 foreach (var resource in owner.active.Values.OrderBy(r=>r.Identity.Id.ToString(),StringComparer.Ordinal))
                 {
-                    var found=owner.Active(resource.Identity.Id);
+                    var found=owner.Local(resource.Identity.Id);
                     if (found.IsSuccess) items.Add(resource);
                     else missing.Add(resource.Identity.Id,found.Error);
                 }

@@ -6,7 +6,7 @@ using Aura.Core.Api.Operations;
 
 namespace Aura.Core.Api.Presentation
 {
-    public enum ViewSurface { Menu, Settings, BattleHud, Codex, Overlay }
+    public enum ViewSurface { Menu, Settings, BattleHud, Codex, Overlay, Lobby }
     public enum ComponentKind { Column, Row, Text, Button, Input, Progress, Image, Scroll, Audio, Hidden }
 
     /// <summary>Unity-style normalized anchors and pixel offsets in the requested native or custom container.</summary>

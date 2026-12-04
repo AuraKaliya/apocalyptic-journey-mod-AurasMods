@@ -6,6 +6,9 @@ using Aura.Core.Api.Operations;
 using Aura.Core.Api.Registration;
 using Aura.Core.Api.State;
 using Aura.Core.Registration;
+using Aura.Core.Networking.Commands;
+using Aura.Core.Hosting.Bootstrap;
+using Aura.Core.Networking.Consistency;
 using Aura.Core.Content.Catalog;
 using Aura.Core.Settings;
 using Aura.Core.Presentation;
@@ -25,6 +28,8 @@ namespace Aura.Core.Hosting.Modules
         internal readonly TableStore Tables;
         internal readonly RandomStreams Random;
         internal readonly ContentCatalog Content;
+        internal readonly NetworkActionService NetworkActions;
+        internal readonly ConsistencyService Consistency;
         internal readonly SettingsService Settings;
         internal readonly ChoiceRouter Choices;
         internal readonly ViewHost Views;
@@ -41,15 +46,41 @@ namespace Aura.Core.Hosting.Modules
             Operations = new OperationCoordinator(dataRoot, log);
             hostOperations = Operations.Bind(host);
             Files = new SystemFileStore(dataRoot, Operations);
+            NetworkActions=new NetworkActionService(Scopes,Operations,log);
             Registrations = new RegistrationRegistry(Scopes.Contains, log, CoreLifecyclePoints.BeforeBattleOpen,
                 CoreLifecyclePoints.AfterOpen, CoreLifecyclePoints.AfterClose);
             Tables = new TableStore(Operations, log);
             Random = new RandomStreams(Operations, log);
             Content = new ContentCatalog(dataRoot,log);
+            Consistency = new ConsistencyService(dataRoot, Content.BindResources(host), Scopes.Root, log);
+            NetworkActions.Ticked += Consistency.Tick;
+            Consistency.InstallVerifiedPackage=VerifiedPackageUpdate.Apply;
+            Consistency.AcquirePackage=RoomWorkshopDownload.Acquire;
+            NetworkActions.MembershipChanged += membership =>
+            {
+                if (membership.Connected)
+                    Consistency.SetRoom(membership.RoomId, membership.Generation, membership.HostMember, membership.LocalMember, membership.Members);
+                else Consistency.LeaveRoom();
+            };
+            NetworkActions.ConsistencyReceived += message => Consistency.Receive(message.PlayerId, message.Payload);
+            Consistency.Send += (member, packet) =>
+            {
+                var sent = NetworkActions.SendConsistency(member, packet);
+                if (!sent.IsSuccess)
+                {
+                    Consistency.NotifySendFailure(member,sent.Error.Message);
+                    log("event=consistency.send-rejected member=" + member + " reason=" + sent.Error.Message);
+                }
+            };
+            Content.ResourcesChanged += Consistency.RefreshLocal;
+            Consistency.ProjectedResourcesChanged += Content.SetRoomResources;
             Settings = new SettingsService(Scopes,Operations,Files,Content.IsResourceAvailable,log,()=>Content.ResourceRevision.Value,Content.GetPublishedResource,Content.GetNativeResourceKind);
+            Settings.AttachNetwork(NetworkActions);
             Content.ResourcesChanged += Settings.ResourcesChanged;
             Choices = new ChoiceRouter(Scopes,log);
             Views = new ViewHost(Scopes,log);
+            var roomPanel=new RoomConsistencyPanel(Views.Bind(host),Consistency.Bind(host));
+            NetworkActions.Ticked+=roomPanel.Tick;
             Scopes.Released += scope =>
             {
                 Tables.CloseScope(scope);
@@ -71,6 +102,7 @@ namespace Aura.Core.Hosting.Modules
         internal void RecoverProfile()
         {
             Operations.RecoverAuthorized(host);
+            NetworkActions.RecoverAuthorized();
             foreach (var module in modules.ToArray()) Operations.RecoverAuthorized(module);
             Settings.RefreshProfile();
         }
@@ -114,6 +146,9 @@ namespace Aura.Core.Hosting.Modules
         {
             Scopes.Changed -= PublishLifecycle;
             Content.ResourcesChanged -= Settings.ResourcesChanged;
+            Content.ResourcesChanged -= Consistency.RefreshLocal;
+            Consistency.LeaveRoom();
+            NetworkActions.Close();
             Settings.Close();
             Choices.Close();
             Views.Close();

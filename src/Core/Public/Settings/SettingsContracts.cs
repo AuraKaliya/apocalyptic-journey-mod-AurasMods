@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using Aura.Core.Api.Content;
 using Aura.Core.Api.Hosting;
+using Aura.Core.Api.Networking;
 using Aura.Core.Api.Operations;
 using Aura.Core.Api.State;
 
@@ -118,8 +119,11 @@ namespace Aura.Core.Api.Settings
         public Revision Revision { get; }
         public bool SourceAvailable { get; }
         public CoreError? Blocked { get; }
+        public bool RequiresHostRequest { get; }
         public PresetRow(string key,SettingWriter? writer,string? currentJson,string? proposedJson,Revision revision,bool sourceAvailable,CoreError? blocked)
-        {Key=key;Writer=writer;CurrentJson=currentJson;ProposedJson=proposedJson;Revision=revision;SourceAvailable=sourceAvailable;Blocked=blocked;}
+            :this(key,writer,currentJson,proposedJson,revision,sourceAvailable,blocked,false){}
+        public PresetRow(string key,SettingWriter? writer,string? currentJson,string? proposedJson,Revision revision,bool sourceAvailable,CoreError? blocked,bool requiresHostRequest)
+        {Key=key;Writer=writer;CurrentJson=currentJson;ProposedJson=proposedJson;Revision=revision;SourceAvailable=sourceAvailable;Blocked=blocked;RequiresHostRequest=requiresHostRequest;}
     }
     public sealed class PresetPlanRef { public string Value { get; } public PresetPlanRef(string value) { Value=value; } }
     public sealed class PresetPlan : IDisposable
@@ -163,6 +167,8 @@ namespace Aura.Core.Api.Settings
         Result<PresetPlan> PlanPresetImport(PresetData data,ScopeRef scope);
         Result<PresetPlan> PlanLegacyImport(SystemFileId destination,byte[] selectedSource,ScopeRef scope);
         Result<StepId> ApplyPreset(IStagingContext write,PresetPlanRef plan,PresetGroupSelection group);
+        /// <summary>Submit a previewed shared group for authority validation. Read the original ticket through INetworkActionApi.</summary>
+        Result<NetworkTicket> RequestSharedPreset(PresetPlanRef plan,PresetGroupSelection group,string intentId);
         Result<SettingPreview> BeginPreview(string binding,string key,string resource,ScopeRef scope,Revision expected);
         Result<string> CompletePreview(SettingPreview preview);
         Result<Unit> CancelPreview(string binding);

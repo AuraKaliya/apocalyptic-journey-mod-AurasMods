@@ -1,6 +1,6 @@
 # Core 公共接口
 
-**重构详细设计已确认。** Terrias、AuraTools 与第三方 MOD 使用同一入口。SDK 0.1.2 包含阶段 01、02 的装载、作用域、业务 Hook、事务和系统文件，并增加内容目录、受管资源、个人设置、视图与交互选择五个可调用服务。奖励和联机服务按后续阶段交付。旧数据按已知格式读取，仅为允许缺失的字段补入声明的默认值，写出使用当前格式。[分阶段开发与验收计划](../测试验收/分阶段开发与验收计划.md)
+**重构详细设计已确认。** Terrias、AuraTools 与第三方 MOD 使用同一入口。SDK 0.1.3 包含阶段 01、02 的装载、作用域、业务 Hook、事务和系统文件，并增加内容目录、受管资源、个人设置、视图与交互选择五个可调用服务。SDK 0.1.3 还提供房间一致性、主机权威指令与共享预设申请。奖励等玩法服务按后续阶段交付。旧数据按已知格式读取，仅为允许缺失的字段补入声明的默认值，写出使用当前格式。[分阶段开发与验收计划](../测试验收/分阶段开发与验收计划.md)
 
 ## C# 调用入口与类型
 
@@ -94,6 +94,16 @@ public interface IOperationApi
 | `Presentation.Choices` · `IChoiceApi` | `Request` 传入父作用域、选项、目标失效后是否能重选以及是否允许取消／查阅。`RegisterInspector` 给活动请求增加查阅按钮，`OpenReadOnly` 返回关闭时释放的句柄。 | 同一时刻至多有一个可提交请求。查阅时暂停原请求，释放后回到仍有效的请求。手柄确认绑定当前请求，下一项须松开再按。请求父域关闭后原回执失效。 |
 
 `AtlasA` 和 `AtlasB` 是使用公开 SDK 的可编译参考案例。正式包不附带这两个测试 MOD。[内容与资源源码](../../src/Core/Public/Content) · [设置契约](../../src/Core/Public/Settings) · [界面契约](../../src/Core/Public/Presentation) · [两个参考 MOD](../../src/tests/Fixtures/Stage03Content)
+
+### SDK 0.1.3 的房间与联机服务
+
+| 能力 | 可调用操作 | 运行规则 |
+| --- | --- | --- |
+| `Networking.Actions` · `INetworkActionApi` | `RegisterNetworkAction<T>` 显式声明动作、负载版、作用域、允许的发起者、校验及执行业务。客户端以 `SubmitNetworkAction<T>` 发送，在 `GetNetworkResult` 查询回执。房间仍有效且原模块持有票据时，重连后可用 `RefreshNetworkResult` 向主机只读取回已受理的结果。 | 主机用已认证的 Mirror 连接确认玩家。写入交给主机事务；回执含受理顺序、操作 ID、玩家、结果或拒绝原因。同意图同负载返回原回执，改负载返回冲突。房间与作用域代次不同的命令失效。 |
+| `Networking.Consistency` · `IRoomConsistencyApi` | 在 Lobby 作用域读 `GetSessionConfiguration` 和 `CompareSessionConfiguration`。资源作业用 `RequestResourceSync`、`GetJob`、`RetryJob`。包作业接受明确选项及同意，经 `RequestPackageSync`、`GetPackageJob` 和 `RetryPackageJob` 返回每包实况。 | 包比对分别给出身份、启停、版本、摘要、实际运行版本及无法核实的来源。资源按房主或全员目标组装并验证摘要。入房时按稳定身份取得已核实的房间版本；离开后个人偏好和本机发布选择继续生效。DLL 来自可核实的发布来源，房间里的受管资源传输只交换登记的发布资源。 |
+| `Settings.Personal` · `ISettingsApi.RequestSharedPreset` | 用已预览的预设、共享组和稳定意图 ID 向主机申请。个人组使用原有本地事务，客户端按 `NetworkTicket` 查询共享申请。 | 主机复查字段可见性、声明版本、权限与实际修订。任一共享项过期则拒绝该组并回传当前修订。重新预览后可只申请共享组，个人组保持原回执与修订。 |
+
+在实际游戏中，从整备房间的“版本与资源检查”读取差异、勾选需安装的发布包并明确确认。房间成员的原生准备、退出和开局由游戏决定。工坊安装维持本机原生启停状态，校验磁盘文件后，分别显示已安装、仍需本机启用或须重启生效。[契约源码](../../src/Core/Public/Networking) · [单机与房间设计](联机配置与共享数据.md)
 
 ### 声明、数据变更与后续步骤
 

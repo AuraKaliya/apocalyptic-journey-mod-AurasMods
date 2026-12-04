@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Threading;
+using Newtonsoft.Json.Linq;
 using Witch.Core;
 using Witch.Mod;
 
@@ -29,6 +30,12 @@ namespace Aura.Core.Hosting.Bootstrap
         private bool open;
         private bool completed;
         private Action? pending;
+        private const string VerifiedChoiceKey="AuraMods.Bootstrap.ContinueVerified.v1";
+        private Func<string[],bool>? pendingVerified;
+        private bool verifyingChoice;
+        private Dictionary<string,ModConfig>? roundConfigs;
+        private Func<string,bool>? roundLoaded;
+        private readonly Dictionary<string,ulong> workshopIds=new Dictionary<string,ulong>(RootComparer);
         private Action<string, int, Action<string>>? deactivate;
 
         internal HostLoadCycle(Action<string> log) => output = log;
@@ -119,7 +126,9 @@ namespace Aura.Core.Hosting.Bootstrap
             finally
             {
                 entries.Clear();
+                roundConfigs=null;roundLoaded=null;
                 conflictingEntries.Clear();
+                workshopIds.Clear();
                 Log("round.closed");
             }
         }
@@ -135,12 +144,17 @@ namespace Aura.Core.Hosting.Bootstrap
                 foreach (var config in configs)
                     if (config != null && !byNativeId.ContainsKey(config.ModId))
                         byNativeId.Add(config.ModId, config);
+                roundConfigs=byNativeId;roundLoaded=isLoaded;
 
                 var packages = new List<BootstrapPackage>();
                 var eligible = new List<BootstrapPackage>();
+                var recovered=new HashSet<string>(RootComparer);
+                foreach(var mods in entries.Keys.Select(root=>Directory.GetParent(root)?.FullName).Where(p=>p!=null).Distinct(RootComparer))
+                    recovered.UnionWith(VerifiedPackageUpdate.RecoverPending(mods!,output));
                 foreach (var config in byNativeId.Values.Where(m => m.Enabled))
                 {
                     string root = Canonical(config.DirectoryName);
+                    workshopIds[root]=config.WorkshopPublishedFileId;
                     bool entered = entries.TryGetValue(root, out var registration);
                     bool known = knownProductsByRoot.TryGetValue(root, out var previousProduct);
                     if (!entered && !known && !File.Exists(Path.Combine(root, BootstrapPackage.ManifestName))) continue;
@@ -150,6 +164,8 @@ namespace Aura.Core.Hosting.Bootstrap
                     BootstrapPackage? package = null;
                     try
                     {
+                        if(recovered.Contains(root) || VerifiedPackageUpdate.Recover(root,output))
+                            throw new RestartRequiredException("An interrupted workshop installation was completed. Restart to load its verified files.");
                         package = new BootstrapPackage(root);
                         knownProductsByRoot[root] = package.Product;
                         packages.Add(package);
@@ -292,7 +308,24 @@ namespace Aura.Core.Hosting.Bootstrap
             int requestedGeneration = generation;
             pending = () => ApplyExisting(requestedGeneration, ordered, sources, accepted);
             AppDomain.CurrentDomain.SetData(EntryHandshake.UseInstalledKey, pending);
+            var originals=new Dictionary<string,string>(RootComparer);
+            try
+            {
+                foreach(var package in accepted)
+                    originals.Add(package.Root,NativeDescriptor(package.Root));
+                pendingVerified=written=>ApplyVerified(requestedGeneration,ordered,sources,accepted,originals,written);
+                AppDomain.CurrentDomain.SetData(VerifiedChoiceKey,pendingVerified);
+            }
+            catch(Exception ex){Log("version.subset-unavailable","reason="+ex.GetBaseException().Message);}
             Log("version.awaiting-choice", "selected=" + target.CoreVersion);
+            var parent=Directory.GetParent(target.Root);
+            if(parent!=null && parent.Name.Equals("Mods",StringComparison.OrdinalIgnoreCase) && parent.Parent!=null &&
+                Directory.Exists(Path.Combine(parent.Parent.FullName,"Managed")))
+            {
+                var decision=pending;
+                var installs=ordered.Select(p=>new WorkshopStartupWindow.Install(p,workshopIds.TryGetValue(p.Root,out var id)?id:0));
+                WorkshopStartupWindow.Show(installs,()=>open && generation==requestedGeneration && ReferenceEquals(pending,decision),decision,output,pendingVerified);
+            }
         }
 
         private BootstrapPackage[] FindSources(BootstrapPackage[] candidates)
@@ -318,7 +351,7 @@ namespace Aura.Core.Hosting.Bootstrap
             BootstrapPackage[] sources, BootstrapPackage[] accepted)
         {
             EnsureMainThread();
-            if (!open || pending == null || generation != requestedGeneration) return;
+            if (!open || pending == null || verifyingChoice || generation != requestedGeneration) return;
             ClearChoice();
             try
             {
@@ -355,7 +388,105 @@ namespace Aura.Core.Hosting.Bootstrap
             var domain = AppDomain.CurrentDomain;
             if (ReferenceEquals(domain.GetData(EntryHandshake.UseInstalledKey), pending))
                 domain.SetData(EntryHandshake.UseInstalledKey, null);
+            if (ReferenceEquals(domain.GetData(VerifiedChoiceKey),pendingVerified))domain.SetData(VerifiedChoiceKey,null);
+            pendingVerified=null;
             pending = null;
+        }
+        private static string NativeDescriptor(string root)
+        { using var file=File.OpenRead(PackageFile.ResolveExisting(root,"ModConfig.json"));return PackageFile.Digest(file); }
+        private bool ApplyVerified(int requestedGeneration,List<BootstrapPackage> original,BootstrapPackage[] sources,BootstrapPackage[] accepted,
+            Dictionary<string,string> descriptorHashes,string[] written)
+        {
+            EnsureMainThread();
+            if(!open || verifyingChoice || generation!=requestedGeneration || pending==null || pendingVerified==null || roundConfigs==null || roundLoaded==null ||
+                written==null || written.Length==0)return false;
+            verifyingChoice=true;
+            try
+            {
+                var updated=new HashSet<string>(written.Select(Canonical),RootComparer);
+                if(updated.Any(root=>!original.Any(p=>RootComparer.Equals(root,p.Root))))throw new InvalidDataException("Updated installation is outside this round.");
+                var latest=new Dictionary<string,BootstrapPackage>(RootComparer);
+                foreach(var p in original)
+                {
+                    var now=new BootstrapPackage(p.Root);latest.Add(p.Root,now);
+                    if(now.Product!=p.Product || (!updated.Contains(p.Root) && now.ManifestDigest!=p.ManifestDigest))
+                        throw new InvalidDataException("Unexpected package change: "+p.Product);
+                    if(updated.Contains(p.Root))
+                    {
+                        if(now.ManifestDigest==p.ManifestDigest)throw new InvalidDataException("No verified release change for "+p.Product);
+                        try{CheckNativeTables(p.Product,p.Root,now);}catch(Exception ex){ReportFailure(ex,p.Root);}
+                    }
+                }
+                var selected=sources[0];
+                if(latest.Values.Max(p=>p.CoreVersion)!=selected.CoreVersion ||
+                    latest.Values.Where(p=>p.CoreVersion==selected.CoreVersion).Any(p=>p.SharedFingerprint()!=selected.SharedFingerprint()))
+                    throw new RestartRequiredException("The highest shared Core release or its assembly fingerprints changed.");
+                var current=FindSources(sources.Where(p=>latest[p.Root].CoreVersion==selected.CoreVersion &&
+                    latest[p.Root].SharedFingerprint()==selected.SharedFingerprint()).OrderBy(p=>updated.Contains(p.Root)).ToArray());
+                if(current.Length==0)throw new RestartRequiredException("No previously verified highest Core source is still present.");
+                var candidates=new HashSet<BootstrapPackage>();
+                foreach(var p in accepted.Where(p=>!updated.Contains(p.Root)))
+                {
+                    try
+                    {
+                        if(!entries.TryGetValue(p.Root,out var entered) || entered.Product!=p.Product || conflictingEntries.Contains(p.Root) ||
+                            !roundLoaded(p.Root) || NativeDescriptor(p.Root)!=descriptorHashes[p.Root])throw new InvalidDataException("Native registration or descriptor changed.");
+                        CheckNativeTables(p.Product,p.Root,p);
+                        foreach(var file in p.Files)
+                        {
+                            if(file.Relative.Split('/').Any(s=>s.Equals("ModData",StringComparison.OrdinalIgnoreCase)||s.Equals("Drafts",StringComparison.OrdinalIgnoreCase)))
+                                throw new InvalidDataException("Private path in release manifest.");
+                            using var verified=file.OpenVerified();
+                        }
+                        using var entry=new BootstrapAssembly(p.Entry);entry.VerifyBound(entered.Entry,residentDigests);
+                        candidates.Add(p);
+                    }
+                    catch(Exception ex){ReportFailure(ex,p.Root);}
+                }
+                var members=new HashSet<string>(original.Select(p=>p.Root),RootComparer);
+                var allowed=new HashSet<string>(candidates.Select(p=>p.Root),RootComparer);
+                bool NativeAvailable(string dir){string path=Canonical(dir);return roundLoaded(dir) && (!members.Contains(path)||allowed.Contains(path));}
+                foreach(var p in candidates.ToArray())
+                {
+                    var config=roundConfigs.Values.FirstOrDefault(c=>RootComparer.Equals(Canonical(c.DirectoryName),p.Root));
+                    if(config==null || !config.Enabled || FindUnavailableDependency(config,roundConfigs,NativeAvailable,new HashSet<string>(StringComparer.OrdinalIgnoreCase))!=null)
+                    {candidates.Remove(p);allowed.Remove(p.Root);}
+                }
+                var runnable=RunnablePackages(candidates);
+                candidates.RemoveWhere(p=>!runnable.Contains(p.Product));
+                if(candidates.Count==0)throw new RestartRequiredException("No unchanged, independently usable module package remains.");
+                var safe=candidates.OrderBy(p=>p.Product,StringComparer.Ordinal).ToArray();
+                // ModuleRound subsequently validates each module's own provider/module DAG against exactly these roots.
+                Activate(current[0],safe);ClearChoice();
+                Log("version.safe-subset","providers="+string.Join(",",safe.Select(p=>p.Product))+" omitted="+string.Join(",",original.Where(p=>!candidates.Contains(p)).Select(p=>p.Product)));
+                return true;
+            }
+            catch(Exception ex){ReportFailure(ex,"verified-subset");return false;}
+            finally{verifyingChoice=false;}
+        }
+        private static HashSet<string> RunnablePackages(IEnumerable<BootstrapPackage> candidates)
+        {
+            var nodes=new Dictionary<string,(string Provider,string[] Dependencies)>(StringComparer.Ordinal);
+            foreach(var p in candidates)
+            {
+                var data=JObject.Parse(File.ReadAllText(PackageFile.ResolveExisting(p.Root,BootstrapPackage.ManifestName)));
+                if(!p.IsCurrent())throw new InvalidDataException("Module manifest changed while checking its dependencies.");
+                foreach(var module in (JArray)data["modules"]!)
+                {
+                    string key=p.Product+"/"+(string)module["id"]!;
+                    var deps=(module["dependsOn"] as JArray??new JArray()).Values<string>().Select(d=>
+                        d!=null && d.Contains("/")?d:p.Product+"/"+d).ToArray();
+                    nodes.Add(key,(p.Product,deps));
+                }
+            }
+            var ready=new HashSet<string>(StringComparer.Ordinal);
+            int before;
+            do
+            {
+                before=ready.Count;
+                foreach(var node in nodes)if(node.Value.Dependencies.All(ready.Contains))ready.Add(node.Key);
+            }while(before!=ready.Count);
+            return new HashSet<string>(ready.Select(key=>nodes[key].Provider),StringComparer.Ordinal);
         }
 
         private static List<BootstrapAssembly> OpenShared(BootstrapPackage selected)

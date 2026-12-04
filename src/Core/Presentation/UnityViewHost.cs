@@ -108,6 +108,7 @@ namespace Aura.Core.Presentation
             bool changed=false;
             Set(ViewSurface.Menu,ui.GetUI<MainMenuUI>("MainMenuUI"));
             Set(ViewSurface.Settings,ui.GetUI<SettingUI>("SettingUI"));
+            Set(ViewSurface.Lobby,ui.GetUI<GameEntryUI>("GameEntryUI"));
             Set(ViewSurface.BattleHud,ui.GetUI<FightUI>("FightUI"));
             Set(ViewSurface.Codex,ui.GetUI<DictionaryUI>("DictionaryUI"));
             return changed;

@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <Compile Remove="Public/**/*.cs;Hosting/Bootstrap/**/*.cs" />
+    <Compile Include="Hosting/Bootstrap/BootstrapPackage.cs;Hosting/Bootstrap/VerifiedPackageUpdate.cs" />
+    <Reference Include="com.rlabrecque.steamworks.net" HintPath="$(GameManagedDir)/com.rlabrecque.steamworks.net.dll" Private="false" />
     <ProjectReference Include="../Foundation/Aura.Foundation.csproj" />
     <ProjectReference Include="Public/Aura.Core.Api.csproj" />
     <Reference Include="Newtonsoft.Json" HintPath="$(GameManagedDir)/Newtonsoft.Json.dll" Private="false" />

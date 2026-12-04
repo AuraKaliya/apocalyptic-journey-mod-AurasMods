@@ -25,12 +25,15 @@ namespace Aura.Core.Hosting.Bootstrap
 
         internal string Root { get; }
         internal string Product { get; }
+        internal Version ProductVersion { get; }
         internal Version CoreVersion { get; }
         internal Version ApiVersion { get; }
         internal Version MinimumApi { get; }
         internal Version MaximumApi { get; }
         internal string[] ModuleIds { get; }
+        private readonly string[] productAssemblies;
         internal string ManifestDigest { get; }
+        internal IEnumerable<PackageFile> Files => files.Values;
 
         internal BootstrapPackage(string root)
         {
@@ -44,6 +47,7 @@ namespace Aura.Core.Hosting.Bootstrap
             if (data["schemaVersion"]?.Type != JTokenType.Integer || (int)data["schemaVersion"]! != 1)
                 throw new InvalidDataException("Unsupported CorePackage schema.");
             Product = Text(data, "productId");
+            ProductVersion = VersionOf(Text(data, "productVersion"));
             CoreVersion = VersionOf(Text(data, "coreVersion"));
             ApiVersion = VersionOf(Text(data, "apiVersion"));
             var range = data["requiredApi"] as JObject ?? throw new InvalidDataException("Missing requiredApi.");
@@ -53,6 +57,7 @@ namespace Aura.Core.Hosting.Bootstrap
                 throw new InvalidDataException("Empty requiredApi range.");
 
             var modules = data["modules"] as JArray ?? throw new InvalidDataException("Missing modules.");
+            productAssemblies = modules.Select(token => Text(token as JObject ?? throw new InvalidDataException("Invalid module."), "assembly")).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             ModuleIds = modules.Select(token => Text(token as JObject ??
                     throw new InvalidDataException("Invalid modules entry."), "id"))
                 .Distinct(StringComparer.Ordinal).OrderBy(id => id, StringComparer.Ordinal).ToArray();
@@ -88,6 +93,19 @@ namespace Aura.Core.Hosting.Bootstrap
         }
 
         internal PackageFile Entry => RequiredFile("Scripts/Entry.dll", "entry");
+
+        internal void VerifyInstallLayout()
+        {
+            using(var entry=Entry.OpenVerified()) { }
+            for(int i=0;i<SharedAssemblies.Length;i++){using var image=SharedFile(i).OpenVerified();}
+            if(productAssemblies.Length==0)throw new InvalidDataException("The release contains no product module.");
+            foreach(var path in productAssemblies)
+            {
+                if(!path.StartsWith("Runtime/",StringComparison.OrdinalIgnoreCase) || !path.EndsWith(".dll",StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("Invalid product assembly path: "+path);
+                using var module=RequiredFile(path,"product").OpenVerified();
+            }
+        }
 
         internal PackageFile SharedFile(int index)
         {

@@ -82,8 +82,9 @@ namespace Aura.Core.Settings
                             }
                         }
                     }
-                    if(error==null && view?.CanWrite==false)error=new CoreError(CoreErrorCode.NotAuthorized,"This group requires its declared writer.");
-                    var row=new PresetRow(item.Key,view?.Writer??spec?.Writer,view?.EffectiveJson,proposed,view?.Revision??new Revision(0),available,error);
+                    bool request=error==null && view?.CanWrite==false && service.GuestMayRequest(spec,scope);
+                    if(error==null && view?.CanWrite==false && !request)error=new CoreError(CoreErrorCode.NotAuthorized,"This group requires its declared writer.");
+                    var row=new PresetRow(item.Key,view?.Writer??spec?.Writer,view?.EffectiveJson,proposed,view?.Revision??new Revision(0),available,error,request);
                     rows.Add(row);frozen.Add(item.Key,(row,declaration));
                 }
                 var reference=new PresetPlanRef(Guid.NewGuid().ToString("N"));

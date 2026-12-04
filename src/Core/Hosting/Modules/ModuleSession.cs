@@ -6,6 +6,8 @@ using Aura.Core.Api.Registration;
 using Aura.Core.Api.State;
 using Aura.Core.Api.Content;
 using Aura.Core.Api.Settings;
+using Aura.Core.Api.Networking;
+using Aura.Core.Api.Networking.Consistency;
 using Aura.Core.Api.Presentation;
 
 namespace Aura.Core.Hosting.Modules
@@ -23,6 +25,8 @@ namespace Aura.Core.Hosting.Modules
             ["State.SystemFiles"] = typeof(ISystemFileApi),
             ["Content.Catalog"] = typeof(IContentApi),
             ["Content.Resources"] = typeof(IResourceApi),
+            ["Networking.Actions"] = typeof(INetworkActionApi),
+            ["Networking.Consistency"] = typeof(IRoomConsistencyApi),
             ["Settings.Personal"] = typeof(ISettingsApi),
             ["Presentation.Views"] = typeof(IViewApi),
             ["Presentation.Choices"] = typeof(IChoiceApi),
@@ -41,6 +45,8 @@ namespace Aura.Core.Hosting.Modules
             services = new Dictionary<Type, object>
             {
                 [typeof(IModuleLifecycle)] = this,
+                [typeof(INetworkActionApi)] = world.NetworkActions.Bind(access),
+                [typeof(IRoomConsistencyApi)] = world.Consistency.Bind(access),
                 [typeof(IScopeLifecycle)] = access,
                 [typeof(IOperationApi)] = world.Operations.Bind(access),
                 [typeof(IRegistrationApi)] = world.Registrations.Bind(access),

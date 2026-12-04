@@ -35,6 +35,9 @@ namespace Aura.Stage01.Tests
                     case "versions": VersionChoice(host); break;
                     case "incompatible": Incompatible(host); break;
                     case "restart": Restart(host); break;
+                    case "subset-after-update": case "subset-higher-changed": case "subset-native-dependent":
+                    case "subset-module-dependent": case "subset-tampered": case "subset-strict-existing": case "subset-native-table-changed":
+                        UpdatedSubset(host,scenario);break;
                     case "native-tables": NativeTables(host); break;
                     case "native-latched": NativeLatched(host); break;
                     case "native-reopened": NativeReopened(host); break;
@@ -187,6 +190,47 @@ namespace Aura.Stage01.Tests
             host.NormalRound("Terrias");
             host.Count(1, "event=bootstrap.restart-required", "Previously consumed native Data/Text changed");
             host.Count(1, "event=runtime.activated");
+        }
+        private static void UpdatedSubset(LoadFixture host,string scenario)
+        {
+            host.InstallHigherBundle("AuraTools");
+            if(scenario=="subset-native-dependent")host.Native("AuraTools").Dependencies.Add(host.Native("Terrias").ModId);
+            if(scenario=="subset-module-dependent")host.EditManifest("AuraTools",json=>
+                ((JObject)((JArray)json["modules"]!)[0])["dependsOn"]=new JArray("Terrias/Runtime"));
+            host.NormalRound("AuraTools","Terrias");
+            var strict=host.Choice();
+            var verified=(Func<string[],bool>?)AppDomain.CurrentDomain.GetData("AuraMods.Bootstrap.ContinueVerified.v1")??
+                throw new Exception("Missing new-generation verified-subset entry.");
+            host.EditManifest("Terrias",json=>
+            {
+                json["productVersion"]="9.1.0";
+                if(scenario=="subset-higher-changed")json["coreVersion"]=new Version(host.Higher.Major,host.Higher.Minor,host.Higher.Build+1).ToString();
+            });
+            var updated=host.Native("Terrias").DirectoryName;
+            string cfg=Path.Combine(updated,"ModConfig.json");
+            var native=JObject.Parse(File.ReadAllText(cfg));native["ModVersion"]="9.1.0";File.WriteAllText(cfg,native.ToString());
+            if(scenario=="subset-tampered")
+            {
+                string path=Path.Combine(host.Native("AuraTools").DirectoryName,"Runtime","AuraTools.Runtime.dll");
+                using var f=new FileStream(path,FileMode.Append,FileAccess.Write);f.WriteByte(0x71);
+            }
+            if(scenario=="subset-native-table-changed")
+            {
+                string directory=Path.Combine(host.Native("AuraTools").DirectoryName,"Data","Card");
+                Directory.CreateDirectory(directory);File.WriteAllText(Path.Combine(directory,"unlisted-added.csv"),"Id\nId\nX");
+            }
+            if(scenario=="subset-strict-existing")
+            {strict();host.Count(0,"event=runtime.activated");host.Count(1,"event=bootstrap.restart-required","Installed package changed");return;}
+            bool success=verified(new[]{updated});
+            if(scenario=="subset-after-update")
+            {
+                if(!success || verified(new[]{updated}))throw new Exception("Valid subset must activate exactly once.");
+                host.Count(1,"event=module.activated provider=AuraTools");host.Count(0,"event=module.activated provider=Terrias");
+                host.Count(1,"event=version.safe-subset","providers=AuraTools","omitted=Terrias");
+                host.ExpectResidentCore(host.Higher);
+            }
+            else
+            {if(success)throw new Exception("Unsafe subset activated for "+scenario);host.Count(0,"event=runtime.activated");}
         }
 
         private static void NativeTables(LoadFixture host)
