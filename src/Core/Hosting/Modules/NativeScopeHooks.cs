@@ -1,0 +1,213 @@
+using System;
+using System.Runtime.CompilerServices;
+using Aura.Core.Api.Hosting;
+using Data.Save;
+using Mirror;
+using Witch.Core;
+
+namespace Aura.Core.Hosting.Modules
+{
+    /// <summary>The game's hook registry de-duplicates static callbacks and clears them on a native reload.</summary>
+    internal sealed class NativeScopeHooks
+    {
+        private static NativeScopeHooks? current;
+        private readonly RoundServices world;
+        private ScopeRef? lobby;
+        private ScopeRef? adventure;
+        private ScopeRef? battle;
+        private string? adventureSave;
+        private string? adventureCreated;
+        private string? level;
+        private FightManager? manager;
+        private readonly BattleEndTracker endings = new BattleEndTracker();
+        private bool previousHost;
+
+
+        private NativeScopeHooks(RoundServices world) => this.world = world;
+
+        internal static NativeScopeHooks Prepare(RoundServices world)
+        {
+            var hooks = new NativeScopeHooks(world);
+            world.Scopes.Authority = () => !NetworkClient.active || NetworkServer.active;
+            world.Scopes.RecoveryAuthority = () => NetworkServer.active;
+            world.Scopes.HasTeam = () => NetworkClient.active && PlayerManager.Instance != null;
+            world.Scopes.ProfileReady = false;
+            hooks.RefreshProfile();
+            return hooks;
+        }
+
+        internal void Attach()
+        {
+            current = this;
+            ModHookRegistry.AddAfter("GameRuntimeData.Init", Profile);
+            ModHookRegistry.AddAfter("PlayerManager.OnStartClient", Lobby);
+            ModHookRegistry.AddAfter("RoleTable.Listen", Adventure);
+            ModHookRegistry.AddAfter("Fight_Start.Init", Battle);
+            ModHookRegistry.AddBefore("Fight_Win.Init", RememberEnding);
+            ModHookRegistry.AddBefore("Fight_Escape.Init", RememberEnding);
+            ModHookRegistry.AddAfter("Fight_Win.ResetStates", Terminal);
+            ModHookRegistry.AddAfter("Fight_Escape.ResetStates", Terminal);
+            ModHookRegistry.AddAfter("Fight_Loss.Init", Loss);
+            ModHookRegistry.AddAfter("FightManager.UserCode_ClearFightui", Clear);
+            ModHookRegistry.AddBefore("FightManager.OnDisable", Clear);
+            ModHookRegistry.AddAfter("GameApp.StartHouse", House);
+            ModHookRegistry.AddBefore("LobbyManager.OnClientDisconnect", Disconnect);
+            ModHookRegistry.AddBefore("LobbyManager.OnApplicationQuit", Disconnect);
+            Dispatch(h => h.RefreshProfile());
+            if (NetworkClient.active && PlayerManager.Instance != null) Dispatch(h => h.OpenLobby());
+            if (RoleTable.Instance != null) Dispatch(h => h.OpenAdventure());
+            var fight = FightManager.Instance;
+            if (fight != null && (fight.fightType == FightType.Start || fight.fightType == FightType.Player ||
+                fight.fightType == FightType.OtherTurn || fight.fightType == FightType.Partner || fight.fightType == FightType.Enemy))
+                Dispatch(h => h.OpenBattle());
+        }
+
+        internal void Detach()
+        {
+            if (ReferenceEquals(current, this)) current = null;
+        }
+
+        private static void Dispatch(Action<NativeScopeHooks> callback)
+        {
+            var hooks = current;
+            if (hooks == null) return;
+            try { callback(hooks); }
+            catch (Exception ex) { hooks.world.Log("event=scope.host-failed reason=" + ex.GetBaseException().Message); }
+        }
+
+        private void RefreshProfile()
+        {
+            string? id = GameRuntimeData.Instance?.PlayerId;
+            if (string.IsNullOrWhiteSpace(id)) return;
+            var owner = new OwnerRef(OwnerKind.Player, id);
+            bool newProfile = !world.Scopes.ProfileReady || !owner.Equals(world.Scopes.LocalPlayer);
+            if (world.Scopes.ProfileReady && newProfile)
+            {
+                CloseConnection();
+                world.Scopes.CloseOwner(world.Scopes.LocalPlayer);
+            }
+            world.Scopes.LocalPlayer = owner;
+            world.Scopes.ProfileReady = true;
+            bool host = NetworkServer.active;
+            if (newProfile || host != previousHost) world.RecoverProfile();
+            previousHost = host;
+        }
+
+        private static void Profile(ModHookContext context) => Dispatch(h => h.RefreshProfile());
+        private static void Lobby(ModHookContext context) => Dispatch(h =>
+        {
+            if (ReferenceEquals(context.Target, PlayerManager.Instance) && NetworkClient.active) h.OpenLobby();
+        });
+        private void OpenLobby()
+        {
+            RefreshProfile();
+            lobby ??= world.Scopes.Open(ScopeKind.Lobby, world.Scopes.Root, OwnerRef.System,
+                "connection", "PlayerManager.OnStartClient");
+        }
+
+        private static void Adventure(ModHookContext context) => Dispatch(h =>
+        {
+            if (ReferenceEquals(context.Target, RoleTable.Instance)) h.OpenAdventure();
+        });
+        private void OpenAdventure()
+        {
+            RefreshProfile();
+            if (RoleTable.Instance == null) return;
+            var save = GameSaveManager.GetNowSave();
+            if (save == null || string.IsNullOrEmpty(save.Name)) return;
+            if (adventure.HasValue && adventureSave == save.Name && adventureCreated == save.CreatedTime) return;
+            CloseAdventure();
+            adventureSave = save.Name;
+            adventureCreated = save.CreatedTime;
+            adventure = world.Scopes.Open(ScopeKind.Adventure, world.Scopes.Root, OwnerRef.System,
+                "adventure", "RoleTable.Listen");
+        }
+
+        private static void Battle(ModHookContext context) => Dispatch(h => h.OpenBattle());
+        private void OpenBattle()
+        {
+            var actual = FightManager.Instance;
+            if (actual == null || string.IsNullOrEmpty(actual.level)) return;
+            if (!adventure.HasValue) OpenAdventure();
+            if (!adventure.HasValue) return;
+            if (battle.HasValue && ReferenceEquals(manager, actual) && level == actual.level) return;
+            CloseBattle();
+            manager = actual;
+            level = actual.level;
+            var tags = world.BattleTags(adventure.Value, level);
+            battle = world.Scopes.Open(ScopeKind.Battle, adventure.Value, OwnerRef.System, level, "Fight_Start.Init", tags);
+            world.Log($"event=scope.battle-level scope={battle.Value.InstanceId} adventure={adventure.Value.InstanceId} level={level}");
+        }
+
+        private static void RememberEnding(ModHookContext context) => Dispatch(h =>
+        {
+            if (!h.battle.HasValue || context.Target == null) return;
+            h.endings.Remember(context.Target, h.battle.Value);
+        });
+        private static void Terminal(ModHookContext context) => Dispatch(h =>
+        {
+            if (context.Target != null && h.endings.Completes(context.Target, h.battle)) h.CloseBattle();
+        });
+        private static void Loss(ModHookContext context) => Dispatch(h =>
+        {
+            var fight = FightManager.Instance;
+            if (fight != null && !fight.IsFake && fight.fightType != FightType.Win && fight.fightType != FightType.None)
+                h.CloseBattle();
+        });
+        private static void Clear(ModHookContext context) => Dispatch(h =>
+        {
+            if (ReferenceEquals(context.Target, h.manager)) h.CloseBattle();
+        });
+        private static void House(ModHookContext context) => Dispatch(h =>
+        {
+            if (ReferenceEquals(context.Target, GameApp.Instance) && RoleTable.Instance == null) h.CloseAdventure();
+        });
+        private static void Disconnect(ModHookContext context) => Dispatch(h =>
+        {
+            if (ReferenceEquals(context.Target, LobbyManager.Instance)) h.CloseConnection();
+        });
+        private void CloseBattle()
+        {
+            if (battle.HasValue) world.Scopes.Close(battle.Value);
+            battle = null;
+            manager = null;
+            level = null;
+        }
+        private void CloseAdventure()
+        {
+            CloseBattle();
+            if (adventure.HasValue) world.Scopes.Close(adventure.Value);
+            adventure = null;
+            adventureSave = null;
+            adventureCreated = null;
+        }
+        private void CloseConnection()
+        {
+            CloseAdventure();
+            if (lobby.HasValue) world.Scopes.Close(lobby.Value);
+            lobby = null;
+        }
+    }
+
+    // Win and escape reset after the UI animation. A delayed native object can only close the battle it began ending.
+    internal sealed class BattleEndTracker
+    {
+        private sealed class Ending
+        {
+            internal readonly ScopeRef Battle;
+            internal Ending(ScopeRef battle) => Battle = battle;
+        }
+        private readonly ConditionalWeakTable<object, Ending> endings = new ConditionalWeakTable<object, Ending>();
+        internal void Remember(object nativeState, ScopeRef battle)
+        {
+            endings.Remove(nativeState);
+            endings.Add(nativeState, new Ending(battle));
+        }
+        internal bool Completes(object nativeState, ScopeRef? currentBattle)
+        {
+            if (!endings.TryGetValue(nativeState, out var ending)) return false;
+            endings.Remove(nativeState);
+            return currentBattle.Equals(ending.Battle);
+        }
+    }
+}

@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 5,
+  "enabled": true,
+  "performanceDiagnostics": false,
+  "fileNamePattern": "AuraTools-{date}.log",
+  "minimumLevel": "Info",
+  "mirrorUnityLog": false,
+  "mirrorCommandsLog": false,
+  "unityLogTypes": [
+    "Warning",
+    "Error",
+    "Exception",
+    "Assert"
+  ],
+  "stackTraceMode": "ErrorsOnly",
+  "maxQueueLength": 1024,
+  "flushIntervalMs": 1000,
+  "maxRetainedLogFiles": 10
+}

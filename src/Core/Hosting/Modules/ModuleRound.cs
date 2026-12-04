@@ -10,6 +10,8 @@ namespace Aura.Core.Hosting.Modules
     internal sealed class ModuleRound
     {
         private readonly ModuleAssemblyStore assemblies;
+        private RoundServices? services;
+        private NativeScopeHooks? native;
         private readonly List<(ModuleSession Session, ICoreModule Module)> active =
             new List<(ModuleSession, ICoreModule)>();
         private readonly HashSet<string> activeKeys = new HashSet<string>(StringComparer.Ordinal);
@@ -26,6 +28,14 @@ namespace Aura.Core.Hosting.Modules
 
         internal void Start(string[] successfulRoots, Action<string> log)
         {
+            if (successfulRoots.Length == 0) return;
+            var modRoot = Directory.GetParent(Path.GetFullPath(successfulRoots[0])) ?? throw new InvalidDataException("Missing package parent.");
+            bool isPlayer = modRoot.Name.Equals("Mods", StringComparison.OrdinalIgnoreCase) && modRoot.Parent != null &&
+                Directory.Exists(Path.Combine(modRoot.Parent.FullName, "Managed"));
+            // Games store user data independently of published packages. A standalone host uses its own fixture directory.
+            string dataRoot = Path.GetFullPath(Path.Combine(isPlayer ? UnityEngine.Application.persistentDataPath : modRoot.FullName, "ModData"));
+            services = new RoundServices(RuntimeId, Generation, dataRoot, log, profileReady: !isPlayer);
+            if (isPlayer) native = NativeScopeHooks.Prepare(services);
             Version api = PackageManifest.NormalizeVersion(typeof(ICoreModule).Assembly.GetName().Version!);
             Version core = PackageManifest.NormalizeVersion(typeof(RuntimeHost).Assembly.GetName().Version!);
             var packages = new List<PackageManifest>();
@@ -56,6 +66,7 @@ namespace Aura.Core.Hosting.Modules
                 foreach (var module in package.Modules) declarations.Add(module.Key, module);
             }
             StartInDependencyOrder(declarations, log);
+            if (active.Count != 0) native?.Attach();
             log($"event=runtime.activated core={core} api={api} activeModules={active.Count} hostRoots={successfulRoots.Length}");
         }
 
@@ -109,7 +120,7 @@ namespace Aura.Core.Hosting.Modules
 
         private void StartModule(ModuleDeclaration module, Action<string> log)
         {
-            var session = new ModuleSession(RuntimeId, Generation, module.Provider, module.LocalId);
+            var session = services!.Bind(module.Provider, module.LocalId);
             var unavailable = module.Required.Where(key => !session.HasCapability(key)).ToArray();
             if (unavailable.Length != 0)
             {
@@ -148,11 +159,13 @@ namespace Aura.Core.Hosting.Modules
 
         internal void Stop(Action<string> log)
         {
+            native?.Detach();
             foreach (var item in active) item.Session.Close();
             for (int index = active.Count - 1; index >= 0; index--)
                 StopModule(active[index].Session, active[index].Module, ModuleStopReason.Reload, log);
             active.Clear();
             activeKeys.Clear();
+            services?.Close();
             log("event=runtime.deactivated");
         }
 

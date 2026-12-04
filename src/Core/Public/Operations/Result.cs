@@ -1,5 +1,7 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace Aura.Core.Api.Operations
 {
@@ -21,11 +23,20 @@ namespace Aura.Core.Api.Operations
     {
         public CoreErrorCode Code { get; }
         public string Message { get; }
+        public string? FieldPath { get; }
+        public long? CurrentRevision { get; }
+        public IReadOnlyList<string> RelatedIds { get; }
 
-        public CoreError(CoreErrorCode code, string message)
+        public CoreError(CoreErrorCode code, string message) : this(code, message, null, null, null) { }
+
+        public CoreError(CoreErrorCode code, string message, string? fieldPath, long? currentRevision,
+            IEnumerable<string>? relatedIds)
         {
             Code = code;
             Message = message ?? throw new ArgumentNullException(nameof(message));
+            FieldPath = fieldPath;
+            CurrentRevision = currentRevision;
+            RelatedIds = Array.AsReadOnly(relatedIds?.ToArray() ?? Array.Empty<string>());
         }
     }
 

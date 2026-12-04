@@ -136,8 +136,8 @@ namespace Aura.Stage01.Tests
             current();
             current();
             host.Count(1, "event=runtime.activated", "activeModules=2");
-            host.Count(2, "event=version.selected", "provider=AuraTools", "core=0.1.1");
-            host.ExpectResidentCore(new Version(0, 1, 1, 0));
+            host.Count(2, "event=version.selected", "provider=AuraTools", "core=0.1.2");
+            host.ExpectResidentCore(new Version(0, 1, 2, 0));
         }
 
         private static void Incompatible(LoadFixture host)
@@ -154,23 +154,23 @@ namespace Aura.Stage01.Tests
             });
             host.NormalRound("Terrias", "AuraTools");
             host.Choice()();
-            host.Count(1, "event=package.rejected", "provider=Terrias", "reason=incompatible-api", "required=[0.2.0", "actual=0.1.1",
+            host.Count(1, "event=package.rejected", "provider=Terrias", "reason=incompatible-api", "required=[0.2.0", "actual=0.1.2",
                 "modules=Additional,Runtime");
             host.Count(0, "event=module.activated provider=Terrias");
             host.Count(1, "event=module.activated provider=AuraTools");
-            host.ExpectResidentCore(new Version(0, 1, 1, 0));
+            host.ExpectResidentCore(new Version(0, 1, 2, 0));
         }
 
         private static void Restart(LoadFixture host)
         {
             host.InstallHigherBundle("AuraTools");
             host.NormalRound("Terrias");
-            host.ExpectResidentCore(new Version(0, 1, 0, 0));
+            host.ExpectResidentCore(new Version(0, 1, 1, 0));
             host.NormalRound("AuraTools", "Terrias");
             host.Choice()();
             host.Count(1, "event=bootstrap.restart-required", "In-process assembly differs from disk");
             host.Count(1, "event=runtime.activated");
-            host.ExpectResidentCore(new Version(0, 1, 0, 0));
+            host.ExpectResidentCore(new Version(0, 1, 1, 0));
 
             var root = host.Native("Terrias").DirectoryName;
             var folder = Directory.CreateDirectory(Path.Combine(root, "Data", "Card"));
@@ -280,8 +280,8 @@ namespace Aura.Stage01.Tests
             host.Enter("Terrias");
             host.MarkLoaded("Terrias");
             host.Finish();
-            host.Count(1, "event=version.candidate", "provider=AuraTools", "core=0.1.1");
-            host.Count(1, "event=version.unavailable", "core=0.1.1");
+            host.Count(1, "event=version.candidate", "provider=AuraTools", "core=0.1.2");
+            host.Count(1, "event=version.unavailable", "core=0.1.2");
             host.ExpectNoRuntimeOrChoice();
 
             host.Begin("Terrias", "AuraTools");
@@ -289,7 +289,7 @@ namespace Aura.Stage01.Tests
             host.MarkLoaded("Terrias");
             host.Finish();
             host.Count(1, "event=package.skipped", "provider=AuraTools", "entered=True", "hostLoaded=False");
-            host.Count(2, "event=version.unavailable", "core=0.1.1");
+            host.Count(2, "event=version.unavailable", "core=0.1.2");
             host.ExpectNoRuntimeOrChoice();
 
             // The host may have read the first table before this missing entry's Setup
@@ -298,7 +298,7 @@ namespace Aura.Stage01.Tests
             host.EditManifest("AuraTools", json => ((JArray)json["files"]!).Single(f => (string)f["path"]! == table)["sha256"] = LoadFixture.Digest(path));
             host.NormalRound("Terrias", "AuraTools");
             host.Count(1, "event=bootstrap.restart-required", "Previously consumed native Data/Text changed", table);
-            host.Count(3, "event=version.unavailable", "core=0.1.1");
+            host.Count(3, "event=version.unavailable", "core=0.1.2");
             host.ExpectNoRuntimeOrChoice();
         }
 
@@ -308,17 +308,17 @@ namespace Aura.Stage01.Tests
             host.WriteFile(broken, core, "incomplete disk image");
             host.NormalRound(broken, healthy);
             host.Count(1, "event=package.rejected", "provider=" + broken, "reason=shared-files", "Aura.Core.dll");
-            host.Count(1, "event=version.selected", "provider=" + healthy, "core=0.1.0");
+            host.Count(1, "event=version.selected", "provider=" + healthy, "core=0.1.1");
             host.Count(1, "event=module.activated provider=" + healthy, "generation=1");
             host.Count(0, "event=module.activated provider=" + broken);
-            host.ExpectResidentCore(new Version(0, 1, 0, 0));
+            host.ExpectResidentCore(new Version(0, 1, 1, 0));
 
             host.InstallHigherBundle(broken);
             host.WriteFile(broken, core, "new incomplete disk image");
             host.NormalRound(healthy, broken);
-            host.Count(1, "event=version.unavailable", "core=0.1.1");
+            host.Count(1, "event=version.unavailable", "core=0.1.2");
             host.Count(1, "event=runtime.activated");
-            host.ExpectResidentCore(new Version(0, 1, 0, 0));
+            host.ExpectResidentCore(new Version(0, 1, 1, 0));
         }
 
         private sealed class LoadFixture : ILogHandler
@@ -458,8 +458,8 @@ namespace Aura.Stage01.Tests
             {
                 EditManifest(product, manifest =>
                 {
-                    manifest["coreVersion"] = "0.1.1";
-                    manifest["apiVersion"] = "0.1.1";
+                    manifest["coreVersion"] = "0.1.2";
+                    manifest["apiVersion"] = "0.1.2";
                     foreach (var item in (JArray)manifest["files"]!)
                     {
                         string role = (string)item["role"]!;

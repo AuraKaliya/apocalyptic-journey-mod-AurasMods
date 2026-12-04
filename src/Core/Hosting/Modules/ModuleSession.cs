@@ -1,47 +1,55 @@
-#nullable enable
 using System;
-using System.Threading;
+using System.Collections.Generic;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Operations;
+using Aura.Core.Api.Registration;
+using Aura.Core.Api.State;
 
 namespace Aura.Core.Hosting.Modules
 {
     internal sealed class ModuleSession : ICoreSession, IModuleLifecycle
     {
         internal const string LifecycleCapability = "Hosting.ModuleLifecycle";
-        private int open = 1;
-
-        public string RuntimeId { get; }
-        public int Generation { get; }
-        public ProviderId Provider { get; }
-        public ModuleId Module { get; }
-        public bool IsActive => Volatile.Read(ref open) != 0;
-
-        internal ModuleSession(string runtimeId, int generation, string provider, string module)
+        private static readonly Dictionary<string, Type> Capabilities = new Dictionary<string, Type>(StringComparer.Ordinal)
         {
-            RuntimeId = runtimeId;
-            Generation = generation;
-            Provider = new ProviderId(provider);
-            Module = new ModuleId(module);
+            [LifecycleCapability] = typeof(IModuleLifecycle),
+            ["Hosting.Scopes"] = typeof(IScopeLifecycle),
+            ["Operations.Transactions"] = typeof(IOperationApi),
+            ["Registration.BusinessHooks"] = typeof(IRegistrationApi),
+            ["State.Tables"] = typeof(IStateApi),
+            ["State.SystemFiles"] = typeof(ISystemFileApi),
+            ["Operations.Random"] = typeof(IRandomApi)
+        };
+        private readonly SessionAccess access;
+        private readonly Dictionary<Type, object> services;
+        public string RuntimeId => access.Runtime.InstanceId;
+        public int Generation => access.Runtime.Generation;
+        public ProviderId Provider => access.Provider;
+        public ModuleId Module => access.Module;
+        public bool IsActive => access.IsActive;
+        internal ModuleSession(RoundServices world, SessionAccess access)
+        {
+            this.access = access;
+            services = new Dictionary<Type, object>
+            {
+                [typeof(IModuleLifecycle)] = this,
+                [typeof(IScopeLifecycle)] = access,
+                [typeof(IOperationApi)] = world.Operations.Bind(access),
+                [typeof(IRegistrationApi)] = world.Registrations.Bind(access),
+                [typeof(IStateApi)] = world.Tables.Bind(access),
+                [typeof(ISystemFileApi)] = world.Files.Bind(access),
+                [typeof(IRandomApi)] = world.Random.Bind(access)
+            };
         }
-
-        public bool HasCapability(string capability) =>
-            IsActive && string.Equals(capability, LifecycleCapability, StringComparison.Ordinal);
-
+        public bool HasCapability(string capability) => IsActive && capability != null && Capabilities.ContainsKey(capability);
         public Result<TService> GetService<TService>() where TService : class
         {
-            if (!IsActive) return Result<TService>.Failure(CoreErrorCode.ScopeClosed, "The module's loading generation ended.");
-            if (typeof(TService) == typeof(IModuleLifecycle)) return Result<TService>.Success((TService)(object)this);
-            return Result<TService>.Failure(CoreErrorCode.CapabilityUnavailable, typeof(TService).FullName ?? typeof(TService).Name);
+            var health = access.CheckRead(access.Runtime);
+            if (!health.IsSuccess) return Result<TService>.Failure(health.Error);
+            return services.TryGetValue(typeof(TService), out var value) ? Result<TService>.Success((TService)value)
+                : Result<TService>.Failure(CoreErrorCode.CapabilityUnavailable, typeof(TService).FullName ?? typeof(TService).Name);
         }
-
-        public Result<ScopeRef> GetScope(ScopeKind kind, ScopeRef? parent, OwnerRef owner)
-        {
-            if (IsActive && kind == ScopeKind.Runtime && !parent.HasValue && owner.Equals(OwnerRef.System))
-                return Result<ScopeRef>.Success(new ScopeRef(kind, RuntimeId, Generation, owner));
-            return Result<ScopeRef>.Failure(CoreErrorCode.ScopeClosed, "No active scope matches this request.");
-        }
-
-        internal void Close() => Interlocked.Exchange(ref open, 0);
+        public Result<ScopeRef> GetScope(ScopeKind kind, ScopeRef? parent, OwnerRef owner) => access.Resolve(kind, parent, owner);
+        internal void Close() => access.Close();
     }
 }

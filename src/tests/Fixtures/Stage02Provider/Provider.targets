@@ -1,0 +1,10 @@
+<Project>
+  <PropertyGroup>
+    <FixtureSdkFile Condition="'$(FixtureSdkFile)' == ''">$(MSBuildThisFileDirectory)../../../../dist/Terrias/Runtime/Aura.Core.Api.dll</FixtureSdkFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Compile as a third-party author would, using only the published SDK binary. -->
+    <Reference Include="Aura.Core.Api" HintPath="$(FixtureSdkFile)" Private="false" />
+    <Compile Include="$(MSBuildThisFileDirectory)StudyEvidence.cs" Link="StudyEvidence.cs" />
+  </ItemGroup>
+</Project>

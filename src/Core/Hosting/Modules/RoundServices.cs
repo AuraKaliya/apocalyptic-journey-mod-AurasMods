@@ -1,0 +1,106 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Aura.Core.Api.Hosting;
+using Aura.Core.Api.Operations;
+using Aura.Core.Api.Registration;
+using Aura.Core.Api.State;
+using Aura.Core.Registration;
+using Aura.Core.State.Files;
+using Aura.Core.State.Random;
+using Aura.Core.State.Tables;
+using Aura.Core.State.Transactions;
+
+namespace Aura.Core.Hosting.Modules
+{
+    internal sealed class RoundServices
+    {
+        internal readonly ScopeCatalog Scopes;
+        internal readonly RegistrationRegistry Registrations;
+        internal readonly OperationCoordinator Operations;
+        internal readonly SystemFileStore Files;
+        internal readonly TableStore Tables;
+        internal readonly RandomStreams Random;
+        private readonly SessionAccess host;
+        private readonly List<SessionAccess> modules = new List<SessionAccess>();
+        private readonly IOperationApi hostOperations;
+        internal readonly Action<string> Log;
+
+        internal RoundServices(string runtime, int generation, string dataRoot, Action<string> log, bool profileReady = true)
+        {
+            Log = log;
+            Scopes = new ScopeCatalog(runtime, generation, log) { ProfileReady = profileReady };
+            host = new SessionAccess(Scopes, "Core", "Hosting", log);
+            Operations = new OperationCoordinator(dataRoot, log);
+            hostOperations = Operations.Bind(host);
+            Files = new SystemFileStore(dataRoot, Operations);
+            Registrations = new RegistrationRegistry(Scopes.Contains, log, CoreLifecyclePoints.BeforeBattleOpen,
+                CoreLifecyclePoints.AfterOpen, CoreLifecyclePoints.AfterClose);
+            Tables = new TableStore(Operations, log);
+            Random = new RandomStreams(Operations, log);
+            Scopes.Released += scope =>
+            {
+                Tables.CloseScope(scope);
+                Random.CloseScope(scope);
+                Registrations.CloseScope(scope);
+            };
+            Scopes.Changed += PublishLifecycle;
+        }
+
+        internal ModuleSession Bind(string provider, string module)
+        {
+            var access = new SessionAccess(Scopes, provider, module, Log);
+            modules.Add(access);
+            access.OnClose(() => modules.Remove(access));
+            return new ModuleSession(this, access);
+        }
+
+        internal void RecoverProfile()
+        {
+            Operations.RecoverAuthorized(host);
+            foreach (var module in modules.ToArray()) Operations.RecoverAuthorized(module);
+        }
+
+        // A provider can annotate the Core descriptor. The host still owns the actual battle and its level.
+        internal string[] BattleTags(ScopeRef adventure, string level)
+        {
+            var start = hostOperations.BeginOperation(new OperationRequest(adventure, Guid.NewGuid().ToString("N"), Scopes.LocalPlayer, "Hosting.BeforeBattleOpen"));
+            if (!start.IsSuccess || !start.Value.IsNew) return Array.Empty<string>();
+            var tx = start.Value.Transaction!;
+            var frame = Registrations.Capture(adventure, tx.Operation, new Revision(adventure.Generation), "Fight_Start.Init");
+            var changes = frame.Transform(CoreLifecyclePoints.BeforeBattleOpen, () => new BattleOpening(level, adventure));
+            if (!changes.IsSuccess || changes.Value.Any(c => string.IsNullOrWhiteSpace(c.Tag)))
+            {
+                hostOperations.Cancel(tx, CancelReason.PrerequisiteLost);
+                Log("event=scope.annotation-rejected reason=" + (changes.IsSuccess ? "InvalidTag" : changes.Error.Message));
+                return Array.Empty<string>();
+            }
+            var receipt = hostOperations.Commit(tx);
+            return receipt.IsSuccess && receipt.Value.Status == OperationStatus.Committed
+                ? changes.Value.Select(c => c.Tag).Distinct(StringComparer.Ordinal).ToArray() : Array.Empty<string>();
+        }
+
+        private void PublishLifecycle(ScopeChange fact)
+        {
+            if (fact.Scope.Kind == ScopeKind.Runtime || !Scopes.ProfileReady) return;
+            ScopeRef target = fact.Kind == ScopeChangeKind.Opened ? fact.Scope : fact.Parent ?? Scopes.Root;
+            string point = fact.Kind == ScopeChangeKind.Opened ? "Hosting.AfterOpen" : "Hosting.AfterClose";
+            var start = hostOperations.BeginOperation(new OperationRequest(target, point + "/" + fact.Scope.InstanceId, Scopes.LocalPlayer, point));
+            if (!start.IsSuccess) { Log("event=scope.fact-rejected reason=" + start.Error.Message); return; }
+            if (!start.Value.IsNew) return;
+            var frame = Registrations.Capture(target, start.Value.Operation, new Revision(fact.Scope.Generation), fact.Source);
+            var receipt = hostOperations.Commit(start.Value.Transaction!);
+            if (!receipt.IsSuccess || receipt.Value.Status != OperationStatus.Committed) return;
+            var result = frame.Append(fact.Kind == ScopeChangeKind.Opened ? CoreLifecyclePoints.AfterOpen : CoreLifecyclePoints.AfterClose,
+                () => fact, receipt.Value, Operations.RunChild);
+            if (!result.IsSuccess) Log("event=scope.append-rejected operation=" + start.Value.Operation + " reason=" + result.Error.Message);
+        }
+
+        internal void Close()
+        {
+            Scopes.Changed -= PublishLifecycle;
+            host.Close();
+            Scopes.Close(Scopes.Root);
+        }
+    }
+}

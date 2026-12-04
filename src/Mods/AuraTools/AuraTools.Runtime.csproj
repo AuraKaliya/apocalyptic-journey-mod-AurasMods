@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <Compile Remove="Entry/**/*.cs" />
+    <EmbeddedResource Include="Storage/MediaDefaults.json" LogicalName="AuraTools.Storage.MediaDefaults.json" />
     <ProjectReference Include="../../Core/Public/Aura.Core.Api.csproj" />
   </ItemGroup>
 </Project>

@@ -1,6 +1,6 @@
 # Core 公共接口
 
-**重构详细设计，本轮接口及业务规则已确认。** Terrias、AuraTools 与第三方 MOD 使用同一入口。阶段 01 的 SDK 已具备模块激活与撤销、提供者及模块身份、运行作用域、服务查询、`Hosting.ModuleLifecycle` 和 `Result<T>`。后文的业务服务和请求类型按各自阶段实施，阶段验收记录标明实际验证范围。公开版本向下兼容。旧数据按已知格式读取，仅允许缺失的字段补入已定义的默认值，写出使用当前格式。[分阶段开发与验收计划](../测试验收/分阶段开发与验收计划.md)
+**重构详细设计已确认。** Terrias、AuraTools 与第三方 MOD 使用同一入口。SDK 0.1.1 实现了阶段 01 的模块装载和阶段 02 的作用域、业务 Hook、本地动作、事务、状态表、随机流及系统文件。后文的奖励、内容、网络和界面服务按对应阶段交付。旧数据按已知格式读取，仅为允许缺失的字段补入声明的默认值，写出使用当前格式。[分阶段开发与验收计划](../测试验收/分阶段开发与验收计划.md)
 
 ## C# 调用入口与类型
 
@@ -25,16 +25,19 @@ public interface ICoreSession
     Result<ScopeRef> GetScope(ScopeKind kind, ScopeRef? parent, OwnerRef owner);
 }
 
-// 以下为阶段 02 起的接口设计。
 public interface IStagingContext
 {
     OperationId Operation { get; }
+    ScopeRef Scope { get; }
 }
 
 public interface IWriteTransaction : IStagingContext { }
 
 public interface IOperationApi
 {
+    Result<LocalActionRegistration> RegisterLocalAction<T>(
+        LocalActionSpec spec, Func<IStagingContext, ActionRequest<T>, Result<Unit>> stage);
+    Result<Unit> UnregisterLocalAction(LocalActionRegistration registration);
     Result<OperationId> SubmitAction<TPayload>(ActionRequest<TPayload> request);
     Result<Receipt> GetOperationResult(OperationId operation);
     Result<OperationStart> BeginOperation(OperationRequest request);
@@ -42,6 +45,24 @@ public interface IOperationApi
     Result<Receipt> Cancel(IWriteTransaction transaction, CancelReason reason);
 }
 ```
+
+### SDK 0.1.1 的可调用服务
+
+模块在清单的 `requiredCapabilities` 或 `optionalCapabilities` 声明依赖，在 `Activate` 获取对应的服务。一次加载代次共用一套运行时，句柄携带签发模块和实际生命周期。回调在宿主线程执行。第三方业务程序集的引用为 `Aura.Core.Api.dll` 和基础类库。[完整参考提供者及构包脚本](../../src/tests/Fixtures/Stage02Provider/)
+
+| 能力 | SDK 服务 | 可观察的结果 |
+| --- | --- | --- |
+| `Hosting.ModuleLifecycle` | `IModuleLifecycle` | 提供运行身份、加载代次及模块有效状态。 |
+| `Hosting.Scopes` | `IScopeLifecycle` | `HasLocalPlayer` 指示实际本机身份是否就绪。`Observe` 先交付父在前的基线，随后实时报告打开与关闭。运行、房间、冒险、战斗、交互及系统文件各有具体身份。按条件匹配到多个交互时，`GetScope` 返回 `Conflict` 和候选 ID。`Find` 返回可选实例，提交时携带选定的 `ScopeRef`。 |
+| `Registration.BusinessHooks` | `IRegistrationApi` | 用 `CoreLifecyclePoints.BeforeBattleOpen` 给战斗描述添加标签。`AfterOpen`、`AfterClose` 提供已成立的事实。机制所有者可用 `RegisterContributionPoint` 发布自己的列表、数值或独占节点，由各提供者登记贡献。所有者按同一来源和作用域调用 `ResolveList / ResolveNumeric / ResolveExclusive`。 |
+| `Operations.Transactions` | `IOperationApi` | 本地具名动作声明负载类型和版本、作用域、可选目标及处理器。调用方通过返回的 `Kind` 提交并按操作 ID 查询。预期修订使用 `OperationTargets.Table / File / RandomPool` 生成稳定键。提交前重核参与对象，未知目标或陈旧修订以具体错误退回。网络行为指令接入阶段 04 的主机解析和连接身份核实。 |
+| `State.Tables` | `IStateApi` | `DefineTable` 声明字段可见性、写权限和主机／个人权威。`WriteTable` 按行身份暂存修改。`ReadTable` 指定同一操作句柄时可读取自己的草稿。`Observe` 在提交后按投影返回变化的行，续订错过修订时得到 `Rebased` 和完整基线。 |
+| `State.SystemFiles` | `ISystemFileApi` | 按提供者、文件种类、文档和所有者识别文件。登记 schema、字段默认值和具名迁移后，可打开、读快照、编辑草稿及暂存保存。多个读写句柄共享同一文件作用域，同时只发放一份写权。带新正文的 `SaveSystemFile(staging,file,expected,json)` 允许具名续步在自己的事务中写入，取消时保留进入操作前的草稿。 |
+| `Operations.Random` | `IRandomApi` | `OpenStream` 定位作用域中的提供者随机流。`SetPool` 登记带权候选。`Preview` 不推进游标。`Draw` 为事务预约一次正式抽取，提交后可用 `GetReceipt` 查所选身份、前后游标、次数和失败原因。 |
+
+同一随机流有未结束的抽取时，改池和另一笔抽取返回 `Conflict`。完成或取消之后可重试。正式受理的有限次抽取遇到空池、数量不合法或池修订过期，提交后消耗一次，游标停在原处。同一意图重发依原操作查回执。纯预览、权限拒绝和主动取消均保持次数。公共随机流只服务主动接入的机制。各玩法何时使用原生抽样点由对应业务阶段核实。
+
+系统文件事务先记录意图、对象、旧／新摘要与修订，再逐份原子替换。进程中断后，Core 等待原玩家和必要的主机权限，以文件实值为准补齐缺项。值同时偏离预期旧值与新值时，报告 `NeedsReconciliation` 并保留证据。内存表和持久文件采用不同的恢复边界，混合暂存会返回 `UnsupportedBoundary`。[历史文件、实际所有者与恢复规则](持久事务与旧档迁移.md) · [文件契约源码](../../src/Core/Public/Files/SystemFileContracts.cs) · [事务契约源码](../../src/Core/Public/Operations/OperationContracts.cs)
 
 | 类型 | 必要字段与调用语义 |
 | --- | --- |
@@ -73,10 +94,8 @@ public interface IRegistrationApi
         Func<FactContext<TFact>, Result<StepPlan>> append);
     Result<RegistrationHandle> RegisterHandler<TArgs>(
         HandlerSpec<TArgs> declaration, Func<StepContext<TArgs>, Result<Unit>> execute);
-    Result<RegistrationHandle> RegisterNetworkAction<TPayload>(
-        NetworkActionSpec<TPayload> declaration, HandlerRef hostHandler);
-    Result<RegistrationHandle> UpdateRegistration<TDeclaration>(
-        RegistrationHandle handle, Revision expected, TDeclaration replacement);
+    Result<RegistrationHandle> UpdateRegistration(
+        RegistrationHandle handle, Revision expected, RegistrationDefinition replacement);
     Result<Unit> Unregister(RegistrationHandle handle, Revision expected);
 }
 

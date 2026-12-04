@@ -1,0 +1,2 @@
+# Migration fixtures reproduce historical file bytes, including their original line endings.
+*.json -text whitespace=cr-at-eol
