@@ -4,6 +4,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Aura.Core.Api.Hosting;
+using Aura.Core.Content.Catalog;
+using Aura.Core.Presentation;
 
 namespace Aura.Core.Hosting.Modules
 {
@@ -12,6 +14,7 @@ namespace Aura.Core.Hosting.Modules
         private readonly ModuleAssemblyStore assemblies;
         private RoundServices? services;
         private NativeScopeHooks? native;
+        private UnityViewHost? views;
         private readonly List<(ModuleSession Session, ICoreModule Module)> active =
             new List<(ModuleSession, ICoreModule)>();
         private readonly HashSet<string> activeKeys = new HashSet<string>(StringComparer.Ordinal);
@@ -26,7 +29,7 @@ namespace Aura.Core.Hosting.Modules
             this.assemblies = assemblies;
         }
 
-        internal void Start(string[] successfulRoots, Action<string> log)
+        internal void Start(string[] successfulRoots, Action<string> log, INativeContentBoundary? catalogHost = null)
         {
             if (successfulRoots.Length == 0) return;
             var modRoot = Directory.GetParent(Path.GetFullPath(successfulRoots[0])) ?? throw new InvalidDataException("Missing package parent.");
@@ -62,11 +65,17 @@ namespace Aura.Core.Hosting.Modules
                     continue;
                 }
                 var package = group.First();
+                services.Content.AddPackage(package.Id,package.ProductVersion,package.Root,package.Files);
                 log($"event=package.ready provider={package.Id} productVersion={package.ProductVersion} bundledCore={package.BundledCore} bundledApi={package.BundledApi}");
                 foreach (var module in package.Modules) declarations.Add(module.Key, module);
             }
+            if (catalogHost != null) services.Content.AttachNative(catalogHost);
+            else if (isPlayer) services.Content.AttachNative();
             StartInDependencyOrder(declarations, log);
             if (active.Count != 0) native?.Attach();
+            if (isPlayer && active.Count != 0)
+                views = UnityViewHost.Attach(services.Scopes,services.Views,services.Choices,services.Content.ResolveFile,
+                    () => services.Content.ResourceRevision.Value,log);
             log($"event=runtime.activated core={core} api={api} activeModules={active.Count} hostRoots={successfulRoots.Length}");
         }
 
@@ -160,6 +169,7 @@ namespace Aura.Core.Hosting.Modules
         internal void Stop(Action<string> log)
         {
             native?.Detach();
+            views?.Detach();
             foreach (var item in active) item.Session.Close();
             for (int index = active.Count - 1; index >= 0; index--)
                 StopModule(active[index].Session, active[index].Module, ModuleStopReason.Reload, log);

@@ -1,0 +1,170 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using Aura.Core.Api.Content;
+using Aura.Core.Api.Hosting;
+using Aura.Core.Api.Operations;
+using Aura.Core.Api.State;
+
+namespace Aura.Core.Api.Settings
+{
+    public enum SettingValueKind { Boolean, Integer, Number, Text, Resource }
+    public enum SettingWriter { Personal, Host }
+    public enum SettingSource { PlayerOverride, ProviderDefault, Native, Unavailable }
+
+    public static class SettingTargets
+    {
+        /// <summary>Use this key for the setting in OperationRequest.ExpectedRevisions.</summary>
+        public static string For(string key,SettingWriter writer,ScopeRef scope,OwnerRef player)
+        {
+            static string Part(string value)=>value.Length.ToString(CultureInfo.InvariantCulture)+"#"+value;
+            string origin=writer==SettingWriter.Personal?Part(player.Kind.ToString())+Part(player.Id):
+                Part(scope.Kind.ToString())+Part(scope.InstanceId)+Part(scope.Generation.ToString(CultureInfo.InvariantCulture))+
+                Part(scope.Owner.Kind.ToString())+Part(scope.Owner.Id);
+            return "setting/"+Part(writer.ToString())+origin+Part(key);
+        }
+    }
+
+    public sealed class LegacySettingBinding
+    {
+        public string FileKind { get; }
+        public string Pointer { get; }
+        public string? ConverterId { get; }
+        public string? Document { get; }
+        public Func<string,Result<string>>? Convert { get; }
+        public LegacySettingBinding(string fileKind,string pointer,string? converterId=null,Func<string,Result<string>>? convert=null,string? document=null)
+        { FileKind=fileKind; Pointer=pointer; ConverterId=converterId; Convert=convert;Document=document; }
+    }
+
+    public sealed class SettingSpec
+    {
+        public string LocalId { get; }
+        public string Title { get; }
+        public SettingValueKind Kind { get; }
+        public string DefaultJson { get; }
+        public SettingWriter Writer { get; }
+        public bool Manageable { get; }
+        public bool VisibleToOtherProviders { get; }
+        public string? NativeResource { get; }
+        public decimal? Minimum { get; }
+        public decimal? Maximum { get; }
+        public IReadOnlyList<string> Choices { get; }
+        public IReadOnlyList<ResourceKind> ResourceKinds { get; }
+        public ScopeKind? RequiredScope { get; }
+        public LegacySettingBinding? Legacy { get; }
+        public SettingSpec(string localId,string title,SettingValueKind kind,string defaultJson,
+            SettingWriter writer=SettingWriter.Personal,bool manageable=true,string? nativeResource=null,
+            decimal? minimum=null,decimal? maximum=null,IEnumerable<string>? choices=null,ScopeKind? requiredScope=null,LegacySettingBinding? legacy=null,
+            bool visibleToOtherProviders=true,IEnumerable<ResourceKind>? resourceKinds=null)
+        {
+            LocalId=localId; Title=title; Kind=kind; DefaultJson=defaultJson; Writer=writer; Manageable=manageable; NativeResource=nativeResource;
+            Minimum=minimum; Maximum=maximum; Choices=Array.AsReadOnly((choices??Array.Empty<string>()).ToArray()); RequiredScope=requiredScope; Legacy=legacy;
+            VisibleToOtherProviders=visibleToOtherProviders;
+            ResourceKinds=Array.AsReadOnly((resourceKinds??Array.Empty<ResourceKind>()).Distinct().ToArray());
+        }
+    }
+
+    public sealed class SettingSnapshot
+    {
+        public string Key { get; }
+        public string Title { get; }
+        public SettingValueKind Kind { get; }
+        public SettingWriter Writer { get; }
+        public Revision Revision { get; }
+        public string? PlayerJson { get; }
+        public string? DefaultJson { get; }
+        public string? EffectiveJson { get; }
+        public SettingSource Source { get; }
+        public bool DeclarationAvailable { get; }
+        public bool SelectedSourceAvailable { get; }
+        public bool CanWrite { get; }
+        public IReadOnlyList<string> Choices { get; }
+        public IReadOnlyList<ResourceKind> ResourceKinds { get; }
+        public decimal? Minimum { get; }
+        public decimal? Maximum { get; }
+        public string? NativeResource { get; }
+        public string TargetId { get; }
+        public Revision DeclarationRevision { get; }
+        public ResourceKind? EffectiveResourceKind { get; }
+        public SettingSnapshot(string key,string title,SettingValueKind kind,SettingWriter writer,Revision revision,
+            string? playerJson,string? defaultJson,string? effectiveJson,SettingSource source,bool declarationAvailable,bool selectedSourceAvailable,bool canWrite,
+            IEnumerable<string>? choices=null,decimal? minimum=null,decimal? maximum=null,string? nativeResource=null,string targetId="",Revision declarationRevision=default,
+            IEnumerable<ResourceKind>? resourceKinds=null,ResourceKind? effectiveResourceKind=null)
+        { Key=key;Title=title;Kind=kind;Writer=writer;Revision=revision;PlayerJson=playerJson;DefaultJson=defaultJson;EffectiveJson=effectiveJson;
+          Source=source;DeclarationAvailable=declarationAvailable;SelectedSourceAvailable=selectedSourceAvailable;CanWrite=canWrite;
+          Choices=Array.AsReadOnly((choices??Array.Empty<string>()).ToArray());Minimum=minimum;Maximum=maximum;NativeResource=nativeResource;
+          TargetId=targetId;DeclarationRevision=declarationRevision;ResourceKinds=Array.AsReadOnly((resourceKinds??Array.Empty<ResourceKind>()).ToArray());EffectiveResourceKind=effectiveResourceKind; }
+    }
+
+    public sealed class PresetChange
+    {
+        public string Key { get; }
+        /// <summary>Null removes the player's override. Otherwise this is a complete JSON value in the declared type.</summary>
+        public string? ValueJson { get; }
+        public PresetChange(string key,string? valueJson) { Key=key;ValueJson=valueJson; }
+    }
+    public sealed class PresetData
+    {
+        public IReadOnlyList<PresetChange> Items { get; }
+        public PresetData(IEnumerable<PresetChange> items) { Items=Array.AsReadOnly(items.ToArray()); }
+    }
+    public sealed class PresetRow
+    {
+        public string Key { get; }
+        public SettingWriter? Writer { get; }
+        public string? CurrentJson { get; }
+        public string? ProposedJson { get; }
+        public Revision Revision { get; }
+        public bool SourceAvailable { get; }
+        public CoreError? Blocked { get; }
+        public PresetRow(string key,SettingWriter? writer,string? currentJson,string? proposedJson,Revision revision,bool sourceAvailable,CoreError? blocked)
+        {Key=key;Writer=writer;CurrentJson=currentJson;ProposedJson=proposedJson;Revision=revision;SourceAvailable=sourceAvailable;Blocked=blocked;}
+    }
+    public sealed class PresetPlanRef { public string Value { get; } public PresetPlanRef(string value) { Value=value; } }
+    public sealed class PresetPlan : IDisposable
+    {
+        public PresetPlanRef Ref { get; }
+        public ScopeRef Scope { get; }
+        public IReadOnlyList<PresetRow> Rows { get; }
+        private Action? release;
+        public PresetPlan(PresetPlanRef reference,ScopeRef scope,IEnumerable<PresetRow> rows,Action release)
+        { Ref=reference;Scope=scope;Rows=Array.AsReadOnly(rows.ToArray());this.release=release; }
+        public void Dispose() { System.Threading.Interlocked.Exchange(ref release,null)?.Invoke(); }
+    }
+    public sealed class PresetGroupSelection
+    {
+        public SettingWriter Writer { get; }
+        public IReadOnlyList<string> Keys { get; }
+        public PresetGroupSelection(SettingWriter writer,IEnumerable<string> keys) { Writer=writer; Keys=Array.AsReadOnly(keys.ToArray()); }
+    }
+    public sealed class SettingPreview
+    {
+        public string Binding { get; }
+        public string Key { get; }
+        public string Resource { get; }
+        public ScopeRef Scope { get; }
+        public Revision Revision { get; }
+        public SettingPreview(string binding,string key,string resource,ScopeRef scope,Revision revision)
+        { Binding=binding;Key=key;Resource=resource;Scope=scope;Revision=revision; }
+    }
+
+    public interface ISettingsApi
+    {
+        Result<string> RegisterSetting(SettingSpec spec);
+        Result<string> UpdateSetting(string key,Revision expectedDeclarationRevision,SettingSpec spec);
+        Result<Unit> UnregisterSetting(string key);
+        Result<IReadOnlyList<SettingSnapshot>> ListSettings(ScopeRef scope);
+        Result<IDisposable> ObserveSettings(ScopeRef scope,Action<IReadOnlyList<SettingSnapshot>> listener);
+        Result<SettingSnapshot> GetEffectiveSetting(string key, ScopeRef scope, IStagingContext? ownDraft=null);
+        Result<StepId> SetPlayerOverride(IStagingContext write,string key,Revision expected,string valueJson);
+        Result<StepId> ClearPlayerOverride(IStagingContext write,string key,Revision expected);
+        Result<PresetData> ExportPreset(IEnumerable<string> keys,ScopeRef scope);
+        Result<PresetPlan> PlanPresetImport(PresetData data,ScopeRef scope);
+        Result<PresetPlan> PlanLegacyImport(SystemFileId destination,byte[] selectedSource,ScopeRef scope);
+        Result<StepId> ApplyPreset(IStagingContext write,PresetPlanRef plan,PresetGroupSelection group);
+        Result<SettingPreview> BeginPreview(string binding,string key,string resource,ScopeRef scope,Revision expected);
+        Result<string> CompletePreview(SettingPreview preview);
+        Result<Unit> CancelPreview(string binding);
+    }
+}

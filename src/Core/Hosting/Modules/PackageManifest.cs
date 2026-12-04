@@ -62,14 +62,19 @@ namespace Aura.Core.Hosting.Modules
         internal Version BundledCore { get; }
         internal Version BundledApi { get; }
         internal ModuleDeclaration[] Modules { get; }
+        internal string Root { get; }
+        internal IReadOnlyDictionary<string,PublishedFile> Files { get; }
 
-        private PackageManifest(string id, Version productVersion, Version bundledCore, Version bundledApi, ModuleDeclaration[] modules)
+        private PackageManifest(string id, Version productVersion, Version bundledCore, Version bundledApi, ModuleDeclaration[] modules,
+            string root, IReadOnlyDictionary<string,PublishedFile> files)
         {
             Id = id;
             ProductVersion = productVersion;
             BundledCore = bundledCore;
             BundledApi = bundledApi;
             Modules = modules;
+            Root = root;
+            Files = files;
         }
 
         internal static PackageManifest Read(string directory, Version runningApi)
@@ -107,7 +112,7 @@ namespace Aura.Core.Hosting.Modules
                 modules.Add(new ModuleDeclaration(id, localId, assembly, Text(module, "entryType"), dependencies,
                     Strings(module, "requiredCapabilities"), Strings(module, "optionalCapabilities")));
             }
-            return new PackageManifest(id, productVersion, bundledCore, bundledApi, modules.ToArray());
+            return new PackageManifest(id, productVersion, bundledCore, bundledApi, modules.ToArray(),root,files);
         }
 
         private static Dictionary<string, PublishedFile> ReadFiles(string root, JObject json)

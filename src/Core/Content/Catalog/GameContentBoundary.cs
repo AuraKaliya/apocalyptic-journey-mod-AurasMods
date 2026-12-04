@@ -1,0 +1,329 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Data;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text.RegularExpressions;
+using Aura.Core.Api.Content;
+using Aura.Core.Api.Operations;
+using Witch.Core;
+using XLua;
+
+namespace Aura.Core.Content.Catalog
+{
+    internal sealed class GameContentBoundary : INativeContentBoundary
+    {
+        private static readonly (ContentKind Kind,DataType Table,string Folder)[] Tables =
+        {
+            (ContentKind.Card,DataType.Card,"Card"), (ContentKind.Role,DataType.RoleData,"RoleData"),
+            (ContentKind.CardPack,DataType.CardPack,"CardPack"), (ContentKind.Buff,DataType.Buff,"Buff"),
+            (ContentKind.Relic,DataType.Relic,"Relic"), (ContentKind.Blessing,DataType.Bless,"Blessing"),
+            (ContentKind.Difficulty,DataType.Hard,"Hard"), (ContentKind.Enemy,DataType.Enemy,"Enemy"),
+            (ContentKind.EnemyIntent,DataType.EnemyCard,"EnemyCard"), (ContentKind.Map,DataType.Map,"Map"),
+            (ContentKind.Event,DataType.Event,"EventList"), (ContentKind.Keyword,DataType.KeyWords,"KeyWordsDic")
+        };
+        private static GameContentBoundary? current;
+        private static HashSet<string>? gameIds;
+        private readonly GameConfigManager game = Singleton<GameConfigManager>.Instance;
+        private readonly Action<string> log;
+        private readonly Action changed;
+        private readonly NativeCardViews views;
+        private readonly Dictionary<string,(IReadOnlyDictionary<string,string>? Baseline,IReadOnlyDictionary<string,string>? Effective)> modified =
+            new Dictionary<string,(IReadOnlyDictionary<string,string>?,IReadOnlyDictionary<string,string>?)>(StringComparer.Ordinal);
+        private bool compiled;
+        public string Locale => Globals.Language ?? "zh-CN";
+
+        internal GameContentBoundary(Action<string> log, Action changed,Func<string,string?> source)
+        {
+            this.log = log; this.changed = changed;
+            views = new NativeCardViews(source,log);
+            current = this;
+            // The game's registry clears on the next load. Static callbacks consult only the current runtime.
+            ModHookRegistry.AddAfter("GameConfigManager.PreCompileScripts",AfterCompile);
+            ModHookRegistry.AddBefore("GameConfigManager.ResolveKeywordDescriptionPlaceholder",RememberNativePreview);
+            ModHookRegistry.AddAfter("GameRuntimeData.Init",AvailabilityChanged);
+            ModHookRegistry.AddAfter("DictItem.Init",Bound);
+            ModHookRegistry.AddAfter("DictionaryShowItem.Init",Bound);
+            ModHookRegistry.AddAfter("ShopItem.Init",Bound);
+            ModHookRegistry.AddAfter("CardItem.Init",Bound);
+            ModHookRegistry.AddAfter("DictionaryUI.OnEnable",DictionaryOpened);
+            views.AttachExisting();
+        }
+
+        public IEnumerable<NativeDefinition> Read(IEnumerable<ContentPackage> packages)
+        {
+            var sources = new Dictionary<(ContentKind,string),string?>();
+            foreach (var pkg in packages)
+                foreach (var file in pkg.Files)
+                {
+                    string[] parts = file.Key.Split('/');
+                    if (file.Value.Role != "resource" || parts.Length != 3 ||
+                        !(parts[0].Equals("Data",StringComparison.OrdinalIgnoreCase) || parts[0].Equals("Text",StringComparison.OrdinalIgnoreCase))) continue;
+                    var mapped = Tables.FirstOrDefault(t=>t.Folder.Equals(parts[1],StringComparison.OrdinalIgnoreCase));
+                    if (mapped.Folder == null) continue;
+                    string extension = Path.GetExtension(parts[2]);
+                    if (extension != ".csv" && extension != ".xlsx") continue;
+                    try
+                    {
+                        var reader = Singleton<ExcelTableReader>.Instance;
+                        using var data = extension == ".csv" ? reader.ReadCsvWindows(file.Value.FullPath) : reader.ReadExcel(file.Value.FullPath);
+                        if (data.Rows.Count < 3) continue;
+                        int idColumn = Array.IndexOf(data.Rows[0].ItemArray.Select(x=>Convert.ToString(x,CultureInfo.InvariantCulture)).ToArray(),"Id");
+                        if (idColumn < 0) continue;
+                        string prefix = pkg.Folder + "_" + Path.GetFileNameWithoutExtension(parts[2]) + "_";
+                        for (int row=2; row<data.Rows.Count; row++)
+                        {
+                            string id = Convert.ToString(data.Rows[row][idColumn],CultureInfo.InvariantCulture) ?? "";
+                            if (id.Length == 0) continue;
+                            var key = (mapped.Kind,prefix + id.Replace("*",""));
+                            if (sources.TryGetValue(key,out var earlier) && earlier != pkg.Provider) sources[key] = null;
+                            else sources[key] = pkg.Provider;
+                        }
+                    }
+                    catch (Exception ex) { log("event=content.origin-unavailable provider=" + pkg.Provider + " file=" + file.Key + " reason=" + ex.GetBaseException().Message); }
+                }
+            // AddNativeIds runs before installing mods on the first load. A later Init can retain old table rows.
+            gameIds ??= new HashSet<string>(game.NativeIds,StringComparer.Ordinal);
+            foreach (var table in Tables)
+            {
+                var raw = game.GetTable(table.Table);
+                if (raw?.dataDic == null) continue;
+                foreach (var row in raw.dataDic)
+                {
+                    bool knownPackage = sources.TryGetValue((table.Kind,row.Key),out var provider);
+                    bool knownGame = !knownPackage && gameIds.Contains(row.Key);
+                    var source = knownPackage && provider != null ? ContentSource.Package : knownGame ? ContentSource.Game : ContentSource.Unknown;
+                    provider ??= knownGame ? "Game" : "Unknown";
+                    yield return new NativeDefinition(table.Kind,row.Key,source,provider,row.Value);
+                }
+            }
+            compiled = game.DataConfigCache.Count != 0;
+        }
+
+        public bool Cached(ContentKind kind, string id)
+        {
+            var spec = Tables.FirstOrDefault(t=>t.Kind == kind);
+            if (spec.Folder == null) return false;
+            var row = game.GetTable(spec.Table)?.GetOneById(id);
+            return row != null && game.DataConfigCache.TryGetValue(id,out var cache) && cache.Type == spec.Table &&
+                !cache.isCompiling && cache.data.Count == row.Count && row.All(x=>cache.data.TryGetValue(x.Key,out var value) && value == x.Value);
+        }
+        public (bool?,bool?) Admission(ContentKind kind, string id, IReadOnlyDictionary<string,string> fields)
+        {
+            var profile = Singleton<GameRuntimeData>.Instance;
+            if (profile?.UnLockDataConfigs == null) return (null,null);
+            bool visible = !profile.IsLocked(id);
+            if (kind != ContentKind.Card || profile.UseCardPack == null) return (visible,null);
+            bool rarity = fields.TryGetValue("Rarity",out var r) && (r == "1" || r == "2" || r == "3" || r == "4");
+            if (!visible || !rarity || !fields.TryGetValue("Type",out var t) || t == "诅咒") return (visible,false);
+            var row = game.GetTable(DataType.Card)?.GetOneById(id);
+            return (visible,row != null && game.CardPackCheck(new List<Dictionary<string,string>> { row }).Count != 0);
+        }
+
+        public Result<Unit> Apply(ContentKind kind,string id,IReadOnlyDictionary<string,string>? original,
+            IReadOnlyDictionary<string,string>? before,IReadOnlyDictionary<string,string>? after)
+        {
+            var spec = Tables.FirstOrDefault(t=>t.Kind == kind);
+            var table = spec.Folder == null ? null : game.GetTable(spec.Table);
+            if (table == null) return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"Native table is unavailable: " + kind);
+            table.dataDic.TryGetValue(id,out var oldRow);
+            game.DataConfigCache.TryGetValue(id,out var cache);
+            if (cache != null && cache.Type != spec.Table)
+                return Result<Unit>.Failure(CoreErrorCode.Conflict,"Another native table owns the untyped instance cache key: " + id);
+            if (before == null && (oldRow != null || cache != null))
+                return Result<Unit>.Failure(CoreErrorCode.Conflict,"Native ID is already in use: " + id);
+            if (before != null && oldRow == null)
+                return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"Native row disappeared: " + id);
+            var changedFields = ChangedFields(before,after);
+            bool newPrototype = cache == null || changedFields.Any(IsBehaviorField);
+            var oldFields = oldRow == null ? null : new Dictionary<string,string>(oldRow,StringComparer.Ordinal);
+            var oldCacheData = cache?.data;
+            var keywords = kind == ContentKind.Card && compiled ? game.GetTable(DataType.KeyWords) : null;
+            string keywordId = "CardKeyword_" + id;
+            var oldKeyword = keywords?.GetOneById(keywordId);
+            var oldKeywordFields = oldKeyword == null ? null : new Dictionary<string,string>(oldKeyword,StringComparer.Ordinal);
+            game.DataConfigCache.TryGetValue(keywordId,out var oldKeywordCache);
+            var oldKeywordCacheData = oldKeywordCache?.data;
+            try
+            {
+                if (after == null)
+                {
+                    table.dataDic.Remove(id);
+                    game.DataConfigCache.TryRemove(id,out _);
+                }
+                else
+                {
+                    var replacement = after.ToDictionary(x=>x.Key,x=>x.Value,StringComparer.Ordinal);
+                    IDataConfig? prototype = null;
+                    if (newPrototype) prototype = BuildPrototype(spec.Table,id,replacement,original);
+                    if (oldRow != null) CopyFields(oldRow,replacement,changedFields.Where(f=>!IsBehaviorField(f)));
+                    if (newPrototype)
+                    {
+                        table.dataDic[id] = replacement;
+                        game.DataConfigCache[id] = prototype!;
+                    }
+                    // DataConfig wraps even its own table in a ReadOnlyDictionary. Only its setter can rebind it.
+                    else if (cache != null) cache.data = oldRow!;
+                }
+                if (keywords != null) SynchronizeKeyword(id,original,after,changedFields);
+            }
+            catch (Exception ex)
+            {
+                try
+                {
+                    RestoreRow(table,id,oldRow,oldFields,cache,oldCacheData);
+                    if (keywords != null) RestoreRow(keywords,keywordId,oldKeyword,oldKeywordFields,oldKeywordCache,oldKeywordCacheData);
+                }
+                catch (Exception undo)
+                { return Result<Unit>.Failure(CoreErrorCode.NeedsReconciliation,"Could not restore " + id + ": " + undo.GetBaseException().Message); }
+                return Result<Unit>.Failure(CoreErrorCode.InvalidInput,"Native publication failed for " + id + ": " + ex.GetBaseException().Message);
+            }
+            if (kind == ContentKind.Card)
+            {
+                modified[id] = (original,after);
+                if (compiled)
+                {
+                    if (before == null || after == null) views.UpdateMembership(id,after != null);
+                    views.Refresh(id,changedFields,after);
+                }
+            }
+            log("event=content.native-applied id=" + id + " fields=" + string.Join(",",changedFields) +
+                " cache=" + (after == null ? "removed" : Cached(kind,id).ToString()));
+            return Result<Unit>.Success(Unit.Value);
+        }
+
+        private void RestoreRow(GameConfigData table,string id,Dictionary<string,string>? original,Dictionary<string,string>? saved,
+            IDataConfig? cached,IDictionary<string,string>? previousCacheData)
+        {
+            if (original == null) table.dataDic.Remove(id);
+            else
+            {
+                if (saved != null) { original.Clear(); foreach (var field in saved) original.Add(field.Key,field.Value); }
+                table.dataDic[id]=original;
+            }
+            if (cached == null) game.DataConfigCache.TryRemove(id,out _);
+            else { if (previousCacheData != null) cached.data=previousCacheData; game.DataConfigCache[id]=cached; }
+        }
+
+        private DataConfig BuildPrototype(DataType type,string id,Dictionary<string,string> values,IReadOnlyDictionary<string,string>? original)
+        {
+            var prototype = new DataConfig(values,new Dictionary<string,string>(),false,type);
+            if (prototype.Type != type) throw new InvalidOperationException("A different native table already uses " + id);
+            foreach (var field in values.Where(x=>x.Key.EndsWith("Script",StringComparison.Ordinal)))
+            {
+                bool fromHost = original != null && original.TryGetValue(field.Key,out var baseline) && baseline == field.Value;
+                if (fromHost) { prototype.scriptExecutor.PreCompileScripts(field.Key); }
+                else if (field.Value.Length != 0)
+                {
+                    if (!(prototype.scriptExecutor is ScriptExecutor) || ScriptExecutor.luaEnv == null)
+                        throw new InvalidOperationException("The host Lua executor is unavailable for " + field.Key);
+                    var fn = ScriptExecutor.luaEnv.LoadString(field.Value,id + "." + field.Key);
+                    if (fn == null) throw new InvalidOperationException("Could not compile " + field.Key);
+                    prototype.scriptExecutor.ScriptDict[field.Key] = (Action<ScriptExecutor>)(target => InvokeLua(target,fn));
+                }
+                // A deliberately empty override must suppress fallback to AllScripts' same-named built-in delegate.
+                else prototype.scriptExecutor.ScriptDict[field.Key] = (Action<ScriptExecutor>)(_ => { });
+                if (field.Value.Length != 0 && !prototype.scriptExecutor.ScriptDict.ContainsKey(field.Key))
+                    throw new InvalidOperationException("The host produced no delegate for " + field.Key);
+            }
+            return prototype;
+        }
+        private static readonly Func<ScriptExecutor,LuaFunction,object[]> InvokeLua =
+            (Func<ScriptExecutor,LuaFunction,object[]>)typeof(ScriptExecutor).GetMethod("CallLuaFunc",BindingFlags.Instance | BindingFlags.NonPublic)!
+                .CreateDelegate(typeof(Func<ScriptExecutor,LuaFunction,object[]>));
+        private static bool IsBehaviorField(string field) => field == "Tag" || field.EndsWith("Script",StringComparison.Ordinal);
+        private static string[] ChangedFields(IReadOnlyDictionary<string,string>? before,IReadOnlyDictionary<string,string>? after)
+        {
+            var keys = (before?.Keys ?? Array.Empty<string>()).Concat(after?.Keys ?? Array.Empty<string>()).Distinct(StringComparer.Ordinal);
+            return keys.Where(k=>before == null || after == null || !before.TryGetValue(k,out var b) || !after.TryGetValue(k,out var a) || b != a)
+                .OrderBy(k=>k,StringComparer.Ordinal).ToArray();
+        }
+        private static void CopyFields(IDictionary<string,string> destination,IReadOnlyDictionary<string,string> source,IEnumerable<string> names)
+        { foreach (var field in names) { if (source.TryGetValue(field,out var value)) destination[field]=value; else destination.Remove(field); } }
+
+        private void SynchronizeKeyword(string id,IReadOnlyDictionary<string,string>? baseline,IReadOnlyDictionary<string,string>? after,IEnumerable<string> fields)
+        {
+            var table = game.GetTable(DataType.KeyWords);
+            if (table == null) return;
+            string key = "CardKeyword_" + id;
+            if (after == null) { table.dataDic.Remove(key); game.DataConfigCache.TryRemove(key,out _); return; }
+            var keyword = table.GetOneById(key);
+            if (keyword == null)
+            {
+                keyword = new Dictionary<string,string>(StringComparer.Ordinal) { ["Id"]=key, ["Type"]="Card" };
+                table.dataDic[key] = keyword;
+            }
+            game.DataConfigCache.TryGetValue(id,out var card);
+            keywordPreviews.TryGetValue(id,out var preview);
+            string? script=after.TryGetValue("InitScript",out var init)?init:null;
+            foreach (string f in fields)
+            {
+                string target;
+                if (f.StartsWith("Name",StringComparison.Ordinal)) target = "Keywords" + f.Substring(4);
+                else if (f.StartsWith("Description",StringComparison.Ordinal) || f == "Icon") target=f;
+                else continue;
+                if (!after.TryGetValue(f,out var value)) { keyword.Remove(target); continue; }
+                // Native already formatted unchanged original placeholders when it built this row.
+                if (target.StartsWith("Description",StringComparison.Ordinal))
+                {
+                    if (baseline!=null && baseline.TryGetValue(f,out var previous) && previous==value &&
+                        savedKeyword.TryGetValue((key,target),out var saved)) value=saved;
+                    else
+                    {
+                        if (baseline!=null && keyword.TryGetValue(target,out var was) && !savedKeyword.ContainsKey((key,target)))
+                            savedKeyword.Add((key,target),was);
+                        value=FormatKeywordDescription(value,card?.Vars,preview.Script==script?preview.Values:null);
+                    }
+                }
+                keyword[target] = value;
+            }
+            if (game.DataConfigCache.TryGetValue(key,out var cachedKeyword)) cachedKeyword.data = keyword;
+            else if (compiled) game.DataConfigCache[key] = new DataConfig(keyword,new Dictionary<string,string>(),false,DataType.KeyWords);
+        }
+        private readonly Dictionary<(string,string),string> savedKeyword = new Dictionary<(string,string),string>();
+        private readonly Dictionary<string,(string? Script,IDictionary<string,string> Values)> keywordPreviews =
+            new Dictionary<string,(string?,IDictionary<string,string>)>(StringComparer.Ordinal);
+        // The native resolver receives the real, already initialized preview. Capture its values once per card.
+        private static void RememberNativePreview(ModHookContext context)
+        {
+            var boundary=current;
+            if (boundary==null || context.Arguments.Length==0 || !(context.Arguments[0] is DataConfig preview) ||
+                !preview.data.TryGetValue("Id",out var id) || boundary.keywordPreviews.ContainsKey(id)) return;
+            boundary.keywordPreviews[id]=(preview.data.TryGetValue("InitScript",out var script)?script:null,
+                new Dictionary<string,string>(preview.Vars,StringComparer.Ordinal));
+        }
+        private static readonly Regex OptionalKeywordValue=new Regex(@"\(\{.*?\}\)");
+        private static readonly Regex KeywordValue=new Regex(@"\{(.*?)\}");
+        internal static string FormatKeywordDescription(string text,IDictionary<string,string>? cache,IDictionary<string,string>? preview)
+        {
+            return KeywordValue.Replace(OptionalKeywordValue.Replace(text,""),match=>
+            {
+                string key=match.Groups[1].Value;
+                if (int.TryParse(key,out var index)) key="DesVal"+(index+1).ToString(CultureInfo.InvariantCulture);
+                if (cache!=null && cache.TryGetValue(key,out var cached) && !string.IsNullOrEmpty(cached)) return cached;
+                if (preview!=null && preview.TryGetValue(key,out var observed) && !string.IsNullOrEmpty(observed)) return observed;
+                return match.Value;
+            });
+        }
+
+        private static void AfterCompile(ModHookContext context)
+        {
+            var instance = current;
+            if (instance == null || !ReferenceEquals(context.Target,instance.game)) return;
+            instance.compiled = true;
+            foreach (var row in instance.modified)
+                instance.SynchronizeKeyword(row.Key,row.Value.Baseline,row.Value.Effective,ChangedFields(row.Value.Baseline,row.Value.Effective));
+            instance.changed();
+        }
+        private static void Bound(ModHookContext context) => current?.views.Bind(context.Target);
+        private static void DictionaryOpened(ModHookContext context)
+        {
+            if (context.Target is Witch.UI.Window.DictionaryUI window) current?.views.DictionaryOpened(window);
+        }
+        private static void AvailabilityChanged(ModHookContext context) => current?.changed();
+        public void Close() { if (ReferenceEquals(current,this)) current=null; views.Close(); }
+    }
+}

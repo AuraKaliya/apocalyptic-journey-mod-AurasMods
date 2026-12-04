@@ -1,6 +1,6 @@
 # Core 公共接口
 
-**重构详细设计已确认。** Terrias、AuraTools 与第三方 MOD 使用同一入口。SDK 0.1.1 实现了阶段 01 的模块装载和阶段 02 的作用域、业务 Hook、本地动作、事务、状态表、随机流及系统文件。后文的奖励、内容、网络和界面服务按对应阶段交付。旧数据按已知格式读取，仅为允许缺失的字段补入声明的默认值，写出使用当前格式。[分阶段开发与验收计划](../测试验收/分阶段开发与验收计划.md)
+**重构详细设计已确认。** Terrias、AuraTools 与第三方 MOD 使用同一入口。SDK 0.1.2 包含阶段 01、02 的装载、作用域、业务 Hook、事务和系统文件，并增加内容目录、受管资源、个人设置、视图与交互选择五个可调用服务。奖励和联机服务按后续阶段交付。旧数据按已知格式读取，仅为允许缺失的字段补入声明的默认值，写出使用当前格式。[分阶段开发与验收计划](../测试验收/分阶段开发与验收计划.md)
 
 ## C# 调用入口与类型
 
@@ -80,6 +80,20 @@ public interface IOperationApi
 阶段 04 的第三方模块可显式调用 `RegisterNetworkAction`，登记提供者限定的动作 ID、负载类型与版本、有效作用域、允许的发起者、具名主机处理器及其回执契约。主机按实际连接核实玩家、校验权限、目标与修订，再执行处理器。未登记动作、版本不兼容、校验失败均返回可识别的失败且不写入。登记、更新及注销沿用本模块的注册所有权，重发沿用原操作回执。
 
 例如模式声明队伍共选时，客机界面提交 `ActionRequest<RewardClaim>`。动作目录把领取动作绑定到 `RewardClaim` 的 schema 和奖励处理器，主机重验归属后把暂存上下文交给 `IRewardApi.ClaimReward`。原生领取按钮先到达时也进入同一会话，按条目和已领状态复核。查询端得到的 `OperationId` 可以早于主机回执，界面在等待期间显示“处理中”。个人皮肤和草稿由本机对应处理器直接执行。[战后领取调用](#两条端到端调用)
+
+### SDK 0.1.2 的内容、设置与界面服务
+
+模块从 `ICoreSession.GetService<T>()` 取服务。清单可在 `requiredCapabilities` 或 `optionalCapabilities` 声明下列能力。模块重载后重新取得服务与注册句柄。
+
+| 能力与接口 | 注册、读取与提交 | 业务边界与可观察结果 |
+| --- | --- | --- |
+| `Content.Catalog` · `IContentApi` | `RegisterContent` 绑定已有发布包 CSV 行或声明新定义，`ResolveNative` 与 `ResolveContent` 在活动作用域返回带来源及修订的快照。`GetCardTable`、`ListContributions`、`Observe` 支持按所有者与语言浏览。 | 卡牌原生身份沿用游戏包目录前缀。`SetCardTable` 和 `UpdateCardOverride` 按字段应用，实际后写者生效。撤回后重算底层声明。已打开的图鉴、详情、商店保留实例与价格，重绘不会消费随机流。 |
+| `Content.Resources` · `IResourceApi` | `RegisterResource` 声明类型、包内相对路径、版本、SHA-256、同步策略和固定版本依赖。`ResolveResource` 可按活动身份或精确版本查询，`ReadPublished` 读取经过校验的历史原件。 | 包内相对路径须与该包的发布清单相符。相同身份和版本出现另一份摘要时拒绝。同一身份换版本可回读旧原件。`GetPublishedManifest` 分列“同步主机”和“同步所有”，进房交换在阶段 04 接入。 |
+| `Settings.Personal` · `ISettingsApi` | 注册设置及字段约束，以实际场景查询声明、玩家覆盖、生效值与来源。`SetPlayerOverride`、`ClearPlayerOverride` 和 `ApplyPreset` 通过操作事务提交。 | 玩家选择的资源消失时保留引用，依次尝试提供者默认和宿主兜底。恢复来源后沿用玩家选择。个人与主机共享的预设分组单独预览、确认并回读实际回执。作用域变化废弃过期预览。宿主图片与音频可由 `GameMedia.Sprite` 或 `GameMedia.Audio` 引用。 |
+| `Presentation.Views` · `IViewApi` | `RegisterView` 指定菜单、设置、图鉴、战斗 HUD 或覆盖层，声明挂点路径、锚点、像素偏移、主题和控件树。`Refresh` 使原回调代次失效。`UpdateView` 与 `Unregister` 校验句柄。 | 第三方可自定 HUD 位置、组合与替换关系。竞争时按优先级选用有可用挂点的控件。最高优先级同分时保留上一次有效结果并记录提供者；撤销替换后恢复原控件。输入控件会回传自身稳定键及文本值。 |
+| `Presentation.Choices` · `IChoiceApi` | `Request` 传入父作用域、选项、目标失效后是否能重选以及是否允许取消／查阅。`RegisterInspector` 给活动请求增加查阅按钮，`OpenReadOnly` 返回关闭时释放的句柄。 | 同一时刻至多有一个可提交请求。查阅时暂停原请求，释放后回到仍有效的请求。手柄确认绑定当前请求，下一项须松开再按。请求父域关闭后原回执失效。 |
+
+`AtlasA` 和 `AtlasB` 是使用公开 SDK 的可编译参考案例。正式包不附带这两个测试 MOD。[内容与资源源码](../../src/Core/Public/Content) · [设置契约](../../src/Core/Public/Settings) · [界面契约](../../src/Core/Public/Presentation) · [两个参考 MOD](../../src/tests/Fixtures/Stage03Content)
 
 ### 声明、数据变更与后续步骤
 
@@ -445,6 +459,8 @@ sequenceDiagram
 | `Table.Committed` | 在指定表／所有者／字段的提交后运行已登记的后续处理，用于外部变化触发星谱判断等情形。 | 提交者能在原事务决定的分支应一并暂存。需要响应另一笔已提交变化时，Core 以父因果、表修订、处理器及步骤身份启动子操作。无有效差量不重复通知；同一因果链循环触发时终止并记录链路。 |
 
 ## 内容、数据表与系统文件
+
+本机设置的字段、角色与资源保底、预设按组提交的路径，以及对应的生产面板和契约测试，见[个人设置与预设](个人设置与预设.md)。
 
 | 公共操作 | 输入与返回 | 所有者、有效期与失败 |
 | --- | --- | --- |

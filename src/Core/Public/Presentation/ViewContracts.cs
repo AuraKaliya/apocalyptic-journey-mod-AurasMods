@@ -1,0 +1,121 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Aura.Core.Api.Hosting;
+using Aura.Core.Api.Operations;
+
+namespace Aura.Core.Api.Presentation
+{
+    public enum ViewSurface { Menu, Settings, BattleHud, Codex, Overlay }
+    public enum ComponentKind { Column, Row, Text, Button, Input, Progress, Image, Scroll, Audio, Hidden }
+
+    /// <summary>Unity-style normalized anchors and pixel offsets in the requested native or custom container.</summary>
+    public readonly struct ViewRect
+    {
+        public float Left { get; }
+        public float Bottom { get; }
+        public float Right { get; }
+        public float Top { get; }
+        public float OffsetLeft { get; }
+        public float OffsetBottom { get; }
+        public float OffsetRight { get; }
+        public float OffsetTop { get; }
+        public ViewRect(float left,float bottom,float right,float top,float offsetLeft=0,float offsetBottom=0,float offsetRight=0,float offsetTop=0)
+        {
+            Left=left; Bottom=bottom; Right=right; Top=top;
+            OffsetLeft=offsetLeft; OffsetBottom=offsetBottom; OffsetRight=offsetRight; OffsetTop=offsetTop;
+        }
+        public static ViewRect Fill => new ViewRect(0,0,1,1);
+    }
+
+    public sealed class MountSpec
+    {
+        public ViewSurface Surface { get; }
+        public string Container { get; }
+        public ViewRect Rect { get; }
+        public MountSpec(ViewSurface surface, ViewRect rect,string container="")
+        { Surface=surface; Rect=rect; Container=container; }
+    }
+
+    public sealed class ViewTheme
+    {
+        public string Foreground { get; }
+        public string Background { get; }
+        public string Accent { get; }
+        public int FontSize { get; }
+        public ViewTheme(string foreground="#FBF7EF",string background="#242129",string accent="#715A46",int fontSize=23)
+        { Foreground=foreground; Background=background; Accent=accent; FontSize=fontSize; }
+    }
+
+    public readonly struct ViewId
+    {
+        public ProviderId Provider { get; }
+        public string LocalId { get; }
+        public ViewId(ProviderId provider,string localId) { Provider=provider; LocalId=localId; }
+    }
+
+    public sealed class ViewDefinition
+    {
+        public string Id { get; }
+        public string Version { get; }
+        public ScopeKind Lifetime { get; }
+        public MountSpec Mount { get; }
+        public ViewTheme Theme { get; }
+        public ViewId? Replaces { get; }
+        public int Priority { get; }
+        public bool CapturesInput { get; }
+        public ViewDefinition(string id,string version,ScopeKind lifetime,MountSpec mount,ViewTheme? theme=null,ViewId? replaces=null,int priority=0,bool capturesInput=false)
+        { Id=id; Version=version; Lifetime=lifetime; Mount=mount; Theme=theme??new ViewTheme(); Replaces=replaces; Priority=priority; CapturesInput=capturesInput; }
+    }
+
+    /// <summary>Stable keys identify controls through a redraw. A button dispatches its own key with its binding generation.</summary>
+    public sealed class ViewComponent
+    {
+        public string Key { get; }
+        public ComponentKind Kind { get; }
+        public string Text { get; }
+        public string AccessibleName { get; }
+        public bool Enabled { get; }
+        public double Fraction { get; }
+        public string Resource { get; }
+        public IReadOnlyList<ViewComponent> Children { get; }
+        public ViewComponent(string key,ComponentKind kind,string text="",IEnumerable<ViewComponent>? children=null,
+            bool enabled=true,double fraction=0,string resource="",string? accessibleName=null)
+        {
+            Key=key; Kind=kind; Text=text; Enabled=enabled; Fraction=fraction; Resource=resource;
+            AccessibleName=accessibleName??text;
+            Children=Array.AsReadOnly((children??Array.Empty<ViewComponent>()).ToArray());
+        }
+    }
+
+    public sealed class ViewContext
+    {
+        public ScopeRef Scope { get; }
+        public ViewId View { get; }
+        public long Generation { get; }
+        internal ViewContext(ScopeRef scope,ViewId view,long generation) { Scope=scope; View=view; Generation=generation; }
+    }
+    public sealed class ViewRegistration
+    {
+        public ViewId Id { get; }
+        public Revision Revision { get; }
+        internal ViewRegistration(ViewId id,long revision) { Id=id; Revision=new Revision(revision); }
+    }
+
+    public readonly struct ViewAction
+    {
+        public string Key { get; }
+        public string? Value { get; }
+        internal ViewAction(string key,string? value = null) { Key=key; Value=value; }
+    }
+
+    public interface IViewApi
+    {
+        Result<ViewRegistration> RegisterView(ViewDefinition definition,Func<ViewContext,ViewComponent> render,
+            Func<ViewContext,ViewAction,Result<Unit>>? activate=null);
+        Result<ViewRegistration> UpdateView(ViewRegistration handle,ViewDefinition definition,Func<ViewContext,ViewComponent> render,
+            Func<ViewContext,ViewAction,Result<Unit>>? activate=null);
+        Result<Unit> Refresh(ViewRegistration handle);
+        Result<Unit> Unregister(ViewRegistration handle);
+    }
+}

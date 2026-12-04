@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><AtlasProduct>AtlasB</AtlasProduct></PropertyGroup>
+  <Import Project="Atlas.targets" />
+</Project>

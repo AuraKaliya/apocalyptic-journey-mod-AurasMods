@@ -1,0 +1,3 @@
+Id,Rarity,Expend,Tag,InitScript,DrawScript,UseScript,DropScript,Icon,Effects,Action,PackBelong
+identifier,rarity,energy,tags,initialize,draw,play,discard,art,effect,animation,pack
+Brush,1,1,,,,,,Icon/Card/卡面占位,,,cardpack_1

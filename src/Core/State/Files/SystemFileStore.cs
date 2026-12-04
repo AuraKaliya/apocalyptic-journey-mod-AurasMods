@@ -25,6 +25,10 @@ namespace Aura.Core.State.Files
         { root = Path.GetFullPath(dataRoot); operations = transactions; }
 
         internal ISystemFileApi Bind(SessionAccess access) => new Api(this, access);
+        internal static Result<StepId> StageManagedDocument(ISystemFileApi service,IStagingContext write,
+            ISystemFileSession document,Revision expected,string json) => service is Api api
+            ? api.StageSave(write,document,expected,json,true)
+            : Result<StepId>.Failure(CoreErrorCode.NotAuthorized,"Unrecognized managed file service.");
         // The owner prefix groups files. The full digest includes owner, provider, kind and document so prefixes may collide safely.
         internal static string Relative(string provider, SystemFileId file) => "Profiles/" +
             AtomicFileStore.Key(file.Owner.Kind + "/" + file.Owner.Id).Substring(0,12) + "/Files/" +
@@ -41,6 +45,7 @@ namespace Aura.Core.State.Files
             internal JObject? LegacySource;
             internal bool Dirty, Closed, CloseOnCommit;
             internal OperationId? Staged;
+            internal string? StagedJson, StagedHash;
             public SystemFileId File { get; }
             public ScopeRef Scope { get; }
             public bool IsReadOnly => Lease == null;
@@ -251,20 +256,27 @@ namespace Aura.Core.State.Files
                 StageSave(write,handle,expected,null);
             public Result<StepId> SaveSystemFile(IStagingContext write, ISystemFileSession handle, Revision expected, string json) =>
                 json == null ? Result<StepId>.Failure(CoreErrorCode.InvalidInput,"Missing staged file content.") : StageSave(write,handle,expected,json);
-            private Result<StepId> StageSave(IStagingContext write, ISystemFileSession handle, Revision expected, string? candidate) => Checked(() =>
+            internal Result<StepId> StageSave(IStagingContext write, ISystemFileSession handle, Revision expected, string? candidate, bool allowReplacement=false) => Checked(() =>
             {
                 var window = store.operations.ValidateStaging(access, write);
                 if (!window.IsSuccess) return Result<StepId>.Failure(window.Error);
                 var result = Resolve(handle, true, true);
                 if (!result.IsSuccess) return Result<StepId>.Failure(result.Error);
                 var file = result.Value;
-                if (file.Staged.HasValue) return Result<StepId>.Failure(CoreErrorCode.Conflict, "Document already staged.");
+                if (file.Staged.HasValue && (!allowReplacement || !file.Staged.Value.Equals(write.Operation)))
+                    return Result<StepId>.Failure(CoreErrorCode.Conflict, "Document already staged.");
                 if (expected.Value != file.Revision)
                     return Result<StepId>.Failure(new CoreError(CoreErrorCode.StaleRevision, "Wrong document revision.", "revision", file.Revision, new[] { file.File.Document }));
                 long revision = checked(file.Revision + 1);
                 string contents = candidate == null ? file.Json : file.Codec.Validate(candidate).ToString(Formatting.None);
                 byte[] bytes = file.Codec.Encode(file.File, access.Provider.Value, revision, contents, file.LegacySource);
                 string digest = AtomicFileStore.Digest(bytes);
+                if (file.Staged.HasValue)
+                {
+                    var replacement=store.operations.ReplaceStagedFile(access,write,OperationTargets.File(access.Provider,file.File),bytes,digest);
+                    if(replacement.IsSuccess){file.StagedHash=digest;file.StagedJson=contents;}
+                    return replacement;
+                }
                 var staged = store.operations.StageFile(access, write, file.Relative, file.BaseHash, bytes, file.File, file.Revision, revision,
                     () =>
                     {
@@ -275,11 +287,11 @@ namespace Aura.Core.State.Files
                     () => { var current = Resolve(file, true, true); return current.IsSuccess ? Result<Unit>.Success(Unit.Value) : Result<Unit>.Failure(current.Error); },
                     () =>
                     {
-                        file.BaseHash = digest; file.Revision = revision; file.Json = contents; file.Dirty = false;
+                        file.BaseHash = file.StagedHash!; file.Revision = revision; file.Json = file.StagedJson!; file.Dirty = false;
                         if (file.CloseOnCommit) Close(file);
                     },
-                    () => { file.Staged = null; file.CloseOnCommit = false; });
-                if (staged.IsSuccess) file.Staged = write.Operation;
+                    () => { file.Staged = null; file.StagedHash=null; file.StagedJson=null; file.CloseOnCommit = false; });
+                if (staged.IsSuccess) { file.Staged = write.Operation;file.StagedHash=digest;file.StagedJson=contents; }
                 return staged;
             });
 

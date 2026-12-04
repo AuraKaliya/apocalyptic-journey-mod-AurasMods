@@ -10,5 +10,16 @@
     <Reference Include="Witch.Core" HintPath="$(GameManagedDir)/Witch.Core.dll" Private="false" />
     <Reference Include="UnityEngine.CoreModule" HintPath="$(GameManagedDir)/UnityEngine.CoreModule.dll" Private="false" />
     <Reference Include="Mirror" HintPath="$(GameManagedDir)/Mirror.dll" Private="false" />
+    <Reference Include="UnityEngine.UI" HintPath="$(GameManagedDir)/UnityEngine.UI.dll" Private="false" />
+    <Reference Include="UnityEngine.UIModule" HintPath="$(GameManagedDir)/UnityEngine.UIModule.dll" Private="false" />
+    <Reference Include="UnityEngine.TextRenderingModule" HintPath="$(GameManagedDir)/UnityEngine.TextRenderingModule.dll" Private="false" />
+    <Reference Include="UnityEngine.AudioModule" HintPath="$(GameManagedDir)/UnityEngine.AudioModule.dll" Private="false" />
+    <Reference Include="UnityEngine.UnityWebRequestModule" HintPath="$(GameManagedDir)/UnityEngine.UnityWebRequestModule.dll" Private="false" />
+    <Reference Include="UnityEngine.UnityWebRequestTextureModule" HintPath="$(GameManagedDir)/UnityEngine.UnityWebRequestTextureModule.dll" Private="false" />
+    <Reference Include="UnityEngine.UnityWebRequestAudioModule" HintPath="$(GameManagedDir)/UnityEngine.UnityWebRequestAudioModule.dll" Private="false" />
+    <Reference Include="Unity.TextMeshPro" HintPath="$(GameManagedDir)/Unity.TextMeshPro.dll" Private="false" />
+    <Reference Include="Microsoft.CodeAnalysis.Scripting" HintPath="$(GameManagedDir)/Microsoft.CodeAnalysis.Scripting.dll" Private="false" />
+    <Reference Include="MemoryPack.Core" HintPath="$(GameManagedDir)/MemoryPack.Core.dll" Private="false" />
+    <Reference Include="Unity.InputSystem" HintPath="$(GameManagedDir)/Unity.InputSystem.dll" Private="false" />
   </ItemGroup>
 </Project>

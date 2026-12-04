@@ -13,7 +13,13 @@ foreach ($folder in 'tools/Packaging','tools/Verification','src/Mods/Terrias/Pac
 }
 Copy-Item -LiteralPath $package -Recurse -Destination (Join-Path $fixture 'dist')
 $manifest = Get-Content -LiteralPath (Join-Path $package 'CorePackage.json') -Raw | ConvertFrom-Json
-foreach ($file in $manifest.files) {
+$definition = Get-Content -LiteralPath (Join-Path $repo 'src/Mods/Terrias/Package/Product.json') -Raw | ConvertFrom-Json
+foreach ($resource in $definition.resources) {
+    $source = Join-Path $fixture $resource.source
+    [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($source))
+    Copy-Item -LiteralPath (Join-Path $package $resource.target) -Destination $source
+}
+foreach ($file in $manifest.files | Where-Object role -ne 'resource') {
     $name = if ($file.role -eq 'entry') { "$product.Entry" } else { [IO.Path]::GetFileNameWithoutExtension($file.path) }
     $binaries = [IO.Directory]::CreateDirectory((Join-Path $fixture "build/bin/$name/Debug/netstandard2.1")).FullName
     Copy-Item -LiteralPath (Join-Path $package $file.path) -Destination (Join-Path $binaries "$name.dll")

@@ -1,0 +1,7 @@
+<Project>
+  <ItemGroup>
+    <Reference Include="Aura.Core.Api" HintPath="$(FixtureSdkFile)" Private="false" />
+    <EmbeddedResource Include="../Assets/$(AtlasProduct)/Skin.png" LogicalName="atlas.skin"/>
+    <EmbeddedResource Include="../Assets/$(AtlasProduct)/Tone.wav" LogicalName="atlas.tone"/>
+  </ItemGroup>
+</Project>

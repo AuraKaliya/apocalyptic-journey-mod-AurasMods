@@ -35,7 +35,9 @@ try {
     $versionCases = @('versions','incompatible','restart','failed-highest','damaged-auratools','damaged-terrias')
     $needsVersion = @($Scenario | Where-Object {$_ -in $versionCases}).Count -gt 0
     if ($needsVersion) {
-        Build-Fixture 'src/Core/Aura.Core.csproj' 'Stage01VersionFixture' @('-p:AssemblyVersion=0.1.2.0','-p:FileVersion=0.1.2.0','-p:Version=0.1.2')
+        $baseVersion=[Reflection.AssemblyName]::GetAssemblyName((Join-Path $root 'dist/Terrias/Runtime/Aura.Core.dll')).Version
+        $higherVersion=[Version]::new($baseVersion.Major,$baseVersion.Minor,$baseVersion.Build+1)
+        Build-Fixture 'src/Core/Aura.Core.csproj' 'Stage01VersionFixture' @("-p:AssemblyVersion=$higherVersion.0","-p:FileVersion=$higherVersion.0","-p:Version=$higherVersion")
     }
     $runner = Join-Path $root "build/bin/Aura.Stage01.Tests/$Configuration/netstandard2.1/Aura.Stage01.Tests.dll"
     foreach ($test in $Scenario) {

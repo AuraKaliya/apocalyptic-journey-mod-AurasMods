@@ -120,6 +120,14 @@ namespace AuraTools.Storage
 
         internal static string Write(XElement root)
         {
+            // Mono's JSON reader can leave an empty text node inside null, [] and {}.
+            // Its JSON writer rejects text in those nodes, including an empty string.
+            foreach(var node in root.DescendantsAndSelf())
+            {
+                string? type=(string?)node.Attribute("type");
+                if((type=="null" || type=="array" || type=="object") && !node.HasElements && node.Value.Length==0)
+                    node.RemoveNodes();
+            }
             using var bytes = new MemoryStream();
             using (var writer = JsonReaderWriterFactory.CreateJsonWriter(bytes, Encoding.UTF8, false))
             { root.WriteTo(writer); writer.Flush(); }

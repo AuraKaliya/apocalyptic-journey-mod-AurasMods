@@ -36,6 +36,9 @@ namespace Aura.Core.Hosting.Modules
 
         internal bool IsLive(ScopeRef scope) => entries.ContainsKey(scope);
 
+        internal IReadOnlyList<ScopeRef> OfKind(ScopeKind kind) =>
+            entries.Values.Where(e => e.Scope.Kind == kind).Select(e => e.Scope).OrderBy(s => s.Generation).ToArray();
+
         internal bool Contains(ScopeRef ancestor, ScopeRef child)
         {
             while (entries.TryGetValue(child, out var entry))

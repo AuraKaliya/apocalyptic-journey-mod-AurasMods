@@ -6,6 +6,9 @@ using Aura.Core.Api.Operations;
 using Aura.Core.Api.Registration;
 using Aura.Core.Api.State;
 using Aura.Core.Registration;
+using Aura.Core.Content.Catalog;
+using Aura.Core.Settings;
+using Aura.Core.Presentation;
 using Aura.Core.State.Files;
 using Aura.Core.State.Random;
 using Aura.Core.State.Tables;
@@ -21,6 +24,10 @@ namespace Aura.Core.Hosting.Modules
         internal readonly SystemFileStore Files;
         internal readonly TableStore Tables;
         internal readonly RandomStreams Random;
+        internal readonly ContentCatalog Content;
+        internal readonly SettingsService Settings;
+        internal readonly ChoiceRouter Choices;
+        internal readonly ViewHost Views;
         private readonly SessionAccess host;
         private readonly List<SessionAccess> modules = new List<SessionAccess>();
         private readonly IOperationApi hostOperations;
@@ -38,11 +45,17 @@ namespace Aura.Core.Hosting.Modules
                 CoreLifecyclePoints.AfterOpen, CoreLifecyclePoints.AfterClose);
             Tables = new TableStore(Operations, log);
             Random = new RandomStreams(Operations, log);
+            Content = new ContentCatalog(dataRoot,log);
+            Settings = new SettingsService(Scopes,Operations,Files,Content.IsResourceAvailable,log,()=>Content.ResourceRevision.Value,Content.GetPublishedResource,Content.GetNativeResourceKind);
+            Content.ResourcesChanged += Settings.ResourcesChanged;
+            Choices = new ChoiceRouter(Scopes,log);
+            Views = new ViewHost(Scopes,log);
             Scopes.Released += scope =>
             {
                 Tables.CloseScope(scope);
                 Random.CloseScope(scope);
                 Registrations.CloseScope(scope);
+                Content.CloseScope(scope);
             };
             Scopes.Changed += PublishLifecycle;
         }
@@ -59,6 +72,7 @@ namespace Aura.Core.Hosting.Modules
         {
             Operations.RecoverAuthorized(host);
             foreach (var module in modules.ToArray()) Operations.RecoverAuthorized(module);
+            Settings.RefreshProfile();
         }
 
         // A provider can annotate the Core descriptor. The host still owns the actual battle and its level.
@@ -99,6 +113,11 @@ namespace Aura.Core.Hosting.Modules
         internal void Close()
         {
             Scopes.Changed -= PublishLifecycle;
+            Content.ResourcesChanged -= Settings.ResourcesChanged;
+            Settings.Close();
+            Choices.Close();
+            Views.Close();
+            Content.Close();
             host.Close();
             Scopes.Close(Scopes.Root);
         }

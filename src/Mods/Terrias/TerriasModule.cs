@@ -2,16 +2,24 @@ using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Operations;
 using Aura.Core.Api.State;
 using Terrias.Storage;
+using Terrias.Presentation;
 
 namespace Terrias;
 
 public sealed class TerriasModule : ICoreModule
 {
+    private TerriasViews? presentation;
     public Result<Unit> Activate(ICoreSession session)
     {
         var files = session.GetService<ISystemFileApi>();
-        return files.IsSuccess ? LegacyCollections.Register(files.Value) : Result<Unit>.Failure(files.Error);
+        if(!files.IsSuccess)return Result<Unit>.Failure(files.Error);
+        var registered=LegacyCollections.Register(files.Value);
+        if(!registered.IsSuccess)return registered;
+        var runtime=session.GetScope(ScopeKind.Runtime,null,OwnerRef.System);
+        if(!runtime.IsSuccess)return Result<Unit>.Failure(runtime.Error);
+        presentation=new TerriasViews(session);
+        return presentation.Register(runtime.Value);
     }
 
-    public void Deactivate(ModuleStopReason reason) { }
+    public void Deactivate(ModuleStopReason reason) => presentation?.Dispose();
 }

@@ -4,6 +4,9 @@ using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Operations;
 using Aura.Core.Api.Registration;
 using Aura.Core.Api.State;
+using Aura.Core.Api.Content;
+using Aura.Core.Api.Settings;
+using Aura.Core.Api.Presentation;
 
 namespace Aura.Core.Hosting.Modules
 {
@@ -18,6 +21,11 @@ namespace Aura.Core.Hosting.Modules
             ["Registration.BusinessHooks"] = typeof(IRegistrationApi),
             ["State.Tables"] = typeof(IStateApi),
             ["State.SystemFiles"] = typeof(ISystemFileApi),
+            ["Content.Catalog"] = typeof(IContentApi),
+            ["Content.Resources"] = typeof(IResourceApi),
+            ["Settings.Personal"] = typeof(ISettingsApi),
+            ["Presentation.Views"] = typeof(IViewApi),
+            ["Presentation.Choices"] = typeof(IChoiceApi),
             ["Operations.Random"] = typeof(IRandomApi)
         };
         private readonly SessionAccess access;
@@ -38,6 +46,11 @@ namespace Aura.Core.Hosting.Modules
                 [typeof(IRegistrationApi)] = world.Registrations.Bind(access),
                 [typeof(IStateApi)] = world.Tables.Bind(access),
                 [typeof(ISystemFileApi)] = world.Files.Bind(access),
+                [typeof(IContentApi)] = world.Content.Bind(access),
+                [typeof(IResourceApi)] = world.Content.BindResources(access),
+                [typeof(ISettingsApi)] = world.Settings.Bind(access),
+                [typeof(IChoiceApi)] = world.Choices.Bind(access),
+                [typeof(IViewApi)] = world.Views.Bind(access),
                 [typeof(IRandomApi)] = world.Random.Bind(access)
             };
         }

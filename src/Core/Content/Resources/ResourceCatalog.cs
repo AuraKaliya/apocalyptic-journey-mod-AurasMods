@@ -1,0 +1,269 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Aura.Core.Api.Content;
+using Aura.Core.Api.Hosting;
+using Aura.Core.Api.Operations;
+using Aura.Core.Content.Catalog;
+using Aura.Core.Hosting.Modules;
+using Aura.Foundation.Storage;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+
+namespace Aura.Core.Content.Resources
+{
+    internal sealed class ResourceCatalog
+    {
+        private readonly IReadOnlyDictionary<string,ContentPackage> packages;
+        private readonly string cache;
+        private readonly Action<string> log;
+        private readonly CatalogDeclarations<ResourceDescriptor> declarations;
+        private readonly Dictionary<ResourceId,PublishedResource> active = new Dictionary<ResourceId,PublishedResource>();
+        internal Revision Revision { get; private set; }
+
+        internal ResourceCatalog(string dataRoot, IReadOnlyDictionary<string,ContentPackage> packages, Func<Revision> next, Action<string> log, Action changed)
+        {
+            cache = AtomicFileStore.Resolve(dataRoot, "Cache/Resources");
+            this.packages = packages; this.log = log;
+            declarations = new CatalogDeclarations<ResourceDescriptor>(CatalogDeclarationKind.Resource, CatalogRules.Equal, next, Publish, log, changed);
+        }
+
+        internal IResourceApi Bind(SessionAccess access) => new Session(this, access);
+        internal Result<PublishedResource> Active(ResourceId id)
+        {
+            if (!active.TryGetValue(id, out var item)) return Missing(id.ToString(), "The source is not active.");
+            return CheckSource(item, new HashSet<PublishedResourceRef>());
+        }
+        internal Result<PublishedResource> Dependency(PublishedResourceRef reference) => LiveVersion(reference, new HashSet<PublishedResourceRef>());
+
+        private Result<PublishedResource> LiveVersion(PublishedResourceRef reference, HashSet<PublishedResourceRef> path)
+        {
+            if (!active.TryGetValue(reference.Id, out var item)) return Missing(reference.ToString(), "Dependency source is not active.");
+            if (item.Identity.Equals(reference)) return CheckSource(item,path);
+            var archived = Stored(reference);
+            if (!archived.IsSuccess) return archived;
+            foreach (var dep in archived.Value.Descriptor.Dependencies)
+            {
+                if (!path.Add(reference)) return Missing(reference.ToString(), "Cyclic published dependency.");
+                var linked = LiveVersion(dep,path);
+                path.Remove(reference);
+                if (!linked.IsSuccess) return linked;
+            }
+            return archived;
+        }
+
+        private Result<PublishedResource> CheckSource(PublishedResource item, HashSet<PublishedResourceRef> path)
+        {
+            if (!path.Add(item.Identity)) return Missing(item.Identity.ToString(), "Cyclic published dependency.");
+            try
+            {
+                var pkg = packages[item.Identity.Id.Provider.Value];
+                using (var file = File.OpenRead(AtomicFileStore.Resolve(pkg.Root, item.Descriptor.PackagePath)))
+                    pkg.Files[item.Descriptor.PackagePath].Verify(file);
+                foreach (var dep in item.Descriptor.Dependencies)
+                {
+                    var result = LiveVersion(dep,path);
+                    if (!result.IsSuccess) return result;
+                }
+                return Result<PublishedResource>.Success(item);
+            }
+            catch (Exception ex) when (FileError(ex)) { return Missing(item.Identity.ToString(), ex.Message); }
+            finally { path.Remove(item.Identity); }
+        }
+
+        private Result<Unit> Publish(CatalogDeclarations<ResourceDescriptor>.Entry? old, CatalogDeclarations<ResourceDescriptor>.Entry? next)
+        {
+            var entry = next ?? old!;
+            var id = new ResourceId(entry.Handle.Provider, entry.Handle.LocalId);
+            if (next == null)
+            {
+                active.Remove(id); Changed(id,"removed");
+                return Result<Unit>.Success(Unit.Value);
+            }
+            var d = next.Value;
+            if (d.Version == null || d.Version.Build < 0 || !ValidDigest(d.Sha256) || !Enum.IsDefined(typeof(ResourceKind), d.Kind) ||
+                !Enum.IsDefined(typeof(ResourceSyncPolicy), d.Policy) || (d.Kind == ResourceKind.AuthoredCard && d.Policy != ResourceSyncPolicy.SyncFromAllMembers))
+                return Result<Unit>.Failure(CoreErrorCode.InvalidInput, "Invalid release version, digest, kind or synchronization policy.");
+            if (string.IsNullOrWhiteSpace(d.PackagePath) || d.PackagePath.Split('/').Any(part =>
+                    part.Equals("ModData", StringComparison.OrdinalIgnoreCase) || part.Equals("Drafts", StringComparison.OrdinalIgnoreCase)) ||
+                !packages.TryGetValue(id.Provider.Value, out var pkg) || !pkg.Files.TryGetValue(d.PackagePath, out var file) || file.Role != "resource")
+                return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable, "The verified release contains no resource at " + d.PackagePath);
+            if (!string.Equals(file.Digest, d.Sha256, StringComparison.OrdinalIgnoreCase))
+                return Result<Unit>.Failure(CoreErrorCode.Conflict, "Resource digest differs from its release file: " + d.PackagePath);
+            var reference = new PublishedResourceRef(id,d.Version,d.Sha256);
+            foreach (var dep in d.Dependencies)
+            {
+                if (!ValidReference(dep) || dep.Equals(reference))
+                    return Result<Unit>.Failure(CoreErrorCode.InvalidInput, "Invalid or cyclic dependency: " + dep);
+                var linked = Dependency(dep);
+                if (!linked.IsSuccess) return Result<Unit>.Failure(linked.Error);
+            }
+            try
+            {
+                var item = new PublishedResource(reference,d,file.Size,pkg.Version);
+                string metadata = MetadataPath(reference);
+                if (File.Exists(metadata))
+                {
+                    var prior = Decode(File.ReadAllText(metadata));
+                    if (!prior.Identity.Equals(reference) || prior.ByteLength != file.Size || !CatalogRules.Equal(prior.Descriptor,d))
+                        return Result<Unit>.Failure(CoreErrorCode.Conflict, "Published identity/version already has another descriptor: " + id + "@" + d.Version);
+                }
+                string source = AtomicFileStore.Resolve(pkg.Root,d.PackagePath);
+                byte[] bytes = File.ReadAllBytes(source);
+                if (bytes.LongLength != file.Size || AtomicFileStore.Digest(bytes) != d.Sha256)
+                    return Result<Unit>.Failure(CoreErrorCode.Conflict, "Resource changed after package verification: " + d.PackagePath);
+                string blob = BlobPath(item);
+                if (!File.Exists(blob)) InstallOnce(blob,bytes);
+                if (AtomicFileStore.Fingerprint(blob) != d.Sha256) AtomicFileStore.Write(blob,bytes);
+                if (!InstallOnce(metadata,AtomicFileStore.Utf8(Encode(item).ToString(Formatting.None))))
+                {
+                    // Another runtime can publish the same author/version while this one is verifying bytes.
+                    var winner=Decode(File.ReadAllText(metadata));
+                    if (!winner.Identity.Equals(reference) || winner.ByteLength != file.Size || !CatalogRules.Equal(winner.Descriptor,d))
+                        return Result<Unit>.Failure(CoreErrorCode.Conflict,"Another publication owns " + id + "@" + d.Version +
+                            " with digest " + winner.Identity.Sha256);
+                    // Republishing from a newer installed MOD retains the original release's provenance.
+                    item=winner;
+                }
+                active[id] = item; Changed(id,"published");
+                return Result<Unit>.Success(Unit.Value);
+            }
+            catch (Exception ex) when (FileError(ex)) { return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable, ex.Message); }
+        }
+
+        private void Changed(ResourceId id, string state)
+        { Revision = new Revision(Revision.Value + 1); log("event=resource." + state + " id=" + id + " revision=" + Revision); }
+
+        private Result<PublishedResource> Stored(PublishedResourceRef reference)
+        {
+            if (!ValidReference(reference)) return Result<PublishedResource>.Failure(CoreErrorCode.InvalidInput, "Invalid exact resource reference.");
+            try
+            {
+                var item = Decode(File.ReadAllText(MetadataPath(reference)));
+                if (!item.Identity.Equals(reference)) return Missing(reference.ToString(), "The requested release digest is absent.");
+                string blob=BlobPath(item);
+                if (new FileInfo(blob).Length != item.ByteLength || AtomicFileStore.Fingerprint(blob) != reference.Sha256)
+                    return Missing(reference.ToString(), "Archived bytes are missing or damaged.");
+                return Result<PublishedResource>.Success(item);
+            }
+            catch (Exception ex) when (FileError(ex)) { return Missing(reference.ToString(), ex.Message); }
+        }
+
+        private string MetadataPath(PublishedResourceRef r) => AtomicFileStore.Resolve(cache, "Manifests/" + AtomicFileStore.Key(r.Id + "@" + r.Version) + ".json");
+        private static bool InstallOnce(string target,byte[] bytes)
+        {
+            if (File.Exists(target)) return false;
+            string directory=Path.GetDirectoryName(target)!;
+            Directory.CreateDirectory(directory);
+            string candidate=Path.Combine(directory,"."+Guid.NewGuid().ToString("N")+".tmp");
+            try
+            {
+                using (var output=new FileStream(candidate,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+                { output.Write(bytes,0,bytes.Length); output.Flush(true); }
+                if (AtomicFileStore.Fingerprint(candidate) != AtomicFileStore.Digest(bytes))
+                    throw new IOException("Staged published bytes differed from their input.");
+                try { File.Move(candidate,target); return true; }
+                catch (IOException) when (File.Exists(target)) { return false; }
+            }
+            finally { if (File.Exists(candidate)) File.Delete(candidate); }
+        }
+        // A queued Unity load must keep the same bytes and file type even if the package updates before decoding completes.
+        private string BlobPath(PublishedResource r) => AtomicFileStore.Resolve(cache,
+            "Blobs/" + r.Identity.Sha256 + Path.GetExtension(r.Descriptor.PackagePath).ToLowerInvariant());
+        internal Result<string> PresentationFile(PublishedResource r)
+        {
+            try
+            {
+                string path=BlobPath(r);
+                return AtomicFileStore.Fingerprint(path)==r.Identity.Sha256 ? Result<string>.Success(path) :
+                    Result<string>.Failure(CoreErrorCode.SourceUnavailable,"Verified presentation bytes are missing: " + r.Identity);
+            }
+            catch (Exception ex) when (FileError(ex)) { return Result<string>.Failure(CoreErrorCode.SourceUnavailable,ex.Message); }
+        }
+        private static bool ValidDigest(string? value) => value != null && value.Length == 64 && value.All(Uri.IsHexDigit);
+        private static bool ValidReference(PublishedResourceRef r) => CatalogRules.Identifier(r.Id.Provider.Value) &&
+            CatalogRules.Identifier(r.Id.LocalId) && r.Version != null && r.Version.Build >= 0 && ValidDigest(r.Sha256);
+        private static bool FileError(Exception ex) => ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException ||
+            ex is JsonException || ex is FormatException || ex is InvalidOperationException || ex is KeyNotFoundException || ex is InvalidDataException;
+        private static Result<PublishedResource> Missing(string id, string reason) =>
+            Result<PublishedResource>.Failure(new CoreError(CoreErrorCode.SourceUnavailable, reason, "resource", null, new[] { id }));
+
+        private static JObject ReferenceJson(PublishedResourceRef r) => new JObject { ["provider"]=r.Id.Provider.Value,
+            ["id"]=r.Id.LocalId, ["version"]=r.Version.ToString(), ["sha256"]=r.Sha256 };
+        private static string Text(JToken json,string field) =>
+            json[field]?.Type == JTokenType.String && !string.IsNullOrWhiteSpace((string?)json[field]) ?
+                (string)json[field]! : throw new InvalidDataException("Missing published metadata field: " + field);
+        private static PublishedResourceRef ReferenceFrom(JToken json) => new PublishedResourceRef(
+            new ResourceId(new ProviderId(Text(json,"provider")),Text(json,"id")),Version.Parse(Text(json,"version")),Text(json,"sha256"));
+        private static JObject Encode(PublishedResource r)
+        {
+            var json = ReferenceJson(r.Identity);
+            json["schema"]=1; json["kind"]=r.Descriptor.Kind.ToString(); json["path"]=r.Descriptor.PackagePath;
+            json["policy"]=r.Descriptor.Policy.ToString(); json["providerVersion"]=r.ProviderVersion.ToString();
+            json["size"]=r.ByteLength; json["dependencies"]=new JArray(r.Descriptor.Dependencies.Select(ReferenceJson));
+            return json;
+        }
+        private static PublishedResource Decode(string jsonText)
+        {
+            var j = JObject.Parse(jsonText);
+            if ((int?)j["schema"] != 1 || !(j["dependencies"] is JArray deps)) throw new InvalidDataException("Unsupported published resource metadata.");
+            var r = ReferenceFrom(j);
+            var d = new ResourceDescriptor(r.Id.LocalId,Enum.Parse<ResourceKind>(Text(j,"kind")),r.Version,Text(j,"path"),
+                r.Sha256,Enum.Parse<ResourceSyncPolicy>(Text(j,"policy")),deps.Select(ReferenceFrom));
+            if (!ValidReference(r) || j["size"]?.Type != JTokenType.Integer || (long)j["size"]! < 0)
+                throw new InvalidDataException("Invalid archived identity or byte length.");
+            return new PublishedResource(r,d,(long)j["size"]!,Version.Parse(Text(j,"providerVersion")));
+        }
+
+        private sealed class Session : IResourceApi
+        {
+            private readonly ResourceCatalog owner; private readonly SessionAccess access;
+            internal Session(ResourceCatalog owner, SessionAccess access) { this.owner = owner; this.access = access; }
+            public Result<CatalogHandle> RegisterResource(ResourceDescriptor descriptor) => Save(descriptor,null,null);
+            public Result<CatalogHandle> UpdateResource(CatalogHandle handle, Revision expected, ResourceDescriptor descriptor) =>
+                handle == null ? Result<CatalogHandle>.Failure(CoreErrorCode.InvalidInput,"Missing update handle.") : Save(descriptor,handle,expected);
+            private Result<CatalogHandle> Save(ResourceDescriptor descriptor, CatalogHandle? handle, Revision? expected) =>
+                descriptor == null ? Result<CatalogHandle>.Failure(CoreErrorCode.InvalidInput,"Missing resource descriptor.") :
+                owner.declarations.Set(access,descriptor.LocalId,descriptor.LocalId,descriptor,handle,expected);
+            public Result<Unit> Unregister(CatalogHandle handle, Revision expected) => owner.declarations.Remove(access,handle,expected);
+            public Result<PublishedResource> ResolveResource(ResourceId id, ScopeRef scope)
+            {
+                var guard = access.CheckRead(scope);
+                return guard.IsSuccess ? owner.Active(id) : Result<PublishedResource>.Failure(guard.Error);
+            }
+            public Result<PublishedResource> ResolveResource(PublishedResourceRef reference, ScopeRef scope)
+            {
+                var guard = access.CheckRead(scope);
+                return guard.IsSuccess ? owner.Stored(reference) : Result<PublishedResource>.Failure(guard.Error);
+            }
+            public Result<byte[]> ReadPublished(PublishedResourceRef reference, ScopeRef scope)
+            {
+                var found = ResolveResource(reference,scope);
+                if (!found.IsSuccess) return Result<byte[]>.Failure(found.Error);
+                try
+                {
+                    var bytes = File.ReadAllBytes(owner.BlobPath(found.Value));
+                    if (AtomicFileStore.Digest(bytes) != reference.Sha256) return Result<byte[]>.Failure(CoreErrorCode.Conflict,"Archived resource digest changed.");
+                    return Result<byte[]>.Success(bytes);
+                }
+                catch (Exception ex) when (FileError(ex)) { return Result<byte[]>.Failure(CoreErrorCode.SourceUnavailable,ex.Message); }
+            }
+            public Result<PublishedResourceManifest> GetPublishedManifest(ScopeRef scope)
+            {
+                var guard = access.CheckRead(scope);
+                if (!guard.IsSuccess) return Result<PublishedResourceManifest>.Failure(guard.Error);
+                var items = new List<PublishedResource>();
+                var missing = new Dictionary<ResourceId,CoreError>();
+                foreach (var resource in owner.active.Values.OrderBy(r=>r.Identity.Id.ToString(),StringComparer.Ordinal))
+                {
+                    var found=owner.Active(resource.Identity.Id);
+                    if (found.IsSuccess) items.Add(resource);
+                    else missing.Add(resource.Identity.Id,found.Error);
+                }
+                return Result<PublishedResourceManifest>.Success(new PublishedResourceManifest(owner.Revision,items,missing));
+            }
+        }
+    }
+}

@@ -1,0 +1,3 @@
+Id,Type,Note,Name,Name_en,Description,Description_en
+identifier,type,notes,name,english_name,description,english_description
+Brush,技能牌,,绘图笔,Atlas brush,用于验证来源与显示。,Checks the content source and display.
