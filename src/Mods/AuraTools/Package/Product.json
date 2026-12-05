@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "productId": "AuraTools",
-  "productVersion": "0.1.43",
+  "productVersion": "0.1.44",
   "requiredApi": {
-    "minInclusive": "0.1.92",
+    "minInclusive": "0.1.93",
     "maxExclusive": "0.2.0"
   },
   "modules": [
@@ -399,6 +399,42 @@
         "Presentation.Signals"
       ],
       "optionalCapabilities": []
+    },
+    {
+      "id": "Bundled.Frame.Solar",
+      "assembly": "Runtime/AuraTools.Runtime.dll",
+      "entryType": "AuraTools.Presentation.BundledCardFrames",
+      "dependsOn": [],
+      "requiredCapabilities": [
+        "Hosting.ModuleLifecycle",
+        "Content.Resources",
+        "Presentation.Signals"
+      ],
+      "optionalCapabilities": []
+    },
+    {
+      "id": "Bundled.Frame.MorningStar",
+      "assembly": "Runtime/AuraTools.Runtime.dll",
+      "entryType": "AuraTools.Presentation.BundledCardFrames",
+      "dependsOn": [],
+      "requiredCapabilities": [
+        "Hosting.ModuleLifecycle",
+        "Content.Resources",
+        "Presentation.Signals"
+      ],
+      "optionalCapabilities": []
+    },
+    {
+      "id": "Bundled.Frame.RadiantMoon",
+      "assembly": "Runtime/AuraTools.Runtime.dll",
+      "entryType": "AuraTools.Presentation.BundledCardFrames",
+      "dependsOn": [],
+      "requiredCapabilities": [
+        "Hosting.ModuleLifecycle",
+        "Content.Resources",
+        "Presentation.Signals"
+      ],
+      "optionalCapabilities": []
     }
   ],
   "resources": [
@@ -717,6 +753,22 @@
     {
       "source": "src/resource/AuraTools/Resources/Media/Skins/Terrias_columbina_columbina/DoByHand/Special2/Special2_00.png",
       "target": "Resources/Media/Skins/Terrias_columbina_columbina/DoByHand/Special2/Special2_00.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Cards/Frames/solar/frame.png",
+      "target": "Resources/Media/Cards/Frames/solar/frame.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Cards/Frames/solar/background.png",
+      "target": "Resources/Media/Cards/Frames/solar/background.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Cards/Frames/morning-star/frame.png",
+      "target": "Resources/Media/Cards/Frames/morning-star/frame.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Cards/Frames/radiant-moon/frame.png",
+      "target": "Resources/Media/Cards/Frames/radiant-moon/frame.png"
     }
   ]
 }

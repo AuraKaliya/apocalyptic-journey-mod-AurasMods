@@ -1,0 +1,126 @@
+using System;
+using System.Linq;
+using Aura.Core.Api.Presentation;
+using UnityEngine;
+using UnityEngine.UI;
+using Witch.UI.Window;
+
+namespace Aura.Core.Presentation.Media;
+
+internal sealed partial class NativeMediaSignals
+{
+    private sealed class CardLayer
+    {
+        internal Image? Graphic;
+        internal MeshRenderer? Mesh;
+        internal Material? Material;
+        internal Sprite? OriginalImage;
+        internal Texture? OriginalTexture;
+        internal bool Original=>Graphic!=null?Graphic.sprite==OriginalImage&&(Graphic.overrideSprite==null||Graphic.overrideSprite==Graphic.sprite):
+            Mesh!=null&&Material!=null&&Mesh.sharedMaterial==Material&&Material.mainTexture==OriginalTexture;
+
+        internal static CardLayer? Read(Transform? node,bool mesh)
+        {
+            if(node==null)return null;
+            if(mesh)
+            {
+                var renderer=node.GetComponent<MeshRenderer>();if(renderer==null||renderer.sharedMaterial==null)return null;
+                var material=renderer.material;
+                return new CardLayer{Mesh=renderer,Material=material,OriginalTexture=material.mainTexture};
+            }
+            var graphic=node.GetComponent<Image>();
+            return graphic==null?null:new CardLayer{Graphic=graphic,OriginalImage=graphic.sprite};
+        }
+        internal void Write(Sprite image)
+        {
+            if(Graphic!=null)Graphic.sprite=image;
+            else if(Material!=null)Material.mainTexture=image.texture;
+        }
+        internal void Restore(Sprite written)
+        {
+            if(Graphic!=null){if(Graphic.sprite==written)Graphic.sprite=OriginalImage;}
+            else if(Mesh!=null&&Material!=null&&Mesh.sharedMaterial==Material&&Material.mainTexture==written.texture)Material.mainTexture=OriginalTexture;
+        }
+    }
+    private long cardStyleRevision=-1;
+    internal void AddVisibleCardSubjects(System.Collections.Generic.IDictionary<string,string> targets)
+    {
+        foreach(var b in bound.Values.Where(b=>b.Slot==PresentationSlot.CardFrame&&b.Node!=null&&b.Node.gameObject.activeInHierarchy&&scopes.IsLive(b.Scope)))
+        {
+            if(!b.Definition.data.TryGetValue("Name",out var name)||string.IsNullOrWhiteSpace(name))name=b.Subject;
+            targets[b.Subject]=name+" · "+b.Subject;
+        }
+    }
+    private static readonly System.Reflection.FieldInfo? PrizeCardDefinition=HarmonyLib.AccessTools.Field(typeof(CardChoiceItem),"dataConfig");
+    private static readonly System.Reflection.FieldInfo? SlotCardRoot=HarmonyLib.AccessTools.Field(typeof(Witch.SlotMachSlotItem),"showCardRoot");
+    private static bool TryDisplayedCard(MonoBehaviour item,out DataConfig data,out Transform target)
+    {
+        data=null!;
+        target=item.transform;
+        switch(item)
+        {
+            case CardItem card:data=card.dataConfig;break;
+            case DictItem dict:data=dict.dataConfig;break;
+            case DictionaryShowItem detail:data=detail.dataConfig;break;
+            case ShopItem shop when shop.ItemType=="Card":data=shop.dataConfig;target=item.transform.Find("CardItem");break;
+            case SafeBoxItem safe when safe.InBackPack&&safe.ItemType!="Relic":data=safe.dataConfig;break;
+            case ShowCard owned when !owned.ifEquipped:data=owned.dataConfig;break;
+            case EnchCardItem enchanted:data=enchanted.dataConfig;break;
+            case WarehouseItem warehouse when warehouse.ItemType=="Card":data=warehouse.dataConfig;target=item.transform.Find("CardItem");break;
+            case PackShowItem pack:data=pack.dataConfig;target=item.transform.Find("CardItem");break;
+            case CardChoiceItem prize:data=(DataConfig?)PrizeCardDefinition?.GetValue(prize)!;break;
+            case Witch.SlotMachSlotItem slot when slot.type=="Card":
+                data=slot.GetDataConfig();target=SlotCardRoot?.GetValue(slot) is GameObject own?own.transform:item.transform;
+                if(target.Find("Front/background")?.GetComponent<MeshRenderer>()!=null)return false;
+                break;
+            case Item plain when plain.GetType()==typeof(Item)&&plain.ItemType=="Card":data=plain.dataConfig;break;
+            default:return false;
+        }
+        return target!=null&&data?.Type==DataType.Card&&data.data!=null;
+    }
+    private void DiscoverVisibleCards()
+    {
+        void Offer(MonoBehaviour item)
+        {
+            if(item==null||!item.isActiveAndEnabled||!item.gameObject.scene.IsValid()||!item.gameObject.scene.isLoaded||
+                !TryDisplayedCard(item,out var data,out var target)||!target.gameObject.activeInHierarchy||!data.data.TryGetValue("Id",out var id))return;
+            var frame=target.Find("Front/FrontBack");
+            if(frame==null||bound.TryGetValue((frame.GetInstanceID(),PresentationSlot.CardFrame),out var boundCard)&&ReferenceEquals(data,boundCard.Definition))return;
+            BeforeVisual(frame,PresentationSlot.CardFrame);
+            Bind(frame,null,data,id,PresentationSlot.CardFrame);
+        }
+        foreach(var item in UnityEngine.Object.FindObjectsByType<Item>(FindObjectsInactive.Exclude,FindObjectsSortMode.None))Offer(item);
+        foreach(var item in UnityEngine.Object.FindObjectsByType<CardItem>(FindObjectsInactive.Exclude,FindObjectsSortMode.None))Offer(item);
+        foreach(var item in UnityEngine.Object.FindObjectsByType<CardChoiceItem>(FindObjectsInactive.Exclude,FindObjectsSortMode.None))Offer(item);
+        foreach(var item in UnityEngine.Object.FindObjectsByType<Witch.SlotMachSlotItem>(FindObjectsInactive.Exclude,FindObjectsSortMode.None))Offer(item);
+    }
+    private void PrepareCardAppearance(Binding binding,MediaService.Asset chosen,string lease,Func<bool> originalSelection,Action<bool> finished)
+    {
+        var front=binding.Node.parent;
+        if(front==null){finished(false);return;}
+        var paper=front.Find("background");
+        bool mesh=paper!=null&&paper.GetComponent<MeshRenderer>()!=null;
+        var layer=CardLayer.Read(binding.Node,mesh);
+        var background=media.LayeredFrame(chosen)?media.FrameBackground(binding.Scope,chosen):null;
+        if(layer==null||background?.IsSuccess==false){finished(false);return;}
+        var backing=background?.Value;var paperLayer=backing!=null?CardLayer.Read(paper,mesh):null;
+        if(backing!=null&&paperLayer==null){finished(false);return;}
+        bool Current()=>binding.Lease==lease&&binding.Node!=null&&binding.Node.gameObject.activeInHierarchy&&binding.Node.parent==front&&
+            owner.HasLocalPlayer&&profile==owner.LocalPlayer.Id&&scopes.IsLive(binding.Scope);
+        Sprite? paperSprite=null;Sprite? frameSprite=null;
+        int remaining=backing==null?1:2;bool failed=false;
+        void Ready(bool ok)
+        {
+            if(!Current()||failed)return;
+            if(!ok){failed=true;if(originalSelection())finished(false);return;}
+            if(--remaining!=0)return;
+            if(!originalSelection())return;
+            if(!layer.Original||paperLayer!=null&&!paperLayer.Original){media.Actual(binding.Scope,binding.Slot,binding.Subject,"原牌面已由其他来源更新。");return;}
+            layer.Write(frameSprite!);if(paperLayer!=null)paperLayer.Write(paperSprite!);
+            binding.Restore=()=>{layer.Restore(frameSprite!);if(paperLayer!=null)paperLayer.Restore(paperSprite!);};
+            finished(true);
+        }
+        player.Probe(chosen,lease,ok=>{frameSprite=ok?player.SpriteFor(chosen):null;Ready(frameSprite!=null);});
+        if(!failed&&Current()&&backing!=null)player.Probe(backing,lease,ok=>{paperSprite=ok?player.SpriteFor(backing):null;Ready(paperSprite!=null);});
+    }
+}

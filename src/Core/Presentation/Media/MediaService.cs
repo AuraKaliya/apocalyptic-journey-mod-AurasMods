@@ -133,6 +133,7 @@ namespace Aura.Core.Presentation.Media
         {
             if(!owner.HasLocalPlayer||closed||!scopes.IsLive(scope)||!PersonalAudioEnabled(scope,slot))return Array.Empty<Asset>();
             var choice=Choices(scope,slot,subject,null);if(!choice.IsSuccess)return Array.Empty<Asset>();
+            if(choice.Value.Selection==OriginalCardStyle)return Array.Empty<Asset>();
             var options=choice.Value.Options.Where(o=>o.Available).ToDictionary(o=>o.Id,StringComparer.Ordinal);
             var ids=new List<string>();if(choice.Value.Selection!=null&&options.ContainsKey(choice.Value.Selection))ids.Add(choice.Value.Selection);
             ids.AddRange(DefaultIds(slot,subject,options.Keys));
@@ -218,7 +219,7 @@ namespace Aura.Core.Presentation.Media
         private IEnumerable<string> DefaultIds(PresentationSlot slot,string subject,IEnumerable<string> available)
         {
             var ids=new HashSet<string>(available,StringComparer.Ordinal);
-            var eligible=Entries(slot,subject).Where(d=>d.Spec.IsDefault&&ids.Contains(d.Id)).OrderByDescending(d=>d.Spec.Subject==subject)
+            var eligible=Entries(slot,subject).Where(d=>SuggestedFor(d,subject)&&ids.Contains(d.Id)).OrderByDescending(d=>d.Spec.Subject==subject)
                 .ThenByDescending(d=>d.Spec.Priority).ToArray();
             foreach(var group in eligible.GroupBy(d=>(d.Spec.Subject==subject,d.Spec.Priority)))
             {
@@ -253,9 +254,15 @@ namespace Aura.Core.Presentation.Media
             if(!optionsCache.TryGetValue((scope,slot,subject),out var options))
             {
                 var prepared=new List<PresentationOption>();
+                if(slot==PresentationSlot.CardFrame)prepared.Add(new PresentationOption(OriginalCardStyle,"原生外观",OriginalCardStyle,null,null,true,""));
                 foreach(var d in declared)
                 {
                     var found=Resolve(slot,d.Id,d.Spec.Resource,d.Spec.Seconds,scope);
+                    if(found.IsSuccess&&d.Spec.CardFrame!=null)
+                    {
+                        var layers=FrameBackground(scope,found.Value);
+                        if(!layers.IsSuccess)found=Result<Asset>.Failure(layers.Error);
+                    }
                     if(found.IsSuccess&&d.Spec.FollowingFrames.Count>0)
                     {
                         var sequence=IconFrames(scope,slot,found.Value);
@@ -282,12 +289,12 @@ namespace Aura.Core.Presentation.Media
             string? effective=null;string reason="";var source=PresentationSource.Unavailable;
             if(!string.IsNullOrEmpty(selected))
             {
-                if(visible.Contains(selected!)){effective=selected;source=PresentationSource.Player;}
+                if(visible.Contains(selected!)){effective=selected;source=selected==OriginalCardStyle?PresentationSource.Native:PresentationSource.Player;}
                 else reason="原个人选择的来源不可用。";
             }
             if(effective==null)
             {
-                var eligible=declared.Where(d=>d.Spec.IsDefault&&visible.Contains(d.Id)).ToArray();
+                var eligible=declared.Where(d=>SuggestedFor(d,subject)&&visible.Contains(d.Id)).ToArray();
                 var best=eligible.FirstOrDefault();
                 if(best!=null)
                 {

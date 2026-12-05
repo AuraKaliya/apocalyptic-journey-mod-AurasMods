@@ -901,3 +901,7 @@ Companions.FamiliarTraining 提供 IFamiliarTrainingApi。提供者登记已发�
 ### 角色皮肤动作帧
 
 `PresentationDefinition.WithRoleAnimations` 在 `RoleSkin` 上登记完整动作。每条 `RoleAnimationTrack` 声明动作名、有序的 `PublishedResourceRef`、每帧秒数、循环及朝向。主立绘和每帧都有精确发布身份，动作图须在该主资源的依赖内。Core 按实际职业和本人选择取得整套资源，动作缺件时重新解析候选；所有者可以用已注册声明显式更新和撤回。原生枚举覆盖的动作在战斗实物上生效，队伍、职业详情与地图角色使用 Idle。第二个提供者可为另一职业登记自己的动作表，独立控制选项。 [随包皮肤及宿主接点](../AuraTools功能/随包角色动作皮肤.md)
+
+### 主题卡框
+
+`PresentationDefinition.WithCardFrame` 指定可选牌底及 `CardVisualMapping`。声明的主图替换原牌框，牌底以精确发布身份作为其依赖。映射中的内容所有者须与真实卡定义一致，命中任一具名卡或卡包可作为默认。玩家还能选用未映射的任意正常卡。图鉴、商店与手牌沿原生渲染类型共用该声明。 [主题卡框与牌底](../AuraTools功能/主题卡框与牌底.md)

@@ -15,7 +15,7 @@ namespace Aura.Core.Presentation.Media
         private Result<string> Save(SessionAccess actor,PresentationDefinition spec,string? replacement)
         {
             var guard=actor.CheckControl();if(!guard.IsSuccess)return Result<string>.Failure(guard.Error);
-            if(spec==null||!Id(spec.LocalId)||!Name(spec.Title,160)||!Name(spec.Subject)||!Address(spec.Resource)||!ValidScenery(spec)||!ValidIconFrames(spec)||!ValidRoleAnimations(spec)||
+            if(spec==null||!Id(spec.LocalId)||!Name(spec.Title,160)||!Name(spec.Subject)||!Address(spec.Resource)||!ValidScenery(spec)||!ValidIconFrames(spec)||!ValidRoleAnimations(spec)||!ValidCardFrame(spec)||
                 spec.AlternativeResources.Count>7||spec.AlternativeResources.Any(v=>!Address(v)||v==spec.Resource)||
                 spec.AlternativeResources.Distinct(StringComparer.Ordinal).Count()!=spec.AlternativeResources.Count||
                 !Enum.IsDefined(typeof(PresentationSlot),spec.Slot)||double.IsNaN(spec.Seconds)||spec.Seconds<=0||spec.Seconds>300)
@@ -47,6 +47,7 @@ namespace Aura.Core.Presentation.Media
                 var map=world.definitions.Values.Where(d=>d.Spec.Slot==slot&&d.Spec.Subject!="*").OrderByDescending(d=>d.Spec.IsDefault)
                     .ThenByDescending(d=>d.Spec.Priority).ThenBy(d=>d.Id,StringComparer.Ordinal).GroupBy(d=>d.Spec.Subject,StringComparer.Ordinal)
                     .ToDictionary(g=>g.Key,g=>g.First().Spec.Title,StringComparer.Ordinal);
+                if(slot==PresentationSlot.CardFrame)world.signals?.AddVisibleCardSubjects(map);
                 return Result<IReadOnlyDictionary<string,string>>.Success(new System.Collections.ObjectModel.ReadOnlyDictionary<string,string>(map));
             }
             public Result<string> RegisterPresentation(PresentationDefinition definition)=>world.Save(actor,definition,null);

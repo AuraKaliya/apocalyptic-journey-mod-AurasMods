@@ -128,9 +128,9 @@ namespace AuraTools.Presentation
                     if(v.Options.Any(o=>o.Id==pick&&o.Available))
                     {
                         Label("已选素材　"+Option(pick));
-                        Button("Preview","在本机预览",()=>Play(section,true),editAllowed);
+                        if(pick!="native:card")Button("Preview","在本机预览",()=>Play(section,true),editAllowed);
                         Button("Save","应用到个人设置",()=>Write(v,pick),editAllowed);
-                        Button("Backup","用作统一演出的备用素材",()=>alternate=pick,editAllowed);
+                        if(pick!="native:card")Button("Backup","用作统一演出的备用素材",()=>alternate=pick,editAllowed);
                         if(alternate.Length>0)Label("备用素材　"+Option(alternate));
                         if(scopes.IsAuthority)
                         {
