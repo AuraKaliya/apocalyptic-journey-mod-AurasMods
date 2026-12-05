@@ -69,6 +69,7 @@ namespace Aura.Core.Companions
             if(scope.Kind==ScopeKind.Adventure){var key=AdventureKey(scope);if(key.IsSuccess){values["save"]=key.Value;try{WriteGrowthProjection(values,member,key.Value);}catch(Exception e){GrowthIssue(e);}}return values;}
             if(scope.Kind!=ScopeKind.Battle)return values;
             WriteCarryCards(scope,member,values);
+            foreach(var pair in roleCompletions.Where(p=>p.Key.Scope.Equals(scope)))values["role-done/"+pair.Value.Key]=JsonConvert.SerializeObject(pair.Value);
             foreach(var item in cardTargets.Where(t=>t.Key.Battle.Equals(scope)))values["target/"+item.Key.Instance]=JsonConvert.SerializeObject(item.Value);
             foreach(var row in actors.Values.Where(a=>a.Unit.Battle.Equals(scope)).Select(a=>a.Data)
                 .Concat(retiredUnits.Where(p=>p.Key.Item1.Equals(scope)).Select(p=>p.Value)).Concat(pendingUnits.Where(p=>p.Key.Item1.Equals(scope)).Select(p=>p.Value)))
@@ -85,6 +86,7 @@ namespace Aura.Core.Companions
             if(scope.Kind!=ScopeKind.Battle)return;
             foreach(var item in delta)
             {
+                if(item.Key.StartsWith("role-done/",StringComparison.Ordinal)){ReadRoleCompletion(scope,item.Key.Substring(10),item.Value);continue;}
                 if(item.Key.StartsWith("carry/",StringComparison.Ordinal)){ReadCarryCard(scope,item.Key.Substring(6),item.Value);continue;}
                 if(item.Key.StartsWith("target/",StringComparison.Ordinal)){AcceptCardTarget(scope,item.Key.Substring(7),item.Value);continue;}
                 if(item.Value==null&&item.Key.StartsWith("unit/",StringComparison.Ordinal))

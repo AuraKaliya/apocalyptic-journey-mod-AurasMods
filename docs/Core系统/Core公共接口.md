@@ -809,3 +809,5 @@ ICareerFormTurn.AvailableForms 按本地真实职业表与解锁状态返回可�
 ## 使魔个人培养
 
 Companions.FamiliarTraining 提供 IFamiliarTrainingApi。提供者登记已发布种族和祝福权重表，Core 冻结原冒险的个人快照。界面可读取本人长期培养、提交原候选、改名、确认重生或显式导入本人旧档。每笔提交检查本人、作用域和预览修订，胜利经验使用原生战斗编号幂等提交。[培养契约](../../src/Core/Public/Companions/Familiars/FamiliarTraining.cs) · [流程与验收](../Terrias内容/使魔个人培养与最终祝福.md)
+
+职业牌的 `WithProjectionCards` 重载可声明需要即时实值的目标组，原重载按全体原目标核对。房主在原生付款前验证这些身体的写入权，并通过游戏原生连接向其他有明确接收者的身体发送普通状态指令。由同一回调发起的原件移除、读数和转换，须以实际持有者的实值结算。参见[召唤归属与原生执行席](../Terrias内容/魔女投影与原生伙伴行动.md#客机召唤与房主执行)。

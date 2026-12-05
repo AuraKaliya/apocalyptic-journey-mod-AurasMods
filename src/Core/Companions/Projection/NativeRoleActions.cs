@@ -80,17 +80,26 @@ internal sealed partial class NativeCompanions
     private static void WrapRole(OtherObj __instance,ref IEnumerator __result)
     {
         if(active==null||__result==null||__instance is not Partner role||!active.world.LiveNativeRole(role))return;
-        __result=WithOriginalRole(role,__result);
+        __result=active.WithOriginalRole(role,__result);
     }
-    private static IEnumerator WithOriginalRole(Partner role,IEnumerator original)
+    private IEnumerator WithOriginalRole(Partner role,IEnumerator original)
     {
+        var receipt=world.ObserveRoleSeat(role);
         try
         {
             while(true)
             {
                 var previous=actingRole;bool next;
                 try{actingRole=role;next=original.MoveNext();}finally{actingRole=previous;}
-                if(!next)yield break;
+                if(!next)
+                {
+                    if(receipt!=null)
+                    {
+                        world.FinishHostSeat(receipt);
+                        while(world.WaitForHostSeat(receipt))yield return null;
+                    }
+                    yield break;
+                }
                 yield return original.Current;
             }
         }
@@ -142,7 +151,7 @@ internal sealed partial class CompanionProjectionService
             !scopes.IsAuthority||!FightManager.Instance.isServer||!roleDecks.TryGetValue((battle,actor.Data.Token),out var deck)||
             !ReferenceEquals(p,deck.Body)||deck.Playing||FightManager.Instance.IsFake)return;
         bool Live()=>LiveNativeRole(p)&&ReferenceEquals(actors[(battle,p.InstanceId)],actor)&&p.Status.state!=IStatusManager.State.NoAction&&!FightUI.IsReset;
-        if(!NativeCompanions.IsRoleWriter(p.Status))
+        if(actor.Data.RoleWriter!=authority!.LocalPlayer.Id||!NativeCompanions.IsRoleWriter(p.Status))
         {log("event=companion.role-turn-unverified unit="+p.InstanceId+" reason=holder-runs-on-another-endpoint");return;}
         deck.Playing=true;deck.Round++;
         var random=new System.Random(unchecked((int)Convert.ToUInt32(Hash(deck.Token,Invariant(deck.Round)).Substring(0,8),16)));

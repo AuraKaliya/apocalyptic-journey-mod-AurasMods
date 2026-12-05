@@ -88,6 +88,7 @@ internal sealed partial class CompanionProjectionService
         internal Aura.Core.Api.Hosting.ScopeRef Battle;
         internal string Action="";
         internal int EffectStep;
+        internal bool NativeDispatch;
         internal Aura.Core.Combat.Careers.CareerRuleService.ActorProgram? AcceptedProgram;
         internal RoleDeckCard? Card;
     }
@@ -99,12 +100,24 @@ internal sealed partial class CompanionProjectionService
     private static void RequireRoleOwners(RoleDeckCard card,RoleProgramFrame frame,params string[] phases)
     {
         if(!frame.Live())throw new RoleOwnerPending("原职业投影或原回合已关闭。");
+        if(!NativeCompanions.IsRoleWriter(frame.Actor))throw new RoleOwnerPending("该投影的原身体已经失去实际写入权。");
+        frame.NativeDispatch=phases.All(phase=>NativeTargetCommands(card.Config,phase,card.CareerProgramVersion!=null)&&NativeTargetCommands(card.Enchantment,phase,false));
         var bodies=new HashSet<IStatusManager>{frame.Actor};
         foreach(var unit in frame.Selected)bodies.Add(unit);
-        if(card.CareerProgramVersion!=null&&phases.Contains("UseScript"))
+        if(card.CareerProgramVersion!=null&&phases.Contains("UseScript")&&frame.AcceptedProgram!=null)
         {
-            bodies.UnionWith(frame.Allies);
-            bodies.UnionWith(frame.Opponents);
+            foreach(var group in frame.AcceptedProgram.ResultTargets)
+            {
+                IEnumerable<IStatusManager> required=group switch {
+                    Aura.Core.Api.Combat.Careers.CareerTargets.Self=>new[]{frame.Actor},
+                    Aura.Core.Api.Combat.Careers.CareerTargets.Selected=>frame.Selected,
+                    Aura.Core.Api.Combat.Careers.CareerTargets.Enemies=>frame.Opponents,
+                    Aura.Core.Api.Combat.Careers.CareerTargets.Allies=>frame.Allies,
+                    _=>frame.Allies.Concat(frame.Opponents)};
+                if(required.Any(u=>!ReferenceEquals(RoleBody(u.InstanceId),u)||!NativeCompanions.IsRoleWriter(u)))
+                    throw new RoleOwnerPending("职业效果所需的即时实值由另一执行端持有。");
+            }
+            bodies.UnionWith(frame.Allies);bodies.UnionWith(frame.Opponents);
         }
         foreach(var config in new[]{card.Config,card.Enchantment})
         foreach(var phase in phases)
@@ -128,8 +141,28 @@ internal sealed partial class CompanionProjectionService
             }
         }
         foreach(var unit in bodies)
-            if(!ReferenceEquals(RoleBody(unit.InstanceId),unit)||!NativeCompanions.IsRoleWriter(unit))
+            if(!ReferenceEquals(RoleBody(unit.InstanceId),unit)||!NativeCompanions.IsRoleWriter(unit)&&!(frame.NativeDispatch&&NativeCanRoute(unit)))
                 throw new RoleOwnerPending("原受益单位由另一执行端持有或已经离场，原牌未获本机写权限："+unit.InstanceId);
+    }
+    // A directly written status or buff has no native cross-player receipt. Only executor commands can be routed.
+    private static bool NativeTargetCommands(DataConfig? config,string phase,bool registered)
+    {
+        if(config==null||!config.data.TryGetValue(phase,out var code)||string.IsNullOrWhiteSpace(code))return true;
+        if(registered&&phase=="UseScript"&&OwnedActorRow(config.data))return true;
+        var tokens=ScriptLexemes.Matches(code).Cast<Match>().Where(t=>!t.Groups["space"].Success&&!t.Groups["comment"].Success).ToArray();
+        for(int i=0;i<tokens.Length;i++)
+        {
+            string token=tokens[i].Value;
+            if(token is "=" or "++" or "--")
+            {
+                if(i==0||!tokens[i-1].Groups["id"].Success||i>1&&tokens[i-2].Value is "." or "?." or ":")return false;
+            }
+            if(token is "set_Item" or "RemoveAllBadBuff" or "Add" or "Remove" or "SetHp" or "GetBuff" or "GetBuffs"
+                or "CurHp" or "Defend" or "MaxHp" or "Level" or "dynamicVariables")return false;
+            if(token is "AddBuff" or "RemoveBuff" or "ChangeHp" or "ChangeDefence" or "Damage" or "RunImmediately")
+                if(i>=2&&tokens[i-1].Value is "." or ":" or "?." && tokens[i-2].Value!="self")return false;
+        }
+        return true;
     }
     [ThreadStatic] private static RoleProgramFrame? roleProgram;
     private static void RunNativeRoleScript(DataConfig config,string name,RoleProgramFrame frame)
@@ -143,7 +176,15 @@ internal sealed partial class CompanionProjectionService
             frame.Executor=ex;roleProgram=frame;
             ex.Self=frame.Actor;ex.Target=frame.Selected.FirstOrDefault()!;ex.status=null!;
             ex.Object=frame.Selected.ToList();
-            ex.RunScript(name);
+            string? luaFailure=null;
+            void NativeError(string condition,string trace,UnityEngine.LogType type)
+            {
+                if(type==UnityEngine.LogType.Error&&condition.StartsWith(config.data["Id"]+" 的 Lua 脚本执行时发生错误",StringComparison.Ordinal))
+                    luaFailure=condition;
+            }
+            UnityEngine.Application.logMessageReceived+=NativeError;
+            try{ex.RunScript(name);}finally{UnityEngine.Application.logMessageReceived-=NativeError;}
+            if(luaFailure!=null)throw new InvalidOperationException(luaFailure);
         }
         finally
         {
@@ -171,7 +212,7 @@ internal sealed partial class CompanionProjectionService
         set=set.Where(x=>x?.CurHp>0&&x.state!=IStatusManager.State.Dead&&ReferenceEquals(RoleBody(x.InstanceId),x)&&(!exclude||!ReferenceEquals(x,f.Actor)));
         if(random)set=set.OrderBy(_=>f.Random.Next()).Take(Math.Max(0,count));
         selected=set.ToList();
-        if(selected.Any(x=>!NativeCompanions.IsRoleWriter(x)))throw new RoleOwnerPending("原牌选中的实际身体由另一执行端持有。",true);
+        if(selected.Any(x=>!NativeCompanions.IsRoleWriter(x)&&!(f.NativeDispatch&&NativeCanRoute(x))))throw new RoleOwnerPending("原牌选中的实际身体由另一执行端持有。",true);
         executor.Object=selected;
         if(!random&&filter=="Target")executor.Target=selected.FirstOrDefault()!;
         return true;
@@ -212,7 +253,7 @@ internal sealed partial class CompanionProjectionService
         var f=roleProgram;
         if(f==null||!ReferenceEquals(f.Executor,executor))return false;
         var original=f.Allies.Concat(f.Opponents).FirstOrDefault(x=>x.InstanceId==id);
-        if(original!=null&&!NativeCompanions.IsRoleWriter(original))throw new RoleOwnerPending("原牌指定的目标由另一执行端持有。",true);
+        if(original!=null&&!NativeCompanions.IsRoleWriter(original)&&!(f.NativeDispatch&&NativeCanRoute(original)))throw new RoleOwnerPending("原牌指定的目标由另一执行端持有。",true);
         executor.Object=f.Live()&&original!=null&&ReferenceEquals(RoleBody(id),original)?new List<IStatusManager>{original}:new List<IStatusManager>();
         return true;
     }

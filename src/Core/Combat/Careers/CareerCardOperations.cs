@@ -26,6 +26,7 @@ namespace Aura.Core.Combat.Careers
             {
                 var levels=new Dictionary<string,int>(StringComparer.Ordinal);
                 var owner=OriginalUnit(unit);
+                if(owner!=null)CheckActorResults(new[]{owner});
                 if(owner!=null)
                     foreach(var buff in owner.GetBuffs())
                     {

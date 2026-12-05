@@ -17,7 +17,8 @@ namespace Aura.Core.Companions
             if(!pendingUnits.TryGetValue((b,id),out var row)&&!replicas.TryGetValue((b,id),out row))return null;
             if(actors.TryGetValue((b,id),out var old)&&old.VerifiedReplica&&old.Data.Token==row.Token&&!ReferenceEquals(old.Model,null)&&!ReferenceEquals(old.Model,partner))
             {replicas.Remove((b,id));return null;}
-            return row.Retired||row.Uncertain||row.Owner!=owner||row.Definition!=def?null:row;
+            string writer=row.RoleCareer.Length>0&&row.RoleWriter.Length>0?row.RoleWriter:row.Owner;
+            return row.Retired||row.Uncertain||writer!=owner||row.Definition!=def?null:row;
         }
         internal void InitialAttributes(Partner partner,string owner)
         {

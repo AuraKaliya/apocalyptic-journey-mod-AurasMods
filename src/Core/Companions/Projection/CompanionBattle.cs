@@ -60,7 +60,7 @@ namespace Aura.Core.Companions
             public string Token="",Native="",Definition="",Owner="",Controller="",Individual="",OriginIndividual="",Collection="",DeploymentRule="",Species="",Fingerprint="",Previous="",Play="",Step="",SourceCard="";
             public string Borrowed="",BorrowDefinition="",ExitId="",Detail="",ControlLease="";
             public string ControlOrigin="",FormOrigin="";
-            public string RoleCareer="",RoleSource="",RoleModel="",RoleName="",RoleDeck="";
+            public string RoleCareer="",RoleSource="",RoleModel="",RoleName="",RoleDeck="",RoleWriter="";
             public string CarryId="";
             public long Revision,Sequence;
             public int Health,Attack,Defense,Actions,ControlSlots,FormSlots;
@@ -124,7 +124,7 @@ namespace Aura.Core.Companions
             damagedGrowth.Clear();damagedGrowthFiles.Clear();
             parties.Clear();writtenParties.Clear();readParties.Clear();failedPartyReads.Clear();paidParties.Clear();
             actors.Clear();actions.Clear();pendingUnits.Clear();replicas.Clear();retiredUnits.Clear();cardEffects.Clear();exits.Clear();
-            localRoleInputs.Clear();roleOffers.Clear();roleDecks.Clear();observedRoleTurns.Clear();
+            localRoleInputs.Clear();roleOffers.Clear();roleDecks.Clear();observedRoleTurns.Clear();roleCompletions.Clear();
             localCarries.Clear();carrySeats.Clear();carryPayments.Clear();
             baselines.Clear();entryUnavailable.Clear();saves.Clear();previousDeployment.Clear();developmentRules.Clear();cardRules.Clear();replies.Clear();issued.Clear();
             originalTargets.Clear();pendingReports.Clear();reports.Clear();reportTickets.Clear();usedCards.Clear();expectedReports.Clear();witnesses.Clear();reportExpiry.Clear();

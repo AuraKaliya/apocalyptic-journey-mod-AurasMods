@@ -9,13 +9,20 @@ namespace Aura.Core.Api.Combat.Careers;
 public sealed partial class CareerRule
 {
     public IReadOnlyList<string> ProjectionCards {get;private set;} = Array.Empty<string>();
+    public IReadOnlyList<CareerTargets> ProjectionResultTargets {get;private set;}=Array.AsReadOnly(new[]{CareerTargets.All});
+    public bool ShouldSerializeProjectionResultTargets()=>ProjectionCards.Count>0;
     internal Action<CareerActorCard>? ProjectionAction {get;private set;}
     public bool ShouldSerializeProjectionCards() => ProjectionCards.Count != 0;
     /// <summary>Opt package cards into the actor-local callbacks for the frozen revision.</summary>
-    public CareerRule WithProjectionCards(IEnumerable<string> cards, Action<CareerActorCard> action)
+    public CareerRule WithProjectionCards(IEnumerable<string> cards, Action<CareerActorCard> action)=>
+        WithProjectionCards(cards,action,CareerTargets.All);
+    /// <summary>List groups whose exact state or synchronous mutation results the handler consumes.</summary>
+    public CareerRule WithProjectionCards(IEnumerable<string> cards,Action<CareerActorCard> action,params CareerTargets[] resultTargets)
     {
         var copy = (CareerRule)MemberwiseClone();
         copy.ProjectionCards = Freeze(cards);
+        if(resultTargets==null||resultTargets.Any(t=>!Enum.IsDefined(typeof(CareerTargets),t)))throw new ArgumentOutOfRangeException(nameof(resultTargets));
+        copy.ProjectionResultTargets=Array.AsReadOnly(resultTargets.Distinct().OrderBy(t=>t).ToArray());
         copy.ProjectionAction = action ?? throw new ArgumentNullException(nameof(action));
         return copy;
     }

@@ -196,6 +196,7 @@ namespace Aura.Core.Companions
         }
         private void ClearRoleBattle(ScopeRef scope)
         {
+            foreach(var key in roleCompletions.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())roleCompletions.Remove(key);
             foreach(var actor in actors.Values.Where(a=>a.Unit.Battle.Equals(scope)&&a.Model is Partner))observedRoleTurns.Remove((Partner)actor.Model!);
             foreach(var key in localRoleInputs.Keys.Where(x=>x.Scope.Equals(scope)).ToArray())localRoleInputs.Remove(key);
             foreach(var key in roleOffers.Keys.Where(x=>x.Scope.Equals(scope)).ToArray())roleOffers.Remove(key);

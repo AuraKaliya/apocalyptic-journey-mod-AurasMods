@@ -27,6 +27,7 @@ internal sealed partial class CareerRuleService
     internal sealed class ActorProgram
     {
         internal string Signature = "";
+        internal IReadOnlyList<CareerTargets> ResultTargets=Array.Empty<CareerTargets>();
         internal Func<bool> Available = null!;
         internal Action<ActorCardFrame,CareerMoment> Run = null!;
     }
@@ -66,11 +67,16 @@ internal sealed partial class CareerRuleService
             if(!ReferenceEquals(before,after)){fieldDirty.Add(frame.Battle);network.ProjectionsChanged();}
             Dispatch(CareerMoment.FieldResolved);
         }
-        return new ActorProgram {Signature=rule.Provider+"/"+rule.Spec.Career+"/"+rule.Spec.Version+"/"+rule.Revision.Value+"/"+trigger?.Rule.Signature+"/"+trigger?.Rule.Version,Available=Available,Run=Run};
+        return new ActorProgram {ResultTargets=rule.Spec.ProjectionResultTargets,Signature=rule.Provider+"/"+rule.Spec.Career+"/"+rule.Spec.Version+"/"+rule.Revision.Value+"/"+trigger?.Rule.Signature+"/"+trigger?.Rule.Version,Available=Available,Run=Run};
     }
 
     private sealed partial class Turn
     {
         internal ActorCardFrame? ActorFrame;
+        private void CheckActorResults(IEnumerable<IStatusManager> units)
+        {
+            if(ActorFrame!=null&&units.Any(u=>!Aura.Core.Companions.NativeCompanions.IsRoleWriter(u)))
+                throw new InvalidOperationException("投影效果需要原身体的即时实值。");
+        }
     }
 }

@@ -146,12 +146,13 @@ namespace Aura.Core.Companions
             d.Preparing=true;pendingUnits.Add((battle,d.Native),d);network?.ProjectionsChanged();
             try
             {
-                string id=d.RoleCareer.Length==0?source.Add(player,d.Definition):n.AddRole(player,d.Definition);
+                var writer=d.RoleCareer.Length==0?player:new OwnerRef(OwnerKind.Player,d.RoleWriter);
+                string id=d.RoleCareer.Length==0?source.Add(player,d.Definition):n.AddRole(writer,d.Definition);
                 if(id!=d.Native)throw new InvalidOperationException("Native partner allocation disagreed with its reserved generation.");
                 var roster=Require(snapshot(battle));var live=roster.Units.SingleOrDefault(u=>u.InstanceId==id)??throw new InvalidOperationException("The native projection did not materialize.");
                 if(!n.TryUnit(id,out var model)||model is not Partner partner||!FightManager.Instance.patternManager.PatternList.Contains(partner)||
-                    TempDataManager.Instance?.RoleStatusMap.TryGetValue(player.Id,out var owned)!=true||!owned.Contains(id))
-                    throw new InvalidOperationException("The native partner was not admitted to the original owner's roster.");
+                    TempDataManager.Instance?.RoleStatusMap.TryGetValue(writer.Id,out var owned)!=true||!owned.Contains(id))
+                    throw new InvalidOperationException("The native partner was not admitted to its original native execution seat.");
                 d.Preparing=false;d.Sequence++;Install(battle,live.Unit,d);var fact=Projection(actors[(battle,id)]);known[(battle,id,live.Unit.Generation)]=fact;created[(battle,operation)]=fact;
                 if(d.Individual.Length!=0)previousDeployment[(battle,player.Id,d.Individual)]=d.Fingerprint;
                 log("event=companion.deployed operation="+operation+" battle="+battle.InstanceId+" unit="+id+" generation="+live.Unit.Generation+" player="+player.Id+" individual="+d.Individual+" fingerprint="+d.Fingerprint+" previous="+d.Previous);

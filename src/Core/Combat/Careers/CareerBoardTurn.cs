@@ -330,7 +330,7 @@ namespace Aura.Core.Combat.Careers
                 (polarity==CareerBuffPolarity.Positive?(buff.Type=="正面"||buff.Type=="Positive"):(buff.Type=="负面"||buff.Type=="Negative"));
             public int BuffKinds(CareerTargets target,CareerBuffPolarity polarity=CareerBuffPolarity.Any)
             {
-                int count=0;Act(target,()=>{count=executor.Object.Sum(x=>x.GetBuffs().Count(b=>b?.buffConfig!=null&&b.buffConfig.Level>0&&Matches(b.buffConfig,polarity)));},readOnly:true);return count;
+                int count=0;Act(target,()=>{CheckActorResults(executor.Object);count=executor.Object.Sum(x=>x.GetBuffs().Count(b=>b?.buffConfig!=null&&b.buffConfig.Level>0&&Matches(b.buffConfig,polarity)));},readOnly:true);return count;
             }
             public void AdjustBuffs(CareerTargets target,CareerBuffPolarity polarity,int add,bool doubleCurrent=false)
             {

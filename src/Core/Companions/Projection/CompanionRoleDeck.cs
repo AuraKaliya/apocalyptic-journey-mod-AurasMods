@@ -156,7 +156,10 @@ namespace Aura.Core.Companions
             double mult=1+Math.Min(1.2,Math.Max(0,GameSaveManager.GetEXHard())*.04+(GameSaveManager.GetHardTags()?.Count??0)*.02);
             int Scale(double v)=>(int)Math.Clamp(Math.Round(v*mult,MidpointRounding.AwayFromZero),1,int.MaxValue);
             deck.MaxEnergy=Scale(3+magic*.2+perception*.16);
-            var row=new WireUnit{Owner=member.Id,Controller=member.Id,Team=CombatTeam.Players,Side=CombatTeam.Players,
+            var membership=network!.CurrentMembership;
+            if(!membership.Connected||!membership.IsHost||membership.HostMember!=authority!.LocalPlayer.Id||FightManager.Instance?.isServer!=true)
+                throw new InvalidOperationException("原房主的投影执行席已经离场。");
+            var row=new WireUnit{Owner=member.Id,Controller=member.Id,RoleWriter=membership.HostMember,Team=CombatTeam.Players,Side=CombatTeam.Players,
                 Definition=spec.PartnerDefinition!,RoleCareer=face.Career,RoleSource=face.Source,RoleModel=face.Model,RoleName=face.Name,RoleDeck=deck.Fingerprint,
                 SourceCard=spec.CardDefinition,Play=play,Step=step,Health=Scale(28+spirit*3d+luck*2d),Attack=Scale(5+magic*1.2),Defense=Scale(4+spirit*.7+perception*.8)};
             roleDecks[(scope,op.Value)]=deck;

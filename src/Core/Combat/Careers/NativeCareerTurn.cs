@@ -54,7 +54,12 @@ namespace Aura.Core.Combat.Careers
             }
             private IStatusManager? OriginalUnit(string id)
             {CheckRead();return selectedUnits.TryGetValue(id,out var u)&&FightManager.Instance?.statuses.TryGetValue(id,out var live)==true&&ReferenceEquals(u,live)?u:null;}
-            public int GetStacks(string unit,string buff)=>Math.Max(0,OriginalUnit(unit)?.GetBuff(buff)?.buffConfig?.Level??0);
+            public int GetStacks(string unit,string buff)
+            {
+                var body=OriginalUnit(unit);if(body==null)return 0;
+                CheckActorResults(new[]{body});
+                return Math.Max(0,body.GetBuff(buff)?.buffConfig?.Level??0);
+            }
             public void DamageUnit(string unit,int amount)
             {
                 Check();var target=OriginalUnit(unit);if(target==null||amount<=0)return;
@@ -99,7 +104,7 @@ namespace Aura.Core.Combat.Careers
             }
             public int MaxHealth{get{CheckRead();return executor.Self.MaxHp;}}
             public int Buff(string definition,CareerTargets targets=CareerTargets.Self)
-            {int level=0;Act(targets,()=>level=executor.Object.Sum(x=>Math.Max(0,x?.GetBuff(definition)?.buffConfig?.Level??0)),readOnly:true);return level;}
+            {int level=0;Act(targets,()=>{CheckActorResults(executor.Object);level=executor.Object.Sum(x=>Math.Max(0,x?.GetBuff(definition)?.buffConfig?.Level??0));},readOnly:true);return level;}
             public void AddBuff(string definition,int amount,CareerTargets targets=CareerTargets.Self)
             {if(amount!=0)Act(targets,()=>executor.AddBuff(definition,N(amount)));}
             public void RemoveBuff(string definition,CareerTargets targets=CareerTargets.Self)=>Act(targets,()=>executor.RemoveBuff(definition));
