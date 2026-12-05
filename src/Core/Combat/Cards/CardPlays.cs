@@ -45,6 +45,7 @@ namespace Aura.Core.Combat.Cards
         internal event Action<ScopeRef,OwnerRef,string,string,string?>? TargetedEffectResolved;
         internal event Action<ScopeRef,OwnerRef,string,string,string,int,IReadOnlyCollection<string>>? NativeActionBegan;
         internal event Action<ScopeRef,OwnerRef,string,string,string,int,IReadOnlyCollection<string>>? NativeActionPaid;
+        internal event Action<ScopeRef,OwnerRef,string,string,string,int,IReadOnlyCollection<string>>? NativeActionCommitted;
         internal event Action<ScopeRef,OwnerRef,string,string,string,int,IReadOnlyCollection<string>>? NativeActionResolved;
         internal event Action<ScopeRef,OwnerRef,string,string,IReadOnlyCollection<string>>? CommittedPhysicalTags;
         internal Func<string,IEnumerable<string>,IEnumerable<string>>? ProjectModeTags;
@@ -117,7 +118,7 @@ namespace Aura.Core.Combat.Cards
             executingPlay=p.Play;executingStep=p.Play+"/"+(p.Steps.Count+1);p.Steps.Add(executingStep);
             p.Battle.Plays[p.Operation]=p.Snapshot();
             if(p.Paid&&p.Steps.Count==1)
-                NotifyCareer(p,true);
+                NotifyCareer(p,NativeActionBegan);
             Append(p.Battle.Scope,"card/effect/"+executingStep,CombatCardPoints.EffectStarted,
                 new CombatCardFact(p.Battle.Scope,p.Battle.Owner,p.Cost.InstanceId,p.Definition,executingStep,CardZone.Resolving));
             Log("event=combat.card-effect play="+p.Play+" step="+executingStep+" instance="+p.Cost.InstanceId);
@@ -152,8 +153,10 @@ namespace Aura.Core.Combat.Cards
             var done=commands.Commit(tx);
             if(done.IsSuccess && done.Value.Status==OperationStatus.Committed)
             {
+                bool firstCommit=!attempt.Finished;
                 attempt.Finished=true;
-                if(attempt.NativeAdventure&&CommittedPhysicalTags!=null)
+                if(firstCommit)NotifyCareer(attempt,NativeActionCommitted);
+                if(firstCommit&&attempt.NativeAdventure&&CommittedPhysicalTags!=null)
                     foreach(Action<ScopeRef,OwnerRef,string,string,IReadOnlyCollection<string>> observe in CommittedPhysicalTags.GetInvocationList())
                         try{observe(attempt.Battle.Scope,attempt.Battle.Owner,attempt.Play,attempt.Cost.InstanceId,Array.AsReadOnly(attempt.Tags));}
                         catch(Exception e){Log("event=combat.physical-tags-observer-failed play="+attempt.Play+" reason="+e.GetBaseException().Message);}
@@ -168,12 +171,12 @@ namespace Aura.Core.Combat.Cards
         {
             if(!attempt.Paid||attempt.CareerResolved)return;
             attempt.CareerResolved=true;
-            NotifyCareer(attempt,false);
+            NotifyCareer(attempt,NativeActionResolved);
         }
-        private void NotifyCareer(PlayAttempt p,bool beginning)
+        private void NotifyCareer(PlayAttempt p,Action<ScopeRef,OwnerRef,string,string,string,int,IReadOnlyCollection<string>>? handler)
         {
             var priorQuote=DispatchQuote;var priorId=DispatchPlay;DispatchQuote=p.Cost;DispatchPlay=p.Play;
-            try{(beginning?NativeActionBegan:NativeActionResolved)?.Invoke(p.Battle.Scope,p.Battle.Owner,p.Play,p.Cost.InstanceId,p.Definition,p.Debit,Array.AsReadOnly(p.Tags));}
+            try{handler?.Invoke(p.Battle.Scope,p.Battle.Owner,p.Play,p.Cost.InstanceId,p.Definition,p.Debit,Array.AsReadOnly(p.Tags));}
             catch(Exception ex){Log("event=combat.action-observer-failed play="+p.Play+" reason="+ex.GetBaseException().Message);}
             finally{DispatchQuote=priorQuote;DispatchPlay=priorId;}
         }

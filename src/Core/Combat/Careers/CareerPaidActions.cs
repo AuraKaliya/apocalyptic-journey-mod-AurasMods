@@ -36,18 +36,22 @@ internal sealed partial class CareerRuleService
         }
         if(action.Actors.Count>0)paidActions.Add(key,action);
     }
+    private void CommittedAction(ScopeRef scope,OwnerRef player,string play,string physical,string definition,int debit,IReadOnlyCollection<string> tags)
+        =>DispatchPaidAction(scope,player,play,physical,CareerMoment.ActionCommitted);
     private void ResolvePaidActions(ScopeRef scope,OwnerRef player,string play,string physical)
+        =>DispatchPaidAction(scope,player,play,physical,CareerMoment.ActionResolved);
+    private void DispatchPaidAction(ScopeRef scope,OwnerRef player,string play,string physical,CareerMoment moment)
     {
         var key=(scope,player.Id,play);
         if(!paidActions.TryGetValue(key,out var action))return;
-        paidActions.Remove(key);
+        if(moment==CareerMoment.ActionResolved)paidActions.Remove(key);
         bool SameBody()=>scopes.IsLive(scope)&&scopes.LocalPlayer.Equals(player)&&ReferenceEquals(action.Role,RoleTable.Instance)&&
             ReferenceEquals(action.Body,FightPlayer.Instance?.Status)&&ReferenceEquals(action.Fight,FightManager.Instance)&&action.Physical==physical;
         foreach(var actor in action.Actors)
         {
             bool Open()=>SameBody()&&actor.Source.IsActive&&ReferenceEquals(actor.Executor.Self,action.Body)&&ReferenceEquals(actor.Executor.dataConfig,action.Role.Career);
             if(!Open()){log("event=career.paid-action-cancelled player="+player.Id+" play="+play+" provider="+actor.Rule.Rule.Provider+" reason=original actor or module expired");continue;}
-            var turn=new Turn(this,actor.Rule,actor.Executor,CareerMoment.ActionResolved,action.Definition,action.Debit,action.Tags,actor.Source,Open){OriginalCareer=actor.OriginalCareer};
+            var turn=new Turn(this,actor.Rule,actor.Executor,moment,action.Definition,action.Debit,action.Tags,actor.Source,Open){OriginalCareer=actor.OriginalCareer};
             try{actor.Run(turn);}catch(Exception ex){log("event=career.paid-action-failed player="+player.Id+" play="+play+" reason="+ex.GetBaseException().Message);}
             finally{turn.Closed=true;}
         }

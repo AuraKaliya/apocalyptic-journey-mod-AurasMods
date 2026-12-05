@@ -59,7 +59,7 @@ namespace Aura.Core.Companions
         }
         internal void Attach()
         {
-            current=this;
+            current=this;AttachBattle();
             ModHookRegistry.AddAfter("GameEntryUI.CheckCareer",ObserveChoice);
             ModHookRegistry.AddBefore("GameServer.StartRole",StartRoles);
             ModHookRegistry.AddBefore("GameServer.ReceiveRoleTable",SanitizeUploadedRole);
@@ -298,6 +298,6 @@ namespace Aura.Core.Companions
             return Result<Revision>.Success(new Revision(entry.Revision));
         }
         private void Release(ScopeRef scope){received.Remove(scope);if(scope.Kind==ScopeKind.Adventure)ticket=null;}
-        public void Dispose(){if(ReferenceEquals(current,this))current=null;scopes.Released-=Release;network.Ticked-=Reconcile;projection.Dispose();host.Close();received.Clear();witnesses.Clear();declarations.Clear();}
+        public void Dispose(){DisposeBattle();if(ReferenceEquals(current,this))current=null;scopes.Released-=Release;network.Ticked-=Reconcile;projection.Dispose();host.Close();received.Clear();witnesses.Clear();declarations.Clear();}
     }
 }

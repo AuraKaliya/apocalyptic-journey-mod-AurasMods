@@ -41,7 +41,7 @@ internal static partial class LoneerMorning
             {var table=content.Value.GetCardTable(new ContentQuery(runtime,ContentKind.Card));if(table.IsSuccess&&table.Value.Rows.Count==0)break;}
             return Result<Unit>.Failure(item.Error);
         }
-        var decl=new CareerRule(Career,"1",new[]{Prayer},allCards.Select(x=>Row+x),States.Select(x=>Row+x),Blessings.Concat(Relics).Select(x=>Row+x));
+        var decl=new CareerRule(Career,"1",new[]{Prayer},allCards.Select(x=>Row+x),States.Append("star_clay_doll_trait").Select(x=>Row+x),Blessings.Concat(Relics).Select(x=>Row+x));
         var registered=sdk.Value.Register(decl,Callback);if(!registered.IsSuccess)return Result<Unit>.Failure(registered.Error);
         var board=session.GetService<ICareerBoardApi>();if(!board.IsSuccess)return Result<Unit>.Failure(board.Error);
         var party=board.Value.RegisterPartyCards(Career,"1",allCards.Select(x=>Row+x).ToArray(),PartyScore,Score);
@@ -85,6 +85,12 @@ internal static partial class LoneerMorning
             case CareerMoment.RoundEnded:EquipmentEnd(t);break;
             case CareerMoment.RoundDrawn:if(t.OwnsRelic(Row+"black_sun_cross"))t.AddBuff(Vow,Curses(t,true).Length);break;
             case CareerMoment.AppliedBuff:EquipmentBuff(t);break;
+            case CareerMoment.BuffApplied:
+                if(t.Definition==Row+"star_clay_doll_trait")Exact(t,Row+"star_clay_body",1);
+                break;
+            case CareerMoment.ActionCommitted:
+                if(t.HasBuff(Row+"star_clay_doll_trait"))Starlight(t,1);
+                break;
             case CareerMoment.BuffCleared:
                 if(t.Definition==Score){t.WriteText("星谱","");t.WriteText("谱句","");}break;
             case CareerMoment.CardPrepared:

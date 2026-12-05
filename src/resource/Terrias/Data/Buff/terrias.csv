@@ -37,7 +37,7 @@ constellation,,,,0,0,0,6,Mods/Terrias/ModResource/Images/Buff/GenshinImpact/命�
 dusk_afterheat_recovery_trait,,,,0,0,0,1,Mods/Terrias/ModResource/Images/Buff/Terrias/huanghun_1,特性,2,,,,FALSE
 star_clay_body,,,,0,0,0,9,Mods/Terrias/ModResource/Images/Buff/Loneer/renkui_1,能力,3,,,,FALSE
 sandrone_cat_trait,,,,0,0,0,1,Mods/Terrias/ModResource/Images/Buff/GenshinImpact/哥！伦！比！娅！,特性,2,,,,FALSE
-star_clay_doll_trait,,,,0,0,0,1,Mods/Terrias/ModResource/Images/Buff/Loneer/renkui_1,特性,2,,,,FALSE
+star_clay_doll_trait,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Apply(self);,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Clear(self);,0,0,0,1,Mods/Terrias/ModResource/Images/Buff/Loneer/renkui_1,特性,2,,,,FALSE
 false_gold,,,,0,0,0,2147483647,Icon/Buff/金矿,能力,2,,,,FALSE
 debt_due_1,,,,0,0,0,2147483647,Icon/Buff/莉莉丝契约,能力,2,,,,FALSE
 debt_due_2,,,,0,0,0,2147483647,Icon/Buff/莉莉丝契约,能力,2,,,,FALSE

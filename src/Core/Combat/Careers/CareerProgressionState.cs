@@ -34,6 +34,8 @@ namespace Aura.Core.Combat.Careers
         }
         private sealed class RankMember:RankView
         {
+            public static implicit operator OriginalBody(RankMember m)=>new OriginalBody
+            {Scope=m.Scope,Player=m.Player,Seat=m.Seat,Room=m.Room,Track=m.Track,Birth=m.Birth,Members=m.Members,Save=m.Save,Role=m.Role,Body=m.Body};
             internal ScopeRef Scope;internal SaveInfo Save=null!;internal RoleTable Role=null!;internal StatusManager Body=null!;
             internal RankAccount Account=null!;internal RankDeclaration TrackRule=null!;internal CareerRankBranch Rule=null!;
             internal int OpeningMax;

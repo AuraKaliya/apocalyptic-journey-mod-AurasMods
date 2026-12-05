@@ -789,3 +789,7 @@ ICareerFormTurn.AvailableForms 按本地真实职业表与解锁状态返回可�
 ### 循环模式的原卡标签
 
 `ModeExpedition.WithCardRules` 配置永久新牌的收牌标签、跟踪与临时标签、阈值和可选旧字段。每份原操作按存档、模式、本人及实物 GUID 对账，第三方只能配置自己前缀下的旧字段。原生出牌成功时按该物理实例计一次。幸存的永久牌跨场保留未满的计数，暂时标签随本场结束。具体原生节点、旧档边界与集中验收场景见 [循环模式焚毁与裂痕](../Terrias内容/循环模式焚毁与裂痕.md)。
+
+## 原生使魔特性
+
+能力 `Companions.FamiliarBattle` 提供开场标记与实效转换。`IFamiliarBattleApi` 的注册、更新和注销均按提供者身份与修订核对。原灼烧完成时，受益方必须持有开场真实标记。傀身依附于原生状态，其他合法来源也可授予。`CareerMoment.ActionCommitted` 对应本人原牌已付款且提交成功的单次动作。[使魔规则与状态转换](../../src/Core/Public/Companions/Familiars/FamiliarBattle.cs)

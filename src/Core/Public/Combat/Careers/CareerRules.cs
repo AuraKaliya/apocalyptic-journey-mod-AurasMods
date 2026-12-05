@@ -6,7 +6,7 @@ namespace Aura.Core.Api.Combat.Careers
 {
     public enum CareerMoment { Initialized, BattleOpened, RoundStarted, Victory, Escape, Skill, Card, BuffApplied, BuffCleared, BuffChanged, ActionStarted, ActionResolved,
         CardPrepared, EquipmentPresent, EquipmentAcquired, RoundEnded, RoundDrawn, AppliedBuff, HandEntered, FieldResolved, EquipmentOffsetConsumed, CheckDiceRolled, ValueDiceRolled, PersonalRecordReady=32, PersonalRecordSettled=33,
-        FormFirstEntered=34, FormResumed=35, FormSuspended=36, ReceivedBuff=37 }
+        FormFirstEntered=34, FormResumed=35, FormSuspended=36, ReceivedBuff=37, ActionCommitted=38 }
     public enum CareerTargets { Self, Enemies, All, Selected, Allies }
 
     /// <summary>Legacy host GameVars storing a counter by player digest or owner suffix. A bare key is accepted only in an original one-player save.</summary>

@@ -30,6 +30,12 @@ internal static class NativeFamiliars
             var registered=service.Value.Register(new FamiliarSpecies(d.Item1,"Terrias_terrias_"+d.Item2,"Terrias_terrias_"+d.Item3,true,"Terrias_FamiliarRunActivePartner"));
             if(!registered.IsSuccess)return Result<Unit>.Failure(registered.Error);
         }
-        return Result<Unit>.Success(Unit.Value);
+        var battle=session.GetService<IFamiliarBattleApi>();if(!battle.IsSuccess)return Result<Unit>.Failure(battle.Error);
+        var dusk=battle.Value.Register(new FamiliarBattleRule("DuskAfterheat","1","Dusk","Terrias_terrias_dusk_afterheat_recovery_trait",
+            new[]{new FamiliarStatusReward("buff_burn","Terrias_terrias_ember",3),new FamiliarStatusReward("buff_burn","Terrias_terrias_gathered_flame",3)}));
+        if(!dusk.IsSuccess)return Result<Unit>.Failure(dusk.Error);
+        var doll=battle.Value.Register(new FamiliarBattleRule("StarClayDoll","1","StarClayDoll","Terrias_terrias_star_clay_doll_trait",
+            System.Array.Empty<FamiliarStatusReward>()).WithRescue("Terrias_terrias_star_clay_body",2));
+        return doll.IsSuccess?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(doll.Error);
     }
 }

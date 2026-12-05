@@ -32,6 +32,8 @@ namespace Aura.Core.Combat.Effects
             internal StatusManager Target=null!;
             internal Frame? Parent;
             internal bool Owned,ActionRoot;
+            internal OriginalStatusResolution? StatusResolution;
+            internal Script? StatusScript;
             internal int SettingLevel;
             internal bool CheckCareerAmount;
             internal Careers.CareerRuleService.FieldOverflow? FieldOverflow;
@@ -47,6 +49,8 @@ namespace Aura.Core.Combat.Effects
         private sealed class Script
         {
             internal Script? Previous;internal string Source="",Origin="",RequestedType="";
+            internal ScriptExecutor? DirectHealthSource;
+            internal List<OriginalStatusResolution>? CompletedStatuses;
             internal int? Requested;internal StatusManager? Actor;internal OperationId Operation;internal int? Expected;internal int Observed;
         }
         internal static NativeCombatEffects Attach(CombatEffectsService service,Action<string> log)
@@ -165,6 +169,12 @@ namespace Aura.Core.Combat.Effects
             __state=Start(__instance,actor,CombatEffectKind.Damage,__2,__1,script?.Requested);
             if(__state==null)return;
             var receipt=__state.Capture.Result;
+            if(script?.DirectHealthSource is ScriptExecutor executor&&__0>0&&__1=="Dot"&&__2==script.Source&&
+                ReferenceEquals(executor.Self,__instance)&&ReferenceEquals(executor.status,__instance)&&__3==__instance.InstanceId)
+            {
+                __state.StatusResolution=current.service.ObserveOriginalStatus(executor,__instance,receipt);
+                if(__state.StatusResolution!=null)__state.StatusScript=script;
+            }
             if(!__state.Owned&&script?.RequestedType.Length>0)receipt.RequestedType=script.RequestedType;
             __state.Capture.Input(ref __0,ref __1);
             if(actor==null||__instance.statusBarObj==null)return;
@@ -209,6 +219,8 @@ namespace Aura.Core.Combat.Effects
             if(__state==null)return;
             top=__state.Parent;var capture=__state.Capture;
             if(__exception!=null){capture.Failed=true;capture.Result.Evidence=__exception.GetBaseException().Message;}
+            if(__exception==null&&__state.StatusResolution!=null&&__state.StatusScript!=null)
+                (__state.StatusScript.CompletedStatuses??=new List<OriginalStatusResolution>()).Add(__state.StatusResolution);
             if(__state.Owned)
             {
                 if(__state.Target!=null)capture.NativeAfter=NativeCombatHost.Read(__state.Target);
@@ -337,7 +349,7 @@ namespace Aura.Core.Combat.Effects
             string method=__originalMethod.Name;
             int? request=__args.Length>0&&int.TryParse(__args[0]?.ToString(),out var parsed)?parsed:(int?)null;
             var ids=current.service.NextNative(null);
-            __state=new Script{Previous=script,Source=source??"",Actor=executor.Self as StatusManager,Requested=request,Operation=ids.Operation,
+            __state=new Script{Previous=script,DirectHealthSource=method=="ChangeHp"?__instance:null,Source=source??"",Actor=executor.Self as StatusManager,Requested=request,Operation=ids.Operation,
                 Origin=CurrentCardTrigger()??script?.Origin??method,RequestedType=method=="Damage"&&__args.Length>1?__args[1]?.ToString()??"Normal":"",
                 Expected=method=="Damage"?executor.Object?.Count:null};script=__state;
         }
@@ -348,6 +360,8 @@ namespace Aura.Core.Combat.Effects
             if(__state==null)return;script=__state.Previous;var battle=current?.service.CurrentBattle;
             if(battle.HasValue&&__state.Observed>0)current!.service.NativeComplete(battle.Value,__state.Operation,__exception==null&&
                 (!__state.Expected.HasValue||__state.Expected.Value==__state.Observed));
+            if(__exception==null&&battle.HasValue&&__state.CompletedStatuses!=null)
+                foreach(var completed in __state.CompletedStatuses)if(battle.Value.Equals(completed.Settlement.Target.Battle))completed.Complete();
         }
     }
 }

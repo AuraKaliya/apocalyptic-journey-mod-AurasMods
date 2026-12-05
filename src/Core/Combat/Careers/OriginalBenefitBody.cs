@@ -1,0 +1,50 @@
+using System;
+using Aura.Core.Api.Combat.Careers;
+using Aura.Core.Api.Hosting;
+using Data.Save;
+
+namespace Aura.Core.Combat.Careers
+{
+    internal sealed partial class CareerRuleService
+    {
+        internal sealed class OriginalBody
+        {
+            internal ScopeRef Scope;
+            internal string Player="",Seat="",Room="",Track="";
+            internal int Birth;internal long Members;
+            internal SaveInfo Save=null!;internal RoleTable Role=null!;internal StatusManager Body=null!;
+        }
+        internal OriginalBody? CaptureBenefitBody(ScopeRef scope,string member,string source)
+        {
+            var room=network.CurrentMembership;var fight=FightManager.Instance;var save=GameSaveManager.GetNowSave();
+            if(!IsFieldAuthority||!cards.Current.Equals(scope)||!scopes.IsLive(scope)||fight==null||fight.IsFake||fight.statuses==null||
+                !fight.statuses.TryGetValue(member,out var body)||body==null||FieldOwner(body)!=member||save?.roleTable==null||
+                !save.roleTable.TryGetValue(member,out var role)||role?.Id!=member)return null;
+            ObserveFieldBody(body);if(!fieldBodies.TryGetValue((scope,member),out var known)||!ReferenceEquals(known.Status,body))return null;
+            return new OriginalBody{Scope=scope,Player=member,Seat=FieldSlot(scope).Nonce,Room=room.RoomId,Members=room.Generation,
+                Birth=known.Birth,Track=source,Save=save,Role=role,Body=body};
+        }
+        internal bool SameBenefitBody(OriginalBody target)
+        {
+            var live=CaptureBenefitBody(target.Scope,target.Player,target.Track);
+            return live!=null&&target.Seat==live.Seat&&target.Room==live.Room&&target.Members==live.Members&&target.Birth==live.Birth&&
+                ReferenceEquals(live.Save,target.Save)&&live.Role.Id==target.Player&&ReferenceEquals(live.Body,target.Body);
+        }
+        internal bool HasDeliveredStatus(OriginalBody target,string status,string original)
+        {
+            string id=RankHash("native-benefit",target.Seat,target.Player,target.Track,original,status);
+            return SameBenefitBody(target)&&rankResults.TryGetValue((target.Scope,id),out var answer)&&answer.Player==target.Player&&
+                answer.Outcome=="Applied"&&answer.After>0&&target.Body.GetBuff(status)?.buffConfig?.Level>0;
+        }
+        internal bool DeliverStatus(OriginalBody target,string status,int amount,string original)
+        {
+            if(!SameBenefitBody(target)||amount<=0)return false;
+            // ReceiveRoleTable can legitimately replace the same member's serialized role during this battle.
+            var receiver=CaptureBenefitBody(target.Scope,target.Player,target.Track)!;
+            var effect=new CareerRankEffect(1,RankMoment.Named,RankRecipient.Holder,RankBenefit.Buff,amount,buff:status,signal:"OriginalStatus");
+            string id=RankHash("native-benefit",target.Seat,target.Player,target.Track,original,status);
+            OrderRankBenefit(receiver,effect,amount,id);
+            return rankOrders.ContainsKey((target.Scope,id));
+        }
+    }
+}

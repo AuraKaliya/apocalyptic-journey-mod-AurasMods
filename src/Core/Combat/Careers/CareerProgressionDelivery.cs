@@ -117,7 +117,7 @@ namespace Aura.Core.Combat.Careers
             public string Operation="",Player="";public int Before,After,SanBefore,SanAfter;
         }
         private static bool RankWritesMaximum(RankBenefit kind)=>kind==RankBenefit.MaxHealth||kind==RankBenefit.MaxHealthThenHeal;
-        private int CurrentRankMaximum(RankMember member)
+        private int CurrentRankMaximum(OriginalBody member)
         {
             int observed=member.Body.MaxHp;
             foreach(var issued in rankOrders.Where(p=>p.Key.Scope.Equals(member.Scope)&&p.Value.Player==member.Player&&
@@ -127,7 +127,7 @@ namespace Aura.Core.Combat.Careers
             if(observed!=member.Role.maxSan)throw new InvalidOperationException("The native original maximum and its issued changes differ.");
             return observed;
         }
-        private void OrderRankBenefit(RankMember member,CareerRankEffect effect,int amount,string original)
+        private void OrderRankBenefit(OriginalBody member,CareerRankEffect effect,int amount,string original)
         {
             var order=new RankOrder{Id=original,Action=original,Kind=effect.Benefit,Amount=amount,Buff=effect.Buff};
             if(RankWritesMaximum(effect.Benefit))
@@ -156,7 +156,7 @@ namespace Aura.Core.Combat.Careers
             }
             PlaceRank(member,order);
         }
-        private void PlaceRank(RankMember m,RankOrder o)
+        private void PlaceRank(OriginalBody m,RankOrder o)
         {
             if(!RankSeat(m.Scope,m.Seat,m.Room,m.Members))return;
             var k=(m.Scope,o.Id);if(rankOrders.ContainsKey(k))return;

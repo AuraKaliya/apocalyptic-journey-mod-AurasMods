@@ -110,6 +110,7 @@ namespace Aura.Core.Hosting.Modules
             Projections=new CompanionProjectionService(Scopes,Operations,combatFacts.GetCombatSnapshot);
             Collections=new CompanionCollectionService(Scopes,Files,Operations,log);
             Projections.Configure(Collections,Cards,NetworkActions,host,log);
+            Familiars.ConfigureBattle(Cards,Effects,Projections,Careers);
             Captures=new CompanionCaptureService(Scopes,Operations,NetworkActions,Collections,combatFacts,Cards.Bind(host),dataRoot,log);
             Cards.TargetedEffectResolved+=Captures.ObservePlayedCard;
             Cards.CaptureTargetPolicies=Captures.FreezePaidPolicies;

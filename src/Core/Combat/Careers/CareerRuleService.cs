@@ -61,7 +61,7 @@ namespace Aura.Core.Combat.Careers
         {
             this.scopes=scopes;this.cards=cards;this.log=log;
             ConfigureNetwork(network,operations);
-            scopes.Released+=Released;cards.NativeActionPaid+=FreezePaidActions;cards.NativeActionBegan+=ActionBegan;cards.NativeActionResolved+=ActionResolved;network.Ticked+=Tick;
+            scopes.Released+=Released;cards.NativeActionPaid+=FreezePaidActions;cards.NativeActionCommitted+=CommittedAction;cards.NativeActionBegan+=ActionBegan;cards.NativeActionResolved+=ActionResolved;network.Ticked+=Tick;
         }
         internal void Attach()
         {
@@ -276,7 +276,7 @@ namespace Aura.Core.Combat.Careers
             if(boardEffects!=null)boardEffects.RecordOutcome-=OnSettledBuff;
             waitingForHand.Clear();
             ClosePartyCards();BoardsChanged=null;dirtyBoards.Clear();
-            cards.NativeActionPaid-=FreezePaidActions;paidActions.Clear();receivedRounds.Clear();
+            cards.NativeActionPaid-=FreezePaidActions;cards.NativeActionCommitted-=CommittedAction;paidActions.Clear();receivedRounds.Clear();
             cards.NativeActionBegan-=ActionBegan;cards.NativeActionResolved-=ActionResolved;scopes.Released-=Released;network.Ticked-=Tick;CloseNetwork();foreach(var a in active.Values.ToArray())End(a);declarations.Clear();
         }
     }
