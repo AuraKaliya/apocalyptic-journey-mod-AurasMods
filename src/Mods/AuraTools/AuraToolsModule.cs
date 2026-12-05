@@ -8,6 +8,7 @@ namespace AuraTools;
 
 public sealed class AuraToolsModule : ICoreModule
 {
+    private OrdinaryStartPanel? ordinary;
     private SettingsPanel? panel;
     private MediaPanel? mediaPanel;
     private WorkshopPanel? workshop;
@@ -20,6 +21,8 @@ public sealed class AuraToolsModule : ICoreModule
         if(!files.IsSuccess)return Result<Unit>.Failure(files.Error);
         var registered=LegacySettings.Register(files.Value);
         if(!registered.IsSuccess)return registered;
+        ordinary=new OrdinaryStartPanel(session);
+        var opening=ordinary.Register();if(!opening.IsSuccess)return opening;
         panel=new SettingsPanel(session);
         var settings = panel.Register();
         if (!settings.IsSuccess) return settings;
@@ -41,5 +44,5 @@ public sealed class AuraToolsModule : ICoreModule
         return records.Register();
     }
 
-    public void Deactivate(ModuleStopReason reason) { records?.Dispose(); workshop?.Dispose(); battlePreview?.Dispose(); adventure?.Dispose(); mediaPanel?.Dispose(); panel?.Dispose(); }
+    public void Deactivate(ModuleStopReason reason) { ordinary?.Dispose(); records?.Dispose(); workshop?.Dispose(); battlePreview?.Dispose(); adventure?.Dispose(); mediaPanel?.Dispose(); panel?.Dispose(); }
 }

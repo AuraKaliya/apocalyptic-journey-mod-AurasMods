@@ -27,7 +27,7 @@ namespace Aura.Core.Adventure.Modes
             if(string.IsNullOrWhiteSpace(save))return Result<PreparedStart>.Failure(CoreErrorCode.SourceUnavailable,"The original save or room token is unavailable.");
             if(prepared.TryGetValue((save,player.Id),out var approved))return Result<PreparedStart>.Success(approved);
             var scope=ActiveScope;var mode=Plan(host,scope);if(!mode.IsSuccess)return Result<PreparedStart>.Failure(mode.Error);
-            var p=mode.Value;var state=State(player);
+            var p=WithOrdinaryOrder(mode.Value,player);var state=State(player);
             string identity=AtomicFileStore.Key(save+"\n"+p.ModeId+"\n"+player.Id);
             var selected=new Dictionary<StartSlot,string>(state.Choices);
             if(final && p.Provider!="Game")
@@ -82,7 +82,8 @@ namespace Aura.Core.Adventure.Modes
         {
             var key=(Save,row.Player.Id);if(prepared.ContainsKey(key))return;
             var state=State(row.Player);foreach(var field in row.Fields)state.Choices[field.Key]=field.Value.Id;
-            prepared[key]=row;state.Locked=true;state.Revision++;frozen[(Save,row.Plan.ModeId)]=row.Plan;
+            prepared[key]=row;state.Locked=true;state.Revision++;
+            if(row.Plan.Provider!="Game")frozen[(Save,row.Plan.ModeId)]=row.Plan;
         }
         internal Result<Unit> AuthorizeStart(IEnumerable<OwnerRef> newPlayers)
         {

@@ -47,6 +47,8 @@ namespace AuraTools.Storage
                 Settings("AuraToolsSettings", 2, new[] { "matchExperience","pixelEmoji","skillCg","cardVisual" },
                     Section("audio"), Section("matchExperience"), Section("pixelEmoji"), Section("skillCg"), Section("skin"), Section("cardVisual"), Section("logging")),
                 ModuleSchema(),
+                new SystemFileSchema("OrdinaryStartPreset",1,new[]{Text("career","\"\""),Text("familiar","\"\""),
+                    Bool("replaceDeck",false),ArrayField("cards"),Bool("replaceRelics",false),ArrayField("relics")}),
                 new SystemFileSchema("Preset", 1, new[] { new SystemFileField("presetId",FileValueKind.String),
                     new SystemFileField("modules",FileValueKind.Array), Integer("minimumReaderVersion","1"), Text("displayName","\"\"") },
                     legacyVersionField:"schemaVersion", legacyIdentityField:"presetId", legacyFormat:"AuraTools.Preset",

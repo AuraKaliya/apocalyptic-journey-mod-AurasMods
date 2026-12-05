@@ -67,6 +67,8 @@ namespace Aura.Core.Adventure.Modes
             ModHookRegistry.AddBefore("SaveInfo.Save",BeforeSave);
             ModHookRegistry.AddAfter("SaveInfo.Save",AfterSave);
             ModHookRegistry.AddBefore("GameServer.StartRole",BeforeStartRole);
+            ModHookRegistry.AddAfter("GameEntryUI.SetReady",OrdinaryReadyChanged);
+            ModHookRegistry.AddAfter("GameEntryUI.CheckCareer",AfterOrdinaryCareer);
             ModHookRegistry.AddBefore("MapManager.SetMap",MapBefore);
             ModHookRegistry.AddAfter("MapManager.SetMap",MapAfter);
             ModHookRegistry.AddBefore("GameEntryUI.CheckCareer",BeforeCareer);
@@ -112,7 +114,7 @@ namespace Aura.Core.Adventure.Modes
         }
         private static void ReturningToMenu(ModHookContext c)=>Call(h=>{if(c.Target is GameApp app&&app.HouseItem!=null&&!app.HouseItem.activeSelf)h.World.LeavingRoom();});
         private static void LeavingLobby(ModHookContext c)=>Call(h=>h.World.LeavingRoom());
-        internal void ReleaseSelection(){needsSelection=true;opening=null;nativeOpening=null;collectingForLaunch=false;restored.Clear();freshlyCreated.Clear();ReleaseDispatcher();}
+        internal void ReleaseSelection(){preparingOrdinaryRole=null;priorBlessings=null;readyOrders.Clear();needsSelection=true;opening=null;nativeOpening=null;collectingForLaunch=false;restored.Clear();freshlyCreated.Clear();ReleaseDispatcher();}
         internal void ReleaseDispatcher()
         {
             ClearExpedition();
@@ -178,6 +180,7 @@ namespace Aura.Core.Adventure.Modes
         private static void BeforeStartRole(ModHookContext c)=>Call(h=>
         {
             var mode=h.World.Plan(h.World.HostAccess,h.World.ActiveScope);
+            if(mode.IsSuccess&&h.World.OrdinaryMode(mode.Value))h.ObserveOrdinaryMembers(c.Arguments.FirstOrDefault() as IDictionary<string,RoleTable>);
             if(mode.IsSuccess)h.World.ObserveStartMembers(mode.Value,c.Arguments.FirstOrDefault() as IDictionary<string,RoleTable>);
             if(mode.IsSuccess&&mode.Value.Provider!="Game"&&c.Arguments.FirstOrDefault() is IDictionary<string,RoleTable> roles)
                 foreach(var member in roles.Where(x=>x.Value!=null&&!h.freshlyCreated.Contains(x.Key)))
@@ -201,7 +204,10 @@ namespace Aura.Core.Adventure.Modes
         private static bool IsRestored(NativeModes h,RoleTable role)=>role.IsStarted&&role.SpecialVarMap.ContainsKey(Signature) || h.restored.Contains(role.Id);
         private static void BeforeCareer(ModHookContext c)=>Call(h=>
         {
-            var role=RoleTable.Instance;if(role==null||IsRestored(h,role))return;
+            var role=RoleTable.Instance;if(role==null)return;
+            var selected=h.World.Plan(h.World.HostAccess,h.World.ActiveScope);
+            if(selected.IsSuccess&&h.World.OrdinaryMode(selected.Value)){h.BeforeOrdinaryCareer(role);return;}
+            if(IsRestored(h,role))return;
             var p=h.World.Prepare(new OwnerRef(OwnerKind.Player,role.Id),false);
             if(!p.IsSuccess)return;
             if(p.Value.Fields.TryGetValue(StartSlot.Career,out var career))GameEntryUI.career=role.Career=new DataConfig(career.Definitions[0],DataType.Career);
@@ -210,7 +216,7 @@ namespace Aura.Core.Adventure.Modes
         private static bool CanReady(bool __0)
         {
             var h=current;if(h==null||!__0||RoleTable.Instance==null||IsRestored(h,RoleTable.Instance))return true;
-            var real=h.World.Plan(h.World.HostAccess,h.World.ActiveScope);if(!real.IsSuccess)return h.ExplainStart(real.Error.Message);if(real.Value.Provider=="Game")return true;
+            var real=h.World.Plan(h.World.HostAccess,h.World.ActiveScope);if(!real.IsSuccess)return h.ExplainStart(real.Error.Message);if(real.Value.Provider=="Game")return !h.World.OrdinaryMode(real.Value)||h.World.OrdinaryReady(out var reason)||h.ExplainStart(reason);
             var p=h.World.Prepare(new OwnerRef(OwnerKind.Player,RoleTable.Instance.Id),false);
             return p.IsSuccess||h.ExplainStart(p.Error.Message);
         }
@@ -219,11 +225,28 @@ namespace Aura.Core.Adventure.Modes
         private static bool CanStart(GameServer __instance)
         {
             var h=current;if(h==null||!NetworkServer.active)return true;
-            var mode=h.World.Plan(h.World.HostAccess,h.World.ActiveScope);if(mode.IsSuccess&&mode.Value.Provider=="Game")return true;
+            var mode=h.World.Plan(h.World.HostAccess,h.World.ActiveScope);if(mode.IsSuccess&&mode.Value.Provider=="Game")
+            {
+                if(!h.World.OrdinaryMode(mode.Value))return true;
+                if(!h.World.OrdinaryReady(out var reason))return h.RejectLaunch(reason);
+                var owners=__instance.LobbyInfo.AddedPlayers.Where(member=>h.OrdinaryNewMember(member.Id)&&h.World.OwnsOrdinary(mode.Value,member.Id))
+                    .Select(member=>new OwnerRef(OwnerKind.Player,member.Id)).ToArray();
+                if(owners.Length==0)return true;
+                foreach(var owner in owners)if(!h.OrdinaryLaunchApproved(owner.Id))return h.RejectLaunch("原玩家需对最新开局选择重新准备。");
+                var accepted=h.World.AuthorizeStart(owners);
+                if(!accepted.IsSuccess)return h.RejectLaunch(accepted.Error.Message);
+                h.collectingForLaunch=true;return true;
+            }
             var check=mode.IsSuccess?h.World.AuthorizeStart(__instance.LobbyInfo.AddedPlayers.Where(p=>!h.restored.Contains(p.Id)).Select(p=>new OwnerRef(OwnerKind.Player,p.Id))):Result<Unit>.Failure(mode.Error);
             if(check.IsSuccess){h.collectingForLaunch=true;return true;}
-            var entry=UIManager.Instance?.GetUI<GameEntryUI>("GameEntryUI");if(entry!=null)AccessTools.Field(typeof(GameEntryUI),"HasStartGame").SetValue(entry,false);
-            return h.ExplainStart(check.Error.Message);
+            return h.RejectLaunch(check.Error.Message);
+        }
+        private bool RejectLaunch(string reason)
+        {
+            collectingForLaunch=false;
+            var entry=OrdinaryWindow();
+            if(entry!=null)StartInProgress.SetValue(entry,false);
+            World.PublishFinale();World.NotifyOrdinaryView();return ExplainStart(reason);
         }
         private static void ClientCollect(ModHookContext c)=>Call(h=>
         {
@@ -235,7 +258,7 @@ namespace Aura.Core.Adventure.Modes
         {
             if(!h.collectingForLaunch||!NetworkServer.active||!(c.Arguments.FirstOrDefault() is RoleTable row))return;
             var owner=new OwnerRef(OwnerKind.Player,row.Id);var p=h.World.Plan(h.World.HostAccess,h.World.ActiveScope);
-            if(!p.IsSuccess||p.Value.Provider=="Game")return;
+            if(!p.IsSuccess||p.Value.Provider=="Game"&&(!h.World.OwnsOrdinary(p.Value,row.Id)||!h.freshlyCreated.Contains(row.Id)))return;
             bool reused=IsRestored(h,row);
             if(!reused)
             {var ready=h.World.Prepare(owner,true);if(!ready.IsSuccess){h.World.Log("event=mode.start-rejected player="+row.Id+" reason="+ready.Error.Message);return;}
@@ -247,7 +270,16 @@ namespace Aura.Core.Adventure.Modes
         {
             var row=RoleTable.Instance;h.nativeOpening=null;
             if(row==null||!row.SpecialVarMap.ContainsKey(Signature))return;
-            var plan=h.World.Plan(h.World.HostAccess,h.World.ActiveScope);if(!plan.IsSuccess||plan.Value.Provider=="Game")return;
+            var plan=h.World.Plan(h.World.HostAccess,h.World.ActiveScope);if(!plan.IsSuccess)return;
+            if(h.World.OrdinaryMode(plan.Value))
+            {
+                if(!row.SpecialVarMap.TryGetValue(OrdinaryDeck,out var deckStamp)&&!row.SpecialVarMap.ContainsKey(OrdinaryRelics)&&!row.SpecialVarMap.ContainsKey(OrdinaryPartner))return;
+                if(row.SpecialVarMap[Signature]!=AtomicFileStore.Key(h.World.CurrentSave+"\nNormal\n"+row.Id))return;
+                h.nativeOpening=new NativeOpening{Role=row,Deck=deckStamp==row.SpecialVarMap[Signature]?row.cardList.ToArray():null,
+                    Relics=row.SpecialVarMap.TryGetValue(OrdinaryRelics,out var relicStamp)&&relicStamp==row.SpecialVarMap[Signature]?row.relicList.ToArray():null};
+                return;
+            }
+            if(plan.Value.Provider=="Game")return;
             var replaced=plan.Value.Spec.StartFields.Where(f=>f.Behavior==ModeBehavior.Replace).Select(f=>f.Slot).ToArray();
             h.nativeOpening=new NativeOpening{Role=row,Deck=replaced.Contains(StartSlot.Deck)?row.cardList.ToArray():null,
                 Relics=replaced.Contains(StartSlot.Relics)?row.relicList.ToArray():null};
@@ -275,7 +307,7 @@ namespace Aura.Core.Adventure.Modes
         {
             h.collectingForLaunch=false;
             var row=RoleTable.Instance;if(row==null||!row.SpecialVarMap.ContainsKey(Signature))return;
-            var p=h.World.Plan(h.World.HostAccess,h.World.ActiveScope);if(p.IsSuccess&&p.Value.Provider!="Game")h.Record(row,p.Value,row.SpecialVarMap.TryGetValue("Aura.Core.StartReused",out var reused)&&reused=="1");
+            var p=h.World.Plan(h.World.HostAccess,h.World.ActiveScope);if(p.IsSuccess&&(p.Value.Provider!="Game"||h.World.OwnsOrdinary(p.Value,row.Id)))h.Record(row,p.Value,row.SpecialVarMap.TryGetValue("Aura.Core.StartReused",out var reused)&&reused=="1");
         });
         private void Record(RoleTable row,ModePlan mode,bool reused)
         {
@@ -285,6 +317,13 @@ namespace Aura.Core.Adventure.Modes
         }
         private void Apply(RoleTable row,PreparedStart p,bool final,bool init)
         {
+            if(final&&World.OrdinaryMode(p.Plan))
+            {
+                if(p.Fields.ContainsKey(StartSlot.Familiar))row.SpecialVarMap[OrdinaryPartner]=p.Identity;
+                if(p.Fields.ContainsKey(StartSlot.Deck))row.SpecialVarMap[OrdinaryDeck]=p.Identity;
+                if(p.Fields.ContainsKey(StartSlot.Relics))row.SpecialVarMap[OrdinaryRelics]=p.Identity;
+                row.SpecialVarMap[Signature]=p.Identity;
+            }
             foreach(var kv in p.Fields)
             {
                 var slot=kv.Key;var o=kv.Value;var field=p.Plan.Spec.StartFields.First(f=>f.Slot==slot);
@@ -293,6 +332,7 @@ namespace Aura.Core.Adventure.Modes
                 if(slot==StartSlot.Familiar)
                 {
                     string familiar=o.Definitions[0],bless=new DataConfig(familiar,DataType.Partner).data["Bless"];row.SpecialVarMap[Companion]=familiar;
+                    if(World.OrdinaryMode(p.Plan))RemoveEarlierPreparationBless(row,bless);
                     if(final && !row.blessingConfigs.Any(b=>b.data["Id"]==bless))row.blessingConfigs.Add(new DataConfig(bless,DataType.Bless));continue;
                 }
                 var list=slot==StartSlot.Deck?row.cardList:row.relicList;

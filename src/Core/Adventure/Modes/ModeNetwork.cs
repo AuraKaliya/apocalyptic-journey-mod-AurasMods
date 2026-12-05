@@ -41,6 +41,7 @@ namespace Aura.Core.Adventure.Modes
                 if(!h.IsSuccess)throw new InvalidOperationException(h.Error.Message);
             }
             projection=network.RegisterMemberProjection("Adventure.Mode",SnapshotNetwork,ApplyNetwork);
+            AttachOrdinary(channel);
             AttachOpening(network,channel);
             AttachFinaleNetwork(network,channel);
             AttachExpeditionDelivery(network,channel);
@@ -58,6 +59,7 @@ namespace Aura.Core.Adventure.Modes
             var plan=Plan(host,scope);if(!plan.IsSuccess)return rows;
             string save=Save;if(string.IsNullOrEmpty(save))return rows;
             rows["mode"]=new JObject{["id"]=plan.Value.ModeId,["save"]=save}.ToString(Formatting.None);
+            ProjectOrdinary(scope,recipient,rows);
             if(starts.TryGetValue((save,recipient),out var item))
             {
                 var picks=new JObject();
@@ -73,6 +75,7 @@ namespace Aura.Core.Adventure.Modes
             if(delta.TryGetValue("mode",out string? mapping) && mapping!=null)
             {var mode=JObject.Parse(mapping);if(!BindRemote(scope,(string)mode["id"]!,(string)mode["save"]!))return;native?.ScopeOpened();}
             if(!HasRemoteMode)return;
+            ReceiveOrdinary(scope,delta);
             if(scope.Kind==ScopeKind.Adventure){native?.ReceiveFinale(scope,delta);native?.ReceiveExpedition(scope,delta);}
             foreach(var item in delta.Where(x=>x.Key.StartsWith("member.",StringComparison.Ordinal)&&x.Value!=null))
             {

@@ -29,7 +29,7 @@ namespace Aura.Core.Adventure.Modes
         private bool HasRemoteMode=>!Leaving&&transport?.CurrentMembership.Connected==true&&replicaRoom==transport.CurrentMembership.RoomId&&
             !string.IsNullOrEmpty(replicaMode)&&((replicaLobby.HasValue&&scopes.IsLive(replicaLobby.Value))||
             (replicaAdventure.HasValue&&scopes.IsLive(replicaAdventure.Value)));
-        private void ClearReplica(){replicaMode="";replicaSave="";replicaRoom="";replicaLobby=null;replicaAdventure=null;}
+        private void ClearReplica(){ClearOrdinaryRoom();replicaMode="";replicaSave="";replicaRoom="";replicaLobby=null;replicaAdventure=null;}
         internal void LeavingRoom()
         {
             leavingLobby=LiveScope(ScopeKind.Lobby);leavingAdventure=LiveScope(ScopeKind.Adventure);
