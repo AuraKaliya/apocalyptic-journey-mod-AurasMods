@@ -891,3 +891,7 @@ Companions.FamiliarTraining 提供 IFamiliarTrainingApi。提供者登记已发�
 `IFamiliarTrainingApi.RegisterRecovery` 登记 `FamiliarRecoveryRule`。提供者指定培养方案、效果行、版本及触发，按需要登记角色的原生消耗字段和受保护状态。等价声明共享，由原持有模块显式更新或撤回。已进入的原复活沿用当时声明。
 
 `UnusedAtOpening` 使用本人原开场、未消费的角色字段、有效原状态和来源验证。`AfterRevival` 使用真实复活结束的原闭包、原角色与出发凭据，读原负面状态、魔能缺口和手牌操作回执。玩家可在同一战斗真正复活多次，每次真实复活各自结算。具名日志区分开场已失效、原件变化、已结算以及需对账。
+
+### 本人原行动触发的临时补牌
+
+`IFamiliarTrainingApi` 的 `IFamiliarPaidHandApi` 扩展面以方案、效果名和修订注册、更新或撤回 `FamiliarPaidHandRule`。输入原提供者的物理标记、替代性的标签与临时费差、可抽稀有度、排除标签、所获牌标签和临时基础费。Core 在原卡付款时冻结资格，原提交后核实冒险实际选择，再按本人原回合开放一次。声明返回修订；同身份不同内容返回冲突，旧修订写入被拒。原手牌操作统一记录排队、改道、进入、拒绝或移除，补牌仍由原角色管理自己的牌堆。

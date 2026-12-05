@@ -23,6 +23,8 @@ namespace Aura.Core.Combat.Careers
             public bool OpeningAdjust;
             public string OpeningMode="";
             public string[] PhysicalTags=Array.Empty<string>();
+            [JsonIgnore] internal string? MarkerField, Marker;
+            [JsonIgnore] internal int? GeneratedCost;
             public bool DrawCards;
             public long Members,Sequence;
             public int Birth,Amount,Before,After;

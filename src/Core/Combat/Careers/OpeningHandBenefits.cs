@@ -123,7 +123,30 @@ internal sealed partial class CareerRuleService
         if(!openingHandOperations.TryGetValue((scope,op),out var order)||order.Buff!=definition||order.PhysicalTags.Length==0)return;
         if(!physicalTags.TryGetValue((scope,physical),out var value))physicalTags[(scope,physical)]=value=new PhysicalTags();
         value.Sources.TryAdd(order.Id,new TagSource(new Marked{Tags=order.PhysicalTags}));
+        if (order.MarkerField != null && order.Marker != null && order.GeneratedCost.HasValue)
+        {
+            if (cards.Source is not Aura.Core.Combat.Cards.NativeCombatCards original || original.OriginalPhysicalCard(physical) is not DataConfig card)
+                throw new InvalidOperationException("已生成的物理牌不存在。");
+            int.TryParse(card.data.GetValueOrDefault("Expend", ""), out int cost);
+            card.Vars["TotalExCost"] = (order.GeneratedCost.Value - Math.Max(0, cost)).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            string tags = card.Vars.GetValueOrDefault("Tag", card.data.GetValueOrDefault("Tag", ""));
+            card.Vars["Tag"] = string.Join("|", tags.Split(new[] { '|', ',', '，', ';', '；', ' ' }, StringSplitOptions.RemoveEmptyEntries)
+                .Concat(order.PhysicalTags).Distinct(StringComparer.Ordinal));
+            var marks = (card.Vars.GetValueOrDefault(order.MarkerField, "") ?? "").Split(new[] { ',', '|' }, StringSplitOptions.RemoveEmptyEntries);
+            card.Vars[order.MarkerField] = string.Join(",", marks.Append(order.Marker).Distinct(StringComparer.Ordinal));
+        }
     }
+    internal string? SettlePaidGeneratedCard(ScopeRef scope, string id, string definition, string version, string provider,
+        FamiliarPaidHandRule rule, bool live)
+    {
+        if (!live && !openingHands.ContainsKey((scope, id))) return "OriginalTurnEnded";
+        var order = new RankOrder { Id = id, Action = id, OpeningMode = "Hand", Amount = 1, Buff = definition,
+            BuffSource = version, PhysicalTags = new[] { rule.GrantedTag }, MarkerField = provider + "RuntimeMarkers",
+            Marker = rule.Marker, GeneratedCost = rule.GrantedCost };
+        var result = new RankOrderResult { Outcome = "OriginalUnavailable" };
+        return SettleOpeningHand(scope, order, result, live) ? result.Outcome : null;
+    }
+
     private static bool ValidOpeningHandReport(RankOrder order,RankOrderResult answer)
     {
         if(order.OpeningMode!="Hand")return answer.HandOperation==null&&answer.Entries==null;

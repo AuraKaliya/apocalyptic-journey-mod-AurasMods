@@ -37,6 +37,10 @@ internal static class FamiliarTraining
         var die=hooks.Value.RegisterHook(new HookDeclaration("FamiliarDie",runtime,"FamiliarDie","1"),PersonalDicePoints.Adjust,
             context=>api.Value.GetRunEffectAmount(context.Snapshot.Adventure,"Terrias/Familiars","RunDiceBonus"));
         if(!die.IsSuccess)return Result<Unit>.Failure(die.Error);
+        if (api.Value is not IFamiliarPaidHandApi paid) return Result<Unit>.Failure(CoreErrorCode.CapabilityUnavailable, "原行动补牌服务不可用。");
+        var pocket = paid.RegisterPaidHand(new FamiliarPaidHandRule("Terrias/Familiars", "PocketCardReplacePerRound", "1",
+            "TerriasFamiliarPocketCard", "Burnout", -999, 1, 3, "Curse", "Burnout", 0));
+        if (!pocket.IsSuccess) return Result<Unit>.Failure(pocket.Error);
         var extra=FamiliarRewardChoices.Register(session,runtime,api.Value);if(!extra.IsSuccess)return extra;
         foreach(var spec in new[]{
             new FamiliarHitRule("Terrias/Familiars","FirstDamageTargetBuffPerRound","1",FamiliarHitBenefit.FirstHitAddsStatus),

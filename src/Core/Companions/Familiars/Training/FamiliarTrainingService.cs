@@ -164,7 +164,7 @@ internal sealed partial class FamiliarSelectionService
     {if(trainingPlans.TryGetValue(key,out var rule)&&rule.Holders.Remove(owner)&&rule.Holders.Count==0)trainingPlans.Remove(key);}
     private static bool PlanId(string key)=>TrainingCatalog.Name(key)&&key.Split('/').Length==2&&key.Split('/').All(TrainingCatalog.Name);
     internal IFamiliarTrainingApi BindTraining(SessionAccess owner)=>new TrainingApi(this,owner);
-    private sealed class TrainingApi : IFamiliarTrainingApi
+    private sealed partial class TrainingApi : IFamiliarTrainingApi
     {
         public Result<Revision> RegisterStatusReaction(FamiliarStatusReaction r)=>service.SaveReaction(owner,r,null);
         public Result<Revision> UpdateStatusReaction(FamiliarStatusReaction r,Revision expected)=>service.SaveReaction(owner,r,expected);
