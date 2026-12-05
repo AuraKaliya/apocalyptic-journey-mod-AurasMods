@@ -7,3 +7,4 @@
 "terrias_rebirth","","重生","重生","Rebirth","再生","进入战斗时，所有敌方获得50层{buff_rebirth}。","進入戰鬥時，所有敵方獲得50層{buff_rebirth}。","戦闘開始時、すべての敵が50層の{buff_rebirth}を得る。","At combat start, all enemies gain 50 {buff_rebirth}."
 "terrias_morning_star_dimmed","","晨星晦暗","晨星晦暗","Morning Star Dimmed","晨星晦暗","本场战斗中，魔能上限+1，所有卡牌的耗费魔能+1。","本場戰鬥中，魔能上限+1，所有卡牌的耗費魔能+1。","この戦闘中、最大魔能+1。すべてのカードの魔能コスト+1。","During this combat, Max Mana +1 and all cards cost 1 more Mana."
 "terrias_other_dimension_stagnant_water","","异次元-迟滞之水","異次元-遲滯之水","Other Dimension - Stagnant Water","異次元-遅滞の水","本场战斗中，技能的冷却回合数翻倍。","本場戰鬥中，技能的冷卻回合數翻倍。","この戦闘中、スキルのクールダウンターン数が2倍になる。","During this combat, skill cooldown durations are doubled."
+"terrias_sunset_expedition","","落日远征","落日遠征","Sunset Expedition","落日遠征","进入战斗时，扣除已经历战斗场数*1%的当前生命值，最高50%。至少保留1点生命。","進入戰鬥時，扣除已經歷戰鬥場數*1%的當前生命值，最高50%。至少保留1點生命。","戦闘開始時、経験した戦闘数*1%の現在HPを失う。最大50%。最低1HPは残る。","At combat start, lose current HP equal to battles experienced * 1%, up to 50%. Leaves at least 1 HP."

@@ -19,7 +19,8 @@ public sealed class NativeDifficulties : ICoreModule
             new DifficultyRule("StagnantWater",HardRow("terrias_other_dimension_stagnant_water"),DifficultyMoment.SkillCooldownMultiplier,2),
             new DifficultyRule("BlackSun",HardRow("terrias_black_sun_calamity"),DifficultyMoment.BurnCardEveryPersonalTurns,5),
             new DifficultyRule("DimmedCost",HardRow("terrias_morning_star_dimmed"),DifficultyMoment.CardCostAddition,1),
-            new DifficultyRule("DimmedEnergy",HardRow("terrias_morning_star_dimmed"),DifficultyMoment.BattleEnergyMaximum,1)})
+            new DifficultyRule("DimmedEnergy",HardRow("terrias_morning_star_dimmed"),DifficultyMoment.BattleEnergyMaximum,1),
+            new DifficultyRule("Sunset",HardRow("terrias_sunset_expedition"),DifficultyMoment.PriorBattlesHealthLoss,1,null,50,"Terrias_Hard_SunsetFightCount")})
         {
             var saved=api.Value.Register(rule);if(!saved.IsSuccess)return Result<Unit>.Failure(saved.Error);
         }

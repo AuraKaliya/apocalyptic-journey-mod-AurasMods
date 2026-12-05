@@ -146,13 +146,13 @@ namespace Aura.Core.Hosting.Modules
         });
         private static void Terminal(ModHookContext context) => Dispatch(h =>
         {
-            if (context.Target != null && h.endings.Completes(context.Target, h.battle)) h.CloseBattle();
+            if (context.Target != null && h.endings.Completes(context.Target, h.battle)) h.CloseBattle(true);
         });
         private static void Loss(ModHookContext context) => Dispatch(h =>
         {
             var fight = FightManager.Instance;
             if (fight != null && !fight.IsFake && fight.fightType != FightType.Win && fight.fightType != FightType.None)
-                h.CloseBattle();
+                h.CloseBattle(true);
         });
         private static void Clear(ModHookContext context) => Dispatch(h =>
         {
@@ -166,9 +166,13 @@ namespace Aura.Core.Hosting.Modules
         {
             if (ReferenceEquals(context.Target, LobbyManager.Instance)) h.CloseConnection();
         });
-        private void CloseBattle()
+        private void CloseBattle(bool nativeTerminal=false)
         {
-            if (battle.HasValue) world.Scopes.Close(battle.Value);
+            if (battle.HasValue)
+            {
+                if(nativeTerminal)world.Scopes.ConfirmNativeBattleEnd(battle.Value);
+                world.Scopes.Close(battle.Value);
+            }
             battle = null;
             manager = null;
             level = null;

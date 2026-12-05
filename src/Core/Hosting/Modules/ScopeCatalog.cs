@@ -21,6 +21,11 @@ namespace Aura.Core.Hosting.Modules
         internal bool ProfileReady { get; set; } = true;
         internal Func<bool> Authority { get; set; } = () => true;
         internal bool IsAuthority => Authority();
+        internal event Action<ScopeRef>? NativeBattleEnded;
+        internal void ConfirmNativeBattleEnd(ScopeRef scope)
+        {
+            if(scope.Kind==ScopeKind.Battle&&IsLive(scope))NativeBattleEnded?.Invoke(scope);
+        }
         internal Func<bool>? RecoveryAuthority { get; set; }
         internal Func<bool> HasTeam { get; set; } = () => true;
         internal event Action<ScopeRef>? Released;

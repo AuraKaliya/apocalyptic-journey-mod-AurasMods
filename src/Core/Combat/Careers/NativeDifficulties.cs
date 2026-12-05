@@ -55,13 +55,16 @@ internal sealed partial class CareerRuleService
         var ok=owner.CheckControl();if(!ok.IsSuccess)return Result<Revision>.Failure(ok.Error);
         if(rule==null||!ValidId(rule.LocalId)||!ValidId(rule.NativeDifficulty)||rule.Amount<1||rule.Amount>10000||
             !Enum.IsDefined(typeof(DifficultyMoment),rule.Moment)||
+            (rule.Moment==DifficultyMoment.PriorBattlesHealthLoss?
+                rule.PercentageLimit<1||rule.PercentageLimit>100||rule.LegacyCounter!=null&&(!ValidId(rule.LegacyCounter)||!rule.LegacyCounter.StartsWith(owner.Provider.Value+"_",StringComparison.Ordinal)):
+                rule.PercentageLimit!=0||rule.LegacyCounter!=null)||
             (rule.Moment==DifficultyMoment.EnemySpawnBuff||rule.Moment==DifficultyMoment.EnemyActionBuff||rule.Moment==DifficultyMoment.BattleOpeningField?!ValidId(rule.Buff):rule.Buff!=null))
             return Result<Revision>.Failure(CoreErrorCode.InvalidInput,"Invalid native difficulty, effect or amount.");
         var key=(owner.Provider.Value,rule.LocalId);
         hardRules.TryGetValue(key,out var old);
         if(expected.HasValue&&(old==null||!old.Holders.Contains(owner)||expected.Value.Value!=old.Revision))
             return Result<Revision>.Failure(CoreErrorCode.StaleRevision,"The native difficulty registration changed.");
-        bool same=old!=null&&old.Rule.NativeDifficulty==rule.NativeDifficulty&&old.Rule.Buff==rule.Buff&&
+        bool same=old!=null&&old.Rule.NativeDifficulty==rule.NativeDifficulty&&old.Rule.Buff==rule.Buff&&old.Rule.PercentageLimit==rule.PercentageLimit&&old.Rule.LegacyCounter==rule.LegacyCounter&&
             old.Rule.Amount==rule.Amount&&old.Rule.Moment==rule.Moment;
         if(old!=null&&!same&&!expected.HasValue)return Result<Revision>.Failure(CoreErrorCode.Conflict,"The difficulty already has a different declaration.");
         if(!same)
@@ -103,8 +106,10 @@ internal sealed partial class CareerRuleService
     private void AttachDifficulties()
     {
         AttachDifficultySelection();
+        AttachOpeningLoss();
         scopes.Changed+=OpenDifficultyField;
         hardHooks=new Harmony(DifficultyPatch);
+        hardHooks.Patch(AccessTools.Method(typeof(RoleTable),"OnPropertyChanged"),prefix:new HarmonyMethod(typeof(CareerRuleService),nameof(ObserveOriginalLoss)));
         AttachPersonalDifficulties(hardHooks);
         hardHooks.Patch(AccessTools.Method(typeof(EnemyManager),nameof(EnemyManager.AddEnemy)),
             prefix:new HarmonyMethod(typeof(CareerRuleService),nameof(OpeningHardEnemy)),postfix:new HarmonyMethod(typeof(CareerRuleService),nameof(OpenedHardEnemy)));
@@ -114,6 +119,7 @@ internal sealed partial class CareerRuleService
     private void CloseDifficulties()
     {
         cards.OriginalPricesAvailable=null;
+        CloseOpeningLoss();
         scopes.Changed-=OpenDifficultyField;originalDifficultyFields.Clear();
         foreach(var scope in personalDifficulties.Keys.ToArray())DropPersonalDifficulties(scope);
         hardHooks?.UnpatchAll(DifficultyPatch);hardSelectionWire?.Dispose();hardSelections.Clear();unresolvedHardSkills.Clear();hardRules.Clear();
