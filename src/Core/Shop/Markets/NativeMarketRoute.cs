@@ -50,6 +50,7 @@ internal sealed class NativeMarketRoute : IDisposable
             patches.Patch(AccessTools.Method(typeof(PlayerManager),"InvokeUserCode_CmdSyncRoleTable__RoleTable"),
                 prefix:new HarmonyMethod(typeof(NativeMarketRoute),nameof(EnterRoleSender)),finalizer:new HarmonyMethod(typeof(NativeMarketRoute),nameof(ExitRoleSender)));
             Patch(typeof(GameServer),"ReceiveRoleTable",nameof(CheckRole));
+            Patch(typeof(GameSaveManager),"UpdateRoles",nameof(CheckLocalSale));
         }
         catch{Dispose();throw;}
     }
@@ -124,6 +125,7 @@ internal sealed class NativeMarketRoute : IDisposable
     {__state=uploader;uploader=__2?.identity?.GetComponent<PlayerManager>()?.PlayerId??"";}
     private static void ExitRoleSender(string? __state)=>uploader=__state;
     private static bool CheckRole(RoleTable __0)=>service?.AcceptRole(__0,uploader)!=false;
+    private static bool CheckLocalSale(RoleTable __0)=>__0==null||service?.AcceptLocalSaleRole(__0)!=false;
     private static bool AllowReturn()=>service?.Waiting!=true;
     public void Dispose(){patches.UnpatchAll(PatchId);service=null;nativeTexture=null;visualId="";}
 }

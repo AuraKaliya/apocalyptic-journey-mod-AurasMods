@@ -66,11 +66,11 @@ internal sealed partial class PersonalMarketService : IDisposable
     private Offer? replica;
     private long revision;
     private string detail="",dismissed="";
-    internal PersonalMarketService(ScopeCatalog scopes,NetworkActionService network,SessionAccess host,IViewApi views,IChoiceApi choices,Func<string> saveIdentity,Func<DataType,string,string> marketSource,OperationCoordinator operations,Action<string> log)
+    internal PersonalMarketService(ScopeCatalog scopes,NetworkActionService network,SessionAccess host,IViewApi views,IChoiceApi choices,Func<string> saveIdentity,Func<DataType,string,string> marketSource,OperationCoordinator operations,Action<string> log,string dataRoot)
     {
         this.scopes=scopes;this.network=network;this.host=host;this.views=views;this.choices=choices;this.saveIdentity=saveIdentity;this.marketSource=marketSource;this.log=log;
         projection=network.RegisterMemberProjection("Shop.PersonalMarket.v1",Project,Receive);
-        AttachTrades(operations);
+        AttachTrades(operations);AttachSales(dataRoot,operations);
         scopes.Released+=Release;network.MembershipChanged+=Membership;network.Ticked+=PrepareArrivals;
     }
     internal void AttachNative()
@@ -128,7 +128,7 @@ internal sealed partial class PersonalMarketService : IDisposable
         var ok=owner.CheckControl();if(!ok.IsSuccess)return Result<Revision>.Failure(ok.Error);
         if(spec==null || !ValidId(spec.Id) || !ValidId(spec.MapRow) || !ValidId(spec.Destination) ||
             spec.CardPacks.Any(id=>!ValidId(id)) || spec.RelicRarities.Any(n=>n<0) || spec.Slots<1 || spec.Slots>24 ||
-            spec.CardPrice<0 || spec.RelicPrice<0 || spec.RefreshPrice<0)
+            spec.CardPrice<0 || spec.RelicPrice<0 || spec.RefreshPrice<0||spec.Buyback is { } buy&&(buy.CardGold<0||buy.RelicGold<0))
             return Result<Revision>.Failure(CoreErrorCode.InvalidInput,"商店原节点、来源或报价无效。");
         string key=owner.Provider.Value+"/"+spec.Id;
         if(markets.Any(p=>p.Key!=key && (p.Value.Spec.Destination==spec.Destination || p.Value.Spec.MapRow==spec.MapRow)))
@@ -315,7 +315,7 @@ internal sealed partial class PersonalMarketService : IDisposable
             {
                 var c=offer.Catalog;var shelf=offer.Shelf;
                 Label(Title(DataType.Map,c.Map));Label("真理 "+GameRuntimeData.Instance.Truth+"    金币 "+RoleTable.Instance.Money);
-                ShowTrades(local,offer,rows);
+                ShowTrades(local,offer,rows);ShowSales(local,offer,rows);
             }
         }
         catch(Exception error){Label(error.GetBaseException().Message);}
@@ -338,12 +338,12 @@ internal sealed partial class PersonalMarketService : IDisposable
         {
             dismissed=local.Node;local.Map.TryChange();Changed();return Result<Unit>.Success(Unit.Value);
         }
-        return ClickTrade(local,action.Key);
+        return action.Key.StartsWith("Sale",StringComparison.Ordinal)?ClickSale(local,action.Key):ClickTrade(local,action.Key);
     }
     internal bool Waiting=>Current(local) && dismissed.Length==0;
     internal void Log(Exception error)=>log("event=market.native-pending reason="+error.GetBaseException().Message);
     public void Dispose()
     {
-        CloseTrades();scopes.Released-=Release;network.MembershipChanged-=Membership;network.Ticked-=PrepareArrivals;projection.Dispose();route?.Dispose();route=null;markets.Clear();local=authority=null;replica=null;
+        CloseSales();CloseTrades();scopes.Released-=Release;network.MembershipChanged-=Membership;network.Ticked-=PrepareArrivals;projection.Dispose();route?.Dispose();route=null;markets.Clear();local=authority=null;replica=null;
     }
 }

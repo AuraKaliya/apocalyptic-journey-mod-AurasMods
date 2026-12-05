@@ -159,7 +159,7 @@ internal sealed partial class PersonalMarketService
                         throw new InvalidDataException("同一原意图已经用于另一张报价。");
                     return Result<Unit>.Success(Unit.Value);
                 }
-                if(old!=null && old.State!="Observed" && old.State!="Cancelled")throw new InvalidDataException("本人上一笔原交易正在核对。");
+                if(old!=null && old.State!="Observed" && old.State!="Cancelled"||SalePending(save,member))throw new InvalidDataException("本人上一笔原交易正在核对。");
                 if(!Current(authority) || authority!.Key!=input.Market || input.Offer!=authority.Ticket(authority.Save))
                     throw new InvalidDataException("原商店访问已经结束。");
                 var c=Catalog(save,authority.Key);var shelf=Shelf(c,role,save);
@@ -218,6 +218,7 @@ internal sealed partial class PersonalMarketService
     {
         if(!NetworkServer.active || incoming?.SpecialVarMap==null)return true;
         var save=WalletNative.CurrentSave();if(save?.GameVars==null)return true;
+        if(!AllowSaleUpload(save,incoming,sender))return false;
         string prefix="Aura.Market.Order/1/";
         if(!save.GameVars.Keys.Any(key=>key.StartsWith(prefix,StringComparison.Ordinal)))return true;
         if(sender!=null && sender!=incoming.Id)return false;

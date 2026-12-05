@@ -1,0 +1,160 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using Aura.Core.Adventure.Wallets;
+using Aura.Core.Api.Shop;
+using Aura.Foundation.Storage;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+
+namespace Aura.Core.Shop;
+
+internal sealed class MarketSale
+{
+    public int Schema=1,BaseGold,QuotedGain,QuotedMultiplier,PriceBefore,Multiplier,Primary=-1,Final=-1;
+    public string Id="",Previous="",Market="",Save="",Player="",Profile="",Visit="",Intent="",Action="",Physical="",Definition="",Location="",ItemProof="",EnchantProof="";
+    public string ItemDataProof="",EnchantDataProof="";
+    public long Shelf,PriceVersion;
+    public string State="Authorized",GoldProof="";
+    internal const string OrderPrefix="Aura.Market.Sale/1/";
+    internal static string Pointer(string member)=>"Aura.Market.CurrentSale/1/"+AtomicFileStore.Key(member);
+    internal string MovedField=>"Aura.Market.Moved/1/"+Id;
+    internal string PaidField=>"Aura.Market.Credited/1/"+Id;
+    internal bool Unequip=>Action=="unequip";
+    internal DataType Type=>Action=="sell-card"?DataType.Card:DataType.Relic;
+    internal static string Hash(params object[] parts)=>AtomicFileStore.Key(JsonConvert.SerializeObject(parts));
+    internal string Terms()=>Hash(Schema,Previous,Market,Save,Player,Profile,Visit,Shelf,Intent,Action,Physical,Definition,Location,ItemProof,ItemDataProof,EnchantProof,EnchantDataProof,BaseGold,QuotedMultiplier,QuotedGain);
+    internal string Credit(int primary,int final)=>Hash(Id,PriceVersion,PriceBefore,Multiplier,primary,final);
+    internal static string Contents(IDictionary<string,string> vars)=>Hash(vars.OrderBy(p=>p.Key,StringComparer.Ordinal).Select(p=>new[]{p.Key,p.Value}).ToArray());
+    internal static string Contents(JToken? item)
+    {
+        if(item?["Vars"] is not JObject vars||vars.Properties().Any(p=>p.Value.Type!=JTokenType.String))throw new InvalidDataException("物品原变量不可核实。");
+        return Contents(vars.Properties().ToDictionary(p=>p.Name,p=>(string)p.Value!,StringComparer.Ordinal));
+    }
+    internal static readonly string[] Collections={"cardList","UnCardList","relicList","WithoutArmedRelicList"};
+    internal static ObservableCollection<DataConfig> Collection(RoleTable r,string name)=>name switch
+    {"cardList"=>r.cardList,"UnCardList"=>r.UnCardList,"relicList"=>r.relicList,"WithoutArmedRelicList"=>r.WithoutArmedRelicList,
+        _=>throw new InvalidDataException("未知的永久仓位。")};
+    private (string Location,DataConfig Item)[] Inventory(RoleTable r)=>Collections.SelectMany(name=>Collection(r,name)
+        .Where(c=>c!=null&&c.InstanceID==Physical).Select(c=>(name,c))).ToArray();
+    private static string Attachment(RoleTable r,string physical)=>r.enchasedDict.TryGetValue(physical,out var a)?Contents(a.Vars):"";
+    private static string AttachmentData(RoleTable r,string physical)=>r.enchasedDict.TryGetValue(physical,out var a)?Contents(a.data):"";
+    internal bool IsOriginal(DataConfig item)=>item.Type==Type&&item.InstanceID==Physical&&Contents(item.Vars)==ItemProof&&Contents(item.data)==ItemDataProof;
+    internal bool HasOriginalAttachment(RoleTable role)=>Attachment(role,Physical)==EnchantProof&&AttachmentData(role,Physical)==EnchantDataProof;
+    internal string CurrentShape(RoleTable r)=>Hash(Inventory(r).Select(x=>Hash(x.Location,Contents(x.Item.Vars))).ToArray(),Attachment(r,Physical));
+    internal string CurrentShape(JToken r)
+    {
+        var entries=Collections.SelectMany(n=>r[n] is JArray list?list.Where(x=>(string?)x["Vars"]?["InstanceID"]==Physical)
+            .Select(x=>Hash(n,Contents(x))):throw new InvalidDataException("原库存没有本人栏目。")).ToArray();
+        var attach=r["enchasedDict"]?[Physical];return Hash(entries,attach==null?"":Contents(attach));
+    }
+    internal static MarketSale Quote(RoleTable role,DataConfig item,string where,string action,MarketBuyback policy)
+    {
+        string def=MarketCatalog.Read(item.data,"Id");
+        if(string.IsNullOrEmpty(item.InstanceID)||string.IsNullOrEmpty(def)||!Collections.Contains(where))throw new InvalidDataException("缺少永久物品编号。");
+        if(!int.TryParse(MarketCatalog.Read(item.data,"Rarity"),NumberStyles.Integer,CultureInfo.InvariantCulture,out int rank))rank=1;
+        bool card=action=="sell-card",unequip=action=="unequip";
+        if(!card&&!unequip&&action!="sell-relic"||card!=(item.Type==DataType.Card)||!card&&item.Type!=DataType.Relic||
+            unequip&&(!policy.AllowUnequip||where!="relicList"))throw new InvalidDataException("该物品不支持所选交易。");
+        var order=new MarketSale{Action=action,Player=role.Id,Physical=item.InstanceID,Definition=def,Location=where,ItemProof=Contents(item.Vars),
+            ItemDataProof=Contents(item.data),EnchantProof=Attachment(role,item.InstanceID),EnchantDataProof=AttachmentData(role,item.InstanceID),
+            BaseGold=unequip?0:checked((card?policy.CardGold:policy.RelicGold)*Math.Max(1,rank)),
+            QuotedMultiplier=role.MoneyMultiplier};
+        order.QuotedGain=WalletNative.MoneyAfter(role.Money,order.BaseGold,role.MoneyMultiplier)-(int)role.Money;
+        if(order.QuotedGain<0)throw new InvalidDataException("当前书面收购价会造成金币损失。");
+        order.Before(role);return order;
+    }
+    internal string QuoteSignature()=>Hash(Action,Player,Physical,Definition,Location,ItemProof,ItemDataProof,EnchantProof,EnchantDataProof,BaseGold,QuotedMultiplier,QuotedGain);
+    internal DataConfig Before(RoleTable role)
+    {
+        var found=Inventory(role);
+        if(role.Id!=Player||found.Length!=1||found[0].Location!=Location||found[0].Item.Type!=Type||
+            MarketCatalog.Read(found[0].Item.data,"Id")!=Definition||!IsOriginal(found[0].Item)||!HasOriginalAttachment(role))
+            throw new InvalidDataException("原物、所在栏位或其附魔已经改变。");
+        var item=found[0].Item;
+        if(Type==DataType.Card)
+        {
+            var tags=item.Vars.TryGetValue("Tag",out var v)?v:MarketCatalog.Read(item.data,"Tag");
+            string enchantTags=role.enchasedDict.TryGetValue(Physical,out var attached)?
+                (attached.Vars.TryGetValue("Tag",out var selected)?selected:MarketCatalog.Read(attached.data,"Tag")):"";
+            if(tags.IndexOf("Eternal",StringComparison.OrdinalIgnoreCase)>=0||enchantTags.IndexOf("Eternal",StringComparison.OrdinalIgnoreCase)>=0)
+                throw new InvalidDataException("永恒牌不能出售。");
+            if(Location=="cardList"&&role.cardList.Count<=role.CardBottomCount)throw new InvalidDataException("主牌组已达原生下限。");
+        }
+        return item;
+    }
+    internal bool After(RoleTable role)
+    {
+        var held=Inventory(role);
+        return role.Id==Player&&(Unequip?held.Length==1&&held[0].Location=="WithoutArmedRelicList"&&held[0].Item.Type==Type&&
+            IsOriginal(held[0].Item)&&HasOriginalAttachment(role):held.Length==0&&Attachment(role,Physical)=="");
+    }
+    internal void DiskShape(JToken role,bool moved)
+    {
+        if((string?)role["Id"]!=Player||role["enchasedDict"] is not JObject enchants)throw new InvalidDataException("保存的原玩家或附魔表不存在。");
+        var found=new List<(string Name,JToken Item)>();
+        foreach(string name in Collections)
+        {
+            if(role[name] is not JArray rows)throw new InvalidDataException("缺少永久库存。");
+            foreach(var row in rows.Where(r=>(string?)r["Vars"]?["InstanceID"]==Physical))found.Add((name,row));
+        }
+        var attach=enchants[Physical];string actual=attach==null?"":Contents(attach);
+        if(moved&&!Unequip){if(found.Count==0&&actual=="")return;}
+        else if(found.Count==1&&found[0].Name==(moved?"WithoutArmedRelicList":Location)&&
+            (string?)found[0].Item["Vars"]?["Id"]==Definition&&Contents(found[0].Item)==ItemProof&&actual==EnchantProof)return;
+        throw new InvalidDataException("原冒险保存的实物、位置或附魔尚未匹配。");
+    }
+    internal int ExpectedCredit(int before)
+    {
+        if(QuotedGain<0||before<0||(long)before+QuotedGain>2147483646)throw new InvalidDataException("金币已接近原生上限，原出售报价仍保留，等待足够的入账空间。");
+        return before+QuotedGain;
+    }
+    internal void AddCredit(RoleTable role,Action<int> capture)
+    {
+        int before=role.Money,expected=ExpectedCredit(before),liveRate=role.MoneyMultiplier;
+        bool originalRateWorks=BaseGold>0&&WalletNative.MoneyAfter(before,BaseGold,QuotedMultiplier)==expected;
+        int request=originalRateWorks?BaseGold:QuotedGain;
+        bool restored=false;
+        try
+        {
+            role.MoneyMultiplier=originalRateWorks?QuotedMultiplier:100;
+            WalletGoldCapture.Add(role,request,actual=>{
+                role.MoneyMultiplier=liveRate;restored=true;capture(actual);
+            });
+        }
+        finally{if(!restored)role.MoneyMultiplier=liveRate;}
+    }
+    internal bool RemovedFromOwner(RoleTable role)=>role.Id==Player&&Inventory(role).Length==0;
+    internal DataConfig? DetachMirroredOriginal(RoleTable role)
+    {
+        if(RemovedFromOwner(role))return null;
+        var item=Before(role);
+        if(!Stored(role,Location).Remove(item))throw new InvalidDataException("无法还原已确认的原移出。");
+        return item;
+    }
+    internal DataConfig RebuildOriginal(SortedDictionary<string,string> vars,SortedDictionary<string,string> data)
+    {
+        if(Contents(vars)!=ItemProof||Contents(data)!=ItemDataProof||!vars.TryGetValue("InstanceID",out var physical)||physical!=Physical||
+            !data.TryGetValue("Id",out var definition)||definition!=Definition)throw new InvalidDataException("原实物的私人原件损坏。");
+        var item=new DataConfig(Definition,Type);
+        item.data=new Dictionary<string,string>(data,StringComparer.Ordinal);item.Vars.Clear();
+        foreach(var value in vars)item.Vars.Add(value.Key,value.Value);
+        return item;
+    }
+    // Restore an already-observed native collection change without replaying its acquisition/removal listeners.
+    private static readonly System.Reflection.PropertyInfo StoredItems=typeof(Collection<DataConfig>).GetProperty("Items",
+        System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!;
+    private static IList<DataConfig> Stored(RoleTable r,string name)=>(IList<DataConfig>)StoredItems.GetValue(Collection(r,name))!;
+    internal void RestoreMoved(RoleTable role)
+    {
+        if(After(role))return;
+        var item=Before(role);
+        if(!Stored(role,Location).Remove(item))throw new InvalidDataException("原实物无法按已核准的移出回执恢复。");
+        if(Unequip)Stored(role,"WithoutArmedRelicList").Add(item);else role.enchasedDict.Remove(Physical);
+        if(!After(role))throw new InvalidDataException("原装卸位置仍需核对。");
+    }
+    internal static int Money(JToken r)=>r["money"]?.Type==JTokenType.Integer?(int)r["money"]!:throw new InvalidDataException("保存的金币字段无法读取。");
+}
