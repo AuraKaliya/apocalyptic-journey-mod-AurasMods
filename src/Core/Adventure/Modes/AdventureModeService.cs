@@ -25,6 +25,7 @@ namespace Aura.Core.Adventure.Modes
         private readonly SessionAccess host;
         private readonly IOperationApi commands;
         internal readonly Action<string> Log;
+        internal ScopeRef? EncounterBattle=>LiveScope(ScopeKind.Battle);
         internal SessionAccess HostAccess=>host;
         internal Result<IReadOnlyList<ModePlan>> ListHost()=>List(host,ActiveScope);
         private readonly Dictionary<(string save,string owner),StartState> starts=new Dictionary<(string,string),StartState>();
@@ -40,6 +41,7 @@ namespace Aura.Core.Adventure.Modes
         internal void AttachNative(){native??=new NativeModes(this);native.Attach();}
         internal void CloseScope(ScopeRef scope)
         {foreach(var k in results.Keys.Where(k=>k.scope.Equals(scope)).ToArray())results.Remove(k);
+         if(scope.Kind==ScopeKind.Battle)native?.ReleaseEncounterListeners(scope);
          ReleaseModeScope(scope);}
         internal void Close(){scopes.Changed-=ObserveModeScope;native?.Detach();CloseNetwork();starts.Clear();frozen.Clear();prepared.Clear();results.Clear();}
         internal ScopeRef ActiveScope=>scopes.OfKind(ScopeKind.Adventure).LastOrDefault() is {Kind:ScopeKind.Adventure} adventure?adventure:
@@ -49,7 +51,11 @@ namespace Aura.Core.Adventure.Modes
         private static string NativeId(string provider,string id)=>"AuraMode."+provider+"."+id;
         internal static Result<Unit> Ok()=>Result<Unit>.Success(Unit.Value);
         internal static Result<Unit> No(CoreErrorCode code,string why)=>Result<Unit>.Failure(code,why);
-        private static long Version(object data)=>Convert.ToInt64(AtomicFileStore.Key(JsonConvert.SerializeObject(data)).Substring(0,15),16)+1;
+        private static long Version(object data)
+        {
+            if(data is ModeSpec m&&m.Route==null)data=new{m.LocalId,m.Title,m.BaseMode,m.Sections,m.StartFields};
+            return Convert.ToInt64(AtomicFileStore.Key(JsonConvert.SerializeObject(data)).Substring(0,15),16)+1;
+        }
         private static Result<Unit> ValidateSpec(ModeSpec? m)
         {
             if(m==null || !Id(m.LocalId)||string.IsNullOrWhiteSpace(m.Title)||m.Title.Length>160||!Bases.Contains(m.BaseMode)||
@@ -71,7 +77,7 @@ namespace Aura.Core.Adventure.Modes
                         (field.Slot==StartSlot.Career||field.Slot==StartSlot.Familiar)&&o.Definitions.Count!=1)
                         return No(CoreErrorCode.InvalidInput,"Malformed option in "+field.Slot+".");
             }
-            return Ok();
+            return ModeRouteRules.Validate(m);
         }
         private Result<IReadOnlyList<ModePlan>> List(SessionAccess access,ScopeRef scope)
         {
@@ -169,6 +175,8 @@ namespace Aura.Core.Adventure.Modes
             private Result<RegistrationHandle> Save(ScopeRef scope,ModeSpec spec,RegistrationHandle? old,Revision expected)
             {
                 var valid=ValidateSpec(spec);if(!valid.IsSuccess)return Result<RegistrationHandle>.Failure(valid.Error);
+                if(spec.Route!=null&&world.native!=null)
+                {var resources=NativeModes.ValidateRouteFiles(spec.Route);if(!resources.IsSuccess)return Result<RegistrationHandle>.Failure(resources.Error);}
                 var decl=new ContributionSpec("Mode."+spec.LocalId,scope,"Adventure.Mode","1");
                 if(old!=null&&old.LocalId!=decl.LocalId)return Result<RegistrationHandle>.Failure(CoreErrorCode.InvalidInput,"Update the original mode identity.");
                 var value=new AdventureModePoints.Declaration(access.Provider.Value,spec);

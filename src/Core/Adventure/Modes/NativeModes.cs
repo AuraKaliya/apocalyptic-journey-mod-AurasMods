@@ -50,6 +50,7 @@ namespace Aura.Core.Adventure.Modes
         {
             if(ReferenceEquals(current,this))return;current=this;
             World.CurrentMode=Current;World.SaveIdentity=SaveKey;World.IsDefinition=Exists;
+            AttachChapters();
             ModHookRegistry.AddBefore("ModeChoiceUI.CreateNewSave",Creating);
             ModHookRegistry.AddBefore("ModeChoiceUI.StartLobby",InstallMode);
             ModHookRegistry.AddBefore("GameEntryUI.Init",InstallMode);
@@ -111,6 +112,8 @@ namespace Aura.Core.Adventure.Modes
         internal void ReleaseSelection(){needsSelection=true;opening=null;nativeOpening=null;collectingForLaunch=false;restored.Clear();freshlyCreated.Clear();ReleaseDispatcher();}
         internal void ReleaseDispatcher()
         {
+            ReleaseEncounterListeners();
+            storyWindows=new System.Runtime.CompilerServices.ConditionalWeakTable<EventUI,StoryBinding>();chapterError=null;
             var map=boundMap;var previous=installed;boundMap=null;installed=null;lifetime=null;installedPlan=null;
             if(map!=null&&previous is ModeManagerProxy proxy&&ReferenceEquals(map.ModeMapManager,proxy))
             {map.ModeMapManager=proxy.Base;World.Log("event=mode.native-restored previous="+proxy.Plan.ModeId);}

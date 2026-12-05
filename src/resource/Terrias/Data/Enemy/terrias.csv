@@ -1,0 +1,3 @@
+Id,Name,Hp,Attack,Defend,ActionCount,Rarity,InitScript,CardList,AttributeText,Animation
+Id,名字,血量,攻击力,防御盾,行动次数,单体强度,初始buff,卡牌列表,"用;分开,不能加空格(现在只是给个演示,因为怪物要重写特性)",
+boss_orbit_mirror_array,白曜镜阵,180,12,8,2,3,"CS.Aura.Core.Adventure.Modes.ChapterScripts.Encounter(self, ""Spawn"");","Terrias_terrias_enemycard_mirror_calibration, Terrias_terrias_enemycard_orbit_refraction",Terrias_terrias_boss_trait_mirror_array,AnimationLib/灾厄先兆

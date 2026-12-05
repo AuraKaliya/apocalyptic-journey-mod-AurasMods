@@ -1,0 +1,4 @@
+Id,Note,Name,Name_zh-Hant,Name_en,Name_ja,Description,Description_zh-Hant,Description_en,Description_ja
+唯一标识,备注,名称,名稱,Name,名称,描述,描述,Description,説明
+enemycard_mirror_calibration,,校准光照,校準光照,Calibrate Light,Calibrate Light,全体获得{0}层{buff_burn}，首领获得10点护盾。,全體獲得{0}層{buff_burn}，首領獲得10點護盾。,All characters gain {0} {buff_burn} and the boss gains 10 Shield.,All characters gain {0} {buff_burn} and the boss gains 10 Shield.
+enemycard_orbit_refraction,,环日折射,環日折射,Orbit Refraction,Orbit Refraction,造成{0}点伤害并施加10层{buff_burn}。若目标已有{buff_burn}，立即触发一次{buff_burn}。,造成{0}點傷害並施加10層{buff_burn}。若目標已有{buff_burn}，立即觸發一次{buff_burn}。,"Deal {0} damage and apply 10 {buff_burn}. If the target already has {buff_burn}, trigger it once.","Deal {0} damage and apply 10 {buff_burn}. If the target already has {buff_burn}, trigger it once."

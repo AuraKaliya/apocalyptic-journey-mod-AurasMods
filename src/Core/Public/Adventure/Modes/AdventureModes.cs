@@ -51,9 +51,12 @@ namespace Aura.Core.Api.Adventure.Modes
         public string BaseMode {get;}
         public IReadOnlyList<ModeSectionSpec> Sections {get;}
         public IReadOnlyList<StartField> StartFields {get;}
+        public ModeRoute? Route {get;}
         public ModeSpec(string localId,string title,string baseMode,IEnumerable<ModeSectionSpec> sections,IEnumerable<StartField>? startFields=null)
+            : this(localId,title,baseMode,sections,startFields,null) { }
+        public ModeSpec(string localId,string title,string baseMode,IEnumerable<ModeSectionSpec> sections,IEnumerable<StartField>? startFields,ModeRoute? route)
         {LocalId=localId;Title=title;BaseMode=baseMode;Sections=Array.AsReadOnly((sections??Array.Empty<ModeSectionSpec>()).ToArray());
-         StartFields=Array.AsReadOnly((startFields??Array.Empty<StartField>()).ToArray());}
+         StartFields=Array.AsReadOnly((startFields??Array.Empty<StartField>()).ToArray());Route=route;}
     }
     public sealed class ModePlan
     {

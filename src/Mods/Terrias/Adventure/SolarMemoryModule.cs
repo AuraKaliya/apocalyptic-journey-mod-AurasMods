@@ -1,0 +1,63 @@
+using System;
+using System.Collections.Generic;
+using Aura.Core.Api.Adventure.Modes;
+using Aura.Core.Api.Content;
+using Aura.Core.Api.Hosting;
+using Aura.Core.Api.Operations;
+
+namespace Terrias.Adventure;
+
+/// <summary>The Solar Memory route has an independent save, mode entry and native chapter destinations.</summary>
+public sealed class SolarMemoryModule:ICoreModule
+{
+    private const string Prefix="Terrias_terrias_";
+    private static readonly (int Chapter,int Slot,string Name)[] Stories={
+        (0,0,"black_sun_after"),(0,5,"second_sun"),(1,0,"saint_daily"),(1,3,"polluted_light"),
+        (2,0,"grief_struggle"),(2,3,"above_sacred_wheel")};
+    private const string Mirror="boss_orbit_mirror_array",Trait="boss_trait_mirror_array",
+        Calibrate="enemycard_mirror_calibration",Refract="enemycard_orbit_refraction";
+    public Result<Unit> Activate(ICoreSession session)
+    {
+        var mode=session.GetService<IAdventureModeApi>();if(!mode.IsSuccess)return Result<Unit>.Failure(mode.Error);
+        var catalog=session.GetService<IContentApi>();if(!catalog.IsSuccess)return Result<Unit>.Failure(catalog.Error);
+        var runtime=session.GetScope(ScopeKind.Runtime,null,OwnerRef.System);if(!runtime.IsSuccess)return Result<Unit>.Failure(runtime.Error);
+        var rows=new List<(ContentKind Kind,string Row)>();var nodes=new List<FixedRouteNode>();
+        foreach(var memory in Stories)
+        {
+            string map="solar_memory_"+memory.Name,story="Sub_"+map;
+            rows.Add((ContentKind.Map,map));rows.Add((ContentKind.Event,story));
+            nodes.Add(new FixedRouteNode(memory.Chapter,memory.Slot,RouteNodeKind.Story,Prefix+map,Prefix+story,
+                "Mods/Terrias/ModResource/Images/MapNode/SolarMemory.png"));
+        }
+        const string mirrorMap="solar_memory_boss_orbit_mirror_array";
+        rows.Add((ContentKind.Map,mirrorMap));rows.Add((ContentKind.Enemy,Mirror));rows.Add((ContentKind.Buff,Trait));
+        rows.Add((ContentKind.EnemyIntent,Calibrate));rows.Add((ContentKind.EnemyIntent,Refract));
+        nodes.Add(new FixedRouteNode(1,5,RouteNodeKind.Encounter,Prefix+mirrorMap,Prefix+"level_orbit_mirror_array"));
+        foreach(var r in rows)
+        {
+            var result=catalog.Value.RegisterContent(new ContentDefinition("SolarMemory."+r.Kind+"."+r.Row,r.Kind,packageRow:new NativeTableRow("terrias",r.Row)));
+            if(!result.IsSuccess)return Result<Unit>.Failure(result.Error);
+        }
+        var route=new ModeRoute(nodes,new[]{MirrorArray()});
+        var installed=mode.Value.RegisterMode(runtime.Value,new ModeSpec("SolarMemory","日耀回忆","Normal",
+            Array.Empty<ModeSectionSpec>(),null,route));
+        return installed.IsSuccess?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(installed.Error);
+    }
+    private static ModeEncounter MirrorArray()
+    {
+        const string burn="buff_burn";
+        return new ModeEncounter(Prefix+Mirror,Prefix+Trait,new[]{
+            new EncounterEffect(EncounterEffectKind.AddBuff,EncounterTarget.Opponents,2,burn),
+            new EncounterEffect(EncounterEffectKind.ShieldFromBuffTotal,EncounterTarget.Opponents,1,burn)
+        },new[]{
+            new EncounterAction(Prefix+Calibrate,EncounterTarget.Everyone,0,1,"Buff",5,new[]{
+                new EncounterEffect(EncounterEffectKind.AddBuff,EncounterTarget.Everyone,5,burn),
+                new EncounterEffect(EncounterEffectKind.Shield,EncounterTarget.Actor,10)}),
+            new EncounterAction(Prefix+Refract,EncounterTarget.Selected,2,2,"Damage",20,new[]{
+                new EncounterEffect(EncounterEffectKind.Damage,EncounterTarget.Selected,20),
+                new EncounterEffect(EncounterEffectKind.AddBuff,EncounterTarget.Selected,10,burn),
+                new EncounterEffect(EncounterEffectKind.TriggerStartRound,EncounterTarget.Selected,buff:burn,requiredStartingBuff:burn)})
+        });
+    }
+    public void Deactivate(ModuleStopReason reason) { }
+}

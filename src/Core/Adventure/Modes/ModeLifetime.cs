@@ -45,6 +45,7 @@ namespace Aura.Core.Adventure.Modes
         internal void NewSelection(){leavingLobby=null;leavingAdventure=null;}
         private void ObserveModeScope(ScopeChange change)
         {
+            if(change.Kind==ScopeChangeKind.Opened&&change.Scope.Kind==ScopeKind.Battle)native?.BindEncounterBattle(change.Scope);
             if(change.Kind!=ScopeChangeKind.Opened||change.Scope.Kind!=ScopeKind.Adventure)return;
             if(!Leaving)native?.ScopeOpened();
         }

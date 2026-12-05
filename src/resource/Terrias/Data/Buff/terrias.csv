@@ -16,3 +16,4 @@ star_score,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Apply(self);,CS.Aura.
 resonance,,,,0,0,0,9,Mods/Terrias/ModResource/Images/Buff/Terrias/resonance,能力,2,,,,FALSE
 star_stage,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Apply(self);,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Clear(self);,0,0,0,9,Mods/Terrias/ModResource/Images/Buff/Terrias/star_stage,能力,3,,,,FALSE
 *relic_star_stone_pouch,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Apply(self);,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Clear(self);,0,0,0,9,Mods/Terrias/ModResource/Images/Buff/Terrias/star_stone_pouch,特性,2,,,,TRUE
+boss_trait_mirror_array,,"CS.Aura.Core.Adventure.Modes.ChapterScripts.Encounter(self, ""Apply"");","CS.Aura.Core.Adventure.Modes.ChapterScripts.Encounter(self, ""Remove"");",0,0,0,1,Mods/Terrias/ModResource/Images/Buff/Terrias/scorching_canopy,特性,3,,,,FALSE

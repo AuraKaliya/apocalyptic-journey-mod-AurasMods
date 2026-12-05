@@ -46,7 +46,8 @@ namespace Aura.Core.Adventure.Map
             }
             bool ready=authority?rows.All(r=>r.MapDefinition!=null):
                 level>=25||rows.Count==6&&rows.All(r=>r.MapDefinition!=null&&r.ContentDefinition!=null);
-            return new MapFrameData(level,manager.ModeMapManager.GetType().Name,"MapManager.NowDice",ready,rows);
+            string mode=manager.ModeMapManager is Modes.ModeManagerProxy proxy?proxy.Plan.ModeId:manager.ModeMapManager.GetType().Name;
+            return new MapFrameData(level,mode,"MapManager.NowDice",ready,rows);
         }
         public bool Valid(MapNodeEdit edit)
         {
