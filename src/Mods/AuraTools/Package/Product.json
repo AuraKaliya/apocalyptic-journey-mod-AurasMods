@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "productId": "AuraTools",
-  "productVersion": "0.1.32",
+  "productVersion": "0.1.33",
   "requiredApi": {
-    "minInclusive": "0.1.32",
+    "minInclusive": "0.1.33",
     "maxExclusive": "0.2.0"
   },
   "modules": [
@@ -14,6 +14,7 @@
       "dependsOn": [],
       "requiredCapabilities": [
         "Hosting.ModuleLifecycle",
+        "Hosting.Diagnostics",
         "State.SystemFiles",
         "Content.Catalog",
         "Content.Resources",

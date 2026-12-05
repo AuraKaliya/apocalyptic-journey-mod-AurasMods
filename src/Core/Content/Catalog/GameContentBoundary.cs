@@ -33,6 +33,7 @@ namespace Aura.Core.Content.Catalog
         private readonly Action<string> log;
         private readonly Action changed;
         private readonly NativeCardViews views;
+        internal IReadOnlyList<Api.Hosting.ViewInspection> Inspect(Api.Hosting.ScopeKind scope,long revision)=>views.Inspect(scope,revision);
         private readonly Dictionary<string,(IReadOnlyDictionary<string,string>? Baseline,IReadOnlyDictionary<string,string>? Effective)> modified =
             new Dictionary<string,(IReadOnlyDictionary<string,string>?,IReadOnlyDictionary<string,string>?)>(StringComparer.Ordinal);
         private bool compiled;

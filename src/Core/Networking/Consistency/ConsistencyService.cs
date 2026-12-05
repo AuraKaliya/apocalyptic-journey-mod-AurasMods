@@ -21,6 +21,7 @@ namespace Aura.Core.Networking.Consistency
         private readonly RoomArchive archive;
         private readonly ScopeRef runtime;
         private readonly Action<string> log;
+        internal RoomPackage[] InstalledForDiagnostics()=>installed.Values.ToArray();
         private readonly Dictionary<string,RoomPackage> installed=new Dictionary<string,RoomPackage>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string,MemberReleaseManifest> manifests=new Dictionary<string,MemberReleaseManifest>(StringComparer.Ordinal);
         private Dictionary<PublishedResourceRef, PublishedResource> lastVerified = new Dictionary<PublishedResourceRef, PublishedResource>();

@@ -38,6 +38,7 @@ namespace Aura.Core.Hosting.Modules
             // Games store user data independently of published packages. A standalone host uses its own fixture directory.
             string dataRoot = Path.GetFullPath(Path.Combine(isPlayer ? UnityEngine.Application.persistentDataPath : modRoot.FullName, "ModData"));
             services = new RoundServices(RuntimeId, Generation, dataRoot, log, profileReady: !isPlayer);
+            log=services.Diagnostics.Write;
             if (isPlayer) native = NativeScopeHooks.Prepare(services);
             Version api = PackageManifest.NormalizeVersion(typeof(ICoreModule).Assembly.GetName().Version!);
             Version core = PackageManifest.NormalizeVersion(typeof(RuntimeHost).Assembly.GetName().Version!);
@@ -53,6 +54,7 @@ namespace Aura.Core.Hosting.Modules
                 }
                 catch (Exception ex)
                 {
+                    services.Diagnostics.Module(Path.GetFileName(directory),"",ModuleHealth.Rejected,"发布包清单、版本或依赖无法加载");
                     log("event=package.rejected root=" + directory + " reason=" + ex.GetBaseException().Message);
                 }
             }
@@ -61,10 +63,12 @@ namespace Aura.Core.Hosting.Modules
             {
                 if (group.Count() > 1)
                 {
+                    services.Diagnostics.Module(group.Key,"",ModuleHealth.Rejected,"提供者标识重复");
                     log("event=package.rejected provider=" + group.Key + " reason=DuplicateProvider");
                     continue;
                 }
                 var package = group.First();
+                services.Diagnostics.Module(package.Id,"",ModuleHealth.Available,package.ProductVersion.ToString());
                 services.Content.AddPackage(package.Id,package.ProductVersion,package.Root,package.Files);
                 services.Consistency.AddPackage(package);
                 services.Modes.AddEndingProvider(package);
@@ -73,7 +77,13 @@ namespace Aura.Core.Hosting.Modules
             }
             if (catalogHost != null) services.Content.AttachNative(catalogHost);
             else if (isPlayer) services.Content.AttachNative();
-            if (isPlayer) ObserveGamePackages(modRoot.FullName);
+            if (isPlayer)
+            {
+                ObserveGamePackages(modRoot.FullName);
+                foreach(var installed in services.Consistency.InstalledForDiagnostics())
+                    services.Diagnostics.Installed(installed.Id,installed.Enabled);
+                services.Diagnostics.InventoryReady();
+            }
             StartInDependencyOrder(declarations, log);
             if (active.Count != 0) native?.Attach();
             if (isPlayer && active.Count != 0)
@@ -160,7 +170,8 @@ namespace Aura.Core.Hosting.Modules
                 Reject(module, "CapabilityUnavailable " + string.Join(",", unavailable), log);
                 return;
             }
-            foreach (string capability in module.Optional.Where(key => !session.HasCapability(key)))
+            var optional=module.Optional.Where(key=>!session.HasCapability(key)).ToArray();
+            foreach (string capability in optional)
                 log($"event=module.optional-unavailable provider={module.Provider} module={module.LocalId} capability={capability}");
 
             ICoreModule? instance = null;
@@ -176,6 +187,8 @@ namespace Aura.Core.Hosting.Modules
                 if (!result.IsSuccess) throw new InvalidOperationException(result.Error.Code + " " + result.Error.Message);
                 active.Add((session, instance));
                 activeKeys.Add(module.Key);
+                services.Diagnostics.Module(module.Provider,module.LocalId,optional.Length==0?ModuleHealth.Available:ModuleHealth.Degraded,
+                    optional.Length==0?"":"缺少可选能力 "+string.Join(", ",optional));
                 log($"event=module.activated provider={module.Provider} module={module.LocalId}");
             }
             catch (Exception ex)
@@ -186,11 +199,17 @@ namespace Aura.Core.Hosting.Modules
             }
         }
 
-        private static void Reject(ModuleDeclaration module, string reason, Action<string> log) =>
+        private void Reject(ModuleDeclaration module, string reason, Action<string> log)
+        {
+            string visible=reason.StartsWith("CapabilityUnavailable ",StringComparison.Ordinal)||reason.StartsWith("Dependency",StringComparison.Ordinal)||
+                reason.StartsWith("MissingDependency",StringComparison.Ordinal)?reason:"模块入口或初始化失败";
+            services!.Diagnostics.Module(module.Provider,module.LocalId,ModuleHealth.Rejected,visible);
             log($"event=module.rejected provider={module.Provider} module={module.LocalId} reason={reason}");
+        }
 
         internal void Stop(Action<string> log)
         {
+            if(services!=null)log=services.Diagnostics.Write;
             native?.Detach();
             views?.Detach();
             foreach (var item in active) item.Session.Close();
@@ -200,6 +219,7 @@ namespace Aura.Core.Hosting.Modules
             activeKeys.Clear();
             services?.Close();
             log("event=runtime.deactivated");
+            services?.Diagnostics.Close();
         }
 
         private static void StopModule(ModuleSession session, ICoreModule module, ModuleStopReason reason, Action<string> log)

@@ -40,6 +40,7 @@ namespace Aura.Core.Hosting.Modules
 {
     internal sealed class RoundServices
     {
+        internal readonly RuntimeDiagnostics Diagnostics;
         internal readonly ScopeCatalog Scopes;
         internal readonly RegistrationRegistry Registrations;
         internal readonly OperationCoordinator Operations;
@@ -79,7 +80,8 @@ namespace Aura.Core.Hosting.Modules
 
         internal RoundServices(string runtime, int generation, string dataRoot, Action<string> log, bool profileReady = true)
         {
-            Log = log;
+            Diagnostics=new RuntimeDiagnostics(dataRoot,runtime,generation,log);
+            Log=log=Diagnostics.Write;
             Scopes = new ScopeCatalog(runtime, generation, log) { ProfileReady = profileReady };
             host = new SessionAccess(Scopes, "Core", "Hosting", log);
             Operations = new OperationCoordinator(dataRoot, log);
@@ -162,6 +164,7 @@ namespace Aura.Core.Hosting.Modules
             Modes.AttachOpeningPanel(Views.Bind(host),Choices.Bind(host),dataRoot);
             var roomPanel=new RoomConsistencyPanel(Views.Bind(host),Consistency.Bind(host));
             NetworkActions.Ticked+=roomPanel.Tick;
+            NetworkActions.Ticked+=Diagnostics.Flush;
             Scopes.Released += scope =>
             {
                 Tables.CloseScope(scope);
@@ -267,6 +270,7 @@ namespace Aura.Core.Hosting.Modules
             Inventory.Close();
             Shops.Close();
             Rewards.Close();
+            NetworkActions.Ticked-=Diagnostics.Flush;
             NetworkActions.Close();
             Settings.Close();
             Choices.Close();

@@ -82,6 +82,18 @@ namespace Aura.Core.Content.Catalog
         internal IResourceApi BindResources(SessionAccess access) => resources.Bind(access);
         internal ResourceCatalog ResourceStore => resources;
         internal void SetRoomResources(IReadOnlyList<PublishedResource>? effective, IEnumerable<PublishedResourceRef>? roots = null)=>resources.SetRoomResources(effective,roots);
+        internal IReadOnlyList<ModuleHealthRow> DiagnosticDependencies(string? provider)
+        {
+            var affected=new List<ModuleHealthRow>();
+            foreach(var row in rows.Values.Where(r=>r.PackageVersion!=null&&r.Needs.Count>0&&(provider==null||r.Id.Provider.Value==provider)))
+            {
+                PublishedResourceRef? missing=row.Needs.Where(dep=>!resources.Dependency(dep).IsSuccess).Select(dep=>(PublishedResourceRef?)dep).FirstOrDefault();
+                if(missing!=null)affected.Add(new ModuleHealthRow(row.Id.Provider.Value,"资源/"+row.Id.LocalId,ModuleHealth.Degraded,
+                    "缺少发布依赖 "+missing));
+            }
+            return affected;
+        }
+        internal IReadOnlyList<ViewInspection> InspectNative(ScopeRef scope)=>native is GameContentBoundary game?game.Inspect(scope.Kind,revision.Value):Array.Empty<ViewInspection>();
         internal Revision ResourceRevision => resources.Revision;
         internal PublishedResource? GetPublishedResource(SessionAccess reader,string stableKey,ScopeRef scope)
         {

@@ -30,6 +30,7 @@ namespace Aura.Core.Hosting.Modules
         private static readonly Dictionary<string, Type> Capabilities = new Dictionary<string, Type>(StringComparer.Ordinal)
         {
             [LifecycleCapability] = typeof(IModuleLifecycle),
+            ["Hosting.Diagnostics"] = typeof(IRuntimeDiagnosticsApi),
             ["Hosting.Scopes"] = typeof(IScopeLifecycle),
             ["Operations.Transactions"] = typeof(IOperationApi),
             ["Registration.BusinessHooks"] = typeof(IRegistrationApi),
@@ -87,6 +88,7 @@ namespace Aura.Core.Hosting.Modules
             services = new Dictionary<Type, object>
             {
                 [typeof(IModuleLifecycle)] = this,
+                [typeof(IRuntimeDiagnosticsApi)] = world.Diagnostics.Bind(access,world),
                 [typeof(INetworkActionApi)] = world.NetworkActions.Bind(access),
                 [typeof(IRoomConsistencyApi)] = world.Consistency.Bind(access),
                 [typeof(IScopeLifecycle)] = access,

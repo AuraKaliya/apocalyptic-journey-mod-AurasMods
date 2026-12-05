@@ -14,10 +14,12 @@ namespace Aura.Core.Content.Catalog
     /// <summary>Repaints existing native bindings. The shop's DataUpdate reprices and the native card renderer runs InitScript.</summary>
     internal sealed class NativeCardViews
     {
+        private long generation;
         private sealed class Binding
         {
             internal readonly WeakReference<MonoBehaviour> Target;
             internal readonly string Id;
+            internal long Generation;
             internal readonly WeakReference<KeywordDisplay>? Tip;
             internal readonly Action? Decorate;
             internal string Suffix = "";
@@ -77,7 +79,53 @@ namespace Aura.Core.Content.Catalog
             if (bindings.TryGetValue(key,out var previous)) { previous.Remove(); bindings.Remove(key); }
             if (!TryBinding(obj,out var data,out var face) || !data.data.TryGetValue("Id",out var id)) return;
             var tip = face.GetComponent<KeywordDisplay>() ?? obj.GetComponent<KeywordDisplay>();
-            bindings[key] = new Binding(obj,id,tip,source,projectedCards.Contains(id));
+            bindings[key] = new Binding(obj,id,tip,source,projectedCards.Contains(id)){Generation=++generation};
+        }
+        private static bool OnScreen(Transform face)
+        {
+            if(face is not RectTransform rect)return false;
+            foreach(var group in face.GetComponentsInParent<CanvasGroup>())
+            {if(group.alpha<=.01f)return false;if(group.ignoreParentGroups)break;}
+            var canvas=face.GetComponentInParent<Canvas>();
+            if(canvas==null||!canvas.isActiveAndEnabled)return false;
+            var camera=canvas.renderMode==RenderMode.ScreenSpaceOverlay?null:canvas.worldCamera;
+            var corners=new Vector3[4];rect.GetWorldCorners(corners);
+            var points=corners.Select(c=>RectTransformUtility.WorldToScreenPoint(camera,c)).ToArray();
+            var bounds=Rect.MinMaxRect(points.Min(v=>v.x),points.Min(v=>v.y),points.Max(v=>v.x),points.Max(v=>v.y));
+            if(!bounds.Overlaps(new Rect(0,0,Screen.width,Screen.height)))return false;
+            foreach(var clip in face.GetComponentsInParent<UnityEngine.UI.RectMask2D>())
+            {
+                if(!clip.isActiveAndEnabled)continue;
+                clip.rectTransform.GetWorldCorners(corners);var p=corners.Select(c=>RectTransformUtility.WorldToScreenPoint(camera,c)).ToArray();
+                if(!bounds.Overlaps(Rect.MinMaxRect(p.Min(v=>v.x),p.Min(v=>v.y),p.Max(v=>v.x),p.Max(v=>v.y))))return false;
+            }
+            return true;
+        }
+        internal IReadOnlyList<Api.Hosting.ViewInspection> Inspect(Api.Hosting.ScopeKind scope,long revision)
+        {
+            var result=new List<Api.Hosting.ViewInspection>();
+            foreach(var pair in bindings)
+            {
+                var b=pair.Value;
+                if(!b.Target.TryGetTarget(out var target)||target==null||!target.isActiveAndEnabled||!target.gameObject.activeInHierarchy||
+                    !TryBinding(target,out var data,out var face)||face==null||!face.gameObject.activeInHierarchy||!data.data.TryGetValue("Id",out var id)||id!=b.Id)continue;
+                string? surface=null;
+                if(target is CardItem card&&scope==Api.Hosting.ScopeKind.Battle&&FightUI.cardItemList.Contains(card)&&
+                    card.GetComponentInParent<FightUI>() is FightUI fight&&ReferenceEquals(fight,UIManager.Instance?.GetUI<FightUI>("FightUI")))surface="Hand";
+                if(target is DictItem||target is DictionaryShowItem)
+                {
+                    var dict=target.GetComponentInParent<DictionaryUI>();
+                    if(dict!=null&&dict.isActiveAndEnabled&&ReferenceEquals(dict,UIManager.Instance?.GetUI<DictionaryUI>("DictionaryUI")))surface="Codex";
+                }
+                if(target is ShopItem&&scope==Api.Hosting.ScopeKind.Adventure)
+                {
+                    var shop=target.GetComponentInParent<ShopUI>();
+                    if(shop!=null&&shop.isActiveAndEnabled&&ReferenceEquals(shop,UIManager.Instance?.GetUI<ShopUI>(shop.GetType().Name)))surface="Shop";
+                }
+                if(surface!=null&&OnScreen(face))result.Add(new Api.Hosting.ViewInspection(source(b.Id)??"Game",b.Id,surface,
+                    pair.Key.ToString(CultureInfo.InvariantCulture),b.Generation,revision));
+            }
+            return result;
         }
         internal void UpdateMembership(string id,bool added)
         {

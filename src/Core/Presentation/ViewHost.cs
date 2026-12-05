@@ -52,6 +52,12 @@ namespace Aura.Core.Presentation
         {this.scopes=scopes;this.log=log;scopes.Released+=DropScope;}
         internal IViewApi Bind(SessionAccess access)=>new Service(this,access);
         internal void Close(){scopes.Released-=DropScope;catalog.Clear();mounted.Clear();replacements.Clear();conflicts.Clear();}
+        internal IReadOnlyList<ViewInspection> Inspect(SessionAccess reader,ScopeRef scope)
+        {
+            return mounted.Values.Where(i=>i.Context.Scope.Equals(scope)&&reader.CheckRead(i.Context.Scope).IsSuccess&&i.Root.Kind!=ComponentKind.Hidden)
+                .Select(i=>new ViewInspection(i.View.Id.Provider.Value,i.View.Id.LocalId,i.View.Definition.Mount.Surface.ToString(),
+                    i.View.Id.LocalId,i.Context.Generation,i.View.Handle.Revision.Value)).ToArray();
+        }
         private void DropScope(ScopeRef scope)
         {
             foreach(var key in mounted.Keys.Where(k=>k.Item2.Equals(scope)).ToArray())mounted.Remove(key);
