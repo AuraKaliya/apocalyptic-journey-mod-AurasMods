@@ -58,6 +58,8 @@ namespace Aura.Core.Presentation.Media
             this.effects=effects;this.careers=careers;
             current=this;events.PresentedChoice+=Event;scopes.Changed+=Changed;effects.RecordOutcome+=ObserveEffect;careers.ConfirmedMediaSkill+=ConfirmedSkill;
             InstallOriginalMedia();
+            Hook(typeof(MapItem),"$Rougamo_Init",nameof(LeaveMapArtwork),nameof(EnterMapArtwork));
+            Hook(typeof(MapItem),"$Rougamo_PlayAnimatedPerFrame",nameof(BeforeMapArtFrame),nameof(AfterMapArtFrame));
             Hook(typeof(ICard),"SetCardStyle",nameof(BeforeCard),nameof(CardStyled));
             Hook(typeof(AnimatorRole),"Init",nameof(BeforeRole),nameof(RoleStyled));
             Hook(typeof(AnimatorRole),"InitSprite",nameof(BeforeRole),nameof(StaticRole));
@@ -214,6 +216,7 @@ namespace Aura.Core.Presentation.Media
         {
             if(change.Kind==ScopeChangeKind.Closed)
             {
+                ReleaseScenery(change.Scope);
                 foreach(var b in bound.Values.Where(b=>b.Scope.Equals(change.Scope)).ToArray())Release(b,true);
                 foreach(var entry in speaking.Where(e=>e.Value.Scope.Equals(change.Scope)).ToArray())EndVoice(entry.Key,entry.Value,true);
             }
@@ -294,7 +297,7 @@ namespace Aura.Core.Presentation.Media
             if(Time.unscaledTime<next)return;next=Time.unscaledTime+.22f;
             string actual=owner.HasLocalPlayer?owner.LocalPlayer.Id:"";
             if(profile!=actual){changed?.Dispose();changed=null;profile=actual;refresh=true;media.ProfileChanged();
-                ReleaseModeCovers();lowBody=null;lowScope=null;victory=null;
+                ReleaseModeCovers();ReleaseScenery(null);lowBody=null;lowScope=null;victory=null;
                 foreach(var held in speaking.ToArray())EndVoice(held.Key,held.Value,true);
                 foreach(var b in bound.Values){b.Restore?.Invoke();b.Restore=null;string lease=b.Lease;b.Lease="";if(lease.Length>0)player.Stop(lease);}
                 if(music.Length>0)media.EndSignal(music);music=musicKey="";
@@ -315,12 +318,12 @@ namespace Aura.Core.Presentation.Media
                 foreach(string subject in voices.Keys.Concat(new[]{"*"}).Distinct().ToArray())WarmVoice(subject,media.NativeScope());
                 Music();
             }
-            RefreshModeCovers(redrawModeCovers);CollectCards(true);
+            RefreshModeCovers(redrawModeCovers);RefreshScenery(redrawModeCovers);CollectCards(true);
         }
         public void Dispose()
         {
             if(ReferenceEquals(current,this)){current=null;patches.UnpatchAll(HookId);}
-            ReleaseModeCovers();
+            ReleaseModeCovers();ReleaseScenery(null);
             scopes.Changed-=Changed;events.PresentedChoice-=Event;careers.ConfirmedMediaSkill-=ConfirmedSkill;effects.RecordOutcome-=ObserveEffect;changed?.Dispose();
             foreach(var b in bound.Values.ToArray())Release(b,true);
             foreach(var held in speaking.ToArray())EndVoice(held.Key,held.Value,true);

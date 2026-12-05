@@ -7,7 +7,18 @@ using Aura.Core.Api.Operations;
 
 namespace Aura.Core.Api.Presentation
 {
-    public enum PresentationSlot { RoleSkin, CardArtwork, CardFrame, BattleMusic, CardSound, Voice, SkillScene, CardScene, MealScene, EventScene, ModeCover, ModeHighlight }
+    public enum PresentationSlot { RoleSkin, CardArtwork, CardFrame, BattleMusic, CardSound, Voice, SkillScene, CardScene, MealScene, EventScene, ModeCover, ModeHighlight, BattlefieldBackdrop, MapNodeArtwork }
+    public enum BattlefieldMotif { None, Embers, Petals, Stars }
+    /// <summary>Optional colors, geometry and particle limit attached to an individual published battlefield image.</summary>
+    public sealed class BattlefieldAtmosphere
+    {
+        public BattlefieldMotif Motif {get;}
+        public string PrimaryColor {get;}
+        public string AccentColor {get;}
+        public int ParticleCount {get;}
+        public BattlefieldAtmosphere(BattlefieldMotif motif,string primaryColor,string accentColor,int particleCount)
+        {Motif=motif;PrimaryColor=primaryColor;AccentColor=accentColor;ParticleCount=particleCount;}
+    }
     public enum PresentationAudience { Personal, Unified }
     public enum StoryRelease { Immediate, AfterAudienceFinishes }
     public enum PresentationStatus { Checking, Loading, Playing, Completed, Skipped, Interrupted }
@@ -35,12 +46,15 @@ namespace Aura.Core.Api.Presentation
         public int Priority {get;}
         public double Seconds {get;}
         public IReadOnlyList<string> AlternativeResources {get;private set;}=Array.Empty<string>();
+        public BattlefieldAtmosphere? Atmosphere {get;private set;}
         public PresentationDefinition(string localId,string title,PresentationSlot slot,string subject,string resource,
             bool isDefault=false,int priority=0,double seconds=3)
         {LocalId=localId;Title=title;Slot=slot;Subject=subject;Resource=resource;IsDefault=isDefault;Priority=priority;Seconds=seconds;}
         /// <summary>Equally eligible released takes for the same selection. A personal occurrence freezes one take and falls back to the others if unavailable.</summary>
         public PresentationDefinition WithAlternatives(params string[] alternatives)=>new PresentationDefinition(LocalId,Title,Slot,Subject,Resource,IsDefault,Priority,Seconds)
-            {AlternativeResources=Array.AsReadOnly((alternatives??Array.Empty<string>()).ToArray())};
+            {AlternativeResources=Array.AsReadOnly((alternatives??Array.Empty<string>()).ToArray()),Atmosphere=Atmosphere};
+        public PresentationDefinition WithAtmosphere(BattlefieldAtmosphere atmosphere)=>new PresentationDefinition(LocalId,Title,Slot,Subject,Resource,IsDefault,Priority,Seconds)
+            {AlternativeResources=AlternativeResources,Atmosphere=atmosphere};
     }
     public static class PresentationSubjects
     {

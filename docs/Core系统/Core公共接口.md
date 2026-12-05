@@ -834,3 +834,7 @@ Companions.FamiliarTraining 提供 IFamiliarTrainingApi。提供者登记已发�
 ### 来自本人出发快照的额外选牌
 
 `IFamiliarTrainingApi.GetRunEffectAmount` 返回原冒险、本人、培养表及效果类型对应的金额合计。提供者在 `BattleRewards.EntriesReady` 的已提交续步中调用 `IRewardApi.AppendNativeCardChoice`，以本地具名行关联一次原生发牌候选。实际候选、刷新与退出换算由原奖励窗口管理。[奖励接口](../../src/Core/Public/Rewards/BattleRewardContracts.cs) · [玩家示例](../Terrias内容/使魔个人培养与最终祝福.md#胜利宝箱中的额外选牌)
+
+## 战斗场地与地图节点的个人外观
+
+`PresentationSlot.BattlefieldBackdrop` 的对象键为正式场地 ID，`MapNodeArtwork` 为正式 Map 行 ID。两个位置复用 `IPresentationApi.RegisterPresentation`、已发布资源、本人偏好、来源冲突裁决和更新/撤销契约。场地可用 `WithAtmosphere(new BattlefieldAtmosphere(...))` 附加原色、强调色、粒子样式及不超过36的数量。颜色采用 `#RRGGBB`。地图按原窗口和节点定位，图片长宽比及透明边距用于适配节点卡面。缺少图片或房主场地证据时，保持原生显示。[三种场地与次元商店](../Terrias内容/场地与地图节点美术.md)

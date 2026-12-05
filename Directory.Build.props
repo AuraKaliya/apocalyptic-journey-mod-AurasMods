@@ -4,9 +4,9 @@
     <LangVersion>10.0</LangVersion>
     <Nullable>enable</Nullable>
     <Deterministic>true</Deterministic>
-    <Version>0.1.74</Version>
-    <AssemblyVersion>0.1.74.0</AssemblyVersion>
-    <FileVersion>0.1.74.0</FileVersion>
+    <Version>0.1.75</Version>
+    <AssemblyVersion>0.1.75.0</AssemblyVersion>
+    <FileVersion>0.1.75.0</FileVersion>
     <BaseOutputPath>$(MSBuildThisFileDirectory)build/bin/$(MSBuildProjectName)/</BaseOutputPath>
     <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory)build/obj/$(MSBuildProjectName)/</BaseIntermediateOutputPath>
     <GameManagedDir Condition="'$(GameManagedDir)' == ''">$(MSBuildProgramFiles32)/Steam/steamapps/common/Witch's Apocalyptic Journey/Witch's Apocalyptic Journey_Data/Managed</GameManagedDir>
