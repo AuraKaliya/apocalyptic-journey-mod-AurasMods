@@ -15,7 +15,7 @@ namespace Aura.Core.Companions.Collection
             new[]{"name","description","animation"}.All(k=>f[k]?.Type==JTokenType.String)&&
             new[]{"hp","attack","defense","rarity"}.All(k=>f[k]?.Type==JTokenType.Integer&&(long)f[k]!>=int.MinValue&&(long)f[k]!<=int.MaxValue)&&
             f["cards"] is JArray cards&&cards.Count<=512&&cards.All(v=>v.Type==JTokenType.String&&Named((string?)v));
-        private static CapturedForm PublicForm(JObject f)=>new CapturedForm((string)f["source"]!,(string)f["definition"]!,(string)f["variant"]!,
+        internal static CapturedForm PublicForm(JObject f)=>new CapturedForm((string)f["source"]!,(string)f["definition"]!,(string)f["variant"]!,
             (string)f["unit"]!,(string)f["name"]!,(string)f["description"]!,(string)f["animation"]!,(int)f["hp"]!,(int)f["attack"]!,
             (int)f["defense"]!,(int)f["rarity"]!,((JArray)f["cards"]!).Values<string>().Select(s=>s!));
         private static void ValidateCarry(JObject body,JObject individuals)

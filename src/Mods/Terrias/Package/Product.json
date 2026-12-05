@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "productId": "Terrias",
-  "productVersion": "0.1.52",
+  "productVersion": "0.1.53",
   "requiredApi": {
-    "minInclusive": "0.1.52",
+    "minInclusive": "0.1.53",
     "maxExclusive": "0.2.0"
   },
   "modules": [
@@ -38,7 +38,8 @@
         "Combat.CareerReactions",
         "Companions.Carry",
         "Companions.FamiliarBattle",
-        "Presentation.Signals"
+        "Presentation.Signals",
+        "Companions.Growth"
       ],
       "optionalCapabilities": []
     },

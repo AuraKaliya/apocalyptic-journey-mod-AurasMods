@@ -28,7 +28,7 @@ namespace Aura.Core.Companions
                   partner.MaxActionCount=partner.ActionCount=0;
                   n.RoleAppearance(partner,row.RoleCareer,row.RoleModel);return;
               }
-            n.Prepare(partner,row.CapturedForm?row.Species:null,new CompanionAttributes(row.Health,row.Attack,row.Defense,row.Actions));
+            n.Prepare(partner,row.CapturedForm?row.Species:null,new CompanionAttributes(row.Health,row.Attack,row.Defense,row.Actions),row.AbsoluteGrowth);
         }
         internal void BeforePartnerScripts(Partner partner,string owner)
         {

@@ -21,6 +21,10 @@ namespace Aura.Core.Companions
             world=service;observe=owner;active=this;
             AttachControlMarkers();
             AttachRoleActions();
+            Hook(typeof(Fight_Win),"Init",nameof(GrowthOutcome));
+            Hook(typeof(Fight_Escape),"Init",nameof(GrowthOutcome));
+            Hook(typeof(Fight_Loss),"Init",nameof(GrowthOutcome));
+            Hook(typeof(EnemyManager),"AddEnemy",post:nameof(GrowthEnemyAdded),args:new[]{typeof(string)});
             Hook(typeof(PatternManager),"RegisterPartnerOwner",nameof(BeforeOwner),nameof(OwnerRegistered));
             Hook(typeof(PatternManager),"AddPartner",nameof(OpeningPartner),final:nameof(PartnerFinished),args:new[]{typeof(string),typeof(string),typeof(bool),typeof(bool)});
             Hook(typeof(StatusManager),"Init",nameof(InitializingStatus),args:new[]{typeof(FightObject)});
@@ -41,6 +45,24 @@ namespace Aura.Core.Companions
             HarmonyMethod? H(string? name)=>name==null?null:new HarmonyMethod(typeof(NativeCompanions),name);
             var method=AccessTools.Method(type,target,args)??throw new MissingMethodException(type.FullName,target);
             hooks.Patch(method,H(pre),H(post),finalizer:H(final));
+        }
+        private static readonly FieldInfo OriginalGrowthUnit=AccessTools.Field(typeof(FightManager),"fightUnit");
+        private static void GrowthEnemyAdded()
+        {
+            try{active?.world.GrowthEnemyAdded();}
+            catch(Exception error){active?.world.GrowthIssue(error);}
+        }
+        private static void GrowthOutcome(FightUnit __instance)
+        {
+            try
+            {
+                if(active==null||FightManager.Instance is not FightManager fight||fight.IsFake||Witch.UI.Window.FightUI.IsReset||
+                    !ReferenceEquals(OriginalGrowthUnit.GetValue(fight),__instance))return;
+                string? kind=__instance switch{Fight_Win when fight.fightType==FightType.Win=>"Win",Fight_Escape when fight.fightType==FightType.Escape=>"Escape",
+                    Fight_Loss when fight.fightType==FightType.Loss=>"Loss",_=>null};
+                if(kind!=null)active.world.EndGrowthEncounter(kind);
+            }
+            catch(Exception error){active?.world.GrowthIssue(error);}
         }
         private static void OwnerRegistered(Partner __0,string __1)
         {
@@ -111,9 +133,10 @@ namespace Aura.Core.Companions
             entry.Unit=p;entry.Id=p.InstanceId;
             active.world.InitialAttributes(p,entry.Owner);
         }
-        internal void Prepare(Partner p,string? species,CompanionAttributes add)
+        internal void Prepare(Partner p,string? species,CompanionAttributes add,bool absolute=false)
         {
-            p.MaxHp=checked(p.MaxHp+add.Health);p.CurHp=p.MaxHp;p.Attack=checked(p.Attack+add.Attack);p.Defend=checked(p.Defend+add.Defense);
+            p.MaxHp=absolute?add.Health:checked(p.MaxHp+add.Health);p.CurHp=p.MaxHp;
+            p.Attack=absolute?add.Attack:checked(p.Attack+add.Attack);p.Defend=absolute?add.Defense:checked(p.Defend+add.Defense);
             p.ActionCount=p.MaxActionCount=checked(p.MaxActionCount+add.Actions);
             if(species==null)return;
             var row=Singleton<GameConfigManager>.Instance.GetOne(DataType.Enemy,species)??throw new InvalidOperationException("Missing captured form: "+species);

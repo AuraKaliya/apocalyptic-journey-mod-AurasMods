@@ -67,6 +67,8 @@ namespace Aura.Core.Companions
             public CompanionTargetPolicy TargetPolicy;
             public BorrowedTraits Traits;
             public bool CapturedForm,Retired,Preparing,Uncertain;
+            public bool AbsoluteGrowth;
+            public int IntentEnergy;
             public CompanionExit Exit;
             public CompanionReturnStatus ReturnStatus;
             public CardZone? Destination;
@@ -97,6 +99,7 @@ namespace Aura.Core.Companions
             RegisterCommand<DeployRequest>("Deploy",CheckDeploy,StageDeploy);
             RegisterCommand<EffectRequest>("CompanionCard",CheckEffect,StageEffect);
             RegisterCommand<WithdrawRequest>("Withdraw",CheckWithdrawal,StageWithdrawal);
+            RegisterCommand<GrowthSeat>("GrowthSeat",CheckGrowthSeat,StageGrowthSeat);
             RegisterCommand<ReturnAnswer>("CardReturn",CheckReturn,StageReturn);
             RegisterCommand<ActionWire>("CompanionActionFact",CheckReport,StageReport);
             networkProjection=network.RegisterMemberProjection("Companions.Battle.v1",PublishBattle,ReceiveBattle);
@@ -114,6 +117,9 @@ namespace Aura.Core.Companions
             networkProjection?.Dispose();
             foreach(var row in actors.Values){ClearControlMarker(row);row.Borrowed?.Restore(false);}
             battleCardSources.Clear();localCardSources.Clear();
+            liveEncounters.Clear();originalGrowthFields.Clear();verifiedEncounters.Clear();growthTickets.Clear();growthJoined.Clear();ownVerdicts.Clear();dirtyEncounters.Clear();growthArchive.Clear();scannedGrowth.Clear();
+            damagedGrowth.Clear();damagedGrowthFiles.Clear();
+            parties.Clear();writtenParties.Clear();readParties.Clear();failedPartyReads.Clear();paidParties.Clear();
             actors.Clear();actions.Clear();pendingUnits.Clear();replicas.Clear();retiredUnits.Clear();cardEffects.Clear();exits.Clear();
             localRoleInputs.Clear();roleOffers.Clear();roleDecks.Clear();observedRoleTurns.Clear();
             baselines.Clear();entryUnavailable.Clear();saves.Clear();previousDeployment.Clear();developmentRules.Clear();cardRules.Clear();replies.Clear();issued.Clear();
@@ -127,6 +133,7 @@ namespace Aura.Core.Companions
             if(s.Kind==ScopeKind.Adventure){saves.Remove(s);return;}
             if(s.Kind!=ScopeKind.Battle)return;
             ClearRoleBattle(s);
+            CloseGrowth(s);
             foreach(var k in battleCardSources.Keys.Where(k=>k.Scope.Equals(s)).ToArray())battleCardSources.Remove(k);
             foreach(var k in localCardSources.Keys.Where(k=>k.Scope.Equals(s)).ToArray())localCardSources.Remove(k);
             foreach(var k in actors.Keys.Where(k=>k.Item1.Equals(s)).ToArray())
@@ -190,6 +197,7 @@ namespace Aura.Core.Companions
             {entryUnavailable[battle]=Missing("The owner or adventure identity was unavailable at native battle entry.");return;}
             var save=AdventureKey(adventure);if(!save.IsSuccess){entryUnavailable[battle]=save.Error;return;}
             var owner=authority.LocalPlayer;
+            try{OpenGrowthEncounter(battle,save.Value);}catch(Exception e){GrowthIssue(e);}
             foreach(var rule in developmentRules.Values.Select(r=>r.Registration).Where(r=>r.Rule.Kind==CompanionRuleKind.Deployment))
             {
                 string collection=rule.Rule.Collection;
@@ -197,6 +205,7 @@ namespace Aura.Core.Companions
                 // Selection, training and all equipment must come from the same original document revision.
                 var load=!file.IsSuccess?Result<CompanionLoadout>.Failure(file.Error):file.Value.ReadDevelopment(collection,doc=>
                 {
+                    CaptureGrowthParty(battle,save.Value,owner,rule,doc);
                     if((string?)doc.Party[save.Value] is not string selected)return Result<CompanionLoadout>.Failure(Missing("No individual was selected at native battle entry."));
                     if(!CaptureCollectionFile.CanDeploy(doc,collections.CarryCapacity(collection),save.Value,selected))
                         return Result<CompanionLoadout>.Failure(Missing("本局原选个体未占用携带位，等待玩家调整下一次出战。"));
@@ -206,6 +215,7 @@ namespace Aura.Core.Companions
                 if(load.IsSuccess)log("event=companion.entry-loadout battle="+battle.InstanceId+" owner="+owner.Id+" individual="+load.Value.Individual+" fingerprint="+load.Value.Fingerprint);
                 else log("event=companion.entry-unavailable battle="+battle.InstanceId+" owner="+owner.Id+" rule="+rule.Id+" reason="+load.Error.Message);
             }
+            try{JoinForGrowth(battle,save.Value,owner.Id);}catch(Exception e){GrowthIssue(e);}
         }
         private static OwnerRef? Player(string id)=>id.Length==0?(OwnerRef?)null:new OwnerRef(OwnerKind.Player,id);
         private bool HasState(CombatUnitRef id)=>actors.TryGetValue((id.Battle,id.InstanceId),out var a)&&Same(id,a.Unit)&&!a.Data.Retired&&

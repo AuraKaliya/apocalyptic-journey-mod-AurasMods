@@ -37,11 +37,14 @@ namespace Aura.Core.Api.Companions
         public string? PartnerDefinition { get; }
         public bool UseCapturedForm { get; }
         public string? EquipmentMaterial { get; private set; }
+        public CompanionGrowthPlan? Growth { get; private set; }
         public CompanionRule(string localId,string collection,string name,CompanionRuleKind kind,CompanionAttributes attributes,
             int maximumLevel=1,string? slot=null,string? set=null,int pieces=0,string? species=null,string? partnerDefinition=null,bool useCapturedForm=false)
         {LocalId=localId;Collection=collection;Name=name;Kind=kind;Attributes=attributes;MaximumLevel=maximumLevel;Slot=slot;Set=set;Pieces=pieces;Species=species;PartnerDefinition=partnerDefinition;UseCapturedForm=useCapturedForm;}
         public CompanionRule WithEquipmentMaterial(string material)=>new CompanionRule(LocalId,Collection,Name,Kind,Attributes,MaximumLevel,Slot,Set,Pieces,Species,PartnerDefinition,UseCapturedForm)
-            {EquipmentMaterial=material};
+            {EquipmentMaterial=material,Growth=Growth};
+        public CompanionRule WithGrowth(CompanionGrowthPlan growth)=>new CompanionRule(LocalId,Collection,Name,Kind,Attributes,MaximumLevel,Slot,Set,Pieces,Species,PartnerDefinition,UseCapturedForm)
+            {EquipmentMaterial=EquipmentMaterial,Growth=growth??throw new ArgumentNullException(nameof(growth))};
     }
 
     public sealed class CompanionRuleRegistration
@@ -93,6 +96,7 @@ namespace Aura.Core.Api.Companions
         public IReadOnlyDictionary<string,int> Training { get; }
         public IReadOnlyDictionary<string,string> Equipment { get; }
         public IReadOnlyList<string> ActiveSets { get; }
+        public CompanionGrowthSnapshot? Growth { get; internal set; }
         internal CompanionLoadout(string collection,OwnerRef owner,string individual,string species,string rule,string partner,long revision,string fingerprint,
             CompanionAttributes attributes,IDictionary<string,int> training,IDictionary<string,string> equipment,IEnumerable<string> sets)
         {

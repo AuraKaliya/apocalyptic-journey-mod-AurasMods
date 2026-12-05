@@ -33,7 +33,7 @@ internal static class SpiritProgression
         if(!choices.IsSuccess)return Result<Unit>.Failure(choices.Error);
         if(!runtime.IsSuccess)return Result<Unit>.Failure(runtime.Error);
         var rules=new[]{
-            new CompanionRule("SpiritForm",Collection,"精灵出战",CompanionRuleKind.Deployment,new CompanionAttributes(),species:"*",partnerDefinition:Partner,useCapturedForm:true),
+            new CompanionRule("SpiritForm",Collection,"精灵出战",CompanionRuleKind.Deployment,new CompanionAttributes(),species:"*",partnerDefinition:Partner,useCapturedForm:true).WithGrowth(SpiritGrowthCatalog.Plan()),
             new CompanionRule("Vitality",Collection,"耐力训练",CompanionRuleKind.Training,new CompanionAttributes(health:2),maximumLevel:50),
             new CompanionRule("Strength",Collection,"攻击训练",CompanionRuleKind.Training,new CompanionAttributes(attack:1),maximumLevel:50),
             new CompanionRule("TenacityFlower",Collection,"勋绩之花",CompanionRuleKind.Equipment,new CompanionAttributes(health:8),maximumLevel:5,slot:"flower",set:"Terrias/Tenacity").WithEquipmentMaterial("Terrias/Essence"),
@@ -49,7 +49,8 @@ internal static class SpiritProgression
             if(!economy.IsSuccess)return Result<Unit>.Failure(economy.Error);
         }
         var carry=session.GetService<ICompanionCarryApi>();if(!carry.IsSuccess)return Result<Unit>.Failure(carry.Error);
-        var school=new SpiritSchool(dev.Value,owners.Value,combat.Value,projections.Value,scope.Value,choices.Value,views.Value,runtime.Value,gear.Value,carry.Value);
+        var growth=session.GetService<ICompanionGrowthApi>();if(!growth.IsSuccess)return Result<Unit>.Failure(growth.Error);
+        var school=new SpiritSchool(dev.Value,owners.Value,combat.Value,projections.Value,scope.Value,choices.Value,views.Value,runtime.Value,gear.Value,carry.Value,growth.Value);
         var controls=school.Register();if(!controls.IsSuccess)return controls;
         var ids=new List<string>();
         foreach(string row in new[]{"Summon","Recall","Heart","Mimic"})
@@ -98,11 +99,12 @@ internal static class SpiritProgression
         private readonly Dictionary<string,CombatUnitRef> withdrawals=new Dictionary<string,CombatUnitRef>(StringComparer.Ordinal);
         private readonly ArtifactInventoryPanel artifacts;
         private readonly ICompanionCarryApi carry;
+        private readonly ICompanionGrowthApi growth;
         private bool editDefault;
         internal SpiritSchool(ICompanionDevelopmentApi dev,ICompanionCollectionApi collections,ICompanionBattleApi battle,ICompanionProjectionApi projections,
-            IScopeLifecycle scopes,IChoiceApi choices,IViewApi views,ScopeRef runtime,ICompanionEquipmentApi gear,ICompanionCarryApi carry)
+            IScopeLifecycle scopes,IChoiceApi choices,IViewApi views,ScopeRef runtime,ICompanionEquipmentApi gear,ICompanionCarryApi carry,ICompanionGrowthApi growth)
         {this.dev=dev;this.collections=collections;this.battle=battle;this.projections=projections;this.scopes=scopes;this.choices=choices;this.views=views;this.runtime=runtime;
-         this.carry=carry;artifacts=new ArtifactInventoryPanel(gear,dev,Collection);}
+         this.carry=carry;this.growth=growth;artifacts=new ArtifactInventoryPanel(gear,dev,Collection);}
         internal Result<Unit> Register()
         {
             var panel=views.RegisterView(new ViewDefinition("SpiritSchool","1",ScopeKind.Adventure,new MountSpec(ViewSurface.Overlay,new ViewRect(.14f,.14f,.76f,.85f)),capturesInput:true),Render,Click);
@@ -204,6 +206,15 @@ internal static class SpiritProgression
             if(owned.IsSuccess&&owned.Value.Individuals.FirstOrDefault(x=>x.IsSettled&&x.Id==selected) is CapturedIndividual active)
             {
                 string Id()=>Guid.NewGuid().ToString("N");
+                var progress=growth.GetGrowth(Collection,active.Id,Deployment);
+                if(progress.IsSuccess)
+                {
+                    var g=progress.Value;var o=g.Origins;
+                    Label("等级 "+g.Level+"　经验 "+(g.NextLevelExperience==0?"已满":g.Experience+" / "+g.NextLevelExperience)+"　资质 "+g.Aptitude);
+                    Label("魔力 "+o.Magic+"　精神 "+o.Spirit+"　幸运 "+o.Luck+"　感知 "+o.Perception);
+                    Label("基础生命 "+g.Attributes.Health+"　攻击 "+g.Attributes.Attack+"　护甲 "+g.Attributes.Defense+"　意图能量 "+g.IntentEnergy);
+                }
+                else Label(progress.Error.Message);
                 Button("Select","设为本局出战精灵",()=>AsUnit(dev.SelectDeployment(ctx.Scope,Collection,active.Id,Id())));
                 Button("Deselect","清除本局出战选择",()=>AsUnit(dev.SelectDeployment(ctx.Scope,Collection,null,Id())));
                 foreach(var r in new[]{("Vitality","耐力"),("Strength","攻击")})

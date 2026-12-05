@@ -18,6 +18,9 @@ namespace Aura.Core.Companions
         private sealed class DeployRequest
         {
             public string Collection="",Rule="",RuleSignature="",Individual="",Species="",Fingerprint="",Play="",Card="";
+            public string GrowthProfile="";
+            public int GrowthLevel,GrowthAptitude;
+            public FormGrowthEvidence? GrowthForm;
             public long Revision;public List<Contribution> Contributions=new List<Contribution>();
         }
         private sealed class EffectRequest
@@ -45,6 +48,12 @@ namespace Aura.Core.Companions
             var value=api.PreviewLoadout(collection,chosen.Value,rule);if(!value.IsSuccess)return Result<DeployRequest>.Failure(value.Error);
             var s=value.Value;var result=new DeployRequest{Collection=collection,Rule=rule,RuleSignature=developmentRules[rule].Signature,Individual=s.Individual,
                 Species=s.Species,Fingerprint=s.Fingerprint,Revision=s.IndividualRevision.Value,Play=sourcePlay??""};
+            if(s.Growth!=null)
+            {
+                result.GrowthProfile=s.Growth.Profile;result.GrowthLevel=s.Growth.Level;result.GrowthAptitude=s.Growth.Aptitude;
+                var f=s.Growth.OriginalForm;
+                if(f!=null)result.GrowthForm=new FormGrowthEvidence{Source=f.Source,Variant=f.Variant,Rarity=f.Rarity,Health=f.BaseHp,Attack=f.BaseAttack,Armor=f.BaseDefense};
+            }
             foreach(var t in s.Training.OrderBy(k=>k.Key,StringComparer.Ordinal))result.Contributions.Add(new Contribution{Rule=t.Key,Signature=developmentRules[t.Key].Signature,Level=t.Value});
             var equipment=api.GetEquipment(collection);if(!equipment.IsSuccess)return Result<DeployRequest>.Failure(equipment.Error);
             var items=equipment.Value.ToDictionary(x=>x.Id,StringComparer.Ordinal);
@@ -72,6 +81,17 @@ namespace Aura.Core.Companions
             var components=new List<string>{Hash(p.Rule,p.RuleSignature,"1")};
             void Add(CompanionAttributes a,int n){hp+=(long)a.Health*n;atk+=(long)a.Attack*n;def+=(long)a.Defense*n;actions+=(long)a.Actions*n;}
             Add(spec.Attributes,1);
+            if(spec.Growth is CompanionGrowthPlan plan)
+            {
+                var raw=p.GrowthForm;string variant=raw?.Variant??p.Species;
+                var form=FindSpecies(plan,p.Species,variant)??(raw==null?null:FromCapture(plan,p.Species,variant,raw.Source,raw.Rarity,raw.Health,raw.Attack,raw.Armor));
+                if(form==null||form.Id!=p.GrowthProfile||p.GrowthLevel<1||p.GrowthLevel>plan.MaximumLevel||p.GrowthAptitude<0||p.GrowthAptitude>100)
+                    return Fail<WireUnit>(CoreErrorCode.InvalidInput,"原形成长档案、等级或资质不匹配。");
+                var resolved=Evaluate(plan,form,p.Individual,p.GrowthLevel,0,p.GrowthAptitude,p.GrowthLevel);
+                Add(resolved.Attributes,1);data.AbsoluteGrowth=true;data.IntentEnergy=resolved.IntentEnergy;
+                components.Add(GrowthTerm(resolved));
+            }
+            else if(p.GrowthProfile!=""||p.GrowthLevel!=0||p.GrowthAptitude!=0||p.GrowthForm!=null)return Fail<WireUnit>(CoreErrorCode.Conflict,"出战规则没有这份成长档案。");
             foreach(var part in p.Contributions.OrderBy(x=>x.Slot.Length>0).ThenBy(x=>x.Slot.Length>0?x.Slot:x.Rule,StringComparer.Ordinal))
             {
                 bool gear=part.Slot.Length!=0;

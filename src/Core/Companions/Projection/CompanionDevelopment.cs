@@ -34,7 +34,8 @@ namespace Aura.Core.Companions
         {
             string prior=Hash(r.LocalId,r.Collection,r.Name,r.Kind.ToString(),Invariant(r.Attributes.Health),Invariant(r.Attributes.Attack),
                 Invariant(r.Attributes.Defense),Invariant(r.Attributes.Actions),Invariant(r.MaximumLevel),r.Slot??"",r.Set??"",Invariant(r.Pieces),r.Species??"",r.PartnerDefinition??"",r.UseCapturedForm.ToString());
-            return r.EquipmentMaterial==null?prior:Hash(prior,r.EquipmentMaterial);
+            if(r.EquipmentMaterial!=null)prior=Hash(prior,r.EquipmentMaterial);
+            return r.Growth==null?prior:Hash(prior,JsonConvert.SerializeObject(r.Growth,Formatting.None));
         }
         private static bool ValidRule(CompanionRule r)
         {
@@ -42,6 +43,7 @@ namespace Aura.Core.Companions
                 r.MaximumLevel<1||r.MaximumLevel>10000||r.Attributes.Health<0||r.Attributes.Health>100000||r.Attributes.Attack<0||r.Attributes.Attack>10000||
                 r.Attributes.Defense<0||r.Attributes.Defense>10000||r.Attributes.Actions<0||r.Attributes.Actions>20)return false;
             if(r.EquipmentMaterial!=null&&(r.Kind!=CompanionRuleKind.Equipment||!Named(r.EquipmentMaterial)))return false;
+            if(r.Growth!=null&&(r.Kind!=CompanionRuleKind.Deployment||!ValidGrowth(r.Growth)))return false;
             return r.Kind switch
             {
                 CompanionRuleKind.Training=>r.Slot==null&&r.Set==null&&r.Pieces==0&&r.PartnerDefinition==null,
@@ -195,6 +197,15 @@ namespace Aura.Core.Companions
                 components.Add(Hash(r.Id,Signature(r.Rule),Invariant(n)));
             }
             Add(rule.Value,1);
+            CompanionGrowthSnapshot? growth=null;
+            if(rule.Value.Rule.Growth!=null)
+            {
+                var resolved=ReadGrowth(row,id,rule.Value);
+                if(!resolved.IsSuccess)return Result<CompanionLoadout>.Failure(resolved.Error);
+                growth=resolved.Value;
+                hp=checked(hp+growth.Attributes.Health);atk=checked(atk+growth.Attributes.Attack);def=checked(def+growth.Attributes.Defense);
+                components.Add(GrowthTerm(growth));
+            }
             foreach(var t in training.OrderBy(x=>x.Key,StringComparer.Ordinal))
             {
                 var source=Rule(c,t.Key,CompanionRuleKind.Training);if(!source.IsSuccess)return Result<CompanionLoadout>.Failure(source.Error);
@@ -213,7 +224,7 @@ namespace Aura.Core.Companions
             if(hp>1000000||atk>100000||def>100000||actions>20)return Fail<CompanionLoadout>(CoreErrorCode.InvalidInput,"The aggregate exceeds the supported battle attribute range.");
             long revision=(long)row["revision"]!;string fingerprint=Hash(c,owner.Id,id,species,Invariant(revision),Hash(components.ToArray()));
             return Result<CompanionLoadout>.Success(new CompanionLoadout(c,owner,id,species,deploy,rule.Value.Rule.PartnerDefinition!,revision,fingerprint,
-                new CompanionAttributes(hp,atk,def,actions),training,equipment,activeSets));
+                new CompanionAttributes(hp,atk,def,actions),training,equipment,activeSets){Growth=growth});
         }
     }
 }

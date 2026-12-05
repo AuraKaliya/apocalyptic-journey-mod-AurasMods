@@ -66,7 +66,7 @@ namespace Aura.Core.Companions
         {
             var values=new Dictionary<string,string>(StringComparer.Ordinal);
             if(closed||!scopes.IsAuthority)return values;
-            if(scope.Kind==ScopeKind.Adventure){var key=AdventureKey(scope);if(key.IsSuccess)values["save"]=key.Value;return values;}
+            if(scope.Kind==ScopeKind.Adventure){var key=AdventureKey(scope);if(key.IsSuccess){values["save"]=key.Value;try{WriteGrowthProjection(values,member,key.Value);}catch(Exception e){GrowthIssue(e);}}return values;}
             if(scope.Kind!=ScopeKind.Battle)return values;
             foreach(var item in cardTargets.Where(t=>t.Key.Battle.Equals(scope)))values["target/"+item.Key.Instance]=JsonConvert.SerializeObject(item.Value);
             foreach(var row in actors.Values.Where(a=>a.Unit.Battle.Equals(scope)).Select(a=>a.Data)
@@ -80,7 +80,7 @@ namespace Aura.Core.Companions
         private void ReceiveBattle(ScopeRef scope,IReadOnlyDictionary<string,string?> delta)
         {
             if(scope.Kind==ScopeKind.Adventure)
-            {if(delta.TryGetValue("save",out var key)){if(Digest(key))saves[scope]=key!;else saves.Remove(scope);}return;}
+            {if(delta.TryGetValue("save",out var key)){if(Digest(key))saves[scope]=key!;else saves.Remove(scope);}ReadGrowthProjection(scope,delta);return;}
             if(scope.Kind!=ScopeKind.Battle)return;
             foreach(var item in delta)
             {
@@ -159,6 +159,7 @@ namespace Aura.Core.Companions
         {
             if(closed||network==null||native==null||authority==null||!authority.IsProfileReady||!network.CurrentMembership.Connected||DateTime.UtcNow.Ticks<nextScan)return;
             nextScan=DateTime.UtcNow.AddMilliseconds(150).Ticks;
+            try{TickGrowth();}catch(Exception error){GrowthIssue(error);}
             if(Battle is not ScopeRef b)return;
             RefreshCardTargets(b);
             if(scopes.IsAuthority)foreach(var actor in actors.Values.Where(a=>a.Unit.Battle.Equals(b)&&a.ControlMarker!=null).ToArray())ObserveControlMarker(actor);
