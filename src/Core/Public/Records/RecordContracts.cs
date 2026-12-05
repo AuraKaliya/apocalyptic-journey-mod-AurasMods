@@ -16,7 +16,7 @@ namespace Aura.Core.Api.Records
 
     public enum RecordGapKind { State, RoundStart, Attribution, Random, Rules, Audio, Visual, Storage }
     public enum ContributionGroup { Player, Executor, Source, DamageType, Round, Battle }
-    public enum RecordObservationKind { PersonalDraw, ReplicaEffect, MediaCue, CardRejected, PhysicalCardPlay, NativeScene }
+    public enum RecordObservationKind { PersonalDraw, ReplicaEffect, MediaCue, CardRejected, PhysicalCardPlay, NativeScene, AdventureJournal }
 
     /// <summary>A local perspective of one adventure, including its separate battle instances across saves.</summary>
     public sealed class RecordInfo
@@ -151,6 +151,7 @@ namespace Aura.Core.Api.Records
     /// <summary>A private local observation anchored after the last authority sequence known at observation time.</summary>
     public sealed class RecordObservation
     {
+        public AdventureJournalEntry? Journey {get;internal set;}
         public RecordedNativeScene? Scene {get;internal set;}
         public string? CardInstance { get; internal set; }
         public string? PlayId { get; internal set; }

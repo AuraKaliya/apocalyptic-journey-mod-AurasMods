@@ -82,7 +82,9 @@ namespace Aura.Core.Rewards
                     var plan=(reward.Surface as IRewardGrantSource)?.Describe(row,claim);
                     var evidence=BeginGrant(reward,row.Id,access.Provider.Value,access.Module.Value,stage.Operation,plan);
                     if (plan!=null) row.GrantOperation=stage.Operation;
-                    reward.Surface.Claim(row,claim);
+                    var parent=JournalGrant;
+                    using(var observation=evidence==null?null:JourneyWindow?.Invoke(evidence.Player,evidence.Operation,"Reward.Delivered"))
+                    try{JournalGrant=evidence;reward.Surface.Claim(row,claim);}finally{JournalGrant=parent;}
                     CompleteGrant(reward,evidence);
                     if (!opening) { row.State = blessing ? RewardEntryState.Opened : RewardEntryState.Claimed; reward.Changed(row); }
                 }

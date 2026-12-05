@@ -55,14 +55,20 @@ namespace Aura.Core.Rewards
             var relic=rows[row].Relic!;
             return new RewardGrantPlan(RewardGrantKind.Relic,relic.data["Id"],relic.InstanceID,account.Wallet,row.Id,relic.InstanceID);
         }
-        private RewardGrantRecord? exitRecord;
+        private RewardGrantRecord? exitRecord,priorExitGrant;
+        private IDisposable? journalExit;
         internal void RecordSettlement(bool completed)
         {
             // The game's destructor must always run, including when a disk fails. A durable intent,
             // if already written, remains available for explicit reconciliation.
             try
             {
-                if (completed) { world.CompleteGrant(Ledger,exitRecord); return; }
+                if (completed)
+                {
+                    journalExit?.Dispose();journalExit=null;
+                    if(exitRecord!=null&&ReferenceEquals(world.JournalGrant,exitRecord))world.JournalGrant=priorExitGrant;
+                    world.CompleteGrant(Ledger,exitRecord);return;
+                }
                 var account=new NativeRewardAccount(receiver);
                 int expected=account.Wallet;
                 var amounts=window.RelicRewardList.Select(relic=>checked(70*int.Parse(relic.data["Rarity"]))).Concat(new[]{checked(Money+window.CardCount*10)}).ToArray();
@@ -71,6 +77,11 @@ namespace Aura.Core.Rewards
                     .Concat(window.RelicRewardList.Select(r=>r.InstanceID)).ToArray();
                 var plan=new RewardGrantPlan(RewardGrantKind.ExitConversion,null,null,expected,affected){Amounts=amounts};
                 exitRecord=world.BeginGrant(Ledger,"ExitConversion","Game","BattleRewardsUI",Ledger.SettlementOperation,plan);
+                if(exitRecord!=null)
+                {
+                    priorExitGrant=world.JournalGrant;world.JournalGrant=exitRecord;
+                    journalExit=world.JourneyWindow?.Invoke(exitRecord.Player,exitRecord.Operation,"Reward.Delivered");
+                }
             }
             catch(Exception ex){world.Log("event=reward.settlement-reconciliation scope="+Ledger.Scope.InstanceId+" reason="+ex.GetBaseException().Message);}
         }

@@ -40,18 +40,29 @@ namespace Aura.Core.Rewards
             CurrentAccount = NativeRewardAccount.Current;
             (native ??= new NativeRewardHooks(this,scopes)).Attach();
         }
+        internal event Action<string,string,string,string,string>? JourneyOrder;
+        internal event Action<RewardGrantReceipt>? JourneyNotice;
+        internal Func<string,string,string,IDisposable?>? JourneyWindow;
+        internal RewardGrantRecord? JournalGrant;
+        internal RewardGrantReceipt? JournalResult(OperationId id)
+        {
+            var account=CurrentAccount?.Invoke();if(account==null||grants==null)return null;
+            var view=grants.Read(account,id);return view.IsSuccess?view.Value:null;
+        }
         internal RewardGrantRecord? BeginGrant(RewardLedger reward,string entry,string provider,string module,OperationId operation,RewardGrantPlan? plan)
         {
             if (plan==null || grants==null) return null;
             if (!(reward.Surface is IRewardGrantSource source)) throw new InvalidOperationException("Native reward account is unavailable.");
             var record=grants.Begin(source.Account,reward,entry,provider,module,operation,plan);
             Log($"event=reward.grant-prepared scope={reward.Scope.InstanceId} operation={operation} save={record.Save} receiver={record.Player} entry={entry} kind={record.Kind} instance={record.Instance} walletBefore={record.Before} expectedWallet={record.Expected}");
+            JourneyOrder?.Invoke("Reward",record.Operation,record.Player,record.Kind.ToString(),record.NativeId??record.Entry);
             return record;
         }
         internal void CompleteGrant(RewardLedger reward,RewardGrantRecord? record)
         {
             if (record==null) return;
             grants!.Complete(((IRewardGrantSource)reward.Surface).Account,record);
+            if(JourneyNotice!=null&&JournalResult(new OperationId(record.Operation)) is RewardGrantReceipt fact)JourneyNotice(fact);
             Log($"event=reward.grant-observed scope={reward.Scope.InstanceId} operation={record.Operation} entry={record.Entry} receiver={record.Player}");
         }
         internal void CloseScope(ScopeRef scope)

@@ -76,6 +76,7 @@ namespace Aura.Core.Records
         {
             if(native!=null||closed)return;
             native=new NativeRecordHooks(this,log);
+            journeyHooks=new JourneyHooks(this);
             media=new NativeRecordMedia(this,log);
             transfers=new NativeRecordTransfers(this,log);
             Safe(()=>{var a=Single(ScopeKind.Adventure);if(a.HasValue)OpenAdventure(a.Value);var b=Single(ScopeKind.Battle);if(b.HasValue)OpenBattle(b.Value,false);});
@@ -85,6 +86,7 @@ namespace Aura.Core.Records
             if(closed)return;
             Safe(()=>{if(battle.HasValue)CloseBattle(battle.Value);if(adventure.HasValue)CloseAdventure(adventure.Value);});
             recordPreferences?.Dispose();recordPreferences=null;
+            journeyHooks?.Dispose();journeyHooks=null;CloseJourney();
             closed=true;transfers?.Dispose();transfers=null;companions.OriginalRecordSlot-=CaptureSlot;ClearTransfers();
             media?.Dispose();media=null;native?.Dispose();native=null;scopes.Changed-=ScopeChanged;network.Ticked-=Tick;network.MembershipChanged-=MemberChanged;
             network.RecordWindowReceived-=ReceiveWindowAck;projection.Dispose();
@@ -130,6 +132,7 @@ namespace Aura.Core.Records
         private void CloseAdventure(ScopeRef scope)
         {
             if(!adventure.HasValue||!adventure.Value.Equals(scope))return;
+            StopJourney(true);
             if(Authority&&nativeOrigin&&active!=null){Append(Fact(RecordEventKind.AdventureClosed,"adventure/"+scope.InstanceId,"close"));DeliverClosure(active);FlushProjection();}
             active=null;adventure=null;battle=null;battleId="";currentRound="";lastMapLevel=null;begun.Clear();actionOrigins.Clear();wireCache.Clear();nativeOrigin=false;
         }
@@ -268,6 +271,7 @@ namespace Aura.Core.Records
             if(active==null&&adventure.HasValue&&Authority)OpenAdventure(adventure.Value);
             if(Authority&&active!=null&&battle.HasValue&&battleId.Length==0)OpenBattle(battle.Value,native.StartWasObserved);
             if(checkpointDue&&active!=null&&battle.HasValue&&battleId.Length>0){checkpointDue=false;Capture(active,battle.Value);}
+            PollJourney();
             PollOriginalScene();
             if(projectionDirty&&clock.ElapsedMilliseconds-lastProjectionTick>=180)FlushProjection();
         });

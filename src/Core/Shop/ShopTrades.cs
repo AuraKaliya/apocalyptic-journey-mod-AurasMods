@@ -92,9 +92,26 @@ namespace Aura.Core.Shop
             return new ShopReceipt(o.Id,status,o.Quote.Actor,o.Quote.Entry?.Id??"refresh",o.Quote.Price,actualAmount??actual,o.Before,after,
                 new Revision(o.Window.Revision),reason,options,assets,target);
         }
+        internal event Action<string,string,string,string,string>? JourneyOrder;
+        internal event Action<ShopReceipt>? JourneyNotice;
+        internal Func<string,string,string,IDisposable?>? JourneyWindow;
+        internal object? JournalNativeItem {get;private set;}
+        internal ShopReceipt? JournalPayment(OperationId id)
+        {
+            var account=AccountFor(host);var row=account==null?null:Journal.Find(account,id);
+            return row!=null&&row.Phase is "Paid" or "Claiming" or "Delivered"?row.Receipt(ShopTradeStatus.ChoicePurchased):null;
+        }
+        internal ShopAsset[]? JournalBundle(OperationId id)
+        {
+            var account=AccountFor(host);var row=account==null?null:Journal.Find(account,id);
+            return row?.Phase=="Delivered"?row.Options.SingleOrDefault(o=>o.Id==row.Selection)?.Assets:null;
+        }
+        internal ShopReceipt? JournalResult(OperationId id)
+        {var read=ReadReceipt(host,id);return read.IsSuccess?read.Value:null;}
         private void Perform(Order order)
         {
             var backend=order.Window.Backend;var line=order.Line;
+            JourneyOrder?.Invoke("Shop",order.Id.Value,order.Quote.Actor.Id,line?.Kind.ToString()??"Refresh",line?.Definition??"");
             try
             {
                 if(line?.Kind!=ShopItemKind.SellCard&&order.Before<order.Price)
@@ -139,6 +156,7 @@ namespace Aura.Core.Shop
             }
             var prepared=Settlements.Begin(account,order.Id,order.Quote,order.Line,order.Price,order.Before,target);
             if(!prepared.New){order.Receipt=Settlements.Find(account,order.Id)!;return;}
+            using(var observation=JourneyWindow?.Invoke(account.Player,order.Id.Value,order.Quote.IsRefresh?"Shop.Refreshed":"Shop.Delivered"))
             try{effect();}
             catch(Exception ex){order.Receipt=Outcome(order,ShopTradeStatus.NeedsReconciliation,ex.GetBaseException().Message,target:target);}
             Settlements.Finish(account,prepared.Entry,order.Receipt!);
@@ -147,7 +165,9 @@ namespace Aura.Core.Shop
         private void DeliverOriginal(Order order,string? target)
         {
             var backend=order.Window.Backend;var line=order.Line!;
-            NativeTrade settled=target==null?backend.Trade(line,order.Price):backend.Enchant(line,target,order.Price);
+            var previous=JournalNativeItem;NativeTrade settled;
+            try{JournalNativeItem=line.Subject;settled=target==null?backend.Trade(line,order.Price):backend.Enchant(line,target,order.Price);}
+            finally{JournalNativeItem=previous;}
             if(settled.Delivered)
             {
                 order.Window.Consumed.Add(line.Key);Synchronize(order.Window);
@@ -328,7 +348,8 @@ namespace Aura.Core.Shop
                 if(existing.Selection!=null&&existing.Selection!=selected)return Failed<ShopReceipt>(CoreErrorCode.Conflict,"This transaction already chose a different option.");
                 if(!existing.Options.Any(o=>o.Id==selected))return Failed<ShopReceipt>(CoreErrorCode.InvalidInput,"Unknown frozen option.");
                 if(existing.Phase=="Prepared"||existing.Phase=="Cancelled")return Failed<ShopReceipt>(CoreErrorCode.Conflict,"These options were not purchased.");
-                var order=Journal.Claim(actor,id,selected);var fact=order.Receipt(order.Status);Log(fact);
+                ChoiceOrder order;using(JourneyWindow?.Invoke(actor.Player,id.Value,"Shop.Delivered"))order=Journal.Claim(actor,id,selected);
+                var fact=order.Receipt(order.Status);Log(fact);
                 PublishFact(fact,adventure.Value);return Result<ShopReceipt>.Success(fact);
             }catch(Exception ex){return Result<ShopReceipt>.Failure(JournalError(ex));}
         }
@@ -363,7 +384,8 @@ namespace Aura.Core.Shop
                                     if(binding==null)throw new InvalidOperationException("The original random listing was replaced.");
                                     price=live.FixedPrice?live.Price:binding.Native.Price;
                                 }
-                                var paid=Journal.Reveal(current,id,price);var fact=paid.Receipt(paid.Status);Log(fact);
+                                ChoiceOrder paid;using(JourneyWindow?.Invoke(current.Player,id.Value,"Shop.ChoicePurchased"))paid=Journal.Reveal(current,id,price);
+                                var fact=paid.Receipt(paid.Status);JourneyNotice?.Invoke(fact);Log(fact);
                                 if(orders.TryGetValue(id,out var liveOrder)){liveOrder.Receipt=fact;liveOrder.Window.Backend.RepaintRandom();}
                                 pendingFacts[id]=new QueuedFact(fact,adventure);
                             }
@@ -411,6 +433,7 @@ namespace Aura.Core.Shop
         }
         private void PublishFact(ShopReceipt receipt,ScopeRef scope)
         {
+            JourneyNotice?.Invoke(receipt);
             if(receipt.Status!=ShopTradeStatus.Delivered&&receipt.Status!=ShopTradeStatus.ChoicePurchased&&receipt.Status!=ShopTradeStatus.Refreshed)return;
             var begin=hostOps.BeginOperation(FactRequest(scope,receipt.Operation,receipt.Status,receipt.Actor));
             if(!begin.IsSuccess||!begin.Value.IsNew)return;

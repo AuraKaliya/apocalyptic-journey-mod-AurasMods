@@ -9,7 +9,7 @@ using Aura.Core.Api.Records;
 
 namespace AuraTools.Presentation
 {
-    internal sealed class RecordsPanel : IDisposable
+    internal sealed partial class RecordsPanel : IDisposable
     {
         private const int PageSize=12;
         private readonly IRecordApi records;
@@ -30,7 +30,7 @@ namespace AuraTools.Presentation
         private ContributionGroup group=ContributionGroup.Player;
         private string? battle,row;
         private int page;
-        private bool facts,choosingBattle;
+        private bool facts,choosingBattle,journal;
         private long? detail;
         private string message="";
 
@@ -87,7 +87,7 @@ namespace AuraTools.Presentation
             LeaveHistory();
             playback.Dispose();
             readOnly?.Dispose();readOnly=null;opened=null;selected=null;historical=null;row=null;battle=null;detail=null;
-            facts=false;choosingBattle=false;page=0;actions.Clear();factHistory.Clear();factCursor=0;message="";
+            ResetHistorical();facts=false;choosingBattle=false;journal=false;page=0;actions.Clear();factHistory.Clear();factCursor=0;message="";
         }
         private ViewComponent Render(ViewContext context)
         {
@@ -143,6 +143,15 @@ namespace AuraTools.Presentation
             }
             else if(selected==null)
             {
+                if(records is IHistoricalAdventureJournalApi original)
+                {
+                    if(viewingOldJournal)
+                    {
+                        HistoricalJournal(original,Label,Button);Button("CloseHistorical","关闭",Clear);
+                        return new ViewComponent("Body",ComponentKind.Scroll,children:rows);
+                    }
+                    Button("OriginalJournal","旧版冒险历程",()=>{viewingOldJournal=true;historicalOwner=scopes.HasLocalPlayer?scopes.LocalPlayer.Id:null;page=0;});
+                }
                 var list=records.ListRecords();
                 if(!list.IsSuccess)Label(list.Error.Message);
                 else if(list.Value.Count==0)Label("这个玩家尚无冒险记录。");
@@ -161,7 +170,34 @@ namespace AuraTools.Presentation
                 string id=selected.Id;
                 Label(selected.Name+"　"+(selected.Sealed?"已封存":"冒险记录")+"　视角 "+selected.Perspective);
                 Button("OpenReplay","回放、导出及隔离分析",()=>message=playback.Open(selected,scopes.LocalPlayer,detail));
-                Button("Records","所有冒险",()=>{selected=null;page=0;row=null;detail=null;battle=null;facts=false;choosingBattle=false;message="";});
+                Button("Records","所有冒险",()=>{journal=false;selected=null;page=0;row=null;detail=null;battle=null;facts=false;choosingBattle=false;message="";});
+                if(records is IAdventureJournalApi history)
+                {
+                    Button("Journal",journal?"返回战斗记录":"本人历程与有效时长",()=>{journal=!journal;page=0;detail=null;});
+                    if(journal)
+                    {
+                        var data=history.ReadJournal(id,page*PageSize,PageSize);
+                        if(!data.IsSuccess)Label(data.Error.Message);
+                        else
+                        {
+                            var model=data.Value;
+                            Label(model.PlayedMilliseconds.HasValue?(model.PartialDuration?"已记录游玩时间　":"有效游玩时间　")+
+                                TimeSpan.FromMilliseconds(model.PlayedMilliseconds.Value).ToString("c"):"有效游玩时间未知");
+                            foreach(var entry in model.Entries)
+                            {
+                                Label(entry.TimeUtc+"　"+entry.Title+(entry.Subject.Length==0?"":"　"+entry.Subject)+(entry.Choice.Length==0?"":"　"+entry.Choice));
+                                if(entry.WalletBefore.HasValue&&entry.WalletAfter.HasValue)Label("结算前后观察到的钱包　"+entry.WalletBefore+" → "+entry.WalletAfter);
+                                if(entry.OriginalOperation.Length>0)Label("原订单　"+entry.OriginalOperation);
+                                foreach(var change in entry.Changes)Label(change.Container+"　"+change.Definition+"　"+change.Before+" → "+change.After+
+                                    (change.Instance.Length==0?"":"　"+change.Instance));
+                            }
+                            if(page>0)Button("PrevJournal","上一页",()=>page--);
+                            if(model.HasMore)Button("NextJournal","下一页",()=>page++);
+                        }
+                        Button("CloseJournal","关闭",Clear);
+                        return new ViewComponent("Body",ComponentKind.Scroll,children:rows);
+                    }
+                }
                 if(detail.HasValue)
                 {
                     var query=records.QueryRecords(id,detail.Value-1,1);

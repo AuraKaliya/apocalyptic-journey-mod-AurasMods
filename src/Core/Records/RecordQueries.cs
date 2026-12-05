@@ -80,7 +80,9 @@ namespace Aura.Core.Records
             public Result<RecordInfo> SealRecording(string recordId)=>Query(owner=>
             {
                 var view=service.store.Resolve(owner,recordId);
-                return view.Info.Sealed?view.Info:service.store.Seal(view.Book,view.Info.LastSequence);
+                if(view.Info.Sealed)return view.Info;
+                service.FreezeJourneyClock(view.Book);
+                return service.store.Seal(view.Book,view.Info.LastSequence);
             },true);
             public Result<IReadOnlyList<RecordFact>> QueryRecords(string recordId,long afterSequence,int limit=128)=>Query<IReadOnlyList<RecordFact>>(owner=>
             {

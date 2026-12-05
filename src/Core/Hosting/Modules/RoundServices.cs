@@ -177,12 +177,14 @@ namespace Aura.Core.Hosting.Modules
             Cards.VisualBodyStamp=Projections.OriginalVisualBodyStamp;
             Inventory.CompletedMeal+=MediaSignals.OriginalMeal;
             Records.ConfigurePersonalRecords(Settings.Bind(host));
+            Records.ConfigureJourney(Settings.Bind(host));
             Workshop.AttachEmoji(NetworkActions, Settings.Bind(host));
             Content.ResourcesChanged += Settings.ResourcesChanged;
             Choices = new ChoiceRouter(Scopes,log);
             Careers.ConfigureBoard(Choices,Random,Operations,Effects);
             Careers.ConfigureDividends(Effects,Projections,CardWallets);
             Shops = new ShopService(Scopes, Operations, Registrations, Choices, dataRoot, log);
+            Records.BindJourneySettlements(Shops,Rewards);
             Views = new ViewHost(Scopes,log);
             CheckedPrizes=new Aura.Core.Rewards.CheckedCardRewardService(Scopes,Cards,NetworkActions,Operations,dataRoot,()=>Modes.CurrentSave,Content.OpeningSource,log);
             Familiars.ConfigureVictoryPrizes(CheckedPrizes);
