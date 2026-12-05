@@ -15,6 +15,7 @@ namespace Aura.Core.Adventure.Wallets
             if(!Authority||!ReferenceEquals(save,WalletNative.CurrentSave())||o.Save!=WalletNative.SaveId(save)||o.Host!=host.LocalPlayer.Id)return;
             if(o.Status==CardWalletStatus.Cancelled||o.Proposal==0)return;
             var disk=WalletNative.ReadAdventure(save);string? world=WalletNative.WorldMarker(disk,o),role=WalletNative.RoleMarker(disk,o);
+            RequireVictoryOrigin(disk,o);
             var held=WalletNative.HostRole(o.Actor);string? live=null;held?.SpecialVarMap?.TryGetValue(o.Field,out live);
             if(o.Status==CardWalletStatus.AwaitingOwner)
             {

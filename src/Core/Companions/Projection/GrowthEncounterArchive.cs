@@ -28,12 +28,15 @@ internal sealed partial class CompanionProjectionService
         // Each original member's immutable familiar admission is independent of carrying a captured spirit.
         public Dictionary<string,string> FamiliarSeats=new(StringComparer.Ordinal);
         public Dictionary<string,string> FamiliarCandidates=new(StringComparer.Ordinal);
+        [JsonProperty(NullValueHandling=NullValueHandling.Ignore)]
+        public SortedDictionary<string,string>? FamiliarGoldSources;
         internal bool Valid()=>Digest(Save)&&Named(Host)&&Digest(Id)&&Digest(Anchor)&&Ordinal>0&&
             (State=="Open"||State=="Win"||State=="Escape"||State=="Loss"||State=="Superseded")&&Rarity>=0&&
             Participants.Length<=128&&Winners.Length<=128&&Participants.All(x=>Named(x))&&Winners.All(x=>Participants.Contains(x))&&
             Entries!=null&&Entries.Count<=128&&Entries.All(x=>Participants.Contains(x.Key)&&Named(x.Value,64))&&
             FamiliarSeats!=null&&FamiliarSeats.Count<=128&&FamiliarSeats.All(x=>Participants.Contains(x.Key)&&Digest(x.Value))&&
-            FamiliarCandidates!=null&&FamiliarCandidates.Count<=128&&FamiliarCandidates.All(x=>Named(x.Key)&&Digest(x.Value));
+            FamiliarCandidates!=null&&FamiliarCandidates.Count<=128&&FamiliarCandidates.All(x=>Named(x.Key)&&Digest(x.Value))&&
+            (FamiliarGoldSources==null||FamiliarGoldSources.Count<=128&&FamiliarGoldSources.All(p=>FamiliarCandidates.ContainsKey(p.Key)&&!string.IsNullOrEmpty(p.Value)));
     }
     private sealed class GrowthSeat {public string Save="",Anchor="",Local="";}
     private sealed class PersonalVerdict
@@ -78,7 +81,8 @@ internal sealed partial class CompanionProjectionService
             if(growthArchive.TryGetValue(at,out var old))
             {
                 if(old.FamiliarCandidates.Count!=e.FamiliarCandidates.Count||old.FamiliarCandidates.Any(x=>!e.FamiliarCandidates.TryGetValue(x.Key,out var original)||original!=x.Value)||
-                    old.FamiliarSeats.Any(x=>e.FamiliarSeats.TryGetValue(x.Key,out var admitted)&&admitted!=x.Value))
+                    old.FamiliarSeats.Any(x=>e.FamiliarSeats.TryGetValue(x.Key,out var admitted)&&admitted!=x.Value)||
+                    !string.Equals(JsonConvert.SerializeObject(old.FamiliarGoldSources),JsonConvert.SerializeObject(e.FamiliarGoldSources),StringComparison.Ordinal))
                     throw new InvalidDataException("同一原战斗的入口玩家或使魔已经变更。");
                 if(old.Anchor!=e.Anchor||old.Ordinal!=e.Ordinal||old.State!="Open"&&e.State!="Open"&&old.State!=e.State)
                     throw new InvalidDataException("同一场原生战斗出现互斥的终局。");
@@ -180,7 +184,14 @@ internal sealed partial class CompanionProjectionService
             {
                 string member=player.Id;
                 if(!fight.TempRoleList.ContainsKey(member)||!save.roleTable.ContainsKey(member))continue;
-                var choice=CandidateFamiliarSelection(member);if(choice!=null&&Digest(choice))current.FamiliarCandidates[member]=choice;
+                var choice=CandidateFamiliarSelection(member);if(choice==null||!Digest(choice))continue;
+                current.FamiliarCandidates[member]=choice;
+                try
+                {
+                    if(FreezeFamiliarGold?.Invoke(save,member,choice) is string terms)
+                        (current.FamiliarGoldSources??=new SortedDictionary<string,string>(StringComparer.Ordinal))[member]=terms;
+                }
+                catch(Exception e){GrowthIssue(e);}
             }
         liveEncounters[battle]=current;originalGrowthFields[battle]=(fight,Witch.UI.UIManager.Instance?.GetUI<FightUI>("FightUI"),save);
         ObserveEncounter(battle);StoreEncounter(current,save);
@@ -191,6 +202,16 @@ internal sealed partial class CompanionProjectionService
     internal Func<string,string?>? CandidateFamiliarSelection;
     internal Func<string,string?>? FamiliarRunSelection;
     internal Action<string,string,string>? FamiliarVictory;
+    internal Func<SaveInfo,string,string,string?>? FreezeFamiliarGold;
+    internal (string Encounter,string Player,string Choice)[] PendingFamiliarGold(ScopeRef adventure,string hostMember)
+    {
+        var key=AdventureKey(adventure);
+        if(!key.IsSuccess||!scopes.IsAuthority||authority?.LocalPlayer.Id!=hostMember||GameSaveManager.GetNowSave() is not SaveInfo save)return Array.Empty<(string,string,string)>();
+        ReadHostGrowth(key.Value,save);
+        return growthArchive.Values.Where(e=>e.Host==hostMember&&e.Save==key.Value&&verifiedEncounters.Contains((e.Save,e.Id))&&!IsGrowthDamaged(e.Save,e.Id)&&
+            e.State=="Win"&&e.FamiliarGoldSources!=null).OrderBy(e=>e.Ordinal)
+            .SelectMany(e=>e.Winners.Where(w=>e.FamiliarGoldSources!.ContainsKey(w)&&e.FamiliarSeats.ContainsKey(w)).Select(w=>(e.Id,w,e.FamiliarSeats[w]))).ToArray();
+    }
     internal IReadOnlyList<string> ConfirmedFamiliarWins(ScopeRef adventure,string member,string selection)
     {
         var key=AdventureKey(adventure);if(!key.IsSuccess||!scopes.IsAuthority||GameSaveManager.GetNowSave() is not SaveInfo save)return Array.Empty<string>();

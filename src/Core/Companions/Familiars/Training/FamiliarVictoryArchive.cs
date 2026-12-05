@@ -64,6 +64,7 @@ internal sealed partial class FamiliarSelectionService
         foreach(var plan in selected.Training)
             PutWin("host",host.LocalPlayer.Id,new FamiliarWin{Host=host.LocalPlayer.Id,Player=member,Run=selected.Run,Choice=operation,
                 Partner=selected.Partner,Encounter=encounter,Plan=plan.Key,Source=plan.Value});
+        if(TrainingAdventure() is ScopeRef scope)ReconcileVictoryGold(scope);
     }
     private void CreditWins(string profile,ISet<string> awaitingDeparture)
     {

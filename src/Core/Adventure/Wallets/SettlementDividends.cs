@@ -24,6 +24,25 @@ namespace Aura.Core.Adventure.Wallets
 
         internal Func<string,bool> TradeReady=_=>false;
 
+        internal Func<WalletNativeFile,WalletOrder,bool>? VerifyVictoryGold;
+        private void RequireVictoryOrigin(WalletNativeFile disk,WalletOrder order)
+        {
+            if(order.VictoryPlan!=null&&VerifyVictoryGold?.Invoke(disk,order)!=true)
+                throw new InvalidOperationException("原存档尚不能证明这位参战者的胜利与受理金额。");
+        }
+        internal void AdmitVictoryGold(Data.Save.SaveInfo save,string member,string plan,string choice,string terms,string encounter,int amount)
+        {
+            if(!Authority||!ReferenceEquals(WalletNative.CurrentSave(),save)||!WalletNative.Digest(terms)||!WalletNative.Digest(encounter)||
+                string.IsNullOrWhiteSpace(member)||string.IsNullOrWhiteSpace(plan)||amount<=0||save.roleTable?.ContainsKey(member)!=true)
+                throw new InvalidOperationException("胜利分红对应的原冒险或玩家不可用。");
+            EnsureHost(save);
+            string provider=plan.Split('/')[0];
+            var row=new WalletOrder{Save=currentSave,Host=currentHost,Actor=member,Provider=provider,LocalId=plan+"/VictoryGold",
+                Version=terms,Card="FamiliarVictoryGold",VictoryPlan=plan,VictoryChoice=choice,SettlementOperation=encounter,SettlementStep="victory/"+plan,Step=1,Gold=amount};
+            RequireVictoryOrigin(WalletNative.ReadAdventure(save),row);
+            AcceptGoldEntry(row);
+        }
+
         internal void AdmitTrade(ScopeRef battle,string member,string provider,string name,string version,string definition,string origin,string intent,int before,int amount)
         {
             if(!Authority||!scopes.IsLive(battle)||!cards.Current.Equals(battle)||FightManager.Instance?.IsFake!=false||!WalletNative.Digest(intent)||

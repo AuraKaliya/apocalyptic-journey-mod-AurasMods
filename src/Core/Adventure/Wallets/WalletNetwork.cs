@@ -55,6 +55,7 @@ namespace Aura.Core.Adventure.Wallets
                     try
                     {
                         var actual=WalletNative.ReadAdventure(save);
+                        RequireVictoryOrigin(actual,order);
                         if(order.Status==CardWalletStatus.GoldAuthorized||order.Status==CardWalletStatus.SavingGold)
                         {
                             string? world=WalletNative.WorldMarker(actual,order),role=WalletNative.RoleMarker(actual,order);
@@ -92,6 +93,8 @@ namespace Aura.Core.Adventure.Wallets
                 WalletNative.CurrentSave() is not Data.Save.SaveInfo save||WalletNative.SaveId(save)!=o.Save||
                 network.CurrentMembership.Connected&&!network.CurrentMembership.Members.Contains(sender))return Fail("The original authenticated adventure reward is unavailable.");
             if(o.Profile.Length>0&&o.Profile!=r.Profile)return Fail("The native player profile changed.");
+            if(o.VictoryPlan!=null)try{RequireVictoryOrigin(WalletNative.ReadAdventure(save),o);}
+                catch(Exception){return Fail("The host cannot verify the original winner and admitted dividend.");}
             if(r.Kind=="cancel-trade")
             {
                 if(!WalletNative.Digest(o.Trade)||o.GoldReported||o.Status!=CardWalletStatus.AwaitingOwner&&o.Status!=CardWalletStatus.GoldAuthorized&&o.Status!=CardWalletStatus.Cancelled)

@@ -36,6 +36,7 @@ internal sealed partial class FamiliarSelectionService
         trainingStore=new FamiliarTrainingStore(files.Bind(host),operations.Bind(host));victories=records;trainingRoot=dataRoot;records.FamiliarVictory=ArchiveWin;
         records.HasFamiliarProgression=()=>trainingPlans.Count!=0;
         records.CandidateFamiliarSelection=CandidateFamiliar;
+        records.FreezeFamiliarGold=FreezeVictoryRules;
         records.FamiliarRunSelection=member=>
         {
             var save=GameSaveManager.GetNowSave();if(save==null)return null;
@@ -48,7 +49,10 @@ internal sealed partial class FamiliarSelectionService
     {
         DisposeTrainingAwards();scopes.Changed-=TrainingScopeChanged;pendingDepartures.Clear();network.Ticked-=TickTraining;trainingProjection?.Dispose();
         if(victories!=null){victories.HasFamiliarProgression=null;victories.CandidateFamiliarSelection=null;victories.FamiliarRunSelection=null;victories.FamiliarVictory=null;}
-        knownWins.Clear();trainingPlans.Clear();sourceHistory.Clear();
+        if(victories!=null)victories.FreezeFamiliarGold=null;
+        scopes.Released-=ReleaseVictoryAwards;if(victoryWallets!=null)victoryWallets.VerifyVictoryGold=null;
+        knownWins.Clear();trainingPlans.Clear();sourceHistory.Clear();victoryGoldRules.Clear();
+        admittedVictoryAwards.Clear();settledVictoryPlans.Clear();victoryProblems.Clear();
     }
     private static bool Signed(string? value)=>value!=null&&value.Length==64&&value.All(Uri.IsHexDigit);
     private static Result<T> TrainingFail<T>(CoreErrorCode code,string msg)=>Result<T>.Failure(code,msg);
@@ -97,6 +101,7 @@ internal sealed partial class FamiliarSelectionService
             foreach(var pending in pendingDepartures.Values.ToArray())PersistDeparture(pending);
             if(TrainingAdventure() is ScopeRef adventure)
             {
+                if(scopes.IsAuthority)try{ReconcileVictoryGold(adventure);}catch(Exception e){TrainingProblem(e.GetBaseException().Message);}
                 var choice=TrainingSelection(adventure);
                 foreach(var plan in (choice?.Training?.Keys.AsEnumerable()??trainingPlans.Keys).ToArray())
                 {
@@ -174,6 +179,9 @@ internal sealed partial class FamiliarSelectionService
             service.DropTraining(key,owner);return Trained();
         }
         public Result<Revision> RegisterOpeningBenefit(FamiliarTraitBinding binding)=>service.BindOpening(owner,binding,null);
+        public Result<Revision> RegisterVictoryGold(FamiliarVictoryGoldRule rule)=>service.BindVictoryGold(owner,rule,null);
+        public Result<Revision> UpdateVictoryGold(FamiliarVictoryGoldRule rule,Revision expected)=>service.BindVictoryGold(owner,rule,expected);
+        public Result<Unit> WithdrawVictoryGold(string plan,string kind,Revision expected)=>service.DropVictoryGold(owner,plan,kind,expected);
         public Result<Revision> UpdateOpeningBenefit(FamiliarTraitBinding binding,Revision expected)=>service.BindOpening(owner,binding,expected);
         public Result<Unit> WithdrawOpeningBenefit(string plan,string effectKind,Revision expected)=>service.WithdrawOpening(owner,plan,effectKind,expected);
         public Result<IReadOnlyList<string>> ListPlans()

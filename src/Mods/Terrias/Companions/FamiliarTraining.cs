@@ -23,6 +23,8 @@ internal static class FamiliarTraining
         var json=new UTF8Encoding(false,true).GetString(bytes.Value).TrimStart('\uFEFF');
         var source=api.Value.Register(new FamiliarTrainingPlan("Familiars","1",json));
         if(!source.IsSuccess)return Result<Unit>.Failure(source.Error);
+        var victory=api.Value.RegisterVictoryGold(new FamiliarVictoryGoldRule("Terrias/Familiars","BattleWinGold","1"));
+        if(!victory.IsSuccess)return Result<Unit>.Failure(victory.Error);
         foreach(var pair in new[]{("CombatStartBuff",FamiliarOpeningBenefit.Status),("CombatStartShield",FamiliarOpeningBenefit.Shield),("CombatStartHeal",FamiliarOpeningBenefit.Healing),
             ("CombatStartDraw",FamiliarOpeningBenefit.Draw),("CombatStartCard",FamiliarOpeningBenefit.Generate),
             ("CombatStartModifiedCard",FamiliarOpeningBenefit.GenerateTagged),("CombatStartEnemyBuffRandom",FamiliarOpeningBenefit.RandomEnemyStatus)})

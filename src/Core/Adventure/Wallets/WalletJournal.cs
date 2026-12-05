@@ -14,6 +14,7 @@ namespace Aura.Core.Adventure.Wallets
         public int Schema=1;
         public string Id="",Host="",Save="",Actor="",Provider="",LocalId="",Version="",Card="",Play="",Profile="";
         public string SettlementOperation="",SettlementStep="",Trade="";
+        [JsonProperty(NullValueHandling=NullValueHandling.Ignore)] public string? VictoryPlan,VictoryChoice;
         public int TradeBefore;
         internal bool FromSettlement=>!string.IsNullOrEmpty(SettlementOperation);
         public int Step,Gold,Truth,MoneyBefore,Multiplier,MoneyAfter,TruthBefore,Proposal;
@@ -31,6 +32,8 @@ namespace Aura.Core.Adventure.Wallets
             Truth.ToString(CultureInfo.InvariantCulture),MoneyBefore.ToString(CultureInfo.InvariantCulture),Multiplier.ToString(CultureInfo.InvariantCulture),MoneyAfter.ToString(CultureInfo.InvariantCulture)});
         internal static string Hash(IEnumerable<string> values)=>AtomicFileStore.Key(JsonConvert.SerializeObject(values));
         internal bool Valid()=>Schema==1&&WalletNative.Digest(Id)&&Id==Identity()&&WalletNative.Digest(Save)&&!string.IsNullOrEmpty(Host)&&!string.IsNullOrEmpty(Actor)&&
+            (VictoryPlan==null?VictoryChoice==null&&!(FromSettlement&&Card=="FamiliarVictoryGold"&&SettlementStep.StartsWith("victory/",StringComparison.Ordinal)):WalletNative.Digest(VictoryChoice))&&
+            (VictoryPlan==null||Card=="FamiliarVictoryGold"&&LocalId==VictoryPlan+"/VictoryGold"&&SettlementStep=="victory/"+VictoryPlan&&WalletNative.Digest(SettlementOperation)&&WalletNative.Digest(Version))&&
             !string.IsNullOrEmpty(Provider)&&!string.IsNullOrEmpty(LocalId)&&!string.IsNullOrEmpty(Card)&&!string.IsNullOrEmpty(Version)&&
             (FromSettlement?SettlementStep.Length>0&&Truth==0&&(Gold>0||WalletNative.Digest(Trade)):Guid.TryParseExact(Play,"N",out _))&&Step>0&&(Gold>=0||WalletNative.Digest(Trade))&&Truth>=0&&(Gold!=0||Truth>0||WalletNative.Digest(Trade))&&Enum.IsDefined(typeof(CardWalletStatus),Status);
         internal CardWalletReceipt Receipt(string? reason=null)=>new CardWalletReceipt(Id,Actor,Save,Play,Step,Card,

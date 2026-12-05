@@ -101,6 +101,9 @@ public interface IFamiliarTrainingApi
     Result<Revision> RegisterOpeningBenefit(FamiliarTraitBinding binding);
     Result<Revision> UpdateOpeningBenefit(FamiliarTraitBinding binding,Revision expected);
     Result<Unit> WithdrawOpeningBenefit(string plan,string effectKind,Revision expected);
+    Result<Revision> RegisterVictoryGold(FamiliarVictoryGoldRule rule);
+    Result<Revision> UpdateVictoryGold(FamiliarVictoryGoldRule rule,Revision expected);
+    Result<Unit> WithdrawVictoryGold(string plan,string effectKind,Revision expected);
     Result<FamiliarRosterSnapshot> GetOwnRoster(ScopeRef scope,string plan);
     Result<TrainedFamiliar> GetRunSnapshot(ScopeRef adventure,string plan);
     Result<Unit> Rename(ScopeRef scope,string plan,string partner,string name,Revision expected,string intent);

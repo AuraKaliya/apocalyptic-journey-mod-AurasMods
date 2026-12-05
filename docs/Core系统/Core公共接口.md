@@ -823,3 +823,7 @@ Companions.FamiliarTraining 提供 IFamiliarTrainingApi。提供者登记已发�
 通过 Combat.Difficulties 取得的服务可扩展为 ICardGainDifficultyApi。提供者声明原 Hard、各级物理 Buff、随机临时诅咒门槛、下一笔费用和结束个人回合的门槛。Core 固定受理该回合时的声明、原生角色及视图，按实体标识去重，并以准确的玩家本地 Buff 核对实层。两个不同规则同轮争用一个原计数 Buff 时，报告来源冲突，其他独立计数仍可使用。取消或未付的卡不会消耗已接受的下一次加费。原回合结束时释放其临时费用和计数。[公开契约](../../src/Core/Public/Combat/Difficulties/CardGainDifficulty.cs)
 
 `FamiliarTraitBinding` 还支持本人抽牌、生成原牌、为生成原件附加运行时标签、房主随机敌人状态，以及一项等概率的个人收益。提供者通过 `FamiliarOpeningOption` 声明状态、百分比治疗和回能的可选项。Core 将选择与原开场绑定，实际持有人使用同一笔手牌操作处理原生溢出并保留原单。敌人由房主写，原牌、治疗和能量由本人写。[开场示例](../Terrias内容/使魔个人培养与最终祝福.md)
+
+### 使魔胜利分红
+
+`IFamiliarTrainingApi.RegisterVictoryGold` 将提供者培养表中的具名效果绑定到原玩家的金币。同表多项收益先求和。房主使用原冒险的胜利凭据和个人出发选择受理，玩家从原钱包得到一笔原生实收。更新或撤回只影响之后新进的战斗。接口共用 `Companions.FamiliarTraining` 能力和既有冒险钱包回执。[胜利分红契约](../../src/Core/Public/Companions/Familiars/FamiliarVictoryRewards.cs) · [玩家流程](../Terrias内容/使魔个人培养与最终祝福.md#胜利金币)

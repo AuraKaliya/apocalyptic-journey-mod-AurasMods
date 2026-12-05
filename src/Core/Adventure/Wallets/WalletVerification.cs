@@ -12,8 +12,9 @@ namespace Aura.Core.Adventure.Wallets
         private readonly Dictionary<string,string> completedGoldErrors=new Dictionary<string,string>(StringComparer.Ordinal);
         private readonly Dictionary<string,string> replicaErrors=new Dictionary<string,string>(StringComparer.Ordinal);
         private DateTime nextAudit;
-        private static void RequireSavedGold(WalletOrder o,WalletNativeFile disk)
+        private void RequireSavedGold(WalletOrder o,WalletNativeFile disk)
         {
+            RequireVictoryOrigin(disk,o);
             if(!WalletNative.TryGold(o.GoldSeal,o,out int primary)||o.GoldPrimary!=primary||WalletNative.RoleMarker(disk,o)!=o.GoldSeal||
                 WalletNative.WorldMarker(disk,o)!=Sealed(o,o.GoldSeal))throw new InvalidDataException("The original upstream adventure or role gold receipt is absent or differs.");
         }
