@@ -31,14 +31,14 @@ internal static partial class WunaSolar
         var equipment=world.Value.RegisterEquipmentEffects(Role,"1",new[]{"sun_orbit_mirror","sun_bottle","blazing_sundial","burning_calamity_wind_belt","solar_witch","miniature_sunwheel","solar_phase_dial"}.Select(id=>Solar+id).ToArray(),HostEquipment,Radiance);
         return equipment.IsSuccess?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(equipment.Error);
     }
-    private static void ResolveCanopy(ICareerWorldTurn turn)
+    private static void ResolveCanopy(CareerActorCard turn)
     {
-        if(turn.FieldApplication is not FieldApplication original||turn is not ICareerCardOperations cards)return;
+        if(turn.FieldApplication is not FieldApplication original)return;
         switch(original.Definition)
         {
             case Solar+"scorching_canopy_card":
                 turn.AddBuff(Burn,2,CareerTargets.All);
-                if(turn.Buff(Cloak)>0)ClearBurn(turn);
+                if(turn.Buff(Cloak)>0){turn.RemoveBuff(Burn);turn.RemoveBuff(BodyBurn);}
                 break;
             case Solar+"canopy_return":
                 if(turn.Buff(Cloak)==0)turn.AddBuff(Burn,3);
@@ -55,10 +55,10 @@ internal static partial class WunaSolar
                 turn.AddBuff(Burn,3,CareerTargets.Enemies);
                 if(original.Before.Field!=Canopy)return;
                 turn.AddBuff("buff_rotten",1,CareerTargets.Enemies);
-                foreach(string enemy in cards.GetUnits(CareerTargets.Enemies))
+                foreach(string enemy in turn.GetUnits(CareerTargets.Enemies))
                 {
-                    var choices=cards.GetUnitBuffs(enemy,CareerBuffPolarity.Positive).Keys.OrderBy(id=>id,StringComparer.Ordinal).Select(id=>new RandomCandidate(id)).ToArray();
-                    if(choices.Length!=0)cards.RemoveUnitBuff(enemy,cards.DrawRandom("CanopyEclipse",choices));
+                    var choices=turn.GetUnitBuffs(enemy,CareerBuffPolarity.Positive).Keys.OrderBy(id=>id,StringComparer.Ordinal).Select(id=>new RandomCandidate(id)).ToArray();
+                    if(choices.Length!=0)turn.RemoveUnitBuff(enemy,turn.DrawRandom("CanopyEclipse",choices));
                 }
                 break;
         }

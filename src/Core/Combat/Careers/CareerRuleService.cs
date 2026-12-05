@@ -33,6 +33,7 @@ namespace Aura.Core.Combat.Careers
             internal CareerRule Spec=null!;
             internal string Provider="";
             internal Revision Revision;
+            internal readonly Dictionary<SessionAccess,Action<CareerActorCard>> ActorCards=new();
             internal readonly Dictionary<SessionAccess,Action<ICareerTurn>> Handlers=new Dictionary<SessionAccess,Action<ICareerTurn>>();
         }
         private sealed class Active
@@ -102,7 +103,7 @@ namespace Aura.Core.Combat.Careers
         private static bool ValidId(string? id)=>id!=null&&id.Length>0&&id.Length<=220&&!id.Any(char.IsControl);
         private static bool Same(IReadOnlyList<string> a,IReadOnlyList<string> b)=>a.Count==b.Count&&a.All(b.Contains);
         private static bool Same(CareerRule a,CareerRule b)=>a.Version==b.Version&&Same(a.Skills,b.Skills)&&Same(a.Cards,b.Cards)&&
-            Same(a.Buffs,b.Buffs)&&Same(a.WatchedBuffs,b.WatchedBuffs)&&Same(a.PartyHandTags,b.PartyHandTags)&&Same(a.OnceHandTags,b.OnceHandTags)&&
+            Same(a.ProjectionCards,b.ProjectionCards)&&Same(a.Buffs,b.Buffs)&&Same(a.WatchedBuffs,b.WatchedBuffs)&&Same(a.PartyHandTags,b.PartyHandTags)&&Same(a.OnceHandTags,b.OnceHandTags)&&
             a.PartyHandSkill==b.PartyHandSkill&&a.PartyHandCooldown==b.PartyHandCooldown&&Same(a.Equipment,b.Equipment)&&SameOriginGrants(a,b)&&SameMilestones(a,b)&&Same(a.PersonalRecordFields,b.PersonalRecordFields)&&SameCounters(a,b);
         private Result<Revision> Save(SessionAccess caller,CareerRule rule,Action<ICareerTurn> handler,Revision? expected)
         {
@@ -111,6 +112,7 @@ namespace Aura.Core.Combat.Careers
             if(handler==null||rule==null||!Own(rule.Career)||!ValidId(rule.Version)||new[]{rule.Skills,rule.Cards,rule.Buffs,rule.WatchedBuffs,rule.PartyHandTags}
                 .Any(group=>group.Count>256||group.Any(x=>!ValidId(x))||group.Distinct().Count()!=group.Count)||
                 rule.Skills.Concat(rule.Cards).Concat(rule.Buffs).Concat(rule.Equipment).Any(x=>!Own(x))||rule.Equipment.Distinct().Count()!=rule.Equipment.Count||rule.Equipment.Count>256||rule.Skills.Intersect(rule.Cards).Any()||
+                rule.ProjectionCards.Distinct().Count()!=rule.ProjectionCards.Count||rule.ProjectionCards.Except(rule.Cards).Any()||
                 rule.PersonalRecordFields.Count>32||rule.PersonalRecordFields.Any(f=>!ValidId(f)||!f.StartsWith(caller.Provider.Value+".",StringComparison.Ordinal))||
                 rule.PersonalRecordFields.Distinct().Count()!=rule.PersonalRecordFields.Count||
                 !ValidOrigins(rule)||!ValidMilestones(rule)||!ValidCounters(caller.Provider.Value,rule)||rule.OnceHandTags.Any(x=>!rule.PartyHandTags.Contains(x))||rule.PartyHandTags.Count>0&&(rule.PartyHandSkill==null||!rule.Skills.Contains(rule.PartyHandSkill)||rule.PartyHandCooldown<1))
@@ -131,7 +133,8 @@ namespace Aura.Core.Combat.Careers
             if(!registration.Handlers.ContainsKey(caller))
             {
                 registration.Handlers.Add(caller,handler);
-                var initial=registration;caller.OnClose(()=>{initial.Handlers.Remove(caller);if(initial.Handlers.Count==0&&declarations.TryGetValue(rule.Career,out var current)&&current==initial)Forget(rule.Career,initial);});
+                if(rule.ProjectionAction!=null)registration.ActorCards.Add(caller,rule.ProjectionAction);
+                var initial=registration;caller.OnClose(()=>{initial.Handlers.Remove(caller);initial.ActorCards.Remove(caller);if(initial.Handlers.Count==0&&declarations.TryGetValue(rule.Career,out var current)&&current==initial)Forget(rule.Career,initial);});
             }
             return Result<Revision>.Success(registration.Revision);
         }
@@ -184,6 +187,7 @@ namespace Aura.Core.Combat.Careers
         }
         internal void Row(ScriptExecutor? executor,CareerMoment moment)
         {
+            if(Aura.Core.Companions.CompanionProjectionService.UseActorCard(executor,moment))return;
             try
             {
                 if(moment==CareerMoment.BuffCleared&&executor?.Self!=null)PartyBuffRemoved(executor);

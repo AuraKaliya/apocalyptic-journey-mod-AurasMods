@@ -35,6 +35,12 @@ internal sealed partial class CompanionProjectionService
     {
         if(card.Unavailable||!frame.Live())return false;
         if(!card.NativeProgram)return true;
+        if(card.CareerProgramVersion!=null)
+        {
+            var program=frame.AcceptedProgram??=Aura.Core.Combat.Careers.CareerScriptBridge.Current?.CaptureActorCard(card.Id);
+            if(program==null||!program.Available())throw new RoleOwnerPending("原职业牌或场地的投影声明已退出。");
+            if(card.CareerProgramVersion!=program.Signature){card.CareerProgramVersion=program.Signature;card.Prepared=false;}
+        }
         card.Config??=new DataConfig(card.Id,DataType.Card);
         if(card.Attachment.Length>0)card.Enchantment??=new DataConfig(card.Attachment,DataType.EnchTag);
         if(!SameRoleScript(card.Config,card.Id,card.Source,DataType.Card)||card.Enchantment!=null&&!SameRoleScript(card.Enchantment,card.Attachment,card.AttachmentSource,DataType.EnchTag))
@@ -105,6 +111,7 @@ internal sealed partial class CompanionProjectionService
             frame.Actor.dynamicVariables["UseCount"]=1;
             for(int i=0;i<count&&frame.Live();i++)
             {
+                frame.EffectStep=i+1;
                 if(card.Enchantment!=null)RunNativeRoleScript(card.Enchantment,"UseScript",frame);
                 RunNativeRoleScript(card.Config,"UseScript",frame);
             }

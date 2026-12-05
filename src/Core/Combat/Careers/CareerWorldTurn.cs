@@ -63,7 +63,7 @@ namespace Aura.Core.Combat.Careers
                     Moment==CareerMoment.Skill?host.observingMediaSkill?.Operation??"":CombatCardService.CurrentEffectStep??host.cards.DispatchPlay??"");}
             }
             public BattleFieldSnapshot SharedField {get{CheckRead();return host.ReadField(source,Battle).Value;}}
-            public FieldApplication? FieldApplication {get{CheckRead();return Moment==CareerMoment.FieldResolved?host.fieldDelivery:null;}}
+            public FieldApplication? FieldApplication {get{CheckRead();return Moment==CareerMoment.FieldResolved?(ActorFrame?.Field??host.fieldDelivery):null;}}
             public string? OriginalCard {get{CheckRead();return frozenTradePhysical??(host.cards.Source as NativeCombatCards)?.PhysicalSource(executor);}}
             public void ChooseOneHand(string title,Action<ICareerWorldTurn,CombatCardView,CardCostQuote> selected)
             {

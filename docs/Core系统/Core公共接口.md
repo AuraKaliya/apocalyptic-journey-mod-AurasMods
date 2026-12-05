@@ -801,3 +801,7 @@ ICareerFormTurn.AvailableForms 按本地真实职业表与解锁状态返回可�
 ## 已付款卡牌的个人检定奖励
 
 `Rewards.CheckedCardPrizes` 提供 `ICheckedCardRewardApi`。注册和更新把原卡、阈值、遗物阶数、未获优先及具名排除固化到提供者的修订。Core 为一笔原付款使用第一个成功效果步及本人的原生检定，原冒险批准后才实际交付。可按本人冒险查询原出牌、骰点、遗物真实栏位与抽牌回执。原件矛盾时返回待核原因。[契约](../../src/Core/Public/Rewards/CheckedCardRewards.cs) · [原生流程与验收](../Terrias内容/幸运大奖B与检定奖励.md)
+
+### 职业牌供伙伴投影执行
+
+提供者通过 `CareerRule.WithProjectionCards` 登记本职业允许投影的卡和具名版本的效果。原牌脚本通过原有 `Use`、`Prepare` 接点调用。Core 将原行动和场地结果交给 `CareerActorCard`，提供者可操作该行动体、其相对目标和当下手牌。真人牌和投影牌可共用同一份公式。本次已受理的动作按原版本完成；新的动作只采用当前有效的声明。全部等价提供者均已退出时返回原牌不可用。参见[投影流程](../Terrias内容/魔女投影与原生伙伴行动.md)。

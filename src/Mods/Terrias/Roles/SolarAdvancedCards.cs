@@ -15,13 +15,13 @@ internal static partial class WunaSolar
         "impurity_purge",Wheel,"eclipse_hex","solar_scorching_light","burning_calamity","burning_crown_oath",
         "morning_light_bulwark","solar_origin_core","ember_tower","gathered_flame_cycle","smoke_erosion","afterglow_omen_card"};
     private static int Capped(long value)=>(int)Math.Clamp(value,0L,int.MaxValue);
-    private static int SunValue(ICareerTurn turn,int basis,int targetBurn=0,int extraFlame=0)
+    private static int SunValue(CareerActorCard turn,int basis,int targetBurn=0,int extraFlame=0)
     {
         long flame=(long)turn.Buff(Flame)+extraFlame;
         long coefficient=2L*turn.Buff(Radiance)+flame/3+targetBurn/2;
         return Capped(basis+coefficient*(turn.Buff(Crown)>0?2:1));
     }
-    private static void DescribeSun(ICareerCardOperations turn)
+    private static void DescribeSun(CareerActorCard turn)
     {
         switch(turn.Definition)
         {
@@ -31,7 +31,7 @@ internal static partial class WunaSolar
             case Solar+"morning_light_bulwark":turn.SetShieldDisplay(SunValue(turn,6));break;
         }
     }
-    private static void ConvertStatuses(ICareerCardOperations turn,string? unit,bool negativeOnly)
+    private static void ConvertStatuses(CareerActorCard turn,string? unit,bool negativeOnly)
     {
         if(unit==null)return;
         var original=turn.GetUnitBuffs(unit,negativeOnly?CareerBuffPolarity.Negative:CareerBuffPolarity.Any);
@@ -44,7 +44,7 @@ internal static partial class WunaSolar
         }
         if(total>0)turn.ChangeUnitBuff(unit,Burn,Capped(total));
     }
-    private static void TransferBurn(ICareerCardOperations turn)
+    private static void TransferBurn(CareerActorCard turn)
     {
         turn.AddBuff(Radiance,2);
         int burn=turn.Buff(Burn);if(burn==0)return;
@@ -55,7 +55,7 @@ internal static partial class WunaSolar
         var self=turn.GetUnits(CareerTargets.Self).SingleOrDefault();
         if(self!=null){int moved=turn.RemoveUnitBuffStacks(self,Burn);if(moved>0)turn.ChangeUnitBuff(target,Burn,moved);}
     }
-    private static void SpreadBurn(ICareerCardOperations turn)
+    private static void SpreadBurn(CareerActorCard turn)
     {
         var selected=turn.GetUnits(CareerTargets.Selected).FirstOrDefault();if(selected==null)return;
         int level=turn.GetStacks(selected,Burn);if(level==0)return;
@@ -64,7 +64,7 @@ internal static partial class WunaSolar
             turn.ChangeUnitBuff(other,Burn,share);
         turn.TriggerBuff(Burn,"StartRound",CareerTargets.Selected);
     }
-    private static void PlayAdvanced(ICareerCardOperations turn)
+    private static void PlayAdvanced(CareerActorCard turn)
     {
         switch(turn.Definition)
         {
@@ -75,7 +75,7 @@ internal static partial class WunaSolar
                 turn.AddBuff(Flame,5);turn.Damage(SunValue(turn,8,turn.Buff(Burn,CareerTargets.Selected)));
                 turn.AddBuff(Burn,2,CareerTargets.Selected);break;
             case Solar+"solar_phase_tuning":
-                int discarded=turn.Cards().Where(c=>c.Zone==CardZone.Hand).ToArray().Count(c=>turn.DiscardHandCard(c.InstanceId));
+                int discarded=turn.Hand().Count(turn.DiscardHandCard);
                 if(discarded>0)turn.AddBuff(Radiance,discarded);turn.Draw(3);break;
             case Solar+"scorching_flow_reclaim":
                 var target=turn.GetUnits(CareerTargets.Selected).FirstOrDefault();
@@ -87,13 +87,6 @@ internal static partial class WunaSolar
                 }
                 break;
             case Solar+"impurity_purge":ConvertStatuses(turn,turn.GetUnits(CareerTargets.Self).FirstOrDefault(),true);break;
-            case Solar+Wheel:
-                int use=Capped((long)turn.ReadBattleValue("FlamewheelUses")+1);
-                turn.SetBattleValue("FlamewheelUses",use);
-                if(turn.PlayId!=null)turn.WriteText("Flamewheel/"+turn.PlayId,use.ToString(System.Globalization.CultureInfo.InvariantCulture));
-                turn.ModifyCost(new CostModifierSpec("Solar.Flamewheel",CostLifetime.Battle,CostTarget.Both,CostSelector.Definition,Solar+Wheel,add:use));
-                for(long i=0;i<2L*use&&turn.Buff(Burn,CareerTargets.Enemies)>0;i++)turn.TriggerBuff(Burn,"StartRound",CareerTargets.Enemies);
-                break;
             case Solar+"eclipse_hex":
                 turn.AddBuff(Burn,Math.Max(8,turn.Buff(Burn,CareerTargets.Selected)),CareerTargets.Selected);
                 turn.TriggerBuff(Burn,"StartRound",CareerTargets.Selected);break;
@@ -107,7 +100,7 @@ internal static partial class WunaSolar
                 if(fuel>=2){turn.AddBuff(Burn,fuel/2,CareerTargets.Enemies);turn.TriggerBuff(Burn,"StartRound",CareerTargets.Enemies);}break;
             case Solar+"morning_light_bulwark":turn.GainShield(SunValue(turn,6));break;
             case Solar+"solar_origin_core":
-                int burned=turn.Cards().Where(c=>c.Zone==CardZone.Hand).ToArray().Count(c=>turn.Burn(c.InstanceId));
+                int burned=turn.Hand().Count(turn.BurnHandCard);
                 if(burned>0)turn.ChangeEnergy(burned);break;
             case Solar+"ember_tower":
                 var subject=turn.GetUnits(CareerTargets.Self).FirstOrDefault();
@@ -123,6 +116,14 @@ internal static partial class WunaSolar
                 ConvertStatuses(turn,turn.GetUnits(CareerTargets.Selected).FirstOrDefault(),false);
                 if(turn.Buff(Crown)==0)ConvertStatuses(turn,turn.GetUnits(CareerTargets.Self).FirstOrDefault(),false);break;
         }
+    }
+    private static void PlayWheel(ICareerCardOperations turn)
+    {
+        int use=Capped((long)turn.ReadBattleValue("FlamewheelUses")+1);
+        turn.SetBattleValue("FlamewheelUses",use);
+        if(turn.PlayId!=null)turn.WriteText("Flamewheel/"+turn.PlayId,use.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        turn.ModifyCost(new CostModifierSpec("Solar.Flamewheel",CostLifetime.Battle,CostTarget.Both,CostSelector.Definition,Solar+Wheel,add:use));
+        for(long i=0;i<2L*use&&turn.Buff(Burn,CareerTargets.Enemies)>0;i++)turn.TriggerBuff(Burn,"StartRound",CareerTargets.Enemies);
     }
     private static void ObserveFlameCycle(ICareerTurn turn)
     {

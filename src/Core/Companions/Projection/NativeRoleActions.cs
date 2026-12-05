@@ -150,7 +150,7 @@ internal sealed partial class CompanionProjectionService
         RoleProgramFrame Frame()
         {
             var units=FightManager.Instance!.statuses.Values.Where(Alive).OrderBy(s=>s.InstanceId,StringComparer.Ordinal).ToArray();
-            return new RoleProgramFrame{Actor=p.Status,Deck=deck,Live=Live,Random=random,Draw=Draw,
+            return new RoleProgramFrame{Actor=p.Status,Deck=deck,Live=Live,Random=random,Draw=Draw,Battle=battle,Move=MoveHand,
                 Allies=units.Where(x=>EffectiveSide(x)==actor.Data.Side).Cast<IStatusManager>().ToArray(),
                 Opponents=units.Where(x=>EffectiveSide(x)==Opposite(actor.Data.Side)).Cast<IStatusManager>().ToArray()};
         }
@@ -183,6 +183,21 @@ internal sealed partial class CompanionProjectionService
                 if(!Prepare(card,frame,pending:"draw")){if(!card.Held)deck.Hand.Remove(card);continue;}
                 if((card.NativeProgram||card.Draw.Count>0)&&!Lifecycle(card,card.Draw,"draw")&&!card.Held)deck.Hand.Remove(card);
             }
+        }
+        bool MoveHand(string id,bool burn)
+        {
+            var other=deck.Hand.FirstOrDefault(c=>c.VirtualId==id);
+            if(other==null||other.Held||other.Unavailable||budget<=0||!Live()||!SameSource(other))return false;
+            if(!burn)
+            {
+                var prior=Frame();prior.Card=other;prior.Selected=new[]{p.Status};
+                RequireRoleOwners(other,prior,"DropScript");
+            }
+            deck.Hand.Remove(other);deck.Revision++;budget--;
+            if(burn)return true;
+            deck.Discard.Add(other);
+            if(!Lifecycle(other,other.Drop,"drop"))throw new InvalidOperationException("原虚拟手牌已弃置，其弃牌效果待核。");
+            return true;
         }
         bool Lifecycle(RoleDeckCard card,List<RoleEffect> phase,string name)
         {
@@ -219,7 +234,7 @@ internal sealed partial class CompanionProjectionService
             if(played)
             {
                 activeSlot=slot;
-                var id=Hash(facts.Token,Invariant(slot.Number),card.Id);
+                var id=Hash(facts.Token,Invariant(slot.Number),card.Id);frame.Action=id;
                 currentAction=new Aura.Core.Api.Companions.CompanionActionFact(id,actor.Unit,slot.Owner,slot.Controller,slot.Team,slot.Side,null,card.Id,single?.InstanceId,authority!.LocalPlayer.Id,false)
                     {ControlStep=facts.ControlSlots>0?facts.ControlOrigin:null,BorrowedStep=facts.FormSlots>0?facts.FormOrigin:null};
                 actions[(battle,id)]=currentAction;RecordAction(actor,currentAction,slot.Number);OriginalRecordSlot?.Invoke(battle,id);

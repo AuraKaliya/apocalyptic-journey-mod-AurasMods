@@ -49,9 +49,10 @@ internal static partial class WunaSolar
             }
             return Result<Unit>.Failure(known.Error);
         }
-        var rule=new CareerRule(Role,"5",new[]{Prayer,Requiem},new[]{Token}.Concat(SolarCards.Concat(AdvancedCards).Concat(FieldCards).Select(x=>Solar+x)),
+        var rule=new CareerRule(Role,"6",new[]{Prayer,Requiem},new[]{Token}.Concat(SolarCards.Concat(AdvancedCards).Concat(FieldCards).Select(x=>Solar+x)),
             SolarBuffs.Select(x=>Solar+x).Concat(new[]{Cycle,Canopy}),new[]{Ember,Burn,Crown},new[]{"Burnout","白曜"},Prayer,5,new[]{"白曜"},
             new[]{new LegacyCareerCounter("Ember","Terrias.Ember.Versioned.","Level",new[]{"TerriasPersistentEmber","TerriasWunaPersistentEmber"},"TerriasWunaPersistentEmber",0,99)})
+            .WithProjectionCards(SolarCards.Concat(AdvancedCards.Where(id=>id!=Wheel)).Concat(FieldCards).Select(id=>Solar+id),PlayActorCard)
             .WithEquipment(SolarRelics.Concat(SolarBlessings).Select(s=>Solar+s),new EquipmentOriginGrant(Solar+"white_radiance_saint",10,10));
         var registered=scripts.Value.Register(rule,Handle);
         return registered.IsSuccess?RegisterCanopy(session):Result<Unit>.Failure(registered.Error);
@@ -85,9 +86,13 @@ internal static partial class WunaSolar
                 if(t.HasCareer)t.SetAdventureValue("Ember",t.Buff(Ember));
                 break;
             case CareerMoment.Skill: Skill(t);break;
-            case CareerMoment.Card: Play(t);if(t is ICareerCardOperations cards)PlayAdvanced(cards);break;
-            case CareerMoment.FieldResolved:if(t is ICareerWorldTurn world)ResolveCanopy(world);break;
-            case CareerMoment.CardPrepared:if(t is ICareerCardOperations preview)DescribeSun(preview);break;
+            case CareerMoment.Card:
+                if(t.Definition==Solar+Wheel&&t is ICareerCardOperations wheel)PlayWheel(wheel);
+                else if(t is ICareerCardOperations)PlayActorCard(new CareerActorCard(t));
+                else Play(new CareerActorCard(t));
+                break;
+            case CareerMoment.FieldResolved:if(t is ICareerWorldTurn&&t is ICareerCardOperations)ResolveCanopy(new CareerActorCard(t));break;
+            case CareerMoment.CardPrepared:if(t is ICareerCardOperations)DescribeSun(new CareerActorCard(t));break;
             case CareerMoment.BuffApplied:
                 if(t.Definition==Cycle)t.SetBattleValue("CyclePreviousBurn",t.Buff(Burn));
                 if(t.Definition==Radiance&&t.HasCareer)t.SetBuffCap(Radiance,15);
@@ -174,7 +179,16 @@ internal static partial class WunaSolar
             t.AddBuff(Cloak,1);t.TriggerBuff(Burn,"StartRound",CareerTargets.All);
         }
     }
-    private static void Play(ICareerTurn t)
+    private static void PlayActorCard(CareerActorCard card)
+    {
+        switch(card.Moment)
+        {
+            case CareerMoment.CardPrepared: DescribeSun(card);break;
+            case CareerMoment.Card: Play(card);PlayAdvanced(card);break;
+            case CareerMoment.FieldResolved: ResolveCanopy(card);break;
+        }
+    }
+    private static void Play(CareerActorCard t)
     {
         switch(t.Definition)
         {
@@ -191,16 +205,15 @@ internal static partial class WunaSolar
             case Solar+"blazing_crown_collapse":Collapse(t);break;
         }
     }
-    private static void Collapse(ICareerTurn turn)
+    private static void Collapse(CareerActorCard turn)
     {
-        if(turn is not ICareerUnitTargets targets)throw new InvalidOperationException("The current battle cannot resolve individual enemy targets.");
         bool crowned=turn.Buff(Crown)>0;int highest=0;
-        foreach(var foe in targets.GetUnits(CareerTargets.Enemies))
+        foreach(var foe in turn.GetUnits(CareerTargets.Enemies))
         {
-            long coefficient=(crowned?2L:1L)*(2L*turn.Buff(Radiance)+turn.Buff(Flame)/3+targets.GetStacks(foe,Burn)/2);
+            long coefficient=(crowned?2L:1L)*(2L*turn.Buff(Radiance)+turn.Buff(Flame)/3+turn.GetStacks(foe,Burn)/2);
             int tier=turn.Buff(Tier);
             int damage=tier>0&&coefficient>(int.MaxValue-40L)/tier?int.MaxValue:(int)(40+coefficient*tier);
-            highest=Math.Max(highest,damage);targets.DamageUnit(foe,damage);
+            highest=Math.Max(highest,damage);turn.DamageUnit(foe,damage);
         }
         if(!crowned)turn.Damage(highest,CareerTargets.Self);
         turn.RemoveBuff(Crown);int flame=turn.Buff(Flame);turn.RemoveBuff(Flame);turn.AddBuff(Burn,flame/2);

@@ -167,7 +167,7 @@ namespace Aura.Core.Combat.Careers
             public string ReadText(string key){CheckRead();return active.Text.TryGetValue(key,out var value)?value:"";}
             public void WriteText(string key,string value){Check();if(!ValidId(key)||value==null)throw new ArgumentException("Invalid career field.");
                 if(!active.Text.TryGetValue(key,out var prior)||prior!=value){active.Text[key]=value;host.dirtyBoards.Add(Battle);}}
-            public IReadOnlyList<CombatCardView> Cards()=>host.cards.Bind(source).GetCardZones(Battle,Player).Value.Cards;
+            public IReadOnlyList<CombatCardView> Cards(){CheckRead();return ActorFrame?.Hand()??host.cards.Bind(source).GetCardZones(Battle,Player).Value.Cards;}
             private static string Field(IDictionary<string,string> row,string key,string fallback="")=>row.TryGetValue(key,out var value)?value:fallback;
             private static CareerCardDefinition DefinitionRow(string id,Dictionary<string,string> row)
             {
@@ -217,7 +217,8 @@ namespace Aura.Core.Combat.Careers
             }
             public bool Burn(string instance)
             {
-                Check();var card=Cards().FirstOrDefault(c=>c.InstanceId==instance&&(c.Zone==CardZone.Hand||c.Zone==CardZone.DrawPile||c.Zone==CardZone.Discard));
+                Check();if(ActorFrame!=null)return ActorFrame.Move(instance,true);
+                var card=Cards().FirstOrDefault(c=>c.InstanceId==instance&&(c.Zone==CardZone.Hand||c.Zone==CardZone.DrawPile||c.Zone==CardZone.Discard));
                 if(card==null)return false;
                 if(host.cards.Source is NativeCombatCards native)
                 {
@@ -273,10 +274,12 @@ namespace Aura.Core.Combat.Careers
             public string DrawRandom(string pool,IReadOnlyList<RandomCandidate> candidates)
             {
                 Check();var api=host.streams.Bind(source);
-                string identity=active.Rule.Spec.Career+"/"+pool,sourceSeed=Battle.InstanceId+"/"+Player.Id+"/"+identity;
+                string identity=active.Rule.Spec.Career+"/"+pool;
+                if(ActorFrame!=null)identity="projection/"+ActorFrame.Deployment+"/"+identity;
+                string sourceSeed=Battle.InstanceId+"/"+Player.Id+"/"+identity;
                 ulong seed=ulong.Parse(AtomicFileStore.Key(sourceSeed).Substring(0,16),NumberStyles.HexNumber,CultureInfo.InvariantCulture);
                 var stream=api.OpenStream(Battle,Player,identity,seed,null).Value;
-                string? origin=Moment==CareerMoment.FieldResolved?OriginalAction:CombatCardService.CurrentEffectStep??host.cards.DispatchPlay;
+                string? origin=ActorFrame!=null?ActorFrame.Action+"/"+ActorFrame.Step:Moment==CareerMoment.FieldResolved?OriginalAction:CombatCardService.CurrentEffectStep??host.cards.DispatchPlay;
                 string intent=origin==null?Guid.NewGuid().ToString("N"):AtomicFileStore.Key(JsonConvert.SerializeObject(new[]{active.Rule.Spec.Career,
                     Definition,Moment.ToString(),origin,pool,(++randomCall).ToString(CultureInfo.InvariantCulture)}));
                 var operations=host.transactions.Bind(source);var start=operations.BeginOperation(new OperationRequest(Battle,"career/rng/"+intent,Player,"career.draw",

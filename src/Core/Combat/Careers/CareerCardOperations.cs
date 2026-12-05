@@ -14,7 +14,8 @@ namespace Aura.Core.Combat.Careers
         {
             public bool DiscardHandCard(string instance)
             {
-                Check();var card=Cards().FirstOrDefault(c=>c.Zone==CardZone.Hand&&c.InstanceId==instance);
+                Check();if(ActorFrame!=null)return ActorFrame.Move(instance,false);
+                var card=Cards().FirstOrDefault(c=>c.Zone==CardZone.Hand&&c.InstanceId==instance);
                 if(card==null||host.cards.Source==null)return false;
                 var control=FightUI.cardItemList.FirstOrDefault(c=>c!=null&&host.cards.GetBattleCardId(c)==instance);
                 if(control==null)return false;

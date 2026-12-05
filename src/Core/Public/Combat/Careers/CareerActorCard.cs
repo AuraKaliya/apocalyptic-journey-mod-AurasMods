@@ -1,0 +1,56 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Aura.Core.Api.Combat.Cards;
+using Aura.Core.Api.Operations;
+
+namespace Aura.Core.Api.Combat.Careers;
+
+public sealed partial class CareerRule
+{
+    public IReadOnlyList<string> ProjectionCards {get;private set;} = Array.Empty<string>();
+    internal Action<CareerActorCard>? ProjectionAction {get;private set;}
+    public bool ShouldSerializeProjectionCards() => ProjectionCards.Count != 0;
+    /// <summary>Opt package cards into the actor-local callbacks for the frozen revision.</summary>
+    public CareerRule WithProjectionCards(IEnumerable<string> cards, Action<CareerActorCard> action)
+    {
+        var copy = (CareerRule)MemberwiseClone();
+        copy.ProjectionCards = Freeze(cards);
+        copy.ProjectionAction = action ?? throw new ArgumentNullException(nameof(action));
+        return copy;
+    }
+}
+
+/// <summary>Card effects on the original combatant, targets and hand during this callback.</summary>
+public sealed class CareerActorCard : ICareerUnitTargets
+{
+    private readonly ICareerTurn turn;
+    private ICareerCardOperations Ops => turn as ICareerCardOperations ?? throw new InvalidOperationException("The original card operations are unavailable.");
+    private ICareerUnitTargets Targets => turn as ICareerUnitTargets ?? throw new InvalidOperationException("The original targets are unavailable.");
+    public CareerActorCard(ICareerTurn turn) { this.turn = turn ?? throw new ArgumentNullException(nameof(turn)); }
+    public CareerMoment Moment => turn.Moment;
+    public string Definition => turn.Definition;
+    public FieldApplication? FieldApplication => (turn as ICareerWorldTurn)?.FieldApplication;
+    public int Buff(string id, CareerTargets group = CareerTargets.Self) => turn.Buff(id, group);
+    public void AddBuff(string id, int amount, CareerTargets group = CareerTargets.Self) => turn.AddBuff(id, amount, group);
+    public void RemoveBuff(string id, CareerTargets group = CareerTargets.Self) => turn.RemoveBuff(id, group);
+    public void TriggerBuff(string id, string nativeEvent, CareerTargets group) => turn.TriggerBuff(id, nativeEvent, group);
+    public void Damage(int amount, CareerTargets group = CareerTargets.Selected) => turn.Damage(amount, group);
+    public void GainShield(int amount) => turn.GainShield(amount);
+    public void Draw(int count) => turn.Draw(count);
+    public void ChangeEnergy(int amount) => turn.ChangeEnergy(amount);
+    public IReadOnlyList<string> GetUnits(CareerTargets group) => Targets.GetUnits(group);
+    public int GetStacks(string unit, string id) => Targets.GetStacks(unit, id);
+    public void DamageUnit(string unit, int amount) => Targets.DamageUnit(unit, amount);
+    public int BuffKinds(CareerTargets group, CareerBuffPolarity polarity) => Ops.BuffKinds(group, polarity);
+    public IReadOnlyDictionary<string,int> GetUnitBuffs(string unit, CareerBuffPolarity polarity) => Ops.GetUnitBuffs(unit, polarity);
+    public bool ChangeUnitBuff(string unit, string id, int amount) => Ops.ChangeUnitBuff(unit, id, amount);
+    public bool RemoveUnitBuff(string unit, string id) => Ops.RemoveUnitBuff(unit, id);
+    public int RemoveUnitBuffStacks(string unit, string id) => Ops.RemoveUnitBuffStacks(unit, id);
+    public string DrawRandom(string pool, IReadOnlyList<RandomCandidate> candidates) => Ops.DrawRandom(pool, candidates);
+    public IReadOnlyList<string> Hand() => Ops.Cards().Where(card => card.Zone == CardZone.Hand).Select(card => card.InstanceId).ToArray();
+    public bool DiscardHandCard(string instance) => Ops.DiscardHandCard(instance);
+    public bool BurnHandCard(string instance) => Hand().Contains(instance) && Ops.Burn(instance);
+    public void SetDamageDisplay(int amount) => Ops.SetDamageDisplay(amount);
+    public void SetShieldDisplay(int amount) => Ops.SetShieldDisplay(amount);
+}

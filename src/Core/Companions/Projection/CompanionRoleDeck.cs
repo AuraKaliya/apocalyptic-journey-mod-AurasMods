@@ -26,6 +26,7 @@ namespace Aura.Core.Companions
             internal int Price;
             internal bool Retain,Burn,Ouroboros,Recycle;
             internal bool NativeProgram,Prepared,Unavailable,Combo;
+            internal string? CareerProgramVersion;
             internal long InitializedAt=-1;
             internal bool Held;
             internal int ReconsiderAfter;
@@ -100,6 +101,11 @@ namespace Aura.Core.Companions
                 return true;
             }
             bool simple=Read(row),safe=ActorRow(row);
+            if(!safe&&OwnedActorRow(row))
+            {
+                card.CareerProgramVersion=Aura.Core.Combat.Careers.CareerScriptBridge.Current?.CaptureActorCard(id)?.Signature;
+                safe=card.CareerProgramVersion!=null;
+            }
             if(!simple&&!safe)return null;
             if(attach.Length!=0)
             {
@@ -132,7 +138,8 @@ namespace Aura.Core.Companions
                 else log("event=companion.role-deck-excluded card="+id+" original="+item.InstanceID+" attachment="+attachment);
             }
             if(deck.Draw.Count==0)deck.Draw.Add(ReadDeckCard(fallback,"")??throw new InvalidOperationException("没有可独立执行的原牌，基础行动原件也不可用。"));
-            deck.Fingerprint=Hash(deck.Draw.Select(c=>Hash(c.Id,c.Source,c.Attachment,c.AttachmentSource)).ToArray());
+            foreach(var card in deck.Draw.Where(c=>c.VirtualId.Length==0))card.VirtualId=Hash(token,"fallback",card.Id);
+            deck.Fingerprint=Hash(deck.Draw.Select(c=>Hash(c.Id,c.Source,c.Attachment,c.AttachmentSource,c.CareerProgramVersion??"")).ToArray());
             ShuffleRole(deck);return deck;
         }
         private static void ShuffleRole(RoleDeck deck)

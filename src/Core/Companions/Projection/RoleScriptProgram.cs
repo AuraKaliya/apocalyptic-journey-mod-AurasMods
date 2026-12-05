@@ -84,6 +84,11 @@ internal sealed partial class CompanionProjectionService
         internal Func<bool> Live=null!;
         internal System.Random Random=null!;
         internal Action<int> Draw=null!;
+        internal Func<string,bool,bool> Move=null!;
+        internal Aura.Core.Api.Hosting.ScopeRef Battle;
+        internal string Action="";
+        internal int EffectStep;
+        internal Aura.Core.Combat.Careers.CareerRuleService.ActorProgram? AcceptedProgram;
         internal RoleDeckCard? Card;
     }
     private sealed class RoleOwnerPending : InvalidOperationException
@@ -96,6 +101,11 @@ internal sealed partial class CompanionProjectionService
         if(!frame.Live())throw new RoleOwnerPending("原职业投影或原回合已关闭。");
         var bodies=new HashSet<IStatusManager>{frame.Actor};
         foreach(var unit in frame.Selected)bodies.Add(unit);
+        if(card.CareerProgramVersion!=null&&phases.Contains("UseScript"))
+        {
+            bodies.UnionWith(frame.Allies);
+            bodies.UnionWith(frame.Opponents);
+        }
         foreach(var config in new[]{card.Config,card.Enchantment})
         foreach(var phase in phases)
         {
