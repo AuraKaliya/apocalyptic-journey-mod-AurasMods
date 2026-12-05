@@ -13,6 +13,7 @@ internal sealed class V17Timeline
 {
     internal readonly ReplayDocumentV17 Document;
     internal readonly ReplayJournalEventV17[] Events;
+    internal readonly string OriginalRoot;
     internal readonly RecordInfo Record;
     internal readonly ReplayTimeline Timeline;
     internal readonly IReadOnlyList<HistoricalReplayAsset> Assets;
@@ -27,6 +28,7 @@ internal sealed class V17Timeline
     private long knownAt=-1;
     internal V17Timeline(ReplayDocumentV17 doc,string root)
     {
+        OriginalRoot=root;
         var playback=new ReplayDecisionTimelineV17(doc);
         Document=doc=playback.Document;var h=doc.Header;
         attachments=doc.Assets.ToDictionary(a=>a.Sha256,StringComparer.OrdinalIgnoreCase);

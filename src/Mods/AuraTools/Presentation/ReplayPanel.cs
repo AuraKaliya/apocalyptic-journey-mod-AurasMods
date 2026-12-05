@@ -14,6 +14,7 @@ namespace AuraTools.Presentation
     {
         private readonly IReplayApi replay;
         private readonly ReplayAnalysis analysis;
+        private readonly ReplayMoviePanel movies;
         private readonly Action refresh;
         private readonly Dictionary<string,Action<string?>> actions=new Dictionary<string,Action<string?>>();
         private PlaybackSession? session;
@@ -31,6 +32,7 @@ namespace AuraTools.Presentation
         internal ReplayPanel(ICoreSession module,Action refresh)
         {
             replay=module.GetService<IReplayApi>().Value;this.refresh=refresh;
+            movies=new ReplayMoviePanel(replay,refresh);
             analysis=new ReplayAnalysis(replay,module.GetService<ISimulationApi>().Value);
         }
         internal string Open(RecordInfo record,OwnerRef owner,long? near)
@@ -69,6 +71,13 @@ namespace AuraTools.Presentation
             void Input(string key,string value,Action<string> apply)
             {actions[key]=v=>apply(v??"");rows.Add(new ViewComponent(key,ComponentKind.Input,value));}
             void DisplayResult(Result<Unit> result){if(!result.IsSuccess)message=result.Error.Message;}
+            if(movies.Active)
+            {
+                movies.Render(rows,actions,Label,Button);
+                return new ViewComponent("Replay",ComponentKind.Column,children:new[]{new ViewComponent("ReplayRows",ComponentKind.Scroll,children:rows)});
+            }
+            if(movies.Available&&playback.RecordId.StartsWith("v17/",StringComparison.Ordinal))
+                Button("OpenOriginalMovies","查看本人旧库登记的 MP4",()=>movies.Open(playback));
             if(analysis.Active)
             {
                 analysis.Render(Label,Button,Input);
@@ -163,7 +172,7 @@ namespace AuraTools.Presentation
         }
         public void Dispose()
         {
-            watch?.Dispose();watch=null;progress?.Dispose();progress=null;analysis.Dispose();
+            movies.Dispose();watch?.Dispose();watch=null;progress?.Dispose();progress=null;analysis.Dispose();
             if(session!=null)replay.CloseReplay(session);session=null;frame=null;section=null;plan=null;export=null;
             selecting=false;segmentPage=0;actions.Clear();speed=1;message="";
         }

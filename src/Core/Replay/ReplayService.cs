@@ -32,6 +32,9 @@ namespace Aura.Core.Replay
         private sealed class Player : IDisposable
         {
             internal LegacyV17.V17Timeline? Historical;
+            internal HistoricalReplayMovieList? Movies;
+            internal IDisposable? MovieRead;
+            internal LegacyV17.Movies.V17OriginalMovie? Movie;
             internal readonly ReplayTimeline Timeline;
             internal readonly IReadOnlyList<RecordObservation> Media;
             internal readonly ReplaySceneTrack Native;
@@ -51,10 +54,10 @@ namespace Aura.Core.Replay
                 if(first!=null){Sequence=first.FirstSequence;Milliseconds=first.StartMilliseconds;}
             }
             internal void Pause(){Playing=false;Audio.Dispose();}
-            public void Dispose(){Pause();Preview?.Dispose();Preview=null;foreach(var job in Jobs.Values)job.Dispose();Jobs.Clear();Progress.Clear();Listeners.Clear();}
+            public void Dispose(){Pause();MovieRead?.Dispose();MovieRead=null;Movie?.Dispose();Movie=null;Movies=null;Preview?.Dispose();Preview=null;foreach(var job in Jobs.Values)job.Dispose();Jobs.Clear();Progress.Clear();Listeners.Clear();}
         }
 
-        private sealed partial class Api : IReplayApi,IReplayPictureApi,IHistoricalReplayApi
+        private sealed partial class Api : IReplayApi,IReplayPictureApi,IHistoricalReplayApi,IHistoricalReplayMovieApi
         {
             private readonly ReplayService service;
             private readonly SessionAccess access;
@@ -123,6 +126,8 @@ namespace Aura.Core.Replay
                     return Result<Unit>.Failure(CoreErrorCode.InvalidInput,"支持 0.25 至 2 倍速。");
                 var p=found.Value;p.Pause();p.Speed=speed;
                 if(state==PlaybackState.Paused)return Result<Unit>.Success(Unit.Value);
+                if(p.Movie is LegacyV17.Movies.V17OriginalMovie oldMovie&&oldMovie.Status.Phase!=HistoricalMoviePhase.Failed)
+                    oldMovie.Control(false,oldMovie.Status.Muted);
                 var segment=p.Timeline.Segment(p.Sequence);
                 if(segment==null||p.Sequence==segment.LastSequence)return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"已到区间终点。请选择可播放的起点。");
                 p.Sound=new ReplaySoundtrack(p.Media,p.Timeline.Record,p.Milliseconds,segment.EndMilliseconds,false,p.Historical);
@@ -196,6 +201,7 @@ namespace Aura.Core.Replay
                 {
                     var p=pair.Value;
                     if(!access.IsActive||!access.HasLocalPlayer||access.LocalPlayer.Id!=pair.Key.Perspective){Remove(pair.Key,p);continue;}
+                    if(p.Movie is LegacyV17.Movies.V17OriginalMovie movie&&movie.Tick(now))Notify(movie.Listeners,movie.Status);
                     if(p.Playing)
                     {
                         var segment=p.Timeline.Segment(p.Sequence)!;

@@ -21,16 +21,18 @@ internal sealed partial class ReplayService
             internal readonly string Owner;
             internal Task Background=Task.CompletedTask;
             internal Action? Deliver;
-            internal HistoryWork(string owner){Owner=owner;}
-            public void Dispose(){Deliver=null;Stop.Cancel();}
+            private Action? cleanup;
+            internal HistoryWork(string owner,Action? cleanup){Owner=owner;this.cleanup=cleanup;}
+            internal void Release()=>Interlocked.Exchange(ref cleanup,null)?.Invoke();
+            public void Dispose(){Deliver=null;Stop.Cancel();Release();}
         }
-        private Result<IDisposable> BeginHistory<T,R>(Func<T> read,Func<T,R> publish,Action<Result<R>> completed)
+        private Result<IDisposable> BeginHistory<T,R>(Func<T> read,Func<T,R> publish,Action<Result<R>> completed,Action? cleanup=null)
         {
             var guard=access.CheckControl();if(!guard.IsSuccess)return Result<IDisposable>.Failure(guard.Error);
             if(completed==null)return Result<IDisposable>.Failure(CoreErrorCode.InvalidInput,"缺少旧回放读取完成通知。");
             if(!access.HasLocalPlayer)return Result<IDisposable>.Failure(CoreErrorCode.NotAuthorized,"当前没有已认证的本人存档。");
             if(historyWork!=null)return Result<IDisposable>.Failure(CoreErrorCode.Conflict,"上一份旧记录读取尚在结束。");
-            var work=new HistoryWork(access.LocalPlayer.Id);
+            var work=new HistoryWork(access.LocalPlayer.Id,cleanup);
             var task=Task.Run(()=>V17ReadCancellation.Read(work.Stop.Token,read));
             work.Background=task;
             // Observe errors even when the module closes before another host tick.
@@ -55,7 +57,8 @@ internal sealed partial class ReplayService
             var work=historyWork;if(work==null)return;
             if(!access.IsActive||!access.HasLocalPlayer||access.LocalPlayer.Id!=work.Owner){work.Dispose();history=null;}
             if(!work.Background.IsCompleted)return;
-            historyWork=null;var deliver=work.Deliver;work.Deliver=null;deliver?.Invoke();
+            historyWork=null;var deliver=work.Deliver;work.Deliver=null;
+            try{deliver?.Invoke();}finally{work.Release();}
         }
         public Result<IDisposable> ListV17(Action<Result<HistoricalReplayList>> completed)
         {
