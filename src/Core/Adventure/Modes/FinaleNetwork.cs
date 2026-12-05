@@ -14,6 +14,7 @@ namespace Aura.Core.Adventure.Modes
     internal sealed class FinalePhase
     {
         public string Operation="",Run="",Mode="",Ending="",Stage="",Member="",Source="";
+        public int Depth=32,Floor,Node;
         public List<string> Members=new List<string>(),Ready=new List<string>();
         public bool Acknowledged,Participating;
         internal bool Dialogue=>Stage=="StandardDialogue"||Stage=="HiddenPrelude"||Stage=="HiddenDialogue";

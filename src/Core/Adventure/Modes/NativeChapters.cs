@@ -20,6 +20,12 @@ namespace Aura.Core.Adventure.Modes
     internal sealed partial class NativeModes
     {
         private static readonly MethodInfo DiceAt=AccessTools.Method(typeof(Dice),"WithCursor",new[]{typeof(int)});
+        private static Dice NodeDiceAt(Dice original,int cursor)
+        {
+            int length=TempDataManager.seeds?.Length??0;
+            if(length==0||cursor<0)throw new InvalidOperationException("原生地图的随机数池尚未就绪。");
+            return (Dice)DiceAt.Invoke(original,new object[]{cursor%length});
+        }
         private string? chapterError;
         private sealed class ChapterView
         {
@@ -135,7 +141,7 @@ namespace Aura.Core.Adventure.Modes
             string key=AtomicFileStore.Key(SaveKey()+"\n"+host.installedPlan!.ModeId+"\n"+spec.Chapter+"/"+spec.Position);
             int cursor=int.Parse(key.Substring(0,7),NumberStyles.HexNumber,CultureInfo.InvariantCulture);
             var dice=host.boundMap!.ModeMapManager.MapTree?.treedice??Dice.Default;
-            node.NodeDice=(Dice)DiceAt.Invoke(dice,new object[]{cursor});
+            node.NodeDice=NodeDiceAt(dice,cursor);
         }
         private static void WriteChapter(MapSelectUI __instance)
         {

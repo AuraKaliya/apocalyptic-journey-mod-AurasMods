@@ -55,11 +55,14 @@ namespace Aura.Core.Adventure.Modes
         internal static Result<Unit> No(CoreErrorCode code,string why)=>Result<Unit>.Failure(code,why);
         private static long Version(object data)
         {
-            if(data is ModeSpec m&&m.Route==null&&m.BattleRules==null&&m.Preparation==null)data=new{m.LocalId,m.Title,m.BaseMode,m.Sections,m.StartFields};
+            if(data is ModeSpec m&&m.Route==null&&m.BattleRules==null&&m.Preparation==null&&m.Expedition==null)data=new{m.LocalId,m.Title,m.BaseMode,m.Sections,m.StartFields};
             string json=JsonConvert.SerializeObject(data);
-            if(data is ModeSpec old&&old.BattleRules==null)
+            if(data is ModeSpec old&&(old.BattleRules==null||old.Expedition==null))
             {
-                var shape=Newtonsoft.Json.Linq.JObject.Parse(json);shape.Remove(nameof(ModeSpec.BattleRules));json=shape.ToString(Formatting.None);
+                var shape=Newtonsoft.Json.Linq.JObject.Parse(json);
+                if(old.BattleRules==null)shape.Remove(nameof(ModeSpec.BattleRules));
+                if(old.Expedition==null)shape.Remove(nameof(ModeSpec.Expedition));
+                json=shape.ToString(Formatting.None);
             }
             return Convert.ToInt64(AtomicFileStore.Key(json).Substring(0,15),16)+1;
         }
@@ -90,6 +93,7 @@ namespace Aura.Core.Adventure.Modes
                         (field.Slot==StartSlot.Career||field.Slot==StartSlot.Familiar)&&o.Definitions.Count!=1)
                         return No(CoreErrorCode.InvalidInput,"Malformed option in "+field.Slot+".");
             }
+            var map=ValidateExpedition(m,provider);if(!map.IsSuccess)return map;
             var battle=ValidateBattleRules(m);return battle.IsSuccess?ModeRouteRules.Validate(m,provider):battle;
         }
         private Result<IReadOnlyList<ModePlan>> List(SessionAccess access,ScopeRef scope)
@@ -140,14 +144,15 @@ namespace Aura.Core.Adventure.Modes
             if(option==null || option.Definitions.Any(id=>IsDefinition?.Invoke(slot,id)==false))return No(CoreErrorCode.SourceUnavailable,"The start option or its native definitions disappeared.");
             return Ok();
         }
-        private Result<StepId> StageChoice(SessionAccess access,IStagingContext tx,OwnerRef subject,Revision expected,StartSlot slot,string value,bool remote)
+        private Result<StepId> StageChoice(SessionAccess access,IStagingContext tx,OwnerRef subject,Revision expected,StartSlot slot,string value,bool remote,string? claimedPack=null)
         {
             if(tx==null)return Result<StepId>.Failure(CoreErrorCode.InvalidInput,"Missing preparation transaction.");
             var can=operations.ValidateStaging(access,tx);if(!can.IsSuccess)return Result<StepId>.Failure(can.Error);
             if(!host.IsAuthority || !remote&&!subject.Equals(access.LocalPlayer))return Result<StepId>.Failure(CoreErrorCode.NotAuthorized,"Only the host commits the authenticated player's preparation.");
             var snap=Options(access,tx.Scope,subject);if(!snap.IsSuccess)return Result<StepId>.Failure(snap.Error);
             var p=snap.Value.Mode;var st=State(subject);
-            Result<Unit> Check()=>Allowed(p,st,expected,slot,value,access.Provider.Value!=p.Provider||remote);
+            Result<Unit> Check()=>!AllowsTheme(p,slot,value,subject,claimedPack)?No(CoreErrorCode.SourceUnavailable,"原玩家未提供本次主题所需的已启用牌包。"):
+                Allowed(p,st,expected,slot,value,access.Provider.Value!=p.Provider||remote);
             var valid=Check();if(!valid.IsSuccess)return Result<StepId>.Failure(valid.Error);
             return operations.StageMemory(access,tx,"mode/start/"+subject.Id+"/"+slot,Check,()=>{st.Choices[slot]=value;st.Revision++;},()=>transport?.ProjectionsChanged());
         }

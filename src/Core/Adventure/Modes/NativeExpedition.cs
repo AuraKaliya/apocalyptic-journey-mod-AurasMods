@@ -1,0 +1,249 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Aura.Core.Api.Adventure.Modes;
+using Aura.Core.Api.Hosting;
+using Aura.Core.Api.Operations;
+using Aura.Foundation.Storage;
+using Data.Save;
+using HarmonyLib;
+using Mirror;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using Witch;
+using Witch.UI.Window;
+using UIManager=Witch.UI.UIManager;
+
+namespace Aura.Core.Adventure.Modes
+{
+    internal sealed partial class AdventureModeService
+    {
+        private static Result<Unit> ValidateExpedition(ModeSpec mode,string provider)
+        {
+            var rules=mode.Expedition;if(rules==null)return Ok();
+            if(rules.Legacy is ExpeditionLegacySource legacy&&(!Id(legacy.Prefix)||!Id(legacy.SettlementPrefix)||!Id(legacy.HistoricalMode)||
+                !legacy.Prefix.StartsWith(provider+"_",StringComparison.Ordinal)||!legacy.SettlementPrefix.StartsWith(provider+"_",StringComparison.Ordinal)))
+                return No(CoreErrorCode.InvalidInput,"旧存档映射须归登记的提供者所有。");
+            if(mode.BaseMode!="Normal"||mode.Route!=null||mode.Sections.Any(s=>
+                (s.Section==ModeSection.Map||s.Section==ModeSection.Node)&&s.Behavior!=ModeBehavior.Inherit)||
+                rules.FirstEliteFloor<1||rules.LateBossFloor<1||rules.EndlessFloor<rules.LateBossFloor||
+                rules.EarlyBossEnemies.Concat(rules.LateBossEnemies).Any(id=>!Id(id))||
+                rules.Themes.Count!=rules.Themes.Select(t=>t?.Option).Distinct(StringComparer.Ordinal).Count()||
+                rules.Themes.Any(t=>t==null||!Id(t.Option)||string.IsNullOrWhiteSpace(t.Title)||t.Title.Length>160||
+                    t.RequiredPack!=null&&!Id(t.RequiredPack)||!mode.StartFields.Any(f=>f.Slot==StartSlot.Deck&&f.Options.Any(o=>o.Id==t.Option))))
+                return No(CoreErrorCode.InvalidInput,"循环地图需要独立的普通模式地图、正楼层和可定位的首领表身份。");
+            return Ok();
+        }
+        internal static ExpeditionTheme? Theme(ModePlan plan,StartSlot slot,string option)=>
+            slot==StartSlot.Deck?plan.Expedition?.Themes.FirstOrDefault(x=>x.Option==option):null;
+        internal static bool LocalPack(string? pack)=>pack==null||Singleton<GameRuntimeData>.Instance?.UseCardPack?.Contains(pack)==true;
+        internal bool AllowsTheme(ModePlan plan,StartSlot slot,string option,OwnerRef member,string? selectedPack)
+        {
+            var pack=Theme(plan,slot,option)?.RequiredPack;
+            if(pack==null)return true;
+            if(member.Equals(host.LocalPlayer))return LocalPack(pack);
+            return pack==selectedPack&&Singleton<GameConfigManager>.Instance?.GetTable(DataType.CardPack)?.GetOneById(pack)!=null;
+        }
+    }
+    internal sealed partial class NativeModes
+    {
+        private const string ExpeditionKey="Aura.Core.Mode.Expedition";
+        private ExpeditionFloor? remoteFloor,cachedFloor;
+        private string cachedFloorText="",expeditionError="";
+        private ScopeRef? remoteFloorScope;
+
+        private static NativeModes? ActiveExpedition()
+        {
+            var h=current;
+            return h?.installedPlan?.Expedition!=null&&h.installed!=null&&h.Owns(h.installed)&&h.lifetime?.Adventure!=null?h:null;
+        }
+        private static bool IsDispatcher(NativeModes h,NormalMapManager manager)=>
+            h.installed is ModeManagerProxy proxy&&ReferenceEquals(proxy.Base,manager);
+        private void ClearExpedition()
+        {remoteFloor=null;cachedFloor=null;cachedFloorText="";remoteFloorScope=null;expeditionError="";}
+        private ExpeditionFloor? ReadFloor()
+        {
+            if(World.IsRemote)return remoteFloorScope.HasValue&&remoteFloorScope.Equals(lifetime?.Adventure)?remoteFloor:null;
+            var save=GameSaveManager.GetNowSave();
+            if(save?.GameVars==null||!save.GameVars.TryGetValue(ExpeditionKey,out string raw))return null;
+            if(cachedFloor!=null&&cachedFloorText==raw&&cachedFloor.Valid(installedPlan!.ModeId,World.CurrentSave))return cachedFloor;
+            var document=JsonConvert.DeserializeObject<ExpeditionFloor>(raw);
+            if(document?.Valid(installedPlan!.ModeId,World.CurrentSave)!=true)throw new InvalidOperationException("当前循环地图的存档身份、版本或节点原件不完整。");
+            cachedFloorText=raw;return cachedFloor=document;
+        }
+        private void ExpeditionProblem(Exception error)
+        {
+            string why=error.GetBaseException().Message;if(expeditionError==why)return;expeditionError=why;
+            World.Log("event=mode.expedition-paused reason="+why);UIManager.Instance?.ShowTip(why);
+        }
+        private MapTree.Node SlotNode(ExpeditionSlot slot,Dice origin)
+        {
+            return new MapTree.Node(slot.Data["Note"]){type=slot.Data["Note"],data=new Dictionary<string,string>(slot.Data,StringComparer.Ordinal),
+                NodeDice=NodeDiceAt(origin,slot.Cursor)};
+        }
+        private ExpeditionFloor EnsureFloor(NormalMapManager manager,bool mayAdvance)
+        {
+            if(!expeditionSelectorsReady)throw new InvalidOperationException("循环地图的原生锁槽或候选读取点尚未就绪。");
+            if(!NetworkServer.active||!IsDispatcher(this,manager)||installedPlan==null||World.CurrentSave.Length==0)throw new InvalidOperationException("原房间和存档尚未绑定。");
+            var save=GameSaveManager.GetNowSave();
+            if(save?.mapTree?.treedice==null||save.GameVars==null||Attr(save)!=installedPlan.ModeId||save.Level!=manager.Level)
+                throw new InvalidOperationException("原生地图和当前权威进度尚未一致。");
+            var prior=ReadFloor();
+            if(prior==null&&LegacyMatches(save,installedPlan.Expedition!.Legacy))prior=ImportLegacyFloor(save,installedPlan);
+            if(prior!=null&&manager.Level<6)return prior;
+            if(manager.Level<0||manager.Level>6||manager.Level==6&&!mayAdvance||prior==null&&manager.Level!=0)
+                throw new InvalidOperationException("原楼层或已完成的第六节点缺少凭据。");
+            string? legacyRun=LegacyMatches(save,installedPlan.Expedition?.Legacy)?save.GameVars[installedPlan.Expedition!.Legacy!.Prefix+"RunId"]:null;
+            var next=ExpeditionFloor.Create(installedPlan,World.CurrentSave,prior?.Run??legacyRun??Guid.NewGuid().ToString("N"),
+                prior==null?1:checked(prior.Floor+1),save.Seed);
+            string raw=JsonConvert.SerializeObject(next,Formatting.None);
+            var oldTree=save.mapTree;var oldNode=save.LastNode;int oldLevel=save.Level;
+            var tree=new MapTree{treedice=oldTree.treedice};
+            tree.root.NodeDice=tree.treedice;
+            tree.DefaultNode.Add(SlotNode(next.Rest,tree.treedice));
+            tree.DefaultNode.Add(SlotNode(next.Boss,tree.treedice));
+            tree.SelectNode.AddRange(next.Offers.Select(o=>SlotNode(o,tree.treedice)));
+            tree.hasUsed.Add(0);
+            save.GameVars.TryGetValue(ExpeditionKey,out var previousData);
+            try
+            {
+                save.mapTree=tree;save.LastNode=tree.root;save.Level=0;save.GameVars[ExpeditionKey]=raw;
+                NativeAdventureSave.Write(save);
+            }
+            catch
+            {
+                save.mapTree=oldTree;save.LastNode=oldNode;save.Level=oldLevel;
+                if(previousData==null)save.GameVars.Remove(ExpeditionKey);else save.GameVars[ExpeditionKey]=previousData;
+                throw;
+            }
+            boundMap!.SetLevel(0);boundMap.mapList=Array.Empty<string>();boundMap.mapData=Array.Empty<string>();
+            cachedFloor=next;cachedFloorText=raw;expeditionError="";World.PublishFinale();
+            World.Log("event=mode.expedition-floor mode="+next.Mode+" run="+next.Run+" floor="+next.Floor+" first="+next.Start.Destination+" boss="+next.Boss.Destination);
+            return next;
+        }
+        private void AttachExpedition()
+        {
+            AttachExpeditionSelectors();
+            void Hook(Type type,string method,string hook,bool after=false)
+            {
+                var target=AccessTools.Method(type,method)??throw new MissingMethodException(type.Name,method);
+                var effect=new HarmonyMethod(typeof(NativeModes),hook);
+                patches.Patch(target,prefix:after?null:effect,postfix:after?effect:null);
+            }
+            Hook(typeof(NormalMapManager),"ReadyToChangeMap",nameof(ExpeditionContinue));
+            Hook(typeof(NormalMapManager),"GeneratrMap",nameof(ExpeditionGenerate));
+            Hook(typeof(MapSelectUI),"SetNodes",nameof(ExpeditionSelect));
+            Hook(typeof(MapSelectUI),"ReadyToSelect",nameof(ExpeditionSelect));
+            Hook(typeof(MapSelectUI),"SendNode",nameof(ExpeditionSelect));
+            Hook(typeof(MapSelectUI),"ShowMap",nameof(ExpeditionVisible),true);
+            Hook(typeof(MapSelectUI),"Start",nameof(ExpeditionPanel),true);
+            Hook(typeof(MapSelectUI),"TryContinue",nameof(ExpeditionGate));
+            Hook(typeof(MapManager),"SelectMapOnServer",nameof(ExpeditionSend));
+            Hook(typeof(MapManager),"UserCode_CmdNextMap",nameof(ExpeditionEnter));
+        }
+        private static bool ExpeditionContinue(NormalMapManager __instance)
+        {
+            var h=ActiveExpedition();if(h==null||!IsDispatcher(h,__instance))return true;
+            if(!NetworkServer.active)return false;
+            try
+            {
+                if(h.AuthorityFinale() is FinalePhase closed){if(closed.Stage=="Settlement")h.OpenSettlement(closed);return false;}
+                h.EnsureFloor(__instance,true);
+                if(FightManager.Instance!=null&&FightManager.Instance.fightType!=FightType.None)FightManager.Instance.ChangeUnit(FightType.None);
+                __instance.ShowMapSelect();
+            }
+            catch(Exception error){h.ExpeditionProblem(error);}
+            return false;
+        }
+        private static bool ExpeditionGenerate(NormalMapManager __instance)
+        {
+            var h=ActiveExpedition();if(h==null||!IsDispatcher(h,__instance))return true;
+            if(NetworkServer.active)try{h.EnsureFloor(__instance,false);}catch(Exception error){h.ExpeditionProblem(error);}
+            return false;
+        }
+        private static void ExpeditionSelect(MapSelectUI __instance)=>DrawExpedition(__instance,false);
+        private static void ExpeditionVisible(MapSelectUI __instance){DrawExpedition(__instance,true);ExpeditionPanel(__instance);}
+        private static void DrawExpedition(MapSelectUI view,bool visible)
+        {
+            var h=ActiveExpedition();
+            if(h==null||!h.OwnsView(view))return;
+            try
+            {
+                var floor=h.ReadFloor();if(floor==null)return;
+                var nodes=view.GetNodes();
+                if(nodes?.Length!=6)return;
+                for(int i=0;i<6;i+=5)
+                {
+                    var fixedNode=i==0?floor.Start:floor.Boss;
+                    var spec=new FixedRouteNode(0,i,RouteNodeKind.Encounter,fixedNode.Map,fixedNode.Destination);
+                    if(nodes[i]==null)continue;
+                    if(h.World.IsRemote)
+                    {
+                        var map=h.boundMap!;
+                        if(!visible||map.mapList?.Length!=6||map.mapData?.Length!=6||map.mapList[i]!=spec.Map||map.mapData[i]!=spec.Content)continue;
+                    }
+                    else if(!Matches(nodes[i],spec)||nodes[i].NodeDice==null)
+                    {
+                        var raw=h.SlotNode(fixedNode,h.boundMap!.ModeMapManager.MapTree.treedice);nodes[i].data=raw.data;nodes[i].NodeDice=raw.NodeDice;
+                    }
+                    if(nodes[i].data!=null)FixedVisual(view,spec,nodes[i],true);
+                }
+            }
+            catch(Exception error){h.ExpeditionProblem(error);}
+        }
+        private static bool ExpeditionGate(MapSelectUI __instance)
+        {
+            var h=ActiveExpedition();if(h==null)return true;
+            if(!h.OwnsView(__instance))return false;
+            try{return h.ReadFloor()!=null&&h.LocalFinale()==null;}
+            catch(Exception error){h.ExpeditionProblem(error);return false;}
+        }
+        private static void ExpeditionSend(MapManager __instance,string[] __0,string[] __1,bool __2,NetworkConnectionToClient __3)
+        {
+            var h=ActiveExpedition();
+            if(h==null||!NetworkServer.active||!ReferenceEquals(h.boundMap,__instance)||__3!=null&&__3!=NetworkServer.localConnection||
+                __0?.Length!=6||__1?.Length!=6)return;
+            try
+            {
+                var f=h.ReadFloor();if(f==null)return;
+                __0[0]=f.Start.Map;__1[0]=f.Start.Destination;__0[5]=f.Boss.Map;__1[5]=f.Boss.Destination;
+            }catch(Exception error){h.ExpeditionProblem(error);}
+        }
+        private static bool ExpeditionEnter(MapManager __instance)
+        {
+            var h=ActiveExpedition();if(h==null||!NetworkServer.active||!ReferenceEquals(h.boundMap,__instance))return true;
+            try
+            {
+                if(h.AuthorityFinale()!=null)return false;
+                var f=h.ReadFloor();var node=__instance.ModeMapManager.MapTree?.currentNode;
+                if(f==null||node==null||__instance.Level<0||__instance.Level>=6)return false;
+                var slot=__instance.Level==0?f.Start:__instance.Level==5?f.Boss:null;
+                if(slot==null)return node.data!=null&&f.Offers.Any(offer=>node.data.TryGetValue("Id",out var id)&&id==offer.Map&&node.data.TryGetValue("NodeId",out var dest)&&dest==offer.Destination);
+                if(node.data==null||!node.data.TryGetValue("Id",out var prior)||prior!=slot.Map||!node.data.TryGetValue("NodeId",out var content)||content!=slot.Destination||node.NodeDice==null)
+                {var ready=h.SlotNode(slot,__instance.ModeMapManager.MapTree!.treedice);node.data=ready.data;node.NodeDice=ready.NodeDice;}
+                return true;
+            }catch(Exception error){h.ExpeditionProblem(error);return false;}
+        }
+        internal void SnapshotExpedition(ModePlan mode,IDictionary<string,string> values)
+        {
+            if(mode.Expedition==null||ActiveExpedition()!=this)return;
+            try{var floor=ReadFloor();if(floor!=null)values["expedition"]=JsonConvert.SerializeObject(floor,Formatting.None);}
+            catch(Exception error){ExpeditionProblem(error);}
+        }
+        internal void ReceiveExpedition(ScopeRef scope,IReadOnlyDictionary<string,string?> delta)
+        {
+            if(!World.IsRemote||scope.Kind!=ScopeKind.Adventure||!delta.TryGetValue("expedition",out var raw))return;
+            if(raw==null){remoteFloor=null;return;}
+            var plan=World.Plan(World.HostAccess,scope);if(!plan.IsSuccess||plan.Value.Expedition==null)return;
+            try
+            {
+                var next=JsonConvert.DeserializeObject<ExpeditionFloor>(raw);
+                if(next?.Valid(plan.Value.ModeId,World.CurrentSave)!=true)return;
+                if(remoteFloorScope.Equals(scope)&&remoteFloor!=null&&(remoteFloor.Run!=next.Run||remoteFloor.Floor>next.Floor))return;
+                remoteFloor=next;remoteFloorScope=scope;
+                var view=UIManager.Instance?.GetUI<MapSelectUI>("MapSelectUI");if(view!=null)ExpeditionVisible(view);
+            }
+            catch(Exception error){ExpeditionProblem(error);}
+        }
+    }
+}

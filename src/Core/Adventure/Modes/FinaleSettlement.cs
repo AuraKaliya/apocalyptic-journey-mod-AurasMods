@@ -62,7 +62,7 @@ namespace Aura.Core.Adventure.Modes
             try{bytes=File.ReadAllBytes(path);}catch(FileNotFoundException){return null;}catch(DirectoryNotFoundException){return null;}
             var p=JsonConvert.DeserializeObject<EndingPayment>(AtomicFileStore.ReadUtf8(bytes));
             if(p==null||p.Schema!=1||p.Operation!=operation||p.Player!=player||p.Before==null||p.After==null||string.IsNullOrEmpty(p.Run)||
-                string.IsNullOrEmpty(p.Mode)||p.Score<0||p.Ending!="Hidden"&&p.Ending!="Standard"||
+                string.IsNullOrEmpty(p.Mode)||p.Score<0||p.Ending!="Hidden"&&p.Ending!="Standard"&&p.Ending!="Evacuation"||
                 p.Status!="Prepared"&&p.Status!="AssetsSaved"&&p.Status!="Completed"&&p.Status!="NeedsReconciliation")
                 throw new InvalidDataException("The original personal ending receipt is incomplete.");
             if(p.Status=="AssetsSaved"||p.Status=="Completed")p.NativeGrantSaved=true;
@@ -93,7 +93,7 @@ namespace Aura.Core.Adventure.Modes
             if(ReferenceEquals(__instance,h.payingScreen)&&h.paying?.Status=="Completed")return false;
             if(!h.exitPages.TryGetValue(__instance,out var original))
             {
-                if(h.World.IsRemote&&CurrentRoute(out _)?.Finale!=null&&h.LocalFinale() is FinalePhase observer&&
+                if(h.World.IsRemote&&(CurrentRoute(out _)?.Finale!=null||ActiveExpedition()!=null)&&h.LocalFinale() is FinalePhase observer&&
                     observer.Stage=="Settlement"&&!observer.Participating&&ReferenceEquals(UIManager.Instance?.GetUI<GameExitUI>("GameExitUI"),__instance))
                 {GameApp.Instance.ReturnToMenu();__instance.Close();return false;}
                 return true;
@@ -107,7 +107,7 @@ namespace Aura.Core.Adventure.Modes
             if((bool)ExitClosed.GetValue(screen))return false;
             var state=LocalFinale();
             if(state==null||state.Stage!="Settlement"||state.Run!=original.Run||state.Operation!=original.Operation||!World.HostAccess.IsProfileReady||
-                RoleTable.Instance==null||screen.gameRuntimeData==null||boundMap==null||boundMap.Level!=32)return false;
+                RoleTable.Instance==null||screen.gameRuntimeData==null||boundMap==null||boundMap.Level!=(state.Ending=="Evacuation"?state.Depth:32))return false;
             if(!World.IsRemote)
             {
                 var actual=World.VerifiedFinaleMembers();

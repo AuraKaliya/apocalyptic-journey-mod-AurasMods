@@ -1,0 +1,62 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Aura.Core.Api.Adventure.Modes
+{
+    public sealed class ExpeditionTheme
+    {
+        public string Option {get;}
+        public string Title {get;}
+        public string? RequiredPack {get;}
+        public ExpeditionTheme(string option,string title,string? requiredPack=null)
+        {Option=option;Title=title;RequiredPack=requiredPack;}
+    }
+
+    /// <summary>Imports one provider-owned native GameVars prefix written by the first-generation six-node format.</summary>
+    public sealed class ExpeditionLegacySource
+    {
+        public string Prefix {get;}
+        public string HistoricalMode {get;}
+        public string SettlementPrefix {get;}
+        public ExpeditionLegacySource(string prefix,string historicalMode,string settlementPrefix)
+        {Prefix=prefix;HistoricalMode=historicalMode;SettlementPrefix=settlementPrefix;}
+    }
+
+    /// <summary>A repeating six-node native map. The host owns the floor, eight offers and the two locked positions.
+    /// The middle positions and their first entry continue to use the native map selection protocol.</summary>
+    public sealed class ModeExpedition
+    {
+        public int FirstEliteFloor { get; }
+        public int EndlessFloor { get; }
+        public IReadOnlyList<string> EarlyBossEnemies { get; }
+        public IReadOnlyList<string> LateBossEnemies { get; }
+        public int LateBossFloor { get; }
+        public IReadOnlyList<ExpeditionTheme> Themes {get;private set;}=Array.Empty<ExpeditionTheme>();
+        public ExpeditionLegacySource? Legacy {get;private set;}
+        public ModeExpedition WithLegacy(ExpeditionLegacySource source)
+        {var copy=(ModeExpedition)MemberwiseClone();copy.Legacy=source??throw new ArgumentNullException(nameof(source));return copy;}
+        public ModeExpedition WithThemes(IEnumerable<ExpeditionTheme> themes)
+        {var copy=(ModeExpedition)MemberwiseClone();copy.Themes=Array.AsReadOnly(themes.ToArray());return copy;}
+        public ModeExpedition(int firstEliteFloor,int endlessFloor,int lateBossFloor,
+            IEnumerable<string>? earlyBossEnemies=null,IEnumerable<string>? lateBossEnemies=null)
+        {
+            FirstEliteFloor=firstEliteFloor;EndlessFloor=endlessFloor;LateBossFloor=lateBossFloor;
+            EarlyBossEnemies=Array.AsReadOnly((earlyBossEnemies??Array.Empty<string>()).Distinct(StringComparer.Ordinal).OrderBy(id=>id,StringComparer.Ordinal).ToArray());
+            LateBossEnemies=Array.AsReadOnly((lateBossEnemies??Array.Empty<string>()).Distinct(StringComparer.Ordinal).OrderBy(id=>id,StringComparer.Ordinal).ToArray());
+        }
+    }
+
+    public sealed partial class ModeSpec
+    {
+        public ModeExpedition? Expedition {get;private set;}
+        public bool ShouldSerializeExpedition()=>Expedition!=null;
+        public ModeSpec WithExpedition(ModeExpedition expedition)
+        {var copy=(ModeSpec)MemberwiseClone();copy.Expedition=expedition??throw new ArgumentNullException(nameof(expedition));return copy;}
+    }
+
+    public sealed partial class ModePlan
+    {
+        public ModeExpedition? Expedition=>Spec.Expedition;
+    }
+}

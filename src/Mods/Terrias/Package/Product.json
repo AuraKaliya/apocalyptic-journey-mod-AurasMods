@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "productId": "Terrias",
-  "productVersion": "0.1.25",
+  "productVersion": "0.1.26",
   "requiredApi": {
-    "minInclusive": "0.1.25",
+    "minInclusive": "0.1.26",
     "maxExclusive": "0.2.0"
   },
   "modules": [
@@ -48,6 +48,18 @@
         "Adventure.Modes",
         "Registration.BusinessHooks",
         "Content.Catalog"
+      ],
+      "optionalCapabilities": []
+    },
+    {
+      "id": "EndlessAbyss",
+      "assembly": "Runtime/Terrias.Runtime.dll",
+      "entryType": "Terrias.Adventure.EndlessAbyssModule",
+      "dependsOn": [],
+      "requiredCapabilities": [
+        "Hosting.ModuleLifecycle",
+        "Hosting.Scopes",
+        "Adventure.Modes"
       ],
       "optionalCapabilities": []
     }

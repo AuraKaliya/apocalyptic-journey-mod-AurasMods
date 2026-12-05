@@ -42,12 +42,14 @@ namespace Aura.Core.Adventure.Modes
                 var rect=(RectTransform)button.transform;rect.anchorMin=rect.anchorMax=new Vector2(.5f,1);rect.pivot=new Vector2(.5f,1);
                 rect.anchoredPosition=new Vector2(0,-7-i*43);rect.sizeDelta=new Vector2(244,38);
                 string selected=snap.Selected.TryGetValue(field.Slot,out var id)?id:field.DefaultOption??(field.DrawIfUnselected?"随机":"待选");
-                button.GetComponentInChildren<TextMeshProUGUI>().text=SlotName(field.Slot)+"　"+selected;
+                button.GetComponentInChildren<TextMeshProUGUI>().text=SlotName(field.Slot)+"　"+(AdventureModeService.Theme(snap.Mode,field.Slot,selected)?.Title??selected);
                 button.onClick.RemoveAllListeners();button.onClick.AddListener(()=>
                 {
                     var active=World.LocalOptions();if(!active.IsSuccess||active.Value.Locked)return;
                     string cur=active.Value.Selected.TryGetValue(field.Slot,out var choice)?choice:field.DefaultOption??"";
-                    int pos=Array.FindIndex(field.Options.ToArray(),p=>p.Id==cur);var next=field.Options[(pos+1)%field.Options.Count];
+                    var available=field.Options.Where(o=>AdventureModeService.LocalPack(AdventureModeService.Theme(active.Value.Mode,field.Slot,o.Id)?.RequiredPack)&&o.Definitions.All(d=>World.IsDefinition?.Invoke(field.Slot,d)!=false)).ToArray();
+                    if(available.Length==0)return;
+                    int pos=Array.FindIndex(available,p=>p.Id==cur);var next=available[(pos+1)%available.Length];
                     var result=World.SelectFromPanel(active.Value,field.Slot,next.Id);
                     if(result.IsSuccess){if(World.HostAccess.IsAuthority)RefreshPanel(ui);else button.GetComponentInChildren<TextMeshProUGUI>().text=SlotName(field.Slot)+"　等待主机";}
                     else UIManager.Instance.ShowTip(result.Error.Message);

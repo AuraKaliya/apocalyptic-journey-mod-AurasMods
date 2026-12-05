@@ -51,6 +51,7 @@ namespace Aura.Core.Adventure.Modes
             if(ReferenceEquals(current,this))return;current=this;
             World.CurrentMode=Current;World.SaveIdentity=SaveKey;World.IsDefinition=Exists;
             AttachChapters();
+            AttachExpedition();
             AttachBattleRules();
             ModHookRegistry.AddBefore("ModeChoiceUI.CreateNewSave",Creating);
             ModHookRegistry.AddBefore("ModeChoiceUI.StartLobby",InstallMode);
@@ -85,7 +86,7 @@ namespace Aura.Core.Adventure.Modes
         internal void Detach(){if(ReferenceEquals(current,this))current=null;ReleaseSelection();patches.UnpatchAll(PatchId);
             foreach(var pair in serializing)pair.Key.modeType=pair.Value;serializing.Clear();foreach(var pair in protectedSaves)pair.Key.modeType=pair.Value;protectedSaves.Clear();}
         private static void Call(Action<NativeModes> f){var n=current;if(n==null)return;try{f(n);}catch(Exception e){n.World.Log("event=mode.native-rejected reason="+e.GetBaseException().Message);}}
-        internal static string? Attr(SaveInfo? save)=>save?.GameVars!=null&&save.GameVars.TryGetValue(AdventureModeService.Marker,out var mode)?mode:null;
+        internal static string? Attr(SaveInfo? save)=>save?.GameVars!=null&&save.GameVars.TryGetValue(AdventureModeService.Marker,out var mode)?mode:LegacyMode(save);
         private string Current()
         {
             if(needsSelection||IsRemote)return "Normal";
@@ -114,6 +115,7 @@ namespace Aura.Core.Adventure.Modes
         internal void ReleaseSelection(){needsSelection=true;opening=null;nativeOpening=null;collectingForLaunch=false;restored.Clear();freshlyCreated.Clear();ReleaseDispatcher();}
         internal void ReleaseDispatcher()
         {
+            ClearExpedition();
             ReleaseEncounterListeners();
             storyWindows=new System.Runtime.CompilerServices.ConditionalWeakTable<EventUI,StoryBinding>();chapterError=null;
             var map=boundMap;var previous=installed;boundMap=null;installed=null;lifetime=null;installedPlan=null;

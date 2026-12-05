@@ -134,7 +134,8 @@ namespace Aura.Core.Adventure.Modes
         }
         private static readonly HashSet<string> Stages=new HashSet<string>(new[]{"MainRetry","StandardDialogue","HiddenPrelude","HiddenReady","HiddenRetry","HiddenLive","HiddenDialogue","Settlement","Settled"},StringComparer.Ordinal);
         private static string MarkerFor(string mode)=>"Aura.Core.ModeFinale."+mode;
-        private string Stamp(ModePlan plan)=>EndingDefinition.Signature(plan,World.EndingProvider(plan.Provider));
+        private string Stamp(ModePlan plan)=>plan.Expedition==null?EndingDefinition.Signature(plan,World.EndingProvider(plan.Provider)):
+            AtomicFileStore.Key(JsonConvert.SerializeObject(new[]{World.EndingProvider(plan.Provider),plan.ModeId,plan.Revision.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)}));
         private static bool Coherent(FinalePhase phase)
         {
             if(phase.Members==null||phase.Ready==null||phase.Members.Count==0||phase.Members.Any(string.IsNullOrWhiteSpace)||
@@ -142,15 +143,21 @@ namespace Aura.Core.Adventure.Modes
                 phase.Ready.Except(phase.Members).Any())return false;
             if(phase.Stage=="MainRetry")return phase.Ending=="";
             if(phase.Stage=="StandardDialogue")return phase.Ending=="Standard";
-            if(phase.Stage=="Settlement"||phase.Stage=="Settled")return phase.Ending=="Hidden"||phase.Ending=="Standard";
+            if(phase.Stage=="Settlement"||phase.Stage=="Settled")return phase.Ending=="Hidden"||phase.Ending=="Standard"||phase.Ending=="Evacuation"&&phase.Floor>=1&&phase.Node>=0&&phase.Node<=6&&(long)(phase.Floor-1)*6+phase.Node==phase.Depth;
             return phase.Stage.StartsWith("Hidden",StringComparison.Ordinal)&&phase.Ending=="Hidden";
         }
         internal FinalePhase? AuthorityFinale()
         {
-            if(World.IsRemote||CurrentRoute(out var owner)?.Finale==null||!ReferenceEquals(owner,this)||World.ActiveScope.Kind!=ScopeKind.Adventure)return null;
-            var save=GameSaveManager.GetNowSave();if(save==null||!save.GameVars.TryGetValue(MarkerFor(installedPlan!.ModeId),out var json))return null;
+            if(World.IsRemote||World.ActiveScope.Kind!=ScopeKind.Adventure||(!ReferenceEquals(ActiveExpedition(),this)&&
+                (CurrentRoute(out var owner)?.Finale==null||!ReferenceEquals(owner,this))))return null;
+            var save=GameSaveManager.GetNowSave();if(save==null||installedPlan==null)return null;
+            if(!save.GameVars.TryGetValue(MarkerFor(installedPlan.ModeId),out var json))
+            {
+                if(!RestoreLegacyEvacuation(save,installedPlan)||!save.GameVars.TryGetValue(MarkerFor(installedPlan.ModeId),out json))return null;
+            }
             var state=JsonConvert.DeserializeObject<FinalePhase>(json);
-            if(state==null||state.Mode!=installedPlan.ModeId||state.Run!=World.CurrentSave||state.Operation!=AtomicFileStore.Key(state.Run+"\n"+state.Mode+"\n"+installedPlan.Spec.Route!.Finale!.MainLevel)||
+            string? endKey=installedPlan.Expedition!=null?"Evacuation":installedPlan.Spec.Route?.Finale?.MainLevel;
+            if(state==null||endKey==null||(installedPlan.Expedition!=null)!=(state.Ending=="Evacuation")||state.Mode!=installedPlan.ModeId||state.Run!=World.CurrentSave||state.Operation!=AtomicFileStore.Key(state.Run+"\n"+state.Mode+"\n"+endKey)||
                 state.Source!=Stamp(installedPlan)||!Stages.Contains(state.Stage)||!Coherent(state))
                 throw new InvalidOperationException("The original mode ending record cannot be verified.");
             return state;
@@ -165,10 +172,10 @@ namespace Aura.Core.Adventure.Modes
         }
         internal void SnapshotFinale(ModePlan plan,string recipient,Dictionary<string,string> rows)
         {
-            if(plan.Spec.Route?.Finale==null)return;
+            if(plan.Spec.Route?.Finale==null&&plan.Expedition==null)return;
             try{var state=AuthorityFinale();if(state!=null)
                 rows["ending"]=JsonConvert.SerializeObject(new FinalePhase{Mode=state.Mode,Run=state.Run,Operation=state.Operation,Ending=state.Ending,
-                    Stage=state.Stage,Source=state.Source,Member=recipient,Participating=state.Expected(recipient),Acknowledged=state.Ready.Contains(recipient)},Formatting.None);}
+                    Stage=state.Stage,Depth=state.Depth,Floor=state.Floor,Node=state.Node,Source=state.Source,Member=recipient,Participating=state.Expected(recipient),Acknowledged=state.Ready.Contains(recipient)},Formatting.None);}
             catch(Exception ex){FinaleError(ex);}
         }
         internal void ReceiveFinale(ScopeRef original,IReadOnlyDictionary<string,string?> delta)
@@ -245,6 +252,16 @@ namespace Aura.Core.Adventure.Modes
         internal void TickFinale()
         {
             if(Time.unscaledTime<nextFinaleTick)return;nextFinaleTick=Time.unscaledTime+.2f;
+            if(ReferenceEquals(ActiveExpedition(),this))
+            {
+                try
+                {
+                    var phase=LocalFinale();
+                    if(phase?.Ending=="Evacuation"&&phase.Stage=="Settlement")OpenSettlement(phase);
+                }
+                catch(Exception ex){FinaleError(ex);}
+                return;
+            }
             if(CurrentRoute(out var owner)?.Finale is not ModeFinale spec||!ReferenceEquals(owner,this)||World.ActiveScope.Kind!=ScopeKind.Adventure||
                 RoleTable.Instance==null||lifetime==null)return;
             try
@@ -312,15 +329,17 @@ namespace Aura.Core.Adventure.Modes
         {
             if(UIManager.Instance is not UIManager ui||ui.GetUI<DialogueUI>("DialogueUI")!=null)return;
             if(boundMap==null||!ReferenceEquals(boundMap,MapManager.Instance))return;
-            if(!World.IsRemote&&boundMap.Level!=32)boundMap.SetLevel(32);
-            if(boundMap.Level!=32)return;
+            int target=phase.Ending=="Evacuation"?phase.Depth:32;
+            if(!World.IsRemote&&boundMap.Level!=target)boundMap.SetLevel(target);
+            if(boundMap.Level!=target)return;
             var screen=ui.GetUI<GameExitUI>("GameExitUI");
             if(screen==null)
             {
                 CloseFinalBattleViews();
                 GameExitUI.loss=false;screen=ui.ShowUI<GameExitUI>("GameExitUI");
             }
-            if(screen!=null&&!exitPages.TryGetValue(screen,out _))exitPages.Add(screen,Lease(phase));
+            bool owner=World.IsRemote?phase.Participating&&phase.Member==World.LocalMember:phase.Expected(World.LocalMember);
+            if(owner&&screen!=null&&!exitPages.TryGetValue(screen,out _))exitPages.Add(screen,Lease(phase));
         }
     }
 }

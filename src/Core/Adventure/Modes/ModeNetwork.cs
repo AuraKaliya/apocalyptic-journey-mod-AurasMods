@@ -19,7 +19,7 @@ namespace Aura.Core.Adventure.Modes
         private NetworkActionService? transport;
         private SessionAccess? netOwner;
         private IDisposable? projection;
-        private sealed class Choice {public long Expected;public StartSlot Slot;public string Option="",Mode="";}
+        private sealed class Choice {public long Expected;public StartSlot Slot;public string Option="",Mode="";public string? Pack;}
         internal void AttachNetwork(NetworkActionService network)
         {
             if(ReferenceEquals(transport,network))return;
@@ -31,10 +31,11 @@ namespace Aura.Core.Adventure.Modes
                 {
                     var p=Plan(netOwner,c.Scope);if(!p.IsSuccess)return Result<Unit>.Failure(p.Error);
                     if(p.Value.ModeId!=c.Payload.Mode||!network.CurrentMembership.Members.Contains(c.Player.Id))return No(CoreErrorCode.NotAuthorized,"Wrong mode or disconnected player.");
+                    if(!AllowsTheme(p.Value,c.Payload.Slot,c.Payload.Option,c.Player,c.Payload.Pack))return No(CoreErrorCode.SourceUnavailable,"该主题缺少原玩家已启用的牌包。");
                     return Allowed(p.Value,State(c.Player),new Revision(c.Payload.Expected),c.Payload.Slot,c.Payload.Option,true);
                 },(tx,c)=>
                 {
-                    var staged=StageChoice(netOwner,tx,c.Player,new Revision(c.Payload.Expected),c.Payload.Slot,c.Payload.Option,true);
+                    var staged=StageChoice(netOwner,tx,c.Player,new Revision(c.Payload.Expected),c.Payload.Slot,c.Payload.Option,true,c.Payload.Pack);
                     return staged.IsSuccess?Result<string>.Success(new JObject{["mode"]=c.Payload.Mode,["slot"]=c.Payload.Slot.ToString(),["option"]=c.Payload.Option}.ToString(Formatting.None)):Result<string>.Failure(staged.Error);
                 });
                 if(!h.IsSuccess)throw new InvalidOperationException(h.Error.Message);
@@ -62,7 +63,7 @@ namespace Aura.Core.Adventure.Modes
                 foreach(var c in item.Choices)if(plan.Value.Spec.StartFields.Any(f=>f.Slot==c.Key&&f.PlayerMayChoose))picks[c.Key.ToString()]=c.Value;
                 rows["member."+recipient]=new JObject{["owner"]=recipient,["revision"]=item.Revision,["locked"]=item.Locked,["choices"]=picks}.ToString(Formatting.None);
             }
-            if(scope.Kind==ScopeKind.Adventure)native?.SnapshotFinale(plan.Value,recipient,rows);
+            if(scope.Kind==ScopeKind.Adventure){native?.SnapshotFinale(plan.Value,recipient,rows);native?.SnapshotExpedition(plan.Value,rows);}
             return rows;
         }
         private void ApplyNetwork(ScopeRef scope,IReadOnlyDictionary<string,string?> delta)
@@ -71,7 +72,7 @@ namespace Aura.Core.Adventure.Modes
             if(delta.TryGetValue("mode",out string? mapping) && mapping!=null)
             {var mode=JObject.Parse(mapping);if(!BindRemote(scope,(string)mode["id"]!,(string)mode["save"]!))return;native?.ScopeOpened();}
             if(!HasRemoteMode)return;
-            if(scope.Kind==ScopeKind.Adventure)native?.ReceiveFinale(scope,delta);
+            if(scope.Kind==ScopeKind.Adventure){native?.ReceiveFinale(scope,delta);native?.ReceiveExpedition(scope,delta);}
             foreach(var item in delta.Where(x=>x.Key.StartsWith("member.",StringComparison.Ordinal)&&x.Value!=null))
             {
                 var row=JObject.Parse(item.Value!);string id=(string)row["owner"]!;
@@ -90,9 +91,11 @@ namespace Aura.Core.Adventure.Modes
                 var check=access.CheckControl();if(!check.IsSuccess)return Result<NetworkTicket>.Failure(check.Error);
                 if(world.transport==null||!world.transport.CurrentMembership.Connected||world.transport.CurrentMembership.IsHost)return Result<NetworkTicket>.Failure(CoreErrorCode.SourceUnavailable,"A connected remote host is required.");
                 var state=world.Options(access,scope,access.LocalPlayer);if(!state.IsSuccess)return Result<NetworkTicket>.Failure(state.Error);
+                string? pack=Theme(state.Value.Mode,slot,option)?.RequiredPack;
+                if(!LocalPack(pack))return Result<NetworkTicket>.Failure(CoreErrorCode.SourceUnavailable,"当前玩家尚未启用这个主题的牌包。");
                 networkApi??=world.transport.Bind(access);
                 return networkApi.SubmitNetworkAction(new NetworkActionRequest<Choice>("Core/ChooseStart."+scope.Kind,1,scope,intentId,
-                    new Choice{Slot=slot,Expected=expected.Value,Option=option,Mode=state.Value.Mode.ModeId}));
+                    new Choice{Slot=slot,Expected=expected.Value,Option=option,Mode=state.Value.Mode.ModeId,Pack=pack}));
             }
         }
     }
