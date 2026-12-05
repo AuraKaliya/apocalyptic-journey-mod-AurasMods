@@ -5,6 +5,7 @@ using Aura.Core.Api.Operations;
 using Aura.Core.Api.Registration;
 using Aura.Core.Api.State;
 using Aura.Core.Api.Content;
+using Aura.Core.Api.Workshop;
 using Aura.Core.Api.Inventory;
 using Aura.Core.Api.Rewards;
 using Aura.Core.Api.Shop;
@@ -36,6 +37,7 @@ namespace Aura.Core.Hosting.Modules
             ["State.SystemFiles"] = typeof(ISystemFileApi),
             ["Content.Catalog"] = typeof(IContentApi),
             ["Content.Resources"] = typeof(IResourceApi),
+            ["Workshop.Works"] = typeof(IWorkshopApi),
             ["Adventure.Inventory"] = typeof(IInventoryApi),
             ["Rewards.Battle"] = typeof(IRewardApi),
             ["Adventure.Shop"] = typeof(IShopApi),
@@ -78,6 +80,7 @@ namespace Aura.Core.Hosting.Modules
                 [typeof(ISystemFileApi)] = world.Files.Bind(access),
                 [typeof(IContentApi)] = world.Content.Bind(access),
                 [typeof(IResourceApi)] = world.Content.BindResources(access),
+                [typeof(IWorkshopApi)] = world.Workshop.Bind(access),
                 [typeof(IInventoryApi)] = world.Inventory.Bind(access),
                 [typeof(IRewardApi)] = world.Rewards.Bind(access),
                 [typeof(IShopApi)] = world.Shops.Bind(access),

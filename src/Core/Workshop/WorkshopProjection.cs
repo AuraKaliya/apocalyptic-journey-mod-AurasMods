@@ -1,0 +1,222 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Aura.Core.Api.Content;
+using Aura.Core.Api.Operations;
+using Aura.Core.Api.Workshop;
+using Aura.Core.Content.Resources;
+using Aura.Foundation.Storage;
+using Newtonsoft.Json;
+using UnityEngine;
+
+namespace Aura.Core.Workshop
+{
+    internal sealed partial class WorkshopService
+    {
+        private readonly Dictionary<PublishedResourceRef, WorkKind> available = new Dictionary<PublishedResourceRef, WorkKind>();
+        private readonly Dictionary<PublishedResourceRef, CoreError> localFailures = new Dictionary<PublishedResourceRef, CoreError>();
+        private readonly HashSet<PublishedResourceRef> projected = new HashSet<PublishedResourceRef>();
+        private bool loadedArchive, projecting, projectAgain;
+        private string? currentAuthor;
+
+        private Result<WorkPublication> Read(PublishedResourceRef reference)
+        {
+            var found = resources.ResolveResource(reference, storage.Runtime);
+            if (!found.IsSuccess) return Result<WorkPublication>.Failure(found.Error);
+            if (found.Value.ByteLength > WorkFormat.MaxBytes) return Result<WorkPublication>.Failure(CoreErrorCode.InvalidInput, "作品原件过大 " + reference);
+            var bytes = resources.ReadPublished(reference, storage.Runtime);
+            if (!bytes.IsSuccess) return Result<WorkPublication>.Failure(bytes.Error);
+            try { return WorkPublication.Read(found.Value, bytes.Value, d => resources.ResolveResource(d, storage.Runtime)); }
+            catch (Exception ex) when (Recoverable(ex))
+            { return Result<WorkPublication>.Failure(new CoreError(CoreErrorCode.InvalidInput, ex.GetBaseException().Message, "work", null, new[] { reference.ToString() })); }
+        }
+
+        internal void RecoverProfile()
+        {
+            var owned = new List<PublishedResource>();
+            localFailures.Clear();
+            string? author = storage.HasLocalPlayer ? storage.LocalPlayer.Id : null;
+            if (currentAuthor != author)
+            {
+                currentAuthor = author;
+                catalog.ResourceStore.SetLocalWorks(Array.Empty<PublishedResource>());
+                presenter?.RoomChanged();
+            }
+            if (storage.HasLocalPlayer)
+            {
+                files.Recover();
+                var opened = files.Open(WorkshopFiles.Index, "library");
+                if (opened.IsSuccess)
+                {
+                    using var index = opened.Value;
+                    foreach (var row in Entries(index, "releases").Properties())
+                    {
+                        try
+                        {
+                            var item = IndexedRelease(row.Value);
+                            if (row.Name != item.Identity.Id + "@" + item.Identity.Version || !WorkFormat.IsWork(item))
+                                throw new InvalidDataException("作者索引与作品身份不符。");
+                            if (catalog.ProductVersion(item.Identity.Id.Provider.Value) == null) continue;
+                            var restored = RestoreOriginal(item, WorkFormat.RequiredText(row.Value, "document"));
+                            if (restored.IsSuccess) owned.Add(item);
+                            else
+                            {
+                                localFailures[item.Identity] = restored.Error;
+                                log("event=work.original-unavailable release=" + item.Identity + " reason=" + restored.Error.Message);
+                            }
+                        }
+                        catch (Exception ex) when (Recoverable(ex))
+                        { log("event=work.index-entry-unavailable entry=" + row.Name + " reason=" + ex.GetBaseException().Message); }
+                    }
+                }
+                else if (!WorkshopFiles.Missing(opened.Error))
+                { log("event=work.index-unavailable reason=" + opened.Error.Message); return; }
+            }
+            if (!loadedArchive)
+            {
+                // Saves keep a versioned native ID. Rehydrate past editions for exact lookups on restart;
+                // their private pack excludes them from the host's current reward and shop candidates.
+                foreach (var item in catalog.ResourceStore.ArchivedWorks().Where(r => r.Descriptor.Kind == ResourceKind.AuthoredCard))
+                {
+                    if (projected.Contains(item.Identity)) continue;
+                    var old = Read(item.Identity);
+                    if (old.IsSuccess)
+                    {
+                        var restored = Project(old.Value, false);
+                        if (!restored.IsSuccess) log("event=work.history-unavailable release=" + item.Identity + " reason=" + restored.Error.Message);
+                    }
+                    else log("event=work.history-unavailable release=" + item.Identity + " reason=" + old.Error.Message);
+                }
+                loadedArchive = true;
+            }
+            catalog.ResourceStore.SetLocalWorks(owned);
+            ProjectEffective();
+        }
+
+        private Result<Unit> RestoreOriginal(PublishedResource item, string document)
+        {
+            if (document != AtomicFileStore.Key(item.Identity.Id + "@" + item.Identity.Version))
+                return Result<Unit>.Failure(CoreErrorCode.Conflict, "原件与作品版本不一致。");
+            if (!resources.ResolveResource(item.Identity, storage.Runtime).IsSuccess)
+            {
+                var opened = files.Open(WorkshopFiles.Original, document);
+                if (!opened.IsSuccess) return Result<Unit>.Failure(opened.Error);
+                using var original = opened.Value;
+                var bytes = Convert.FromBase64String(WorkFormat.RequiredText(original.Data, "payload"));
+                var rebuilt = catalog.ResourceStore.StoreRelease(item, bytes);
+                if (!rebuilt.IsSuccess) return Result<Unit>.Failure(rebuilt.Error);
+            }
+            var parsed = Read(item.Identity);
+            if (!parsed.IsSuccess) return Result<Unit>.Failure(parsed.Error);
+            var slot = catalog.ResourceStore.CheckSlot(item);
+            if (!slot.IsSuccess) return slot;
+            return item.Descriptor.Kind == ResourceKind.AuthoredCard && !projected.Contains(item.Identity) ?
+                Project(parsed.Value, false) : Result<Unit>.Success(Unit.Value);
+        }
+
+        private void ProjectEffective()
+        {
+            if (projecting) { projectAgain = true; return; }
+            projecting = true;
+            try
+            {
+                do
+                {
+                    projectAgain = false;
+                    using var batch = catalog.BatchNotifications();
+                    var desired = catalog.ResourceStore.EffectiveWorks().ToDictionary(r => r.Identity.Id);
+                    var previous = available.Keys.ToDictionary(r => r.Id);
+                    foreach (var id in previous.Keys.Union(desired.Keys))
+                    {
+                        bool had = previous.TryGetValue(id, out var prior);
+                        if (!desired.TryGetValue(id, out var item))
+                        {
+                            var retired = catalog.SetWorkAdmission(prior, false);
+                            if (retired.IsSuccess) available.Remove(prior);
+                            else log("event=work.withdraw-pending release=" + prior + " reason=" + retired.Error.Message);
+                            continue;
+                        }
+                        var reference = item.Identity;
+                        var current = catalog.ResourceStore.Active(id);
+                        if (!current.IsSuccess)
+                        {
+                            if (had && !catalog.ResourceStore.Dependency(prior).IsSuccess && catalog.SetWorkAdmission(prior, false).IsSuccess)
+                                available.Remove(prior);
+                            localFailures[reference] = current.Error;
+                            continue;
+                        }
+                        if (had && prior.Equals(reference)) { localFailures.Remove(reference); continue; }
+                        var parsed = Read(reference);
+                        var ready = parsed.IsSuccess ? Project(parsed.Value, false) : Result<Unit>.Failure(parsed.Error);
+                        if (ready.IsSuccess && had) ready = catalog.SetWorkAdmission(prior, false);
+                        if (ready.IsSuccess) ready = catalog.SetWorkAdmission(reference, true);
+                        if (!ready.IsSuccess)
+                        {
+                            if (had)
+                            {
+                                var restored = catalog.SetWorkAdmission(prior, true);
+                                if (!restored.IsSuccess) log("event=work.admission-unresolved release=" + prior + " reason=" + restored.Error.Message);
+                            }
+                            localFailures[reference] = ready.Error;
+                            log("event=work.projection-rejected release=" + reference + " reason=" + ready.Error.Message);
+                            continue;
+                        }
+                        if (had) available.Remove(prior);
+                        available[reference] = parsed.Value.Release.Kind;
+                        localFailures.Remove(reference);
+                    }
+                    if (previous.Count != available.Count || previous.Values.Any(r => !available.ContainsKey(r))) availabilityChanged?.Invoke();
+                } while (projectAgain);
+            }
+            finally { projecting = false; }
+        }
+
+        private Result<Unit> ValidateGameIcon(WorkPublication publication)
+        {
+            var value = publication.Release;
+            if (catalog.NativeGame && value.Kind == WorkKind.Card && value.Content.Art == null &&
+                ResourceLoader.Load<Sprite>(value.Content.GameIcon) == null)
+                return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable, "游戏未找到卡图 " + value.Content.GameIcon);
+            return Result<Unit>.Success(Unit.Value);
+        }
+
+        private Result<Unit> Project(WorkPublication publication, bool current)
+        {
+            if (publication.Release.Kind != WorkKind.Card) return Result<Unit>.Success(Unit.Value);
+            var valid = ValidateGameIcon(publication);
+            if (!valid.IsSuccess) return valid;
+            string icon = publication.Release.Content.GameIcon;
+            if (publication.Release.Content.Art is PixelArt art)
+            {
+                icon = "AuraWorkshop/" + publication.Item.Identity.Sha256 + ".png";
+                if (catalog.NativeGame)
+                {
+                    try
+                    {
+                        string image = AtomicFileStore.Resolve(imageRoot, publication.Item.Identity.Sha256 + ".png");
+                        if (!projected.Contains(publication.Item.Identity) || !File.Exists(image))
+                        {
+                            var texture = WorkPixels.Texture(art, 0);
+                            try { AtomicFileStore.Write(image, texture.EncodeToPNG()); }
+                            finally { UnityEngine.Object.Destroy(texture); }
+                        }
+                        ResourceLoader.RedirectPath(icon, "Raw:" + image);
+                    }
+                    catch (Exception ex) when (Recoverable(ex))
+                    { return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable, "卡图无法载入 " + ex.GetBaseException().Message); }
+                }
+            }
+            var ready = catalog.ProjectCard(publication.Release, publication.Program, icon, current);
+            if (ready.IsSuccess) projected.Add(publication.Item.Identity);
+            return ready;
+        }
+    }
+
+    internal static class WorkPixels
+    {
+        internal static Texture2D Texture(PixelArt art, int index)
+            => Presentation.PixelTexture.Create(art.Width, art.Height, art.Frames[index].Rgba);
+    }
+}

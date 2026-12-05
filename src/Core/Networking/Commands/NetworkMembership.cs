@@ -56,6 +56,7 @@ namespace Aura.Core.Networking.Commands
         internal NetworkMembership CurrentMembership { get; private set; } = NetworkMembership.Offline;
         internal event Action<NetworkMembership>? MembershipChanged;
         internal event Action<NetworkPeerMessage>? ConsistencyReceived;
+        internal event Action<NetworkPeerMessage>? PresentationReceived;
 
         private void Deliver<T>(Action<T>? listeners, T value)
         {
@@ -132,20 +133,25 @@ namespace Aura.Core.Networking.Commands
             var next = new NetworkMembership(room, (long)frame["generation"]!, host, local, members.Values<string>()!, false);
             if (next.Connected && (CurrentMembership.RoomId != room || next.Generation >= CurrentMembership.Generation)) Publish(next);
         }
-        internal Result<Unit> SendConsistency(string targetMember, string payload)
+        internal Result<Unit> SendConsistency(string targetMember, string payload) => SendPeer("consistency", targetMember, payload);
+        internal Result<Unit> SendPresentation(string targetMember, string payload) => SendPeer("presentation", targetMember, payload);
+        private void DeliverPeer(string channel, string sender, string payload) =>
+            Deliver(channel switch{"consistency"=>ConsistencyReceived,"presentation"=>PresentationReceived,_=>null},
+                new NetworkPeerMessage(CurrentMembership,sender,payload));
+        private Result<Unit> SendPeer(string channel, string targetMember, string payload)
         {
             if (closed || Thread.CurrentThread.ManagedThreadId != scopes.ThreadId)
                 return Result<Unit>.Failure(CoreErrorCode.NotAuthorized, "Network transport requires an active host-thread service.");
             var room = CurrentMembership;
             if (!room.Connected || !room.Members.Contains(targetMember))
                 return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable, "The target is not in the current authenticated room.");
-            if (!ValidBody(payload)) return Result<Unit>.Failure(CoreErrorCode.InvalidInput, "Invalid consistency packet size.");
+            if (!ValidBody(payload)) return Result<Unit>.Failure(CoreErrorCode.InvalidInput, "Invalid peer packet size.");
             try
             {
-                if (targetMember == room.LocalMember) { Deliver(ConsistencyReceived, new NetworkPeerMessage(room, room.LocalMember, payload)); return Result<Unit>.Success(Unit.Value); }
-                if (serverRoom != null) return RouteTo(targetMember,room.LocalMember,payload);
+                if (targetMember == room.LocalMember) { DeliverPeer(channel, room.LocalMember, payload); return Result<Unit>.Success(Unit.Value); }
+                if (serverRoom != null) return RouteTo(channel,targetMember,room.LocalMember,payload);
                 if (outbound == null || clientNonce == null) return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable, "Host transport unavailable.");
-                var packet = NetworkCommandWire.Packet("consistency-up");
+                var packet = NetworkCommandWire.Packet(channel + "-up");
                 packet["room"] = room.RoomId; packet["generation"] = room.Generation; packet["client"] = clientNonce;
                 packet["target"] = targetMember; packet["body"] = payload;
                 outbound(NetworkCommandWire.Encode(packet));
@@ -154,11 +160,11 @@ namespace Aura.Core.Networking.Commands
             catch (Exception ex) { return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable, ex.GetBaseException().Message); }
         }
         private static bool ValidBody(string? body) => body != null && Encoding.UTF8.GetByteCount(body) <= 16384;
-        private Result<Unit> RouteTo(string target, string origin, string payload)
+        private Result<Unit> RouteTo(string channel, string target, string origin, string payload)
         {
             if (!routes.TryGetValue(target,out var peer) || !peer.Sender.StillMember())
                 return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"The target has not completed the room handshake.");
-            var packet = NetworkCommandWire.Packet("consistency-down");
+            var packet = NetworkCommandWire.Packet(channel + "-down");
             packet["client"] = peer.Nonce; packet["room"] = serverRoom; packet["generation"] = memberGeneration;
             packet["origin"] = origin; packet["target"] = target; packet["body"] = payload;
             peer.Reply(NetworkCommandWire.Encode(packet));
@@ -171,19 +177,19 @@ namespace Aura.Core.Networking.Commands
             return room.Connected && (string?)frame["room"] == room.RoomId && frame["generation"]?.Type == JTokenType.Integer &&
                 (long)frame["generation"]! == room.Generation && room.Members.Contains(target) && frame["body"]?.Type == JTokenType.String && ValidBody(body);
         }
-        private void ReceiveConsistencyUp(Sender sender, string client, JObject message)
+        private void ReceivePeerUp(string channel, Sender sender, string client, JObject message)
         {
             if (!CurrentFrame(message,out var target,out var body) || !CurrentMembership.Members.Contains(sender.Player) ||
                 !routes.TryGetValue(sender.Player,out var route) || route.Nonce != client || !sender.StillMember()) return;
-            if (target == hostMember) Deliver(ConsistencyReceived,new NetworkPeerMessage(CurrentMembership,sender.Player,body));
-            else RouteTo(target,sender.Player,body);
+            if (target == hostMember) DeliverPeer(channel,sender.Player,body);
+            else RouteTo(channel,target,sender.Player,body);
         }
-        private void ReceiveConsistencyDown(JObject message)
+        private void ReceivePeerDown(string channel, JObject message)
         {
             if (!CurrentFrame(message,out var target,out var body) || target != CurrentMembership.LocalMember ||
                 message["origin"]?.Type != JTokenType.String) return;
             string origin = (string)message["origin"]!;
-            if (CurrentMembership.Members.Contains(origin)) Deliver(ConsistencyReceived,new NetworkPeerMessage(CurrentMembership,origin,body));
+            if (CurrentMembership.Members.Contains(origin)) DeliverPeer(channel,origin,body);
         }
     }
 }

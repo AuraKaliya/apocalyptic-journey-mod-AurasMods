@@ -1,0 +1,128 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Aura.Core.Api.Content;
+using Aura.Core.Api.Hosting;
+using Aura.Core.Api.Operations;
+using Aura.Core.Api.Simulation;
+
+namespace Aura.Core.Api.Workshop
+{
+    public enum WorkKind { Card, PixelEmoji }
+    public enum WorkNodeKind { Start, Damage, Shield, Heal, Named }
+
+    /// <summary>Coordinates start at the upper left. Each frame contains unpremultiplied RGBA bytes in row order.</summary>
+    public sealed class PixelFrame
+    {
+        public int DurationMs { get; set; } = 150;
+        public byte[] Rgba { get; set; } = Array.Empty<byte>();
+    }
+
+    public sealed class PixelArt
+    {
+        public int Width { get; set; }
+        public int Height { get; set; }
+        public List<PixelFrame> Frames { get; set; } = new List<PixelFrame>();
+    }
+
+    /// <summary>Flow has one output "next" and one input "in". An effect's target and amount are typed value inputs.</summary>
+    public sealed class WorkNode
+    {
+        public string Id { get; set; } = "";
+        public WorkNodeKind Kind { get; set; }
+        public SimulationTarget Target { get; set; } = SimulationTarget.Selected;
+        public int Amount { get; set; } = 1;
+        public string Scheme { get; set; } = "";
+        public string SchemeVersion { get; set; } = "";
+    }
+
+    public sealed class WorkEdge
+    {
+        public string From { get; set; } = "";
+        public string Output { get; set; } = "next";
+        public string To { get; set; } = "";
+        public string Input { get; set; } = "in";
+    }
+
+    /// <summary>Editable local data. Saving may keep an incomplete graph. Publishing validates it and freezes a copy.</summary>
+    public sealed class WorkContent
+    {
+        public string Name { get; set; } = "";
+        public string Description { get; set; } = "";
+        public string GameIcon { get; set; } = "Icon/Card/卡面占位";
+        public int Cost { get; set; } = 1;
+        public int Rarity { get; set; } = 1;
+        public List<WorkNode> Nodes { get; set; } = new List<WorkNode>();
+        public List<WorkEdge> Edges { get; set; } = new List<WorkEdge>();
+        public PixelArt? Art { get; set; }
+        public List<PublishedResourceRef> Dependencies { get; set; } = new List<PublishedResourceRef>();
+    }
+
+    public sealed class WorkDraft
+    {
+        public WorkKind Kind { get; }
+        public string LocalId { get; }
+        public ResourceId Resource { get; }
+        public Revision Revision { get; }
+        public WorkContent Content { get; }
+        internal WorkDraft(WorkKind kind, string localId, ResourceId resource, Revision revision, WorkContent content)
+        { Kind = kind; LocalId = localId; Resource = resource; Revision = revision; Content = content; }
+    }
+
+    public sealed class WorkDiagnostic
+    {
+        public string Path { get; }
+        public string Message { get; }
+        internal WorkDiagnostic(string path, string message) { Path = path; Message = message; }
+    }
+
+    public sealed class WorkRelease
+    {
+        public PublishedResourceRef Reference { get; }
+        public WorkKind Kind { get; }
+        public WorkContent Content { get; }
+        public string? NativeCardId { get; }
+        internal WorkRelease(PublishedResourceRef reference, WorkKind kind, WorkContent content, string? nativeCardId)
+        { Reference = reference; Kind = kind; Content = content; NativeCardId = nativeCardId; }
+    }
+
+    /// <summary>Provider-owned declarative expansion. Each element is a built-in damage, shield or healing node.</summary>
+    public sealed class WorkScheme
+    {
+        public string LocalId { get; }
+        public Version Version { get; }
+        public IReadOnlyList<WorkNode> Effects { get; }
+        public WorkScheme(string localId, Version version, IEnumerable<WorkNode> effects)
+        { LocalId = localId; Version = version; Effects = Array.AsReadOnly(effects.ToArray()); }
+    }
+
+    public sealed class EmojiDelivery
+    {
+        public IReadOnlyList<string> Submitted { get; }
+        public IReadOnlyList<string> Unavailable { get; }
+        internal EmojiDelivery(IEnumerable<string> submitted, IEnumerable<string> unavailable)
+        { Submitted = Array.AsReadOnly(submitted.ToArray()); Unavailable = Array.AsReadOnly(unavailable.ToArray()); }
+    }
+
+    public interface IWorkshopApi
+    {
+        Result<IDisposable> RegisterScheme(WorkScheme scheme);
+        Result<IReadOnlyList<string>> ListDrafts(WorkKind kind);
+        Result<WorkDraft> OpenDraft(WorkKind kind, string localId, bool create = false);
+        Result<WorkDraft> SaveDraft(WorkDraft draft);
+        Result<IReadOnlyList<WorkDiagnostic>> ValidateDraft(WorkDraft draft);
+        /// <summary>Publishes the saved revision. Exact repeat retrieves the same release. Historical references remain readable.</summary>
+        Result<WorkRelease> PublishDraft(WorkDraft draft, Version version);
+        /// <summary>Stages the exact saved edition in the author's transaction. Its reference is advertised after commit.</summary>
+        Result<PublishedResourceRef> PublishDraft(IStagingContext write, WorkDraft draft, Version version);
+        Result<WorkRelease> ReadRelease(PublishedResourceRef reference);
+        Result<IReadOnlyList<PublishedResourceRef>> ListAvailable(WorkKind kind);
+        Result<IDisposable> ObserveAvailable(Action changed);
+        Result<IReadOnlyList<PublishedResourceRef>> ListFavoriteEmojis();
+        Result<Unit> SetFavoriteEmoji(PublishedResourceRef reference, bool favorite);
+        Result<EmojiDelivery> SendEmoji(PublishedResourceRef reference);
+        /// <summary>Uses the same isolated single-step rules as a battle preview. A null snapshot uses a private sample encounter.</summary>
+        Result<SimulationStep> PreviewCard(WorkDraft draft, BattleSnapshot? snapshot, string? target, IReadOnlyList<string> knownRandomTargets);
+    }
+}

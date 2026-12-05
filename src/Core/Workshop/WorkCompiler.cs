@@ -1,0 +1,131 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using Aura.Core.Api.Content;
+using Aura.Core.Api.Operations;
+using Aura.Core.Api.Simulation;
+using Aura.Core.Api.Workshop;
+using Aura.Core.Content.Catalog;
+
+namespace Aura.Core.Workshop
+{
+    internal sealed class WorkCompilation
+    {
+        internal readonly List<WorkDiagnostic> Diagnostics = new List<WorkDiagnostic>();
+        internal readonly List<WorkNode> Effects = new List<WorkNode>();
+        internal void Reject(string path, string message) => Diagnostics.Add(new WorkDiagnostic(path, message));
+
+        internal SimulationTarget Target => Effects.Any(n => n.Target == SimulationTarget.Selected) ? SimulationTarget.Selected :
+            Effects.Any(n => n.Target == SimulationTarget.RandomEnemy) ? SimulationTarget.RandomEnemy : SimulationTarget.Self;
+
+        // Only literal commands produced by the typed graph cross into the native command interpreter.
+        internal string Script() => string.Join(";", Effects.Select(effect =>
+        {
+            string selector = effect.Target switch { SimulationTarget.Self => "Self", SimulationTarget.RandomEnemy => "AllRandomTarget1", _ => "Target" };
+            string method = effect.Kind switch { WorkNodeKind.Shield => "ChangeDefence", WorkNodeKind.Heal => "ChangeHp", _ => "Damage" };
+            return "self:SetStatus('" + selector + "');self:" + method + "('" + effect.Amount.ToString(CultureInfo.InvariantCulture) + "')";
+        }));
+    }
+
+    internal static class WorkCompiler
+    {
+        internal const int EffectBudget = 64;
+        internal static bool BuiltIn(WorkNode node) =>
+            (node.Kind == WorkNodeKind.Damage || node.Kind == WorkNodeKind.Shield || node.Kind == WorkNodeKind.Heal) &&
+            Enum.IsDefined(typeof(SimulationTarget), node.Target) && node.Amount >= 0 && node.Amount <= 9999;
+
+        internal static WorkCompilation Compile(WorkKind kind, WorkContent content,
+            Func<string, string, IReadOnlyList<WorkNode>?> scheme, Func<PublishedResourceRef, Result<PublishedResource>> resolve)
+        {
+            var result = new WorkCompilation();
+            if (string.IsNullOrWhiteSpace(content.Name) || content.Name.Length > 128)
+                result.Reject("name", "请填写 1–128 字符的作品名称。");
+            if (content.Dependencies == null || content.Dependencies.Count > 128)
+                result.Reject("dependencies", "依赖清单须包含至多 128 项。");
+            else
+            {
+                var unique = new HashSet<PublishedResourceRef>();
+                foreach (var dependency in content.Dependencies)
+                {
+                    if (!unique.Add(dependency)) { result.Reject("dependencies", "重复依赖 " + dependency); continue; }
+                    var found = resolve(dependency);
+                    if (!found.IsSuccess) result.Reject("dependencies", dependency + " " + found.Error.Message);
+                }
+            }
+            if (content.Art != null) ValidateArt(content.Art, kind, result);
+            if (kind == WorkKind.PixelEmoji)
+            {
+                if (content.Art == null) result.Reject("art", "表情至少需要一帧。");
+                return result;
+            }
+            if (string.IsNullOrWhiteSpace(content.Description) || content.Description.Length > 2048)
+                result.Reject("description", "卡牌说明须包含 1–2048 个字符。");
+            if (content.Cost < 0 || content.Cost > 99) result.Reject("cost", "费用须介于 0 到 99。");
+            if (content.Rarity < 1 || content.Rarity > 4) result.Reject("rarity", "请选择 1 到 4 阶。");
+            if (content.Art == null && (content.GameIcon == null || !content.GameIcon.StartsWith("Icon/", StringComparison.Ordinal) ||
+                content.GameIcon.Length > 256 || content.GameIcon.Any(char.IsControl) || System.IO.Path.HasExtension(content.GameIcon) ||
+                !GameMedia.TryResolveAddress("game:sprite/" + content.GameIcon, out _, out _)))
+                result.Reject("gameIcon", "请选择游戏 Icon 目录中的卡图。");
+            if (content.Nodes == null || content.Edges == null || content.Nodes.Count > 128 || content.Edges.Count > 128 ||
+                content.Nodes.Any(n => n == null) || content.Edges.Any(e => e == null))
+            { result.Reject("graph", "节点和连线清单无效，或超过各 128 项的上限。"); return result; }
+
+            var nodes = new Dictionary<string, WorkNode>(StringComparer.Ordinal);
+            foreach (var node in content.Nodes)
+            {
+                if (!CatalogRules.Identifier(node.Id) || !nodes.TryAdd(node.Id, node))
+                    result.Reject("nodes." + node.Id, "节点 ID 缺失或重复。");
+            }
+            var starts = nodes.Values.Where(n => n.Kind == WorkNodeKind.Start).ToArray();
+            if (starts.Length != 1) result.Reject("graph", "需要一个开始节点。");
+            var next = new Dictionary<string, string>(StringComparer.Ordinal);
+            var incoming = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var edge in content.Edges)
+            {
+                string path = "edges." + edge.From + "." + edge.Output;
+                if (edge.From == null || edge.To == null || !nodes.ContainsKey(edge.From) || !nodes.ContainsKey(edge.To) ||
+                    edge.Output != "next" || edge.Input != "in" || nodes[edge.To].Kind == WorkNodeKind.Start)
+                { result.Reject(path, "请将现有节点的 next 连到一个效果节点的 in。"); continue; }
+                if (!next.TryAdd(edge.From, edge.To) || !incoming.Add(edge.To)) result.Reject(path, "一个执行端口只能连接一次。");
+            }
+            if (result.Diagnostics.Count != 0) return result;
+            var visited = new HashSet<string>(StringComparer.Ordinal) { starts[0].Id };
+            var current = starts[0];
+            while (next.TryGetValue(current.Id, out var to))
+            {
+                if (!visited.Add(to)) { result.Reject("nodes." + to, "执行路径出现循环。"); break; }
+                current = nodes[to];
+                if (current.Kind == WorkNodeKind.Named)
+                {
+                    var expansion = scheme(current.Scheme, current.SchemeVersion);
+                    if (expansion == null) result.Reject("nodes." + to, "具名方案或其指定版本不可用。");
+                    else result.Effects.AddRange(expansion);
+                }
+                else if (BuiltIn(current)) result.Effects.Add(current);
+                else result.Reject("nodes." + to, "效果、目标或数值超出支持范围。");
+                if (result.Effects.Count > EffectBudget) { result.Reject("nodes." + to, "展开后超过 64 个效果的预算。"); break; }
+            }
+            foreach (var id in nodes.Keys.Where(id => !visited.Contains(id))) result.Reject("nodes." + id, "节点与开始节点不连通。");
+            if (result.Effects.Count == 0) result.Reject("graph", "卡牌至少需要一个可执行效果。");
+            return result;
+        }
+
+        private static void ValidateArt(PixelArt art, WorkKind kind, WorkCompilation result)
+        {
+            int size = kind == WorkKind.Card ? 128 : 64;
+            int frames = kind == WorkKind.Card ? 1 : 24;
+            if (art.Width < 1 || art.Width > size || art.Height < 1 || art.Height > size ||
+                art.Frames == null || art.Frames.Count < 1 || art.Frames.Count > frames)
+            { result.Reject("art", $"图像尺寸须为 1–{size} 像素，帧数须为 1–{frames}。"); return; }
+            for (int i = 0; i < art.Frames.Count; i++)
+            {
+                var frame = art.Frames[i];
+                if (frame?.Rgba == null || frame.Rgba.Length != art.Width * art.Height * 4 ||
+                    frame.DurationMs < 40 || frame.DurationMs > 5000)
+                    result.Reject("art.frames." + i, "每像素需要四个色道，每帧时长须为 40–5000 毫秒。");
+            }
+        }
+    }
+}

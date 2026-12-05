@@ -11,7 +11,7 @@ using Aura.Foundation.Storage;
 
 namespace Aura.Core.Content.Catalog
 {
-    internal sealed class ContentCatalog
+    internal sealed partial class ContentCatalog
     {
         private sealed class Row
         {
@@ -52,6 +52,8 @@ namespace Aura.Core.Content.Catalog
         private long sequence;
         private Revision revision;
         private bool closed;
+        private int batching;
+        private bool batchChanged;
         internal event Action? ResourcesChanged;
 
         internal ContentCatalog(string dataRoot, Action<string> log)
@@ -78,7 +80,8 @@ namespace Aura.Core.Content.Catalog
         }
         internal IContentApi Bind(SessionAccess access) => new Session(this,access);
         internal IResourceApi BindResources(SessionAccess access) => resources.Bind(access);
-        internal void SetRoomResources(IReadOnlyList<PublishedResource>? effective)=>resources.SetRoomResources(effective);
+        internal ResourceCatalog ResourceStore => resources;
+        internal void SetRoomResources(IReadOnlyList<PublishedResource>? effective, IEnumerable<PublishedResourceRef>? roots = null)=>resources.SetRoomResources(effective,roots);
         internal Revision ResourceRevision => resources.Revision;
         internal PublishedResource? GetPublishedResource(SessionAccess reader,string stableKey,ScopeRef scope)
         {
@@ -114,6 +117,7 @@ namespace Aura.Core.Content.Catalog
         private void Changed()
         {
             if (closed) return;
+            if (batching > 0) { batchChanged = true; return; }
             revision = Next();
             foreach (var observer in observers.ToArray())
             {
@@ -121,6 +125,11 @@ namespace Aura.Core.Content.Catalog
                 try { using (ExecutionGuard.Restrict(observer.Access)) observer.Send(Query(observer.Query,false)); }
                 catch (Exception ex) { log("event=content.observer-failed provider=" + observer.Access.Provider + " reason=" + ex.GetBaseException().Message); }
             }
+        }
+        internal IDisposable BatchNotifications()
+        {
+            batching++;
+            return new ReleaseAction(() => { if (--batching == 0 && batchChanged) { batchChanged = false; Changed(); } });
         }
 
         private Row Original(NativeDefinition n) => new Row(new DefinitionId(new ProviderId(n.Provider),n.Kind,n.Id),
@@ -181,6 +190,7 @@ namespace Aura.Core.Content.Catalog
             var key = (ContentKind.Card,id);
             originals.TryGetValue(key,out var orig);
             var def = definitions.Entries.FirstOrDefault(e => Key(e.Handle.Provider.Value,e.Value).Equals(key));
+            if (def == null) workCards.TryGetValue(id, out def);
             if (change != null)
             {
                 if (orig == null && def == null) return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"Card definition is absent: " + id);
@@ -272,6 +282,8 @@ namespace Aura.Core.Content.Catalog
         private ContentList Query(ContentQuery q, bool cards)
         {
             IEnumerable<Row> selected = rows.Values;
+            if (q.NativeId == null) selected = selected.Where(row => row.NativeId == null || !workCards.TryGetValue(row.NativeId, out var work) ||
+                work.Value.Fields["PackBelong"] != Workshop.WorkFormat.HistoryPack);
             if (cards) selected = selected.Where(x=>x.Id.Kind == ContentKind.Card);
             if (q.Kind.HasValue) selected = selected.Where(x=>x.Id.Kind == q.Kind.Value);
             if (q.Provider.HasValue) selected = selected.Where(x=>x.Id.Provider.Equals(q.Provider.Value));

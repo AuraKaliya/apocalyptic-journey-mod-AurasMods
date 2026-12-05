@@ -104,7 +104,8 @@ namespace Aura.Core.Presentation
                 {
                     var node=pending.Pop();
                     if(node==null||string.IsNullOrWhiteSpace(node.Key)||!components.TryAdd(node.Key,node)||
-                        !Enum.IsDefined(typeof(ComponentKind),node.Kind)||double.IsNaN(node.Fraction)||double.IsInfinity(node.Fraction))
+                        !Enum.IsDefined(typeof(ComponentKind),node.Kind)||node.Kind==ComponentKind.PixelCanvas && node.Pixels==null ||
+                        double.IsNaN(node.Fraction)||double.IsInfinity(node.Fraction))
                         return Result<Instance>.Failure(CoreErrorCode.InvalidInput,"Invalid or duplicate component key.");
                     foreach(var child in node.Children)pending.Push(child);
                 }
@@ -129,7 +130,7 @@ namespace Aura.Core.Presentation
             if(!mounted.TryGetValue((source.View.Id,source.Context.Scope),out var live)||source!=live)
                 return Result<Unit>.Failure(CoreErrorCode.ScopeClosed,"The component was rebound.");
             if(!source.Components.TryGetValue(key,out var component)||!component.Enabled||
-                (value==null ? component.Kind!=ComponentKind.Button : component.Kind!=ComponentKind.Input))
+                (value==null ? component.Kind!=ComponentKind.Button : component.Kind!=ComponentKind.Input && component.Kind!=ComponentKind.PixelCanvas))
                 return Result<Unit>.Failure(CoreErrorCode.NotAuthorized,"This component cannot be activated.");
             var action=source.View.Owners[source.Owner].Activate;
             if(action==null)return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"Missing action.");

@@ -61,7 +61,7 @@ namespace Aura.Core.Simulation
                 {
                     case "Damage": effects.Add(new SimEffect(SimEffectKind.Damage, amount, target, selection)); break;
                     case "ChangeDefence": effects.Add(new SimEffect(SimEffectKind.Shield, amount, target, selection)); break;
-                    case "Heal": effects.Add(new SimEffect(SimEffectKind.Heal, amount, target, selection)); break;
+                    case "Heal": case "ChangeHp": effects.Add(new SimEffect(SimEffectKind.Heal, amount, target, selection)); break;
                     default: return Finish("Unsupported native effect: " + method);
                 }
             }
@@ -121,8 +121,8 @@ namespace Aura.Core.Simulation
             foreach (var card in State.Hand.Where(c=>c.Usable && c.RequiredPower<=State.Power && c.ChargedPower<=State.Power))
             {
                 if (card.Target == SimulationTarget.Selected)
-                    actions.AddRange(State.Units.Where(u => u.Active && (card.LegalTargets == null ?
-                        u.Side == VisibleSide.Enemy : card.LegalTargets.Contains(u.InstanceId, StringComparer.Ordinal)))
+                    actions.AddRange(State.Units.Where(u => card.LegalTargets == null ?
+                        u.Active && u.Side == VisibleSide.Enemy : card.LegalTargets.Contains(u.InstanceId, StringComparer.Ordinal))
                         .Select(u=>new SimulationAction(card.InstanceId,u.InstanceId,index,this)));
                 else if (card.Target != SimulationTarget.RandomEnemy || State.Units.Any(u=>u.Active && u.Side==VisibleSide.Enemy))
                     actions.Add(new SimulationAction(card.InstanceId,card.Target==SimulationTarget.Self?State.ActorUnitId:null,index,this));

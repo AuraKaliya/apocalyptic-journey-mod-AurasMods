@@ -23,6 +23,9 @@ namespace Aura.Core.Networking.Consistency
         private readonly Action<string> log;
         private readonly Dictionary<string,RoomPackage> installed=new Dictionary<string,RoomPackage>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string,MemberReleaseManifest> manifests=new Dictionary<string,MemberReleaseManifest>(StringComparer.Ordinal);
+        private Dictionary<PublishedResourceRef, PublishedResource> lastVerified = new Dictionary<PublishedResourceRef, PublishedResource>();
+        private Dictionary<ResourceId, PublishedResourceRef> selectedRoots = new Dictionary<ResourceId, PublishedResourceRef>();
+        internal IEnumerable<PublishedResourceRef> SelectedRoots => selectedRoots.Values;
         private readonly SortedSet<string> members=new SortedSet<string>(StringComparer.Ordinal);
         private string room="",host="",local="",localDigest="";
         private long generation,sequence;
@@ -94,6 +97,8 @@ namespace Aura.Core.Networking.Consistency
             foreach(var task in jobs.Values.Where(j=>j.State==SyncJobState.Receiving || j.Staging.Length!=0).ToArray()) Stop(task,SyncJobState.RoomChanged,"Room membership changed.");
             foreach(var task in packageJobs.Values.Where(p=>p.State==PackageSyncState.Running).ToArray())ClosePackageJob(task);
             manifests.Clear();members.Clear();fragments.Clear();room="";host="";local="";localDigest="";sequence=0;planVersion=Guid.NewGuid();
+            lastVerified.Clear();
+            selectedRoots.Clear();
             ProjectedResourcesChanged?.Invoke(null);
         }
         internal void RefreshLocal()
@@ -128,12 +133,41 @@ namespace Aura.Core.Networking.Consistency
         private void Reproject()
         {
             if(ProjectedResourcesChanged==null)return;
-            var verified=new HashSet<PublishedResourceRef>();
-            var usable=new List<PublishedResource>();
-            foreach(var item in Plan().Resources)
-                if(item.State==ResourceTransferState.Verified && item.Release.Descriptor.Dependencies.All(verified.Contains))
-                { verified.Add(item.Release.Identity); usable.Add(item.Release); }
-            ProjectedResourcesChanged(usable);
+            var plan = Plan().Resources;
+            var roots = manifests.Values.SelectMany(m => m.Resources.Where(r => m.Member == host || r.Descriptor.Policy == ResourceSyncPolicy.SyncFromAllMembers))
+                .Select(r => r.Identity).Distinct().GroupBy(r => r.Id).ToArray();
+            var sources = new HashSet<PublishedResourceRef>(manifests.Values.SelectMany(m => m.Resources.Concat(m.DependencyReleases)
+                .Where(r => m.Member == host || r.Descriptor.Policy == ResourceSyncPolicy.SyncFromAllMembers)).Select(r => r.Identity));
+            var usable = new Dictionary<PublishedResourceRef, PublishedResource>();
+            foreach (var item in plan)
+                if (item.State == ResourceTransferState.Verified && item.Release.Descriptor.Dependencies.All(usable.ContainsKey))
+                    usable[item.Release.Identity] = item.Release;
+            // Within one membership generation keep the last verified edition while its replacement is
+            // conflicting or incomplete. Removing a source from the room still withdraws its resources.
+            var inspected = new HashSet<PublishedResourceRef>();
+            bool Retain(PublishedResourceRef id)
+            {
+                if (usable.ContainsKey(id)) return true;
+                if (!inspected.Add(id) || !lastVerified.TryGetValue(id, out var old) || !archive.Has(old)) return false;
+                if (!old.Descriptor.Dependencies.All(d => sources.Contains(d) && Retain(d))) return false;
+                usable[id] = old;
+                return true;
+            }
+            var nextRoots = new Dictionary<ResourceId, PublishedResourceRef>();
+            foreach (var group in roots)
+            {
+                var target = group.OrderByDescending(r => r.Version).First();
+                if (usable.ContainsKey(target)) nextRoots[group.Key] = target;
+                else if (selectedRoots.TryGetValue(group.Key, out var previous) && Retain(previous)) nextRoots[group.Key] = previous;
+                else
+                {
+                    var lower = group.Where(usable.ContainsKey).OrderByDescending(r => r.Version).FirstOrDefault();
+                    if (lower.Version != null) nextRoots[group.Key] = lower;
+                }
+            }
+            selectedRoots = nextRoots;
+            lastVerified = usable;
+            ProjectedResourcesChanged(usable.Values.ToArray());
         }
         private void SendManifest(string target)=>Emit(target,"manifest",ReleaseEvidence.Manifest(manifests[local]));
         private RoomConfiguration Snapshot()=>new RoomConfiguration(room,generation,host,local,members,manifests.Values.OrderBy(x=>x.Member,StringComparer.Ordinal));

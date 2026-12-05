@@ -61,11 +61,12 @@ namespace Aura.Core.Combat.Cards
         private static int Int(IDictionary<string,string> vars,string field)=>vars.TryGetValue(field,out var s)&&int.TryParse(s,out var v)?v:0;
         private static bool LegalTarget(CommonCardItem item,StatusManager target)
         {
-            if(target==null || !(bool)AllowedTarget.Invoke(null,new object[]{target})!)return false;
+            if(!SelectableUnit(target))return false;
             if(target.InstanceId==item.status?.InstanceId && (!item.Vars.TryGetValue("CanSelf",out var self) || self=="False"))return false;
             if(target.fatherObject is Enemy && item.Vars.TryGetValue("CanEnemy",out var enemy) && enemy=="False")return false;
             return true;
         }
+        internal static bool SelectableUnit(StatusManager target) => target != null && (bool)AllowedTarget.Invoke(null, new object[]{target})!;
         public CardBoard Read(OwnerRef player)
         {
             var fm=FightManager.Instance;var fp=FightPlayer.Instance;var ui=UI;var deck=FightCardManager.Instance;

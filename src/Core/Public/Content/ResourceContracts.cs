@@ -8,7 +8,7 @@ using Aura.Core.Api.Operations;
 namespace Aura.Core.Api.Content
 {
     public enum ResourceSyncPolicy { SyncFromHost, SyncFromAllMembers }
-    public enum ResourceKind { Image, Skin, Audio, Video, Text, CardDefinition, CardEffect, AuthoredCard, Other }
+    public enum ResourceKind { Image, Skin, Audio, Video, Text, CardDefinition, CardEffect, AuthoredCard, Other, PixelEmoji }
 
     public readonly struct ResourceId : IEquatable<ResourceId>
     {

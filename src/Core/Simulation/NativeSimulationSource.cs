@@ -41,7 +41,8 @@ namespace Aura.Core.Simulation
                     unit.fatherObject is Enemy ? VisibleSide.Enemy : VisibleSide.Ally;
                 var buffs = (unit.GetBuffs() ?? Array.Empty<IBuffItem>()).Select(b => b?.buffConfig).Where(b => b != null && b.Level > 0).ToArray();
                 units.Add(new VisibleUnit(unit.InstanceId, unit.Name, side, unit.CurHp, unit.MaxHp, unit.Defend,
-                    unit.state != IStatusManager.State.Dead && unit.CurHp > 0, buffs.Select(b => new VisibleBuff(b!.BuffId, b.Level))));
+                    unit.state != IStatusManager.State.Dead && unit.CurHp > 0, buffs.Select(b => new VisibleBuff(b!.BuffId, b.Level)),
+                    Combat.Cards.NativeCombatCards.SelectableUnit(unit)));
                 string? gap = null;
                 var reactions = new List<AttackCompletion>();
                 foreach (var buff in buffs)

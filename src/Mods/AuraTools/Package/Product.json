@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "productId": "AuraTools",
-  "productVersion": "0.1.7",
+  "productVersion": "0.1.8",
   "requiredApi": {
-    "minInclusive": "0.1.7",
+    "minInclusive": "0.1.8",
     "maxExclusive": "0.2.0"
   },
   "modules": [
@@ -17,6 +17,7 @@
         "State.SystemFiles",
         "Content.Catalog",
         "Content.Resources",
+        "Workshop.Works",
         "Settings.Personal",
         "Presentation.Views",
         "Presentation.Choices",

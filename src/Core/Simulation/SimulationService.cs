@@ -43,7 +43,7 @@ namespace Aura.Core.Simulation
         Result<SimulationCapture> Read(ScopeRef battle, OwnerRef player, object issuer);
     }
 
-    internal sealed class SimulationService
+    internal sealed partial class SimulationService
     {
         private readonly ScopeCatalog scopes;
         private ISimulationSource? source;

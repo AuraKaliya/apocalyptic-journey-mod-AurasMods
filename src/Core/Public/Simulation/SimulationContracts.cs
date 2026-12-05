@@ -23,11 +23,13 @@ namespace Aura.Core.Api.Simulation
         public int MaxHealth { get; }
         public int Shield { get; }
         public bool Active { get; }
+        /// <summary>The native attack-card selector accepted this unit when the snapshot was taken.</summary>
+        public bool? SelectableByCard { get; }
         public IReadOnlyList<VisibleBuff> Buffs { get; }
-        internal VisibleUnit(string id, string name, VisibleSide side, int hp, int max, int shield, bool active, IEnumerable<VisibleBuff>? buffs = null)
+        internal VisibleUnit(string id, string name, VisibleSide side, int hp, int max, int shield, bool active, IEnumerable<VisibleBuff>? buffs = null, bool? selectableByCard = null)
         { InstanceId = id; Name = name; Side = side; Health = hp; MaxHealth = max; Shield = shield; Active = active;
-          Buffs = Array.AsReadOnly(buffs?.OrderBy(b => b.Id, StringComparer.Ordinal).ToArray() ?? Array.Empty<VisibleBuff>()); }
-        internal VisibleUnit With(int hp, int shield) => new VisibleUnit(InstanceId, Name, Side, hp, MaxHealth, shield, Active && hp > 0, Buffs);
+          SelectableByCard = selectableByCard; Buffs = Array.AsReadOnly(buffs?.OrderBy(b => b.Id, StringComparer.Ordinal).ToArray() ?? Array.Empty<VisibleBuff>()); }
+        internal VisibleUnit With(int hp, int shield) => new VisibleUnit(InstanceId, Name, Side, hp, MaxHealth, shield, Active && hp > 0, Buffs, SelectableByCard);
     }
     public sealed class VisibleHandCard
     {

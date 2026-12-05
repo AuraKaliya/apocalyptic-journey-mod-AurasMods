@@ -47,6 +47,7 @@ namespace Aura.Core.Hosting.Modules
         internal readonly TableStore Tables;
         internal readonly RandomStreams Random;
         internal readonly ContentCatalog Content;
+        internal readonly Workshop.WorkshopService Workshop;
         internal readonly InventoryService Inventory;
         internal readonly RewardService Rewards;
         internal readonly ShopService Shops;
@@ -127,9 +128,11 @@ namespace Aura.Core.Hosting.Modules
                 }
             };
             Content.ResourcesChanged += Consistency.RefreshLocal;
-            Consistency.ProjectedResourcesChanged += Content.SetRoomResources;
+            Consistency.ProjectedResourcesChanged += list => Content.SetRoomResources(list, Consistency.SelectedRoots);
+            Workshop = new Workshop.WorkshopService(dataRoot, Scopes, Content, Files, Operations, Simulation, log);
             Settings = new SettingsService(Scopes,Operations,Files,Content.IsResourceAvailable,log,()=>Content.ResourceRevision.Value,Content.GetPublishedResource,Content.GetNativeResourceKind);
             Settings.AttachNetwork(NetworkActions);
+            Workshop.AttachEmoji(NetworkActions, Settings.Bind(host));
             Content.ResourcesChanged += Settings.ResourcesChanged;
             Choices = new ChoiceRouter(Scopes,log);
             Shops = new ShopService(Scopes, Operations, Registrations, Choices, dataRoot, log);
@@ -165,6 +168,7 @@ namespace Aura.Core.Hosting.Modules
             foreach (var module in modules.ToArray()) Operations.RecoverAuthorized(module);
             Settings.RefreshProfile();
             Collections.RecoverProfile();
+            Workshop.RecoverProfile();
         }
 
         // A provider can annotate the Core descriptor. The host still owns the actual battle and its level.
@@ -237,6 +241,7 @@ namespace Aura.Core.Hosting.Modules
             Settings.Close();
             Choices.Close();
             Views.Close();
+            Workshop.Close();
             Content.Close();
             host.Close();
             Scopes.Close(Scopes.Root);

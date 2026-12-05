@@ -25,6 +25,10 @@ namespace Aura.Core.State.Files
         { root = Path.GetFullPath(dataRoot); operations = transactions; }
 
         internal ISystemFileApi Bind(SessionAccess access) => new Api(this, access);
+        internal static Result<ISystemFileSession> OpenManagedDocument(ISystemFileApi files, IStagingContext write, SystemFileId id, string? initial) =>
+            files is Api api ? api.OpenManaged(write, id, initial) : Result<ISystemFileSession>.Failure(CoreErrorCode.NotAuthorized, "Unknown managed file service.");
+        internal static void ReleaseManagedDocument(ISystemFileApi files, ISystemFileSession handle)
+        { if (files is Api api) api.ReleaseManaged(handle); }
         internal static Result<StepId> StageManagedDocument(ISystemFileApi service,IStagingContext write,
             ISystemFileSession document,Revision expected,string json) => service is Api api
             ? api.StageSave(write,document,expected,json,true)
@@ -138,10 +142,19 @@ namespace Aura.Core.State.Files
             public Result<ISystemFileSession> OpenSystemFile(SystemFileId file, bool readOnly = false) =>
                 Checked(() => Open(file, readOnly, null, null));
 
-            private Result<ISystemFileSession> Open(SystemFileId file, bool readOnly, string? initial, byte[]? source)
+            internal Result<ISystemFileSession> OpenManaged(IStagingContext write, SystemFileId file, string? initial) =>
+                Checked(() => Open(file, false, initial, null, write));
+            internal void ReleaseManaged(ISystemFileSession handle)
+            { if (handle is FileSession file && ReferenceEquals(file.Api, this) && !file.Staged.HasValue) Close(file); }
+            private Result<ISystemFileSession> Open(SystemFileId file, bool readOnly, string? initial, byte[]? source, IStagingContext? staging = null)
             {
-                var health = readOnly ? access.CheckRead(access.Runtime) : access.CheckControl();
+                var health = readOnly || staging != null ? access.CheckRead(access.Runtime) : access.CheckControl();
                 if (!health.IsSuccess) return Result<ISystemFileSession>.Failure(health.Error);
+                if (staging != null)
+                {
+                    var allowed = store.operations.ValidateStaging(access, staging);
+                    if (!allowed.IsSuccess) return Result<ISystemFileSession>.Failure(allowed.Error);
+                }
                 if (!ValidId(file.Kind) || !ValidId(file.Document) || !ValidId(file.Owner.Id))
                     return Result<ISystemFileSession>.Failure(CoreErrorCode.InvalidInput, "File kind, document and owner are required.");
                 if (!access.CanRead(file.Owner) || (!readOnly && !access.CanWrite(file.Owner, file.Owner.Kind == OwnerKind.Team)))

@@ -67,7 +67,7 @@ namespace Aura.Core.Networking.Commands
         {
             if(closed)return;closed=true;
             driver?.Detach();driver=null;scopes.Released-=ScopeClosed;SetClient(null);SetServer(false);
-            actions.Clear();requests.Clear();fifo.Clear();authority.Close();MembershipChanged=null;ConsistencyReceived=null;ReceiptChanged=null;Ticked=null;projections.Clear();
+            actions.Clear();requests.Clear();fifo.Clear();authority.Close();MembershipChanged=null;ConsistencyReceived=null;PresentationReceived=null;ReceiptChanged=null;Ticked=null;projections.Clear();
         }
 
         internal readonly struct Sender
@@ -184,7 +184,8 @@ namespace Aura.Core.Networking.Commands
                 var msg=NetworkCommandWire.Parse(wire);
                 if((string?)msg["client"]!=clientNonce)return;
                 if((string?)msg["type"]=="map"){ReadDirectory(msg);return;}
-                if((string?)msg["type"]=="consistency-down"){ReceiveConsistencyDown(msg);return;}
+                if((string?)msg["type"]=="consistency-down"){ReceivePeerDown("consistency",msg);return;}
+                if((string?)msg["type"]=="presentation-down"){ReceivePeerDown("presentation",msg);return;}
                 if((string?)msg["type"]=="projection"){ReceiveProjection(msg);return;}
                 if((string?)msg["type"]!="receipt"||!requests.TryGetValue((string?)msg["ticket"]??"",out var request)||
                     request.Room!=(string?)msg["room"] || request.ScopeToken!=(string?)msg["scope"] || request.Hash!=(string?)msg["hash"] ||
@@ -256,7 +257,8 @@ namespace Aura.Core.Networking.Commands
                         Advertise(sender,client,msg["ready"] as JArray,reply);return;
                     }
                     string? type=(string?)msg["type"];
-                    if(type=="consistency-up"){ReceiveConsistencyUp(sender,client,msg);return;}
+                    if(type=="consistency-up"){ReceivePeerUp("consistency",sender,client,msg);return;}
+                    if(type=="presentation-up"){ReceivePeerUp("presentation",sender,client,msg);return;}
                     if(type!="command"&&type!="query")return;
                     if(!routes.TryGetValue(sender.Player,out var current)||current.Nonce!=client||!current.Sender.StillMember())return;
                     var response=Decide(sender,msg,type=="query");

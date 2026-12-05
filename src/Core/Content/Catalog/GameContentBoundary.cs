@@ -7,6 +7,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
+using HarmonyLib;
 using Aura.Core.Api.Content;
 using Aura.Core.Api.Operations;
 using Witch.Core;
@@ -39,7 +40,7 @@ namespace Aura.Core.Content.Catalog
         internal GameContentBoundary(Action<string> log, Action changed,Func<string,string?> source)
         {
             this.log = log; this.changed = changed;
-            views = new NativeCardViews(source,log);
+            views = new NativeCardViews(source,log,historicalCards.Contains);
             current = this;
             // The game's registry clears on the next load. Static callbacks consult only the current runtime.
             ModHookRegistry.AddAfter("GameConfigManager.PreCompileScripts",AfterCompile);
@@ -50,6 +51,7 @@ namespace Aura.Core.Content.Catalog
             ModHookRegistry.AddAfter("ShopItem.Init",Bound);
             ModHookRegistry.AddAfter("CardItem.Init",Bound);
             ModHookRegistry.AddAfter("DictionaryUI.OnEnable",DictionaryOpened);
+            ModHookRegistry.AddBefore("DictionaryUI.CreateData",FilterDictionary);
             views.AttachExisting();
         }
 
@@ -113,6 +115,7 @@ namespace Aura.Core.Content.Catalog
         }
         public (bool?,bool?) Admission(ContentKind kind, string id, IReadOnlyDictionary<string,string> fields)
         {
+            if (kind == ContentKind.Card && historicalCards.Contains(id)) return (false,false);
             var profile = Singleton<GameRuntimeData>.Instance;
             if (profile?.UnLockDataConfigs == null) return (null,null);
             bool visible = !profile.IsLocked(id);
@@ -186,7 +189,8 @@ namespace Aura.Core.Content.Catalog
                 modified[id] = (original,after);
                 if (compiled)
                 {
-                    if (before == null || after == null) views.UpdateMembership(id,after != null);
+                    if (after == null) views.UpdateMembership(id,false);
+                    else if (before == null && !historicalCards.Contains(id)) views.UpdateMembership(id,true);
                     views.Refresh(id,changedFields,after);
                 }
             }
@@ -323,7 +327,36 @@ namespace Aura.Core.Content.Catalog
         {
             if (context.Target is Witch.UI.Window.DictionaryUI window) current?.views.DictionaryOpened(window);
         }
+        private readonly HashSet<string> historicalCards = new HashSet<string>(StringComparer.Ordinal);
+        private Harmony? packFilter;
+        internal void SetHistorical(string id, bool historical)
+        {
+            if (!historical) { historicalCards.Remove(id); return; }
+            if (packFilter == null)
+            {
+                var patch = new Harmony("Aura.Core.Workshop.CardAdmission");
+                patch.Patch(AccessTools.Method(typeof(GameConfigManager), "CardPackCheck"), postfix: new HarmonyMethod(typeof(GameContentBoundary), nameof(FilterPack)));
+                packFilter = patch;
+            }
+            historicalCards.Add(id);
+        }
+        internal void RefreshWorkListing(string id, bool admitted)
+        { if (compiled) views.UpdateMembership(id, admitted); }
+        private static void FilterPack(List<Dictionary<string,string>> __result)
+        {
+            var owner = current;
+            if (owner != null && owner.historicalCards.Count > 0)
+                __result.RemoveAll(row => row.TryGetValue("Id", out var id) && owner.historicalCards.Contains(id));
+        }
+        private static void FilterDictionary(ModHookContext context)
+        {
+            var owner = current;
+            if (owner == null || owner.historicalCards.Count == 0 || context.Arguments.Length < 2 ||
+                (string?)context.Arguments[1] != "Card" || context.Arguments[0] is not List<Dictionary<string,string>> candidates) return;
+            // CreateData receives its own Getlines() list before building or paging the directory.
+            candidates.RemoveAll(row => row.TryGetValue("Id", out var id) && owner.historicalCards.Contains(id));
+        }
         private static void AvailabilityChanged(ModHookContext context) => current?.changed();
-        public void Close() { if (ReferenceEquals(current,this)) current=null; views.Close(); }
+        public void Close() { if (ReferenceEquals(current,this)) current=null; packFilter?.UnpatchAll("Aura.Core.Workshop.CardAdmission"); views.Close(); }
     }
 }

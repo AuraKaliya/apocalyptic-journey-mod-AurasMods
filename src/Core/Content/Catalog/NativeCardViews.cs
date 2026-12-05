@@ -62,7 +62,9 @@ namespace Aura.Core.Content.Catalog
         private readonly HashSet<int> ownedDictionaryItems = new HashSet<int>();
         private readonly HashSet<int> pendingDictionaryPages = new HashSet<int>();
         private readonly HashSet<string> projectedCards = new HashSet<string>(StringComparer.Ordinal);
-        internal NativeCardViews(Func<string,string?> source,Action<string> log) { this.source=source; this.log=log; }
+        private readonly Func<string,bool> retainedDetail;
+        internal NativeCardViews(Func<string,string?> source,Action<string> log,Func<string,bool>? retainedDetail=null)
+        { this.source=source; this.log=log; this.retainedDetail=retainedDetail??(_=>false); }
         internal void AttachExisting()
         {
             foreach (var item in UnityEngine.Resources.FindObjectsOfTypeAll<Item>()) Bind(item);
@@ -133,8 +135,8 @@ namespace Aura.Core.Content.Catalog
             var overlay=window.CardList.parent.parent.Find("TempList");
             var detail=overlay?.GetComponentInChildren<DictionaryShowItem>(true);
             bool preserve=overlay!=null && overlay.gameObject.activeSelf && detail?.dataConfig?.data!=null &&
-                detail.dataConfig.data.TryGetValue("Id",out var id) && id!=removed && window.CardItems.Any(item=>
-                    item!=null && item.dataConfig?.data!=null && item.dataConfig.data["Id"]==id);
+                detail.dataConfig.data.TryGetValue("Id",out var id) && (retainedDetail(id) || id!=removed && window.CardItems.Any(item=>
+                    item!=null && item.dataConfig?.data!=null && item.dataConfig.data["Id"]==id));
             window.Selected();
             if (page>0) { window.page=page; window.SelectCardByPage(); }
             if (preserve) overlay!.gameObject.SetActive(true);

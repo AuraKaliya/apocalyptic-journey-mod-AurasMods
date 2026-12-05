@@ -22,9 +22,11 @@ namespace Aura.Core.Content.Resources
         private readonly Action changed;
         private readonly CatalogDeclarations<ResourceDescriptor> declarations;
         private readonly Dictionary<ResourceId,PublishedResource> active = new Dictionary<ResourceId,PublishedResource>();
+        private Dictionary<ResourceId, PublishedResource> authored = new Dictionary<ResourceId, PublishedResource>();
         private Dictionary<PublishedResourceRef,PublishedResource>? roomReleases;
         private Dictionary<ResourceId,PublishedResource>? roomCurrent;
         internal Revision Revision { get; private set; }
+        internal long RoomEpoch { get; private set; }
 
         internal ResourceCatalog(string dataRoot, IReadOnlyDictionary<string,ContentPackage> packages, Func<Revision> next, Action<string> log, Action changed)
         {
@@ -34,24 +36,54 @@ namespace Aura.Core.Content.Resources
         }
 
         internal IResourceApi Bind(SessionAccess access) => new Session(this, access);
+        internal IEnumerable<PublishedResource> EffectiveWorks() => (roomCurrent ?? authored).Values
+            .Where(Workshop.WorkFormat.IsWork).OrderBy(r => r.Identity.Id.ToString(), StringComparer.Ordinal);
+        internal IEnumerable<PublishedResource> ArchivedWorks()
+        {
+            string folder = AtomicFileStore.Resolve(cache, "Manifests");
+            if (!Directory.Exists(folder)) yield break;
+            foreach (string path in Directory.EnumerateFiles(folder, "*.json"))
+            {
+                PublishedResource item;
+                try { item = Decode(File.ReadAllText(AtomicFileStore.Resolve(folder, Path.GetFileName(path)))); }
+                catch (Exception ex) when (FileError(ex)) { log("event=resource.manifest-unreadable file=" + Path.GetFileName(path)); continue; }
+                if (Workshop.WorkFormat.IsWork(item) && path.Equals(MetadataPath(item.Identity), StringComparison.OrdinalIgnoreCase))
+                    yield return item;
+            }
+        }
+
+        // Authorship is restored only from the current player's committed publication index. Received archives
+        // stay addressable by exact reference without being advertised as another member's publications.
+        internal void SetLocalWorks(IEnumerable<PublishedResource> releases)
+        {
+            var current = releases.GroupBy(r => r.Identity.Id).ToDictionary(g => g.Key, g => g.OrderByDescending(r => r.Identity.Version).First());
+            if (current.Count == authored.Count && current.All(p => authored.TryGetValue(p.Key, out var old) && p.Value.Identity.Equals(old.Identity))) return;
+            authored = current;
+            Revision = new Revision(Revision.Value + 1);
+            changed();
+        }
         internal Result<PublishedResource> Active(ResourceId id)
         {
             if(roomCurrent==null)return Local(id);
             return roomCurrent.TryGetValue(id,out var item)?RoomRelease(item.Identity,new HashSet<PublishedResourceRef>()):
                 Missing(id.ToString(),"No verified effective resource in this room.");
         }
-        internal void SetRoomResources(IReadOnlyList<PublishedResource>? resources)
+        internal void SetRoomResources(IReadOnlyList<PublishedResource>? resources, IEnumerable<PublishedResourceRef>? roots = null)
         {
             if(resources==null && roomReleases==null)return;
             var next=resources?.GroupBy(r=>r.Identity).ToDictionary(g=>g.Key,g=>g.First());
-            if(next!=null && roomReleases!=null && next.Count==roomReleases.Count && next.Keys.All(roomReleases.ContainsKey))return;
+            var activeRoots = next == null ? null : (roots == null ? next.Values.AsEnumerable() :
+                roots.Where(next.ContainsKey).Select(r => next[r])).GroupBy(r => r.Identity.Id).ToDictionary(g => g.Key, g => g.OrderByDescending(r => r.Identity.Version).First());
+            if(next!=null && roomReleases!=null && next.Count==roomReleases.Count && next.Keys.All(roomReleases.ContainsKey) &&
+                roomCurrent!=null && roomCurrent.Count==activeRoots!.Count && activeRoots.All(p=>roomCurrent.TryGetValue(p.Key,out var old) && old.Identity.Equals(p.Value.Identity)))return;
+            if ((roomReleases == null) != (next == null)) RoomEpoch++;
             roomReleases=next;
-            roomCurrent=next?.Values.GroupBy(r=>r.Identity.Id).ToDictionary(g=>g.Key,g=>g.OrderByDescending(r=>r.Identity.Version).First());
+            roomCurrent=activeRoots;
             Revision=new Revision(Revision.Value+1);changed();
         }
         private Result<PublishedResource> Local(ResourceId id)
         {
-            if (!active.TryGetValue(id, out var item)) return Missing(id.ToString(), "The source is not active.");
+            if (!active.TryGetValue(id, out var item) && !authored.TryGetValue(id, out item)) return Missing(id.ToString(), "The source is not active.");
             return CheckSource(item, new HashSet<PublishedResourceRef>());
         }
         internal Result<PublishedResource> Dependency(PublishedResourceRef reference) => roomReleases==null?LiveVersion(reference,new HashSet<PublishedResourceRef>()):
@@ -72,7 +104,7 @@ namespace Aura.Core.Content.Resources
 
         private Result<PublishedResource> LiveVersion(PublishedResourceRef reference, HashSet<PublishedResourceRef> path)
         {
-            if (!active.TryGetValue(reference.Id, out var item)) return Missing(reference.ToString(), "Dependency source is not active.");
+            if (!active.TryGetValue(reference.Id, out var item) && !authored.TryGetValue(reference.Id, out item)) return Missing(reference.ToString(), "Dependency source is not active.");
             if (item.Identity.Equals(reference)) return CheckSource(item,path);
             var archived = Stored(reference);
             if (!archived.IsSuccess) return archived;
@@ -91,9 +123,17 @@ namespace Aura.Core.Content.Resources
             if (!path.Add(item.Identity)) return Missing(item.Identity.ToString(), "Cyclic published dependency.");
             try
             {
-                var pkg = packages[item.Identity.Id.Provider.Value];
-                using (var file = File.OpenRead(AtomicFileStore.Resolve(pkg.Root, item.Descriptor.PackagePath)))
+                if (authored.TryGetValue(item.Identity.Id, out var local) && local.Identity.Equals(item.Identity))
+                {
+                    var retained = Stored(item.Identity);
+                    if (!retained.IsSuccess) return retained;
+                }
+                else
+                {
+                    var pkg = packages[item.Identity.Id.Provider.Value];
+                    using var file = File.OpenRead(AtomicFileStore.Resolve(pkg.Root, item.Descriptor.PackagePath));
                     pkg.Files[item.Descriptor.PackagePath].Verify(file);
+                }
                 foreach (var dep in item.Descriptor.Dependencies)
                 {
                     var result = LiveVersion(dep,path);
@@ -114,7 +154,10 @@ namespace Aura.Core.Content.Resources
                 active.Remove(id); Changed(id,"removed");
                 return Result<Unit>.Success(Unit.Value);
             }
+            if (authored.ContainsKey(id)) return Result<Unit>.Failure(CoreErrorCode.Conflict, "An author's publication already owns " + id);
             var d = next.Value;
+            if (d.PackagePath == Workshop.WorkFormat.Prefix + d.LocalId + ".json" && d.LocalId.StartsWith("work.", StringComparison.Ordinal))
+                return Result<Unit>.Failure(CoreErrorCode.Conflict, "This identity belongs to the local work publisher.");
             if (d.Version == null || d.Version.Build < 0 || !ValidDigest(d.Sha256) || !Enum.IsDefined(typeof(ResourceKind), d.Kind) ||
                 !Enum.IsDefined(typeof(ResourceSyncPolicy), d.Policy) || (d.Kind == ResourceKind.AuthoredCard && d.Policy != ResourceSyncPolicy.SyncFromAllMembers))
                 return Result<Unit>.Failure(CoreErrorCode.InvalidInput, "Invalid release version, digest, kind or synchronization policy.");
@@ -135,34 +178,50 @@ namespace Aura.Core.Content.Resources
             try
             {
                 var item = new PublishedResource(reference,d,file.Size,pkg.Version);
-                string metadata = MetadataPath(reference);
-                if (File.Exists(metadata))
-                {
-                    var prior = Decode(File.ReadAllText(metadata));
-                    if (!prior.Identity.Equals(reference) || prior.ByteLength != file.Size || !CatalogRules.Equal(prior.Descriptor,d))
-                        return Result<Unit>.Failure(CoreErrorCode.Conflict, "Published identity/version already has another descriptor: " + id + "@" + d.Version);
-                }
                 string source = AtomicFileStore.Resolve(pkg.Root,d.PackagePath);
                 byte[] bytes = File.ReadAllBytes(source);
-                if (bytes.LongLength != file.Size || AtomicFileStore.Digest(bytes) != d.Sha256)
-                    return Result<Unit>.Failure(CoreErrorCode.Conflict, "Resource changed after package verification: " + d.PackagePath);
-                string blob = BlobPath(item);
-                if (!File.Exists(blob)) InstallOnce(blob,bytes);
-                if (AtomicFileStore.Fingerprint(blob) != d.Sha256) AtomicFileStore.Write(blob,bytes);
-                if (!InstallOnce(metadata,AtomicFileStore.Utf8(Encode(item).ToString(Formatting.None))))
-                {
-                    // Another runtime can publish the same author/version while this one is verifying bytes.
-                    var winner=Decode(File.ReadAllText(metadata));
-                    if (!winner.Identity.Equals(reference) || winner.ByteLength != file.Size || !CatalogRules.Equal(winner.Descriptor,d))
-                        return Result<Unit>.Failure(CoreErrorCode.Conflict,"Another publication owns " + id + "@" + d.Version +
-                            " with digest " + winner.Identity.Sha256);
-                    // Republishing from a newer installed MOD retains the original release's provenance.
-                    item=winner;
-                }
-                active[id] = item; Changed(id,"published");
+                var saved = StoreRelease(item, bytes);
+                if (!saved.IsSuccess) return Result<Unit>.Failure(saved.Error);
+                active[id] = saved.Value; Changed(id,"published");
                 return Result<Unit>.Success(Unit.Value);
             }
             catch (Exception ex) when (FileError(ex)) { return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable, ex.Message); }
+        }
+
+        internal Result<PublishedResource> StoreRelease(PublishedResource item, byte[] bytes)
+        {
+            try
+            {
+                var reference = item.Identity;
+                if (!ValidReference(reference) || bytes.LongLength != item.ByteLength || AtomicFileStore.Digest(bytes) != reference.Sha256)
+                    return Result<PublishedResource>.Failure(CoreErrorCode.Conflict, "Release bytes changed: " + reference);
+                string blob = BlobPath(item);
+                if (!File.Exists(blob)) InstallOnce(blob, bytes);
+                if (AtomicFileStore.Fingerprint(blob) != reference.Sha256) AtomicFileStore.Write(blob, bytes);
+                string metadata = MetadataPath(reference);
+                if (InstallOnce(metadata, AtomicFileStore.Utf8(Encode(item).ToString(Formatting.None))))
+                    return Result<PublishedResource>.Success(item);
+                var existing = Decode(File.ReadAllText(metadata));
+                if (!existing.Identity.Equals(reference) || existing.ByteLength != item.ByteLength ||
+                    !CatalogRules.Equal(existing.Descriptor, item.Descriptor))
+                    return Result<PublishedResource>.Failure(CoreErrorCode.Conflict, "Release identity/version already has another descriptor: " + reference.Id + "@" + reference.Version);
+                return Result<PublishedResource>.Success(existing);
+            }
+            catch (Exception ex) when (FileError(ex)) { return Missing(item.Identity.ToString(), ex.Message); }
+        }
+
+        internal Result<Unit> CheckSlot(PublishedResource item)
+        {
+            if (active.ContainsKey(item.Identity.Id)) return Result<Unit>.Failure(CoreErrorCode.Conflict, "该资源身份已由包声明占用 " + item.Identity.Id);
+            try
+            {
+                string metadata = MetadataPath(item.Identity);
+                if (!File.Exists(metadata)) return Result<Unit>.Success(Unit.Value);
+                var existing = Decode(File.ReadAllText(metadata));
+                return existing.Identity.Equals(item.Identity) && existing.ByteLength == item.ByteLength && CatalogRules.Equal(existing.Descriptor, item.Descriptor)
+                    ? Result<Unit>.Success(Unit.Value) : Result<Unit>.Failure(CoreErrorCode.Conflict, "相同身份和版本已有不同原件 " + existing.Identity);
+            }
+            catch (Exception ex) when (FileError(ex)) { return Result<Unit>.Failure(CoreErrorCode.NeedsReconciliation, ex.Message); }
         }
 
         private void Changed(ResourceId id, string state)
@@ -288,7 +347,7 @@ namespace Aura.Core.Content.Resources
                 if (!guard.IsSuccess) return Result<PublishedResourceManifest>.Failure(guard.Error);
                 var items = new List<PublishedResource>();
                 var missing = new Dictionary<ResourceId,CoreError>();
-                foreach (var resource in owner.active.Values.OrderBy(r=>r.Identity.Id.ToString(),StringComparer.Ordinal))
+                foreach (var resource in owner.active.Values.Concat(owner.authored.Values).OrderBy(r=>r.Identity.Id.ToString(),StringComparer.Ordinal))
                 {
                     var found=owner.Local(resource.Identity.Id);
                     if (found.IsSuccess) items.Add(resource);

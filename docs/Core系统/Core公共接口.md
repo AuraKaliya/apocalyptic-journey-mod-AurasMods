@@ -202,6 +202,15 @@ Core 在写入入口按当前提供者、执行阶段及具体操作重新检查
 
 ### 工坊与资源同步
 
+第九阶段提供 `Workshop.Works`。第三方模块从自己的会话取得 `IWorkshopApi`。草稿身份包含调用提供者、当前本机作者、作品种类和本地 ID。新建只取得修订 0 的草稿，`SaveDraft` 比较打开时的修订并返回已保存的新修订。接口在宿主线程返回结果。节点或连线未完成时仍可保存，发布会重新打开原修订并拒绝尚未保存的修改。[工坊 SDK](../../src/Core/Public/Workshop/WorkshopContracts.cs)
+
+| 调用 | 生效时点与失败结果 |
+| --- | --- |
+| `RegisterScheme`、`ValidateDraft`、`PreviewCard` | 提供者登记具名版本的声明式效果，同一版本内容不等返回冲突。校验指出具体字段、节点或端口。一个开始节点串联伤害、护盾、治疗或具名节点，展开后最多 64 个效果。试算使用 06 的隔离单步，输入本机快照或工坊样例、目标和已知随机结果，返回差量或首个规则缺口。 |
+| `PublishDraft` 的两个重载 | 可在作者的现有事务中暂存，也可单独发布。个人原件和作者来源索引共同提交。卡面、图、固定版本的具名方案及精确依赖组成同一个摘要。提交后投影原生卡表和脚本缓存，再由大厅资源检查使用“同步所有”。收到的副本只进原件缓存。 |
+| `ListAvailable`、`ObserveAvailable`、`ReadRelease` | 新候选取当前有效发布。每一版有自己的原生卡 ID，历史牌可按原 ID 实例化。普通奖励和商店按原生卡包筛选只纳入当前版。按发布身份、版本、SHA-256 读取旧原件时，未知结构报告不支持的版本，损坏的必需字段给出解析错误。结构 1 允许省略卡图、稀有度、边的端口、依赖和帧时长，依次取原生占位图、1 阶、`next → in`、无依赖和 150 毫秒。卡牌名称、说明、费用、节点与边须存在。 |
+| `ListFavoriteEmojis`、`SetFavoriteEmoji`、`SendEmoji` | 收藏记录当前玩家选中的精确版本。发送当前可用表情时传递发布引用、序号和房间时钟。接收端检查成员代次、时间、重复及本机显示偏好，按原生对话框显示 RGBA 帧。送达回执区分各端已提交和发送失败。 |
+
 ```csharp
 public partial interface IContentApi
 {
@@ -218,10 +227,12 @@ public partial interface IResourceApi
 
 public interface IWorkshopApi
 {
-    Task<Result<DraftSnapshot>> OpenDraftAsync(DraftRequest request, CancellationToken cancel);
-    Task<Result<DraftSnapshot>> SaveDraftAsync(DraftEdit edit, Revision expected, CancellationToken cancel);
-    Result<DraftDiagnostics> ValidateDraft(DraftSnapshot draft);
-    Result<StagedRelease> PublishDraft(IStagingContext write, DraftRef draft, Revision expected);
+    Result<WorkDraft> OpenDraft(WorkKind kind, string localId, bool create = false);
+    Result<WorkDraft> SaveDraft(WorkDraft draft);
+    Result<IReadOnlyList<WorkDiagnostic>> ValidateDraft(WorkDraft draft);
+    Result<PublishedResourceRef> PublishDraft(IStagingContext write, WorkDraft draft, Version version);
+    Result<WorkRelease> PublishDraft(WorkDraft draft, Version version);
+    Result<WorkRelease> ReadRelease(PublishedResourceRef reference);
 }
 
 public enum ResourceSyncPolicy { SyncFromHost, SyncFromAllMembers }
@@ -347,7 +358,7 @@ sequenceDiagram
     participant R as 房间资源同步服务
     participant H as 房主 Core
     participant C as 客机 Core
-    E->>W: SaveDraftAsync，按草稿修订保存
+    E->>W: SaveDraft，按草稿修订保存
     E->>W: ValidateDraft，再暂存 PublishDraft
     W->>W: Commit 定义、效果、依赖和已发布清单
     H->>R: 提供房主发布清单及包版本

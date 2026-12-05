@@ -182,6 +182,8 @@ namespace Aura.Core.Presentation
                         if(!model.IsSuccess)continue;
                         retain.Add(key);
                         if(old!=null && ReferenceEquals(old.Instance,model.Value))continue;
+                        var scrollPositions=old?.Root==null ? null : old.Root.GetComponentsInChildren<ScrollRect>()
+                            .ToDictionary(s=>s.gameObject.name,s=>s.verticalNormalizedPosition,StringComparer.Ordinal);
                         if(old!=null)Remove(old);
                         var item=Node("Aura."+view.Id.Provider+"."+view.Id.LocalId,parent);
                         Rect(item,view.Definition.Mount.Rect);
@@ -189,6 +191,12 @@ namespace Aura.Core.Presentation
                         var skin=view.Definition.Theme;
                         var content=Draw(model.Value.Root,item.transform,skin,model.Value,(id)=>Result(views.Input(model.Value,id)));
                         Stretch(content);
+                        if(scrollPositions!=null && scrollPositions.Count>0)
+                        {
+                            LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)content.transform);
+                            foreach(var scroll in content.GetComponentsInChildren<ScrollRect>())
+                                if(scrollPositions.TryGetValue(scroll.gameObject.name,out var position))scroll.verticalNormalizedPosition=position;
+                        }
                     }
                 }
             }
@@ -385,6 +393,15 @@ namespace Aura.Core.Presentation
                 var button=obj.AddComponent<Button>();button.targetGraphic=fill;button.interactable=node.Enabled;
                 button.onClick.AddListener(()=>pressed(node.Key));
                 var label=Node("Label",obj.transform);Stretch(label);Text(label,node.Text,theme,true);
+            }
+            else if(node.Kind==ComponentKind.PixelCanvas && node.Pixels!=null && binding!=null)
+            {
+                size.minHeight=140;size.preferredHeight=220;
+                var background=obj.AddComponent<Image>();background.color=new Color(.28f,.28f,.29f);background.raycastTarget=false;
+                var surface=Node("Pixels",obj.transform);Stretch(surface);
+                var fit=surface.AddComponent<AspectRatioFitter>();fit.aspectMode=AspectRatioFitter.AspectMode.FitInParent;
+                fit.aspectRatio=(float)node.Pixels.Width/node.Pixels.Height;
+                surface.AddComponent<PixelCanvasView>().Bind(node.Pixels,node.Enabled,value=>Result(views.Input(binding,node.Key,value)));
             }
             else if(node.Kind==ComponentKind.Input && binding!=null)
             {

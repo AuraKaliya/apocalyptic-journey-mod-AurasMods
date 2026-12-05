@@ -7,7 +7,7 @@ using Aura.Core.Api.Operations;
 namespace Aura.Core.Api.Presentation
 {
     public enum ViewSurface { Menu, Settings, BattleHud, Codex, Overlay, Lobby, BattleRewards, RewardChoice, Shop, Vault, Rest, Map }
-    public enum ComponentKind { Column, Row, Text, Button, Input, Progress, Image, Scroll, Audio, Hidden }
+    public enum ComponentKind { Column, Row, Text, Button, Input, Progress, Image, Scroll, Audio, Hidden, PixelCanvas }
 
     /// <summary>Unity-style normalized anchors and pixel offsets in the requested native or custom container.</summary>
     public readonly struct ViewRect
@@ -79,12 +79,30 @@ namespace Aura.Core.Api.Presentation
         public double Fraction { get; }
         public string Resource { get; }
         public IReadOnlyList<ViewComponent> Children { get; }
+        public PixelCanvas? Pixels { get; }
         public ViewComponent(string key,ComponentKind kind,string text="",IEnumerable<ViewComponent>? children=null,
             bool enabled=true,double fraction=0,string resource="",string? accessibleName=null)
         {
             Key=key; Kind=kind; Text=text; Enabled=enabled; Fraction=fraction; Resource=resource;
             AccessibleName=accessibleName??text;
             Children=Array.AsReadOnly((children??Array.Empty<ViewComponent>()).ToArray());
+        }
+        public ViewComponent(string key, PixelCanvas pixels, bool enabled = true, string? accessibleName = null)
+            : this(key, ComponentKind.PixelCanvas, enabled: enabled, accessibleName: accessibleName) => Pixels = pixels;
+    }
+
+    /// <summary>Top-left row-major RGBA. A completed brush stroke sends comma-separated pixel indices in ViewAction.Value.</summary>
+    public sealed class PixelCanvas
+    {
+        public int Width { get; }
+        public int Height { get; }
+        public IReadOnlyList<byte> Rgba { get; }
+        public uint BrushRgba { get; }
+        public PixelCanvas(int width, int height, byte[] rgba, uint brushRgba)
+        {
+            if (width < 1 || width > 256 || height < 1 || height > 256 || rgba == null || rgba.Length != width * height * 4)
+                throw new ArgumentException("A 1–256 pixel RGBA canvas is required.");
+            Width = width; Height = height; Rgba = Array.AsReadOnly((byte[])rgba.Clone()); BrushRgba = brushRgba;
         }
     }
 
