@@ -709,3 +709,5 @@ flowchart LR
 `ModeSpec` 可持有 `ModeRoute`。每项 `FixedRouteNode` 声明从零开始的章节、位置、原生地图和事件或关卡。第 0 至第 4 章沿用游戏每章 6 槽的实际结构。声明可以指定该地图卡的包内 PNG。候选、原生树和两端已同步数组均使用同一目的地，固定节点在房主实际进入该槽时再次核验。普通模式与其他提供者的模式各自持有自己的路线。多项声明争用同一模式的同一章节位置会得到注册失败。原五参 `ModeSpec` 构造仍可用于正常继承游戏地图的模式。[章节契约](../../src/Core/Public/Adventure/Modes/ModeRoute.cs) · [原生地图接点](../../src/Core/Adventure/Modes/NativeChapters.cs)
 
 `ModeEncounter` 声明原生敌种、特性及敌方意图。`EncounterAction` 记录原生目标、冷却、优先级和提示值，`EncounterEffect` 按原行动依次执行。所需起始状态的条件固定在本次原行动开始时，按当前状态取值的效果在实际执行时读取。原生表通过 `ChapterScripts.Story` 与 `ChapterScripts.Encounter` 使用自己当前的真实执行器；已撤场的演员、关闭的地图窗口和旧冒险无法执行新一轮的章节动作。[原生业务桥](../../src/Core/Adventure/Modes/ChapterScripts.cs) · [日耀回忆实例](../Terrias内容/日耀回忆模式.md)
+
+Core API 0.1.17 提供 `Adventure.OpeningPreparation`。模式按角色声明开局额度。本地前端用角色修订预览、提交整单，房主核对真实原件与正常结算回执后放行第一张地图。[模式开局整备](模式开局整备.md)

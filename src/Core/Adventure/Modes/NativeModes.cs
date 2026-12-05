@@ -74,6 +74,7 @@ namespace Aura.Core.Adventure.Modes
             ModHookRegistry.AddBefore("GameServer.ReceiveRoleTable",ServerCollect);
             ModHookRegistry.AddBefore("GameEntryUI.NormalGame",BeforeLocalOpening);
             ModHookRegistry.AddAfter("GameEntryUI.NormalGame",AfterLocalOpening);
+            AttachOpeningGates();
             ModHookRegistry.AddAfter("MapManager.MapUIStart",AdventureSeen);
             ModHookRegistry.AddAfter("ModeChoiceUI.DataUpdate",Buttons);
             ModHookRegistry.AddAfter("ModeChoiceUI.Init",Buttons);
@@ -174,6 +175,7 @@ namespace Aura.Core.Adventure.Modes
         private static void BeforeStartRole(ModHookContext c)=>Call(h=>
         {
             var mode=h.World.Plan(h.World.HostAccess,h.World.ActiveScope);
+            if(mode.IsSuccess)h.World.ObserveStartMembers(mode.Value,c.Arguments.FirstOrDefault() as IDictionary<string,RoleTable>);
             if(mode.IsSuccess&&mode.Value.Provider!="Game"&&c.Arguments.FirstOrDefault() is IDictionary<string,RoleTable> roles)
                 foreach(var member in roles.Where(x=>x.Value!=null&&!h.freshlyCreated.Contains(x.Key)))
                 {
@@ -189,7 +191,7 @@ namespace Aura.Core.Adventure.Modes
             if(row==null||string.IsNullOrWhiteSpace(row.Id))return row!;
             freshlyCreated.Add(row.Id);
             var plan=World.Prepare(new OwnerRef(OwnerKind.Player,row.Id),false,true);
-            if(plan.IsSuccess)Apply(row,plan.Value,false,true);
+            if(plan.IsSuccess){World.MarkNewOpening(row,plan.Value.Plan);Apply(row,plan.Value,false,true);}
             World.Log("event=mode.role-initialized player="+row.Id+" mode="+Current()+" cards="+row.cardList.Count);
             return row;
         }

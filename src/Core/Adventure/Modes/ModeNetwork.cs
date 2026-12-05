@@ -40,12 +40,13 @@ namespace Aura.Core.Adventure.Modes
                 if(!h.IsSuccess)throw new InvalidOperationException(h.Error.Message);
             }
             projection=network.RegisterMemberProjection("Adventure.Mode",SnapshotNetwork,ApplyNetwork);
+            AttachOpening(network,channel);
             network.MembershipChanged+=MembershipChanged;
         }
         private string observedRoom="";
         private void MembershipChanged(NetworkMembership next)
         {if(observedRoom!=next.RoomId){if(observedRoom.Length!=0)InvalidateMode();else ClearReplica();observedRoom=next.RoomId;}if(next.IsHost)transport?.ProjectionsChanged();}
-        private void CloseNetwork(){if(transport!=null)transport.MembershipChanged-=MembershipChanged;projection?.Dispose();netOwner?.Close();transport=null;}
+        private void CloseNetwork(){CloseOpening();if(transport!=null)transport.MembershipChanged-=MembershipChanged;projection?.Dispose();netOwner?.Close();transport=null;}
         internal IReadOnlyDictionary<string,string> SnapshotNetwork(ScopeRef scope,string recipient)
         {
             var rows=new Dictionary<string,string>(StringComparer.Ordinal);

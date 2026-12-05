@@ -113,6 +113,7 @@ namespace Aura.Core.Hosting.Modules
             SharedInventory = new SharedInventoryService(Scopes, Operations, NetworkActions, dataRoot, log);
             Inventory = new InventoryService(dataRoot, Operations, log);
             Content = new ContentCatalog(dataRoot,log);
+            Modes.OpeningSource=Content.OpeningSource;
             Records = new Records.AdventureRecordService(Scopes,host,Effects,Cards,Projections,Simulation,NetworkActions,Random,Content.ResourceStore.EffectiveManifest,dataRoot,()=>Content.ResourceRevision.Value,log);
             Replay = new Replay.ReplayService(Records,NetworkActions,dataRoot,log);
             Consistency = new ConsistencyService(dataRoot, Content.BindResources(host), Scopes.Root, log);
@@ -147,6 +148,7 @@ namespace Aura.Core.Hosting.Modules
             Careers.ConfigureBoard(Choices,Random,Operations,Effects);
             Shops = new ShopService(Scopes, Operations, Registrations, Choices, dataRoot, log);
             Views = new ViewHost(Scopes,log);
+            Modes.AttachOpeningPanel(Views.Bind(host),Choices.Bind(host),dataRoot);
             var roomPanel=new RoomConsistencyPanel(Views.Bind(host),Consistency.Bind(host));
             NetworkActions.Ticked+=roomPanel.Tick;
             Scopes.Released += scope =>

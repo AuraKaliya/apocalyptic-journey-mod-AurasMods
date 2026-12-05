@@ -1,0 +1,65 @@
+using System;
+using HarmonyLib;
+using Mirror;
+using Witch.UI;
+using Witch.UI.Window;
+
+namespace Aura.Core.Adventure.Modes
+{
+    internal sealed partial class NativeModes
+    {
+        private void AttachOpeningGates()
+        {
+            foreach(string method in new[]{"TryContinue","SelectMap"})
+                patches.Patch(AccessTools.Method(typeof(MapSelectUI),method),prefix:new HarmonyMethod(typeof(NativeModes),nameof(CanContinueOpening)));
+            foreach(string method in new[]{"UserCode_CmdReadyToNextMap__NetworkConnectionToClient","UserCode_CmdNextMap"})
+                patches.Patch(AccessTools.Method(typeof(MapManager),method),prefix:new HarmonyMethod(typeof(NativeModes),nameof(CanAdvanceOpening)));
+            patches.Patch(AccessTools.Method(typeof(GameServer),"ReceiveRoleTable"),prefix:new HarmonyMethod(typeof(NativeModes),nameof(ProtectOpening)));
+            patches.Patch(AccessTools.Method(typeof(PlayerManager),"CmdSyncRoleTable"),prefix:new HarmonyMethod(typeof(NativeModes),nameof(StampOpening)));
+            patches.Patch(AccessTools.Method(typeof(PlayerManager),"InvokeUserCode_CmdSyncRoleTable__RoleTable"),
+                prefix:new HarmonyMethod(typeof(NativeModes),nameof(RoleSender)),finalizer:new HarmonyMethod(typeof(NativeModes),nameof(LeaveSender)));
+            patches.Patch(AccessTools.Method(typeof(ScriptExecutor),"RunScript",new[]{typeof(string)}),
+                prefix:new HarmonyMethod(typeof(NativeModes),nameof(BeforeOpeningScript)),postfix:new HarmonyMethod(typeof(NativeModes),nameof(AfterOpeningScript)));
+        }
+        private static bool CanContinueOpening(MapSelectUI __instance)
+        {
+            var h=current;if(h==null||!h.World.WantsOpening(h.World.ActiveScope))return true;
+            if(!ReferenceEquals(UIManager.Instance?.GetUI<MapSelectUI>("MapSelectUI"),__instance))return false;
+            if(h.World.CanTravelOpening(true,out var reason))return true;
+            h.World.OpenPreparationPanel();UIManager.Instance?.ShowTip(reason);return false;
+        }
+        private static bool CanAdvanceOpening()
+        {
+            var h=current;if(h==null||h.World.CanTravelOpening(true,out var reason))return true;
+            h.World.Log("event=mode.opening-travel-held reason="+reason);return false;
+        }
+        [ThreadStatic] private static string? reportedOwner;
+        private static void RoleSender(NetworkConnectionToClient __2,out string? __state)
+        {
+            __state=reportedOwner;reportedOwner=__2?.identity?.GetComponent<PlayerManager>()?.PlayerId??"";
+        }
+        private static void LeaveSender(string? __state)=>reportedOwner=__state;
+        private static void StampOpening(RoleTable __0)
+        {
+            try{current?.World.StampOutgoingOpening(__0);}catch(Exception e){current?.World.Log("event=mode.opening-role-stamp reason="+e.GetBaseException().Message);}
+        }
+        private static void BeforeOpeningScript(ScriptExecutor __instance,string __0,out OpeningNativeRole.NativeBlessing? __state)
+        {
+            __state=null;
+            try{if(__0=="OwnScript")__state=current?.World.BeginOpeningMilestone(__instance,__0);}
+            catch(Exception e){current?.World.Log("event=mode.opening-milestone-check reason="+e.GetBaseException().Message);}
+        }
+        private static void AfterOpeningScript(OpeningNativeRole.NativeBlessing? __state)
+        {
+            try{if(__state!=null)current?.World.CompleteOpeningMilestone(__state);}
+            catch(Exception e){current?.World.Log("event=mode.opening-milestone-unsettled reason="+e.GetBaseException().Message);}
+        }
+        private static bool ProtectOpening(ref RoleTable __0)
+        {
+            var h=current;if(h==null||!h.World.WantsOpening(h.World.ActiveScope))return true;
+            if(reportedOwner!=null&&(reportedOwner.Length==0||__0==null||reportedOwner!=__0.Id))return false;
+            try{__0=h.World.PreserveOpening(__0);return true;}
+            catch(Exception e){h.World.Log("event=mode.opening-role-check-failed reason="+e.GetBaseException().Message);return false;}
+        }
+    }
+}

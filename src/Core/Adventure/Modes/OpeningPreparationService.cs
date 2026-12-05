@@ -1,0 +1,196 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Aura.Core.Api.Adventure.Modes;
+using Aura.Core.Api.Hosting;
+using Aura.Core.Api.Networking;
+using Aura.Core.Api.Operations;
+using Aura.Core.Hosting.Modules;
+using Aura.Foundation.Storage;
+using Data.Save;
+using Newtonsoft.Json.Linq;
+
+namespace Aura.Core.Adventure.Modes
+{
+    internal sealed partial class AdventureModeService
+    {
+        private OpeningPreparationPanel? openingPanel;
+        internal Func<DataType,string,string> OpeningSource=(type,id)=>throw new InvalidOperationException("开局数据源未接入。");
+        internal bool WantsOpening(ScopeRef scope)=>OpeningMode(scope)!=null;
+        internal void AttachOpeningPanel(Aura.Core.Api.Presentation.IViewApi view,Aura.Core.Api.Presentation.IChoiceApi choices,string dataRoot)
+        {openingPanel=new OpeningPreparationPanel(this,BindOpening(host),view,choices,dataRoot);openingPanel.Attach();}
+        internal void OpenPreparationPanel(){if(ActiveScope.Kind==ScopeKind.Adventure)openingPanel?.Open(ActiveScope);}
+        private const string OpeningCommand="PrepareOpening",ConfirmCommand="ObserveOpening";
+        private IDisposable? openingProjection;
+        private INetworkActionApi? openingActions;
+        private OpeningOrder? openingReplica;
+        private NetworkTicket? draftTicket,confirmationTicket;
+        private string draftScope="",lastOpeningError="",lastOpeningMessage="";
+        private DateTime nextOpeningPoll,nextNativeCollect;
+        private sealed class OpeningProof { public string Save="",Mode="",Signature="",Actual=""; }
+
+        internal IOpeningPreparationApi BindOpening(SessionAccess access)=>new OpeningApi(this,access);
+        private sealed class OpeningApi:IOpeningPreparationApi
+        {
+            private readonly AdventureModeService world;private readonly SessionAccess actor;
+            internal OpeningApi(AdventureModeService world,SessionAccess actor){this.world=world;this.actor=actor;}
+            public Result<OpeningForm> GetOpening(ScopeRef scope)
+            {
+                var allowed=actor.CheckRead(scope);
+                if(!allowed.IsSuccess)return Result<OpeningForm>.Failure(allowed.Error);
+                try{return world.Form(scope);}
+                catch(Exception ex){return Result<OpeningForm>.Failure(CoreErrorCode.NeedsReconciliation,ex.GetBaseException().Message);}
+            }
+            public Result<Unit> SubmitOpening(ScopeRef scope,string revision,OpeningSelection selection,string intent)
+            {
+                var control=actor.CheckControl();if(!control.IsSuccess)return control;
+                var current=GetOpening(scope);if(!current.IsSuccess)return Result<Unit>.Failure(current.Error);
+                if(selection==null||string.IsNullOrWhiteSpace(intent)||intent.Length>100||intent.Any(char.IsControl)||
+                    selection.OriginAdds.Keys.Except(OpeningBaseline.Names,StringComparer.Ordinal).Any())return No(CoreErrorCode.InvalidInput,"整备参数或原意图无效。");
+                var form=current.Value;
+                if(form.State!=OpeningState.Editing&&form.Intent!=intent)return No(CoreErrorCode.Conflict,"该玩家已经提交整备。");
+                if(form.State==OpeningState.Editing&&form.Revision!=revision)return No(CoreErrorCode.StaleRevision,"开局角色或模式规则有变，请重新查看。");
+                var draft=OpeningDraft.From(form,selection,intent);draft.Revision=revision;
+                try{return world.SubmitDraft(scope,draft);}
+                catch(Exception ex){return No(CoreErrorCode.NeedsReconciliation,ex.GetBaseException().Message);}
+            }
+        }
+        private ModePlan? OpeningMode(ScopeRef scope)
+        {
+            if(scope.Kind!=ScopeKind.Adventure||Leaving||!scopes.IsLive(scope)||!scope.Equals(ActiveScope))return null;
+            var result=Plan(host,scope);
+            return result.IsSuccess&&result.Value.Spec.Preparation!=null?result.Value:null;
+        }
+        private static bool FirstMap=>MapManager.Instance?.ModeMapManager!=null&&MapManager.Instance.Level<=0;
+        private static RoleTable? HostRole(string player)
+        {
+            var own=RoleTable.Instance;
+            if(own!=null&&own.Id==player)return own;
+            return GameServer.Instance?.RoleTables!=null&&GameServer.Instance.RoleTables.TryGetValue(player,out var remote)?remote:null;
+        }
+        private const string OpeningRight="Aura.Core.Opening.NewRole";
+        private readonly HashSet<string> pendingOpeningRoles=new HashSet<string>(StringComparer.Ordinal);
+        private string Entitlement(string mode,string member)=>OpeningOrder.Hash(new[]{Save,mode,member,"native-new-role"});
+        internal void ObserveStartMembers(ModePlan mode,IDictionary<string,RoleTable>? existing)
+        {
+            if(!host.IsAuthority||mode.Spec.Preparation==null||string.IsNullOrEmpty(Save)||GameServer.Instance?.LobbyInfo?.AddedPlayers==null)return;
+            var save=GameSaveManager.GetNowSave();if(save==null)return;bool changed=false;
+            foreach(var member in GameServer.Instance.LobbyInfo.AddedPlayers)
+            {
+                if(existing?.TryGetValue(member.Id,out var previous)==true&&previous!=null||save.roleTable?.TryGetValue(member.Id,out var savedRole)==true&&savedRole!=null)continue;
+                string key=Entitlement(mode.ModeId,member.Id);
+                pendingOpeningRoles.Add(key);
+                if(!save.GameVars.ContainsKey(OpeningRight+"."+key)){save.GameVars[OpeningRight+"."+key]="1";changed=true;}
+            }
+            if(changed)NativeAdventureSave.Write(save);
+        }
+        internal void MarkNewOpening(RoleTable role,ModePlan mode)
+        {
+            if(!host.IsAuthority||mode.Spec.Preparation==null||string.IsNullOrEmpty(Save))return;
+            string right=Entitlement(mode.ModeId,role.Id);
+            if(pendingOpeningRoles.Contains(right))role.SpecialVarMap[OpeningRight]=right;
+        }
+        private bool NeedsOpening(ModePlan mode,RoleTable role)
+        {
+            var rules=mode.Spec.Preparation!;
+            if(OpeningBaseline.Flag(role,rules.LegacyComplete))return false;
+            bool partial=OpeningBaseline.Flag(role,rules.LegacyDeck)||OpeningBaseline.Flag(role,rules.LegacyOrigins)||OpeningBaseline.Flag(role,rules.LegacyBlessings);
+            if(partial)return true;
+            string right=Entitlement(mode.ModeId,role.Id);
+            if(IsRemote)return role.SpecialVarMap.TryGetValue(OpeningRight,out var receipt)&&receipt==right||replicaEntitled;
+            return pendingOpeningRoles.Contains(right)||GameSaveManager.GetNowSave()?.GameVars.TryGetValue(OpeningRight+"."+right,out var v)==true&&v=="1";
+        }
+        private static string SaveField(string mode,string player)=>"Aura.Core.Opening."+OpeningOrder.Hash(new[]{mode,player});
+        private OpeningOrder? OriginalOrder(string mode,string player)
+        {
+            if(IsRemote)return openingReplica?.Save==Save&&openingReplica.Mode==mode&&openingReplica.Player==player?openingReplica:null;
+            var save=GameSaveManager.GetNowSave();if(save?.GameVars==null)return null;
+            return save.GameVars.TryGetValue(SaveField(mode,player),out string raw)?OpeningOrder.Decode(raw,Save,mode,player):null;
+        }
+        private static void SaveOrder(OpeningOrder row,RoleTable? verified)
+        {
+            var save=GameSaveManager.GetNowSave()??throw new InvalidOperationException("当前原生存档不可用。");
+            string key=SaveField(row.Mode,row.Player);
+            bool had=save.GameVars.TryGetValue(key,out var original);
+            bool hadRole=save.roleTable.TryGetValue(row.Player,out var originalRole);
+            try
+            {
+                if(verified!=null)GameSaveManager.UpdateRoles(verified);
+                save.GameVars[key]=OpeningOrder.Encode(row);
+                NativeAdventureSave.Write(save);
+            }
+            catch
+            {
+                if(had)save.GameVars[key]=original;else save.GameVars.Remove(key);
+                if(verified!=null){if(hadRole)save.roleTable[row.Player]=originalRole;else save.roleTable.Remove(row.Player);}
+                throw;
+            }
+            if(verified!=null&&GameServer.Instance!=null)GameServer.Instance.RoleTables[row.Player]=verified;
+        }
+        private Result<OpeningForm> Form(ScopeRef scope)
+        {
+            var plan=OpeningMode(scope);var role=RoleTable.Instance;
+            if(plan==null||string.IsNullOrEmpty(Save)||!host.HasLocalPlayer||role==null||role.Id!=host.LocalPlayer.Id||!role.IsStarted)
+                return Result<OpeningForm>.Failure(CoreErrorCode.SourceUnavailable,"当前冒险没有可用的角色整备。");
+            var rules=plan.Spec.Preparation!;
+            var order=OriginalOrder(plan.ModeId,role.Id);
+            bool inherited=order==null&&(!FirstMap||!NeedsOpening(plan,role));
+            var state=order==null?(inherited?OpeningState.Inherited:OpeningState.Editing):order.Committed?OpeningState.Committed:OpeningState.Authorized;
+            var baseline=order?.Before??OpeningBaseline.Read(role,rules);
+            var pool=state==OpeningState.Editing?new OpeningPool(rules,role):null;
+            var revision=order?.OriginalRevision??baseline.Revision(Save,plan.ModeId,role.Id,plan.Revision.Value);
+            string detail=lastOpeningError.Length>0?lastOpeningError:state==OpeningState.Authorized?"已受理，等待主机核对原生角色。":
+                state==OpeningState.Committed?"角色与原操作已写入主机存档。":inherited?"沿用这份存档中已经开始的角色。":"";
+            return Result<OpeningForm>.Success(new OpeningForm(plan.ModeId,Save,role.Id,revision,order?.Intent,detail,rules,state,
+                !baseline.DeckDone&&rules.DeckSize>0,!baseline.OriginsDone&&rules.OriginPoints>0,!baseline.BlessingsDone&&rules.BlessingsPerTier.Count>0,
+                order?.OriginalPacks??pool?.Packs??Array.Empty<string>(),pool?.Cards??Array.Empty<OpeningCandidate>(),pool?.Blessings??Array.Empty<OpeningCandidate>(),baseline.Origins()));
+        }
+        private Result<Unit> ValidateOpening(ScopeRef scope,string member,OpeningDraft draft,out OpeningOrder? approved)
+        {
+            approved=null;
+            var mode=OpeningMode(scope);var role=HostRole(member);
+            if(draft==null||mode==null||mode.ModeId!=draft.Mode||Save!=draft.Save||string.IsNullOrEmpty(Save)||!host.IsAuthority||
+                !Members().Contains(member)||role==null||role.Id!=member)return No(CoreErrorCode.ScopeClosed,"原存档、模式或在场玩家已改变。");
+            if(string.IsNullOrWhiteSpace(draft.Intent)||draft.Intent.Length>100||draft.Intent.Any(char.IsControl)||draft.Cards==null||draft.Cards.Length>128||
+                draft.Packs==null||draft.Packs.Length>256||draft.Packs.Any(s=>string.IsNullOrEmpty(s)||s.Length>200)||draft.Blessings==null||draft.Blessings.Length>128||draft.OriginAdds?.Length!=4)return No(CoreErrorCode.InvalidInput,"整备提交内容不完整。");
+            var prior=OriginalOrder(mode.ModeId,member);
+            if(prior!=null)return prior.Intent==draft.Intent&&prior.Signature==OpeningOrder.Hash(draft)?Ok():No(CoreErrorCode.Conflict,"此角色的原整备已经受理。");
+            if(!FirstMap||!NeedsOpening(mode,role))return No(CoreErrorCode.Conflict,"该角色已离开初始整备窗口。");
+            if(!role.IsStarted)return No(CoreErrorCode.StaleRevision,"主机正读取角色，稍后可用原选择再次提交。");
+            var rules=mode.Spec.Preparation!;var before=OpeningBaseline.Read(role,rules);
+            if(before.Revision(Save,draft.Mode,member,mode.Revision.Value)!=draft.Revision)
+                return No(CoreErrorCode.StaleRevision,"主机记录的角色或启用规则已不同，请刷新后确认。");
+            var valid=new OpeningPool(rules,role,member==host.LocalPlayer.Id?null:draft.Packs).Validate(draft,before,rules);
+            if(!valid.IsSuccess)return valid;
+            approved=OpeningOrder.Authorize(draft,member,before,rules,OpeningSource);return Ok();
+        }
+        private Result<Unit> SubmitDraft(ScopeRef scope,OpeningDraft draft)
+        {
+            if(host.IsAuthority)
+            {
+                var check=ValidateOpening(scope,host.LocalPlayer.Id,draft,out var row);
+                if(!check.IsSuccess)return check;
+                if(row!=null)AcceptOpening(row);
+                return Ok();
+            }
+            var local=RoleTable.Instance;
+            var mode=OpeningMode(scope);
+            if(local==null||mode==null||openingActions==null)return No(CoreErrorCode.ScopeClosed,"本机角色或主机已离开。");
+            if(OriginalOrder(mode.ModeId,local.Id)==null)
+            {
+                var validation=new OpeningPool(mode.Spec.Preparation!,local).Validate(draft,OpeningBaseline.Read(local,mode.Spec.Preparation!),mode.Spec.Preparation!);
+                if(!validation.IsSuccess)return validation;
+            }
+            var sent=openingActions.SubmitNetworkAction(new NetworkActionRequest<OpeningDraft>("Core/"+OpeningCommand,1,scope,
+                "opening/"+OpeningOrder.Hash(draft)+"/"+Guid.NewGuid().ToString("N"),draft));
+            if(!sent.IsSuccess)return Result<Unit>.Failure(sent.Error);
+            draftScope=draft.Save;draftTicket=sent.Value;lastOpeningError="";return Ok();
+        }
+        private void AcceptOpening(OpeningOrder row)
+        {
+            SaveOrder(row,null);lastOpeningError="";
+            Log("event=mode.opening-authorized mode="+row.Mode+" player="+row.Player+" intent="+row.Intent);
+            transport?.ProjectionsChanged();
+        }
+    }
+}

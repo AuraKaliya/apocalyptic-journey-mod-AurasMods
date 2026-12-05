@@ -35,7 +35,7 @@ namespace Aura.Core.Adventure.Modes
             leavingLobby=LiveScope(ScopeKind.Lobby);leavingAdventure=LiveScope(ScopeKind.Adventure);
             InvalidateMode();
         }
-        private void InvalidateMode(){modeEpoch++;ClearReplica();native?.ReleaseSelection();}
+        private void InvalidateMode(){modeEpoch++;ClearOpening();ClearReplica();native?.ReleaseSelection();}
         private void ReleaseModeScope(ScopeRef closed)
         {
             if(closed.Kind==ScopeKind.Adventure){leavingAdventure=closed;leavingLobby=LiveScope(ScopeKind.Lobby);}

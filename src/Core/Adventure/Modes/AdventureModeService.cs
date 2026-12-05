@@ -53,7 +53,7 @@ namespace Aura.Core.Adventure.Modes
         internal static Result<Unit> No(CoreErrorCode code,string why)=>Result<Unit>.Failure(code,why);
         private static long Version(object data)
         {
-            if(data is ModeSpec m&&m.Route==null)data=new{m.LocalId,m.Title,m.BaseMode,m.Sections,m.StartFields};
+            if(data is ModeSpec m&&m.Route==null&&m.Preparation==null)data=new{m.LocalId,m.Title,m.BaseMode,m.Sections,m.StartFields};
             return Convert.ToInt64(AtomicFileStore.Key(JsonConvert.SerializeObject(data)).Substring(0,15),16)+1;
         }
         private static Result<Unit> ValidateSpec(ModeSpec? m)
@@ -61,6 +61,12 @@ namespace Aura.Core.Adventure.Modes
             if(m==null || !Id(m.LocalId)||string.IsNullOrWhiteSpace(m.Title)||m.Title.Length>160||!Bases.Contains(m.BaseMode)||
                 m.Sections.Count!=m.Sections.Select(s=>s?.Section).Distinct().Count()||m.StartFields.Count!=m.StartFields.Select(s=>s?.Slot).Distinct().Count())
                 return No(CoreErrorCode.InvalidInput,"Invalid or duplicate mode, section or start-field identity.");
+            var opening=m.Preparation;
+            if(opening!=null&&(opening.DeckSize<0||opening.DeckSize>128||opening.OriginPoints<0||opening.OriginPoints>10000||
+                opening.BlessingsPerTier.Any(p=>p.Key<0||p.Key>99||p.Value<1||p.Value>128)||opening.BlessingsPerTier.Values.Sum(v=>(long)v)>128||
+                opening.DeckSize>0&&m.StartFields.Any(f=>f?.Slot==StartSlot.Deck)||
+                opening.ExcludedCardMarkers.Concat(opening.ExcludedBlessings).Any(s=>string.IsNullOrWhiteSpace(s)||s.Length>200)))
+                return No(CoreErrorCode.InvalidInput,"整备配额、筛选标记或开局卡组所有权不一致。");
             foreach(var section in m.Sections)
                 if(section==null || !Enum.IsDefined(typeof(ModeSection),section.Section)||!Enum.IsDefined(typeof(ModeBehavior),section.Behavior)||
                     (section.Behavior!=ModeBehavior.Inherit && section.Section!=ModeSection.Opening && !Id(section.Handler)))

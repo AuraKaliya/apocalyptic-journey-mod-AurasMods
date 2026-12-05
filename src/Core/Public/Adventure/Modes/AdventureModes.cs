@@ -52,6 +52,8 @@ namespace Aura.Core.Api.Adventure.Modes
         public IReadOnlyList<ModeSectionSpec> Sections {get;}
         public IReadOnlyList<StartField> StartFields {get;}
         public ModeRoute? Route {get;}
+        public OpeningPreparation? Preparation { get; private set; }
+        public ModeSpec WithPreparation(OpeningPreparation rules)=>new ModeSpec(LocalId,Title,BaseMode,Sections,StartFields,Route){Preparation=rules};
         public ModeSpec(string localId,string title,string baseMode,IEnumerable<ModeSectionSpec> sections,IEnumerable<StartField>? startFields=null)
             : this(localId,title,baseMode,sections,startFields,null) { }
         public ModeSpec(string localId,string title,string baseMode,IEnumerable<ModeSectionSpec> sections,IEnumerable<StartField>? startFields,ModeRoute? route)

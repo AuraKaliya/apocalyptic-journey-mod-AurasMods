@@ -40,7 +40,7 @@ public sealed class SolarMemoryModule:ICoreModule
         }
         var route=new ModeRoute(nodes,new[]{MirrorArray()});
         var installed=mode.Value.RegisterMode(runtime.Value,new ModeSpec("SolarMemory","日耀回忆","Normal",
-            Array.Empty<ModeSectionSpec>(),null,route));
+            Array.Empty<ModeSectionSpec>(),null,route).WithPreparation(SolarPreparation.Rules));
         return installed.IsSuccess?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(installed.Error);
     }
     private static ModeEncounter MirrorArray()
