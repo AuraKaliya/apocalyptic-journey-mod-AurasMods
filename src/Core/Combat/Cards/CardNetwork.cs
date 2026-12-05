@@ -49,6 +49,9 @@ namespace Aura.Core.Combat.Cards
         private readonly Dictionary<(ScopeRef,string),Outbox> outbox=new Dictionary<(ScopeRef,string),Outbox>();
         private string room="";
         internal event Action<ScopeRef,PublicCardPlay>? RecordPayment;
+        internal event Action<ScopeRef,IReadOnlyList<PublicCardPlay>>? PublicPaymentsReceived;
+        private readonly HashSet<ScopeRef> observedPublicPayments=new();
+        internal bool HasPublicPayments(ScopeRef scope)=>observedPublicPayments.Contains(scope);
         internal Func<ScopeRef,OwnerRef,string,string,string?>? CapturePhysicalForm;
         internal event Action<ScopeRef,PublicCardPlay>? LocalFormPayment;
         internal Func<string,string[]>? CaptureWalletSources;
@@ -74,15 +77,15 @@ namespace Aura.Core.Combat.Cards
         }
         private void Membership(NetworkMembership membership)
         {
-            if(room!=membership.RoomId){publicRows.Clear();outbox.Clear();room=membership.RoomId;}
+            if(room!=membership.RoomId){publicRows.Clear();observedPublicPayments.Clear();outbox.Clear();room=membership.RoomId;}
         }
         private void CloseNetwork()
         {
             if(transport!=null){transport.MembershipChanged-=Membership;transport.Ticked-=Flush;}
-            projection?.Dispose();networkOwner?.Close();transport=null;sender=null;networkOwner=null;publicRows.Clear();outbox.Clear();
+            projection?.Dispose();networkOwner?.Close();transport=null;sender=null;networkOwner=null;publicRows.Clear();observedPublicPayments.Clear();outbox.Clear();
         }
         private void ClosePublished(ScopeRef scope)
-        {foreach(var k in publicRows.Keys.Where(k=>k.Item1.Equals(scope)).ToArray())publicRows.Remove(k);foreach(var k in outbox.Keys.Where(k=>k.Item1.Equals(scope)).ToArray())outbox.Remove(k);}
+        {observedPublicPayments.Remove(scope);foreach(var k in publicRows.Keys.Where(k=>k.Item1.Equals(scope)).ToArray())publicRows.Remove(k);foreach(var k in outbox.Keys.Where(k=>k.Item1.Equals(scope)).ToArray())outbox.Remove(k);}
         private static bool ValidPayment(Payment? p)=>p!=null&&Guid.TryParseExact(p.Play,"N",out _)&&p.Definition!=null&&p.Definition.Length>0&&p.Definition.Length<=180&&
             !p.Definition.Any(char.IsControl)&&(p.Target==null||p.Target.Length>0&&p.Target.Length<=150&&!p.Target.Any(char.IsControl))&&
             (p.FormTarget==null||p.FormTarget.Length>0&&p.FormTarget.Length<=220&&!p.FormTarget.Any(char.IsControl))&&
@@ -178,6 +181,10 @@ namespace Aura.Core.Combat.Cards
                 changes.Add((pair.Key,new PublicCardPlay(new OwnerRef(OwnerKind.Player,member),p.Play,p.Definition,p.Debit,p.Effects,p.Delayed,p.Target,p.TargetGeneration,successful:p.Successful)));
             }
             foreach(var c in changes)if(c.value==null)publicRows.Remove((scope,c.key));else publicRows[(scope,c.key)]=c.value;
+            observedPublicPayments.Add(scope);
+            if(PublicPaymentsReceived!=null)foreach(Action<ScopeRef,IReadOnlyList<PublicCardPlay>> listener in PublicPaymentsReceived.GetInvocationList())
+                try{listener(scope,changes.Where(c=>c.value!=null).Select(c=>c.value!).ToArray());}
+                catch(Exception e){Log("event=combat.payment-observer-failed reason="+e.GetBaseException().Message);}
         }
         private sealed partial class Bound
         {

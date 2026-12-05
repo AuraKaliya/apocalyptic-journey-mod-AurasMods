@@ -47,6 +47,10 @@ namespace Aura.Core.Presentation.Media
         }
         private NativeSkill? activeSkill;
         private readonly HashSet<string> seenCards=new HashSet<string>(StringComparer.Ordinal);
+        private readonly HashSet<string> heardCardPayments=new(StringComparer.Ordinal);
+        private long musicResources=-1;
+        private readonly CombatCardService cardPayments;
+        private ScopeRef? pendingOriginalSnapshot;
         private static readonly FieldInfo? Frames=AccessTools.Field(typeof(AnimatorRole),"AnimatedStateSprites");
         private IDisposable? changed;private bool refresh=true;
         private ScopeRef? battle;private string music="",musicKey="",profile="";
@@ -55,7 +59,8 @@ namespace Aura.Core.Presentation.Media
             SessionAccess owner,ScopeCatalog scopes,Action<string> log)
         {
             this.media=media;this.player=player;this.cards=cards.Bind(owner);this.events=events;this.preferences=preferences;this.owner=owner;this.scopes=scopes;this.log=log;
-            this.effects=effects;this.careers=careers;
+            this.effects=effects;this.careers=careers;cardPayments=cards;profile=owner.HasLocalPlayer?owner.LocalPlayer.Id:"";
+            cards.NativeActionCommitted+=HearOriginalPayment;cards.RecordPayment+=HearHostPayment;cards.PublicPaymentsReceived+=HearPublicPayments;
             current=this;events.PresentedChoice+=Event;scopes.Changed+=Changed;effects.RecordOutcome+=ObserveEffect;careers.ConfirmedMediaSkill+=ConfirmedSkill;
             InstallOriginalMedia();
             InstallIconFrames();
@@ -67,7 +72,7 @@ namespace Aura.Core.Presentation.Media
             Hook(typeof(SkillItem),"RunScript",nameof(BeforeSkill),null,finalizer:nameof(AfterSkill));
             Hook(typeof(Witch.FoodItem),"$Rougamo_EatFood",null,nameof(Meal));
             Hook(typeof(AudioManager),"PlayVocal",nameof(Voice),nameof(VoicePlayed),new[]{typeof(string),typeof(AudioClip)},nameof(VoiceReturned));
-            var active=scopes.OfKind(ScopeKind.Battle);if(active.Count==1){battle=active[0];CollectCards(false);}
+            var active=scopes.OfKind(ScopeKind.Battle);if(active.Count==1){battle=active[0];if(!cards.HasPublicPayments(active[0]))pendingOriginalSnapshot=battle;CollectCards(false);}
         }
         private void Hook(Type type,string method,string? before,string? after,Type[]? parameters=null,string? finalizer=null)
         {
@@ -224,8 +229,8 @@ namespace Aura.Core.Presentation.Media
             }
             if(change.Scope.Kind==ScopeKind.Battle)
             {
-                if(change.Kind==ScopeChangeKind.Opened){battle=change.Scope;seenCards.Clear();}
-                else if(battle.Equals(change.Scope)){battle=null;seenCards.Clear();if(music.Length!=0)media.EndSignal(music);music=musicKey="";}
+                if(change.Kind==ScopeChangeKind.Opened){battle=change.Scope;pendingOriginalSnapshot=null;seenCards.Clear();heardCardPayments.Clear();}
+                else if(battle.Equals(change.Scope)){battle=null;pendingOriginalSnapshot=null;seenCards.Clear();heardCardPayments.Clear();if(music.Length!=0)media.EndSignal(music);music=musicKey="";}
             }
             refresh=true;
         }
@@ -279,20 +284,39 @@ namespace Aura.Core.Presentation.Media
         }
         private void CollectCards(bool play)
         {
-            if(!battle.HasValue)return;var rows=cards.GetPublishedPlays(battle.Value);if(!rows.IsSuccess)return;
+            if(!battle.HasValue||FightManager.Instance==null||FightManager.Instance.IsFake||Witch.UI.Window.FightUI.IsReset)return;
+            var rows=cards.GetPublishedPlays(battle.Value);if(!rows.IsSuccess)return;
             foreach(var row in rows.Value)
             {
-                string key=row.Player.Id+"/"+row.PlayId;if(row.SuccessfulEffectSteps.Count==0||!seenCards.Add(key)||!play)continue;
-                media.NativeSignal(battle.Value,PresentationSlot.CardSound,row.Definition,"card/"+key,"paid-effect-sound");
+                string key=row.Player.Id+"/"+row.PlayId;
+                if(!play)heardCardPayments.Add(key);
+                if(row.SuccessfulEffectSteps.Count==0||!seenCards.Add(key)||!play)continue;
                 media.NativeSignal(battle.Value,PresentationSlot.CardScene,row.Definition,"card/"+key,"paid-effect-scene");
             }
         }
         private void Music()
         {
-            if(!battle.HasValue)return;string subject=FightManager.Instance?.level??"*";if(string.IsNullOrWhiteSpace(subject))subject="*";
-            var selected=media.Preferred(battle.Value,PresentationSlot.BattleMusic,subject);string key=selected?.Identity??"";
+            if(!battle.HasValue||FightManager.Instance==null||FightManager.Instance.IsFake||Witch.UI.Window.FightUI.IsReset)
+            {if(music.Length!=0)media.EndSignal(music);music=musicKey="";return;}
+            string subject=FightManager.Instance.level??"*";if(string.IsNullOrWhiteSpace(subject))subject="*";
+            var options=media.PersonalAssets(battle.Value,PresentationSlot.BattleMusic,subject);
+            string key=string.Join("\n",options.Select(media.ScenerySignature));
             if(musicKey==key)return;if(music.Length>0)media.EndSignal(music);musicKey=key;music="";
-            if(selected!=null)music=media.NativeSignal(battle.Value,PresentationSlot.BattleMusic,subject,"battle-music/"+(++serial),"bgm")??"";
+            if(options.Length!=0)music=media.NativeSignal(battle.Value,PresentationSlot.BattleMusic,subject,"battle-music/"+(++serial),"bgm")??"";
+        }
+        private void HearOriginalPayment(ScopeRef scope,OwnerRef buyer,string play,string physical,string definition,int debit,IReadOnlyCollection<string> tags)
+            =>HearPayment(scope,buyer,play,definition,true);
+        private void HearHostPayment(ScopeRef scope,PublicCardPlay row)=>HearPayment(scope,row.Player,row.PlayId,row.Definition,true);
+        private void HearPublicPayments(ScopeRef scope,IReadOnlyList<PublicCardPlay> rows)
+        {
+            bool live=!pendingOriginalSnapshot.HasValue||!pendingOriginalSnapshot.Value.Equals(scope);if(!live)pendingOriginalSnapshot=null;
+            foreach(var row in rows)HearPayment(scope,row.Player,row.PlayId,row.Definition,live);
+        }
+        private void HearPayment(ScopeRef scope,OwnerRef buyer,string play,string definition,bool live)
+        {
+            if(!owner.HasLocalPlayer||!battle.HasValue||!battle.Value.Equals(scope)||!scopes.IsLive(scope)||FightManager.Instance==null||FightManager.Instance.IsFake||Witch.UI.Window.FightUI.IsReset)return;
+            string key=buyer.Id+"/"+play;
+            if(heardCardPayments.Add(key)&&live)media.NativeSignal(scope,PresentationSlot.CardSound,definition,"card/"+key,"paid-card-sound");
         }
         internal void Tick()
         {
@@ -304,8 +328,11 @@ namespace Aura.Core.Presentation.Media
                 foreach(var held in speaking.ToArray())EndVoice(held.Key,held.Value,true);
                 foreach(var b in bound.Values){b.Restore?.Invoke();b.Restore=null;string lease=b.Lease;b.Lease="";if(lease.Length>0)player.Stop(lease);}
                 if(music.Length>0)media.EndSignal(music);music=musicKey="";
-                foreach(var voice in voices.Values)player.Stop(voice.Lease);voices.Clear();if(actual.Length>0)CollectCards(false);}
+                foreach(var voice in voices.Values)player.Stop(voice.Lease);voices.Clear();
+                heardCardPayments.Clear();seenCards.Clear();pendingOriginalSnapshot=battle.HasValue&&!cardPayments.HasPublicPayments(battle.Value)?battle:null;
+                if(actual.Length>0)CollectCards(false);}
             if(actual.Length==0)return;
+            if(musicResources!=media.SceneryResourceRevision){musicResources=media.SceneryResourceRevision;refresh=true;}
             foreach(var held in speaking.ToArray())
             {
                 var source=held.Value.Source;
@@ -325,6 +352,7 @@ namespace Aura.Core.Presentation.Media
         }
         public void Dispose()
         {
+            cardPayments.NativeActionCommitted-=HearOriginalPayment;cardPayments.RecordPayment-=HearHostPayment;cardPayments.PublicPaymentsReceived-=HearPublicPayments;
             if(ReferenceEquals(current,this)){current=null;patches.UnpatchAll(HookId);}
             ReleaseModeCovers();ReleaseScenery(null);ReleaseIcons(null);
             scopes.Changed-=Changed;events.PresentedChoice-=Event;careers.ConfirmedMediaSkill-=ConfirmedSkill;effects.RecordOutcome-=ObserveEffect;changed?.Dispose();

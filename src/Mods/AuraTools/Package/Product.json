@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "productId": "AuraTools",
-  "productVersion": "0.1.37",
+  "productVersion": "0.1.38",
   "requiredApi": {
-    "minInclusive": "0.1.82",
+    "minInclusive": "0.1.83",
     "maxExclusive": "0.2.0"
   },
   "modules": [
@@ -37,7 +37,40 @@
         "Operations.Transactions"
       ],
       "optionalCapabilities": []
+    },
+    {
+      "id": "Bundled.BattleMusic",
+      "assembly": "Runtime/AuraTools.Runtime.dll",
+      "entryType": "AuraTools.Presentation.BundledAudio",
+      "dependsOn": [],
+      "requiredCapabilities": [
+        "Hosting.ModuleLifecycle",
+        "Content.Resources",
+        "Presentation.Signals"
+      ],
+      "optionalCapabilities": []
+    },
+    {
+      "id": "Bundled.CardSound",
+      "assembly": "Runtime/AuraTools.Runtime.dll",
+      "entryType": "AuraTools.Presentation.BundledAudio",
+      "dependsOn": [],
+      "requiredCapabilities": [
+        "Hosting.ModuleLifecycle",
+        "Content.Resources",
+        "Presentation.Signals"
+      ],
+      "optionalCapabilities": []
     }
   ],
-  "resources": []
+  "resources": [
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Audio/battle_bgm.mp3",
+      "target": "Resources/Media/Audio/battle_bgm.mp3"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Audio/card_use.mp3",
+      "target": "Resources/Media/Audio/card_use.mp3"
+    }
+  ]
 }
