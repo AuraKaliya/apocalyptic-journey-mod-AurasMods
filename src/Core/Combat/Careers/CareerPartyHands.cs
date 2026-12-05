@@ -65,7 +65,7 @@ namespace Aura.Core.Combat.Careers
                     var rule=declarations[context.Payload.Career];
                     foreach(var member in group)marks[(context.Scope,id,member.Member)]=member;
                     permits.Remove((context.Scope,context.Player.Id,rule.Spec.Career));
-                    cooldowns[(context.Scope,context.Player.Id,rule.Spec.Career)]=TurnNumber(context.Scope)+rule.Spec.PartyHandCooldown;
+                    cooldowns[(context.Scope,context.Player.Id,rule.Spec.Career)]=DifficultyNextSkill(context.Scope,TurnNumber(context.Scope),rule.Spec.PartyHandCooldown);
                 },()=>
                 {
                     foreach(var m in group.Where(m=>m.Member==scopes.LocalPlayer.Id))ApplyMark(context.Scope,id,m);

@@ -76,6 +76,7 @@ namespace Aura.Core.Combat.Careers
             ModHookRegistry.AddAfter("CardItem.InternalBurning",NativeHandChanged);
             AttachPhysicalTags();
             AttachMilestones();
+            AttachDifficulties();
             ModHookRegistry.AddBefore("GameServer.StartRole",ImportSelectedRoleTables);
             ModHookRegistry.AddBefore("Fight_PlayerTurn.Init",OnNativeFieldTurn);
         }
@@ -226,6 +227,7 @@ namespace Aura.Core.Combat.Careers
         {if(owner.Equals(scopes.LocalPlayer))foreach(var a in active.Values.ToArray())if(!a.Battle.HasValue||a.Battle.Value.Equals(battle))Send(a,moment,definition,null,debit,tags);}
         private void Tick()
         {
+            if(unresolvedHardSkills.Count>0)SettleDifficultySkills();
             TickPersonalRecords();
             TickForms();
             foreach(var record in active.Values.Where(a=>a.RecordDeck!=null).ToArray())
@@ -251,6 +253,7 @@ namespace Aura.Core.Combat.Careers
         }
         private void Released(ScopeRef scope)
         {
+            DropDifficultyScope(scope);
             ReleaseForms(scope);
             ReleasePaidActions(scope);
 
@@ -269,6 +272,7 @@ namespace Aura.Core.Combat.Careers
             rankTracks.Clear();
             tradeHooks?.UnpatchAll(TradePatch);reactions.Clear();moneyPreviewCards.Clear();initializingWallets.Clear();
             CloseMilestones();
+            CloseDifficulties();
             CloseReactionDamage();CloseFields();
             if(ReferenceEquals(CareerScriptBridge.Current,this))CareerScriptBridge.Current=null;
             cards.CareerPrices=null;

@@ -102,6 +102,7 @@ internal sealed partial class CareerRuleService
     private void RememberFormPayment(ScopeRef scope,PublicCardPlay play){if(play.NativeAdventure&&play.OriginalFormTarget!=null&&play.SuccessfulEffectSteps.Count>0)formPaid[(scope,play.Player.Id,play.PlayId)]=play;}
     internal sealed class FormSkillUse
     {
+        internal DifficultySkill? Difficulty;
         internal ScopeRef Battle;internal int Round;internal long RoleReset;internal RoleTable Role=null!;internal StatusManager Body=null!;
         internal string Actor="",Career="",Skill="";
     }
@@ -112,12 +113,14 @@ internal sealed partial class CareerRuleService
         var role=RoleTable.Instance;var body=FightPlayer.Instance?.Status as StatusManager;
         if(!scopes.IsLive(battle)||!scopes.ProfileReady||scopes.LocalPlayer.Id!=actor||role==null||role.Id!=actor||body==null||
             !SkillIds(role.Career).Contains(skill))return null;
-        return new FormSkillUse{Battle=battle,Round=TurnNumber(battle),RoleReset=formRoleReset,Role=role,Body=body,Actor=actor,Career=CareerId(role.Career),Skill=skill};
+        return new FormSkillUse{Battle=battle,Round=TurnNumber(battle),RoleReset=formRoleReset,Role=role,Body=body,Actor=actor,Career=CareerId(role.Career),Skill=skill,
+            Difficulty=FreezeDifficultySkill(battle,role,skill)};
     }
     internal void ConfirmedFormSkill(FormSkillUse? use)
     {
         if(use==null||use.RoleReset!=formRoleReset||!scopes.IsLive(use.Battle)||!ReferenceEquals(RoleTable.Instance,use.Role)||!ReferenceEquals(FightPlayer.Instance?.Status,use.Body)||
             scopes.LocalPlayer.Id!=use.Actor||TurnNumber(use.Battle)!=use.Round)return;
+        ResolveDifficultySkill(use);
         usedFormSkills[(use.Battle,use.Actor)]=use;
         if(personalForm is not FormSession f||!f.Battle.Equals(use.Battle)||!ReferenceEquals(f.Body,use.Body)||!ReferenceEquals(f.Role,use.Role))return;
         f.UsedForm=use.Career;f.UsedRound=use.Round;
