@@ -21,6 +21,8 @@ namespace Aura.Core.Companions
             world=service;observe=owner;active=this;
             AttachControlMarkers();
             AttachRoleActions();
+            CommonCardItem.UseChecker.Add(AllowCarry);
+            Hook(typeof(Partner),nameof(Partner.Init),post:nameof(CarryBodyBorn),args:new[]{typeof(DataConfig),typeof(float),typeof(int)});
             Hook(typeof(Fight_Win),"Init",nameof(GrowthOutcome));
             Hook(typeof(Fight_Escape),"Init",nameof(GrowthOutcome));
             Hook(typeof(Fight_Loss),"Init",nameof(GrowthOutcome));
@@ -69,7 +71,14 @@ namespace Aura.Core.Companions
             if(__0?.Status!=null&&__0.dataConfig?.data!=null&&__0.dataConfig.data.TryGetValue("Id",out string def))
                 observe?.Invoke(__0.Status.InstanceId,def,__1);
         }
-        public void Dispose(){if(ReferenceEquals(active,this)){active=null;observe=null;}hooks.UnpatchAll(PatchId);skins.Clear();captureDecks.Clear();}
+        private bool AllowCarry(CommonCardItem item)
+        {
+            var reason=world.GateCarryCard(item);if(reason==null)return true;
+            Witch.UI.UIManager.Instance?.ShowTip(reason);return false;
+        }
+        private static void CarryBodyBorn(Partner __instance)=>active?.world.ObserveCarryBirth(__instance);
+        internal static bool CarryCardAllowed(CommonCardItem item)=>active==null||active.world.GateCarryCard(item)==null;
+        public void Dispose(){CommonCardItem.UseChecker.Remove(AllowCarry);if(ReferenceEquals(active,this)){active=null;observe=null;}hooks.UnpatchAll(PatchId);skins.Clear();captureDecks.Clear();}
         internal void EndBattle(){skins.Clear();captureDecks.Clear();}
         public IReadOnlyDictionary<string,string> Active()
         {

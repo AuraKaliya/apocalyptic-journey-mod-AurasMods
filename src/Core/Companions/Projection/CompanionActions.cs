@@ -83,8 +83,9 @@ namespace Aura.Core.Companions
             log("event=companion.borrow unit="+a.Unit.InstanceId+" generation="+a.Unit.Generation+" donor="+source.InstanceId+" traits="+traits+" slots="+duration);
         }
         private static string FormKey(WireUnit d)=>d.FormSlots==0?"":d.Form?.Version??"";
-        private Result<Unit> CheckRelease(Actor a,CompanionExit reason)
+        private Result<Unit> CheckRelease(Actor a,CompanionExit reason,bool fromCarryCard=false)
         {
+            if(a.Data.CarryId.Length!=0&&reason==CompanionExit.Withdrawn&&!fromCarryCard)return Fail<Unit>(CoreErrorCode.NotAuthorized,"请使用本代精灵的收回实牌。");
             if(reason!=CompanionExit.Withdrawn&&reason!=CompanionExit.Replaced)return Fail<Unit>(CoreErrorCode.InvalidInput,"This exit reason is reserved for the native battle lifecycle.");
             return native is NativeCompanions n&&n.TryUnit(a.Unit.InstanceId,out var model)&&model is Partner p&&FightManager.Instance.patternManager.PatternList.Contains(p)?Ok():
                 Fail<Unit>(CoreErrorCode.SourceUnavailable,"Only a live native partner may be withdrawn or replaced.");

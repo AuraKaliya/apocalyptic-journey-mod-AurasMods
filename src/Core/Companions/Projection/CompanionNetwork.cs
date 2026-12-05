@@ -68,6 +68,7 @@ namespace Aura.Core.Companions
             if(closed||!scopes.IsAuthority)return values;
             if(scope.Kind==ScopeKind.Adventure){var key=AdventureKey(scope);if(key.IsSuccess){values["save"]=key.Value;try{WriteGrowthProjection(values,member,key.Value);}catch(Exception e){GrowthIssue(e);}}return values;}
             if(scope.Kind!=ScopeKind.Battle)return values;
+            WriteCarryCards(scope,member,values);
             foreach(var item in cardTargets.Where(t=>t.Key.Battle.Equals(scope)))values["target/"+item.Key.Instance]=JsonConvert.SerializeObject(item.Value);
             foreach(var row in actors.Values.Where(a=>a.Unit.Battle.Equals(scope)).Select(a=>a.Data)
                 .Concat(retiredUnits.Where(p=>p.Key.Item1.Equals(scope)).Select(p=>p.Value)).Concat(pendingUnits.Where(p=>p.Key.Item1.Equals(scope)).Select(p=>p.Value)))
@@ -84,6 +85,7 @@ namespace Aura.Core.Companions
             if(scope.Kind!=ScopeKind.Battle)return;
             foreach(var item in delta)
             {
+                if(item.Key.StartsWith("carry/",StringComparison.Ordinal)){ReadCarryCard(scope,item.Key.Substring(6),item.Value);continue;}
                 if(item.Key.StartsWith("target/",StringComparison.Ordinal)){AcceptCardTarget(scope,item.Key.Substring(7),item.Value);continue;}
                 if(item.Value==null&&item.Key.StartsWith("unit/",StringComparison.Ordinal))
                 {
@@ -161,6 +163,7 @@ namespace Aura.Core.Companions
             nextScan=DateTime.UtcNow.AddMilliseconds(150).Ticks;
             try{TickGrowth();}catch(Exception error){GrowthIssue(error);}
             if(Battle is not ScopeRef b)return;
+            try{TickCarryCards(b);}catch(Exception error){log("event=companion.entry-card-unavailable reason="+error.GetBaseException().Message);}
             RefreshCardTargets(b);
             if(scopes.IsAuthority)foreach(var actor in actors.Values.Where(a=>a.Unit.Battle.Equals(b)&&a.ControlMarker!=null).ToArray())ObserveControlMarker(actor);
             if(scopes.IsAuthority)foreach(var actor in actors.Values.Where(a=>a.Unit.Battle.Equals(b)&&a.CancelledMarker!=null).ToArray())RetryCancelledMarker(actor);

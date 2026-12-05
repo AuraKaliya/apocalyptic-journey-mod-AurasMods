@@ -131,10 +131,20 @@ internal static class SpiritProgression
         private ViewComponent BattlePanel(ViewContext ctx)
         {
             if(!inCombat.Equals(ctx.Scope))return new ViewComponent("Hidden",ComponentKind.Hidden);
-            withdrawals.Clear();var rows=new List<ViewComponent>{new ViewComponent("Deploy",ComponentKind.Button,"召唤本局选定的精灵"),new ViewComponent("School",ComponentKind.Button,"调整下次出战的训练与装备")};
+            withdrawals.Clear();var rows=new List<ViewComponent>{new ViewComponent("School",ComponentKind.Button,"调整下次出战的训练与装备")};
+            if(battle is ICompanionEntryCardApi source)
+            {
+                var entries=source.GetEntryCards(ctx.Scope);
+                if(entries.IsSuccess)foreach(var entry in entries.Value)
+                    rows.Add(new ViewComponent("Entry"+entry.Individual,ComponentKind.Text,"出战精灵 · "+entry.Stage+"　实牌 "+(entry.Zone?.ToString()??"等待签发")+
+                        "　收回 "+entry.Withdrawals+" 次　再出战费用 +"+entry.ExtraCost+"　"+entry.Detail));
+            }
+            var deployed=battle.GetDeployments(ctx.Scope);
+            var cardUnits=deployed.IsSuccess?deployed.Value.Where(x=>x.Collection==Collection).Select(x=>x.Projection.Unit.InstanceId).ToHashSet():new HashSet<string>();
             var units=projections.GetUnits(ctx.Scope);
             if(units.IsSuccess)foreach(var unit in units.Value.Where(u=>u.Owner.Equals(scopes.LocalPlayer)))
             {
+                if(cardUnits.Contains(unit.Unit.InstanceId))continue;
                 string key="Recall"+unit.Unit.InstanceId+"."+unit.Unit.Generation;withdrawals[key]=unit.Unit;
                 rows.Add(new ViewComponent(key,ComponentKind.Button,"撤回 "+unit.Definition+" · "+unit.Unit.InstanceId));
             }
@@ -155,8 +165,7 @@ internal static class SpiritProgression
                 inCombat=null;views.Refresh(battleWindow!);return OpenSchool(available.Value[0]);
             }
             Result<NetworkTicket> r;
-            if(a.Key=="Deploy")r=battle.RequestDeployment(ctx.Scope,Collection,Deployment,Guid.NewGuid().ToString("N"));
-            else if(withdrawals.TryGetValue(a.Key,out var unit)){recalled=unit;r=battle.RequestWithdrawal(unit,Guid.NewGuid().ToString("N"));}
+            if(withdrawals.TryGetValue(a.Key,out var unit)){recalled=unit;r=battle.RequestWithdrawal(unit,Guid.NewGuid().ToString("N"));}
             else return Result<Unit>.Failure(CoreErrorCode.StaleRevision,"原伙伴已离场。");
             ticket=r.IsSuccess?r.Value:null;message=r.IsSuccess?"":r.Error.Message;return views.Refresh(battleWindow!);
         }

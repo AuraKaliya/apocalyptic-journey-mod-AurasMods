@@ -61,6 +61,7 @@ namespace Aura.Core.Companions
             public string Borrowed="",BorrowDefinition="",ExitId="",Detail="",ControlLease="";
             public string ControlOrigin="",FormOrigin="";
             public string RoleCareer="",RoleSource="",RoleModel="",RoleName="",RoleDeck="";
+            public string CarryId="";
             public long Revision,Sequence;
             public int Health,Attack,Defense,Actions,ControlSlots,FormSlots;
             public CombatTeam Team,Side;
@@ -100,6 +101,8 @@ namespace Aura.Core.Companions
             RegisterCommand<EffectRequest>("CompanionCard",CheckEffect,StageEffect);
             RegisterCommand<WithdrawRequest>("Withdraw",CheckWithdrawal,StageWithdrawal);
             RegisterCommand<GrowthSeat>("GrowthSeat",CheckGrowthSeat,StageGrowthSeat);
+            RegisterCommand<CarryOffer>("CarryEntry",CheckCarryOffer,StageCarryOffer);
+            RegisterCommand<CarryApplied>("CarryApplied",CheckCarryApplied,StageCarryApplied);
             RegisterCommand<ReturnAnswer>("CardReturn",CheckReturn,StageReturn);
             RegisterCommand<ActionWire>("CompanionActionFact",CheckReport,StageReport);
             networkProjection=network.RegisterMemberProjection("Companions.Battle.v1",PublishBattle,ReceiveBattle);
@@ -122,6 +125,7 @@ namespace Aura.Core.Companions
             parties.Clear();writtenParties.Clear();readParties.Clear();failedPartyReads.Clear();paidParties.Clear();
             actors.Clear();actions.Clear();pendingUnits.Clear();replicas.Clear();retiredUnits.Clear();cardEffects.Clear();exits.Clear();
             localRoleInputs.Clear();roleOffers.Clear();roleDecks.Clear();observedRoleTurns.Clear();
+            localCarries.Clear();carrySeats.Clear();carryPayments.Clear();
             baselines.Clear();entryUnavailable.Clear();saves.Clear();previousDeployment.Clear();developmentRules.Clear();cardRules.Clear();replies.Clear();issued.Clear();
             originalTargets.Clear();pendingReports.Clear();reports.Clear();reportTickets.Clear();usedCards.Clear();expectedReports.Clear();witnesses.Clear();reportExpiry.Clear();
             authority?.Close();network=null;authority=null;
@@ -133,6 +137,7 @@ namespace Aura.Core.Companions
             if(s.Kind==ScopeKind.Adventure){saves.Remove(s);return;}
             if(s.Kind!=ScopeKind.Battle)return;
             ClearRoleBattle(s);
+            ClearCarryCards(s);
             CloseGrowth(s);
             foreach(var k in battleCardSources.Keys.Where(k=>k.Scope.Equals(s)).ToArray())battleCardSources.Remove(k);
             foreach(var k in localCardSources.Keys.Where(k=>k.Scope.Equals(s)).ToArray())localCardSources.Remove(k);
@@ -209,7 +214,9 @@ namespace Aura.Core.Companions
                     if((string?)doc.Party[save.Value] is not string selected)return Result<CompanionLoadout>.Failure(Missing("No individual was selected at native battle entry."));
                     if(!CaptureCollectionFile.CanDeploy(doc,collections.CarryCapacity(collection),save.Value,selected))
                         return Result<CompanionLoadout>.Failure(Missing("本局原选个体未占用携带位，等待玩家调整下一次出战。"));
-                    return Loadout(collection,owner,selected,rule.Id,doc);
+                    var selectedLoadout=Loadout(collection,owner,selected,rule.Id,doc);
+                    if(selectedLoadout.IsSuccess)FreezeCarryEntry(battle,save.Value,owner,selectedLoadout.Value,doc);
+                    return selectedLoadout;
                 });
                 baselines[(battle,collection,rule.Id)]=(owner,load);
                 if(load.IsSuccess)log("event=companion.entry-loadout battle="+battle.InstanceId+" owner="+owner.Id+" individual="+load.Value.Individual+" fingerprint="+load.Value.Fingerprint);

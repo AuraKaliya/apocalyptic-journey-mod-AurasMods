@@ -29,6 +29,7 @@ namespace Aura.Core.Companions
             public int Step;
             public DeployRequest? Deployment;
             public RoleInput? Role;
+            public CarryPlay? Carry;
         }
         private sealed class WithdrawRequest { public string Token=""; }
         private readonly Dictionary<(ScopeRef,string,string,string,string),Issued> issued=new Dictionary<(ScopeRef,string,string,string,string),Issued>();
@@ -46,7 +47,12 @@ namespace Aura.Core.Companions
             if(!chosen.IsSuccess)return Result<DeployRequest>.Failure(chosen.Error);
             if(chosen.Value==null)return Fail<DeployRequest>(CoreErrorCode.SourceUnavailable,"请先在冒险地图选择本局出战精灵。");
             var value=api.PreviewLoadout(collection,chosen.Value,rule);if(!value.IsSuccess)return Result<DeployRequest>.Failure(value.Error);
-            var s=value.Value;var result=new DeployRequest{Collection=collection,Rule=rule,RuleSignature=developmentRules[rule].Signature,Individual=s.Individual,
+            var equipment=api.GetEquipment(collection);if(!equipment.IsSuccess)return Result<DeployRequest>.Failure(equipment.Error);
+            return FrozenRequest(value.Value,equipment.Value,sourcePlay);
+        }
+        private Result<DeployRequest> FrozenRequest(CompanionLoadout s,IReadOnlyList<CompanionEquipment> equipment,string? sourcePlay)
+        {
+            var result=new DeployRequest{Collection=s.Collection,Rule=s.DeploymentRule,RuleSignature=developmentRules[s.DeploymentRule].Signature,Individual=s.Individual,
                 Species=s.Species,Fingerprint=s.Fingerprint,Revision=s.IndividualRevision.Value,Play=sourcePlay??""};
             if(s.Growth!=null)
             {
@@ -55,8 +61,7 @@ namespace Aura.Core.Companions
                 if(f!=null)result.GrowthForm=new FormGrowthEvidence{Source=f.Source,Variant=f.Variant,Rarity=f.Rarity,Health=f.BaseHp,Attack=f.BaseAttack,Armor=f.BaseDefense};
             }
             foreach(var t in s.Training.OrderBy(k=>k.Key,StringComparer.Ordinal))result.Contributions.Add(new Contribution{Rule=t.Key,Signature=developmentRules[t.Key].Signature,Level=t.Value});
-            var equipment=api.GetEquipment(collection);if(!equipment.IsSuccess)return Result<DeployRequest>.Failure(equipment.Error);
-            var items=equipment.Value.ToDictionary(x=>x.Id,StringComparer.Ordinal);
+            var items=equipment.ToDictionary(x=>x.Id,StringComparer.Ordinal);
             foreach(var t in s.Equipment.OrderBy(k=>k.Key,StringComparer.Ordinal))
             {
                 if(!items.TryGetValue(t.Value,out var item)||item.EquippedBy!=s.Individual)return Fail<DeployRequest>(CoreErrorCode.StaleRevision,"The selected equipment changed.");
@@ -64,7 +69,7 @@ namespace Aura.Core.Companions
             }
             return Result<DeployRequest>.Success(result);
         }
-        private Result<WireUnit> ValidateLoadout(ScopeRef battle,OwnerRef player,DeployRequest p)
+        private Result<WireUnit> ValidateLoadout(ScopeRef battle,OwnerRef player,DeployRequest p,bool requireSeat=true)
         {
             if(p==null||!Named(p.Collection)||!Named(p.Rule)||!Named(p.Species)||!Digest(p.Individual)||!Digest(p.Fingerprint)||p.Revision<1||
                 p.Contributions==null||p.Contributions.Count>128||p.Contributions.Any(x=>x==null||!Named(x.Rule)||!Digest(x.Signature)||x.Slot==null||x.Level<0))
@@ -110,7 +115,7 @@ namespace Aura.Core.Companions
             if(hp>1000000||atk>100000||def>100000||actions>20)return Fail<WireUnit>(CoreErrorCode.InvalidInput,"The submitted attributes exceed the supported battle range.");
             data.Health=(int)hp;data.Attack=(int)atk;data.Defense=(int)def;data.Actions=(int)actions;
             if(native==null)return Fail<WireUnit>(CoreErrorCode.SourceUnavailable,"No native partner surface.");
-            var capacity=native.CanAdd(player,data.Definition);if(!capacity.IsSuccess)return Result<WireUnit>.Failure(capacity.Error);
+            if(requireSeat){var capacity=native.CanAdd(player,data.Definition);if(!capacity.IsSuccess)return Result<WireUnit>.Failure(capacity.Error);}
             var shape=(native as NativeCompanions)?.CheckSpawn(data.Definition,data.CapturedForm?data.Species:null,data.Actions);
             if(shape!=null&&!shape.IsSuccess)return Result<WireUnit>.Failure(shape.Error);
             return Result<WireUnit>.Success(data);
@@ -119,6 +124,7 @@ namespace Aura.Core.Companions
         private Result<Unit> CheckDeploy(NetworkActionContext<DeployRequest> c)
         {
             if(!scopes.IsAuthority||c.Payload==null||c.Payload.Play.Length!=0)return Fail<Unit>(CoreErrorCode.NotAuthorized,"A direct deployment cannot claim a card effect.");
+            if(IsCarryRule(c.Payload.Rule)||carrySeats.ContainsKey((c.Scope,c.Player.Id,c.Payload.Rule)))return Fail<Unit>(CoreErrorCode.NotAuthorized,"请使用本人进战时领到的出战实牌。");
             var validated=ValidateLoadout(c.Scope,c.Player,c.Payload);return validated.IsSuccess?Ok():Result<Unit>.Failure(validated.Error);
         }
         private Result<string> StageDeploy(IStagingContext stage,NetworkActionContext<DeployRequest> c)

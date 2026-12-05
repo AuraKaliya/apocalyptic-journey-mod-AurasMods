@@ -2,6 +2,7 @@ using Aura.Core.Api.Companions;
 using Aura.Core.Api.Content;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Operations;
+using System.Collections.Generic;
 
 namespace Terrias.Companions;
 
@@ -12,7 +13,7 @@ internal static class DimensionCards
         var data=session.GetService<IContentApi>();if(!data.IsSuccess)return Result<Unit>.Failure(data.Error);
         var battle=session.GetService<ICompanionBattleApi>();if(!battle.IsSuccess)return Result<Unit>.Failure(battle.Error);
         foreach(var row in new[]{(ContentKind.Card,"heart_change"),(ContentKind.Buff,"heart_change_control"),
-                    (ContentKind.Card,"spirit_ball"),(ContentKind.Card,"witch_projection"),(ContentKind.Card,"projection_role_template"),
+                    (ContentKind.Card,"spirit_ball"),(ContentKind.Card,"spirit_card_template"),(ContentKind.Card,"spirit_withdraw"),(ContentKind.Card,"witch_projection"),(ContentKind.Card,"projection_role_template"),
                     (ContentKind.Card,"projection_basic_action"),(ContentKind.BattlePartner,"projection_body")})
         {
             var entry=data.Value.RegisterContent(new ContentDefinition("Dimensions."+row.Item2,row.Item1,packageRow:new NativeTableRow("terrias",row.Item2)));
@@ -30,6 +31,13 @@ internal static class DimensionCards
             requiredCard:"Terrias_terrias_spirit_ball").WithTerminalProfiles(DimensionCaptureProfiles.Forms));
         if(!ball.IsSuccess)return Result<Unit>.Failure(ball.Error);
         const string prefix="Terrias_terrias_";
+        const string spirit="Terrias/SpiritForm";
+        var names=new Dictionary<string,string>{{"Name","精灵·{name}"},{"Name_zh-Hant","精靈·{name}"},{"Name_en","Spirit: {name}"},{"Name_ja","精霊・{name}"},
+            {"Description","召唤一只{name}。"},{"Description_zh-Hant","召喚一隻{name}。"},{"Description_en","Summon {name}."},{"Description_ja","{name}を一体召喚する。"}};
+        var deployment=battle.Value.RegisterCardEffect(CompanionCardEffect.EntryCard(prefix+"spirit_card_template",prefix+"spirit_withdraw",spirit,presentation:names));
+        if(!deployment.IsSuccess)return Result<Unit>.Failure(deployment.Error);
+        var withdrawal=battle.Value.RegisterCardEffect(CompanionCardEffect.RecallCard(prefix+"spirit_withdraw",prefix+"spirit_card_template",spirit));
+        if(!withdrawal.IsSuccess)return Result<Unit>.Failure(withdrawal.Error);
         var grant=battle.Value.RegisterCardEffect(CompanionCardEffect.GrantRoleCard(prefix+"witch_projection",prefix+"projection_role_template"));
         if(!grant.IsSuccess)return Result<Unit>.Failure(grant.Error);
         var actor=battle.Value.RegisterCardEffect(CompanionCardEffect.ProjectRole(prefix+"projection_role_template",prefix+"projection_body",prefix+"projection_basic_action"));

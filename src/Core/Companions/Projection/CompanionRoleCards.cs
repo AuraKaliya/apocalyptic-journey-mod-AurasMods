@@ -226,6 +226,8 @@ namespace Aura.Core.Companions
             if(Battle is not ScopeRef scope||network?.CurrentMembership.Connected!=true||fight.fightType!=FightType.Player||fight.IsFake||
                 RoleTable.Instance?.Id!=player||FightUI.IsReset||RoleBody(player)==null)return false;
             var now=DateTime.UtcNow;int batch=BatchOf(fight);
+            if(localCarries.Any(k=>k.Key.Battle.Equals(scope)&&k.Value.Paying!=""&&k.Value.PaymentDeadline>now&&
+                ActualCarryOwner(scope,k.Value)&&carryPayments.TryGetValue((scope,k.Value.Paying),out var original)&&original.Batch==batch))return true;
             foreach(var row in localRoleInputs.Where(x=>x.Key.Scope.Equals(scope)&&!x.Value.Finished).ToArray())
             {
                 var value=row.Value;

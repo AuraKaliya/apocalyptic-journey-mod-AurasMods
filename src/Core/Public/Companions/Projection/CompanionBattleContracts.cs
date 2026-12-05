@@ -13,7 +13,7 @@ namespace Aura.Core.Api.Companions
     public enum CompanionExit { Withdrawn, Defeated, BattleEnded, Replaced, NativeRemoval }
     public enum CompanionReturnStatus { Undeclared, AwaitingOwner, Applied, WaitingForHand, Skipped, NeedsReconciliation }
     [Flags] public enum BorrowedTraits { Appearance=1, Actions=2 }
-    public enum CompanionCardEffectKind { Summon, DeploySelected, ControlTarget, BorrowTarget, GrantRoleCard, ProjectRole }
+    public enum CompanionCardEffectKind { Summon, DeploySelected, ControlTarget, BorrowTarget, GrantRoleCard, ProjectRole, DeployEntryCard, RecallEntryCard }
 
     /// <summary>Core runs one declared effect after the native card's accepted effect step. The native definition must belong to the declaring provider.</summary>
     public sealed class CompanionCardEffect
@@ -30,6 +30,20 @@ namespace Aura.Core.Api.Companions
         public string? ControlStatus { get; private set; }
         public string? RoleCardTemplate { get; private set; }
         public string? BasicRoleAction { get; private set; }
+        /// <summary>Companion card paired with this battle-entry card. Both must be declared by the same provider.</summary>
+        public string? PairedCard { get; private set; }
+        /// <summary>Energy added to this physical deployment card for each verified withdrawal in the same battle.</summary>
+        public int ExchangeCost { get; private set; }
+        /// <summary>Localized native Name and Description formats on the issued private copy. The individual's native name replaces {name}.</summary>
+        public IReadOnlyDictionary<string,string>? EntryPresentation { get; private set; }
+        /// <summary>A genuine battle opening issues the selected individual's deployment card to its owner.</summary>
+        public static CompanionCardEffect EntryCard(string template,string recallCard,string deploymentRule,int exchangeCost=1,IReadOnlyDictionary<string,string>? presentation=null)
+            =>new CompanionCardEffect(template,CompanionCardEffectKind.DeployEntryCard,deploymentRule:deploymentRule){PairedCard=recallCard,ExchangeCost=exchangeCost,
+                EntryPresentation=presentation==null?null:new System.Collections.ObjectModel.ReadOnlyDictionary<string,string>(
+                    new SortedDictionary<string,string>(presentation.ToDictionary(x=>x.Key,x=>x.Value,StringComparer.Ordinal),StringComparer.Ordinal))};
+        /// <summary>The original owner can recall this deployment and receive its card with the frozen battle state.</summary>
+        public static CompanionCardEffect RecallCard(string recallCard,string template,string deploymentRule)
+            =>new CompanionCardEffect(recallCard,CompanionCardEffectKind.RecallEntryCard,deploymentRule:deploymentRule){PairedCard=template};
         public CompanionCardEffect(string cardDefinition,CompanionCardEffectKind kind,string? partnerDefinition=null,string? deploymentRule=null,
             CompanionReturnRule? returnRule=null,int actions=1,CompanionTargetPolicy targetPolicy=CompanionTargetPolicy.SkipInvalid,
             BorrowedTraits traits=BorrowedTraits.Appearance|BorrowedTraits.Actions)

@@ -111,6 +111,7 @@ namespace Aura.Core.Combat.Cards
                 var multiple=fp.Status.dynamicVariables.TryGetValue("CardCost",out var cost)?cost:1f;
                 bool usable=(!data.Vars.TryGetValue("Usable",out var u)||u!="0") && !tags.Contains("Unusable") &&
                     (item==null || item is CommonCardItem && !item.hasUse && item.status!=null && item.status.state!=IStatusManager.State.Dead && item.status.state!=IStatusManager.State.NoAction);
+                if(usable&&zone==CardZone.Hand&&item is CommonCardItem carry)usable=Aura.Core.Companions.NativeCompanions.CarryCardAllowed(carry);
                 board.Cards.Add(new CardRecord{Id=id,NativeInstance=data.InstanceID,Definition=Definition(data),AdventureId=adventureIds.TryGetValue(id,out var lineage)?lineage:
                     RoleTable.Instance?.cardList.Any(d=>ReferenceEquals(d,data)||!string.IsNullOrEmpty(data.InstanceID) && d.InstanceID==data.InstanceID)==true?data.InstanceID:"",
                     Zone=zone,Position=index,Tags=tags.OrderBy(t=>t,StringComparer.Ordinal).ToArray(),Usable=usable,
