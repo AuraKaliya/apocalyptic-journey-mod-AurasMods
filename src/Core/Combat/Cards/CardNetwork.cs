@@ -41,6 +41,7 @@ namespace Aura.Core.Combat.Cards
         private readonly Dictionary<(ScopeRef,string),Outbox> outbox=new Dictionary<(ScopeRef,string),Outbox>();
         private string room="";
         internal event Action<ScopeRef,PublicCardPlay>? RecordPayment;
+        internal event Action<ScopeRef,OwnerRef,string,string,string,string?>? RecordPhysicalPlay;
         internal event Action<ScopeRef,OwnerRef,string,string,string>? RecordDenial;
         internal void AttachNetwork(NetworkActionService network)
         {
@@ -91,6 +92,7 @@ namespace Aura.Core.Combat.Cards
         private void Publish(PlayAttempt attempt)
         {
             var b=attempt.Battle;
+            RecordPhysicalPlay?.Invoke(b.Scope,b.Owner,attempt.Play,attempt.Cost.InstanceId,attempt.Definition,attempt.Target);
             var p=new Payment{Play=attempt.Play,Definition=attempt.Definition,Debit=attempt.Debit,Effects=attempt.Steps.Count,Delayed=attempt.Delayed,Target=attempt.Target,TargetGeneration=attempt.TargetGeneration};
             if(transport==null || !transport.CurrentMembership.Connected || transport.CurrentMembership.IsHost)
             {

@@ -52,12 +52,20 @@ namespace Aura.Core.Records
             if(!battle.Equals(item.Target.Battle)||!replicaBattle.Equals(item.Target.Battle)||battleId.Length==0)return;
             Local(RecordObservationKind.ReplicaEffect,item.Operation.Value,item.Step.Value,item.Target.InstanceId,item.HealthAfter,item.ShieldAfter);
         }
+        private void ObservePhysicalPlay(ScopeRef scope,OwnerRef player,string play,string instance,string definition,string? target)=>Safe(()=>
+        {
+            if(!scope.Equals(battle)||active==null||!core.HasLocalPlayer||!player.Equals(core.LocalPlayer)||active.Header.Perspective!=player.Id)return;
+            string operation="card/"+player.Id+"/"+play;
+            string id=RecordJson.Key(player.Id,battleId,operation,"physical",RecordObservationKind.PhysicalCardPlay.ToString());
+            if(active.Observations.ContainsKey(id))return;
+            Local(RecordObservationKind.PhysicalCardPlay,operation,"physical",target??"",source:definition,instance:instance,play:play);
+        });
         private void ObservePayment(ScopeRef scope,PublicCardPlay card)=>Safe(()=>
         {
             if(!nativeOrigin||!Authority||active==null||!scope.Equals(battle))return;
             string operation="card/"+card.Player.Id+"/"+card.PlayId;
             var f=Fact(RecordEventKind.CardPaid,operation,"paid");f.ActionId=card.PlayId;f.Source=card.Definition;f.OwnerId=card.Player.Id;
-            f.TargetId=card.TargetInstance;f.Paid=card.Paid;Append(f);
+            f.TargetId=card.TargetInstance;f.Paid=card.Paid;f.CardDelayed=card.Delayed;Append(f);
             if(card.ExecutedEffects>0)
             {
                 var step=Fact(RecordEventKind.CardEffectProgress,operation,"effects/"+card.ExecutedEffects.ToString(CultureInfo.InvariantCulture));
@@ -91,7 +99,7 @@ namespace Aura.Core.Records
             Local(RecordObservationKind.MediaCue,origin?.OperationId??"native/presentation","cue/"+Guid.NewGuid().ToString("N"),mediaCue:cue);
         });
         private void Local(RecordObservationKind kind,string operation,string step,string target="",int? health=null,int? shield=null,RecordedDraw? draw=null,
-            RecordedMediaCue? mediaCue=null,string source="",string reason="")
+            RecordedMediaCue? mediaCue=null,string source="",string reason="",string? instance=null,string? play=null)
         {
             var book=active;
             if(book==null||!core.HasLocalPlayer||book.Header.Perspective!=core.LocalPlayer.Id)return;
@@ -99,7 +107,7 @@ namespace Aura.Core.Records
             var observation=new RecordObservation{Kind=kind,Id=RecordJson.Key(player,battleId,operation,step,kind.ToString()),
                 Player=player,AdventureId=book.Header.Adventure,BattleId=battleId,AfterSequence=book.Head,
                 ObservedUtc=RecordJson.Stamp(),OperationId=operation,StepId=step,Target=target,HealthAfter=health,ShieldAfter=shield,Draw=draw,Media=mediaCue,
-                Source=source,Detail=reason,
+                Source=source,Detail=reason,CardInstance=instance,PlayId=play,
                 PresentationMilliseconds=checked(originMilliseconds+Math.Max(0,clock.ElapsedMilliseconds-originTick))};
             book.PutObservation(observation);
         }

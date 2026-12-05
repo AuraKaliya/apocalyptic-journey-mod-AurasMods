@@ -413,6 +413,18 @@ namespace Aura.Core.Presentation
                 input.lineType=TMP_InputField.LineType.SingleLine;input.text=node.Text;input.interactable=node.Enabled;
                 input.onEndEdit.AddListener(value=>{if(value!=node.Text)Result(views.Input(binding,node.Key,value));});
             }
+            else if(node.Kind==ComponentKind.Slider && binding!=null)
+            {
+                var area=obj.AddComponent<Image>();area.color=ColorOf(theme.Background,Color.black);
+                var rail=Node("Track",obj.transform);Rect(rail,new ViewRect(.02f,.38f,.98f,.62f));
+                var railImage=rail.AddComponent<Image>();railImage.color=ColorOf(theme.Accent,Color.gray);railImage.raycastTarget=false;
+                var travel=Node("Travel",obj.transform);Rect(travel,new ViewRect(.02f,0,.98f,1));
+                var knob=Node("Handle",travel.transform);var handle=(RectTransform)knob.transform;
+                handle.sizeDelta=new Vector2(14,0);var handleImage=knob.AddComponent<Image>();handleImage.color=Color.white;
+                var slider=obj.AddComponent<ViewSlider>();slider.targetGraphic=handleImage;slider.handleRect=handle;
+                slider.SetValueWithoutNotify(Mathf.Clamp01((float)node.Fraction));slider.interactable=node.Enabled;
+                slider.Begin=()=>views.BeginGesture(binding);slider.Changed=value=>Result(views.Input(binding,node.Key,value));
+            }
             else if(node.Kind==ComponentKind.Progress)
             {
                 var track=obj.AddComponent<Image>();track.color=ColorOf(theme.Background,Color.black);track.raycastTarget=false;

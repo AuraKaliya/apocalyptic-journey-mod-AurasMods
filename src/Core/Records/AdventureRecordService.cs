@@ -64,6 +64,7 @@ namespace Aura.Core.Records
             scopes.Changed+=ScopeChanged;
             effects.RecordInput+=EffectStarted;effects.RecordOutcome+=EffectFinished;
             effects.RecordAction+=ObserveAction;cards.RecordPayment+=ObservePayment;cards.RecordDenial+=ObserveDenial;
+            cards.RecordPhysicalPlay+=ObservePhysicalPlay;
             random.Committed+=ObserveRandom;
             companions.OriginalRecordSlot+=CaptureSlot;
             projection=network.RegisterMemberProjection("Records.Adventure",Project,Receive);
@@ -88,6 +89,7 @@ namespace Aura.Core.Records
             network.RecordWindowReceived-=ReceiveWindowAck;projection.Dispose();
             effects.RecordInput-=EffectStarted;effects.RecordOutcome-=EffectFinished;
             effects.RecordAction-=ObserveAction;cards.RecordPayment-=ObservePayment;cards.RecordDenial-=ObserveDenial;
+            cards.RecordPhysicalPlay-=ObservePhysicalPlay;
             random.Committed-=ObserveRandom;
             foreach(var observer in observers.ToArray())observer.Dispose();begun.Clear();
         }
@@ -183,7 +185,7 @@ namespace Aura.Core.Records
             var f=Fact(receipt.Kind==CombatEffectKind.UnitRetired?RecordEventKind.UnitRetired:RecordEventKind.EffectSettled,receipt.Operation.Value,receipt.Step.Value);
             f.Source=receipt.Source.DefinitionId;f.Trigger=receipt.Source.OriginalTrigger;f.ParentStepId=receipt.ParentStep?.Value;
             f.ExecutorId=receipt.Source.Executor?.InstanceId??"";f.ExecutorGeneration=receipt.Source.Executor?.Generation;f.ExecutorTeam=actor;
-            f.OriginalTeam=actor;f.ActionId=receipt.Operation.Value;
+            f.OriginalTeam=actor;f.ActionId=CombatCardService.CurrentPlayId??receipt.Operation.Value;
             f.OwnerId=receipt.Source.Owner?.Id;f.ControllerId=f.OwnerId;f.Effect=receipt.Kind;
             f.Before=new RecordedUnit{Id=receipt.Target.InstanceId,Generation=receipt.Target.Generation,Name=target.Name,Team=companions.RecordTargetSide(receipt.Target,target.Team),
                 Health=receipt.HealthBefore,MaximumHealth=receipt.MaxHealthBefore,Shield=receipt.ShieldBefore,Dead=target.Dead,
@@ -226,7 +228,7 @@ namespace Aura.Core.Records
             if((receipt.Kind==CombatEffectKind.AddBuff||receipt.Kind==CombatEffectKind.RemoveBuff)&&(receipt.Confirmed&CombatEvidence.NativeBuffLevel)!=0)
                 f.BuffId=receipt.ActualType;
             f.EffectiveHeal=receipt.EffectiveHeal;f.ShieldGained=receipt.ShieldGained;f.Detail=receipt.Evidence;
-            var before=f.Before!;f.After=new RecordedUnit{Id=before.Id,Generation=before.Generation,Name=before.Name,Team=before.Team,
+            var before=f.Before!;f.After=new RecordedUnit{Id=before.Id,Generation=before.Generation,Name=after.Name,Team=companions.RecordTargetSide(receipt.Target,after.Team),
                 Health=receipt.HealthAfter,MaximumHealth=receipt.MaxHealthAfter,Shield=receipt.ShieldAfter,Dead=after.Dead,
                 Buffs=Array.AsReadOnly(after.Buffs.Select(b=>new RecordedBuff{Id=b.Key,Level=b.Value}).ToArray())};
             if(f.Gap==RecordGapKind.Attribution)f.Detail="原行动或目标阵营尚未得到完整见证。 "+f.Detail;

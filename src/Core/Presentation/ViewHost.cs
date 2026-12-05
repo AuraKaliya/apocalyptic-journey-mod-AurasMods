@@ -35,6 +35,8 @@ namespace Aura.Core.Presentation
             internal readonly ViewContext Context;
             internal readonly ViewComponent Root;
             internal readonly Dictionary<string,ViewComponent> Components;
+            internal int Gestures;
+            internal bool RefreshPending;
             internal Instance(View view,SessionAccess owner,ViewContext context,ViewComponent root,Dictionary<string,ViewComponent> components)
             {View=view; Owner=owner; Context=context; Root=root; Components=components;}
         }
@@ -55,10 +57,22 @@ namespace Aura.Core.Presentation
             foreach(var key in mounted.Keys.Where(k=>k.Item2.Equals(scope)).ToArray())mounted.Remove(key);
             Revision++;
         }
-        private void Refresh(View view)
+        private void Refresh(View view,bool deferGestures=false)
         {
-            foreach(var key in mounted.Keys.Where(k=>k.Item1.Equals(view.Id)).ToArray())mounted.Remove(key);
+            foreach(var key in mounted.Keys.Where(k=>k.Item1.Equals(view.Id)).ToArray())
+            {
+                var instance=mounted[key];
+                if(deferGestures&&instance.Gestures>0)instance.RefreshPending=true;else mounted.Remove(key);
+            }
             Revision++;
+        }
+        internal IDisposable BeginGesture(Instance instance)
+        {
+            instance.Gestures++;
+            return new ReleaseAction(()=>{
+                instance.Gestures--;
+                if(instance.Gestures==0&&instance.RefreshPending&&IsCurrent(instance)){Unmount(instance);Revision++;}
+            });
         }
         internal IReadOnlyList<View> Visible(ViewSurface surface,Func<View,bool>? canMount=null)
         {
@@ -130,7 +144,7 @@ namespace Aura.Core.Presentation
             if(!mounted.TryGetValue((source.View.Id,source.Context.Scope),out var live)||source!=live)
                 return Result<Unit>.Failure(CoreErrorCode.ScopeClosed,"The component was rebound.");
             if(!source.Components.TryGetValue(key,out var component)||!component.Enabled||
-                (value==null ? component.Kind!=ComponentKind.Button : component.Kind!=ComponentKind.Input && component.Kind!=ComponentKind.PixelCanvas))
+                (value==null ? component.Kind!=ComponentKind.Button : component.Kind!=ComponentKind.Input && component.Kind!=ComponentKind.PixelCanvas && component.Kind!=ComponentKind.Slider))
                 return Result<Unit>.Failure(CoreErrorCode.NotAuthorized,"This component cannot be activated.");
             var action=source.View.Owners[source.Owner].Activate;
             if(action==null)return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"Missing action.");
@@ -215,7 +229,7 @@ namespace Aura.Core.Presentation
                 host.Refresh(view);return Result<ViewRegistration>.Success(view.Handle);
             }
             public Result<Unit> Refresh(ViewRegistration handle)
-            {var found=Resolve(handle,false);if(!found.IsSuccess)return Result<Unit>.Failure(found.Error);host.Refresh(found.Value);return Result<Unit>.Success(Unit.Value);}
+            {var found=Resolve(handle,false);if(!found.IsSuccess)return Result<Unit>.Failure(found.Error);host.Refresh(found.Value,true);return Result<Unit>.Success(Unit.Value);}
             public Result<Unit> Unregister(ViewRegistration handle)
             {var found=Resolve(handle);if(!found.IsSuccess)return Result<Unit>.Failure(found.Error);Release(found.Value);return Result<Unit>.Success(Unit.Value);}
         }

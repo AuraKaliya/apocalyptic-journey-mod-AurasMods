@@ -56,6 +56,7 @@ namespace Aura.Core.Hosting.Modules
         internal readonly CombatEffectsService Effects;
         internal readonly SimulationService Simulation;
         internal readonly Records.AdventureRecordService Records;
+        internal readonly Replay.ReplayService Replay;
         internal readonly AdventureEventService Events;
         internal readonly AdventureMapService Map;
         internal readonly AdventureModeService Modes;
@@ -112,6 +113,7 @@ namespace Aura.Core.Hosting.Modules
             Inventory = new InventoryService(dataRoot, Operations, log);
             Content = new ContentCatalog(dataRoot,log);
             Records = new Records.AdventureRecordService(Scopes,host,Effects,Cards,Projections,Simulation,NetworkActions,Random,Content.ResourceStore.EffectiveManifest,dataRoot,()=>Content.ResourceRevision.Value,log);
+            Replay = new Replay.ReplayService(Records,NetworkActions,dataRoot,log);
             Consistency = new ConsistencyService(dataRoot, Content.BindResources(host), Scopes.Root, log);
             NetworkActions.Ticked += Consistency.Tick;
             Consistency.InstallVerifiedPackage=VerifiedPackageUpdate.Apply;
@@ -228,6 +230,7 @@ namespace Aura.Core.Hosting.Modules
             Content.ResourcesChanged -= Settings.ResourcesChanged;
             Content.ResourcesChanged -= Consistency.RefreshLocal;
             Consistency.LeaveRoom();
+            Replay.Dispose();
             Records.Close();
             Events.Close();
             Projections.Close();

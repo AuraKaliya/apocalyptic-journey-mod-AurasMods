@@ -256,7 +256,7 @@ namespace Aura.Core.Records
             {
                 var state=combat.GetCombatSnapshot(scope);
                 cp=new ArchivedCheckpoint{Adventure=book.Header.Adventure,Battle=battleId,Perspective=book.Header.Perspective,Sequence=book.Head,Milliseconds=book.LastMilliseconds,NativeBatch=batch};
-                if(state.IsSuccess)cp.Units=state.Value.Units.Select(u=>new RecordedUnit{Id=u.InstanceId,Generation=u.Unit.Generation,Name=u.Name,Team=u.Team,
+                if(state.IsSuccess)cp.Units=state.Value.Units.Select(u=>new RecordedUnit{Id=u.InstanceId,Generation=u.Unit.Generation,Name=u.Name,Team=companions.RecordTargetSide(u.Unit,u.Team),
                     Health=u.CurHp,MaximumHealth=u.MaxHp,Shield=u.Defend,Dead=u.Dead,Buffs=Array.AsReadOnly(u.Buffs.Select(b=>new RecordedBuff{Id=b.Id,Level=b.Level}).ToArray())}).ToArray();
                 else cp.Gaps=new[]{RecordGapKind.State};
             }

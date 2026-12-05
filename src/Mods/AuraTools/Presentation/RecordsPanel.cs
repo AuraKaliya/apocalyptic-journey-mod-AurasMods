@@ -16,6 +16,7 @@ namespace AuraTools.Presentation
         private readonly IViewApi views;
         private readonly IChoiceApi choices;
         private readonly IScopeLifecycle scopes;
+        private readonly ReplayPanel playback;
         private readonly List<ViewRegistration> handles=new List<ViewRegistration>();
         private readonly Dictionary<string,Action> actions=new Dictionary<string,Action>(StringComparer.Ordinal);
         private ScopeRef? opened;
@@ -33,6 +34,7 @@ namespace AuraTools.Presentation
         {
             records=session.GetService<IRecordApi>().Value;views=session.GetService<IViewApi>().Value;
             choices=session.GetService<IChoiceApi>().Value;scopes=session.GetService<IScopeLifecycle>().Value;
+            playback=new ReplayPanel(session,()=>{if(panel!=null)views.Refresh(panel);});
         }
         internal Result<Unit> Register()
         {
@@ -76,12 +78,14 @@ namespace AuraTools.Presentation
         }
         private void Clear()
         {
+            playback.Dispose();
             readOnly?.Dispose();readOnly=null;opened=null;selected=null;row=null;battle=null;detail=null;
             facts=false;choosingBattle=false;page=0;actions.Clear();factHistory.Clear();factCursor=0;message="";
         }
         private ViewComponent Render(ViewContext context)
         {
             if(!opened.HasValue)return new ViewComponent("Hidden",ComponentKind.Hidden);
+            if(playback.Visible)return playback.Render();
             actions.Clear();
             var rows=new List<ViewComponent>();
             void Label(string text)=>rows.Add(new ViewComponent("Line"+rows.Count,ComponentKind.Text,text));
@@ -110,6 +114,7 @@ namespace AuraTools.Presentation
             {
                 string id=selected.Id;
                 Label(selected.Name+"　"+(selected.Sealed?"已封存":"冒险记录")+"　视角 "+selected.Perspective);
+                Button("OpenReplay","回放、导出及隔离分析",()=>message=playback.Open(selected,scopes.LocalPlayer,detail));
                 Button("Records","所有冒险",()=>{selected=null;page=0;row=null;detail=null;battle=null;facts=false;choosingBattle=false;message="";});
                 if(detail.HasValue)
                 {
@@ -204,6 +209,7 @@ namespace AuraTools.Presentation
         }
         private Result<Unit> Click(ViewContext ctx,ViewAction action)
         {
+            if(playback.Visible)return playback.Click(action);
             if(!opened.HasValue||!actions.TryGetValue(action.Key,out var apply))return Result<Unit>.Failure(CoreErrorCode.StaleRevision,"该记录页已变化。");
             apply();return views.Refresh(panel!);
         }
