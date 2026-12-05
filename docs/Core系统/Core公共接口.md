@@ -905,3 +905,7 @@ Companions.FamiliarTraining 提供 IFamiliarTrainingApi。提供者登记已发�
 ### 主题卡框
 
 `PresentationDefinition.WithCardFrame` 指定可选牌底及 `CardVisualMapping`。声明的主图替换原牌框，牌底以精确发布身份作为其依赖。映射中的内容所有者须与真实卡定义一致，命中任一具名卡或卡包可作为默认。玩家还能选用未映射的任意正常卡。图鉴、商店与手牌沿原生渲染类型共用该声明。 [主题卡框与牌底](../AuraTools功能/主题卡框与牌底.md)
+
+### 个人实况样本
+
+绑定的 `ISimulationApi` 提供 `ISimulationSamplesApi`。调用 `CaptureSample(liveBattle, name)` 对当前本人的实况重新取样，返回样本编号、名称与原 UTC 时间。`ListSamples()` 只列本机作者、当前提供者的样本或文件异常。`OpenSample(id)` 对照完整身份和摘要恢复只读 BattleSnapshot，随后沿相同 CreateSimulation、ListCandidates、StepSimulation、CompareStep、CloseSimulation 使用。样本可在脱离原战斗、重新开机后打开，使用者仍须载入原作者档案。回放检查点与手动保存的样本共用同一可见状态格式。

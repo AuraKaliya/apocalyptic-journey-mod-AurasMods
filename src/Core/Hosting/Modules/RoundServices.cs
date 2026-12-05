@@ -107,6 +107,7 @@ namespace Aura.Core.Hosting.Modules
             Careers=new Combat.Careers.CareerRuleService(Scopes,Cards,NetworkActions,Operations,log){DiceRegistrations=Registrations};
             Effects = new CombatEffectsService(Scopes, Operations, Registrations, Random, log);
             Simulation = new SimulationService(Scopes);
+            Simulation.SetSampleRoot(dataRoot);
             var combatFacts=Effects.Bind(host);
             Projections=new CompanionProjectionService(Scopes,Operations,combatFacts.GetCombatSnapshot);
             Collections=new CompanionCollectionService(Scopes,Files,Operations,log);

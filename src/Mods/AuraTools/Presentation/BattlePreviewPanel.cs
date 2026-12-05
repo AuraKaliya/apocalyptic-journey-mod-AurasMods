@@ -17,7 +17,11 @@ namespace AuraTools.Presentation
         private readonly List<SimulationAction> actions = new List<SimulationAction>();
         private readonly List<string> random = new List<string>();
         private readonly List<string> history = new List<string>();
-        private ViewRegistration? panel;
+        private ViewRegistration? panel, samplePanel;
+        private bool library;
+        private OwnerRef? sampleAuthor;
+        private string sampleName = "战斗样本", selectedSample = "";
+        private IReadOnlyList<SimulationSample> samples = Array.Empty<SimulationSample>();
         private SimulationHandle? session;
         private BattleSnapshot? current;
         private IDisposable? watch, readOnly;
@@ -40,9 +44,23 @@ namespace AuraTools.Presentation
                 new MountSpec(ViewSurface.BattleHud, new ViewRect(.80f, .87f, .96f, .93f))),
                 ctx => new ViewComponent("Open", ComponentKind.Button, "战斗试算"), (ctx, _) => Open(ctx.Scope));
             if (!button.IsSuccess) return Result<Unit>.Failure(button.Error);
+            if (simulations is ISimulationSamplesApi)
+            {
+                var archive = views.RegisterView(new ViewDefinition("SimulationSamples", "1", ScopeKind.Runtime,
+                    new MountSpec(ViewSurface.Overlay, new ViewRect(.19f,.14f,.81f,.86f)), capturesInput:true), RenderLibrary, ClickLibrary);
+                if (!archive.IsSuccess) return Result<Unit>.Failure(archive.Error);
+                samplePanel = archive.Value;
+                foreach (var surface in new[] { ViewSurface.Menu, ViewSurface.Lobby })
+                {
+                    var launch = views.RegisterView(new ViewDefinition("OpenSimulationSamples" + surface, "1", ScopeKind.Runtime,
+                        new MountSpec(surface, new ViewRect(.28f,.095f,.47f,.155f))), _ => new ViewComponent("Samples", ComponentKind.Button, "实况样本"),
+                        (ctx, action) => OpenLibrary());
+                    if (!launch.IsSuccess) return Result<Unit>.Failure(launch.Error);
+                }
+            }
             var monitor = scopes.Observe(change =>
             {
-                if (change.Kind == ScopeChangeKind.Closed && current?.Battle.Equals(change.Scope) == true) Clear();
+                if (!library && change.Kind == ScopeChangeKind.Closed && current?.Battle.Equals(change.Scope) == true) Clear();
             });
             if (!monitor.IsSuccess) return Result<Unit>.Failure(monitor.Error);
             watch = monitor.Value;
@@ -51,6 +69,7 @@ namespace AuraTools.Presentation
 
         private Result<Unit> Open(ScopeRef battle)
         {
+            if (library) Clear();
             if (current == null || !current.Battle.Equals(battle))
             {
                 var reset = Capture(battle);
@@ -63,24 +82,29 @@ namespace AuraTools.Presentation
                 readOnly = guard.Value;
             }
             visible = true;
-            return views.Refresh(panel!);
+            return views.Refresh(library ? samplePanel! : panel!);
         }
 
         private Result<Unit> Capture(ScopeRef battle)
         {
             var snapshot = simulations.CaptureBattle(battle, scopes.LocalPlayer);
             if (!snapshot.IsSuccess) return Result<Unit>.Failure(snapshot.Error);
-            var created = simulations.CreateSimulation(snapshot.Value);
+            return FromSnapshot(snapshot.Value);
+        }
+
+        private Result<Unit> FromSnapshot(BattleSnapshot snapshot)
+        {
+            var created = simulations.CreateSimulation(snapshot);
             if (!created.IsSuccess) return Result<Unit>.Failure(created.Error);
             if (session != null) simulations.CloseSimulation(session);
-            current = snapshot.Value; session = created.Value;
+            current = snapshot; session = created.Value;
             history.Clear(); random.Clear(); message = "";
             return Result<Unit>.Success(Unit.Value);
         }
 
         private ViewComponent Render(ViewContext ctx)
         {
-            if (!visible || current == null || session == null || !current.Battle.Equals(ctx.Scope)) return new ViewComponent("Hidden", ComponentKind.Hidden);
+            if (!visible || current == null || session == null || !current.Player.Equals(scopes.LocalPlayer) || (library ? ctx.Scope.Kind != ScopeKind.Runtime : !current.Battle.Equals(ctx.Scope))) return new ViewComponent("Hidden", ComponentKind.Hidden);
             var rows = new List<ViewComponent>();
             void Label(string text) => rows.Add(new ViewComponent("Line" + rows.Count, ComponentKind.Text, text));
             Label("试算第 " + history.Count + " 步　能量 " + current.Power + "　手牌 " + current.Hand.Count + "　抽牌堆 " + current.DrawCount + "　弃牌堆 " + current.DiscardCount);
@@ -107,17 +131,29 @@ namespace AuraTools.Presentation
                         rows.Add(new ViewComponent("Random" + i, ComponentKind.Button, "追加目标 · " + current.Units[i].Name, enabled: readOnly == null));
                 rows.Add(new ViewComponent("ClearRandom", ComponentKind.Button, "清除随机输入", enabled: readOnly == null && random.Count > 0));
             }
+            if (!library && simulations is ISimulationSamplesApi)
+                rows.Add(new ViewComponent("SampleControls", ComponentKind.Row, children: new[] {
+                    new ViewComponent("SampleName", ComponentKind.Input, sampleName, accessibleName:"样本名称"),
+                    new ViewComponent("SaveSample", ComponentKind.Button, "保存当前实况", enabled: readOnly == null) }));
             return new ViewComponent("Panel", ComponentKind.Column, children: new[] { new ViewComponent("Details", ComponentKind.Scroll, children: rows),
-                new ViewComponent("Controls", ComponentKind.Row, children: new[] { new ViewComponent("Reset", ComponentKind.Button, "从当前实战重新试算", enabled: readOnly == null),
-                    new ViewComponent("Close", ComponentKind.Button, "返回战斗") }) });
+                new ViewComponent("Controls", ComponentKind.Row, children: new[] { new ViewComponent("Reset", ComponentKind.Button, library ? "从样本起点重算" : "从当前实战重新试算", enabled: readOnly == null),
+                    new ViewComponent("Close", ComponentKind.Button, library ? "返回样本列表" : "返回战斗") }) });
         }
 
         private Result<Unit> Click(ViewContext ctx, ViewAction action)
         {
-            if (!visible || current == null || session == null || !current.Battle.Equals(ctx.Scope)) return Result<Unit>.Failure(CoreErrorCode.ScopeClosed, "战斗试算已关闭。");
+            if (!visible || current == null || session == null || !current.Player.Equals(scopes.LocalPlayer) || (library ? ctx.Scope.Kind != ScopeKind.Runtime : !current.Battle.Equals(ctx.Scope))) return Result<Unit>.Failure(CoreErrorCode.ScopeClosed, "战斗试算已关闭。");
+            if (library && choices.HasPendingInput) return Result<Unit>.Failure(CoreErrorCode.NotAuthorized, "请先完成当前选择。");
+            if (action.Key == "Close" && library) return OpenLibrary();
             if (action.Key == "Close") { visible = false; readOnly?.Dispose(); readOnly = null; }
             else if (readOnly != null) return Result<Unit>.Failure(CoreErrorCode.NotAuthorized, "完成当前选择后可继续试算。");
-            else if (action.Key == "Reset") { var fresh = Capture(ctx.Scope); if (!fresh.IsSuccess) message = fresh.Error.Message; }
+            else if (action.Key == "Reset") { var fresh = library ? LoadSample(selectedSample) : Capture(ctx.Scope); if (!fresh.IsSuccess) message = fresh.Error.Message; }
+            else if (action.Key == "SampleName") sampleName = action.Value ?? "";
+            else if (action.Key == "SaveSample" && !library && simulations is ISimulationSamplesApi files)
+            {
+                var saved = files.CaptureSample(ctx.Scope, sampleName);
+                message = saved.IsSuccess ? "已保存至本人实况样本：" + saved.Value.Name : saved.Error.Message;
+            }
             else if (action.Key == "ClearRandom") random.Clear();
             else if (Index(action.Key, "Random", current.Units.Count, out int unit) && current.Units[unit].Active && current.Units[unit].Side == VisibleSide.Enemy)
                 random.Add(current.Units[unit].InstanceId);
@@ -137,13 +173,57 @@ namespace AuraTools.Presentation
                     current = step.Value.Snapshot; random.RemoveRange(0, step.Value.UsedRandomInputs.Count); message = "";
                 }
             }
-            return views.Refresh(panel!);
+            return views.Refresh(library ? samplePanel! : panel!);
+        }
+        private Result<Unit> OpenLibrary()
+        {
+            if (!scopes.HasLocalPlayer || choices.HasPendingInput) return Result<Unit>.Failure(CoreErrorCode.NotAuthorized, "请先载入档案并完成当前选择。");
+            Clear(); sampleAuthor = scopes.LocalPlayer; library = visible = true;
+            var files = ((ISimulationSamplesApi)simulations).ListSamples();
+            message = files.IsSuccess ? "" : files.Error.Message;
+            if (files.IsSuccess) samples = files.Value;
+            return views.Refresh(samplePanel!);
+        }
+        private ViewComponent RenderLibrary(ViewContext ctx)
+        {
+            if (!visible || !library || !scopes.HasLocalPlayer || !sampleAuthor.Equals(scopes.LocalPlayer)) return new ViewComponent("Hidden", ComponentKind.Hidden);
+            if (selectedSample.Length > 0) return Render(ctx);
+            var rows = new List<ViewComponent>();
+            if (samples.Count == 0) rows.Add(new ViewComponent("Empty", ComponentKind.Text, "尚无样本。在战斗试算中可保存当前实况。"));
+            for (int i = 0; i < samples.Count; i++)
+            {
+                var item = samples[i];
+                rows.Add(new ViewComponent("Open/" + i, ComponentKind.Button, item.Name + "　" +
+                    (item.Issue.Length == 0 ? item.CapturedUtc.ToLocalTime().ToString("g") : item.Issue), enabled: item.Issue.Length == 0));
+            }
+            if (message.Length != 0) rows.Add(new ViewComponent("Message", ComponentKind.Text, message));
+            rows.Add(new ViewComponent("CloseLibrary", ComponentKind.Button, "关闭"));
+            return new ViewComponent("SampleLibrary", ComponentKind.Scroll, children: rows);
+        }
+        private Result<Unit> ClickLibrary(ViewContext ctx, ViewAction action)
+        {
+            if (!library || !scopes.HasLocalPlayer || !sampleAuthor.Equals(scopes.LocalPlayer)) return Result<Unit>.Failure(CoreErrorCode.ScopeClosed, "样本库已关闭。");
+            if (action.Key == "CloseLibrary") { Clear(); return views.Refresh(samplePanel!); }
+            if (choices.HasPendingInput) return Result<Unit>.Failure(CoreErrorCode.NotAuthorized, "请先完成当前选择。");
+            if (selectedSample.Length != 0) return Click(ctx, action);
+            if (Index(action.Key, "Open/", samples.Count, out int index))
+            {
+                var loaded = LoadSample(samples[index].Id); if (!loaded.IsSuccess) message = loaded.Error.Message;
+            }
+            return views.Refresh(samplePanel!);
+        }
+        private Result<Unit> LoadSample(string id)
+        {
+            var opened = ((ISimulationSamplesApi)simulations).OpenSample(id);
+            if (!opened.IsSuccess) return Result<Unit>.Failure(opened.Error);
+            var ready = FromSnapshot(opened.Value); if (ready.IsSuccess) selectedSample = id;
+            return ready;
         }
         private static bool Index(string key, string prefix, int count, out int value)
         { value = -1; return key.StartsWith(prefix, StringComparison.Ordinal) && int.TryParse(key.Substring(prefix.Length), out value) && value >= 0 && value < count; }
         private void Clear()
         {
-            visible = false; readOnly?.Dispose(); readOnly = null;
+            visible = false; library = false; selectedSample = ""; samples = Array.Empty<SimulationSample>(); sampleAuthor = null; readOnly?.Dispose(); readOnly = null;
             if (session != null) simulations.CloseSimulation(session);
             session = null; current = null; history.Clear(); random.Clear(); actions.Clear();
         }
