@@ -32,7 +32,7 @@ internal sealed partial class CareerRuleService
     private Harmony? hardHooks;
     internal IDifficultyApi BindDifficulties(SessionAccess owner) => new Difficulties(this,owner);
 
-    private sealed class Difficulties : IDifficultyApi
+    private sealed partial class Difficulties : IDifficultyApi,IBoundaryDifficultyApi
     {
         private readonly CareerRuleService service;
         private readonly SessionAccess owner;
@@ -109,6 +109,7 @@ internal sealed partial class CareerRuleService
         AttachOpeningLoss();
         scopes.Changed+=OpenDifficultyField;
         hardHooks=new Harmony(DifficultyPatch);
+        AttachBoundaryDifficulties(hardHooks);
         hardHooks.Patch(AccessTools.Method(typeof(RoleTable),"OnPropertyChanged"),prefix:new HarmonyMethod(typeof(CareerRuleService),nameof(ObserveOriginalLoss)));
         AttachPersonalDifficulties(hardHooks);
         hardHooks.Patch(AccessTools.Method(typeof(EnemyManager),nameof(EnemyManager.AddEnemy)),
@@ -119,6 +120,7 @@ internal sealed partial class CareerRuleService
     private void CloseDifficulties()
     {
         cards.OriginalPricesAvailable=null;
+        CloseBoundaryDifficulties();
         CloseOpeningLoss();
         scopes.Changed-=OpenDifficultyField;originalDifficultyFields.Clear();
         foreach(var scope in personalDifficulties.Keys.ToArray())DropPersonalDifficulties(scope);

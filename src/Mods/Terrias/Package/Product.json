@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "productId": "Terrias",
-  "productVersion": "0.1.62",
+  "productVersion": "0.1.63",
   "requiredApi": {
-    "minInclusive": "0.1.62",
+    "minInclusive": "0.1.63",
     "maxExclusive": "0.2.0"
   },
   "modules": [
@@ -130,6 +130,16 @@
         "Hosting.ModuleLifecycle",
         "Combat.Difficulties",
         "Combat.BattleFields"
+      ]
+    },
+    {
+      "id": "AbyssalShock",
+      "assembly": "Runtime/Terrias.Runtime.dll",
+      "entryType": "Terrias.Adventure.AbyssalShock",
+      "dependsOn": [],
+      "requiredCapabilities": [
+        "Hosting.ModuleLifecycle",
+        "Combat.Difficulties"
       ]
     }
   ],
