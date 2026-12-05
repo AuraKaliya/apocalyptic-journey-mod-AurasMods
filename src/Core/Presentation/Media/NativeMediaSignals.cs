@@ -66,6 +66,7 @@ namespace Aura.Core.Presentation.Media
             current=this;player.MaterialPreview=PreviewCardMaterial;events.PresentedChoice+=Event;scopes.Changed+=Changed;effects.RecordOutcome+=ObserveEffect;careers.ConfirmedMediaSkill+=ConfirmedSkill;
             InstallOriginalMedia();
             AttachNotation();
+            InstallOpeningDirector();
             InstallRoleSkins();
             InstallIconFrames();
             InstallSkillEvidence();
@@ -415,6 +416,7 @@ namespace Aura.Core.Presentation.Media
         }
         public void Dispose()
         {
+            CloseDirector();
             cardPayments.OriginalVisualCommitted-=HearOrbitPayment;cardPayments.NativeActionCommitted-=HearOriginalPayment;cardPayments.RecordPayment-=HearHostPayment;cardPayments.PublicPaymentsReceived-=HearPublicPayments;
             if(ReferenceEquals(current,this)){current=null;patches.UnpatchAll(HookId);}
             player.MaterialPreview=null;

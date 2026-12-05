@@ -981,3 +981,7 @@ Companions.FamiliarTraining 提供 IFamiliarTrainingApi。提供者登记已发�
 ## 本人的冒险历程及旧档明细
 
 记录服务可查询同一实例的 `IAdventureJournalApi.ReadJournal`，返回有顺序的原事件、会话时长实证和带实例身份的资产前后值。无计时时返回空时长。封存固定观察集合和截至当时的有效时长。可选扩展 `IHistoricalAdventureJournalApi` 分页返回本人旧库的冒险、原事件及资产快照，每次重新核对本机身份。两个接口均为只读。[原生动作、失败和数据边界](冒险历程与有效游玩时长.md)
+
+### 本机原生战斗开场
+
+从演出服务取得 `IBattleOpeningApi`。`RegisterBattleOpening` 声明提供者自己的个人开关、优先级、是否介绍伙伴、开场延时及上下遮幅比例。相同身份和内容可以共持，显式更新与注销校验修订。若同优先级声明有多个，本机记录冲突并沿用仍有效的上次选择。每次持有一份已经发生的本机原生就绪调用，实际流程仍由房间宿主等待所有原参与者；缺场、超时及退出状态均可在 `presentation.battle-opening-*` 日志核对。 [战斗开场导演](../Terrias内容/战斗开场导演.md)

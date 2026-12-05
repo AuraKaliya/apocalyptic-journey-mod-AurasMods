@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "productId": "Terrias",
-  "productVersion": "0.1.109",
+  "productVersion": "0.1.110",
   "requiredApi": {
-    "minInclusive": "0.1.109",
+    "minInclusive": "0.1.110",
     "maxExclusive": "0.2.0"
   },
   "modules": [
@@ -288,6 +288,19 @@
       "requiredCapabilities": [
         "Hosting.ModuleLifecycle",
         "Content.Resources",
+        "Presentation.Signals"
+      ],
+      "optionalCapabilities": []
+    },
+    {
+      "id": "Visual.BattleOpening",
+      "assembly": "Runtime/Terrias.Runtime.dll",
+      "entryType": "Terrias.Presentation.BattleCastIntroduction",
+      "dependsOn": [],
+      "requiredCapabilities": [
+        "Hosting.ModuleLifecycle",
+        "Settings.Personal",
+        "Presentation.Views",
         "Presentation.Signals"
       ],
       "optionalCapabilities": []
