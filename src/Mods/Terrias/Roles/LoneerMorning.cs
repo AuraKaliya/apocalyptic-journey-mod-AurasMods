@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Aura.Core.Api.Combat.Cards;
 using Aura.Core.Api.Combat.Careers;
+using Aura.Core.Api.Companions;
 using Aura.Core.Api.Content;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Operations;
@@ -10,8 +11,10 @@ using Aura.Core.Api.Presentation;
 
 namespace Terrias.Roles;
 
-internal static partial class LoneerMorning
+internal sealed partial class LoneerMorning
 {
+    private readonly IFamiliarTrainingApi training;
+    private LoneerMorning(IFamiliarTrainingApi training){this.training=training;}
     internal const string Career="Terrias_loneer_loneer";
     private const string Row="Terrias_terrias_",Prayer=Career+"_morning_star_prayer",Pack=Row+"cardpack_morning_star_overture";
     private const string Light=Row+"starlight",Bless=Row+"star_blessing",Resonance=Row+"resonance",Score=Row+"star_score",
@@ -42,7 +45,8 @@ internal static partial class LoneerMorning
             return Result<Unit>.Failure(item.Error);
         }
         var decl=new CareerRule(Career,"1",new[]{Prayer},allCards.Select(x=>Row+x),States.Append("star_clay_doll_trait").Select(x=>Row+x),Blessings.Concat(Relics).Select(x=>Row+x));
-        var registered=sdk.Value.Register(decl,Callback);if(!registered.IsSuccess)return Result<Unit>.Failure(registered.Error);
+        var familiar=session.GetService<IFamiliarTrainingApi>();if(!familiar.IsSuccess)return Result<Unit>.Failure(familiar.Error);
+        var registered=sdk.Value.Register(decl,new LoneerMorning(familiar.Value).Callback);if(!registered.IsSuccess)return Result<Unit>.Failure(registered.Error);
         var board=session.GetService<ICareerBoardApi>();if(!board.IsSuccess)return Result<Unit>.Failure(board.Error);
         var party=board.Value.RegisterPartyCards(Career,"1",allCards.Select(x=>Row+x).ToArray(),PartyScore,Score);
         return party.IsSuccess?RegisterDisplay(session,board.Value):party;
@@ -54,7 +58,7 @@ internal static partial class LoneerMorning
     }
     private static string Short(string id)=>id.StartsWith(Row,StringComparison.Ordinal)?id.Substring(Row.Length):id;
     private static string Pick(ICareerBoardTurn t,string channel,IEnumerable<string> choices)=>t.DrawRandom(channel,choices.Distinct(StringComparer.Ordinal).Select(s=>new RandomCandidate(s)).ToArray());
-    private static void Callback(ICareerTurn raw)
+    private void Callback(ICareerTurn raw)
     {
         if(raw is not ICareerBoardTurn t)return;
         switch(t.Moment)
@@ -89,6 +93,7 @@ internal static partial class LoneerMorning
                 if(t.Definition==Row+"star_clay_doll_trait")Exact(t,Row+"star_clay_body",1);
                 break;
             case CareerMoment.ActionCommitted:
+                if(t is ICareerOriginalPlayerAction {FirstCommittedAction:true})FirstActionResource(t);
                 if(t.HasBuff(Row+"star_clay_doll_trait"))Starlight(t,1);
                 break;
             case CareerMoment.BuffCleared:
@@ -158,7 +163,7 @@ internal static partial class LoneerMorning
         string prefix=relic?"Relic":"Career";int black=relic?9:t.ReadBattleValue("BlackLimit");
         t.SetBattleValue(prefix+"Black",black);t.SetBattleValue(prefix+"White",1);Exact(t,relic?RelicPouch:Pouch,black);
     }
-    private static void Stone(ICareerBoardTurn t,bool relic)
+    private void Stone(ICareerBoardTurn t,bool relic)
     {
         string channel=relic?"Relic":"Career";int black=t.ReadBattleValue(channel+"Black"),white=t.ReadBattleValue(channel+"White");
         if(black+white==0){if(relic&&!t.HasCareer){t.RemoveBuff(RelicPouch);return;}ResetBag(t,relic);black=t.ReadBattleValue(channel+"Black");white=1;}
@@ -173,7 +178,7 @@ internal static partial class LoneerMorning
         }
         else if(white+black==0){if(t.HasCareer)ResetBag(t,true);else t.RemoveBuff(RelicPouch);}
     }
-    private static void Miracle(ICareerBoardTurn t,bool natural,int reduction)
+    private void Miracle(ICareerBoardTurn t,bool natural,int reduction)
     {
         string guide=t.ReadText("指引牌");
         if(guide.Length==0||guide==WitchScore)t.GivePrepared(WitchScore,new[]{Guide,Derived});
@@ -183,11 +188,16 @@ internal static partial class LoneerMorning
         else {max=Math.Max(6,max-1);t.SetBattleValue("ClockLimit",max);}
         Exact(t,Clock,max);t.SetBuffCap(Clock,max);t.WriteText("时钟",max+"/"+max);Starlight(t,max);t.Notice(natural?"自然晨星":"借来的奇迹");Guidance(t);
     }
-    private static void Starlight(ICareerBoardTurn t,int gain)
+    private void Starlight(ICareerBoardTurn t,int gain,IReadOnlyList<FamiliarRunEffect>? known=null,CycleBody? original=null)
     {
-        if(gain<=0)return;int before=t.Buff(Light),total=before+gain;
-        int blessings=total/10-before/10,closings=total/30;
-        Exact(t,Light,total%30);if(blessings>0)t.AddBuff(Bless,blessings);
+        if(gain<=0)return;int before=t.Buff(Light);long total=(long)before+gain;
+        int blessings=(int)(total/10-before/10),closings=(int)(total/30);
+        if(closings>0)original??=new CycleBody(t);
+        Exact(t,Light,(int)(total%30));if(blessings>0)t.AddBuff(Bless,blessings);
         for(int i=0;i<closings;i++)t.Give(NoteCard('C'));
+        if(closings==0)return;
+        void Apply(ICareerBoardTurn next,IReadOnlyList<FamiliarRunEffect> effects)
+        {for(int i=0;i<closings;i++)ApplyStarlightCycle(next,original!,effects);}
+        if(known!=null)Apply(t,known);else WithOriginalEffects(t,"FamiliarStarlightCycle",Apply);
     }
 }

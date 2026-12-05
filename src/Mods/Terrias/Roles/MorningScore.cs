@@ -9,7 +9,7 @@ using Aura.Core.Api.Operations;
 
 namespace Terrias.Roles;
 
-internal static partial class LoneerMorning
+internal sealed partial class LoneerMorning
 {
     private const string Notes="SUTC";
     private static string NoteCard(char note)=>Row+Overtures[Notes.IndexOf(note)];
@@ -60,7 +60,7 @@ internal static partial class LoneerMorning
     {
         string notes=t.ReadText("星谱");t.WriteText("星谱","");t.SetBuffLevel(Score,0,true);return notes;
     }
-    private static void Play(ICareerBoardTurn t)
+    private void Play(ICareerBoardTurn t)
     {
         string id=Short(t.Definition);int note=Array.IndexOf(Overtures,id);
         if(note>=0)
@@ -105,13 +105,13 @@ internal static partial class LoneerMorning
         }
     }
     private static string[] History(ICareerBoardTurn t)=>t.ReadText("谱句").Split(new[]{','},StringSplitOptions.RemoveEmptyEntries);
-    private static void Record(ICareerBoardTurn t,char note)
+    private void Record(ICareerBoardTurn t,char note)
     {
         string pattern=t.ReadText("星谱")+note;
         if(pattern.Length==3)
         {
             var history=t.ReadText("谱句");t.WriteText("谱句",history.Length==0?pattern:history+","+pattern);
-            Cadence(t,pattern);pattern=note.ToString();
+            Cadence(t,pattern);CompleteFamiliarCadence(t);pattern=note.ToString();
         }
         t.WriteText("星谱",pattern);Exact(t,Score,pattern.Length);
     }

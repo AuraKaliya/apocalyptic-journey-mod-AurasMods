@@ -5,12 +5,12 @@ using Aura.Core.Api.Combat.Careers;
 
 namespace Terrias.Roles;
 
-internal static partial class LoneerMorning
+internal sealed partial class LoneerMorning
 {
     private static CombatCardView[] Curses(ICareerBoardTurn t,bool hand)=>t.Cards().Where(c=>
         (c.Zone==CardZone.Hand||!hand&&(c.Zone==CardZone.DrawPile||c.Zone==CardZone.Discard))&&
         (c.Tags.Contains("Curse")||t.CardInfo(c.NativeId)?.Tags.Contains("Curse")==true)).ToArray();
-    private static void CurseCard(ICareerBoardTurn t,string id)
+    private void CurseCard(ICareerBoardTurn t,string id)
     {
         switch(id)
         {
@@ -44,7 +44,7 @@ internal static partial class LoneerMorning
                 break;
         }
     }
-    private static void Reversal(ICareerBoardTurn t,string id)
+    private void Reversal(ICareerBoardTurn t,string id)
     {
         int tier=Math.Clamp(t.CardInfo(id)?.Rarity??1,1,4),twice=tier*2;
         string key=id.StartsWith("Terrias_cursecard_",StringComparison.Ordinal)?id.Substring("Terrias_cursecard_".Length):Short(id);

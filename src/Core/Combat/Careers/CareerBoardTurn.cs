@@ -279,7 +279,7 @@ namespace Aura.Core.Combat.Careers
                 string sourceSeed=Battle.InstanceId+"/"+Player.Id+"/"+identity;
                 ulong seed=ulong.Parse(AtomicFileStore.Key(sourceSeed).Substring(0,16),NumberStyles.HexNumber,CultureInfo.InvariantCulture);
                 var stream=api.OpenStream(Battle,Player,identity,seed,null).Value;
-                string? origin=ActorFrame!=null?ActorFrame.Action+"/"+ActorFrame.Step:Moment==CareerMoment.FieldResolved?OriginalAction:CombatCardService.CurrentEffectStep??host.cards.DispatchPlay;
+                string? origin=frozenTradeAction??(ActorFrame!=null?ActorFrame.Action+"/"+ActorFrame.Step:Moment==CareerMoment.FieldResolved?OriginalAction:CombatCardService.CurrentEffectStep??host.cards.DispatchPlay);
                 string intent=origin==null?Guid.NewGuid().ToString("N"):AtomicFileStore.Key(JsonConvert.SerializeObject(new[]{active.Rule.Spec.Career,
                     Definition,Moment.ToString(),origin,pool,(++randomCall).ToString(CultureInfo.InvariantCulture)}));
                 var operations=host.transactions.Bind(source);var start=operations.BeginOperation(new OperationRequest(Battle,"career/rng/"+intent,Player,"career.draw",

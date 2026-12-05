@@ -18,9 +18,11 @@ internal sealed partial class CareerRuleService
     {
         internal string Physical="",Definition="";internal int Debit;internal IReadOnlyCollection<string> Tags=Array.Empty<string>();
         internal RoleTable Role=null!;internal IStatusManager Body=null!;internal FightManager Fight=null!;
+        internal long PlayerTurn;
         internal readonly List<PaidActor> Actors=new();
     }
     private readonly Dictionary<(ScopeRef Scope,string Player,string Play),PaidAction> paidActions=new();
+    private readonly HashSet<(ScopeRef Scope,string Player,long Round)> firstCommittedTurns=new();
     private readonly Dictionary<(ScopeRef Scope,IStatusManager Body,string Provider,string Career,string Id),long> receivedRounds=new();
     private void FreezePaidActions(ScopeRef scope,OwnerRef owner,string play,string physical,string definition,int debit,IReadOnlyCollection<string> tags)
     {
@@ -28,13 +30,14 @@ internal sealed partial class CareerRuleService
         var key=(scope,owner.Id,play);
         if(paidActions.ContainsKey(key))return;
         var action=new PaidAction{Physical=physical,Definition=definition,Debit=debit,Tags=Array.AsReadOnly(tags.ToArray()),Role=RoleTable.Instance,Body=body,Fight=FightManager.Instance};
+        if(!action.Fight.IsFake&&!Witch.UI.Window.FightUI.IsReset)gearRoundNumber.TryGetValue((scope,owner.Id,false),out action.PlayerTurn);
         foreach(var rule in active.Values)
         {
             if(rule.Battle.HasValue&&!rule.Battle.Value.Equals(scope)||!Live(rule)||!ReferenceEquals(rule.Unit,body))continue;
             var handler=rule.Rule.Handlers.FirstOrDefault(v=>v.Key.IsActive);
             if(handler.Value!=null)action.Actors.Add(new PaidActor{Rule=rule,Executor=rule.Executor,Source=handler.Key,Run=handler.Value,OriginalCareer=rule.OwnCareer});
         }
-        if(action.Actors.Count>0)paidActions.Add(key,action);
+        if(action.Actors.Count>0||action.PlayerTurn>0)paidActions.Add(key,action);
     }
     private void CommittedAction(ScopeRef scope,OwnerRef player,string play,string physical,string definition,int debit,IReadOnlyCollection<string> tags)
         =>DispatchPaidAction(scope,player,play,physical,CareerMoment.ActionCommitted);
@@ -47,11 +50,13 @@ internal sealed partial class CareerRuleService
         if(moment==CareerMoment.ActionResolved)paidActions.Remove(key);
         bool SameBody()=>scopes.IsLive(scope)&&scopes.LocalPlayer.Equals(player)&&ReferenceEquals(action.Role,RoleTable.Instance)&&
             ReferenceEquals(action.Body,FightPlayer.Instance?.Status)&&ReferenceEquals(action.Fight,FightManager.Instance)&&action.Physical==physical;
+        bool first=moment==CareerMoment.ActionCommitted&&action.PlayerTurn>0&&SameBody()&&firstCommittedTurns.Add((scope,player.Id,action.PlayerTurn));
+        if(moment==CareerMoment.ActionCommitted&&action.Actors.Count==0)paidActions.Remove(key);
         foreach(var actor in action.Actors)
         {
             bool Open()=>SameBody()&&actor.Source.IsActive&&ReferenceEquals(actor.Executor.Self,action.Body)&&ReferenceEquals(actor.Executor.dataConfig,action.Role.Career);
             if(!Open()){log("event=career.paid-action-cancelled player="+player.Id+" play="+play+" provider="+actor.Rule.Rule.Provider+" reason=original actor or module expired");continue;}
-            var turn=new Turn(this,actor.Rule,actor.Executor,moment,action.Definition,action.Debit,action.Tags,actor.Source,Open){OriginalCareer=actor.OriginalCareer};
+            var turn=new Turn(this,actor.Rule,actor.Executor,moment,action.Definition,action.Debit,action.Tags,actor.Source,Open){OriginalCareer=actor.OriginalCareer,PaidRound=action.PlayerTurn,FirstCommitted=first};
             try{actor.Run(turn);}catch(Exception ex){log("event=career.paid-action-failed player="+player.Id+" play="+play+" reason="+ex.GetBaseException().Message);}
             finally{turn.Closed=true;}
         }
@@ -61,9 +66,15 @@ internal sealed partial class CareerRuleService
         foreach(var key in paidActions.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())
         {log("event=career.paid-action-cancelled player="+key.Player+" play="+key.Play+" reason=original scope closed");paidActions.Remove(key);}
         foreach(var key in receivedRounds.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())receivedRounds.Remove(key);
+        firstCommittedTurns.RemoveWhere(k=>k.Scope.Equals(scope));
+        RetireOriginalWork(scope);
     }
-    private sealed partial class Turn:ICareerReceivedBuff
+    private sealed partial class Turn:ICareerReceivedBuff,ICareerOriginalPlayerAction
     {
+        internal long PaidRound;
+        internal bool FirstCommitted;
+        public long PlayerTurn {get{CheckRead();return PaidRound;}}
+        public bool FirstCommittedAction {get{CheckRead();return FirstCommitted;}}
         public bool TryClaimRound(string localId)
         {
             Check();

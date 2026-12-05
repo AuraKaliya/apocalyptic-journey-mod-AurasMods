@@ -854,3 +854,7 @@ Companions.FamiliarTraining 提供 IFamiliarTrainingApi。提供者登记已发�
 ### 使魔命中收益
 
 `IFamiliarTrainingApi.RegisterHitBenefit`、`UpdateHitBenefit` 和 `WithdrawHitBenefit` 将提供者出发培养表中的一类效果绑定到真实玩家对敌人的一次伤害。支持每回合首次命中附加状态、首次命中按原伤害输入追加，以及按出手者原状态层数追加。提供者声明处理种类及追加伤害类型，原祝福条目给出金额与状态名。注册身份由培养表和效果名组成，等价声明共享，显式更新核对原修订。一次原命中已经取得的声明用于完成其续步。战斗关闭释放命中记录。[公开契约](../../src/Core/Public/Companions/Familiars/FamiliarHitBenefit.cs) · [玩家流程](../Terrias内容/使魔个人培养与最终祝福.md#五项实际命中祝福)
+
+## 原玩家行动与使魔出发效果
+
+`IFamiliarTrainingApi.GetRunEffects(scope, plan)` 接受本人当前冒险或它的真实战斗，返回出发时已获的祝福、该祝福内的效果序号、原值和只读参数。缺少原个人文件、房间准入或原版规则时返回具名错误。`ICareerOriginalPlayerAction.PlayerTurn` 提供付款时已确认的原玩家回合号；在 `ActionCommitted` 回调中，`FirstCommittedAction` 表示本笔是同一原玩家该轮第一次真实提交。`ICareerLocalBody.IncreaseBodyMaximum` 在原角色和活体仍匹配时增加当前生命上限并调用宿主状态刷新。[使魔培养契约](../../src/Core/Public/Companions/Familiars/FamiliarTraining.cs) · [原行动契约](../../src/Core/Public/Combat/Careers/CareerRules.cs) · [晨星与灵光](../Terrias内容/使魔个人培养与最终祝福.md#灵光摘星与每-30-点星辉)

@@ -52,8 +52,17 @@ namespace Aura.Core.Combat.Careers
                 if(player.CurPowerCount<0)player.CurPowerCount=0;
             }
         }
-        private sealed partial class Turn
+        private sealed partial class Turn:ICareerLocalBody
         {
+            public void IncreaseBodyMaximum(int amount)
+            {
+                Check();
+                if(amount<=0||ActorFrame!=null||executor.Self is not StatusManager body||body.fatherObject is not FightPlayer||
+                    !ReferenceEquals(FightPlayer.Instance?.Status,body)||body.CurHp<=0||FightManager.Instance is not FightManager fight||fight.IsFake||
+                    !fight.statuses.TryGetValue(body.InstanceId,out var actual)||!ReferenceEquals(actual,body))
+                    throw new InvalidOperationException("需要原本机玩家的真实存活身体和正数生命上限增量。");
+                body.MaxHp=checked(body.MaxHp+amount);body.UpdateStatus(true);
+            }
             public string OriginalAction
             {
                 get{CheckRead();return frozenTradeAction??host.ownerBenefitAction??(Moment==CareerMoment.FieldResolved&&host.fieldDelivery!=null?host.fieldDelivery.Action+"/"+host.fieldDelivery.Step:

@@ -10,6 +10,19 @@ public enum FamiliarOpeningBenefit { Status, Shield, Healing, Draw, Generate, Ge
 
 public enum FamiliarPersonalBenefit { Status, PercentHealing, Energy }
 
+/// <summary>One entry from this player's departure snapshot, including the original published parameters.</summary>
+public sealed class FamiliarRunEffect
+{
+    public string Blessing {get;}
+    public int Index {get;}
+    public string Kind {get;}
+    public string Value {get;}
+    public int Amount {get;}
+    public IReadOnlyDictionary<string,string> Parameters {get;}
+    internal FamiliarRunEffect(string blessing,int index,string kind,string value,int amount,Dictionary<string,string> parameters)
+    {Blessing=blessing;Index=index;Kind=kind;Value=value;Amount=amount;Parameters=new System.Collections.ObjectModel.ReadOnlyDictionary<string,string>(parameters);}
+}
+
 /// <summary>One equally likely original outcome. PercentHealing uses a percentage of the recipient's current maximum health.</summary>
 public sealed class FamiliarOpeningOption
 {
@@ -111,6 +124,8 @@ public interface IFamiliarTrainingApi
     Result<TrainedFamiliar> GetRunSnapshot(ScopeRef adventure,string plan);
     /// <summary>Returns the sum of one assigned effect in this original player's sealed departure, using its original catalogue.</summary>
     Result<int> GetRunEffectAmount(ScopeRef adventure,string plan,string effectKind);
+    /// <summary>Reads the original local player's selected effects in the active adventure or its real battle. Unavailable proof returns a typed error.</summary>
+    Result<IReadOnlyList<FamiliarRunEffect>> GetRunEffects(ScopeRef scope,string plan);
     Result<Unit> Rename(ScopeRef scope,string plan,string partner,string name,Revision expected,string intent);
     Result<Unit> ChooseBlessing(ScopeRef scope,string plan,string partner,string choiceId,string blessingId,Revision expected,string intent);
     Result<Unit> Rebirth(ScopeRef scope,string plan,string partner,Revision expected,string intent);

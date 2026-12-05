@@ -96,6 +96,21 @@ namespace Aura.Core.Api.Combat.Careers
         IReadOnlyList<string> NegativeBuffs();
     }
 
+    /// <summary>Identifies the payer's original native turn. The first committed paid card shares one claim across all observing providers.</summary>
+    public interface ICareerOriginalPlayerAction
+    {
+        long PlayerTurn { get; }
+        bool FirstCommittedAction { get; }
+    }
+
+    /// <summary>Writes to the original living local player's body for this action.</summary>
+    public interface ICareerLocalBody
+    {
+        void IncreaseBodyMaximum(int amount);
+        /// <summary>Waits within the original payer's battle turn and live body. Readiness may be retried; execution is entered once.</summary>
+        void ContinueWhenReady(string name,Func<ICareerBoardTurn,bool> ready,Action<ICareerBoardTurn> apply);
+    }
+
     public interface ICareerRuleApi
     {
         Result<Revision> Register(CareerRule rule,Action<ICareerTurn> handler);

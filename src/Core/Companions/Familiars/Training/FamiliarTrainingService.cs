@@ -224,37 +224,55 @@ internal sealed partial class FamiliarSelectionService
         }
         public Result<int> GetRunEffectAmount(ScopeRef adventure,string plan,string kind)
         {
-            var access=Check(adventure,plan,false);if(!access.IsSuccess)return Result<int>.Failure(access.Error);
             if(adventure.Kind!=ScopeKind.Adventure||!TrainingCatalog.Name(kind))return TrainingFail<int>(CoreErrorCode.InvalidInput,"需要原冒险和具名使魔效果。");
+            return ReadDeparture(adventure,plan,0,(rules,growth,final)=>SelectedEffects(rules,growth,final)
+                .Where(row=>(string?)row.Effect["kind"]==kind).Sum(row=>(int?)row.Effect["amount"]??0));
+        }
+        public Result<IReadOnlyList<FamiliarRunEffect>> GetRunEffects(ScopeRef scope,string plan)
+            =>ReadDeparture<IReadOnlyList<FamiliarRunEffect>>(scope,plan,Array.Empty<FamiliarRunEffect>(),EffectRows);
+        private Result<T> ReadDeparture<T>(ScopeRef scope,string plan,T empty,Func<TrainingCatalog,IEnumerable<string>,string,T> read)
+        {
+            var access=Check(scope,plan,false);if(!access.IsSuccess)return Result<T>.Failure(access.Error);
+            ScopeRef adventure=scope;
+            if(scope.Kind==ScopeKind.Battle&&service.battleCards.Current.Equals(scope)&&FightManager.Instance is FightManager fight&&!fight.IsFake&&
+                !Witch.UI.Window.FightUI.IsReset&&service.TrainingAdventure() is ScopeRef parent&&service.scopes.Contains(parent,scope))adventure=parent;
+            if(adventure.Kind!=ScopeKind.Adventure||!service.TrainingAdventure().Equals(adventure))
+                return TrainingFail<T>(CoreErrorCode.SourceUnavailable,"需要该玩家当前真实战斗或原冒险。");
             var choice=service.TrainingSelection(adventure);
-            if(choice==null)return TrainingFail<int>(CoreErrorCode.SourceUnavailable,"该成员的原冒险使魔准入尚不可读。");
-            if(choice.Training==null||!choice.Training.TryGetValue(plan,out string signature))return Result<int>.Success(0);
+            if(choice==null)return TrainingFail<T>(CoreErrorCode.SourceUnavailable,"该成员的原冒险使魔准入尚不可读。");
+            if(choice.Training==null||!choice.Training.TryGetValue(plan,out string signature))return Result<T>.Success(empty);
             if(service.originalAwardInputs.TryGetValue((adventure,plan),out var frozen)&&frozen.Player==owner.LocalPlayer.Id&&frozen.Profile==access.Value&&
                 frozen.Choice==choice.Operation&&frozen.Partner==choice.Partner&&frozen.Signature==signature&&service.sourceHistory.TryGetValue(signature,out var catalog))
-                return EffectAmount(catalog,frozen.Growth,frozen.Final,kind);
+            {
+                try{return Result<T>.Success(read(catalog,frozen.Growth,frozen.Final));}
+                catch(Exception ex){return TrainingFail<T>(CoreErrorCode.NeedsReconciliation,ex.GetBaseException().Message);}
+            }
             return service.trainingStore!.Read(owner.LocalPlayer,access.Value,plan,(doc,_)=>
             {
                 var run=doc["runs"]?[choice.Operation];
                 if((string?)run?["raw"]!=choice.Partner||(string?)run?["signature"]!=signature||
                     run?["original"]?.ToObject<FamiliarBody>() is not FamiliarBody original)throw new InvalidDataException("本人原冒险出发凭据不可读。");
                 var source=service.ReadRules(doc,plan,signature);original.Validate(source);
-                var sum=EffectAmount(source,original.Growth,original.Final,kind);if(!sum.IsSuccess)throw new InvalidDataException(sum.Error.Message);
-                return sum.Value;
+                return read(source,original.Growth,original.Final);
             });
         }
-        private static Result<int> EffectAmount(TrainingCatalog rules,IEnumerable<string> growth,string final,string kind)
+        private static IEnumerable<(string Blessing,int Index,JToken Effect)> SelectedEffects(TrainingCatalog rules,IEnumerable<string> growth,string final)
         {
-            try
+            foreach(string id in growth.Concat(final.Length==0?Array.Empty<string>():new[]{final}))
             {
-                var selected=growth.Concat(final.Length==0?Array.Empty<string>():new[]{final});
-                int amount=0;
-                foreach(string id in selected)
-                {
-                    if(!rules.Traits.TryGetValue(id,out var trait))throw new InvalidDataException("原出发祝福在原规则中缺失。");
-                    amount=checked(amount+trait.Effects.Where(e=>(string?)e["kind"]==kind).Sum(e=>(int?)e["amount"]??0));
-                }
-                return Result<int>.Success(amount);
-            }catch(Exception e){return TrainingFail<int>(CoreErrorCode.NeedsReconciliation,e.GetBaseException().Message);}
+                if(!rules.Traits.TryGetValue(id,out var trait))throw new InvalidDataException("原出发祝福在原规则中缺失。");
+                for(int i=0;i<trait.Effects.Count;i++)yield return (id,i,trait.Effects[i]);
+            }
+        }
+        private static IReadOnlyList<FamiliarRunEffect> EffectRows(TrainingCatalog rules,IEnumerable<string> growth,string final)
+        {
+            var rows=new List<FamiliarRunEffect>();
+            foreach(var (id,index,e) in SelectedEffects(rules,growth,final))
+            {
+                var parameters=e["parameters"]?.ToObject<Dictionary<string,string>>()??new Dictionary<string,string>(StringComparer.Ordinal);
+                rows.Add(new FamiliarRunEffect(id,index,(string)e["kind"]!,(string?)e["value"]??"",(int?)e["amount"]??0,parameters));
+            }
+            return rows.AsReadOnly();
         }
         private Result<Unit> Edit(ScopeRef scope,string plan,string intent,Revision expected,string[] input,Action<JObject,TrainingCatalog> mutation)
         {

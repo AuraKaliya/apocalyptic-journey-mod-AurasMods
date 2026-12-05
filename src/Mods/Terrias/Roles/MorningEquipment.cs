@@ -5,7 +5,7 @@ using Aura.Core.Api.Combat.Careers;
 
 namespace Terrias.Roles;
 
-internal static partial class LoneerMorning
+internal sealed partial class LoneerMorning
 {
     private static readonly string[][] StartingCurses={
         new[]{"cursecard_11"},new[]{"cursecard_2"},new[]{"cursecard_6"},new[]{"cursecard_10"},
