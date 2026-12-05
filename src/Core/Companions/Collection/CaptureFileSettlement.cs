@@ -72,9 +72,9 @@ namespace Aura.Core.Companions.Collection
         private static bool Satisfies(string stage,CaptureFileState state)=>stage switch
         {
             "reserve"=>state==CaptureFileState.Reserved,
-            "individual"=>state==CaptureFileState.AwaitingWorld||state==CaptureFileState.Owned,
-            "release"=>state==CaptureFileState.Released||state==CaptureFileState.AwaitingWorld||state==CaptureFileState.Owned,
-            "settle"=>state==CaptureFileState.Owned,
+            "individual"=>state is CaptureFileState.AwaitingWorld or CaptureFileState.Owned or CaptureFileState.Consumed,
+            "release"=>state is CaptureFileState.Released or CaptureFileState.AwaitingWorld or CaptureFileState.Owned or CaptureFileState.Consumed,
+            "settle"=>state is CaptureFileState.Owned or CaptureFileState.Consumed,
             "hold"=>state==CaptureFileState.AwaitingWorld,
             _=>false
         };
@@ -118,6 +118,7 @@ namespace Aura.Core.Companions.Collection
                     r.FileRevision=a.Revision;RollOnce(r);break;
                 case nameof(CaptureFileState.AwaitingWorld):
                 case nameof(CaptureFileState.Owned):
+                case nameof(CaptureFileState.Consumed):
                     r.FileRevision=a.Revision;
                     if(!r.Passed){r.Status=CaptureStatus.NeedsReconciliation;r.Reason="The file has an individual without its original successful roll.";break;}
                     if(r.Retired&&a.Stage=="settle"){r.Work="";r.FileSettled=true;r.Status=CaptureStatus.Captured;}

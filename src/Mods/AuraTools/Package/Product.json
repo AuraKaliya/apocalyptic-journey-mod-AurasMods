@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "productId": "AuraTools",
-  "productVersion": "0.1.42",
+  "productVersion": "0.1.43",
   "requiredApi": {
-    "minInclusive": "0.1.91",
+    "minInclusive": "0.1.92",
     "maxExclusive": "0.2.0"
   },
   "modules": [
@@ -72,7 +72,9 @@
         "Companions.Collection",
         "Companions.Training"
       ],
-      "optionalCapabilities": []
+      "optionalCapabilities": [
+        "Companions.Ascension"
+      ]
     },
     {
       "id": "Bundled.Skill.official.career_1.careercard_1",

@@ -8,7 +8,7 @@ using Aura.Core.Api.Presentation;
 
 namespace AuraTools.Presentation;
 
-public sealed class SpiritTrainingPanel : ICoreModule
+public sealed partial class SpiritTrainingPanel : ICoreModule
 {
     private IViewApi views=null!;
     private ICompanionTrainingApi training=null!;
@@ -25,6 +25,7 @@ public sealed class SpiritTrainingPanel : ICoreModule
         var t=session.GetService<ICompanionTrainingApi>();if(!t.IsSuccess)return Result<Unit>.Failure(t.Error);
         var c=session.GetService<ICompanionCollectionApi>();if(!c.IsSuccess)return Result<Unit>.Failure(c.Error);
         views=v.Value;training=t.Value;collections=c.Value;
+        var rankService=session.GetService<ICompanionAscensionApi>();if(rankService.IsSuccess)ranks=rankService.Value;
         var view=views.RegisterView(new ViewDefinition("SpiritTraining","1",ScopeKind.Runtime,
             new MountSpec(ViewSurface.Overlay,new ViewRect(.14f,.10f,.86f,.88f)),capturesInput:true),Render,(context,input)=>
         {
@@ -88,6 +89,7 @@ public sealed class SpiritTrainingPanel : ICoreModule
                 {feedback=receipt.IsSuccess?"已保存，个体修订 "+receipt.Value.After+"。下次合法出战采用此配置。":receipt.Error.Message;mode="";}
                 string intent()=>"training/"+Guid.NewGuid().ToString("N");
                 Text(model.DisplayName+"　等级 "+model.Level+"　速度 "+model.Speed);
+                if(mode.Length==0&&ranks!=null)Button("归元与锁定",()=>{mode="rank/select";rankMaterials.Clear();rankQuote=null;rankPage=0;feedback="";});
                 if(mode=="")
                 {
                     Text("元素　"+ElementName(model.Element)+"　　被动　"+Name(model.Passive));
@@ -98,6 +100,7 @@ public sealed class SpiritTrainingPanel : ICoreModule
                     foreach(var node in model.UnlockPlan.OrderBy(n=>n.Stage))
                         Text("等级 "+node.RequiredLevel+"　"+Name(node.Ability)+"　"+(node.Unlocked?"已解锁":"待解锁"));
                 }
+                else if(mode.StartsWith("rank/",StringComparison.Ordinal))DrawAscension(Text,Button);
                 else if(mode=="element")
                 {
                     foreach(string e in model.AvailableElements)Button(ElementName(e),()=>Apply(training.SetElement(collection,individual,model.Revision,e,intent())));

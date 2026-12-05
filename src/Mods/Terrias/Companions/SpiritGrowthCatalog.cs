@@ -66,5 +66,6 @@ internal static class SpiritGrowthCatalog
             new CompanionSpeciesGrowth("terrias.boss_orbit_mirror_array","Terrias_terrias_boss_orbit_mirror_array","*",new CompanionOrigins(13,13,8,10),new CompanionOrigins(28,30,18,24),0.9,0.9,0.9,0.9),
             new CompanionSpeciesGrowth("terrias.boss_saint_wuna","Terrias_terrias_boss_saint_wuna","*",new CompanionOrigins(18,18,8,10),new CompanionOrigins(38,38,18,26),0.9,0.9,0.9,0.9),
             new CompanionSpeciesGrowth("terrias.boss_second_sun_last_day","Terrias_terrias_boss_second_sun_last_day","*",new CompanionOrigins(17,16,9,12),new CompanionOrigins(36,35,20,29),0.9,0.9,0.9,0.9),
-        },new[]{20,40,80},4,new[]{new CapturedGrowthBudget(28,64),new CapturedGrowthBudget(36,80),new CapturedGrowthBudget(44,100)});
+        },new[]{20,40,80},4,new[]{new CapturedGrowthBudget(28,64),new CapturedGrowthBudget(36,80),new CapturedGrowthBudget(44,100)})
+        .WithAscension(new CompanionAscensionPolicy(new[]{1,2,4,8,16},new[]{2,6,12,20,30},10,20));
 }

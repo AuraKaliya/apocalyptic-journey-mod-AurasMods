@@ -18,6 +18,7 @@ namespace Aura.Core.Companions
         private sealed class DeployRequest
         {
             public string Collection="",Rule="",RuleSignature="",Individual="",Species="",Fingerprint="",Play="",Card="";
+            public int RankValue;public int[]? RankOrigins;
             public string GrowthProfile="";
             public int GrowthLevel,GrowthAptitude;
             public FormGrowthEvidence? GrowthForm;
@@ -57,6 +58,8 @@ namespace Aura.Core.Companions
             if(s.Growth!=null)
             {
                 result.GrowthProfile=s.Growth.Profile;result.GrowthLevel=s.Growth.Level;result.GrowthAptitude=s.Growth.Aptitude;
+                result.RankValue=s.Growth.RankValue;
+                if(s.Growth.RankAllocation is {} allocation)result.RankOrigins=new[]{allocation.Magic,allocation.Spirit,allocation.Luck,allocation.Perception};
                 var f=s.Growth.OriginalForm;
                 if(f!=null)result.GrowthForm=new FormGrowthEvidence{Source=f.Source,Variant=f.Variant,Rarity=f.Rarity,Health=f.BaseHp,Attack=f.BaseAttack,Armor=f.BaseDefense};
             }
@@ -103,11 +106,16 @@ namespace Aura.Core.Companions
                 var form=FindSpecies(plan,p.Species,variant)??(raw==null?null:FromCapture(plan,p.Species,variant,raw.Source,raw.Rarity,raw.Health,raw.Attack,raw.Armor));
                 if(form==null||form.Id!=p.GrowthProfile||p.GrowthLevel<1||p.GrowthLevel>plan.MaximumLevel||p.GrowthAptitude<0||p.GrowthAptitude>100)
                     return Fail<WireUnit>(CoreErrorCode.InvalidInput,"原形成长档案、等级或资质不匹配。");
-                var resolved=Evaluate(plan,form,p.Individual,p.GrowthLevel,0,p.GrowthAptitude,p.GrowthLevel,kit.Origins);
+                CompanionOrigins? rankAllocation=null;
+                if(p.RankOrigins!=null){if(p.RankOrigins.Length!=4)return Fail<WireUnit>(CoreErrorCode.InvalidInput,"出战归元分配缺少原有列。");
+                    rankAllocation=new CompanionOrigins(p.RankOrigins[0],p.RankOrigins[1],p.RankOrigins[2],p.RankOrigins[3]);}
+                if(plan.Ascension==null?p.RankValue!=0||p.RankOrigins!=null:!ValidAllocation(plan.Ascension,p.RankValue,rankAllocation))
+                    return Fail<WireUnit>(CoreErrorCode.InvalidInput,"原精灵的星级或分配超出已登记规则。");
+                var resolved=Evaluate(plan,form,p.Individual,p.GrowthLevel,0,p.GrowthAptitude,p.GrowthLevel,kit.Origins,p.RankValue,rankAllocation);
                 Add(resolved.Attributes,1);data.AbsoluteGrowth=true;data.IntentEnergy=checked(kit.Energy+resolved.IntentEnergy);
                 components.Add(GrowthTerm(resolved));
             }
-            else if(p.GrowthProfile!=""||p.GrowthLevel!=0||p.GrowthAptitude!=0||p.GrowthForm!=null)return Fail<WireUnit>(CoreErrorCode.Conflict,"出战规则没有这份成长档案。");
+            else if(p.GrowthProfile!=""||p.GrowthLevel!=0||p.GrowthAptitude!=0||p.GrowthForm!=null||p.RankValue!=0||p.RankOrigins!=null)return Fail<WireUnit>(CoreErrorCode.Conflict,"出战规则没有这份成长档案。");
             foreach(var part in p.Contributions.OrderBy(x=>x.Slot.Length>0).ThenBy(x=>x.Slot.Length>0?x.Slot:x.Rule,StringComparer.Ordinal))
             {
                 bool gear=part.Slot.Length!=0;

@@ -812,6 +812,8 @@ ICareerFormTurn.AvailableForms 按本地真实职业表与解锁状态返回可�
 
 ### 精灵意图目录
 
+精灵个人资源另有 `Companions.Ascension`。出战成长声明用 `WithAscension` 提供星级和分配规则，`ICompanionAscensionApi` 提供本人材料预览、逐单确认与复核、锁定和本源分配。消费、归还装备和材料的原捕获终态同存；原已受理出战沿用自己的完整配置。[归元契约](../../src/Core/Public/Companions/Training/CompanionAscension.cs) · [规则与算例](../Terrias内容/精灵归元与本源分配.md)
+
 同属个人收藏的培养能力 `Companions.Training` 提供 `ICompanionTrainingApi`。提供者用 `CompanionTrainingCatalog` 登记两份按版本与摘要核实的种族培养、元素原表。前端用 `ListCollections`、`GetTraining` 读取本人的个体和可用配置，`EquipIntent`、`EquipPassive`、`SetElement` 需要个体修订及意图号。各次出战的真实身体、已学习来源、原行动和受益人另有房主核对。批量首发使用 `GetBirthProfile` 核对原种族、原初始技能、被动和实战元素处理器是否齐备，缺项返回具体原因。[精灵个人培养与实战被动](../Terrias内容/精灵个人培养与实战被动.md)
 
 `ICompanionIntentApi` 对应能力 `Companions.IntentCatalog`。提供者登记自己的已发布资源，可以使用原回执显式更新或撤销。物种与变体查询返回原种族的攻防权重、候选、回退项和资源身份。实际战斗按选择时的出生代、原技能与目标处理多槽出手，等待恢复、实付和冷却归房主确认。参见[精灵原生意图与种族倾向](../Terrias内容/精灵原生意图与种族倾向.md)。

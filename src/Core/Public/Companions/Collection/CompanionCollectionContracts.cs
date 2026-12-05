@@ -7,7 +7,7 @@ using Aura.Core.Api.Operations;
 
 namespace Aura.Core.Api.Companions
 {
-    public enum CaptureFileState { Reserved, Owned, Released, AwaitingWorld }
+    public enum CaptureFileState { Reserved, Owned, Released, AwaitingWorld, Consumed }
     public sealed class CompanionCollectionDefinition
     {
         public string LocalId { get; }

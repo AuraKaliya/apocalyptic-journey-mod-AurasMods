@@ -44,6 +44,12 @@ namespace Aura.Core.Companions.Collection
                         (string?)row["id"]!=Key((string)body["player"]!,(string)body["collection"]!,capture.Name)||
                         !Enum.TryParse((string?)row["state"],out CaptureFileState state)||!Enum.IsDefined(typeof(CaptureFileState),state))throw new InvalidDataException("Invalid capture identity or state.");
                     if((state==CaptureFileState.Owned||state==CaptureFileState.AwaitingWorld)&&!(individuals[(string)row["id"]!] is JObject))throw new InvalidDataException("Recorded capture has no individual.");
+                    if(state==CaptureFileState.Consumed&&(individuals[(string)row["id"]!]!=null||row["consumption"] is not JObject proof||
+                        !CaptureLedger.DigestId((string?)proof["operation"]??"")||!CaptureLedger.DigestId((string?)proof["target"]??"")||
+                        (string?)proof["target"]==(string?)row["id"]||proof["originalRevision"]?.Type!=JTokenType.Integer||(long)proof["originalRevision"]!<1||
+                        body["development"]?["ascensions"]?[(string)proof["operation"]!] is not JObject receipt||(string?)receipt["target"]!=(string?)proof["target"]||
+                        receipt["materials"] is not JArray materials||materials.Count(v=>v.Value<string>()==(string?)row["id"])!=1))
+                        throw new InvalidDataException("归元材料与原捕获的消耗凭据不一致。");
                 }
                 foreach(var individual in individuals.Properties())
                 {
@@ -130,6 +136,7 @@ namespace Aura.Core.Companions.Collection
                 {
                     if((string?)row["target"]!=target||(string?)row["species"]!=species||(string?)row["id"]!=individual)return Fail<CaptureFileEvidence>(CoreErrorCode.Conflict,"The same capture ID names a different target or species.");
                     var prior=(CaptureFileState)Enum.Parse(typeof(CaptureFileState),(string)row["state"]!);already=prior==next||next==CaptureFileState.Reserved||!suspend&&prior==CaptureFileState.Owned&&next==CaptureFileState.AwaitingWorld;
+                    if(prior==CaptureFileState.Consumed)return Result<CaptureFileEvidence>.Success(new CaptureFileEvidence(capture,collection,target,individual,player,prior,doc.Value.Revision));
                     if(requireIndividual&&prior!=CaptureFileState.AwaitingWorld&&prior!=CaptureFileState.Owned)return Fail<CaptureFileEvidence>(CoreErrorCode.NeedsReconciliation,"The original individual has no durable file proof.");
                     if(!already&&prior!=CaptureFileState.Reserved&&!(prior==CaptureFileState.AwaitingWorld&&next==CaptureFileState.Owned)&&!(suspend&&prior==CaptureFileState.Owned))return Fail<CaptureFileEvidence>(CoreErrorCode.Conflict,"The original capture was already finalized.");
                 }

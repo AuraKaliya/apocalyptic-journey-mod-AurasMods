@@ -74,6 +74,11 @@ namespace Aura.Core.Api.Companions
         public IReadOnlyList<int> VictoryExperienceByRarity {get;}
         public int ReserveDivisor {get;}
         public IReadOnlyList<CapturedGrowthBudget> CapturedBudgets {get;}
+        public CompanionAscensionPolicy? Ascension {get;private set;}
+        public CompanionGrowthPlan WithAscension(CompanionAscensionPolicy policy)
+        {
+            var result=(CompanionGrowthPlan)MemberwiseClone();result.Ascension=policy??throw new ArgumentNullException(nameof(policy));return result;
+        }
         public CompanionGrowthPlan(int maximumLevel,int baseExperience,int linearExperience,int quadraticDivisor,double aptitudeMean,
             double aptitudeDeviation,int defaultAptitude,double minimumGrowth,double maximumGrowth,OriginConversion health,
             OriginConversion attack,OriginConversion armor,OriginConversion energy,IEnumerable<CompanionSpeciesGrowth> species,
@@ -102,6 +107,8 @@ namespace Aura.Core.Api.Companions
         public CompanionAttributes Attributes {get;}
         public int IntentEnergy {get;}
         internal CapturedForm? OriginalForm {get;set;}
+        internal int RankValue {get;set;}
+        internal CompanionOrigins? RankAllocation {get;set;}
         internal CompanionGrowthSnapshot(string individual,string profile,int level,int experience,int needed,int aptitude,int evaluated,
             CompanionOrigins origins,CompanionAttributes attributes,int energy)
         {Individual=individual;Profile=profile;Level=level;Experience=experience;NextLevelExperience=needed;Aptitude=aptitude;

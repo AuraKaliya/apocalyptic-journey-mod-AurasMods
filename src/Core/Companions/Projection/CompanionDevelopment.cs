@@ -35,7 +35,9 @@ namespace Aura.Core.Companions
             string prior=Hash(r.LocalId,r.Collection,r.Name,r.Kind.ToString(),Invariant(r.Attributes.Health),Invariant(r.Attributes.Attack),
                 Invariant(r.Attributes.Defense),Invariant(r.Attributes.Actions),Invariant(r.MaximumLevel),r.Slot??"",r.Set??"",Invariant(r.Pieces),r.Species??"",r.PartnerDefinition??"",r.UseCapturedForm.ToString());
             if(r.EquipmentMaterial!=null)prior=Hash(prior,r.EquipmentMaterial);
-            return r.Growth==null?prior:Hash(prior,JsonConvert.SerializeObject(r.Growth,Formatting.None));
+            if(r.Growth==null)return prior;
+            var growth=JObject.FromObject(r.Growth);if(r.Growth.Ascension==null)growth.Remove(nameof(CompanionGrowthPlan.Ascension));
+            return Hash(prior,growth.ToString(Formatting.None));
         }
         private static bool ValidRule(CompanionRule r)
         {
