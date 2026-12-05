@@ -95,6 +95,7 @@ namespace Aura.Core.Combat.Careers
         {
             try
             {
+                ObserveGazeNative(target,id);
                 if(target==null||FightManager.Instance?.statuses.TryGetValue(target.InstanceId,out var actual)!=true||!ReferenceEquals(actual,target))return;
                 foreach(var a in active.Values.ToArray())if(a.Rule.Spec.WatchedBuffs.Contains(id))Send(a,CareerMoment.BuffChanged,id);
             }

@@ -52,7 +52,7 @@ internal sealed partial class CareerRuleService
         m==DifficultyMoment.CardCostAddition||m==DifficultyMoment.BattleEnergyMaximum;
     private HardPlayer? PersonalHardSeat()
     {
-        if(!scopes.ProfileReady||cards.Current is not ScopeRef scope||!scopes.IsLive(scope)||!hardRules.Values.Any(e=>PersonalRule(e.Rule.Moment)))return null;
+        if(!scopes.ProfileReady||cards.Current is not ScopeRef scope||!scopes.IsLive(scope)||gazeRules.Count==0&&!hardRules.Values.Any(e=>PersonalRule(e.Rule.Moment)))return null;
         var fight=FightManager.Instance;var player=FightPlayer.Instance;var role=RoleTable.Instance;
         var page=UIManager.Instance?.GetUI<FightUI>("FightUI");
         if(fight==null||fight.IsFake||fight.fightType==FightType.None||fight.fightType==FightType.Win||fight.fightType==FightType.Escape||fight.fightType==FightType.Loss||
@@ -107,6 +107,7 @@ internal sealed partial class CareerRuleService
         if(fromNetwork||w==null||signal!="StartRound"+w.Seat.Body.InstanceId||!OriginalSeat(w.Seat)||!ReferenceEquals(w.Page,UIManager.Instance?.GetUI<FightUI>("FightUI"))||w.Seat.Fight.fightType!=FightType.Player||
             !ReferenceEquals(NativeTurn.GetValue(w.Seat.Fight),w.Turn)||w.Seat.Body.state!=IStatusManager.State.Default||!w.Seat.Started.Add(w.Turn))return null;
         var seat=w.Seat;long number=++seat.Round;
+        BeginGazeTurn(seat,w.Turn);
         var rule=hardRules.Values.Where(e=>e.Rule.Moment==DifficultyMoment.BurnCardEveryPersonalTurns&&number%e.Rule.Amount==0)
             .OrderBy(e=>e.Provider,StringComparer.Ordinal).ThenBy(e=>e.Rule.LocalId,StringComparer.Ordinal).ToArray();
         if(rule.Length==0||cards.Source is not NativeCombatCards native)return null;
@@ -193,6 +194,7 @@ internal sealed partial class CareerRuleService
     }
     private bool DifficultyQuoteReady(ScopeRef scope)
     {
+        if(!GazePriceReady(scope))return false;
         if(!hardRules.Values.Any(r=>r.Rule.Moment==DifficultyMoment.CardCostAddition)||FightManager.Instance==null||
             FightManager.Instance.IsFake||!scopes.IsLive(scope)||!cards.Current.Equals(scope))return true;
         var room=network.CurrentMembership;

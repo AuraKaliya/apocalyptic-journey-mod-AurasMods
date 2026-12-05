@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "productId": "Terrias",
-  "productVersion": "0.1.68",
+  "productVersion": "0.1.69",
   "requiredApi": {
-    "minInclusive": "0.1.68",
+    "minInclusive": "0.1.69",
     "maxExclusive": "0.2.0"
   },
   "modules": [
@@ -143,6 +143,18 @@
         "Hosting.ModuleLifecycle",
         "Combat.Difficulties"
       ]
+    },
+    {
+      "id": "AbyssGaze",
+      "assembly": "Runtime/Terrias.Runtime.dll",
+      "entryType": "Terrias.Adventure.AbyssGaze",
+      "dependsOn": [],
+      "requiredCapabilities": [
+        "Hosting.ModuleLifecycle",
+        "Combat.Difficulties",
+        "Combat.Cards"
+      ],
+      "optionalCapabilities": []
     }
   ],
   "resources": [

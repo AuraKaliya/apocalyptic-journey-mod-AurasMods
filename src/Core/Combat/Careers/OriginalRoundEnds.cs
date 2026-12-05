@@ -100,7 +100,7 @@ internal sealed partial class CareerRuleService
             while(true)
             {
                 var previous=endWindow;
-                try{endWindow=OriginalEndLive(w)?w:null;if(!original.MoveNext())yield break;}
+                try{endWindow=OriginalEndLive(w)?w:null;if(endWindow!=null)GazeNativeEnding(w);if(!original.MoveNext())yield break;}
                 finally{endWindow=previous;}
                 yield return original.Current;
             }
@@ -116,6 +116,8 @@ internal sealed partial class CareerRuleService
     private static void SendingRoundEnd(string __0,bool __1)
     {
         var service=CareerScriptBridge.Current;var w=service?.endWindow;
+        if(!__1&&service!=null&&w!=null&&w.Event==__0&&service.OriginalEndLive(w)&&w.Body.fatherObject is FightPlayer)
+            service.EndGazeTurn(w.Scope,w.Body,w.Turn);
         if(__1||service==null||w==null||w.Event!=__0||!service.OriginalEndLive(w)||!service.IsFieldAuthority||
             w.Body.fatherObject is not Partner||service.FieldOwner(w.Body) is not string actor||actor==service.scopes.LocalPlayer.Id)return;
         try

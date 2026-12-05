@@ -110,6 +110,7 @@ internal sealed partial class CareerRuleService
         scopes.Changed+=OpenDifficultyField;
         hardHooks=new Harmony(DifficultyPatch);
         AttachBoundaryDifficulties(hardHooks);
+        AttachGaze(hardHooks);
         hardHooks.Patch(AccessTools.Method(typeof(RoleTable),"OnPropertyChanged"),prefix:new HarmonyMethod(typeof(CareerRuleService),nameof(ObserveOriginalLoss)));
         AttachPersonalDifficulties(hardHooks);
         hardHooks.Patch(AccessTools.Method(typeof(EnemyManager),nameof(EnemyManager.AddEnemy)),
@@ -120,6 +121,7 @@ internal sealed partial class CareerRuleService
     private void CloseDifficulties()
     {
         cards.OriginalPricesAvailable=null;
+        CloseGaze();
         CloseBoundaryDifficulties();
         CloseOpeningLoss();
         scopes.Changed-=OpenDifficultyField;originalDifficultyFields.Clear();

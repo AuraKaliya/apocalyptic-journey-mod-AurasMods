@@ -54,3 +54,6 @@ origin_core_radiance,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Apply(self)
 moonlight,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Apply(self);,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Clear(self);,0,0,0,5,Mods/Terrias/ModResource/Images/Buff/Terrias/moonlight,正面,3,,,,FALSE
 
 "samsara_garden","","","","0","0","0","5","Mods/Terrias/ModResource/Images/Buff/Area/SamsaraGarden","场地","2","","","","FALSE"
+"abyss_gaze_i","","","","20","0","0","20","Icon/Buff/易怒","负面","3","","","","FALSE"
+"abyss_gaze_ii","","","","20","0","0","20","Icon/Buff/易怒","负面","3","","","","FALSE"
+"abyss_gaze_iii","","","","20","0","0","20","Icon/Buff/易怒","负面","3","","","","FALSE"
