@@ -144,6 +144,7 @@ namespace Aura.Core.Hosting.Modules
             Workshop.AttachEmoji(NetworkActions, Settings.Bind(host));
             Content.ResourcesChanged += Settings.ResourcesChanged;
             Choices = new ChoiceRouter(Scopes,log);
+            Careers.ConfigureBoard(Choices,Random,Operations,Effects);
             Shops = new ShopService(Scopes, Operations, Registrations, Choices, dataRoot, log);
             Views = new ViewHost(Scopes,log);
             var roomPanel=new RoomConsistencyPanel(Views.Bind(host),Consistency.Bind(host));

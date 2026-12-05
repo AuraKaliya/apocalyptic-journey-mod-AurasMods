@@ -543,6 +543,10 @@ sequenceDiagram
 
 `Content.CareerRules` 提供 `ICareerRuleApi`。`CareerRule` 声明本提供者的原生职业、技能、卡牌、状态、观察的 Buff 和可随职业技能授予的队伍手牌标签。`Register / Update / Withdraw` 以职业身份、语义版本、声明内容和修订管理注册。`CareerScriptBridge` 将原生职业初始化、技能使用及状态应用绑定到实际所属玩家。每次 `ICareerTurn` 只在原生回调主线程有效，可读取原出牌标签、实际实扣、状态和技能冷却。战斗内值随范围结束释放。冒险内值写入原生序列化的本人职业字段，随同一局正常存档。宿主另行区分可选择的 `ContentKind.Career` 与图鉴、头像使用的 `ContentKind.Role`。[职业 SDK](../../src/Core/Public/Combat/Careers/CareerRules.cs)
 
+SDK 0.1.15 的能力 `Content.CareerBoard` 提供 `ICareerBoardApi`。模块可读取本人、原战斗、具名职业的文本字段，订阅视图重绘，并以本提供者原生牌登记按真实出牌逐段计算的队伍抽牌规则。声明以职业、规则版本、牌定义集合和可选的原生清除状态判等。主机校核原玩家和已付款的出牌回执，每个有效效果序号只计算一次。各原受益人按自己的战斗范围、物理牌和入手回执执行。房间或成员代次改变后旧请求失效。[职业战斗接口](../../src/Core/Public/Combat/Careers/CareerBoard.cs)
+
+`ICareerBoardTurn` 扩展原职业回调，可操作本人所在战斗的卡区、物理标签、报价、状态、祝福与遗物。延后选牌保留原发起模块、原玩家、战斗、选择和必要的原生目标，状态改变时给出具体拒绝。价格回调只读，分别为资格与实扣贡献固定值，保留其他来源的优先级、冲突规则和最后上下限。实际支付回调可读取本提供者胜出的费用声明。计次抽取使用已登记的随机流及操作回执。[费用与打出](../../src/Core/Public/Combat/Cards/CombatCardContracts.cs)
+
 伙伴进战快照、捕获结算、心变与百变的归属，以及召唤牌效果怎样消费退场回执，见[伙伴投影与精灵收藏](伙伴投影与精灵收藏.md)。
 
 | 公共操作 | 输入与返回 | 玩家可以依赖的结果 |

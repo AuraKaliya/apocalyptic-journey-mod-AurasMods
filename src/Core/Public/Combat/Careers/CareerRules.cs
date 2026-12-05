@@ -4,8 +4,9 @@ using Aura.Core.Api.Operations;
 
 namespace Aura.Core.Api.Combat.Careers
 {
-    public enum CareerMoment { Initialized, BattleOpened, RoundStarted, Victory, Escape, Skill, Card, BuffApplied, BuffCleared, BuffChanged, ActionStarted, ActionResolved }
-    public enum CareerTargets { Self, Enemies, All, Selected }
+    public enum CareerMoment { Initialized, BattleOpened, RoundStarted, Victory, Escape, Skill, Card, BuffApplied, BuffCleared, BuffChanged, ActionStarted, ActionResolved,
+        CardPrepared, EquipmentPresent, EquipmentAcquired, RoundEnded, RoundDrawn, AppliedBuff }
+    public enum CareerTargets { Self, Enemies, All, Selected, Allies }
 
     /// <summary>Legacy host GameVars storing a counter by player digest or owner suffix. A bare key is accepted only in an original one-player save.</summary>
     public sealed class LegacyCareerCounter
@@ -36,6 +37,7 @@ namespace Aura.Core.Api.Combat.Careers
         public string? PartyHandSkill { get; }
         public int PartyHandCooldown { get; }
         public IReadOnlyList<LegacyCareerCounter> LegacyCounters { get; }
+        public IReadOnlyList<string> Equipment { get; }=Array.Empty<string>();
 
         public CareerRule(string career,string version,IEnumerable<string> skills,IEnumerable<string> cards,
             IEnumerable<string> buffs,IEnumerable<string> watchedBuffs,IEnumerable<string> partyHandTags,string? partyHandSkill=null,int partyHandCooldown=0,IEnumerable<string>? onceHandTags=null,IEnumerable<LegacyCareerCounter>? legacyCounters=null)
@@ -46,6 +48,9 @@ namespace Aura.Core.Api.Combat.Careers
             LegacyCounters=new List<LegacyCareerCounter>(legacyCounters??Array.Empty<LegacyCareerCounter>()).AsReadOnly();
         }
         private static IReadOnlyList<string> Freeze(IEnumerable<string> ids)=>new List<string>(ids).AsReadOnly();
+        public CareerRule(string career,string version,IEnumerable<string> skills,IEnumerable<string> cards,IEnumerable<string> buffs,IEnumerable<string> equipment)
+            :this(career,version,skills,cards,buffs,Array.Empty<string>(),Array.Empty<string>())
+        {Equipment=Freeze(equipment);}
     }
 
     /// <summary>Live only during its original, local native callback. Targeted commands reuse the native script executor.</summary>

@@ -13,7 +13,7 @@ namespace Aura.Core.Combat.Careers
 {
     internal sealed partial class CareerRuleService
     {
-        private sealed class Turn:ICareerTurn
+        private sealed partial class Turn:ICareerBoardTurn
         {
             private readonly CareerRuleService host;
             private readonly Active active;
@@ -30,11 +30,17 @@ namespace Aura.Core.Combat.Careers
                 SessionAccess source,Func<bool>? originalWindow=null)
             {this.host=host;this.active=active;this.executor=executor;this.source=source;this.originalWindow=originalWindow;Moment=moment;Definition=definition;Debit=debit;CardTags=tags??Array.Empty<string>();}
             private void Check()
-            {if(Closed||Thread.CurrentThread.ManagedThreadId!=host.scopes.ThreadId||!(originalWindow?.Invoke()??host.Live(active)))throw new InvalidOperationException("This native career callback has ended or is on a different thread.");}
+            {if(Closed||Thread.CurrentThread.ManagedThreadId!=host.scopes.ThreadId||!ExecutionGuard.CheckControl().IsSuccess||!(originalWindow?.Invoke()??host.Live(active)))throw new InvalidOperationException("This native career callback has ended or is on a different thread.");}
             private static string N(int n)=>n.ToString(CultureInfo.InvariantCulture);
             private void Choose(CareerTargets target)
             {
                 Check();
+                if(target==CareerTargets.Allies)
+                {
+                    executor.SetStatus("AllTarget");var enemies=new HashSet<string>(executor.Object.Where(x=>x!=null).Select(x=>x.InstanceId),StringComparer.Ordinal);
+                    executor.SetStatus("All");executor.Object.RemoveAll(x=>x==null||enemies.Contains(x.InstanceId));
+                    if(!executor.Object.Contains(executor.Self))executor.Object.Add(executor.Self);return;
+                }
                 string filter=target switch {CareerTargets.Self=>"Self",CareerTargets.All=>"All",CareerTargets.Enemies=>"AllTarget",CareerTargets.Selected=>"Target",_=>throw new ArgumentOutOfRangeException(nameof(target))};
                 executor.SetStatus(filter);
             }

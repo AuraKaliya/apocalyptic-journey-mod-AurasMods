@@ -133,6 +133,12 @@ namespace Aura.Core.Combat.Cards
         internal IReadOnlyList<CardCostContribution> List() => active.Values.OrderBy(d=>d.Key,StringComparer.Ordinal)
             .Select(d=>new CardCostContribution(d.Provider,d.Spec,d.Revision)).ToArray();
         internal IReadOnlyList<CostConsumption> Consumption()=>history.Concat(reservations.Values).ToArray();
+        internal static bool SameQuoteSources(CardCostQuote first,CardCostQuote second)
+        {
+            static IEnumerable<string> Sources(CardCostQuote quote)=>quote.Contributions.OrderBy(c=>c.Provider,StringComparer.Ordinal)
+                .ThenBy(c=>c.Spec.LocalId,StringComparer.Ordinal).Select(c=>JsonConvert.SerializeObject(new{c.Provider,Revision=c.Revision.Value,c.Spec}));
+            return Sources(first).SequenceEqual(Sources(second),StringComparer.Ordinal)&&first.Conflicts.SequenceEqual(second.Conflicts,StringComparer.Ordinal);
+        }
         internal static Result<Unit> Valid(CostModifierSpec? spec)
         {
             if (spec==null || string.IsNullOrWhiteSpace(spec.LocalId) || spec.LocalId.Contains("/") || spec.Multiplier<0 ||
@@ -238,7 +244,15 @@ namespace Aura.Core.Combat.Cards
         private bool Matches(Declaration d,CardRecord card,string? intent)=>d.Matches(card,intent) ||
             (d.Spec.PlayIntentId==null||d.Spec.PlayIntentId==intent) && inherited.TryGetValue(card.Id,out var copy) && copy.TryGetValue(d.Key,out var rev) && rev==d.Revision;
 
+        internal Func<CardRecord,CardCostQuote,IReadOnlyList<CardCostContribution>>? CareerPrices;
         internal CardCostQuote Quote(ScopeRef battle,OwnerRef player,CardBoard board,CardRecord card,string? intent,Revision revision,IEnumerable<CardCostContribution>? temporary=null)
+        {
+            var incoming=temporary?.ToArray()??Array.Empty<CardCostContribution>();
+            var baseQuote=Calculate(battle,player,board,card,intent,revision,temporary==null?null:incoming);
+            var prices=CareerPrices?.Invoke(card,baseQuote);
+            return prices==null||prices.Count==0?baseQuote:Calculate(battle,player,board,card,intent,revision,incoming.Concat(prices));
+        }
+        private CardCostQuote Calculate(ScopeRef battle,OwnerRef player,CardBoard board,CardRecord card,string? intent,Revision revision,IEnumerable<CardCostContribution>? temporary)
         {
             var ephemeral=(temporary??Array.Empty<CardCostContribution>()).Select(c=>new Declaration{Provider=c.Provider,Spec=c.Spec,Revision=0});
             var matches=active.Values.Where(d=>!reservations.ContainsKey(d.Key) && Matches(d,card,intent)).Concat(ephemeral.Where(d=>d.Matches(card,intent)))

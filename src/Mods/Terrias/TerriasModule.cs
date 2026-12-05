@@ -27,6 +27,8 @@ public sealed class TerriasModule : ICoreModule
         if(!progression.IsSuccess)return progression;
         var career=Roles.WunaSolar.Register(session,runtime.Value);
         if(!career.IsSuccess)return career;
+        var loneer=Roles.LoneerMorning.Register(session,runtime.Value);
+        if(!loneer.IsSuccess)return loneer;
         presentation=new TerriasViews(session);
         return presentation.Register(runtime.Value);
     }

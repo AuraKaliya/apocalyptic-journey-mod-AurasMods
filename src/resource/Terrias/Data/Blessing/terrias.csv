@@ -1,0 +1,9 @@
+Id,Weight,OwnScript,FightScript,Icon,Type,Source,Rarity,PackBelong
+唯一标识,权重,获得物品时执行的,战斗脚本,图片名称,类型,选项,稀有度,cardpack id
+forgotten_one,3,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Equipment(self);,Icon/Blessing/命运之轮,正面,技能,2,Terrias_terrias_cardpack_morning_star_overture
+dream_talker,3,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Equipment(self);,Icon/Blessing/月亮,正面,技能,2,Terrias_terrias_cardpack_morning_star_overture
+delirious_talker,3,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Equipment(self);,Icon/Blessing/癫狂之手,正面,技能,2,Terrias_terrias_cardpack_morning_star_overture
+wisher,3,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Equipment(self);,Icon/Blessing/星星,正面,技能,2,Terrias_terrias_cardpack_morning_star_overture
+unspeakable_one,3,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Equipment(self);,Icon/Blessing/猜忌之口,正面,技能,2,Terrias_terrias_cardpack_morning_star_overture
+withered_one,3,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Equipment(self);,Icon/Blessing/死灵,正面,技能,2,Terrias_terrias_cardpack_morning_star_overture
+blind_one,3,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Equipment(self);,Icon/Blessing/恐惧之眼,正面,技能,2,Terrias_terrias_cardpack_morning_star_overture

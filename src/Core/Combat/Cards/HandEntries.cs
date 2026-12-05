@@ -181,8 +181,11 @@ namespace Aura.Core.Combat.Cards
                 },(b,x)=>
                 {
                     var lines=new List<HandEntryLine>();
-                    for(int i=0;i<req.Count;i++)lines.Add(world.ExecuteLine(b,world.Read(b),stage.Operation,i,One(req),frozen.Value));
-                    b.Entries[stage.Operation]=new HandEntryReceipt(stage.Operation,lines);
+                    for(int i=0;i<req.Count;i++)
+                    {
+                        lines.Add(world.ExecuteLine(b,world.Read(b),stage.Operation,i,One(req),frozen.Value));
+                        b.Entries[stage.Operation]=new HandEntryReceipt(stage.Operation,lines);
+                    }
                 });
             }
             public Result<HandEntryReceipt> GetHandEntry(ScopeRef scope,OwnerRef owner,OperationId operation)=>world.Query(access,scope,owner,(b,x)=>

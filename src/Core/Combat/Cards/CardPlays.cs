@@ -94,8 +94,7 @@ namespace Aura.Core.Combat.Cards
             executingPlay=p.Play;executingStep=p.Play+"/"+(p.Steps.Count+1);p.Steps.Add(executingStep);
             p.Battle.Plays[p.Operation]=p.Snapshot();
             if(p.Paid&&p.Steps.Count==1)
-                try{NativeActionBegan?.Invoke(p.Battle.Scope,p.Battle.Owner,p.Play,p.Cost.InstanceId,p.Definition,p.Debit,Array.AsReadOnly(p.Tags));}
-                catch(Exception ex){Log("event=combat.action-observer-failed play="+p.Play+" reason="+ex.GetBaseException().Message);}
+                NotifyCareer(p,true);
             Append(p.Battle.Scope,"card/effect/"+executingStep,CombatCardPoints.EffectStarted,
                 new CombatCardFact(p.Battle.Scope,p.Battle.Owner,p.Cost.InstanceId,p.Definition,executingStep,CardZone.Resolving));
             Log("event=combat.card-effect play="+p.Play+" step="+executingStep+" instance="+p.Cost.InstanceId);
@@ -137,8 +136,14 @@ namespace Aura.Core.Combat.Cards
         {
             if(!attempt.Paid||attempt.CareerResolved)return;
             attempt.CareerResolved=true;
-            try{NativeActionResolved?.Invoke(attempt.Battle.Scope,attempt.Battle.Owner,attempt.Play,attempt.Cost.InstanceId,attempt.Definition,attempt.Debit,Array.AsReadOnly(attempt.Tags));}
-            catch(Exception ex){Log("event=combat.action-observer-failed play="+attempt.Play+" reason="+ex.GetBaseException().Message);}
+            NotifyCareer(attempt,false);
+        }
+        private void NotifyCareer(PlayAttempt p,bool beginning)
+        {
+            var priorQuote=DispatchQuote;var priorId=DispatchPlay;DispatchQuote=p.Cost;DispatchPlay=p.Play;
+            try{(beginning?NativeActionBegan:NativeActionResolved)?.Invoke(p.Battle.Scope,p.Battle.Owner,p.Play,p.Cost.InstanceId,p.Definition,p.Debit,Array.AsReadOnly(p.Tags));}
+            catch(Exception ex){Log("event=combat.action-observer-failed play="+p.Play+" reason="+ex.GetBaseException().Message);}
+            finally{DispatchQuote=priorQuote;DispatchPlay=priorId;}
         }
         private sealed partial class Bound
         {
@@ -151,7 +156,8 @@ namespace Aura.Core.Combat.Cards
                 {
                     var now=Quote(b,x,quote.InstanceId,quote.IntentId);
                     if(!now.IsSuccess)return Result<Unit>.Failure(now.Error);
-                    if(quote.AvailableEnergy!=now.Value.AvailableEnergy || quote.Debit!=now.Value.Debit || quote.Threshold!=now.Value.Threshold)
+                    if(quote.AvailableEnergy!=now.Value.AvailableEnergy || quote.Debit!=now.Value.Debit || quote.Threshold!=now.Value.Threshold ||
+                        !CostLedger.SameQuoteSources(quote,now.Value))
                         return CostLedger.Fail(CoreErrorCode.StaleRevision,"The frozen quote changed.");
                     return Playable(x,x.Find(quote.InstanceId),quote,request.TargetInstance);
                 },(b,x)=>

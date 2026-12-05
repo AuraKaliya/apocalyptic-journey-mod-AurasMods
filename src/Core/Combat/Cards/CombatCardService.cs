@@ -70,6 +70,10 @@ namespace Aura.Core.Combat.Cards
         private readonly Dictionary<ScopeRef,Battle> battles=new Dictionary<ScopeRef,Battle>();
         private readonly Dictionary<string,CostLedger> ledgers=new Dictionary<string,CostLedger>(StringComparer.Ordinal);
         internal ICombatCardHost? Source;
+        internal Func<CardRecord,CardCostQuote,IReadOnlyList<CardCostContribution>>? CareerPrices;
+        internal Func<string,IReadOnlyCollection<string>>? CareerPhysicalTags;
+        internal CardCostQuote? DispatchQuote;
+        internal string? DispatchPlay;
         private NativeCombatCards? native;
         private bool closed;
         internal CombatCardService(ScopeCatalog scopes,RegistrationRegistry registrations,OperationCoordinator operations,SessionAccess host,string dataRoot,Action<string> log)
@@ -93,6 +97,7 @@ namespace Aura.Core.Combat.Cards
             if(!battles.TryGetValue(scope,out var battle))
             {
                 if(!ledgers.TryGetValue(owner.Id,out var costs))ledgers.Add(owner.Id,costs=new CostLedger(dataRoot,owner.Id));
+                costs.CareerPrices=(card,quote)=>CareerPrices?.Invoke(card,quote)??Array.Empty<CardCostContribution>();
                 battle=new Battle(scope,owner,costs);battles.Add(scope,battle);
             }
             if(!battle.Owner.Equals(owner))return Result<Battle>.Failure(CoreErrorCode.NotAuthorized,"The battle owner changed.");

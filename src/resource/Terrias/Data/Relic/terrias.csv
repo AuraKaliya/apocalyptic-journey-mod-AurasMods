@@ -1,0 +1,7 @@
+Id,Rarity,OwnScript,FightScript,Icon,PackBelong
+唯一标识,稀有度,获得物品时执行的,战斗脚本,图片路径,cardpack id
+timeless_clock,4,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Equipment(self);,Mods/Terrias/ModResource/Images/Relic/Terrias/TimelessClock,Terrias_terrias_cardpack_morning_star_overture
+loneer_star_stone_pouch,2,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Equipment(self);,Mods/Terrias/ModResource/Images/Relic/Terrias/LoneerStarStonePouch,Terrias_terrias_cardpack_morning_star_overture
+fox_woman_harp,3,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Equipment(self);,Mods/Terrias/ModResource/Images/Relic/Terrias/FoxHarp,Terrias_terrias_cardpack_morning_star_overture
+dim_star_stone,1,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Equipment(self);,Mods/Terrias/ModResource/Images/Relic/Terrias/DimStarStone,Terrias_terrias_cardpack_morning_star_overture
+black_sun_cross,3,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Equipment(self);,Mods/Terrias/ModResource/Images/Relic/Terrias/BlackSunCross,Terrias_terrias_cardpack_morning_star_overture

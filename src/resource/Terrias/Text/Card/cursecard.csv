@@ -1,0 +1,3 @@
+Id,Type,已完成,Note,Name,Name_zh-Hant,Name_en,Name_ja,Description,Description_zh-Hant,Description_en,Description_ja
+唯一的标识（不能重复）,类型,TRUE,备注,名称,名稱,Name,名称,描述,描述,Description,説明
+abyss_deficit,诅咒,TRUE,,亏空,虧空,Deficit,欠損,抽到时，失去{0}点魔能。,抽到時，失去{0}點魔能。,"When drawn, lose {0} Mana.",引いた時、マナを{0}失う。

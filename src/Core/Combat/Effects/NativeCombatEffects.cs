@@ -33,6 +33,7 @@ namespace Aura.Core.Combat.Effects
             internal Frame? Parent;
             internal bool Owned,ActionRoot;
             internal int SettingLevel;
+            internal bool CheckCareerAmount;
             internal int SignalDepth;
         }
         private sealed class Writer
@@ -65,6 +66,7 @@ namespace Aura.Core.Combat.Effects
                 hooks.PatchSignals();
                 hooks.Patch(typeof(BuffBarUI),"AddBuff",new[]{typeof(string),typeof(int)},nameof(Add),nameof(End));
                 hooks.Patch(typeof(BuffBarUI),"AddBuff",new[]{typeof(IBuffItemConfig)},nameof(AddConfig),nameof(End));
+                hooks.Patch(typeof(BuffBarUI),"CreateNewBuff",new[]{typeof(string),typeof(int)},nameof(AdjustNewBuff));
                 hooks.Patch(typeof(BuffBarUI),"RemoveBuff",new[]{typeof(string)},nameof(Remove),nameof(End));
                 hooks.Patch(typeof(BuffItemConfig),"set_Level",new[]{typeof(int)},nameof(Level),nameof(LevelDone));
                 hooks.Patch(typeof(BuffItem),"ClearBuff",Type.EmptyTypes,nameof(Clear),nameof(End));
@@ -209,10 +211,17 @@ namespace Aura.Core.Combat.Effects
                 top.Capture.LastBuffLevel=capture.Result.BuffAfter;
             if(__state.ActionRoot)current.service.NativeComplete(capture.Result.Target.Battle,capture.Result.Operation,!capture.Failed);
         }
-        private static void Add(BuffBarUI __instance,string __0,int __1,out Frame? __state)=>
-            __state=Buff(__instance.status,__0,__1,__1<0?CombatEffectKind.RemoveBuff:CombatEffectKind.AddBuff);
-        private static void AddConfig(BuffBarUI __instance,IBuffItemConfig __0,out Frame? __state)=>
-            __state=__0==null?null:Buff(__instance.status,__0.BuffId,__0.Level,__0.Level<0?CombatEffectKind.RemoveBuff:CombatEffectKind.AddBuff);
+        private static void Add(BuffBarUI __instance,string __0,int __1,out Frame? __state)
+        {__state=Buff(__instance.status,__0,__1,__1<0?CombatEffectKind.RemoveBuff:CombatEffectKind.AddBuff);if(__state!=null)__state.CheckCareerAmount=__1>0;}
+        private static void AddConfig(BuffBarUI __instance,IBuffItemConfig __0,out Frame? __state)
+        {__state=__0==null?null:Buff(__instance.status,__0.BuffId,__0.Level,__0.Level<0?CombatEffectKind.RemoveBuff:CombatEffectKind.AddBuff);if(__state!=null)__state.CheckCareerAmount=__0!.Level>0;}
+        private static int CareerAmount(StatusManager? target,string id,int level)
+        {
+            if(level<=0||!SameBuff(target,id)||!top!.CheckCareerAmount)return level;
+            top.CheckCareerAmount=false;
+            return Careers.CareerScriptBridge.Current?.AdjustBuff(script?.Actor,id,level)??level;
+        }
+        private static void AdjustNewBuff(BuffBarUI __instance,string __0,ref int __1)=>__1=CareerAmount(__instance.status,__0,__1);
         private static void Remove(BuffBarUI __instance,string __0,out Frame? __state)=>__state=Buff(__instance.status,__0,null,CombatEffectKind.RemoveBuff);
         private static bool SameBuff(StatusManager? target,string? id)=>top!=null&&ReferenceEquals(top.Target,target)&&top.Capture.Result.ActualType==id&&
             (top.Capture.Result.Kind==CombatEffectKind.AddBuff||top.Capture.Result.Kind==CombatEffectKind.RemoveBuff);
@@ -228,10 +237,11 @@ namespace Aura.Core.Combat.Effects
             __state=SameBuff(target,id)?null:Buff(target,id,null,CombatEffectKind.RemoveBuff);
         }
         private sealed class LevelWrite{internal Frame? Owner,Nested;}
-        private static void Level(BuffItemConfig __instance,int __0,out LevelWrite? __state)
+        private static void Level(BuffItemConfig __instance,ref int __0,out LevelWrite? __state)
         {
             __state=null;int delta=__0-__instance.level;if(delta==0)return;
             var target=__instance.status as StatusManager;string id=__instance.BuffId;
+            if(delta>0)__0=(int)Math.Min(int.MaxValue,(long)__instance.level+CareerAmount(target,id,delta));
             if(SameBuff(target,id)&&top!.SettingLevel==0)
             {top.SettingLevel++;__state=new LevelWrite{Owner=top};return;}
             var frame=Buff(target,id,delta,delta<0?CombatEffectKind.RemoveBuff:CombatEffectKind.AddBuff);

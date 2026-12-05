@@ -8,3 +8,11 @@ ember,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Apply(self);,CS.Aura.Core.
 ember_cloak,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Apply(self);,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Clear(self);,1,0,0,1,Mods/Terrias/ModResource/Images/Buff/Terrias/ember_cloak,能力,2,,,,FALSE
 solar_crown,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Apply(self);,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Clear(self);,1,0,0,2,Mods/Terrias/ModResource/Images/Buff/Terrias/solar_crown,能力,3,,,,FALSE
 solar_crown_tier,,,,0,0,0,5,Mods/Terrias/ModResource/Images/Buff/Terrias/solar_crown_tier,能力,3,,,,FALSE
+star_stone_pouch,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Apply(self);,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Clear(self);,0,0,0,9,Mods/Terrias/ModResource/Images/Buff/Terrias/star_stone_pouch,特性,2,,,,TRUE
+miracle_clock,,,,0,0,0,12,Mods/Terrias/ModResource/Images/Buff/Terrias/miracle_clock,特性,2,,,,TRUE
+starlight,,,,0,0,0,30,Mods/Terrias/ModResource/Images/Buff/Terrias/starlight,能力,2,,,,FALSE
+star_blessing,,,,0,0,0,9,Mods/Terrias/ModResource/Images/Buff/Terrias/star_blessing,能力,3,,,,FALSE
+star_score,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Apply(self);,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Clear(self);,0,0,0,3,Mods/Terrias/ModResource/Images/Buff/Terrias/star_score,能力,2,,,,TRUE
+resonance,,,,0,0,0,9,Mods/Terrias/ModResource/Images/Buff/Terrias/resonance,能力,2,,,,FALSE
+star_stage,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Apply(self);,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Clear(self);,0,0,0,9,Mods/Terrias/ModResource/Images/Buff/Terrias/star_stage,能力,3,,,,FALSE
+*relic_star_stone_pouch,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Apply(self);,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Clear(self);,0,0,0,9,Mods/Terrias/ModResource/Images/Buff/Terrias/star_stone_pouch,特性,2,,,,TRUE

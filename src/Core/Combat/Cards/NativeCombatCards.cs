@@ -81,6 +81,7 @@ namespace Aura.Core.Combat.Cards
             {
                 if(data==null)return;string id=physical??(item!=null?ControlId(item):Identity(data));if(!seen.Add(id))return;
                 IEnumerable<string> tags=item!=null?item.Tags:deck.CardTags.TryGetValue(data,out var active)?active:Array.Empty<string>();
+                if(item==null&&world.CareerPhysicalTags!=null)tags=tags.Concat(world.CareerPhysicalTags(id)).Distinct(StringComparer.Ordinal);
                 var multiple=fp.Status.dynamicVariables.TryGetValue("CardCost",out var cost)?cost:1f;
                 bool usable=(!data.Vars.TryGetValue("Usable",out var u)||u!="0") && !tags.Contains("Unusable") &&
                     (item==null || item is CommonCardItem && !item.hasUse && item.status!=null && item.status.state!=IStatusManager.State.Dead && item.status.state!=IStatusManager.State.NoAction);
@@ -101,6 +102,12 @@ namespace Aura.Core.Combat.Cards
             return board;
         }
         public bool CanGenerate(string id)=>!string.IsNullOrWhiteSpace(id) && Singleton<GameConfigManager>.Instance.GetTable(DataType.Card)?.GetOneById(id)!=null;
+        internal void BurnPileCard(string physical,string owner)
+        {
+            if(!known.TryGetValue(physical,out var original))throw new InvalidOperationException("The original physical card is unavailable.");
+            Move(physical,CardZone.Removed,PilePosition.Top);
+            EventCenter.Instance.EventTrigger("BurnCard"+owner,new BurnData(original,owner));
+        }
         public string? TopDraw(bool reshuffle)
         {
             var d=FightCardManager.Instance;var ui=UI;
