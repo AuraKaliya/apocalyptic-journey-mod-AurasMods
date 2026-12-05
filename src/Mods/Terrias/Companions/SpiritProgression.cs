@@ -52,7 +52,13 @@ internal static class SpiritProgression
         var wishes=SpiritArtifactWishes.Register(session,dev.Value,gear.Value);if(!wishes.IsSuccess)return Result<Unit>.Failure(wishes.Error);
         var carry=session.GetService<ICompanionCarryApi>();if(!carry.IsSuccess)return Result<Unit>.Failure(carry.Error);
         var growth=session.GetService<ICompanionGrowthApi>();if(!growth.IsSuccess)return Result<Unit>.Failure(growth.Error);
-        var school=new SpiritSchool(dev.Value,owners.Value,combat.Value,projections.Value,scope.Value,choices.Value,views.Value,runtime.Value,gear.Value,carry.Value,growth.Value,wishes.Value);
+        var startup=session.GetService<ICompanionRosterBootstrapApi>();if(!startup.IsSuccess)return Result<Unit>.Failure(startup.Error);
+        var training=session.GetService<ICompanionTrainingApi>();if(!training.IsSuccess)return Result<Unit>.Failure(training.Error);
+        var list=startup.Value.Register(new CompanionRosterBootstrap(Collection,Deployment,1,58,"GrantAllSpiritsOnFirstLoad","SpiritCollection.v13",
+            "SpiritCollectionProfiles","Terrias/ArtifactWishes","Terrias_SpiritArtifactTruthDebitTokens",(enemy,variant)=>training.Value.GetBirthProfile(Collection,enemy,variant),
+            Storage.LegacyCollections.DecodeRoster));
+        if(!list.IsSuccess)return list;
+        var school=new SpiritSchool(dev.Value,owners.Value,combat.Value,projections.Value,scope.Value,choices.Value,views.Value,runtime.Value,gear.Value,carry.Value,growth.Value,wishes.Value,startup.Value);
         var controls=school.Register();if(!controls.IsSuccess)return controls;
         var ids=new List<string>();
         foreach(string row in new[]{"Summon","Recall","Heart","Mimic"})
@@ -102,11 +108,12 @@ internal static class SpiritProgression
         private readonly ArtifactInventoryPanel artifacts;
         private readonly ICompanionCarryApi carry;
         private readonly ICompanionGrowthApi growth;
+        private readonly ICompanionRosterBootstrapApi startup;
         private bool editDefault;
         internal SpiritSchool(ICompanionDevelopmentApi dev,ICompanionCollectionApi collections,ICompanionBattleApi battle,ICompanionProjectionApi projections,
-            IScopeLifecycle scopes,IChoiceApi choices,IViewApi views,ScopeRef runtime,ICompanionEquipmentApi gear,ICompanionCarryApi carry,ICompanionGrowthApi growth,SpiritArtifactWishes wishes)
+            IScopeLifecycle scopes,IChoiceApi choices,IViewApi views,ScopeRef runtime,ICompanionEquipmentApi gear,ICompanionCarryApi carry,ICompanionGrowthApi growth,SpiritArtifactWishes wishes,ICompanionRosterBootstrapApi startup)
         {this.dev=dev;this.collections=collections;this.battle=battle;this.projections=projections;this.scopes=scopes;this.choices=choices;this.views=views;this.runtime=runtime;
-         this.carry=carry;this.growth=growth;artifacts=new ArtifactInventoryPanel(gear,dev,Collection,wishes);}
+         this.carry=carry;this.growth=growth;this.startup=startup;artifacts=new ArtifactInventoryPanel(gear,dev,Collection,wishes);}
         internal Result<Unit> Register()
         {
             var panel=views.RegisterView(new ViewDefinition("SpiritSchool","1",ScopeKind.Adventure,new MountSpec(ViewSurface.Overlay,new ViewRect(.14f,.14f,.76f,.85f)),capturesInput:true),Render,Click);
@@ -194,6 +201,7 @@ internal static class SpiritProgression
             ScopeRef? rosterScope=editDefault?null:ctx.Scope;
             var roster=carry.GetRoster(Collection,rosterScope);
             Button("CarryScope",editDefault?"默认携带队 · 切换到本局":"本局携带队 · 切换到默认",()=>{editDefault=!editDefault;return Result<Unit>.Success(Unit.Value);});
+            var first=startup.GetStatus(Collection);if(!first.IsSuccess)Label("初始发放或旧收藏待核　"+first.Error.Message);
             var owned=collections.GetCollection(Collection);if(!owned.IsSuccess)Label(owned.Error.Message);
             if(!roster.IsSuccess)Label(roster.Error.Message);
             if(roster.IsSuccess&&owned.IsSuccess)

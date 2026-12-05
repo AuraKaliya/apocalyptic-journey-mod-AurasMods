@@ -75,7 +75,7 @@ public sealed class EquipmentStatRoll
 {
     public string Stat {get;}
     public int Amount {get;}
-    internal EquipmentStatRoll(string stat,int amount){Stat=stat;Amount=amount;}
+    public EquipmentStatRoll(string stat,int amount){Stat=stat;Amount=amount;}
 }
 
 public sealed class EquipmentDrawReceipt

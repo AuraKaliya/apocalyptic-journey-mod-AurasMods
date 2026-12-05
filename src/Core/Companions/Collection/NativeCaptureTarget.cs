@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using Aura.Core.Api.Combat.Effects;
 using Aura.Core.Api.Companions;
 using Aura.Core.Api.Operations;
@@ -50,15 +51,15 @@ namespace Aura.Core.Companions.Collection
             try{var profile=Singleton<GameRuntimeData>.Instance;return profile!=null&&!profile.IsLocked(definition.Replace("*","").Trim());}
             catch(Exception){return false;}
         }
-        internal JObject ReadOriginalForm()
+        internal JObject ReadOriginalForm()=>ReadForm(enemy.dataConfig.data,definition,variant,original.InstanceId);
+        internal static JObject ReadForm(IDictionary<string,string> row,string definition,string variant,string unit)
         {
-            var row=enemy.dataConfig.data;
             string Field(string key)=>row.TryGetValue(key,out var value)?value??"":"";
             int Number(string key)=>int.TryParse(Field(key),System.Globalization.NumberStyles.Integer,System.Globalization.CultureInfo.InvariantCulture,out var value)?value:0;
             int split=definition.IndexOf('_');
             var source=definition.StartsWith("enemy_",StringComparison.Ordinal)||split<=0?"BaseGame":definition.Substring(0,split);
             var cards=Field("CardList").Split(new[]{','},StringSplitOptions.RemoveEmptyEntries).Select(x=>x.Trim()).Where(x=>x.Length!=0).Distinct(StringComparer.Ordinal);
-            return new JObject{["source"]=source,["definition"]=definition,["variant"]=variant,["unit"]=original.InstanceId,["name"]=Field("Name"),
+            return new JObject{["source"]=source,["definition"]=definition,["variant"]=variant,["unit"]=unit,["name"]=Field("Name"),
                 ["description"]=string.Join("\n",new[]{Field("Description1"),Field("Description2")}.Where(s=>s.Length!=0)),["animation"]=Field("Animation").TrimEnd('/'),
                 ["hp"]=Number("Hp"),["attack"]=Number("Attack"),["defense"]=Number("Defend"),["rarity"]=Number("Rarity"),["cards"]=new JArray(cards)};
         }

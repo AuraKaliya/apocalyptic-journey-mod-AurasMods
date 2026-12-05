@@ -114,6 +114,8 @@ namespace Aura.Core.Hosting.Modules
             Projections.Configure(Collections,Cards,NetworkActions,host,log);
             Projections.CompoundElementBridge=Careers;
             Effects.RecordOutcome+=Projections.CaptureSetHit;
+            Collections.PrepareRoster=Projections.PrepareInitialRoster;
+            Projections.RosterStorageRoot=dataRoot;
             Familiars.ConfigureBattle(Cards,Effects,Projections,Careers);
             Familiars.ConfigureTraining(Files,Operations,Projections,dataRoot);
             Familiars.ConfigureVictoryWallet(CardWallets);

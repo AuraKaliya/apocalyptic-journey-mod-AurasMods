@@ -13,7 +13,7 @@ using Aura.Core.Api.State;
 
 namespace Terrias.Storage
 {
-    internal static class LegacyCollections
+    internal static partial class LegacyCollections
     {
         private const string Kind = "SpiritCollection";
         private const int Current = 13;

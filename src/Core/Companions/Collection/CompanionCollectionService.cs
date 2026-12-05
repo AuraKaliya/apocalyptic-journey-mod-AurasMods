@@ -42,6 +42,7 @@ namespace Aura.Core.Companions.Collection
         {
             var local=Open(owner);if(!local.IsSuccess)return Result<CaptureFileEvidence>.Failure(local.Error);
             if(!definitions.TryGetValue(collection,out var definition))return Result<CaptureFileEvidence>.Failure(CoreErrorCode.SourceUnavailable,"The collection provider is absent.");
+            PrepareRoster?.Invoke(collection);
             return local.Value.Reserve(collection,definition.Capacity,capture,target,species,revision);
         }
         internal Result<CaptureFileEvidence> ApplyDecision(OwnerRef owner,string collection,string capture,string target,string species,bool passed)
@@ -50,6 +51,9 @@ namespace Aura.Core.Companions.Collection
             return passed?local.Value.Confirm(collection,capture,target,species):local.Value.Release(collection,capture,target,species);
         }
         internal Func<string,string,string,Newtonsoft.Json.Linq.JObject?>? BirthInventory;
+        internal Func<string,Result<Unit>>? PrepareRoster;
+        internal Result<CaptureCollectionFile> RosterFile(OwnerRef who)=>Open(who);
+        internal int Capacity(string collection)=>definitions.TryGetValue(collection,out var d)?d.Capacity:0;
         internal bool Declared(string collection)=>definitions.ContainsKey(collection);
         internal int CarryCapacity(string collection)=>definitions.TryGetValue(collection,out var d)?d.Handle.CarryCapacity:0;
         internal Result<CaptureFileEvidence> PrepareIndividual(OwnerRef owner,string collection,string capture,string target,string species)
@@ -95,6 +99,7 @@ namespace Aura.Core.Companions.Collection
             {
                 var health=actor.CheckRead(actor.Runtime);if(!health.IsSuccess)return Result<CompanionCollectionSnapshot>.Failure(health.Error);
                 var local=service.Open(actor.LocalPlayer);if(!local.IsSuccess)return Result<CompanionCollectionSnapshot>.Failure(local.Error);
+                service.PrepareRoster?.Invoke(id);
                 return local.Value.Read(id,service.definitions.TryGetValue(id,out var spec)?spec.Capacity:0);
             }
             public Result<CapturedIndividual> GetIndividual(string collection,string individualId)

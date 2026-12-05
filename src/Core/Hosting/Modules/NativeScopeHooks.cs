@@ -90,6 +90,7 @@ namespace Aura.Core.Hosting.Modules
             world.Scopes.ProfileReady = true;
             bool host = NetworkServer.active;
             if (newProfile || host != previousHost) world.RecoverProfile();
+            world.Projections.RefreshInitialRosters();
             previousHost = host;
         }
 

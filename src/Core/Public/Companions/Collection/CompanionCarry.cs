@@ -13,7 +13,7 @@ namespace Aura.Core.Api.Companions
         public string Name {get;} public string Description {get;} public string Animation {get;}
         public int BaseHp {get;} public int BaseAttack {get;} public int BaseDefense {get;} public int Rarity {get;}
         public IReadOnlyList<string> NativeCards {get;}
-        internal CapturedForm(string source,string definition,string variant,string unit,string name,string description,string animation,
+        public CapturedForm(string source,string definition,string variant,string unit,string name,string description,string animation,
             int hp,int attack,int defense,int rarity,IEnumerable<string> cards)
         {Source=source;Definition=definition;Variant=variant;OriginalUnit=unit;Name=name;Description=description;Animation=animation;
          BaseHp=hp;BaseAttack=attack;BaseDefense=defense;Rarity=rarity;NativeCards=Array.AsReadOnly(cards.ToArray());}

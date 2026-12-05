@@ -48,7 +48,7 @@ namespace Aura.Core.Companions
                     if(liveDefault!=null)CaptureCollectionFile.Roster(d.Body,cap,liveDefault);
                     var run=CaptureCollectionFile.Roster(d.Body,cap,key.Value);
                     for(int i=0;i<cap;i++)run[i]=new JValue(cells[i]);
-                    if(key.Value!=null&&(string?)d.Party[key.Value] is string selected&&!cells.Contains(selected,StringComparer.Ordinal))d.Party.Remove(key.Value);
+                    if(key.Value!=null&&(string?)d.Party[key.Value] is string selected&&!cells.Contains(selected,StringComparer.Ordinal))d.Party[key.Value]=JValue.CreateNull();
                     return Change(key.Value??"default",d.Revision,checked(d.Revision+1));
                 });
             }

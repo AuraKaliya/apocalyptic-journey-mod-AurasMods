@@ -169,7 +169,7 @@ namespace Aura.Core.Companions
                         if(!CaptureCollectionFile.CanDeploy(d,cap,save.Value,id))
                             return Fail<(string,long,long)>(CoreErrorCode.Conflict,"请先将该个体从仓库换入本局携带队。");
                     }
-                    if(id==null)d.Party.Remove(save.Value);else d.Party[save.Value]=id;
+                    d.Party[save.Value]=id==null?JValue.CreateNull():new JValue(id);
                     return Change(id??"",d.Revision,d.Revision+1);
                 });
             }

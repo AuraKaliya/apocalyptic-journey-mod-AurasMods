@@ -238,7 +238,7 @@ namespace Aura.Core.Companions
                 var load=!file.IsSuccess?Result<CompanionLoadout>.Failure(file.Error):file.Value.ReadDevelopment(collection,doc=>
                 {
                     CaptureGrowthParty(battle,save.Value,owner,rule,doc);
-                    if((string?)doc.Party[save.Value] is not string selected)return Result<CompanionLoadout>.Failure(Missing("No individual was selected at native battle entry."));
+                    if(CaptureCollectionFile.Selected(doc,collections.CarryCapacity(collection),save.Value) is not string selected)return Result<CompanionLoadout>.Failure(Missing("No individual was selected at native battle entry."));
                     if(!CaptureCollectionFile.CanDeploy(doc,collections.CarryCapacity(collection),save.Value,selected))
                         return Result<CompanionLoadout>.Failure(Missing("本局原选个体未占用携带位，等待玩家调整下一次出战。"));
                     var selectedLoadout=Loadout(collection,owner,selected,rule.Id,doc);

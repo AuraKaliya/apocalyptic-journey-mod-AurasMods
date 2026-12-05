@@ -64,7 +64,7 @@ internal sealed partial class CompanionProjectionService
             FightManager.Instance is not FightManager fight||fight.IsFake||RoleTable.Instance?.Id!=owner.Id||MapManager.Instance is not MapManager map||map.Level<0)return;
         int capacity=collections?.CarryCapacity(rule.Rule.Collection)??0;if(capacity<=0)return;
         var party=new GrowthParty{Save=save,Member=owner.Id,Local=battle.InstanceId,Anchor=Hash(save,Invariant(map.Level),fight.level),
-            Rule=rule.Id,Collection=rule.Rule.Collection,Signature=Signature(rule.Rule),Selected=(string?)doc.Party[save]??"",
+            Rule=rule.Id,Collection=rule.Rule.Collection,Signature=Signature(rule.Rule),Selected=CaptureCollectionFile.Selected(doc,capacity,save)??"",
             Limit=plan.MaximumLevel,First=plan.BaseExperience,Linear=plan.LinearExperience,Quadratic=plan.QuadraticDivisor,Reserve=plan.ReserveDivisor,Rewards=plan.VictoryExperienceByRarity.ToArray()};
         foreach(string? id in CaptureCollectionFile.Roster(doc.Body,capacity,save).Values<string>())
         {

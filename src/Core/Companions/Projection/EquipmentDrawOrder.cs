@@ -94,6 +94,7 @@ internal sealed partial class CompanionProjectionService
     private DrawOrder PrepareDraw(SessionAccess actor,DrawCatalog c,CaptureCollectionFile.Development data,string intent,string person)
     {
         var reg=c.Registration;var spec=reg.Definition;
+        if((string?)data.Body["initialRoster"]?["pendingWish"]?["catalog"]==reg.Id)throw new InvalidDataException("上一笔旧祈愿仍在核对本人付款凭据。");
         var state=WishState(data,reg.Id);var selected=OriginSelection(c,state);
         var orders=WishOrders(data);
         if(orders.Properties().Any(v=>v.Value is JObject val&&(string?)val["State"]=="Prepared"))

@@ -60,12 +60,16 @@ namespace Aura.Core.Companions.Collection
             if(runs[save]==null)
             {
                 var initial=(JArray)standard.DeepClone();
+                if(body["development"]?["party"] is JObject selections&&selections.Property(save)==null&&
+                    (string?)body["defaultActive"] is string first&&initial.Values<string>().Contains(first,StringComparer.Ordinal))selections[save]=first;
                 if((string?)body["development"]?["party"]?[save] is string previous&&body["individuals"]?[previous] is JObject old&&((bool?)old["settled"]??true))
                     Add(initial,previous);
                 runs[save]=initial;
             }
             return (JArray)runs[save]!;
         }
+        internal static string? Selected(Development doc,int capacity,string save)
+        {if(capacity>0)Roster(doc.Body,capacity,save);return (string?)doc.Party[save];}
         internal static bool CanDeploy(Development doc,int capacity,string save,string individual)
             =>capacity<=0||Roster(doc.Body,capacity,save).Values<string>().Contains(individual,StringComparer.Ordinal);
         private static int? Add(JArray slots,string individual)

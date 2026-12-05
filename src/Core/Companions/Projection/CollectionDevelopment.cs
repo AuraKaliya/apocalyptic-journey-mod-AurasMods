@@ -19,6 +19,7 @@ namespace Aura.Core.Companions.Collection
             var allowed=write?actor.CheckControl():actor.CheckRead(actor.Runtime);
             if(!allowed.IsSuccess)return Result<CaptureCollectionFile>.Failure(allowed.Error);
             if(write&&!Declared(collection))return Result<CaptureCollectionFile>.Failure(CoreErrorCode.SourceUnavailable,"The collection provider is absent.");
+            PrepareRoster?.Invoke(collection);
             return Open(actor.LocalPlayer);
         }
     }
@@ -109,7 +110,7 @@ namespace Aura.Core.Companions.Collection
         {
             if(!Named(intent)||!Named(provider))return Fail<CompanionDevelopmentReceipt>(CoreErrorCode.InvalidInput,"A durable change requires an explicit intent.");
             string signature=Key(action,arguments.ToString(Formatting.None)),key=Key(provider,module,intent);
-            var opened=Open(collection,true,action=="grant"||action=="select"||action=="carry-roster");if(!opened.IsSuccess)return Result<CompanionDevelopmentReceipt>.Failure(opened.Error);
+            var opened=Open(collection,true,action=="grant"||action=="select"||action=="carry-roster"||action=="initial-roster");if(!opened.IsSuccess)return Result<CompanionDevelopmentReceipt>.Failure(opened.Error);
             try
             {
                 var doc=Decode(collection,opened.Value);if(!doc.IsSuccess)return Result<CompanionDevelopmentReceipt>.Failure(doc.Error);

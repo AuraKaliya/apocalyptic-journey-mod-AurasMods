@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "productId": "Terrias",
-  "productVersion": "0.1.101",
+  "productVersion": "0.1.102",
   "requiredApi": {
-    "minInclusive": "0.1.101",
+    "minInclusive": "0.1.102",
     "maxExclusive": "0.2.0"
   },
   "modules": [
@@ -45,7 +45,8 @@
         "Companions.FamiliarTraining",
         "Companions.EquipmentDraw",
         "Companions.IntentCatalog",
-        "Companions.Training"
+        "Companions.Training",
+        "Companions.RosterBootstrap"
       ],
       "optionalCapabilities": []
     },
@@ -812,6 +813,7 @@
     {"source": "src/resource/Terrias/ModResource/Images/Buff/Loneer/renkui_3.png", "target": "ModResource/Images/Buff/Loneer/renkui_3.png"},
     {"source": "src/resource/Terrias/ModResource/Images/Buff/Loneer/renkui_4.png", "target": "ModResource/Images/Buff/Loneer/renkui_4.png"},
     {"source": "src/resource/Terrias/Resources/Companions/spirit-training.json", "target": "Resources/Companions/spirit-training.json"},
-    {"source": "src/resource/Terrias/Resources/Companions/spirit-elements.json", "target": "Resources/Companions/spirit-elements.json"}
+    {"source": "src/resource/Terrias/Resources/Companions/spirit-elements.json", "target": "Resources/Companions/spirit-elements.json"},
+    {"source": "src/resource/Terrias/Configuration.json", "target": "Configuration.json"}
   ]
 }
