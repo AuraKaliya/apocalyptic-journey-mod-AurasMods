@@ -16,6 +16,7 @@ namespace Aura.Core.Companions
         {
             public string Id="",Native="",Token="",Owner="",Controller="",Individual="",Card="",Target="",Executor="";
             public string Room="";public long Membership,Slot;public CombatTeam Team,Side;public bool Skipped;
+            public string? ControlOrigin,FormOrigin;
             [JsonIgnore] public bool CheckTarget;
         }
         private readonly Dictionary<(ScopeRef,string),ActionWire> reports=new Dictionary<(ScopeRef,string),ActionWire>();
@@ -27,7 +28,7 @@ namespace Aura.Core.Companions
         {
             var w=new ActionWire{Id=f.ActionId,Native=f.Unit.InstanceId,Token=actor.Data.Token,Owner=f.OriginalOwner?.Id??"",Controller=f.Controller?.Id??"",Individual=f.Individual??"",
                 Card=f.CardDefinition,Target=f.Target??"",Executor=f.Executor,Slot=sequence,Team=f.OriginalTeam,Side=f.ActingTeam,Skipped=f.Skipped,
-                Room=room,Membership=roomGeneration};
+                Room=room,Membership=roomGeneration,ControlOrigin=f.ControlStep,FormOrigin=f.BorrowedStep};
             var key=(f.Unit.Battle,f.ActionId);if(scopes.IsAuthority){reports[key]=w;dirty=true;}
             else {pendingReports[key]=w;reportExpiry[key]=DateTime.UtcNow.AddSeconds(30).Ticks;}
             log("event=companion.action action="+w.Id+" unit="+w.Native+" originalOwner="+w.Owner+" controller="+w.Controller+" executor="+w.Executor+" target="+w.Target+" skipped="+w.Skipped);
@@ -38,6 +39,7 @@ namespace Aura.Core.Companions
             if(f==null||!Digest(f.Id)||f.Executor!=c.Player.Id||f.Slot<1||!Named(f.Token)||!Named(f.Card)||Hash(f.Token,Invariant(f.Slot),f.Card)!=f.Id)
                 return Fail<Unit>(CoreErrorCode.NotAuthorized,"Invalid action or reporting endpoint.");
             if(!expectedReports.TryGetValue((c.Scope,f.Id),out var original))return Fail<Unit>(CoreErrorCode.SourceUnavailable,"The host has not observed the original action slot.");
+            if(original.ControlOrigin!=f.ControlOrigin||original.FormOrigin!=f.FormOrigin)return Fail<Unit>(CoreErrorCode.Conflict,"The original card effect step has changed.");
             if(original.Room!=room||original.Membership!=roomGeneration||f.Room!=room||f.Membership!=roomGeneration||
                 original.Token!=f.Token||original.Native!=f.Native||original.Slot!=f.Slot||original.Executor!=f.Executor||original.Owner!=f.Owner||original.Controller!=f.Controller||
                 original.Team!=f.Team||original.Side!=f.Side||original.Individual!=f.Individual||original.Card!=f.Card)
@@ -58,7 +60,7 @@ namespace Aura.Core.Companions
         {
             if(!actors.TryGetValue((b,f.Native),out var a)||a.Data.Token!=f.Token)return;
             actions[(b,f.Id)]=new CompanionActionFact(f.Id,a.Unit,Player(f.Owner),Player(f.Controller),f.Team,f.Side,f.Individual.Length>0?f.Individual:null,f.Card,
-                f.Target.Length>0?f.Target:null,f.Executor,f.Skipped);
+                f.Target.Length>0?f.Target:null,f.Executor,f.Skipped){ControlStep=f.ControlOrigin,BorrowedStep=f.FormOrigin};
         }
         private IReadOnlyDictionary<string,string> PublishBattle(ScopeRef scope,string member)
         {
@@ -157,6 +159,8 @@ namespace Aura.Core.Companions
             nextScan=DateTime.UtcNow.AddMilliseconds(150).Ticks;
             if(Battle is not ScopeRef b)return;
             RefreshCardTargets(b);
+            if(scopes.IsAuthority)foreach(var actor in actors.Values.Where(a=>a.Unit.Battle.Equals(b)&&a.ControlMarker!=null).ToArray())ObserveControlMarker(actor);
+            if(scopes.IsAuthority)foreach(var actor in actors.Values.Where(a=>a.Unit.Battle.Equals(b)&&a.CancelledMarker!=null).ToArray())RetryCancelledMarker(actor);
             if(!scopes.IsAuthority)
             {
                 foreach(var e in replicas.Where(x=>x.Key.Item1.Equals(b)).ToArray())ApplyReplica(b,e.Value);

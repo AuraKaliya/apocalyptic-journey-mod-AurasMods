@@ -26,10 +26,18 @@ namespace Aura.Core.Api.Companions
         public int Actions { get; }
         public CompanionTargetPolicy TargetPolicy { get; }
         public BorrowedTraits Traits { get; }
+        public int MinimumUncontrolledEnemies { get; private set; }
+        public string? ControlStatus { get; private set; }
         public CompanionCardEffect(string cardDefinition,CompanionCardEffectKind kind,string? partnerDefinition=null,string? deploymentRule=null,
             CompanionReturnRule? returnRule=null,int actions=1,CompanionTargetPolicy targetPolicy=CompanionTargetPolicy.SkipInvalid,
             BorrowedTraits traits=BorrowedTraits.Appearance|BorrowedTraits.Actions)
         {CardDefinition=cardDefinition;Kind=kind;PartnerDefinition=partnerDefinition;DeploymentRule=deploymentRule;Return=returnRule;Actions=actions;TargetPolicy=targetPolicy;Traits=traits;}
+        /// <summary>Require this many living, uncontrolled native enemies and bind control to the exact status applied by this card. Count includes the selected target.</summary>
+        public CompanionCardEffect WithControlWindow(int minimumUncontrolledEnemies,string controlStatus)
+        {
+            return new CompanionCardEffect(CardDefinition,Kind,PartnerDefinition,DeploymentRule,Return,Actions,TargetPolicy,Traits)
+                {MinimumUncontrolledEnemies=minimumUncontrolledEnemies,ControlStatus=controlStatus};
+        }
     }
 
     public sealed class CompanionReturnRule
@@ -58,6 +66,8 @@ namespace Aura.Core.Api.Companions
     }
     public sealed class CompanionActionFact
     {
+        public string? ControlStep {get; internal set;}
+        public string? BorrowedStep {get; internal set;}
         public string ActionId { get; }
         public CombatUnitRef Unit { get; }
         public OwnerRef? OriginalOwner { get; }
@@ -75,6 +85,8 @@ namespace Aura.Core.Api.Companions
     }
     public sealed class CompanionIntent
     {
+        public string? ControlStep {get; internal set;}
+        public string? BorrowedStep {get; internal set;}
         public CombatUnitRef Unit { get; }
         public OwnerRef? OriginalOwner { get; }
         public OwnerRef? Controller { get; }

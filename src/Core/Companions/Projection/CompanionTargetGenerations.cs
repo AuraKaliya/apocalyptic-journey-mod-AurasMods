@@ -21,7 +21,12 @@ namespace Aura.Core.Companions
         private static string Variant(OtherObj model)=>model.dataConfig?.data!=null&&model.dataConfig.data.TryGetValue("VariantId",out var variant)&&Named(variant)?variant:model.Id;
         internal string? IdentifyTargetGeneration(ScopeRef battle,string definition,string instance)
         {
-            if(closed||!cardRules.TryGetValue(definition,out var rule)||!UsesTarget(rule.Spec.Kind)||!scopes.IsLive(battle)||native is not NativeCompanions bridge)return null;
+            if(closed||!cardRules.TryGetValue(definition,out var rule)||!UsesTarget(rule.Spec.Kind))return null;
+            return OriginalCardTarget(battle,instance);
+        }
+        private string? OriginalCardTarget(ScopeRef battle,string instance)
+        {
+            if(!scopes.IsLive(battle)||native is not NativeCompanions bridge)return null;
             var state=snapshot(battle);if(!state.IsSuccess)return null;
             var live=state.Value.Units.FirstOrDefault(u=>u.InstanceId==instance&&!u.Dead&&u.CurHp>0);
             if(live==null||!bridge.TryUnit(instance,out var model)||model is not Enemy&&model is not Partner)return null;

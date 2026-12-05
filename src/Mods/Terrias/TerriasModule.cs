@@ -25,6 +25,8 @@ public sealed class TerriasModule : ICoreModule
         if(!capture.IsSuccess)return capture;
         var progression=SpiritProgression.Register(session);
         if(!progression.IsSuccess)return progression;
+        var dimensions=DimensionCards.Register(session,runtime.Value);
+        if(!dimensions.IsSuccess)return dimensions;
         var career=Roles.WunaSolar.Register(session,runtime.Value);
         if(!career.IsSuccess)return career;
         var loneer=Roles.LoneerMorning.Register(session,runtime.Value);

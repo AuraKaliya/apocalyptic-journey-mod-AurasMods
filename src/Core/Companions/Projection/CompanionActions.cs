@@ -45,10 +45,11 @@ namespace Aura.Core.Companions
             return network?.CurrentMembership.Members.Contains(controller.Id)==true||controller.Equals(authority?.LocalPlayer)?Ok():
                 Fail<Unit>(CoreErrorCode.SourceUnavailable,"The controller is not present in this room.");
         }
-        private void ApplyControl(Actor a,OwnerRef controller,CombatTeam side,int duration,CompanionTargetPolicy policy)
+        private void ApplyControl(Actor a,OwnerRef controller,CombatTeam side,int duration,CompanionTargetPolicy policy,string? actualLease=null,string? sourceStep=null)
         {
+            ClearControlMarker(a);
             a.Data.Controller=controller.Id;a.Data.Side=side;a.Data.ControlSlots=duration;a.Data.TargetPolicy=policy;
-            a.Data.ControlLease=Guid.NewGuid().ToString("N");
+            a.Data.ControlLease=actualLease??Guid.NewGuid().ToString("N");a.Data.ControlOrigin=sourceStep??"";
             a.Data.Sequence=checked(a.Data.Sequence+1);
             if(native is NativeCompanions n&&n.TryUnit(a.Unit.InstanceId,out var u))ReviewIntent(u);
             dirty=true;network?.ProjectionsChanged();log("event=companion.control unit="+a.Unit.InstanceId+" owner="+a.Data.Owner+" controller="+controller.Id+" side="+side+" slots="+duration);
@@ -61,8 +62,9 @@ namespace Aura.Core.Companions
             if(native is not NativeCompanions n||!n.TryUnit(source.InstanceId,out var model)||model==null||model.FightAction==null)return Fail<Unit>(CoreErrorCode.SourceUnavailable,"Donor appearance or action deck is unavailable.");
             var plan=NativeCompanions.FormPlan.Capture(model,traits);return plan.IsSuccess?Ok():Result<Unit>.Failure(plan.Error);
         }
-        private void ApplyForm(Actor a,CombatUnitRef source,BorrowedTraits traits,int duration)
+        private void ApplyForm(Actor a,CombatUnitRef source,BorrowedTraits traits,int duration,string? sourceStep=null)
         {
+            a.Data.FormOrigin=sourceStep??"";
             if(native is not NativeCompanions n||!n.TryUnit(a.Unit.InstanceId,out var obj)||!n.TryUnit(source.InstanceId,out var donor))throw new InvalidOperationException("The borrowed form or its recipient has retired.");
             var plan=Require(NativeCompanions.FormPlan.Capture(donor,traits));
             a.Borrowed?.Restore();a.Borrowed=null;a.AppliedForm="";
@@ -102,6 +104,7 @@ namespace Aura.Core.Companions
             internal readonly long Version;internal readonly int Control,Form;internal readonly ActionSlot? Parent;
             internal IScriptExecutor? SkippedExecutor;
             internal string ControlLease="",FormLease="";internal bool Redirected,Claimed;
+            internal string? ControlOrigin,FormOrigin;
             internal ObjectCard Card=null!;
             internal List<IStatusManager>? Targets;
             internal IReadOnlyDictionary<StatusManager,CombatTeam>? Sides;
@@ -122,7 +125,7 @@ namespace Aura.Core.Companions
         {
             if(obj==null||Battle is not ScopeRef b||obj.Status==null)return null;
             if(actors.TryGetValue((b,obj.InstanceId),out var row)&&!row.Data.Retired&&!row.LocalRetired&&!row.Data.Uncertain&&ReferenceEquals(row.Model,obj))
-                return obj is Partner||row.Data.ControlSlots>0||row.Data.FormSlots>0?row:null;
+            {ObserveControlMarker(row);return obj is Partner||row.Data.ControlSlots>0||row.Data.FormSlots>0?row:null;}
             if(obj is not Partner)return null;
             var state=snapshot(b);if(!state.IsSuccess)return null;
             var live=state.Value.Units.FirstOrDefault(x=>x.InstanceId==obj.InstanceId);
@@ -134,6 +137,8 @@ namespace Aura.Core.Companions
             var a=ActorFor(model);if(a==null)return null;
             var d=a.Data;var slot=new ActionSlot(a.Unit,d.Token,++a.LocalSlots,Player(d.Owner),Player(d.Controller),d.Team,d.Side,d.TargetPolicy,d.Sequence,d.ControlSlots,d.FormSlots,activeSlot);
             slot.ControlLease=d.ControlLease;slot.FormLease=FormKey(d);slot.Redirected=Redirected(d);slot.Card=card;
+            slot.ControlOrigin=d.ControlSlots>0&&d.ControlOrigin.Length>0?d.ControlOrigin:null;
+            slot.FormOrigin=d.FormSlots>0&&d.FormOrigin.Length>0?d.FormOrigin:null;
             if(slot.Redirected)
             {
                 slot.Targets=ActionTargets(a,card,NativeFallback(model),slot.Side,slot.Policy);
@@ -148,7 +153,7 @@ namespace Aura.Core.Companions
                 {
                     expectedReports[(slot.Unit.Battle,id)]=new ActionWire{Id=id,Token=d.Token,Native=d.Native,Slot=slot.Number,Executor=owners[0],
                         Owner=d.Owner,Controller=d.Controller,Team=d.Team,Side=d.Side,Individual=d.Individual,Card=definition,Room=room,Membership=roomGeneration,
-                        CheckTarget=slot.Redirected,Skipped=slot.Redirected&&slot.Targets==null,Target=slot.Targets?.FirstOrDefault()?.InstanceId??""};
+                        ControlOrigin=slot.ControlOrigin,FormOrigin=slot.FormOrigin,CheckTarget=slot.Redirected,Skipped=slot.Redirected&&slot.Targets==null,Target=slot.Targets?.FirstOrDefault()?.InstanceId??""};
                     OriginalRecordSlot?.Invoke(slot.Unit.Battle,id);
                     dirty=true;
                 }
@@ -160,7 +165,7 @@ namespace Aura.Core.Companions
             activeSlot=slot.Parent;if(!completed||!actors.TryGetValue((slot.Unit.Battle,slot.Unit.InstanceId),out var a)||!Same(a.Unit,slot.Unit)||a.Data.Retired)return;
             if(!scopes.IsAuthority){if(slot.Form>0&&slot.FormLease==FormKey(a.Data))a.Borrowed?.ConsumeSlot();return;}
             var d=a.Data;bool changed=false;
-            if(slot.Control>0&&d.ControlSlots>0&&slot.ControlLease==d.ControlLease){changed=true;if(--d.ControlSlots==0){d.Controller=d.Owner;d.Side=d.Team;}}
+            if(slot.Control>0&&d.ControlSlots>0&&slot.ControlLease==d.ControlLease){changed=true;if(--d.ControlSlots==0){d.Controller=d.Owner;d.Side=d.Team;ClearControlMarker(a);}}
             if(slot.Form>0&&d.FormSlots>0&&slot.FormLease==FormKey(d)){changed=true;a.Borrowed?.ConsumeSlot();if(--d.FormSlots==0){a.Borrowed?.Restore();a.Borrowed=null;a.AppliedForm="";d.Form=null;d.Borrowed="";d.BorrowDefinition="";}}
             if(changed){d.Sequence=checked(d.Sequence+1);if(a.Model!=null)ReviewIntent(a.Model);dirty=true;}
             else if(d.Sequence!=slot.Version&&a.Model!=null)ReviewIntent(a.Model);
@@ -189,7 +194,9 @@ namespace Aura.Core.Companions
             if(chosen?.FirstOrDefault() is StatusManager t)target=t;
             string executor=RoleTable.Instance?.Id??"";long sequence=slot?.Number??++a.LocalSlots;
             var fact=new CompanionActionFact(Hash(d.Token,Invariant(sequence),card.dataConfig.data["Id"]),a.Unit,slot!=null?slot.Owner:Player(d.Owner),slot!=null?slot.Controller:Player(d.Controller),
-                slot?.Team??d.Team,slot?.Side??d.Side,d.Individual.Length>0?d.Individual:null,card.dataConfig.data["Id"],skip?null:target?.InstanceId,executor,skip);
+                slot?.Team??d.Team,slot?.Side??d.Side,d.Individual.Length>0?d.Individual:null,card.dataConfig.data["Id"],skip?null:target?.InstanceId,executor,skip)
+                {ControlStep=slot!=null?slot.ControlOrigin:d.ControlSlots>0&&d.ControlOrigin.Length>0?d.ControlOrigin:null,
+                 BorrowedStep=slot!=null?slot.FormOrigin:d.FormSlots>0&&d.FormOrigin.Length>0?d.FormOrigin:null};
             var sides=slot?.Sides??(redirected?FightManager.Instance.statuses.Values.Where(Alive).Distinct().ToDictionary(s=>s,EffectiveSide):null);
             var call=new ActionCall(fact,card,chosen,sides,activeCall,currentAction);activeCall=call;currentAction=fact;
             actions[(a.Unit.Battle,fact.ActionId)]=fact;RecordAction(a,fact,sequence);

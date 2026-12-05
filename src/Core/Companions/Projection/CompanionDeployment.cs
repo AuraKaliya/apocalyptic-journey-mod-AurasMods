@@ -20,7 +20,7 @@ namespace Aura.Core.Companions
             public string Collection="",Rule="",RuleSignature="",Individual="",Species="",Fingerprint="",Play="",Card="";
             public long Revision;public List<Contribution> Contributions=new List<Contribution>();
         }
-        private sealed class EffectRequest { public string Card="",Play="",Signature="",Target="";public DeployRequest? Deployment; }
+        private sealed class EffectRequest { public string Card="",Play="",Signature="",Target="";public int Step;public DeployRequest? Deployment; }
         private sealed class WithdrawRequest { public string Token=""; }
         private readonly Dictionary<(ScopeRef,string,string,string,string),Issued> issued=new Dictionary<(ScopeRef,string,string,string,string),Issued>();
         private sealed class Issued

@@ -15,6 +15,24 @@ namespace Aura.Core.Companions
     internal sealed partial class CompanionProjectionService
     {
         private readonly HashSet<(ScopeRef,string,string)> usedCards=new HashSet<(ScopeRef,string,string)>();
+        private readonly Dictionary<(ScopeRef Scope,string Signature),CompanionCardEffect> battleCardSources=new Dictionary<(ScopeRef,string),CompanionCardEffect>();
+        private readonly Dictionary<(ScopeRef Scope,string Member,string Play),string> localCardSources=new Dictionary<(ScopeRef,string,string),string>();
+        private void RememberEffect(EffectRegistration current)
+        {
+            if(current.Spec==null||current.Signature.Length==0)return;
+            foreach(var b in scopes.OfKind(ScopeKind.Battle))battleCardSources[(b,current.Signature)]=current.Spec;
+        }
+        private string? CaptureCompanion(ScopeRef battle,OwnerRef who,string play,string card)
+        {
+            if(!cardRules.TryGetValue(card,out var current))return null;
+            battleCardSources[(battle,current.Signature)]=current.Spec;localCardSources[(battle,who.Id,play)]=current.Signature;
+            return current.Signature;
+        }
+        private CompanionCardEffect? IssuedEffect(ScopeRef battle,string card,string signature)
+        {
+            if(cardRules.TryGetValue(card,out var current)&&current.Signature==signature)return current.Spec;
+            return battleCardSources.TryGetValue((battle,signature),out var retired)&&retired.CardDefinition==card?retired:null;
+        }
         private static bool ReturnValid(CompanionReturnRule r,string card)
             =>r.CardDefinition==card&&r.Reasons.Count>0&&r.Reasons.All(x=>Enum.IsDefined(typeof(CompanionExit),x))&&
                 (r.Source==CardZone.DrawPile||r.Source==CardZone.Removed||r.Source==CardZone.Discard||r.Source==CardZone.Hand)&&
@@ -27,6 +45,9 @@ namespace Aura.Core.Companions
         {
             var control=caller.CheckControl();if(!control.IsSuccess)return Result<Revision>.Failure(control.Error);
             if(rule==null||!Named(rule.CardDefinition)||!rule.CardDefinition.StartsWith(caller.Provider.Value+"_",StringComparison.OrdinalIgnoreCase)||
+                (rule.ControlStatus!=null||rule.MinimumUncontrolledEnemies!=0)&&(rule.Kind!=CompanionCardEffectKind.ControlTarget||
+                    rule.MinimumUncontrolledEnemies<1||rule.MinimumUncontrolledEnemies>64||!Named(rule.ControlStatus)||
+                    !rule.ControlStatus!.StartsWith(caller.Provider.Value+"_",StringComparison.Ordinal))||
                 !Enum.IsDefined(typeof(CompanionCardEffectKind),rule.Kind)||rule.Actions<1||rule.Actions>128||!Enum.IsDefined(typeof(CompanionTargetPolicy),rule.TargetPolicy)||
                 rule.Traits==0||(rule.Traits&~(BorrowedTraits.Appearance|BorrowedTraits.Actions))!=0||rule.Kind==CompanionCardEffectKind.Summon&&!Named(rule.PartnerDefinition)||
                 rule.Kind==CompanionCardEffectKind.DeploySelected&&!Named(rule.DeploymentRule)||rule.Return!=null&&
@@ -37,14 +58,14 @@ namespace Aura.Core.Companions
                 return Fail<Revision>(CoreErrorCode.StaleRevision,"The current effect is owned by another holder or revision.");
             if(current!=null&&current.Signature!=signature&&!expected.HasValue)return Fail<Revision>(CoreErrorCode.Conflict,"The same card has a different active effect.");
             if(current==null){current=new EffectRegistration();cardRules.Add(key,current);}
-            if(current.Signature!=signature){current.Version=new Revision(++ruleRevision);current.Signature=signature;current.Spec=rule;}
+            if(current.Signature!=signature){RememberEffect(current);current.Version=new Revision(++ruleRevision);current.Signature=signature;current.Spec=rule;}
             if(current.Holders.Add(caller))caller.OnClose(()=>ReleaseEffect(current,caller));
             return Result<Revision>.Success(current.Version);
         }
         private void ReleaseEffect(EffectRegistration current,SessionAccess owner)
         {
             current.Holders.Remove(owner);
-            if(current.Holders.Count==0&&cardRules.TryGetValue(current.Spec.CardDefinition,out var live)&&ReferenceEquals(current,live))cardRules.Remove(current.Spec.CardDefinition);
+            if(current.Holders.Count==0&&cardRules.TryGetValue(current.Spec.CardDefinition,out var live)&&ReferenceEquals(current,live)){RememberEffect(current);cardRules.Remove(current.Spec.CardDefinition);}
         }
         private sealed partial class BattleApi
         {
@@ -60,8 +81,11 @@ namespace Aura.Core.Companions
         }
         private void CardResolved(ScopeRef b,OwnerRef player,string card,string play,string? target)
         {
-            if(authority==null||!player.Equals(authority.LocalPlayer)||!cardRules.TryGetValue(card,out var rule)||cardEffects.ContainsKey((b,play)))return;
-            cardEffects[(b,play)]=new PendingEffect{Player=player.Id,Card=card,Play=play,Target=target??"",Signature=rule.Signature};
+            if(authority==null||!player.Equals(authority.LocalPlayer)||!localCardSources.TryGetValue((b,player.Id,play),out var source)||cardEffects.ContainsKey((b,play)))return;
+            string? current=Combat.Cards.CombatCardService.CurrentEffectStep;
+            if(current==null||!current.StartsWith(play+"/",StringComparison.Ordinal)||!int.TryParse(current.Substring(play.Length+1),
+                System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out int step)||step<1)return;
+            cardEffects[(b,play)]=new PendingEffect{Player=player.Id,Card=card,Play=play,Target=target??"",Signature=source,Step=step};
         }
         private void AdvanceEffects(ScopeRef battle)
         {
@@ -74,15 +98,17 @@ namespace Aura.Core.Companions
                 {
                     var receipt=sender.GetNetworkResult(p.Ticket);if(!receipt.IsSuccess||receipt.Value.Status==OperationStatus.Accepted)continue;
                     log("event=companion.card-receipt play="+p.Play+" status="+receipt.Value.Status+" reason="+receipt.Value.Error?.Message);
+                    if(receipt.Value.Error!=null)Witch.UI.UIManager.Instance?.ShowTip(receipt.Value.Error.Message);
                     cardEffects.Remove(pair.Key);continue;
                 }
-                if(!published.Value.Any(f=>f.PlayId==p.Play&&f.Player.Id==p.Player&&f.ExecutedEffects>0))continue;
-                if(!cardRules.TryGetValue(p.Card,out var declared)||p.Signature!=declared.Signature)
+                if(!published.Value.Any(f=>f.PlayId==p.Play&&f.Player.Id==p.Player&&f.SuccessfulEffectSteps.Contains(p.Step)))continue;
+                var declared=IssuedEffect(battle,p.Card,p.Signature);
+                if(declared==null)
                 {log("event=companion.card-cancelled play="+p.Play+" reason=source-changed");cardEffects.Remove(pair.Key);continue;}
-                var message=new EffectRequest{Card=p.Card,Play=p.Play,Target=p.Target,Signature=p.Signature};
-                if(declared.Spec.Kind==CompanionCardEffectKind.DeploySelected)
+                var message=new EffectRequest{Card=p.Card,Play=p.Play,Target=p.Target,Signature=p.Signature,Step=p.Step};
+                if(declared.Kind==CompanionCardEffectKind.DeploySelected)
                 {
-                    if(!developmentRules.TryGetValue(declared.Spec.DeploymentRule!,out var deployment)){cardEffects.Remove(pair.Key);continue;}
+                    if(!developmentRules.TryGetValue(declared.DeploymentRule!,out var deployment)){cardEffects.Remove(pair.Key);continue;}
                     var frozen=RequestData(authority,battle,deployment.Registration.Rule.Collection,deployment.Registration.Id,p.Play);
                     if(!frozen.IsSuccess){log("event=companion.card-cancelled play="+p.Play+" reason="+frozen.Error.Message);cardEffects.Remove(pair.Key);continue;}
                     message.Deployment=frozen.Value;
@@ -106,26 +132,26 @@ namespace Aura.Core.Companions
         private Result<Unit> CheckEffect(NetworkActionContext<EffectRequest> c)
         {
             var p=c.Payload;
-            if(p==null||cards==null||!Named(p.Card)||!Named(p.Play)||!cardRules.TryGetValue(p.Card,out var r)||r.Signature!=p.Signature||
+            if(p==null||cards==null||!Named(p.Card)||!Named(p.Play)||IssuedEffect(c.Scope,p.Card,p.Signature) is not CompanionCardEffect original||
                 usedCards.Contains((c.Scope,c.Player.Id,p.Play)))return Fail<Unit>(CoreErrorCode.Conflict,"The original play was consumed or its card effect is unavailable.");
             var published=cards.Bind(authority!).GetPublishedPlays(c.Scope);
-            if(!published.IsSuccess||published.Value.FirstOrDefault(f=>f.Player.Equals(c.Player)&&f.PlayId==p.Play&&f.Definition==p.Card&&f.ExecutedEffects>0) is not PublicCardPlay play||
+            if(!published.IsSuccess||published.Value.FirstOrDefault(f=>f.Player.Equals(c.Player)&&f.PlayId==p.Play&&f.Definition==p.Card&&f.CompanionSource==p.Signature&&f.CompanionStep==p.Step&&f.SuccessfulEffectSteps.Contains(p.Step)) is not PublicCardPlay play||
                 (play.TargetInstance??"")!=p.Target)return Fail<Unit>(CoreErrorCode.NotAuthorized,"The host has no matching accepted, resolved card play and target.");
-            if(UsesTarget(r.Spec.Kind)&&(play.TargetGeneration==null||play.TargetGeneration!=IdentifyTargetGeneration(c.Scope,p.Card,p.Target)))
+            if(UsesTarget(original.Kind)&&(play.TargetGeneration==null||play.TargetGeneration!=OriginalCardTarget(c.Scope,p.Target)))
                 return Fail<Unit>(CoreErrorCode.ScopeClosed,"The selected native unit generation or form changed after this card was played.");
-            switch(r.Spec.Kind)
+            switch(original.Kind)
             {
-                case CompanionCardEffectKind.Summon:return native?.CanAdd(c.Player,r.Spec.PartnerDefinition!)??Fail<Unit>(CoreErrorCode.SourceUnavailable,"No native party.");
+                case CompanionCardEffectKind.Summon:return native?.CanAdd(c.Player,original.PartnerDefinition!)??Fail<Unit>(CoreErrorCode.SourceUnavailable,"No native party.");
                 case CompanionCardEffectKind.DeploySelected:
-                    if(p.Deployment==null||p.Deployment.Rule!=r.Spec.DeploymentRule||p.Deployment.Play!=p.Play)return Fail<Unit>(CoreErrorCode.InvalidInput,"The selected deployment is missing.");
+                    if(p.Deployment==null||p.Deployment.Rule!=original.DeploymentRule||p.Deployment.Play!=p.Play)return Fail<Unit>(CoreErrorCode.InvalidInput,"The selected deployment is missing.");
                     var valid=ValidateLoadout(c.Scope,c.Player,p.Deployment);return valid.IsSuccess?Ok():Result<Unit>.Failure(valid.Error);
                 case CompanionCardEffectKind.ControlTarget:
                     var target=EffectTarget(c.Scope,p.Target);if(!target.IsSuccess)return Result<Unit>.Failure(target.Error);
                     if(target.Value.Data.Team!=CombatTeam.Enemies)return Fail<Unit>(CoreErrorCode.InvalidInput,"This card targets an enemy.");
-                    return CheckControl(c.Player,CombatTeam.Players,r.Spec.Actions,r.Spec.TargetPolicy);
+                    var window=ControlWindow(target.Value,original);return window.IsSuccess?CheckControl(c.Player,CombatTeam.Players,original.Actions,original.TargetPolicy):window;
                 case CompanionCardEffectKind.BorrowTarget:
                     var model=EffectTarget(c.Scope,p.Target);if(!model.IsSuccess)return Result<Unit>.Failure(model.Error);
-                    var mine=OwnActor(c.Scope,c.Player);return mine.IsSuccess?CheckForm(mine.Value,model.Value.Unit,r.Spec.Traits,r.Spec.Actions):Result<Unit>.Failure(mine.Error);
+                    var mine=OwnActor(c.Scope,c.Player);return mine.IsSuccess?CheckForm(mine.Value,model.Value.Unit,original.Traits,original.Actions):Result<Unit>.Failure(mine.Error);
                 default:return Fail<Unit>(CoreErrorCode.InvalidInput,"Unknown companion card effect.");
             }
         }
@@ -133,18 +159,22 @@ namespace Aura.Core.Companions
         {
             var staged=operations.StageNativeStep(authority!,stage,"companion/card/"+c.Payload.Play,()=>CheckEffect(c),()=>
             {
-                var p=c.Payload;var rule=cardRules[p.Card].Spec;
+                var p=c.Payload;var rule=IssuedEffect(c.Scope,p.Card,p.Signature)??throw new InvalidOperationException("Original companion declaration unavailable.");
+                string sourceStep=p.Play+"/"+p.Step.ToString(System.Globalization.CultureInfo.InvariantCulture);
                 if(!usedCards.Add((c.Scope,c.Player.Id,p.Play)))throw new InvalidOperationException("Original card already resolved.");
                 if(rule.Kind==CompanionCardEffectKind.Summon||rule.Kind==CompanionCardEffectKind.DeploySelected)
                 {
                     var d=rule.Kind==CompanionCardEffectKind.DeploySelected?Require(ValidateLoadout(c.Scope,c.Player,p.Deployment!)):
                         new WireUnit{Owner=c.Player.Id,Controller=c.Player.Id,Team=CombatTeam.Players,Side=CombatTeam.Players,Definition=rule.PartnerDefinition!};
-                    d.SourceCard=p.Card;d.Play=p.Play;d.Step=p.Play+"/1";d.Return=rule.Return;Spawn(c.Scope,stage.Operation,c.Player,d);
+                    d.SourceCard=p.Card;d.Play=p.Play;d.Step=sourceStep;d.Return=rule.Return;Spawn(c.Scope,stage.Operation,c.Player,d);
                 }
-                else if(rule.Kind==CompanionCardEffectKind.ControlTarget)ApplyControl(Require(EffectTarget(c.Scope,p.Target)),c.Player,CombatTeam.Players,rule.Actions,rule.TargetPolicy);
-                else ApplyForm(Require(OwnActor(c.Scope,c.Player)),Require(EffectTarget(c.Scope,p.Target)).Unit,rule.Traits,rule.Actions);
+                else if(rule.Kind==CompanionCardEffectKind.ControlTarget)ApplyControlCard(Require(EffectTarget(c.Scope,p.Target)),c.Player,rule,sourceStep);
+                else
+                {
+                    var actor=Require(OwnActor(c.Scope,c.Player));ApplyForm(actor,Require(EffectTarget(c.Scope,p.Target)).Unit,rule.Traits,rule.Actions,sourceStep);
+                }
             });
-            return staged.IsSuccess?Result<string>.Success(JsonConvert.SerializeObject(new{source=c.Payload.Play})):Result<string>.Failure(staged.Error);
+            return staged.IsSuccess?Result<string>.Success(JsonConvert.SerializeObject(new{source=c.Payload.Play,step=c.Payload.Step})):Result<string>.Failure(staged.Error);
         }
     }
 }

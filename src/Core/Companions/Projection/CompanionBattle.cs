@@ -47,12 +47,18 @@ namespace Aura.Core.Companions
             internal CombatUnitRef Unit=null!;internal WireUnit Data=null!;
             internal OtherObj? Model;internal bool VerifiedReplica,LocalRetired;
             internal NativeCompanions.Form? Borrowed;
+            internal IBuffItem? ControlMarker;
+            internal string ControlMarkerId="";
+            internal IBuffItem? CancelledMarker;
+            internal string CancelledMarkerId="";
+            internal StatusManager? CancelledMarkerBody;
             internal string AppliedForm="";internal long LocalSlots;
         }
         private sealed class WireUnit
         {
             public string Token="",Native="",Definition="",Owner="",Controller="",Individual="",OriginIndividual="",Collection="",DeploymentRule="",Species="",Fingerprint="",Previous="",Play="",Step="",SourceCard="";
             public string Borrowed="",BorrowDefinition="",ExitId="",Detail="",ControlLease="";
+            public string ControlOrigin="",FormOrigin="";
             public long Revision,Sequence;
             public int Health,Attack,Defense,Actions,ControlSlots,FormSlots;
             public CombatTeam Team,Side;
@@ -73,7 +79,7 @@ namespace Aura.Core.Companions
         }
         private sealed class PendingEffect
         {
-            internal string Player="",Card="",Play="",Target="",Signature="";internal NetworkTicket? Ticket;internal long After;
+            internal string Player="",Card="",Play="",Target="",Signature="";internal int Step;internal NetworkTicket? Ticket;internal long After;
         }
         private readonly Dictionary<(ScopeRef,string),WireUnit> pendingUnits=new Dictionary<(ScopeRef,string),WireUnit>();
         private readonly Dictionary<(ScopeRef,string),WireUnit> replicas=new Dictionary<(ScopeRef,string),WireUnit>();
@@ -92,7 +98,7 @@ namespace Aura.Core.Companions
             RegisterCommand<ActionWire>("CompanionActionFact",CheckReport,StageReport);
             networkProjection=network.RegisterMemberProjection("Companions.Battle.v1",PublishBattle,ReceiveBattle);
             scopes.Changed+=ScopeChanged;network.Ticked+=BattleTick;network.MembershipChanged+=MembershipChanged;
-            cards.TargetedEffectResolved+=CardResolved;MembershipChanged(network.CurrentMembership);
+            cards.CaptureCompanionSource=CaptureCompanion;cards.TargetedEffectResolved+=CardResolved;MembershipChanged(network.CurrentMembership);
         }
         private void RegisterCommand<T>(string name,Func<NetworkActionContext<T>,Result<Unit>> check,Func<IStagingContext,NetworkActionContext<T>,Result<string>> execute)
             =>Require(sender!.RegisterNetworkAction(new NetworkActionSpec(name,1,ScopeKind.Battle,NetworkInitiator.RoomMember,"Companions."+name+".Validate.v1","Companions."+name+".Apply.v1","Companions.Battle.v1"),check,execute));
@@ -100,10 +106,11 @@ namespace Aura.Core.Companions
         private void CloseDevelopment()
         {
             closed=true;scopes.Changed-=ScopeChanged;
-            if(cards!=null)cards.TargetedEffectResolved-=CardResolved;
+            if(cards!=null){cards.TargetedEffectResolved-=CardResolved;cards.CaptureCompanionSource=null;}
             if(network!=null){network.Ticked-=BattleTick;network.MembershipChanged-=MembershipChanged;}
             networkProjection?.Dispose();
-            foreach(var row in actors.Values)row.Borrowed?.Restore(false);
+            foreach(var row in actors.Values){ClearControlMarker(row);row.Borrowed?.Restore(false);}
+            battleCardSources.Clear();localCardSources.Clear();
             actors.Clear();actions.Clear();pendingUnits.Clear();replicas.Clear();retiredUnits.Clear();cardEffects.Clear();exits.Clear();
             baselines.Clear();entryUnavailable.Clear();saves.Clear();previousDeployment.Clear();developmentRules.Clear();cardRules.Clear();replies.Clear();issued.Clear();
             originalTargets.Clear();pendingReports.Clear();reports.Clear();reportTickets.Clear();usedCards.Clear();expectedReports.Clear();witnesses.Clear();reportExpiry.Clear();
@@ -115,9 +122,11 @@ namespace Aura.Core.Companions
             foreach(var k in cardTargets.Keys.Where(k=>k.Battle.Equals(s)).ToArray())cardTargets.Remove(k);
             if(s.Kind==ScopeKind.Adventure){saves.Remove(s);return;}
             if(s.Kind!=ScopeKind.Battle)return;
+            foreach(var k in battleCardSources.Keys.Where(k=>k.Scope.Equals(s)).ToArray())battleCardSources.Remove(k);
+            foreach(var k in localCardSources.Keys.Where(k=>k.Scope.Equals(s)).ToArray())localCardSources.Remove(k);
             foreach(var k in actors.Keys.Where(k=>k.Item1.Equals(s)).ToArray())
             {
-                var a=actors[k];if(!a.Data.Retired)FinishExit(s,a,CompanionExit.BattleEnded,false);a.Borrowed?.Restore(false);actors.Remove(k);
+                var a=actors[k];ClearControlMarker(a);if(!a.Data.Retired)FinishExit(s,a,CompanionExit.BattleEnded,false);a.Borrowed?.Restore(false);actors.Remove(k);
             }
             foreach(var k in actions.Keys.Where(k=>k.Item1.Equals(s)).ToArray())actions.Remove(k);
             foreach(var k in baselines.Keys.Where(k=>k.Item1.Equals(s)).ToArray())baselines.Remove(k);
@@ -160,7 +169,7 @@ namespace Aura.Core.Companions
             room=m.Connected?m.RoomId:"";roomGeneration=m.Generation;nextScan=0;
             if(m.Connected&&m.IsHost)
                 foreach(var a in actors.Values.Where(a=>a.Data.ControlSlots>0&&!m.Members.Contains(a.Data.Controller)))
-                {a.Data.ControlSlots=0;a.Data.Controller=a.Data.Owner;a.Data.Side=a.Data.Team;a.Data.Sequence++;if(a.Model!=null)ReviewIntent(a.Model);dirty=true;}
+                {ClearControlMarker(a);a.Data.ControlSlots=0;a.Data.ControlOrigin="";a.Data.Controller=a.Data.Owner;a.Data.Side=a.Data.Team;a.Data.Sequence++;if(a.Model!=null)ReviewIntent(a.Model);dirty=true;}
         }
         private void ScopeChanged(ScopeChange c)
         {if(c.Kind==ScopeChangeKind.Opened&&c.Scope.Kind==ScopeKind.Battle)CaptureEntry(c);}
@@ -265,7 +274,8 @@ namespace Aura.Core.Companions
                 var d=row.Value.Data;var queue=model.FightAction.CaptureIntent();
                 return Result<CompanionIntent>.Success(new CompanionIntent(unit,Player(d.Owner),Player(d.Controller),d.Team,d.Side,d.ControlSlots,
                     queue.CardIds,queue.ObjectIds.SelectMany(t=>t).Concat(queue.TargetIds).Where(NamedId).Distinct(),d.Borrowed.Length==0?null:d.Borrowed,
-                    d.FormSlots,d.FormSlots>0?d.Traits:0));
+                    d.FormSlots,d.FormSlots>0?d.Traits:0){ControlStep=d.ControlSlots>0&&d.ControlOrigin.Length>0?d.ControlOrigin:null,
+                    BorrowedStep=d.FormSlots>0&&d.FormOrigin.Length>0?d.FormOrigin:null});
             }
             public Result<IReadOnlyList<CompanionActionFact>> GetActionHistory(ScopeRef battle)
             {

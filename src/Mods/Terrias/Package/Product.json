@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "productId": "Terrias",
-  "productVersion": "0.1.31",
+  "productVersion": "0.1.34",
   "requiredApi": {
-    "minInclusive": "0.1.31",
+    "minInclusive": "0.1.34",
     "maxExclusive": "0.2.0"
   },
   "modules": [
@@ -485,6 +485,7 @@
     {"source": "src/resource/Terrias/ModResource/Images/Relic/Terrias/solar_phase_dial.png", "target": "ModResource/Images/Relic/Terrias/solar_phase_dial.png"},
     {"source": "src/resource/Terrias/ModResource/Images/Relic/Terrias/solar_prism.png", "target": "ModResource/Images/Relic/Terrias/solar_prism.png"},
     {"source": "src/resource/Terrias/ModResource/Images/Relic/Terrias/sun_bottle.png", "target": "ModResource/Images/Relic/Terrias/sun_bottle.png"},
-    {"source": "src/resource/Terrias/ModResource/Images/Relic/Terrias/sun_orbit_mirror.png", "target": "ModResource/Images/Relic/Terrias/sun_orbit_mirror.png"}
+    {"source": "src/resource/Terrias/ModResource/Images/Relic/Terrias/sun_orbit_mirror.png", "target": "ModResource/Images/Relic/Terrias/sun_orbit_mirror.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Card/MoreDimension/xin_bian.png", "target": "ModResource/Images/Card/MoreDimension/xin_bian.png"}
   ]
 }

@@ -19,6 +19,7 @@ namespace Aura.Core.Companions
         internal NativeCompanions(CompanionProjectionService service,Action<string,string,string> owner)
         {
             world=service;observe=owner;active=this;
+            AttachControlMarkers();
             Hook(typeof(PatternManager),"RegisterPartnerOwner",nameof(BeforeOwner),nameof(OwnerRegistered));
             Hook(typeof(PatternManager),"AddPartner",nameof(OpeningPartner),final:nameof(PartnerFinished),args:new[]{typeof(string),typeof(string),typeof(bool),typeof(bool)});
             Hook(typeof(StatusManager),"Init",nameof(InitializingStatus),args:new[]{typeof(FightObject)});
