@@ -94,6 +94,7 @@ internal sealed partial class FamiliarSelectionService
     }
     private void ConfigureTrainingAwards(OperationCoordinator ops)
     {
+        ConfigureEchoFailure(ops);
         var registered=commands.RegisterNetworkAction<TrainingLoadout>(new NetworkActionSpec("FamiliarTrainingAdmission",1,ScopeKind.Adventure,NetworkInitiator.RoomMember,
             "Familiar.OriginalLoadout.v1","Familiar.SealLoadout.v1","Familiar.Admission.v1"),c=>SealLoadout(c.Player.Id,c.Payload,false),(stage,c)=>{
                 var write=ops.StageNativeStep(host,stage,"familiar/loadout/"+c.Payload.Identity(),()=>SealLoadout(c.Player.Id,c.Payload,false),()=>
@@ -175,15 +176,7 @@ internal sealed partial class FamiliarSelectionService
         foreach(var group in owner.OriginalTraining.GroupBy(x=>x.Spec.Plan))
         {
             if(!signed.Training.TryGetValue(group.Key,out string digest)||!sourceHistory.TryGetValue(digest,out var rules))continue;
-            if(!owner.OpeningLoadouts.TryGetValue(group.Key,out var load))
-            {
-                var key=new TrainingLoadout{Player=owner.Member,Choice=owner.Choice,Catalog=group.Key};
-                if(!field.Save.GameVars.TryGetValue(key.Field,out string raw)||(string?)WalletNative.ReadAdventure(field.Save).Data["GameVars"]?[key.Field]!=raw)continue;
-                load=JsonConvert.DeserializeObject<TrainingLoadout>(raw);
-                if(load==null||load.Choice!=owner.Choice||load.Player!=owner.Member||load.Profile!=owner.Member||load.Signature!=digest||
-                    load.Run!=signed.Run||load.Partner!=owner.Partner||load.Catalog!=group.Key)continue;
-                owner.OpeningLoadouts[group.Key]=load;
-            }
+            var load=OriginalTrainingLoadout(field,owner,signed,group.Key,digest);if(load==null)continue;
             var rulesByKind=group.ToDictionary(x=>x.Spec.EffectKind,StringComparer.Ordinal);
             foreach(string id in load.Growth.Concat(load.Final==""?Array.Empty<string>():new[]{load.Final}))
             {
@@ -202,5 +195,15 @@ internal sealed partial class FamiliarSelectionService
                 }
             }
         }
+    }
+    private static TrainingLoadout? OriginalTrainingLoadout(FamiliarFight field,OriginalFamiliar owner,Selection signed,string plan,string digest)
+    {
+        if(owner.OpeningLoadouts.TryGetValue(plan,out var cached))return cached;
+        var key=new TrainingLoadout{Player=owner.Member,Choice=owner.Choice,Catalog=plan};
+        if(!field.Save.GameVars.TryGetValue(key.Field,out string raw)||(string?)WalletNative.ReadAdventure(field.Save).Data["GameVars"]?[key.Field]!=raw)return null;
+        var load=JsonConvert.DeserializeObject<TrainingLoadout>(raw);
+        if(load==null||load.Choice!=owner.Choice||load.Player!=owner.Member||load.Profile!=owner.Member||load.Signature!=digest||
+            load.Run!=signed.Run||load.Partner!=owner.Partner||load.Catalog!=plan)return null;
+        owner.OpeningLoadouts[plan]=load;return load;
     }
 }

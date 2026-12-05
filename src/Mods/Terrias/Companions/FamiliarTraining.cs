@@ -24,6 +24,14 @@ internal static class FamiliarTraining
         var source=api.Value.Register(new FamiliarTrainingPlan("Familiars","1",json));
         if(!source.IsSuccess)return Result<Unit>.Failure(source.Error);
         var extra=FamiliarRewardChoices.Register(session,runtime,api.Value);if(!extra.IsSuccess)return extra;
+        foreach(var spec in new[]{
+            new FamiliarHitRule("Terrias/Familiars","FirstDamageTargetBuffPerRound","1",FamiliarHitBenefit.FirstHitAddsStatus),
+            new FamiliarHitRule("Terrias/Familiars","FirstDamageTrueEchoPerRound","1",FamiliarHitBenefit.FirstHitEchoPercent,"True"),
+            new FamiliarHitRule("Terrias/Familiars","DamageTrueEchoByBuff","1",FamiliarHitBenefit.EchoByAttackerStatus,"True"),
+            new FamiliarHitRule("Terrias/Familiars","DamageNormalEchoByBuff","1",FamiliarHitBenefit.EchoByAttackerStatus,"Normal")})
+        {
+            var hit=api.Value.RegisterHitBenefit(spec);if(!hit.IsSuccess)return Result<Unit>.Failure(hit.Error);
+        }
         var victory=api.Value.RegisterVictoryGold(new FamiliarVictoryGoldRule("Terrias/Familiars","BattleWinGold","1"));
         if(!victory.IsSuccess)return Result<Unit>.Failure(victory.Error);
         foreach(var pair in new[]{("CombatStartBuff",FamiliarOpeningBenefit.Status),("CombatStartShield",FamiliarOpeningBenefit.Shield),("CombatStartHeal",FamiliarOpeningBenefit.Healing),

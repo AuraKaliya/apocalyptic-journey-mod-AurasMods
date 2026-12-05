@@ -32,6 +32,8 @@ internal sealed partial class CareerRuleService
     {
         var key=(scope,actor,host);gearRoundNumber.TryGetValue(key,out long n);return gearRoundNumber[key]=checked(n+1);
     }
+    internal long ObservedPlayerRound(ScopeRef scope,string actor,bool hostObservation=true)
+        =>gearRoundNumber.TryGetValue((scope,actor,hostObservation),out long number)?number:0;
     private void ConfigureGearFrames()
     {
         Result<Unit> Valid(NetworkActionContext<EquipmentFrame> c)

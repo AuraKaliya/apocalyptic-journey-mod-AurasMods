@@ -850,3 +850,7 @@ Companions.FamiliarTraining 提供 IFamiliarTrainingApi。提供者登记已发�
 ## 祝福、战斗状态与敌人图鉴图标
 
 `PresentationSlot.BlessingIcon`、`BuffIcon`、`EnemyDictionaryIcon` 采用原祝福、状态和敌人的完整行 ID。`PresentationDefinition.WithIconFrames(frameSeconds, followingFrames)` 将主资源作为第零帧，按声明顺序循环后续图片；同一地址可在多个位置重复。支持 2 至 64 帧，间隔 0.05 至 10 秒，单幅图片可以直接登记。一个序列具名为一个选项。资源齐全、当前玩家允许并且控件仍属于同一原件时才绘制。玩家可以关闭逐帧播放并保留本人选定的静态首帧。[使魔与首领图标](../Terrias内容/使魔与首领的原生逐帧图标.md)
+
+### 使魔命中收益
+
+`IFamiliarTrainingApi.RegisterHitBenefit`、`UpdateHitBenefit` 和 `WithdrawHitBenefit` 将提供者出发培养表中的一类效果绑定到真实玩家对敌人的一次伤害。支持每回合首次命中附加状态、首次命中按原伤害输入追加，以及按出手者原状态层数追加。提供者声明处理种类及追加伤害类型，原祝福条目给出金额与状态名。注册身份由培养表和效果名组成，等价声明共享，显式更新核对原修订。一次原命中已经取得的声明用于完成其续步。战斗关闭释放命中记录。[公开契约](../../src/Core/Public/Companions/Familiars/FamiliarHitBenefit.cs) · [玩家流程](../Terrias内容/使魔个人培养与最终祝福.md#五项实际命中祝福)

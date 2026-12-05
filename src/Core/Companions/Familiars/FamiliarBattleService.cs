@@ -58,14 +58,14 @@ namespace Aura.Core.Companions
         {battleCards=cards;battleEffects=effects;controllers=companions;benefits=careers;}
         private void AttachBattle()
         {
-            AttachFamiliarRescue();AttachFamiliarSettlement();scopes.Changed+=OpenFamiliarBattle;scopes.Released+=ReleaseFamiliarBattle;
+            AttachFamiliarRescue();AttachFamiliarSettlement();AttachFamiliarHits();scopes.Changed+=OpenFamiliarBattle;scopes.Released+=ReleaseFamiliarBattle;
             network.Ticked+=ReconcileBattleMarkers;battleEffects.OriginalStatusStarted+=BeginFamiliarStatus;
         }
         private void DisposeBattle()
         {
             scopes.Changed-=OpenFamiliarBattle;scopes.Released-=ReleaseFamiliarBattle;
             network.Ticked-=ReconcileBattleMarkers;battleEffects.OriginalStatusStarted-=BeginFamiliarStatus;
-            DetachFamiliarRescue();familiarFights.Clear();battleRules.Clear();
+            DetachFamiliarHits();DetachFamiliarRescue();familiarFights.Clear();battleRules.Clear();
         }
         private void ReleaseFamiliarBattle(ScopeRef scope)=>familiarFights.Remove(scope);
         private void OpenFamiliarBattle(ScopeChange change)

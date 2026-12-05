@@ -180,6 +180,9 @@ internal sealed partial class FamiliarSelectionService
         }
         public Result<Revision> RegisterOpeningBenefit(FamiliarTraitBinding binding)=>service.BindOpening(owner,binding,null);
         public Result<Revision> RegisterVictoryGold(FamiliarVictoryGoldRule rule)=>service.BindVictoryGold(owner,rule,null);
+        public Result<Revision> RegisterHitBenefit(FamiliarHitRule rule)=>service.BindHitRule(owner,rule,null);
+        public Result<Revision> UpdateHitBenefit(FamiliarHitRule rule,Revision expected)=>service.BindHitRule(owner,rule,expected);
+        public Result<Unit> WithdrawHitBenefit(string plan,string kind,Revision expected)=>service.DropHitRule(owner,plan,kind,expected);
         public Result<Revision> UpdateVictoryGold(FamiliarVictoryGoldRule rule,Revision expected)=>service.BindVictoryGold(owner,rule,expected);
         public Result<Unit> WithdrawVictoryGold(string plan,string kind,Revision expected)=>service.DropVictoryGold(owner,plan,kind,expected);
         public Result<Revision> UpdateOpeningBenefit(FamiliarTraitBinding binding,Revision expected)=>service.BindOpening(owner,binding,expected);

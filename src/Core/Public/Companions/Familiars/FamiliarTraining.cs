@@ -93,6 +93,9 @@ public sealed class FamiliarRosterSnapshot
 /// <summary>Manages only the authenticated player's persistent roster. The adventure selection and traits are frozen for the original run.</summary>
 public interface IFamiliarTrainingApi
 {
+    Result<Revision> RegisterHitBenefit(FamiliarHitRule rule);
+    Result<Revision> UpdateHitBenefit(FamiliarHitRule rule,Revision expected);
+    Result<Unit> WithdrawHitBenefit(string plan,string kind,Revision expected);
     Result<Revision> Register(FamiliarTrainingPlan plan);
     Result<Revision> Update(FamiliarTrainingPlan plan,Revision expected);
     Result<Unit> Withdraw(string localId,Revision expected);

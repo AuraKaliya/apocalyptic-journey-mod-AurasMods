@@ -62,7 +62,7 @@ internal sealed partial class CareerRuleService
             throw new InvalidOperationException("原状态表与当前编译缓存不一致："+id);
         return OriginalBenefitSource(DataType.Buff,id);
     }
-    private bool OpeningBuffMatches(StatusManager owner,string id,string proof)
+    internal bool OpeningBuffMatches(StatusManager owner,string id,string proof)
     {
         if(OpeningBuffVersion(id)!=proof)return false;
         var actual=owner.GetBuff(id);
