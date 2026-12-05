@@ -3,6 +3,7 @@ using Aura.Core.Api.Operations;
 using Aura.Core.Api.State;
 using Terrias.Storage;
 using Terrias.Presentation;
+using Terrias.Rewards;
 
 namespace Terrias;
 
@@ -17,6 +18,8 @@ public sealed class TerriasModule : ICoreModule
         if(!registered.IsSuccess)return registered;
         var runtime=session.GetScope(ScopeKind.Runtime,null,OwnerRef.System);
         if(!runtime.IsSuccess)return Result<Unit>.Failure(runtime.Error);
+        var rewards = FieldNotesReward.Register(session,runtime.Value);
+        if (!rewards.IsSuccess) return rewards;
         presentation=new TerriasViews(session);
         return presentation.Register(runtime.Value);
     }

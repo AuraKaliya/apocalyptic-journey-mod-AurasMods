@@ -1,6 +1,6 @@
 # Core 公共接口
 
-**重构详细设计已确认。** Terrias、AuraTools 与第三方 MOD 使用同一入口。SDK 0.1.3 包含阶段 01、02 的装载、作用域、业务 Hook、事务和系统文件，并增加内容目录、受管资源、个人设置、视图与交互选择五个可调用服务。SDK 0.1.3 还提供房间一致性、主机权威指令与共享预设申请。奖励等玩法服务按后续阶段交付。旧数据按已知格式读取，仅为允许缺失的字段补入声明的默认值，写出使用当前格式。[分阶段开发与验收计划](../测试验收/分阶段开发与验收计划.md)
+**重构详细设计已确认。** Terrias、AuraTools 与第三方 MOD 共用同一 SDK。0.1.1 开放装载、作用域、业务 Hook、事务和系统文件，0.1.2 增加内容目录、受管资源、个人设置、视图与交互选择，0.1.3 增加房间一致性、主机权威指令与共享预设。0.1.4 开放战后奖励、商店和本机库存。旧数据按已知格式读取，仅为允许缺失的字段填入声明的默认值，写出使用当前格式。[分阶段开发与验收计划](../测试验收/分阶段开发与验收计划.md)
 
 ## C# 调用入口与类型
 
@@ -104,6 +104,20 @@ public interface IOperationApi
 | `Settings.Personal` · `ISettingsApi.RequestSharedPreset` | 用已预览的预设、共享组和稳定意图 ID 向主机申请。个人组使用原有本地事务，客户端按 `NetworkTicket` 查询共享申请。 | 主机复查字段可见性、声明版本、权限与实际修订。任一共享项过期则拒绝该组并回传当前修订。重新预览后可只申请共享组，个人组保持原回执与修订。 |
 
 在实际游戏中，从整备房间的“版本与资源检查”读取差异、勾选需安装的发布包并明确确认。房间成员的原生准备、退出和开局由游戏决定。工坊安装维持本机原生启停状态，校验磁盘文件后，分别显示已安装、仍需本机启用或须重启生效。[契约源码](../../src/Core/Public/Networking) · [单机与房间设计](联机配置与共享数据.md)
+
+### SDK 0.1.4 的战后奖励、商店和本机库存
+
+| 模块清单能力与服务 | 常用操作和实际写入 |
+| --- | --- |
+| `Rewards.Battle` · `IRewardApi` | 通过 `GetBattleRewardEntries(new RewardQuery(adventure))` 取得来源、接收玩家与真实奖励行。注册的卡池可设候选权重和刷新次数。提供者在 `EditEntries` 修改尚待领取的条目，在 `EntriesReady` 追加自己的步骤。领取、刷新或放弃传原条目 ID、修订与所属交互事务。只有已展示的卡位和定义均相符时才能交付所选实例。 |
+| `Adventure.Shop` · `IShopApi` | `GetShops → GetShopEntries → GetQuote` 返回原货单、条目和玩家看到的价格。购买与刷货须提交原报价和意图 ID。回执分列所见价格、实付、余额及发放的实例。附魔在选定目标后扣款，已付款的随机商品可从 `GetPendingChoices` 找回，用原操作 ID 调用 `ResumeChoice` 恢复选择。 |
+| `Adventure.Inventory` · `IInventoryApi` | `GetInventory(adventure, localPlayer)` 返回牌组、未装备卡、已装备及未装备遗物、两类保险箱物品和本机场景食物。快照含修订、钱包、保险箱余额、原生次数以及生命值。存取用打开的原生保险箱和具体物品 ID，取出的实际去向由游戏决定。`ConsumeFood` 按提供的实例顺序调用本机进食入口。每份食物都返回受益者所属回执、前后生命与生命上限。 |
+
+取得冒险作用域时，先取 Runtime，再将它用作 `GetScope(ScopeKind.Adventure, runtime, OwnerRef.System)` 的父对象。各次领取和购物都应保留原报价或快照再提交。旧 UI 按钮、旧修订和来自另一玩家的操作分别返回原因。战后奖励、选牌、商店、保险箱、休整和地图均提供独立的 `ViewSurface` 挂载点。[奖励契约](../../src/Core/Public/Rewards/BattleRewardContracts.cs) · [商店契约](../../src/Core/Public/Shop/ShopContracts.cs) · [库存契约](../../src/Core/Public/Inventory/InventoryContracts.cs)
+
+保险箱存入会调用游戏的 `DataConfig.ReSetVars`。回执的 `InstanceId` 指向来源实例，`DestinationInstanceId` 指向同一对象在原生重置后的标识。普通关窗保留暂存，原生地图推进或成功退出时执行 `SafeboxSave` 并保存，返回主菜单则走原生丢弃暂存的路径。可以使用意图 ID 直接提交，也可以先在冒险事务中暂存，再以相同操作 ID 调用 `GetReceipt` 查询各项结果。原生写入中断时，`Reconcile` 在原存档和玩家下核对实例去向，有歧义的动作保留待核对状态。读取不到写后实值时 `AfterObserved` 为假。[库存实现](../../src/Core/Inventory/InventoryService.cs) · [原生保险箱与进食接点](../../src/Core/Inventory/NativeInventoryHost.cs)
+
+奖励写入后，可按原操作 ID 调用 `GetGrantReceipt`。`Observed` 表示当时实际观察到原生钱包或物品变动，`VerifiedAfterReopen` 表示重开存档后按原接收者和具体实例核实，`NeedsReconciliation` 表示仍缺少判定依据。`WalletNow` 和 `InstancesNow` 反映查询时的实值，可能已经受后续花费或移除影响。保留原操作凭据供对账，遇到待核状态时避免重复发放。[奖励写入凭据](../../src/Core/Rewards/RewardGrantJournal.cs)
 
 ### 声明、数据变更与后续步骤
 

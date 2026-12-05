@@ -5,6 +5,9 @@ using Aura.Core.Api.Operations;
 using Aura.Core.Api.Registration;
 using Aura.Core.Api.State;
 using Aura.Core.Api.Content;
+using Aura.Core.Api.Inventory;
+using Aura.Core.Api.Rewards;
+using Aura.Core.Api.Shop;
 using Aura.Core.Api.Settings;
 using Aura.Core.Api.Networking;
 using Aura.Core.Api.Networking.Consistency;
@@ -25,6 +28,9 @@ namespace Aura.Core.Hosting.Modules
             ["State.SystemFiles"] = typeof(ISystemFileApi),
             ["Content.Catalog"] = typeof(IContentApi),
             ["Content.Resources"] = typeof(IResourceApi),
+            ["Adventure.Inventory"] = typeof(IInventoryApi),
+            ["Rewards.Battle"] = typeof(IRewardApi),
+            ["Adventure.Shop"] = typeof(IShopApi),
             ["Networking.Actions"] = typeof(INetworkActionApi),
             ["Networking.Consistency"] = typeof(IRoomConsistencyApi),
             ["Settings.Personal"] = typeof(ISettingsApi),
@@ -54,6 +60,9 @@ namespace Aura.Core.Hosting.Modules
                 [typeof(ISystemFileApi)] = world.Files.Bind(access),
                 [typeof(IContentApi)] = world.Content.Bind(access),
                 [typeof(IResourceApi)] = world.Content.BindResources(access),
+                [typeof(IInventoryApi)] = world.Inventory.Bind(access),
+                [typeof(IRewardApi)] = world.Rewards.Bind(access),
+                [typeof(IShopApi)] = world.Shops.Bind(access),
                 [typeof(ISettingsApi)] = world.Settings.Bind(access),
                 [typeof(IChoiceApi)] = world.Choices.Bind(access),
                 [typeof(IViewApi)] = world.Views.Bind(access),

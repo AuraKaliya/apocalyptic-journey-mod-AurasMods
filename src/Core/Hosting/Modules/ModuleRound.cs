@@ -75,6 +75,12 @@ namespace Aura.Core.Hosting.Modules
             if (isPlayer) ObserveGamePackages(modRoot.FullName);
             StartInDependencyOrder(declarations, log);
             if (active.Count != 0) native?.Attach();
+            if (isPlayer && active.Count != 0)
+            {
+                services.Inventory.AttachNative();
+                services.Rewards.AttachNative();
+                services.Shops.AttachNative();
+            }
             if (isPlayer && active.Count != 0) services.NetworkActions.AttachMirror();
             if (isPlayer && active.Count != 0)
                 views = UnityViewHost.Attach(services.Scopes,services.Views,services.Choices,services.Content.ResolveFile,

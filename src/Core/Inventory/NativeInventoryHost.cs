@@ -1,0 +1,151 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using Aura.Core.Api.Inventory;
+using Aura.Core.Api.Operations;
+using Data.Save;
+using UnityEngine;
+using Witch;
+using Witch.Core;
+using Witch.UI;
+using Witch.UI.Window;
+
+namespace Aura.Core.Inventory
+{
+    internal sealed class NativeInventoryHost : IInventoryHost, IDisposable
+    {
+        private static NativeInventoryHost? active;
+        private readonly Dictionary<int, string> eatenThisFrame = new Dictionary<int, string>();
+        private int foodFrame = -1;
+        private DataConfig? moving;
+        private Action<string>? recordIdentity;
+        private readonly FieldInfo incomingCards = VaultList("InCardList"), outgoingCards = VaultList("OutCardList");
+        private readonly FieldInfo incomingRelics = VaultList("InRelicList"), outgoingRelics = VaultList("OutRelicList");
+
+        internal static NativeInventoryHost Attach()
+        {
+            var host = new NativeInventoryHost();
+            ModHookRegistry.AddAfter("FoodItem.EatFood", OnEaten);
+            ModHookRegistry.AddAfter("DataConfig.ReSetVars", OnIdentityReset);
+            active = host;
+            return host;
+        }
+        public void Dispose() { if (ReferenceEquals(active, this)) active = null; }
+        private static FieldInfo VaultList(string name) => typeof(SafeBoxUI).GetField(name, BindingFlags.NonPublic | BindingFlags.Static)
+            ?? throw new MissingFieldException(typeof(SafeBoxUI).FullName, name);
+        private static IEnumerable<DataConfig> ReadList(FieldInfo field) => (List<DataConfig>)field.GetValue(null)!;
+        private static SafeBoxUI? OpenVault()
+        {
+            var ui = UIManager.Instance?.GetUI<SafeBoxUI>("SafeBoxUI");
+            return ui != null && ui.isActiveAndEnabled ? ui : null;
+        }
+        private static void OnEaten(ModHookContext context)
+        {
+            if (active != null && context.Target is FoodItem item && item != null && item.dataConfig != null)
+                active.MarkEaten(item);
+        }
+        private static void OnIdentityReset(ModHookContext context)
+        {
+            var host = active;
+            if (host?.moving != null && ReferenceEquals(context.Target, host.moving))
+                host.recordIdentity?.Invoke(host.moving.InstanceID);
+        }
+        private void FreshFrame()
+        {
+            if (foodFrame == Time.frameCount) return;
+            foodFrame = Time.frameCount; eatenThisFrame.Clear();
+        }
+        private void MarkEaten(FoodItem food)
+        {
+            FreshFrame();
+            eatenThisFrame[food.GetInstanceID()] = food.dataConfig.InstanceID;
+        }
+        private FoodItem[] Foods()
+        {
+            FreshFrame();
+            return UnityEngine.Object.FindObjectsByType<FoodItem>(FindObjectsSortMode.None)
+                .Where(f => f != null && f.isActiveAndEnabled && f.dataConfig != null && !string.IsNullOrEmpty(f.dataConfig.InstanceID) &&
+                    !(eatenThisFrame.TryGetValue(f.GetInstanceID(), out var consumed) && consumed == f.dataConfig.InstanceID))
+                .OrderBy(f => f.dataConfig.InstanceID, StringComparer.Ordinal).ToArray();
+        }
+
+        public Result<InventoryReading> Read()
+        {
+            if (RoleTable.Instance == null || GameRuntimeData.Instance == null || MapManager.Instance?.ModeMapManager == null)
+                return Result<InventoryReading>.Failure(CoreErrorCode.SourceUnavailable, "No local adventure inventory is active.");
+            var save = GameSaveManager.GetNowSave();
+            if (save == null || string.IsNullOrEmpty(save.Name) || string.IsNullOrEmpty(save.CreatedTime))
+                return Result<InventoryReading>.Failure(CoreErrorCode.SourceUnavailable, "The current save identity is unavailable.");
+            var role = RoleTable.Instance;
+            var profile = GameRuntimeData.Instance;
+            var items = new List<InventoryItem>();
+            void Add(IEnumerable<DataConfig> list, InventoryContainer container, bool pending = false)
+            {
+                foreach (var config in list)
+                {
+                    if (config?.data == null || string.IsNullOrEmpty(config.InstanceID)) continue;
+                    config.data.TryGetValue("Id", out string definition);
+                    string label = config.data.Localize("Name");
+                    items.Add(new InventoryItem(config.InstanceID, definition ?? "", label ?? definition ?? "", container, pending));
+                }
+            }
+            void AddVault(IEnumerable<DataConfig> committed, FieldInfo entering, FieldInfo leaving, InventoryContainer container)
+            {
+                var removed = new HashSet<string>(ReadList(leaving).Select(c => c.InstanceID), StringComparer.Ordinal);
+                Add(committed.Where(c => c != null && !removed.Contains(c.InstanceID)), container);
+                Add(ReadList(entering), container, true);
+            }
+            Add(role.cardList, InventoryContainer.Deck);
+            Add(role.UnCardList, InventoryContainer.UnequippedCards);
+            Add(role.relicList, InventoryContainer.EquippedRelics);
+            Add(role.WithoutArmedRelicList, InventoryContainer.UnequippedRelics);
+            AddVault(profile.CardData, incomingCards, outgoingCards, InventoryContainer.VaultCards);
+            AddVault(profile.RelicData, incomingRelics, outgoingRelics, InventoryContainer.VaultRelics);
+            Add(Foods().Select(f => f.dataConfig), InventoryContainer.LocalFood);
+            var balances = new InventoryBalances((int)role.Money, profile.Money, role.San, role.MaxSan, role.isDead,
+                role.SafeBoxCardCount, role.SafeBoxRelicCount, role.GetCardInBack, role.GetRelic,
+                role.SafeBoxSaveMoneyCount, role.SafeBoxGetMoneyCount);
+            var vault = OpenVault();
+            string conditions = string.Join("/", MapManager.Instance.ModeMapManager.Level, role.CardBottomCount,
+                role.CardTopCount, role.MaxAlCardCount, role.MoneyMultiplier);
+            return Result<InventoryReading>.Success(new InventoryReading(InventoryJournal.Key(save.Name, save.CreatedTime), role.Id,
+                items, balances, vault != null ? vault.GetInstanceID() : 0, conditions));
+        }
+
+        public Result<Unit> Apply(InventoryAction action, InventoryContainer? from, string item, Action<string> identityChanged)
+        {
+            if (action == InventoryAction.Eat)
+            {
+                var food = Foods().SingleOrDefault(f => f.dataConfig.InstanceID == item);
+                if (food == null) return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable, "This local food is no longer present.");
+                food.EatFood();
+                // Destroy is deferred until the end of the frame. Subsequent batch items must see the committed consumption.
+                MarkEaten(food);
+                return Result<Unit>.Success(Unit.Value);
+            }
+            var vault = OpenVault();
+            if (vault == null) return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable, "Open the native vault to move an item.");
+            if (action == InventoryAction.DepositMoney) { vault.RetainMoney(); return Result<Unit>.Success(Unit.Value); }
+            if (action == InventoryAction.WithdrawMoney) { vault.ChangeMoney(); return Result<Unit>.Success(Unit.Value); }
+            bool withdraw = from == InventoryContainer.VaultCards || from == InventoryContainer.VaultRelics;
+            var rows = vault.GetComponentsInChildren<SafeBoxItem>(true).Where(row =>
+                row != null && row.gameObject.activeSelf && row.safeBoxUI == vault && row.dataConfig?.InstanceID == item &&
+                (row.transform.IsChildOf(vault.cardBox) || row.transform.IsChildOf(vault.relicBox)) == withdraw).ToArray();
+            if (rows.Length != 1)
+                return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable, "The native vault does not have one bound row for this source instance.");
+            if (moving != null) return Result<Unit>.Failure(CoreErrorCode.Conflict, "A native vault transfer is already in progress.");
+            var exact = rows[0].dataConfig;
+            moving = exact;
+            recordIdentity = identityChanged;
+            try
+            {
+                if (withdraw) vault.PutItBack(rows[0].gameObject);
+                else vault.PutIntoStore(rows[0].gameObject);
+                identityChanged(exact.InstanceID);
+            }
+            finally { moving = null; recordIdentity = null; }
+            return Result<Unit>.Success(Unit.Value);
+        }
+    }
+}

@@ -37,7 +37,7 @@ namespace Aura.Stage03.Tests
             var round=new ModuleRound("publication",1,new ModuleAssemblyStore());
             var log=new System.Collections.Generic.List<string>();
             void Write(string line){Console.WriteLine(line);log.Add(line);}
-            round.Start(paths,Write,new ContentContractChecks.FixtureHost());
+            round.Start(paths,Write,new ContentContractChecks.FixtureHost(readPublishedTables: true));
             try
             {
                 if(log.Count(l=>l.Contains("event=module.activated "))!=4)throw new Exception("Four packages must activate.");

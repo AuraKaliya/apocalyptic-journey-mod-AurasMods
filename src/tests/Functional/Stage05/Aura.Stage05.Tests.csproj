@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Contracts/Core/Inventory/*.cs;../../Contracts/Core/Rewards/*.cs;../../Contracts/Core/Shop/*.cs" Link="Contracts/%(Filename)%(Extension)" />
+    <ProjectReference Include="../../../Core/Aura.Core.csproj" />
+    <Reference Include="Newtonsoft.Json" HintPath="$(GameManagedDir)/Newtonsoft.Json.dll" Private="false" />
+  </ItemGroup>
+</Project>

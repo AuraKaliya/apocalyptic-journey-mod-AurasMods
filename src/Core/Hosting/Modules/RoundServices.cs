@@ -6,6 +6,11 @@ using Aura.Core.Api.Operations;
 using Aura.Core.Api.Registration;
 using Aura.Core.Api.State;
 using Aura.Core.Registration;
+using Aura.Core.Inventory;
+using Aura.Core.Rewards;
+using Aura.Core.Shop;
+using Aura.Core.Api.Rewards;
+using Aura.Core.Api.Shop;
 using Aura.Core.Networking.Commands;
 using Aura.Core.Hosting.Bootstrap;
 using Aura.Core.Networking.Consistency;
@@ -28,6 +33,9 @@ namespace Aura.Core.Hosting.Modules
         internal readonly TableStore Tables;
         internal readonly RandomStreams Random;
         internal readonly ContentCatalog Content;
+        internal readonly InventoryService Inventory;
+        internal readonly RewardService Rewards;
+        internal readonly ShopService Shops;
         internal readonly NetworkActionService NetworkActions;
         internal readonly ConsistencyService Consistency;
         internal readonly SettingsService Settings;
@@ -47,10 +55,13 @@ namespace Aura.Core.Hosting.Modules
             hostOperations = Operations.Bind(host);
             Files = new SystemFileStore(dataRoot, Operations);
             NetworkActions=new NetworkActionService(Scopes,Operations,log);
-            Registrations = new RegistrationRegistry(Scopes.Contains, log, CoreLifecyclePoints.BeforeBattleOpen,
-                CoreLifecyclePoints.AfterOpen, CoreLifecyclePoints.AfterClose);
+            var points = new RegistrationPoint[] { CoreLifecyclePoints.BeforeBattleOpen, CoreLifecyclePoints.AfterOpen,
+                CoreLifecyclePoints.AfterClose, ShopPoints.BeforeShelf, ShopPoints.BeforeTrade, ShopPoints.AfterTrade };
+            Registrations = new RegistrationRegistry(Scopes.Contains, log, points.Concat(BattleRewardPoints.All).ToArray());
+            Rewards = new RewardService(Scopes, Registrations, Operations, host, log, dataRoot);
             Tables = new TableStore(Operations, log);
             Random = new RandomStreams(Operations, log);
+            Inventory = new InventoryService(dataRoot, Operations, log);
             Content = new ContentCatalog(dataRoot,log);
             Consistency = new ConsistencyService(dataRoot, Content.BindResources(host), Scopes.Root, log);
             NetworkActions.Ticked += Consistency.Tick;
@@ -78,6 +89,7 @@ namespace Aura.Core.Hosting.Modules
             Settings.AttachNetwork(NetworkActions);
             Content.ResourcesChanged += Settings.ResourcesChanged;
             Choices = new ChoiceRouter(Scopes,log);
+            Shops = new ShopService(Scopes, Operations, Registrations, Choices, dataRoot, log);
             Views = new ViewHost(Scopes,log);
             var roomPanel=new RoomConsistencyPanel(Views.Bind(host),Consistency.Bind(host));
             NetworkActions.Ticked+=roomPanel.Tick;
@@ -87,6 +99,8 @@ namespace Aura.Core.Hosting.Modules
                 Random.CloseScope(scope);
                 Registrations.CloseScope(scope);
                 Content.CloseScope(scope);
+                Inventory.CloseScope(scope);
+                Rewards.CloseScope(scope);
             };
             Scopes.Changed += PublishLifecycle;
         }
@@ -148,6 +162,9 @@ namespace Aura.Core.Hosting.Modules
             Content.ResourcesChanged -= Settings.ResourcesChanged;
             Content.ResourcesChanged -= Consistency.RefreshLocal;
             Consistency.LeaveRoom();
+            Inventory.Close();
+            Shops.Close();
+            Rewards.Close();
             NetworkActions.Close();
             Settings.Close();
             Choices.Close();

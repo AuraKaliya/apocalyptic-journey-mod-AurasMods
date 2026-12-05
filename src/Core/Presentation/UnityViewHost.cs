@@ -20,6 +20,7 @@ namespace Aura.Core.Presentation
     internal sealed class UnityViewHost : MonoBehaviour
     {
         private static UnityViewHost? current;
+        private BreaksUI? rest;
         private ScopeCatalog scopes=null!;
         private ViewHost views=null!;
         private ChoiceRouter choices=null!;
@@ -62,13 +63,20 @@ namespace Aura.Core.Presentation
             host.scopes=scopes; host.views=views; host.choices=choices; host.resource=resource;
             host.resourceRevision=resourceRevision; host.log=log; current=host;
             foreach(string key in new[]{"MainMenuUI.Awake","MainMenuUI.DataUpdate","MainMenuUI.OnDisable","SettingUI.OnEnable","SettingUI.Close",
-                "SettingUI.Hide","FightUI.Init","FightUI.Close","DictionaryUI.Init","DictionaryUI.Close","TopBarUI.FadeIn"})
+                "SettingUI.Hide","FightUI.Init","FightUI.Close","DictionaryUI.Init","DictionaryUI.Close","TopBarUI.FadeIn",
+                "BattleRewardsUI.Awake","CardChoiceUI.Start","ShopUI.Start","SafeBoxUI.Awake","BreaksUI.Awake","BreaksUI.OnDestroy"})
                 ModHookRegistry.AddAfter(key,SurfaceChanged);
+            host.rest = UnityEngine.Object.FindAnyObjectByType<BreaksUI>();
             scopes.Changed+=host.ScopeChanged;
             return host;
         }
 
-        private static void SurfaceChanged(ModHookContext _) { if(current!=null)current.nativeChanged=true; }
+        private static void SurfaceChanged(ModHookContext context)
+        {
+            if (current == null) return;
+            if (context.Target is BreaksUI rest) current.rest = rest;
+            current.nativeChanged = true;
+        }
         private void ScopeChanged(ScopeChange _) {nativeChanged=true;}
         internal void Detach()
         {
@@ -111,8 +119,14 @@ namespace Aura.Core.Presentation
             Set(ViewSurface.Lobby,ui.GetUI<GameEntryUI>("GameEntryUI"));
             Set(ViewSurface.BattleHud,ui.GetUI<FightUI>("FightUI"));
             Set(ViewSurface.Codex,ui.GetUI<DictionaryUI>("DictionaryUI"));
+            Set(ViewSurface.BattleRewards,ui.GetUI<BattleRewardsUI>("BattleRewardsUI"));
+            Set(ViewSurface.RewardChoice,ui.GetUI<CardChoiceUI>("CardChoiceUI"));
+            Set(ViewSurface.Shop,ui.GetUI<ShopUI>("ShopUI"));
+            Set(ViewSurface.Vault,ui.GetUI<SafeBoxUI>("SafeBoxUI"));
+            Set(ViewSurface.Rest,rest);
+            Set(ViewSurface.Map,ui.GetUI<MapSelectUI>("MapSelectUI"));
             return changed;
-            void Set(ViewSurface surface,UIBase? panel)
+            void Set(ViewSurface surface,MonoBehaviour? panel)
             {
                 var target=panel!=null&&panel.isActiveAndEnabled?panel.transform:null;
                 containers.TryGetValue(surface,out var old);

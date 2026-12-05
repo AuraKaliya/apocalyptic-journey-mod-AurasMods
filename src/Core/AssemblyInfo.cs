@@ -3,3 +3,4 @@ using System.Runtime.CompilerServices;
 [assembly: InternalsVisibleTo("Aura.Stage03.Tests")]
 
 [assembly: InternalsVisibleTo("Aura.Stage04.Tests")]
+[assembly: InternalsVisibleTo("Aura.Stage05.Tests")]

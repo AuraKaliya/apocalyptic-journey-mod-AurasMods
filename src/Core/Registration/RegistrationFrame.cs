@@ -99,6 +99,12 @@ namespace Aura.Core.Registration
         }
 
         internal Result<IReadOnlyList<TChange>> Transform<TSnapshot, TChange>(TransformPoint<TSnapshot, TChange> point, Func<TSnapshot> snapshot)
+            => Transform(point,snapshot,null);
+
+        // Mechanisms with independent provider contributions can explicitly isolate failed callbacks.
+        // Dependency-order and scope failures remain failures of the whole frozen frame.
+        internal Result<IReadOnlyList<TChange>> Transform<TSnapshot,TChange>(TransformPoint<TSnapshot,TChange> point,Func<TSnapshot> snapshot,
+            Action<ProviderId,CoreError>? onRejected,Action<ProviderId,TChange>? onAccepted = null)
         {
             if (snapshot == null) return Result<IReadOnlyList<TChange>>.Failure(CoreErrorCode.InvalidInput, "Missing immutable snapshot factory.");
             var selected = Ordered(point);
@@ -115,11 +121,21 @@ namespace Aura.Core.Registration
                     var context = new TransformContext<TSnapshot>(snapshot(), Source, Revision, edit);
                     var transform = (Func<TransformContext<TSnapshot>, Result<TChange>>)entry.Callback!;
                     var change = transform(context);
-                    if (change == null) return InvalidCallback<IReadOnlyList<TChange>>(entry, "The transform returned no result.");
-                    if (!change.IsSuccess) return Result<IReadOnlyList<TChange>>.Failure(change.Error);
+                    if (change == null || !change.IsSuccess)
+                    {
+                        var error = change?.Error ?? InvalidCallback<IReadOnlyList<TChange>>(entry,"The transform returned no result.").Error;
+                        if (onRejected == null) return Result<IReadOnlyList<TChange>>.Failure(error);
+                        onRejected(entry.Owner.Provider,error); continue;
+                    }
                     changes.Add(change.Value);
+                    onAccepted?.Invoke(entry.Owner.Provider,change.Value);
                 }
-                catch (Exception ex) { return InvalidCallback<IReadOnlyList<TChange>>(entry, ex.GetBaseException().Message); }
+                catch (Exception ex)
+                {
+                    var failure = InvalidCallback<IReadOnlyList<TChange>>(entry,ex.GetBaseException().Message);
+                    if (onRejected == null) return failure;
+                    onRejected(entry.Owner.Provider,failure.Error);
+                }
                 finally { edit.Close(); CurrentEdit.Value = previous; }
             }
             return Result<IReadOnlyList<TChange>>.Success(changes.AsReadOnly());

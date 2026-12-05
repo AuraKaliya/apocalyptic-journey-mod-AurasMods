@@ -1,0 +1,155 @@
+{
+  "gameBuild": "25641160",
+  "coreVersion": "0.1.4",
+  "manualAcceptance": "pending",
+  "automated": {
+    "startup": {
+      "passed": 23,
+      "results": "build/verification/startup/79f92c5fe84548e6aa794cffe0b12cea/results.json"
+    },
+    "stage02": {
+      "passed": 9,
+      "results": "build/verification/stage02/d3c6a442c1a6495ebecb2e8d5d490801/results.json"
+    },
+    "stage03": {
+      "passed": 5,
+      "results": "build/verification/stage03/5699eda8eacc4576a7d357cc41c8bd44/results.json"
+    },
+    "stage04": {
+      "passed": 3,
+      "results": "build/verification/stage04/017834c6ef624f08803e37c894d38955/results.json"
+    },
+    "stage05": {
+      "passed": 5,
+      "results": "build/verification/stage05/3b09d42344744cb7b6142fed539ebe21/results.json"
+    }
+  },
+  "frozenPackage": "build/verification/player-stage05/Packages/stage05-final",
+  "releaseHashes": {
+    "Terrias": {
+      "CorePackage.json": "3988130D914314F57A650D5DF9EEFEA91307D1EC3458EFFFCA75A9D79B867366",
+      "Data/Card/FieldNotes.csv": "3B1AE1FB669520CB806E1A2F7E0749BE45F62964DE1C2DC5BB1F245360A5EA2A",
+      "ModConfig.json": "7FB41C0E00BB8A4D509AFB14A7A4299DA4FA8388EDD63C8F965D27D1A32D11ED",
+      "Resources/Audio/WunaSelection.wav": "56AE60029258A60A37C10C509E3CD9E3385B740840D40F651CB0D72D1B590B00",
+      "Resources/Images/WunaPortrait.png": "10A76FAF7F5BD841CB8B68A87A8A0B891C8AC08BD5A73CE778A2263DD35A180B",
+      "Runtime/Aura.Core.Api.dll": "9F3DF6BE4FFD0F8303D175F45CD5C9260CA2E0166BC198EEAEED598DCF502B0A",
+      "Runtime/Aura.Core.dll": "1D03A2004BBE2E01FF97F745FD83BC32E6BF5267ED900934C5A4F6A8048F39E1",
+      "Runtime/Aura.Foundation.dll": "107CF02E0F41E97632EC6D97F67212A577D003909F083FC2D0083B328EE6F7DF",
+      "Runtime/Terrias.Runtime.dll": "B9CF2A95B781C4FB46E8098D80CEF1F4CDF4043B69DBDF1C09742844A4297726",
+      "Scripts/Entry.dll": "678691F4FF3C96F5111007F0F4DAF708D9A270184540ECF37AA62C6D50DF9948",
+      "Text/Card/FieldNotes.csv": "AFD88B4B2F39621DCEA4B2F44A3EF28C34815F2FF8ABCB2E951F2127AE47086C"
+    },
+    "AuraTools": {
+      "CorePackage.json": "25D1D0E3F45BDF1C594AAD0B44EC469C7D35263BF40C2D7517D0DFF654C23D66",
+      "ModConfig.json": "7A7A3AC4BD34D22B7253138A633C0D31E1394E14404E568509622BE48F83054F",
+      "Runtime/Aura.Core.Api.dll": "9F3DF6BE4FFD0F8303D175F45CD5C9260CA2E0166BC198EEAEED598DCF502B0A",
+      "Runtime/Aura.Core.dll": "1D03A2004BBE2E01FF97F745FD83BC32E6BF5267ED900934C5A4F6A8048F39E1",
+      "Runtime/Aura.Foundation.dll": "107CF02E0F41E97632EC6D97F67212A577D003909F083FC2D0083B328EE6F7DF",
+      "Runtime/AuraTools.Runtime.dll": "EB315DEE8DCD60C5A2D9EA5AADA1688F9C279DE1B1E792BB5BD2C076B01BF52E",
+      "Scripts/Entry.dll": "0E40B0D78056D421166AA9A71B5FC2D3624AD98AF1A683687998D33363703659"
+    }
+  },
+  "player": {
+    "rewardClick": {
+      "evidence": "build/verification/player-stage05-rewards/Runs/20261205-173714-671-rewards/rewards.log",
+      "sha256": "f01df4a3681752f2e0ef4afaba1559f6cafb59a3670ca1beba0a76dcf353b084"
+    },
+    "rewardTimeout": {
+      "evidence": "build/verification/player-stage05-rewards/Runs/20261205-173735-998-rewards/rewards.log",
+      "sha256": "f53a1e9d0e20a4fc4da60a13878d675182e557fcca790c525c53934e409da15d"
+    },
+    "shopPurchase": {
+      "evidence": "build/verification/player-stage05-shop/Runs/20261205-173600-061-shop/shop.log",
+      "sha256": "2970e897c53fb4b29f31088f9bcc0976f7f1c983d1625e113cd6e61d73cece60"
+    },
+    "shopReopen": {
+      "evidence": "build/verification/player-stage05-shop/Runs/20261205-173839-931-shop-reopen/shop.log",
+      "sha256": "5555ecd9f085d0a9bfd97bdf492c95d66b9855607aa1dae8c8c426bcd4b909b5"
+    },
+    "inventoryCommit": {
+      "evidence": "build/verification/player-stage05/Runs/20261205-173451-305-inventory/inventory.log",
+      "sha256": "959e91644fcfca63d661abab5db2040318baaa19abd98f75a8e4a3e118ee2bdc"
+    },
+    "inventoryMenuExit": {
+      "evidence": "build/verification/player-stage05/Runs/20261205-173508-596-inventory-exit/inventory.log",
+      "sha256": "f16158163a24b2b6fff64ba8a59484406a7f4b4ac3e3ed4becf3f8c2029efa89"
+    }
+  },
+  "independent": {
+    "player": [
+      {
+        "name": "remove-twin-close",
+        "device": "    Renderer: NVIDIA GeForce RTX 5070 Ti (ID=0x2c05)",
+        "run": "20261205-173524-682-remove-twin-close",
+        "passed": true,
+        "error": null
+      },
+      {
+        "name": "replace-money-claim",
+        "device": "    Renderer: NVIDIA GeForce RTX 5070 Ti (ID=0x2c05)",
+        "run": "20261205-173535-053-replace-money-claim",
+        "passed": true,
+        "error": null
+      },
+      {
+        "name": "replace-relic-close",
+        "device": "    Renderer: NVIDIA GeForce RTX 5070 Ti (ID=0x2c05)",
+        "run": "20261205-173545-098-replace-relic-close",
+        "passed": true,
+        "error": null
+      },
+      {
+        "name": "relic-twins-replace",
+        "device": "    Renderer: NVIDIA GeForce RTX 5070 Ti (ID=0x2c05)",
+        "run": "20261205-173555-211-relic-twins-replace",
+        "passed": true,
+        "error": null
+      },
+      {
+        "name": "relic-twins-remove",
+        "device": "    Renderer: NVIDIA GeForce RTX 5070 Ti (ID=0x2c05)",
+        "run": "20261205-173605-670-relic-twins-remove",
+        "passed": true,
+        "error": null
+      },
+      {
+        "name": "isolated-provider-rejection",
+        "device": "    Renderer: NVIDIA GeForce RTX 5070 Ti (ID=0x2c05)",
+        "run": "20261205-173616-086-isolated-provider-rejection",
+        "passed": true,
+        "error": null
+      },
+      {
+        "name": "shop-provider-isolation",
+        "device": "    Renderer: NVIDIA GeForce RTX 5070 Ti (ID=0x2c05)",
+        "run": "20261205-173626-209-shop-provider-isolation",
+        "passed": true,
+        "error": null
+      },
+      {
+        "name": "shop-relic-stale",
+        "device": "    Renderer: NVIDIA GeForce RTX 5070 Ti (ID=0x2c05)",
+        "run": "20261205-173635-632-shop-relic-stale",
+        "passed": true,
+        "error": null
+      },
+      {
+        "name": "shop-relic-reprice",
+        "device": "    Renderer: NVIDIA GeForce RTX 5070 Ti (ID=0x2c05)",
+        "run": "20261205-173645-205-shop-relic-reprice",
+        "passed": true,
+        "error": null
+      },
+      {
+        "name": "shop-relic-insufficient",
+        "device": "    Renderer: NVIDIA GeForce RTX 5070 Ti (ID=0x2c05)",
+        "run": "20261205-173654-682-shop-relic-insufficient",
+        "passed": true,
+        "error": null
+      }
+    ],
+    "matrix": "build/verification/review-stage05/Final/20261205-173520-273/independent-matrix.json",
+    "monoCases": 6,
+    "monoEvidence": "build/verification/review-stage05/JournalRuns/20261205-173521-638-mono/result.log"
+  }
+}
