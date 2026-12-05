@@ -191,8 +191,12 @@ namespace Aura.Core.Companions
                 var file=collections!.DevelopmentFile(authority,collection,false);
                 // Selection, training and all equipment must come from the same original document revision.
                 var load=!file.IsSuccess?Result<CompanionLoadout>.Failure(file.Error):file.Value.ReadDevelopment(collection,doc=>
-                    (string?)doc.Party[save.Value] is string selected?Loadout(collection,owner,selected,rule.Id,doc):
-                    Result<CompanionLoadout>.Failure(Missing("No individual was selected at native battle entry.")));
+                {
+                    if((string?)doc.Party[save.Value] is not string selected)return Result<CompanionLoadout>.Failure(Missing("No individual was selected at native battle entry."));
+                    if(!CaptureCollectionFile.CanDeploy(doc,collections.CarryCapacity(collection),save.Value,selected))
+                        return Result<CompanionLoadout>.Failure(Missing("本局原选个体未占用携带位，等待玩家调整下一次出战。"));
+                    return Loadout(collection,owner,selected,rule.Id,doc);
+                });
                 baselines[(battle,collection,rule.Id)]=(owner,load);
                 if(load.IsSuccess)log("event=companion.entry-loadout battle="+battle.InstanceId+" owner="+owner.Id+" individual="+load.Value.Individual+" fingerprint="+load.Value.Fingerprint);
                 else log("event=companion.entry-unavailable battle="+battle.InstanceId+" owner="+owner.Id+" rule="+rule.Id+" reason="+load.Error.Message);

@@ -48,7 +48,8 @@ internal static class SpiritProgression
                 new Dictionary<int,int>{{1,1},{2,3},{3,8}},new[]{10,20,30,40},70));
             if(!economy.IsSuccess)return Result<Unit>.Failure(economy.Error);
         }
-        var school=new SpiritSchool(dev.Value,owners.Value,combat.Value,projections.Value,scope.Value,choices.Value,views.Value,runtime.Value,gear.Value);
+        var carry=session.GetService<ICompanionCarryApi>();if(!carry.IsSuccess)return Result<Unit>.Failure(carry.Error);
+        var school=new SpiritSchool(dev.Value,owners.Value,combat.Value,projections.Value,scope.Value,choices.Value,views.Value,runtime.Value,gear.Value,carry.Value);
         var controls=school.Register();if(!controls.IsSuccess)return controls;
         var ids=new List<string>();
         foreach(string row in new[]{"Summon","Recall","Heart","Mimic"})
@@ -96,10 +97,12 @@ internal static class SpiritProgression
         private ViewRegistration? window,battleWindow;private NetworkTicket? ticket;private CombatUnitRef? recalled;
         private readonly Dictionary<string,CombatUnitRef> withdrawals=new Dictionary<string,CombatUnitRef>(StringComparer.Ordinal);
         private readonly ArtifactInventoryPanel artifacts;
+        private readonly ICompanionCarryApi carry;
+        private bool editDefault;
         internal SpiritSchool(ICompanionDevelopmentApi dev,ICompanionCollectionApi collections,ICompanionBattleApi battle,ICompanionProjectionApi projections,
-            IScopeLifecycle scopes,IChoiceApi choices,IViewApi views,ScopeRef runtime,ICompanionEquipmentApi gear)
+            IScopeLifecycle scopes,IChoiceApi choices,IViewApi views,ScopeRef runtime,ICompanionEquipmentApi gear,ICompanionCarryApi carry)
         {this.dev=dev;this.collections=collections;this.battle=battle;this.projections=projections;this.scopes=scopes;this.choices=choices;this.views=views;this.runtime=runtime;
-         artifacts=new ArtifactInventoryPanel(gear,dev,Collection);}
+         this.carry=carry;artifacts=new ArtifactInventoryPanel(gear,dev,Collection);}
         internal Result<Unit> Register()
         {
             var panel=views.RegisterView(new ViewDefinition("SpiritSchool","1",ScopeKind.Adventure,new MountSpec(ViewSurface.Overlay,new ViewRect(.14f,.14f,.76f,.85f)),capturesInput:true),Render,Click);
@@ -171,11 +174,32 @@ internal static class SpiritProgression
             void Label(string message)=>rows.Add(new ViewComponent("Text"+rows.Count,ComponentKind.Text,message));
             void Button(string key,string label,Func<Result<Unit>> handler){buttons.Add(key,handler);rows.Add(new ViewComponent(key,ComponentKind.Button,label));}
             Button("Artifacts","圣遗物仓库、预设与分解",()=>{artifacts.Open();return Result<Unit>.Success(Unit.Value);});
+            ScopeRef? rosterScope=editDefault?null:ctx.Scope;
+            var roster=carry.GetRoster(Collection,rosterScope);
+            Button("CarryScope",editDefault?"默认携带队 · 切换到本局":"本局携带队 · 切换到默认",()=>{editDefault=!editDefault;return Result<Unit>.Success(Unit.Value);});
             var owned=collections.GetCollection(Collection);if(!owned.IsSuccess)Label(owned.Error.Message);
-            else foreach(var creature in owned.Value.Individuals)
+            if(!roster.IsSuccess)Label(roster.Error.Message);
+            if(roster.IsSuccess&&owned.IsSuccess)
+            {
+                var index=owned.Value.Individuals.ToDictionary(i=>i.Id,StringComparer.Ordinal);
+                var slots=roster.Value.Slots;
+                for(int i=0;i<slots.Count;i++)
+                {
+                    int slot=i;string? id=slots[i];
+                    string name=id!=null&&index.TryGetValue(id,out var original)?(original.OriginalForm?.Name??original.Definition)+" · "+id.Substring(0,8):"空位";
+                    Label("携带位 "+(i+1)+"　"+name);
+                    if(id!=null)Button("EmptySlot"+i,"移出携带位 "+(i+1),()=>{var next=slots.ToArray();next[slot]=null;
+                        return AsUnit(carry.SetRoster(Collection,rosterScope,roster.Value.Revision,next,Guid.NewGuid().ToString("N")));});
+                    if(selected is string source&&source!=id&&index.TryGetValue(source,out var picked)&&picked.IsSettled)
+                        Button("CarryTo"+i,"将选中精灵换入 "+(i+1),()=>{var next=slots.ToArray();int from=Array.IndexOf(next,source);if(from>=0)next[from]=id;
+                            next[slot]=source;return AsUnit(carry.SetRoster(Collection,rosterScope,roster.Value.Revision,next,Guid.NewGuid().ToString("N")));});
+                }
+            }
+            if(owned.IsSuccess)foreach(var creature in owned.Value.Individuals)
             {
                 if(!creature.IsSettled){Label(creature.Definition+" · 结算中");continue;}
-                Button("Pick"+creature.Id,creature.Definition+" · "+creature.Id.Substring(0,8),()=>{selected=creature.Id;return Result<Unit>.Success(Unit.Value);});
+                string position=roster.IsSuccess&&roster.Value.Slots.Contains(creature.Id)?"携带":"仓库";
+                Button("Pick"+creature.Id,position+" · "+(creature.OriginalForm?.Name??creature.Definition)+" · "+creature.Id.Substring(0,8),()=>{selected=creature.Id;return Result<Unit>.Success(Unit.Value);});
             }
             if(owned.IsSuccess&&owned.Value.Individuals.FirstOrDefault(x=>x.IsSettled&&x.Id==selected) is CapturedIndividual active)
             {

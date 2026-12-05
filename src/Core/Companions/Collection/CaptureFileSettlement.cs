@@ -52,9 +52,9 @@ namespace Aura.Core.Companions.Collection
                 switch(row.Work)
                 {
                     case "reserve":change=collections.Reserve(player,row.Collection,row.Id,row.Target,row.Species,new Revision(row.ExpectedRevision));break;
-                    case "individual":change=collections.PrepareIndividual(player,row.Collection,row.Id,row.Target,row.Species);break;
+                    case "individual":change=collections.PrepareIndividual(player,row);break;
                     case "release":change=collections.ApplyDecision(player,row.Collection,row.Id,row.Target,row.Species,false);break;
-                    case "settle":change=collections.CompleteSettlement(player,row.Collection,row.Id,row.Target,row.Species);break;
+                    case "settle":change=collections.CompleteSettlement(player,row);break;
                     case "hold":change=collections.SuspendSettlement(player,row.Collection,row.Id,row.Target,row.Species);break;
                     default:return Ack(row,"uncertain",0,"Unrecognised capture file step.");
                 }
@@ -136,9 +136,10 @@ namespace Aura.Core.Companions.Collection
             if(row.Roll.HasValue)throw new InvalidOperationException("The original draw was already recorded.");
             if(!targets.TryGetValue(row.Target,out var t)||Battle?.InstanceId!=row.Battle||DateTime.UtcNow.Ticks>row.Deadline||
                 book!.Orders.Values.Any(other=>other.Id!=row.Id&&other.Target==row.Target&&(other.HoldsTarget||other.Retired))||
-                Remaining(row.Player,row.Battle,row.Policy,row.Budget)<RequiredPoints(Chance(row.BaseChance,row.Bonus,t),row.SuccessCost,row.FailureCost))
+                Remaining(row.Player,row.Battle,row.Policy,row.Budget)<RequiredPoints(row.AdmissionHp.HasValue?row.Chance:Chance(row.BaseChance,row.Bonus,t),row.SuccessCost,row.FailureCost))
             {row.Status=CaptureStatus.ReleasingSlot;row.Work="release";row.Reason="目标代次、尝试点或名额预检时间已失效，未掷骰。";return;}
-            row.Chance=Chance(row.BaseChance,row.Bonus,t);row.Roll=CaptureLedger.Roll(book!,row.Id);row.Passed=row.Roll.Value<row.Chance;
+            if(!row.AdmissionHp.HasValue)row.Chance=Chance(row.BaseChance,row.Bonus,t);
+            row.Roll=CaptureLedger.Roll(book!,row.Id);row.Passed=row.Roll.Value<row.Chance;
             row.Cost=row.Passed?row.SuccessCost:row.FailureCost;row.Status=row.Passed?CaptureStatus.AwaitingIndividual:CaptureStatus.ReleasingSlot;
             row.Work=row.Passed?"individual":"release";row.Reason=row.Passed?"":"捕获检定未通过。";
         }

@@ -1,8 +1,10 @@
 using System;
 using System.Linq;
 using Aura.Core.Api.Combat.Effects;
+using Aura.Core.Api.Companions;
 using Aura.Core.Api.Operations;
 using Mirror;
+using Newtonsoft.Json.Linq;
 using Witch.UI;
 using Witch.UI.Window;
 
@@ -21,13 +23,55 @@ namespace Aura.Core.Companions.Collection
         private readonly CombatUnitRef original;
         private readonly StatusManager status;
         private readonly Enemy enemy;
+        private readonly FightManager originalFight;
         private readonly string definition;
         private readonly string variant;
         private bool started;private string? removingCapture;private NativeCaptureRemoval? removal;
+        private string? artPath;private bool artReady;private long retryArt;
+        private bool retiredForm;
         internal string Definition=>definition;
         internal string Instance=>original.InstanceId;
-        internal bool SameForm=>enemy!=null&&enemy.dataConfig?.data!=null&&enemy.dataConfig.data.TryGetValue("Id",out var id)&&id==definition&&ReadVariant(enemy,definition)==variant;
+        internal bool SameForm
+        {
+            get
+            {
+                if(!retiredForm&&(enemy==null||enemy.dataConfig?.data==null||!enemy.dataConfig.data.TryGetValue("Id",out var id)||id!=definition||ReadVariant(enemy,definition)!=variant))retiredForm=true;
+                return !retiredForm;
+            }
+        }
+        internal void Supersede()=>retiredForm=true;
         internal bool Partial=>started&&removal==null;
+        internal bool Live=>ReferenceEquals(originalFight,FightManager.Instance)&&RealBattle&&status!=null&&SameForm&&!status.isResurrecting&&status.CurHp>0&&status.state!=IStatusManager.State.Dead;
+        internal static bool RealBattle=>FightManager.Instance is FightManager fight&&!fight.IsFake&&fight.fightType!=FightType.None&&
+            fight.fightType!=FightType.Win&&fight.fightType!=FightType.Loss&&fight.fightType!=FightType.Escape;
+        internal bool Supports(CaptureRetirementMode mode)=>mode==CaptureRetirementMode.RemoveOriginal?Live&&OrdinaryWindow:Live;
+        internal bool OwnerHasUnlocked()
+        {
+            try{var profile=Singleton<GameRuntimeData>.Instance;return profile!=null&&!profile.IsLocked(definition.Replace("*","").Trim());}
+            catch(Exception){return false;}
+        }
+        internal JObject ReadOriginalForm()
+        {
+            var row=enemy.dataConfig.data;
+            string Field(string key)=>row.TryGetValue(key,out var value)?value??"":"";
+            int Number(string key)=>int.TryParse(Field(key),System.Globalization.NumberStyles.Integer,System.Globalization.CultureInfo.InvariantCulture,out var value)?value:0;
+            int split=definition.IndexOf('_');
+            var source=definition.StartsWith("enemy_",StringComparison.Ordinal)||split<=0?"BaseGame":definition.Substring(0,split);
+            var cards=Field("CardList").Split(new[]{','},StringSplitOptions.RemoveEmptyEntries).Select(x=>x.Trim()).Where(x=>x.Length!=0).Distinct(StringComparer.Ordinal);
+            return new JObject{["source"]=source,["definition"]=definition,["variant"]=variant,["unit"]=original.InstanceId,["name"]=Field("Name"),
+                ["description"]=string.Join("\n",new[]{Field("Description1"),Field("Description2")}.Where(s=>s.Length!=0)),["animation"]=Field("Animation").TrimEnd('/'),
+                ["hp"]=Number("Hp"),["attack"]=Number("Attack"),["defense"]=Number("Defend"),["rarity"]=Number("Rarity"),["cards"]=new JArray(cards)};
+        }
+        internal bool HasOriginalArtwork()
+        {
+            if(enemy==null||enemy.dataConfig?.data==null||!enemy.dataConfig.data.TryGetValue("Animation",out var path)||string.IsNullOrWhiteSpace(path))return false;
+            path=path.TrimEnd('/');
+            if(artPath==path&&(artReady||DateTime.UtcNow.Ticks<retryArt))return artReady;
+            artPath=path;artReady=false;retryArt=DateTime.UtcNow.AddSeconds(2).Ticks;
+            try{artReady=ResourceLoader.LoadAll<UnityEngine.Sprite>(path+"/Dict")?.Length>0&&ResourceLoader.LoadAll<UnityEngine.Sprite>(path+"/Idle")?.Length>0;}
+            catch(Exception){artReady=false;}
+            return artReady;
+        }
         internal bool OrdinaryWindow=>status!=null&&SameForm&&!status.isResurrecting&&status.CurHp>0&&
             (!status.dynamicVariables.TryGetValue("liveCount",out float lives)||lives<=0)&&
             (status.GetBuff("buff_rebirth")?.buffConfig?.Level??0)<30;
@@ -37,14 +81,14 @@ namespace Aura.Core.Companions.Collection
         internal CombatUnitRef Unit=>original;
         private static string ReadVariant(Enemy enemy,string definition)=>enemy.dataConfig.data.TryGetValue("VariantId",out var value)&&!string.IsNullOrWhiteSpace(value)?value:definition;
         private NativeCaptureTarget(ICombatEffectsApi effects,CombatUnitRef reference,StatusManager status,Enemy enemy,string definition)
-        {this.effects=effects;original=reference;this.status=status;this.enemy=enemy;this.definition=definition;variant=ReadVariant(enemy,definition);}
+        {this.effects=effects;original=reference;this.status=status;this.enemy=enemy;originalFight=FightManager.Instance;this.definition=definition;variant=ReadVariant(enemy,definition);}
         internal static Result<NativeCaptureTarget> Bind(ICombatEffectsApi effects,CombatUnitRef original)
         {
             var snapshot=effects.GetCombatSnapshot(original.Battle);
             if(!snapshot.IsSuccess)return Result<NativeCaptureTarget>.Failure(snapshot.Error);
             var actual=snapshot.Value.Units.SingleOrDefault(u=>u.InstanceId==original.InstanceId&&u.Unit.Generation==original.Generation);
             var fight=FightManager.Instance;var manager=EnemyManager.Instance;
-            if(actual==null||actual.Team!=CombatTeam.Enemies||actual.Dead||actual.CurHp<=0||fight==null||manager==null||
+            if(actual==null||actual.Team!=CombatTeam.Enemies||actual.Dead||actual.CurHp<=0||fight==null||fight.IsFake||manager==null||
                 !fight.statuses.TryGetValue(original.InstanceId,out var target)||target==null||target.fatherObject is not Enemy enemy||!manager.enemyList.Contains(enemy)||
                 enemy.dataConfig?.data==null||!enemy.dataConfig.data.TryGetValue("Id",out var id)||string.IsNullOrWhiteSpace(id))
                 return Result<NativeCaptureTarget>.Failure(CoreErrorCode.SourceUnavailable,"The original active enemy generation is unavailable.");
@@ -52,12 +96,14 @@ namespace Aura.Core.Companions.Collection
         }
         internal Result<NativeCaptureRemoval> RemoveAfterConfirmation(bool authoritative)=>RemoveForCapture(authoritative,"native-baseline/"+original.InstanceId);
         internal Result<NativeCaptureRemoval> RemoveForCapture(bool authoritative,string capture)
+            =>RemoveForCapture(authoritative,capture,CaptureRetirementMode.RemoveOriginal,Array.Empty<string>());
+        internal Result<NativeCaptureRemoval> RemoveForCapture(bool authoritative,string capture,CaptureRetirementMode mode,string[] successors)
         {
             if(string.IsNullOrEmpty(capture)||removingCapture!=null&&removingCapture!=capture)return Result<NativeCaptureRemoval>.Failure(CoreErrorCode.Conflict,"Another capture owns the retirement of this target generation.");
             if(removal!=null)return Result<NativeCaptureRemoval>.Success(removal);
             if(started)return Result<NativeCaptureRemoval>.Failure(CoreErrorCode.NeedsReconciliation,"A partial native capture removal requires observation.");
             if(NetworkServer.active!=authoritative)return Result<NativeCaptureRemoval>.Failure(CoreErrorCode.NotAuthorized,"The captured enemy's authority or replica role has changed.");
-            if(authoritative&&!OrdinaryWindow)return Result<NativeCaptureRemoval>.Failure(CoreErrorCode.Conflict,"The original enemy is outside its ordinary capture window.");
+            if(authoritative&&!Supports(mode))return Result<NativeCaptureRemoval>.Failure(CoreErrorCode.Conflict,"The original enemy is outside its capture window.");
             var valid=Bind(effects,original);if(!valid.IsSuccess)return Result<NativeCaptureRemoval>.Failure(valid.Error);
             var fight=FightManager.Instance;var manager=EnemyManager.Instance;var view=UIManager.Instance.GetUI<FightUI>("FightUI");
             if(!ReferenceEquals(valid.Value.status,status)||!ReferenceEquals(valid.Value.enemy,enemy)||valid.Value.definition!=definition||valid.Value.variant!=variant||view==null||
@@ -66,6 +112,21 @@ namespace Aura.Core.Companions.Collection
             try
             {
                 string id=original.InstanceId;
+                if(authoritative&&mode!=CaptureRetirementMode.RemoveOriginal)
+                {
+                    using var death=NativeCaptureTerminal.Open(fight,manager,view,status,mode,successors,capture);
+                    status.CurHp=0;
+                    if(manager.enemyList.Contains(enemy))status.CheckDead(true);
+                    if(manager.enemyList.Contains(enemy)){status.state=IStatusManager.State.Dead;if(manager.enemyList.Contains(enemy))status.EnemyDead(0);}
+                    if(!manager.enemyList.Contains(enemy))
+                    {
+                        if(manager.enemyList.Count!=EnemyManager.enemyCount)throw new InvalidOperationException("原敌死亡后单位账目尚未一致。");
+                        removal=new NativeCaptureRemoval(id,definition,death.Wave,death.Victory);
+                        return Result<NativeCaptureRemoval>.Success(removal);
+                    }
+                    // An active body that remained in the authoritative roster needs a separate reconciliation.
+                    throw new InvalidOperationException("原生死亡结算后原敌仍在队列，保留原单核对。");
+                }
                 if(!manager.enemyList.Remove(enemy))throw new InvalidOperationException("The reserved enemy already left the encounter.");
                 EnemyManager.enemyCount--;
                 fight.statuses.Remove(id);fight.statusData.Remove(id);fight.ActionQueue.RemoveAll(item=>item!=null&&item.InstanceId==id);

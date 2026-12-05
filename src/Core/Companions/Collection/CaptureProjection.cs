@@ -19,7 +19,7 @@ namespace Aura.Core.Companions.Collection
         private IEnumerable<OfferRow> Rows(ScopeRef battle,string player,Rule rule)
         {
             var spec=rule.Spec;int points=Remaining(player,battle.InstanceId,rule.Id,spec.AttemptPoints);
-            foreach(var t in targets.Values.Where(t=>t.Battle==battle.InstanceId&&t.Enemy==spec.Enemy&&t.Variant==spec.Variant))
+            foreach(var t in targets.Values.Where(t=>t.Battle==battle.InstanceId&&native.TryGetValue(t.Id,out var original)&&Eligible(spec,original)))
                 yield return new OfferRow{Save=save,Policy=rule.Id,Signature=rule.Signature,Collection=spec.Collection,Target=t.Id,Instance=t.Instance,Species=t.Enemy,Battle=t.Battle,Variant=t.Variant,
                     Name=t.Name,Chance=Chance(spec.BaseChance,spec.MissingHpBonus,t),Points=points,Reserved=Occupied(t.Id)};
         }
@@ -87,11 +87,12 @@ namespace Aura.Core.Companions.Collection
                 var snapshot=effects.GetCombatSnapshot(battle);
                 if(snapshot.IsSuccess)foreach(var offer in offers)
                 {
+                    if(observedOffers.TryGetValue(offer.Target,out var previous)&&previous.Superseded)continue;
                     var unit=snapshot.Value.Units.FirstOrDefault(u=>u.Team==CombatTeam.Enemies&&u.InstanceId==offer.NativeInstance&&!u.Dead);
                     if(unit==null)continue;
-                    if(native.Any(p=>p.Key!=offer.Target&&p.Value.Matches(unit.Unit)&&p.Value.OrdinaryWindow))continue;
+                    if(native.Any(p=>p.Key!=offer.Target&&p.Value.Matches(unit.Unit)&&p.Value.Live))continue;
                     var found=NativeCaptureTarget.Bind(effects,unit.Unit);
-                    if(found.IsSuccess&&found.Value.OrdinaryWindow&&found.Value.Definition==offer.Species&&rules.TryGetValue(offer.Policy,out var declared)&&found.Value.Variant==declared.Spec.Variant){native.Add(offer.Target,found.Value);nativeScopes[offer.Target]=battle;}
+                    if(found.IsSuccess&&found.Value.Definition==offer.Species&&rules.TryGetValue(offer.Policy,out var declared)&&Eligible(declared.Spec,found.Value)){native.Add(offer.Target,found.Value);nativeScopes[offer.Target]=battle;}
                 }
             }
             ProcessReplicaRetirements(battle);

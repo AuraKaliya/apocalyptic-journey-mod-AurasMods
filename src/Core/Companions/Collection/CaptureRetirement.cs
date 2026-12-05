@@ -53,10 +53,10 @@ namespace Aura.Core.Companions.Collection
                     if(!observedRemoval.TryGetValue(order.Id,out var observed))
                     {
                         if(Battle?.InstanceId!=order.Battle||!native.TryGetValue(order.Target,out var unit)||!unit.CompletedFor(order.Id)&&
-                            (!targets.TryGetValue(order.Target,out var current)||current.Variant!=order.Variant||current.Enemy!=order.Species||current.Instance!=order.Native||!unit.OrdinaryWindow))
+                            (!targets.TryGetValue(order.Target,out var current)||current.Variant!=order.Variant||current.Enemy!=order.Species||current.Instance!=order.Native||!unit.Supports(order.RetirementMode)))
                         {Uncertain(order,"原战斗或敌人代次已结束，尚无该笔退场的原生存档凭据。");return;}
                         if(!order.StartedRemoval){order.StartedRemoval=true;Store(order.Copy());}
-                        var removed=unit.RemoveForCapture(true,order.Id);
+                        var removed=unit.RemoveForCapture(true,order.Id,order.RetirementMode,order.SuppressSuccessors);
                         if(!removed.IsSuccess){Uncertain(order,removed.Error.Message);return;}
                         if(removed.Value.Target!=order.Native||removed.Value.Definition!=order.Species)throw new InvalidOperationException("Retirement result names a different enemy.");
                         observed=new RetirementProof{Capture=order.Id,Save=order.Save,Host=order.Host,Player=order.Player,Target=order.Target,Individual=order.Individual,
@@ -66,7 +66,10 @@ namespace Aura.Core.Companions.Collection
                     if(!ReferenceEquals(GameSaveManager.GetNowSave(),active)||!Host)return;
                     string body=CaptureLedger.Json(observed);
                     if(active.GameVars.TryGetValue(key,out var previous)&&previous!=body)throw new InvalidOperationException("The original native capture checkpoint is in conflict.");
-                    active.GameVars[key]=body;active.Save();nativeProof=ReadCheckpoint(active,key,order);
+                    active.GameVars[key]=body;
+                    try{Adventure.Modes.NativeAdventureSave.Write(active);}
+                    catch{if(previous==null)active.GameVars.Remove(key);else active.GameVars[key]=previous;throw;}
+                    nativeProof=ReadCheckpoint(active,key,order);
                     if(nativeProof==null)throw new InvalidOperationException("The native save did not retain the retirement receipt.");
                 }
                 order.Retired=true;order.RetiredAt=DateTime.UtcNow.Ticks;order.Wave=nativeProof.Wave;order.Victory=nativeProof.Victory;

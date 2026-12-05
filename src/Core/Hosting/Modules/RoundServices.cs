@@ -111,6 +111,7 @@ namespace Aura.Core.Hosting.Modules
             Projections.Configure(Collections,Cards,NetworkActions,host,log);
             Captures=new CompanionCaptureService(Scopes,Operations,NetworkActions,Collections,combatFacts,Cards.Bind(host),dataRoot,log);
             Cards.TargetedEffectResolved+=Captures.ObservePlayedCard;
+            Cards.CaptureTargetPolicies=Captures.FreezePaidPolicies;
             Cards.IdentifyTargetGeneration=(battle,card,target)=>Projections.IdentifyTargetGeneration(battle,card,target)??Captures.IdentifyTarget(battle,card,target);
             Events = new AdventureEventService(Scopes, Registrations, Operations, NetworkActions, dataRoot, log);
             Map = new AdventureMapService(Scopes, Registrations, Operations, host, NetworkActions, log);
@@ -256,6 +257,7 @@ namespace Aura.Core.Hosting.Modules
             Events.Close();
             Projections.Close();
             Cards.TargetedEffectResolved-=Captures.ObservePlayedCard;
+            Cards.CaptureTargetPolicies=null;
             Cards.IdentifyTargetGeneration=null;
             Captures.Close();
             Collections.Close();

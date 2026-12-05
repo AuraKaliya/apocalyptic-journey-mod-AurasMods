@@ -30,6 +30,8 @@ namespace Aura.Core.Combat.Cards
             internal readonly SortedSet<int> Successful=new SortedSet<int>();
             internal string[] WalletSources=Array.Empty<string>(),ProgressionSources=Array.Empty<string>();
             internal string? CompanionSource;
+            internal string[] CaptureSources=Array.Empty<string>();
+            internal int CaptureStep;
             internal int CompanionStep;
             internal CardPlayReceipt Snapshot()=>new CardPlayReceipt(Operation,Play,Cost.InstanceId,Paid?
                 (Delayed?CardPlayStatus.Delayed:CardPlayStatus.Accepted):CardPlayStatus.Rejected,Before,After,Debit,Steps,Reason);
@@ -93,6 +95,7 @@ namespace Aura.Core.Combat.Cards
             if(attempt.NativeAdventure)
             {
                 attempt.CompanionSource=CaptureCompanionSource?.Invoke(attempt.Battle.Scope,attempt.Battle.Owner,attempt.Play,attempt.Definition);
+                attempt.CaptureSources=CaptureTargetPolicies?.Invoke(attempt.Battle.Scope,attempt.Battle.Owner,attempt.Play,attempt.Definition,attempt.TargetGeneration)??Array.Empty<string>();
                 attempt.WalletSources=(CaptureWalletSources?.Invoke(attempt.Definition)??Array.Empty<string>())
                     .Concat(CaptureTradeSources?.Invoke(attempt.Battle.Scope,attempt.Battle.Owner,attempt.Play,attempt.Definition)??Array.Empty<string>())
                     .Distinct(StringComparer.Ordinal).OrderBy(s=>s,StringComparer.Ordinal).ToArray();
@@ -120,6 +123,7 @@ namespace Aura.Core.Combat.Cards
             int position=attempt.Steps.IndexOf(executingStep)+1;
             if(position>0)attempt.Successful.Add(position);
             if(attempt.CompanionSource!=null&&attempt.CompanionStep==0&&position>0)attempt.CompanionStep=position;
+            if(attempt.CaptureSources.Length>0&&attempt.CaptureStep==0&&position>0)attempt.CaptureStep=position;
             if(attempt.Finished)NotifyActionResolved(attempt);
             Append(attempt.Battle.Scope,"card/resolved/"+executingStep,CombatCardPoints.EffectResolved,
                 new CombatCardFact(attempt.Battle.Scope,attempt.Battle.Owner,attempt.Cost.InstanceId,attempt.Definition,executingStep,CardZone.Resolving));

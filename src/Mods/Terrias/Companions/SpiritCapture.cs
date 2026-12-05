@@ -19,7 +19,7 @@ internal static class SpiritCapture
         if(!rewards.IsSuccess)return Result<Unit>.Failure(rewards.Error);
         if(!hooks.IsSuccess)return Result<Unit>.Failure(hooks.Error);
         // The historic warehouse has no separate hard cap on the number of stored individuals.
-        var collection=collections.Value.RegisterCollection(new CompanionCollectionDefinition("Spirits",int.MaxValue));
+        var collection=collections.Value.RegisterCollection(new CompanionCollectionDefinition("Spirits",int.MaxValue,6));
         if(!collection.IsSuccess)return Result<Unit>.Failure(collection.Error);
         var card=content.Value.RegisterContent(new ContentDefinition("SpiritBall",ContentKind.Card,packageRow:new NativeTableRow("SpiritBall","Ball")));
         if(!card.IsSuccess)

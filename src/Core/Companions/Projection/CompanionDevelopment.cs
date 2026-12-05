@@ -156,7 +156,13 @@ namespace Aura.Core.Companions
                 var save=world.AdventureKey(adventure);if(!save.IsSuccess)return Result<CompanionDevelopmentReceipt>.Failure(save.Error);
                 return Edit(c,intent,"select",new JArray(save.Value,new JValue(id)),d=>
                 {
-                    if(id!=null){var settled=d.Settled(id);if(!settled.IsSuccess)return Result<(string,long,long)>.Failure(settled.Error);}
+                    if(id!=null)
+                    {
+                        var settled=d.Settled(id);if(!settled.IsSuccess)return Result<(string,long,long)>.Failure(settled.Error);
+                        int cap=world.collections?.CarryCapacity(c)??0;
+                        if(!CaptureCollectionFile.CanDeploy(d,cap,save.Value,id))
+                            return Fail<(string,long,long)>(CoreErrorCode.Conflict,"请先将该个体从仓库换入本局携带队。");
+                    }
                     if(id==null)d.Party.Remove(save.Value);else d.Party[save.Value]=id;
                     return Change(id??"",d.Revision,d.Revision+1);
                 });
@@ -164,7 +170,12 @@ namespace Aura.Core.Companions
             public Result<string?> GetSelected(ScopeRef adventure,string c)
             {
                 var check=actor.CheckRead(adventure);if(!check.IsSuccess)return Result<string?>.Failure(check.Error);
-                var save=world.AdventureKey(adventure);return save.IsSuccess?Read(c,d=>Result<string?>.Success((string?)d.Party[save.Value])):Result<string?>.Failure(save.Error);
+                var save=world.AdventureKey(adventure);return save.IsSuccess?Read(c,d=>
+                {
+                    string? prev=(string?)d.Party[save.Value];
+                    return prev!=null&&!CaptureCollectionFile.CanDeploy(d,world.collections?.CarryCapacity(c)??0,save.Value,prev)?
+                        Fail<string?>(CoreErrorCode.NeedsReconciliation,"本局原出战个体仍在仓库，请选定一个携带位恢复。"):Result<string?>.Success(prev);
+                }):Result<string?>.Failure(save.Error);
             }
             public Result<CompanionLoadout> PreviewLoadout(string c,string id,string rule)=>Read(c,d=>world.Loadout(c,actor.LocalPlayer,id,rule,d));
         }

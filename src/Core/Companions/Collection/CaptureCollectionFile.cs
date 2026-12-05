@@ -53,6 +53,7 @@ namespace Aura.Core.Companions.Collection
                         (data["settled"]!=null&&data["settled"]!.Type!=JTokenType.Boolean)||((bool?)data["settled"]??true)!=((string?)original["state"]==nameof(CaptureFileState.Owned)))
                         throw new InvalidDataException("Individual does not agree with its original capture.");
                 }
+                ValidateCarry(body,individuals);
                 return Pass();
             }
             catch(Exception ex){return Fail<Unit>(CoreErrorCode.NeedsReconciliation,ex.GetBaseException().Message);}
@@ -85,7 +86,8 @@ namespace Aura.Core.Companions.Collection
             finally{files.CloseSystemFile(opened.Value,DirtyFilePolicy.Discard);}
         }
         private static CapturedIndividual Individual(string id,JObject data)=>new CapturedIndividual(id,(string)data["species"]!,(string)data["capture"]!,
-            (long)data["revision"]!,((JObject)data["training"]!).ToObject<Dictionary<string,int>>()!,((JObject)data["equipment"]!).ToObject<Dictionary<string,string>>()!,(bool?)data["settled"]??true);
+            (long)data["revision"]!,((JObject)data["training"]!).ToObject<Dictionary<string,int>>()!,((JObject)data["equipment"]!).ToObject<Dictionary<string,string>>()!,(bool?)data["settled"]??true,
+            data["originalForm"] is JObject form?PublicForm(form):null,(int?)data["originalCarrySlot"]);
         internal Result<CaptureFileEvidence> Evidence(string collection,string capture)
         {
             var opened=Open(collection,false,false);if(!opened.IsSuccess)return Result<CaptureFileEvidence>.Failure(opened.Error);
@@ -106,11 +108,15 @@ namespace Aura.Core.Companions.Collection
             =>Change(collection,0,capture,targetGeneration,species,null,CaptureFileState.AwaitingWorld);
         internal Result<CaptureFileEvidence> Settle(string collection,string capture,string targetGeneration,string species)
             =>Change(collection,0,capture,targetGeneration,species,null,CaptureFileState.Owned,true);
+        internal Result<CaptureFileEvidence> PrepareIndividual(CaptureOrder row)
+            =>Change(row.Collection,0,row.Id,row.Target,row.Species,null,CaptureFileState.AwaitingWorld,order:row);
+        internal Result<CaptureFileEvidence> Settle(CaptureOrder row)
+            =>Change(row.Collection,0,row.Id,row.Target,row.Species,null,CaptureFileState.Owned,true,order:row);
         internal Result<CaptureFileEvidence> Suspend(string collection,string capture,string targetGeneration,string species)
             =>Change(collection,0,capture,targetGeneration,species,null,CaptureFileState.AwaitingWorld,true,true);
         internal Result<CaptureFileEvidence> Release(string collection,string capture,string targetGeneration,string species)
             =>Change(collection,0,capture,targetGeneration,species,null,CaptureFileState.Released);
-        private Result<CaptureFileEvidence> Change(string collection,int capacity,string capture,string target,string species,Revision? expected,CaptureFileState next,bool requireIndividual=false,bool suspend=false)
+        private Result<CaptureFileEvidence> Change(string collection,int capacity,string capture,string target,string species,Revision? expected,CaptureFileState next,bool requireIndividual=false,bool suspend=false,CaptureOrder? order=null)
         {
             if(!Named(capture)||!Named(target)||!Named(species)||capacity<0)return Fail<CaptureFileEvidence>(CoreErrorCode.InvalidInput,"A stable original capture, target generation and species are required.");
             var opened=Open(collection,true,next==CaptureFileState.Reserved);if(!opened.IsSuccess)return Result<CaptureFileEvidence>.Failure(opened.Error);
@@ -141,6 +147,7 @@ namespace Aura.Core.Companions.Collection
                     {
                         if(individuals[individual] is JObject existing){existing["settled"]=next==CaptureFileState.Owned;existing["revision"]=checked((long)existing["revision"]!+1);}
                         else individuals.Add(individual,new JObject{["capture"]=capture,["species"]=species,["settled"]=next==CaptureFileState.Owned,["revision"]=1,["training"]=new JObject(),["equipment"]=new JObject()});
+                        if(order!=null)StampCapture(body,(JObject)individuals[individual]!,order,next);
                     }
                     var saved=Write(opened.Value,doc.Value.Revision,body,capture+"/"+next+(requireIndividual?"/"+doc.Value.Revision.ToString(System.Globalization.CultureInfo.InvariantCulture):""));
                     if(!saved.IsSuccess)return Result<CaptureFileEvidence>.Failure(saved.Error);

@@ -28,13 +28,13 @@ namespace Aura.Core.Companions.Collection
             if(Host)ObserveTargets();else BindReplicas();
             var snapshot=effects.GetCombatSnapshot(battle);var unit=snapshot.IsSuccess?snapshot.Value.Units.FirstOrDefault(u=>u.InstanceId==target&&!u.Dead):null;
             if(unit==null)return null;
-            var keys=Host?targets.Values.Where(t=>t.Battle==battle.InstanceId&&t.Instance==target&&rules.Values.Any(r=>(r.Spec.RequiredCard==null||r.Spec.RequiredCard==card)&&r.Spec.Enemy==t.Enemy&&r.Spec.Variant==t.Variant)).Select(t=>t.Id):
+            var keys=Host?targets.Values.Where(t=>t.Battle==battle.InstanceId&&t.Instance==target).Select(t=>t.Id):
                 replicaOffers.Values.Where(o=>o.Battle.Equals(battle)&&o.NativeInstance==target&&rules.TryGetValue(o.Policy,out var r)&&(r.Spec.RequiredCard==null||r.Spec.RequiredCard==card)).Select(o=>o.Target);
-            return keys.Distinct(StringComparer.Ordinal).FirstOrDefault(k=>native.TryGetValue(k,out var bound)&&bound.Matches(unit.Unit)&&bound.OrdinaryWindow);
+            return keys.Distinct(StringComparer.Ordinal).FirstOrDefault(k=>native.TryGetValue(k,out var bound)&&bound.Matches(unit.Unit)&&rules.Values.Any(r=>(r.Spec.RequiredCard==null||r.Spec.RequiredCard==card)&&Eligible(r.Spec,bound,true)));
         }
         internal void ObservePlayedCard(ScopeRef battle,OwnerRef actor,string definition,string play,string? target)
         {
-            if(!enabled||!actor.Equals(owner.LocalPlayer)||!rules.Values.Any(r=>r.Spec.RequiredCard==definition)||!playedEffects.Add(play))return;
+            if(!enabled||!actor.Equals(owner.LocalPlayer)||(!rules.Values.Any(r=>r.Spec.RequiredCard==definition)&&!paidOffers.ContainsKey((battle,play)))||!playedEffects.Add(play))return;
             var snapshot=effects.GetCombatSnapshot(battle);
             var unit=snapshot.IsSuccess?snapshot.Value.Units.FirstOrDefault(u=>!u.Dead&&u.Team==CombatTeam.Enemies&&u.InstanceId==target):null;
             if(unit==null){Tip("该牌未选中可捕获的原生敌人，未进行捕获检定。");return;}
@@ -58,12 +58,12 @@ namespace Aura.Core.Companions.Collection
                 }
                 if(DateTime.UtcNow.Ticks>item.Until){pendingCards.Remove(item.Play);Tip("未取得该牌原目标的可捕声明或支付回执，未进行捕获检定。");continue;}
                 var current=cards.GetPublishedPlays(item.Battle);
-                var accepted=current.IsSuccess?current.Value.FirstOrDefault(p=>p.PlayId==item.Play&&p.Player.Id==item.Actor&&p.ExecutedEffects>0&&p.TargetInstance==item.Unit.InstanceId):null;
+                var accepted=current.IsSuccess?current.Value.FirstOrDefault(p=>p.PlayId==item.Play&&p.Player.Id==item.Actor&&p.SuccessfulEffectSteps.Count>0&&p.TargetInstance==item.Unit.InstanceId):null;
                 if(accepted==null)continue;
                 if(accepted.TargetGeneration==null){Tip("出牌时未取得原敌代次，未进行捕获检定。");pendingCards.Remove(item.Play);continue;}
                 if(item.Offer==null)
                 {
-                    var matching=rules.Values.Where(r=>r.Spec.RequiredCard==item.Card).SelectMany(r=>Host&&book!=null?Offers(item.Battle,item.Actor,r):replicaOffers.Values.Where(o=>o.Battle.Equals(item.Battle)&&o.Policy==r.Id&&o.Signature==r.Signature))
+                    var matching=(paidOffers.TryGetValue((item.Battle,item.Play),out var admitted)?admitted:Array.Empty<CaptureOffer>())
                         .Where(o=>o.Target==accepted.TargetGeneration&&o.NativeInstance==item.Unit.InstanceId&&native.TryGetValue(o.Target,out var held)&&held.Matches(item.Unit)).ToArray();
                     if(matching.Length==0)continue;
                     if(matching.Length!=1){Tip("同一张牌的可捕规则冲突，未进行捕获检定。");pendingCards.Remove(item.Play);continue;}
@@ -79,10 +79,16 @@ namespace Aura.Core.Companions.Collection
             {
                 if(!notices.TryGetValue(row.Id,out var before))continue;
                 string state=row.Status+"/"+row.Reason;if(state==before)continue;notices[row.Id]=state;
-                string? message=row.Status switch{CaptureStatus.Captured=>"捕获成功，个体已写入收藏。",CaptureStatus.RollFailed=>"捕获检定未通过。",
+                string? message=row.Status switch{CaptureStatus.Captured=>CaptureNotice(row),CaptureStatus.RollFailed=>"捕获检定未通过。",
                     CaptureStatus.Rejected=>row.Reason,CaptureStatus.NeedsReconciliation=>"捕获待核对："+row.Reason+" 操作 "+row.Id,_=>null};
                 if(message!=null)Tip(message);
             }
+        }
+        private string CaptureNotice(CaptureOrder row)
+        {
+            var actual=documents.GetIndividual(row.Collection,row.Individual);
+            if(row.CarryCapacity==0||!actual.IsSuccess)return "捕获成功，个体已写入收藏。";
+            return actual.Value.OriginalCarrySlot is int slot?"捕获成功，精灵已进入本局携带位 "+(slot+1)+"。":"捕获成功，本局携带队已满，精灵已进入仓库。";
         }
         private void Tip(string message)
         {

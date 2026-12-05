@@ -29,10 +29,11 @@ namespace Aura.Core.Companions.Collection
         internal sealed class Development
         {
             internal readonly JObject Individuals,Items,Receipts,Party,Materials,Presets,Batches;
+            internal readonly JObject Body;
             internal readonly long Revision;
             internal Development(JObject body,long revision)
             {
-                Revision=revision;Individuals=(JObject)body["individuals"]!;
+                Revision=revision;Body=body;Individuals=(JObject)body["individuals"]!;
                 var section=Object(body,"development");Items=Object(section,"items");Receipts=Object(section,"receipts");Party=Object(section,"party");
                 Materials=Object(section,"materials");Presets=Object(section,"equipmentPresets");Batches=Object(section,"dismantled");
                 var equipped=new HashSet<string>(StringComparer.Ordinal);
@@ -102,7 +103,7 @@ namespace Aura.Core.Companions.Collection
         {
             if(!Named(intent)||!Named(provider))return Fail<CompanionDevelopmentReceipt>(CoreErrorCode.InvalidInput,"A durable change requires an explicit intent.");
             string signature=Key(action,arguments.ToString(Formatting.None)),key=Key(provider,module,intent);
-            var opened=Open(collection,true,action=="grant"||action=="select");if(!opened.IsSuccess)return Result<CompanionDevelopmentReceipt>.Failure(opened.Error);
+            var opened=Open(collection,true,action=="grant"||action=="select"||action=="carry-roster");if(!opened.IsSuccess)return Result<CompanionDevelopmentReceipt>.Failure(opened.Error);
             try
             {
                 var doc=Decode(collection,opened.Value);if(!doc.IsSuccess)return Result<CompanionDevelopmentReceipt>.Failure(doc.Error);

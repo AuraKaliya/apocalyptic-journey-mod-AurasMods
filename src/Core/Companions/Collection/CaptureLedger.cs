@@ -15,6 +15,11 @@ namespace Aura.Core.Companions.Collection
     {
         public string Id="",Operation="",Intent="",Save="",Host="",Player="",Policy="",Signature="",Collection="",Target="",Species="",Individual="",Battle="",Native="",Reason="";
         public string Variant="";
+        public CaptureRetirementMode RetirementMode;
+        public JObject? OriginalForm;
+        public int CarryCapacity;
+        public int? AdmissionHp,AdmissionMaxHp,OriginalEffectStep;
+        public string[] SuppressSuccessors=Array.Empty<string>();
         public string? Play;
         public string Work="reserve";
         public long Admission,ExpectedRevision,FileRevision,Deadline,RetiredAt;
@@ -25,7 +30,7 @@ namespace Aura.Core.Companions.Collection
         public CaptureStatus Status;
         internal CaptureOrder Copy()=>(CaptureOrder)MemberwiseClone();
         internal bool HoldsTarget=>!Retired&&(Work=="reserve"||Status==CaptureStatus.AwaitingIndividual||Status==CaptureStatus.AwaitingRetirement||Passed&&(Status==CaptureStatus.NeedsReconciliation||Status==CaptureStatus.ReleasingSlot));
-        internal CaptureReceipt Receipt()=>new CaptureReceipt(Id,Operation,Policy,Collection,Target,Individual,Status,Chance,Roll,Cost,Play,Admission,FileRevision,Wave,Victory,Reason);
+        internal CaptureReceipt Receipt()=>new CaptureReceipt(Id,Operation,Policy,Collection,Target,Individual,Status,Chance,Roll,Cost,Play,Admission,FileRevision,Wave,Victory,Reason,OriginalEffectStep,AdmissionHp,AdmissionMaxHp);
     }
     internal sealed class CaptureBook
     {
@@ -86,6 +91,9 @@ namespace Aura.Core.Companions.Collection
             if(result.Save!=save||result.Host!=host||!DigestId(result.Salt)||result.Orders==null||result.Orders.Any(p=>p.Value==null||p.Value.Id!=p.Key||
                 p.Key!=Id(save,p.Value.Player,p.Value.Intent)||p.Value.Host!=host||p.Value.Save!=save||!DigestId(p.Value.Target)||!DigestId(p.Value.Signature)||
                 p.Value.Individual!=Key(p.Value.Player,p.Value.Collection,p.Key)||!Enum.IsDefined(typeof(CaptureStatus),p.Value.Status)||p.Value.Cost<0||
+                !Enum.IsDefined(typeof(CaptureRetirementMode),p.Value.RetirementMode)||p.Value.SuppressSuccessors==null||p.Value.SuppressSuccessors.Any(string.IsNullOrWhiteSpace)||
+                p.Value.CarryCapacity<0||p.Value.CarryCapacity>128||p.Value.OriginalForm!=null&&!CaptureCollectionFile.MatchesForm(p.Value.OriginalForm,p.Value.Species,p.Value.Variant,p.Value.Native)||
+                p.Value.AdmissionHp.HasValue!=p.Value.AdmissionMaxHp.HasValue||p.Value.AdmissionHp<=0||p.Value.AdmissionMaxHp<=0||p.Value.OriginalEffectStep<=0||p.Value.OriginalEffectStep>4096||
                 p.Value.Roll.HasValue&&(p.Value.Roll<0||p.Value.Roll>9999||p.Value.Passed!=(p.Value.Roll<p.Value.Chance))||p.Value.Retired&&(!p.Value.Passed||p.Value.FileRevision<1)))
                 throw new InvalidDataException("Capture journal identity or participant evidence differs.");
             result.Digest=digest;return result;

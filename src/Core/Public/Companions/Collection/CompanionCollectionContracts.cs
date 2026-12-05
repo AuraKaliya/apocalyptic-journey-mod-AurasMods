@@ -12,13 +12,16 @@ namespace Aura.Core.Api.Companions
     {
         public string LocalId { get; }
         public int Capacity { get; }
-        public CompanionCollectionDefinition(string localId,int capacity){LocalId=localId;Capacity=capacity;}
+        public int CarryCapacity {get;}
+        public CompanionCollectionDefinition(string localId,int capacity):this(localId,capacity,0){}
+        public CompanionCollectionDefinition(string localId,int capacity,int carryCapacity){LocalId=localId;Capacity=capacity;CarryCapacity=carryCapacity;}
     }
     public sealed class CompanionCollectionRegistration
     {
         public string Collection { get; }
         public int Capacity { get; }
-        internal CompanionCollectionRegistration(string id,int capacity){Collection=id;Capacity=capacity;}
+        public int CarryCapacity {get;}
+        internal CompanionCollectionRegistration(string id,int capacity,int carryCapacity){Collection=id;Capacity=capacity;CarryCapacity=carryCapacity;}
     }
     public sealed class CapturedIndividual
     {
@@ -30,11 +33,14 @@ namespace Aura.Core.Api.Companions
         public Revision Revision { get; }
         public IReadOnlyDictionary<string,int> Training { get; }
         public IReadOnlyDictionary<string,string> Equipment { get; }
-        internal CapturedIndividual(string id,string definition,string capture,long revision,IDictionary<string,int> training,IDictionary<string,string> equipment,bool isSettled=true)
+        public CapturedForm? OriginalForm {get;}
+        public int? OriginalCarrySlot {get;}
+        internal CapturedIndividual(string id,string definition,string capture,long revision,IDictionary<string,int> training,IDictionary<string,string> equipment,bool isSettled=true,CapturedForm? form=null,int? slot=null)
         {
             Id=id;Definition=definition;OriginalCapture=capture;Revision=new Revision(revision);IsSettled=isSettled;
             Training=new ReadOnlyDictionary<string,int>(new Dictionary<string,int>(training,StringComparer.Ordinal));
             Equipment=new ReadOnlyDictionary<string,string>(new Dictionary<string,string>(equipment,StringComparer.Ordinal));
+            OriginalForm=form;OriginalCarrySlot=slot;
         }
     }
     public sealed class CompanionCollectionSnapshot

@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "productId": "Terrias",
-  "productVersion": "0.1.38",
+  "productVersion": "0.1.39",
   "requiredApi": {
-    "minInclusive": "0.1.38",
+    "minInclusive": "0.1.39",
     "maxExclusive": "0.2.0"
   },
   "modules": [
@@ -35,7 +35,8 @@
         "Adventure.CardWalletRewards",
         "Adventure.CareerProgression",
         "Companions.Familiars",
-        "Combat.CareerReactions"
+        "Combat.CareerReactions",
+        "Companions.Carry"
       ],
       "optionalCapabilities": []
     },
@@ -531,6 +532,7 @@
     {"source": "src/resource/Terrias/Data/EnchTag/thousand_selves.csv", "target": "Data/EnchTag/thousand_selves.csv"},
     {"source": "src/resource/Terrias/Text/KeyWordsDic/thousand_selves.csv", "target": "Text/KeyWordsDic/thousand_selves.csv"},
     {"source": "src/resource/Terrias/Text/EnchTag/thousand_selves.csv", "target": "Text/EnchTag/thousand_selves.csv"},
-    {"source": "src/resource/Terrias/ModResource/Images/Buff/Terrias/origin_core_radiance.png", "target": "ModResource/Images/Buff/Terrias/origin_core_radiance.png"}
+    {"source": "src/resource/Terrias/ModResource/Images/Buff/Terrias/origin_core_radiance.png", "target": "ModResource/Images/Buff/Terrias/origin_core_radiance.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Card/MoreDimension/spirit_ball.png", "target": "ModResource/Images/Card/MoreDimension/spirit_ball.png"}
   ]
 }

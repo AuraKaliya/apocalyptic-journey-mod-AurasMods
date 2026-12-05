@@ -39,12 +39,19 @@ namespace Aura.Core.Companions.Collection
         private readonly Dictionary<string,CaptureOffer> replicaOffers=new Dictionary<string,CaptureOffer>(StringComparer.Ordinal);
         private CaptureBook? book;private string room="",save="",local="",lastError="";
         private bool enabled,dirty,closed,pumping;
+        private NativeCaptureTerminal? terminal;
         private long nextTick;
         private sealed class Rule
         {
             internal readonly CapturePolicy Spec;internal readonly string Id,Signature;
             internal readonly HashSet<SessionAccess> Holders=new HashSet<SessionAccess>();
-            internal Rule(string id,CapturePolicy spec){Id=id;Spec=spec;Signature=CaptureLedger.Key(id,CaptureLedger.Json(spec));}
+            internal Rule(string id,CapturePolicy spec)
+            {
+                Id=id;Spec=spec;var data=Newtonsoft.Json.Linq.JObject.FromObject(spec);
+                if(spec.TerminalProfiles.Count==0&&!spec.RequireOriginalArtwork&&!spec.RequireOwnerDictionaryUnlock)
+                {data.Remove(nameof(spec.TerminalProfiles));data.Remove(nameof(spec.RequireOriginalArtwork));data.Remove(nameof(spec.RequireOwnerDictionaryUnlock));}
+                Signature=CaptureLedger.Key(id,data.ToString(Newtonsoft.Json.Formatting.None));
+            }
         }
         private sealed class Target
         {
@@ -67,16 +74,18 @@ namespace Aura.Core.Companions.Collection
             if(!added.IsSuccess)throw new InvalidOperationException(added.Error.Message);
         }
         internal ICompanionCaptureApi Bind(SessionAccess access)=>new Api(this,access,network.Bind(access));
-        internal void AttachNative()=>enabled=true;
+        internal void AttachNative(){terminal??=new NativeCaptureTerminal(log);enabled=true;}
         internal void Close()
-        {closed=true;network.MembershipChanged-=Membership;network.Ticked-=Tick;scopes.Released-=Released;projection.Dispose();Reset();owner.Close();rules.Clear();}
+        {closed=true;network.MembershipChanged-=Membership;network.Ticked-=Tick;scopes.Released-=Released;terminal?.Dispose();projection.Dispose();Reset();owner.Close();rules.Clear();}
         private void Membership(NetworkMembership m)
         {if(room!=m.RoomId||local!=m.LocalMember){Reset();room=m.RoomId;local=m.LocalMember;}}
         private void Reset()
-        {foreach(var job in replicaJobs.Values)CloseReplica(job);replicaJobs.Clear();observedOffers.Clear();book=null;save="";targets.Clear();liveForms.Clear();replicaOffers.Clear();inbox.Clear();native.Clear();nativeScopes.Clear();sends.Clear();observedRemoval.Clear();pendingCards.Clear();playedEffects.Clear();notices.Clear();dirty=true;nextTick=0;}
+        {foreach(var job in replicaJobs.Values)CloseReplica(job);replicaJobs.Clear();observedOffers.Clear();book=null;save="";targets.Clear();liveForms.Clear();replicaOffers.Clear();inbox.Clear();native.Clear();nativeScopes.Clear();sends.Clear();observedRemoval.Clear();pendingCards.Clear();playedEffects.Clear();notices.Clear();history.Clear();paidOffers.Clear();dirty=true;nextTick=0;}
         private void Released(ScopeRef scope)
         {
             if(scope.Kind!=ScopeKind.Battle)return;
+            foreach(var k in history.Keys.Where(k=>k.Item1.Equals(scope)).ToArray())history.Remove(k);
+            foreach(var k in paidOffers.Keys.Where(k=>k.Item1.Equals(scope)).ToArray())paidOffers.Remove(k);
             foreach(var key in nativeScopes.Where(p=>p.Value.Equals(scope)).Select(p=>p.Key).ToArray())
             {native.Remove(key);nativeScopes.Remove(key);targets.Remove(key);}
             foreach(var job in replicaJobs.Values.Where(j=>j.Scope.Equals(scope)).ToArray())CloseReplica(job);
@@ -132,7 +141,7 @@ namespace Aura.Core.Companions.Collection
         }
         private void ObserveTargets()
         {
-            if(Battle is not ScopeRef b||rules.Count==0&&(book?.Orders.Count??0)==0)return;
+            if(Battle is not ScopeRef b||rules.Count==0&&history.Count==0&&(book?.Orders.Count??0)==0)return;
             var snap=effects.GetCombatSnapshot(b);if(!snap.IsSuccess)return;
             var seen=new HashSet<string>(StringComparer.Ordinal);
             foreach(var unit in snap.Value.Units.Where(u=>u.Team==CombatTeam.Enemies&&!u.Dead&&u.CurHp>0))
@@ -140,7 +149,7 @@ namespace Aura.Core.Companions.Collection
                 string source=CaptureLedger.Key(save,b.InstanceId,unit.InstanceId,unit.Unit.Generation.ToString(System.Globalization.CultureInfo.InvariantCulture));
                 NativeCaptureTarget? bound=null;
                 if(liveForms.TryGetValue(source,out var form))native.TryGetValue(form.Token,out bound);
-                if(bound==null||!bound.OrdinaryWindow){var result=NativeCaptureTarget.Bind(effects,unit.Unit);if(!result.IsSuccess||!result.Value.OrdinaryWindow)continue;bound=result.Value;}
+                if(bound==null||!bound.Live){var result=NativeCaptureTarget.Bind(effects,unit.Unit);if(!result.IsSuccess||!result.Value.Live)continue;bound=result.Value;}
                 string variant=bound.Variant;
                 if(form.Token==null||form.Variant!=variant||!ReferenceEquals(native[form.Token],bound))
                 {

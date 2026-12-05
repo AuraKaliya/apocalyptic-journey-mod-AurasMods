@@ -20,7 +20,7 @@ namespace Aura.Core.Companions.Collection
         private readonly Dictionary<string,Definition> definitions=new Dictionary<string,Definition>(StringComparer.Ordinal);
         private readonly SessionAccess storage;private CaptureCollectionFile? file;private OwnerRef? player;private bool closed;
         private sealed class Definition
-        {internal readonly CompanionCollectionRegistration Handle;internal int Capacity=>Handle.Capacity;internal readonly HashSet<SessionAccess> Holders=new HashSet<SessionAccess>();internal Definition(string id,int capacity)=>Handle=new CompanionCollectionRegistration(id,capacity);}
+        {internal readonly CompanionCollectionRegistration Handle;internal int Capacity=>Handle.Capacity;internal readonly HashSet<SessionAccess> Holders=new HashSet<SessionAccess>();internal Definition(string id,int capacity,int carry)=>Handle=new CompanionCollectionRegistration(id,capacity,carry);}
         internal CompanionCollectionService(ScopeCatalog scopes,SystemFileStore files,OperationCoordinator operations,Action<string> log)
         {
             this.scopes=scopes;this.operations=operations;storage=new SessionAccess(scopes,"Core/Companions","Collection",log);
@@ -49,10 +49,15 @@ namespace Aura.Core.Companions.Collection
             return passed?local.Value.Confirm(collection,capture,target,species):local.Value.Release(collection,capture,target,species);
         }
         internal bool Declared(string collection)=>definitions.ContainsKey(collection);
+        internal int CarryCapacity(string collection)=>definitions.TryGetValue(collection,out var d)?d.Handle.CarryCapacity:0;
         internal Result<CaptureFileEvidence> PrepareIndividual(OwnerRef owner,string collection,string capture,string target,string species)
         {
             var local=Open(owner);return local.IsSuccess?local.Value.PrepareIndividual(collection,capture,target,species):Result<CaptureFileEvidence>.Failure(local.Error);
         }
+        internal Result<CaptureFileEvidence> PrepareIndividual(OwnerRef owner,CaptureOrder row)
+        {var f=Open(owner);return f.IsSuccess?f.Value.PrepareIndividual(row):Result<CaptureFileEvidence>.Failure(f.Error);}
+        internal Result<CaptureFileEvidence> CompleteSettlement(OwnerRef owner,CaptureOrder row)
+        {var f=Open(owner);return f.IsSuccess?f.Value.Settle(row):Result<CaptureFileEvidence>.Failure(f.Error);}
         internal Result<CaptureFileEvidence> CompleteSettlement(OwnerRef owner,string collection,string capture,string target,string species)
         {
             var local=Open(owner);return local.IsSuccess?local.Value.Settle(collection,capture,target,species):Result<CaptureFileEvidence>.Failure(local.Error);
@@ -68,11 +73,12 @@ namespace Aura.Core.Companions.Collection
             public Result<CompanionCollectionRegistration> RegisterCollection(CompanionCollectionDefinition definition)
             {
                 var control=actor.CheckControl();if(!control.IsSuccess)return Result<CompanionCollectionRegistration>.Failure(control.Error);
-                if(definition==null||string.IsNullOrWhiteSpace(definition.LocalId)||definition.LocalId.Length>100||definition.LocalId.IndexOfAny(new[]{'/','\\'})>=0||definition.LocalId.Any(char.IsControl)||definition.Capacity<0)
+                if(definition==null||string.IsNullOrWhiteSpace(definition.LocalId)||definition.LocalId.Length>100||definition.LocalId.IndexOfAny(new[]{'/','\\'})>=0||definition.LocalId.Any(char.IsControl)||definition.Capacity<0||
+                    definition.CarryCapacity<0||definition.CarryCapacity>128||definition.CarryCapacity>definition.Capacity)
                     return Result<CompanionCollectionRegistration>.Failure(CoreErrorCode.InvalidInput,"A named collection and a nonnegative capacity are required.");
                 var id=actor.Provider.Value+"/"+definition.LocalId;
-                if(service.definitions.TryGetValue(id,out var prior)&&prior.Capacity!=definition.Capacity)return Result<CompanionCollectionRegistration>.Failure(CoreErrorCode.Conflict,"The capacity differs from the active declaration.");
-                if(prior==null){prior=new Definition(id,definition.Capacity);service.definitions.Add(id,prior);}
+                if(service.definitions.TryGetValue(id,out var prior)&&(prior.Capacity!=definition.Capacity||prior.Handle.CarryCapacity!=definition.CarryCapacity))return Result<CompanionCollectionRegistration>.Failure(CoreErrorCode.Conflict,"The capacity differs from the active declaration.");
+                if(prior==null){prior=new Definition(id,definition.Capacity,definition.CarryCapacity);service.definitions.Add(id,prior);}
                 if(prior.Holders.Add(actor))actor.OnClose(()=>{prior.Holders.Remove(actor);if(prior.Holders.Count==0&&service.definitions.TryGetValue(id,out var current)&&current==prior)service.definitions.Remove(id);});
                 return Result<CompanionCollectionRegistration>.Success(prior.Handle);
             }

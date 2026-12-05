@@ -12,6 +12,7 @@ namespace Aura.Core.Companions.Collection
         private sealed class SeenOffer
         {
             internal readonly ScopeRef Scope;internal readonly OfferRow Offer;internal CombatUnitRef? Unit;
+            internal bool Superseded;
             internal readonly int NextNativeIndex;
             internal SeenOffer(ScopeRef scope,OfferRow offer){Scope=scope;Offer=offer;NextNativeIndex=EnemyManager.Instance?.IndexCount??-1;}
         }
@@ -25,7 +26,13 @@ namespace Aura.Core.Companions.Collection
         private readonly Dictionary<string,ReplicaJob> replicaJobs=new Dictionary<string,ReplicaJob>(StringComparer.Ordinal);
         private void RememberOffer(ScopeRef scope,OfferRow row)
         {
-            if(!observedOffers.TryGetValue(row.Target,out var seen))observedOffers[row.Target]=seen=new SeenOffer(scope,row);
+            if(!observedOffers.TryGetValue(row.Target,out var seen))
+            {
+                foreach(var prior in observedOffers.Values.Where(x=>!x.Superseded&&x.Scope.Equals(scope)&&x.Offer.Save==row.Save&&x.Offer.Battle==row.Battle&&x.Offer.Instance==row.Instance))
+                {prior.Superseded=true;if(native.TryGetValue(prior.Offer.Target,out var old))old.Supersede();}
+                observedOffers[row.Target]=seen=new SeenOffer(scope,row);
+            }
+            if(seen.Superseded)return;
             if(!seen.Scope.Equals(scope)||seen.Offer.Battle!=row.Battle||seen.Offer.Instance!=row.Instance||seen.Offer.Species!=row.Species||seen.Offer.Variant!=row.Variant)return;
             if(seen.Unit!=null)return;
             var snap=effects.GetCombatSnapshot(scope);var unit=snap.IsSuccess?snap.Value.Units.FirstOrDefault(u=>u.Team==CombatTeam.Enemies&&u.InstanceId==row.Instance&&!u.Dead):null;
@@ -57,6 +64,7 @@ namespace Aura.Core.Companions.Collection
                 var snapshot=effects.GetCombatSnapshot(battle.Value);
                 if(!snapshot.IsSuccess){Record(job,"AwaitingIdentity",snapshot.Error.Message);continue;}
                 var current=snapshot.Value.Units.FirstOrDefault(u=>u.Team==CombatTeam.Enemies&&u.InstanceId==fact.Instance);
+                if(observedOffers.TryGetValue(fact.Target,out var retired)&&retired.Superseded){Record(job,"OriginalGone","原房主已为该位置发布了新的敌人或形态代次。",retired.Unit?.Generation??0);continue;}
                 if(!native.TryGetValue(fact.Target,out var held)&&observedOffers.TryGetValue(fact.Target,out var seen)&&seen.Scope.Equals(battle.Value)&&
                     seen.Offer.Species==fact.Species&&seen.Offer.Variant==fact.Variant&&seen.Offer.Instance==fact.Instance&&seen.Offer.Battle==fact.Battle&&current!=null)
                 {

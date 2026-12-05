@@ -243,12 +243,15 @@ namespace Aura.Core.Api.Combat.Cards
         public IReadOnlyList<int> SuccessfulEffectSteps { get; }
         internal IReadOnlyList<string> WalletSources { get; }
         internal IReadOnlyList<string> ProgressionSources { get; }
+        internal IReadOnlyList<string> CaptureSources {get;}
+        internal int CaptureStep {get;}
         internal string? CompanionSource {get;}
         internal int CompanionStep {get;}
-        internal PublicCardPlay(OwnerRef player,string play,string definition,int debit,int effects,bool delayed,string? targetInstance=null,string? targetGeneration=null,bool originalHandCondition=false,bool nativeAdventure=false,int[]? successful=null,string[]? walletSources=null,string[]? progressionSources=null,string? companionSource=null,int companionStep=0)
+        internal PublicCardPlay(OwnerRef player,string play,string definition,int debit,int effects,bool delayed,string? targetInstance=null,string? targetGeneration=null,bool originalHandCondition=false,bool nativeAdventure=false,int[]? successful=null,string[]? walletSources=null,string[]? progressionSources=null,string? companionSource=null,int companionStep=0,string[]? captureSources=null,int captureStep=0)
         {Player=player;PlayId=play;Definition=definition;Paid=debit;ExecutedEffects=effects;Delayed=delayed;TargetInstance=targetInstance;TargetGeneration=targetGeneration;OriginalHandCondition=originalHandCondition;NativeAdventure=nativeAdventure;
             SuccessfulEffectSteps=Array.AsReadOnly((successful??Array.Empty<int>()).ToArray());WalletSources=Array.AsReadOnly((walletSources??Array.Empty<string>()).ToArray());
-            ProgressionSources=Array.AsReadOnly((progressionSources??Array.Empty<string>()).ToArray());CompanionSource=companionSource;CompanionStep=companionStep;}
+            ProgressionSources=Array.AsReadOnly((progressionSources??Array.Empty<string>()).ToArray());CompanionSource=companionSource;CompanionStep=companionStep;
+            CaptureSources=Array.AsReadOnly((captureSources??Array.Empty<string>()).ToArray());CaptureStep=captureStep;}
     }
     public static class CombatCardPoints
     {
