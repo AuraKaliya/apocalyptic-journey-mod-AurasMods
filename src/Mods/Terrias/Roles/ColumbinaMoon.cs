@@ -16,7 +16,7 @@ internal static partial class ColumbinaMoon
     private const string Row="Terrias_terrias_",Career="Terrias_columbina_columbina",Tide=Career+"_eternal_tide",Home=Career+"_homesickness";
     private const string Ripple=Row+"gravity_ripple",Gravity=Row+"gravity_value",Domain=Row+"moon_domain",Marrow=Row+"frostmoon_marrow";
     private static readonly string[] Deck={"frostmoon_new_god","flower_sea_moon_night","moon_offering","kuutar_morning_mist","moon_homecoming_night","moon_chronicle_i","moon_chronicle_ii","moon_chronicle_iii","luonnotar","new_moon_blessing"};
-    private static readonly string[] Statuses={"gravity_ripple","gravity_value","moon_domain","frostmoon_marrow","element_pyro","element_electro","element_cryo","element_hydro","element_dendro","dendro_core","frozen"};
+    private static readonly string[] Statuses={"gravity_ripple","gravity_value","moon_domain","frostmoon_marrow","element_pyro","element_electro","element_cryo","element_hydro","element_dendro","dendro_core","frozen","moonlight"};
     private static readonly string[] Chronicles={Row+"moon_chronicle_i",Row+"moon_chronicle_ii",Row+"moon_chronicle_iii"};
     internal static Result<Unit> Register(ICoreSession session,ScopeRef runtime)
     {
@@ -51,7 +51,9 @@ internal static partial class ColumbinaMoon
         if(!core.IsSuccess)return Result<Unit>.Failure(core.Error);
         var frozen=worlds.Value.RegisterNextTurnBuff(Career,Row+"frozen","1",t=>{if(t.Stacks>0){t.SkipTurn();t.Remove();}});
         if(!frozen.IsSuccess)return Result<Unit>.Failure(frozen.Error);
-        return ShowBoard(session,worlds.Value);
+        if(worlds.Value is not ICareerRoundEndBuffApi roundEnd)return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"缺少原持有者回合末状态接口。");
+        var light=roundEnd.RegisterRoundEndBuff(Career,Row+"moonlight","1",new[]{"buff_keenedge","buff_resilient"});
+        return light.IsSuccess?ShowBoard(session,worlds.Value):Result<Unit>.Failure(light.Error);
     }
     private static int Percent(int amount,int percent)=>(int)Math.Min(int.MaxValue,(long)Math.Max(0,amount)*percent/100);
     private static string Pick(ICareerWorldTurn t,string pool,IEnumerable<string> options)=>t.DrawRandom(pool,options.Select(s=>new RandomCandidate(s)).ToArray());

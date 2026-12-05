@@ -793,3 +793,7 @@ ICareerFormTurn.AvailableForms 按本地真实职业表与解锁状态返回可�
 ## 原生使魔特性
 
 能力 `Companions.FamiliarBattle` 提供开场标记与实效转换。`IFamiliarBattleApi` 的注册、更新和注销均按提供者身份与修订核对。原灼烧完成时，受益方必须持有开场真实标记。傀身依附于原生状态，其他合法来源也可授予。`CareerMoment.ActionCommitted` 对应本人原牌已付款且提交成功的单次动作。[使魔规则与状态转换](../../src/Core/Public/Companions/Familiars/FamiliarBattle.cs)
+
+## 原持有者的回合末状态
+
+战场服务可查询 `ICareerRoundEndBuffApi`。提供者用自己的职业声明、原生状态及有序目标状态列表登记效果。Core 在原持有者实际结束回合时取层数，按声明顺序施加。客机伙伴由双方的原行动批次与本人状态合流，销毁原身体或清除原状态后旧回调失效。[回合末契约](../../src/Core/Public/Combat/Careers/CareerWorld.cs) · [月华独审](../测试验收/月华回合末架构审查.md)

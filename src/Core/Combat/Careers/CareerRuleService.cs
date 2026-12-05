@@ -74,7 +74,7 @@ namespace Aura.Core.Combat.Careers
             ModHookRegistry.AddAfter("FightUI.CreateCardItemInternal",GeneratedCardInHand);
             ModHookRegistry.AddAfter("CardItem.InternalThrow",NativeHandChanged);
             ModHookRegistry.AddAfter("CardItem.InternalBurning",NativeHandChanged);
-            AttachPhysicalTags();
+            AttachRoundEnds();AttachPhysicalTags();
             AttachMilestones();
             AttachDifficulties();
             ModHookRegistry.AddBefore("GameServer.StartRole",ImportSelectedRoleTables);
@@ -273,7 +273,7 @@ namespace Aura.Core.Combat.Careers
             tradeHooks?.UnpatchAll(TradePatch);reactions.Clear();moneyPreviewCards.Clear();initializingWallets.Clear();
             CloseMilestones();
             CloseDifficulties();
-            CloseReactionDamage();CloseFields();
+            CloseRoundEnds();CloseReactionDamage();CloseFields();
             if(ReferenceEquals(CareerScriptBridge.Current,this))CareerScriptBridge.Current=null;
             cards.CareerPrices=null;
             cards.CareerPhysicalTags=null;

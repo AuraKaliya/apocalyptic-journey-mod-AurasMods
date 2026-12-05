@@ -85,6 +85,14 @@ namespace Aura.Core.Api.Combat.Careers
         void IncreaseAdventureHealth(int amount,string step="health");
         void RepeatNextCard(int uses);
     }
+    /// <summary>Available on the battle field service. At each native end of the original holder's turn,
+    /// grant the current stack count to each declared status in order.</summary>
+    public interface ICareerRoundEndBuffApi
+    {
+        Result<Revision> RegisterRoundEndBuff(string career,string buff,string version,IReadOnlyList<string> grants);
+        Result<Revision> UpdateRoundEndBuff(string career,string buff,string version,Revision expected,IReadOnlyList<string> grants);
+        Result<Unit> WithdrawNextTurnBuff(string buff,Revision expected);
+    }
     public interface ICareerNextTurnBuff
     {
         int Stacks {get;}
