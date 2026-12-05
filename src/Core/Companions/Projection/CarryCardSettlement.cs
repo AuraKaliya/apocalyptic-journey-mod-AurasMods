@@ -19,15 +19,17 @@ internal sealed partial class CompanionProjectionService
     private sealed class CarryBody
     {
         public int Maximum,Health,Defend,Magic,Actions;
+        public IntentCarryState? Intent;
         public SortedDictionary<string,int> Buffs=new(StringComparer.Ordinal);
         public SortedDictionary<string,int> Timers=new(StringComparer.Ordinal);
         public SortedDictionary<string,string> Sources=new(StringComparer.Ordinal);
         public string[] ActionSources=Array.Empty<string>();
-        public string SharedDigest()=>Hash(Invariant(Maximum),Invariant(Health),Invariant(Defend),Invariant(Magic),Invariant(Actions),
+        private string OriginalBodyDigest()=>Hash(Invariant(Maximum),Invariant(Health),Invariant(Defend),Invariant(Magic),Invariant(Actions),
             JsonConvert.SerializeObject(Buffs.OrderBy(p=>p.Key,StringComparer.Ordinal)),JsonConvert.SerializeObject(Sources.OrderBy(p=>p.Key,StringComparer.Ordinal)),
             string.Join("/",ActionSources.OrderBy(k=>k,StringComparer.Ordinal)));
+        public string SharedDigest()=>Intent==null?OriginalBodyDigest():Hash(OriginalBodyDigest(),JsonConvert.SerializeObject(Intent));
         public string Digest()=>Hash(SharedDigest(),JsonConvert.SerializeObject(Timers.OrderBy(p=>p.Key,StringComparer.Ordinal)));
-        public bool Valid()=>Maximum>0&&Health>0&&Health<=Maximum&&Defend>=0&&Magic>=0&&Actions>=0&&Buffs!=null&&Buffs.Count<=256&&
+        public bool Valid()=>(Intent==null||Intent.Valid()&&Intent.Magic==Magic)&&Maximum>0&&Health>0&&Health<=Maximum&&Defend>=0&&Magic>=0&&Actions>=0&&Buffs!=null&&Buffs.Count<=256&&
             Sources!=null&&Sources.Count==Buffs.Count&&Buffs.All(p=>Named(p.Key)&&p.Value>0&&Sources.TryGetValue(p.Key,out var digest)&&CompanionProjectionService.Digest(digest))&&
             ActionSources!=null&&ActionSources.Length<=128&&ActionSources.Distinct(StringComparer.Ordinal).Count()==ActionSources.Length&&ActionSources.All(CompanionProjectionService.Digest)&&
             Timers!=null&&Timers.Count<=384&&Timers.All(p=>ValidTimer(ActionSources,p.Key)&&p.Value>=0);
@@ -48,7 +50,11 @@ internal sealed partial class CompanionProjectionService
         catch(Exception e){log("event=companion.entry-birth-unavailable unit="+model.InstanceId+" reason="+e.GetBaseException().Message);}
     }
     private CarryBody RememberCarryBody(Actor actor,bool owner)
-        =>ReadCarryBody(actor.Model??throw new InvalidOperationException("出战原身体已退场。"),owner,actor.Data.IntentEnergy,(int)Math.Min(int.MaxValue,actor.LocalSlots));
+    {
+        var skills=CurrentIntentState(actor);
+        var result=ReadCarryBody(actor.Model??throw new InvalidOperationException("出战原身体已退场。"),owner,skills?.Magic??actor.Data.IntentEnergy,(int)Math.Min(int.MaxValue,actor.LocalSlots));
+        result.Intent=skills;return result;
+    }
     private string CarrySource(DataType type,string id,IDictionary<string,string>? physical=null)
     {
         var gm=GameConfigManager.Instance;var row=gm?.GetOne(type,id);
@@ -115,6 +121,7 @@ internal sealed partial class CompanionProjectionService
             if(parts.Length!=2||!actions.ContainsKey(parts[0])||!new[]{"CoolDown","ReadyTurn","CurrentCooldown"}.Contains(parts[1]))
                 throw new InvalidOperationException("再出战的原行动或冷却来源已变。");
         }
+        if(original.Intent!=null&&IntentCarryKey(actor)!=original.Intent.Catalog)throw new InvalidOperationException("原技能目录不足，保留本次身体。");
         foreach(var item in body.GetBuffs().ToArray())
             if(item?.buffConfig?.BuffId is string id&&!original.Buffs.ContainsKey(id))body.RemoveBuff(id);
         foreach(var item in original.Buffs)
@@ -122,7 +129,7 @@ internal sealed partial class CompanionProjectionService
             int delta=item.Value-(body.GetBuff(item.Key)?.buffConfig.Level??0);
             if(delta!=0)body.AddBuff(item.Key,delta);
         }
-        actor.Data.IntentEnergy=original.Magic;actor.LocalSlots=original.Actions;
+        RestoreIntentState(actor,original.Intent,original.Magic);actor.LocalSlots=original.Actions;
         foreach(var action in actions)
             foreach(var field in CarryTimerNames)
                 if(!original.Timers.ContainsKey(action.Key+"/"+field))action.Value.Vars.Remove(field);
@@ -282,7 +289,7 @@ internal sealed partial class CompanionProjectionService
         {
             var p=c.Payload;var s=OriginalCarry(c.Scope,c.Player.Id,p.Token)!;
             bool ok=p.Result==s.Notice.Body!.Digest();
-            if(ok&&ForToken(c.Scope,s.Notice.Unit) is {IsSuccess:true} who){who.Value.Data.IntentEnergy=s.Notice.Body.Magic;who.Value.LocalSlots=s.Notice.Body.Actions;}
+            if(ok&&ForToken(c.Scope,s.Notice.Unit) is {IsSuccess:true} who){RestoreIntentState(who.Value,s.Notice.Body.Intent,s.Notice.Body.Magic);who.Value.LocalSlots=s.Notice.Body.Actions;}
             ChangeCarry(s,ok?CarryPhase.Recall:CarryPhase.Reconcile,st.Operation.Value);
             if(!ok)s.Notice.Reason="本人实值恢复待核："+p.Result;
             dirty=true;

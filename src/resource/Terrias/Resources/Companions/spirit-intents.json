@@ -1,0 +1,6461 @@
+{
+  "schemaVersion": 3,
+  "intents": [
+    {
+      "id": "spirit.pve.enemycard_burn.intent",
+      "enemyCardId": "enemycard_burn",
+      "pool": "Pve",
+      "adaptationNote": "native buff/debuff preserved with a safe target adapter",
+      "type": "Interference",
+      "cost": 2,
+      "cooldown": 1,
+      "basePriority": 3,
+      "handlerId": "buff.apply",
+      "target": {
+        "scope": "Enemy",
+        "mode": "Single",
+        "policy": "enemy.lowest_hp"
+      },
+      "hitCount": 1,
+      "buffId": "buff_burn",
+      "buffStacks": 4,
+      "flatValue": 0,
+      "attackScale": 0.0,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "buff.apply",
+          "target": {
+            "scope": "Enemy",
+            "mode": "Single",
+            "policy": "enemy.lowest_hp"
+          },
+          "hitCount": 1,
+          "buffId": "buff_burn",
+          "buffStacks": 4,
+          "flatValue": 0,
+          "attackScale": 0.0,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 1
+        }
+      ],
+      "displayName": "蹈火之域：一阶",
+      "description": "为目标敌人施加4层灼烧。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pve.enemycard_burn1.intent",
+      "enemyCardId": "enemycard_burn1",
+      "pool": "Pve",
+      "adaptationNote": "native buff/debuff preserved with a safe target adapter",
+      "type": "Interference",
+      "cost": 2,
+      "cooldown": 1,
+      "basePriority": 4,
+      "handlerId": "buff.apply",
+      "target": {
+        "scope": "Enemy",
+        "mode": "Single",
+        "policy": "enemy.lowest_hp"
+      },
+      "hitCount": 1,
+      "buffId": "buff_burn",
+      "buffStacks": 3,
+      "flatValue": 0,
+      "attackScale": 0.0,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "buff.apply",
+          "target": {
+            "scope": "Enemy",
+            "mode": "Single",
+            "policy": "enemy.lowest_hp"
+          },
+          "hitCount": 1,
+          "buffId": "buff_burn",
+          "buffStacks": 3,
+          "flatValue": 0,
+          "attackScale": 0.0,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 1
+        }
+      ],
+      "displayName": "蹈火之域：二阶",
+      "description": "为目标敌人施加3层灼烧。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pve.enemycard_burn2.intent",
+      "enemyCardId": "enemycard_burn2",
+      "pool": "Pve",
+      "adaptationNote": "native buff/debuff preserved with a safe target adapter",
+      "type": "Interference",
+      "cost": 3,
+      "cooldown": 2,
+      "basePriority": 3,
+      "handlerId": "buff.apply",
+      "target": {
+        "scope": "Enemy",
+        "mode": "Single",
+        "policy": "enemy.lowest_hp"
+      },
+      "hitCount": 1,
+      "buffId": "buff_burn",
+      "buffStacks": 6,
+      "flatValue": 0,
+      "attackScale": 0.0,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "buff.apply",
+          "target": {
+            "scope": "Enemy",
+            "mode": "Single",
+            "policy": "enemy.lowest_hp"
+          },
+          "hitCount": 1,
+          "buffId": "buff_burn",
+          "buffStacks": 6,
+          "flatValue": 0,
+          "attackScale": 0.0,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 1
+        }
+      ],
+      "displayName": "蹈火之域：三阶",
+      "description": "为目标敌人施加6层灼烧。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pve.enemycard_car_hammer.intent",
+      "enemyCardId": "enemycard_CAR_Hammer",
+      "pool": "Pve",
+      "adaptationNote": "native damage shape adapted to spirit attack scaling; native defense redirected to the friendly roster",
+      "type": "Attack",
+      "cost": 2,
+      "cooldown": 1,
+      "basePriority": 5,
+      "handlerId": "damage.single",
+      "target": {
+        "scope": "Enemy",
+        "mode": "Single",
+        "policy": "enemy.lowest_hp"
+      },
+      "hitCount": 1,
+      "buffId": "",
+      "buffStacks": 0,
+      "flatValue": 2,
+      "attackScale": 0.8,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "damage.single",
+          "target": {
+            "scope": "Enemy",
+            "mode": "Single",
+            "policy": "enemy.lowest_hp"
+          },
+          "hitCount": 1,
+          "buffId": "",
+          "buffStacks": 0,
+          "flatValue": 2,
+          "attackScale": 0.8,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 1
+        },
+        {
+          "handlerId": "block.single",
+          "target": {
+            "scope": "Friendly",
+            "mode": "Single",
+            "policy": "friendly.owner_or_self_defense"
+          },
+          "hitCount": 1,
+          "buffId": "",
+          "buffStacks": 0,
+          "flatValue": 4,
+          "attackScale": 0.0,
+          "armorScale": 0.8,
+          "magicScale": 0.0,
+          "displayIndex": 2
+        }
+      ],
+      "displayName": "圣锤：乌尔加农",
+      "description": "对目标敌人造成2+攻击×0.8点伤害；为自身获得4+护甲×0.8点护盾。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pve.enemycard_car_shield.intent",
+      "enemyCardId": "enemycard_CAR_Shield",
+      "pool": "Pve",
+      "adaptationNote": "native buff/debuff preserved with a safe target adapter",
+      "type": "Support",
+      "cost": 2,
+      "cooldown": 1,
+      "basePriority": 3,
+      "handlerId": "buff.apply",
+      "target": {
+        "scope": "Friendly",
+        "mode": "Single",
+        "policy": "friendly.owner_or_self_defense"
+      },
+      "hitCount": 1,
+      "buffId": "buff_impregnable",
+      "buffStacks": 1,
+      "flatValue": 0,
+      "attackScale": 0.0,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "buff.apply",
+          "target": {
+            "scope": "Friendly",
+            "mode": "Single",
+            "policy": "friendly.owner_or_self_defense"
+          },
+          "hitCount": 1,
+          "buffId": "buff_impregnable",
+          "buffStacks": 1,
+          "flatValue": 0,
+          "attackScale": 0.0,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 1
+        },
+        {
+          "handlerId": "buff.apply",
+          "target": {
+            "scope": "Friendly",
+            "mode": "Single",
+            "policy": "friendly.owner_or_self_defense"
+          },
+          "hitCount": 1,
+          "buffId": "buff_vitality",
+          "buffStacks": 1,
+          "flatValue": 0,
+          "attackScale": 0.0,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 2
+        }
+      ],
+      "displayName": "圣盾：瓦尔特洛斯",
+      "description": "为自身施加1层坚毅；为自身施加1层活力。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pve.enemycard_car_spear.intent",
+      "enemyCardId": "enemycard_CAR_Spear",
+      "pool": "Pve",
+      "adaptationNote": "native damage shape adapted to spirit attack scaling; native buff/debuff preserved with a safe target adapter",
+      "type": "Attack",
+      "cost": 2,
+      "cooldown": 1,
+      "basePriority": 4,
+      "handlerId": "damage.single",
+      "target": {
+        "scope": "Enemy",
+        "mode": "Single",
+        "policy": "enemy.lowest_hp"
+      },
+      "hitCount": 1,
+      "buffId": "",
+      "buffStacks": 0,
+      "flatValue": 2,
+      "attackScale": 0.8,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "damage.single",
+          "target": {
+            "scope": "Enemy",
+            "mode": "Single",
+            "policy": "enemy.lowest_hp"
+          },
+          "hitCount": 1,
+          "buffId": "",
+          "buffStacks": 0,
+          "flatValue": 2,
+          "attackScale": 0.8,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 1
+        },
+        {
+          "handlerId": "buff.apply",
+          "target": {
+            "scope": "Enemy",
+            "mode": "Single",
+            "policy": "enemy.lowest_hp"
+          },
+          "hitCount": 1,
+          "buffId": "buff_vulnerability",
+          "buffStacks": 2,
+          "flatValue": 0,
+          "attackScale": 0.0,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 2
+        }
+      ],
+      "displayName": "圣枪：迦耶伯格",
+      "description": "对目标敌人造成2+攻击×0.8点伤害；为目标敌人施加2层易伤。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pve.enemycard_car_sword.intent",
+      "enemyCardId": "enemycard_CAR_Sword",
+      "pool": "Pve",
+      "adaptationNote": "native damage shape adapted to spirit attack scaling",
+      "type": "Attack",
+      "cost": 2,
+      "cooldown": 1,
+      "basePriority": 8,
+      "handlerId": "damage.single",
+      "target": {
+        "scope": "Enemy",
+        "mode": "Single",
+        "policy": "enemy.lowest_hp"
+      },
+      "hitCount": 1,
+      "buffId": "",
+      "buffStacks": 0,
+      "flatValue": 2,
+      "attackScale": 0.8,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "damage.single",
+          "target": {
+            "scope": "Enemy",
+            "mode": "Single",
+            "policy": "enemy.lowest_hp"
+          },
+          "hitCount": 1,
+          "buffId": "",
+          "buffStacks": 0,
+          "flatValue": 2,
+          "attackScale": 0.8,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 1
+        }
+      ],
+      "displayName": "圣剑：瑟兰提尔",
+      "description": "对目标敌人造成2+攻击×0.8点伤害。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pve.enemycard_charmed.intent",
+      "enemyCardId": "enemycard_charmed",
+      "pool": "Pve",
+      "adaptationNote": "native buff/debuff preserved with a safe target adapter",
+      "type": "Interference",
+      "cost": 1,
+      "cooldown": 0,
+      "basePriority": 2,
+      "handlerId": "buff.apply",
+      "target": {
+        "scope": "Enemy",
+        "mode": "Single",
+        "policy": "enemy.lowest_hp"
+      },
+      "hitCount": 1,
+      "buffId": "buff_timestop",
+      "buffStacks": 1,
+      "flatValue": 0,
+      "attackScale": 0.0,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "buff.apply",
+          "target": {
+            "scope": "Enemy",
+            "mode": "Single",
+            "policy": "enemy.lowest_hp"
+          },
+          "hitCount": 1,
+          "buffId": "buff_timestop",
+          "buffStacks": 1,
+          "flatValue": 0,
+          "attackScale": 0.0,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 1
+        }
+      ],
+      "displayName": "时序魔法：停滞",
+      "description": "为目标敌人施加1层时停。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pve.enemycard_defence.intent",
+      "enemyCardId": "enemycard_defence",
+      "pool": "Pve",
+      "adaptationNote": "native defense redirected to the friendly roster",
+      "type": "Defense",
+      "cost": 2,
+      "cooldown": 1,
+      "basePriority": 1,
+      "handlerId": "block.single",
+      "target": {
+        "scope": "Friendly",
+        "mode": "Single",
+        "policy": "friendly.owner_or_self_defense"
+      },
+      "hitCount": 1,
+      "buffId": "",
+      "buffStacks": 0,
+      "flatValue": 4,
+      "attackScale": 0.0,
+      "armorScale": 0.8,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "block.single",
+          "target": {
+            "scope": "Friendly",
+            "mode": "Single",
+            "policy": "friendly.owner_or_self_defense"
+          },
+          "hitCount": 1,
+          "buffId": "",
+          "buffStacks": 0,
+          "flatValue": 4,
+          "attackScale": 0.0,
+          "armorScale": 0.8,
+          "magicScale": 0.0,
+          "displayIndex": 1
+        }
+      ],
+      "displayName": "魔力屏障",
+      "description": "为自身获得4+护甲×0.8点护盾。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pve.enemycard_despair.intent",
+      "enemyCardId": "enemycard_Despair",
+      "pool": "Pve",
+      "adaptationNote": "native damage shape adapted to spirit attack scaling; native buff/debuff preserved with a safe target adapter",
+      "type": "Attack",
+      "cost": 2,
+      "cooldown": 1,
+      "basePriority": 5,
+      "handlerId": "damage.single",
+      "target": {
+        "scope": "Enemy",
+        "mode": "Single",
+        "policy": "enemy.lowest_hp"
+      },
+      "hitCount": 1,
+      "buffId": "",
+      "buffStacks": 0,
+      "flatValue": 2,
+      "attackScale": 0.8,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "damage.single",
+          "target": {
+            "scope": "Enemy",
+            "mode": "Single",
+            "policy": "enemy.lowest_hp"
+          },
+          "hitCount": 1,
+          "buffId": "",
+          "buffStacks": 0,
+          "flatValue": 2,
+          "attackScale": 0.8,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 1
+        },
+        {
+          "handlerId": "buff.apply",
+          "target": {
+            "scope": "Enemy",
+            "mode": "Single",
+            "policy": "enemy.lowest_hp"
+          },
+          "hitCount": 1,
+          "buffId": "buff_toxin",
+          "buffStacks": 3,
+          "flatValue": 0,
+          "attackScale": 0.0,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 2
+        }
+      ],
+      "displayName": "绝望",
+      "description": "对目标敌人造成2+攻击×0.8点伤害；为目标敌人施加3层毒素。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pve.enemycard_fallendragon.intent",
+      "enemyCardId": "enemycard_FallenDragon",
+      "pool": "Pve",
+      "adaptationNote": "native buff/debuff preserved with a safe target adapter",
+      "type": "Support",
+      "cost": 3,
+      "cooldown": 2,
+      "basePriority": 4,
+      "handlerId": "buff.apply",
+      "target": {
+        "scope": "Friendly",
+        "mode": "Single",
+        "policy": "friendly.owner_or_self_defense"
+      },
+      "hitCount": 1,
+      "buffId": "buff_extraordinary",
+      "buffStacks": 20,
+      "flatValue": 0,
+      "attackScale": 0.0,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "buff.apply",
+          "target": {
+            "scope": "Friendly",
+            "mode": "Single",
+            "policy": "friendly.owner_or_self_defense"
+          },
+          "hitCount": 1,
+          "buffId": "buff_extraordinary",
+          "buffStacks": 20,
+          "flatValue": 0,
+          "attackScale": 0.0,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 1
+        }
+      ],
+      "displayName": "激怒战吼",
+      "description": "为自身施加20层超凡。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pve.enemycard_fearless.intent",
+      "enemyCardId": "enemycard_fearless",
+      "pool": "Pve",
+      "adaptationNote": "native buff/debuff preserved with a safe target adapter",
+      "type": "Support",
+      "cost": 2,
+      "cooldown": 1,
+      "basePriority": 2,
+      "handlerId": "buff.apply",
+      "target": {
+        "scope": "Friendly",
+        "mode": "Single",
+        "policy": "friendly.owner_or_self_defense"
+      },
+      "hitCount": 1,
+      "buffId": "buff_vitality",
+      "buffStacks": 4,
+      "flatValue": 0,
+      "attackScale": 0.0,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "buff.apply",
+          "target": {
+            "scope": "Friendly",
+            "mode": "Single",
+            "policy": "friendly.owner_or_self_defense"
+          },
+          "hitCount": 1,
+          "buffId": "buff_vitality",
+          "buffStacks": 4,
+          "flatValue": 0,
+          "attackScale": 0.0,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 1
+        }
+      ],
+      "displayName": "适应屏障",
+      "description": "为自身施加4层活力。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pve.enemycard_fivehit.intent",
+      "enemyCardId": "enemycard_FiveHit",
+      "pool": "Pve",
+      "adaptationNote": "native damage shape adapted to spirit attack scaling",
+      "type": "Attack",
+      "cost": 3,
+      "cooldown": 2,
+      "basePriority": 3,
+      "handlerId": "damage.multi",
+      "target": {
+        "scope": "Enemy",
+        "mode": "Single",
+        "policy": "enemy.lowest_hp"
+      },
+      "hitCount": 5,
+      "buffId": "",
+      "buffStacks": 0,
+      "flatValue": 2,
+      "attackScale": 0.35,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "damage.multi",
+          "target": {
+            "scope": "Enemy",
+            "mode": "Single",
+            "policy": "enemy.lowest_hp"
+          },
+          "hitCount": 5,
+          "buffId": "",
+          "buffStacks": 0,
+          "flatValue": 2,
+          "attackScale": 0.35,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 1
+        }
+      ],
+      "displayName": "寂灭黑星",
+      "description": "对目标敌人连续5次，每次造成2+攻击×0.35点伤害。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pve.enemycard_foraging.intent",
+      "enemyCardId": "enemycard_foraging",
+      "pool": "Pve",
+      "adaptationNote": "native damage shape adapted to spirit attack scaling",
+      "type": "Attack",
+      "cost": 2,
+      "cooldown": 1,
+      "basePriority": 3,
+      "handlerId": "damage.single",
+      "target": {
+        "scope": "Enemy",
+        "mode": "Single",
+        "policy": "enemy.lowest_hp"
+      },
+      "hitCount": 1,
+      "buffId": "",
+      "buffStacks": 0,
+      "flatValue": 2,
+      "attackScale": 0.8,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "damage.single",
+          "target": {
+            "scope": "Enemy",
+            "mode": "Single",
+            "policy": "enemy.lowest_hp"
+          },
+          "hitCount": 1,
+          "buffId": "",
+          "buffStacks": 0,
+          "flatValue": 2,
+          "attackScale": 0.8,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 1
+        }
+      ],
+      "displayName": "法杖敲头",
+      "description": "对目标敌人造成2+攻击×0.8点伤害。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pve.enemycard_fullsupport.intent",
+      "enemyCardId": "enemycard_FullSupport",
+      "pool": "Pve",
+      "adaptationNote": "native defense redirected to the friendly roster",
+      "type": "Defense",
+      "cost": 2,
+      "cooldown": 1,
+      "basePriority": 1,
+      "handlerId": "block.single",
+      "target": {
+        "scope": "Friendly",
+        "mode": "Single",
+        "policy": "friendly.owner_or_self_defense"
+      },
+      "hitCount": 1,
+      "buffId": "",
+      "buffStacks": 0,
+      "flatValue": 4,
+      "attackScale": 0.0,
+      "armorScale": 0.8,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "block.single",
+          "target": {
+            "scope": "Friendly",
+            "mode": "Single",
+            "policy": "friendly.owner_or_self_defense"
+          },
+          "hitCount": 1,
+          "buffId": "",
+          "buffStacks": 0,
+          "flatValue": 4,
+          "attackScale": 0.0,
+          "armorScale": 0.8,
+          "magicScale": 0.0,
+          "displayIndex": 1
+        }
+      ],
+      "displayName": "防护结界",
+      "description": "为自身获得4+护甲×0.8点护盾。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pve.enemycard_giantclawstrike.intent",
+      "enemyCardId": "enemycard_GiantClawStrike",
+      "pool": "Pve",
+      "adaptationNote": "native damage shape adapted to spirit attack scaling; native buff/debuff preserved with a safe target adapter",
+      "type": "Attack",
+      "cost": 2,
+      "cooldown": 1,
+      "basePriority": 2,
+      "handlerId": "damage.single",
+      "target": {
+        "scope": "Enemy",
+        "mode": "Single",
+        "policy": "enemy.lowest_hp"
+      },
+      "hitCount": 1,
+      "buffId": "",
+      "buffStacks": 0,
+      "flatValue": 2,
+      "attackScale": 0.8,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "damage.single",
+          "target": {
+            "scope": "Enemy",
+            "mode": "Single",
+            "policy": "enemy.lowest_hp"
+          },
+          "hitCount": 1,
+          "buffId": "",
+          "buffStacks": 0,
+          "flatValue": 2,
+          "attackScale": 0.8,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 1
+        },
+        {
+          "handlerId": "buff.apply",
+          "target": {
+            "scope": "Enemy",
+            "mode": "Single",
+            "policy": "enemy.lowest_hp"
+          },
+          "hitCount": 1,
+          "buffId": "buff_bleeding",
+          "buffStacks": 2,
+          "flatValue": 0,
+          "attackScale": 0.0,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 2
+        }
+      ],
+      "displayName": "巨力爪击",
+      "description": "对目标敌人造成2+攻击×0.8点伤害；为目标敌人施加2层流血。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pve.enemycard_highfly.intent",
+      "enemyCardId": "enemycard_HighFly",
+      "pool": "Pve",
+      "adaptationNote": "native defense redirected to the friendly roster",
+      "type": "Defense",
+      "cost": 2,
+      "cooldown": 1,
+      "basePriority": 2,
+      "handlerId": "block.single",
+      "target": {
+        "scope": "Friendly",
+        "mode": "Single",
+        "policy": "friendly.owner_or_self_defense"
+      },
+      "hitCount": 1,
+      "buffId": "",
+      "buffStacks": 0,
+      "flatValue": 4,
+      "attackScale": 0.0,
+      "armorScale": 0.8,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "block.single",
+          "target": {
+            "scope": "Friendly",
+            "mode": "Single",
+            "policy": "friendly.owner_or_self_defense"
+          },
+          "hitCount": 1,
+          "buffId": "",
+          "buffStacks": 0,
+          "flatValue": 4,
+          "attackScale": 0.0,
+          "armorScale": 0.8,
+          "magicScale": 0.0,
+          "displayIndex": 1
+        }
+      ],
+      "displayName": "浴火",
+      "description": "为自身获得4+护甲×0.8点护盾。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pve.enemycard_iceshield.intent",
+      "enemyCardId": "enemycard_IceShield",
+      "pool": "Pve",
+      "adaptationNote": "native buff/debuff preserved with a safe target adapter",
+      "type": "Interference",
+      "cost": 2,
+      "cooldown": 1,
+      "basePriority": 5,
+      "handlerId": "buff.apply",
+      "target": {
+        "scope": "Enemy",
+        "mode": "Single",
+        "policy": "enemy.lowest_hp"
+      },
+      "hitCount": 1,
+      "buffId": "buff_cripple",
+      "buffStacks": 2,
+      "flatValue": 0,
+      "attackScale": 0.0,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "buff.apply",
+          "target": {
+            "scope": "Enemy",
+            "mode": "Single",
+            "policy": "enemy.lowest_hp"
+          },
+          "hitCount": 1,
+          "buffId": "buff_cripple",
+          "buffStacks": 2,
+          "flatValue": 0,
+          "attackScale": 0.0,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 1
+        }
+      ],
+      "displayName": "幻景",
+      "description": "为目标敌人施加2层残废。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pve.enemycard_licking.intent",
+      "enemyCardId": "enemycard_Licking",
+      "pool": "Pve",
+      "adaptationNote": "native buff/debuff preserved with a safe target adapter",
+      "type": "Interference",
+      "cost": 2,
+      "cooldown": 1,
+      "basePriority": 2,
+      "handlerId": "buff.apply",
+      "target": {
+        "scope": "Enemy",
+        "mode": "Single",
+        "policy": "enemy.lowest_hp"
+      },
+      "hitCount": 1,
+      "buffId": "buff_rotten",
+      "buffStacks": 2,
+      "flatValue": 0,
+      "attackScale": 0.0,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "buff.apply",
+          "target": {
+            "scope": "Enemy",
+            "mode": "Single",
+            "policy": "enemy.lowest_hp"
+          },
+          "hitCount": 1,
+          "buffId": "buff_rotten",
+          "buffStacks": 2,
+          "flatValue": 0,
+          "attackScale": 0.0,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 1
+        }
+      ],
+      "displayName": "溃烂术",
+      "description": "为目标敌人施加2层腐烂。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pve.enemycard_limepowder.intent",
+      "enemyCardId": "enemycard_LimePowder",
+      "pool": "Pve",
+      "adaptationNote": "native buff/debuff preserved with a safe target adapter",
+      "type": "Interference",
+      "cost": 1,
+      "cooldown": 0,
+      "basePriority": 3,
+      "handlerId": "buff.apply",
+      "target": {
+        "scope": "Enemy",
+        "mode": "Single",
+        "policy": "enemy.lowest_hp"
+      },
+      "hitCount": 1,
+      "buffId": "buff_oblivion",
+      "buffStacks": 1,
+      "flatValue": 0,
+      "attackScale": 0.0,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "buff.apply",
+          "target": {
+            "scope": "Enemy",
+            "mode": "Single",
+            "policy": "enemy.lowest_hp"
+          },
+          "hitCount": 1,
+          "buffId": "buff_oblivion",
+          "buffStacks": 1,
+          "flatValue": 0,
+          "attackScale": 0.0,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 1
+        }
+      ],
+      "displayName": "思维侵入",
+      "description": "为目标敌人施加1层遗忘。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pve.enemycard_makeineffectiverays1.intent",
+      "enemyCardId": "enemycard_MakeIneffectiveRays1",
+      "pool": "Pve",
+      "adaptationNote": "native defense redirected to the friendly roster; native buff/debuff preserved with a safe target adapter",
+      "type": "Defense",
+      "cost": 2,
+      "cooldown": 1,
+      "basePriority": 3,
+      "handlerId": "block.single",
+      "target": {
+        "scope": "Friendly",
+        "mode": "Single",
+        "policy": "friendly.owner_or_self_defense"
+      },
+      "hitCount": 1,
+      "buffId": "",
+      "buffStacks": 0,
+      "flatValue": 4,
+      "attackScale": 0.0,
+      "armorScale": 0.8,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "block.single",
+          "target": {
+            "scope": "Friendly",
+            "mode": "Single",
+            "policy": "friendly.owner_or_self_defense"
+          },
+          "hitCount": 1,
+          "buffId": "",
+          "buffStacks": 0,
+          "flatValue": 4,
+          "attackScale": 0.0,
+          "armorScale": 0.8,
+          "magicScale": 0.0,
+          "displayIndex": 1
+        },
+        {
+          "handlerId": "buff.apply",
+          "target": {
+            "scope": "Friendly",
+            "mode": "Single",
+            "policy": "friendly.owner_or_self_defense"
+          },
+          "hitCount": 1,
+          "buffId": "buff_impregnable",
+          "buffStacks": 2,
+          "flatValue": 0,
+          "attackScale": 0.0,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 2
+        }
+      ],
+      "displayName": "结晶化",
+      "description": "为自身获得4+护甲×0.8点护盾；为自身施加2层坚毅。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pve.enemycard_mt1.intent",
+      "enemyCardId": "enemycard_MT1",
+      "pool": "Pve",
+      "adaptationNote": "native buff/debuff preserved with a safe target adapter",
+      "type": "Support",
+      "cost": 2,
+      "cooldown": 1,
+      "basePriority": 9,
+      "handlerId": "buff.apply",
+      "target": {
+        "scope": "Friendly",
+        "mode": "Single",
+        "policy": "friendly.owner_or_self_defense"
+      },
+      "hitCount": 1,
+      "buffId": "buff_lifelink",
+      "buffStacks": 2,
+      "flatValue": 0,
+      "attackScale": 0.0,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "buff.apply",
+          "target": {
+            "scope": "Friendly",
+            "mode": "Single",
+            "policy": "friendly.owner_or_self_defense"
+          },
+          "hitCount": 1,
+          "buffId": "buff_lifelink",
+          "buffStacks": 2,
+          "flatValue": 0,
+          "attackScale": 0.0,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 1
+        }
+      ],
+      "displayName": "操偶术:保护",
+      "description": "为自身施加2层生命链接。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pve.enemycard_mt2.intent",
+      "enemyCardId": "enemycard_MT2",
+      "pool": "Pve",
+      "adaptationNote": "native buff/debuff preserved with a safe target adapter",
+      "type": "Support",
+      "cost": 3,
+      "cooldown": 2,
+      "basePriority": 2,
+      "handlerId": "buff.apply",
+      "target": {
+        "scope": "Friendly",
+        "mode": "Single",
+        "policy": "friendly.owner_or_self_defense"
+      },
+      "hitCount": 1,
+      "buffId": "buff_extraordinary",
+      "buffStacks": 10,
+      "flatValue": 0,
+      "attackScale": 0.0,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "buff.apply",
+          "target": {
+            "scope": "Friendly",
+            "mode": "Single",
+            "policy": "friendly.owner_or_self_defense"
+          },
+          "hitCount": 1,
+          "buffId": "buff_extraordinary",
+          "buffStacks": 10,
+          "flatValue": 0,
+          "attackScale": 0.0,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 1
+        }
+      ],
+      "displayName": "操偶术:狂暴",
+      "description": "为自身施加10层超凡。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pve.enemycard_nervereflexes.intent",
+      "enemyCardId": "enemycard_NerveReflexes",
+      "pool": "Pve",
+      "adaptationNote": "native buff/debuff preserved with a safe target adapter",
+      "type": "Support",
+      "cost": 1,
+      "cooldown": 0,
+      "basePriority": 2,
+      "handlerId": "buff.apply",
+      "target": {
+        "scope": "Friendly",
+        "mode": "Single",
+        "policy": "friendly.owner_or_self_defense"
+      },
+      "hitCount": 1,
+      "buffId": "buff_frenzy",
+      "buffStacks": 1,
+      "flatValue": 0,
+      "attackScale": 0.0,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "buff.apply",
+          "target": {
+            "scope": "Friendly",
+            "mode": "Single",
+            "policy": "friendly.owner_or_self_defense"
+          },
+          "hitCount": 1,
+          "buffId": "buff_frenzy",
+          "buffStacks": 1,
+          "flatValue": 0,
+          "attackScale": 0.0,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 1
+        }
+      ],
+      "displayName": "狂暴化",
+      "description": "为自身施加1层狂暴。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pve.enemycard_neverdead.intent",
+      "enemyCardId": "enemycard_NeverDead",
+      "pool": "Pve",
+      "adaptationNote": "native buff/debuff preserved with a safe target adapter",
+      "type": "Support",
+      "cost": 3,
+      "cooldown": 2,
+      "basePriority": 1,
+      "handlerId": "buff.apply",
+      "target": {
+        "scope": "Friendly",
+        "mode": "Single",
+        "policy": "friendly.owner_or_self_defense"
+      },
+      "hitCount": 1,
+      "buffId": "buff_evergreen",
+      "buffStacks": 5,
+      "flatValue": 0,
+      "attackScale": 0.0,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "buff.apply",
+          "target": {
+            "scope": "Friendly",
+            "mode": "Single",
+            "policy": "friendly.owner_or_self_defense"
+          },
+          "hitCount": 1,
+          "buffId": "buff_evergreen",
+          "buffStacks": 5,
+          "flatValue": 0,
+          "attackScale": 0.0,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 1
+        }
+      ],
+      "displayName": "活性化",
+      "description": "为自身施加5层自愈。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pve.enemycard_observe.intent",
+      "enemyCardId": "enemycard_Observe",
+      "pool": "Pve",
+      "adaptationNote": "native buff/debuff preserved with a safe target adapter",
+      "type": "Interference",
+      "cost": 2,
+      "cooldown": 1,
+      "basePriority": 2,
+      "handlerId": "buff.apply",
+      "target": {
+        "scope": "Enemy",
+        "mode": "Single",
+        "policy": "enemy.lowest_hp"
+      },
+      "hitCount": 1,
+      "buffId": "buff_degrade",
+      "buffStacks": 2,
+      "flatValue": 0,
+      "attackScale": 0.0,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "buff.apply",
+          "target": {
+            "scope": "Enemy",
+            "mode": "Single",
+            "policy": "enemy.lowest_hp"
+          },
+          "hitCount": 1,
+          "buffId": "buff_degrade",
+          "buffStacks": 2,
+          "flatValue": 0,
+          "attackScale": 0.0,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 1
+        }
+      ],
+      "displayName": "涣散",
+      "description": "为目标敌人施加2层衰退。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pve.enemycard_obtainmoney.intent",
+      "enemyCardId": "enemycard_obtainMoney",
+      "pool": "Pve",
+      "adaptationNote": "native damage shape adapted to spirit attack scaling",
+      "type": "Attack",
+      "cost": 2,
+      "cooldown": 1,
+      "basePriority": 4,
+      "handlerId": "damage.single",
+      "target": {
+        "scope": "Enemy",
+        "mode": "Single",
+        "policy": "enemy.lowest_hp"
+      },
+      "hitCount": 1,
+      "buffId": "",
+      "buffStacks": 0,
+      "flatValue": 2,
+      "attackScale": 0.8,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "damage.single",
+          "target": {
+            "scope": "Enemy",
+            "mode": "Single",
+            "policy": "enemy.lowest_hp"
+          },
+          "hitCount": 1,
+          "buffId": "",
+          "buffStacks": 0,
+          "flatValue": 2,
+          "attackScale": 0.8,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 1
+        }
+      ],
+      "displayName": "探囊取物",
+      "description": "对目标敌人造成2+攻击×0.8点伤害。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pve.enemycard_ordinaryfivehit.intent",
+      "enemyCardId": "enemycard_OrdinaryFiveHit",
+      "pool": "Pve",
+      "adaptationNote": "native damage shape adapted to spirit attack scaling",
+      "type": "Attack",
+      "cost": 3,
+      "cooldown": 2,
+      "basePriority": 3,
+      "handlerId": "damage.multi",
+      "target": {
+        "scope": "Enemy",
+        "mode": "Single",
+        "policy": "enemy.lowest_hp"
+      },
+      "hitCount": 5,
+      "buffId": "",
+      "buffStacks": 0,
+      "flatValue": 2,
+      "attackScale": 0.35,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "damage.multi",
+          "target": {
+            "scope": "Enemy",
+            "mode": "Single",
+            "policy": "enemy.lowest_hp"
+          },
+          "hitCount": 5,
+          "buffId": "",
+          "buffStacks": 0,
+          "flatValue": 2,
+          "attackScale": 0.35,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 1
+        }
+      ],
+      "displayName": "蝶翼复切",
+      "description": "对目标敌人连续5次，每次造成2+攻击×0.35点伤害。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pve.enemycard_ordinaryhit.intent",
+      "enemyCardId": "enemycard_OrdinaryHit",
+      "pool": "Pve",
+      "adaptationNote": "native damage shape adapted to spirit attack scaling",
+      "type": "Attack",
+      "cost": 2,
+      "cooldown": 1,
+      "basePriority": 1,
+      "handlerId": "damage.single",
+      "target": {
+        "scope": "Enemy",
+        "mode": "Single",
+        "policy": "enemy.lowest_hp"
+      },
+      "hitCount": 1,
+      "buffId": "",
+      "buffStacks": 0,
+      "flatValue": 2,
+      "attackScale": 0.8,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "damage.single",
+          "target": {
+            "scope": "Enemy",
+            "mode": "Single",
+            "policy": "enemy.lowest_hp"
+          },
+          "hitCount": 1,
+          "buffId": "",
+          "buffStacks": 0,
+          "flatValue": 2,
+          "attackScale": 0.8,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 1
+        }
+      ],
+      "displayName": "断脊",
+      "description": "对目标敌人造成2+攻击×0.8点伤害。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pve.enemycard_overrunworkouts.intent",
+      "enemyCardId": "enemycard_OverrunWorkouts",
+      "pool": "Pve",
+      "adaptationNote": "native buff/debuff preserved with a safe target adapter",
+      "type": "Support",
+      "cost": 1,
+      "cooldown": 0,
+      "basePriority": 2,
+      "handlerId": "buff.apply",
+      "target": {
+        "scope": "Friendly",
+        "mode": "Single",
+        "policy": "friendly.owner_or_self_defense"
+      },
+      "hitCount": 1,
+      "buffId": "buff_keenedge",
+      "buffStacks": 1,
+      "flatValue": 0,
+      "attackScale": 0.0,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "buff.apply",
+          "target": {
+            "scope": "Friendly",
+            "mode": "Single",
+            "policy": "friendly.owner_or_self_defense"
+          },
+          "hitCount": 1,
+          "buffId": "buff_keenedge",
+          "buffStacks": 1,
+          "flatValue": 0,
+          "attackScale": 0.0,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 1
+        }
+      ],
+      "displayName": "刃契",
+      "description": "为自身施加1层锋锐。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pve.enemycard_poisonthrowing.intent",
+      "enemyCardId": "enemycard_PoisonThrowing",
+      "pool": "Pve",
+      "adaptationNote": "native buff/debuff preserved with a safe target adapter",
+      "type": "Interference",
+      "cost": 2,
+      "cooldown": 1,
+      "basePriority": 2,
+      "handlerId": "buff.apply",
+      "target": {
+        "scope": "Enemy",
+        "mode": "Single",
+        "policy": "enemy.lowest_hp"
+      },
+      "hitCount": 1,
+      "buffId": "buff_oblivion",
+      "buffStacks": 1,
+      "flatValue": 0,
+      "attackScale": 0.0,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "buff.apply",
+          "target": {
+            "scope": "Enemy",
+            "mode": "Single",
+            "policy": "enemy.lowest_hp"
+          },
+          "hitCount": 1,
+          "buffId": "buff_oblivion",
+          "buffStacks": 1,
+          "flatValue": 0,
+          "attackScale": 0.0,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 1
+        },
+        {
+          "handlerId": "buff.apply",
+          "target": {
+            "scope": "Enemy",
+            "mode": "Single",
+            "policy": "enemy.lowest_hp"
+          },
+          "hitCount": 1,
+          "buffId": "buff_toxin",
+          "buffStacks": 3,
+          "flatValue": 0,
+          "attackScale": 0.0,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 2
+        }
+      ],
+      "displayName": "圣械断骨",
+      "description": "为目标敌人施加1层遗忘；为目标敌人施加3层毒素。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pve.enemycard_psychologicalshock.intent",
+      "enemyCardId": "enemycard_psychologicalShock",
+      "pool": "Pve",
+      "adaptationNote": "native damage shape adapted to spirit attack scaling",
+      "type": "Attack",
+      "cost": 2,
+      "cooldown": 1,
+      "basePriority": 4,
+      "handlerId": "damage.single",
+      "target": {
+        "scope": "Enemy",
+        "mode": "Single",
+        "policy": "enemy.lowest_hp"
+      },
+      "hitCount": 1,
+      "buffId": "",
+      "buffStacks": 0,
+      "flatValue": 2,
+      "attackScale": 0.8,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "damage.single",
+          "target": {
+            "scope": "Enemy",
+            "mode": "Single",
+            "policy": "enemy.lowest_hp"
+          },
+          "hitCount": 1,
+          "buffId": "",
+          "buffStacks": 0,
+          "flatValue": 2,
+          "attackScale": 0.8,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 1
+        }
+      ],
+      "displayName": "震颤",
+      "description": "对目标敌人造成2+攻击×0.8点伤害。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pve.enemycard_quadruplehits.intent",
+      "enemyCardId": "enemycard_QuadrupleHits",
+      "pool": "Pve",
+      "adaptationNote": "native damage shape adapted to spirit attack scaling",
+      "type": "Attack",
+      "cost": 3,
+      "cooldown": 2,
+      "basePriority": 2,
+      "handlerId": "damage.multi",
+      "target": {
+        "scope": "Enemy",
+        "mode": "Single",
+        "policy": "enemy.lowest_hp"
+      },
+      "hitCount": 4,
+      "buffId": "",
+      "buffStacks": 0,
+      "flatValue": 2,
+      "attackScale": 0.35,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "damage.multi",
+          "target": {
+            "scope": "Enemy",
+            "mode": "Single",
+            "policy": "enemy.lowest_hp"
+          },
+          "hitCount": 4,
+          "buffId": "",
+          "buffStacks": 0,
+          "flatValue": 2,
+          "attackScale": 0.35,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 1
+        }
+      ],
+      "displayName": "破灭",
+      "description": "对目标敌人连续4次，每次造成2+攻击×0.35点伤害。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pve.enemycard_rejuvenation.intent",
+      "enemyCardId": "enemycard_rejuvenation",
+      "pool": "Pve",
+      "adaptationNote": "native self-heal redirected to the most wounded ally",
+      "type": "Recovery",
+      "cost": 1,
+      "cooldown": 0,
+      "basePriority": 1,
+      "handlerId": "heal.single",
+      "target": {
+        "scope": "Friendly",
+        "mode": "Single",
+        "policy": "friendly.most_wounded"
+      },
+      "hitCount": 1,
+      "buffId": "",
+      "buffStacks": 0,
+      "flatValue": 4,
+      "attackScale": 0.0,
+      "armorScale": 0.0,
+      "magicScale": 0.6,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "heal.single",
+          "target": {
+            "scope": "Friendly",
+            "mode": "Single",
+            "policy": "friendly.most_wounded"
+          },
+          "hitCount": 1,
+          "buffId": "",
+          "buffStacks": 0,
+          "flatValue": 4,
+          "attackScale": 0.0,
+          "armorScale": 0.0,
+          "magicScale": 0.6,
+          "displayIndex": 1
+        }
+      ],
+      "displayName": "基础再生",
+      "description": "为目标友方恢复4+最大魔能×0.6点生命。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pve.enemycard_royalbarrier.intent",
+      "enemyCardId": "enemycard_RoyalBarrier",
+      "pool": "Pve",
+      "adaptationNote": "native defense redirected to the friendly roster",
+      "type": "Defense",
+      "cost": 2,
+      "cooldown": 1,
+      "basePriority": 2,
+      "handlerId": "block.single",
+      "target": {
+        "scope": "Friendly",
+        "mode": "Single",
+        "policy": "friendly.owner_or_self_defense"
+      },
+      "hitCount": 1,
+      "buffId": "",
+      "buffStacks": 0,
+      "flatValue": 4,
+      "attackScale": 0.0,
+      "armorScale": 0.8,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "block.single",
+          "target": {
+            "scope": "Friendly",
+            "mode": "Single",
+            "policy": "friendly.owner_or_self_defense"
+          },
+          "hitCount": 1,
+          "buffId": "",
+          "buffStacks": 0,
+          "flatValue": 4,
+          "attackScale": 0.0,
+          "armorScale": 0.8,
+          "magicScale": 0.0,
+          "displayIndex": 1
+        }
+      ],
+      "displayName": "王族壁垒",
+      "description": "为自身获得4+护甲×0.8点护盾。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pve.enemycard_seduce.intent",
+      "enemyCardId": "enemycard_Seduce",
+      "pool": "Pve",
+      "adaptationNote": "native damage shape adapted to spirit attack scaling; native buff/debuff preserved with a safe target adapter",
+      "type": "Attack",
+      "cost": 2,
+      "cooldown": 1,
+      "basePriority": 3,
+      "handlerId": "damage.single",
+      "target": {
+        "scope": "Enemy",
+        "mode": "Single",
+        "policy": "enemy.lowest_hp"
+      },
+      "hitCount": 1,
+      "buffId": "",
+      "buffStacks": 0,
+      "flatValue": 2,
+      "attackScale": 0.8,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "damage.single",
+          "target": {
+            "scope": "Enemy",
+            "mode": "Single",
+            "policy": "enemy.lowest_hp"
+          },
+          "hitCount": 1,
+          "buffId": "",
+          "buffStacks": 0,
+          "flatValue": 2,
+          "attackScale": 0.8,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 1
+        },
+        {
+          "handlerId": "buff.apply",
+          "target": {
+            "scope": "Enemy",
+            "mode": "Single",
+            "policy": "enemy.lowest_hp"
+          },
+          "hitCount": 1,
+          "buffId": "buff_vulnerability",
+          "buffStacks": 2,
+          "flatValue": 0,
+          "attackScale": 0.0,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 2
+        }
+      ],
+      "displayName": "龙吼",
+      "description": "对目标敌人造成2+攻击×0.8点伤害；为目标敌人施加2层易伤。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pve.enemycard_specialattack.intent",
+      "enemyCardId": "enemycard_specialAttack",
+      "pool": "Pve",
+      "adaptationNote": "native damage shape adapted to spirit attack scaling; native defense redirected to the friendly roster",
+      "type": "Attack",
+      "cost": 2,
+      "cooldown": 1,
+      "basePriority": 3,
+      "handlerId": "damage.single",
+      "target": {
+        "scope": "Enemy",
+        "mode": "Single",
+        "policy": "enemy.lowest_hp"
+      },
+      "hitCount": 1,
+      "buffId": "",
+      "buffStacks": 0,
+      "flatValue": 2,
+      "attackScale": 0.8,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "damage.single",
+          "target": {
+            "scope": "Enemy",
+            "mode": "Single",
+            "policy": "enemy.lowest_hp"
+          },
+          "hitCount": 1,
+          "buffId": "",
+          "buffStacks": 0,
+          "flatValue": 2,
+          "attackScale": 0.8,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 1
+        },
+        {
+          "handlerId": "block.single",
+          "target": {
+            "scope": "Friendly",
+            "mode": "Single",
+            "policy": "friendly.owner_or_self_defense"
+          },
+          "hitCount": 1,
+          "buffId": "",
+          "buffStacks": 0,
+          "flatValue": 4,
+          "attackScale": 0.0,
+          "armorScale": 0.8,
+          "magicScale": 0.0,
+          "displayIndex": 2
+        }
+      ],
+      "displayName": "神之福音",
+      "description": "对目标敌人造成2+攻击×0.8点伤害；为自身获得4+护甲×0.8点护盾。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pve.enemycard_spreadwings.intent",
+      "enemyCardId": "enemycard_SpreadWings",
+      "pool": "Pve",
+      "adaptationNote": "native damage shape adapted to spirit attack scaling; native buff/debuff preserved with a safe target adapter",
+      "type": "Attack",
+      "cost": 2,
+      "cooldown": 1,
+      "basePriority": 2,
+      "handlerId": "damage.single",
+      "target": {
+        "scope": "Enemy",
+        "mode": "Single",
+        "policy": "enemy.lowest_hp"
+      },
+      "hitCount": 1,
+      "buffId": "",
+      "buffStacks": 0,
+      "flatValue": 2,
+      "attackScale": 0.8,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "damage.single",
+          "target": {
+            "scope": "Enemy",
+            "mode": "Single",
+            "policy": "enemy.lowest_hp"
+          },
+          "hitCount": 1,
+          "buffId": "",
+          "buffStacks": 0,
+          "flatValue": 2,
+          "attackScale": 0.8,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 1
+        },
+        {
+          "handlerId": "buff.apply",
+          "target": {
+            "scope": "Friendly",
+            "mode": "Single",
+            "policy": "friendly.owner_or_self_defense"
+          },
+          "hitCount": 1,
+          "buffId": "buff_burn",
+          "buffStacks": 1,
+          "flatValue": 0,
+          "attackScale": 0.0,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 2
+        }
+      ],
+      "displayName": "熔炎重刃",
+      "description": "对目标敌人造成2+攻击×0.8点伤害；为自身施加1层灼烧。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pve.enemycard_superfireball.intent",
+      "enemyCardId": "enemycard_SuperFireBall",
+      "pool": "Pve",
+      "adaptationNote": "native damage shape adapted to spirit attack scaling",
+      "type": "Attack",
+      "cost": 2,
+      "cooldown": 1,
+      "basePriority": 2,
+      "handlerId": "damage.multi",
+      "target": {
+        "scope": "Enemy",
+        "mode": "Single",
+        "policy": "enemy.lowest_hp"
+      },
+      "hitCount": 2,
+      "buffId": "",
+      "buffStacks": 0,
+      "flatValue": 2,
+      "attackScale": 0.35,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "damage.multi",
+          "target": {
+            "scope": "Enemy",
+            "mode": "Single",
+            "policy": "enemy.lowest_hp"
+          },
+          "hitCount": 2,
+          "buffId": "",
+          "buffStacks": 0,
+          "flatValue": 2,
+          "attackScale": 0.35,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 1
+        }
+      ],
+      "displayName": "魔爆术",
+      "description": "对目标敌人连续2次，每次造成2+攻击×0.35点伤害。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pve.enemycard_toxin1.intent",
+      "enemyCardId": "enemycard_Toxin1",
+      "pool": "Pve",
+      "adaptationNote": "native buff/debuff preserved with a safe target adapter",
+      "type": "Interference",
+      "cost": 2,
+      "cooldown": 1,
+      "basePriority": 3,
+      "handlerId": "buff.apply",
+      "target": {
+        "scope": "Enemy",
+        "mode": "Single",
+        "policy": "enemy.lowest_hp"
+      },
+      "hitCount": 1,
+      "buffId": "buff_toxin",
+      "buffStacks": 3,
+      "flatValue": 0,
+      "attackScale": 0.0,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "buff.apply",
+          "target": {
+            "scope": "Enemy",
+            "mode": "Single",
+            "policy": "enemy.lowest_hp"
+          },
+          "hitCount": 1,
+          "buffId": "buff_toxin",
+          "buffStacks": 3,
+          "flatValue": 0,
+          "attackScale": 0.0,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 1
+        }
+      ],
+      "displayName": "腐渊之息：一阶",
+      "description": "为目标敌人施加3层毒素。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pve.enemycard_toxin2.intent",
+      "enemyCardId": "enemycard_Toxin2",
+      "pool": "Pve",
+      "adaptationNote": "native buff/debuff preserved with a safe target adapter",
+      "type": "Interference",
+      "cost": 2,
+      "cooldown": 1,
+      "basePriority": 2,
+      "handlerId": "buff.apply",
+      "target": {
+        "scope": "Enemy",
+        "mode": "Single",
+        "policy": "enemy.lowest_hp"
+      },
+      "hitCount": 1,
+      "buffId": "buff_toxin",
+      "buffStacks": 4,
+      "flatValue": 0,
+      "attackScale": 0.0,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "buff.apply",
+          "target": {
+            "scope": "Enemy",
+            "mode": "Single",
+            "policy": "enemy.lowest_hp"
+          },
+          "hitCount": 1,
+          "buffId": "buff_toxin",
+          "buffStacks": 4,
+          "flatValue": 0,
+          "attackScale": 0.0,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 1
+        }
+      ],
+      "displayName": "腐渊之息：二阶",
+      "description": "为目标敌人施加4层毒素。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pve.enemycard_toxin3.intent",
+      "enemyCardId": "enemycard_Toxin3",
+      "pool": "Pve",
+      "adaptationNote": "native buff/debuff preserved with a safe target adapter",
+      "type": "Interference",
+      "cost": 3,
+      "cooldown": 2,
+      "basePriority": 1,
+      "handlerId": "buff.apply",
+      "target": {
+        "scope": "Enemy",
+        "mode": "Single",
+        "policy": "enemy.lowest_hp"
+      },
+      "hitCount": 1,
+      "buffId": "buff_toxin",
+      "buffStacks": 5,
+      "flatValue": 0,
+      "attackScale": 0.0,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "buff.apply",
+          "target": {
+            "scope": "Enemy",
+            "mode": "Single",
+            "policy": "enemy.lowest_hp"
+          },
+          "hitCount": 1,
+          "buffId": "buff_toxin",
+          "buffStacks": 5,
+          "flatValue": 0,
+          "attackScale": 0.0,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 1
+        }
+      ],
+      "displayName": "蚀髓之刻：一阶",
+      "description": "为目标敌人施加5层毒素。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pve.enemycard_toxin4.intent",
+      "enemyCardId": "enemycard_Toxin4",
+      "pool": "Pve",
+      "adaptationNote": "native buff/debuff preserved with a safe target adapter",
+      "type": "Interference",
+      "cost": 3,
+      "cooldown": 2,
+      "basePriority": 1,
+      "handlerId": "buff.apply",
+      "target": {
+        "scope": "Enemy",
+        "mode": "Single",
+        "policy": "enemy.lowest_hp"
+      },
+      "hitCount": 1,
+      "buffId": "buff_toxin",
+      "buffStacks": 5,
+      "flatValue": 0,
+      "attackScale": 0.0,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "buff.apply",
+          "target": {
+            "scope": "Enemy",
+            "mode": "Single",
+            "policy": "enemy.lowest_hp"
+          },
+          "hitCount": 1,
+          "buffId": "buff_toxin",
+          "buffStacks": 5,
+          "flatValue": 0,
+          "attackScale": 0.0,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 1
+        }
+      ],
+      "displayName": "蚀髓之刻：二阶",
+      "description": "为目标敌人施加5层毒素。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pve.enemycard_venomspray.intent",
+      "enemyCardId": "enemycard_VenomSpray",
+      "pool": "Pve",
+      "adaptationNote": "native damage shape adapted to spirit attack scaling",
+      "type": "Attack",
+      "cost": 2,
+      "cooldown": 1,
+      "basePriority": 4,
+      "handlerId": "damage.single",
+      "target": {
+        "scope": "Enemy",
+        "mode": "Single",
+        "policy": "enemy.lowest_hp"
+      },
+      "hitCount": 1,
+      "buffId": "",
+      "buffStacks": 0,
+      "flatValue": 2,
+      "attackScale": 0.8,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "damage.single",
+          "target": {
+            "scope": "Enemy",
+            "mode": "Single",
+            "policy": "enemy.lowest_hp"
+          },
+          "hitCount": 1,
+          "buffId": "",
+          "buffStacks": 0,
+          "flatValue": 2,
+          "attackScale": 0.8,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 1
+        }
+      ],
+      "displayName": "剧毒因子",
+      "description": "对目标敌人造成2+攻击×0.8点伤害。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pve.enemycard_vulnerabilitylight.intent",
+      "enemyCardId": "enemycard_vulnerabilityLight",
+      "pool": "Pve",
+      "adaptationNote": "native buff/debuff preserved with a safe target adapter",
+      "type": "Interference",
+      "cost": 2,
+      "cooldown": 1,
+      "basePriority": 5,
+      "handlerId": "buff.apply",
+      "target": {
+        "scope": "Enemy",
+        "mode": "Single",
+        "policy": "enemy.lowest_hp"
+      },
+      "hitCount": 1,
+      "buffId": "buff_vulnerability",
+      "buffStacks": 3,
+      "flatValue": 0,
+      "attackScale": 0.0,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "buff.apply",
+          "target": {
+            "scope": "Enemy",
+            "mode": "Single",
+            "policy": "enemy.lowest_hp"
+          },
+          "hitCount": 1,
+          "buffId": "buff_vulnerability",
+          "buffStacks": 3,
+          "flatValue": 0,
+          "attackScale": 0.0,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 1
+        }
+      ],
+      "displayName": "看破",
+      "description": "为目标敌人施加3层易伤。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pve.enemycard_weak.intent",
+      "enemyCardId": "enemycard_Weak",
+      "pool": "Pve",
+      "adaptationNote": "native buff/debuff preserved with a safe target adapter",
+      "type": "Support",
+      "cost": 1,
+      "cooldown": 0,
+      "basePriority": 2,
+      "handlerId": "buff.apply",
+      "target": {
+        "scope": "Friendly",
+        "mode": "Single",
+        "policy": "friendly.owner_or_self_defense"
+      },
+      "hitCount": 1,
+      "buffId": "buff_weak",
+      "buffStacks": 1,
+      "flatValue": 0,
+      "attackScale": 0.0,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "buff.apply",
+          "target": {
+            "scope": "Friendly",
+            "mode": "Single",
+            "policy": "friendly.owner_or_self_defense"
+          },
+          "hitCount": 1,
+          "buffId": "buff_weak",
+          "buffStacks": 1,
+          "flatValue": 0,
+          "attackScale": 0.0,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 1
+        }
+      ],
+      "displayName": "无力化：二阶",
+      "description": "为自身施加1层无力。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pve.enemycard_weaklight.intent",
+      "enemyCardId": "enemycard_WeakLight",
+      "pool": "Pve",
+      "adaptationNote": "native buff/debuff preserved with a safe target adapter",
+      "type": "Interference",
+      "cost": 2,
+      "cooldown": 1,
+      "basePriority": 2,
+      "handlerId": "buff.apply",
+      "target": {
+        "scope": "Enemy",
+        "mode": "Single",
+        "policy": "enemy.lowest_hp"
+      },
+      "hitCount": 1,
+      "buffId": "buff_weak",
+      "buffStacks": 2,
+      "flatValue": 0,
+      "attackScale": 0.0,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "buff.apply",
+          "target": {
+            "scope": "Enemy",
+            "mode": "Single",
+            "policy": "enemy.lowest_hp"
+          },
+          "hitCount": 1,
+          "buffId": "buff_weak",
+          "buffStacks": 2,
+          "flatValue": 0,
+          "attackScale": 0.0,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 1
+        }
+      ],
+      "displayName": "无力化：一阶",
+      "description": "为目标敌人施加2层无力。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pve.enemycard_witness.intent",
+      "enemyCardId": "enemycard_Witness",
+      "pool": "Pve",
+      "adaptationNote": "native buff/debuff preserved with a safe target adapter",
+      "type": "Support",
+      "cost": 2,
+      "cooldown": 1,
+      "basePriority": 2,
+      "handlerId": "buff.apply",
+      "target": {
+        "scope": "Friendly",
+        "mode": "Single",
+        "policy": "friendly.owner_or_self_defense"
+      },
+      "hitCount": 1,
+      "buffId": "buff_impregnable",
+      "buffStacks": 2,
+      "flatValue": 0,
+      "attackScale": 0.0,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "buff.apply",
+          "target": {
+            "scope": "Friendly",
+            "mode": "Single",
+            "policy": "friendly.owner_or_self_defense"
+          },
+          "hitCount": 1,
+          "buffId": "buff_impregnable",
+          "buffStacks": 2,
+          "flatValue": 0,
+          "attackScale": 0.0,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 1
+        }
+      ],
+      "displayName": "硬质化",
+      "description": "为自身施加2层坚毅。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pve.terrias_terrias_enemycard_last_day_morning_prayer.intent",
+      "enemyCardId": "Terrias_terrias_enemycard_last_day_morning_prayer",
+      "pool": "Pve",
+      "adaptationNote": "all-enemy burn adapted from morning prayer; self gathered flame redirected to the owner",
+      "type": "Interference",
+      "cost": 3,
+      "cooldown": 2,
+      "basePriority": 1,
+      "handlerId": "buff.apply",
+      "target": {
+        "scope": "Enemy",
+        "mode": "All",
+        "policy": "enemy.all"
+      },
+      "hitCount": 1,
+      "buffId": "buff_burn",
+      "buffStacks": 5,
+      "flatValue": 0,
+      "attackScale": 0.0,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "buff.apply",
+          "target": {
+            "scope": "Enemy",
+            "mode": "All",
+            "policy": "enemy.all"
+          },
+          "hitCount": 1,
+          "buffId": "buff_burn",
+          "buffStacks": 5,
+          "flatValue": 0,
+          "attackScale": 0.0,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 1
+        },
+        {
+          "handlerId": "buff.apply",
+          "target": {
+            "scope": "Friendly",
+            "mode": "Single",
+            "policy": "friendly.owner_or_self_defense"
+          },
+          "hitCount": 1,
+          "buffId": "Terrias_terrias_gathered_flame",
+          "buffStacks": 10,
+          "flatValue": 0,
+          "attackScale": 0.0,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 2
+        }
+      ],
+      "displayName": "晨祷校准",
+      "description": "为所有敌人施加5层灼烧；为自身施加10层聚集之火。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pve.terrias_terrias_enemycard_last_day_noon_burn.intent",
+      "enemyCardId": "Terrias_terrias_enemycard_last_day_noon_burn",
+      "pool": "Pve",
+      "adaptationNote": "primary damage preserved; boss phase trigger omitted",
+      "type": "Attack",
+      "cost": 2,
+      "cooldown": 1,
+      "basePriority": 1,
+      "handlerId": "damage.single",
+      "target": {
+        "scope": "Enemy",
+        "mode": "Single",
+        "policy": "enemy.lowest_hp"
+      },
+      "hitCount": 1,
+      "buffId": "",
+      "buffStacks": 0,
+      "flatValue": 12,
+      "attackScale": 1.0,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "damage.single",
+          "target": {
+            "scope": "Enemy",
+            "mode": "Single",
+            "policy": "enemy.lowest_hp"
+          },
+          "hitCount": 1,
+          "buffId": "",
+          "buffStacks": 0,
+          "flatValue": 12,
+          "attackScale": 1.0,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 1
+        }
+      ],
+      "displayName": "正午断脊",
+      "description": "对目标敌人造成12+攻击×1点伤害。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pve.terrias_terrias_enemycard_mirror_calibration.intent",
+      "enemyCardId": "Terrias_terrias_enemycard_mirror_calibration",
+      "pool": "Pve",
+      "adaptationNote": "self block redirected to the owner; all-enemy burn adapted from mirror calibration",
+      "type": "Defense",
+      "cost": 3,
+      "cooldown": 2,
+      "basePriority": 1,
+      "handlerId": "block.single",
+      "target": {
+        "scope": "Friendly",
+        "mode": "Single",
+        "policy": "friendly.owner_or_self_defense"
+      },
+      "hitCount": 1,
+      "buffId": "",
+      "buffStacks": 0,
+      "flatValue": 10,
+      "attackScale": 0.0,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "block.single",
+          "target": {
+            "scope": "Friendly",
+            "mode": "Single",
+            "policy": "friendly.owner_or_self_defense"
+          },
+          "hitCount": 1,
+          "buffId": "",
+          "buffStacks": 0,
+          "flatValue": 10,
+          "attackScale": 0.0,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 1
+        },
+        {
+          "handlerId": "buff.apply",
+          "target": {
+            "scope": "Enemy",
+            "mode": "All",
+            "policy": "enemy.all"
+          },
+          "hitCount": 1,
+          "buffId": "buff_burn",
+          "buffStacks": 5,
+          "flatValue": 0,
+          "attackScale": 0.0,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 2
+        }
+      ],
+      "displayName": "校准光照",
+      "description": "为自身获得10点护盾；为所有敌人施加5层灼烧。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pve.terrias_terrias_enemycard_orbit_refraction.intent",
+      "enemyCardId": "Terrias_terrias_enemycard_orbit_refraction",
+      "pool": "Pve",
+      "adaptationNote": "damage component; burn trigger remains safely omitted; burn component adapted without native boss trigger",
+      "type": "Attack",
+      "cost": 3,
+      "cooldown": 2,
+      "basePriority": 1,
+      "handlerId": "damage.single",
+      "target": {
+        "scope": "Enemy",
+        "mode": "Single",
+        "policy": "enemy.lowest_hp"
+      },
+      "hitCount": 1,
+      "buffId": "",
+      "buffStacks": 0,
+      "flatValue": 8,
+      "attackScale": 0.9,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "damage.single",
+          "target": {
+            "scope": "Enemy",
+            "mode": "Single",
+            "policy": "enemy.lowest_hp"
+          },
+          "hitCount": 1,
+          "buffId": "",
+          "buffStacks": 0,
+          "flatValue": 8,
+          "attackScale": 0.9,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 1
+        },
+        {
+          "handlerId": "buff.apply",
+          "target": {
+            "scope": "Enemy",
+            "mode": "Single",
+            "policy": "enemy.lowest_hp"
+          },
+          "hitCount": 1,
+          "buffId": "buff_burn",
+          "buffStacks": 10,
+          "flatValue": 0,
+          "attackScale": 0.0,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 2
+        }
+      ],
+      "displayName": "环日折射",
+      "description": "对目标敌人造成8+攻击×0.9点伤害；为目标敌人施加10层灼烧。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pve.terrias_terrias_enemycard_saint_purification.intent",
+      "enemyCardId": "Terrias_terrias_enemycard_saint_purification",
+      "pool": "Pve",
+      "adaptationNote": "primary damage preserved; global coronation logic omitted; body burn component adapted safely",
+      "type": "Attack",
+      "cost": 2,
+      "cooldown": 1,
+      "basePriority": 1,
+      "handlerId": "damage.single",
+      "target": {
+        "scope": "Enemy",
+        "mode": "Single",
+        "policy": "enemy.lowest_hp"
+      },
+      "hitCount": 1,
+      "buffId": "",
+      "buffStacks": 0,
+      "flatValue": 10,
+      "attackScale": 0.9,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "damage.single",
+          "target": {
+            "scope": "Enemy",
+            "mode": "Single",
+            "policy": "enemy.lowest_hp"
+          },
+          "hitCount": 1,
+          "buffId": "",
+          "buffStacks": 0,
+          "flatValue": 10,
+          "attackScale": 0.9,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 1
+        },
+        {
+          "handlerId": "buff.apply",
+          "target": {
+            "scope": "Enemy",
+            "mode": "Single",
+            "policy": "enemy.lowest_hp"
+          },
+          "hitCount": 1,
+          "buffId": "Terrias_terrias_body_burn",
+          "buffStacks": 2,
+          "flatValue": 0,
+          "attackScale": 0.0,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 2
+        }
+      ],
+      "displayName": "圣女净祷",
+      "description": "对目标敌人造成10+攻击×0.9点伤害；为目标敌人施加2层躯体灼烧。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pve.terrias_terrias_enemycard_saint_return_to_court.intent",
+      "enemyCardId": "Terrias_terrias_enemycard_saint_return_to_court",
+      "pool": "Pve",
+      "adaptationNote": "primary damage preserved; saved-name global mechanic omitted",
+      "type": "Attack",
+      "cost": 2,
+      "cooldown": 1,
+      "basePriority": 1,
+      "handlerId": "damage.single",
+      "target": {
+        "scope": "Enemy",
+        "mode": "Single",
+        "policy": "enemy.lowest_hp"
+      },
+      "hitCount": 1,
+      "buffId": "",
+      "buffStacks": 0,
+      "flatValue": 9,
+      "attackScale": 0.85,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "damage.single",
+          "target": {
+            "scope": "Enemy",
+            "mode": "Single",
+            "policy": "enemy.lowest_hp"
+          },
+          "hitCount": 1,
+          "buffId": "",
+          "buffStacks": 0,
+          "flatValue": 9,
+          "attackScale": 0.85,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "displayIndex": 1
+        }
+      ],
+      "displayName": "刻名归庭",
+      "description": "对目标敌人造成9+攻击×0.85点伤害。",
+      "adapterCardId": "Terrias_terrias_enemycard_spirit_intent_adapter"
+    },
+    {
+      "id": "spirit.pvp.enemycard_dragon_smajesty.reserved",
+      "enemyCardId": "enemycard_Dragon'sMajesty",
+      "pool": "PvpReserved",
+      "adaptationNote": "reserved original card/deck/currency interference; inactive in PvE",
+      "type": "Interference",
+      "cost": 0,
+      "cooldown": 4,
+      "basePriority": 2,
+      "handlerId": "pvp.reserved",
+      "target": {
+        "scope": "OpponentPlayer",
+        "mode": "Single",
+        "policy": "pvp.opponent"
+      },
+      "hitCount": 1,
+      "buffId": "",
+      "buffStacks": 0,
+      "flatValue": 0,
+      "attackScale": 0.0,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      }
+    },
+    {
+      "id": "spirit.pvp.enemycard_evilcurse.reserved",
+      "enemyCardId": "enemycard_EvilCurse",
+      "pool": "PvpReserved",
+      "adaptationNote": "reserved original card/deck/currency interference; inactive in PvE",
+      "type": "Interference",
+      "cost": 0,
+      "cooldown": 0,
+      "basePriority": 2,
+      "handlerId": "pvp.reserved",
+      "target": {
+        "scope": "OpponentPlayer",
+        "mode": "Single",
+        "policy": "pvp.opponent"
+      },
+      "hitCount": 1,
+      "buffId": "",
+      "buffStacks": 0,
+      "flatValue": 0,
+      "attackScale": 0.0,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      }
+    },
+    {
+      "id": "spirit.pvp.enemycard_obtainmoney.reserved",
+      "enemyCardId": "enemycard_obtainMoney",
+      "pool": "PvpReserved",
+      "adaptationNote": "reserved original card/deck/currency interference; inactive in PvE",
+      "type": "Interference",
+      "cost": 0,
+      "cooldown": 2,
+      "basePriority": 4,
+      "handlerId": "pvp.reserved",
+      "target": {
+        "scope": "OpponentPlayer",
+        "mode": "Single",
+        "policy": "pvp.opponent"
+      },
+      "hitCount": 1,
+      "buffId": "",
+      "buffStacks": 0,
+      "flatValue": 0,
+      "attackScale": 0.0,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      }
+    },
+    {
+      "id": "spirit.pvp.enemycard_originalsincard.reserved",
+      "enemyCardId": "enemycard_OriginalSinCard",
+      "pool": "PvpReserved",
+      "adaptationNote": "reserved original card/deck/currency interference; inactive in PvE",
+      "type": "Interference",
+      "cost": 0,
+      "cooldown": 2,
+      "basePriority": 5,
+      "handlerId": "pvp.reserved",
+      "target": {
+        "scope": "OpponentPlayer",
+        "mode": "Single",
+        "policy": "pvp.opponent"
+      },
+      "hitCount": 1,
+      "buffId": "",
+      "buffStacks": 0,
+      "flatValue": 0,
+      "attackScale": 0.0,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      }
+    },
+    {
+      "id": "spirit.pvp.enemycard_plugcards1.reserved",
+      "enemyCardId": "enemycard_PlugCards1",
+      "pool": "PvpReserved",
+      "adaptationNote": "reserved original card/deck/currency interference; inactive in PvE",
+      "type": "Interference",
+      "cost": 0,
+      "cooldown": 4,
+      "basePriority": 3,
+      "handlerId": "pvp.reserved",
+      "target": {
+        "scope": "OpponentPlayer",
+        "mode": "Single",
+        "policy": "pvp.opponent"
+      },
+      "hitCount": 1,
+      "buffId": "",
+      "buffStacks": 0,
+      "flatValue": 0,
+      "attackScale": 0.0,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      }
+    },
+    {
+      "id": "spirit.pvp.enemycard_plugcards2.reserved",
+      "enemyCardId": "enemycard_PlugCards2",
+      "pool": "PvpReserved",
+      "adaptationNote": "reserved original card/deck/currency interference; inactive in PvE",
+      "type": "Interference",
+      "cost": 0,
+      "cooldown": 3,
+      "basePriority": 2,
+      "handlerId": "pvp.reserved",
+      "target": {
+        "scope": "OpponentPlayer",
+        "mode": "Single",
+        "policy": "pvp.opponent"
+      },
+      "hitCount": 1,
+      "buffId": "",
+      "buffStacks": 0,
+      "flatValue": 0,
+      "attackScale": 0.0,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      }
+    },
+    {
+      "id": "spirit.pvp.enemycard_plugcards3.reserved",
+      "enemyCardId": "enemycard_PlugCards3",
+      "pool": "PvpReserved",
+      "adaptationNote": "reserved original card/deck/currency interference; inactive in PvE",
+      "type": "Interference",
+      "cost": 0,
+      "cooldown": 3,
+      "basePriority": 5,
+      "handlerId": "pvp.reserved",
+      "target": {
+        "scope": "OpponentPlayer",
+        "mode": "Single",
+        "policy": "pvp.opponent"
+      },
+      "hitCount": 1,
+      "buffId": "",
+      "buffStacks": 0,
+      "flatValue": 0,
+      "attackScale": 0.0,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      }
+    },
+    {
+      "id": "spirit.pvp.enemycard_powerlesscurse.reserved",
+      "enemyCardId": "enemycard_PowerlessCurse",
+      "pool": "PvpReserved",
+      "adaptationNote": "reserved original card/deck/currency interference; inactive in PvE",
+      "type": "Interference",
+      "cost": 0,
+      "cooldown": 3,
+      "basePriority": 2,
+      "handlerId": "pvp.reserved",
+      "target": {
+        "scope": "OpponentPlayer",
+        "mode": "Single",
+        "policy": "pvp.opponent"
+      },
+      "hitCount": 1,
+      "buffId": "",
+      "buffStacks": 0,
+      "flatValue": 0,
+      "attackScale": 0.0,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      }
+    },
+    {
+      "id": "spirit.pvp.enemycard_psychologicalshock.reserved",
+      "enemyCardId": "enemycard_psychologicalShock",
+      "pool": "PvpReserved",
+      "adaptationNote": "reserved original card/deck/currency interference; inactive in PvE",
+      "type": "Interference",
+      "cost": 0,
+      "cooldown": 3,
+      "basePriority": 4,
+      "handlerId": "pvp.reserved",
+      "target": {
+        "scope": "OpponentPlayer",
+        "mode": "Single",
+        "policy": "pvp.opponent"
+      },
+      "hitCount": 1,
+      "buffId": "",
+      "buffStacks": 0,
+      "flatValue": 0,
+      "attackScale": 0.0,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      }
+    },
+    {
+      "id": "spirit.pvp.enemycard_thief.reserved",
+      "enemyCardId": "enemycard_thief",
+      "pool": "PvpReserved",
+      "adaptationNote": "reserved original card/deck/currency interference; inactive in PvE",
+      "type": "Interference",
+      "cost": 0,
+      "cooldown": 2,
+      "basePriority": 5,
+      "handlerId": "pvp.reserved",
+      "target": {
+        "scope": "OpponentPlayer",
+        "mode": "Single",
+        "policy": "pvp.opponent"
+      },
+      "hitCount": 1,
+      "buffId": "",
+      "buffStacks": 0,
+      "flatValue": 0,
+      "attackScale": 0.0,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      }
+    },
+    {
+      "id": "spirit.pvp.enemycard_thieves.reserved",
+      "enemyCardId": "enemycard_Thieves",
+      "pool": "PvpReserved",
+      "adaptationNote": "reserved original card/deck/currency interference; inactive in PvE",
+      "type": "Interference",
+      "cost": 0,
+      "cooldown": 2,
+      "basePriority": 5,
+      "handlerId": "pvp.reserved",
+      "target": {
+        "scope": "OpponentPlayer",
+        "mode": "Single",
+        "policy": "pvp.opponent"
+      },
+      "hitCount": 1,
+      "buffId": "",
+      "buffStacks": 0,
+      "flatValue": 0,
+      "attackScale": 0.0,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      }
+    },
+    {
+      "id": "spirit.pvp.enemycard_venomspray.reserved",
+      "enemyCardId": "enemycard_VenomSpray",
+      "pool": "PvpReserved",
+      "adaptationNote": "reserved original card/deck/currency interference; inactive in PvE",
+      "type": "Interference",
+      "cost": 0,
+      "cooldown": 3,
+      "basePriority": 4,
+      "handlerId": "pvp.reserved",
+      "target": {
+        "scope": "OpponentPlayer",
+        "mode": "Single",
+        "policy": "pvp.opponent"
+      },
+      "hitCount": 1,
+      "buffId": "",
+      "buffStacks": 0,
+      "flatValue": 0,
+      "attackScale": 0.0,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      }
+    },
+    {
+      "id": "spirit.common.basic.probing-strike.intent",
+      "enemyCardId": "Terrias_terrias_enemycard_spirit_common_probing_strike",
+      "pool": "Common.Basic",
+      "adaptationNote": "Terrias universal spirit training pool",
+      "displayName": "试探突击",
+      "description": "对生命最低的敌人造成伤害。",
+      "type": "Attack",
+      "cost": 1,
+      "cooldown": 0,
+      "basePriority": 14,
+      "handlerId": "damage.single",
+      "target": {
+        "policy": "enemy.lowest_hp",
+        "scope": "Enemy",
+        "mode": "Single"
+      },
+      "hitCount": 1,
+      "buffId": "",
+      "buffStacks": 0,
+      "flatValue": 2,
+      "attackScale": 0.65,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "speedScale": 0.0,
+      "eligibilityPolicy": "",
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "damage.single",
+          "target": {
+            "policy": "enemy.lowest_hp",
+            "scope": "Enemy",
+            "mode": "Single"
+          },
+          "hitCount": 1,
+          "buffId": "",
+          "buffStacks": 0,
+          "flatValue": 2,
+          "attackScale": 0.65,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "speedScale": 0.0,
+          "displayIndex": 1
+        }
+      ]
+    },
+    {
+      "id": "spirit.common.basic.temporary-ward.intent",
+      "enemyCardId": "Terrias_terrias_enemycard_spirit_common_temporary_ward",
+      "pool": "Common.Basic",
+      "adaptationNote": "Terrias universal spirit training pool",
+      "displayName": "临时屏障",
+      "description": "为自身获得护盾。",
+      "type": "Defense",
+      "cost": 1,
+      "cooldown": 0,
+      "basePriority": 13,
+      "handlerId": "block.single",
+      "target": {
+        "policy": "friendly.owner_or_self_defense",
+        "scope": "Friendly",
+        "mode": "Single"
+      },
+      "hitCount": 1,
+      "buffId": "",
+      "buffStacks": 0,
+      "flatValue": 3,
+      "attackScale": 0.0,
+      "armorScale": 0.7,
+      "magicScale": 0.0,
+      "speedScale": 0.0,
+      "eligibilityPolicy": "",
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "block.single",
+          "target": {
+            "policy": "friendly.owner_or_self_defense",
+            "scope": "Friendly",
+            "mode": "Single"
+          },
+          "hitCount": 1,
+          "buffId": "",
+          "buffStacks": 0,
+          "flatValue": 3,
+          "attackScale": 0.0,
+          "armorScale": 0.7,
+          "magicScale": 0.0,
+          "speedScale": 0.0,
+          "displayIndex": 1
+        }
+      ]
+    },
+    {
+      "id": "spirit.common.basic.emergency-heal.intent",
+      "enemyCardId": "Terrias_terrias_enemycard_spirit_common_emergency_heal",
+      "pool": "Common.Basic",
+      "adaptationNote": "Terrias universal spirit training pool",
+      "displayName": "应急治愈",
+      "description": "为生命比例最低的受伤友方恢复生命。",
+      "type": "Recovery",
+      "cost": 2,
+      "cooldown": 1,
+      "basePriority": 15,
+      "handlerId": "heal.single",
+      "target": {
+        "policy": "friendly.most_wounded",
+        "scope": "Friendly",
+        "mode": "Single"
+      },
+      "hitCount": 1,
+      "buffId": "",
+      "buffStacks": 0,
+      "flatValue": 3,
+      "attackScale": 0.0,
+      "armorScale": 0.0,
+      "magicScale": 0.5,
+      "speedScale": 0.0,
+      "eligibilityPolicy": "",
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "heal.single",
+          "target": {
+            "policy": "friendly.most_wounded",
+            "scope": "Friendly",
+            "mode": "Single"
+          },
+          "hitCount": 1,
+          "buffId": "",
+          "buffStacks": 0,
+          "flatValue": 3,
+          "attackScale": 0.0,
+          "armorScale": 0.0,
+          "magicScale": 0.5,
+          "speedScale": 0.0,
+          "displayIndex": 1
+        }
+      ]
+    },
+    {
+      "id": "spirit.common.basic.focused-chant.intent",
+      "enemyCardId": "Terrias_terrias_enemycard_spirit_common_focused_chant",
+      "pool": "Common.Basic",
+      "adaptationNote": "Terrias universal spirit training pool",
+      "displayName": "集中咏唱",
+      "description": "下一次直接数值意图提高40%。",
+      "type": "Support",
+      "cost": 1,
+      "cooldown": 1,
+      "basePriority": 10,
+      "handlerId": "numeric.prepare",
+      "target": {
+        "policy": "self",
+        "scope": "Self",
+        "mode": "Single"
+      },
+      "hitCount": 1,
+      "buffId": "focused-chant",
+      "buffStacks": 1,
+      "flatValue": 40,
+      "attackScale": 0.0,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "speedScale": 0.0,
+      "eligibilityPolicy": "no-pending-numeric-bonus",
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "numeric.prepare",
+          "target": {
+            "policy": "self",
+            "scope": "Self",
+            "mode": "Single"
+          },
+          "hitCount": 1,
+          "buffId": "focused-chant",
+          "buffStacks": 1,
+          "flatValue": 40,
+          "attackScale": 0.0,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "speedScale": 0.0,
+          "displayIndex": 1
+        }
+      ]
+    },
+    {
+      "id": "spirit.common.basic.weakening-mark.intent",
+      "enemyCardId": "Terrias_terrias_enemycard_spirit_common_weakening_mark",
+      "pool": "Common.Basic",
+      "adaptationNote": "Terrias universal spirit training pool",
+      "displayName": "虚弱咒痕",
+      "description": "对一名敌人施加1层虚弱。",
+      "type": "Interference",
+      "cost": 1,
+      "cooldown": 1,
+      "basePriority": 11,
+      "handlerId": "buff.apply",
+      "target": {
+        "policy": "enemy.lowest_buff_then_lowest_hp",
+        "scope": "Enemy",
+        "mode": "Single"
+      },
+      "hitCount": 1,
+      "buffId": "buff_weak",
+      "buffStacks": 1,
+      "flatValue": 0,
+      "attackScale": 0.0,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "speedScale": 0.0,
+      "eligibilityPolicy": "",
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "buff.apply",
+          "target": {
+            "policy": "enemy.lowest_buff_then_lowest_hp",
+            "scope": "Enemy",
+            "mode": "Single"
+          },
+          "hitCount": 1,
+          "buffId": "buff_weak",
+          "buffStacks": 1,
+          "flatValue": 0,
+          "attackScale": 0.0,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "speedScale": 0.0,
+          "displayIndex": 1
+        }
+      ]
+    },
+    {
+      "id": "spirit.common.tactical.breaking-strike.intent",
+      "enemyCardId": "Terrias_terrias_enemycard_spirit_common_breaking_strike",
+      "pool": "Common.Tactical",
+      "adaptationNote": "Terrias universal spirit training pool",
+      "displayName": "破势一击",
+      "description": "造成伤害并施加1层易伤。",
+      "type": "Attack",
+      "cost": 2,
+      "cooldown": 1,
+      "basePriority": 17,
+      "handlerId": "damage.single",
+      "target": {
+        "policy": "enemy.lowest_hp",
+        "scope": "Enemy",
+        "mode": "Single"
+      },
+      "hitCount": 1,
+      "buffId": "",
+      "buffStacks": 0,
+      "flatValue": 3,
+      "attackScale": 0.75,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "speedScale": 0.0,
+      "eligibilityPolicy": "",
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "damage.single",
+          "target": {
+            "policy": "enemy.lowest_hp",
+            "scope": "Enemy",
+            "mode": "Single"
+          },
+          "hitCount": 1,
+          "buffId": "",
+          "buffStacks": 0,
+          "flatValue": 3,
+          "attackScale": 0.75,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "speedScale": 0.0,
+          "displayIndex": 1
+        },
+        {
+          "handlerId": "buff.apply",
+          "target": {
+            "policy": "enemy.lowest_hp",
+            "scope": "Enemy",
+            "mode": "Single"
+          },
+          "hitCount": 1,
+          "buffId": "buff_vulnerability",
+          "buffStacks": 1,
+          "flatValue": 0,
+          "attackScale": 0.0,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "speedScale": 0.0,
+          "displayIndex": 2
+        }
+      ]
+    },
+    {
+      "id": "spirit.common.tactical.guardian-ward.intent",
+      "enemyCardId": "Terrias_terrias_enemycard_spirit_common_guardian_ward",
+      "pool": "Common.Tactical",
+      "adaptationNote": "Terrias universal spirit training pool",
+      "displayName": "援护结界",
+      "description": "为护盾最低的友方获得护盾。",
+      "type": "Defense",
+      "cost": 2,
+      "cooldown": 1,
+      "basePriority": 16,
+      "handlerId": "block.single",
+      "target": {
+        "policy": "friendly.lowest_block_then_hp",
+        "scope": "Friendly",
+        "mode": "Single"
+      },
+      "hitCount": 1,
+      "buffId": "",
+      "buffStacks": 0,
+      "flatValue": 4,
+      "attackScale": 0.0,
+      "armorScale": 0.9,
+      "magicScale": 0.0,
+      "speedScale": 0.0,
+      "eligibilityPolicy": "",
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "block.single",
+          "target": {
+            "policy": "friendly.lowest_block_then_hp",
+            "scope": "Friendly",
+            "mode": "Single"
+          },
+          "hitCount": 1,
+          "buffId": "",
+          "buffStacks": 0,
+          "flatValue": 4,
+          "attackScale": 0.0,
+          "armorScale": 0.9,
+          "magicScale": 0.0,
+          "speedScale": 0.0,
+          "displayIndex": 1
+        }
+      ]
+    },
+    {
+      "id": "spirit.common.tactical.life-stream.intent",
+      "enemyCardId": "Terrias_terrias_enemycard_spirit_common_life_stream",
+      "pool": "Common.Tactical",
+      "adaptationNote": "Terrias universal spirit training pool",
+      "displayName": "生命涓流",
+      "description": "立即治疗，并在目标下次行动结束时再次治疗。",
+      "type": "Recovery",
+      "cost": 2,
+      "cooldown": 2,
+      "basePriority": 18,
+      "handlerId": "heal.single",
+      "target": {
+        "policy": "friendly.most_wounded",
+        "scope": "Friendly",
+        "mode": "Single"
+      },
+      "hitCount": 1,
+      "buffId": "",
+      "buffStacks": 0,
+      "flatValue": 4,
+      "attackScale": 0.0,
+      "armorScale": 0.0,
+      "magicScale": 0.65,
+      "speedScale": 0.0,
+      "eligibilityPolicy": "",
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "heal.single",
+          "target": {
+            "policy": "friendly.most_wounded",
+            "scope": "Friendly",
+            "mode": "Single"
+          },
+          "hitCount": 1,
+          "buffId": "",
+          "buffStacks": 0,
+          "flatValue": 4,
+          "attackScale": 0.0,
+          "armorScale": 0.0,
+          "magicScale": 0.65,
+          "speedScale": 0.0,
+          "displayIndex": 1
+        },
+        {
+          "handlerId": "heal.delayed",
+          "target": {
+            "policy": "friendly.most_wounded",
+            "scope": "Friendly",
+            "mode": "Single"
+          },
+          "hitCount": 1,
+          "buffId": "life-stream",
+          "buffStacks": 1,
+          "flatValue": 3,
+          "attackScale": 0.0,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "speedScale": 0.0,
+          "displayIndex": 2
+        }
+      ]
+    },
+    {
+      "id": "spirit.common.tactical.magic-reflow.intent",
+      "enemyCardId": "Terrias_terrias_enemycard_spirit_common_magic_reflow",
+      "pool": "Common.Tactical",
+      "adaptationNote": "Terrias universal spirit training pool",
+      "displayName": "魔能回流",
+      "description": "主动恢复2点魔能。",
+      "type": "Support",
+      "cost": 0,
+      "cooldown": 2,
+      "basePriority": 12,
+      "handlerId": "magic.recover",
+      "target": {
+        "policy": "self",
+        "scope": "Self",
+        "mode": "Single"
+      },
+      "hitCount": 1,
+      "buffId": "",
+      "buffStacks": 0,
+      "flatValue": 2,
+      "attackScale": 0.0,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "speedScale": 0.0,
+      "eligibilityPolicy": "missing-magic-at-least-2",
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "magic.recover",
+          "target": {
+            "policy": "self",
+            "scope": "Self",
+            "mode": "Single"
+          },
+          "hitCount": 1,
+          "buffId": "",
+          "buffStacks": 0,
+          "flatValue": 2,
+          "attackScale": 0.0,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "speedScale": 0.0,
+          "displayIndex": 1
+        }
+      ]
+    },
+    {
+      "id": "spirit.common.tactical.armor-break-mark.intent",
+      "enemyCardId": "Terrias_terrias_enemycard_spirit_common_armor_break_mark",
+      "pool": "Common.Tactical",
+      "adaptationNote": "Terrias universal spirit training pool",
+      "displayName": "破甲标记",
+      "description": "对一名敌人施加2层易伤。",
+      "type": "Interference",
+      "cost": 2,
+      "cooldown": 1,
+      "basePriority": 15,
+      "handlerId": "buff.apply",
+      "target": {
+        "policy": "enemy.lowest_buff_then_lowest_hp",
+        "scope": "Enemy",
+        "mode": "Single"
+      },
+      "hitCount": 1,
+      "buffId": "buff_vulnerability",
+      "buffStacks": 2,
+      "flatValue": 0,
+      "attackScale": 0.0,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "speedScale": 0.0,
+      "eligibilityPolicy": "",
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "buff.apply",
+          "target": {
+            "policy": "enemy.lowest_buff_then_lowest_hp",
+            "scope": "Enemy",
+            "mode": "Single"
+          },
+          "hitCount": 1,
+          "buffId": "buff_vulnerability",
+          "buffStacks": 2,
+          "flatValue": 0,
+          "attackScale": 0.0,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "speedScale": 0.0,
+          "displayIndex": 1
+        }
+      ]
+    },
+    {
+      "id": "spirit.common.advanced.swift-pierce.intent",
+      "enemyCardId": "Terrias_terrias_enemycard_spirit_common_swift_pierce",
+      "pool": "Common.Advanced",
+      "adaptationNote": "Terrias universal spirit training pool",
+      "displayName": "迅捷穿刺",
+      "description": "以速度为额外基值造成单体伤害。",
+      "type": "Attack",
+      "cost": 3,
+      "cooldown": 1,
+      "basePriority": 20,
+      "handlerId": "damage.single",
+      "target": {
+        "policy": "enemy.lowest_hp",
+        "scope": "Enemy",
+        "mode": "Single"
+      },
+      "hitCount": 1,
+      "buffId": "",
+      "buffStacks": 0,
+      "flatValue": 3,
+      "attackScale": 0.6,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "speedScale": 0.08,
+      "eligibilityPolicy": "",
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "damage.single",
+          "target": {
+            "policy": "enemy.lowest_hp",
+            "scope": "Enemy",
+            "mode": "Single"
+          },
+          "hitCount": 1,
+          "buffId": "",
+          "buffStacks": 0,
+          "flatValue": 3,
+          "attackScale": 0.6,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "speedScale": 0.08,
+          "displayIndex": 1
+        }
+      ]
+    },
+    {
+      "id": "spirit.common.advanced.astral-veil.intent",
+      "enemyCardId": "Terrias_terrias_enemycard_spirit_common_astral_veil",
+      "pool": "Common.Advanced",
+      "adaptationNote": "Terrias universal spirit training pool",
+      "displayName": "群星护幕",
+      "description": "为所有友方获得护盾。",
+      "type": "Defense",
+      "cost": 3,
+      "cooldown": 2,
+      "basePriority": 19,
+      "handlerId": "block.all",
+      "target": {
+        "policy": "friendly.all",
+        "scope": "Friendly",
+        "mode": "All"
+      },
+      "hitCount": 1,
+      "buffId": "",
+      "buffStacks": 0,
+      "flatValue": 2,
+      "attackScale": 0.0,
+      "armorScale": 0.45,
+      "magicScale": 0.0,
+      "speedScale": 0.0,
+      "eligibilityPolicy": "",
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "block.all",
+          "target": {
+            "policy": "friendly.all",
+            "scope": "Friendly",
+            "mode": "All"
+          },
+          "hitCount": 1,
+          "buffId": "",
+          "buffStacks": 0,
+          "flatValue": 2,
+          "attackScale": 0.0,
+          "armorScale": 0.45,
+          "magicScale": 0.0,
+          "speedScale": 0.0,
+          "displayIndex": 1
+        }
+      ]
+    },
+    {
+      "id": "spirit.common.advanced.life-echo.intent",
+      "enemyCardId": "Terrias_terrias_enemycard_spirit_common_life_echo",
+      "pool": "Common.Advanced",
+      "adaptationNote": "Terrias universal spirit training pool",
+      "displayName": "生命回响",
+      "description": "为所有友方恢复生命。",
+      "type": "Recovery",
+      "cost": 3,
+      "cooldown": 2,
+      "basePriority": 20,
+      "handlerId": "heal.all",
+      "target": {
+        "policy": "friendly.all",
+        "scope": "Friendly",
+        "mode": "All"
+      },
+      "hitCount": 1,
+      "buffId": "",
+      "buffStacks": 0,
+      "flatValue": 2,
+      "attackScale": 0.0,
+      "armorScale": 0.0,
+      "magicScale": 0.35,
+      "speedScale": 0.0,
+      "eligibilityPolicy": "life-echo-needed",
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "heal.all",
+          "target": {
+            "policy": "friendly.all",
+            "scope": "Friendly",
+            "mode": "All"
+          },
+          "hitCount": 1,
+          "buffId": "",
+          "buffStacks": 0,
+          "flatValue": 2,
+          "attackScale": 0.0,
+          "armorScale": 0.0,
+          "magicScale": 0.35,
+          "speedScale": 0.0,
+          "displayIndex": 1
+        }
+      ]
+    },
+    {
+      "id": "spirit.common.advanced.overflow-conversion.intent",
+      "enemyCardId": "Terrias_terrias_enemycard_spirit_common_overflow_conversion",
+      "pool": "Common.Advanced",
+      "adaptationNote": "Terrias universal spirit training pool",
+      "displayName": "余能转化",
+      "description": "魔能全满时，使接下来2次直接数值意图提高25%。",
+      "type": "Support",
+      "cost": 2,
+      "cooldown": 2,
+      "basePriority": 14,
+      "handlerId": "numeric.prepare",
+      "target": {
+        "policy": "self",
+        "scope": "Self",
+        "mode": "Single"
+      },
+      "hitCount": 1,
+      "buffId": "overflow-conversion",
+      "buffStacks": 2,
+      "flatValue": 25,
+      "attackScale": 0.0,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "speedScale": 0.0,
+      "eligibilityPolicy": "full-magic-and-no-overflow",
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "numeric.prepare",
+          "target": {
+            "policy": "self",
+            "scope": "Self",
+            "mode": "Single"
+          },
+          "hitCount": 1,
+          "buffId": "overflow-conversion",
+          "buffStacks": 2,
+          "flatValue": 25,
+          "attackScale": 0.0,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "speedScale": 0.0,
+          "displayIndex": 1
+        }
+      ]
+    },
+    {
+      "id": "spirit.common.advanced.lockdown-seal.intent",
+      "enemyCardId": "Terrias_terrias_enemycard_spirit_common_lockdown_seal",
+      "pool": "Common.Advanced",
+      "adaptationNote": "Terrias universal spirit training pool",
+      "displayName": "封锁刻印",
+      "description": "对所有敌人各施加1层虚弱与易伤。",
+      "type": "Interference",
+      "cost": 3,
+      "cooldown": 2,
+      "basePriority": 21,
+      "handlerId": "buff.apply",
+      "target": {
+        "policy": "enemy.all",
+        "scope": "Enemy",
+        "mode": "All"
+      },
+      "hitCount": 1,
+      "buffId": "buff_weak",
+      "buffStacks": 1,
+      "flatValue": 0,
+      "attackScale": 0.0,
+      "armorScale": 0.0,
+      "magicScale": 0.0,
+      "speedScale": 0.0,
+      "eligibilityPolicy": "",
+      "priorityBonus": "",
+      "threat": {
+        "preview": 0,
+        "onUse": 0,
+        "decay": 4
+      },
+      "effects": [
+        {
+          "handlerId": "buff.apply",
+          "target": {
+            "policy": "enemy.all",
+            "scope": "Enemy",
+            "mode": "All"
+          },
+          "hitCount": 1,
+          "buffId": "buff_weak",
+          "buffStacks": 1,
+          "flatValue": 0,
+          "attackScale": 0.0,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "speedScale": 0.0,
+          "displayIndex": 1
+        },
+        {
+          "handlerId": "buff.apply",
+          "target": {
+            "policy": "enemy.all",
+            "scope": "Enemy",
+            "mode": "All"
+          },
+          "hitCount": 1,
+          "buffId": "buff_vulnerability",
+          "buffStacks": 1,
+          "flatValue": 0,
+          "attackScale": 0.0,
+          "armorScale": 0.0,
+          "magicScale": 0.0,
+          "speedScale": 0.0,
+          "displayIndex": 2
+        }
+      ]
+    }
+  ],
+  "profiles": [
+    {
+      "profileId": "base-game.10001",
+      "enemyId": "10001",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_WeakLight",
+        "enemycard_NeverDead",
+        "enemycard_Charge1",
+        "enemycard_defence",
+        "enemycard_Observe",
+        "enemycard_vulnerabilityLight"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_weaklight.intent",
+        "spirit.pve.enemycard_observe.intent",
+        "spirit.pve.enemycard_vulnerabilitylight.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_neverdead.intent",
+        "spirit.pve.enemycard_defence.intent"
+      ],
+      "pvpAttackTendency": [],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [],
+      "fallbackSourceEnemyCardIds": [
+        "enemycard_Charge1"
+      ],
+      "attackWeight": 65,
+      "defenseWeight": 35,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9,
+      "nativeEnemyId": "enemy_10001"
+    },
+    {
+      "profileId": "base-game.10002",
+      "enemyId": "10002",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_vulnerabilityLight",
+        "enemycard_PlugCards2",
+        "enemycard_Witness",
+        "enemycard_Charge1",
+        "enemycard_defence",
+        "enemycard_OrdinaryHit"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_vulnerabilitylight.intent",
+        "spirit.pve.enemycard_ordinaryhit.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_witness.intent",
+        "spirit.pve.enemycard_defence.intent"
+      ],
+      "pvpAttackTendency": [
+        "spirit.pvp.enemycard_plugcards2.reserved"
+      ],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [
+        "enemycard_PlugCards2"
+      ],
+      "fallbackSourceEnemyCardIds": [
+        "enemycard_Charge1"
+      ],
+      "attackWeight": 55,
+      "defenseWeight": 45,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9,
+      "nativeEnemyId": "enemy_10002"
+    },
+    {
+      "profileId": "base-game.10003",
+      "enemyId": "10003",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_Thieves",
+        "enemycard_thief",
+        "enemycard_defence",
+        "enemycard_OrdinaryFiveHit",
+        "enemycard_obtainMoney"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_ordinaryfivehit.intent",
+        "spirit.pve.enemycard_obtainmoney.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_defence.intent"
+      ],
+      "pvpAttackTendency": [
+        "spirit.pvp.enemycard_thieves.reserved",
+        "spirit.pvp.enemycard_thief.reserved",
+        "spirit.pvp.enemycard_obtainmoney.reserved"
+      ],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [
+        "enemycard_Thieves",
+        "enemycard_thief",
+        "enemycard_obtainMoney"
+      ],
+      "fallbackSourceEnemyCardIds": [],
+      "attackWeight": 65,
+      "defenseWeight": 35,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9,
+      "nativeEnemyId": "enemy_10003"
+    },
+    {
+      "profileId": "base-game.10004",
+      "enemyId": "10004",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_OrdinaryHit",
+        "enemycard_defence",
+        "enemycard_NeverDead"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_ordinaryhit.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_defence.intent",
+        "spirit.pve.enemycard_neverdead.intent"
+      ],
+      "pvpAttackTendency": [],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [],
+      "fallbackSourceEnemyCardIds": [],
+      "attackWeight": 45,
+      "defenseWeight": 55,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9,
+      "nativeEnemyId": "enemy_10004"
+    },
+    {
+      "profileId": "base-game.10005",
+      "enemyId": "10005",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_OrdinaryHit",
+        "enemycard_defence"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_ordinaryhit.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_defence.intent"
+      ],
+      "pvpAttackTendency": [],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [],
+      "fallbackSourceEnemyCardIds": [],
+      "attackWeight": 55,
+      "defenseWeight": 45,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9,
+      "nativeEnemyId": "enemy_10005"
+    },
+    {
+      "profileId": "base-game.10007",
+      "enemyId": "10007",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_defence",
+        "enemycard_QuadrupleHits",
+        "enemycard_WhereverYouGo",
+        "enemycard_OrdinaryHit",
+        "enemycard_MakeIneffectiveRays1",
+        "enemycard_PlugCards1"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_quadruplehits.intent",
+        "spirit.pve.enemycard_ordinaryhit.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_defence.intent",
+        "spirit.pve.enemycard_makeineffectiverays1.intent"
+      ],
+      "pvpAttackTendency": [
+        "spirit.pvp.enemycard_plugcards1.reserved"
+      ],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [
+        "enemycard_PlugCards1"
+      ],
+      "fallbackSourceEnemyCardIds": [
+        "enemycard_WhereverYouGo"
+      ],
+      "attackWeight": 45,
+      "defenseWeight": 55,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9,
+      "nativeEnemyId": "enemy_10007"
+    },
+    {
+      "profileId": "base-game.10008",
+      "enemyId": "10008",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_defence",
+        "enemycard_QuadrupleHits",
+        "enemycard_Licking",
+        "enemycard_OrdinaryHit"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_quadruplehits.intent",
+        "spirit.pve.enemycard_licking.intent",
+        "spirit.pve.enemycard_ordinaryhit.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_defence.intent"
+      ],
+      "pvpAttackTendency": [],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [],
+      "fallbackSourceEnemyCardIds": [],
+      "attackWeight": 65,
+      "defenseWeight": 35,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9,
+      "nativeEnemyId": "enemy_10008"
+    },
+    {
+      "profileId": "base-game.10009",
+      "enemyId": "10009",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_OrdinaryHit",
+        "enemycard_defence",
+        "enemycard_burn2",
+        "enemycard_specialAttack",
+        "enemycard_burn1"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_ordinaryhit.intent",
+        "spirit.pve.enemycard_burn2.intent",
+        "spirit.pve.enemycard_specialattack.intent",
+        "spirit.pve.enemycard_burn1.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_defence.intent",
+        "spirit.pve.enemycard_specialattack.intent"
+      ],
+      "pvpAttackTendency": [],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [],
+      "fallbackSourceEnemyCardIds": [],
+      "attackWeight": 65,
+      "defenseWeight": 35,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9,
+      "nativeEnemyId": "enemy_10009"
+    },
+    {
+      "profileId": "base-game.10010",
+      "enemyId": "10010",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_OrdinaryHit",
+        "enemycard_defence",
+        "enemycard_OverrunWorkouts",
+        "enemycard_OrdinaryFiveHit",
+        "enemycard_Charge1"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_ordinaryhit.intent",
+        "spirit.pve.enemycard_ordinaryfivehit.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_defence.intent",
+        "spirit.pve.enemycard_overrunworkouts.intent"
+      ],
+      "pvpAttackTendency": [],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [],
+      "fallbackSourceEnemyCardIds": [
+        "enemycard_Charge1"
+      ],
+      "attackWeight": 55,
+      "defenseWeight": 45,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9,
+      "nativeEnemyId": "enemy_10010"
+    },
+    {
+      "profileId": "base-game.10014",
+      "enemyId": "10014",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_OrdinaryHit",
+        "enemycard_defence",
+        "enemycard_WeakLight",
+        "enemycard_psychologicalShock"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_ordinaryhit.intent",
+        "spirit.pve.enemycard_weaklight.intent",
+        "spirit.pve.enemycard_psychologicalshock.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_defence.intent"
+      ],
+      "pvpAttackTendency": [
+        "spirit.pvp.enemycard_psychologicalshock.reserved"
+      ],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [
+        "enemycard_psychologicalShock"
+      ],
+      "fallbackSourceEnemyCardIds": [],
+      "attackWeight": 65,
+      "defenseWeight": 35,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9,
+      "nativeEnemyId": "enemy_10014"
+    },
+    {
+      "profileId": "base-game.10015",
+      "enemyId": "10015",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_OrdinaryHit",
+        "enemycard_defence",
+        "enemycard_Dragon'sMajesty",
+        "enemycard_FallenDragon",
+        "enemycard_QuadrupleHits",
+        "enemycard_burn"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_ordinaryhit.intent",
+        "spirit.pve.enemycard_quadruplehits.intent",
+        "spirit.pve.enemycard_burn.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_defence.intent",
+        "spirit.pve.enemycard_fallendragon.intent"
+      ],
+      "pvpAttackTendency": [
+        "spirit.pvp.enemycard_dragon_smajesty.reserved"
+      ],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [
+        "enemycard_Dragon'sMajesty"
+      ],
+      "fallbackSourceEnemyCardIds": [],
+      "attackWeight": 65,
+      "defenseWeight": 35,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9,
+      "nativeEnemyId": "enemy_10015"
+    },
+    {
+      "profileId": "base-game.10016",
+      "enemyId": "10016",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_OrdinaryHit",
+        "enemycard_defence",
+        "enemycard_NerveReflexes",
+        "enemycard_NeverDead"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_ordinaryhit.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_defence.intent",
+        "spirit.pve.enemycard_nervereflexes.intent",
+        "spirit.pve.enemycard_neverdead.intent"
+      ],
+      "pvpAttackTendency": [],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [],
+      "fallbackSourceEnemyCardIds": [],
+      "attackWeight": 45,
+      "defenseWeight": 55,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9,
+      "nativeEnemyId": "enemy_10016"
+    },
+    {
+      "profileId": "base-game.10017",
+      "enemyId": "10017",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_defence",
+        "enemycard_burn1",
+        "enemycard_burn",
+        "enemycard_OrdinaryHit"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_burn1.intent",
+        "spirit.pve.enemycard_burn.intent",
+        "spirit.pve.enemycard_ordinaryhit.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_defence.intent"
+      ],
+      "pvpAttackTendency": [],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [],
+      "fallbackSourceEnemyCardIds": [],
+      "attackWeight": 65,
+      "defenseWeight": 35,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9,
+      "nativeEnemyId": "enemy_10017"
+    },
+    {
+      "profileId": "base-game.10018",
+      "enemyId": "10018",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_OrdinaryHit",
+        "enemycard_Weak",
+        "enemycard_defence",
+        "enemycard_Witness"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_ordinaryhit.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_weak.intent",
+        "spirit.pve.enemycard_defence.intent",
+        "spirit.pve.enemycard_witness.intent"
+      ],
+      "pvpAttackTendency": [],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [],
+      "fallbackSourceEnemyCardIds": [],
+      "attackWeight": 45,
+      "defenseWeight": 55,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9,
+      "nativeEnemyId": "enemy_10018"
+    },
+    {
+      "profileId": "base-game.10019",
+      "enemyId": "10019",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_OrdinaryHit",
+        "enemycard_defence",
+        "enemycard_charmed",
+        "enemycard_QuadrupleHits"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_ordinaryhit.intent",
+        "spirit.pve.enemycard_charmed.intent",
+        "spirit.pve.enemycard_quadruplehits.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_defence.intent"
+      ],
+      "pvpAttackTendency": [],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [],
+      "fallbackSourceEnemyCardIds": [],
+      "attackWeight": 65,
+      "defenseWeight": 35,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9,
+      "nativeEnemyId": "enemy_10019"
+    },
+    {
+      "profileId": "base-game.10020",
+      "enemyId": "10020",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_burn",
+        "enemycard_burn1",
+        "enemycard_Toxin1",
+        "enemycard_Toxin2",
+        "enemycard_Toxin3",
+        "enemycard_Toxin4",
+        "enemycard_PlugCards1",
+        "enemycard_VenomSpray"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_burn.intent",
+        "spirit.pve.enemycard_burn1.intent",
+        "spirit.pve.enemycard_toxin1.intent",
+        "spirit.pve.enemycard_toxin2.intent",
+        "spirit.pve.enemycard_toxin3.intent",
+        "spirit.pve.enemycard_toxin4.intent",
+        "spirit.pve.enemycard_venomspray.intent"
+      ],
+      "pveDefenseTendency": [],
+      "pvpAttackTendency": [
+        "spirit.pvp.enemycard_plugcards1.reserved",
+        "spirit.pvp.enemycard_venomspray.reserved"
+      ],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [
+        "enemycard_PlugCards1",
+        "enemycard_VenomSpray"
+      ],
+      "fallbackSourceEnemyCardIds": [],
+      "attackWeight": 65,
+      "defenseWeight": 35,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9,
+      "nativeEnemyId": "enemy_10020"
+    },
+    {
+      "profileId": "base-game.10021",
+      "enemyId": "10021",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_rejuvenation",
+        "enemycard_OrdinaryFiveHit",
+        "enemycard_NeverDead",
+        "enemycard_OrdinaryHit",
+        "enemycard_defence",
+        "enemycard_Charge1",
+        "enemycard_burn1",
+        "enemycard_Toxin2",
+        "enemycard_VenomSpray"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_ordinaryfivehit.intent",
+        "spirit.pve.enemycard_ordinaryhit.intent",
+        "spirit.pve.enemycard_burn1.intent",
+        "spirit.pve.enemycard_toxin2.intent",
+        "spirit.pve.enemycard_venomspray.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_rejuvenation.intent",
+        "spirit.pve.enemycard_neverdead.intent",
+        "spirit.pve.enemycard_defence.intent"
+      ],
+      "pvpAttackTendency": [
+        "spirit.pvp.enemycard_venomspray.reserved"
+      ],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [
+        "enemycard_VenomSpray"
+      ],
+      "fallbackSourceEnemyCardIds": [
+        "enemycard_Charge1"
+      ],
+      "attackWeight": 65,
+      "defenseWeight": 35,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9,
+      "nativeEnemyId": "enemy_10021"
+    },
+    {
+      "profileId": "base-game.10022",
+      "enemyId": "10022",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_OrdinaryHit",
+        "enemycard_defence",
+        "enemycard_OrdinaryFiveHit",
+        "enemycard_Come"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_ordinaryhit.intent",
+        "spirit.pve.enemycard_ordinaryfivehit.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_defence.intent"
+      ],
+      "pvpAttackTendency": [],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [],
+      "fallbackSourceEnemyCardIds": [
+        "enemycard_Come"
+      ],
+      "attackWeight": 65,
+      "defenseWeight": 35,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9,
+      "nativeEnemyId": "enemy_10022"
+    },
+    {
+      "profileId": "base-game.10023",
+      "enemyId": "10023",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_OrdinaryHit",
+        "enemycard_defence",
+        "enemycard_OverrunWorkouts",
+        "enemycard_OrdinaryFiveHit"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_ordinaryhit.intent",
+        "spirit.pve.enemycard_ordinaryfivehit.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_defence.intent",
+        "spirit.pve.enemycard_overrunworkouts.intent"
+      ],
+      "pvpAttackTendency": [],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [],
+      "fallbackSourceEnemyCardIds": [],
+      "attackWeight": 55,
+      "defenseWeight": 45,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9,
+      "nativeEnemyId": "enemy_10023"
+    },
+    {
+      "profileId": "base-game.10024",
+      "enemyId": "10024",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_burn1",
+        "enemycard_Toxin3",
+        "enemycard_Toxin1",
+        "enemycard_NeverDead",
+        "enemycard_QuadrupleHits",
+        "enemycard_Charge1",
+        "enemycard_specialAttack",
+        "enemycard_VenomSpray"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_burn1.intent",
+        "spirit.pve.enemycard_toxin3.intent",
+        "spirit.pve.enemycard_toxin1.intent",
+        "spirit.pve.enemycard_quadruplehits.intent",
+        "spirit.pve.enemycard_specialattack.intent",
+        "spirit.pve.enemycard_venomspray.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_neverdead.intent",
+        "spirit.pve.enemycard_specialattack.intent"
+      ],
+      "pvpAttackTendency": [
+        "spirit.pvp.enemycard_venomspray.reserved"
+      ],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [
+        "enemycard_VenomSpray"
+      ],
+      "fallbackSourceEnemyCardIds": [
+        "enemycard_Charge1"
+      ],
+      "attackWeight": 65,
+      "defenseWeight": 35,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9,
+      "nativeEnemyId": "enemy_10024"
+    },
+    {
+      "profileId": "base-game.10025",
+      "enemyId": "10025",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_OrdinaryHit",
+        "enemycard_defence",
+        "enemycard_Toxin3",
+        "enemycard_Toxin1",
+        "enemycard_Charge1",
+        "enemycard_WeakLight",
+        "enemycard_QuadrupleHits"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_ordinaryhit.intent",
+        "spirit.pve.enemycard_toxin3.intent",
+        "spirit.pve.enemycard_toxin1.intent",
+        "spirit.pve.enemycard_weaklight.intent",
+        "spirit.pve.enemycard_quadruplehits.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_defence.intent"
+      ],
+      "pvpAttackTendency": [],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [],
+      "fallbackSourceEnemyCardIds": [
+        "enemycard_Charge1"
+      ],
+      "attackWeight": 65,
+      "defenseWeight": 35,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9,
+      "nativeEnemyId": "enemy_10025"
+    },
+    {
+      "profileId": "base-game.10026",
+      "enemyId": "10026",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_OrdinaryHit",
+        "enemycard_defence",
+        "enemycard_Toxin1",
+        "enemycard_Toxin2",
+        "enemycard_Toxin3",
+        "enemycard_VenomSpray",
+        "enemycard_QuadrupleHits"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_ordinaryhit.intent",
+        "spirit.pve.enemycard_toxin1.intent",
+        "spirit.pve.enemycard_toxin2.intent",
+        "spirit.pve.enemycard_toxin3.intent",
+        "spirit.pve.enemycard_venomspray.intent",
+        "spirit.pve.enemycard_quadruplehits.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_defence.intent"
+      ],
+      "pvpAttackTendency": [
+        "spirit.pvp.enemycard_venomspray.reserved"
+      ],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [
+        "enemycard_VenomSpray"
+      ],
+      "fallbackSourceEnemyCardIds": [],
+      "attackWeight": 65,
+      "defenseWeight": 35,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9,
+      "nativeEnemyId": "enemy_10026"
+    },
+    {
+      "profileId": "base-game.10027",
+      "enemyId": "10027",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_OrdinaryHit",
+        "enemycard_defence",
+        "enemycard_QuadrupleHits",
+        "enemycard_PlugCards2",
+        "enemycard_PlugCards1",
+        "enemycard_burn2",
+        "enemycard_specialAttack"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_ordinaryhit.intent",
+        "spirit.pve.enemycard_quadruplehits.intent",
+        "spirit.pve.enemycard_burn2.intent",
+        "spirit.pve.enemycard_specialattack.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_defence.intent",
+        "spirit.pve.enemycard_specialattack.intent"
+      ],
+      "pvpAttackTendency": [
+        "spirit.pvp.enemycard_plugcards2.reserved",
+        "spirit.pvp.enemycard_plugcards1.reserved"
+      ],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [
+        "enemycard_PlugCards2",
+        "enemycard_PlugCards1"
+      ],
+      "fallbackSourceEnemyCardIds": [],
+      "attackWeight": 65,
+      "defenseWeight": 35,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9
+    },
+    {
+      "profileId": "base-game.10028",
+      "enemyId": "10028",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_QuadrupleHits",
+        "enemycard_OrdinaryHit",
+        "enemycard_defence",
+        "enemycard_rejuvenation"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_quadruplehits.intent",
+        "spirit.pve.enemycard_ordinaryhit.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_defence.intent",
+        "spirit.pve.enemycard_rejuvenation.intent"
+      ],
+      "pvpAttackTendency": [],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [],
+      "fallbackSourceEnemyCardIds": [],
+      "attackWeight": 55,
+      "defenseWeight": 45,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9,
+      "nativeEnemyId": "enemy_10028"
+    },
+    {
+      "profileId": "base-game.10029",
+      "enemyId": "10029",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_rejuvenation",
+        "enemycard_OverrunWorkouts",
+        "enemycard_OrdinaryHit",
+        "enemycard_NeverDead",
+        "enemycard_QuadrupleHits"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_ordinaryhit.intent",
+        "spirit.pve.enemycard_quadruplehits.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_rejuvenation.intent",
+        "spirit.pve.enemycard_overrunworkouts.intent",
+        "spirit.pve.enemycard_neverdead.intent"
+      ],
+      "pvpAttackTendency": [],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [],
+      "fallbackSourceEnemyCardIds": [],
+      "attackWeight": 45,
+      "defenseWeight": 55,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9,
+      "nativeEnemyId": "enemy_10029"
+    },
+    {
+      "profileId": "base-game.10032",
+      "enemyId": "10032",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_FiveHit",
+        "enemycard_EvilCurse",
+        "enemycard_psychologicalShock",
+        "enemycard_defence"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_fivehit.intent",
+        "spirit.pve.enemycard_psychologicalshock.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_defence.intent"
+      ],
+      "pvpAttackTendency": [
+        "spirit.pvp.enemycard_evilcurse.reserved",
+        "spirit.pvp.enemycard_psychologicalshock.reserved"
+      ],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [
+        "enemycard_EvilCurse",
+        "enemycard_psychologicalShock"
+      ],
+      "fallbackSourceEnemyCardIds": [],
+      "attackWeight": 65,
+      "defenseWeight": 35,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9,
+      "nativeEnemyId": "enemy_10032"
+    },
+    {
+      "profileId": "base-game.10033",
+      "enemyId": "10033",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_SpreadWings",
+        "enemycard_HighFly",
+        "enemycard_burn",
+        "enemycard_burn1",
+        "enemycard_Charge1"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_spreadwings.intent",
+        "spirit.pve.enemycard_burn.intent",
+        "spirit.pve.enemycard_burn1.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_spreadwings.intent",
+        "spirit.pve.enemycard_highfly.intent"
+      ],
+      "pvpAttackTendency": [],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [],
+      "fallbackSourceEnemyCardIds": [
+        "enemycard_Charge1"
+      ],
+      "attackWeight": 65,
+      "defenseWeight": 35,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9,
+      "nativeEnemyId": "enemy_10033"
+    },
+    {
+      "profileId": "base-game.10034",
+      "enemyId": "10034",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_OrdinaryHit",
+        "enemycard_defence",
+        "enemycard_LimePowder",
+        "enemycard_PoisonThrowing",
+        "enemycard_Weak"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_ordinaryhit.intent",
+        "spirit.pve.enemycard_limepowder.intent",
+        "spirit.pve.enemycard_poisonthrowing.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_defence.intent",
+        "spirit.pve.enemycard_weak.intent"
+      ],
+      "pvpAttackTendency": [],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [],
+      "fallbackSourceEnemyCardIds": [],
+      "attackWeight": 65,
+      "defenseWeight": 35,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9,
+      "nativeEnemyId": "enemy_10034"
+    },
+    {
+      "profileId": "base-game.10035",
+      "enemyId": "10035",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_defence",
+        "enemycard_EvilCurse",
+        "enemycard_Toxin2",
+        "enemycard_obtainMoney"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_toxin2.intent",
+        "spirit.pve.enemycard_obtainmoney.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_defence.intent"
+      ],
+      "pvpAttackTendency": [
+        "spirit.pvp.enemycard_evilcurse.reserved",
+        "spirit.pvp.enemycard_obtainmoney.reserved"
+      ],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [
+        "enemycard_EvilCurse",
+        "enemycard_obtainMoney"
+      ],
+      "fallbackSourceEnemyCardIds": [],
+      "attackWeight": 65,
+      "defenseWeight": 35,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9,
+      "nativeEnemyId": "enemy_10035"
+    },
+    {
+      "profileId": "base-game.10036",
+      "enemyId": "10036",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_defence",
+        "enemycard_OrdinaryHit",
+        "enemycard_PlugCards3"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_ordinaryhit.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_defence.intent"
+      ],
+      "pvpAttackTendency": [
+        "spirit.pvp.enemycard_plugcards3.reserved"
+      ],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [
+        "enemycard_PlugCards3"
+      ],
+      "fallbackSourceEnemyCardIds": [],
+      "attackWeight": 55,
+      "defenseWeight": 45,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9
+    },
+    {
+      "profileId": "base-game.10037",
+      "enemyId": "10037",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_OrdinaryHit",
+        "enemycard_defence",
+        "enemycard_fearless",
+        "enemycard_IceShield",
+        "enemycard_Toxin4"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_ordinaryhit.intent",
+        "spirit.pve.enemycard_iceshield.intent",
+        "spirit.pve.enemycard_toxin4.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_defence.intent",
+        "spirit.pve.enemycard_fearless.intent"
+      ],
+      "pvpAttackTendency": [],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [],
+      "fallbackSourceEnemyCardIds": [],
+      "attackWeight": 65,
+      "defenseWeight": 35,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9
+    },
+    {
+      "profileId": "base-game.10038",
+      "enemyId": "10038",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_OrdinaryHit",
+        "enemycard_defence",
+        "enemycard_charmed"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_ordinaryhit.intent",
+        "spirit.pve.enemycard_charmed.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_defence.intent"
+      ],
+      "pvpAttackTendency": [],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [],
+      "fallbackSourceEnemyCardIds": [],
+      "attackWeight": 65,
+      "defenseWeight": 35,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9,
+      "nativeEnemyId": "enemy_10038"
+    },
+    {
+      "profileId": "base-game.10039",
+      "enemyId": "10039",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_defence",
+        "enemycard_OrdinaryHit",
+        "enemycard_burn1"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_ordinaryhit.intent",
+        "spirit.pve.enemycard_burn1.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_defence.intent"
+      ],
+      "pvpAttackTendency": [],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [],
+      "fallbackSourceEnemyCardIds": [],
+      "attackWeight": 65,
+      "defenseWeight": 35,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9,
+      "nativeEnemyId": "enemy_10039"
+    },
+    {
+      "profileId": "base-game.10040",
+      "enemyId": "10040",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_QuadrupleHits",
+        "enemycard_rejuvenation",
+        "enemycard_charmed",
+        "enemycard_OverrunWorkouts",
+        "enemycard_NerveReflexes",
+        "enemycard_fearless",
+        "enemycard_Witness",
+        "enemycard_Toxin1",
+        "enemycard_Toxin2",
+        "enemycard_Toxin3",
+        "enemycard_Toxin4",
+        "enemycard_foraging",
+        "enemycard_NeverDead",
+        "enemycard_OrdinaryHit",
+        "enemycard_SuperFireBall",
+        "enemycard_WeakLight",
+        "enemycard_OrdinaryFiveHit",
+        "enemycard_Weak",
+        "enemycard_thief",
+        "enemycard_Thieves"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_quadruplehits.intent",
+        "spirit.pve.enemycard_charmed.intent",
+        "spirit.pve.enemycard_toxin1.intent",
+        "spirit.pve.enemycard_toxin2.intent",
+        "spirit.pve.enemycard_toxin3.intent",
+        "spirit.pve.enemycard_toxin4.intent",
+        "spirit.pve.enemycard_foraging.intent",
+        "spirit.pve.enemycard_ordinaryhit.intent",
+        "spirit.pve.enemycard_superfireball.intent",
+        "spirit.pve.enemycard_weaklight.intent",
+        "spirit.pve.enemycard_ordinaryfivehit.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_rejuvenation.intent",
+        "spirit.pve.enemycard_overrunworkouts.intent",
+        "spirit.pve.enemycard_nervereflexes.intent",
+        "spirit.pve.enemycard_fearless.intent",
+        "spirit.pve.enemycard_witness.intent",
+        "spirit.pve.enemycard_neverdead.intent",
+        "spirit.pve.enemycard_weak.intent"
+      ],
+      "pvpAttackTendency": [
+        "spirit.pvp.enemycard_thief.reserved",
+        "spirit.pvp.enemycard_thieves.reserved"
+      ],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [
+        "enemycard_thief",
+        "enemycard_Thieves"
+      ],
+      "fallbackSourceEnemyCardIds": [],
+      "attackWeight": 65,
+      "defenseWeight": 35,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9,
+      "nativeEnemyId": "enemy_10040"
+    },
+    {
+      "profileId": "base-game.10041",
+      "enemyId": "10041",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_OrdinaryHit",
+        "enemycard_defence",
+        "enemycard_OrdinaryFiveHit",
+        "enemycard_Charge1"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_ordinaryhit.intent",
+        "spirit.pve.enemycard_ordinaryfivehit.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_defence.intent"
+      ],
+      "pvpAttackTendency": [],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [],
+      "fallbackSourceEnemyCardIds": [
+        "enemycard_Charge1"
+      ],
+      "attackWeight": 65,
+      "defenseWeight": 35,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9,
+      "nativeEnemyId": "enemy_10041"
+    },
+    {
+      "profileId": "base-game.10042",
+      "enemyId": "10042",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_defence",
+        "enemycard_OrdinaryHit",
+        "enemycard_OverrunWorkouts",
+        "enemycard_MakeIneffectiveRays1"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_ordinaryhit.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_defence.intent",
+        "spirit.pve.enemycard_overrunworkouts.intent",
+        "spirit.pve.enemycard_makeineffectiverays1.intent"
+      ],
+      "pvpAttackTendency": [],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [],
+      "fallbackSourceEnemyCardIds": [],
+      "attackWeight": 45,
+      "defenseWeight": 55,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9,
+      "nativeEnemyId": "enemy_10042"
+    },
+    {
+      "profileId": "base-game.10043",
+      "enemyId": "10043",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_defence",
+        "enemycard_OrdinaryHit",
+        "enemycard_NeverDead",
+        "enemycard_vulnerabilityLight"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_ordinaryhit.intent",
+        "spirit.pve.enemycard_vulnerabilitylight.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_defence.intent",
+        "spirit.pve.enemycard_neverdead.intent"
+      ],
+      "pvpAttackTendency": [],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [],
+      "fallbackSourceEnemyCardIds": [],
+      "attackWeight": 55,
+      "defenseWeight": 45,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9,
+      "nativeEnemyId": "enemy_10043"
+    },
+    {
+      "profileId": "base-game.10044",
+      "enemyId": "10044",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_defence",
+        "enemycard_OrdinaryHit",
+        "enemycard_MT1",
+        "enemycard_MT2",
+        "enemycard_Wake"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_ordinaryhit.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_defence.intent",
+        "spirit.pve.enemycard_mt1.intent",
+        "spirit.pve.enemycard_mt2.intent"
+      ],
+      "pvpAttackTendency": [],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [],
+      "fallbackSourceEnemyCardIds": [
+        "enemycard_Wake"
+      ],
+      "attackWeight": 45,
+      "defenseWeight": 55,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9,
+      "nativeEnemyId": "enemy_10044"
+    },
+    {
+      "profileId": "base-game.10045",
+      "enemyId": "10045",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_GiantClawStrike",
+        "enemycard_PowerlessCurse",
+        "enemycard_defence",
+        "enemycard_OrdinaryHit",
+        "enemycard_Charge1",
+        "enemycard_Charge2",
+        "enemycard_QuadrupleHits"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_giantclawstrike.intent",
+        "spirit.pve.enemycard_ordinaryhit.intent",
+        "spirit.pve.enemycard_quadruplehits.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_defence.intent"
+      ],
+      "pvpAttackTendency": [
+        "spirit.pvp.enemycard_powerlesscurse.reserved"
+      ],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [
+        "enemycard_PowerlessCurse"
+      ],
+      "fallbackSourceEnemyCardIds": [
+        "enemycard_Charge1",
+        "enemycard_Charge2"
+      ],
+      "attackWeight": 65,
+      "defenseWeight": 35,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9,
+      "nativeEnemyId": "enemy_10045"
+    },
+    {
+      "profileId": "base-game.10046",
+      "enemyId": "10046",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_rejuvenation",
+        "enemycard_OrdinaryHit",
+        "enemycard_defence",
+        "enemycard_FullSupport"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_ordinaryhit.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_rejuvenation.intent",
+        "spirit.pve.enemycard_defence.intent",
+        "spirit.pve.enemycard_fullsupport.intent"
+      ],
+      "pvpAttackTendency": [],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [],
+      "fallbackSourceEnemyCardIds": [],
+      "attackWeight": 45,
+      "defenseWeight": 55,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9,
+      "nativeEnemyId": "enemy_10046"
+    },
+    {
+      "profileId": "base-game.10047",
+      "enemyId": "10047",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_rejuvenation",
+        "enemycard_OverrunWorkouts",
+        "enemycard_OrdinaryHit",
+        "enemycard_Observe",
+        "enemycard_PowerlessCurse",
+        "enemycard_PlugCards1",
+        "enemycard_Charge1"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_ordinaryhit.intent",
+        "spirit.pve.enemycard_observe.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_rejuvenation.intent",
+        "spirit.pve.enemycard_overrunworkouts.intent"
+      ],
+      "pvpAttackTendency": [
+        "spirit.pvp.enemycard_powerlesscurse.reserved",
+        "spirit.pvp.enemycard_plugcards1.reserved"
+      ],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [
+        "enemycard_PowerlessCurse",
+        "enemycard_PlugCards1"
+      ],
+      "fallbackSourceEnemyCardIds": [
+        "enemycard_Charge1"
+      ],
+      "attackWeight": 55,
+      "defenseWeight": 45,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9,
+      "nativeEnemyId": "enemy_10047"
+    },
+    {
+      "profileId": "base-game.10048",
+      "enemyId": "10048",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_OriginalSinCard",
+        "enemycard_SuperFireBall",
+        "enemycard_defence",
+        "enemycard_OrdinaryHit",
+        "enemycard_specialAttack",
+        "enemycard_Despair",
+        "enemycard_RoyalBarrier"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_superfireball.intent",
+        "spirit.pve.enemycard_ordinaryhit.intent",
+        "spirit.pve.enemycard_specialattack.intent",
+        "spirit.pve.enemycard_despair.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_defence.intent",
+        "spirit.pve.enemycard_specialattack.intent",
+        "spirit.pve.enemycard_royalbarrier.intent"
+      ],
+      "pvpAttackTendency": [
+        "spirit.pvp.enemycard_originalsincard.reserved"
+      ],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [
+        "enemycard_OriginalSinCard"
+      ],
+      "fallbackSourceEnemyCardIds": [],
+      "attackWeight": 65,
+      "defenseWeight": 35,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9
+    },
+    {
+      "profileId": "base-game.10049",
+      "enemyId": "10049",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_defence",
+        "enemycard_OrdinaryHit",
+        "enemycard_specialAttack"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_ordinaryhit.intent",
+        "spirit.pve.enemycard_specialattack.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_defence.intent",
+        "spirit.pve.enemycard_specialattack.intent"
+      ],
+      "pvpAttackTendency": [],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [],
+      "fallbackSourceEnemyCardIds": [],
+      "attackWeight": 55,
+      "defenseWeight": 45,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9
+    },
+    {
+      "profileId": "base-game.10050",
+      "enemyId": "10050",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_defence",
+        "enemycard_OrdinaryHit",
+        "enemycard_FiveHit"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_ordinaryhit.intent",
+        "spirit.pve.enemycard_fivehit.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_defence.intent"
+      ],
+      "pvpAttackTendency": [],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [],
+      "fallbackSourceEnemyCardIds": [],
+      "attackWeight": 65,
+      "defenseWeight": 35,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9
+    },
+    {
+      "profileId": "base-game.10051",
+      "enemyId": "10051",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_OriginalSinCard",
+        "enemycard_SuperFireBall",
+        "enemycard_defence",
+        "enemycard_OrdinaryHit",
+        "enemycard_specialAttack",
+        "enemycard_Despair",
+        "enemycard_RoyalBarrier"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_superfireball.intent",
+        "spirit.pve.enemycard_ordinaryhit.intent",
+        "spirit.pve.enemycard_specialattack.intent",
+        "spirit.pve.enemycard_despair.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_defence.intent",
+        "spirit.pve.enemycard_specialattack.intent",
+        "spirit.pve.enemycard_royalbarrier.intent"
+      ],
+      "pvpAttackTendency": [
+        "spirit.pvp.enemycard_originalsincard.reserved"
+      ],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [
+        "enemycard_OriginalSinCard"
+      ],
+      "fallbackSourceEnemyCardIds": [],
+      "attackWeight": 65,
+      "defenseWeight": 35,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9
+    },
+    {
+      "profileId": "base-game.10052",
+      "enemyId": "10052",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_OriginalSinCard",
+        "enemycard_SuperFireBall",
+        "enemycard_defence",
+        "enemycard_OrdinaryHit",
+        "enemycard_specialAttack",
+        "enemycard_Despair",
+        "enemycard_RoyalBarrier"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_superfireball.intent",
+        "spirit.pve.enemycard_ordinaryhit.intent",
+        "spirit.pve.enemycard_specialattack.intent",
+        "spirit.pve.enemycard_despair.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_defence.intent",
+        "spirit.pve.enemycard_specialattack.intent",
+        "spirit.pve.enemycard_royalbarrier.intent"
+      ],
+      "pvpAttackTendency": [
+        "spirit.pvp.enemycard_originalsincard.reserved"
+      ],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [
+        "enemycard_OriginalSinCard"
+      ],
+      "fallbackSourceEnemyCardIds": [],
+      "attackWeight": 65,
+      "defenseWeight": 35,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9
+    },
+    {
+      "profileId": "base-game.10053",
+      "enemyId": "10053",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_OrdinaryHit",
+        "enemycard_defence",
+        "enemycard_QuadrupleHits",
+        "enemycard_PlugCards2",
+        "enemycard_PlugCards1",
+        "enemycard_burn2",
+        "enemycard_specialAttack"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_ordinaryhit.intent",
+        "spirit.pve.enemycard_quadruplehits.intent",
+        "spirit.pve.enemycard_burn2.intent",
+        "spirit.pve.enemycard_specialattack.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_defence.intent",
+        "spirit.pve.enemycard_specialattack.intent"
+      ],
+      "pvpAttackTendency": [
+        "spirit.pvp.enemycard_plugcards2.reserved",
+        "spirit.pvp.enemycard_plugcards1.reserved"
+      ],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [
+        "enemycard_PlugCards2",
+        "enemycard_PlugCards1"
+      ],
+      "fallbackSourceEnemyCardIds": [],
+      "attackWeight": 65,
+      "defenseWeight": 35,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9
+    },
+    {
+      "profileId": "base-game.10054",
+      "enemyId": "10054",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_OrdinaryHit",
+        "enemycard_defence"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_ordinaryhit.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_defence.intent"
+      ],
+      "pvpAttackTendency": [],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [],
+      "fallbackSourceEnemyCardIds": [],
+      "attackWeight": 55,
+      "defenseWeight": 45,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9,
+      "nativeEnemyId": "enemy_10054"
+    },
+    {
+      "profileId": "base-game.10055",
+      "enemyId": "10055",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_defence",
+        "enemycard_OrdinaryHit"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_ordinaryhit.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_defence.intent"
+      ],
+      "pvpAttackTendency": [],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [],
+      "fallbackSourceEnemyCardIds": [],
+      "attackWeight": 55,
+      "defenseWeight": 45,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9,
+      "nativeEnemyId": "enemy_10055"
+    },
+    {
+      "profileId": "base-game.10056",
+      "enemyId": "10056",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_CAR_Spear",
+        "enemycard_CAR_Hammer",
+        "enemycard_defence",
+        "enemycard_OrdinaryHit"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_car_spear.intent",
+        "spirit.pve.enemycard_car_hammer.intent",
+        "spirit.pve.enemycard_ordinaryhit.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_car_hammer.intent",
+        "spirit.pve.enemycard_defence.intent"
+      ],
+      "pvpAttackTendency": [],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [],
+      "fallbackSourceEnemyCardIds": [],
+      "attackWeight": 65,
+      "defenseWeight": 35,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9
+    },
+    {
+      "profileId": "base-game.10057",
+      "enemyId": "10057",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_CAR_Spear",
+        "enemycard_CAR_Hammer",
+        "enemycard_CAR_Shield",
+        "enemycard_defence",
+        "enemycard_OrdinaryHit"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_car_spear.intent",
+        "spirit.pve.enemycard_car_hammer.intent",
+        "spirit.pve.enemycard_ordinaryhit.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_car_hammer.intent",
+        "spirit.pve.enemycard_car_shield.intent",
+        "spirit.pve.enemycard_defence.intent"
+      ],
+      "pvpAttackTendency": [],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [],
+      "fallbackSourceEnemyCardIds": [],
+      "attackWeight": 55,
+      "defenseWeight": 45,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9
+    },
+    {
+      "profileId": "base-game.10058",
+      "enemyId": "10058",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_CAR_Spear",
+        "enemycard_CAR_Hammer",
+        "enemycard_CAR_Shield",
+        "enemycard_CAR_Sword",
+        "enemycard_defence",
+        "enemycard_OrdinaryHit",
+        "enemycard_Charge1"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_car_spear.intent",
+        "spirit.pve.enemycard_car_hammer.intent",
+        "spirit.pve.enemycard_car_sword.intent",
+        "spirit.pve.enemycard_ordinaryhit.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_car_hammer.intent",
+        "spirit.pve.enemycard_car_shield.intent",
+        "spirit.pve.enemycard_defence.intent"
+      ],
+      "pvpAttackTendency": [],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [],
+      "fallbackSourceEnemyCardIds": [
+        "enemycard_Charge1"
+      ],
+      "attackWeight": 65,
+      "defenseWeight": 35,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9
+    },
+    {
+      "profileId": "base-game.10059",
+      "enemyId": "10059",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_Seduce",
+        "enemycard_GiantClawStrike",
+        "enemycard_defence",
+        "enemycard_MakeIneffectiveRays1"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_seduce.intent",
+        "spirit.pve.enemycard_giantclawstrike.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_defence.intent",
+        "spirit.pve.enemycard_makeineffectiverays1.intent"
+      ],
+      "pvpAttackTendency": [],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [],
+      "fallbackSourceEnemyCardIds": [],
+      "attackWeight": 65,
+      "defenseWeight": 35,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9,
+      "nativeEnemyId": "enemy_10059"
+    },
+    {
+      "profileId": "base-game.10060",
+      "enemyId": "10060",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_Toxin3",
+        "enemycard_Toxin2",
+        "enemycard_burn1",
+        "enemycard_OrdinaryHit",
+        "enemycard_defence"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_toxin3.intent",
+        "spirit.pve.enemycard_toxin2.intent",
+        "spirit.pve.enemycard_burn1.intent",
+        "spirit.pve.enemycard_ordinaryhit.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_defence.intent"
+      ],
+      "pvpAttackTendency": [],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [],
+      "fallbackSourceEnemyCardIds": [],
+      "attackWeight": 65,
+      "defenseWeight": 35,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9,
+      "nativeEnemyId": "enemy_10060"
+    },
+    {
+      "profileId": "base-game.10061",
+      "enemyId": "10061",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_defence",
+        "enemycard_OrdinaryHit",
+        "enemycard_QuadrupleHits",
+        "enemycard_OrdinaryFiveHit",
+        "enemycard_rejuvenation"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.enemycard_ordinaryhit.intent",
+        "spirit.pve.enemycard_quadruplehits.intent",
+        "spirit.pve.enemycard_ordinaryfivehit.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_defence.intent",
+        "spirit.pve.enemycard_rejuvenation.intent"
+      ],
+      "pvpAttackTendency": [],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [],
+      "fallbackSourceEnemyCardIds": [],
+      "attackWeight": 65,
+      "defenseWeight": 35,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9,
+      "nativeEnemyId": "enemy_10061"
+    },
+    {
+      "profileId": "base-game.99999",
+      "enemyId": "99999",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "enemycard_defence"
+      ],
+      "pveAttackTendency": [],
+      "pveDefenseTendency": [
+        "spirit.pve.enemycard_defence.intent"
+      ],
+      "pvpAttackTendency": [],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [],
+      "fallbackSourceEnemyCardIds": [],
+      "attackWeight": 45,
+      "defenseWeight": 55,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9
+    },
+    {
+      "profileId": "terrias.boss_orbit_mirror_array",
+      "enemyId": "boss_orbit_mirror_array",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "Terrias_terrias_enemycard_mirror_calibration",
+        "Terrias_terrias_enemycard_orbit_refraction"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.terrias_terrias_enemycard_mirror_calibration.intent",
+        "spirit.pve.terrias_terrias_enemycard_orbit_refraction.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.terrias_terrias_enemycard_mirror_calibration.intent"
+      ],
+      "pvpAttackTendency": [],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [],
+      "fallbackSourceEnemyCardIds": [],
+      "attackWeight": 65,
+      "defenseWeight": 35,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9,
+      "nativeEnemyId": "Terrias_terrias_boss_orbit_mirror_array"
+    },
+    {
+      "profileId": "terrias.boss_saint_wuna",
+      "enemyId": "boss_saint_wuna",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "Terrias_terrias_enemycard_saint_purification",
+        "Terrias_terrias_enemycard_saint_return_to_court"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.terrias_terrias_enemycard_saint_purification.intent",
+        "spirit.pve.terrias_terrias_enemycard_saint_return_to_court.intent"
+      ],
+      "pveDefenseTendency": [],
+      "pvpAttackTendency": [],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [],
+      "fallbackSourceEnemyCardIds": [],
+      "attackWeight": 65,
+      "defenseWeight": 35,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9,
+      "nativeEnemyId": "Terrias_terrias_boss_saint_wuna"
+    },
+    {
+      "profileId": "terrias.boss_second_sun_last_day",
+      "enemyId": "boss_second_sun_last_day",
+      "variantId": "*",
+      "sourceEnemyCardIds": [
+        "Terrias_terrias_enemycard_last_day_morning_prayer",
+        "Terrias_terrias_enemycard_last_day_noon_burn"
+      ],
+      "pveAttackTendency": [
+        "spirit.pve.terrias_terrias_enemycard_last_day_morning_prayer.intent",
+        "spirit.pve.terrias_terrias_enemycard_last_day_noon_burn.intent"
+      ],
+      "pveDefenseTendency": [
+        "spirit.pve.terrias_terrias_enemycard_last_day_morning_prayer.intent"
+      ],
+      "pvpAttackTendency": [],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [],
+      "fallbackSourceEnemyCardIds": [],
+      "attackWeight": 65,
+      "defenseWeight": 35,
+      "hpMultiplier": 0.9,
+      "magicMultiplier": 0.9,
+      "attackMultiplier": 0.9,
+      "armorMultiplier": 0.9,
+      "nativeEnemyId": "Terrias_terrias_boss_second_sun_last_day"
+    },
+    {
+      "profileId": "",
+      "enemyId": "*",
+      "variantId": "*",
+      "sourceEnemyCardIds": [],
+      "pveAttackTendency": [],
+      "pveDefenseTendency": [],
+      "pvpAttackTendency": [],
+      "pvpDefenseTendency": [],
+      "fallbackAttackTendency": [
+        "staff_tap"
+      ],
+      "fallbackDefenseTendency": [
+        "shield_blessing"
+      ],
+      "pvpSourceEnemyCardIds": [],
+      "fallbackSourceEnemyCardIds": [],
+      "attackWeight": 60,
+      "defenseWeight": 40,
+      "hpMultiplier": 1.0,
+      "magicMultiplier": 1.0,
+      "attackMultiplier": 1.0,
+      "armorMultiplier": 1.0
+    }
+  ]
+}

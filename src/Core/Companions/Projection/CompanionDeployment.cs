@@ -97,6 +97,7 @@ namespace Aura.Core.Companions
             if(spec.Growth is CompanionGrowthPlan plan)
             {
                 var raw=p.GrowthForm;string variant=raw?.Variant??p.Species;
+                data.IntentVariant=variant;
                 var form=FindSpecies(plan,p.Species,variant)??(raw==null?null:FromCapture(plan,p.Species,variant,raw.Source,raw.Rarity,raw.Health,raw.Attack,raw.Armor));
                 if(form==null||form.Id!=p.GrowthProfile||p.GrowthLevel<1||p.GrowthLevel>plan.MaximumLevel||p.GrowthAptitude<0||p.GrowthAptitude>100)
                     return Fail<WireUnit>(CoreErrorCode.InvalidInput,"原形成长档案、等级或资质不匹配。");

@@ -32,6 +32,7 @@ internal static class SpiritProgression
         if(!scope.IsSuccess)return Result<Unit>.Failure(scope.Error);
         if(!choices.IsSuccess)return Result<Unit>.Failure(choices.Error);
         if(!runtime.IsSuccess)return Result<Unit>.Failure(runtime.Error);
+        var intents=SpiritIntents.Register(session,runtime.Value);if(!intents.IsSuccess)return intents;
         var rules=new[]{
             new CompanionRule("SpiritForm",Collection,"精灵出战",CompanionRuleKind.Deployment,new CompanionAttributes(),species:"*",partnerDefinition:Partner,useCapturedForm:true).WithGrowth(SpiritGrowthCatalog.Plan()),
             new CompanionRule("Vitality",Collection,"耐力训练",CompanionRuleKind.Training,new CompanionAttributes(health:2),maximumLevel:50),

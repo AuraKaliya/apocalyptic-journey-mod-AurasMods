@@ -1,0 +1,401 @@
+{
+  "schemaVersion": 1,
+  "intents": [
+    {
+      "id": "staff_tap",
+      "enemyCardId": "Terrias_terrias_enemycard_projection_staff_tap",
+      "type": "Attack",
+      "handlerId": "damage.single",
+      "target": {
+        "scope": "Enemy",
+        "mode": "Single",
+        "policy": "enemy.lowest_hp"
+      },
+      "hitCount": 1,
+      "cost": 1,
+      "cooldown": 0,
+      "basePriority": 28,
+      "flatValue": 2,
+      "attackScale": 1.0,
+      "magicScale": 0.3,
+      "priorityBonus": "execute_low_hp",
+      "threat": {
+        "preview": 8,
+        "onUse": 12,
+        "decay": 4
+      },
+      "pool": "Fallback",
+      "effects": [
+        {
+          "handlerId": "damage.single",
+          "target": {
+            "scope": "Enemy",
+            "mode": "Single",
+            "policy": "enemy.lowest_hp"
+          },
+          "hitCount": 1,
+          "flatValue": 2,
+          "attackScale": 1.0,
+          "magicScale": 0.3,
+          "priorityBonus": "execute_low_hp"
+        }
+      ],
+      "names": {
+        "zh-Hans": "法杖敲头",
+        "zh-Hant": "法杖敲頭",
+        "en": "Staff Bonk",
+        "ja": "Staff Bonk"
+      },
+      "descriptions": {
+        "zh-Hans": "造成{0}点伤害。优先攻击生命值最低的敌人。",
+        "zh-Hant": "造成{0}點傷害。優先攻擊生命值最低的敵人。",
+        "en": "Deal {0} damage. Prioritizes the enemy with the lowest HP.",
+        "ja": "Deal {0} damage. Prioritizes the enemy with the lowest HP."
+      },
+      "displayName": "法杖敲头",
+      "description": "造成{0}点伤害。优先攻击生命值最低的敌人。"
+    },
+    {
+      "id": "shield_blessing",
+      "enemyCardId": "Terrias_terrias_enemycard_projection_shield_blessing",
+      "type": "Defense",
+      "handlerId": "block.single",
+      "target": {
+        "scope": "Friendly",
+        "mode": "Single",
+        "policy": "friendly.owner_or_self_defense"
+      },
+      "cost": 1,
+      "cooldown": 0,
+      "basePriority": 16,
+      "flatValue": 2,
+      "armorScale": 1.0,
+      "magicScale": 0.35,
+      "priorityBonus": "low_hp_or_no_block",
+      "threat": {
+        "preview": 10,
+        "onUse": 16,
+        "decay": 4
+      },
+      "pool": "Fallback",
+      "effects": [
+        {
+          "handlerId": "block.single",
+          "target": {
+            "scope": "Friendly",
+            "mode": "Single",
+            "policy": "friendly.owner_or_self_defense"
+          },
+          "flatValue": 2,
+          "armorScale": 1.0,
+          "magicScale": 0.35,
+          "priorityBonus": "low_hp_or_no_block"
+        }
+      ],
+      "names": {
+        "zh-Hans": "魔能护盾",
+        "zh-Hant": "魔能護盾",
+        "en": "Magic Shield",
+        "ja": "Magic Shield"
+      },
+      "descriptions": {
+        "zh-Hans": "给予友方{0}点护盾。优先支援低生命值或没有护盾的友方。",
+        "zh-Hant": "給予友方{0}點護盾。優先支援低生命值或沒有護盾的友方。",
+        "en": "Grant {0} Shield to an ally. Prioritizes allies with low HP or no Shield.",
+        "ja": "Grant {0} Shield to an ally. Prioritizes allies with low HP or no Shield."
+      },
+      "displayName": "魔能护盾",
+      "description": "给予友方{0}点护盾。优先支援低生命值或没有护盾的友方。"
+    },
+    {
+      "id": "staff_combo",
+      "enemyCardId": "Terrias_terrias_enemycard_projection_staff_combo",
+      "type": "Attack",
+      "handlerId": "damage.multi",
+      "target": {
+        "scope": "Enemy",
+        "mode": "Single",
+        "policy": "enemy.lowest_hp"
+      },
+      "hitCount": 3,
+      "cost": 2,
+      "cooldown": 1,
+      "basePriority": 26,
+      "flatValue": 1,
+      "attackScale": 0.38,
+      "magicScale": 0.1,
+      "priorityBonus": "execute_low_hp",
+      "threat": {
+        "preview": 14,
+        "onUse": 24,
+        "decay": 5
+      },
+      "pool": "Fallback",
+      "effects": [
+        {
+          "handlerId": "damage.multi",
+          "target": {
+            "scope": "Enemy",
+            "mode": "Single",
+            "policy": "enemy.lowest_hp"
+          },
+          "hitCount": 3,
+          "flatValue": 1,
+          "attackScale": 0.38,
+          "magicScale": 0.1,
+          "priorityBonus": "execute_low_hp"
+        }
+      ],
+      "names": {
+        "zh-Hans": "法杖连续敲头",
+        "zh-Hant": "法杖連續敲頭",
+        "en": "Staff Bonk Barrage",
+        "ja": "杖連続ゴツン"
+      },
+      "descriptions": {
+        "zh-Hans": "连续3次对同一目标造成{0}点伤害；目标中途倒下时停止。",
+        "zh-Hant": "連續3次對同一目標造成{0}點傷害；目標中途倒下時停止。",
+        "en": "Deal {0} damage to the same target 3 times; stop if it is defeated.",
+        "ja": "同じ対象に{0}ダメージを3回与える。途中で倒れた場合は停止する。"
+      },
+      "displayName": "法杖连续敲头",
+      "description": "连续3次对同一目标造成{0}点伤害；目标中途倒下时停止。"
+    },
+    {
+      "id": "magic_interference",
+      "enemyCardId": "Terrias_terrias_enemycard_projection_magic_interference",
+      "type": "Interference",
+      "handlerId": "buff.apply",
+      "target": {
+        "scope": "Enemy",
+        "mode": "Single",
+        "policy": "enemy.lowest_buff_then_lowest_hp"
+      },
+      "buffId": "buff_vulnerability",
+      "buffStacks": 2,
+      "cost": 1,
+      "cooldown": 1,
+      "basePriority": 18,
+      "threat": {
+        "preview": 8,
+        "onUse": 14,
+        "decay": 4
+      },
+      "pool": "Fallback",
+      "effects": [
+        {
+          "handlerId": "buff.apply",
+          "target": {
+            "scope": "Enemy",
+            "mode": "Single",
+            "policy": "enemy.lowest_buff_then_lowest_hp"
+          },
+          "buffId": "buff_vulnerability",
+          "buffStacks": 2
+        }
+      ],
+      "names": {
+        "zh-Hans": "魔力干扰",
+        "zh-Hant": "魔力干擾",
+        "en": "Mana Disruption",
+        "ja": "魔力妨害"
+      },
+      "descriptions": {
+        "zh-Hans": "给予单体敌人2层{buff_vulnerability}；优先选择易伤层数最低的敌人。",
+        "zh-Hant": "給予單體敵人2層{buff_vulnerability}；優先選擇易傷層數最低的敵人。",
+        "en": "Apply 2 {buff_vulnerability} to one enemy; prioritize the enemy with the fewest stacks.",
+        "ja": "敵1体に{buff_vulnerability}を2付与する。スタックが最も少ない敵を優先する。"
+      },
+      "displayName": "魔力干扰",
+      "description": "给予单体敌人2层{buff_vulnerability}；优先选择易伤层数最低的敌人。"
+    },
+    {
+      "id": "you_are_enhanced",
+      "enemyCardId": "Terrias_terrias_enemycard_projection_you_are_enhanced",
+      "type": "Support",
+      "handlerId": "buff.apply",
+      "target": {
+        "scope": "Friendly",
+        "mode": "All",
+        "policy": "friendly.all"
+      },
+      "buffId": "buff_extraordinary",
+      "buffStacks": 50,
+      "cost": 2,
+      "cooldown": 2,
+      "basePriority": 14,
+      "threat": {
+        "preview": 12,
+        "onUse": 20,
+        "decay": 5
+      },
+      "pool": "Fallback",
+      "effects": [
+        {
+          "handlerId": "buff.apply",
+          "target": {
+            "scope": "Friendly",
+            "mode": "All",
+            "policy": "friendly.all"
+          },
+          "buffId": "buff_extraordinary",
+          "buffStacks": 50
+        }
+      ],
+      "names": {
+        "zh-Hans": "你被强化了",
+        "zh-Hant": "你被強化了",
+        "en": "You Are Empowered",
+        "ja": "強化された"
+      },
+      "descriptions": {
+        "zh-Hans": "所有友方获得50层{buff_extraordinary}。",
+        "zh-Hant": "所有友方獲得50層{buff_extraordinary}。",
+        "en": "All allies gain 50 {buff_extraordinary}.",
+        "ja": "味方全体が{buff_extraordinary}を50得る。"
+      },
+      "displayName": "你被强化了",
+      "description": "所有友方获得50层{buff_extraordinary}。"
+    },
+    {
+      "id": "charge",
+      "enemyCardId": "Terrias_terrias_enemycard_projection_charge",
+      "type": "Support",
+      "handlerId": "buff.apply",
+      "target": {
+        "scope": "Self",
+        "mode": "Single",
+        "policy": "self"
+      },
+      "buffId": "buff_extraordinary",
+      "buffStacks": 50,
+      "cost": 1,
+      "cooldown": 1,
+      "basePriority": 12,
+      "threat": {
+        "preview": 6,
+        "onUse": 10,
+        "decay": 4
+      },
+      "pool": "Fallback",
+      "effects": [
+        {
+          "handlerId": "buff.apply",
+          "target": {
+            "scope": "Self",
+            "mode": "Single",
+            "policy": "self"
+          },
+          "buffId": "buff_extraordinary",
+          "buffStacks": 50
+        }
+      ],
+      "names": {
+        "zh-Hans": "蓄力",
+        "zh-Hant": "蓄力",
+        "en": "Charge",
+        "ja": "力溜め"
+      },
+      "descriptions": {
+        "zh-Hans": "自身获得50层{buff_extraordinary}。",
+        "zh-Hant": "自身獲得50層{buff_extraordinary}。",
+        "en": "Gain 50 {buff_extraordinary}.",
+        "ja": "自身が{buff_extraordinary}を50得る。"
+      },
+      "displayName": "蓄力",
+      "description": "自身获得50层{buff_extraordinary}。"
+    },
+    {
+      "id": "holy_heal",
+      "enemyCardId": "Terrias_terrias_enemycard_projection_holy_heal",
+      "type": "Recovery",
+      "handlerId": "heal.single",
+      "target": {
+        "scope": "Friendly",
+        "mode": "Single",
+        "policy": "friendly.most_wounded"
+      },
+      "cost": 2,
+      "cooldown": 1,
+      "basePriority": 10,
+      "flatValue": 4,
+      "attackScale": 0.45,
+      "magicScale": 0.35,
+      "threat": {
+        "preview": 12,
+        "onUse": 20,
+        "decay": 5
+      },
+      "pool": "Fallback",
+      "effects": [
+        {
+          "handlerId": "heal.single",
+          "target": {
+            "scope": "Friendly",
+            "mode": "Single",
+            "policy": "friendly.most_wounded"
+          },
+          "flatValue": 4,
+          "attackScale": 0.45,
+          "magicScale": 0.35
+        }
+      ],
+      "names": {
+        "zh-Hans": "圣疗术",
+        "zh-Hant": "聖療術",
+        "en": "Holy Heal",
+        "ja": "聖療術"
+      },
+      "descriptions": {
+        "zh-Hans": "为生命比例最低的友方恢复{0}点生命。",
+        "zh-Hant": "為生命比例最低的友方恢復{0}點生命。",
+        "en": "Restore {0} HP to the ally with the lowest HP percentage.",
+        "ja": "HP割合が最も低い味方のHPを{0}回復する。"
+      },
+      "displayName": "圣疗术",
+      "description": "为生命比例最低的友方恢复{0}点生命。"
+    },
+    {
+      "id": "system.wait",
+      "enemyCardId": "Terrias_terrias_enemycard_projection_wait",
+      "pool": "Fallback",
+      "type": "Wait",
+      "cost": 0,
+      "cooldown": 0,
+      "basePriority": 1,
+      "effects": [],
+      "names": {
+        "zh-Hans": "魔力蓄势",
+        "zh-Hant": "魔力蓄勢",
+        "en": "Gather Magic",
+        "ja": "魔力溜め"
+      },
+      "descriptions": {
+        "zh-Hans": "本次行动等待并恢复魔力。",
+        "zh-Hant": "本次行動等待並恢復魔力。",
+        "en": "Wait this action and recover Magic.",
+        "ja": "この行動は待機し、魔力を回復する。"
+      },
+      "displayName": "魔力蓄势",
+      "description": "本次行动等待并恢复魔力。"
+    }
+  ],
+  "profiles": [
+    {
+      "roleId": "*",
+      "attackTendency": [
+        "staff_tap",
+        "staff_combo",
+        "magic_interference"
+      ],
+      "defenseTendency": [
+        "shield_blessing",
+        "you_are_enhanced",
+        "charge",
+        "holy_heal"
+      ],
+      "attackWeight": 60,
+      "defenseWeight": 40
+    }
+  ]
+}

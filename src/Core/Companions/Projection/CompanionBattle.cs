@@ -73,6 +73,11 @@ namespace Aura.Core.Companions
             public SortedDictionary<string,int> OpeningEffects=new(StringComparer.Ordinal);
             public SortedDictionary<string,string> OpeningSources=new(StringComparer.Ordinal);
             public bool UseCarriedBody;
+            public string IntentVariant="*",IntentDeckSource="";
+            public string[] TrainedActions=Array.Empty<string>();
+            public FrozenIntent[] PlannedIntents=Array.Empty<FrozenIntent>();
+            public int IntentRemaining=-1;
+            public IntentCarryState? IntentState;
             public CompanionExit Exit;
             public CompanionReturnStatus ReturnStatus;
             public CardZone? Destination;
@@ -104,6 +109,8 @@ namespace Aura.Core.Companions
             RegisterCommand<EffectRequest>("CompanionCard",CheckEffect,StageEffect);
             RegisterCommand<WithdrawRequest>("Withdraw",CheckWithdrawal,StageWithdrawal);
             RegisterCommand<GrowthSeat>("GrowthSeat",CheckGrowthSeat,StageGrowthSeat);
+            RegisterCommand<PlayerBodyProof>("IntentPlayerBody",CheckIntentPlayer,StageIntentPlayer);
+            RegisterCommand<WriteAnswer>("ConfirmIntentWrite",CheckOwnedWrite,StageOwnedWrite);
             RegisterCommand<CarryOffer>("CarryEntry",CheckCarryOffer,StageCarryOffer);
             RegisterCommand<CarryApplied>("CarryApplied",CheckCarryApplied,StageCarryApplied);
             RegisterCommand<ReturnAnswer>("CardReturn",CheckReturn,StageReturn);
@@ -132,14 +139,16 @@ namespace Aura.Core.Companions
             baselines.Clear();entryUnavailable.Clear();saves.Clear();previousDeployment.Clear();developmentRules.Clear();cardRules.Clear();replies.Clear();issued.Clear();
             originalTargets.Clear();pendingReports.Clear();reports.Clear();reportTickets.Clear();usedCards.Clear();expectedReports.Clear();witnesses.Clear();reportExpiry.Clear();
             authority?.Close();network=null;authority=null;
-            cardTargets.Clear();
+            cardTargets.Clear();intentBodies.Clear();intentPlayerProofs.Clear();
         }
         private void CloseBattleState(ScopeRef s)
         {
+            CloseIntentPlayers(s);CloseIntentWrites(s);
             foreach(var k in cardTargets.Keys.Where(k=>k.Battle.Equals(s)).ToArray())cardTargets.Remove(k);
             if(s.Kind==ScopeKind.Adventure){saves.Remove(s);return;}
             if(s.Kind!=ScopeKind.Battle)return;
             ClearRoleBattle(s);
+            CloseIntentDecks(s);
             ClearCarryCards(s);
             CloseGrowth(s);
             foreach(var k in battleCardSources.Keys.Where(k=>k.Scope.Equals(s)).ToArray())battleCardSources.Remove(k);

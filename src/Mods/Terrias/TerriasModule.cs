@@ -23,6 +23,8 @@ public sealed class TerriasModule : ICoreModule
         if (!rewards.IsSuccess) return rewards;
         var capture=SpiritCapture.Register(session,runtime.Value);
         if(!capture.IsSuccess)return capture;
+        var intents=ProjectionIntents.Register(session,runtime.Value);
+        if(!intents.IsSuccess)return intents;
         var progression=SpiritProgression.Register(session);
         if(!progression.IsSuccess)return progression;
         var dimensions=DimensionCards.Register(session,runtime.Value);

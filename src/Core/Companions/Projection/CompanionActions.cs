@@ -106,6 +106,7 @@ namespace Aura.Core.Companions
         [ThreadStatic] private static ActionCall? activeCall;
         internal sealed class ActionSlot
         {
+            internal string IntentKey="";
             internal readonly CombatUnitRef Unit;internal readonly string Token;internal readonly long Number;
             internal readonly OwnerRef? Owner,Controller;internal readonly CombatTeam Team,Side;
             internal readonly CompanionTargetPolicy Policy;internal readonly bool Controlled;
@@ -153,6 +154,7 @@ namespace Aura.Core.Companions
                 slot.Sides=FightManager.Instance.statuses.Values.Where(Alive).Distinct().ToDictionary(s=>s,EffectiveSide);
             }
             activeSlot=slot;
+            BindDeclaredSlot(a,slot,card);
             if(scopes.IsAuthority&&TempDataManager.Instance?.RoleStatusMap is { } map)
             {
                 var owners=map.Where(k=>k.Value!=null&&k.Value.Contains(model.InstanceId)).Select(k=>k.Key).Distinct().ToArray();
@@ -202,7 +204,9 @@ namespace Aura.Core.Companions
             if(skip&&slot!=null)slot.SkippedExecutor=card.dataConfig.scriptExecutor;
             if(chosen?.FirstOrDefault() is StatusManager t)target=t;
             string executor=RoleTable.Instance?.Id??"";long sequence=slot?.Number??++a.LocalSlots;
-            var fact=new CompanionActionFact(Hash(d.Token,Invariant(sequence),card.dataConfig.data["Id"]),a.Unit,slot!=null?slot.Owner:Player(d.Owner),slot!=null?slot.Controller:Player(d.Controller),
+            string factId=Hash(d.Token,Invariant(sequence),card.dataConfig.data["Id"]);
+            if(!redirected&&slot?.IntentKey.Length>0&&intentWitnesses.TryGetValue((a.Unit.Battle,factId),out var declared)&&IntentFirst(a,declared) is StatusManager actual)target=actual;
+            var fact=new CompanionActionFact(factId,a.Unit,slot!=null?slot.Owner:Player(d.Owner),slot!=null?slot.Controller:Player(d.Controller),
                 slot?.Team??d.Team,slot?.Side??d.Side,d.Individual.Length>0?d.Individual:null,card.dataConfig.data["Id"],skip?null:target?.InstanceId,executor,skip)
                 {ControlStep=slot!=null?slot.ControlOrigin:d.ControlSlots>0&&d.ControlOrigin.Length>0?d.ControlOrigin:null,
                  BorrowedStep=slot!=null?slot.FormOrigin:d.FormSlots>0&&d.FormOrigin.Length>0?d.FormOrigin:null};

@@ -17,7 +17,9 @@ namespace Aura.Core.Content.Catalog
             var result=new List<string>{typeof(ScriptExecutor).Module.ModuleVersionId.ToString("N"),type.ToString(),id,JsonConvert.SerializeObject(fields)};
             // An override can attach a script from a second registered package. Freeze both its owners and referenced runtime implementations.
             var providers=new HashSet<string>(StringComparer.Ordinal);
-            if(rows.TryGetValue((type==DataType.Relic?ContentKind.Relic:type==DataType.Card?ContentKind.Card:type==DataType.Buff?ContentKind.Buff:ContentKind.Blessing,id),out var entry))
+            var kind=type switch {DataType.Relic=>ContentKind.Relic,DataType.Card=>ContentKind.Card,DataType.Buff=>ContentKind.Buff,
+                DataType.EnemyCard=>ContentKind.EnemyIntent,_=>ContentKind.Blessing};
+            if(rows.TryGetValue((kind,id),out var entry))
             {providers.Add(entry.Id.Provider.Value);foreach(string owner in entry.Owners.Values)providers.Add(owner);}
             foreach(var package in packages.Values.OrderBy(p=>p.Provider,StringComparer.Ordinal))
             {

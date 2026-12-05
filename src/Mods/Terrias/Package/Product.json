@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "productId": "Terrias",
-  "productVersion": "0.1.75",
+  "productVersion": "0.1.76",
   "requiredApi": {
-    "minInclusive": "0.1.75",
+    "minInclusive": "0.1.76",
     "maxExclusive": "0.2.0"
   },
   "modules": [
@@ -43,7 +43,8 @@
         "Rewards.CheckedCardPrizes",
         "Companions.EntryCards",
         "Companions.FamiliarTraining",
-        "Companions.EquipmentDraw"
+        "Companions.EquipmentDraw",
+        "Companions.IntentCatalog"
       ],
       "optionalCapabilities": []
     },
@@ -752,6 +753,8 @@
     {"source": "src/resource/Terrias/ModResource/Images/Buff/Terrias/afterglow_omen.png", "target": "ModResource/Images/Buff/Terrias/afterglow_omen.png"},
     {"source": "src/resource/Terrias/Resources/Media/Scenery/scorching_canopy.png", "target": "Resources/Media/Scenery/scorching_canopy.png"},
     {"source": "src/resource/Terrias/Resources/Media/Scenery/samsara_garden.png", "target": "Resources/Media/Scenery/samsara_garden.png"},
-    {"source": "src/resource/Terrias/Resources/Media/Scenery/moon_domain.png", "target": "Resources/Media/Scenery/moon_domain.png"}
+    {"source": "src/resource/Terrias/Resources/Media/Scenery/moon_domain.png", "target": "Resources/Media/Scenery/moon_domain.png"},
+    {"source": "src/resource/Terrias/Resources/Companions/spirit-intents.json", "target": "Resources/Companions/spirit-intents.json"},
+    {"source": "src/resource/Terrias/Resources/Companions/projection-intents.json", "target": "Resources/Companions/projection-intents.json"}
   ]
 }

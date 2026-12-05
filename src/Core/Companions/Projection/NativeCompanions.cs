@@ -22,6 +22,7 @@ namespace Aura.Core.Companions
             AttachEquipmentBattle();
             AttachControlMarkers();
             AttachRoleActions();
+            AttachIntentPlanner();
             CommonCardItem.UseChecker.Add(AllowCarry);
             Hook(typeof(Partner),nameof(Partner.Init),post:nameof(CarryBodyBorn),args:new[]{typeof(DataConfig),typeof(float),typeof(int)});
             Hook(typeof(Fight_Win),"Init",nameof(GrowthOutcome));
@@ -177,6 +178,7 @@ namespace Aura.Core.Companions
                 if(!units.Contains(entry.Id)){units.Add(entry.Id);entry.Map=units;entry.Inserted=true;}
             }
             active.world.BeforePartnerScripts(__instance,entry.Owner);
+            if(active.world.InstallIntentDeck(__instance))return false;
             if(!active.captureDecks.TryGetValue(__instance,out var deck))return true;
             foreach(string id in deck)AddCard(__instance.FightAction,__instance,id,DataType.EnemyCard);return false;
         }

@@ -1,0 +1,35 @@
+using System;
+using Aura.Core.Api.Companions;
+using Aura.Core.Api.Content;
+using Aura.Core.Api.Hosting;
+using Aura.Core.Api.Operations;
+
+namespace Terrias.Companions;
+
+internal static class SpiritIntents
+{
+    private const string Collection="Terrias/Spirits",Table="Companion.SpiritIntents";
+    private const string Sha="ad9beb96ad20f610ef7711ee43414257bf8d25e541fc84e34e17102f01fc3f8b";
+    internal static Result<Unit> Register(ICoreSession session,ScopeRef scope)
+    {
+        var content=session.GetService<IContentApi>();if(!content.IsSuccess)return Result<Unit>.Failure(content.Error);
+        var assets=session.GetService<IResourceApi>();if(!assets.IsSuccess)return Result<Unit>.Failure(assets.Error);
+        var api=session.GetService<ICompanionIntentApi>();if(!api.IsSuccess)return Result<Unit>.Failure(api.Error);
+        string[] rows={"intent_adapter","common_probing_strike","common_temporary_ward","common_emergency_heal","common_focused_chant",
+            "common_weakening_mark","common_breaking_strike","common_guardian_ward","common_life_stream","common_magic_reflow","common_armor_break_mark",
+            "common_swift_pierce","common_astral_veil","common_life_echo","common_overflow_conversion","common_lockdown_seal"};
+        foreach(var row in rows)
+        {
+            var declared=content.Value.RegisterContent(new ContentDefinition("Spirit.Intent."+row,ContentKind.EnemyIntent,packageRow:new NativeTableRow("terrias","enemycard_spirit_"+row)));
+            if(declared.IsSuccess)continue;
+            var native=content.Value.GetCardTable(new ContentQuery(scope,ContentKind.EnemyIntent));
+            if(declared.Error.Code==CoreErrorCode.SourceUnavailable&&native.IsSuccess&&native.Value.Rows.Count==0)break;
+            return Result<Unit>.Failure(declared.Error);
+        }
+        var version=new Version(1,0,0);
+        var file=assets.Value.RegisterResource(new ResourceDescriptor(Table,ResourceKind.Text,version,"Resources/Companions/spirit-intents.json",Sha,ResourceSyncPolicy.SyncFromHost));
+        if(!file.IsSuccess)return Result<Unit>.Failure(file.Error);
+        var reg=api.Value.RegisterCatalog(new CompanionIntentCatalog("SpiritIntents",Collection,new PublishedResourceRef(new ResourceId(session.Provider,Table),version,Sha)));
+        return reg.IsSuccess?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(reg.Error);
+    }
+}

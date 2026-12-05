@@ -15,8 +15,9 @@ namespace Aura.Core.Companions
         private sealed class ActionWire
         {
             public string Id="",Native="",Token="",Owner="",Controller="",Individual="",Card="",Target="",Executor="";
-            public string Room="";public long Membership,Slot;public CombatTeam Team,Side;public bool Skipped;
+            public string Room="",IntentKey="",IntentResult="";public long Membership,Slot;public CombatTeam Team,Side;public bool Skipped;
             public string? ControlOrigin,FormOrigin;
+            public IntentWrite[] TargetWrites=Array.Empty<IntentWrite>();
             [JsonIgnore] public bool CheckTarget;
         }
         private readonly Dictionary<(ScopeRef,string),ActionWire> reports=new Dictionary<(ScopeRef,string),ActionWire>();
@@ -46,6 +47,10 @@ namespace Aura.Core.Companions
                 return Fail<Unit>(CoreErrorCode.NotAuthorized,"The report differs from the host's original card, owner, controller, side or execution endpoint.");
             if(original.CheckTarget&&(original.Skipped!=f.Skipped||original.Target!=f.Target))
                 return Fail<Unit>(CoreErrorCode.Conflict,"The original action's frozen target or skip decision differs from the host witness.");
+            if(f.IntentKey.Length>0&&(!intentWitnesses.TryGetValue((c.Scope,f.Id),out var plan)||f.IntentKey!=plan.Key||plan.Room!=room||
+                plan.Members!=roomGeneration||f.Skipped||f.IntentResult is not ("Applied" or "NeedsReconciliation" or "AwaitingTargets")||
+                !actors.TryGetValue((c.Scope,f.Native),out var actor)||!ValidReportedWrites(actor,plan,f)))
+                return Fail<Unit>(CoreErrorCode.Conflict,"回报与房主批准的原精灵意图不符。");
             if(reports.TryGetValue((c.Scope,f.Id),out var prior)&&JsonConvert.SerializeObject(prior)!=JsonConvert.SerializeObject(f))
                 return Fail<Unit>(CoreErrorCode.Conflict,"The original action has different evidence.");
             return Ok();
@@ -53,7 +58,10 @@ namespace Aura.Core.Companions
         private Result<string> StageReport(IStagingContext stage,NetworkActionContext<ActionWire> command)
         {
             var r=operations.StageMemory(authority!,stage,"companion/action/"+command.Payload.Id,()=>CheckReport(command),()=>
-            {var f=command.Payload;reports[(command.Scope,f.Id)]=f;ImportAction(command.Scope,f);dirty=true;});
+            {var f=command.Payload;reports[(command.Scope,f.Id)]=f;ImportAction(command.Scope,f);
+             if(f.IntentKey.Length>0&&intentWitnesses.TryGetValue((command.Scope,f.Id),out var plan)&&actions.TryGetValue((command.Scope,f.Id),out var fact)&&
+                 actors.TryGetValue((command.Scope,f.Native),out var actor))FinishOrRoute(command.Scope,actor,fact,plan,f.IntentResult,f.TargetWrites);
+             dirty=true;});
             return r.IsSuccess?Result<string>.Success("{}"):Result<string>.Failure(r.Error);
         }
         private void ImportAction(ScopeRef b,ActionWire f)
@@ -69,6 +77,9 @@ namespace Aura.Core.Companions
             if(scope.Kind==ScopeKind.Adventure){var key=AdventureKey(scope);if(key.IsSuccess){values["save"]=key.Value;try{WriteGrowthProjection(values,member,key.Value);}catch(Exception e){GrowthIssue(e);}}return values;}
             if(scope.Kind!=ScopeKind.Battle)return values;
             WriteCarryCards(scope,member,values);
+            foreach(var item in intentWriteOrders.Where(i=>i.Key.Scope.Equals(scope)&&i.Value.Recipient==member))values["intent-write/"+item.Key.Id]=JsonConvert.SerializeObject(item.Value);
+            foreach(var outcome in intentOutcomes.Where(i=>i.Key.Scope.Equals(scope)))values["intent-result/"+outcome.Key.Key]=outcome.Value?"ok":"rejected";
+            foreach(var item in intentPlayerProofs.Where(t=>t.Key.Scope.Equals(scope)))values["intent-player/"+item.Key.Member]=JsonConvert.SerializeObject(item.Value);
             foreach(var pair in roleCompletions.Where(p=>p.Key.Scope.Equals(scope)))values["role-done/"+pair.Value.Key]=JsonConvert.SerializeObject(pair.Value);
             foreach(var item in cardTargets.Where(t=>t.Key.Battle.Equals(scope)))values["target/"+item.Key.Instance]=JsonConvert.SerializeObject(item.Value);
             foreach(var row in actors.Values.Where(a=>a.Unit.Battle.Equals(scope)).Select(a=>a.Data)
@@ -86,6 +97,10 @@ namespace Aura.Core.Companions
             if(scope.Kind!=ScopeKind.Battle)return;
             foreach(var item in delta)
             {
+                if(item.Key.StartsWith("intent-write/",StringComparison.Ordinal)){ReadOwnedWrite(scope,item.Key.Substring(13),item.Value);continue;}
+                if(item.Key.StartsWith("intent-result/",StringComparison.Ordinal))
+                {var key=item.Key.Substring(14);if(Digest(key)&&item.Value is "ok" or "rejected"){intentOutcomes[(scope,key)]=item.Value=="ok";foreach(var d in plannerDecks.Values.Where(v=>v.Used.Contains(key)))d.Executed[key]=item.Value=="ok";}continue;}
+                if(item.Key.StartsWith("intent-player/",StringComparison.Ordinal)){AcceptIntentPlayer(scope,item.Key.Substring(14),item.Value);continue;}
                 if(item.Key.StartsWith("role-done/",StringComparison.Ordinal)){ReadRoleCompletion(scope,item.Key.Substring(10),item.Value);continue;}
                 if(item.Key.StartsWith("carry/",StringComparison.Ordinal)){ReadCarryCard(scope,item.Key.Substring(6),item.Value);continue;}
                 if(item.Key.StartsWith("target/",StringComparison.Ordinal)){AcceptCardTarget(scope,item.Key.Substring(7),item.Value);continue;}
@@ -148,6 +163,8 @@ namespace Aura.Core.Companions
             if(actor!=null&&actor.VerifiedReplica&&actor.Data.Token!=d.Token&&ReferenceEquals(actor.Model,model)&&Same(live.Unit,actor.Unit))return;
             if(actor!=null&&actor.VerifiedReplica&&actor.Data.Token==d.Token&&(!ReferenceEquals(actor.Model,model)||!Same(live.Unit,actor.Unit)))return;
             Install(scope,live.Unit,d);actor=actors[(scope,d.Native)];actor.VerifiedReplica=true;
+            if(model is Partner declared&&d.CapturedForm&&d.IntentDeckSource.Length!=0&&InstallIntentDeck(declared))
+            {if(d.IntentState!=null)RestoreIntentState(actor,d.IntentState,d.IntentRemaining);RetainDeliveryOrigins(actor);}
             if(model is Partner roleBody&&d.RoleCareer.Length!=0&&actor.AppliedRole!=d.RoleSource)
             {n.RoleAppearance(roleBody,d.RoleCareer,d.RoleModel);actor.AppliedRole=d.RoleSource;}
             string form=FormKey(d);
@@ -167,6 +184,8 @@ namespace Aura.Core.Companions
             if(Battle is not ScopeRef b)return;
             try{TickCarryCards(b);}catch(Exception error){log("event=companion.entry-card-unavailable reason="+error.GetBaseException().Message);}
             RefreshCardTargets(b);
+            RefreshIntentPlayers(b);
+            TickIntentWrites(b);
             if(scopes.IsAuthority)foreach(var actor in actors.Values.Where(a=>a.Unit.Battle.Equals(b)&&a.ControlMarker!=null).ToArray())ObserveControlMarker(actor);
             if(scopes.IsAuthority)foreach(var actor in actors.Values.Where(a=>a.Unit.Battle.Equals(b)&&a.CancelledMarker!=null).ToArray())RetryCancelledMarker(actor);
             if(!scopes.IsAuthority)
