@@ -118,6 +118,7 @@ namespace Aura.Core.Combat.Cards
             if(!b.Entries.TryGetValue(op,out var previous) || index<0 || index>=previous.Lines.Count)return;
             var rows=previous.Lines.ToArray();rows[index]=line;b.Entries[op]=new HandEntryReceipt(op,rows);
         }
+        internal event Action<ScopeRef,OwnerRef,string,string,string>? NativeHandEntered;
         internal void Entered(string instance,string definition)
         {
             var scope=Current;if(!scope.HasValue)return;
@@ -134,6 +135,7 @@ namespace Aura.Core.Combat.Cards
             }
             string id="hand/"+Guid.NewGuid().ToString("N");
             Append(scope.Value,id,CombatCardPoints.EnteredHand,new CombatCardFact(scope.Value,Player,instance,definition,id,CardZone.Hand));
+            NativeHandEntered?.Invoke(scope.Value,Player,instance,definition,id);
         }
         internal void Pump()
         {

@@ -24,7 +24,8 @@ namespace Aura.Core.Combat.Cards
             public string? Target;
             public string? TargetGeneration;
             public int Debit,Effects;
-            public bool Delayed;
+            public bool Delayed,HandCondition;
+            public string? OwnerObservations;
         }
         private sealed class Outbox
         {
@@ -41,6 +42,9 @@ namespace Aura.Core.Combat.Cards
         private readonly Dictionary<(ScopeRef,string),Outbox> outbox=new Dictionary<(ScopeRef,string),Outbox>();
         private string room="";
         internal event Action<ScopeRef,PublicCardPlay>? RecordPayment;
+        internal Func<ScopeRef,string,bool>? ReadOriginalHandCondition;
+        internal Func<ScopeRef,string,string?>? ReadOriginalOwnerObservations;
+        internal Action<ScopeRef,OwnerRef,string,string>? ReceiveOriginalOwnerObservations;
         internal event Action<ScopeRef,OwnerRef,string,string,string,string?>? RecordPhysicalPlay;
         internal event Action<ScopeRef,OwnerRef,string,string,string>? RecordDenial;
         internal void AttachNetwork(NetworkActionService network)
@@ -67,7 +71,7 @@ namespace Aura.Core.Combat.Cards
         {foreach(var k in publicRows.Keys.Where(k=>k.Item1.Equals(scope)).ToArray())publicRows.Remove(k);foreach(var k in outbox.Keys.Where(k=>k.Item1.Equals(scope)).ToArray())outbox.Remove(k);}
         private static bool ValidPayment(Payment? p)=>p!=null&&Guid.TryParseExact(p.Play,"N",out _)&&p.Definition!=null&&p.Definition.Length>0&&p.Definition.Length<=180&&
             !p.Definition.Any(char.IsControl)&&(p.Target==null||p.Target.Length>0&&p.Target.Length<=150&&!p.Target.Any(char.IsControl))&&
-            (p.TargetGeneration==null||p.Target!=null&&NetworkCommandWire.Digest(p.TargetGeneration))&&p.Debit>=0&&p.Effects>=0&&p.Effects<=4096;
+            (p.TargetGeneration==null||p.Target!=null&&NetworkCommandWire.Digest(p.TargetGeneration))&&(p.OwnerObservations==null||p.OwnerObservations.Length<=8192)&&p.Debit>=0&&p.Effects>=0&&p.Effects<=4096;
         private static string Identity(OwnerRef player,string play)=>player.Id+"/"+play;
         private Result<Unit> ValidatePayment(NetworkActionContext<Payment> command)
         {
@@ -76,27 +80,29 @@ namespace Aura.Core.Combat.Cards
                 command.IntentId!="card-pay/"+p.Play+"/"+p.Effects || transport?.CurrentMembership.Members.Contains(command.Player.Id)!=true)
                 return CostLedger.Fail(CoreErrorCode.NotAuthorized,"The payment evidence is outside the authenticated actor's current battle.");
             var key=(command.Scope,Identity(command.Player,p.Play));
-            if(publicRows.TryGetValue(key,out var old) && (old.Definition!=p.Definition || old.Paid!=p.Debit || old.Delayed!=p.Delayed||old.TargetInstance!=p.Target||old.TargetGeneration!=p.TargetGeneration))
+            if(publicRows.TryGetValue(key,out var old) && (old.Definition!=p.Definition || old.Paid!=p.Debit || old.Delayed!=p.Delayed||old.TargetInstance!=p.Target||old.TargetGeneration!=p.TargetGeneration||old.OriginalHandCondition!=p.HandCondition))
                 return CostLedger.Fail(CoreErrorCode.Conflict,"The original accepted card or debit differs.");
             return CostLedger.Ok();
         }
         private Result<string> AcceptPayment(IStagingContext stage,NetworkActionContext<Payment> c)
         {
-            var p=c.Payload;var key=(c.Scope,Identity(c.Player,p.Play));var row=new PublicCardPlay(c.Player,p.Play,p.Definition,p.Debit,p.Effects,p.Delayed,p.Target,p.TargetGeneration);
+            var p=c.Payload;var key=(c.Scope,Identity(c.Player,p.Play));var row=new PublicCardPlay(c.Player,p.Play,p.Definition,p.Debit,p.Effects,p.Delayed,p.Target,p.TargetGeneration,p.HandCondition);
             var staged=operations.StageMemory(networkOwner!,stage,"combat/public-card/"+key.Item2,()=>ValidatePayment(c),()=>
             {
                 if(!publicRows.TryGetValue(key,out var old)||old.ExecutedEffects<p.Effects)publicRows[key]=row;
-            },()=>{RecordPayment?.Invoke(c.Scope,publicRows[key]);transport?.ProjectionsChanged();Log($"event=combat.public-card-accepted scope={c.Scope.InstanceId} player={c.Player.Id} play={p.Play} effects={p.Effects}");});
+            },()=>{if(p.OwnerObservations!=null)ReceiveOriginalOwnerObservations?.Invoke(c.Scope,c.Player,p.Play,p.OwnerObservations);
+                RecordPayment?.Invoke(c.Scope,publicRows[key]);transport?.ProjectionsChanged();Log($"event=combat.public-card-accepted scope={c.Scope.InstanceId} player={c.Player.Id} play={p.Play} effects={p.Effects}");});
             return staged.IsSuccess?Result<string>.Success(new JObject{["play"]=p.Play,["effects"]=p.Effects}.ToString(Formatting.None)):Result<string>.Failure(staged.Error);
         }
         private void Publish(PlayAttempt attempt)
         {
             var b=attempt.Battle;
             RecordPhysicalPlay?.Invoke(b.Scope,b.Owner,attempt.Play,attempt.Cost.InstanceId,attempt.Definition,attempt.Target);
-            var p=new Payment{Play=attempt.Play,Definition=attempt.Definition,Debit=attempt.Debit,Effects=attempt.Steps.Count,Delayed=attempt.Delayed,Target=attempt.Target,TargetGeneration=attempt.TargetGeneration};
+            var p=new Payment{Play=attempt.Play,Definition=attempt.Definition,Debit=attempt.Debit,Effects=attempt.Steps.Count,Delayed=attempt.Delayed,Target=attempt.Target,TargetGeneration=attempt.TargetGeneration,
+                HandCondition=ReadOriginalHandCondition?.Invoke(b.Scope,attempt.Play)==true,OwnerObservations=ReadOriginalOwnerObservations?.Invoke(b.Scope,attempt.Play)};
             if(transport==null || !transport.CurrentMembership.Connected || transport.CurrentMembership.IsHost)
             {
-                var paid=new PublicCardPlay(b.Owner,p.Play,p.Definition,p.Debit,p.Effects,p.Delayed,p.Target,p.TargetGeneration);
+                var paid=new PublicCardPlay(b.Owner,p.Play,p.Definition,p.Debit,p.Effects,p.Delayed,p.Target,p.TargetGeneration,p.HandCondition);
                 publicRows[(b.Scope,Identity(b.Owner,p.Play))]=paid;RecordPayment?.Invoke(b.Scope,paid);
                 transport?.ProjectionsChanged();return;
             }

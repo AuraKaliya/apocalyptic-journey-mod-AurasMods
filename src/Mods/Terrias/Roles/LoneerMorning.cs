@@ -70,6 +70,7 @@ internal static partial class LoneerMorning
                 }
                 break;
             case CareerMoment.RoundStarted:
+                if(t.HasCareer&&t.Cooldown(Prayer)>0)t.SetCooldown(Prayer,t.Cooldown(Prayer)-1);
                 t.SetBattleValue("OneCost",0);EquipmentRound(t);
                 string prelude=t.ReadText("伏谱");t.WriteText("伏谱","");
                 foreach(char note in prelude)t.Give(NoteCard(note));break;

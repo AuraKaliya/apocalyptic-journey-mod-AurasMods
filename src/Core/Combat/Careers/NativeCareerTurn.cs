@@ -13,7 +13,7 @@ namespace Aura.Core.Combat.Careers
 {
     internal sealed partial class CareerRuleService
     {
-        private sealed partial class Turn:ICareerBoardTurn,ICareerUnitTargets
+        private sealed partial class Turn:ICareerWorldTurn,ICareerUnitTargets
         {
             private readonly CareerRuleService host;
             private readonly Active active;

@@ -238,8 +238,9 @@ namespace Aura.Core.Api.Combat.Cards
         public bool Delayed { get; }
         public string? TargetInstance { get; }
         public string? TargetGeneration { get; }
-        internal PublicCardPlay(OwnerRef player,string play,string definition,int debit,int effects,bool delayed,string? targetInstance=null,string? targetGeneration=null)
-        {Player=player;PlayId=play;Definition=definition;Paid=debit;ExecutedEffects=effects;Delayed=delayed;TargetInstance=targetInstance;TargetGeneration=targetGeneration;}
+        internal bool OriginalHandCondition { get; }
+        internal PublicCardPlay(OwnerRef player,string play,string definition,int debit,int effects,bool delayed,string? targetInstance=null,string? targetGeneration=null,bool originalHandCondition=false)
+        {Player=player;PlayId=play;Definition=definition;Paid=debit;ExecutedEffects=effects;Delayed=delayed;TargetInstance=targetInstance;TargetGeneration=targetGeneration;OriginalHandCondition=originalHandCondition;}
     }
     public static class CombatCardPoints
     {

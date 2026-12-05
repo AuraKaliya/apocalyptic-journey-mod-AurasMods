@@ -173,6 +173,7 @@ namespace Aura.Core.Combat.Careers
             try
             {
                 if(moment==CareerMoment.BuffCleared&&executor?.Self!=null)PartyBuffRemoved(executor);
+                if((moment==CareerMoment.BuffApplied||moment==CareerMoment.BuffCleared)&&executor?.Self!=null)ObserveRoundBuff(executor,moment);
                 if(executor?.Self==null||!ReferenceEquals(executor.Self,FightPlayer.Instance?.Status)||RoleTable.Instance?.Career?.scriptExecutor is not ScriptExecutor career)return;
                 var id=executor.Id;
                 foreach(var d in declarations.Values.ToArray())
@@ -211,6 +212,7 @@ namespace Aura.Core.Combat.Careers
         {if(owner.Equals(scopes.LocalPlayer))foreach(var a in active.Values.ToArray())if(!a.Battle.HasValue||a.Battle.Value.Equals(battle))Send(a,moment,definition,null,debit,tags);}
         private void Tick()
         {
+            TickFields();
             TickPartyCards();
             foreach(var visible in dirtyBoards.ToArray())
             {
@@ -228,11 +230,13 @@ namespace Aura.Core.Combat.Careers
         }
         private void Released(ScopeRef scope)
         {
+            ReleaseFields(scope);ReleasePower(scope);
             foreach(var a in active.Values.Where(a=>a.Battle?.Equals(scope)==true).ToArray())End(a);ReleaseNetwork(scope);ReleasePartyCards(scope);dirtyBoards.Remove(scope);
         }
         private void End(Active a){active.Remove(a.Rule.Spec.Career);a.Ended=true;EventCenter.Instance?.Clear(a);}
         internal void Close()
         {
+            CloseFields();
             if(ReferenceEquals(CareerScriptBridge.Current,this))CareerScriptBridge.Current=null;
             cards.CareerPrices=null;
             cards.CareerPhysicalTags=null;

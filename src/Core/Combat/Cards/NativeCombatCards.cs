@@ -29,6 +29,13 @@ namespace Aura.Core.Combat.Cards
         private int turn;
         private int managed;
         internal NativeCombatCards(CombatCardService world)=>this.world=world;
+        internal string? PhysicalSource(IScriptExecutor script)
+        {
+            var a=Active();
+            if(a?.Play!=null&&ReferenceEquals(a.Item?.scriptExecutor,script))return a.Play.Cost.InstanceId;
+            var matching=FightUI.cardItemList.Where(i=>i!=null&&ReferenceEquals(i.scriptExecutor,script)).ToArray();
+            return matching.Length==1?ControlId(matching[0]):null;
+        }
         private static FightUI? UI=>UIManager.Instance==null?null:UIManager.Instance.GetUI<FightUI>("FightUI");
         private static string Definition(DataConfig data)=>data.data.TryGetValue("Id",out var id)?id:"";
         private string Identity(DataConfig data)

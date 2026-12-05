@@ -74,7 +74,7 @@ namespace Aura.Core.Combat.Cards
         {
             foreach(var attempt in attempts)Restore(attempt);
             attempts.Clear();effects.Clear();known.Clear();identities.Clear();bindings.Clear();adventureIds.Clear();creating.Clear();
-            numerics.Clear();specifics.Clear();StopObserving();world.EndEffect((null,null));turn=0;
+            numerics.Clear();specifics.Clear();creationBaselines.Clear();StopObserving();world.EndEffect((null,null));turn=0;
         }
         private static void Call(Action<NativeCombatCards> action)
         {var h=current;if(h==null)return;try{action(h);}catch(Exception e){h.world.Log("event=combat.card-native-failed reason="+e.GetBaseException().Message);}}
@@ -166,12 +166,24 @@ namespace Aura.Core.Combat.Cards
                 }
             h.world.Finish(p);h.world.Pump();
         });
-        private static void Building(ModHookContext c)=>Call(h=>{if(c.Arguments.Length==1&&c.Arguments[0] is DataConfig d)h.creating.Add(d);});
+        private readonly Dictionary<DataConfig,Stack<HashSet<CardItem>>> creationBaselines=new Dictionary<DataConfig,Stack<HashSet<CardItem>>>();
+        private readonly System.Runtime.CompilerServices.ConditionalWeakTable<CardItem,object> countedViews=new System.Runtime.CompilerServices.ConditionalWeakTable<CardItem,object>();
+        private static void Building(ModHookContext c)=>Call(h=>
+        {
+            if(c.Arguments.Length!=1||c.Arguments[0] is not DataConfig d)return;
+            if(!h.creationBaselines.TryGetValue(d,out var stack))h.creationBaselines[d]=stack=new Stack<HashSet<CardItem>>();
+            stack.Push(new HashSet<CardItem>(FightUI.cardItemList.Where(v=>v!=null&&ReferenceEquals(v.dataConfig,d))));h.creating.Add(d);
+        });
         private static void Built(ModHookContext c)=>Call(h=>
         {
             if(c.Arguments.Length!=1 || !(c.Arguments[0] is DataConfig d))return;
-            h.creating.Remove(d);
-            if(FightUI.cardItemList.LastOrDefault(c=>c!=null && ReferenceEquals(c.dataConfig,d)) is { } control){h.world.Entered(h.ControlId(control),Definition(d));h.DrawCost(control,false);}
+            if(!h.creationBaselines.TryGetValue(d,out var stack)||stack.Count==0)return;
+            var old=stack.Pop();if(stack.Count==0){h.creationBaselines.Remove(d);h.creating.Remove(d);}
+            var built=FightUI.cardItemList.Where(v=>v!=null&&ReferenceEquals(v.dataConfig,d)&&!old.Contains(v)&&!h.countedViews.TryGetValue(v,out _)).ToArray();
+            if(built.Length==1)
+            {
+                var control=built[0];h.countedViews.Add(control,new object());h.world.Entered(h.ControlId(control),Definition(d));h.DrawCost(control,false);
+            }
             h.queuedIds.Remove(d);
         });
         private static void Turn(ModHookContext c)=>Call(h=>{h.turn++;h.world.Pump();h.RefreshCosts();});

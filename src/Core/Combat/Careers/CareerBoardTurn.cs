@@ -54,7 +54,7 @@ namespace Aura.Core.Combat.Careers
         }
         private readonly List<Func<bool>> waitingForHand=new List<Func<bool>>();
         internal void ConfigureBoard(ChoiceRouter choices,RandomStreams random,OperationCoordinator ledger,CombatEffectsService effects)
-        {choiceRouter=choices;streams=random;transactions=ledger;cards.CareerPrices=Prices;boardEffects=effects;effects.RecordOutcome+=OnSettledBuff;ConfigurePartyCards();
+        {choiceRouter=choices;streams=random;transactions=ledger;cards.CareerPrices=Prices;boardEffects=effects;effects.RecordOutcome+=OnSettledBuff;ConfigurePartyCards();ConfigureFields();
             cards.CareerPhysicalTags=id=>cards.Current is ScopeRef scope&&physicalTags.TryGetValue((scope,id),out var overlay)?
                 overlay.Sources.Values.SelectMany(s=>s.Tags).Distinct(StringComparer.Ordinal).ToArray():Array.Empty<string>();}
         private static CareerBuffPolarity Polarity(string id)
@@ -264,7 +264,7 @@ namespace Aura.Core.Combat.Careers
                 string identity=active.Rule.Spec.Career+"/"+pool,sourceSeed=Battle.InstanceId+"/"+Player.Id+"/"+identity;
                 ulong seed=ulong.Parse(AtomicFileStore.Key(sourceSeed).Substring(0,16),NumberStyles.HexNumber,CultureInfo.InvariantCulture);
                 var stream=api.OpenStream(Battle,Player,identity,seed,null).Value;
-                string? origin=CombatCardService.CurrentEffectStep??host.cards.DispatchPlay;
+                string? origin=Moment==CareerMoment.FieldResolved?OriginalAction:CombatCardService.CurrentEffectStep??host.cards.DispatchPlay;
                 string intent=origin==null?Guid.NewGuid().ToString("N"):AtomicFileStore.Key(JsonConvert.SerializeObject(new[]{active.Rule.Spec.Career,
                     Definition,Moment.ToString(),origin,pool,(++randomCall).ToString(CultureInfo.InvariantCulture)}));
                 var operations=host.transactions.Bind(source);var start=operations.BeginOperation(new OperationRequest(Battle,"career/rng/"+intent,Player,"career.draw",
