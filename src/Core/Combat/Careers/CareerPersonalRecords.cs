@@ -92,13 +92,13 @@ internal sealed partial class CareerRuleService
         if(book.Head.Length!=0&&(Held(role,AnchorKey(field))!=book.Head||book.LastValue!=Held(role,field)))throw new InvalidOperationException("原角色与已确认的冒险记录来自不同进度。");
         return book.Pending.LastOrDefault()?.Value??Held(role,field);
     }
-    private bool ChangePersonalRecord(RoleTable role,string adventure,CareerRule rule,string provider,string action,string field,string? expected,string value,
+    private bool ChangePersonalRecord(RoleTable role,string adventure,string source,string provider,string action,string field,string? expected,string value,
         CareerStatusFields fields,Func<bool> apply,Func<string> observe)
     {
         var j=PersonalJournal(adventure,role.Id,field);
         if(j.Completed.Contains(action)||j.Pending.Any(r=>r.Action==action&&r.After==ContentHash(value)&&r.Phase=="Applied"))return false;
         if(expected!=ReadPersonalRecord(role,adventure,field))throw new InvalidOperationException("原面相记录已改变。");
-        var delta=new RecordChange{Adventure=adventure,Actor=role.Id,Provider=provider,Career=rule.Career,Field=field,Action=action,
+        var delta=new RecordChange{Adventure=adventure,Actor=role.Id,Provider=provider,Career=source,Field=field,Action=action,
             Parent=j.Pending.LastOrDefault()?.Operation??j.Head,Before=ContentHash(expected),After=ContentHash(value),Value=value,Fields=(int)fields,
             OriginalBody=fields==CareerStatusFields.None?"":observe(),Phase="Applying"};
         delta.Operation=delta.Identity();
@@ -145,6 +145,7 @@ internal sealed partial class CareerRuleService
             if(scope.Kind==ScopeKind.Adventure&&IsFieldAuthority&&GameSaveManager.GetNowSave() is SaveInfo save&&RecordAdventureId(save) is string id&&id.Length>0)
             {
                 result["save"]=id;
+                PublishMaximumOrders(save,member,result);
                 foreach(var item in save.GameVars.Where(x=>x.Key.StartsWith(AnchorPrefix,StringComparison.Ordinal)))
                 {
                     var anchor=JsonConvert.DeserializeObject<RecordAnchor>(item.Value);
@@ -156,6 +157,7 @@ internal sealed partial class CareerRuleService
             return result;
         },(scope,delta)=>{
             if(scope.Kind!=ScopeKind.Adventure)return;
+            ReceiveMaximumOrders(scope,delta);
             if(delta.TryGetValue("save",out var id)){if(string.IsNullOrWhiteSpace(id))recordAdventureViews.Remove(scope);else recordAdventureViews[scope]=id!;}
             foreach(var pair in delta.Where(x=>x.Key.StartsWith("head/",StringComparison.Ordinal)))
             {var key=(scope,pair.Key.Substring(5));if(pair.Value==null)recordHeadViews.Remove(key);else recordHeadViews[key]=pair.Value;}
@@ -174,7 +176,7 @@ internal sealed partial class CareerRuleService
         scopes.Released+=ReleaseRecordScope;
     }
     private void ReleaseRecordScope(ScopeRef scope)
-    {recordAdventureViews.Remove(scope);if(scope.Kind==ScopeKind.Adventure){originalRecordInputs.Clear();observedHealth.Clear();durableHealthRead.Clear();trackedHealthKeys.Clear();trackedHealthRole=null;personalJournals.Clear();foreach(var key in recordHeadViews.Keys.Where(x=>x.Scope.Equals(scope)).ToArray())recordHeadViews.Remove(key);}}
+    {ReleaseMaximumOrders(scope);recordAdventureViews.Remove(scope);if(scope.Kind==ScopeKind.Adventure){originalRecordInputs.Clear();observedHealth.Clear();durableHealthRead.Clear();trackedHealthKeys.Clear();trackedHealthRole=null;personalJournals.Clear();foreach(var key in recordHeadViews.Keys.Where(x=>x.Scope.Equals(scope)).ToArray())recordHeadViews.Remove(key);}}
     private void TickPersonalRecords()
     {
         if(UnityEngine.Time.realtimeSinceStartup<recordPoll)return;recordPoll=UnityEngine.Time.realtimeSinceStartup+.5;
@@ -183,7 +185,8 @@ internal sealed partial class CareerRuleService
         string id=IsFieldAuthority?RecordAdventureId(GameSaveManager.GetNowSave()):
             recordAdventureViews.TryGetValue(adventures[0],out var actual)?actual:"";
         if(string.IsNullOrWhiteSpace(id))return;
-        foreach(string field in declarations.Values.SelectMany(d=>d.Spec.PersonalRecordFields).Distinct().ToArray())
+        PollMaximumOrders(adventures[0],role,id);
+        foreach(string field in declarations.Values.SelectMany(d=>d.Spec.PersonalRecordFields).Append(MaximumRecordField).Distinct().ToArray())
         {
             try{
                 var j=PersonalJournal(id,role.Id,field);

@@ -80,7 +80,7 @@ internal sealed partial class CareerRuleService
             Check();var role=OriginalRecordRole();ValidateRecordField(field);
             if(!Aura.Core.Adventure.Wallets.WalletNative.Digest(originalAction)||value==null||value.Length>524288||
                 (nextStatus==null)!=(fields==CareerStatusFields.None))throw new ArgumentException("The original action or record is invalid.");
-            return host.ChangePersonalRecord(role,AdventureIdentity,active.Rule.Spec,active.Rule.Provider,originalAction,field,expected,value,
+            return host.ChangePersonalRecord(role,AdventureIdentity,active.Rule.Spec.Career,active.Rule.Provider,originalAction,field,expected,value,
                 fields,()=>nextStatus==null||RestoreStatus(nextStatus,fields,excludedBuffs,replaceBattleCards),
                 ()=>RecordHash(CaptureStatus(excludedBuffs)));
         }

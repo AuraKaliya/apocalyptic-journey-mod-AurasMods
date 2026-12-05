@@ -32,8 +32,7 @@ internal sealed partial class CareerRuleService
                     var proposal=JsonConvert.DeserializeObject<RecordChange>(transfer);
                     if(proposal==null||proposal.Phase!="Applied"||!proposal.Valid()||proposal.Actor!=received.Id||receivingRecordPlayer!=received.Id||
                         proposal.Adventure!=RecordAdventureId(save)||key!=SignalKey(proposal.Field)||
-                        !service.declarations.TryGetValue(proposal.Career,out var owner)||owner.Provider!=proposal.Provider||
-                        !owner.Spec.PersonalRecordFields.Contains(proposal.Field))continue;
+                        !service.RecordSourceAvailable(save,proposal))continue;
                     if(proposal.Fields!=(int)CareerStatusFields.None&&Held(received,FactKey(proposal.Operation))!=NativeRecordFact(proposal))continue;
                     if(HasHealth(proposal))
                     {
@@ -90,7 +89,7 @@ internal sealed partial class CareerRuleService
             if(!originalRecordInputs.TryGetValue(r.Operation,out var delta)||!delta.Valid()||delta.Actor!=actor||delta.Field!=r.Field||
                 delta.Adventure!=r.Adventure||delta.Evidence()!=r.Evidence)
                 return Fail(CoreErrorCode.SourceUnavailable,"等待原角色实际提交这次面相变更。");
-            if(!declarations.TryGetValue(delta.Career,out var registration)||registration.Provider!=delta.Provider||!registration.Spec.PersonalRecordFields.Contains(delta.Field))
+            if(!RecordSourceAvailable(save,delta))
                 return Fail(CoreErrorCode.SourceUnavailable,"等待原字段的注册来源。");
             if((head?.Operation??"")!=delta.Parent||ContentHash((string?)roleFields[r.Field])!=delta.Before)
                 return Fail(CoreErrorCode.NeedsReconciliation,"原档头部与本步骤的前置记录不同。");
@@ -116,23 +115,26 @@ internal sealed partial class CareerRuleService
             }
             string serialized=JsonConvert.SerializeObject(anchor,Formatting.None);
             string? oldField=Held(native,r.Field),oldSeal=Held(native,nativeMark);
+            string? awardKey=MaximumCompletionKey(delta);
             save.GameVars.TryGetValue(stable,out string? oldAnchor);save.GameVars.TryGetValue(opMarker,out string? oldOp);
             var oldRole=save.roleTable[actor];
             try
             {
                 Put(native,r.Field,delta.Value);Put(native,nativeMark,r.Operation);save.roleTable[actor]=native;
                 save.GameVars[stable]=serialized;save.GameVars[opMarker]=r.Evidence;
+                if(awardKey!=null)save.GameVars[awardKey]=delta.Operation;
                 NativeAdventureSave.Write(save);
             }
             catch
             {
                 Put(native,r.Field,oldField);Put(native,nativeMark,oldSeal);save.roleTable[actor]=oldRole;
+                if(awardKey!=null)save.GameVars.Remove(awardKey);
                 if(oldAnchor==null)save.GameVars.Remove(stable);else save.GameVars[stable]=oldAnchor;
                 if(oldOp==null)save.GameVars.Remove(opMarker);else save.GameVars[opMarker]=oldOp;
                 throw;
             }
             var written=WalletNative.ReadAdventure(save).Data;
-            if((string?)written["GameVars"]?[stable]!=serialized||(string?)written["GameVars"]?[opMarker]!=r.Evidence||
+            if(awardKey!=null&&(string?)written["GameVars"]?[awardKey]!=delta.Operation||(string?)written["GameVars"]?[stable]!=serialized||(string?)written["GameVars"]?[opMarker]!=r.Evidence||
                 (string?)written["roleTable"]?[actor]?["SpecialVarMap"]?[nativeMark]!=r.Operation||
                 (string?)written["roleTable"]?[actor]?["SpecialVarMap"]?[r.Field]!=delta.Value||
                 anchor.Health!=null&&DiskHealth(written["roleTable"]?[actor],anchor)==null)

@@ -36,6 +36,7 @@ namespace Aura.Core.Companions
         {
             internal ScopeRef Scope;
             internal FightManager Original=null!;
+            internal FightUnit? Ending;
             internal SaveInfo Save=null!;
             internal readonly List<OriginalFamiliar> Party=new List<OriginalFamiliar>();
         }
@@ -51,7 +52,7 @@ namespace Aura.Core.Companions
         {battleCards=cards;battleEffects=effects;controllers=companions;benefits=careers;}
         private void AttachBattle()
         {
-            AttachFamiliarRescue();scopes.Changed+=OpenFamiliarBattle;scopes.Released+=ReleaseFamiliarBattle;
+            AttachFamiliarRescue();AttachFamiliarSettlement();scopes.Changed+=OpenFamiliarBattle;scopes.Released+=ReleaseFamiliarBattle;
             network.Ticked+=ReconcileBattleMarkers;battleEffects.OriginalStatusStarted+=BeginFamiliarStatus;
         }
         private void DisposeBattle()
@@ -155,6 +156,7 @@ namespace Aura.Core.Companions
                 !spec.Marker.StartsWith(owner.Provider.Value+"_",StringComparison.Ordinal)||spec.Effects.Count>64||
                 spec.RescueStatus!=null&&(!Key(spec.RescueStatus)||!spec.RescueStatus.StartsWith(owner.Provider.Value+"_",StringComparison.Ordinal)||spec.MaximumDivisor<1||
                     battleRules.Values.Any(other=>other.Rule.RescueStatus==spec.RescueStatus&&other.Key!=owner.Provider.Value+"/"+spec.Id))||
+                spec.SettlementPercent<0||spec.SettlementPercent>1000||spec.SettlementFlat<0||
                 spec.Effects.Any(e=>e==null||!Key(e.SourceStatus)||!Key(e.GrantedStatus)||e.Divisor<1||e.Amount<1)||
                 spec.Effects.GroupBy(e=>(e.SourceStatus,e.GrantedStatus)).Any(g=>g.Count()!=1))
                 return Result<Revision>.Failure(CoreErrorCode.InvalidInput,"Invalid original familiar, marker or duplicate status conversion.");

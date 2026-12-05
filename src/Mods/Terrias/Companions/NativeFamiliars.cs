@@ -36,6 +36,9 @@ internal static class NativeFamiliars
         if(!dusk.IsSuccess)return Result<Unit>.Failure(dusk.Error);
         var doll=battle.Value.Register(new FamiliarBattleRule("StarClayDoll","1","StarClayDoll","Terrias_terrias_star_clay_doll_trait",
             System.Array.Empty<FamiliarStatusReward>()).WithRescue("Terrias_terrias_star_clay_body",2));
-        return doll.IsSuccess?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(doll.Error);
+        if(!doll.IsSuccess)return Result<Unit>.Failure(doll.Error);
+        var cat=battle.Value.Register(new FamiliarBattleRule("SandroneCat","1","SandroneCat","Terrias_terrias_sandrone_cat_trait",
+            System.Array.Empty<FamiliarStatusReward>()).WithSettlementGrowth(4,1));
+        return cat.IsSuccess?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(cat.Error);
     }
 }
