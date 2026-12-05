@@ -166,12 +166,13 @@ internal sealed partial class CompanionProjectionService
             else if(e.Kind=="heal.delayed")for(int i=0;i<e.Targets.Length;i++)deck.Later.Add(new DelayedIntentHealing{Actor=actor.Data.Token,Target=e.Targets[i],TargetStamp=e.Generations[i],
                 Value=e.Value,Source=plan.Key,Plan=plan,Fact=fact,Step=Array.IndexOf(plan.Effects,e),TargetIndex=i});
         }
+        deck.Magic=(int)Math.Min(deck.Maximum,(long)deck.Magic+SetExecuted(actor.Data,deck.ById[plan.Id].Definition.Type,plan.SetSpend));
         deck.Threat=Math.Min(120,deck.Threat+plan.Threat);deck.Decay=plan.Decay;UpdateIntentFacts(actor,deck,plan,before,fact);
     }
     private void CompleteIntentWait(Actor actor,FrozenIntent plan,CompanionActionFact fact)
     {
         if(actor.Model is not Partner p||!plannerDecks.TryGetValue(p,out var deck))return;
-        int before=deck.Magic;deck.Magic=(int)Math.Min(deck.Maximum,(long)deck.Magic+1);UpdateIntentFacts(actor,deck,plan,before,fact);
+        int before=deck.Magic;deck.Magic=(int)Math.Min(deck.Maximum,(long)deck.Magic+1+SetWait(actor.Data));UpdateIntentFacts(actor,deck,plan,before,fact);
     }
     private void UpdateIntentFacts(Actor a,IntentDeck deck,FrozenIntent plan,int before,CompanionActionFact fact)
     {

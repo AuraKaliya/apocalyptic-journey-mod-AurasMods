@@ -8,6 +8,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using HarmonyLib;
 using Newtonsoft.Json.Linq;
+using Witch.UI.Window;
 
 namespace Aura.Core.Companions;
 
@@ -105,9 +106,26 @@ internal sealed partial class NativeCompanions
         object epoch=fight.TempVarsMap;bool first=true,aligned=false;
         try
         {
-            while(true)
-            {
-                if(ReferenceEquals(active,bridge)&&ReferenceEquals(FightManager.Instance,fight)&&ReferenceEquals(epoch,fight.TempVarsMap))
+            if(fight.isServer&&ReferenceEquals(active,bridge))
+             {
+                 var prepare=bridge.world.PrepareSetOwners(fight);
+                 try
+                 {
+                     while(true)
+                     {
+                         bool ready;
+                         try {ready=prepare.MoveNext();}
+                         catch(Exception e){bridge.world.GearIssue("精灵装备开轮",e);break;}
+                         if(!ready)break;
+                         yield return prepare.Current;
+                     }
+                 }
+                 finally {(prepare as IDisposable)?.Dispose();}
+                 if(!ReferenceEquals(FightManager.Instance,fight)||!ReferenceEquals(epoch,fight.TempVarsMap)||FightUI.IsReset)yield break;
+             }
+             while(true)
+             {
+                 if(ReferenceEquals(active,bridge)&&ReferenceEquals(FightManager.Instance,fight)&&ReferenceEquals(epoch,fight.TempVarsMap))
                 {
                     try
                     {

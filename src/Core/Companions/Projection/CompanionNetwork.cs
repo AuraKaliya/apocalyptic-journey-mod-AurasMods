@@ -80,6 +80,7 @@ namespace Aura.Core.Companions
             foreach(var item in intentWriteOrders.Where(i=>i.Key.Scope.Equals(scope)&&i.Value.Recipient==member))values["intent-write/"+item.Key.Id]=JsonConvert.SerializeObject(item.Value);
             foreach(var outcome in intentOutcomes.Where(i=>i.Key.Scope.Equals(scope)))values["intent-result/"+outcome.Key.Key]=outcome.Value?"ok":"rejected";
             foreach(var item in intentPlayerProofs.Where(t=>t.Key.Scope.Equals(scope)))values["intent-player/"+item.Key.Member]=JsonConvert.SerializeObject(item.Value);
+            WriteSetOwners(scope,member,values);
             foreach(var pair in roleCompletions.Where(p=>p.Key.Scope.Equals(scope)))values["role-done/"+pair.Value.Key]=JsonConvert.SerializeObject(pair.Value);
             foreach(var item in cardTargets.Where(t=>t.Key.Battle.Equals(scope)))values["target/"+item.Key.Instance]=JsonConvert.SerializeObject(item.Value);
             foreach(var row in actors.Values.Where(a=>a.Unit.Battle.Equals(scope)).Select(a=>a.Data)
@@ -101,6 +102,7 @@ namespace Aura.Core.Companions
                 if(item.Key.StartsWith("intent-result/",StringComparison.Ordinal))
                 {var key=item.Key.Substring(14);if(Digest(key)&&item.Value is "ok" or "rejected"){intentOutcomes[(scope,key)]=item.Value=="ok";foreach(var d in plannerDecks.Values.Where(v=>v.Used.Contains(key)))d.Executed[key]=item.Value=="ok";}continue;}
                 if(item.Key.StartsWith("intent-player/",StringComparison.Ordinal)){AcceptIntentPlayer(scope,item.Key.Substring(14),item.Value);continue;}
+                if(item.Key.StartsWith("gear-owner/",StringComparison.Ordinal)){ReadSetOwner(scope,item.Key.Substring(11),item.Value);continue;}
                 if(item.Key.StartsWith("role-done/",StringComparison.Ordinal)){ReadRoleCompletion(scope,item.Key.Substring(10),item.Value);continue;}
                 if(item.Key.StartsWith("carry/",StringComparison.Ordinal)){ReadCarryCard(scope,item.Key.Substring(6),item.Value);continue;}
                 if(item.Key.StartsWith("target/",StringComparison.Ordinal)){AcceptCardTarget(scope,item.Key.Substring(7),item.Value);continue;}
@@ -182,6 +184,7 @@ namespace Aura.Core.Companions
             nextScan=DateTime.UtcNow.AddMilliseconds(150).Ticks;
             try{TickGrowth();}catch(Exception error){GrowthIssue(error);}
             if(Battle is not ScopeRef b)return;
+            TickSetOwners(b);
             try{TickCarryCards(b);}catch(Exception error){log("event=companion.entry-card-unavailable reason="+error.GetBaseException().Message);}
             RefreshCardTargets(b);
             RefreshIntentPlayers(b);

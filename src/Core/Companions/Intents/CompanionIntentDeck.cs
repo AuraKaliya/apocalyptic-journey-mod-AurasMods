@@ -106,7 +106,7 @@ internal sealed partial class CompanionProjectionService
             throw new InvalidOperationException("精灵的原意图表、容量或签发技能不同。");
         actor.Data.IntentRemaining=d.Magic=Math.Max(0,Math.Min(d.Maximum,saved?.Magic??fallback));
         if(saved==null)return;
-        d.Turn=saved.Turn;d.Threat=saved.Threat;d.PreparedPercent=saved.Percent;d.PreparedCharges=saved.Charges;
+        actor.Data.SetTurn=d.Turn=saved.Turn;d.Threat=saved.Threat;d.PreparedPercent=saved.Percent;d.PreparedCharges=saved.Charges;
         d.PreviewThreat=saved.Preview;d.Decay=saved.Decay;d.ConfirmedKey=saved.ConfirmedKey;
         if(d.AwaitingKey==saved.ConfirmedKey)d.AwaitingKey="";
         d.Ready.Clear();foreach(var v in saved.Cooldowns)d.Ready[v.Key]=v.Value;

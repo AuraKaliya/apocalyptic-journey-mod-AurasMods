@@ -142,6 +142,10 @@ internal static class SpiritProgression
                         "　收回 "+entry.Withdrawals+" 次　再出战费用 +"+entry.ExtraCost+"　"+entry.Detail));
             }
             var deployed=battle.GetDeployments(ctx.Scope);
+            if(deployed.IsSuccess)foreach(var body in deployed.Value.Where(a=>a.Collection==Collection))
+                foreach(var status in body.SetStatuses)
+                    rows.Add(new ViewComponent("Set"+body.Id+status.Effect.Split('/').Last(),ComponentKind.Text,
+                        SpiritArtifactWishes.SetLabel(status.Effect)+"　"+status.Current+" / "+status.Maximum));
             var cardUnits=deployed.IsSuccess?deployed.Value.Where(x=>x.Collection==Collection).Select(x=>x.Projection.Unit.InstanceId).ToHashSet():new HashSet<string>();
             var units=projections.GetUnits(ctx.Scope);
             if(units.IsSuccess)foreach(var unit in units.Value.Where(u=>u.Owner.Equals(scopes.LocalPlayer)))

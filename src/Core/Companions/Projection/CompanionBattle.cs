@@ -72,6 +72,10 @@ namespace Aura.Core.Companions
             public int IntentEnergy,Initiative=100;
             public SortedDictionary<string,int> OpeningEffects=new(StringComparer.Ordinal);
             public SortedDictionary<string,string> OpeningSources=new(StringComparer.Ordinal);
+            public int SetTurn;
+            public long SetSettledThrough;
+            public SetIntentRule[] SetActions=Array.Empty<SetIntentRule>();
+            public SortedDictionary<string,int> SetCounters=new(StringComparer.Ordinal);
             public bool UseCarriedBody;
             public string IntentVariant="*",IntentDeckSource="";
             public string[] TrainedActions=Array.Empty<string>();
@@ -108,6 +112,7 @@ namespace Aura.Core.Companions
             RegisterCommand<DeployRequest>("Deploy",CheckDeploy,StageDeploy);
             RegisterCommand<EffectRequest>("CompanionCard",CheckEffect,StageEffect);
             RegisterCommand<WithdrawRequest>("Withdraw",CheckWithdrawal,StageWithdrawal);
+            RegisterSetOwners();
             RegisterCommand<GrowthSeat>("GrowthSeat",CheckGrowthSeat,StageGrowthSeat);
             RegisterCommand<PlayerBodyProof>("IntentPlayerBody",CheckIntentPlayer,StageIntentPlayer);
             RegisterCommand<WriteAnswer>("ConfirmIntentWrite",CheckOwnedWrite,StageOwnedWrite);
@@ -133,7 +138,7 @@ namespace Aura.Core.Companions
             liveEncounters.Clear();originalGrowthFields.Clear();verifiedEncounters.Clear();growthTickets.Clear();growthJoined.Clear();ownVerdicts.Clear();dirtyEncounters.Clear();growthArchive.Clear();scannedGrowth.Clear();
             damagedGrowth.Clear();damagedGrowthFiles.Clear();
             parties.Clear();writtenParties.Clear();readParties.Clear();failedPartyReads.Clear();paidParties.Clear();
-            actors.Clear();actions.Clear();pendingUnits.Clear();replicas.Clear();retiredUnits.Clear();cardEffects.Clear();exits.Clear();
+            setStates.Clear();actors.Clear();actions.Clear();pendingUnits.Clear();replicas.Clear();retiredUnits.Clear();cardEffects.Clear();exits.Clear();
             localRoleInputs.Clear();roleOffers.Clear();roleDecks.Clear();observedRoleTurns.Clear();roleCompletions.Clear();
             localCarries.Clear();carrySeats.Clear();carryPayments.Clear();
             baselines.Clear();entryUnavailable.Clear();saves.Clear();previousDeployment.Clear();developmentRules.Clear();cardRules.Clear();replies.Clear();issued.Clear();
@@ -147,6 +152,7 @@ namespace Aura.Core.Companions
             foreach(var k in cardTargets.Keys.Where(k=>k.Battle.Equals(s)).ToArray())cardTargets.Remove(k);
             if(s.Kind==ScopeKind.Adventure){saves.Remove(s);return;}
             if(s.Kind!=ScopeKind.Battle)return;
+            ClearSetOwners(s);
             ClearRoleBattle(s);
             CloseIntentDecks(s);
             ClearCarryCards(s);
@@ -195,6 +201,8 @@ namespace Aura.Core.Companions
                 foreach(var b in scopes.OfKind(ScopeKind.Battle))CloseBattleState(b);
                 saves.Clear();
             }
+            setStates.Clear();
+            foreach(var actor in actors.Values)actor.Data.SetSettledThrough=0;
             room=m.Connected?m.RoomId:"";roomGeneration=m.Generation;nextScan=0;
             if(m.Connected&&m.IsHost)
                 foreach(var a in actors.Values.Where(a=>a.Data.ControlSlots>0&&!m.Members.Contains(a.Data.Controller)))
@@ -301,7 +309,7 @@ namespace Aura.Core.Companions
                 var check=actor.CheckRead(battle);if(!check.IsSuccess)return Result<IReadOnlyList<CompanionDeployment>>.Failure(check.Error);
                 return Result<IReadOnlyList<CompanionDeployment>>.Success(w.actors.Values.Where(a=>a.Unit.Battle.Equals(battle)&&!a.Data.Retired&&a.Data.Individual.Length>0)
                     .Select(a=>new CompanionDeployment(a.Data.Token,a.Data.Previous.Length==0?null:a.Data.Previous,a.Data.Fingerprint,a.Data.Collection,a.Data.Individual,
-                        a.Data.Revision,w.Projection(a))).ToArray());
+                        a.Data.Revision,w.Projection(a)){SetStatuses=ReadSetStatuses(a.Data)}).ToArray());
             }
             public Result<CompanionIntent> GetUnitIntent(CombatUnitRef unit)
             {

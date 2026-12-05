@@ -28,6 +28,7 @@ internal sealed partial class CompanionProjectionService
         internal readonly List<string> Sets=new(),Evidence=new();
         internal CompanionOrigins Origins=>new(Magic,Spirit,Luck,Perception);
         internal string Fingerprint=>Hash(Evidence.ToArray());
+        internal readonly List<SetIntentRule> Actions=new();
         internal EquippedBattleStats View()=>new(Origins,Hp,Armor,Initiative,Energy,new Dictionary<string,int>(Buffs,StringComparer.Ordinal),Sets);
         internal void Add(EquipmentAttribute stat,int amount,string? buff,Func<DataType,string,string>? resolve)
         {
@@ -54,7 +55,7 @@ internal sealed partial class CompanionProjectionService
             }
         }
     }
-    private static string BattleTerms(EquipmentBattlePlan? plan)=>plan==null?"":Hash(JsonConvert.SerializeObject(plan.Stats.OrderBy(a=>a.Stat,StringComparer.Ordinal)),
+    private static string BattleTerms(EquipmentBattlePlan? plan)=>plan==null?"":Hash((plan.ReadIntentEffects?"intent-effects-v1/":"")+JsonConvert.SerializeObject(plan.Stats.OrderBy(a=>a.Stat,StringComparer.Ordinal)),
         JsonConvert.SerializeObject(plan.Sets.OrderBy(v=>v.Set,StringComparer.Ordinal).ThenBy(v=>v.Id,StringComparer.Ordinal)));
     private static void ValidateGearPlan(DrawCatalog catalog)
     {
@@ -102,6 +103,10 @@ internal sealed partial class CompanionProjectionService
             {
                 var plan=draws[pair.Key.Catalog].Registration.Definition.Battle;
                 if(plan==null)continue;
+                foreach(var action in draws[pair.Key.Catalog].SetActions.Where(s=>s.Set==pair.Key.Set&&s.Pieces<=pair.Value).OrderBy(s=>s.Pieces).ThenBy(s=>s.SourceIndex))
+                {
+                    result.Actions.Add(action);result.Sets.Add(action.Key);result.Evidence.Add(action.Signature());
+                }
                 foreach(var set in plan.Sets.Where(s=>s.Set==pair.Key.Set&&s.Pieces<=pair.Value).OrderBy(s=>s.Pieces).ThenBy(s=>s.Id,StringComparer.Ordinal))
                 {
                     result.Add(set.Attribute,set.Amount,set.NativeStatus,GearSource);

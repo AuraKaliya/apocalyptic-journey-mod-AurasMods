@@ -21,6 +21,7 @@ internal sealed partial class CompanionProjectionService
     {
         internal EquipmentDrawRegistration Registration=null!;
         internal readonly HashSet<SessionAccess> Owners=new();
+        internal readonly List<SetIntentRule> SetActions=new();
         internal readonly Dictionary<(string Stat,int Grade,bool Main),StatRange> Ranges=new();
         internal readonly Dictionary<string,int> SubWeights=new(StringComparer.Ordinal);
         internal readonly Dictionary<int,int> Grades=new();
@@ -104,6 +105,7 @@ internal sealed partial class CompanionProjectionService
             if(slots.Count!=c.MainBySlot.Count)throw new InvalidDataException("套装未提供每一个抽取部位。");
         }
         if(pieces.Select(p=>p.LocalId).Distinct(StringComparer.Ordinal).Count()!=pieces.Count)throw new InvalidDataException("装备原件身份重复。");
+        if(spec.Battle?.ReadIntentEffects==true)ReadSetIntentRules(c,doc,id,spec.Battle);
         var pools=new List<EquipmentDrawPool>();
         foreach(var pool in List(doc["pools"],1,128))
         {

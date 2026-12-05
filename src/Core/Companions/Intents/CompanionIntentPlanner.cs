@@ -17,6 +17,7 @@ internal sealed partial class CompanionProjectionService
         public long Members;
         public int Batch,Slot,Cost,ReadyTurn,Priority,Threat,Preview,Decay,TargetLife;
         public bool Wait;
+        public string[] SetSpend=Array.Empty<string>();
         public string[] Requires=Array.Empty<string>();
         public IntentPortion[] Effects=Array.Empty<IntentPortion>();
     }
@@ -84,6 +85,7 @@ internal sealed partial class CompanionProjectionService
         if(first==null||src.Eligibility=="missing-magic-at-least-2"&&deck.Maximum-deck.Magic<2||
             src.Eligibility=="no-pending-numeric-bonus"&&deck.PreparedCharges>0||
             src.Eligibility=="full-magic-and-no-overflow"&&(deck.Magic!=deck.Maximum||deck.PreparedCharges>0))return null;
+        var gear=FreezeSetPlan(actor,deck,src,portions);
         int enemyPressure=5*FightManager.Instance.statuses.Values.Where(Alive).Distinct().Count(t=>EffectiveSide(t)!=actor.Data.Side);
         int missing=Math.Max(0,12-first.Defend),hp=PercentLife(first);
         int threat=Math.Min(100,(int)Math.Round(Math.Min(160,deck.Threat+deck.PreviewThreat)*100d/160,MidpointRounding.AwayFromZero));
@@ -96,7 +98,7 @@ internal sealed partial class CompanionProjectionService
         var firstEffect=portions[0];
         if(firstEffect.Kind=="buff.apply"&&IntentBodies(actor,firstEffect).All(t=>(t.GetBuff(firstEffect.Buff)?.buffConfig.Level??0)>=firstEffect.Layers))priority-=25;
         return new FrozenIntent{Id=src.Id,Card=src.Card,Catalog=src.Origin.Id,Source=src.Origin.Definition.Source.Sha256,Donor=c.DonorSource,Adapter=c.AdapterSource,
-            Cost=src.Cost,ReadyTurn=checked(deck.Turn+src.Cooldown+1),Effects=portions.ToArray(),Priority=Math.Max(1,priority),TargetLife=hp,
+            Cost=gear.Cost,SetSpend=gear.Consume.OrderBy(k=>k,StringComparer.Ordinal).ToArray(),ReadyTurn=checked(deck.Turn+src.Cooldown+1),Effects=portions.ToArray(),Priority=Math.Max(1,priority),TargetLife=hp,
             Threat=(int)Math.Min(60,src.UseThreat+output/10),Preview=(int)Math.Min(40,src.PreviewThreat+output/20),Decay=Math.Max(1,Math.Min(30,src.Decay))};
     }
     private IntentChoices PrepareIntentCandidates(Actor actor,IntentDeck deck)
@@ -153,7 +155,9 @@ internal sealed partial class CompanionProjectionService
             }
             deck.Turn++;if(deck.Turn>1)deck.Threat=Math.Max(0,deck.Threat-deck.Decay);
             deck.PreviewThreat=0;int original=deck.Magic,charges=deck.PreparedCharges,percent=deck.PreparedPercent;
-            var ready=deck.Ready.ToArray();var plans=new List<FrozenIntent>();long originalBudget=original;
+            BeginSetPlanning(actor,deck);
+            var counters=actor.Data.SetCounters;actor.Data.SetCounters=new SortedDictionary<string,int>(counters,StringComparer.Ordinal);
+            var priorSetActions=new List<string>();var ready=deck.Ready.ToArray();var plans=new List<FrozenIntent>();long originalBudget=original;
             var creditSources=new List<string>();var preparedSources=new List<string>();
             try
             {
@@ -169,9 +173,17 @@ internal sealed partial class CompanionProjectionService
                     if(plan.Cost>originalBudget||plan.Wait&&creditSources.Count!=0)prerequisites.AddRange(creditSources);
                     if(plan.Effects.Any(e=>DirectIntent(e.Kind))||plan.Wait)prerequisites.AddRange(preparedSources);
                     plan.Previous=plans.Count>0?plans[plans.Count-1].Key:"";
+                    if(actor.Data.SetActions.Length!=0)prerequisites.AddRange(priorSetActions);
                     plan.Requires=prerequisites.Distinct(StringComparer.Ordinal).ToArray();plans.Add(plan);
                     originalBudget-=plan.Cost;deck.Magic-=plan.Cost;
                     if(!plan.Wait)deck.Ready[plan.Id]=plan.ReadyTurn;
+                    if(actor.Data.SetActions.Length!=0)
+                    {
+                        var priorState=actor.Data.SetCounters.ToArray();
+                        int extra=plan.Wait?SetWait(actor.Data):SetExecuted(actor.Data,deck.ById[plan.Id].Definition.Type,plan.SetSpend);
+                        if(extra>0){deck.Magic=(int)Math.Min(deck.Maximum,(long)deck.Magic+extra);creditSources.Add(plan.Key);}
+                        if(!priorState.SequenceEqual(actor.Data.SetCounters))priorSetActions.Add(plan.Key);
+                    }
                     if(deck.PreparedCharges>0&&plan.Effects.Any(e=>DirectIntent(e.Kind)))
                     {preparedSources.Add(plan.Key);if(--deck.PreparedCharges==0)deck.PreparedPercent=0;}
                     if(plan.Wait||plan.Effects.Any(e=>e.Kind=="magic.recover"))
@@ -185,7 +197,7 @@ internal sealed partial class CompanionProjectionService
             }
             finally
             {
-                deck.Magic=original;deck.PreparedCharges=charges;deck.PreparedPercent=percent;deck.Ready.Clear();
+                actor.Data.SetCounters=counters;deck.Magic=original;deck.PreparedCharges=charges;deck.PreparedPercent=percent;deck.Ready.Clear();
                 foreach(var prior in ready)deck.Ready[prior.Key]=prior.Value;
             }
             deck.PreviewThreat=plans.FirstOrDefault()?.Preview??0;SetIntentCooldowns(deck);

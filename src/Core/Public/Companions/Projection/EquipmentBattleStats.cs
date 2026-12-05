@@ -33,8 +33,19 @@ public sealed class EquipmentBattlePlan
 {
     public IReadOnlyList<EquipmentAttributeBinding> Stats {get;}
     public IReadOnlyList<EquipmentSetAttribute> Sets {get;}
+    public bool ReadIntentEffects {get;private set;}
+    /// <summary>Use threshold effects from this published table's sets[].bonuses[].effects, validated at registration.</summary>
+    public EquipmentBattlePlan WithIntentEffects()=>new EquipmentBattlePlan(Stats,Sets){ReadIntentEffects=true};
     public EquipmentBattlePlan(IEnumerable<EquipmentAttributeBinding> stats,IEnumerable<EquipmentSetAttribute> sets)
     {Stats=Array.AsReadOnly(stats.ToArray());Sets=Array.AsReadOnly(sets.ToArray());}
+}
+
+public sealed class EquipmentSetStatus
+{
+    public string Effect {get;}
+    public int Current {get;}
+    public int Maximum {get;}
+    internal EquipmentSetStatus(string effect,int current,int maximum){Effect=effect;Current=current;Maximum=maximum;}
 }
 
 public sealed class EquippedBattleStats

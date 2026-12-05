@@ -86,6 +86,8 @@ namespace Aura.Core.Companions
         private static string FormKey(WireUnit d)=>d.FormSlots==0?"":d.Form?.Version??"";
         private Result<Unit> CheckRelease(Actor a,CompanionExit reason,bool fromCarryCard=false)
         {
+            if((reason==CompanionExit.Withdrawn||reason==CompanionExit.Replaced)&&PendingSetSettlement(a))
+                return Fail<Unit>(CoreErrorCode.StaleRevision,"原精灵的装备效果仍在对账。");
             if(a.Data.CarryId.Length!=0&&reason==CompanionExit.Withdrawn&&!fromCarryCard)return Fail<Unit>(CoreErrorCode.NotAuthorized,"请使用本代精灵的收回实牌。");
             if(reason!=CompanionExit.Withdrawn&&reason!=CompanionExit.Replaced)return Fail<Unit>(CoreErrorCode.InvalidInput,"This exit reason is reserved for the native battle lifecycle.");
             return native is NativeCompanions n&&n.TryUnit(a.Unit.InstanceId,out var model)&&model is Partner p&&FightManager.Instance.patternManager.PatternList.Contains(p)?Ok():

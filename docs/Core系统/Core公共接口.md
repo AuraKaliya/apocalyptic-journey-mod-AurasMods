@@ -842,3 +842,7 @@ Companions.FamiliarTraining 提供 IFamiliarTrainingApi。提供者登记已发�
 ## 战斗场地与地图节点的个人外观
 
 `PresentationSlot.BattlefieldBackdrop` 的对象键为正式场地 ID，`MapNodeArtwork` 为正式 Map 行 ID。两个位置复用 `IPresentationApi.RegisterPresentation`、已发布资源、本人偏好、来源冲突裁决和更新/撤销契约。场地可用 `WithAtmosphere(new BattlefieldAtmosphere(...))` 附加原色、强调色、粒子样式及不超过36的数量。颜色采用 `#RRGGBB`。地图按原窗口和节点定位，图片长宽比及透明边距用于适配节点卡面。缺少图片或房主场地证据时，保持原生显示。[三种场地与次元商店](../Terrias内容/场地与地图节点美术.md)
+
+### 穿戴套装参与真实行动
+
+装备提供者在原祈愿声明的 `EquipmentBattlePlan` 上调用 `WithIntentEffects()`，从同一受管资源中的 `sets[].bonuses[].effects` 读出每条门槛、处理类型、金额及次要参数。房主按精灵的所有者、具体个体和本次穿戴冻结规则；受益身体的持有人回报真实命中或开轮写入。提供者可从 `ICompanionBattleApi.GetDeployments` 的 `SetStatuses` 查询原部署的当前层数及上限。撤销声明影响后续部署，本场已签的原单和收回原件归本次战斗。[玩家示例和十二套门槛](../Terrias内容/精灵穿戴属性与行动顺序.md)

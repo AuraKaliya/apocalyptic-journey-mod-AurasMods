@@ -82,6 +82,7 @@ namespace Aura.Core.Api.Companions
         public string Collection { get; }
         public string Individual { get; }
         public Revision IndividualRevision { get; }
+        public IReadOnlyList<EquipmentSetStatus> SetStatuses {get;internal set;}=Array.Empty<EquipmentSetStatus>();
         public CompanionProjection Projection { get; }
         internal CompanionDeployment(string id,string? previous,string fingerprint,string collection,string individual,long revision,CompanionProjection projection)
         {Id=id;PreviousFingerprint=previous;Fingerprint=fingerprint;Collection=collection;Individual=individual;IndividualRevision=new Revision(revision);Projection=projection;}

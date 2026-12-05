@@ -111,6 +111,7 @@ namespace Aura.Core.Hosting.Modules
             Projections=new CompanionProjectionService(Scopes,Operations,combatFacts.GetCombatSnapshot);
             Collections=new CompanionCollectionService(Scopes,Files,Operations,log);
             Projections.Configure(Collections,Cards,NetworkActions,host,log);
+            Effects.RecordOutcome+=Projections.CaptureSetHit;
             Familiars.ConfigureBattle(Cards,Effects,Projections,Careers);
             Familiars.ConfigureTraining(Files,Operations,Projections,dataRoot);
             Familiars.ConfigureVictoryWallet(CardWallets);
@@ -271,6 +272,7 @@ namespace Aura.Core.Hosting.Modules
             Replay.Dispose();
             Records.Close();
             Events.Close();
+            Effects.RecordOutcome-=Projections.CaptureSetHit;
             Projections.Close();
             Cards.TargetedEffectResolved-=Captures.ObservePlayedCard;
             Cards.CaptureTargetPolicies=null;

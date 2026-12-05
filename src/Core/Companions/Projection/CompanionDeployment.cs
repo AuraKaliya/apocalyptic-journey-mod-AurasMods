@@ -93,7 +93,7 @@ namespace Aura.Core.Companions
             if(!gearBuild.IsSuccess)return Result<WireUnit>.Failure(gearBuild.Error);
             var kit=gearBuild.Value;
             if(kit.Evidence.Count!=0)components.Add(kit.Fingerprint);
-            hp+=kit.Hp;def+=kit.Armor;data.Initiative=checked(100+kit.Initiative);data.OpeningEffects=kit.Buffs;data.OpeningSources=kit.Sources;data.IntentEnergy=kit.Energy;
+            hp+=kit.Hp;def+=kit.Armor;data.Initiative=checked(100+kit.Initiative);data.SetActions=kit.Actions.ToArray();data.OpeningEffects=kit.Buffs;data.OpeningSources=kit.Sources;data.IntentEnergy=kit.Energy;
             if(spec.Growth is CompanionGrowthPlan plan)
             {
                 var raw=p.GrowthForm;string variant=raw?.Variant??p.Species;
