@@ -1,0 +1,407 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Aura.Core.Adventure.Modes;
+using Aura.Core.Adventure.Wallets;
+using Aura.Core.Api.Hosting;
+using Aura.Core.Api.Networking;
+using Aura.Core.Api.Operations;
+using Aura.Core.Api.Presentation;
+using Aura.Core.State.Transactions;
+using Aura.Foundation.Storage;
+using Data.Save;
+using Mirror;
+using Newtonsoft.Json;
+
+namespace Aura.Core.Shop;
+
+internal sealed partial class PersonalMarketService
+{
+    private sealed class TradeMessage
+    {
+        public string Action="",Id="",Profile="",Offer="",Market="",Kind="",Expected="",Stamp="",Intent="";
+        public long Revision;
+        public int Slot=-1;
+    }
+    private sealed class PaymentView
+    {
+        public string Room="",Save="";
+        public long Generation;
+        public MarketOrder Order=null!;
+        public bool OwnsAsset;
+    }
+    private IDisposable settlementView=null!;
+    private INetworkActionApi tradeActions=null!;
+    private PaymentView? receivedPayment;
+    private NetworkTicket? tradeTicket;
+    private string pendingKey="",attempt="";
+    private DateTime pollOrders;
+    private readonly Dictionary<string,TradeMessage> displayed=new Dictionary<string,TradeMessage>(StringComparer.Ordinal);
+    private void AttachTrades(OperationCoordinator operations)
+    {
+        tradeActions=network.Bind(host);
+        var action=tradeActions.RegisterNetworkAction<TradeMessage>(new NetworkActionSpec("PersonalMarketTrade",1,ScopeKind.Adventure,
+            NetworkInitiator.RoomMember,"Market.CheckPersonalOrder.v1","Market.CommitPersonalOrder.v1"),c=>Handle(c.Scope,c.Player.Id,c.Payload,false),(stage,c)=>{
+                var result=operations.StageNativeStep(host,stage,"market/"+c.Payload.Intent+"/"+c.Payload.Action,()=>Handle(c.Scope,c.Player.Id,c.Payload,false),()=>{
+                    var actual=Handle(c.Scope,c.Player.Id,c.Payload,true);if(!actual.IsSuccess)throw new InvalidOperationException(actual.Error.Message);
+                });
+                return result.IsSuccess?Result<string>.Success(c.Payload.Intent):Result<string>.Failure(result.Error);
+            });
+        if(!action.IsSuccess)throw new InvalidOperationException(action.Error.Message);
+        settlementView=network.RegisterMemberProjection("Shop.PersonalMarketPayment.v1",ProjectPayment,ReceivePayment);
+        network.Ticked+=TickOrders;scopes.Released+=ClearPayment;
+    }
+    private void CloseTrades(){network.Ticked-=TickOrders;scopes.Released-=ClearPayment;settlementView.Dispose();}
+    private void ClearPayment(ScopeRef scope)
+    {
+        if(scope.Kind!=ScopeKind.Adventure)return;
+        receivedPayment=null;tradeTicket=null;confirmedOrders.Clear();displayed.Clear();pendingKey=attempt="";pollOrders=DateTime.MinValue;
+    }
+    private readonly Dictionary<string,string> confirmedOrders=new Dictionary<string,string>(StringComparer.Ordinal);
+    private MarketOrder? ActiveOrder(SaveInfo save,string player)
+    {
+        string pointer=MarketOrder.Active(player),cache=WalletNative.SaveId(save)+"/"+pointer;
+        save.GameVars.TryGetValue(pointer,out var id);
+        string raw=id!=null && save.GameVars.TryGetValue("Aura.Market.Order/1/"+id,out var value)?value:"";
+        if(!confirmedOrders.TryGetValue(cache,out var seen) || seen!=raw || id!=null && raw.Length==0)
+        {
+            var disk=WalletNative.ReadAdventure(save).Data["GameVars"]??throw new InvalidDataException("原冒险交易数据缺失。");
+            id=(string?)disk[pointer];
+            if(id==null){save.GameVars.Remove(pointer);confirmedOrders[cache]="";return null;}
+            string field="Aura.Market.Order/1/"+id;
+            raw=(string?)disk[field]??throw new InvalidDataException("原购买记录缺失。");
+            save.GameVars[pointer]=id;save.GameVars[field]=raw;confirmedOrders[cache]=raw;
+        }
+        if(id==null)return null;
+        var order=JsonConvert.DeserializeObject<MarketOrder>(raw);
+        if(order==null || order.Schema!=1 || order.Player!=player || order.Id!=id || order.Id!=order.Terms() ||
+            order.Save!=WalletNative.SaveId(save) || order.Result.Player!=player || order.Result.Key!=order.Market ||
+            order.Result.Revision!=order.ShelfRevision+1)throw new InvalidDataException("原购买记录无法核对。");
+        return order;
+    }
+    private PaymentView? Payment(string member)
+    {
+        var save=WalletNative.CurrentSave();if(save==null)return null;
+        var order=ActiveOrder(save,member);if(order==null)return null;
+        if(order.State=="Delivered")VerifyDelivered(save,order);
+        var room=network.CurrentMembership;var role=WalletNative.HostRole(member);
+        return new PaymentView{Order=order,Save=saveIdentity(),Room=room.RoomId,Generation=room.Generation,
+            OwnsAsset=order.HasAsset && role!=null && order.Holds(role)};
+    }
+    private IReadOnlyDictionary<string,string> ProjectPayment(ScopeRef scope,string member)
+    {
+        var result=new Dictionary<string,string>();
+        if(NetworkServer.active && scope.Kind==ScopeKind.Adventure && scope.Equals(Adventure))
+        {
+            try{var p=Payment(member);if(p!=null)result["active"]=JsonConvert.SerializeObject(p);}
+            catch(Exception error){Log(error);}
+        }
+        return result;
+    }
+    private void ReceivePayment(ScopeRef scope,IReadOnlyDictionary<string,string?> delta)
+    {
+        if(NetworkServer.active || !scope.Equals(Adventure) || !delta.TryGetValue("active",out var raw))return;
+        var p=raw==null?null:JsonConvert.DeserializeObject<PaymentView>(raw);
+        var room=network.CurrentMembership;
+        if(p!=null && (p.Order==null || p.Order.Id!=p.Order.Terms() || p.Order.Player!=host.LocalPlayer.Id ||
+            p.Room!=room.RoomId || p.Generation!=room.Generation))return;
+        receivedPayment=p;pollOrders=DateTime.MinValue;Changed();
+    }
+    private static void PersistOrder(SaveInfo save,MarketOrder order,Action? apply=null,Action? rollback=null)
+    {
+        string active=MarketOrder.Active(order.Player),key="Aura.Market.Order/1/"+order.Id;
+        bool had=save.GameVars.TryGetValue(active,out var oldActive),hadOrder=save.GameVars.TryGetValue(key,out var oldOrder);
+        string serialized=JsonConvert.SerializeObject(order);
+        try
+        {
+            apply?.Invoke();save.GameVars[active]=order.Id;save.GameVars[key]=serialized;
+            NativeAdventureSave.Write(save);
+        }
+        catch
+        {
+            if(had)save.GameVars[active]=oldActive;else save.GameVars.Remove(active);
+            if(hadOrder)save.GameVars[key]=oldOrder;else save.GameVars.Remove(key);
+            rollback?.Invoke();throw;
+        }
+        if((string?)WalletNative.ReadAdventure(save).Data["GameVars"]?[key]!=serialized)
+            throw new InvalidDataException("原冒险尚未证实该交易状态。");
+    }
+    private static MarketOrder? FindIntent(SaveInfo save,string player,string intent)
+    {
+        var orders=save.GameVars.Where(p=>p.Key.StartsWith("Aura.Market.Order/1/",StringComparison.Ordinal))
+            .Select(p=>JsonConvert.DeserializeObject<MarketOrder>(p.Value))
+            .Where(o=>o!=null && o.Player==player && o.Intent==intent).ToArray();
+        if(orders.Length==0)return null;
+        var one=orders.Length==1?orders[0]:null;
+        if(one==null || one.Id!=one.Terms() || one.Save!=WalletNative.SaveId(save) ||
+            (string?)WalletNative.ReadAdventure(save).Data["GameVars"]?["Aura.Market.Order/1/"+one.Id]!=JsonConvert.SerializeObject(one))
+            throw new InvalidDataException("同一玩家的原意图与存档凭据不一致。");
+        return one;
+    }
+    private Result<Unit> Handle(ScopeRef scope,string member,TradeMessage input,bool write)
+    {
+        try
+        {
+            var save=WalletNative.CurrentSave();var role=WalletNative.HostRole(member);
+            if(save==null || role==null || !scope.Equals(Adventure) || save.roleTable?.ContainsKey(member)!=true ||
+                input==null || !ValidId(input.Profile) || !ValidId(input.Intent) || !network.CurrentMembership.Members.Contains(member) &&
+                member!=host.LocalPlayer.Id)throw new InvalidDataException("原冒险或实际连接的付款人不可用。");
+            var old=ActiveOrder(save,member);
+            if(input.Action=="quote")
+            {
+                var previous=FindIntent(save,member,input.Intent);
+                if(previous!=null)
+                {
+                    if(previous.Profile!=input.Profile || previous.Kind!=input.Kind || previous.Slot!=input.Slot ||
+                        previous.ShelfRevision!=input.Revision || previous.Market!=input.Market || previous.Node!=input.Offer ||
+                        previous.Definition!=input.Expected)
+                        throw new InvalidDataException("同一原意图已经用于另一张报价。");
+                    return Result<Unit>.Success(Unit.Value);
+                }
+                if(old!=null && old.State!="Observed" && old.State!="Cancelled")throw new InvalidDataException("本人上一笔原交易正在核对。");
+                if(!Current(authority) || authority!.Key!=input.Market || input.Offer!=authority.Ticket(authority.Save))
+                    throw new InvalidDataException("原商店访问已经结束。");
+                var c=Catalog(save,authority.Key);var shelf=Shelf(c,role,save);
+                if(shelf.Revision!=input.Revision)throw new InvalidDataException("报价对应的货架已经变化。");
+                var o=new MarketOrder{Save=c.Save,Market=c.Key,Player=member,Profile=input.Profile,Node=input.Offer,Kind=input.Kind,
+                    Slot=input.Slot,ShelfRevision=shelf.Revision,Intent=input.Intent,Result=shelf};
+                if(input.Kind=="refresh")
+                {
+                    if(input.Slot!=-1 || input.Expected!="" || !c.Cards.Any(id=>RowExists(DataType.Card,id)) &&
+                        !c.Relics.Any(id=>RowExists(DataType.Relic,id) && !MarketShelf.HasRelic(role,id)))throw new InvalidDataException("没有可刷新的原商品。");
+                    o.Price=c.RefreshPrice;if(write)shelf.Draw(c,role,true);
+                }
+                else
+                {
+                    if(input.Kind!="card" && input.Kind!="relic" || input.Slot<0 || input.Slot>=c.Slots)throw new InvalidDataException("原商品槽无效。");
+                    bool card=input.Kind=="card";o.Price=card?c.CardPrice:c.RelicPrice;
+                    o.Definition=card?shelf.Cards[input.Slot]:shelf.Relics[input.Slot];
+                    if(o.Definition.Length==0 || o.Definition!=input.Expected || (card?shelf.Sold[input.Slot]:shelf.RelicUsed))
+                        throw new InvalidDataException("原商品已售罄或报价已更换。");
+                    o.CheckSpace(role);MarketOrder.DefinitionSource(o.Type,o.Definition,marketSource);
+                    if(write)o.FreezeItem(marketSource);
+                    if(card)shelf.Sold[input.Slot]=true;else shelf.RelicUsed=true;
+                }
+                if(write){shelf.Revision=checked(shelf.Revision+1);o.Id=o.Terms();PersistOrder(save,o);}
+            }
+            else
+            {
+                if(old==null || input.Id!=old.Id || input.Profile!=old.Profile || input.Intent!=old.Intent)throw new InvalidDataException("回执对应另一笔交易。");
+                if(input.Action=="insufficient")
+                {
+                    if(old.State!="AwaitingTruth" && old.State!="Cancelled")throw new InvalidDataException("本单已确认扣款。");
+                    if(write && old.State!="Cancelled"){old.State="Cancelled";old.Reason="个人真理不足，原货架保留。";PersistOrder(save,old);}
+                }
+                else if(input.Action=="paid")
+                {
+                    if(!old.ReadStamp(input.Stamp,out int before,out int after) || old.State=="Cancelled")throw new InvalidDataException("真理实扣凭据与原报价不符。");
+                    if(old.Proof.Length>0 && old.Proof!=input.Stamp)throw new InvalidDataException("原真理回执已按另一项实值登记。");
+                    if(old.State=="AwaitingTruth" && write)
+                    {
+                        old.Proof=input.Stamp;old.TruthBefore=before;old.TruthAfter=after;old.State="Paid";PersistOrder(save,old);
+                    }
+                }
+                else if(input.Action=="received")
+                {
+                    if(old.State!="Delivered" && old.State!="Observed")throw new InvalidDataException("等待原商店实物及货架保存。");
+                    if(write && old.State!="Observed"){old.State="Observed";PersistOrder(save,old);}
+                }
+                else throw new InvalidDataException("未知商店回执。");
+            }
+            if(write){network.ProjectionsChanged();Changed();}
+            return Result<Unit>.Success(Unit.Value);
+        }
+        catch(Exception error){return Result<Unit>.Failure(CoreErrorCode.Conflict,error.GetBaseException().Message);}
+    }
+    internal bool AcceptRole(RoleTable incoming,string? sender)
+    {
+        if(!NetworkServer.active || incoming?.SpecialVarMap==null)return true;
+        var save=WalletNative.CurrentSave();if(save?.GameVars==null)return true;
+        string prefix="Aura.Market.Order/1/";
+        if(!save.GameVars.Keys.Any(key=>key.StartsWith(prefix,StringComparison.Ordinal)))return true;
+        if(sender!=null && sender!=incoming.Id)return false;
+        if(!save.roleTable.TryGetValue(incoming.Id,out var saved) || ReferenceEquals(incoming,saved))return true;
+        try
+        {
+            foreach(var entry in save.GameVars.Where(p=>p.Key.StartsWith(prefix,StringComparison.Ordinal)))
+            {
+                var order=JsonConvert.DeserializeObject<MarketOrder>(entry.Value);
+                if(order==null || order.Player!=incoming.Id || order.State!="Delivered" && order.State!="Observed")continue;
+                if(order.Id!=order.Terms() || order.Save!=WalletNative.SaveId(save) || entry.Key!=prefix+order.Id)
+                    throw new InvalidDataException("房主原交易历史损坏。");
+                order.PreserveDelivery(saved,incoming);
+            }
+            return true;
+        }
+        catch(Exception error){IssueTrade(incoming.Id,error.GetBaseException().Message);return false;}
+    }
+    private static bool RowExists(DataType type,string id)=>GameConfigManager.Instance.GetTable(type).GetOneById(id)!=null;
+
+    private void Deliver(SaveInfo save,RoleTable role,MarketOrder order)
+    {
+        var shelf=Shelf(Catalog(save,order.Market),role,save);
+        if(shelf.Revision!=order.ShelfRevision || order.State!="Paid" && order.State!="Delivering" && order.State!="NeedsReview" || order.Id!=order.Terms())
+            throw new InvalidDataException("原货架修订或交易状态无法核对。");
+        var original=WalletNative.ReadAdventure(save).Data["roleTable"]?[role.Id]??throw new InvalidDataException("缺少本人原存档。");
+        if(order.State=="Paid")
+        {
+            if(order.HasAsset)
+            {
+                if(order.Holds(role) || order.OnDisk(original))throw new InvalidDataException("原商品编号在预留前已存在。");
+                order.CheckSpace(role);
+                if(MarketOrder.DefinitionSource(order.Type,order.Definition,marketSource)!=order.Source)
+                    throw new InvalidDataException("等待已付款商品的原版本。");
+            }
+            order.State="Delivering";PersistOrder(save,order);
+        }
+        bool reconcileOnly=order.State=="NeedsReview";
+        if(reconcileOnly && (!order.HasAsset || !order.InReserve(role) || !order.OnDisk(original)))return;
+        if(order.HasAsset)
+        {
+            if(order.OnDisk(original) && !order.InReserve(role))throw new InvalidDataException("原档已有该实物，等待原角色恢复。");
+            try
+            {
+                if(!reconcileOnly && !order.Holds(role))order.Grant(role,false,marketSource);
+                if(!order.InReserve(role))throw new UncertainMarketDelivery();
+            }
+            catch(UncertainMarketDelivery error)
+            {
+                order.State="NeedsReview";order.Reason=error.Message;PersistOrder(save,order);
+                network.ProjectionsChanged();throw;
+            }
+        }
+        string key=order.Result.Storage;
+        string oldShelf=save.GameVars[key];var oldRole=save.roleTable[role.Id];
+        if(role.SpecialVarMap.TryGetValue(order.Field,out var stamp) && stamp!=order.Id)
+            throw new InvalidDataException("另一项原角色收据使用了该商品身份。");
+        order.State="Delivered";
+        PersistOrder(save,order,()=>{
+            role.SpecialVarMap[order.Field]=order.Id;
+            GameSaveManager.UpdateRoles(role);
+            save.GameVars[key]=JsonConvert.SerializeObject(order.Result);
+        },()=>{
+            if(stamp==null)role.SpecialVarMap.Remove(order.Field);else role.SpecialVarMap[order.Field]=stamp;
+            save.roleTable[role.Id]=oldRole;save.GameVars[key]=oldShelf;
+        });
+        VerifyDelivered(save,order);
+        network.ProjectionsChanged();Changed();
+    }
+    private static void VerifyDelivered(SaveInfo save,MarketOrder order)
+    {
+        var disk=WalletNative.ReadAdventure(save).Data;
+        var role=disk["roleTable"]?[order.Player]??throw new InvalidDataException("原存档缺少收货的玩家。");
+        if((string?)disk["GameVars"]?["Aura.Market.Order/1/"+order.Id]!=JsonConvert.SerializeObject(order) ||
+            (string?)disk["GameVars"]?[order.Result.Storage]!=JsonConvert.SerializeObject(order.Result) ||
+            (string?)role["SpecialVarMap"]?[order.Field]!=order.Id || order.HasAsset && !order.OnDisk(role))
+            throw new InvalidDataException("原存档中的订单、货架、角色收据和实物尚未全部一致。");
+    }
+    private void TickOrders()
+    {
+        if(DateTime.UtcNow<pollOrders || Adventure.Kind!=ScopeKind.Adventure || !host.HasLocalPlayer)return;
+        pollOrders=DateTime.UtcNow.AddSeconds(.65);
+        try
+        {
+            if(WalletNative.CurrentSave() is SaveInfo save && save.roleTable!=null)
+            {
+                foreach(var member in save.roleTable.Keys.ToArray())
+                {
+                    var pending=ActiveOrder(save,member);
+                    if(pending!=null && (pending.State=="Paid" || pending.State=="Delivering" || pending.State=="NeedsReview") && WalletNative.HostRole(member) is RoleTable original)
+                    {
+                        try{Deliver(save,original,pending);}
+                        catch(Exception err){IssueTrade(member,err.GetBaseException().Message);}
+                    }
+                }
+            }
+            string actor=host.LocalPlayer.Id;
+            var view=NetworkServer.active?Payment(actor):receivedPayment;
+            var role=RoleTable.Instance;var profile=GameRuntimeData.Instance;
+            if(view==null || role?.Id!=actor || profile?.PlayerId!=view.Order.Profile || view.Save!=saveIdentity())return;
+            var o=view.Order;if(o.Player!=actor)return;
+            if(o.State=="AwaitingTruth")
+            {
+                string stamp=o.Debit(profile);
+                SendTrade(new TradeMessage{Action=stamp.Length==0?"insufficient":"paid",Id=o.Id,Profile=o.Profile,Stamp=stamp,Intent=o.Intent});
+            }
+            else if(o.State=="Delivered" || o.State=="Observed")
+            {
+                if(!role.SpecialVarMap.TryGetValue(o.Field,out var mark))
+                {
+                    if(o.HasAsset && view.OwnsAsset)o.Grant(role,true,marketSource);
+                    role.SpecialVarMap[o.Field]=o.Id;
+                    if(NetworkClient.active && !NetworkServer.active)PlayerManager.Instance.CmdSyncRoleTable(role);
+                }
+                else if(mark!=o.Id)throw new InvalidDataException("本人实物或收货凭据不一致。");
+                if(o.State=="Delivered")SendTrade(new TradeMessage{Action="received",Id=o.Id,Profile=o.Profile,Intent=o.Intent});
+            }
+        }
+        catch(Exception error){IssueTrade(host.LocalPlayer.Id,error.GetBaseException().Message);}
+    }
+    private void IssueTrade(string member,string reason)
+    {
+        string text=member+"　"+reason;if(detail==text)return;detail=text;
+        log("event=market.order-pending player="+member+" reason="+reason);Changed();
+    }
+    private Result<Unit> SendTrade(TradeMessage input)
+    {
+        if(NetworkServer.active)
+        {
+            var applied=Handle(Adventure,host.LocalPlayer.Id,input,true);
+            if(!applied.IsSuccess)IssueTrade(host.LocalPlayer.Id,applied.Error.Message);
+            return applied;
+        }
+        string key=AtomicFileStore.Key(JsonConvert.SerializeObject(input));
+        if(key!=pendingKey){pendingKey=key;tradeTicket=null;attempt="";}
+        if(tradeTicket!=null)
+        {
+            var state=tradeActions.GetNetworkResult(tradeTicket);
+            if(state.IsSuccess && (state.Value.Status==OperationStatus.Accepted || state.Value.Status==OperationStatus.Committed))
+                return Result<Unit>.Success(Unit.Value);
+            if(state.IsSuccess)IssueTrade(host.LocalPlayer.Id,state.Value.Error?.Message??state.Value.Status.ToString());
+            tradeTicket=null;attempt=Guid.NewGuid().ToString("N");
+        }
+        var sent=tradeActions.SubmitNetworkAction(new NetworkActionRequest<TradeMessage>("Core/PersonalMarketTrade",1,Adventure,"market/"+key+attempt,input));
+        if(!sent.IsSuccess)return Result<Unit>.Failure(sent.Error);
+        tradeTicket=sent.Value;return Result<Unit>.Success(Unit.Value);
+    }
+    private void ShowTrades(Visit visit,Offer offer,List<ViewComponent> rows)
+    {
+        displayed.Clear();var shelf=offer.Shelf;var c=offer.Catalog;
+        var pay=NetworkServer.active?Payment(host.LocalPlayer.Id):receivedPayment;
+        if(pay!=null)
+        {
+            string status=pay.Order.State switch{"AwaitingTruth"=>"等待本人真理扣付","Paid"=>"真理已付，等待原仓库入账","Delivering"=>"核对原货物及仓库",
+                "Delivered"=>"实物与货架已落盘","Observed"=>"已收货",_=>pay.Order.Reason};
+            rows.Add(new ViewComponent("Status",ComponentKind.Text,status));
+        }
+        bool available=pay==null || pay.Order.State=="Observed" || pay.Order.State=="Cancelled";
+        void Add(string kind,int slot,string def,string name,bool enabled)
+        {
+            string key="Buy"+AtomicFileStore.Key(visit.Lease+"/"+shelf.Revision+"/"+kind+"/"+slot+"/"+def);
+            if(enabled && available)
+                displayed[key]=new TradeMessage{Action="quote",Kind=kind,Slot=slot,Expected=def,Market=c.Key,Revision=shelf.Revision,
+                    Offer=offer.Visit,Profile=GameRuntimeData.Instance.PlayerId,Intent=Guid.NewGuid().ToString("N")};
+            rows.Add(new ViewComponent(key,enabled && available?ComponentKind.Button:ComponentKind.Text,name));
+        }
+        for(int i=0;i<c.Slots;i++)
+        {
+            string id=shelf.Cards[i];
+            Add("card",i,id,"卡牌　"+Title(DataType.Card,id)+(shelf.Sold[i]?"　已购":"　"+c.CardPrice+" 真理"),
+                id.Length>0 && !shelf.Sold[i] && RowExists(DataType.Card,id));
+        }
+        for(int i=0;i<c.Slots;i++)
+        {
+            string id=shelf.Relics[i];
+            Add("relic",i,id,"遗物　"+Title(DataType.Relic,id)+(shelf.RelicUsed?"　本局已购":"　"+c.RelicPrice+" 真理"),
+                id.Length>0 && !shelf.RelicUsed && !MarketShelf.HasRelic(RoleTable.Instance,id) && RowExists(DataType.Relic,id));
+        }
+        Add("refresh",-1,"","刷新货架　"+c.RefreshPrice+" 真理",true);
+    }
+    private Result<Unit> ClickTrade(Visit visit,string key)
+    {
+        if(!displayed.TryGetValue(key,out var message) || Visible(visit) is not Offer offer || message.Offer!=offer.Visit ||
+            message.Revision!=offer.Shelf.Revision)return Result<Unit>.Failure(CoreErrorCode.StaleRevision,"该货架报价已过期。");
+        var result=SendTrade(message);if(!result.IsSuccess)IssueTrade(visit.Player,result.Error.Message);return result;
+    }
+}

@@ -163,7 +163,7 @@ namespace Aura.Core.Hosting.Modules
             Careers.ConfigureDividends(Effects,Projections,CardWallets);
             Shops = new ShopService(Scopes, Operations, Registrations, Choices, dataRoot, log);
             Views = new ViewHost(Scopes,log);
-            Markets = new PersonalMarketService(Scopes,NetworkActions,host,Views.Bind(host),Choices.Bind(host),()=>Modes.CurrentSave,log);
+            Markets = new PersonalMarketService(Scopes,NetworkActions,host,Views.Bind(host),Choices.Bind(host),()=>Modes.CurrentSave,Content.OpeningSource,Operations,log);
             Modes.AttachOpeningPanel(Views.Bind(host),Choices.Bind(host),dataRoot);
             var roomPanel=new RoomConsistencyPanel(Views.Bind(host),Consistency.Bind(host));
             NetworkActions.Ticked+=roomPanel.Tick;

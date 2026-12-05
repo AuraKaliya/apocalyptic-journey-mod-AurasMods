@@ -5,6 +5,7 @@ using System.Linq;
 using Aura.Core.Adventure.Modes;
 using Aura.Core.Adventure.Wallets;
 using Aura.Core.Api.Hosting;
+using Aura.Core.State.Transactions;
 using Aura.Core.Api.Operations;
 using Aura.Core.Api.Presentation;
 using Aura.Core.Api.Shop;
@@ -56,6 +57,7 @@ internal sealed partial class PersonalMarketService : IDisposable
     private readonly IViewApi views;
     private readonly IChoiceApi choices;
     private readonly Func<string> saveIdentity;
+    private readonly Func<DataType,string,string> marketSource;
     private readonly Action<string> log;
     private readonly IDisposable projection;
     private NativeMarketRoute? route;
@@ -64,10 +66,11 @@ internal sealed partial class PersonalMarketService : IDisposable
     private Offer? replica;
     private long revision;
     private string detail="",dismissed="";
-    internal PersonalMarketService(ScopeCatalog scopes,NetworkActionService network,SessionAccess host,IViewApi views,IChoiceApi choices,Func<string> saveIdentity,Action<string> log)
+    internal PersonalMarketService(ScopeCatalog scopes,NetworkActionService network,SessionAccess host,IViewApi views,IChoiceApi choices,Func<string> saveIdentity,Func<DataType,string,string> marketSource,OperationCoordinator operations,Action<string> log)
     {
-        this.scopes=scopes;this.network=network;this.host=host;this.views=views;this.choices=choices;this.saveIdentity=saveIdentity;this.log=log;
+        this.scopes=scopes;this.network=network;this.host=host;this.views=views;this.choices=choices;this.saveIdentity=saveIdentity;this.marketSource=marketSource;this.log=log;
         projection=network.RegisterMemberProjection("Shop.PersonalMarket.v1",Project,Receive);
+        AttachTrades(operations);
         scopes.Released+=Release;network.MembershipChanged+=Membership;network.Ticked+=PrepareArrivals;
     }
     internal void AttachNative()
@@ -312,8 +315,7 @@ internal sealed partial class PersonalMarketService : IDisposable
             {
                 var c=offer.Catalog;var shelf=offer.Shelf;
                 Label(Title(DataType.Map,c.Map));Label("真理 "+GameRuntimeData.Instance.Truth+"    金币 "+RoleTable.Instance.Money);
-                for(int i=0;i<c.Slots;i++)Label("卡牌  "+Title(DataType.Card,shelf.Cards[i])+(shelf.Sold[i]?"　已购":"　"+c.CardPrice+" 真理"));
-                for(int i=0;i<c.Slots;i++)Label("遗物  "+Title(DataType.Relic,shelf.Relics[i])+(shelf.RelicUsed?"　本局已购":"　"+c.RelicPrice+" 真理"));
+                ShowTrades(local,offer,rows);
             }
         }
         catch(Exception error){Label(error.GetBaseException().Message);}
@@ -336,12 +338,12 @@ internal sealed partial class PersonalMarketService : IDisposable
         {
             dismissed=local.Node;local.Map.TryChange();Changed();return Result<Unit>.Success(Unit.Value);
         }
-        return Result<Unit>.Failure(CoreErrorCode.InvalidInput,"未知商店选项。");
+        return ClickTrade(local,action.Key);
     }
     internal bool Waiting=>Current(local) && dismissed.Length==0;
     internal void Log(Exception error)=>log("event=market.native-pending reason="+error.GetBaseException().Message);
     public void Dispose()
     {
-        scopes.Released-=Release;network.MembershipChanged-=Membership;network.Ticked-=PrepareArrivals;projection.Dispose();route?.Dispose();route=null;markets.Clear();local=authority=null;replica=null;
+        CloseTrades();scopes.Released-=Release;network.MembershipChanged-=Membership;network.Ticked-=PrepareArrivals;projection.Dispose();route?.Dispose();route=null;markets.Clear();local=authority=null;replica=null;
     }
 }

@@ -47,6 +47,9 @@ internal sealed class NativeMarketRoute : IDisposable
             Patch(typeof(MapManager),"RpcLoadMap",nameof(HostLoad));
             Patch(typeof(NormalMapManager),"UserCode_RpcLoadMap__String__String",nameof(LocalLoad));
             Patch(typeof(MapManager),"ReadyToChangeMap",nameof(AllowReturn));
+            patches.Patch(AccessTools.Method(typeof(PlayerManager),"InvokeUserCode_CmdSyncRoleTable__RoleTable"),
+                prefix:new HarmonyMethod(typeof(NativeMarketRoute),nameof(EnterRoleSender)),finalizer:new HarmonyMethod(typeof(NativeMarketRoute),nameof(ExitRoleSender)));
+            Patch(typeof(GameServer),"ReceiveRoleTable",nameof(CheckRole));
         }
         catch{Dispose();throw;}
     }
@@ -116,6 +119,11 @@ internal sealed class NativeMarketRoute : IDisposable
         }
         catch(Exception error){service?.Log(error);return true;}
     }
+    [ThreadStatic] private static string? uploader;
+    private static void EnterRoleSender(Mirror.NetworkConnectionToClient __2,out string? __state)
+    {__state=uploader;uploader=__2?.identity?.GetComponent<PlayerManager>()?.PlayerId??"";}
+    private static void ExitRoleSender(string? __state)=>uploader=__state;
+    private static bool CheckRole(RoleTable __0)=>service?.AcceptRole(__0,uploader)!=false;
     private static bool AllowReturn()=>service?.Waiting!=true;
     public void Dispose(){patches.UnpatchAll(PatchId);service=null;nativeTexture=null;visualId="";}
 }
