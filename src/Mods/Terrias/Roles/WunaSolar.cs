@@ -56,6 +56,13 @@ internal static partial class WunaSolar
         if(t is ICareerCardOperations equipment)HandleSolarEquipment(equipment);
         switch(t.Moment)
         {
+            case CareerMoment.FormSuspended:
+                if(t.HasCareer)t.SetAdventureValue("Ember",t.Buff(Ember));
+                break;
+            case CareerMoment.FormFirstEntered:
+                if(t.HasCareer){int ember=Math.Clamp(t.ReadAdventureValue("Ember"),0,99);
+                    if(ember>0&&t.Buff(Ember)==0)t.AddBuff(Ember,ember);t.SetBattleValue("EnemyBurn",t.Buff(Burn,CareerTargets.Enemies));}
+                break;
             case CareerMoment.Initialized:
                 if(t.HasCareer){t.SetCooldown(Prayer,0);t.SetCooldown(Requiem,0);}
                 break;

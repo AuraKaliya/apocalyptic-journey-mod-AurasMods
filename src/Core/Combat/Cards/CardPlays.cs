@@ -21,6 +21,7 @@ namespace Aura.Core.Combat.Cards
             internal string Definition="",Play="",Reason="";
             internal string? Target;
             internal string? TargetGeneration;
+            internal string? FormTarget;
             internal bool Delayed,Paid,NativeAdventure;
             internal bool Finished;
             internal int Before,After,Debit;
@@ -100,6 +101,7 @@ namespace Aura.Core.Combat.Cards
                     .Concat(CaptureTradeSources?.Invoke(attempt.Battle.Scope,attempt.Battle.Owner,attempt.Play,attempt.Definition)??Array.Empty<string>())
                     .Distinct(StringComparer.Ordinal).OrderBy(s=>s,StringComparer.Ordinal).ToArray();
                 attempt.ProgressionSources=CaptureProgressionSources?.Invoke(attempt.Battle.Scope,attempt.Battle.Owner,attempt.Play,attempt.Definition)??Array.Empty<string>();
+                attempt.FormTarget=CapturePhysicalForm?.Invoke(attempt.Battle.Scope,attempt.Battle.Owner,attempt.Cost.InstanceId,attempt.Definition);
             }
             attempt.Battle.Costs.Accepted(attempt.Cost,attempt.Play);
             Log($"event=combat.card-paid scope={attempt.Battle.Scope.InstanceId} play={attempt.Play} instance={attempt.Cost.InstanceId} threshold={attempt.Cost.Threshold} debit={attempt.Debit} before={before} after={after}");

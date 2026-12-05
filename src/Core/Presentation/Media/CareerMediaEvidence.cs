@@ -11,7 +11,7 @@ namespace Aura.Core.Combat.Careers
         private sealed class MediaSkill
         {
             internal Active Active=null!;internal ScopeRef Scope;internal string Skill="",Actor="",Unit="",Operation="";
-            internal int Cooldown;internal bool Applied;internal MediaSkill? Previous;
+            internal int Cooldown;internal bool Applied;internal MediaSkill? Previous;internal FormSkillUse? FormUse;
         }
         private MediaSkill? observingMediaSkill;
         internal event Action<ScopeRef,string,string,string>? ConfirmedMediaSkill;
@@ -21,7 +21,8 @@ namespace Aura.Core.Combat.Careers
             var scope=actor.Battle??cards.Current;
             if(ConfirmedMediaSkill==null||moment!=CareerMoment.Skill||actor.Rule.Spec.PartyHandSkill==skill||!scope.HasValue||!scopes.ProfileReady||RoleTable.Instance==null)return null;
             var proof=new MediaSkill{Scope=scope.Value,Actor=scopes.LocalPlayer.Id,Unit=actor.Unit.InstanceId,Skill=skill,Active=actor,Previous=observingMediaSkill,
-                Cooldown=RoleTable.Instance.SkillTime.TryGetValue(skill,out int current)?current:0,Operation="career-skill/"+Guid.NewGuid().ToString("N")};
+                Cooldown=RoleTable.Instance.SkillTime.TryGetValue(skill,out int current)?current:0,Operation="career-skill/"+Guid.NewGuid().ToString("N"),
+                FormUse=OriginalFormSkill(scope.Value,scopes.LocalPlayer.Id,skill)};
             observingMediaSkill=proof;return proof;
         }
         internal void ObserveMediaSettlement(CombatSettlement receipt)
@@ -37,7 +38,7 @@ namespace Aura.Core.Combat.Careers
             if(proof==null)return;observingMediaSkill=proof.Previous;
             if(!returned||!Live(proof.Active)||!scopes.IsLive(proof.Scope)||!scopes.ProfileReady||scopes.LocalPlayer.Id!=proof.Actor||RoleTable.Instance==null)return;
             bool cooldown=RoleTable.Instance.SkillTime.TryGetValue(proof.Skill,out int current)&&current>proof.Cooldown;
-            if(proof.Applied||cooldown)PublishMediaSkill(proof.Scope,proof.Actor,proof.Skill,proof.Operation);
+            if(proof.Applied||cooldown){ConfirmedFormSkill(proof.FormUse);PublishMediaSkill(proof.Scope,proof.Actor,proof.Skill,proof.Operation);}
         }
         private void PublishMediaSkill(ScopeRef scope,string actor,string skill,string operation)
         {

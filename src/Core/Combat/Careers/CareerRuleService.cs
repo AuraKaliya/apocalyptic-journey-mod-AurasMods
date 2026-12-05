@@ -227,7 +227,7 @@ namespace Aura.Core.Combat.Careers
         private void Tick()
         {
             TickPersonalRecords();
-
+            TickForms();
             foreach(var record in active.Values.Where(a=>a.RecordDeck!=null).ToArray())
                 try{record.RecordDeck!.Tick();}catch(Exception error){log("event=career.card-replacement-retry error="+error.GetBaseException().Message);}
             TickFields();
@@ -251,7 +251,7 @@ namespace Aura.Core.Combat.Careers
         }
         private void Released(ScopeRef scope)
         {
-
+            ReleaseForms(scope);
             ReleaseRanks(scope);
             ReleaseMilestones(scope);
             ReleaseReactions(scope);ReleaseFields(scope);ReleasePower(scope);
@@ -261,7 +261,7 @@ namespace Aura.Core.Combat.Careers
         internal void Close()
         {
             ClosePersonalRecords();
-
+            CloseForms();
             cards.RecordPayment-=CaptureRankPlay;cards.CaptureProgressionSources=null;scopes.Changed-=RankScopeChanged;rankProjection?.Dispose();rankHistoryProjection?.Dispose();
             foreach(var s in rankRoster.Keys.Select(k=>k.Scope).Concat(rankPublic.Keys.Select(k=>k.Scope)).Distinct().ToArray())ReleaseRanks(s);
             rankTracks.Clear();

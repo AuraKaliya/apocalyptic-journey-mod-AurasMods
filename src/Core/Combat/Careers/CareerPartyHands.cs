@@ -28,6 +28,7 @@ namespace Aura.Core.Combat.Careers
         private sealed class PendingSkill
         {
             internal Active Actor=null!;
+            internal FormSkillUse? FormUse;
             internal string Skill="";
             internal string Player="",Room="",Intent="";
             internal ScopeRef Battle;
@@ -104,7 +105,8 @@ namespace Aura.Core.Combat.Careers
         }
         private string? NativeCareer(string member)
         {
-
+            if(member!=scopes.LocalPlayer.Id&&cards.Current is ScopeRef battle&&formViews.TryGetValue((battle,member),out var form)&&
+                RankSeat(battle,form.Seat,form.Room,form.Epoch))return form.Role;
             RoleTable? role=null;
             if(member==scopes.LocalPlayer.Id)role=RoleTable.Instance;
             else if(GameServer.Instance?.RoleTables!=null)GameServer.Instance.RoleTables.TryGetValue(member,out role);
@@ -133,7 +135,7 @@ namespace Aura.Core.Combat.Careers
                 intent,new HandMark{Career=a.Rule.Spec.Career,Skill=skill,Permit=permit,Declaration=DeclarationKey(a.Rule)}));
             if(!submitted.IsSuccess)return Result<Unit>.Failure(submitted.Error);
             pendingSkills.Add(key,new PendingSkill{Actor=a,Skill=skill,Executor=executor,Ticket=submitted.Value,Committed=committed,
-                Battle=scope.Value,Source=source,Player=local,Room=room,Intent=intent});
+                Battle=scope.Value,Source=source,Player=local,Room=room,Intent=intent,FormUse=OriginalFormSkill(scope.Value,local,skill)});
             FinishSkill(key);
             return Result<Unit>.Success(Unit.Value);
         }
@@ -153,7 +155,7 @@ namespace Aura.Core.Combat.Careers
         private void PublishSkillOutcome(PendingSkill p,string hostStatus,string localStatus,string reason)
         {
             if(hostStatus==OperationStatus.Committed.ToString()&&localStatus=="Completed")
-                PublishMediaSkill(p.Battle,p.Player,p.Skill,"career-party/"+p.Player+"/"+p.Intent);
+            {ConfirmedFormSkill(p.FormUse);PublishMediaSkill(p.Battle,p.Player,p.Skill,"career-party/"+p.Player+"/"+p.Intent);}
             log("event=career.party-skill intent="+p.Intent+" ticket="+p.Ticket.Value+" player="+p.Player+" scope="+p.Battle.InstanceId+
                 " skill="+p.Skill+" authority="+hostStatus+" local="+localStatus+" reason="+reason);
             if(reason.Length>0)UIManager.Instance?.GetUI<CaptionUI>("CaptionUI")?.ShowCaption(reason,CaptionStyle.Top,3f,1.5f,3);

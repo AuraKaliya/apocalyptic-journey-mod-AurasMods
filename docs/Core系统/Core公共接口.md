@@ -770,6 +770,10 @@ Core API 0.1.25 的 `Adventure.CareerProgression` 按提供者、本地轨道 ID
 
 ### 本源阈值与原玩家战斗
 
-\`CareerRule.WithOriginMilestones\` 声明本角色表属性、阈值与本提供者登记的原生祝福，可对任意职业生效。Core 在同一人的原生冒险文件封存授予和原件，已退役的原件保留历史。其他机制核对整份角色的期间，房主延后发放，客机延后应用投影。
+`CareerRule.WithOriginMilestones` 声明本角色表属性、阈值与本提供者登记的原生祝福，可对任意职业生效。Core 在同一人的原生冒险文件封存授予和原件，已退役的原件保留历史。其他机制核对整份角色的期间，房主延后发放，客机延后应用投影。
 
-战斗回调可读取 \`IOriginBlessingTurn.HasActiveMilestone\`。在原开战回调用 \`AtMilestoneOpening\` 绑定本人的原始祝福实例和一个具名步骤。凭据迟到时，Core 仅向原战斗中仍有效的步骤补交。检定骰和数值骰提供真实结果与奖励两列，\`SetRoll\` 只在所属玩家的同一次有效掷骰窗口写入。牌与火漆经原生入手和满手逻辑，胜利恢复经本人的原生胜利实例结算。
+战斗回调可读取 `IOriginBlessingTurn.HasActiveMilestone`。在原开战回调用 `AtMilestoneOpening` 绑定本人的原始祝福实例和一个具名步骤。凭据迟到时，Core 仅向原战斗中仍有效的步骤补交。检定骰和数值骰提供真实结果与奖励两列，`SetRoll` 只在所属玩家的同一次有效掷骰窗口写入。牌与火漆经原生入手和满手逻辑，胜利恢复经本人的原生胜利实例结算。
+
+## 原玩家职业化身
+
+ICareerFormTurn.AvailableForms 按本地真实职业表与解锁状态返回可借用职业；GiveFormCard 将所选职业绑定到本提供者的单张物理模板。HasFormCard 检查原人、原物与战斗，EnterFormCard 在原出牌的成功实效步和付款回执一致后启用。ReleaseForm 只释放本提供者的载体。职业声明可接收 FormFirstEntered、FormSuspended 与 FormResumed，在相应原人上准备、暂挂、恢复职业专属状态。详见[百变与战斗化身](../Terrias内容/百变与战斗化身.md)。

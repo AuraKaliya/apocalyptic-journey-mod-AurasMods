@@ -59,6 +59,14 @@ internal static partial class LoneerMorning
         if(raw is not ICareerBoardTurn t)return;
         switch(t.Moment)
         {
+            case CareerMoment.FormFirstEntered:
+                if(t.HasCareer&&t.ReadBattleValue("ClockLimit")==0)
+                {
+                    t.SetBattleValue("ClockLimit",12);t.SetBattleValue("BlackLimit",9);ResetBag(t,false);
+                    Exact(t,Clock,12);t.SetBuffCap(Clock,12);t.WriteText("时钟","12/12");
+                    if(t.ReadText("指引牌").Length==0&&t.ReadBattleValue("Choosing")==0)Guidance(t);
+                }
+                break;
             case CareerMoment.Initialized:if(t.HasCareer)t.SetCooldown(Prayer,0);break;
             case CareerMoment.BattleOpened:
                 t.SetPricing(Price);t.SetBuffBonus(Resonance,1,1,new[]{Score});EquipmentStart(t);
