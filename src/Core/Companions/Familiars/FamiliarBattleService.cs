@@ -59,6 +59,7 @@ namespace Aura.Core.Companions
         private void AttachBattle()
         {
             AttachPaidOrigins();
+            AttachStatusPrograms();
             AttachOwnerRecovery();
             AttachFamiliarRescue();AttachFamiliarSettlement();AttachFamiliarHits();AttachPaidHands();scopes.Changed+=OpenFamiliarBattle;scopes.Released+=ReleaseFamiliarBattle;
             network.Ticked+=PumpStatusBenefits;battleEffects.OriginalEnemyRetiring+=FamiliarEnemyRetiring;scopes.Released+=CloseStatusBenefits;
@@ -67,6 +68,7 @@ namespace Aura.Core.Companions
         }
         private void DisposeBattle()
         {
+            DetachStatusPrograms();
             DetachOwnerRecovery();
             scopes.Changed-=OpenFamiliarBattle;scopes.Released-=ReleaseFamiliarBattle;
             network.Ticked-=ReconcileBattleMarkers;battleEffects.OriginalStatusStarted-=BeginFamiliarStatus;

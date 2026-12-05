@@ -94,6 +94,7 @@ internal sealed partial class FamiliarSelectionService
     }
     private void ConfigureTrainingAwards(OperationCoordinator ops)
     {
+        RegisterProgramReceiver(ops);
         ConfigureEchoFailure(ops);
         var registered=commands.RegisterNetworkAction<TrainingLoadout>(new NetworkActionSpec("FamiliarTrainingAdmission",1,ScopeKind.Adventure,NetworkInitiator.RoomMember,
             "Familiar.OriginalLoadout.v1","Familiar.SealLoadout.v1","Familiar.Admission.v1"),c=>SealLoadout(c.Player.Id,c.Payload,false),(stage,c)=>{

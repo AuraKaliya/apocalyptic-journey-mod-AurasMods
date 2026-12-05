@@ -33,7 +33,7 @@ internal sealed partial class FamiliarSelectionService
     private FamiliarHitNative? hitNative;
     private void AttachFamiliarHits()
     {
-        controllers.FamiliarHitTargets=()=>hitRules.Count!=0;
+        controllers.FamiliarHitTargets=()=>hitRules.Count!=0||programRules.Count!=0;
         battleEffects.RecordInput+=ObserveFamiliarHit;battleEffects.RecordOutcome+=CompleteFamiliarHit;
         scopes.Released+=ClearHitScope;network.Ticked+=TickFamiliarHits;
         echoProjection=network.RegisterMemberProjection("Companions.FamiliarHit.v1",ProjectEcho,ReceiveEcho);

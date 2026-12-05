@@ -27,12 +27,14 @@ internal sealed partial class CompanionProjectionService
     private readonly Dictionary<(ScopeRef Scope,string Member),PlayerBodyProof> intentPlayerProofs=new();
     private void RefreshIntentPlayers(ScopeRef scope)
     {
-        if(actionTables.Count==0||network==null||FightManager.Instance is not FightManager fight||fight.IsFake||FightUI.IsReset)return;
+        if(actionTables.Count==0&&FamiliarHitTargets?.Invoke()!=true||network==null||FightManager.Instance is not FightManager fight||fight.IsFake||FightUI.IsReset)return;
         var membership=network.CurrentMembership;
         foreach(string member in membership.Members)
             if(fight.statuses.TryGetValue(member,out var target))IntentPlayerStamp(scope,target);
     }
     private string IntentPlayerStamp(ScopeRef scope,StatusManager status)
+        =>OriginalPlayerBodyStamp(scope,status);
+    internal string OriginalPlayerBodyStamp(ScopeRef scope,StatusManager status)
     {
         if(!scopes.IsLive(scope)||network==null||FightManager.Instance is not FightManager fight||fight.IsFake||FightUI.IsReset||
             status?.fatherObject is not (FightPlayer or OtherPlayer)||!fight.statuses.TryGetValue(status.InstanceId,out var current)||!ReferenceEquals(status,current)||

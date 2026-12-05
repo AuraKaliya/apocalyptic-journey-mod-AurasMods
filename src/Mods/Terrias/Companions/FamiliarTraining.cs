@@ -46,6 +46,15 @@ internal static class FamiliarTraining
         var jackpot = paidOrigin.RegisterPaidOrigin("Terrias/Familiars", "CardUseAdventureOrigin", "1");
         if (!jackpot.IsSuccess) return Result<Unit>.Failure(jackpot.Error);
         var extra=FamiliarRewardChoices.Register(session,runtime,api.Value);if(!extra.IsSuccess)return extra;
+        if(api.Value is not IFamiliarStatusProgramApi nativePrograms)return Result<Unit>.Failure(new CoreError(CoreErrorCode.SourceUnavailable,"缺少使魔原生状态事件。"));
+        foreach(var r in new[]{
+            new FamiliarStatusProgramRule("Terrias/Familiars","CompositeDoomProcPlayerBuff","1",FamiliarStatusProgram.OriginalBlessingAddsOwnerStatus,"blessing_40"),
+            new FamiliarStatusProgramRule("Terrias/Familiars","CompositeDoomProcRandomEnemyBundle","1",FamiliarStatusProgram.OriginalBlessingAddsEnemyBundle,"blessing_40"),
+            new FamiliarStatusProgramRule("Terrias/Familiars","RoundStartExtraordinaryPerEnemyDebuffKind","1",FamiliarStatusProgram.OwnerRoundCountsEnemyDebuffs,
+                excludedStatuses:Terrias.Roles.WunaSolar.ProtectedStatusIds)})
+        {
+            var reg=nativePrograms.RegisterStatusProgram(r);if(!reg.IsSuccess)return Result<Unit>.Failure(reg.Error);
+        }
         foreach(var spec in new[]{
             new FamiliarHitRule("Terrias/Familiars","FirstDamageTargetBuffPerRound","1",FamiliarHitBenefit.FirstHitAddsStatus),
             new FamiliarHitRule("Terrias/Familiars","FirstDamageTrueEchoPerRound","1",FamiliarHitBenefit.FirstHitEchoPercent,"True"),

@@ -34,6 +34,7 @@ internal sealed partial class CareerRuleService
     }
     internal long ObservedPlayerRound(ScopeRef scope,string actor,bool hostObservation=true)
         =>gearRoundNumber.TryGetValue((scope,actor,hostObservation),out long number)?number:0;
+    internal event Action<ScopeRef,StatusManager,long,string>? OriginalPlayerRoundStarted;
     private void ConfigureGearFrames()
     {
         Result<Unit> Valid(NetworkActionContext<EquipmentFrame> c)
@@ -77,6 +78,7 @@ internal sealed partial class CareerRuleService
     private Action? AdmitGearOwnerRound(ScopeRef scope,string player,string id,StatusManager unit)
     {
         long ordinal=NextGearRound(scope,player,true);
+        try{OriginalPlayerRoundStarted?.Invoke(scope,unit,ordinal,id);}catch(Exception e){RankWarn(scope,"original player round observer "+e.GetBaseException().Message);}
         foreach(var old in gearOpenings.Keys.Where(k=>k.Scope.Equals(scope)&&k.Player==player&&k.Number<ordinal).ToArray())
         {RankWarn(scope,"equipment original turn "+old.Number+" for "+player+" expired before its owner evidence");gearOpenings.Remove(old);}
         if(equipmentRules.Count==0)return null;
