@@ -46,7 +46,8 @@ public sealed class TerriasModule : ICoreModule
         var gold=Roles.OlimyaGold.Register(session,runtime.Value);
         if(!gold.IsSuccess)return gold;
         presentation=new TerriasViews(session);
-        return presentation.Register(runtime.Value);
+        var views=presentation.Register(runtime.Value);
+        return views.IsSuccess?PublishedTerriasMedia.Register(session):views;
     }
 
     public void Deactivate(ModuleStopReason reason) => presentation?.Dispose();

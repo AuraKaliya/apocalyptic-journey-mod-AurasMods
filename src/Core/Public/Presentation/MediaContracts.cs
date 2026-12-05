@@ -7,7 +7,7 @@ using Aura.Core.Api.Operations;
 
 namespace Aura.Core.Api.Presentation
 {
-    public enum PresentationSlot { RoleSkin, CardArtwork, CardFrame, BattleMusic, CardSound, Voice, SkillScene, CardScene, MealScene, EventScene }
+    public enum PresentationSlot { RoleSkin, CardArtwork, CardFrame, BattleMusic, CardSound, Voice, SkillScene, CardScene, MealScene, EventScene, ModeCover, ModeHighlight }
     public enum PresentationAudience { Personal, Unified }
     public enum StoryRelease { Immediate, AfterAudienceFinishes }
     public enum PresentationStatus { Checking, Loading, Playing, Completed, Skipped, Interrupted }
@@ -34,9 +34,23 @@ namespace Aura.Core.Api.Presentation
         public bool IsDefault {get;}
         public int Priority {get;}
         public double Seconds {get;}
+        public IReadOnlyList<string> AlternativeResources {get;private set;}=Array.Empty<string>();
         public PresentationDefinition(string localId,string title,PresentationSlot slot,string subject,string resource,
             bool isDefault=false,int priority=0,double seconds=3)
         {LocalId=localId;Title=title;Slot=slot;Subject=subject;Resource=resource;IsDefault=isDefault;Priority=priority;Seconds=seconds;}
+        /// <summary>Equally eligible released takes for the same selection. A personal occurrence freezes one take and falls back to the others if unavailable.</summary>
+        public PresentationDefinition WithAlternatives(params string[] alternatives)=>new PresentationDefinition(LocalId,Title,Slot,Subject,Resource,IsDefault,Priority,Seconds)
+            {AlternativeResources=Array.AsReadOnly((alternatives??Array.Empty<string>()).ToArray())};
+    }
+    public static class PresentationSubjects
+    {
+        private const string Prefix="role-event/";
+        public static string Selection(string career)=>Prefix+career+"/selection";
+        public static string LowHealth(string career)=>Prefix+career+"/low-health";
+        public static string Victory(string career)=>Prefix+career+"/victory";
+        public static string SkillVoice(string skill)=>Prefix+"skill/"+skill;
+        public static string Meal(string career)=>"role-meal/"+career;
+        internal static bool LocalVocal(string subject)=>subject.StartsWith(Prefix,StringComparison.Ordinal);
     }
     public sealed class PresentationOption
     {
@@ -118,6 +132,15 @@ namespace Aura.Core.Api.Presentation
         public string Reason {get;}
         internal PresentationContinuation(string id,PresentationStepStatus status,OperationId? operation,string reason)
         {Id=id;Status=status;Operation=operation;Reason=reason;}
+    }
+    public interface IRegisteredPresentationSubjects
+    {
+        Result<IReadOnlyDictionary<string,string>> ListSubjects(ScopeRef scope,PresentationSlot slot);
+    }
+    /// <summary>Authorizes the providing mode's real story page to wait for the room's published EventScene candidates.</summary>
+    public interface IRouteStoryPresentation
+    {
+        Result<Unit> RegisterRouteStory(string modeLocalId,string nativeEvent);
     }
     public interface IPresentationApi
     {

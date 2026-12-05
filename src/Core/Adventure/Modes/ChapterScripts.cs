@@ -36,24 +36,35 @@ namespace Aura.Core.Adventure.Modes
         {
             internal readonly AdventureModeService.ModeLifetime Lifetime;
             internal readonly object Execution;
+            internal Presentation.Media.MediaService.RoutePlayback? Media;
             internal StoryBinding(AdventureModeService.ModeLifetime lifetime,object execution){Lifetime=lifetime;Execution=execution;}
         }
         private ConditionalWeakTable<EventUI,StoryBinding> storyWindows=new ConditionalWeakTable<EventUI,StoryBinding>();
 
         internal static void StoryAction(ScriptExecutor? e,string action)
         {
-            if(e==null||CurrentRoute(out var h) is not ModeRoute route||!route.Nodes.Any(n=>n.Kind==RouteNodeKind.Story&&n.Content==e.Id))return;
+            if(e==null||CurrentRoute(out var h) is not ModeRoute route||route.Nodes.FirstOrDefault(n=>n.Kind==RouteNodeKind.Story&&n.Content==e.Id) is not FixedRouteNode node)return;
             var ui=UIManager.Instance?.GetUI<EventUI>("EventUI");
             if(ui==null||!ReferenceEquals(EventConfig.GetValue(ui),e.dataConfig))return;
             if(action=="Menu")
             {
-                h!.storyWindows.Remove(ui);h.storyWindows.Add(ui,new StoryBinding(h.lifetime!,e));
+                if(!h!.storyWindows.TryGetValue(ui,out var old)||!ReferenceEquals(old.Execution,e)||!h.World.Owns(old.Lifetime))
+                {
+                    h.storyWindows.Remove(ui);var page=new StoryBinding(h.lifetime!,e);h.storyWindows.Add(ui,page);
+                    var plan=h.installedPlan!;if(page.Lifetime.Adventure is ScopeRef scope)
+                        page.Media=h.World.RouteMedia?.EnterRouteStory(scope,plan.Provider,plan.Spec.LocalId,e.Id,()=>h.World.CurrentSave,node.Chapter,node.Position,
+                            ()=>ui!=null&&h.World.Owns(page.Lifetime)&&h.storyWindows.TryGetValue(ui,out var visible)&&ReferenceEquals(visible,page)&&
+                                ReferenceEquals(UIManager.Instance?.GetUI<EventUI>("EventUI"),ui)&&ReferenceEquals(EventConfig.GetValue(ui),e.dataConfig));
+                }
             }
             else if(!h!.storyWindows.TryGetValue(ui,out var binding)||!ReferenceEquals(binding.Execution,e)||!h.World.Owns(binding.Lifetime))return;
             switch(action)
             {
                 case "Menu": e.Vars["Choice1"]="1";e.Vars["Choice2"]="1";break;
-                case "Continue": ui.EndEvent();break;
+                case "Continue":
+                    if(h!.storyWindows.TryGetValue(ui,out var page)&&page.Media!=null)page.Media.Continue(ui.EndEvent);
+                    else ui.EndEvent();
+                    break;
                 case "Deck":
                     if(RoleTable.Instance!=null)UIManager.Instance?.ShowUI<OutDeckUI>("OutDeckUI",true)?.SetRole(new OutDeckUIData(RoleTable.Instance));
                     break;

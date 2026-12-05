@@ -148,7 +148,7 @@ namespace Aura.Core.Presentation.Media
                 AudioSource? original=NativeSource(slot,subject);
                 instance.Output=audio;Route(instance);
                 if(slot==PresentationSlot.BattleMusic){Push(instance,"music");MuteBase(instance,original);MuteBase(instance,Source("_backgroundBgmSource"));}
-                else if(slot==PresentationSlot.Voice){Push(instance,"voice/"+subject);MuteBase(instance,original);}
+                else if(slot==PresentationSlot.Voice){Push(instance,"voice/"+VoiceChannel(subject));MuteBase(instance,original);}
                 audio.Play();if(audio.isPlaying)Started(instance);return true;
             }
             Push(instance,"visual");
@@ -174,9 +174,11 @@ namespace Aura.Core.Presentation.Media
             fit.aspectRatio=s.rect.width/s.rect.height;Started(instance);return true;
         }
         private static AudioSource? Source(string name)=>AudioManager.Instance==null?null:AccessTools.Field(typeof(AudioManager),name)?.GetValue(AudioManager.Instance) as AudioSource;
+        private static string VoiceChannel(string subject)=>PresentationSubjects.LocalVocal(subject)?FightPlayer.Instance?.Status?.InstanceId??RoleTable.Instance?.Id??subject:subject;
         private static AudioSource? NativeSource(PresentationSlot slot,string subject)
         {
             if(slot==PresentationSlot.BattleMusic)return Source("_bgmSource");
+            if(slot==PresentationSlot.Voice)subject=VoiceChannel(subject);
             if(slot==PresentationSlot.Voice&&AudioManager.Instance!=null&&AccessTools.Field(typeof(AudioManager),"_vocalSources")?.GetValue(AudioManager.Instance)
                 is Dictionary<string,AudioSource> voices&&voices.TryGetValue(subject,out var voice))return voice;
             return null;

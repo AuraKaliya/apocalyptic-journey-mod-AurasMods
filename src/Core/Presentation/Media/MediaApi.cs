@@ -16,6 +16,8 @@ namespace Aura.Core.Presentation.Media
         {
             var guard=actor.CheckControl();if(!guard.IsSuccess)return Result<string>.Failure(guard.Error);
             if(spec==null||!Id(spec.LocalId)||!Name(spec.Title,160)||!Name(spec.Subject)||!Address(spec.Resource)||
+                spec.AlternativeResources.Count>7||spec.AlternativeResources.Any(v=>!Address(v)||v==spec.Resource)||
+                spec.AlternativeResources.Distinct(StringComparer.Ordinal).Count()!=spec.AlternativeResources.Count||
                 !Enum.IsDefined(typeof(PresentationSlot),spec.Slot)||double.IsNaN(spec.Seconds)||spec.Seconds<=0||spec.Seconds>300)
                 return Fail<string>(CoreErrorCode.InvalidInput,"演出声明需要有效的身份、题目、素材及持续时间。");
             string id=actor.Provider.Value+"/"+spec.LocalId;var next=new Declaration(id,spec);
@@ -33,10 +35,20 @@ namespace Aura.Core.Presentation.Media
             if(definitions.TryGetValue(id,out var row)&&row.Holders.Remove(actor)&&row.Holders.Count==0)definitions.Remove(id);
             optionsCache.Clear();dirty=true;signals?.RefreshBindings();
         }
-        private sealed class Api:IPresentationApi
+        private sealed class Api:IPresentationApi,IRegisteredPresentationSubjects,IRouteStoryPresentation
         {
             private readonly MediaService world;private readonly SessionAccess actor;
             internal Api(MediaService world,SessionAccess actor){this.world=world;this.actor=actor;}
+            public Result<Unit> RegisterRouteStory(string modeLocalId,string nativeEvent)=>world.RegisterRouteStory(actor,modeLocalId,nativeEvent);
+            public Result<IReadOnlyDictionary<string,string>> ListSubjects(ScopeRef scope,PresentationSlot slot)
+            {
+                var ok=actor.CheckRead(scope);if(!ok.IsSuccess)return Result<IReadOnlyDictionary<string,string>>.Failure(ok.Error);
+                if(!Enum.IsDefined(typeof(PresentationSlot),slot))return Fail<IReadOnlyDictionary<string,string>>(CoreErrorCode.InvalidInput,"演出槽位无效。");
+                var map=world.definitions.Values.Where(d=>d.Spec.Slot==slot&&d.Spec.Subject!="*").OrderByDescending(d=>d.Spec.IsDefault)
+                    .ThenByDescending(d=>d.Spec.Priority).ThenBy(d=>d.Id,StringComparer.Ordinal).GroupBy(d=>d.Spec.Subject,StringComparer.Ordinal)
+                    .ToDictionary(g=>g.Key,g=>g.First().Spec.Title,StringComparer.Ordinal);
+                return Result<IReadOnlyDictionary<string,string>>.Success(new System.Collections.ObjectModel.ReadOnlyDictionary<string,string>(map));
+            }
             public Result<string> RegisterPresentation(PresentationDefinition definition)=>world.Save(actor,definition,null);
             public Result<Unit> UpdatePresentation(string qualifiedId,PresentationDefinition replacement)
             {if(!Name(qualifiedId))return Fail<Unit>(CoreErrorCode.InvalidInput,"需要原声明身份。");var saved=world.Save(actor,replacement,qualifiedId);return saved.IsSuccess?Ok():Result<Unit>.Failure(saved.Error);}

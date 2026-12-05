@@ -21,10 +21,14 @@ public sealed partial class SolarMemoryModule:ICoreModule
         var mode=session.GetService<IAdventureModeApi>();if(!mode.IsSuccess)return Result<Unit>.Failure(mode.Error);
         var catalog=session.GetService<IContentApi>();if(!catalog.IsSuccess)return Result<Unit>.Failure(catalog.Error);
         var runtime=session.GetScope(ScopeKind.Runtime,null,OwnerRef.System);if(!runtime.IsSuccess)return Result<Unit>.Failure(runtime.Error);
+        var shows=session.GetService<Aura.Core.Api.Presentation.IPresentationApi>();
+        if(!shows.IsSuccess)return Result<Unit>.Failure(shows.Error);
+        var stories=(Aura.Core.Api.Presentation.IRouteStoryPresentation)shows.Value;
         var rows=new List<(ContentKind Kind,string Row)>();var nodes=new List<FixedRouteNode>();
         foreach(var memory in Stories)
         {
             string map="solar_memory_"+memory.Name,story="Sub_"+map;
+            var page=stories.RegisterRouteStory("SolarMemory",Prefix+story);if(!page.IsSuccess)return page;
             rows.Add((ContentKind.Map,map));rows.Add((ContentKind.Event,story));
             nodes.Add(new FixedRouteNode(memory.Chapter,memory.Slot,RouteNodeKind.Story,Prefix+map,Prefix+story,
                 "Mods/Terrias/ModResource/Images/MapNode/SolarMemory.png"));

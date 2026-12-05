@@ -77,7 +77,7 @@ namespace AuraTools.Presentation
         private static string Name(PresentationSlot value)=>value switch
         {PresentationSlot.RoleSkin=>"角色皮肤",PresentationSlot.CardArtwork=>"卡面",PresentationSlot.CardFrame=>"卡框",PresentationSlot.BattleMusic=>"战斗音乐",
             PresentationSlot.CardSound=>"出牌音效",PresentationSlot.Voice=>"角色语音",PresentationSlot.SkillScene=>"技能 CG",PresentationSlot.CardScene=>"出牌 CG",
-            PresentationSlot.MealScene=>"美餐 CG",_=>"事件 CG"};
+            PresentationSlot.MealScene=>"美餐 CG",PresentationSlot.ModeCover=>"模式封面",PresentationSlot.ModeHighlight=>"模式选中封面",_=>"事件 CG"};
         private static string Status(PresentationStatus value)=>value switch{PresentationStatus.Checking=>"核对参与端",PresentationStatus.Loading=>"载入",PresentationStatus.Playing=>"播放中",
             PresentationStatus.Completed=>"已完成",PresentationStatus.Skipped=>"已跳过",_=>"已中断"};
         private void Select(PresentationSlot? next){slot=next;page=0;pick=alternate=message="";subject=edit="*";}
@@ -99,6 +99,14 @@ namespace AuraTools.Presentation
                 var section=slot.Value;Label(Name(section));Label("对象标识（* 表示通用）");
                 rows.Add(new ViewComponent("Subject",ComponentKind.Input,edit,accessibleName:"对象标识"));actions["Subject"]=v=>edit=(v??"").Trim();
                 Button("Find","查看对象",()=>{subject=edit;pick=alternate="";page=0;},edit.Length>0);
+                if(media is IRegisteredPresentationSubjects index)
+                {
+                    var known=index.ListSubjects(open.Value,section);
+                    if(known.IsSuccess)foreach(var item in known.Value.OrderBy(v=>v.Value,StringComparer.Ordinal))
+                    {
+                        string id=item.Key;Button("Registered"+rows.Count,item.Value,()=>{subject=edit=id;pick=alternate="";page=0;});
+                    }
+                }
                 var state=media.GetPresentationChoices(open.Value,section,subject);
                 if(!state.IsSuccess)Label(state.Error.Message);
                 else

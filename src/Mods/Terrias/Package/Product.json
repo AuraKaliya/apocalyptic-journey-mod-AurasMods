@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "productId": "Terrias",
-  "productVersion": "0.1.49",
+  "productVersion": "0.1.50",
   "requiredApi": {
-    "minInclusive": "0.1.49",
+    "minInclusive": "0.1.50",
     "maxExclusive": "0.2.0"
   },
   "modules": [
@@ -37,7 +37,8 @@
         "Companions.Familiars",
         "Combat.CareerReactions",
         "Companions.Carry",
-        "Companions.FamiliarBattle"
+        "Companions.FamiliarBattle",
+        "Presentation.Signals"
       ],
       "optionalCapabilities": []
     },
@@ -51,7 +52,8 @@
         "Hosting.Scopes",
         "Adventure.Modes",
         "Registration.BusinessHooks",
-        "Content.Catalog"
+        "Content.Catalog",
+        "Presentation.Signals"
       ],
       "optionalCapabilities": []
     },
@@ -547,6 +549,35 @@
     {"source": "src/resource/Terrias/Text/EnchTag/thousand_selves.csv", "target": "Text/EnchTag/thousand_selves.csv"},
     {"source": "src/resource/Terrias/ModResource/Images/Buff/Terrias/origin_core_radiance.png", "target": "ModResource/Images/Buff/Terrias/origin_core_radiance.png"},
     {"source": "src/resource/Terrias/ModResource/Images/Card/MoreDimension/spirit_ball.png", "target": "ModResource/Images/Card/MoreDimension/spirit_ball.png"},
-    {"source": "src/resource/Terrias/ModResource/Images/Card/MoreDimension/bai_bian.png", "target": "ModResource/Images/Card/MoreDimension/bai_bian.png"}
+    {"source": "src/resource/Terrias/ModResource/Images/Card/MoreDimension/bai_bian.png", "target": "ModResource/Images/Card/MoreDimension/bai_bian.png"},
+    {"source": "src/resource/Terrias/Resources/Media/Voice/wuna_low_health.wav", "target": "Resources/Media/Voice/wuna_low_health.wav"},
+    {"source": "src/resource/Terrias/Resources/Media/Voice/wuna_white_sun_prayer.wav", "target": "Resources/Media/Voice/wuna_white_sun_prayer.wav"},
+    {"source": "src/resource/Terrias/Resources/Media/Voice/wuna_grave_song.wav", "target": "Resources/Media/Voice/wuna_grave_song.wav"},
+    {"source": "src/resource/Terrias/Resources/Media/Voice/wuna_battle_win.wav", "target": "Resources/Media/Voice/wuna_battle_win.wav"},
+    {"source": "src/resource/Terrias/Resources/Media/Voice/columbina_career_selected_01.ogg", "target": "Resources/Media/Voice/columbina_career_selected_01.ogg"},
+    {"source": "src/resource/Terrias/Resources/Media/Voice/columbina_career_selected_02.ogg", "target": "Resources/Media/Voice/columbina_career_selected_02.ogg"},
+    {"source": "src/resource/Terrias/Resources/Media/Voice/columbina_career_selected_03.ogg", "target": "Resources/Media/Voice/columbina_career_selected_03.ogg"},
+    {"source": "src/resource/Terrias/Resources/Media/Voice/columbina_career_selected_04.ogg", "target": "Resources/Media/Voice/columbina_career_selected_04.ogg"},
+    {"source": "src/resource/Terrias/Resources/Media/Voice/columbina_low_health_01.ogg", "target": "Resources/Media/Voice/columbina_low_health_01.ogg"},
+    {"source": "src/resource/Terrias/Resources/Media/Voice/columbina_low_health_02.ogg", "target": "Resources/Media/Voice/columbina_low_health_02.ogg"},
+    {"source": "src/resource/Terrias/Resources/Media/Voice/columbina_eternal_tide_01.ogg", "target": "Resources/Media/Voice/columbina_eternal_tide_01.ogg"},
+    {"source": "src/resource/Terrias/Resources/Media/Voice/columbina_eternal_tide_02.ogg", "target": "Resources/Media/Voice/columbina_eternal_tide_02.ogg"},
+    {"source": "src/resource/Terrias/Resources/Media/Voice/columbina_eternal_tide_03.ogg", "target": "Resources/Media/Voice/columbina_eternal_tide_03.ogg"},
+    {"source": "src/resource/Terrias/Resources/Media/Voice/columbina_homesickness_01.ogg", "target": "Resources/Media/Voice/columbina_homesickness_01.ogg"},
+    {"source": "src/resource/Terrias/Resources/Media/Voice/columbina_homesickness_02.ogg", "target": "Resources/Media/Voice/columbina_homesickness_02.ogg"},
+    {"source": "src/resource/Terrias/Resources/Media/Voice/columbina_homesickness_03.ogg", "target": "Resources/Media/Voice/columbina_homesickness_03.ogg"},
+    {"source": "src/resource/Terrias/Resources/Media/Scenes/Loneermorningstarprayer.png", "target": "Resources/Media/Scenes/Loneermorningstarprayer.png"},
+    {"source": "src/resource/Terrias/Resources/Media/Scenes/WuNawhitesunprayer.png", "target": "Resources/Media/Scenes/WuNawhitesunprayer.png"},
+    {"source": "src/resource/Terrias/Resources/Media/Scenes/Columbinahomesickness.png", "target": "Resources/Media/Scenes/Columbinahomesickness.png"},
+    {"source": "src/resource/Terrias/Resources/Media/Scenes/BlazingCrown.webm", "target": "Resources/Media/Scenes/BlazingCrown.webm"},
+    {"source": "src/resource/Terrias/Resources/Media/Scenes/BlazingCrown.png", "target": "Resources/Media/Scenes/BlazingCrown.png"},
+    {"source": "src/resource/Terrias/Resources/Media/Scenes/LoneerFeast.png", "target": "Resources/Media/Scenes/LoneerFeast.png"},
+    {"source": "src/resource/Terrias/Resources/Media/Scenes/WuNaFeast.png", "target": "Resources/Media/Scenes/WuNaFeast.png"},
+    {"source": "src/resource/Terrias/Resources/Media/Scenes/ColumbinaFeast.png", "target": "Resources/Media/Scenes/ColumbinaFeast.png"},
+    {"source": "src/resource/Terrias/Resources/Media/Scenes/OlimyaFeast.png", "target": "Resources/Media/Scenes/OlimyaFeast.png"},
+    {"source": "src/resource/Terrias/Resources/Media/Modes/solar_memory_title_c.png", "target": "Resources/Media/Modes/solar_memory_title_c.png"},
+    {"source": "src/resource/Terrias/Resources/Media/Modes/solar_memory_title_c_h.png", "target": "Resources/Media/Modes/solar_memory_title_c_h.png"},
+    {"source": "src/resource/Terrias/Resources/Media/Modes/endless_sea_title_c.png", "target": "Resources/Media/Modes/endless_sea_title_c.png"},
+    {"source": "src/resource/Terrias/Resources/Media/Modes/endless_sea_title_h.png", "target": "Resources/Media/Modes/endless_sea_title_h.png"}
   ]
 }

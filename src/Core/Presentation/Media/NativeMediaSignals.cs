@@ -18,7 +18,7 @@ using UnityEngine.UI;
 
 namespace Aura.Core.Presentation.Media
 {
-    internal sealed class NativeMediaSignals:IDisposable
+    internal sealed partial class NativeMediaSignals:IDisposable
     {
         private sealed class Binding
         {
@@ -57,11 +57,12 @@ namespace Aura.Core.Presentation.Media
             this.media=media;this.player=player;this.cards=cards.Bind(owner);this.events=events;this.preferences=preferences;this.owner=owner;this.scopes=scopes;this.log=log;
             this.effects=effects;this.careers=careers;
             current=this;events.PresentedChoice+=Event;scopes.Changed+=Changed;effects.RecordOutcome+=ObserveEffect;careers.ConfirmedMediaSkill+=ConfirmedSkill;
+            InstallOriginalMedia();
             Hook(typeof(ICard),"SetCardStyle",nameof(BeforeCard),nameof(CardStyled));
             Hook(typeof(AnimatorRole),"Init",nameof(BeforeRole),nameof(RoleStyled));
             Hook(typeof(AnimatorRole),"InitSprite",nameof(BeforeRole),nameof(StaticRole));
             Hook(typeof(SkillItem),"RunScript",nameof(BeforeSkill),null,finalizer:nameof(AfterSkill));
-            Hook(typeof(Witch.FoodItem),"EatFood",null,nameof(Meal));
+            Hook(typeof(Witch.FoodItem),"$Rougamo_EatFood",null,nameof(Meal));
             Hook(typeof(AudioManager),"PlayVocal",nameof(Voice),nameof(VoicePlayed),new[]{typeof(string),typeof(AudioClip)},nameof(VoiceReturned));
             var active=scopes.OfKind(ScopeKind.Battle);if(active.Count==1){battle=active[0];CollectCards(false);}
         }
@@ -128,17 +129,34 @@ namespace Aura.Core.Presentation.Media
         }
         private void ObserveEffect(CombatSettlement receipt,CombatHostUnit _)
         {
+            ObserveLowHealth(receipt,_);
             careers.ObserveMediaSettlement(receipt);
             if(activeSkill!=null&&CareerRuleService.OriginalSkillEffect(receipt,activeSkill.Battle,activeSkill.Definition,activeSkill.Unit))activeSkill.Applied=true;
         }
         private void ConfirmedSkill(ScopeRef scope,string actor,string skill,string op)
         {
             if(owner.HasLocalPlayer&&actor==owner.LocalPlayer.Id&&scopes.IsLive(scope))
+            {
                 media.NativeSignal(scope,PresentationSlot.SkillScene,skill,op,"confirmed-skill");
+                RoleVoice(scope,PresentationSubjects.SkillVoice(skill),op);
+            }
         }
+        private readonly System.Runtime.CompilerServices.ConditionalWeakTable<Witch.FoodItem,object> eatenFoods=new();
         private static void Meal(Witch.FoodItem __instance)=>Guard(h=>{
-            if(__instance?.dataConfig?.data!=null&&__instance.dataConfig.data.TryGetValue("Id",out var id))
-                h.media.NativeSignal(h.media.NativeScope(),PresentationSlot.MealScene,id,"native-meal/"+__instance.GetInstanceID()+"/"+(++h.serial),"eaten");});
+            if(__instance?.dataConfig?.data==null||!__instance.dataConfig.data.TryGetValue("Id",out var id)||!h.owner.HasLocalPlayer||
+                h.eatenFoods.TryGetValue(__instance,out _))return;
+            h.eatenFoods.Add(__instance,new object());
+            var batch=Inventory.InventoryService.Dining;
+            if(batch.HasValue&&batch.Value.Food==__instance.dataConfig.InstanceID)return;
+            h.OriginalMeal(h.media.NativeScope(),h.owner.LocalPlayer,"native-meal/"+Guid.NewGuid().ToString("N"),id);
+        });
+        internal void OriginalMeal(ScopeRef scope,OwnerRef actor,string original,string food)
+        {
+            if(!owner.HasLocalPlayer||!owner.LocalPlayer.Equals(actor)||!scopes.IsLive(scope)||RoleTable.Instance?.Id!=actor.Id)return;
+            var career=LocalCareer();string subject=career==null?food:PresentationSubjects.Meal(career);
+            if(!media.DeclaredSubject(PresentationSlot.MealScene,subject))subject=food;
+            media.NativeSignal(scope,PresentationSlot.MealScene,subject,original,"eaten");
+        }
         private void Event(ScopeRef scope,string definition,string op)=>media.NativeSignal(scope,PresentationSlot.EventScene,definition,op,"event-selected");
         private static void Voice(string __0,ref AudioClip __1,out VoiceCall? __state)
         {
@@ -259,7 +277,7 @@ namespace Aura.Core.Presentation.Media
             if(!battle.HasValue)return;var rows=cards.GetPublishedPlays(battle.Value);if(!rows.IsSuccess)return;
             foreach(var row in rows.Value)
             {
-                string key=row.Player.Id+"/"+row.PlayId;if(row.ExecutedEffects<1||!seenCards.Add(key)||!play)continue;
+                string key=row.Player.Id+"/"+row.PlayId;if(row.SuccessfulEffectSteps.Count==0||!seenCards.Add(key)||!play)continue;
                 media.NativeSignal(battle.Value,PresentationSlot.CardSound,row.Definition,"card/"+key,"paid-effect-sound");
                 media.NativeSignal(battle.Value,PresentationSlot.CardScene,row.Definition,"card/"+key,"paid-effect-scene");
             }
@@ -276,6 +294,7 @@ namespace Aura.Core.Presentation.Media
             if(Time.unscaledTime<next)return;next=Time.unscaledTime+.22f;
             string actual=owner.HasLocalPlayer?owner.LocalPlayer.Id:"";
             if(profile!=actual){changed?.Dispose();changed=null;profile=actual;refresh=true;media.ProfileChanged();
+                ReleaseModeCovers();lowBody=null;lowScope=null;victory=null;
                 foreach(var held in speaking.ToArray())EndVoice(held.Key,held.Value,true);
                 foreach(var b in bound.Values){b.Restore?.Invoke();b.Restore=null;string lease=b.Lease;b.Lease="";if(lease.Length>0)player.Stop(lease);}
                 if(music.Length>0)media.EndSignal(music);music=musicKey="";
@@ -289,17 +308,19 @@ namespace Aura.Core.Presentation.Media
             }
             if(changed==null){var observe=preferences.ObserveSettings(scopes.Root,_=>refresh=true);if(observe.IsSuccess)changed=observe.Value;}
             foreach(var b in bound.Values.Where(b=>b.Node==null||!b.Node.gameObject.activeInHierarchy).ToArray())Release(b,true);
+            bool redrawModeCovers=refresh;
             if(refresh)
             {
                 refresh=false;foreach(var b in bound.Values.ToArray())Apply(b);
                 foreach(string subject in voices.Keys.Concat(new[]{"*"}).Distinct().ToArray())WarmVoice(subject,media.NativeScope());
                 Music();
             }
-            CollectCards(true);
+            RefreshModeCovers(redrawModeCovers);CollectCards(true);
         }
         public void Dispose()
         {
             if(ReferenceEquals(current,this)){current=null;patches.UnpatchAll(HookId);}
+            ReleaseModeCovers();
             scopes.Changed-=Changed;events.PresentedChoice-=Event;careers.ConfirmedMediaSkill-=ConfirmedSkill;effects.RecordOutcome-=ObserveEffect;changed?.Dispose();
             foreach(var b in bound.Values.ToArray())Release(b,true);
             foreach(var held in speaking.ToArray())EndVoice(held.Key,held.Value,true);

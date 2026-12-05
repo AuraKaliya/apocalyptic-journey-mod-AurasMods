@@ -17,6 +17,8 @@ namespace Aura.Core.Inventory
         private readonly Action<string> log;
         private readonly OperationCoordinator operations;
         private IInventoryHost? native;
+        [ThreadStatic] internal static (string Operation,string Food)? Dining;
+        internal event Action<ScopeRef,OwnerRef,string,string>? CompletedMeal;
         private readonly Dictionary<ScopeRef, (string Hash, long Revision)> observations = new Dictionary<ScopeRef, (string, long)>();
 
         internal InventoryService(string dataRoot, OperationCoordinator operations, Action<string> log, IInventoryHost? host = null)
@@ -96,6 +98,10 @@ namespace Aura.Core.Inventory
 
         private Result<InventoryReceipt> Complete(SessionAccess access, ScopeRef scope, OwnerRef owner, InventoryRecord record)
         {
+            bool originalMeal=record.Action==InventoryAction.Eat&&!record.Entries.Any(e=>e.Result?.Status==InventoryChangeStatus.Applied);
+            string firstFood="";
+            try
+            {
             foreach (var entry in record.Entries)
             {
                 bool mayProveMove = record.Action == InventoryAction.Move && entry.Result?.Status == InventoryChangeStatus.NeedsReconciliation;
@@ -104,9 +110,23 @@ namespace Aura.Core.Inventory
                 var live = Read(access, scope, owner, true);
                 if (!live.IsSuccess) return Result<InventoryReceipt>.Failure(live.Error);
                 if (record.Save != live.Value.Save) return Result<InventoryReceipt>.Failure(CoreErrorCode.ScopeClosed, "The save changed during the operation.");
-                Settle(record, entry, live.Value);
+                var previous=Dining;
+                try
+                {
+                    if(record.Action==InventoryAction.Eat)Dining=(record.Operation,entry.Item);
+                    Settle(record, entry, live.Value);
+                    if(originalMeal&&firstFood.Length==0&&entry.Result?.Status==InventoryChangeStatus.Applied)
+                        firstFood=live.Value.Find(entry.Item).FirstOrDefault()?.DefinitionId??"";
+                }
+                finally{Dining=previous;}
             }
             return ReceiptOf(record, owner);
+            }
+            finally
+            {
+                if(firstFood.Length!=0)try{CompletedMeal?.Invoke(scope,owner,record.Operation,firstFood);}
+                catch(Exception error){log("event=inventory.meal-presentation-failed operation="+record.Operation+" reason="+error.GetBaseException().Message);}
+            }
         }
         private static Result<InventoryReceipt> ReceiptOf(InventoryRecord record, OwnerRef owner) =>
             Result<InventoryReceipt>.Success(new InventoryReceipt(new OperationId(record.Operation), owner, record.Entries.Select(e => e.Result!)));

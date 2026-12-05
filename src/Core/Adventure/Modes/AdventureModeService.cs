@@ -17,6 +17,7 @@ namespace Aura.Core.Adventure.Modes
 {
     internal sealed partial class AdventureModeService
     {
+        internal Presentation.Media.MediaService? RouteMedia;
         internal const string Marker="Aura.Core.Mode";
         internal static readonly string[] Bases={"Normal","Teach","Slot","Sublimation"};
         private readonly ScopeCatalog scopes;

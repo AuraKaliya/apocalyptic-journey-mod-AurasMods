@@ -99,6 +99,7 @@ namespace Aura.Core.Presentation.Media
             network.PresentationReceived+=Receive;network.MembershipChanged+=Membership;network.Ticked+=Tick;scopes.Released+=CloseScope;
         }
         internal IPresentationApi Bind(SessionAccess access)=>new Api(this,access);
+        internal void OriginalMeal(ScopeRef scope,OwnerRef actor,string operation,string food)=>signals?.OriginalMeal(scope,actor,operation,food);
         internal void AttachNative()
         {
             if(player!=null||closed)return;
@@ -112,10 +113,11 @@ namespace Aura.Core.Presentation.Media
             foreach(var watch in watchers.ToArray())watch.Dispose();
             foreach(var watch in recentWatchers.ToArray())watch.Dispose();
             player?.Dispose();player=null;projection.Dispose();network.PresentationReceived-=Receive;network.MembershipChanged-=Membership;network.Ticked-=Tick;scopes.Released-=CloseScope;
-            owner.Close();jobs.Clear();definitions.Clear();fields.Clear();
+            routes.Clear();openRoutes.Clear();owner.Close();jobs.Clear();definitions.Clear();fields.Clear();
         }
         private void CloseScope(ScopeRef scope)
         {
+            CloseRoutes(scope);
             foreach(var job in jobs.Values.Where(j=>j.Scope.Equals(scope)).ToArray()){Stop(job,"原演出作用域已结束。");jobs.Remove(job.Id);}
             foreach(var watch in watchers.Where(w=>w.InScope(scope)).ToArray())watch.Dispose();
             foreach(var watch in recentWatchers.Where(w=>w.Scope.Equals(scope)).ToArray())watch.Dispose();
@@ -136,13 +138,25 @@ namespace Aura.Core.Presentation.Media
             var list=new List<Asset>();
             foreach(string id in ids.Distinct(StringComparer.Ordinal))
             {
-                var item=Resolve(slot,id,options[id].Resource,definitions.TryGetValue(id,out var declaration)?declaration.Spec.Seconds:3,scope);
-                if(item.IsSuccess)list.Add(item.Value);
+                if(definitions.TryGetValue(id,out var declaration))
+                {
+                    foreach(var resource in new[]{declaration.Spec.Resource}.Concat(declaration.Spec.AlternativeResources))
+                    {
+                        var option=Resolve(slot,id,resource,declaration.Spec.Seconds,scope);
+                        if(option.IsSuccess)list.Add(option.Value);
+                    }
+                }
+                else
+                {
+                    var item=Resolve(slot,id,options[id].Resource,3,scope);
+                    if(item.IsSuccess)list.Add(item.Value);
+                }
             }
             return list.ToArray();
         }
         internal Asset? Preferred(ScopeRef scope,PresentationSlot slot,string subject)
             =>PersonalAssets(scope,slot,subject).FirstOrDefault();
+        internal bool DeclaredSubject(PresentationSlot slot,string subject)=>definitions.Values.Any(d=>d.Spec.Slot==slot&&d.Spec.Subject==subject);
         internal string? NativeSignal(ScopeRef scope,PresentationSlot slot,string subject,string operation,string step)
         {
             if(!owner.HasLocalPlayer||Preferred(scope,slot,subject)==null)return null;
@@ -173,9 +187,9 @@ namespace Aura.Core.Presentation.Media
         internal static string Title(PresentationSlot slot)=>slot switch{
             PresentationSlot.RoleSkin=>"角色皮肤",PresentationSlot.CardArtwork=>"卡面",PresentationSlot.CardFrame=>"卡框",PresentationSlot.BattleMusic=>"战斗背景音乐",
             PresentationSlot.CardSound=>"出牌音效",PresentationSlot.Voice=>"角色语音",PresentationSlot.SkillScene=>"技能 CG",PresentationSlot.CardScene=>"出牌 CG",
-            PresentationSlot.MealScene=>"美餐 CG",_=>"事件 CG"};
+            PresentationSlot.MealScene=>"美餐 CG",PresentationSlot.ModeCover=>"模式封面",PresentationSlot.ModeHighlight=>"模式选中封面",_=>"事件 CG"};
         private static bool IsAudio(PresentationSlot slot)=>slot==PresentationSlot.BattleMusic||slot==PresentationSlot.CardSound||slot==PresentationSlot.Voice;
-        private static bool IsScene(PresentationSlot slot)=>slot>=PresentationSlot.SkillScene;
+        private static bool IsScene(PresentationSlot slot)=>slot>=PresentationSlot.SkillScene&&slot<=PresentationSlot.EventScene;
         private static bool Matches(PresentationSlot slot,ResourceKind kind)=>IsAudio(slot)?kind==ResourceKind.Audio:
             kind==ResourceKind.Image||slot==PresentationSlot.RoleSkin&&kind==ResourceKind.Skin||IsScene(slot)&&kind==ResourceKind.Video;
         private static bool Address(string? key)=>key!=null&&(GameMedia.TryResolveAddress(key,out _,out _)||NativeMediaPlayer.MusicKey(key,out _,out _)||ResourceId.TryParse(key,out _));
@@ -239,7 +253,12 @@ namespace Aura.Core.Presentation.Media
                 foreach(var d in declared)
                 {
                     var found=Resolve(slot,d.Id,d.Spec.Resource,d.Spec.Seconds,scope);
-                    prepared.Add(new PresentationOption(d.Id,d.Spec.Title,d.Spec.Resource,found.IsSuccess?found.Value.Version:null,
+                    foreach(var alternate in d.Spec.AlternativeResources)
+                    {
+                        if(found.IsSuccess)break;
+                        found=Resolve(slot,d.Id,alternate,d.Spec.Seconds,scope);
+                    }
+                    prepared.Add(new PresentationOption(d.Id,d.Spec.Title,found.IsSuccess?found.Value.Resource:d.Spec.Resource,found.IsSuccess?found.Value.Version:null,
                         found.IsSuccess&&found.Value.Digest.Length>0?found.Value.Digest:null,found.IsSuccess,found.IsSuccess?"":found.Error.Message));
                 }
                 foreach(var published in content.ResourceStore.MediaRoots().Where(r=>Matches(slot,r.Descriptor.Kind)).OrderBy(r=>r.Identity.Id.ToString(),StringComparer.Ordinal))

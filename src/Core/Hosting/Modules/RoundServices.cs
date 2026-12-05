@@ -157,6 +157,8 @@ namespace Aura.Core.Hosting.Modules
             Settings = new SettingsService(Scopes,Operations,Files,Content.IsResourceAvailable,log,()=>Content.ResourceRevision.Value,Content.GetPublishedResource,Content.GetNativeResourceKind);
             Settings.AttachNetwork(NetworkActions);
             MediaSignals=new Presentation.Media.MediaService(Scopes,Content,Settings,NetworkActions,Cards,Effects,Careers,Events,Operations,log);
+            Modes.RouteMedia=MediaSignals;
+            Inventory.CompletedMeal+=MediaSignals.OriginalMeal;
             Workshop.AttachEmoji(NetworkActions, Settings.Bind(host));
             Content.ResourcesChanged += Settings.ResourcesChanged;
             Choices = new ChoiceRouter(Scopes,log);
@@ -253,7 +255,7 @@ namespace Aura.Core.Hosting.Modules
             Scopes.Changed -= PublishLifecycle;
             Content.ResourcesChanged -= Settings.ResourcesChanged;
             Content.ResourcesChanged -= Consistency.RefreshLocal;
-            MediaSignals.Close();
+            Inventory.CompletedMeal-=MediaSignals.OriginalMeal;MediaSignals.Close();
             Consistency.LeaveRoom();
             Replay.Dispose();
             Records.Close();

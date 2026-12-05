@@ -109,8 +109,19 @@ namespace Aura.Core.Presentation.Media
                 }
                 else if(options.TryGetValue(candidate,out var opt)&&opt.Available)
                 {
-                    var found=Resolve(request.Slot,candidate,opt.Resource,definitions.TryGetValue(candidate,out var spec)?spec.Spec.Seconds:3,request.Scope);
-                    if(found.IsSuccess)candidates.Add(found.Value);
+                    definitions.TryGetValue(candidate,out var spec);
+                    var resources=new[]{spec?.Spec.Resource??opt.Resource};
+                    if(spec!=null&&spec.Spec.AlternativeResources.Count>0)
+                    {
+                        resources=resources.Concat(spec.Spec.AlternativeResources).ToArray();
+                        int slot=(int)(Convert.ToUInt32(Key(id,candidate).Substring(0,8),16)%(uint)resources.Length);
+                        resources=resources.Skip(slot).Concat(resources.Take(slot)).ToArray();
+                    }
+                    foreach(string resource in resources)
+                    {
+                        var found=Resolve(request.Slot,candidate,resource,spec?.Spec.Seconds??3,request.Scope);
+                        if(found.IsSuccess)candidates.Add(found.Value);
+                    }
                 }
             }
             var job=new Playback(id,holder,request,candidates.Take(12).ToArray(),signature){Player=actor.LocalPlayer.Id,Deadline=After(12),Order=++nextPlayback,
@@ -231,6 +242,8 @@ namespace Aura.Core.Presentation.Media
         {
             var result=new Dictionary<string,string>(StringComparer.Ordinal);
             var room=network.CurrentMembership;if(!room.Connected||!room.IsHost)return result;
+            foreach(var release in routeReleases.Where(p=>p.Key.Scope.Equals(scope)&&p.Key.Room==room.RoomId&&p.Key.Epoch==room.Generation&&p.Value.Contains(member)))
+                result["route."+release.Key.Operation.Substring("mode-page/".Length)]=release.Key.Operation;
             foreach(var j in jobs.Values.Where(x=>!x.Replica&&x.Scope.Equals(scope)&&x.Room==room.RoomId&&x.RoomGeneration==room.Generation&&x.Members.Contains(member)&&!x.TerminalAcks.Contains(member)&&Local(x)))
             {
                 result[j.Id]=Encode(j);
@@ -242,6 +255,12 @@ namespace Aura.Core.Presentation.Media
             var room=network.CurrentMembership;if(!room.Connected||room.IsHost||!owner.HasLocalPlayer)return;
             foreach(var pair in delta)
             {
+                if(pair.Key.StartsWith("route.",StringComparison.Ordinal))
+                {
+                    if(pair.Key.Length==70&&pair.Value=="mode-page/"+pair.Key.Substring(6))
+                        originalRouteReleases.Add((scope,room.RoomId,room.Generation,pair.Value));
+                    continue;
+                }
                 if(pair.Value==null){if(jobs.TryGetValue(pair.Key,out var retired)&&retired.Replica)Stop(retired,"主机已结束此演出。");continue;}
                 Wire? w;try{w=JsonConvert.DeserializeObject<Wire>(pair.Value);}catch(JsonException){continue;}
                 if(w==null||w.Id!=pair.Key||w.Id.Length!=64||w.Room!=room.RoomId||w.Generation!=room.Generation||w.Candidates==null||
@@ -332,7 +351,7 @@ namespace Aura.Core.Presentation.Media
                 if(!Local(j)){Stop(j,"本机玩家或原作用域已更换。");continue;}
                 Monitor(j);
             }
-            signals?.Tick();ContinueStories();foreach(var watch in watchers.ToArray())watch.Update();
+            signals?.Tick();ContinueStories();ContinueRouteStories();foreach(var watch in watchers.ToArray())watch.Update();
             if(recentChanged.Count>0)
             {
                 var pending=recentWatchers.Where(w=>recentChanged.Contains(w.Scope)).ToArray();recentChanged.Clear();
