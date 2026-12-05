@@ -44,8 +44,11 @@ namespace Aura.Core.Replay
         }
         internal readonly List<Voice> Voices = new List<Voice>();
         internal readonly List<string> Missing = new List<string>();
-        internal ReplaySoundtrack(IReadOnlyList<RecordObservation> observations, RecordInfo record, long fromMs, long throughMs, bool pcm)
+        internal readonly LegacyV17.Native.V17AudioTrack? Historical;
+        internal bool HasAudio=>Historical?.HasAudio??Voices.Count>0;
+        internal ReplaySoundtrack(IReadOnlyList<RecordObservation> observations, RecordInfo record, long fromMs, long throughMs, bool pcm,LegacyV17.V17Timeline? archive=null)
         {
+            if(archive!=null){Historical=new LegacyV17.Native.V17AudioTrack(archive,fromMs,throughMs);Missing.AddRange(Historical.Missing);return;}
             var active=new Dictionary<string,Voice>(StringComparer.Ordinal);
             var all=new List<Voice>();
             foreach(var observation in observations.Where(o=>o.Kind==RecordObservationKind.MediaCue && o.Media!=null &&
@@ -81,6 +84,7 @@ namespace Aura.Core.Replay
         }
         internal byte[] Mix(long firstSample,int count,long startMs)
         {
+            if(Historical!=null)return Historical.Pcm(checked(startMs*48+firstSample),count);
             var pcm=new byte[checked(count*4)];
             double begin=startMs/1000d+(double)firstSample/AviMovie.SampleRate, end=begin+(double)count/AviMovie.SampleRate;
             var playing=Voices.Where(v=>v.Start<end && v.End>begin).ToArray();

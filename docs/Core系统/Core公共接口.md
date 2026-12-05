@@ -678,6 +678,8 @@ flowchart TD
 
 `IReplayApi` 同时可转换为 `IHistoricalReplayApi`。用 `ListV17(completed)` 在后台发现本人原 SQLite 和导入或导出的 V17 包，再用列表返回的对象调用 `OpenV17(original,completed)`。完成通知在宿主线程交付可读会话。玩家随后可定位原事实和演出，按原 SHA 读取这份会话已经验证的 PNG/WAV。释放任务句柄可取消待交付读取，关闭会话会释放原附件。[契约](../../src/Core/Public/Records/HistoricalReplay.cs) · [V17 旧战斗回放与媒体](V17旧战斗回放与媒体.md)
 
+V17 原包或旧库的观看会话可交给 `IReplayPictureApi` 或 `IReplayApi.PlanVideo`。画面来源 `HistoricalNativePrefabs` 表示以原封存的姿态、原手牌和 HUD 重建。预览和离线选段共用原 48 kHz 音轨、原视觉提交时点与实际资源。无法复原的时点返回具体原因并保留战况。[V17 图像与声音](V17旧战斗回放与媒体.md#原预制体hud手牌和声音)
+
 0.1.12 的 `Records.Replay` 提供 `IReplayApi`。会话固定获准记录的范围，查询帧、拖动、导出和历史分析共享相同的逻辑序号。原实付可和本机物理牌见证对照，检查点之间的字段差异可追溯到原行动。视频范围、缺项、取消结果和输出路径由独立作业回报。[回放与视频导出](回放与视频导出.md)
 
 这四类消费者分别需要**已发生的事实、可定位的历史状态、同一时间轴上的画面和声音、可独立推进的规则状态**。Core 先提供证据和能力查询，AuraTools 再开发录制界面、播放器、导出和 AI 分析。宿主能够提供哪些随机流、规则和隐藏字段必须逐条证明；当记录不够时，调用者能取得第一个缺口。

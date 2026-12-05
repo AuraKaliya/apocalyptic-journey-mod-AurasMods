@@ -9,8 +9,20 @@ namespace Aura.Core.Replay
     {
         private readonly Dictionary<ReplaySoundtrack.Voice,AudioSource> playing=new Dictionary<ReplaySoundtrack.Voice,AudioSource>();
         private GameObject? output;
+        private AudioClip? legacyClip;
         internal void Show(ReplaySoundtrack soundtrack,double milliseconds,double speed)
         {
+            if(soundtrack.Historical is LegacyV17.Native.V17AudioTrack historical)
+            {
+                if(!historical.HasAudio||output!=null)return;
+                output=new GameObject("Aura.Core.Replay.V17Audio"){hideFlags=HideFlags.HideAndDontSave};
+                UnityEngine.Object.DontDestroyOnLoad(output);
+                long cursor=checked((long)Math.Round(milliseconds*48));
+                legacyClip=AudioClip.Create("V17 original perspective",48000*5,2,48000,true,data=>
+                {long first=System.Threading.Interlocked.Add(ref cursor,data.Length/2)-data.Length/2;historical.Mix(data,first);});
+                var player=output.AddComponent<AudioSource>();player.playOnAwake=false;player.spatialBlend=0;player.clip=legacyClip;
+                player.pitch=(float)speed;player.loop=true;player.Play();return;
+            }
             double time=milliseconds/1000d;
             foreach(var previous in playing.Keys.Where(v=>time<v.Start||time>=v.End).ToArray())
             {var source=playing[previous];source.Stop();UnityEngine.Object.Destroy(source);playing.Remove(previous);}
@@ -30,6 +42,7 @@ namespace Aura.Core.Replay
         public void Dispose()
         {
             if(output!=null){foreach(var source in playing.Values)if(source!=null)source.Stop();UnityEngine.Object.Destroy(output);}
+            if(legacyClip!=null)UnityEngine.Object.Destroy(legacyClip);legacyClip=null;
             output=null;playing.Clear();
         }
     }

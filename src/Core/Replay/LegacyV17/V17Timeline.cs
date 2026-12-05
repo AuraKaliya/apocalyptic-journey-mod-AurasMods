@@ -12,6 +12,7 @@ namespace Aura.Core.Replay.LegacyV17;
 internal sealed class V17Timeline
 {
     internal readonly ReplayDocumentV17 Document;
+    internal readonly ReplayJournalEventV17[] Events;
     internal readonly RecordInfo Record;
     internal readonly ReplayTimeline Timeline;
     internal readonly IReadOnlyList<HistoricalReplayAsset> Assets;
@@ -30,7 +31,7 @@ internal sealed class V17Timeline
         Document=doc=playback.Document;var h=doc.Header;
         attachments=doc.Assets.ToDictionary(a=>a.Sha256,StringComparer.OrdinalIgnoreCase);
         Assets=Array.AsReadOnly(doc.Assets.Select(a=>new HistoricalReplayAsset(a.Sha256,a.MediaType,a.Usage,a.ByteLength,a.Width,a.Height,a.Channels,a.SampleRate,a.SampleFrames)).ToArray());
-        var ordered=doc.TruthEvents.Concat(doc.PresentationEvents).OrderBy(At).ThenBy(e=>e.Sequence).ToArray();
+        var ordered=Events=doc.TruthEvents.Concat(doc.PresentationEvents).OrderBy(At).ThenBy(e=>e.Sequence).ToArray();
         if(ordered.Length==0)throw new InvalidDataException("封存的 V17 文档没有任何已确认步骤。");
         truths=doc.TruthEvents.OrderBy(e=>e.Sequence).ToArray();originalPoints=doc.TruthCheckpoints.OrderBy(p=>p.EventSequence).ToArray();
         names=doc.Presentation.Entities.ToDictionary(x=>x.DescriptorId,StringComparer.Ordinal);reducer.Reset(doc.InitialState);
@@ -52,14 +53,11 @@ internal sealed class V17Timeline
         }
         if(tail){truthAt[truthAt.Length-1]=prefix;facts[facts.Length-1]=new RecordFact{Sequence=facts.Length,PresentationMilliseconds=Millis(end),
             AdventureId=Record.AdventureId,BattleId=h.BattleSessionId,Kind=RecordEventKind.HistoricalObservation,Detail="原已观测演出的结束时点"};}
-        const string visual="V17 使用原生预制体描述和表现指令，本阶段按原视角显示战况。";
         var firstUnits=Units(1);
         var zero=new RecordCheckpoint(Record.Id,h.BattleSessionId,1,facts[0].PresentationMilliseconds,
             ReplayCanonicalJsonV17.StateHash(reducer.Current),firstUnits,null,Array.Empty<RecordGapKind>());
         var checkpoints=new Dictionary<long,RecordCheckpoint>{{1,zero}};
-        var gaps=new List<RecordGap>{new(){FromSequence=1,ThroughSequence=Record.LastSequence,Kind=RecordGapKind.Visual,Reason=visual}};
-        if(doc.PresentationEvents.Any(e=>e.Presentation?.Audio!=null))gaps.Add(new RecordGap{FromSequence=1,ThroughSequence=Record.LastSequence,
-            Kind=RecordGapKind.Audio,Reason="本段 V17 原声由旧视角指令和原件提供，当前战况轨未混入原声。"});
+        var gaps=new List<RecordGap>();
         Timeline=new ReplayTimeline(Record,facts,checkpoints,new RecordCoverage(new long[]{1},gaps.AsReadOnly()),Units);
     }
     private static long At(ReplayJournalEventV17 e)=>e.Presentation==null?e.TimeTicks:ReplayPresentationTimingV17.EffectiveTimeTicks(e);

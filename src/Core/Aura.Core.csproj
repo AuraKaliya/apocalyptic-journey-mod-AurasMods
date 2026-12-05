@@ -17,6 +17,15 @@
     <Reference Include="Loxodon.Framework.Obfuscation" HintPath="$(GameManagedDir)/Loxodon.Framework.Obfuscation.dll" Private="false" />
     <Reference Include="UnityEngine.CoreModule" HintPath="$(GameManagedDir)/UnityEngine.CoreModule.dll" Private="false" />
     <Reference Include="UnityEngine.AssetBundleModule" HintPath="$(GameManagedDir)/UnityEngine.AssetBundleModule.dll" Private="false" />
+    <Reference Include="Unity.RenderPipelines.Core.Runtime" HintPath="$(GameManagedDir)/Unity.RenderPipelines.Core.Runtime.dll" Private="false" />
+    <Reference Include="Unity.RenderPipelines.Universal.Runtime" HintPath="$(GameManagedDir)/Unity.RenderPipelines.Universal.Runtime.dll" Private="false" />
+    <Reference Include="Unity.RenderPipelines.Universal.2D.Runtime" HintPath="$(GameManagedDir)/Unity.RenderPipelines.Universal.2D.Runtime.dll" Private="false" />
+    <Reference Include="UnityEngine.PhysicsModule" HintPath="$(GameManagedDir)/UnityEngine.PhysicsModule.dll" Private="false" />
+    <Reference Include="Unity.Addressables" HintPath="$(GameManagedDir)/Unity.Addressables.dll" Private="false" />
+    <Reference Include="Unity.ResourceManager" HintPath="$(GameManagedDir)/Unity.ResourceManager.dll" Private="false" />
+    <Reference Include="UnityEngine.Physics2DModule" HintPath="$(GameManagedDir)/UnityEngine.Physics2DModule.dll" Private="false" />
+    <Reference Include="UnityEngine.ParticleSystemModule" HintPath="$(GameManagedDir)/UnityEngine.ParticleSystemModule.dll" Private="false" />
+    <Reference Include="UnityEngine.AnimationModule" HintPath="$(GameManagedDir)/UnityEngine.AnimationModule.dll" Private="false" />
     <Reference Include="UnityEngine.ImageConversionModule" HintPath="$(GameManagedDir)/UnityEngine.ImageConversionModule.dll" Private="false" />
     <Reference Include="Mirror" HintPath="$(GameManagedDir)/Mirror.dll" Private="false" />
     <Reference Include="UnityEngine.UI" HintPath="$(GameManagedDir)/UnityEngine.UI.dll" Private="false" />

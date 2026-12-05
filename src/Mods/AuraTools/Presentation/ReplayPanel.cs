@@ -94,7 +94,8 @@ namespace AuraTools.Presentation
                     if(rendered.IsSuccess)
                     {
                         var view=rendered.Value;
-                        rows.Add(new ViewComponent("PlaybackImage",view.Image,view.Source==ReplayPictureSource.NativeScene?"原生战斗画面":"战况面板"));
+                        string caption=view.Source==ReplayPictureSource.NativeScene?"原生战斗画面":view.Source==ReplayPictureSource.HistoricalNativePrefabs?"V17 原预制体与观测姿态":"战况面板";
+                        rows.Add(new ViewComponent("PlaybackImage",view.Image,caption));
                         if(view.Reasons.Count>0)Label("原画面缺段　"+string.Join("，",view.Reasons.Take(3)));
                     }
                     else Label("画面不可用　"+rendered.Error.Message);
@@ -130,6 +131,8 @@ namespace AuraTools.Presentation
                 {
                     foreach(string missing in plan.MissingMedia)Label(missing);
                     Button("Encode",plan.MissingMedia.Count>0?"接受列出的音画缺项并导出":"导出所选区间",()=>Begin(playback));
+                    if(plan.MissingMedia.Count==0&&playback.RecordId.StartsWith("v17/",StringComparison.Ordinal))
+                        Button("EncodeFallback","允许原预制体缺段显示战况并导出",()=>Begin(playback,true));
                     Button("DiscardPlan","取消本次选段导出",()=>plan=null);
                 }
             }
@@ -143,9 +146,9 @@ namespace AuraTools.Presentation
             Button("Back",export?.State==ExportState.Encoding||export?.State==ExportState.Queued?"关闭回放并取消导出":"返回冒险记录",Dispose);
             return new ViewComponent("Replay",ComponentKind.Column,children:new[]{new ViewComponent("ReplayRows",ComponentKind.Scroll,children:rows)});
         }
-        private void Begin(PlaybackSession playback)
+        private void Begin(PlaybackSession playback,bool allowFutureFallback=false)
         {
-            var started=replay.ExportVideo(playback,plan!,filename,plan!.MissingMedia.Count>0);
+            var started=replay.ExportVideo(playback,plan!,filename,allowFutureFallback||plan!.MissingMedia.Count>0);
             if(!started.IsSuccess){message=started.Error.Message;return;}
             progress?.Dispose();export=started.Value;plan=null;message="";
             var subscribed=replay.ObserveExport(export,_=>refresh());

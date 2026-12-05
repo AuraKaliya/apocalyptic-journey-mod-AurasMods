@@ -15,12 +15,14 @@ namespace Aura.Core.Replay
         private readonly int width, height, size;
         private readonly ReplaySceneTrack? original;
         private readonly NativeReplayRenderer? native;
+        private readonly LegacyV17.Native.V17FrameRenderer? historical;
         private readonly Texture2D frame;
         private readonly Font font;
         private readonly Color32[] pixels;
         private Color32[] atlas = Array.Empty<Color32>();
         private int atlasWidth, atlasHeight;
         private bool dirty = true;
+        internal readonly HashSet<string> FallbackReasons=new(StringComparer.Ordinal);
         private readonly Color32 ink = new Color32(235,240,241,255);
         private readonly Color32 muted = new Color32(157,180,184,255);
         private readonly Color32 shield = new Color32(101,190,220,255);
@@ -34,7 +36,9 @@ namespace Aura.Core.Replay
         }
         internal ReplayImage(VideoProfile profile,ReplaySceneTrack? original=null)
         {
-            this.original=original;if(original!=null)native=new NativeReplayRenderer(original);
+            this.original=original;
+            if(original?.Historical is LegacyV17.V17Timeline archive)historical=new LegacyV17.Native.V17FrameRenderer(archive,profile.Width,profile.Height);
+            else if(original!=null)native=new NativeReplayRenderer(original);
             width=profile.Width;height=profile.Height;size=Math.Max(11,Math.Min(24,height/24));
             font=Font.CreateDynamicFontFromOSFont(new[]{"Microsoft YaHei UI","Microsoft YaHei","Noto Sans CJK SC","Arial"},size);
             if(font==null)throw new InvalidOperationException("未能打开回放画面的中文字体。");
@@ -131,6 +135,11 @@ namespace Aura.Core.Replay
         }
         private (bool Native,string? Observation,string[] Reasons) Compose(ReplayFrame picture,ReplaySegment? span)
         {
+            if(historical!=null)
+            {
+                try{historical.Draw(picture,frame);return (true,picture.Fact.StepId,Array.Empty<string>());}
+                catch(Exception e){string reason=e.GetBaseException().Message;Summary(picture,reason);return(false,picture.Fact.StepId,new[]{reason});}
+            }
             var observed=span==null?null:original?.At(span,picture.Sequence,picture.PresentationMilliseconds);
             var why=ReplaySceneTrack.Gaps(observed,picture.PresentationMilliseconds);
             if(why.Length==0&&native!=null)
@@ -144,15 +153,16 @@ namespace Aura.Core.Replay
         internal RenderedReplayPicture Preview(ReplayFrame picture,ReplaySegment span)
         {
             var state=Compose(picture,span);
-            return new RenderedReplayPicture(picture,new ViewBitmap(width,height,frame.GetRawTextureData(),false),state.Observation,state.Native,state.Reasons);
+            return new RenderedReplayPicture(picture,new ViewBitmap(width,height,frame.GetRawTextureData(),false),state.Observation,state.Native,state.Reasons,historical!=null);
         }
         internal byte[] Encode(ReplayFrame picture,ReplaySegment span,bool allowFallback)
         {
             var state=Compose(picture,span);
             if(!state.Native&&!allowFallback)throw new InvalidOperationException("原画面无法输出，须确认降级："+string.Join("，",state.Reasons));
+            if(!state.Native)foreach(var reason in state.Reasons)FallbackReasons.Add(reason);
             return frame.EncodeToJPG(82);
         }
         internal byte[] Encode(ReplayFrame picture){Summary(picture,"缺少原画面");return frame.EncodeToJPG(82);}
-        public void Dispose(){native?.Dispose();Font.textureRebuilt-=Rebuilt;UnityEngine.Object.Destroy(frame);UnityEngine.Object.Destroy(font);}
+        public void Dispose(){historical?.Dispose();native?.Dispose();Font.textureRebuilt-=Rebuilt;UnityEngine.Object.Destroy(frame);UnityEngine.Object.Destroy(font);}
     }
 }

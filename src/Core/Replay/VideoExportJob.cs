@@ -35,7 +35,7 @@ namespace Aura.Core.Replay
                 return Result<VideoPlan>.Failure(CoreErrorCode.InvalidInput,"视频尺寸须为偶数，支持 320×180 至 1920×1080，每秒 1 至 60 帧。");
             try
             {
-                var sound=new ReplaySoundtrack(media.Where(o=>o.AfterSequence<=last).ToArray(),timeline.Record,timeline.Time(first),timeline.Time(last),true);
+                var sound=new ReplaySoundtrack(media.Where(o=>o.AfterSequence<=last).ToArray(),timeline.Record,timeline.Time(first),timeline.Time(last),true,visual?.Historical);
                 var missing=timeline.Session.Gaps.Where(g=>g.FromSequence<=last&&g.ThroughSequence>=first&&
                     (g.Kind==RecordGapKind.Audio||g.Kind==RecordGapKind.Visual)).Select(g=>g.Reason).Concat(sound.Missing).Distinct().ToList();
                 var request=new VideoRequest(timeline,profile,sound,first,last){Visual=visual};
@@ -81,7 +81,7 @@ namespace Aura.Core.Replay
                     string path=AtomicFileStore.Resolve(root,temporary);
                     if(File.Exists(path))throw new IOException("临时输出名发生冲突。");
                     ownsTemporary=true;
-                    movie=new AviMovie(path,request.Profile,request.Sound.Voices.Count>0);
+                    movie=new AviMovie(path,request.Profile,request.Sound.HasAudio);
                     Status.State=ExportState.Encoding;
                 }
                 int index=Status.FramesWritten,rate=request.Profile.FramesPerSecond;
@@ -92,7 +92,7 @@ namespace Aura.Core.Replay
                 if(!frame.IsSuccess)throw new InvalidDataException(frame.Error.Message);
                 long a=(long)index*AviMovie.SampleRate/rate,b=(long)(index+1)*AviMovie.SampleRate/rate;
                 byte[]? pcm=null;
-                if(request.Sound.Voices.Count>0)
+                if(request.Sound.HasAudio)
                 {
                     long stop=(request.End-request.Start)*AviMovie.SampleRate/1000+1;
                     int valid=(int)Math.Max(0,Math.Min(b,stop)-a);
@@ -102,6 +102,7 @@ namespace Aura.Core.Replay
                 movie.Write(renderer!.Encode(frame.Value,request.Segment,allowFallback),pcm);Status.FramesWritten++;
                 if(Status.FramesWritten==request.Frames)
                 {
+                    if(renderer.FallbackReasons.Count>0)Status.Reason="部分画面使用战况面板："+string.Join("，",renderer.FallbackReasons.Take(8));
                     movie.Finish();ReleaseMedia();
                     string output=AtomicFileStore.Resolve(root,relative);
                     File.Move(AtomicFileStore.Resolve(root,temporary),output);ownsTemporary=false;

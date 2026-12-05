@@ -73,7 +73,7 @@ internal sealed partial class ReplayService
             return BeginHistory(()=>new V17Timeline(catalogue.Read(original,original.Perspective),original.DocumentRoot),historyView=>
             {
                 var local=Array.Empty<RecordObservation>();
-                var visual=new ReplaySceneTrack(historyView.Record,local,historyView.ReadAsset);
+                var visual=new ReplaySceneTrack(historyView.Record,local,historyView.ReadAsset,historyView);
                 var player=new Player(historyView.Timeline,local,visual){Historical=historyView};
                 var session=historyView.Timeline.Session;players.Add(session,player);
                 service.log("event=replay.v17-open record="+original.RecordId+" root="+original.DocumentRoot+" player="+original.Perspective+" source="+original.Source);

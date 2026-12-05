@@ -9,10 +9,11 @@ internal sealed class ReplaySceneTrack
 {
     private readonly Dictionary<string,RecordObservation[]> battles;
     internal readonly Func<string,byte[]> Read;
+    internal LegacyV17.V17Timeline? Historical {get;}
 
-    internal ReplaySceneTrack(RecordInfo record,IEnumerable<RecordObservation> observations,Func<string,byte[]> read)
+    internal ReplaySceneTrack(RecordInfo record,IEnumerable<RecordObservation> observations,Func<string,byte[]> read,LegacyV17.V17Timeline? historical=null)
     {
-        Read=read;
+        Read=read;Historical=historical;
         battles=observations.Where(o=>o.Kind==RecordObservationKind.NativeScene&&o.Player==record.Perspective&&o.AfterSequence<=record.LastSequence)
             .GroupBy(o=>o.BattleId,StringComparer.Ordinal).ToDictionary(g=>g.Key,g=>g.OrderBy(o=>o.PresentationMilliseconds)
             .ThenBy(o=>o.AfterSequence).ThenBy(o=>o.ObservedUtc,StringComparer.Ordinal).ThenBy(o=>o.Id,StringComparer.Ordinal).ToArray(),StringComparer.Ordinal);
@@ -44,6 +45,11 @@ internal sealed class ReplaySceneTrack
     }
     internal IEnumerable<string> Coverage(ReplayTimeline timeline,long first,long last,long start,long end)
     {
+        if(Historical!=null)
+        {
+            try{LegacyV17.Native.V17NativeResources.CheckBuild(Historical.Document.Header.GameBuildProvenance);return Array.Empty<string>();}
+            catch(Exception e){return new[]{e.GetBaseException().Message};}
+        }
         var segment=timeline.Segment(first)!;
         var times=new SortedSet<long>{start,end};
         if(battles.TryGetValue(segment.BattleId,out var rows))

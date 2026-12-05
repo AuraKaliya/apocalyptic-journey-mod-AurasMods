@@ -125,7 +125,7 @@ namespace Aura.Core.Replay
                 if(state==PlaybackState.Paused)return Result<Unit>.Success(Unit.Value);
                 var segment=p.Timeline.Segment(p.Sequence);
                 if(segment==null||p.Sequence==segment.LastSequence)return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"已到区间终点。请选择可播放的起点。");
-                p.Sound=new ReplaySoundtrack(p.Media,p.Timeline.Record,p.Milliseconds,segment.EndMilliseconds,false);
+                p.Sound=new ReplaySoundtrack(p.Media,p.Timeline.Record,p.Milliseconds,segment.EndMilliseconds,false,p.Historical);
                 p.Playing=true;p.Started=service.clock.ElapsedMilliseconds;p.Origin=p.Milliseconds;return Result<Unit>.Success(Unit.Value);
             }
             public Result<ReplayFrame> SeekTime(PlaybackSession session,ReplaySegment segment,long presentationMilliseconds)
