@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "productId": "AuraTools",
-  "productVersion": "0.1.47",
+  "productVersion": "0.1.48",
   "requiredApi": {
-    "minInclusive": "0.1.97",
+    "minInclusive": "0.1.99",
     "maxExclusive": "0.2.0"
   },
   "modules": [
@@ -435,6 +435,30 @@
         "Presentation.Signals"
       ],
       "optionalCapabilities": []
+    },
+    {
+      "id": "Bundled.Material.FoilHolo",
+      "assembly": "Runtime/AuraTools.Runtime.dll",
+      "entryType": "AuraTools.Presentation.BundledCardMaterials",
+      "dependsOn": [],
+      "requiredCapabilities": [
+        "Hosting.ModuleLifecycle",
+        "Content.Resources",
+        "Presentation.Signals"
+      ],
+      "optionalCapabilities": []
+    },
+    {
+      "id": "Bundled.Material.Stardust",
+      "assembly": "Runtime/AuraTools.Runtime.dll",
+      "entryType": "AuraTools.Presentation.BundledCardMaterials",
+      "dependsOn": [],
+      "requiredCapabilities": [
+        "Hosting.ModuleLifecycle",
+        "Content.Resources",
+        "Presentation.Signals"
+      ],
+      "optionalCapabilities": []
     }
   ],
   "resources": [
@@ -769,6 +793,18 @@
     {
       "source": "src/resource/AuraTools/Resources/Media/Cards/Frames/radiant-moon/frame.png",
       "target": "Resources/Media/Cards/Frames/radiant-moon/frame.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Cards/Effects/auratools_visuals",
+      "target": "Resources/Media/Cards/Effects/auratools_visuals"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Cards/Effects/foil-holo/foil.png",
+      "target": "Resources/Media/Cards/Effects/foil-holo/foil.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Cards/Effects/stardust/noise.png",
+      "target": "Resources/Media/Cards/Effects/stardust/noise.png"
     }
   ]
 }

@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "productId": "Terrias",
-  "productVersion": "0.1.98",
+  "productVersion": "0.1.99",
   "requiredApi": {
-    "minInclusive": "0.1.98",
+    "minInclusive": "0.1.99",
     "maxExclusive": "0.2.0"
   },
   "modules": [

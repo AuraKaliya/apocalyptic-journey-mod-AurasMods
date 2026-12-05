@@ -18,7 +18,7 @@ internal sealed partial class MediaService
     private static bool ValidCardFrame(PresentationDefinition spec)=>spec.CardFrame==null||spec.Slot==PresentationSlot.CardFrame&&
         spec.AlternativeResources.Count==0&&ValidMapping(spec.CardFrame.Suggested)&&(!spec.CardFrame.Background.HasValue||Pinned(spec.CardFrame.Background.Value));
     private bool SuggestedFor(Declaration source,string subject)=>source.Spec.IsDefault&&
-        (source.Spec.CardFrame?.Suggested is not CardVisualMapping mapping||content.MatchesCardAppearance(subject,mapping));
+        ((source.Spec.CardFrame?.Suggested??source.Spec.CardMaterial?.Suggested) is not CardVisualMapping mapping||content.MatchesCardAppearance(subject,mapping));
     internal bool LayeredFrame(Asset option)=>definitions.TryGetValue(option.Id,out var d)&&d.Spec.CardFrame!=null;
     internal Result<Asset?> FrameBackground(ScopeRef scope,Asset primary)
     {

@@ -79,7 +79,7 @@ namespace AuraTools.Presentation
             PresentationSlot.CardSound=>"出牌音效",PresentationSlot.Voice=>"角色语音",PresentationSlot.SkillScene=>"技能 CG",PresentationSlot.CardScene=>"出牌 CG",
             PresentationSlot.MealScene=>"美餐 CG",PresentationSlot.ModeCover=>"模式封面",PresentationSlot.ModeHighlight=>"模式选中封面",
             PresentationSlot.BattlefieldBackdrop=>"战斗场地",PresentationSlot.MapNodeArtwork=>"地图节点图",PresentationSlot.BlessingIcon=>"祝福图标",
-            PresentationSlot.BuffIcon=>"状态图标",PresentationSlot.EnemyDictionaryIcon=>"敌人图鉴头像",_=>"事件 CG"};
+            PresentationSlot.BuffIcon=>"状态图标",PresentationSlot.EnemyDictionaryIcon=>"敌人图鉴头像",PresentationSlot.CardMaterial=>"卡牌动态材质",_=>"事件 CG"};
         private static string Status(PresentationStatus value)=>value switch{PresentationStatus.Checking=>"核对参与端",PresentationStatus.Loading=>"载入",PresentationStatus.Playing=>"播放中",
             PresentationStatus.Completed=>"已完成",PresentationStatus.Skipped=>"已跳过",_=>"已中断"};
         private void Select(PresentationSlot? next){slot=next;page=0;pick=alternate=message="";subject=edit="*";}
@@ -130,9 +130,22 @@ namespace AuraTools.Presentation
                         Label("已选素材　"+Option(pick));
                         if(pick!="native:card")Button("Preview","在本机预览",()=>Play(section,true),editAllowed);
                         Button("Save","应用到个人设置",()=>Write(v,pick),editAllowed);
-                        if(pick!="native:card")Button("Backup","用作统一演出的备用素材",()=>alternate=pick,editAllowed);
+                        if(section==PresentationSlot.CardMaterial&&pick!="native:card"&&media is ICardMaterialApi controls)
+                        {
+                            var parameters=controls.GetCardMaterialValues(open.Value,subject,pick);
+                            if(!parameters.IsSuccess)Label(parameters.Error.Message);
+                            else foreach(var setting in parameters.Value.Parameters)
+                            {
+                                var values=parameters.Value;var value=values.Values[setting.Property];
+                                Label(setting.Title+"　"+value.ToString("0.###"));
+                                Button("Less"+rows.Count,"减少"+setting.Title,()=>AdjustMaterial(controls,values,setting.Property,Math.Max(setting.Minimum,value-setting.Step)),editAllowed&&value>setting.Minimum);
+                                Button("More"+rows.Count,"增加"+setting.Title,()=>AdjustMaterial(controls,values,setting.Property,Math.Min(setting.Maximum,value+setting.Step)),editAllowed&&value<setting.Maximum);
+                                Button("Original"+rows.Count,"恢复"+setting.Title,()=>AdjustMaterial(controls,values,setting.Property,null),editAllowed);
+                            }
+                        }
+                        if(section!=PresentationSlot.CardMaterial&&pick!="native:card")Button("Backup","用作统一演出的备用素材",()=>alternate=pick,editAllowed);
                         if(alternate.Length>0)Label("备用素材　"+Option(alternate));
-                        if(scopes.IsAuthority)
+                        if(scopes.IsAuthority&&section!=PresentationSlot.CardMaterial&&pick!="native:card")
                         {
                             Button("Wait","剧情放行　"+(wait?"参与者看完或共同跳过":"无需等待"),()=>wait=!wait,editAllowed);
                             Button("United","试演已选素材与备用项",()=>Play(section,false),editAllowed);
@@ -159,6 +172,15 @@ namespace AuraTools.Presentation
             var stage=media.SetPreference(tx,previous,option);
             if(!stage.IsSuccess){ops.Cancel(tx,CancelReason.Requested);message=stage.Error.Message;return;}
             var done=ops.Commit(tx);message=!done.IsSuccess?done.Error.Message:done.Value.Status==OperationStatus.Committed?"个人音画设置已保存。":done.Value.Reason;
+        }
+        private void AdjustMaterial(ICardMaterialApi api,CardMaterialValues original,string property,float? value)
+        {
+            var start=ops.BeginOperation(new OperationRequest(open!.Value,Guid.NewGuid().ToString("N"),scopes.LocalPlayer,"AuraTools.CardMaterialValue"));
+            if(!start.IsSuccess){message=start.Error.Message;return;}
+            var tx=start.Value.Transaction!;var staged=api.StageCardMaterialValue(tx,original,property,value);
+            if(!staged.IsSuccess){ops.Cancel(tx,CancelReason.Requested);message=staged.Error.Message;return;}
+            var result=ops.Commit(tx);
+            message=!result.IsSuccess?result.Error.Message:result.Value.Status==OperationStatus.Committed?"个人材质参数已保存。":result.Value.Reason;
         }
         private void Play(PresentationSlot section,bool preview)
         {

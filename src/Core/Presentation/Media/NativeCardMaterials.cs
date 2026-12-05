@@ -1,0 +1,159 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Aura.Core.Api.Hosting;
+using Aura.Core.Api.Presentation;
+using Aura.Foundation.Storage;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace Aura.Core.Presentation.Media;
+
+internal sealed partial class NativeMediaSignals
+{
+    private sealed class BundleEntry { internal AssetBundle Bundle=null!;internal int Users; }
+    private sealed class MaterialUse
+    {
+        internal BundleEntry Entry=null!;
+        internal string Digest="";
+        internal Material? Owned,Original;
+        internal int TargetId;
+        internal MeshRenderer? Mesh;
+        internal Image? Graphic;
+        internal Texture? LastTexture;
+        internal Vector2 BaseScale,BaseOffset;
+    }
+    private readonly Dictionary<string,BundleEntry> cardBundles=new(StringComparer.Ordinal);
+    private readonly Dictionary<int,MaterialUse> activeMaterials=new();
+    private static Material? CardBaseMaterial(MeshRenderer target)
+    {
+        if(current!=null&&current.activeMaterials.TryGetValue(target.GetInstanceID(),out var use)&&target.sharedMaterial==use.Owned)return use.Original;
+        return target.sharedMaterial;
+    }
+    private static void UpdateCardMaterialTexture(MeshRenderer? mesh,Image? graphic)
+    {
+        var target=(UnityEngine.Object?)mesh??graphic;
+        if(target==null||current==null||!current.activeMaterials.TryGetValue(target.GetInstanceID(),out var use)||use.Owned==null)return;
+        if(mesh!=null&&mesh.sharedMaterial!=use.Owned||graphic!=null&&graphic.material!=use.Owned)return;
+        var next=mesh!=null?use.Original?.mainTexture:graphic?.overrideSprite?.texture;
+        if(next!=null&&use.Owned.mainTexture==use.LastTexture){use.Owned.mainTexture=next;use.LastTexture=next;}
+    }
+    private bool MakeCardMaterial(Aura.Core.Api.Hosting.ScopeRef scope,string subject,MediaService.Asset option,CardMaterialStyle style,
+        bool mesh,Texture underlying,Texture effect,out MaterialUse use,out string reason)
+    {
+        use=new MaterialUse{Digest=style.Bundle.Sha256};reason="";
+        try
+        {
+            var file=media.CardMaterialFile(scope,option,style);
+            if(!file.IsSuccess){reason=file.Error.Message;return false;}
+            var values=media.MaterialValueMap(scope,subject,option.Id);
+            if(!values.IsSuccess){reason=values.Error.Message;return false;}
+            if(!cardBundles.TryGetValue(use.Digest,out var entry))
+            {
+                var data=File.ReadAllBytes(file.Value);
+                if(!string.Equals(AtomicFileStore.Digest(data),use.Digest,StringComparison.Ordinal))throw new InvalidDataException("材质包的实际摘要已变化。");
+                var bundle=AssetBundle.LoadFromMemory(data);
+                if(bundle==null)throw new InvalidDataException("当前 Unity 无法载入该材质包。");
+                cardBundles.Add(use.Digest,entry=new BundleEntry{Bundle=bundle});
+            }
+            use.Entry=entry;entry.Users++;
+            string name=mesh?style.MeshMaterial:style.UiMaterial;
+            var source=entry.Bundle.LoadAsset<Material>(name);
+            if(source==null)
+            {
+                string key=Path.GetFileNameWithoutExtension(name);
+                var names=entry.Bundle.GetAllAssetNames().Where(n=>n.EndsWith(".mat",StringComparison.OrdinalIgnoreCase)&&
+                    Path.GetFileNameWithoutExtension(n).Equals(key,StringComparison.OrdinalIgnoreCase)).ToArray();
+                if(names.Length==1)source=entry.Bundle.LoadAsset<Material>(names[0]);
+            }
+            string pass=mesh?style.MeshPass:style.UiPass;
+            if(source==null||source.shader==null||!source.shader.isSupported||source.shader.name=="Hidden/InternalErrorShader"||source.passCount<1||
+                pass.Length>0&&source.FindPass(pass)<0||style.PipelineTag.Length>0&&
+                (!UnityEngine.Rendering.GraphicsSettings.isScriptableRenderPipelineEnabled||source.GetTag("RenderPipeline",false,"")!=style.PipelineTag))
+                throw new InvalidDataException("游戏当前的渲染管线未提供这份原材质或声明的渲染通道。");
+            if(!source.HasProperty("_MainTex")||!source.HasProperty(style.TextureProperty)||values.Value.Keys.Concat(style.Colors.Keys).Any(key=>!source.HasProperty(key)))
+                throw new InvalidDataException("实际材质缺少声明的贴图、颜色或数值属性。");
+            var copy=use.Owned=new Material(source){name="Aura.CardMaterial."+option.Id};
+            foreach(var pair in values.Value)copy.SetFloat(pair.Key,pair.Value);
+            foreach(var pair in style.Colors){ColorUtility.TryParseHtmlString(pair.Value,out var c);copy.SetColor(pair.Key,c);}
+            copy.SetTexture(style.TextureProperty,effect);copy.mainTexture=underlying;use.LastTexture=underlying;
+            return true;
+        }
+        catch(Exception e){reason=e.GetBaseException().Message;ReleaseCardMaterial(use);return false;}
+    }
+    private void ReleaseCardMaterial(MaterialUse use)
+    {
+        if(activeMaterials.TryGetValue(use.TargetId,out var assigned)&&ReferenceEquals(assigned,use))activeMaterials.Remove(use.TargetId);
+        if(use.Mesh!=null)
+        {
+            if(use.Owned!=null&&use.Mesh.sharedMaterial==use.Owned)
+            {
+                if(use.Original!=null)
+                {
+                    if(use.Owned.mainTexture!=use.LastTexture)use.Original.mainTexture=use.Owned.mainTexture;
+                    if(use.Owned.mainTextureScale!=use.BaseScale&&use.Original.mainTextureScale==use.BaseScale)
+                        use.Original.mainTextureScale=use.Owned.mainTextureScale;
+                    if(use.Owned.mainTextureOffset!=use.BaseOffset&&use.Original.mainTextureOffset==use.BaseOffset)
+                        use.Original.mainTextureOffset=use.Owned.mainTextureOffset;
+                }
+                use.Mesh.sharedMaterial=use.Original;
+            }
+        }
+        if(use.Graphic!=null)
+        {
+            if(use.Graphic.material==use.Owned)use.Graphic.material=use.Original==use.Graphic.defaultMaterial?null:use.Original;
+        }
+        if(use.Owned!=null){UnityEngine.Object.Destroy(use.Owned);use.Owned=null;}
+        var entry=use.Entry;
+        if(entry!=null&&--entry.Users==0){cardBundles.Remove(use.Digest);entry.Bundle.Unload(true);}
+        use.Entry=null!;
+    }
+    private Action? PreviewCardMaterial(ScopeRef scope,string subject,MediaService.Asset asset,Image picture,Sprite effect)
+    {
+        var style=media.MaterialStyle(asset);if(style==null||!scopes.IsLive(scope)||!owner.HasLocalPlayer)return null;
+        var card=bound.Values.FirstOrDefault(b=>b.Slot==PresentationSlot.CardFrame&&b.Subject==subject&&b.Node!=null&&b.Node.gameObject.activeInHierarchy);
+        var node=style.Layer==CardMaterialLayer.Frame?card?.Node:card?.Node.parent?.Find("background");
+        Sprite? image=node?.GetComponent<Image>()?.overrideSprite;Sprite? owned=null;
+        if(node?.GetComponent<MeshRenderer>() is MeshRenderer renderer&&CardBaseMaterial(renderer)?.mainTexture is Texture2D real)
+            image=owned=Sprite.Create(real,new Rect(0,0,real.width,real.height),Vector2.one*.5f);
+        if(image==null&&style.Layer==CardMaterialLayer.Frame)image=ResourceLoader.Load<Sprite>("Icon/CardTemplate/NewTemplate/铜卡");
+        if(image==null)return null;
+        if(!MakeCardMaterial(scope,subject,asset,style,false,image.texture,effect.texture,out var use,out var reason))
+        {if(owned!=null)UnityEngine.Object.Destroy(owned);log("event=presentation.card-material-preview-unavailable reason="+reason);return null;}
+        use.Graphic=picture;use.Original=picture.material;picture.sprite=image;picture.material=use.Owned;
+        return ()=>{ReleaseCardMaterial(use);if(owned!=null)UnityEngine.Object.Destroy(owned);};
+    }
+    private void PrepareCardMaterial(Binding b,MediaService.Asset asset,string lease,Func<bool> currentSelection,Action<bool> finished)
+    {
+        var plan=media.MaterialStyle(asset);var front=b.Node.parent;if(plan==null||front==null){finished(false);return;}
+        var paper=front.Find("background");bool mesh=paper!=null&&paper.GetComponent<MeshRenderer>()!=null;
+        var node=plan.Layer==CardMaterialLayer.Frame?b.Node:paper;if(node==null){finished(false);return;}
+        var image=mesh?null:node.GetComponent<Image>();
+        var renderer=mesh?node.GetComponent<MeshRenderer>():null;
+        if(image==null&&renderer==null){finished(false);return;}
+        var original=mesh?renderer!.material:image!.material;
+        player.Probe(asset,lease,ok=>{
+            if(b.Lease!=lease||b.Node==null||b.Node.parent!=front||node==null||!node.gameObject.activeInHierarchy||
+                !owner.HasLocalPlayer||profile!=owner.LocalPlayer.Id||!scopes.IsLive(b.Scope)||!currentSelection())return;
+            if(mesh?renderer==null||renderer.sharedMaterial!=original:image==null||image.material!=original)return;
+            var texture=mesh?original?.mainTexture:image!.overrideSprite?.texture;
+            var effect=ok?player.SpriteFor(asset)?.texture:null;
+            if(texture==null||effect==null){finished(false);return;}
+            if(!MakeCardMaterial(b.Scope,b.Subject,asset,plan,mesh,texture,effect,out var use,out var reason))
+            {log("event=presentation.card-material-unavailable selection="+asset.Id+" reason="+reason);finished(false);return;}
+            use.Original=original;use.Mesh=renderer;use.Graphic=image;
+            if(mesh)
+            {
+                use.Owned!.mainTextureScale=use.BaseScale=original!.mainTextureScale;
+                use.Owned.mainTextureOffset=use.BaseOffset=original.mainTextureOffset;
+                renderer!.sharedMaterial=use.Owned;
+            }
+            else image!.material=use.Owned;
+            use.TargetId=mesh?renderer!.GetInstanceID():image!.GetInstanceID();
+            activeMaterials[use.TargetId]=use;
+            b.Restore=()=>ReleaseCardMaterial(use);
+            finished(true);
+        });
+    }
+}

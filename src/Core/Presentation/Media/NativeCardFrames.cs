@@ -17,7 +17,7 @@ internal sealed partial class NativeMediaSignals
         internal Sprite? OriginalImage;
         internal Texture? OriginalTexture;
         internal bool Original=>Graphic!=null?Graphic.sprite==OriginalImage&&(Graphic.overrideSprite==null||Graphic.overrideSprite==Graphic.sprite):
-            Mesh!=null&&Material!=null&&Mesh.sharedMaterial==Material&&Material.mainTexture==OriginalTexture;
+            Mesh!=null&&Material!=null&&CardBaseMaterial(Mesh)==Material&&Material.mainTexture==OriginalTexture;
 
         internal static CardLayer? Read(Transform? node,bool mesh)
         {
@@ -25,7 +25,8 @@ internal sealed partial class NativeMediaSignals
             if(mesh)
             {
                 var renderer=node.GetComponent<MeshRenderer>();if(renderer==null||renderer.sharedMaterial==null)return null;
-                var material=renderer.material;
+                var material=current!=null&&current.activeMaterials.ContainsKey(renderer.GetInstanceID())?CardBaseMaterial(renderer):renderer.material;
+                if(material==null)return null;
                 return new CardLayer{Mesh=renderer,Material=material,OriginalTexture=material.mainTexture};
             }
             var graphic=node.GetComponent<Image>();
@@ -35,11 +36,13 @@ internal sealed partial class NativeMediaSignals
         {
             if(Graphic!=null)Graphic.sprite=image;
             else if(Material!=null)Material.mainTexture=image.texture;
+            UpdateCardMaterialTexture(Mesh,Graphic);
         }
         internal void Restore(Sprite written)
         {
             if(Graphic!=null){if(Graphic.sprite==written)Graphic.sprite=OriginalImage;}
-            else if(Mesh!=null&&Material!=null&&Mesh.sharedMaterial==Material&&Material.mainTexture==written.texture)Material.mainTexture=OriginalTexture;
+            else if(Mesh!=null&&Material!=null&&CardBaseMaterial(Mesh)==Material&&Material.mainTexture==written.texture)Material.mainTexture=OriginalTexture;
+            UpdateCardMaterialTexture(Mesh,Graphic);
         }
     }
     private long cardStyleRevision=-1;
@@ -85,9 +88,12 @@ internal sealed partial class NativeMediaSignals
             if(item==null||!item.isActiveAndEnabled||!item.gameObject.scene.IsValid()||!item.gameObject.scene.isLoaded||
                 !TryDisplayedCard(item,out var data,out var target)||!target.gameObject.activeInHierarchy||!data.data.TryGetValue("Id",out var id))return;
             var frame=target.Find("Front/FrontBack");
-            if(frame==null||bound.TryGetValue((frame.GetInstanceID(),PresentationSlot.CardFrame),out var boundCard)&&ReferenceEquals(data,boundCard.Definition))return;
-            BeforeVisual(frame,PresentationSlot.CardFrame);
-            Bind(frame,null,data,id,PresentationSlot.CardFrame);
+            if(frame==null)return;
+            foreach(var slot in new[]{PresentationSlot.CardFrame,PresentationSlot.CardMaterial})
+            {
+                if(bound.TryGetValue((frame.GetInstanceID(),slot),out var boundCard)&&ReferenceEquals(data,boundCard.Definition))continue;
+                BeforeVisual(frame,slot);Bind(frame,null,data,id,slot);
+            }
         }
         foreach(var item in UnityEngine.Object.FindObjectsByType<Item>(FindObjectsInactive.Exclude,FindObjectsSortMode.None))Offer(item);
         foreach(var item in UnityEngine.Object.FindObjectsByType<CardItem>(FindObjectsInactive.Exclude,FindObjectsSortMode.None))Offer(item);

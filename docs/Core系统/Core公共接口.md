@@ -927,3 +927,7 @@ Companions.FamiliarTraining 提供 IFamiliarTrainingApi。提供者登记已发�
 从 `IFamiliarTrainingApi` 的 `IFamiliarPaidOriginApi` 扩展面注册、显式更新与撤回本人方案的具名效果。参数是完整方案、效果名及版本，返回当前修订。核心对照成长表中当前所选祝福的 `value` 和实际提交的卡定义。每笔收益取 `amount` 和 `parameters.origin`，合法旧条目缺少属性时沿用 Lucky。未发生原生付款、模拟视角或非本人的祝福不产生权限。
 
 通用冒险结算对每份权限持久保存原支付意图、受益人、源声明和领取回执。房主审核本人原角色表的准备凭据；玩家在自己的原身执行原生本源和阈值祝福，房主封存实际成果并防止旧角色同步回退。原生上限为零余量时结清零增量，缺少原单、原件损坏或已签入的资源版本变化时保留操作编号与原因。玩家行为见[永久本源结算审查](../测试验收/原行动永久本源结算架构审查.md)。
+
+### 卡牌动态材质
+
+`PresentationDefinition.WithCardMaterial` 发布效果贴图、精确的 Unity 资源包依赖、UI 和网格材质、原牌层、颜色、数值和允许个人修改的参数。Core 以声明的渲染通道、管线、属性及发布摘要核对实际材质。第三方可以为不同卡包声明另一套参数和显示位置。`ICardMaterialApi.GetCardMaterialValues` 返回当前本人、作用域、声明版本、参数范围与本人修订。`StageCardMaterialValue` 在同一人和范围内暂存一个值，空值清除本人的对应覆盖。范围越界、过期预览、已撤来源及缺原包均返回具名结果。 [卡牌动态材质](../AuraTools功能/卡牌动态材质.md)

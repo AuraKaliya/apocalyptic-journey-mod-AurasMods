@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using Aura.Core.Api.Content;
+using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Presentation;
 using HarmonyLib;
 using UnityEngine;
@@ -26,6 +27,7 @@ namespace Aura.Core.Presentation.Media
         }
         private sealed class Live
         {
+            internal Action? ReleaseMaterial;
             internal string Id="",Channel="";internal GameObject Object=null!;internal Action<bool> End=null!;internal Action Begin=null!;
             internal float Remaining;internal double Duration;internal AudioSource? Audio,Output;internal VideoPlayer? Video;internal PresentationSlot Slot;internal string Subject="";
             internal bool Persistent,Paused,Started;internal float StartLimit,StallUntil;internal double LastVideoTime=-1;internal readonly List<(AudioSource Source,bool WasMuted)> Muted=new List<(AudioSource,bool)>();
@@ -134,7 +136,8 @@ namespace Aura.Core.Presentation.Media
             return true;
         }
         private static void Started(Live item){if(!item.Started){item.Started=true;item.StallUntil=Time.realtimeSinceStartup+14;item.Begin();}}
-        internal bool Play(string id,PresentationSlot slot,string subject,MediaService.Asset asset,bool persistent,Action begin,Action<bool> end)
+        internal Func<ScopeRef,string,MediaService.Asset,Image,Sprite,Action?>? MaterialPreview;
+        internal bool Play(string id,ScopeRef scope,PresentationSlot slot,string subject,MediaService.Asset asset,bool persistent,Action begin,Action<bool> end)
         {
             if(live.ContainsKey(id)||!cache.TryGetValue(asset.Identity,out var source)||!source.Good)return false;
             var go=new GameObject("Aura.Core.Media."+slot);go.transform.SetParent(transform,false);
@@ -171,6 +174,12 @@ namespace Aura.Core.Presentation.Media
             }
             if(source.Sprite==null)return false;
             var s=source.Sprite;var picture=surface.AddComponent<Image>();picture.raycastTarget=false;picture.preserveAspect=true;picture.sprite=s;
+            if(slot==PresentationSlot.CardMaterial)
+            {
+                instance.ReleaseMaterial=MaterialPreview?.Invoke(scope,subject,asset,picture,s);
+                if(instance.ReleaseMaterial==null){Stop(id);return false;}
+                s=picture.sprite;
+            }
             fit.aspectRatio=s.rect.width/s.rect.height;Started(instance);return true;
         }
         private static AudioSource? Source(string name)=>AudioManager.Instance==null?null:AccessTools.Field(typeof(AudioManager),name)?.GetValue(AudioManager.Instance) as AudioSource;
@@ -256,6 +265,7 @@ namespace Aura.Core.Presentation.Media
                             if(previous.Video!=null&&previous.Video.isPrepared)previous.Video.Play();if(previous.Object.GetComponent<Canvas>() is Canvas canvas)canvas.enabled=true;}
                     }
                 }
+                instance.ReleaseMaterial?.Invoke();instance.ReleaseMaterial=null;
                 if(instance.Object!=null)Destroy(instance.Object);
             }
             foreach(var pair in cache.ToArray())

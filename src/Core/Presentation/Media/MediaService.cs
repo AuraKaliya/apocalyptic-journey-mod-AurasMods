@@ -95,7 +95,7 @@ namespace Aura.Core.Presentation.Media
             this.scopes=scopes;this.content=content;this.settings=settings;this.network=network;this.cards=cards;this.effects=effects;this.careers=careers;this.events=events;this.operations=operations;this.log=log;
             owner=new SessionAccess(scopes,"Core","PresentationSignals",log);preferences=settings.Bind(owner);
             foreach(PresentationSlot slot in Enum.GetValues(typeof(PresentationSlot))){EnsureField(slot,"*");EnsureField(slot,"");}
-            RegisterScenerySettings();RegisterIconSettings();RegisterAudioSwitches();
+            RegisterScenerySettings();RegisterIconSettings();RegisterAudioSwitches();RegisterMaterialSettings();
             projection=network.RegisterMemberProjection("Presentation.Signals",Project,Accept);
             network.PresentationReceived+=Receive;network.MembershipChanged+=Membership;network.Ticked+=Tick;scopes.Released+=CloseScope;
         }
@@ -191,7 +191,7 @@ namespace Aura.Core.Presentation.Media
             PresentationSlot.CardSound=>"出牌音效",PresentationSlot.Voice=>"角色语音",PresentationSlot.SkillScene=>"技能 CG",PresentationSlot.CardScene=>"出牌 CG",
             PresentationSlot.MealScene=>"美餐 CG",PresentationSlot.ModeCover=>"模式封面",PresentationSlot.ModeHighlight=>"模式选中封面",
             PresentationSlot.BattlefieldBackdrop=>"战斗场地",PresentationSlot.MapNodeArtwork=>"地图节点图",PresentationSlot.BlessingIcon=>"祝福图标",
-            PresentationSlot.BuffIcon=>"状态图标",PresentationSlot.EnemyDictionaryIcon=>"敌人图鉴头像",_=>"事件 CG"};
+            PresentationSlot.BuffIcon=>"状态图标",PresentationSlot.EnemyDictionaryIcon=>"敌人图鉴头像",PresentationSlot.CardMaterial=>"卡牌动态材质",_=>"事件 CG"};
         private static bool IsAudio(PresentationSlot slot)=>slot==PresentationSlot.BattleMusic||slot==PresentationSlot.CardSound||slot==PresentationSlot.Voice;
         private static bool IsScene(PresentationSlot slot)=>slot>=PresentationSlot.SkillScene&&slot<=PresentationSlot.EventScene;
         private static bool Matches(PresentationSlot slot,ResourceKind kind)=>IsAudio(slot)?kind==ResourceKind.Audio:
@@ -254,10 +254,15 @@ namespace Aura.Core.Presentation.Media
             if(!optionsCache.TryGetValue((scope,slot,subject),out var options))
             {
                 var prepared=new List<PresentationOption>();
-                if(slot==PresentationSlot.CardFrame)prepared.Add(new PresentationOption(OriginalCardStyle,"原生外观",OriginalCardStyle,null,null,true,""));
+                if(slot is PresentationSlot.CardFrame or PresentationSlot.CardMaterial)prepared.Add(new PresentationOption(OriginalCardStyle,"原生外观",OriginalCardStyle,null,null,true,""));
                 foreach(var d in declared)
                 {
                     var found=Resolve(slot,d.Id,d.Spec.Resource,d.Spec.Seconds,scope);
+                    if(found.IsSuccess&&d.Spec.CardMaterial!=null)
+                    {
+                        var bundle=CardMaterialFile(scope,found.Value,d.Spec.CardMaterial);
+                        if(!bundle.IsSuccess)found=Result<Asset>.Failure(bundle.Error);
+                    }
                     if(found.IsSuccess&&d.Spec.CardFrame!=null)
                     {
                         var layers=FrameBackground(scope,found.Value);
@@ -276,7 +281,7 @@ namespace Aura.Core.Presentation.Media
                     prepared.Add(new PresentationOption(d.Id,d.Spec.Title,found.IsSuccess?found.Value.Resource:d.Spec.Resource,found.IsSuccess?found.Value.Version:null,
                         found.IsSuccess&&found.Value.Digest.Length>0?found.Value.Digest:null,found.IsSuccess,found.IsSuccess?"":found.Error.Message));
                 }
-                foreach(var published in content.ResourceStore.MediaRoots().Where(r=>Matches(slot,r.Descriptor.Kind)).OrderBy(r=>r.Identity.Id.ToString(),StringComparer.Ordinal))
+                foreach(var published in content.ResourceStore.MediaRoots().Where(r=>slot!=PresentationSlot.CardMaterial&&Matches(slot,r.Descriptor.Kind)).OrderBy(r=>r.Identity.Id.ToString(),StringComparer.Ordinal))
                 {
                     string resource=published.Identity.Id.ToString(),id="resource:"+resource;
                     var actual=Resolve(slot,id,resource,3,scope);

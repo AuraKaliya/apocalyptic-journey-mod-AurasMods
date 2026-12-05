@@ -7,7 +7,7 @@ using Aura.Core.Api.Operations;
 
 namespace Aura.Core.Api.Presentation
 {
-    public enum PresentationSlot { RoleSkin, CardArtwork, CardFrame, BattleMusic, CardSound, Voice, SkillScene, CardScene, MealScene, EventScene, ModeCover, ModeHighlight, BattlefieldBackdrop, MapNodeArtwork, BlessingIcon, BuffIcon, EnemyDictionaryIcon }
+    public enum PresentationSlot { RoleSkin, CardArtwork, CardFrame, BattleMusic, CardSound, Voice, SkillScene, CardScene, MealScene, EventScene, ModeCover, ModeHighlight, BattlefieldBackdrop, MapNodeArtwork, BlessingIcon, BuffIcon, EnemyDictionaryIcon, CardMaterial }
     public enum BattlefieldMotif { None, Embers, Petals, Stars }
     /// <summary>Optional colors, geometry and particle limit attached to an individual published battlefield image.</summary>
     public sealed class BattlefieldAtmosphere
@@ -48,6 +48,7 @@ namespace Aura.Core.Api.Presentation
         public IReadOnlyList<string> AlternativeResources {get;private set;}=Array.Empty<string>();
         public BattlefieldAtmosphere? Atmosphere {get;private set;}
         public CardFrameTheme? CardFrame {get;private set;}
+        public CardMaterialStyle? CardMaterial {get;private set;}
         public IReadOnlyList<string> FollowingFrames {get;private set;}=Array.Empty<string>();
         public double FrameSeconds {get;private set;}
         public IReadOnlyList<RoleAnimationTrack> RoleAnimations {get;private set;}=Array.Empty<RoleAnimationTrack>();
@@ -56,16 +57,18 @@ namespace Aura.Core.Api.Presentation
         {LocalId=localId;Title=title;Slot=slot;Subject=subject;Resource=resource;IsDefault=isDefault;Priority=priority;Seconds=seconds;}
         /// <summary>Equally eligible released takes for the same selection. A personal occurrence freezes one take and falls back to the others if unavailable.</summary>
         public PresentationDefinition WithAlternatives(params string[] alternatives)=>new PresentationDefinition(LocalId,Title,Slot,Subject,Resource,IsDefault,Priority,Seconds)
-            {AlternativeResources=Array.AsReadOnly((alternatives??Array.Empty<string>()).ToArray()),Atmosphere=Atmosphere,FollowingFrames=FollowingFrames,FrameSeconds=FrameSeconds,RoleAnimations=RoleAnimations,CardFrame=CardFrame};
+            {AlternativeResources=Array.AsReadOnly((alternatives??Array.Empty<string>()).ToArray()),Atmosphere=Atmosphere,FollowingFrames=FollowingFrames,FrameSeconds=FrameSeconds,CardFrame=CardFrame,CardMaterial=CardMaterial,RoleAnimations=RoleAnimations};
         public PresentationDefinition WithAtmosphere(BattlefieldAtmosphere atmosphere)=>new PresentationDefinition(LocalId,Title,Slot,Subject,Resource,IsDefault,Priority,Seconds)
-            {AlternativeResources=AlternativeResources,Atmosphere=atmosphere,FollowingFrames=FollowingFrames,FrameSeconds=FrameSeconds,RoleAnimations=RoleAnimations,CardFrame=CardFrame};
+            {AlternativeResources=AlternativeResources,Atmosphere=atmosphere,FollowingFrames=FollowingFrames,FrameSeconds=FrameSeconds,CardFrame=CardFrame,CardMaterial=CardMaterial,RoleAnimations=RoleAnimations};
         /// <summary>The original Resource is frame zero. Following frames are ordered image addresses, including intentional repetitions. An incomplete sequence falls back as a unit.</summary>
         public PresentationDefinition WithIconFrames(double frameSeconds,params string[] followingFrames)=>new PresentationDefinition(LocalId,Title,Slot,Subject,Resource,IsDefault,Priority,Seconds)
-            {AlternativeResources=AlternativeResources,Atmosphere=Atmosphere,FrameSeconds=frameSeconds,FollowingFrames=Array.AsReadOnly((followingFrames??Array.Empty<string>()).ToArray()),RoleAnimations=RoleAnimations,CardFrame=CardFrame};
+            {AlternativeResources=AlternativeResources,Atmosphere=Atmosphere,FrameSeconds=frameSeconds,FollowingFrames=Array.AsReadOnly((followingFrames??Array.Empty<string>()).ToArray()),CardFrame=CardFrame,CardMaterial=CardMaterial,RoleAnimations=RoleAnimations};
         public PresentationDefinition WithRoleAnimations(params RoleAnimationTrack[] tracks)=>new PresentationDefinition(LocalId,Title,Slot,Subject,Resource,IsDefault,Priority,Seconds)
-            {AlternativeResources=AlternativeResources,Atmosphere=Atmosphere,FrameSeconds=FrameSeconds,FollowingFrames=FollowingFrames,RoleAnimations=Array.AsReadOnly((tracks??Array.Empty<RoleAnimationTrack>()).ToArray()),CardFrame=CardFrame};
+            {AlternativeResources=AlternativeResources,Atmosphere=Atmosphere,FrameSeconds=FrameSeconds,FollowingFrames=FollowingFrames,RoleAnimations=Array.AsReadOnly((tracks??Array.Empty<RoleAnimationTrack>()).ToArray()),CardFrame=CardFrame,CardMaterial=CardMaterial};
         public PresentationDefinition WithCardFrame(CardFrameTheme theme)=>new PresentationDefinition(LocalId,Title,Slot,Subject,Resource,IsDefault,Priority,Seconds)
-            {AlternativeResources=AlternativeResources,Atmosphere=Atmosphere,FrameSeconds=FrameSeconds,FollowingFrames=FollowingFrames,CardFrame=theme,RoleAnimations=RoleAnimations};
+            {AlternativeResources=AlternativeResources,Atmosphere=Atmosphere,FrameSeconds=FrameSeconds,FollowingFrames=FollowingFrames,CardFrame=theme,CardMaterial=CardMaterial,RoleAnimations=RoleAnimations};
+        public PresentationDefinition WithCardMaterial(CardMaterialStyle style)=>new PresentationDefinition(LocalId,Title,Slot,Subject,Resource,IsDefault,Priority,Seconds)
+            {AlternativeResources=AlternativeResources,Atmosphere=Atmosphere,FrameSeconds=FrameSeconds,FollowingFrames=FollowingFrames,CardFrame=CardFrame,CardMaterial=style,RoleAnimations=RoleAnimations};
     }
     public enum OriginalSkillCompletion { SelectedDeckCardEnteredHand, HandCardTransformed }
     public static class PresentationSubjects
