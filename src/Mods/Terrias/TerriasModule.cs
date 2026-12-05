@@ -43,6 +43,8 @@ public sealed class TerriasModule : ICoreModule
         if(!forms.IsSuccess)return forms;
         var ranks=Roles.MoonConstellations.Register(session,runtime.Value);
         if(!ranks.IsSuccess)return ranks;
+        var jackpot=Companions.LuckyJackpot.Register(session,runtime.Value);
+        if(!jackpot.IsSuccess)return jackpot;
         var gold=Roles.OlimyaGold.Register(session,runtime.Value);
         if(!gold.IsSuccess)return gold;
         presentation=new TerriasViews(session);

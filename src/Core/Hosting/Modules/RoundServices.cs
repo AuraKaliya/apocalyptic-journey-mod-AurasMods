@@ -53,6 +53,7 @@ namespace Aura.Core.Hosting.Modules
         internal readonly RewardService Rewards;
         internal readonly ShopService Shops;
         internal readonly PersonalMarketService Markets;
+        internal readonly Aura.Core.Rewards.CheckedCardRewardService CheckedPrizes;
         internal readonly FamiliarSelectionService Familiars;
         internal readonly Combat.Careers.CareerRuleService Careers;
         internal readonly CombatCardService Cards;
@@ -166,6 +167,7 @@ namespace Aura.Core.Hosting.Modules
             Careers.ConfigureDividends(Effects,Projections,CardWallets);
             Shops = new ShopService(Scopes, Operations, Registrations, Choices, dataRoot, log);
             Views = new ViewHost(Scopes,log);
+            CheckedPrizes=new Aura.Core.Rewards.CheckedCardRewardService(Scopes,Cards,NetworkActions,Operations,dataRoot,()=>Modes.CurrentSave,Content.OpeningSource,log);
             Markets = new PersonalMarketService(Scopes,NetworkActions,host,Views.Bind(host),Choices.Bind(host),()=>Modes.CurrentSave,Content.OpeningSource,Operations,log,dataRoot);
             Modes.AttachOpeningPanel(Views.Bind(host),Choices.Bind(host),dataRoot);
             var roomPanel=new RoomConsistencyPanel(Views.Bind(host),Consistency.Bind(host));
@@ -243,6 +245,7 @@ namespace Aura.Core.Hosting.Modules
             Cards.AttachNative();
             Careers.Attach();Familiars.Attach();
             CardWallets.AttachNative();
+            CheckedPrizes.AttachNative();
             Effects.AttachNative();
             Simulation.AttachNative(new NativeSimulationSource(Cards.Bind(host), Cards.GetBattleCardId, scope => Registrations.HasHook(scope,
                 CombatEffectPoints.DamageInput, CombatEffectPoints.DamageApplication, CombatEffectPoints.DamageSettled,
@@ -270,6 +273,7 @@ namespace Aura.Core.Hosting.Modules
             Modes.Close();
             SharedInventory.Close();
             CardWallets.Close();
+            CheckedPrizes.Dispose();
             Simulation.Close();
             Effects.Close();
             Cards.Close();

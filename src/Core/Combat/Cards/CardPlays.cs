@@ -34,6 +34,9 @@ namespace Aura.Core.Combat.Cards
             internal string[] CaptureSources=Array.Empty<string>();
             internal int CaptureStep;
             internal int CompanionStep;
+            internal readonly SortedSet<string> CheckedOutcomes=new(StringComparer.Ordinal);
+            internal bool PrizeDeclared;
+            internal int PrizeStep;
             internal CardPlayReceipt Snapshot()=>new CardPlayReceipt(Operation,Play,Cost.InstanceId,Paid?
                 (Delayed?CardPlayStatus.Delayed:CardPlayStatus.Accepted):CardPlayStatus.Rejected,Before,After,Debit,Steps,Reason);
         }
@@ -42,6 +45,8 @@ namespace Aura.Core.Combat.Cards
         [ThreadStatic] private static string? executingStep;
         internal static string? CurrentPlayId=>executingPlay;
         internal static string? CurrentEffectStep=>executingStep;
+        internal Func<PlayAttempt,string[]>? PrizeAtPayment;
+        internal Func<PlayAttempt,int,string[]>? PrizeAtSuccess;
         internal event Action<ScopeRef,OwnerRef,string,string,string?>? TargetedEffectResolved;
         internal event Action<ScopeRef,OwnerRef,string,string,string,int,IReadOnlyCollection<string>>? NativeActionBegan;
         internal event Action<ScopeRef,OwnerRef,string,string,string,int,IReadOnlyCollection<string>>? NativeActionPaid;
@@ -105,6 +110,7 @@ namespace Aura.Core.Combat.Cards
                 attempt.CompanionSource=CaptureCompanionSource?.Invoke(attempt.Battle.Scope,attempt.Battle.Owner,attempt.Play,attempt.Definition,attempt.Cost.InstanceId);
                 attempt.CaptureSources=CaptureTargetPolicies?.Invoke(attempt.Battle.Scope,attempt.Battle.Owner,attempt.Play,attempt.Definition,attempt.TargetGeneration)??Array.Empty<string>();
                 attempt.WalletSources=(CaptureWalletSources?.Invoke(attempt.Definition)??Array.Empty<string>())
+                    .Concat(PrizeAtPayment?.Invoke(attempt)??Array.Empty<string>())
                     .Concat(CaptureTradeSources?.Invoke(attempt.Battle.Scope,attempt.Battle.Owner,attempt.Play,attempt.Definition)??Array.Empty<string>())
                     .Distinct(StringComparer.Ordinal).OrderBy(s=>s,StringComparer.Ordinal).ToArray();
                 attempt.ProgressionSources=CaptureProgressionSources?.Invoke(attempt.Battle.Scope,attempt.Battle.Owner,attempt.Play,attempt.Definition)??Array.Empty<string>();
@@ -130,7 +136,12 @@ namespace Aura.Core.Combat.Cards
         {
             if(executingStep==null || executingPlay!=attempt.Play)return;
             int position=attempt.Steps.IndexOf(executingStep)+1;
-            if(position>0)attempt.Successful.Add(position);
+            if(position>0&&attempt.Successful.Add(position)&&attempt.PrizeDeclared&&attempt.PrizeStep==0&&PrizeAtSuccess!=null)
+            {
+                attempt.PrizeStep=position;
+                try{foreach(var outcome in PrizeAtSuccess(attempt,position))attempt.CheckedOutcomes.Add(outcome);}
+                catch(Exception e){Log("event=card.check-reward-deferred play="+attempt.Play+" reason="+e.GetBaseException().Message);}
+            }
             if(attempt.CompanionSource!=null&&attempt.CompanionStep==0&&position>0)attempt.CompanionStep=position;
             if(attempt.CaptureSources.Length>0&&attempt.CaptureStep==0&&position>0)attempt.CaptureStep=position;
             if(attempt.Finished)NotifyActionResolved(attempt);

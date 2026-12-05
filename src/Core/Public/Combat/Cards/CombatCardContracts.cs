@@ -242,6 +242,8 @@ namespace Aura.Core.Api.Combat.Cards
         internal bool NativeAdventure { get; }
         public IReadOnlyList<int> SuccessfulEffectSteps { get; }
         internal IReadOnlyList<string> WalletSources { get; }
+        internal IReadOnlyList<string> CheckedOutcomes {get; set;}=Array.Empty<string>();
+        internal int CheckedStep {get;set;}
         internal IReadOnlyList<string> ProgressionSources { get; }
         internal string? OriginalFormTarget { get; }
         internal IReadOnlyList<string> CaptureSources {get;}

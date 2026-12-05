@@ -31,6 +31,8 @@ namespace Aura.Core.Combat.Cards
             public string[] CaptureSources=Array.Empty<string>();
             public int CaptureStep;
             public int CompanionStep;
+            public string[] CheckedOutcomes=Array.Empty<string>();
+            public int PrizeStep;
         }
         private sealed class Outbox
         {
@@ -86,6 +88,8 @@ namespace Aura.Core.Combat.Cards
             (p.FormTarget==null||p.FormTarget.Length>0&&p.FormTarget.Length<=220&&!p.FormTarget.Any(char.IsControl))&&
             (p.TargetGeneration==null||p.Target!=null&&NetworkCommandWire.Digest(p.TargetGeneration))&&(p.OwnerObservations==null||p.OwnerObservations.Length<=8192)&&p.Debit>=0&&p.Effects>=0&&p.Effects<=4096&&
             p.Successful!=null&&p.Successful.Length<=p.Effects&&p.Successful.All(i=>i>=1&&i<=p.Effects)&&p.Successful.SequenceEqual(p.Successful.Distinct().OrderBy(i=>i))&&
+            (p.PrizeStep==0||p.Successful.Contains(p.PrizeStep))&&p.CheckedOutcomes!=null&&p.CheckedOutcomes.Length<=128&&(p.PrizeStep>0||p.CheckedOutcomes.Length==0)&&
+            p.CheckedOutcomes.All(NetworkCommandWire.Digest)&&p.CheckedOutcomes.Distinct().Count()==p.CheckedOutcomes.Length&&
             p.ProgressionSources!=null&&p.ProgressionSources.Length<=128&&p.ProgressionSources.All(NetworkCommandWire.Digest)&&p.ProgressionSources.Distinct().Count()==p.ProgressionSources.Length&&
             p.CaptureSources!=null&&p.CaptureSources.Length<=128&&p.CaptureSources.All(NetworkCommandWire.Digest)&&p.CaptureSources.Distinct().Count()==p.CaptureSources.Length&&
             (p.CaptureSources.Length==0||p.Successful.Length==0?p.CaptureStep==0:p.Successful.Contains(p.CaptureStep))&&
@@ -104,13 +108,13 @@ namespace Aura.Core.Combat.Cards
             if(publicRows.TryGetValue(key,out var old) && (old.Definition!=p.Definition || old.Paid!=p.Debit || old.Delayed!=p.Delayed||old.TargetInstance!=p.Target||old.TargetGeneration!=p.TargetGeneration||old.OriginalHandCondition!=p.HandCondition||old.NativeAdventure!=p.NativeAdventure))
                 return CostLedger.Fail(CoreErrorCode.Conflict,"The original accepted card or debit differs.");
             if(old!=null&&(old.OriginalFormTarget!=p.FormTarget||!old.CaptureSources.SequenceEqual(p.CaptureSources)||old.CaptureStep>0&&old.CaptureStep!=p.CaptureStep||old.CompanionSource!=p.CompanionSource||old.CompanionStep>0&&p.CompanionStep!=old.CompanionStep||
-                !old.WalletSources.SequenceEqual(p.WalletSources)||!old.ProgressionSources.SequenceEqual(p.ProgressionSources)||p.Effects>=old.ExecutedEffects&&old.SuccessfulEffectSteps.Except(p.Successful).Any()))
+                old.CheckedStep>0&&old.CheckedStep!=p.PrizeStep||p.Effects>=old.ExecutedEffects&&old.CheckedOutcomes.Except(p.CheckedOutcomes).Any()||!old.WalletSources.SequenceEqual(p.WalletSources)||!old.ProgressionSources.SequenceEqual(p.ProgressionSources)||p.Effects>=old.ExecutedEffects&&old.SuccessfulEffectSteps.Except(p.Successful).Any()))
                 return CostLedger.Fail(CoreErrorCode.Conflict,"The original card reward admission or successful steps differ.");
             return CostLedger.Ok();
         }
         private Result<string> AcceptPayment(IStagingContext stage,NetworkActionContext<Payment> c)
         {
-            var p=c.Payload;var key=(c.Scope,Identity(c.Player,p.Play));var row=new PublicCardPlay(c.Player,p.Play,p.Definition,p.Debit,p.Effects,p.Delayed,p.Target,p.TargetGeneration,p.HandCondition,p.NativeAdventure,p.Successful,p.WalletSources,p.ProgressionSources,p.CompanionSource,p.CompanionStep,p.CaptureSources,p.CaptureStep,p.FormTarget);
+            var p=c.Payload;var key=(c.Scope,Identity(c.Player,p.Play));var row=new PublicCardPlay(c.Player,p.Play,p.Definition,p.Debit,p.Effects,p.Delayed,p.Target,p.TargetGeneration,p.HandCondition,p.NativeAdventure,p.Successful,p.WalletSources,p.ProgressionSources,p.CompanionSource,p.CompanionStep,p.CaptureSources,p.CaptureStep,p.FormTarget){CheckedOutcomes=Array.AsReadOnly(p.CheckedOutcomes),CheckedStep=p.PrizeStep};
             var staged=operations.StageMemory(networkOwner!,stage,"combat/public-card/"+key.Item2,()=>ValidatePayment(c),()=>
             {
                 if(!publicRows.TryGetValue(key,out var old)||old.ExecutedEffects<p.Effects||old.ExecutedEffects==p.Effects&&old.SuccessfulEffectSteps.Count<p.Successful.Length)publicRows[key]=row;
@@ -124,8 +128,8 @@ namespace Aura.Core.Combat.Cards
             RecordPhysicalPlay?.Invoke(b.Scope,b.Owner,attempt.Play,attempt.Cost.InstanceId,attempt.Definition,attempt.Target);
             var p=new Payment{Play=attempt.Play,Definition=attempt.Definition,Debit=attempt.Debit,Effects=attempt.Steps.Count,Delayed=attempt.Delayed,Target=attempt.Target,TargetGeneration=attempt.TargetGeneration,
                 HandCondition=ReadOriginalHandCondition?.Invoke(b.Scope,attempt.Play)==true,OwnerObservations=ReadOriginalOwnerObservations?.Invoke(b.Scope,attempt.Play),NativeAdventure=attempt.NativeAdventure,
-                Successful=attempt.Successful.ToArray(),WalletSources=attempt.WalletSources,ProgressionSources=attempt.ProgressionSources,CompanionSource=attempt.CompanionSource,CompanionStep=attempt.CompanionStep,CaptureSources=attempt.CaptureSources,CaptureStep=attempt.CaptureStep,FormTarget=attempt.FormTarget};
-            var paid=new PublicCardPlay(b.Owner,p.Play,p.Definition,p.Debit,p.Effects,p.Delayed,p.Target,p.TargetGeneration,p.HandCondition,p.NativeAdventure,p.Successful,p.WalletSources,p.ProgressionSources,p.CompanionSource,p.CompanionStep,p.CaptureSources,p.CaptureStep,p.FormTarget);
+                PrizeStep=attempt.PrizeStep,CheckedOutcomes=attempt.CheckedOutcomes.ToArray(),Successful=attempt.Successful.ToArray(),WalletSources=attempt.WalletSources,ProgressionSources=attempt.ProgressionSources,CompanionSource=attempt.CompanionSource,CompanionStep=attempt.CompanionStep,CaptureSources=attempt.CaptureSources,CaptureStep=attempt.CaptureStep,FormTarget=attempt.FormTarget};
+            var paid=new PublicCardPlay(b.Owner,p.Play,p.Definition,p.Debit,p.Effects,p.Delayed,p.Target,p.TargetGeneration,p.HandCondition,p.NativeAdventure,p.Successful,p.WalletSources,p.ProgressionSources,p.CompanionSource,p.CompanionStep,p.CaptureSources,p.CaptureStep,p.FormTarget){CheckedOutcomes=Array.AsReadOnly(p.CheckedOutcomes),CheckedStep=p.PrizeStep};
             if(p.FormTarget!=null)
                 try{LocalFormPayment?.Invoke(b.Scope,paid);}catch(Exception error){Log("event=career.form-payment scope="+b.Scope.InstanceId+" play="+p.Play+" reason="+error.GetBaseException().Message);}
             if(transport==null || !transport.CurrentMembership.Connected || transport.CurrentMembership.IsHost)

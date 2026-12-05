@@ -797,3 +797,7 @@ ICareerFormTurn.AvailableForms 按本地真实职业表与解锁状态返回可�
 ## 原持有者的回合末状态
 
 战场服务可查询 `ICareerRoundEndBuffApi`。提供者用自己的职业声明、原生状态及有序目标状态列表登记效果。Core 在原持有者实际结束回合时取层数，按声明顺序施加。客机伙伴由双方的原行动批次与本人状态合流，销毁原身体或清除原状态后旧回调失效。[回合末契约](../../src/Core/Public/Combat/Careers/CareerWorld.cs) · [月华独审](../测试验收/月华回合末架构审查.md)
+
+## 已付款卡牌的个人检定奖励
+
+`Rewards.CheckedCardPrizes` 提供 `ICheckedCardRewardApi`。注册和更新把原卡、阈值、遗物阶数、未获优先及具名排除固化到提供者的修订。Core 为一笔原付款使用第一个成功效果步及本人的原生检定，原冒险批准后才实际交付。可按本人冒险查询原出牌、骰点、遗物真实栏位与抽牌回执。原件矛盾时返回待核原因。[契约](../../src/Core/Public/Rewards/CheckedCardRewards.cs) · [原生流程与验收](../Terrias内容/幸运大奖B与检定奖励.md)
