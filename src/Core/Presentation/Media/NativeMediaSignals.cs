@@ -1,0 +1,303 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using Aura.Core.Adventure.Events;
+using Aura.Core.Api.Combat.Cards;
+using Aura.Core.Api.Combat.Effects;
+using Aura.Core.Api.Hosting;
+using Aura.Core.Api.Presentation;
+using Aura.Core.Api.Settings;
+using Aura.Core.Combat.Cards;
+using Aura.Core.Combat.Careers;
+using Aura.Core.Combat.Effects;
+using Aura.Core.Hosting.Modules;
+using HarmonyLib;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace Aura.Core.Presentation.Media
+{
+    internal sealed class NativeMediaSignals:IDisposable
+    {
+        private sealed class Binding
+        {
+            internal string Subject="",Lease="";internal ScopeRef Scope;internal PresentationSlot Slot;internal (int,PresentationSlot) Key;
+            internal Transform Node=null!;internal AnimatorRole? Role;internal DataConfig Definition=null!;internal Action? Restore;
+        }
+        private const string HookId="Aura.Core.Presentation.Signals";
+        private static NativeMediaSignals? current;
+        private readonly Harmony patches=new Harmony(HookId);
+        private readonly NativeMediaPlayer player;private readonly MediaService media;private readonly ICombatCardApi cards;
+        private readonly CombatEffectsService effects;private readonly CareerRuleService careers;
+        private readonly AdventureEventService events;private readonly ISettingsApi preferences;private readonly SessionAccess owner;private readonly ScopeCatalog scopes;private readonly Action<string> log;
+        private readonly Dictionary<(int,PresentationSlot),Binding> bound=new Dictionary<(int,PresentationSlot),Binding>();
+        private readonly Dictionary<string,(string Lease,MediaService.Asset[] Assets)> voices=new Dictionary<string,(string,MediaService.Asset[])>(StringComparer.Ordinal);
+        private sealed class VoiceCall
+        {
+            internal NativeMediaSignals Owner=null!;internal string Subject="",Description="",Lease="";internal ScopeRef Scope;
+            internal AudioClip Original=null!,Submitted=null!;internal AudioSource? Source;internal bool Transferred;
+        }
+        private readonly Dictionary<int,VoiceCall> speaking=new Dictionary<int,VoiceCall>();
+        private sealed class NativeSkill
+        {
+            internal NativeMediaSignals Owner=null!;internal NativeSkill? Previous;internal ScopeRef Battle;
+            internal string Definition="",Unit="",Actor="",Operation="";internal RoleTable Role=null!;internal int Cooldown;internal bool Applied;
+        }
+        private NativeSkill? activeSkill;
+        private readonly HashSet<string> seenCards=new HashSet<string>(StringComparer.Ordinal);
+        private static readonly FieldInfo? Frames=AccessTools.Field(typeof(AnimatorRole),"AnimatedStateSprites");
+        private IDisposable? changed;private bool refresh=true;
+        private ScopeRef? battle;private string music="",musicKey="",profile="";
+        private long serial;private float next;
+        internal NativeMediaSignals(MediaService media,NativeMediaPlayer player,CombatCardService cards,CombatEffectsService effects,CareerRuleService careers,AdventureEventService events,ISettingsApi preferences,
+            SessionAccess owner,ScopeCatalog scopes,Action<string> log)
+        {
+            this.media=media;this.player=player;this.cards=cards.Bind(owner);this.events=events;this.preferences=preferences;this.owner=owner;this.scopes=scopes;this.log=log;
+            this.effects=effects;this.careers=careers;
+            current=this;events.PresentedChoice+=Event;scopes.Changed+=Changed;effects.RecordOutcome+=ObserveEffect;careers.ConfirmedMediaSkill+=ConfirmedSkill;
+            Hook(typeof(ICard),"SetCardStyle",nameof(BeforeCard),nameof(CardStyled));
+            Hook(typeof(AnimatorRole),"Init",nameof(BeforeRole),nameof(RoleStyled));
+            Hook(typeof(AnimatorRole),"InitSprite",nameof(BeforeRole),nameof(StaticRole));
+            Hook(typeof(SkillItem),"RunScript",nameof(BeforeSkill),null,finalizer:nameof(AfterSkill));
+            Hook(typeof(Witch.FoodItem),"EatFood",null,nameof(Meal));
+            Hook(typeof(AudioManager),"PlayVocal",nameof(Voice),nameof(VoicePlayed),new[]{typeof(string),typeof(AudioClip)},nameof(VoiceReturned));
+            var active=scopes.OfKind(ScopeKind.Battle);if(active.Count==1){battle=active[0];CollectCards(false);}
+        }
+        private void Hook(Type type,string method,string? before,string? after,Type[]? parameters=null,string? finalizer=null)
+        {
+            try
+            {
+                var original=AccessTools.Method(type,method,parameters)??throw new MissingMethodException(type.FullName,method);
+                patches.Patch(original,before==null?null:new HarmonyMethod(typeof(NativeMediaSignals),before),
+                    after==null?null:new HarmonyMethod(typeof(NativeMediaSignals),after){priority=Priority.Last},
+                    finalizer:finalizer==null?null:new HarmonyMethod(typeof(NativeMediaSignals),finalizer){priority=Priority.Last});
+            }
+            catch(Exception ex){log("event=presentation.signal-unavailable point="+type.Name+"."+method+" reason="+ex.GetBaseException().Message);}
+        }
+        private static void Guard(Action<NativeMediaSignals> callback)
+        {
+            var hook=current;if(hook==null||!hook.owner.HasLocalPlayer)return;
+            try{callback(hook);}catch(Exception ex){hook.log("event=presentation.signal-failed reason="+ex.GetBaseException().Message);}
+        }
+        private static void CardStyled(Transform __0,DataConfig __1)=>Guard(h=>{
+            if(__0==null||__1==null||!__1.data.TryGetValue("Id",out var id))return;
+            h.Bind(__0.Find("Front/icon"),null,__1,id,PresentationSlot.CardArtwork);
+            h.Bind(__0.Find("Front/FrontBack"),null,__1,id,PresentationSlot.CardFrame);});
+        private static void BeforeCard(Transform __0)=>Guard(h=>{if(__0==null)return;h.BeforeVisual(__0.Find("Front/icon"),PresentationSlot.CardArtwork);
+            h.BeforeVisual(__0.Find("Front/FrontBack"),PresentationSlot.CardFrame);});
+        private static void BeforeRole(AnimatorRole __instance)=>Guard(h=>{if(__instance!=null)h.BeforeVisual(__instance.transform,PresentationSlot.RoleSkin);});
+        private void BeforeVisual(Transform node,PresentationSlot slot){if(node!=null&&bound.TryGetValue((node.GetInstanceID(),slot),out var old))Release(old,true);}
+        private static void RoleStyled(AnimatorRole __instance,DataConfig __0)=>Guard(h=>{
+            if(__instance!=null&&__0!=null&&ReferenceEquals(__instance.dataConfig,__0)&&__0.data.TryGetValue("Id",out var id))
+                h.Bind(__instance.transform,__instance,__0,id,PresentationSlot.RoleSkin);});
+        private static void StaticRole(AnimatorRole __instance,string __1)=>Guard(h=>{
+            if(__instance!=null&&__instance.dataConfig!=null&&__instance.InstanceId==__1&&__instance.dataConfig.data.TryGetValue("Id",out var id))
+                h.Bind(__instance.transform,__instance,__instance.dataConfig,id,PresentationSlot.RoleSkin);});
+        private static void BeforeSkill(SkillItem __instance,string __0,out NativeSkill? __state)
+        {
+            __state=null;var h=current;
+            if(h==null||__0!="UseScript"||!h.owner.HasLocalPlayer||!h.battle.HasValue)return;
+            try
+            {
+                if(__instance?.dataConfig?.data==null||!__instance.dataConfig.data.TryGetValue("Id",out var skill)||h.careers.HandlesMediaSkill(skill))return;
+                var unit=FightPlayer.Instance?.Status;var role=RoleTable.Instance;
+                if(unit==null||role==null||!ReferenceEquals(__instance.scriptExecutor?.Self,unit))return;
+                __state=new NativeSkill{Owner=h,Previous=h.activeSkill,Battle=h.battle.Value,Actor=h.owner.LocalPlayer.Id,Role=role,Unit=unit.InstanceId,
+                    Definition=skill,Operation="native-skill/"+Guid.NewGuid().ToString("N"),Cooldown=role.SkillTime.TryGetValue(skill,out int old)?old:0};
+                h.activeSkill=__state;
+            }
+            catch(Exception ex){h.log("event=presentation.skill-unavailable reason="+ex.GetBaseException().Message);}
+        }
+        private static Exception? AfterSkill(NativeSkill? __state,Exception? __exception)
+        {
+            if(__state==null)return __exception;
+            var h=__state.Owner;h.activeSkill=__state.Previous;
+            if(__exception==null&&ReferenceEquals(h,current)&&ReferenceEquals(__state.Role,RoleTable.Instance)&&h.scopes.IsLive(__state.Battle))
+                Guard(owner=>{
+                    bool cooldown=__state.Role.SkillTime.TryGetValue(__state.Definition,out int now)&&now>__state.Cooldown;
+                    if(__state.Applied||cooldown)owner.ConfirmedSkill(__state.Battle,__state.Actor,__state.Definition,__state.Operation);
+                });
+            return __exception;
+        }
+        private void ObserveEffect(CombatSettlement receipt,CombatHostUnit _)
+        {
+            careers.ObserveMediaSettlement(receipt);
+            if(activeSkill!=null&&CareerRuleService.OriginalSkillEffect(receipt,activeSkill.Battle,activeSkill.Definition,activeSkill.Unit))activeSkill.Applied=true;
+        }
+        private void ConfirmedSkill(ScopeRef scope,string actor,string skill,string op)
+        {
+            if(owner.HasLocalPlayer&&actor==owner.LocalPlayer.Id&&scopes.IsLive(scope))
+                media.NativeSignal(scope,PresentationSlot.SkillScene,skill,op,"confirmed-skill");
+        }
+        private static void Meal(Witch.FoodItem __instance)=>Guard(h=>{
+            if(__instance?.dataConfig?.data!=null&&__instance.dataConfig.data.TryGetValue("Id",out var id))
+                h.media.NativeSignal(h.media.NativeScope(),PresentationSlot.MealScene,id,"native-meal/"+__instance.GetInstanceID()+"/"+(++h.serial),"eaten");});
+        private void Event(ScopeRef scope,string definition,string op)=>media.NativeSignal(scope,PresentationSlot.EventScene,definition,op,"event-selected");
+        private static void Voice(string __0,ref AudioClip __1,out VoiceCall? __state)
+        {
+            __state=null;
+            var h=current;if(h==null||__1==null||string.IsNullOrWhiteSpace(__0)||!h.owner.HasLocalPlayer)return;
+            try
+            {
+                var scope=h.media.NativeScope();var selections=h.WarmVoice(__0,scope);
+                var selected=selections.FirstOrDefault(s=>h.player.ClipFor(s)!=null);
+                __state=new VoiceCall{Owner=h,Subject=__0,Scope=scope,Original=__1,Submitted=__1,
+                    Description=selections.Length==0?"原生语音":"本句使用原生语音，候选尚未就绪。"};
+                if(selected!=null)
+                {
+                    string lease="native-voice/"+Guid.NewGuid().ToString("N");
+                    var clip=h.player.HoldClip(selected,lease);if(clip==null)return;
+                    __state.Lease=lease;__state.Submitted=clip;__state.Description=selected.Id+" · "+selected.Version;__1=clip;
+                }
+            }
+            catch(Exception ex){h.log("event=presentation.voice-failed reason="+ex.GetBaseException().Message);}
+        }
+        private static void VoicePlayed(AudioManager __instance,string __0,AudioClip __1,VoiceCall? __state)=>Guard(h=>{
+            if(__state!=null&&AccessTools.Field(typeof(AudioManager),"_vocalSources")?.GetValue(__instance) is Dictionary<string,AudioSource> voices&&
+                voices.TryGetValue(__0,out var source)&&source!=null&&source.clip==__1)
+            {
+                int key=source.GetInstanceID();if(h.speaking.TryGetValue(key,out var previous))
+                {if(__state.Original==previous.Submitted)__state.Original=previous.Original;h.EndVoice(key,previous,false);}
+                if(__state.Lease.Length>0){__state.Source=source;__state.Transferred=true;h.speaking[key]=__state;}
+                if(source.isPlaying)h.media.Actual(__state.Scope,PresentationSlot.Voice,__0,__state.Description);
+            }
+        });
+        private static Exception? VoiceReturned(VoiceCall? __state,Exception? __exception)
+        {
+            if(__state!=null&&!__state.Transferred&&__state.Lease.Length>0)__state.Owner.player.Stop(__state.Lease);
+            return __exception;
+        }
+        private void EndVoice(int key,VoiceCall held,bool restore)
+        {
+            speaking.Remove(key);var source=held.Source;
+            if(restore&&source!=null&&source.clip==held.Submitted){if(source.isPlaying)source.Stop();source.clip=held.Original;}
+            player.Stop(held.Lease);
+        }
+        private MediaService.Asset[] WarmVoice(string subject,ScopeRef scope)
+        {
+            var found=media.PersonalAssets(scope,PresentationSlot.Voice,subject);
+            if(voices.TryGetValue(subject,out var old))
+            {
+                if(found.Select(x=>x.Identity).SequenceEqual(old.Assets.Select(x=>x.Identity)))return old.Assets;
+                player.Stop(old.Lease);voices.Remove(subject);
+            }
+            if(found.Length==0)return found;
+            string lease="voice/"+Guid.NewGuid().ToString("N");voices[subject]=(lease,found);
+            foreach(var asset in found)player.Probe(asset,lease,_=>{});return found;
+        }
+        private void Changed(ScopeChange change)
+        {
+            if(change.Kind==ScopeChangeKind.Closed)
+            {
+                foreach(var b in bound.Values.Where(b=>b.Scope.Equals(change.Scope)).ToArray())Release(b,true);
+                foreach(var entry in speaking.Where(e=>e.Value.Scope.Equals(change.Scope)).ToArray())EndVoice(entry.Key,entry.Value,true);
+            }
+            if(change.Scope.Kind==ScopeKind.Battle)
+            {
+                if(change.Kind==ScopeChangeKind.Opened){battle=change.Scope;seenCards.Clear();}
+                else if(battle.Equals(change.Scope)){battle=null;seenCards.Clear();if(music.Length!=0)media.EndSignal(music);music=musicKey="";}
+            }
+            refresh=true;
+        }
+        internal void RefreshBindings(){refresh=true;}
+        private void Bind(Transform node,AnimatorRole? role,DataConfig definition,string subject,PresentationSlot slot)
+        {
+            if(node==null||string.IsNullOrWhiteSpace(subject))return;
+            var key=(node.GetInstanceID(),slot);
+            if(bound.TryGetValue(key,out var prior))Release(prior,false);
+            var b=new Binding{Key=key,Scope=media.NativeScope(),Slot=slot,Node=node,Role=role,Definition=definition,Subject=subject};
+            bound[key]=b;Apply(b);
+        }
+        private void Release(Binding b,bool restore)
+        {
+            bound.Remove(b.Key);
+            if(restore)b.Restore?.Invoke();b.Restore=null;
+            if(b.Lease.Length>0)player.Stop(b.Lease);b.Lease="";
+        }
+        private void Apply(Binding b)
+        {
+            b.Restore?.Invoke();b.Restore=null;if(b.Lease.Length>0)player.Stop(b.Lease);
+            if(b.Node==null||!b.Node.gameObject.activeInHierarchy)return;
+            var candidates=media.PersonalAssets(b.Scope,b.Slot,b.Subject);if(candidates.Length==0){media.Actual(b.Scope,b.Slot,b.Subject,"原生外观");return;}
+            string lease="binding/"+Guid.NewGuid().ToString("N");b.Lease=lease;
+            Prepare(0);
+            void Prepare(int index)
+            {
+                if(b.Lease!=lease)return;
+                if(index==candidates.Length){media.Actual(b.Scope,b.Slot,b.Subject,"候选素材均未能解码，沿用原生外观。");return;}
+                var selected=candidates[index];
+                player.Probe(selected,lease,ok=>{
+                if(b.Lease!=lease||!owner.HasLocalPlayer||profile!=owner.LocalPlayer.Id||!scopes.IsLive(b.Scope)||b.Node==null||
+                    !b.Node.gameObject.activeInHierarchy||b.Role!=null&&!ReferenceEquals(b.Definition,b.Role.dataConfig))return;
+                var sprite=ok?player.SpriteFor(selected):null;if(sprite==null){Prepare(index+1);return;}
+                var image=b.Node.GetComponent<Image>();var renderer=b.Node.GetComponent<SpriteRenderer>();var mesh=b.Node.GetComponent<MeshRenderer>();
+                Action? visual=null;
+                if(image!=null){var original=image.sprite;image.sprite=sprite;visual=()=>{if(image!=null&&image.sprite==sprite)image.sprite=original;};}
+                else if(renderer!=null){var original=renderer.sprite;renderer.sprite=sprite;visual=()=>{if(renderer!=null&&renderer.sprite==sprite)renderer.sprite=original;};}
+                else if(mesh!=null){var material=mesh.material;var original=material.mainTexture;var replacement=sprite.texture;material.mainTexture=replacement;
+                    visual=()=>{if(mesh!=null&&material!=null&&mesh.sharedMaterial==material&&material.mainTexture==replacement)material.mainTexture=original;};}
+                if(visual==null)return;
+                if(b.Role!=null&&Frames?.GetValue(b.Role) is List<Sprite> prior)
+                {
+                    var role=b.Role;var held=new List<Sprite>{sprite};Frames.SetValue(role,held);
+                    b.Restore=()=>{if(role!=null&&ReferenceEquals(Frames.GetValue(role),held))Frames.SetValue(role,prior);visual();};
+                }
+                else b.Restore=visual;
+                media.Actual(b.Scope,b.Slot,b.Subject,selected.Id+" · "+selected.Version);
+                });
+            }
+        }
+        private void CollectCards(bool play)
+        {
+            if(!battle.HasValue)return;var rows=cards.GetPublishedPlays(battle.Value);if(!rows.IsSuccess)return;
+            foreach(var row in rows.Value)
+            {
+                string key=row.Player.Id+"/"+row.PlayId;if(row.ExecutedEffects<1||!seenCards.Add(key)||!play)continue;
+                media.NativeSignal(battle.Value,PresentationSlot.CardSound,row.Definition,"card/"+key,"paid-effect-sound");
+                media.NativeSignal(battle.Value,PresentationSlot.CardScene,row.Definition,"card/"+key,"paid-effect-scene");
+            }
+        }
+        private void Music()
+        {
+            if(!battle.HasValue)return;string subject=FightManager.Instance?.level??"*";if(string.IsNullOrWhiteSpace(subject))subject="*";
+            var selected=media.Preferred(battle.Value,PresentationSlot.BattleMusic,subject);string key=selected?.Identity??"";
+            if(musicKey==key)return;if(music.Length>0)media.EndSignal(music);musicKey=key;music="";
+            if(selected!=null)music=media.NativeSignal(battle.Value,PresentationSlot.BattleMusic,subject,"battle-music/"+(++serial),"bgm")??"";
+        }
+        internal void Tick()
+        {
+            if(Time.unscaledTime<next)return;next=Time.unscaledTime+.22f;
+            string actual=owner.HasLocalPlayer?owner.LocalPlayer.Id:"";
+            if(profile!=actual){changed?.Dispose();changed=null;profile=actual;refresh=true;media.ProfileChanged();
+                foreach(var held in speaking.ToArray())EndVoice(held.Key,held.Value,true);
+                foreach(var b in bound.Values){b.Restore?.Invoke();b.Restore=null;string lease=b.Lease;b.Lease="";if(lease.Length>0)player.Stop(lease);}
+                if(music.Length>0)media.EndSignal(music);music=musicKey="";
+                foreach(var voice in voices.Values)player.Stop(voice.Lease);voices.Clear();if(actual.Length>0)CollectCards(false);}
+            if(actual.Length==0)return;
+            foreach(var held in speaking.ToArray())
+            {
+                var source=held.Value.Source;
+                if(source==null||source.clip!=held.Value.Submitted)EndVoice(held.Key,held.Value,false);
+                else if(!source.isPlaying&&!AudioListener.pause)EndVoice(held.Key,held.Value,true);
+            }
+            if(changed==null){var observe=preferences.ObserveSettings(scopes.Root,_=>refresh=true);if(observe.IsSuccess)changed=observe.Value;}
+            foreach(var b in bound.Values.Where(b=>b.Node==null||!b.Node.gameObject.activeInHierarchy).ToArray())Release(b,true);
+            if(refresh)
+            {
+                refresh=false;foreach(var b in bound.Values.ToArray())Apply(b);
+                foreach(string subject in voices.Keys.Concat(new[]{"*"}).Distinct().ToArray())WarmVoice(subject,media.NativeScope());
+                Music();
+            }
+            CollectCards(true);
+        }
+        public void Dispose()
+        {
+            if(ReferenceEquals(current,this)){current=null;patches.UnpatchAll(HookId);}
+            scopes.Changed-=Changed;events.PresentedChoice-=Event;careers.ConfirmedMediaSkill-=ConfirmedSkill;effects.RecordOutcome-=ObserveEffect;changed?.Dispose();
+            foreach(var b in bound.Values.ToArray())Release(b,true);
+            foreach(var held in speaking.ToArray())EndVoice(held.Key,held.Value,true);
+            foreach(var voice in voices.Values)player.Stop(voice.Lease);voices.Clear();
+        }
+    }
+}

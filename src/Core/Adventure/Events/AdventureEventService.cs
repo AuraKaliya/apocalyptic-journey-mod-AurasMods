@@ -35,6 +35,7 @@ namespace Aura.Core.Adventure.Events
 
     internal sealed class AdventureEventService
     {
+        internal event Action<ScopeRef,string,string>? PresentedChoice;
         private readonly ScopeCatalog scopes;
         private readonly RegistrationRegistry registry;
         private readonly OperationCoordinator operations;
@@ -212,7 +213,12 @@ namespace Aura.Core.Adventure.Events
             if(!staged.IsSuccess){api.Cancel(tx,CancelReason.PrerequisiteLost);return Result<EventChoiceReceipt>.Failure(staged.Error);}
             var receipt=api.Commit(tx);if(!receipt.IsSuccess)return Result<EventChoiceReceipt>.Failure(receipt.Error);
             if(!results.TryGetValue(op,out var completed))return Result<EventChoiceReceipt>.Failure(CoreErrorCode.Conflict,receipt.Value.Reason);
-            if(receipt.Value.Status==OperationStatus.Committed)frame.Append(AdventureEventPoints.AfterChoice,()=>completed,receipt.Value,operations.RunChild);
+            if(receipt.Value.Status==OperationStatus.Committed)
+            {
+                frame.Append(AdventureEventPoints.AfterChoice,()=>completed,receipt.Value,operations.RunChild);
+                try{PresentedChoice?.Invoke(model.Adventure,model.Definition,op.Value);}
+                catch(Exception ex){log("event=events.presentation-observer-failed reason="+ex.GetBaseException().Message);}
+            }
             log("event=event.choice page="+model.Id+" player="+model.Owner.Id+" option="+id+" operation="+op+" status="+completed.Status);
             return Result<EventChoiceReceipt>.Success(completed);
         }

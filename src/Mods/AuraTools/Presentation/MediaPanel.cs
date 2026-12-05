@@ -1,0 +1,170 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Aura.Core.Api.Content;
+using Aura.Core.Api.Hosting;
+using Aura.Core.Api.Operations;
+using Aura.Core.Api.Presentation;
+
+namespace AuraTools.Presentation
+{
+    internal sealed class MediaPanel:IDisposable
+    {
+        private readonly IPresentationApi media;private readonly IViewApi views;private readonly IChoiceApi choices;
+        private readonly IOperationApi ops;private readonly IScopeLifecycle scopes;private readonly ScopeRef runtime;
+        private readonly Dictionary<string,Action<string?>> actions=new Dictionary<string,Action<string?>>(StringComparer.Ordinal);
+        private readonly List<ViewRegistration> registrations=new List<ViewRegistration>();
+        private ViewRegistration? panel;private ScopeRef? open;private IDisposable? watch,readOnly,playback,recent;
+        private IReadOnlyList<PresentationReceipt> roomShows=Array.Empty<PresentationReceipt>();
+        private OwnerRef? viewer;private PresentationSlot? slot;private string subject="*",edit="*",message="",pick="",alternate="",active="";
+        private int page;private bool wait=true;
+        internal MediaPanel(ICoreSession session)
+        {
+            media=session.GetService<IPresentationApi>().Value;views=session.GetService<IViewApi>().Value;choices=session.GetService<IChoiceApi>().Value;
+            ops=session.GetService<IOperationApi>().Value;scopes=session.GetService<IScopeLifecycle>().Value;runtime=session.GetScope(ScopeKind.Runtime,null,OwnerRef.System).Value;
+        }
+        internal Result<Unit> Register()
+        {
+            var offerings=new[]{
+                new PresentationDefinition("FrameCopper","原生铜卡框",PresentationSlot.CardFrame,"*",GameMedia.Sprite("Icon/CardTemplate/NewTemplate/铜卡")),
+                new PresentationDefinition("FrameGold","原生金卡框",PresentationSlot.CardFrame,"*",GameMedia.Sprite("Icon/CardTemplate/NewTemplate/金卡")),
+                new PresentationDefinition("FramePrismatic","原生彩卡框",PresentationSlot.CardFrame,"*",GameMedia.Sprite("Icon/CardTemplate/NewTemplate/彩卡")),
+                new PresentationDefinition("CardSlide","金属卡牌滑动",PresentationSlot.CardSound,"*",GameMedia.Audio("Sounds/NewSounds/新音效/金属卡牌滑动")),
+                new PresentationDefinition("CardShove","原生推牌声",PresentationSlot.CardSound,"*",GameMedia.Audio("Sounds/Cards/cardShove")),
+                new PresentationDefinition("BossScore","首领战曲 · 第一首",PresentationSlot.BattleMusic,"*",PresentationAssets.NativeMusic("BOSSBGM",0)),
+                new PresentationDefinition("MapScore","地图音乐 · 第一首",PresentationSlot.BattleMusic,"*",PresentationAssets.NativeMusic("MapBGM",0)),
+                new PresentationDefinition("HouseScore","小屋音乐 · 第一首",PresentationSlot.BattleMusic,"*",PresentationAssets.NativeMusic("HouseBGM",0))};
+            foreach(var offering in offerings){var add=media.RegisterPresentation(offering);if(!add.IsSuccess)return Result<Unit>.Failure(add.Error);}
+            var window=views.RegisterView(new ViewDefinition("MediaSettings","1",ScopeKind.Runtime,
+                new MountSpec(ViewSurface.Overlay,new ViewRect(.12f,.09f,.88f,.90f)),capturesInput:true),Render,Click);
+            if(!window.IsSuccess)return Result<Unit>.Failure(window.Error);panel=window.Value;registrations.Add(panel);
+            foreach(var surface in new[]{ViewSurface.Menu,ViewSurface.Settings,ViewSurface.Lobby})
+            {
+                var entry=views.RegisterView(new ViewDefinition("OpenMedia"+surface,"1",ScopeKind.Runtime,
+                        new MountSpec(surface,new ViewRect(.50f,.025f,.68f,.085f))),
+                    _=>new ViewComponent("Open",ComponentKind.Button,"音画与演出"),(_,__)=>Open());
+                if(!entry.IsSuccess)return Result<Unit>.Failure(entry.Error);registrations.Add(entry.Value);
+            }
+            var observing=scopes.Observe(c=>{if(open.HasValue&&c.Kind==ScopeChangeKind.Closed&&open.Value.Equals(c.Scope)){Clear();if(panel!=null)views.Refresh(panel);}});
+            if(!observing.IsSuccess)return Result<Unit>.Failure(observing.Error);watch=observing.Value;return Result<Unit>.Success(Unit.Value);
+        }
+        private ScopeRef Context()
+        {
+            var a=scopes.Find(ScopeKind.Adventure,runtime,OwnerRef.System);
+            if(a.IsSuccess&&a.Value.Count==1)
+            {var b=scopes.Find(ScopeKind.Battle,a.Value[0],OwnerRef.System);if(b.IsSuccess&&b.Value.Count==1)return b.Value[0];return a.Value[0];}
+            var lobby=scopes.Find(ScopeKind.Lobby,runtime,OwnerRef.System);
+            return lobby.IsSuccess&&lobby.Value.Count==1?lobby.Value[0]:runtime;
+        }
+        private Result<Unit> Open()
+        {
+            Clear();if(!scopes.HasLocalPlayer)return Result<Unit>.Failure(CoreErrorCode.NotAuthorized,"请先选择本机玩家档案。");
+            open=Context();viewer=scopes.LocalPlayer;
+            if(choices.HasPendingInput){var read=choices.OpenReadOnly(open.Value);if(!read.IsSuccess){Clear();return Result<Unit>.Failure(read.Error);}readOnly=read.Value;}
+            var changes=media.ObserveRecent(open.Value,items=>{
+                roomShows=items.Where(item=>item.Audience==PresentationAudience.Unified).ToArray();
+                if(open.HasValue&&panel!=null)views.Refresh(panel);
+            });
+            if(changes.IsSuccess)recent=changes.Value;
+            return views.Refresh(panel!);
+        }
+        private void Clear()
+        {
+            readOnly?.Dispose();readOnly=null;playback?.Dispose();playback=null;recent?.Dispose();recent=null;roomShows=Array.Empty<PresentationReceipt>();
+            if(active.Length>0&&open.HasValue&&viewer.Equals(scopes.LocalPlayer))media.StopPresentation(active);
+            active="";open=null;viewer=null;slot=null;page=0;pick=alternate=message="";subject=edit="*";actions.Clear();
+        }
+        private static string Name(PresentationSlot value)=>value switch
+        {PresentationSlot.RoleSkin=>"角色皮肤",PresentationSlot.CardArtwork=>"卡面",PresentationSlot.CardFrame=>"卡框",PresentationSlot.BattleMusic=>"战斗音乐",
+            PresentationSlot.CardSound=>"出牌音效",PresentationSlot.Voice=>"角色语音",PresentationSlot.SkillScene=>"技能 CG",PresentationSlot.CardScene=>"出牌 CG",
+            PresentationSlot.MealScene=>"美餐 CG",_=>"事件 CG"};
+        private static string Status(PresentationStatus value)=>value switch{PresentationStatus.Checking=>"核对参与端",PresentationStatus.Loading=>"载入",PresentationStatus.Playing=>"播放中",
+            PresentationStatus.Completed=>"已完成",PresentationStatus.Skipped=>"已跳过",_=>"已中断"};
+        private void Select(PresentationSlot? next){slot=next;page=0;pick=alternate=message="";subject=edit="*";}
+        private ViewComponent Render(ViewContext _)
+        {
+            if(!open.HasValue||!scopes.HasLocalPlayer||!viewer.Equals(scopes.LocalPlayer))return new ViewComponent("Hidden",ComponentKind.Hidden);
+            var rows=new List<ViewComponent>();actions.Clear();
+            void Label(string s)=>rows.Add(new ViewComponent("Line"+rows.Count,ComponentKind.Text,s));
+            void Button(string key,string s,Action fn,bool allowed=true){rows.Add(new ViewComponent(key,ComponentKind.Button,s,enabled:allowed));if(allowed)actions[key]=_=>fn();}
+            foreach(var room in roomShows.Where(r=>r.Id!=active&&(r.Status==PresentationStatus.Checking||r.Status==PresentationStatus.Loading||r.Status==PresentationStatus.Playing)))
+            {
+                Label("房间演出　"+Name(room.Slot)+" · "+room.Subject+" · "+Status(room.Status));
+                Button("Room"+room.Id,"跳过本机演出",()=>media.StopPresentation(room.Id),readOnly==null);
+            }
+            if(!slot.HasValue)
+            {Label("音画与演出");foreach(PresentationSlot section in Enum.GetValues(typeof(PresentationSlot)))Button("Slot"+section,Name(section),()=>Select(section));}
+            else
+            {
+                var section=slot.Value;Label(Name(section));Label("对象标识（* 表示通用）");
+                rows.Add(new ViewComponent("Subject",ComponentKind.Input,edit,accessibleName:"对象标识"));actions["Subject"]=v=>edit=(v??"").Trim();
+                Button("Find","查看对象",()=>{subject=edit;pick=alternate="";page=0;},edit.Length>0);
+                var state=media.GetPresentationChoices(open.Value,section,subject);
+                if(!state.IsSuccess)Label(state.Error.Message);
+                else
+                {
+                    var v=state.Value;string Option(string? id)=>id==null?"未指定":v.Options.FirstOrDefault(o=>o.Id==id)?.Title??id;
+                    string source=v.Source switch{PresentationSource.Player=>"个人选择",PresentationSource.Provider=>"提供者默认",PresentationSource.Native=>"原生",_=>"原生流程"};
+                    Label((v.Inherited?"沿用通用选择　":"当前选择　")+Option(v.Selection));Label("生效来源　"+source+(v.Effective==null?"":" · "+Option(v.Effective)));
+                    if(v.Reason.Length>0)Label(v.Reason);if(v.LastObserved!=null)Label("最近一次实际呈现　"+v.LastObserved);
+                    if(v.Options.Count==0)Label("尚无该类已发布素材。");
+                    page=Math.Min(page,Math.Max(0,(v.Options.Count-1)/6));
+                    foreach(var option in v.Options.Skip(page*6).Take(6))
+                    {
+                        string key=option.Id;Button("Pick"+rows.Count,(pick==key?"● ":"")+option.Title+(option.Available?"":" · "+option.Reason),()=>pick=key,option.Available);
+                    }
+                    if(page>0)Button("Prev","上一页",()=>page--);if((page+1)*6<v.Options.Count)Button("Next","下一页",()=>page++);
+                    bool editAllowed=readOnly==null;
+                    if(v.Options.Any(o=>o.Id==pick&&o.Available))
+                    {
+                        Label("已选素材　"+Option(pick));
+                        Button("Preview","在本机预览",()=>Play(section,true),editAllowed);
+                        Button("Save","应用到个人设置",()=>Write(v,pick),editAllowed);
+                        Button("Backup","用作统一演出的备用素材",()=>alternate=pick,editAllowed);
+                        if(alternate.Length>0)Label("备用素材　"+Option(alternate));
+                        if(scopes.IsAuthority)
+                        {
+                            Button("Wait","剧情放行　"+(wait?"参与者看完或共同跳过":"无需等待"),()=>wait=!wait,editAllowed);
+                            Button("United","试演已选素材与备用项",()=>Play(section,false),editAllowed);
+                        }
+                    }
+                    Button("Reset",subject=="*"?"恢复提供者或原生默认":"移除本对象的选择",()=>Write(v,null),editAllowed&&v.Selection!=null&&!v.Inherited);
+                }
+                if(active.Length>0)
+                {
+                    var r=media.GetPlayback(active);
+                    if(r.IsSuccess){var a=r.Value;Label(Status(a.Status)+"　"+(a.StoryReleased?"剧情已放行":"等待演出结束")+(a.Reason.Length>0?"　"+a.Reason:""));
+                        if(a.Status==PresentationStatus.Checking||a.Status==PresentationStatus.Loading||a.Status==PresentationStatus.Playing)
+                            Button("Skip",a.Audience==PresentationAudience.Unified?"跳过本机演出":"停止预览",()=>media.StopPresentation(active),readOnly==null);}
+                }
+                Button("Back","返回音画分类",()=>Select(null));
+            }
+            if(message.Length>0)Label(message);Button("Close","关闭",Clear);
+            return new ViewComponent("MediaRoot",ComponentKind.Column,children:new[]{new ViewComponent("MediaRows",ComponentKind.Scroll,children:rows)});
+        }
+        private void Write(PresentationChoices previous,string? option)
+        {
+            var start=ops.BeginOperation(new OperationRequest(open!.Value,Guid.NewGuid().ToString("N"),scopes.LocalPlayer,"AuraTools.MediaPreference"));
+            if(!start.IsSuccess){message=start.Error.Message;return;}var tx=start.Value.Transaction!;
+            var stage=media.SetPreference(tx,previous,option);
+            if(!stage.IsSuccess){ops.Cancel(tx,CancelReason.Requested);message=stage.Error.Message;return;}
+            var done=ops.Commit(tx);message=!done.IsSuccess?done.Error.Message:done.Value.Status==OperationStatus.Committed?"个人音画设置已保存。":done.Value.Reason;
+        }
+        private void Play(PresentationSlot section,bool preview)
+        {
+            playback?.Dispose();playback=null;if(active.Length>0)media.StopPresentation(active);
+            var sequence=preview||alternate.Length==0||alternate==pick?new[]{pick}:new[]{pick,alternate};
+            var request=new PresentationRequest(open!.Value,section,subject,"media-preview/"+Guid.NewGuid().ToString("N"),"play",
+                preview?PresentationAudience.Personal:PresentationAudience.Unified,sequence,!preview&&wait?StoryRelease.AfterAudienceFinishes:StoryRelease.Immediate,preview:preview);
+            var result=media.RequestPresentation(request);if(!result.IsSuccess){message=result.Error.Message;return;}
+            active=result.Value.Id;message="";
+            var observed=media.ObservePlayback(active,_=>{if(open.HasValue&&panel!=null)views.Refresh(panel);});if(observed.IsSuccess)playback=observed.Value;
+        }
+        private Result<Unit> Click(ViewContext _,ViewAction action)
+        {
+            if(!open.HasValue||!viewer.Equals(scopes.LocalPlayer)||!actions.TryGetValue(action.Key,out var run))return Result<Unit>.Failure(CoreErrorCode.StaleRevision,"原音画页面已关闭或更换。");
+            run(action.Value);return views.Refresh(panel!);
+        }
+        public void Dispose(){Clear();watch?.Dispose();foreach(var r in registrations.AsEnumerable().Reverse())views.Unregister(r);registrations.Clear();}
+    }
+}

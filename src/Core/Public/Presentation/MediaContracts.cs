@@ -1,0 +1,144 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Globalization;
+using Aura.Core.Api.Hosting;
+using Aura.Core.Api.Operations;
+
+namespace Aura.Core.Api.Presentation
+{
+    public enum PresentationSlot { RoleSkin, CardArtwork, CardFrame, BattleMusic, CardSound, Voice, SkillScene, CardScene, MealScene, EventScene }
+    public enum PresentationAudience { Personal, Unified }
+    public enum StoryRelease { Immediate, AfterAudienceFinishes }
+    public enum PresentationStatus { Checking, Loading, Playing, Completed, Skipped, Interrupted }
+    public enum PresentationStepStatus { Waiting, Submitted, Cancelled, Failed }
+    public enum PresentationSource { Player, Provider, Native, Unavailable }
+    public static class PresentationAssets
+    {
+        public static string NativeMusic(string list,int index)
+        {
+            if(string.IsNullOrWhiteSpace(list)||list.Length>120||list.Any(c=>char.IsControl(c)||c=='/'||c=='\\'||c==':')||list=="."||list==".."||index<0)
+                throw new ArgumentException("A native music list name and positive or zero track index are required.");
+            return "game:music/"+list+"/"+index.ToString(CultureInfo.InvariantCulture);
+        }
+    }
+
+    /// <summary>A provider-owned visual or audio option. Subject "*" matches all subjects in this slot.</summary>
+    public sealed class PresentationDefinition
+    {
+        public string LocalId {get;}
+        public string Title {get;}
+        public PresentationSlot Slot {get;}
+        public string Subject {get;}
+        public string Resource {get;}
+        public bool IsDefault {get;}
+        public int Priority {get;}
+        public double Seconds {get;}
+        public PresentationDefinition(string localId,string title,PresentationSlot slot,string subject,string resource,
+            bool isDefault=false,int priority=0,double seconds=3)
+        {LocalId=localId;Title=title;Slot=slot;Subject=subject;Resource=resource;IsDefault=isDefault;Priority=priority;Seconds=seconds;}
+    }
+    public sealed class PresentationOption
+    {
+        public string Id {get;}
+        public string Title {get;}
+        public string Resource {get;}
+        public string? Version {get;}
+        public string? Sha256 {get;}
+        public bool Available {get;}
+        public string Reason {get;}
+        internal PresentationOption(string id,string title,string resource,string? version,string? hash,bool available,string why)
+        {Id=id;Title=title;Resource=resource;Version=version;Sha256=hash;Available=available;Reason=why;}
+    }
+    public sealed class PresentationChoices
+    {
+        public string Subject {get;}
+        public string? Selection {get;}
+        public string? Effective {get;}
+        public PresentationSource Source {get;}
+        public string Setting {get;}
+        public Revision Revision {get;}
+        internal ScopeRef Scope {get;}
+        internal PresentationSlot Slot {get;}
+        internal string Player {get;}
+        internal long? DefaultRevision {get;}
+        public IReadOnlyList<PresentationOption> Options {get;}
+        public string Reason {get;}
+        public string? LastObserved {get;}
+        public bool Inherited {get;}
+        internal PresentationChoices(ScopeRef scope,PresentationSlot slot,string player,string subject,string? selection,string? effective,PresentationSource source,string setting,Revision revision,
+            IEnumerable<PresentationOption> options,string why,string? lastObserved,bool inherited,long? defaultRevision)
+        {Scope=scope;Slot=slot;Player=player;Subject=subject;Selection=selection;Effective=effective;Source=source;Setting=setting;Revision=revision;Options=Array.AsReadOnly(options.ToArray());Reason=why;LastObserved=lastObserved;Inherited=inherited;DefaultRevision=defaultRevision;}
+    }
+    /// <summary>Operation and step identify one completed gameplay signal. A unified request freezes its ordered declared choices before asking the room.</summary>
+    public sealed class PresentationRequest
+    {
+        public ScopeRef Scope {get;}
+        public PresentationSlot Slot {get;}
+        public string Subject {get;}
+        public string Operation {get;}
+        public string Step {get;}
+        public PresentationAudience Audience {get;}
+        public IReadOnlyList<string> Candidates {get;}
+        public StoryRelease Release {get;}
+        public string? NativeResource {get;}
+        public bool Preview {get;}
+        public PresentationRequest(ScopeRef scope,PresentationSlot slot,string subject,string operation,string step,
+            PresentationAudience audience=PresentationAudience.Personal,IEnumerable<string>? candidates=null,StoryRelease release=StoryRelease.Immediate,string? nativeResource=null,bool preview=false)
+        {Scope=scope;Slot=slot;Subject=subject;Operation=operation;Step=step;Audience=audience;Candidates=Array.AsReadOnly(candidates?.ToArray()??Array.Empty<string>());Release=release;NativeResource=nativeResource;Preview=preview;}
+    }
+    public sealed class PresentationReceipt
+    {
+        public string Id {get;}
+        public string Operation {get;}
+        public string Step {get;}
+        public PresentationSlot Slot {get;}
+        public string Subject {get;}
+        public PresentationAudience Audience {get;}
+        public PresentationStatus Status {get;}
+        public string? Option {get;}
+        public string? Resource {get;}
+        public string? Version {get;}
+        public string? Sha256 {get;}
+        /// <summary>UTC at the local verified first sample or frame. A viewer that skipped playback has no start time.</summary>
+        public DateTime? LocalStartedUtc {get;}
+        /// <summary>UTC at the coordinator's story release, or the local release time for a personal playback.</summary>
+        public DateTime? ReleasedUtc {get;}
+        public bool StoryReleased {get;}
+        public string Reason {get;}
+        internal PresentationReceipt(string id,string operation,string step,PresentationSlot slot,string subject,PresentationAudience audience,
+            PresentationStatus status,string? option,string? resource,string? version,string? hash,DateTime? started,DateTime? releasedUtc,bool released,string reason)
+        {Id=id;Operation=operation;Step=step;Slot=slot;Subject=subject;Audience=audience;Status=status;Option=option;Resource=resource;Version=version;Sha256=hash;LocalStartedUtc=started;ReleasedUtc=releasedUtc;StoryReleased=released;Reason=reason;}
+    }
+    public sealed class PresentationContinuation
+    {
+        public string Id {get;}
+        public PresentationStepStatus Status {get;}
+        public OperationId? Operation {get;}
+        public string Reason {get;}
+        internal PresentationContinuation(string id,PresentationStepStatus status,OperationId? operation,string reason)
+        {Id=id;Status=status;Operation=operation;Reason=reason;}
+    }
+    public interface IPresentationApi
+    {
+        Result<string> RegisterPresentation(PresentationDefinition definition);
+        Result<Unit> UpdatePresentation(string qualifiedId,PresentationDefinition replacement);
+        Result<Unit> WithdrawPresentation(string qualifiedId);
+        Result<PresentationChoices> GetPresentationChoices(ScopeRef scope,PresentationSlot slot,string subject,string? nativeResource=null);
+        Result<StepId> SetPreference(IStagingContext transaction,PresentationChoices original,string? option);
+        Result<PresentationReceipt> RequestPresentation(PresentationRequest request);
+        /// <summary>Schedule the signal in the caller's named post-gameplay child operation. Cancellation emits no presentation.</summary>
+        Result<StepId> StagePresentation(IStagingContext child,PresentationRequest request);
+        /// <summary>Receives initial, changed and terminal playback states. A declared story continuation can observe StoryReleased.</summary>
+        Result<IDisposable> ObservePlayback(string playbackId,Action<PresentationReceipt> listener);
+        /// <summary>Bind the request owner's registered local story action to the release condition.
+        /// Its payload is frozen immediately. The original scope and local participant must still be valid when the action is submitted.</summary>
+        Result<PresentationContinuation> ContinueStoryWith<TPayload>(string playbackId,ActionRequest<TPayload> action);
+        Result<PresentationContinuation> GetStoryContinuation(string continuationId);
+        Result<PresentationReceipt> StopPresentation(string playbackId);
+        Result<PresentationReceipt> GetPlayback(string playbackId);
+        Result<IReadOnlyList<PresentationReceipt>> GetRecent(ScopeRef scope);
+        /// <summary>Initial and changed playbacks visible to this local participant within the original scope.</summary>
+        Result<IDisposable> ObserveRecent(ScopeRef scope,Action<IReadOnlyList<PresentationReceipt>> listener);
+    }
+}

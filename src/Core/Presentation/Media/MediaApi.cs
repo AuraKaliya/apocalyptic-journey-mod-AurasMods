@@ -1,0 +1,124 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Aura.Core.Api.Hosting;
+using Aura.Core.Api.Operations;
+using Aura.Core.Api.Presentation;
+using Aura.Core.Hosting.Modules;
+using Newtonsoft.Json;
+
+namespace Aura.Core.Presentation.Media
+{
+    internal sealed partial class MediaService
+    {
+        private static bool Id(string? value)=>Name(value,100)&&value!.All(c=>char.IsLetterOrDigit(c)||c=='_'||c=='-'||c=='.');
+        private Result<string> Save(SessionAccess actor,PresentationDefinition spec,string? replacement)
+        {
+            var guard=actor.CheckControl();if(!guard.IsSuccess)return Result<string>.Failure(guard.Error);
+            if(spec==null||!Id(spec.LocalId)||!Name(spec.Title,160)||!Name(spec.Subject)||!Address(spec.Resource)||
+                !Enum.IsDefined(typeof(PresentationSlot),spec.Slot)||double.IsNaN(spec.Seconds)||spec.Seconds<=0||spec.Seconds>300)
+                return Fail<string>(CoreErrorCode.InvalidInput,"演出声明需要有效的身份、题目、素材及持续时间。");
+            string id=actor.Provider.Value+"/"+spec.LocalId;var next=new Declaration(id,spec);
+            definitions.TryGetValue(id,out var prior);
+            if(replacement!=null&&(id!=replacement||prior==null||!prior.Holders.Contains(actor)))
+                return Fail<string>(CoreErrorCode.NotAuthorized,"本模块没有持有这项声明。");
+            if(prior!=null&&prior.Signature!=next.Signature&&replacement==null)return Fail<string>(CoreErrorCode.Conflict,"已有同名的不同声明。");
+            if(prior==null)definitions.Add(id,prior=next);
+            else if(prior.Signature!=next.Signature){foreach(var holder in prior.Holders)next.Holders.Add(holder);definitions[id]=prior=next;}
+            if(prior.Holders.Add(actor))actor.OnClose(()=>Remove(actor,id));
+            optionsCache.Clear();dirty=true;signals?.RefreshBindings();return Result<string>.Success(id);
+        }
+        private void Remove(SessionAccess actor,string id)
+        {
+            if(definitions.TryGetValue(id,out var row)&&row.Holders.Remove(actor)&&row.Holders.Count==0)definitions.Remove(id);
+            optionsCache.Clear();dirty=true;signals?.RefreshBindings();
+        }
+        private sealed class Api:IPresentationApi
+        {
+            private readonly MediaService world;private readonly SessionAccess actor;
+            internal Api(MediaService world,SessionAccess actor){this.world=world;this.actor=actor;}
+            public Result<string> RegisterPresentation(PresentationDefinition definition)=>world.Save(actor,definition,null);
+            public Result<Unit> UpdatePresentation(string qualifiedId,PresentationDefinition replacement)
+            {if(!Name(qualifiedId))return Fail<Unit>(CoreErrorCode.InvalidInput,"需要原声明身份。");var saved=world.Save(actor,replacement,qualifiedId);return saved.IsSuccess?Ok():Result<Unit>.Failure(saved.Error);}
+            public Result<Unit> WithdrawPresentation(string qualifiedId)
+            {
+                var h=actor.CheckControl();if(!h.IsSuccess)return h;
+                if(!Name(qualifiedId)||!world.definitions.TryGetValue(qualifiedId,out var row)||!row.Holders.Contains(actor))return Fail<Unit>(CoreErrorCode.NotAuthorized,"当前模块未持有这项演出声明。");
+                world.Remove(actor,qualifiedId);return Ok();
+            }
+            public Result<PresentationChoices> GetPresentationChoices(ScopeRef scope,PresentationSlot slot,string subject,string? nativeResource=null)
+            {var h=actor.CheckRead(scope);world.optionsCache.Remove((scope,slot,subject));return h.IsSuccess&&actor.HasLocalPlayer?world.Choices(scope,slot,subject,nativeResource):
+                h.IsSuccess?Fail<PresentationChoices>(CoreErrorCode.NotAuthorized,"当前没有本机玩家视角。"):Result<PresentationChoices>.Failure(h.Error);}
+            public Result<StepId> SetPreference(IStagingContext transaction,PresentationChoices original,string? option)
+            {
+                if(transaction==null||original==null||!transaction.Scope.Equals(original.Scope)||!actor.HasLocalPlayer||original.Player!=actor.LocalPlayer.Id)
+                    return Fail<StepId>(CoreErrorCode.InvalidInput,"个人设置必须使用同一玩家、范围和原预览。");
+                var health=world.operations.ValidateStaging(actor,transaction);if(!health.IsSuccess)return Result<StepId>.Failure(health.Error);
+                world.optionsCache.Remove((transaction.Scope,original.Slot,original.Subject));
+                var now=world.Choices(transaction.Scope,original.Slot,original.Subject,null);
+                if(!now.IsSuccess)return Result<StepId>.Failure(now.Error);
+                if(now.Value.Setting!=original.Setting||now.Value.Revision.Value!=original.Revision.Value||now.Value.DefaultRevision!=original.DefaultRevision)
+                    return Fail<StepId>(CoreErrorCode.StaleRevision,"个人设置在预览后已变化。");
+                if(option!=null&&!now.Value.Options.Any(o=>o.Id==option&&o.Available))return Fail<StepId>(CoreErrorCode.SourceUnavailable,"该选项的原件已不可用。");
+                var settings=world.settings.Bind(actor);
+                if(original.Subject!="*")
+                {
+                    var staged=settings.GetEffectiveSetting(original.Setting,transaction.Scope,transaction);
+                    if(!staged.IsSuccess)return Result<StepId>.Failure(staged.Error);
+                    var rows=SubjectSelections(staged.Value.PlayerJson);if(!rows.IsSuccess)return Result<StepId>.Failure(rows.Error);
+                    if(option==null)rows.Value.Remove(original.Subject);else rows.Value[original.Subject]=option;
+                    option=rows.Value.Count==0?null:rows.Value.ToString(Formatting.None);
+                }
+                return option==null?settings.ClearPlayerOverride(transaction,original.Setting,original.Revision):
+                    settings.SetPlayerOverride(transaction,original.Setting,original.Revision,JsonConvert.SerializeObject(option));
+            }
+            public Result<PresentationReceipt> RequestPresentation(PresentationRequest request)=>world.Begin(actor,request);
+            public Result<PresentationContinuation> ContinueStoryWith<TPayload>(string playbackId,ActionRequest<TPayload> action)=>world.EnqueueStory(actor,playbackId,action);
+            public Result<PresentationContinuation> GetStoryContinuation(string continuationId)
+            {
+                var health=actor.CheckRead(actor.Runtime);if(!health.IsSuccess)return Result<PresentationContinuation>.Failure(health.Error);
+                return actor.HasLocalPlayer&&world.continuations.TryGetValue(continuationId??"",out var row)&&ReferenceEquals(row.Owner,actor)&&row.Playback.Player==actor.LocalPlayer.Id?
+                    Result<PresentationContinuation>.Success(row.Read()):Fail<PresentationContinuation>(CoreErrorCode.SourceUnavailable,"没有属于当前模块和玩家的剧情续步。");
+            }
+            public Result<StepId> StagePresentation(IStagingContext child,PresentationRequest request)
+            {
+                if(child==null||request==null||!child.Scope.Equals(request.Scope)||!Name(request.Operation)||!Name(request.Step))
+                    return Fail<StepId>(CoreErrorCode.InvalidInput,"演出续步应使用原操作的具名子事务和同一作用域。");
+                string target="media/"+Key(request.Operation,request.Step);
+                return world.operations.StageMemory(actor,child,target,()=>actor.CheckRead(request.Scope),()=>{},()=>{
+                    var result=world.Begin(actor,request,true);
+                    if(!result.IsSuccess)world.log("event=presentation.child-unavailable op="+request.Operation+" reason="+result.Error.Message);});
+            }
+            public Result<IDisposable> ObservePlayback(string playbackId,Action<PresentationReceipt> listener)
+            {
+                var previous=GetPlayback(playbackId);if(!previous.IsSuccess)return Result<IDisposable>.Failure(previous.Error);
+                if(listener==null)return Fail<IDisposable>(CoreErrorCode.InvalidInput,"需要有效的状态接收者。");
+                var watch=new Watch(world,actor,world.jobs[playbackId],listener);world.watchers.Add(watch);actor.OnClose(watch.Dispose);watch.Update();
+                return Result<IDisposable>.Success(watch);
+            }
+            public Result<PresentationReceipt> StopPresentation(string playbackId)
+            {
+                var h=actor.CheckControl();if(!h.IsSuccess)return Result<PresentationReceipt>.Failure(h.Error);
+                if(!world.jobs.TryGetValue(playbackId??"",out var job)||!actor.HasLocalPlayer||job.Player!=actor.LocalPlayer.Id||!actor.CheckRead(job.Scope).IsSuccess)return Fail<PresentationReceipt>(CoreErrorCode.SourceUnavailable,"当前没有该演出。");
+                world.SkipLocal(job);return Result<PresentationReceipt>.Success(job.Read());
+            }
+            public Result<PresentationReceipt> GetPlayback(string playbackId)
+            {
+                var h=actor.CheckRead(actor.Runtime);if(!h.IsSuccess)return Result<PresentationReceipt>.Failure(h.Error);
+                return world.jobs.TryGetValue(playbackId??"",out var job)&&actor.HasLocalPlayer&&job.Player==actor.LocalPlayer.Id&&actor.CheckRead(job.Scope).IsSuccess?
+                    Result<PresentationReceipt>.Success(job.Read()):Fail<PresentationReceipt>(CoreErrorCode.SourceUnavailable,"当前没有该演出的回执。");
+            }
+            public Result<IReadOnlyList<PresentationReceipt>> GetRecent(ScopeRef scope)
+            {
+                var h=actor.CheckRead(scope);return h.IsSuccess?Result<IReadOnlyList<PresentationReceipt>>.Success(Array.AsReadOnly(world.jobs.Values.Where(j=>actor.HasLocalPlayer&&j.Player==actor.LocalPlayer.Id&&j.Scope.Equals(scope)).OrderByDescending(j=>j.Order).Take(32).Select(j=>j.Read()).ToArray())):Result<IReadOnlyList<PresentationReceipt>>.Failure(h.Error);
+            }
+            public Result<IDisposable> ObserveRecent(ScopeRef scope,Action<IReadOnlyList<PresentationReceipt>> listener)
+            {
+                var first=GetRecent(scope);if(!first.IsSuccess)return Result<IDisposable>.Failure(first.Error);
+                if(listener==null||!actor.HasLocalPlayer)return Fail<IDisposable>(CoreErrorCode.InvalidInput,"需要本机玩家及有效接收者。");
+                var watch=new RecentWatch(this,world,actor,scope,listener);world.recentWatchers.Add(watch);actor.OnClose(watch.Dispose);
+                watch.Notify();return Result<IDisposable>.Success(watch);
+            }
+        }
+    }
+}

@@ -36,6 +36,7 @@ namespace Aura.Core.Content.Resources
         }
 
         internal IResourceApi Bind(SessionAccess access) => new Session(this, access);
+        internal IEnumerable<PublishedResource> MediaRoots()=>roomCurrent==null?active.Values.Concat(authored.Values.Where(r=>!active.ContainsKey(r.Identity.Id))):roomCurrent.Values;
         // Recording a match describes its effective catalogue, including exact dependency versions selected by the room.
         // The outbound consistency manifest below remains a list of this peer's own publications.
         internal PublishedResourceManifest EffectiveManifest()

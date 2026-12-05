@@ -67,6 +67,7 @@ namespace Aura.Core.Hosting.Modules
         internal readonly NetworkActionService NetworkActions;
         internal readonly ConsistencyService Consistency;
         internal readonly SettingsService Settings;
+        internal readonly Presentation.Media.MediaService MediaSignals;
         internal readonly ChoiceRouter Choices;
         internal readonly ViewHost Views;
         private readonly SessionAccess host;
@@ -139,6 +140,7 @@ namespace Aura.Core.Hosting.Modules
             Workshop = new Workshop.WorkshopService(dataRoot, Scopes, Content, Files, Operations, Simulation, log);
             Settings = new SettingsService(Scopes,Operations,Files,Content.IsResourceAvailable,log,()=>Content.ResourceRevision.Value,Content.GetPublishedResource,Content.GetNativeResourceKind);
             Settings.AttachNetwork(NetworkActions);
+            MediaSignals=new Presentation.Media.MediaService(Scopes,Content,Settings,NetworkActions,Cards,Effects,Careers,Events,Operations,log);
             Workshop.AttachEmoji(NetworkActions, Settings.Bind(host));
             Content.ResourcesChanged += Settings.ResourcesChanged;
             Choices = new ChoiceRouter(Scopes,log);
@@ -229,6 +231,7 @@ namespace Aura.Core.Hosting.Modules
             Scopes.Changed -= PublishLifecycle;
             Content.ResourcesChanged -= Settings.ResourcesChanged;
             Content.ResourcesChanged -= Consistency.RefreshLocal;
+            MediaSignals.Close();
             Consistency.LeaveRoom();
             Replay.Dispose();
             Records.Close();

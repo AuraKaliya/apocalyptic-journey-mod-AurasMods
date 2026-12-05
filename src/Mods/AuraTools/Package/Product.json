@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "productId": "AuraTools",
-  "productVersion": "0.1.12",
+  "productVersion": "0.1.14",
   "requiredApi": {
-    "minInclusive": "0.1.12",
+    "minInclusive": "0.1.14",
     "maxExclusive": "0.2.0"
   },
   "modules": [
@@ -20,6 +20,7 @@
         "Workshop.Works",
         "Settings.Personal",
         "Presentation.Views",
+        "Presentation.Signals",
         "Presentation.Choices",
         "Rewards.Battle",
         "Adventure.Shop",

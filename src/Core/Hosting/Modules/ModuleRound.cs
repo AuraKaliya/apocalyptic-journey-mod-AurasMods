@@ -87,6 +87,7 @@ namespace Aura.Core.Hosting.Modules
                 services.Modes.AttachNative();
                 services.Map.AttachNative();
                 services.Events.AttachNative();
+                services.MediaSignals.AttachNative();
                 services.SharedInventory.AttachNative();
             }
             if (isPlayer && active.Count != 0) services.NetworkActions.AttachMirror();

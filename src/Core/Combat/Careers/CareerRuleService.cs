@@ -183,9 +183,10 @@ namespace Aura.Core.Combat.Careers
             if(!Live(a))return;
             var registration=a.Rule.Handlers.FirstOrDefault(h=>h.Key.IsActive);if(registration.Value==null)return;
             var window=new Turn(this,a,executor??a.Executor,moment,definition,debit,tags,registration.Key);
-            try{registration.Value(window);}
+            var observed=BeginMediaSkill(a,moment,definition);bool returned=false;
+            try{registration.Value(window);returned=true;}
             catch(Exception ex){log("event=career.rule-failed career="+a.Rule.Spec.Career+" point="+moment+" reason="+ex.GetBaseException().Message);}
-            finally{window.Closed=true;}
+            finally{window.Closed=true;EndMediaSkill(observed,returned);}
         }
         private void ActionBegan(ScopeRef battle,OwnerRef owner,string play,string physical,string definition,int debit,IReadOnlyCollection<string> tags)
         {if(owner.Equals(scopes.LocalPlayer)){ObserveHand(battle,false,true);ReserveHandMark(battle,play,physical);}Action(battle,owner,definition,debit,tags,CareerMoment.ActionStarted);}

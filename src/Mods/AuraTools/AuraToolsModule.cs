@@ -9,6 +9,7 @@ namespace AuraTools;
 public sealed class AuraToolsModule : ICoreModule
 {
     private SettingsPanel? panel;
+    private MediaPanel? mediaPanel;
     private WorkshopPanel? workshop;
     private AdventurePanel? adventure;
     private BattlePreviewPanel? battlePreview;
@@ -22,6 +23,9 @@ public sealed class AuraToolsModule : ICoreModule
         panel=new SettingsPanel(session);
         var settings = panel.Register();
         if (!settings.IsSuccess) return settings;
+        mediaPanel=new MediaPanel(session);
+        var mediaRegistration=mediaPanel.Register();
+        if(!mediaRegistration.IsSuccess)return mediaRegistration;
         workshop = new WorkshopPanel(session);
         var editor = workshop.Register();
         if (!editor.IsSuccess) return editor;
@@ -37,5 +41,5 @@ public sealed class AuraToolsModule : ICoreModule
         return records.Register();
     }
 
-    public void Deactivate(ModuleStopReason reason) { records?.Dispose(); workshop?.Dispose(); battlePreview?.Dispose(); adventure?.Dispose(); panel?.Dispose(); }
+    public void Deactivate(ModuleStopReason reason) { records?.Dispose(); workshop?.Dispose(); battlePreview?.Dispose(); adventure?.Dispose(); mediaPanel?.Dispose(); panel?.Dispose(); }
 }

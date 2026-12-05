@@ -151,6 +151,8 @@ namespace Aura.Core.Combat.Careers
         }
         private void PublishSkillOutcome(PendingSkill p,string hostStatus,string localStatus,string reason)
         {
+            if(hostStatus==OperationStatus.Committed.ToString()&&localStatus=="Completed")
+                PublishMediaSkill(p.Battle,p.Player,p.Skill,"career-party/"+p.Player+"/"+p.Intent);
             log("event=career.party-skill intent="+p.Intent+" ticket="+p.Ticket.Value+" player="+p.Player+" scope="+p.Battle.InstanceId+
                 " skill="+p.Skill+" authority="+hostStatus+" local="+localStatus+" reason="+reason);
             if(reason.Length>0)UIManager.Instance?.GetUI<CaptionUI>("CaptionUI")?.ShowCaption(reason,CaptionStyle.Top,3f,1.5f,3);
