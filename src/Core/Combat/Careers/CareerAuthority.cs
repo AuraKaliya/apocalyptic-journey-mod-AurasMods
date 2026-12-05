@@ -176,7 +176,7 @@ namespace Aura.Core.Combat.Careers
             public IReadOnlyList<CombatUnitSnapshot> Enemies(){Check();return effects.GetCombatSnapshot(Work.Scope).Value.Units.Where(u=>u.Team==CombatTeam.Enemies&&!u.Dead&&u.CurHp>0).ToArray();}
             public CombatUnitSnapshot? Read(CombatUnitRef unit){Check();if(!unit.Battle.Equals(Work.Scope))return null;
                 return effects.GetCombatSnapshot(Work.Scope).Value.Units.FirstOrDefault(u=>u.InstanceId==unit.InstanceId&&u.Unit.Generation==unit.Generation);}
-            private void Issue(CombatUnitRef target,CombatEffectKind kind,int value,string type,bool all=false)
+            internal CombatSettlement Issue(CombatUnitRef target,CombatEffectKind kind,int value,string type,bool all=false)
             {
                 Check();if(value<0||Read(target)==null)throw new InvalidOperationException("Original target generation or amount is unavailable.");
                 var id="career-world/"+Work.Key+"/"+(++index);
@@ -184,6 +184,7 @@ namespace Aura.Core.Combat.Careers
                 var applied=effects.Submit(Work.Scope,id,new[]{request});
                 if(!applied.IsSuccess||!applied.Value.Complete||applied.Value.Segments.Count!=1||applied.Value.Segments[0].Outcome==CombatOutcome.Uncertain)
                     throw new InvalidOperationException(applied.IsSuccess?"The original combat segment requires reconciliation.":applied.Error.Message);
+                return applied.Value.Segments[0];
             }
             public void Damage(CombatUnitRef target,int amount,string type="Normal"){if(amount>0)Issue(target,CombatEffectKind.Damage,amount,type);}
             private bool OwnerTarget(CombatUnitRef target,string id)=>target.InstanceId==Work.Unit.InstanceId&&target.Generation==Work.Unit.Generation&&target.Battle.Equals(Work.Scope)&&Work.Rule.OwnerStatuses.Contains(id);

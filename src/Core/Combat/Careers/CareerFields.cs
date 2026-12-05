@@ -83,16 +83,18 @@ namespace Aura.Core.Combat.Careers
             if(spec==null||!ValidFieldEffects(spec.Effects)||!ValidId(spec.Field)||!ValidId(spec.Version)||spec.Maximum<1||spec.Maximum>100000||
                 !declarations.TryGetValue(spec.Career,out var career)||career.Provider!=owner.Provider.Value||!career.Handlers.ContainsKey(owner)||
                 !career.Spec.Buffs.Contains(spec.Field))return Result<Revision>.Failure(CoreErrorCode.InvalidInput,"A battle field must match an owned native career and buff.");
-            var triggers=spec.Cards.Concat(spec.Skills).ToArray();
+            var triggers=spec.Cards.Concat(spec.Skills).Concat(spec.OpeningRelics).ToArray();
             if(triggers.Length==0||triggers.Length>256||triggers.Any(t=>t==null||!ValidId(t.Definition)||t.Amount<0||t.Amount>spec.Maximum||
                 t.Mode!=FieldTriggerMode.Observe&&t.Amount==0||!Enum.IsDefined(typeof(FieldTriggerMode),t.Mode))||
                 triggers.Select(t=>t.Definition).Distinct().Count()!=triggers.Length||spec.Cards.Any(t=>!career.Spec.Cards.Contains(t.Definition))||
-                spec.Cards.Any(t=>t.HandCondition!=null&&!career.Spec.Cards.Contains(t.HandCondition))||spec.Skills.Any(t=>!career.Spec.Skills.Contains(t.Definition)||t.HandCondition!=null))return Result<Revision>.Failure(CoreErrorCode.InvalidInput,"Field triggers must have unique, declared card and skill identities.");
-            if(fieldRules.Values.Any(r=>r.Spec.Field!=spec.Field&&r.Spec.Skills.Concat(r.Spec.Cards).Select(t=>t.Definition).Intersect(triggers.Select(t=>t.Definition)).Any()))
+                spec.Cards.Any(t=>t.HandCondition!=null&&!career.Spec.Cards.Contains(t.HandCondition))||spec.Skills.Any(t=>!career.Spec.Skills.Contains(t.Definition)||t.HandCondition!=null)||
+                spec.OpeningRelics.Any(t=>!career.Spec.Equipment.Contains(t.Definition)||t.HandCondition!=null||t.Mode!=FieldTriggerMode.Add))return Result<Revision>.Failure(CoreErrorCode.InvalidInput,"Field triggers must have unique, declared card and skill identities.");
+            if(fieldRules.Values.Any(r=>r.Spec.Field!=spec.Field&&r.Spec.Skills.Concat(r.Spec.Cards).Concat(r.Spec.OpeningRelics).Select(t=>t.Definition).Intersect(triggers.Select(t=>t.Definition)).Any()))
                 return Result<Revision>.Failure(CoreErrorCode.Conflict,"This field source already has a battlefield transition.");
             string signature=AtomicFileStore.Key(JsonConvert.SerializeObject(new{owner=owner.Provider.Value,spec.Field,spec.Career,spec.Maximum,spec.Version,
                 cards=spec.Cards.OrderBy(c=>c.Definition,StringComparer.Ordinal),skills=spec.Skills.OrderBy(c=>c.Definition,StringComparer.Ordinal)}));
             signature=FieldSignature(signature,spec);
+            if(spec.OpeningRelics.Count>0)signature=AtomicFileStore.Key(JsonConvert.SerializeObject(new object[]{signature,spec.OpeningRelics.OrderBy(r=>r.Definition,StringComparer.Ordinal)}));
             fieldRules.TryGetValue(spec.Field,out var old);
             if(expected.HasValue&&(old==null||old.Version!=expected.Value.Value))return Result<Revision>.Failure(CoreErrorCode.StaleRevision,"Field declaration changed.");
             if(old!=null&&(old.Provider!=owner.Provider.Value||old.Signature!=signature&&!expected.HasValue))return Result<Revision>.Failure(CoreErrorCode.Conflict,"Field declaration differs. Use an explicit update.");
@@ -135,9 +137,9 @@ namespace Aura.Core.Combat.Careers
         private static string FieldKey(string actor,string action,int step)=>AtomicFileStore.Key(JsonConvert.SerializeObject(new{actor,action,step}));
         private void ConfigureFields()
         {
-            cards.NativeActionBegan+=CaptureFieldCard;cards.RecordPayment+=OnPublicFieldCard;cards.NativeHandEntered+=ActualHandEntry;ConfirmedMediaSkill+=OnFieldSkill;
+            cards.NativeActionBegan+=CaptureFieldCard;cards.RecordPayment+=OnPublicFieldCard;cards.RecordPayment+=GearPayment;cards.NativeHandEntered+=ActualHandEntry;ConfirmedMediaSkill+=OnFieldSkill;
             cards.ReadOriginalHandCondition=(battle,play)=>fieldOwners.TryGetValue((battle,play),out var original)&&original.HandCondition;
-            ConfigureFieldWrites();ConfigureFieldSkills();ConfigureBenefits();ConfigureClaims();ConfigureRanks();
+            ConfigureFieldWrites();ConfigureFieldSkills();ConfigureBenefits();ConfigureClaims();ConfigureRanks();ConfigureOriginEvidence();ConfigureGearFrames();
             fieldProjection=network.RegisterMemberProjection("Combat.CareerFields.v1",(scope,member)=>
             {
                 if(scope.Kind!=ScopeKind.Battle)return new Dictionary<string,string>();
@@ -204,11 +206,9 @@ namespace Aura.Core.Combat.Careers
             if(found.Rule!=null)for(int step=1;step<=play.ExecutedEffects;step++)ApplyField(scope,play.Player.Id,play.PlayId,step,found.Rule,found.Trigger,handCondition:found.Trigger.HandCondition!=null&&play.OriginalHandCondition);
             if(play.ExecutedEffects>0){AfterWorldAction(scope,play.Player.Id,play.PlayId);PumpWorldEffects();}
         }
-        private void ApplyField(ScopeRef scope,string actor,string action,int step,FieldRule rule,CareerFieldTrigger trigger,bool notify=true,bool handCondition=false)
+        private static FieldDisposition FieldChange(BattleFieldSnapshot before,FieldRule rule,CareerFieldTrigger trigger,out BattleFieldSnapshot after)
         {
-            var key=FieldKey(actor,action,step);
-            if(appliedFields.ContainsKey((scope,key)))return;
-            var slot=FieldSlot(scope);var before=slot.State;var after=before;FieldDisposition outcome;
+            after=before;FieldDisposition outcome;
             if(trigger.Mode==FieldTriggerMode.Observe)outcome=FieldDisposition.Observed;
             else if(trigger.Mode==FieldTriggerMode.IfDifferent&&before.Field==rule.Spec.Field)outcome=FieldDisposition.AlreadyActive;
             else
@@ -217,6 +217,14 @@ namespace Aura.Core.Combat.Careers
                 int amount=(int)Math.Min(rule.Spec.Maximum,(long)trigger.Amount+(before.Field==rule.Spec.Field?before.Stacks:0));
                 if(before.Field!=rule.Spec.Field||before.Stacks!=amount)after=new BattleFieldSnapshot(rule.Spec.Field,trigger.Definition,amount,before.Revision+1);
             }
+            return outcome;
+        }
+        private void ApplyField(ScopeRef scope,string actor,string action,int step,FieldRule rule,CareerFieldTrigger trigger,bool notify=true,bool handCondition=false)
+        {
+            var key=FieldKey(actor,action,step);
+            if(appliedFields.ContainsKey((scope,key)))return;
+            var slot=FieldSlot(scope);var before=slot.State;
+            var outcome=FieldChange(before,rule,trigger,out var after);
             var seat=(scope,slot.Room,slot.Membership,actor);fieldOffered.TryGetValue(seat,out long previous);
             long sequence=checked(previous+1);
             slot.State=after;var application=new FieldApplication(action,step,trigger.Definition,before,after,outcome,sequence);
@@ -265,6 +273,12 @@ namespace Aura.Core.Combat.Careers
         }
         private void ReleaseFields(ScopeRef scope)
         {
+            equipmentOpenings.Remove(scope);
+            ClearGearRound(scope);
+            originalEquipment.RemoveWhere(k=>k.Scope.Equals(scope));
+            foreach(var k in knownGear.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())knownGear.Remove(k);
+            foreach(var k in priorGearRules.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())priorGearRules.Remove(k);
+            foreach(var k in equipmentCounts.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())equipmentCounts.Remove(k);
             ReleaseFieldTargets(scope);ReleaseFieldWrites(scope);ReleaseFieldSkills(scope);ReleaseRoundBuffs(scope);ReleaseWorldEffects(scope);ReleaseClaims(scope);fieldSlots.Remove(scope);fieldDirty.Remove(scope);
             deferredChoices.RemoveAll(c=>c.Scope.Equals(scope));
             foreach(var k in fieldOwners.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())fieldOwners.Remove(k);
@@ -280,7 +294,7 @@ namespace Aura.Core.Combat.Careers
         {
             foreach(var scope in fieldSlots.Keys.Concat(fieldOwners.Keys.Select(x=>x.Scope)).Concat(fieldOutbox.Keys.Select(x=>x.Scope)).Distinct().ToArray())ReleaseFields(scope);
             foreach(var scope in extraPower.Keys.Select(x=>x.Item1).Distinct().ToArray())ReleasePower(scope);
-            cards.NativeActionBegan-=CaptureFieldCard;cards.RecordPayment-=OnPublicFieldCard;cards.NativeHandEntered-=ActualHandEntry;ConfirmedMediaSkill-=OnFieldSkill;
+            cards.NativeActionBegan-=CaptureFieldCard;cards.RecordPayment-=OnPublicFieldCard;cards.RecordPayment-=GearPayment;cards.NativeHandEntered-=ActualHandEntry;ConfirmedMediaSkill-=OnFieldSkill;
             fieldWriteProjection?.Dispose();fieldProjection?.Dispose();fieldRules.Clear();FieldChanged=null;cards.ReadOriginalHandCondition=null;
             deferredChoices.Clear();
             foreach(var b in roundBuffs.Values.ToArray())DropRoundBuff(b);

@@ -10,3 +10,6 @@ blind_one,3,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Equipment(self);,Ico
 *dusk_afterheat_recovery,0,,,Mods/Terrias/ModResource/Images/Buff/Terrias/huanghun_1,伙伴占位,,5,
 *star_clay_doll_placeholder,0,,,Mods/Terrias/ModResource/Images/Buff/Loneer/renkui_1,伙伴占位,,5,
 *sandrone_cat_placeholder,0,,,Mods/Terrias/ModResource/Images/Buff/GenshinImpact/哥！伦！比！娅！,伙伴占位,,5,
+solar_witch,7,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Equipment(self);,Icon/Blessing/太阳,正面,技能,4,Terrias_terrias_cardpack_solar_ember_crown_canopy
+white_radiance_saint,4,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Acquired(self);,,Icon/Blessing/天使,正面,技能,3,Terrias_terrias_cardpack_solar_ember_crown_canopy
+sun_priest,4,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Equipment(self);,Icon/Blessing/主教,正面,技能,3,Terrias_terrias_cardpack_solar_ember_crown_canopy

@@ -44,7 +44,8 @@ namespace Aura.Core.Combat.Careers
         }
         internal Action? BeginRankRound(string name,bool fromNetwork)
         {
-            if(rankTracks.Count==0||!name.StartsWith("StartRound",StringComparison.Ordinal)||name.StartsWith("StartRoundEnd",StringComparison.Ordinal))return null;
+            ObserveGearOwnerRound(name,fromNetwork);
+            if(!name.StartsWith("StartRound",StringComparison.Ordinal)||name.StartsWith("StartRoundEnd",StringComparison.Ordinal))return null;
             var fight=FightManager.Instance;
             if(!IsFieldAuthority||fight==null||fight.IsFake||!fight.isServer||fight.fightType!=FightType.Player||fight.statuses==null||
                 NativeTurn.GetValue(fight) is not Fight_PlayerTurn turn||!nativeFieldTurns.TryGetValue(turn,out var arm)||
@@ -55,6 +56,7 @@ namespace Aura.Core.Combat.Careers
                 !ReferenceEquals(FightPlayer.Instance?.Status,unit)||unit.state!=IStatusManager.State.Default))return null;
             var round=rankRounds.GetValue(turn,_=>new RankRound());
             if(!round.Begun.Add(actor))return null;
+            var equipment=AdmitGearOwnerRound(arm.Scope,actor,round.Id,unit);
             bool party=!round.PartyBegun;round.PartyBegun=true;
             var ready=new List<(RankMember Source,RankMember Actor,RankMoment Moment)>();
             foreach(var r in rankTracks.Values.ToArray())
@@ -65,6 +67,7 @@ namespace Aura.Core.Combat.Careers
                 foreach(string p in RankParty())if(GetRankMember(arm.Scope,r,p,allowDeadSource:true) is RankMember member)ready.Add((member,acting,RankMoment.TeamTurn));
             }
             return ()=>{
+                equipment?.Invoke();
                 foreach(var e in ready)
                     if(Living(fight,e.Actor.Body)&&(e.Moment==RankMoment.TeamTurn||Living(fight,e.Source.Body))&&RankSeat(arm.Scope,e.Actor.Seat,e.Actor.Room,e.Actor.Members))
                         EmitRank(e.Source,e.Actor,e.Moment,round.Id);

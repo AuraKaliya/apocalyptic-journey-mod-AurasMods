@@ -23,7 +23,7 @@ namespace Aura.Core.Combat.Careers
         public static void Clear(object executor)=>Current?.Row(executor as ScriptExecutor,CareerMoment.BuffCleared);
         public static void Prepare(object executor)=>Current?.Row(executor as ScriptExecutor,CareerMoment.CardPrepared);
         public static void Equipment(object executor)=>Current?.Row(executor as ScriptExecutor,CareerMoment.EquipmentPresent);
-        public static void Acquired(object executor)=>Current?.Row(executor as ScriptExecutor,CareerMoment.EquipmentAcquired);
+        public static void Acquired(object executor)=>Current?.EquipmentAcquired(executor as ScriptExecutor);
     }
 
     internal sealed partial class CareerRuleService
@@ -98,7 +98,7 @@ namespace Aura.Core.Combat.Careers
         private static bool Same(IReadOnlyList<string> a,IReadOnlyList<string> b)=>a.Count==b.Count&&a.All(b.Contains);
         private static bool Same(CareerRule a,CareerRule b)=>a.Version==b.Version&&Same(a.Skills,b.Skills)&&Same(a.Cards,b.Cards)&&
             Same(a.Buffs,b.Buffs)&&Same(a.WatchedBuffs,b.WatchedBuffs)&&Same(a.PartyHandTags,b.PartyHandTags)&&Same(a.OnceHandTags,b.OnceHandTags)&&
-            a.PartyHandSkill==b.PartyHandSkill&&a.PartyHandCooldown==b.PartyHandCooldown&&Same(a.Equipment,b.Equipment)&&SameCounters(a,b);
+            a.PartyHandSkill==b.PartyHandSkill&&a.PartyHandCooldown==b.PartyHandCooldown&&Same(a.Equipment,b.Equipment)&&SameOriginGrants(a,b)&&SameCounters(a,b);
         private Result<Revision> Save(SessionAccess caller,CareerRule rule,Action<ICareerTurn> handler,Revision? expected)
         {
             var check=caller.CheckControl();if(!check.IsSuccess)return Result<Revision>.Failure(check.Error);
@@ -106,7 +106,7 @@ namespace Aura.Core.Combat.Careers
             if(handler==null||rule==null||!Own(rule.Career)||!ValidId(rule.Version)||new[]{rule.Skills,rule.Cards,rule.Buffs,rule.WatchedBuffs,rule.PartyHandTags}
                 .Any(group=>group.Count>256||group.Any(x=>!ValidId(x))||group.Distinct().Count()!=group.Count)||
                 rule.Skills.Concat(rule.Cards).Concat(rule.Buffs).Concat(rule.Equipment).Any(x=>!Own(x))||rule.Equipment.Distinct().Count()!=rule.Equipment.Count||rule.Equipment.Count>256||rule.Skills.Intersect(rule.Cards).Any()||
-                !ValidCounters(caller.Provider.Value,rule)||rule.OnceHandTags.Any(x=>!rule.PartyHandTags.Contains(x))||rule.PartyHandTags.Count>0&&(rule.PartyHandSkill==null||!rule.Skills.Contains(rule.PartyHandSkill)||rule.PartyHandCooldown<1))
+                !ValidOrigins(rule)||!ValidCounters(caller.Provider.Value,rule)||rule.OnceHandTags.Any(x=>!rule.PartyHandTags.Contains(x))||rule.PartyHandTags.Count>0&&(rule.PartyHandSkill==null||!rule.Skills.Contains(rule.PartyHandSkill)||rule.PartyHandCooldown<1))
                 return Result<Revision>.Failure(CoreErrorCode.InvalidInput,"Career scripts need unique, provider-owned definitions and a semantic version.");
             declarations.TryGetValue(rule.Career,out var registration);
             if(declarations.Values.Any(d=>d!=registration&&(d.Spec.Cards.Intersect(rule.Cards).Any()||d.Spec.Buffs.Intersect(rule.Buffs).Any()||d.Spec.Equipment.Intersect(rule.Equipment).Any())))
@@ -165,6 +165,7 @@ namespace Aura.Core.Combat.Careers
                     EventCenter.Instance.AddEventListener(kind.Item1+executor.Self.InstanceId,(Action)(()=>
                     {
                         if(!Live(owner))return;
+                        if(kind.Item2==CareerMoment.BattleOpened&&owner.Battle.HasValue)OpenEquipmentFields(owner.Battle.Value);
                         Send(owner,kind.Item2,declaration.Spec.Career);
                         if(kind.Item2==CareerMoment.Victory||kind.Item2==CareerMoment.Escape)End(owner);
                     }),owner,EventDispose.OnFightEnd);
@@ -218,6 +219,7 @@ namespace Aura.Core.Combat.Careers
         {
             TickFields();
             TickRanks();
+            TickOrigins();
             TickPartyCards();
             foreach(var visible in dirtyBoards.ToArray())
             {

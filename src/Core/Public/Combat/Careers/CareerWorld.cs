@@ -40,6 +40,9 @@ namespace Aura.Core.Api.Combat.Careers
     }
     public interface ICareerWorldApi
     {
+        Result<Revision> RegisterEquipmentEffects(string career,string version,IReadOnlyList<string> items,Action<ICareerEquipmentTurn> handler,params string[] observedOwnerBuffs);
+        Result<Revision> UpdateEquipmentEffects(string career,string version,IReadOnlyList<string> items,Revision expected,Action<ICareerEquipmentTurn> handler,params string[] observedOwnerBuffs);
+        Result<Unit> WithdrawEquipmentEffects(string career,Revision expected);
         Result<Revision> RegisterField(CareerFieldDefinition definition);
         Result<Revision> UpdateField(CareerFieldDefinition definition,Revision expected);
         Result<Unit> WithdrawField(string field,Revision expected);

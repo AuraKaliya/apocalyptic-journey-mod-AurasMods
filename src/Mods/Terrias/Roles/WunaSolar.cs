@@ -29,6 +29,8 @@ internal static partial class WunaSolar
         foreach(string id in new[]{"wuna_white_sun_prayer","wuna_grave_song","wuna_coronation_token"})entries.Add((ContentKind.Card,"wuna",id,"Wuna."+id));
         foreach(string id in SolarCards.Concat(AdvancedCards).Concat(FieldCards))entries.Add((ContentKind.Card,"terrias",id,"Solar."+id));
         foreach(string id in SolarBuffs.Concat(new[]{"cycle_gathered_flame","scorching_canopy"}))entries.Add((ContentKind.Buff,"terrias",id,"Solar."+id));
+        foreach(string id in SolarRelics)entries.Add((ContentKind.Relic,"terrias",id,"Solar.Relic."+id));
+        foreach(string id in SolarBlessings)entries.Add((ContentKind.Blessing,"terrias",id,"Solar.Blessing."+id));
         foreach(var entry in entries)
         {
             var known=catalogue.Value.RegisterContent(new ContentDefinition(entry.Name,entry.Kind,packageRow:new NativeTableRow(entry.File,entry.Row)));
@@ -41,15 +43,17 @@ internal static partial class WunaSolar
             }
             return Result<Unit>.Failure(known.Error);
         }
-        var rule=new CareerRule(Role,"3",new[]{Prayer,Requiem},new[]{Token}.Concat(SolarCards.Concat(AdvancedCards).Concat(FieldCards).Select(x=>Solar+x)),
-            SolarBuffs.Select(x=>Solar+x).Concat(new[]{Cycle,Canopy}),new[]{Ember,Burn},new[]{"Burnout","白曜"},Prayer,5,new[]{"白曜"},
-            new[]{new LegacyCareerCounter("Ember","Terrias.Ember.Versioned.","Level",new[]{"TerriasPersistentEmber","TerriasWunaPersistentEmber"},"TerriasWunaPersistentEmber",0,99)});
+        var rule=new CareerRule(Role,"4",new[]{Prayer,Requiem},new[]{Token}.Concat(SolarCards.Concat(AdvancedCards).Concat(FieldCards).Select(x=>Solar+x)),
+            SolarBuffs.Select(x=>Solar+x).Concat(new[]{Cycle,Canopy}),new[]{Ember,Burn,Crown},new[]{"Burnout","白曜"},Prayer,5,new[]{"白曜"},
+            new[]{new LegacyCareerCounter("Ember","Terrias.Ember.Versioned.","Level",new[]{"TerriasPersistentEmber","TerriasWunaPersistentEmber"},"TerriasWunaPersistentEmber",0,99)})
+            .WithEquipment(SolarRelics.Concat(SolarBlessings).Select(s=>Solar+s),new EquipmentOriginGrant(Solar+"white_radiance_saint",10,10));
         var registered=scripts.Value.Register(rule,Handle);
         return registered.IsSuccess?RegisterCanopy(session):Result<Unit>.Failure(registered.Error);
     }
 
     private static void Handle(ICareerTurn t)
     {
+        if(t is ICareerCardOperations equipment)HandleSolarEquipment(equipment);
         switch(t.Moment)
         {
             case CareerMoment.Initialized:

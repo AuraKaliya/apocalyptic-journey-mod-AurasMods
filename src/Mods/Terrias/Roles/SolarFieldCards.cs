@@ -18,7 +18,8 @@ internal static partial class WunaSolar
             new CareerFieldTrigger(Solar+"crown_radiance",0,FieldTriggerMode.Observe),
             new CareerFieldTrigger(Solar+"solar_eclipse",0,FieldTriggerMode.Observe)};
         var definition=new CareerFieldDefinition(Canopy,Role,"1",9,triggers,Array.Empty<CareerFieldTrigger>())
-            .WithEffects(new CareerFieldEffects(Burn,Burn,BodyBurn,Cloak));
+            .WithEffects(new CareerFieldEffects(Burn,Burn,BodyBurn,Cloak))
+            .WithOpeningRelics(new CareerFieldTrigger(Solar+"blazing_crown_heart",2));
         var added=world.Value.RegisterField(definition);
         if(!added.IsSuccess)return Result<Unit>.Failure(added.Error);
         var body=world.Value.RegisterNextTurnBuff(Role,BodyBurn,"1",original=>{
@@ -26,7 +27,9 @@ internal static partial class WunaSolar
             if(damage>0)original.Damage(damage,"True");
             original.Remove();
         });
-        return body.IsSuccess?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(body.Error);
+        if(!body.IsSuccess)return Result<Unit>.Failure(body.Error);
+        var equipment=world.Value.RegisterEquipmentEffects(Role,"1",new[]{"sun_orbit_mirror","sun_bottle","blazing_sundial","burning_calamity_wind_belt","solar_witch","miniature_sunwheel","solar_phase_dial"}.Select(id=>Solar+id).ToArray(),HostEquipment,Radiance);
+        return equipment.IsSuccess?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(equipment.Error);
     }
     private static void ResolveCanopy(ICareerWorldTurn turn)
     {

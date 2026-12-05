@@ -14,6 +14,7 @@ namespace Aura.Core.Combat.Careers
                 fight.fightType==FightType.Win||fight.fightType==FightType.Escape||fight.fightType==FightType.Loss)return;
             if(IsFieldAuthority)
             {
+                ObserveGearInventory(scope);
                 bool changed=false;
                 foreach(var declaration in rankTracks.Values.ToArray())
                 foreach(string member in RankParty())

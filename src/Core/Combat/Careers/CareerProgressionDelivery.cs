@@ -17,6 +17,8 @@ namespace Aura.Core.Combat.Careers
         private sealed class RankOrder
         {
             public string Id="",Track="",Player="",Room="",Seat="",Buff="",Action="";
+            public string Target="",OriginalHolder="",HeldCareer="",Event="",Offset="";
+            public bool DrawCards;
             public long Members,Sequence;
             public int Birth,Amount,Before,After;
             public RankBenefit Kind;
@@ -186,12 +188,16 @@ namespace Aura.Core.Combat.Careers
                     var answer=new RankOrderResult{Id=o.Id,Player=o.Player,Room=o.Room,Members=o.Members,Seat=o.Seat,Outcome="OriginalUnavailable"};
                     try
                     {
+                        if(o.Event.Length>0){ApplyGearTrigger(scope,o,answer);}
+                        else
+                        {
                         var native=FightPlayer.Instance?.Status as StatusManager;
                         if(native!=null&&RoleTable.Instance?.Id==o.Player&&IsLocalBuffOwner(native)&&FightManager.Instance is FightManager fight&&Living(fight,native))
                         {
                             ObserveFieldBody(native);
                             if(fieldBodies.TryGetValue((scope,o.Player),out var birth)&&ReferenceEquals(birth.Status,native)&&birth.Birth==o.Birth)
                                 ApplyRankOrder(o,answer,native,RoleTable.Instance);
+                        }
                         }
                     }
                     catch(Exception error){answer.Outcome="NeedsReconciliation";RankWarn(scope,o.Id+" "+error.GetBaseException().Message);}
@@ -202,6 +208,14 @@ namespace Aura.Core.Combat.Careers
         }
         private static void ApplyRankOrder(RankOrder order,RankOrderResult result,StatusManager body,RoleTable role)
         {
+            if(order.DrawCards)
+            {
+                if(role.Career?.scriptExecutor is not ScriptExecutor executor||!ReferenceEquals(executor.Self,body))return;
+                var targets=executor.Object.ToArray();var status=executor.status;
+                try{executor.SetStatus(new[]{body});executor.status=body;executor.DrawCount(order.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture));}
+                finally{executor.Object.Clear();executor.Object.AddRange(targets);executor.status=status;}
+                result.Outcome="Applied";return;
+            }
             if(order.CapsAfter.Length==3&&order.CapsBefore.Length==3)
             {
                 var current=RankCaps(role);result.Before=current[0];

@@ -54,7 +54,8 @@ namespace Aura.Core.Combat.Careers
         }
         private void ConfigureRankProof()
         {
-            cards.CaptureProgressionSources=FreezeNativeRankRules;
+            cards.CaptureProgressionSources=(scope,player,play,card)=>FreezeNativeRankRules(scope,player,play,card)
+                .Concat(FreezePaidGear(scope,player,play,card)).Distinct().OrderBy(s=>s,StringComparer.Ordinal).ToArray();
             Result<Unit> Check(NetworkActionContext<RankStepProof> c)
             {
                 var p=c.Payload;var room=network.CurrentMembership;

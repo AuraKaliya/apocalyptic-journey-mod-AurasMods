@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "productId": "Terrias",
-  "productVersion": "0.1.30",
+  "productVersion": "0.1.31",
   "requiredApi": {
-    "minInclusive": "0.1.30",
+    "minInclusive": "0.1.31",
     "maxExclusive": "0.2.0"
   },
   "modules": [
@@ -472,6 +472,19 @@
     {"source": "src/resource/Terrias/ModResource/Images/Skill/点金.png", "target": "ModResource/Images/Skill/点金.png"},
     {"source": "src/resource/Terrias/Text/Card/olimya.csv", "target": "Text/Card/olimya.csv"},
     {"source": "src/resource/Terrias/Text/Career/olimya.csv", "target": "Text/Career/olimya.csv"},
-    {"source": "src/resource/Terrias/Text/RoleData/olimya.csv", "target": "Text/RoleData/olimya.csv"}
+    {"source": "src/resource/Terrias/Text/RoleData/olimya.csv", "target": "Text/RoleData/olimya.csv"},
+    {"source": "src/resource/Terrias/ModResource/Images/Relic/Terrias/ash_charm.png", "target": "ModResource/Images/Relic/Terrias/ash_charm.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Relic/Terrias/blazing_crown_heart.png", "target": "ModResource/Images/Relic/Terrias/blazing_crown_heart.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Relic/Terrias/blazing_sundial.png", "target": "ModResource/Images/Relic/Terrias/blazing_sundial.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Relic/Terrias/burning_calamity_wind_belt.png", "target": "ModResource/Images/Relic/Terrias/burning_calamity_wind_belt.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Relic/Terrias/coronation_throne.png", "target": "ModResource/Images/Relic/Terrias/coronation_throne.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Relic/Terrias/ember_cloak_lining.png", "target": "ModResource/Images/Relic/Terrias/ember_cloak_lining.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Relic/Terrias/gathered_flame_charm.png", "target": "ModResource/Images/Relic/Terrias/gathered_flame_charm.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Relic/Terrias/miniature_sunwheel.png", "target": "ModResource/Images/Relic/Terrias/miniature_sunwheel.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Relic/Terrias/morning_shard.png", "target": "ModResource/Images/Relic/Terrias/morning_shard.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Relic/Terrias/solar_phase_dial.png", "target": "ModResource/Images/Relic/Terrias/solar_phase_dial.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Relic/Terrias/solar_prism.png", "target": "ModResource/Images/Relic/Terrias/solar_prism.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Relic/Terrias/sun_bottle.png", "target": "ModResource/Images/Relic/Terrias/sun_bottle.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Relic/Terrias/sun_orbit_mirror.png", "target": "ModResource/Images/Relic/Terrias/sun_orbit_mirror.png"}
   ]
 }

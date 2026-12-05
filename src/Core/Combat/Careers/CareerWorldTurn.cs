@@ -58,6 +58,8 @@ namespace Aura.Core.Combat.Careers
             {
                 get{CheckRead();return frozenTradeAction??host.ownerBenefitAction??(Moment==CareerMoment.FieldResolved&&host.fieldDelivery!=null?host.fieldDelivery.Action+"/"+host.fieldDelivery.Step:
                     Moment==CareerMoment.HandEntered?host.handAction??"":
+                    Moment==CareerMoment.RoundStarted||Moment==CareerMoment.RoundDrawn||Moment==CareerMoment.RoundEnded?
+                        Battle.InstanceId+"/"+Player.Id+"/"+Moment+"/"+host.TurnNumber(Battle):
                     Moment==CareerMoment.Skill?host.observingMediaSkill?.Operation??"":CombatCardService.CurrentEffectStep??host.cards.DispatchPlay??"");}
             }
             public BattleFieldSnapshot SharedField {get{CheckRead();return host.ReadField(source,Battle).Value;}}
