@@ -158,6 +158,7 @@ internal sealed partial class CompanionProjectionService
         if(actor.Model is not Partner p||!plannerDecks.TryGetValue(p,out var deck))return;
         if(deck.Magic<plan.Cost){log("event=companion.intent-pending original="+fact.ActionId+" reason=OriginalReservedMagic");return;}
         int before=deck.Magic;deck.Magic-=plan.Cost;deck.Ready[plan.Id]=plan.ReadyTurn;
+        deck.Magic=(int)Math.Min(deck.Maximum,(long)deck.Magic+AdvanceSchool(deck,plan));
         if(deck.PreparedCharges>0&&plan.Effects.Any(e=>DirectIntent(e.Kind))&&--deck.PreparedCharges==0)deck.PreparedPercent=0;
         foreach(var e in plan.Effects)
         {
@@ -172,7 +173,7 @@ internal sealed partial class CompanionProjectionService
     private void CompleteIntentWait(Actor actor,FrozenIntent plan,CompanionActionFact fact)
     {
         if(actor.Model is not Partner p||!plannerDecks.TryGetValue(p,out var deck))return;
-        int before=deck.Magic;deck.Magic=(int)Math.Min(deck.Maximum,(long)deck.Magic+1+SetWait(actor.Data));UpdateIntentFacts(actor,deck,plan,before,fact);
+        int before=deck.Magic;deck.Magic=(int)Math.Min(deck.Maximum,(long)deck.Magic+1+SetWait(actor.Data)+AdvanceSchool(deck,plan));UpdateIntentFacts(actor,deck,plan,before,fact);
     }
     private void UpdateIntentFacts(Actor a,IntentDeck deck,FrozenIntent plan,int before,CompanionActionFact fact)
     {

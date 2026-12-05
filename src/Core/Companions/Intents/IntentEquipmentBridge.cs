@@ -8,11 +8,11 @@ internal sealed partial class CompanionProjectionService
 {
     private static bool NegativeSetStatus(string? type)=>type!=null&&(type.Equals("negative",StringComparison.OrdinalIgnoreCase)||
         type.Contains("负面")||type.Contains("璐熼潰"));
-    private SetIntentModifiers FreezeSetPlan(Actor actor,IntentDeck deck,DeclaredIntent intent,List<IntentPortion> portions)
+    private SetIntentModifiers FreezeSetPlan(Actor actor,IntentDeck deck,DeclaredIntent intent,List<IntentPortion> portions,int acceptedCost)
     {
-        if(actor.Data.SetActions.Length==0)return new SetIntentModifiers{Cost=intent.Cost};
+        if(actor.Data.SetActions.Length==0)return new SetIntentModifiers{Cost=acceptedCost};
         var owner=SetOwnerValues(actor,deck.Turn);
-        var context=new SetIntentContext{Type=intent.Type,Cost=intent.Cost,Energy=deck.Magic,Cooldown=intent.Cooldown,
+        var context=new SetIntentContext{Type=intent.Type,Cost=acceptedCost,Energy=deck.Magic,Cooldown=intent.Cooldown,
             Health=owner?.Health??0,MaximumHealth=owner?.Maximum??0,Shield=owner?.Shield??0,HolderConfirmed=owner!=null,
             EquippedTypes=actor.Data.TrainedActions.Where(deck.ById.ContainsKey).Select(key=>deck.ById[key].Definition.Type).Distinct(StringComparer.Ordinal).Count(),
             Damage=portions.Any(p=>p.Kind.StartsWith("damage.",StringComparison.Ordinal)),

@@ -122,6 +122,21 @@ internal sealed partial class NativeCompanions
                  }
                  finally {(prepare as IDisposable)?.Dispose();}
                  if(!ReferenceEquals(FightManager.Instance,fight)||!ReferenceEquals(epoch,fight.TempVarsMap)||FightUI.IsReset)yield break;
+                 var shields=bridge.world.BeginSchoolPreparation(fight);
+                 while(ReferenceEquals(active,bridge)&&ReferenceEquals(epoch,fight.TempVarsMap)&&bridge.world.WaitingSchoolPreparation(fight,shields))yield return null;
+                 var survey=bridge.world.SurveySchoolBodies(fight);
+                 try
+                 {
+                     while(ReferenceEquals(active,bridge)&&ReferenceEquals(epoch,fight.TempVarsMap))
+                     {
+                         bool ready;
+                         try{ready=survey.MoveNext();}catch(Exception e){bridge.world.GearIssue("培养被动的开轮采样",e);break;}
+                         if(!ready)break;
+                         yield return survey.Current;
+                     }
+                 }
+                 finally{(survey as IDisposable)?.Dispose();}
+                 if(!ReferenceEquals(FightManager.Instance,fight)||!ReferenceEquals(epoch,fight.TempVarsMap)||FightUI.IsReset)yield break;
              }
              while(true)
              {

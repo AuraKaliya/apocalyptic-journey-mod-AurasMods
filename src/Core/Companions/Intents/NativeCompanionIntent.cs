@@ -31,6 +31,9 @@ internal sealed partial class NativeCompanions
         Hook(typeof(ObjectAction),nameof(ObjectAction.ActionShow),pre:nameof(ChooseDeclaredAction),args:new[]{typeof(int)});
         Hook(typeof(ScriptExecutor),nameof(ScriptExecutor.TrySendOnlineEvent),pre:nameof(OriginalIntentDispatch),args:new[]{typeof(string),typeof(string[])});
         Hook(typeof(FightManager),nameof(FightManager.DOAllAction),post:nameof(EnterOriginalIntentBatch));
+        Hook(typeof(StatusManager),nameof(StatusManager.Hit),pre:nameof(BeforeSchoolHit),post:nameof(AfterSchoolHit),
+            args:new[]{typeof(int),typeof(string),typeof(string),typeof(string)});
+        Hook(typeof(StatusManager),"set_state",pre:nameof(BeforeSchoolHit),post:nameof(AfterSchoolState),args:new[]{typeof(IStatusManager.State)});
         Hook(typeof(OtherObj),nameof(OtherObj.DoAction),post:nameof(WaitForDeclared));
         Hook(typeof(FightManager),nameof(FightManager.DoAction),post:nameof(TrackScheduledEnd),args:new[]{typeof(FightObject)});
         Hook(typeof(OtherObj),nameof(OtherObj.EndRound),post:nameof(AfterIntentTargetTurn));
@@ -39,6 +42,13 @@ internal sealed partial class NativeCompanions
     }
     private static bool OriginalIntentDispatch(ScriptExecutor __instance,string __0,string[] __1,ref bool __result)=>
         CompanionProjectionService.CaptureIntentTransport(__instance,__0,__1,ref __result);
+    private static void BeforeSchoolHit(StatusManager __instance,out FightManager? __state)
+    {var fight=FightManager.Instance;__state=fight!=null&&!fight.IsFake&&!FightUI.IsReset&&__instance!=null&&!string.IsNullOrEmpty(__instance.InstanceId)&&
+        fight.statuses.TryGetValue(__instance.InstanceId,out var same)&&ReferenceEquals(same,__instance)&&IsRoleWriter(__instance)?fight:null;}
+    private static void AfterSchoolHit(StatusManager __instance,FightManager? __state)
+    {if(__state!=null&&ReferenceEquals(__state,FightManager.Instance))active?.world.ObserveSchoolContact(__instance,"Hit");}
+    private static void AfterSchoolState(StatusManager __instance,FightManager? __state)
+    {if(__state!=null&&ReferenceEquals(__state,FightManager.Instance))active?.world.ObserveSchoolContact(__instance,"State");}
     private static void EnterOriginalIntentBatch(FightManager __instance,ref IEnumerator __result)
     {if(__instance!=null&&__instance.isServer&&!__instance.IsFake&&__result!=null)__result=OriginalSelection(__instance,__result);}
     private static IEnumerator OriginalSelection(FightManager fight,IEnumerator original)

@@ -232,10 +232,18 @@ namespace Aura.Core.Companions
             foreach(var s in developmentRules.Values.Select(x=>x.Registration).Where(x=>x.Rule.Collection==c&&x.Rule.Kind==CompanionRuleKind.EquipmentSet).OrderBy(x=>x.Id,StringComparer.Ordinal))
                 if(sets.TryGetValue(s.Rule.Set!,out int n)&&n>=s.Rule.Pieces){activeSets.Add(s.Id);Add(s,1);}
             if(hp>1000000||atk>100000||def>100000||actions>20)return Fail<CompanionLoadout>(CoreErrorCode.InvalidInput,"The aggregate exceeds the supported battle attribute range.");
+            TrainingState? school=null;
+            if(HasBirthDeclaration(c,species,(string?)row["originalForm"]?["variant"]??species)||row["birth"]!=null||row["school"]!=null)
+            {
+                try{school=IndividualTraining(c,row,id);components.Add(SchoolTerm(OfferTraining(school)));}
+                catch(Exception e){return Fail<CompanionLoadout>(CoreErrorCode.SourceUnavailable,e.GetBaseException().Message);}
+            }
             long revision=(long)row["revision"]!;string fingerprint=Hash(c,owner.Id,id,species,Invariant(revision),Hash(components.ToArray()));
-            return Result<CompanionLoadout>.Success(new CompanionLoadout(c,owner,id,species,deploy,rule.Value.Rule.PartnerDefinition!,revision,fingerprint,
-                new CompanionAttributes(hp,atk,def,actions),training,equipment,activeSets){Growth=growth,EquipmentStats=gear.Value.View(),
-                    WornInstances=Array.AsReadOnly(wornInstances.ToArray())});
+            var loadout=new CompanionLoadout(c,owner,id,species,deploy,rule.Value.Rule.PartnerDefinition!,revision,fingerprint,
+                new CompanionAttributes(hp,atk,def,actions),training,equipment,activeSets){Growth=growth,EquipmentStats=gear.Value.View(),WornInstances=Array.AsReadOnly(wornInstances.ToArray())};
+            if(school!=null){loadout.Abilities=ViewTraining(school);loadout.TrainingUid=school.Uid;loadout.TrainingSources=new[]{school.IntentSource,school.TrainingSource,school.ElementSource};
+                loadout.TrainingOrigin=Newtonsoft.Json.JsonConvert.SerializeObject(TrainingOrigin.From(school));}
+            return Result<CompanionLoadout>.Success(loadout);
         }
     }
 }

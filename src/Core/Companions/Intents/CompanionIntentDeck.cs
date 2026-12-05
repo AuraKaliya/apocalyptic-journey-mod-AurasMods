@@ -22,6 +22,8 @@ internal sealed partial class CompanionProjectionService
         internal ObjectAction Deck=null!;
         internal int Turn,Magic,Maximum,PreparedCharges,PreparedPercent,Threat,PreviewThreat,Decay=4;
         internal long CatalogVersion;
+        internal PassiveRule? Passive;
+        internal PassiveState School=new();
         internal List<DelayedIntentHealing> Later=new();
     }
     private sealed class IntentCard
@@ -42,12 +44,18 @@ internal sealed partial class CompanionProjectionService
             !ReferenceEquals(actor.Model,unit)||!actor.Data.CapturedForm||actor.Data.Retired||actor.Data.Individual.Length==0)return false;
         if(plannerDecks.TryGetValue(unit,out var current)&&ReferenceEquals(current.Deck,unit.FightAction)&&!replacement&&
             (scopes.IsAuthority||actor.Data.IntentDeckSource.Length==0||current.Topology==actor.Data.IntentDeckSource))return true;
-        var rules=FindIntentProfile(actor.Data.Collection,actor.Data.Species,actor.Data.IntentVariant,false);
+        var rules=DeploymentIntentProfile(actor);
         if(!rules.IsSuccess)return false;
         var profile=rules.Value;
         var deck=new IntentDeck{Unit=unit.InstanceId,Token=actor.Data.Token,Profile=profile,Deck=unit.FightAction,CatalogVersion=intentCatalogRevision,
             Maximum=Math.Max(0,actor.Data.IntentEnergy),Magic=actor.Data.IntentRemaining<0?Math.Max(0,actor.Data.IntentEnergy):
                 Math.Min(Math.Max(0,actor.Data.IntentEnergy),actor.Data.IntentRemaining)};
+        if(actor.Data.School is TrainingOffer study)
+        {
+            deck.Passive=current?.School.Term==PassiveTerm(study)?current.Passive:DeployedPassive(actor);
+            if(deck.Passive==null){log("event=companion.training-source-unavailable original="+actor.Data.Token+" passive="+study.Passive);return false;}
+            deck.School.Term=PassiveTerm(study);
+        }
         var choices=profile.PveAttack.Concat(profile.PveDefense).Concat(profile.FallbackAttack).Concat(profile.FallbackDefense)
             .Concat(actor.Data.TrainedActions).Concat(new[]{"system.wait"}).Distinct(StringComparer.Ordinal).OrderBy(id=>id,StringComparer.Ordinal);
         var roots=new List<string>{profile.Source.Sha256};
@@ -72,6 +80,7 @@ internal sealed partial class CompanionProjectionService
         unit.FightAction=new ObjectAction(unit);deck.Deck=unit.FightAction;
         if(current!=null&&current.Token==deck.Token)
         {
+            if(deck.School.Term==current.School.Term)deck.School=current.School.Copy();
             deck.Turn=current.Turn;deck.Magic=Math.Min(deck.Maximum,current.Magic);deck.Threat=current.Threat;
             deck.PreviewThreat=current.PreviewThreat;deck.Decay=current.Decay;deck.ConfirmedKey=current.ConfirmedKey;deck.AwaitingKey=current.AwaitingKey;
             deck.PreparedCharges=current.PreparedCharges;deck.PreparedPercent=current.PreparedPercent;deck.Later=current.Later;
@@ -96,7 +105,7 @@ internal sealed partial class CompanionProjectionService
             if(actor.Data.IntentState!=null)return actor.Data.IntentState;
         }
         return new IntentCarryState{Catalog=d.Topology,ConfirmedKey=d.ConfirmedKey,Turn=d.Turn,Magic=d.Magic,Capacity=d.Maximum,Percent=d.PreparedPercent,Preview=d.PreviewThreat,Decay=d.Decay,
-            Charges=d.PreparedCharges,Threat=d.Threat,Cooldowns=new SortedDictionary<string,int>(d.Ready,StringComparer.Ordinal)};
+            Charges=d.PreparedCharges,Threat=d.Threat,School=d.School.Copy(),Cooldowns=new SortedDictionary<string,int>(d.Ready,StringComparer.Ordinal)};
     }
     private void RestoreIntentState(Actor actor,IntentCarryState? saved,int fallback)
     {
@@ -106,6 +115,8 @@ internal sealed partial class CompanionProjectionService
             throw new InvalidOperationException("精灵的原意图表、容量或签发技能不同。");
         actor.Data.IntentRemaining=d.Magic=Math.Max(0,Math.Min(d.Maximum,saved?.Magic??fallback));
         if(saved==null)return;
+        if(saved.School!=null&&saved.School.Term==d.School.Term)d.School=saved.School.Copy();
+        else if(saved.School!=null&&saved.School.Term.Length>0)throw new InvalidOperationException("被动行动的原声明与换下凭据不同。");
         actor.Data.SetTurn=d.Turn=saved.Turn;d.Threat=saved.Threat;d.PreparedPercent=saved.Percent;d.PreparedCharges=saved.Charges;
         d.PreviewThreat=saved.Preview;d.Decay=saved.Decay;d.ConfirmedKey=saved.ConfirmedKey;
         if(d.AwaitingKey==saved.ConfirmedKey)d.AwaitingKey="";
@@ -126,8 +137,9 @@ internal sealed partial class CompanionProjectionService
         public string Catalog="",ConfirmedKey="";
         public int Turn,Magic,Capacity,Percent,Charges,Threat,Preview,Decay=4;
         public SortedDictionary<string,int> Cooldowns=new(StringComparer.Ordinal);
+        public PassiveState? School;
         internal bool Valid()=>Digest(Catalog)&&(ConfirmedKey==""||Digest(ConfirmedKey))&&Turn>=0&&Magic>=0&&Magic<=Capacity&&Capacity>=0&&Percent>=0&&Percent<=75&&Charges>=0&&Threat>=0&&Preview>=0&&Preview<=40&&Decay>=1&&Decay<=30&&
-            Cooldowns!=null&&Cooldowns.Count<=256&&Cooldowns.All(e=>IntentName(e.Key)&&e.Value>=0);
+            (School==null||School.Valid())&&Cooldowns!=null&&Cooldowns.Count<=256&&Cooldowns.All(e=>IntentName(e.Key)&&e.Value>=0);
     }
     private IntentCard MakeIntentCard(Partner unit,DeclaredIntent intent)
     {

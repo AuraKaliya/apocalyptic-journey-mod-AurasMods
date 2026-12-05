@@ -103,6 +103,10 @@ namespace Aura.Core.Api.Companions
         public CompanionGrowthSnapshot? Growth { get; internal set; }
         public EquippedBattleStats? EquipmentStats {get;internal set;}
         public IReadOnlyList<CompanionEquipment> WornInstances {get;internal set;}=Array.Empty<CompanionEquipment>();
+        public CompanionTrainingView? Abilities { get; internal set; }
+        internal string TrainingUid {get;set;}="";
+        internal string TrainingOrigin {get;set;}="";
+        internal string[] TrainingSources {get;set;}=Array.Empty<string>();
         internal CompanionLoadout(string collection,OwnerRef owner,string individual,string species,string rule,string partner,long revision,string fingerprint,
             CompanionAttributes attributes,IDictionary<string,int> training,IDictionary<string,string> equipment,IEnumerable<string> sets)
         {

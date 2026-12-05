@@ -79,6 +79,8 @@ namespace Aura.Core.Companions
             public bool UseCarriedBody;
             public string IntentVariant="*",IntentDeckSource="";
             public string[] TrainedActions=Array.Empty<string>();
+            public TrainingOffer? School;
+            public int SchoolPending;
             public FrozenIntent[] PlannedIntents=Array.Empty<FrozenIntent>();
             public int IntentRemaining=-1;
             public IntentCarryState? IntentState;
@@ -108,14 +110,18 @@ namespace Aura.Core.Companions
             if(ReferenceEquals(network,transport))return;
             if(network!=null)throw new InvalidOperationException("Companion actions already have a transport.");
             collections=collection;cards=cardService;network=transport;log=write;authority=new SessionAccess(scopes,"Core/Companions","Battle",write);
+            collection.BirthInventory=BirthInventory;
             commandPrefix=authority.Provider.Value+"/";sender=network.Bind(authority);
             RegisterCommand<DeployRequest>("Deploy",CheckDeploy,StageDeploy);
             RegisterCommand<EffectRequest>("CompanionCard",CheckEffect,StageEffect);
             RegisterCommand<WithdrawRequest>("Withdraw",CheckWithdrawal,StageWithdrawal);
             RegisterSetOwners();
+            RegisterSchoolSurvey();
             RegisterCommand<GrowthSeat>("GrowthSeat",CheckGrowthSeat,StageGrowthSeat);
             RegisterCommand<PlayerBodyProof>("IntentPlayerBody",CheckIntentPlayer,StageIntentPlayer);
             RegisterCommand<WriteAnswer>("ConfirmIntentWrite",CheckOwnedWrite,StageOwnedWrite);
+            RegisterCommand<SchoolContact>("SchoolContact",CheckSchoolContact,StageSchoolContact);
+            RegisterCommand<ShieldAnswer>("SchoolShield",CheckShieldAnswer,StageShieldAnswer);
             RegisterCommand<CarryOffer>("CarryEntry",CheckCarryOffer,StageCarryOffer);
             RegisterCommand<CarryApplied>("CarryApplied",CheckCarryApplied,StageCarryApplied);
             RegisterCommand<ReturnAnswer>("CardReturn",CheckReturn,StageReturn);
@@ -148,7 +154,7 @@ namespace Aura.Core.Companions
         }
         private void CloseBattleState(ScopeRef s)
         {
-            CloseIntentPlayers(s);CloseIntentWrites(s);
+            CloseIntentPlayers(s);CloseIntentWrites(s);CloseSchool(s);
             foreach(var k in cardTargets.Keys.Where(k=>k.Battle.Equals(s)).ToArray())cardTargets.Remove(k);
             if(s.Kind==ScopeKind.Adventure){saves.Remove(s);return;}
             if(s.Kind!=ScopeKind.Battle)return;

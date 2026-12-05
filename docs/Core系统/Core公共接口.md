@@ -810,6 +810,8 @@ ICareerFormTurn.AvailableForms 按本地真实职业表与解锁状态返回可�
 
 ### 精灵意图目录
 
+同属个人收藏的培养能力 `Companions.Training` 提供 `ICompanionTrainingApi`。提供者用 `CompanionTrainingCatalog` 登记两份按版本与摘要核实的种族培养、元素原表。前端用 `ListCollections`、`GetTraining` 读取本人的个体和可用配置，`EquipIntent`、`EquipPassive`、`SetElement` 需要个体修订及意图号。各次出战的真实身体、已学习来源、原行动和受益人另有房主核对。批量首发使用 `GetBirthProfile` 核对原种族、原初始技能、被动和实战元素处理器是否齐备，缺项返回具体原因。[精灵个人培养与实战被动](../Terrias内容/精灵个人培养与实战被动.md)
+
 `ICompanionIntentApi` 对应能力 `Companions.IntentCatalog`。提供者登记自己的已发布资源，可以使用原回执显式更新或撤销。物种与变体查询返回原种族的攻防权重、候选、回退项和资源身份。实际战斗按选择时的出生代、原技能与目标处理多槽出手，等待恢复、实付和冷却归房主确认。参见[精灵原生意图与种族倾向](../Terrias内容/精灵原生意图与种族倾向.md)。
 
 Companions.FamiliarTraining 提供 IFamiliarTrainingApi。提供者登记已发布种族和祝福权重表，Core 冻结原冒险的个人快照。界面可读取本人长期培养、提交原候选、改名、确认重生或显式导入本人旧档。每笔提交检查本人、作用域和预览修订，胜利经验使用原生战斗编号幂等提交。[培养契约](../../src/Core/Public/Companions/Familiars/FamiliarTraining.cs) · [流程与验收](../Terrias内容/使魔个人培养与最终祝福.md)

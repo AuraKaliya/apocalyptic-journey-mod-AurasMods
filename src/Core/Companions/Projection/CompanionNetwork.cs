@@ -78,9 +78,11 @@ namespace Aura.Core.Companions
             if(scope.Kind!=ScopeKind.Battle)return values;
             WriteCarryCards(scope,member,values);
             foreach(var item in intentWriteOrders.Where(i=>i.Key.Scope.Equals(scope)&&i.Value.Recipient==member))values["intent-write/"+item.Key.Id]=JsonConvert.SerializeObject(item.Value);
+            foreach(var item in shields.Where(i=>i.Key.Item1.Equals(scope)&&i.Value.Recipient==member))values["training-shield/"+item.Value.Id]=JsonConvert.SerializeObject(item.Value);
             foreach(var outcome in intentOutcomes.Where(i=>i.Key.Scope.Equals(scope)))values["intent-result/"+outcome.Key.Key]=outcome.Value?"ok":"rejected";
             foreach(var item in intentPlayerProofs.Where(t=>t.Key.Scope.Equals(scope)))values["intent-player/"+item.Key.Member]=JsonConvert.SerializeObject(item.Value);
             WriteSetOwners(scope,member,values);
+            WriteSchoolSurvey(scope,member,values);
             foreach(var pair in roleCompletions.Where(p=>p.Key.Scope.Equals(scope)))values["role-done/"+pair.Value.Key]=JsonConvert.SerializeObject(pair.Value);
             foreach(var item in cardTargets.Where(t=>t.Key.Battle.Equals(scope)))values["target/"+item.Key.Instance]=JsonConvert.SerializeObject(item.Value);
             foreach(var row in actors.Values.Where(a=>a.Unit.Battle.Equals(scope)).Select(a=>a.Data)
@@ -98,6 +100,8 @@ namespace Aura.Core.Companions
             if(scope.Kind!=ScopeKind.Battle)return;
             foreach(var item in delta)
             {
+                if(item.Key.StartsWith("training-scan/",StringComparison.Ordinal)){ReadSchoolSurvey(scope,item.Key.Substring(14),item.Value);continue;}
+                if(item.Key.StartsWith("training-shield/",StringComparison.Ordinal)){ReadShield(scope,item.Key.Substring(16),item.Value);continue;}
                 if(item.Key.StartsWith("intent-write/",StringComparison.Ordinal)){ReadOwnedWrite(scope,item.Key.Substring(13),item.Value);continue;}
                 if(item.Key.StartsWith("intent-result/",StringComparison.Ordinal))
                 {var key=item.Key.Substring(14);if(Digest(key)&&item.Value is "ok" or "rejected"){intentOutcomes[(scope,key)]=item.Value=="ok";foreach(var d in plannerDecks.Values.Where(v=>v.Used.Contains(key)))d.Executed[key]=item.Value=="ok";}continue;}
@@ -189,6 +193,8 @@ namespace Aura.Core.Companions
             RefreshCardTargets(b);
             RefreshIntentPlayers(b);
             TickIntentWrites(b);
+            TickSchool(b);
+            TickSchoolSurvey(b);
             if(scopes.IsAuthority)foreach(var actor in actors.Values.Where(a=>a.Unit.Battle.Equals(b)&&a.ControlMarker!=null).ToArray())ObserveControlMarker(actor);
             if(scopes.IsAuthority)foreach(var actor in actors.Values.Where(a=>a.Unit.Battle.Equals(b)&&a.CancelledMarker!=null).ToArray())RetryCancelledMarker(actor);
             if(!scopes.IsAuthority)

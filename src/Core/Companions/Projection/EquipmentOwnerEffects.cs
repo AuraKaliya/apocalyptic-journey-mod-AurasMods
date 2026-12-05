@@ -83,6 +83,7 @@ internal sealed partial class CompanionProjectionService
     }
     private bool PendingSetSettlement(Actor actor)
     {
+        if(PendingSchoolSettlement(actor))return true;
         if(!setStates.TryGetValue(actor.Unit.Battle,out var state))return false;
         string token=actor.Data.Token;
         return state.Unbound.Values.Any(v=>v.Evidence.Token==token)||state.Waiting.Values.Any(v=>v.Token==token)||

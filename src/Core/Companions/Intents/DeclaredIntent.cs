@@ -97,6 +97,7 @@ internal sealed partial class CompanionProjectionService
     private DeclaredIntent? FindDeclaredAction(CompanionIntentProfile profile,string id)
     {
         if(!actionTables.TryGetValue(profile.Catalog,out var table))return null;
+        if(table.Registration.Definition.Source.ToString()!=profile.Source.ToString()&&!knownIntentTables.TryGetValue((profile.Catalog,profile.Source.ToString()),out table))return null;
         if(table.Actions.TryGetValue(id,out var own))return own;
         var matches=actionTables.Values.Where(s=>s.Registration.Definition.Collection==table.Registration.Definition.Collection&&
             s.Registration.Definition.Source.Id.Provider.Equals(table.Registration.Definition.Source.Id.Provider)&&s.Actions.ContainsKey(id)).Take(2).ToArray();

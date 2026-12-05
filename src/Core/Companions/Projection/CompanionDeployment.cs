@@ -21,6 +21,7 @@ namespace Aura.Core.Companions
             public string GrowthProfile="";
             public int GrowthLevel,GrowthAptitude;
             public FormGrowthEvidence? GrowthForm;
+            public TrainingOffer? School;
             public long Revision;public List<Contribution> Contributions=new List<Contribution>();
         }
         private sealed class EffectRequest
@@ -59,6 +60,7 @@ namespace Aura.Core.Companions
                 var f=s.Growth.OriginalForm;
                 if(f!=null)result.GrowthForm=new FormGrowthEvidence{Source=f.Source,Variant=f.Variant,Rarity=f.Rarity,Health=f.BaseHp,Attack=f.BaseAttack,Armor=f.BaseDefense};
             }
+            if(s.Abilities!=null)result.School=OfferTraining(s);
             foreach(var t in s.Training.OrderBy(k=>k.Key,StringComparer.Ordinal))result.Contributions.Add(new Contribution{Rule=t.Key,Signature=developmentRules[t.Key].Signature,Level=t.Value});
             var items=s.WornInstances.ToDictionary(x=>x.Id,StringComparer.Ordinal);
             foreach(var t in s.Equipment.OrderBy(k=>k.Key,StringComparer.Ordinal))
@@ -119,6 +121,8 @@ namespace Aura.Core.Companions
             }
             foreach(var row in developmentRules.Values.Select(r=>r.Registration).Where(r=>r.Rule.Kind==CompanionRuleKind.EquipmentSet&&r.Rule.Collection==p.Collection).OrderBy(r=>r.Id,StringComparer.Ordinal))
                 if(sets.TryGetValue(row.Rule.Set!,out int n)&&n>=row.Rule.Pieces){Add(row.Rule.Attributes,1);components.Add(Hash(row.Id,Signature(row.Rule),"1"));}
+            var ability=AdmitTraining(p,data);if(!ability.IsSuccess)return Result<WireUnit>.Failure(ability.Error);
+            if(p.School!=null)components.Add(SchoolTerm(p.School));
             if(Hash(p.Collection,player.Id,p.Individual,p.Species,Invariant(p.Revision),Hash(components.ToArray()))!=p.Fingerprint)
                 return Fail<WireUnit>(CoreErrorCode.Conflict,"The registered sources do not reproduce the supplied deployment fingerprint.");
             if(hp>1000000||atk>100000||def>100000||actions>20)return Fail<WireUnit>(CoreErrorCode.InvalidInput,"The submitted attributes exceed the supported battle range.");

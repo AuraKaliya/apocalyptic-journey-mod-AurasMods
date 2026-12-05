@@ -33,6 +33,7 @@ namespace Aura.Core.Companions.Collection
             if(closed||!scopes.ProfileReady||!scopes.LocalPlayer.Equals(expected)||expected.Kind!=OwnerKind.Player)
                 return Result<CaptureCollectionFile>.Failure(CoreErrorCode.NotAuthorized,"The active local player does not own this collection.");
             if(!player.Equals(expected)||file==null){player=expected;file=new CaptureCollectionFile(expected,document,storageOperations);}
+            file.BirthInventory=BirthInventory;
             return Result<CaptureCollectionFile>.Success(file);
         }
         internal void RecoverProfile(){if(!closed)operations.RecoverAuthorized(storage);}
@@ -48,6 +49,7 @@ namespace Aura.Core.Companions.Collection
             var local=Open(owner);if(!local.IsSuccess)return Result<CaptureFileEvidence>.Failure(local.Error);
             return passed?local.Value.Confirm(collection,capture,target,species):local.Value.Release(collection,capture,target,species);
         }
+        internal Func<string,string,string,Newtonsoft.Json.Linq.JObject?>? BirthInventory;
         internal bool Declared(string collection)=>definitions.ContainsKey(collection);
         internal int CarryCapacity(string collection)=>definitions.TryGetValue(collection,out var d)?d.Handle.CarryCapacity:0;
         internal Result<CaptureFileEvidence> PrepareIndividual(OwnerRef owner,string collection,string capture,string target,string species)

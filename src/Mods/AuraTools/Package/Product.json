@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "productId": "AuraTools",
-  "productVersion": "0.1.38",
+  "productVersion": "0.1.39",
   "requiredApi": {
-    "minInclusive": "0.1.83",
+    "minInclusive": "0.1.84",
     "maxExclusive": "0.2.0"
   },
   "modules": [
@@ -59,6 +59,18 @@
         "Hosting.ModuleLifecycle",
         "Content.Resources",
         "Presentation.Signals"
+      ],
+      "optionalCapabilities": []
+    },
+    {
+      "id": "SpiritTraining",
+      "assembly": "Runtime/AuraTools.Runtime.dll",
+      "entryType": "AuraTools.Presentation.SpiritTrainingPanel",
+      "dependsOn": [],
+      "requiredCapabilities": [
+        "Presentation.Views",
+        "Companions.Collection",
+        "Companions.Training"
       ],
       "optionalCapabilities": []
     }

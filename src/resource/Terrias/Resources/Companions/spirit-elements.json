@@ -1,0 +1,362 @@
+{
+  "schemaVersion": 1,
+  "elements": [
+    "pyro",
+    "hydro",
+    "geo",
+    "dendro",
+    "electro",
+    "cryo",
+    "anemo"
+  ],
+  "profiles": [
+    {
+      "speciesId": "base-game.10001",
+      "nativeEnemyId": "enemy_10001",
+      "variantId": "*",
+      "element": "hydro"
+    },
+    {
+      "speciesId": "base-game.10002",
+      "nativeEnemyId": "enemy_10002",
+      "variantId": "*",
+      "element": "anemo"
+    },
+    {
+      "speciesId": "base-game.10003",
+      "nativeEnemyId": "enemy_10003",
+      "variantId": "*",
+      "element": "geo"
+    },
+    {
+      "speciesId": "base-game.10004",
+      "nativeEnemyId": "enemy_10004",
+      "variantId": "*",
+      "element": "pyro"
+    },
+    {
+      "speciesId": "base-game.10005",
+      "nativeEnemyId": "enemy_10005",
+      "variantId": "*",
+      "element": "dendro"
+    },
+    {
+      "speciesId": "base-game.10007",
+      "nativeEnemyId": "enemy_10007",
+      "variantId": "*",
+      "element": "cryo"
+    },
+    {
+      "speciesId": "base-game.10008",
+      "nativeEnemyId": "enemy_10008",
+      "variantId": "*",
+      "element": "hydro"
+    },
+    {
+      "speciesId": "base-game.10009",
+      "nativeEnemyId": "enemy_10009",
+      "variantId": "*",
+      "element": "pyro"
+    },
+    {
+      "speciesId": "base-game.10010",
+      "nativeEnemyId": "enemy_10010",
+      "variantId": "*",
+      "element": "hydro"
+    },
+    {
+      "speciesId": "base-game.10014",
+      "nativeEnemyId": "enemy_10014",
+      "variantId": "*",
+      "element": "cryo"
+    },
+    {
+      "speciesId": "base-game.10015",
+      "nativeEnemyId": "enemy_10015",
+      "variantId": "*",
+      "element": "pyro"
+    },
+    {
+      "speciesId": "base-game.10016",
+      "nativeEnemyId": "enemy_10016",
+      "variantId": "*",
+      "element": "anemo"
+    },
+    {
+      "speciesId": "base-game.10017",
+      "nativeEnemyId": "enemy_10017",
+      "variantId": "*",
+      "element": "electro"
+    },
+    {
+      "speciesId": "base-game.10018",
+      "nativeEnemyId": "enemy_10018",
+      "variantId": "*",
+      "element": "electro"
+    },
+    {
+      "speciesId": "base-game.10019",
+      "nativeEnemyId": "enemy_10019",
+      "variantId": "*",
+      "element": "hydro"
+    },
+    {
+      "speciesId": "base-game.10020",
+      "nativeEnemyId": "enemy_10020",
+      "variantId": "*",
+      "element": "cryo"
+    },
+    {
+      "speciesId": "base-game.10021",
+      "nativeEnemyId": "enemy_10021",
+      "variantId": "*",
+      "element": "dendro"
+    },
+    {
+      "speciesId": "base-game.10022",
+      "nativeEnemyId": "enemy_10022",
+      "variantId": "*",
+      "element": "geo"
+    },
+    {
+      "speciesId": "base-game.10023",
+      "nativeEnemyId": "enemy_10023",
+      "variantId": "*",
+      "element": "geo"
+    },
+    {
+      "speciesId": "base-game.10024",
+      "nativeEnemyId": "enemy_10024",
+      "variantId": "*",
+      "element": "dendro"
+    },
+    {
+      "speciesId": "base-game.10025",
+      "nativeEnemyId": "enemy_10025",
+      "variantId": "*",
+      "element": "dendro"
+    },
+    {
+      "speciesId": "base-game.10026",
+      "nativeEnemyId": "enemy_10026",
+      "variantId": "*",
+      "element": "dendro"
+    },
+    {
+      "speciesId": "base-game.evernight-incarnation",
+      "nativeEnemyId": "enemy_10027",
+      "variantId": "*",
+      "element": "cryo"
+    },
+    {
+      "speciesId": "base-game.10028",
+      "nativeEnemyId": "enemy_10028",
+      "variantId": "*",
+      "element": "anemo"
+    },
+    {
+      "speciesId": "base-game.10029",
+      "nativeEnemyId": "enemy_10029",
+      "variantId": "*",
+      "element": "pyro"
+    },
+    {
+      "speciesId": "base-game.10032",
+      "nativeEnemyId": "enemy_10032",
+      "variantId": "*",
+      "element": "hydro"
+    },
+    {
+      "speciesId": "base-game.10033",
+      "nativeEnemyId": "enemy_10033",
+      "variantId": "*",
+      "element": "pyro"
+    },
+    {
+      "speciesId": "base-game.10034",
+      "nativeEnemyId": "enemy_10034",
+      "variantId": "*",
+      "element": "electro"
+    },
+    {
+      "speciesId": "base-game.10035",
+      "nativeEnemyId": "enemy_10035",
+      "variantId": "*",
+      "element": "hydro"
+    },
+    {
+      "speciesId": "base-game.lesser-joker",
+      "nativeEnemyId": "enemy_10036",
+      "variantId": "*",
+      "element": "anemo"
+    },
+    {
+      "speciesId": "base-game.lesser-joker",
+      "nativeEnemyId": "enemy_10037",
+      "variantId": "*",
+      "element": "anemo"
+    },
+    {
+      "speciesId": "base-game.10038",
+      "nativeEnemyId": "enemy_10038",
+      "variantId": "*",
+      "element": "dendro"
+    },
+    {
+      "speciesId": "base-game.10039",
+      "nativeEnemyId": "enemy_10039",
+      "variantId": "*",
+      "element": "anemo"
+    },
+    {
+      "speciesId": "base-game.10040",
+      "nativeEnemyId": "enemy_10040",
+      "variantId": "*",
+      "element": "anemo"
+    },
+    {
+      "speciesId": "base-game.10041",
+      "nativeEnemyId": "enemy_10041",
+      "variantId": "*",
+      "element": "dendro"
+    },
+    {
+      "speciesId": "base-game.10042",
+      "nativeEnemyId": "enemy_10042",
+      "variantId": "*",
+      "element": "geo"
+    },
+    {
+      "speciesId": "base-game.10043",
+      "nativeEnemyId": "enemy_10043",
+      "variantId": "*",
+      "element": "electro"
+    },
+    {
+      "speciesId": "base-game.10044",
+      "nativeEnemyId": "enemy_10044",
+      "variantId": "*",
+      "element": "electro"
+    },
+    {
+      "speciesId": "base-game.10045",
+      "nativeEnemyId": "enemy_10045",
+      "variantId": "*",
+      "element": "geo"
+    },
+    {
+      "speciesId": "base-game.10046",
+      "nativeEnemyId": "enemy_10046",
+      "variantId": "*",
+      "element": "cryo"
+    },
+    {
+      "speciesId": "base-game.10047",
+      "nativeEnemyId": "enemy_10047",
+      "variantId": "*",
+      "element": "cryo"
+    },
+    {
+      "speciesId": "base-game.demon-king",
+      "nativeEnemyId": "enemy_10048",
+      "variantId": "*",
+      "element": "hydro"
+    },
+    {
+      "speciesId": "base-game.demon-king-sword",
+      "nativeEnemyId": "enemy_10049",
+      "variantId": "*",
+      "element": "geo"
+    },
+    {
+      "speciesId": "base-game.demon-king-sword",
+      "nativeEnemyId": "enemy_10050",
+      "variantId": "*",
+      "element": "geo"
+    },
+    {
+      "speciesId": "base-game.demon-king",
+      "nativeEnemyId": "enemy_10051",
+      "variantId": "*",
+      "element": "hydro"
+    },
+    {
+      "speciesId": "base-game.demon-king",
+      "nativeEnemyId": "enemy_10052",
+      "variantId": "*",
+      "element": "hydro"
+    },
+    {
+      "speciesId": "base-game.evernight-incarnation",
+      "nativeEnemyId": "enemy_10053",
+      "variantId": "*",
+      "element": "cryo"
+    },
+    {
+      "speciesId": "base-game.10054",
+      "nativeEnemyId": "enemy_10054",
+      "variantId": "*",
+      "element": "electro"
+    },
+    {
+      "speciesId": "base-game.10055",
+      "nativeEnemyId": "enemy_10055",
+      "variantId": "*",
+      "element": "electro"
+    },
+    {
+      "speciesId": "base-game.caroline",
+      "nativeEnemyId": "enemy_10056",
+      "variantId": "*",
+      "element": "cryo"
+    },
+    {
+      "speciesId": "base-game.caroline",
+      "nativeEnemyId": "enemy_10057",
+      "variantId": "*",
+      "element": "cryo"
+    },
+    {
+      "speciesId": "base-game.caroline",
+      "nativeEnemyId": "enemy_10058",
+      "variantId": "*",
+      "element": "cryo"
+    },
+    {
+      "speciesId": "base-game.10059",
+      "nativeEnemyId": "enemy_10059",
+      "variantId": "*",
+      "element": "geo"
+    },
+    {
+      "speciesId": "base-game.10060",
+      "nativeEnemyId": "enemy_10060",
+      "variantId": "*",
+      "element": "anemo"
+    },
+    {
+      "speciesId": "base-game.10061",
+      "nativeEnemyId": "enemy_10061",
+      "variantId": "*",
+      "element": "pyro"
+    },
+    {
+      "speciesId": "terrias.boss_orbit_mirror_array",
+      "nativeEnemyId": "Terrias_terrias_boss_orbit_mirror_array",
+      "variantId": "*",
+      "element": "pyro"
+    },
+    {
+      "speciesId": "terrias.boss_saint_wuna",
+      "nativeEnemyId": "Terrias_terrias_boss_saint_wuna",
+      "variantId": "*",
+      "element": "cryo"
+    },
+    {
+      "speciesId": "terrias.boss_second_sun_last_day",
+      "nativeEnemyId": "Terrias_terrias_boss_second_sun_last_day",
+      "variantId": "*",
+      "element": "pyro"
+    }
+  ]
+}

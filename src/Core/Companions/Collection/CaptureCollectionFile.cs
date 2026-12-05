@@ -20,6 +20,7 @@ namespace Aura.Core.Companions.Collection
         private readonly OwnerRef player;
         private readonly ISystemFileApi files;
         private readonly IOperationApi operations;
+        internal Func<string,string,string,JObject?>? BirthInventory;
         internal CaptureCollectionFile(OwnerRef player,ISystemFileApi files,IOperationApi operations)
         {this.player=player;this.files=files;this.operations=operations;}
         private static string Key(params string[] fields)=>AtomicFileStore.Key(new JArray(fields).ToString(Formatting.None));
@@ -148,6 +149,9 @@ namespace Aura.Core.Companions.Collection
                         if(individuals[individual] is JObject existing){existing["settled"]=next==CaptureFileState.Owned;existing["revision"]=checked((long)existing["revision"]!+1);}
                         else individuals.Add(individual,new JObject{["capture"]=capture,["species"]=species,["settled"]=next==CaptureFileState.Owned,["revision"]=1,["training"]=new JObject(),["equipment"]=new JObject()});
                         if(order!=null)StampCapture(body,(JObject)individuals[individual]!,order,next);
+                        var born=(JObject)individuals[individual]!;
+                        if(born["birth"]==null&&born["legacyInstance"]==null&&BirthInventory?.Invoke(collection,species,order?.Variant??species) is JObject basis)
+                            born["birth"]=basis;
                     }
                     var saved=Write(opened.Value,doc.Value.Revision,body,capture+"/"+next+(requireIndividual?"/"+doc.Value.Revision.ToString(System.Globalization.CultureInfo.InvariantCulture):""));
                     if(!saved.IsSuccess)return Result<CaptureFileEvidence>.Failure(saved.Error);

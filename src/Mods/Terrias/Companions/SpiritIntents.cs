@@ -30,6 +30,19 @@ internal static class SpiritIntents
         var file=assets.Value.RegisterResource(new ResourceDescriptor(Table,ResourceKind.Text,version,"Resources/Companions/spirit-intents.json",Sha,ResourceSyncPolicy.SyncFromHost));
         if(!file.IsSuccess)return Result<Unit>.Failure(file.Error);
         var reg=api.Value.RegisterCatalog(new CompanionIntentCatalog("SpiritIntents",Collection,new PublishedResourceRef(new ResourceId(session.Provider,Table),version,Sha)));
-        return reg.IsSuccess?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(reg.Error);
+        if(!reg.IsSuccess)return Result<Unit>.Failure(reg.Error);
+        var training=session.GetService<ICompanionTrainingApi>();if(!training.IsSuccess)return Result<Unit>.Failure(training.Error);
+        var definitions=new[]{("Companion.SpiritTraining","spirit-training","6a6c0f6bc521bde93ca14cb4e942b155ce5e44246b03f0a77d56e52a618f6d9c"),
+            ("Companion.SpiritElements","spirit-elements","0246e2d104aa2bbbcafd13dc19ca417d376bb544da3d0499f6f6efcf05d0972e")};
+        var sources=new PublishedResourceRef[definitions.Length];
+        for(int i=0;i<definitions.Length;i++)
+        {
+            var (key,path,hash)=definitions[i];var published=assets.Value.RegisterResource(new ResourceDescriptor(key,ResourceKind.Text,version,
+                "Resources/Companions/"+path+".json",hash,ResourceSyncPolicy.SyncFromHost));
+            if(!published.IsSuccess)return Result<Unit>.Failure(published.Error);
+            sources[i]=new PublishedResourceRef(new ResourceId(session.Provider,key),version,hash);
+        }
+        var ready=training.Value.RegisterTraining(new CompanionTrainingCatalog("SpiritTraining",Collection,sources[0],sources[1]));
+        return ready.IsSuccess?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(ready.Error);
     }
 }
