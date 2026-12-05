@@ -78,6 +78,17 @@ namespace AuraTools.Presentation
             else
             {
                 var span=section;var picture=frame;
+                if(replay is IReplayPictureApi images)
+                {
+                    var rendered=images.GetCurrentPicture(playback,640,360);
+                    if(rendered.IsSuccess)
+                    {
+                        var view=rendered.Value;
+                        rows.Add(new ViewComponent("PlaybackImage",view.Image,view.Source==ReplayPictureSource.NativeScene?"原生战斗画面":"战况面板"));
+                        if(view.Reasons.Count>0)Label("原画面缺段　"+string.Join("，",view.Reasons.Take(3)));
+                    }
+                    else Label("画面不可用　"+rendered.Error.Message);
+                }
                 Label("战斗 "+picture.BattleId+"　回合 "+(picture.RoundId??"—")+"　#"+picture.Sequence+"　"+Time(picture.PresentationMilliseconds));
                 foreach(var unit in picture.Units)
                     Label("#"+unit.Generation+" "+unit.Name+"　"+unit.Id+"　生命 "+unit.Health+"/"+unit.MaximumHealth+"　护盾 "+unit.Shield+

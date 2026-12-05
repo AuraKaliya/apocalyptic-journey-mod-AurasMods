@@ -202,7 +202,9 @@ internal sealed class NativeSceneReader
             if(!view.isActiveAndEnabled||!overlay&&(view.cullingMask&(1<<t.gameObject.layer))==0)return;
             var viewport=view.rect;var viewportMap=Matrix4x4.identity;
             if(!overlay){viewportMap.m00=viewport.width;viewportMap.m11=viewport.height;viewportMap.m03=2*viewport.x+viewport.width-1;viewportMap.m13=2*viewport.y+viewport.height-1;}
-            var matrix=(overlay?Matrix4x4.Ortho(0,Screen.width,0,Screen.height,-10000,10000):viewportMap*view.projectionMatrix*view.worldToCameraMatrix)*t.localToWorldMatrix;
+            var projection=overlay?Matrix4x4.Ortho(0,Screen.width,0,Screen.height,-10000,10000):viewportMap*view.projectionMatrix;
+            var viewMatrix=overlay?Matrix4x4.identity:view.worldToCameraMatrix;
+            var matrix=projection*viewMatrix*t.localToWorldMatrix;
             if(tint.a<=0||mat.HasProperty("_Color")&&mat.GetColor("_Color").a<=0)return;
             var clip=VisibleClip(t,canvas,overlay?null:view,kind,identity);
             if(!clip.HasValue)return;
@@ -220,11 +222,28 @@ internal sealed class NativeSceneReader
                 for(int i=0;i<transformed.Length;i+=2){transformed[i]=transformed[i]*textureScale.x+textureOffset.x;transformed[i+1]=transformed[i+1]*textureScale.y+textureOffset.y;}
                 geometry.Uv=Array.AsReadOnly(transformed);
             }
-            string asset=ImageAsset(image,geometry),shape=book.SaveVisual(AtomicFileStore.Utf8(RecordJson.Encode(geometry)));
-            var m=new float[16];for(int i=0;i<m.Length;i++)m[i]=matrix[i];
+            if(image is not Texture2D sourceTexture||sourceTexture.mipmapCount!=1||sourceTexture.filterMode==FilterMode.Trilinear)
+                {Gap(kind+" "+identity+" 原纹理含多级细节或未支持的采样器");return;}
+            if(sourceTexture.filterMode is not (FilterMode.Point or FilterMode.Bilinear)||
+                !Enum.IsDefined(typeof(TextureWrapMode),sourceTexture.wrapModeU)||!Enum.IsDefined(typeof(TextureWrapMode),sourceTexture.wrapModeV))
+                {Gap(kind+" "+identity+" 原纹理采样或边缘方式不可辨认");return;}
+            string asset=ImageAsset(image,geometry,out var wrapU,out var wrapV),shape=book.SaveVisual(AtomicFileStore.Utf8(RecordJson.Encode(geometry)));
+            static IReadOnlyList<float> Stored(Matrix4x4 v){var values=new float[16];for(int i=0;i<16;i++)values[i]=v[i];return Array.AsReadOnly(values);}
+            var group=canvas==null?t.GetComponentInParent<UnityEngine.Rendering.SortingGroup>():null;
+            if(group!=null&&(!group.isActiveAndEnabled||group.GetComponentsInParent<UnityEngine.Rendering.SortingGroup>(false).Count(g=>g.isActiveAndEnabled)>1))
+                {Gap(kind+" "+identity+" 多层原生排序组");return;}
+            var eye=view.transform.position;
             var part=new RecordedVisualPiece{Group=kind,Instance=identity,Definition=definition,Generation=generation,Template=template,
-                Part=Relative(root!,t),Shader=mat.shader.name,Texture=asset,Geometry=shape,Sprite=sprite,Text=text,Depth=view.WorldToScreenPoint(t.position).z,
-                Layer=layer,Order=order,CanvasOrder=canvas?.sortingOrder??0,Overlay=overlay,Matrix=Array.AsReadOnly(m),Tint=Array.AsReadOnly(new[]{tint.r,tint.g,tint.b,tint.a}),
+                Part=Relative(root!,t),Shader=mat.shader.name,Texture=asset,TextureFilter=sourceTexture.filterMode.ToString(),
+                TextureWrapU=wrapU.ToString(),TextureWrapV=wrapV.ToString(),Geometry=shape,Sprite=sprite,Text=text,Depth=view.WorldToScreenPoint(t.position).z,
+                Layer=layer,Order=order,CanvasOrder=canvas?.sortingOrder??0,Overlay=overlay,Matrix=Stored(matrix),Tint=Array.AsReadOnly(new[]{tint.r,tint.g,tint.b,tint.a}),
+                WorldMatrix=Stored(t.localToWorldMatrix),ViewMatrix=Stored(viewMatrix),ProjectionMatrix=Stored(projection),
+                Eye=Array.AsReadOnly(new[]{eye.x,eye.y,eye.z}),Queue=mat.renderQueue,IsCanvas=canvas!=null,
+                SortingGroup=group==null?"":group.GetInstanceID().ToString(System.Globalization.CultureInfo.InvariantCulture),
+                SortingGroupLayer=group==null?layer:SortingLayer.GetLayerValueFromID(group.sortingLayerID),
+                SortingGroupOrder=group==null?canvas?.sortingOrder??order:group.sortingOrder,
+                SortingGroupDepth=group==null?view.WorldToScreenPoint(t.position).z:view.WorldToScreenPoint(group.transform.position).z,
+                ShaderKeywords=Array.AsReadOnly(mat.shaderKeywords.ToArray()),
                 TextureTransform=Array.AsReadOnly(new[]{textureScale.x,textureScale.y,textureOffset.x,textureOffset.y}),
                 Numbers=new System.Collections.ObjectModel.ReadOnlyDictionary<string,float>(numbers),Colors=new System.Collections.ObjectModel.ReadOnlyDictionary<string,string>(colors)};
             parts.Add(part);
@@ -271,7 +290,7 @@ internal sealed class NativeSceneReader
             Uv=Array.AsReadOnly(uv.SelectMany(v=>new[]{v.x,v.y}).ToArray()),Uv2=Array.AsReadOnly(uv2.SelectMany(v=>new[]{v.x,v.y}).ToArray()),
             Colors=Array.AsReadOnly(colors.Select(v=>(uint)v.r<<24|(uint)v.g<<16|(uint)v.b<<8|v.a).ToArray()),Triangles=Array.AsReadOnly(triangles)};
     }
-    private string ImageAsset(Texture source,RecordedVisualGeometry geometry)
+    private string ImageAsset(Texture source,RecordedVisualGeometry geometry,out TextureWrapMode wrapU,out TextureWrapMode wrapV)
     {
         if(source is not Texture2D texture)throw new InvalidOperationException("动态相机纹理未归档");
         var uv=geometry.Uv.ToArray();int width=texture.width,height=texture.height;
@@ -280,6 +299,15 @@ internal sealed class NativeSceneReader
         var tx=uv.Where((_,i)=>(i&1)==0);var ty=uv.Where((_,i)=>(i&1)==1);
         int left=Mathf.Clamp(Mathf.FloorToInt(tx.Min()*width),0,width-1),bottom=Mathf.Clamp(Mathf.FloorToInt(ty.Min()*height),0,height-1);
         int w=Mathf.Clamp(Mathf.CeilToInt(tx.Max()*width)-left,1,width-left),h=Mathf.Clamp(Mathf.CeilToInt(ty.Max()*height)-bottom,1,height-bottom);
+        TextureWrapMode CropWrap(TextureWrapMode mode,int offset,int count,int extent,float low,float high)
+        {
+            if(count==extent)return mode;
+            if(texture.filterMode==FilterMode.Bilinear&&mode!=TextureWrapMode.Clamp&&
+                (offset==0&&low*extent<.5f||offset+count==extent&&(1-high)*extent<.5f))
+                throw new InvalidOperationException("裁切后无法保证纹理跨边缘的原采样");
+            return TextureWrapMode.Clamp;
+        }
+        wrapU=CropWrap(texture.wrapModeU,left,w,width,tx.Min(),tx.Max());wrapV=CropWrap(texture.wrapModeV,bottom,h,height,ty.Min(),ty.Max());
         if(w<1||h<1||w>8192||h>8192||(long)w*h>16777216)throw new InvalidOperationException("原图像尺寸超界");
         string shape=AtomicFileStore.Key(RecordJson.Encode(new{uv,indices=geometry.Triangles}));
         for(int i=0;i<uv.Length;i+=2){uv[i]=(uv[i]*width-left)/w;uv[i+1]=(uv[i+1]*height-bottom)/h;}

@@ -33,6 +33,9 @@ namespace Aura.Core.Replay
         {
             internal readonly ReplayTimeline Timeline;
             internal readonly IReadOnlyList<RecordObservation> Media;
+            internal readonly ReplaySceneTrack Native;
+            internal ReplayImage? Preview;
+            internal (int Width,int Height) PreviewSize;
             internal readonly ReplayPlaybackAudio Audio=new ReplayPlaybackAudio();
             internal readonly List<Action<ReplayFrame>> Listeners=new List<Action<ReplayFrame>>();
             internal readonly Dictionary<VideoExport,VideoExportJob> Jobs=new Dictionary<VideoExport,VideoExportJob>();
@@ -41,16 +44,16 @@ namespace Aura.Core.Replay
             internal double Speed=1;
             internal long Sequence,Milliseconds,Started,Origin,Notified;
             internal bool Playing { get=>Timeline.Session.IsPlaying; set=>Timeline.Session.IsPlaying=value; }
-            internal Player(ReplayTimeline timeline,IReadOnlyList<RecordObservation> media)
+            internal Player(ReplayTimeline timeline,IReadOnlyList<RecordObservation> media,ReplaySceneTrack native)
             {
-                Timeline=timeline;Media=media;var first=timeline.Session.Segments.FirstOrDefault();
+                Timeline=timeline;Media=media;Native=native;var first=timeline.Session.Segments.FirstOrDefault();
                 if(first!=null){Sequence=first.FirstSequence;Milliseconds=first.StartMilliseconds;}
             }
             internal void Pause(){Playing=false;Audio.Dispose();}
-            public void Dispose(){Pause();foreach(var job in Jobs.Values)job.Dispose();Jobs.Clear();Progress.Clear();Listeners.Clear();}
+            public void Dispose(){Pause();Preview?.Dispose();Preview=null;foreach(var job in Jobs.Values)job.Dispose();Jobs.Clear();Progress.Clear();Listeners.Clear();}
         }
 
-        private sealed class Api : IReplayApi
+        private sealed class Api : IReplayApi,IReplayPictureApi
         {
             private readonly ReplayService service;
             private readonly SessionAccess access;
@@ -75,7 +78,10 @@ namespace Aura.Core.Replay
                 var timeline=ReplayTimeline.Open(archive,record);if(!timeline.IsSuccess)return Result<PlaybackSession>.Failure(timeline.Error);
                 var media=archive.GetLocalObservations(recordId,0,record.LastSequence);
                 if(!media.IsSuccess)return Result<PlaybackSession>.Failure(media.Error);
-                var player=new Player(timeline.Value,media.Value);
+                ReplaySceneTrack visual;
+                try{visual=new ReplaySceneTrack(record,media.Value,service.records.FreezeSceneFiles(perspective.Id,record.Id,record.LastSequence,media.Value));}
+                catch(Exception e){return Result<PlaybackSession>.Failure(CoreErrorCode.SourceUnavailable,e.GetBaseException().Message);}
+                var player=new Player(timeline.Value,media.Value,visual);
                 players.Add(timeline.Value.Session,player);return Result<PlaybackSession>.Success(timeline.Value.Session);
             }
             public Result<ReplayFrame> ReadFrame(PlaybackSession session,long sequence)
@@ -84,6 +90,24 @@ namespace Aura.Core.Replay
             {var found=Find(session);return found.IsSuccess?found.Value.Timeline.Analysis(sequence,found.Value.Media):Result<ReplayAnalysisPoint>.Failure(found.Error);}
             public Result<ReplayFrame> GetPosition(PlaybackSession session)
             {var found=Find(session);return found.IsSuccess?found.Value.Timeline.Frame(found.Value.Sequence,found.Value.Milliseconds):Result<ReplayFrame>.Failure(found.Error);}
+            public Result<RenderedReplayPicture> GetCurrentPicture(PlaybackSession session,int width,int height)
+            {
+                var found=Find(session);if(!found.IsSuccess)return Result<RenderedReplayPicture>.Failure(found.Error);
+                if(width<320||height<180||width>1920||height>1080)return Result<RenderedReplayPicture>.Failure(CoreErrorCode.InvalidInput,"画面尺寸须在 320×180 至 1920×1080 以内。");
+                var p=found.Value;var span=p.Timeline.Segment(p.Sequence);
+                if(span==null)return Result<RenderedReplayPicture>.Failure(CoreErrorCode.SourceUnavailable,"该位置缺少可还原的状态区间。");
+                var frame=p.Timeline.Frame(p.Sequence,p.Milliseconds);if(!frame.IsSuccess)return Result<RenderedReplayPicture>.Failure(frame.Error);
+                try
+                {
+                    if(p.Preview==null||p.PreviewSize!=(width,height))
+                    {
+                        p.Preview?.Dispose();p.Preview=null;
+                        p.Preview=new ReplayImage(new VideoProfile(width,height,15),p.Native);p.PreviewSize=(width,height);
+                    }
+                    return Result<RenderedReplayPicture>.Success(p.Preview.Preview(frame.Value,span));
+                }
+                catch(Exception ex){return Result<RenderedReplayPicture>.Failure(CoreErrorCode.SourceUnavailable,ex.GetBaseException().Message);}
+            }
             public Result<ReplayFrame> Seek(PlaybackSession session,long sequence)
             {
                 var found=Find(session,true);if(!found.IsSuccess)return Result<ReplayFrame>.Failure(found.Error);
@@ -134,7 +158,7 @@ namespace Aura.Core.Replay
             }
             public Result<VideoPlan> PlanVideo(PlaybackSession session,long firstSequence,long lastSequence,VideoProfile profile)
             {
-                var found=Find(session);return found.IsSuccess?VideoRequest.Prepare(found.Value.Timeline,found.Value.Media,firstSequence,lastSequence,profile):Result<VideoPlan>.Failure(found.Error);
+                var found=Find(session);return found.IsSuccess?VideoRequest.Prepare(found.Value.Timeline,found.Value.Media,firstSequence,lastSequence,profile,found.Value.Native):Result<VideoPlan>.Failure(found.Error);
             }
             public Result<VideoExport> ExportVideo(PlaybackSession session,VideoPlan plan,string destinationName,bool acceptMissingMedia)
             {
@@ -143,7 +167,7 @@ namespace Aura.Core.Replay
                 if(plan.MissingMedia.Count>0&&!acceptMissingMedia)return Result<VideoExport>.Failure(CoreErrorCode.Conflict,"请先核对音画缺项并确认降级。");
                 try
                 {
-                    var job=new VideoExportJob(service.dataRoot,request,destinationName);
+                    var job=new VideoExportJob(service.dataRoot,request,destinationName,acceptMissingMedia);
                     found.Value.Jobs.Add(job.Status,job);found.Value.Progress.Add(job.Status,new List<Action<VideoExport>>());
                     service.log("event=replay.export-start record="+session.RecordId+" job="+job.Status.Id+" first="+request.First+" last="+request.Last);
                     return Result<VideoExport>.Success(job.Status);

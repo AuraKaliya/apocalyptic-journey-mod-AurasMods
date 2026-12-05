@@ -405,6 +405,14 @@ namespace Aura.Core.Presentation
                 fit.aspectRatio=(float)node.Pixels.Width/node.Pixels.Height;
                 surface.AddComponent<PixelCanvasView>().Bind(node.Pixels,node.Enabled,value=>Result(views.Input(binding,node.Key,value)));
             }
+            else if(node.Kind==ComponentKind.Bitmap && node.Bitmap is ViewBitmap bitmap)
+            {
+                size.minHeight=140;size.preferredHeight=260;
+                var surface=Node("Image",obj.transform);Stretch(surface);
+                var fit=surface.AddComponent<AspectRatioFitter>();fit.aspectMode=AspectRatioFitter.AspectMode.FitInParent;
+                fit.aspectRatio=(float)bitmap.Width/bitmap.Height;
+                surface.AddComponent<ReadOnlyBitmapView>().Bind(bitmap);
+            }
             else if(node.Kind==ComponentKind.Input && binding!=null)
             {
                 var background=obj.AddComponent<Image>();background.color=ColorOf(theme.Background,new Color(.12f,.12f,.15f));

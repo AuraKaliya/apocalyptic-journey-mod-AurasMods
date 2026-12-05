@@ -7,7 +7,7 @@ using Aura.Core.Api.Operations;
 namespace Aura.Core.Api.Presentation
 {
     public enum ViewSurface { Menu, Settings, BattleHud, Codex, Overlay, Lobby, BattleRewards, RewardChoice, Shop, Vault, Rest, Map, MapTopBar }
-    public enum ComponentKind { Column, Row, Text, Button, Input, Progress, Image, Scroll, Audio, Hidden, PixelCanvas, Slider }
+    public enum ComponentKind { Column, Row, Text, Button, Input, Progress, Image, Scroll, Audio, Hidden, PixelCanvas, Slider, Bitmap }
 
     /// <summary>Unity-style normalized anchors and pixel offsets in the requested native or custom container.</summary>
     public readonly struct ViewRect
@@ -80,6 +80,7 @@ namespace Aura.Core.Api.Presentation
         public string Resource { get; }
         public IReadOnlyList<ViewComponent> Children { get; }
         public PixelCanvas? Pixels { get; }
+        public ViewBitmap? Bitmap { get; }
         public ViewComponent(string key,ComponentKind kind,string text="",IEnumerable<ViewComponent>? children=null,
             bool enabled=true,double fraction=0,string resource="",string? accessibleName=null)
         {
@@ -89,6 +90,8 @@ namespace Aura.Core.Api.Presentation
         }
         public ViewComponent(string key, PixelCanvas pixels, bool enabled = true, string? accessibleName = null)
             : this(key, ComponentKind.PixelCanvas, enabled: enabled, accessibleName: accessibleName) => Pixels = pixels;
+        public ViewComponent(string key, ViewBitmap bitmap, string? accessibleName = null)
+            : this(key, ComponentKind.Bitmap, enabled: false, accessibleName: accessibleName) => Bitmap = bitmap;
     }
 
     public enum PixelCanvasGesture { Brush, Point, Move }

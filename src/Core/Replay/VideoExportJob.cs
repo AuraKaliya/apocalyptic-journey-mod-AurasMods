@@ -13,16 +13,19 @@ namespace Aura.Core.Replay
         internal readonly ReplayTimeline Timeline;
         internal readonly VideoProfile Profile;
         internal readonly ReplaySoundtrack Sound;
+        internal ReplaySceneTrack? Visual;
+        internal readonly ReplaySegment Segment;
         internal readonly long First, Last, Start, End;
         internal readonly int Frames;
         internal VideoRequest(ReplayTimeline timeline,VideoProfile profile,ReplaySoundtrack sound,long first,long last)
         {
             Timeline=timeline;Profile=profile;Sound=sound;First=first;Last=last;
+            Segment=timeline.Segment(first)!;
             Start=timeline.Time(first);End=timeline.Time(last);
             long elapsed=checked(End-Start);
             Frames=checked((int)Math.Max(first==last?1L:2L,1+(elapsed*profile.FramesPerSecond+999)/1000));
         }
-        internal static Result<VideoPlan> Prepare(ReplayTimeline timeline,IReadOnlyList<RecordObservation> media,long first,long last,VideoProfile profile)
+        internal static Result<VideoPlan> Prepare(ReplayTimeline timeline,IReadOnlyList<RecordObservation> media,long first,long last,VideoProfile profile,ReplaySceneTrack? visual=null)
         {
             var segment=timeline.Segment(first);
             if(segment==null||last<first||last>segment.LastSequence)
@@ -35,7 +38,8 @@ namespace Aura.Core.Replay
                 var sound=new ReplaySoundtrack(media.Where(o=>o.AfterSequence<=last).ToArray(),timeline.Record,timeline.Time(first),timeline.Time(last),true);
                 var missing=timeline.Session.Gaps.Where(g=>g.FromSequence<=last&&g.ThroughSequence>=first&&
                     (g.Kind==RecordGapKind.Audio||g.Kind==RecordGapKind.Visual)).Select(g=>g.Reason).Concat(sound.Missing).Distinct().ToList();
-                var request=new VideoRequest(timeline,profile,sound,first,last);
+                var request=new VideoRequest(timeline,profile,sound,first,last){Visual=visual};
+                if(visual!=null)missing.AddRange(visual.Coverage(timeline,first,last,request.Start,request.End));
                 return Result<VideoPlan>.Success(new VideoPlan(first,last,request.Frames,missing,request));
             }
             catch(Exception ex){return Result<VideoPlan>.Failure(CoreErrorCode.SourceUnavailable,ex.GetBaseException().Message);}
@@ -50,8 +54,10 @@ namespace Aura.Core.Replay
         private AviMovie? movie;
         private ReplayImage? renderer;
         private bool ownsTemporary;
-        internal VideoExportJob(string root,VideoRequest request,string name)
+        private readonly bool allowFallback;
+        internal VideoExportJob(string root,VideoRequest request,string name,bool allowFallback=true)
         {
+            this.allowFallback=allowFallback;
             if(string.IsNullOrWhiteSpace(name)||name.Length>80||name!=name.Trim()||name.EndsWith(".",StringComparison.Ordinal)||
                 name.IndexOfAny(Path.GetInvalidFileNameChars())>=0||name.IndexOfAny(new[]{'/','\\',':'})>=0||name.Any(char.IsControl))
                 throw new ArgumentException("请给视频指定一个有效的文件名。");
@@ -71,7 +77,7 @@ namespace Aura.Core.Replay
             {
                 if(movie==null)
                 {
-                    renderer=new ReplayImage(request.Profile);
+                    renderer=new ReplayImage(request.Profile,request.Visual);
                     string path=AtomicFileStore.Resolve(root,temporary);
                     if(File.Exists(path))throw new IOException("临时输出名发生冲突。");
                     ownsTemporary=true;
@@ -93,7 +99,7 @@ namespace Aura.Core.Replay
                     pcm=request.Sound.Mix(a,valid,request.Start);
                     if(valid!=b-a)Array.Resize(ref pcm,checked((int)(b-a)*4));
                 }
-                movie.Write(renderer!.Encode(frame.Value),pcm);Status.FramesWritten++;
+                movie.Write(renderer!.Encode(frame.Value,request.Segment,allowFallback),pcm);Status.FramesWritten++;
                 if(Status.FramesWritten==request.Frames)
                 {
                     movie.Finish();ReleaseMedia();

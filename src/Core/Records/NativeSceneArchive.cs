@@ -41,6 +41,21 @@ internal sealed partial class RecordBook
 }
 internal sealed partial class AdventureRecordService
 {
+    internal Func<string,byte[]> FreezeSceneFiles(string owner,string record,long through,IReadOnlyList<RecordObservation> observations)
+    {
+        var original=store.Resolve(owner,record);
+        if(original.Info.Perspective!=owner||through>original.Info.LastSequence)throw new InvalidDataException("原录像视角或封存位置不匹配。");
+        var references=new HashSet<string>(StringComparer.Ordinal);
+        foreach(var row in observations)
+        {
+            if(row.Kind!=RecordObservationKind.NativeScene||row.Scene==null||row.AfterSequence>through||row.Player!=owner)continue;
+            if(!original.Book.Observations.TryGetValue(row.Id,out var source)||source.Player!=owner||source.AfterSequence!=row.AfterSequence||
+                source.BattleId!=row.BattleId||source.Scene==null||source.Kind!=RecordObservationKind.NativeScene)continue;
+            foreach(var part in source.Scene.Pieces){references.Add(part.Geometry);references.Add(part.Texture);}
+        }
+        var book=original.Book;
+        return key=>references.Contains(key)?book.ReadVisual(key):throw new InvalidDataException("当前录像视角没有引用该画面原件。");
+    }
     private sealed partial class Api : IRecordNativeSceneApi
     {
         private byte[] FrameResource(string owner,string record,string observation,string digest,bool image)

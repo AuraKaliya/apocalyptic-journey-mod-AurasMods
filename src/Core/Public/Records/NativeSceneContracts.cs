@@ -15,10 +15,24 @@ public sealed class RecordedVisualPiece
     public string Part {get;internal set;}="";
     public string Shader {get;internal set;}="";
     public string Texture {get;internal set;}="";
+    public string TextureFilter {get;internal set;}="";
+    public string TextureWrapU {get;internal set;}="";
+    public string TextureWrapV {get;internal set;}="";
     public string Geometry {get;internal set;}="";
     public string Text {get;internal set;}="";
     public string Sprite {get;internal set;}="";
     public IReadOnlyList<float> Matrix {get;internal set;}=Array.Empty<float>();
+    public IReadOnlyList<float> WorldMatrix {get;internal set;}=Array.Empty<float>();
+    public IReadOnlyList<float> ViewMatrix {get;internal set;}=Array.Empty<float>();
+    public IReadOnlyList<float> ProjectionMatrix {get;internal set;}=Array.Empty<float>();
+    public IReadOnlyList<float> Eye {get;internal set;}=Array.Empty<float>();
+    public IReadOnlyList<string> ShaderKeywords {get;internal set;}=Array.Empty<string>();
+    public int Queue {get;internal set;}=-1;
+    public bool IsCanvas {get;internal set;}
+    public int SortingGroupLayer {get;internal set;}
+    public int SortingGroupOrder {get;internal set;}
+    public string SortingGroup {get;internal set;}="";
+    public float SortingGroupDepth {get;internal set;}
     public IReadOnlyList<float> Tint {get;internal set;}=Array.Empty<float>();
     public float Depth {get;internal set;}
     public int Layer {get;internal set;}

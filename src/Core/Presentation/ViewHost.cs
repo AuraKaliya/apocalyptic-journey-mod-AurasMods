@@ -125,6 +125,7 @@ namespace Aura.Core.Presentation
                     var node=pending.Pop();
                     if(node==null||string.IsNullOrWhiteSpace(node.Key)||!components.TryAdd(node.Key,node)||
                         !Enum.IsDefined(typeof(ComponentKind),node.Kind)||node.Kind==ComponentKind.PixelCanvas && node.Pixels==null ||
+                        node.Kind==ComponentKind.Bitmap && node.Bitmap==null ||
                         double.IsNaN(node.Fraction)||double.IsInfinity(node.Fraction))
                         return Result<Instance>.Failure(CoreErrorCode.InvalidInput,"Invalid or duplicate component key.");
                     foreach(var child in node.Children)pending.Push(child);

@@ -4,14 +4,17 @@ using System.Globalization;
 using System.Linq;
 using Aura.Core.Api.Combat.Effects;
 using Aura.Core.Api.Records;
+using Aura.Core.Api.Presentation;
 using UnityEngine;
 
 namespace Aura.Core.Replay
 {
-    // Compose only archived public fields. No game camera, scene, canvas or live battle object is read.
+    // Both the preview and AVI use exactly the same archive, drawing and fallback.
     internal sealed class ReplayImage : IDisposable
     {
         private readonly int width, height, size;
+        private readonly ReplaySceneTrack? original;
+        private readonly NativeReplayRenderer? native;
         private readonly Texture2D frame;
         private readonly Font font;
         private readonly Color32[] pixels;
@@ -29,8 +32,9 @@ namespace Aura.Core.Replay
             internal readonly string Text; internal readonly int X, Y, MaxX; internal readonly Color32 Color;
             internal Caption(string text,int x,int y,int maxX,Color32 color){Text=text;X=x;Y=y;MaxX=maxX;Color=color;}
         }
-        internal ReplayImage(VideoProfile profile)
+        internal ReplayImage(VideoProfile profile,ReplaySceneTrack? original=null)
         {
+            this.original=original;if(original!=null)native=new NativeReplayRenderer(original);
             width=profile.Width;height=profile.Height;size=Math.Max(11,Math.Min(24,height/24));
             font=Font.CreateDynamicFontFromOSFont(new[]{"Microsoft YaHei UI","Microsoft YaHei","Noto Sans CJK SC","Arial"},size);
             if(font==null)throw new InvalidOperationException("未能打开回放画面的中文字体。");
@@ -86,13 +90,13 @@ namespace Aura.Core.Replay
                 x+=glyph.advance;
             }
         }
-        internal byte[] Encode(ReplayFrame picture)
+        private void Summary(ReplayFrame picture,string reason)
         {
             Array.Fill(pixels,new Color32(21,30,34,255));int pad=Math.Max(8,width/50);
             var words=new List<Caption>();
             void Label(string s,int x,int y,int max,Color32 color)=>words.Add(new Caption(s,x,y,max,color));
             string time=TimeSpan.FromMilliseconds(picture.PresentationMilliseconds).ToString(@"hh\:mm\:ss\.fff",CultureInfo.InvariantCulture);
-            Label("战斗回放  "+time+"    #"+picture.Sequence+"    回合 "+(picture.RoundId??"—"),pad,pad,width-pad,ink);
+            Label("战况面板  "+time+"    #"+picture.Sequence+"    "+reason,pad,pad,width-pad,ink);
             Rectangle(pad,pad+size+7,width-pad*2,1,track);
             var groups=new[]{picture.Units.Where(u=>u.Team==CombatTeam.Players).ToArray(),picture.Units.Where(u=>u.Team!=CombatTeam.Players).ToArray()};
             for(int side=0;side<2;side++)
@@ -123,8 +127,32 @@ namespace Aura.Core.Replay
             font.RequestCharactersInTexture(string.Concat(words.SelectMany(w=>w.Text).Distinct()),size);
             if(dirty||atlas.Length==0)ReadAtlas();
             foreach(var caption in words)Draw(caption);
-            frame.SetPixels32(pixels);frame.Apply(false);return frame.EncodeToJPG(82);
+            frame.SetPixels32(pixels);frame.Apply(false);
         }
-        public void Dispose(){Font.textureRebuilt-=Rebuilt;UnityEngine.Object.Destroy(frame);UnityEngine.Object.Destroy(font);}
+        private (bool Native,string? Observation,string[] Reasons) Compose(ReplayFrame picture,ReplaySegment? span)
+        {
+            var observed=span==null?null:original?.At(span,picture.Sequence,picture.PresentationMilliseconds);
+            var why=ReplaySceneTrack.Gaps(observed,picture.PresentationMilliseconds);
+            if(why.Length==0&&native!=null)
+            {
+                try{native.Draw(observed!.Scene!,frame);return(true,observed.Id,why);}
+                catch(Exception e){why=new[]{e.GetBaseException().Message};}
+            }
+            Summary(picture,why.FirstOrDefault()??"缺少原画面");
+            return(false,observed?.Id,why);
+        }
+        internal RenderedReplayPicture Preview(ReplayFrame picture,ReplaySegment span)
+        {
+            var state=Compose(picture,span);
+            return new RenderedReplayPicture(picture,new ViewBitmap(width,height,frame.GetRawTextureData(),false),state.Observation,state.Native,state.Reasons);
+        }
+        internal byte[] Encode(ReplayFrame picture,ReplaySegment span,bool allowFallback)
+        {
+            var state=Compose(picture,span);
+            if(!state.Native&&!allowFallback)throw new InvalidOperationException("原画面无法输出，须确认降级："+string.Join("，",state.Reasons));
+            return frame.EncodeToJPG(82);
+        }
+        internal byte[] Encode(ReplayFrame picture){Summary(picture,"缺少原画面");return frame.EncodeToJPG(82);}
+        public void Dispose(){native?.Dispose();Font.textureRebuilt-=Rebuilt;UnityEngine.Object.Destroy(frame);UnityEngine.Object.Destroy(font);}
     }
 }
