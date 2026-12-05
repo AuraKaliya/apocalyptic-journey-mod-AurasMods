@@ -329,6 +329,7 @@ namespace Aura.Core.Adventure.Modes
         {
             if(UIManager.Instance is not UIManager ui||ui.GetUI<DialogueUI>("DialogueUI")!=null)return;
             if(boundMap==null||!ReferenceEquals(boundMap,MapManager.Instance))return;
+            ArchiveExpeditionExit(phase);
             int target=phase.Ending=="Evacuation"?phase.Depth:32;
             if(!World.IsRemote&&boundMap.Level!=target)boundMap.SetLevel(target);
             if(boundMap.Level!=target)return;

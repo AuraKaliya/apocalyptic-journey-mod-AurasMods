@@ -18,7 +18,8 @@ namespace Aura.Core.Adventure.Modes
         internal Func<DataType,string,string> OpeningSource=(type,id)=>throw new InvalidOperationException("开局数据源未接入。");
         internal bool WantsOpening(ScopeRef scope)=>OpeningMode(scope)!=null;
         internal void AttachOpeningPanel(Aura.Core.Api.Presentation.IViewApi view,Aura.Core.Api.Presentation.IChoiceApi choices,string dataRoot)
-        {openingPanel=new OpeningPreparationPanel(this,BindOpening(host),view,choices,dataRoot);openingPanel.Attach();}
+        {openingPanel=new OpeningPreparationPanel(this,BindOpening(host),view,choices,dataRoot);openingPanel.Attach();
+            expeditionChoices=new ExpeditionChoicePanel(this,view,choices);expeditionChoices.Attach();}
         internal void OpenPreparationPanel(){if(ActiveScope.Kind==ScopeKind.Adventure)openingPanel?.Open(ActiveScope);}
         private const string OpeningCommand="PrepareOpening",ConfirmCommand="ObserveOpening";
         private IDisposable? openingProjection;

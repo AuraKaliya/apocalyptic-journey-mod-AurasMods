@@ -1,0 +1,168 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using Aura.Core.Api.Adventure.Modes;
+using Aura.Foundation.Storage;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using Witch;
+
+namespace Aura.Core.Adventure.Modes
+{
+    internal sealed class ExpeditionAssetStep
+    {
+        public ExpeditionEffect Kind;
+        public int Amount,Missing;
+        public string Id="",Instance="",Definition="",Rule="",Started="",Actual="";
+        public string[] Native=Array.Empty<string>();
+        public OpeningOrder? Opening;
+    }
+    internal sealed class ExpeditionGrant
+    {
+        public string Order="",Run="",Player="",Source="";
+        public int Schema=1,Cursor,Missing;
+        public List<ExpeditionAssetStep> Steps=new List<ExpeditionAssetStep>();
+        internal static readonly OpeningPreparation Empty=new OpeningPreparation(0,0,new Dictionary<int,int>());
+        private static string KindValue(IDictionary<string,string> data,string key)=>data.TryGetValue(key,out var value)?value:"";
+        internal static string[] Tags(DataConfig data)=>(data.Vars.TryGetValue("Tag",out var tag)?tag:KindValue(data.data,"Tag"))
+            .Split(new[]{'|',',','，',' ',';','；'},StringSplitOptions.RemoveEmptyEntries).Distinct(StringComparer.Ordinal).ToArray();
+        internal static DataConfig[] PhysicalCards(RoleTable role)=>role.cardList.Concat(role.UnCardList).Where(c=>c!=null&&!string.IsNullOrEmpty(c.InstanceID))
+            .GroupBy(c=>c.InstanceID,StringComparer.Ordinal).Where(g=>g.Count()==1).Select(g=>g.Single()).ToArray();
+        private static List<Dictionary<string,string>> Rows(DataType type,bool personal)
+        {
+            var game=Singleton<GameConfigManager>.Instance??throw new InvalidOperationException("原生内容表尚未就绪。");
+            var values=game.GetTable(type).Getlines();
+            if(personal)values=game.CardPackCheck(values);
+            return values.Where(x=>!string.IsNullOrWhiteSpace(KindValue(x,"Id"))&&!x["Id"].StartsWith("*",StringComparison.Ordinal)&&
+                KindValue(x,"Rarity")!="7"&&(!personal||Singleton<GameRuntimeData>.Instance?.IsLocked(x["Id"])==false)).ToList();
+        }
+        internal static IEnumerable<(string Id,string Name)> Targets(ExpeditionOffer offer,RoleTable role,bool personal)
+        {
+            var terms=offer.Terms.SingleOrDefault(s=>s.Kind==ExpeditionEffect.ChooseRelic||s.Kind==ExpeditionEffect.RemoveCardTag||s.Kind==ExpeditionEffect.EnchantCard);
+            if(terms==null)return Array.Empty<(string,string)>();
+            if(terms.Kind==ExpeditionEffect.ChooseRelic)
+            return Rows(DataType.Relic,personal).Where(r=>new[]{"1","2","3"}.Contains(KindValue(r,"Rarity")))
+                    .Select(r=>(Id:r["Id"],Name:r.Localize("Name"))).GroupBy(x=>x.Id,StringComparer.Ordinal).Select(x=>x.First()).OrderBy(x=>x.Name,StringComparer.Ordinal).ToArray();
+            return PhysicalCards(role).Where(c=>terms.Kind==ExpeditionEffect.RemoveCardTag?Tags(c).Contains(terms.Definition):
+                !role.enchasedDict.ContainsKey(c.InstanceID)).Select(c=>(c.InstanceID,c.data.Localize("Name")+" · "+c.InstanceID.Substring(0,Math.Min(8,c.InstanceID.Length)))).ToArray();
+        }
+        private static string[] PackCards(ExpeditionTerm term)
+        {
+            var game=Singleton<GameConfigManager>.Instance;
+            var ids=game.GetItemsByPack(DataType.Card,term.Definition,false).Where(r=>!KindValue(r,"Id").StartsWith("*",StringComparison.Ordinal)&&KindValue(r,"Rarity")!="7").Select(r=>r["Id"]).Distinct().OrderBy(id=>id,StringComparer.Ordinal).ToArray();
+            return ids.Length!=0?ids:term.Fallbacks.Where(id=>game.GetTable(DataType.Card).GetOneById(id)!=null).ToArray();
+        }
+        internal static bool Available(ExpeditionOffer option,RoleTable role,bool personal)
+        {
+            foreach(var e in option.Terms)
+            {
+                if(e.Kind==ExpeditionEffect.GivePackCard&&(PackCards(e).Length==0||
+                    role.cardList.Count>=role.CardTopCount&&role.UnCardList.Count>=role.VarsMap["Wisdom"]/2+2))return false;
+                if((e.Kind==ExpeditionEffect.ChooseRelic||e.Kind==ExpeditionEffect.RemoveCardTag||e.Kind==ExpeditionEffect.EnchantCard)&&!Targets(option,role,personal).Any())return false;
+            }
+            return true;
+        }
+        internal static bool TargetAllowed(ExpeditionOffer option,RoleTable role,string target,bool personal)=>
+            option.Terms.Any(s=>s.Kind==ExpeditionEffect.ChooseRelic||s.Kind==ExpeditionEffect.RemoveCardTag||s.Kind==ExpeditionEffect.EnchantCard)?
+                Targets(option,role,personal).Any(x=>x.Id==target):target.Length==0;
+        internal static string DisplayName(string id)=>Singleton<GameConfigManager>.Instance?.GetOneById(id)?.Localize("Name")??id;
+        internal static string Fingerprint(RoleTable role)=>OpeningBaseline.Read(role,Empty).NativeState;
+        internal static int MissingFor(RoleTable role,ExpeditionTerm[] terms)=>terms.Sum(e=>
+            e.Kind==ExpeditionEffect.LoseEquippedRelic&&role.relicList.Count==0||e.Kind==ExpeditionEffect.MarkRandomCards&&!PhysicalCards(role).Any(c=>!Tags(c).Contains(e.Definition))?e.MissingPressure:0);
+        internal static ExpeditionGrant Plan(ExpeditionDecision row,RoleTable role,Func<DataType,string,string> source,IReadOnlyDictionary<string,string>? submittedDraws=null)
+        {
+            var grant=new ExpeditionGrant{Order=row.Operation(role.Id),Run=row.Run,Player=role.Id,Source=row.Source};
+            var cards=PhysicalCards(role);int count=0;
+            foreach(var term in row.Effects())
+            {
+                string seed=grant.Order+"/"+(++count).ToString(CultureInfo.InvariantCulture);
+                if(term.Kind==ExpeditionEffect.EvolveEnemies||term.Kind==ExpeditionEffect.RaisePressure)continue;
+                void Add(int index,string def="",string instance="",int amount=1)
+                {
+                    var step=new ExpeditionAssetStep{Kind=term.Kind,Id=OpeningOrder.Hash(new object[]{seed,index}),Amount=amount,Definition=def,Instance=instance};
+                    if(term.Kind==ExpeditionEffect.ChooseRelic||term.Kind==ExpeditionEffect.GiveCards||term.Kind==ExpeditionEffect.GivePackCard||
+                        term.Kind==ExpeditionEffect.GiveBlessing||term.Kind==ExpeditionEffect.EnchantCard)
+                    {
+                        var type=term.Kind==ExpeditionEffect.ChooseRelic?DataType.Relic:term.Kind==ExpeditionEffect.GiveBlessing?DataType.Bless:
+                            term.Kind==ExpeditionEffect.EnchantCard?DataType.EnchTag:DataType.Card;
+                        step.Rule=source(type,def);
+                        if(instance.Length==0)step.Instance=new Guid(step.Id.Substring(0,32)).ToString();
+                    }
+                    grant.Steps.Add(step);
+                }
+                switch(term.Kind)
+                {
+                    case ExpeditionEffect.LoseEquippedRelic:
+                    case ExpeditionEffect.MarkRandomCards:
+                        var candidates=(term.Kind==ExpeditionEffect.LoseEquippedRelic?role.relicList.ToArray():cards.Where(c=>!Tags(c).Contains(term.Definition)).ToArray())
+                            .OrderBy(c=>c.InstanceID,StringComparer.Ordinal).ToList();
+                        if(candidates.Count==0){grant.Missing=checked(grant.Missing+term.MissingPressure);break;}
+                        for(int i=0;i<term.Count&&candidates.Count>0;i++)
+                        {
+                            int at=ExpeditionDecision.Draw(seed+"/"+i,candidates.Count);var item=candidates[at];candidates.RemoveAt(at);
+                            Add(i,term.Kind==ExpeditionEffect.MarkRandomCards?term.Definition:item.data["Id"],item.InstanceID);
+                            grant.Steps.Last().Native=new[]{item.data["Id"]};
+                        }
+                        break;
+                    case ExpeditionEffect.GiveCards:
+                    case ExpeditionEffect.GivePackCard:
+                    case ExpeditionEffect.GiveBlessing:
+                        var pool=term.Kind==ExpeditionEffect.GivePackCard?PackCards(term):Rows(term.Kind==ExpeditionEffect.GiveBlessing?DataType.Bless:DataType.Card,submittedDraws==null)
+                            .Where(r=>term.Kind==ExpeditionEffect.GiveBlessing||!string.IsNullOrWhiteSpace(KindValue(r,"PackBelong"))&&
+                                !KindValue(r,"Tag").Split('|',',',' ').Intersect(new[]{"Curse","Unusable"}).Any()).Select(r=>r["Id"]).Distinct().OrderBy(id=>id,StringComparer.Ordinal).ToArray();
+                        if(pool.Length==0)throw new InvalidOperationException("原玩家的可用奖励池为空，领取资格已保留。");
+                        for(int i=0;i<term.Count;i++)
+                        {
+                            string id=OpeningOrder.Hash(new object[]{seed,i});
+                            string picked=pool[ExpeditionDecision.Draw(seed+"/"+i,pool.Length)];
+                            if(submittedDraws!=null&&(!submittedDraws.TryGetValue(id,out picked)||!pool.Contains(picked,StringComparer.Ordinal)))
+                                throw new InvalidOperationException("本人的抽取原件未能匹配本次批准的资源池。");
+                            Add(i,picked);
+                        }
+                        break;
+                    case ExpeditionEffect.ChooseRelic:Add(0,row.Target);break;
+                    case ExpeditionEffect.RemoveCardTag:
+                    case ExpeditionEffect.EnchantCard:Add(0,term.Definition,row.Target);break;
+                    case ExpeditionEffect.GiveOrigin:Add(0,OpeningBaseline.Names[ExpeditionDecision.Draw(seed,OpeningBaseline.Names.Length)],amount:term.Count);break;
+                    default:Add(0,amount:term.Count);break;
+                }
+            }
+            if(submittedDraws!=null&&grant.Draws().Count!=submittedDraws.Count)
+                throw new InvalidOperationException("个人抽取回执包含未批准的额外步骤。");
+            return grant;
+        }
+        internal Dictionary<string,string> Draws()=>Steps.Where(s=>s.Kind==ExpeditionEffect.GiveCards||s.Kind==ExpeditionEffect.GivePackCard||s.Kind==ExpeditionEffect.GiveBlessing)
+            .ToDictionary(s=>s.Id,s=>s.Definition,StringComparer.Ordinal);
+        internal OpeningOrder ForScript(ExpeditionDecision row,ExpeditionAssetStep s,OpeningBaseline before,Func<DataType,string,string> source)
+        {
+            var draft=new OpeningDraft{Save=row.Save,Mode=row.Mode,Intent=s.Id,Revision=before.NativeState,OriginAdds=new int[4]};
+            if(s.Kind==ExpeditionEffect.GiveBlessing)draft.Blessings=new[]{s.Definition};
+            else
+            {
+                int i=Array.IndexOf(OpeningBaseline.Names,s.Definition);
+                draft.OriginAdds[i]=Math.Min(s.Amount,Math.Max(0,before.Caps[i]-before.OriginValues[i]));
+            }
+            var native=OpeningOrder.Authorize(draft,Player,before,Empty,source);
+            if(s.Kind==ExpeditionEffect.GiveBlessing)native.Blessings[0].Instance=s.Instance;
+            native.OperationSuffix="."+s.Id;
+            return native;
+        }
+        internal string Encode()
+        {
+            var raw=JObject.FromObject(this);
+            return new JObject{["data"]=raw,["sha256"]=OpeningOrder.Hash(raw)}.ToString(Formatting.None);
+        }
+        internal static ExpeditionGrant? Read(string path,ExpeditionDecision row,string player)
+        {
+            byte[] data;try{data=File.ReadAllBytes(path);}catch(FileNotFoundException){return null;}catch(DirectoryNotFoundException){return null;}
+            var file=JObject.Parse(AtomicFileStore.ReadUtf8(data));
+            if(file["data"] is not JObject body||(string?)file["sha256"]!=OpeningOrder.Hash(body))throw new FormatException("本人的压力或奖励原单损坏。");
+            var g=body.ToObject<ExpeditionGrant>();
+            if(g==null||g.Schema!=1||g.Run!=row.Run||g.Source!=row.Source||g.Order!=row.Operation(player)||g.Player!=player||
+                g.Cursor<0||g.Cursor>g.Steps.Count||g.Missing<0||g.Steps.Take(g.Cursor).Any(s=>s.Actual.Length!=64))throw new FormatException("本人的压力或奖励原单身份无效。");
+            return g;
+        }
+    }
+}

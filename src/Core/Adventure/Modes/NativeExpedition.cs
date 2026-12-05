@@ -32,7 +32,7 @@ namespace Aura.Core.Adventure.Modes
                 rules.Themes.Any(t=>t==null||!Id(t.Option)||string.IsNullOrWhiteSpace(t.Title)||t.Title.Length>160||
                     t.RequiredPack!=null&&!Id(t.RequiredPack)||!mode.StartFields.Any(f=>f.Slot==StartSlot.Deck&&f.Options.Any(o=>o.Id==t.Option))))
                 return No(CoreErrorCode.InvalidInput,"循环地图需要独立的普通模式地图、正楼层和可定位的首领表身份。");
-            return ValidateExpeditionCombat(rules);
+            var combat=ValidateExpeditionCombat(rules);return combat.IsSuccess?ValidateExpeditionChoices(rules,provider):combat;
         }
         internal static ExpeditionTheme? Theme(ModePlan plan,StartSlot slot,string option)=>
             slot==StartSlot.Deck?plan.Expedition?.Themes.FirstOrDefault(x=>x.Option==option):null;
@@ -60,7 +60,7 @@ namespace Aura.Core.Adventure.Modes
         private static bool IsDispatcher(NativeModes h,NormalMapManager manager)=>
             h.installed is ModeManagerProxy proxy&&ReferenceEquals(proxy.Base,manager);
         private void ClearExpedition()
-        {remoteFloor=null;cachedFloor=null;cachedFloorText="";remoteFloorScope=null;expeditionError="";ClearExpeditionDelivery();}
+        {remoteFloor=null;cachedFloor=null;cachedFloorText="";remoteFloorScope=null;expeditionError="";replicaChoices=Array.Empty<ExpeditionDecision>();seenChoices="";activeGrantOpening=null;World.ClearProgressReceipts();ClearExpeditionDelivery();}
         private ExpeditionFloor? ReadFloor()
         {
             if(World.IsRemote)return remoteFloorScope.HasValue&&remoteFloorScope.Equals(lifetime?.Adventure)?remoteFloor:null;
@@ -93,10 +93,13 @@ namespace Aura.Core.Adventure.Modes
             if(prior!=null&&manager.Level<6)return prior;
             if(manager.Level<0||manager.Level>6||manager.Level==6&&!mayAdvance||prior==null&&manager.Level!=0)
                 throw new InvalidOperationException("原楼层或已完成的第六节点缺少凭据。");
+            if(prior!=null&&installedPlan.Expedition?.Choices!=null)CreateFloorDecisions(prior);
             string? legacyRun=LegacyMatches(save,installedPlan.Expedition?.Legacy)?save.GameVars[installedPlan.Expedition!.Legacy!.Prefix+"RunId"]:null;
             var next=ExpeditionFloor.Create(installedPlan,World.CurrentSave,prior?.Run??legacyRun??Guid.NewGuid().ToString("N"),
                 prior==null?1:checked(prior.Floor+1),save.Seed);
-            next.Pressure=prior?.Pressure??1;next.Evolution=prior?.Evolution??0;
+            next.Pressure=prior?.Pressure??1;next.Evolution=prior?.Evolution??0;next.PressureSeeded=prior?.PressureSeeded==true;
+            if(next.PressureSeeded&&next.Floor>=installedPlan.Expedition!.EndlessFloor&&installedPlan.Expedition.Choices!=null)
+                next.Pressure=Math.Max(next.Pressure,installedPlan.Expedition.Choices.EndlessPressureMinimum);
             string raw=JsonConvert.SerializeObject(next,Formatting.None);
             var oldTree=save.mapTree;var oldNode=save.LastNode;int oldLevel=save.Level;
             var tree=new MapTree{treedice=oldTree.treedice};
@@ -196,7 +199,7 @@ namespace Aura.Core.Adventure.Modes
         {
             var h=ActiveExpedition();if(h==null)return true;
             if(!h.OwnsView(__instance))return false;
-            try{return h.ReadFloor()!=null&&h.LocalFinale()==null;}
+            try{return h.ReadFloor()!=null&&h.LocalFinale()==null&&!h.NeedsDecisions();}
             catch(Exception error){h.ExpeditionProblem(error);return false;}
         }
         private static void ExpeditionSend(MapManager __instance,string[] __0,string[] __1,bool __2,NetworkConnectionToClient __3)
@@ -215,7 +218,7 @@ namespace Aura.Core.Adventure.Modes
             var h=ActiveExpedition();if(h==null||!NetworkServer.active||!ReferenceEquals(h.boundMap,__instance))return true;
             try
             {
-                if(h.AuthorityFinale()!=null)return false;
+                if(h.AuthorityFinale()!=null||h.NeedsDecisions())return false;
                 var f=h.ReadFloor();var node=__instance.ModeMapManager.MapTree?.currentNode;
                 if(f==null||node==null||__instance.Level<0||__instance.Level>=6)return false;
                 var slot=__instance.Level==0?f.Start:__instance.Level==5?f.Boss:null;

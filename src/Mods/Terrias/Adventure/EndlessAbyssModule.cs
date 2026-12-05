@@ -12,7 +12,21 @@ public sealed class EndlessAbyssModule : ICoreModule
         var modes=session.GetService<IAdventureModeApi>();if(!modes.IsSuccess)return Result<Unit>.Failure(modes.Error);
         var runtime=session.GetScope(ScopeKind.Runtime,null,OwnerRef.System);if(!runtime.IsSuccess)return Result<Unit>.Failure(runtime.Error);
         var legacy=new ExpeditionLegacySource("Terrias_EndlessSea","TerriasEndlessSea","Terrias_EndlessAbyssEvacuation");
-        var registered=modes.Value.RegisterMode(runtime.Value,new ModeSpec("EndlessAbyss","无尽深渊","Normal",Array.Empty<ModeSectionSpec>(),new[]{EndlessExpedition.ThemeDeck()}).WithExpedition(EndlessExpedition.Cycle.WithLegacy(legacy)));
+        var options=new ExpeditionChoices(1,3,3,5,1,2,new[]{
+            new ExpeditionOption("sacrifice","献祭 · 随机移除一件装备遗物，获得两张随机牌，无遗物时注视 +1",
+                new ExpeditionChoiceEffect(ExpeditionEffect.LoseEquippedRelic,pressureIfNoTarget:1),new ExpeditionChoiceEffect(ExpeditionEffect.GiveCards,2)),
+            new ExpeditionOption("crack-cards","裂痕 · 两张牌获得裂痕，获得300金币，无目标时注视 +1",
+                new ExpeditionChoiceEffect(ExpeditionEffect.MarkRandomCards,2,"Crack",1),new ExpeditionChoiceEffect(ExpeditionEffect.GiveGold,300)),
+            new ExpeditionOption("increase-gaze","注视 · 队伍注视 +1，本人生命上限 +20、随机本源 +2",
+                new ExpeditionChoiceEffect(ExpeditionEffect.RaisePressure),new ExpeditionChoiceEffect(ExpeditionEffect.RaiseMaxHealth,20),new ExpeditionChoiceEffect(ExpeditionEffect.GiveOrigin,2)),
+            new ExpeditionOption("evolution","进化 · 敌人进化 +1，每人获得一个随机祝福",
+                new ExpeditionChoiceEffect(ExpeditionEffect.EvolveEnemies),new ExpeditionChoiceEffect(ExpeditionEffect.GiveBlessing))},new[]{
+            new ExpeditionOption("relic","选择一个已解锁的1至3阶遗物",new ExpeditionChoiceEffect(ExpeditionEffect.ChooseRelic)),
+            new ExpeditionOption("other-dimension-card","获得一张随机次元卡",new ExpeditionChoiceEffect(ExpeditionEffect.GivePackCard,1,
+                "Terrias_terrias_cardpack_more_dimensions",fallbacks:new[]{"Terrias_terrias_polymorph","Terrias_terrias_witch_projection","Terrias_terrias_heart_change","Terrias_SpiritArts_Mimic","Terrias_SpiritArts_Heart"})),
+            new ExpeditionOption("remove-burnout","从一张原卡移除焚毁",new ExpeditionChoiceEffect(ExpeditionEffect.RemoveCardTag,1,"Burnout")),
+            new ExpeditionOption("add-extinction","给一张未附魔的原卡附加绝灭",new ExpeditionChoiceEffect(ExpeditionEffect.EnchantCard,1,"enchtag_2"))}).WithLegacyPrefix("Terrias_EndlessAbyss");
+        var registered=modes.Value.RegisterMode(runtime.Value,new ModeSpec("EndlessAbyss","无尽深渊","Normal",Array.Empty<ModeSectionSpec>(),new[]{EndlessExpedition.ThemeDeck()}).WithExpedition(EndlessExpedition.Cycle.WithLegacy(legacy).WithChoices(options)));
         return registered.IsSuccess?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(registered.Error);
     }
     public void Deactivate(ModuleStopReason reason) { }

@@ -34,7 +34,7 @@ namespace Aura.Core.Adventure.Modes
             if(!result.IsSuccess)throw new InvalidOperationException(result.Error.Message);
             network.Ticked+=TickExpeditionDelivery;
         }
-        private void TickExpeditionDelivery()=>native?.PollExpeditionDelivery();
+        private void TickExpeditionDelivery(){native?.PollExpeditionDelivery();native?.TickDecisions();}
         internal bool ReportExpeditionSeen(string token)
         {
             if(!IsRemote||finaleChannel==null||transport?.CurrentMembership.Connected!=true)return false;

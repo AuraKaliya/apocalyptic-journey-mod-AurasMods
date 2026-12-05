@@ -58,6 +58,8 @@ namespace Aura.Core.Adventure.Modes
             if(existing!=null){if(existing.Stage=="Settlement")OpenSettlement(existing);return;}
             var members=World.VerifiedFinaleMembers();
             if(members.Length==0)throw new InvalidOperationException("原生房间成员和已认证的房员尚未一致。");
+            if(installedPlan.Expedition?.Choices!=null&&ChoiceBook(currentFloor).Rows.Values.Any(d=>d.Accepted&&members.Any(m=>d.Members.Contains(m)&&!d.Proofs.ContainsKey(m))))
+                throw new InvalidOperationException("请等已确认的个人资产到账，再撤离原冒险。");
             var state=new FinalePhase{Run=original.Save,Mode=original.Mode,Ending="Evacuation",Stage="Settlement",Floor=original.Floor,
                 Node=level,Depth=depth,Members=members.ToList(),Source=Stamp(installedPlan),
                 Operation=AtomicFileStore.Key(original.Save+"\n"+original.Mode+"\nEvacuation")};

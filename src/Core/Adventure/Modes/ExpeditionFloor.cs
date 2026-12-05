@@ -22,6 +22,7 @@ namespace Aura.Core.Adventure.Modes
     {
         public int Schema=1,Floor;
         public int Pressure=1,Evolution;
+        public bool PressureSeeded;
         public ExpeditionEncounter? Visited;
         public string Save="",Mode="",Run="";
         public long Rules;

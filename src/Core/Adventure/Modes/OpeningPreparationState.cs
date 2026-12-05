@@ -31,10 +31,10 @@ namespace Aura.Core.Adventure.Modes
         public bool DeckDone,OriginsDone,BlessingsDone;
         internal static readonly string[] Names={"Strength","Lucky","Perceive","Wisdom"};
         internal static bool Flag(RoleTable role,string? key)=>key!=null&&role.SpecialVarMap.TryGetValue(key,out var v)&&v=="1";
-        internal static OpeningBaseline Read(RoleTable role,OpeningPreparation rules,string? excludedBlessing=null)
+        internal static OpeningBaseline Read(RoleTable role,OpeningPreparation rules,string? excludedBlessing=null,string? operation=null)
         {
             var chosen=role.ChooseVars??new List<string>();
-            return new OpeningBaseline{Career=role.Career?.data["Id"]??"",NativeState=NativeDigest(role,excludedBlessing),Chosen=chosen.ToArray(),
+            return new OpeningBaseline{Career=role.Career?.data["Id"]??"",NativeState=NativeDigest(role,excludedBlessing,operation),Chosen=chosen.ToArray(),
                 Extraordinary=role.ExtraordinaryBlessings.ToArray(),
                 OriginValues=Names.Select(n=>role.VarsMap[n]).ToArray(),
                 Caps=Names.Select(n=>chosen.Count>0&&n==chosen[0]?role.MainVarUpperBound:chosen.Contains(n)?role.SecondaryVarUpperBound:role.OtherVarUpperBound).ToArray(),
@@ -43,12 +43,13 @@ namespace Aura.Core.Adventure.Modes
                 Blessings=role.blessingConfigs.Select(OpeningAsset.Read).ToArray(),DeckDone=Flag(role,rules.LegacyDeck),
                 OriginsDone=Flag(role,rules.LegacyOrigins),BlessingsDone=Flag(role,rules.LegacyBlessings)};
         }
-        private static string NativeDigest(RoleTable role,string? excludedBlessing)
+        private static string NativeDigest(RoleTable role,string? excludedBlessing,string? operation)
         {
             // The host saves these gameplay fields with Newtonsoft. Remove the protocol's own cursor before hashing the role.
             var stored=JObject.FromObject(role);
             if(stored.GetValue("SpecialVarMap",StringComparison.OrdinalIgnoreCase) is JObject marks)
-                foreach(var name in new[]{"Aura.Core.Opening.Progress","Aura.Core.Opening.Applied","Aura.Core.Opening.RoleSync"})marks.Remove(name);
+                foreach(var name in new[]{"Aura.Core.Opening.Progress","Aura.Core.Opening.Applied","Aura.Core.Opening.RoleSync"})
+                {marks.Remove(name);if(operation!=null)marks.Remove(name+operation);}
             if(excludedBlessing!=null&&stored.GetValue("blessingConfigs",StringComparison.OrdinalIgnoreCase) is JArray blessings)
             {
                 int index=role.blessingConfigs.ToList().FindIndex(b=>b.InstanceID==excludedBlessing);
@@ -56,7 +57,7 @@ namespace Aura.Core.Adventure.Modes
             }
             return OpeningOrder.Hash(Canonical(stored));
         }
-        private static JToken Canonical(JToken token)
+        internal static JToken Canonical(JToken token)
         {
             if(token is JObject obj)return new JObject(obj.Properties().OrderBy(p=>p.Name,StringComparer.Ordinal).Select(p=>new JProperty(p.Name,Canonical(p.Value))));
             if(token is JArray array)return new JArray(array.Select(Canonical));
@@ -77,6 +78,7 @@ namespace Aura.Core.Adventure.Modes
     internal sealed class OpeningOrder
     {
         public string Save="",Mode="",Player="",Intent="",Signature="",Actual="",OriginalRevision="";
+        public string? OperationSuffix;
         public string[] OriginalPacks=Array.Empty<string>();
         public SortedDictionary<string,string> Sources=new SortedDictionary<string,string>(StringComparer.Ordinal);
         public OpeningBaseline Before=new OpeningBaseline();

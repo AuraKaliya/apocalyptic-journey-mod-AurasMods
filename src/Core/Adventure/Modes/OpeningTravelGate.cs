@@ -46,17 +46,28 @@ namespace Aura.Core.Adventure.Modes
         private static void BeforeOpeningScript(ScriptExecutor __instance,string __0,out OpeningNativeRole.NativeBlessing? __state)
         {
             __state=null;
-            try{if(__0=="OwnScript")__state=current?.World.BeginOpeningMilestone(__instance,__0);}
+            try
+            {
+                if(__0!="OwnScript")return;
+                var h=current;
+                if(ActiveExpedition()==h&&h?.activeGrantOpening is OpeningOrder order&&RoleTable.Instance?.Id==order.Player&&h.World.CurrentSave==order.Save)
+                    __state=OpeningNativeRole.BeginMilestone(RoleTable.Instance,order,__instance,__0);
+                __state??=h?.World.BeginOpeningMilestone(__instance,__0);
+            }
             catch(Exception e){current?.World.Log("event=mode.opening-milestone-check reason="+e.GetBaseException().Message);}
         }
         private static void AfterOpeningScript(OpeningNativeRole.NativeBlessing? __state)
         {
-            try{if(__state!=null)current?.World.CompleteOpeningMilestone(__state);}
+            try{if(__state!=null){if(ReferenceEquals(current?.activeGrantOpening,__state.Order)&&ReferenceEquals(__state.Role,RoleTable.Instance))OpeningNativeRole.EndMilestone(__state);
+                else current?.World.CompleteOpeningMilestone(__state);}}
             catch(Exception e){current?.World.Log("event=mode.opening-milestone-unsettled reason="+e.GetBaseException().Message);}
         }
         private static bool ProtectOpening(ref RoleTable __0)
         {
-            var h=current;if(h==null||!h.World.WantsOpening(h.World.ActiveScope))return true;
+            var h=current;if(h==null)return true;
+            if(ActiveExpedition()==h&&h.installedPlan?.Expedition?.Choices!=null&&reportedOwner!=null&&
+                (reportedOwner.Length==0||__0==null||reportedOwner!=__0.Id))return false;
+            if(!h.World.WantsOpening(h.World.ActiveScope))return true;
             if(reportedOwner!=null&&(reportedOwner.Length==0||__0==null||reportedOwner!=__0.Id))return false;
             try{__0=h.World.PreserveOpening(__0);return true;}
             catch(Exception e){h.World.Log("event=mode.opening-role-check-failed reason="+e.GetBaseException().Message);return false;}

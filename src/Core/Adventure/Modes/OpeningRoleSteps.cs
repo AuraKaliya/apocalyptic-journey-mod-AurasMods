@@ -21,11 +21,11 @@ namespace Aura.Core.Adventure.Modes
             var previous=ReadStamp(role,order,out var prior);
             if(previous>0&&prior==actual)return;
             if(previous==0&&Read(role,order)!.Last!=actual)return;
-            role.SpecialVarMap[Sync]=new JArray(order.Signature,checked(previous+1),actual).ToString(Formatting.None);
+            role.SpecialVarMap[Sync+order.OperationSuffix]=new JArray(order.Signature,checked(previous+1),actual).ToString(Formatting.None);
         }
         internal static long ReadStamp(RoleTable role,OpeningOrder order,out string actual)
         {
-            actual="";if(!role.SpecialVarMap.TryGetValue(Sync,out var json))return 0;
+            actual="";if(!role.SpecialVarMap.TryGetValue(Sync+order.OperationSuffix,out var json))return 0;
             var row=JArray.Parse(json);
             if(row.Count!=3||(string?)row[0]!=order.Signature||row[1]?.Type!=JTokenType.Integer||(long)row[1]!<1||
                 row[2]?.Type!=JTokenType.String||((string)row[2]!).Length!=64)throw new FormatException("开局角色同步修订损坏。");
@@ -37,6 +37,7 @@ namespace Aura.Core.Adventure.Modes
         internal sealed class Steps
         {
             public string Signature="",Last="",Witness="";
+            public string? OperationSuffix;
             public int Step,OriginStart;
             public bool Began,Issued;
             public string[] Known=Array.Empty<string>(),Waiting=Array.Empty<string>();
@@ -58,21 +59,21 @@ namespace Aura.Core.Adventure.Modes
         private static string Fingerprint(OpeningBaseline state,OpeningOrder order,string? skip=null)=>OpeningOrder.Hash(new object[]{
             order.Signature,order.Player,state.NativeState,state.Career,state.Chosen,state.Caps,state.OriginValues,state.Deck,state.Reserve,state.Enchantments,
             state.Blessings.Where(a=>a.Instance!=skip).ToArray(),state.Extraordinary});
-        internal static string Actual(RoleTable role,OpeningOrder order,string? skip=null)=>Fingerprint(OpeningBaseline.Read(role,Empty,skip),order,skip);
+        internal static string Actual(RoleTable role,OpeningOrder order,string? skip=null)=>Fingerprint(OpeningBaseline.Read(role,Empty,skip,order.OperationSuffix),order,skip);
         internal static Steps? Read(RoleTable role,OpeningOrder order)
         {
-            if(!role.SpecialVarMap.TryGetValue(Progress,out string raw))return null;
+            if(!role.SpecialVarMap.TryGetValue(Progress+order.OperationSuffix,out string raw))return null;
             var body=JObject.Parse(raw);
             if(body["steps"] is not JObject state||(string?)body["digest"]!=OpeningOrder.Hash(state))throw new FormatException("整备的逐步回执损坏。");
             var steps=state.ToObject<Steps>()??throw new FormatException("缺少整备进度。");
-            if(steps.Signature!=order.Signature||steps.Step<0||steps.Step>5+order.Blessings.Length||steps.Receipts.Count!=steps.Step)
+            if(steps.Signature!=order.Signature||steps.OperationSuffix!=order.OperationSuffix||steps.Step<0||steps.Step>5+order.Blessings.Length||steps.Receipts.Count!=steps.Step)
                 throw new FormatException("整备步骤与原操作不符。");
             return steps;
         }
         private static void Write(RoleTable role,Steps steps)
         {
             var body=JObject.FromObject(steps);
-            role.SpecialVarMap[Progress]=new JObject{["steps"]=body,["digest"]=OpeningOrder.Hash(body)}.ToString(Formatting.None);
+            role.SpecialVarMap[Progress+steps.OperationSuffix]=new JObject{["steps"]=body,["digest"]=OpeningOrder.Hash(body)}.ToString(Formatting.None);
         }
         private static string StepKey(OpeningOrder order,int step)=>step==0?OpeningOrder.Hash(new object[]{order.Signature,"deck",order.ReplaceDeck,order.Cards}):
             step<=4?OpeningOrder.Hash(new object[]{order.Signature,OpeningBaseline.Names[step-1],order.OriginAdds[step-1]}):
@@ -80,7 +81,7 @@ namespace Aura.Core.Adventure.Modes
         internal static bool HasSeal(RoleTable role,OpeningOrder order)
         {
             var steps=Read(role,order);
-            return role.SpecialVarMap.TryGetValue(Applied,out var sig)&&sig==order.Signature&&steps!=null&&steps.Step==5+order.Blessings.Length&&
+            return role.SpecialVarMap.TryGetValue(Applied+order.OperationSuffix,out var sig)&&sig==order.Signature&&steps!=null&&steps.Step==5+order.Blessings.Length&&
                 steps.Receipts.Select((r,i)=>r==StepKey(order,i)).All(value=>value)&&steps.Last.Length==64&&(!order.Committed||steps.Last==order.Actual);
         }
         internal static Result<Unit> Verify(RoleTable role,OpeningOrder order)=>
@@ -213,13 +214,13 @@ namespace Aura.Core.Adventure.Modes
         internal static Result<Unit> Apply(RoleTable role,OpeningOrder order)
         {
             if(role.Id!=order.Player)return Gap("原单与原生角色的玩家身份不同。");
-            if(role.SpecialVarMap.TryGetValue(Applied,out var stamp))return stamp==order.Signature?Verify(role,order):Gap("角色已有另一笔开局回执。");
+            if(role.SpecialVarMap.TryGetValue(Applied+order.OperationSuffix,out var stamp))return stamp==order.Signature?Verify(role,order):Gap("角色已有另一笔原操作回执。");
             var state=Read(role,order);
             if(state==null)
             {
                 string baseline=Fingerprint(order.Before,order);
                 if(Actual(role,order)!=baseline)return Gap("受理后原生角色已被另一操作修改，保留原件等待对账。");
-                state=new Steps{Signature=order.Signature,Last=baseline};Write(role,state);
+                state=new Steps{Signature=order.Signature,Last=baseline,OperationSuffix=order.OperationSuffix};Write(role,state);
             }
             while(state.Step<5+order.Blessings.Length)
             {
@@ -236,7 +237,7 @@ namespace Aura.Core.Adventure.Modes
                 state.Receipts.Add(StepKey(order,state.Step));state.Step++;state.Last=Actual(role,order);
                 state.Began=false;state.Issued=false;state.Witness="";state.Waiting=Array.Empty<string>();state.Known=Array.Empty<string>();state.Children.Clear();Write(role,state);
             }
-            role.SpecialVarMap[Applied]=order.Signature;
+            role.SpecialVarMap[Applied+order.OperationSuffix]=order.Signature;
             return Verify(role,order);
         }
     }

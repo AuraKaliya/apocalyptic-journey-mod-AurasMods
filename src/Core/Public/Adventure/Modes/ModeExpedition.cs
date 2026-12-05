@@ -35,7 +35,11 @@ namespace Aura.Core.Api.Adventure.Modes
         public IReadOnlyList<ExpeditionTheme> Themes {get;private set;}=Array.Empty<ExpeditionTheme>();
         public ExpeditionLegacySource? Legacy {get;private set;}
         public ExpeditionCombat? Combat {get;private set;}
+        public ExpeditionChoices? Choices {get;private set;}
         public bool ShouldSerializeCombat()=>Combat!=null;
+        public bool ShouldSerializeChoices()=>Choices!=null;
+        public ModeExpedition WithChoices(ExpeditionChoices choices)
+        {var copy=(ModeExpedition)MemberwiseClone();copy.Choices=choices??throw new ArgumentNullException(nameof(choices));return copy;}
         public ModeExpedition WithCombat(ExpeditionCombat combat)
         {var copy=(ModeExpedition)MemberwiseClone();copy.Combat=combat??throw new ArgumentNullException(nameof(combat));return copy;}
         public ModeExpedition WithLegacy(ExpeditionLegacySource source)

@@ -36,6 +36,9 @@ namespace Aura.Core.Rewards
             ModHookRegistry.AddBefore("Commands.ShowReward",EventRequested);
             ModHookRegistry.AddAfter("BattleRewardsUI.Awake",Awake);
             ModHookRegistry.AddBefore("BattleRewardsUI.ModeSetReward",Generating);
+            ModHookRegistry.AddBefore("BattleRewardsUI.Entry",ctx=>Run(h=>
+            {if(ctx.Target is BattleRewardsUI w&&h.windows.TryGetValue(w,out var s)&&s.Ledger.Origin==RewardOrigin.Victory)
+                Aura.Core.Adventure.Modes.NativeModes.ExpeditionWon(s.VictoryMode);}));
             ModHookRegistry.AddAfter("MapManager.SetReward",Ready);
             ModHookRegistry.AddBefore("BattleRewardsUI.SetMoney",BeforeMoney);
             ModHookRegistry.AddBefore("BattleRewardsUI.RandomSetCard",BeforeCard);

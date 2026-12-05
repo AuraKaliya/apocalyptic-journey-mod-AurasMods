@@ -45,6 +45,7 @@ namespace Aura.Core.Adventure.Modes
             AttachOpening(network,channel);
             AttachFinaleNetwork(network,channel);
             AttachExpeditionDelivery(network,channel);
+            AttachExpeditionChoices(network,channel);
             network.MembershipChanged+=MembershipChanged;
         }
         private string observedRoom="";
@@ -66,7 +67,7 @@ namespace Aura.Core.Adventure.Modes
                 foreach(var c in item.Choices)if(plan.Value.Spec.StartFields.Any(f=>f.Slot==c.Key&&f.PlayerMayChoose))picks[c.Key.ToString()]=c.Value;
                 rows["member."+recipient]=new JObject{["owner"]=recipient,["revision"]=item.Revision,["locked"]=item.Locked,["choices"]=picks}.ToString(Formatting.None);
             }
-            if(scope.Kind==ScopeKind.Adventure){native?.SnapshotFinale(plan.Value,recipient,rows);native?.SnapshotExpedition(plan.Value,rows);}
+            if(scope.Kind==ScopeKind.Adventure){native?.SnapshotFinale(plan.Value,recipient,rows);native?.SnapshotExpedition(plan.Value,rows);native?.ProjectExpeditionChoices(recipient,rows);}
             return rows;
         }
         private void ApplyNetwork(ScopeRef scope,IReadOnlyDictionary<string,string?> delta)
@@ -76,7 +77,7 @@ namespace Aura.Core.Adventure.Modes
             {var mode=JObject.Parse(mapping);if(!BindRemote(scope,(string)mode["id"]!,(string)mode["save"]!))return;native?.ScopeOpened();}
             if(!HasRemoteMode)return;
             ReceiveOrdinary(scope,delta);
-            if(scope.Kind==ScopeKind.Adventure){native?.ReceiveFinale(scope,delta);native?.ReceiveExpedition(scope,delta);}
+            if(scope.Kind==ScopeKind.Adventure){native?.ReceiveFinale(scope,delta);native?.ReceiveExpedition(scope,delta);native?.ReceiveExpeditionChoices(scope,delta);}
             foreach(var item in delta.Where(x=>x.Key.StartsWith("member.",StringComparison.Ordinal)&&x.Value!=null))
             {
                 var row=JObject.Parse(item.Value!);string id=(string)row["owner"]!;
