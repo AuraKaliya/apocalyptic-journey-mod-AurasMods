@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "productId": "Terrias",
-  "productVersion": "0.1.102",
+  "productVersion": "0.1.103",
   "requiredApi": {
-    "minInclusive": "0.1.102",
+    "minInclusive": "0.1.103",
     "maxExclusive": "0.2.0"
   },
   "modules": [
@@ -262,6 +262,20 @@
       "requiredCapabilities": [
         "Hosting.ModuleLifecycle",
         "Content.Resources",
+        "Presentation.Signals"
+      ],
+      "optionalCapabilities": []
+    },
+    {
+      "id": "Visual.RoleOrbit",
+      "assembly": "Runtime/Terrias.Runtime.dll",
+      "entryType": "Terrias.Presentation.SolarOrbit",
+      "dependsOn": [],
+      "requiredCapabilities": [
+        "Hosting.ModuleLifecycle",
+        "Content.Resources",
+        "Settings.Personal",
+        "Presentation.Views",
         "Presentation.Signals"
       ],
       "optionalCapabilities": []
@@ -814,6 +828,10 @@
     {"source": "src/resource/Terrias/ModResource/Images/Buff/Loneer/renkui_4.png", "target": "ModResource/Images/Buff/Loneer/renkui_4.png"},
     {"source": "src/resource/Terrias/Resources/Companions/spirit-training.json", "target": "Resources/Companions/spirit-training.json"},
     {"source": "src/resource/Terrias/Resources/Companions/spirit-elements.json", "target": "Resources/Companions/spirit-elements.json"},
-    {"source": "src/resource/Terrias/Configuration.json", "target": "Configuration.json"}
+    {"source": "src/resource/Terrias/Configuration.json", "target": "Configuration.json"},
+    {"source": "src/resource/Terrias/Resources/Media/RoleVisuals/terrias_visuals", "target": "Resources/Media/RoleVisuals/terrias_visuals"},
+    {"source": "src/resource/Terrias/Resources/Media/RoleVisuals/WunaOrbitTrailMask.png", "target": "Resources/Media/RoleVisuals/WunaOrbitTrailMask.png"},
+    {"source": "src/resource/Terrias/Resources/Media/RoleVisuals/WunaOrbitTrailNoise.png", "target": "Resources/Media/RoleVisuals/WunaOrbitTrailNoise.png"},
+    {"source": "src/resource/Terrias/Resources/Media/RoleVisuals/Flame02_16x4.png", "target": "Resources/Media/RoleVisuals/Flame02_16x4.png"}
   ]
 }

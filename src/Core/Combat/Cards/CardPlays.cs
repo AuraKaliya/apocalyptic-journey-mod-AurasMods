@@ -18,7 +18,9 @@ namespace Aura.Core.Combat.Cards
             internal OperationId Operation;
             internal RegistrationFrame Frame=null!;
             internal OperationStart Fact=null!;
-            internal string Definition="",Play="",Reason="";
+            internal string Definition="",Play="",Reason="",VisualAction="";
+            internal string VisualBirth="";
+            internal StatusManager? VisualBody;
             internal string? Target;
             internal string? TargetGeneration;
             internal string? FormTarget;
@@ -51,6 +53,8 @@ namespace Aura.Core.Combat.Cards
         internal event Action<ScopeRef,OwnerRef,string,string,string,int,IReadOnlyCollection<string>>? NativeActionBegan;
         internal event Action<ScopeRef,OwnerRef,string,string,string,int,IReadOnlyCollection<string>>? NativeActionPaid;
         internal event Action<ScopeRef,OwnerRef,string,string,string,int,IReadOnlyCollection<string>>? NativeActionCommitted;
+        internal Func<ScopeRef,StatusManager,string>? VisualBodyStamp;
+        internal event Action<ScopeRef,OwnerRef,string,string,StatusManager?,string>? OriginalVisualCommitted;
         internal event Action<ScopeRef,OwnerRef,string,string,string,int,IReadOnlyCollection<string>>? NativeActionResolved;
         internal event Action<ScopeRef,OwnerRef,string,string,IReadOnlyCollection<string>>? CommittedPhysicalTags;
         internal Func<string,IEnumerable<string>,IEnumerable<string>>? ProjectModeTags;
@@ -70,6 +74,14 @@ namespace Aura.Core.Combat.Cards
             var result=new PlayAttempt{Battle=b,Cost=quote,Operation=requested?.operation??fact.Value.Operation,Fact=fact.Value,Frame=frame,
                 NativeAdventure=Source is NativeCombatCards&&FightManager.Instance!=null&&!FightManager.Instance.IsFake&&FightPlayer.Instance?.Status!=null&&RoleTable.Instance?.Id==b.Owner.Id,
                 Definition=card.Definition,Play=play,Before=board.Energy,After=board.Energy,Delayed=card.Tags.Contains("Instant")};
+            if(result.NativeAdventure&&Source is NativeCombatCards native&&native.OriginalPhysicalCard(instance) is DataConfig original&&
+                original.data.TryGetValue("Id",out var definition)&&definition==card.Definition&&original.data.TryGetValue("Action",out var action))
+                result.VisualAction=action.Equals("Attack",StringComparison.OrdinalIgnoreCase)?"Attack":action.Equals("Skill",StringComparison.OrdinalIgnoreCase)?"Skill":"Other";
+            if(result.VisualAction.Length>0&&FightPlayer.Instance?.Status is StatusManager originalBody&&originalBody.InstanceId==b.Owner.Id)
+            {
+                result.VisualBody=originalBody;
+                try{result.VisualBirth=VisualBodyStamp?.Invoke(b.Scope,originalBody)??"";}catch(Exception error){Log("event=card.visual-body-unavailable reason="+error.GetBaseException().Message);}
+            }
             result.Tags=card.Tags.ToArray();
             string? initialTarget=requested?.request.TargetInstance??nativeTarget;
             var input=new CardPlayRequest(quote,initialTarget);result.Target=initialTarget;
@@ -169,6 +181,15 @@ namespace Aura.Core.Combat.Cards
                 bool firstCommit=!attempt.Finished;
                 attempt.Finished=true;
                 if(firstCommit)NotifyCareer(attempt,NativeActionCommitted);
+                if(firstCommit&&attempt.NativeAdventure&&OriginalVisualCommitted!=null)
+                    foreach(Action<ScopeRef,OwnerRef,string,string,StatusManager?,string> observer in OriginalVisualCommitted.GetInvocationList())
+                        try
+                        {
+                            if(attempt.VisualBirth.Length==0&&attempt.VisualBody!=null&&ReferenceEquals(attempt.VisualBody,FightPlayer.Instance?.Status))
+                                attempt.VisualBirth=VisualBodyStamp?.Invoke(attempt.Battle.Scope,attempt.VisualBody)??"";
+                            observer(attempt.Battle.Scope,attempt.Battle.Owner,attempt.Play,attempt.VisualAction,attempt.VisualBody,attempt.VisualBirth);
+                        }
+                        catch(Exception error){Log("event=combat.visual-action-unavailable play="+attempt.Play+" reason="+error.GetBaseException().Message);}
                 if(firstCommit&&attempt.NativeAdventure&&CommittedPhysicalTags!=null)
                     foreach(Action<ScopeRef,OwnerRef,string,string,IReadOnlyCollection<string>> observe in CommittedPhysicalTags.GetInvocationList())
                         try{observe(attempt.Battle.Scope,attempt.Battle.Owner,attempt.Play,attempt.Cost.InstanceId,Array.AsReadOnly(attempt.Tags));}

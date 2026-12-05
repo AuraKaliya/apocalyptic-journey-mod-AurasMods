@@ -62,7 +62,7 @@ namespace Aura.Core.Presentation.Media
         {
             this.media=media;this.player=player;this.cards=cards.Bind(owner);this.events=events;this.preferences=preferences;this.owner=owner;this.scopes=scopes;this.log=log;
             this.effects=effects;this.careers=careers;cardPayments=cards;profile=owner.HasLocalPlayer?owner.LocalPlayer.Id:"";
-            cards.NativeActionCommitted+=HearOriginalPayment;cards.RecordPayment+=HearHostPayment;cards.PublicPaymentsReceived+=HearPublicPayments;
+            cards.OriginalVisualCommitted+=HearOrbitPayment;cards.NativeActionCommitted+=HearOriginalPayment;cards.RecordPayment+=HearHostPayment;cards.PublicPaymentsReceived+=HearPublicPayments;
             current=this;player.MaterialPreview=PreviewCardMaterial;events.PresentedChoice+=Event;scopes.Changed+=Changed;effects.RecordOutcome+=ObserveEffect;careers.ConfirmedMediaSkill+=ConfirmedSkill;
             InstallOriginalMedia();
             InstallRoleSkins();
@@ -233,6 +233,7 @@ namespace Aura.Core.Presentation.Media
                 skillDraws.RemoveAll(d=>d.Original.Battle.Equals(change.Scope));
                 ReleaseScenery(change.Scope);
                 ReleaseBattleSkins(change.Scope);
+                ReleaseOrbits(change.Scope);
                 ReleaseIcons(change.Scope);
                 foreach(var b in bound.Values.Where(b=>b.Scope.Equals(change.Scope)).ToArray())Release(b,true);
                 foreach(var entry in speaking.Where(e=>e.Value.Scope.Equals(change.Scope)).ToArray())EndVoice(entry.Key,entry.Value,true);
@@ -345,7 +346,7 @@ namespace Aura.Core.Presentation.Media
             foreach(var row in rows.Value)
             {
                 string key=row.Player.Id+"/"+row.PlayId;
-                if(!play)heardCardPayments.Add(key);
+                if(!play){heardCardPayments.Add(key);orbitPlayIds.Add((battle.Value,key));}
                 if(row.SuccessfulEffectSteps.Count==0||!seenCards.Add(key)||!play)continue;
                 media.NativeSignal(battle.Value,PresentationSlot.CardScene,row.Definition,"card/"+key,"paid-effect-scene");
             }
@@ -362,17 +363,20 @@ namespace Aura.Core.Presentation.Media
         }
         private void HearOriginalPayment(ScopeRef scope,OwnerRef buyer,string play,string physical,string definition,int debit,IReadOnlyCollection<string> tags)
             =>HearPayment(scope,buyer,play,definition,true);
-        private void HearHostPayment(ScopeRef scope,PublicCardPlay row)=>HearPayment(scope,row.Player,row.PlayId,row.Definition,true);
+        private void HearHostPayment(ScopeRef scope,PublicCardPlay row){HearOrbitPayment(scope,row.Player,row.PlayId,row.VisualAction,null,row.VisualBirth);HearPayment(scope,row.Player,row.PlayId,row.Definition,true);}
         private void HearPublicPayments(ScopeRef scope,IReadOnlyList<PublicCardPlay> rows)
         {
             bool live=!pendingOriginalSnapshot.HasValue||!pendingOriginalSnapshot.Value.Equals(scope);if(!live)pendingOriginalSnapshot=null;
-            foreach(var row in rows)HearPayment(scope,row.Player,row.PlayId,row.Definition,live);
+            foreach(var row in rows){if(live)HearOrbitPayment(scope,row.Player,row.PlayId,row.VisualAction,null,row.VisualBirth);else orbitPlayIds.Add((scope,row.Player.Id+"/"+row.PlayId));HearPayment(scope,row.Player,row.PlayId,row.Definition,live);}
         }
         private void HearPayment(ScopeRef scope,OwnerRef buyer,string play,string definition,bool live)
         {
             if(!owner.HasLocalPlayer||!battle.HasValue||!battle.Value.Equals(scope)||!scopes.IsLive(scope)||FightManager.Instance==null||FightManager.Instance.IsFake||Witch.UI.Window.FightUI.IsReset)return;
             string key=buyer.Id+"/"+play;
-            if(heardCardPayments.Add(key)&&live)media.NativeSignal(scope,PresentationSlot.CardSound,definition,"card/"+key,"paid-card-sound");
+            if(heardCardPayments.Add(key)&&live)
+            {
+                media.NativeSignal(scope,PresentationSlot.CardSound,definition,"card/"+key,"paid-card-sound");
+            }
         }
         internal void Tick()
         {
@@ -380,7 +384,7 @@ namespace Aura.Core.Presentation.Media
             if(Time.unscaledTime<next)return;next=Time.unscaledTime+.22f;
             string actual=owner.HasLocalPlayer?owner.LocalPlayer.Id:"";
             if(profile!=actual){changed?.Dispose();changed=null;profile=actual;refresh=true;media.ProfileChanged();
-                ReleaseModeCovers();ReleaseScenery(null);ReleaseIcons(null);ReleaseBattleSkins(null);lowBody=null;lowScope=null;victory=null;
+                ReleaseModeCovers();ReleaseScenery(null);ReleaseIcons(null);ReleaseBattleSkins(null);ReleaseOrbits(null);lowBody=null;lowScope=null;victory=null;
                 foreach(var held in speaking.ToArray())EndVoice(held.Key,held.Value,true);
                 foreach(var b in bound.Values){b.Restore?.Invoke();b.Restore=null;string lease=b.Lease;b.Lease="";if(lease.Length>0)player.Stop(lease);}
                 if(music.Length>0)media.EndSignal(music);music=musicKey="";
@@ -405,14 +409,14 @@ namespace Aura.Core.Presentation.Media
                 foreach(string subject in voices.Keys.Concat(new[]{"*"}).Distinct().ToArray())WarmVoice(subject,media.NativeScope());
                 Music();
             }
-            RefreshModeCovers(redrawModeCovers);RefreshScenery(redrawModeCovers);RefreshBattleSkins(redrawModeCovers);CollectCards(true);
+            RefreshModeCovers(redrawModeCovers);RefreshScenery(redrawModeCovers);RefreshBattleSkins(redrawModeCovers);DrawCharacterOrbits();CollectCards(true);
         }
         public void Dispose()
         {
-            cardPayments.NativeActionCommitted-=HearOriginalPayment;cardPayments.RecordPayment-=HearHostPayment;cardPayments.PublicPaymentsReceived-=HearPublicPayments;
+            cardPayments.OriginalVisualCommitted-=HearOrbitPayment;cardPayments.NativeActionCommitted-=HearOriginalPayment;cardPayments.RecordPayment-=HearHostPayment;cardPayments.PublicPaymentsReceived-=HearPublicPayments;
             if(ReferenceEquals(current,this)){current=null;patches.UnpatchAll(HookId);}
             player.MaterialPreview=null;
-            ReleaseModeCovers();ReleaseScenery(null);ReleaseIcons(null);ReleaseBattleSkins(null);
+            ReleaseModeCovers();ReleaseScenery(null);ReleaseIcons(null);ReleaseBattleSkins(null);ReleaseOrbits(null);effectBundles.Dispose();
             scopes.Changed-=Changed;events.PresentedChoice-=Event;careers.ConfirmedMediaSkill-=ConfirmedSkill;effects.RecordOutcome-=ObserveEffect;changed?.Dispose();
             foreach(var b in bound.Values.ToArray())Release(b,true);
             foreach(var held in speaking.ToArray())EndVoice(held.Key,held.Value,true);

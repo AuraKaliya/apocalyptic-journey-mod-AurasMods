@@ -25,9 +25,11 @@ internal sealed partial class CompanionProjectionService
     }
     private readonly Dictionary<(ScopeRef Scope,string Member),IntentPlayerBinding> intentBodies=new();
     private readonly Dictionary<(ScopeRef Scope,string Member),PlayerBodyProof> intentPlayerProofs=new();
+    internal Func<bool>? NeedsVisualBodies;
+    internal string OriginalVisualBodyStamp(ScopeRef scope,StatusManager body)=>IntentPlayerStamp(scope,body);
     private void RefreshIntentPlayers(ScopeRef scope)
     {
-        if(actionTables.Count==0&&FamiliarHitTargets?.Invoke()!=true||network==null||FightManager.Instance is not FightManager fight||fight.IsFake||FightUI.IsReset)return;
+        if(actionTables.Count==0&&FamiliarHitTargets?.Invoke()!=true&&NeedsVisualBodies?.Invoke()!=true||network==null||FightManager.Instance is not FightManager fight||fight.IsFake||FightUI.IsReset)return;
         var membership=network.CurrentMembership;
         foreach(string member in membership.Members)
             if(fight.statuses.TryGetValue(member,out var target))IntentPlayerStamp(scope,target);

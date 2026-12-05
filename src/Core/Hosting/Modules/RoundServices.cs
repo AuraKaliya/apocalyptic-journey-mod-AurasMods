@@ -173,6 +173,8 @@ namespace Aura.Core.Hosting.Modules
             Diagnostics.ConfigurePreferences(host, Settings.Bind(host));
             MediaSignals=new Presentation.Media.MediaService(Scopes,Content,Settings,NetworkActions,Cards,Effects,Careers,Events,Operations,log);
             Modes.RouteMedia=MediaSignals;
+            Projections.NeedsVisualBodies=()=>MediaSignals.HasOrbitRules;
+            Cards.VisualBodyStamp=Projections.OriginalVisualBodyStamp;
             Inventory.CompletedMeal+=MediaSignals.OriginalMeal;
             Workshop.AttachEmoji(NetworkActions, Settings.Bind(host));
             Content.ResourcesChanged += Settings.ResourcesChanged;

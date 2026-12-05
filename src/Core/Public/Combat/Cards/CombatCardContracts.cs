@@ -230,6 +230,8 @@ namespace Aura.Core.Api.Combat.Cards
     /// <summary>The host publishes only an accepted card's public definition and settlement counts. Private hand and pile identities stay with the owning player.</summary>
     public sealed class PublicCardPlay
     {
+        internal string VisualAction {get;set;}=string.Empty;
+        internal string VisualBirth {get;set;}=string.Empty;
         public OwnerRef Player { get; }
         public string PlayId { get; }
         public string Definition { get; }
