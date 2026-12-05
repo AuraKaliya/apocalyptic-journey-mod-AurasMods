@@ -68,6 +68,14 @@ namespace AuraTools.Presentation
                 }, (ctx, _) => Open(ctx.Scope, mount));
                 if (!result.IsSuccess) return Result<Unit>.Failure(result.Error);
             }
+            if(inventory is IMapVaultApi mapVault)
+            {
+                var openVault=views.RegisterView(new ViewDefinition("MapVault","1",ScopeKind.Adventure,
+                    new MountSpec(ViewSurface.MapTopBar,new ViewRect(0,0,1,1),"Content/Buttons")),
+                    _=>new ViewComponent("OpenVault",ComponentKind.Button,"保险箱"),
+                    (ctx,_)=>mapVault.OpenMapVault(ctx.Scope));
+                if(!openVault.IsSuccess)return Result<Unit>.Failure(openVault.Error);
+            }
             var watch = scopes.Observe(change =>
             {
                 if (change.Kind == ScopeChangeKind.Closed && opened.HasValue && change.Scope.Equals(opened.Value)) Close();

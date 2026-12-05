@@ -13,7 +13,7 @@ using Witch.UI.Window;
 
 namespace Aura.Core.Inventory
 {
-    internal sealed class NativeInventoryHost : IInventoryHost, IDisposable
+    internal sealed partial class NativeInventoryHost : IInventoryHost, IDisposable
     {
         private static NativeInventoryHost? active;
         private readonly Dictionary<int, string> eatenThisFrame = new Dictionary<int, string>();
@@ -28,10 +28,11 @@ namespace Aura.Core.Inventory
             var host = new NativeInventoryHost();
             ModHookRegistry.AddAfter("FoodItem.EatFood", OnEaten);
             ModHookRegistry.AddAfter("DataConfig.ReSetVars", OnIdentityReset);
+            host.AttachMapVault();
             active = host;
             return host;
         }
-        public void Dispose() { if (ReferenceEquals(active, this)) active = null; }
+        public void Dispose() { CloseMapVault(null);if (ReferenceEquals(active, this)) active = null; }
         private static FieldInfo VaultList(string name) => typeof(SafeBoxUI).GetField(name, BindingFlags.NonPublic | BindingFlags.Static)
             ?? throw new MissingFieldException(typeof(SafeBoxUI).FullName, name);
         private static IEnumerable<DataConfig> ReadList(FieldInfo field) => (List<DataConfig>)field.GetValue(null)!;

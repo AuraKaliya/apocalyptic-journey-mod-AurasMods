@@ -95,6 +95,12 @@ namespace Aura.Core.Api.Inventory
         { Operation = operation; Beneficiary = beneficiary; Changes = Array.AsReadOnly(changes.ToArray()); }
     }
 
+    /// <summary>Opens the local native vault from the original adventure map bar. Reading and actual transfers use IInventoryApi.</summary>
+    public interface IMapVaultApi
+    {
+        Result<Unit> OpenMapVault(ScopeRef adventure);
+    }
+
     public interface IInventoryApi
     {
         Result<InventorySnapshot> GetInventory(ScopeRef adventure, OwnerRef owner);

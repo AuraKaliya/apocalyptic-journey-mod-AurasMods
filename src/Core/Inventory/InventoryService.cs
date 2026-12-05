@@ -24,7 +24,7 @@ namespace Aura.Core.Inventory
         internal InventoryService(string dataRoot, OperationCoordinator operations, Action<string> log, IInventoryHost? host = null)
         { journal = new InventoryJournal(dataRoot); this.operations = operations; this.log = log; native = host; }
         internal void AttachNative() => native = NativeInventoryHost.Attach();
-        internal void CloseScope(ScopeRef scope) => observations.Remove(scope);
+        internal void CloseScope(ScopeRef scope) { observations.Remove(scope);(native as NativeInventoryHost)?.CloseMapVault(scope); }
         internal void Close() { (native as IDisposable)?.Dispose(); native = null; observations.Clear(); }
         internal IInventoryApi Bind(SessionAccess access) => new Api(this, access);
 
@@ -261,11 +261,20 @@ namespace Aura.Core.Inventory
                 " wallet=" + after.Wallet + " hp=" + after.Health + "/" + after.MaxHealth + " reason=" + reason);
         }
 
-        private sealed class Api : IInventoryApi
+        private sealed class Api : IInventoryApi, IMapVaultApi
         {
             private readonly InventoryService service;
             private readonly SessionAccess access;
             internal Api(InventoryService service, SessionAccess access) { this.service = service; this.access = access; }
+            public Result<Unit> OpenMapVault(ScopeRef adventure)
+            {
+                var permit=access.CheckWrite(adventure);
+                if(!permit.IsSuccess)return permit;
+                var state=service.Read(access,adventure,access.LocalPlayer,false);
+                if(!state.IsSuccess)return Result<Unit>.Failure(state.Error);
+                return service.native is NativeInventoryHost game?game.OpenOnMap(adventure,state.Value.Player):
+                    Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"原生地图保险箱不可用。");
+            }
             public Result<InventorySnapshot> GetInventory(ScopeRef adventure, OwnerRef owner) => service.Snapshot(access, adventure, owner);
             public Result<InventoryReceipt> TransferItem(InventorySnapshot snapshot, InventoryContainer from, string instanceId, string intentId) =>
                 !Enum.IsDefined(typeof(InventoryContainer), from) || from == InventoryContainer.LocalFood

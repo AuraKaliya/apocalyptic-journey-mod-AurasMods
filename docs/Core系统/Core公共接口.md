@@ -862,3 +862,7 @@ Companions.FamiliarTraining 提供 IFamiliarTrainingApi。提供者登记已发�
 ### 一次实际掷骰的个人调整
 
 `PersonalDicePoints.Adjust` 通过 `IRegistrationApi.RegisterHook` 接受合法原骰的一次性数值变更。`PersonalDieRoll` 带原冒险和可用战斗、本人、骰种、原技能、原结果及加值。每个提供者按来源返回有符号增量，Core 对成功项求和并一次写回结果与加值两列，溢出保留原结果并记原因。第三方祝福和原角色的数值或检定牌可共用该时点。快照随本次原掷骰结束，注册随模块关闭。通过数值和检定两种真实调用检查，原人数值骰、同批多个原骰和异步登记的原监听各有对应的执行器。[玩家算法](../Terrias内容/使魔个人培养与最终祝福.md)
+
+### 地图顶栏和原生保险箱入口
+
+`ViewSurface.MapTopBar` 是实际冒险地图的顶栏，随原人、视图和可交互状态挂载。保险箱使用这一入口；第三方的地图图鉴也可以在同一原按钮容器登记独立控件。库存服务的实例同时实现 `IMapVaultApi.OpenMapVault(adventure)`，用当前本机玩家与原生地图复核调用。打开已有窗口可重复提交，Scope 结束、转场或窗口被另一来源接管时释放本次持有关系。存取操作及额度沿用 `IInventoryApi` 与原游戏逻辑。[玩家入口](../AuraTools功能/业务与流程.md)

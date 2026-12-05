@@ -125,6 +125,7 @@ namespace Aura.Core.Presentation
             Set(ViewSurface.Vault,ui.GetUI<SafeBoxUI>("SafeBoxUI"));
             Set(ViewSurface.Rest,rest);
             Set(ViewSurface.Map,ui.GetUI<MapSelectUI>("MapSelectUI"));
+            Set(ViewSurface.MapTopBar,NativeMapTopBar.Visible(ui));
             return changed;
             void Set(ViewSurface surface,MonoBehaviour? panel)
             {
@@ -187,6 +188,7 @@ namespace Aura.Core.Presentation
                         if(old!=null)Remove(old);
                         var item=Node("Aura."+view.Id.Provider+"."+view.Id.LocalId,parent);
                         Rect(item,view.Definition.Mount.Rect);
+                        if(surface==ViewSurface.MapTopBar)NativeMapTopBar.Reserve(item,parent);
                         mounted[key]=new Mounted(model.Value,item,parent);
                         var skin=view.Definition.Theme;
                         var content=Draw(model.Value.Root,item.transform,skin,model.Value,(id)=>Result(views.Input(model.Value,id)));
