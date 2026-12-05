@@ -24,7 +24,8 @@ namespace Aura.Core.Combat.Cards
             public string? Target;
             public string? TargetGeneration;
             public int Debit,Effects;
-            public bool Delayed,HandCondition;
+            public bool Delayed,HandCondition,NativeAdventure;
+            public int[] Successful=Array.Empty<int>();public string[] WalletSources=Array.Empty<string>();
             public string? OwnerObservations;
         }
         private sealed class Outbox
@@ -42,6 +43,7 @@ namespace Aura.Core.Combat.Cards
         private readonly Dictionary<(ScopeRef,string),Outbox> outbox=new Dictionary<(ScopeRef,string),Outbox>();
         private string room="";
         internal event Action<ScopeRef,PublicCardPlay>? RecordPayment;
+        internal Func<string,string[]>? CaptureWalletSources;
         internal Func<ScopeRef,string,bool>? ReadOriginalHandCondition;
         internal Func<ScopeRef,string,string?>? ReadOriginalOwnerObservations;
         internal Action<ScopeRef,OwnerRef,string,string>? ReceiveOriginalOwnerObservations;
@@ -71,25 +73,30 @@ namespace Aura.Core.Combat.Cards
         {foreach(var k in publicRows.Keys.Where(k=>k.Item1.Equals(scope)).ToArray())publicRows.Remove(k);foreach(var k in outbox.Keys.Where(k=>k.Item1.Equals(scope)).ToArray())outbox.Remove(k);}
         private static bool ValidPayment(Payment? p)=>p!=null&&Guid.TryParseExact(p.Play,"N",out _)&&p.Definition!=null&&p.Definition.Length>0&&p.Definition.Length<=180&&
             !p.Definition.Any(char.IsControl)&&(p.Target==null||p.Target.Length>0&&p.Target.Length<=150&&!p.Target.Any(char.IsControl))&&
-            (p.TargetGeneration==null||p.Target!=null&&NetworkCommandWire.Digest(p.TargetGeneration))&&(p.OwnerObservations==null||p.OwnerObservations.Length<=8192)&&p.Debit>=0&&p.Effects>=0&&p.Effects<=4096;
+            (p.TargetGeneration==null||p.Target!=null&&NetworkCommandWire.Digest(p.TargetGeneration))&&(p.OwnerObservations==null||p.OwnerObservations.Length<=8192)&&p.Debit>=0&&p.Effects>=0&&p.Effects<=4096&&
+            p.Successful!=null&&p.Successful.Length<=p.Effects&&p.Successful.All(i=>i>=1&&i<=p.Effects)&&p.Successful.SequenceEqual(p.Successful.Distinct().OrderBy(i=>i))&&
+            p.WalletSources!=null&&p.WalletSources.Length<=128&&p.WalletSources.All(NetworkCommandWire.Digest)&&p.WalletSources.Distinct().Count()==p.WalletSources.Length;
+        private static string PaymentIntent(Payment p)=>"card-pay/"+p.Play+"/"+p.Effects+(p.Successful.Length==0?"":"/"+p.Successful.Length);
         private static string Identity(OwnerRef player,string play)=>player.Id+"/"+play;
         private Result<Unit> ValidatePayment(NetworkActionContext<Payment> command)
         {
             var p=command.Payload;
             if(command.Scope.Kind!=ScopeKind.Battle || !scopes.IsLive(command.Scope) || !ValidPayment(p) || command.Player.Kind!=OwnerKind.Player ||
-                command.IntentId!="card-pay/"+p.Play+"/"+p.Effects || transport?.CurrentMembership.Members.Contains(command.Player.Id)!=true)
+                command.IntentId!=PaymentIntent(p) || transport?.CurrentMembership.Members.Contains(command.Player.Id)!=true)
                 return CostLedger.Fail(CoreErrorCode.NotAuthorized,"The payment evidence is outside the authenticated actor's current battle.");
             var key=(command.Scope,Identity(command.Player,p.Play));
-            if(publicRows.TryGetValue(key,out var old) && (old.Definition!=p.Definition || old.Paid!=p.Debit || old.Delayed!=p.Delayed||old.TargetInstance!=p.Target||old.TargetGeneration!=p.TargetGeneration||old.OriginalHandCondition!=p.HandCondition))
+            if(publicRows.TryGetValue(key,out var old) && (old.Definition!=p.Definition || old.Paid!=p.Debit || old.Delayed!=p.Delayed||old.TargetInstance!=p.Target||old.TargetGeneration!=p.TargetGeneration||old.OriginalHandCondition!=p.HandCondition||old.NativeAdventure!=p.NativeAdventure))
                 return CostLedger.Fail(CoreErrorCode.Conflict,"The original accepted card or debit differs.");
+            if(old!=null&&(!old.WalletSources.SequenceEqual(p.WalletSources)||p.Effects>=old.ExecutedEffects&&old.SuccessfulEffectSteps.Except(p.Successful).Any()))
+                return CostLedger.Fail(CoreErrorCode.Conflict,"The original card reward admission or successful steps differ.");
             return CostLedger.Ok();
         }
         private Result<string> AcceptPayment(IStagingContext stage,NetworkActionContext<Payment> c)
         {
-            var p=c.Payload;var key=(c.Scope,Identity(c.Player,p.Play));var row=new PublicCardPlay(c.Player,p.Play,p.Definition,p.Debit,p.Effects,p.Delayed,p.Target,p.TargetGeneration,p.HandCondition);
+            var p=c.Payload;var key=(c.Scope,Identity(c.Player,p.Play));var row=new PublicCardPlay(c.Player,p.Play,p.Definition,p.Debit,p.Effects,p.Delayed,p.Target,p.TargetGeneration,p.HandCondition,p.NativeAdventure,p.Successful,p.WalletSources);
             var staged=operations.StageMemory(networkOwner!,stage,"combat/public-card/"+key.Item2,()=>ValidatePayment(c),()=>
             {
-                if(!publicRows.TryGetValue(key,out var old)||old.ExecutedEffects<p.Effects)publicRows[key]=row;
+                if(!publicRows.TryGetValue(key,out var old)||old.ExecutedEffects<p.Effects||old.ExecutedEffects==p.Effects&&old.SuccessfulEffectSteps.Count<p.Successful.Length)publicRows[key]=row;
             },()=>{if(p.OwnerObservations!=null)ReceiveOriginalOwnerObservations?.Invoke(c.Scope,c.Player,p.Play,p.OwnerObservations);
                 RecordPayment?.Invoke(c.Scope,publicRows[key]);transport?.ProjectionsChanged();Log($"event=combat.public-card-accepted scope={c.Scope.InstanceId} player={c.Player.Id} play={p.Play} effects={p.Effects}");});
             return staged.IsSuccess?Result<string>.Success(new JObject{["play"]=p.Play,["effects"]=p.Effects}.ToString(Formatting.None)):Result<string>.Failure(staged.Error);
@@ -99,16 +106,17 @@ namespace Aura.Core.Combat.Cards
             var b=attempt.Battle;
             RecordPhysicalPlay?.Invoke(b.Scope,b.Owner,attempt.Play,attempt.Cost.InstanceId,attempt.Definition,attempt.Target);
             var p=new Payment{Play=attempt.Play,Definition=attempt.Definition,Debit=attempt.Debit,Effects=attempt.Steps.Count,Delayed=attempt.Delayed,Target=attempt.Target,TargetGeneration=attempt.TargetGeneration,
-                HandCondition=ReadOriginalHandCondition?.Invoke(b.Scope,attempt.Play)==true,OwnerObservations=ReadOriginalOwnerObservations?.Invoke(b.Scope,attempt.Play)};
+                HandCondition=ReadOriginalHandCondition?.Invoke(b.Scope,attempt.Play)==true,OwnerObservations=ReadOriginalOwnerObservations?.Invoke(b.Scope,attempt.Play),NativeAdventure=attempt.NativeAdventure,
+                Successful=attempt.Successful.ToArray(),WalletSources=attempt.WalletSources};
             if(transport==null || !transport.CurrentMembership.Connected || transport.CurrentMembership.IsHost)
             {
-                var paid=new PublicCardPlay(b.Owner,p.Play,p.Definition,p.Debit,p.Effects,p.Delayed,p.Target,p.TargetGeneration,p.HandCondition);
+                var paid=new PublicCardPlay(b.Owner,p.Play,p.Definition,p.Debit,p.Effects,p.Delayed,p.Target,p.TargetGeneration,p.HandCondition,p.NativeAdventure,p.Successful,p.WalletSources);
                 publicRows[(b.Scope,Identity(b.Owner,p.Play))]=paid;RecordPayment?.Invoke(b.Scope,paid);
                 transport?.ProjectionsChanged();return;
             }
             if(transport.CurrentMembership.LocalMember!=b.Owner.Id)return;
             var key=(b.Scope,p.Play);
-            if(!outbox.TryGetValue(key,out var pending) || pending.Payment.Effects<p.Effects)
+            if(!outbox.TryGetValue(key,out var pending) || pending.Payment.Effects<p.Effects||pending.Payment.Effects==p.Effects&&pending.Payment.Successful.Length<p.Successful.Length)
                 outbox[key]=new Outbox{Scope=b.Scope,Payment=p};
             Flush();
         }
@@ -126,12 +134,12 @@ namespace Aura.Core.Combat.Cards
                     if(result.IsSuccess && result.Value.Status!=OperationStatus.Accepted)
                     {Log("event=combat.public-card-rejected play="+row.Payment.Play+" reason="+result.Value.Error?.Message);outbox.Remove(pair.Key);continue;}
                 }
-                var p=row.Payment;var sent=sender.SubmitNetworkAction(new NetworkActionRequest<Payment>(Protocol+"/"+PaymentAction,1,row.Scope,"card-pay/"+p.Play+"/"+p.Effects,p));
+                var p=row.Payment;var sent=sender.SubmitNetworkAction(new NetworkActionRequest<Payment>(Protocol+"/"+PaymentAction,1,row.Scope,PaymentIntent(p),p));
                 if(sent.IsSuccess)row.Ticket=sent.Value;
             }
         }
         private IReadOnlyDictionary<string,string> PublicSnapshot(ScopeRef scope)=>publicRows.Where(p=>p.Key.Item1.Equals(scope)).ToDictionary(p=>p.Key.Item2,p=>
-            new JObject{["actor"]=p.Value.Player.Id,["play"]=p.Value.PlayId,["definition"]=p.Value.Definition,["paid"]=p.Value.Paid,["effects"]=p.Value.ExecutedEffects,["delayed"]=p.Value.Delayed,["target"]=p.Value.TargetInstance,["targetGeneration"]=p.Value.TargetGeneration}.ToString(Formatting.None));
+            new JObject{["actor"]=p.Value.Player.Id,["play"]=p.Value.PlayId,["definition"]=p.Value.Definition,["paid"]=p.Value.Paid,["effects"]=p.Value.ExecutedEffects,["resolved"]=new JArray(p.Value.SuccessfulEffectSteps),["delayed"]=p.Value.Delayed,["target"]=p.Value.TargetInstance,["targetGeneration"]=p.Value.TargetGeneration}.ToString(Formatting.None));
         private void ApplyPublic(ScopeRef scope,IReadOnlyDictionary<string,string?> delta)
         {
             if(scope.Kind!=ScopeKind.Battle)return;
@@ -142,7 +150,9 @@ namespace Aura.Core.Combat.Cards
                 var data=JObject.Parse(pair.Value);var p=new Payment{Play=(string)data["play"]!,Definition=(string)data["definition"]!,Debit=(int)data["paid"]!,
                     Effects=(int)data["effects"]!,Delayed=(bool)data["delayed"]!,Target=(string?)data["target"],TargetGeneration=(string?)data["targetGeneration"]};string member=(string)data["actor"]!;
                 if(!ValidPayment(p)||string.IsNullOrWhiteSpace(member)||member+"/"+p.Play!=pair.Key)throw new InvalidOperationException("Invalid host public card summary.");
-                changes.Add((pair.Key,new PublicCardPlay(new OwnerRef(OwnerKind.Player,member),p.Play,p.Definition,p.Debit,p.Effects,p.Delayed,p.Target,p.TargetGeneration)));
+                p.Successful=data["resolved"]?.ToObject<int[]>()??Array.Empty<int>();
+                if(!ValidPayment(p))throw new InvalidOperationException("Invalid successful effect identities.");
+                changes.Add((pair.Key,new PublicCardPlay(new OwnerRef(OwnerKind.Player,member),p.Play,p.Definition,p.Debit,p.Effects,p.Delayed,p.Target,p.TargetGeneration,successful:p.Successful)));
             }
             foreach(var c in changes)if(c.value==null)publicRows.Remove((scope,c.key));else publicRows[(scope,c.key)]=c.value;
         }

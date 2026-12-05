@@ -239,8 +239,12 @@ namespace Aura.Core.Api.Combat.Cards
         public string? TargetInstance { get; }
         public string? TargetGeneration { get; }
         internal bool OriginalHandCondition { get; }
-        internal PublicCardPlay(OwnerRef player,string play,string definition,int debit,int effects,bool delayed,string? targetInstance=null,string? targetGeneration=null,bool originalHandCondition=false)
-        {Player=player;PlayId=play;Definition=definition;Paid=debit;ExecutedEffects=effects;Delayed=delayed;TargetInstance=targetInstance;TargetGeneration=targetGeneration;OriginalHandCondition=originalHandCondition;}
+        internal bool NativeAdventure { get; }
+        public IReadOnlyList<int> SuccessfulEffectSteps { get; }
+        internal IReadOnlyList<string> WalletSources { get; }
+        internal PublicCardPlay(OwnerRef player,string play,string definition,int debit,int effects,bool delayed,string? targetInstance=null,string? targetGeneration=null,bool originalHandCondition=false,bool nativeAdventure=false,int[]? successful=null,string[]? walletSources=null)
+        {Player=player;PlayId=play;Definition=definition;Paid=debit;ExecutedEffects=effects;Delayed=delayed;TargetInstance=targetInstance;TargetGeneration=targetGeneration;OriginalHandCondition=originalHandCondition;NativeAdventure=nativeAdventure;
+            SuccessfulEffectSteps=Array.AsReadOnly((successful??Array.Empty<int>()).ToArray());WalletSources=Array.AsReadOnly((walletSources??Array.Empty<string>()).ToArray());}
     }
     public static class CombatCardPoints
     {

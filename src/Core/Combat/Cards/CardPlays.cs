@@ -21,12 +21,14 @@ namespace Aura.Core.Combat.Cards
             internal string Definition="",Play="",Reason="";
             internal string? Target;
             internal string? TargetGeneration;
-            internal bool Delayed,Paid;
+            internal bool Delayed,Paid,NativeAdventure;
             internal bool Finished;
             internal int Before,After,Debit;
             internal string[] Tags=Array.Empty<string>();
             internal bool CareerResolved;
             internal readonly List<string> Steps=new List<string>();
+            internal readonly SortedSet<int> Successful=new SortedSet<int>();
+            internal string[] WalletSources=Array.Empty<string>();
             internal CardPlayReceipt Snapshot()=>new CardPlayReceipt(Operation,Play,Cost.InstanceId,Paid?
                 (Delayed?CardPlayStatus.Delayed:CardPlayStatus.Accepted):CardPlayStatus.Rejected,Before,After,Debit,Steps,Reason);
         }
@@ -52,6 +54,7 @@ namespace Aura.Core.Combat.Cards
             if(!fact.IsSuccess)return null;
             var frame=registrations.Capture(b.Scope,fact.Value.Operation,new Revision(b.Revision),"Card.Play");
             var result=new PlayAttempt{Battle=b,Cost=quote,Operation=requested?.operation??fact.Value.Operation,Fact=fact.Value,Frame=frame,
+                NativeAdventure=Source is NativeCombatCards&&FightManager.Instance!=null&&!FightManager.Instance.IsFake&&FightPlayer.Instance?.Status!=null&&RoleTable.Instance?.Id==b.Owner.Id,
                 Definition=card.Definition,Play=play,Before=board.Energy,After=board.Energy,Delayed=card.Tags.Contains("Instant")};
             result.Tags=card.Tags.ToArray();
             string? initialTarget=requested?.request.TargetInstance??nativeTarget;
@@ -85,6 +88,7 @@ namespace Aura.Core.Combat.Cards
         {
             if(attempt.Paid)return;
             attempt.Paid=true;attempt.Before=before;attempt.After=after;attempt.Debit=before-after;
+            if(attempt.NativeAdventure)attempt.WalletSources=CaptureWalletSources?.Invoke(attempt.Definition)??Array.Empty<string>();
             attempt.Battle.Costs.Accepted(attempt.Cost,attempt.Play);
             Log($"event=combat.card-paid scope={attempt.Battle.Scope.InstanceId} play={attempt.Play} instance={attempt.Cost.InstanceId} threshold={attempt.Cost.Threshold} debit={attempt.Debit} before={before} after={after}");
         }
@@ -104,6 +108,8 @@ namespace Aura.Core.Combat.Cards
         internal void Resolved(PlayAttempt attempt)
         {
             if(executingStep==null || executingPlay!=attempt.Play)return;
+            int position=attempt.Steps.IndexOf(executingStep)+1;
+            if(position>0)attempt.Successful.Add(position);
             if(attempt.Finished)NotifyActionResolved(attempt);
             Append(attempt.Battle.Scope,"card/resolved/"+executingStep,CombatCardPoints.EffectResolved,
                 new CombatCardFact(attempt.Battle.Scope,attempt.Battle.Owner,attempt.Cost.InstanceId,attempt.Definition,executingStep,CardZone.Resolving));

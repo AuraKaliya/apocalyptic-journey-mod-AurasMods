@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Aura.Core.Api.Adventure.Wallets;
 using Aura.Core.Api.Combat.Cards;
 using Aura.Core.Api.Combat.Careers;
 using Aura.Core.Api.Content;
@@ -14,7 +15,7 @@ internal static partial class ColumbinaMoon
 {
     private const string Row="Terrias_terrias_",Career="Terrias_columbina_columbina",Tide=Career+"_eternal_tide",Home=Career+"_homesickness";
     private const string Ripple=Row+"gravity_ripple",Gravity=Row+"gravity_value",Domain=Row+"moon_domain",Marrow=Row+"frostmoon_marrow";
-    private static readonly string[] Deck={"frostmoon_new_god","flower_sea_moon_night","moon_offering","kuutar_morning_mist","moon_homecoming_night","moon_chronicle_i","moon_chronicle_ii","moon_chronicle_iii","luonnotar"};
+    private static readonly string[] Deck={"frostmoon_new_god","flower_sea_moon_night","moon_offering","kuutar_morning_mist","moon_homecoming_night","moon_chronicle_i","moon_chronicle_ii","moon_chronicle_iii","luonnotar","new_moon_blessing"};
     private static readonly string[] Statuses={"gravity_ripple","gravity_value","moon_domain","frostmoon_marrow","element_pyro","element_electro","element_cryo","element_hydro","element_dendro","dendro_core","frozen"};
     private static readonly string[] Chronicles={Row+"moon_chronicle_i",Row+"moon_chronicle_ii",Row+"moon_chronicle_iii"};
     internal static Result<Unit> Register(ICoreSession session,ScopeRef runtime)
@@ -33,8 +34,12 @@ internal static partial class ColumbinaMoon
             {var table=content.Value.GetCardTable(new ContentQuery(runtime,ContentKind.Card));if(table.IsSuccess&&table.Value.Rows.Count==0)break;}
             return Result<Unit>.Failure(registered.Error);
         }
-        var rule=career.Value.Register(new CareerRule(Career,"1",new[]{Tide,Home},Deck.Select(x=>Row+x),Statuses.Select(x=>Row+x),Array.Empty<string>()),Act);
+        var rule=career.Value.Register(new CareerRule(Career,"2",new[]{Tide,Home},Deck.Select(x=>Row+x),Statuses.Select(x=>Row+x),Array.Empty<string>()),Act);
         if(!rule.IsSuccess)return Result<Unit>.Failure(rule.Error);
+        var wallet=session.GetService<ICardWalletRewardApi>();
+        if(!wallet.IsSuccess)return Result<Unit>.Failure(wallet.Error);
+        var blessing=wallet.Value.Register(new CardWalletRewardDefinition("NewMoonBlessing",Row+"new_moon_blessing","1",30,90));
+        if(!blessing.IsSuccess)return Result<Unit>.Failure(blessing.Error);
         var field=worlds.Value.RegisterField(new CareerFieldDefinition(Domain,Career,"1",1,
             new[]{new CareerFieldTrigger(Row+"frostmoon_new_god"),new CareerFieldTrigger(Row+"flower_sea_moon_night",0,FieldTriggerMode.Observe),new CareerFieldTrigger(Row+"kuutar_morning_mist",0,FieldTriggerMode.Observe),
                 new CareerFieldTrigger(Row+"moon_homecoming_night",0,FieldTriggerMode.Observe,Chronicles[1])},

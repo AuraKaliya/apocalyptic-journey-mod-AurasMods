@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "productId": "Terrias",
-  "productVersion": "0.1.23",
+  "productVersion": "0.1.24",
   "requiredApi": {
-    "minInclusive": "0.1.23",
+    "minInclusive": "0.1.24",
     "maxExclusive": "0.2.0"
   },
   "modules": [
@@ -31,7 +31,8 @@
         "Presentation.Choices",
         "Registration.BusinessHooks",
         "Presentation.Views",
-        "Combat.BattleFields"
+        "Combat.BattleFields",
+        "Adventure.CardWalletRewards"
       ],
       "optionalCapabilities": []
     },
@@ -346,6 +347,7 @@
     {"source": "src/resource/Terrias/ModResource/Images/Card/GenshinImpact/frostmoon_new_god.png", "target": "ModResource/Images/Card/GenshinImpact/frostmoon_new_god.png"},
     {"source": "src/resource/Terrias/ModResource/Images/Card/GenshinImpact/kuutar_morning_mist.png", "target": "ModResource/Images/Card/GenshinImpact/kuutar_morning_mist.png"},
     {"source": "src/resource/Terrias/ModResource/Images/Card/GenshinImpact/luonnotar.png", "target": "ModResource/Images/Card/GenshinImpact/luonnotar.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Card/GenshinImpact/new_moon_blessing.png", "target": "ModResource/Images/Card/GenshinImpact/new_moon_blessing.png"},
     {"source": "src/resource/Terrias/ModResource/Images/Card/GenshinImpact/moon_chronicle_i.png", "target": "ModResource/Images/Card/GenshinImpact/moon_chronicle_i.png"},
     {"source": "src/resource/Terrias/ModResource/Images/Card/GenshinImpact/moon_chronicle_ii.png", "target": "ModResource/Images/Card/GenshinImpact/moon_chronicle_ii.png"},
     {"source": "src/resource/Terrias/ModResource/Images/Card/GenshinImpact/moon_chronicle_iii.png", "target": "ModResource/Images/Card/GenshinImpact/moon_chronicle_iii.png"},

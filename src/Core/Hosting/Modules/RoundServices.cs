@@ -61,6 +61,7 @@ namespace Aura.Core.Hosting.Modules
         internal readonly AdventureMapService Map;
         internal readonly AdventureModeService Modes;
         internal readonly SharedInventoryService SharedInventory;
+        internal readonly Adventure.Wallets.CardWalletService CardWallets;
         internal readonly CompanionProjectionService Projections;
         internal readonly CompanionCollectionService Collections;
         internal readonly CompanionCaptureService Captures;
@@ -96,6 +97,7 @@ namespace Aura.Core.Hosting.Modules
             Random = new RandomStreams(Operations, log);
             Cards = new CombatCardService(Scopes, Registrations, Operations, host, dataRoot, log);
             Cards.AttachNetwork(NetworkActions);
+            CardWallets=new Adventure.Wallets.CardWalletService(Scopes,Cards,NetworkActions,Operations,dataRoot,log);
             Careers=new Combat.Careers.CareerRuleService(Scopes,Cards,NetworkActions,Operations,log);
             Effects = new CombatEffectsService(Scopes, Operations, Registrations, Random, log);
             Simulation = new SimulationService(Scopes);
@@ -223,6 +225,7 @@ namespace Aura.Core.Hosting.Modules
         {
             Cards.AttachNative();
             Careers.Attach();
+            CardWallets.AttachNative();
             Effects.AttachNative();
             Simulation.AttachNative(new NativeSimulationSource(Cards.Bind(host), Cards.GetBattleCardId, scope => Registrations.HasHook(scope,
                 CombatEffectPoints.DamageInput, CombatEffectPoints.DamageApplication, CombatEffectPoints.DamageSettled,
@@ -248,6 +251,7 @@ namespace Aura.Core.Hosting.Modules
             Map.Close();
             Modes.Close();
             SharedInventory.Close();
+            CardWallets.Close();
             Simulation.Close();
             Effects.Close();
             Cards.Close();
