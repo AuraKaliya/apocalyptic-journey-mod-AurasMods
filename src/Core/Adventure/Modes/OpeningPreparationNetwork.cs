@@ -56,6 +56,7 @@ namespace Aura.Core.Adventure.Modes
                 return staged.IsSuccess?Result<string>.Success(c.Payload.Signature):Result<string>.Failure(staged.Error);
             });
             if(!confirmed.IsSuccess)throw new InvalidOperationException(confirmed.Error.Message);
+            AttachOpeningStory(channel);
             openingProjection=network.RegisterMemberProjection("Adventure.Opening.v1",ProjectOpening,ReceiveOpening);
             network.Ticked+=PollOpening;
         }
@@ -65,7 +66,8 @@ namespace Aura.Core.Adventure.Modes
             if(plan==null||string.IsNullOrEmpty(Save))return data;
             try
             {
-                bool ready=CanTravelOpening(true,out _);
+                bool ready=PreparationReady(true,out _);
+                ProjectOpeningStory(plan,scope,player,data);
                 var memberRole=HostRole(player);
                 var order=OriginalOrder(plan.ModeId,player);
                 data["group"]=new JArray(Save,plan.ModeId,player,transport!.CurrentMembership.Generation,ready,memberRole!=null&&NeedsOpening(plan,memberRole),order?.Signature??"").ToString();
@@ -84,6 +86,7 @@ namespace Aura.Core.Adventure.Modes
             if(!openingPartScope.Equals(scope)){openingParts.Clear();openingReplica=null;openingPartScope=scope;}
             foreach(var field in fields){if(field.Value==null)openingParts.Remove(field.Key);else openingParts[field.Key]=field.Value;}
             openingReplica=null;groupReady=false;replicaEntitled=false;groupGeneration=-1;groupOrder=null;
+            ReceiveOpeningStory(scope);
             if(openingParts.TryGetValue("group",out var group))
             {
                 var g=JArray.Parse(group);
@@ -155,6 +158,7 @@ namespace Aura.Core.Adventure.Modes
                         }
                     }
                 }
+                PollOpeningStory(scope,plan);
                 if(!host.IsAuthority)return;
                 foreach(var member in Members())
                 {
@@ -170,7 +174,7 @@ namespace Aura.Core.Adventure.Modes
                     Log("event=mode.opening-committed mode="+plan.ModeId+" player="+member+" intent="+order.Intent);
                     lastOpeningError="";lastOpeningMessage="";transport?.ProjectionsChanged();
                 }
-                string roomState=Save+"/"+transport?.CurrentMembership.Generation+"/"+CanTravelOpening(true,out _);
+                string roomState=Save+"/"+transport?.CurrentMembership.Generation+"/"+PreparationReady(true,out _)+"/"+StoryGroupReady(plan);
                 if(roomState!=lastRoomState){lastRoomState=roomState;transport?.ProjectionsChanged();}
                 var server=GameServer.Instance;
                 if(requestedCollect&&server!=null&&server.IsRoleTableSynced&&DateTime.UtcNow>=nextNativeCollect)
@@ -209,6 +213,14 @@ namespace Aura.Core.Adventure.Modes
             if(reply.IsSuccess)confirmationTicket=reply.Value;
         }
         internal bool CanTravelOpening(bool all,out string reason)
+        {
+            if (!PreparationReady(all,out reason)) return false;
+            var plan=OpeningMode(ActiveScope);
+            if (!FirstMap || plan?.Spec.Preparation?.Story==null || StoryGroupReady(plan)) return true;
+            reason="正在等待在场玩家完成整备后的剧情。";
+            return false;
+        }
+        internal bool PreparationReady(bool all,out string reason)
         {
             reason="";
             try
@@ -278,6 +290,7 @@ namespace Aura.Core.Adventure.Modes
         }
         private void ClearOpening()
         {
+            ClearOpeningStory();
             openingPanel?.Close();openingReplica=null;openingPartScope=null;openingParts.Clear();draftTicket=null;confirmationTicket=null;
             pendingOpeningRoles.Clear();lastRoomState="";groupReady=false;replicaEntitled=false;groupGeneration=-1;groupOrder=null;provenOpenings.Clear();draftScope="";requestedCollect=false;lastOpeningError="";lastOpeningMessage="";nextNativeCollect=DateTime.MinValue;
         }

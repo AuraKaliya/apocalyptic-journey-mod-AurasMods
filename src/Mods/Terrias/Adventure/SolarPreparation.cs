@@ -15,5 +15,7 @@ internal static class SolarPreparation
         TechnicalBlessings.SelectMany(id=>new[]{id,"Terrias_terrias_"+id}),
         legacyComplete:"Terrias_SolarMemorySetupFinished",legacyDeck:"Terrias_SolarMemoryStarterDeckApplied",
         legacyOrigins:"Terrias_SolarMemoryOriginConfigured",legacyBlessings:"Terrias_SolarMemoryBlessConfigured",
-        legacyPacks:"Terrias_SolarMemorySelectedPacks");
+        legacyPacks:"Terrias_SolarMemorySelectedPacks")
+        .WithStory(new OpeningStory(new RouteDialogue("Terrias_terrias_solar_memory_opening_1","Terrias_terrias_solar_memory_opening_4"),
+            continueIfUnavailable:true,legacySeen:"Terrias_SolarMemoryPostPreparationDialogueSeen"));
 }

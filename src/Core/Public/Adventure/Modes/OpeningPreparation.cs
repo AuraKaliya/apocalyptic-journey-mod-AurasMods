@@ -15,6 +15,10 @@ namespace Aura.Core.Api.Adventure.Modes
         public IReadOnlyDictionary<int,int> BlessingsPerTier { get; }
         public IReadOnlyList<string> ExcludedCardMarkers { get; }
         public IReadOnlyList<string> ExcludedBlessings { get; }
+        public OpeningStory? Story { get; private set; }
+        public bool ShouldSerializeStory() => Story != null;
+        public OpeningPreparation WithStory(OpeningStory story)
+        { var copy=(OpeningPreparation)MemberwiseClone(); copy.Story=story; return copy; }
         public string? LegacyPacks { get; }
         public string? LegacyComplete { get; }
         public string? LegacyDeck { get; }
@@ -30,6 +34,16 @@ namespace Aura.Core.Api.Adventure.Modes
             ExcludedBlessings=Array.AsReadOnly((excludedBlessings??Array.Empty<string>()).Distinct(StringComparer.Ordinal).OrderBy(s=>s,StringComparer.Ordinal).ToArray());
             LegacyPacks=legacyPacks;LegacyComplete=legacyComplete;LegacyDeck=legacyDeck;LegacyOrigins=legacyOrigins;LegacyBlessings=legacyBlessings;
         }
+    }
+
+    /// <summary>Numbered native dialogue pages shown after every present member has completed preparation.</summary>
+    public sealed class OpeningStory
+    {
+        public RouteDialogue Pages { get; }
+        public string? LegacySeen { get; }
+        public bool ContinueIfUnavailable { get; }
+        public OpeningStory(RouteDialogue pages, bool continueIfUnavailable = false, string? legacySeen = null)
+        { Pages = pages; ContinueIfUnavailable = continueIfUnavailable; LegacySeen = legacySeen; }
     }
 
     public enum OpeningState { Editing, Authorized, Committed, Inherited }

@@ -30,6 +30,7 @@ namespace Aura.Core.Adventure.Modes
 
         private void AttachOpeningGates()
         {
+            AttachOpeningStoryPages();
             foreach(string method in new[]{"TryContinue","SelectMap"})
                 patches.Patch(AccessTools.Method(typeof(MapSelectUI),method),prefix:new HarmonyMethod(typeof(NativeModes),nameof(CanContinueOpening)));
             foreach(string method in new[]{"UserCode_CmdReadyToNextMap__NetworkConnectionToClient","UserCode_CmdNextMap"})
@@ -46,7 +47,8 @@ namespace Aura.Core.Adventure.Modes
             var h=current;if(h==null||!h.World.WantsOpening(h.World.ActiveScope))return true;
             if(!ReferenceEquals(UIManager.Instance?.GetUI<MapSelectUI>("MapSelectUI"),__instance))return false;
             if(h.World.CanTravelOpening(true,out var reason))return true;
-            h.World.OpenPreparationPanel();UIManager.Instance?.ShowTip(reason);return false;
+            if(!h.World.PreparationReady(true,out _))h.World.OpenPreparationPanel();
+            UIManager.Instance?.ShowTip(reason);return false;
         }
         private static bool CanAdvanceOpening()
         {

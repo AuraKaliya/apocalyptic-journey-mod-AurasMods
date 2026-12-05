@@ -59,6 +59,12 @@ namespace Aura.Core.Adventure.Modes
         }
         internal void Close()
         {visible=null;actions.Clear();key="";revision="";intent="";message="";lastNotice="";cards.Clear();blessings.Clear();Array.Clear(origins,0,origins.Length);}
+        internal bool CanShowStory => !choices.HasPendingInput;
+        internal void YieldToStory()
+        {
+            if(!visible.HasValue)return;
+            visible=null;actions.Clear();if(panel!=null)views.Refresh(panel);
+        }
         private string PathFor()=>AtomicFileStore.Resolve(dataRoot,"OpeningDrafts/"+key+".json");
         private void Store()
         {

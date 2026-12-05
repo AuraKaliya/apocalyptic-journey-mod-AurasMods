@@ -72,6 +72,10 @@ namespace Aura.Core.Adventure.Modes
                 m.Sections.Count!=m.Sections.Select(s=>s?.Section).Distinct().Count()||m.StartFields.Count!=m.StartFields.Select(s=>s?.Slot).Distinct().Count())
                 return No(CoreErrorCode.InvalidInput,"Invalid or duplicate mode, section or start-field identity.");
             var opening=m.Preparation;
+            if(opening?.Story is OpeningStory story && (EndingDefinition.Pages(story.Pages) is not string[] pages ||
+                pages.Any(id=>!Id(id)||!id.StartsWith(provider+"_",StringComparison.Ordinal)) ||
+                story.LegacySeen!=null&&(!Id(story.LegacySeen)||!story.LegacySeen.StartsWith(provider+"_",StringComparison.Ordinal))))
+                return No(CoreErrorCode.InvalidInput,"整备剧情须指向本提供者的连续原生页及已有的本人记录。");
             if(opening!=null&&(opening.DeckSize<0||opening.DeckSize>128||opening.OriginPoints<0||opening.OriginPoints>10000||
                 opening.BlessingsPerTier.Any(p=>p.Key<0||p.Key>99||p.Value<1||p.Value>128)||opening.BlessingsPerTier.Values.Sum(v=>(long)v)>128||
                 opening.DeckSize>0&&m.StartFields.Any(f=>f?.Slot==StartSlot.Deck)||

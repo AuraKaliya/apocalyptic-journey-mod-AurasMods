@@ -11,3 +11,7 @@ solar_memory_saint_wuna_prelude_6,,,Terrias_solar_memory_solar_memory_saint_wuna
 solar_memory_saint_wuna_end_1,,,Terrias_solar_memory_solar_memory_loneer_dialogue,,0,,,Mods/Terrias/ModResource/Images/Dialogue/Loneer
 solar_memory_saint_wuna_end_2,,,Terrias_solar_memory_solar_memory_unknown,,0,,,
 solar_memory_saint_wuna_end_3,,,Terrias_solar_memory_solar_memory_loneer_dialogue,,1,CS.Aura.Core.Adventure.Modes.ChapterScripts.FinishDialogue(self);,,Mods/Terrias/ModResource/Images/Dialogue/Loneer
+solar_memory_opening_1,,,Terrias_solar_memory_solar_memory_wuna_dialogue,,0,,,Mods/Terrias/ModResource/Images/Dialogue/WuNa
+solar_memory_opening_2,,,Terrias_solar_memory_solar_memory_wuna_dialogue,,0,,,Mods/Terrias/ModResource/Images/Dialogue/WuNa
+solar_memory_opening_3,,,Terrias_solar_memory_solar_memory_wuna_dialogue,,0,,,Mods/Terrias/ModResource/Images/Dialogue/WuNa
+solar_memory_opening_4,,,Terrias_solar_memory_solar_memory_wuna_dialogue,,1,CS.Aura.Core.Adventure.Modes.ChapterScripts.FinishOpening(self);,,Mods/Terrias/ModResource/Images/Dialogue/WuNa
