@@ -88,6 +88,7 @@ namespace AuraTools.Presentation
             }
             else
             {
+                rows.Add(Text("FilePrefs", "文件最低级别、引擎来源与写盘间隔可在工具箱个人设置中调整。"));
                 var page=diagnostics.QueryDiagnostics(ctx.Scope,cursor,filter,30);
                 if(!page.IsSuccess)message=page.Error.Message;
                 else

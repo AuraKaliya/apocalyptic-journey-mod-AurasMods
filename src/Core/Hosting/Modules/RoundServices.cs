@@ -166,6 +166,7 @@ namespace Aura.Core.Hosting.Modules
             Workshop = new Workshop.WorkshopService(dataRoot, Scopes, Content, Files, Operations, Simulation, log);
             Settings = new SettingsService(Scopes,Operations,Files,Content.IsResourceAvailable,log,()=>Content.ResourceRevision.Value,Content.GetPublishedResource,Content.GetNativeResourceKind);
             Settings.AttachNetwork(NetworkActions);
+            Diagnostics.ConfigurePreferences(host, Settings.Bind(host));
             MediaSignals=new Presentation.Media.MediaService(Scopes,Content,Settings,NetworkActions,Cards,Effects,Careers,Events,Operations,log);
             Modes.RouteMedia=MediaSignals;
             Inventory.CompletedMeal+=MediaSignals.OriginalMeal;
@@ -208,10 +209,12 @@ namespace Aura.Core.Hosting.Modules
 
         internal void RecoverProfile()
         {
+            Diagnostics.ReleasePreviousPlayer();
             Operations.RecoverAuthorized(host);
             NetworkActions.RecoverAuthorized();
             foreach (var module in modules.ToArray()) Operations.RecoverAuthorized(module);
             Settings.RefreshProfile();
+            Diagnostics.ObservePreferences();
             Collections.RecoverProfile();
             Workshop.RecoverProfile();
         }
@@ -253,6 +256,7 @@ namespace Aura.Core.Hosting.Modules
 
         internal void AttachCombat()
         {
+            Diagnostics.AttachNativeLogs();
             Cards.AttachNative();
             Careers.Attach();Familiars.Attach();
             CardWallets.AttachNative();

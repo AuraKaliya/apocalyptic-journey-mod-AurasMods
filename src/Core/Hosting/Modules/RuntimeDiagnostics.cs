@@ -12,13 +12,14 @@ using Newtonsoft.Json;
 
 namespace Aura.Core.Hosting.Modules
 {
-    internal sealed class RuntimeDiagnostics
+    internal sealed partial class RuntimeDiagnostics
     {
         private const int Capacity=768;
-        private static readonly Regex Fields=new Regex(@"(?:^|\s)(event|provider|module|operation|reason|result|status|code|cause)=([^\s]+)");
+        private static readonly Regex Fields=new Regex(@"(?:^|\s)(event|provider|module|operation|reason|result|status|code|cause|level|severity)=([^\s]+)");
         private readonly object gate=new object();
         private readonly Queue<DiagnosticEntry> events=new Queue<DiagnosticEntry>();
-        private readonly Queue<string> pending=new Queue<string>();
+        private readonly Queue<(long Id,string Json)> pending=new();
+        private long gapCount;
         private readonly Dictionary<(string Provider,string Module),ModuleHealthRow> health=new Dictionary<(string,string),ModuleHealthRow>();
         private readonly string path;
         private readonly Action<string> output;
@@ -32,12 +33,15 @@ namespace Aura.Core.Hosting.Modules
         internal RuntimeDiagnostics(string dataRoot,string runtime,int generation,Action<string> output)
         {
             runtimeId=runtime;this.generation=generation;this.output=output;
+            detailRoot = AtomicFileStore.Resolve(dataRoot, "Diagnostics/Files");
             path=Path.Combine(dataRoot,"Core","Diagnostics",AtomicFileStore.Key(runtime).Substring(0,16)+"-"+generation.ToString(CultureInfo.InvariantCulture));
         }
         private static bool PublicKey(string value,int limit)=>value.Length>0&&value.Length<=limit&&value.All(c=>c<=127&&(char.IsLetterOrDigit(c)||c=='.'||c=='_'||c=='-'));
         internal void Write(string message)
         {
+            emitting++;
             try{output(message);}catch(Exception e){lock(gate)journal="宿主日志写入失败 "+e.GetType().Name;}
+            finally { emitting--; }
             var fields=new Dictionary<string,string>(StringComparer.Ordinal);
             foreach(Match match in Fields.Matches(message??""))
                 if(!fields.ContainsKey(match.Groups[1].Value))fields[match.Groups[1].Value]=match.Groups[2].Value;
@@ -51,36 +55,60 @@ namespace Aura.Core.Hosting.Modules
             {
                 var row=new DiagnosticEntry(++sequence,DateTime.UtcNow,name,PublicKey(provider,100)?provider:"",operation,result);
                 if(events.Count==Capacity)events.Dequeue();events.Enqueue(row);
-                if(pending.Count==Capacity)
-                {
-                    long dropped=sequence-pending.Count;if(gapFirst==0)gapFirst=dropped;gapLast=dropped;
-                    pending.Dequeue();journal="写盘队列已截断";
-                }
-                pending.Enqueue(JsonConvert.SerializeObject(new{generation,sequence=row.Sequence,utc=row.TimeUtc,kind=name,row.Provider,row.Operation,row.Result}));
+                var severity=EventLevel(name, Get("level").Length == 0 ? Get("severity") : Get("level"), Get("reason").Length > 0);
+                if (!options.Enabled || severity < options.Minimum) return;
+                pending.Enqueue((row.Sequence,JsonConvert.SerializeObject(new{generation,sequence=row.Sequence,utc=row.TimeUtc,kind=name,row.Provider,row.Operation,row.Result})));
+                if (options.Owner.Length > 0) PrivateEntry("Core",severity,provider,message ?? "", "");
+                TrimQueue();
             }
+        }
+        private void TrimQueue()
+        {
+            while(pending.Count > options.Capacity)
+            {
+                long dropped = pending.Dequeue().Id;
+                if(gapFirst==0)gapFirst=dropped;
+                gapLast=dropped;gapCount++;journal="写盘队列已截断";
+            }
+            TrimPrivate();
         }
         private static bool AllowedResult(string value)=>Enum.TryParse<CoreErrorCode>(value,false,out var error)&&error.ToString()==value||
             Enum.TryParse<OperationStatus>(value,false,out var status)&&status.ToString()==value||
             value=="DuplicateProvider"||value=="DependencyCycle"||value=="MissingDependency"||value=="RestartRequired";
-        internal void Flush()=>Save(false);
-        internal void Close()=>Save(true);
+        internal void Flush()
+        {
+            ObservePreferences();
+            Save(false);
+        }
+        internal void Close()
+        {
+            DetachNativeLogs();
+            lock (gate) options.Performance = false;
+            Save(true);
+        }
         private void Save(bool force)
         {
             lock(gate)
             {
                 var now=DateTime.UtcNow;
-                if(pending.Count==0&&!retryBatch.HasValue||!force&&now<due)return;
-                due=now.AddSeconds(3);
+                if(!force && now<due)return;
+                due=now.AddMilliseconds(options.Interval);
+                do
+                {
+                    SavePrivate();
+                } while (force && (detailQueue.Any(line => !detailRetries.ContainsKey(line.Path)) ||
+                    detailGaps.Keys.Any(file => !detailRetries.ContainsKey(file))));
+                if(pending.Count==0&&!retryBatch.HasValue)return;
                 try
                 {
                     do
                     {
                         if(!retryBatch.HasValue)
                         {
-                            long first=sequence-pending.Count+1;
-                            string gap=gapFirst==0?"":JsonConvert.SerializeObject(new{generation,kind="journal-gap",from=gapFirst,through=gapLast})+"\n";
-                            retryBatch=(Path.Combine(path,first.ToString("D12",CultureInfo.InvariantCulture)+"-"+sequence.ToString("D12",CultureInfo.InvariantCulture)+".jsonl"),
-                                AtomicFileStore.Utf8(gap+string.Join("\n",pending)+"\n"));pending.Clear();gapFirst=gapLast=0;
+                            long first=pending.Peek().Id; long last=pending.Last().Id;
+                            string gap=gapFirst==0?"":JsonConvert.SerializeObject(new{generation,kind="journal-gap",from=gapFirst,through=gapLast,count=gapCount})+"\n";
+                            retryBatch=(Path.Combine(path,first.ToString("D12",CultureInfo.InvariantCulture)+"-"+last.ToString("D12",CultureInfo.InvariantCulture)+".jsonl"),
+                                AtomicFileStore.Utf8(gap+string.Join("\n",pending.Select(p=>p.Json))+"\n"));pending.Clear();gapFirst=gapLast=gapCount=0;
                         }
                         var batch=retryBatch.Value;
                         if(!File.Exists(batch.Path))AtomicFileStore.Write(batch.Path,batch.Bytes);
@@ -133,7 +161,7 @@ namespace Aura.Core.Hosting.Modules
                     bool gap=log.events.Count>0&&cursor<log.events.Peek().Sequence-1;
                     var rows=log.events.Where(r=>r.Sequence>cursor&&(string.IsNullOrEmpty(filter)||r.Event.IndexOf(filter,StringComparison.OrdinalIgnoreCase)>=0||
                         r.Provider.IndexOf(filter,StringComparison.OrdinalIgnoreCase)>=0||r.Operation==filter)).Take(limit).ToArray();
-                    return Result<DiagnosticPage>.Success(new DiagnosticPage(rows,new DiagnosticCursor(log.runtimeId,log.generation,rows.Length==limit?rows[rows.Length-1].Sequence:log.sequence),gap,log.journal));
+                    return Result<DiagnosticPage>.Success(new DiagnosticPage(rows,new DiagnosticCursor(log.runtimeId,log.generation,rows.Length==limit?rows[rows.Length-1].Sequence:log.sequence),gap,string.Join(" · ",new[]{log.journal,log.privateIssue,log.preferenceIssue}.Where(s=>s.Length>0))));
                 }
             }
             public Result<IReadOnlyList<ViewInspection>> InspectView(ScopeRef scope)

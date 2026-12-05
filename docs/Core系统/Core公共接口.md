@@ -917,3 +917,7 @@ Companions.FamiliarTraining 提供 IFamiliarTrainingApi。提供者登记已发�
 `IFamiliarTrainingApi` 的运行时适配器提供 `IFamiliarVictoryBlessingApi`。提供者登记培养方案、效果、版本、消耗标记、原字段匹配值、祝福稀有度和排除项。相同声明由同一提供者的活跃模块共同持有。新战斗取更新后的声明，已经开战和受理的原单使用原版本。
 
 在游戏构建 25641160 的 `Fight_Win.Init` 观察本人原角色和真实胜利，记录原战斗、字段、去重原池、唯一结果及物理号。主机把原冒险的胜利、玩家席位和当次出发培养与本人凭据配对并写回原档。允许后，受益人通过 `RoleTable.blessingConfigs.Add` 发放，核实本物的 `OwnScript` 和取得后的原角色。存在合法后续移出时沿用同一物理号及存取序号。来源换版、原文件缺失、发放已经进入却无法归属时记录原单并等待对账。
+
+### 本机诊断日志
+
+`ISettingsApi.ListSettings`、`ObserveSettings` 和个人设置变更用于 `Core/Diagnostics.*` 的等级、来源、文件、容量与刷新参数，原设置声明给出范围及默认值。Core 按本机玩家切换重新绑定当前设置，已排队的原记录留在其所属文件。详细正文和引擎栈仅写入本人目录。第三方通过已授权的 `IRuntimeDiagnosticsApi.QueryDiagnostics` 取得脱敏分页、编号、缺口和写入状态。角色及房间切换不会授予读取其他玩家文件的入口。
