@@ -58,7 +58,8 @@ namespace Aura.Core.Hosting.Modules
             ["Settings.Personal"] = typeof(ISettingsApi),
             ["Presentation.Views"] = typeof(IViewApi),
             ["Presentation.Choices"] = typeof(IChoiceApi),
-            ["Operations.Random"] = typeof(IRandomApi)
+            ["Operations.Random"] = typeof(IRandomApi),
+            ["Records.Adventure"] = typeof(Aura.Core.Api.Records.IRecordApi),
         };
         private readonly SessionAccess access;
         private readonly Dictionary<Type, object> services;
@@ -101,7 +102,8 @@ namespace Aura.Core.Hosting.Modules
                 [typeof(ISettingsApi)] = world.Settings.Bind(access),
                 [typeof(IChoiceApi)] = world.Choices.Bind(access),
                 [typeof(IViewApi)] = world.Views.Bind(access),
-                [typeof(IRandomApi)] = world.Random.Bind(access)
+                [typeof(IRandomApi)] = world.Random.Bind(access),
+                [typeof(Aura.Core.Api.Records.IRecordApi)] = world.Records.Bind(access),
             };
         }
         public bool HasCapability(string capability) => IsActive && capability != null && Capabilities.ContainsKey(capability);

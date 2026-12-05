@@ -109,7 +109,11 @@ namespace Aura.Core.Combat.Cards
             if(!attempt.Paid && attempt.Reason=="")attempt.Reason="Native TryUse did not accept or debit this card.";
             var receipt=attempt.Snapshot();attempt.Battle.Plays[attempt.Operation]=receipt;
             var tx=attempt.Fact.Transaction;if(tx==null)return;
-            if(!attempt.Paid){attempt.Battle.Costs.Denied(attempt.Cost,attempt.Play);commands.Cancel(tx,CancelReason.PrerequisiteLost);return;}
+            if(!attempt.Paid)
+            {
+                attempt.Battle.Costs.Denied(attempt.Cost,attempt.Play);commands.Cancel(tx,CancelReason.PrerequisiteLost);
+                RecordDenial?.Invoke(attempt.Battle.Scope,attempt.Battle.Owner,attempt.Play,attempt.Definition,attempt.Reason);return;
+            }
             var done=commands.Commit(tx);
             if(done.IsSuccess && done.Value.Status==OperationStatus.Committed)
             {

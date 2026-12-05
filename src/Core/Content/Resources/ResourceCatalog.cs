@@ -36,6 +36,32 @@ namespace Aura.Core.Content.Resources
         }
 
         internal IResourceApi Bind(SessionAccess access) => new Session(this, access);
+        // Recording a match describes its effective catalogue, including exact dependency versions selected by the room.
+        // The outbound consistency manifest below remains a list of this peer's own publications.
+        internal PublishedResourceManifest EffectiveManifest()
+        {
+            var found=new Dictionary<PublishedResourceRef,PublishedResource>();
+            var missing=new Dictionary<ResourceId,CoreError>();
+            IEnumerable<ResourceId> roots=roomCurrent==null?active.Keys.Concat(authored.Keys).Distinct():roomCurrent.Keys;
+            foreach(var id in roots)
+            {
+                var root=Active(id);
+                if(root.IsSuccess)Visit(root.Value);
+                else missing[id]=root.Error;
+            }
+            void Visit(PublishedResource item)
+            {
+                if(found.ContainsKey(item.Identity))return;
+                found.Add(item.Identity,item);
+                foreach(var key in item.Descriptor.Dependencies)
+                {
+                    var child=Dependency(key);
+                    if(child.IsSuccess)Visit(child.Value);
+                    else missing[key.Id]=child.Error;
+                }
+            }
+            return new PublishedResourceManifest(Revision,found.Values.ToArray(),missing);
+        }
         internal IEnumerable<PublishedResource> EffectiveWorks() => (roomCurrent ?? authored).Values
             .Where(Workshop.WorkFormat.IsWork).OrderBy(r => r.Identity.Id.ToString(), StringComparer.Ordinal);
         internal IEnumerable<PublishedResource> ArchivedWorks()

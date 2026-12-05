@@ -149,6 +149,7 @@ namespace Aura.Core.Companions
                     expectedReports[(slot.Unit.Battle,id)]=new ActionWire{Id=id,Token=d.Token,Native=d.Native,Slot=slot.Number,Executor=owners[0],
                         Owner=d.Owner,Controller=d.Controller,Team=d.Team,Side=d.Side,Individual=d.Individual,Card=definition,Room=room,Membership=roomGeneration,
                         CheckTarget=slot.Redirected,Skipped=slot.Redirected&&slot.Targets==null,Target=slot.Targets?.FirstOrDefault()?.InstanceId??""};
+                    OriginalRecordSlot?.Invoke(slot.Unit.Battle,id);
                     dirty=true;
                 }
             }

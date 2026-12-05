@@ -26,6 +26,7 @@ namespace Aura.Core.State.Random
         private readonly Dictionary<RandomStreamRef, Stream> streams = new Dictionary<RandomStreamRef, Stream>();
         private readonly OperationCoordinator operations;
         private readonly Action<string> log;
+        internal event Action<DrawReceipt>? Committed;
         internal RandomStreams(OperationCoordinator operations, Action<string> log) { this.operations = operations; this.log = log; }
         internal IRandomApi Bind(SessionAccess access) => new Service(this, access);
         internal void CloseScope(ScopeRef scope)
@@ -115,7 +116,10 @@ namespace Aura.Core.State.Random
                     () => state.Version != version || !store.streams.ContainsKey(request.Stream) ? Result<Unit>.Failure(CoreErrorCode.StaleRevision, "Random state changed before commit.")
                         : !access.CanWrite(request.Stream.Owner, false) ? Result<Unit>.Failure(CoreErrorCode.NotAuthorized, "Random authority changed.") : Result<Unit>.Success(Unit.Value),
                     () => { state.Cursor = receipt.CursorAfter; state.Remaining -= receipt.ChargedUses; state.Version++; state.Committed.Add(write.Operation, (request, receipt)); },
-                    () => store.log($"event=random.committed provider={access.Provider} stream={request.Stream.Id} scope={scope.Value.InstanceId} operation={write.Operation} cursorBefore={receipt.CursorBefore} cursorAfter={receipt.CursorAfter} uses={receipt.ChargedUses} result={receipt.Failure?.Code.ToString() ?? "drawn"} reason={receipt.Failure?.Message}"),
+                    () => {
+                        store.log($"event=random.committed provider={access.Provider} stream={request.Stream.Id} scope={scope.Value.InstanceId} operation={write.Operation} cursorBefore={receipt.CursorBefore} cursorAfter={receipt.CursorAfter} uses={receipt.ChargedUses} result={receipt.Failure?.Code.ToString() ?? "drawn"} reason={receipt.Failure?.Message}");
+                        store.Committed?.Invoke(receipt);
+                    },
                     () => state.Pending.Remove(write.Operation), currentRevision: () => state.PoolRevision);
                 if (!step.IsSuccess) return Result<DrawReceipt>.Failure(step.Error);
                 state.Pending.Add(write.Operation, (request, receipt));
@@ -143,11 +147,13 @@ namespace Aura.Core.State.Random
             else if (request.Count < 1 || pool.Count == 0 || (!request.WithReplacement && request.Count > pool.Count))
                 error = new CoreError(CoreErrorCode.InvalidInput, "The weighted pool cannot supply the requested draw count.");
             var selected = new List<string>();
+            var samples = new List<ulong>();
             for (int i = 0; error == null && i < request.Count; i++)
             {
                 ulong total = 0;
                 foreach (var c in pool) total += c.Weight;
                 ulong choice = Bounded(state.Seed, ref cursor, total);
+                samples.Add(choice);
                 for (int j = 0; j < pool.Count; j++)
                 {
                     if (choice >= pool[j].Weight) { choice -= pool[j].Weight; continue; }
@@ -156,7 +162,7 @@ namespace Aura.Core.State.Random
                     break;
                 }
             }
-            return new DrawReceipt(op, request.Stream, state.Cursor, cursor, charge, error, selected);
+            return new DrawReceipt(op, request.Stream, state.Cursor, cursor, charge, error, selected,samples);
         }
 
         // SplitMix64 maps a seed and cursor to a portable sample. Rejection keeps weighted draws unbiased.

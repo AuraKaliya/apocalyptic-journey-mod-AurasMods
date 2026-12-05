@@ -50,11 +50,13 @@ namespace Aura.Core.Api.Operations
         public int ChargedUses { get; }
         public CoreError? Failure { get; }
         public IReadOnlyList<string> Candidates { get; }
+        public IReadOnlyList<ulong> Samples { get; }
         internal DrawReceipt(OperationId? operation, RandomStreamRef stream, ulong before, ulong after,
-            int charged, CoreError? failure, IEnumerable<string> selected)
+            int charged, CoreError? failure, IEnumerable<string> selected, IEnumerable<ulong>? samples=null)
         {
             Operation = operation; Stream = stream; CursorBefore = before; CursorAfter = after;
             ChargedUses = charged; Failure = failure; Candidates = Array.AsReadOnly(selected.ToArray());
+            Samples=Array.AsReadOnly(samples?.ToArray()??Array.Empty<ulong>());
         }
     }
 

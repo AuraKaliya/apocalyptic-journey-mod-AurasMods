@@ -12,6 +12,7 @@ public sealed class AuraToolsModule : ICoreModule
     private WorkshopPanel? workshop;
     private AdventurePanel? adventure;
     private BattlePreviewPanel? battlePreview;
+    private RecordsPanel? records;
     public Result<Unit> Activate(ICoreSession session)
     {
         var files = session.GetService<ISystemFileApi>();
@@ -30,8 +31,11 @@ public sealed class AuraToolsModule : ICoreModule
         var companions = CompanionPanel.Register(session);
         if (!companions.IsSuccess) return companions;
         battlePreview = new BattlePreviewPanel(session);
-        return battlePreview.Register();
+        var preview=battlePreview.Register();
+        if(!preview.IsSuccess)return preview;
+        records=new RecordsPanel(session);
+        return records.Register();
     }
 
-    public void Deactivate(ModuleStopReason reason) { workshop?.Dispose(); battlePreview?.Dispose(); adventure?.Dispose(); panel?.Dispose(); }
+    public void Deactivate(ModuleStopReason reason) { records?.Dispose(); workshop?.Dispose(); battlePreview?.Dispose(); adventure?.Dispose(); panel?.Dispose(); }
 }

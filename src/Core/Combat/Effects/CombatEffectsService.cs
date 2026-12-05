@@ -30,6 +30,9 @@ namespace Aura.Core.Combat.Effects
         private readonly Queue<Action> pending=new Queue<Action>();
         private bool draining,closed;
         private long nextUnit,nextPassive;
+        internal event Action<CombatSettlement,CombatTeam,CombatHostUnit>? RecordInput;
+        internal event Action<CombatSettlement,CombatHostUnit>? RecordOutcome;
+        internal event Action<ScopeRef,CombatActionReceipt>? RecordAction;
         private sealed class UnitState
         {
             internal readonly object Identity;
@@ -204,6 +207,7 @@ namespace Aura.Core.Combat.Effects
             if(actor!=null)result.Confirmed|=CombatEvidence.Executor;
             if(actor?.Owner!=null)result.Confirmed|=CombatEvidence.Owner;
             if(kind==CombatEffectKind.AddBuff||kind==CombatEffectKind.RemoveBuff)result.Confirmed|=CombatEvidence.NativeBuffLevel;
+            RecordInput?.Invoke(result,actor?.Team??CombatTeam.Unknown,target);
             var frame=registry.Capture(b.Scope,op,new Revision(b.Revision),string.IsNullOrEmpty(source)?"Native."+kind:source);
             return new CombatCapture(result,target,frame,chain,host,log);
         }
@@ -225,6 +229,7 @@ namespace Aura.Core.Combat.Effects
             cap.End(after);
             if(fact.Kind==CombatEffectKind.AddBuff||fact.Kind==CombatEffectKind.RemoveBuff)BuffBoundary(cap,after);
             b.Revision++;list.Add(fact);b.Timeline.Add(fact);
+            RecordOutcome?.Invoke(fact,after);
             if(fact.Kind!=CombatEffectKind.UnitRetired)
             {
                 if(fact.HealthAfter>0)b.LastLethal.Remove(fact.Target.Generation);
@@ -268,6 +273,7 @@ namespace Aura.Core.Combat.Effects
         {
             if(!b.Results.TryGetValue(op,out var rows))b.Results[op]=rows=new List<CombatSettlement>();
             var action=new CombatActionReceipt(op,expected==null?rows:rows.Where(r=>expected.Contains(r.Step)),complete);actionResults[op]=action;
+            RecordAction?.Invoke(b.Scope,action);
             deferred.Enqueue(()=>Emit(b,op,"action",CombatEffectPoints.ActionSettled,action,null,Array.Empty<string>()));
         }
         private readonly Dictionary<OperationId,CombatActionReceipt> actionResults=new Dictionary<OperationId,CombatActionReceipt>();

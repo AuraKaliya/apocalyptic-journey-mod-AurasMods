@@ -67,7 +67,7 @@ namespace Aura.Core.Networking.Commands
         {
             if(closed)return;closed=true;
             driver?.Detach();driver=null;scopes.Released-=ScopeClosed;SetClient(null);SetServer(false);
-            actions.Clear();requests.Clear();fifo.Clear();authority.Close();MembershipChanged=null;ConsistencyReceived=null;PresentationReceived=null;ReceiptChanged=null;Ticked=null;projections.Clear();
+            actions.Clear();requests.Clear();fifo.Clear();authority.Close();MembershipChanged=null;ConsistencyReceived=null;PresentationReceived=null;RecordWindowReceived=null;ReceiptChanged=null;Ticked=null;projections.Clear();
         }
 
         internal readonly struct Sender
@@ -186,6 +186,7 @@ namespace Aura.Core.Networking.Commands
                 if((string?)msg["type"]=="map"){ReadDirectory(msg);return;}
                 if((string?)msg["type"]=="consistency-down"){ReceivePeerDown("consistency",msg);return;}
                 if((string?)msg["type"]=="presentation-down"){ReceivePeerDown("presentation",msg);return;}
+                if((string?)msg["type"]=="records-down"){ReceivePeerDown("records",msg);return;}
                 if((string?)msg["type"]=="projection"){ReceiveProjection(msg);return;}
                 if((string?)msg["type"]!="receipt"||!requests.TryGetValue((string?)msg["ticket"]??"",out var request)||
                     request.Room!=(string?)msg["room"] || request.ScopeToken!=(string?)msg["scope"] || request.Hash!=(string?)msg["hash"] ||
@@ -259,6 +260,7 @@ namespace Aura.Core.Networking.Commands
                     string? type=(string?)msg["type"];
                     if(type=="consistency-up"){ReceivePeerUp("consistency",sender,client,msg);return;}
                     if(type=="presentation-up"){ReceivePeerUp("presentation",sender,client,msg);return;}
+                    if(type=="records-up"){ReceivePeerUp("records",sender,client,msg);return;}
                     if(type!="command"&&type!="query")return;
                     if(!routes.TryGetValue(sender.Player,out var current)||current.Nonce!=client||!current.Sender.StillMember())return;
                     var response=Decide(sender,msg,type=="query");

@@ -40,6 +40,8 @@ namespace Aura.Core.Combat.Cards
         private readonly Dictionary<(ScopeRef,string),PublicCardPlay> publicRows=new Dictionary<(ScopeRef,string),PublicCardPlay>();
         private readonly Dictionary<(ScopeRef,string),Outbox> outbox=new Dictionary<(ScopeRef,string),Outbox>();
         private string room="";
+        internal event Action<ScopeRef,PublicCardPlay>? RecordPayment;
+        internal event Action<ScopeRef,OwnerRef,string,string,string>? RecordDenial;
         internal void AttachNetwork(NetworkActionService network)
         {
             if(ReferenceEquals(network,transport))return;
@@ -83,7 +85,7 @@ namespace Aura.Core.Combat.Cards
             var staged=operations.StageMemory(networkOwner!,stage,"combat/public-card/"+key.Item2,()=>ValidatePayment(c),()=>
             {
                 if(!publicRows.TryGetValue(key,out var old)||old.ExecutedEffects<p.Effects)publicRows[key]=row;
-            },()=>{transport?.ProjectionsChanged();Log($"event=combat.public-card-accepted scope={c.Scope.InstanceId} player={c.Player.Id} play={p.Play} effects={p.Effects}");});
+            },()=>{RecordPayment?.Invoke(c.Scope,publicRows[key]);transport?.ProjectionsChanged();Log($"event=combat.public-card-accepted scope={c.Scope.InstanceId} player={c.Player.Id} play={p.Play} effects={p.Effects}");});
             return staged.IsSuccess?Result<string>.Success(new JObject{["play"]=p.Play,["effects"]=p.Effects}.ToString(Formatting.None)):Result<string>.Failure(staged.Error);
         }
         private void Publish(PlayAttempt attempt)
@@ -92,7 +94,8 @@ namespace Aura.Core.Combat.Cards
             var p=new Payment{Play=attempt.Play,Definition=attempt.Definition,Debit=attempt.Debit,Effects=attempt.Steps.Count,Delayed=attempt.Delayed,Target=attempt.Target,TargetGeneration=attempt.TargetGeneration};
             if(transport==null || !transport.CurrentMembership.Connected || transport.CurrentMembership.IsHost)
             {
-                publicRows[(b.Scope,Identity(b.Owner,p.Play))]=new PublicCardPlay(b.Owner,p.Play,p.Definition,p.Debit,p.Effects,p.Delayed,p.Target,p.TargetGeneration);
+                var paid=new PublicCardPlay(b.Owner,p.Play,p.Definition,p.Debit,p.Effects,p.Delayed,p.Target,p.TargetGeneration);
+                publicRows[(b.Scope,Identity(b.Owner,p.Play))]=paid;RecordPayment?.Invoke(b.Scope,paid);
                 transport?.ProjectionsChanged();return;
             }
             if(transport.CurrentMembership.LocalMember!=b.Owner.Id)return;
