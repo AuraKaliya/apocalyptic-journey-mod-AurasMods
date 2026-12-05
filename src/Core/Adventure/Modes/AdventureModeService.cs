@@ -35,16 +35,16 @@ namespace Aura.Core.Adventure.Modes
         private NativeModes? native;
         private IAdventureModeApi? panelApi;
         internal AdventureModeService(ScopeCatalog scopes,RegistrationRegistry registrations,OperationCoordinator operations,SessionAccess host,string dataRoot,Action<string> log)
-        {this.scopes=scopes;registry=registrations;this.operations=operations;this.host=host;Log=log;commands=operations.Bind(host);}
+        {this.scopes=scopes;registry=registrations;this.operations=operations;this.host=host;Log=log;commands=operations.Bind(host);scopes.Changed+=ObserveModeScope;}
         internal IAdventureModeApi Bind(SessionAccess access)=>new Bound(this,access,registry.Bind(access));
         internal void AttachNative(){native??=new NativeModes(this);native.Attach();}
         internal void CloseScope(ScopeRef scope)
-        {foreach(var k in results.Keys.Where(k=>k.scope.Equals(scope)).ToArray())results.Remove(k);}
-        internal void Close(){native?.Detach();CloseNetwork();starts.Clear();frozen.Clear();results.Clear();}
+        {foreach(var k in results.Keys.Where(k=>k.scope.Equals(scope)).ToArray())results.Remove(k);
+         ReleaseModeScope(scope);}
+        internal void Close(){scopes.Changed-=ObserveModeScope;native?.Detach();CloseNetwork();starts.Clear();frozen.Clear();prepared.Clear();results.Clear();}
         internal ScopeRef ActiveScope=>scopes.OfKind(ScopeKind.Adventure).LastOrDefault() is {Kind:ScopeKind.Adventure} adventure?adventure:
             scopes.OfKind(ScopeKind.Lobby).LastOrDefault() is {Kind:ScopeKind.Lobby} lobby?lobby:scopes.Root;
-        private string Save {get{if(transport?.CurrentMembership.Connected==true&&!transport.CurrentMembership.IsHost&&replicaSave.Length!=0)return replicaSave;
-            var key=SaveIdentity?.Invoke();return string.IsNullOrEmpty(key)?replicaSave:key!;}}
+        private string Save=>IsRemote?(HasRemoteMode?replicaSave:""):SaveIdentity?.Invoke()??"";
         private static bool Id(string? id)=>id!=null && id.Length>0 && id.Length<=96 && id.All(c=>c>='A'&&c<='Z'||c>='a'&&c<='z'||c>='0'&&c<='9'||c=='_'||c=='-');
         private static string NativeId(string provider,string id)=>"AuraMode."+provider+"."+id;
         internal static Result<Unit> Ok()=>Result<Unit>.Success(Unit.Value);
@@ -86,8 +86,8 @@ namespace Aura.Core.Adventure.Modes
         internal Result<ModePlan> Plan(SessionAccess access,ScopeRef scope)
         {
             var ready=access.CheckRead(scope);if(!ready.IsSuccess)return Result<ModePlan>.Failure(ready.Error);
-            string mode=transport?.CurrentMembership.Connected==true&&!transport.CurrentMembership.IsHost&&replicaMode.Length!=0?replicaMode:CurrentMode?.Invoke()??"";
-            if(string.IsNullOrEmpty(mode))mode=replicaMode;if(string.IsNullOrEmpty(mode))mode="Normal";
+            string mode=IsRemote?(HasRemoteMode?replicaMode:"Normal"):CurrentMode?.Invoke()??"Normal";
+            if(string.IsNullOrEmpty(mode))mode="Normal";
             if(frozen.TryGetValue((Save,mode),out var selected))return Result<ModePlan>.Success(selected);
             var registered=Lookup(mode);
             if(registered!=null)return Result<ModePlan>.Success(registered);

@@ -27,6 +27,12 @@ namespace Aura.Core.Adventure.Modes
         private const string PatchId="Aura.Core.Adventure.Modes";
         private readonly Harmony patches=new Harmony(PatchId);
         private ModePlan? opening;
+        private bool needsSelection;
+        private MapManager? boundMap;
+        private IModeManager? installed;
+        private AdventureModeService.ModeLifetime? lifetime;
+        private ModePlan? installedPlan;
+        internal bool IsRemote=>NetworkClient.active&&!NetworkServer.active;
         private readonly HashSet<string> restored=new HashSet<string>(StringComparer.Ordinal);
         private readonly HashSet<string> freshlyCreated=new HashSet<string>(StringComparer.Ordinal);
         private bool collectingForLaunch;
@@ -47,6 +53,8 @@ namespace Aura.Core.Adventure.Modes
             ModHookRegistry.AddBefore("ModeChoiceUI.CreateNewSave",Creating);
             ModHookRegistry.AddBefore("ModeChoiceUI.StartLobby",InstallMode);
             ModHookRegistry.AddBefore("GameEntryUI.Init",InstallMode);
+            ModHookRegistry.AddBefore("GameApp.ReturnToMenu",ReturningToMenu);
+            ModHookRegistry.AddBefore("LobbyManager.QuitLobby",LeavingLobby);
             ModHookRegistry.AddAfter("ModeChoiceUI.CreateNewSave",Created);
             ModHookRegistry.AddBefore("ModeChoiceUI.ReturnGame",Resuming);
             ModHookRegistry.AddBefore("ModeChoiceUI.DeleteExistingSavesForMode",ProtectExisting);
@@ -71,12 +79,13 @@ namespace Aura.Core.Adventure.Modes
             ModHookRegistry.AddAfter("GameEntryUI.Init",LobbyChoices);
             ModHookRegistry.AddAfter("GameEntryUI.UpdateLobby",LobbyChoices);
         }
-        internal void Detach(){if(ReferenceEquals(current,this))current=null;patches.UnpatchAll(PatchId);if(MapManager.Instance?.ModeMapManager is ModeManagerProxy p)MapManager.Instance.ModeMapManager=p.Base;
+        internal void Detach(){if(ReferenceEquals(current,this))current=null;ReleaseSelection();patches.UnpatchAll(PatchId);
             foreach(var pair in serializing)pair.Key.modeType=pair.Value;serializing.Clear();foreach(var pair in protectedSaves)pair.Key.modeType=pair.Value;protectedSaves.Clear();}
         private static void Call(Action<NativeModes> f){var n=current;if(n==null)return;try{f(n);}catch(Exception e){n.World.Log("event=mode.native-rejected reason="+e.GetBaseException().Message);}}
         internal static string? Attr(SaveInfo? save)=>save?.GameVars!=null&&save.GameVars.TryGetValue(AdventureModeService.Marker,out var mode)?mode:null;
         private string Current()
         {
+            if(needsSelection||IsRemote)return "Normal";
             var save=GameSaveManager.GetNowSave();if(save!=null)return Attr(save)??save.modeType;
             if(opening!=null)return opening.ModeId;
             return NetworkClient.active&&!NetworkServer.active?"":GameEntryUI.selectedSave?.modeType??"Normal";
@@ -89,12 +98,31 @@ namespace Aura.Core.Adventure.Modes
             var tables=Singleton<GameConfigManager>.Instance;var row=tables.GetTable(TypeOf(slot))?.GetOneById(id);
             return row!=null && tables.DataConfigCache.ContainsKey(id) && (slot!=StartSlot.Familiar || row.TryGetValue("Bless",out var bless)&&tables.DataConfigCache.ContainsKey(bless));
         }
-        private static void Creating(ModHookContext c)=>Call(h=>{h.collectingForLaunch=false;h.opening=c.Arguments.FirstOrDefault() is string id?h.World.Lookup(id):null;h.restored.Clear();h.freshlyCreated.Clear();});
-        private static void Resuming(ModHookContext c)=>Call(h=>{h.collectingForLaunch=false;h.restored.Clear();h.freshlyCreated.Clear();h.opening=c.Arguments.FirstOrDefault() is string id?h.World.Lookup(id):null;if(h.opening!=null)RestoreCache(h.opening.ModeId);});
+        private static void Creating(ModHookContext c)=>Call(h=>h.Select(c));
+        private static void Resuming(ModHookContext c)=>Call(h=>{h.Select(c);if(h.opening!=null)RestoreCache(h.opening.ModeId);});
+        private void Select(ModHookContext context)
+        {
+            if(IsRemote)return;
+            World.NewSelection();ReleaseDispatcher();needsSelection=false;collectingForLaunch=false;
+            opening=context.Arguments.FirstOrDefault() is string id?World.Lookup(id):null;restored.Clear();freshlyCreated.Clear();
+        }
+        private static void ReturningToMenu(ModHookContext c)=>Call(h=>{if(c.Target is GameApp app&&app.HouseItem!=null&&!app.HouseItem.activeSelf)h.World.LeavingRoom();});
+        private static void LeavingLobby(ModHookContext c)=>Call(h=>h.World.LeavingRoom());
+        internal void ReleaseSelection(){needsSelection=true;opening=null;nativeOpening=null;collectingForLaunch=false;restored.Clear();freshlyCreated.Clear();ReleaseDispatcher();}
+        internal void ReleaseDispatcher()
+        {
+            var map=boundMap;var previous=installed;boundMap=null;installed=null;lifetime=null;installedPlan=null;
+            if(map!=null&&previous is ModeManagerProxy proxy&&ReferenceEquals(map.ModeMapManager,proxy))
+            {map.ModeMapManager=proxy.Base;World.Log("event=mode.native-restored previous="+proxy.Plan.ModeId);}
+        }
+        internal bool Owns(object candidate)=>ReferenceEquals(current,this)&&lifetime!=null&&World.Owns(lifetime)&&boundMap!=null&&
+            ReferenceEquals(boundMap,MapManager.Instance)&&ReferenceEquals(installed,candidate)&&ReferenceEquals(boundMap.ModeMapManager,candidate);
+        internal void ScopeOpened()=>EnsureDispatcher(MapManager.Instance);
         private static void InstallMode(ModHookContext c)=>Call(h=>h.Adopt());
         private static void Created(ModHookContext c)=>Call(h=>{h.Adopt();h.opening=null;});
         private void Adopt()
         {
+            if(IsRemote||needsSelection)return;
             var save=GameSaveManager.GetNowSave();if(save==null)return;
             var p=opening??World.Lookup(Attr(save)??save.modeType);if(p==null)return;
             save.GameVars[AdventureModeService.Marker]=p.ModeId;save.modeType=p.Spec.BaseMode;
@@ -119,7 +147,7 @@ namespace Aura.Core.Adventure.Modes
         private static void MapBefore(ModHookContext c)=>Call(h=>
         {
             if(!(c.Target is MapManager map)||!(c.Arguments.FirstOrDefault() is string id))return;
-            var p=h.World.Lookup(id);if(p==null)return;h.opening=p;
+            var approved=h.World.Plan(h.World.HostAccess,h.World.ActiveScope);if(!approved.IsSuccess||approved.Value.Provider=="Game"||approved.Value.ModeId!=id)return;var p=approved.Value;
             var go=GameObject.Find("ModeManager");if(go==null)return;
             IModeManager? parent=p.Spec.BaseMode=="Normal"?go.GetComponent<NormalMapManager>():p.Spec.BaseMode=="Teach"?go.GetComponent<TeachMapManager>():
                 p.Spec.BaseMode=="Slot"?go.GetComponent<SlotMachineManager>():go.GetComponent<SublimationManager>();
@@ -129,11 +157,15 @@ namespace Aura.Core.Adventure.Modes
         internal void EnsureDispatcher(MapManager? map)
         {
             if(map==null||map.ModeMapManager==null)return;
-            var chosen=World.Plan(World.HostAccess,World.ActiveScope);if(!chosen.IsSuccess||chosen.Value.Provider=="Game")return;
-            var p=chosen.Value;if(map.ModeMapManager is ModeManagerProxy proxy && proxy.Plan.ModeId==p.ModeId)return;
+            var life=World.CaptureLifetime();var chosen=World.Plan(World.HostAccess,World.ActiveScope);
+            if(life==null||!chosen.IsSuccess||chosen.Value.Provider=="Game"){ReleaseDispatcher();return;}
+            var p=chosen.Value;if(installed!=null&&Owns(installed)&&installedPlan?.ModeId==p.ModeId&&
+                installedPlan.Revision.Equals(p.Revision)&&lifetime!.Adventure.Equals(life.Adventure))return;
+            ReleaseDispatcher();
             var parent=map.ModeMapManager is ModeManagerProxy old?old.Base:map.ModeMapManager;
             if(p.Spec.BaseMode=="Normal")map.ModeMapManager=new ModeManagerProxy(this,p,parent);
             else {map.ModeMapManager=parent;AttachConcrete(parent.GetType());}
+            installed=map.ModeMapManager;installedPlan=p;lifetime=life;boundMap=map;
             World.Log("event=mode.dispatched mode="+p.ModeId+" hostBase="+parent.GetType().Name+" level="+parent.Level);
         }
         private static void BeforeStartRole(ModHookContext c)=>Call(h=>

@@ -24,6 +24,7 @@ namespace Aura.Core.Adventure.Modes
         public bool EnableWheelBattleForMultiEnemy()=>Base.EnableWheelBattleForMultiEnemy();
         private ModeDecision Dispatch(ModeSection section,string method,string? type=null,string? id=null)
         {
+            if(!host.Owns(this))return new ModeDecision(true,type,id);
             var answer=host.World.Decide(Plan,section,method,type,id);
             host.World.Log($"event=mode.node mode={Plan.ModeId} section={section} method={method} behavior={Plan.Section(section).Behavior} native={answer.CallBase}");
             return answer;
@@ -44,7 +45,7 @@ namespace Aura.Core.Adventure.Modes
         public void SetReward(BattleRewardsUI ui){if(Dispatch(ModeSection.BattleReward,"SetReward").CallBase)Base.SetReward(ui);}
         public void SetRewardType(string value){var d=Dispatch(ModeSection.BattleReward,"SetRewardType",id:value);if(d.CallBase)Base.SetRewardType(d.NodeId??value);}
         public bool WinTheGame(){var d=Dispatch(ModeSection.Ending,"WinTheGame");return d.Terminal??(d.CallBase&&Base.WinTheGame());}
-        public RoleTable InitRoleTable(RoleTable row)=>host.Initialized(Base.InitRoleTable(row));
+        public RoleTable InitRoleTable(RoleTable row){var normal=Base.InitRoleTable(row);return host.Owns(this)?host.Initialized(normal):normal;}
         public void CardCountSet(RoleTable row)=>Base.CardCountSet(row);
     }
 }

@@ -23,7 +23,12 @@ namespace Aura.Core.Adventure.Events
         private NativeEventWindow? current;
         private readonly ConditionalWeakTable<EventUI,object> returned=new ConditionalWeakTable<EventUI,object>();
         private readonly ConditionalWeakTable<EventUI,object> retired=new ConditionalWeakTable<EventUI,object>();
-        private readonly ConditionalWeakTable<ShopUI,EventUI> shopOwners=new ConditionalWeakTable<ShopUI,EventUI>();
+        private sealed class ShopOrigin
+        {
+            internal readonly EventUI? View;internal readonly NativeEventWindow? Page;
+            internal ShopOrigin(EventUI? view,NativeEventWindow? page){View=view;Page=page;}
+        }
+        private readonly ConditionalWeakTable<ShopUI,ShopOrigin> shopOwners=new ConditionalWeakTable<ShopUI,ShopOrigin>();
         private ShopUI? closingShop;
         internal NativeEventHooks(AdventureEventService service,Action<string> log)
         {this.service=service;this.log=log;live=this;
@@ -45,9 +50,10 @@ namespace Aura.Core.Adventure.Events
             var owner=live;if(owner==null)return true;
             try
             {
-                if(owner.current!=null&&!owner.current.Matches(__instance))owner.Retire(owner.current.View);
-                owner.current?.Release();owner.current=new NativeEventWindow(__instance,owner.service);
-                __state=owner.service.Open(owner.current);return !__state;
+                owner.service.End();var next=new NativeEventWindow(__instance,owner.service);owner.current=next;
+                __state=owner.service.Open(next);
+                if(!owner.service.OwnsWindow(next)&&ReferenceEquals(owner.current,next)){owner.current=null;next.Release();}
+                return !__state;
             }
             catch(Exception ex){owner.current?.Release();owner.current=null;owner.service.End();owner.log("event=event.native-read-failed reason="+ex.GetBaseException().Message);return true;}
         }
@@ -55,28 +61,40 @@ namespace Aura.Core.Adventure.Events
         {var owner=live;if(owner?.current?.Matches(__instance)!=true||__state)return;owner.service.BindOriginal(owner.current);}
         private static bool BeforeMapReturn(EventUI __instance)
         {var owner=live;if(owner==null)return true;
+            var window=owner.current;
+            if(owner.closingShop!=null&&owner.shopOwners.TryGetValue(owner.closingShop,out var shop)&&
+               (!ReferenceEquals(shop.View,__instance)||shop.Page!=null&&(!ReferenceEquals(shop.Page,window)||!owner.service.OwnsWindow(shop.Page))))return false;
             if(owner.retired.TryGetValue(__instance,out _)||owner.returned.TryGetValue(__instance,out _))return false;
-            if(owner.closingShop!=null&&owner.shopOwners.TryGetValue(owner.closingShop,out var original)&&!ReferenceEquals(original,__instance))return false;
-            owner.returned.Add(__instance,new object());var window=owner.current;
-            if(window!=null&&window.Matches(__instance))window.Leaving=true;return true;}
-        private void Retire(EventUI view){retired.GetValue(view,_=>new object());}
+            if(window==null||!window.Matches(__instance)||!owner.service.OwnsWindow(window))return true;
+            owner.returned.Add(__instance,new object());window.Leaving=true;return true;}
+        internal void AcceptWindow(NativeEventWindow next)
+        {if(ReferenceEquals(current,next)){retired.Remove(next.View);returned.Remove(next.View);}}
+        internal void ReleaseWindow(NativeEventWindow previous)
+        {
+            previous.Release();
+            if(ReferenceEquals(current,previous))current=null;
+            if(current==null||!current.Matches(previous.View))retired.GetValue(previous.View,_=>new object());
+        }
         private static void ClosingWindow(Witch.UI.UIBase __instance)
         {
             var owner=live;if(owner==null||!(__instance is EventUI view))return;
-            owner.Retire(view);
             if(owner.current?.Matches(view)!=true)return;
-            owner.current.Release();owner.current=null;owner.service.End();
+            owner.service.End();
         }
         private static void OpenedWindow(Witch.UI.UIBase __instance)
         {
             if(live==null)return;
-            if(__instance is ShopUI shop&&live.current!=null)live.shopOwners.GetValue(shop,_=>live.current.View);
+            if(__instance is ShopUI shop)live.shopOwners.GetValue(shop,_=>
+            {
+                var source=Witch.UI.UIManager.Instance?.GetUI<EventUI>("EventUI");var page=live.current;
+                return new ShopOrigin(source,page!=null&&ReferenceEquals(source,page.View)&&live.service.OwnsWindow(page)?page:null);
+            });
         }
         private static void BeforeShopClose(ShopUI __instance,ref ShopUI? __state)
         {if(live!=null){__state=live.closingShop;live.closingShop=__instance;}}
         private static void AfterShopClose(ShopUI? __state){if(live!=null)live.closingShop=__state;}
         private static void BeforeDestroy(EventUI __instance)
-        {var owner=live;if(owner==null)return;owner.Retire(__instance);if(owner.current?.Matches(__instance)!=true)return;owner.current.Release();owner.current=null;owner.service.End();}
+        {var owner=live;if(owner?.current?.Matches(__instance)==true)owner.service.End();}
         public void Dispose(){if(live==this)live=null;patches.UnpatchAll(PatchId);current?.Release();current=null;}
     }
 
@@ -126,7 +144,7 @@ namespace Aura.Core.Adventure.Events
         }
         private void Bind(ButtonManager button,Action action)
         {button.onClick.RemoveAllListeners();button.onClick=new UnityEvent();button.onClick.AddListener(()=>{if(!released)action();});touched.Add(button);}
-        internal void Release(){released=true;foreach(var button in touched)if(button!=null)button.onClick.RemoveAllListeners();foreach(var item in extras)if(item!=null)UnityEngine.Object.Destroy(item);extras.Clear();touched.Clear();buttons.Clear();}
+        internal void Release(){if(released)return;released=true;foreach(var button in touched)if(button!=null)button.onClick.RemoveAllListeners();foreach(var item in extras)if(item!=null)UnityEngine.Object.Destroy(item);extras.Clear();touched.Clear();buttons.Clear();}
         public void Show(EventPageModel model,Action<string> choose)
         {
             var selector=Selector;var native=(List<Tuple<string,string>>)NativeChoices.GetValue(view);

@@ -98,6 +98,7 @@ namespace Aura.Core.Adventure.Events
             var open=host.OpenInteraction(parents[0],host.LocalPlayer,"Event/"+pageId);
             if(!open.IsSuccess){window=null;return false;}
             var model=new EventPageModel(pageId,actual.Definition,parents[0],open.Value,host.LocalPlayer,actual.Options(),actual.NativeBranches());page=model;
+            if(actual is NativeEventWindow bound)native?.AcceptWindow(bound);
             var begun=control.BeginOperation(new OperationRequest(model.Interaction,"options/"+pageId,model.Owner,"Adventure.EventOptions"));
             if(!begun.IsSuccess||!begun.Value.IsNew)return false;
             var frame=registry.Capture(model.Interaction,begun.Value.Operation,new Revision(model.Version),actual.Definition);
@@ -271,8 +272,10 @@ namespace Aura.Core.Adventure.Events
             {published[p.Id]=id;network.ProjectionsChanged();}
             else if(result.Value.Status==EventChoiceState.WaitingForParty)followed.Add(session);
         }
-        internal void End(){var old=page;page=null;window=null;if(old!=null&&scopes.IsLive(old.Interaction))scopes.Close(old.Interaction);}
-        private void ScopeClosed(ScopeRef scope){if(page?.Interaction.Equals(scope)==true){page=null;window=null;}
+        internal bool OwnsWindow(IEventWindow candidate)=>ReferenceEquals(window,candidate)&&page!=null&&scopes.IsLive(page.Interaction);
+        private void ReleaseWindow(){var old=window;page=null;window=null;if(old is NativeEventWindow view)native?.ReleaseWindow(view);}
+        internal void End(){var old=page;ReleaseWindow();if(old!=null&&scopes.IsLive(old.Interaction))scopes.Close(old.Interaction);}
+        private void ScopeClosed(ScopeRef scope){if(page?.Interaction.Equals(scope)==true)ReleaseWindow();
             if(scope.Kind==ScopeKind.Adventure){visits.Clear();results.Clear();ballots.Clear();decisions.Clear();published.Clear();replicated.Clear();
                 hostSessions.Clear();peerSessions.Clear();followed.Clear();tickets.Clear();sharedSave="";} }
         // Filenames are lookup keys for legacy Windows Mono. The record retains and checks each full identity.

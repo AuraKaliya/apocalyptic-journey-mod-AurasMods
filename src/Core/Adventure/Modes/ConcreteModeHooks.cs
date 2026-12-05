@@ -39,9 +39,7 @@ namespace Aura.Core.Adventure.Modes
         }
         private static ModePlan? ConcretePlan(object instance)
         {
-            var live=current;if(live==null||!ReferenceEquals(MapManager.Instance?.ModeMapManager,instance))return null;
-            var plan=live.World.Plan(live.World.HostAccess,live.World.ActiveScope);
-            return plan.IsSuccess&&plan.Value.Provider!="Game"&&plan.Value.Spec.BaseMode!="Normal"?plan.Value:null;
+            var live=current;return live!=null&&live.Owns(instance)?live.installedPlan:null;
         }
         private static bool ConcreteMethod(object __instance,MethodBase __originalMethod)
         {

@@ -44,7 +44,7 @@ namespace Aura.Core.Adventure.Modes
         }
         private string observedRoom="";
         private void MembershipChanged(NetworkMembership next)
-        {if(observedRoom!=next.RoomId){if(!next.IsHost){replicaSave="";replicaMode="";}observedRoom=next.RoomId;}if(next.IsHost)transport?.ProjectionsChanged();}
+        {if(observedRoom!=next.RoomId){if(observedRoom.Length!=0)InvalidateMode();else ClearReplica();observedRoom=next.RoomId;}if(next.IsHost)transport?.ProjectionsChanged();}
         private void CloseNetwork(){if(transport!=null)transport.MembershipChanged-=MembershipChanged;projection?.Dispose();netOwner?.Close();transport=null;}
         internal IReadOnlyDictionary<string,string> SnapshotNetwork(ScopeRef scope,string recipient)
         {
@@ -64,7 +64,8 @@ namespace Aura.Core.Adventure.Modes
         private void ApplyNetwork(ScopeRef scope,IReadOnlyDictionary<string,string?> delta)
         {
             if(delta.TryGetValue("mode",out string? mapping) && mapping!=null)
-            {var mode=JObject.Parse(mapping);replicaMode=(string)mode["id"]!;replicaSave=(string)mode["save"]!;native?.EnsureDispatcher(MapManager.Instance);}
+            {var mode=JObject.Parse(mapping);if(!BindRemote(scope,(string)mode["id"]!,(string)mode["save"]!))return;native?.ScopeOpened();}
+            if(!HasRemoteMode)return;
             foreach(var item in delta.Where(x=>x.Key.StartsWith("member.",StringComparison.Ordinal)&&x.Value!=null))
             {
                 var row=JObject.Parse(item.Value!);string id=(string)row["owner"]!;
