@@ -98,6 +98,8 @@ namespace Aura.Core.Hosting.Modules
             CheckSharedAssembly(files, "Runtime/Aura.Core.Api.dll", "api", "Aura.Core.Api", bundledApi);
             CheckSharedAssembly(files, "Runtime/Aura.Core.dll", "core", "Aura.Core", bundledCore);
             CheckSharedAssembly(files, "Runtime/Aura.Foundation.dll", "foundation", "Aura.Foundation", null);
+            if (bundledCore >= new Version(0, 1, 5, 0))
+                CheckSharedAssembly(files, "Runtime/0Harmony.dll", "dependency", "0Harmony", new Version(2, 4, 2, 0));
             FileWithRole(files, "Scripts/Entry.dll", "entry");
             var moduleIds = new HashSet<string>(StringComparer.Ordinal);
             var modules = new List<ModuleDeclaration>();

@@ -9,6 +9,11 @@ using Aura.Core.Registration;
 using Aura.Core.Inventory;
 using Aura.Core.Rewards;
 using Aura.Core.Shop;
+using Aura.Core.Api.Combat.Cards;
+using Aura.Core.Api.Combat.Effects;
+using Aura.Core.Combat.Cards;
+using Aura.Core.Combat.Effects;
+using Aura.Core.Simulation;
 using Aura.Core.Api.Rewards;
 using Aura.Core.Api.Shop;
 using Aura.Core.Networking.Commands;
@@ -36,6 +41,9 @@ namespace Aura.Core.Hosting.Modules
         internal readonly InventoryService Inventory;
         internal readonly RewardService Rewards;
         internal readonly ShopService Shops;
+        internal readonly CombatCardService Cards;
+        internal readonly CombatEffectsService Effects;
+        internal readonly SimulationService Simulation;
         internal readonly NetworkActionService NetworkActions;
         internal readonly ConsistencyService Consistency;
         internal readonly SettingsService Settings;
@@ -56,11 +64,17 @@ namespace Aura.Core.Hosting.Modules
             Files = new SystemFileStore(dataRoot, Operations);
             NetworkActions=new NetworkActionService(Scopes,Operations,log);
             var points = new RegistrationPoint[] { CoreLifecyclePoints.BeforeBattleOpen, CoreLifecyclePoints.AfterOpen,
-                CoreLifecyclePoints.AfterClose, ShopPoints.BeforeShelf, ShopPoints.BeforeTrade, ShopPoints.AfterTrade };
-            Registrations = new RegistrationRegistry(Scopes.Contains, log, points.Concat(BattleRewardPoints.All).ToArray());
+                CoreLifecyclePoints.AfterClose, ShopPoints.BeforeShelf, ShopPoints.BeforeTrade, ShopPoints.AfterTrade,
+                CombatEffectPoints.DamageInput, CombatEffectPoints.DamageApplication, CombatEffectPoints.DamageSettled,
+                CombatEffectPoints.HealSettled, CombatEffectPoints.BuffSettled, CombatEffectPoints.ActionSettled, CombatEffectPoints.UnitRetired };
+            Registrations = new RegistrationRegistry(Scopes.Contains, log, points.Concat(BattleRewardPoints.All).Concat(CombatCardPoints.All).ToArray());
             Rewards = new RewardService(Scopes, Registrations, Operations, host, log, dataRoot);
             Tables = new TableStore(Operations, log);
             Random = new RandomStreams(Operations, log);
+            Cards = new CombatCardService(Scopes, Registrations, Operations, host, dataRoot, log);
+            Cards.AttachNetwork(NetworkActions);
+            Effects = new CombatEffectsService(Scopes, Operations, Registrations, Random, log);
+            Simulation = new SimulationService(Scopes);
             Inventory = new InventoryService(dataRoot, Operations, log);
             Content = new ContentCatalog(dataRoot,log);
             Consistency = new ConsistencyService(dataRoot, Content.BindResources(host), Scopes.Root, log);
@@ -100,6 +114,7 @@ namespace Aura.Core.Hosting.Modules
                 Registrations.CloseScope(scope);
                 Content.CloseScope(scope);
                 Inventory.CloseScope(scope);
+                Cards.CloseScope(scope);
                 Rewards.CloseScope(scope);
             };
             Scopes.Changed += PublishLifecycle;
@@ -156,12 +171,25 @@ namespace Aura.Core.Hosting.Modules
             if (!result.IsSuccess) Log("event=scope.append-rejected operation=" + start.Value.Operation + " reason=" + result.Error.Message);
         }
 
+        internal void AttachCombat()
+        {
+            Cards.AttachNative();
+            Effects.AttachNative();
+            Simulation.AttachNative(new NativeSimulationSource(Cards.Bind(host), Cards.GetBattleCardId, scope => Registrations.HasHook(scope,
+                CombatEffectPoints.DamageInput, CombatEffectPoints.DamageApplication, CombatEffectPoints.DamageSettled,
+                CombatEffectPoints.HealSettled, CombatEffectPoints.BuffSettled, CombatEffectPoints.ActionSettled, CombatEffectPoints.UnitRetired,
+                CombatCardPoints.PlayInput, CombatCardPoints.Played, CombatCardPoints.EffectStarted, CombatCardPoints.EffectResolved)));
+        }
+
         internal void Close()
         {
             Scopes.Changed -= PublishLifecycle;
             Content.ResourcesChanged -= Settings.ResourcesChanged;
             Content.ResourcesChanged -= Consistency.RefreshLocal;
             Consistency.LeaveRoom();
+            Simulation.Close();
+            Effects.Close();
+            Cards.Close();
             Inventory.Close();
             Shops.Close();
             Rewards.Close();

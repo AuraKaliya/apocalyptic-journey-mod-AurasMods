@@ -8,6 +8,9 @@ using Aura.Core.Api.Content;
 using Aura.Core.Api.Inventory;
 using Aura.Core.Api.Rewards;
 using Aura.Core.Api.Shop;
+using Aura.Core.Api.Combat.Cards;
+using Aura.Core.Api.Combat.Effects;
+using Aura.Core.Api.Simulation;
 using Aura.Core.Api.Settings;
 using Aura.Core.Api.Networking;
 using Aura.Core.Api.Networking.Consistency;
@@ -31,6 +34,9 @@ namespace Aura.Core.Hosting.Modules
             ["Adventure.Inventory"] = typeof(IInventoryApi),
             ["Rewards.Battle"] = typeof(IRewardApi),
             ["Adventure.Shop"] = typeof(IShopApi),
+            ["Combat.Cards"] = typeof(ICombatCardApi),
+            ["Combat.Effects"] = typeof(ICombatEffectsApi),
+            ["Combat.Simulation"] = typeof(ISimulationApi),
             ["Networking.Actions"] = typeof(INetworkActionApi),
             ["Networking.Consistency"] = typeof(IRoomConsistencyApi),
             ["Settings.Personal"] = typeof(ISettingsApi),
@@ -63,6 +69,9 @@ namespace Aura.Core.Hosting.Modules
                 [typeof(IInventoryApi)] = world.Inventory.Bind(access),
                 [typeof(IRewardApi)] = world.Rewards.Bind(access),
                 [typeof(IShopApi)] = world.Shops.Bind(access),
+                [typeof(ICombatCardApi)] = world.Cards.Bind(access),
+                [typeof(ICombatEffectsApi)] = world.Effects.Bind(access),
+                [typeof(ISimulationApi)] = world.Simulation.Bind(access),
                 [typeof(ISettingsApi)] = world.Settings.Bind(access),
                 [typeof(IChoiceApi)] = world.Choices.Bind(access),
                 [typeof(IViewApi)] = world.Views.Bind(access),

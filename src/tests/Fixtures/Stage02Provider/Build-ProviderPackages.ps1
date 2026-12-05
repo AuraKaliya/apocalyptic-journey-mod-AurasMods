@@ -50,6 +50,13 @@ try {
         [void][IO.Directory]::CreateDirectory((Join-Path $package 'Runtime'))
         $hashes = [Collections.Generic.List[object]]::new()
         $assemblies = [ordered]@{ entry="$name.Entry"; api='Aura.Core.Api'; foundation='Aura.Foundation'; core='Aura.Core'; product="$name.Runtime" }
+        if ($coreVersion -ge [version]'0.1.5') {
+            $assemblies.dependency='0Harmony'
+            $licenses=[IO.Directory]::CreateDirectory((Join-Path $package 'Licenses')).FullName
+            $license=Join-Path $licenses 'Harmony.txt'
+            Copy-Item -LiteralPath (Join-Path $repo 'src/Foundation/ThirdParty/Harmony/LICENSE.txt') -Destination $license
+            $hashes.Add([ordered]@{path='Licenses/Harmony.txt';role='resource';size=(Get-Item -LiteralPath $license).Length;sha256=(Get-FileHash -LiteralPath $license).Hash.ToLowerInvariant()})
+        }
         foreach ($role in $assemblies.Keys) {
             $asm = $assemblies[$role]
             $inputFile = if ($role -in 'entry','product') {

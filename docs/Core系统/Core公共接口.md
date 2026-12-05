@@ -119,6 +119,22 @@ public interface IOperationApi
 
 奖励写入后，可按原操作 ID 调用 `GetGrantReceipt`。`Observed` 表示当时实际观察到原生钱包或物品变动，`VerifiedAfterReopen` 表示重开存档后按原接收者和具体实例核实，`NeedsReconciliation` 表示仍缺少判定依据。`WalletNow` 和 `InstancesNow` 反映查询时的实值，可能已经受后续花费或移除影响。保留原操作凭据供对账，遇到待核状态时避免重复发放。[奖励写入凭据](../../src/Core/Rewards/RewardGrantJournal.cs)
 
+### SDK 0.1.5 的战斗牌区、效果与试算
+
+| 能力 | 从公开接口完成一次操作 |
+| --- | --- |
+| `Combat.Cards` · `ICombatCardApi` | 从冒险取得 `Battle` 作用域，以 `GetCardZones(battle, localPlayer)` 查询牌区、排队占位、容量及修订。`GetLegalCardActions` 返回每张真实手牌的可用性、允许目标、支付门槛和实际费用报价。保存 `BattleCardId` 以跨手牌、结算和弃牌定位该牌。`NativeInstanceId` 可用于原生数据对账。原位替换后，两张手牌可以共用同一份原生数据。 |
+| `Combat.Effects` · `ICombatEffectsApi` | `GetCombatSnapshot` 返回现场单位和层数归属，`SubscribeEvents` 订阅实际结算。`Submit` 按意图提交有序效果，已有事务也可暂存 `DealDamage`、`Heal`、`AddBuff` 或 `RemoveBuff`。以 `GetSettlement(battle, operation, step)` 读回某一段，以 `GetActionReceipt` 查询整组。核对实际变化时分别使用护盾、生命、层数的写前和写后值。 |
+| `Combat.Simulation` · `ISimulationApi` | 调用 `CaptureBattle(battle, localPlayer)` 捕获本机可见手牌与单位，牌堆公开数量。`CreateSimulation` 基于快照创建私有会话，`ListCandidates` 给出当前步可用的牌与目标。将候选和已知随机目标按顺序传给 `StepSimulation`。返回新快照、变化明细及实际使用的随机输入。遇到 `FirstGap` 时保留上一个完整状态，可用 `CompareStep` 和同一局的实况比对。退出用 `CloseSimulation` 释放。 |
+
+**出牌与入手。** 预览使用 `GetCardCostQuote`，提交时用同一报价创建 `CardPlayRequest`，在战斗事务中调用 `PlayCard`。提交后按原操作查询 `GetPlay`，取得一次 `PlayId`、实际能量差与各次效果步骤。指定取牌或生成牌可先 `PreviewHandEntry`，再用 `RequestHandEntry` 暂存，并通过 `GetHandEntry` 逐项核实实际去向。满手可沿用原生、保留来源、拒绝、改道、指定换出、限期等待、本场移除或指定已注册的具名策略。[牌区与费用契约](../../src/Core/Public/Combat/Cards/CombatCardContracts.cs)
+
+**费用与归属。** 修改费用时提交具名来源、目标列、选择器和时效。两列各自先合并加减，再将倍率相乘后向零取整一次，然后处理最高优先级固定值与上下限。同列冲突可从报价读取，取消或支付后按实际受理结果核销。对 Buff 逐笔比较请求和实加层数；一次伤害可以同时破盾和损血，同一张牌的复奏也可以对应多段实值。`DrawCounted` 对正式计次失败保留可查询回执。[战斗结算契约](../../src/Core/Public/Combat/Effects/CombatEffectsContracts.cs)
+
+**副本与联机可见性。** 用 `GetCardMutation` 查变换后的原位身份，或查副本的新身份及实际去向。等待中的副本使用受理时的源定义。用 `GetCostConsumption` 按操作查询本次核销的费用来源。房间成员以 `GetPublishedPlays` 读取经主机确认的玩家、出牌 ID、定义、实际支付与已执行段数。手牌实例、私人报价和当前能量由所属玩家读取。[牌区与费用契约](../../src/Core/Public/Combat/Cards/CombatCardContracts.cs)
+
+**试算的证据边界。** 模拟冻结已读牌脚本、资格、实扣与单位参数。支持的字面效果逐段推进，缺少触发器、宿主续步或已知随机选择时返回第一个缺口和原因。每个会话只接受自己当前步骤生成的候选。原战斗结束后，只要同一模块和本机玩家仍有效，冻结快照仍可用于逐步比对。差异包括实值、目标、可用性、手牌位置与 Buff 变化。[隔离试算契约](../../src/Core/Public/Simulation/SimulationContracts.cs)
+
 ### 声明、数据变更与后续步骤
 
 ```csharp

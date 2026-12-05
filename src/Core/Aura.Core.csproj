@@ -5,11 +5,13 @@
     <Reference Include="com.rlabrecque.steamworks.net" HintPath="$(GameManagedDir)/com.rlabrecque.steamworks.net.dll" Private="false" />
     <ProjectReference Include="../Foundation/Aura.Foundation.csproj" />
     <ProjectReference Include="Public/Aura.Core.Api.csproj" />
+    <Reference Include="0Harmony" HintPath="../Foundation/ThirdParty/Harmony/0Harmony.dll" Private="true" />
     <Reference Include="Newtonsoft.Json" HintPath="$(GameManagedDir)/Newtonsoft.Json.dll" Private="false" />
     <Reference Include="System.Reflection.Metadata" HintPath="$(GameManagedDir)/System.Reflection.Metadata.dll" Private="false" />
     <Reference Include="System.Collections.Immutable" HintPath="$(GameManagedDir)/System.Collections.Immutable.dll" Private="false" />
     <Reference Include="Witch" HintPath="$(GameManagedDir)/Witch.dll" Private="false" />
     <Reference Include="Witch.Core" HintPath="$(GameManagedDir)/Witch.Core.dll" Private="false" />
+    <Reference Include="DOTween" HintPath="$(GameManagedDir)/DOTween.dll" Private="false" />
     <Reference Include="Plugins" HintPath="$(GameManagedDir)/Plugins.dll" Private="false" />
     <Reference Include="Loxodon.Framework.Obfuscation" HintPath="$(GameManagedDir)/Loxodon.Framework.Obfuscation.dll" Private="false" />
     <Reference Include="UnityEngine.CoreModule" HintPath="$(GameManagedDir)/UnityEngine.CoreModule.dll" Private="false" />

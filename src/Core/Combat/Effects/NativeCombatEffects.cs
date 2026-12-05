@@ -1,0 +1,294 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using Aura.Core.Api.Combat.Effects;
+using Aura.Core.Api.Operations;
+using HarmonyLib;
+using UnityEngine;
+using Witch.UI.Window;
+
+namespace Aura.Core.Combat.Effects
+{
+    internal sealed class NativeCombatEffects : MonoBehaviour
+    {
+        private const string PatchId="Aura.Core.Combat.Effects";
+        private static NativeCombatEffects? current;
+        private CombatEffectsService service=null!;
+        private Harmony harmony=null!;
+        private Action<string> log=null!;
+        private static Issued? issued;
+        private static Frame? top;
+        private static Writer? writing;
+        private static Script? script;
+        private static int signalDepth;
+        private static StatusManager? checkingDeath;
+        internal static bool Available=>current!=null&&current.enabled;
+        private sealed class Issued
+        {internal readonly CombatCapture Capture;internal bool Entered;internal Issued(CombatCapture c)=>Capture=c;}
+        private sealed class Frame
+        {
+            internal CombatCapture Capture=null!;
+            internal StatusManager Target=null!;
+            internal Frame? Parent;
+            internal bool Owned,ActionRoot;
+            internal int SettingLevel;
+            internal int SignalDepth;
+        }
+        private sealed class Writer
+        {
+            internal CombatField Field;internal int Before,Desired,Children;
+            internal StatusManager Target=null!;internal Writer? Parent;internal Frame? Frame;
+            internal bool Standalone;
+        }
+        private sealed class Script
+        {
+            internal Script? Previous;internal string Source="",Origin="",RequestedType="";
+            internal int? Requested;internal StatusManager? Actor;internal OperationId Operation;internal int? Expected;internal int Observed;
+        }
+        internal static NativeCombatEffects Attach(CombatEffectsService service,Action<string> log)
+        {
+            var go=new GameObject("Aura.Core.CombatEffects");DontDestroyOnLoad(go);
+            var hooks=go.AddComponent<NativeCombatEffects>();hooks.service=service;hooks.log=log;
+            hooks.harmony=new Harmony(PatchId);
+            try
+            {
+                hooks.Patch(typeof(StatusManager),"Hit",new[]{typeof(int),typeof(string),typeof(string),typeof(string)},nameof(Hit),nameof(End));
+                hooks.Patch(typeof(StatusManager),"Heal",new[]{typeof(int),typeof(string)},nameof(Heal),nameof(End));
+                hooks.Patch(typeof(StatusManager),"Resurrection",new[]{typeof(int)},nameof(Resurrect),nameof(End));
+                hooks.Patch(typeof(StatusManager),"CheckDead",new[]{typeof(bool)},nameof(CheckDeath),nameof(CheckedDeath));
+                hooks.Patch(typeof(StatusManager),"EnemyDead",new[]{typeof(float)},nameof(RemovingEnemy),nameof(RemovedEnemy));
+                hooks.Patch(typeof(CustomDamageType),"ApplyDamage",null,nameof(Application));
+                hooks.Patch(typeof(CustomDamageType),"ApplyHeal",null,nameof(HealApplied));
+                hooks.harmony.Patch(AccessTools.Method(typeof(StatusManager),"UnDamageCalucate"),postfix:new HarmonyMethod(typeof(NativeCombatEffects),nameof(Resisted)));
+                foreach(var field in new[]{"CurHp","MaxHp","Defend"})hooks.Patch(typeof(StatusManager),"set_"+field,new[]{typeof(int)},nameof(Write),nameof(Written));
+                hooks.PatchSignals();
+                hooks.Patch(typeof(BuffBarUI),"AddBuff",new[]{typeof(string),typeof(int)},nameof(Add),nameof(End));
+                hooks.Patch(typeof(BuffBarUI),"AddBuff",new[]{typeof(IBuffItemConfig)},nameof(AddConfig),nameof(End));
+                hooks.Patch(typeof(BuffBarUI),"RemoveBuff",new[]{typeof(string)},nameof(Remove),nameof(End));
+                hooks.Patch(typeof(BuffItemConfig),"set_Level",new[]{typeof(int)},nameof(Level),nameof(LevelDone));
+                hooks.Patch(typeof(BuffItem),"ClearBuff",Type.EmptyTypes,nameof(Clear),nameof(End));
+                foreach(string name in new[]{"Damage","OnlineDamage","AddBuff","RemoveBuff","ChangeHp","PureChangeHp"})
+                    hooks.Patch(typeof(ScriptExecutor),name,null,nameof(BeginScript),nameof(EndScript));
+                current=hooks;log("event=combat.hooks status=attached game=25641160");
+            }
+            catch(Exception ex){hooks.harmony.UnpatchAll(PatchId);hooks.enabled=false;Destroy(go);log("event=combat.hooks status=unavailable reason="+ex.GetBaseException().Message);}
+            return hooks;
+        }
+        private void Patch(Type type,string name,Type[]? args,string prefix,string? finish=null)
+        {
+            var target=AccessTools.Method(type,name,args)??throw new MissingMethodException(type.FullName,name);
+            harmony.Patch(target,prefix:new HarmonyMethod(typeof(NativeCombatEffects),prefix),
+                finalizer:finish==null?null:new HarmonyMethod(typeof(NativeCombatEffects),finish));
+        }
+        private void PatchSignals()
+        {
+            Type signal=typeof(Witch.Core.Event.EventInfo);
+            var prefix=new HarmonyMethod(typeof(NativeCombatEffects),nameof(BeforeSignal));
+            var finish=new HarmonyMethod(typeof(NativeCombatEffects),nameof(AfterSignal));
+            foreach(var method in signal.GetMethods().Where(m=>m.Name=="Execute"))
+            {
+                if(!method.IsGenericMethodDefinition){harmony.Patch(method,prefix:prefix,finalizer:finish);continue;}
+                foreach(var payload in new[]{typeof(HurtData),typeof(HealData),typeof(OutHealData),typeof(TrueData)})
+                    harmony.Patch(method.MakeGenericMethod(payload),prefix:prefix,finalizer:finish);
+            }
+        }
+        private static void BeforeSignal(out bool __state){__state=top!=null;if(__state)signalDepth++;}
+        private static void AfterSignal(bool __state){if(__state)signalDepth--;}
+        internal static void Issue(CombatCapture capture,Action native)
+        {
+            var before=issued;issued=new Issued(capture);
+            try{native();}finally{issued=before;}
+        }
+        private void Update()=>service.FlushFacts();
+        internal void NotifyDrawFailure(string reason)
+        {
+            try{Witch.UI.UIManager.Instance?.GetUI<CaptionUI>("CaptionUI")?.ShowCaption("抽取失败："+reason,CaptionStyle.Top,3f,1.5f,3);}
+            catch(Exception ex){log("event=combat.draw-notice-unavailable reason="+ex.GetBaseException().Message);}
+        }
+        internal void Dispose()
+        {
+            if(ReferenceEquals(current,this))current=null;enabled=false;harmony?.UnpatchAll(PatchId);
+            top=null;writing=null;issued=null;script=null;Destroy(gameObject);
+        }
+        private static Frame? Start(StatusManager? target,StatusManager? actor,CombatEffectKind kind,string source,string type,int? amount)
+        {
+            try{return StartTracked(target,actor,kind,source,type,amount);}
+            catch(Exception ex){current?.log("event=combat.observation-unavailable reason="+ex.GetBaseException().Message);return null;}
+        }
+        private static Frame? StartTracked(StatusManager? target,StatusManager? actor,CombatEffectKind kind,string source,string type,int? amount)
+        {
+            var driver=current;if(driver==null||!driver.service.CanObserve||target==null||target.IsApplyingAuthoritativeStatus||!driver.service.CurrentBattle.HasValue)return null;
+            var original=issued;var capture=original?.Capture;
+            bool owned=original!=null&&!original.Entered&&ReferenceEquals(capture!.Before.Identity,target)&&capture.Result.Kind==kind&&
+                (kind!=CombatEffectKind.Damage||(source==capture.Result.Source.DefinitionId&&actor?.InstanceId==capture.Result.Source.Executor?.InstanceId));
+            bool actionRoot=false;
+            if(owned)
+            {
+                original!.Entered=true;
+                // Attack listeners can change state before Hit consumes its actual input.
+                var atEntry=NativeCombatHost.Read(target);
+                capture!.Result.HealthBefore=atEntry.Hp;capture.Result.MaxHealthBefore=atEntry.Max;capture.Result.ShieldBefore=atEntry.Shield;
+                capture.LastBuffLevel=capture.Result.BuffBefore=atEntry.Level(capture.Result.ActualType);
+            }
+            else
+            {
+                var ids=driver.service.NextNative(script?.Operation.Value??top?.Capture.Result.Operation.Value);
+                var executor=actor??script?.Actor;
+                capture=driver.service.NativeStart(ids.Operation,ids.Step,top?.Capture.Result.Step,kind,
+                    string.IsNullOrEmpty(source)?script?.Source??"":source,script?.Origin??"native",executor==null?null:NativeCombatHost.Read(executor),
+                    NativeCombatHost.Read(target),type,amount);
+                if(capture==null)return null;
+                if(script!=null)script.Observed++;
+                actionRoot=script==null&&top==null;
+            }
+            var frame=new Frame{Parent=top,Target=target,Capture=capture!,Owned=owned,ActionRoot=actionRoot,SignalDepth=signalDepth};
+            top=frame;return frame;
+        }
+        private static void Hit(StatusManager __instance,ref int __0,ref string __1,string __2,string __3,out Frame? __state)
+        {
+            __state=null;if(current==null||FightManager.Instance==null)return;
+            FightManager.Instance.statuses.TryGetValue(__3??"",out var actor);
+            __state=Start(__instance,actor,CombatEffectKind.Damage,__2,__1,script?.Requested);
+            if(__state==null)return;
+            var receipt=__state.Capture.Result;
+            if(!__state.Owned&&script?.RequestedType.Length>0)receipt.RequestedType=script.RequestedType;
+            __state.Capture.Input(ref __0,ref __1);
+            if(actor==null||__instance.statusBarObj==null)return;
+            int filtered=__0;
+            if(!string.IsNullOrEmpty(__2)&&__instance.DamageFilter.TryGetValue(__2,out var sourceReduction))filtered=(int)(filtered*(100f-sourceReduction)/100f);
+            if(__instance.DamageFilter.TryGetValue(__1,out var typeReduction))filtered=(int)(filtered*(100f-typeReduction)/100f);
+            receipt.Filtered=filtered;receipt.Confirmed|=CombatEvidence.Filtered;
+        }
+        private static void Heal(StatusManager __instance,int __0,string __1,out Frame? __state)=>
+            __state=Start(__instance,null,CombatEffectKind.Heal,"",__1,__0);
+        private static void Resurrect(StatusManager __instance,int __0,out Frame? __state)=>
+            __state=Start(__instance,null,CombatEffectKind.Resurrected,"","Resurrection",__0);
+        private static void CheckDeath(StatusManager __instance,bool __0,out StatusManager? __state)
+        {__state=checkingDeath;if(__0)checkingDeath=__instance;}
+        private static void CheckedDeath(StatusManager? __state)=>checkingDeath=__state;
+        private sealed class Removal
+        {internal CombatHostUnit Unit=null!;internal Enemy Enemy=null!;internal bool Death;internal CombatSettlement? InFlight;}
+        private static void RemovingEnemy(StatusManager __instance,out Removal? __state)
+        {
+            __state=null;
+            if(current==null||!current.service.CanObserve||!current.service.CurrentBattle.HasValue||
+                !Mirror.NetworkServer.active&&Mirror.NetworkClient.active||!(__instance.fatherObject is Enemy enemy)||EnemyManager.Instance==null||
+                !EnemyManager.Instance.enemyList.Contains(enemy))return;
+            __state=new Removal{Unit=NativeCombatHost.Read(__instance),Enemy=enemy,Death=ReferenceEquals(checkingDeath,__instance),InFlight=top?.Capture.Result};
+        }
+        private static void RemovedEnemy(StatusManager __instance,Removal? __state,Exception? __exception)
+        {
+            if(__state==null||current==null||__exception!=null||EnemyManager.Instance==null||EnemyManager.Instance.enemyList.Contains(__state.Enemy))return;
+            current.service.NativeRetired(__state.Unit,__instance==null?__state.Unit:NativeCombatHost.Read(__instance),__state.Death,__state.InFlight);
+        }
+        private static void Application(StatusManager __0,ref int __1,StatusManager __3,int __4)
+        {
+            if(top==null||!ReferenceEquals(top.Target,__0)||top.Capture.Result.Kind!=CombatEffectKind.Damage)return;
+            top.Capture.Application(ref __1,__4,FightManager.Instance!=null&&FightManager.Instance.CanTriggerFirstDeadRevive(__0,__3));
+        }
+        private static void HealApplied(StatusManager __0,int __1)
+        {if(top!=null&&ReferenceEquals(top.Target,__0)&&top.Capture.Result.Kind==CombatEffectKind.Heal)top.Capture.HealAmount(__1);}
+        private static void Resisted(StatusManager __instance,int __result)
+        {if(top!=null&&__result<0&&ReferenceEquals(top.Target,__instance)&&top.Capture.Result.Kind==CombatEffectKind.Damage)top.Capture.Result.Evidence="resisted";}
+        private static void End(Frame? __state,Exception? __exception)
+        {
+            if(__state==null)return;
+            top=__state.Parent;var capture=__state.Capture;
+            if(__exception!=null){capture.Failed=true;capture.Result.Evidence=__exception.GetBaseException().Message;}
+            if(__state.Owned)
+            {
+                if(__state.Target!=null)capture.NativeAfter=NativeCombatHost.Read(__state.Target);
+                return;
+            }
+            if(current==null)return;
+            if(__state.Target==null){capture.Failed=true;capture.Result.Evidence="Target disappeared before observation.";}
+            current.service.Record(capture,__state.Target==null?capture.Before:NativeCombatHost.Read(__state.Target));
+            if(top!=null&&ReferenceEquals(top.Target,__state.Target)&&top.Capture.Result.ActualType==capture.Result.ActualType&&
+                (top.Capture.Result.Kind==CombatEffectKind.AddBuff||top.Capture.Result.Kind==CombatEffectKind.RemoveBuff))
+                top.Capture.LastBuffLevel=capture.Result.BuffAfter;
+            if(__state.ActionRoot)current.service.NativeComplete(capture.Result.Target.Battle,capture.Result.Operation,!capture.Failed);
+        }
+        private static void Add(BuffBarUI __instance,string __0,int __1,out Frame? __state)=>
+            __state=Buff(__instance.status,__0,__1,__1<0?CombatEffectKind.RemoveBuff:CombatEffectKind.AddBuff);
+        private static void AddConfig(BuffBarUI __instance,IBuffItemConfig __0,out Frame? __state)=>
+            __state=__0==null?null:Buff(__instance.status,__0.BuffId,__0.Level,__0.Level<0?CombatEffectKind.RemoveBuff:CombatEffectKind.AddBuff);
+        private static void Remove(BuffBarUI __instance,string __0,out Frame? __state)=>__state=Buff(__instance.status,__0,null,CombatEffectKind.RemoveBuff);
+        private static bool SameBuff(StatusManager? target,string? id)=>top!=null&&ReferenceEquals(top.Target,target)&&top.Capture.Result.ActualType==id&&
+            (top.Capture.Result.Kind==CombatEffectKind.AddBuff||top.Capture.Result.Kind==CombatEffectKind.RemoveBuff);
+        internal static void FlushBuffForRead(CombatHostUnit unit)
+        {
+            if(top!=null&&current!=null&&ReferenceEquals(top.Target,unit.Identity)&&
+                (top.Capture.Result.Kind==CombatEffectKind.AddBuff||top.Capture.Result.Kind==CombatEffectKind.RemoveBuff))
+                current.service.BuffBoundary(top.Capture,unit);
+        }
+        private static void Clear(BuffItem __instance,out Frame? __state)
+        {
+            var target=__instance.status as StatusManager;var id=__instance.buffConfig?.BuffId;
+            __state=SameBuff(target,id)?null:Buff(target,id,null,CombatEffectKind.RemoveBuff);
+        }
+        private sealed class LevelWrite{internal Frame? Owner,Nested;}
+        private static void Level(BuffItemConfig __instance,int __0,out LevelWrite? __state)
+        {
+            __state=null;int delta=__0-__instance.level;if(delta==0)return;
+            var target=__instance.status as StatusManager;string id=__instance.BuffId;
+            if(SameBuff(target,id)&&top!.SettingLevel==0)
+            {top.SettingLevel++;__state=new LevelWrite{Owner=top};return;}
+            var frame=Buff(target,id,delta,delta<0?CombatEffectKind.RemoveBuff:CombatEffectKind.AddBuff);
+            if(frame!=null){frame.SettingLevel++;__state=new LevelWrite{Owner=frame,Nested=frame};}
+        }
+        private static void LevelDone(LevelWrite? __state,Exception? __exception)
+        {
+            if(__state?.Owner==null)return;__state.Owner.SettingLevel--;if(__state.Nested!=null)End(__state.Nested,__exception);
+        }
+        private static Frame? Buff(StatusManager? target,string? id,int? amount,CombatEffectKind kind)
+        {
+            if(target==null||string.IsNullOrWhiteSpace(id))return null;
+            if(SameBuff(target,id)&&current!=null)current.service.BuffBoundary(top!.Capture,NativeCombatHost.Read(target));
+            return Start(target,null,kind,"",id!,amount.HasValue?Math.Abs(amount.Value):(int?)null);
+        }
+        private static int Value(StatusManager target,CombatField field)=>field==CombatField.Health?target.CurHp:field==CombatField.Shield?target.Defend:target.MaxHp;
+        private static void Write(StatusManager __instance,MethodBase __originalMethod,int __0,out Writer? __state)
+        {
+            __state=null;if(current==null||__instance==null||__instance.IsApplyingAuthoritativeStatus||!current.service.CurrentBattle.HasValue)return;
+            var field=__originalMethod.Name=="set_CurHp"?CombatField.Health:__originalMethod.Name=="set_Defend"?CombatField.Shield:CombatField.MaximumHealth;
+            int before=Value(__instance,field);if(before==__0)return;
+            var frame=top;bool standalone=frame==null||!ReferenceEquals(frame.Target,__instance)||frame.SignalDepth!=signalDepth;
+            if(standalone)frame=Start(__instance,null,CombatEffectKind.StateChanged,"",field.ToString(),__0);
+            if(frame==null)return;
+            __state=new Writer{Parent=writing,Frame=frame,Field=field,Before=before,Target=__instance,Desired=__0,Standalone=standalone};
+            writing=__state;
+        }
+        private static void Written(Writer? __state,Exception? __exception)
+        {
+            if(__state==null)return;
+            var w=__state;writing=w.Parent;
+            int actual=Value(w.Target,w.Field),net=actual-w.Before;
+            Writer? outer=w.Parent;
+            while(outer!=null&&(!ReferenceEquals(outer.Target,w.Target)||outer.Field!=w.Field))outer=outer.Parent;
+            if(outer!=null)outer.Children+=net;
+            if(outer==null||outer.Frame!=w.Frame)w.Frame!.Capture.Direct(w.Field,w.Before,w.Before+net-w.Children,w.Desired);
+            if(w.Standalone)End(w.Frame,__exception);
+        }
+        private static void BeginScript(ScriptExecutor __instance,MethodBase __originalMethod,object[] __args,out Script? __state)
+        {
+            __state=null;if(current==null||!current.service.CurrentBattle.HasValue)return;
+            IScriptExecutor executor=__instance;string source="";
+            if(executor.dataConfig?.data!=null)executor.dataConfig.data.TryGetValue("Id",out source);
+            string method=__originalMethod.Name;
+            int? request=__args.Length>0&&int.TryParse(__args[0]?.ToString(),out var parsed)?parsed:(int?)null;
+            var ids=current.service.NextNative(null);
+            __state=new Script{Previous=script,Source=source??"",Actor=executor.Self as StatusManager,Requested=request,Operation=ids.Operation,
+                Origin=CurrentCardTrigger()??script?.Origin??method,RequestedType=method=="Damage"&&__args.Length>1?__args[1]?.ToString()??"Normal":"",
+                Expected=method=="Damage"?executor.Object?.Count:null};script=__state;
+        }
+        internal static Func<string?> CurrentCardTrigger=()=>Aura.Core.Combat.Cards.CombatCardService.CurrentEffectStep??
+            Aura.Core.Combat.Cards.CombatCardService.CurrentPlayId;
+        private static void EndScript(Script? __state,Exception? __exception)
+        {
+            if(__state==null)return;script=__state.Previous;var battle=current?.service.CurrentBattle;
+            if(battle.HasValue&&__state.Observed>0)current!.service.NativeComplete(battle.Value,__state.Operation,__exception==null&&
+                (!__state.Expected.HasValue||__state.Expected.Value==__state.Observed));
+        }
+    }
+}

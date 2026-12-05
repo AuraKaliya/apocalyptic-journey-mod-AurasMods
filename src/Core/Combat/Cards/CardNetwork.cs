@@ -1,0 +1,145 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Aura.Core.Api.Combat.Cards;
+using Aura.Core.Api.Hosting;
+using Aura.Core.Api.Networking;
+using Aura.Core.Api.Operations;
+using Aura.Core.Hosting.Modules;
+using Aura.Core.Networking.Commands;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+
+namespace Aura.Core.Combat.Cards
+{
+    internal sealed partial class CombatCardService
+    {
+        private const string Channel="Combat.CardPlays";
+        private const string Protocol="Core";
+        private const string PaymentAction="CardPayments.Observe";
+        private sealed class Payment
+        {
+            public string Play="",Definition="";
+            public int Debit,Effects;
+            public bool Delayed;
+        }
+        private sealed class Outbox
+        {
+            internal ScopeRef Scope;
+            internal Payment Payment=null!;
+            internal DateTime TryAfter;
+            internal NetworkTicket? Ticket;
+        }
+        private NetworkActionService? transport;
+        private INetworkActionApi? sender;
+        private SessionAccess? networkOwner;
+        private IDisposable? projection;
+        private readonly Dictionary<(ScopeRef,string),PublicCardPlay> publicRows=new Dictionary<(ScopeRef,string),PublicCardPlay>();
+        private readonly Dictionary<(ScopeRef,string),Outbox> outbox=new Dictionary<(ScopeRef,string),Outbox>();
+        private string room="";
+        internal void AttachNetwork(NetworkActionService network)
+        {
+            if(ReferenceEquals(network,transport))return;
+            if(transport!=null)throw new InvalidOperationException("Card payments are already bound to a transport.");
+            networkOwner=new SessionAccess(scopes,Protocol,"Payments",Log);transport=network;sender=network.Bind(networkOwner);
+            var spec=new NetworkActionSpec(PaymentAction,1,ScopeKind.Battle,NetworkInitiator.RoomMember,"PaymentEvidence.v1","StoreAcceptedPlay.v1","PublicCardPlay.v1");
+            var registered=sender.RegisterNetworkAction<Payment>(spec,ValidatePayment,AcceptPayment);
+            if(!registered.IsSuccess)throw new InvalidOperationException(registered.Error.Message);
+            projection=network.RegisterProjection(Channel,PublicSnapshot,ApplyPublic);
+            network.MembershipChanged+=Membership;network.Ticked+=Flush;Membership(network.CurrentMembership);
+        }
+        private void Membership(NetworkMembership membership)
+        {
+            if(room!=membership.RoomId){publicRows.Clear();outbox.Clear();room=membership.RoomId;}
+        }
+        private void CloseNetwork()
+        {
+            if(transport!=null){transport.MembershipChanged-=Membership;transport.Ticked-=Flush;}
+            projection?.Dispose();networkOwner?.Close();transport=null;sender=null;networkOwner=null;publicRows.Clear();outbox.Clear();
+        }
+        private void ClosePublished(ScopeRef scope)
+        {foreach(var k in publicRows.Keys.Where(k=>k.Item1.Equals(scope)).ToArray())publicRows.Remove(k);foreach(var k in outbox.Keys.Where(k=>k.Item1.Equals(scope)).ToArray())outbox.Remove(k);}
+        private static bool ValidPayment(Payment? p)=>p!=null&&Guid.TryParseExact(p.Play,"N",out _)&&p.Definition!=null&&p.Definition.Length>0&&p.Definition.Length<=180&&
+            !p.Definition.Any(char.IsControl)&&p.Debit>=0&&p.Effects>=0&&p.Effects<=4096;
+        private static string Identity(OwnerRef player,string play)=>player.Id+"/"+play;
+        private Result<Unit> ValidatePayment(NetworkActionContext<Payment> command)
+        {
+            var p=command.Payload;
+            if(command.Scope.Kind!=ScopeKind.Battle || !scopes.IsLive(command.Scope) || !ValidPayment(p) || command.Player.Kind!=OwnerKind.Player ||
+                command.IntentId!="card-pay/"+p.Play+"/"+p.Effects || transport?.CurrentMembership.Members.Contains(command.Player.Id)!=true)
+                return CostLedger.Fail(CoreErrorCode.NotAuthorized,"The payment evidence is outside the authenticated actor's current battle.");
+            var key=(command.Scope,Identity(command.Player,p.Play));
+            if(publicRows.TryGetValue(key,out var old) && (old.Definition!=p.Definition || old.Paid!=p.Debit || old.Delayed!=p.Delayed))
+                return CostLedger.Fail(CoreErrorCode.Conflict,"The original accepted card or debit differs.");
+            return CostLedger.Ok();
+        }
+        private Result<string> AcceptPayment(IStagingContext stage,NetworkActionContext<Payment> c)
+        {
+            var p=c.Payload;var key=(c.Scope,Identity(c.Player,p.Play));var row=new PublicCardPlay(c.Player,p.Play,p.Definition,p.Debit,p.Effects,p.Delayed);
+            var staged=operations.StageMemory(networkOwner!,stage,"combat/public-card/"+key.Item2,()=>ValidatePayment(c),()=>
+            {
+                if(!publicRows.TryGetValue(key,out var old)||old.ExecutedEffects<p.Effects)publicRows[key]=row;
+            },()=>{transport?.ProjectionsChanged();Log($"event=combat.public-card-accepted scope={c.Scope.InstanceId} player={c.Player.Id} play={p.Play} effects={p.Effects}");});
+            return staged.IsSuccess?Result<string>.Success(new JObject{["play"]=p.Play,["effects"]=p.Effects}.ToString(Formatting.None)):Result<string>.Failure(staged.Error);
+        }
+        private void Publish(PlayAttempt attempt)
+        {
+            var b=attempt.Battle;
+            var p=new Payment{Play=attempt.Play,Definition=attempt.Definition,Debit=attempt.Debit,Effects=attempt.Steps.Count,Delayed=attempt.Delayed};
+            if(transport==null || !transport.CurrentMembership.Connected || transport.CurrentMembership.IsHost)
+            {
+                publicRows[(b.Scope,Identity(b.Owner,p.Play))]=new PublicCardPlay(b.Owner,p.Play,p.Definition,p.Debit,p.Effects,p.Delayed);
+                transport?.ProjectionsChanged();return;
+            }
+            if(transport.CurrentMembership.LocalMember!=b.Owner.Id)return;
+            var key=(b.Scope,p.Play);
+            if(!outbox.TryGetValue(key,out var pending) || pending.Payment.Effects<p.Effects)
+                outbox[key]=new Outbox{Scope=b.Scope,Payment=p};
+            Flush();
+        }
+        private void Flush()
+        {
+            if(sender==null || transport==null || !transport.CurrentMembership.Connected || transport.CurrentMembership.IsHost)return;
+            var now=DateTime.UtcNow;
+            foreach(var pair in outbox.ToArray())
+            {
+                var row=pair.Value;if(now<row.TryAfter || !scopes.IsLive(row.Scope))continue;row.TryAfter=now.AddSeconds(1);
+                if(row.Ticket!=null)
+                {
+                    var result=sender.GetNetworkResult(row.Ticket);
+                    if(result.IsSuccess && result.Value.Status==OperationStatus.Committed){outbox.Remove(pair.Key);continue;}
+                    if(result.IsSuccess && result.Value.Status!=OperationStatus.Accepted)
+                    {Log("event=combat.public-card-rejected play="+row.Payment.Play+" reason="+result.Value.Error?.Message);outbox.Remove(pair.Key);continue;}
+                }
+                var p=row.Payment;var sent=sender.SubmitNetworkAction(new NetworkActionRequest<Payment>(Protocol+"/"+PaymentAction,1,row.Scope,"card-pay/"+p.Play+"/"+p.Effects,p));
+                if(sent.IsSuccess)row.Ticket=sent.Value;
+            }
+        }
+        private IReadOnlyDictionary<string,string> PublicSnapshot(ScopeRef scope)=>publicRows.Where(p=>p.Key.Item1.Equals(scope)).ToDictionary(p=>p.Key.Item2,p=>
+            new JObject{["actor"]=p.Value.Player.Id,["play"]=p.Value.PlayId,["definition"]=p.Value.Definition,["paid"]=p.Value.Paid,["effects"]=p.Value.ExecutedEffects,["delayed"]=p.Value.Delayed}.ToString(Formatting.None));
+        private void ApplyPublic(ScopeRef scope,IReadOnlyDictionary<string,string?> delta)
+        {
+            if(scope.Kind!=ScopeKind.Battle)return;
+            var changes=new List<(string key,PublicCardPlay? value)>();
+            foreach(var pair in delta)
+            {
+                if(pair.Value==null){changes.Add((pair.Key,null));continue;}
+                var data=JObject.Parse(pair.Value);var p=new Payment{Play=(string)data["play"]!,Definition=(string)data["definition"]!,Debit=(int)data["paid"]!,
+                    Effects=(int)data["effects"]!,Delayed=(bool)data["delayed"]!};string member=(string)data["actor"]!;
+                if(!ValidPayment(p)||string.IsNullOrWhiteSpace(member)||member+"/"+p.Play!=pair.Key)throw new InvalidOperationException("Invalid host public card summary.");
+                changes.Add((pair.Key,new PublicCardPlay(new OwnerRef(OwnerKind.Player,member),p.Play,p.Definition,p.Debit,p.Effects,p.Delayed)));
+            }
+            foreach(var c in changes)if(c.value==null)publicRows.Remove((scope,c.key));else publicRows[(scope,c.key)]=c.value;
+        }
+        private sealed partial class Bound
+        {
+            public Result<IReadOnlyList<PublicCardPlay>> GetPublishedPlays(ScopeRef scope)
+            {
+                var allowed=access.CheckRead(scope);if(!allowed.IsSuccess)return Result<IReadOnlyList<PublicCardPlay>>.Failure(allowed.Error);
+                if(scope.Kind!=ScopeKind.Battle)return Result<IReadOnlyList<PublicCardPlay>>.Failure(CoreErrorCode.InvalidInput,"Expect a live battle scope.");
+                return Result<IReadOnlyList<PublicCardPlay>>.Success(world.publicRows.Where(x=>x.Key.Item1.Equals(scope)).OrderBy(x=>x.Key.Item2,StringComparer.Ordinal).Select(x=>x.Value).ToArray());
+            }
+        }
+    }
+}

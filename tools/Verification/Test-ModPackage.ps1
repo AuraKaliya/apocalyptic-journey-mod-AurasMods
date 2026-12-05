@@ -18,6 +18,7 @@ $native = Get-Content -LiteralPath (Join-Path $base 'ModConfig.json') -Raw | Con
 if (-not $ExpectedProduct) { $ExpectedProduct = $package.Name }
 if ($manifest.schemaVersion -ne 1 -or $manifest.productId -cne $ExpectedProduct -or $native.ModName -cne $ExpectedProduct -or $native.ModVersion -cne $manifest.productVersion) { throw "Package identity or schema mismatch: $PackageRoot" }
 $required = [ordered]@{ entry='Scripts/Entry.dll'; api='Runtime/Aura.Core.Api.dll'; foundation='Runtime/Aura.Foundation.dll'; core='Runtime/Aura.Core.dll'; product="Runtime/$ExpectedProduct.Runtime.dll" }
+if ([version]$manifest.coreVersion -ge [version]'0.1.5') { $required.dependency = 'Runtime/0Harmony.dll' }
 $paths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
 [void]$paths.Add('CorePackage.json')
 [void]$paths.Add('ModConfig.json')
@@ -47,6 +48,7 @@ foreach ($item in $all) {
     } elseif (-not $paths.Contains($relative)) { throw "Unlisted package file: $relative" }
 }
 if ($binaryPaths.Count -ne $required.Count) { throw 'Package is missing a required assembly.' }
+if ($required.Contains('dependency') -and !$paths.Contains('Licenses/Harmony.txt')) { throw 'Harmony license is missing from the package.' }
 if ($manifest.modules -isnot [array]) { throw 'Expected an array of module declarations.' }
 $moduleIds = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
 foreach ($module in $manifest.modules) {
@@ -79,6 +81,7 @@ if (-not $AllowContentDrift) {
             $name = $assembly.GetName()
             $expected = if ($role -eq 'entry') { "$ExpectedProduct.Entry" } else { [IO.Path]::GetFileNameWithoutExtension($path) }
             if ($name.Name -cne $expected) { throw "Assembly identity mismatch at $path" }
+            if ($role -eq 'dependency' -and $name.Version -ne [version]'2.4.2.0') { throw "Unexpected Harmony version at $path" }
             if (($role -eq 'api' -and $name.Version.ToString(3) -ne $manifest.apiVersion) -or ($role -eq 'core' -and $name.Version.ToString(3) -ne $manifest.coreVersion)) { throw "Assembly version mismatch at $path" }
 
             $references = $assembly.GetReferencedAssemblies()

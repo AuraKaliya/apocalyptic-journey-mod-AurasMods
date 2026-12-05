@@ -73,6 +73,9 @@ namespace Aura.Core.Registration
                 " registration=" + group.Declaration.Handle.LocalId);
         }
 
+        internal bool HasHook(ScopeRef scope, params RegistrationPoint[] candidates) => entries.Values.Any(group =>
+            contains(group.Declaration.Handle.Scope, scope) && candidates.Any(point => point.Id == group.Declaration.Point?.Id));
+
         internal RegistrationFrame Capture(ScopeRef scope, OperationId operation, Revision revision, string source)
         {
             if (string.IsNullOrWhiteSpace(operation.Value) || string.IsNullOrWhiteSpace(source))

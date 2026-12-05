@@ -1,0 +1,140 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Aura.Core.Api.Combat.Cards;
+using Aura.Core.Api.Hosting;
+using Aura.Core.Api.Operations;
+using Aura.Core.Registration;
+
+namespace Aura.Core.Combat.Cards
+{
+    internal sealed partial class CombatCardService
+    {
+        internal sealed class PlayAttempt
+        {
+            internal Battle Battle=null!;
+            internal CardCostQuote Cost=null!;
+            internal OperationId Operation;
+            internal RegistrationFrame Frame=null!;
+            internal OperationStart Fact=null!;
+            internal string Definition="",Play="",Reason="";
+            internal string? Target;
+            internal bool Delayed,Paid;
+            internal bool Finished;
+            internal int Before,After,Debit;
+            internal readonly List<string> Steps=new List<string>();
+            internal CardPlayReceipt Snapshot()=>new CardPlayReceipt(Operation,Play,Cost.InstanceId,Paid?
+                (Delayed?CardPlayStatus.Delayed:CardPlayStatus.Accepted):CardPlayStatus.Rejected,Before,After,Debit,Steps,Reason);
+        }
+        private (OperationId operation,CardPlayRequest request)? command;
+        [ThreadStatic] private static string? executingPlay;
+        [ThreadStatic] private static string? executingStep;
+        internal static string? CurrentPlayId=>executingPlay;
+        internal static string? CurrentEffectStep=>executingStep;
+        internal PlayAttempt? BeginPlay(string instance,string? nativeTarget)
+        {
+            var scope=Current;if(!scope.HasValue)return null;
+            var found=Context(host,scope.Value,Player);if(!found.IsSuccess)return null;
+            var b=found.Value;var board=Read(b);var card=board.Find(instance);
+            if(card==null || card.Zone!=CardZone.Hand)return null;
+            var requested=command.HasValue && command.Value.request.Quote.InstanceId==instance?command:null;
+            var quote=requested?.request.Quote??Quote(b,board,instance,null).Value;
+            string play=Guid.NewGuid().ToString("N");
+            var fact=commands.BeginOperation(new OperationRequest(b.Scope,"card/play/"+play,b.Owner,CombatCardPoints.Played.Id));
+            if(!fact.IsSuccess)return null;
+            var frame=registrations.Capture(b.Scope,fact.Value.Operation,new Revision(b.Revision),"Card.Play");
+            var result=new PlayAttempt{Battle=b,Cost=quote,Operation=requested?.operation??fact.Value.Operation,Fact=fact.Value,Frame=frame,
+                Definition=card.Definition,Play=play,Before=board.Energy,After=board.Energy,Delayed=card.Tags.Contains("Instant")};
+            string? initialTarget=requested?.request.TargetInstance??nativeTarget;
+            var input=new CardPlayRequest(quote,initialTarget);result.Target=initialTarget;
+            var changes=new List<CardCostContribution>();var redirects=new HashSet<string>(StringComparer.Ordinal);
+            var edits=frame.Transform(CombatCardPoints.PlayInput,()=>input,(provider,error)=>Log("event=combat.play-input-rejected provider="+provider+" reason="+error.Message),(provider,change)=>
+            {
+                if(change==null || !ReferenceEquals(change.Quote,quote)){Log("event=combat.play-input-rejected provider="+provider+" reason=invalid-quote");return;}
+                if(change.TargetInstance!=initialTarget && (change.TargetInstance==null || !card.Targets.Contains(change.TargetInstance,StringComparer.Ordinal)))
+                {Log("event=combat.play-input-rejected provider="+provider+" reason=illegal-target");return;}
+                if(change.CostChange!=null)
+                {
+                    var s=change.CostChange;
+                    if(s.Lifetime!=CostLifetime.Play || !CostLedger.Valid(s).IsSuccess || s.PlayIntentId!=null && s.PlayIntentId!=quote.IntentId ||
+                        changes.Any(c=>c.Provider==provider.Value && c.Spec.LocalId==s.LocalId) || quote.Contributions.Any(c=>c.Provider==provider.Value && c.Spec.LocalId==s.LocalId))
+                    {Log("event=combat.play-input-rejected provider="+provider+" reason=invalid-play-cost");return;}
+                    changes.Add(new CardCostContribution(provider.Value,s,0));
+                }
+                if(change.TargetInstance!=initialTarget && change.TargetInstance!=null)redirects.Add(change.TargetInstance);
+            });
+            if(!edits.IsSuccess)result.Reason=edits.Error.Message;
+            if(redirects.Count==1)result.Target=redirects.Single();
+            else if(redirects.Count>1)Log("event=combat.target-conflict play="+result.Play+" kept="+initialTarget);
+            if(changes.Count>0)result.Cost=b.Costs.Quote(b.Scope,b.Owner,board,card,quote.IntentId,quote.Revision,changes);
+            return result;
+        }
+        internal void Paid(PlayAttempt attempt,int before,int after)
+        {
+            if(attempt.Paid)return;
+            attempt.Paid=true;attempt.Before=before;attempt.After=after;attempt.Debit=before-after;
+            attempt.Battle.Costs.Accepted(attempt.Cost,attempt.Play);
+            Log($"event=combat.card-paid scope={attempt.Battle.Scope.InstanceId} play={attempt.Play} instance={attempt.Cost.InstanceId} threshold={attempt.Cost.Threshold} debit={attempt.Debit} before={before} after={after}");
+        }
+        internal (string? play,string? step) StartEffect(PlayAttempt p)
+        {
+            var previous=(executingPlay,executingStep);
+            executingPlay=p.Play;executingStep=p.Play+"/"+(p.Steps.Count+1);p.Steps.Add(executingStep);
+            p.Battle.Plays[p.Operation]=p.Snapshot();
+            Append(p.Battle.Scope,"card/effect/"+executingStep,CombatCardPoints.EffectStarted,
+                new CombatCardFact(p.Battle.Scope,p.Battle.Owner,p.Cost.InstanceId,p.Definition,executingStep,CardZone.Resolving));
+            Log("event=combat.card-effect play="+p.Play+" step="+executingStep+" instance="+p.Cost.InstanceId);
+            return previous;
+        }
+        internal void EndEffect((string? play,string? step) previous){executingPlay=previous.play;executingStep=previous.step;}
+        internal void Resolved(PlayAttempt attempt)
+        {
+            if(executingStep==null || executingPlay!=attempt.Play)return;
+            Append(attempt.Battle.Scope,"card/resolved/"+executingStep,CombatCardPoints.EffectResolved,
+                new CombatCardFact(attempt.Battle.Scope,attempt.Battle.Owner,attempt.Cost.InstanceId,attempt.Definition,executingStep,CardZone.Resolving));
+            if(attempt.Finished)Publish(attempt);
+        }
+        internal void Finish(PlayAttempt attempt)
+        {
+            if(!attempt.Paid && attempt.Reason=="")attempt.Reason="Native TryUse did not accept or debit this card.";
+            var receipt=attempt.Snapshot();attempt.Battle.Plays[attempt.Operation]=receipt;
+            var tx=attempt.Fact.Transaction;if(tx==null)return;
+            if(!attempt.Paid){attempt.Battle.Costs.Denied(attempt.Cost,attempt.Play);commands.Cancel(tx,CancelReason.PrerequisiteLost);return;}
+            var done=commands.Commit(tx);
+            if(done.IsSuccess && done.Value.Status==OperationStatus.Committed)
+            {
+                attempt.Finished=true;Publish(attempt);
+                var sent=attempt.Frame.Append(CombatCardPoints.Played,()=>receipt,done.Value,operations.RunChild);
+                if(!sent.IsSuccess)Log("event=combat.card-hook-rejected play="+attempt.Play+" reason="+sent.Error.Message);
+            }
+            Log($"event=combat.card-played scope={attempt.Battle.Scope.InstanceId} play={attempt.Play} operation={attempt.Operation} instance={attempt.Cost.InstanceId} debit={attempt.Debit} delayed={attempt.Delayed} effects={attempt.Steps.Count}");
+        }
+        private sealed partial class Bound
+        {
+            public Result<StepId> PlayCard(IStagingContext stage,CardPlayRequest request)
+            {
+                if(request?.Quote==null || request.CostChange!=null || stage==null || !stage.Scope.Equals(request.Quote.Battle))
+                    return Result<StepId>.Failure(CoreErrorCode.InvalidInput,"The quote and parent transaction must refer to the same battle.");
+                var quote=request.Quote;
+                return world.Stage(access,stage,quote.Owner,quote.Revision,"play/"+quote.InstanceId,(b,x)=>
+                {
+                    var now=Quote(b,x,quote.InstanceId,quote.IntentId);
+                    if(!now.IsSuccess)return Result<Unit>.Failure(now.Error);
+                    if(quote.AvailableEnergy!=now.Value.AvailableEnergy || quote.Debit!=now.Value.Debit || quote.Threshold!=now.Value.Threshold)
+                        return CostLedger.Fail(CoreErrorCode.StaleRevision,"The frozen quote changed.");
+                    return Playable(x,x.Find(quote.InstanceId),quote,request.TargetInstance);
+                },(b,x)=>
+                {
+                    var previous=world.command;world.command=(stage.Operation,request);
+                    try{world.Source!.Play(quote.InstanceId,request.TargetInstance);}
+                    finally{world.command=previous;}
+                    if(!b.Plays.TryGetValue(stage.Operation,out var outcome) || outcome.Status==CardPlayStatus.Rejected)
+                        throw new InvalidOperationException(outcome?.Reason??"Native play receipt was not observed.");
+                });
+            }
+            public Result<CardPlayReceipt> GetPlay(ScopeRef battle,OwnerRef owner,OperationId operation)=>world.Query(access,battle,owner,(b,x)=>
+                b.Plays.TryGetValue(operation,out var value)?Result<CardPlayReceipt>.Success(value):Result<CardPlayReceipt>.Failure(CoreErrorCode.SourceUnavailable,"Unknown physical card play."));
+        }
+    }
+}

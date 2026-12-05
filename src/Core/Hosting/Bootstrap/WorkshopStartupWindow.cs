@@ -172,7 +172,7 @@ namespace Aura.Core.Hosting.Bootstrap
             foreach(var file in package.Files)
                 if(file.Relative.Split('/').Any(x=>x.Equals("ModData",StringComparison.OrdinalIgnoreCase) || x.Equals("Drafts",StringComparison.OrdinalIgnoreCase)) ||
                     file.Relative.Equals("CorePackage.json",StringComparison.OrdinalIgnoreCase) || file.Relative.Equals("ModConfig.json",StringComparison.OrdinalIgnoreCase) ||
-                    !new[]{"entry","foundation","api","core","product","resource"}.Contains(file.Role,StringComparer.Ordinal))
+                    !new[]{"entry","foundation","api","core","product","resource","dependency"}.Contains(file.Role,StringComparer.Ordinal))
                     throw new InvalidDataException("发布清单含保留内容或无效角色。");
             var native=JObject.Parse(File.ReadAllText(PackageFile.ResolveExisting(package.Root,"ModConfig.json")));
             if((string?)native["ModName"]!=package.Product || !(native["ModVersion"]?.Type==JTokenType.String) ||

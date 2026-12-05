@@ -32,6 +32,10 @@ try {
         foreach ($part in @(@('Aura.Foundation','foundation'),@('Aura.Core.Api','api'),@('Aura.Core','core'))) {
             $sources["Runtime/$($part[0]).dll"]=@((Join-Path $shared "$($part[0]).dll"),$part[1])
         }
+        if ([version]$core -ge [version]'0.1.5') {
+            $sources['Runtime/0Harmony.dll']=@((Join-Path $shared '0Harmony.dll'),'dependency')
+            $sources['Licenses/Harmony.txt']=@((Join-Path $repo 'src/Foundation/ThirdParty/Harmony/LICENSE.txt'),'resource')
+        }
         $sources['Data/Card/Atlas.csv']=@((Join-Path $PSScriptRoot 'Assets/Data/Atlas.csv'),'resource')
         $sources['Text/Card/Atlas.csv']=@((Join-Path $PSScriptRoot 'Assets/Text/Atlas.csv'),'resource')
         $sources['Resources/Atlas/Skin.png']=@((Join-Path $PSScriptRoot "Assets/$name/Skin.png"),'resource')

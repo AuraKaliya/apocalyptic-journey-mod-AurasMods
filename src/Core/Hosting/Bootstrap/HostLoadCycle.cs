@@ -494,15 +494,15 @@ namespace Aura.Core.Hosting.Bootstrap
             var files = new List<BootstrapAssembly>();
             try
             {
-                for (int index = 0; index < BootstrapPackage.SharedAssemblies.Length; index++)
+                foreach (var (expected, file) in selected.SharedImages())
                 {
-                    var image = new BootstrapAssembly(selected.SharedFile(index));
+                    var image = new BootstrapAssembly(file);
                     files.Add(image);
-                    string expected = BootstrapPackage.SharedAssemblies[index];
                     if (image.Name != expected)
                         throw new InvalidDataException("Expected " + expected + " but found " + image.Name);
                     if ((expected == "Aura.Core" && image.Version != selected.CoreVersion) ||
-                        (expected == "Aura.Core.Api" && image.Version != selected.ApiVersion))
+                        (expected == "Aura.Core.Api" && image.Version != selected.ApiVersion) ||
+                        (expected == "0Harmony" && image.Version != new Version(2, 4, 2, 0)))
                         throw new InvalidDataException("Assembly version disagrees with manifest: " + image.Name + "/" + image.Version);
                 }
                 return files;

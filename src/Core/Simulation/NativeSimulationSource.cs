@@ -1,0 +1,110 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text.RegularExpressions;
+using Aura.Core.Api.Combat.Cards;
+using Aura.Core.Api.Hosting;
+using Aura.Core.Api.Operations;
+using Aura.Core.Api.Simulation;
+using Witch.UI.Window;
+
+namespace Aura.Core.Simulation
+{
+    internal sealed class NativeSimulationSource : ISimulationSource
+    {
+        // A complete native continuation. Unrecognized statements stay visible as the first rule gap.
+        private static readonly Regex AttackDone = new Regex(@"^\s*SetStatus\(\s*""Self""\s*\)\s*;\s*AddEvent\(\s*""AttackDone""\s*,\s*\(\s*\)\s*=>\s*\{\s*SetStatus\(\s*""AllTarget""\s*\)\s*;\s*Damage\(\s*""(?<amount>[0-9]+)""\s*,\s*""True""\s*\)\s*;\s*\}\s*\)\s*;?\s*$", RegexOptions.CultureInvariant);
+        private readonly ICombatCardApi cards;
+        private readonly Func<CardItem, string?> battleCardId;
+        private readonly Func<ScopeRef, bool> hasEffectTransforms;
+        internal NativeSimulationSource(ICombatCardApi cards, Func<CardItem, string?> battleCardId, Func<ScopeRef, bool> hasEffectTransforms)
+        { this.cards = cards; this.battleCardId = battleCardId; this.hasEffectTransforms = hasEffectTransforms; }
+
+        public Result<SimulationCapture> Read(ScopeRef battle, OwnerRef player, object issuer)
+        {
+            var fight = FightManager.Instance;
+            var actor = FightPlayer.Instance;
+            var piles = FightCardManager.Instance;
+            if (fight == null || actor?.Status == null || piles == null || fight.statuses == null || FightUI.cardItemList == null)
+                return Result<SimulationCapture>.Failure(CoreErrorCode.SourceUnavailable, "The native battle and local hand are not available.");
+            if (!string.Equals(actor.Status.InstanceId, player.Id, StringComparison.Ordinal))
+                return Result<SimulationCapture>.Failure(CoreErrorCode.NotAuthorized, "The native actor differs from the requested perspective.");
+            var cardRules = new Dictionary<string, CardRule>(StringComparer.Ordinal);
+            var unitRules = new Dictionary<string, UnitRule>(StringComparer.Ordinal);
+            var units = new List<VisibleUnit>();
+            var hand = new List<VisibleHandCard>();
+            var trueType = ResourceLoader.Load<CustomDamageType>("Configs/DamageType/True");
+            foreach (var unit in fight.statuses.Values.Where(s => s != null))
+            {
+                var side = unit.InstanceId == actor.Status.InstanceId ? VisibleSide.LocalPlayer :
+                    unit.fatherObject is Enemy ? VisibleSide.Enemy : VisibleSide.Ally;
+                var buffs = (unit.GetBuffs() ?? Array.Empty<IBuffItem>()).Select(b => b?.buffConfig).Where(b => b != null && b.Level > 0).ToArray();
+                units.Add(new VisibleUnit(unit.InstanceId, unit.Name, side, unit.CurHp, unit.MaxHp, unit.Defend,
+                    unit.state != IStatusManager.State.Dead && unit.CurHp > 0, buffs.Select(b => new VisibleBuff(b!.BuffId, b.Level))));
+                string? gap = null;
+                var reactions = new List<AttackCompletion>();
+                foreach (var buff in buffs)
+                {
+                    if (buff!.ReducePerUse == 0 && buff.ReducePerAttacked == 0 && buff.dataConfig?.data != null &&
+                        buff.dataConfig.data.TryGetValue("ApplyScript", out string script) && script != null)
+                    {
+                        var match = AttackDone.Match(script);
+                        if (trueType != null && match.Success && int.TryParse(match.Groups["amount"].Value, out int amount))
+                        { reactions.Add(new AttackCompletion(buff.BuffId, amount, trueType.ignoreDefend)); continue; }
+                    }
+                    gap ??= "Native buff continuation: " + buff.BuffId;
+                }
+                unitRules.Add(unit.InstanceId, new UnitRule(unit.fatherObject is FightPlayer, unit.dynamicVariables, unit.DamageFilter, gap, reactions));
+            }
+            if (!unitRules.ContainsKey(actor.Status.InstanceId))
+                return Result<SimulationCapture>.Failure(CoreErrorCode.SourceUnavailable, "The local combatant is still entering the field.");
+            bool customGate = CommonCardItem.UseChecker.Any(check => !KnownAssembly(check.Method.DeclaringType));
+            bool callbacks = CommonCardItem.UseCallback.Any(callback => !KnownAssembly(callback.Method.DeclaringType));
+            bool transforms = hasEffectTransforms(battle);
+            var legal = cards.GetLegalCardActions(battle, player);
+            if (!legal.IsSuccess) return Result<SimulationCapture>.Failure(legal.Error);
+            var quotes = legal.Value.ToDictionary(action => action.Card.InstanceId, StringComparer.Ordinal);
+            foreach (var item in FightUI.cardItemList.Where(c => c != null && c.dataConfig != null))
+            {
+                var config = item.dataConfig;
+                string? id = battleCardId(item);
+                if (id == null || !quotes.TryGetValue(id, out var action))
+                    return Result<SimulationCapture>.Failure(CoreErrorCode.SourceUnavailable, "The native hand is still registering a card.");
+                string def = config.data["Id"];
+                string name = config.data.Localize("Name");
+                string script = config.data.TryGetValue("UseScript", out var text) ? text ?? "" : "";
+                var target = item is AttackCardItem ? SimulationTarget.Selected :
+                    script.IndexOf("AllRandomTarget", StringComparison.Ordinal) >= 0 ? SimulationTarget.RandomEnemy : SimulationTarget.Self;
+                string? unavailable = customGate ? "A third-party native play eligibility check cannot be evaluated without side effects." :
+                    !(item is CommonCardItem) ? "This card uses a different native play entry." : null;
+                bool usable = unavailable == null && item.enabled && !item.hasUse && item.status != null &&
+                    item.status.state != IStatusManager.State.Dead && item.status.state != IStatusManager.State.NoAction && !item.Tags.Contains("Unusable") &&
+                    (!config.Vars.TryGetValue("Usable", out var flag) || flag != "0");
+                hand.Add(new VisibleHandCard(id, def, name, action.Cost.Threshold, action.Cost.Debit, usable, target,
+                    unavailable, action.NeedsTarget ? action.VisibleTargets : null));
+                string? gap = transforms ? "A registered combat transform must run at the native damage boundary." :
+                    callbacks ? "A third-party native play callback is present." :
+                    action.Cost.Contributions.Any(c => c.Spec.Lifetime == CostLifetime.Play) ? "A one-play cost rule must be consumed across the remaining hand." :
+                    item.enchScriptExecutor != null ? "The card has an unmodeled enchantment continuation." :
+                    config.data.TryGetValue("DropScript", out var drop) && !string.IsNullOrWhiteSpace(drop) ? "The native discard script has additional effects." :
+                    item.Tags.Contains("Recycle") && config.Vars.TryGetValue("OnceExCost", out var once) && once != "0" && !string.IsNullOrWhiteSpace(once)
+                    ? "The retained card must reprice its one-play modifier." :
+                    item.Tags.Any(t => t == "Burnout" || t == "Fragmented" || t == "Instant" || t == "Combo" || t == "Ouroboros")
+                    || config.Vars.TryGetValue("NeedRemove", out var remove) && remove == "True" ? "The card requires its native disposition or delayed continuation." : null;
+                int extra = config.Vars.TryGetValue("ExUseCount", out var extraText) && int.TryParse(extraText, NumberStyles.Integer,
+                    CultureInfo.InvariantCulture, out int parsed) ? parsed : 0;
+                int repeats = (actor.Status.dynamicVariables.TryGetValue("UseCount", out var times) ? (int)times : 1) + extra + CommonCardItem.ExUseCount;
+                if (repeats < 0 || repeats > 64) gap = "The play count exceeds the isolated step budget.";
+                cardRules.Add(id, CardRule.Read(script, target, item.Tags.Contains("Recycle"), repeats, gap));
+            }
+            bool canPlay = fight.fightType == FightType.Player && CardItem.canUse && !actor.isEnd && actor.Status.state != IStatusManager.State.NoAction;
+            var rules = new BattleRules(issuer, fight.TempVarsMap["Strength"], fight.TempVarsMap["Perceive"], Commands.DebugPlayerDefendGainMultiplier, cardRules, unitRules);
+            return Result<SimulationCapture>.Success(new SimulationCapture(actor.Status.InstanceId, canPlay, actor.CurPowerCount,
+                piles.cardList.Count, piles.usedCardList.Count, hand, units, rules));
+        }
+
+        private static bool KnownAssembly(Type? type) => type != null &&
+            (type.Assembly == typeof(CommonCardItem).Assembly || type.Assembly == typeof(NativeSimulationSource).Assembly);
+    }
+}

@@ -5,10 +5,10 @@ $repo = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../../..')).Path
 $fixture = [IO.Directory]::CreateDirectory((Join-Path $FixtureRoot 'repair-checkout')).FullName
 $product = 'Terrias'
 $package = Join-Path $FixtureRoot $product
-foreach ($folder in 'tools/Packaging','tools/Verification','src/Mods/Terrias/Package','dist') {
+foreach ($folder in 'tools/Packaging','tools/Verification','src/Mods/Terrias/Package','src/Foundation/ThirdParty/Harmony','dist') {
     [void][IO.Directory]::CreateDirectory((Join-Path $fixture $folder))
 }
-foreach ($folder in 'tools/Packaging','tools/Verification','src/Mods/Terrias/Package') {
+foreach ($folder in 'tools/Packaging','tools/Verification','src/Mods/Terrias/Package','src/Foundation/ThirdParty/Harmony') {
     Get-ChildItem -LiteralPath (Join-Path $repo $folder) -File | Copy-Item -Destination (Join-Path $fixture $folder)
 }
 Copy-Item -LiteralPath $package -Recurse -Destination (Join-Path $fixture 'dist')
@@ -19,7 +19,7 @@ foreach ($resource in $definition.resources) {
     [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($source))
     Copy-Item -LiteralPath (Join-Path $package $resource.target) -Destination $source
 }
-foreach ($file in $manifest.files | Where-Object role -ne 'resource') {
+foreach ($file in $manifest.files | Where-Object role -notin @('resource','dependency')) {
     $name = if ($file.role -eq 'entry') { "$product.Entry" } else { [IO.Path]::GetFileNameWithoutExtension($file.path) }
     $binaries = [IO.Directory]::CreateDirectory((Join-Path $fixture "build/bin/$name/Debug/netstandard2.1")).FullName
     Copy-Item -LiteralPath (Join-Path $package $file.path) -Destination (Join-Path $binaries "$name.dll")

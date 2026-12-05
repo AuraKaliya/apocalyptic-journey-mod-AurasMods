@@ -10,8 +10,14 @@ namespace Aura.Core.Hosting.Bootstrap
     internal sealed class BootstrapPackage
     {
         internal const string ManifestName = "CorePackage.json";
-        internal static readonly string[] SharedAssemblies = { "Aura.Core.Api", "Aura.Foundation", "Aura.Core" };
-        private static readonly string[] SharedRoles = { "api", "foundation", "core" };
+        // Legacy bundles have three shared images. Load the combat hook library before Core when the selected release needs it.
+        internal IEnumerable<(string Name, PackageFile File)> SharedImages()
+        {
+            if (CoreVersion >= new Version(0, 1, 5, 0)) yield return ("0Harmony", RequiredFile("Runtime/0Harmony.dll", "dependency"));
+            yield return ("Aura.Core.Api", RequiredFile("Runtime/Aura.Core.Api.dll", "api"));
+            yield return ("Aura.Foundation", RequiredFile("Runtime/Aura.Foundation.dll", "foundation"));
+            yield return ("Aura.Core", RequiredFile("Runtime/Aura.Core.dll", "core"));
+        }
         // GameConfigManager.LoadResource, build 25641160. Names such as EventList
         // and FightPartner differ from the DataType names the host passes to its reader.
         private static readonly HashSet<string> TableFolders = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -97,7 +103,7 @@ namespace Aura.Core.Hosting.Bootstrap
         internal void VerifyInstallLayout()
         {
             using(var entry=Entry.OpenVerified()) { }
-            for(int i=0;i<SharedAssemblies.Length;i++){using var image=SharedFile(i).OpenVerified();}
+            foreach (var image in SharedImages()) { using var verified = image.File.OpenVerified(); }
             if(productAssemblies.Length==0)throw new InvalidDataException("The release contains no product module.");
             foreach(var path in productAssemblies)
             {
@@ -105,11 +111,6 @@ namespace Aura.Core.Hosting.Bootstrap
                     throw new InvalidDataException("Invalid product assembly path: "+path);
                 using var module=RequiredFile(path,"product").OpenVerified();
             }
-        }
-
-        internal PackageFile SharedFile(int index)
-        {
-            return RequiredFile("Runtime/" + SharedAssemblies[index] + ".dll", SharedRoles[index]);
         }
 
         private PackageFile RequiredFile(string path, string role)
@@ -123,7 +124,7 @@ namespace Aura.Core.Hosting.Bootstrap
 
         internal string SharedFingerprint()
         {
-            return ApiVersion + "/" + string.Join("/", SharedAssemblies.Select((_, i) => SharedFile(i).Sha256));
+            return ApiVersion + "/" + string.Join("/", SharedImages().Select(image => image.File.Sha256));
         }
 
         internal SortedDictionary<string, string> CaptureNativeTables(out string? issue) =>

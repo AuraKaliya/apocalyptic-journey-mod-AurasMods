@@ -31,7 +31,7 @@ namespace Aura.Core.Hosting.Bootstrap
                 SafePath(target,file.Relative);
                 if(file.Relative.Equals("ModConfig.json",StringComparison.OrdinalIgnoreCase) ||
                     file.Relative.Equals("CorePackage.json",StringComparison.OrdinalIgnoreCase) ||
-                    !new[]{"entry","api","core","foundation","product","resource"}.Contains(file.Role,StringComparer.Ordinal))
+                    !new[]{"entry","api","core","foundation","product","resource","dependency"}.Contains(file.Role,StringComparer.Ordinal))
                     throw new InvalidDataException("Invalid file role or reserved release path: "+file.Relative);
             }
             var native=ReadNative(release);

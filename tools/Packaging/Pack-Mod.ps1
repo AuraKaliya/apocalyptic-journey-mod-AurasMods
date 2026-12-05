@@ -39,6 +39,9 @@ foreach ($role in $binaries.Keys) {
     $target = if ($role -eq 'entry') { 'Scripts/Entry.dll' } else { "Runtime/$name.dll" }
     Add-PackageFile $target $dll $role
 }
+$harmony = Join-Path $root 'src/Foundation/ThirdParty/Harmony'
+Add-PackageFile 'Runtime/0Harmony.dll' (Join-Path $harmony '0Harmony.dll') 'dependency'
+Add-PackageFile 'Licenses/Harmony.txt' (Join-Path $harmony 'LICENSE.txt') 'resource'
 foreach ($resource in $spec.resources) { Add-PackageFile $resource.target (Resolve-Child $root $resource.source) 'resource' }
 $files = foreach ($relative in $inputs.Keys) {
     $item = $inputs[$relative]

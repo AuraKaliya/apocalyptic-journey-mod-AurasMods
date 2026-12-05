@@ -10,6 +10,7 @@ public sealed class AuraToolsModule : ICoreModule
 {
     private SettingsPanel? panel;
     private AdventurePanel? adventure;
+    private BattlePreviewPanel? battlePreview;
     public Result<Unit> Activate(ICoreSession session)
     {
         var files = session.GetService<ISystemFileApi>();
@@ -20,8 +21,11 @@ public sealed class AuraToolsModule : ICoreModule
         var settings = panel.Register();
         if (!settings.IsSuccess) return settings;
         adventure = new AdventurePanel(session);
-        return adventure.Register();
+        var registeredAdventure = adventure.Register();
+        if (!registeredAdventure.IsSuccess) return registeredAdventure;
+        battlePreview = new BattlePreviewPanel(session);
+        return battlePreview.Register();
     }
 
-    public void Deactivate(ModuleStopReason reason) { adventure?.Dispose(); panel?.Dispose(); }
+    public void Deactivate(ModuleStopReason reason) { battlePreview?.Dispose(); adventure?.Dispose(); panel?.Dispose(); }
 }
