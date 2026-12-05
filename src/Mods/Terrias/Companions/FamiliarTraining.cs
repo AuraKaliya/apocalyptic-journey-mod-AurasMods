@@ -1,0 +1,34 @@
+using System;
+using System.Text;
+using Aura.Core.Api.Companions;
+using Aura.Core.Api.Content;
+using Aura.Core.Api.Hosting;
+using Aura.Core.Api.Operations;
+using Aura.Core.Api.Presentation;
+
+namespace Terrias.Companions;
+
+internal static class FamiliarTraining
+{
+    private const string Digest="d1b9eb9520a84286b3fb57f7c663b8a38976a12944e68d7538155afc30f19eaa";
+    internal static Result<Unit> Register(ICoreSession session,ScopeRef runtime)
+    {
+        var resources=session.GetService<IResourceApi>();if(!resources.IsSuccess)return Result<Unit>.Failure(resources.Error);
+        var api=session.GetService<IFamiliarTrainingApi>();if(!api.IsSuccess)return Result<Unit>.Failure(api.Error);
+        const string id="FamiliarTrainingRules";var version=new Version(1,0,0);
+        var registered=resources.Value.RegisterResource(new ResourceDescriptor(id,ResourceKind.Other,version,"Resources/Familiars/Growth.json",Digest,ResourceSyncPolicy.SyncFromHost));
+        if(!registered.IsSuccess)return Result<Unit>.Failure(registered.Error);
+        var bytes=resources.Value.ReadPublished(new PublishedResourceRef(new ResourceId(session.Provider,id),version,Digest),runtime);
+        if(!bytes.IsSuccess)return Result<Unit>.Failure(bytes.Error);
+        var json=new UTF8Encoding(false,true).GetString(bytes.Value).TrimStart('\uFEFF');
+        var source=api.Value.Register(new FamiliarTrainingPlan("Familiars","1",json));
+        if(!source.IsSuccess)return Result<Unit>.Failure(source.Error);
+        var views=session.GetService<IViewApi>();if(!views.IsSuccess)return Result<Unit>.Failure(views.Error);
+        var launch=views.Value.RegisterView(new ViewDefinition("FamiliarRoster","1",ScopeKind.Runtime,new MountSpec(ViewSurface.Menu,new ViewRect(.02f,.35f,.18f,.40f))),
+            _=>new ViewComponent("Open",ComponentKind.Button,"使魔培养"),(ctx,_)=>api.Value.OpenManagement(ctx.Scope,"Terrias/Familiars"));
+        if(!launch.IsSuccess)return Result<Unit>.Failure(launch.Error);
+        var adventure=views.Value.RegisterView(new ViewDefinition("FamiliarMapRoster","1",ScopeKind.Adventure,new MountSpec(ViewSurface.Map,new ViewRect(.02f,.35f,.18f,.40f))),
+            _=>new ViewComponent("Open",ComponentKind.Button,"本局使魔"),(ctx,_)=>api.Value.OpenManagement(ctx.Scope,"Terrias/Familiars"));
+        return adventure.IsSuccess?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(adventure.Error);
+    }
+}

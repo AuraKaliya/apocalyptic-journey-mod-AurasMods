@@ -33,6 +33,8 @@ public sealed class TerriasModule : ICoreModule
         if(!loneer.IsSuccess)return loneer;
         var moon=Roles.ColumbinaMoon.Register(session,runtime.Value);
         if(!moon.IsSuccess)return moon;
+        var training=Companions.FamiliarTraining.Register(session,runtime.Value);
+        if(!training.IsSuccess)return training;
         var familiars=Companions.NativeFamiliars.Register(session,runtime.Value);
         if(!familiars.IsSuccess)return familiars;
         var masks=Masquerade.ThousandSelves.Register(session,runtime.Value);

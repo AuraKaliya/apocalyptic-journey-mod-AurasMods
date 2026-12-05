@@ -1,0 +1,79 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Aura.Core.Api.Hosting;
+using Aura.Core.Api.Operations;
+
+namespace Aura.Core.Api.Companions;
+
+/// <summary>The registry document defines species, blessing pools and effects. Original identity and immutable content are part of registration equivalence.</summary>
+public sealed class FamiliarTrainingPlan
+{
+    public string Id {get;}
+    public string Version {get;}
+    public string RegistryJson {get;}
+    public int VictoryExperience {get;}
+    public int FirstLevelExperience {get;}
+    public int ExperienceIncrease {get;}
+    public FamiliarTrainingPlan(string id,string version,string registryJson,int victoryExperience=3,int firstLevelExperience=20,int experienceIncrease=15)
+    {Id=id;Version=version;RegistryJson=registryJson;VictoryExperience=victoryExperience;FirstLevelExperience=firstLevelExperience;ExperienceIncrease=experienceIncrease;}
+}
+
+public sealed class FamiliarBlessingOption
+{
+    public string Id {get;}
+    public string Name {get;}
+    public string Description {get;}
+    public string Icon {get;}
+    internal FamiliarBlessingOption(string id,string name,string description,string icon){Id=id;Name=name;Description=description;Icon=icon;}
+}
+
+public sealed class FamiliarGrowthChoice
+{
+    public string Id {get;}
+    public int AtLevel {get;}
+    public bool IsFinal {get;}
+    public IReadOnlyList<FamiliarBlessingOption> Options {get;}
+    internal FamiliarGrowthChoice(string id,int level,bool final,IEnumerable<FamiliarBlessingOption> options)
+    {Id=id;AtLevel=level;IsFinal=final;Options=Array.AsReadOnly(options.ToArray());}
+}
+
+public sealed class TrainedFamiliar
+{
+    public string Partner {get;}
+    public string Name {get;}
+    public int Level {get;}
+    public int Experience {get;}
+    public int ExperienceNeeded {get;}
+    public int Aptitude {get;}
+    public int Rebirths {get;}
+    public IReadOnlyList<FamiliarBlessingOption> Blessings {get;}
+    public FamiliarGrowthChoice? Pending {get;}
+    internal TrainedFamiliar(string partner,string name,int level,int experience,int needed,int aptitude,int rebirths,IEnumerable<FamiliarBlessingOption> blessings,FamiliarGrowthChoice? pending)
+    {Partner=partner;Name=name;Level=level;Experience=experience;ExperienceNeeded=needed;Aptitude=aptitude;Rebirths=rebirths;Blessings=Array.AsReadOnly(blessings.ToArray());Pending=pending;}
+}
+
+public sealed class FamiliarRosterSnapshot
+{
+    public Revision Revision {get;}
+    public string Plan {get;}
+    public IReadOnlyList<TrainedFamiliar> Members {get;}
+    internal FamiliarRosterSnapshot(Revision revision,string plan,IEnumerable<TrainedFamiliar> members)
+    {Revision=revision;Plan=plan;Members=Array.AsReadOnly(members.ToArray());}
+}
+
+/// <summary>Manages only the authenticated player's persistent roster. The adventure selection and traits are frozen for the original run.</summary>
+public interface IFamiliarTrainingApi
+{
+    Result<Revision> Register(FamiliarTrainingPlan plan);
+    Result<Revision> Update(FamiliarTrainingPlan plan,Revision expected);
+    Result<Unit> Withdraw(string localId,Revision expected);
+    Result<IReadOnlyList<string>> ListPlans();
+    Result<Unit> OpenManagement(ScopeRef scope,string plan);
+    Result<FamiliarRosterSnapshot> GetOwnRoster(ScopeRef scope,string plan);
+    Result<TrainedFamiliar> GetRunSnapshot(ScopeRef adventure,string plan);
+    Result<Unit> Rename(ScopeRef scope,string plan,string partner,string name,Revision expected,string intent);
+    Result<Unit> ChooseBlessing(ScopeRef scope,string plan,string partner,string choiceId,string blessingId,Revision expected,string intent);
+    Result<Unit> Rebirth(ScopeRef scope,string plan,string partner,Revision expected,string intent);
+    Result<Unit> ImportOwnLegacy(ScopeRef scope,string plan,byte[] original,Revision expected,string intent);
+}

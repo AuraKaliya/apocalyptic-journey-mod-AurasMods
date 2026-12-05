@@ -805,3 +805,7 @@ ICareerFormTurn.AvailableForms 按本地真实职业表与解锁状态返回可�
 ### 职业牌供伙伴投影执行
 
 提供者通过 `CareerRule.WithProjectionCards` 登记本职业允许投影的卡和具名版本的效果。原牌脚本通过原有 `Use`、`Prepare` 接点调用。Core 将原行动和场地结果交给 `CareerActorCard`，提供者可操作该行动体、其相对目标和当下手牌。真人牌和投影牌可共用同一份公式。本次已受理的动作按原版本完成；新的动作只采用当前有效的声明。全部等价提供者均已退出时返回原牌不可用。参见[投影流程](../Terrias内容/魔女投影与原生伙伴行动.md)。
+
+## 使魔个人培养
+
+Companions.FamiliarTraining 提供 IFamiliarTrainingApi。提供者登记已发布种族和祝福权重表，Core 冻结原冒险的个人快照。界面可读取本人长期培养、提交原候选、改名、确认重生或显式导入本人旧档。每笔提交检查本人、作用域和预览修订，胜利经验使用原生战斗编号幂等提交。[培养契约](../../src/Core/Public/Companions/Familiars/FamiliarTraining.cs) · [流程与验收](../Terrias内容/使魔个人培养与最终祝福.md)

@@ -112,6 +112,7 @@ namespace Aura.Core.Hosting.Modules
             Collections=new CompanionCollectionService(Scopes,Files,Operations,log);
             Projections.Configure(Collections,Cards,NetworkActions,host,log);
             Familiars.ConfigureBattle(Cards,Effects,Projections,Careers);
+            Familiars.ConfigureTraining(Files,Operations,Projections,dataRoot);
             Captures=new CompanionCaptureService(Scopes,Operations,NetworkActions,Collections,combatFacts,Cards.Bind(host),dataRoot,log);
             Cards.TargetedEffectResolved+=Captures.ObservePlayedCard;
             Cards.CaptureTargetPolicies=Captures.FreezePaidPolicies;
@@ -169,6 +170,7 @@ namespace Aura.Core.Hosting.Modules
             Shops = new ShopService(Scopes, Operations, Registrations, Choices, dataRoot, log);
             Views = new ViewHost(Scopes,log);
             CheckedPrizes=new Aura.Core.Rewards.CheckedCardRewardService(Scopes,Cards,NetworkActions,Operations,dataRoot,()=>Modes.CurrentSave,Content.OpeningSource,log);
+            Familiars.ConfigureTrainingView(Views.Bind(host));
             Markets = new PersonalMarketService(Scopes,NetworkActions,host,Views.Bind(host),Choices.Bind(host),()=>Modes.CurrentSave,Content.OpeningSource,Operations,log,dataRoot);
             Modes.AttachOpeningPanel(Views.Bind(host),Choices.Bind(host),dataRoot);
             var roomPanel=new RoomConsistencyPanel(Views.Bind(host),Consistency.Bind(host));

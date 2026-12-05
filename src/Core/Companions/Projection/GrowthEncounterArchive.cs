@@ -25,10 +25,15 @@ internal sealed partial class CompanionProjectionService
         public int Rarity;
         public string[] Participants=Array.Empty<string>(),Winners=Array.Empty<string>();
         public Dictionary<string,string> Entries=new(StringComparer.Ordinal);
+        // Each original member's immutable familiar admission is independent of carrying a captured spirit.
+        public Dictionary<string,string> FamiliarSeats=new(StringComparer.Ordinal);
+        public Dictionary<string,string> FamiliarCandidates=new(StringComparer.Ordinal);
         internal bool Valid()=>Digest(Save)&&Named(Host)&&Digest(Id)&&Digest(Anchor)&&Ordinal>0&&
             (State=="Open"||State=="Win"||State=="Escape"||State=="Loss"||State=="Superseded")&&Rarity>=0&&
             Participants.Length<=128&&Winners.Length<=128&&Participants.All(x=>Named(x))&&Winners.All(x=>Participants.Contains(x))&&
-            Entries!=null&&Entries.Count<=128&&Entries.All(x=>Participants.Contains(x.Key)&&Named(x.Value,64));
+            Entries!=null&&Entries.Count<=128&&Entries.All(x=>Participants.Contains(x.Key)&&Named(x.Value,64))&&
+            FamiliarSeats!=null&&FamiliarSeats.Count<=128&&FamiliarSeats.All(x=>Participants.Contains(x.Key)&&Digest(x.Value))&&
+            FamiliarCandidates!=null&&FamiliarCandidates.Count<=128&&FamiliarCandidates.All(x=>Named(x.Key)&&Digest(x.Value));
     }
     private sealed class GrowthSeat {public string Save="",Anchor="",Local="";}
     private sealed class PersonalVerdict
@@ -72,9 +77,14 @@ internal sealed partial class CompanionProjectionService
             var at=(e.Save,e.Id);
             if(growthArchive.TryGetValue(at,out var old))
             {
+                if(old.FamiliarCandidates.Count!=e.FamiliarCandidates.Count||old.FamiliarCandidates.Any(x=>!e.FamiliarCandidates.TryGetValue(x.Key,out var original)||original!=x.Value)||
+                    old.FamiliarSeats.Any(x=>e.FamiliarSeats.TryGetValue(x.Key,out var admitted)&&admitted!=x.Value))
+                    throw new InvalidDataException("同一原战斗的入口玩家或使魔已经变更。");
                 if(old.Anchor!=e.Anchor||old.Ordinal!=e.Ordinal||old.State!="Open"&&e.State!="Open"&&old.State!=e.State)
                     throw new InvalidDataException("同一场原生战斗出现互斥的终局。");
                 if(old.State!="Open"&&e.State=="Open")return;
+                foreach(var prior in old.FamiliarSeats)if(!e.FamiliarSeats.ContainsKey(prior.Key))
+                {e.FamiliarSeats.Add(prior.Key,prior.Value);e.Participants=e.Participants.Concat(new[]{prior.Key}).Distinct(StringComparer.Ordinal).ToArray();}
                 foreach(var entry in old.Entries)
                 {
                     if(e.Entries.TryGetValue(entry.Key,out var other)&&other!=entry.Value)throw new InvalidDataException("成员签出的原战斗记录冲突。");
@@ -154,7 +164,7 @@ internal sealed partial class CompanionProjectionService
     }
     private void OpenGrowthEncounter(ScopeRef battle,string saveKey)
     {
-        if(!scopes.IsAuthority||!developmentRules.Values.Any(x=>x.Registration.Rule.Growth!=null)||authority==null||!authority.HasLocalPlayer||
+        if(!scopes.IsAuthority||!developmentRules.Values.Any(x=>x.Registration.Rule.Growth!=null)&&HasFamiliarProgression?.Invoke()!=true||authority==null||!authority.HasLocalPlayer||
             FightManager.Instance is not FightManager fight||fight.IsFake||MapManager.Instance is not MapManager map||
             GameSaveManager.GetNowSave() is not SaveInfo save||save.GameVars==null)return;
         ReadHostGrowth(saveKey,save);
@@ -165,17 +175,49 @@ internal sealed partial class CompanionProjectionService
         var current=previous!=null&&previous.State=="Open"&&previous.Anchor==anchor?previous:
             new GrowthEncounter{Id=Hash(saveKey,Guid.NewGuid().ToString("N")),Save=saveKey,Host=authority.LocalPlayer.Id,Anchor=anchor,Ordinal=checked((previous?.Ordinal??0)+1)};
         current.Participants=current.Participants.Concat(NativeGrowthMembers(fight)).Distinct(StringComparer.Ordinal).OrderBy(x=>x,StringComparer.Ordinal).ToArray();
+        if(!ReferenceEquals(current,previous)&&save.modeType=="Normal"&&CandidateFamiliarSelection!=null&&GameServer.Instance?.LobbyInfo is {} lobby&&fight.TempRoleList!=null)
+            foreach(var player in lobby.AddedPlayers)
+            {
+                string member=player.Id;
+                if(!fight.TempRoleList.ContainsKey(member)||!save.roleTable.ContainsKey(member))continue;
+                var choice=CandidateFamiliarSelection(member);if(choice!=null&&Digest(choice))current.FamiliarCandidates[member]=choice;
+            }
         liveEncounters[battle]=current;originalGrowthFields[battle]=(fight,Witch.UI.UIManager.Instance?.GetUI<FightUI>("FightUI"),save);
         ObserveEncounter(battle);StoreEncounter(current,save);
     }
     private string[] NativeGrowthMembers(FightManager fight)=>network!.CurrentMembership.Members.Where(member=>
         fight.TempRoleList?.ContainsKey(member)==true||fight.statuses?.TryGetValue(member,out var original)==true&&original?.InstanceId==member).ToArray();
+    internal Func<bool>? HasFamiliarProgression;
+    internal Func<string,string?>? CandidateFamiliarSelection;
+    internal Func<string,string?>? FamiliarRunSelection;
+    internal Action<string,string,string>? FamiliarVictory;
+    internal IReadOnlyList<string> ConfirmedFamiliarWins(ScopeRef adventure,string member,string selection)
+    {
+        var key=AdventureKey(adventure);if(!key.IsSuccess||!scopes.IsAuthority||GameSaveManager.GetNowSave() is not SaveInfo save)return Array.Empty<string>();
+        ReadHostGrowth(key.Value,save);
+        return growthArchive.Values.Where(e=>e.Save==key.Value&&verifiedEncounters.Contains((e.Save,e.Id))&&!IsGrowthDamaged(e.Save,e.Id)&&e.State=="Win"&&
+            e.Winners.Contains(member)&&e.FamiliarSeats.TryGetValue(member,out var original)&&original==selection).OrderBy(e=>e.Ordinal).Select(e=>e.Id).ToArray();
+    }
     private bool IsWon(GrowthEncounter e,string member)=>verifiedEncounters.Contains((e.Save,e.Id))&&e.State=="Win"&&e.Rarity>0&&
         e.Winners.Contains(member)&&e.Entries.ContainsKey(member);
     private void ObserveEncounter(ScopeRef scope)
     {
         if(!liveEncounters.TryGetValue(scope,out var e)||e.State!="Open"||Battle is not ScopeRef active||!active.Equals(scope)||
-            FightManager.Instance==null||FightManager.Instance.IsFake||EnemyManager.Instance?.enemyList==null)return;
+            FightManager.Instance==null||FightManager.Instance.IsFake)return;
+        if(originalGrowthFields.TryGetValue(scope,out var field)&&ReferenceEquals(field.Fight,FightManager.Instance)&&ReferenceEquals(field.Save,GameSaveManager.GetNowSave())&&
+            FamiliarRunSelection!=null&&e.FamiliarCandidates.Count>e.FamiliarSeats.Count)
+        {
+            bool added=false;
+            foreach(var member in e.FamiliarCandidates)
+            {
+                if(e.FamiliarSeats.ContainsKey(member.Key)||!network!.CurrentMembership.Members.Contains(member.Key)||field.Fight.TempRoleList?.ContainsKey(member.Key)!=true||
+                    field.Fight.statuses==null||!field.Fight.statuses.TryGetValue(member.Key,out var original)||original?.InstanceId!=member.Key||
+                    FamiliarRunSelection(member.Key)!=member.Value)continue;
+                e.FamiliarSeats.Add(member.Key,member.Value);added=true;
+            }
+            if(added){e.Participants=e.Participants.Concat(e.FamiliarSeats.Keys).Distinct(StringComparer.Ordinal).ToArray();StoreEncounter(e,field.Save);}
+        }
+        if(EnemyManager.Instance?.enemyList==null)return;
         foreach(var enemy in EnemyManager.Instance.enemyList)
             if(enemy?.dataConfig?.data.TryGetValue("Rarity",out string raw)==true&&int.TryParse(raw,out int rarity))
                 e.Rarity=Math.Max(e.Rarity,Math.Max(1,rarity));
@@ -212,7 +254,11 @@ internal sealed partial class CompanionProjectionService
             try{JoinForGrowth(scope,e.Save,authority.LocalPlayer.Id);}catch(Exception issue){GrowthIssue(issue);}
         ObserveEncounter(scope);e.State=state;
         if(state=="Win")e.Winners=NativeGrowthMembers(field.Fight).Where(e.Participants.Contains).ToArray();
-        StoreEncounter(e,save);nextGrowth=0;TickGrowth();
+        StoreEncounter(e,save);
+        if(state=="Win"&&verifiedEncounters.Contains((e.Save,e.Id))&&!IsGrowthDamaged(e.Save,e.Id))
+            foreach(var member in e.Winners)if(e.FamiliarSeats.TryGetValue(member,out var admitted))
+                try{FamiliarVictory?.Invoke(member,admitted,e.Id);}catch(Exception issue){GrowthIssue(issue);}
+        nextGrowth=0;TickGrowth();
     }
     private void WriteGrowthProjection(IDictionary<string,string> output,string member,string saveId)
     {

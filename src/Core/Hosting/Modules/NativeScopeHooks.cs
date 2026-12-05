@@ -55,7 +55,7 @@ namespace Aura.Core.Hosting.Modules
             ModHookRegistry.AddBefore("LobbyManager.OnApplicationQuit", Disconnect);
             Dispatch(h => h.RefreshProfile());
             if (NetworkClient.active && PlayerManager.Instance != null) Dispatch(h => h.OpenLobby());
-            if (RoleTable.Instance != null) Dispatch(h => h.OpenAdventure());
+            if (RoleTable.Instance != null) Dispatch(h => h.OpenAdventure(false));
             var fight = FightManager.Instance;
             if (fight != null && (fight.fightType == FightType.Start || fight.fightType == FightType.Player ||
                 fight.fightType == FightType.OtherTurn || fight.fightType == FightType.Partner || fight.fightType == FightType.Enemy))
@@ -109,7 +109,7 @@ namespace Aura.Core.Hosting.Modules
         {
             if (ReferenceEquals(context.Target, RoleTable.Instance)) h.OpenAdventure();
         });
-        private void OpenAdventure()
+        private void OpenAdventure(bool atNativeEntry=true)
         {
             RefreshProfile();
             if (RoleTable.Instance == null) return;
@@ -120,7 +120,7 @@ namespace Aura.Core.Hosting.Modules
             adventureSave = save.Name;
             adventureCreated = save.CreatedTime;
             adventure = world.Scopes.Open(ScopeKind.Adventure, world.Scopes.Root, OwnerRef.System,
-                "adventure", "RoleTable.Listen");
+                "adventure", atNativeEntry?"RoleTable.Listen":"Hosting.AttachAdventure");
         }
 
         private static void Battle(ModHookContext context) => Dispatch(h => h.OpenBattle());
@@ -128,7 +128,7 @@ namespace Aura.Core.Hosting.Modules
         {
             var actual = FightManager.Instance;
             if (actual == null || string.IsNullOrEmpty(actual.level)) return;
-            if (!adventure.HasValue) OpenAdventure();
+            if (!adventure.HasValue) OpenAdventure(false);
             if (!adventure.HasValue) return;
             if (battle.HasValue && ReferenceEquals(manager, actual) && level == actual.level) return;
             CloseBattle();

@@ -32,6 +32,7 @@
         "Records.Adventure",
         "Records.Replay",
         "Companions.Projection",
+        "Companions.FamiliarTraining",
         "Companions.Battle",
         "Operations.Transactions"
       ],

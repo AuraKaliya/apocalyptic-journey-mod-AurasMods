@@ -31,6 +31,8 @@ namespace Aura.Core.Companions
             public int Schema=1;
             public string Player="",Partner="",Bless="",Run="",Operation="",Token="";
             public bool Placeholder;
+            public Dictionary<string,string>? Training;
+            public bool TrainingRestored;
         }
         private sealed class Projection
         {
@@ -91,6 +93,7 @@ namespace Aura.Core.Companions
                 string run=save==null?"":RunId(save);
                 var witnessed=new Selection{Player=role.Id,Partner=id,Bless=blessing,Run=run,Token=prior!=null&&prior.Run==run&&prior.Player==role.Id&&prior.Partner==id&&prior.Bless==blessing&&Guid.TryParseExact(prior.Token,"N",out _)?prior.Token:Guid.NewGuid().ToString("N")};
                 role.SpecialVarMap[Pending]=JsonConvert.SerializeObject(witnessed);
+                service.ObserveTrainingDeparture("preparation",witnessed.Token,witnessed.Player);
             }
             catch(Exception e){service.log("event=familiar.choice-unavailable player="+role.Id+" reason="+e.GetBaseException().Message);}
         }
@@ -192,17 +195,20 @@ namespace Aura.Core.Companions
             var held=role.blessingConfigs.Select((data,index)=>(data,index)).Where(p=>origin.Placeholder&&
                 p.data?.data!=null&&p.data.data.TryGetValue("Id",out var id)&&id==origin.Bless).ToArray();
             var extras=role.ExtraordinaryBlessings.Select((id,index)=>(id,index)).Where(p=>origin.Placeholder&&p.id==origin.Bless).ToArray();
-            if(stored!=null&&held.Length==0&&extras.Length==0)return;
+            bool firstTraining=origin.Training==null&&trainingStore!=null;
+            if(stored!=null&&!firstTraining&&held.Length==0&&extras.Length==0)return;
+            string? previous=save.GameVars.TryGetValue(key,out var oldRaw)?oldRaw:null;
             try
             {
-                if(stored==null)save.GameVars.Add(key,JsonConvert.SerializeObject(origin));
+                if(firstTraining){origin.Training=trainingPlans.ToDictionary(k=>k.Key,k=>k.Value.Catalog.Signature,StringComparer.Ordinal);origin.TrainingRestored=stored!=null;}
+                if(stored==null||firstTraining)save.GameVars[key]=JsonConvert.SerializeObject(origin);
                 foreach(var entry in held.Reverse())role.blessingConfigs.RemoveAt(entry.index);
                 foreach(var entry in extras.Reverse())role.ExtraordinaryBlessings.RemoveAt(entry.index);
                 NativeAdventureSave.Write(save);
             }
             catch
             {
-                if(stored==null)save.GameVars.Remove(key);
+                if(previous==null)save.GameVars.Remove(key);else save.GameVars[key]=previous;
                 foreach(var entry in held)if(!role.blessingConfigs.Contains(entry.data))role.blessingConfigs.Insert(Math.Min(entry.index,role.blessingConfigs.Count),entry.data);
                 foreach(var entry in extras)if(role.ExtraordinaryBlessings.Count(x=>x==entry.id)<extras.Length)role.ExtraordinaryBlessings.Insert(Math.Min(entry.index,role.ExtraordinaryBlessings.Count),entry.id);
                 throw;
@@ -298,6 +304,6 @@ namespace Aura.Core.Companions
             return Result<Revision>.Success(new Revision(entry.Revision));
         }
         private void Release(ScopeRef scope){received.Remove(scope);if(scope.Kind==ScopeKind.Adventure)ticket=null;}
-        public void Dispose(){DisposeBattle();if(ReferenceEquals(current,this))current=null;scopes.Released-=Release;network.Ticked-=Reconcile;projection.Dispose();host.Close();received.Clear();witnesses.Clear();declarations.Clear();}
+        public void Dispose(){DisposeTraining();DisposeBattle();if(ReferenceEquals(current,this))current=null;scopes.Released-=Release;network.Ticked-=Reconcile;projection.Dispose();host.Close();received.Clear();witnesses.Clear();declarations.Clear();}
     }
 }

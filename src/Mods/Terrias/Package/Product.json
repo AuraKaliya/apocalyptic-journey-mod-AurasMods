@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "productId": "Terrias",
-  "productVersion": "0.1.63",
+  "productVersion": "0.1.64",
   "requiredApi": {
-    "minInclusive": "0.1.63",
+    "minInclusive": "0.1.64",
     "maxExclusive": "0.2.0"
   },
   "modules": [
@@ -41,7 +41,8 @@
         "Presentation.Signals",
         "Companions.Growth",
         "Rewards.CheckedCardPrizes",
-        "Companions.EntryCards"
+        "Companions.EntryCards",
+        "Companions.FamiliarTraining"
       ],
       "optionalCapabilities": []
     },
@@ -613,6 +614,7 @@
     {"source": "src/resource/Terrias/Resources/Media/Modes/solar_memory_title_c_h.png", "target": "Resources/Media/Modes/solar_memory_title_c_h.png"},
     {"source": "src/resource/Terrias/Resources/Media/Modes/endless_sea_title_c.png", "target": "Resources/Media/Modes/endless_sea_title_c.png"},
     {"source": "src/resource/Terrias/Resources/Media/Modes/endless_sea_title_h.png", "target": "Resources/Media/Modes/endless_sea_title_h.png"},
-    {"source": "src/resource/Terrias/ModResource/Images/Buff/Terrias/moonlight.png", "target": "ModResource/Images/Buff/Terrias/moonlight.png"}
+    {"source": "src/resource/Terrias/ModResource/Images/Buff/Terrias/moonlight.png", "target": "ModResource/Images/Buff/Terrias/moonlight.png"},
+    {"source": "src/resource/Terrias/Resources/Familiars/Growth.json", "target": "Resources/Familiars/Growth.json"}
   ]
 }
