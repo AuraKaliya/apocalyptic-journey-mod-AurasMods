@@ -41,7 +41,7 @@ namespace Aura.Core.Records
             foreach(var o in observers.ToArray())
                 if(o.Adventure==book.Header.Adventure&&o.Owner==book.Header.Perspective)o.Deliver(fact);
         }
-        private sealed class Api : IRecordApi
+        private sealed partial class Api : IRecordApi
         {
             private readonly AdventureRecordService service;
             private readonly SessionAccess access;

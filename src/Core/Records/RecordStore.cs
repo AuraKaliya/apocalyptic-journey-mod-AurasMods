@@ -181,7 +181,7 @@ namespace Aura.Core.Records
         }
     }
 
-    internal sealed class RecordBook
+    internal sealed partial class RecordBook
     {
         private readonly string directory;
         internal readonly ArchiveHeader Header;

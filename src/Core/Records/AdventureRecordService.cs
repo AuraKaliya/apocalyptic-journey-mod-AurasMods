@@ -267,6 +267,7 @@ namespace Aura.Core.Records
             if(active==null&&adventure.HasValue&&Authority)OpenAdventure(adventure.Value);
             if(Authority&&active!=null&&battle.HasValue&&battleId.Length==0)OpenBattle(battle.Value,native.StartWasObserved);
             if(checkpointDue&&active!=null&&battle.HasValue&&battleId.Length>0){checkpointDue=false;Capture(active,battle.Value);}
+            PollOriginalScene();
             if(projectionDirty&&clock.ElapsedMilliseconds-lastProjectionTick>=180)FlushProjection();
         });
         private void FlushProjection(){projectionDirty=false;lastProjectionTick=clock.ElapsedMilliseconds;network.ProjectionsChanged();}

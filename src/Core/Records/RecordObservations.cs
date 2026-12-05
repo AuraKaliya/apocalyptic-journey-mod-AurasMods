@@ -99,7 +99,7 @@ namespace Aura.Core.Records
             Local(RecordObservationKind.MediaCue,origin?.OperationId??"native/presentation","cue/"+Guid.NewGuid().ToString("N"),mediaCue:cue);
         });
         private void Local(RecordObservationKind kind,string operation,string step,string target="",int? health=null,int? shield=null,RecordedDraw? draw=null,
-            RecordedMediaCue? mediaCue=null,string source="",string reason="",string? instance=null,string? play=null)
+            RecordedMediaCue? mediaCue=null,string source="",string reason="",string? instance=null,string? play=null,RecordedNativeScene? scene=null)
         {
             var book=active;
             if(book==null||!core.HasLocalPlayer||book.Header.Perspective!=core.LocalPlayer.Id)return;
@@ -107,7 +107,7 @@ namespace Aura.Core.Records
             var observation=new RecordObservation{Kind=kind,Id=RecordJson.Key(player,battleId,operation,step,kind.ToString()),
                 Player=player,AdventureId=book.Header.Adventure,BattleId=battleId,AfterSequence=book.Head,
                 ObservedUtc=RecordJson.Stamp(),OperationId=operation,StepId=step,Target=target,HealthAfter=health,ShieldAfter=shield,Draw=draw,Media=mediaCue,
-                Source=source,Detail=reason,CardInstance=instance,PlayId=play,
+                Source=source,Detail=reason,CardInstance=instance,PlayId=play,Scene=scene,
                 PresentationMilliseconds=checked(originMilliseconds+Math.Max(0,clock.ElapsedMilliseconds-originTick))};
             book.PutObservation(observation);
         }

@@ -669,6 +669,8 @@ flowchart TD
 
 ## 战斗记录、回放、视频与 AI 的输入输出
 
+实现 `Records.Adventure` 的记录服务同时提供 `IRecordNativeSceneApi` 读取接口。先用 `IRecordApi.GetLocalObservations` 找到该本人视角下的 `NativeScene` 样本，再以同一记录、观测 ID 与样本引用的摘要读取 `GetOriginalGeometry`、`GetOriginalTexturePng`。样本的时间、有效时长、原战斗物理身体与手牌、画布变换及明确缺口供回放和视频导出共用。视角未记录这份原件或封存后才到达时，读取返回原件不可用。[原生画面契约](../../src/Core/Public/Records/NativeSceneContracts.cs) · [录制与使用](原生战斗画面录制与回放.md)
+
 0.1.10 的 `Records.Adventure` 提供 `IRecordApi`。每个玩家按权限查询冒险和逻辑步，封存时同时固定事实、检查点和本地表现观察的成员清单。`GetResources` 返回指定时点生效的资源原件，`GetLocalObservations` 返回本机观察，`QueryContributions` 的汇总可追溯至原结算。远端迟到的归属证据只补充原步骤。[正式契约](../../src/Core/Public/Records/RecordContracts.cs) · [首轮独审](../测试验收/阶段10记录架构审查.md)
 
 0.1.12 的 `Records.Replay` 提供 `IReplayApi`。会话固定获准记录的范围，查询帧、拖动、导出和历史分析共享相同的逻辑序号。原实付可和本机物理牌见证对照，检查点之间的字段差异可追溯到原行动。视频范围、缺项、取消结果和输出路径由独立作业回报。[回放与视频导出](回放与视频导出.md)
