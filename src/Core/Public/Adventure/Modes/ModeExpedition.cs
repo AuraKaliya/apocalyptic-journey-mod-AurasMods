@@ -40,6 +40,10 @@ namespace Aura.Core.Api.Adventure.Modes
         public bool ShouldSerializeEnemies()=>Enemies!=null;
         public ModeExpedition WithEnemies(ExpeditionEnemies value)
         {var copy=(ModeExpedition)MemberwiseClone();copy.Enemies=value??throw new ArgumentNullException(nameof(value));return copy;}
+        public ExpeditionCardRules? CardRules {get;private set;}
+        public bool ShouldSerializeCardRules()=>CardRules!=null;
+        public ModeExpedition WithCardRules(ExpeditionCardRules rules)
+        {var copy=(ModeExpedition)MemberwiseClone();copy.CardRules=rules??throw new ArgumentNullException(nameof(rules));return copy;}
         public bool ShouldSerializeCombat()=>Combat!=null;
         public bool ShouldSerializeChoices()=>Choices!=null;
         public ModeExpedition WithChoices(ExpeditionChoices choices)

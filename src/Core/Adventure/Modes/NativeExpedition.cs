@@ -21,6 +21,7 @@ namespace Aura.Core.Adventure.Modes
         private static Result<Unit> ValidateExpedition(ModeSpec mode,string provider)
         {
             var rules=mode.Expedition;if(rules==null)return Ok();
+            var cardRules=ValidateCardRules(rules,provider);if(!cardRules.IsSuccess)return cardRules;
             if(rules.Legacy is ExpeditionLegacySource legacy&&(!Id(legacy.Prefix)||!Id(legacy.SettlementPrefix)||!Id(legacy.HistoricalMode)||
                 !legacy.Prefix.StartsWith(provider+"_",StringComparison.Ordinal)||!legacy.SettlementPrefix.StartsWith(provider+"_",StringComparison.Ordinal)))
                 return No(CoreErrorCode.InvalidInput,"旧存档映射须归登记的提供者所有。");
@@ -128,6 +129,7 @@ namespace Aura.Core.Adventure.Modes
         }
         private void AttachExpedition()
         {
+            AttachCardRules();
             AttachExpeditionSelectors();
             AttachExpeditionEnemies();
             void Hook(Type type,string method,string hook,bool after=false)

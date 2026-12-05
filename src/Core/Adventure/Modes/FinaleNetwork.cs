@@ -23,7 +23,18 @@ namespace Aura.Core.Adventure.Modes
     internal sealed partial class AdventureModeService
     {
         internal CombatCardService? EncounterCards;
-        internal void AttachEncounterCards(CombatCardService cards)=>EncounterCards=cards;
+        internal void AttachEncounterCards(CombatCardService cards)
+        {
+            EncounterCards=cards;cards.CommittedPhysicalTags+=ObserveExpeditionPlay;
+            cards.ProjectModeTags=(id,tags)=>native?.PileCrackTags(id,tags)??tags;
+        }
+        private void ObserveExpeditionPlay(ScopeRef scope,OwnerRef player,string play,string physical,IReadOnlyCollection<string> tags)=>
+            native?.CountExpeditionPlay(scope,player,play,physical,tags);
+        private void DetachExpeditionCards()
+        {
+            if(EncounterCards==null)return;
+            EncounterCards.CommittedPhysicalTags-=ObserveExpeditionPlay;EncounterCards.ProjectModeTags=null;
+        }
         internal string LocalMember=>host.LocalPlayer.Id;
         internal string[] NativeFinaleMembers()
         {

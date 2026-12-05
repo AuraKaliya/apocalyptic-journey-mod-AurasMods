@@ -117,6 +117,7 @@ namespace Aura.Core.Adventure.Modes
         internal void ReleaseSelection(){preparingOrdinaryRole=null;priorBlessings=null;readyOrders.Clear();needsSelection=true;opening=null;nativeOpening=null;collectingForLaunch=false;restored.Clear();freshlyCreated.Clear();ReleaseDispatcher();}
         internal void ReleaseDispatcher()
         {
+            UnbindCardCollections();EndCardCracks();confirmedCards.Clear();cacheEvidence.Clear();receivedCardReceipt=null;
             ClearExpedition();
             ReleaseEncounterListeners();
             storyWindows=new System.Runtime.CompilerServices.ConditionalWeakTable<EventUI,StoryBinding>();chapterError=null;
@@ -344,6 +345,7 @@ namespace Aura.Core.Adventure.Modes
                 var outgoing=field.Behavior==ModeBehavior.Replace?list.ToArray():existing;
                 foreach(var d in outgoing)list.Remove(d);foreach(var d in incoming)list.Add(d);
             }
+            if(final)MarkStarterCards(row,p);
         }
         private static void Buttons(ModHookContext c)=>Call(h=>{if(c.Target is ModeChoiceUI ui)h.DrawButtons(ui);});
         internal void RefreshModeMenu()

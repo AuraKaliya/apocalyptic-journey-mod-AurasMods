@@ -65,6 +65,13 @@ namespace Aura.Core.Combat.Cards
             }
             known[id]=data;return id;
         }
+        internal DataConfig? PermanentSource(RoleTable role,string physical)
+        {
+            if(!known.TryGetValue(physical,out var data)||data.InstanceID!=physical)return null;
+            var originals=role.cardList.Concat(role.UnCardList).Where(c=>c!=null&&c.InstanceID==physical).Take(2).ToArray();
+            if(originals.Length!=1)return null;
+            return ReferenceEquals(originals[0],data)||adventureIds.TryGetValue(physical,out var id)&&id==physical&&Definition(data)==Definition(originals[0])?originals[0]:null;
+        }
         private CardItem? ControlById(string id)=>FightUI.cardItemList.FirstOrDefault(c=>c!=null && c.dataConfig!=null && ControlId(c)==id);
         private static int Int(IDictionary<string,string> vars,string field)=>vars.TryGetValue(field,out var s)&&int.TryParse(s,out var v)?v:0;
         private static bool LegalTarget(CommonCardItem item,StatusManager target)
@@ -90,6 +97,7 @@ namespace Aura.Core.Combat.Cards
                 if(data==null)return;string id=physical??(item!=null?ControlId(item):Identity(data));if(!seen.Add(id))return;
                 IEnumerable<string> tags=item!=null?item.Tags:deck.CardTags.TryGetValue(data,out var active)?active:Array.Empty<string>();
                 if(item==null&&world.CareerPhysicalTags!=null)tags=tags.Concat(world.CareerPhysicalTags(id)).Distinct(StringComparer.Ordinal);
+                if(item==null&&world.ProjectModeTags!=null)tags=world.ProjectModeTags(id,tags);
                 var multiple=fp.Status.dynamicVariables.TryGetValue("CardCost",out var cost)?cost:1f;
                 bool usable=(!data.Vars.TryGetValue("Usable",out var u)||u!="0") && !tags.Contains("Unusable") &&
                     (item==null || item is CommonCardItem && !item.hasUse && item.status!=null && item.status.state!=IStatusManager.State.Dead && item.status.state!=IStatusManager.State.NoAction);

@@ -46,6 +46,8 @@ namespace Aura.Core.Combat.Cards
         internal event Action<ScopeRef,OwnerRef,string,string,string,int,IReadOnlyCollection<string>>? NativeActionBegan;
         internal event Action<ScopeRef,OwnerRef,string,string,string,int,IReadOnlyCollection<string>>? NativeActionPaid;
         internal event Action<ScopeRef,OwnerRef,string,string,string,int,IReadOnlyCollection<string>>? NativeActionResolved;
+        internal event Action<ScopeRef,OwnerRef,string,string,IReadOnlyCollection<string>>? CommittedPhysicalTags;
+        internal Func<string,IEnumerable<string>,IEnumerable<string>>? ProjectModeTags;
         internal Func<ScopeRef,string,string,string?>? IdentifyTargetGeneration;
         internal PlayAttempt? BeginPlay(string instance,string? nativeTarget)
         {
@@ -150,7 +152,12 @@ namespace Aura.Core.Combat.Cards
             var done=commands.Commit(tx);
             if(done.IsSuccess && done.Value.Status==OperationStatus.Committed)
             {
-                attempt.Finished=true;Publish(attempt);
+                attempt.Finished=true;
+                if(attempt.NativeAdventure&&CommittedPhysicalTags!=null)
+                    foreach(Action<ScopeRef,OwnerRef,string,string,IReadOnlyCollection<string>> observe in CommittedPhysicalTags.GetInvocationList())
+                        try{observe(attempt.Battle.Scope,attempt.Battle.Owner,attempt.Play,attempt.Cost.InstanceId,Array.AsReadOnly(attempt.Tags));}
+                        catch(Exception e){Log("event=combat.physical-tags-observer-failed play="+attempt.Play+" reason="+e.GetBaseException().Message);}
+                Publish(attempt);
                 if(attempt.Steps.Count>0)NotifyActionResolved(attempt);
                 var sent=attempt.Frame.Append(CombatCardPoints.Played,()=>receipt,done.Value,operations.RunChild);
                 if(!sent.IsSuccess)Log("event=combat.card-hook-rejected play="+attempt.Play+" reason="+sent.Error.Message);

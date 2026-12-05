@@ -17,16 +17,10 @@ namespace Aura.Core.Combat.Careers
         private sealed class PhysicalTags
         {
             internal readonly Dictionary<string,TagSource> Sources=new Dictionary<string,TagSource>(StringComparer.Ordinal);
-            private readonly HashSet<string> view=new HashSet<string>(StringComparer.Ordinal),last=new HashSet<string>(StringComparer.Ordinal),
-                externalAdded=new HashSet<string>(StringComparer.Ordinal),externalRemoved=new HashSet<string>(StringComparer.Ordinal);
+            private readonly Aura.Core.Combat.Cards.PhysicalTagView view=new();
             internal HashSet<string> Merge(HashSet<string> native)
             {
-                // Preserve other callers' edits to this particular control's returned tag set across subsequent reads.
-                foreach(var added in view.Except(last)){externalRemoved.Remove(added);externalAdded.Add(added);}
-                foreach(var removed in last.Except(view)){externalAdded.Remove(removed);externalRemoved.Add(removed);}
-                view.Clear();view.UnionWith(native);view.UnionWith(externalAdded);view.ExceptWith(externalRemoved);
-                foreach(var source in Sources.Values)view.UnionWith(source.Tags);
-                last.Clear();last.UnionWith(view);return view;
+                return view.Merge(native,Sources.Values.SelectMany(source=>source.Tags),Array.Empty<string>());
             }
         }
         private const string PhysicalTagPatch="Aura.Core.Career.PhysicalHandTags";

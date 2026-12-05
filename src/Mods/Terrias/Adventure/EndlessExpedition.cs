@@ -28,7 +28,10 @@ internal static class EndlessExpedition
                 new ExpeditionStatCurve(.025,.0007,1.12,.02,8,.25,.0075,.15,1.05,1.08,1.12),new[]{
                     new ExpeditionVictoryReward(1,null,2,1,new[]{new[]{1}}),new ExpeditionVictoryReward(3,null,2,1,new[]{new[]{2}}),
                     new ExpeditionVictoryReward(5,false,3,1,new[]{new[]{1,2,3},new[]{1,2,3}}),new ExpeditionVictoryReward(5,true,5,1,new[]{new[]{3,4}}),
-                    new ExpeditionVictoryReward(7,false,5,0,new[]{new[]{1,2,3,4},new[]{2,3,4}}),new ExpeditionVictoryReward(7,true,5,1,new[]{new[]{3,4}})}));
+                    new ExpeditionVictoryReward(7,false,5,0,new[]{new[]{1,2,3,4},new[]{2,3,4}}),new ExpeditionVictoryReward(7,true,5,1,new[]{new[]{3,4}})}))
+            .WithCardRules(new ExpeditionCardRules("Burnout","Crack","Fragmented",3,new ExpeditionLegacyTags("裂痕",
+                "TerriasEndlessSeaStarterCardInstance","TerriasEndlessSeaPurifiedCardInstance","TerriasRuntimeMarkers",
+                "TerriasEndlessSeaStarterDeckBaseline","TerriasAbyssCrackTemporaryFragmented","TerriasAbyssCrackCount","remove-burnout")));
     internal static StartField ThemeDeck()=>new StartField(StartSlot.Deck,Themes.Select(t=>new StartOption(t.Id,BaseDeck.Concat(t.Cards))),
         defaultOption:"academy_required");
 }
