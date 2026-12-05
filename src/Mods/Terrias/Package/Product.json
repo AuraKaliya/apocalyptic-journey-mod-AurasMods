@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "productId": "Terrias",
-  "productVersion": "0.1.77",
+  "productVersion": "0.1.78",
   "requiredApi": {
-    "minInclusive": "0.1.77",
+    "minInclusive": "0.1.78",
     "maxExclusive": "0.2.0"
   },
   "modules": [
@@ -208,6 +208,54 @@
       "id": "World.DimensionMarket",
       "assembly": "Runtime/Terrias.Runtime.dll",
       "entryType": "Terrias.Presentation.WorldArtwork",
+      "dependsOn": [],
+      "requiredCapabilities": [
+        "Hosting.ModuleLifecycle",
+        "Content.Resources",
+        "Presentation.Signals"
+      ],
+      "optionalCapabilities": []
+    },
+    {
+      "id": "Frames.Dusk",
+      "assembly": "Runtime/Terrias.Runtime.dll",
+      "entryType": "Terrias.Presentation.NativeIconArt",
+      "dependsOn": [],
+      "requiredCapabilities": [
+        "Hosting.ModuleLifecycle",
+        "Content.Resources",
+        "Presentation.Signals"
+      ],
+      "optionalCapabilities": []
+    },
+    {
+      "id": "Frames.StarClay",
+      "assembly": "Runtime/Terrias.Runtime.dll",
+      "entryType": "Terrias.Presentation.NativeIconArt",
+      "dependsOn": [],
+      "requiredCapabilities": [
+        "Hosting.ModuleLifecycle",
+        "Content.Resources",
+        "Presentation.Signals"
+      ],
+      "optionalCapabilities": []
+    },
+    {
+      "id": "Frames.SaintWuna",
+      "assembly": "Runtime/Terrias.Runtime.dll",
+      "entryType": "Terrias.Presentation.NativeIconArt",
+      "dependsOn": [],
+      "requiredCapabilities": [
+        "Hosting.ModuleLifecycle",
+        "Content.Resources",
+        "Presentation.Signals"
+      ],
+      "optionalCapabilities": []
+    },
+    {
+      "id": "Frames.SecondSun",
+      "assembly": "Runtime/Terrias.Runtime.dll",
+      "entryType": "Terrias.Presentation.NativeIconArt",
       "dependsOn": [],
       "requiredCapabilities": [
         "Hosting.ModuleLifecycle",
@@ -755,6 +803,12 @@
     {"source": "src/resource/Terrias/Resources/Media/Scenery/samsara_garden.png", "target": "Resources/Media/Scenery/samsara_garden.png"},
     {"source": "src/resource/Terrias/Resources/Media/Scenery/moon_domain.png", "target": "Resources/Media/Scenery/moon_domain.png"},
     {"source": "src/resource/Terrias/Resources/Companions/spirit-intents.json", "target": "Resources/Companions/spirit-intents.json"},
-    {"source": "src/resource/Terrias/Resources/Companions/projection-intents.json", "target": "Resources/Companions/projection-intents.json"}
+    {"source": "src/resource/Terrias/Resources/Companions/projection-intents.json", "target": "Resources/Companions/projection-intents.json"},
+    {"source": "src/resource/Terrias/ModResource/Images/Buff/Terrias/huanghun_2.png", "target": "ModResource/Images/Buff/Terrias/huanghun_2.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Buff/Terrias/huanghun_3.png", "target": "ModResource/Images/Buff/Terrias/huanghun_3.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Buff/Terrias/huanghun_4.png", "target": "ModResource/Images/Buff/Terrias/huanghun_4.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Buff/Loneer/renkui_2.png", "target": "ModResource/Images/Buff/Loneer/renkui_2.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Buff/Loneer/renkui_3.png", "target": "ModResource/Images/Buff/Loneer/renkui_3.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Buff/Loneer/renkui_4.png", "target": "ModResource/Images/Buff/Loneer/renkui_4.png"}
   ]
 }

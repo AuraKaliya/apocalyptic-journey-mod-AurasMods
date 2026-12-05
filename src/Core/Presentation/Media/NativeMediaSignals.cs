@@ -58,6 +58,7 @@ namespace Aura.Core.Presentation.Media
             this.effects=effects;this.careers=careers;
             current=this;events.PresentedChoice+=Event;scopes.Changed+=Changed;effects.RecordOutcome+=ObserveEffect;careers.ConfirmedMediaSkill+=ConfirmedSkill;
             InstallOriginalMedia();
+            InstallIconFrames();
             Hook(typeof(MapItem),"$Rougamo_Init",nameof(LeaveMapArtwork),nameof(EnterMapArtwork));
             Hook(typeof(MapItem),"$Rougamo_PlayAnimatedPerFrame",nameof(BeforeMapArtFrame),nameof(AfterMapArtFrame));
             Hook(typeof(ICard),"SetCardStyle",nameof(BeforeCard),nameof(CardStyled));
@@ -217,6 +218,7 @@ namespace Aura.Core.Presentation.Media
             if(change.Kind==ScopeChangeKind.Closed)
             {
                 ReleaseScenery(change.Scope);
+                ReleaseIcons(change.Scope);
                 foreach(var b in bound.Values.Where(b=>b.Scope.Equals(change.Scope)).ToArray())Release(b,true);
                 foreach(var entry in speaking.Where(e=>e.Value.Scope.Equals(change.Scope)).ToArray())EndVoice(entry.Key,entry.Value,true);
             }
@@ -227,7 +229,7 @@ namespace Aura.Core.Presentation.Media
             }
             refresh=true;
         }
-        internal void RefreshBindings(){refresh=true;}
+        internal void RefreshBindings(){refresh=true;InvalidateIconOptions();}
         private void Bind(Transform node,AnimatorRole? role,DataConfig definition,string subject,PresentationSlot slot)
         {
             if(node==null||string.IsNullOrWhiteSpace(subject))return;
@@ -294,10 +296,11 @@ namespace Aura.Core.Presentation.Media
         }
         internal void Tick()
         {
+            DrawIcons();
             if(Time.unscaledTime<next)return;next=Time.unscaledTime+.22f;
             string actual=owner.HasLocalPlayer?owner.LocalPlayer.Id:"";
             if(profile!=actual){changed?.Dispose();changed=null;profile=actual;refresh=true;media.ProfileChanged();
-                ReleaseModeCovers();ReleaseScenery(null);lowBody=null;lowScope=null;victory=null;
+                ReleaseModeCovers();ReleaseScenery(null);ReleaseIcons(null);lowBody=null;lowScope=null;victory=null;
                 foreach(var held in speaking.ToArray())EndVoice(held.Key,held.Value,true);
                 foreach(var b in bound.Values){b.Restore?.Invoke();b.Restore=null;string lease=b.Lease;b.Lease="";if(lease.Length>0)player.Stop(lease);}
                 if(music.Length>0)media.EndSignal(music);music=musicKey="";
@@ -309,7 +312,7 @@ namespace Aura.Core.Presentation.Media
                 if(source==null||source.clip!=held.Value.Submitted)EndVoice(held.Key,held.Value,false);
                 else if(!source.isPlaying&&!AudioListener.pause)EndVoice(held.Key,held.Value,true);
             }
-            if(changed==null){var observe=preferences.ObserveSettings(scopes.Root,_=>refresh=true);if(observe.IsSuccess)changed=observe.Value;}
+            if(changed==null){var observe=preferences.ObserveSettings(scopes.Root,_=>RefreshBindings());if(observe.IsSuccess)changed=observe.Value;}
             foreach(var b in bound.Values.Where(b=>b.Node==null||!b.Node.gameObject.activeInHierarchy).ToArray())Release(b,true);
             bool redrawModeCovers=refresh;
             if(refresh)
@@ -323,7 +326,7 @@ namespace Aura.Core.Presentation.Media
         public void Dispose()
         {
             if(ReferenceEquals(current,this)){current=null;patches.UnpatchAll(HookId);}
-            ReleaseModeCovers();ReleaseScenery(null);
+            ReleaseModeCovers();ReleaseScenery(null);ReleaseIcons(null);
             scopes.Changed-=Changed;events.PresentedChoice-=Event;careers.ConfirmedMediaSkill-=ConfirmedSkill;effects.RecordOutcome-=ObserveEffect;changed?.Dispose();
             foreach(var b in bound.Values.ToArray())Release(b,true);
             foreach(var held in speaking.ToArray())EndVoice(held.Key,held.Value,true);

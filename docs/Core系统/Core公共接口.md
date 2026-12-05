@@ -846,3 +846,7 @@ Companions.FamiliarTraining 提供 IFamiliarTrainingApi。提供者登记已发�
 ### 穿戴套装参与真实行动
 
 装备提供者在原祈愿声明的 `EquipmentBattlePlan` 上调用 `WithIntentEffects()`，从同一受管资源中的 `sets[].bonuses[].effects` 读出每条门槛、处理类型、金额及次要参数。房主按精灵的所有者、具体个体和本次穿戴冻结规则；受益身体的持有人回报真实命中或开轮写入。提供者可从 `ICompanionBattleApi.GetDeployments` 的 `SetStatuses` 查询原部署的当前层数及上限。撤销声明影响后续部署，本场已签的原单和收回原件归本次战斗。[玩家示例和十二套门槛](../Terrias内容/精灵穿戴属性与行动顺序.md)
+
+## 祝福、战斗状态与敌人图鉴图标
+
+`PresentationSlot.BlessingIcon`、`BuffIcon`、`EnemyDictionaryIcon` 采用原祝福、状态和敌人的完整行 ID。`PresentationDefinition.WithIconFrames(frameSeconds, followingFrames)` 将主资源作为第零帧，按声明顺序循环后续图片；同一地址可在多个位置重复。支持 2 至 64 帧，间隔 0.05 至 10 秒，单幅图片可以直接登记。一个序列具名为一个选项。资源齐全、当前玩家允许并且控件仍属于同一原件时才绘制。玩家可以关闭逐帧播放并保留本人选定的静态首帧。[使魔与首领图标](../Terrias内容/使魔与首领的原生逐帧图标.md)

@@ -7,7 +7,7 @@ using Aura.Core.Api.Operations;
 
 namespace Aura.Core.Api.Presentation
 {
-    public enum PresentationSlot { RoleSkin, CardArtwork, CardFrame, BattleMusic, CardSound, Voice, SkillScene, CardScene, MealScene, EventScene, ModeCover, ModeHighlight, BattlefieldBackdrop, MapNodeArtwork }
+    public enum PresentationSlot { RoleSkin, CardArtwork, CardFrame, BattleMusic, CardSound, Voice, SkillScene, CardScene, MealScene, EventScene, ModeCover, ModeHighlight, BattlefieldBackdrop, MapNodeArtwork, BlessingIcon, BuffIcon, EnemyDictionaryIcon }
     public enum BattlefieldMotif { None, Embers, Petals, Stars }
     /// <summary>Optional colors, geometry and particle limit attached to an individual published battlefield image.</summary>
     public sealed class BattlefieldAtmosphere
@@ -47,14 +47,19 @@ namespace Aura.Core.Api.Presentation
         public double Seconds {get;}
         public IReadOnlyList<string> AlternativeResources {get;private set;}=Array.Empty<string>();
         public BattlefieldAtmosphere? Atmosphere {get;private set;}
+        public IReadOnlyList<string> FollowingFrames {get;private set;}=Array.Empty<string>();
+        public double FrameSeconds {get;private set;}
         public PresentationDefinition(string localId,string title,PresentationSlot slot,string subject,string resource,
             bool isDefault=false,int priority=0,double seconds=3)
         {LocalId=localId;Title=title;Slot=slot;Subject=subject;Resource=resource;IsDefault=isDefault;Priority=priority;Seconds=seconds;}
         /// <summary>Equally eligible released takes for the same selection. A personal occurrence freezes one take and falls back to the others if unavailable.</summary>
         public PresentationDefinition WithAlternatives(params string[] alternatives)=>new PresentationDefinition(LocalId,Title,Slot,Subject,Resource,IsDefault,Priority,Seconds)
-            {AlternativeResources=Array.AsReadOnly((alternatives??Array.Empty<string>()).ToArray()),Atmosphere=Atmosphere};
+            {AlternativeResources=Array.AsReadOnly((alternatives??Array.Empty<string>()).ToArray()),Atmosphere=Atmosphere,FollowingFrames=FollowingFrames,FrameSeconds=FrameSeconds};
         public PresentationDefinition WithAtmosphere(BattlefieldAtmosphere atmosphere)=>new PresentationDefinition(LocalId,Title,Slot,Subject,Resource,IsDefault,Priority,Seconds)
-            {AlternativeResources=AlternativeResources,Atmosphere=atmosphere};
+            {AlternativeResources=AlternativeResources,Atmosphere=atmosphere,FollowingFrames=FollowingFrames,FrameSeconds=FrameSeconds};
+        /// <summary>The original Resource is frame zero. Following frames are ordered image addresses, including intentional repetitions. An incomplete sequence falls back as a unit.</summary>
+        public PresentationDefinition WithIconFrames(double frameSeconds,params string[] followingFrames)=>new PresentationDefinition(LocalId,Title,Slot,Subject,Resource,IsDefault,Priority,Seconds)
+            {AlternativeResources=AlternativeResources,Atmosphere=Atmosphere,FrameSeconds=frameSeconds,FollowingFrames=Array.AsReadOnly((followingFrames??Array.Empty<string>()).ToArray())};
     }
     public static class PresentationSubjects
     {

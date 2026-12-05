@@ -95,7 +95,7 @@ namespace Aura.Core.Presentation.Media
             this.scopes=scopes;this.content=content;this.settings=settings;this.network=network;this.cards=cards;this.effects=effects;this.careers=careers;this.events=events;this.operations=operations;this.log=log;
             owner=new SessionAccess(scopes,"Core","PresentationSignals",log);preferences=settings.Bind(owner);
             foreach(PresentationSlot slot in Enum.GetValues(typeof(PresentationSlot))){EnsureField(slot,"*");EnsureField(slot,"");}
-            RegisterScenerySettings();
+            RegisterScenerySettings();RegisterIconSettings();
             projection=network.RegisterMemberProjection("Presentation.Signals",Project,Accept);
             network.PresentationReceived+=Receive;network.MembershipChanged+=Membership;network.Ticked+=Tick;scopes.Released+=CloseScope;
         }
@@ -189,7 +189,8 @@ namespace Aura.Core.Presentation.Media
             PresentationSlot.RoleSkin=>"角色皮肤",PresentationSlot.CardArtwork=>"卡面",PresentationSlot.CardFrame=>"卡框",PresentationSlot.BattleMusic=>"战斗背景音乐",
             PresentationSlot.CardSound=>"出牌音效",PresentationSlot.Voice=>"角色语音",PresentationSlot.SkillScene=>"技能 CG",PresentationSlot.CardScene=>"出牌 CG",
             PresentationSlot.MealScene=>"美餐 CG",PresentationSlot.ModeCover=>"模式封面",PresentationSlot.ModeHighlight=>"模式选中封面",
-            PresentationSlot.BattlefieldBackdrop=>"战斗场地",PresentationSlot.MapNodeArtwork=>"地图节点图",_=>"事件 CG"};
+            PresentationSlot.BattlefieldBackdrop=>"战斗场地",PresentationSlot.MapNodeArtwork=>"地图节点图",PresentationSlot.BlessingIcon=>"祝福图标",
+            PresentationSlot.BuffIcon=>"状态图标",PresentationSlot.EnemyDictionaryIcon=>"敌人图鉴头像",_=>"事件 CG"};
         private static bool IsAudio(PresentationSlot slot)=>slot==PresentationSlot.BattleMusic||slot==PresentationSlot.CardSound||slot==PresentationSlot.Voice;
         private static bool IsScene(PresentationSlot slot)=>slot>=PresentationSlot.SkillScene&&slot<=PresentationSlot.EventScene;
         private static bool Matches(PresentationSlot slot,ResourceKind kind)=>IsAudio(slot)?kind==ResourceKind.Audio:
@@ -255,6 +256,11 @@ namespace Aura.Core.Presentation.Media
                 foreach(var d in declared)
                 {
                     var found=Resolve(slot,d.Id,d.Spec.Resource,d.Spec.Seconds,scope);
+                    if(found.IsSuccess&&d.Spec.FollowingFrames.Count>0)
+                    {
+                        var sequence=IconFrames(scope,slot,found.Value);
+                        if(!sequence.IsSuccess)found=Result<Asset>.Failure(sequence.Error);
+                    }
                     foreach(var alternate in d.Spec.AlternativeResources)
                     {
                         if(found.IsSuccess)break;
