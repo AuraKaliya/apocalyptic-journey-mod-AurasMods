@@ -63,6 +63,8 @@ namespace Aura.Core.Combat.Careers
             this.scopes=scopes;this.cards=cards;this.log=log;
             ConfigureNetwork(network,operations);
             scopes.Changed+=OpeningScope;cards.NativeActionPaid+=SealPaidOpening;
+            cards.CheckGeneratedSource=CheckOpeningCardSource;cards.OnGenerated=MarkOpeningCard;
+            cards.RecordPayment+=ConfirmOpeningPaid;
             scopes.Released+=Released;cards.NativeActionPaid+=FreezePaidActions;cards.NativeActionCommitted+=CommittedAction;cards.NativeActionBegan+=ActionBegan;cards.NativeActionResolved+=ActionResolved;network.Ticked+=Tick;
         }
         internal void Attach()
@@ -274,6 +276,8 @@ namespace Aura.Core.Combat.Careers
         internal void Close()
         {
             scopes.Changed-=OpeningScope;cards.NativeActionPaid-=SealPaidOpening;openingWindows.Clear();
+            cards.CheckGeneratedSource=null;cards.OnGenerated=null;openingHands.Clear();openingHandOperations.Clear();
+            cards.RecordPayment-=ConfirmOpeningPaid;openingClosedAtHost.Clear();openingEnemies.Clear();
             ClosePersonalRecords();
             CloseForms();
             cards.RecordPayment-=CaptureRankPlay;cards.CaptureProgressionSources=null;scopes.Changed-=RankScopeChanged;rankProjection?.Dispose();rankHistoryProjection?.Dispose();

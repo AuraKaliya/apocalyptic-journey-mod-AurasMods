@@ -33,6 +33,7 @@ namespace Aura.Core.Companions
             internal readonly Dictionary<(string Binding,string Buff),string> OpeningSources=new();
             internal readonly Dictionary<string,TrainingLoadout> OpeningLoadouts=new(StringComparer.Ordinal);
             internal readonly HashSet<string> OpenedBenefits=new(StringComparer.Ordinal);
+            internal readonly Dictionary<string,int> OpeningChoices=new(StringComparer.Ordinal);
             internal bool OpeningExpired;
             internal readonly HashSet<string> OfferedMarkers=new HashSet<string>(StringComparer.Ordinal);
             internal readonly List<BattleDeclaration> AtOpening=new List<BattleDeclaration>();

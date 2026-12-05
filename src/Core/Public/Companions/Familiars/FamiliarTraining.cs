@@ -6,7 +6,19 @@ using Aura.Core.Api.Operations;
 
 namespace Aura.Core.Api.Companions;
 
-public enum FamiliarOpeningBenefit { Status, Shield, Healing }
+public enum FamiliarOpeningBenefit { Status, Shield, Healing, Draw, Generate, GenerateTagged, RandomEnemyStatus, RandomPersonal }
+
+public enum FamiliarPersonalBenefit { Status, PercentHealing, Energy }
+
+/// <summary>One equally likely original outcome. PercentHealing uses a percentage of the recipient's current maximum health.</summary>
+public sealed class FamiliarOpeningOption
+{
+    public FamiliarPersonalBenefit Benefit {get;}
+    public int Amount {get;}
+    public string Definition {get;}
+    public FamiliarOpeningOption(FamiliarPersonalBenefit benefit,int amount,string definition="")
+    {Benefit=benefit;Amount=amount;Definition=definition;}
+}
 
 /// <summary>Binds a named effect from the provider's training catalogue to the original recipient's opening battle operation.</summary>
 public sealed class FamiliarTraitBinding
@@ -15,8 +27,11 @@ public sealed class FamiliarTraitBinding
     public string EffectKind {get;}
     public string Version {get;}
     public FamiliarOpeningBenefit Benefit {get;}
+    public IReadOnlyList<FamiliarOpeningOption> Options {get;}
     public FamiliarTraitBinding(string plan,string effectKind,string version,FamiliarOpeningBenefit benefit)
-    {Plan=plan;EffectKind=effectKind;Version=version;Benefit=benefit;}
+        :this(plan,effectKind,version,benefit,Array.Empty<FamiliarOpeningOption>()){}
+    public FamiliarTraitBinding(string plan,string effectKind,string version,FamiliarOpeningBenefit benefit,IEnumerable<FamiliarOpeningOption> options)
+    {Plan=plan;EffectKind=effectKind;Version=version;Benefit=benefit;Options=Array.AsReadOnly(options.ToArray());}
 }
 
 /// <summary>The registry document defines species, blessing pools and effects. Original identity and immutable content are part of registration equivalence.</summary>

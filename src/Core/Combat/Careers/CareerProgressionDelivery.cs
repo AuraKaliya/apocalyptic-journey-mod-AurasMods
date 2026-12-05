@@ -20,6 +20,8 @@ namespace Aura.Core.Combat.Careers
             public string Target="",OriginalHolder="",HeldCareer="",Event="",Offset="";
             public string BuffSource="";
             public bool OpeningAdjust;
+            public string OpeningMode="";
+            public string[] PhysicalTags=Array.Empty<string>();
             public bool DrawCards;
             public long Members,Sequence;
             public int Birth,Amount,Before,After;
@@ -29,6 +31,8 @@ namespace Aura.Core.Combat.Careers
         private sealed class RankOrderResult
         {
             public string Id="",Player="",Room="",Seat="",Outcome="";public long Members;public int Before,After;
+            public string? HandOperation;
+            public string[]? Entries;
         }
         private sealed class RankResultDelivery
         {
@@ -58,7 +62,8 @@ namespace Aura.Core.Combat.Careers
                 if(p==null||p.Id==null||p.Id.Length!=64||!room.IsHost||!room.Connected||c.Player.Id!=p.Player||c.IntentId!="rank-result/"+p.Id||
                     !rankOrders.TryGetValue((c.Scope,p.Id),out var order)||p.Player!=order.Player||p.Room!=order.Room||p.Seat!=order.Seat||
                     p.Members!=order.Members||!RankSeat(c.Scope,p.Seat,p.Room,p.Members)||
-                    !new[]{"Applied","OriginalUnavailable","NeedsReconciliation"}.Contains(p.Outcome)&&!(order.OpeningAdjust&&p.Outcome=="OpeningExpired"))return Result<Unit>.Failure(CoreErrorCode.NotAuthorized,"Unknown original progression order.");
+                    !new[]{"Applied","OriginalUnavailable","NeedsReconciliation"}.Contains(p.Outcome)&&!(order.OpeningAdjust&&p.Outcome=="OpeningExpired")||
+                    !ValidOpeningHandReport(order,p))return Result<Unit>.Failure(CoreErrorCode.NotAuthorized,"Unknown original progression order.");
                 if(rankResults.TryGetValue((c.Scope,p.Id),out var previous)&&JsonConvert.SerializeObject(previous)!=JsonConvert.SerializeObject(p))
                     return Result<Unit>.Failure(CoreErrorCode.Conflict,"The original progression outcome differs.");
                 return Result<Unit>.Success(Unit.Value);
@@ -171,6 +176,8 @@ namespace Aura.Core.Combat.Careers
         private void FinishRankOrder(ScopeRef scope,RankOrderResult done)
         {
             if(!rankResults.TryAdd((scope,done.Id),done))return;
+            if(IsFieldAuthority)
+                try{ConfirmOpeningEnemy(scope,done);}catch(Exception e){RankWarn(scope,done.Id+" "+e.GetBaseException().Message);}
             log("event=career.rank-benefit original="+done.Id+" player="+done.Player+" before="+done.Before+" after="+done.After+" result="+done.Outcome);
             if(IsFieldAuthority)network.ProjectionsChanged();
         }
@@ -187,12 +194,13 @@ namespace Aura.Core.Combat.Careers
                     var stream=(scope,o.Seat,o.Player);rankRead.TryGetValue(stream,out long n);
                     if(o.Sequence<=n){rankInbox.Remove(pair.Key);continue;}if(o.Sequence!=n+1)continue;
                     bool? ready=o.OpeningAdjust?CanOpenBenefit(scope,o):true;
-                    if(!ready.HasValue)continue;
-                    rankRead[stream]=o.Sequence;rankInbox.Remove(pair.Key);
                     var answer=new RankOrderResult{Id=o.Id,Player=o.Player,Room=o.Room,Members=o.Members,Seat=o.Seat,Outcome="OriginalUnavailable"};
+                    bool hand=o.OpeningMode=="Hand";
+                    if(!ready.HasValue&&!(hand&&openingHands.ContainsKey(pair.Key)))continue;
                     try
                     {
-                        if(!ready.Value){answer.Outcome="OpeningExpired";}
+                        if(hand){if(!SettleOpeningHand(scope,o,answer,ready))continue;}
+                        else if(ready!=true){answer.Outcome="OpeningExpired";}
                         else if(o.Event.Length>0){ApplyGearTrigger(scope,o,answer);}
                         else
                         {
@@ -206,6 +214,7 @@ namespace Aura.Core.Combat.Careers
                         }
                     }
                     catch(Exception error){answer.Outcome="NeedsReconciliation";RankWarn(scope,o.Id+" "+error.GetBaseException().Message);}
+                    rankRead[stream]=o.Sequence;rankInbox.Remove(pair.Key);
                     if(IsFieldAuthority)FinishRankOrder(scope,answer);else rankOutbox[pair.Key]=new RankResultDelivery{Result=answer};
                 }
             }
@@ -213,6 +222,26 @@ namespace Aura.Core.Combat.Careers
         }
         private void ApplyRankOrder(RankOrder order,RankOrderResult result,StatusManager body,RoleTable role)
         {
+            if(order.OpeningMode=="EnemyWitness"){result.Outcome="Applied";return;}
+            if(order.OpeningMode=="PercentHealing")
+            {
+                result.Before=body.CurHp;
+                int amount=Math.Max(1,(int)((long)body.MaxHp*order.Amount/100));
+                body.Heal(amount,"Heal");result.After=body.CurHp;result.Outcome="Applied";return;
+            }
+            if(order.OpeningMode=="Energy")
+            {
+                var actor=FightPlayer.Instance;
+                result.Before=actor.CurPowerCount;
+                if(body.MirrorSc is ScriptExecutor executor)
+                {
+                    var targets=executor.Object.ToArray();var prior=executor.status;
+                    try{executor.SetStatus(new[]{body});executor.status=body;executor.ChangePower(order.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture));}
+                    finally{executor.Object.Clear();executor.Object.AddRange(targets);executor.status=prior;}
+                }
+                else actor.CurPowerCount=checked(Math.Max(0,result.Before)+order.Amount);
+                result.After=actor.CurPowerCount;result.Outcome="Applied";return;
+            }
             if(order.OpeningAdjust&&order.Kind==RankBenefit.Healing)
             {
                 result.Before=body.CurHp;

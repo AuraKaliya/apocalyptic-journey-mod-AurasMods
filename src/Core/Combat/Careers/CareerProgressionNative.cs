@@ -10,6 +10,7 @@ namespace Aura.Core.Combat.Careers
     {
         private void TickRanks()
         {
+            if(cards.Current is ScopeRef combat&&IsFieldAuthority&&openingEnemies.Count!=0)AdvanceOpeningEnemies(combat);
             if(cards.Current is ScopeRef opening&&openingWindows.TryGetValue(opening,out var local))ObserveOpeningWindow(local);
             if(cards.Current is not ScopeRef scope||!scopes.IsLive(scope)||FightManager.Instance is not FightManager fight||fight.IsFake||
                 fight.fightType==FightType.Win||fight.fightType==FightType.Escape||fight.fightType==FightType.Loss)return;
@@ -67,6 +68,10 @@ namespace Aura.Core.Combat.Careers
         }
         private void ReleaseRanks(ScopeRef scope)
         {
+            foreach(var key in openingHands.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())openingHands.Remove(key);
+            foreach(var key in openingHandOperations.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())openingHandOperations.Remove(key);
+            foreach(var key in openingEnemies.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())EndOpeningEnemy(key,"BattleClosed");
+            openingClosedAtHost.RemoveWhere(k=>k.Scope.Equals(scope));
             originalRankBattles.Remove(scope);
             foreach(var k in pastRankRules.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())pastRankRules.Remove(k);
             foreach(var k in rankHistory.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())rankHistory.Remove(k);

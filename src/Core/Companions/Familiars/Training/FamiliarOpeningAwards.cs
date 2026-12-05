@@ -56,21 +56,25 @@ internal sealed partial class FamiliarSelectionService
         {
             if(!choice.Training.TryGetValue(binding.Spec.Plan,out string signature)||!sourceHistory.TryGetValue(signature,out var catalog))continue;
             receiver.OriginalTraining.Add(binding);
-            if(binding.Spec.Benefit!=FamiliarOpeningBenefit.Status)continue;
-            foreach(var buff in catalog.Traits.Values.SelectMany(t=>t.Effects).Where(e=>(string?)e["kind"]==binding.Spec.EffectKind)
-                .Select(e=>(string?)e["value"]).Where(name=>Key(name)).Distinct(StringComparer.Ordinal))
-                try{receiver.OpeningSources[(binding.Key,buff!)]=benefits.OpeningBuffVersion(buff!);}
-                catch(Exception e){Report(receiver.Member,"opening "+binding.Key+" "+buff+" "+e.GetBaseException().Message);}
+            bool card=binding.Spec.Benefit is FamiliarOpeningBenefit.Generate or FamiliarOpeningBenefit.GenerateTagged;
+            var names=binding.Spec.Options.Where(v=>v.Benefit==FamiliarPersonalBenefit.Status).Select(v=>v.Definition);
+            if(card||binding.Spec.Benefit is FamiliarOpeningBenefit.Status or FamiliarOpeningBenefit.RandomEnemyStatus)
+                names=names.Concat(catalog.Traits.Values.SelectMany(t=>t.Effects).Where(e=>(string?)e["kind"]==binding.Spec.EffectKind)
+                    .Select(e=>(string?)e["value"]??""));
+            foreach(var name in names.Where(v=>Key(v)).Distinct(StringComparer.Ordinal))
+                try{receiver.OpeningSources[(binding.Key,name)]=card?benefits.OpeningCardVersion(name):benefits.OpeningBuffVersion(name);}
+                catch(Exception e){Report(receiver.Member,"opening "+binding.Key+" "+name+" "+e.GetBaseException().Message);}
         }
     }
     private Result<Revision> BindOpening(SessionAccess owner,FamiliarTraitBinding b,Revision? expected)
     {
         var ok=owner.CheckControl();if(!ok.IsSuccess)return Result<Revision>.Failure(ok.Error);
         if(b==null||!PlanId(b.Plan)||!b.Plan.StartsWith(owner.Provider.Value+"/",StringComparison.Ordinal)||!TrainingCatalog.Name(b.EffectKind)||
-            !TrainingCatalog.Name(b.Version)||!Enum.IsDefined(typeof(FamiliarOpeningBenefit),b.Benefit))
+            !TrainingCatalog.Name(b.Version)||!Enum.IsDefined(typeof(FamiliarOpeningBenefit),b.Benefit)||!ValidOpeningOptions(b))
             return TrainingFail<Revision>(CoreErrorCode.InvalidInput,"开场收益必须属于本提供者的具体培养表。");
         var key=(b.Plan,b.EffectKind);openingBindings.TryGetValue(key,out var old);
         string signature=FamiliarTrainingStore.Key(b.Plan,b.EffectKind,b.Version,b.Benefit);
+        if(b.Options.Count>0)signature=FamiliarTrainingStore.Key(signature,b.Options.Select(o=>new[]{o.Benefit.ToString(),o.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture),o.Definition}).ToArray());
         if(expected.HasValue&&old?.Revision!=expected.Value.Value)return TrainingFail<Revision>(CoreErrorCode.StaleRevision,"开场收益规则已更新。");
         if(expected.HasValue&&!old!.Holders.Contains(owner))return TrainingFail<Revision>(CoreErrorCode.NotAuthorized,"本模块没有持有原收益规则。");
         if(old!=null&&old.Signature!=signature&&!expected.HasValue)return TrainingFail<Revision>(CoreErrorCode.Conflict,"同一养成效果已有不同声明。");
@@ -191,10 +195,7 @@ internal sealed partial class FamiliarSelectionService
                     var body=benefits.CaptureBenefitBody(field.Scope,owner.Member,binding.Key);
                     if(body==null||body.Body.CurHp<=0||body.Body.state==IStatusManager.State.Dead)continue;
                     owner.Body??=body.Body;if(!ReferenceEquals(body.Body,owner.Body))continue;
-                    var type=binding.Spec.Benefit switch {FamiliarOpeningBenefit.Status=>RankBenefit.Buff,FamiliarOpeningBenefit.Shield=>RankBenefit.Shield,_=>RankBenefit.Healing};
-                    string source="";
-                    if(type==RankBenefit.Buff&&(!Key(buff)||!owner.OpeningSources.TryGetValue((binding.Key,buff),out source)))continue;
-                    if(benefits.DeliverOpening(body,type,buff,amount,order,source))owner.OpenedBenefits.Add(order);
+                    if(IssueOpening(field,owner,body,binding,effect,buff,amount,order))owner.OpenedBenefits.Add(order);
                 }
             }
         }

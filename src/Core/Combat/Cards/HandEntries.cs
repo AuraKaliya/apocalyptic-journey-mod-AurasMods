@@ -63,13 +63,24 @@ namespace Aura.Core.Combat.Cards
         private static HandEntryRequest One(HandEntryRequest req,string? id=null)=>new HandEntryRequest(req.Kind,id??req.InstanceId,req.NativeId,req.Source);
         private string? Acquire(HandEntryRequest req)=>req.Kind==HandEntryKind.Generate?Source!.Generate(req.NativeId!):
             req.Kind==HandEntryKind.Draw?Source!.TopDraw(true):req.InstanceId;
+        internal Func<ScopeRef,OperationId,string,bool>? CheckGeneratedSource;
+        internal Action<ScopeRef,OperationId,string,string>? OnGenerated;
         private HandEntryLine ExecuteLine(Battle b,CardBoard board,OperationId op,int line,HandEntryRequest req,OverflowPolicy policy,string? supplied=null,string? cloneFrom=null,Dictionary<string,long>? inherit=null)
         {
             CardZone origin=req.Kind==HandEntryKind.Generate?CardZone.Generated:req.Source;
             var existing=board.Find(req.InstanceId);
             string? id=req.InstanceId,definition=existing?.Definition??req.NativeId;
             string? Materialize()
-            {if(supplied!=null)return supplied;if(cloneFrom==null)return Acquire(req);string copy=Source!.Clone(cloneFrom);b.Costs.Inherit(copy,inherit);return copy;}
+            {
+                if(supplied!=null)return supplied;
+                if(cloneFrom!=null){string copy=Source!.Clone(cloneFrom);b.Costs.Inherit(copy,inherit);return copy;}
+                if(req.Kind!=HandEntryKind.Generate)return Acquire(req);
+                if(CheckGeneratedSource?.Invoke(b.Scope,op,req.NativeId!)==false)
+                    throw new InvalidOperationException("The accepted physical card definition has changed.");
+                string? physical=Acquire(req);
+                if(physical!=null)OnGenerated?.Invoke(b.Scope,op,req.NativeId!,physical);
+                return physical;
+            }
             HandEntryLine End(CardZone destination,HandOutcome outcome,string why="",string? displaced=null)=>
                 new HandEntryLine(id,definition,origin,destination,outcome,why,displaced);
             if(req.Kind==HandEntryKind.Take && (existing==null || existing.Zone!=req.Source))

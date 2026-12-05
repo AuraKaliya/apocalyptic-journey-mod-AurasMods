@@ -23,11 +23,17 @@ internal static class FamiliarTraining
         var json=new UTF8Encoding(false,true).GetString(bytes.Value).TrimStart('\uFEFF');
         var source=api.Value.Register(new FamiliarTrainingPlan("Familiars","1",json));
         if(!source.IsSuccess)return Result<Unit>.Failure(source.Error);
-        foreach(var pair in new[]{("CombatStartBuff",FamiliarOpeningBenefit.Status),("CombatStartShield",FamiliarOpeningBenefit.Shield),("CombatStartHeal",FamiliarOpeningBenefit.Healing)})
+        foreach(var pair in new[]{("CombatStartBuff",FamiliarOpeningBenefit.Status),("CombatStartShield",FamiliarOpeningBenefit.Shield),("CombatStartHeal",FamiliarOpeningBenefit.Healing),
+            ("CombatStartDraw",FamiliarOpeningBenefit.Draw),("CombatStartCard",FamiliarOpeningBenefit.Generate),
+            ("CombatStartModifiedCard",FamiliarOpeningBenefit.GenerateTagged),("CombatStartEnemyBuffRandom",FamiliarOpeningBenefit.RandomEnemyStatus)})
         {
             var enabled=api.Value.RegisterOpeningBenefit(new FamiliarTraitBinding("Terrias/Familiars",pair.Item1,"1",pair.Item2));
             if(!enabled.IsSuccess)return Result<Unit>.Failure(enabled.Error);
         }
+        var modification=api.Value.RegisterOpeningBenefit(new FamiliarTraitBinding("Terrias/Familiars","CombatStartRandomModification","1",
+            FamiliarOpeningBenefit.RandomPersonal,new[]{new FamiliarOpeningOption(FamiliarPersonalBenefit.Status,100,"buff_extraordinary"),
+            new FamiliarOpeningOption(FamiliarPersonalBenefit.PercentHealing,10),new FamiliarOpeningOption(FamiliarPersonalBenefit.Energy,2)}));
+        if(!modification.IsSuccess)return Result<Unit>.Failure(modification.Error);
         var views=session.GetService<IViewApi>();if(!views.IsSuccess)return Result<Unit>.Failure(views.Error);
         var launch=views.Value.RegisterView(new ViewDefinition("FamiliarRoster","1",ScopeKind.Runtime,new MountSpec(ViewSurface.Menu,new ViewRect(.02f,.35f,.18f,.40f))),
             _=>new ViewComponent("Open",ComponentKind.Button,"使魔培养"),(ctx,_)=>api.Value.OpenManagement(ctx.Scope,"Terrias/Familiars"));
