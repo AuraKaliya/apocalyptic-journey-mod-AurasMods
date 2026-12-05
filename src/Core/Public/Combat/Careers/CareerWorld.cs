@@ -102,7 +102,12 @@ namespace Aura.Core.Api.Combat.Careers
         void Remove();
     }
     public enum CareerAuthorityMoment { FieldSource, AfterAction }
-    public enum ShieldClaimStatus { Available, Claimed, TimedOut, Cancelled, NeedsReconciliation }
+    public enum ShieldClaimStatus { Available, Claimed, TimedOut, Cancelled, NeedsReconciliation, Settling }
+    /// <summary>Optional view on the live authority turn. At capacity, the oldest available offer in this channel settles for its original timeout target.</summary>
+    public interface IBoundedShieldClaimTurn
+    {
+        void OpenShieldClaim(CombatUnitRef target,int maximumHealthPercent,int seconds,string step,int pendingLimit);
+    }
     public sealed class CareerShieldClaim
     {
         public string Id {get;}public string Career {get;}public string Target {get;}public long DueUnixMilliseconds {get;}

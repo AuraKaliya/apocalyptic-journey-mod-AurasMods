@@ -99,7 +99,7 @@ internal static partial class ColumbinaMoon
             case Reaction.Burning:if(alive)t.AddBuff(target,"buff_burn",4);break;
             case Reaction.Quicken:if(alive)t.AddBuff(target,"buff_vulnerability",1);break;
             case Reaction.Hyperbloom:if(alive)t.Damage(target,Product(t.Magic,consumed));break;
-            case Reaction.Crystallize:if(alive)t.OpenShieldClaim(target,20,4,step+".Crystal");break;
+            case Reaction.Crystallize:if(alive)((IBoundedShieldClaimTurn)t).OpenShieldClaim(target,20,4,step+".Crystal",8);break;
         }
         if(reaction!=Reaction.Charged&&reaction!=Reaction.Bloom&&reaction!=Reaction.Crystallize)return damage;
         if(t.Field.Field==Domain)

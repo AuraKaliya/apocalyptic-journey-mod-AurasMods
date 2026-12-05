@@ -48,7 +48,7 @@ namespace Aura.Core.Companions
             if(original.CheckTarget&&(original.Skipped!=f.Skipped||original.Target!=f.Target))
                 return Fail<Unit>(CoreErrorCode.Conflict,"The original action's frozen target or skip decision differs from the host witness.");
             if(f.IntentKey.Length>0&&(!intentWitnesses.TryGetValue((c.Scope,f.Id),out var plan)||f.IntentKey!=plan.Key||plan.Room!=room||
-                plan.Members!=roomGeneration||f.Skipped||f.IntentResult is not ("Applied" or "NeedsReconciliation" or "AwaitingTargets")||
+                plan.Members!=roomGeneration||f.Skipped||f.IntentResult is not ("Applied" or "NeedsReconciliation" or "AwaitingTargets" or "AwaitingElements")||
                 !actors.TryGetValue((c.Scope,f.Native),out var actor)||!ValidReportedWrites(actor,plan,f)))
                 return Fail<Unit>(CoreErrorCode.Conflict,"回报与房主批准的原精灵意图不符。");
             if(reports.TryGetValue((c.Scope,f.Id),out var prior)&&JsonConvert.SerializeObject(prior)!=JsonConvert.SerializeObject(f))
@@ -77,6 +77,7 @@ namespace Aura.Core.Companions
             if(scope.Kind==ScopeKind.Adventure){var key=AdventureKey(scope);if(key.IsSuccess){values["save"]=key.Value;try{WriteGrowthProjection(values,member,key.Value);}catch(Exception e){GrowthIssue(e);}}return values;}
             if(scope.Kind!=ScopeKind.Battle)return values;
             WriteCarryCards(scope,member,values);
+            foreach(var item in elementIssued.Where(i=>i.Key.Scope.Equals(scope)&&i.Value.Writer==member))values["element/"+item.Key.Id]=JsonConvert.SerializeObject(item.Value);
             foreach(var item in intentWriteOrders.Where(i=>i.Key.Scope.Equals(scope)&&i.Value.Recipient==member))values["intent-write/"+item.Key.Id]=JsonConvert.SerializeObject(item.Value);
             foreach(var item in shields.Where(i=>i.Key.Item1.Equals(scope)&&i.Value.Recipient==member))values["training-shield/"+item.Value.Id]=JsonConvert.SerializeObject(item.Value);
             foreach(var outcome in intentOutcomes.Where(i=>i.Key.Scope.Equals(scope)))values["intent-result/"+outcome.Key.Key]=outcome.Value?"ok":"rejected";
@@ -100,6 +101,7 @@ namespace Aura.Core.Companions
             if(scope.Kind!=ScopeKind.Battle)return;
             foreach(var item in delta)
             {
+                if(item.Key.StartsWith("element/",StringComparison.Ordinal)){ReceiveElement(scope,item.Key.Substring(8),item.Value);continue;}
                 if(item.Key.StartsWith("training-scan/",StringComparison.Ordinal)){ReadSchoolSurvey(scope,item.Key.Substring(14),item.Value);continue;}
                 if(item.Key.StartsWith("training-shield/",StringComparison.Ordinal)){ReadShield(scope,item.Key.Substring(16),item.Value);continue;}
                 if(item.Key.StartsWith("intent-write/",StringComparison.Ordinal)){ReadOwnedWrite(scope,item.Key.Substring(13),item.Value);continue;}
@@ -192,7 +194,7 @@ namespace Aura.Core.Companions
             try{TickCarryCards(b);}catch(Exception error){log("event=companion.entry-card-unavailable reason="+error.GetBaseException().Message);}
             RefreshCardTargets(b);
             RefreshIntentPlayers(b);
-            TickIntentWrites(b);
+            TickIntentWrites(b);TickElements(b);
             TickSchool(b);
             TickSchoolSurvey(b);
             if(scopes.IsAuthority)foreach(var actor in actors.Values.Where(a=>a.Unit.Battle.Equals(b)&&a.ControlMarker!=null).ToArray())ObserveControlMarker(actor);

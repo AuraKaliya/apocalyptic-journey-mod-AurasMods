@@ -71,6 +71,7 @@ internal sealed partial class CompanionProjectionService
     }
     internal static bool CaptureIntentTransport(ScriptExecutor script,string method,string[] args,ref bool result)
     {
+        if(CaptureElementQuote(script,method,args,ref result))return false;
         var c=originalDispatch;
         if(c==null||!ReferenceEquals(c.Script,script)||!ReferenceEquals(script.status,c.Target)||method!=c.Order.Method)return true;
         if(c.Called)throw new InvalidOperationException("同一原技能步骤重复请求写入。");
@@ -125,7 +126,10 @@ internal sealed partial class CompanionProjectionService
         foreach(var plan in actor.Data.PlannedIntents)
             if(plan.Token==actor.Data.Token&&plan.Room==room&&plan.Members==roomGeneration&&deck.ById.TryGetValue(plan.Id,out var card)&&
                 plan.Donor==card.DonorSource&&plan.Adapter==card.AdapterSource&&plan.Source==card.Definition.Origin.Definition.Source.Sha256)
+            {
                 deliveryOrigins.TryAdd((actor.Unit.Battle,plan.Key),(actor,card,plan));
+                if(plan.Element!=null)foreach(var target in plan.Element.Bodies)RememberElementBody(actor,plan.Key,target);
+            }
     }
     internal bool WaitingOwnerWrites(Partner body)
     {
@@ -135,12 +139,15 @@ internal sealed partial class CompanionProjectionService
     }
     private void FinishOrRoute(ScopeRef scope,Actor actor,CompanionActionFact fact,FrozenIntent plan,string result,IntentWrite[] writes)
     {
+        if(result=="AwaitingElements"&&plan.Element!=null){BeginElements(scope,actor,plan,fact);return;}
         if(result=="AwaitingTargets"&&AcceptOriginalWrites(scope,actor,fact,plan,writes))return;
         ConfirmExecutedIntent(scope,fact,plan,result=="AwaitingTargets"?"NeedsReconciliation":result);
     }
     private bool ValidReportedWrites(Actor actor,FrozenIntent plan,ActionWire report)
     {
         var writes=report.TargetWrites;
+        if(plan.Element!=null)return writes!=null&&writes.Length==0&&report.IntentResult is "AwaitingElements" or "NeedsReconciliation";
+        if(report.IntentResult=="AwaitingElements")return false;
         if(writes==null||writes.Length>2048||writes.Any(w=>w==null||w.Delayed||w.Recipient==report.Executor||!ValidWrite(actor,plan,report.Id,w,false))||
             writes.Select(w=>(w.Step,w.TargetIndex,w.Hit)).Distinct().Count()!=writes.Length)return false;
         if(report.IntentResult=="NeedsReconciliation")return true;
@@ -293,6 +300,7 @@ internal sealed partial class CompanionProjectionService
     }
     private void CloseIntentWrites(ScopeRef s)
     {
+        ReleaseElements(s);
         foreach(var k in receivingIntents.Keys.Where(k=>k.Scope.Equals(s)).ToArray()){log("event=companion.intent-delivery plan="+k.Id+" result=OriginalBattleClosed");receivingIntents.Remove(k);}
         foreach(var k in deliveryOrigins.Keys.Where(k=>k.Scope.Equals(s)).ToArray())deliveryOrigins.Remove(k);
         foreach(var k in intentWriteOrders.Keys.Where(k=>k.Scope.Equals(s)).ToArray())intentWriteOrders.Remove(k);

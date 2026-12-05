@@ -1,0 +1,182 @@
+{
+  "schemaVersion": 1,
+  "elements": [
+    "pyro",
+    "electro",
+    "cryo",
+    "hydro",
+    "dendro",
+    "anemo",
+    "geo"
+  ],
+  "field": "Terrias_terrias_moon_domain",
+  "claimChannel": "Terrias_columbina_columbina",
+  "attachments": [
+    {
+      "id": "pyro",
+      "buff": "Terrias_terrias_element_pyro",
+      "maximum": 1,
+      "attachIncoming": true
+    },
+    {
+      "id": "electro",
+      "buff": "Terrias_terrias_element_electro",
+      "maximum": 1,
+      "attachIncoming": true
+    },
+    {
+      "id": "cryo",
+      "buff": "Terrias_terrias_element_cryo",
+      "maximum": 1,
+      "attachIncoming": true
+    },
+    {
+      "id": "hydro",
+      "buff": "Terrias_terrias_element_hydro",
+      "maximum": 1,
+      "attachIncoming": true
+    },
+    {
+      "id": "dendro",
+      "buff": "Terrias_terrias_element_dendro",
+      "maximum": 1,
+      "attachIncoming": true
+    },
+    {
+      "id": "core",
+      "buff": "Terrias_terrias_dendro_core",
+      "maximum": 5,
+      "attachIncoming": false
+    },
+    {
+      "id": "frozen",
+      "buff": "Terrias_terrias_frozen",
+      "maximum": 1,
+      "attachIncoming": false
+    }
+  ],
+  "reactions": [
+    {
+      "id": "melt",
+      "pairs": [
+        "cryo/pyro",
+        "pyro/cryo",
+        "frozen/pyro"
+      ],
+      "hitMultiplier": 2
+    },
+    {
+      "id": "vaporize",
+      "pairs": [
+        "hydro/pyro",
+        "pyro/hydro"
+      ],
+      "hitMultiplier": 2
+    },
+    {
+      "id": "overload",
+      "pairs": [
+        "electro/pyro",
+        "pyro/electro"
+      ],
+      "hitMultiplier": 2
+    },
+    {
+      "id": "superconduct",
+      "pairs": [
+        "electro/cryo",
+        "cryo/electro",
+        "frozen/electro"
+      ],
+      "hitSide": true
+    },
+    {
+      "id": "charged",
+      "pairs": [
+        "electro/hydro",
+        "hydro/electro"
+      ],
+      "hitSide": true,
+      "status": "buff_vulnerability",
+      "stacks": 1,
+      "statusSide": true,
+      "fieldEffect": "charged"
+    },
+    {
+      "id": "freeze",
+      "pairs": [
+        "cryo/hydro",
+        "hydro/cryo"
+      ],
+      "status": "Terrias_terrias_frozen",
+      "stacks": 1
+    },
+    {
+      "id": "burning",
+      "pairs": [
+        "dendro/pyro",
+        "pyro/dendro"
+      ],
+      "status": "buff_burn",
+      "stacks": 4
+    },
+    {
+      "id": "bloom",
+      "pairs": [
+        "dendro/hydro",
+        "hydro/dendro"
+      ],
+      "status": "Terrias_terrias_dendro_core",
+      "stacks": 1,
+      "fieldEffect": "bloom"
+    },
+    {
+      "id": "quicken",
+      "pairs": [
+        "dendro/electro",
+        "electro/dendro"
+      ],
+      "hitMultiplier": 2,
+      "status": "buff_vulnerability",
+      "stacks": 1
+    },
+    {
+      "id": "burgeon",
+      "pairs": [
+        "core/pyro"
+      ],
+      "magicDenominator": 2,
+      "generatedSide": true
+    },
+    {
+      "id": "hyperbloom",
+      "pairs": [
+        "core/electro"
+      ],
+      "magicDenominator": 1
+    },
+    {
+      "id": "swirl",
+      "pairs": [
+        "pyro/anemo",
+        "electro/anemo",
+        "cryo/anemo",
+        "hydro/anemo"
+      ],
+      "spread": true
+    },
+    {
+      "id": "crystal",
+      "pairs": [
+        "pyro/geo",
+        "electro/geo",
+        "cryo/geo",
+        "hydro/geo"
+      ],
+      "claimSeconds": 4,
+      "claimLimit": 8,
+      "claimPercent": 20,
+      "fieldEffect": "crystal"
+    }
+  ]
+}

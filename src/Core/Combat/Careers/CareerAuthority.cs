@@ -147,7 +147,7 @@ namespace Aura.Core.Combat.Careers
                 benefitInbox.Remove(x.Key);benefitReceived[seat]=benefit.Sequence;ApplyBenefit(x.Key.Scope,benefit);
             }
         }
-        private sealed partial class AuthorityTurn:ICareerAuthorityTurn
+        private sealed partial class AuthorityTurn:ICareerAuthorityTurn,IBoundedShieldClaimTurn
         {
             private readonly CareerRuleService world;internal readonly WorldEffect Work;internal bool Closed;private int index;
             private readonly ICombatEffectsApi effects;
@@ -262,6 +262,8 @@ namespace Aura.Core.Combat.Careers
                 world.network.ProjectionsChanged();
             }
             public void OpenShieldClaim(CombatUnitRef target,int percent,int seconds,string step){Check();world.CreateClaim(Work,target,percent,seconds,step);}
+            public void OpenShieldClaim(CombatUnitRef target,int percent,int seconds,string step,int pendingLimit)
+            {Check();world.CreateClaim(Work,target,percent,seconds,step,pendingLimit);}
         }
     }
 }

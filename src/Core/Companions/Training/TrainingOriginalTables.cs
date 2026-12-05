@@ -10,7 +10,7 @@ namespace Aura.Core.Companions;
 
 internal sealed partial class CompanionProjectionService
 {
-    private readonly Dictionary<(string Collection,string Registration,string Training,string Elements),TrainingTable> knownSchoolTables=new();
+    private readonly Dictionary<(string Collection,string Registration,string Training,string Elements,string Reactions),TrainingTable> knownSchoolTables=new();
     private readonly Dictionary<(string Catalog,string Source),ActionTable> knownIntentTables=new();
     private static PublishedResourceRef OriginalReference(string term,ResourceId expected)
     {
@@ -27,10 +27,11 @@ internal sealed partial class CompanionProjectionService
         if(holders.Length!=1)throw new InvalidDataException("原培养目录所有者不可用或不唯一。");
         var active=holders[0];var original=active.Original;var spec=original.Definition;
         if(training==spec.Training.ToString()&&elements==spec.Elements.ToString())return active;
-        var key=(collection,original.Id,training,elements);if(knownSchoolTables.TryGetValue(key,out var cached))return cached;
+        var key=(collection,original.Id,training,elements,spec.Reactions?.ToString()??"");if(knownSchoolTables.TryGetValue(key,out var cached))return cached;
         var tr=OriginalReference(training,spec.Training.Id);var el=OriginalReference(elements,spec.Elements.Id);
-        var history=ReadTrainingTable(active.Holders.First(s=>s.IsActive),new CompanionTrainingRegistration(original.Id,original.Revision.Value,
-            new CompanionTrainingCatalog(spec.LocalId,collection,tr,el)));
+        var older=new CompanionTrainingCatalog(spec.LocalId,collection,tr,el);
+        if(spec.Reactions is PublishedResourceRef program)older=older.WithElementReactions(program);
+        var history=ReadTrainingTable(active.Holders.First(s=>s.IsActive),new CompanionTrainingRegistration(original.Id,original.Revision.Value,older));
         return knownSchoolTables[key]=history;
     }
     private ActionTable OriginalIntentTable(string collection,string source)

@@ -12,8 +12,12 @@ public sealed class CompanionTrainingCatalog
     public string Collection {get;}
     public PublishedResourceRef Training {get;}
     public PublishedResourceRef Elements {get;}
+    public PublishedResourceRef? Reactions {get;private set;}
     public CompanionTrainingCatalog(string localId,string collection,PublishedResourceRef training,PublishedResourceRef elements)
     {LocalId=localId;Collection=collection;Training=training;Elements=elements;}
+    /// <summary>Attach an immutable reaction table from the same provider. Admission pins this implementation for the physical action.</summary>
+    public CompanionTrainingCatalog WithElementReactions(PublishedResourceRef reactions)=>
+        new CompanionTrainingCatalog(LocalId,Collection,Training,Elements){Reactions=reactions};
 }
 public sealed class CompanionTrainingRegistration
 {

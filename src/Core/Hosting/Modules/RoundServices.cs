@@ -112,6 +112,7 @@ namespace Aura.Core.Hosting.Modules
             Projections=new CompanionProjectionService(Scopes,Operations,combatFacts.GetCombatSnapshot);
             Collections=new CompanionCollectionService(Scopes,Files,Operations,log);
             Projections.Configure(Collections,Cards,NetworkActions,host,log);
+            Projections.CompoundElementBridge=Careers;
             Effects.RecordOutcome+=Projections.CaptureSetHit;
             Familiars.ConfigureBattle(Cards,Effects,Projections,Careers);
             Familiars.ConfigureTraining(Files,Operations,Projections,dataRoot);

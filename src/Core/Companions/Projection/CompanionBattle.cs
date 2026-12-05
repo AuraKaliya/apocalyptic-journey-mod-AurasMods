@@ -120,6 +120,7 @@ namespace Aura.Core.Companions
             RegisterCommand<GrowthSeat>("GrowthSeat",CheckGrowthSeat,StageGrowthSeat);
             RegisterCommand<PlayerBodyProof>("IntentPlayerBody",CheckIntentPlayer,StageIntentPlayer);
             RegisterCommand<WriteAnswer>("ConfirmIntentWrite",CheckOwnedWrite,StageOwnedWrite);
+            RegisterCommand<ElementResult>("ConfirmElement",CheckElementReply,StageElementReply);
             RegisterCommand<SchoolContact>("SchoolContact",CheckSchoolContact,StageSchoolContact);
             RegisterCommand<ShieldAnswer>("SchoolShield",CheckShieldAnswer,StageShieldAnswer);
             RegisterCommand<CarryOffer>("CarryEntry",CheckCarryOffer,StageCarryOffer);

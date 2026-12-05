@@ -74,7 +74,8 @@ internal sealed partial class CompanionProjectionService
                 throw new InvalidOperationException("前一原行动提供的能量或准备状态尚未确认。");
             if(CarrySource(DataType.EnemyCard,physical.Definition.Card,data.data)!=plan.Donor||CarrySource(DataType.EnemyCard,physical.Definition.Adapter)!=plan.Adapter)
                 throw new InvalidOperationException("原受理意图的发布实现或原生行发生变更。");
-            for(int step=0;step<plan.Effects.Length;step++)
+            if(plan.Element!=null){OriginalElements(actor,plan.Element);state="AwaitingElements";}
+            for(int step=0;state!="AwaitingElements"&&step<plan.Effects.Length;step++)
             {
                 var portion=plan.Effects[step];
                 if(portion.Kind is "numeric.prepare" or "magic.recover" or "heal.delayed")continue;
@@ -97,7 +98,7 @@ internal sealed partial class CompanionProjectionService
         }
         catch(Exception e){state="NeedsReconciliation";log("event=companion.intent-result original="+fact.ActionId+" plan="+plan.Key+" result="+state+" reason="+e.GetBaseException().Message);}
         if(state=="Applied"&&peerWrites.Count>0)state="AwaitingTargets";
-        if(state!="AwaitingTargets")deck.Executed[plan.Key]=state=="Applied";
+        if(state is not ("AwaitingTargets" or "AwaitingElements"))deck.Executed[plan.Key]=state=="Applied";
         if(!scopes.IsAuthority)deck.AwaitingKey=plan.Key;
         var reportsForOwner=scopes.IsAuthority?reports:pendingReports;
         if(reportsForOwner.TryGetValue((actor.Unit.Battle,fact.ActionId),out var report))

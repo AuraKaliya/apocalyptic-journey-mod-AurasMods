@@ -17,6 +17,7 @@ internal sealed partial class CompanionProjectionService
         public long Members;
         public int Batch,Slot,Cost,ReadyTurn,Priority,Threat,Preview,Decay,TargetLife;
         public bool Wait;
+        public ElementPlan? Element;
         public string[] SetSpend=Array.Empty<string>();
         public string PassiveTerm="",AbilityType="";
         public bool Discounted,PassiveBonus;
@@ -67,7 +68,7 @@ internal sealed partial class CompanionProjectionService
         return (int)Math.Max(1,Math.Min(int.MaxValue,Math.Round(raw,MidpointRounding.AwayFromZero)));
     }
     private static bool DirectIntent(string kind)=>kind.StartsWith("damage.",StringComparison.Ordinal)||kind.StartsWith("block.",StringComparison.Ordinal)||kind=="heal.single"||kind=="heal.all"||kind=="magic.recover";
-    private FrozenIntent? ResolveCandidate(Actor actor,IntentDeck deck,IntentCard c)
+    private FrozenIntent? ResolveCandidate(Actor actor,IntentDeck deck,IntentCard c,Lazy<ElementPlan?> elements)
     {
         var src=c.Definition;
         int cost=SchoolPrice(deck,src);
@@ -103,10 +104,11 @@ internal sealed partial class CompanionProjectionService
         if(firstEffect.Kind=="buff.apply"&&IntentBodies(actor,firstEffect).All(t=>(t.GetBuff(firstEffect.Buff)?.buffConfig.Level??0)>=firstEffect.Layers))priority-=25;
         return new FrozenIntent{Id=src.Id,Card=src.Card,Catalog=src.Origin.Id,Source=src.Origin.Definition.Source.Sha256,Donor=c.DonorSource,Adapter=c.AdapterSource,
             AbilityType=src.Type,PassiveTerm=deck.School.Term,Discounted=cost!=src.Cost,PassiveBonus=passiveBonus,
+            Element=portions.Any(e=>e.Kind.StartsWith("damage.",StringComparison.Ordinal))?elements.Value:null,
             Cost=gear.Cost,SetSpend=gear.Consume.OrderBy(k=>k,StringComparer.Ordinal).ToArray(),ReadyTurn=checked(deck.Turn+src.Cooldown+1),Effects=portions.ToArray(),Priority=Math.Max(1,priority),TargetLife=hp,
             Threat=(int)Math.Min(60,src.UseThreat+output/10),Preview=(int)Math.Min(40,src.PreviewThreat+output/20),Decay=Math.Max(1,Math.Min(30,src.Decay))};
     }
-    private IntentChoices PrepareIntentCandidates(Actor actor,IntentDeck deck)
+    private IntentChoices PrepareIntentCandidates(Actor actor,IntentDeck deck,Lazy<ElementPlan?> elements)
     {
         var result=new IntentChoices();
         void Gather(IEnumerable<string> ids,List<(IntentCard,FrozenIntent)> into)
@@ -114,7 +116,7 @@ internal sealed partial class CompanionProjectionService
             foreach(string id in ids.Distinct(StringComparer.Ordinal).OrderBy(i=>i,StringComparer.Ordinal))
             {
                 if(!deck.ById.TryGetValue(id,out var card))continue;
-                try{var eligible=ResolveCandidate(actor,deck,card);if(eligible!=null)into.Add((card,eligible));}
+                try{var eligible=ResolveCandidate(actor,deck,card,elements);if(eligible!=null)into.Add((card,eligible));}
                 catch(Exception e){log("event=companion.intent-candidate-unavailable unit="+actor.Data.Token+" intent="+id+" reason="+e.GetBaseException().Message);}
             }
         }
@@ -165,16 +167,20 @@ internal sealed partial class CompanionProjectionService
             var counters=actor.Data.SetCounters;actor.Data.SetCounters=new SortedDictionary<string,int>(counters,StringComparer.Ordinal);
             var priorSetActions=new List<string>();var ready=deck.Ready.ToArray();var plans=new List<FrozenIntent>();long originalBudget=original;
             var creditSources=new List<string>();var preparedSources=new List<string>();
+            var elements=new Lazy<ElementPlan?>(()=>FreezeElementPlan(actor));
             try
             {
                 for(int i=0;i<Math.Min(4,count);i++)
                 {
-                    var plan=ChooseIntentRoll(PrepareIntentCandidates(actor,deck),deck.Profile);
+                    var plan=ChooseIntentRoll(PrepareIntentCandidates(actor,deck,elements),deck.Profile);
                     if(plan==null&&deck.ById.TryGetValue("system.wait",out var wait))plan=new FrozenIntent{Id=wait.Definition.Id,Card=wait.Definition.Card,Wait=true,
                         Source=wait.Definition.Origin.Definition.Source.Sha256,Catalog=wait.Definition.Origin.Id,Donor=wait.DonorSource,Adapter=wait.AdapterSource};
                     if(plan==null)break;
                     plan.Token=deck.Token;plan.Batch=batch;plan.Slot=i;plan.Room=room;plan.Members=roomGeneration;plan.PassiveTerm=deck.School.Term;
                     plan.Key=Hash(deck.Token,Invariant(batch),Invariant(i),plan.Id,plan.Source,plan.Donor,plan.Adapter);
+                    if(plan.Element!=null)plan.Key=Hash(plan.Key,plan.Element.Program,plan.Element.Element,
+                        string.Join("/",plan.Element.Bodies.Select(b=>Hash(b.Id,b.Stamp,b.Writer,b.Side))),
+                        string.Join("/",plan.Element.Sources.OrderBy(v=>v.Key,StringComparer.Ordinal).Select(v=>Hash(v.Key,v.Value))));
                     var prerequisites=new List<string>();
                     if(deck.Passive!=null&&plans.Count>0)prerequisites.Add(plans[plans.Count-1].Key);
                     if(plan.Cost>originalBudget||plan.Wait&&creditSources.Count!=0)prerequisites.AddRange(creditSources);

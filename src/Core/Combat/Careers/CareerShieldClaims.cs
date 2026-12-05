@@ -16,7 +16,8 @@ namespace Aura.Core.Combat.Careers
         private sealed class ShieldOffer
         {
             internal CombatUnitRef Target=null!;internal CareerShieldClaim State=null!;
-            internal int Percent;internal bool Settling;
+            internal int Percent;internal bool Settling;internal long Sequence;
+            internal Action<CombatUnitRef,int,Action<bool,int>>? RecipientWrite;
         }
         private readonly Dictionary<(ScopeRef Scope,string Id),ShieldOffer> shieldOffers=new Dictionary<(ScopeRef,string),ShieldOffer>();
         private readonly Dictionary<(ScopeRef Scope,string Id),CareerShieldClaim> knownShields=new Dictionary<(ScopeRef,string),CareerShieldClaim>();
@@ -63,14 +64,40 @@ namespace Aura.Core.Combat.Careers
                     dirtyBoards.Add(scope);
                 });
         }
-        private void CreateClaim(WorldEffect work,CombatUnitRef target,int percent,int seconds,string step)
+        private long shieldSequence;
+        private void EnforceClaimLimit(ScopeRef scope,string channel,int limit)
+        {
+            if(limit==0)return;
+            if(limit<1||limit>256)throw new ArgumentOutOfRangeException(nameof(limit));
+            var pending=shieldOffers.Where(x=>x.Key.Scope.Equals(scope)&&x.Value.State.Career==channel&&
+                x.Value.State.Status==ShieldClaimStatus.Available&&!x.Value.Settling).Select(x=>x.Value).OrderBy(x=>x.Sequence).ToArray();
+            foreach(var oldest in pending.Take(Math.Max(0,pending.Length-limit)))SettleShield(scope,oldest,oldest.Target,ShieldClaimStatus.TimedOut);
+        }
+        private void CreateClaim(WorldEffect work,CombatUnitRef target,int percent,int seconds,string step,int pendingLimit=0)
         {
             if(!IsFieldAuthority||percent<1||percent>100||seconds<1||seconds>120||!ValidId(step)||!target.Battle.Equals(work.Scope))throw new ArgumentException("Invalid battlefield shield offer.");
             var live=boardEffects!.Bind(system).GetCombatSnapshot(work.Scope).Value.Units.FirstOrDefault(x=>x.InstanceId==target.InstanceId&&x.Unit.Generation==target.Generation&&!x.Dead&&x.CurHp>0);
             if(live==null)return;
             string id=AtomicFileStore.Key(work.Key+"/"+step);if(shieldOffers.ContainsKey((work.Scope,id)))return;
+            if(pendingLimit<0||pendingLimit>256)throw new ArgumentOutOfRangeException(nameof(pendingLimit));
             var state=new CareerShieldClaim(id,work.Rule.Career,live.Name,DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()+seconds*1000L,ShieldClaimStatus.Available,"",0);
-            shieldOffers[(work.Scope,id)]=new ShieldOffer{State=state,Target=target,Percent=percent};dirtyBoards.Add(work.Scope);network.ProjectionsChanged();
+            shieldOffers[(work.Scope,id)]=new ShieldOffer{State=state,Target=target,Percent=percent,Sequence=++shieldSequence};
+            EnforceClaimLimit(work.Scope,state.Career,pendingLimit);dirtyBoards.Add(work.Scope);network.ProjectionsChanged();
+        }
+        internal string CompanionElementField(ScopeRef scope)=>IsFieldAuthority&&scopes.IsLive(scope)?FieldSlot(scope).State.Field:"";
+        internal void OpenElementCrystal(ScopeRef scope,string operation,string channel,CombatUnitRef target,int percent,int seconds,int pendingLimit,Action<CombatUnitRef,int,Action<bool,int>> deliver)
+        {
+            if(!IsFieldAuthority||!scopes.IsLive(scope)||!target.Battle.Equals(scope)||percent<1||percent>100||seconds<1||seconds>60)
+                throw new InvalidOperationException("原元素的战斗或结晶声明已失效。");
+            string id=AtomicFileStore.Key("companion-crystal/"+operation);
+            if(shieldOffers.ContainsKey((scope,id)))return;
+            var current=boardEffects!.Bind(system).GetCombatSnapshot(scope);
+            var victim=current.IsSuccess?current.Value.Units.FirstOrDefault(u=>u.InstanceId==target.InstanceId&&u.Unit.Generation==target.Generation&&!u.Dead&&u.CurHp>0):null;
+            if(victim==null)return;
+            if(pendingLimit<0||pendingLimit>256)throw new ArgumentOutOfRangeException(nameof(pendingLimit));
+            var state=new CareerShieldClaim(id,channel,victim.Name,DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()+seconds*1000L,ShieldClaimStatus.Available,"",0);
+            shieldOffers[(scope,id)]=new ShieldOffer{State=state,Target=target,Percent=percent,RecipientWrite=deliver,Sequence=++shieldSequence};
+            EnforceClaimLimit(scope,channel,pendingLimit);dirtyBoards.Add(scope);network.ProjectionsChanged();
         }
         private Result<Unit> ValidateClaim(ScopeRef scope,string player,string id)
         {
@@ -90,6 +117,24 @@ namespace Aura.Core.Combat.Careers
         private void SettleShield(ScopeRef scope,ShieldOffer offer,CombatUnitRef target,ShieldClaimStatus status)
         {
             if(offer.Settling||offer.State.Status!=ShieldClaimStatus.Available)return;offer.Settling=true;
+            if(offer.RecipientWrite!=null)
+            {
+                var original=offer.State;
+                offer.State=new CareerShieldClaim(original.Id,original.Career,original.Target,original.DueUnixMilliseconds,ShieldClaimStatus.Settling,target.InstanceId,0);
+                dirtyBoards.Add(scope);network.ProjectionsChanged();
+                void Completed(bool ok,int received)
+                {
+                    if(!scopes.IsLive(scope)||!shieldOffers.TryGetValue((scope,original.Id),out var active)||!ReferenceEquals(active,offer)||!offer.Settling)return;
+                    offer.Settling=false;
+                    offer.State=new CareerShieldClaim(original.Id,original.Career,original.Target,original.DueUnixMilliseconds,
+                        ok?status:ShieldClaimStatus.NeedsReconciliation,target.InstanceId,received);
+                    dirtyBoards.Add(scope);network.ProjectionsChanged();
+                    log("event=companion.crystal-received original="+original.Id+" beneficiary="+target.InstanceId+" actual="+received+" verified="+ok);
+                }
+                try{offer.RecipientWrite(target,offer.Percent,Completed);}
+                catch(Exception ex){log("event=companion.crystal-rejected original="+original.Id+" reason="+ex.GetBaseException().Message);Completed(false,0);}
+                return;
+            }
             int actual=0;
             try
             {

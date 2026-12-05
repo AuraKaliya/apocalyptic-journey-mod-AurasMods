@@ -42,7 +42,12 @@ internal static class SpiritIntents
             if(!published.IsSuccess)return Result<Unit>.Failure(published.Error);
             sources[i]=new PublishedResourceRef(new ResourceId(session.Provider,key),version,hash);
         }
-        var ready=training.Value.RegisterTraining(new CompanionTrainingCatalog("SpiritTraining",Collection,sources[0],sources[1]));
+        const string reactions="Companion.SpiritReactions",checksum="98107c23f2180e757a178ecf7d55a7cfc3ed84a44322caef8e4788d35532b215";
+        var program=assets.Value.RegisterResource(new ResourceDescriptor(reactions,ResourceKind.Text,version,
+            "Resources/Companions/spirit-reactions.json",checksum,ResourceSyncPolicy.SyncFromHost));
+        if(!program.IsSuccess)return Result<Unit>.Failure(program.Error);
+        var ready=training.Value.RegisterTraining(new CompanionTrainingCatalog("SpiritTraining",Collection,sources[0],sources[1])
+            .WithElementReactions(new PublishedResourceRef(new ResourceId(session.Provider,reactions),version,checksum)));
         return ready.IsSuccess?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(ready.Error);
     }
 }

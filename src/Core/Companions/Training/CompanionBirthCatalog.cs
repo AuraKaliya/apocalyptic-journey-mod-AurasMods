@@ -27,6 +27,7 @@ internal sealed partial class CompanionProjectionService
     private sealed class TrainingTable
     {
         internal CompanionTrainingRegistration Original=null!;
+        internal ElementRules? Reactions;
         internal readonly HashSet<SessionAccess> Holders=new();
         internal readonly HashSet<string> Elements=new(StringComparer.Ordinal);
         internal readonly Dictionary<string,PassiveRule> Passives=new(StringComparer.Ordinal);
@@ -68,14 +69,15 @@ internal sealed partial class CompanionProjectionService
         var allowed=actor.CheckControl();if(!allowed.IsSuccess)return Result<CompanionTrainingRegistration>.Failure(allowed.Error);
         if(spec==null||!IntentName(spec.LocalId)||spec.LocalId.Contains("/")||!Named(spec.Collection)||
             !spec.Training.Id.Provider.Equals(actor.Provider)||!spec.Elements.Id.Provider.Equals(actor.Provider)||
-            !Digest(spec.Training.Sha256)||!Digest(spec.Elements.Sha256))return Fail<CompanionTrainingRegistration>(CoreErrorCode.InvalidInput,"需要本提供者两份可核原件。");
+            !Digest(spec.Training.Sha256)||!Digest(spec.Elements.Sha256)||spec.Reactions.HasValue&&
+            (!spec.Reactions.Value.Id.Provider.Equals(actor.Provider)||!Digest(spec.Reactions.Value.Sha256)))return Fail<CompanionTrainingRegistration>(CoreErrorCode.InvalidInput,"需要本提供者的已核实发布原件。");
         string key=actor.Provider.Value+"/"+spec.LocalId;trainingTables.TryGetValue(key,out var old);
         if(original!=null&&(old==null||!ReferenceEquals(original,old.Original)||!old.Holders.Contains(actor)))
             return Fail<CompanionTrainingRegistration>(CoreErrorCode.StaleRevision,"培养原声明或模块持有关系已变更。");
         if(old!=null)
         {
             var before=old.Original.Definition;
-            if(before.Collection==spec.Collection&&before.Training.Equals(spec.Training)&&before.Elements.Equals(spec.Elements))
+            if(before.Collection==spec.Collection&&before.Training.Equals(spec.Training)&&before.Elements.Equals(spec.Elements)&&Nullable.Equals(before.Reactions,spec.Reactions))
             {if(old.Holders.Add(actor))actor.OnClose(()=>DropTraining(key,actor));return Result<CompanionTrainingRegistration>.Success(old.Original);}
             if(original==null||before.Collection!=spec.Collection)return Fail<CompanionTrainingRegistration>(CoreErrorCode.Conflict,"同一培养目录已经以其他内容注册。");
         }
@@ -84,6 +86,7 @@ internal sealed partial class CompanionProjectionService
             var registration=new CompanionTrainingRegistration(key,checked(trainingVersion+1),spec);
             var table=ReadTrainingTable(actor,registration);if(old!=null)table.Holders.UnionWith(old.Holders);
             if(table.Holders.Add(actor))actor.OnClose(()=>DropTraining(key,actor));trainingTables[key]=table;trainingVersion++;
+            if(table.Reactions!=null)retainedElements.TryAdd(table.Reactions.Source,table.Reactions);
             return Result<CompanionTrainingRegistration>.Success(registration);
         }
         catch(Exception e){return Fail<CompanionTrainingRegistration>(CoreErrorCode.SourceUnavailable,e.GetBaseException().Message);}
@@ -99,6 +102,7 @@ internal sealed partial class CompanionProjectionService
         }
         var spec=registration.Definition;var training=Open(spec.Training,2);var elements=Open(spec.Elements,1);
         var table=new TrainingTable{Original=registration};
+        if(spec.Reactions is PublishedResourceRef program)table.Reactions=ReadElementRules(program,Open(program,1));
         foreach(var node in IntentArray(training,"passives",2048))
         {
             var row=new PassiveRule{Id=IntentKey(node,"id"),Handler=(string?)node["handlerId"]??IntentKey(node,"effectKind"),Type=(string?)node["intentType"]??"",
@@ -147,7 +151,7 @@ internal sealed partial class CompanionProjectionService
         }
         return Fail<(TrainingTable,TrainingRow)>(CoreErrorCode.SourceUnavailable,"缺少该物种与变体的专属出生原件 "+species+"/"+variant);
     }
-    static partial void VerifyBirthElement(TrainingTable table,TrainingRow row,ref bool ready);
+    partial void VerifyBirthElement(TrainingTable table,TrainingRow row,ref bool ready);
     private Result<CompanionBirthProfile> ReadBirth(string collection,string species,string variant,bool requireBattleProgram=true)
     {
         var candidate=FindTraining(collection,species,variant);if(!candidate.IsSuccess)return Result<CompanionBirthProfile>.Failure(candidate.Error);
