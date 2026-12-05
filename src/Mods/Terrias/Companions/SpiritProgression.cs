@@ -225,6 +225,16 @@ internal static class SpiritProgression
                     Label("基础生命 "+g.Attributes.Health+"　攻击 "+g.Attributes.Attack+"　护甲 "+g.Attributes.Defense+"　意图能量 "+g.IntentEnergy);
                 }
                 else Label(progress.Error.Message);
+                var next=dev.PreviewLoadout(Collection,active.Id,Deployment);
+                if(next.IsSuccess&&next.Value.EquipmentStats is EquippedBattleStats effects)
+                {
+                    var loadout=next.Value;
+                    Label("下次出战　生命 "+loadout.Attributes.Health+"　攻击 "+loadout.Attributes.Attack+"　护甲 "+loadout.Attributes.Defense
+                        +"　意图能量 "+((loadout.Growth?.IntentEnergy??0)+effects.IntentEnergy)+"　速度 "+(100+effects.Initiative));
+                    foreach(var opening in effects.OpeningStatuses)Label("开场状态 "+opening.Key+" × "+opening.Value);
+                    foreach(var bonus in effects.AppliedSets)Label("已生效套装 "+bonus);
+                }
+                else if(!next.IsSuccess)Label(next.Error.Message);
                 Button("Select","设为本局出战精灵",()=>AsUnit(dev.SelectDeployment(ctx.Scope,Collection,active.Id,Id())));
                 Button("Deselect","清除本局出战选择",()=>AsUnit(dev.SelectDeployment(ctx.Scope,Collection,null,Id())));
                 foreach(var r in new[]{("Vitality","耐力"),("Strength","攻击")})

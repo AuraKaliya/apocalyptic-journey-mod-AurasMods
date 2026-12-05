@@ -67,7 +67,7 @@ namespace Aura.Core.Companions
         }
         private static int Need(CompanionGrowthPlan p,int level)
         {int n=level-1;return level>=p.MaximumLevel?0:checked(p.BaseExperience+p.LinearExperience*n+n*n/p.QuadraticDivisor);}
-        private static CompanionGrowthSnapshot Evaluate(CompanionGrowthPlan p,CompanionSpeciesGrowth species,string individual,int level,int xp,int aptitude,int at)
+        private static CompanionGrowthSnapshot Evaluate(CompanionGrowthPlan p,CompanionSpeciesGrowth species,string individual,int level,int xp,int aptitude,int at,CompanionOrigins? extra=null)
         {
             double q=aptitude/100d;
             double multiplier=p.MinimumGrowth+(p.MaximumGrowth-p.MinimumGrowth)*(3*q*q-2*q*q*q);
@@ -75,12 +75,13 @@ namespace Aura.Core.Companions
             static int Round(double n)=>checked((int)Math.Round(n,MidpointRounding.AwayFromZero));
             int Grow(int start,int increment)=>checked(start+Round(increment*scale));
             var a=species.Basis;var b=species.Gain;
-            var o=new CompanionOrigins(Grow(a.Magic,b.Magic),Grow(a.Spirit,b.Spirit),Grow(a.Luck,b.Luck),Grow(a.Perception,b.Perception));
+            var o=new CompanionOrigins(checked(Grow(a.Magic,b.Magic)+(extra?.Magic??0)),checked(Grow(a.Spirit,b.Spirit)+(extra?.Spirit??0)),
+                checked(Grow(a.Luck,b.Luck)+(extra?.Luck??0)),checked(Grow(a.Perception,b.Perception)+(extra?.Perception??0)));
             int Stat(OriginConversion s,double factor)=>Math.Max(1,Round(Math.Max(1,Round(s.Basis+s.Magic*o.Magic+s.Spirit*o.Spirit+s.Luck*o.Luck+s.Perception*o.Perception))*factor));
             return new CompanionGrowthSnapshot(individual,species.Id,level,xp,Need(p,level),aptitude,at,o,
                 new CompanionAttributes(Stat(p.Health,species.HealthScale),Stat(p.Attack,species.AttackScale),Stat(p.Armor,species.ArmorScale)),Stat(p.Energy,species.EnergyScale));
         }
-        private static Result<CompanionGrowthSnapshot> ReadGrowth(JObject row,string individual,CompanionRuleRegistration declared,int? preview=null)
+        private static Result<CompanionGrowthSnapshot> ReadGrowth(JObject row,string individual,CompanionRuleRegistration declared,int? preview=null,CompanionOrigins? extra=null)
         {
             var plan=declared.Rule.Growth;
             if(plan==null)return Fail<CompanionGrowthSnapshot>(CoreErrorCode.SourceUnavailable,"该出战规则未登记个体成长。");
@@ -101,7 +102,7 @@ namespace Aura.Core.Companions
                 if(level<1||level>plan.MaximumLevel||aptitude<0||aptitude>100||xp<0||(level==plan.MaximumLevel?xp!=0:xp>=Need(plan,level)))
                     return Fail<CompanionGrowthSnapshot>(CoreErrorCode.NeedsReconciliation,"个体的等级、经验或资质超出原合法范围。");
             }
-            var result=Evaluate(plan,species,individual,level,xp,aptitude,preview??level);result.OriginalForm=original;
+            var result=Evaluate(plan,species,individual,level,xp,aptitude,preview??level,extra);result.OriginalForm=original;
             return Result<CompanionGrowthSnapshot>.Success(result);
         }
         private static CompanionSpeciesGrowth? FindSpecies(CompanionGrowthPlan p,string definition,string variant)=>

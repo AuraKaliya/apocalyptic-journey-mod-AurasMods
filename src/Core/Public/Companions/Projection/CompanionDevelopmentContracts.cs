@@ -63,6 +63,10 @@ namespace Aura.Core.Api.Companions
         public Revision Revision { get; }
         public string? EquippedBy { get; }
         public string Origin { get; }
+        public string? DrawCatalog { get; internal set; }
+        public string? TableDigest { get; internal set; }
+        public int Grade { get; internal set; }
+        public IReadOnlyList<EquipmentStatRoll> Stats { get; internal set; }=Array.Empty<EquipmentStatRoll>();
         internal CompanionEquipment(string id,string rule,int level,long revision,string? equippedBy,string origin)
         {Id=id;Rule=rule;Level=level;Revision=new Revision(revision);EquippedBy=equippedBy;Origin=origin;}
     }
@@ -97,6 +101,8 @@ namespace Aura.Core.Api.Companions
         public IReadOnlyDictionary<string,string> Equipment { get; }
         public IReadOnlyList<string> ActiveSets { get; }
         public CompanionGrowthSnapshot? Growth { get; internal set; }
+        public EquippedBattleStats? EquipmentStats {get;internal set;}
+        public IReadOnlyList<CompanionEquipment> WornInstances {get;internal set;}=Array.Empty<CompanionEquipment>();
         internal CompanionLoadout(string collection,OwnerRef owner,string individual,string species,string rule,string partner,long revision,string fingerprint,
             CompanionAttributes attributes,IDictionary<string,int> training,IDictionary<string,string> equipment,IEnumerable<string> sets)
         {

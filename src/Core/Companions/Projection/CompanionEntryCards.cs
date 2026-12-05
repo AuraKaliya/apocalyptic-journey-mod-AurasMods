@@ -95,7 +95,7 @@ internal sealed partial class CompanionProjectionService
         {
             var f=FightManager.Instance;var role=RoleTable.Instance;
             if(f==null||f.IsFake||role?.Id!=who.Id||f.TempVarsMap==null)return;
-            var load=Require(FrozenRequest(selected,doc.Equipment(),null));
+            var load=Require(FrozenRequest(selected,null));
             var offer=new CarryOffer{Save=save,Room=room,Membership=roomGeneration,Owner=who.Id,Load=load,Template=source.Spec.CardDefinition,
                 Recall=recall.Spec.CardDefinition,TemplateDigest=CarrySource(DataType.Card,source.Spec.CardDefinition),RecallDigest=CarrySource(DataType.Card,recall.Spec.CardDefinition),
                 DeploySignature=source.Signature,RecallSignature=recall.Signature};

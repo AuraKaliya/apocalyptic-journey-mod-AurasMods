@@ -19,6 +19,7 @@ namespace Aura.Core.Companions
         internal NativeCompanions(CompanionProjectionService service,Action<string,string,string> owner)
         {
             world=service;observe=owner;active=this;
+            AttachEquipmentBattle();
             AttachControlMarkers();
             AttachRoleActions();
             CommonCardItem.UseChecker.Add(AllowCarry);
@@ -76,7 +77,12 @@ namespace Aura.Core.Companions
             var reason=world.GateCarryCard(item);if(reason==null)return true;
             Witch.UI.UIManager.Instance?.ShowTip(reason);return false;
         }
-        private static void CarryBodyBorn(Partner __instance)=>active?.world.ObserveCarryBirth(__instance);
+        private static void CarryBodyBorn(Partner __instance)
+        {
+            if(active==null)return;
+            try{active.world.ApplyEquipmentOpening(__instance);}catch(Exception e){active.world.GearIssue("原精灵入场",e);}
+            active.world.ObserveCarryBirth(__instance);
+        }
         internal static bool CarryCardAllowed(CommonCardItem item)=>active==null||active.world.GateCarryCard(item)==null;
         public void Dispose(){CommonCardItem.UseChecker.Remove(AllowCarry);if(ReferenceEquals(active,this)){active=null;observe=null;}hooks.UnpatchAll(PatchId);skins.Clear();captureDecks.Clear();}
         internal void EndBattle(){skins.Clear();captureDecks.Clear();}

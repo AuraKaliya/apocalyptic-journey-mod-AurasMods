@@ -26,7 +26,7 @@ internal sealed partial class SpiritArtifactWishes
         var images=RegisterImages(assets.Value,session.Provider,version);if(!images.IsSuccess)return Result<SpiritArtifactWishes>.Failure(images.Error);
         var file=assets.Value.RegisterResource(new ResourceDescriptor(Resource,ResourceKind.Text,version,"Resources/Companions/spirit-artifacts.json",Sha,ResourceSyncPolicy.SyncFromHost,images.Value));
         if(!file.IsSuccess)return Result<SpiritArtifactWishes>.Failure(file.Error);
-        var original=api.Value.Register(new EquipmentDrawDefinition("ArtifactWishes",Collection,Material,identity));
+        var original=api.Value.Register(new EquipmentDrawDefinition("ArtifactWishes",Collection,Material,identity).WithBattle(Attributes()));
         if(!original.IsSuccess)return Result<SpiritArtifactWishes>.Failure(original.Error);
         var settings=original.Value;
         foreach(var piece in settings.Pieces)

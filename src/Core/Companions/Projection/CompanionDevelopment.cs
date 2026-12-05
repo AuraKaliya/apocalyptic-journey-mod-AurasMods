@@ -199,10 +199,18 @@ namespace Aura.Core.Companions
                 components.Add(Hash(r.Id,Signature(r.Rule),Invariant(n)));
             }
             Add(rule.Value,1);
+            var wornInstances=d.Equipment(equipment.Values);
+            var originals=wornInstances.ToDictionary(i=>i.Id,StringComparer.Ordinal);
+            if(wornInstances.Any(item=>item.DrawCatalog==null&&RequiresGearRoll(c,item.Rule)))
+                return Fail<CompanionLoadout>(CoreErrorCode.SourceUnavailable,"缺少已穿戴装备的原发布表及签发词条。");
+            var gear=BuildGear(equipment.Select(p=>GearPiece.From(originals[p.Value],p.Key)).OfType<GearPiece>());
+            if(!gear.IsSuccess)return Result<CompanionLoadout>.Failure(gear.Error);
+            if(gear.Value.Evidence.Count>0)components.Add(gear.Value.Fingerprint);
+            hp=checked(hp+gear.Value.Hp);def=checked(def+gear.Value.Armor);
             CompanionGrowthSnapshot? growth=null;
             if(rule.Value.Rule.Growth!=null)
             {
-                var resolved=ReadGrowth(row,id,rule.Value);
+                var resolved=ReadGrowth(row,id,rule.Value,extra:gear.Value.Origins);
                 if(!resolved.IsSuccess)return Result<CompanionLoadout>.Failure(resolved.Error);
                 growth=resolved.Value;
                 hp=checked(hp+growth.Attributes.Health);atk=checked(atk+growth.Attributes.Attack);def=checked(def+growth.Attributes.Defense);
@@ -226,7 +234,8 @@ namespace Aura.Core.Companions
             if(hp>1000000||atk>100000||def>100000||actions>20)return Fail<CompanionLoadout>(CoreErrorCode.InvalidInput,"The aggregate exceeds the supported battle attribute range.");
             long revision=(long)row["revision"]!;string fingerprint=Hash(c,owner.Id,id,species,Invariant(revision),Hash(components.ToArray()));
             return Result<CompanionLoadout>.Success(new CompanionLoadout(c,owner,id,species,deploy,rule.Value.Rule.PartnerDefinition!,revision,fingerprint,
-                new CompanionAttributes(hp,atk,def,actions),training,equipment,activeSets){Growth=growth});
+                new CompanionAttributes(hp,atk,def,actions),training,equipment,activeSets){Growth=growth,EquipmentStats=gear.Value.View(),
+                    WornInstances=Array.AsReadOnly(wornInstances.ToArray())});
         }
     }
 }

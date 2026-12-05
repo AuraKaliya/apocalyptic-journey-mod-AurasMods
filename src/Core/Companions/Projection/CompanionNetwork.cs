@@ -189,6 +189,8 @@ namespace Aura.Core.Companions
                     {log("event=companion.action-unconfirmed action="+p.Key.Item2+" reason=MissingOriginalHostReceipt");CloseReport(p.Key);}
                 }
             }
+            foreach(var unit in actors.Values.Where(a=>a.Unit.Battle.Equals(b)&&!a.Data.Retired&&a.Data.OpeningEffects.Count>0&&a.Model is Partner).ToArray())
+                try{ApplyEquipmentOpening((Partner)unit.Model!);}catch(Exception e){GearIssue("本人精灵原身体",e);}
             AdvanceEffects(b);AdvanceReturns(b);
             if(dirty){dirty=false;if(scopes.IsAuthority)network.ProjectionsChanged();}
         }

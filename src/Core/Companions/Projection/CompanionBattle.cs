@@ -69,7 +69,10 @@ namespace Aura.Core.Companions
             public BorrowedTraits Traits;
             public bool CapturedForm,Retired,Preparing,Uncertain;
             public bool AbsoluteGrowth;
-            public int IntentEnergy;
+            public int IntentEnergy,Initiative=100;
+            public SortedDictionary<string,int> OpeningEffects=new(StringComparer.Ordinal);
+            public SortedDictionary<string,string> OpeningSources=new(StringComparer.Ordinal);
+            public bool UseCarriedBody;
             public CompanionExit Exit;
             public CompanionReturnStatus ReturnStatus;
             public CardZone? Destination;

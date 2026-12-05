@@ -68,8 +68,14 @@ namespace Aura.Core.Companions.Collection
                 if(expected.HasValue&&(long)row["revision"]! !=expected.Value.Value)return Fail<JObject>(CoreErrorCode.StaleRevision,"The individual has changed.");
                 return Result<JObject>.Success(row);
             }
-            internal IReadOnlyList<CompanionEquipment> Equipment()=>Items.Properties().OrderBy(p=>p.Name,StringComparer.Ordinal).Select(p=>
-                new CompanionEquipment(p.Name,(string)p.Value["rule"]!,(int)p.Value["level"]!,(long)p.Value["revision"]!,(string?)p.Value["wearer"],(string)p.Value["origin"]!)).ToArray();
+            internal IReadOnlyList<CompanionEquipment> Equipment(IEnumerable<string>? selected=null)
+            {
+                var wanted=selected==null?null:new HashSet<string>(selected,StringComparer.Ordinal);
+                return Items.Properties().Where(p=>wanted==null||wanted.Contains(p.Name)).OrderBy(p=>p.Name,StringComparer.Ordinal).Select(p=>
+                new CompanionEquipment(p.Name,(string)p.Value["rule"]!,(int)p.Value["level"]!,(long)p.Value["revision"]!,(string?)p.Value["wearer"],(string)p.Value["origin"]!)
+                {DrawCatalog=(string?)p.Value["catalog"],TableDigest=(string?)p.Value["table"],Grade=(int?)p.Value["grade"]??0,
+                 Stats=CompanionProjectionService.ReadStoredStats((JObject)p.Value)}).ToArray();
+            }
         }
 
         internal Result<T> ReadDevelopment<T>(string collection,Func<Development,Result<T>> read)

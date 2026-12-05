@@ -14,7 +14,7 @@ namespace Aura.Core.Companions
 {
     internal sealed partial class CompanionProjectionService
     {
-        private sealed class Contribution { public string Rule="",Signature="",Slot="",Item="";public int Level;public long Revision; }
+        private sealed class Contribution { public string Rule="",Signature="",Slot="",Item="";public int Level;public long Revision; public GearPiece? Gear; }
         private sealed class DeployRequest
         {
             public string Collection="",Rule="",RuleSignature="",Individual="",Species="",Fingerprint="",Play="",Card="";
@@ -47,10 +47,9 @@ namespace Aura.Core.Companions
             if(!chosen.IsSuccess)return Result<DeployRequest>.Failure(chosen.Error);
             if(chosen.Value==null)return Fail<DeployRequest>(CoreErrorCode.SourceUnavailable,"请先在冒险地图选择本局出战精灵。");
             var value=api.PreviewLoadout(collection,chosen.Value,rule);if(!value.IsSuccess)return Result<DeployRequest>.Failure(value.Error);
-            var equipment=api.GetEquipment(collection);if(!equipment.IsSuccess)return Result<DeployRequest>.Failure(equipment.Error);
-            return FrozenRequest(value.Value,equipment.Value,sourcePlay);
+            return FrozenRequest(value.Value,sourcePlay);
         }
-        private Result<DeployRequest> FrozenRequest(CompanionLoadout s,IReadOnlyList<CompanionEquipment> equipment,string? sourcePlay)
+        private Result<DeployRequest> FrozenRequest(CompanionLoadout s,string? sourcePlay)
         {
             var result=new DeployRequest{Collection=s.Collection,Rule=s.DeploymentRule,RuleSignature=developmentRules[s.DeploymentRule].Signature,Individual=s.Individual,
                 Species=s.Species,Fingerprint=s.Fingerprint,Revision=s.IndividualRevision.Value,Play=sourcePlay??""};
@@ -61,11 +60,11 @@ namespace Aura.Core.Companions
                 if(f!=null)result.GrowthForm=new FormGrowthEvidence{Source=f.Source,Variant=f.Variant,Rarity=f.Rarity,Health=f.BaseHp,Attack=f.BaseAttack,Armor=f.BaseDefense};
             }
             foreach(var t in s.Training.OrderBy(k=>k.Key,StringComparer.Ordinal))result.Contributions.Add(new Contribution{Rule=t.Key,Signature=developmentRules[t.Key].Signature,Level=t.Value});
-            var items=equipment.ToDictionary(x=>x.Id,StringComparer.Ordinal);
+            var items=s.WornInstances.ToDictionary(x=>x.Id,StringComparer.Ordinal);
             foreach(var t in s.Equipment.OrderBy(k=>k.Key,StringComparer.Ordinal))
             {
                 if(!items.TryGetValue(t.Value,out var item)||item.EquippedBy!=s.Individual)return Fail<DeployRequest>(CoreErrorCode.StaleRevision,"The selected equipment changed.");
-                result.Contributions.Add(new Contribution{Rule=item.Rule,Signature=developmentRules[item.Rule].Signature,Level=item.Level,Slot=t.Key,Item=item.Id,Revision=item.Revision.Value});
+                result.Contributions.Add(new Contribution{Rule=item.Rule,Signature=developmentRules[item.Rule].Signature,Level=item.Level,Slot=t.Key,Item=item.Id,Revision=item.Revision.Value,Gear=GearPiece.From(item,t.Key)});
             }
             return Result<DeployRequest>.Success(result);
         }
@@ -86,14 +85,23 @@ namespace Aura.Core.Companions
             var components=new List<string>{Hash(p.Rule,p.RuleSignature,"1")};
             void Add(CompanionAttributes a,int n){hp+=(long)a.Health*n;atk+=(long)a.Attack*n;def+=(long)a.Defense*n;actions+=(long)a.Actions*n;}
             Add(spec.Attributes,1);
+            if(p.Contributions.Any(x=>x.Gear!=null&&(x.Gear.Rule!=x.Rule||x.Gear.Level!=x.Level||x.Gear.Item!=x.Item||x.Gear.Slot!=x.Slot)))
+                return Fail<WireUnit>(CoreErrorCode.Conflict,"装备附属词条没有绑定原穿戴物或部位。");
+            if(p.Contributions.Any(x=>x.Slot.Length>0&&x.Gear==null&&RequiresGearRoll(p.Collection,x.Rule)))
+                return Fail<WireUnit>(CoreErrorCode.SourceUnavailable,"缺少本次穿戴实物所需的原发布表及签发词条。");
+            var gearBuild=BuildGear(p.Contributions.Select(x=>x.Gear).OfType<GearPiece>());
+            if(!gearBuild.IsSuccess)return Result<WireUnit>.Failure(gearBuild.Error);
+            var kit=gearBuild.Value;
+            if(kit.Evidence.Count!=0)components.Add(kit.Fingerprint);
+            hp+=kit.Hp;def+=kit.Armor;data.Initiative=checked(100+kit.Initiative);data.OpeningEffects=kit.Buffs;data.OpeningSources=kit.Sources;data.IntentEnergy=kit.Energy;
             if(spec.Growth is CompanionGrowthPlan plan)
             {
                 var raw=p.GrowthForm;string variant=raw?.Variant??p.Species;
                 var form=FindSpecies(plan,p.Species,variant)??(raw==null?null:FromCapture(plan,p.Species,variant,raw.Source,raw.Rarity,raw.Health,raw.Attack,raw.Armor));
                 if(form==null||form.Id!=p.GrowthProfile||p.GrowthLevel<1||p.GrowthLevel>plan.MaximumLevel||p.GrowthAptitude<0||p.GrowthAptitude>100)
                     return Fail<WireUnit>(CoreErrorCode.InvalidInput,"原形成长档案、等级或资质不匹配。");
-                var resolved=Evaluate(plan,form,p.Individual,p.GrowthLevel,0,p.GrowthAptitude,p.GrowthLevel);
-                Add(resolved.Attributes,1);data.AbsoluteGrowth=true;data.IntentEnergy=resolved.IntentEnergy;
+                var resolved=Evaluate(plan,form,p.Individual,p.GrowthLevel,0,p.GrowthAptitude,p.GrowthLevel,kit.Origins);
+                Add(resolved.Attributes,1);data.AbsoluteGrowth=true;data.IntentEnergy=checked(kit.Energy+resolved.IntentEnergy);
                 components.Add(GrowthTerm(resolved));
             }
             else if(p.GrowthProfile!=""||p.GrowthLevel!=0||p.GrowthAptitude!=0||p.GrowthForm!=null)return Fail<WireUnit>(CoreErrorCode.Conflict,"出战规则没有这份成长档案。");

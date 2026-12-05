@@ -126,12 +126,12 @@ internal sealed partial class CompanionProjectionService
         if(existing!=null)
         {
             var v=existing.Registration.Definition;
-            if(v.Collection==spec.Collection&&v.Material==spec.Material&&v.Table.Equals(spec.Table)){HoldDraw(actor,id,existing);return Result<EquipmentDrawRegistration>.Success(existing.Registration);}
+            if(v.Collection==spec.Collection&&v.Material==spec.Material&&v.Table.Equals(spec.Table)&&BattleTerms(v.Battle)==BattleTerms(spec.Battle)){HoldDraw(actor,id,existing);return Result<EquipmentDrawRegistration>.Success(existing.Registration);}
             if(prior==null||v.Collection!=spec.Collection||v.Material!=spec.Material)return Fail<EquipmentDrawRegistration>(CoreErrorCode.Conflict,"装备表已经登记，请用显式更新或独立身份。");
         }
         try
         {
-            var next=ReadDraw(actor,spec,id);draws[id]=next;
+            var next=ReadDraw(actor,spec,id);ValidateGearPlan(next);draws[id]=next;
             if(existing!=null)next.Owners.UnionWith(existing.Owners);
             HoldDraw(actor,id,next);return Result<EquipmentDrawRegistration>.Success(next.Registration);
         }catch(Exception e){return Fail<EquipmentDrawRegistration>(CoreErrorCode.SourceUnavailable,e.GetBaseException().Message);}

@@ -240,6 +240,7 @@ internal sealed partial class CompanionProjectionService
             return;
         }
         var next=CloneCarry(seat.Blueprint);next.Play=c.Payload.Play;next.Step=step;next.SourceCard=spec.CardDefinition;next.CarryId=n.Token;
+        next.UseCarriedBody=n.Body!=null;
         try
         {
             Spawn(c.Scope,op,c.Player,next);n.Unit=op.Value;

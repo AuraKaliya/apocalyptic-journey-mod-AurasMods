@@ -12,8 +12,10 @@ public sealed class EquipmentDrawDefinition
     public string Collection {get;}
     public string Material {get;}
     public PublishedResourceRef Table {get;}
+    public EquipmentBattlePlan? Battle {get;private set;}
     public EquipmentDrawDefinition(string localId,string collection,string material,PublishedResourceRef table)
     {LocalId=localId;Collection=collection;Material=material;Table=table;}
+    public EquipmentDrawDefinition WithBattle(EquipmentBattlePlan plan)=>new EquipmentDrawDefinition(LocalId,Collection,Material,Table){Battle=plan??throw new System.ArgumentNullException(nameof(plan))};
 }
 
 public sealed class EquipmentDrawPiece

@@ -206,7 +206,7 @@ internal sealed partial class CompanionProjectionService
             return Result<IReadOnlyList<EquipmentStatRoll>>.Success(ReadStoredStats(row));
         });
     }
-    private static IReadOnlyList<EquipmentStatRoll> ReadStoredStats(JObject row)
+    internal static IReadOnlyList<EquipmentStatRoll> ReadStoredStats(JObject row)
     {
         if(row["catalog"]==null&&row["affixes"]==null)return Array.Empty<EquipmentStatRoll>();
         int level=Number(row["level"],1,100);
