@@ -12,7 +12,7 @@ using Aura.Core.Records;
 
 namespace Aura.Core.Replay
 {
-    internal sealed class ReplayService : IDisposable
+    internal sealed partial class ReplayService : IDisposable
     {
         private readonly AdventureRecordService records;
         private readonly NetworkActionService network;
@@ -31,6 +31,7 @@ namespace Aura.Core.Replay
 
         private sealed class Player : IDisposable
         {
+            internal LegacyV17.V17Timeline? Historical;
             internal readonly ReplayTimeline Timeline;
             internal readonly IReadOnlyList<RecordObservation> Media;
             internal readonly ReplaySceneTrack Native;
@@ -53,12 +54,13 @@ namespace Aura.Core.Replay
             public void Dispose(){Pause();Preview?.Dispose();Preview=null;foreach(var job in Jobs.Values)job.Dispose();Jobs.Clear();Progress.Clear();Listeners.Clear();}
         }
 
-        private sealed class Api : IReplayApi,IReplayPictureApi
+        private sealed partial class Api : IReplayApi,IReplayPictureApi,IHistoricalReplayApi
         {
             private readonly ReplayService service;
             private readonly SessionAccess access;
             private readonly IRecordApi archive;
             private readonly Dictionary<PlaybackSession,Player> players=new Dictionary<PlaybackSession,Player>();
+            private LegacyV17.V17Library? history;
             internal Api(ReplayService service,SessionAccess access,IRecordApi archive){this.service=service;this.access=access;this.archive=archive;}
             private Result<Player> Find(PlaybackSession session,bool change=false)
             {
@@ -189,6 +191,7 @@ namespace Aura.Core.Replay
             }
             internal void Tick(long now)
             {
+                PollHistory();
                 foreach(var pair in players.ToArray())
                 {
                     var p=pair.Value;
@@ -214,7 +217,7 @@ namespace Aura.Core.Replay
                 }
             }
             private void Remove(PlaybackSession handle,Player p){players.Remove(handle);p.Dispose();}
-            internal void Close(){foreach(var p in players.Values)p.Dispose();players.Clear();service.clients.Remove(this);access.RemoveCleanup(Close);}
+            internal void Close(){historyWork?.Dispose();historyWork=null;history=null;foreach(var p in players.Values)p.Dispose();players.Clear();service.clients.Remove(this);access.RemoveCleanup(Close);}
         }
     }
 }

@@ -16,9 +16,12 @@ namespace Aura.Core.Replay
         private readonly Dictionary<long, RecordCheckpoint> checkpoints;
         private readonly int[] bases;
         private readonly string?[] rounds;
+        private readonly Func<long,IReadOnlyList<RecordedUnit>>? historicalUnits;
 
-        private ReplayTimeline(RecordInfo record, RecordFact[] facts, Dictionary<long, RecordCheckpoint> checkpoints, RecordCoverage coverage)
+        internal ReplayTimeline(RecordInfo record,RecordFact[] facts,Dictionary<long,RecordCheckpoint> checkpoints,RecordCoverage coverage,
+            Func<long,IReadOnlyList<RecordedUnit>>? historicalUnits=null)
         {
+            this.historicalUnits=historicalUnits;
             Record = record; this.facts = facts; this.checkpoints = checkpoints;
             indices = new Dictionary<long, int>(); bases = new int[facts.Length]; rounds = new string?[facts.Length];
             var segments = new List<ReplaySegment>();
@@ -195,6 +198,8 @@ namespace Aura.Core.Replay
         {
             if (!indices.TryGetValue(sequence, out int index) || bases[index] < 0)
                 return Result<ReplayFrame>.Failure(CoreErrorCode.SourceUnavailable, "该步缺少可还原状态。请选择已列出的连续区间。");
+            if(historicalUnits!=null)
+                return Result<ReplayFrame>.Success(new ReplayFrame(time??Time(sequence),rounds[index],historicalUnits(sequence),facts[index]));
             int start = bases[index];
             var units = checkpoints[facts[start].Sequence].Units.ToDictionary(u => u.Id, StringComparer.Ordinal);
             for (int i = start + 1; i <= index; i++) if (!Apply(units, facts[i]))

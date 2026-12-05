@@ -35,7 +35,17 @@ namespace AuraTools.Presentation
         }
         internal string Open(RecordInfo record,OwnerRef owner,long? near)
         {
-            Dispose();var opened=replay.RequestReplay(record.Id,owner);if(!opened.IsSuccess)return opened.Error.Message;
+            Dispose();return Start(replay.RequestReplay(record.Id,owner),near);
+        }
+        internal Result<IDisposable> ListV17(Action<Result<HistoricalReplayList>> completed)=>replay is IHistoricalReplayApi history?history.ListV17(completed):
+            Result<IDisposable>.Failure(CoreErrorCode.SourceUnavailable,"当前 Core 未提供旧回放读取。");
+        internal Result<IDisposable> OpenV17(HistoricalReplay record,Action<Result<PlaybackSession>> completed)=>replay is IHistoricalReplayApi history?
+            history.OpenV17(record,completed):Result<IDisposable>.Failure(CoreErrorCode.SourceUnavailable,"当前 Core 未提供旧回放读取。");
+        internal string EnterV17(PlaybackSession ready){Dispose();return Start(Result<PlaybackSession>.Success(ready),null);}
+        internal void ReleaseV17(PlaybackSession ready)=>replay.CloseReplay(ready);
+        private string Start(Result<PlaybackSession> opened,long? near)
+        {
+            if(!opened.IsSuccess)return opened.Error.Message;
             session=opened.Value;var first=session.Segments.FirstOrDefault(s=>near.HasValue&&s.FirstSequence<=near&&s.LastSequence>=near)??session.Segments.FirstOrDefault();
             if(first!=null)Select(first,near.HasValue&&near.Value>=first.FirstSequence&&near.Value<=first.LastSequence?near.Value:first.FirstSequence);
             var listen=replay.ObservePosition(session,f=>{frame=f;refresh();});

@@ -11,7 +11,7 @@ namespace Aura.Core.Api.Records
     {
         AdventureOpened, AdventureResumed, AdventureClosed, BattleOpened, RoundOpened,
         EffectSettled, UnitRetired, BattleClosed, MapAdvanced, RandomDraw, CoverageGap, MediaCue, CardPaid, ActionSettled, CardEffectProgress,
-        AttributionResolved
+        AttributionResolved, HistoricalObservation
     }
 
     public enum RecordGapKind { State, RoundStart, Attribution, Random, Rules, Audio, Visual, Storage }

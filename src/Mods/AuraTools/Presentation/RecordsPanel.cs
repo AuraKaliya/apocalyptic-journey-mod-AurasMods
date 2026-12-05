@@ -23,6 +23,10 @@ namespace AuraTools.Presentation
         private IDisposable? lifecycle,readOnly;
         private ViewRegistration? panel;
         private RecordInfo? selected;
+        private HistoricalReplayList? historical;
+        private IDisposable? readingHistory;
+        private PlaybackSession? readyHistory;
+        private string? historyOwner;
         private ContributionGroup group=ContributionGroup.Player;
         private string? battle,row;
         private int page;
@@ -80,13 +84,15 @@ namespace AuraTools.Presentation
         }
         private void Clear()
         {
+            LeaveHistory();
             playback.Dispose();
-            readOnly?.Dispose();readOnly=null;opened=null;selected=null;row=null;battle=null;detail=null;
+            readOnly?.Dispose();readOnly=null;opened=null;selected=null;historical=null;row=null;battle=null;detail=null;
             facts=false;choosingBattle=false;page=0;actions.Clear();factHistory.Clear();factCursor=0;message="";
         }
         private ViewComponent Render(ViewContext context)
         {
             if(!opened.HasValue)return new ViewComponent("Hidden",ComponentKind.Hidden);
+            if(historyOwner!=null&&(!scopes.HasLocalPlayer||historyOwner!=scopes.LocalPlayer.Id))LeaveHistory();
             if(playback.Visible)return playback.Render();
             actions.Clear();
             var rows=new List<ViewComponent>();
@@ -97,7 +103,45 @@ namespace AuraTools.Presentation
                 if(page>0)Button("Prev","上一页",()=>page--);
                 if((page+1)*PageSize<count)Button("Next","下一页",()=>page++);
             }
-            if(selected==null)
+            void LoadHistory()
+            {
+                LeaveHistory();historyOwner=scopes.HasLocalPlayer?scopes.LocalPlayer.Id:null;
+                var job=playback.ListV17(found=>
+                {
+                    readingHistory=null;
+                    if(found.IsSuccess){historical=found.Value;page=0;message="";}else message=found.Error.Message;
+                    if(panel!=null&&opened.HasValue)views.Refresh(panel);
+                });
+                if(job.IsSuccess){readingHistory=job.Value;message="正在读取本人旧记录。";}else message=job.Error.Message;
+            }
+            void ReadOriginal(HistoricalReplay original)
+            {
+                var job=playback.OpenV17(original,result=>
+                {
+                    readingHistory=null;if(result.IsSuccess){readyHistory=result.Value;message=original.Title;}else message=result.Error.Message;
+                    if(panel!=null&&opened.HasValue)views.Refresh(panel);
+                });
+                if(job.IsSuccess){readingHistory=job.Value;message="正在校验原时间线、检查点和附件。";}else message=job.Error.Message;
+            }
+            if(readingHistory!=null)
+            {
+                Button("CancelHistory","取消读取",()=>{readingHistory?.Dispose();readingHistory=null;message="";});
+            }
+            else if(readyHistory!=null)
+            {
+                Button("EnterV17","进入已校验的旧回放",()=>{var ready=readyHistory!;readyHistory=null;message=playback.EnterV17(ready);});
+                Button("BackToV17","返回旧回放目录",()=>{playback.ReleaseV17(readyHistory!);readyHistory=null;message="";});
+            }
+            else if(historical!=null)
+            {
+                foreach(var issue in historical.Issues)Label(issue);
+                if(historical.Items.Count==0)Label("未找到属于本人的 V17 旧回放。可将 .aurareplay 放入本人 ModData/ReplayImports。");
+                foreach(var item in historical.Items.Skip(page*PageSize).Take(PageSize))
+                    Button("Legacy"+rows.Count,item.Title+"　"+item.Source+"　"+item.CreatedUtc,()=>ReadOriginal(item));
+                Pages(historical.Items.Count);Button("LegacyRefresh","重新读取旧记录",LoadHistory);
+                Button("CurrentLibrary","返回当前记录",LeaveHistory);
+            }
+            else if(selected==null)
             {
                 var list=records.ListRecords();
                 if(!list.IsSuccess)Label(list.Error.Message);
@@ -194,11 +238,18 @@ namespace AuraTools.Presentation
                 }
             }
             if(message.Length!=0)Label(message);
+            if(historical==null&&readingHistory==null&&readyHistory==null&&scopes.HasLocalPlayer)Button("LegacyLibrary","本人旧回放 · V17",LoadHistory);
             Button("Refresh","刷新",()=>{});
             Button("Close","关闭",Clear);
             return new ViewComponent("Window",ComponentKind.Column,children:new[]{new ViewComponent("Rows",ComponentKind.Scroll,children:rows)});
         }
         private long factCursor;
+        private void LeaveHistory()
+        {
+            readingHistory?.Dispose();readingHistory=null;
+            if(readyHistory!=null)playback.ReleaseV17(readyHistory);
+            readyHistory=null;historyOwner=null;historical=null;message="";page=0;
+        }
         private readonly Stack<long> factHistory=new Stack<long>();
         private static string LabelFact(RecordFact f)=>"#"+f.Sequence+"　"+f.Kind+(f.Source.Length==0?"":"　"+f.Source);
         private static string GroupName(ContributionGroup group)=>group switch{ContributionGroup.Player=>"玩家",ContributionGroup.Executor=>"执行单位",ContributionGroup.Source=>"来源",
