@@ -781,3 +781,7 @@ ICareerFormTurn.AvailableForms 按本地真实职业表与解锁状态返回可�
 ### 原生附魔与本人获得状态
 
 `ContentKind.Enchantment` 可登记或查询原包 `Data/EnchTag` 的原生附魔。ID、当前包所有者、同名声明和可见性沿用内容目录契约。原生附魔的卡包条件、购买资格与实际卡牌选择由宿主处理。职业业务时点 `CareerMoment.ReceivedBuff` 绑定战斗中本人的具体原生身体。Core 在实际增加 Buff 后传出定义、`SettledBuffDelta` 与 `SettledPolarity`。同一笔施加自己时，施加方与接收方可以各订阅自己的时点。队友显示代理及相同 ID 的新身体不能代替原接收者。产品用例见[日耀附魔与源核](../Terrias内容/日耀附魔与源核.md)。
+
+## 普通冒险的个人商店
+
+能力 `Adventure.PersonalMarkets` 的 `IPersonalMarketApi.Register` 登记地图原行、建筑目的地、卡包、遗物稀有度、槽数与真理价格。等价声明复用修订，显式更新和注销校验原修订。房主封存本次冒险的来源与价格，每位成员仅获得自己的货架。首章候选以提供者和商店身份排序，保留休息处与先占的商店位置。[个人商店契约](../../src/Core/Public/Shop/PersonalMarket.cs)

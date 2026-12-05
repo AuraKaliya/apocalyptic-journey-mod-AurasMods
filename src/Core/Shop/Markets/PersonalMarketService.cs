@@ -1,0 +1,347 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Aura.Core.Adventure.Modes;
+using Aura.Core.Adventure.Wallets;
+using Aura.Core.Api.Hosting;
+using Aura.Core.Api.Operations;
+using Aura.Core.Api.Presentation;
+using Aura.Core.Api.Shop;
+using Aura.Core.Hosting.Modules;
+using Aura.Core.Networking.Commands;
+using Aura.Foundation.Storage;
+using Data.Save;
+using Mirror;
+using Newtonsoft.Json;
+using Witch;
+
+namespace Aura.Core.Shop;
+
+internal sealed partial class PersonalMarketService : IDisposable
+{
+    private sealed class Declaration
+    {
+        internal PersonalMarket Spec=null!;
+        internal long Revision;
+        internal readonly HashSet<SessionAccess> Owners=new HashSet<SessionAccess>();
+    }
+    private sealed class Visit
+    {
+        internal ScopeRef Scope;
+        internal MapManager Map=null!;
+        internal NormalMapManager Manager=null!;
+        internal string Key="",Node="",Player="",Room="";
+        internal long Membership;
+        internal int Level;
+        internal string Save="",Lease=Guid.NewGuid().ToString("N");
+        internal string Ticket(string save)=>AtomicFileStore.Key(JsonConvert.SerializeObject(new object[]{save,Key,Node,Level}));
+        internal Visit Rebind(long generation)
+        {
+            var copy=(Visit)MemberwiseClone();copy.Membership=generation;copy.Lease=Guid.NewGuid().ToString("N");return copy;
+        }
+    }
+    private sealed class Offer
+    {
+        public string Room="",Visit="",Player="",Save="";
+        public long Membership;
+        public MarketCatalog Catalog=null!;
+        public MarketShelf Shelf=null!;
+    }
+    private readonly Dictionary<string,Declaration> markets=new Dictionary<string,Declaration>(StringComparer.Ordinal);
+    private readonly Dictionary<string,PersonalMarket> placed=new Dictionary<string,PersonalMarket>(StringComparer.Ordinal);
+    private readonly ScopeCatalog scopes;
+    private readonly NetworkActionService network;
+    private readonly SessionAccess host;
+    private readonly IViewApi views;
+    private readonly IChoiceApi choices;
+    private readonly Func<string> saveIdentity;
+    private readonly Action<string> log;
+    private readonly IDisposable projection;
+    private NativeMarketRoute? route;
+    private ViewRegistration? panel;
+    private Visit? local,authority;
+    private Offer? replica;
+    private long revision;
+    private string detail="",dismissed="";
+    internal PersonalMarketService(ScopeCatalog scopes,NetworkActionService network,SessionAccess host,IViewApi views,IChoiceApi choices,Func<string> saveIdentity,Action<string> log)
+    {
+        this.scopes=scopes;this.network=network;this.host=host;this.views=views;this.choices=choices;this.saveIdentity=saveIdentity;this.log=log;
+        projection=network.RegisterMemberProjection("Shop.PersonalMarket.v1",Project,Receive);
+        scopes.Released+=Release;network.MembershipChanged+=Membership;network.Ticked+=PrepareArrivals;
+    }
+    internal void AttachNative()
+    {
+        route=new NativeMarketRoute(this);
+        var registered=views.RegisterView(new ViewDefinition("PersonalMarket","1",ScopeKind.Adventure,
+            new MountSpec(ViewSurface.Overlay,new ViewRect(.12f,.09f,.88f,.91f)),capturesInput:true),Render,Click);
+        if(!registered.IsSuccess)throw new InvalidOperationException(registered.Error.Message);
+        panel=registered.Value;
+    }
+    internal bool MarketRow(string id)=>markets.Values.Any(r=>r.Spec.MapRow==id) || placed.Values.Any(r=>r.MapRow==id);
+    private void Membership(NetworkMembership room)
+    {
+        Visit? Rebind(Visit? visit)
+        {
+            if(visit==null || !room.Connected || visit.Room!=room.RoomId || visit.Player!=room.LocalMember ||
+                !SameNode(visit))return null;
+            return visit.Rebind(room.Generation);
+        }
+        authority=Rebind(authority);local=Rebind(local);replica=null;Changed();
+    }
+    private DateTime nextArrivals;
+    private void PrepareArrivals()
+    {
+        if(!NetworkServer.active || authority==null || DateTime.UtcNow<nextArrivals || !Current(authority))return;
+        nextArrivals=DateTime.UtcNow.AddSeconds(1);
+        try
+        {
+            var save=GameSaveManager.GetNowSave();if(save?.roleTable==null)return;
+            var catalog=Catalog(save,authority.Key);
+            bool changed=false;
+            foreach(var pair in save.roleTable)
+            {
+                if(pair.Key!=pair.Value?.Id)continue;
+                var key=new MarketShelf{Key=catalog.Key,Player=pair.Key}.Storage;
+                if(save.GameVars.ContainsKey(key))continue;
+                Shelf(catalog,WalletNative.HostRole(pair.Key)??pair.Value,save,true);
+                changed=true;
+            }
+            if(changed){network.ProjectionsChanged();Changed();}
+        }
+        catch(Exception error){Log(error);}
+    }
+    private void Changed(){if(panel!=null)views.Refresh(panel);}
+    private void Release(ScopeRef scope)
+    {
+        if(local?.Scope.Equals(scope)==true){local=null;replica=null;dismissed=detail="";Changed();}
+        if(authority?.Scope.Equals(scope)==true){authority=null;network.ProjectionsChanged();}
+        if(scope.Kind==ScopeKind.Adventure)placed.Clear();
+    }
+    internal IPersonalMarketApi Bind(SessionAccess owner)=>new Bound(this,owner);
+    private static bool ValidId(string id)=>!string.IsNullOrWhiteSpace(id) && id.Length<=180 && !id.Any(char.IsControl);
+    private Result<Revision> Store(SessionAccess owner,PersonalMarket spec,Revision? expected)
+    {
+        var ok=owner.CheckControl();if(!ok.IsSuccess)return Result<Revision>.Failure(ok.Error);
+        if(spec==null || !ValidId(spec.Id) || !ValidId(spec.MapRow) || !ValidId(spec.Destination) ||
+            spec.CardPacks.Any(id=>!ValidId(id)) || spec.RelicRarities.Any(n=>n<0) || spec.Slots<1 || spec.Slots>24 ||
+            spec.CardPrice<0 || spec.RelicPrice<0 || spec.RefreshPrice<0)
+            return Result<Revision>.Failure(CoreErrorCode.InvalidInput,"商店原节点、来源或报价无效。");
+        string key=owner.Provider.Value+"/"+spec.Id;
+        if(markets.Any(p=>p.Key!=key && (p.Value.Spec.Destination==spec.Destination || p.Value.Spec.MapRow==spec.MapRow)))
+            return Result<Revision>.Failure(CoreErrorCode.Conflict,"原建筑已登记为其他商店。");
+        if(markets.TryGetValue(key,out var existing))
+        {
+            if(expected.HasValue && expected.Value.Value!=existing.Revision)return Result<Revision>.Failure(CoreErrorCode.StaleRevision,"商店声明已改版。");
+            if(JsonConvert.SerializeObject(existing.Spec)!=JsonConvert.SerializeObject(spec))
+            {
+                if(!expected.HasValue)return Result<Revision>.Failure(CoreErrorCode.Conflict,"同一商店已登记另一项声明。");
+                existing.Spec=spec;existing.Revision=++revision;
+            }
+        }
+        else
+        {
+            if(expected.HasValue)return Result<Revision>.Failure(CoreErrorCode.SourceUnavailable,"原商店声明已撤回。");
+            existing=new Declaration{Spec=spec,Revision=++revision};markets.Add(key,existing);
+        }
+        if(existing.Owners.Add(owner))owner.OnClose(()=>{
+            if(markets.TryGetValue(key,out var live) && ReferenceEquals(live,existing) && live.Owners.Remove(owner) && live.Owners.Count==0)markets.Remove(key);
+        });
+        return Result<Revision>.Success(new Revision(existing.Revision));
+    }
+    private sealed class Bound : IPersonalMarketApi
+    {
+        private readonly PersonalMarketService service;private readonly SessionAccess owner;
+        internal Bound(PersonalMarketService service,SessionAccess owner){this.service=service;this.owner=owner;}
+        public Result<Revision> Register(PersonalMarket spec)=>service.Store(owner,spec,null);
+        public Result<Revision> Update(PersonalMarket spec,Revision expected)=>service.Store(owner,spec,expected);
+        public Result<Unit> Withdraw(string id,Revision expected)
+        {
+            var ok=owner.CheckControl();if(!ok.IsSuccess)return ok;
+            string key=owner.Provider.Value+"/"+id;
+            if(!service.markets.TryGetValue(key,out var entry))return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"原商店声明已撤回。");
+            if(entry.Revision!=expected.Value)return Result<Unit>.Failure(CoreErrorCode.StaleRevision,"原商店声明已改版。");
+            service.markets.Remove(key);return Result<Unit>.Success(Unit.Value);
+        }
+    }
+    private static bool Ordinary(MapManager map)=>map!=null && map.ModeMapManager is NormalMapManager &&
+        (!NetworkServer.active || GameSaveManager.GetNowSave() is SaveInfo save && save.modeType=="Normal" && NativeModes.Attr(save)==null);
+    private ScopeRef Adventure=>scopes.OfKind(ScopeKind.Adventure).LastOrDefault();
+    internal IEnumerable<KeyValuePair<string,PersonalMarket>> Candidates(NormalMapManager manager)
+    {
+        var map=MapManager.Instance;
+        if(!NetworkServer.active || !Ordinary(map) || !ReferenceEquals(manager,map.ModeMapManager) || map.Level<0 || map.Level>=6 || Adventure.Kind!=ScopeKind.Adventure)
+            return Array.Empty<KeyValuePair<string,PersonalMarket>>();
+        return markets.OrderBy(p=>p.Key,StringComparer.Ordinal).Select(p=>new KeyValuePair<string,PersonalMarket>(p.Key,p.Value.Spec)).ToArray();
+    }
+    internal void EnsureCatalog(string key,PersonalMarket rules)
+    {
+        var save=GameSaveManager.GetNowSave();
+        if(save?.GameVars==null)throw new InvalidDataException("原冒险存档尚未就绪。");
+        string field="Aura.Market.Catalog/1/"+key;
+        placed[key]=rules;
+        if(save.GameVars.ContainsKey(field))return;
+        var catalog=MarketCatalog.Freeze(rules,key,save,WalletNative.SaveId(save));
+        Write(save,field,JsonConvert.SerializeObject(catalog));
+    }
+    private static void Write(SaveInfo save,string field,string value)
+    {
+        bool had=save.GameVars.TryGetValue(field,out var old);
+        try{save.GameVars[field]=value;NativeAdventureSave.Write(save);}
+        catch{if(had)save.GameVars[field]=old;else save.GameVars.Remove(field);throw;}
+    }
+    private MarketCatalog Catalog(SaveInfo save,string key)
+    {
+        string field="Aura.Market.Catalog/1/"+key;
+        save.GameVars.TryGetValue(field,out var raw);
+        var c=raw==null?null:JsonConvert.DeserializeObject<MarketCatalog>(raw);
+        if(c==null || c.Schema!=1 || c.Key!=key || c.Save!=WalletNative.SaveId(save) || c.Slots<1 || c.Slots>24 ||
+            c.Cards==null || c.Relics==null || c.Seed.Length==0)throw new InvalidDataException("原冒险的商店目录无法核对。");
+        return c;
+    }
+    private MarketShelf Shelf(MarketCatalog catalog,RoleTable role,SaveInfo save,bool create=false)
+    {
+        var probe=new MarketShelf{Key=catalog.Key,Player=role.Id};
+        if(!save.GameVars.TryGetValue(probe.Storage,out var raw))
+        {
+            if(!create)throw new InvalidDataException("等待房主准备本人货架。");
+            var first=MarketShelf.First(catalog,role);Write(save,first.Storage,JsonConvert.SerializeObject(first));return first;
+        }
+        var shelf=JsonConvert.DeserializeObject<MarketShelf>(raw);
+        if(shelf==null || shelf.Schema!=1 || shelf.Player!=role.Id || shelf.Save!=catalog.Save || shelf.Key!=catalog.Key ||
+            shelf.Cards?.Length!=catalog.Slots || shelf.Relics?.Length!=catalog.Slots || shelf.Sold?.Length!=catalog.Slots ||
+            shelf.Refreshes<0 || shelf.Revision<1)throw new InvalidDataException("原玩家的货架无法核对。");
+        return shelf;
+    }
+    private Visit? NewVisit(NormalMapManager manager,string type,string node)
+    {
+        var map=MapManager.Instance;var scope=Adventure;
+        if(!Ordinary(map) || !ReferenceEquals(manager,map.ModeMapManager) || scope.Kind!=ScopeKind.Adventure || type!="build")return null;
+        var match=placed.FirstOrDefault(p=>p.Value.Destination==node);
+        if(match.Key==null)
+        {
+            var original=markets.FirstOrDefault(p=>p.Value.Spec.Destination==node);
+            if(original.Key==null)return null;
+            match=new KeyValuePair<string,PersonalMarket>(original.Key,original.Value.Spec);
+            placed[match.Key]=match.Value;
+        }
+        var room=network.CurrentMembership;
+        return new Visit{Scope=scope,Key=match.Key,Node=node,Manager=manager,Map=map,Player=host.LocalPlayer.Id,
+            Room=room.RoomId,Membership=room.Generation,Level=map.Level,Save=saveIdentity()};
+    }
+    private bool SameNode(Visit visit)
+    {
+        int level=visit.Map==null?-1:visit.Map.Level;
+        string save=saveIdentity();
+        return scopes.IsLive(visit.Scope) && ReferenceEquals(MapManager.Instance,visit.Map) &&
+            ReferenceEquals(visit.Map!.ModeMapManager,visit.Manager) && host.LocalPlayer.Id==visit.Player && Ordinary(visit.Map) &&
+            (level==visit.Level || level==visit.Level+1) && (visit.Save.Length==0 || visit.Save==save);
+    }
+    private bool Current(Visit? visit)
+    {
+        if(visit==null || !SameNode(visit))return false;
+        var room=network.CurrentMembership;
+        return visit.Room==room.RoomId && visit.Membership==room.Generation;
+    }
+    internal void HostRoute(MapManager map,string type,string node)
+    {
+        authority=null;
+        if(NetworkServer.active && ReferenceEquals(map,MapManager.Instance) && map.ModeMapManager is NormalMapManager manager)
+        {
+            var v=NewVisit(manager,type,node);
+            var row=manager.MapTree?.currentNode?.data;
+            if(v!=null && row!=null && MarketCatalog.Read(row,"Id")==placed[v.Key].MapRow && MarketCatalog.Read(row,"NodeId")==node)
+            {
+                authority=v;EnsureCatalog(v.Key,placed[v.Key]);
+                nextArrivals=DateTime.MinValue;PrepareArrivals();
+            }
+        }
+        network.ProjectionsChanged();
+    }
+    internal bool OpenLocal(NormalMapManager manager,string type,string node,Action<Action> curtain)
+    {
+        var next=NewVisit(manager,type,node);
+        if(next==null){local=null;dismissed="";replica=null;Changed();return false;}
+        if(Current(local) && local!.Key==next.Key && local.Level==next.Level && local.Membership==next.Membership)return true;
+        local=next;dismissed=detail="";
+        curtain(()=>{
+            if(!ReferenceEquals(next,local) || !Current(next))return;
+            next.Map.CloseMapUI();Changed();
+        });
+        return true;
+    }
+    private Offer? Own(Visit visit,string member)
+    {
+        var save=GameSaveManager.GetNowSave();
+        if(!Current(authority) || authority!.Key!=visit.Key || save?.roleTable==null || !save.roleTable.ContainsKey(member))return null;
+        var role=WalletNative.HostRole(member);
+        if(role==null)return null;
+        var catalog=Catalog(save,visit.Key);
+        return new Offer{Catalog=catalog,Shelf=Shelf(catalog,role,save),Visit=visit.Ticket(visit.Save),Save=visit.Save,Room=visit.Room,Membership=visit.Membership,Player=member};
+    }
+    private IReadOnlyDictionary<string,string> Project(ScopeRef scope,string member)
+    {
+        var data=new Dictionary<string,string>();
+        if(!NetworkServer.active || authority==null || !authority.Scope.Equals(scope))return data;
+        try{var offer=Own(authority,member);if(offer!=null)data["own"]=JsonConvert.SerializeObject(offer);}
+        catch(Exception error){log("event=market.offer-pending player="+member+" reason="+error.GetBaseException().Message);}
+        return data;
+    }
+    private void Receive(ScopeRef scope,IReadOnlyDictionary<string,string?> delta)
+    {
+        if(NetworkServer.active || scope.Kind!=ScopeKind.Adventure || !scopes.IsLive(scope) || !delta.TryGetValue("own",out var json))return;
+        var room=network.CurrentMembership;Offer? next=json==null?null:JsonConvert.DeserializeObject<Offer>(json);
+        if(next!=null && (next.Room!=room.RoomId || next.Membership!=room.Generation || next.Player!=host.LocalPlayer.Id ||
+            next.Shelf.Player!=next.Player || next.Shelf.Save!=next.Catalog.Save || next.Catalog.Key!=next.Shelf.Key))return;
+        replica=next;Changed();
+    }
+    private Offer? Visible(Visit visit)=>NetworkServer.active?Own(visit,host.LocalPlayer.Id):
+        replica!=null && saveIdentity().Length!=0 && replica.Save==saveIdentity() && replica.Visit==visit.Ticket(replica.Save) &&
+        replica.Catalog.Key==visit.Key && replica.Room==visit.Room && replica.Membership==visit.Membership?replica:null;
+    private ViewComponent Render(ViewContext context)
+    {
+        if(local==null || !local.Scope.Equals(context.Scope) || !Current(local) || dismissed.Length>0 || choices.HasPendingInput)
+            return new ViewComponent("Hidden",ComponentKind.Hidden);
+        var rows=new List<ViewComponent>();
+        void Label(string value)=>rows.Add(new ViewComponent("L"+rows.Count,ComponentKind.Text,value));
+        try
+        {
+            var offer=Visible(local);
+            if(offer==null)Label("等待房主同步本人的货架。");
+            else
+            {
+                var c=offer.Catalog;var shelf=offer.Shelf;
+                Label(Title(DataType.Map,c.Map));Label("真理 "+GameRuntimeData.Instance.Truth+"    金币 "+RoleTable.Instance.Money);
+                for(int i=0;i<c.Slots;i++)Label("卡牌  "+Title(DataType.Card,shelf.Cards[i])+(shelf.Sold[i]?"　已购":"　"+c.CardPrice+" 真理"));
+                for(int i=0;i<c.Slots;i++)Label("遗物  "+Title(DataType.Relic,shelf.Relics[i])+(shelf.RelicUsed?"　本局已购":"　"+c.RelicPrice+" 真理"));
+            }
+        }
+        catch(Exception error){Label(error.GetBaseException().Message);}
+        if(detail.Length>0)Label(detail);
+        rows.Add(new ViewComponent("Leave"+local.Lease,ComponentKind.Button,"离开商店"));
+        return new ViewComponent("Market",ComponentKind.Scroll,children:rows);
+    }
+    private static string Title(DataType type,string id)
+    {
+        if(string.IsNullOrEmpty(id))return "空";
+        var row=GameConfigManager.Instance.GetTable(type).GetOneById(id);
+        if(row==null)return id+"（原件不可用）";
+        var title=row.Localize("Name");return string.IsNullOrEmpty(title)?id:title;
+    }
+    private Result<Unit> Click(ViewContext context,ViewAction action)
+    {
+        if(local==null || !Current(local) || !local.Scope.Equals(context.Scope) || dismissed.Length!=0 || choices.HasPendingInput)
+            return Result<Unit>.Failure(CoreErrorCode.ScopeClosed,"原玩家商店已经关闭。");
+        if(action.Key=="Leave"+local.Lease)
+        {
+            dismissed=local.Node;local.Map.TryChange();Changed();return Result<Unit>.Success(Unit.Value);
+        }
+        return Result<Unit>.Failure(CoreErrorCode.InvalidInput,"未知商店选项。");
+    }
+    internal bool Waiting=>Current(local) && dismissed.Length==0;
+    internal void Log(Exception error)=>log("event=market.native-pending reason="+error.GetBaseException().Message);
+    public void Dispose()
+    {
+        scopes.Released-=Release;network.MembershipChanged-=Membership;network.Ticked-=PrepareArrivals;projection.Dispose();route?.Dispose();route=null;markets.Clear();local=authority=null;replica=null;
+    }
+}

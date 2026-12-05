@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "productId": "Terrias",
-  "productVersion": "0.1.43",
+  "productVersion": "0.1.44",
   "requiredApi": {
-    "minInclusive": "0.1.43",
+    "minInclusive": "0.1.44",
     "maxExclusive": "0.2.0"
   },
   "modules": [
@@ -90,6 +90,18 @@
         "Content.Resources",
         "Presentation.Views",
         "Presentation.Choices"
+      ],
+      "optionalCapabilities": []
+    },
+    {
+      "id": "DimensionMarket",
+      "assembly": "Runtime/Terrias.Runtime.dll",
+      "entryType": "Terrias.Adventure.DimensionMarketModule",
+      "dependsOn": [],
+      "requiredCapabilities": [
+        "Hosting.ModuleLifecycle",
+        "Content.Catalog",
+        "Adventure.PersonalMarkets"
       ],
       "optionalCapabilities": []
     }
