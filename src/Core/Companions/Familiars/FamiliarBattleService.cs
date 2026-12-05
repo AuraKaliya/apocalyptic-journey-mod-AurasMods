@@ -29,6 +29,11 @@ namespace Aura.Core.Companions
         {
             internal string Member="",Partner="",Choice="";
             internal StatusManager? Body;
+            internal readonly List<OpeningBinding> OriginalTraining=new();
+            internal readonly Dictionary<(string Binding,string Buff),string> OpeningSources=new();
+            internal readonly Dictionary<string,TrainingLoadout> OpeningLoadouts=new(StringComparer.Ordinal);
+            internal readonly HashSet<string> OpenedBenefits=new(StringComparer.Ordinal);
+            internal bool OpeningExpired;
             internal readonly HashSet<string> OfferedMarkers=new HashSet<string>(StringComparer.Ordinal);
             internal readonly List<BattleDeclaration> AtOpening=new List<BattleDeclaration>();
         }
@@ -73,8 +78,10 @@ namespace Aura.Core.Companions
                 if(p.Value?.Id!=p.Key)continue;
                 try
                 {
-                    var original=Stored(save,p.Key);if(original==null)continue;
+                    var original=Stored(save,p.Key)??OpeningCandidate(save,p.Value,field.Original);
+                    if(original==null)continue;
                     var signed=new OriginalFamiliar{Member=p.Key,Partner=original.Partner,Choice=original.Operation};
+                    FreezeOpeningBindings(signed,original);
                     signed.AtOpening.AddRange(battleRules.Values.Where(d=>d.Partner==original.Partner).OrderBy(d=>d.Key,StringComparer.Ordinal));
                     if(fight.statuses!=null&&fight.statuses.TryGetValue(p.Key,out var unit))signed.Body=unit;
                     field.Party.Add(signed);
@@ -97,6 +104,9 @@ namespace Aura.Core.Companions
         private void ReconcileBattleMarkers()
         {
             if(battleCards.Current is not ScopeRef scope||!familiarFights.TryGetValue(scope,out var fight)||!CurrentBattle(fight))return;
+            foreach(var owner in fight.Party)
+                try{IssueOpeningTraining(fight,owner);}
+                catch(Exception issue){Report(owner.Member,"training-opening "+issue.GetBaseException().Message);}
             foreach(var owner in fight.Party)
             foreach(var rule in owner.AtOpening)
             {

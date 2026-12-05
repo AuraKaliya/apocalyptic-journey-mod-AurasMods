@@ -10,6 +10,7 @@ namespace Aura.Core.Combat.Careers
     {
         private void TickRanks()
         {
+            if(cards.Current is ScopeRef opening&&openingWindows.TryGetValue(opening,out var local))ObserveOpeningWindow(local);
             if(cards.Current is not ScopeRef scope||!scopes.IsLive(scope)||FightManager.Instance is not FightManager fight||fight.IsFake||
                 fight.fightType==FightType.Win||fight.fightType==FightType.Escape||fight.fightType==FightType.Loss)return;
             if(IsFieldAuthority)

@@ -6,6 +6,19 @@ using Aura.Core.Api.Operations;
 
 namespace Aura.Core.Api.Companions;
 
+public enum FamiliarOpeningBenefit { Status, Shield, Healing }
+
+/// <summary>Binds a named effect from the provider's training catalogue to the original recipient's opening battle operation.</summary>
+public sealed class FamiliarTraitBinding
+{
+    public string Plan {get;}
+    public string EffectKind {get;}
+    public string Version {get;}
+    public FamiliarOpeningBenefit Benefit {get;}
+    public FamiliarTraitBinding(string plan,string effectKind,string version,FamiliarOpeningBenefit benefit)
+    {Plan=plan;EffectKind=effectKind;Version=version;Benefit=benefit;}
+}
+
 /// <summary>The registry document defines species, blessing pools and effects. Original identity and immutable content are part of registration equivalence.</summary>
 public sealed class FamiliarTrainingPlan
 {
@@ -70,6 +83,9 @@ public interface IFamiliarTrainingApi
     Result<Unit> Withdraw(string localId,Revision expected);
     Result<IReadOnlyList<string>> ListPlans();
     Result<Unit> OpenManagement(ScopeRef scope,string plan);
+    Result<Revision> RegisterOpeningBenefit(FamiliarTraitBinding binding);
+    Result<Revision> UpdateOpeningBenefit(FamiliarTraitBinding binding,Revision expected);
+    Result<Unit> WithdrawOpeningBenefit(string plan,string effectKind,Revision expected);
     Result<FamiliarRosterSnapshot> GetOwnRoster(ScopeRef scope,string plan);
     Result<TrainedFamiliar> GetRunSnapshot(ScopeRef adventure,string plan);
     Result<Unit> Rename(ScopeRef scope,string plan,string partner,string name,Revision expected,string intent);

@@ -42,11 +42,11 @@ internal sealed partial class FamiliarSelectionService
             var selected=Stored(save,member);return selected?.Training?.Count>0?selected.Operation:null;
         };
         trainingProjection=network.RegisterMemberProjection("Companions.FamiliarTraining.v1",ProjectTraining,ReceiveTraining);
-        scopes.Changed+=TrainingScopeChanged;network.Ticked+=TickTraining;
+        ConfigureTrainingAwards(operations);scopes.Changed+=TrainingScopeChanged;network.Ticked+=TickTraining;
     }
     private void DisposeTraining()
     {
-        scopes.Changed-=TrainingScopeChanged;pendingDepartures.Clear();network.Ticked-=TickTraining;trainingProjection?.Dispose();
+        DisposeTrainingAwards();scopes.Changed-=TrainingScopeChanged;pendingDepartures.Clear();network.Ticked-=TickTraining;trainingProjection?.Dispose();
         if(victories!=null){victories.HasFamiliarProgression=null;victories.CandidateFamiliarSelection=null;victories.FamiliarRunSelection=null;victories.FamiliarVictory=null;}
         knownWins.Clear();trainingPlans.Clear();sourceHistory.Clear();
     }
@@ -102,6 +102,7 @@ internal sealed partial class FamiliarSelectionService
                 {
                     var secured=ProtectDeparture(adventure,plan,profile);
                     if(!secured.IsSuccess){blocked.Add(plan);TrainingProblem(secured.Error.Message);}
+                    else if(choice?.Training!=null&&choice.Training.TryGetValue(plan,out string source))SendTrainingLoadout(adventure,choice,plan,source,profile);
                 }
             }
             if(scopes.IsAuthority)foreach(var w in ListWins("host",host.LocalPlayer.Id).Values.Where(x=>x.Player==host.LocalPlayer.Id))PutWin("owner",w.Player,w);
@@ -172,6 +173,9 @@ internal sealed partial class FamiliarSelectionService
             if(!r.Holders.Contains(owner))return TrainingFail<Unit>(CoreErrorCode.NotAuthorized,"本模块没有持有该规则。");
             service.DropTraining(key,owner);return Trained();
         }
+        public Result<Revision> RegisterOpeningBenefit(FamiliarTraitBinding binding)=>service.BindOpening(owner,binding,null);
+        public Result<Revision> UpdateOpeningBenefit(FamiliarTraitBinding binding,Revision expected)=>service.BindOpening(owner,binding,expected);
+        public Result<Unit> WithdrawOpeningBenefit(string plan,string effectKind,Revision expected)=>service.WithdrawOpening(owner,plan,effectKind,expected);
         public Result<IReadOnlyList<string>> ListPlans()
         {
             var ok=owner.CheckRead(owner.Runtime);return ok.IsSuccess?Result<IReadOnlyList<string>>.Success(service.trainingPlans.Keys.OrderBy(k=>k,StringComparer.Ordinal).ToArray()):Result<IReadOnlyList<string>>.Failure(ok.Error);

@@ -131,6 +131,7 @@ namespace Aura.Core.Hosting.Modules
             Inventory = new InventoryService(dataRoot, Operations, log);
             Content = new ContentCatalog(dataRoot,log);
             Modes.OpeningSource=Content.OpeningSource;
+            Careers.OriginalBenefitSource=Content.OpeningSource;
             Projections.CarryPublishedSource=Content.OpeningSource;
             Projections.EquipmentResources=Content.BindResources;
             Records = new Records.AdventureRecordService(Scopes,host,Effects,Cards,Projections,Simulation,NetworkActions,Random,Content.ResourceStore.EffectiveManifest,dataRoot,()=>Content.ResourceRevision.Value,log);

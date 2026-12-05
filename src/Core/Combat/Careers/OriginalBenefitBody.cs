@@ -46,5 +46,16 @@ namespace Aura.Core.Combat.Careers
             OrderRankBenefit(receiver,effect,amount,id);
             return rankOrders.ContainsKey((target.Scope,id));
         }
+        internal Func<DataType,string,string> OriginalBenefitSource=(type,id)=>throw new InvalidOperationException("原生收益来源尚未就绪。");
+        internal bool DeliverOpening(OriginalBody who,RankBenefit kind,string status,int amount,string original,string source)
+        {
+            if(kind!=RankBenefit.Buff&&kind!=RankBenefit.Healing&&kind!=RankBenefit.Shield||!SameBenefitBody(who)||amount<=0)return false;
+            if(kind==RankBenefit.Buff&&(source.Length==0||OpeningBuffVersion(status)!=source||
+                who.Player==scopes.LocalPlayer.Id&&!OpeningBuffMatches(who.Body,status,source)))return false;
+            var target=CaptureBenefitBody(who.Scope,who.Player,who.Track)!;
+            var effect=new CareerRankEffect(1,RankMoment.Named,RankRecipient.Holder,kind,amount,buff:status,signal:"FamiliarOpening");
+            string id=RankHash("original-owner-opening",target.Seat,target.Player,target.Track,original,kind.ToString());
+            OrderRankBenefit(target,effect,amount,id,source,true);return rankOrders.ContainsKey((target.Scope,id));
+        }
     }
 }

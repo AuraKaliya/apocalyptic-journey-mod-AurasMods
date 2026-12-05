@@ -18,6 +18,8 @@ namespace Aura.Core.Combat.Careers
         {
             public string Id="",Track="",Player="",Room="",Seat="",Buff="",Action="";
             public string Target="",OriginalHolder="",HeldCareer="",Event="",Offset="";
+            public string BuffSource="";
+            public bool OpeningAdjust;
             public bool DrawCards;
             public long Members,Sequence;
             public int Birth,Amount,Before,After;
@@ -56,7 +58,7 @@ namespace Aura.Core.Combat.Careers
                 if(p==null||p.Id==null||p.Id.Length!=64||!room.IsHost||!room.Connected||c.Player.Id!=p.Player||c.IntentId!="rank-result/"+p.Id||
                     !rankOrders.TryGetValue((c.Scope,p.Id),out var order)||p.Player!=order.Player||p.Room!=order.Room||p.Seat!=order.Seat||
                     p.Members!=order.Members||!RankSeat(c.Scope,p.Seat,p.Room,p.Members)||
-                    !new[]{"Applied","OriginalUnavailable","NeedsReconciliation"}.Contains(p.Outcome))return Result<Unit>.Failure(CoreErrorCode.NotAuthorized,"Unknown original progression order.");
+                    !new[]{"Applied","OriginalUnavailable","NeedsReconciliation"}.Contains(p.Outcome)&&!(order.OpeningAdjust&&p.Outcome=="OpeningExpired"))return Result<Unit>.Failure(CoreErrorCode.NotAuthorized,"Unknown original progression order.");
                 if(rankResults.TryGetValue((c.Scope,p.Id),out var previous)&&JsonConvert.SerializeObject(previous)!=JsonConvert.SerializeObject(p))
                     return Result<Unit>.Failure(CoreErrorCode.Conflict,"The original progression outcome differs.");
                 return Result<Unit>.Success(Unit.Value);
@@ -127,9 +129,9 @@ namespace Aura.Core.Combat.Careers
             if(observed!=member.Role.maxSan)throw new InvalidOperationException("The native original maximum and its issued changes differ.");
             return observed;
         }
-        private void OrderRankBenefit(OriginalBody member,CareerRankEffect effect,int amount,string original)
+        private void OrderRankBenefit(OriginalBody member,CareerRankEffect effect,int amount,string original,string buffSource="",bool openingAdjust=false)
         {
-            var order=new RankOrder{Id=original,Action=original,Kind=effect.Benefit,Amount=amount,Buff=effect.Buff};
+            var order=new RankOrder{Id=original,Action=original,Kind=effect.Benefit,Amount=amount,Buff=effect.Buff,BuffSource=buffSource,OpeningAdjust=openingAdjust};
             if(RankWritesMaximum(effect.Benefit))
             {
                 string key="Aura.CareerRank.Health/"+original;
@@ -184,11 +186,14 @@ namespace Aura.Core.Combat.Careers
                     if(!RankSeat(scope,o.Seat,o.Room,o.Members))continue;
                     var stream=(scope,o.Seat,o.Player);rankRead.TryGetValue(stream,out long n);
                     if(o.Sequence<=n){rankInbox.Remove(pair.Key);continue;}if(o.Sequence!=n+1)continue;
+                    bool? ready=o.OpeningAdjust?CanOpenBenefit(scope,o):true;
+                    if(!ready.HasValue)continue;
                     rankRead[stream]=o.Sequence;rankInbox.Remove(pair.Key);
                     var answer=new RankOrderResult{Id=o.Id,Player=o.Player,Room=o.Room,Members=o.Members,Seat=o.Seat,Outcome="OriginalUnavailable"};
                     try
                     {
-                        if(o.Event.Length>0){ApplyGearTrigger(scope,o,answer);}
+                        if(!ready.Value){answer.Outcome="OpeningExpired";}
+                        else if(o.Event.Length>0){ApplyGearTrigger(scope,o,answer);}
                         else
                         {
                         var native=FightPlayer.Instance?.Status as StatusManager;
@@ -206,8 +211,25 @@ namespace Aura.Core.Combat.Careers
             }
             finally{applyingRank=false;}
         }
-        private static void ApplyRankOrder(RankOrder order,RankOrderResult result,StatusManager body,RoleTable role)
+        private void ApplyRankOrder(RankOrder order,RankOrderResult result,StatusManager body,RoleTable role)
         {
+            if(order.OpeningAdjust&&order.Kind==RankBenefit.Healing)
+            {
+                result.Before=body.CurHp;
+                int after=(int)Math.Min(Math.Max(1,body.MaxHp),(long)Math.Max(0,result.Before)+order.Amount);
+                if(after!=result.Before)
+                {
+                    body.CurHp=after;
+                    role.san=Math.Max(1,body.CurHp);
+                    body.UpdateStatus(true);
+                }
+                result.After=body.CurHp;result.Outcome="Applied";return;
+            }
+            if(order.OpeningAdjust&&order.Kind==RankBenefit.Shield)
+            {
+                result.Before=body.Defend;body.Defend=(int)Math.Min(int.MaxValue,(long)Math.Max(0,result.Before)+order.Amount);
+                result.After=body.Defend;body.UpdateStatus(true);result.Outcome="Applied";return;
+            }
             if(order.DrawCards)
             {
                 if(role.Career?.scriptExecutor is not ScriptExecutor executor||!ReferenceEquals(executor.Self,body))return;
@@ -225,6 +247,7 @@ namespace Aura.Core.Combat.Careers
             switch(order.Kind)
             {
                 case RankBenefit.Buff:
+                    if(order.BuffSource.Length>0&&!OpeningBuffMatches(body,order.Buff,order.BuffSource)){result.Outcome="OriginalUnavailable";return;}
                     result.Before=body.GetBuff(order.Buff)?.buffConfig?.Level??0;
                     if(!NativeBuffExists(order.Buff)||body.AddBuff(order.Buff,order.Amount)==null){result.Outcome="NeedsReconciliation";return;}
                     result.After=body.GetBuff(order.Buff)?.buffConfig?.Level??0;break;

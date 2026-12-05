@@ -62,6 +62,7 @@ namespace Aura.Core.Combat.Careers
         {
             this.scopes=scopes;this.cards=cards;this.log=log;
             ConfigureNetwork(network,operations);
+            scopes.Changed+=OpeningScope;cards.NativeActionPaid+=SealPaidOpening;
             scopes.Released+=Released;cards.NativeActionPaid+=FreezePaidActions;cards.NativeActionCommitted+=CommittedAction;cards.NativeActionBegan+=ActionBegan;cards.NativeActionResolved+=ActionResolved;network.Ticked+=Tick;
         }
         internal void Attach()
@@ -271,6 +272,7 @@ namespace Aura.Core.Combat.Careers
         private void End(Active a){a.RecordDeck?.Reset();active.Remove(a.Rule.Spec.Career);a.Ended=true;EventCenter.Instance?.Clear(a);}
         internal void Close()
         {
+            scopes.Changed-=OpeningScope;cards.NativeActionPaid-=SealPaidOpening;openingWindows.Clear();
             ClosePersonalRecords();
             CloseForms();
             cards.RecordPayment-=CaptureRankPlay;cards.CaptureProgressionSources=null;scopes.Changed-=RankScopeChanged;rankProjection?.Dispose();rankHistoryProjection?.Dispose();
