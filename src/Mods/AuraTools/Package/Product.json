@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "productId": "AuraTools",
-  "productVersion": "0.1.39",
+  "productVersion": "0.1.40",
   "requiredApi": {
-    "minInclusive": "0.1.84",
+    "minInclusive": "0.1.85",
     "maxExclusive": "0.2.0"
   },
   "modules": [
@@ -73,6 +73,294 @@
         "Companions.Training"
       ],
       "optionalCapabilities": []
+    },
+    {
+      "id": "Bundled.Skill.official.career_1.careercard_1",
+      "assembly": "Runtime/AuraTools.Runtime.dll",
+      "entryType": "AuraTools.Presentation.BundledScenes",
+      "dependsOn": [],
+      "requiredCapabilities": [
+        "Hosting.ModuleLifecycle",
+        "Content.Resources",
+        "Presentation.Signals"
+      ],
+      "optionalCapabilities": []
+    },
+    {
+      "id": "Bundled.Skill.official.career_3.careercard_4",
+      "assembly": "Runtime/AuraTools.Runtime.dll",
+      "entryType": "AuraTools.Presentation.BundledScenes",
+      "dependsOn": [],
+      "requiredCapabilities": [
+        "Hosting.ModuleLifecycle",
+        "Content.Resources",
+        "Presentation.Signals"
+      ],
+      "optionalCapabilities": []
+    },
+    {
+      "id": "Bundled.Feast.default-template",
+      "assembly": "Runtime/AuraTools.Runtime.dll",
+      "entryType": "AuraTools.Presentation.BundledScenes",
+      "dependsOn": [],
+      "requiredCapabilities": [
+        "Hosting.ModuleLifecycle",
+        "Content.Resources",
+        "Presentation.Signals"
+      ],
+      "optionalCapabilities": []
+    },
+    {
+      "id": "Bundled.Feast.template.career_1",
+      "assembly": "Runtime/AuraTools.Runtime.dll",
+      "entryType": "AuraTools.Presentation.BundledScenes",
+      "dependsOn": [],
+      "requiredCapabilities": [
+        "Hosting.ModuleLifecycle",
+        "Content.Resources",
+        "Presentation.Signals"
+      ],
+      "optionalCapabilities": []
+    },
+    {
+      "id": "Bundled.Feast.template.career_2",
+      "assembly": "Runtime/AuraTools.Runtime.dll",
+      "entryType": "AuraTools.Presentation.BundledScenes",
+      "dependsOn": [],
+      "requiredCapabilities": [
+        "Hosting.ModuleLifecycle",
+        "Content.Resources",
+        "Presentation.Signals"
+      ],
+      "optionalCapabilities": []
+    },
+    {
+      "id": "Bundled.Feast.template.career_3",
+      "assembly": "Runtime/AuraTools.Runtime.dll",
+      "entryType": "AuraTools.Presentation.BundledScenes",
+      "dependsOn": [],
+      "requiredCapabilities": [
+        "Hosting.ModuleLifecycle",
+        "Content.Resources",
+        "Presentation.Signals"
+      ],
+      "optionalCapabilities": []
+    },
+    {
+      "id": "Bundled.Feast.template.career_5",
+      "assembly": "Runtime/AuraTools.Runtime.dll",
+      "entryType": "AuraTools.Presentation.BundledScenes",
+      "dependsOn": [],
+      "requiredCapabilities": [
+        "Hosting.ModuleLifecycle",
+        "Content.Resources",
+        "Presentation.Signals"
+      ],
+      "optionalCapabilities": []
+    },
+    {
+      "id": "Bundled.Feast.template.career_6",
+      "assembly": "Runtime/AuraTools.Runtime.dll",
+      "entryType": "AuraTools.Presentation.BundledScenes",
+      "dependsOn": [],
+      "requiredCapabilities": [
+        "Hosting.ModuleLifecycle",
+        "Content.Resources",
+        "Presentation.Signals"
+      ],
+      "optionalCapabilities": []
+    },
+    {
+      "id": "Bundled.Feast.template.career_7",
+      "assembly": "Runtime/AuraTools.Runtime.dll",
+      "entryType": "AuraTools.Presentation.BundledScenes",
+      "dependsOn": [],
+      "requiredCapabilities": [
+        "Hosting.ModuleLifecycle",
+        "Content.Resources",
+        "Presentation.Signals"
+      ],
+      "optionalCapabilities": []
+    },
+    {
+      "id": "Bundled.Feast.template.career_8",
+      "assembly": "Runtime/AuraTools.Runtime.dll",
+      "entryType": "AuraTools.Presentation.BundledScenes",
+      "dependsOn": [],
+      "requiredCapabilities": [
+        "Hosting.ModuleLifecycle",
+        "Content.Resources",
+        "Presentation.Signals"
+      ],
+      "optionalCapabilities": []
+    },
+    {
+      "id": "Bundled.Feast.template.career_9",
+      "assembly": "Runtime/AuraTools.Runtime.dll",
+      "entryType": "AuraTools.Presentation.BundledScenes",
+      "dependsOn": [],
+      "requiredCapabilities": [
+        "Hosting.ModuleLifecycle",
+        "Content.Resources",
+        "Presentation.Signals"
+      ],
+      "optionalCapabilities": []
+    },
+    {
+      "id": "Bundled.Feast.template.agua",
+      "assembly": "Runtime/AuraTools.Runtime.dll",
+      "entryType": "AuraTools.Presentation.BundledScenes",
+      "dependsOn": [],
+      "requiredCapabilities": [
+        "Hosting.ModuleLifecycle",
+        "Content.Resources",
+        "Presentation.Signals"
+      ],
+      "optionalCapabilities": []
+    },
+    {
+      "id": "Bundled.Feast.template.saya",
+      "assembly": "Runtime/AuraTools.Runtime.dll",
+      "entryType": "AuraTools.Presentation.BundledScenes",
+      "dependsOn": [],
+      "requiredCapabilities": [
+        "Hosting.ModuleLifecycle",
+        "Content.Resources",
+        "Presentation.Signals"
+      ],
+      "optionalCapabilities": []
+    },
+    {
+      "id": "Bundled.Feast.template.pw_chiha.jk_chiha",
+      "assembly": "Runtime/AuraTools.Runtime.dll",
+      "entryType": "AuraTools.Presentation.BundledScenes",
+      "dependsOn": [],
+      "requiredCapabilities": [
+        "Hosting.ModuleLifecycle",
+        "Content.Resources",
+        "Presentation.Signals"
+      ],
+      "optionalCapabilities": []
+    },
+    {
+      "id": "Bundled.Feast.template.pw_chiha.mg_chiha",
+      "assembly": "Runtime/AuraTools.Runtime.dll",
+      "entryType": "AuraTools.Presentation.BundledScenes",
+      "dependsOn": [],
+      "requiredCapabilities": [
+        "Hosting.ModuleLifecycle",
+        "Content.Resources",
+        "Presentation.Signals"
+      ],
+      "optionalCapabilities": []
+    },
+    {
+      "id": "Bundled.Feast.template.ronove",
+      "assembly": "Runtime/AuraTools.Runtime.dll",
+      "entryType": "AuraTools.Presentation.BundledScenes",
+      "dependsOn": [],
+      "requiredCapabilities": [
+        "Hosting.ModuleLifecycle",
+        "Content.Resources",
+        "Presentation.Signals"
+      ],
+      "optionalCapabilities": []
+    },
+    {
+      "id": "Bundled.Feast.template.career_10",
+      "assembly": "Runtime/AuraTools.Runtime.dll",
+      "entryType": "AuraTools.Presentation.BundledScenes",
+      "dependsOn": [],
+      "requiredCapabilities": [
+        "Hosting.ModuleLifecycle",
+        "Content.Resources",
+        "Presentation.Signals"
+      ],
+      "optionalCapabilities": []
+    },
+    {
+      "id": "Bundled.Feast.template.career_11",
+      "assembly": "Runtime/AuraTools.Runtime.dll",
+      "entryType": "AuraTools.Presentation.BundledScenes",
+      "dependsOn": [],
+      "requiredCapabilities": [
+        "Hosting.ModuleLifecycle",
+        "Content.Resources",
+        "Presentation.Signals"
+      ],
+      "optionalCapabilities": []
+    },
+    {
+      "id": "Bundled.Feast.template.career_12",
+      "assembly": "Runtime/AuraTools.Runtime.dll",
+      "entryType": "AuraTools.Presentation.BundledScenes",
+      "dependsOn": [],
+      "requiredCapabilities": [
+        "Hosting.ModuleLifecycle",
+        "Content.Resources",
+        "Presentation.Signals"
+      ],
+      "optionalCapabilities": []
+    },
+    {
+      "id": "Bundled.Feast.template.career_14",
+      "assembly": "Runtime/AuraTools.Runtime.dll",
+      "entryType": "AuraTools.Presentation.BundledScenes",
+      "dependsOn": [],
+      "requiredCapabilities": [
+        "Hosting.ModuleLifecycle",
+        "Content.Resources",
+        "Presentation.Signals"
+      ],
+      "optionalCapabilities": []
+    },
+    {
+      "id": "Bundled.Feast.template.career_15",
+      "assembly": "Runtime/AuraTools.Runtime.dll",
+      "entryType": "AuraTools.Presentation.BundledScenes",
+      "dependsOn": [],
+      "requiredCapabilities": [
+        "Hosting.ModuleLifecycle",
+        "Content.Resources",
+        "Presentation.Signals"
+      ],
+      "optionalCapabilities": []
+    },
+    {
+      "id": "Bundled.Feast.template.career_16",
+      "assembly": "Runtime/AuraTools.Runtime.dll",
+      "entryType": "AuraTools.Presentation.BundledScenes",
+      "dependsOn": [],
+      "requiredCapabilities": [
+        "Hosting.ModuleLifecycle",
+        "Content.Resources",
+        "Presentation.Signals"
+      ],
+      "optionalCapabilities": []
+    },
+    {
+      "id": "Bundled.Feast.template.career_17",
+      "assembly": "Runtime/AuraTools.Runtime.dll",
+      "entryType": "AuraTools.Presentation.BundledScenes",
+      "dependsOn": [],
+      "requiredCapabilities": [
+        "Hosting.ModuleLifecycle",
+        "Content.Resources",
+        "Presentation.Signals"
+      ],
+      "optionalCapabilities": []
+    },
+    {
+      "id": "Bundled.Feast.template.career_18",
+      "assembly": "Runtime/AuraTools.Runtime.dll",
+      "entryType": "AuraTools.Presentation.BundledScenes",
+      "dependsOn": [],
+      "requiredCapabilities": [
+        "Hosting.ModuleLifecycle",
+        "Content.Resources",
+        "Presentation.Signals"
+      ],
+      "optionalCapabilities": []
     }
   ],
   "resources": [
@@ -83,6 +371,102 @@
     {
       "source": "src/resource/AuraTools/Resources/Media/Audio/card_use.mp3",
       "target": "Resources/Media/Audio/card_use.mp3"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Scenes/Roles/1/skill_cg.png",
+      "target": "Resources/Media/Scenes/Roles/1/skill_cg.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Scenes/Roles/_3/skill_cg.png",
+      "target": "Resources/Media/Scenes/Roles/_3/skill_cg.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Scenes/Feast/Default/feast_cg.png",
+      "target": "Resources/Media/Scenes/Feast/Default/feast_cg.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Scenes/Feast/Roles/career_1/feast_cg.png",
+      "target": "Resources/Media/Scenes/Feast/Roles/career_1/feast_cg.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Scenes/Feast/Roles/career_2/feast_cg.png",
+      "target": "Resources/Media/Scenes/Feast/Roles/career_2/feast_cg.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Scenes/Feast/Roles/career_3/feast_cg.png",
+      "target": "Resources/Media/Scenes/Feast/Roles/career_3/feast_cg.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Scenes/Feast/Roles/career_5/feast_cg.png",
+      "target": "Resources/Media/Scenes/Feast/Roles/career_5/feast_cg.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Scenes/Feast/Roles/career_6/feast_cg.png",
+      "target": "Resources/Media/Scenes/Feast/Roles/career_6/feast_cg.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Scenes/Feast/Roles/career_7/feast_cg.png",
+      "target": "Resources/Media/Scenes/Feast/Roles/career_7/feast_cg.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Scenes/Feast/Roles/career_8/feast_cg.png",
+      "target": "Resources/Media/Scenes/Feast/Roles/career_8/feast_cg.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Scenes/Feast/Roles/career_9/feast_cg.png",
+      "target": "Resources/Media/Scenes/Feast/Roles/career_9/feast_cg.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Scenes/Feast/Roles/agua/feast_cg.png",
+      "target": "Resources/Media/Scenes/Feast/Roles/agua/feast_cg.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Scenes/Feast/Roles/saya/feast_cg.png",
+      "target": "Resources/Media/Scenes/Feast/Roles/saya/feast_cg.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Scenes/Feast/Roles/pw_chiha_career_time_jk_chiha/feast_cg.png",
+      "target": "Resources/Media/Scenes/Feast/Roles/pw_chiha_career_time_jk_chiha/feast_cg.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Scenes/Feast/Roles/pw_chiha_career_time_mg_chiha/feast_cg.png",
+      "target": "Resources/Media/Scenes/Feast/Roles/pw_chiha_career_time_mg_chiha/feast_cg.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Scenes/Feast/Roles/ronove/feast_cg.png",
+      "target": "Resources/Media/Scenes/Feast/Roles/ronove/feast_cg.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Scenes/Feast/Roles/career_10/feast_cg.png",
+      "target": "Resources/Media/Scenes/Feast/Roles/career_10/feast_cg.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Scenes/Feast/Roles/career_11/feast_cg.png",
+      "target": "Resources/Media/Scenes/Feast/Roles/career_11/feast_cg.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Scenes/Feast/Roles/career_12/feast_cg.png",
+      "target": "Resources/Media/Scenes/Feast/Roles/career_12/feast_cg.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Scenes/Feast/Roles/career_14/feast_cg.png",
+      "target": "Resources/Media/Scenes/Feast/Roles/career_14/feast_cg.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Scenes/Feast/Roles/career_15/feast_cg.png",
+      "target": "Resources/Media/Scenes/Feast/Roles/career_15/feast_cg.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Scenes/Feast/Roles/career_16/feast_cg.png",
+      "target": "Resources/Media/Scenes/Feast/Roles/career_16/feast_cg.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Scenes/Feast/Roles/career_17/feast_cg.png",
+      "target": "Resources/Media/Scenes/Feast/Roles/career_17/feast_cg.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Scenes/Feast/Roles/career_18/feast_cg.png",
+      "target": "Resources/Media/Scenes/Feast/Roles/career_18/feast_cg.png"
     }
   ]
 }

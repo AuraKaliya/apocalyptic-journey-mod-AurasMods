@@ -61,6 +61,7 @@ namespace Aura.Core.Api.Presentation
         public PresentationDefinition WithIconFrames(double frameSeconds,params string[] followingFrames)=>new PresentationDefinition(LocalId,Title,Slot,Subject,Resource,IsDefault,Priority,Seconds)
             {AlternativeResources=AlternativeResources,Atmosphere=Atmosphere,FrameSeconds=frameSeconds,FollowingFrames=Array.AsReadOnly((followingFrames??Array.Empty<string>()).ToArray())};
     }
+    public enum OriginalSkillCompletion { SelectedDeckCardEnteredHand, HandCardTransformed }
     public static class PresentationSubjects
     {
         private const string Prefix="role-event/";
@@ -68,6 +69,9 @@ namespace Aura.Core.Api.Presentation
         public static string LowHealth(string career)=>Prefix+career+"/low-health";
         public static string Victory(string career)=>Prefix+career+"/victory";
         public static string SkillVoice(string skill)=>Prefix+"skill/"+skill;
+        /// <summary>Personal career skill scene confirmed by the original physical hand change.</summary>
+        public static string CareerSkill(string career,string skill,OriginalSkillCompletion completed)
+            =>"role-skill/"+career+"/"+skill+"/"+completed;
         public static string Meal(string career)=>"role-meal/"+career;
         internal static bool LocalVocal(string subject)=>subject.StartsWith(Prefix,StringComparison.Ordinal);
     }

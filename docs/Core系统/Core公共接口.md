@@ -868,3 +868,7 @@ Companions.FamiliarTraining 提供 IFamiliarTrainingApi。提供者登记已发�
 ### 地图顶栏和原生保险箱入口
 
 `ViewSurface.MapTopBar` 是实际冒险地图的顶栏，随原人、视图和可交互状态挂载。保险箱使用这一入口；第三方的地图图鉴也可以在同一原按钮容器登记独立控件。库存服务的实例同时实现 `IMapVaultApi.OpenMapVault(adventure)`，用当前本机玩家与原生地图复核调用。打开已有窗口可重复提交，Scope 结束、转场或窗口被另一来源接管时释放本次持有关系。存取操作及额度沿用 `IInventoryApi` 与原游戏逻辑。[玩家入口](../AuraTools功能/业务与流程.md)
+
+### 职业技能的实物完成点
+
+第三方可用 `PresentationSubjects.CareerSkill(careerId, skillId, completion)` 为 `SkillScene` 指定原生职业和技能。`SelectedDeckCardEnteredHand` 对应原玩家选中的卡经过原队列进入实际手牌控件，`HandCardTransformed` 对应原手牌同槽控件取得新配置。同一技能执行的一组原件共用一次演出。注册来源、个人选择、可播放原件与跳过回执沿用 `IPresentationApi`。[官方技能与美餐演出](../AuraTools功能/随包技能与美餐演出.md)

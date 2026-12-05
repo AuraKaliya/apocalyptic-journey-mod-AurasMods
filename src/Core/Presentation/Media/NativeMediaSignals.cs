@@ -44,6 +44,7 @@ namespace Aura.Core.Presentation.Media
             internal NativeMediaSignals Owner=null!;internal NativeSkill? Previous;internal ScopeRef Battle;
             internal string Definition="",Unit="",Actor="",Operation="";internal RoleTable Role=null!;internal int Cooldown;internal bool Applied;
             internal CareerRuleService.FormSkillUse? FormUse;
+            internal OriginalSkillMedia? Proof;
         }
         private NativeSkill? activeSkill;
         private readonly HashSet<string> seenCards=new HashSet<string>(StringComparer.Ordinal);
@@ -64,6 +65,7 @@ namespace Aura.Core.Presentation.Media
             current=this;events.PresentedChoice+=Event;scopes.Changed+=Changed;effects.RecordOutcome+=ObserveEffect;careers.ConfirmedMediaSkill+=ConfirmedSkill;
             InstallOriginalMedia();
             InstallIconFrames();
+            InstallSkillEvidence();
             Hook(typeof(MapItem),"$Rougamo_Init",nameof(LeaveMapArtwork),nameof(EnterMapArtwork));
             Hook(typeof(MapItem),"$Rougamo_PlayAnimatedPerFrame",nameof(BeforeMapArtFrame),nameof(AfterMapArtFrame));
             Hook(typeof(ICard),"SetCardStyle",nameof(BeforeCard),nameof(CardStyled));
@@ -116,6 +118,7 @@ namespace Aura.Core.Presentation.Media
                 __state=new NativeSkill{Owner=h,Previous=h.activeSkill,Battle=h.battle.Value,Actor=h.owner.LocalPlayer.Id,Role=role,Unit=unit.InstanceId,
                     Definition=skill,Operation="native-skill/"+Guid.NewGuid().ToString("N"),Cooldown=role.SkillTime.TryGetValue(skill,out int old)?old:0,
                     FormUse=h.careers.OriginalFormSkill(h.battle.Value,h.owner.LocalPlayer.Id,skill)};
+                __state.Proof=h.CaptureSkill(__state,__instance);
                 h.activeSkill=__state;
             }
             catch(Exception ex){h.log("event=presentation.skill-unavailable reason="+ex.GetBaseException().Message);}
@@ -126,6 +129,7 @@ namespace Aura.Core.Presentation.Media
             var h=__state.Owner;h.activeSkill=__state.Previous;
             if(__exception==null&&ReferenceEquals(h,current)&&ReferenceEquals(__state.Role,RoleTable.Instance)&&h.scopes.IsLive(__state.Battle))
                 Guard(owner=>{
+                    if(__state.Proof!=null){__state.Proof.Returned=true;owner.ShowOriginalSkill(__state);return;}
                     bool cooldown=__state.Role.SkillTime.TryGetValue(__state.Definition,out int now)&&now>__state.Cooldown;
                     if(__state.Applied||cooldown)
                     {
@@ -222,6 +226,7 @@ namespace Aura.Core.Presentation.Media
         {
             if(change.Kind==ScopeChangeKind.Closed)
             {
+                skillDraws.RemoveAll(d=>d.Original.Battle.Equals(change.Scope));
                 ReleaseScenery(change.Scope);
                 ReleaseIcons(change.Scope);
                 foreach(var b in bound.Values.Where(b=>b.Scope.Equals(change.Scope)).ToArray())Release(b,true);
