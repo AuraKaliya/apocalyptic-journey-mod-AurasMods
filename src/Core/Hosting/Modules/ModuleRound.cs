@@ -67,6 +67,7 @@ namespace Aura.Core.Hosting.Modules
                 var package = group.First();
                 services.Content.AddPackage(package.Id,package.ProductVersion,package.Root,package.Files);
                 services.Consistency.AddPackage(package);
+                services.Modes.AddEndingProvider(package);
                 log($"event=package.ready provider={package.Id} productVersion={package.ProductVersion} bundledCore={package.BundledCore} bundledApi={package.BundledApi}");
                 foreach (var module in package.Modules) declarations.Add(module.Key, module);
             }

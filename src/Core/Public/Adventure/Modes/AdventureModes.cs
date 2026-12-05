@@ -130,7 +130,7 @@ namespace Aura.Core.Api.Adventure.Modes
         internal static readonly TransformPoint<ModeDispatch,ModeDecision> Dispatch=new TransformPoint<ModeDispatch,ModeDecision>("Adventure.ModeDispatch");
         public static readonly TransformPoint<StartOptionSnapshot,StartChanges> Prepare=new TransformPoint<StartOptionSnapshot,StartChanges>("Adventure.StartInput");
         public static readonly AppendPoint<StartResult> Started=new AppendPoint<StartResult>("Adventure.Started");
-        internal static RegistrationPoint[] All=>new RegistrationPoint[]{Catalog,Dispatch,Prepare,Started};
+        internal static RegistrationPoint[] All=>new RegistrationPoint[]{Catalog,Dispatch,Prepare,Started,ModeEncounterPoints.Act};
     }
     public interface IAdventureModeApi
     {

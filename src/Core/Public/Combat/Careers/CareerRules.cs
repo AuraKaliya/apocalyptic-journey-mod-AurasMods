@@ -54,6 +54,12 @@ namespace Aura.Core.Api.Combat.Careers
     }
 
     /// <summary>Live only during its original, local native callback. Targeted commands reuse the native script executor.</summary>
+    public interface ICareerUnitTargets
+    {
+        IReadOnlyList<string> GetUnits(CareerTargets group);
+        int GetStacks(string unit,string buff);
+        void DamageUnit(string unit,int amount);
+    }
     public interface ICareerTurn
     {
         CareerMoment Moment { get; }

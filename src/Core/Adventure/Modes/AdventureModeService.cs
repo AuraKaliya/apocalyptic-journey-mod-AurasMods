@@ -25,6 +25,8 @@ namespace Aura.Core.Adventure.Modes
         private readonly SessionAccess host;
         private readonly IOperationApi commands;
         internal readonly Action<string> Log;
+        internal readonly string FinaleRoot;
+        internal string CurrentSave=>Save;
         internal ScopeRef? EncounterBattle=>LiveScope(ScopeKind.Battle);
         internal SessionAccess HostAccess=>host;
         internal Result<IReadOnlyList<ModePlan>> ListHost()=>List(host,ActiveScope);
@@ -36,12 +38,12 @@ namespace Aura.Core.Adventure.Modes
         private NativeModes? native;
         private IAdventureModeApi? panelApi;
         internal AdventureModeService(ScopeCatalog scopes,RegistrationRegistry registrations,OperationCoordinator operations,SessionAccess host,string dataRoot,Action<string> log)
-        {this.scopes=scopes;registry=registrations;this.operations=operations;this.host=host;Log=log;commands=operations.Bind(host);scopes.Changed+=ObserveModeScope;}
+        {this.scopes=scopes;registry=registrations;this.operations=operations;this.host=host;FinaleRoot=dataRoot;Log=log;commands=operations.Bind(host);scopes.Changed+=ObserveModeScope;}
         internal IAdventureModeApi Bind(SessionAccess access)=>new Bound(this,access,registry.Bind(access));
         internal void AttachNative(){native??=new NativeModes(this);native.Attach();}
         internal void CloseScope(ScopeRef scope)
         {foreach(var k in results.Keys.Where(k=>k.scope.Equals(scope)).ToArray())results.Remove(k);
-         if(scope.Kind==ScopeKind.Battle)native?.ReleaseEncounterListeners(scope);
+         if(scope.Kind==ScopeKind.Battle){native?.ReleaseEncounterListeners(scope);native?.ReleasePrivateCards(scope);}
          ReleaseModeScope(scope);}
         internal void Close(){scopes.Changed-=ObserveModeScope;native?.Detach();CloseNetwork();starts.Clear();frozen.Clear();prepared.Clear();results.Clear();}
         internal ScopeRef ActiveScope=>scopes.OfKind(ScopeKind.Adventure).LastOrDefault() is {Kind:ScopeKind.Adventure} adventure?adventure:
@@ -56,7 +58,7 @@ namespace Aura.Core.Adventure.Modes
             if(data is ModeSpec m&&m.Route==null&&m.Preparation==null)data=new{m.LocalId,m.Title,m.BaseMode,m.Sections,m.StartFields};
             return Convert.ToInt64(AtomicFileStore.Key(JsonConvert.SerializeObject(data)).Substring(0,15),16)+1;
         }
-        private static Result<Unit> ValidateSpec(ModeSpec? m)
+        private static Result<Unit> ValidateSpec(ModeSpec? m,string provider)
         {
             if(m==null || !Id(m.LocalId)||string.IsNullOrWhiteSpace(m.Title)||m.Title.Length>160||!Bases.Contains(m.BaseMode)||
                 m.Sections.Count!=m.Sections.Select(s=>s?.Section).Distinct().Count()||m.StartFields.Count!=m.StartFields.Select(s=>s?.Slot).Distinct().Count())
@@ -83,7 +85,7 @@ namespace Aura.Core.Adventure.Modes
                         (field.Slot==StartSlot.Career||field.Slot==StartSlot.Familiar)&&o.Definitions.Count!=1)
                         return No(CoreErrorCode.InvalidInput,"Malformed option in "+field.Slot+".");
             }
-            return ModeRouteRules.Validate(m);
+            return ModeRouteRules.Validate(m,provider);
         }
         private Result<IReadOnlyList<ModePlan>> List(SessionAccess access,ScopeRef scope)
         {
@@ -180,7 +182,7 @@ namespace Aura.Core.Adventure.Modes
             internal Bound(AdventureModeService w,SessionAccess a,IRegistrationApi r){world=w;access=a;registry=r;}
             private Result<RegistrationHandle> Save(ScopeRef scope,ModeSpec spec,RegistrationHandle? old,Revision expected)
             {
-                var valid=ValidateSpec(spec);if(!valid.IsSuccess)return Result<RegistrationHandle>.Failure(valid.Error);
+                var valid=ValidateSpec(spec,access.Provider.Value);if(!valid.IsSuccess)return Result<RegistrationHandle>.Failure(valid.Error);
                 if(spec.Route!=null&&world.native!=null)
                 {var resources=NativeModes.ValidateRouteFiles(spec.Route);if(!resources.IsSuccess)return Result<RegistrationHandle>.Failure(resources.Error);}
                 var decl=new ContributionSpec("Mode."+spec.LocalId,scope,"Adventure.Mode","1");

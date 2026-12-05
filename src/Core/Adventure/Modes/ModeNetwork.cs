@@ -41,15 +41,17 @@ namespace Aura.Core.Adventure.Modes
             }
             projection=network.RegisterMemberProjection("Adventure.Mode",SnapshotNetwork,ApplyNetwork);
             AttachOpening(network,channel);
+            AttachFinaleNetwork(network,channel);
             network.MembershipChanged+=MembershipChanged;
         }
         private string observedRoom="";
         private void MembershipChanged(NetworkMembership next)
         {if(observedRoom!=next.RoomId){if(observedRoom.Length!=0)InvalidateMode();else ClearReplica();observedRoom=next.RoomId;}if(next.IsHost)transport?.ProjectionsChanged();}
-        private void CloseNetwork(){CloseOpening();if(transport!=null)transport.MembershipChanged-=MembershipChanged;projection?.Dispose();netOwner?.Close();transport=null;}
+        private void CloseNetwork(){CloseOpening();if(transport!=null){transport.MembershipChanged-=MembershipChanged;transport.Ticked-=TickFinale;}projection?.Dispose();netOwner?.Close();transport=null;}
         internal IReadOnlyDictionary<string,string> SnapshotNetwork(ScopeRef scope,string recipient)
         {
             var rows=new Dictionary<string,string>(StringComparer.Ordinal);
+            if(scope.Kind==ScopeKind.Battle){native?.SnapshotCardLoss(scope,recipient,rows);return rows;}
             if(scope.Kind!=ScopeKind.Lobby&&scope.Kind!=ScopeKind.Adventure)return rows;
             var plan=Plan(host,scope);if(!plan.IsSuccess)return rows;
             string save=Save;if(string.IsNullOrEmpty(save))return rows;
@@ -60,13 +62,16 @@ namespace Aura.Core.Adventure.Modes
                 foreach(var c in item.Choices)if(plan.Value.Spec.StartFields.Any(f=>f.Slot==c.Key&&f.PlayerMayChoose))picks[c.Key.ToString()]=c.Value;
                 rows["member."+recipient]=new JObject{["owner"]=recipient,["revision"]=item.Revision,["locked"]=item.Locked,["choices"]=picks}.ToString(Formatting.None);
             }
+            if(scope.Kind==ScopeKind.Adventure)native?.SnapshotFinale(plan.Value,recipient,rows);
             return rows;
         }
         private void ApplyNetwork(ScopeRef scope,IReadOnlyDictionary<string,string?> delta)
         {
+            if(scope.Kind==ScopeKind.Battle){native?.ReceiveCardLoss(scope,delta);return;}
             if(delta.TryGetValue("mode",out string? mapping) && mapping!=null)
             {var mode=JObject.Parse(mapping);if(!BindRemote(scope,(string)mode["id"]!,(string)mode["save"]!))return;native?.ScopeOpened();}
             if(!HasRemoteMode)return;
+            if(scope.Kind==ScopeKind.Adventure)native?.ReceiveFinale(scope,delta);
             foreach(var item in delta.Where(x=>x.Key.StartsWith("member.",StringComparison.Ordinal)&&x.Value!=null))
             {
                 var row=JObject.Parse(item.Value!);string id=(string)row["owner"]!;

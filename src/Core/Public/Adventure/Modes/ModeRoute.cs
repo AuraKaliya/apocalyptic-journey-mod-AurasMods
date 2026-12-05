@@ -64,7 +64,10 @@ namespace Aura.Core.Api.Adventure.Modes
     {
         public IReadOnlyList<FixedRouteNode> Nodes { get; }
         public IReadOnlyList<ModeEncounter> Encounters { get; }
+        public ModeFinale? Finale { get; }
         public ModeRoute(IEnumerable<FixedRouteNode> nodes,IEnumerable<ModeEncounter>? encounters=null)
-        { Nodes=Array.AsReadOnly(nodes.ToArray()); Encounters=Array.AsReadOnly((encounters??Array.Empty<ModeEncounter>()).ToArray()); }
+            :this(nodes,encounters,null){}
+        public ModeRoute(IEnumerable<FixedRouteNode> nodes,IEnumerable<ModeEncounter>? encounters,ModeFinale? finale)
+        { Nodes=Array.AsReadOnly(nodes.ToArray()); Encounters=Array.AsReadOnly((encounters??Array.Empty<ModeEncounter>()).ToArray()); Finale=finale; }
     }
 }

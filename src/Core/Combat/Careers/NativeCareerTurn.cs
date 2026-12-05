@@ -13,7 +13,7 @@ namespace Aura.Core.Combat.Careers
 {
     internal sealed partial class CareerRuleService
     {
-        private sealed partial class Turn:ICareerBoardTurn
+        private sealed partial class Turn:ICareerBoardTurn,ICareerUnitTargets
         {
             private readonly CareerRuleService host;
             private readonly Active active;
@@ -32,6 +32,25 @@ namespace Aura.Core.Combat.Careers
             private void Check()
             {if(Closed||Thread.CurrentThread.ManagedThreadId!=host.scopes.ThreadId||!ExecutionGuard.CheckControl().IsSuccess||!(originalWindow?.Invoke()??host.Live(active)))throw new InvalidOperationException("This native career callback has ended or is on a different thread.");}
             private static string N(int n)=>n.ToString(CultureInfo.InvariantCulture);
+            private readonly Dictionary<string,IStatusManager> selectedUnits=new Dictionary<string,IStatusManager>(StringComparer.Ordinal);
+            public IReadOnlyList<string> GetUnits(CareerTargets group)
+            {
+                string[] ids=Array.Empty<string>();
+                Act(group,()=>{var targets=executor.Object.Where(u=>u!=null).Distinct().ToArray();
+                    foreach(var unit in targets)selectedUnits[unit.InstanceId]=unit;
+                    ids=targets.Select(u=>u.InstanceId).ToArray();});
+                return Array.AsReadOnly(ids);
+            }
+            private IStatusManager? OriginalUnit(string id)
+            {Check();return selectedUnits.TryGetValue(id,out var u)&&FightManager.Instance?.statuses.TryGetValue(id,out var live)==true&&ReferenceEquals(u,live)?u:null;}
+            public int GetStacks(string unit,string buff)=>Math.Max(0,OriginalUnit(unit)?.GetBuff(buff)?.buffConfig?.Level??0);
+            public void DamageUnit(string unit,int amount)
+            {
+                var target=OriginalUnit(unit);if(target==null||amount<=0)return;
+                var prior=executor.Object.ToArray();var status=executor.status;
+                try{executor.SetStatus(new[]{target});executor.Damage(N(amount));}
+                finally{executor.Object.Clear();executor.Object.AddRange(prior);executor.status=status;}
+            }
             private void Choose(CareerTargets target)
             {
                 Check();

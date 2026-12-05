@@ -110,6 +110,7 @@ namespace Aura.Core.Hosting.Modules
             Map = new AdventureMapService(Scopes, Registrations, Operations, host, NetworkActions, log);
             Modes = new AdventureModeService(Scopes, Registrations, Operations, host, dataRoot, log);
             Modes.AttachNetwork(NetworkActions);
+            Modes.AttachEncounterCards(Cards);
             SharedInventory = new SharedInventoryService(Scopes, Operations, NetworkActions, dataRoot, log);
             Inventory = new InventoryService(dataRoot, Operations, log);
             Content = new ContentCatalog(dataRoot,log);

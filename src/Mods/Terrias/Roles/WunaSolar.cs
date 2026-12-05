@@ -14,7 +14,7 @@ internal static class WunaSolar
     private const string Prayer=RoleCards+"white_sun_prayer",Requiem=RoleCards+"grave_song",Token=RoleCards+"coronation_token";
     private const string Burn="buff_burn",Extraordinary="buff_extraordinary",Radiance=Solar+"solar_radiance",Crown=Solar+"solar_crown",
         Tier=Solar+"solar_crown_tier",Ember=Solar+"ember",Cloak=Solar+"ember_cloak",BodyBurn=Solar+"body_burn",Flame=Solar+"gathered_flame";
-    private static readonly string[] SolarCards={"spark","draw_flame","solar_coronation","solar_ignition","ember_cloak_card","gathered_flame_shield","solar_return"};
+    private static readonly string[] SolarCards={"spark","draw_flame","solar_coronation","solar_ignition","ember_cloak_card","gathered_flame_shield","solar_return","blazing_crown_collapse"};
     private static readonly string[] SolarBuffs={"ember","ember_cloak","body_burn","solar_radiance","solar_crown","solar_crown_tier","gathered_flame","solar_coefficient"};
 
     internal static Result<Unit> Register(ICoreSession session,ScopeRef runtime)
@@ -165,7 +165,22 @@ internal static class WunaSolar
             case Solar+"ember_cloak_card":t.GainShield((t.Buff(Burn)+t.Buff(BodyBurn))/2);t.AddBuff(Cloak,1);break;
             case Solar+"gathered_flame_shield":int flame=t.Buff(Flame);if(flame>0)t.RemoveBuff(Flame);t.GainShield(6+flame);break;
             case Solar+"solar_return":t.AddBuff(Radiance,1);t.Draw(1);break;
+            case Solar+"blazing_crown_collapse":Collapse(t);break;
         }
+    }
+    private static void Collapse(ICareerTurn turn)
+    {
+        if(turn is not ICareerUnitTargets targets)throw new InvalidOperationException("The current battle cannot resolve individual enemy targets.");
+        bool crowned=turn.Buff(Crown)>0;int highest=0;
+        foreach(var foe in targets.GetUnits(CareerTargets.Enemies))
+        {
+            long coefficient=(crowned?2L:1L)*(2L*turn.Buff(Radiance)+turn.Buff(Flame)/3+targets.GetStacks(foe,Burn)/2);
+            int tier=turn.Buff(Tier);
+            int damage=tier>0&&coefficient>(int.MaxValue-40L)/tier?int.MaxValue:(int)(40+coefficient*tier);
+            highest=Math.Max(highest,damage);targets.DamageUnit(foe,damage);
+        }
+        if(!crowned)turn.Damage(highest,CareerTargets.Self);
+        turn.RemoveBuff(Crown);int flame=turn.Buff(Flame);turn.RemoveBuff(Flame);turn.AddBuff(Burn,flame/2);
     }
     private static void ClearBurn(ICareerTurn t){t.RemoveBuff(Burn);t.RemoveBuff(BodyBurn);}
     private static void Reduce(ICareerTurn t,string id,int count)

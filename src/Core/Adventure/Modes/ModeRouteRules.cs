@@ -14,7 +14,7 @@ namespace Aura.Core.Adventure.Modes
             path.EndsWith(".png",StringComparison.OrdinalIgnoreCase)&&!path.Contains("\\")&&!path.Contains(":")&&!path.Any(char.IsControl)&&
             path.Split('/').All(s=>s.Length>0&&s!="."&&s!="..");
         private static Result<Unit> Invalid(string reason)=>Result<Unit>.Failure(CoreErrorCode.InvalidInput,reason);
-        internal static Result<Unit> Validate(ModeSpec mode)
+        internal static Result<Unit> Validate(ModeSpec mode,string provider)
         {
             var route=mode.Route;
             if(route==null)return Result<Unit>.Success(Unit.Value);
@@ -28,6 +28,19 @@ namespace Aura.Core.Adventure.Modes
                     !Id(a.DescriptionType)||!Effects(a.Effects))||!Effects(e.StartRound))||
                 !Unique(route.Encounters.Select(e=>e.Enemy))||!Unique(route.Encounters.Select(e=>e.Trait))||!Unique(route.Encounters.SelectMany(e=>e.Actions).Select(a=>a.Card)))
                 return Invalid("Encounter enemies, traits, actions and effect windows must be distinct and valid.");
+            if(route.Finale is ModeFinale f)
+            {
+                var mains=route.Nodes.Where(n=>n.Kind==RouteNodeKind.Encounter&&n.Content==f.MainLevel).ToArray();
+                var secrets=route.Nodes.Where(n=>n.Kind==RouteNodeKind.Encounter&&n.Content==f.HiddenLevel).ToArray();
+                var main=mains.Length==1?mains[0]:null;
+                var hidden=secrets.Length==1?secrets[0]:null;
+                if(main==null||hidden==null||main.Chapter!=hidden.Chapter||main.Position+1!=hidden.Position||hidden.Position!=5||
+                    !Id(f.RequiredCard)||f.LegacyCard!=null&&!Id(f.LegacyCard)||f.Counters.Count>32||
+                    f.Counters.Any(c=>!Id(c.Key)||c.Value<0)||f.LegacyCounters.Any(c=>!f.Counters.ContainsKey(c.Key)||!Id(c.Value)||
+                        !c.Value.StartsWith(provider+"_",StringComparison.Ordinal))||!Unique(f.LegacyCounters.Values)||
+                    new[]{f.StandardEnding,f.HiddenPrelude,f.HiddenEnding}.Any(d=>d==null||!Id(d.First)||!Id(d.Last)||EndingDefinition.Pages(d)==null))
+                    return Invalid("A finale needs two consecutive encounters, a card, valid counters and complete dialogue boundaries.");
+            }
             return Result<Unit>.Success(Unit.Value);
         }
         private static bool Effects(IReadOnlyList<EncounterEffect> steps)=>steps.Count<=64&&steps.All(s=>s!=null&&Enum.IsDefined(typeof(EncounterEffectKind),s.Kind)&&

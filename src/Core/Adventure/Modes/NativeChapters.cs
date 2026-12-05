@@ -48,6 +48,7 @@ namespace Aura.Core.Adventure.Modes
             Hook(typeof(MapManager),"ApplyMapSyncAndShow",nameof(ReceiveChapter));
             Hook(typeof(MapManager),"UserCode_CmdNextMap",nameof(LoadChapter));
             Hook(typeof(NormalMapManager),"ReadyToChangeMap",nameof(ContinueChapter));
+            AttachFinale();
         }
         internal static ModeRoute? CurrentRoute(out NativeModes? host)
         {
@@ -70,6 +71,12 @@ namespace Aura.Core.Adventure.Modes
                 var buffs=b.StartRound.Concat(b.Actions.SelectMany(a=>a.Effects)).SelectMany(e=>new[]{e.Buff,e.RequiredStartingBuff}).Where(id=>id!=null).Distinct();
                 foreach(var id in buffs)if(!Has(DataType.Buff,id!))
                     return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"Missing native encounter buff: "+id);
+            }
+            if(route.Finale is ModeFinale f)
+            {
+                if(!Has(DataType.Card,f.RequiredCard))return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"Missing finale card: "+f.RequiredCard);
+                foreach(var line in new[]{f.StandardEnding,f.HiddenPrelude,f.HiddenEnding})
+                    if(!Has(DataType.Dialogue,line.First)||!Has(DataType.Dialogue,line.Last))return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"Missing finale dialogue: "+line.First+" / "+line.Last);
             }
             return Result<Unit>.Success(Unit.Value);
         }
@@ -228,12 +235,14 @@ namespace Aura.Core.Adventure.Modes
             var rows=ReadRows(h);
             if(rows==null){UIManager.Instance?.ShowTip(h.chapterError??"章节资源尚未就绪。");return false;}
             if(rows.TryGetValue(__instance.Level%6,out var fixedNode))
-            {SetNode(h,node,fixedNode.Slot,fixedNode.Row);h.World.Log("event=mode.route-enter mode="+h.installedPlan!.ModeId+" level="+__instance.Level+" content="+fixedNode.Slot.Content);}
+            {if(!h.AllowFinaleNode(fixedNode.Slot))return false;
+             SetNode(h,node,fixedNode.Slot,fixedNode.Row);h.World.Log("event=mode.route-enter mode="+h.installedPlan!.ModeId+" level="+__instance.Level+" content="+fixedNode.Slot.Content);}
             return true;
         }
         private static bool ContinueChapter(NormalMapManager __instance)
         {
             if(CurrentRoute(out var h) is not ModeRoute route||h!.installed is not ModeManagerProxy proxy||!ReferenceEquals(proxy.Base,__instance))return true;
+            if(h.HandledFinaleMap(__instance))return false;
             int level=__instance.Level;
             if(RoleTable.Instance==null||RoleTable.Instance.InHighTide||level%12!=11&&level!=29||
                 !route.Nodes.Any(n=>n.Chapter==level/6&&n.Position==level%6))return true;

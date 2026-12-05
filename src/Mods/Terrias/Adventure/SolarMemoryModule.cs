@@ -8,7 +8,7 @@ using Aura.Core.Api.Operations;
 namespace Terrias.Adventure;
 
 /// <summary>The Solar Memory route has an independent save, mode entry and native chapter destinations.</summary>
-public sealed class SolarMemoryModule:ICoreModule
+public sealed partial class SolarMemoryModule:ICoreModule
 {
     private const string Prefix="Terrias_terrias_";
     private static readonly (int Chapter,int Slot,string Name)[] Stories={
@@ -33,12 +33,14 @@ public sealed class SolarMemoryModule:ICoreModule
         rows.Add((ContentKind.Map,mirrorMap));rows.Add((ContentKind.Enemy,Mirror));rows.Add((ContentKind.Buff,Trait));
         rows.Add((ContentKind.EnemyIntent,Calibrate));rows.Add((ContentKind.EnemyIntent,Refract));
         nodes.Add(new FixedRouteNode(1,5,RouteNodeKind.Encounter,Prefix+mirrorMap,Prefix+"level_orbit_mirror_array"));
+        var finale=RegisterFinale(session,runtime.Value,rows,nodes);
+        if(!finale.IsSuccess)return finale;
         foreach(var r in rows)
         {
             var result=catalog.Value.RegisterContent(new ContentDefinition("SolarMemory."+r.Kind+"."+r.Row,r.Kind,packageRow:new NativeTableRow("terrias",r.Row)));
             if(!result.IsSuccess)return Result<Unit>.Failure(result.Error);
         }
-        var route=new ModeRoute(nodes,new[]{MirrorArray()});
+        var route=new ModeRoute(nodes,new[]{MirrorArray(),SecondSun(),Saint()},Ending());
         var installed=mode.Value.RegisterMode(runtime.Value,new ModeSpec("SolarMemory","日耀回忆","Normal",
             Array.Empty<ModeSectionSpec>(),null,route).WithPreparation(SolarPreparation.Rules));
         return installed.IsSuccess?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(installed.Error);

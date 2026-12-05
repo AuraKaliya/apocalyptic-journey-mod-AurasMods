@@ -704,6 +704,12 @@ flowchart LR
 - **包结构检查**逐个验证 Terrias 单装、AuraTools 单装与双装的 `Scripts/Entry.dll`、Core 版本清单、必需库及运行资源映射。宿主接点和发布包必须标明验证过的游戏构建。
 - **开发审查与最终验收。** 设计阶段曾编译 C# 声明和一个只引用公开契约的最小第三方模块。后续开发轮由独立审查者沿真实调用核对接口的职责、兼容、业务算法与步骤。功能贯通后集中编写与运行测试，在候选包上核对宿主回调顺序、实际资产和故障恢复，最后统一交开发者手验。[分阶段开发与验收计划](../测试验收/分阶段开发与验收计划.md)
 
+### 章节终局与原生领奖
+
+`ModeRoute` 的第三个参数 `ModeFinale` 声明相邻的常规首领和隐藏首领、关键卡、三段原生对白以及按局保存的计数器初值。旧版两参构造沿用已声明的原路线。操作者在敌方原行动开始时得到冻结的业务注册帧。模式提供者可向具名来源 `ModeEncounter.<提供者>.<模式本地名>` 的 `ModeEncounterPoints.Act` 提交作用于原生单位和本局计数器的变更。Core 核对单位、原操作、计数器边界以及所需卡与状态定义后执行。个人手牌的销毁由真实持有人在同一原生回合按实物身份完成。
+
+`Adventure.ModeSettlement` 提供 `IModeSettlementApi.GetSettlement(operation)`。回执包含原局、所属玩家、结局、实付基准、金币及真理的前后金额、游玩次数和处理状态。正常顺序为 `Prepared`、`AssetsSaved`、`Completed`。无法用原始凭据核实的中断进入 `NeedsReconciliation`。主机发布路线路径与对白确认，个人金额保存在玩家自己的 ModData。[终局契约](../../src/Core/Public/Adventure/Modes/ModeFinale.cs) · [原生结算记录](../../src/Core/Adventure/Modes/FinaleSettlement.cs)
+
 ### Normal 模式的固定章节与敌方行动
 
 `ModeSpec` 可持有 `ModeRoute`。每项 `FixedRouteNode` 声明从零开始的章节、位置、原生地图和事件或关卡。第 0 至第 4 章沿用游戏每章 6 槽的实际结构。声明可以指定该地图卡的包内 PNG。候选、原生树和两端已同步数组均使用同一目的地，固定节点在房主实际进入该槽时再次核验。普通模式与其他提供者的模式各自持有自己的路线。多项声明争用同一模式的同一章节位置会得到注册失败。原五参 `ModeSpec` 构造仍可用于正常继承游戏地图的模式。[章节契约](../../src/Core/Public/Adventure/Modes/ModeRoute.cs) · [原生地图接点](../../src/Core/Adventure/Modes/NativeChapters.cs)

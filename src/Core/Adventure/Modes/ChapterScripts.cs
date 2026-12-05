@@ -17,6 +17,7 @@ namespace Aura.Core.Adventure.Modes
     {
         public static void Story(object executor,string action)=>NativeModes.StoryAction(executor as ScriptExecutor,action);
         public static void Encounter(object executor,string point)=>NativeModes.EncounterAction(executor as ScriptExecutor,point);
+        public static void FinishDialogue(object executor)=>NativeModes.FinishDialogue(executor as ScriptExecutor);
     }
 
     internal sealed partial class NativeModes
@@ -86,7 +87,7 @@ namespace Aura.Core.Adventure.Modes
                     if(!h.encounterListeners.TryGetValue(key,out var live)||!ReferenceEquals(owner,live)||!CanAct(e)||
                         !owner.Battle.HasValue||!owner.Battle.Equals(h.World.EncounterBattle)||!ReferenceEquals(owner.Fight,FightManager.Instance)||
                         !ReferenceEquals(e.Self,original)||original.GetBuff(boss.Trait)?.buffConfig?.Level<=0||original.GetBuff(boss.Trait)==null)return;
-                    Execute(e,boss.StartRound);
+                    Execute(e,boss.StartRound);h.ApplyEncounterRules(e,boss,EncounterMoment.RoundStart);
                 }),owner,EventDispose.OnFightEnd);
                 return;
             }
@@ -100,7 +101,10 @@ namespace Aura.Core.Adventure.Modes
                 case "Target":e.SetStatus(Filter(act.Target));break;
                 case "Use":
                     if(!CanAct(e))return;
+                    var program=h!.World.CaptureEncounter(h.installedPlan!);
+                    h.ApplyEncounterRules(e,boss,EncounterMoment.BeforeAction,program);
                     Execute(e,act.Effects);
+                    h.ApplyEncounterRules(e,boss,EncounterMoment.AfterAction,program);
                     h!.World.Log("event=mode.encounter-action mode="+h.installedPlan!.ModeId+" actor="+enemy.InstanceId+" action="+act.Card);
                     break;
             }
