@@ -144,6 +144,8 @@ namespace Aura.Core.Companions
             if(actor!=null&&actor.VerifiedReplica&&actor.Data.Token!=d.Token&&ReferenceEquals(actor.Model,model)&&Same(live.Unit,actor.Unit))return;
             if(actor!=null&&actor.VerifiedReplica&&actor.Data.Token==d.Token&&(!ReferenceEquals(actor.Model,model)||!Same(live.Unit,actor.Unit)))return;
             Install(scope,live.Unit,d);actor=actors[(scope,d.Native)];actor.VerifiedReplica=true;
+            if(model is Partner roleBody&&d.RoleCareer.Length!=0&&actor.AppliedRole!=d.RoleSource)
+            {n.RoleAppearance(roleBody,d.RoleCareer,d.RoleModel);actor.AppliedRole=d.RoleSource;}
             string form=FormKey(d);
             if(actor.AppliedForm!=form)
             {

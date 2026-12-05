@@ -53,12 +53,14 @@ namespace Aura.Core.Companions
             internal string CancelledMarkerId="";
             internal StatusManager? CancelledMarkerBody;
             internal string AppliedForm="";internal long LocalSlots;
+            internal string AppliedRole="";
         }
         private sealed class WireUnit
         {
             public string Token="",Native="",Definition="",Owner="",Controller="",Individual="",OriginIndividual="",Collection="",DeploymentRule="",Species="",Fingerprint="",Previous="",Play="",Step="",SourceCard="";
             public string Borrowed="",BorrowDefinition="",ExitId="",Detail="",ControlLease="";
             public string ControlOrigin="",FormOrigin="";
+            public string RoleCareer="",RoleSource="",RoleModel="",RoleName="",RoleDeck="";
             public long Revision,Sequence;
             public int Health,Attack,Defense,Actions,ControlSlots,FormSlots;
             public CombatTeam Team,Side;
@@ -80,6 +82,7 @@ namespace Aura.Core.Companions
         private sealed class PendingEffect
         {
             internal string Player="",Card="",Play="",Target="",Signature="";internal int Step;internal NetworkTicket? Ticket;internal long After;
+            internal int Attempts;
         }
         private readonly Dictionary<(ScopeRef,string),WireUnit> pendingUnits=new Dictionary<(ScopeRef,string),WireUnit>();
         private readonly Dictionary<(ScopeRef,string),WireUnit> replicas=new Dictionary<(ScopeRef,string),WireUnit>();
@@ -112,6 +115,7 @@ namespace Aura.Core.Companions
             foreach(var row in actors.Values){ClearControlMarker(row);row.Borrowed?.Restore(false);}
             battleCardSources.Clear();localCardSources.Clear();
             actors.Clear();actions.Clear();pendingUnits.Clear();replicas.Clear();retiredUnits.Clear();cardEffects.Clear();exits.Clear();
+            localRoleInputs.Clear();roleOffers.Clear();roleDecks.Clear();observedRoleTurns.Clear();
             baselines.Clear();entryUnavailable.Clear();saves.Clear();previousDeployment.Clear();developmentRules.Clear();cardRules.Clear();replies.Clear();issued.Clear();
             originalTargets.Clear();pendingReports.Clear();reports.Clear();reportTickets.Clear();usedCards.Clear();expectedReports.Clear();witnesses.Clear();reportExpiry.Clear();
             authority?.Close();network=null;authority=null;
@@ -122,6 +126,7 @@ namespace Aura.Core.Companions
             foreach(var k in cardTargets.Keys.Where(k=>k.Battle.Equals(s)).ToArray())cardTargets.Remove(k);
             if(s.Kind==ScopeKind.Adventure){saves.Remove(s);return;}
             if(s.Kind!=ScopeKind.Battle)return;
+            ClearRoleBattle(s);
             foreach(var k in battleCardSources.Keys.Where(k=>k.Scope.Equals(s)).ToArray())battleCardSources.Remove(k);
             foreach(var k in localCardSources.Keys.Where(k=>k.Scope.Equals(s)).ToArray())localCardSources.Remove(k);
             foreach(var k in actors.Keys.Where(k=>k.Item1.Equals(s)).ToArray())

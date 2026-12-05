@@ -48,6 +48,16 @@ namespace Aura.Core.Combat.Cards
             if(string.IsNullOrEmpty(id) || known.TryGetValue(id,out var other) && !ReferenceEquals(other,data))id="battle-"+Guid.NewGuid().ToString("N");
             identities[data]=id;known[id]=data;return id;
         }
+        internal DataConfig? OriginalPhysicalCard(string physical)=>known.TryGetValue(physical,out var data)?data:null;
+        internal void RegisterIssuedOriginal(DataConfig data,string physical)
+        {
+            if(known.ContainsKey(physical)||identities.ContainsKey(data))throw new InvalidOperationException("The issued physical card is already bound.");
+            identities.Add(data,physical);
+            known.Add(physical,data);
+        }
+        internal bool IsIssuedOriginal(DataConfig issued,string physical,DataConfig played)=>
+            identities.TryGetValue(issued,out var origin)&&origin==physical&&known.TryGetValue(physical,out var live)&&ReferenceEquals(live,played)&&
+            (ReferenceEquals(issued,played)||identities.TryGetValue(played,out var rebound)&&rebound==physical);
         internal string? KnownControl(CardItem item)=>item!=null && item.dataConfig!=null &&
             (FightUI.cardItemList.Contains(item) || FightUI.WaitCard.Contains(item))?ControlId(item):null;
         private string ControlId(CardItem item)

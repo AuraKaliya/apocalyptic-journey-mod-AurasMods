@@ -20,6 +20,7 @@ namespace Aura.Core.Companions
         {
             world=service;observe=owner;active=this;
             AttachControlMarkers();
+            AttachRoleActions();
             Hook(typeof(PatternManager),"RegisterPartnerOwner",nameof(BeforeOwner),nameof(OwnerRegistered));
             Hook(typeof(PatternManager),"AddPartner",nameof(OpeningPartner),final:nameof(PartnerFinished),args:new[]{typeof(string),typeof(string),typeof(bool),typeof(bool)});
             Hook(typeof(StatusManager),"Init",nameof(InitializingStatus),args:new[]{typeof(FightObject)});
@@ -66,6 +67,8 @@ namespace Aura.Core.Companions
             return battle.patternManager.CanAddPartner()?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(CoreErrorCode.Conflict,"All native friendly slots are occupied.");
         }
         public string Add(OwnerRef player,string definition)=>FightManager.Instance.patternManager.AddPartnerOnServer(definition,player.Id);
+        private static readonly MethodInfo AddAtRoleSeat=AccessTools.Method(typeof(PatternManager),"AddPartner",new[]{typeof(string),typeof(string),typeof(bool),typeof(bool)});
+        internal string AddRole(OwnerRef player,string definition)=>(string)AddAtRoleSeat.Invoke(FightManager.Instance.patternManager,new object[]{definition,player.Id,true,false});
         internal string NextId()=>"p"+((int)AccessTools.Field(typeof(PatternManager),"indexCount").GetValue(FightManager.Instance.patternManager)).ToString(System.Globalization.CultureInfo.InvariantCulture);
         internal bool TryUnit(string id,out OtherObj unit)
         {
@@ -116,6 +119,15 @@ namespace Aura.Core.Companions
             var row=Singleton<GameConfigManager>.Instance.GetOne(DataType.Enemy,species)??throw new InvalidOperationException("Missing captured form: "+species);
             skins[p]=row.TryGetValue("Animation",out string animation)&&animation.Length>0?animation:"AnimationLib/无形象敌人";
             captureDecks[p]=Cards(row["CardList"]);
+        }
+        internal void RoleAppearance(Partner p,string career,string animation)
+        {
+            if(animation.Length!=0)skins[p]=animation;
+            var role=GameConfigManager.Instance?.GetOne(DataType.Career,career);
+            if(role==null||p.dataConfig?.data==null)return;
+            var row=new Dictionary<string,string>(p.dataConfig.data,StringComparer.Ordinal);
+            foreach(var entry in role.Where(x=>x.Key=="Name"||x.Key.StartsWith("Name_",StringComparison.Ordinal)))row[entry.Key]=entry.Value;
+            p.dataConfig.data=row;
         }
         private static bool InitialCards(Partner __instance)
         {

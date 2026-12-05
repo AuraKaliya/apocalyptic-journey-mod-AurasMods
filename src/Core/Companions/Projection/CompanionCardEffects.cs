@@ -22,11 +22,13 @@ namespace Aura.Core.Companions
             if(current.Spec==null||current.Signature.Length==0)return;
             foreach(var b in scopes.OfKind(ScopeKind.Battle))battleCardSources[(b,current.Signature)]=current.Spec;
         }
-        private string? CaptureCompanion(ScopeRef battle,OwnerRef who,string play,string card)
+        private string? CaptureCompanion(ScopeRef battle,OwnerRef who,string play,string card,string physical)
         {
             if(!cardRules.TryGetValue(card,out var current))return null;
+            string? proof=IsRoleEffect(current.Spec)?CaptureRoleInput(battle,who,play,physical,current):current.Signature;
+            if(proof==null)return null;
             battleCardSources[(battle,current.Signature)]=current.Spec;localCardSources[(battle,who.Id,play)]=current.Signature;
-            return current.Signature;
+            return proof;
         }
         private CompanionCardEffect? IssuedEffect(ScopeRef battle,string card,string signature)
         {
@@ -48,7 +50,7 @@ namespace Aura.Core.Companions
                 (rule.ControlStatus!=null||rule.MinimumUncontrolledEnemies!=0)&&(rule.Kind!=CompanionCardEffectKind.ControlTarget||
                     rule.MinimumUncontrolledEnemies<1||rule.MinimumUncontrolledEnemies>64||!Named(rule.ControlStatus)||
                     !rule.ControlStatus!.StartsWith(caller.Provider.Value+"_",StringComparison.Ordinal))||
-                !Enum.IsDefined(typeof(CompanionCardEffectKind),rule.Kind)||rule.Actions<1||rule.Actions>128||!Enum.IsDefined(typeof(CompanionTargetPolicy),rule.TargetPolicy)||
+                !ValidRoleDeclaration(caller,rule)||!Enum.IsDefined(typeof(CompanionCardEffectKind),rule.Kind)||rule.Actions<1||rule.Actions>128||!Enum.IsDefined(typeof(CompanionTargetPolicy),rule.TargetPolicy)||
                 rule.Traits==0||(rule.Traits&~(BorrowedTraits.Appearance|BorrowedTraits.Actions))!=0||rule.Kind==CompanionCardEffectKind.Summon&&!Named(rule.PartnerDefinition)||
                 rule.Kind==CompanionCardEffectKind.DeploySelected&&!Named(rule.DeploymentRule)||rule.Return!=null&&
                 ((rule.Kind!=CompanionCardEffectKind.Summon&&rule.Kind!=CompanionCardEffectKind.DeploySelected)||!ReturnValid(rule.Return,rule.CardDefinition)))
@@ -94,9 +96,18 @@ namespace Aura.Core.Companions
             foreach(var pair in cardEffects.Where(k=>k.Key.Item1.Equals(battle)).ToArray())
             {
                 var p=pair.Value;if(p.After>DateTime.UtcNow.Ticks)continue;
+                if(p.Ticket==null&&localRoleInputs.TryGetValue((battle,p.Play),out var waiting)&&(waiting.Finished||waiting.Deadline<=DateTime.UtcNow))
+                {waiting.Finished=true;cardEffects.Remove(pair.Key);RoleIssue(p.Play,"投影原单已超时，请查看原行动结果。");continue;}
                 if(p.Ticket!=null)
                 {
                     var receipt=sender.GetNetworkResult(p.Ticket);if(!receipt.IsSuccess||receipt.Value.Status==OperationStatus.Accepted)continue;
+                    if(localRoleInputs.TryGetValue((battle,p.Play),out var open))
+                    {
+                        if(receipt.Value.Error?.Message==WaitingRoleTable&&!open.Finished&&p.Attempts<6&&DateTime.UtcNow<open.Deadline)
+                        {p.Attempts++;p.Ticket=null;p.After=DateTime.UtcNow.AddMilliseconds(750).Ticks;continue;}
+                        open.Finished=true;
+                    }
+                    if(receipt.Value.Status==OperationStatus.Committed)ReceiveRoleGrant(battle,p);
                     log("event=companion.card-receipt play="+p.Play+" status="+receipt.Value.Status+" reason="+receipt.Value.Error?.Message);
                     if(receipt.Value.Error!=null)Witch.UI.UIManager.Instance?.ShowTip(receipt.Value.Error.Message);
                     cardEffects.Remove(pair.Key);continue;
@@ -106,6 +117,7 @@ namespace Aura.Core.Companions
                 if(declared==null)
                 {log("event=companion.card-cancelled play="+p.Play+" reason=source-changed");cardEffects.Remove(pair.Key);continue;}
                 var message=new EffectRequest{Card=p.Card,Play=p.Play,Target=p.Target,Signature=p.Signature,Step=p.Step};
+                if(IsRoleEffect(declared)&&localRoleInputs.TryGetValue((battle,p.Play),out var role))message.Role=role.Input;
                 if(declared.Kind==CompanionCardEffectKind.DeploySelected)
                 {
                     if(!developmentRules.TryGetValue(declared.DeploymentRule!,out var deployment)){cardEffects.Remove(pair.Key);continue;}
@@ -113,7 +125,8 @@ namespace Aura.Core.Companions
                     if(!frozen.IsSuccess){log("event=companion.card-cancelled play="+p.Play+" reason="+frozen.Error.Message);cardEffects.Remove(pair.Key);continue;}
                     message.Deployment=frozen.Value;
                 }
-                var sent=sender.SubmitNetworkAction(new NetworkActionRequest<EffectRequest>(commandPrefix+"CompanionCard",1,battle,"effect/"+p.Play,message));
+                var sent=sender.SubmitNetworkAction(new NetworkActionRequest<EffectRequest>(commandPrefix+"CompanionCard",1,battle,
+                    "effect/"+p.Play+(p.Attempts==0?"":"/"+Invariant(p.Attempts)),message));
                 if(sent.IsSuccess)p.Ticket=sent.Value;else p.After=DateTime.UtcNow.AddMilliseconds(500).Ticks;
             }
         }
@@ -135,12 +148,15 @@ namespace Aura.Core.Companions
             if(p==null||cards==null||!Named(p.Card)||!Named(p.Play)||IssuedEffect(c.Scope,p.Card,p.Signature) is not CompanionCardEffect original||
                 usedCards.Contains((c.Scope,c.Player.Id,p.Play)))return Fail<Unit>(CoreErrorCode.Conflict,"The original play was consumed or its card effect is unavailable.");
             var published=cards.Bind(authority!).GetPublishedPlays(c.Scope);
-            if(!published.IsSuccess||published.Value.FirstOrDefault(f=>f.Player.Equals(c.Player)&&f.PlayId==p.Play&&f.Definition==p.Card&&f.CompanionSource==p.Signature&&f.CompanionStep==p.Step&&f.SuccessfulEffectSteps.Contains(p.Step)) is not PublicCardPlay play||
+            string proof=IsRoleEffect(original)&&p.Role!=null?RoleProof(p.Signature,p.Role):p.Signature;
+            if(!published.IsSuccess||published.Value.FirstOrDefault(f=>f.Player.Equals(c.Player)&&f.PlayId==p.Play&&f.Definition==p.Card&&f.CompanionSource==proof&&f.CompanionStep==p.Step&&f.SuccessfulEffectSteps.Contains(p.Step)) is not PublicCardPlay play||
                 (play.TargetInstance??"")!=p.Target)return Fail<Unit>(CoreErrorCode.NotAuthorized,"The host has no matching accepted, resolved card play and target.");
             if(UsesTarget(original.Kind)&&(play.TargetGeneration==null||play.TargetGeneration!=OriginalCardTarget(c.Scope,p.Target)))
                 return Fail<Unit>(CoreErrorCode.ScopeClosed,"The selected native unit generation or form changed after this card was played.");
             switch(original.Kind)
             {
+                case CompanionCardEffectKind.GrantRoleCard:
+                case CompanionCardEffectKind.ProjectRole:return CheckRoleInput(c,original,play);
                 case CompanionCardEffectKind.Summon:return native?.CanAdd(c.Player,original.PartnerDefinition!)??Fail<Unit>(CoreErrorCode.SourceUnavailable,"No native party.");
                 case CompanionCardEffectKind.DeploySelected:
                     if(p.Deployment==null||p.Deployment.Rule!=original.DeploymentRule||p.Deployment.Play!=p.Play)return Fail<Unit>(CoreErrorCode.InvalidInput,"The selected deployment is missing.");
@@ -162,7 +178,8 @@ namespace Aura.Core.Companions
                 var p=c.Payload;var rule=IssuedEffect(c.Scope,p.Card,p.Signature)??throw new InvalidOperationException("Original companion declaration unavailable.");
                 string sourceStep=p.Play+"/"+p.Step.ToString(System.Globalization.CultureInfo.InvariantCulture);
                 if(!usedCards.Add((c.Scope,c.Player.Id,p.Play)))throw new InvalidOperationException("Original card already resolved.");
-                if(rule.Kind==CompanionCardEffectKind.Summon||rule.Kind==CompanionCardEffectKind.DeploySelected)
+                if(IsRoleEffect(rule))ApplyRoleInput(c,rule,sourceStep,stage.Operation);
+                else if(rule.Kind==CompanionCardEffectKind.Summon||rule.Kind==CompanionCardEffectKind.DeploySelected)
                 {
                     var d=rule.Kind==CompanionCardEffectKind.DeploySelected?Require(ValidateLoadout(c.Scope,c.Player,p.Deployment!)):
                         new WireUnit{Owner=c.Player.Id,Controller=c.Player.Id,Team=CombatTeam.Players,Side=CombatTeam.Players,Definition=rule.PartnerDefinition!};

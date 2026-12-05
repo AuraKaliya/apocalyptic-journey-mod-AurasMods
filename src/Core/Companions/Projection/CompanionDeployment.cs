@@ -20,7 +20,13 @@ namespace Aura.Core.Companions
             public string Collection="",Rule="",RuleSignature="",Individual="",Species="",Fingerprint="",Play="",Card="";
             public long Revision;public List<Contribution> Contributions=new List<Contribution>();
         }
-        private sealed class EffectRequest { public string Card="",Play="",Signature="",Target="";public int Step;public DeployRequest? Deployment; }
+        private sealed class EffectRequest
+        {
+            public string Card="",Play="",Signature="",Target="";
+            public int Step;
+            public DeployRequest? Deployment;
+            public RoleInput? Role;
+        }
         private sealed class WithdrawRequest { public string Token=""; }
         private readonly Dictionary<(ScopeRef,string,string,string,string),Issued> issued=new Dictionary<(ScopeRef,string,string,string,string),Issued>();
         private sealed class Issued
@@ -114,7 +120,8 @@ namespace Aura.Core.Companions
             d.Preparing=true;pendingUnits.Add((battle,d.Native),d);network?.ProjectionsChanged();
             try
             {
-                string id=source.Add(player,d.Definition);if(id!=d.Native)throw new InvalidOperationException("Native partner allocation disagreed with its reserved generation.");
+                string id=d.RoleCareer.Length==0?source.Add(player,d.Definition):n.AddRole(player,d.Definition);
+                if(id!=d.Native)throw new InvalidOperationException("Native partner allocation disagreed with its reserved generation.");
                 var roster=Require(snapshot(battle));var live=roster.Units.SingleOrDefault(u=>u.InstanceId==id)??throw new InvalidOperationException("The native projection did not materialize.");
                 if(!n.TryUnit(id,out var model)||model is not Partner partner||!FightManager.Instance.patternManager.PatternList.Contains(partner)||
                     TempDataManager.Instance?.RoleStatusMap.TryGetValue(player.Id,out var owned)!=true||!owned.Contains(id))

@@ -100,7 +100,7 @@ namespace Aura.Core.Combat.Cards
             catch(Exception error){Log("event=combat.card-payment-observer-failed play="+attempt.Play+" reason="+error.GetBaseException().Message);}
             if(attempt.NativeAdventure)
             {
-                attempt.CompanionSource=CaptureCompanionSource?.Invoke(attempt.Battle.Scope,attempt.Battle.Owner,attempt.Play,attempt.Definition);
+                attempt.CompanionSource=CaptureCompanionSource?.Invoke(attempt.Battle.Scope,attempt.Battle.Owner,attempt.Play,attempt.Definition,attempt.Cost.InstanceId);
                 attempt.CaptureSources=CaptureTargetPolicies?.Invoke(attempt.Battle.Scope,attempt.Battle.Owner,attempt.Play,attempt.Definition,attempt.TargetGeneration)??Array.Empty<string>();
                 attempt.WalletSources=(CaptureWalletSources?.Invoke(attempt.Definition)??Array.Empty<string>())
                     .Concat(CaptureTradeSources?.Invoke(attempt.Battle.Scope,attempt.Battle.Owner,attempt.Play,attempt.Definition)??Array.Empty<string>())

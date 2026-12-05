@@ -1,0 +1,3 @@
+Id,Hp,Attack,Defend,ActionCount,InitScript,CardList,Model,Animation
+唯一标识,Hp,Attack,Defend,ActionCount,InitScript,CardList,Model,Animation
+projection_body,28,5,4,0,,,Icon/Pattern/乌鸦,AnimationLib/使魔猫猫

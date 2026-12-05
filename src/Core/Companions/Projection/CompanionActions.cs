@@ -22,6 +22,12 @@ namespace Aura.Core.Companions
         internal void InitialAttributes(Partner partner,string owner)
         {
             var row=Initial(partner,owner);if(row==null||native is not NativeCompanions n)return;
+              if(row.RoleCareer.Length!=0)
+              {
+                  partner.MaxHp=partner.CurHp=row.Health;partner.Attack=row.Attack;partner.Defend=row.Defense;
+                  partner.MaxActionCount=partner.ActionCount=0;
+                  n.RoleAppearance(partner,row.RoleCareer,row.RoleModel);return;
+              }
             n.Prepare(partner,row.CapturedForm?row.Species:null,new CompanionAttributes(row.Health,row.Attack,row.Defense,row.Actions));
         }
         internal void BeforePartnerScripts(Partner partner,string owner)

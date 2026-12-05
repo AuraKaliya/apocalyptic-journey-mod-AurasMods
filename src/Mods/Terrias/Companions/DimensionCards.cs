@@ -11,7 +11,9 @@ internal static class DimensionCards
     {
         var data=session.GetService<IContentApi>();if(!data.IsSuccess)return Result<Unit>.Failure(data.Error);
         var battle=session.GetService<ICompanionBattleApi>();if(!battle.IsSuccess)return Result<Unit>.Failure(battle.Error);
-        foreach(var row in new[]{(ContentKind.Card,"heart_change"),(ContentKind.Buff,"heart_change_control"),(ContentKind.Card,"spirit_ball")})
+        foreach(var row in new[]{(ContentKind.Card,"heart_change"),(ContentKind.Buff,"heart_change_control"),
+                    (ContentKind.Card,"spirit_ball"),(ContentKind.Card,"witch_projection"),(ContentKind.Card,"projection_role_template"),
+                    (ContentKind.Card,"projection_basic_action"),(ContentKind.BattlePartner,"projection_body")})
         {
             var entry=data.Value.RegisterContent(new ContentDefinition("Dimensions."+row.Item2,row.Item1,packageRow:new NativeTableRow("terrias",row.Item2)));
             if(entry.IsSuccess)continue;
@@ -26,6 +28,11 @@ internal static class DimensionCards
         var capture=session.GetService<ICompanionCaptureApi>();if(!capture.IsSuccess)return Result<Unit>.Failure(capture.Error);
         var ball=capture.Value.RegisterPolicy(new CapturePolicy("DimensionSpiritBall","Terrias/Spirits","*",1000,8000,
             requiredCard:"Terrias_terrias_spirit_ball").WithTerminalProfiles(DimensionCaptureProfiles.Forms));
-        return ball.IsSuccess?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(ball.Error);
+        if(!ball.IsSuccess)return Result<Unit>.Failure(ball.Error);
+        const string prefix="Terrias_terrias_";
+        var grant=battle.Value.RegisterCardEffect(CompanionCardEffect.GrantRoleCard(prefix+"witch_projection",prefix+"projection_role_template"));
+        if(!grant.IsSuccess)return Result<Unit>.Failure(grant.Error);
+        var actor=battle.Value.RegisterCardEffect(CompanionCardEffect.ProjectRole(prefix+"projection_role_template",prefix+"projection_body",prefix+"projection_basic_action"));
+        return actor.IsSuccess?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(actor.Error);
     }
 }

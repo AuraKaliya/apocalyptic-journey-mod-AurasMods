@@ -21,6 +21,7 @@ namespace Aura.Core.Content.Catalog
         {
             (ContentKind.Card,DataType.Card,"Card"), (ContentKind.Role,DataType.RoleData,"RoleData"),
             (ContentKind.Career,DataType.Career,"Career"), (ContentKind.Partner,DataType.Partner,"Partner"),
+            (ContentKind.BattlePartner,DataType.FightParent,"FightPartner"),
             (ContentKind.CardPack,DataType.CardPack,"CardPack"), (ContentKind.Buff,DataType.Buff,"Buff"),
             (ContentKind.Relic,DataType.Relic,"Relic"), (ContentKind.Blessing,DataType.Bless,"Blessing"),
             (ContentKind.Difficulty,DataType.Hard,"Hard"), (ContentKind.Enemy,DataType.Enemy,"Enemy"),

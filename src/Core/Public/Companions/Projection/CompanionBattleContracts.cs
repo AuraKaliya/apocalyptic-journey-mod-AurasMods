@@ -13,7 +13,7 @@ namespace Aura.Core.Api.Companions
     public enum CompanionExit { Withdrawn, Defeated, BattleEnded, Replaced, NativeRemoval }
     public enum CompanionReturnStatus { Undeclared, AwaitingOwner, Applied, WaitingForHand, Skipped, NeedsReconciliation }
     [Flags] public enum BorrowedTraits { Appearance=1, Actions=2 }
-    public enum CompanionCardEffectKind { Summon, DeploySelected, ControlTarget, BorrowTarget }
+    public enum CompanionCardEffectKind { Summon, DeploySelected, ControlTarget, BorrowTarget, GrantRoleCard, ProjectRole }
 
     /// <summary>Core runs one declared effect after the native card's accepted effect step. The native definition must belong to the declaring provider.</summary>
     public sealed class CompanionCardEffect
@@ -28,10 +28,18 @@ namespace Aura.Core.Api.Companions
         public BorrowedTraits Traits { get; }
         public int MinimumUncontrolledEnemies { get; private set; }
         public string? ControlStatus { get; private set; }
+        public string? RoleCardTemplate { get; private set; }
+        public string? BasicRoleAction { get; private set; }
         public CompanionCardEffect(string cardDefinition,CompanionCardEffectKind kind,string? partnerDefinition=null,string? deploymentRule=null,
             CompanionReturnRule? returnRule=null,int actions=1,CompanionTargetPolicy targetPolicy=CompanionTargetPolicy.SkipInvalid,
             BorrowedTraits traits=BorrowedTraits.Appearance|BorrowedTraits.Actions)
         {CardDefinition=cardDefinition;Kind=kind;PartnerDefinition=partnerDefinition;DeploymentRule=deploymentRule;Return=returnRule;Actions=actions;TargetPolicy=targetPolicy;Traits=traits;}
+        /// <summary>The payer receives a physical template bearing this player's original native career and the admission of the current battle.</summary>
+        public static CompanionCardEffect GrantRoleCard(string sourceCard,string template)
+            =>new CompanionCardEffect(sourceCard,CompanionCardEffectKind.GrantRoleCard){RoleCardTemplate=template};
+        /// <summary>An admitted template summons a native partner. The host reads the original player's adventure deck and verified fallback action.</summary>
+        public static CompanionCardEffect ProjectRole(string template,string nativePartner,string fallbackAction)
+            =>new CompanionCardEffect(template,CompanionCardEffectKind.ProjectRole,nativePartner){BasicRoleAction=fallbackAction};
         /// <summary>Require this many living, uncontrolled native enemies and bind control to the exact status applied by this card. Count includes the selected target.</summary>
         public CompanionCardEffect WithControlWindow(int minimumUncontrolledEnemies,string controlStatus)
         {
