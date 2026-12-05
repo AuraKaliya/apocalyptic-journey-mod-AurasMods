@@ -117,6 +117,7 @@ namespace Aura.Core.Companions
             {
                 var spec=world.Rule(c,rule,CompanionRuleKind.Equipment);if(!spec.IsSuccess)return Result<(string,long,long)>.Failure(spec.Error);
                 if(!world.developmentRules[rule].Holders.Contains(actor))return Fail<(string,long,long)>(CoreErrorCode.NotAuthorized,"Only the equipment provider can issue an original item.");
+                var reserved=ReserveDrawSpace(d);if(!reserved.IsSuccess)return Result<(string,long,long)>.Failure(reserved.Error);
                 string id=Hash(actor.LocalPlayer.Id,c,actor.Provider.Value,actor.Module.Value,origin);
                 if(d.Items[id]!=null)return Fail<(string,long,long)>(CoreErrorCode.NeedsReconciliation,"Equipment exists without its grant receipt.");
                 var item=new JObject{["rule"]=rule,["origin"]=origin,["level"]=1,["revision"]=1};
@@ -130,6 +131,7 @@ namespace Aura.Core.Companions
                 var spec=world.Rule(c,(string)item["rule"]!,CompanionRuleKind.Equipment);if(!spec.IsSuccess)return Result<(string,long,long)>.Failure(spec.Error);
                 int level=(int)item["level"]!;if(level>=spec.Value.Rule.MaximumLevel)return Fail<(string,long,long)>(CoreErrorCode.Conflict,"Equipment is at its declared limit.");
                 var charged=world.PayUpgrade(d,item,level);if(!charged.IsSuccess)return Result<(string,long,long)>.Failure(charged.Error);
+                var roll=world.UpgradeDrawItem(item,level);if(!roll.IsSuccess)return Result<(string,long,long)>.Failure(roll.Error);
                 if((string?)item["wearer"] is string wearer){var permitted=d.Settled(wearer);if(!permitted.IsSuccess)return Result<(string,long,long)>.Failure(permitted.Error);permitted.Value["revision"]=checked((long)permitted.Value["revision"]!+1);}
                 item["level"]=level+1;item["revision"]=checked(expected.Value+1);return Change(id,level,level+1);
             });

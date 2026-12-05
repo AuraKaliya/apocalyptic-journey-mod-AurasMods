@@ -39,6 +39,7 @@ namespace Aura.Core.Api.Companions
         public int? NextUpgradeCost { get; }
         public string? UnavailableReason { get; }
         public IReadOnlyList<string> Presets { get; }
+        public IReadOnlyList<EquipmentStatRoll> Stats { get; internal set; }=Array.Empty<EquipmentStatRoll>();
         internal StoredEquipment(CompanionEquipment equipment,bool locked,int grade,long invested,IEnumerable<string> presets,string? material,int? cost,string? unavailableReason)
         {Equipment=equipment;Locked=locked;Grade=grade;Invested=invested;Presets=Array.AsReadOnly(presets.ToArray());Material=material;NextUpgradeCost=cost;UnavailableReason=unavailableReason;}
     }

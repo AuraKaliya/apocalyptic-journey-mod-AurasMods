@@ -43,7 +43,7 @@ namespace Aura.Core.Companions
                     int? cost=policy!=null&&item.Level>=1&&item.Level<=policy.UpgradeCosts.Count?policy.UpgradeCosts[item.Level-1]:(int?)null;
                     return new StoredEquipment(item,Locked(row),(int?)row["grade"]??defaultGrade,Invested(row),
                         presets.Where(p=>p.Value.Contains(item.Id)).Select(p=>p.Key).OrderBy(s=>s,StringComparer.Ordinal),
-                        (string?)row["material"]??policy?.Material,cost,price.IsSuccess?null:price.Error.Message);
+                        (string?)row["material"]??policy?.Material,cost,price.IsSuccess?null:price.Error.Message){Stats=ReadStoredStats(row)};
                 });
                 return Result<EquipmentInventory>.Success(new EquipmentInventory(collection,actor.LocalPlayer,d.Revision,items,materials,presets));
             });

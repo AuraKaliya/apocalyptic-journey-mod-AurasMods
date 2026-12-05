@@ -27,7 +27,6 @@ internal sealed class MarketOrder
         ShelfRevision,Definition,Instance,Source,Price,Intent,ItemVars,Result}));
     internal string Field=>"Aura.Market.Receipt/1/"+Id;
     internal static string Active(string player)=>"Aura.Market.Active/1/"+AtomicFileStore.Key(player);
-    internal string TruthSeal(int before,int after)=>AtomicFileStore.Key(JsonConvert.SerializeObject(new object[]{Id,Profile,before,after}));
     internal bool HasAsset=>Kind=="card" || Kind=="relic";
     internal DataType Type=>Kind=="card"?DataType.Card:DataType.Relic;
     internal static string DefinitionSource(DataType type,string id,Func<DataType,string,string> resolve)
@@ -131,52 +130,12 @@ internal sealed class MarketOrder
         if(!reserve.Any(value=>ReferenceEquals(value,item)) || !InReserve(role))throw new UncertainMarketDelivery();
         return item;
     }
+    private ProfileTruthDebit Payment()=>new ProfileTruthDebit(Id,Profile,Field,Price);
     internal string Debit(GameRuntimeData profile)
     {
-        if(profile.PlayerId!=Profile || Price<0)throw new InvalidDataException("付款人与原账单不符。");
-        var disk=WalletNative.ReadProfile(profile);
-        var saved=WalletNative.Marker(disk.Data["Variables"],Field);
-        profile.Variables.TryGetValue(Field,out var live);
-        if(saved!=null)
-        {
-            if(saved!=live || !ReadStamp(saved,out int before,out int after))throw new InvalidDataException("已落盘的原钱包回执不可核对。");
-            TruthBefore=before;TruthAfter=after;return saved;
-        }
-        if(live!=null)
-        {
-            if(!ReadStamp(live,out int original,out int result) || (int)profile.Truth!=result || WalletNative.ProfileTruth(disk)!=original)
-                throw new InvalidDataException("个人钱包的原标记与实值未能核对。");
-            profile.Save();
-            if(WalletNative.Marker(WalletNative.ReadProfile(profile).Data["Variables"],Field)!=live)
-                throw new InvalidDataException("等待原个人钱包完成保存。");
-            TruthBefore=original;TruthAfter=result;return live;
-        }
-        int balance=profile.Truth;
-        if(balance<0 || balance!=WalletNative.ProfileTruth(disk))throw new InvalidDataException("个人真理余额与实际存档不一致。");
-        if(balance<Price)return "";
-        int remaining=balance-Price;
-        string stamp=balance.ToString(CultureInfo.InvariantCulture)+"/"+remaining.ToString(CultureInfo.InvariantCulture)+"/"+TruthSeal(balance,remaining);
-        void Seal(int observed)
-        {
-            if(observed!=remaining)throw new InvalidDataException("原钱包扣款数额发生改变。");
-            // Seal the actual native balance before its notification is delivered to other listeners.
-            profile.Variables[Field]=stamp;
-            try{profile.Save();}
-            catch
-            {
-                if(WalletNative.Marker(WalletNative.ReadProfile(profile).Data["Variables"],Field)!=stamp)throw;
-            }
-        }
-        if(Price==0)Seal(balance);else WalletTruthCapture.Apply(profile,remaining,Seal);
-        if(WalletNative.Marker(WalletNative.ReadProfile(profile).Data["Variables"],Field)!=stamp)
-            throw new InvalidDataException("等待原个人钱包的实付记录。");
-        TruthBefore=balance;TruthAfter=remaining;return stamp;
+        string receipt=Payment().Apply(profile,out var before,out var after);
+        if(receipt.Length!=0){TruthBefore=before;TruthAfter=after;}
+        return receipt;
     }
-    internal bool ReadStamp(string stamp,out int before,out int after)
-    {
-        before=after=-1;
-        var p=stamp.Split('/');
-        return p.Length==3 && int.TryParse(p[0],NumberStyles.None,CultureInfo.InvariantCulture,out before) &&
-            int.TryParse(p[1],NumberStyles.None,CultureInfo.InvariantCulture,out after) && before>=Price && before-Price==after && p[2]==TruthSeal(before,after);
-    }
+    internal bool ReadStamp(string stamp,out int before,out int after)=>Payment().ReadStamp(stamp,out before,out after);
 }

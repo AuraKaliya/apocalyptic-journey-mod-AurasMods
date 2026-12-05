@@ -10,6 +10,7 @@ namespace Terrias.Companions;
 internal sealed class ArtifactInventoryPanel
 {
     private const int PageSize=10;
+    private readonly SpiritArtifactWishes wishes;
     private readonly ICompanionEquipmentApi equipment;
     private readonly ICompanionDevelopmentApi development;
     private readonly string collection;
@@ -19,10 +20,10 @@ internal sealed class ArtifactInventoryPanel
     private string intent="",preset="",message="";
     private int page;
     internal bool Visible { get; private set; }
-    internal ArtifactInventoryPanel(ICompanionEquipmentApi equipment,ICompanionDevelopmentApi development,string collection)
-    {this.equipment=equipment;this.development=development;this.collection=collection;}
+    internal ArtifactInventoryPanel(ICompanionEquipmentApi equipment,ICompanionDevelopmentApi development,string collection,SpiritArtifactWishes wishes)
+    {this.equipment=equipment;this.development=development;this.collection=collection;this.wishes=wishes;}
     internal void Open(){Close();Visible=true;}
-    internal void Close(){Visible=false;page=0;quote=null;intent="";preset="";message="";selected.Clear();actions.Clear();}
+    internal void Close(){Visible=false;wishes.Close();page=0;quote=null;intent="";preset="";message="";selected.Clear();actions.Clear();}
     private static string NewIntent()=>Guid.NewGuid().ToString("N");
     private static string Material(string key)=>key=="Terrias/Essence"?"精粹":key;
     private void Result<T>(Result<T> r,string done){message=r.IsSuccess?done:r.Error.Message;}
@@ -33,6 +34,8 @@ internal sealed class ArtifactInventoryPanel
         var rows=new List<ViewComponent>();actions.Clear();
         void Label(string text)=>rows.Add(new ViewComponent("Line"+rows.Count,ComponentKind.Text,text));
         void Button(string id,string text,Action run){rows.Add(new ViewComponent(id,ComponentKind.Button,text));actions[id]=_=>run();}
+        if(wishes.Visible){wishes.Render(Label,Button);return new ViewComponent("Wishes",ComponentKind.Scroll,children:rows);}
+        Button("Draws","圣遗物祈愿",()=>wishes.Open());
         var read=equipment.GetInventory(collection);
         if(!read.IsSuccess)Label(read.Error.Message);
         else
@@ -69,8 +72,11 @@ internal sealed class ArtifactInventoryPanel
                 foreach(var item in vault.Items.Skip(page*PageSize).Take(PageSize))
                 {
                     var piece=item.Equipment;string key=piece.Id;
+                    if(wishes.Piece(piece.Rule) is EquipmentDrawPiece art&&art.IconPath.Length>0)
+                        rows.Add(new ViewComponent("Icon"+key,ComponentKind.Image,art.Name,resource:art.IconPath));
                     Button("Choose"+key,(selected.Contains(key)?"☑ ":"☐ ")+Name(piece)+"　"+item.Grade+"★　+"+piece.Level+"　"+key.Substring(0,8),
                         ()=>{if(!selected.Add(key))selected.Remove(key);});
+                    SpiritArtifactWishes.ShowStats(item.Stats,Label);
                     if(piece.EquippedBy!=null)Label("穿戴个体　"+piece.EquippedBy.Substring(0,Math.Min(8,piece.EquippedBy.Length)));
                     if(item.Presets.Count>0)Label("受预设保护　"+string.Join("、",item.Presets));
                     if(item.UnavailableReason!=null)Label(item.UnavailableReason);

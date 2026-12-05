@@ -48,9 +48,10 @@ internal static class SpiritProgression
                 new Dictionary<int,int>{{1,1},{2,3},{3,8}},new[]{10,20,30,40},70));
             if(!economy.IsSuccess)return Result<Unit>.Failure(economy.Error);
         }
+        var wishes=SpiritArtifactWishes.Register(session,dev.Value,gear.Value);if(!wishes.IsSuccess)return Result<Unit>.Failure(wishes.Error);
         var carry=session.GetService<ICompanionCarryApi>();if(!carry.IsSuccess)return Result<Unit>.Failure(carry.Error);
         var growth=session.GetService<ICompanionGrowthApi>();if(!growth.IsSuccess)return Result<Unit>.Failure(growth.Error);
-        var school=new SpiritSchool(dev.Value,owners.Value,combat.Value,projections.Value,scope.Value,choices.Value,views.Value,runtime.Value,gear.Value,carry.Value,growth.Value);
+        var school=new SpiritSchool(dev.Value,owners.Value,combat.Value,projections.Value,scope.Value,choices.Value,views.Value,runtime.Value,gear.Value,carry.Value,growth.Value,wishes.Value);
         var controls=school.Register();if(!controls.IsSuccess)return controls;
         var ids=new List<string>();
         foreach(string row in new[]{"Summon","Recall","Heart","Mimic"})
@@ -102,9 +103,9 @@ internal static class SpiritProgression
         private readonly ICompanionGrowthApi growth;
         private bool editDefault;
         internal SpiritSchool(ICompanionDevelopmentApi dev,ICompanionCollectionApi collections,ICompanionBattleApi battle,ICompanionProjectionApi projections,
-            IScopeLifecycle scopes,IChoiceApi choices,IViewApi views,ScopeRef runtime,ICompanionEquipmentApi gear,ICompanionCarryApi carry,ICompanionGrowthApi growth)
+            IScopeLifecycle scopes,IChoiceApi choices,IViewApi views,ScopeRef runtime,ICompanionEquipmentApi gear,ICompanionCarryApi carry,ICompanionGrowthApi growth,SpiritArtifactWishes wishes)
         {this.dev=dev;this.collections=collections;this.battle=battle;this.projections=projections;this.scopes=scopes;this.choices=choices;this.views=views;this.runtime=runtime;
-         this.carry=carry;this.growth=growth;artifacts=new ArtifactInventoryPanel(gear,dev,Collection);}
+         this.carry=carry;this.growth=growth;artifacts=new ArtifactInventoryPanel(gear,dev,Collection,wishes);}
         internal Result<Unit> Register()
         {
             var panel=views.RegisterView(new ViewDefinition("SpiritSchool","1",ScopeKind.Adventure,new MountSpec(ViewSurface.Overlay,new ViewRect(.14f,.14f,.76f,.85f)),capturesInput:true),Render,Click);
