@@ -169,6 +169,9 @@ internal sealed partial class FamiliarSelectionService
         public Result<Revision> RegisterStatusReaction(FamiliarStatusReaction r)=>service.SaveReaction(owner,r,null);
         public Result<Revision> UpdateStatusReaction(FamiliarStatusReaction r,Revision expected)=>service.SaveReaction(owner,r,expected);
         public Result<Unit> WithdrawStatusReaction(string plan,string kind,Revision expected)=>service.DropReaction(owner,plan,kind,expected);
+        public Result<Revision> RegisterRecovery(FamiliarRecoveryRule rule)=>service.SaveRecovery(owner,rule,null);
+        public Result<Revision> UpdateRecovery(FamiliarRecoveryRule rule,Revision expected)=>service.SaveRecovery(owner,rule,expected);
+        public Result<Unit> WithdrawRecovery(string plan,string kind,Revision expected)=>service.DropRecovery(owner,plan,kind,expected);
         private readonly FamiliarSelectionService service;private readonly SessionAccess owner;
         internal TrainingApi(FamiliarSelectionService service,SessionAccess owner){this.service=service;this.owner=owner;}
         public Result<Revision> Register(FamiliarTrainingPlan plan)=>service.RegisterTraining(owner,plan,null);

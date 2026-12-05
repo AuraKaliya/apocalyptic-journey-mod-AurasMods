@@ -120,6 +120,9 @@ public interface IFamiliarTrainingApi
     Result<Revision> RegisterStatusReaction(FamiliarStatusReaction reaction);
     Result<Revision> UpdateStatusReaction(FamiliarStatusReaction reaction,Revision expected);
     Result<Unit> WithdrawStatusReaction(string plan,string effectKind,Revision expected);
+    Result<Revision> RegisterRecovery(FamiliarRecoveryRule rule);
+    Result<Revision> UpdateRecovery(FamiliarRecoveryRule rule,Revision expected);
+    Result<Unit> WithdrawRecovery(string plan,string effectKind,Revision expected);
     Result<Revision> RegisterVictoryGold(FamiliarVictoryGoldRule rule);
     Result<Revision> UpdateVictoryGold(FamiliarVictoryGoldRule rule,Revision expected);
     Result<Unit> WithdrawVictoryGold(string plan,string effectKind,Revision expected);

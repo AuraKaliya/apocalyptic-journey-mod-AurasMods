@@ -40,6 +40,13 @@ internal sealed partial class CareerRuleService
         if(w.First==null)w.First=body;
         else if(!ReferenceEquals(w.First,body))w.Closed=true;
     }
+    internal bool? IsOriginalPersonalOpening(ScopeRef scope,StatusManager body)
+    {
+        if(!openingWindows.TryGetValue(scope,out var window))return false;
+        ObserveOpeningWindow(window);if(window.Closed)return false;
+        return window.First==null?null:ReferenceEquals(window.First,body);
+    }
+    internal bool ContainsBattleField(string nativeStatus)=>fieldRules.Values.Any(r=>r.Spec.Field==nativeStatus);
     private bool? CanOpenBenefit(ScopeRef scope,RankOrder order)
     {
         if(!openingWindows.TryGetValue(scope,out var w))return false;

@@ -52,7 +52,7 @@ namespace Aura.Core.Companions
 
         internal FamiliarSelectionService(ScopeCatalog scopes,NetworkActionService network,OperationCoordinator operations,Action<string> log)
         {
-            this.scopes=scopes;this.network=network;this.log=log;
+            this.scopes=scopes;this.network=network;this.log=log;recoveryOperations=operations;
             host=new SessionAccess(scopes,"Core","FamiliarSelection",log);
             commands=network.Bind(host);
             ConfigureAdmissions(operations);

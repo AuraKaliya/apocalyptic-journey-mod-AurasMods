@@ -92,6 +92,7 @@ internal static partial class WunaSolar
         Solar+"star_blessing",Solar+"star_score",Solar+"resonance",Solar+"star_clay_body",Solar+"star_clay_doll_trait",
         Solar+"sandrone_cat_trait",Solar+"polymorph_trait","Terrias_thousand_selves_record"
     };
+    internal static IEnumerable<string> ProtectedStatusIds=>ProtectedSolarStates;
     private static void HostEquipment(ICareerEquipmentTurn t)
     {
         bool Has(string id)=>t.Holds(Solar+id);

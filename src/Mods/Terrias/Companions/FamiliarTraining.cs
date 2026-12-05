@@ -25,6 +25,14 @@ internal static class FamiliarTraining
         var json=new UTF8Encoding(false,true).GetString(bytes.Value).TrimStart('\uFEFF');
         var source=api.Value.Register(new FamiliarTrainingPlan("Familiars","1",json));
         if(!source.IsSuccess)return Result<Unit>.Failure(source.Error);
+        foreach(var rule in new[]{
+            new FamiliarRecoveryRule("Terrias/Familiars","NetherChaseRebirthBonus","1",FamiliarRecoveryKind.UnusedAtOpening,"SpecialBuff_meow","meowCount","1",
+                sourceBlessing:"blessing_39",originalGrant:"buff_rebirth",originalAmount:70),
+            new FamiliarRecoveryRule("Terrias/Familiars","AfterResurrectionRecovery","1",FamiliarRecoveryKind.AfterRevival,
+                protectedStatuses:Terrias.Roles.WunaSolar.ProtectedStatusIds)})
+        {
+            var enabled=api.Value.RegisterRecovery(rule);if(!enabled.IsSuccess)return Result<Unit>.Failure(enabled.Error);
+        }
         var hooks=session.GetService<IRegistrationApi>();if(!hooks.IsSuccess)return Result<Unit>.Failure(hooks.Error);
         var die=hooks.Value.RegisterHook(new HookDeclaration("FamiliarDie",runtime,"FamiliarDie","1"),PersonalDicePoints.Adjust,
             context=>api.Value.GetRunEffectAmount(context.Snapshot.Adventure,"Terrias/Familiars","RunDiceBonus"));

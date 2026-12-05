@@ -58,6 +58,7 @@ namespace Aura.Core.Companions
         {battleCards=cards;battleEffects=effects;controllers=companions;benefits=careers;}
         private void AttachBattle()
         {
+            AttachOwnerRecovery();
             AttachFamiliarRescue();AttachFamiliarSettlement();AttachFamiliarHits();scopes.Changed+=OpenFamiliarBattle;scopes.Released+=ReleaseFamiliarBattle;
             network.Ticked+=PumpStatusBenefits;battleEffects.OriginalEnemyRetiring+=FamiliarEnemyRetiring;scopes.Released+=CloseStatusBenefits;
             benefits.OriginalStatusLimit=OriginalStatusLimit;scopes.Released+=CloseStatusLimit;
@@ -65,6 +66,7 @@ namespace Aura.Core.Companions
         }
         private void DisposeBattle()
         {
+            DetachOwnerRecovery();
             scopes.Changed-=OpenFamiliarBattle;scopes.Released-=ReleaseFamiliarBattle;
             network.Ticked-=ReconcileBattleMarkers;battleEffects.OriginalStatusStarted-=BeginFamiliarStatus;
             network.Ticked-=PumpStatusBenefits;battleEffects.OriginalEnemyRetiring-=FamiliarEnemyRetiring;scopes.Released-=CloseStatusBenefits;statusRules.Clear();pendingStatus.Clear();statusRoundClaims.Clear();
