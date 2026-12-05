@@ -23,6 +23,7 @@ namespace Aura.Core.Combat.Careers
             internal FightManager Fight=null!;
             internal ScopeRef Scope;
             internal bool Settled;
+            internal readonly HashSet<string> OpenedMembers=new HashSet<string>(StringComparer.Ordinal);
             internal readonly HashSet<string> RemoteStarts=new HashSet<string>(StringComparer.Ordinal);
         }
         private sealed class FieldBody
@@ -116,13 +117,15 @@ namespace Aura.Core.Combat.Careers
             var fight=FightManager.Instance;
             if(fight!=null&&!fight.IsFake&&fight.statuses!=null)ReadExistingRoundBuffs(fight);
             if(fight==null||fight.IsFake||!fight.isServer||!IsFieldAuthority||fight.fightType!=FightType.Player||
-                NativeTurn.GetValue(fight) is not Fight_PlayerTurn turn||!nativeFieldTurns.TryGetValue(turn,out var armed)||armed.Settled||
+                NativeTurn.GetValue(fight) is not Fight_PlayerTurn turn||!nativeFieldTurns.TryGetValue(turn,out var armed)||
                 !ReferenceEquals(armed.Fight,fight)||!scopes.IsLive(armed.Scope)||!cards.Current.Equals(armed.Scope)||fight.statuses==null)return null;
             string actor=name.Substring("StartRound".Length);
             if(!fight.statuses.TryGetValue(actor,out var player)||player==null||!Living(fight,player)||
                 (fromNetwork?player.fatherObject is not OtherPlayer:!ReferenceEquals(player,FightPlayer.Instance?.Status)))return null;
             if(!fromNetwork&&player.state!=IStatusManager.State.Default)return null;
             if(fromNetwork&&!armed.RemoteStarts.Contains(actor)||FieldOwner(player)==null)return null;
+            if(armed.OpenedMembers.Add(actor))RecordMarkTurn(armed.Scope,actor);
+            if(armed.Settled)return null;
             // A skipped player never emits StartRound. The first actual player signal represents this team turn.
             armed.Settled=true;
             try

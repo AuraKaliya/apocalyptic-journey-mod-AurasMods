@@ -79,7 +79,8 @@ namespace Aura.Core.Adventure.Wallets
         }
         internal static int MoneyAfter(int before,int requestedGain,int multiplier)
         {
-            if(before<0||requestedGain<0)throw new InvalidDataException("Invalid gold reward or balance.");
+            if(before<0||(long)before+requestedGain<0)throw new InvalidDataException("The native wallet cannot accept this signed change.");
+            if(requestedGain<0)return before+requestedGain;
             long requested=Math.Min(int.MaxValue,(long)before+requestedGain);
             return (int)Math.Max(0,Math.Min(2147483646L,before+(requested-before)*multiplier/100));
         }

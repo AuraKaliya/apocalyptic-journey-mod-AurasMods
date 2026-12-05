@@ -156,6 +156,7 @@ namespace Aura.Core.Hosting.Modules
             Content.ResourcesChanged += Settings.ResourcesChanged;
             Choices = new ChoiceRouter(Scopes,log);
             Careers.ConfigureBoard(Choices,Random,Operations,Effects);
+            Careers.ConfigureDividends(Effects,Projections,CardWallets);
             Shops = new ShopService(Scopes, Operations, Registrations, Choices, dataRoot, log);
             Views = new ViewHost(Scopes,log);
             Modes.AttachOpeningPanel(Views.Bind(host),Choices.Bind(host),dataRoot);

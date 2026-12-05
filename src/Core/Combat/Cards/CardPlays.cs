@@ -90,7 +90,9 @@ namespace Aura.Core.Combat.Cards
             attempt.Paid=true;attempt.Before=before;attempt.After=after;attempt.Debit=before-after;
             if(attempt.NativeAdventure)
             {
-                attempt.WalletSources=CaptureWalletSources?.Invoke(attempt.Definition)??Array.Empty<string>();
+                attempt.WalletSources=(CaptureWalletSources?.Invoke(attempt.Definition)??Array.Empty<string>())
+                    .Concat(CaptureTradeSources?.Invoke(attempt.Battle.Scope,attempt.Battle.Owner,attempt.Play,attempt.Definition)??Array.Empty<string>())
+                    .Distinct(StringComparer.Ordinal).OrderBy(s=>s,StringComparer.Ordinal).ToArray();
                 attempt.ProgressionSources=CaptureProgressionSources?.Invoke(attempt.Battle.Scope,attempt.Battle.Owner,attempt.Play,attempt.Definition)??Array.Empty<string>();
             }
             attempt.Battle.Costs.Accepted(attempt.Cost,attempt.Play);

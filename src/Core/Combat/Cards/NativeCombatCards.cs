@@ -27,6 +27,7 @@ namespace Aura.Core.Combat.Cards
         private readonly Dictionary<string,string> adventureIds=new Dictionary<string,string>(StringComparer.Ordinal);
         private readonly HashSet<DataConfig> creating=new HashSet<DataConfig>();
         private int turn;
+        internal int NativeTurnNumber => turn;
         private int managed;
         internal NativeCombatCards(CombatCardService world)=>this.world=world;
         internal string? PhysicalSource(IScriptExecutor script)

@@ -33,6 +33,13 @@ namespace Aura.Core.Adventure.Wallets
                 var profile=Singleton<GameRuntimeData>.Instance;
                 if(profile==null||profile.PlayerId!=o.Profile||host.LocalPlayer.Id!=o.Actor)throw new InvalidDataException("The original personal profile is unavailable.");
                 var person=journal.ReadPerson(o,profile.PlayerId);
+                if(o.FromSettlement)
+                {
+                    if(!person.GoldStarted||person.GoldPrimary!=o.GoldPrimary||person.Terms!=o.Terms())
+                        throw new InvalidDataException("The original damage dividend has no matching personal gold notification.");
+                    localReasons.Remove(o.Id);
+                    return null;
+                }
                 if(!person.TruthComplete||person.Terms!=o.Terms()||person.TruthProof!=o.TruthSeal||person.TruthProof!=WalletNative.TruthStamp(o,person.TruthBefore,person.TruthAfter)||
                     !profile.Variables.TryGetValue(o.Field,out var live)||live!=o.TruthSeal||WalletNative.Marker(WalletNative.ReadProfile(profile).Data["Variables"],o.Field)!=o.TruthSeal)
                     throw new InvalidDataException("The original player truth receipt, native file or loaded profile has been rolled back or differs.");

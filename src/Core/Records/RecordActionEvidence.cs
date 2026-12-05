@@ -104,6 +104,7 @@ namespace Aura.Core.Records
                     !slot.Targets.TryGetValue(payment.Target.InstanceId,out var target)||target.Generation!=payment.Target.Generation)continue;
                 var action=companions.ConfirmedRecordAction(payment.Actor,claim.Action,claim.Sender,claim.Card,tag.Room,tag.Generation);
                 if(action==null)continue;
+                companions.ConfirmDamageOwner(payment.Actor.Battle,original.OperationId,original.StepId,action);
                 var attributed=Fact(RecordEventKind.AttributionResolved,original.OperationId,"attribution/"+original.StepId);
                 attributed.AttributionSourceSequence=original.Sequence;attributed.ActionId=action.ActionId;attributed.OwnerId=action.OriginalOwner?.Id;
                 attributed.ControllerId=action.Controller?.Id;attributed.CompanionId=action.Individual;attributed.ExecutorId=payment.Actor.InstanceId;

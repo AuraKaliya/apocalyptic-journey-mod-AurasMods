@@ -13,6 +13,9 @@ namespace Aura.Core.Adventure.Wallets
     {
         public int Schema=1;
         public string Id="",Host="",Save="",Actor="",Provider="",LocalId="",Version="",Card="",Play="",Profile="";
+        public string SettlementOperation="",SettlementStep="",Trade="";
+        public int TradeBefore;
+        internal bool FromSettlement=>!string.IsNullOrEmpty(SettlementOperation);
         public int Step,Gold,Truth,MoneyBefore,Multiplier,MoneyAfter,TruthBefore,Proposal;
         public int? GoldPrimary,GoldAfterCallbacks,ActualTruth;
         public long Sequence;
@@ -21,15 +24,17 @@ namespace Aura.Core.Adventure.Wallets
         public CardWalletStatus Status;
         public string GoldSeal="",GoldBaseline="",TruthSeal="",Reason="",PreviousReservation="",PreviousRoleReservation="";
         internal string Field=>"Aura.Core.CardWallet."+Id;
-        internal string Identity()=>Hash(new[]{Host,Save,Actor,Provider,LocalId,Card,Play,Step.ToString(CultureInfo.InvariantCulture)});
+        internal string Identity()=>FromSettlement?
+            Hash(new[]{"damage-dividend",Host,Save,Actor,Provider,LocalId,SettlementOperation,SettlementStep}):
+            Hash(new[]{Host,Save,Actor,Provider,LocalId,Card,Play,Step.ToString(CultureInfo.InvariantCulture)});
         internal string Terms()=>Hash(new[]{Id,Version,Profile,Proposal.ToString(CultureInfo.InvariantCulture),Gold.ToString(CultureInfo.InvariantCulture),
             Truth.ToString(CultureInfo.InvariantCulture),MoneyBefore.ToString(CultureInfo.InvariantCulture),Multiplier.ToString(CultureInfo.InvariantCulture),MoneyAfter.ToString(CultureInfo.InvariantCulture)});
         internal static string Hash(IEnumerable<string> values)=>AtomicFileStore.Key(JsonConvert.SerializeObject(values));
         internal bool Valid()=>Schema==1&&WalletNative.Digest(Id)&&Id==Identity()&&WalletNative.Digest(Save)&&!string.IsNullOrEmpty(Host)&&!string.IsNullOrEmpty(Actor)&&
             !string.IsNullOrEmpty(Provider)&&!string.IsNullOrEmpty(LocalId)&&!string.IsNullOrEmpty(Card)&&!string.IsNullOrEmpty(Version)&&
-            Guid.TryParseExact(Play,"N",out _)&&Step>0&&Gold>=0&&Truth>=0&&(Gold>0||Truth>0)&&Enum.IsDefined(typeof(CardWalletStatus),Status);
+            (FromSettlement?SettlementStep.Length>0&&Truth==0&&(Gold>0||WalletNative.Digest(Trade)):Guid.TryParseExact(Play,"N",out _))&&Step>0&&(Gold>=0||WalletNative.Digest(Trade))&&Truth>=0&&(Gold!=0||Truth>0||WalletNative.Digest(Trade))&&Enum.IsDefined(typeof(CardWalletStatus),Status);
         internal CardWalletReceipt Receipt(string? reason=null)=>new CardWalletReceipt(Id,Actor,Save,Play,Step,Card,
-            reason!=null?CardWalletStatus.NeedsReconciliation:Status,Gold,Truth,Proposal==0?null:MoneyBefore,Proposal==0?null:MoneyAfter,GoldPrimary-MoneyBefore,GoldAfterCallbacks,ActualTruth,reason??Reason);
+            reason!=null?CardWalletStatus.NeedsReconciliation:Status,Gold,Truth,Proposal==0?null:MoneyBefore,Proposal==0?null:MoneyAfter,GoldPrimary-MoneyBefore,GoldAfterCallbacks,ActualTruth,reason??Reason,SettlementOperation,SettlementStep);
     }
     internal sealed class PersonalWalletOrder
     {

@@ -13,7 +13,7 @@ namespace Aura.Core.Adventure.Wallets
         private void HostStep(SaveInfo save,WalletOrder o)
         {
             if(!Authority||!ReferenceEquals(save,WalletNative.CurrentSave())||o.Save!=WalletNative.SaveId(save)||o.Host!=host.LocalPlayer.Id)return;
-            if(o.Proposal==0)return;
+            if(o.Status==CardWalletStatus.Cancelled||o.Proposal==0)return;
             var disk=WalletNative.ReadAdventure(save);string? world=WalletNative.WorldMarker(disk,o),role=WalletNative.RoleMarker(disk,o);
             var held=WalletNative.HostRole(o.Actor);string? live=null;held?.SpecialVarMap?.TryGetValue(o.Field,out live);
             if(o.Status==CardWalletStatus.AwaitingOwner)
@@ -66,11 +66,19 @@ namespace Aura.Core.Adventure.Wallets
             if(!Authority&&replicaErrors.TryGetValue(o.Id,out var upstream))throw new InvalidDataException(upstream);
             if(Authority&&WalletNative.CurrentSave() is SaveInfo save&&WalletNative.SaveId(save)!=o.Save)return;
             if(o.Profile.Length>0&&o.Profile!=profile.PlayerId)throw new InvalidDataException("The original player's profile is not loaded.");
+            if(o.Trade.Length!=0&&(o.Status==CardWalletStatus.AwaitingOwner||o.Status==CardWalletStatus.GoldAuthorized))
+            {
+                var original=journal.ReadPerson(o,profile.PlayerId);
+                if(!original.GoldStarted&&(!TradeReady(o.Trade)||(int)role.Money!=o.TradeBefore))
+                {
+                    Send(adventure,o,new Report{Kind="cancel-trade",Profile=profile.PlayerId,Terms=o.Terms()});return;
+                }
+            }
             if(o.Status==CardWalletStatus.AwaitingOwner)
             {
                 if(o.Proposal>0)return;
-                var disk=WalletNative.ReadProfile(profile);int truth=profile.Truth;
-                if(WalletNative.ProfileTruth(disk)!=truth||truth<0||(long)truth+o.Truth>int.MaxValue)
+                int truth=o.FromSettlement?0:profile.Truth;
+                if(!o.FromSettlement&&(WalletNative.ProfileTruth(WalletNative.ReadProfile(profile))!=truth||truth<0||(long)truth+o.Truth>int.MaxValue))
                     throw new InvalidDataException("The truth wallet is unsaved, unavailable or cannot accept this award.");
                 if(!Authority)PlayerManager.Instance?.CmdSyncRoleTable(role);
                 Send(adventure,o,new Report{Kind="ready",Profile=profile.PlayerId,Before=role.Money,Multiplier=role.MoneyMultiplier,TruthBefore=truth});return;
@@ -122,6 +130,11 @@ namespace Aura.Core.Adventure.Wallets
                 var original=WalletNative.ReadAdventure(WalletNative.CurrentSave()!);
                 if(WalletNative.WorldMarker(original,o)!=Sealed(o,mark!)||WalletNative.RoleMarker(original,o)!=mark)
                     throw new InvalidDataException("The upstream adventure has no persisted matching gold proof.");
+            }
+            if(o.FromSettlement)
+            {
+                Send(adventure,o,new Report{Kind="gold-final",Profile=profile.PlayerId,Terms=o.Terms(),Seal=o.GoldSeal});
+                return;
             }
             FinishTruth(adventure,o,person,profile);
         }

@@ -92,6 +92,18 @@ namespace Aura.Core.Adventure.Wallets
                 WalletNative.CurrentSave() is not Data.Save.SaveInfo save||WalletNative.SaveId(save)!=o.Save||
                 network.CurrentMembership.Connected&&!network.CurrentMembership.Members.Contains(sender))return Fail("The original authenticated adventure reward is unavailable.");
             if(o.Profile.Length>0&&o.Profile!=r.Profile)return Fail("The native player profile changed.");
+            if(r.Kind=="cancel-trade")
+            {
+                if(!WalletNative.Digest(o.Trade)||o.GoldReported||o.Status!=CardWalletStatus.AwaitingOwner&&o.Status!=CardWalletStatus.GoldAuthorized&&o.Status!=CardWalletStatus.Cancelled)
+                    return Fail("The original trade is already executing.");
+                if(o.Status==CardWalletStatus.GoldAuthorized)
+                {
+                    var evidence=WalletNative.ReadAdventure(save);
+                    if(WalletNative.WorldMarker(evidence,o)!=Prepared(o)||WalletNative.RoleMarker(evidence,o)!=WalletNative.RoleReservation(o))
+                        return Fail("The native wallet cannot prove the trade was unwritten.");
+                }
+                return Ok();
+            }
             if(r.Kind=="ready")
             {
                 if(o.Proposal>0)return o.MoneyBefore==r.Before&&o.Multiplier==r.Multiplier?Ok():Fail("The personal preflight differs from the original.");
@@ -117,6 +129,12 @@ namespace Aura.Core.Adventure.Wallets
                 if(o.GoldReported)return o.GoldPrimary==r.Primary?Ok():Fail("The original native gold amount conflicts.");
                 return o.Status==CardWalletStatus.GoldAuthorized?Ok():Fail("Gold is not authorized in this phase.");
             }
+            if(o.FromSettlement)
+            {
+                if(r.Kind!="gold-final"||o.Status!=CardWalletStatus.GoldSealed&&o.Status!=CardWalletStatus.Completed||r.Seal!=o.GoldSeal)return Fail("The original settlement gold receipt differs.");
+                RequireSavedGold(o,WalletNative.ReadAdventure(save));
+                return Ok();
+            }
             if(r.Kind!="truth"||o.Status!=CardWalletStatus.GoldSealed&&o.Status!=CardWalletStatus.Completed||r.TruthBefore<0||
                 (long)r.TruthAfter-r.TruthBefore!=o.Truth||r.Seal!=WalletNative.TruthStamp(o,r.TruthBefore,r.TruthAfter))return Fail("The original truth seal or amount differs.");
             var disk=WalletNative.ReadAdventure(save);
@@ -129,7 +147,9 @@ namespace Aura.Core.Adventure.Wallets
         private void Receive(string sender,Report r)
         {
             var o=orders[r.Id];
-            if(r.Kind=="ready"&&o.Proposal==0)
+            if(r.Kind=="cancel-trade"&&o.Status!=CardWalletStatus.Cancelled)
+            {o.Status=CardWalletStatus.Cancelled;o.Reason="原出牌、原回合或本人钱包前值已变化，本单未扣付。";Persist(o);}
+            else if(r.Kind=="ready"&&o.Proposal==0)
             {
                 o.Profile=r.Profile;o.MoneyBefore=r.Before;o.Multiplier=r.Multiplier;o.MoneyAfter=WalletNative.MoneyAfter(r.Before,o.Gold,r.Multiplier);
                 o.TruthBefore=r.TruthBefore;o.Proposal=1;Persist(o);
@@ -142,6 +162,8 @@ namespace Aura.Core.Adventure.Wallets
                 o.MoneyAfter=WalletNative.MoneyAfter(r.Before,o.Gold,r.Multiplier);o.TruthBefore=r.TruthBefore;o.Proposal=checked(o.Proposal+1);
                 o.Status=CardWalletStatus.AwaitingOwner;o.OriginalGoldBaseline=false;Persist(o);
             }
+            else if(r.Kind=="gold-final"&&o.FromSettlement&&o.Status==CardWalletStatus.GoldSealed)
+            {o.ActualTruth=0;o.Status=CardWalletStatus.Completed;Persist(o);}
             else if(r.Kind=="truth"&&o.Status==CardWalletStatus.GoldSealed)
             {o.TruthBefore=r.TruthBefore;o.ActualTruth=r.TruthAfter-r.TruthBefore;o.TruthSeal=r.Seal;o.Status=CardWalletStatus.Completed;Persist(o);}
             next=DateTime.MinValue;

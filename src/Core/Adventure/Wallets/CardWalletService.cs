@@ -141,7 +141,7 @@ namespace Aura.Core.Adventure.Wallets
                     var save=WalletNative.CurrentSave();if(save==null)return;EnsureHost(save);PersistAdmissions();
                     foreach(var unsaved in unsealedJournal.ToArray())if(orders.TryGetValue(unsaved,out var original))Persist(original);
                     PollCompleted(save);
-                    foreach(var row in orders.Values.Where(o=>o.Status!=CardWalletStatus.Completed).OrderBy(o=>o.Sequence).GroupBy(o=>o.Actor).Select(g=>g.First()).ToArray())
+                    foreach(var row in orders.Values.Where(o=>o.Status!=CardWalletStatus.Completed&&o.Status!=CardWalletStatus.Cancelled).OrderBy(o=>o.Sequence).GroupBy(o=>o.Actor).Select(g=>g.First()).ToArray())
                     {
                         try{if(unsealedJournal.Contains(row.Id))Persist(row);HostStep(save,row);if(row.Actor==host.LocalPlayer.Id)PersonalStep(active,row);}
                         catch(Exception e){if(row.OriginalGoldBaseline){row.OriginalGoldBaseline=false;network.ProjectionsChanged();}Issue(row.Id,e.GetBaseException().Message);}
@@ -149,7 +149,7 @@ namespace Aura.Core.Adventure.Wallets
                 }
                 else if(replicaScope.Equals(active))
                 {
-                    var original=replica.Values.Where(o=>o.Status!=CardWalletStatus.Completed&&o.Actor==host.LocalPlayer.Id).OrderBy(o=>o.Sequence).FirstOrDefault();
+                    var original=replica.Values.Where(o=>o.Status!=CardWalletStatus.Completed&&o.Status!=CardWalletStatus.Cancelled&&o.Actor==host.LocalPlayer.Id).OrderBy(o=>o.Sequence).FirstOrDefault();
                     if(original!=null)try{PersonalStep(active,original);}catch(Exception e){Issue(original.Id,e.GetBaseException().Message);}
                 }
             }

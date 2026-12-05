@@ -54,7 +54,7 @@ namespace Aura.Core.Combat.Careers
         }
         private readonly List<Func<bool>> waitingForHand=new List<Func<bool>>();
         internal void ConfigureBoard(ChoiceRouter choices,RandomStreams random,OperationCoordinator ledger,CombatEffectsService effects)
-        {choiceRouter=choices;streams=random;transactions=ledger;cards.CareerPrices=Prices;boardEffects=effects;effects.RecordOutcome+=OnSettledBuff;ConfigurePartyCards();ConfigureFields();
+        {choiceRouter=choices;streams=random;transactions=ledger;cards.CareerPrices=Prices;boardEffects=effects;effects.RecordOutcome+=OnSettledBuff;ConfigurePartyCards();ConfigureFields();ConfigureTargetedSkills();ConfigureTradeCommands();
             cards.CareerPhysicalTags=id=>cards.Current is ScopeRef scope&&physicalTags.TryGetValue((scope,id),out var overlay)?
                 overlay.Sources.Values.SelectMany(s=>s.Tags).Distinct(StringComparer.Ordinal).ToArray():Array.Empty<string>();}
         private static CareerBuffPolarity Polarity(string id)

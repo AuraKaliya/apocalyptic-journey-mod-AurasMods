@@ -41,6 +41,7 @@ namespace Aura.Core.Combat.Cards
             internal readonly Dictionary<OperationId,CardPlayReceipt> Plays=new Dictionary<OperationId,CardPlayReceipt>();
             internal readonly Dictionary<OperationId,CardMutationReceipt> Mutations=new Dictionary<OperationId,CardMutationReceipt>();
             internal readonly Dictionary<string,List<(OperationId op,int line)>> Pending=new Dictionary<string,List<(OperationId,int)>>(StringComparer.Ordinal);
+            internal readonly Dictionary<string,string> HandArrivals=new Dictionary<string,string>(StringComparer.Ordinal);
             internal readonly List<Deferred> Waiting=new List<Deferred>();
             internal bool Draining;
             internal Battle(ScopeRef scope,OwnerRef owner,CostLedger costs){Scope=scope;Owner=owner;Costs=costs;}

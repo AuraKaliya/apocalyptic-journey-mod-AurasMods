@@ -14,7 +14,7 @@ namespace Aura.Core.Api.Adventure.Wallets
         public CardWalletRewardDefinition(string localId,string nativeCard,string version,int gold,int truth)
         {LocalId=localId;NativeCard=nativeCard;Version=version;Gold=gold;Truth=truth;}
     }
-    public enum CardWalletStatus { AwaitingOwner, GoldAuthorized, SavingGold, GoldSealed, Completed, NeedsReconciliation }
+    public enum CardWalletStatus { AwaitingOwner, GoldAuthorized, SavingGold, GoldSealed, Completed, NeedsReconciliation, Cancelled }
     public sealed class CardWalletReceipt
     {
         public string Operation {get;}
@@ -32,9 +32,11 @@ namespace Aura.Core.Api.Adventure.Wallets
         public int? GoldBalanceAfterCallbacks {get;}
         public int? ActualTruth {get;}
         public string Reason {get;}
+        public string SettlementOperation {get;}
+        public string SettlementStep {get;}
         internal CardWalletReceipt(string op,string player,string save,string play,int step,string definition,CardWalletStatus status,
-            int gold,int truth,int? before,int? calculated,int? actualGold,int? afterCallbacks,int? actualTruth,string reason)
-        {Operation=op;Player=player;Save=save;Play=play;Step=step;Definition=definition;Status=status;RequestedGold=gold;RequestedTruth=truth;GoldBefore=before;CalculatedGoldBalance=calculated;ActualGold=actualGold;GoldBalanceAfterCallbacks=afterCallbacks;ActualTruth=actualTruth;Reason=reason;}
+            int gold,int truth,int? before,int? calculated,int? actualGold,int? afterCallbacks,int? actualTruth,string reason,string settlementOperation="",string settlementStep="")
+        {Operation=op;Player=player;Save=save;Play=play;Step=step;Definition=definition;Status=status;RequestedGold=gold;RequestedTruth=truth;GoldBefore=before;CalculatedGoldBalance=calculated;ActualGold=actualGold;GoldBalanceAfterCallbacks=afterCallbacks;ActualTruth=actualTruth;Reason=reason;SettlementOperation=settlementOperation;SettlementStep=settlementStep;}
     }
     public interface ICardWalletRewardApi
     {

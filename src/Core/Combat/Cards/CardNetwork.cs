@@ -45,6 +45,7 @@ namespace Aura.Core.Combat.Cards
         internal event Action<ScopeRef,PublicCardPlay>? RecordPayment;
         internal Func<string,string[]>? CaptureWalletSources;
         internal Func<ScopeRef,OwnerRef,string,string,string[]>? CaptureProgressionSources;
+        internal Func<ScopeRef,OwnerRef,string,string,string[]>? CaptureTradeSources;
         internal Func<ScopeRef,string,bool>? ReadOriginalHandCondition;
         internal Func<ScopeRef,string,string?>? ReadOriginalOwnerObservations;
         internal Action<ScopeRef,OwnerRef,string,string>? ReceiveOriginalOwnerObservations;

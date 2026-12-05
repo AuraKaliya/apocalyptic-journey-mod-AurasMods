@@ -38,3 +38,12 @@ dusk_afterheat_recovery_trait,,,,0,0,0,1,Mods/Terrias/ModResource/Images/Buff/Te
 star_clay_body,,,,0,0,0,9,Mods/Terrias/ModResource/Images/Buff/Loneer/renkui_1,能力,3,,,,FALSE
 sandrone_cat_trait,,,,0,0,0,1,Mods/Terrias/ModResource/Images/Buff/GenshinImpact/哥！伦！比！娅！,特性,2,,,,FALSE
 star_clay_doll_trait,,,,0,0,0,1,Mods/Terrias/ModResource/Images/Buff/Loneer/renkui_1,特性,2,,,,FALSE
+false_gold,,,,0,0,0,2147483647,Icon/Buff/金矿,能力,2,,,,FALSE
+debt_due_1,,,,0,0,0,2147483647,Icon/Buff/莉莉丝契约,能力,2,,,,FALSE
+debt_due_2,,,,0,0,0,2147483647,Icon/Buff/莉莉丝契约,能力,2,,,,FALSE
+debt_due_3,,,,0,0,0,2147483647,Icon/Buff/莉莉丝契约,能力,2,,,,FALSE
+golden_potential_zero,,,,0,0,0,1,Icon/Buff/空想,能力,1,,,,FALSE
+golden_potential_k,,,,0,0,0,1,Icon/Buff/白银委托,能力,2,,,,FALSE
+golden_potential_m,,,,0,0,0,1,Icon/Buff/翠玉委托,能力,3,,,,FALSE
+golden_potential_b,,,,0,0,0,1,Icon/Buff/金矿,能力,4,,,,FALSE
+*olimya_goldenized,,,,1,0,0,1,Mods/Terrias/ModResource/Images/Buff/Terrias/黄金化,负面,3,,,,FALSE

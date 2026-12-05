@@ -48,7 +48,7 @@ namespace Aura.Core.Adventure.Wallets
         }
         internal static void Add(RoleTable role,int requested,Action<int> capture)
         {
-            if(!Available||requested<0)throw new InvalidOperationException("The original native gold observer is unavailable.");
+            if(!Available||(long)(int)role.Money+requested<0)throw new InvalidOperationException("The original native gold observer is unavailable.");
             if(requested==0){capture(role.Money);return;}
             var previous=active;var span=new Span{Role=role,Capture=capture};active=span;
             try

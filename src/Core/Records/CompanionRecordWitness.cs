@@ -9,6 +9,9 @@ namespace Aura.Core.Companions
     internal sealed partial class CompanionProjectionService
     {
         internal event Action<ScopeRef,string>? OriginalRecordSlot;
+        internal event Action<ScopeRef,string,string,CompanionActionFact>? VerifiedDamageOwner;
+        internal void ConfirmDamageOwner(ScopeRef battle,string operation,string step,CompanionActionFact action)
+            =>VerifiedDamageOwner?.Invoke(battle,operation,step,action);
         internal static CompanionActionFact? SendingRecordAction(string instance)=>
             currentAction?.Unit.InstanceId==instance?currentAction:null;
 

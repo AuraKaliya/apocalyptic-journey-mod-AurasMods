@@ -749,3 +749,7 @@ Core API 0.1.23 的场地声明可登记真实团队开轮的状态与同目标�
 Core API 0.1.25 的 `Adventure.CareerProgression` 按提供者、本地轨道 ID 和原冒险玩家维护成长。第三方通过 `ICareerProgressionApi.RegisterTrack` 登记自己的来源卡、显示状态、职业分支与后备分支。声明包含各层收益、触发时点、原接受者、场地与数值基准；完整等价重申复用原修订，变更与撤销需提供修订。来源卡和显示状态各自只可属于一条轨道，具体卡包与掉率仍由原生候选决定。
 
 来源卡脚本调用 `CareerScriptBridge.Progress(self)`。Core 从真实施法者、执行器和付款取得同一出牌及步骤，房主原子保存个人晋阶。职业规则可在原房主回调中通过 `ICareerProgressionSource.ReadRank` 查询原行动者的等级，通过 `PublishRankSignal` 提交已声明的具名时点。当前战斗的等级和原冒险中本人的晋阶前后值分别用 `GetOwnTrack`、`GetOwnAdvance` 读取。缺源、过期、非原拥有者、不支持的旧结构均有明确结果。[公开类型](../../src/Core/Public/Combat/Careers/CareerProgression.cs) · [两套命座的接入](../Terrias内容/哥伦比娅与归家的月亮.md)
+
+## 职业钱包和真实伤害的续步
+
+`ICareerReactionApi` 允许显式登记收入与支出返还、真实伤害分红、目标技能、具名冒险金币交易。交易声明决定固定项、钱包及状态除数、折抵状态、付款方向及是否以真钱余额为限。Core 按原人受理顺序计算金额，核验有效原牌效果或真实抽牌轮，并读回真钱结果。`ICareerTradeTurn.SettleGold` 的回调包含同一原单的请求额、钱包前后值与原状态。`IsOriginalPlayerTurn` 核对本体轮次，`HandArrival` 区别同一物理牌的不同入手。注册变更后，已付款动作沿原声明完成。参见[奥莉米娅结算](../Terrias内容/奥莉米娅与虚假的黄金梦.md)。

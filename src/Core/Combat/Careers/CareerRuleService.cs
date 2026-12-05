@@ -64,6 +64,7 @@ namespace Aura.Core.Combat.Careers
         internal void Attach()
         {
             CareerScriptBridge.Current=this;
+            AttachWalletRebates();
             ModHookRegistry.AddAfter("BuffBarUI.AddBuff",BuffBarChanged);
             ModHookRegistry.AddAfter("BuffBarUI.RemoveBuff",BuffBarChanged);
             ModHookRegistry.AddAfter("BuffItemConfig.set_Level",BuffLevelChanged);
@@ -230,12 +231,12 @@ namespace Aura.Core.Combat.Careers
             if(battle.HasValue&&FightManager.Instance!=null&&FightManager.Instance.fightType!=FightType.Win&&FightManager.Instance.fightType!=FightType.Escape&&
                 FightManager.Instance.fightType!=FightType.Loss&&FightPlayer.Instance?.Status!=null&&RoleTable.Instance?.Career?.scriptExecutor is ScriptExecutor c&&ReferenceEquals(c.Self,FightPlayer.Instance.Status))
                 foreach(var d in declarations.Values.ToArray()){var a=Ensure(d,c);a.Battle??=battle;}
-            TickNetwork();
+            TickNetwork();UpdateWalletPreviews();TickTargetedSkills();TickGoldTrades();
         }
         private void Released(ScopeRef scope)
         {
             ReleaseRanks(scope);
-            ReleaseFields(scope);ReleasePower(scope);
+            ReleaseReactions(scope);ReleaseFields(scope);ReleasePower(scope);
             foreach(var a in active.Values.Where(a=>a.Battle?.Equals(scope)==true).ToArray())End(a);ReleaseNetwork(scope);ReleasePartyCards(scope);dirtyBoards.Remove(scope);
         }
         private void End(Active a){active.Remove(a.Rule.Spec.Career);a.Ended=true;EventCenter.Instance?.Clear(a);}
@@ -244,7 +245,8 @@ namespace Aura.Core.Combat.Careers
             cards.RecordPayment-=CaptureRankPlay;cards.CaptureProgressionSources=null;scopes.Changed-=RankScopeChanged;rankProjection?.Dispose();rankHistoryProjection?.Dispose();
             foreach(var s in rankRoster.Keys.Select(k=>k.Scope).Concat(rankPublic.Keys.Select(k=>k.Scope)).Distinct().ToArray())ReleaseRanks(s);
             rankTracks.Clear();
-            CloseFields();
+            tradeHooks?.UnpatchAll(TradePatch);reactions.Clear();moneyPreviewCards.Clear();initializingWallets.Clear();
+            CloseReactionDamage();CloseFields();
             if(ReferenceEquals(CareerScriptBridge.Current,this))CareerScriptBridge.Current=null;
             cards.CareerPrices=null;
             cards.CareerPhysicalTags=null;
