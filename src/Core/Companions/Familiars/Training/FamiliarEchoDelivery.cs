@@ -22,7 +22,10 @@ internal sealed partial class FamiliarSelectionService
     private sealed class EchoOrder
     {
         internal EchoPermit Permit=null!;
-        internal HitOpportunity Offer=null!;
+        internal ScopeRef Scope;
+        internal StatusManager Source=null!,Enemy=null!;
+        internal Func<bool> Valid=null!;
+        internal string Parent="",Step="";
         internal string Native="";
         internal bool Terminal;
     }
@@ -50,7 +53,8 @@ internal sealed partial class FamiliarSelectionService
         if(birth.Length==0){Report(original.Owner.Member,"echo original enemy unavailable "+order);return;}
         var p=new EchoPermit{Id=order,Primary=original.Nonce,Member=original.Owner.Member,Enemy=original.Enemy.InstanceId,Birth=birth,
             Room=m.RoomId,Members=m.Generation,Type=rule.Spec.DamageType,Trait=trait,Requested=amount};
-        remoteEchoes[order]=new EchoOrder{Permit=p,Offer=original};network.ProjectionsChanged();
+        remoteEchoes[order]=new EchoOrder{Permit=p,Scope=original.Fight.Scope,Source=original.Source,Enemy=original.Enemy,Valid=()=>InOriginalHit(original),
+            Parent=original.Fact.Operation.Value,Step=original.Fact.Step.Value};network.ProjectionsChanged();
         log("event=familiar.hit-echo-authorized order="+order+" member="+p.Member+" target="+p.Enemy+" amount="+amount+
             " parent="+original.Fact.Operation.Value+" step="+original.Fact.Step.Value);
     }
@@ -58,7 +62,7 @@ internal sealed partial class FamiliarSelectionService
     {
         var result=new Dictionary<string,string>(StringComparer.Ordinal);
         if(scope.Kind!=ScopeKind.Battle||!scopes.IsAuthority)return result;
-        foreach(var pair in remoteEchoes.Where(x=>x.Value.Offer.Fight.Scope.Equals(scope)&&!x.Value.Terminal&&x.Value.Permit.Member==member))
+        foreach(var pair in remoteEchoes.Where(x=>x.Value.Scope.Equals(scope)&&!x.Value.Terminal&&x.Value.Permit.Member==member))
             result[pair.Key]=JsonConvert.SerializeObject(pair.Value.Permit);
         return result;
     }
@@ -90,7 +94,7 @@ internal sealed partial class FamiliarSelectionService
         {
             foreach(var order in remoteEchoes.Values.Where(v=>!v.Terminal).ToArray())
             {
-                if(InOriginalHit(order.Offer)&&network.CurrentMembership.RoomId==order.Permit.Room&&network.CurrentMembership.Generation==order.Permit.Members)continue;
+                if(order.Valid()&&network.CurrentMembership.RoomId==order.Permit.Room&&network.CurrentMembership.Generation==order.Permit.Members)continue;
                 order.Terminal=true;network.ProjectionsChanged();
                 log("event=familiar.hit-echo-unavailable order="+order.Permit.Id+" reason=OriginalBattleMemberOrBodyEnded");
             }
@@ -130,7 +134,7 @@ internal sealed partial class FamiliarSelectionService
         Result<Unit> Valid(NetworkActionContext<EchoFailure> c)
         {
             var f=c.Payload;
-            if(f==null||!remoteEchoes.TryGetValue(f.Id,out var row)||!row.Offer.Fight.Scope.Equals(c.Scope)||row.Permit.Member!=c.Player.Id||
+            if(f==null||!remoteEchoes.TryGetValue(f.Id,out var row)||!row.Scope.Equals(c.Scope)||row.Permit.Member!=c.Player.Id||
                 row.Permit.Primary!=f.Primary||row.Permit.Room!=network.CurrentMembership.RoomId||row.Permit.Members!=network.CurrentMembership.Generation||
                 f.Reason is not ("OriginalCasterOrTargetEnded" or "OriginalTargetReplaced" or "NoOriginalNativeDispatch" or "OriginalDamageInterrupted"))
                 return TrainingFail<Unit>(CoreErrorCode.NotAuthorized,"原追加伤害的受理人或失败凭据不符。");
@@ -163,14 +167,14 @@ internal sealed partial class FamiliarSelectionService
     {
         if(!remoteEchoes.TryGetValue(order,out var original)||original.Terminal)return;
         original.Terminal=true;network.ProjectionsChanged();
-        log("event=familiar.hit-echo-settled order="+order+" parent="+original.Offer.Fact.Operation.Value+
-            " originalStep="+original.Offer.Fact.Step.Value+" effect="+result.Operation.Value+" effectStep="+result.Step.Value+
+        log("event=familiar.hit-echo-settled order="+order+" parent="+original.Parent+
+            " originalStep="+original.Step+" effect="+result.Operation.Value+" effectStep="+result.Step.Value+
             " member="+original.Permit.Member+" approved="+original.Permit.Requested+" input="+result.HitInput+
             " shield="+result.ShieldAbsorbed+" health="+result.HealthLost+" result="+result.Outcome);
     }
     private void ClearHitDeliveries(ScopeRef scope)
     {
-        foreach(var k in remoteEchoes.Where(x=>x.Value.Offer.Fight.Scope.Equals(scope)).ToArray())
+        foreach(var k in remoteEchoes.Where(x=>x.Value.Scope.Equals(scope)).ToArray())
         {
             if(!k.Value.Terminal)log("event=familiar.hit-echo-reconcile order="+k.Key+" reason=OriginalBattleEnded");
             remoteEchoes.Remove(k.Key);

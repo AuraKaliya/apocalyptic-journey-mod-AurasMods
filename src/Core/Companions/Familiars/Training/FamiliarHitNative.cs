@@ -165,7 +165,7 @@ internal sealed partial class FamiliarSelectionService
         bool targetProven=wire.Target.Length!=0&&wire.Target==hostTarget;
         if(wire.Order.Length!=0&&!targetProven)return false;
         if(wire.Order.Length!=0&&(!remoteEchoes.TryGetValue(wire.Order,out var expected)||expected.Terminal||
-            expected.Native.Length!=0||!InOriginalHit(expected.Offer)||expected.Offer.Source!=source||expected.Offer.Enemy!=enemy||
+            expected.Native.Length!=0||!expected.Valid()||expected.Source!=source||expected.Enemy!=enemy||
             values[3]!=expected.Permit.Type&&values[3]!="True"))return false;
         if(!admittedHitNonces.Add((scope,wire.Id)))return false;
         routedHits.Add(wire.Id,new RemoteHit{Scope=scope,Fight=battle.Original,Epoch=battle.Original.TempVarsMap,Source=source,Enemy=enemy,
@@ -182,7 +182,7 @@ internal sealed partial class FamiliarSelectionService
             source.Definition!=definition||!source.Values.SequenceEqual(args))return null;
         source.TargetProven=source.TargetProven&&ReferenceEquals(enemy,source.Enemy)&&source.Target==controllers.FamiliarHitTarget(source.Scope,enemy);
         if(source.Order.Length!=0&&(!source.TargetProven||!remoteEchoes.TryGetValue(source.Order,out var expected)||expected.Terminal||expected.Native!=wire.Id||
-            !InOriginalHit(expected.Offer)))return null;
+            !expected.Valid()))return null;
         // A genuine native hit may consume the original first-hit opportunity even when its target can no longer receive a managed effect.
         source.Enemy=enemy;
         routedHits.Remove(wire.Id);return source;

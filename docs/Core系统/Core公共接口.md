@@ -959,3 +959,9 @@ Companions.FamiliarTraining 提供 IFamiliarTrainingApi。提供者登记已发�
 ### 选择个人 JSON 原件
 
 对会话的 `ISystemFileApi` 查询可选接口 `IPlayerJsonFiles`，调用 `ChooseJson(scope, completed)`。本地可交互范围内，由玩家在系统对话框中选一个至多 2 MiB 的 UTF-8 JSON 对象。返回可取消的句柄，回调只交付原文件的显示名和内容。原模块释放、范围结束、本人身份变化会使请求失效。原件不进入房间投影。选择旧预设和选择工坊私有参考图共用 Core 的游戏线程回送及系统对话框。预设字段仍由 `ISettingsApi.PlanPresetImport`、`ApplyPreset` 和 `RequestSharedPreset` 处理，公开读写沿用原修订、权限和回执契约。
+
+### 攻击结束时的培养效果
+
+`IFamiliarAttackProgramApi` 绑定提供者原培养方案与具名效果。本人真实 `ScriptExecutor.Damage` 完成实名 `AttackDone` 时，固定本人、原敌实物和原生事件序号。房主核对该玩家的网络原事件及当局出发配置，按每人每方案的原序推进结算数。`AdditionalSettlements` 给每次追加结算指定伤害，`EveryCompletedSettlements` 在之前的追加伤害取得回执后，读取该份门槛效果受益人的实际生命。追加伤害支持不再触发本人攻击结束的原生 True 与 Dot 类型。
+
+每个追加步骤单独核对原执行器与敌方身体。同一方案的下一步等待上一笔原生受击回执，登记或接收顺序不改变分段顺序；战斗结束释放计数与未完成步骤。

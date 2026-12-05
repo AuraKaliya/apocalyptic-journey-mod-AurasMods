@@ -26,6 +26,13 @@ internal static class FamiliarTraining
         var json=new UTF8Encoding(false,true).GetString(bytes.Value).TrimStart('\uFEFF');
         var source=api.Value.Register(new FamiliarTrainingPlan("Familiars","1",json));
         if(!source.IsSuccess)return Result<Unit>.Failure(source.Error);
+        if(api.Value is not IFamiliarAttackProgramApi attacks)return Result<Unit>.Failure(CoreErrorCode.CapabilityUnavailable,"原攻击结算服务不可用。");
+        foreach(var rule in new[]{
+            new FamiliarAttackRule("Terrias/Familiars","CrowExtraSettlement","1",FamiliarAttackProgram.AdditionalSettlements,"True",5),
+            new FamiliarAttackRule("Terrias/Familiars","CrowEveryNthSettlementHpDamage","1",FamiliarAttackProgram.EveryCompletedSettlements,"True")})
+        {
+            var enabled=attacks.RegisterAttackRule(rule);if(!enabled.IsSuccess)return Result<Unit>.Failure(enabled.Error);
+        }
         foreach(var rule in new[]{
             new FamiliarRecoveryRule("Terrias/Familiars","NetherChaseRebirthBonus","1",FamiliarRecoveryKind.UnusedAtOpening,"SpecialBuff_meow","meowCount","1",
                 sourceBlessing:"blessing_39",originalGrant:"buff_rebirth",originalAmount:70),
