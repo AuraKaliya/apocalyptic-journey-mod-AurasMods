@@ -81,6 +81,10 @@ namespace Aura.Core.Hosting.Modules
                 services.Rewards.AttachNative();
                 services.Shops.AttachNative();
                 services.AttachCombat();
+                services.Modes.AttachNative();
+                services.Map.AttachNative();
+                services.Events.AttachNative();
+                services.SharedInventory.AttachNative();
             }
             if (isPlayer && active.Count != 0) services.NetworkActions.AttachMirror();
             if (isPlayer && active.Count != 0)

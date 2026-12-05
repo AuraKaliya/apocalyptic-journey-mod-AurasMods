@@ -1,0 +1,197 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Aura.Core.Api.Adventure.Modes;
+using Aura.Core.Api.Hosting;
+using Aura.Core.Api.Networking;
+using Aura.Core.Api.Operations;
+using Aura.Core.Api.Registration;
+using Aura.Core.Hosting.Modules;
+using Aura.Core.Registration;
+using Aura.Core.State.Transactions;
+using Aura.Foundation.Storage;
+using Newtonsoft.Json;
+
+namespace Aura.Core.Adventure.Modes
+{
+    internal sealed partial class AdventureModeService
+    {
+        internal const string Marker="Aura.Core.Mode";
+        internal static readonly string[] Bases={"Normal","Teach","Slot","Sublimation"};
+        private readonly ScopeCatalog scopes;
+        private readonly RegistrationRegistry registry;
+        private readonly OperationCoordinator operations;
+        private readonly SessionAccess host;
+        private readonly IOperationApi commands;
+        internal readonly Action<string> Log;
+        internal SessionAccess HostAccess=>host;
+        internal Result<IReadOnlyList<ModePlan>> ListHost()=>List(host,ActiveScope);
+        private readonly Dictionary<(string save,string owner),StartState> starts=new Dictionary<(string,string),StartState>();
+        private readonly Dictionary<(string save,string mode),ModePlan> frozen=new Dictionary<(string,string),ModePlan>();
+        private readonly Dictionary<(ScopeRef scope,string owner),StartResult> results=new Dictionary<(ScopeRef,string),StartResult>();
+        internal Func<string>? CurrentMode,SaveIdentity;
+        internal Func<StartSlot,string,bool>? IsDefinition;
+        private NativeModes? native;
+        private IAdventureModeApi? panelApi;
+        internal AdventureModeService(ScopeCatalog scopes,RegistrationRegistry registrations,OperationCoordinator operations,SessionAccess host,string dataRoot,Action<string> log)
+        {this.scopes=scopes;registry=registrations;this.operations=operations;this.host=host;Log=log;commands=operations.Bind(host);}
+        internal IAdventureModeApi Bind(SessionAccess access)=>new Bound(this,access,registry.Bind(access));
+        internal void AttachNative(){native??=new NativeModes(this);native.Attach();}
+        internal void CloseScope(ScopeRef scope)
+        {foreach(var k in results.Keys.Where(k=>k.scope.Equals(scope)).ToArray())results.Remove(k);}
+        internal void Close(){native?.Detach();CloseNetwork();starts.Clear();frozen.Clear();results.Clear();}
+        internal ScopeRef ActiveScope=>scopes.OfKind(ScopeKind.Adventure).LastOrDefault() is {Kind:ScopeKind.Adventure} adventure?adventure:
+            scopes.OfKind(ScopeKind.Lobby).LastOrDefault() is {Kind:ScopeKind.Lobby} lobby?lobby:scopes.Root;
+        private string Save {get{if(transport?.CurrentMembership.Connected==true&&!transport.CurrentMembership.IsHost&&replicaSave.Length!=0)return replicaSave;
+            var key=SaveIdentity?.Invoke();return string.IsNullOrEmpty(key)?replicaSave:key!;}}
+        private static bool Id(string? id)=>id!=null && id.Length>0 && id.Length<=96 && id.All(c=>c>='A'&&c<='Z'||c>='a'&&c<='z'||c>='0'&&c<='9'||c=='_'||c=='-');
+        private static string NativeId(string provider,string id)=>"AuraMode."+provider+"."+id;
+        internal static Result<Unit> Ok()=>Result<Unit>.Success(Unit.Value);
+        internal static Result<Unit> No(CoreErrorCode code,string why)=>Result<Unit>.Failure(code,why);
+        private static long Version(object data)=>Convert.ToInt64(AtomicFileStore.Key(JsonConvert.SerializeObject(data)).Substring(0,15),16)+1;
+        private static Result<Unit> ValidateSpec(ModeSpec? m)
+        {
+            if(m==null || !Id(m.LocalId)||string.IsNullOrWhiteSpace(m.Title)||m.Title.Length>160||!Bases.Contains(m.BaseMode)||
+                m.Sections.Count!=m.Sections.Select(s=>s?.Section).Distinct().Count()||m.StartFields.Count!=m.StartFields.Select(s=>s?.Slot).Distinct().Count())
+                return No(CoreErrorCode.InvalidInput,"Invalid or duplicate mode, section or start-field identity.");
+            foreach(var section in m.Sections)
+                if(section==null || !Enum.IsDefined(typeof(ModeSection),section.Section)||!Enum.IsDefined(typeof(ModeBehavior),section.Behavior)||
+                    (section.Behavior!=ModeBehavior.Inherit && section.Section!=ModeSection.Opening && !Id(section.Handler)))
+                    return No(CoreErrorCode.InvalidInput,"The section needs a real handler for its modified or replaced branch.");
+            foreach(var field in m.StartFields)
+            {
+                if(field==null||!Enum.IsDefined(typeof(StartSlot),field.Slot)||!Enum.IsDefined(typeof(ModeBehavior),field.Behavior)||
+                    field.Behavior==ModeBehavior.Inherit || field.Options.Count>100 || field.Options.Count!=field.Options.Select(o=>o?.Id).Distinct().Count()||
+                    field.DefaultOption!=null&&!field.Options.Any(o=>o.Id==field.DefaultOption) || field.DrawIfUnselected&&field.Options.All(o=>o.Weight==0) ||
+                    field.Required&&field.Options.Count==0)
+                    return No(CoreErrorCode.InvalidInput,"Missing, empty, or ambiguous start field "+field?.Slot+".");
+                foreach(var o in field.Options)
+                    if(o==null||!Id(o.Id)||o.Weight<0||o.Weight>1000000||o.Definitions.Count>150||o.Definitions.Any(d=>!Id(d))||
+                        (field.Slot==StartSlot.Career||field.Slot==StartSlot.Familiar)&&o.Definitions.Count!=1)
+                        return No(CoreErrorCode.InvalidInput,"Malformed option in "+field.Slot+".");
+            }
+            return Ok();
+        }
+        private Result<IReadOnlyList<ModePlan>> List(SessionAccess access,ScopeRef scope)
+        {
+            var allowed=access.CheckRead(scope);if(!allowed.IsSuccess)return Result<IReadOnlyList<ModePlan>>.Failure(allowed.Error);
+            var group=registry.Capture(scope,new OperationId(Guid.NewGuid().ToString("N")),new Revision(0),"Mode.Catalog").ResolveList(AdventureModePoints.Catalog);
+            if(!group.IsSuccess)return Result<IReadOnlyList<ModePlan>>.Failure(group.Error);
+            var plans=group.Value.Select(d=>new ModePlan(NativeId(d.Provider,d.Spec.LocalId),d.Provider,d.Spec,new Revision(Version(d.Spec)))).OrderBy(d=>d.ModeId,StringComparer.Ordinal).ToArray();
+            return Result<IReadOnlyList<ModePlan>>.Success(plans);
+        }
+        internal ModePlan? Lookup(string mode)
+        {var plans=List(host,ActiveScope);return plans.IsSuccess?plans.Value.FirstOrDefault(p=>p.ModeId==mode):null;}
+        internal Result<ModePlan> Plan(SessionAccess access,ScopeRef scope)
+        {
+            var ready=access.CheckRead(scope);if(!ready.IsSuccess)return Result<ModePlan>.Failure(ready.Error);
+            string mode=transport?.CurrentMembership.Connected==true&&!transport.CurrentMembership.IsHost&&replicaMode.Length!=0?replicaMode:CurrentMode?.Invoke()??"";
+            if(string.IsNullOrEmpty(mode))mode=replicaMode;if(string.IsNullOrEmpty(mode))mode="Normal";
+            if(frozen.TryGetValue((Save,mode),out var selected))return Result<ModePlan>.Success(selected);
+            var registered=Lookup(mode);
+            if(registered!=null)return Result<ModePlan>.Success(registered);
+            if(!Bases.Contains(mode)&&mode!="Story")return Result<ModePlan>.Failure(CoreErrorCode.SourceUnavailable,"The save's mode provider is absent: "+mode);
+            return Result<ModePlan>.Success(new ModePlan(mode,"Game",new ModeSpec(mode,mode,mode,Array.Empty<ModeSectionSpec>()),new Revision(1)));
+        }
+        private sealed class StartState
+        {
+            internal readonly Dictionary<StartSlot,string> Choices=new Dictionary<StartSlot,string>();
+            internal long Revision=1;
+            internal bool Locked;
+            internal StartResult? Result;
+        }
+        private StartState State(OwnerRef owner)
+        {var k=(Save,owner.Id);if(!starts.TryGetValue(k,out var state))starts.Add(k,state=new StartState());return state;}
+        private Result<StartOptionSnapshot> Options(SessionAccess access,ScopeRef scope,OwnerRef subject)
+        {
+            var plan=Plan(access,scope);if(!plan.IsSuccess)return Result<StartOptionSnapshot>.Failure(plan.Error);
+            if(scope.Kind!=ScopeKind.Lobby&&scope.Kind!=ScopeKind.Adventure)return Result<StartOptionSnapshot>.Failure(CoreErrorCode.InvalidInput,"Preparation belongs to the current room or adventure.");
+            if(subject.Kind!=OwnerKind.Player||!subject.Equals(access.LocalPlayer)&&!access.IsAuthority)return Result<StartOptionSnapshot>.Failure(CoreErrorCode.NotAuthorized,"Another player owns these choices.");
+            var state=State(subject);
+            return Result<StartOptionSnapshot>.Success(new StartOptionSnapshot(scope,subject,plan.Value,new Revision(state.Revision),state.Choices,state.Locked));
+        }
+        private Result<Unit> Allowed(ModePlan plan,StartState state,Revision expected,StartSlot slot,string selected,bool controllable)
+        {
+            if(state.Locked)return No(CoreErrorCode.ScopeClosed,"The native start already consumed these fields.");
+            if(state.Revision!=expected.Value)return No(CoreErrorCode.StaleRevision,"The player's preparation changed.");
+            var f=plan.Spec.StartFields.FirstOrDefault(field=>field.Slot==slot);
+            if(f==null||controllable&&!f.PlayerMayChoose)return No(CoreErrorCode.NotAuthorized,"The mode owns this start field.");
+            var option=f.Options.FirstOrDefault(o=>o.Id==selected);
+            if(option==null || option.Definitions.Any(id=>IsDefinition?.Invoke(slot,id)==false))return No(CoreErrorCode.SourceUnavailable,"The start option or its native definitions disappeared.");
+            return Ok();
+        }
+        private Result<StepId> StageChoice(SessionAccess access,IStagingContext tx,OwnerRef subject,Revision expected,StartSlot slot,string value,bool remote)
+        {
+            if(tx==null)return Result<StepId>.Failure(CoreErrorCode.InvalidInput,"Missing preparation transaction.");
+            var can=operations.ValidateStaging(access,tx);if(!can.IsSuccess)return Result<StepId>.Failure(can.Error);
+            if(!host.IsAuthority || !remote&&!subject.Equals(access.LocalPlayer))return Result<StepId>.Failure(CoreErrorCode.NotAuthorized,"Only the host commits the authenticated player's preparation.");
+            var snap=Options(access,tx.Scope,subject);if(!snap.IsSuccess)return Result<StepId>.Failure(snap.Error);
+            var p=snap.Value.Mode;var st=State(subject);
+            Result<Unit> Check()=>Allowed(p,st,expected,slot,value,access.Provider.Value!=p.Provider||remote);
+            var valid=Check();if(!valid.IsSuccess)return Result<StepId>.Failure(valid.Error);
+            return operations.StageMemory(access,tx,"mode/start/"+subject.Id+"/"+slot,Check,()=>{st.Choices[slot]=value;st.Revision++;},()=>transport?.ProjectionsChanged());
+        }
+        internal ModeDecision Decide(ModePlan p,ModeSection section,string method,string? type=null,string? id=null)
+        {
+            var spec=p.Section(section);if(spec.Behavior==ModeBehavior.Inherit)return new ModeDecision(true,type,id);
+            if(spec.Handler==null)return new ModeDecision(true,type,id);
+            var facts=new List<ModeDecision>();string source="ModeHandler."+p.Provider+"."+spec.Handler;
+            var frame=registry.Capture(ActiveScope,new OperationId(Guid.NewGuid().ToString("N")),p.Revision,source);
+            var result=frame.Transform(AdventureModePoints.Dispatch,()=>new ModeDispatch(p,section,method,type,id),
+                (provider,error)=>Log("event=mode.handler-rejected provider="+provider+" reason="+error.Message),
+                (provider,decision)=>{if(provider.Value==p.Provider&&decision!=null)facts.Add(decision);});
+            if(!result.IsSuccess||facts.Count!=1)
+            {Log("event=mode.section-cancelled mode="+p.ModeId+" source="+source+" reason="+(result.IsSuccess?"no unique live handler":result.Error.Message));return new ModeDecision(false);}
+            return facts[0];
+        }
+        internal Result<Unit> SelectFromPanel(StartOptionSnapshot row,StartSlot slot,string id)
+        {
+            if(!row.Mode.Spec.StartFields.Any(f=>f.Slot==slot&&f.PlayerMayChoose))return No(CoreErrorCode.NotAuthorized,"This field belongs to the mode.");
+            string intent="mode-choice-"+Guid.NewGuid().ToString("N");
+            if(!host.IsAuthority)
+            {
+                panelApi??=Bind(host);var sent=panelApi.RequestStartChoice(row.Scope,row.Revision,slot,id,intent);
+                return sent.IsSuccess?Ok():Result<Unit>.Failure(sent.Error);
+            }
+            var begin=commands.BeginOperation(new OperationRequest(row.Scope,intent,row.Player,"Mode.StartChoice"));
+            if(!begin.IsSuccess)return Result<Unit>.Failure(begin.Error);
+            var tx=begin.Value.Transaction!;var staged=StageChoice(host,tx,row.Player,row.Revision,slot,id,false);
+            if(!staged.IsSuccess){commands.Cancel(tx,CancelReason.PrerequisiteLost);return Result<Unit>.Failure(staged.Error);}
+            var done=commands.Commit(tx);return done.IsSuccess&&done.Value.Status==OperationStatus.Committed?Ok():
+                No(CoreErrorCode.Conflict,done.IsSuccess?done.Value.Reason:done.Error.Message);
+        }
+        internal Result<StartOptionSnapshot> LocalOptions()=>Options(host,ActiveScope,host.LocalPlayer);
+        private sealed partial class Bound:IAdventureModeApi
+        {
+            private readonly AdventureModeService world;private readonly SessionAccess access;private readonly IRegistrationApi registry;
+            internal Bound(AdventureModeService w,SessionAccess a,IRegistrationApi r){world=w;access=a;registry=r;}
+            private Result<RegistrationHandle> Save(ScopeRef scope,ModeSpec spec,RegistrationHandle? old,Revision expected)
+            {
+                var valid=ValidateSpec(spec);if(!valid.IsSuccess)return Result<RegistrationHandle>.Failure(valid.Error);
+                var decl=new ContributionSpec("Mode."+spec.LocalId,scope,"Adventure.Mode","1");
+                if(old!=null&&old.LocalId!=decl.LocalId)return Result<RegistrationHandle>.Failure(CoreErrorCode.InvalidInput,"Update the original mode identity.");
+                var value=new AdventureModePoints.Declaration(access.Provider.Value,spec);
+                var result=old==null?registry.RegisterList(decl,AdventureModePoints.Catalog,value):registry.UpdateRegistration(old,expected,RegistrationDefinition.List(decl,AdventureModePoints.Catalog,value));
+                if(result.IsSuccess)world.native?.RefreshModeMenu();return result;
+            }
+            public Result<RegistrationHandle> RegisterMode(ScopeRef scope,ModeSpec spec)=>Save(scope,spec,null,default);
+            public Result<RegistrationHandle> UpdateMode(RegistrationHandle h,Revision expected,ModeSpec spec)=>h==null?Result<RegistrationHandle>.Failure(CoreErrorCode.InvalidInput,"Missing handle."):Save(h.Scope,spec,h,expected);
+            public Result<Unit> UnregisterMode(RegistrationHandle h,Revision rev)
+            {if(h==null||!h.LocalId.StartsWith("Mode.",StringComparison.Ordinal))return No(CoreErrorCode.InvalidInput,"Expected a mode handle.");
+             var removed=registry.Unregister(h,rev);if(removed.IsSuccess)world.native?.RefreshModeMenu();return removed;}
+            public Result<RegistrationHandle> RegisterModeHandler(ScopeRef s,string id,string version,Func<ModeDispatch,Result<ModeDecision>> handler)=>!Id(id)||handler==null?
+                Result<RegistrationHandle>.Failure(CoreErrorCode.InvalidInput,"Missing named mode handler."):
+                registry.RegisterHook(new HookDeclaration("ModeHandler."+id,s,id,version,new[]{"ModeHandler."+access.Provider.Value+"."+id}),AdventureModePoints.Dispatch,c=>handler(c.Snapshot));
+            public Result<IReadOnlyList<ModePlan>> ListModes(ScopeRef s)=>world.List(access,s);
+            public Result<ModePlan> GetModePlan(ScopeRef s)=>world.Plan(access,s);
+            public Result<StartOptionSnapshot> GetStartOptions(ScopeRef s,OwnerRef p)=>world.Options(access,s,p);
+            public Result<StepId> SetStartChoice(IStagingContext tx,OwnerRef p,Revision expected,StartSlot slot,string option)=>world.StageChoice(access,tx,p,expected,slot,option,false);
+            public Result<StartResult> GetStartResult(ScopeRef s,OwnerRef p)
+            {
+                var allowed=world.Options(access,s,p);if(!allowed.IsSuccess)return Result<StartResult>.Failure(allowed.Error);
+                return world.State(p).Result is { } row?Result<StartResult>.Success(row):Result<StartResult>.Failure(CoreErrorCode.SourceUnavailable,"The native start has not yet been confirmed.");
+            }
+        }
+    }
+}

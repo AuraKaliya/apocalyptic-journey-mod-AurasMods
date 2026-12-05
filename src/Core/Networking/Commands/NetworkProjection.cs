@@ -13,9 +13,9 @@ namespace Aura.Core.Networking.Commands
     {
         private sealed class Projection
         {
-            internal readonly Func<ScopeRef,IReadOnlyDictionary<string,string>> Read;
+            internal readonly Func<ScopeRef,string,IReadOnlyDictionary<string,string>> Read;
             internal readonly Action<ScopeRef,IReadOnlyDictionary<string,string?>> Accept;
-            internal Projection(Func<ScopeRef,IReadOnlyDictionary<string,string>> read,Action<ScopeRef,IReadOnlyDictionary<string,string?>> accept)
+            internal Projection(Func<ScopeRef,string,IReadOnlyDictionary<string,string>> read,Action<ScopeRef,IReadOnlyDictionary<string,string?>> accept)
             { Read=read;Accept=accept; }
         }
         private readonly Dictionary<string,Projection> projections=new Dictionary<string,Projection>(StringComparer.Ordinal);
@@ -30,8 +30,10 @@ namespace Aura.Core.Networking.Commands
             new Dictionary<(string,ScopeRef),ProjectionBatch>();
         internal event Action<NetworkTicket>? ReceiptChanged;
         internal IDisposable RegisterProjection(string channel,Func<ScopeRef,IReadOnlyDictionary<string,string>> publicSnapshot,Action<ScopeRef,IReadOnlyDictionary<string,string?>> applyReplica)
+            =>RegisterMemberProjection(channel,(scope,_)=>publicSnapshot(scope),applyReplica);
+        internal IDisposable RegisterMemberProjection(string channel,Func<ScopeRef,string,IReadOnlyDictionary<string,string>> memberSnapshot,Action<ScopeRef,IReadOnlyDictionary<string,string?>> applyReplica)
         {
-            projections.Add(channel,new Projection(publicSnapshot,applyReplica));
+            projections.Add(channel,new Projection(memberSnapshot,applyReplica));
             return new ReleaseAction(()=>projections.Remove(channel));
         }
         internal void ProjectionsChanged()
@@ -50,7 +52,7 @@ namespace Aura.Core.Networking.Commands
                 if(!peer.Ready.Contains(token))continue;
                 foreach(var registered in projections)
                 {
-                    var items=registered.Value.Read(scope);
+                    var items=registered.Value.Read(scope,peer.Sender.Player);
                     string channel=registered.Key;
                     var keys=peer.Published.Keys.Where(k=>k.Channel==channel&&k.Token==token).Select(k=>k.Key).Concat(items.Keys).Distinct(StringComparer.Ordinal).ToArray();
                     var changes=new List<(string Key,string? Body,string? Digest)>();

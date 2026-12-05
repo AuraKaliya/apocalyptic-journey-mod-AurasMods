@@ -1,0 +1,92 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Aura.Core.Api.Adventure.Modes;
+using Aura.Core.Api.Hosting;
+using Aura.Core.Api.Networking;
+using Aura.Core.Api.Operations;
+using Aura.Core.Hosting.Modules;
+using Aura.Core.Networking.Commands;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+
+namespace Aura.Core.Adventure.Modes
+{
+    internal sealed partial class AdventureModeService
+    {
+        private string replicaMode="",replicaSave="";
+        private NetworkActionService? transport;
+        private SessionAccess? netOwner;
+        private IDisposable? projection;
+        private sealed class Choice {public long Expected;public StartSlot Slot;public string Option="",Mode="";}
+        internal void AttachNetwork(NetworkActionService network)
+        {
+            if(ReferenceEquals(transport,network))return;
+            transport=network;netOwner=new SessionAccess(scopes,"Core","ModeStart",Log);var channel=network.Bind(netOwner);
+            foreach(var scope in new[]{ScopeKind.Lobby,ScopeKind.Adventure})
+            {
+                var spec=new NetworkActionSpec("ChooseStart."+scope,1,scope,NetworkInitiator.RoomMember,"ValidateStart.v1","StageStart.v1");
+                var h=channel.RegisterNetworkAction<Choice>(spec,c=>
+                {
+                    var p=Plan(netOwner,c.Scope);if(!p.IsSuccess)return Result<Unit>.Failure(p.Error);
+                    if(p.Value.ModeId!=c.Payload.Mode||!network.CurrentMembership.Members.Contains(c.Player.Id))return No(CoreErrorCode.NotAuthorized,"Wrong mode or disconnected player.");
+                    return Allowed(p.Value,State(c.Player),new Revision(c.Payload.Expected),c.Payload.Slot,c.Payload.Option,true);
+                },(tx,c)=>
+                {
+                    var staged=StageChoice(netOwner,tx,c.Player,new Revision(c.Payload.Expected),c.Payload.Slot,c.Payload.Option,true);
+                    return staged.IsSuccess?Result<string>.Success(new JObject{["mode"]=c.Payload.Mode,["slot"]=c.Payload.Slot.ToString(),["option"]=c.Payload.Option}.ToString(Formatting.None)):Result<string>.Failure(staged.Error);
+                });
+                if(!h.IsSuccess)throw new InvalidOperationException(h.Error.Message);
+            }
+            projection=network.RegisterMemberProjection("Adventure.Mode",SnapshotNetwork,ApplyNetwork);
+            network.MembershipChanged+=MembershipChanged;
+        }
+        private string observedRoom="";
+        private void MembershipChanged(NetworkMembership next)
+        {if(observedRoom!=next.RoomId){if(!next.IsHost){replicaSave="";replicaMode="";}observedRoom=next.RoomId;}if(next.IsHost)transport?.ProjectionsChanged();}
+        private void CloseNetwork(){if(transport!=null)transport.MembershipChanged-=MembershipChanged;projection?.Dispose();netOwner?.Close();transport=null;}
+        internal IReadOnlyDictionary<string,string> SnapshotNetwork(ScopeRef scope,string recipient)
+        {
+            var rows=new Dictionary<string,string>(StringComparer.Ordinal);
+            if(scope.Kind!=ScopeKind.Lobby&&scope.Kind!=ScopeKind.Adventure)return rows;
+            var plan=Plan(host,scope);if(!plan.IsSuccess)return rows;
+            string save=Save;if(string.IsNullOrEmpty(save))return rows;
+            rows["mode"]=new JObject{["id"]=plan.Value.ModeId,["save"]=save}.ToString(Formatting.None);
+            if(starts.TryGetValue((save,recipient),out var item))
+            {
+                var picks=new JObject();
+                foreach(var c in item.Choices)if(plan.Value.Spec.StartFields.Any(f=>f.Slot==c.Key&&f.PlayerMayChoose))picks[c.Key.ToString()]=c.Value;
+                rows["member."+recipient]=new JObject{["owner"]=recipient,["revision"]=item.Revision,["locked"]=item.Locked,["choices"]=picks}.ToString(Formatting.None);
+            }
+            return rows;
+        }
+        private void ApplyNetwork(ScopeRef scope,IReadOnlyDictionary<string,string?> delta)
+        {
+            if(delta.TryGetValue("mode",out string? mapping) && mapping!=null)
+            {var mode=JObject.Parse(mapping);replicaMode=(string)mode["id"]!;replicaSave=(string)mode["save"]!;native?.EnsureDispatcher(MapManager.Instance);}
+            foreach(var item in delta.Where(x=>x.Key.StartsWith("member.",StringComparison.Ordinal)&&x.Value!=null))
+            {
+                var row=JObject.Parse(item.Value!);string id=(string)row["owner"]!;
+                if(id!=host.LocalPlayer.Id)continue;
+                var state=State(host.LocalPlayer);state.Revision=(long)row["revision"]!;state.Locked=(bool)row["locked"]!;
+                state.Choices.Clear();foreach(var field in ((JObject)row["choices"]!).Properties())
+                    if(Enum.TryParse<StartSlot>(field.Name,out var slot))state.Choices[slot]=(string)field.Value!;
+            }
+            native?.RefreshPanel();
+        }
+        private sealed partial class Bound
+        {
+            private INetworkActionApi? networkApi;
+            public Result<NetworkTicket> RequestStartChoice(ScopeRef scope,Revision expected,StartSlot slot,string option,string intentId)
+            {
+                var check=access.CheckControl();if(!check.IsSuccess)return Result<NetworkTicket>.Failure(check.Error);
+                if(world.transport==null||!world.transport.CurrentMembership.Connected||world.transport.CurrentMembership.IsHost)return Result<NetworkTicket>.Failure(CoreErrorCode.SourceUnavailable,"A connected remote host is required.");
+                var state=world.Options(access,scope,access.LocalPlayer);if(!state.IsSuccess)return Result<NetworkTicket>.Failure(state.Error);
+                networkApi??=world.transport.Bind(access);
+                return networkApi.SubmitNetworkAction(new NetworkActionRequest<Choice>("Core/ChooseStart."+scope.Kind,1,scope,intentId,
+                    new Choice{Slot=slot,Expected=expected.Value,Option=option,Mode=state.Value.Mode.ModeId}));
+            }
+        }
+    }
+}

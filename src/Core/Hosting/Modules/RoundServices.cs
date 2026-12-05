@@ -14,6 +14,13 @@ using Aura.Core.Api.Combat.Effects;
 using Aura.Core.Combat.Cards;
 using Aura.Core.Combat.Effects;
 using Aura.Core.Simulation;
+using Aura.Core.Adventure.Events;
+using Aura.Core.Adventure.Map;
+using Aura.Core.Adventure.Modes;
+using Aura.Core.Adventure.SharedInventory;
+using Aura.Core.Api.Adventure.Events;
+using Aura.Core.Api.Adventure.Map;
+using Aura.Core.Api.Adventure.Modes;
 using Aura.Core.Api.Rewards;
 using Aura.Core.Api.Shop;
 using Aura.Core.Networking.Commands;
@@ -44,6 +51,10 @@ namespace Aura.Core.Hosting.Modules
         internal readonly CombatCardService Cards;
         internal readonly CombatEffectsService Effects;
         internal readonly SimulationService Simulation;
+        internal readonly AdventureEventService Events;
+        internal readonly AdventureMapService Map;
+        internal readonly AdventureModeService Modes;
+        internal readonly SharedInventoryService SharedInventory;
         internal readonly NetworkActionService NetworkActions;
         internal readonly ConsistencyService Consistency;
         internal readonly SettingsService Settings;
@@ -67,7 +78,9 @@ namespace Aura.Core.Hosting.Modules
                 CoreLifecyclePoints.AfterClose, ShopPoints.BeforeShelf, ShopPoints.BeforeTrade, ShopPoints.AfterTrade,
                 CombatEffectPoints.DamageInput, CombatEffectPoints.DamageApplication, CombatEffectPoints.DamageSettled,
                 CombatEffectPoints.HealSettled, CombatEffectPoints.BuffSettled, CombatEffectPoints.ActionSettled, CombatEffectPoints.UnitRetired };
-            Registrations = new RegistrationRegistry(Scopes.Contains, log, points.Concat(BattleRewardPoints.All).Concat(CombatCardPoints.All).ToArray());
+            Registrations = new RegistrationRegistry(Scopes.Contains, log, points.Concat(BattleRewardPoints.All).Concat(CombatCardPoints.All)
+                .Concat(AdventureModePoints.All).Concat(new RegistrationPoint[]{AdventureEventPoints.BeforeOptions,AdventureEventPoints.AfterChoice,
+                    AdventureMapPoints.BeforeNodes,AdventureMapPoints.AfterAdvance}).ToArray());
             Rewards = new RewardService(Scopes, Registrations, Operations, host, log, dataRoot);
             Tables = new TableStore(Operations, log);
             Random = new RandomStreams(Operations, log);
@@ -75,6 +88,11 @@ namespace Aura.Core.Hosting.Modules
             Cards.AttachNetwork(NetworkActions);
             Effects = new CombatEffectsService(Scopes, Operations, Registrations, Random, log);
             Simulation = new SimulationService(Scopes);
+            Events = new AdventureEventService(Scopes, Registrations, Operations, NetworkActions, dataRoot, log);
+            Map = new AdventureMapService(Scopes, Registrations, Operations, host, NetworkActions, log);
+            Modes = new AdventureModeService(Scopes, Registrations, Operations, host, dataRoot, log);
+            Modes.AttachNetwork(NetworkActions);
+            SharedInventory = new SharedInventoryService(Scopes, Operations, NetworkActions, dataRoot, log);
             Inventory = new InventoryService(dataRoot, Operations, log);
             Content = new ContentCatalog(dataRoot,log);
             Consistency = new ConsistencyService(dataRoot, Content.BindResources(host), Scopes.Root, log);
@@ -115,6 +133,7 @@ namespace Aura.Core.Hosting.Modules
                 Content.CloseScope(scope);
                 Inventory.CloseScope(scope);
                 Cards.CloseScope(scope);
+                Modes.CloseScope(scope);
                 Rewards.CloseScope(scope);
             };
             Scopes.Changed += PublishLifecycle;
@@ -187,6 +206,10 @@ namespace Aura.Core.Hosting.Modules
             Content.ResourcesChanged -= Settings.ResourcesChanged;
             Content.ResourcesChanged -= Consistency.RefreshLocal;
             Consistency.LeaveRoom();
+            Events.Close();
+            Map.Close();
+            Modes.Close();
+            SharedInventory.Close();
             Simulation.Close();
             Effects.Close();
             Cards.Close();

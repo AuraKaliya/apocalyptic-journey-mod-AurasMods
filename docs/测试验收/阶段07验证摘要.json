@@ -1,0 +1,121 @@
+{
+  "gameBuild": "25641160",
+  "coreVersion": "0.1.6",
+  "manualAcceptance": "pending",
+  "automated": {
+    "startup": {
+      "passed": 23,
+      "results": "build/verification/startup/17e7d234f20744adb7456a889ce7b4fa/results.json"
+    },
+    "stage02": {
+      "passed": 9,
+      "results": "build/verification/stage02/1b0ca44ae7624cd082665f368abb5110/results.json"
+    },
+    "stage03": {
+      "passed": 5,
+      "results": "build/verification/stage03/c8e84efb492a4f9c9d511392f15f848b/results.json"
+    },
+    "stage04": {
+      "passed": 3,
+      "results": "build/verification/stage04/01879ac8bfb746169ffc2e78f1271e78/results.json"
+    },
+    "stage05": {
+      "passed": 5,
+      "results": "build/verification/stage05/8d979d6b93f94afb8603a9dc66fe9a57/results.json"
+    },
+    "stage06": {
+      "passed": 3,
+      "results": "build/verification/stage06/d846ad68535041788ab7e73dcba04a62/results.json"
+    },
+    "stage07": {
+      "passed": 4,
+      "results": "build/verification/stage07/01bba97c57b14d10bbca6485895006b1/results.json"
+    }
+  },
+  "frozenPackage": "build/verification/player-stage07/Packages/stage07-final",
+  "releaseHashes": {
+    "Terrias": {
+      "CorePackage.json": "3F4D2413CAD9112A968100C24D2ECDCCC56530AA0EE87A158449EC92D38E234A",
+      "Data/Card/FieldNotes.csv": "3B1AE1FB669520CB806E1A2F7E0749BE45F62964DE1C2DC5BB1F245360A5EA2A",
+      "Licenses/Harmony.txt": "407DDD98200C9F17F49942B5A7791E288A2BD553B59BF2F462DB87DBB21C50BC",
+      "ModConfig.json": "74A6CB2E2D765890F94FB602EBAC538F44F9F25000668BA86E0A655E0DFD7AE2",
+      "Resources/Audio/WunaSelection.wav": "56AE60029258A60A37C10C509E3CD9E3385B740840D40F651CB0D72D1B590B00",
+      "Resources/Images/WunaPortrait.png": "10A76FAF7F5BD841CB8B68A87A8A0B891C8AC08BD5A73CE778A2263DD35A180B",
+      "Runtime/0Harmony.dll": "7B9E756306FA3D7620E02A857C8927A6AB04973F9BD8A77D3866700A6DEAC55C",
+      "Runtime/Aura.Core.Api.dll": "399CB9A2318EC00C728076255B3EA9E9923CC7142E4B4158F1CA2BCC7A810DEA",
+      "Runtime/Aura.Core.dll": "8665945D860D02BD465A36562458FFF7B5826612F87CCA295DDA3F14046EA88A",
+      "Runtime/Aura.Foundation.dll": "C060C274F404A8412F0883AECFBAB50DA6EBACC53C0E9F88921B3AF0192BD453",
+      "Runtime/Terrias.Runtime.dll": "D05AA3AD87169B7AA1E65605E726CF85359FD6ACA37F6D38DE1DF155888F05E5",
+      "Scripts/Entry.dll": "9A86A243DA60F636BC278C6E650E819961BD4A2289DD06961C35631B9548682A",
+      "Text/Card/FieldNotes.csv": "AFD88B4B2F39621DCEA4B2F44A3EF28C34815F2FF8ABCB2E951F2127AE47086C"
+    },
+    "AuraTools": {
+      "CorePackage.json": "5938AD1CB6E9305BB4E46084802A3072200A412944888ED957A9382292A66E26",
+      "Licenses/Harmony.txt": "407DDD98200C9F17F49942B5A7791E288A2BD553B59BF2F462DB87DBB21C50BC",
+      "ModConfig.json": "E6BB05EBE5F50061BCE72DC03892963D66BE8C1F070B03FA007FD3CD23C0F9D6",
+      "Runtime/0Harmony.dll": "7B9E756306FA3D7620E02A857C8927A6AB04973F9BD8A77D3866700A6DEAC55C",
+      "Runtime/Aura.Core.Api.dll": "399CB9A2318EC00C728076255B3EA9E9923CC7142E4B4158F1CA2BCC7A810DEA",
+      "Runtime/Aura.Core.dll": "8665945D860D02BD465A36562458FFF7B5826612F87CCA295DDA3F14046EA88A",
+      "Runtime/Aura.Foundation.dll": "C060C274F404A8412F0883AECFBAB50DA6EBACC53C0E9F88921B3AF0192BD453",
+      "Runtime/AuraTools.Runtime.dll": "BFF41CB455DB1DED4E14DE15FDCA5D690A203AA01B611B32BC6A4135645AB2A7",
+      "Scripts/Entry.dll": "2443844385111267ABE9BE4E3D452D561EB139CBAF58592E2FC49CDE618C5F56"
+    },
+    "AtlasA": {
+      "CorePackage.json": "B826183182347CB4A95A90439668F2385AC769075DEC5C3A615461F50AAC0A56",
+      "Data/Card/Atlas.csv": "09A3A2AC0DFC7EF18679B7BFCAB8DA8C6E16691811CF6E8AA857CC330C756C19",
+      "Licenses/Harmony.txt": "407DDD98200C9F17F49942B5A7791E288A2BD553B59BF2F462DB87DBB21C50BC",
+      "ModConfig.json": "7B1B0EA6D7D0EE10E12D366A561CE9B5ACABB82C1E9976A6FCAB2C6B56E54D5E",
+      "Resources/Atlas/Skin.png": "5BF880EC08B1C236D7D1B4919B2D75410B5A0D6160A5BABF9CFD467719B81459",
+      "Resources/Atlas/Tone.wav": "E12DF223BE56424289E956313C2880F73C42A71153D37EEE6E4DC6E6D22ABBB7",
+      "Runtime/0Harmony.dll": "7B9E756306FA3D7620E02A857C8927A6AB04973F9BD8A77D3866700A6DEAC55C",
+      "Runtime/AtlasA.Runtime.dll": "E1800FD778968E489327C6F5B6FC2C738198ECDAB786319D674071566337BA6F",
+      "Runtime/Aura.Core.Api.dll": "399CB9A2318EC00C728076255B3EA9E9923CC7142E4B4158F1CA2BCC7A810DEA",
+      "Runtime/Aura.Core.dll": "8665945D860D02BD465A36562458FFF7B5826612F87CCA295DDA3F14046EA88A",
+      "Runtime/Aura.Foundation.dll": "C060C274F404A8412F0883AECFBAB50DA6EBACC53C0E9F88921B3AF0192BD453",
+      "Scripts/Entry.dll": "72E2D3D9D63C847FA48D04676758593E95EB84B7A123359428A81F2B2297FA68",
+      "Text/Card/Atlas.csv": "250499B14C030F15BBA5FF5F360D8E50E8FBB8096A9C1043BBF412497293F5F3"
+    },
+    "AtlasB": {
+      "CorePackage.json": "BA8651F70AA295F2B526A6F1DD2960341541F5F2BEE73AE30350C2BC7394218D",
+      "Data/Card/Atlas.csv": "09A3A2AC0DFC7EF18679B7BFCAB8DA8C6E16691811CF6E8AA857CC330C756C19",
+      "Licenses/Harmony.txt": "407DDD98200C9F17F49942B5A7791E288A2BD553B59BF2F462DB87DBB21C50BC",
+      "ModConfig.json": "44F1CB9D5D5DA02BC188E3C4EFC57AF2B64225D1C878FFE9768A072C42767E32",
+      "Resources/Atlas/Skin.png": "5CE467E2DB3400B37F5D06A1B8329272E495E46E818A1AB85038F3D5368E937E",
+      "Resources/Atlas/Tone.wav": "D35EA1C6EDD9DEA5E1A587773C53B9A3F264A55C8725A771B400FAFEBE43DD1E",
+      "Runtime/0Harmony.dll": "7B9E756306FA3D7620E02A857C8927A6AB04973F9BD8A77D3866700A6DEAC55C",
+      "Runtime/AtlasB.Runtime.dll": "695D5669596902469EA14A54C4C79C6F2B7DB139FE328FB109599DCA95B6B939",
+      "Runtime/Aura.Core.Api.dll": "399CB9A2318EC00C728076255B3EA9E9923CC7142E4B4158F1CA2BCC7A810DEA",
+      "Runtime/Aura.Core.dll": "8665945D860D02BD465A36562458FFF7B5826612F87CCA295DDA3F14046EA88A",
+      "Runtime/Aura.Foundation.dll": "C060C274F404A8412F0883AECFBAB50DA6EBACC53C0E9F88921B3AF0192BD453",
+      "Scripts/Entry.dll": "DCDA51D08E81B844E694FCBC82BCDDE8D9E7C8CD8B1FA6C77C38847E16CCA06A",
+      "Text/Card/Atlas.csv": "250499B14C030F15BBA5FF5F360D8E50E8FBB8096A9C1043BBF412497293F5F3"
+    }
+  },
+  "playerEvidence": {
+    "eventsHost": "build/verification/player-stage07/Host/Runs/20261205-185206-782-host",
+    "eventsClient": "build/verification/player-stage07/Client/Runs/20261205-185206-798-client",
+    "staleEventWindow": "build/verification/review-stage07/Client/Runs/20261205-184629-198-client/ballot.log",
+    "sharedFinalHost": "build/verification/player-stage07-shared/Host/Runs/20261205-185225-461-host",
+    "sharedFinalClient": "build/verification/player-stage07-shared/Client/Runs/20261205-185225-463-client",
+    "disconnectOriginalHost": "build/verification/player-stage07-shared/Host/Runs/20261205-184738-665-host",
+    "reconnectPreviousGuest": "build/verification/player-stage07-shared/Client/Runs/20261205-184804-575-client",
+    "reopenedHost": "build/verification/player-stage07-shared/Host/Runs/20261205-184832-269-host",
+    "reopenedGuest": "build/verification/player-stage07-shared/Client/Runs/20261205-184900-441-client",
+    "modeRestored": "build/verification/player-stage07-modes/Runs/20261205-184916-717-resume",
+    "modeNewGuest": "build/verification/player-stage07-modes/Runs/20261205-184939-665-late",
+    "modeFinalResumeHost": "build/verification/player-stage07-modes/Host/Runs/20261205-185455-238-host",
+    "modeFinalResumeGuest": "build/verification/player-stage07-modes/Client/Runs/20261205-185455-256-client",
+    "modeFinalLateGuest": "build/verification/player-stage07-modes/Client/Runs/20261205-185519-250-client",
+    "modeMenuHost": "build/verification/review-stage07/Host/Runs/20261205-185239-636-host/menu.log",
+    "modeMenuGuest": "build/verification/review-stage07/Client/Runs/20261205-185239-635-client/menu.log",
+    "modeFinalLateHost": "build/verification/player-stage07-modes/Host/Runs/20261205-185519-237-host",
+    "reviewerRuns": [
+      "build/verification/review-stage07/Runs/20261205-185239-190",
+      "build/verification/review-stage07/Runs/20261205-185301-200",
+      "build/verification/review-stage07/Runs/20261205-185322-636",
+      "build/verification/review-stage07/Runs/20261205-185346-150",
+      "build/verification/review-stage07/Runs/20261205-185409-999",
+      "build/verification/review-stage07/Runs/20261205-185433-890"
+    ]
+  }
+}

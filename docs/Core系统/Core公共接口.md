@@ -131,9 +131,20 @@ public interface IOperationApi
 
 **费用与归属。** 修改费用时提交具名来源、目标列、选择器和时效。两列各自先合并加减，再将倍率相乘后向零取整一次，然后处理最高优先级固定值与上下限。同列冲突可从报价读取，取消或支付后按实际受理结果核销。对 Buff 逐笔比较请求和实加层数；一次伤害可以同时破盾和损血，同一张牌的复奏也可以对应多段实值。`DrawCounted` 对正式计次失败保留可查询回执。[战斗结算契约](../../src/Core/Public/Combat/Effects/CombatEffectsContracts.cs)
 
-**副本与联机可见性。** 用 `GetCardMutation` 查变换后的原位身份，或查副本的新身份及实际去向。等待中的副本使用受理时的源定义。用 `GetCostConsumption` 按操作查询本次核销的费用来源。房间成员以 `GetPublishedPlays` 读取经主机确认的玩家、出牌 ID、定义、实际支付与已执行段数。手牌实例、私人报价和当前能量由所属玩家读取。[牌区与费用契约](../../src/Core/Public/Combat/Cards/CombatCardContracts.cs)
+**副本与联机可见性。** 用 `GetCardMutation` 查变换后的原位身份，或查副本的新身份及实际去向。等待中的副本使用受理时的源定义。用 `GetCostConsumption` 查询本机玩家在这场战斗里的核销记录，按出牌 ID 核对本次费用来源。房间成员以 `GetPublishedPlays` 读取经主机确认的玩家、出牌 ID、定义、实际支付与已执行段数。手牌实例、私人报价和当前能量由所属玩家读取。[牌区与费用契约](../../src/Core/Public/Combat/Cards/CombatCardContracts.cs)
 
 **试算的证据边界。** 模拟冻结已读牌脚本、资格、实扣与单位参数。支持的字面效果逐段推进，缺少触发器、宿主续步或已知随机选择时返回第一个缺口和原因。每个会话只接受自己当前步骤生成的候选。原战斗结束后，只要同一模块和本机玩家仍有效，冻结快照仍可用于逐步比对。差异包括实值、目标、可用性、手牌位置与 Buff 变化。[隔离试算契约](../../src/Core/Public/Simulation/SimulationContracts.cs)
+
+### SDK 0.1.6 的模式、地图、事件与共享库存
+
+| 能力 | 调用顺序与所有者 |
+| --- | --- |
+| `Adventure.Modes` · `IAdventureModeApi` | 提供者以 `RegisterMode` 登记稳定的模式身份及原生基础模式，以 `RegisterModeHandler` 登记具名处理器。模式可分别继承、修改或替换开局、地图、节点等环节。`GetModePlan` 读取本局实际使用的计划。通过 `GetStartOptions` 获取本人的角色、使魔、卡组和遗物选项，携带修订提交。房间客机用 `RequestStartChoice`，入局后用 `GetStartResult` 查房主收下的结果。已有角色按原生读档路径恢复。详见[模式与开局契约](../../src/Core/Public/Adventure/Modes/AdventureModes.cs)。 |
+| `Adventure.Map` · `IMapApi` | `GetMap` 返回当前冒险的层数、节点、可达性及修订。房主在 `BeforeNodes` 的编辑令牌有效期间可用 `SetMapNodes` 修改候选。每位成员可用同一快照的节点 ID 与自己的意图调用 `AdvanceNode`。该操作先取得本人的准备回执，原生地图实际推进后 `GetAdvance` 才有已到层数。详见[地图契约](../../src/Core/Public/Adventure/Map/AdventureMapContracts.cs)。 |
+| `Adventure.Events` · `IEventApi` | `GetEventOptions` 读取本人的当前页面。提供者在 `BeforeOptions` 期间通过 `SetEventOptions` 增删、重排选项，保留原生脚本索引，新增项使用提供者前缀。原生每页四项，第五项起翻页。显式清空时声明进入原生入口、跳指定事件或显示禁用原因。个人选择用 `Choose`，用 `GetChoiceReceipt` 查当时钱包及操作结果。队伍事件以 `SubmitTeamChoice` 向主机交票，调用者通过 `INetworkActionApi.GetNetworkResult` 查票据。达成队伍条件前可用新意图改票。房主提交一次共享分支，其他成员收到结果后经原生等待流程退出。详见[事件契约](../../src/Core/Public/Adventure/Events/AdventureEventContracts.cs)。 |
+| `Adventure.SharedInventory` · `ISharedInventoryApi` | 提供者用 `RegisterStock` 登记可领实例，玩家通过 `GetInventories`、`GetBeneficiaries` 选择实例及领取对象。携带原快照、具体实例、受益者和意图调用 `Claim`。主机按受理顺序分配每一份，`GetResult` 读请求结果，`GetClaim` 读扣库存及受益者实收证据。AuraTools 的地图、休整页展示可用份数、接收者与分项回执。详见[共享库存契约](../../src/Core/Public/Adventure/SharedInventory/SharedInventoryContracts.cs)。 |
+
+`EventChoiceState.Submitted` 表示所选分支已交给原生脚本。事件后续可以打开商店、子事件或战斗。开发者可通过原操作号追溯当时的选择及钱包值，并通过商店、库存和地图接口分别查询后续实值。收齐两名成员的准备也需等游戏实际改变地图层数，才触发 `AfterAdvance`。[事件与节点流程](事件选项与节点推进.md)
 
 ### 声明、数据变更与后续步骤
 

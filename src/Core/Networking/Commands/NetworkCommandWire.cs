@@ -17,7 +17,7 @@ namespace Aura.Core.Networking.Commands
         internal static bool Part(string? text,int limit=150)=>!string.IsNullOrWhiteSpace(text)&&text.Length<=limit&&text==text.Trim()&&!text.Any(char.IsControl);
         internal static bool Local(string? id)=>id!=null&&Part(id)&&!id.Contains("/")&&!id.Contains("\\");
         internal static bool Action(string? key)=>key?.Split('/') is string[] parts&&parts.All(Local)&&
-            (parts.Length==2||parts.Length==3&&parts[0]=="Core"&&parts[1]=="Settings");
+            (parts.Length==2||parts.Length==3&&parts[0]=="Core");
         internal static bool Nonce(string? val)=>val!=null&&val.Length==32&&Guid.TryParseExact(val,"N",out _);
         internal static bool Digest(string? val)=>val!=null&&val.Length==64&&val.All(Uri.IsHexDigit);
         internal static string NewNonce()=>Guid.NewGuid().ToString("N");

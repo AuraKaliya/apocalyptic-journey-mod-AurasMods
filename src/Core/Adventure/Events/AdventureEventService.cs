@@ -1,0 +1,310 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Aura.Core.Api.Adventure.Events;
+using Aura.Core.Api.Hosting;
+using Aura.Core.Api.Networking;
+using Aura.Core.Api.Operations;
+using Aura.Core.Api.Registration;
+using Aura.Core.Hosting.Modules;
+using Aura.Core.Networking.Commands;
+using Aura.Core.Registration;
+using Aura.Core.State.Transactions;
+using Aura.Foundation.Storage;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+
+namespace Aura.Core.Adventure.Events
+{
+    internal interface IEventWindow
+    {
+        string Definition { get; }
+        string Node { get; }
+        string Save { get; }
+        int Wallet { get; }
+        EventOption[] Options();
+        IEnumerable<int> NativeBranches();
+        bool HasBranch(string definition);
+        void Run(EventOption option);
+        void FinishTeam();
+        void Enter();
+        void Show(EventPageModel page,Action<string> choose);
+        void Notify(string message);
+    }
+
+    internal sealed class AdventureEventService
+    {
+        private readonly ScopeCatalog scopes;
+        private readonly RegistrationRegistry registry;
+        private readonly OperationCoordinator operations;
+        private readonly SessionAccess host;
+        private readonly IOperationApi control;
+        private readonly NetworkActionService network;
+        private readonly INetworkActionApi sender;
+        private readonly IDisposable projection;
+        private readonly string dataRoot, action;
+        private readonly Action<string> log;
+        private readonly Func<string> hostSave;
+        private readonly Dictionary<string,int> visits=new Dictionary<string,int>(StringComparer.Ordinal);
+        private readonly HashSet<string> enteringEmpty=new HashSet<string>(StringComparer.Ordinal);
+        private readonly Dictionary<OperationId,EventChoiceReceipt> results=new Dictionary<OperationId,EventChoiceReceipt>();
+        private readonly Dictionary<string,string> decisions=new Dictionary<string,string>(StringComparer.Ordinal);
+        private readonly Dictionary<string,string> published=new Dictionary<string,string>(StringComparer.Ordinal);
+        private readonly Dictionary<string,string> replicated=new Dictionary<string,string>(StringComparer.Ordinal);
+        private readonly Dictionary<string,string> hostSessions=new Dictionary<string,string>(StringComparer.Ordinal);
+        private readonly Dictionary<string,string> peerSessions=new Dictionary<string,string>(StringComparer.Ordinal);
+        private readonly HashSet<string> followed=new HashSet<string>(StringComparer.Ordinal);
+        private readonly Dictionary<(SessionAccess Caller,ScopeRef Adventure,string Intent),(string Page,string Option,long Revision,NetworkTicket Ticket)> tickets=
+            new Dictionary<(SessionAccess,ScopeRef,string),(string,string,long,NetworkTicket)>();
+        private readonly Dictionary<string,EventBallot> ballots=new Dictionary<string,EventBallot>(StringComparer.Ordinal);
+        private EventPageModel? page;
+        private IEventWindow? window;
+        private RegistrationFrame? editing;
+        private NativeEventHooks? native;
+        private bool closed;
+        private string sharedSave="";
+        internal AdventureEventService(ScopeCatalog scopes,RegistrationRegistry registry,OperationCoordinator operations,NetworkActionService network,string dataRoot,Action<string> log,Func<string>? hostSave=null)
+        {
+            this.scopes=scopes;this.registry=registry;this.operations=operations;this.network=network;this.dataRoot=dataRoot;this.log=log;this.hostSave=hostSave??HostSave;
+            host=new SessionAccess(scopes,"Core","AdventureEvents",log);control=operations.Bind(host);sender=network.Bind(host);
+            var spec=new NetworkActionSpec("EventVote",1,ScopeKind.Adventure,NetworkInitiator.RoomMember,"CurrentEventVote.v1","TallyEventVote.v1");
+            action=sender.RegisterNetworkAction<VoteRequest>(spec,ValidateVote,StoreVote).Value.Action;
+            projection=network.RegisterProjection("Adventure.EventDecisions",scope=>
+                {var rows=new Dictionary<string,string>(StringComparer.Ordinal);if(scope.Kind==ScopeKind.Adventure){foreach(var p in published)rows[p.Key]=p.Value;
+                    foreach(var p in hostSessions)rows["@session/"+p.Key]=p.Value;string id=this.hostSave();if(id.Length>0)rows["@save"]=id;}return rows;},
+                (scope,changes)=>{if(scope.Kind!=ScopeKind.Adventure)return;foreach(var change in changes){if(change.Key=="@save"){sharedSave=change.Value??"";continue;}
+                    if(change.Key.StartsWith("@session/",StringComparison.Ordinal)){string name=change.Key.Substring(9);if(change.Value==null)peerSessions.Remove(name);else peerSessions[name]=change.Value;continue;}
+                    if(change.Value==null)replicated.Remove(change.Key);else replicated[change.Key]=change.Value;}});
+            scopes.Released+=ScopeClosed;network.Ticked+=DeliverDecision;
+        }
+        internal IEventApi Bind(SessionAccess access)=>new Api(this,access);
+        internal void AttachNative(){native??=new NativeEventHooks(this,log);}
+        internal bool Owns(IEventWindow expected)=>ReferenceEquals(window,expected) && page!=null;
+        private static string HostSave(){var save=Data.Save.GameSaveManager.GetNowSave();return save==null||string.IsNullOrEmpty(save.Name)||string.IsNullOrEmpty(save.CreatedTime)?"":AtomicFileStore.Key(save.Name+"\n"+save.CreatedTime);}
+        internal string SaveIdentity()=>network.CurrentMembership.Connected&&!network.CurrentMembership.IsHost?sharedSave:hostSave();
+        internal void BindOriginal(NativeEventWindow nativeWindow)
+        {
+            if(!ReferenceEquals(window,nativeWindow)||page==null||nativeWindow.Save.Length==0)return;
+            var captured=page;
+            nativeWindow.BindOriginal(captured,id=>Click(captured,id));
+        }
+        internal bool Open(IEventWindow actual)
+        {
+            if(closed || !scopes.ProfileReady)return false;
+            var parents=scopes.OfKind(ScopeKind.Adventure);if(parents.Count!=1)return false;
+            End();window=actual;string key=actual.Node+"/"+actual.Definition;
+            visits.TryGetValue(key,out int n);visits[key]=++n;string pageId=key+"/"+n;
+            var open=host.OpenInteraction(parents[0],host.LocalPlayer,"Event/"+pageId);
+            if(!open.IsSuccess){window=null;return false;}
+            var model=new EventPageModel(pageId,actual.Definition,parents[0],open.Value,host.LocalPlayer,actual.Options(),actual.NativeBranches());page=model;
+            var begun=control.BeginOperation(new OperationRequest(model.Interaction,"options/"+pageId,model.Owner,"Adventure.EventOptions"));
+            if(!begun.IsSuccess||!begun.Value.IsNew)return false;
+            var frame=registry.Capture(model.Interaction,begun.Value.Operation,new Revision(model.Version),actual.Definition);
+            var accepted=new List<(string Provider,EventChanges Change)>();var rejected=new HashSet<string>(StringComparer.Ordinal);
+            editing=frame;
+            try { frame.Transform(AdventureEventPoints.BeforeOptions,model.Snapshot,(p,e)=>{rejected.Add(p.Value);log("event=event.edit-rejected provider="+p+" reason="+e.Message);},(p,change)=>accepted.Add((p.Value,change))); }
+            finally {editing=null;}
+            bool edited=false;
+            foreach(var group in accepted.Where(x=>!rejected.Contains(x.Provider)).GroupBy(x=>x.Provider,StringComparer.Ordinal))
+            {
+                long before=model.Version;var r=model.Apply(group.Key,group.Select(p=>p.Change),actual.HasBranch);if(r.IsSuccess)edited|=model.Version!=before;
+                else log("event=event.edit-rejected provider="+group.Key+" reason="+r.Error.Message);
+            }
+            control.Commit(begun.Value.Transaction!);
+            if(model.Decision.Kind!=EventDecision.Personal&&network.CurrentMembership.IsHost)hostSessions[model.TeamEvent]=model.Id;
+            network.ProjectionsChanged();
+            log("event=event.open id="+pageId+" player="+model.Owner.Id+" choices="+model.Options.Count+" decision="+model.Decision.Kind);
+            if(!edited)return false;
+            if(model.Options.Count==0 && model.OnEmpty!=EmptyEventAction.Block)
+            {
+                if(!enteringEmpty.Add(model.Definition))
+                {
+                    model.BlockEmpty("空事件分支重复进入 "+model.Definition);
+                    log("event=event.empty-cycle page="+model.Id);actual.Show(model,id=>Click(model,id));return true;
+                }
+                try{if(model.OnEmpty==EmptyEventAction.NativeEntry)actual.Enter();else actual.Run(new EventOption("Core/Empty",actual.Definition,model.EmptyArgument));}
+                finally{enteringEmpty.Remove(model.Definition);}
+            }
+            else actual.Show(model,id=>Click(model,id));
+            return true;
+        }
+        private void Click(EventPageModel model,string id)
+        {
+            if(!ReferenceEquals(model,page))return;
+            string intent="ui/"+model.Id+"/"+id;
+            if(model.Decision.Kind==EventDecision.Personal||!network.CurrentMembership.Connected)
+            {
+                var r=Choose(host,model.Snapshot(),id,intent,false);
+                if(!r.IsSuccess){log("event=event.choice-rejected reason="+r.Error.Message);window?.Notify("选项未生效　"+r.Error.Message);}
+            }
+            else
+            {
+                var r=Send(host,model.Snapshot(),id,model.VoteIntent(id));
+                if(!r.IsSuccess){log("event=event.vote-rejected reason="+r.Error.Message);window?.Notify("投票未提交　"+r.Error.Message);}
+                else window?.Notify("已投票，等待队伍决定。达成条件前可以改选。");
+            }
+        }
+        private Result<Unit> Guard(SessionAccess access,EventPage snapshot)
+        {
+            if(snapshot==null)return Bad("An event page is required.");
+            var ready=access.CheckWrite(snapshot.Interaction);if(!ready.IsSuccess)return ready;
+            return page!=null && snapshot.Interaction.Equals(page.Interaction)&&snapshot.Player.Equals(access.LocalPlayer)&&snapshot.Revision.Value==page.Version ?
+                Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(CoreErrorCode.StaleRevision,"The event page changed.");
+        }
+        private Result<EventChoiceReceipt> Choose(SessionAccess access,EventPage snapshot,string id,string intent,bool team)
+        {
+            if(snapshot==null||string.IsNullOrWhiteSpace(id)||string.IsNullOrWhiteSpace(intent))return Result<EventChoiceReceipt>.Failure(CoreErrorCode.InvalidInput,"Missing event option or intent.");
+            // Use the adventure scope so a synchronous script can close the interaction or open its next page.
+            if(!snapshot.Player.Equals(access.LocalPlayer))return Result<EventChoiceReceipt>.Failure(CoreErrorCode.NotAuthorized,"The event belongs to another player.");
+            var api=operations.Bind(access);
+            var start=api.BeginOperation(new OperationRequest(snapshot.Adventure,intent,snapshot.Player,"Adventure.EventChoice",
+                JsonConvert.SerializeObject(new {Page=snapshot.PageId,Option=id,Version=snapshot.Revision.Value,Team=team})));
+            if(!start.IsSuccess)return Result<EventChoiceReceipt>.Failure(start.Error);
+            var op=start.Value.Operation;
+            if(!start.Value.IsNew)return ReadReceipt(access,snapshot.Adventure,op);
+            var tx=start.Value.Transaction!;
+            Result<EventChoiceReceipt> Reject(CoreError error)
+            {api.Cancel(tx,CancelReason.PrerequisiteLost);return Result<EventChoiceReceipt>.Failure(error);}
+            var check=Guard(access,snapshot);if(!check.IsSuccess)return Reject(check.Error);
+            var model=page!;var actual=window!;var option=model.Options.FirstOrDefault(o=>o.Id==id);
+            if(option==null||option.DisabledReason!=null)return Reject(new CoreError(CoreErrorCode.InvalidInput,option?.DisabledReason??"Option no longer exists."));
+            bool offline=!network.CurrentMembership.Connected;
+            if(!offline&&(model.Decision.Kind!=EventDecision.Personal)!=team||
+                offline&&model.Decision.Kind==EventDecision.DesignatedMember&&model.Decision.Member!=model.Owner.Id)
+                return Reject(new CoreError(CoreErrorCode.NotAuthorized,"This event requires its designated decision path."));
+            bool followHost=team&&network.CurrentMembership.Connected&&!network.CurrentMembership.IsHost;
+            Result<Unit> Available()=>!ReferenceEquals(page,model)||model.Submitted?Result<Unit>.Failure(CoreErrorCode.Conflict,"A branch was already selected or the page closed."):
+                !followHost&&actual.Wallet<option.Gold?Bad("The player can no longer pay the displayed cost."):Result<Unit>.Success(Unit.Value);
+            var frame=registry.Capture(model.Adventure,op,new Revision(model.Version),model.Definition);
+            var staged=operations.StageNativeStep(access,tx,"event/"+model.Id,Available,()=>
+            {
+                int before=actual.Wallet;string save=actual.Save;
+                if(string.IsNullOrEmpty(save))throw new InvalidOperationException("The original adventure has no verified save identity yet.");
+                string folder=Path.Combine(dataRoot,"Events");
+                string prefix=JournalKey(save,model.Owner,model.Id)+".";
+                string path=Path.Combine(folder,prefix+JournalKey(save,model.Owner,op.Value)+".json");
+                if(Directory.Exists(folder))
+                {
+                    var previous=Directory.EnumerateFiles(folder,prefix+"*.json").FirstOrDefault();
+                    if(previous!=null)
+                    {
+                        var prior=JObject.Parse(File.ReadAllText(previous));
+                        if((string?)prior["save"]!=save||(string?)prior["page"]!=model.Id||(string?)prior["player"]!=model.Owner.Id)
+                            throw new InvalidDataException("Event journal identity mismatch.");
+                        throw new InvalidOperationException("Event page already has operation "+(string?)prior["operation"]+" ("+(string?)prior["status"]+").");
+                    }
+                }
+                model.Submitted=true;
+                void Record(EventChoiceState status,int after,string reason="")
+                {var result=new EventChoiceReceipt(model.Id,id,model.Owner,op,status,before,after,reason);
+                    AtomicFileStore.Write(path,AtomicFileStore.Utf8(new JObject { ["format"]=1,["save"]=save,["page"]=model.Id,["player"]=model.Owner.Id,["operation"]=op.Value,["option"]=id,["status"]=status.ToString(),["before"]=before,["after"]=after,["reason"]=reason }.ToString()));
+                    results[op]=result;}
+                Record(EventChoiceState.NeedsReconciliation,before,"Native branch has not returned.");
+                try
+                {
+                    if(followHost)actual.FinishTeam();else actual.Run(option);
+                    Record(followHost?EventChoiceState.WaitingForParty:EventChoiceState.Submitted,actual.Wallet);
+                }
+                catch(Exception ex){Record(EventChoiceState.NeedsReconciliation,actual.Wallet,ex.GetBaseException().Message);throw;}
+            });
+            if(!staged.IsSuccess){api.Cancel(tx,CancelReason.PrerequisiteLost);return Result<EventChoiceReceipt>.Failure(staged.Error);}
+            var receipt=api.Commit(tx);if(!receipt.IsSuccess)return Result<EventChoiceReceipt>.Failure(receipt.Error);
+            if(!results.TryGetValue(op,out var completed))return Result<EventChoiceReceipt>.Failure(CoreErrorCode.Conflict,receipt.Value.Reason);
+            if(receipt.Value.Status==OperationStatus.Committed)frame.Append(AdventureEventPoints.AfterChoice,()=>completed,receipt.Value,operations.RunChild);
+            log("event=event.choice page="+model.Id+" player="+model.Owner.Id+" option="+id+" operation="+op+" status="+completed.Status);
+            return Result<EventChoiceReceipt>.Success(completed);
+        }
+        private sealed class VoteRequest{public string Page="",Option="";public long Revision;}
+        private Result<Unit> ValidateVote(NetworkActionContext<VoteRequest> c)
+        {var p=page;return p==null||c.Payload==null||p.Id!=c.Payload.Page||p.Version!=c.Payload.Revision||p.Decision.Kind==EventDecision.Personal||
+            !p.Options.Any(o=>o.Id==c.Payload.Option&&o.DisabledReason==null&&o.Gold<=window!.Wallet)?Bad("Event vote is obsolete, unaffordable or ineligible."):Result<Unit>.Success(Unit.Value);}
+        private Result<string> StoreVote(IStagingContext stage,NetworkActionContext<VoteRequest> c)
+        {
+            var current=page!;var room=network.CurrentMembership;
+            if(!ballots.TryGetValue(current.Id,out var vote))ballots[current.Id]=vote=new EventBallot();
+            var valid=vote.Check(current.Decision,room.HostMember,room.Members,c.Player.Id,c.Payload.Option);
+            if(!valid.IsSuccess)return Result<string>.Failure(valid.Error);
+            var step=operations.StageMemory(host,stage,"event/vote/"+current.Id,()=>ValidateVote(c),()=>
+            {var chosen=vote.Vote(current.Decision,room.HostMember,room.Members,c.Player.Id,c.Payload.Option);
+                if(!chosen.IsSuccess)throw new InvalidOperationException(chosen.Error.Message);if(chosen.Value!=null)decisions[current.Id]=chosen.Value;},network.ProjectionsChanged);
+            return step.IsSuccess?Result<string>.Success(new JObject{["page"]=current.Id,["voter"]=c.Player.Id,["option"]=c.Payload.Option}.ToString()):Result<string>.Failure(step.Error);
+        }
+        private Result<NetworkTicket> Send(SessionAccess access,EventPage snapshot,string id,string intent)
+        {
+            if(snapshot==null||string.IsNullOrWhiteSpace(id)||string.IsNullOrWhiteSpace(intent))return Result<NetworkTicket>.Failure(CoreErrorCode.InvalidInput,"Missing event page, option or intent.");
+            var health=access.CheckRead(snapshot.Adventure);if(!health.IsSuccess)return Result<NetworkTicket>.Failure(health.Error);
+            if(!snapshot.Player.Equals(access.LocalPlayer))return Result<NetworkTicket>.Failure(CoreErrorCode.NotAuthorized,"Another player's event is private.");
+            var key=(access,snapshot.Adventure,intent);
+            if(tickets.TryGetValue(key,out var old))return old.Page==snapshot.PageId&&old.Option==id&&old.Revision==snapshot.Revision.Value
+                ?Result<NetworkTicket>.Success(old.Ticket):Result<NetworkTicket>.Failure(CoreErrorCode.Conflict,"The vote intent already has a different choice.");
+            var ready=Guard(access,snapshot);if(!ready.IsSuccess)return Result<NetworkTicket>.Failure(ready.Error);
+            string? team=TeamSession(page!);
+            if(team==null)return Result<NetworkTicket>.Failure(CoreErrorCode.SourceUnavailable,"Waiting for the host's event session.");
+            var sent=network.Bind(access).SubmitNetworkAction(new NetworkActionRequest<VoteRequest>(action,1,snapshot.Adventure,intent,new VoteRequest{Page=team,Option=id,Revision=snapshot.Revision.Value}));
+            if(sent.IsSuccess)tickets[key]=(snapshot.PageId,id,snapshot.Revision.Value,sent.Value);
+            return sent;
+        }
+        private string? TeamSession(EventPageModel p)
+        {
+            if(network.CurrentMembership.IsHost)return p.Id;
+            if(!peerSessions.TryGetValue(p.TeamEvent,out string id)||followed.Contains(id))return null;
+            return id;
+        }
+        private void DeliverDecision()
+        {var p=page;if(p==null||p.Submitted||p.Decision.Kind==EventDecision.Personal)return;
+            var room=network.CurrentMembership;
+            if(room.IsHost&&ballots.TryGetValue(p.Id,out var ballot)&&!decisions.ContainsKey(p.Id))
+            {var winner=ballot.Resolve(p.Decision,room.HostMember,room.Members);if(winner!=null){decisions[p.Id]=winner;network.ProjectionsChanged();}}
+            var rows=room.IsHost?decisions:replicated;string? session=TeamSession(p);
+            if(session!=null&&rows.TryGetValue(session,out string id))
+            {
+                if(room.IsHost&&window!=null&&p.Options.Any(o=>o.Id==id&&o.Gold>window.Wallet))
+                {decisions.Remove(p.Id);ballots.Remove(p.Id);return;}
+                ClickTeam(p,session,id);
+            }}
+        private void ClickTeam(EventPageModel p,string session,string id)
+        {
+            var result=Choose(host,p.Snapshot(),id,"team/"+p.Id,true);
+            if(!result.IsSuccess){log("event=event.team-rejected reason="+result.Error.Message);return;}
+            if(network.CurrentMembership.IsHost&&result.Value.Status==EventChoiceState.Submitted)
+            {published[p.Id]=id;network.ProjectionsChanged();}
+            else if(result.Value.Status==EventChoiceState.WaitingForParty)followed.Add(session);
+        }
+        internal void End(){var old=page;page=null;window=null;if(old!=null&&scopes.IsLive(old.Interaction))scopes.Close(old.Interaction);}
+        private void ScopeClosed(ScopeRef scope){if(page?.Interaction.Equals(scope)==true){page=null;window=null;}
+            if(scope.Kind==ScopeKind.Adventure){visits.Clear();results.Clear();ballots.Clear();decisions.Clear();published.Clear();replicated.Clear();
+                hostSessions.Clear();peerSessions.Clear();followed.Clear();tickets.Clear();sharedSave="";} }
+        // Filenames are lookup keys for legacy Windows Mono. The record retains and checks each full identity.
+        private static string JournalKey(string save,OwnerRef player,string id)=>AtomicFileStore.Key(new JArray(save,player.Id,id).ToString(Formatting.None)).Substring(0,24);
+        private Result<EventChoiceReceipt> ReadReceipt(SessionAccess access,ScopeRef adventure,OperationId op)
+        {
+            var ready=access.CheckRead(adventure);if(!ready.IsSuccess)return Result<EventChoiceReceipt>.Failure(ready.Error);
+            if(adventure.Kind!=ScopeKind.Adventure||string.IsNullOrWhiteSpace(op.Value))return Result<EventChoiceReceipt>.Failure(CoreErrorCode.InvalidInput,"An adventure and original operation ID are required.");
+            if(results.TryGetValue(op,out var record)&&record.Player.Equals(access.LocalPlayer))return Result<EventChoiceReceipt>.Success(record);
+            string save=SaveIdentity(),folder=Path.Combine(dataRoot,"Events");
+            try {
+                string? path=save.Length>0&&Directory.Exists(folder)?Directory.EnumerateFiles(folder,"*."+JournalKey(save,access.LocalPlayer,op.Value)+".json").SingleOrDefault():null;
+                if(path==null)return Result<EventChoiceReceipt>.Failure(CoreErrorCode.SourceUnavailable,"No receipt for this adventure and player.");
+                var r=JObject.Parse(File.ReadAllText(path));if((int?)r["format"]!=1||(string?)r["save"]!=save||(string?)r["player"]!=access.LocalPlayer.Id||(string?)r["operation"]!=op.Value)throw new InvalidDataException("Event journal identity mismatch.");
+                return Result<EventChoiceReceipt>.Success(new EventChoiceReceipt((string)r["page"]!,(string)r["option"]!,access.LocalPlayer,op,
+                    (EventChoiceState)Enum.Parse(typeof(EventChoiceState),(string)r["status"]!),(int)r["before"]!,(int)r["after"]!,(string?)r["reason"]??""));}
+            catch(Exception ex){return Result<EventChoiceReceipt>.Failure(CoreErrorCode.NeedsReconciliation,ex.GetBaseException().Message);}
+        }
+        internal void Close(){if(closed)return;closed=true;native?.Dispose();End();scopes.Released-=ScopeClosed;network.Ticked-=DeliverDecision;projection.Dispose();host.Close();}
+        private static Result<Unit> Bad(string why)=>Result<Unit>.Failure(CoreErrorCode.InvalidInput,why);
+        private sealed class Api:IEventApi
+        {
+            private readonly AdventureEventService world;private readonly SessionAccess access;
+            internal Api(AdventureEventService world,SessionAccess access){this.world=world;this.access=access;}
+            public Result<EventPage> GetEventOptions(ScopeRef adventure,OwnerRef player){var r=access.CheckRead(adventure);if(!r.IsSuccess)return Result<EventPage>.Failure(r.Error);
+                if(!player.Equals(access.LocalPlayer))return Result<EventPage>.Failure(CoreErrorCode.NotAuthorized,"Another player's event is private.");
+                return world.page!=null&&world.scopes.Contains(adventure,world.page.Interaction)?Result<EventPage>.Success(world.page.Snapshot()):Result<EventPage>.Failure(CoreErrorCode.SourceUnavailable,"No active event here.");}
+            public Result<EventChanges> SetEventOptions(EditToken token,Revision expected,EventChanges edits){var f=world.editing;if(f==null||edits==null)return Result<EventChanges>.Failure(CoreErrorCode.NotAuthorized,"The event edit window is closed.");
+                var r=RegistrationFrame.CheckEdit(token,access,f.Scope,f.Operation,AdventureEventPoints.BeforeOptions.Id);return !r.IsSuccess?Result<EventChanges>.Failure(r.Error):expected.Equals(f.Revision)?Result<EventChanges>.Success(edits):Result<EventChanges>.Failure(CoreErrorCode.StaleRevision,"Event options changed.");}
+            public Result<EventChoiceReceipt> Choose(EventPage page,string optionId,string intentId)=>world.Choose(access,page,optionId,intentId,false);
+            public Result<EventChoiceReceipt> GetChoiceReceipt(ScopeRef adventure,OperationId operation)=>world.ReadReceipt(access,adventure,operation);
+            public Result<NetworkTicket> SubmitTeamChoice(EventPage page,string optionId,string intentId)=>world.Send(access,page,optionId,intentId);
+        }
+    }
+}

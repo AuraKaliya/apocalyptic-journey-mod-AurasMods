@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "productId": "AuraTools",
-  "productVersion": "0.1.5",
+  "productVersion": "0.1.6",
   "requiredApi": {
-    "minInclusive": "0.1.5",
+    "minInclusive": "0.1.6",
     "maxExclusive": "0.2.0"
   },
   "modules": [
@@ -23,6 +23,7 @@
         "Rewards.Battle",
         "Adventure.Shop",
         "Adventure.Inventory",
+        "Adventure.SharedInventory",
         "Combat.Simulation",
         "Operations.Transactions"
       ],
