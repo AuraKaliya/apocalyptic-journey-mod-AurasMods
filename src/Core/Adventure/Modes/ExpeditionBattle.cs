@@ -17,11 +17,12 @@ namespace Aura.Core.Adventure.Modes
         public double HealthScale=1,AttackScale=1;
         public bool HasRewards;
         public int Cards,Blessings;
+        public ExpeditionEnemyTerms? EnemyTerms;
         public int[][] Rarities=Array.Empty<int[]>();
         internal bool Valid(string run,int floor)=>Run==run&&Floor==floor&&Position>=0&&Position<6&&Boss==(Position==5)&&
             !string.IsNullOrWhiteSpace(Destination)&&!string.IsNullOrWhiteSpace(Map)&&Pressure>0&&Evolution>=0&&
             HealthScale>=0&&!double.IsInfinity(HealthScale)&&AttackScale>=0&&!double.IsInfinity(AttackScale)&&
-            Cards>=0&&Cards<=32&&Blessings>=0&&Blessings<=16&&Rarities!=null&&Rarities.Length<=16&&
+            (EnemyTerms==null||EnemyTerms.Valid())&&Cards>=0&&Cards<=32&&Blessings>=0&&Blessings<=16&&Rarities!=null&&Rarities.Length<=16&&
             Rarities.All(group=>group!=null&&group.Length>0&&group.All(n=>n>=1&&n<=4));
     }
 
@@ -53,6 +54,7 @@ namespace Aura.Core.Adventure.Modes
             var next=new ExpeditionEncounter{Run=floor.Run,Floor=floor.Floor,Position=position,Map=id,Destination=destination,
                 Boss=position==5,Elite=node.data.TryGetValue("Note",out var note)&&note=="精英",Pressure=floor.Pressure,Evolution=floor.Evolution};
             FreezeEncounterTerms(installedPlan.Expedition!,next);
+            next.EnemyTerms=FreezeEnemyTerms(installedPlan.Expedition!,next);
             var old=floor.Visited;floor.Visited=next;
             try{PersistFloor(floor);}
             catch{floor.Visited=old;throw;}

@@ -14,31 +14,32 @@ namespace Aura.Core.Adventure.Modes
     internal sealed partial class AdventureModeService
     {
         internal string ExpeditionMembership=>transport?.CurrentMembership.RoomId+"/"+transport?.CurrentMembership.Generation;
-        private sealed class ExpeditionSeen {public string Token="";}
+        private sealed class ExpeditionSeen {public string Token="";public bool Interrupted;}
         private NetworkTicket? expeditionReceipt;
         private string receiptToken="";
         private DateTime retryObservation;
         private void AttachExpeditionDelivery(NetworkActionService network,INetworkActionApi channel)
         {
             var spec=new NetworkActionSpec("ObserveExpeditionNode",1,ScopeKind.Adventure,NetworkInitiator.RoomMember,"VerifyExpeditionNode.v1","ObserveExpeditionNode.v1");
-            Result<Unit> Check(ScopeRef scope,string actor,string token)=>scopes.IsLive(scope)&&scope.Equals(ActiveScope)&&
-                token?.Length==64&&VerifiedFinaleMembers().Contains(actor)&&native?.DeliveryToken()==token?
+            Result<Unit> Check(ScopeRef scope,string actor,ExpeditionSeen p)=>p!=null&&scopes.IsLive(scope)&&scope.Equals(ActiveScope)&&
+                p.Token?.Length==64&&VerifiedFinaleMembers().Contains(actor)&&(p.Interrupted?native?.OriginalRosterToken():native?.DeliveryToken())==p.Token?
                 Ok():No(CoreErrorCode.ScopeClosed,"楼层、原节点或房间成员代次已改变。");
-            var result=channel.RegisterNetworkAction<ExpeditionSeen>(spec,c=>Check(c.Scope,c.Player.Id,c.Payload.Token),(tx,c)=>
+            var result=channel.RegisterNetworkAction<ExpeditionSeen>(spec,c=>Check(c.Scope,c.Player.Id,c.Payload),(tx,c)=>
             {
                 string who=c.Player.Id,token=c.Payload.Token;
-                var op=operations.StageNativeStep(netOwner!,tx,"ExpeditionSeen."+token+"."+who,()=>Check(c.Scope,who,token),()=>
-                {native!.RememberExpeditionNode(who,token);});
+                var op=operations.StageNativeStep(netOwner!,tx,"ExpeditionSeen."+token+"."+who+"."+c.Payload.Interrupted,()=>Check(c.Scope,who,c.Payload),()=>
+                {if(c.Payload.Interrupted)native!.StopOriginalRoster(token);else native!.RememberExpeditionNode(who,token);});
                 return op.IsSuccess?Result<string>.Success(token):Result<string>.Failure(op.Error);
             });
             if(!result.IsSuccess)throw new InvalidOperationException(result.Error.Message);
             network.Ticked+=TickExpeditionDelivery;
         }
         private void TickExpeditionDelivery(){native?.PollExpeditionDelivery();native?.TickDecisions();}
-        internal bool ReportExpeditionSeen(string token)
+        internal bool ReportExpeditionSeen(string token,bool interrupted=false)
         {
             if(!IsRemote||finaleChannel==null||transport?.CurrentMembership.Connected!=true)return false;
-            if(receiptToken!=token){receiptToken=token;expeditionReceipt=null;retryObservation=DateTime.MinValue;}
+            var identity=token+(interrupted?"/stopped":"/seen");
+            if(receiptToken!=identity){receiptToken=identity;expeditionReceipt=null;retryObservation=DateTime.MinValue;}
             if(expeditionReceipt!=null)
             {
                 var receipt=finaleChannel.GetNetworkResult(expeditionReceipt);
@@ -48,7 +49,7 @@ namespace Aura.Core.Adventure.Modes
             }
             if(DateTime.UtcNow<retryObservation)return false;
             var r=finaleChannel.SubmitNetworkAction(new NetworkActionRequest<ExpeditionSeen>("Core/ObserveExpeditionNode",1,ActiveScope,
-                "expedition."+token+"."+Guid.NewGuid().ToString("N"),new ExpeditionSeen{Token=token}));
+                "expedition."+token+"."+Guid.NewGuid().ToString("N"),new ExpeditionSeen{Token=token,Interrupted=interrupted}));
             if(r.IsSuccess)expeditionReceipt=r.Value;
             retryObservation=DateTime.UtcNow.AddSeconds(2);
             return false;
@@ -74,6 +75,11 @@ namespace Aura.Core.Adventure.Modes
             return AtomicFileStore.Key(EncounterStamp(floor)+"\n"+World.ExpeditionMembership);
         }
         internal void RememberExpeditionNode(string actor,string token){if(awaitingStamp==token)readyForNode.Add(actor);}
+        internal string? OriginalRosterToken()
+        {
+            var f=ReadFloor();
+            return f?.Visited?.EnemyTerms==null?null:AtomicFileStore.Key(EncounterStamp(f)+"\n"+World.ExpeditionMembership);
+        }
         private bool GateExpeditionNode(ExpeditionFloor floor,MapManager map,MapTree.Node node)
         {
             if(installedPlan?.Expedition?.Combat==null||node.data["Type"]!="Fight")return true;
@@ -82,7 +88,7 @@ namespace Aura.Core.Adventure.Modes
             string token=DeliveryToken()??throw new InvalidOperationException("缺少原节点的权威凭据。");
             if(awaitingStamp!=token){awaitingStamp=token;readyForNode.Clear();World.PublishFinale();}
             var members=World.VerifiedFinaleMembers();
-            if(members.Length!=0&&members.All(id=>id==World.LocalMember||readyForNode.Contains(id)))
+            if(members.Length!=0&&members.All(id=>id==World.LocalMember||readyForNode.Contains(id))&&AcceptOriginalRoster(floor,token))
             {pendingMap=null;dispatchedStamp=stamp;return true;}
             pendingMap=new PendingMapDispatch{Map=map,Node=node,Stamp=stamp,Position=map.Level};
             return false;
@@ -92,7 +98,10 @@ namespace Aura.Core.Adventure.Modes
             if(ActiveExpedition()!=this)return;
             if(World.IsRemote)
             {
-                if(replicaToken.Length==64&&replicaToken!=reportedToken&&World.ReportExpeditionSeen(replicaToken))reportedToken=replicaToken;
+                if(stoppedRoster.Length==64&&stoppedRoster==OriginalRosterToken())
+                {if(stoppedRoster!=reportedRosterFault&&World.ReportExpeditionSeen(stoppedRoster,true))reportedRosterFault=stoppedRoster;return;}
+                if(replicaToken.Length==64&&replicaToken!=reportedToken&&remoteFloor!=null&&AcceptOriginalRoster(remoteFloor,replicaToken)&&
+                    World.ReportExpeditionSeen(replicaToken))reportedToken=replicaToken;
                 return;
             }
             var pending=pendingMap;if(pending==null)return;
@@ -105,7 +114,7 @@ namespace Aura.Core.Adventure.Modes
                 string? token=DeliveryToken();
                 if(awaitingStamp!=token){awaitingStamp=token??"";readyForNode.Clear();World.PublishFinale();return;}
                 var members=World.VerifiedFinaleMembers();
-                if(members.Length==0||members.Any(id=>id!=World.LocalMember&&!readyForNode.Contains(id)))return;
+                if(members.Length==0||members.Any(id=>id!=World.LocalMember&&!readyForNode.Contains(id))||token==null||!AcceptOriginalRoster(floor,token))return;
                 // Resume the native command itself once, before its LevelCount, Dice and RpcLoadMap side effects.
                 pendingMap=null;
                 AccessTools.Method(typeof(MapManager),"UserCode_CmdNextMap").Invoke(pending.Map,null);
@@ -113,6 +122,6 @@ namespace Aura.Core.Adventure.Modes
             catch(Exception error){ExpeditionProblem(error);}
         }
         private void ClearExpeditionDelivery()
-        {pendingMap=null;readyForNode.Clear();awaitingStamp=dispatchedStamp=replicaToken=reportedToken="";}
+        {pendingMap=null;readyForNode.Clear();awaitingStamp=dispatchedStamp=replicaToken=reportedToken="";ClearEnemyRoster();}
     }
 }

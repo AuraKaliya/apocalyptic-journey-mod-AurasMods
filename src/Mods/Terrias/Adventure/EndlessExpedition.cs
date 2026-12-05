@@ -23,6 +23,7 @@ internal static class EndlessExpedition
     internal static readonly ModeExpedition Cycle=new ModeExpedition(3,7,5,new[]{"enemy_10007","enemy_10015","enemy_10022","enemy_10033","enemy_10020",
         "enemy_10029","enemy_10046","enemy_10047","AbyssPhantom_abyssphantom_abyss_brood_matron","enemy_10061","enemy_10032","enemy_10059"},
         new[]{"enemy_10048","enemy_10027","enemy_10060","enemy_10055"}).WithThemes(Themes.Select(t=>new ExpeditionTheme(t.Id,t.Title,t.Pack)))
+            .WithEnemies(EndlessEnemyRules.Rules)
             .WithCombat(new ExpeditionCombat(6,new ExpeditionStatCurve(.14,.007,1.30,.05,80,.25,.025,.50,1.12,1.20,1.30),
                 new ExpeditionStatCurve(.025,.0007,1.12,.02,8,.25,.0075,.15,1.05,1.08,1.12),new[]{
                     new ExpeditionVictoryReward(1,null,2,1,new[]{new[]{1}}),new ExpeditionVictoryReward(3,null,2,1,new[]{new[]{2}}),

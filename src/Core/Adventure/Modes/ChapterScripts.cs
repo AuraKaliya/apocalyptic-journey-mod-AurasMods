@@ -115,21 +115,34 @@ namespace Aura.Core.Adventure.Modes
         private static string Filter(EncounterTarget target)=>target switch{
             EncounterTarget.Actor=>"Self",EncounterTarget.Selected=>"Target",EncounterTarget.Opponents=>"AllTarget",EncounterTarget.Everyone=>"All",
             _=>throw new ArgumentOutOfRangeException(nameof(target))};
-        private static void Execute(ScriptExecutor e,IReadOnlyList<EncounterEffect> steps)
+        private static void Execute(ScriptExecutor e,IReadOnlyList<EncounterEffect> steps,Func<bool>? originalAction=null)
         {
             var original=e.Object.ToArray();var originalStatus=e.status;
             try
             {
-                var targets=steps.Select(s=>s.Target).Distinct().ToDictionary(t=>t,t=>
-                    t==EncounterTarget.Selected&&e.Target!=null?new[]{e.Target}:e.SetStatus(Filter(t)).Where(u=>u!=null).Distinct().ToArray());
+                IStatusManager[] Freeze(EncounterTarget target)
+                {
+                    if(originalAction!=null)
+                    {
+                        if(!originalAction())return Array.Empty<IStatusManager>();
+                        e.status=null;
+                        if(target==EncounterTarget.Selected)return e.Target!=null&&FightManager.Instance.statuses.TryGetValue(e.Target.InstanceId,out var actual)&&
+                            ReferenceEquals(actual,e.Target)?new[]{e.Target}:Array.Empty<IStatusManager>();
+                    }
+                    return target==EncounterTarget.Selected&&e.Target!=null?new[]{e.Target}:e.SetStatus(Filter(target)).Where(u=>u!=null).Distinct().ToArray();
+                }
+                var targets=steps.Select(s=>s.Target).Distinct().ToDictionary(t=>t,Freeze);
                 var initial=new Dictionary<(IStatusManager,string),int>();
                 foreach(var step in steps.Where(s=>s.RequiredStartingBuff!=null))
                     foreach(var unit in targets[step.Target])
                         initial[(unit,step.RequiredStartingBuff!)]=unit.GetBuff(step.RequiredStartingBuff!)?.buffConfig?.Level??0;
                 foreach(var step in steps)
                 {
-                    var group=targets[step.Target].Where(u=>step.RequiredStartingBuff==null||initial[(u,step.RequiredStartingBuff)]>0).ToArray();
+                    if(originalAction!=null&&!originalAction())return;
+                    var group=targets[step.Target].Where(u=>(step.RequiredStartingBuff==null||initial[(u,step.RequiredStartingBuff)]>0)&&
+                        (originalAction==null||FightManager.Instance.statuses.TryGetValue(u.InstanceId,out var live)&&ReferenceEquals(live,u))).ToArray();
                     if(group.Length==0)continue;
+                    if(originalAction!=null)e.status=null;
                     e.SetStatus(group);
                     switch(step.Kind)
                     {
@@ -155,6 +168,7 @@ namespace Aura.Core.Adventure.Modes
         }
         internal void BindEncounterBattle(ScopeRef battle)
         {
+            BindExpeditionEnemies(battle);
             foreach(var pair in encounterListeners.Where(p=>!p.Value.Battle.HasValue).ToArray())
             {
                 var lease=pair.Value;

@@ -32,7 +32,8 @@ namespace Aura.Core.Adventure.Modes
                 rules.Themes.Any(t=>t==null||!Id(t.Option)||string.IsNullOrWhiteSpace(t.Title)||t.Title.Length>160||
                     t.RequiredPack!=null&&!Id(t.RequiredPack)||!mode.StartFields.Any(f=>f.Slot==StartSlot.Deck&&f.Options.Any(o=>o.Id==t.Option))))
                 return No(CoreErrorCode.InvalidInput,"循环地图需要独立的普通模式地图、正楼层和可定位的首领表身份。");
-            var combat=ValidateExpeditionCombat(rules);return combat.IsSuccess?ValidateExpeditionChoices(rules,provider):combat;
+            var combat=ValidateExpeditionCombat(rules);if(!combat.IsSuccess)return combat;
+            var enemies=ValidateExpeditionEnemies(rules);return enemies.IsSuccess?ValidateExpeditionChoices(rules,provider):enemies;
         }
         internal static ExpeditionTheme? Theme(ModePlan plan,StartSlot slot,string option)=>
             slot==StartSlot.Deck?plan.Expedition?.Themes.FirstOrDefault(x=>x.Option==option):null;
@@ -128,6 +129,7 @@ namespace Aura.Core.Adventure.Modes
         private void AttachExpedition()
         {
             AttachExpeditionSelectors();
+            AttachExpeditionEnemies();
             void Hook(Type type,string method,string hook,bool after=false)
             {
                 var target=AccessTools.Method(type,method)??throw new MissingMethodException(type.Name,method);
@@ -240,6 +242,7 @@ namespace Aura.Core.Adventure.Modes
                 var floor=ReadFloor();if(floor==null)return;
                 // A new room generation must re-send the corresponding frozen policy and the token in the same projection value.
                 var snapshot=JObject.FromObject(floor);if(DeliveryToken() is string token)snapshot["admission"]=token;
+                if(stoppedRoster.Length==64&&stoppedRoster==OriginalRosterToken())snapshot["rosterInterrupted"]=stoppedRoster;
                 values["expedition"]=snapshot.ToString(Formatting.None);
             }
             catch(Exception error){ExpeditionProblem(error);}
@@ -255,6 +258,7 @@ namespace Aura.Core.Adventure.Modes
                 if(next?.Valid(plan.Value.ModeId,World.CurrentSave)!=true)return;
                 if(remoteFloorScope.Equals(scope)&&remoteFloor!=null&&(remoteFloor.Run!=next.Run||remoteFloor.Floor>next.Floor||remoteFloor.Floor==next.Floor&&(remoteFloor.Visited?.Position??-1)>(next.Visited?.Position??-1)))return;
                 remoteFloor=next;remoteFloorScope=scope;replicaToken=(string?)body["admission"]??"";
+                if((string?)body["rosterInterrupted"] is string failed)StopOriginalRoster(failed);
                 var view=UIManager.Instance?.GetUI<MapSelectUI>("MapSelectUI");if(view!=null)ExpeditionVisible(view);
             }
             catch(Exception error){ExpeditionProblem(error);}
