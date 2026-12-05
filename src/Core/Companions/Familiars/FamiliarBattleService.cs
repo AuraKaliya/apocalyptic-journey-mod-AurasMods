@@ -71,6 +71,7 @@ namespace Aura.Core.Companions
         {
             DetachStatusPrograms();
             DetachOriginalAttacks();
+            DetachDefeatCounters();
             DetachOwnerRecovery();
             scopes.Changed-=OpenFamiliarBattle;scopes.Released-=ReleaseFamiliarBattle;
             network.Ticked-=ReconcileBattleMarkers;battleEffects.OriginalStatusStarted-=BeginFamiliarStatus;

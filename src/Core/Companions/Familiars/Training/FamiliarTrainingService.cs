@@ -46,7 +46,7 @@ internal sealed partial class FamiliarSelectionService
             var selected=Stored(save,member);return selected?.Training?.Count>0?selected.Operation:null;
         };
         trainingProjection=network.RegisterMemberProjection("Companions.FamiliarTraining.v1",ProjectTraining,ReceiveTraining);
-        ConfigureTrainingAwards(operations);scopes.Changed+=TrainingScopeChanged;network.Ticked+=TickTraining;
+        ConfigureTrainingAwards(operations);AttachDefeatCounters(operations);scopes.Changed+=TrainingScopeChanged;network.Ticked+=TickTraining;
     }
     private void DisposeTraining()
     {

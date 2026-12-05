@@ -33,6 +33,9 @@ internal static class FamiliarTraining
         {
             var enabled=attacks.RegisterAttackRule(rule);if(!enabled.IsSuccess)return Result<Unit>.Failure(enabled.Error);
         }
+        if(api.Value is not IFamiliarDefeatCounterApi counter)return Result<Unit>.Failure(CoreErrorCode.CapabilityUnavailable,"缺少本人冒险计数服务。");
+        var souls=counter.RegisterDefeatCounter(new FamiliarDefeatCounter("Terrias/Familiars","EnemyDeathPersistentSoul","1","Soul","buff_Soul"));
+        if(!souls.IsSuccess)return Result<Unit>.Failure(souls.Error);
         foreach(var rule in new[]{
             new FamiliarRecoveryRule("Terrias/Familiars","NetherChaseRebirthBonus","1",FamiliarRecoveryKind.UnusedAtOpening,"SpecialBuff_meow","meowCount","1",
                 sourceBlessing:"blessing_39",originalGrant:"buff_rebirth",originalAmount:70),

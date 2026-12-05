@@ -69,7 +69,7 @@ namespace Aura.Core.Adventure.Modes
         private static void LeaveSender(string? __state)=>reportedOwner=__state;
         private static void StampOpening(RoleTable __0)
         {
-            try{current?.World.StampRoleAward(__0);current?.World.StampOutgoingOpening(__0);}catch(Exception e){current?.World.Log("event=mode.opening-role-stamp reason="+e.GetBaseException().Message);}
+            try{Aura.Core.Companions.FamiliarSelectionService.StampCounterUpload(__0);current?.World.StampRoleAward(__0);current?.World.StampOutgoingOpening(__0);}catch(Exception e){current?.World.Log("event=mode.opening-role-stamp reason="+e.GetBaseException().Message);}
         }
         private static void BeforeOpeningScript(ScriptExecutor __instance,string __0,out OpeningNativeRole.NativeBlessing? __state)
         {
@@ -96,6 +96,8 @@ namespace Aura.Core.Adventure.Modes
         {
             var world = current?.World;
             if (world == null || __0 == null) return true;
+            try{if(!Aura.Core.Companions.FamiliarSelectionService.ProtectCounterUpload(__0,reportedOwner))return false;}
+            catch(Exception e){world.Log("event=familiar.counter-role-rejected reason="+e.GetBaseException().Message);return false;}
             if (reportedOwner == null) world.StampRoleAward(__0);
             if (!world.HasOriginalAwards(__0.Id)) return true;
             if (reportedOwner != null && reportedOwner != __0.Id) return false;
@@ -105,6 +107,8 @@ namespace Aura.Core.Adventure.Modes
         private static bool ProtectOpening(ref RoleTable __0)
         {
             var h=current;if(h==null)return true;
+            try{if(!Aura.Core.Companions.FamiliarSelectionService.ProtectCounterUpload(__0,reportedOwner))return false;}
+            catch(Exception e){h.World.Log("event=familiar.counter-role-rejected reason="+e.GetBaseException().Message);return false;}
             if(ActiveExpedition()==h&&h.installedPlan?.Expedition?.Choices!=null&&reportedOwner!=null&&
                 (reportedOwner.Length==0||__0==null||reportedOwner!=__0.Id))return false;
             if (__0 == null) return false;
