@@ -34,6 +34,13 @@ namespace Aura.Core.Workshop
             network.PresentationReceived += ReceiveEmoji;
             network.MembershipChanged += EmojiRoomChanged;
             network.Ticked += ReleaseFinishedAnimations;
+            if (catalog.NativeGame) presenter = new WorkEmojiPresenter(EmojiAllowed, () => network.CurrentMembership, exact =>
+            {
+                var original = Read(exact);
+                if (original.IsSuccess) return original.Value.Release.Content.Art;
+                log("event=work.emoji-skipped release=" + exact + " reason=" + original.Error.Message);
+                return null;
+            });
         }
 
         private void EmojiRoomChanged(NetworkMembership room)
@@ -126,14 +133,7 @@ namespace Aura.Core.Workshop
         private void Display(string player, PublishedResourceRef reference)
         {
             if (!catalog.NativeGame || !EmojiAllowed()) return;
-            presenter ??= new WorkEmojiPresenter(EmojiAllowed, exact =>
-            {
-                var original = Read(exact);
-                if (original.IsSuccess) return original.Value.Release.Content.Art;
-                log("event=work.emoji-skipped release=" + exact + " reason=" + original.Error.Message);
-                return null;
-            });
-            presenter.Request(player, reference, emojiNetwork!.CurrentMembership);
+            presenter?.Request(player, reference, emojiNetwork!.CurrentMembership);
         }
         private void ReleaseFinishedAnimations() => presenter?.Tick(emojiNetwork!.CurrentMembership);
         private void CloseEmoji()

@@ -91,15 +91,21 @@ namespace Aura.Core.Api.Presentation
             : this(key, ComponentKind.PixelCanvas, enabled: enabled, accessibleName: accessibleName) => Pixels = pixels;
     }
 
-    /// <summary>Top-left row-major RGBA. A completed brush stroke sends comma-separated pixel indices in ViewAction.Value.</summary>
+    public enum PixelCanvasGesture { Brush, Point, Move }
+
+    /// <summary>Top-left row-major RGBA. A completed brush stroke sends comma-separated pixel indices, Point sends the first touched index, and Move sends a signed column,row delta.</summary>
     public sealed class PixelCanvas
     {
         public int Width { get; }
         public int Height { get; }
         public IReadOnlyList<byte> Rgba { get; }
         public uint BrushRgba { get; }
+        public PixelCanvasGesture Gesture { get; }
         public PixelCanvas(int width, int height, byte[] rgba, uint brushRgba)
+            : this(width, height, rgba, brushRgba, PixelCanvasGesture.Brush) { }
+        public PixelCanvas(int width, int height, byte[] rgba, uint brushRgba, PixelCanvasGesture gesture)
         {
+            Gesture = gesture;
             if (width < 1 || width > 256 || height < 1 || height > 256 || rgba == null || rgba.Length != width * height * 4)
                 throw new ArgumentException("A 1–256 pixel RGBA canvas is required.");
             Width = width; Height = height; Rgba = Array.AsReadOnly((byte[])rgba.Clone()); BrushRgba = brushRgba;

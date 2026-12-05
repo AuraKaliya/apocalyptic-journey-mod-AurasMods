@@ -27,6 +27,7 @@ namespace Aura.Core.Workshop
         private readonly IResourceApi resources;
         private readonly SimulationService simulation;
         private readonly string imageRoot;
+        private readonly string exportRoot;
         private readonly Action<string> log;
         private readonly Dictionary<(string, string), Scheme> schemes = new Dictionary<(string, string), Scheme>();
         private event Action? availabilityChanged;
@@ -35,6 +36,7 @@ namespace Aura.Core.Workshop
             OperationCoordinator operations, SimulationService simulation, Action<string> log)
         {
             this.catalog = catalog; this.simulation = simulation; this.log = log;
+            exportRoot = AtomicFileStore.Resolve(dataRoot, "Exports/Workshop");
             imageRoot = AtomicFileStore.Resolve(dataRoot, "Cache/WorkshopImages");
             storage = new SessionAccess(scopes, "Core.Workshop", "Storage", log);
             files = new WorkshopFiles(storage, store, operations);
@@ -45,6 +47,7 @@ namespace Aura.Core.Workshop
         internal IWorkshopApi Bind(SessionAccess access) => new Api(this, access);
         internal void Close()
         {
+            authorChanged?.Invoke(); authorChanged = null;
             CloseEmoji();
             catalog.ResourcesChanged -= ProjectEffective;
             catalog.ClearWorkCards();
@@ -86,7 +89,7 @@ namespace Aura.Core.Workshop
             return Result<IDisposable>.Success(token);
         }
 
-        private sealed class Api : IWorkshopApi
+        private sealed partial class Api : IWorkshopApi
         {
             private readonly WorkshopService owner;
             private readonly SessionAccess access;

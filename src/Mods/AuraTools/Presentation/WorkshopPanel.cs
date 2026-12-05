@@ -22,6 +22,8 @@ namespace AuraTools.Presentation
         private ViewRegistration? panel;
         private IDisposable? watch;
         private WorkDraft? draft;
+        private IReadOnlyList<LegacyEmojiDraft> legacy = Array.Empty<LegacyEmojiDraft>();
+        private IDisposable? choosingLibrary;
         private Page page;
         private WorkKind kind;
         private string newId = "", version = "1.0.0", status = "", dependency = "";
@@ -79,6 +81,13 @@ namespace AuraTools.Presentation
             {
                 rows.Add(Row("Kinds", Button("KindCard", "卡牌", kind != WorkKind.Card), Button("KindEmoji", "像素表情", kind != WorkKind.PixelEmoji)));
                 rows.Add(Input("WorkId", newId, "新作品 ID")); rows.Add(Button("New", "新建草稿", newId.Trim().Length != 0));
+                if (kind == WorkKind.PixelEmoji && workshop is IWorkshopImageFiles)
+                {
+                    rows.Add(Button("ChooseLegacy", "打开旧表情库", choosingLibrary == null && !dirty));
+                    for (int i = 0; i < legacy.Count; i++)
+                        rows.Add(legacy[i].Draft != null ? Button("Legacy/" + i, "导入　" + legacy[i].Name, !dirty) :
+                            Label("LegacyIssue." + i, legacy[i].Name + "　" + legacy[i].Issue));
+                }
                 var list = workshop.ListDrafts(kind);
                 if (list.IsSuccess)
                     foreach (string id in list.Value) rows.Add(Button("Open/" + id, id));
@@ -147,18 +156,40 @@ namespace AuraTools.Presentation
 
         private Result<Unit> Click(ViewContext context, ViewAction action)
         {
-            if (action.Key == "Close") { visible = false; return Refresh(); }
+            if (action.Key == "Close")
+            {
+                choosing?.Dispose(); choosing = null; choosingLibrary?.Dispose(); choosingLibrary = null;
+                visible = false; return Refresh();
+            }
             if (!author.Equals(scopes.LocalPlayer) || choices.HasPendingInput) return Message("请先完成当前玩家的选择。");
             string key = action.Key, value = action.Value ?? "";
             if (Enum.TryParse<Page>(key, out var selectedPage)) { page = selectedPage; status = ""; return Refresh(); }
             if (key == "KindCard" || key == "KindEmoji") { kind = key == "KindCard" ? WorkKind.Card : WorkKind.PixelEmoji; return Refresh(); }
             if (key == "WorkId") { newId = value.Trim(); return Refresh(); }
+            if (key == "ChooseLegacy" && kind == WorkKind.PixelEmoji && workshop is IWorkshopImageFiles files && !dirty)
+            {
+                var choose = files.ChooseLegacyEmojis(result =>
+                {
+                    choosingLibrary = null;
+                    if (!result.IsSuccess) { Fault(result.Error); return; }
+                    legacy = result.Value; Message("已读取 " + legacy.Count + " 项，选择作品后可编辑并保存。");
+                });
+                if (!choose.IsSuccess) return Fault(choose.Error);
+                choosingLibrary = choose.Value; return Message("请选择旧表情库。");
+            }
+            if (key.StartsWith("Legacy/", StringComparison.Ordinal))
+            {
+                if (dirty || kind != WorkKind.PixelEmoji || !Index(key, "Legacy/", legacy.Count, out int i) || legacy[i].Draft == null)
+                    return Message("请先保存当前编辑并选定可导入的作品。");
+                ResetArtEditor(); draft = legacy[i].Draft!; legacy = Array.Empty<LegacyEmojiDraft>(); dirty = true;
+                frame = 0; width = draft.Content.Art!.Width; height = draft.Content.Art.Height; page = Page.Art; return Refresh();
+            }
             if (key == "New" || key.StartsWith("Open/", StringComparison.Ordinal))
             {
                 if (dirty) return Message("请先保存当前草稿，或在作品信息中放弃编辑。");
                 var opened = workshop.OpenDraft(kind, key == "New" ? newId : key.Substring(5), key == "New");
                 if (!opened.IsSuccess) return Fault(opened.Error);
-                draft = opened.Value; page = Page.Card; dirty = draft.Revision.Value == 0; frame = 0;
+                ResetArtEditor(); draft = opened.Value; page = Page.Card; dirty = draft.Revision.Value == 0; frame = 0;
                 width = draft.Content.Art?.Width ?? 16; height = draft.Content.Art?.Height ?? 16;
                 selectedNode = draft.Content.Nodes.FirstOrDefault()?.Id ?? ""; linkTo = ""; status = ""; return Refresh();
             }
@@ -184,7 +215,7 @@ namespace AuraTools.Presentation
                     if (!saved.IsSuccess) return Fault(saved.Error);
                     draft = saved.Value; dirty = false; return Message("已保存修订 " + draft.Revision);
                 case "Discard":
-                    draft = null; dirty = false; page = Page.Library; return Message("已放弃本次编辑。");
+                    ResetArtEditor(); draft = null; dirty = false; page = Page.Library; return Message("已放弃本次编辑。");
                 case "Validate":
                     var check = workshop.ValidateDraft(draft);
                     return !check.IsSuccess ? Fault(check.Error) : Message(check.Value.Count == 0 ? "作品检查通过。" :
@@ -218,7 +249,7 @@ namespace AuraTools.Presentation
         private Result<Unit> Edited() { dirty = true; status = ""; return Refresh(); }
         private static bool Index(string key, string prefix, int count, out int index)
         { index = -1; return key.StartsWith(prefix, StringComparison.Ordinal) && int.TryParse(key.Substring(prefix.Length), out index) && index >= 0 && index < count; }
-        private void ClearEditor() { visible = false; draft = null; author = null; dirty = false; page = Page.Library; status = ""; browser.Clear(); previewUnits.Clear(); }
+        private void ClearEditor() { choosingLibrary?.Dispose(); choosingLibrary = null; legacy = Array.Empty<LegacyEmojiDraft>(); ResetArtEditor(); visible = false; draft = null; author = null; dirty = false; page = Page.Library; status = ""; browser.Clear(); previewUnits.Clear(); }
         public void Dispose() { ClearEditor(); watch?.Dispose(); watch = null; }
     }
 }

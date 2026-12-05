@@ -23,6 +23,7 @@ namespace Aura.Core.Api.Workshop
     {
         public int Width { get; set; }
         public int Height { get; set; }
+        public bool PlayOnce { get; set; }
         public List<PixelFrame> Frames { get; set; } = new List<PixelFrame>();
     }
 

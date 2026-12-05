@@ -89,6 +89,7 @@ namespace Aura.Core.Workshop
                     ["frames"] = new JArray(content.Art.Frames.Select(f => new JObject
                     { ["durationMs"] = f.DurationMs, ["rgba"] = Convert.ToBase64String(f.Rgba) }))
                 };
+                if (content.Art.PlayOnce) result["art"]!["playOnce"] = true;
             }
             return result;
         }
@@ -135,6 +136,7 @@ namespace Aura.Core.Workshop
                 content.Art = new PixelArt
                 {
                     Width = Integer(art, "width"), Height = Integer(art, "height"),
+                    PlayOnce = art["playOnce"] == null ? false : art["playOnce"]!.Type == JTokenType.Boolean ? (bool)art["playOnce"]! : throw new InvalidDataException("作品播放方式损坏。"),
                     Frames = Array(art, "frames").Select(f => new PixelFrame
                     { DurationMs = f["durationMs"] == null ? 150 : Integer(f, "durationMs"), Rgba = Convert.FromBase64String(RequiredText(f, "rgba")) }).ToList()
                 };

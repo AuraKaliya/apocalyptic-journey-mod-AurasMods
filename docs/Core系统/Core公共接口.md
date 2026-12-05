@@ -876,3 +876,11 @@ Companions.FamiliarTraining 提供 IFamiliarTrainingApi。提供者登记已发�
 ### 使魔在原敌状态与死亡后的收益
 
 `IFamiliarTrainingApi.RegisterStatusReaction` 登记本人出发方案中的具名效果。`MultiplyOriginalGrant` 修饰已确认的同提供者原特性收益；`FirstResolutionEachTurn` 在受益者本人每轮的第一次原状态结算追加份额；`TransferAtDefeat` 读取实际退场前的层数并在房主确认死亡后选择幸存者。显式更新和撤销带原修订，在途状态与身体凭据保持原版本。查阅[状态反应契约](../../src/Core/Public/Companions/Familiars/FamiliarStatusReaction.cs)及[暮火业务](../Terrias内容/使魔个人培养与最终祝福.md#暮火的余烬与死亡转移)。
+
+### 个人工坊的图像文件与画布输入
+
+绑定的 `IWorkshopApi` 同时提供 `IWorkshopImageFiles`。玩家在本机选择 PNG 或 JPEG 时，`ChooseReference(draft, completed)` 对照当前作者和草稿返回可取消的选择票据。回调在游戏线程交付只读的 `IWorkshopReferenceImage`，以画布宽高、1–100% 缩放和带符号位移取局部 RGBA，编辑结束释放。文件字节、路径、参考层和撤销记录由本机持有。队友只能经资源管理器获得显式发布的作品。卡图与像素表情共用文件能力。
+
+`ExportFrames(draft)` 先按当前作品类型校验画布，再按帧序写 PNG 与含宽高、毫秒、单次或循环、摘要的清单。成功回传完整的本机导出目录。重复请求相同作品时核实既有文件。文件不全、被修改或作者身份不符会返回错误。 `ChooseLegacyEmojis(completed)` 只读取玩家选择的第 1、2 版旧表情库，逐件交付可编辑的私人草稿或原因。只有玩家保存才写入草稿索引。旧版单帧字段、八帧上限、24×24 调色板、播放方式和方向在导入时解释。
+
+`PixelCanvas` 保留旧构造函数，默认仍提交一笔涉及的像素索引。`PixelCanvasGesture.Point` 提交按下的那一格，适合四邻填充；`Move` 提交抬笔相对按下格的列、行位移，适合移动参考图。所有帧以左上原点按行保存直通 RGBA。窗口或作者切换后旧作品的选择票据由前端释放，模块退出统一回收剩余租约。

@@ -6,7 +6,8 @@ using Aura.Core.Api.Workshop;
 using Aura.Core.Networking.Commands;
 using UnityEngine;
 using Witch.Core;
-using Witch.Mod;
+using HarmonyLib;
+using System.Runtime.CompilerServices;
 using Witch.UI;
 
 namespace Aura.Core.Workshop
@@ -22,33 +23,68 @@ namespace Aura.Core.Workshop
             internal PublishedResourceRef Release;
             internal float Due;
             internal bool Shown;
+            internal GifAsset? Native;
         }
         private readonly Dictionary<string, Display> boxes = new Dictionary<string, Display>(StringComparer.Ordinal);
-        private readonly Dictionary<PublishedResourceRef, (GifAsset Asset, float Until)> animations =
-            new Dictionary<PublishedResourceRef, (GifAsset, float)>();
+        private readonly Dictionary<PublishedResourceRef, (GifAsset Asset, bool Loop, float Until)> animations =
+            new Dictionary<PublishedResourceRef, (GifAsset, bool, float)>();
         private readonly Func<bool> allowed;
         private readonly Func<PublishedResourceRef, PixelArt?> load;
         private static WorkEmojiPresenter? current;
 
-        internal WorkEmojiPresenter(Func<bool> allowed, Func<PublishedResourceRef, PixelArt?> load)
+        private const string PatchId = "Aura.Core.Workshop.OriginalEmojiSlot";
+        private readonly Harmony harmony = new Harmony(PatchId);
+        private readonly Func<NetworkMembership> membership;
+        private readonly ConditionalWeakTable<DialogueBox, object> retiredNative = new ConditionalWeakTable<DialogueBox, object>();
+        private static readonly System.Reflection.FieldInfo nativeCache = AccessTools.Field(typeof(DialogueManager), "dialogueBoxCache");
+
+        internal WorkEmojiPresenter(Func<bool> allowed, Func<NetworkMembership> membership, Func<PublishedResourceRef, PixelArt?> load)
         {
-            this.allowed = allowed; this.load = load; current = this;
-            ModHookRegistry.AddBefore("DialogueManager.ShowEmoji", NativeTakingSlot);
+            this.allowed = allowed; this.membership = membership; this.load = load;
+            try
+            {
+                harmony.Patch(AccessTools.Method(typeof(DialogueManager), "$Rougamo_ShowEmoji"),
+                    prefix: new HarmonyMethod(typeof(WorkEmojiPresenter), nameof(BeginNative)));
+                harmony.Patch(AccessTools.Method(typeof(DialogueBox), "$Rougamo_ShowEmoji"),
+                    prefix: new HarmonyMethod(typeof(WorkEmojiPresenter), nameof(OldBoxMayShow)));
+                current = this;
+            }
+            catch { harmony.UnpatchAll(PatchId); throw; }
         }
-        private static void NativeTakingSlot(ModHookContext context)
+        // The native delayed callback looks up the slot again. Bind the request to its own box before waiting.
+        private static bool BeginNative(DialogueManager __instance, string __0, GifAsset __1)
         {
-            if (context.Arguments.Length > 0 && context.Arguments[0] is string player) current?.Remove(player);
+            var owner = current;
+            return owner == null || __1 == null || string.IsNullOrEmpty(__0) ||
+                !owner.Begin(__instance, __0, default, __1, owner.membership());
         }
+        private static bool OldBoxMayShow(DialogueBox __instance)
+        {
+            if (current?.retiredNative.TryGetValue(__instance, out _) != true) return true;
+            __instance.gameObject.SetActive(false); UnityEngine.Object.Destroy(__instance.gameObject);
+            return false;
+        }
+
         internal void Request(string player, PublishedResourceRef release, NetworkMembership room)
         {
-            var dialogue = Singleton<DialogueManager>.Instance;
-            if (!allowed() || dialogue == null || !dialogue.Identity.TryGetValue(player, out var anchor) || anchor == null || UIManager.Instance == null) return;
+            if (allowed()) Begin(Singleton<DialogueManager>.Instance, player, release, null, room);
+        }
+        private bool Begin(DialogueManager? dialogue, string player, PublishedResourceRef release, GifAsset? native, NetworkMembership room)
+        {
+            if (dialogue == null || !dialogue.Identity.TryGetValue(player, out var anchor) || anchor == null || UIManager.Instance == null) return false;
+            if (nativeCache.GetValue(dialogue) is Dictionary<string, DialogueBox> cache &&
+                cache.TryGetValue(player, out var prior) && prior != null && !retiredNative.TryGetValue(prior, out _))
+            {
+                retiredNative.Add(prior, new object());
+                if (prior.gameObject.activeSelf) prior.Close();
+            }
             Remove(player);
             var box = UIManager.Instance.CreateDialogueBox();
-            if (box == null) return;
+            if (box == null) return false;
             box.gameObject.SetActive(false);
             boxes[player] = new Display { Player = player, Anchor = anchor, Box = box, Room = room.RoomId, Generation = room.Generation,
-                Release = release, Due = Time.time + .3f };
+                Release = release, Native = native, Due = Time.time + .3f };
+            return true;
         }
         internal void Tick(NetworkMembership room)
         {
@@ -61,16 +97,25 @@ namespace Aura.Core.Workshop
                     !dialogue.Identity.TryGetValue(slot.Player, out var anchor) || anchor == null || anchor != slot.Anchor)
                 { Remove(slot.Player); continue; }
                 if (slot.Shown || now < slot.Due) continue;
+                if (slot.Native != null)
+                {
+                    slot.Shown = true;
+                    slot.Box.gameObject.SetActive(true);
+                    slot.Box.ShowEmoji(slot.Player, slot.Native);
+                    continue;
+                }
                 if (!allowed()) { Remove(slot.Player); continue; }
                 if (!animations.TryGetValue(slot.Release, out var cached))
                 {
                     var art = load(slot.Release);
                     if (art == null) { Remove(slot.Player); continue; }
-                    cached = (Build(art), 0);
+                    cached = (Build(art), !art.PlayOnce, 0);
                 }
-                animations[slot.Release] = (cached.Asset, now + 5);
+                animations[slot.Release] = (cached.Asset, cached.Loop, now + 5);
                 slot.Shown = true;
                 slot.Box.gameObject.SetActive(true);
+                var animation = slot.Box.transform.Find("Emoji/Icon")?.GetComponent<UIAnimation>();
+                if (animation != null) animation.Loop = cached.Loop;
                 slot.Box.ShowEmoji(slot.Player, cached.Asset);
             }
             foreach (var asset in animations.Where(p => p.Value.Until < now).ToArray())
@@ -85,7 +130,8 @@ namespace Aura.Core.Workshop
                 for (int i = 0; i < art.Frames.Count; i++)
                 {
                     var texture = WorkPixels.Texture(art, i);
-                    try { gif.frames.Add(Sprite.Create(texture, new Rect(0, 0, art.Width, art.Height), new Vector2(.5f, .5f))); }
+                    try { gif.frames.Add(Sprite.Create(texture, new Rect(0, 0, art.Width, art.Height), new Vector2(.5f, .5f),
+                        100f * Math.Max(art.Width, art.Height) / 192f)); }
                     catch { UnityEngine.Object.Destroy(texture); throw; }
                     gif.frameDelays.Add(art.Frames[i].DurationMs / 1000f);
                 }
@@ -111,6 +157,7 @@ namespace Aura.Core.Workshop
         public void Dispose()
         {
             if (ReferenceEquals(current, this)) current = null;
+            harmony.UnpatchAll(PatchId);
             RoomChanged();
             foreach (var value in animations.Values) Release(value.Asset);
             animations.Clear();

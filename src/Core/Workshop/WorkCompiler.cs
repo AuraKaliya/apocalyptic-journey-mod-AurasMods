@@ -112,7 +112,7 @@ namespace Aura.Core.Workshop
             return result;
         }
 
-        private static void ValidateArt(PixelArt art, WorkKind kind, WorkCompilation result)
+        internal static void ValidateArt(PixelArt art, WorkKind kind, WorkCompilation result)
         {
             int size = kind == WorkKind.Card ? 128 : 64;
             int frames = kind == WorkKind.Card ? 1 : 24;
