@@ -7,6 +7,11 @@ using Aura.Core.Api.Presentation;
 
 namespace Aura.Core.Api.Combat.Careers
 {
+    /// <summary>Claims one response for this career and this recipient's original round while receiving an actual positive buff increase.</summary>
+    public interface ICareerReceivedBuff
+    {
+        bool TryClaimRound(string localId);
+    }
     public enum CareerBuffPolarity { Any, Positive, Negative }
     public sealed class CareerPriceQuery
     {
@@ -64,6 +69,7 @@ namespace Aura.Core.Api.Combat.Careers
         void SetDamageDisplay(int amount);
         void GrantRandomPositiveBuff(int count);
         bool SettledOnEnemy { get; }
+        /// <summary>Actual positive layer change on the original unit during AppliedBuff or ReceivedBuff.</summary>
         int SettledBuffDelta { get; }
         CareerBuffPolarity SettledPolarity { get; }
         void SetBuffLevel(string definition,int level,bool keepZero=false);

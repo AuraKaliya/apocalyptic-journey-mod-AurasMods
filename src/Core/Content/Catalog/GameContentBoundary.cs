@@ -25,7 +25,8 @@ namespace Aura.Core.Content.Catalog
             (ContentKind.Relic,DataType.Relic,"Relic"), (ContentKind.Blessing,DataType.Bless,"Blessing"),
             (ContentKind.Difficulty,DataType.Hard,"Hard"), (ContentKind.Enemy,DataType.Enemy,"Enemy"),
             (ContentKind.EnemyIntent,DataType.EnemyCard,"EnemyCard"), (ContentKind.Map,DataType.Map,"Map"),
-            (ContentKind.Event,DataType.Event,"EventList"), (ContentKind.Keyword,DataType.KeyWords,"KeyWordsDic")
+            (ContentKind.Event,DataType.Event,"EventList"), (ContentKind.Keyword,DataType.KeyWords,"KeyWordsDic"),
+            (ContentKind.Enchantment,DataType.EnchTag,"EnchTag")
         };
         private static GameContentBoundary? current;
         private static HashSet<string>? gameIds;

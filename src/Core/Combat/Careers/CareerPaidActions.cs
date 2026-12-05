@@ -1,0 +1,75 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Aura.Core.Api.Combat.Careers;
+using Aura.Core.Api.Hosting;
+using Aura.Core.Hosting.Modules;
+
+namespace Aura.Core.Combat.Careers;
+
+internal sealed partial class CareerRuleService
+{
+    private sealed class PaidActor
+    {
+        internal Active Rule=null!;internal ScriptExecutor Executor=null!;internal SessionAccess Source=null!;
+        internal Action<ICareerTurn> Run=null!;internal bool OriginalCareer;
+    }
+    private sealed class PaidAction
+    {
+        internal string Physical="",Definition="";internal int Debit;internal IReadOnlyCollection<string> Tags=Array.Empty<string>();
+        internal RoleTable Role=null!;internal IStatusManager Body=null!;internal FightManager Fight=null!;
+        internal readonly List<PaidActor> Actors=new();
+    }
+    private readonly Dictionary<(ScopeRef Scope,string Player,string Play),PaidAction> paidActions=new();
+    private readonly Dictionary<(ScopeRef Scope,IStatusManager Body,string Provider,string Career,string Id),long> receivedRounds=new();
+    private void FreezePaidActions(ScopeRef scope,OwnerRef owner,string play,string physical,string definition,int debit,IReadOnlyCollection<string> tags)
+    {
+        if(!owner.Equals(scopes.LocalPlayer)||FightPlayer.Instance?.Status is not IStatusManager body||RoleTable.Instance?.Id!=owner.Id||FightManager.Instance==null)return;
+        var key=(scope,owner.Id,play);
+        if(paidActions.ContainsKey(key))return;
+        var action=new PaidAction{Physical=physical,Definition=definition,Debit=debit,Tags=Array.AsReadOnly(tags.ToArray()),Role=RoleTable.Instance,Body=body,Fight=FightManager.Instance};
+        foreach(var rule in active.Values)
+        {
+            if(rule.Battle.HasValue&&!rule.Battle.Value.Equals(scope)||!Live(rule)||!ReferenceEquals(rule.Unit,body))continue;
+            var handler=rule.Rule.Handlers.FirstOrDefault(v=>v.Key.IsActive);
+            if(handler.Value!=null)action.Actors.Add(new PaidActor{Rule=rule,Executor=rule.Executor,Source=handler.Key,Run=handler.Value,OriginalCareer=rule.OwnCareer});
+        }
+        if(action.Actors.Count>0)paidActions.Add(key,action);
+    }
+    private void ResolvePaidActions(ScopeRef scope,OwnerRef player,string play,string physical)
+    {
+        var key=(scope,player.Id,play);
+        if(!paidActions.TryGetValue(key,out var action))return;
+        paidActions.Remove(key);
+        bool SameBody()=>scopes.IsLive(scope)&&scopes.LocalPlayer.Equals(player)&&ReferenceEquals(action.Role,RoleTable.Instance)&&
+            ReferenceEquals(action.Body,FightPlayer.Instance?.Status)&&ReferenceEquals(action.Fight,FightManager.Instance)&&action.Physical==physical;
+        foreach(var actor in action.Actors)
+        {
+            bool Open()=>SameBody()&&actor.Source.IsActive&&ReferenceEquals(actor.Executor.Self,action.Body)&&ReferenceEquals(actor.Executor.dataConfig,action.Role.Career);
+            if(!Open()){log("event=career.paid-action-cancelled player="+player.Id+" play="+play+" provider="+actor.Rule.Rule.Provider+" reason=original actor or module expired");continue;}
+            var turn=new Turn(this,actor.Rule,actor.Executor,CareerMoment.ActionResolved,action.Definition,action.Debit,action.Tags,actor.Source,Open){OriginalCareer=actor.OriginalCareer};
+            try{actor.Run(turn);}catch(Exception ex){log("event=career.paid-action-failed player="+player.Id+" play="+play+" reason="+ex.GetBaseException().Message);}
+            finally{turn.Closed=true;}
+        }
+    }
+    private void ReleasePaidActions(ScopeRef scope)
+    {
+        foreach(var key in paidActions.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())
+        {log("event=career.paid-action-cancelled player="+key.Player+" play="+key.Play+" reason=original scope closed");paidActions.Remove(key);}
+        foreach(var key in receivedRounds.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())receivedRounds.Remove(key);
+    }
+    private sealed partial class Turn:ICareerReceivedBuff
+    {
+        public bool TryClaimRound(string localId)
+        {
+            Check();
+            if(Moment!=CareerMoment.ReceivedBuff||!ValidId(localId)||!ReferenceEquals(active.Unit,FightPlayer.Instance?.Status))
+                throw new InvalidOperationException("A round claim requires the original local buff recipient.");
+            var scope=Battle;
+            host.gearRoundNumber.TryGetValue((scope,active.Unit.InstanceId,false),out long ordinal);
+            var key=(scope,active.Unit,active.Rule.Provider,active.Rule.Spec.Career,localId);
+            if(host.receivedRounds.TryGetValue(key,out var claimed)&&claimed==ordinal)return false;
+            host.receivedRounds[key]=ordinal;return true;
+        }
+    }
+}

@@ -15,7 +15,8 @@ internal static partial class WunaSolar
     private const string Burn="buff_burn",Extraordinary="buff_extraordinary",Radiance=Solar+"solar_radiance",Crown=Solar+"solar_crown",
         Tier=Solar+"solar_crown_tier",Ember=Solar+"ember",Cloak=Solar+"ember_cloak",BodyBurn=Solar+"body_burn",Flame=Solar+"gathered_flame";
     private static readonly string[] SolarCards={"spark","draw_flame","solar_coronation","solar_ignition","ember_cloak_card","gathered_flame_shield","solar_return","blazing_crown_collapse"};
-    private static readonly string[] SolarBuffs={"ember","ember_cloak","body_burn","solar_radiance","solar_crown","solar_crown_tier","gathered_flame","solar_coefficient"};
+    private const string OriginRadiance=Solar+"origin_core_radiance";
+    private static readonly string[] SolarBuffs={"ember","ember_cloak","body_burn","solar_radiance","solar_crown","solar_crown_tier","gathered_flame","solar_coefficient","origin_core_radiance"};
 
     internal static Result<Unit> Register(ICoreSession session,ScopeRef runtime)
     {
@@ -31,6 +32,11 @@ internal static partial class WunaSolar
         foreach(string id in SolarBuffs.Concat(new[]{"cycle_gathered_flame","scorching_canopy"}))entries.Add((ContentKind.Buff,"terrias",id,"Solar."+id));
         foreach(string id in SolarRelics)entries.Add((ContentKind.Relic,"terrias",id,"Solar.Relic."+id));
         foreach(string id in SolarBlessings)entries.Add((ContentKind.Blessing,"terrias",id,"Solar.Blessing."+id));
+        entries.Add((ContentKind.Enchantment,"terrias","solar_keyword","Solar.Enchantment.WhiteRadiance"));
+        entries.Add((ContentKind.Enchantment,"terrias","solar_flame_seal","Solar.Enchantment.FlameSeal"));
+        foreach(var word in new[]{("日耀系数","Coefficient"),("镜阵","Mirrors"),("折射","Refraction"),("终日","EndlessDay"),
+            ("焚书","BookBurning"),("圣祷","HolyPrayer"),("时光铭刻","TimeEngraving"),("无名之人","Nameless")})
+            entries.Add((ContentKind.Keyword,"terrias",word.Item1,"Solar.Keyword."+word.Item2));
         foreach(var entry in entries)
         {
             var known=catalogue.Value.RegisterContent(new ContentDefinition(entry.Name,entry.Kind,packageRow:new NativeTableRow(entry.File,entry.Row)));
@@ -43,7 +49,7 @@ internal static partial class WunaSolar
             }
             return Result<Unit>.Failure(known.Error);
         }
-        var rule=new CareerRule(Role,"4",new[]{Prayer,Requiem},new[]{Token}.Concat(SolarCards.Concat(AdvancedCards).Concat(FieldCards).Select(x=>Solar+x)),
+        var rule=new CareerRule(Role,"5",new[]{Prayer,Requiem},new[]{Token}.Concat(SolarCards.Concat(AdvancedCards).Concat(FieldCards).Select(x=>Solar+x)),
             SolarBuffs.Select(x=>Solar+x).Concat(new[]{Cycle,Canopy}),new[]{Ember,Burn,Crown},new[]{"Burnout","白曜"},Prayer,5,new[]{"白曜"},
             new[]{new LegacyCareerCounter("Ember","Terrias.Ember.Versioned.","Level",new[]{"TerriasPersistentEmber","TerriasWunaPersistentEmber"},"TerriasWunaPersistentEmber",0,99)})
             .WithEquipment(SolarRelics.Concat(SolarBlessings).Select(s=>Solar+s),new EquipmentOriginGrant(Solar+"white_radiance_saint",10,10));
@@ -98,10 +104,14 @@ internal static partial class WunaSolar
                 if(t.Definition==Ember)SyncEmber(t);
                 if(t.Definition==Burn&&t.HasCareer)EnemyBurnChanged(t);
                 break;
+            case CareerMoment.ReceivedBuff:
+                if(t.Definition==Radiance&&t.Buff(OriginRadiance)>0&&t is ICareerReceivedBuff receipt&&receipt.TryClaimRound("OriginRadiance"))t.AddBuff(Radiance,1);
+                break;
             case CareerMoment.ActionStarted:
                 int stacks=t.Buff(Radiance);if(stacks>0)t.AddBuff(Extraordinary,5*stacks);
                 break;
             case CareerMoment.ActionResolved:
+                if(t.CardTags.Contains("阳炣"))t.AddBuff(Flame,(int)Math.Min(int.MaxValue,(long)t.Debit+1));
                 if(t.CardTags.Contains("白曜"))
                 {
                     if(t.Buff(Crown)>0)TriggerCrown(t);

@@ -65,9 +65,20 @@ namespace Aura.Core.Combat.Careers
         }
         private void OnSettledBuff(CombatSettlement fact,CombatHostUnit target)
         {
-            if(fact.Kind!=CombatEffectKind.AddBuff||fact.BuffDelta<=0||fact.Source.Executor==null||!fact.Source.Owner.Equals(scopes.LocalPlayer))return;
+            if(fact.Kind!=CombatEffectKind.AddBuff||fact.BuffDelta<=0||fact.Outcome!=CombatOutcome.Applied)return;
+            bool received=ReferenceEquals(target.Identity,FightPlayer.Instance?.Status);
+            bool applied=fact.Source.Executor!=null&&fact.Source.Owner.Equals(scopes.LocalPlayer);
+            if(!received&&!applied)return;
             var prior=settledBuff;settledBuff=(target.Team==CombatTeam.Enemies,fact.BuffDelta,Polarity(fact.ActualType));
-            try{foreach(var a in active.Values.ToArray())if(a.Battle.Equals(fact.Target.Battle)&&a.Unit.InstanceId==fact.Source.Executor.InstanceId)Send(a,CareerMoment.AppliedBuff,fact.ActualType);}
+            try
+            {
+                foreach(var a in active.Values.ToArray())
+                {
+                    if(!a.Battle.Equals(fact.Target.Battle)||!Live(a))continue;
+                    if(applied&&a.Unit.InstanceId==fact.Source.Executor!.InstanceId)Send(a,CareerMoment.AppliedBuff,fact.ActualType);
+                    if(received&&ReferenceEquals(a.Unit,target.Identity))Send(a,CareerMoment.ReceivedBuff,fact.ActualType);
+                }
+            }
             finally{settledBuff=prior;}
         }
         private IReadOnlyList<CardCostContribution> Prices(CardRecord card,CardCostQuote quote)
@@ -132,8 +143,8 @@ namespace Aura.Core.Combat.Careers
             public OwnerRef Player { get {CheckRead();return source.LocalPlayer;} }
             public int Health { get {CheckRead();return executor.Self.CurHp;} }
             public bool SettledOnEnemy { get {CheckRead();return Moment==CareerMoment.AppliedBuff&&host.settledBuff.Enemy;} }
-            public int SettledBuffDelta { get {CheckRead();return Moment==CareerMoment.AppliedBuff?host.settledBuff.Delta:0;} }
-            public CareerBuffPolarity SettledPolarity { get {CheckRead();return Moment==CareerMoment.AppliedBuff?host.settledBuff.Polarity:CareerBuffPolarity.Any;} }
+            public int SettledBuffDelta { get {CheckRead();return Moment==CareerMoment.AppliedBuff||Moment==CareerMoment.ReceivedBuff?host.settledBuff.Delta:0;} }
+            public CareerBuffPolarity SettledPolarity { get {CheckRead();return Moment==CareerMoment.AppliedBuff||Moment==CareerMoment.ReceivedBuff?host.settledBuff.Polarity:CareerBuffPolarity.Any;} }
             public string? PlayId { get {CheckRead();return host.cards.DispatchPlay??CombatCardService.CurrentPlayId;} }
             public IReadOnlyList<CostModifierSpec> AppliedPrices
             {

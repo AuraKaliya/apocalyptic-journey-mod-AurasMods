@@ -24,7 +24,8 @@ namespace Aura.Core.Combat.Careers
             public CareerMoment Moment { get; }
             public string Definition { get; }
             public int Debit { get; }
-            public bool HasCareer=>active.OwnCareer;
+            internal bool? OriginalCareer;
+            public bool HasCareer=>OriginalCareer??active.OwnCareer;
             public IReadOnlyCollection<string> CardTags { get; }
             internal Turn(CareerRuleService host,Active active,ScriptExecutor executor,CareerMoment moment,string definition,int debit,IReadOnlyCollection<string>? tags,
                 SessionAccess source,Func<bool>? originalWindow=null)

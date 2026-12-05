@@ -44,6 +44,7 @@ namespace Aura.Core.Combat.Cards
         internal static string? CurrentEffectStep=>executingStep;
         internal event Action<ScopeRef,OwnerRef,string,string,string?>? TargetedEffectResolved;
         internal event Action<ScopeRef,OwnerRef,string,string,string,int,IReadOnlyCollection<string>>? NativeActionBegan;
+        internal event Action<ScopeRef,OwnerRef,string,string,string,int,IReadOnlyCollection<string>>? NativeActionPaid;
         internal event Action<ScopeRef,OwnerRef,string,string,string,int,IReadOnlyCollection<string>>? NativeActionResolved;
         internal Func<ScopeRef,string,string,string?>? IdentifyTargetGeneration;
         internal PlayAttempt? BeginPlay(string instance,string? nativeTarget)
@@ -93,6 +94,8 @@ namespace Aura.Core.Combat.Cards
         {
             if(attempt.Paid)return;
             attempt.Paid=true;attempt.Before=before;attempt.After=after;attempt.Debit=before-after;
+            try{NativeActionPaid?.Invoke(attempt.Battle.Scope,attempt.Battle.Owner,attempt.Play,attempt.Cost.InstanceId,attempt.Definition,attempt.Debit,Array.AsReadOnly(attempt.Tags));}
+            catch(Exception error){Log("event=combat.card-payment-observer-failed play="+attempt.Play+" reason="+error.GetBaseException().Message);}
             if(attempt.NativeAdventure)
             {
                 attempt.CompanionSource=CaptureCompanionSource?.Invoke(attempt.Battle.Scope,attempt.Battle.Owner,attempt.Play,attempt.Definition);

@@ -50,3 +50,4 @@ golden_potential_b,,,,0,0,0,1,Icon/Buff/金矿,能力,4,,,,FALSE
 heart_change_control,,,,0,0,0,1,Icon/Buff/欲念,特性,3,,,,FALSE
 polymorph_trait,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Apply(self);,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Clear(self);,1,0,0,1,Icon/Buff/魔女加护,特性,3,,,,FALSE
 abyss_blessing,,,,0,0,0,999,Icon/Buff/易怒,特性,4,,,,FALSE
+origin_core_radiance,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Apply(self);,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Clear(self);,0,0,0,1,Mods/Terrias/ModResource/Images/Buff/Terrias/origin_core_radiance,能力,2,,,,FALSE

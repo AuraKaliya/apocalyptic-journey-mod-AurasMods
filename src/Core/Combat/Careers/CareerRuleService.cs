@@ -61,7 +61,7 @@ namespace Aura.Core.Combat.Careers
         {
             this.scopes=scopes;this.cards=cards;this.log=log;
             ConfigureNetwork(network,operations);
-            scopes.Released+=Released;cards.NativeActionBegan+=ActionBegan;cards.NativeActionResolved+=ActionResolved;network.Ticked+=Tick;
+            scopes.Released+=Released;cards.NativeActionPaid+=FreezePaidActions;cards.NativeActionBegan+=ActionBegan;cards.NativeActionResolved+=ActionResolved;network.Ticked+=Tick;
         }
         internal void Attach()
         {
@@ -221,7 +221,7 @@ namespace Aura.Core.Combat.Careers
         private void ActionBegan(ScopeRef battle,OwnerRef owner,string play,string physical,string definition,int debit,IReadOnlyCollection<string> tags)
         {if(owner.Equals(scopes.LocalPlayer)){ObserveHand(battle,false,true);ReserveHandMark(battle,play,physical);}Action(battle,owner,definition,debit,tags,CareerMoment.ActionStarted);}
         private void ActionResolved(ScopeRef battle,OwnerRef owner,string play,string physical,string definition,int debit,IReadOnlyCollection<string> tags)
-        {Action(battle,owner,definition,debit,tags,CareerMoment.ActionResolved);ConsumeHandMark(battle,play,physical);}
+        {ResolvePaidActions(battle,owner,play,physical);ConsumeHandMark(battle,play,physical);}
         private void Action(ScopeRef battle,OwnerRef owner,string definition,int debit,IReadOnlyCollection<string> tags,CareerMoment moment)
         {if(owner.Equals(scopes.LocalPlayer))foreach(var a in active.Values.ToArray())if(!a.Battle.HasValue||a.Battle.Value.Equals(battle))Send(a,moment,definition,null,debit,tags);}
         private void Tick()
@@ -252,6 +252,8 @@ namespace Aura.Core.Combat.Careers
         private void Released(ScopeRef scope)
         {
             ReleaseForms(scope);
+            ReleasePaidActions(scope);
+
             ReleaseRanks(scope);
             ReleaseMilestones(scope);
             ReleaseReactions(scope);ReleaseFields(scope);ReleasePower(scope);
@@ -274,6 +276,7 @@ namespace Aura.Core.Combat.Careers
             if(boardEffects!=null)boardEffects.RecordOutcome-=OnSettledBuff;
             waitingForHand.Clear();
             ClosePartyCards();BoardsChanged=null;dirtyBoards.Clear();
+            cards.NativeActionPaid-=FreezePaidActions;paidActions.Clear();receivedRounds.Clear();
             cards.NativeActionBegan-=ActionBegan;cards.NativeActionResolved-=ActionResolved;scopes.Released-=Released;network.Ticked-=Tick;CloseNetwork();foreach(var a in active.Values.ToArray())End(a);declarations.Clear();
         }
     }

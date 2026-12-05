@@ -777,3 +777,7 @@ Core API 0.1.25 的 `Adventure.CareerProgression` 按提供者、本地轨道 ID
 ## 原玩家职业化身
 
 ICareerFormTurn.AvailableForms 按本地真实职业表与解锁状态返回可借用职业；GiveFormCard 将所选职业绑定到本提供者的单张物理模板。HasFormCard 检查原人、原物与战斗，EnterFormCard 在原出牌的成功实效步和付款回执一致后启用。ReleaseForm 只释放本提供者的载体。职业声明可接收 FormFirstEntered、FormSuspended 与 FormResumed，在相应原人上准备、暂挂、恢复职业专属状态。详见[百变与战斗化身](../Terrias内容/百变与战斗化身.md)。
+
+### 原生附魔与本人获得状态
+
+`ContentKind.Enchantment` 可登记或查询原包 `Data/EnchTag` 的原生附魔。ID、当前包所有者、同名声明和可见性沿用内容目录契约。原生附魔的卡包条件、购买资格与实际卡牌选择由宿主处理。职业业务时点 `CareerMoment.ReceivedBuff` 绑定战斗中本人的具体原生身体。Core 在实际增加 Buff 后传出定义、`SettledBuffDelta` 与 `SettledPolarity`。同一笔施加自己时，施加方与接收方可以各订阅自己的时点。队友显示代理及相同 ID 的新身体不能代替原接收者。产品用例见[日耀附魔与源核](../Terrias内容/日耀附魔与源核.md)。
