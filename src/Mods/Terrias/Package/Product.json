@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "productId": "Terrias",
-  "productVersion": "0.1.72",
+  "productVersion": "0.1.73",
   "requiredApi": {
-    "minInclusive": "0.1.72",
+    "minInclusive": "0.1.73",
     "maxExclusive": "0.2.0"
   },
   "modules": [
@@ -153,6 +153,17 @@
         "Hosting.ModuleLifecycle",
         "Combat.Difficulties",
         "Combat.Cards"
+      ],
+      "optionalCapabilities": []
+    },
+    {
+      "id": "AfterglowOmen",
+      "assembly": "Runtime/Terrias.Runtime.dll",
+      "entryType": "Terrias.Roles.AfterglowOmen",
+      "dependsOn": [],
+      "requiredCapabilities": [
+        "Hosting.ModuleLifecycle",
+        "Combat.HolderRoundStatuses"
       ],
       "optionalCapabilities": []
     }
@@ -689,6 +700,7 @@
     {"source": "src/resource/Terrias/Resources/Companions/Art/viridescent-venerer.sands.png", "target": "Resources/Companions/Art/viridescent-venerer.sands.png"},
     {"source": "src/resource/Terrias/Resources/Companions/Art/viridescent-venerer.goblet.png", "target": "Resources/Companions/Art/viridescent-venerer.goblet.png"},
     {"source": "src/resource/Terrias/Resources/Companions/Art/viridescent-venerer.circlet.png", "target": "Resources/Companions/Art/viridescent-venerer.circlet.png"},
-    {"source": "src/resource/Terrias/Resources/Companions/spirit-artifacts.json", "target": "Resources/Companions/spirit-artifacts.json"}
+    {"source": "src/resource/Terrias/Resources/Companions/spirit-artifacts.json", "target": "Resources/Companions/spirit-artifacts.json"},
+    {"source": "src/resource/Terrias/ModResource/Images/Buff/Terrias/afterglow_omen.png", "target": "ModResource/Images/Buff/Terrias/afterglow_omen.png"}
   ]
 }

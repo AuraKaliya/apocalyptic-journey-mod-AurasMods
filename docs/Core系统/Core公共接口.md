@@ -827,3 +827,6 @@ Companions.FamiliarTraining 提供 IFamiliarTrainingApi。提供者登记已发�
 ### 使魔胜利分红
 
 `IFamiliarTrainingApi.RegisterVictoryGold` 将提供者培养表中的具名效果绑定到原玩家的金币。同表多项收益先求和。房主使用原冒险的胜利凭据和个人出发选择受理，玩家从原钱包得到一笔原生实收。更新或撤回只影响之后新进的战斗。接口共用 `Companions.FamiliarTraining` 能力和既有冒险钱包回执。[胜利分红契约](../../src/Core/Public/Companions/Familiars/FamiliarVictoryRewards.cs) · [玩家流程](../Terrias内容/使魔个人培养与最终祝福.md#胜利金币)
+# 原持有人回合的状态换算
+
+`IHolderRoundStatusApi` 提供 `Register(HolderRoundConversion)`、`Update(spec, expectedRevision)` 和 `Withdraw(id, expectedRevision)`。注册标识由提供者与本地 ID 组成，规则冻结版本、三种具名状态和正除数。持有状态的实际 Lua 行在 `ApplyScript` 调用 `CS.Aura.Core.Combat.Careers.HolderRoundStatusBridge.Apply(self)`，在 `ClearScript` 调用 `Clear(self)`。原监听位置驱动个人或非玩家的真实开轮。房主签发该原动作的指令，每份状态由真正持有它的进程观察或写入，订单可与该场的原始事实对账。[原生接点和例子](../Terrias内容/残光病兆.md)

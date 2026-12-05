@@ -133,6 +133,8 @@ namespace Aura.Core.Hosting.Modules
             Content = new ContentCatalog(dataRoot,log);
             Modes.OpeningSource=Content.OpeningSource;
             Careers.OriginalBenefitSource=Content.OpeningSource;
+            Careers.RoundStatusPublication=id=>Content.OpeningSource(DataType.Buff,id);
+            Careers.ConvertedOpponent=Projections.ConvertedToPlayerSide;
             Projections.CarryPublishedSource=Content.OpeningSource;
             Projections.EquipmentResources=Content.BindResources;
             Records = new Records.AdventureRecordService(Scopes,host,Effects,Cards,Projections,Simulation,NetworkActions,Random,Content.ResourceStore.EffectiveManifest,dataRoot,()=>Content.ResourceRevision.Value,log);

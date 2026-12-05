@@ -269,6 +269,7 @@ namespace Aura.Core.Combat.Effects
             if(fieldPeer!=null&&__0 is Fight.ActionCommand.EventTriggerSync signal)
             {
                 Careers.CareerScriptBridge.Current?.WitnessPeerTurn(fieldPeer,signal);
+                Careers.CareerScriptBridge.Current?.WitnessHolderPacket(fieldPeer,signal);
                 Adventure.Modes.NativeModes.WitnessPeerCreate(fieldPeer,signal);
             }
         }

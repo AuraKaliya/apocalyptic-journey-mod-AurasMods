@@ -183,6 +183,7 @@ namespace Aura.Core.Companions
             if(Battle is ScopeRef b&&actors.TryGetValue((b,status.InstanceId),out var actor)&&!actor.Data.Retired&&ReferenceEquals(actor.Model?.Status,status))return actor.Data.Side;
             return status.fatherObject is Enemy?CombatTeam.Enemies:CombatTeam.Players;
         }
+        internal bool ConvertedToPlayerSide(StatusManager body)=>body.fatherObject is Enemy&&EffectiveSide(body)==CombatTeam.Players;
         private static CombatTeam NaturalSide(StatusManager status)=>status.fatherObject is Enemy?CombatTeam.Enemies:CombatTeam.Players;
         private static CombatTeam Opposite(CombatTeam side)=>side==CombatTeam.Players?CombatTeam.Enemies:CombatTeam.Players;
         private static bool Alive(StatusManager? s)=>s!=null&&s.fatherObject!=null&&s.CurHp>0&&s.state!=IStatusManager.State.Dead&&

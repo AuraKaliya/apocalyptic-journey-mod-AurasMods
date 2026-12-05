@@ -57,3 +57,4 @@ moonlight,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Apply(self);,CS.Aura.C
 "abyss_gaze_i","","","","20","0","0","20","Icon/Buff/易怒","负面","3","","","","FALSE"
 "abyss_gaze_ii","","","","20","0","0","20","Icon/Buff/易怒","负面","3","","","","FALSE"
 "abyss_gaze_iii","","","","20","0","0","20","Icon/Buff/易怒","负面","3","","","","FALSE"
+afterglow_omen,,CS.Aura.Core.Combat.Careers.HolderRoundStatusBridge.Apply(self);,CS.Aura.Core.Combat.Careers.HolderRoundStatusBridge.Clear(self);,0,0,0,1,Mods/Terrias/ModResource/Images/Buff/Terrias/afterglow_omen,能力,2,,,,FALSE

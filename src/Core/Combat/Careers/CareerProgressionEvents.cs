@@ -56,6 +56,7 @@ namespace Aura.Core.Combat.Careers
                 !ReferenceEquals(FightPlayer.Instance?.Status,unit)||unit.state!=IStatusManager.State.Default))return null;
             var round=rankRounds.GetValue(turn,_=>new RankRound());
             if(!round.Begun.Add(actor))return null;
+            if(fromNetwork)WitnessRemoteHolder(arm.Scope,unit);
             var equipment=AdmitGearOwnerRound(arm.Scope,actor,round.Id,unit);
             bool party=!round.PartyBegun;round.PartyBegun=true;
             var ready=new List<(RankMember Source,RankMember Actor,RankMoment Moment)>();
