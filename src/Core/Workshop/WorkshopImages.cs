@@ -1,10 +1,8 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using Newtonsoft.Json;
-using System.Threading;
 using Aura.Core.Api.Operations;
 using Aura.Core.Api.Workshop;
 using Aura.Core.Hosting.Modules;
@@ -29,12 +27,7 @@ namespace Aura.Core.Workshop
                     var guard = validate();
                     if (!guard.IsSuccess) return Result<IDisposable>.Failure(guard.Error);
                     if (completed == null || picker != null) return Result<IDisposable>.Failure(CoreErrorCode.Conflict, "请先完成当前文件选择。");
-                    var dispatch = SynchronizationContext.Current;
-                    if (dispatch == null || Application.platform != RuntimePlatform.WindowsPlayer && Application.platform != RuntimePlatform.WindowsEditor)
-                        return Result<IDisposable>.Failure(CoreErrorCode.CapabilityUnavailable, "系统文件选择器当前不可用。");
                     var player = access.LocalPlayer;
-                    using var process = Process.GetCurrentProcess();
-                    var window = process.MainWindowHandle;
                     var native = new WindowsFilePicker();
                     bool cancelled = false;
                     void Cancel()
@@ -66,15 +59,12 @@ namespace Aura.Core.Workshop
                             owner.log("event=work.picker-callback-failed provider=" + access.Provider + " reason=" + ex.GetBaseException().Message);
                         }
                     }
-                    var thread = new Thread(() =>
+                    var shown = NativeFileSelection.Show(native,title,filter,directory,Finish);
+                    if (!shown.IsSuccess)
                     {
-                        string? path = null, error = null;
-                        try { path = native.Select(title, filter, directory, window); }
-                        catch (Exception ex) { error = ex.GetBaseException().Message; }
-                        dispatch.Post(_ => Finish(path, error), null);
-                    }) { IsBackground = true, Name = "Aura Workshop File Picker" };
-                    try { thread.SetApartmentState(ApartmentState.STA); thread.Start(); }
-                    catch { owner.authorChanged -= Cancel; access.RemoveCleanup(Cancel); picker = null; ticket.Dispose(); throw; }
+                        owner.authorChanged -= Cancel; access.RemoveCleanup(Cancel); picker = null; ticket.Dispose();
+                        return Result<IDisposable>.Failure(shown.Error);
+                    }
                     return Result<IDisposable>.Success(ticket);
                 });
             }

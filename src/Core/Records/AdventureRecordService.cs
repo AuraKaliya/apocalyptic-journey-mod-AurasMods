@@ -84,6 +84,7 @@ namespace Aura.Core.Records
         {
             if(closed)return;
             Safe(()=>{if(battle.HasValue)CloseBattle(battle.Value);if(adventure.HasValue)CloseAdventure(adventure.Value);});
+            recordPreferences?.Dispose();recordPreferences=null;
             closed=true;transfers?.Dispose();transfers=null;companions.OriginalRecordSlot-=CaptureSlot;ClearTransfers();
             media?.Dispose();media=null;native?.Dispose();native=null;scopes.Changed-=ScopeChanged;network.Ticked-=Tick;network.MembershipChanged-=MemberChanged;
             network.RecordWindowReceived-=ReceiveWindowAck;projection.Dispose();

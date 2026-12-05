@@ -30,8 +30,10 @@ namespace AuraTools.Presentation
         private long? detail;
         private string message="";
 
-        internal RecordsPanel(ICoreSession session)
+        private readonly ToolPreferences tools;
+        internal RecordsPanel(ICoreSession session,ToolPreferences tools)
         {
+            this.tools=tools;
             records=session.GetService<IRecordApi>().Value;views=session.GetService<IViewApi>().Value;
             choices=session.GetService<IChoiceApi>().Value;scopes=session.GetService<IScopeLifecycle>().Value;
             playback=new ReplayPanel(session,()=>{if(panel!=null)views.Refresh(panel);});
@@ -46,7 +48,7 @@ namespace AuraTools.Presentation
             {
                 var anchor=item.Item2==ViewSurface.Menu?new ViewRect(.035f,.18f,.19f,.235f):new ViewRect(.80f,.67f,.96f,.735f);
                 var launcher=views.RegisterView(new ViewDefinition("OpenRecords"+item.Item2,"1",item.Item1,new MountSpec(item.Item2,anchor)),
-                    _=>new ViewComponent("Open",ComponentKind.Button,item.Item2==ViewSurface.BattleHud?"战斗贡献":"冒险历程"),(ctx,_)=>Open(ctx.Scope));
+                    ctx=>item.Item2==ViewSurface.BattleHud&&!tools.On(ctx.Scope,"Statistics")?new ViewComponent("Hidden",ComponentKind.Hidden):new ViewComponent("Open",ComponentKind.Button,item.Item2==ViewSurface.BattleHud?"战斗贡献":"冒险历程"),(ctx,_)=>Open(ctx.Scope));
                 if(!launcher.IsSuccess)return Result<Unit>.Failure(launcher.Error);
                 handles.Add(launcher.Value);
             }

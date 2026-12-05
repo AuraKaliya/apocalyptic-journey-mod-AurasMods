@@ -176,6 +176,7 @@ namespace Aura.Core.Hosting.Modules
             Projections.NeedsVisualBodies=()=>MediaSignals.HasOrbitRules;
             Cards.VisualBodyStamp=Projections.OriginalVisualBodyStamp;
             Inventory.CompletedMeal+=MediaSignals.OriginalMeal;
+            Records.ConfigurePersonalRecords(Settings.Bind(host));
             Workshop.AttachEmoji(NetworkActions, Settings.Bind(host));
             Content.ResourcesChanged += Settings.ResourcesChanged;
             Choices = new ChoiceRouter(Scopes,log);

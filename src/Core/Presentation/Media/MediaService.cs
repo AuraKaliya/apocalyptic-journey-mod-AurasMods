@@ -131,7 +131,7 @@ namespace Aura.Core.Presentation.Media
         internal void ProfileChanged(){lastActual.Clear();lastDefault.Clear();optionsCache.Clear();}
         internal Asset[] PersonalAssets(ScopeRef scope,PresentationSlot slot,string subject)
         {
-            if(!owner.HasLocalPlayer||closed||!scopes.IsLive(scope)||!PersonalAudioEnabled(scope,slot))return Array.Empty<Asset>();
+            if(!owner.HasLocalPlayer||closed||!scopes.IsLive(scope)||!PersonalSlotEnabled(scope,slot))return Array.Empty<Asset>();
             var choice=Choices(scope,slot,subject,null);if(!choice.IsSuccess)return Array.Empty<Asset>();
             if(choice.Value.Selection==OriginalCardStyle)return Array.Empty<Asset>();
             var options=choice.Value.Options.Where(o=>o.Available).ToDictionary(o=>o.Id,StringComparer.Ordinal);
@@ -315,7 +315,7 @@ namespace Aura.Core.Presentation.Media
                 var actual=Resolve(slot,"native",native,3,scope);if(actual.IsSuccess){effective="native";source=PresentationSource.Native;}
                 else reason+=" "+actual.Error.Message;
             }
-            if(!PersonalAudioEnabled(scope,slot)){effective=null;source=PresentationSource.Native;reason="玩家已关闭本类个人音频，当前使用游戏原声。";}
+            if(!PersonalSlotEnabled(scope,slot)){effective=null;source=PresentationSource.Native;reason="玩家已关闭本类个人表现。";}
             lastActual.TryGetValue((scope,slot,subject,owner.LocalPlayer.Id),out var actualValue);
             return Result<PresentationChoices>.Success(new PresentationChoices(scope,slot,owner.LocalPlayer.Id,subject,selected,effective,source,field,pref.Value.Revision,options,reason.Trim(),actualValue,inherited,defaultRevision));
         }

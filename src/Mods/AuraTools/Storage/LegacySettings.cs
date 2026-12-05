@@ -157,7 +157,7 @@ namespace AuraTools.Storage
             return Result<string>.Success(Write(root));
         }
 
-        private static Result<Unit> ValidatePreset(string json)
+        internal static Result<Unit> ValidatePreset(string json)
         {
             var root = Read(json);
             var reader = root.Element("minimumReaderVersion");

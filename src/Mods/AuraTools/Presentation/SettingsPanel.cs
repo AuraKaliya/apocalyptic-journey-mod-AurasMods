@@ -12,6 +12,8 @@ using Aura.Core.Api.Networking;
 using Aura.Core.Api.Operations;
 using Aura.Core.Api.Presentation;
 using Aura.Core.Api.Settings;
+using Aura.Core.Api.State;
+using AuraTools.Storage;
 
 namespace AuraTools.Presentation
 {
@@ -27,6 +29,12 @@ namespace AuraTools.Presentation
         private readonly IOperationApi operations;
         private readonly INetworkActionApi? network;
         private readonly PresetFiles presets;
+        private readonly LegacyPresetReader legacy;
+        private readonly IPlayerJsonFiles? picker;
+        private IDisposable? fileChoice;
+        private ImportedPreset? imported;
+        private string? frozenSource;
+        private string frozenSourceName="";
         private readonly ScopeRef runtime;
         private ScopeRef context;
         private ScopeRef? inspected;
@@ -54,8 +62,11 @@ namespace AuraTools.Presentation
         private string status="";
         private string query="";
 
-        internal SettingsPanel(ICoreSession session)
+        private readonly ToolPreferences tools;
+        internal SettingsPanel(ICoreSession session,ToolPreferences tools)
         {
+            this.tools=tools;
+            legacy=new LegacyPresetReader(session);picker=session.GetService<ISystemFileApi>().Value as IPlayerJsonFiles;
             settings=session.GetService<ISettingsApi>().Value;views=session.GetService<IViewApi>().Value;
             choices=session.GetService<IChoiceApi>().Value;content=session.GetService<IContentApi>().Value;
             resources=session.GetService<IResourceApi>().Value;scopes=session.GetService<IScopeLifecycle>().Value;
@@ -173,7 +184,7 @@ namespace AuraTools.Presentation
             var tabs=new List<ViewComponent>();
             if(readOnly==null)tabs.Add(Button("Settings","设置",page!=Page.Settings));
             tabs.Add(Button("Sources","来源",page!=Page.Sources));
-            if(readOnly==null)tabs.Add(Button("Presets","预设",page!=Page.Presets));
+            if(readOnly==null&&tools.On(context,"Presets"))tabs.Add(Button("Presets","预设",page!=Page.Presets));
             tabs.Add(Button("Close","关闭"));
             rows.Add(new ViewComponent("Tabs",ComponentKind.Row,children:tabs));
             if(readOnly==null)
@@ -262,7 +273,12 @@ namespace AuraTools.Presentation
         {
             items.Add(new ViewComponent("PresetName",ComponentKind.Input,presetName,accessibleName:"预设名称"));
             items.Add(Row("PresetActions",Button("SavePreset","保存当前设置"),Button("LoadPreset","预览预设")));
+            items.Add(Button("ChoosePreset","从文件预览旧预设"));
+            if(!tools.On(context,"Presets")){items.Add(Label("DisabledPresets","预设库已停用。"));return;}
             if(previewPlan==null)return;
+            if(frozenSourceName.Length>0)items.Add(Label("File","所选原件　"+frozenSourceName));
+            if(imported!=null)
+                for(int i=0;i<imported.Notices.Count;i++)items.Add(Label("LegacyNote"+i,imported.Notices[i]));
             foreach(var group in previewPlan.Rows.GroupBy(r=>r.Writer))
             {
                 var label=group.Key==SettingWriter.Personal?"个人设置":group.Key==SettingWriter.Host?"主机共享设置":"来源不可用";
@@ -270,7 +286,7 @@ namespace AuraTools.Presentation
                 if(group.Key.HasValue&&groupResults.TryGetValue(group.Key.Value,out var outcome))items.Add(Label("Result/"+group.Key,outcome));
                 foreach(var item in group)
                 {
-                    string change=item.Key+"   "+Display(item.CurrentJson)+" → "+Display(item.ProposedJson);
+                    string change=(imported!=null&&imported.Origins.TryGetValue(item.Key,out var origin)?origin+" → ":"")+item.Key+"   "+Display(item.CurrentJson)+" → "+Display(item.ProposedJson);
                     if(item.Blocked!=null)items.Add(Label("Change/"+item.Key,change+"   "+item.Blocked.Message));
                     else items.Add(Button("Pick/"+item.Key,(selectedPreset.Contains(item.Key)?"☑  ":"☐  ")+change,
                         !(item.Writer==SettingWriter.Host&&sharedTicket!=null)));
@@ -311,7 +327,7 @@ namespace AuraTools.Presentation
                 if(!selectedPreset.Remove(id))selectedPreset.Add(id);
                 return Refresh();
             }
-            if(key=="SavePreset"||key=="LoadPreset"||key=="RetryShared"||key=="ReplanShared"||key.StartsWith("Apply/",StringComparison.Ordinal))return PresetAction(key);
+            if(key=="ChoosePreset"||key=="SavePreset"||key=="LoadPreset"||key=="RetryShared"||key=="ReplanShared"||key.StartsWith("Apply/",StringComparison.Ordinal))return PresetAction(key);
             if(key=="StopPreview"){StopMedia();return Refresh();}
             int slash=key.IndexOf('/');
             if(slash<0)return Result<Unit>.Failure(CoreErrorCode.InvalidInput,"未知控件。");
@@ -382,6 +398,20 @@ namespace AuraTools.Presentation
         }
         private Result<Unit> PresetAction(string key)
         {
+            if(!tools.On(context,"Presets"))return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"预设库已停用。");
+            if(key=="ChoosePreset")
+            {
+                if(picker==null)return Result<Unit>.Failure(CoreErrorCode.CapabilityUnavailable,"当前不能选择本机文档。");
+                if(fileChoice!=null)return Result<Unit>.Failure(CoreErrorCode.Conflict,"请完成当前选择。");
+                var request=picker.ChooseJson(context,selection=>{
+                    fileChoice=null;
+                    if(!selection.IsSuccess)status=selection.Error.Message;
+                    else {var shown=PresentPreset(selection.Value.Json,selection.Value.Name);if(!shown.IsSuccess)status=shown.Error.Message;}
+                    Refresh();
+                });
+                if(!request.IsSuccess)return Result<Unit>.Failure(request.Error);
+                fileChoice=request.Value;return Result<Unit>.Success(Unit.Value);
+            }
             if(key=="SavePreset")
             {
                 var list=settings.ListSettings(context);if(!list.IsSuccess)return Result<Unit>.Failure(list.Error);
@@ -393,16 +423,15 @@ namespace AuraTools.Presentation
             if(key=="LoadPreset")
             {
                 var saved=presets.Load(presetName);if(!saved.IsSuccess)return Result<Unit>.Failure(saved.Error);
-                var plan=settings.PlanPresetImport(saved.Value,context);if(!plan.IsSuccess)return Result<Unit>.Failure(plan.Error);
-                ResetPlan();previewPlan=plan.Value;
-                foreach(var row in previewPlan.Rows.Where(r=>r.Writer.HasValue&&r.Blocked==null))selectedPreset.Add(row.Key);
-                status="";return Refresh();
+                return PresentPreset(saved.Value,presetName);
             }
             if(key=="RetryShared"&&previewPlan!=null&&sharedIntent!=null&&sharedTicket!=null)return SendShared(previewPlan,submittedFields,sharedIntent);
             if(key=="ReplanShared"&&previewPlan!=null&&rejectedFields.Length>0)
             {
-                var saved=presets.Load(presetName);if(!saved.IsSuccess)return Result<Unit>.Failure(saved.Error);
-                var fresh=settings.PlanPresetImport(saved.Value,context);if(!fresh.IsSuccess)return Result<Unit>.Failure(fresh.Error);
+                if(frozenSource==null)return Result<Unit>.Failure(CoreErrorCode.ScopeClosed,"原预设已关闭。");
+                var parsed=legacy.Read(frozenSource,context);if(!parsed.IsSuccess)return Result<Unit>.Failure(parsed.Error);
+                var fresh=settings.PlanPresetImport(parsed.Value.Data,context);if(!fresh.IsSuccess)return Result<Unit>.Failure(fresh.Error);
+                imported=parsed.Value;
                 foreach(var row in previewPlan.Rows.Where(r=>r.Writer==SettingWriter.Host))selectedPreset.Remove(row.Key);
                 previewPlan.Dispose();previewPlan=fresh.Value;
                 foreach(var row in previewPlan.Rows.Where(r=>r.RequiresHostRequest&&r.Blocked==null&&rejectedFields.Contains(r.Key)))selectedPreset.Add(row.Key);
@@ -418,6 +447,14 @@ namespace AuraTools.Presentation
             groupResults[writer]=apply.IsSuccess?status:apply.Error.Message;
             Refresh();
             return apply;
+        }
+        private Result<Unit> PresentPreset(string json,string displayName)
+        {
+            var parsed=legacy.Read(json,context);if(!parsed.IsSuccess)return Result<Unit>.Failure(parsed.Error);
+            var candidate=settings.PlanPresetImport(parsed.Value.Data,context);if(!candidate.IsSuccess)return Result<Unit>.Failure(candidate.Error);
+            ResetPlan();previewPlan=candidate.Value;frozenSource=json;frozenSourceName=displayName;imported=parsed.Value;
+            foreach(var row in previewPlan.Rows.Where(r=>r.Writer.HasValue&&r.Blocked==null))selectedPreset.Add(row.Key);
+            status="";return Refresh();
         }
         private Result<Unit> SendShared(PresetPlan plan,string[] keys,string intent)
         {
@@ -467,6 +504,7 @@ namespace AuraTools.Presentation
         private void ResetPlan()
         {
             sharedWatch?.Dispose();sharedWatch=null;sharedTicket=null;sharedIntent=null;submittedFields=Array.Empty<string>();rejectedFields=Array.Empty<string>();
+            fileChoice?.Dispose();fileChoice=null;imported=null;frozenSource=null;frozenSourceName="";
             groupResults.Clear();previewPlan?.Dispose();previewPlan=null;selectedPreset.Clear();
         }
         private static string Quote(string text)

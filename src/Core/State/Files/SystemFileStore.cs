@@ -13,7 +13,7 @@ using Newtonsoft.Json.Linq;
 
 namespace Aura.Core.State.Files
 {
-    internal sealed class SystemFileStore
+    internal sealed partial class SystemFileStore
     {
         private readonly string root;
         private readonly OperationCoordinator operations;
@@ -61,7 +61,7 @@ namespace Aura.Core.State.Files
             }
         }
 
-        private sealed class Api : ISystemFileApi
+        private sealed partial class Api : ISystemFileApi
         {
             private readonly SystemFileStore store;
             private readonly SessionAccess access;

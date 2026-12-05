@@ -23,8 +23,10 @@ namespace AuraTools.Presentation
         private string filter="",message="";
         private DiagnosticCursor? cursor,next;
         private long last=-1;
-        internal DiagnosticPanel(ICoreSession session)
+        private readonly ToolPreferences tools;
+        internal DiagnosticPanel(ICoreSession session,ToolPreferences tools)
         {
+            this.tools=tools;
             diagnostics=session.GetService<IRuntimeDiagnosticsApi>().Value;views=session.GetService<IViewApi>().Value;
             scopes=session.GetService<IScopeLifecycle>().Value;choices=session.GetService<IChoiceApi>().Value;
         }
@@ -36,7 +38,7 @@ namespace AuraTools.Presentation
                     new ViewRect(.1f,.1f,.9f,.89f)),capturesInput:true),Render,Click);
                 if(!window.IsSuccess)return Result<Unit>.Failure(window.Error);windows[pair.Item1]=window.Value;
                 var icon=views.RegisterView(new ViewDefinition("OpenDiagnostics"+pair.Item1,"1",pair.Item1,new MountSpec(pair.Item2,
-                    new ViewRect(.02f,.10f,.16f,.155f))),_=>new ViewComponent("Open",ComponentKind.Button,"运行诊断"),(c,_)=>Open(c.Scope));
+                    new ViewRect(.02f,.10f,.16f,.155f))),c=>pair.Item1==ScopeKind.Lobby&&!tools.On(c.Scope,"LobbyHealth")?new ViewComponent("Hidden",ComponentKind.Hidden):new ViewComponent("Open",ComponentKind.Button,"运行诊断"),(c,_)=>Open(c.Scope));
                 if(!icon.IsSuccess)return Result<Unit>.Failure(icon.Error);
             }
             var sub=scopes.Observe(change=>{if(change.Kind==ScopeChangeKind.Closed&&opened.Equals(change.Scope))Close();});
@@ -75,7 +77,8 @@ namespace AuraTools.Presentation
                 rows.Add(new ViewComponent("filter",ComponentKind.Input,filter,accessibleName:tab==Tab.Health?"按提供者 ID 查询":"按事件、提供者或操作编号筛选"));
             }
             message="";int index=0;
-            if(tab==Tab.Health)
+            if(tab==Tab.Health && !tools.On(ctx.Scope,"Health"))rows.Add(Text("Disabled","已关闭模块健康检查。"));
+            else if(tab==Tab.Health)
             {
                 var values=diagnostics.GetHealth(ctx.Scope,filter.Length==0?null:filter);
                 if(!values.IsSuccess)message=values.Error.Message;

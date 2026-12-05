@@ -148,15 +148,8 @@ namespace AuraTools.Storage
             }
             if(version<6) PutFlag(feast,"enabled",true);
             PutNumber(feast,"schemaVersion",2); PutNumber(feast,"maxBatchCount",Clamp(Number(feast,"maxBatchCount",64),1,128));
-            var starter=Object(root,"starterDeck"); var global=Object(starter,"globalProfile");
-            if(List(global,"cardIds").Length==0 && starter.Element("cardIds")!=null) Move(starter,"cardIds",global,"cardIds");
-            bool oldStarter=Number(starter,"schemaVersion",1)<2;
-            foreach(string old in new[]{"cardIds","deckSize","preferRoleModProfile","selectedProfileByRole"}) starter.Element(old)?.Remove();
+            NormalizeStarter(Object(root,"starterDeck"));
             Defaults(root,Read(MatchDefaults));
-            PutNumber(starter,"schemaVersion",2);
-            Put(starter,"mode","string",Choice(StringValue(starter,"mode"),"Global","RoleSpecific"));
-            NormalizeProfile(global,false,false);
-            foreach(var role in Object(starter,"roles").Elements()) NormalizeProfile(role,true,oldStarter);
             var statistics=Object(Object(root,"matchRecords"),"statistics");
             if(Flag(statistics,"friendlyOnly")) Put(statistics,"teamFilter","string","Friendly");
             statistics.Element("friendlyOnly")?.Remove();
@@ -171,6 +164,44 @@ namespace AuraTools.Storage
             var video=Object(replay,"video"); Put(video,"quality","string",Choice(StringValue(video,"quality"),"720p","1080p")); PutNumber(video,"framesPerSecond",30);
             PutNumber(root,"schemaVersion",33);
             return Result<string>.Success(Write(root));
+        }
+
+        internal static void NormalizeStarter(XElement starter,int envelopeVersion=2)
+        {
+            var global=Object(starter,"globalProfile");
+            var roles=Object(starter,"roles");
+            string[] oldFields={"cardIds","deckSize","preferRoleModProfile","selectedProfileByRole"};
+            bool oldShape=oldFields.Any(k=>starter.Element(k)!=null) || new[]{global}.Concat(roles.Elements()).Any(p=>
+                p.Element("enabled")!=null || p.Element("deckSize")!=null || p.Element("derivedFromProfileId")!=null);
+            bool legacy=Number(starter,"schemaVersion",oldShape?1:envelopeVersion)<2;
+            if(List(global,"cardIds").Length==0 && starter.Element("cardIds")!=null)Move(starter,"cardIds",global,"cardIds");
+            foreach(string retired in oldFields)starter.Element(retired)?.Remove();
+            PutNumber(starter,"schemaVersion",2);
+            Put(starter,"mode","string",Choice(StringValue(starter,"mode"),"Global","RoleSpecific"));
+            NormalizeProfile(global,false,false);
+            var normalized=new System.Collections.Generic.Dictionary<string,XElement>(StringComparer.OrdinalIgnoreCase);
+            foreach(var field in roles.Elements())
+            {
+                string fallback=(string?)field.Attribute("item")??field.Name.LocalName;
+                bool empty=(string?)field.Attribute("type")=="null";
+                if(!empty && (string?)field.Attribute("type")!="object")throw new InvalidDataException("职业开局需要对象 "+fallback);
+                var role=empty?new XElement("profile",new XAttribute("type","object")):new XElement(field);
+                string id=StringValue(role,"roleId").Trim();
+                if(id.Length==0)id=fallback.Trim();
+                if(id!="*")
+                {
+                    id=id.TrimStart('*');
+                    string suffix=id.StartsWith("career_",StringComparison.OrdinalIgnoreCase)?id.Substring(7):id;
+                    if(suffix.Length!=0&&suffix.All(c=>c>='0'&&c<='9'))id="career_"+suffix;
+                }
+                if(id.Length==0)continue;
+                Put(role,"roleId","string",id);
+                if(empty){PutFlag(role,"inheritCards",true);PutFlag(role,"inheritRelics",true);}
+                NormalizeProfile(role,true,legacy);
+                var entry=Read("{"+LegacyPresetReader.Quote(id)+":{}}").Elements().Single();
+                entry.Add(role.Elements());normalized[id]=entry;
+            }
+            roles.ReplaceNodes(normalized.Values);
         }
 
         private static void NormalizeProfile(XElement profile,bool role,bool old)

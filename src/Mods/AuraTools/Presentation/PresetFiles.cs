@@ -45,6 +45,7 @@ namespace AuraTools.Presentation
             if(own==null)modules.Add(new XElement(replacement));
             else
             {
+                if(!LegacyPresetReader.ReadsSettings(own))throw new NotSupportedException("同名预设的设置模块需要更高版本才能写入，请另存为新名称。");
                 var payload=own.Element("payload")!;
                 var settings=replacement.Element("payload")!.Element("settings")!;
                 var previousSettings=payload.Element("settings");
@@ -53,24 +54,15 @@ namespace AuraTools.Presentation
             }
             return LegacySettings.Write(document);
         }
-        internal Result<PresetData> Load(string name)
+        internal Result<string> Load(string name)
         {
             var opened=files.OpenSystemFile(Id(name),true);
-            if(!opened.IsSuccess)return Result<PresetData>.Failure(opened.Error);
+            if(!opened.IsSuccess)return Result<string>.Failure(opened.Error);
             try
             {
                 var data=files.ReadSystemFile(opened.Value);
-                if(!data.IsSuccess)return Result<PresetData>.Failure(data.Error);
-                var document=LegacySettings.Read(data.Value.Json);
-                var module=document.Element("modules")?.Elements().FirstOrDefault(m=>(string?)m.Element("moduleId")=="AuraTools.Settings");
-                var entries=module?.Element("payload")?.Element("settings");
-                if((string?)entries?.Attribute("type")!="array")return Result<PresetData>.Failure(CoreErrorCode.UnsupportedVersion,"该预设没有可应用的设置。");
-                var serializer=new DataContractJsonSerializer(typeof(Item[]));
-                using var items=new MemoryStream(Encoding.UTF8.GetBytes(LegacySettings.Write(new XElement("root",entries!.Attributes(),entries.Elements()))));
-                var decoded=(Item[])serializer.ReadObject(items)!;
-                return Result<PresetData>.Success(new PresetData(decoded.Select(i=>new PresetChange(i.Key,i.Value))));
+                return data.IsSuccess?Result<string>.Success(data.Value.Json):Result<string>.Failure(data.Error);
             }
-            catch(Exception ex){return Result<PresetData>.Failure(CoreErrorCode.InvalidInput,ex.GetBaseException().Message);}
             finally{files.CloseSystemFile(opened.Value,DirtyFilePolicy.RequireClean);}
         }
         internal Result<Unit> Save(string name,PresetData preset,ScopeRef scope)
@@ -87,7 +79,9 @@ namespace AuraTools.Presentation
             {
                 var snapshot=files.ReadSystemFile(file.Value);
                 if(!snapshot.IsSuccess)return Result<Unit>.Failure(snapshot.Error);
-                string merged=MergeSettings(snapshot.Value.Json,json);
+                string merged;
+                try{merged=MergeSettings(snapshot.Value.Json,json);}
+                catch(NotSupportedException e){return Result<Unit>.Failure(CoreErrorCode.UnsupportedVersion,e.Message);}
                 var begin=operations.BeginOperation(new OperationRequest(scope,Guid.NewGuid().ToString("N"),scopes.LocalPlayer,"AuraTools.SavePreset"));
                 if(!begin.IsSuccess)return Result<Unit>.Failure(begin.Error);
                 var tx=begin.Value.Transaction!;

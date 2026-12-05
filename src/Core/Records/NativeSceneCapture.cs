@@ -20,7 +20,7 @@ internal sealed partial class AdventureRecordService
     private void PollOriginalScene()
     {
         var page=UIManager.Instance?.GetUI<FightUI>("FightUI");var fight=FightManager.Instance;
-        if(active==null||!battle.HasValue||battleId.Length==0||!core.HasLocalPlayer||RoleTable.Instance?.Id!=core.LocalPlayer.Id||
+        if(active==null||!battle.HasValue||battleId.Length==0||!AllowsSceneRecording()||!core.HasLocalPlayer||RoleTable.Instance?.Id!=core.LocalPlayer.Id||
             active.Header.Perspective!=core.LocalPlayer.Id||!scopes.IsLive(battle.Value)||page==null||!page.isActiveAndEnabled||
             fight==null||fight.IsFake||FightUI.IsReset||FightPlayer.Instance?.Status==null)
         {sceneReader=null;return;}

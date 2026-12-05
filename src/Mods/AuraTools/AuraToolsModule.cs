@@ -22,11 +22,13 @@ public sealed class AuraToolsModule : ICoreModule
         if(!files.IsSuccess)return Result<Unit>.Failure(files.Error);
         var registered=LegacySettings.Register(files.Value);
         if(!registered.IsSuccess)return registered;
-        diagnostics=new DiagnosticPanel(session);
+        var preferences=new ToolPreferences(session);
+        var preferencesReady=preferences.Register();if(!preferencesReady.IsSuccess)return preferencesReady;
+        diagnostics=new DiagnosticPanel(session,preferences);
         var observed=diagnostics.Register();if(!observed.IsSuccess)return observed;
-        ordinary=new OrdinaryStartPanel(session);
+        ordinary=new OrdinaryStartPanel(session,preferences);
         var opening=ordinary.Register();if(!opening.IsSuccess)return opening;
-        panel=new SettingsPanel(session);
+        panel=new SettingsPanel(session,preferences);
         var settings = panel.Register();
         if (!settings.IsSuccess) return settings;
         mediaPanel=new MediaPanel(session);
@@ -35,7 +37,7 @@ public sealed class AuraToolsModule : ICoreModule
         workshop = new WorkshopPanel(session);
         var editor = workshop.Register();
         if (!editor.IsSuccess) return editor;
-        adventure = new AdventurePanel(session);
+        adventure = new AdventurePanel(session,preferences);
         var registeredAdventure = adventure.Register();
         if (!registeredAdventure.IsSuccess) return registeredAdventure;
         var companions = CompanionPanel.Register(session);
@@ -45,7 +47,7 @@ public sealed class AuraToolsModule : ICoreModule
         battlePreview = new BattlePreviewPanel(session);
         var preview=battlePreview.Register();
         if(!preview.IsSuccess)return preview;
-        records=new RecordsPanel(session);
+        records=new RecordsPanel(session,preferences);
         return records.Register();
     }
 

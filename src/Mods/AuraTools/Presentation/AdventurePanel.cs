@@ -33,8 +33,10 @@ namespace AuraTools.Presentation
         private OwnerRef? recipient;
         private string notice = "";
 
-        internal AdventurePanel(ICoreSession session)
+        private readonly ToolPreferences tools;
+        internal AdventurePanel(ICoreSession session,ToolPreferences tools)
         {
+            this.tools=tools;
             inventory = session.GetService<IInventoryApi>().Value; rewards = session.GetService<IRewardApi>().Value;
             shop = session.GetService<IShopApi>().Value; views = session.GetService<IViewApi>().Value;
             choices = session.GetService<IChoiceApi>().Value; scopes = session.GetService<IScopeLifecycle>().Value;
@@ -57,6 +59,7 @@ namespace AuraTools.Presentation
                     new MountSpec(mount, new ViewRect(.77f, .015f, .97f, .072f)));
                 var result = views.RegisterView(launcher, ctx =>
                 {
+                    if (mount == ViewSurface.Vault && !tools.On(ctx.Scope,"SafeBox")) return new ViewComponent("Hidden",ComponentKind.Hidden);
                     if (mount == ViewSurface.Map)
                     {
                         var pending = shop.GetPendingChoices(ctx.Scope);
@@ -72,8 +75,8 @@ namespace AuraTools.Presentation
             {
                 var openVault=views.RegisterView(new ViewDefinition("MapVault","1",ScopeKind.Adventure,
                     new MountSpec(ViewSurface.MapTopBar,new ViewRect(0,0,1,1),"Content/Buttons")),
-                    _=>new ViewComponent("OpenVault",ComponentKind.Button,"保险箱"),
-                    (ctx,_)=>mapVault.OpenMapVault(ctx.Scope));
+                    ctx=>tools.On(ctx.Scope,"SafeBox")?new ViewComponent("OpenVault",ComponentKind.Button,"保险箱"):new ViewComponent("Hidden",ComponentKind.Hidden),
+                    (ctx,_)=>tools.On(ctx.Scope,"SafeBox")?mapVault.OpenMapVault(ctx.Scope):Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"地图保险箱入口已停用。"));
                 if(!openVault.IsSuccess)return Result<Unit>.Failure(openVault.Error);
             }
             var watch = scopes.Observe(change =>
@@ -152,7 +155,7 @@ namespace AuraTools.Presentation
                     (entry.Item.Kind == RewardEntryKind.Money ? " × " + entry.Item.Amount : "")));
                 if (entry.State != RewardEntryState.Choosing) continue;
                 rows.Add(Text("Candidates" + rows.Count, "候选　" + string.Join("、", entry.Candidates)));
-                if (entry.RefreshesLeft <= 0) continue;
+                if (entry.RefreshesLeft <= 0 || !tools.On(scope,"CardRefresh")) continue;
                 Command(rows, "刷新候选（剩余 " + entry.RefreshesLeft + " 次）", () =>
                 {
                     var request = operations.BeginOperation(new OperationRequest(snapshot.Value.Scope, Guid.NewGuid().ToString("N"),
@@ -211,8 +214,9 @@ namespace AuraTools.Presentation
                 if (food.Length == 0) rows.Add(Text("Empty", "当前没有可食用的本机食物。"));
                 foreach (var piece in food) rows.Add(Text("Food" + rows.Count, piece.Name));
                 string intent = Guid.NewGuid().ToString("N");
-                if(food.Length>0)Command(rows, "依次食用这 " + food.Length + " 份", () => Describe(inventory.ConsumeFood(snapshot,
-                    food.Select(i => i.InstanceId).ToArray(), intent)));
+                var batch=food.Take(tools.MealLimit(scope)).Select(i=>i.InstanceId).ToArray();
+                if(batch.Length>0 && tools.On(scope,"Feast"))Command(rows,"依次食用这 "+batch.Length+" 份",
+                    ()=>tools.On(scope,"Feast") && batch.Length<=tools.MealLimit(scope)?Describe(inventory.ConsumeFood(snapshot,batch,intent)):"美餐设置已变更，请重新查看。");
                 RenderShared(rows,scope);
                 return;
             }

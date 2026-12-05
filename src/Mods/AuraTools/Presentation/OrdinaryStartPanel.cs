@@ -30,8 +30,11 @@ namespace AuraTools.Presentation
         private string? career,familiar,pending;
         private List<string>? deck,relics;
         private bool editing;
-        internal OrdinaryStartPanel(ICoreSession session)
+        private readonly ToolPreferences tools;
+        private readonly Aura.Core.Api.Settings.ISettingsApi settings;
+        internal OrdinaryStartPanel(ICoreSession session,ToolPreferences tools)
         {
+            this.tools=tools;settings=session.GetService<Aura.Core.Api.Settings.ISettingsApi>().Value;
             setup=session.GetService<IOrdinaryStartApi>().Value;views=session.GetService<IViewApi>().Value;scopes=session.GetService<IScopeLifecycle>().Value;
             network=session.GetService<INetworkActionApi>().Value;choices=session.GetService<IChoiceApi>().Value;presets=new OrdinaryStartPresets(session);
         }
@@ -106,7 +109,9 @@ namespace AuraTools.Presentation
             commands.Clear();if(!opened.Equals(context.Scope)||form==null)return new ViewComponent("Hidden",ComponentKind.Hidden);
             var model=form;bool edit=model.Editable&&pending==null&&!choices.HasPendingInput;
             var rows=new List<ViewComponent>{new ViewComponent("Title",ComponentKind.Text,"个人开局")};
-            var tabs=Enum.GetValues(typeof(StartSlot)).Cast<StartSlot>().Select(s=>Button("slot."+s,Label(s),()=>{tab=s;page=0;search="";})).ToArray();
+            bool equipment=tools.On(context.Scope,"StarterDeck");
+            if(!equipment && (tab==StartSlot.Deck||tab==StartSlot.Relics))tab=StartSlot.Career;
+            var tabs=Enum.GetValues(typeof(StartSlot)).Cast<StartSlot>().Where(s=>equipment||s==StartSlot.Career||s==StartSlot.Familiar).Select(s=>Button("slot."+s,Label(s),()=>{tab=s;page=0;search="";})).ToArray();
             rows.Add(new ViewComponent("Tabs",ComponentKind.Row,children:tabs));
             var items=tab==StartSlot.Deck?deck:relics;
             bool multiple=tab==StartSlot.Deck||tab==StartSlot.Relics;
@@ -114,7 +119,7 @@ namespace AuraTools.Presentation
             string Name(string? key)=>key==null?"沿用原生":key==OrdinaryStartChoice.Random?"随机":catalog.FirstOrDefault(i=>i.Id==key)?.Name??key;
             rows.Add(new ViewComponent("Current",ComponentKind.Text,Label(tab)+"　"+(multiple?(items==null?"沿用原生":items.Count+" 项"):Name(own))));
             rows.Add(Button("Original","沿用原生",()=>{if(tab==StartSlot.Career)career=null;else if(tab==StartSlot.Familiar)familiar=null;else if(tab==StartSlot.Deck)deck=null;else relics=null;editing=true;},edit));
-            if(!multiple)rows.Add(Button("Random","随机揭晓",()=>{if(tab==StartSlot.Career)career=OrdinaryStartChoice.Random;else familiar=OrdinaryStartChoice.Random;editing=true;},edit));
+            if(!multiple && (tab!=StartSlot.Career||tools.On(context.Scope,"RandomRole")))rows.Add(Button("Random","随机揭晓",()=>{if(tab==StartSlot.Career)career=OrdinaryStartChoice.Random;else familiar=OrdinaryStartChoice.Random;editing=true;},edit));
             else rows.Add(Button("Empty","清空此栏",()=>{if(tab==StartSlot.Deck)deck=new List<string>();else relics=new List<string>();editing=true;},edit));
             rows.Add(Input("Search","按名称或 ID 筛选",search,value=>{search=value;page=0;}));
             var filtered=catalog.Where(c=>c.Id.IndexOf(search,StringComparison.OrdinalIgnoreCase)>=0||c.Name.IndexOf(search,StringComparison.OrdinalIgnoreCase)>=0).ToArray();
@@ -132,6 +137,10 @@ namespace AuraTools.Presentation
                 }
             }
             rows.Add(new ViewComponent("Pages",ComponentKind.Row,children:new[]{Button("Previous","上一页",()=>page--,page>0),Button("Next","下一页",()=>page++,(page+1)*PageSize<filtered.Length)}));
+            if(equipment)rows.Add(Button("LegacyProfile","将旧预设的开局方案载入草稿",()=>{
+                var selected=ImportedStartChoices.Read(settings,context.Scope,model,career,familiar);
+                if(!selected.IsSuccess){notice=selected.Error.Message;return;}
+                Load(selected.Value);editing=true;notice="已载入旧方案；确认本次开局后才会交给主机。";},edit));
             rows.Add(Input("PresetName","个人预设名称",name,v=>name=v.Trim()));
             rows.Add(new ViewComponent("Presets",ComponentKind.Row,children:new[]{Button("Save","保存个人预设",()=>{var r=presets.Save(context.Scope,name,Draft());notice=r.IsSuccess?"已保存至本人预设。":r.Error.Message;},name.Length>0),
                 Button("Load","载入到草稿",()=>{var r=presets.Load(name);if(r.IsSuccess){Load(r.Value);editing=true;notice="已载入草稿。";}else notice=r.Error.Message;},edit&&name.Length>0)}));

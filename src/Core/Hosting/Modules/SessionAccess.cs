@@ -17,6 +17,7 @@ namespace Aura.Core.Hosting.Modules
         internal ProviderId Provider { get; }
         internal ModuleId Module { get; }
         internal ScopeRef Runtime => scopes.Root;
+        internal void ReportCallback(string operation,Exception error) => log("event="+operation+" provider="+Provider.Value+" reason="+error.GetBaseException().Message);
         internal bool IsActive => Volatile.Read(ref active) != 0;
         public bool HasLocalPlayer => scopes.ProfileReady;
         public OwnerRef LocalPlayer => scopes.LocalPlayer;

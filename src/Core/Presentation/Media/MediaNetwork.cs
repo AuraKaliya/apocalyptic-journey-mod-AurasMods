@@ -142,7 +142,9 @@ namespace Aura.Core.Presentation.Media
         private void Preflight(Playback j)
         {
             if(player==null){if(j.Replica)Ready(j,new bool[j.Candidates.Length]);else Finish(j,PresentationStatus.Skipped,"原生播放设备尚未就绪。");return;}
-            var flags=new bool[j.Candidates.Length];int pending=flags.Length;
+            var flags=new bool[j.Candidates.Length];
+            if (!j.Request.Preview && !PersonalSlotEnabled(j.Scope,j.Request.Slot)) { Ready(j,flags);return; }
+            int pending=flags.Length;
             for(int i=0;i<flags.Length;i++)
             {
                 int index=i;var offered=j.Candidates[index];

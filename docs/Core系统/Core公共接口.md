@@ -955,3 +955,7 @@ Companions.FamiliarTraining 提供 IFamiliarTrainingApi。提供者登记已发�
 ### 角色轨道特效
 
 从演出服务取得 `ICharacterOrbitApi`。`CharacterOrbitDefinition` 绑定原职业、本人布尔设置、优先级、精确的 Unity 资源包及实际使用的遮罩、噪声、实际 shader 参数名和前后层材质。多个模块可以分别持有同一等价声明。原声明的修订用于显式更新或注销；同职业冲突保留仍有效的上一次选择。另一职业可为自己的原角色使用同一几何而提供另一套图集、颜色与数值。每次实付的可见动作只表示呈现强度，已有战斗数值与报告权限不受影响。 [乌娜战斗轨道火](../Terrias内容/乌娜战斗轨道火.md)
+
+### 选择个人 JSON 原件
+
+对会话的 `ISystemFileApi` 查询可选接口 `IPlayerJsonFiles`，调用 `ChooseJson(scope, completed)`。本地可交互范围内，由玩家在系统对话框中选一个至多 2 MiB 的 UTF-8 JSON 对象。返回可取消的句柄，回调只交付原文件的显示名和内容。原模块释放、范围结束、本人身份变化会使请求失效。原件不进入房间投影。选择旧预设和选择工坊私有参考图共用 Core 的游戏线程回送及系统对话框。预设字段仍由 `ISettingsApi.PlanPresetImport`、`ApplyPreset` 和 `RequestSharedPreset` 处理，公开读写沿用原修订、权限和回执契约。
