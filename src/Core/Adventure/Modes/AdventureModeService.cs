@@ -44,7 +44,7 @@ namespace Aura.Core.Adventure.Modes
         internal void AttachNative(){native??=new NativeModes(this);native.Attach();}
         internal void CloseScope(ScopeRef scope)
         {foreach(var k in results.Keys.Where(k=>k.scope.Equals(scope)).ToArray())results.Remove(k);
-         if(scope.Kind==ScopeKind.Battle){native?.ReleaseEncounterListeners(scope);native?.ReleasePrivateCards(scope);native?.EndCardCracks(scope);}
+         if(scope.Kind==ScopeKind.Battle){native?.ReleaseEncounterListeners(scope);native?.ReleasePrivateCards(scope);native?.EndCardCracks(scope);native?.CloseCardHealth(scope);}
          ReleaseModeScope(scope);}
         internal void Close(){scopes.Changed-=ObserveModeScope;DetachExpeditionCards();native?.Detach();CloseNetwork();starts.Clear();frozen.Clear();prepared.Clear();results.Clear();}
         internal ScopeRef ActiveScope=>scopes.OfKind(ScopeKind.Adventure).LastOrDefault() is {Kind:ScopeKind.Adventure} adventure?adventure:

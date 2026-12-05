@@ -15,6 +15,7 @@ namespace Aura.Core.Adventure.Modes
             internal string[] NativeRows=Array.Empty<string>();
             internal ExpeditionTableEntry[] Rows=Array.Empty<ExpeditionTableEntry>();
             internal ExpeditionTableEntry[] Buffs=Array.Empty<ExpeditionTableEntry>();
+            internal ExpeditionIntentSource[] Intents=Array.Empty<ExpeditionIntentSource>();
         }
         private sealed class RosterFault:Exception
         {
@@ -47,7 +48,8 @@ namespace Aura.Core.Adventure.Modes
                     Array.Empty<ExpeditionTableEntry>():new[]{terms.Pressure}).GroupBy(x=>x.Id,StringComparer.Ordinal).Select(g=>g.First()).ToArray();
                 foreach(var buff in buffs)if(!SameEnemySource(DataType.Buff,buff))
                     throw new InvalidOperationException("本机未备齐本节点的状态原型，请恢复该版本　"+buff.Id);
-                approvedRoster=new ApprovedRoster{Token=token,Rows=rows,Originals=originals,NativeRows=originals.Select(NativeRowDigest).ToArray(),Buffs=buffs};lastMissing="";
+                foreach(var item in terms.DeckIntents)CheckIntentSource(item);
+                approvedRoster=new ApprovedRoster{Token=token,Rows=rows,Originals=originals,NativeRows=originals.Select(NativeRowDigest).ToArray(),Buffs=buffs,Intents=terms.DeckIntents};lastMissing="";
                 return true;
             }
             catch(Exception e){lastMissing=token;nextRosterCheck=DateTime.UtcNow.AddSeconds(1);ExpeditionProblem(e);return false;}
@@ -71,8 +73,16 @@ namespace Aura.Core.Adventure.Modes
                     throw new RosterFault("本机原生增援物料在进入节点后变更　"+rule.Id);
             }
             if(includeBuffs)
+            {
+                foreach(var item in roster.Intents)CheckIntentSource(item);
                 foreach(var buff in roster.Buffs)if(!SameEnemySource(DataType.Buff,buff))
                     throw new RosterFault("本机原生状态物料在进入节点后变更　"+buff.Id);
+        }
+        }
+        private void CheckIntentSource(ExpeditionIntentSource item)
+        {
+            if(!SameEnemySource(DataType.EnemyCard,item.Intent)||!SameEnemySource(DataType.Card,item.Card))
+                throw new RosterFault("本机的敌方意图或其永久卡原件发生变化　"+item.Intent.Id);
         }
         private static void BeginOriginalRoster(EnemyManager __instance,string __0,out ApprovedRoster? __state)
         {

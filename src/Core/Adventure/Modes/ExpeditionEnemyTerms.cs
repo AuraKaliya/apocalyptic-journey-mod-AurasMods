@@ -13,15 +13,26 @@ namespace Aura.Core.Adventure.Modes
         public int Amount=1,Weight=1;
         internal bool Valid()=>!string.IsNullOrWhiteSpace(Id)&&Source.Length==64&&Amount>0&&Weight>0&&Weight<=1024;
     }
+    internal sealed class ExpeditionIntentSource
+    {
+        public ExpeditionTableEntry Intent=new(),Card=new();
+        internal bool Valid()=>Intent.Valid()&&Card.Valid()&&Card.Amount<=16;
+    }
     internal sealed class ExpeditionEnemyTerms
     {
         public ExpeditionTableEntry? Pressure;
         public ExpeditionTableEntry[] Turn=Array.Empty<ExpeditionTableEntry>(),Evolution=Array.Empty<ExpeditionTableEntry>(),Reinforcements=Array.Empty<ExpeditionTableEntry>();
         public ModeEncounter[] Programs=Array.Empty<ModeEncounter>();
         public ExpeditionTableEntry[] ProgramBuffs=Array.Empty<ExpeditionTableEntry>();
+        public ExpeditionIntentSource[] DeckIntents=Array.Empty<ExpeditionIntentSource>();
+        public bool ShouldSerializeDeckIntents()=>DeckIntents.Length!=0;
         public string Revision="";
-        internal string Signature()=>OpeningOrder.Hash(new object?[]{Pressure,Turn,Evolution,Reinforcements,Programs,ProgramBuffs});
-        internal bool Valid()=>Revision==Signature()&&(Pressure==null||Pressure.Valid())&&Reinforcements.Length<=2&&
+        internal string Signature()
+        {
+            object?[] existing={Pressure,Turn,Evolution,Reinforcements,Programs,ProgramBuffs};
+            return OpeningOrder.Hash(DeckIntents.Length==0?existing:existing.Concat(new object?[]{DeckIntents}).ToArray());
+        }
+        internal bool Valid()=>Revision==Signature()&&DeckIntents.Length<=32&&DeckIntents.All(i=>i!=null&&i.Valid())&&(Pressure==null||Pressure.Valid())&&Reinforcements.Length<=2&&
             Turn.Concat(Evolution).Concat(Reinforcements).Concat(ProgramBuffs).All(x=>x!=null&&x.Valid())&&Programs.All(p=>
                 p!=null&&Dependencies(p).All(id=>ProgramBuffs.Count(b=>b.Id==id)==1));
         internal static IEnumerable<string> Dependencies(ModeEncounter program)=>program.StartRound
@@ -41,7 +52,10 @@ namespace Aura.Core.Adventure.Modes
             bool TableId(string id)=>!string.IsNullOrWhiteSpace(id)&&id.Length<=220&&!id.Any(char.IsControl);
             bool Pool(IReadOnlyList<ExpeditionBuff> pool)=>pool.Count<=128&&pool.All(x=>x!=null&&TableId(x.Definition)&&x.Amount>=1&&x.Amount<=10000&&x.Weight>=1&&x.Weight<=1024)&&
                 pool.Select(x=>x.Definition).Distinct(StringComparer.Ordinal).Count()==pool.Count;
-            return expedition.Combat!=null&&TableId(rules.PressureBuff)&&Pool(rules.TurnPool)&&Pool(rules.EvolutionPool)&&rules.EncounterPrograms.Count<=32&&
+            return expedition.Combat!=null&&TableId(rules.PressureBuff)&&Pool(rules.TurnPool)&&Pool(rules.EvolutionPool)&&rules.EncounterPrograms.Count<=32&&rules.DeckIntents.Count<=32&&
+                rules.DeckIntents.All(i=>i!=null&&TableId(i.Intent)&&TableId(i.Card)&&i.Copies>=1&&i.Copies<=16&&
+                    (i.CardHealth==null||new[]{i.CardHealth.DrawLossPercent,i.CardHealth.DiscardLossPercent,i.CardHealth.EnemyGrowthPercent}.All(v=>v>=0&&v<=100)))&&
+                rules.DeckIntents.Select(i=>i.Intent).Distinct(StringComparer.Ordinal).Count()==rules.DeckIntents.Count&&
                 rules.EncounterPrograms.All(p=>p!=null&&rules.EvolutionPool.Any(x=>x.Definition==p.Trait)&&p.Actions.Count==0&&p.StartRound.Count<=32&&
                     p.StartRound.All(s=>s!=null&&Enum.IsDefined(typeof(EncounterEffectKind),s.Kind)&&Enum.IsDefined(typeof(EncounterTarget),s.Target)&&s.Amount>=0&&s.Amount<=100000&&
                         (s.Kind==EncounterEffectKind.AddBuff||s.Kind==EncounterEffectKind.TriggerStartRound||s.Kind==EncounterEffectKind.ShieldFromBuffTotal?
@@ -57,7 +71,7 @@ namespace Aura.Core.Adventure.Modes
         private string ObservedEnemySource(DataType type,string id)
         {
             var manager=GameConfigManager.Instance;
-            if(manager==null||!manager.DataConfigCache.TryGetValue(id,out var original)||original?.data==null||original.isCompiling||
+            if(manager==null||!manager.DataConfigCache.TryGetValue(id,out var original)||original?.data==null||original.Type!=type||original.isCompiling||
                 original.scriptExecutor?.ScriptDict==null||!original.data.TryGetValue("Id",out var definition)||definition!=id)
                 throw new InvalidOperationException("敌方原生定义或可执行原型不可用　"+id);
             return OpeningOrder.Hash(new object[]{World.OpeningSource(type,id),NativeRowDigest(original)});
@@ -89,6 +103,16 @@ namespace Aura.Core.Adventure.Modes
                 }
                 if(node.Boss)Roll(rules.LateBossEnemies,"special");
                 Roll(rules.EarlyBossEnemies,"normal");
+            }
+            if(node.Boss||node.Floor>=rules.EndlessFloor)
+            {
+                var intents=new List<ExpeditionIntentSource>();
+                foreach(var declaration in enemy.DeckIntents)
+                {
+                    var action=Entry(DataType.EnemyCard,declaration.Intent);var card=Entry(DataType.Card,declaration.Card,declaration.Copies);
+                    if(action!=null&&card!=null)intents.Add(new ExpeditionIntentSource{Intent=action,Card=card});
+                }
+                frozen.DeckIntents=intents.ToArray();
             }
             frozen.Reinforcements=original.ToArray();frozen.Revision=frozen.Signature();return frozen;
         }

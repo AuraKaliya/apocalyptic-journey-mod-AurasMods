@@ -40,6 +40,9 @@ namespace Aura.Core.Adventure.Modes
 
         private void AttachExpeditionEnemies()
         {
+            AttachCardHealth();
+            patches.Patch(AccessTools.Method(typeof(ObjectAction),nameof(ObjectAction.ActionExecute)),prefix:
+                new HarmonyMethod(typeof(NativeModes),nameof(BeginDeckAction)),finalizer:new HarmonyMethod(typeof(NativeModes),nameof(EndDeckAction)));
             patches.Patch(AccessTools.Method(typeof(EnemyManager),"LoadRes",new[]{typeof(string)}),
                 prefix:new HarmonyMethod(typeof(NativeModes),nameof(BeginOriginalRoster)),finalizer:new HarmonyMethod(typeof(NativeModes),nameof(EndOriginalRoster)));
             patches.Patch(AccessTools.Method(typeof(FightManager),"UserCode_Init__String__Byte_005B_005D__Byte_005B_005D__Single__Single"),
@@ -90,6 +93,12 @@ namespace Aura.Core.Adventure.Modes
             if(h==null||policy==null||node==null||terms==null||!ReferenceEquals(__instance,EnemyManager.Instance)||policy.Fight.TempVarsMap==null||
                 __result==null||!policy.Fight.statuses.TryGetValue(__result,out var status)||status==null||status.fatherObject is not Enemy body||
                 !__instance.enemyList.Contains(body)||!ReferenceEquals(body.Status,status))return;
+            try{h.AddOriginalDeckIntent(policy,node,body,status);}
+            catch(Exception error)
+            {
+                var token=h.OriginalRosterToken();if(token!=null)h.StopOriginalRoster(token);
+                throw new RosterFault("无法安装原敌人的意图。",error);
+            }
             try
             {
                 if(policy.Fight.isServer&&PlayerManager.Instance?.isServer==true&&ExpeditionBuffBar.GetValue(status) is BuffBarUI bar&&!bar.isDisplay&&

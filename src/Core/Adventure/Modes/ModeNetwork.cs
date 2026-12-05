@@ -45,6 +45,7 @@ namespace Aura.Core.Adventure.Modes
             AttachOpening(network,channel);
             AttachFinaleNetwork(network,channel);
             AttachExpeditionDelivery(network,channel);
+            AttachCardHealth(channel);
             AttachExpeditionChoices(network,channel);
             network.MembershipChanged+=MembershipChanged;
         }

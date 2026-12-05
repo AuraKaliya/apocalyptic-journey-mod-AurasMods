@@ -267,7 +267,10 @@ namespace Aura.Core.Combat.Effects
         private static void FieldPeerPacket(Fight.ActionCommand.ActionCommandBase __0)
         {
             if(fieldPeer!=null&&__0 is Fight.ActionCommand.EventTriggerSync signal)
+            {
                 Careers.CareerScriptBridge.Current?.WitnessPeerTurn(fieldPeer,signal);
+                Adventure.Modes.NativeModes.WitnessPeerCreate(fieldPeer,signal);
+            }
         }
         private static void FieldBodyInitialized(StatusManager __instance)=>Careers.CareerScriptBridge.Current?.ObserveFieldBody(__instance);
         private static void FieldBuffCreated(BuffItemConfig __0,StatusManager __1)=>top?.FieldOverflow?.Witness(__0,__1);

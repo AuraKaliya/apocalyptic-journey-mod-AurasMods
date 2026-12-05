@@ -17,6 +17,8 @@ namespace Aura.Core.Adventure.Modes
     {
         public static void Story(object executor,string action)=>NativeModes.StoryAction(executor as ScriptExecutor,action);
         public static void Encounter(object executor,string point)=>NativeModes.EncounterAction(executor as ScriptExecutor,point);
+        public static void DeckIntent(object executor)=>NativeModes.RunDeckIntent(executor as ScriptExecutor);
+        public static void Curse(object executor,bool drew)=>NativeModes.RunCurse(executor as ScriptExecutor,drew);
         public static void FinishDialogue(object executor)=>NativeModes.FinishDialogue(executor as ScriptExecutor);
         public static void FinishOpening(object executor)=>NativeModes.FinishOpeningStory(executor as ScriptExecutor);
     }

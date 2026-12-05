@@ -61,6 +61,13 @@ namespace Aura.Core.Combat.Careers
             fieldBodies[key]=new FieldBody{Status=target,Birth=checked((old?.Birth??0)+1)};
             fieldBodiesDirty=true;adoptRoundBuffs=true;
         }
+        internal int OriginalBodyBirth(ScopeRef scope,StatusManager target)
+        {
+            if(!cards.Current.Equals(scope)||FightManager.Instance?.statuses.TryGetValue(target.InstanceId,out var live)!=true||
+                !ReferenceEquals(live,target))return 0;
+            ObserveFieldBody(target);
+            return fieldBodies.TryGetValue((scope,target.InstanceId),out var body)&&ReferenceEquals(body.Status,target)?body.Birth:0;
+        }
         private string? FieldOwner(StatusManager target)
         {
             var room=network.CurrentMembership;

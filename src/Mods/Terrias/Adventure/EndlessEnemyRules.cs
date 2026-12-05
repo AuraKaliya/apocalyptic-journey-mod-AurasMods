@@ -24,5 +24,8 @@ internal static class EndlessEnemyRules
             new EncounterEffect(EncounterEffectKind.AddBuff,EncounterTarget.Opponents,2,"buff_burn"),
             new EncounterEffect(EncounterEffectKind.ShieldFromBuffTotal,EncounterTarget.Opponents,1,"buff_burn")
         },Array.Empty<EncounterAction>())
+    }).WithDeckIntents(new[]{
+        new ExpeditionDeckIntent("Terrias_terrias_enemycard_abyss_life_theft","Terrias_cursecard_abyss_life_theft",2).WithCardHealth(new ExpeditionCardHealth(3,2,5)),
+        new ExpeditionDeckIntent("Terrias_terrias_enemycard_abyss_deficit","Terrias_cursecard_abyss_deficit",2)
     });
 }
