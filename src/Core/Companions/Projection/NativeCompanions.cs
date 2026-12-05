@@ -1,27 +1,52 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using Aura.Core.Api.Companions;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Operations;
 using HarmonyLib;
 
 namespace Aura.Core.Companions
 {
-    internal sealed class NativeCompanions:ICompanionHost,IDisposable
+    internal sealed partial class NativeCompanions:ICompanionHost,IDisposable
     {
         private const string PatchId="Aura.Core.Companions.Projection";
         private static Action<string,string,string>? observe;
         private readonly Harmony hooks=new Harmony(PatchId);
-        internal NativeCompanions(Action<string,string,string> owner)
+        private static NativeCompanions? active;
+        private readonly CompanionProjectionService world;
+        internal NativeCompanions(CompanionProjectionService service,Action<string,string,string> owner)
         {
-            observe=owner;
-            hooks.Patch(AccessTools.Method(typeof(PatternManager),"RegisterPartnerOwner"),postfix:new HarmonyMethod(typeof(NativeCompanions),nameof(OwnerRegistered)));
+            world=service;observe=owner;active=this;
+            Hook(typeof(PatternManager),"RegisterPartnerOwner",nameof(BeforeOwner),nameof(OwnerRegistered));
+            Hook(typeof(PatternManager),"AddPartner",nameof(OpeningPartner),final:nameof(PartnerFinished),args:new[]{typeof(string),typeof(string),typeof(bool),typeof(bool)});
+            Hook(typeof(StatusManager),"Init",nameof(InitializingStatus),args:new[]{typeof(FightObject)});
+            Hook(typeof(Partner),"AddCardList",nameof(InitialCards));
+            Hook(typeof(OtherObj),"get_AnimationLocation",nameof(AnimationLocation));
+            Hook(typeof(ObjectAction),"ActionExecute",nameof(BeginSlot),final:nameof(EndSlot));
+            Hook(typeof(ObjectCard),"UseCard",nameof(BeginCard),final:nameof(EndCard));
+            Hook(typeof(ObjectCard),"SetStatus",post:nameof(CardTargeted));
+            Hook(typeof(ScriptExecutor),"SetStatus",nameof(RelativeSelector),args:new[]{typeof(string)});
+            Hook(typeof(Witch.UI.Window.FightUI),"CallActionAnimation",nameof(RenderAction));
+            Hook(typeof(OtherObj),"SetAction",nameof(SelectingIntent),nameof(IntentSelected));
+            Hook(typeof(OtherObj),"ApplyActionIntent",post:nameof(IntentReceived));
+            Hook(typeof(PatternManager),"RemovePartner",nameof(BeforeRemove),nameof(AfterRemove));
+            Hook(typeof(StatusManager),"EnemyDead",nameof(BeforeDeath),final:nameof(AfterDeath));
+        }
+        private void Hook(Type type,string target,string? pre=null,string? post=null,string? final=null,Type[]? args=null)
+        {
+            HarmonyMethod? H(string? name)=>name==null?null:new HarmonyMethod(typeof(NativeCompanions),name);
+            var method=AccessTools.Method(type,target,args)??throw new MissingMethodException(type.FullName,target);
+            hooks.Patch(method,H(pre),H(post),finalizer:H(final));
         }
         private static void OwnerRegistered(Partner __0,string __1)
         {
             if(__0?.Status!=null&&__0.dataConfig?.data!=null&&__0.dataConfig.data.TryGetValue("Id",out string def))
                 observe?.Invoke(__0.Status.InstanceId,def,__1);
         }
-        public void Dispose(){observe=null;hooks.UnpatchAll(PatchId);}
+        public void Dispose(){if(ReferenceEquals(active,this)){active=null;observe=null;}hooks.UnpatchAll(PatchId);skins.Clear();captureDecks.Clear();}
+        internal void EndBattle(){skins.Clear();captureDecks.Clear();}
         public IReadOnlyDictionary<string,string> Active()
         {
             var ids=new Dictionary<string,string>(StringComparer.Ordinal);
@@ -40,5 +65,224 @@ namespace Aura.Core.Companions
             return battle.patternManager.CanAddPartner()?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(CoreErrorCode.Conflict,"All native friendly slots are occupied.");
         }
         public string Add(OwnerRef player,string definition)=>FightManager.Instance.patternManager.AddPartnerOnServer(definition,player.Id);
+        internal string NextId()=>"p"+((int)AccessTools.Field(typeof(PatternManager),"indexCount").GetValue(FightManager.Instance.patternManager)).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        internal bool TryUnit(string id,out OtherObj unit)
+        {
+            unit=null!;var fight=FightManager.Instance;
+            if(fight==null||!fight.statuses.TryGetValue(id,out var status)||status==null||status.fatherObject is not OtherObj obj||obj==null)return false;
+            unit=obj;return true;
+        }
+        internal Result<Unit> CheckSpawn(string nativeId,string? capturedSpecies,int extraActions)
+        {
+            var game=Singleton<GameConfigManager>.Instance;
+            var data=game.GetOne(DataType.FightParent,nativeId);
+            if(data==null||!int.TryParse(data.GetValueOrDefault("ActionCount"),out int count)||count+extraActions>4)
+                return Result<Unit>.Failure(CoreErrorCode.UnsupportedBoundary,"The native partner UI supports at most four action slots.");
+            if(capturedSpecies==null)return Result<Unit>.Success(Unit.Value);
+            var species=game.GetOne(DataType.Enemy,capturedSpecies);
+            if(species==null||!species.TryGetValue("CardList",out string list)||Cards(list).Any(id=>game.GetOne(DataType.EnemyCard,id)==null))
+                return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"The captured species or its native action definitions are unavailable.");
+            return Result<Unit>.Success(Unit.Value);
+        }
+        private readonly Dictionary<OtherObj,string> skins=new Dictionary<OtherObj,string>();
+        private readonly Dictionary<OtherObj,string[]> captureDecks=new Dictionary<OtherObj,string[]>();
+        private static string[] Cards(string csv)=>csv.Split(',').Select(s=>s.Trim()).Where(s=>s.Length!=0).ToArray();
+        [ThreadStatic] private static Entry? entry;
+        private sealed class Entry
+        {
+            internal string Owner="",Definition="",Id="";
+            internal Entry? Previous;internal bool Inserted;internal List<string>? Map;internal Partner? Unit;
+        }
+        private static void OpeningPartner(string __0,string __1,out Entry __state)
+        {__state=new Entry{Definition=__0,Owner=__1,Previous=entry};entry=__state;}
+        private static Exception? PartnerFinished(Entry __state,Exception? __exception)
+        {
+            if(__state.Inserted)__state.Map?.Remove(__state.Id);
+            if(__state.Unit!=null&&__exception!=null){active?.skins.Remove(__state.Unit);active?.captureDecks.Remove(__state.Unit);}
+            entry=__state.Previous;return __exception;
+        }
+        private static void InitializingStatus(FightObject __0)
+        {
+            if(__0 is not Partner p||entry==null||entry.Unit!=null||p.Id!=entry.Definition||active==null)return;
+            entry.Unit=p;entry.Id=p.InstanceId;
+            active.world.InitialAttributes(p,entry.Owner);
+        }
+        internal void Prepare(Partner p,string? species,CompanionAttributes add)
+        {
+            p.MaxHp=checked(p.MaxHp+add.Health);p.CurHp=p.MaxHp;p.Attack=checked(p.Attack+add.Attack);p.Defend=checked(p.Defend+add.Defense);
+            p.ActionCount=p.MaxActionCount=checked(p.MaxActionCount+add.Actions);
+            if(species==null)return;
+            var row=Singleton<GameConfigManager>.Instance.GetOne(DataType.Enemy,species)??throw new InvalidOperationException("Missing captured form: "+species);
+            skins[p]=row.TryGetValue("Animation",out string animation)&&animation.Length>0?animation:"AnimationLib/无形象敌人";
+            captureDecks[p]=Cards(row["CardList"]);
+        }
+        private static bool InitialCards(Partner __instance)
+        {
+            if(active==null||entry==null||!ReferenceEquals(entry.Unit,__instance))return true;
+            var map=Singleton<TempDataManager>.Instance.RoleStatusMap;
+            if(!string.IsNullOrEmpty(entry.Owner)&&map!=null)
+            {
+                if(!map.TryGetValue(entry.Owner,out var units)){units=new List<string>();map.Add(entry.Owner,units);}
+                if(!units.Contains(entry.Id)){units.Add(entry.Id);entry.Map=units;entry.Inserted=true;}
+            }
+            active.world.BeforePartnerScripts(__instance,entry.Owner);
+            if(!active.captureDecks.TryGetValue(__instance,out var deck))return true;
+            foreach(string id in deck)AddCard(__instance.FightAction,__instance,id,DataType.EnemyCard);return false;
+        }
+        private static void BeforeOwner(Partner __0,string __1)
+        {
+            if(entry!=null&&entry.Inserted&&entry.Owner==__1&&ReferenceEquals(entry.Unit,__0))
+            {entry.Map!.Remove(entry.Id);entry.Inserted=false;}
+        }
+        private static bool AnimationLocation(OtherObj __instance,ref string __result)
+        {if(active!=null&&active.skins.TryGetValue(__instance,out var skin)){__result=skin;return false;}return true;}
+        private static void AddCard(ObjectAction actions,OtherObj obj,string id,DataType type)
+        {var card=new ObjectCard{status=(StatusManager)obj.Status};card.Init(new DataConfig(id,type));actions.AddCard(card);}
+        private static void BeginSlot(OtherObj ___fatherObj,ObjectAction __instance,out CompanionProjectionService.ActionSlot? __state)
+        {__state=active?.world.BeginActionSlot(___fatherObj,__instance.TryGetCard());}
+        private static Exception? EndSlot(CompanionProjectionService.ActionSlot? __state,Exception? __exception)
+        {if(__state!=null)active?.world.EndActionSlot(__state,__exception==null);return __exception;}
+        private static bool BeginCard(ObjectCard __instance,ref StatusManager __0,out CompanionProjectionService.ActionCall? __state)
+        {__state=active?.world.BeginCardAction(__instance,ref __0);return __state==null||!__state.Fact.Skipped;}
+        private static Exception? EndCard(CompanionProjectionService.ActionCall? __state,Exception? __exception)
+        {if(__state!=null)active?.world.EndCardAction(__state);return __exception;}
+        private static void CardTargeted(ObjectCard __instance)=>active?.world.RestoreActionTarget(__instance);
+        private static void IntentSelected(OtherObj __instance)=>active?.world.ReviewIntent(__instance,freshNative:true);
+        private static void SelectingIntent(OtherObj __instance)=>active?.world.BeforeNativeSelection(__instance);
+        private static void IntentReceived(OtherObj __instance,bool __result)
+        {if(__result)active?.world.ReviewIntent(__instance);}
+        private static bool RelativeSelector(ScriptExecutor __instance,string __0,ref List<IStatusManager> __result)
+        {
+            if(active==null||!active.world.SelectDuringAction(__instance,__0,out var targets))return true;
+            __result=targets;return false;
+        }
+        private static bool RenderAction(IScriptExecutor __0)=>CompanionProjectionService.RenderAction(__0);
+        private static readonly FieldInfo NativeDeck=AccessTools.Field(typeof(ObjectAction),"allCards");
+        internal static List<ObjectCard> Deck(ObjectAction action)=>(List<ObjectCard>)NativeDeck.GetValue(action);
+        internal static void RefreshArrows(OtherObj model)
+        {
+            if(model.Status is not StatusManager status||status.actionObj==null)return;
+            for(int i=0;i<model.ActionCards.Count&&i<status.actionObj.Length;i++)
+            {
+                var icon=status.actionObj[i];if(icon==null)continue;
+                var line=icon.transform.Find("LineUI")?.GetComponent<FightLine>();if(line==null)continue;
+                var first=model.ActionCards[i]?.dataConfig?.scriptExecutor?.Object?.FirstOrDefault() as StatusManager;
+                if(first==null||first.selfUI==null||ReferenceEquals(first,status)){line.show=false;continue;}
+                line.SetStartPos(UnityEngine.Vector3.zero);line.Combine(first.selfUI.transform);line.curvature=.3f+i*.1f;line.show=true;
+            }
+        }
+        [ThreadStatic] private static StatusManager? death;
+        private static void BeforeDeath(StatusManager __instance,out StatusManager? __state){__state=death;death=__instance;}
+        private static Exception? AfterDeath(StatusManager? __state,Exception? __exception){death=__state;return __exception;}
+        [ThreadStatic] private static CompanionExit? intentional;
+        private static void BeforeRemove(PatternManager __instance,Partner __0,out bool __state)=>__state=__0!=null&&__instance.PatternList.Contains(__0);
+        private static void AfterRemove(PatternManager __instance,Partner __0,bool __state)
+        {
+            if(!__state||__instance.PatternList.Contains(__0)||active==null)return;
+            if(!intentional.HasValue)active.world.NativeRetired(__0,ReferenceEquals(death,__0.Status)?CompanionExit.Defeated:CompanionExit.NativeRemoval);
+            active.captureDecks.Remove(__0);active.skins.Remove(__0);
+        }
+        internal void Withdraw(OtherObj obj,CompanionExit reason)
+        {
+            if(obj is not Partner p||!FightManager.Instance.patternManager.PatternList.Contains(p))throw new InvalidOperationException("Only an existing native partner may withdraw.");
+            var fight=FightManager.Instance;var id=p.InstanceId;var status=(StatusManager)p.Status;var view=Witch.UI.UIManager.Instance.GetUI<Witch.UI.Window.FightUI>("FightUI");
+            if(view==null||!fight.statuses.TryGetValue(id,out var original)||!ReferenceEquals(original,status))throw new InvalidOperationException("The native partner or battle UI has changed.");
+            var previous=intentional;intentional=reason;
+            try{fight.patternManager.RemovePartner(p);}finally{intentional=previous;}
+            fight.statuses.Remove(id);if(fight.isServer)fight.statusData.Remove(id);
+            fight.ActionQueue.RemoveAll(x=>ReferenceEquals(x,p));view.StatusList.RemoveAll(x=>ReferenceEquals(x,status));
+            var owners=TempDataManager.Instance?.RoleStatusMap;if(owners!=null)foreach(var items in owners.Values)items?.RemoveAll(x=>x==id);
+            EventCenter.Instance.Clear(status);p.StopAllCoroutines();p.enabled=false;p.gameObject.SetActive(false);UnityEngine.Object.Destroy(p.gameObject);
+        }
+        internal sealed class FormPlan
+        {
+            public string Version="",Appearance="";
+            public int Maximum;
+            public string[] Cards=Array.Empty<string>();
+            public ObjectActionIntentData Queue=new ObjectActionIntentData();
+            internal static Result<FormPlan> Capture(OtherObj donor,BorrowedTraits traits)
+            {
+                var plan=new FormPlan{Version=Guid.NewGuid().ToString("N"),Maximum=Math.Min(4,donor.MaxActionCount)};
+                if((traits&BorrowedTraits.Appearance)!=0)plan.Appearance=donor.AnimationLocation;
+                if((traits&BorrowedTraits.Actions)==0)return Result<FormPlan>.Success(plan);
+                plan.Cards=Deck(donor.FightAction).Select(c=>c.dataConfig.data["Id"]).ToArray();
+                var config=Singleton<GameConfigManager>.Instance;
+                foreach(string id in plan.Cards)
+                {
+                    var type=config.GetTypeById(id);
+                    if(type!=DataType.EnemyCard&&type!=DataType.PartnerCard)
+                        return Result<FormPlan>.Failure(CoreErrorCode.UnsupportedBoundary,"Unsupported action in the donor's native deck: "+id);
+                }
+                var queue=donor.FightAction.CaptureIntent();int limit=Math.Min(plan.Maximum,queue.CardIds.Length);
+                plan.Queue=new ObjectActionIntentData{CardIds=queue.CardIds.Take(limit).ToArray(),CardIndexes=queue.CardIndexes.Take(limit).ToArray(),
+                    TargetIds=queue.TargetIds.Take(limit).ToArray(),ObjectIds=queue.ObjectIds.Take(limit).Select(ids=>ids.ToList()).ToList(),Cooldowns=queue.Cooldowns.ToArray()};
+                return Result<FormPlan>.Success(plan);
+            }
+        }
+        internal sealed class Form
+        {
+            private readonly NativeCompanions bridge;private readonly OtherObj unit;
+            private readonly ObjectAction original;private readonly int maximum,current;private readonly string? oldSkin;
+            private readonly List<ObjectCard> originalDisplay;private readonly BorrowedTraits traits;private bool restored;
+            internal Form(NativeCompanions bridge,OtherObj unit,FormPlan template,BorrowedTraits traits)
+            {
+                this.bridge=bridge;this.unit=unit;this.traits=traits;original=unit.FightAction;maximum=unit.MaxActionCount;current=unit.ActionCount;
+                originalDisplay=unit.ActionCards.ToList();bridge.skins.TryGetValue(unit,out oldSkin);
+                try
+                {
+                    if((traits&BorrowedTraits.Appearance)!=0){bridge.skins[unit]=template.Appearance;((StatusManager)unit.Status).ResetAnimator();}
+                    if((traits&BorrowedTraits.Actions)==0)return;
+                    var borrowed=new ObjectAction(unit);
+                    foreach(var id in template.Cards)
+                    {
+                        var type=Singleton<GameConfigManager>.Instance.GetTypeById(id);
+                        if(type!=DataType.EnemyCard&&type!=DataType.PartnerCard)throw new InvalidOperationException("Unsupported native donor action: "+id);
+                        AddCard(borrowed,unit,id,type);
+                    }
+                    unit.FightAction=borrowed;unit.MaxActionCount=template.Maximum;
+                    var planned=template.Queue;unit.ActionCount=Math.Min(unit.MaxActionCount,Math.Max(1,planned.CardIds.Length));
+                    if(planned.CardIds.Length>0)ApplyQueue(unit,planned);else unit.SetAction();
+                }
+                catch{Restore();throw;}
+            }
+            private static void ApplyQueue(OtherObj obj,ObjectActionIntentData intent)
+            {
+                obj.ResetActionObj();obj.ActionCards=obj.FightAction.ApplyIntent(intent);obj.ActionCount=obj.ActionCards.Count;
+                obj.UpdataActionShow();obj.FightAction.ApplyIntentTargets(intent,FightManager.Instance.statuses);
+                AccessTools.Method(typeof(OtherObj),"SetActionObj").Invoke(obj,Array.Empty<object>());
+            }
+            // One borrowed action occupies one of the recipient's original slots. Restoring the old
+            // queue snapshot would replay an action that was already replaced.
+            internal void ConsumeSlot()
+            {if(!restored&&(traits&BorrowedTraits.Actions)!=0&&original.TryGetCard()!=null)original.DesActionCard(0);}
+            internal void Restore(bool refresh=true)
+            {
+                if(restored)return;restored=true;if(unit==null||unit.Status==null)return;
+                if((traits&BorrowedTraits.Appearance)!=0)
+                {if(oldSkin!=null)bridge.skins[unit]=oldSkin;else bridge.skins.Remove(unit);if(refresh&&unit.gameObject.activeInHierarchy)((StatusManager)unit.Status).ResetAnimator();}
+                if((traits&BorrowedTraits.Actions)!=0)
+                {
+                    unit.FightAction=original;unit.MaxActionCount=maximum;unit.ActionCount=current;unit.ActionCards=originalDisplay;
+                    if(refresh&&FightManager.Instance!=null&&unit.gameObject.activeInHierarchy)DrawExistingIntent(unit);
+                }
+            }
+            private static void DrawExistingIntent(OtherObj actor)
+            {
+                actor.ResetActionObj();var status=(StatusManager)actor.Status;
+                for(int i=0;i<actor.ActionCards.Count&&i<status.actionObj.Length&&i<status.actionText.Length;i++)
+                {
+                    var card=actor.ActionCards[i];var display=status.actionText[i];if(display==null)continue;
+                    display.SetLocalizedText(()=>card.dataConfig.data.Localize("Name"),()=>card.dataConfig.Description().Highlight(card.keyWords),card.keyWords);
+                    display.keyWords=card.keyWords;display.type="Action";
+                    var visual=status.actionObj[i];if(visual==null)continue;
+                    var labels=card.dataConfig.data;
+                    visual.transform.Find("Icon").GetComponent<UnityEngine.UI.Image>().sprite=ResourceLoader.Load<UnityEngine.Sprite>(labels["BackIcon"])??ResourceLoader.Load<UnityEngine.Sprite>("Icon/ActionIcon/攻击底");
+                    visual.transform.Find("Icon/child").GetComponent<UnityEngine.UI.Image>().sprite=ResourceLoader.Load<UnityEngine.Sprite>(labels["Icon"])??ResourceLoader.Load<UnityEngine.Sprite>("Icon/ActionIcon/蓄力");
+                    string value=card.dataConfig.Vars.GetValueOrDefault("DesVal1","");
+                    actor.UpdateText(visual.transform.Find("Icon/val"),System.Text.RegularExpressions.Regex.Replace(value,"</?color[^>]*>",""));
+                }
+                AccessTools.Method(typeof(OtherObj),"SetActionObj").Invoke(actor,Array.Empty<object>());
+            }
+        }
     }
 }

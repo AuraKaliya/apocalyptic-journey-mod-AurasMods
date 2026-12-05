@@ -59,7 +59,7 @@ namespace Aura.Core.Hosting.Modules
             var fight = FightManager.Instance;
             if (fight != null && (fight.fightType == FightType.Start || fight.fightType == FightType.Player ||
                 fight.fightType == FightType.OtherTurn || fight.fightType == FightType.Partner || fight.fightType == FightType.Enemy))
-                Dispatch(h => h.OpenBattle());
+                Dispatch(h => h.OpenBattle(false));
         }
 
         internal void Detach()
@@ -124,7 +124,7 @@ namespace Aura.Core.Hosting.Modules
         }
 
         private static void Battle(ModHookContext context) => Dispatch(h => h.OpenBattle());
-        private void OpenBattle()
+        private void OpenBattle(bool atNativeEntry=true)
         {
             var actual = FightManager.Instance;
             if (actual == null || string.IsNullOrEmpty(actual.level)) return;
@@ -135,7 +135,7 @@ namespace Aura.Core.Hosting.Modules
             manager = actual;
             level = actual.level;
             var tags = world.BattleTags(adventure.Value, level);
-            battle = world.Scopes.Open(ScopeKind.Battle, adventure.Value, OwnerRef.System, level, "Fight_Start.Init", tags);
+            battle = world.Scopes.Open(ScopeKind.Battle, adventure.Value, OwnerRef.System, level, atNativeEntry?"Fight_Start.Init":"Hosting.AttachBattle", tags);
             world.Log($"event=scope.battle-level scope={battle.Value.InstanceId} adventure={adventure.Value.InstanceId} level={level}");
         }
 

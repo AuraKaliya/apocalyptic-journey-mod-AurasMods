@@ -1,0 +1,6 @@
+Id,Type,Note,Name,Name_en,Description,Description_en
+identifier,type,notes,name,english_name,description,english_description
+Summon,技能牌,,唤鸦,Call the Raven,召唤乌鸦伙伴。,Summon a raven companion.
+Recall,技能牌,,归巢召唤,Homebound Summons,召唤乌鸦伙伴。主动撤回时若本牌仍在弃牌堆，则将其取回手牌。,Summon a raven. Withdrawing it returns this card from the discard pile to your hand.
+Heart,技能牌,,心变,Change of Heart,使目标的下一次行动转为我方。原目标失效时重选。,The target fights for your side for its next action and selects a legal target.
+Mimic,技能牌,,百变,Metamorphosis,自己的伙伴在下一次行动中借用目标的外形与行动。,Your companion borrows the target's appearance and actions for its next action.

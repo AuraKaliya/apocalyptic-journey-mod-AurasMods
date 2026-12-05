@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "productId": "Terrias",
-  "productVersion": "0.1.7",
+  "productVersion": "0.1.9",
   "requiredApi": {
-    "minInclusive": "0.1.7",
+    "minInclusive": "0.1.9",
     "maxExclusive": "0.2.0"
   },
   "modules": [
@@ -21,6 +21,11 @@
         "Rewards.Battle",
         "Companions.Collection",
         "Companions.Capture",
+        "Companions.Development",
+        "Companions.Battle",
+        "Companions.Projection",
+        "Hosting.Scopes",
+        "Presentation.Choices",
         "Registration.BusinessHooks",
         "Presentation.Views"
       ],
@@ -32,6 +37,8 @@
     { "source": "src/resource/Terrias/Text/Card/FieldNotes.csv", "target": "Text/Card/FieldNotes.csv" },
     { "source": "src/resource/Terrias/Data/Card/SpiritBall.csv", "target": "Data/Card/SpiritBall.csv" },
     { "source": "src/resource/Terrias/Text/Card/SpiritBall.csv", "target": "Text/Card/SpiritBall.csv" },
+    { "source": "src/resource/Terrias/Data/Card/SpiritArts.csv", "target": "Data/Card/SpiritArts.csv" },
+    { "source": "src/resource/Terrias/Text/Card/SpiritArts.csv", "target": "Text/Card/SpiritArts.csv" },
     { "source": "src/resource/Terrias/images/WunaPortrait.png", "target": "Resources/Images/WunaPortrait.png" },
     { "source": "src/resource/Terrias/audio/WunaSelection.wav", "target": "Resources/Audio/WunaSelection.wav" }
   ]

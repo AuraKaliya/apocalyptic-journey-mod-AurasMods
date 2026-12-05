@@ -17,7 +17,7 @@ namespace Aura.Core.Companions
         string Add(OwnerRef player,string definition);
     }
 
-    internal sealed class CompanionProjectionService
+    internal sealed partial class CompanionProjectionService
     {
         private readonly ScopeCatalog scopes;
         private readonly OperationCoordinator operations;
@@ -28,9 +28,9 @@ namespace Aura.Core.Companions
 
         internal CompanionProjectionService(ScopeCatalog scopes,OperationCoordinator operations,Func<ScopeRef,Result<CombatSnapshot>> snapshot,ICompanionHost? native=null)
         {this.scopes=scopes;this.operations=operations;this.snapshot=snapshot;this.native=native;scopes.Released+=CloseScope;}
-        internal void AttachNative()=>native??=new NativeCompanions(ObserveOwner);
+        internal void AttachNative()=>native??=new NativeCompanions(this,ObserveOwner);
         internal ICompanionProjectionApi Bind(SessionAccess access)=>new Api(this,access);
-        internal void Close(){scopes.Released-=CloseScope;(native as IDisposable)?.Dispose();known.Clear();created.Clear();native=null;}
+        internal void Close(){scopes.Released-=CloseScope;CloseDevelopment();(native as IDisposable)?.Dispose();known.Clear();created.Clear();native=null;}
         private void ObserveOwner(string id,string definition,string owner)
         {
             var battles=scopes.OfKind(ScopeKind.Battle);
@@ -43,6 +43,7 @@ namespace Aura.Core.Companions
         }
         private void CloseScope(ScopeRef scope)
         {
+            CloseBattleState(scope);
             foreach(var key in known.Keys.Where(k=>k.Battle.Equals(scope)).ToArray())known.Remove(key);
             foreach(var key in created.Keys.Where(k=>k.Battle.Equals(scope)).ToArray())created.Remove(key);
         }
@@ -54,10 +55,10 @@ namespace Aura.Core.Companions
             var roster=native.Active();var result=new List<CompanionProjection>();
             foreach(var unit in state.Value.Units)
             {
-                if(!roster.TryGetValue(unit.InstanceId,out string definition))continue;
+                if(!roster.TryGetValue(unit.InstanceId,out string definition)&&!HasState(unit.Unit))continue;
                 var key=(battle,unit.InstanceId,unit.Unit.Generation);
                 known.TryGetValue(key,out var previous);
-                var item=new CompanionProjection(unit.Unit,definition,previous?.Owner??unit.Owner,unit.Owner,previous?.Origin,previous?.CreatedBy);
+                var item=Presentation(unit,definition??unit.Name,previous);
                 known[key]=item;result.Add(item);
             }
             return Result<IReadOnlyList<CompanionProjection>>.Success(result.AsReadOnly());
@@ -81,6 +82,15 @@ namespace Aura.Core.Companions
                 if(!access.IsAuthority)return Result<StepId>.Failure(CoreErrorCode.NotAuthorized,"The host owns the native friendly roster.");
                 var host=world.native;if(host==null)return Result<StepId>.Failure(CoreErrorCode.SourceUnavailable,"The native roster is not open.");
                 var battle=transaction.Scope;var op=transaction.Operation;
+                if(world.authority!=null&&host is NativeCompanions)
+                {
+                    var play=origin.PlayId??Combat.Cards.CombatCardService.CurrentPlayId;
+                    var step=origin.EffectStep??Combat.Cards.CombatCardService.CurrentEffectStep;
+                    var declaration=new WireUnit{Owner=player.Id,Controller=player.Id,Team=CombatTeam.Players,Side=CombatTeam.Players,Definition=definition,
+                        Play=play??"",Step=step??"",OriginIndividual=origin.IndividualId??""};
+                    return world.operations.StageNativeStep(access,transaction,"companion/project",()=>host.CanAdd(player,definition),
+                        ()=>world.Spawn(battle,op,player,declaration));
+                }
                 return world.operations.StageNativeStep(access,transaction,"companion/project",()=>host.CanAdd(player,definition),()=>
                 {
                     string id=host.Add(player,definition);

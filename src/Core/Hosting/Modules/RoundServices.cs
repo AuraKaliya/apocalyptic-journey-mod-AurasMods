@@ -97,9 +97,10 @@ namespace Aura.Core.Hosting.Modules
             var combatFacts=Effects.Bind(host);
             Projections=new CompanionProjectionService(Scopes,Operations,combatFacts.GetCombatSnapshot);
             Collections=new CompanionCollectionService(Scopes,Files,Operations,log);
+            Projections.Configure(Collections,Cards,NetworkActions,host,log);
             Captures=new CompanionCaptureService(Scopes,Operations,NetworkActions,Collections,combatFacts,Cards.Bind(host),dataRoot,log);
             Cards.TargetedEffectResolved+=Captures.ObservePlayedCard;
-            Cards.IdentifyTargetGeneration=Captures.IdentifyTarget;
+            Cards.IdentifyTargetGeneration=(battle,card,target)=>Projections.IdentifyTargetGeneration(battle,card,target)??Captures.IdentifyTarget(battle,card,target);
             Events = new AdventureEventService(Scopes, Registrations, Operations, NetworkActions, dataRoot, log);
             Map = new AdventureMapService(Scopes, Registrations, Operations, host, NetworkActions, log);
             Modes = new AdventureModeService(Scopes, Registrations, Operations, host, dataRoot, log);

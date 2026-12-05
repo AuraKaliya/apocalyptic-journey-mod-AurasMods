@@ -27,6 +27,8 @@ public sealed class AuraToolsModule : ICoreModule
         adventure = new AdventurePanel(session);
         var registeredAdventure = adventure.Register();
         if (!registeredAdventure.IsSuccess) return registeredAdventure;
+        var companions = CompanionPanel.Register(session);
+        if (!companions.IsSuccess) return companions;
         battlePreview = new BattlePreviewPanel(session);
         return battlePreview.Register();
     }

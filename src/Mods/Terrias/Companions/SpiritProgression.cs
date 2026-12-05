@@ -1,0 +1,190 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Aura.Core.Api.Companions;
+using Aura.Core.Api.Combat.Effects;
+using Aura.Core.Api.Content;
+using Aura.Core.Api.Hosting;
+using Aura.Core.Api.Networking;
+using Aura.Core.Api.Operations;
+using Aura.Core.Api.Presentation;
+using Aura.Core.Api.Registration;
+using Aura.Core.Api.Rewards;
+
+namespace Terrias.Companions;
+
+internal static class SpiritProgression
+{
+    private const string Collection="Terrias/Spirits",Deployment="Terrias/SpiritForm",Partner="FightPartner_10001";
+
+    internal static Result<Unit> Register(ICoreSession session)
+    {
+        var dev=session.GetService<ICompanionDevelopmentApi>();var combat=session.GetService<ICompanionBattleApi>();
+        var content=session.GetService<IContentApi>();var views=session.GetService<IViewApi>();var owners=session.GetService<ICompanionCollectionApi>();
+        var projections=session.GetService<ICompanionProjectionApi>();var scope=session.GetService<IScopeLifecycle>();var choices=session.GetService<IChoiceApi>();
+        var runtime=session.GetScope(ScopeKind.Runtime,null,OwnerRef.System);
+        if(!dev.IsSuccess)return Result<Unit>.Failure(dev.Error);
+        if(!combat.IsSuccess)return Result<Unit>.Failure(combat.Error);
+        if(!content.IsSuccess)return Result<Unit>.Failure(content.Error);
+        if(!views.IsSuccess)return Result<Unit>.Failure(views.Error);
+        if(!owners.IsSuccess)return Result<Unit>.Failure(owners.Error);
+        if(!projections.IsSuccess)return Result<Unit>.Failure(projections.Error);
+        if(!scope.IsSuccess)return Result<Unit>.Failure(scope.Error);
+        if(!choices.IsSuccess)return Result<Unit>.Failure(choices.Error);
+        if(!runtime.IsSuccess)return Result<Unit>.Failure(runtime.Error);
+        var rules=new[]{
+            new CompanionRule("SpiritForm",Collection,"精灵出战",CompanionRuleKind.Deployment,new CompanionAttributes(),species:"*",partnerDefinition:Partner,useCapturedForm:true),
+            new CompanionRule("Vitality",Collection,"耐力训练",CompanionRuleKind.Training,new CompanionAttributes(health:2),maximumLevel:50),
+            new CompanionRule("Strength",Collection,"攻击训练",CompanionRuleKind.Training,new CompanionAttributes(attack:1),maximumLevel:50),
+            new CompanionRule("TenacityFlower",Collection,"勋绩之花",CompanionRuleKind.Equipment,new CompanionAttributes(health:8),maximumLevel:5,slot:"flower",set:"Terrias/Tenacity"),
+            new CompanionRule("TenacityPlume",Collection,"昭武翎羽",CompanionRuleKind.Equipment,new CompanionAttributes(attack:2),maximumLevel:5,slot:"plume",set:"Terrias/Tenacity"),
+            new CompanionRule("TenacityPair",Collection,"千岩牢固 · 两件",CompanionRuleKind.EquipmentSet,new CompanionAttributes(health:10),set:"Terrias/Tenacity",pieces:2)};
+        foreach(var rule in rules){var registered=dev.Value.RegisterRule(rule);if(!registered.IsSuccess)return Result<Unit>.Failure(registered.Error);}
+        var school=new SpiritSchool(dev.Value,owners.Value,combat.Value,projections.Value,scope.Value,choices.Value,views.Value,runtime.Value);
+        var controls=school.Register();if(!controls.IsSuccess)return controls;
+        var ids=new List<string>();
+        foreach(string row in new[]{"Summon","Recall","Heart","Mimic"})
+        {
+            var registered=content.Value.RegisterContent(new ContentDefinition("SpiritArts."+row,ContentKind.Card,packageRow:new NativeTableRow("SpiritArts",row)));
+            if(!registered.IsSuccess)
+            {
+                var table=content.Value.GetCardTable(new ContentQuery(runtime.Value,ContentKind.Card));
+                if(registered.Error.Code==CoreErrorCode.SourceUnavailable&&table.IsSuccess&&table.Value.Rows.Count==0)return Result<Unit>.Success(Unit.Value);
+                return Result<Unit>.Failure(registered.Error);
+            }
+            var resolved=content.Value.ResolveContent(new DefinitionId(session.Provider,ContentKind.Card,"SpiritArts."+row),runtime.Value);
+            if(!resolved.IsSuccess)return Result<Unit>.Failure(resolved.Error);
+            string? id=resolved.Value.NativeId;if(string.IsNullOrEmpty(id))return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"无法定位精灵术原生卡 "+row);
+            var effect=row switch{
+                "Summon"=>new CompanionCardEffect(id!,CompanionCardEffectKind.Summon,Partner),
+                "Recall"=>new CompanionCardEffect(id!,CompanionCardEffectKind.Summon,Partner,returnRule:new CompanionReturnRule(id!,new[]{CompanionExit.Withdrawn})),
+                "Heart"=>new CompanionCardEffect(id!,CompanionCardEffectKind.ControlTarget,targetPolicy:CompanionTargetPolicy.Reselect),
+                _=>new CompanionCardEffect(id!,CompanionCardEffectKind.BorrowTarget)};
+            var installed=combat.Value.RegisterCardEffect(effect);if(!installed.IsSuccess)return Result<Unit>.Failure(installed.Error);
+            ids.Add(id!);
+        }
+        var rewards=session.GetService<IRewardApi>();var hooks=session.GetService<IRegistrationApi>();
+        if(!rewards.IsSuccess)return Result<Unit>.Failure(rewards.Error);if(!hooks.IsSuccess)return Result<Unit>.Failure(hooks.Error);
+        var pool=rewards.Value.RegisterRewardPool(runtime.Value,new RewardPoolSpec("SpiritArts",ids.Select(id=>new WeightedRewardCard(id,1))));
+        if(!pool.IsSuccess)return Result<Unit>.Failure(pool.Error);
+        var handler=hooks.Value.RegisterHandler(new HandlerSpec<string>("OfferSpiritArt",runtime.Value,"1"),ctx=>
+        {
+            var added=rewards.Value.AppendReward(ctx.Staging,"SpiritArts",new RewardEntrySpec(RewardEntryKind.CardChoice,poolId:"SpiritArts",label:"精灵术 · Terrias"));
+            return added.IsSuccess?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(added.Error);
+        });
+        if(!handler.IsSuccess)return Result<Unit>.Failure(handler.Error);
+        var grant=hooks.Value.RegisterHook(new HookDeclaration("VictorySpiritArts",runtime.Value,"OfferSpiritArt","1",new[]{RewardOrigin.Victory.ToString()}),BattleRewardPoints.EntriesReady,
+            ctx=>Result<StepPlan>.Success(ctx.Fact.Origin==RewardOrigin.Victory?new StepPlan(PlannedStep.Create("SpiritArts",new HandlerRef("OfferSpiritArt","1"),"SpiritArts")):StepPlan.Empty));
+        return grant.IsSuccess?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(grant.Error);
+    }
+
+    private sealed class SpiritSchool
+    {
+        private readonly ICompanionDevelopmentApi dev;private readonly ICompanionCollectionApi collections;
+        private readonly ICompanionBattleApi battle;private readonly ICompanionProjectionApi projections;private readonly IScopeLifecycle scopes;
+        private readonly IChoiceApi choices;private readonly IViewApi views;private readonly ScopeRef runtime;
+        private readonly Dictionary<string,Func<Result<Unit>>> buttons=new Dictionary<string,Func<Result<Unit>>>();
+        private string? selected;private ScopeRef? visible,inCombat;private string message="";
+        private ViewRegistration? window,battleWindow;private NetworkTicket? ticket;private CombatUnitRef? recalled;
+        private readonly Dictionary<string,CombatUnitRef> withdrawals=new Dictionary<string,CombatUnitRef>(StringComparer.Ordinal);
+        internal SpiritSchool(ICompanionDevelopmentApi dev,ICompanionCollectionApi collections,ICompanionBattleApi battle,ICompanionProjectionApi projections,
+            IScopeLifecycle scopes,IChoiceApi choices,IViewApi views,ScopeRef runtime)
+        {this.dev=dev;this.collections=collections;this.battle=battle;this.projections=projections;this.scopes=scopes;this.choices=choices;this.views=views;this.runtime=runtime;}
+        internal Result<Unit> Register()
+        {
+            var panel=views.RegisterView(new ViewDefinition("SpiritSchool","1",ScopeKind.Adventure,new MountSpec(ViewSurface.Overlay,new ViewRect(.14f,.14f,.76f,.85f)),capturesInput:true),Render,Click);
+            if(!panel.IsSuccess)return Result<Unit>.Failure(panel.Error);window=panel.Value;
+            var open=views.RegisterView(new ViewDefinition("OpenSpiritSchool","1",ScopeKind.Adventure,new MountSpec(ViewSurface.Map,new ViewRect(.02f,.11f,.15f,.17f))),
+                _=>new ViewComponent("Open",ComponentKind.Button,"精灵整备"),(ctx,_)=>OpenSchool(ctx.Scope));
+            if(!open.IsSuccess)return Result<Unit>.Failure(open.Error);
+            var onField=views.RegisterView(new ViewDefinition("SpiritCommands","1",ScopeKind.Battle,new MountSpec(ViewSurface.Overlay,new ViewRect(.22f,.16f,.77f,.82f)),capturesInput:true),BattlePanel,BattleClick);
+            if(!onField.IsSuccess)return Result<Unit>.Failure(onField.Error);battleWindow=onField.Value;
+            var go=views.RegisterView(new ViewDefinition("DeploySpirit","1",ScopeKind.Battle,new MountSpec(ViewSurface.BattleHud,new ViewRect(.02f,.25f,.14f,.31f))),
+                _=>new ViewComponent("Open",ComponentKind.Button,"伙伴指令"),(ctx,_)=>
+                {
+                    if(choices.HasPendingInput)return Result<Unit>.Failure(CoreErrorCode.Conflict,"请先完成当前选择。");
+                    if(!inCombat.Equals(ctx.Scope)){ticket=null;recalled=null;message="";}
+                    inCombat=ctx.Scope;return views.Refresh(battleWindow);
+                });
+            return go.IsSuccess?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(go.Error);
+        }
+        private Result<Unit> OpenSchool(ScopeRef adventure)
+        {
+            if(choices.HasPendingInput)return Result<Unit>.Failure(CoreErrorCode.Conflict,"请先完成当前选择。");
+            if(!visible.Equals(adventure)){selected=null;message="";}visible=adventure;return views.Refresh(window!);
+        }
+        private ViewComponent BattlePanel(ViewContext ctx)
+        {
+            if(!inCombat.Equals(ctx.Scope))return new ViewComponent("Hidden",ComponentKind.Hidden);
+            withdrawals.Clear();var rows=new List<ViewComponent>{new ViewComponent("Deploy",ComponentKind.Button,"召唤本局选定的精灵"),new ViewComponent("School",ComponentKind.Button,"调整下次出战的训练与装备")};
+            var units=projections.GetUnits(ctx.Scope);
+            if(units.IsSuccess)foreach(var unit in units.Value.Where(u=>u.Owner.Equals(scopes.LocalPlayer)))
+            {
+                string key="Recall"+unit.Unit.InstanceId+"."+unit.Unit.Generation;withdrawals[key]=unit.Unit;
+                rows.Add(new ViewComponent(key,ComponentKind.Button,"撤回 "+unit.Definition+" · "+unit.Unit.InstanceId));
+            }
+            if(ticket!=null){var result=battle.GetRequestResult(ticket);if(result.IsSuccess)rows.Add(new ViewComponent("Receipt",ComponentKind.Text,result.Value.Status+" "+result.Value.Error?.Message));}
+            if(recalled!=null){var exit=battle.GetRelease(recalled);if(exit.IsSuccess)rows.Add(new ViewComponent("Return",ComponentKind.Text,"退场 "+exit.Value.Reason+"　返牌 "+exit.Value.ReturnStatus+" "+exit.Value.ActualDestination+" "+exit.Value.Detail));}
+            if(message.Length>0)rows.Add(new ViewComponent("Message",ComponentKind.Text,message));
+            rows.Add(new ViewComponent("Refresh",ComponentKind.Button,"刷新结果"));rows.Add(new ViewComponent("Close",ComponentKind.Button,"关闭"));
+            return new ViewComponent("Party",ComponentKind.Scroll,children:rows);
+        }
+        private Result<Unit> BattleClick(ViewContext ctx,ViewAction a)
+        {
+            if(a.Key=="Close"){inCombat=null;return views.Refresh(battleWindow!);}
+            if(a.Key=="Refresh")return views.Refresh(battleWindow!);
+            if(a.Key=="School")
+            {
+                var available=scopes.Find(ScopeKind.Adventure,runtime,OwnerRef.System);
+                if(!available.IsSuccess||available.Value.Count!=1)return Result<Unit>.Failure(CoreErrorCode.ScopeClosed,"冒险已结束。");
+                inCombat=null;views.Refresh(battleWindow!);return OpenSchool(available.Value[0]);
+            }
+            Result<NetworkTicket> r;
+            if(a.Key=="Deploy")r=battle.RequestDeployment(ctx.Scope,Collection,Deployment,Guid.NewGuid().ToString("N"));
+            else if(withdrawals.TryGetValue(a.Key,out var unit)){recalled=unit;r=battle.RequestWithdrawal(unit,Guid.NewGuid().ToString("N"));}
+            else return Result<Unit>.Failure(CoreErrorCode.StaleRevision,"原伙伴已离场。");
+            ticket=r.IsSuccess?r.Value:null;message=r.IsSuccess?"":r.Error.Message;return views.Refresh(battleWindow!);
+        }
+        private static Result<Unit> AsUnit<T>(Result<T> source)=>source.IsSuccess?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(source.Error);
+        private Result<Unit> Click(ViewContext _,ViewAction action)
+        {
+            if(action.Key=="Close"){visible=null;return views.Refresh(window!);}
+            if(!buttons.TryGetValue(action.Key,out var run))return Result<Unit>.Failure(CoreErrorCode.StaleRevision,"重新打开精灵整备。");
+            var answer=run();message=answer.IsSuccess?"已保存":answer.Error.Message;return views.Refresh(window!);
+        }
+        private ViewComponent Render(ViewContext ctx)
+        {
+            if(!visible.Equals(ctx.Scope))return new ViewComponent("Hidden",ComponentKind.Hidden);
+            buttons.Clear();var rows=new List<ViewComponent>();
+            void Label(string message)=>rows.Add(new ViewComponent("Text"+rows.Count,ComponentKind.Text,message));
+            void Button(string key,string label,Func<Result<Unit>> handler){buttons.Add(key,handler);rows.Add(new ViewComponent(key,ComponentKind.Button,label));}
+            var owned=collections.GetCollection(Collection);if(!owned.IsSuccess)Label(owned.Error.Message);
+            else foreach(var creature in owned.Value.Individuals)
+            {
+                if(!creature.IsSettled){Label(creature.Definition+" · 结算中");continue;}
+                Button("Pick"+creature.Id,creature.Definition+" · "+creature.Id.Substring(0,8),()=>{selected=creature.Id;return Result<Unit>.Success(Unit.Value);});
+            }
+            if(owned.IsSuccess&&owned.Value.Individuals.FirstOrDefault(x=>x.IsSettled&&x.Id==selected) is CapturedIndividual active)
+            {
+                string Id()=>Guid.NewGuid().ToString("N");
+                Button("Select","设为本局出战精灵",()=>AsUnit(dev.SelectDeployment(ctx.Scope,Collection,active.Id,Id())));
+                Button("Deselect","清除本局出战选择",()=>AsUnit(dev.SelectDeployment(ctx.Scope,Collection,null,Id())));
+                foreach(var r in new[]{("Vitality","耐力"),("Strength","攻击")})
+                    Button(r.Item1,r.Item2+"训练 · "+(active.Training.TryGetValue("Terrias/"+r.Item1,out int level)?level:0),()=>AsUnit(dev.Train(Collection,active.Id,active.Revision,"Terrias/"+r.Item1,Id())));
+                foreach(var kit in new[]{("TenacityFlower","勋绩之花"),("TenacityPlume","昭武翎羽")})
+                    Button(kit.Item1,"领取"+kit.Item2,()=>AsUnit(dev.GrantEquipment(Collection,"Terrias/"+kit.Item1,"capture-kit/"+active.OriginalCapture+"/"+kit.Item1)));
+                var gear=dev.GetEquipment(Collection);
+                if(gear.IsSuccess)foreach(var piece in gear.Value.Where(x=>x.EquippedBy==null||x.EquippedBy==active.Id))
+                {
+                    string name=piece.Rule+" · "+piece.Level+"级";
+                    if(piece.EquippedBy==null)Button("Wear"+piece.Id,"装备 "+name,()=>AsUnit(dev.Equip(Collection,active.Id,active.Revision,piece.Id,Id())));
+                    else if(active.Equipment.FirstOrDefault(x=>x.Value==piece.Id).Key is string slot)
+                        Button("Remove"+piece.Id,"卸下 "+name,()=>AsUnit(dev.Unequip(Collection,active.Id,active.Revision,slot,Id())));
+                    Button("Raise"+piece.Id,"强化 "+name,()=>AsUnit(dev.Enhance(Collection,piece.Id,piece.Revision,Id())));
+                }
+            }
+            if(message.Length>0)Label(message);
+            return new ViewComponent("Window",ComponentKind.Column,children:new[]{new ViewComponent("Rows",ComponentKind.Scroll,children:rows),new ViewComponent("Close",ComponentKind.Button,"关闭")});
+        }
+    }
+}
