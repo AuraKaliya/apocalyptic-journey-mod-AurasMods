@@ -14,7 +14,8 @@ namespace Terrias.Roles;
 internal sealed partial class LoneerMorning
 {
     private readonly IFamiliarTrainingApi training;
-    private LoneerMorning(IFamiliarTrainingApi training){this.training=training;}
+    private readonly ICombatNotationApi? notation;
+    private LoneerMorning(IFamiliarTrainingApi training,ICombatNotationApi? notation){this.training=training;this.notation=notation;}
     internal const string Career="Terrias_loneer_loneer";
     private const string Row="Terrias_terrias_",Prayer=Career+"_morning_star_prayer",Pack=Row+"cardpack_morning_star_overture";
     private const string Light=Row+"starlight",Bless=Row+"star_blessing",Resonance=Row+"resonance",Score=Row+"star_score",
@@ -46,7 +47,8 @@ internal sealed partial class LoneerMorning
         }
         var decl=new CareerRule(Career,"1",new[]{Prayer},allCards.Select(x=>Row+x),States.Append("star_clay_doll_trait").Select(x=>Row+x),Blessings.Concat(Relics).Select(x=>Row+x));
         var familiar=session.GetService<IFamiliarTrainingApi>();if(!familiar.IsSuccess)return Result<Unit>.Failure(familiar.Error);
-        var registered=sdk.Value.Register(decl,new LoneerMorning(familiar.Value).Callback);if(!registered.IsSuccess)return Result<Unit>.Failure(registered.Error);
+        var presentation=session.GetService<IPresentationApi>();
+        var registered=sdk.Value.Register(decl,new LoneerMorning(familiar.Value,presentation.IsSuccess?presentation.Value as ICombatNotationApi:null).Callback);if(!registered.IsSuccess)return Result<Unit>.Failure(registered.Error);
         var board=session.GetService<ICareerBoardApi>();if(!board.IsSuccess)return Result<Unit>.Failure(board.Error);
         var party=board.Value.RegisterPartyCards(Career,"1",allCards.Select(x=>Row+x).ToArray(),PartyScore,Score);
         return party.IsSuccess?RegisterDisplay(session,board.Value):party;

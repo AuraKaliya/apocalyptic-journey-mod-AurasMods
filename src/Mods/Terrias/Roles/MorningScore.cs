@@ -108,12 +108,15 @@ internal sealed partial class LoneerMorning
     private void Record(ICareerBoardTurn t,char note)
     {
         string pattern=t.ReadText("星谱")+note;
+        int position=pattern.Length-1;
+        string completed=pattern.Length==3?pattern:"";
         if(pattern.Length==3)
         {
             var history=t.ReadText("谱句");t.WriteText("谱句",history.Length==0?pattern:history+","+pattern);
             Cadence(t,pattern);CompleteFamiliarCadence(t);pattern=note.ToString();
         }
         t.WriteText("星谱",pattern);Exact(t,Score,pattern.Length);
+        if(t.PlayId is string play)notation?.ReportNotation(t.Battle,Terrias.Presentation.MorningNotation.Track,play,note.ToString(),position,completed);
     }
     private static void Cadence(ICareerBoardTurn t,string pattern)
     {

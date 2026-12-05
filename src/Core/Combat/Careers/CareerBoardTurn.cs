@@ -103,6 +103,14 @@ namespace Aura.Core.Combat.Careers
             return result;
         }
         internal ICareerBoardApi BindBoard(SessionAccess access)=>new BoardReader(this,access);
+        internal event Action<ScopeRef,StatusManager,string,string,string,string,string,string>? OriginalTextWritten;
+        private void NoteBoardWrite(ScopeRef scope,StatusManager body,string career,string field,string before,string after)
+        {
+            if(OriginalTextWritten==null||CombatCardService.CurrentPlayId is not string play||CombatCardService.CurrentEffectStep is not string step)return;
+            foreach(Action<ScopeRef,StatusManager,string,string,string,string,string,string> listener in OriginalTextWritten.GetInvocationList())
+                try{listener(scope,body,career,field,play,step,before,after);}
+                catch(Exception e){log("event=career.original-board-observer-failed reason="+e.GetBaseException().Message);}
+        }
         private event Action<ScopeRef>? BoardsChanged;
         private readonly HashSet<ScopeRef> dirtyBoards=new HashSet<ScopeRef>();
         private sealed class BoardReader:ICareerBoardApi
@@ -166,7 +174,12 @@ namespace Aura.Core.Combat.Careers
             {Check();active.Pricing=evaluate??throw new ArgumentNullException(nameof(evaluate));active.PricingOwner=source;host.cards.Source?.RefreshCosts();}
             public string ReadText(string key){CheckRead();return active.Text.TryGetValue(key,out var value)?value:"";}
             public void WriteText(string key,string value){Check();if(!ValidId(key)||value==null)throw new ArgumentException("Invalid career field.");
-                if(!active.Text.TryGetValue(key,out var prior)||prior!=value){active.Text[key]=value;host.dirtyBoards.Add(Battle);}}
+                if(!active.Text.TryGetValue(key,out var prior)||prior!=value)
+                {
+                    active.Text[key]=value;host.dirtyBoards.Add(Battle);
+                    if(ActorFrame==null&&active.Unit is StatusManager body&&ReferenceEquals(body,FightPlayer.Instance?.Status))
+                        host.NoteBoardWrite(Battle,body,active.Rule.Spec.Career,key,prior??"",value);
+                }}
             public IReadOnlyList<CombatCardView> Cards(){CheckRead();return ActorFrame?.Hand()??host.cards.Bind(source).GetCardZones(Battle,Player).Value.Cards;}
             private static string Field(IDictionary<string,string> row,string key,string fallback="")=>row.TryGetValue(key,out var value)?value:fallback;
             private static CareerCardDefinition DefinitionRow(string id,Dictionary<string,string> row)

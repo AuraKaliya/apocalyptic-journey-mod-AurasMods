@@ -55,6 +55,20 @@ namespace Aura.Core.Combat.Cards
         internal event Action<ScopeRef,OwnerRef,string,string,string,int,IReadOnlyCollection<string>>? NativeActionCommitted;
         internal Func<ScopeRef,StatusManager,string>? VisualBodyStamp;
         internal event Action<ScopeRef,OwnerRef,string,string,StatusManager?,string>? OriginalVisualCommitted;
+        internal event Action<PlayAttempt,CommonCardItem>? OriginalVisualStarted;
+        internal event Action<ScopeRef,string>? OriginalVisualEnded;
+        internal void EndVisual(PlayAttempt play)
+        {
+            if(OriginalVisualEnded==null)return;
+            foreach(Action<ScopeRef,string> listener in OriginalVisualEnded.GetInvocationList())
+                try{listener(play.Battle.Scope,play.Play);}catch(Exception e){Log("event=combat.visual-end-failed reason="+e.GetBaseException().Message);}
+        }
+        internal void RecordVisualStart(PlayAttempt attempt,CommonCardItem item)
+        {
+            if(OriginalVisualStarted==null)return;
+            foreach(Action<PlayAttempt,CommonCardItem> listener in OriginalVisualStarted.GetInvocationList())
+                try{listener(attempt,item);}catch(Exception error){Log("event=card.visual-start-unavailable play="+attempt.Play+" reason="+error.GetBaseException().Message);}
+        }
         internal event Action<ScopeRef,OwnerRef,string,string,string,int,IReadOnlyCollection<string>>? NativeActionResolved;
         internal event Action<ScopeRef,OwnerRef,string,string,IReadOnlyCollection<string>>? CommittedPhysicalTags;
         internal Func<string,IEnumerable<string>,IEnumerable<string>>? ProjectModeTags;

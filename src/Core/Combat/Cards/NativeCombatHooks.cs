@@ -85,6 +85,7 @@ namespace Aura.Core.Combat.Cards
             var a=new NativeAttempt{Item=item};h.attempts.Push(a);
             if(item.dataConfig==null)return;
             a.Play=h.world.BeginPlay(h.ControlId(item),item is AttackCardItem?(Selected.GetValue(item) as StatusManager)?.InstanceId:null);
+            if(a.Play!=null)h.world.RecordVisualStart(a.Play,item);
             if(a.Play?.Target!=null && item is AttackCardItem)
             {
                 var actual=FightManager.Instance.statuses.Values.FirstOrDefault(s=>s.InstanceId==a.Play.Target);
@@ -161,15 +162,18 @@ namespace Aura.Core.Combat.Cards
         {
             var a=h.Active(c.Target as CardItem);if(a==null)return;h.attempts.Pop();Restore(a);
             var p=a.Play;if(p==null)return;
+            int pendingVisualSteps=0;
             if(p.Paid && p.Delayed && a.Item?.status?.GetBuff("buff_timelock")?.effectList is { } queue)
                 for(int i=Math.Max(0,a.DelayedCount);i<queue.Count;i++)
                 {
                     var entry=queue[i];if(!ReferenceEquals(entry.Item1,a.Item.dataConfig))continue;
-                    var action=entry.Item2;
+                    var action=entry.Item2;pendingVisualSteps++;
                     queue[i]=(entry.Item1,()=>{if(!ReferenceEquals(current,h)||!h.world.Current.Equals(p.Battle.Scope)){action();return;}
-                        var prior=h.world.StartEffect(p);try{action();h.world.Resolved(p);}finally{h.world.EndEffect(prior);}});
+                        var prior=h.world.StartEffect(p);try{action();h.world.Resolved(p);}finally{
+                            h.world.EndEffect(prior);if(--pendingVisualSteps==0)h.world.EndVisual(p);}});
                 }
-            h.world.Finish(p);h.world.Pump();
+            try{h.world.Finish(p);}finally{if(pendingVisualSteps==0||!p.Finished)h.world.EndVisual(p);}
+            h.world.Pump();
         });
         private readonly Dictionary<DataConfig,Stack<HashSet<CardItem>>> creationBaselines=new Dictionary<DataConfig,Stack<HashSet<CardItem>>>();
         private readonly System.Runtime.CompilerServices.ConditionalWeakTable<CardItem,object> countedViews=new System.Runtime.CompilerServices.ConditionalWeakTable<CardItem,object>();
