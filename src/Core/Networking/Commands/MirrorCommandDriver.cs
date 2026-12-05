@@ -78,7 +78,7 @@ namespace Aura.Core.Networking.Commands
             }
         }
 
-        private static string? PlayerOf(NetworkConnectionToClient connection)
+        internal static string? PlayerOf(NetworkConnectionToClient connection)
         {
             if (!NetworkServer.active || !connection.isAuthenticated || connection.identity == null ||
                 !NetworkServer.connections.TryGetValue(connection.connectionId, out var live) || !ReferenceEquals(live, connection))

@@ -52,19 +52,22 @@ namespace Aura.Core.Combat.Careers
                 var original=rule;original.Holders.Add(owner,callback);
                 owner.OnClose(()=>{original.Holders.Remove(owner);if(original.Holders.Count==0&&roundRules.TryGetValue(id,out var live)&&ReferenceEquals(original,live))roundRules.Remove(id);});
             }
-            return Result<Revision>.Success(new Revision(rule.Revision));
+            adoptRoundBuffs=true;return Result<Revision>.Success(new Revision(rule.Revision));
         }
         private void ObserveRoundBuff(ScriptExecutor script,CareerMoment moment)
         {
             if(moment==CareerMoment.BuffCleared){if(roundBuffs.TryGetValue(script,out var previous))DropRoundBuff(previous);return;}
             if(!roundRules.TryGetValue(script.Id,out var rule)||roundBuffs.ContainsKey(script)||cards.Current is not ScopeRef battle||script.Self==null)return;
+            var native=script.Self.GetBuff(rule.Buff);
+            if(native==null||!ReferenceEquals(native.scriptExecutor,script)||!IsLocalBuffOwner(script.Self)||knownRoundBuffs.TryGetValue(native,out _))return;
+            knownRoundBuffs.Add(native,new object());
             var bound=new RoundBuff{Script=script,Unit=script.Self,Battle=battle,Rule=rule};
             roundBuffs.Add(script,bound);
             EventCenter.Instance.AddEventListener("StartRound"+bound.Unit.InstanceId,(Action)(()=>ConsumeRoundBuff(bound)),bound,EventDispose.OnFightEnd);
         }
         private void ConsumeRoundBuff(RoundBuff bound)
         {
-            if(bound.Handled||!IsFieldAuthority||!scopes.IsLive(bound.Battle)||!cards.Current.Equals(bound.Battle)||
+            if(bound.Handled||!IsLocalBuffOwner(bound.Unit)||!scopes.IsLive(bound.Battle)||!cards.Current.Equals(bound.Battle)||
                 FightManager.Instance?.statuses==null||!FightManager.Instance.statuses.TryGetValue(bound.Unit.InstanceId,out var current)||!ReferenceEquals(current,bound.Unit)||
                 !ReferenceEquals(bound.Unit.GetBuff(bound.Rule.Buff)?.scriptExecutor,bound.Script))return;
             var holder=bound.Rule.Holders.FirstOrDefault(x=>x.Key.IsActive);if(holder.Value==null){DropRoundBuff(bound);return;}
@@ -78,15 +81,21 @@ namespace Aura.Core.Combat.Careers
             internal BuffTurn(CareerRuleService world,RoundBuff original,SessionAccess owner){this.world=world;this.original=original;this.owner=owner;}
             private void Check()
             {
-                if(Ended||!owner.CheckWrite(original.Battle).IsSuccess||!world.IsFieldAuthority||
-                    !ReferenceEquals(original.Unit.GetBuff(original.Rule.Buff)?.scriptExecutor,original.Script))
+                if(Ended||!owner.CheckWrite(original.Battle).IsSuccess||!world.IsLocalBuffOwner(original.Unit)||
+                    !ReferenceEquals(original.Unit.GetBuff(original.Rule.Buff)?.scriptExecutor,original.Script)||!ReferenceEquals(original.Script.Self,original.Unit))
                     throw new InvalidOperationException("The original next-turn buff or its authority has ended.");
             }
             public int Stacks {get{Check();return original.Unit.GetBuff(original.Rule.Buff).buffConfig.Level;}}
             public int MaximumHealth {get{Check();return original.Unit.MaxHp;}}
-            public void Damage(int amount,string damageType){Check();if(amount>0){original.Script.SetStatus("Self");original.Script.Damage(amount.ToString(System.Globalization.CultureInfo.InvariantCulture),damageType);}}
-            public void SkipTurn(){Check();original.Script.SetStatus("Self");original.Script.ChangeRound();}
-            public void Remove(){Check();original.Script.SetStatus("Self");original.Script.RemoveBuff(original.Rule.Buff);}
+            private void WithOriginal(Action effect)
+            {
+                Check();var script=original.Script;var previous=script.Object.ToArray();var status=script.status;
+                try{script.SetStatus(new[]{original.Unit});script.status=null;effect();}
+                finally{script.Object.Clear();script.Object.AddRange(previous);script.status=status;}
+            }
+            public void Damage(int amount,string damageType){if(amount>0)WithOriginal(()=>original.Script.Damage(amount.ToString(System.Globalization.CultureInfo.InvariantCulture),damageType));}
+            public void SkipTurn(){WithOriginal(()=>original.Script.ChangeRound());}
+            public void Remove(){WithOriginal(()=>original.Script.RemoveBuff(original.Rule.Buff));}
         }
         private void DropRoundBuff(RoundBuff item){roundBuffs.Remove(item.Script);EventCenter.Instance?.Clear(item);}
         private void ReleaseRoundBuffs(ScopeRef scope){foreach(var b in roundBuffs.Values.Where(b=>b.Battle.Equals(scope)).ToArray())DropRoundBuff(b);}

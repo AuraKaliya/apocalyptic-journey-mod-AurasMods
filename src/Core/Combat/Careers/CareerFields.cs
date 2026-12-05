@@ -32,7 +32,7 @@ namespace Aura.Core.Combat.Careers
         private sealed class FrozenField
         {
             internal Active Active=null!;internal ScriptExecutor Executor=null!;internal SessionAccess Source=null!;internal Action<ICareerTurn> Reaction=null!;
-            internal string Actor="",Room="",Signature="",Definition="";internal long Membership;internal bool HandCondition;
+            internal string Actor="",Room="",Signature="",Definition="";internal long Membership;internal bool RequiresOriginalCardTargets;internal bool HandCondition;
         }
         private readonly Dictionary<string,FieldRule> fieldRules=new Dictionary<string,FieldRule>(StringComparer.Ordinal);
         private readonly Dictionary<ScopeRef,Slot> fieldSlots=new Dictionary<ScopeRef,Slot>();
@@ -80,7 +80,7 @@ namespace Aura.Core.Combat.Careers
         private Result<Revision> DefineField(SessionAccess owner,CareerFieldDefinition spec,Revision? expected)
         {
             var access=owner.CheckControl();if(!access.IsSuccess)return Result<Revision>.Failure(access.Error);
-            if(spec==null||!ValidId(spec.Field)||!ValidId(spec.Version)||spec.Maximum<1||spec.Maximum>100000||
+            if(spec==null||!ValidFieldEffects(spec.Effects)||!ValidId(spec.Field)||!ValidId(spec.Version)||spec.Maximum<1||spec.Maximum>100000||
                 !declarations.TryGetValue(spec.Career,out var career)||career.Provider!=owner.Provider.Value||!career.Handlers.ContainsKey(owner)||
                 !career.Spec.Buffs.Contains(spec.Field))return Result<Revision>.Failure(CoreErrorCode.InvalidInput,"A battle field must match an owned native career and buff.");
             var triggers=spec.Cards.Concat(spec.Skills).ToArray();
@@ -92,6 +92,7 @@ namespace Aura.Core.Combat.Careers
                 return Result<Revision>.Failure(CoreErrorCode.Conflict,"This field source already has a battlefield transition.");
             string signature=AtomicFileStore.Key(JsonConvert.SerializeObject(new{owner=owner.Provider.Value,spec.Field,spec.Career,spec.Maximum,spec.Version,
                 cards=spec.Cards.OrderBy(c=>c.Definition,StringComparer.Ordinal),skills=spec.Skills.OrderBy(c=>c.Definition,StringComparer.Ordinal)}));
+            signature=FieldSignature(signature,spec);
             fieldRules.TryGetValue(spec.Field,out var old);
             if(expected.HasValue&&(old==null||old.Version!=expected.Value.Value))return Result<Revision>.Failure(CoreErrorCode.StaleRevision,"Field declaration changed.");
             if(old!=null&&(old.Provider!=owner.Provider.Value||old.Signature!=signature&&!expected.HasValue))return Result<Revision>.Failure(CoreErrorCode.Conflict,"Field declaration differs. Use an explicit update.");
@@ -136,7 +137,7 @@ namespace Aura.Core.Combat.Careers
         {
             cards.NativeActionBegan+=CaptureFieldCard;cards.RecordPayment+=OnPublicFieldCard;cards.NativeHandEntered+=ActualHandEntry;ConfirmedMediaSkill+=OnFieldSkill;
             cards.ReadOriginalHandCondition=(battle,play)=>fieldOwners.TryGetValue((battle,play),out var original)&&original.HandCondition;
-            ConfigureFieldSkills();ConfigureBenefits();ConfigureClaims();
+            ConfigureFieldWrites();ConfigureFieldSkills();ConfigureBenefits();ConfigureClaims();
             fieldProjection=network.RegisterMemberProjection("Combat.CareerFields.v1",(scope,member)=>
             {
                 if(scope.Kind!=ScopeKind.Battle)return new Dictionary<string,string>();
@@ -192,7 +193,7 @@ namespace Aura.Core.Combat.Careers
             if(fieldOwners.ContainsKey((scope,action))||!declarations.TryGetValue(rule.Spec.Career,out var d)||RoleTable.Instance?.Career?.scriptExecutor is not ScriptExecutor career)return;
             var original=Ensure(d,career);var holder=d.Handlers.FirstOrDefault(h=>h.Key.IsActive);if(holder.Value==null)return;
             var room=network.CurrentMembership;fieldOwners[(scope,action)]=new FrozenField{Active=original,Source=holder.Key,Reaction=holder.Value,Executor=career,
-                Actor=scopes.LocalPlayer.Id,Room=room.RoomId,Membership=room.Generation,Definition=definition,Signature=rule.Signature};
+                Actor=scopes.LocalPlayer.Id,Room=room.RoomId,Membership=room.Generation,Definition=definition,Signature=rule.Signature,RequiresOriginalCardTargets=rule.Spec.Effects!=null&&rule.Spec.Cards.Any(c=>c.Definition==definition)};
         }
         private void OnPublicFieldCard(ScopeRef scope,PublicCardPlay play)
         {
@@ -228,7 +229,7 @@ namespace Aura.Core.Combat.Careers
         }
         private void TickFields()
         {
-            PumpFieldSkills();PumpWorldChoices();PumpWorldEffects();TickClaims();
+            PumpFieldWrites();PumpFieldSkills();PumpWorldChoices();PumpWorldEffects();TickClaims();
             foreach(var item in fieldInbox.OrderBy(p=>p.Value.Ordinal).ToArray())
             {
                 var fact=item.Value;var app=fact.Application;var room=network.CurrentMembership;
@@ -245,8 +246,12 @@ namespace Aura.Core.Combat.Careers
                     !ReferenceEquals(owner.Executor.dataConfig,RoleTable.Instance?.Career)||!ReferenceEquals(owner.Active.Unit,FightPlayer.Instance?.Status))
                 {log("event=career.field-original-unavailable ordinal="+fact.Ordinal+" action="+app.Action+" step="+app.Step);continue;}
                 var old=fieldDelivery;fieldDelivery=app;
-                bool LiveOriginal()=>owner.Source.IsActive&&scopes.IsLive(item.Key.Scope)&&ReferenceEquals(owner.Active.Unit,FightPlayer.Instance?.Status)&&owner.Actor==scopes.LocalPlayer.Id;
-                var turn=new Turn(this,owner.Active,owner.Executor,CareerMoment.FieldResolved,owner.Definition,0,null,owner.Source,LiveOriginal);
+                var targets=TakeFieldTargets(item.Key.Scope,app);
+                bool LiveOriginal()=>owner.Source.IsActive&&scopes.IsLive(item.Key.Scope)&&ReferenceEquals(owner.Active.Unit,FightPlayer.Instance?.Status)&&owner.Actor==scopes.LocalPlayer.Id&&
+                    (targets==null||ReferenceEquals(targets.Card.Self,targets.Source)&&ReferenceEquals(owner.Active.Unit,targets.Source));
+                if(owner.RequiresOriginalCardTargets&&(targets==null||!ReferenceEquals(targets.Card.Self,targets.Source)||!ReferenceEquals(targets.Source,owner.Active.Unit)))
+                {fieldDelivery=old;log("event=career.field-original-targets-unavailable action="+app.Action+" step="+app.Step);continue;}
+                var turn=new Turn(this,owner.Active,targets?.Card??owner.Executor,CareerMoment.FieldResolved,owner.Definition,0,null,owner.Source,LiveOriginal){OriginalFieldTargets=targets};
                 try{owner.Reaction(turn);}catch(Exception e){log("event=career.field-completion-failed action="+app.Action+" reason="+e.GetBaseException().Message);}
                 finally{turn.Closed=true;fieldDelivery=old;}
             }
@@ -260,7 +265,7 @@ namespace Aura.Core.Combat.Careers
         }
         private void ReleaseFields(ScopeRef scope)
         {
-            ReleaseFieldSkills(scope);ReleaseRoundBuffs(scope);ReleaseWorldEffects(scope);ReleaseClaims(scope);fieldSlots.Remove(scope);fieldDirty.Remove(scope);
+            ReleaseFieldTargets(scope);ReleaseFieldWrites(scope);ReleaseFieldSkills(scope);ReleaseRoundBuffs(scope);ReleaseWorldEffects(scope);ReleaseClaims(scope);fieldSlots.Remove(scope);fieldDirty.Remove(scope);
             deferredChoices.RemoveAll(c=>c.Scope.Equals(scope));
             foreach(var k in fieldOwners.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())fieldOwners.Remove(k);
             foreach(var k in appliedFields.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())appliedFields.Remove(k);
@@ -276,7 +281,7 @@ namespace Aura.Core.Combat.Careers
             foreach(var scope in fieldSlots.Keys.Concat(fieldOwners.Keys.Select(x=>x.Scope)).Concat(fieldOutbox.Keys.Select(x=>x.Scope)).Distinct().ToArray())ReleaseFields(scope);
             foreach(var scope in extraPower.Keys.Select(x=>x.Item1).Distinct().ToArray())ReleasePower(scope);
             cards.NativeActionBegan-=CaptureFieldCard;cards.RecordPayment-=OnPublicFieldCard;cards.NativeHandEntered-=ActualHandEntry;ConfirmedMediaSkill-=OnFieldSkill;
-            fieldProjection?.Dispose();fieldRules.Clear();FieldChanged=null;cards.ReadOriginalHandCondition=null;
+            fieldWriteProjection?.Dispose();fieldProjection?.Dispose();fieldRules.Clear();FieldChanged=null;cards.ReadOriginalHandCondition=null;
             deferredChoices.Clear();
             foreach(var b in roundBuffs.Values.ToArray())DropRoundBuff(b);
             roundRules.Clear();CloseWorldEffects();CloseClaims();

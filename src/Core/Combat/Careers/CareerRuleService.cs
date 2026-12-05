@@ -71,6 +71,7 @@ namespace Aura.Core.Combat.Careers
             ModHookRegistry.AddAfter("CardItem.InternalBurning",NativeHandChanged);
             AttachPhysicalTags();
             ModHookRegistry.AddBefore("GameServer.StartRole",ImportSelectedRoleTables);
+            ModHookRegistry.AddBefore("Fight_PlayerTurn.Init",OnNativeFieldTurn);
         }
         private static void BuffBarChanged(ModHookContext input)
         {
@@ -175,6 +176,7 @@ namespace Aura.Core.Combat.Careers
                 if(moment==CareerMoment.BuffCleared&&executor?.Self!=null)PartyBuffRemoved(executor);
                 if((moment==CareerMoment.BuffApplied||moment==CareerMoment.BuffCleared)&&executor?.Self!=null)ObserveRoundBuff(executor,moment);
                 if(executor?.Self==null||!ReferenceEquals(executor.Self,FightPlayer.Instance?.Status)||RoleTable.Instance?.Career?.scriptExecutor is not ScriptExecutor career)return;
+                if(moment==CareerMoment.Card)CaptureOriginalFieldTargets(executor);
                 var id=executor.Id;
                 foreach(var d in declarations.Values.ToArray())
                 {

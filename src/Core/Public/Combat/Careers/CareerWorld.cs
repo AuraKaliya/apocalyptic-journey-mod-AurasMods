@@ -17,7 +17,7 @@ namespace Aura.Core.Api.Combat.Careers
         public CareerFieldTrigger(string definition,int amount=1,FieldTriggerMode mode=FieldTriggerMode.Add,string? handCondition=null)
         {Definition=definition;Amount=amount;Mode=mode;HandCondition=handCondition;}
     }
-    public sealed class CareerFieldDefinition
+    public sealed partial class CareerFieldDefinition
     {
         public string Field {get;}
         public string Career {get;}

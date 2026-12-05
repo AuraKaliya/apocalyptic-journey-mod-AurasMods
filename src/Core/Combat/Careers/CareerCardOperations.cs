@@ -37,7 +37,7 @@ namespace Aura.Core.Combat.Careers
             {
                 Check();var unit=OriginalUnit(id);if(unit==null)return false;
                 var original=executor.Object.ToArray();var previous=executor.status;
-                try{executor.SetStatus(new[]{unit});effect();return true;}
+                try{executor.SetStatus(new[]{unit});executor.status=null;effect();return true;}
                 finally{executor.Object.Clear();executor.Object.AddRange(original);executor.status=previous;}
             }
             public bool ChangeUnitBuff(string unit,string definition,int amount)=>

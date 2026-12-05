@@ -58,7 +58,7 @@ namespace Aura.Core.Combat.Careers
             {
                 Check();var target=OriginalUnit(unit);if(target==null||amount<=0)return;
                 var prior=executor.Object.ToArray();var status=executor.status;
-                try{executor.SetStatus(new[]{target});executor.Damage(N(amount));}
+                try{executor.SetStatus(new[]{target});executor.status=null;executor.Damage(N(amount));}
                 finally{executor.Object.Clear();executor.Object.AddRange(prior);executor.status=status;}
             }
             private void Choose(CareerTargets target)
@@ -79,7 +79,12 @@ namespace Aura.Core.Combat.Careers
                 var original=executor.Object.ToArray();var prior=executor.status;
                 try
                 {
-                    if(readOnly&&target==CareerTargets.Selected)
+                    if(OriginalFieldTargets!=null)
+                    {
+                        executor.SetStatus(OriginalFieldTargets.Get(target));
+                        executor.status=null;
+                    }
+                    else if(readOnly&&target==CareerTargets.Selected)
                     {
                         executor.Object.Clear();
                         var selected=executor.Target;

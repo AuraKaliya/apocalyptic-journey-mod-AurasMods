@@ -32,3 +32,4 @@ gravity_ripple,,,,0,0,0,20,Mods/Terrias/ModResource/Images/Buff/GenshinImpact/Gr
 gravity_value,,,,0,0,0,100,Mods/Terrias/ModResource/Images/Buff/GenshinImpact/GravityValue,能力,3,,,,FALSE
 moon_domain,,,,0,0,0,1,Mods/Terrias/ModResource/Images/Buff/Area/MoonDomain,场地,4,,,,FALSE
 frostmoon_marrow,,,,0,0,0,1,Mods/Terrias/ModResource/Images/Buff/GenshinImpact/FrostmoonMarrow,正面,3,,,,FALSE
+scorching_canopy,,,,0,0,0,9,Mods/Terrias/ModResource/Images/Buff/Terrias/scorching_canopy,场地,2,,,,FALSE

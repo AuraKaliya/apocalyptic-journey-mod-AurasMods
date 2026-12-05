@@ -27,8 +27,8 @@ internal static partial class WunaSolar
             (ContentKind.CardPack,"terrias","cardpack_solar_ember_crown_canopy","SolarPack")
         };
         foreach(string id in new[]{"wuna_white_sun_prayer","wuna_grave_song","wuna_coronation_token"})entries.Add((ContentKind.Card,"wuna",id,"Wuna."+id));
-        foreach(string id in SolarCards.Concat(AdvancedCards))entries.Add((ContentKind.Card,"terrias",id,"Solar."+id));
-        foreach(string id in SolarBuffs.Concat(new[]{"cycle_gathered_flame"}))entries.Add((ContentKind.Buff,"terrias",id,"Solar."+id));
+        foreach(string id in SolarCards.Concat(AdvancedCards).Concat(FieldCards))entries.Add((ContentKind.Card,"terrias",id,"Solar."+id));
+        foreach(string id in SolarBuffs.Concat(new[]{"cycle_gathered_flame","scorching_canopy"}))entries.Add((ContentKind.Buff,"terrias",id,"Solar."+id));
         foreach(var entry in entries)
         {
             var known=catalogue.Value.RegisterContent(new ContentDefinition(entry.Name,entry.Kind,packageRow:new NativeTableRow(entry.File,entry.Row)));
@@ -41,11 +41,11 @@ internal static partial class WunaSolar
             }
             return Result<Unit>.Failure(known.Error);
         }
-        var rule=new CareerRule(Role,"2",new[]{Prayer,Requiem},new[]{Token}.Concat(SolarCards.Concat(AdvancedCards).Select(x=>Solar+x)),
-            SolarBuffs.Select(x=>Solar+x).Concat(new[]{Cycle}),new[]{Ember,Burn},new[]{"Burnout","白曜"},Prayer,5,new[]{"白曜"},
+        var rule=new CareerRule(Role,"3",new[]{Prayer,Requiem},new[]{Token}.Concat(SolarCards.Concat(AdvancedCards).Concat(FieldCards).Select(x=>Solar+x)),
+            SolarBuffs.Select(x=>Solar+x).Concat(new[]{Cycle,Canopy}),new[]{Ember,Burn},new[]{"Burnout","白曜"},Prayer,5,new[]{"白曜"},
             new[]{new LegacyCareerCounter("Ember","Terrias.Ember.Versioned.","Level",new[]{"TerriasPersistentEmber","TerriasWunaPersistentEmber"},"TerriasWunaPersistentEmber",0,99)});
         var registered=scripts.Value.Register(rule,Handle);
-        return registered.IsSuccess?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(registered.Error);
+        return registered.IsSuccess?RegisterCanopy(session):Result<Unit>.Failure(registered.Error);
     }
 
     private static void Handle(ICareerTurn t)
@@ -69,6 +69,7 @@ internal static partial class WunaSolar
                 break;
             case CareerMoment.Skill: Skill(t);break;
             case CareerMoment.Card: Play(t);if(t is ICareerCardOperations cards)PlayAdvanced(cards);break;
+            case CareerMoment.FieldResolved:if(t is ICareerWorldTurn world)ResolveCanopy(world);break;
             case CareerMoment.CardPrepared:if(t is ICareerCardOperations preview)DescribeSun(preview);break;
             case CareerMoment.BuffApplied:
                 if(t.Definition==Cycle)t.SetBattleValue("CyclePreviousBurn",t.Buff(Burn));
@@ -115,8 +116,6 @@ internal static partial class WunaSolar
         if(gathered>0){if(!ward)t.AddBuff(Burn,gathered);t.AddBuff(Extraordinary,10*gathered);}
         int spent=Math.Min(t.Buff(Ember),t.Buff(Burn));
         if(spent>0){Reduce(t,Burn,spent);ConsumeEmber(t,spent);}
-        int body=t.Buff(BodyBurn);
-        if(body>0){t.Damage((t.MaxHealth/100+1)*body,CareerTargets.Self,"True");t.RemoveBuff(BodyBurn);}
     }
     private static void EnemyBurnChanged(ICareerTurn t)
     {

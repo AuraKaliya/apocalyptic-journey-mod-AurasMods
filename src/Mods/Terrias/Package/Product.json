@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "productId": "Terrias",
-  "productVersion": "0.1.22",
+  "productVersion": "0.1.23",
   "requiredApi": {
-    "minInclusive": "0.1.22",
+    "minInclusive": "0.1.23",
     "maxExclusive": "0.2.0"
   },
   "modules": [
@@ -360,6 +360,11 @@
     {"source": "src/resource/Terrias/ModResource/Images/Skill/Homesickness.png", "target": "ModResource/Images/Skill/Homesickness.png"},
     {"source": "src/resource/Terrias/Text/Card/columbina.csv", "target": "Text/Card/columbina.csv"},
     {"source": "src/resource/Terrias/Text/Career/columbina.csv", "target": "Text/Career/columbina.csv"},
-    {"source": "src/resource/Terrias/Text/RoleData/columbina.csv", "target": "Text/RoleData/columbina.csv"}
+    {"source": "src/resource/Terrias/Text/RoleData/columbina.csv", "target": "Text/RoleData/columbina.csv"},
+    {"source": "src/resource/Terrias/ModResource/Images/Card/Terrias/canopy_return.png", "target": "ModResource/Images/Card/Terrias/canopy_return.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Card/Terrias/crown_radiance.png", "target": "ModResource/Images/Card/Terrias/crown_radiance.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Card/Terrias/radiant_oath.png", "target": "ModResource/Images/Card/Terrias/radiant_oath.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Card/Terrias/scorching_canopy_card.png", "target": "ModResource/Images/Card/Terrias/scorching_canopy_card.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Card/Terrias/solar_eclipse.png", "target": "ModResource/Images/Card/Terrias/solar_eclipse.png"}
   ]
 }
