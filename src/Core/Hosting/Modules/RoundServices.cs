@@ -51,6 +51,7 @@ namespace Aura.Core.Hosting.Modules
         internal readonly InventoryService Inventory;
         internal readonly RewardService Rewards;
         internal readonly ShopService Shops;
+        internal readonly FamiliarSelectionService Familiars;
         internal readonly Combat.Careers.CareerRuleService Careers;
         internal readonly CombatCardService Cards;
         internal readonly CombatEffectsService Effects;
@@ -98,6 +99,7 @@ namespace Aura.Core.Hosting.Modules
             Cards = new CombatCardService(Scopes, Registrations, Operations, host, dataRoot, log);
             Cards.AttachNetwork(NetworkActions);
             CardWallets=new Adventure.Wallets.CardWalletService(Scopes,Cards,NetworkActions,Operations,dataRoot,log);
+            Familiars=new FamiliarSelectionService(Scopes,NetworkActions,Operations,log);
             Careers=new Combat.Careers.CareerRuleService(Scopes,Cards,NetworkActions,Operations,log);
             Effects = new CombatEffectsService(Scopes, Operations, Registrations, Random, log);
             Simulation = new SimulationService(Scopes);
@@ -111,6 +113,11 @@ namespace Aura.Core.Hosting.Modules
             Events = new AdventureEventService(Scopes, Registrations, Operations, NetworkActions, dataRoot, log);
             Map = new AdventureMapService(Scopes, Registrations, Operations, host, NetworkActions, log);
             Modes = new AdventureModeService(Scopes, Registrations, Operations, host, dataRoot, log);
+            Familiars.ConfirmedModeChoice=player=>
+            {
+                var value=Modes.Bind(host).GetStartResult(Modes.ActiveScope,new OwnerRef(OwnerKind.Player,player));
+                return value.IsSuccess?value.Value.Familiar:null;
+            };
             Modes.AttachNetwork(NetworkActions);
             Modes.AttachEncounterCards(Cards);
             SharedInventory = new SharedInventoryService(Scopes, Operations, NetworkActions, dataRoot, log);
@@ -224,7 +231,7 @@ namespace Aura.Core.Hosting.Modules
         internal void AttachCombat()
         {
             Cards.AttachNative();
-            Careers.Attach();
+            Careers.Attach();Familiars.Attach();
             CardWallets.AttachNative();
             Effects.AttachNative();
             Simulation.AttachNative(new NativeSimulationSource(Cards.Bind(host), Cards.GetBattleCardId, scope => Registrations.HasHook(scope,
@@ -255,7 +262,7 @@ namespace Aura.Core.Hosting.Modules
             Simulation.Close();
             Effects.Close();
             Cards.Close();
-            Careers.Close();
+            Familiars.Dispose();Careers.Close();
             Inventory.Close();
             Shops.Close();
             Rewards.Close();

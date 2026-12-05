@@ -8,7 +8,7 @@ using Aura.Core.Api.Operations;
 
 namespace Aura.Core.Api.Content
 {
-    public enum ContentKind { Card, Role, CardPack, Buff, Relic, Blessing, Difficulty, Enemy, EnemyIntent, Map, Event, Keyword, Text, Career }
+    public enum ContentKind { Card, Role, CardPack, Buff, Relic, Blessing, Difficulty, Enemy, EnemyIntent, Map, Event, Keyword, Text, Career, Partner }
     public enum ContentSource { Game, Package, Registered, Unknown }
     public enum CatalogDeclarationKind { Definition, CardOverride, Resource }
 

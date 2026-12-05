@@ -1,0 +1,35 @@
+using System.Linq;
+using Aura.Core.Api.Companions;
+using Aura.Core.Api.Content;
+using Aura.Core.Api.Hosting;
+using Aura.Core.Api.Operations;
+
+namespace Terrias.Companions;
+
+internal static class NativeFamiliars
+{
+    internal static Result<Unit> Register(ICoreSession session,ScopeRef runtime)
+    {
+        var service=session.GetService<IFamiliarSelectionApi>();if(!service.IsSuccess)return Result<Unit>.Failure(service.Error);
+        var catalog=session.GetService<IContentApi>();if(!catalog.IsSuccess)return Result<Unit>.Failure(catalog.Error);
+        var definitions=new[]{("Dusk","dusk","dusk_afterheat_recovery","dusk_afterheat_recovery_trait"),
+            ("StarClayDoll","star_clay_doll","star_clay_doll_placeholder","star_clay_doll_trait"),
+            ("SandroneCat","sandrone_cat","sandrone_cat_placeholder","sandrone_cat_trait")};
+        var rows=definitions.SelectMany(d=>new[]{(ContentKind.Partner,d.Item2),(ContentKind.Blessing,d.Item3),(ContentKind.Buff,d.Item4)})
+            .Concat(new[]{(ContentKind.Buff,"star_clay_body")});
+        foreach(var row in rows)
+        {
+            var registered=catalog.Value.RegisterContent(new ContentDefinition("Familiar."+row.Item1+"."+row.Item2,row.Item1,packageRow:new NativeTableRow("terrias",row.Item2)));
+            if(registered.IsSuccess)continue;
+            var current=catalog.Value.GetCardTable(new ContentQuery(runtime,ContentKind.Card));
+            if(registered.Error.Code==CoreErrorCode.SourceUnavailable&&current.IsSuccess&&current.Value.Rows.Count==0)break;
+            return Result<Unit>.Failure(registered.Error);
+        }
+        foreach(var d in definitions)
+        {
+            var registered=service.Value.Register(new FamiliarSpecies(d.Item1,"Terrias_terrias_"+d.Item2,"Terrias_terrias_"+d.Item3,true,"Terrias_FamiliarRunActivePartner"));
+            if(!registered.IsSuccess)return Result<Unit>.Failure(registered.Error);
+        }
+        return Result<Unit>.Success(Unit.Value);
+    }
+}

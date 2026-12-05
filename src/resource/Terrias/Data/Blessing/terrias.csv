@@ -7,3 +7,6 @@ wisher,3,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Equipment(self);,Icon/B
 unspeakable_one,3,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Equipment(self);,Icon/Blessing/猜忌之口,正面,技能,2,Terrias_terrias_cardpack_morning_star_overture
 withered_one,3,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Equipment(self);,Icon/Blessing/死灵,正面,技能,2,Terrias_terrias_cardpack_morning_star_overture
 blind_one,3,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Equipment(self);,Icon/Blessing/恐惧之眼,正面,技能,2,Terrias_terrias_cardpack_morning_star_overture
+*dusk_afterheat_recovery,0,,,Mods/Terrias/ModResource/Images/Buff/Terrias/huanghun_1,伙伴占位,,5,
+*star_clay_doll_placeholder,0,,,Mods/Terrias/ModResource/Images/Buff/Loneer/renkui_1,伙伴占位,,5,
+*sandrone_cat_placeholder,0,,,Mods/Terrias/ModResource/Images/Buff/GenshinImpact/哥！伦！比！娅！,伙伴占位,,5,

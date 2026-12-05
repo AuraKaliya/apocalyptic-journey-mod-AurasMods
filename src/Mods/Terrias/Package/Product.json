@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "productId": "Terrias",
-  "productVersion": "0.1.28",
+  "productVersion": "0.1.29",
   "requiredApi": {
-    "minInclusive": "0.1.28",
+    "minInclusive": "0.1.29",
     "maxExclusive": "0.2.0"
   },
   "modules": [
@@ -33,7 +33,8 @@
         "Presentation.Views",
         "Combat.BattleFields",
         "Adventure.CardWalletRewards",
-        "Adventure.CareerProgression"
+        "Adventure.CareerProgression",
+        "Companions.Familiars"
       ],
       "optionalCapabilities": []
     },
@@ -395,6 +396,19 @@
     {"source": "src/resource/Terrias/ModResource/Images/Card/Terrias/solar_eclipse.png", "target": "ModResource/Images/Card/Terrias/solar_eclipse.png"},
     {"source": "src/resource/Terrias/ModResource/Images/CardPack/more_dimensions.png", "target": "ModResource/Images/CardPack/more_dimensions.png"},
     {"source": "src/resource/Terrias/ModResource/Images/Card/MoreDimension/fate_star.png", "target": "ModResource/Images/Card/MoreDimension/fate_star.png"},
-    {"source": "src/resource/Terrias/ModResource/Images/Buff/GenshinImpact/命之座.png", "target": "ModResource/Images/Buff/GenshinImpact/命之座.png"}
+    {"source": "src/resource/Terrias/ModResource/Images/Buff/GenshinImpact/命之座.png", "target": "ModResource/Images/Buff/GenshinImpact/命之座.png"},
+    {"source": "src/resource/Terrias/Data/Partner/terrias.csv", "target": "Data/Partner/terrias.csv"},
+    {"source": "src/resource/Terrias/ModResource/AnimationLib/Dusk/Idle/Idle_00.png", "target": "ModResource/AnimationLib/Dusk/Idle/Idle_00.png"},
+    {"source": "src/resource/Terrias/ModResource/AnimationLib/Dusk/Idle/config.json", "target": "ModResource/AnimationLib/Dusk/Idle/config.json"},
+    {"source": "src/resource/Terrias/ModResource/Images/Buff/GenshinImpact/哥！伦！比！娅！.png", "target": "ModResource/Images/Buff/GenshinImpact/哥！伦！比！娅！.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Buff/Loneer/renkui_1.png", "target": "ModResource/Images/Buff/Loneer/renkui_1.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Buff/Terrias/huanghun_1.png", "target": "ModResource/Images/Buff/Terrias/huanghun_1.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Partner/Terrias/RenKui.png", "target": "ModResource/Images/Partner/Terrias/RenKui.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Partner/Terrias/RenKui_choice.png", "target": "ModResource/Images/Partner/Terrias/RenKui_choice.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Partner/Terrias/dusk.png", "target": "ModResource/Images/Partner/Terrias/dusk.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Partner/Terrias/dusk_choice.png", "target": "ModResource/Images/Partner/Terrias/dusk_choice.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Partner/Terrias/桑多涅喵.png", "target": "ModResource/Images/Partner/Terrias/桑多涅喵.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Partner/Terrias/桑多涅喵_choice.png", "target": "ModResource/Images/Partner/Terrias/桑多涅喵_choice.png"},
+    {"source": "src/resource/Terrias/Text/Partner/terrias.csv", "target": "Text/Partner/terrias.csv"}
   ]
 }
