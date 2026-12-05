@@ -82,6 +82,9 @@ namespace Aura.Core.Rewards
         }
         private RewardRow SourceRow(RewardEntryKind kind,int amount,DataConfig? relic,HashSet<int> before)
         {
+            if(expeditionRow is var generated&&generated.HasValue&&generated.Value.Original.SetEquals(before)&&
+                (generated.Value.Kind==kind||generated.Value.Kind==RewardEntryKind.Relic&&kind==RewardEntryKind.CardChoice))
+                return new RewardRow(generated.Value.Id,generated.Value.Owner,new RewardEntrySpec(kind,amount,relic?.data["Id"]));
             if(kind==RewardEntryKind.Relic&&relic!=null&&modeDraw!=null&&ReferenceEquals(before,modeDraw.OriginalChildren))
             {
                 modeDraw.RelicObserved=true;

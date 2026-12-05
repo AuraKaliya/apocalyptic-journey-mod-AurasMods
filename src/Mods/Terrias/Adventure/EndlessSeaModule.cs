@@ -14,7 +14,7 @@ public sealed class EndlessSeaModule : ICoreModule
         var scope=session.GetScope(ScopeKind.Runtime,null,OwnerRef.System);
         if(!scope.IsSuccess)return Result<Unit>.Failure(scope.Error);
         var spec=new ModeSpec("EndlessSea","无尽之海","Normal",Array.Empty<ModeSectionSpec>(),
-            new[]{EndlessAbyssModule.ThemeDeck()}).WithExpedition(EndlessAbyssModule.Cycle);
+            new[]{EndlessExpedition.ThemeDeck()}).WithExpedition(EndlessExpedition.Cycle);
         var registered=modes.Value.RegisterMode(scope.Value,spec);
         return registered.IsSuccess?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(registered.Error);
     }

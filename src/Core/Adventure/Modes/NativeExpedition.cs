@@ -32,7 +32,7 @@ namespace Aura.Core.Adventure.Modes
                 rules.Themes.Any(t=>t==null||!Id(t.Option)||string.IsNullOrWhiteSpace(t.Title)||t.Title.Length>160||
                     t.RequiredPack!=null&&!Id(t.RequiredPack)||!mode.StartFields.Any(f=>f.Slot==StartSlot.Deck&&f.Options.Any(o=>o.Id==t.Option))))
                 return No(CoreErrorCode.InvalidInput,"循环地图需要独立的普通模式地图、正楼层和可定位的首领表身份。");
-            return Ok();
+            return ValidateExpeditionCombat(rules);
         }
         internal static ExpeditionTheme? Theme(ModePlan plan,StartSlot slot,string option)=>
             slot==StartSlot.Deck?plan.Expedition?.Themes.FirstOrDefault(x=>x.Option==option):null;
@@ -60,7 +60,7 @@ namespace Aura.Core.Adventure.Modes
         private static bool IsDispatcher(NativeModes h,NormalMapManager manager)=>
             h.installed is ModeManagerProxy proxy&&ReferenceEquals(proxy.Base,manager);
         private void ClearExpedition()
-        {remoteFloor=null;cachedFloor=null;cachedFloorText="";remoteFloorScope=null;expeditionError="";}
+        {remoteFloor=null;cachedFloor=null;cachedFloorText="";remoteFloorScope=null;expeditionError="";ClearExpeditionDelivery();}
         private ExpeditionFloor? ReadFloor()
         {
             if(World.IsRemote)return remoteFloorScope.HasValue&&remoteFloorScope.Equals(lifetime?.Adventure)?remoteFloor:null;
@@ -96,6 +96,7 @@ namespace Aura.Core.Adventure.Modes
             string? legacyRun=LegacyMatches(save,installedPlan.Expedition?.Legacy)?save.GameVars[installedPlan.Expedition!.Legacy!.Prefix+"RunId"]:null;
             var next=ExpeditionFloor.Create(installedPlan,World.CurrentSave,prior?.Run??legacyRun??Guid.NewGuid().ToString("N"),
                 prior==null?1:checked(prior.Floor+1),save.Seed);
+            next.Pressure=prior?.Pressure??1;next.Evolution=prior?.Evolution??0;
             string raw=JsonConvert.SerializeObject(next,Formatting.None);
             var oldTree=save.mapTree;var oldNode=save.LastNode;int oldLevel=save.Level;
             var tree=new MapTree{treedice=oldTree.treedice};
@@ -218,29 +219,39 @@ namespace Aura.Core.Adventure.Modes
                 var f=h.ReadFloor();var node=__instance.ModeMapManager.MapTree?.currentNode;
                 if(f==null||node==null||__instance.Level<0||__instance.Level>=6)return false;
                 var slot=__instance.Level==0?f.Start:__instance.Level==5?f.Boss:null;
-                if(slot==null)return node.data!=null&&f.Offers.Any(offer=>node.data.TryGetValue("Id",out var id)&&id==offer.Map&&node.data.TryGetValue("NodeId",out var dest)&&dest==offer.Destination);
+                if(slot==null)
+                {
+                    if(node.data==null||!f.Offers.Any(offer=>node.data.TryGetValue("Id",out var id)&&id==offer.Map&&node.data.TryGetValue("NodeId",out var dest)&&dest==offer.Destination))return false;
+                    h.AcceptExpeditionNode(f,node,__instance.Level);return h.GateExpeditionNode(f,__instance,node);
+                }
                 if(node.data==null||!node.data.TryGetValue("Id",out var prior)||prior!=slot.Map||!node.data.TryGetValue("NodeId",out var content)||content!=slot.Destination||node.NodeDice==null)
                 {var ready=h.SlotNode(slot,__instance.ModeMapManager.MapTree!.treedice);node.data=ready.data;node.NodeDice=ready.NodeDice;}
-                return true;
+                h.AcceptExpeditionNode(f,node,__instance.Level);return h.GateExpeditionNode(f,__instance,node);
             }catch(Exception error){h.ExpeditionProblem(error);return false;}
         }
         internal void SnapshotExpedition(ModePlan mode,IDictionary<string,string> values)
         {
             if(mode.Expedition==null||ActiveExpedition()!=this)return;
-            try{var floor=ReadFloor();if(floor!=null)values["expedition"]=JsonConvert.SerializeObject(floor,Formatting.None);}
+            try
+            {
+                var floor=ReadFloor();if(floor==null)return;
+                // A new room generation must re-send the corresponding frozen policy and the token in the same projection value.
+                var snapshot=JObject.FromObject(floor);if(DeliveryToken() is string token)snapshot["admission"]=token;
+                values["expedition"]=snapshot.ToString(Formatting.None);
+            }
             catch(Exception error){ExpeditionProblem(error);}
         }
         internal void ReceiveExpedition(ScopeRef scope,IReadOnlyDictionary<string,string?> delta)
         {
             if(!World.IsRemote||scope.Kind!=ScopeKind.Adventure||!delta.TryGetValue("expedition",out var raw))return;
-            if(raw==null){remoteFloor=null;return;}
+            if(raw==null){remoteFloor=null;replicaToken=reportedToken="";return;}
             var plan=World.Plan(World.HostAccess,scope);if(!plan.IsSuccess||plan.Value.Expedition==null)return;
             try
             {
-                var next=JsonConvert.DeserializeObject<ExpeditionFloor>(raw);
+                var body=JObject.Parse(raw);var next=body.ToObject<ExpeditionFloor>();
                 if(next?.Valid(plan.Value.ModeId,World.CurrentSave)!=true)return;
-                if(remoteFloorScope.Equals(scope)&&remoteFloor!=null&&(remoteFloor.Run!=next.Run||remoteFloor.Floor>next.Floor))return;
-                remoteFloor=next;remoteFloorScope=scope;
+                if(remoteFloorScope.Equals(scope)&&remoteFloor!=null&&(remoteFloor.Run!=next.Run||remoteFloor.Floor>next.Floor||remoteFloor.Floor==next.Floor&&(remoteFloor.Visited?.Position??-1)>(next.Visited?.Position??-1)))return;
+                remoteFloor=next;remoteFloorScope=scope;replicaToken=(string?)body["admission"]??"";
                 var view=UIManager.Instance?.GetUI<MapSelectUI>("MapSelectUI");if(view!=null)ExpeditionVisible(view);
             }
             catch(Exception error){ExpeditionProblem(error);}

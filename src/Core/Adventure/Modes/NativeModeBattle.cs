@@ -36,9 +36,11 @@ namespace Aura.Core.Adventure.Modes
             internal readonly FightManager Fight;
             internal readonly ScopeRef? Battle;
             internal readonly string? Receiver,Level;
+            internal readonly ExpeditionEncounter? Expedition;
             internal BattlePolicy(NativeModes host,ModePlan plan,AdventureModeService.ModeLifetime origin,ScopeRef adventure,FightManager fight,ScopeRef? battle)
             {
                 this.host=host;this.origin=origin;Plan=plan;Adventure=adventure;Fight=fight;Battle=battle;Level=fight.level;
+                Expedition=host.CurrentExpeditionEncounter(fight);
                 Receiver=host.World.HostAccess.HasLocalPlayer?host.World.HostAccess.LocalPlayer.Id:null;
             }
             internal bool IsCurrent(ScopeRef adventure)
@@ -51,7 +53,7 @@ namespace Aura.Core.Adventure.Modes
         internal static BattlePolicy? CurrentBattlePolicy()
         {
             var h=current;
-            if(h?.installedPlan?.BattleRules==null||h.installed==null||!h.Owns(h.installed)||h.lifetime?.Adventure is not ScopeRef adventure||
+            if(h?.installedPlan==null||h.installedPlan.BattleRules==null&&h.installedPlan.Expedition?.Combat==null||h.installed==null||!h.Owns(h.installed)||h.lifetime?.Adventure is not ScopeRef adventure||
                 FightManager.Instance==null||FightManager.Instance.IsFake)return null;
             return new BattlePolicy(h,h.installedPlan,h.lifetime,adventure,FightManager.Instance,h.World.EncounterBattle);
         }
@@ -75,7 +77,7 @@ namespace Aura.Core.Adventure.Modes
         private static void BeginEnemyInit(Enemy __instance,DataConfig __0,out EnemyInit? __state)
         {
             __state=null;var rule=CurrentBattlePolicy();
-            if(rule==null||rule.Plan.BattleRules!.EnemyInitialHealthPercent==100||__instance==null||__0==null)return;
+            if(rule==null||rule.Expedition==null&&(rule.Plan.BattleRules?.EnemyInitialHealthPercent??100)==100||__instance==null||__0==null)return;
             __state=new EnemyInit(rule,__instance,__0,initializingEnemy);initializingEnemy=__state;
         }
         private static long Scaled(int initial,int percent)=>((long)initial*percent+50)/100;
@@ -85,9 +87,16 @@ namespace Aura.Core.Adventure.Modes
             if(init==null||init.Sampled!=null||__instance==null||!ReferenceEquals(__0,init.Actor)||__instance.gameObject!=init.Actor.gameObject||
                 !ReferenceEquals(init.Actor.dataConfig,init.Source)||!init.Rule.IsCurrent(init.Rule.Adventure))return;
             init.Sampled=__instance;
-            int percent=init.Rule.Plan.BattleRules!.EnemyInitialHealthPercent;
+            int percent=init.Rule.Plan.BattleRules?.EnemyInitialHealthPercent??100;
             int max=init.Actor.MaxHp,present=init.Actor.CurHp;
             long scaledMax=Scaled(max,percent),scaledCurrent=Scaled(present,percent);
+            var expedition=init.Rule.Plan.Expedition;
+            if(expedition?.Combat is ExpeditionCombat policy&&init.Rule.Expedition is ExpeditionEncounter scene)
+            {
+                double hp=scene.HealthScale,attack=scene.AttackScale;
+                scaledMax=(long)Math.Min(int.MaxValue,Math.Round(scaledMax*hp));scaledCurrent=(long)Math.Min(int.MaxValue,Math.Round(scaledCurrent*hp));
+                init.Actor.Attack=(int)Math.Min(int.MaxValue,Math.Max(0,Math.Round(init.Actor.Attack*attack)));
+            }
             if(max<=0||present<0||present>max||scaledMax>int.MaxValue||scaledCurrent>int.MaxValue)
             {current?.World.Log("event=mode.enemy-health-unavailable mode="+init.Rule.Plan.ModeId+" unit="+init.Actor.InstanceId+" max="+max+" current="+present);return;}
             init.OriginalMaximum=max;init.OriginalCurrent=present;

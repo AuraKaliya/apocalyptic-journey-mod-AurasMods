@@ -42,7 +42,11 @@ namespace Aura.Core.Adventure.Modes
             if(!route.CallBase && string.IsNullOrWhiteSpace(route.NodeType))return;
             Base.RpcLoadMap(route.NodeType??type,route.NodeId??id);
         }
-        public void SetReward(BattleRewardsUI ui){if(Dispatch(ModeSection.BattleReward,"SetReward").CallBase)Base.SetReward(ui);}
+        public void SetReward(BattleRewardsUI ui)
+        {
+            if(!Dispatch(ModeSection.BattleReward,"SetReward").CallBase)return;
+            if(!host.Owns(this)||!Aura.Core.Rewards.NativeRewardHooks.RenderExpeditionReward(ui))Base.SetReward(ui);
+        }
         public void SetRewardType(string value){var d=Dispatch(ModeSection.BattleReward,"SetRewardType",id:value);if(d.CallBase)Base.SetRewardType(d.NodeId??value);}
         public bool WinTheGame(){var d=Dispatch(ModeSection.Ending,"WinTheGame");return d.Terminal??(d.CallBase&&Base.WinTheGame());}
         public RoleTable InitRoleTable(RoleTable row){var normal=Base.InitRoleTable(row);return host.Owns(this)?host.Initialized(normal):normal;}

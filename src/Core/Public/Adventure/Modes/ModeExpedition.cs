@@ -34,6 +34,10 @@ namespace Aura.Core.Api.Adventure.Modes
         public int LateBossFloor { get; }
         public IReadOnlyList<ExpeditionTheme> Themes {get;private set;}=Array.Empty<ExpeditionTheme>();
         public ExpeditionLegacySource? Legacy {get;private set;}
+        public ExpeditionCombat? Combat {get;private set;}
+        public bool ShouldSerializeCombat()=>Combat!=null;
+        public ModeExpedition WithCombat(ExpeditionCombat combat)
+        {var copy=(ModeExpedition)MemberwiseClone();copy.Combat=combat??throw new ArgumentNullException(nameof(combat));return copy;}
         public ModeExpedition WithLegacy(ExpeditionLegacySource source)
         {var copy=(ModeExpedition)MemberwiseClone();copy.Legacy=source??throw new ArgumentNullException(nameof(source));return copy;}
         public ModeExpedition WithThemes(IEnumerable<ExpeditionTheme> themes)

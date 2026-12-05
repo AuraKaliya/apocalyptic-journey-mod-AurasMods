@@ -69,12 +69,19 @@ namespace Aura.Core.Rewards
         internal void Generated(RewardEntryKind kind,int amount)
         {
             if (Ledger.Closing || !wasPresent.TryGetValue(kind,out var captures) || captures.Count == 0) return;
-            var before = captures.Pop();
+            BindGenerated(kind,amount,captures.Pop(),false);
+        }
+        private static readonly MethodInfo? LiveCalls=typeof(UnityEventBase).GetMethod("PrepareInvoke",BindingFlags.Instance|BindingFlags.NonPublic);
+        private void BindGenerated(RewardEntryKind kind,int amount,HashSet<int> before,bool recovering)
+        {
+            if(Ledger.Closing)return;
             string expected = kind == RewardEntryKind.Money ? "Money" : kind == RewardEntryKind.Relic ? "Relic" : "Bless";
             var candidates = DirectChildren().Where(c => c != window.item1 && c.activeSelf && !before.Contains(c.GetInstanceID()) &&
                 !rows.Values.Any(r => ReferenceEquals(r.View,c)) && c.GetComponent<PointUse>()?.RewardType == expected).ToArray();
             if (candidates.Length != 1) return;
             var view = candidates[0]; var point = view.GetComponent<PointUse>();
+            if(recovering&&(view.GetComponent<ButtonManager>()?.onClick is not UnityEvent nativeClick||
+                LiveCalls?.Invoke(nativeClick,null) is not System.Collections.ICollection calls||calls.Count==0))return;
             DataConfig? relic = kind == RewardEntryKind.Relic ? point.dataConfig : null;
             if (kind == RewardEntryKind.Relic && (relic == null || !window.RelicRewardList.Any(r => ReferenceEquals(r,relic)))) return;
             var row=SourceRow(kind,amount,relic,before);

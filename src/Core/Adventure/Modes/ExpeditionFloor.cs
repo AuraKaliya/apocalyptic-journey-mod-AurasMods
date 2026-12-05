@@ -21,12 +21,14 @@ namespace Aura.Core.Adventure.Modes
     internal sealed class ExpeditionFloor
     {
         public int Schema=1,Floor;
+        public int Pressure=1,Evolution;
+        public ExpeditionEncounter? Visited;
         public string Save="",Mode="",Run="";
         public long Rules;
         public ExpeditionSlot Start=null!,Boss=null!,Rest=null!;
         public ExpeditionSlot[] Offers=Array.Empty<ExpeditionSlot>();
         internal bool Valid(string mode,string save)=>Schema==1&&Save==save&&Mode==mode&&!string.IsNullOrWhiteSpace(Run)&&
-            Floor>0&&Rules>0&&Start?.Valid()==true&&Start.Data["Type"]=="Fight"&&Boss?.Valid()==true&&Boss.Data["Type"]=="Fight"&&
+            Floor>0&&Rules>0&&Pressure>0&&Evolution>=0&&(Visited==null||Visited.Valid(Run,Floor))&&Start?.Valid()==true&&Start.Data["Type"]=="Fight"&&Boss?.Valid()==true&&Boss.Data["Type"]=="Fight"&&
             Rest?.Valid()==true&&Rest.Data["Type"]=="Build"&&Offers?.Length==8&&Offers.All(x=>x?.Valid()==true);
 
         internal static ExpeditionFloor Create(ModePlan plan,string save,string run,int floor,string seed)

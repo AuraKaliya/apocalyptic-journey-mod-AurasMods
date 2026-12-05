@@ -1,0 +1,118 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Aura.Core.Api.Hosting;
+using Aura.Core.Api.Networking;
+using Aura.Core.Api.Operations;
+using Aura.Core.Networking.Commands;
+using Aura.Foundation.Storage;
+using HarmonyLib;
+using Newtonsoft.Json;
+
+namespace Aura.Core.Adventure.Modes
+{
+    internal sealed partial class AdventureModeService
+    {
+        internal string ExpeditionMembership=>transport?.CurrentMembership.RoomId+"/"+transport?.CurrentMembership.Generation;
+        private sealed class ExpeditionSeen {public string Token="";}
+        private NetworkTicket? expeditionReceipt;
+        private string receiptToken="";
+        private DateTime retryObservation;
+        private void AttachExpeditionDelivery(NetworkActionService network,INetworkActionApi channel)
+        {
+            var spec=new NetworkActionSpec("ObserveExpeditionNode",1,ScopeKind.Adventure,NetworkInitiator.RoomMember,"VerifyExpeditionNode.v1","ObserveExpeditionNode.v1");
+            Result<Unit> Check(ScopeRef scope,string actor,string token)=>scopes.IsLive(scope)&&scope.Equals(ActiveScope)&&
+                token?.Length==64&&VerifiedFinaleMembers().Contains(actor)&&native?.DeliveryToken()==token?
+                Ok():No(CoreErrorCode.ScopeClosed,"楼层、原节点或房间成员代次已改变。");
+            var result=channel.RegisterNetworkAction<ExpeditionSeen>(spec,c=>Check(c.Scope,c.Player.Id,c.Payload.Token),(tx,c)=>
+            {
+                string who=c.Player.Id,token=c.Payload.Token;
+                var op=operations.StageNativeStep(netOwner!,tx,"ExpeditionSeen."+token+"."+who,()=>Check(c.Scope,who,token),()=>
+                {native!.RememberExpeditionNode(who,token);});
+                return op.IsSuccess?Result<string>.Success(token):Result<string>.Failure(op.Error);
+            });
+            if(!result.IsSuccess)throw new InvalidOperationException(result.Error.Message);
+            network.Ticked+=TickExpeditionDelivery;
+        }
+        private void TickExpeditionDelivery()=>native?.PollExpeditionDelivery();
+        internal bool ReportExpeditionSeen(string token)
+        {
+            if(!IsRemote||finaleChannel==null||transport?.CurrentMembership.Connected!=true)return false;
+            if(receiptToken!=token){receiptToken=token;expeditionReceipt=null;retryObservation=DateTime.MinValue;}
+            if(expeditionReceipt!=null)
+            {
+                var receipt=finaleChannel.GetNetworkResult(expeditionReceipt);
+                if(receipt.IsSuccess&&receipt.Value.Status==OperationStatus.Committed)return true;
+                if(receipt.IsSuccess&&receipt.Value.Status==OperationStatus.Accepted)return false;
+                expeditionReceipt=null;retryObservation=DateTime.UtcNow.AddSeconds(2);
+            }
+            if(DateTime.UtcNow<retryObservation)return false;
+            var r=finaleChannel.SubmitNetworkAction(new NetworkActionRequest<ExpeditionSeen>("Core/ObserveExpeditionNode",1,ActiveScope,
+                "expedition."+token+"."+Guid.NewGuid().ToString("N"),new ExpeditionSeen{Token=token}));
+            if(r.IsSuccess)expeditionReceipt=r.Value;
+            retryObservation=DateTime.UtcNow.AddSeconds(2);
+            return false;
+        }
+    }
+    internal sealed partial class NativeModes
+    {
+        private sealed class PendingMapDispatch
+        {
+            internal MapManager Map=null!;
+            internal MapTree.Node Node=null!;
+            internal string Stamp="";
+            internal int Position;
+        }
+        private PendingMapDispatch? pendingMap;
+        private readonly HashSet<string> readyForNode=new HashSet<string>(StringComparer.Ordinal);
+        private string awaitingStamp="",dispatchedStamp="",replicaToken="",reportedToken="";
+        private static string EncounterStamp(ExpeditionFloor floor)=>AtomicFileStore.Key(floor.Save+"\n"+floor.Mode+"\n"+JsonConvert.SerializeObject(floor.Visited));
+        internal string? DeliveryToken()
+        {
+            if(ActiveExpedition()!=this||World.IsRemote||installedPlan?.Expedition?.Combat==null)return null;
+            var floor=ReadFloor();if(floor?.Visited==null||boundMap?.Level!=floor.Visited.Position||!ReferenceEquals(boundMap,MapManager.Instance))return null;
+            return AtomicFileStore.Key(EncounterStamp(floor)+"\n"+World.ExpeditionMembership);
+        }
+        internal void RememberExpeditionNode(string actor,string token){if(awaitingStamp==token)readyForNode.Add(actor);}
+        private bool GateExpeditionNode(ExpeditionFloor floor,MapManager map,MapTree.Node node)
+        {
+            if(installedPlan?.Expedition?.Combat==null||node.data["Type"]!="Fight")return true;
+            string stamp=EncounterStamp(floor);
+            if(dispatchedStamp==stamp)return false;
+            string token=DeliveryToken()??throw new InvalidOperationException("缺少原节点的权威凭据。");
+            if(awaitingStamp!=token){awaitingStamp=token;readyForNode.Clear();World.PublishFinale();}
+            var members=World.VerifiedFinaleMembers();
+            if(members.Length!=0&&members.All(id=>id==World.LocalMember||readyForNode.Contains(id)))
+            {pendingMap=null;dispatchedStamp=stamp;return true;}
+            pendingMap=new PendingMapDispatch{Map=map,Node=node,Stamp=stamp,Position=map.Level};
+            return false;
+        }
+        internal void PollExpeditionDelivery()
+        {
+            if(ActiveExpedition()!=this)return;
+            if(World.IsRemote)
+            {
+                if(replicaToken.Length==64&&replicaToken!=reportedToken&&World.ReportExpeditionSeen(replicaToken))reportedToken=replicaToken;
+                return;
+            }
+            var pending=pendingMap;if(pending==null)return;
+            try
+            {
+                var floor=ReadFloor();
+                if(floor?.Visited==null||!ReferenceEquals(boundMap,pending.Map)||boundMap!.Level!=pending.Position||
+                    !ReferenceEquals(pending.Node,boundMap.ModeMapManager.MapTree?.currentNode)||EncounterStamp(floor)!=pending.Stamp||AuthorityFinale()!=null)
+                {pendingMap=null;return;}
+                string? token=DeliveryToken();
+                if(awaitingStamp!=token){awaitingStamp=token??"";readyForNode.Clear();World.PublishFinale();return;}
+                var members=World.VerifiedFinaleMembers();
+                if(members.Length==0||members.Any(id=>id!=World.LocalMember&&!readyForNode.Contains(id)))return;
+                // Resume the native command itself once, before its LevelCount, Dice and RpcLoadMap side effects.
+                pendingMap=null;
+                AccessTools.Method(typeof(MapManager),"UserCode_CmdNextMap").Invoke(pending.Map,null);
+            }
+            catch(Exception error){ExpeditionProblem(error);}
+        }
+        private void ClearExpeditionDelivery()
+        {pendingMap=null;readyForNode.Clear();awaitingStamp=dispatchedStamp=replicaToken=reportedToken="";}
+    }
+}
