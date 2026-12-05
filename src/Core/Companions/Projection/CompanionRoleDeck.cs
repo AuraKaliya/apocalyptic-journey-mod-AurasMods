@@ -25,14 +25,25 @@ namespace Aura.Core.Companions
             internal string Id="",Source="",Attachment="",AttachmentSource="";
             internal int Price;
             internal bool Retain,Burn,Ouroboros,Recycle;
+            internal bool NativeProgram,Prepared,Unavailable,Combo;
+            internal long InitializedAt=-1;
+            internal bool Held;
+            internal int ReconsiderAfter;
+            internal string HeldPhase="",VirtualId="";
+            internal int OwnerWaits;
+            internal readonly HashSet<string> Tags=new(StringComparer.Ordinal);
+            internal DataConfig? Config,Enchantment;
             internal List<RoleEffect> Use=new(),Draw=new(),Drop=new();
         }
         private sealed class RoleDeck
         {
             internal string Owner="",Fingerprint="",Token="";
             internal readonly List<RoleDeckCard> Draw=new(),Hand=new(),Discard=new();
+            internal readonly List<RoleDeckCard> Unresolved=new();
             internal int MaxEnergy,Energy,Shuffle,Round;
             internal bool Playing;
+            internal long Revision;
+            internal RoleDeckCard? LastPlayed;
             internal Partner? Body;
         }
         private readonly Dictionary<(ScopeRef Scope,string Token),RoleDeck> roleDecks=new();
@@ -88,18 +99,23 @@ namespace Aura.Core.Companions
                 }
                 return true;
             }
-            if(!Read(row))return null;
+            bool simple=Read(row),safe=ActorRow(row);
+            if(!simple&&!safe)return null;
             if(attach.Length!=0)
             {
                 var ench=gm.GetOne(DataType.EnchTag,attach);
                 if(ench==null||!gm.DataConfigCache.TryGetValue(attach,out var proto)||proto.isCompiling||
-                    RowHash(ench)!=RowHash(proto.data)||!Read(ench))return null;
+                    RowHash(ench)!=RowHash(proto.data))return null;
+                simple=Read(ench)&&simple;safe=ActorRow(ench)&&safe;
+                if(!simple&&!safe)return null;
                 card.AttachmentSource=RowHash(ench);
                 foreach(var s in (ench.GetValueOrDefault("Tag")??"").Split(','))tags.Add(s.Trim());
             }
             card.Retain=tags.Contains("Retain")||tags.Contains("Retained")||tags.Contains("Froze");card.Burn=tags.Contains("Burnout");
             card.Ouroboros=tags.Contains("Ouroboros");card.Recycle=tags.Contains("Recycle");
-            return card.Use.Count==0?null:card;
+            card.NativeProgram=safe;
+            return !safe&&card.Use.Count==0||string.IsNullOrWhiteSpace(row.GetValueOrDefault("UseScript"))&&
+                (attach.Length==0||string.IsNullOrWhiteSpace(gm.GetOne(DataType.EnchTag,attach)?.GetValueOrDefault("UseScript")))?null:card;
         }
         private RoleDeck FreezeRoleDeck(RoleTable role,string fallback,string token)
         {
@@ -112,7 +128,7 @@ namespace Aura.Core.Companions
                 if(!string.IsNullOrEmpty(item.InstanceID)&&role.enchasedDict?.TryGetValue(item.InstanceID,out var ench)==true&&
                     ench?.data.TryGetValue("Id",out attachment)!=true)continue;
                 RoleDeckCard? card;try{card=ReadDeckCard(id,attachment??"");}catch{card=null;}
-                if(card!=null)deck.Draw.Add(card);
+                if(card!=null){card.VirtualId=Hash(token,item.InstanceID??"",Invariant(deck.Draw.Count));deck.Draw.Add(card);}
                 else log("event=companion.role-deck-excluded card="+id+" original="+item.InstanceID+" attachment="+attachment);
             }
             if(deck.Draw.Count==0)deck.Draw.Add(ReadDeckCard(fallback,"")??throw new InvalidOperationException("没有可独立执行的原牌，基础行动原件也不可用。"));

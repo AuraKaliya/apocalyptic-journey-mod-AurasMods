@@ -189,9 +189,12 @@ namespace Aura.Core.Companions
         {if(__result)active?.world.ReviewIntent(__instance);}
         private static bool RelativeSelector(ScriptExecutor __instance,string __0,ref List<IStatusManager> __result)
         {
+            if(CompanionProjectionService.RoleSelect(__instance,__0,out var original)){__result=original;return false;}
             if(active==null||!active.world.SelectDuringAction(__instance,__0,out var targets))return true;
             __result=targets;return false;
         }
+        internal static bool IsRoleWriter(IStatusManager target)=>target is StatusManager original&&
+            ActualBuffBar.GetValue(original) is Witch.UI.Window.BuffBarUI bar&&bar!=null&&ReferenceEquals(bar.status,original)&&!bar.isDisplay;
         private static bool RenderAction(IScriptExecutor __0)=>CompanionProjectionService.RenderAction(__0);
         private static readonly FieldInfo NativeDeck=AccessTools.Field(typeof(ObjectAction),"allCards");
         internal static List<ObjectCard> Deck(ObjectAction action)=>(List<ObjectCard>)NativeDeck.GetValue(action);

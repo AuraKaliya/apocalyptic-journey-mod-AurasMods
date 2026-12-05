@@ -28,7 +28,22 @@ internal sealed partial class NativeCompanions
         Hook(typeof(OtherObj),nameof(OtherObj.DoAction),post:nameof(WrapRole));
         Hook(typeof(OtherObj),"SetActionObj",pre:nameof(AtNativeRoleAction));
         Hook(typeof(FightManager),nameof(FightManager.CmdAnnounceDone),pre:nameof(ConfirmRoleInputs));
+        Hook(typeof(ScriptExecutor),nameof(ScriptExecutor.DrawCount),pre:nameof(VirtualDraw));
+        Hook(typeof(ScriptExecutor),nameof(ScriptExecutor.ChangePower),pre:nameof(VirtualPower));
+        Hook(typeof(ScriptExecutor),nameof(ScriptExecutor.SetPower),pre:nameof(VirtualSetPower));
+        Hook(typeof(ScriptExecutor),nameof(ScriptExecutor.TagCheck),pre:nameof(VirtualTagCheck));
+        Hook(typeof(ScriptExecutor),nameof(ScriptExecutor.ComboSc),pre:nameof(VirtualCombo));
+        Hook(typeof(ScriptExecutor),nameof(ScriptExecutor.ComboCheck),pre:nameof(VirtualComboCheck));
+        Hook(typeof(ScriptExecutor),nameof(ScriptExecutor.SetStatusById),pre:nameof(VirtualById));
     }
+    private static bool VirtualDraw(ScriptExecutor __instance,string __0)=>!CompanionProjectionService.RolePower(__instance,__0,"draw");
+    private static bool VirtualPower(ScriptExecutor __instance,string __0)=>!CompanionProjectionService.RolePower(__instance,__0,"change");
+    private static bool VirtualSetPower(ScriptExecutor __instance,string __0)=>!CompanionProjectionService.RolePower(__instance,__0,"set");
+    private static bool VirtualTagCheck(ScriptExecutor __instance,IDataConfig __0,string __1,ref bool __result)=>
+        !CompanionProjectionService.RoleTagCheck(__instance,__0,__1,out __result);
+    private static bool VirtualCombo(ScriptExecutor __instance)=>!CompanionProjectionService.RoleComboCheck(__instance,false,out _);
+    private static bool VirtualComboCheck(ScriptExecutor __instance,ref bool __result)=>!CompanionProjectionService.RoleComboCheck(__instance,true,out __result);
+    private static bool VirtualById(ScriptExecutor __instance,string __0)=>!CompanionProjectionService.RoleById(__instance,__0);
     private static void WrapRoleBatch(FightManager __instance,ref IEnumerator __result)
     {if(active!=null&&__result!=null)__result=active.ObserveBatch(__instance,__result);}
     private IEnumerator ObserveBatch(FightManager fight,IEnumerator original)
@@ -123,20 +138,57 @@ internal sealed partial class CompanionProjectionService
             observedRoleTurns.TryGetValue(p,out var old)&&ReferenceEquals(old,batch))return;
         observedRoleTurns[p]=batch;
         var actor=actors[(battle,p.InstanceId)];
-        if(!scopes.IsAuthority||!FightManager.Instance.isServer||!roleDecks.TryGetValue((battle,actor.Data.Token),out var deck)||
+        if(actor.Data.FormSlots>0&&(actor.Data.Traits&Aura.Core.Api.Companions.BorrowedTraits.Actions)!=0||
+            !scopes.IsAuthority||!FightManager.Instance.isServer||!roleDecks.TryGetValue((battle,actor.Data.Token),out var deck)||
             !ReferenceEquals(p,deck.Body)||deck.Playing||FightManager.Instance.IsFake)return;
         bool Live()=>LiveNativeRole(p)&&ReferenceEquals(actors[(battle,p.InstanceId)],actor)&&p.Status.state!=IStatusManager.State.NoAction&&!FightUI.IsReset;
+        if(!NativeCompanions.IsRoleWriter(p.Status))
+        {log("event=companion.role-turn-unverified unit="+p.InstanceId+" reason=holder-runs-on-another-endpoint");return;}
         deck.Playing=true;deck.Round++;
         var random=new System.Random(unchecked((int)Convert.ToUInt32(Hash(deck.Token,Invariant(deck.Round)).Substring(0,8),16)));
         int budget=256;
+        RoleProgramFrame Frame()
+        {
+            var units=FightManager.Instance!.statuses.Values.Where(Alive).OrderBy(s=>s.InstanceId,StringComparer.Ordinal).ToArray();
+            return new RoleProgramFrame{Actor=p.Status,Deck=deck,Live=Live,Random=random,Draw=Draw,
+                Allies=units.Where(x=>EffectiveSide(x)==actor.Data.Side).Cast<IStatusManager>().ToArray(),
+                Opponents=units.Where(x=>EffectiveSide(x)==Opposite(actor.Data.Side)).Cast<IStatusManager>().ToArray()};
+        }
+        bool Prepare(RoleDeckCard card,RoleProgramFrame frame,bool refresh=false,string pending="init")
+        {
+            try{return SameSource(card)&&PrepareNativeCard(card,frame,refresh);}
+            catch(Exception error) when(error.GetBaseException() is RoleOwnerPending unavailable){Hold(card,unavailable,pending);return false;}
+            catch(Exception ex){card.Unavailable=true;log("event=companion.role-card-excluded unit="+p.InstanceId+" card="+card.Id+" reason="+ex.GetBaseException().Message);return false;}
+        }
+        void Hold(RoleDeckCard card,RoleOwnerPending reason,string phase)
+        {
+            card.HeldPhase=phase;card.OwnerWaits++;card.Held=true;
+            if(reason.Entered||card.OwnerWaits>3)
+            {
+                card.Unavailable=true;deck.Hand.Remove(card);
+                if(!deck.Unresolved.Contains(card))deck.Unresolved.Add(card);
+                log("event=companion.role-card-unverified unit="+p.InstanceId+" card="+card.Id+" original="+card.VirtualId+" phase="+phase+
+                    " entered="+reason.Entered+" reason="+reason.Message);return;
+            }
+            card.ReconsiderAfter=deck.Round+1;
+            log("event=companion.role-card-pending unit="+p.InstanceId+" card="+card.Id+" original="+card.VirtualId+" phase="+phase+" reason="+reason.Message);
+        }
         void Draw(int count)
         {
             while(count-->0&&deck.Hand.Count<64&&budget>0&&Live())
             {
                 if(deck.Draw.Count==0){if(deck.Discard.Count==0)break;deck.Draw.AddRange(deck.Discard);deck.Discard.Clear();ShuffleRole(deck);}
-                int last=deck.Draw.Count-1;var card=deck.Draw[last];deck.Draw.RemoveAt(last);deck.Hand.Add(card);
-                if(card.Draw.Count>0)Invoke(card,card.Draw);
+                int last=deck.Draw.Count-1;var card=deck.Draw[last];deck.Draw.RemoveAt(last);deck.Hand.Add(card);deck.Revision++;
+                var frame=Frame();
+                if(!Prepare(card,frame,pending:"draw")){if(!card.Held)deck.Hand.Remove(card);continue;}
+                if((card.NativeProgram||card.Draw.Count>0)&&!Lifecycle(card,card.Draw,"draw")&&!card.Held)deck.Hand.Remove(card);
             }
+        }
+        bool Lifecycle(RoleDeckCard card,List<RoleEffect> phase,string name)
+        {
+            try{Invoke(card,phase);return !card.Held&&!card.Unavailable;}
+            catch(Exception e) when(e.GetBaseException() is RoleOwnerPending reason){Hold(card,reason,name);return false;}
+            catch(Exception ex){card.Unavailable=true;log("event=companion.role-card-excluded unit="+p.InstanceId+" card="+card.Id+" phase="+name+" reason="+ex.GetBaseException().Message);return false;}
         }
         bool SameSource(RoleDeckCard card)
         {
@@ -144,16 +196,19 @@ internal sealed partial class CompanionProjectionService
                 GameConfigManager.Instance.GetOne(DataType.EnchTag,card.Attachment) is {} ench&&RowHash(ench)==card.AttachmentSource);}
             catch{return false;}
         }
-        void Invoke(RoleDeckCard card,IEnumerable<RoleEffect> commands,bool played=false)
+        void Invoke(RoleDeckCard card,IEnumerable<RoleEffect> commands,bool played=false,RoleProgramFrame? accepted=null)
         {
             if(!SameSource(card))throw new InvalidOperationException("投影原牌或永久附魔已经换版。");
-            // Use a per-play native executor. Its calls retain the actor when the game routes a remote target to its real owner.
-            var config=new DataConfig(card.Id,DataType.Card);var e=(ScriptExecutor)config.scriptExecutor;
-            e.Self=p.Status;
+            var frame=accepted??Frame();frame.Card=card;
+            if(!Prepare(card,frame,pending:played?"play":ReferenceEquals(commands,card.Draw)?"draw":"drop"))return;
+            var config=card.Config??new DataConfig(card.Id,DataType.Card);var e=(ScriptExecutor)config.scriptExecutor;
+            if(!card.NativeProgram)e.Self=p.Status;
             var facts=actor.Data;var opposed=Opposite(facts.Side);
             var foes=FightManager.Instance!.statuses.Values.Where(x=>Alive(x)&&EffectiveSide(x)==opposed)
                 .OrderBy(x=>x.InstanceId,StringComparer.Ordinal).Cast<IStatusManager>().ToArray();
-            var single=foes.Length==0?null:foes[random.Next(foes.Length)];
+            if(accepted==null)frame.Selected=played?RoleTargets(card,frame):new[]{p.Status};
+            RequireRoleOwners(card,frame,played?"PreUseScript":ReferenceEquals(commands,card.Draw)?"DrawScript":"DropScript",played?"UseScript":"");
+            var single=frame.Selected.FirstOrDefault();
             var prior=currentAction;
             var slot=new ActionSlot(actor.Unit,facts.Token,played?++actor.LocalSlots:actor.LocalSlots,Player(facts.Owner),Player(facts.Controller),
                 facts.Team,facts.Side,facts.TargetPolicy,facts.Sequence,facts.ControlSlots,facts.FormSlots,activeSlot)
@@ -170,7 +225,8 @@ internal sealed partial class CompanionProjectionService
                 actions[(battle,id)]=currentAction;RecordAction(actor,currentAction,slot.Number);OriginalRecordSlot?.Invoke(battle,id);
                 EventCenter.Instance.EventTrigger("Action"+p.InstanceId,new ActionData(config,p.InstanceId));
             }
-            foreach(var command in commands)
+            if(card.NativeProgram)RunRolePhase(card,played?"UseScript":ReferenceEquals(commands,card.Draw)?"DrawScript":"DropScript",frame);
+            else foreach(var command in commands)
             {
                 if(--budget<0||!Live())return;
                 if(command.Method=="DrawCount"){Draw(int.Parse(command.Argument,CultureInfo.InvariantCulture));continue;}
@@ -192,6 +248,8 @@ internal sealed partial class CompanionProjectionService
             {
                 EventCenter.Instance.EventTrigger("ActionAfter"+p.InstanceId,new ActionData(config,p.InstanceId));
                 p.Status.CheckAllBuff("ReducePerUse");
+                if(card.NativeProgram&&card.Combo)RoleCombo(frame);
+                deck.LastPlayed=card;
             }
             completed=true;
             }
@@ -199,18 +257,50 @@ internal sealed partial class CompanionProjectionService
         }
         try
         {
-            deck.Energy=deck.MaxEnergy;Draw(5);
+            deck.Revision++;deck.Energy=deck.MaxEnergy;
+            foreach(var prior in deck.Hand.Where(c=>c.Held&&!c.Unavailable&&c.ReconsiderAfter<=deck.Round).ToArray())
+            {
+                string phase=prior.HeldPhase;prior.Held=false;
+                if(!SameSource(prior)){prior.Unavailable=true;deck.Hand.Remove(prior);deck.Unresolved.Add(prior);continue;}
+                var f=Frame();
+                if(!Prepare(prior,f,true,phase))continue;
+                if(phase=="draw")Lifecycle(prior,prior.Draw,"draw");
+                if(phase=="drop"&&Lifecycle(prior,prior.Drop,"drop"))
+                {
+                    deck.Hand.Remove(prior);deck.Revision++;
+                    if(!prior.Burn||prior.Config?.Vars.GetValueOrDefault("NeedRemove","False")!="True")deck.Discard.Add(prior);
+                }
+            }
+            Draw(5);
             while(budget>0&&Live())
             {
-                var card=deck.Hand.FirstOrDefault(x=>x.Price<=deck.Energy);if(card==null)break;
+                RoleProgramFrame? approved=null;RoleDeckCard? card=null;
+                foreach(var candidate in deck.Hand.ToArray())
+                {
+                    var frame=Frame();frame.Card=candidate;
+                    if(candidate.Held||!Prepare(candidate,frame,true)||RolePrice(candidate,p.Status)>deck.Energy||
+                        candidate.Config?.Vars.GetValueOrDefault("Usable","True") is "False" or "0")continue;
+                    frame.Selected=RoleTargets(candidate,frame);
+                    try{RequireRoleOwners(candidate,frame,"PreUseScript","UseScript");}
+                    catch(RoleOwnerPending reason){Hold(candidate,reason,"play");continue;}
+                    approved=frame;card=candidate;break;
+                }
+                if(card==null)break;
                 deck.Hand.Remove(card);
                 if(!SameSource(card)){log("event=companion.role-card-excluded reason=definition-changed card="+card.Id);Draw(1);continue;}
-                budget--;deck.Energy-=card.Price;Invoke(card,card.Use,true);
+                int price=RolePrice(card,p.Status);budget--;deck.Energy-=price;deck.Revision++;
+                try{Invoke(card,card.Use,true,approved);}
+                catch(Exception e){card.Unavailable=true;log("event=companion.role-play-partial unit="+p.InstanceId+" card="+card.Id+" reason="+e.GetBaseException().Message);continue;}
                 if(card.Recycle)deck.Hand.Add(card);else if(card.Ouroboros&&!card.Burn)deck.Draw.Insert(0,card);else if(!card.Burn)deck.Discard.Add(card);
-                log("event=companion.role-played unit="+p.InstanceId+" player="+deck.Owner+" source="+actor.Data.Step+" round="+deck.Round+" card="+card.Id+" debit="+card.Price+" power="+deck.Energy);
+                log("event=companion.role-played unit="+p.InstanceId+" player="+deck.Owner+" source="+actor.Data.Step+" round="+deck.Round+" card="+card.Id+" debit="+price+" power="+deck.Energy);
             }
-            foreach(var card in deck.Hand.Where(x=>!x.Retain).ToArray())
-            {deck.Hand.Remove(card);if(!SameSource(card))continue;Invoke(card,card.Drop);deck.Discard.Add(card);}
+            foreach(var card in deck.Hand.Where(x=>!x.Retain&&!x.Held).ToArray())
+            {
+                bool available=SameSource(card)&&!card.Unavailable&&Lifecycle(card,card.Drop,"drop");
+                if(card.Held)continue;
+                deck.Hand.Remove(card);deck.Revision++;
+                if(available&&(!card.Burn||card.Config?.Vars.GetValueOrDefault("NeedRemove","False")!="True"))deck.Discard.Add(card);
+            }
         }
         catch(Exception ex){RoleIssue(actor.Data.Play,ex.GetBaseException().Message);}
         finally{deck.Playing=false;}
