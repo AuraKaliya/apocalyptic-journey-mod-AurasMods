@@ -1,6 +1,8 @@
 using System;
 using System.Text;
 using Aura.Core.Api.Companions;
+using Aura.Core.Api.Combat.Effects;
+using Aura.Core.Api.Registration;
 using Aura.Core.Api.Content;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Operations;
@@ -23,6 +25,10 @@ internal static class FamiliarTraining
         var json=new UTF8Encoding(false,true).GetString(bytes.Value).TrimStart('\uFEFF');
         var source=api.Value.Register(new FamiliarTrainingPlan("Familiars","1",json));
         if(!source.IsSuccess)return Result<Unit>.Failure(source.Error);
+        var hooks=session.GetService<IRegistrationApi>();if(!hooks.IsSuccess)return Result<Unit>.Failure(hooks.Error);
+        var die=hooks.Value.RegisterHook(new HookDeclaration("FamiliarDie",runtime,"FamiliarDie","1"),PersonalDicePoints.Adjust,
+            context=>api.Value.GetRunEffectAmount(context.Snapshot.Adventure,"Terrias/Familiars","RunDiceBonus"));
+        if(!die.IsSuccess)return Result<Unit>.Failure(die.Error);
         var extra=FamiliarRewardChoices.Register(session,runtime,api.Value);if(!extra.IsSuccess)return extra;
         foreach(var spec in new[]{
             new FamiliarHitRule("Terrias/Familiars","FirstDamageTargetBuffPerRound","1",FamiliarHitBenefit.FirstHitAddsStatus),

@@ -858,3 +858,7 @@ Companions.FamiliarTraining 提供 IFamiliarTrainingApi。提供者登记已发�
 ## 原玩家行动与使魔出发效果
 
 `IFamiliarTrainingApi.GetRunEffects(scope, plan)` 接受本人当前冒险或它的真实战斗，返回出发时已获的祝福、该祝福内的效果序号、原值和只读参数。缺少原个人文件、房间准入或原版规则时返回具名错误。`ICareerOriginalPlayerAction.PlayerTurn` 提供付款时已确认的原玩家回合号；在 `ActionCommitted` 回调中，`FirstCommittedAction` 表示本笔是同一原玩家该轮第一次真实提交。`ICareerLocalBody.IncreaseBodyMaximum` 在原角色和活体仍匹配时增加当前生命上限并调用宿主状态刷新。[使魔培养契约](../../src/Core/Public/Companions/Familiars/FamiliarTraining.cs) · [原行动契约](../../src/Core/Public/Combat/Careers/CareerRules.cs) · [晨星与灵光](../Terrias内容/使魔个人培养与最终祝福.md#灵光摘星与每-30-点星辉)
+
+### 一次实际掷骰的个人调整
+
+`PersonalDicePoints.Adjust` 通过 `IRegistrationApi.RegisterHook` 接受合法原骰的一次性数值变更。`PersonalDieRoll` 带原冒险和可用战斗、本人、骰种、原技能、原结果及加值。每个提供者按来源返回有符号增量，Core 对成功项求和并一次写回结果与加值两列，溢出保留原结果并记原因。第三方祝福和原角色的数值或检定牌可共用该时点。快照随本次原掷骰结束，注册随模块关闭。通过数值和检定两种真实调用检查，原人数值骰、同批多个原骰和异步登记的原监听各有对应的执行器。[玩家算法](../Terrias内容/使魔个人培养与最终祝福.md)

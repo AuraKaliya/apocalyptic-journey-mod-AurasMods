@@ -25,9 +25,12 @@ internal sealed partial class CareerRuleService
         internal RoleTable Role = null!;
         internal ScopeRef Battle;
         internal CareerMoment Kind;
+        internal ScopeRef Adventure;
+        internal MapManager? OriginalMap;
+        internal ScriptExecutor Source=null!;
     }
 
-    private static void BeforeMilestoneRoll(ScriptExecutor.DiceWrapper __instance, out RollSource? __state)
+    private static void IdentifyMilestoneRoll(ScriptExecutor.DiceWrapper __instance, out RollSource? __state)
     {
         __state = null;
         var proof = diceRequest;
@@ -36,19 +39,33 @@ internal sealed partial class CareerRuleService
         var fight = FightManager.Instance;
         var role = RoleTable.Instance;
         var body = FightPlayer.Instance?.Status;
-        if (proof == null || !ReferenceEquals(proof.Item2, __instance) || !ReferenceEquals(proof.Item1.Self, body) ||
-            !ReferenceEquals(scriptSource, proof.Item1) || service == null || !service.cards.Current.HasValue || fight == null || fight.IsFake || body == null ||
-            role == null || role.Id != service.scopes.LocalPlayer.Id || body.InstanceId != role.Id ||
-            role.Career?.scriptExecutor is not ScriptExecutor career || !ReferenceEquals(career.Self, body) ||
-            !ReferenceEquals(fight.CheckDice, __instance) && !ReferenceEquals(fight.DefaultDice, __instance)) return;
-        __state = new RollSource { Fight = fight, Role = role, Body = body, Career = career, Battle = service.cards.Current.Value,
-            Kind = ReferenceEquals(fight.CheckDice, __instance) ? CareerMoment.CheckDiceRolled : CareerMoment.ValueDiceRolled };
+        if(proof==null||!ReferenceEquals(proof.Item2,__instance)||!ReferenceEquals(scriptSource,proof.Item1)||service==null||
+            role==null||role.Id!=service.scopes.LocalPlayer.Id||service.scopes.OfKind(ScopeKind.Adventure).Cast<ScopeRef?>().SingleOrDefault() is not ScopeRef adventure||
+            !service.scopes.IsLive(adventure))return;
+        if(service.cards.Current is not ScopeRef battle)
+        {
+            if(fight?.IsFake==true||MapManager.Instance==null||RoleTable.Instance!=role||!OwnedMapScript(role,proof.Item1))return;
+            __state=new RollSource{Role=role,Source=proof.Item1,Adventure=adventure,OriginalMap=MapManager.Instance,Kind=CareerMoment.ValueDiceRolled};
+            return;
+        }
+        if(fight==null||fight.IsFake||body==null||!ReferenceEquals(proof.Item1.Self,body)||role.Id!=body.InstanceId||
+            role.Career?.scriptExecutor is not ScriptExecutor career||!ReferenceEquals(career.Self,body)||
+            !ReferenceEquals(fight.CheckDice,__instance)&&!ReferenceEquals(fight.DefaultDice,__instance))return;
+        __state=new RollSource{Fight=fight,Role=role,Body=body,Career=career,Source=proof.Item1,Adventure=adventure,Battle=battle,
+            Kind=ReferenceEquals(fight.CheckDice,__instance)?CareerMoment.CheckDiceRolled:CareerMoment.ValueDiceRolled};
     }
 
-    private static void AfterMilestoneRoll(RollSource? __state, Dice.State __result)
+    private static void ApplyMilestoneRoll(RollSource? __state, Dice.State __result)
     {
         var service = CareerScriptBridge.Current;
-        if (__state == null || __result == null || service == null || !service.scopes.IsLive(__state.Battle) ||
+        if(__state==null||__result==null||service==null||!service.scopes.IsLive(__state.Adventure))return;
+        if(__state.OriginalMap!=null)
+        {
+            if(ReferenceEquals(__state.Role,RoleTable.Instance)&&ReferenceEquals(MapManager.Instance,__state.OriginalMap)&&OwnedMapScript(__state.Role,__state.Source))
+                service.ApplyPersonalDice(__state,__result);
+            return;
+        }
+        if (!service.scopes.IsLive(__state.Battle) ||
             !service.cards.Current.Equals(__state.Battle) || !ReferenceEquals(__state.Role, RoleTable.Instance) ||
             !ReferenceEquals(__state.Body,FightPlayer.Instance?.Status) || !ReferenceEquals(__state.Fight,FightManager.Instance)) return;
         foreach (var d in service.declarations.Values.Where(x => x.Spec.Milestones.Count > 0)
@@ -62,6 +79,7 @@ internal sealed partial class CareerRuleService
             catch (Exception e) { service.RankWarn(__state.Battle, "本源骰子　" + e.GetBaseException().Message); }
             finally { turn.Closed = true; }
         }
+        service.ApplyPersonalDice(__state,__result);
     }
 
     [ThreadStatic] private static ScriptExecutor? scriptSource;
@@ -114,8 +132,9 @@ internal sealed partial class CareerRuleService
     private static void ExitLuaDice(bool __state) => readingLuaDice = __state;
     private static void OwnedDice(ScriptExecutor __instance, ScriptExecutor.DiceWrapper __result)
     {
-        if (scriptSource != null && ReferenceEquals(scriptSource, __instance) && __result != null && (readingLuaDice || readingCheckDice))
-            diceRequest = Tuple.Create(__instance,__result);
+        if(__result==null)return;
+        if(readingLuaDice)CareerScriptBridge.Current?.RememberLuaDie(__instance,__result);
+        if(readingCheckDice&&ReferenceEquals(scriptSource,__instance))diceRequest=Tuple.Create(__instance,__result);
     }
     private static void SuspendDice(out DiceFrame __state)
     { __state = new DiceFrame { Previous = scriptSource, Request = diceRequest, Check = readingCheckDice }; diceRequest = null; scriptSource = null; readingCheckDice = false; }

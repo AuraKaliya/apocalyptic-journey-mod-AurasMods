@@ -91,7 +91,7 @@ namespace Aura.Core.Hosting.Modules
             Files = new SystemFileStore(dataRoot, Operations);
             NetworkActions=new NetworkActionService(Scopes,Operations,log);
             var points = new RegistrationPoint[] { CoreLifecyclePoints.BeforeBattleOpen, CoreLifecyclePoints.AfterOpen,
-                CoreLifecyclePoints.AfterClose, ShopPoints.BeforeShelf, ShopPoints.BeforeTrade, ShopPoints.AfterTrade,
+                CoreLifecyclePoints.AfterClose, ShopPoints.BeforeShelf, ShopPoints.BeforeTrade, ShopPoints.AfterTrade, PersonalDicePoints.Adjust,
                 CombatEffectPoints.DamageInput, CombatEffectPoints.DamageApplication, CombatEffectPoints.DamageSettled,
                 CombatEffectPoints.HealSettled, CombatEffectPoints.BuffSettled, CombatEffectPoints.ActionSettled, CombatEffectPoints.UnitRetired };
             Registrations = new RegistrationRegistry(Scopes.Contains, log, points.Concat(BattleRewardPoints.All).Concat(CombatCardPoints.All)
@@ -104,7 +104,7 @@ namespace Aura.Core.Hosting.Modules
             Cards.AttachNetwork(NetworkActions);
             CardWallets=new Adventure.Wallets.CardWalletService(Scopes,Cards,NetworkActions,Operations,dataRoot,log);
             Familiars=new FamiliarSelectionService(Scopes,NetworkActions,Operations,log);
-            Careers=new Combat.Careers.CareerRuleService(Scopes,Cards,NetworkActions,Operations,log);
+            Careers=new Combat.Careers.CareerRuleService(Scopes,Cards,NetworkActions,Operations,log){DiceRegistrations=Registrations};
             Effects = new CombatEffectsService(Scopes, Operations, Registrations, Random, log);
             Simulation = new SimulationService(Scopes);
             var combatFacts=Effects.Bind(host);

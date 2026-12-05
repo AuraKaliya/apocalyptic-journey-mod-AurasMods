@@ -52,7 +52,7 @@ namespace Aura.Core.Combat.Careers
                 string key="native-die/"+TradeIdentity(step);
                 if(active.Values.TryGetValue(key,out int prior))return prior;
                 var die=executor.CheckDice??throw new InvalidOperationException("The original native check die is unavailable.");
-                int outcome=die.Roll().Value;
+                int outcome=RollFromSource(die,null,executor).Value;
                 active.Values.Add(key,outcome);
                 host.log("event=career.native-die operation="+key+" player="+Player.Id+" outcome="+outcome);
                 return outcome;

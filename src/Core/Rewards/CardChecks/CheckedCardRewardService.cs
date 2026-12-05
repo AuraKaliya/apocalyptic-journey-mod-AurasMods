@@ -139,7 +139,7 @@ internal sealed partial class CheckedCardRewardService : IDisposable
                 {
                     doc=new PersonalCheckedReward{Id=id,Save=save,Actor=actor,Host=authority,Play=p.Play,Rule=r.Signature,Step=step,Physical=p.Cost.InstanceId,Profile=profile};
                     CheckedRewardJournal.Save(root,doc);
-                    int die=exec.CheckDice.Roll().Value;
+                    int die=Aura.Core.Combat.Careers.CareerRuleService.RollFromSource(exec.CheckDice,null,exec).Value;
                     var draw=new CheckedRewardDraw{Roll=die,Pool=CheckedRewardOrder.Hash("unchecked")};
                     if(die>=r.Spec.Threshold)
                     {

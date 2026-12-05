@@ -57,9 +57,13 @@ internal sealed partial class CareerRuleService
         milestoneHooks.Patch(AccessTools.Method(typeof(GameServer), nameof(GameServer.ReceiveRoleTable)), prefix: preserve);
         milestoneHooks.Patch(AccessTools.Method(typeof(GameSaveManager), nameof(GameSaveManager.UpdateRoles)), prefix: preserve);
         AttachMilestoneOrigins(milestoneHooks);
+        AttachCompiledDice(milestoneHooks);
+        AttachLuaDieCalls(milestoneHooks);
         milestoneHooks.Patch(AccessTools.Method(typeof(ScriptExecutor.DiceWrapper), nameof(ScriptExecutor.DiceWrapper.Roll)),
             prefix: new HarmonyMethod(typeof(CareerRuleService), nameof(BeforeMilestoneRoll)),
-            postfix: new HarmonyMethod(typeof(CareerRuleService), nameof(AfterMilestoneRoll)));
+            postfix: new HarmonyMethod(typeof(CareerRuleService), nameof(AfterMilestoneRoll)) {priority=Priority.Last},
+            finalizer: new HarmonyMethod(typeof(CareerRuleService),nameof(LeaveDieDisplay)));
+        AttachDieDisplay(milestoneHooks);
         ModHookRegistry.AddAfter("RoleTable.VarsCheck", input =>
         {
             var world = CareerScriptBridge.Current;
