@@ -49,17 +49,20 @@ namespace Aura.Core.Api.Presentation
         public BattlefieldAtmosphere? Atmosphere {get;private set;}
         public IReadOnlyList<string> FollowingFrames {get;private set;}=Array.Empty<string>();
         public double FrameSeconds {get;private set;}
+        public IReadOnlyList<RoleAnimationTrack> RoleAnimations {get;private set;}=Array.Empty<RoleAnimationTrack>();
         public PresentationDefinition(string localId,string title,PresentationSlot slot,string subject,string resource,
             bool isDefault=false,int priority=0,double seconds=3)
         {LocalId=localId;Title=title;Slot=slot;Subject=subject;Resource=resource;IsDefault=isDefault;Priority=priority;Seconds=seconds;}
         /// <summary>Equally eligible released takes for the same selection. A personal occurrence freezes one take and falls back to the others if unavailable.</summary>
         public PresentationDefinition WithAlternatives(params string[] alternatives)=>new PresentationDefinition(LocalId,Title,Slot,Subject,Resource,IsDefault,Priority,Seconds)
-            {AlternativeResources=Array.AsReadOnly((alternatives??Array.Empty<string>()).ToArray()),Atmosphere=Atmosphere,FollowingFrames=FollowingFrames,FrameSeconds=FrameSeconds};
+            {AlternativeResources=Array.AsReadOnly((alternatives??Array.Empty<string>()).ToArray()),Atmosphere=Atmosphere,FollowingFrames=FollowingFrames,FrameSeconds=FrameSeconds,RoleAnimations=RoleAnimations};
         public PresentationDefinition WithAtmosphere(BattlefieldAtmosphere atmosphere)=>new PresentationDefinition(LocalId,Title,Slot,Subject,Resource,IsDefault,Priority,Seconds)
-            {AlternativeResources=AlternativeResources,Atmosphere=atmosphere,FollowingFrames=FollowingFrames,FrameSeconds=FrameSeconds};
+            {AlternativeResources=AlternativeResources,Atmosphere=atmosphere,FollowingFrames=FollowingFrames,FrameSeconds=FrameSeconds,RoleAnimations=RoleAnimations};
         /// <summary>The original Resource is frame zero. Following frames are ordered image addresses, including intentional repetitions. An incomplete sequence falls back as a unit.</summary>
         public PresentationDefinition WithIconFrames(double frameSeconds,params string[] followingFrames)=>new PresentationDefinition(LocalId,Title,Slot,Subject,Resource,IsDefault,Priority,Seconds)
-            {AlternativeResources=AlternativeResources,Atmosphere=Atmosphere,FrameSeconds=frameSeconds,FollowingFrames=Array.AsReadOnly((followingFrames??Array.Empty<string>()).ToArray())};
+            {AlternativeResources=AlternativeResources,Atmosphere=Atmosphere,FrameSeconds=frameSeconds,FollowingFrames=Array.AsReadOnly((followingFrames??Array.Empty<string>()).ToArray()),RoleAnimations=RoleAnimations};
+        public PresentationDefinition WithRoleAnimations(params RoleAnimationTrack[] tracks)=>new PresentationDefinition(LocalId,Title,Slot,Subject,Resource,IsDefault,Priority,Seconds)
+            {AlternativeResources=AlternativeResources,Atmosphere=Atmosphere,FrameSeconds=FrameSeconds,FollowingFrames=FollowingFrames,RoleAnimations=Array.AsReadOnly((tracks??Array.Empty<RoleAnimationTrack>()).ToArray())};
     }
     public enum OriginalSkillCompletion { SelectedDeckCardEnteredHand, HandCardTransformed }
     public static class PresentationSubjects

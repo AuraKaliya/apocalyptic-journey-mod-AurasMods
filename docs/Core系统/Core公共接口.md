@@ -895,3 +895,7 @@ Companions.FamiliarTraining 提供 IFamiliarTrainingApi。提供者登记已发�
 ### 本人原行动触发的临时补牌
 
 `IFamiliarTrainingApi` 的 `IFamiliarPaidHandApi` 扩展面以方案、效果名和修订注册、更新或撤回 `FamiliarPaidHandRule`。输入原提供者的物理标记、替代性的标签与临时费差、可抽稀有度、排除标签、所获牌标签和临时基础费。Core 在原卡付款时冻结资格，原提交后核实冒险实际选择，再按本人原回合开放一次。声明返回修订；同身份不同内容返回冲突，旧修订写入被拒。原手牌操作统一记录排队、改道、进入、拒绝或移除，补牌仍由原角色管理自己的牌堆。
+
+### 角色皮肤动作帧
+
+`PresentationDefinition.WithRoleAnimations` 在 `RoleSkin` 上登记完整动作。每条 `RoleAnimationTrack` 声明动作名、有序的 `PublishedResourceRef`、每帧秒数、循环及朝向。主立绘和每帧都有精确发布身份，动作图须在该主资源的依赖内。Core 按实际职业和本人选择取得整套资源，动作缺件时重新解析候选；所有者可以用已注册声明显式更新和撤回。原生枚举覆盖的动作在战斗实物上生效，队伍、职业详情与地图角色使用 Idle。第二个提供者可为另一职业登记自己的动作表，独立控制选项。 [随包皮肤及宿主接点](../AuraTools功能/随包角色动作皮肤.md)

@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "productId": "AuraTools",
-  "productVersion": "0.1.41",
+  "productVersion": "0.1.42",
   "requiredApi": {
-    "minInclusive": "0.1.87",
+    "minInclusive": "0.1.91",
     "maxExclusive": "0.2.0"
   },
   "modules": [
@@ -361,6 +361,42 @@
         "Presentation.Signals"
       ],
       "optionalCapabilities": []
+    },
+    {
+      "id": "Bundled.Skin.AmeliaSummer",
+      "assembly": "Runtime/AuraTools.Runtime.dll",
+      "entryType": "AuraTools.Presentation.BundledRoleSkins",
+      "dependsOn": [],
+      "requiredCapabilities": [
+        "Hosting.ModuleLifecycle",
+        "Content.Resources",
+        "Presentation.Signals"
+      ],
+      "optionalCapabilities": []
+    },
+    {
+      "id": "Bundled.Skin.WunaSummer",
+      "assembly": "Runtime/AuraTools.Runtime.dll",
+      "entryType": "AuraTools.Presentation.BundledRoleSkins",
+      "dependsOn": [],
+      "requiredCapabilities": [
+        "Hosting.ModuleLifecycle",
+        "Content.Resources",
+        "Presentation.Signals"
+      ],
+      "optionalCapabilities": []
+    },
+    {
+      "id": "Bundled.Skin.ColumbinaRestored",
+      "assembly": "Runtime/AuraTools.Runtime.dll",
+      "entryType": "AuraTools.Presentation.BundledRoleSkins",
+      "dependsOn": [],
+      "requiredCapabilities": [
+        "Hosting.ModuleLifecycle",
+        "Content.Resources",
+        "Presentation.Signals"
+      ],
+      "optionalCapabilities": []
     }
   ],
   "resources": [
@@ -467,6 +503,218 @@
     {
       "source": "src/resource/AuraTools/Resources/Media/Scenes/Feast/Roles/career_18/feast_cg.png",
       "target": "Resources/Media/Scenes/Feast/Roles/career_18/feast_cg.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Skins/career_1/summer_cool/Character.png",
+      "target": "Resources/Media/Skins/career_1/summer_cool/Character.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Skins/career_1/summer_cool/Attack/Attack_00.png",
+      "target": "Resources/Media/Skins/career_1/summer_cool/Attack/Attack_00.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Skins/career_1/summer_cool/Buff/Buff_00.png",
+      "target": "Resources/Media/Skins/career_1/summer_cool/Buff/Buff_00.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Skins/career_1/summer_cool/Debuff/Debuff_00.png",
+      "target": "Resources/Media/Skins/career_1/summer_cool/Debuff/Debuff_00.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Skins/career_1/summer_cool/Defend/Defend_00.png",
+      "target": "Resources/Media/Skins/career_1/summer_cool/Defend/Defend_00.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Skins/career_1/summer_cool/Hit/Hit_00.png",
+      "target": "Resources/Media/Skins/career_1/summer_cool/Hit/Hit_00.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Skins/career_1/summer_cool/Idle/matte_00001.png",
+      "target": "Resources/Media/Skins/career_1/summer_cool/Idle/matte_00001.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Skins/career_1/summer_cool/Idle/matte_00002.png",
+      "target": "Resources/Media/Skins/career_1/summer_cool/Idle/matte_00002.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Skins/career_1/summer_cool/Idle/matte_00003.png",
+      "target": "Resources/Media/Skins/career_1/summer_cool/Idle/matte_00003.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Skins/career_1/summer_cool/Idle/matte_00004.png",
+      "target": "Resources/Media/Skins/career_1/summer_cool/Idle/matte_00004.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Skins/career_1/summer_cool/Idle/matte_00005.png",
+      "target": "Resources/Media/Skins/career_1/summer_cool/Idle/matte_00005.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Skins/career_1/summer_cool/Idle/matte_00006.png",
+      "target": "Resources/Media/Skins/career_1/summer_cool/Idle/matte_00006.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Skins/career_1/summer_cool/Idle/matte_00007.png",
+      "target": "Resources/Media/Skins/career_1/summer_cool/Idle/matte_00007.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Skins/career_1/summer_cool/Skill/Skill_00.png",
+      "target": "Resources/Media/Skins/career_1/summer_cool/Skill/Skill_00.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Skins/career_1/summer_cool/Special/Special_00.png",
+      "target": "Resources/Media/Skins/career_1/summer_cool/Special/Special_00.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Skins/career_1/summer_cool/Special1/Special1_00.png",
+      "target": "Resources/Media/Skins/career_1/summer_cool/Special1/Special1_00.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Skins/career_1/summer_cool/Special2/Special2_00.png",
+      "target": "Resources/Media/Skins/career_1/summer_cool/Special2/Special2_00.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Skins/Terrias_wuna_wuna/summer_cool/Character.png",
+      "target": "Resources/Media/Skins/Terrias_wuna_wuna/summer_cool/Character.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Skins/Terrias_wuna_wuna/summer_cool/Attack/Attack_00.png",
+      "target": "Resources/Media/Skins/Terrias_wuna_wuna/summer_cool/Attack/Attack_00.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Skins/Terrias_wuna_wuna/summer_cool/Buff/Buff_00.png",
+      "target": "Resources/Media/Skins/Terrias_wuna_wuna/summer_cool/Buff/Buff_00.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Skins/Terrias_wuna_wuna/summer_cool/Debuff/Debuff_00.png",
+      "target": "Resources/Media/Skins/Terrias_wuna_wuna/summer_cool/Debuff/Debuff_00.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Skins/Terrias_wuna_wuna/summer_cool/Defend/Defend_00.png",
+      "target": "Resources/Media/Skins/Terrias_wuna_wuna/summer_cool/Defend/Defend_00.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Skins/Terrias_wuna_wuna/summer_cool/Hit/Hit_00.png",
+      "target": "Resources/Media/Skins/Terrias_wuna_wuna/summer_cool/Hit/Hit_00.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Skins/Terrias_wuna_wuna/summer_cool/Idle/Idle_00.png",
+      "target": "Resources/Media/Skins/Terrias_wuna_wuna/summer_cool/Idle/Idle_00.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Skins/Terrias_wuna_wuna/summer_cool/Idle/Idle_01.png",
+      "target": "Resources/Media/Skins/Terrias_wuna_wuna/summer_cool/Idle/Idle_01.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Skins/Terrias_wuna_wuna/summer_cool/Idle/Idle_02.png",
+      "target": "Resources/Media/Skins/Terrias_wuna_wuna/summer_cool/Idle/Idle_02.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Skins/Terrias_wuna_wuna/summer_cool/Idle/Idle_03.png",
+      "target": "Resources/Media/Skins/Terrias_wuna_wuna/summer_cool/Idle/Idle_03.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Skins/Terrias_wuna_wuna/summer_cool/Idle/Idle_04.png",
+      "target": "Resources/Media/Skins/Terrias_wuna_wuna/summer_cool/Idle/Idle_04.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Skins/Terrias_wuna_wuna/summer_cool/Idle/Idle_05.png",
+      "target": "Resources/Media/Skins/Terrias_wuna_wuna/summer_cool/Idle/Idle_05.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Skins/Terrias_wuna_wuna/summer_cool/Idle/Idle_06.png",
+      "target": "Resources/Media/Skins/Terrias_wuna_wuna/summer_cool/Idle/Idle_06.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Skins/Terrias_wuna_wuna/summer_cool/Idle/Idle_07.png",
+      "target": "Resources/Media/Skins/Terrias_wuna_wuna/summer_cool/Idle/Idle_07.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Skins/Terrias_wuna_wuna/summer_cool/Skill/Skill_00.png",
+      "target": "Resources/Media/Skins/Terrias_wuna_wuna/summer_cool/Skill/Skill_00.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Skins/Terrias_wuna_wuna/summer_cool/Special/Special_00.png",
+      "target": "Resources/Media/Skins/Terrias_wuna_wuna/summer_cool/Special/Special_00.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Skins/Terrias_wuna_wuna/summer_cool/Special1/Special1_00.png",
+      "target": "Resources/Media/Skins/Terrias_wuna_wuna/summer_cool/Special1/Special1_00.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Skins/Terrias_wuna_wuna/summer_cool/Special2/Special2_00.png",
+      "target": "Resources/Media/Skins/Terrias_wuna_wuna/summer_cool/Special2/Special2_00.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Skins/Terrias_columbina_columbina/DoByHand/Columbina.png",
+      "target": "Resources/Media/Skins/Terrias_columbina_columbina/DoByHand/Columbina.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Skins/Terrias_columbina_columbina/DoByHand/Attack/Attack_00.png",
+      "target": "Resources/Media/Skins/Terrias_columbina_columbina/DoByHand/Attack/Attack_00.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Skins/Terrias_columbina_columbina/DoByHand/Buff/Buff_00.png",
+      "target": "Resources/Media/Skins/Terrias_columbina_columbina/DoByHand/Buff/Buff_00.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Skins/Terrias_columbina_columbina/DoByHand/Debuff/Debuff_00.png",
+      "target": "Resources/Media/Skins/Terrias_columbina_columbina/DoByHand/Debuff/Debuff_00.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Skins/Terrias_columbina_columbina/DoByHand/Defend/Defend_00.png",
+      "target": "Resources/Media/Skins/Terrias_columbina_columbina/DoByHand/Defend/Defend_00.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Skins/Terrias_columbina_columbina/DoByHand/Hit/Hit_00.png",
+      "target": "Resources/Media/Skins/Terrias_columbina_columbina/DoByHand/Hit/Hit_00.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Skins/Terrias_columbina_columbina/DoByHand/Idle/frame_01.png",
+      "target": "Resources/Media/Skins/Terrias_columbina_columbina/DoByHand/Idle/frame_01.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Skins/Terrias_columbina_columbina/DoByHand/Idle/frame_02.png",
+      "target": "Resources/Media/Skins/Terrias_columbina_columbina/DoByHand/Idle/frame_02.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Skins/Terrias_columbina_columbina/DoByHand/Idle/frame_03.png",
+      "target": "Resources/Media/Skins/Terrias_columbina_columbina/DoByHand/Idle/frame_03.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Skins/Terrias_columbina_columbina/DoByHand/Idle/frame_04.png",
+      "target": "Resources/Media/Skins/Terrias_columbina_columbina/DoByHand/Idle/frame_04.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Skins/Terrias_columbina_columbina/DoByHand/Idle/frame_05.png",
+      "target": "Resources/Media/Skins/Terrias_columbina_columbina/DoByHand/Idle/frame_05.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Skins/Terrias_columbina_columbina/DoByHand/Idle/frame_06.png",
+      "target": "Resources/Media/Skins/Terrias_columbina_columbina/DoByHand/Idle/frame_06.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Skins/Terrias_columbina_columbina/DoByHand/Idle/frame_07.png",
+      "target": "Resources/Media/Skins/Terrias_columbina_columbina/DoByHand/Idle/frame_07.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Skins/Terrias_columbina_columbina/DoByHand/Idle/frame_08.png",
+      "target": "Resources/Media/Skins/Terrias_columbina_columbina/DoByHand/Idle/frame_08.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Skins/Terrias_columbina_columbina/DoByHand/Skill/Skill_00.png",
+      "target": "Resources/Media/Skins/Terrias_columbina_columbina/DoByHand/Skill/Skill_00.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Skins/Terrias_columbina_columbina/DoByHand/Special/Special_00.png",
+      "target": "Resources/Media/Skins/Terrias_columbina_columbina/DoByHand/Special/Special_00.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Skins/Terrias_columbina_columbina/DoByHand/Special1/Special1_00.png",
+      "target": "Resources/Media/Skins/Terrias_columbina_columbina/DoByHand/Special1/Special1_00.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Media/Skins/Terrias_columbina_columbina/DoByHand/Special2/Special2_00.png",
+      "target": "Resources/Media/Skins/Terrias_columbina_columbina/DoByHand/Special2/Special2_00.png"
     }
   ]
 }

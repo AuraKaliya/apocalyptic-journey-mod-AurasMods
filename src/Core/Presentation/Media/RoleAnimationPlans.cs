@@ -1,0 +1,47 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Aura.Core.Api.Content;
+using Aura.Core.Api.Hosting;
+using Aura.Core.Api.Operations;
+using Aura.Core.Api.Presentation;
+using UnityEngine;
+
+namespace Aura.Core.Presentation.Media;
+
+internal sealed partial class MediaService
+{
+    private static bool ValidRoleAnimations(PresentationDefinition spec)
+    {
+        var tracks=spec.RoleAnimations;if(tracks.Count==0)return true;
+        return spec.Slot==PresentationSlot.RoleSkin&&tracks.Count<=32&&spec.AlternativeResources.Count==0&&
+            tracks.All(t=>t!=null&&Id(t.State)&&t.Frames.Count is >0 and <=128&&t.FrameSeconds>=.025&&t.FrameSeconds<=10&&
+                t.Frames.All(f=>f.Version!=null&&Address(f.Id.ToString())&&f.Sha256?.Length==64&&f.Sha256.All(Uri.IsHexDigit)))&&
+            tracks.Select(t=>t.State).Distinct(StringComparer.Ordinal).Count()==tracks.Count&&tracks.Any(t=>t.State=="Idle")&&tracks.Sum(t=>t.Frames.Count)<=512;
+    }
+    internal bool HasRoleAnimations(Asset option)=>definitions.TryGetValue(option.Id,out var d)&&d.Spec.RoleAnimations.Count!=0;
+    internal sealed class RoleSet
+    {
+        internal Asset Portrait=null!;
+        internal IReadOnlyList<RoleAnimationTrack> Tracks=null!;
+        internal readonly Dictionary<PublishedResourceRef,Asset> Frames=new();
+        internal readonly Dictionary<string,Sprite[]> Sprites=new(StringComparer.Ordinal);
+    }
+    internal Result<RoleSet> RoleFrames(ScopeRef scope,Asset primary)
+    {
+        if(!definitions.TryGetValue(primary.Id,out var decl)||decl.Spec.RoleAnimations.Count==0)return Fail<RoleSet>(CoreErrorCode.SourceUnavailable,"缺少该角色的动作帧声明。");
+        var root=content.GetPublishedResource(owner,primary.Resource,scope);
+        if(root==null||root.Identity.Sha256!=primary.Digest||root.Identity.Version.ToString()!=primary.Version)return Fail<RoleSet>(CoreErrorCode.SourceUnavailable,"角色皮肤预览原件已换版。");
+        var refs=new HashSet<PublishedResourceRef>(root.Descriptor.Dependencies);
+        var plan=new RoleSet{Portrait=primary,Tracks=decl.Spec.RoleAnimations};
+        foreach(var id in plan.Tracks.SelectMany(t=>t.Frames).Distinct())
+        {
+            if(!refs.Contains(id))return Fail<RoleSet>(CoreErrorCode.SourceUnavailable,"动作帧未列入这份皮肤的发布依赖。");
+            var item=content.ResourceStore.Dependency(id);
+            if(!item.IsSuccess||item.Value.Descriptor.Kind!=ResourceKind.Image)return Fail<RoleSet>(CoreErrorCode.SourceUnavailable,"缺少指定版本的角色动作帧。");
+            var file=content.ResourceStore.PresentationFile(item.Value);if(!file.IsSuccess)return Result<RoleSet>.Failure(file.Error);
+            plan.Frames[id]=new Asset{Id=primary.Id,Resource=id.Id.ToString(),Kind=nameof(ResourceKind.Image),Version=id.Version.ToString(),Digest=id.Sha256,Path=file.Value,Seconds=primary.Seconds};
+        }
+        return Result<RoleSet>.Success(plan);
+    }
+}
