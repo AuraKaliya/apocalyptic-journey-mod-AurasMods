@@ -60,6 +60,7 @@ namespace Aura.Core.Companions
             public string Token="",Native="",Definition="",Owner="",Controller="",Individual="",OriginIndividual="",Collection="",DeploymentRule="",Species="",Fingerprint="",Previous="",Play="",Step="",SourceCard="";
             public string Borrowed="",BorrowDefinition="",ExitId="",Detail="",ControlLease="";
             public string ControlOrigin="",FormOrigin="";
+            public SortedDictionary<string,int> RoleSkillClock=new(StringComparer.Ordinal);
             public string RoleCareer="",RoleSource="",RoleModel="",RoleName="",RoleDeck="",RoleWriter="";
             public string CarryId="";
             public long Revision,Sequence;
@@ -316,7 +317,7 @@ namespace Aura.Core.Companions
                 var check=actor.CheckRead(battle);if(!check.IsSuccess)return Result<IReadOnlyList<CompanionDeployment>>.Failure(check.Error);
                 return Result<IReadOnlyList<CompanionDeployment>>.Success(w.actors.Values.Where(a=>a.Unit.Battle.Equals(battle)&&!a.Data.Retired&&a.Data.Individual.Length>0)
                     .Select(a=>new CompanionDeployment(a.Data.Token,a.Data.Previous.Length==0?null:a.Data.Previous,a.Data.Fingerprint,a.Data.Collection,a.Data.Individual,
-                        a.Data.Revision,w.Projection(a)){SetStatuses=ReadSetStatuses(a.Data)}).ToArray());
+                        a.Data.Revision,w.Projection(a)){SetStatuses=ReadSetStatuses(a.Data),RoleSkillCooldowns=new System.Collections.ObjectModel.ReadOnlyDictionary<string,int>(new SortedDictionary<string,int>(a.Data.RoleSkillClock,StringComparer.Ordinal))}).ToArray());
             }
             public Result<CompanionIntent> GetUnitIntent(CombatUnitRef unit)
             {

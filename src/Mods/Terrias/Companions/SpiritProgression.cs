@@ -153,6 +153,9 @@ internal static class SpiritProgression
                 foreach(var status in body.SetStatuses)
                     rows.Add(new ViewComponent("Set"+body.Id+status.Effect.Split('/').Last(),ComponentKind.Text,
                         SpiritArtifactWishes.SetLabel(status.Effect)+"　"+status.Current+" / "+status.Maximum));
+            if(deployed.IsSuccess)foreach(var unit in deployed.Value.Where(d=>d.Projection.Owner.Equals(scopes.LocalPlayer)))
+                foreach(var clock in unit.RoleSkillCooldowns)
+                    rows.Add(new ViewComponent("Clock"+unit.Id+clock.Key,ComponentKind.Text,"投影 "+clock.Key+"　"+(clock.Value==0?"就绪":"冷却 "+clock.Value+" 轮")));
             var cardUnits=deployed.IsSuccess?deployed.Value.Where(x=>x.Collection==Collection).Select(x=>x.Projection.Unit.InstanceId).ToHashSet():new HashSet<string>();
             var units=projections.GetUnits(ctx.Scope);
             if(units.IsSuccess)foreach(var unit in units.Value.Where(u=>u.Owner.Equals(scopes.LocalPlayer)))

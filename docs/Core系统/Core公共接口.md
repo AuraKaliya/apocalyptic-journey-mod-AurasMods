@@ -988,3 +988,5 @@ Companions.FamiliarTraining 提供 IFamiliarTrainingApi。提供者登记已发�
 ### 本机原生战斗开场
 
 从演出服务取得 `IBattleOpeningApi`。`RegisterBattleOpening` 声明提供者自己的个人开关、优先级、是否介绍伙伴、开场延时及上下遮幅比例。相同身份和内容可以共持，显式更新与注销校验修订。若同优先级声明有多个，本机记录冲突并沿用仍有效的上次选择。每次持有一份已经发生的本机原生就绪调用，实际流程仍由房间宿主等待所有原参与者；缺场、超时及退出状态均可在 `presentation.battle-opening-*` 日志核对。 [战斗开场导演](../Terrias内容/战斗开场导演.md)
+
+职业投影的 `ICompanionBattleApi.GetDeployments` 可读取 `RoleSkillCooldowns`。键为入组且在召唤者原付款时已登记的技能牌定义，值为该投影独立剩余的原开轮数。零表示这项冷却已满足，缺键表示原技能尚未登记。原生真人、普通伙伴及其他玩家的私人牌组仍通过各自的宿主执行席处理。[职业牌与队友抽牌](../Terrias内容/魔女投影与原生伙伴行动.md)

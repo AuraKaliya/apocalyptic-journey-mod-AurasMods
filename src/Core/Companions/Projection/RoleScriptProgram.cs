@@ -222,12 +222,34 @@ internal sealed partial class CompanionProjectionService
         var f=roleProgram;if(f==null||!ReferenceEquals(f.Executor,executor))return false;
         if(!f.Live())throw new InvalidOperationException("原职业投影行动已结束。");
         if(!int.TryParse(value,out int amount))throw new InvalidOperationException("投影牌组操作的实值不是整数。");
-        if(executor.Object.Any(s=>!ReferenceEquals(s,f.Actor)))throw new InvalidOperationException("当前投影无法替另一持有者操作牌组。");
-        if(verb=="draw")f.Draw(Math.Clamp(amount,0,64));
-        else
+        var selected=executor.Object.Distinct().ToArray();
+        if(selected.Any(s=>!ReferenceEquals(RoleBody(s.InstanceId),s)))throw new RoleOwnerPending("原虚拟牌选中的身体已更换。",true);
+        var players=selected.Where(u=>u is StatusManager s&&s.fatherObject is FightPlayer or OtherPlayer).ToArray();
+        if(players.Any(p=>!NativeCanRoute(p)))throw new RoleOwnerPending("无法定位原友方玩家的抽牌或能量所有者。",true);
+        if(selected.Contains(f.Actor))
         {
-            int after=(int)Math.Clamp(verb=="set"?amount:(long)f.Deck.Energy+amount,0,f.Deck.MaxEnergy);
-            if(after!=f.Deck.Energy){f.Deck.Energy=after;f.Deck.Revision++;}
+            if(verb=="draw")f.Draw(Math.Clamp(amount,0,64));
+            else
+            {
+                int after=(int)Math.Clamp(verb=="set"?amount:(long)f.Deck.Energy+amount,0,f.Deck.MaxEnergy);
+                if(after!=f.Deck.Energy){f.Deck.Energy=after;f.Deck.Revision++;}
+            }
+        }
+        if(players.Length!=0)
+        {
+            // Let the original ForEachObject deliver to the authenticated physical player on each endpoint.
+            // Its reentry and any scripts triggered by the player's real draw must keep native ownership.
+            var previous=executor.Object;var status=executor.status;var target=executor.Target;var previousFrame=roleProgram;
+            try
+            {
+                if(!f.Live()||players.Any(p=>!ReferenceEquals(RoleBody(p.InstanceId),p)||!NativeCanRoute(p)))
+                    throw new RoleOwnerPending("发放前原玩家或原回合已退出。",true);
+                roleProgram=null;executor.Object=players.ToList();executor.status=null!;executor.Target=players[0];
+                if(verb=="draw")executor.DrawCount(value);
+                else if(verb=="set")executor.SetPower(value);
+                else executor.ChangePower(value);
+            }
+            finally{executor.Object=previous;executor.status=status;executor.Target=target;roleProgram=previousFrame;}
         }
         return true;
     }

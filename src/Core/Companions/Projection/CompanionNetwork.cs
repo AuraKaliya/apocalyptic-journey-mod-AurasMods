@@ -127,7 +127,8 @@ namespace Aura.Core.Companions
                 if(item.Key.StartsWith("unit/",StringComparison.Ordinal))
                 {
                     var d=JsonConvert.DeserializeObject<WireUnit>(item.Value);
-                    if(d==null||!Named(d.Token)||!Named(d.Native)||item.Key!="unit/"+d.Token)continue;
+                    if(d==null||!Named(d.Token)||!Named(d.Native)||item.Key!="unit/"+d.Token || d.RoleSkillClock==null ||
+                        d.RoleSkillClock.Count>512||d.RoleSkillClock.Any(k=>!Named(k.Key)||k.Value<0))continue;
                     var key=(scope,d.Native);var token=(scope,d.Token);
                     if(d.Retired)
                     {

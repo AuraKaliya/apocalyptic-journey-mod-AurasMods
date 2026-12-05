@@ -19,6 +19,8 @@ namespace Aura.Core.Companions
         {
             public string Career="",Source="",Grant="",TemplateSource="",Issue="";
             public int Batch;
+            public string? ClockCard;
+            public int? Remaining;
         }
         private sealed class RoleFace
         {
@@ -62,7 +64,11 @@ namespace Aura.Core.Companions
         }
         private static readonly System.Reflection.FieldInfo NativeBatch=HarmonyLib.AccessTools.Field(typeof(FightManager),"lastConsumedActionIntentBatchRevision");
         private static int BatchOf(FightManager fight)=>(int)NativeBatch.GetValue(fight);
-        private static string RoleProof(string declaration,RoleInput p)=>Hash(declaration,p.Career,p.Source,p.Grant,p.TemplateSource,p.Issue,Invariant(p.Batch));
+        private static string RoleProof(string declaration,RoleInput p)
+        {
+            string original=Hash(declaration,p.Career,p.Source,p.Grant,p.TemplateSource,p.Issue,Invariant(p.Batch));
+            return p.ClockCard==null && p.Remaining==null ? original : Hash(original,p.ClockCard??"",p.Remaining.HasValue?Invariant(p.Remaining.Value):"absent");
+        }
         private static string PhysicalIssue(string roomId,long membership,string owner,string grant,string physical)=>
             Hash("companion-role-issued-card",roomId,Invariant(membership),owner,grant,physical);
         private static string RowHash(IDictionary<string,string> data)=>Hash(JsonConvert.SerializeObject(data.OrderBy(r=>r.Key,StringComparer.Ordinal)
@@ -121,6 +127,11 @@ namespace Aura.Core.Companions
                 }
                 var input=new RoleInput{Grant=origin,Career=face.Career,Source=face.Source,TemplateSource=InstalledCard(template),Batch=BatchOf(fight),
                     Issue=PhysicalIssue(member.RoomId,member.Generation,owner.Id,origin,originalIssue)};
+                if(!grants && VerifiedClockCard(role) is {} clockCard)
+                {
+                    input.ClockCard=clockCard;
+                    if(role.SkillTime?.TryGetValue(clockCard,out var remaining)==true)input.Remaining=Math.Max(0,remaining);
+                }
                 localRoleInputs[(scope,play)]=new LocalRoleCard{Input=input,Face=face,Fight=fight,Body=body,Owner=role,Template=template,
                     Room=member.RoomId,Membership=member.Generation,Deadline=DateTime.UtcNow.AddSeconds(30),PlannedPhysical=originalIssue};
                 return RoleProof(effect.Signature,input);
@@ -143,6 +154,8 @@ namespace Aura.Core.Companions
                 var face=ReadRoleFace(role);string template=grants?spec.RoleCardTemplate!:spec.CardDefinition;
                 if(input.Source!=face.Source||input.Career!=face.Career||InstalledCard(template)!=input.TemplateSource)
                     throw new InvalidOperationException("受理时的职业或衍生卡原件已更换。");
+                if(input.ClockCard!=(grants?null:VerifiedClockCard(role)) || input.Remaining<0 || input.ClockCard==null&&input.Remaining.HasValue)
+                    return Fail<Unit>(CoreErrorCode.InvalidInput,"原付款凭据的技能计时键与本人当前生效的原职业不匹配。");
                 if(grants)return input.Grant==play.PlayId?Ok():Fail<Unit>(CoreErrorCode.InvalidInput,"发牌原单不匹配。");
                 if(!roleOffers.TryGetValue((c.Scope,c.Player.Id,input.Grant),out var offer)||offer.Definition!=template||offer.Face.Source!=input.Source||
                     offer.Issue!=input.Issue||offer.Room!=room||offer.Membership!=roomGeneration||!ReferenceEquals(offer.OriginalBody,RoleBody(c.Player.Id)))
@@ -165,7 +178,7 @@ namespace Aura.Core.Companions
             }
             var issued=roleOffers[(c.Scope,c.Player.Id,input.Grant)];
             issued.ConsumedBy=c.Payload.Play;
-            SpawnRoleBody(c.Scope,operation,c.Player,role,issued.Face,spec,c.Payload.Play,step);
+            SpawnRoleBody(c.Scope,operation,c.Player,role,issued.Face,input,spec,c.Payload.Play,step);
         }
         private void ReceiveRoleGrant(ScopeRef scope,PendingEffect p)
         {

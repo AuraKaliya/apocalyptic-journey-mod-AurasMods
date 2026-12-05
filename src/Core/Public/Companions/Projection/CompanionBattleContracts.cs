@@ -82,6 +82,8 @@ namespace Aura.Core.Api.Companions
         public string Collection { get; }
         public string Individual { get; }
         public Revision IndividualRevision { get; }
+        /// <summary>Original native career-skill counters of this projection, keyed by physical definition.</summary>
+        public IReadOnlyDictionary<string,int> RoleSkillCooldowns {get;internal set;}=new Dictionary<string,int>();
         public IReadOnlyList<EquipmentSetStatus> SetStatuses {get;internal set;}=Array.Empty<EquipmentSetStatus>();
         public CompanionProjection Projection { get; }
         internal CompanionDeployment(string id,string? previous,string fingerprint,string collection,string individual,long revision,CompanionProjection projection)

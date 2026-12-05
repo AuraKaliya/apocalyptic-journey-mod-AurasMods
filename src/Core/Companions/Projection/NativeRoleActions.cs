@@ -11,22 +11,9 @@ namespace Aura.Core.Companions;
 
 internal sealed partial class NativeCompanions
 {
-    private sealed class NativeRoleBatch
-    {
-        internal FightManager Fight=null!;
-        internal object Epoch=null!;
-        internal HashSet<FightObject> Actors=new();
-        internal HashSet<Partner> Supplemented=new();
-        internal bool RunningSupplement;
-    }
-    private NativeRoleBatch? roleBatch;
-    [ThreadStatic] private static Partner? actingRole;
     private void AttachRoleActions()
     {
-        Hook(typeof(FightManager),nameof(FightManager.DOAllAction),post:nameof(WrapRoleBatch));
-        Hook(typeof(FightManager),nameof(FightManager.DoAction),post:nameof(WrapActor),args:new[]{typeof(FightObject)});
-        Hook(typeof(OtherObj),nameof(OtherObj.DoAction),post:nameof(WrapRole));
-        Hook(typeof(OtherObj),"SetActionObj",pre:nameof(AtNativeRoleAction));
+        AttachRoleSchedule();
         Hook(typeof(FightManager),nameof(FightManager.CmdAnnounceDone),pre:nameof(ConfirmRoleInputs));
         Hook(typeof(ScriptExecutor),nameof(ScriptExecutor.DrawCount),pre:nameof(VirtualDraw));
         Hook(typeof(ScriptExecutor),nameof(ScriptExecutor.ChangePower),pre:nameof(VirtualPower));
@@ -44,72 +31,6 @@ internal sealed partial class NativeCompanions
     private static bool VirtualCombo(ScriptExecutor __instance)=>!CompanionProjectionService.RoleComboCheck(__instance,false,out _);
     private static bool VirtualComboCheck(ScriptExecutor __instance,ref bool __result)=>!CompanionProjectionService.RoleComboCheck(__instance,true,out __result);
     private static bool VirtualById(ScriptExecutor __instance,string __0)=>!CompanionProjectionService.RoleById(__instance,__0);
-    private static void WrapRoleBatch(FightManager __instance,ref IEnumerator __result)
-    {if(active!=null&&__result!=null)__result=active.ObserveBatch(__instance,__result);}
-    private IEnumerator ObserveBatch(FightManager fight,IEnumerator original)
-    {
-        var snapshot=new NativeRoleBatch{Fight=fight,Epoch=fight.TempVarsMap,Actors=new HashSet<FightObject>(fight.ActionQueue)};
-        roleBatch=snapshot;
-        try{while(original.MoveNext())yield return original.Current;}
-        finally{if(ReferenceEquals(roleBatch,snapshot))roleBatch=null;(original as IDisposable)?.Dispose();}
-    }
-    private static void WrapActor(FightManager __instance,FightObject __0,ref IEnumerator __result)
-    {
-        if(active?.roleBatch==null||__result==null||__0==null||__0 is FightPlayer)return;
-        __result=active.BeforeRosterSlot(__instance,__0,__result);
-    }
-    private IEnumerator BeforeRosterSlot(FightManager fight,FightObject next,IEnumerator original)
-    {
-        try
-        {
-            var batch=roleBatch;
-            if(batch!=null&&!batch.RunningSupplement&&ReferenceEquals(batch.Fight,fight)&&ReferenceEquals(batch.Epoch,fight.TempVarsMap)&&!FightUI.IsReset)
-            {
-                batch.RunningSupplement=true;
-                try
-                {
-                    foreach(var partner in world.FreshRoleBodies().Where(p=>p!=null&&!ReferenceEquals(p,next)&&!batch.Actors.Contains(p)).ToArray())
-                        if(batch.Supplemented.Add(partner)&&world.LiveNativeRole(partner))yield return fight.DoAction(partner);
-                }
-                finally{batch.RunningSupplement=false;}
-            }
-            while(original.MoveNext())yield return original.Current;
-        }
-        finally{(original as IDisposable)?.Dispose();}
-    }
-    private static void WrapRole(OtherObj __instance,ref IEnumerator __result)
-    {
-        if(active==null||__result==null||__instance is not Partner role||!active.world.LiveNativeRole(role))return;
-        __result=active.WithOriginalRole(role,__result);
-    }
-    private IEnumerator WithOriginalRole(Partner role,IEnumerator original)
-    {
-        var receipt=world.ObserveRoleSeat(role);
-        try
-        {
-            while(true)
-            {
-                var previous=actingRole;bool next;
-                try{actingRole=role;next=original.MoveNext();}finally{actingRole=previous;}
-                if(!next)
-                {
-                    if(receipt!=null)
-                    {
-                        world.FinishHostSeat(receipt);
-                        while(world.WaitForHostSeat(receipt))yield return null;
-                    }
-                    yield break;
-                }
-                yield return original.Current;
-            }
-        }
-        finally{(original as IDisposable)?.Dispose();}
-    }
-    private static void AtNativeRoleAction(OtherObj __instance)
-    {
-        if(active?.roleBatch==null||actingRole==null||!ReferenceEquals(actingRole,__instance)||FightUI.IsReset)return;
-        active.world.PlayNativeRole(actingRole,active.roleBatch);
-    }
     private sealed class EndOfTurn
     {
         internal FightManager Fight=null!;internal FightPlayer Player=null!;internal object Epoch=null!;
@@ -141,7 +62,7 @@ internal sealed partial class CompanionProjectionService
     internal bool LiveNativeRole(Partner p)=>Battle is ScopeRef b&&actors.TryGetValue((b,p.InstanceId),out var a)&&ReferenceEquals(a.Model,p)&&
         a.Data.RoleCareer.Length!=0&&!a.Data.Retired&&p.Status!=null&&p.Status.CurHp>0&&p.Status.state!=IStatusManager.State.Dead&&
         FightManager.Instance?.patternManager.PatternList.Contains(p)==true&&ReferenceEquals(RoleBody(p.InstanceId),p.Status);
-    internal void PlayNativeRole(Partner p,object batch)
+    internal void PlayNativeRole(Partner p,object batch,Func<bool> scheduled)
     {
         if(!LiveNativeRole(p)||p.Status.state==IStatusManager.State.NoAction||Battle is not ScopeRef battle||
             observedRoleTurns.TryGetValue(p,out var old)&&ReferenceEquals(old,batch))return;
@@ -150,7 +71,7 @@ internal sealed partial class CompanionProjectionService
         if(actor.Data.FormSlots>0&&(actor.Data.Traits&Aura.Core.Api.Companions.BorrowedTraits.Actions)!=0||
             !scopes.IsAuthority||!FightManager.Instance.isServer||!roleDecks.TryGetValue((battle,actor.Data.Token),out var deck)||
             !ReferenceEquals(p,deck.Body)||deck.Playing||FightManager.Instance.IsFake)return;
-        bool Live()=>LiveNativeRole(p)&&ReferenceEquals(actors[(battle,p.InstanceId)],actor)&&p.Status.state!=IStatusManager.State.NoAction&&!FightUI.IsReset;
+        bool Live()=>scheduled()&&LiveNativeRole(p)&&ReferenceEquals(actors[(battle,p.InstanceId)],actor)&&p.Status.state!=IStatusManager.State.NoAction&&!FightUI.IsReset;
         if(actor.Data.RoleWriter!=authority!.LocalPlayer.Id||!NativeCompanions.IsRoleWriter(p.Status))
         {log("event=companion.role-turn-unverified unit="+p.InstanceId+" reason=holder-runs-on-another-endpoint");return;}
         deck.Playing=true;deck.Round++;
@@ -302,7 +223,7 @@ internal sealed partial class CompanionProjectionService
                 foreach(var candidate in deck.Hand.ToArray())
                 {
                     var frame=Frame();frame.Card=candidate;
-                    if(candidate.Held||!Prepare(candidate,frame,true)||RolePrice(candidate,p.Status)>deck.Energy||
+                    if(candidate.Held||candidate.UsesClock&&(!deck.SkillTime.TryGetValue(candidate.Id,out int wait)||wait>0)||!Prepare(candidate,frame,true)||RolePrice(candidate,p.Status)>deck.Energy||
                         candidate.Config?.Vars.GetValueOrDefault("Usable","True") is "False" or "0")continue;
                     frame.Selected=RoleTargets(candidate,frame);
                     try{RequireRoleOwners(candidate,frame,"PreUseScript","UseScript");}
@@ -327,6 +248,6 @@ internal sealed partial class CompanionProjectionService
             }
         }
         catch(Exception ex){RoleIssue(actor.Data.Play,ex.GetBaseException().Message);}
-        finally{deck.Playing=false;}
+        finally{deck.Playing=false;PublishSkillClock(actor,deck);}
     }
 }

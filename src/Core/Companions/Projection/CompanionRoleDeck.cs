@@ -25,7 +25,7 @@ namespace Aura.Core.Companions
             internal string Id="",Source="",Attachment="",AttachmentSource="";
             internal int Price;
             internal bool Retain,Burn,Ouroboros,Recycle;
-            internal bool NativeProgram,Prepared,Unavailable,Combo;
+            internal bool NativeProgram,Prepared,Unavailable,Combo,UsesClock;
             internal string? CareerProgramVersion;
             internal long InitializedAt=-1;
             internal bool Held;
@@ -42,6 +42,8 @@ namespace Aura.Core.Companions
             internal readonly List<RoleDeckCard> Draw=new(),Hand=new(),Discard=new();
             internal readonly List<RoleDeckCard> Unresolved=new();
             internal int MaxEnergy,Energy,Shuffle,Round;
+            internal readonly Dictionary<string,int> SkillTime=new(StringComparer.Ordinal);
+            internal object? LastClockBatch;
             internal bool Playing;
             internal long Revision;
             internal RoleDeckCard? LastPlayed;
@@ -82,10 +84,18 @@ namespace Aura.Core.Companions
             }
             return true;
         }
-        private static RoleDeckCard? ReadDeckCard(string id,string attach)
+        private static RoleDeckCard? ReadDeckCard(string id,string attach,string? clockCard=null)
         {
             var gm=GameConfigManager.Instance;var row=gm.GetOne(DataType.Card,id);
-            if(row==null||!int.TryParse(row.GetValueOrDefault("Expend"),out int fee)||fee<0)return null;
+            if(row==null)return null;
+            bool verifiedClock=id==clockCard && UsesOriginalRoundClock(id,row);
+            string? originalCost=row.GetValueOrDefault("Expend");
+            if(!int.TryParse(originalCost,NumberStyles.Integer,CultureInfo.InvariantCulture,out int fee))
+            {
+                if(!verifiedClock||!string.IsNullOrEmpty(originalCost))return null;
+                fee=0;
+            }
+            if(fee<0)return null;
             var card=new RoleDeckCard{Id=id,Source=InstalledCard(id),Attachment=attach,Price=fee};
             var tags=(row.GetValueOrDefault("Tag")??"").Split(',','|','，','；',';').Select(s=>s.Trim()).ToHashSet(StringComparer.Ordinal);
             bool Read(IDictionary<string,string> fields)
@@ -101,6 +111,7 @@ namespace Aura.Core.Companions
                 return true;
             }
             bool simple=Read(row),safe=ActorRow(row);
+            if(verifiedClock)safe=card.UsesClock=true;
             if(!safe&&OwnedActorRow(row))
             {
                 card.CareerProgramVersion=Aura.Core.Combat.Careers.CareerScriptBridge.Current?.CaptureActorCard(id)?.Signature;
@@ -123,7 +134,7 @@ namespace Aura.Core.Companions
             return !safe&&card.Use.Count==0||string.IsNullOrWhiteSpace(row.GetValueOrDefault("UseScript"))&&
                 (attach.Length==0||string.IsNullOrWhiteSpace(gm.GetOne(DataType.EnchTag,attach)?.GetValueOrDefault("UseScript")))?null:card;
         }
-        private RoleDeck FreezeRoleDeck(RoleTable role,string fallback,string token)
+        private RoleDeck FreezeRoleDeck(RoleTable role,RoleInput original,string fallback,string token)
         {
             if(role.cardList==null||role.cardList.Count>512)throw new InvalidOperationException("原玩家的冒险牌组为空引用或超出宿主支持的 512 个实体。");
             var deck=new RoleDeck{Owner=role.Id,Token=token};
@@ -133,7 +144,8 @@ namespace Aura.Core.Companions
                 string attachment="";
                 if(!string.IsNullOrEmpty(item.InstanceID)&&role.enchasedDict?.TryGetValue(item.InstanceID,out var ench)==true&&
                     ench?.data.TryGetValue("Id",out attachment)!=true)continue;
-                RoleDeckCard? card;try{card=ReadDeckCard(id,attachment??"");}catch{card=null;}
+                RoleDeckCard? card;try{card=ReadDeckCard(id,attachment??"",original.ClockCard);}catch{card=null;}
+                if(card?.UsesClock==true && original.Remaining.HasValue)deck.SkillTime[id]=original.Remaining.Value;
                 if(card!=null){card.VirtualId=Hash(token,item.InstanceID??"",Invariant(deck.Draw.Count));deck.Draw.Add(card);}
                 else log("event=companion.role-deck-excluded card="+id+" original="+item.InstanceID+" attachment="+attachment);
             }
@@ -148,9 +160,9 @@ namespace Aura.Core.Companions
             var ordered=deck.Draw.Select((card,i)=>(card,key:Hash(seed,Invariant(i)))).OrderBy(x=>x.key,StringComparer.Ordinal).Select(x=>x.card).ToArray();
             deck.Draw.Clear();deck.Draw.AddRange(ordered);
         }
-        private void SpawnRoleBody(ScopeRef scope,OperationId op,OwnerRef member,RoleTable role,RoleFace face,CompanionCardEffect spec,string play,string step)
+        private void SpawnRoleBody(ScopeRef scope,OperationId op,OwnerRef member,RoleTable role,RoleFace face,RoleInput original,CompanionCardEffect spec,string play,string step)
         {
-            var deck=FreezeRoleDeck(role,spec.BasicRoleAction!,op.Value);
+            var deck=FreezeRoleDeck(role,original,spec.BasicRoleAction!,op.Value);
             int Stat(string field)=>role.VarsMap?.TryGetValue(field,out var n)==true?Math.Max(0,n):0;
             int magic=Stat("Strength"),spirit=Stat("Lucky"),luck=Stat("Wisdom"),perception=Stat("Perceive");
             double mult=1+Math.Min(1.2,Math.Max(0,GameSaveManager.GetEXHard())*.04+(GameSaveManager.GetHardTags()?.Count??0)*.02);
@@ -160,7 +172,7 @@ namespace Aura.Core.Companions
             if(!membership.Connected||!membership.IsHost||membership.HostMember!=authority!.LocalPlayer.Id||FightManager.Instance?.isServer!=true)
                 throw new InvalidOperationException("原房主的投影执行席已经离场。");
             var row=new WireUnit{Owner=member.Id,Controller=member.Id,RoleWriter=membership.HostMember,Team=CombatTeam.Players,Side=CombatTeam.Players,
-                Definition=spec.PartnerDefinition!,RoleCareer=face.Career,RoleSource=face.Source,RoleModel=face.Model,RoleName=face.Name,RoleDeck=deck.Fingerprint,
+                Definition=spec.PartnerDefinition!,RoleCareer=face.Career,RoleSource=face.Source,RoleModel=face.Model,RoleName=face.Name,RoleDeck=deck.Fingerprint,RoleSkillClock=new SortedDictionary<string,int>(deck.SkillTime,StringComparer.Ordinal),
                 SourceCard=spec.CardDefinition,Play=play,Step=step,Health=Scale(28+spirit*3d+luck*2d),Attack=Scale(5+magic*1.2),Defense=Scale(4+spirit*.7+perception*.8)};
             roleDecks[(scope,op.Value)]=deck;
             try
