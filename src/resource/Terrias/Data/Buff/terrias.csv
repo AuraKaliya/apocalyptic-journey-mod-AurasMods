@@ -20,3 +20,4 @@ boss_trait_mirror_array,,"CS.Aura.Core.Adventure.Modes.ChapterScripts.Encounter(
 boss_trait_merciless_daylight,,"CS.Aura.Core.Adventure.Modes.ChapterScripts.Encounter(self, ""Apply"");","CS.Aura.Core.Adventure.Modes.ChapterScripts.Encounter(self, ""Remove"");",0,0,0,1,Mods/Terrias/ModResource/Images/Buff/Terrias/solar_crown,特性,3,,,,FALSE
 boss_trait_white_radiance_saint,,"CS.Aura.Core.Adventure.Modes.ChapterScripts.Encounter(self, ""Apply"");","CS.Aura.Core.Adventure.Modes.ChapterScripts.Encounter(self, ""Remove"");",0,0,0,1,Mods/Terrias/ModResource/Images/Buff/Terrias/白曜圣女,特性,3,,,,FALSE
 boss_white_radiance_crown,,,,0,0,0,5,Mods/Terrias/ModResource/Images/Buff/Terrias/solar_crown,能力,3,,,,FALSE
+cycle_gathered_flame,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Apply(self);,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Clear(self);,0,0,0,1,Mods/Terrias/ModResource/Images/Buff/Terrias/cycle_gathered_flame,能力,2,,,,FALSE

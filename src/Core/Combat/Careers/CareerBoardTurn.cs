@@ -128,18 +128,18 @@ namespace Aura.Core.Combat.Careers
         private sealed partial class Turn
         {
             private int randomCall;
-            public ScopeRef Battle { get {Check();return active.Battle??host.cards.Current??throw new InvalidOperationException("The original battle has ended.");} }
-            public OwnerRef Player { get {Check();return source.LocalPlayer;} }
-            public int Health { get {Check();return executor.Self.CurHp;} }
-            public bool SettledOnEnemy { get {Check();return Moment==CareerMoment.AppliedBuff&&host.settledBuff.Enemy;} }
-            public int SettledBuffDelta { get {Check();return Moment==CareerMoment.AppliedBuff?host.settledBuff.Delta:0;} }
-            public CareerBuffPolarity SettledPolarity { get {Check();return Moment==CareerMoment.AppliedBuff?host.settledBuff.Polarity:CareerBuffPolarity.Any;} }
-            public string? PlayId { get {Check();return host.cards.DispatchPlay??CombatCardService.CurrentPlayId;} }
+            public ScopeRef Battle { get {CheckRead();return active.Battle??host.cards.Current??throw new InvalidOperationException("The original battle has ended.");} }
+            public OwnerRef Player { get {CheckRead();return source.LocalPlayer;} }
+            public int Health { get {CheckRead();return executor.Self.CurHp;} }
+            public bool SettledOnEnemy { get {CheckRead();return Moment==CareerMoment.AppliedBuff&&host.settledBuff.Enemy;} }
+            public int SettledBuffDelta { get {CheckRead();return Moment==CareerMoment.AppliedBuff?host.settledBuff.Delta:0;} }
+            public CareerBuffPolarity SettledPolarity { get {CheckRead();return Moment==CareerMoment.AppliedBuff?host.settledBuff.Polarity:CareerBuffPolarity.Any;} }
+            public string? PlayId { get {CheckRead();return host.cards.DispatchPlay??CombatCardService.CurrentPlayId;} }
             public IReadOnlyList<CostModifierSpec> AppliedPrices
             {
                 get
                 {
-                    Check();var quote=host.cards.DispatchQuote;if(quote==null)return Array.Empty<CostModifierSpec>();
+                    CheckRead();var quote=host.cards.DispatchQuote;if(quote==null)return Array.Empty<CostModifierSpec>();
                     bool Won(CostModifierSpec rule,CostTarget column,int final)
                     {
                         return (rule.Target==CostTarget.Both||rule.Target==column)&&rule.Fixed==final&&
@@ -152,7 +152,7 @@ namespace Aura.Core.Combat.Careers
             }
             public void SetPricing(Func<CareerPriceQuery,IReadOnlyList<CostModifierSpec>> evaluate)
             {Check();active.Pricing=evaluate??throw new ArgumentNullException(nameof(evaluate));active.PricingOwner=source;host.cards.Source?.RefreshCosts();}
-            public string ReadText(string key){Check();return active.Text.TryGetValue(key,out var value)?value:"";}
+            public string ReadText(string key){CheckRead();return active.Text.TryGetValue(key,out var value)?value:"";}
             public void WriteText(string key,string value){Check();if(!ValidId(key)||value==null)throw new ArgumentException("Invalid career field.");
                 if(!active.Text.TryGetValue(key,out var prior)||prior!=value){active.Text[key]=value;host.dirtyBoards.Add(Battle);}}
             public IReadOnlyList<CombatCardView> Cards()=>host.cards.Bind(source).GetCardZones(Battle,Player).Value.Cards;
@@ -168,10 +168,10 @@ namespace Aura.Core.Combat.Careers
                     pack.Length>0&&(enabled.Count==0||enabled.Contains(pack)));
             }
             public CareerCardDefinition? CardInfo(string definition)
-            {Check();var row=GameConfigManager.Instance.GetTable(DataType.Card)?.GetOneById(definition);return row==null?null:DefinitionRow(definition,row);}
+            {CheckRead();var row=GameConfigManager.Instance.GetTable(DataType.Card)?.GetOneById(definition);return row==null?null:DefinitionRow(definition,row);}
             public IReadOnlyList<CareerCardDefinition> Definitions(string? tag=null)
             {
-                Check();var table=GameConfigManager.Instance.GetTable(DataType.Card);
+                CheckRead();var table=GameConfigManager.Instance.GetTable(DataType.Card);
                 if(table?.dataDic==null)return Array.Empty<CareerCardDefinition>();
                 return table.dataDic.Select(x=>DefinitionRow(x.Key,x.Value)).Where(x=>tag==null||x.Tags.Contains(tag)).OrderBy(x=>x.Id,StringComparer.Ordinal).ToArray();
             }
@@ -205,23 +205,22 @@ namespace Aura.Core.Combat.Careers
             }
             public bool Burn(string instance)
             {
-                var card=Cards().FirstOrDefault(c=>c.InstanceId==instance&&(c.Zone==CardZone.Hand||c.Zone==CardZone.DrawPile||c.Zone==CardZone.Discard));
+                Check();var card=Cards().FirstOrDefault(c=>c.InstanceId==instance&&(c.Zone==CardZone.Hand||c.Zone==CardZone.DrawPile||c.Zone==CardZone.Discard));
                 if(card==null)return false;
-                if(card.Zone==CardZone.Hand)
+                if(host.cards.Source is NativeCombatCards native)
                 {
-                    var control=FightUI.cardItemList.FirstOrDefault(c=>c!=null&&host.cards.GetBattleCardId(c)==instance);
-                    if(control==null)return false;control.InternalBurning();
+                    if(card.Zone==CardZone.Hand)return native.BurnEncounterCard(instance,card.Zone);
+                    native.BurnPileCard(instance,executor.Self.InstanceId);
                 }
-                else if(host.cards.Source is NativeCombatCards native)native.BurnPileCard(instance,executor.Self.InstanceId);
                 else host.cards.Source!.Move(instance,CardZone.Removed,PilePosition.Top);
-                return !Cards().Any(c=>c.InstanceId==instance&&c.Zone==card.Zone);
+                return Cards().Any(c=>c.InstanceId==instance&&c.Zone==CardZone.Removed);
             }
             public void MarkCard(string instance,string tag)
             {Check();if(Cards().Any(x=>x.InstanceId==instance&&x.Zone!=CardZone.Removed))host.StagePhysicalTag(Battle,instance,tag,active.Rule.Provider);}
             public CardCostQuote GetPrice(string instance)=>host.cards.Bind(source).GetCardCostQuote(Battle,Player,instance).Value;
             public void DrawMarked(int count,string tag,Action<ICareerBoardTurn> settled)
             {
-                var battle=Battle;var player=Player;var room=host.network.CurrentMembership.RoomId;var api=host.cards.Bind(source);
+                Check();var battle=Battle;var player=Player;var room=host.network.CurrentMembership.RoomId;var api=host.cards.Bind(source);
                 var request=new HandEntryRequest(HandEntryKind.Draw,count:count);
                 var preview=api.PreviewHandEntry(battle,player,request,new OverflowPolicy()).Value;
                 var operation=InOperation("career.draw.hand",tx=>{_ =api.RequestHandEntry(tx,player,preview.Zones.Revision,request,new OverflowPolicy()).Value;return tx.Operation;});
@@ -287,7 +286,7 @@ namespace Aura.Core.Combat.Careers
             }
             public void Choose(string title,IReadOnlyList<ChoiceOption> options,bool canCancel,Action<ICareerBoardTurn,string?> finish,bool requireOriginalTarget=false)
             {
-                var originalBattle=Battle;var originalPlayer=Player;var originalTarget=executor.Target;var room=host.network.CurrentMembership.RoomId;
+                Check();var originalBattle=Battle;var originalPlayer=Player;var originalTarget=executor.Target;var room=host.network.CurrentMembership.RoomId;
                 var request=new ChoiceRequest(Guid.NewGuid().ToString("N"),originalBattle,title,options,canCancel,false,true);
                 bool finished=false;
                 Result<Unit> Complete(string? selected)
@@ -316,7 +315,7 @@ namespace Aura.Core.Combat.Careers
                 (polarity==CareerBuffPolarity.Positive?(buff.Type=="正面"||buff.Type=="Positive"):(buff.Type=="负面"||buff.Type=="Negative"));
             public int BuffKinds(CareerTargets target,CareerBuffPolarity polarity=CareerBuffPolarity.Any)
             {
-                int count=0;Act(target,()=>{count=executor.Object.Sum(x=>x.GetBuffs().Count(b=>b?.buffConfig!=null&&b.buffConfig.Level>0&&Matches(b.buffConfig,polarity)));});return count;
+                int count=0;Act(target,()=>{count=executor.Object.Sum(x=>x.GetBuffs().Count(b=>b?.buffConfig!=null&&b.buffConfig.Level>0&&Matches(b.buffConfig,polarity)));},readOnly:true);return count;
             }
             public void AdjustBuffs(CareerTargets target,CareerBuffPolarity polarity,int add,bool doubleCurrent=false)
             {
@@ -331,8 +330,8 @@ namespace Aura.Core.Combat.Careers
                 });
             }
             public void DoubleShields(CareerTargets target)=>Act(target,()=>{foreach(var status in executor.Object.ToArray())if(status.Defend>0)status.Defend=(int)Math.Min(int.MaxValue,(long)status.Defend*2);});
-            public bool OwnsBlessing(string id){Check();return RoleTable.Instance.blessingConfigs.Any(c=>c!=null&&Field(c.data,"Id")==id);}
-            public bool OwnsRelic(string id){Check();return RoleTable.Instance.relicList.Any(c=>c!=null&&Field(c.data,"Id")==id);}
+            public bool OwnsBlessing(string id){CheckRead();return RoleTable.Instance.blessingConfigs.Any(c=>c!=null&&Field(c.data,"Id")==id);}
+            public bool OwnsRelic(string id){CheckRead();return RoleTable.Instance.relicList.Any(c=>c!=null&&Field(c.data,"Id")==id);}
             public bool GiveBlessing(string id)
             {
                 Check();var role=RoleTable.Instance;string? step=CombatCardService.CurrentEffectStep;
@@ -355,10 +354,10 @@ namespace Aura.Core.Combat.Careers
                 return OwnsBlessing(id);
             }
             private sealed class GiftProof {public string Player="",Step="",Definition="",Instance="";public bool Completed;}
-            public void SetUsable(bool usable){Check();executor.Vars["Usable"]=usable?"1":"0";}
-            public void SetDamageDisplay(int amount){Check();executor.AddDescription("1","Damage",N(amount));}
+            public void SetUsable(bool usable){CheckRead();executor.Vars["Usable"]=usable?"1":"0";}
+            public void SetDamageDisplay(int amount){CheckRead();executor.AddDescription("1","Damage",N(amount));}
             public void GrantRandomPositiveBuff(int count){if(count>0)Act(CareerTargets.Self,()=>executor.RandomAddGoodBuff(N(count)));}
-            public bool HasBuff(string definition){Check();return executor.Self.GetBuff(definition)?.buffConfig!=null;}
+            public bool HasBuff(string definition){CheckRead();return executor.Self.GetBuff(definition)?.buffConfig!=null;}
             public void SetBuffLevel(string definition,int level,bool keepZero=false)
             {
                 Check();if(level<0)throw new ArgumentOutOfRangeException(nameof(level));var b=executor.Self.GetBuff(definition)?.buffConfig;

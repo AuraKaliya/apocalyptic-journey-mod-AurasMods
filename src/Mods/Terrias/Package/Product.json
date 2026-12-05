@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "productId": "Terrias",
-  "productVersion": "0.1.19",
+  "productVersion": "0.1.21",
   "requiredApi": {
-    "minInclusive": "0.1.19",
+    "minInclusive": "0.1.21",
     "maxExclusive": "0.2.0"
   },
   "modules": [
@@ -265,6 +265,24 @@
     {"source": "src/resource/Terrias/ModResource/AnimationLib/WuNa_e/matte_00008.png", "target": "ModResource/AnimationLib/WuNa_e/matte_00008.png"},
     {"source": "src/resource/Terrias/ModResource/Images/Dialogue/WuNa_e.png", "target": "ModResource/Images/Dialogue/WuNa_e.png"},
     {"source": "src/resource/Terrias/ModResource/Images/Buff/Terrias/白曜圣女.png", "target": "ModResource/Images/Buff/Terrias/白曜圣女.png"},
-    {"source": "src/resource/Terrias/ModResource/Images/Card/Terrias/blazing_crown_collapse.png", "target": "ModResource/Images/Card/Terrias/blazing_crown_collapse.png"}
+    {"source": "src/resource/Terrias/ModResource/Images/Card/Terrias/blazing_crown_collapse.png", "target": "ModResource/Images/Card/Terrias/blazing_crown_collapse.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Buff/Terrias/cycle_gathered_flame.png", "target": "ModResource/Images/Buff/Terrias/cycle_gathered_flame.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Card/Terrias/afterglow_omen_card.png", "target": "ModResource/Images/Card/Terrias/afterglow_omen_card.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Card/Terrias/burning_calamity.png", "target": "ModResource/Images/Card/Terrias/burning_calamity.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Card/Terrias/burning_crown_oath.png", "target": "ModResource/Images/Card/Terrias/burning_crown_oath.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Card/Terrias/burning_star_hex.png", "target": "ModResource/Images/Card/Terrias/burning_star_hex.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Card/Terrias/eclipse_hex.png", "target": "ModResource/Images/Card/Terrias/eclipse_hex.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Card/Terrias/ember_tower.png", "target": "ModResource/Images/Card/Terrias/ember_tower.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Card/Terrias/flamewheel_recurrence.png", "target": "ModResource/Images/Card/Terrias/flamewheel_recurrence.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Card/Terrias/gathered_flame_cycle.png", "target": "ModResource/Images/Card/Terrias/gathered_flame_cycle.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Card/Terrias/impurity_purge.png", "target": "ModResource/Images/Card/Terrias/impurity_purge.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Card/Terrias/morning_light_bulwark.png", "target": "ModResource/Images/Card/Terrias/morning_light_bulwark.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Card/Terrias/radiant_flame_slash.png", "target": "ModResource/Images/Card/Terrias/radiant_flame_slash.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Card/Terrias/scorching_flow_reclaim.png", "target": "ModResource/Images/Card/Terrias/scorching_flow_reclaim.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Card/Terrias/smoke_erosion.png", "target": "ModResource/Images/Card/Terrias/smoke_erosion.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Card/Terrias/solar_origin_core.png", "target": "ModResource/Images/Card/Terrias/solar_origin_core.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Card/Terrias/solar_phase_tuning.png", "target": "ModResource/Images/Card/Terrias/solar_phase_tuning.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Card/Terrias/solar_prayer.png", "target": "ModResource/Images/Card/Terrias/solar_prayer.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Card/Terrias/solar_scorching_light.png", "target": "ModResource/Images/Card/Terrias/solar_scorching_light.png"}
   ]
 }

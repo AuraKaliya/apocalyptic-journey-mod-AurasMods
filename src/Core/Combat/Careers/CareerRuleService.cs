@@ -194,7 +194,12 @@ namespace Aura.Core.Combat.Careers
             var registration=a.Rule.Handlers.FirstOrDefault(h=>h.Key.IsActive);if(registration.Value==null)return;
             var window=new Turn(this,a,executor??a.Executor,moment,definition,debit,tags,registration.Key);
             var observed=BeginMediaSkill(a,moment,definition);bool returned=false;
-            try{registration.Value(window);returned=true;}
+            try
+            {
+                using var preview = moment == CareerMoment.CardPrepared ? ExecutionGuard.Restrict(registration.Key) : null;
+                registration.Value(window);
+                returned=true;
+            }
             catch(Exception ex){log("event=career.rule-failed career="+a.Rule.Spec.Career+" point="+moment+" reason="+ex.GetBaseException().Message);}
             finally{window.Closed=true;EndMediaSkill(observed,returned);}
         }

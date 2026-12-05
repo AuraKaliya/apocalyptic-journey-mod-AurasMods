@@ -30,7 +30,17 @@ namespace Aura.Core.Combat.Careers
                 SessionAccess source,Func<bool>? originalWindow=null)
             {this.host=host;this.active=active;this.executor=executor;this.source=source;this.originalWindow=originalWindow;Moment=moment;Definition=definition;Debit=debit;CardTags=tags??Array.Empty<string>();}
             private void Check()
-            {if(Closed||Thread.CurrentThread.ManagedThreadId!=host.scopes.ThreadId||!ExecutionGuard.CheckControl().IsSuccess||!(originalWindow?.Invoke()??host.Live(active)))throw new InvalidOperationException("This native career callback has ended or is on a different thread.");}
+            {
+                CheckRead();
+                if(Moment==CareerMoment.CardPrepared||!ExecutionGuard.CheckControl().IsSuccess)
+                    throw new InvalidOperationException("This callback cannot change battle state.");
+            }
+            private void CheckRead()
+            {
+                if(Closed||Thread.CurrentThread.ManagedThreadId!=host.scopes.ThreadId||!source.IsActive||
+                    (Moment!=CareerMoment.CardPrepared&&!ExecutionGuard.CheckControl().IsSuccess)||!(originalWindow?.Invoke()??host.Live(active)))
+                    throw new InvalidOperationException("The original career callback is unavailable.");
+            }
             private static string N(int n)=>n.ToString(CultureInfo.InvariantCulture);
             private readonly Dictionary<string,IStatusManager> selectedUnits=new Dictionary<string,IStatusManager>(StringComparer.Ordinal);
             public IReadOnlyList<string> GetUnits(CareerTargets group)
@@ -38,22 +48,22 @@ namespace Aura.Core.Combat.Careers
                 string[] ids=Array.Empty<string>();
                 Act(group,()=>{var targets=executor.Object.Where(u=>u!=null).Distinct().ToArray();
                     foreach(var unit in targets)selectedUnits[unit.InstanceId]=unit;
-                    ids=targets.Select(u=>u.InstanceId).ToArray();});
+                    ids=targets.Select(u=>u.InstanceId).ToArray();},readOnly:true);
                 return Array.AsReadOnly(ids);
             }
             private IStatusManager? OriginalUnit(string id)
-            {Check();return selectedUnits.TryGetValue(id,out var u)&&FightManager.Instance?.statuses.TryGetValue(id,out var live)==true&&ReferenceEquals(u,live)?u:null;}
+            {CheckRead();return selectedUnits.TryGetValue(id,out var u)&&FightManager.Instance?.statuses.TryGetValue(id,out var live)==true&&ReferenceEquals(u,live)?u:null;}
             public int GetStacks(string unit,string buff)=>Math.Max(0,OriginalUnit(unit)?.GetBuff(buff)?.buffConfig?.Level??0);
             public void DamageUnit(string unit,int amount)
             {
-                var target=OriginalUnit(unit);if(target==null||amount<=0)return;
+                Check();var target=OriginalUnit(unit);if(target==null||amount<=0)return;
                 var prior=executor.Object.ToArray();var status=executor.status;
                 try{executor.SetStatus(new[]{target});executor.Damage(N(amount));}
                 finally{executor.Object.Clear();executor.Object.AddRange(prior);executor.status=status;}
             }
             private void Choose(CareerTargets target)
             {
-                Check();
+                CheckRead();
                 if(target==CareerTargets.Allies)
                 {
                     executor.SetStatus("AllTarget");var enemies=new HashSet<string>(executor.Object.Where(x=>x!=null).Select(x=>x.InstanceId),StringComparer.Ordinal);
@@ -63,15 +73,27 @@ namespace Aura.Core.Combat.Careers
                 string filter=target switch {CareerTargets.Self=>"Self",CareerTargets.All=>"All",CareerTargets.Enemies=>"AllTarget",CareerTargets.Selected=>"Target",_=>throw new ArgumentOutOfRangeException(nameof(target))};
                 executor.SetStatus(filter);
             }
-            private void Act(CareerTargets target,Action effect)
+            private void Act(CareerTargets target,Action effect,bool readOnly=false)
             {
-                Check();var original=executor.Object.ToArray();var prior=executor.status;
-                try{Choose(target);effect();}
+                if(readOnly)CheckRead();else Check();
+                var original=executor.Object.ToArray();var prior=executor.status;
+                try
+                {
+                    if(readOnly&&target==CareerTargets.Selected)
+                    {
+                        executor.Object.Clear();
+                        var selected=executor.Target;
+                        if(selected!=null&&FightManager.Instance?.statuses.TryGetValue(selected.InstanceId,out var live)==true&&ReferenceEquals(live,selected))
+                            executor.Object.Add(selected);
+                    }
+                    else Choose(target);
+                    effect();
+                }
                 finally{executor.Object.Clear();executor.Object.AddRange(original);executor.status=prior;}
             }
-            public int MaxHealth{get{Check();return executor.Self.MaxHp;}}
+            public int MaxHealth{get{CheckRead();return executor.Self.MaxHp;}}
             public int Buff(string definition,CareerTargets targets=CareerTargets.Self)
-            {int level=0;Act(targets,()=>level=executor.Object.Sum(x=>Math.Max(0,x?.GetBuff(definition)?.buffConfig?.Level??0)));return level;}
+            {int level=0;Act(targets,()=>level=executor.Object.Sum(x=>Math.Max(0,x?.GetBuff(definition)?.buffConfig?.Level??0)),readOnly:true);return level;}
             public void AddBuff(string definition,int amount,CareerTargets targets=CareerTargets.Self)
             {if(amount!=0)Act(targets,()=>executor.AddBuff(definition,N(amount)));}
             public void RemoveBuff(string definition,CareerTargets targets=CareerTargets.Self)=>Act(targets,()=>executor.RemoveBuff(definition));
@@ -102,17 +124,17 @@ namespace Aura.Core.Combat.Careers
             public Result<Unit> MarkPartyHands(Action<ICareerTurn> committed){Check();return host.RequestMark(active,Moment,Definition,executor,source,committed);}
             public void Notice(string message){Check();UIManager.Instance?.GetUI<CaptionUI>("CaptionUI")?.ShowCaption(message,CaptionStyle.Top,3f,1.5f,3);}
             public int Cooldown(string skill)
-            {Check();return RoleTable.Instance.SkillTime.TryGetValue(skill,out var value)?value:0;}
+            {CheckRead();return RoleTable.Instance.SkillTime.TryGetValue(skill,out var value)?value:0;}
             public void SetCooldown(string skill,int turns)
             {
                 Check();if(!active.Rule.Spec.Skills.Contains(skill))throw new InvalidOperationException("This skill belongs to another career.");
                 RoleTable.Instance.SkillTime[skill]=Math.Max(0,turns);executor.UpdateSkillTime();
             }
-            public int ReadBattleValue(string key){Check();return active.Values.TryGetValue(key,out var v)?v:0;}
+            public int ReadBattleValue(string key){CheckRead();return active.Values.TryGetValue(key,out var v)?v:0;}
             public void SetBattleValue(string key,int value){Check();active.Values[key]=value;}
             private string PrivateField(string key)
             {
-                Check();if(!ValidId(key))throw new ArgumentOutOfRangeException(nameof(key));
+                CheckRead();if(!ValidId(key))throw new ArgumentOutOfRangeException(nameof(key));
                 var field="Aura.Career/"+active.Rule.Provider+"/"+key;
                 if(RoleTable.Instance.Career.Vars.ContainsKey(field+"/legacy-error"))
                     throw new InvalidOperationException("The original native career field needs reconciliation: "+key);
@@ -129,12 +151,12 @@ namespace Aura.Core.Combat.Careers
             }
             public void SetAdventureValue(string key,int value)
             {
-                string field=PrivateField(key);var vars=RoleTable.Instance.Career.Vars;vars[field]=N(value);
+                Check();string field=PrivateField(key);var vars=RoleTable.Instance.Career.Vars;vars[field]=N(value);
                 if(active.Battle.HasValue)vars[field+"/last-step"]=host.scopes.LocalPlayer.Id+"/"+active.Battle.Value.InstanceId+"/"+Moment;
             }
             public IReadOnlyList<string> NegativeBuffs()
             {
-                Check();return Array.AsReadOnly(executor.Self.GetBuffs().Where(b=>b?.buffConfig!=null&&
+                CheckRead();return Array.AsReadOnly(executor.Self.GetBuffs().Where(b=>b?.buffConfig!=null&&
                     (b.buffConfig.Type=="负面"||string.Equals(b.buffConfig.Type,"negative",StringComparison.OrdinalIgnoreCase)))
                     .Select(b=>b.buffConfig.BuffId).ToArray());
             }

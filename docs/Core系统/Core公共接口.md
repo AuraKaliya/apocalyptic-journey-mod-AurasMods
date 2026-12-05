@@ -721,3 +721,5 @@ Core API 0.1.17 提供 `Adventure.OpeningPreparation`。模式按角色声明开
 ### 模式的初始敌人生命与普通胜利遗物
 
 Core API 0.1.19 的 `ModeSpec.WithBattleRules(ModeBattleRules)` 保留同一声明中的开局、章节及终局。敌人的初始生命在原生难度计算后、首次写入战斗状态前按百分比计算。可选 `ModeRelicReward` 的数量、排除品级及定义作用于当前玩家的真实普通胜利窗口。事件奖励与具名首领剧情各自决定是否打开该窗口。注册与查询的作用域、版本及权限沿用模式契约。[模式战斗规则](模式战斗规则.md)
+
+Core API 0.1.21 的 `ICareerCardOperations` 提供当前回调已选中原生单位的状态快照、原件状态变更、物理手牌弃置与护盾预览。[日耀进阶牌](../Terrias内容/日耀进阶牌.md)

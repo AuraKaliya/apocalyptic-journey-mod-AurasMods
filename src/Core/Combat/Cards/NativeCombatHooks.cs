@@ -179,6 +179,16 @@ namespace Aura.Core.Combat.Cards
         private static void Rebinding(ModHookContext c)=>Call(h=>{if(c.Target is CardItem item && item.dataConfig!=null && FightUI.cardItemList.Contains(item))h.ControlId(item);});
         private static void Leaving(ModHookContext c)=>Call(h=>{if(c.Target is CardItem item && item.dataConfig!=null)h.leaving.Push((item.dataConfig,h.ControlId(item)));});
         private static void SlotReleased(ModHookContext c)=>Call(h=>{if(h.leaving.Count>0)h.leaving.Pop();h.world.Pump();});
-        private static void Burned(ModHookContext c)=>Call(h=>{if(h.leaving.Count>0){var left=h.leaving.Pop();h.removedInstances[left.id]=left.data;}h.world.Pump();});
+        private static void Burned(ModHookContext c)=>Call(h=>
+        {
+            if(c.Target is CardItem item&&h.leaving.Count>0&&ReferenceEquals(h.leaving.Peek().data,item.dataConfig))
+            {
+                var left=h.leaving.Pop();
+                // Native BurnCard listeners run before the hand and battle roster are updated. They may return this exact card to a pile.
+                if(item.hasDone&&h.Read(h.world.Player).Find(left.id)==null&&!h.roster.Any(s=>s.Id==left.id))
+                    h.removedInstances[left.id]=left.data;
+            }
+            h.world.Pump();
+        });
     }
 }
