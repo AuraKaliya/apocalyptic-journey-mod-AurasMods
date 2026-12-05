@@ -44,7 +44,7 @@ namespace Aura.Core.Api.Adventure.Modes
         {Slot=slot;PlayerMayChoose=playerMayChoose;Required=required;DefaultOption=defaultOption;DrawIfUnselected=drawIfUnselected;Behavior=behavior;
          Options=Array.AsReadOnly((options??Array.Empty<StartOption>()).ToArray());}
     }
-    public sealed class ModeSpec
+    public sealed partial class ModeSpec
     {
         public string LocalId {get;}
         public string Title {get;}
@@ -53,14 +53,15 @@ namespace Aura.Core.Api.Adventure.Modes
         public IReadOnlyList<StartField> StartFields {get;}
         public ModeRoute? Route {get;}
         public OpeningPreparation? Preparation { get; private set; }
-        public ModeSpec WithPreparation(OpeningPreparation rules)=>new ModeSpec(LocalId,Title,BaseMode,Sections,StartFields,Route){Preparation=rules};
+        public ModeSpec WithPreparation(OpeningPreparation rules)
+        {var copy=(ModeSpec)MemberwiseClone();copy.Preparation=rules;return copy;}
         public ModeSpec(string localId,string title,string baseMode,IEnumerable<ModeSectionSpec> sections,IEnumerable<StartField>? startFields=null)
             : this(localId,title,baseMode,sections,startFields,null) { }
         public ModeSpec(string localId,string title,string baseMode,IEnumerable<ModeSectionSpec> sections,IEnumerable<StartField>? startFields,ModeRoute? route)
         {LocalId=localId;Title=title;BaseMode=baseMode;Sections=Array.AsReadOnly((sections??Array.Empty<ModeSectionSpec>()).ToArray());
          StartFields=Array.AsReadOnly((startFields??Array.Empty<StartField>()).ToArray());Route=route;}
     }
-    public sealed class ModePlan
+    public sealed partial class ModePlan
     {
         public string ModeId {get;}
         public string Provider {get;}

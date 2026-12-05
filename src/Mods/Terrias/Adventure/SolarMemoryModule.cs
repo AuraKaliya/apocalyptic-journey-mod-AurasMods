@@ -42,7 +42,9 @@ public sealed partial class SolarMemoryModule:ICoreModule
         }
         var route=new ModeRoute(nodes,new[]{MirrorArray(),SecondSun(),Saint()},Ending());
         var installed=mode.Value.RegisterMode(runtime.Value,new ModeSpec("SolarMemory","日耀回忆","Normal",
-            Array.Empty<ModeSectionSpec>(),null,route).WithPreparation(SolarPreparation.Rules));
+            Array.Empty<ModeSectionSpec>(),null,route).WithPreparation(SolarPreparation.Rules)
+            .WithBattleRules(new ModeBattleRules(300,new ModeRelicReward(1,new[]{4},
+                new[]{"ember_cloak_lining","Terrias_terrias_ember_cloak_lining","SunExp_sunexp_ember_cloak_lining"}))));
         return installed.IsSuccess?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(installed.Error);
     }
     private static ModeEncounter MirrorArray()

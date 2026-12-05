@@ -55,10 +55,10 @@ namespace Aura.Core.Rewards
         {
             for (int index=0; index<window.itemList.childCount; index++) yield return window.itemList.GetChild(index).gameObject;
         }
-        internal void BeforeGenerate(RewardEntryKind kind)
+        internal void BeforeGenerate(RewardEntryKind kind,object? source=null)
         {
             if (!wasPresent.TryGetValue(kind,out var pending)) wasPresent[kind] = pending = new Stack<HashSet<int>>();
-            pending.Push(new HashSet<int>(DirectChildren().Select(c => c.GetInstanceID())));
+            var original=new HashSet<int>(DirectChildren().Select(c => c.GetInstanceID()));pending.Push(original);MarkModeDraw(kind,source,original);
         }
         internal void MeasureCoverage()
         {
@@ -77,7 +77,7 @@ namespace Aura.Core.Rewards
             var view = candidates[0]; var point = view.GetComponent<PointUse>();
             DataConfig? relic = kind == RewardEntryKind.Relic ? point.dataConfig : null;
             if (kind == RewardEntryKind.Relic && (relic == null || !window.RelicRewardList.Any(r => ReferenceEquals(r,relic)))) return;
-            var row = new RewardRow("Game/" + (++sequence), "Game",new RewardEntrySpec(kind,amount,relic?.data["Id"]));
+            var row=SourceRow(kind,amount,relic,before);
             var binding = new NativeRow(row,view,relic,true);
             if (Ledger.Origin != RewardOrigin.Unattributed) BindRow(binding);
             rows.Add(row,binding); world.NativeRow(Ledger,row);

@@ -717,3 +717,7 @@ flowchart LR
 `ModeEncounter` 声明原生敌种、特性及敌方意图。`EncounterAction` 记录原生目标、冷却、优先级和提示值，`EncounterEffect` 按原行动依次执行。所需起始状态的条件固定在本次原行动开始时，按当前状态取值的效果在实际执行时读取。原生表通过 `ChapterScripts.Story` 与 `ChapterScripts.Encounter` 使用自己当前的真实执行器；已撤场的演员、关闭的地图窗口和旧冒险无法执行新一轮的章节动作。[原生业务桥](../../src/Core/Adventure/Modes/ChapterScripts.cs) · [日耀回忆实例](../Terrias内容/日耀回忆模式.md)
 
 Core API 0.1.17 提供 `Adventure.OpeningPreparation`。模式按角色声明开局额度。本地前端用角色修订预览、提交整单，房主核对真实原件与正常结算回执后放行第一张地图。[模式开局整备](模式开局整备.md)
+
+### 模式的初始敌人生命与普通胜利遗物
+
+Core API 0.1.19 的 `ModeSpec.WithBattleRules(ModeBattleRules)` 保留同一声明中的开局、章节及终局。敌人的初始生命在原生难度计算后、首次写入战斗状态前按百分比计算。可选 `ModeRelicReward` 的数量、排除品级及定义作用于当前玩家的真实普通胜利窗口。事件奖励与具名首领剧情各自决定是否打开该窗口。注册与查询的作用域、版本及权限沿用模式契约。[模式战斗规则](模式战斗规则.md)

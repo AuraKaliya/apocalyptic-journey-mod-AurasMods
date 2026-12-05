@@ -51,6 +51,7 @@ namespace Aura.Core.Adventure.Modes
             if(ReferenceEquals(current,this))return;current=this;
             World.CurrentMode=Current;World.SaveIdentity=SaveKey;World.IsDefinition=Exists;
             AttachChapters();
+            AttachBattleRules();
             ModHookRegistry.AddBefore("ModeChoiceUI.CreateNewSave",Creating);
             ModHookRegistry.AddBefore("ModeChoiceUI.StartLobby",InstallMode);
             ModHookRegistry.AddBefore("GameEntryUI.Init",InstallMode);

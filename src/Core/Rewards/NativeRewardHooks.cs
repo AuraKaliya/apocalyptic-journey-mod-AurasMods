@@ -14,7 +14,7 @@ using Witch.UI.Window;
 
 namespace Aura.Core.Rewards
 {
-    internal sealed class NativeRewardHooks
+    internal sealed partial class NativeRewardHooks
     {
         private static NativeRewardHooks? current;
         private readonly RewardService world;
@@ -22,15 +22,14 @@ namespace Aura.Core.Rewards
         private readonly Dictionary<BattleRewardsUI,NativeRewardSurface> windows = new Dictionary<BattleRewardsUI,NativeRewardSurface>();
         private readonly Dictionary<BattleRewardsUI,RewardOrigin> origins = new Dictionary<BattleRewardsUI,RewardOrigin>();
         private readonly Dictionary<CardChoiceUI,NativeRewardSurface> choices = new Dictionary<CardChoiceUI,NativeRewardSurface>();
-        private ScopeRef? winner, eventAdventure;
-        private FightManager? winningFight;
+        private ScopeRef? eventAdventure;
         private float eventRequestedAt;
         private static readonly FieldInfo ShowReward = typeof(FightUI).GetField("ShowReward",BindingFlags.NonPublic | BindingFlags.Instance)!;
 
         internal NativeRewardHooks(RewardService world,ScopeCatalog scopes) { this.world = world; this.scopes = scopes; }
         internal void Attach()
         {
-            current = this;
+            current = this;scopes.Changed+=VictoryScope;
             ModHookRegistry.AddBefore("Fight_Win.Init",Win);
             ModHookRegistry.AddBefore("FightUI.ShowBattleReward",BeforeChest);
             ModHookRegistry.AddAfter("FightUI.ShowBattleReward",AfterChest);
@@ -58,6 +57,7 @@ namespace Aura.Core.Rewards
         }
         internal void Detach()
         {
+            scopes.Changed-=VictoryScope;winning=null;chestOrigins.Clear();chestCalls.Clear();
             if (ReferenceEquals(current,this)) current = null;
             foreach (var surface in windows.Values) surface.Detach();
             windows.Clear(); origins.Clear(); choices.Clear();
@@ -76,33 +76,6 @@ namespace Aura.Core.Rewards
             if (hooks == null) return;
             try { call(hooks); } catch (Exception e) { hooks.world.Log("event=reward.host-failed reason=" + e.GetBaseException().Message); }
         }
-        private static void Win(ModHookContext c) => Run(h =>
-        {
-            if (!(c.Target is Fight_Win) || FightManager.Instance == null || FightManager.Instance.fightType != FightType.Win) return;
-            var currentBattle = h.scopes.OfKind(ScopeKind.Battle);
-            h.winner = currentBattle.Count == 1 ? currentBattle[0] : (ScopeRef?)null;
-            h.winningFight = FightManager.Instance;
-        });
-        private FightUI? chest;
-        private BattleRewardsUI? beforeChest;
-        private static void BeforeChest(ModHookContext c) => Run(h =>
-        {
-            h.chest = null; h.beforeChest = null;
-            if (!(c.Target is FightUI fight) || !(bool)ShowReward.GetValue(fight) || FightManager.Instance == null ||
-                !ReferenceEquals(h.winningFight,FightManager.Instance) || fight.chest == null || !fight.chest.activeSelf ||
-                FightManager.Instance.fightType == FightType.Loss) return;
-            h.chest = fight; h.beforeChest = UIManager.Instance.GetUI<BattleRewardsUI>("BattleRewardsUI");
-            var active = h.scopes.OfKind(ScopeKind.Battle);
-            if (active.Count == 1) { h.winner = active[0]; h.winningFight = FightManager.Instance; }
-        });
-        private static void AfterChest(ModHookContext c) => Run(h =>
-        {
-            if (!ReferenceEquals(h.chest,c.Target) || c.Target == null) return;
-            h.chest = null;
-            var actual = UIManager.Instance.GetUI<BattleRewardsUI>("BattleRewardsUI");
-            if (actual != null && !ReferenceEquals(h.beforeChest,actual) && !(bool)ShowReward.GetValue(c.Target))
-                h.origins[actual] = RewardOrigin.Victory;
-        });
         private static void EventRequested(ModHookContext c) => Run(h =>
         {
             var adventure = h.scopes.OfKind(ScopeKind.Adventure);
@@ -128,24 +101,29 @@ namespace Aura.Core.Rewards
             var adventure = h.scopes.OfKind(ScopeKind.Adventure);
             if (adventure.Count != 1) return;
             var origin = h.origins.TryGetValue(w,out var found) ? found : RewardOrigin.Unattributed;
-            var battle = origin == RewardOrigin.Victory && ReferenceEquals(h.winningFight,FightManager.Instance) ? h.winner : null;
+            h.chestOrigins.TryGetValue(w,out var victory);h.chestOrigins.Remove(w);
+            if(origin==RewardOrigin.Victory&&(victory==null||!victory.Adventure.Equals(adventure[0])||!h.StillOriginal(victory)))
+                origin=RewardOrigin.Unattributed;
+            ScopeRef? battle=origin==RewardOrigin.Victory?victory!.Battle:(ScopeRef?)null;
             string note = EnemyManager.levelData != null && EnemyManager.levelData.TryGetValue("Note",out string value) ? value : "";
             var surface = new NativeRewardSurface(h.world,h,w,RoleTable.Instance);
             surface.Ledger = h.world.Open(surface,adventure[0],battle,Guid.NewGuid().ToString("N"),origin,MapManager.Instance.CurrentMode,note);
             h.windows.Add(w,surface);
-            if (origin == RewardOrigin.Victory) { h.winner = null; h.winningFight = null; }
+            if(origin==RewardOrigin.Victory&&victory?.Mode is Aura.Core.Adventure.Modes.NativeModes.BattlePolicy policy&&
+                policy.Battle.Equals(battle)&&policy.IsCurrent(adventure[0]))surface.VictoryMode=policy;
         });
         private static void Ready(ModHookContext c) => Run(h =>
         {
             if (c.Target is MapManager map && ReferenceEquals(map,MapManager.Instance) && map.ModeMapManager != null &&
                 c.Arguments.Length == 1 && c.Arguments[0] is BattleRewardsUI w && h.windows.TryGetValue(w,out var surface))
             {
+                try{surface.ApplyModeVictory();}catch(Exception e){h.world.Log("event=mode.victory-relic-unavailable reason="+e.GetBaseException().Message);}
                 surface.MeasureCoverage(); h.world.EntriesReady(surface.Ledger);
             }
         });
         private static void BeforeRow(ModHookContext c,RewardEntryKind kind) => Run(h =>
         {
-            if (c.Target is BattleRewardsUI w && h.windows.TryGetValue(w,out var surface)) surface.BeforeGenerate(kind);
+            if (c.Target is BattleRewardsUI w && h.windows.TryGetValue(w,out var surface)) surface.BeforeGenerate(kind,c.Arguments.FirstOrDefault());
         });
         private static void BeforeMoney(ModHookContext c) => BeforeRow(c,RewardEntryKind.Money);
         private static void BeforeCard(ModHookContext c) => BeforeRow(c,RewardEntryKind.CardChoice);
@@ -172,7 +150,7 @@ namespace Aura.Core.Rewards
         {
             if (c.Target is BattleRewardsUI w && h.windows.TryGetValue(w,out var surface))
             { surface.Settlement(true); h.world.End(surface.Ledger); }
-            if (c.Target is BattleRewardsUI destroyed) h.origins.Remove(destroyed);
+            if (c.Target is BattleRewardsUI destroyed){h.origins.Remove(destroyed);h.chestOrigins.Remove(destroyed);}
         });
         internal void BindChoice(CardChoiceUI choice,NativeRewardSurface surface) { choices[choice] = surface; }
         private static void Weights(ModHookContext c) => Run(h =>

@@ -55,8 +55,13 @@ namespace Aura.Core.Adventure.Modes
         internal static Result<Unit> No(CoreErrorCode code,string why)=>Result<Unit>.Failure(code,why);
         private static long Version(object data)
         {
-            if(data is ModeSpec m&&m.Route==null&&m.Preparation==null)data=new{m.LocalId,m.Title,m.BaseMode,m.Sections,m.StartFields};
-            return Convert.ToInt64(AtomicFileStore.Key(JsonConvert.SerializeObject(data)).Substring(0,15),16)+1;
+            if(data is ModeSpec m&&m.Route==null&&m.BattleRules==null&&m.Preparation==null)data=new{m.LocalId,m.Title,m.BaseMode,m.Sections,m.StartFields};
+            string json=JsonConvert.SerializeObject(data);
+            if(data is ModeSpec old&&old.BattleRules==null)
+            {
+                var shape=Newtonsoft.Json.Linq.JObject.Parse(json);shape.Remove(nameof(ModeSpec.BattleRules));json=shape.ToString(Formatting.None);
+            }
+            return Convert.ToInt64(AtomicFileStore.Key(json).Substring(0,15),16)+1;
         }
         private static Result<Unit> ValidateSpec(ModeSpec? m,string provider)
         {
@@ -85,7 +90,7 @@ namespace Aura.Core.Adventure.Modes
                         (field.Slot==StartSlot.Career||field.Slot==StartSlot.Familiar)&&o.Definitions.Count!=1)
                         return No(CoreErrorCode.InvalidInput,"Malformed option in "+field.Slot+".");
             }
-            return ModeRouteRules.Validate(m,provider);
+            var battle=ValidateBattleRules(m);return battle.IsSuccess?ModeRouteRules.Validate(m,provider):battle;
         }
         private Result<IReadOnlyList<ModePlan>> List(SessionAccess access,ScopeRef scope)
         {
