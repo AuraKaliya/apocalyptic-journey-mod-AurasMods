@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "productId": "Terrias",
-  "productVersion": "0.1.36",
+  "productVersion": "0.1.37",
   "requiredApi": {
-    "minInclusive": "0.1.36",
+    "minInclusive": "0.1.37",
     "maxExclusive": "0.2.0"
   },
   "modules": [
@@ -506,6 +506,30 @@
     {"source": "src/resource/Terrias/ModResource/Images/Character/Loneer1.png", "target": "ModResource/Images/Character/Loneer1.png"},
     {"source": "src/resource/Terrias/ModResource/Images/Character/Olimya1.png", "target": "ModResource/Images/Character/Olimya1.png"},
     {"source": "src/resource/Terrias/ModResource/Images/Character/WuNa1.png", "target": "ModResource/Images/Character/WuNa1.png"},
-    {"source": "src/resource/Terrias/Archive/witches.json", "target": "Resources/Archive/witches.json"}
+    {"source": "src/resource/Terrias/Archive/witches.json", "target": "Resources/Archive/witches.json"},
+    {"source": "src/resource/Terrias/ModResource/Images/Card/ThousandSelves/initial.png", "target": "ModResource/Images/Card/ThousandSelves/initial.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Card/ThousandSelves/trace.png", "target": "ModResource/Images/Card/ThousandSelves/trace.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Card/ThousandSelves/smile.png", "target": "ModResource/Images/Card/ThousandSelves/smile.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Card/ThousandSelves/faces.png", "target": "ModResource/Images/Card/ThousandSelves/faces.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Card/ThousandSelves/sorrow.png", "target": "ModResource/Images/Card/ThousandSelves/sorrow.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Card/ThousandSelves/switch.png", "target": "ModResource/Images/Card/ThousandSelves/switch.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Card/ThousandSelves/encore.png", "target": "ModResource/Images/Card/ThousandSelves/encore.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Card/ThousandSelves/borrow.png", "target": "ModResource/Images/Card/ThousandSelves/borrow.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Card/ThousandSelves/other.png", "target": "ModResource/Images/Card/ThousandSelves/other.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Card/ThousandSelves/cleanse.png", "target": "ModResource/Images/Card/ThousandSelves/cleanse.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Card/ThousandSelves/gild.png", "target": "ModResource/Images/Card/ThousandSelves/gild.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Card/ThousandSelves/change.png", "target": "ModResource/Images/Card/ThousandSelves/change.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Card/ThousandSelves/unity.png", "target": "ModResource/Images/Card/ThousandSelves/unity.png"},
+    {"source": "src/resource/Terrias/Data/Card/thousand_selves.csv", "target": "Data/Card/thousand_selves.csv"},
+    {"source": "src/resource/Terrias/Text/Card/thousand_selves.csv", "target": "Text/Card/thousand_selves.csv"},
+    {"source": "src/resource/Terrias/ModResource/Images/CardPack/千面诸我.png", "target": "ModResource/Images/CardPack/千面诸我.png"},
+    {"source": "src/resource/Terrias/Data/CardPack/thousand_selves.csv", "target": "Data/CardPack/thousand_selves.csv"},
+    {"source": "src/resource/Terrias/Text/CardPack/thousand_selves.csv", "target": "Text/CardPack/thousand_selves.csv"},
+    {"source": "src/resource/Terrias/ModResource/Images/Buff/ThousandSelves/aspects.png", "target": "ModResource/Images/Buff/ThousandSelves/aspects.png"},
+    {"source": "src/resource/Terrias/Data/Buff/thousand_selves.csv", "target": "Data/Buff/thousand_selves.csv"},
+    {"source": "src/resource/Terrias/Text/Buff/thousand_selves.csv", "target": "Text/Buff/thousand_selves.csv"},
+    {"source": "src/resource/Terrias/Data/EnchTag/thousand_selves.csv", "target": "Data/EnchTag/thousand_selves.csv"},
+    {"source": "src/resource/Terrias/Text/KeyWordsDic/thousand_selves.csv", "target": "Text/KeyWordsDic/thousand_selves.csv"},
+    {"source": "src/resource/Terrias/Text/EnchTag/thousand_selves.csv", "target": "Text/EnchTag/thousand_selves.csv"}
   ]
 }

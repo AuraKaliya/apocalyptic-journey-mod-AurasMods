@@ -139,7 +139,7 @@ namespace Aura.Core.Combat.Careers
         private static void NativeHandChanged(ModHookContext input)
         {
             var w=CareerScriptBridge.Current;
-            if(w?.cards.Current is ScopeRef scope)w.ObserveHand(scope,false);
+            if(w?.cards.Current is ScopeRef scope){w.ObserveHand(scope,false);foreach(var entry in w.active.Values)entry.RecordDeck?.Invalidate();}
         }
         private void ReleaseHandEvidence(ScopeRef scope)
         {

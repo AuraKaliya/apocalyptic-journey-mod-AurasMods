@@ -104,6 +104,7 @@ namespace Aura.Core.Combat.Careers
         }
         private string? NativeCareer(string member)
         {
+
             RoleTable? role=null;
             if(member==scopes.LocalPlayer.Id)role=RoleTable.Instance;
             else if(GameServer.Instance?.RoleTables!=null)GameServer.Instance.RoleTables.TryGetValue(member,out role);
@@ -236,7 +237,7 @@ namespace Aura.Core.Combat.Careers
         {
             var w=CareerScriptBridge.Current;
             if(w==null||input.Arguments.Length!=1||input.Arguments[0] is not DataConfig data)return;
-            if(w.cards.Current is ScopeRef battle)w.ObserveHand(battle,false);
+            if(w.cards.Current is ScopeRef battle){w.ObserveHand(battle,false);foreach(var entry in w.active.Values)entry.RecordDeck?.Invalidate();}
             if(!w.generated.TryGetValue(data,out var pending))return;
             var item=FightUI.cardItemList?.LastOrDefault(c=>c!=null&&ReferenceEquals(c.dataConfig,data));
             if(item==null||w.cards.GetBattleCardId(item) is not string physical)return;

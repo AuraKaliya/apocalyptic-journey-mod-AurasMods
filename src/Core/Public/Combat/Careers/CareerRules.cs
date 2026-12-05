@@ -5,7 +5,7 @@ using Aura.Core.Api.Operations;
 namespace Aura.Core.Api.Combat.Careers
 {
     public enum CareerMoment { Initialized, BattleOpened, RoundStarted, Victory, Escape, Skill, Card, BuffApplied, BuffCleared, BuffChanged, ActionStarted, ActionResolved,
-        CardPrepared, EquipmentPresent, EquipmentAcquired, RoundEnded, RoundDrawn, AppliedBuff, HandEntered, FieldResolved, EquipmentOffsetConsumed }
+        CardPrepared, EquipmentPresent, EquipmentAcquired, RoundEnded, RoundDrawn, AppliedBuff, HandEntered, FieldResolved, EquipmentOffsetConsumed, PersonalRecordReady=32, PersonalRecordSettled=33 }
     public enum CareerTargets { Self, Enemies, All, Selected, Allies }
 
     /// <summary>Legacy host GameVars storing a counter by player digest or owner suffix. A bare key is accepted only in an original one-player save.</summary>
@@ -38,6 +38,9 @@ namespace Aura.Core.Api.Combat.Careers
         public int PartyHandCooldown { get; }
         public IReadOnlyList<LegacyCareerCounter> LegacyCounters { get; }
         public IReadOnlyList<string> Equipment { get; private set; }=Array.Empty<string>();
+        public IReadOnlyList<string> PersonalRecordFields {get;private set;}=Array.Empty<string>();
+        public CareerRule WithPersonalRecords(params string[] fields)
+        {var copy=(CareerRule)MemberwiseClone();copy.PersonalRecordFields=Freeze(fields);return copy;}
 
         public CareerRule(string career,string version,IEnumerable<string> skills,IEnumerable<string> cards,
             IEnumerable<string> buffs,IEnumerable<string> watchedBuffs,IEnumerable<string> partyHandTags,string? partyHandSkill=null,int partyHandCooldown=0,IEnumerable<string>? onceHandTags=null,IEnumerable<LegacyCareerCounter>? legacyCounters=null)

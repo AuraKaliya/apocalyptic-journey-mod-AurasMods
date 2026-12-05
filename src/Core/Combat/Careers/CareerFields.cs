@@ -21,7 +21,7 @@ namespace Aura.Core.Combat.Careers
         }
         private sealed class Slot
         {
-            public string Nonce="",Room="";public long Membership;
+            public string Nonce="",Room="",AdventureId="";public long Membership;
             public BattleFieldSnapshot State=new BattleFieldSnapshot("","",0,0);
         }
         private sealed class FieldFact
@@ -121,8 +121,10 @@ namespace Aura.Core.Combat.Careers
             if(!fieldSlots.TryGetValue(scope,out var slot)||slot.Room!=room.RoomId||slot.Membership!=room.Generation)
             {
                 var keep=slot!=null&&slot.Room==room.RoomId?slot.State:NoField;
-                fieldSlots[scope]=slot=new Slot{Room=room.RoomId,Membership=room.Generation,Nonce=Guid.NewGuid().ToString("N"),State=keep};
+                fieldSlots[scope]=slot=new Slot{Room=room.RoomId,Membership=room.Generation,Nonce=Guid.NewGuid().ToString("N"),State=keep,
+                    AdventureId=IsFieldAuthority?RecordAdventureId(Data.Save.GameSaveManager.GetNowSave()):""};
             }
+            if(IsFieldAuthority&&slot.AdventureId.Length==0)slot.AdventureId=RecordAdventureId(Data.Save.GameSaveManager.GetNowSave());
             return slot;
         }
         private Result<BattleFieldSnapshot> ReadField(SessionAccess owner,ScopeRef scope)
@@ -139,7 +141,7 @@ namespace Aura.Core.Combat.Careers
         {
             cards.NativeActionBegan+=CaptureFieldCard;cards.RecordPayment+=OnPublicFieldCard;cards.RecordPayment+=GearPayment;cards.NativeHandEntered+=ActualHandEntry;ConfirmedMediaSkill+=OnFieldSkill;
             cards.ReadOriginalHandCondition=(battle,play)=>fieldOwners.TryGetValue((battle,play),out var original)&&original.HandCondition;
-            ConfigureFieldWrites();ConfigureFieldSkills();ConfigureBenefits();ConfigureClaims();ConfigureRanks();ConfigureOriginEvidence();ConfigureGearFrames();
+            ConfigureFieldWrites();ConfigureFieldSkills();ConfigureBenefits();ConfigureClaims();ConfigureRanks();ConfigureOriginEvidence();ConfigureGearFrames();ConfigurePersonalRecords();
             fieldProjection=network.RegisterMemberProjection("Combat.CareerFields.v1",(scope,member)=>
             {
                 if(scope.Kind!=ScopeKind.Battle)return new Dictionary<string,string>();

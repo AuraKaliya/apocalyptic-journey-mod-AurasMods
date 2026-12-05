@@ -761,3 +761,9 @@ Core API 0.1.25 的 `Adventure.CareerProgression` 按提供者、本地轨道 ID
 ## 运行诊断
 
 `IRuntimeDiagnosticsApi` 对本机当前作用域提供 `GetHealth`、`QueryDiagnostics` 与 `InspectView`。包的已安装、已停用、未观测和模块的必需／可选能力分别呈现。分页游标固定原运行、代次和序号。公开日志只给事件、提供者、结果及可跨条目匹配的操作标识。当前可见控件返回对象、绑定代次与来源修订，卡牌来自本人的实际手牌或仍打开且未被裁剪的原窗口。磁盘日志在本机 `ModData/Core/Diagnostics` 以原子段保存。写盘失败、内存窗口截断和等待重写分别可查。
+
+## 原玩家战斗记录与状态交换
+
+在原生出牌或受控选择回执中，将 ICareerTurn 转为 ICareerRecordTurn。PersonalRecordReady 在此玩家、战斗和原冒险身份均可核对时通知一次。AdventureIdentity 和 Player 给出记录所有者。ReadRoleRecord 返回本提供者角色字段，WriteRoleRecord 核对原正文后写新正文。CaptureStatus 与 RestoreStatus 接收排除的状态 ID 和选定字段，持有者须是本人原生战斗单位。RestoreStatus 可在同一步将当前本人战斗牌替换为已声明的定义。AvailableHandSlots 扣除正在入手的牌，Strike 采用当前原选目标。RestoreDeclaredCardTagsOnce 仅在本提供者的原牌初始化时按原生基础牌表补其声明的标签。具体原牌及验收见[千面诸我](../Terrias内容/千面诸我.md)。
+
+声明通过 CareerRule.WithPersonalRecords 明确登记各字段，正在使用同一字段的第二项声明返回冲突。SubmitRoleRecord 接收原行动、预览时的正文、拟写内容，以及可选的原身状态更改和战斗牌替换。返回成功表示本人已记录本次实际效果。GetRoleRecordReceipt 返回房主已核实的操作、未确认笔数及对账原因。PersonalRecordSettled 通知原档双章已完成磁盘回读；后续恢复只传递已有结果，身体效果由原操作执行一次。

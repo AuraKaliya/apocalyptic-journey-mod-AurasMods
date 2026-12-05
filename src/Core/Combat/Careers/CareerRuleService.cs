@@ -47,6 +47,8 @@ namespace Aura.Core.Combat.Careers
             internal Func<CareerPriceQuery,IReadOnlyList<Aura.Core.Api.Combat.Cards.CostModifierSpec>>? Pricing;
             internal SessionAccess? PricingOwner;
             internal (string Counter,int Cost,int Add,HashSet<string> Excluded,SessionAccess Owner)? BuffBonus;
+            internal CareerPileReplacement? RecordDeck;
+            internal bool RecordReady;
             internal bool Ended;
         }
         private readonly ScopeCatalog scopes;
@@ -65,6 +67,7 @@ namespace Aura.Core.Combat.Careers
         {
             CareerScriptBridge.Current=this;
             AttachWalletRebates();
+            ModHookRegistry.AddBefore("GameServer.ReceiveRoleTable",RecordIncomingRole);
             ModHookRegistry.AddAfter("BuffBarUI.AddBuff",BuffBarChanged);
             ModHookRegistry.AddAfter("BuffBarUI.RemoveBuff",BuffBarChanged);
             ModHookRegistry.AddAfter("BuffItemConfig.set_Level",BuffLevelChanged);
@@ -98,7 +101,7 @@ namespace Aura.Core.Combat.Careers
         private static bool Same(IReadOnlyList<string> a,IReadOnlyList<string> b)=>a.Count==b.Count&&a.All(b.Contains);
         private static bool Same(CareerRule a,CareerRule b)=>a.Version==b.Version&&Same(a.Skills,b.Skills)&&Same(a.Cards,b.Cards)&&
             Same(a.Buffs,b.Buffs)&&Same(a.WatchedBuffs,b.WatchedBuffs)&&Same(a.PartyHandTags,b.PartyHandTags)&&Same(a.OnceHandTags,b.OnceHandTags)&&
-            a.PartyHandSkill==b.PartyHandSkill&&a.PartyHandCooldown==b.PartyHandCooldown&&Same(a.Equipment,b.Equipment)&&SameOriginGrants(a,b)&&SameCounters(a,b);
+            a.PartyHandSkill==b.PartyHandSkill&&a.PartyHandCooldown==b.PartyHandCooldown&&Same(a.Equipment,b.Equipment)&&SameOriginGrants(a,b)&&Same(a.PersonalRecordFields,b.PersonalRecordFields)&&SameCounters(a,b);
         private Result<Revision> Save(SessionAccess caller,CareerRule rule,Action<ICareerTurn> handler,Revision? expected)
         {
             var check=caller.CheckControl();if(!check.IsSuccess)return Result<Revision>.Failure(check.Error);
@@ -106,10 +109,12 @@ namespace Aura.Core.Combat.Careers
             if(handler==null||rule==null||!Own(rule.Career)||!ValidId(rule.Version)||new[]{rule.Skills,rule.Cards,rule.Buffs,rule.WatchedBuffs,rule.PartyHandTags}
                 .Any(group=>group.Count>256||group.Any(x=>!ValidId(x))||group.Distinct().Count()!=group.Count)||
                 rule.Skills.Concat(rule.Cards).Concat(rule.Buffs).Concat(rule.Equipment).Any(x=>!Own(x))||rule.Equipment.Distinct().Count()!=rule.Equipment.Count||rule.Equipment.Count>256||rule.Skills.Intersect(rule.Cards).Any()||
+                rule.PersonalRecordFields.Count>32||rule.PersonalRecordFields.Any(f=>!ValidId(f)||!f.StartsWith(caller.Provider.Value+".",StringComparison.Ordinal))||
+                rule.PersonalRecordFields.Distinct().Count()!=rule.PersonalRecordFields.Count||
                 !ValidOrigins(rule)||!ValidCounters(caller.Provider.Value,rule)||rule.OnceHandTags.Any(x=>!rule.PartyHandTags.Contains(x))||rule.PartyHandTags.Count>0&&(rule.PartyHandSkill==null||!rule.Skills.Contains(rule.PartyHandSkill)||rule.PartyHandCooldown<1))
                 return Result<Revision>.Failure(CoreErrorCode.InvalidInput,"Career scripts need unique, provider-owned definitions and a semantic version.");
             declarations.TryGetValue(rule.Career,out var registration);
-            if(declarations.Values.Any(d=>d!=registration&&(d.Spec.Cards.Intersect(rule.Cards).Any()||d.Spec.Buffs.Intersect(rule.Buffs).Any()||d.Spec.Equipment.Intersect(rule.Equipment).Any())))
+            if(declarations.Values.Any(d=>d!=registration&&(d.Spec.Cards.Intersect(rule.Cards).Any()||d.Spec.Buffs.Intersect(rule.Buffs).Any()||d.Spec.Equipment.Intersect(rule.Equipment).Any()||d.Spec.PersonalRecordFields.Intersect(rule.PersonalRecordFields).Any())))
                 return Result<Revision>.Failure(CoreErrorCode.Conflict,"A package card or buff script already has a handler.");
             if(expected.HasValue&&(registration==null||registration.Revision.Value!=expected.Value.Value))
                 return Result<Revision>.Failure(CoreErrorCode.StaleRevision,"The career declaration changed.");
@@ -167,6 +172,7 @@ namespace Aura.Core.Combat.Careers
                         if(!Live(owner))return;
                         if(kind.Item2==CareerMoment.BattleOpened&&owner.Battle.HasValue)OpenEquipmentFields(owner.Battle.Value);
                         Send(owner,kind.Item2,declaration.Spec.Career);
+                        if(kind.Item2==CareerMoment.BattleOpened)ObserveRecordReady(owner);
                         if(kind.Item2==CareerMoment.Victory||kind.Item2==CareerMoment.Escape)End(owner);
                     }),owner,EventDispose.OnFightEnd);
                 if(nativeInitialize)Send(owner,CareerMoment.Initialized,declaration.Spec.Career);
@@ -217,6 +223,10 @@ namespace Aura.Core.Combat.Careers
         {if(owner.Equals(scopes.LocalPlayer))foreach(var a in active.Values.ToArray())if(!a.Battle.HasValue||a.Battle.Value.Equals(battle))Send(a,moment,definition,null,debit,tags);}
         private void Tick()
         {
+            TickPersonalRecords();
+
+            foreach(var record in active.Values.Where(a=>a.RecordDeck!=null).ToArray())
+                try{record.RecordDeck!.Tick();}catch(Exception error){log("event=career.card-replacement-retry error="+error.GetBaseException().Message);}
             TickFields();
             TickRanks();
             TickOrigins();
@@ -232,18 +242,21 @@ namespace Aura.Core.Combat.Careers
             var battle=cards.Current;
             if(battle.HasValue&&FightManager.Instance!=null&&FightManager.Instance.fightType!=FightType.Win&&FightManager.Instance.fightType!=FightType.Escape&&
                 FightManager.Instance.fightType!=FightType.Loss&&FightPlayer.Instance?.Status!=null&&RoleTable.Instance?.Career?.scriptExecutor is ScriptExecutor c&&ReferenceEquals(c.Self,FightPlayer.Instance.Status))
-                foreach(var d in declarations.Values.ToArray()){var a=Ensure(d,c);a.Battle??=battle;}
+                foreach(var d in declarations.Values.ToArray()){var a=Ensure(d,c);a.Battle??=battle;ObserveRecordReady(a);}
             TickNetwork();UpdateWalletPreviews();TickTargetedSkills();TickGoldTrades();
         }
         private void Released(ScopeRef scope)
         {
+
             ReleaseRanks(scope);
             ReleaseReactions(scope);ReleaseFields(scope);ReleasePower(scope);
             foreach(var a in active.Values.Where(a=>a.Battle?.Equals(scope)==true).ToArray())End(a);ReleaseNetwork(scope);ReleasePartyCards(scope);dirtyBoards.Remove(scope);
         }
-        private void End(Active a){active.Remove(a.Rule.Spec.Career);a.Ended=true;EventCenter.Instance?.Clear(a);}
+        private void End(Active a){a.RecordDeck?.Reset();active.Remove(a.Rule.Spec.Career);a.Ended=true;EventCenter.Instance?.Clear(a);}
         internal void Close()
         {
+            ClosePersonalRecords();
+
             cards.RecordPayment-=CaptureRankPlay;cards.CaptureProgressionSources=null;scopes.Changed-=RankScopeChanged;rankProjection?.Dispose();rankHistoryProjection?.Dispose();
             foreach(var s in rankRoster.Keys.Select(k=>k.Scope).Concat(rankPublic.Keys.Select(k=>k.Scope)).Distinct().ToArray())ReleaseRanks(s);
             rankTracks.Clear();
