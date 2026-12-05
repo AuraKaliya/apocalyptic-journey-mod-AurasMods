@@ -59,12 +59,16 @@ namespace Aura.Core.Companions
         private void AttachBattle()
         {
             AttachFamiliarRescue();AttachFamiliarSettlement();AttachFamiliarHits();scopes.Changed+=OpenFamiliarBattle;scopes.Released+=ReleaseFamiliarBattle;
+            network.Ticked+=PumpStatusBenefits;battleEffects.OriginalEnemyRetiring+=FamiliarEnemyRetiring;scopes.Released+=CloseStatusBenefits;
+            benefits.OriginalStatusLimit=OriginalStatusLimit;scopes.Released+=CloseStatusLimit;
             network.Ticked+=ReconcileBattleMarkers;battleEffects.OriginalStatusStarted+=BeginFamiliarStatus;
         }
         private void DisposeBattle()
         {
             scopes.Changed-=OpenFamiliarBattle;scopes.Released-=ReleaseFamiliarBattle;
             network.Ticked-=ReconcileBattleMarkers;battleEffects.OriginalStatusStarted-=BeginFamiliarStatus;
+            network.Ticked-=PumpStatusBenefits;battleEffects.OriginalEnemyRetiring-=FamiliarEnemyRetiring;scopes.Released-=CloseStatusBenefits;statusRules.Clear();pendingStatus.Clear();statusRoundClaims.Clear();
+            benefits.OriginalStatusLimit=null;scopes.Released-=CloseStatusLimit;statusLimits.Clear();
             DetachFamiliarHits();DetachFamiliarRescue();familiarFights.Clear();battleRules.Clear();
         }
         private void ReleaseFamiliarBattle(ScopeRef scope)=>familiarFights.Remove(scope);
@@ -125,6 +129,7 @@ namespace Aura.Core.Companions
                 !fight.Original.statuses.TryGetValue(target.InstanceId,out var body)||!ReferenceEquals(body,original.Holder)||
                 controllers.RecordTargetSide(target,CombatTeam.Enemies)!=CombatTeam.Enemies)return;
             var active=battleRules.Values.Where(r=>r.Rule.Effects.Any(e=>e.SourceStatus==source)).OrderBy(r=>r.Key,StringComparer.Ordinal).ToArray();
+            var grants=new List<OriginalGrant>();
             foreach(var owner in fight.Party)
             foreach(var declaration in active)
             {
@@ -138,9 +143,10 @@ namespace Aura.Core.Companions
                 foreach(var effect in declaration.Rule.Effects.Where(e=>e.SourceStatus==source))
                 {
                     int amount=(int)Math.Min(int.MaxValue,(long)(original.Stacks/effect.Divisor)*effect.Amount);
-                    if(amount>0)original.WhenCompleted(()=>benefits.DeliverStatus(receiver,effect.GrantedStatus,amount,order));
+                    if(amount>0)grants.Add(new OriginalGrant{Owner=owner,Receiver=receiver,Source=declaration.Key,Status=effect.GrantedStatus,Amount=amount,Order=order});
                 }
             }
+            BindStatusResults(fight,original,grants);
         }
         internal IFamiliarBattleApi BindBattle(SessionAccess owner)=>new BattleApi(this,owner);
         private sealed class BattleApi : IFamiliarBattleApi

@@ -19,6 +19,7 @@ namespace Aura.Core.Combat.Careers
             public string Id="",Track="",Player="",Room="",Seat="",Buff="",Action="";
             public string Target="",OriginalHolder="",HeldCareer="",Event="",Offset="";
             public string BuffSource="";
+            public int? MaximumStatus;
             public bool OpeningAdjust;
             public string OpeningMode="";
             public string[] PhysicalTags=Array.Empty<string>();
@@ -32,6 +33,7 @@ namespace Aura.Core.Combat.Careers
         {
             public string Id="",Player="",Room="",Seat="",Outcome="";public long Members;public int Before,After;
             public string? HandOperation;
+            public int? Primary;
             public string[]? Entries;
         }
         private sealed class RankResultDelivery
@@ -134,9 +136,9 @@ namespace Aura.Core.Combat.Careers
             if(observed!=member.Role.maxSan)throw new InvalidOperationException("The native original maximum and its issued changes differ.");
             return observed;
         }
-        private void OrderRankBenefit(OriginalBody member,CareerRankEffect effect,int amount,string original,string buffSource="",bool openingAdjust=false)
+        private void OrderRankBenefit(OriginalBody member,CareerRankEffect effect,int amount,string original,string buffSource="",bool openingAdjust=false,int? maximumStatus=null)
         {
-            var order=new RankOrder{Id=original,Action=original,Kind=effect.Benefit,Amount=amount,Buff=effect.Buff,BuffSource=buffSource,OpeningAdjust=openingAdjust};
+            var order=new RankOrder{Id=original,Action=original,Kind=effect.Benefit,Amount=amount,Buff=effect.Buff,BuffSource=buffSource,OpeningAdjust=openingAdjust,MaximumStatus=maximumStatus};
             if(RankWritesMaximum(effect.Benefit))
             {
                 string key="Aura.CareerRank.Health/"+original;
@@ -278,8 +280,25 @@ namespace Aura.Core.Combat.Careers
                 case RankBenefit.Buff:
                     if(order.BuffSource.Length>0&&!OpeningBuffMatches(body,order.Buff,order.BuffSource)){result.Outcome="OriginalUnavailable";return;}
                     result.Before=body.GetBuff(order.Buff)?.buffConfig?.Level??0;
-                    if(!NativeBuffExists(order.Buff)||body.AddBuff(order.Buff,order.Amount)==null){result.Outcome="NeedsReconciliation";return;}
-                    result.After=body.GetBuff(order.Buff)?.buffConfig?.Level??0;break;
+                    if(!NativeBuffExists(order.Buff)){result.Outcome="OriginalUnavailable";return;}
+                    if(order.MaximumStatus is int required&&body.GetBuff(order.Buff)?.buffConfig is BuffItemConfig previous&&previous.UpperBound<required)
+                    {result.Outcome="OriginalUnavailable";return;}
+                    var parent=trackingGrant;
+                    var grant=new GrantPrimary{Body=body,Status=order.Buff,Parent=Effects.NativeCombatEffects.CurrentBuffFrame};
+                    if(order.MaximumStatus.HasValue&&result.Before>=order.MaximumStatus.Value)grant.Observed=result.Before;
+                    trackingGrant=grant;
+                    try
+                    {
+                        if(body.AddBuff(order.Buff,order.Amount)==null){result.Outcome="NeedsReconciliation";return;}
+                    }
+                    finally
+                    {
+                        trackingGrant=parent;
+                        result.Primary=grant.Observed;
+                        result.After=body.GetBuff(order.Buff)?.buffConfig?.Level??0;
+                    }
+                    if(order.MaximumStatus.HasValue&&!result.Primary.HasValue){result.Outcome="NeedsReconciliation";return;}
+                    break;
                 case RankBenefit.Power:
                     result.Before=FightPlayer.Instance.CurPowerCount;
                     FightPlayer.Instance.CurPowerCount=(int)Math.Min(int.MaxValue,(long)result.Before+order.Amount);

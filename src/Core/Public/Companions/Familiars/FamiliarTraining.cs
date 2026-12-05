@@ -117,6 +117,9 @@ public interface IFamiliarTrainingApi
     Result<Revision> RegisterOpeningBenefit(FamiliarTraitBinding binding);
     Result<Revision> UpdateOpeningBenefit(FamiliarTraitBinding binding,Revision expected);
     Result<Unit> WithdrawOpeningBenefit(string plan,string effectKind,Revision expected);
+    Result<Revision> RegisterStatusReaction(FamiliarStatusReaction reaction);
+    Result<Revision> UpdateStatusReaction(FamiliarStatusReaction reaction,Revision expected);
+    Result<Unit> WithdrawStatusReaction(string plan,string effectKind,Revision expected);
     Result<Revision> RegisterVictoryGold(FamiliarVictoryGoldRule rule);
     Result<Revision> UpdateVictoryGold(FamiliarVictoryGoldRule rule,Revision expected);
     Result<Unit> WithdrawVictoryGold(string plan,string effectKind,Revision expected);

@@ -38,6 +38,13 @@ internal static class FamiliarTraining
         {
             var hit=api.Value.RegisterHitBenefit(spec);if(!hit.IsSuccess)return Result<Unit>.Failure(hit.Error);
         }
+        foreach(var rule in new[]{
+            new FamiliarStatusReaction("Terrias/Familiars","DuskAfterheatMultiplierAndCap","1",FamiliarStatusReactionKind.MultiplyOriginalGrant,"buff_burn","Terrias_terrias_ember","Terrias/Dusk"),
+            new FamiliarStatusReaction("Terrias/Familiars","BurnTriggeredEmber","1",FamiliarStatusReactionKind.FirstResolutionEachTurn,"buff_burn","Terrias_terrias_ember","Terrias/Dusk"),
+            new FamiliarStatusReaction("Terrias/Familiars","EnemyDeathBurnTransfer","1",FamiliarStatusReactionKind.TransferAtDefeat,"buff_burn","buff_burn")})
+        {
+            var enabled=api.Value.RegisterStatusReaction(rule);if(!enabled.IsSuccess)return Result<Unit>.Failure(enabled.Error);
+        }
         var victory=api.Value.RegisterVictoryGold(new FamiliarVictoryGoldRule("Terrias/Familiars","BattleWinGold","1"));
         if(!victory.IsSuccess)return Result<Unit>.Failure(victory.Error);
         foreach(var pair in new[]{("CombatStartBuff",FamiliarOpeningBenefit.Status),("CombatStartShield",FamiliarOpeningBenefit.Shield),("CombatStartHeal",FamiliarOpeningBenefit.Healing),

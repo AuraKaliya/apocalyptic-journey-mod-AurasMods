@@ -28,6 +28,16 @@ namespace Aura.Core.Combat.Effects
 
     internal sealed partial class CombatEffectsService
     {
+        internal event Func<CombatHostUnit,Action<CombatSettlement>?>? OriginalEnemyRetiring;
+        internal Action<CombatSettlement>? CaptureEnemyDefeat(CombatHostUnit before)
+        {
+            var observers=OriginalEnemyRetiring;if(observers==null)return null;
+            var confirmed=new List<Action<CombatSettlement>>();
+            foreach(Func<CombatHostUnit,Action<CombatSettlement>?> watch in observers.GetInvocationList())
+                try{var finish=watch(before);if(finish!=null)confirmed.Add(finish);}
+                catch(Exception ex){log("event=combat.enemy-before-removal-observer-failed reason="+ex.GetBaseException().Message);}
+            return result=>{foreach(var finish in confirmed)try{finish(result);}catch(Exception ex){log("event=combat.enemy-after-removal-observer-failed original="+result.Operation+" reason="+ex.GetBaseException().Message);}};
+        }
         internal event Action<OriginalStatusResolution>? OriginalStatusStarted;
         internal OriginalStatusResolution? ObserveOriginalStatus(ScriptExecutor executor,StatusManager holder,CombatSettlement settlement)
         {

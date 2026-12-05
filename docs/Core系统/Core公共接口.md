@@ -872,3 +872,7 @@ Companions.FamiliarTraining 提供 IFamiliarTrainingApi。提供者登记已发�
 ### 职业技能的实物完成点
 
 第三方可用 `PresentationSubjects.CareerSkill(careerId, skillId, completion)` 为 `SkillScene` 指定原生职业和技能。`SelectedDeckCardEnteredHand` 对应原玩家选中的卡经过原队列进入实际手牌控件，`HandCardTransformed` 对应原手牌同槽控件取得新配置。同一技能执行的一组原件共用一次演出。注册来源、个人选择、可播放原件与跳过回执沿用 `IPresentationApi`。[官方技能与美餐演出](../AuraTools功能/随包技能与美餐演出.md)
+
+### 使魔在原敌状态与死亡后的收益
+
+`IFamiliarTrainingApi.RegisterStatusReaction` 登记本人出发方案中的具名效果。`MultiplyOriginalGrant` 修饰已确认的同提供者原特性收益；`FirstResolutionEachTurn` 在受益者本人每轮的第一次原状态结算追加份额；`TransferAtDefeat` 读取实际退场前的层数并在房主确认死亡后选择幸存者。显式更新和撤销带原修订，在途状态与身体凭据保持原版本。查阅[状态反应契约](../../src/Core/Public/Companions/Familiars/FamiliarStatusReaction.cs)及[暮火业务](../Terrias内容/使魔个人培养与最终祝福.md#暮火的余烬与死亡转移)。

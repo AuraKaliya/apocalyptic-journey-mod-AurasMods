@@ -250,7 +250,7 @@ namespace Aura.Core.Combat.Effects
         }
         internal void NativeComplete(ScopeRef battle,OperationId op,bool complete)
         {if(scopes.IsLive(battle))CompleteAction(State(battle),op,complete);}
-        internal void NativeRetired(CombatHostUnit before,CombatHostUnit after,bool checkedDeath,CombatSettlement? inFlight)
+        internal void NativeRetired(CombatHostUnit before,CombatHostUnit after,bool checkedDeath,CombatSettlement? inFlight,Action<CombatSettlement>? confirmed=null)
         {
             var battle=CurrentBattle;if(!battle.HasValue)return;var b=State(battle.Value);var unit=Track(b,before);
             if(!b.Retired.Add(unit.Ref.Generation))return;
@@ -268,6 +268,7 @@ namespace Aura.Core.Combat.Effects
             cap.Result.Evidence=lethal!=null?"authoritative CheckDead removed a native enemy after its attributed lethal segment":
                 "native enemy removal observed; no attributable lethal segment";
             Record(cap,after);CompleteAction(b,ids.Operation,true);b.LastLethal.Remove(unit.Ref.Generation);
+            if(cap.Result.FinalDefeat==true)confirmed?.Invoke(cap.Result);
         }
         private void CompleteAction(Battle b,OperationId op,bool complete,HashSet<StepId>? expected=null)
         {

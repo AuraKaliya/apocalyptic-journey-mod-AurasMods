@@ -24,6 +24,7 @@ namespace Aura.Core.Combat.Effects
         private static int signalDepth;
         private static StatusManager? checkingDeath;
         internal static bool Available=>current!=null&&current.enabled;
+        internal static object? CurrentBuffFrame=>top;
         private sealed class Issued
         {internal readonly CombatCapture Capture;internal bool Entered;internal Issued(CombatCapture c)=>Capture=c;}
         private sealed class Frame
@@ -84,6 +85,7 @@ namespace Aura.Core.Combat.Effects
                 hooks.Patch(typeof(BuffBarUI),"CreateNewBuff",new[]{typeof(string),typeof(int)},nameof(AdjustNewBuff));
                 hooks.Patch(typeof(BuffBarUI),"RemoveBuff",new[]{typeof(string)},nameof(Remove),nameof(End));
                 hooks.Patch(typeof(BuffItemConfig),"set_Level",new[]{typeof(int)},nameof(Level),nameof(LevelDone));
+                hooks.harmony.Patch(AccessTools.PropertyGetter(typeof(BuffItemConfig),"UpperBound"),postfix:new HarmonyMethod(typeof(NativeCombatEffects),nameof(ReadStatusLimit)));
                 hooks.Patch(typeof(BuffItem),"ClearBuff",Type.EmptyTypes,nameof(Clear),nameof(End));
                 foreach(string name in new[]{"Damage","OnlineDamage","AddBuff","RemoveBuff","ChangeHp","PureChangeHp"})
                     hooks.Patch(typeof(ScriptExecutor),name,null,nameof(BeginScript),nameof(EndScript));
@@ -191,7 +193,7 @@ namespace Aura.Core.Combat.Effects
         {__state=checkingDeath;if(__0)checkingDeath=__instance;}
         private static void CheckedDeath(StatusManager? __state)=>checkingDeath=__state;
         private sealed class Removal
-        {internal CombatHostUnit Unit=null!;internal Enemy Enemy=null!;internal bool Death;internal CombatSettlement? InFlight;}
+        {internal CombatHostUnit Unit=null!;internal Enemy Enemy=null!;internal bool Death;internal CombatSettlement? InFlight;internal Action<CombatSettlement>? Confirmed;}
         private static void RemovingEnemy(StatusManager __instance,out Removal? __state)
         {
             __state=null;
@@ -199,11 +201,12 @@ namespace Aura.Core.Combat.Effects
                 !Mirror.NetworkServer.active&&Mirror.NetworkClient.active||!(__instance.fatherObject is Enemy enemy)||EnemyManager.Instance==null||
                 !EnemyManager.Instance.enemyList.Contains(enemy))return;
             __state=new Removal{Unit=NativeCombatHost.Read(__instance),Enemy=enemy,Death=ReferenceEquals(checkingDeath,__instance),InFlight=top?.Capture.Result};
+            if(__state.Death&&__state.Unit.Hp<=0)__state.Confirmed=current.service.CaptureEnemyDefeat(__state.Unit);
         }
         private static void RemovedEnemy(StatusManager __instance,Removal? __state,Exception? __exception)
         {
             if(__state==null||current==null||__exception!=null||EnemyManager.Instance==null||EnemyManager.Instance.enemyList.Contains(__state.Enemy))return;
-            current.service.NativeRetired(__state.Unit,__instance==null?__state.Unit:NativeCombatHost.Read(__instance),__state.Death,__state.InFlight);
+            current.service.NativeRetired(__state.Unit,__instance==null?__state.Unit:NativeCombatHost.Read(__instance),__state.Death,__state.InFlight,__state.Confirmed);
         }
         private static void Application(StatusManager __0,ref int __1,StatusManager __3,int __4)
         {
@@ -274,10 +277,24 @@ namespace Aura.Core.Combat.Effects
             }
         }
         private static void FieldBodyInitialized(StatusManager __instance)=>Careers.CareerScriptBridge.Current?.ObserveFieldBody(__instance);
-        private static void FieldBuffCreated(BuffItemConfig __0,StatusManager __1)=>top?.FieldOverflow?.Witness(__0,__1);
+        private static void FieldBuffCreated(BuffItemConfig __0,StatusManager __1)
+        {
+            top?.FieldOverflow?.Witness(__0,__1);
+            Careers.CareerScriptBridge.Current?.SeeGrantPrimary(__1,__0);
+        }
+        private static void ReadStatusLimit(BuffItemConfig __instance,ref int __result)
+        {
+            try
+            {
+                var provider=Careers.CareerScriptBridge.Current?.OriginalStatusLimit;
+                if(provider!=null)__result=provider(__instance,__result);
+            }
+            catch(Exception e){current?.log("event=familiar.status-limit-unavailable reason="+e.GetBaseException().Message);}
+        }
         private static void FieldSignal(string __0,bool __1,out Action? __state)
         {
             top?.FieldOverflow?.Witness(__0);
+            Careers.CareerScriptBridge.Current?.SeeGrantSignal(__0);
             __state=Careers.CareerScriptBridge.Current?.BeginFieldRoundSignal(__0,__1);
             __state+=Careers.CareerScriptBridge.Current?.BeginRankRound(__0,__1);
             __state+=Careers.CareerScriptBridge.Current?.BeginDifficultyRound(__0,__1);
@@ -321,7 +338,10 @@ namespace Aura.Core.Combat.Effects
         {
             if(target==null||string.IsNullOrWhiteSpace(id))return null;
             if(SameBuff(target,id)&&current!=null)current.service.BuffBoundary(top!.Capture,NativeCombatHost.Read(target));
-            return Start(target,null,kind,"",id!,amount.HasValue?Math.Abs(amount.Value):(int?)null);
+            var parent=top;
+            var frame=Start(target,null,kind,"",id!,amount.HasValue?Math.Abs(amount.Value):(int?)null);
+            if(frame!=null)Careers.CareerScriptBridge.Current?.BindGrantFrame(target,id!,parent,frame);
+            return frame;
         }
         private static int Value(StatusManager target,CombatField field)=>field==CombatField.Health?target.CurHp:field==CombatField.Shield?target.Defend:target.MaxHp;
         private static void Write(StatusManager __instance,MethodBase __originalMethod,int __0,out Writer? __state)

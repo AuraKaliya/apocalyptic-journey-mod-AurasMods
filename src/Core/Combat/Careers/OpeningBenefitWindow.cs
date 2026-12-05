@@ -67,9 +67,14 @@ internal sealed partial class CareerRuleService
         if(OpeningBuffVersion(id)!=proof)return false;
         var actual=owner.GetBuff(id);
         if(actual==null)return true;
+        return actual.buffConfig is BuffItemConfig config&&OpeningBuffConfigMatches(owner,id,proof,config);
+    }
+    internal bool OpeningBuffConfigMatches(StatusManager owner,string id,string proof,BuffItemConfig actual)
+    {
+        if(OpeningBuffVersion(id)!=proof)return false;
         var cache=GameConfigManager.Instance.DataConfigCache[id];
-        if(actual.buffConfig?.dataConfig is not DataConfig current||current.Type!=DataType.Buff||actual.buffConfig.BuffId!=id||
-            !ReferenceEquals(actual.buffConfig.status,owner)||!SameBuffData(cache.data,current.data))return false;
+        if(actual.dataConfig is not DataConfig current||current.Type!=DataType.Buff||actual.BuffId!=id||
+            !ReferenceEquals(actual.status,owner)||!SameBuffData(cache.data,current.data))return false;
         var script=current.scriptExecutor?.ScriptDict;var compiled=cache.scriptExecutor?.ScriptDict;
         if(script==null||compiled==null)return false;
         return compiled.All(k=>script.TryGetValue(k.Key,out var handler)&&Equals(handler,k.Value))&&

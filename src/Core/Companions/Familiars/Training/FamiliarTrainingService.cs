@@ -166,6 +166,9 @@ internal sealed partial class FamiliarSelectionService
     internal IFamiliarTrainingApi BindTraining(SessionAccess owner)=>new TrainingApi(this,owner);
     private sealed class TrainingApi : IFamiliarTrainingApi
     {
+        public Result<Revision> RegisterStatusReaction(FamiliarStatusReaction r)=>service.SaveReaction(owner,r,null);
+        public Result<Revision> UpdateStatusReaction(FamiliarStatusReaction r,Revision expected)=>service.SaveReaction(owner,r,expected);
+        public Result<Unit> WithdrawStatusReaction(string plan,string kind,Revision expected)=>service.DropReaction(owner,plan,kind,expected);
         private readonly FamiliarSelectionService service;private readonly SessionAccess owner;
         internal TrainingApi(FamiliarSelectionService service,SessionAccess owner){this.service=service;this.owner=owner;}
         public Result<Revision> Register(FamiliarTrainingPlan plan)=>service.RegisterTraining(owner,plan,null);
