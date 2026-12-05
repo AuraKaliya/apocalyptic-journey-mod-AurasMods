@@ -34,7 +34,7 @@ namespace Aura.Core.Simulation
                 Values = r.Values.OrderBy(p => p.Key, StringComparer.Ordinal), Filters = r.Filters.OrderBy(p => p.Key, StringComparer.Ordinal),
                 Reactions = r.AfterAttack.Select(a => new { a.Source, a.Amount, a.IgnoreShield }) }; });
             return AtomicFileStore.Key(JsonConvert.SerializeObject(new { Actor, Playable, Energy, DrawCount, DiscardCount,
-                Rules.Strength, Rules.Perceive, Rules.FriendlyShieldFactor, cards, units }));
+                Rules.Strength, Rules.Perceive, Rules.FriendlyShieldFactor, Rules.WorkUseCount, cards, units }));
         }
     }
 

@@ -13,29 +13,52 @@ namespace Aura.Core.Simulation
     internal sealed partial class SimulationService
     {
         internal Result<SimulationStep> PreviewWork(SessionAccess access, BattleSnapshot? input, WorkDraft draft,
-            WorkCompilation compiled, string? target, IReadOnlyList<string> knownRandomTargets)
+            WorkCompilation compiled, WorkTrigger trigger, string? target, IReadOnlyList<string> knownRandomTargets)
         {
             if (!access.HasLocalPlayer || input != null && (!input.Player.Equals(access.LocalPlayer) ||
                 input.Boundary is not BattleRules bound || !ReferenceEquals(bound.Issuer, this)))
                 return Result<SimulationStep>.Failure(CoreErrorCode.NotAuthorized, "试算需要本机视角的快照。");
             var source = input ?? Example(access, draft.Content.Cost);
             var rules = (BattleRules)source.Boundary;
+            if (!Enum.IsDefined(typeof(WorkTrigger), trigger))
+                return Result<SimulationStep>.Failure(CoreErrorCode.InvalidInput, "触发时点无效。");
+            var requiredTarget = compiled.TargetFor(trigger);
+            var rule = CardRule.Read(compiled.Script(trigger), requiredTarget, false, 1, null);
+            if (trigger != WorkTrigger.Use)
+            {
+                if (target != null) return Result<SimulationStep>.Failure(CoreErrorCode.InvalidInput, "此触发时点没有使用时选中的角色。");
+                if (!compiled.Has(trigger)) return Result<SimulationStep>.Failure(CoreErrorCode.SourceUnavailable, "作品没有该触发入口。");
+                var eventBattle = new IsolatedBattle(source);
+                try { return eventBattle.Trigger(draft.Resource.ToString(), rule, knownRandomTargets); }
+                catch (OverflowException ex) { return eventBattle.NumericGap(ex.Message); }
+            }
+            if (!rules.WorkUseCount.HasValue)
+                return Result<SimulationStep>.Success(new SimulationStep(0, source, Array.Empty<SimulationDelta>(), Array.Empty<string>(),
+                    new SimulationGap("UseToDiscard", "快照未证明本牌使用次数及普通弃牌去向。")));
+            if (compiled.Has(WorkTrigger.Discard))
+            {
+                // Native UseCallback adds InternalThrow just once, after all uses. Input selectors preserve this order.
+                var scripts = Enumerable.Repeat(compiled.Script(WorkTrigger.Use), rules.WorkUseCount.Value).Concat(new[] { compiled.Script(WorkTrigger.Discard) });
+                rule = CardRule.Read(string.Join(";", scripts), requiredTarget, false, 1, null);
+            }
+            else
+                rule = CardRule.Read(compiled.Script(WorkTrigger.Use), requiredTarget, false, rules.WorkUseCount.Value, null);
             const string card = "work-preview";
             if (source.Hand.Any(h => h.InstanceId == card))
                 return Result<SimulationStep>.Failure(CoreErrorCode.Conflict, "该快照已经包含工坊试算牌。");
             var cards = rules.Cards.ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal);
-            cards[card] = CardRule.Read(compiled.Script(), compiled.Target, false, 1, null);
+            cards[card] = rule;
             var eligible = source.Units.Where(u => u.InstanceId != source.ActorUnitId && u.SelectableByCard == true).Select(u => u.InstanceId).ToArray();
-            if (compiled.Target == SimulationTarget.Selected && source.Units.Any(u => u.InstanceId != source.ActorUnitId && !u.SelectableByCard.HasValue))
+            if (requiredTarget == SimulationTarget.Selected && source.Units.Any(u => u.InstanceId != source.ActorUnitId && !u.SelectableByCard.HasValue))
                 return Result<SimulationStep>.Success(new SimulationStep(0, source, Array.Empty<SimulationDelta>(), Array.Empty<string>(),
                     new SimulationGap("Target", "快照缺少原生可选目标证据。")));
             var draftCard = new VisibleHandCard(card, draft.Resource.ToString(), draft.Content.Name, draft.Content.Cost,
-                draft.Content.Cost, true, compiled.Target, legalTargets: compiled.Target == SimulationTarget.Selected ? eligible : null);
+                draft.Content.Cost, true, requiredTarget, legalTargets: requiredTarget == SimulationTarget.Selected ? eligible : null);
             var isolated = new IsolatedBattle(new BattleSnapshot(source.Battle, source.Player, source.Revision, source.ActorUnitId,
                 source.CanPlay, source.Power, source.DrawCount, source.DiscardCount, source.Hand.Concat(new[] { draftCard }), source.Units,
-                new BattleRules(this, rules.Strength, rules.Perceive, rules.FriendlyShieldFactor, cards, rules.Units)));
+                new BattleRules(this, rules.Strength, rules.Perceive, rules.FriendlyShieldFactor, cards, rules.Units, rules.WorkUseCount)));
             var actions = isolated.Candidates().Where(a => a.CardInstance == card).ToArray();
-            var action = actions.FirstOrDefault(a => compiled.Target != SimulationTarget.Selected || target == null || a.TargetInstance == target);
+            var action = actions.FirstOrDefault(a => requiredTarget != SimulationTarget.Selected || target == null || a.TargetInstance == target);
             if (action == null) return Result<SimulationStep>.Failure(CoreErrorCode.InvalidInput, "当前费用、行动窗口或所选目标不允许打出该草稿。");
             try { return isolated.Step(action, knownRandomTargets); }
             catch (OverflowException ex) { return isolated.NumericGap(ex.Message); }
@@ -49,7 +72,7 @@ namespace Aura.Core.Simulation
                 new VisibleUnit("ally", "练习伙伴", VisibleSide.Ally, 6, 10, 0, true, selectableByCard: true) };
             var empty = new Dictionary<string, float>();
             var rules = new BattleRules(this, 0, 0, 1, new Dictionary<string, CardRule>(),
-                units.ToDictionary(u => u.InstanceId, u => new UnitRule(u.Side == VisibleSide.LocalPlayer, empty, empty, null)));
+                units.ToDictionary(u => u.InstanceId, u => new UnitRule(u.Side == VisibleSide.LocalPlayer, empty, empty, null)), 1);
             return new BattleSnapshot(battle, access.LocalPlayer, new Revision(0), "author", true, Math.Max(3, cost), 0, 0,
                 Array.Empty<VisibleHandCard>(), units, rules);
         }

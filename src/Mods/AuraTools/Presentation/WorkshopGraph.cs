@@ -12,7 +12,10 @@ namespace AuraTools.Presentation
     internal sealed partial class WorkshopPanel
     {
         private string selectedNode = "", linkTo = "", previewTarget = "", knownTargets = "";
+        private WorkTrigger previewTrigger = WorkTrigger.Use;
         private readonly List<VisibleUnit> previewUnits = new List<VisibleUnit>();
+        private static string TriggerName(WorkTrigger trigger) => trigger switch
+        { WorkTrigger.Use => "使用时", WorkTrigger.Draw => "抽到时", _ => "丢弃时" };
         private void DrawGraph(List<ViewComponent> rows)
         {
             var content = draft!.Content;
@@ -20,9 +23,11 @@ namespace AuraTools.Presentation
             foreach (var node in content.Nodes)
             {
                 string outgoing = string.Join("、", content.Edges.Where(e => e.From == node.Id).Select(e => e.To));
-                rows.Add(Button("Select/" + node.Id, node.Id + "　" + NodeName(node.Kind) + (outgoing.Length == 0 ? "" : "　→　" + outgoing),
+                rows.Add(Button("Select/" + node.Id, node.Id + "　" + (node.Kind == WorkNodeKind.Start ? TriggerName(node.Trigger) : NodeName(node.Kind)) + (outgoing.Length == 0 ? "" : "　→　" + outgoing),
                     node.Id != selectedNode));
             }
+            rows.Add(Row("Entries", Enum.GetValues(typeof(WorkTrigger)).Cast<WorkTrigger>().Select(t =>
+                Button("Entry/" + t, "加" + TriggerName(t) + "入口", !content.Nodes.Any(n => n.Kind == WorkNodeKind.Start && n.Trigger == t))).ToArray()));
             rows.Add(Row("AddNodes", Button("AddDamage", "加伤害"), Button("AddShield", "加护盾"),
                 Button("AddHeal", "加治疗"), Button("AddNamed", "加具名方案")));
             if (selected != null)
@@ -40,7 +45,7 @@ namespace AuraTools.Presentation
                 }
                 rows.Add(Input("LinkTo", linkTo, "next 连到节点 ID"));
                 rows.Add(Row("Links", Button("Connect", "连接到 in"), Button("Disconnect", "断开 next"),
-                    Button("DeleteNode", "删除节点", selected.Kind != WorkNodeKind.Start)));
+                    Button("DeleteNode", "删除节点")));
             }
             rows.Add(Input("PreviewTarget", previewTarget, "试算目标 ID"));
             rows.Add(Input("KnownRandom", knownTargets, "已知随机目标 ID，依次用逗号隔开"));
@@ -49,6 +54,8 @@ namespace AuraTools.Presentation
                 rows.Add(Row("Target." + i, Button("Pick/" + i, "选定 " + previewUnits[i].Name),
                     Button("Random/" + i, "加入随机序列", previewUnits[i].Side == VisibleSide.Enemy && previewUnits[i].Active)));
             rows.Add(Row("Preview", Button("PreviewExample", "练习目标试算"), Button("PreviewBattle", "当前战斗试算")));
+            rows.Add(Row("PreviewTiming", Enum.GetValues(typeof(WorkTrigger)).Cast<WorkTrigger>().Select(t =>
+                Button("Timing/" + t, "试算" + TriggerName(t), previewTrigger != t && content.Nodes.Any(n => n.Kind == WorkNodeKind.Start && n.Trigger == t))).ToArray()));
         }
 
         private static string NodeName(WorkNodeKind kind) => kind switch
@@ -58,6 +65,19 @@ namespace AuraTools.Presentation
         {
             var c = draft!.Content;
             var selected = c.Nodes.FirstOrDefault(n => n.Id == selectedNode);
+            if (key.StartsWith("Entry/", StringComparison.Ordinal) || key.StartsWith("Timing/", StringComparison.Ordinal))
+            {
+                bool create = key.StartsWith("Entry/", StringComparison.Ordinal);
+                if (!Enum.TryParse<WorkTrigger>(key.Substring(create ? 6 : 7), out var trigger) || !Enum.IsDefined(typeof(WorkTrigger), trigger))
+                    return Message("该入口已失效。");
+                if (!create) { previewTrigger = trigger; return Refresh(); }
+                if (c.Nodes.Count >= 128 || c.Nodes.Any(n => n.Kind == WorkNodeKind.Start && n.Trigger == trigger))
+                    return Message("该入口已存在或达到节点数上限。");
+                string id = "entry" + trigger;
+                for (int i = 1; c.Nodes.Any(n => n.Id == id); i++) id = "entry" + trigger + i;
+                c.Nodes.Add(new WorkNode { Id = id, Kind = WorkNodeKind.Start, Trigger = trigger });
+                selectedNode = id; linkTo = ""; previewTrigger = trigger; return Edited();
+            }
             if (key.StartsWith("Select/", StringComparison.Ordinal))
             { selectedNode = key.Substring(7); linkTo = c.Edges.FirstOrDefault(e => e.From == selectedNode)?.To ?? ""; return Refresh(); }
             if (key.StartsWith("Add", StringComparison.Ordinal) && Enum.TryParse<WorkNodeKind>(key.Substring(3), out var kind) && kind != WorkNodeKind.Start)
@@ -97,13 +117,16 @@ namespace AuraTools.Presentation
                     if (!captured.IsSuccess) return Fault(captured.Error);
                     snapshot = captured.Value;
                 }
-                var step = workshop.PreviewCard(draft, snapshot, previewTarget.Length == 0 ? null : previewTarget,
-                    knownTargets.Split(new[] { ',', '，' }, StringSplitOptions.RemoveEmptyEntries).Select(s => s.Trim()).ToArray());
+                var randomInputs = knownTargets.Split(new[] { ',', '，' }, StringSplitOptions.RemoveEmptyEntries).Select(s => s.Trim()).ToArray();
+                string? target = previewTarget.Length == 0 || previewTrigger != WorkTrigger.Use ? null : previewTarget;
+                var step = workshop is IWorkshopTriggerPreview graph ?
+                    graph.PreviewTrigger(draft, previewTrigger, snapshot, target, randomInputs) :
+                    workshop.PreviewCard(draft, snapshot, target, randomInputs);
                 if (!step.IsSuccess) return Fault(step.Error);
                 if (step.Value.FirstGap != null) return Message("未覆盖的步骤 " + step.Value.FirstGap.Operation + "　" + step.Value.FirstGap.Reason);
                 var changes = step.Value.Changes.Where(d => d.Field == "Health" || d.Field == "Power" || d.Field == "Shield")
                     .Select(d => d.ObjectId + "　" + (d.Field == "Health" ? "生命" : d.Field == "Power" ? "能量" : "护盾") + " " + d.Before + " → " + d.After);
-                return Message("隔离试算　" + string.Join("，", changes));
+                return Message(TriggerName(previewTrigger) + "隔离试算　" + string.Join("，", changes));
             }
             if (selected == null) return Message("请先选择效果节点。");
             if (key == "LinkTo") { linkTo = value.Trim(); return Refresh(); }
@@ -120,12 +143,14 @@ namespace AuraTools.Presentation
                     c.Edges.RemoveAll(e => e.From == selected.Id); c.Edges.Add(new WorkEdge { From = selected.Id, To = linkTo }); break;
                 case "Disconnect": c.Edges.RemoveAll(e => e.From == selected.Id); linkTo = ""; break;
                 case "DeleteNode":
-                    if (selected.Kind == WorkNodeKind.Start) return Message("开始节点必须保留。");
                     var from = c.Edges.FirstOrDefault(e => e.To == selected.Id)?.From;
                     var to = c.Edges.FirstOrDefault(e => e.From == selected.Id)?.To;
                     c.Nodes.Remove(selected); c.Edges.RemoveAll(e => e.To == selected.Id || e.From == selected.Id);
                     if (from != null && to != null && from != to) c.Edges.Add(new WorkEdge { From = from, To = to });
-                    selectedNode = from ?? c.Nodes.First().Id; linkTo = to ?? ""; break;
+                    selectedNode = from ?? c.Nodes.FirstOrDefault()?.Id ?? "";
+                    if (!c.Nodes.Any(n => n.Kind == WorkNodeKind.Start && n.Trigger == previewTrigger))
+                        previewTrigger = c.Nodes.FirstOrDefault(n => n.Kind == WorkNodeKind.Start)?.Trigger ?? WorkTrigger.Use;
+                    linkTo = to ?? ""; break;
                 default: return Message("该节点操作已失效。");
             }
             return Edited();

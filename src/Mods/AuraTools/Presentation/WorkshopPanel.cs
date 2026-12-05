@@ -191,7 +191,9 @@ namespace AuraTools.Presentation
                 if (!opened.IsSuccess) return Fault(opened.Error);
                 ResetArtEditor(); draft = opened.Value; page = Page.Card; dirty = draft.Revision.Value == 0; frame = 0;
                 width = draft.Content.Art?.Width ?? 16; height = draft.Content.Art?.Height ?? 16;
-                selectedNode = draft.Content.Nodes.FirstOrDefault()?.Id ?? ""; linkTo = ""; status = ""; return Refresh();
+                selectedNode = draft.Content.Nodes.FirstOrDefault()?.Id ?? "";
+                previewTrigger = draft.Content.Nodes.FirstOrDefault(n => n.Kind == WorkNodeKind.Start)?.Trigger ?? WorkTrigger.Use;
+                linkTo = ""; status = ""; return Refresh();
             }
             if (key.StartsWith("Send/", StringComparison.Ordinal) || key.StartsWith("Favorite/", StringComparison.Ordinal) || key.StartsWith("Unfavorite/", StringComparison.Ordinal))
             {

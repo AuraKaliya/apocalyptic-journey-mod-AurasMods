@@ -11,6 +11,7 @@ namespace Aura.Core.Api.Workshop
 {
     public enum WorkKind { Card, PixelEmoji }
     public enum WorkNodeKind { Start, Damage, Shield, Heal, Named }
+    public enum WorkTrigger { Use, Draw, Discard }
 
     /// <summary>Coordinates start at the upper left. Each frame contains unpremultiplied RGBA bytes in row order.</summary>
     public sealed class PixelFrame
@@ -32,6 +33,8 @@ namespace Aura.Core.Api.Workshop
     {
         public string Id { get; set; } = "";
         public WorkNodeKind Kind { get; set; }
+        /// <summary>Applies to an entry node. Historical entries run when the card is used.</summary>
+        public WorkTrigger Trigger { get; set; } = WorkTrigger.Use;
         public SimulationTarget Target { get; set; } = SimulationTarget.Selected;
         public int Amount { get; set; } = 1;
         public string Scheme { get; set; } = "";
@@ -125,5 +128,12 @@ namespace Aura.Core.Api.Workshop
         Result<EmojiDelivery> SendEmoji(PublishedResourceRef reference);
         /// <summary>Uses the same isolated single-step rules as a battle preview. A null snapshot uses a private sample encounter.</summary>
         Result<SimulationStep> PreviewCard(WorkDraft draft, BattleSnapshot? snapshot, string? target, IReadOnlyList<string> knownRandomTargets);
+    }
+
+    public interface IWorkshopTriggerPreview
+    {
+        /// <summary>Draw and discard simulate the effects after the native card move. Only use can spend energy or supply a selected target.</summary>
+        Result<SimulationStep> PreviewTrigger(WorkDraft draft, WorkTrigger trigger, BattleSnapshot? snapshot, string? target,
+            IReadOnlyList<string> knownRandomTargets);
     }
 }

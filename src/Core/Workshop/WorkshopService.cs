@@ -89,7 +89,7 @@ namespace Aura.Core.Workshop
             return Result<IDisposable>.Success(token);
         }
 
-        private sealed partial class Api : IWorkshopApi
+        private sealed partial class Api : IWorkshopApi, IWorkshopTriggerPreview
         {
             private readonly WorkshopService owner;
             private readonly SessionAccess access;
@@ -141,6 +141,8 @@ namespace Aura.Core.Workshop
                 Run(true, () => owner.SetFavorite(access, reference, favorite));
             public Result<EmojiDelivery> SendEmoji(PublishedResourceRef reference) => Run(true, () => owner.SendEmoji(access, reference));
             public Result<SimulationStep> PreviewCard(WorkDraft draft, BattleSnapshot? snapshot, string? target, IReadOnlyList<string> knownRandomTargets) =>
+                PreviewTrigger(draft, WorkTrigger.Use, snapshot, target, knownRandomTargets);
+            public Result<SimulationStep> PreviewTrigger(WorkDraft draft, WorkTrigger trigger, BattleSnapshot? snapshot, string? target, IReadOnlyList<string> knownRandomTargets) =>
                 Run(false, () =>
                 {
                     var guard = owner.CheckDraft(access, draft);
@@ -148,7 +150,7 @@ namespace Aura.Core.Workshop
                     if (draft.Kind != WorkKind.Card) return Result<SimulationStep>.Failure(CoreErrorCode.InvalidInput, "请选择卡牌草稿。");
                     var program = owner.Compile(draft);
                     if (program.Diagnostics.Count > 0) return Result<SimulationStep>.Failure(CoreErrorCode.InvalidInput, program.Diagnostics[0].Message);
-                    return owner.simulation.PreviewWork(access, snapshot, draft, program, target, knownRandomTargets);
+                    return owner.simulation.PreviewWork(access, snapshot, draft, program, trigger, target, knownRandomTargets);
                 });
         }
 

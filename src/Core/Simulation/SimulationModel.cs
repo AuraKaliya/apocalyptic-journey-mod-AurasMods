@@ -99,12 +99,13 @@ namespace Aura.Core.Simulation
         internal readonly object Issuer;
         internal readonly int Strength, Perceive;
         internal readonly float FriendlyShieldFactor;
+        internal readonly int? WorkUseCount;
         internal readonly IReadOnlyDictionary<string, CardRule> Cards;
         internal readonly IReadOnlyDictionary<string, UnitRule> Units;
         internal BattleRules(object issuer, int strength, int perceive, float friendlyShieldFactor, IReadOnlyDictionary<string,CardRule> cards,
-            IReadOnlyDictionary<string,UnitRule> units)
-        { Issuer = issuer; Strength = strength; Perceive = perceive; FriendlyShieldFactor = friendlyShieldFactor; Cards = cards; Units = units; }
-        internal BattleRules WithUnits(Dictionary<string,UnitRule> units) => new BattleRules(Issuer, Strength, Perceive, FriendlyShieldFactor, Cards, units);
+            IReadOnlyDictionary<string,UnitRule> units, int? workUseCount = null)
+        { Issuer = issuer; Strength = strength; Perceive = perceive; FriendlyShieldFactor = friendlyShieldFactor; Cards = cards; Units = units; WorkUseCount = workUseCount; }
+        internal BattleRules WithUnits(Dictionary<string,UnitRule> units) => new BattleRules(Issuer, Strength, Perceive, FriendlyShieldFactor, Cards, units, WorkUseCount);
     }
 
     internal sealed class IsolatedBattle
@@ -134,15 +135,23 @@ namespace Aura.Core.Simulation
         {
             if (action == null || !ReferenceEquals(action.Session,this) || action.Step!=index)
                 return Result<SimulationStep>.Failure(CoreErrorCode.StaleRevision,"This action belongs to another simulation step.");
-            if (random==null || random.Any(string.IsNullOrEmpty))
-                return Result<SimulationStep>.Failure(CoreErrorCode.InvalidInput,"Known random results must identify actual targets.");
             var card=State.Hand.Single(c=>c.InstanceId==action.CardInstance);
             var rules=(BattleRules)State.Boundary;
-            var rule=rules.Cards[card.InstanceId];
+            return Resolve(rules.Cards[card.InstanceId], card.DefinitionId, action.TargetInstance, random, card);
+        }
+
+        internal Result<SimulationStep> Trigger(string definition, CardRule rule, IReadOnlyList<string> random) =>
+            Resolve(rule, definition, null, random, null);
+
+        private Result<SimulationStep> Resolve(CardRule rule, string definition, string? targetInstance, IReadOnlyList<string> random, VisibleHandCard? played)
+        {
+            if (random==null || random.Any(string.IsNullOrEmpty))
+                return Result<SimulationStep>.Failure(CoreErrorCode.InvalidInput,"Known random results must identify actual targets.");
+            var rules=(BattleRules)State.Boundary;
             var used=new List<string>();
             Result<SimulationStep> Gap(string kind,string reason) => Result<SimulationStep>.Success(
                 new SimulationStep(index,State,Array.Empty<SimulationDelta>(),Array.Empty<string>(),new SimulationGap(kind,reason)));
-            if(rule.Gap!=null)return Gap(card.DefinitionId,rule.Gap);
+            if(rule.Gap!=null)return Gap(definition,rule.Gap);
             var units=State.Units.ToDictionary(u=>u.InstanceId,StringComparer.Ordinal);
             var factors=rules.Units.ToDictionary(p=>p.Key,p=>p.Value,StringComparer.Ordinal);
             var actor=factors[State.ActorUnitId];
@@ -152,7 +161,7 @@ namespace Aura.Core.Simulation
                 var selections = new Dictionary<int,string>();
                 foreach(var effect in rule.Effects)
                 {
-                    string? id = effect.Target==SimulationTarget.Self?State.ActorUnitId:action.TargetInstance;
+                    string? id = effect.Target==SimulationTarget.Self?State.ActorUnitId:targetInstance;
                     if(effect.Target==SimulationTarget.RandomEnemy && !selections.TryGetValue(effect.Selection,out id))
                     {
                         if(used.Count>=random.Count)return Gap("RandomTarget","The next observed random target is required.");
@@ -172,7 +181,7 @@ namespace Aura.Core.Simulation
                         case SimEffectKind.Damage:
                             int hit=RoundNative((effect.Amount*actor.Get("PercentDamage",1)+actor.Get("DefaultDamage",0))*
                                 (actor.Player?1f+rules.Strength*.03f:1f));
-                            var problem = ApplyHit(id, card.DefinitionId, "Normal", hit, false, units, factors);
+                            var problem = ApplyHit(id, definition, "Normal", hit, false, units, factors);
                             if (problem != null) return Gap(problem.Operation, problem.Reason);
                             foreach (var reaction in actor.AfterAttack)
                             {
@@ -197,8 +206,8 @@ namespace Aura.Core.Simulation
                     units[id]=target.With(hp,shield);
                 }
             }
-            var next=new BattleSnapshot(State.Battle,State.Player,State.Revision,State.ActorUnitId,State.CanPlay,State.Power-card.ChargedPower,
-                State.DrawCount,State.DiscardCount+(rule.Retain?0:1),State.Hand.Where(h=>rule.Retain||h.InstanceId!=card.InstanceId),
+            var next=new BattleSnapshot(State.Battle,State.Player,State.Revision,State.ActorUnitId,State.CanPlay,State.Power-(played?.ChargedPower??0),
+                State.DrawCount,State.DiscardCount+(played!=null&&!rule.Retain?1:0),State.Hand.Where(h=>played==null||rule.Retain||h.InstanceId!=played.InstanceId),
                 State.Units.Select(u=>units[u.InstanceId]),rules.WithUnits(factors));
             var changes=Compare(State,next);
             State=next;index++;

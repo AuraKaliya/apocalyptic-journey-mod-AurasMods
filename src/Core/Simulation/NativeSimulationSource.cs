@@ -100,7 +100,9 @@ namespace Aura.Core.Simulation
                 cardRules.Add(id, CardRule.Read(script, target, item.Tags.Contains("Recycle"), repeats, gap));
             }
             bool canPlay = fight.fightType == FightType.Player && CardItem.canUse && !actor.isEnd && actor.Status.state != IStatusManager.State.NoAction;
-            var rules = new BattleRules(issuer, fight.TempVarsMap["Strength"], fight.TempVarsMap["Perceive"], Commands.DebugPlayerDefendGainMultiplier, cardRules, unitRules);
+            long uses = (actor.Status.dynamicVariables.TryGetValue("UseCount", out var useCount) ? (int)useCount : 1) + (long)CommonCardItem.ExUseCount;
+            int? standardUses = !customGate && !callbacks && !transforms && uses >= 0 && uses <= 64 ? (int)uses : null;
+            var rules = new BattleRules(issuer, fight.TempVarsMap["Strength"], fight.TempVarsMap["Perceive"], Commands.DebugPlayerDefendGainMultiplier, cardRules, unitRules, standardUses);
             return Result<SimulationCapture>.Success(new SimulationCapture(actor.Status.InstanceId, canPlay, actor.CurPowerCount,
                 piles.cardList.Count, piles.usedCardList.Count, hand, units, rules));
         }

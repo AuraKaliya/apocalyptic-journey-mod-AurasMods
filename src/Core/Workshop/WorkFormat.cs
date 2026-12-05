@@ -94,11 +94,16 @@ namespace Aura.Core.Workshop
             return result;
         }
 
-        internal static JObject Node(WorkNode n) => new JObject
+        internal static JObject Node(WorkNode n)
         {
-            ["id"] = n.Id, ["kind"] = n.Kind.ToString(), ["target"] = n.Target.ToString(),
-            ["amount"] = n.Amount, ["scheme"] = n.Scheme, ["schemeVersion"] = n.SchemeVersion
-        };
+            var result = new JObject
+            {
+                ["id"] = n.Id, ["kind"] = n.Kind.ToString(), ["target"] = n.Target.ToString(),
+                ["amount"] = n.Amount, ["scheme"] = n.Scheme, ["schemeVersion"] = n.SchemeVersion
+            };
+            if (n.Trigger != WorkTrigger.Use) result["trigger"] = n.Trigger.ToString();
+            return result;
+        }
 
         internal static WorkNode Node(JToken n)
         {
@@ -106,6 +111,7 @@ namespace Aura.Core.Workshop
             return new WorkNode
             {
                 Id = RequiredText(n, "id"), Kind = kind,
+                Trigger = n["trigger"] == null ? WorkTrigger.Use : EnumValue<WorkTrigger>(n, "trigger"),
                 Target = kind == WorkNodeKind.Start || kind == WorkNodeKind.Named ? SimulationTarget.Selected : EnumValue<SimulationTarget>(n, "target"),
                 Amount = kind == WorkNodeKind.Start || kind == WorkNodeKind.Named ? 1 : Integer(n, "amount"),
                 Scheme = kind == WorkNodeKind.Named ? RequiredText(n, "scheme") : "",

@@ -23,7 +23,7 @@ namespace Aura.Core.Content.Catalog
         {
             string id = release.NativeCardId!;
             var body = release.Content;
-            bool selected = program.Target == SimulationTarget.Selected;
+            bool selected = program.TargetFor(WorkTrigger.Use) == SimulationTarget.Selected;
             var fields = new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 ["Name"] = body.Name, ["Description"] = body.Description,
@@ -31,8 +31,10 @@ namespace Aura.Core.Content.Catalog
                 ["Type"] = selected ? "攻击牌" : "技能牌", ["Icon"] = icon,
                 ["PackBelong"] = admitted ? "cardpack_1" : WorkFormat.HistoryPack,
                 ["InitScript"] = selected ? "self.Vars:set_Item(\"BaseScript\", \"AttackCardItem\");" : "self.Vars:set_Item(\"BaseScript\", \"CommonCardItem\");",
-                ["UseScript"] = program.Script()
+                ["UseScript"] = program.Script(WorkTrigger.Use)
             };
+            if (program.Has(WorkTrigger.Draw)) fields["DrawScript"] = program.Script(WorkTrigger.Draw);
+            if (program.Has(WorkTrigger.Discard)) fields["DropScript"] = program.Script(WorkTrigger.Discard);
             var definition = new ContentDefinition(id, ContentKind.Card, fields);
             var key = (ContentKind.Card, id);
             if (workCards.TryGetValue(id, out var current) && CatalogRules.Equal(current.Value, definition))

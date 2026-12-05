@@ -34,7 +34,8 @@ namespace Aura.Core.Workshop
             if (program.Diagnostics.Count > 0) return Invalid(program.Diagnostics[0]);
             var envelope = new JObject
             {
-                ["schema"] = 1, ["provider"] = saved.Resource.Provider.Value, ["id"] = saved.Resource.LocalId,
+                ["schema"] = saved.Content.Nodes.Any(n => n.Trigger != WorkTrigger.Use) ? 2 : 1,
+                ["provider"] = saved.Resource.Provider.Value, ["id"] = saved.Resource.LocalId,
                 ["kind"] = saved.Kind.ToString(), ["version"] = version.ToString(), ["content"] = WorkFormat.WriteContent(saved.Content, true),
                 ["schemes"] = new JObject(schemes.Select(p => new JProperty(p.Key, p.Value)))
             };
@@ -54,7 +55,8 @@ namespace Aura.Core.Workshop
                 item.Descriptor.Policy != ResourceSyncPolicy.SyncFromAllMembers)
                 throw new InvalidDataException("作品的发布身份、同步策略或内容摘要不一致。");
             var data = WorkFormat.Decode(bytes);
-            if (WorkFormat.Integer(data, "schema") != 1)
+            int schema = WorkFormat.Integer(data, "schema");
+            if (schema is not (1 or 2))
                 return Result<WorkPublication>.Failure(CoreErrorCode.UnsupportedVersion, "无法解析该作品的结构 " + item.Identity);
             var kind = WorkFormat.EnumValue<WorkKind>(data, "kind");
             if (WorkFormat.RequiredText(data, "provider") != item.Identity.Id.Provider.Value ||
@@ -62,6 +64,8 @@ namespace Aura.Core.Workshop
                 (kind == WorkKind.Card) != (item.Descriptor.Kind == ResourceKind.AuthoredCard))
                 throw new InvalidDataException("原件身份与资源清单不一致 " + item.Identity);
             var content = WorkFormat.ReadContent(data["content"]!, kind);
+            if (schema == 1 && content.Nodes.Any(n => n.Trigger != WorkTrigger.Use))
+                throw new InvalidDataException("作品的触发入口超出该格式版本。");
             if (!content.Dependencies.SequenceEqual(item.Descriptor.Dependencies)) throw new InvalidDataException("作品依赖与同步清单不一致。");
             var frozen = data["schemes"] as JObject;
             if (data["schemes"] != null && frozen == null) throw new InvalidDataException("具名方案清单损坏。");

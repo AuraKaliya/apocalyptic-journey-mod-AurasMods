@@ -14,14 +14,21 @@ namespace Aura.Core.Workshop
     internal sealed class WorkCompilation
     {
         internal readonly List<WorkDiagnostic> Diagnostics = new List<WorkDiagnostic>();
-        internal readonly List<WorkNode> Effects = new List<WorkNode>();
+        private readonly Dictionary<WorkTrigger, List<WorkNode>> routes = new Dictionary<WorkTrigger, List<WorkNode>>();
         internal void Reject(string path, string message) => Diagnostics.Add(new WorkDiagnostic(path, message));
 
-        internal SimulationTarget Target => Effects.Any(n => n.Target == SimulationTarget.Selected) ? SimulationTarget.Selected :
-            Effects.Any(n => n.Target == SimulationTarget.RandomEnemy) ? SimulationTarget.RandomEnemy : SimulationTarget.Self;
+        internal bool Has(WorkTrigger trigger) => routes.ContainsKey(trigger);
+        internal void Add(WorkTrigger trigger, List<WorkNode> effects) => routes.Add(trigger, effects);
+        private IReadOnlyList<WorkNode> Route(WorkTrigger trigger) => routes.TryGetValue(trigger, out var effects) ? effects : Array.Empty<WorkNode>();
+        internal SimulationTarget TargetFor(WorkTrigger trigger)
+        {
+            var effects = Route(trigger);
+            if (effects.Any(n => n.Target == SimulationTarget.Selected)) return SimulationTarget.Selected;
+            return effects.Any(n => n.Target == SimulationTarget.RandomEnemy) ? SimulationTarget.RandomEnemy : SimulationTarget.Self;
+        }
 
         // Only literal commands produced by the typed graph cross into the native command interpreter.
-        internal string Script() => string.Join(";", Effects.Select(effect =>
+        internal string Script(WorkTrigger trigger) => string.Join(";", Route(trigger).Select(effect =>
         {
             string selector = effect.Target switch { SimulationTarget.Self => "Self", SimulationTarget.RandomEnemy => "AllRandomTarget1", _ => "Target" };
             string method = effect.Kind switch { WorkNodeKind.Shield => "ChangeDefence", WorkNodeKind.Heal => "ChangeHp", _ => "Damage" };
@@ -77,9 +84,13 @@ namespace Aura.Core.Workshop
             {
                 if (!CatalogRules.Identifier(node.Id) || !nodes.TryAdd(node.Id, node))
                     result.Reject("nodes." + node.Id, "节点 ID 缺失或重复。");
+                if (!Enum.IsDefined(typeof(WorkTrigger), node.Trigger) || node.Kind != WorkNodeKind.Start && node.Trigger != WorkTrigger.Use)
+                    result.Reject("nodes." + node.Id + ".trigger", "请为入口选择使用、抽到或丢弃。");
             }
             var starts = nodes.Values.Where(n => n.Kind == WorkNodeKind.Start).ToArray();
-            if (starts.Length != 1) result.Reject("graph", "需要一个开始节点。");
+            if (starts.Length == 0) result.Reject("graph", "请连接至少一个触发入口。");
+            foreach (var duplicate in starts.GroupBy(n => n.Trigger).Where(g => g.Count() > 1))
+                result.Reject("nodes." + duplicate.Last().Id, "每个触发时点只能有一个入口。");
             var next = new Dictionary<string, string>(StringComparer.Ordinal);
             var incoming = new HashSet<string>(StringComparer.Ordinal);
             foreach (var edge in content.Edges)
@@ -91,24 +102,32 @@ namespace Aura.Core.Workshop
                 if (!next.TryAdd(edge.From, edge.To) || !incoming.Add(edge.To)) result.Reject(path, "一个执行端口只能连接一次。");
             }
             if (result.Diagnostics.Count != 0) return result;
-            var visited = new HashSet<string>(StringComparer.Ordinal) { starts[0].Id };
-            var current = starts[0];
-            while (next.TryGetValue(current.Id, out var to))
+            var visited = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var start in starts)
             {
-                if (!visited.Add(to)) { result.Reject("nodes." + to, "执行路径出现循环。"); break; }
-                current = nodes[to];
-                if (current.Kind == WorkNodeKind.Named)
+                var effects = new List<WorkNode>();
+                var current = start;
+                visited.Add(start.Id);
+                while (next.TryGetValue(current.Id, out var to))
                 {
-                    var expansion = scheme(current.Scheme, current.SchemeVersion);
-                    if (expansion == null) result.Reject("nodes." + to, "具名方案或其指定版本不可用。");
-                    else result.Effects.AddRange(expansion);
+                    if (!visited.Add(to)) { result.Reject("nodes." + to, "两个入口共享节点或执行路径成环。"); break; }
+                    current = nodes[to];
+                    if (current.Kind == WorkNodeKind.Named)
+                    {
+                        var expansion = scheme(current.Scheme, current.SchemeVersion);
+                        if (expansion == null) result.Reject("nodes." + to, "具名方案或其指定版本不可用。");
+                        else effects.AddRange(expansion);
+                    }
+                    else if (BuiltIn(current)) effects.Add(current);
+                    else result.Reject("nodes." + to, "效果、目标或数值超出支持范围。");
+                    if (effects.Count > EffectBudget) { result.Reject("nodes." + to, "本入口展开后超过 64 个效果。"); break; }
                 }
-                else if (BuiltIn(current)) result.Effects.Add(current);
-                else result.Reject("nodes." + to, "效果、目标或数值超出支持范围。");
-                if (result.Effects.Count > EffectBudget) { result.Reject("nodes." + to, "展开后超过 64 个效果的预算。"); break; }
+                if (effects.Count == 0) result.Reject("nodes." + start.Id, "请为此入口连接一个可执行效果。");
+                if (start.Trigger != WorkTrigger.Use && effects.Any(n => n.Target == SimulationTarget.Selected))
+                    result.Reject("nodes." + start.Id, "抽到和丢弃时没有使用时选中的角色。");
+                result.Add(start.Trigger, effects);
             }
             foreach (var id in nodes.Keys.Where(id => !visited.Contains(id))) result.Reject("nodes." + id, "节点与开始节点不连通。");
-            if (result.Effects.Count == 0) result.Reject("graph", "卡牌至少需要一个可执行效果。");
             return result;
         }
 
