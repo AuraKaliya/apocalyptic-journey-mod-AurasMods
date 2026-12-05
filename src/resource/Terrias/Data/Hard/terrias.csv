@@ -1,5 +1,7 @@
 "Id","Belong","Level","UseScript","FightScript","MaxCount","Type"
 "唯一标识","属于哪类","难度奖励权重","进入冒险时脚本","进入战斗时脚本","最大层数","分类"
+"terrias_black_sun_calamity","黑日之灾","3","","","1","Normal"
 "terrias_white_radiance_court","白曜圣庭","3","","","1","Normal"
 "terrias_rebirth","重生","4","","","1","Normal"
+"terrias_morning_star_dimmed","晨星晦暗","10","","","1","Normal"
 "terrias_other_dimension_stagnant_water","异次元-迟滞之水","5","","","1","Normal"

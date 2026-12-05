@@ -85,6 +85,7 @@ namespace Aura.Core.Combat.Careers
         {
             var applicable=active.Values.Where(a=>a.Pricing!=null&&a.PricingOwner?.IsActive==true&&a.Battle.Equals(quote.Battle)&&Live(a)).ToArray();
             var result=new List<CardCostContribution>();
+            AddDifficultyPrices(quote,result);
             foreach(var a in applicable)
             {
                 try

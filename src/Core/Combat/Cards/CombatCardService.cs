@@ -71,6 +71,9 @@ namespace Aura.Core.Combat.Cards
         private readonly Dictionary<ScopeRef,Battle> battles=new Dictionary<ScopeRef,Battle>();
         private readonly Dictionary<string,CostLedger> ledgers=new Dictionary<string,CostLedger>(StringComparer.Ordinal);
         internal ICombatCardHost? Source;
+        internal Func<ScopeRef,bool>? OriginalPricesAvailable;
+        internal bool PriceReady(ScopeRef scope)=>OriginalPricesAvailable?.Invoke(scope)??true;
+        internal const string PendingNativeCost="原房间难度尚未就绪，当前牌价正在核对。";
         internal Func<CardRecord,CardCostQuote,IReadOnlyList<CardCostContribution>>? CareerPrices;
         internal Func<string,IReadOnlyCollection<string>>? CareerPhysicalTags;
         internal CardCostQuote? DispatchQuote;
@@ -167,9 +170,9 @@ namespace Aura.Core.Combat.Cards
             internal Bound(CombatCardService world,SessionAccess access){this.world=world;this.access=access;}
             public Result<CardZoneSnapshot> GetCardZones(ScopeRef scope,OwnerRef owner)=>world.Query(access,scope,owner,(b,x)=>Result<CardZoneSnapshot>.Success(Snapshot(b,x)));
             public Result<CardCostQuote> GetCardCostQuote(ScopeRef scope,OwnerRef owner,string instance,string? intentId=null)=>
-                world.Query(access,scope,owner,(b,x)=>Quote(b,x,instance,intentId));
+                world.Query(access,scope,owner,(b,x)=>world.PriceReady(scope)?Quote(b,x,instance,intentId):Result<CardCostQuote>.Failure(CoreErrorCode.SourceUnavailable,PendingNativeCost));
             public Result<IReadOnlyList<LegalCardAction>> GetLegalCardActions(ScopeRef scope,OwnerRef owner,string? intentId=null)=>
-                world.Query(access,scope,owner,(b,x)=>Result<IReadOnlyList<LegalCardAction>>.Success(x.Cards.Where(c=>c.Zone==CardZone.Hand).Select(c=>
+                world.Query(access,scope,owner,(b,x)=>!world.PriceReady(scope)?Result<IReadOnlyList<LegalCardAction>>.Failure(CoreErrorCode.SourceUnavailable,PendingNativeCost):Result<IReadOnlyList<LegalCardAction>>.Success(x.Cards.Where(c=>c.Zone==CardZone.Hand).Select(c=>
                 {var q=Quote(b,x,c.Id,intentId).Value;var ok=Playable(x,c,q,c.NeedsTarget?c.Targets.FirstOrDefault():null);
                  return new LegalCardAction(View(owner,c),q,ok.IsSuccess,c.NeedsTarget,ok.IsSuccess?"":ok.Error.Message,c.Targets);}).ToArray()));
             public Result<IReadOnlyList<CardCostContribution>> GetCostModifiers(ScopeRef scope,OwnerRef owner)=>world.Query(access,scope,owner,(b,x)=>Result<IReadOnlyList<CardCostContribution>>.Success(b.Costs.List()));

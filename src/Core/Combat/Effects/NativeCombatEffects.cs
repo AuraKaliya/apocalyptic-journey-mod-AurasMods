@@ -276,6 +276,7 @@ namespace Aura.Core.Combat.Effects
             top?.FieldOverflow?.Witness(__0);
             __state=Careers.CareerScriptBridge.Current?.BeginFieldRoundSignal(__0,__1);
             __state+=Careers.CareerScriptBridge.Current?.BeginRankRound(__0,__1);
+            __state+=Careers.CareerScriptBridge.Current?.BeginDifficultyRound(__0,__1);
         }
         private static void FieldSignalDone(Action? __state,Exception? __exception)
         {

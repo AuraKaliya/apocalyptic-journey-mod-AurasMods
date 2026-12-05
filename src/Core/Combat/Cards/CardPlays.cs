@@ -68,6 +68,7 @@ namespace Aura.Core.Combat.Cards
             result.Tags=card.Tags.ToArray();
             string? initialTarget=requested?.request.TargetInstance??nativeTarget;
             var input=new CardPlayRequest(quote,initialTarget);result.Target=initialTarget;
+            if(!PriceReady(b.Scope)){result.Reason=PendingNativeCost;return result;}
             var changes=new List<CardCostContribution>();var redirects=new HashSet<string>(StringComparer.Ordinal);
             var edits=frame.Transform(CombatCardPoints.PlayInput,()=>input,(provider,error)=>Log("event=combat.play-input-rejected provider="+provider+" reason="+error.Message),(provider,change)=>
             {
@@ -189,6 +190,7 @@ namespace Aura.Core.Combat.Cards
                 var quote=request.Quote;
                 return world.Stage(access,stage,quote.Owner,quote.Revision,"play/"+quote.InstanceId,(b,x)=>
                 {
+                    if(!world.PriceReady(b.Scope))return CostLedger.Fail(CoreErrorCode.SourceUnavailable,PendingNativeCost);
                     var now=Quote(b,x,quote.InstanceId,quote.IntentId);
                     if(!now.IsSuccess)return Result<Unit>.Failure(now.Error);
                     if(quote.AvailableEnergy!=now.Value.AvailableEnergy || quote.Debit!=now.Value.Debit || quote.Threshold!=now.Value.Threshold ||

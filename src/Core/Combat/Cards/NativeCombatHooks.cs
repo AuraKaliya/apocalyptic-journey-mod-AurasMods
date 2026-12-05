@@ -98,6 +98,11 @@ namespace Aura.Core.Combat.Cards
         private bool Gate(CommonCardItem item)
         {
             var p=Active(item)?.Play;
+            if(p?.Reason==CombatCardService.PendingNativeCost||p==null&&world.Current is Aura.Core.Api.Hosting.ScopeRef scope&&!world.PriceReady(scope))
+            {
+                Witch.UI.UIManager.Instance?.GetUI<Witch.UI.Window.CaptionUI>("CaptionUI")?.ShowCaption(CombatCardService.PendingNativeCost,CaptionStyle.Top,2f,1f,1);
+                return false;
+            }
             if(p==null)return originalGate!(item);
             if(p.Reason.Length!=0)return false;
             if(p.Cost.Contributions.Count==0)return originalGate!(item);

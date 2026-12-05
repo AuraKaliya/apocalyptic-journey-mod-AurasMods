@@ -227,6 +227,7 @@ namespace Aura.Core.Combat.Careers
         {if(owner.Equals(scopes.LocalPlayer))foreach(var a in active.Values.ToArray())if(!a.Battle.HasValue||a.Battle.Value.Equals(battle))Send(a,moment,definition,null,debit,tags);}
         private void Tick()
         {
+            TickPersonalDifficulties();
             if(unresolvedHardSkills.Count>0)SettleDifficultySkills();
             TickPersonalRecords();
             TickForms();
@@ -253,6 +254,7 @@ namespace Aura.Core.Combat.Careers
         }
         private void Released(ScopeRef scope)
         {
+            DropPersonalDifficulties(scope);
             DropDifficultyScope(scope);
             ReleaseForms(scope);
             ReleasePaidActions(scope);

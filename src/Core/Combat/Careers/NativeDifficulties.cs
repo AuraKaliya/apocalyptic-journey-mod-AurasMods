@@ -45,7 +45,8 @@ internal sealed partial class CareerRuleService
             if(!service.hardRules.TryGetValue((owner.Provider.Value,localId),out var old)||!old.Holders.Contains(owner))
                 return Result<Unit>.Failure(CoreErrorCode.NotAuthorized,"This module does not hold the difficulty declaration.");
             if(old.Revision!=expected.Value)return Result<Unit>.Failure(CoreErrorCode.StaleRevision,"The difficulty declaration changed.");
-            old.Holders.Remove(owner);if(old.Holders.Count==0)service.hardRules.Remove((owner.Provider.Value,localId));
+            old.Holders.Remove(owner);
+            if(old.Holders.Count==0){service.hardRules.Remove((owner.Provider.Value,localId));service.RefreshHardPlayerRules();}
             return Result<Unit>.Success(Unit.Value);
         }
     }
@@ -54,7 +55,7 @@ internal sealed partial class CareerRuleService
         var ok=owner.CheckControl();if(!ok.IsSuccess)return Result<Revision>.Failure(ok.Error);
         if(rule==null||!ValidId(rule.LocalId)||!ValidId(rule.NativeDifficulty)||rule.Amount<1||rule.Amount>10000||
             !Enum.IsDefined(typeof(DifficultyMoment),rule.Moment)||
-            (rule.Moment==DifficultyMoment.SkillCooldownMultiplier?rule.Buff!=null:!ValidId(rule.Buff)))
+            (rule.Moment==DifficultyMoment.EnemySpawnBuff||rule.Moment==DifficultyMoment.EnemyActionBuff?!ValidId(rule.Buff):rule.Buff!=null))
             return Result<Revision>.Failure(CoreErrorCode.InvalidInput,"Invalid native difficulty, effect or amount.");
         var key=(owner.Provider.Value,rule.LocalId);
         hardRules.TryGetValue(key,out var old);
@@ -70,8 +71,10 @@ internal sealed partial class CareerRuleService
             hardRules[key]=replacement;old=replacement;
         }
         if(old!.Holders.Add(owner))owner.OnClose(()=>{
-            if(hardRules.TryGetValue(key,out var live)&&live.Holders.Remove(owner)&&live.Holders.Count==0)hardRules.Remove(key);
+            if(hardRules.TryGetValue(key,out var live)&&live.Holders.Remove(owner)&&live.Holders.Count==0)
+            {hardRules.Remove(key);RefreshHardPlayerRules();}
         });
+        if(!same)RefreshHardPlayerRules();
         return Result<Revision>.Success(new Revision(old.Revision));
     }
 
@@ -101,12 +104,18 @@ internal sealed partial class CareerRuleService
     {
         AttachDifficultySelection();
         hardHooks=new Harmony(DifficultyPatch);
+        AttachPersonalDifficulties(hardHooks);
         hardHooks.Patch(AccessTools.Method(typeof(EnemyManager),nameof(EnemyManager.AddEnemy)),
             prefix:new HarmonyMethod(typeof(CareerRuleService),nameof(OpeningHardEnemy)),postfix:new HarmonyMethod(typeof(CareerRuleService),nameof(OpenedHardEnemy)));
         hardHooks.Patch(AccessTools.Method(typeof(OtherObj),nameof(OtherObj.DoOneAction)),
             prefix:new HarmonyMethod(typeof(CareerRuleService),nameof(StartingHardAction)),postfix:new HarmonyMethod(typeof(CareerRuleService),nameof(FinishedHardAction)));
     }
-    private void CloseDifficulties(){hardHooks?.UnpatchAll(DifficultyPatch);hardSelectionWire?.Dispose();hardSelections.Clear();unresolvedHardSkills.Clear();hardRules.Clear();}
+    private void CloseDifficulties()
+    {
+        cards.OriginalPricesAvailable=null;
+        foreach(var scope in personalDifficulties.Keys.ToArray())DropPersonalDifficulties(scope);
+        hardHooks?.UnpatchAll(DifficultyPatch);hardSelectionWire?.Dispose();hardSelections.Clear();unresolvedHardSkills.Clear();hardRules.Clear();
+    }
     private sealed class EnemyDecision
     {
         internal CareerRuleService Service=null!;

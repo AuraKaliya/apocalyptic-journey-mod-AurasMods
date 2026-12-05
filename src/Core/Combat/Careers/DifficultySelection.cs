@@ -42,13 +42,13 @@ internal sealed partial class CareerRuleService
         },(scope,delta)=>{
             var room=network.CurrentMembership;
             if(!room.Connected||room.IsHost||!scopes.IsLive(scope)||!delta.TryGetValue("native",out var raw))return;
-            if(raw==null){hardSelections.Remove(scope);return;}
+            if(raw==null){hardSelections.Remove(scope);RefreshHardPlayerRules();return;}
             try
             {
                 var value=JsonConvert.DeserializeObject<HardSelection>(raw);
                 if(value==null||value.Room!=room.RoomId||value.Epoch!=room.Generation||string.IsNullOrEmpty(value.Save)||
                     value.Counts==null||value.Counts.Any(k=>!ValidId(k.Key)||k.Value<1))return;
-                hardSelections[scope]=value;SettleDifficultySkills();
+                hardSelections[scope]=value;RefreshHardPlayerRules();SettleDifficultySkills();
             }
             catch(JsonException e){log("event=difficulty.selection-invalid reason="+e.GetType().Name);}
         });
