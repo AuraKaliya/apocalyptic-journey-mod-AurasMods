@@ -70,7 +70,7 @@ namespace Aura.Core.Adventure.Modes
                 throw new FormatException("整备步骤与原操作不符。");
             return steps;
         }
-        private static void Write(RoleTable role,Steps steps)
+        internal static void Write(RoleTable role,Steps steps)
         {
             var body=JObject.FromObject(steps);
             role.SpecialVarMap[Progress+steps.OperationSuffix]=new JObject{["steps"]=body,["digest"]=OpeningOrder.Hash(body)}.ToString(Formatting.None);
@@ -131,7 +131,7 @@ namespace Aura.Core.Adventure.Modes
                 scheduled.Add(CallbackKey(order,state,id));
             }
         }
-        private static Result<Unit> SettleChildren(RoleTable role,OpeningOrder order)
+        private static Result<Unit> SettleChildren(RoleTable role,OpeningOrder order,OriginWriteJournal? journal=null)
         {
             var state=Read(role,order)!;
             if(!state.Issued||state.Witness!=Actual(role,order))return Gap("原生步骤的执行回执与当前角色不同。");
@@ -150,6 +150,7 @@ namespace Aura.Core.Adventure.Modes
                 string key=CallbackKey(order,state,id);
                 if(scheduled.Contains(key))return AdventureModeService.No(CoreErrorCode.SourceUnavailable,"等待原生下一帧的阈值祝福　"+id);
                 // A delayed native callback holds the old RoleTable. On reload only a proven missing physical grant can be resumed.
+                if(journal!=null&&!journal.StartChild(id))return Gap("原阈值交付已经开始，等待实体及回执 "+id);
                 scheduled.Add(key);
                 var asset=new OpeningAsset{Definition=id,Instance=new Guid(OpeningOrder.Hash(new[]{key,"restored"}).Substring(0,32)).ToString()};
                 role.blessingConfigs.Add(asset.Create(DataType.Bless));
@@ -157,7 +158,7 @@ namespace Aura.Core.Adventure.Modes
             }
             return AdventureModeService.Ok();
         }
-        private static Result<Unit> Origin(RoleTable role,OpeningOrder order,Steps state)
+        private static Result<Unit> Origin(RoleTable role,OpeningOrder order,Steps state,OriginWriteJournal? journal)
         {
             int i=state.Step-1;string name=OpeningBaseline.Names[i];int delta=order.OriginAdds[i];
             if(delta==0)return AdventureModeService.Ok();
@@ -169,12 +170,13 @@ namespace Aura.Core.Adventure.Modes
                     role.ChooseVars.Contains(name)?role.SecondaryVarUpperBound:role.OtherVarUpperBound;
                 if(after>cap)return Gap("当前原生上限不足以完成原分配　"+name);
                 var markers=role.ExtraordinaryBlessings.ToArray();
-                role.UseVarsChanges(name,delta);
+                if(journal==null)role.UseVarsChanges(name,delta);
+                else journal.Apply(role,order,state,name,delta);
                 if(role.VarsMap[name]!=after)return Gap("原生本源未到达已批准的预期值　"+name);
                 ObserveThresholds(role,order,state,markers);
-                state.Issued=true;state.Witness=Actual(role,order);Write(role,state);
+                state.Issued=true;state.Witness=Actual(role,order);journal?.Returned(role,state);Write(role,state);
             }
-            return SettleChildren(role,order);
+            return SettleChildren(role,order,journal);
         }
         internal static NativeBlessing? BeginMilestone(RoleTable role,OpeningOrder order,ScriptExecutor executor,string script)
         {
@@ -211,10 +213,15 @@ namespace Aura.Core.Adventure.Modes
             }
             return SettleChildren(role,order);
         }
-        internal static Result<Unit> Apply(RoleTable role,OpeningOrder order)
+        internal static Result<Unit> Apply(RoleTable role,OpeningOrder order,OriginWriteJournal? journal=null)
         {
             if(role.Id!=order.Player)return Gap("原单与原生角色的玩家身份不同。");
             if(role.SpecialVarMap.TryGetValue(Applied+order.OperationSuffix,out var stamp))return stamp==order.Signature?Verify(role,order):Gap("角色已有另一笔原操作回执。");
+            if(journal!=null)
+            {
+                var recovery=journal.Restore(role,order);
+                if(!recovery.IsSuccess)return recovery;
+            }
             var state=Read(role,order);
             if(state==null)
             {
@@ -231,7 +238,7 @@ namespace Aura.Core.Adventure.Modes
                     state.Began=true;state.OriginStart=state.Step>=1&&state.Step<=4?role.VarsMap[OpeningBaseline.Names[state.Step-1]]:0;
                     Write(role,state);
                 }
-                var result=state.Step==0?ReplaceDeck(role,order):state.Step<=4?Origin(role,order,state):Grant(role,order,state);
+                var result=state.Step==0?ReplaceDeck(role,order):state.Step<=4?Origin(role,order,state,journal):Grant(role,order,state);
                 if(!result.IsSuccess)return result;
                 state=Read(role,order)!;
                 state.Receipts.Add(StepKey(order,state.Step));state.Step++;state.Last=Actual(role,order);

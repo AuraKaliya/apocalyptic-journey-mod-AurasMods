@@ -43,6 +43,7 @@ namespace Aura.Core.Adventure.Modes
             projection=network.RegisterMemberProjection("Adventure.Mode",SnapshotNetwork,ApplyNetwork);
             AttachOrdinary(channel);
             AttachOpening(network,channel);
+            AttachRoleAwards(network,channel);
             AttachFinaleNetwork(network,channel);
             AttachExpeditionDelivery(network,channel);
             AttachCardHealth(channel);
@@ -52,7 +53,7 @@ namespace Aura.Core.Adventure.Modes
         private string observedRoom="";
         private void MembershipChanged(NetworkMembership next)
         {if(observedRoom!=next.RoomId){if(observedRoom.Length!=0)InvalidateMode();else ClearReplica();observedRoom=next.RoomId;}if(next.IsHost)transport?.ProjectionsChanged();}
-        private void CloseNetwork(){CloseOpening();if(transport!=null){transport.MembershipChanged-=MembershipChanged;transport.Ticked-=TickFinale;transport.Ticked-=TickExpeditionDelivery;}projection?.Dispose();netOwner?.Close();transport=null;}
+        private void CloseNetwork(){CloseRoleAwards();CloseOpening();if(transport!=null){transport.MembershipChanged-=MembershipChanged;transport.Ticked-=TickFinale;transport.Ticked-=TickExpeditionDelivery;}projection?.Dispose();netOwner?.Close();transport=null;}
         internal IReadOnlyDictionary<string,string> SnapshotNetwork(ScopeRef scope,string recipient)
         {
             var rows=new Dictionary<string,string>(StringComparer.Ordinal);

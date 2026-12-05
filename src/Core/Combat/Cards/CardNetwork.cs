@@ -57,6 +57,7 @@ namespace Aura.Core.Combat.Cards
         internal Func<string,string[]>? CaptureWalletSources;
         internal Func<ScopeRef,OwnerRef,string,string,string[]>? CaptureProgressionSources;
         internal Func<ScopeRef,OwnerRef,string,string,string[]>? CaptureTradeSources;
+        internal Func<string,string[]>? CaptureAttributeSources;
         internal Func<ScopeRef,OwnerRef,string,string,string,string?>? CaptureCompanionSource;
         internal Func<ScopeRef,OwnerRef,string,string,string?,string[]>? CaptureTargetPolicies;
         internal Func<ScopeRef,string,bool>? ReadOriginalHandCondition;

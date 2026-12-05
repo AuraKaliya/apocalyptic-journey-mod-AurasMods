@@ -42,6 +42,9 @@ internal static class FamiliarTraining
         var pocket = paid.RegisterPaidHand(new FamiliarPaidHandRule("Terrias/Familiars", "PocketCardReplacePerRound", "1",
             "TerriasFamiliarPocketCard", "Burnout", -999, 1, 3, "Curse", "Burnout", 0));
         if (!pocket.IsSuccess) return Result<Unit>.Failure(pocket.Error);
+        if (api.Value is not IFamiliarPaidOriginApi paidOrigin) return Result<Unit>.Failure(CoreErrorCode.CapabilityUnavailable, "原行动本源服务不可用。");
+        var jackpot = paidOrigin.RegisterPaidOrigin("Terrias/Familiars", "CardUseAdventureOrigin", "1");
+        if (!jackpot.IsSuccess) return Result<Unit>.Failure(jackpot.Error);
         var extra=FamiliarRewardChoices.Register(session,runtime,api.Value);if(!extra.IsSuccess)return extra;
         foreach(var spec in new[]{
             new FamiliarHitRule("Terrias/Familiars","FirstDamageTargetBuffPerRound","1",FamiliarHitBenefit.FirstHitAddsStatus),

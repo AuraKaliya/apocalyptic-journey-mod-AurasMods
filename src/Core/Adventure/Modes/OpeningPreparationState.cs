@@ -48,8 +48,11 @@ namespace Aura.Core.Adventure.Modes
             // The host saves these gameplay fields with Newtonsoft. Remove the protocol's own cursor before hashing the role.
             var stored=JObject.FromObject(role);
             if(stored.GetValue("SpecialVarMap",StringComparison.OrdinalIgnoreCase) is JObject marks)
+            {
+                AdventureModeService.OmitAwardProtocol(marks);
                 foreach(var name in new[]{"Aura.Core.Opening.Progress","Aura.Core.Opening.Applied","Aura.Core.Opening.RoleSync"})
                 {marks.Remove(name);if(operation!=null)marks.Remove(name+operation);}
+            }
             if(excludedBlessing!=null&&stored.GetValue("blessingConfigs",StringComparison.OrdinalIgnoreCase) is JArray blessings)
             {
                 int index=role.blessingConfigs.ToList().FindIndex(b=>b.InstanceID==excludedBlessing);

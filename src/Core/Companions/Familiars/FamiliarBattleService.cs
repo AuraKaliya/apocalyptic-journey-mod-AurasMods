@@ -58,6 +58,7 @@ namespace Aura.Core.Companions
         {battleCards=cards;battleEffects=effects;controllers=companions;benefits=careers;}
         private void AttachBattle()
         {
+            AttachPaidOrigins();
             AttachOwnerRecovery();
             AttachFamiliarRescue();AttachFamiliarSettlement();AttachFamiliarHits();AttachPaidHands();scopes.Changed+=OpenFamiliarBattle;scopes.Released+=ReleaseFamiliarBattle;
             network.Ticked+=PumpStatusBenefits;battleEffects.OriginalEnemyRetiring+=FamiliarEnemyRetiring;scopes.Released+=CloseStatusBenefits;
@@ -71,6 +72,7 @@ namespace Aura.Core.Companions
             network.Ticked-=ReconcileBattleMarkers;battleEffects.OriginalStatusStarted-=BeginFamiliarStatus;
             network.Ticked-=PumpStatusBenefits;battleEffects.OriginalEnemyRetiring-=FamiliarEnemyRetiring;scopes.Released-=CloseStatusBenefits;statusRules.Clear();pendingStatus.Clear();statusRoundClaims.Clear();
             benefits.OriginalStatusLimit=null;scopes.Released-=CloseStatusLimit;statusLimits.Clear();
+            DetachPaidOrigins();
             DetachPaidHands();DetachFamiliarHits();DetachFamiliarRescue();familiarFights.Clear();battleRules.Clear();
         }
         private void ReleaseFamiliarBattle(ScopeRef scope)=>familiarFights.Remove(scope);

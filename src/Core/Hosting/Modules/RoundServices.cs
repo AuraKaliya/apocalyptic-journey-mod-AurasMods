@@ -134,6 +134,7 @@ namespace Aura.Core.Hosting.Modules
             Inventory = new InventoryService(dataRoot, Operations, log);
             Content = new ContentCatalog(dataRoot,log);
             Modes.OpeningSource=Content.OpeningSource;
+            Familiars.OriginalRoleAwards=Modes;
             Careers.OriginalBenefitSource=Content.OpeningSource;
             Careers.RoundStatusPublication=id=>Content.OpeningSource(DataType.Buff,id);
             Careers.ConvertedOpponent=Projections.ConvertedToPlayerSide;
