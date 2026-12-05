@@ -21,6 +21,8 @@ internal sealed class CheckedRewardOrder
     public int Schema=1,Step,Threshold,Rarity;
     public string Id="",Save="",Actor="",Host="",Play="",Card="",Rule="",OwnerProof="",Original="",Physical="",Profile="",State="Admitted",Location="",Detail="";
     public string[] Excluded=Array.Empty<string>();
+    [JsonProperty(DefaultValueHandling=DefaultValueHandling.Ignore)] public bool VictoryBlessing;
+    [JsonIgnore] internal DataType AssetType=>VictoryBlessing?DataType.Bless:DataType.Relic;
     public CheckedRewardDraw? Draw;
     internal string Field=>"Aura.CheckedPrize.Asset/1/"+Id;
     internal string MotionField=>"Aura.CheckedPrize.Movement/1/"+Id;
@@ -31,7 +33,7 @@ internal sealed class CheckedRewardOrder
     internal string NextMotion(long serial,string previous,string area)=>Hash("original-prize-move",Stamp(),serial,previous,area);
     internal string Reservation=>"Aura.CheckedPrize.Order/1/"+Id;
     internal string Key()=>Hash("paid-prize-v1",Save,Host,Actor,Play,Step,Rule);
-    internal string Stamp()=>NativePrizeAsset.Stamp(Id,Actor,Save,DataType.Relic,Draw!.Relic,Draw.Asset);
+    internal string Stamp()=>NativePrizeAsset.Stamp(Id,Actor,Save,AssetType,Draw!.Relic,Draw.Asset);
     internal static string Hash(params object[] parts)=>AtomicFileStore.Key(JsonConvert.SerializeObject(parts));
     internal static bool Digest(string? value)=>value?.Length==64&&value.All(Uri.IsHexDigit);
     internal CheckedRewardReceipt Receipt(string? reason=null)=>new(Id,Play,Step,Draw?.Roll,Draw?.Relic??"",Draw?.Asset??"",reason==null?State:"NeedsReconciliation",reason??Detail,Location,ObservedMotion);
@@ -39,6 +41,8 @@ internal sealed class CheckedRewardOrder
 
 internal sealed class PersonalCheckedReward
 {
+    [JsonProperty(NullValueHandling=NullValueHandling.Ignore)] public string[][]? VictoryPool;
+    [JsonProperty(NullValueHandling=NullValueHandling.Ignore)] public string? VictoryRandom;
     public string Id="",Save="",Actor="",Host="",Play="",Rule="",Physical="",Profile="",State="Checking",Resolved="",Location="",Detail="";
     public int Step;
     public CheckedRewardDraw? Draw;

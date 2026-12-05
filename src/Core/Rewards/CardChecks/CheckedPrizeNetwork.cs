@@ -78,10 +78,9 @@ internal sealed partial class CheckedCardRewardService
             if(o.State=="Granted"&&role!=null)
             {
                 var original=Role(read,o.Actor);var prize=o.Draw??throw new InvalidDataException("原奖品身份缺失。");
-                if((string?)original["SpecialVarMap"]?[o.Field]!=o.Stamp()||(bool?)original["relicOwnSc"]?[prize.Asset]!=true||
-                    original["relicGets"]?[prize.Relic]==null||
+                if((string?)original["SpecialVarMap"]?[o.Field]!=o.Stamp()||!SavedAsset(o,original)||
                     ((string?)original["SpecialVarMap"]?[o.MotionField]??"")!=o.MotionProof||
-                    (NativePrizeAsset.Locate(original,DataType.Relic,prize.Asset,prize.Relic)??"outside")!=o.Location)throw new InvalidDataException("原存档尚未证实本件遗物及其入库回执。");
+                    (NativePrizeAsset.Locate(original,o.AssetType,prize.Asset,prize.Relic)??"outside")!=o.Location)throw new InvalidDataException("原存档尚未证实本件资产及其入库回执。");
             }
         }
         catch{if(had)save.GameVars[o.Reservation]=prior!;else save.GameVars.Remove(o.Reservation);throw;}
@@ -97,9 +96,9 @@ internal sealed partial class CheckedCardRewardService
             foreach(var o in rows)
             {
                 if(!Recorded(disk,o)){Issue(o.Id,new InvalidDataException("原冒险的奖品授权暂不可核实。"));continue;}
-                if(o.State=="Granted"&&((string?)Role(disk,o.Actor)["SpecialVarMap"]?[o.Field]!=o.Stamp()||
+                if(o.State=="Granted"&&((string?)Role(disk,o.Actor)["SpecialVarMap"]?[o.Field]!=o.Stamp()||!SavedAsset(o,Role(disk,o.Actor))||
                     o.ObservedMotion==o.Motion&&((string?)Role(disk,o.Actor)["SpecialVarMap"]?[o.MotionField]!=o.MotionProof||
-                    (NativePrizeAsset.Locate(Role(disk,o.Actor),DataType.Relic,o.Draw!.Asset,o.Draw.Relic)??"outside")!=o.Location)))
+                    (NativePrizeAsset.Locate(Role(disk,o.Actor),o.AssetType,o.Draw!.Asset,o.Draw.Relic)??"outside")!=o.Location)))
                 {Issue(o.Id,new InvalidDataException("原角色收据已回滚。"));continue;}
                 result[o.Id]=JsonConvert.SerializeObject(o);
             }
@@ -128,6 +127,7 @@ internal sealed partial class CheckedCardRewardService
             var disk=Disk(save);if(!Recorded(disk,o))return Fail<Unit>(CoreErrorCode.NeedsReconciliation,"原存档中的奖品授权已失配。");
             if(m.Stage=="checked")
             {
+                if(o.VictoryBlessing)return ApproveVictoryPrize(save,o,m,apply);
                 var d=m.Draw;
                 if(d==null||!Name(m.Physical)||!o.Original.Split(',').Contains(Binding(o.Rule,m.Physical))||!CheckedRewardOrder.Digest(d.Pool)||
                     d.Count<0||d.Count>100000||d.Relic==""&&(d.Count!=0||d.Asset!=""||d.Source!="")||
@@ -153,9 +153,9 @@ internal sealed partial class CheckedCardRewardService
                 if(o.FirstLocation==""||o.MotionProof!=m.Outcome)return Fail<Unit>(CoreErrorCode.SourceUnavailable,"等待原物实际存取的批准序号。");
                 if(o.State=="Granted"&&o.ObservedMotion==o.Motion)return (string?)Role(disk,member)["SpecialVarMap"]?[o.Field]==o.Stamp()&&
                     (string?)Role(disk,member)["SpecialVarMap"]?[o.MotionField]==o.MotionProof&&
-                    (NativePrizeAsset.Locate(Role(disk,member),DataType.Relic,o.Draw.Asset,o.Draw.Relic)??"outside")==o.Location?Ok():Fail<Unit>(CoreErrorCode.NeedsReconciliation,"原档中的发放收据已回滚。");
+                    SavedAsset(o,Role(disk,member))&&(NativePrizeAsset.Locate(Role(disk,member),o.AssetType,o.Draw.Asset,o.Draw.Relic)??"outside")==o.Location?Ok():Fail<Unit>(CoreErrorCode.NeedsReconciliation,"原档中的发放收据已回滚。");
                 var recipient=WalletNative.HostRole(member);
-                if(recipient==null||!MatchesCustody(o,recipient)||!OriginalObtained(recipient,o.Draw)||o.Location!=m.Location)
+                if(recipient==null||!MatchesCustody(o,recipient)||!ConfirmedAsset(o,recipient)||o.Location!=m.Location)
                     return Fail<Unit>(CoreErrorCode.SourceUnavailable,"等待原玩家真实遗物、取得凭据及已证明的永久栏位。");
                 if(apply){o.ObservedMotion=o.Motion;o.State="Granted";Write(save,o,recipient);}return Ok();
             }

@@ -26,6 +26,7 @@ internal sealed partial class FamiliarSelectionService
         public string Catalog="",Source="",Version="";
         [JsonProperty(NullValueHandling=NullValueHandling.Ignore)] public string? Unavailable;
         public SortedDictionary<string,int> Amounts=new(StringComparer.Ordinal);
+        [JsonProperty(NullValueHandling=NullValueHandling.Ignore)] public BoxTerms[]? Blessings;
     }
     private sealed class VictoryTerms
     {
@@ -81,17 +82,18 @@ internal sealed partial class FamiliarSelectionService
     }
     private string? FreezeVictoryRules(SaveInfo save,string member,string choice)
     {
-        if(victoryGoldRules.Count==0||!save.roleTable.TryGetValue(member,out var role)||FightManager.Instance is not FightManager fight||fight.IsFake)return null;
+        if(victoryGoldRules.Count==0&&victoryBlessingRules.Count==0||!save.roleTable.TryGetValue(member,out var role)||FightManager.Instance is not FightManager fight||fight.IsFake)return null;
         var selected=Stored(save,member)??OpeningCandidate(save,role,fight);
         if(selected?.Training==null||selected.Operation!=choice||selected.Player!=member)return null;
         var terms=new VictoryTerms{Player=member,Choice=choice,Run=selected.Run,Partner=selected.Partner};
-        foreach(var group in victoryGoldRules.Values.GroupBy(v=>v.Spec.Plan).OrderBy(g=>g.Key,StringComparer.Ordinal))
+        foreach(var planKey in victoryGoldRules.Keys.Select(k=>k.Plan).Concat(victoryBlessingRules.Keys.Select(k=>k.Plan)).Distinct(StringComparer.Ordinal).OrderBy(s=>s,StringComparer.Ordinal))
         {
-            if(!selected.Training.TryGetValue(group.Key,out var signed)||!sourceHistory.TryGetValue(signed,out var rules))continue;
-            var declarations=group.OrderBy(x=>x.Spec.EffectKind,StringComparer.Ordinal).ToArray();
+            if(!selected.Training.TryGetValue(planKey,out var signed)||!sourceHistory.TryGetValue(signed,out var rules))continue;
+            var declarations=victoryGoldRules.Values.Where(x=>x.Spec.Plan==planKey).OrderBy(x=>x.Spec.EffectKind,StringComparer.Ordinal).ToArray();
             var kinds=new HashSet<string>(declarations.Select(x=>x.Spec.EffectKind),StringComparer.Ordinal);
-            var original=new VictoryPlan{Catalog=group.Key,Source=signed,Version=FamiliarTrainingStore.Key(group.Key,signed,
+            var original=new VictoryPlan{Catalog=planKey,Source=signed,Version=FamiliarTrainingStore.Key(planKey,signed,
                 declarations.Select(d=>new[]{d.Spec.EffectKind,d.Spec.Version}).ToArray())};
+            original.Blessings=TermsForBox(planKey,rules);
             try
             {
                 foreach(var trait in rules.Traits.Values)
@@ -101,7 +103,7 @@ internal sealed partial class FamiliarSelectionService
                 }
             }
             catch(Exception e){original.Amounts.Clear();original.Unavailable=e.GetBaseException().GetType().Name;}
-            if(original.Amounts.Count>0||original.Unavailable!=null)terms.Plans.Add(original);
+            if(original.Amounts.Count>0||original.Blessings!=null||original.Unavailable!=null)terms.Plans.Add(original);
         }
         if(terms.Plans.Count==0)return null;
         return JsonConvert.SerializeObject(terms);
@@ -137,7 +139,7 @@ internal sealed partial class FamiliarSelectionService
         }
         return terms;
     }
-    private static (int Gold,string Signature) OriginalAmount(WalletNativeFile disk,VictoryTerms terms,VictoryPlan plan)
+    private static TrainingLoadout OriginalVictoryLoadout(WalletNativeFile disk,VictoryTerms terms,VictoryPlan plan)
     {
         var key=new TrainingLoadout{Player=terms.Player,Choice=terms.Choice,Catalog=plan.Catalog};
         string raw=WalletNative.Marker(disk.Data["GameVars"],key.Field)??throw new InvalidDataException("原冒险尚未持久保存本人出发时的祝福。");
@@ -145,7 +147,12 @@ internal sealed partial class FamiliarSelectionService
         if(load==null||load.Player!=terms.Player||load.Profile!=terms.Player||load.Choice!=terms.Choice||load.Partner!=terms.Partner||
             load.Run!=terms.Run||load.Catalog!=plan.Catalog||load.Signature!=plan.Source||load.Growth==null||load.Final==null||load.Growth.Length>3||
             load.Growth.Distinct(StringComparer.Ordinal).Count()!=load.Growth.Length)throw new InvalidDataException("原个人出发票不属于本次胜利。");
-        var selected=load.Growth.Concat(load.Final.Length==0?Array.Empty<string>():new[]{load.Final});
+        return load;
+    }
+    private static (int Gold,string Signature) OriginalAmount(WalletNativeFile disk,VictoryTerms terms,VictoryPlan plan)
+    {
+        var load=OriginalVictoryLoadout(disk,terms,plan);
+        var selected=load.Growth.Append(load.Final);
         int amount=selected.Sum(id=>plan.Amounts.TryGetValue(id,out int value)?value:0);
         return (amount,FamiliarTrainingStore.Key("victory",load.Identity(),plan,amount));
     }
@@ -176,6 +183,7 @@ internal sealed partial class FamiliarSelectionService
                     {
                         var proof=OriginalAmount(disk,terms,plan);
                         if(proof.Gold>0)victoryWallets.AdmitVictoryGold(save,w.Player,plan.Catalog,w.Choice,proof.Signature,w.Encounter,proof.Gold);
+                        AdmitWinPrizes(disk,terms,plan,w.Encounter,w.Player);
                         settledVictoryPlans.Add(key);victoryProblems.Remove(key);
                     }
                     catch(Exception error){complete=false;VictoryProblem(key,error.GetBaseException().Message);}

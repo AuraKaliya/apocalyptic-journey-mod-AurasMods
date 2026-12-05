@@ -100,11 +100,14 @@ internal sealed partial class CompanionProjectionService
     {
         if(growthJoined.Contains(live))return;
         var local=parties.Values.Where(p=>p.Save==save&&p.Member==member&&p.Local==live.InstanceId).ToArray();
-        if(local.Length==0)return;
+        if(local.Length==0&&HasFamiliarVictoryPrize?.Invoke()!=true)return;
+        var fight=FightManager.Instance;var map=MapManager.Instance;
+        if(fight==null||fight.IsFake||map==null)return;
+        string anchor=local.Length>0?local[0].Anchor:Hash(save,Invariant(map.Level),fight.level);
         foreach(var p in local)WriteParty(p);
         if(scopes.IsAuthority)
         {
-            if(liveEncounters.TryGetValue(live,out var original)&&original.Anchor==local[0].Anchor)
+            if(liveEncounters.TryGetValue(live,out var original)&&original.Anchor==anchor)
             {RememberGrowthSeat(live,member,live.InstanceId);growthJoined.Add(live);}
             return;
         }
@@ -117,7 +120,7 @@ internal sealed partial class CompanionProjectionService
             if(receipt.Value.Status==OperationStatus.Committed){growthJoined.Add(live);return;}
         }
         var sent=sender.SubmitNetworkAction(new NetworkActionRequest<GrowthSeat>(commandPrefix+"GrowthSeat",1,live,"growth-seat/"+live.InstanceId+"/"+Guid.NewGuid().ToString("N"),
-            new GrowthSeat{Save=save,Anchor=local[0].Anchor,Local=live.InstanceId}));
+            new GrowthSeat{Save=save,Anchor=anchor,Local=live.InstanceId}));
         if(sent.IsSuccess)growthTickets[live]=sent.Value;
     }
     private void TickGrowth()

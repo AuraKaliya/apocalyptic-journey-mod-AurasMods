@@ -37,6 +37,9 @@ internal sealed partial class FamiliarSelectionService
         records.HasFamiliarProgression=()=>trainingPlans.Count!=0;
         records.CandidateFamiliarSelection=CandidateFamiliar;
         records.FreezeFamiliarGold=FreezeVictoryRules;
+        records.HasFamiliarVictoryPrize=()=>victoryBlessingRules.Count!=0;
+        records.PersonalFamiliarWin=SampleWinPrizes;
+        scopes.Changed+=OpenBoxRules;scopes.Released+=ReleaseBoxRules;
         records.FamiliarRunSelection=member=>
         {
             var save=GameSaveManager.GetNowSave();if(save==null)return null;
@@ -50,6 +53,8 @@ internal sealed partial class FamiliarSelectionService
         DisposeTrainingAwards();scopes.Changed-=TrainingScopeChanged;pendingDepartures.Clear();network.Ticked-=TickTraining;trainingProjection?.Dispose();
         if(victories!=null){victories.HasFamiliarProgression=null;victories.CandidateFamiliarSelection=null;victories.FamiliarRunSelection=null;victories.FamiliarVictory=null;}
         if(victories!=null)victories.FreezeFamiliarGold=null;
+        if(victories!=null){victories.HasFamiliarVictoryPrize=null;victories.PersonalFamiliarWin=null;}
+        scopes.Changed-=OpenBoxRules;scopes.Released-=ReleaseBoxRules;victoryBlessingRules.Clear();boxSources.Clear();
         scopes.Released-=ReleaseVictoryAwards;if(victoryWallets!=null)victoryWallets.VerifyVictoryGold=null;
         knownWins.Clear();trainingPlans.Clear();sourceHistory.Clear();victoryGoldRules.Clear();
         admittedVictoryAwards.Clear();settledVictoryPlans.Clear();victoryProblems.Clear();

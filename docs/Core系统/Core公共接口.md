@@ -911,3 +911,9 @@ Companions.FamiliarTraining 提供 IFamiliarTrainingApi。提供者登记已发�
 ### 个人实况样本
 
 绑定的 `ISimulationApi` 提供 `ISimulationSamplesApi`。调用 `CaptureSample(liveBattle, name)` 对当前本人的实况重新取样，返回样本编号、名称与原 UTC 时间。`ListSamples()` 只列本机作者、当前提供者的样本或文件异常。`OpenSample(id)` 对照完整身份和摘要恢复只读 BattleSnapshot，随后沿相同 CreateSimulation、ListCandidates、StepSimulation、CompareStep、CloseSimulation 使用。样本可在脱离原战斗、重新开机后打开，使用者仍须载入原作者档案。回放检查点与手动保存的样本共用同一可见状态格式。
+
+### 胜利时按本人原状态发放永久祝福
+
+`IFamiliarTrainingApi` 的运行时适配器提供 `IFamiliarVictoryBlessingApi`。提供者登记培养方案、效果、版本、消耗标记、原字段匹配值、祝福稀有度和排除项。相同声明由同一提供者的活跃模块共同持有。新战斗取更新后的声明，已经开战和受理的原单使用原版本。
+
+在游戏构建 25641160 的 `Fight_Win.Init` 观察本人原角色和真实胜利，记录原战斗、字段、去重原池、唯一结果及物理号。主机把原冒险的胜利、玩家席位和当次出发培养与本人凭据配对并写回原档。允许后，受益人通过 `RoleTable.blessingConfigs.Add` 发放，核实本物的 `OwnScript` 和取得后的原角色。存在合法后续移出时沿用同一物理号及存取序号。来源换版、原文件缺失、发放已经进入却无法归属时记录原单并等待对账。

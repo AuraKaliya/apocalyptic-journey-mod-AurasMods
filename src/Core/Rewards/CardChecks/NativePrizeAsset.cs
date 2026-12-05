@@ -14,7 +14,7 @@ internal static class NativePrizeAsset
 
     internal static DataConfig New(DataType type,string definition,string physical)
     {
-        if(type!=DataType.Card&&type!=DataType.Relic||string.IsNullOrEmpty(definition)||string.IsNullOrEmpty(physical))
+        if(type!=DataType.Card&&type!=DataType.Relic&&type!=DataType.Bless||string.IsNullOrEmpty(definition)||string.IsNullOrEmpty(physical))
             throw new InvalidDataException("原生永久资产身份无效。");
         var item=new DataConfig(definition,type);
         if(!item.data.TryGetValue("Id",out var id)||id!=definition)throw new InvalidDataException("原生奖励来源已不可用。");
@@ -25,7 +25,8 @@ internal static class NativePrizeAsset
     internal static string? Locate(RoleTable owner,DataType type,string physical,string definition)
     {
         var names=Names(type);
-        var locations=type==DataType.Card?new[]{owner.cardList,owner.UnCardList}:new[]{owner.relicList,owner.WithoutArmedRelicList};
+        var locations=type==DataType.Card?new[]{owner.cardList,owner.UnCardList}:
+            type==DataType.Bless?new[]{owner.blessingConfigs}:new[]{owner.relicList,owner.WithoutArmedRelicList};
         string? result=null;
         for(int i=0;i<locations.Length;i++)
             foreach(var item in locations[i].Where(x=>x?.InstanceID==physical))
@@ -57,6 +58,7 @@ internal static class NativePrizeAsset
     {
         DataType.Card=>new[]{"cardList","UnCardList"},
         DataType.Relic=>new[]{"relicList","WithoutArmedRelicList"},
+        DataType.Bless=>new[]{"blessingConfigs"},
         _=>throw new InvalidDataException("此奖励没有对应永久库存。")
     };
 }

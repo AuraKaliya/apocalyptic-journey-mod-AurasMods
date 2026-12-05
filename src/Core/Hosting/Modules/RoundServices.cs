@@ -177,6 +177,7 @@ namespace Aura.Core.Hosting.Modules
             Shops = new ShopService(Scopes, Operations, Registrations, Choices, dataRoot, log);
             Views = new ViewHost(Scopes,log);
             CheckedPrizes=new Aura.Core.Rewards.CheckedCardRewardService(Scopes,Cards,NetworkActions,Operations,dataRoot,()=>Modes.CurrentSave,Content.OpeningSource,log);
+            Familiars.ConfigureVictoryPrizes(CheckedPrizes);
             Familiars.ConfigureTrainingView(Views.Bind(host));
             Markets = new PersonalMarketService(Scopes,NetworkActions,host,Views.Bind(host),Choices.Bind(host),()=>Modes.CurrentSave,Content.OpeningSource,Operations,log,dataRoot);
             Modes.AttachOpeningPanel(Views.Bind(host),Choices.Bind(host),dataRoot);

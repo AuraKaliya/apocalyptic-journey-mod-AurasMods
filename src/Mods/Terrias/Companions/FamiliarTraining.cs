@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Text;
 using Aura.Core.Api.Companions;
 using Aura.Core.Api.Combat.Effects;
@@ -59,6 +60,14 @@ internal static class FamiliarTraining
         }
         var victory=api.Value.RegisterVictoryGold(new FamiliarVictoryGoldRule("Terrias/Familiars","BattleWinGold","1"));
         if(!victory.IsSuccess)return Result<Unit>.Failure(victory.Error);
+        if(api.Value is not IFamiliarVictoryBlessingApi prizes)return Result<Unit>.Failure(new CoreError(CoreErrorCode.SourceUnavailable,"缺少胜利祝福发放接口。"));
+        var hidden=new[]{"dusk_afterheat_recovery","star_clay_doll_placeholder","sandrone_cat_placeholder","origin_strength_50",
+            "origin_spirit_50","origin_fortune_50","origin_perceive_50"};
+        var tables=new[]{"","Terrias_terrias_","Terrias_cursecard_","Terrias_loneer_","Terrias_wuna_","Terrias_columbina_","Terrias_solar_memory_",
+            "SunExp_sunexp_","SunExp_cursecard_","SunExp_loneer_","SunExp_wuna_","SunExp_columbina_","SunExp_solar_memory_"};
+        var box=prizes.RegisterVictoryBlessing(new FamiliarVictoryBlessingRule("Terrias/Familiars","UnusedNetherChaseWinBlessing","1",
+            "meowCount","1",1,hidden.SelectMany(id=>tables.SelectMany(prefix=>new[]{prefix+id,prefix+"*"+id}))));
+        if(!box.IsSuccess)return Result<Unit>.Failure(box.Error);
         foreach(var pair in new[]{("CombatStartBuff",FamiliarOpeningBenefit.Status),("CombatStartShield",FamiliarOpeningBenefit.Shield),("CombatStartHeal",FamiliarOpeningBenefit.Healing),
             ("CombatStartDraw",FamiliarOpeningBenefit.Draw),("CombatStartCard",FamiliarOpeningBenefit.Generate),
             ("CombatStartModifiedCard",FamiliarOpeningBenefit.GenerateTagged),("CombatStartEnemyBuffRandom",FamiliarOpeningBenefit.RandomEnemyStatus)})

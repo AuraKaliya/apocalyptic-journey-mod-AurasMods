@@ -30,13 +30,15 @@ internal sealed partial class CompanionProjectionService
         public Dictionary<string,string> FamiliarCandidates=new(StringComparer.Ordinal);
         [JsonProperty(NullValueHandling=NullValueHandling.Ignore)]
         public SortedDictionary<string,string>? FamiliarGoldSources;
+        [JsonProperty(NullValueHandling=NullValueHandling.Ignore)] public SortedDictionary<string,string>? FamiliarPrizeEntries;
         internal bool Valid()=>Digest(Save)&&Named(Host)&&Digest(Id)&&Digest(Anchor)&&Ordinal>0&&
             (State=="Open"||State=="Win"||State=="Escape"||State=="Loss"||State=="Superseded")&&Rarity>=0&&
             Participants.Length<=128&&Winners.Length<=128&&Participants.All(x=>Named(x))&&Winners.All(x=>Participants.Contains(x))&&
             Entries!=null&&Entries.Count<=128&&Entries.All(x=>Participants.Contains(x.Key)&&Named(x.Value,64))&&
             FamiliarSeats!=null&&FamiliarSeats.Count<=128&&FamiliarSeats.All(x=>Participants.Contains(x.Key)&&Digest(x.Value))&&
             FamiliarCandidates!=null&&FamiliarCandidates.Count<=128&&FamiliarCandidates.All(x=>Named(x.Key)&&Digest(x.Value))&&
-            (FamiliarGoldSources==null||FamiliarGoldSources.Count<=128&&FamiliarGoldSources.All(p=>FamiliarCandidates.ContainsKey(p.Key)&&!string.IsNullOrEmpty(p.Value)));
+            (FamiliarGoldSources==null||FamiliarGoldSources.Count<=128&&FamiliarGoldSources.All(p=>FamiliarCandidates.ContainsKey(p.Key)&&!string.IsNullOrEmpty(p.Value)))&&
+            (FamiliarPrizeEntries==null||FamiliarPrizeEntries.Count<=128&&FamiliarPrizeEntries.All(p=>FamiliarCandidates.ContainsKey(p.Key)&&Named(p.Value,64)));
     }
     private sealed class GrowthSeat {public string Save="",Anchor="",Local="";}
     private sealed class PersonalVerdict
@@ -84,6 +86,8 @@ internal sealed partial class CompanionProjectionService
                     old.FamiliarSeats.Any(x=>e.FamiliarSeats.TryGetValue(x.Key,out var admitted)&&admitted!=x.Value)||
                     !string.Equals(JsonConvert.SerializeObject(old.FamiliarGoldSources),JsonConvert.SerializeObject(e.FamiliarGoldSources),StringComparison.Ordinal))
                     throw new InvalidDataException("同一原战斗的入口玩家或使魔已经变更。");
+                if(old.State=="Win"&&e.State=="Win"&&JsonConvert.SerializeObject(old.FamiliarPrizeEntries)!=JsonConvert.SerializeObject(e.FamiliarPrizeEntries))
+                    throw new InvalidDataException("同场胜利出现互斥的本人祝福席位。");
                 if(old.Anchor!=e.Anchor||old.Ordinal!=e.Ordinal||old.State!="Open"&&e.State!="Open"&&old.State!=e.State)
                     throw new InvalidDataException("同一场原生战斗出现互斥的终局。");
                 if(old.State!="Open"&&e.State=="Open")return;
@@ -203,6 +207,17 @@ internal sealed partial class CompanionProjectionService
     internal Func<string,string?>? FamiliarRunSelection;
     internal Action<string,string,string>? FamiliarVictory;
     internal Func<SaveInfo,string,string,string?>? FreezeFamiliarGold;
+    internal Func<bool>? HasFamiliarVictoryPrize;
+    internal Action<ScopeRef,string,string,string>? PersonalFamiliarWin;
+    internal void ObserveOriginalWin()
+    {
+        if(Battle is not ScopeRef b||Adventure(b) is not ScopeRef adventure||authority?.HasLocalPlayer!=true||
+            RoleTable.Instance?.Id!=authority.LocalPlayer.Id||FightPlayer.Instance?.Status is not IStatusManager body||
+            FightManager.Instance?.statuses?.TryGetValue(body.InstanceId,out var actual)!=true||!ReferenceEquals(actual,body))return;
+        var save=AdventureKey(adventure);if(!save.IsSuccess)return;
+        var originalHost=scopes.IsAuthority?authority.LocalPlayer.Id:network!.CurrentMembership.HostMember;
+        PersonalFamiliarWin?.Invoke(b,save.Value,originalHost,authority.LocalPlayer.Id);
+    }
     internal (string Encounter,string Player,string Choice)[] PendingFamiliarGold(ScopeRef adventure,string hostMember)
     {
         var key=AdventureKey(adventure);
@@ -263,6 +278,8 @@ internal sealed partial class CompanionProjectionService
     {
         var e=liveEncounters[scope];var save=GameSaveManager.GetNowSave()??throw new InvalidOperationException("原冒险已关闭。");
         if(!e.Participants.Contains(member)||e.State!="Open"&&!(e.State=="Win"&&e.Winners.Contains(member)))throw new InvalidOperationException("该成员不是原战斗的合法参战者。");
+        if(HasFamiliarVictoryPrize?.Invoke()==true&&e.FamiliarCandidates.ContainsKey(member)&&e.State=="Open")
+            (e.FamiliarPrizeEntries??=new SortedDictionary<string,string>(StringComparer.Ordinal))[member]=local;
         if(!e.Entries.ContainsKey(member))e.Entries.Add(member,local);
         StoreEncounter(e,save);
     }

@@ -64,6 +64,7 @@ namespace Aura.Core.Companions
                     !ReferenceEquals(OriginalGrowthUnit.GetValue(fight),__instance))return;
                 string? kind=__instance switch{Fight_Win when fight.fightType==FightType.Win=>"Win",Fight_Escape when fight.fightType==FightType.Escape=>"Escape",
                     Fight_Loss when fight.fightType==FightType.Loss=>"Loss",_=>null};
+                if(kind=="Win")try{active.world.ObserveOriginalWin();}catch(Exception sample){active.world.GrowthIssue(sample);}
                 if(kind!=null)active.world.EndGrowthEncounter(kind);
             }
             catch(Exception error){active?.world.GrowthIssue(error);}
