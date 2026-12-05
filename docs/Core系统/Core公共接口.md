@@ -745,3 +745,7 @@ Core API 0.1.23 的场地声明可登记真实团队开轮的状态与同目标�
 模块通过 `Adventure.CardWalletRewards` 取得 `ICardWalletRewardApi`。用 `Register` 登记提供者本地 ID、原生卡 ID、声明版本、冒险金币和个人真理之晶申请额。两项额度均须非负，至少一项为正。同一提供者的等价声明复用修订，换版和注销须提供当前修订。对同一张原牌，已受理的效果步使用首次受理的声明。独立提供者的发放分别记账。[钱包公开契约](../../src/Core/Public/Adventure/Wallets/CardWalletRewards.cs)
 
 房主从原生实付牌和实际效果步取出受益玩家，以原存档、玩家、提供者、声明、出牌和步号固定一单。同单重发可查回既有进度，真正的第二次效果有自己的步号。所属玩家的 `ReadOwn` 可读取申请额、金币原余额、倍率后的预计值、原生实际增量、监听返回后的余额、真理实增与当前处理原因。资格、发放与持久恢复由 Core 执行，内容 MOD 提供金额及真实卡表声明。[新月的祝福](../Terrias内容/哥伦比娅与归家的月亮.md#新月的祝福怎样核对两份钱包)
+
+Core API 0.1.25 的 `Adventure.CareerProgression` 按提供者、本地轨道 ID 和原冒险玩家维护成长。第三方通过 `ICareerProgressionApi.RegisterTrack` 登记自己的来源卡、显示状态、职业分支与后备分支。声明包含各层收益、触发时点、原接受者、场地与数值基准；完整等价重申复用原修订，变更与撤销需提供修订。来源卡和显示状态各自只可属于一条轨道，具体卡包与掉率仍由原生候选决定。
+
+来源卡脚本调用 `CareerScriptBridge.Progress(self)`。Core 从真实施法者、执行器和付款取得同一出牌及步骤，房主原子保存个人晋阶。职业规则可在原房主回调中通过 `ICareerProgressionSource.ReadRank` 查询原行动者的等级，通过 `PublishRankSignal` 提交已声明的具名时点。当前战斗的等级和原冒险中本人的晋阶前后值分别用 `GetOwnTrack`、`GetOwnAdvance` 读取。缺源、过期、非原拥有者、不支持的旧结构均有明确结果。[公开类型](../../src/Core/Public/Combat/Careers/CareerProgression.cs) · [两套命座的接入](../Terrias内容/哥伦比娅与归家的月亮.md)

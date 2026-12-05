@@ -18,6 +18,7 @@ namespace Aura.Core.Combat.Careers
         internal static CareerRuleService? Current;
         public static void Begin(object executor)=>Current?.Enter(executor as ScriptExecutor);
         public static void Use(object executor)=>Current?.Row(executor as ScriptExecutor,CareerMoment.Card);
+        public static void Progress(object executor)=>Current?.ObserveRankSource(executor as ScriptExecutor);
         public static void Apply(object executor)=>Current?.Row(executor as ScriptExecutor,CareerMoment.BuffApplied);
         public static void Clear(object executor)=>Current?.Row(executor as ScriptExecutor,CareerMoment.BuffCleared);
         public static void Prepare(object executor)=>Current?.Row(executor as ScriptExecutor,CareerMoment.CardPrepared);
@@ -215,6 +216,7 @@ namespace Aura.Core.Combat.Careers
         private void Tick()
         {
             TickFields();
+            TickRanks();
             TickPartyCards();
             foreach(var visible in dirtyBoards.ToArray())
             {
@@ -232,12 +234,16 @@ namespace Aura.Core.Combat.Careers
         }
         private void Released(ScopeRef scope)
         {
+            ReleaseRanks(scope);
             ReleaseFields(scope);ReleasePower(scope);
             foreach(var a in active.Values.Where(a=>a.Battle?.Equals(scope)==true).ToArray())End(a);ReleaseNetwork(scope);ReleasePartyCards(scope);dirtyBoards.Remove(scope);
         }
         private void End(Active a){active.Remove(a.Rule.Spec.Career);a.Ended=true;EventCenter.Instance?.Clear(a);}
         internal void Close()
         {
+            cards.RecordPayment-=CaptureRankPlay;cards.CaptureProgressionSources=null;scopes.Changed-=RankScopeChanged;rankProjection?.Dispose();rankHistoryProjection?.Dispose();
+            foreach(var s in rankRoster.Keys.Select(k=>k.Scope).Concat(rankPublic.Keys.Select(k=>k.Scope)).Distinct().ToArray())ReleaseRanks(s);
+            rankTracks.Clear();
             CloseFields();
             if(ReferenceEquals(CareerScriptBridge.Current,this))CareerScriptBridge.Current=null;
             cards.CareerPrices=null;

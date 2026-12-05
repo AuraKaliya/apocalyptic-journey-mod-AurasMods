@@ -33,3 +33,4 @@ gravity_value,,,,0,0,0,100,Mods/Terrias/ModResource/Images/Buff/GenshinImpact/Gr
 moon_domain,,,,0,0,0,1,Mods/Terrias/ModResource/Images/Buff/Area/MoonDomain,场地,4,,,,FALSE
 frostmoon_marrow,,,,0,0,0,1,Mods/Terrias/ModResource/Images/Buff/GenshinImpact/FrostmoonMarrow,正面,3,,,,FALSE
 scorching_canopy,,,,0,0,0,9,Mods/Terrias/ModResource/Images/Buff/Terrias/scorching_canopy,场地,2,,,,FALSE
+constellation,,,,0,0,0,6,Mods/Terrias/ModResource/Images/Buff/GenshinImpact/命之座,特性,4,,,,FALSE

@@ -242,9 +242,11 @@ namespace Aura.Core.Api.Combat.Cards
         internal bool NativeAdventure { get; }
         public IReadOnlyList<int> SuccessfulEffectSteps { get; }
         internal IReadOnlyList<string> WalletSources { get; }
-        internal PublicCardPlay(OwnerRef player,string play,string definition,int debit,int effects,bool delayed,string? targetInstance=null,string? targetGeneration=null,bool originalHandCondition=false,bool nativeAdventure=false,int[]? successful=null,string[]? walletSources=null)
+        internal IReadOnlyList<string> ProgressionSources { get; }
+        internal PublicCardPlay(OwnerRef player,string play,string definition,int debit,int effects,bool delayed,string? targetInstance=null,string? targetGeneration=null,bool originalHandCondition=false,bool nativeAdventure=false,int[]? successful=null,string[]? walletSources=null,string[]? progressionSources=null)
         {Player=player;PlayId=play;Definition=definition;Paid=debit;ExecutedEffects=effects;Delayed=delayed;TargetInstance=targetInstance;TargetGeneration=targetGeneration;OriginalHandCondition=originalHandCondition;NativeAdventure=nativeAdventure;
-            SuccessfulEffectSteps=Array.AsReadOnly((successful??Array.Empty<int>()).ToArray());WalletSources=Array.AsReadOnly((walletSources??Array.Empty<string>()).ToArray());}
+            SuccessfulEffectSteps=Array.AsReadOnly((successful??Array.Empty<int>()).ToArray());WalletSources=Array.AsReadOnly((walletSources??Array.Empty<string>()).ToArray());
+            ProgressionSources=Array.AsReadOnly((progressionSources??Array.Empty<string>()).ToArray());}
     }
     public static class CombatCardPoints
     {

@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "productId": "Terrias",
-  "productVersion": "0.1.24",
+  "productVersion": "0.1.25",
   "requiredApi": {
-    "minInclusive": "0.1.24",
+    "minInclusive": "0.1.25",
     "maxExclusive": "0.2.0"
   },
   "modules": [
@@ -32,7 +32,8 @@
         "Registration.BusinessHooks",
         "Presentation.Views",
         "Combat.BattleFields",
-        "Adventure.CardWalletRewards"
+        "Adventure.CardWalletRewards",
+        "Adventure.CareerProgression"
       ],
       "optionalCapabilities": []
     },
@@ -367,6 +368,9 @@
     {"source": "src/resource/Terrias/ModResource/Images/Card/Terrias/crown_radiance.png", "target": "ModResource/Images/Card/Terrias/crown_radiance.png"},
     {"source": "src/resource/Terrias/ModResource/Images/Card/Terrias/radiant_oath.png", "target": "ModResource/Images/Card/Terrias/radiant_oath.png"},
     {"source": "src/resource/Terrias/ModResource/Images/Card/Terrias/scorching_canopy_card.png", "target": "ModResource/Images/Card/Terrias/scorching_canopy_card.png"},
-    {"source": "src/resource/Terrias/ModResource/Images/Card/Terrias/solar_eclipse.png", "target": "ModResource/Images/Card/Terrias/solar_eclipse.png"}
+    {"source": "src/resource/Terrias/ModResource/Images/Card/Terrias/solar_eclipse.png", "target": "ModResource/Images/Card/Terrias/solar_eclipse.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/CardPack/more_dimensions.png", "target": "ModResource/Images/CardPack/more_dimensions.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Card/MoreDimension/fate_star.png", "target": "ModResource/Images/Card/MoreDimension/fate_star.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/Buff/GenshinImpact/命之座.png", "target": "ModResource/Images/Buff/GenshinImpact/命之座.png"}
   ]
 }

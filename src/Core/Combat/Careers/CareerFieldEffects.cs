@@ -82,7 +82,7 @@ namespace Aura.Core.Combat.Careers
             var room=network.CurrentMembership;var fight=FightManager.Instance;
             if(!room.Connected||!room.IsHost||owner==room.HostMember||!room.Members.Contains(owner)||packet.From!=owner||
                 packet.Value==null||packet.Value.Length>4096||fight==null||!fight.isServer||fight.IsFake||fight.fightType!=FightType.Player||
-                NativeTurn.GetValue(fight) is not Fight_PlayerTurn turn||!nativeFieldTurns.TryGetValue(turn,out var armed)||armed.Settled||
+                NativeTurn.GetValue(fight) is not Fight_PlayerTurn turn||!nativeFieldTurns.TryGetValue(turn,out var armed)||
                 !ReferenceEquals(armed.Fight,fight)||!scopes.IsLive(armed.Scope))return;
             try
             {

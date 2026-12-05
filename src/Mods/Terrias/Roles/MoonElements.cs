@@ -31,7 +31,7 @@ internal static partial class ColumbinaMoon
         bool home=t.Definition==Home;if(!home&&t.Definition!=Row+"flower_sea_moon_night")return;
         var actor=t.Actor;
         foreach(var target in t.Enemies())Element(t,target.Unit,home?ElementId.Hydro:ElementId.Dendro,home?Math.Max(1,Percent(actor.MaxHp,30)):0,true,"Field."+target.Unit.Generation);
-        if(!home&&Percent(actor.MaxHp,20)>0)t.GiveOwner(CareerOwnerBenefit.Shield,Percent(actor.MaxHp,20),"FlowerShield");
+        if(!home)MoonConstellations.Signal(t,MoonConstellations.FlowerWard,"FlowerShield");
     }
     private static void GravityStep(ICareerAuthorityTurn t)
     {
@@ -43,9 +43,13 @@ internal static partial class ColumbinaMoon
             int damage=Element(t,selected,ElementId.Hydro,Math.Max(1,Percent(actor.MaxHp,3)),false,"Ripple");
             int old=t.OwnerStatus(Gravity),next=(int)Math.Min(100L,(long)old+damage%10);
             if(next>old)t.AddBuff(actor.Unit,Gravity,next-old);
-            if(old<50&&next>=50)t.GiveOwner(CareerOwnerBenefit.Power,1,"Gravity50");
+            if(old<50&&next>=50)
+            {
+                t.GiveOwner(CareerOwnerBenefit.Power,1,"Gravity50");
+                if(MoonConstellations.CanInterfereAtFifty(t))Interference(t,"Gravity50");
+            }
             if(old<75&&next>=75)t.GiveOwner(CareerOwnerBenefit.Draw,1,"Gravity75");
-            if(next>=100){Interference(t);t.RemoveBuff(actor.Unit,Gravity,100,true);}
+            if(next>=100){Interference(t,"Gravity100");t.RemoveBuff(actor.Unit,Gravity,100,true);}
         }
         t.RemoveBuff(actor.Unit,Ripple,1);
     }
@@ -53,17 +57,18 @@ internal static partial class ColumbinaMoon
     {
         string id=t.Pick(channel,candidates.Select(u=>u.InstanceId).ToArray());return candidates.Single(u=>u.InstanceId==id).Unit;
     }
-    private static void Interference(ICareerAuthorityTurn t)
+    private static void Interference(ICareerAuthorityTurn t,string origin)
     {
         if(t.Enemies().Count==0)return;
         string element=t.Pick("Gravity.Interference",new[]{"electro","dendro","geo"});int hp=t.Actor.MaxHp;
         if(element=="electro")
         {
-            foreach(var u in t.Enemies())Element(t,u.Unit,ElementId.Electro,Math.Max(1,Percent(hp,6)),true,"Electro."+u.Unit.Generation);return;
+            foreach(var u in t.Enemies())Element(t,u.Unit,ElementId.Electro,Math.Max(1,Percent(hp,6)),true,origin+".Electro."+u.Unit.Generation);
         }
-        if(element=="geo"){Element(t,RollUnit(t,t.Enemies(),"Gravity.Geo"),ElementId.Geo,Math.Max(1,Percent(hp,10)),false,"Geo");return;}
-        for(int i=0;i<5;i++)
-        {var foes=t.Enemies();if(foes.Count==0)break;Element(t,RollUnit(t,foes,"Gravity.Dendro"),ElementId.Dendro,Math.Max(1,Percent(hp,2)),false,"Dendro."+i);}
+        else if(element=="geo")Element(t,RollUnit(t,t.Enemies(),"Gravity.Geo"),ElementId.Geo,Math.Max(1,Percent(hp,10)),false,origin+".Geo");
+        else for(int i=0;i<5;i++)
+        {var foes=t.Enemies();if(foes.Count==0)break;Element(t,RollUnit(t,foes,"Gravity.Dendro"),ElementId.Dendro,Math.Max(1,Percent(hp,2)),false,origin+".Dendro."+i);}
+        MoonConstellations.Signal(t,MoonConstellations.Gravity,origin);
     }
     private static int Element(ICareerAuthorityTurn t,CombatUnitRef target,ElementId element,int baseDamage,bool wholeSide,string step)
     {
@@ -111,8 +116,9 @@ internal static partial class ColumbinaMoon
                 int prior=t.State("LunarCrystal"),sum=prior+(t.HasCareer?2:1);t.SetState("LunarCrystal",sum%3);
                 for(int i=0;i<sum/3;i++){int shield=t.Actor.Defend;foreach(var u in t.Enemies())t.Damage(u.Unit,shield);}
             }
+            MoonConstellations.Signal(t,MoonConstellations.Lunar,step+".RankReaction");
         }
-        if(t.OwnerStatus(Marrow)>0)t.GiveOwner(CareerOwnerBenefit.AdventureHealth,1+t.Actor.MaxHp/100,step+".Marrow");
+        if(t.OwnerStatus(Marrow)>0)MoonConstellations.Signal(t,MoonConstellations.MarrowGrowth,step+".Marrow");
         return damage;
     }
 }

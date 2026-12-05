@@ -28,7 +28,7 @@ namespace Aura.Core.Combat.Cards
             internal bool CareerResolved;
             internal readonly List<string> Steps=new List<string>();
             internal readonly SortedSet<int> Successful=new SortedSet<int>();
-            internal string[] WalletSources=Array.Empty<string>();
+            internal string[] WalletSources=Array.Empty<string>(),ProgressionSources=Array.Empty<string>();
             internal CardPlayReceipt Snapshot()=>new CardPlayReceipt(Operation,Play,Cost.InstanceId,Paid?
                 (Delayed?CardPlayStatus.Delayed:CardPlayStatus.Accepted):CardPlayStatus.Rejected,Before,After,Debit,Steps,Reason);
         }
@@ -88,7 +88,11 @@ namespace Aura.Core.Combat.Cards
         {
             if(attempt.Paid)return;
             attempt.Paid=true;attempt.Before=before;attempt.After=after;attempt.Debit=before-after;
-            if(attempt.NativeAdventure)attempt.WalletSources=CaptureWalletSources?.Invoke(attempt.Definition)??Array.Empty<string>();
+            if(attempt.NativeAdventure)
+            {
+                attempt.WalletSources=CaptureWalletSources?.Invoke(attempt.Definition)??Array.Empty<string>();
+                attempt.ProgressionSources=CaptureProgressionSources?.Invoke(attempt.Battle.Scope,attempt.Battle.Owner,attempt.Play,attempt.Definition)??Array.Empty<string>();
+            }
             attempt.Battle.Costs.Accepted(attempt.Cost,attempt.Play);
             Log($"event=combat.card-paid scope={attempt.Battle.Scope.InstanceId} play={attempt.Play} instance={attempt.Cost.InstanceId} threshold={attempt.Cost.Threshold} debit={attempt.Debit} before={before} after={after}");
         }

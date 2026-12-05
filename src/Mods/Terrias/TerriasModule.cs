@@ -31,6 +31,8 @@ public sealed class TerriasModule : ICoreModule
         if(!loneer.IsSuccess)return loneer;
         var moon=Roles.ColumbinaMoon.Register(session,runtime.Value);
         if(!moon.IsSuccess)return moon;
+        var ranks=Roles.MoonConstellations.Register(session,runtime.Value);
+        if(!ranks.IsSuccess)return ranks;
         presentation=new TerriasViews(session);
         return presentation.Register(runtime.Value);
     }

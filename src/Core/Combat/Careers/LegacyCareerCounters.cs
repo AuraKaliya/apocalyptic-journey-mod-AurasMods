@@ -29,6 +29,7 @@ namespace Aura.Core.Combat.Careers
             if(host==null||!Mirror.NetworkServer.active||context.Arguments.Length!=1||context.Arguments[0] is not Dictionary<string,RoleTable> roles)return;
             var save=GameSaveManager.GetNowSave();
             if(save?.roleTable==null||save.GameVars==null||!ReferenceEquals(save.roleTable,roles))return;
+            host.BindRankOriginalRoles(save,roles);
             foreach(var pair in roles)
             {
                 var career=pair.Value?.Career;

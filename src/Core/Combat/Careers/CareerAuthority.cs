@@ -147,7 +147,7 @@ namespace Aura.Core.Combat.Careers
                 benefitInbox.Remove(x.Key);benefitReceived[seat]=benefit.Sequence;ApplyBenefit(x.Key.Scope,benefit);
             }
         }
-        private sealed class AuthorityTurn:ICareerAuthorityTurn
+        private sealed partial class AuthorityTurn:ICareerAuthorityTurn
         {
             private readonly CareerRuleService world;internal readonly WorldEffect Work;internal bool Closed;private int index;
             private readonly ICombatEffectsApi effects;

@@ -137,7 +137,7 @@ namespace Aura.Core.Combat.Careers
         {
             cards.NativeActionBegan+=CaptureFieldCard;cards.RecordPayment+=OnPublicFieldCard;cards.NativeHandEntered+=ActualHandEntry;ConfirmedMediaSkill+=OnFieldSkill;
             cards.ReadOriginalHandCondition=(battle,play)=>fieldOwners.TryGetValue((battle,play),out var original)&&original.HandCondition;
-            ConfigureFieldWrites();ConfigureFieldSkills();ConfigureBenefits();ConfigureClaims();
+            ConfigureFieldWrites();ConfigureFieldSkills();ConfigureBenefits();ConfigureClaims();ConfigureRanks();
             fieldProjection=network.RegisterMemberProjection("Combat.CareerFields.v1",(scope,member)=>
             {
                 if(scope.Kind!=ScopeKind.Battle)return new Dictionary<string,string>();
