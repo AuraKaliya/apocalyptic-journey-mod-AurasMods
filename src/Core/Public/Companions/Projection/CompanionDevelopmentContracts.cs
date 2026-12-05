@@ -36,9 +36,12 @@ namespace Aura.Core.Api.Companions
         public string? Species { get; }
         public string? PartnerDefinition { get; }
         public bool UseCapturedForm { get; }
+        public string? EquipmentMaterial { get; private set; }
         public CompanionRule(string localId,string collection,string name,CompanionRuleKind kind,CompanionAttributes attributes,
             int maximumLevel=1,string? slot=null,string? set=null,int pieces=0,string? species=null,string? partnerDefinition=null,bool useCapturedForm=false)
         {LocalId=localId;Collection=collection;Name=name;Kind=kind;Attributes=attributes;MaximumLevel=maximumLevel;Slot=slot;Set=set;Pieces=pieces;Species=species;PartnerDefinition=partnerDefinition;UseCapturedForm=useCapturedForm;}
+        public CompanionRule WithEquipmentMaterial(string material)=>new CompanionRule(LocalId,Collection,Name,Kind,Attributes,MaximumLevel,Slot,Set,Pieces,Species,PartnerDefinition,UseCapturedForm)
+            {EquipmentMaterial=material};
     }
 
     public sealed class CompanionRuleRegistration
@@ -65,13 +68,15 @@ namespace Aura.Core.Api.Companions
     {
         public string Intent { get; }
         public string Provider { get; }
+        /// <summary>Earlier provider-scoped records did not store a module identity.</summary>
+        public string? SourceModule { get; }
         public string Action { get; }
         public string Item { get; }
         public long Before { get; }
         public long After { get; }
         public Revision FileRevision { get; }
-        internal CompanionDevelopmentReceipt(string intent,string provider,string action,string item,long before,long after,long revision)
-        {Intent=intent;Provider=provider;Action=action;Item=item;Before=before;After=after;FileRevision=new Revision(revision);}
+        internal CompanionDevelopmentReceipt(string intent,string provider,string? module,string action,string item,long before,long after,long revision)
+        {Intent=intent;Provider=provider;SourceModule=module;Action=action;Item=item;Before=before;After=after;FileRevision=new Revision(revision);}
     }
 
     public sealed class CompanionLoadout

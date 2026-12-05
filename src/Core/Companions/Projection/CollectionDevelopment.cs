@@ -25,21 +25,27 @@ namespace Aura.Core.Companions.Collection
 
     internal sealed partial class CaptureCollectionFile
     {
-        // All four sections live in the same atomic owner document as the original capture. v1 capture-only files have empty sections.
+        // Progression shares the atomic document with the original capture. Older capture-only files start with empty sections.
         internal sealed class Development
         {
-            internal readonly JObject Individuals,Items,Receipts,Party;
+            internal readonly JObject Individuals,Items,Receipts,Party,Materials,Presets,Batches;
             internal readonly long Revision;
             internal Development(JObject body,long revision)
             {
                 Revision=revision;Individuals=(JObject)body["individuals"]!;
                 var section=Object(body,"development");Items=Object(section,"items");Receipts=Object(section,"receipts");Party=Object(section,"party");
+                Materials=Object(section,"materials");Presets=Object(section,"equipmentPresets");Batches=Object(section,"dismantled");
                 var equipped=new HashSet<string>(StringComparer.Ordinal);
                 foreach(var source in Items.Properties())
                 {
-                    if(source.Value is not JObject item||!Named(source.Name)||!Named((string?)item["rule"])||!Named((string?)item["origin"])||
+                    if(source.Value is not JObject item||!Named(source.Name)||!Text(item["rule"])||!Text(item["origin"])||
                         item["level"]?.Type!=JTokenType.Integer||(long)item["level"]!<1||(long)item["level"]!>int.MaxValue||
                         item["revision"]?.Type!=JTokenType.Integer||(long)item["revision"]!<1)throw new InvalidDataException("Invalid equipment record: "+source.Name);
+                    if(item["wearer"]!=null&&!Text(item["wearer"])||item["material"]!=null&&!Text(item["material"])||
+                        item["grade"]!=null&&(item["grade"]!.Type!=JTokenType.Integer||(long)item["grade"]!<1||(long)item["grade"]!>int.MaxValue)||
+                        item["invested"]!=null&&(item["invested"]!.Type!=JTokenType.Integer||(long)item["invested"]!<0)||
+                        item["locked"]!=null&&item["locked"]!.Type!=JTokenType.Boolean)
+                        throw new InvalidDataException("装备的穿戴者、材料、品级、投入或锁定字段损坏　"+source.Name);
                 }
                 foreach(var row in Individuals.Properties())
                     foreach(var slot in ((JObject)row.Value["equipment"]!).Properties())
@@ -48,6 +54,7 @@ namespace Aura.Core.Companions.Collection
                 if(Items.Properties().Any(p=>p.Value["wearer"]?.Type==JTokenType.String&&!equipped.Contains(p.Name)))
                     throw new InvalidDataException("An equipment record names an absent wearer.");
             }
+            private static bool Text(JToken? value)=>value?.Type==JTokenType.String&&Named((string?)value);
             private static JObject Object(JObject parent,string key)
             {
                 if(parent[key]==null){var empty=new JObject();parent[key]=empty;return empty;}
@@ -77,36 +84,39 @@ namespace Aura.Core.Companions.Collection
             finally{files.CloseSystemFile(opened.Value,DirtyFilePolicy.Discard);}
         }
 
-        internal static Result<CompanionDevelopmentReceipt> Original(Development doc,string provider,string intent,string? signature=null)
+        internal static Result<CompanionDevelopmentReceipt> Original(Development doc,string provider,string module,string intent,string? signature=null)
         {
             if(!Named(intent))return Fail<CompanionDevelopmentReceipt>(CoreErrorCode.InvalidInput,"A stable intent is required.");
-            if(doc.Receipts[Key(provider,intent)] is not JObject r)return Fail<CompanionDevelopmentReceipt>(CoreErrorCode.SourceUnavailable,"No durable receipt exists for this intent.");
-            if((string?)r["provider"]!=provider||(string?)r["intent"]!=intent||signature!=null&&signature!=(string?)r["signature"])
+            var r=doc.Receipts[Key(provider,module,intent)] as JObject;
+            bool legacy=r==null;
+            if(legacy)r=doc.Receipts[Key(provider,intent)] as JObject;
+            if(r==null)return Fail<CompanionDevelopmentReceipt>(CoreErrorCode.SourceUnavailable,"No durable receipt exists for this intent.");
+            if((string?)r["provider"]!=provider||(string?)r["module"]!=(legacy?null:module)||(string?)r["intent"]!=intent||signature!=null&&signature!=(string?)r["signature"])
                 return Fail<CompanionDevelopmentReceipt>(CoreErrorCode.Conflict,"This original intent was used for a different change.");
-            return Result<CompanionDevelopmentReceipt>.Success(new CompanionDevelopmentReceipt(intent,provider,(string)r["action"]!,(string)r["item"]!,
+            return Result<CompanionDevelopmentReceipt>.Success(new CompanionDevelopmentReceipt(intent,provider,(string?)r["module"],(string)r["action"]!,(string)r["item"]!,
                 (long)r["before"]!,(long)r["after"]!,(long)r["revision"]!));
         }
 
-        internal Result<CompanionDevelopmentReceipt> ChangeDevelopment(string collection,string provider,string intent,string action,JArray arguments,
+        internal Result<CompanionDevelopmentReceipt> ChangeDevelopment(string collection,string provider,string module,string intent,string action,JArray arguments,
             Func<Development,Result<(string Item,long Before,long After)>> apply)
         {
             if(!Named(intent)||!Named(provider))return Fail<CompanionDevelopmentReceipt>(CoreErrorCode.InvalidInput,"A durable change requires an explicit intent.");
-            string signature=Key(action,arguments.ToString(Formatting.None)),key=Key(provider,intent);
+            string signature=Key(action,arguments.ToString(Formatting.None)),key=Key(provider,module,intent);
             var opened=Open(collection,true,action=="grant"||action=="select");if(!opened.IsSuccess)return Result<CompanionDevelopmentReceipt>.Failure(opened.Error);
             try
             {
                 var doc=Decode(collection,opened.Value);if(!doc.IsSuccess)return Result<CompanionDevelopmentReceipt>.Failure(doc.Error);
                 var data=new Development(doc.Value.Body,doc.Value.Revision);
-                if(data.Receipts[key]!=null)return Original(data,provider,intent,signature);
+                if(data.Receipts[key]!=null||data.Receipts[Key(provider,intent)]!=null)return Original(data,provider,module,intent,signature);
                 var changed=apply(data);if(!changed.IsSuccess)return Result<CompanionDevelopmentReceipt>.Failure(changed.Error);
-                var r=changed.Value;data.Receipts.Add(key,new JObject{["intent"]=intent,["provider"]=provider,["action"]=action,["item"]=r.Item,
+                var r=changed.Value;data.Receipts.Add(key,new JObject{["intent"]=intent,["provider"]=provider,["module"]=module,["action"]=action,["item"]=r.Item,
                     ["before"]=r.Before,["after"]=r.After,["revision"]=checked(data.Revision+1),["signature"]=signature});
                 var saved=Write(opened.Value,data.Revision,doc.Value.Body,"development/"+key+"/"+signature+"/"+data.Revision);
                 if(!saved.IsSuccess)return Result<CompanionDevelopmentReceipt>.Failure(saved.Error);
             }
             catch(Exception ex){return Fail<CompanionDevelopmentReceipt>(CoreErrorCode.NeedsReconciliation,ex.GetBaseException().Message);}
             finally{files.CloseSystemFile(opened.Value,DirtyFilePolicy.Discard);}
-            return ReadDevelopment(collection,d=>Original(d,provider,intent,signature));
+            return ReadDevelopment(collection,d=>Original(d,provider,module,intent,signature));
         }
     }
 }

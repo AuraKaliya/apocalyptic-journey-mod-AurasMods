@@ -30,13 +30,18 @@ namespace Aura.Core.Companions
         private static Result<Unit> Ok()=>Result<Unit>.Success(Unit.Value);
         private static string Hash(params string[] parts)=>AtomicFileStore.Key(new JArray(parts).ToString(Formatting.None));
         private static string Invariant(long value)=>value.ToString(CultureInfo.InvariantCulture);
-        private static string Signature(CompanionRule r)=>Hash(r.LocalId,r.Collection,r.Name,r.Kind.ToString(),Invariant(r.Attributes.Health),Invariant(r.Attributes.Attack),
-            Invariant(r.Attributes.Defense),Invariant(r.Attributes.Actions),Invariant(r.MaximumLevel),r.Slot??"",r.Set??"",Invariant(r.Pieces),r.Species??"",r.PartnerDefinition??"",r.UseCapturedForm.ToString());
+        private static string Signature(CompanionRule r)
+        {
+            string prior=Hash(r.LocalId,r.Collection,r.Name,r.Kind.ToString(),Invariant(r.Attributes.Health),Invariant(r.Attributes.Attack),
+                Invariant(r.Attributes.Defense),Invariant(r.Attributes.Actions),Invariant(r.MaximumLevel),r.Slot??"",r.Set??"",Invariant(r.Pieces),r.Species??"",r.PartnerDefinition??"",r.UseCapturedForm.ToString());
+            return r.EquipmentMaterial==null?prior:Hash(prior,r.EquipmentMaterial);
+        }
         private static bool ValidRule(CompanionRule r)
         {
             if(r==null||!Named(r.LocalId,100)||r.LocalId.IndexOfAny(new[]{'/','\\'})>=0||!Named(r.Collection)||!Named(r.Name)||r.Attributes==null||
                 r.MaximumLevel<1||r.MaximumLevel>10000||r.Attributes.Health<0||r.Attributes.Health>100000||r.Attributes.Attack<0||r.Attributes.Attack>10000||
                 r.Attributes.Defense<0||r.Attributes.Defense>10000||r.Attributes.Actions<0||r.Attributes.Actions>20)return false;
+            if(r.EquipmentMaterial!=null&&(r.Kind!=CompanionRuleKind.Equipment||!Named(r.EquipmentMaterial)))return false;
             return r.Kind switch
             {
                 CompanionRuleKind.Training=>r.Slot==null&&r.Set==null&&r.Pieces==0&&r.PartnerDefinition==null,
@@ -59,6 +64,8 @@ namespace Aura.Core.Companions
             string key=actor.Provider.Value+"/"+rule.LocalId,signature=Signature(rule);developmentRules.TryGetValue(key,out var row);
             if(previous!=null&&(row==null||previous.Id!=key||!row.Holders.Contains(actor)||!ReferenceEquals(previous,row.Registration)))
                 return Fail<CompanionRuleRegistration>(CoreErrorCode.StaleRevision,"The caller no longer holds the current revision.");
+            if(row?.Registration.Rule.EquipmentMaterial is string originalMaterial&&rule.EquipmentMaterial!=originalMaterial)
+                return Fail<CompanionRuleRegistration>(CoreErrorCode.Conflict,"该装备身份已经指定原材料，更换材料需要新的装备身份。");
             if(row!=null&&row.Signature!=signature&&previous==null)return Fail<CompanionRuleRegistration>(CoreErrorCode.Conflict,"This declaration has different content: "+key);
             if(row==null){row=new RuleEntry(new CompanionRuleRegistration(key,rule,++ruleRevision),signature);developmentRules.Add(key,row);}
             else if(row.Signature!=signature){row.Registration=new CompanionRuleRegistration(key,rule,++ruleRevision);row.Signature=signature;}
@@ -69,7 +76,7 @@ namespace Aura.Core.Companions
             =>Named(key)&&developmentRules.TryGetValue(key,out var r)&&r.Registration.Rule.Collection==collection&&r.Registration.Rule.Kind==kind?
                 Result<CompanionRuleRegistration>.Success(r.Registration):Fail<CompanionRuleRegistration>(CoreErrorCode.SourceUnavailable,"Missing companion "+kind+" rule: "+key);
 
-        private sealed class DevelopmentApi:ICompanionDevelopmentApi
+        private sealed partial class DevelopmentApi:ICompanionDevelopmentApi
         {
             private readonly CompanionProjectionService world;private readonly SessionAccess actor;
             internal DevelopmentApi(CompanionProjectionService world,SessionAccess actor){this.world=world;this.actor=actor;}
@@ -91,9 +98,9 @@ namespace Aura.Core.Companions
             private Result<T> Read<T>(string collection,Func<CaptureCollectionFile.Development,Result<T>> read)
             {var file=File(collection,false);return file.IsSuccess?file.Value.ReadDevelopment(collection,read):Result<T>.Failure(file.Error);}
             private Result<CompanionDevelopmentReceipt> Edit(string collection,string intent,string action,JArray args,Func<CaptureCollectionFile.Development,Result<(string,long,long)>> apply)
-            {var file=File(collection,true);return file.IsSuccess?file.Value.ChangeDevelopment(collection,actor.Provider.Value,intent,action,args,apply):Result<CompanionDevelopmentReceipt>.Failure(file.Error);}
+            {var file=File(collection,true);return file.IsSuccess?file.Value.ChangeDevelopment(collection,actor.Provider.Value,actor.Module.Value,intent,action,args,apply):Result<CompanionDevelopmentReceipt>.Failure(file.Error);}
             private static Result<(string,long,long)> Change(string id,long before,long after)=>Result<(string,long,long)>.Success((id,before,after));
-            public Result<CompanionDevelopmentReceipt> GetReceipt(string c,string intent)=>Read(c,d=>CaptureCollectionFile.Original(d,actor.Provider.Value,intent));
+            public Result<CompanionDevelopmentReceipt> GetReceipt(string c,string intent)=>Read(c,d=>CaptureCollectionFile.Original(d,actor.Provider.Value,actor.Module.Value,intent));
             public Result<IReadOnlyList<CompanionEquipment>> GetEquipment(string c)=>Read(c,d=>Result<IReadOnlyList<CompanionEquipment>>.Success(d.Equipment()));
             public Result<CompanionDevelopmentReceipt> Train(string c,string id,Revision expected,string rule,string intent)=>Edit(c,intent,"train",new JArray(id,expected.Value,rule),d=>
             {
@@ -103,13 +110,16 @@ namespace Aura.Core.Companions
                 if(level>=spec.Value.Rule.MaximumLevel)return Fail<(string,long,long)>(CoreErrorCode.Conflict,"Training is at its declared limit.");
                 t[rule]=checked(level+1);row["revision"]=checked(expected.Value+1);return Change(id,level,level+1);
             });
-            public Result<CompanionDevelopmentReceipt> GrantEquipment(string c,string rule,string origin)=>Edit(c,origin,"grant",new JArray(rule),d=>
+            public Result<CompanionDevelopmentReceipt> GrantEquipment(string c,string rule,string origin)=>Grant(c,rule,origin,null);
+            private Result<CompanionDevelopmentReceipt> Grant(string c,string rule,string origin,int? grade)=>Edit(c,origin,"grant",grade.HasValue?new JArray(rule,grade.Value):new JArray(rule),d=>
             {
                 var spec=world.Rule(c,rule,CompanionRuleKind.Equipment);if(!spec.IsSuccess)return Result<(string,long,long)>.Failure(spec.Error);
                 if(!world.developmentRules[rule].Holders.Contains(actor))return Fail<(string,long,long)>(CoreErrorCode.NotAuthorized,"Only the equipment provider can issue an original item.");
-                string id=Hash(actor.LocalPlayer.Id,c,actor.Provider.Value,origin);
+                string id=Hash(actor.LocalPlayer.Id,c,actor.Provider.Value,actor.Module.Value,origin);
                 if(d.Items[id]!=null)return Fail<(string,long,long)>(CoreErrorCode.NeedsReconciliation,"Equipment exists without its grant receipt.");
-                d.Items[id]=new JObject{["rule"]=rule,["origin"]=origin,["level"]=1,["revision"]=1};return Change(id,0,1);
+                var item=new JObject{["rule"]=rule,["origin"]=origin,["level"]=1,["revision"]=1};
+                var price=world.StampEquipment(rule,item,grade);if(!price.IsSuccess)return Result<(string,long,long)>.Failure(price.Error);
+                d.Items[id]=item;return Change(id,0,1);
             });
             public Result<CompanionDevelopmentReceipt> Enhance(string c,string id,Revision expected,string intent)=>Edit(c,intent,"enhance",new JArray(id,expected.Value),d=>
             {
@@ -117,6 +127,7 @@ namespace Aura.Core.Companions
                 if((long)item["revision"]! !=expected.Value)return Fail<(string,long,long)>(CoreErrorCode.StaleRevision,"The equipment has changed.");
                 var spec=world.Rule(c,(string)item["rule"]!,CompanionRuleKind.Equipment);if(!spec.IsSuccess)return Result<(string,long,long)>.Failure(spec.Error);
                 int level=(int)item["level"]!;if(level>=spec.Value.Rule.MaximumLevel)return Fail<(string,long,long)>(CoreErrorCode.Conflict,"Equipment is at its declared limit.");
+                var charged=world.PayUpgrade(d,item,level);if(!charged.IsSuccess)return Result<(string,long,long)>.Failure(charged.Error);
                 if((string?)item["wearer"] is string wearer){var permitted=d.Settled(wearer);if(!permitted.IsSuccess)return Result<(string,long,long)>.Failure(permitted.Error);permitted.Value["revision"]=checked((long)permitted.Value["revision"]!+1);}
                 item["level"]=level+1;item["revision"]=checked(expected.Value+1);return Change(id,level,level+1);
             });

@@ -36,11 +36,19 @@ internal static class SpiritProgression
             new CompanionRule("SpiritForm",Collection,"精灵出战",CompanionRuleKind.Deployment,new CompanionAttributes(),species:"*",partnerDefinition:Partner,useCapturedForm:true),
             new CompanionRule("Vitality",Collection,"耐力训练",CompanionRuleKind.Training,new CompanionAttributes(health:2),maximumLevel:50),
             new CompanionRule("Strength",Collection,"攻击训练",CompanionRuleKind.Training,new CompanionAttributes(attack:1),maximumLevel:50),
-            new CompanionRule("TenacityFlower",Collection,"勋绩之花",CompanionRuleKind.Equipment,new CompanionAttributes(health:8),maximumLevel:5,slot:"flower",set:"Terrias/Tenacity"),
-            new CompanionRule("TenacityPlume",Collection,"昭武翎羽",CompanionRuleKind.Equipment,new CompanionAttributes(attack:2),maximumLevel:5,slot:"plume",set:"Terrias/Tenacity"),
+            new CompanionRule("TenacityFlower",Collection,"勋绩之花",CompanionRuleKind.Equipment,new CompanionAttributes(health:8),maximumLevel:5,slot:"flower",set:"Terrias/Tenacity").WithEquipmentMaterial("Terrias/Essence"),
+            new CompanionRule("TenacityPlume",Collection,"昭武翎羽",CompanionRuleKind.Equipment,new CompanionAttributes(attack:2),maximumLevel:5,slot:"plume",set:"Terrias/Tenacity").WithEquipmentMaterial("Terrias/Essence"),
             new CompanionRule("TenacityPair",Collection,"千岩牢固 · 两件",CompanionRuleKind.EquipmentSet,new CompanionAttributes(health:10),set:"Terrias/Tenacity",pieces:2)};
         foreach(var rule in rules){var registered=dev.Value.RegisterRule(rule);if(!registered.IsSuccess)return Result<Unit>.Failure(registered.Error);}
-        var school=new SpiritSchool(dev.Value,owners.Value,combat.Value,projections.Value,scope.Value,choices.Value,views.Value,runtime.Value);
+        var gear=session.GetService<ICompanionEquipmentApi>();
+        if(!gear.IsSuccess)return Result<Unit>.Failure(gear.Error);
+        foreach(var rule in rules.Where(r=>r.Kind==CompanionRuleKind.Equipment))
+        {
+            var economy=gear.Value.RegisterEconomy(new EquipmentEconomy("Terrias/"+rule.LocalId,"Terrias/Essence",1,
+                new Dictionary<int,int>{{1,1},{2,3},{3,8}},new[]{10,20,30,40},70));
+            if(!economy.IsSuccess)return Result<Unit>.Failure(economy.Error);
+        }
+        var school=new SpiritSchool(dev.Value,owners.Value,combat.Value,projections.Value,scope.Value,choices.Value,views.Value,runtime.Value,gear.Value);
         var controls=school.Register();if(!controls.IsSuccess)return controls;
         var ids=new List<string>();
         foreach(string row in new[]{"Summon","Recall","Heart","Mimic"})
@@ -87,9 +95,11 @@ internal static class SpiritProgression
         private string? selected;private ScopeRef? visible,inCombat;private string message="";
         private ViewRegistration? window,battleWindow;private NetworkTicket? ticket;private CombatUnitRef? recalled;
         private readonly Dictionary<string,CombatUnitRef> withdrawals=new Dictionary<string,CombatUnitRef>(StringComparer.Ordinal);
+        private readonly ArtifactInventoryPanel artifacts;
         internal SpiritSchool(ICompanionDevelopmentApi dev,ICompanionCollectionApi collections,ICompanionBattleApi battle,ICompanionProjectionApi projections,
-            IScopeLifecycle scopes,IChoiceApi choices,IViewApi views,ScopeRef runtime)
-        {this.dev=dev;this.collections=collections;this.battle=battle;this.projections=projections;this.scopes=scopes;this.choices=choices;this.views=views;this.runtime=runtime;}
+            IScopeLifecycle scopes,IChoiceApi choices,IViewApi views,ScopeRef runtime,ICompanionEquipmentApi gear)
+        {this.dev=dev;this.collections=collections;this.battle=battle;this.projections=projections;this.scopes=scopes;this.choices=choices;this.views=views;this.runtime=runtime;
+         artifacts=new ArtifactInventoryPanel(gear,dev,Collection);}
         internal Result<Unit> Register()
         {
             var panel=views.RegisterView(new ViewDefinition("SpiritSchool","1",ScopeKind.Adventure,new MountSpec(ViewSurface.Overlay,new ViewRect(.14f,.14f,.76f,.85f)),capturesInput:true),Render,Click);
@@ -111,7 +121,7 @@ internal static class SpiritProgression
         private Result<Unit> OpenSchool(ScopeRef adventure)
         {
             if(choices.HasPendingInput)return Result<Unit>.Failure(CoreErrorCode.Conflict,"请先完成当前选择。");
-            if(!visible.Equals(adventure)){selected=null;message="";}visible=adventure;return views.Refresh(window!);
+            if(!visible.Equals(adventure)){selected=null;message="";artifacts.Close();}visible=adventure;return views.Refresh(window!);
         }
         private ViewComponent BattlePanel(ViewContext ctx)
         {
@@ -148,16 +158,19 @@ internal static class SpiritProgression
         private static Result<Unit> AsUnit<T>(Result<T> source)=>source.IsSuccess?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(source.Error);
         private Result<Unit> Click(ViewContext _,ViewAction action)
         {
-            if(action.Key=="Close"){visible=null;return views.Refresh(window!);}
+            if(artifacts.Visible){artifacts.Activate(action);return views.Refresh(window!);}
+            if(action.Key=="Close"){visible=null;artifacts.Close();return views.Refresh(window!);}
             if(!buttons.TryGetValue(action.Key,out var run))return Result<Unit>.Failure(CoreErrorCode.StaleRevision,"重新打开精灵整备。");
             var answer=run();message=answer.IsSuccess?"已保存":answer.Error.Message;return views.Refresh(window!);
         }
         private ViewComponent Render(ViewContext ctx)
         {
             if(!visible.Equals(ctx.Scope))return new ViewComponent("Hidden",ComponentKind.Hidden);
+            if(artifacts.Visible)return artifacts.Render(selected);
             buttons.Clear();var rows=new List<ViewComponent>();
             void Label(string message)=>rows.Add(new ViewComponent("Text"+rows.Count,ComponentKind.Text,message));
             void Button(string key,string label,Func<Result<Unit>> handler){buttons.Add(key,handler);rows.Add(new ViewComponent(key,ComponentKind.Button,label));}
+            Button("Artifacts","圣遗物仓库、预设与分解",()=>{artifacts.Open();return Result<Unit>.Success(Unit.Value);});
             var owned=collections.GetCollection(Collection);if(!owned.IsSuccess)Label(owned.Error.Message);
             else foreach(var creature in owned.Value.Individuals)
             {
