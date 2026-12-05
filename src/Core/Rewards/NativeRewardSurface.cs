@@ -59,6 +59,7 @@ namespace Aura.Core.Rewards
         {
             if (!wasPresent.TryGetValue(kind,out var pending)) wasPresent[kind] = pending = new Stack<HashSet<int>>();
             var original=new HashSet<int>(DirectChildren().Select(c => c.GetInstanceID()));pending.Push(original);MarkModeDraw(kind,source,original);
+            CaptureRequestedChoice(kind,original);
         }
         internal void MeasureCoverage()
         {
@@ -69,6 +70,12 @@ namespace Aura.Core.Rewards
         internal void Generated(RewardEntryKind kind,int amount)
         {
             if (Ledger.Closing || !wasPresent.TryGetValue(kind,out var captures) || captures.Count == 0) return;
+            if(kind==RewardEntryKind.CardChoice&&activeNativeCall!=null&&ReferenceEquals(activeNativeCall,requestedChoice)&&activeNativeCall.Before!=null)
+            {
+                var source=activeNativeCall.Before;ForgetChoiceSnapshot(source);
+                if(activeNativeCall.Installed&&!activeNativeCall.Cancelled)BindGenerated(kind,amount,source,false);
+                return;
+            }
             BindGenerated(kind,amount,captures.Pop(),false);
         }
         private static readonly MethodInfo? LiveCalls=typeof(UnityEventBase).GetMethod("PrepareInvoke",BindingFlags.Instance|BindingFlags.NonPublic);
@@ -76,7 +83,10 @@ namespace Aura.Core.Rewards
         {
             if(Ledger.Closing)return;
             string expected = kind == RewardEntryKind.Money ? "Money" : kind == RewardEntryKind.Relic ? "Relic" : "Bless";
+            var own=kind==RewardEntryKind.CardChoice&&requestedChoice!=null&&ReferenceEquals(before,requestedChoice.Before)?requestedChoice:null;
+            if(own!=null&&(!own.Installed||own.Cancelled))return;
             var candidates = DirectChildren().Where(c => c != window.item1 && c.activeSelf && !before.Contains(c.GetInstanceID()) &&
+                (own==null||ReferenceEquals(c,own.View))&&
                 !rows.Values.Any(r => ReferenceEquals(r.View,c)) && c.GetComponent<PointUse>()?.RewardType == expected).ToArray();
             if (candidates.Length != 1) return;
             var view = candidates[0]; var point = view.GetComponent<PointUse>();

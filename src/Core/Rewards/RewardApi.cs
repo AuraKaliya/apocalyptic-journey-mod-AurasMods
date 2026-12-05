@@ -110,6 +110,8 @@ namespace Aura.Core.Rewards
                 return valid.IsSuccess ? Result<RewardWeights>.Success(new RewardWeights(proposed.Cards,frame)) : Result<RewardWeights>.Failure(valid.Error);
             }
             public Result<StepId> AppendReward(IStagingContext stage,string localId,RewardEntrySpec item) => world.StageAppend(access,stage,localId,item);
+            public Result<StepId> AppendNativeCardChoice(IStagingContext stage,string localId)=>
+                world.StageAppend(access,stage,localId,new RewardEntrySpec(RewardEntryKind.CardChoice),true);
             public Result<StepId> ClaimReward(IStagingContext stage,RewardClaim claim) => world.StageClaim(access,stage,claim);
             public Result<StepId> RefreshChoice(IStagingContext stage,ChoiceRefresh refresh) => world.StageChoice(access,stage,refresh,true);
             public Result<StepId> AbandonChoice(IStagingContext stage,RewardTarget target) => world.StageChoice(access,stage,target,false);

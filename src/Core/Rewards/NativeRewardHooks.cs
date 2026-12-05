@@ -30,6 +30,7 @@ namespace Aura.Core.Rewards
         internal void Attach()
         {
             current = this;scopes.Changed+=VictoryScope;
+            NativeRewardSurface.AttachOriginalChoice(world.Log);
             ModHookRegistry.AddBefore("Fight_Win.Init",Win);
             ModHookRegistry.AddBefore("FightUI.ShowBattleReward",BeforeChest);
             ModHookRegistry.AddAfter("FightUI.ShowBattleReward",AfterChest);
@@ -60,6 +61,7 @@ namespace Aura.Core.Rewards
         }
         internal void Detach()
         {
+            NativeRewardSurface.DetachOriginalChoice();
             scopes.Changed-=VictoryScope;winning=null;chestOrigins.Clear();chestCalls.Clear();
             if (ReferenceEquals(current,this)) current = null;
             foreach (var surface in windows.Values) surface.Detach();
@@ -143,11 +145,13 @@ namespace Aura.Core.Rewards
         private static void Blessing(ModHookContext c) => Generated(c,RewardEntryKind.Blessing);
         private static void Leaving(ModHookContext c) => Run(h =>
         {
-            if (c.Target is BattleRewardsUI w && h.windows.TryGetValue(w,out var surface)) surface.Settlement(false);
+            if (c.Target is BattleRewardsUI w && h.windows.TryGetValue(w,out var surface))
+            {surface.CancelIncompleteChoice();surface.Settlement(false);}
         });
         private static void Closing(ModHookContext c) => Run(h =>
         {
-            if (c.Target is BattleRewardsUI w && h.windows.TryGetValue(w,out var surface)) surface.Ledger.Closing = true;
+            if (c.Target is BattleRewardsUI w && h.windows.TryGetValue(w,out var surface))
+            {surface.Ledger.Closing=true;surface.CancelIncompleteChoice();}
         });
         private static void Left(ModHookContext c) => Run(h =>
         {

@@ -189,6 +189,8 @@ namespace Aura.Core.Api.Rewards
         Result<RewardWeights> SetCardWeights(EditToken edit, Revision expected, RewardWeights proposed);
         /// <summary>Add a provider-owned row in an EntriesReady child step. Local IDs are isolated by provider.</summary>
         Result<StepId> AppendReward(IStagingContext stage, string localId, RewardEntrySpec item);
+        /// <summary>Appends the host game's unmodified random card choice. Its original button, eligible pool, and exit conversion are retained.</summary>
+        Result<StepId> AppendNativeCardChoice(IStagingContext stage,string localId);
         Result<StepId> ClaimReward(IStagingContext stage, RewardClaim claim);
         Result<StepId> RefreshChoice(IStagingContext stage, ChoiceRefresh refresh);
         Result<StepId> AbandonChoice(IStagingContext stage, RewardTarget target);

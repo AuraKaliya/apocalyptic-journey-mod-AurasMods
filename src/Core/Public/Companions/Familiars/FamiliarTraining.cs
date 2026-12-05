@@ -106,6 +106,8 @@ public interface IFamiliarTrainingApi
     Result<Unit> WithdrawVictoryGold(string plan,string effectKind,Revision expected);
     Result<FamiliarRosterSnapshot> GetOwnRoster(ScopeRef scope,string plan);
     Result<TrainedFamiliar> GetRunSnapshot(ScopeRef adventure,string plan);
+    /// <summary>Returns the sum of one assigned effect in this original player's sealed departure, using its original catalogue.</summary>
+    Result<int> GetRunEffectAmount(ScopeRef adventure,string plan,string effectKind);
     Result<Unit> Rename(ScopeRef scope,string plan,string partner,string name,Revision expected,string intent);
     Result<Unit> ChooseBlessing(ScopeRef scope,string plan,string partner,string choiceId,string blessingId,Revision expected,string intent);
     Result<Unit> Rebirth(ScopeRef scope,string plan,string partner,Revision expected,string intent);

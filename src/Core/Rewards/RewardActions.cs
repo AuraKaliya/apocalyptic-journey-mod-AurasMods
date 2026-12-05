@@ -22,7 +22,7 @@ namespace Aura.Core.Rewards
                 return Result<RewardLedger>.Failure(CoreErrorCode.UnsupportedBoundary,"The provenance of this native reward could not be verified.");
             return Result<RewardLedger>.Success(reward);
         }
-        private Result<StepId> StageAppend(SessionAccess access,IStagingContext stage,string localId,RewardEntrySpec item)
+        private Result<StepId> StageAppend(SessionAccess access,IStagingContext stage,string localId,RewardEntrySpec item,bool nativeCard=false)
         {
             var match = Write(access,stage);
             if (!match.IsSuccess) return Result<StepId>.Failure(match.Error);
@@ -37,12 +37,14 @@ namespace Aura.Core.Rewards
             var pool = item.PoolId == null ? null : Pool(frame,access.Provider.Value,item.PoolId);
             if (item.PoolId != null && pool == null) return Result<StepId>.Failure(CoreErrorCode.SourceUnavailable,"Reward pool is unavailable in this reward.");
             var row = new RewardRow(access.Provider.Value + "/" + localId,access.Provider.Value,item,pool);
+            if(nativeCard&&reward.Surface is not NativeRewardSurface)return Result<StepId>.Failure(CoreErrorCode.UnsupportedBoundary,"The native card reward window is unavailable.");
             Result<Unit> Check() => reward.Find(row.Id) != null || reward.Closing
                 ? RewardRules.Reject(CoreErrorCode.Conflict,"The row is already present or the reward closed.") : reward.Surface.Verify(item);
             var check = Check();
             if (!check.IsSuccess) return Result<StepId>.Failure(check.Error);
             return operations.StageNativeStep(access,stage,"reward/" + reward.Scope.InstanceId + "/" + row.Id,Check,() =>
             {
+                if(nativeCard){((NativeRewardSurface)reward.Surface).GenerateCardChoice(row);return;}
                 var result = reward.Surface.Replace(new[] {new RowMutation(null,row)});
                 if (!result.IsSuccess) throw new InvalidOperationException(result.Error.Message);
                 reward.Rows.Add(row); reward.Version++;

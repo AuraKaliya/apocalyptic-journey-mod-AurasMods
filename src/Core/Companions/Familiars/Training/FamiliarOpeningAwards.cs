@@ -36,6 +36,7 @@ internal sealed partial class FamiliarSelectionService
     private readonly Dictionary<(ScopeRef Scope,string Plan),NetworkTicket> loadingAwards=new();
     private readonly Dictionary<(ScopeRef Scope,string Plan),int> awardAttempts=new();
     private readonly HashSet<(ScopeRef Scope,string Plan)> sentLoadouts=new();
+    private readonly Dictionary<(ScopeRef Scope,string Plan),TrainingLoadout> originalAwardInputs=new();
     private long openingRevision;
     private Selection? OpeningCandidate(SaveInfo save,RoleTable role,FightManager fight)
     {
@@ -107,8 +108,9 @@ internal sealed partial class FamiliarSelectionService
         foreach(var k in loadingAwards.Keys.Where(x=>x.Scope.Equals(scope)).ToArray())loadingAwards.Remove(k);
         foreach(var k in awardAttempts.Keys.Where(x=>x.Scope.Equals(scope)).ToArray())awardAttempts.Remove(k);
         sentLoadouts.RemoveWhere(x=>x.Scope.Equals(scope));
+        foreach(var k in originalAwardInputs.Keys.Where(x=>x.Scope.Equals(scope)).ToArray())originalAwardInputs.Remove(k);
     }
-    private void DisposeTrainingAwards(){scopes.Released-=CloseTrainingAwards;loadingAwards.Clear();awardAttempts.Clear();sentLoadouts.Clear();openingBindings.Clear();}
+    private void DisposeTrainingAwards(){scopes.Released-=CloseTrainingAwards;loadingAwards.Clear();awardAttempts.Clear();sentLoadouts.Clear();originalAwardInputs.Clear();openingBindings.Clear();}
     private void SendTrainingLoadout(ScopeRef adventure,Selection choice,string plan,string signature,string profile)
     {
         var slot=(adventure,plan);if(sentLoadouts.Contains(slot))return;
@@ -128,6 +130,7 @@ internal sealed partial class FamiliarSelectionService
         });
         if(!proof.IsSuccess){TrainingProblem(proof.Error.Message);return;}
         var m=proof.Value;
+        originalAwardInputs[slot]=m;
         if(scopes.IsAuthority&&(!network.CurrentMembership.Connected||network.CurrentMembership.IsHost))
         {var result=SealLoadout(choice.Player,m,true);if(result.IsSuccess)sentLoadouts.Add(slot);else TrainingProblem(result.Error.Message);return;}
         awardAttempts.TryGetValue(slot,out int attempt);

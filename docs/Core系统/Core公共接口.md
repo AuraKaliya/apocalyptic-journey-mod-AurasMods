@@ -830,3 +830,7 @@ Companions.FamiliarTraining 提供 IFamiliarTrainingApi。提供者登记已发�
 # 原持有人回合的状态换算
 
 `IHolderRoundStatusApi` 提供 `Register(HolderRoundConversion)`、`Update(spec, expectedRevision)` 和 `Withdraw(id, expectedRevision)`。注册标识由提供者与本地 ID 组成，规则冻结版本、三种具名状态和正除数。持有状态的实际 Lua 行在 `ApplyScript` 调用 `CS.Aura.Core.Combat.Careers.HolderRoundStatusBridge.Apply(self)`，在 `ClearScript` 调用 `Clear(self)`。原监听位置驱动个人或非玩家的真实开轮。房主签发该原动作的指令，每份状态由真正持有它的进程观察或写入，订单可与该场的原始事实对账。[原生接点和例子](../Terrias内容/残光病兆.md)
+
+### 来自本人出发快照的额外选牌
+
+`IFamiliarTrainingApi.GetRunEffectAmount` 返回原冒险、本人、培养表及效果类型对应的金额合计。提供者在 `BattleRewards.EntriesReady` 的已提交续步中调用 `IRewardApi.AppendNativeCardChoice`，以本地具名行关联一次原生发牌候选。实际候选、刷新与退出换算由原奖励窗口管理。[奖励接口](../../src/Core/Public/Rewards/BattleRewardContracts.cs) · [玩家示例](../Terrias内容/使魔个人培养与最终祝福.md#胜利宝箱中的额外选牌)
