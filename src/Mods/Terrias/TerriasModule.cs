@@ -37,6 +37,8 @@ public sealed class TerriasModule : ICoreModule
         if(!familiars.IsSuccess)return familiars;
         var masks=Masquerade.ThousandSelves.Register(session,runtime.Value);
         if(!masks.IsSuccess)return masks;
+        var origins=Roles.OriginBlessings.Register(session,runtime.Value);
+        if(!origins.IsSuccess)return origins;
         var ranks=Roles.MoonConstellations.Register(session,runtime.Value);
         if(!ranks.IsSuccess)return ranks;
         var gold=Roles.OlimyaGold.Register(session,runtime.Value);

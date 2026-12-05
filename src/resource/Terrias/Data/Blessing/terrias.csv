@@ -13,3 +13,7 @@ blind_one,3,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Equipment(self);,Ico
 solar_witch,7,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Equipment(self);,Icon/Blessing/太阳,正面,技能,4,Terrias_terrias_cardpack_solar_ember_crown_canopy
 white_radiance_saint,4,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Acquired(self);,,Icon/Blessing/天使,正面,技能,3,Terrias_terrias_cardpack_solar_ember_crown_canopy
 sun_priest,4,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Equipment(self);,Icon/Blessing/主教,正面,技能,3,Terrias_terrias_cardpack_solar_ember_crown_canopy
+*origin_strength_50,0,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Equipment(self);,Mods/Terrias/ModResource/Images/Buff/Terrias/origin_core_radiance,本源超凡,,3,
+*origin_spirit_50,0,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Equipment(self);,Mods/Terrias/ModResource/Images/Buff/Terrias/origin_core_radiance,本源超凡,,3,
+*origin_fortune_50,0,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Equipment(self);,Mods/Terrias/ModResource/Images/Buff/Terrias/origin_core_radiance,本源超凡,,3,
+*origin_perceive_50,0,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Equipment(self);,Mods/Terrias/ModResource/Images/Buff/Terrias/origin_core_radiance,本源超凡,,3,

@@ -767,3 +767,9 @@ Core API 0.1.25 的 `Adventure.CareerProgression` 按提供者、本地轨道 ID
 在原生出牌或受控选择回执中，将 ICareerTurn 转为 ICareerRecordTurn。PersonalRecordReady 在此玩家、战斗和原冒险身份均可核对时通知一次。AdventureIdentity 和 Player 给出记录所有者。ReadRoleRecord 返回本提供者角色字段，WriteRoleRecord 核对原正文后写新正文。CaptureStatus 与 RestoreStatus 接收排除的状态 ID 和选定字段，持有者须是本人原生战斗单位。RestoreStatus 可在同一步将当前本人战斗牌替换为已声明的定义。AvailableHandSlots 扣除正在入手的牌，Strike 采用当前原选目标。RestoreDeclaredCardTagsOnce 仅在本提供者的原牌初始化时按原生基础牌表补其声明的标签。具体原牌及验收见[千面诸我](../Terrias内容/千面诸我.md)。
 
 声明通过 CareerRule.WithPersonalRecords 明确登记各字段，正在使用同一字段的第二项声明返回冲突。SubmitRoleRecord 接收原行动、预览时的正文、拟写内容，以及可选的原身状态更改和战斗牌替换。返回成功表示本人已记录本次实际效果。GetRoleRecordReceipt 返回房主已核实的操作、未确认笔数及对账原因。PersonalRecordSettled 通知原档双章已完成磁盘回读；后续恢复只传递已有结果，身体效果由原操作执行一次。
+
+### 本源阈值与原玩家战斗
+
+\`CareerRule.WithOriginMilestones\` 声明本角色表属性、阈值与本提供者登记的原生祝福，可对任意职业生效。Core 在同一人的原生冒险文件封存授予和原件，已退役的原件保留历史。其他机制核对整份角色的期间，房主延后发放，客机延后应用投影。
+
+战斗回调可读取 \`IOriginBlessingTurn.HasActiveMilestone\`。在原开战回调用 \`AtMilestoneOpening\` 绑定本人的原始祝福实例和一个具名步骤。凭据迟到时，Core 仅向原战斗中仍有效的步骤补交。检定骰和数值骰提供真实结果与奖励两列，\`SetRoll\` 只在所属玩家的同一次有效掷骰窗口写入。牌与火漆经原生入手和满手逻辑，胜利恢复经本人的原生胜利实例结算。

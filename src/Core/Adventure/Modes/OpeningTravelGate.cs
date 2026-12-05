@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using HarmonyLib;
 using Mirror;
 using Witch.UI;
@@ -8,6 +9,25 @@ namespace Aura.Core.Adventure.Modes
 {
     internal sealed partial class NativeModes
     {
+        // These operations compare each whole native role across checkpoints. Enrich it only after its own order releases it.
+        internal static bool HoldsRoleForOriginalOperation(string player)
+        {
+            var h = current;
+            if (h == null) return false;
+            if (MapManager.Instance?.ModeMapManager != null && MapManager.Instance.Level <= 0 &&
+                h.World.WantsOpening(h.World.ActiveScope)) return true;
+            if (!ReferenceEquals(ActiveExpedition(), h) || h.installedPlan?.Expedition?.Choices == null) return false;
+            var floor = h.ReadFloor();
+            if (floor == null) return true;
+            if (h.World.IsRemote)
+                return h.replicaChoices.Any(row => row.Save == h.World.CurrentSave && row.Accepted &&
+                    row.Members.Contains(player) && !row.Proofs.ContainsKey(player));
+            return h.ChoiceBook(floor).Rows.Values.Any(row => row.Save == h.World.CurrentSave && row.Accepted &&
+                row.Members.Contains(player) && !row.Proofs.ContainsKey(player));
+        }
+
+        internal static string? OriginalUploadOwner => reportedOwner;
+
         private void AttachOpeningGates()
         {
             foreach(string method in new[]{"TryContinue","SelectMap"})

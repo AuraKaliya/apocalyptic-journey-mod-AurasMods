@@ -75,6 +75,7 @@ namespace Aura.Core.Combat.Careers
             ModHookRegistry.AddAfter("CardItem.InternalThrow",NativeHandChanged);
             ModHookRegistry.AddAfter("CardItem.InternalBurning",NativeHandChanged);
             AttachPhysicalTags();
+            AttachMilestones();
             ModHookRegistry.AddBefore("GameServer.StartRole",ImportSelectedRoleTables);
             ModHookRegistry.AddBefore("Fight_PlayerTurn.Init",OnNativeFieldTurn);
         }
@@ -101,7 +102,7 @@ namespace Aura.Core.Combat.Careers
         private static bool Same(IReadOnlyList<string> a,IReadOnlyList<string> b)=>a.Count==b.Count&&a.All(b.Contains);
         private static bool Same(CareerRule a,CareerRule b)=>a.Version==b.Version&&Same(a.Skills,b.Skills)&&Same(a.Cards,b.Cards)&&
             Same(a.Buffs,b.Buffs)&&Same(a.WatchedBuffs,b.WatchedBuffs)&&Same(a.PartyHandTags,b.PartyHandTags)&&Same(a.OnceHandTags,b.OnceHandTags)&&
-            a.PartyHandSkill==b.PartyHandSkill&&a.PartyHandCooldown==b.PartyHandCooldown&&Same(a.Equipment,b.Equipment)&&SameOriginGrants(a,b)&&Same(a.PersonalRecordFields,b.PersonalRecordFields)&&SameCounters(a,b);
+            a.PartyHandSkill==b.PartyHandSkill&&a.PartyHandCooldown==b.PartyHandCooldown&&Same(a.Equipment,b.Equipment)&&SameOriginGrants(a,b)&&SameMilestones(a,b)&&Same(a.PersonalRecordFields,b.PersonalRecordFields)&&SameCounters(a,b);
         private Result<Revision> Save(SessionAccess caller,CareerRule rule,Action<ICareerTurn> handler,Revision? expected)
         {
             var check=caller.CheckControl();if(!check.IsSuccess)return Result<Revision>.Failure(check.Error);
@@ -111,7 +112,7 @@ namespace Aura.Core.Combat.Careers
                 rule.Skills.Concat(rule.Cards).Concat(rule.Buffs).Concat(rule.Equipment).Any(x=>!Own(x))||rule.Equipment.Distinct().Count()!=rule.Equipment.Count||rule.Equipment.Count>256||rule.Skills.Intersect(rule.Cards).Any()||
                 rule.PersonalRecordFields.Count>32||rule.PersonalRecordFields.Any(f=>!ValidId(f)||!f.StartsWith(caller.Provider.Value+".",StringComparison.Ordinal))||
                 rule.PersonalRecordFields.Distinct().Count()!=rule.PersonalRecordFields.Count||
-                !ValidOrigins(rule)||!ValidCounters(caller.Provider.Value,rule)||rule.OnceHandTags.Any(x=>!rule.PartyHandTags.Contains(x))||rule.PartyHandTags.Count>0&&(rule.PartyHandSkill==null||!rule.Skills.Contains(rule.PartyHandSkill)||rule.PartyHandCooldown<1))
+                !ValidOrigins(rule)||!ValidMilestones(rule)||!ValidCounters(caller.Provider.Value,rule)||rule.OnceHandTags.Any(x=>!rule.PartyHandTags.Contains(x))||rule.PartyHandTags.Count>0&&(rule.PartyHandSkill==null||!rule.Skills.Contains(rule.PartyHandSkill)||rule.PartyHandCooldown<1))
                 return Result<Revision>.Failure(CoreErrorCode.InvalidInput,"Career scripts need unique, provider-owned definitions and a semantic version.");
             declarations.TryGetValue(rule.Career,out var registration);
             if(declarations.Values.Any(d=>d!=registration&&(d.Spec.Cards.Intersect(rule.Cards).Any()||d.Spec.Buffs.Intersect(rule.Buffs).Any()||d.Spec.Equipment.Intersect(rule.Equipment).Any()||d.Spec.PersonalRecordFields.Intersect(rule.PersonalRecordFields).Any())))
@@ -170,6 +171,8 @@ namespace Aura.Core.Combat.Careers
                     EventCenter.Instance.AddEventListener(kind.Item1+executor.Self.InstanceId,(Action)(()=>
                     {
                         if(!Live(owner))return;
+                        if(kind.Item2==CareerMoment.Victory && declaration.Spec.Milestones.Count>0 &&
+                            (currentVictory==null || !owner.Battle.Equals(currentVictory.Battle) || !ReferenceEquals(currentVictory.Body,owner.Unit))) return;
                         if(kind.Item2==CareerMoment.BattleOpened&&owner.Battle.HasValue)OpenEquipmentFields(owner.Battle.Value);
                         Send(owner,kind.Item2,declaration.Spec.Career);
                         if(kind.Item2==CareerMoment.BattleOpened)ObserveRecordReady(owner);
@@ -230,6 +233,7 @@ namespace Aura.Core.Combat.Careers
             TickFields();
             TickRanks();
             TickOrigins();
+            PollMilestones();
             TickPartyCards();
             foreach(var visible in dirtyBoards.ToArray())
             {
@@ -249,6 +253,7 @@ namespace Aura.Core.Combat.Careers
         {
 
             ReleaseRanks(scope);
+            ReleaseMilestones(scope);
             ReleaseReactions(scope);ReleaseFields(scope);ReleasePower(scope);
             foreach(var a in active.Values.Where(a=>a.Battle?.Equals(scope)==true).ToArray())End(a);ReleaseNetwork(scope);ReleasePartyCards(scope);dirtyBoards.Remove(scope);
         }
@@ -261,6 +266,7 @@ namespace Aura.Core.Combat.Careers
             foreach(var s in rankRoster.Keys.Select(k=>k.Scope).Concat(rankPublic.Keys.Select(k=>k.Scope)).Distinct().ToArray())ReleaseRanks(s);
             rankTracks.Clear();
             tradeHooks?.UnpatchAll(TradePatch);reactions.Clear();moneyPreviewCards.Clear();initializingWallets.Clear();
+            CloseMilestones();
             CloseReactionDamage();CloseFields();
             if(ReferenceEquals(CareerScriptBridge.Current,this))CareerScriptBridge.Current=null;
             cards.CareerPrices=null;
