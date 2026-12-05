@@ -40,6 +40,10 @@ namespace Aura.Core.Combat.Careers
         private static bool ValidFieldEffects(CareerFieldEffects? rule)
         {
             if(rule==null)return true;
+            if(rule.HealPercentPerStack!=0||rule.AtMaximumBuff!=null||rule.AtMaximumAmount!=0)
+                return rule.HealPercentPerStack>0&&rule.HealPercentPerStack<=100&&rule.RoundBuff==null&&rule.OverflowFrom==null&&
+                    rule.OverflowTo==null&&rule.ProtectedBy==null&&
+                    (rule.AtMaximumBuff==null?rule.AtMaximumAmount==0:ValidId(rule.AtMaximumBuff)&&rule.AtMaximumAmount>0&&rule.AtMaximumAmount<=100000);
             return (rule.RoundBuff!=null||rule.OverflowFrom!=null)&&
                 (rule.RoundBuff==null||ValidId(rule.RoundBuff))&&
                 (rule.ProtectedBy==null||ValidId(rule.ProtectedBy))&&
@@ -131,8 +135,9 @@ namespace Aura.Core.Combat.Careers
             try
             {
                 var slot=FieldSlot(armed.Scope);
-                if(slot.State.Stacks<1||!fieldRules.TryGetValue(slot.State.Field,out var rule)||rule.Spec.Effects?.RoundBuff is not string buff)return null;
-                if(!NativeBuffExists(buff)){log("event=field.round-unavailable field="+slot.State.Field+" reason=missing-native-buff");return null;}
+                if(slot.State.Stacks<1||!fieldRules.TryGetValue(slot.State.Field,out var rule)||rule.Spec.Effects is not CareerFieldEffects effects||
+                    effects.RoundBuff==null&&effects.HealPercentPerStack==0)return null;
+                if(effects.RoundBuff is string buff&&!NativeBuffExists(buff)){log("event=field.round-unavailable field="+slot.State.Field+" reason=missing-native-buff");return null;}
                 var originals=fight.statuses.Values.Where(u=>u!=null&&Living(fight,u)).Distinct().ToArray();
                 var admitted=new List<FieldPermit>();
                 foreach(var target in originals)

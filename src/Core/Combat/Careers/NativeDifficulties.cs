@@ -55,7 +55,7 @@ internal sealed partial class CareerRuleService
         var ok=owner.CheckControl();if(!ok.IsSuccess)return Result<Revision>.Failure(ok.Error);
         if(rule==null||!ValidId(rule.LocalId)||!ValidId(rule.NativeDifficulty)||rule.Amount<1||rule.Amount>10000||
             !Enum.IsDefined(typeof(DifficultyMoment),rule.Moment)||
-            (rule.Moment==DifficultyMoment.EnemySpawnBuff||rule.Moment==DifficultyMoment.EnemyActionBuff?!ValidId(rule.Buff):rule.Buff!=null))
+            (rule.Moment==DifficultyMoment.EnemySpawnBuff||rule.Moment==DifficultyMoment.EnemyActionBuff||rule.Moment==DifficultyMoment.BattleOpeningField?!ValidId(rule.Buff):rule.Buff!=null))
             return Result<Revision>.Failure(CoreErrorCode.InvalidInput,"Invalid native difficulty, effect or amount.");
         var key=(owner.Provider.Value,rule.LocalId);
         hardRules.TryGetValue(key,out var old);
@@ -97,12 +97,13 @@ internal sealed partial class CareerRuleService
         }
         return result.ToArray();
     }
-    private static string HardRowSignature(Dictionary<string,string> row)=>Aura.Foundation.Storage.AtomicFileStore.Key(
+    private static string HardRowSignature(IEnumerable<KeyValuePair<string,string>> row)=>Aura.Foundation.Storage.AtomicFileStore.Key(
         Newtonsoft.Json.JsonConvert.SerializeObject(row.OrderBy(pair=>pair.Key,StringComparer.Ordinal).Select(pair=>new[]{pair.Key,pair.Value})));
 
     private void AttachDifficulties()
     {
         AttachDifficultySelection();
+        scopes.Changed+=OpenDifficultyField;
         hardHooks=new Harmony(DifficultyPatch);
         AttachPersonalDifficulties(hardHooks);
         hardHooks.Patch(AccessTools.Method(typeof(EnemyManager),nameof(EnemyManager.AddEnemy)),
@@ -113,6 +114,7 @@ internal sealed partial class CareerRuleService
     private void CloseDifficulties()
     {
         cards.OriginalPricesAvailable=null;
+        scopes.Changed-=OpenDifficultyField;originalDifficultyFields.Clear();
         foreach(var scope in personalDifficulties.Keys.ToArray())DropPersonalDifficulties(scope);
         hardHooks?.UnpatchAll(DifficultyPatch);hardSelectionWire?.Dispose();hardSelections.Clear();unresolvedHardSkills.Clear();hardRules.Clear();
     }

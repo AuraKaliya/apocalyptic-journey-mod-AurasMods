@@ -59,10 +59,10 @@ namespace Aura.Core.Combat.Careers
             public Result<Unit> WithdrawField(string id,Revision expected)
             {
                 var ok=owner.CheckControl();if(!ok.IsSuccess)return ok;
-                if(!world.fieldRules.TryGetValue(id,out var field)||field.Provider!=owner.Provider.Value)
+                if(!world.fieldRules.TryGetValue(id,out var field)||field.Spec.Career==""||field.Provider!=owner.Provider.Value||!field.Holders.Contains(owner))
                     return Result<Unit>.Failure(CoreErrorCode.NotAuthorized,"The native field belongs to another declaration.");
                 if(field.Version!=expected.Value)return Result<Unit>.Failure(CoreErrorCode.StaleRevision,"Field definition changed.");
-                world.RemoveField(field);return Result<Unit>.Success(Unit.Value);
+                field.Holders.Remove(owner);if(field.Holders.Count==0)world.RemoveField(field);return Result<Unit>.Success(Unit.Value);
             }
             public Result<BattleFieldSnapshot> ReadField(ScopeRef scope)=>world.ReadField(owner,scope);
             public Result<IDisposable> ObserveField(ScopeRef scope,Action<BattleFieldSnapshot> callback)
@@ -96,6 +96,7 @@ namespace Aura.Core.Combat.Careers
             signature=FieldSignature(signature,spec);
             if(spec.OpeningRelics.Count>0)signature=AtomicFileStore.Key(JsonConvert.SerializeObject(new object[]{signature,spec.OpeningRelics.OrderBy(r=>r.Definition,StringComparer.Ordinal)}));
             fieldRules.TryGetValue(spec.Field,out var old);
+            if(old?.Spec.Career=="")return Result<Revision>.Failure(CoreErrorCode.Conflict,"The original field is held by an ambient declaration.");
             if(expected.HasValue&&(old==null||old.Version!=expected.Value.Value))return Result<Revision>.Failure(CoreErrorCode.StaleRevision,"Field declaration changed.");
             if(old!=null&&(old.Provider!=owner.Provider.Value||old.Signature!=signature&&!expected.HasValue))return Result<Revision>.Failure(CoreErrorCode.Conflict,"Field declaration differs. Use an explicit update.");
             if(old==null||old.Signature!=signature)fieldRules[spec.Field]=old=new FieldRule{Spec=spec,Provider=owner.Provider.Value,Signature=signature,Version=++fieldRegistration};

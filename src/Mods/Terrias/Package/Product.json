@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "productId": "Terrias",
-  "productVersion": "0.1.55",
+  "productVersion": "0.1.56",
   "requiredApi": {
-    "minInclusive": "0.1.55",
+    "minInclusive": "0.1.56",
     "maxExclusive": "0.2.0"
   },
   "modules": [
@@ -117,6 +117,17 @@
       "requiredCapabilities": [
         "Hosting.ModuleLifecycle",
         "Combat.Difficulties"
+      ]
+    },
+    {
+      "id": "DifficultyFields",
+      "assembly": "Runtime/Terrias.Runtime.dll",
+      "entryType": "Terrias.Adventure.DifficultyFields",
+      "dependsOn": [],
+      "requiredCapabilities": [
+        "Hosting.ModuleLifecycle",
+        "Combat.Difficulties",
+        "Combat.BattleFields"
       ]
     }
   ],

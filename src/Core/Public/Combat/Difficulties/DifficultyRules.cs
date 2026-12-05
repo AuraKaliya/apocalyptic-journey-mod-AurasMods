@@ -3,7 +3,7 @@ using Aura.Core.Api.Operations;
 namespace Aura.Core.Api.Combat.Difficulties;
 
 /// <summary>The in-game Hard selection and its saved copies supply the active stack count.</summary>
-public enum DifficultyMoment { EnemySpawnBuff, EnemyActionBuff, SkillCooldownMultiplier, BurnCardEveryPersonalTurns, CardCostAddition, BattleEnergyMaximum }
+public enum DifficultyMoment { EnemySpawnBuff, EnemyActionBuff, SkillCooldownMultiplier, BurnCardEveryPersonalTurns, CardCostAddition, BattleEnergyMaximum, BattleOpeningField }
 
 public sealed class DifficultyRule
 {

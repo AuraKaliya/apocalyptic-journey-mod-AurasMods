@@ -15,6 +15,8 @@ namespace Aura.Core.Combat.Careers
         private sealed class FieldPermit
         {
             public string Id="",Room="",Nonce="",Member="",Target="",Field="",Signature="",Buff="",Ward="",From="",To="";
+            public string CapBuff="",CapSource="";
+            public int HealPercent,CapAmount;
             public long Members,Revision;
             public int Birth,Stacks;
         }
@@ -29,6 +31,8 @@ namespace Aura.Core.Combat.Careers
             public string Id="",Permit="",Room="",Actor="",Outcome="",ParentOrder="",ChildOverflow="";
             public long Members;
             public int Before,Input,Cap,Prior=-1,After=-1,Requested;
+            public int MaximumHealth=-1,HealthBefore=-1,HealthAfter=-1,HealRequested,BonusBefore=-1,BonusAfter=-1;
+            public string HealStatus="",BonusStatus="";
             public bool Round;
         }
         private sealed class ReceiptDelivery
@@ -45,7 +49,8 @@ namespace Aura.Core.Combat.Careers
         private readonly Dictionary<(ScopeRef Scope,string Seat),long> fieldOrderRead=new Dictionary<(ScopeRef,string),long>();
 
         private static string PermitId(FieldPermit p)=>AtomicFileStore.Key(JsonConvert.SerializeObject(new object[]{
-            p.Room,p.Members,p.Nonce,p.Member,p.Target,p.Birth,p.Field,p.Signature,p.Revision,p.Stacks,p.Buff,p.Ward,p.From,p.To}));
+            p.Room,p.Members,p.Nonce,p.Member,p.Target,p.Birth,p.Field,p.Signature,p.Revision,p.Stacks,p.Buff,p.Ward,p.From,p.To,
+            p.HealPercent,p.CapBuff,p.CapAmount,p.CapSource}));
         private static string FieldSeat(FieldPermit p)=>p.Nonce+"/"+p.Member;
         private bool CurrentSeat(ScopeRef scope,FieldPermit p)
         {
@@ -62,6 +67,12 @@ namespace Aura.Core.Combat.Careers
             var p=new FieldPermit{Room=slot.Room,Members=slot.Membership,Nonce=slot.Nonce,Member=member,Target=target.InstanceId,
                 Birth=body.Birth,Field=slot.State.Field,Signature=rule.Signature,Revision=slot.State.Revision,Stacks=slot.State.Stacks,
                 Buff=parameters.RoundBuff??"",Ward=parameters.ProtectedBy??"",From=parameters.OverflowFrom??"",To=parameters.OverflowTo??""};
+            p.HealPercent=parameters.HealPercentPerStack;
+            if(parameters.AtMaximumBuff is string extra&&slot.State.Stacks==rule.Spec.Maximum)
+            {
+                p.CapBuff=extra;p.CapAmount=parameters.AtMaximumAmount;
+                p.CapSource=HealingBonusSource(extra);
+            }
             p.Id=PermitId(p);
             if(fieldPermits.TryGetValue((scope,p.Id),out var original))return original;
             fieldPermits.Add((scope,p.Id),p);return p;
@@ -105,6 +116,7 @@ namespace Aura.Core.Combat.Careers
                 !MatchesFieldBody(scope,p,body)||!IsLocalBuffOwner(body))
             {receipt.Outcome="OriginalTargetUnavailable";CompleteOwnerWrite(scope,receipt);return;}
             if(Protected(body,p)){receipt.Outcome="Protected";CompleteOwnerWrite(scope,receipt);return;}
+            if(p.HealPercent>0){ApplyFieldHealing(scope,p,body,receipt);return;}
             ApplyOnOwner(scope,p,body,receipt,p.Buff,p.Stacks);
         }
         private void ApplyOnOwner(ScopeRef scope,FieldPermit p,StatusManager native,OwnerReceipt receipt,string buff,int amount)
@@ -167,6 +179,7 @@ namespace Aura.Core.Combat.Careers
             {
                 if(!fieldOrders.TryGetValue((c.Scope,p.Id),out var order)||order.Permit.Id!=p.Permit||p.Requested!=permit.Stacks)
                     return Result<Unit>.Failure(CoreErrorCode.NotAuthorized,"No matching host round order for this original unit.");
+                if(permit.HealPercent>0)return ValidateFieldHealing(permit,p);
             }
             else if(!overflowAdmissions.TryGetValue((c.Scope,p.Id),out var input)||!SameOverflow(input,p)||fieldOrders.ContainsKey((c.Scope,p.Id))||permit.To.Length==0||p.Cap<1||p.Before<0||p.Before>p.Cap||p.Input<1||p.Requested<1||
                 p.Requested!=Math.Min(int.MaxValue,(long)p.Before+p.Input-p.Cap))

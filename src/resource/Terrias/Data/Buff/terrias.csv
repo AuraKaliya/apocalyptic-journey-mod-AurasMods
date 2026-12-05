@@ -52,3 +52,5 @@ polymorph_trait,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Apply(self);,CS.
 abyss_blessing,,,,0,0,0,999,Icon/Buff/易怒,特性,4,,,,FALSE
 origin_core_radiance,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Apply(self);,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Clear(self);,0,0,0,1,Mods/Terrias/ModResource/Images/Buff/Terrias/origin_core_radiance,能力,2,,,,FALSE
 moonlight,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Apply(self);,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Clear(self);,0,0,0,5,Mods/Terrias/ModResource/Images/Buff/Terrias/moonlight,正面,3,,,,FALSE
+
+"samsara_garden","","","","0","0","0","5","Mods/Terrias/ModResource/Images/Buff/Area/SamsaraGarden","场地","2","","","","FALSE"
