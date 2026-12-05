@@ -1,0 +1,215 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Aura.Core.Api.Combat.Careers;
+using Aura.Core.Api.Hosting;
+using Aura.Core.Api.Operations;
+using Aura.Core.Combat.Cards;
+using Aura.Core.Hosting.Modules;
+using Aura.Core.Networking.Commands;
+using Aura.Core.State.Transactions;
+using Witch.Core;
+
+namespace Aura.Core.Combat.Careers
+{
+    /// <summary>The game's precompiled Lua tables call these functions with their actual executor.</summary>
+    public static class CareerScriptBridge
+    {
+        internal static CareerRuleService? Current;
+        public static void Begin(object executor)=>Current?.Enter(executor as ScriptExecutor);
+        public static void Use(object executor)=>Current?.Row(executor as ScriptExecutor,CareerMoment.Card);
+        public static void Apply(object executor)=>Current?.Row(executor as ScriptExecutor,CareerMoment.BuffApplied);
+        public static void Clear(object executor)=>Current?.Row(executor as ScriptExecutor,CareerMoment.BuffCleared);
+    }
+
+    internal sealed partial class CareerRuleService
+    {
+        private sealed class Declaration
+        {
+            internal CareerRule Spec=null!;
+            internal string Provider="";
+            internal Revision Revision;
+            internal readonly Dictionary<SessionAccess,Action<ICareerTurn>> Handlers=new Dictionary<SessionAccess,Action<ICareerTurn>>();
+        }
+        private sealed class Active
+        {
+            internal Declaration Rule=null!;
+            internal ScriptExecutor Executor=null!;
+            internal IStatusManager Unit=null!;
+            internal bool OwnCareer;
+            internal ScopeRef? Battle;
+            internal readonly Dictionary<string,int> Values=new Dictionary<string,int>(StringComparer.Ordinal);
+            internal bool Ended;
+        }
+        private readonly ScopeCatalog scopes;
+        private readonly CombatCardService cards;
+        private readonly Action<string> log;
+        private readonly Dictionary<string,Declaration> declarations=new Dictionary<string,Declaration>(StringComparer.Ordinal);
+        private readonly Dictionary<string,Active> active=new Dictionary<string,Active>(StringComparer.Ordinal);
+        private long revision;
+        internal CareerRuleService(ScopeCatalog scopes,CombatCardService cards,NetworkActionService network,OperationCoordinator operations,Action<string> log)
+        {
+            this.scopes=scopes;this.cards=cards;this.log=log;
+            ConfigureNetwork(network,operations);
+            scopes.Released+=Released;cards.NativeActionBegan+=ActionBegan;cards.NativeActionResolved+=ActionResolved;network.Ticked+=Tick;
+        }
+        internal void Attach()
+        {
+            CareerScriptBridge.Current=this;
+            ModHookRegistry.AddAfter("BuffBarUI.AddBuff",BuffBarChanged);
+            ModHookRegistry.AddAfter("BuffBarUI.RemoveBuff",BuffBarChanged);
+            ModHookRegistry.AddAfter("BuffItemConfig.set_Level",BuffLevelChanged);
+            ModHookRegistry.AddAfter("FightUI.CreateCardItemInternal",GeneratedCardInHand);
+            ModHookRegistry.AddAfter("CardItem.InternalThrow",NativeHandChanged);
+            ModHookRegistry.AddAfter("CardItem.InternalBurning",NativeHandChanged);
+            AttachPhysicalTags();
+            ModHookRegistry.AddBefore("GameServer.StartRole",ImportSelectedRoleTables);
+        }
+        private static void BuffBarChanged(ModHookContext input)
+        {
+            var current=CareerScriptBridge.Current;
+            if(current==null||input.Target is not Witch.UI.Window.BuffBarUI bar||input.Arguments.Length==0)return;
+            var id=input.Arguments[0] as string??(input.Arguments[0] as IBuffItemConfig)?.BuffId;
+            if(id!=null)current.ObserveBuff(bar.status,id);
+        }
+        private static void BuffLevelChanged(ModHookContext input)
+        {if(input.Target is IBuffItemConfig buff)CareerScriptBridge.Current?.ObserveBuff(buff.status,buff.BuffId);}
+        private void ObserveBuff(IStatusManager? target,string id)
+        {
+            try
+            {
+                if(target==null||FightManager.Instance?.statuses.TryGetValue(target.InstanceId,out var actual)!=true||!ReferenceEquals(actual,target))return;
+                foreach(var a in active.Values.ToArray())if(a.Rule.Spec.WatchedBuffs.Contains(id))Send(a,CareerMoment.BuffChanged,id);
+            }
+            catch(Exception e){log("event=career.status-observation-failed reason="+e.GetBaseException().Message);}
+        }
+        internal ICareerRuleApi Bind(SessionAccess access)=>new Api(this,access);
+        private static bool ValidId(string? id)=>id!=null&&id.Length>0&&id.Length<=220&&!id.Any(char.IsControl);
+        private static bool Same(IReadOnlyList<string> a,IReadOnlyList<string> b)=>a.Count==b.Count&&a.All(b.Contains);
+        private static bool Same(CareerRule a,CareerRule b)=>a.Version==b.Version&&Same(a.Skills,b.Skills)&&Same(a.Cards,b.Cards)&&
+            Same(a.Buffs,b.Buffs)&&Same(a.WatchedBuffs,b.WatchedBuffs)&&Same(a.PartyHandTags,b.PartyHandTags)&&Same(a.OnceHandTags,b.OnceHandTags)&&
+            a.PartyHandSkill==b.PartyHandSkill&&a.PartyHandCooldown==b.PartyHandCooldown&&SameCounters(a,b);
+        private Result<Revision> Save(SessionAccess caller,CareerRule rule,Action<ICareerTurn> handler,Revision? expected)
+        {
+            var check=caller.CheckControl();if(!check.IsSuccess)return Result<Revision>.Failure(check.Error);
+            bool Own(string id)=>ValidId(id)&&id.StartsWith(caller.Provider.Value+"_",StringComparison.OrdinalIgnoreCase);
+            if(handler==null||rule==null||!Own(rule.Career)||!ValidId(rule.Version)||new[]{rule.Skills,rule.Cards,rule.Buffs,rule.WatchedBuffs,rule.PartyHandTags}
+                .Any(group=>group.Count>256||group.Any(x=>!ValidId(x))||group.Distinct().Count()!=group.Count)||
+                rule.Skills.Concat(rule.Cards).Concat(rule.Buffs).Any(x=>!Own(x))||rule.Skills.Intersect(rule.Cards).Any()||
+                !ValidCounters(caller.Provider.Value,rule)||rule.OnceHandTags.Any(x=>!rule.PartyHandTags.Contains(x))||rule.PartyHandTags.Count>0&&(rule.PartyHandSkill==null||!rule.Skills.Contains(rule.PartyHandSkill)||rule.PartyHandCooldown<1))
+                return Result<Revision>.Failure(CoreErrorCode.InvalidInput,"Career scripts need unique, provider-owned definitions and a semantic version.");
+            declarations.TryGetValue(rule.Career,out var registration);
+            if(declarations.Values.Any(d=>d!=registration&&(d.Spec.Cards.Intersect(rule.Cards).Any()||d.Spec.Buffs.Intersect(rule.Buffs).Any())))
+                return Result<Revision>.Failure(CoreErrorCode.Conflict,"A package card or buff script already has a handler.");
+            if(expected.HasValue&&(registration==null||registration.Revision.Value!=expected.Value.Value))
+                return Result<Revision>.Failure(CoreErrorCode.StaleRevision,"The career declaration changed.");
+            if(registration!=null&&(registration.Provider!=caller.Provider.Value||!expected.HasValue&&!Same(registration.Spec,rule)))
+                return Result<Revision>.Failure(CoreErrorCode.Conflict,"The native career already has a different declaration.");
+            if(registration==null||expected.HasValue)
+            {
+                if(registration!=null&&active.TryGetValue(rule.Career,out var previous))End(previous);
+                registration=new Declaration{Provider=caller.Provider.Value,Spec=rule,Revision=new Revision(++revision)};
+                declarations[rule.Career]=registration;
+            }
+            if(!registration.Handlers.ContainsKey(caller))
+            {
+                registration.Handlers.Add(caller,handler);
+                var initial=registration;caller.OnClose(()=>{initial.Handlers.Remove(caller);if(initial.Handlers.Count==0&&declarations.TryGetValue(rule.Career,out var current)&&current==initial)Forget(rule.Career,initial);});
+            }
+            return Result<Revision>.Success(registration.Revision);
+        }
+        private void Forget(string id,Declaration entry){declarations.Remove(id);if(active.TryGetValue(id,out var a)&&a.Rule==entry)End(a);}
+        private sealed class Api:ICareerRuleApi
+        {
+            private readonly CareerRuleService service;private readonly SessionAccess caller;
+            internal Api(CareerRuleService service,SessionAccess caller){this.service=service;this.caller=caller;}
+            public Result<Revision> Register(CareerRule rule,Action<ICareerTurn> handler)=>service.Save(caller,rule,handler,null);
+            public Result<Revision> Update(CareerRule rule,Revision expected,Action<ICareerTurn> handler)=>service.Save(caller,rule,handler,expected);
+            public Result<Unit> Withdraw(string career,Revision expected)
+            {
+                var check=caller.CheckControl();if(!check.IsSuccess)return check;
+                if(!service.declarations.TryGetValue(career,out var d)||d.Provider!=caller.Provider.Value)return Result<Unit>.Failure(CoreErrorCode.NotAuthorized,"No owned career declaration exists.");
+                if(d.Revision.Value!=expected.Value)return Result<Unit>.Failure(CoreErrorCode.StaleRevision,"The career declaration changed.");
+                service.Forget(career,d);return Result<Unit>.Success(Unit.Value);
+            }
+        }
+        internal void Enter(ScriptExecutor? executor)
+        {
+            try
+            {
+                if(executor?.Self==null||FightPlayer.Instance?.Status==null||!ReferenceEquals(executor.Self,FightPlayer.Instance.Status)||
+                    !ReferenceEquals(executor.dataConfig,RoleTable.Instance?.Career)||!declarations.TryGetValue(executor.Id,out var declaration))return;
+                Ensure(declaration,executor,true);
+            }
+            catch(Exception e){log("event=career.initialize-failed reason="+e.GetBaseException().Message);}
+        }
+        private Active Ensure(Declaration declaration,ScriptExecutor executor,bool nativeInitialize=false)
+        {
+                if(active.TryGetValue(declaration.Spec.Career,out var prior))
+                {
+                    if(Live(prior)&&ReferenceEquals(prior.Unit,executor.Self))return prior;
+                    End(prior);
+                }
+                var owner=new Active{Rule=declaration,Executor=executor,Unit=executor.Self,OwnCareer=executor.Id==declaration.Spec.Career,Battle=cards.Current};active.Add(declaration.Spec.Career,owner);
+                foreach(var kind in new[]{("FightStart",CareerMoment.BattleOpened),("StartRound",CareerMoment.RoundStarted),("Win",CareerMoment.Victory),("Escape",CareerMoment.Escape)})
+                    EventCenter.Instance.AddEventListener(kind.Item1+executor.Self.InstanceId,(Action)(()=>
+                    {
+                        if(!Live(owner))return;
+                        Send(owner,kind.Item2,declaration.Spec.Career);
+                        if(kind.Item2==CareerMoment.Victory||kind.Item2==CareerMoment.Escape)End(owner);
+                    }),owner,EventDispose.OnFightEnd);
+                if(nativeInitialize)Send(owner,CareerMoment.Initialized,declaration.Spec.Career);
+                return owner;
+        }
+        internal void Row(ScriptExecutor? executor,CareerMoment moment)
+        {
+            try
+            {
+                if(executor?.Self==null||!ReferenceEquals(executor.Self,FightPlayer.Instance?.Status)||RoleTable.Instance?.Career?.scriptExecutor is not ScriptExecutor career)return;
+                var id=executor.Id;
+                foreach(var d in declarations.Values.ToArray())
+                {
+                    var point=moment==CareerMoment.Card&&d.Spec.Skills.Contains(id)?CareerMoment.Skill:moment;
+                    if(point==CareerMoment.Skill?career.Id!=d.Spec.Career:!(point==CareerMoment.Card?d.Spec.Cards:d.Spec.Buffs).Contains(id))continue;
+                    var a=Ensure(d,career);Send(a,point,id,executor);
+                }
+            }
+            catch(Exception e){log("event=career.script-failed reason="+e.GetBaseException().Message);}
+        }
+        private bool Live(Active a)=>!a.Ended&&a.Rule.Handlers.Keys.Any(h=>h.IsActive)&&ReferenceEquals(a.Executor.dataConfig,RoleTable.Instance?.Career)&&
+            FightPlayer.Instance!=null&&ReferenceEquals(a.Unit,FightPlayer.Instance.Status)&&ReferenceEquals(a.Unit,a.Executor.Self);
+        private void Send(Active a,CareerMoment moment,string definition,ScriptExecutor? executor=null,int debit=0,IReadOnlyCollection<string>? tags=null)
+        {
+            if(!Live(a))return;
+            var registration=a.Rule.Handlers.FirstOrDefault(h=>h.Key.IsActive);if(registration.Value==null)return;
+            var window=new Turn(this,a,executor??a.Executor,moment,definition,debit,tags,registration.Key);
+            try{registration.Value(window);}
+            catch(Exception ex){log("event=career.rule-failed career="+a.Rule.Spec.Career+" point="+moment+" reason="+ex.GetBaseException().Message);}
+            finally{window.Closed=true;}
+        }
+        private void ActionBegan(ScopeRef battle,OwnerRef owner,string play,string physical,string definition,int debit,IReadOnlyCollection<string> tags)
+        {if(owner.Equals(scopes.LocalPlayer)){ObserveHand(battle,false,true);ReserveHandMark(battle,play,physical);}Action(battle,owner,definition,debit,tags,CareerMoment.ActionStarted);}
+        private void ActionResolved(ScopeRef battle,OwnerRef owner,string play,string physical,string definition,int debit,IReadOnlyCollection<string> tags)
+        {Action(battle,owner,definition,debit,tags,CareerMoment.ActionResolved);ConsumeHandMark(battle,play,physical);}
+        private void Action(ScopeRef battle,OwnerRef owner,string definition,int debit,IReadOnlyCollection<string> tags,CareerMoment moment)
+        {if(owner.Equals(scopes.LocalPlayer))foreach(var a in active.Values.ToArray())if(!a.Battle.HasValue||a.Battle.Value.Equals(battle))Send(a,moment,definition,null,debit,tags);}
+        private void Tick()
+        {
+            var battle=cards.Current;
+            if(battle.HasValue&&FightManager.Instance!=null&&FightManager.Instance.fightType!=FightType.Win&&FightManager.Instance.fightType!=FightType.Escape&&
+                FightManager.Instance.fightType!=FightType.Loss&&FightPlayer.Instance?.Status!=null&&RoleTable.Instance?.Career?.scriptExecutor is ScriptExecutor c&&ReferenceEquals(c.Self,FightPlayer.Instance.Status))
+                foreach(var d in declarations.Values.ToArray()){var a=Ensure(d,c);a.Battle??=battle;}
+            TickNetwork();
+        }
+        private void Released(ScopeRef scope)
+        {
+            foreach(var a in active.Values.Where(a=>a.Battle?.Equals(scope)==true).ToArray())End(a);ReleaseNetwork(scope);
+        }
+        private void End(Active a){active.Remove(a.Rule.Spec.Career);a.Ended=true;EventCenter.Instance?.Clear(a);}
+        internal void Close()
+        {
+            if(ReferenceEquals(CareerScriptBridge.Current,this))CareerScriptBridge.Current=null;
+            cards.NativeActionBegan-=ActionBegan;cards.NativeActionResolved-=ActionResolved;scopes.Released-=Released;network.Ticked-=Tick;CloseNetwork();foreach(var a in active.Values.ToArray())End(a);declarations.Clear();
+        }
+    }
+}

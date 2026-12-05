@@ -1,0 +1,118 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Threading;
+using Aura.Core.Api.Combat.Careers;
+using Aura.Core.Api.Operations;
+using Aura.Core.Hosting.Modules;
+using Witch.UI;
+using Witch.UI.Window;
+
+namespace Aura.Core.Combat.Careers
+{
+    internal sealed partial class CareerRuleService
+    {
+        private sealed class Turn:ICareerTurn
+        {
+            private readonly CareerRuleService host;
+            private readonly Active active;
+            private readonly ScriptExecutor executor;
+            private readonly SessionAccess source;
+            private readonly Func<bool>? originalWindow;
+            internal bool Closed;
+            public CareerMoment Moment { get; }
+            public string Definition { get; }
+            public int Debit { get; }
+            public bool HasCareer=>active.OwnCareer;
+            public IReadOnlyCollection<string> CardTags { get; }
+            internal Turn(CareerRuleService host,Active active,ScriptExecutor executor,CareerMoment moment,string definition,int debit,IReadOnlyCollection<string>? tags,
+                SessionAccess source,Func<bool>? originalWindow=null)
+            {this.host=host;this.active=active;this.executor=executor;this.source=source;this.originalWindow=originalWindow;Moment=moment;Definition=definition;Debit=debit;CardTags=tags??Array.Empty<string>();}
+            private void Check()
+            {if(Closed||Thread.CurrentThread.ManagedThreadId!=host.scopes.ThreadId||!(originalWindow?.Invoke()??host.Live(active)))throw new InvalidOperationException("This native career callback has ended or is on a different thread.");}
+            private static string N(int n)=>n.ToString(CultureInfo.InvariantCulture);
+            private void Choose(CareerTargets target)
+            {
+                Check();
+                string filter=target switch {CareerTargets.Self=>"Self",CareerTargets.All=>"All",CareerTargets.Enemies=>"AllTarget",CareerTargets.Selected=>"Target",_=>throw new ArgumentOutOfRangeException(nameof(target))};
+                executor.SetStatus(filter);
+            }
+            private void Act(CareerTargets target,Action effect)
+            {
+                Check();var original=executor.Object.ToArray();var prior=executor.status;
+                try{Choose(target);effect();}
+                finally{executor.Object.Clear();executor.Object.AddRange(original);executor.status=prior;}
+            }
+            public int MaxHealth{get{Check();return executor.Self.MaxHp;}}
+            public int Buff(string definition,CareerTargets targets=CareerTargets.Self)
+            {int level=0;Act(targets,()=>level=executor.Object.Sum(x=>Math.Max(0,x?.GetBuff(definition)?.buffConfig?.Level??0)));return level;}
+            public void AddBuff(string definition,int amount,CareerTargets targets=CareerTargets.Self)
+            {if(amount!=0)Act(targets,()=>executor.AddBuff(definition,N(amount)));}
+            public void RemoveBuff(string definition,CareerTargets targets=CareerTargets.Self)=>Act(targets,()=>executor.RemoveBuff(definition));
+            public void SetBuffCap(string definition,int maximum)
+            {
+                Check();if(maximum<1)throw new ArgumentOutOfRangeException(nameof(maximum));
+                var b=executor.Self.GetBuff(definition)?.buffConfig;if(b!=null)b.UpperBound=maximum;
+            }
+            public void TriggerBuff(string definition,string nativeEvent,CareerTargets targets)=>Act(targets,()=>executor.RunImmediately(definition,nativeEvent));
+            public void Heal(int amount){if(amount>0)Act(CareerTargets.Self,()=>executor.ChangeHp(N(amount)));}
+            public void ChangeMaxHealth(int amount)=>Act(CareerTargets.Self,()=>executor.ChangeMaxHp(N(amount)));
+            public void ChangeDamagePercent(int delta)=>Act(CareerTargets.Self,()=>executor.ChangeDynamicVarPercent("PercentDamage",N(delta)));
+            public void Damage(int amount,CareerTargets targets=CareerTargets.Selected,string type="Normal"){if(amount>0)Act(targets,()=>executor.Damage(N(amount),type));}
+            public void GainShield(int amount){if(amount>0)Act(CareerTargets.Self,()=>executor.ChangeDefence(N(amount)));}
+            public void ChangeEnergy(int amount)=>Act(CareerTargets.Self,()=>executor.ChangePower(N(amount)));
+            public void Draw(int count){if(count>0)Act(CareerTargets.Self,()=>executor.DrawCount(N(count)));}
+            public void GrantCard(string definition,bool applyPartyTags=false)
+            {
+                Check();
+                if(!active.Rule.Spec.Cards.Contains(definition)||GameConfigManager.Instance.GetOne(DataType.Card,definition)==null)
+                    throw new InvalidOperationException("The declared native card is unavailable: "+definition);
+                var ui=UIManager.Instance.GetUI<FightUI>("FightUI");
+                if(ui==null)throw new InvalidOperationException("The native hand is unavailable.");
+                var data=new DataConfig(definition,DataType.Card);
+                if(applyPartyTags)host.MarkCreated(active,data);
+                ui.CreateCardItem(data);
+            }
+            public Result<Unit> MarkPartyHands(Action<ICareerTurn> committed){Check();return host.RequestMark(active,Moment,Definition,executor,source,committed);}
+            public void Notice(string message){Check();UIManager.Instance?.GetUI<CaptionUI>("CaptionUI")?.ShowCaption(message,CaptionStyle.Top,3f,1.5f,3);}
+            public int Cooldown(string skill)
+            {Check();return RoleTable.Instance.SkillTime.TryGetValue(skill,out var value)?value:0;}
+            public void SetCooldown(string skill,int turns)
+            {
+                Check();if(!active.Rule.Spec.Skills.Contains(skill))throw new InvalidOperationException("This skill belongs to another career.");
+                RoleTable.Instance.SkillTime[skill]=Math.Max(0,turns);executor.UpdateSkillTime();
+            }
+            public int ReadBattleValue(string key){Check();return active.Values.TryGetValue(key,out var v)?v:0;}
+            public void SetBattleValue(string key,int value){Check();active.Values[key]=value;}
+            private string PrivateField(string key)
+            {
+                Check();if(!ValidId(key))throw new ArgumentOutOfRangeException(nameof(key));
+                var field="Aura.Career/"+active.Rule.Provider+"/"+key;
+                if(RoleTable.Instance.Career.Vars.ContainsKey(field+"/legacy-error"))
+                    throw new InvalidOperationException("The original native career field needs reconciliation: "+key);
+                return field;
+            }
+            // RoleTable.Career is serialized with its owning native player when GameServer.CollectRoleTables saves the adventure.
+            public int ReadAdventureValue(string key)
+            {
+                string field=PrivateField(key);var vars=RoleTable.Instance.Career.Vars;
+                if(!vars.TryGetValue(field,out string value))return 0;
+                if(!int.TryParse(value,NumberStyles.Integer,CultureInfo.InvariantCulture,out var parsed))
+                    throw new InvalidOperationException("Malformed native career field: "+field);
+                return parsed;
+            }
+            public void SetAdventureValue(string key,int value)
+            {
+                string field=PrivateField(key);var vars=RoleTable.Instance.Career.Vars;vars[field]=N(value);
+                if(active.Battle.HasValue)vars[field+"/last-step"]=host.scopes.LocalPlayer.Id+"/"+active.Battle.Value.InstanceId+"/"+Moment;
+            }
+            public IReadOnlyList<string> NegativeBuffs()
+            {
+                Check();return Array.AsReadOnly(executor.Self.GetBuffs().Where(b=>b?.buffConfig!=null&&
+                    (b.buffConfig.Type=="负面"||string.Equals(b.buffConfig.Type,"negative",StringComparison.OrdinalIgnoreCase)))
+                    .Select(b=>b.buffConfig.BuffId).ToArray());
+            }
+        }
+    }
+}

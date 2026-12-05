@@ -51,6 +51,7 @@ namespace Aura.Core.Hosting.Modules
         internal readonly InventoryService Inventory;
         internal readonly RewardService Rewards;
         internal readonly ShopService Shops;
+        internal readonly Combat.Careers.CareerRuleService Careers;
         internal readonly CombatCardService Cards;
         internal readonly CombatEffectsService Effects;
         internal readonly SimulationService Simulation;
@@ -93,6 +94,7 @@ namespace Aura.Core.Hosting.Modules
             Random = new RandomStreams(Operations, log);
             Cards = new CombatCardService(Scopes, Registrations, Operations, host, dataRoot, log);
             Cards.AttachNetwork(NetworkActions);
+            Careers=new Combat.Careers.CareerRuleService(Scopes,Cards,NetworkActions,Operations,log);
             Effects = new CombatEffectsService(Scopes, Operations, Registrations, Random, log);
             Simulation = new SimulationService(Scopes);
             var combatFacts=Effects.Bind(host);
@@ -212,6 +214,7 @@ namespace Aura.Core.Hosting.Modules
         internal void AttachCombat()
         {
             Cards.AttachNative();
+            Careers.Attach();
             Effects.AttachNative();
             Simulation.AttachNative(new NativeSimulationSource(Cards.Bind(host), Cards.GetBattleCardId, scope => Registrations.HasHook(scope,
                 CombatEffectPoints.DamageInput, CombatEffectPoints.DamageApplication, CombatEffectPoints.DamageSettled,
@@ -238,6 +241,7 @@ namespace Aura.Core.Hosting.Modules
             Simulation.Close();
             Effects.Close();
             Cards.Close();
+            Careers.Close();
             Inventory.Close();
             Shops.Close();
             Rewards.Close();

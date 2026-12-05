@@ -20,6 +20,7 @@ namespace Aura.Core.Content.Catalog
         private static readonly (ContentKind Kind,DataType Table,string Folder)[] Tables =
         {
             (ContentKind.Card,DataType.Card,"Card"), (ContentKind.Role,DataType.RoleData,"RoleData"),
+            (ContentKind.Career,DataType.Career,"Career"),
             (ContentKind.CardPack,DataType.CardPack,"CardPack"), (ContentKind.Buff,DataType.Buff,"Buff"),
             (ContentKind.Relic,DataType.Relic,"Relic"), (ContentKind.Blessing,DataType.Bless,"Blessing"),
             (ContentKind.Difficulty,DataType.Hard,"Hard"), (ContentKind.Enemy,DataType.Enemy,"Enemy"),

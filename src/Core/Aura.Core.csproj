@@ -11,6 +11,7 @@
     <Reference Include="System.Collections.Immutable" HintPath="$(GameManagedDir)/System.Collections.Immutable.dll" Private="false" />
     <Reference Include="Witch" HintPath="$(GameManagedDir)/Witch.dll" Private="false" />
     <Reference Include="Witch.Core" HintPath="$(GameManagedDir)/Witch.Core.dll" Private="false" />
+    <Reference Include="ZLinq" HintPath="$(GameManagedDir)/ZLinq.dll" Private="false" />
     <Reference Include="DOTween" HintPath="$(GameManagedDir)/DOTween.dll" Private="false" />
     <Reference Include="Plugins" HintPath="$(GameManagedDir)/Plugins.dll" Private="false" />
     <Reference Include="Loxodon.Framework.Obfuscation" HintPath="$(GameManagedDir)/Loxodon.Framework.Obfuscation.dll" Private="false" />
@@ -21,6 +22,7 @@
     <Reference Include="UnityEngine.UIModule" HintPath="$(GameManagedDir)/UnityEngine.UIModule.dll" Private="false" />
     <Reference Include="UnityEngine.TextRenderingModule" HintPath="$(GameManagedDir)/UnityEngine.TextRenderingModule.dll" Private="false" />
     <Reference Include="UnityEngine.AudioModule" HintPath="$(GameManagedDir)/UnityEngine.AudioModule.dll" Private="false" />
+    <Reference Include="UnityEngine.VideoModule" HintPath="$(GameManagedDir)/UnityEngine.VideoModule.dll" Private="false" />
     <Reference Include="UnityEngine.UnityWebRequestModule" HintPath="$(GameManagedDir)/UnityEngine.UnityWebRequestModule.dll" Private="false" />
     <Reference Include="UnityEngine.UnityWebRequestTextureModule" HintPath="$(GameManagedDir)/UnityEngine.UnityWebRequestTextureModule.dll" Private="false" />
     <Reference Include="UnityEngine.UnityWebRequestAudioModule" HintPath="$(GameManagedDir)/UnityEngine.UnityWebRequestAudioModule.dll" Private="false" />

@@ -24,6 +24,8 @@ namespace Aura.Core.Combat.Cards
             internal bool Delayed,Paid;
             internal bool Finished;
             internal int Before,After,Debit;
+            internal string[] Tags=Array.Empty<string>();
+            internal bool CareerResolved;
             internal readonly List<string> Steps=new List<string>();
             internal CardPlayReceipt Snapshot()=>new CardPlayReceipt(Operation,Play,Cost.InstanceId,Paid?
                 (Delayed?CardPlayStatus.Delayed:CardPlayStatus.Accepted):CardPlayStatus.Rejected,Before,After,Debit,Steps,Reason);
@@ -34,6 +36,8 @@ namespace Aura.Core.Combat.Cards
         internal static string? CurrentPlayId=>executingPlay;
         internal static string? CurrentEffectStep=>executingStep;
         internal event Action<ScopeRef,OwnerRef,string,string,string?>? TargetedEffectResolved;
+        internal event Action<ScopeRef,OwnerRef,string,string,string,int,IReadOnlyCollection<string>>? NativeActionBegan;
+        internal event Action<ScopeRef,OwnerRef,string,string,string,int,IReadOnlyCollection<string>>? NativeActionResolved;
         internal Func<ScopeRef,string,string,string?>? IdentifyTargetGeneration;
         internal PlayAttempt? BeginPlay(string instance,string? nativeTarget)
         {
@@ -49,6 +53,7 @@ namespace Aura.Core.Combat.Cards
             var frame=registrations.Capture(b.Scope,fact.Value.Operation,new Revision(b.Revision),"Card.Play");
             var result=new PlayAttempt{Battle=b,Cost=quote,Operation=requested?.operation??fact.Value.Operation,Fact=fact.Value,Frame=frame,
                 Definition=card.Definition,Play=play,Before=board.Energy,After=board.Energy,Delayed=card.Tags.Contains("Instant")};
+            result.Tags=card.Tags.ToArray();
             string? initialTarget=requested?.request.TargetInstance??nativeTarget;
             var input=new CardPlayRequest(quote,initialTarget);result.Target=initialTarget;
             var changes=new List<CardCostContribution>();var redirects=new HashSet<string>(StringComparer.Ordinal);
@@ -88,6 +93,9 @@ namespace Aura.Core.Combat.Cards
             var previous=(executingPlay,executingStep);
             executingPlay=p.Play;executingStep=p.Play+"/"+(p.Steps.Count+1);p.Steps.Add(executingStep);
             p.Battle.Plays[p.Operation]=p.Snapshot();
+            if(p.Paid&&p.Steps.Count==1)
+                try{NativeActionBegan?.Invoke(p.Battle.Scope,p.Battle.Owner,p.Play,p.Cost.InstanceId,p.Definition,p.Debit,Array.AsReadOnly(p.Tags));}
+                catch(Exception ex){Log("event=combat.action-observer-failed play="+p.Play+" reason="+ex.GetBaseException().Message);}
             Append(p.Battle.Scope,"card/effect/"+executingStep,CombatCardPoints.EffectStarted,
                 new CombatCardFact(p.Battle.Scope,p.Battle.Owner,p.Cost.InstanceId,p.Definition,executingStep,CardZone.Resolving));
             Log("event=combat.card-effect play="+p.Play+" step="+executingStep+" instance="+p.Cost.InstanceId);
@@ -97,6 +105,7 @@ namespace Aura.Core.Combat.Cards
         internal void Resolved(PlayAttempt attempt)
         {
             if(executingStep==null || executingPlay!=attempt.Play)return;
+            if(attempt.Finished)NotifyActionResolved(attempt);
             Append(attempt.Battle.Scope,"card/resolved/"+executingStep,CombatCardPoints.EffectResolved,
                 new CombatCardFact(attempt.Battle.Scope,attempt.Battle.Owner,attempt.Cost.InstanceId,attempt.Definition,executingStep,CardZone.Resolving));
             if(TargetedEffectResolved!=null)foreach(Action<ScopeRef,OwnerRef,string,string,string?> listener in TargetedEffectResolved.GetInvocationList())
@@ -118,10 +127,18 @@ namespace Aura.Core.Combat.Cards
             if(done.IsSuccess && done.Value.Status==OperationStatus.Committed)
             {
                 attempt.Finished=true;Publish(attempt);
+                if(attempt.Steps.Count>0)NotifyActionResolved(attempt);
                 var sent=attempt.Frame.Append(CombatCardPoints.Played,()=>receipt,done.Value,operations.RunChild);
                 if(!sent.IsSuccess)Log("event=combat.card-hook-rejected play="+attempt.Play+" reason="+sent.Error.Message);
             }
             Log($"event=combat.card-played scope={attempt.Battle.Scope.InstanceId} play={attempt.Play} operation={attempt.Operation} instance={attempt.Cost.InstanceId} debit={attempt.Debit} delayed={attempt.Delayed} effects={attempt.Steps.Count}");
+        }
+        private void NotifyActionResolved(PlayAttempt attempt)
+        {
+            if(!attempt.Paid||attempt.CareerResolved)return;
+            attempt.CareerResolved=true;
+            try{NativeActionResolved?.Invoke(attempt.Battle.Scope,attempt.Battle.Owner,attempt.Play,attempt.Cost.InstanceId,attempt.Definition,attempt.Debit,Array.AsReadOnly(attempt.Tags));}
+            catch(Exception ex){Log("event=combat.action-observer-failed play="+attempt.Play+" reason="+ex.GetBaseException().Message);}
         }
         private sealed partial class Bound
         {

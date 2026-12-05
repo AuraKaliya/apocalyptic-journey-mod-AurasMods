@@ -1,0 +1,193 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Aura.Core.Api.Combat.Careers;
+using Aura.Core.Api.Content;
+using Aura.Core.Api.Hosting;
+using Aura.Core.Api.Operations;
+
+namespace Terrias.Roles;
+
+internal static class WunaSolar
+{
+    private const string Role="Terrias_wuna_wuna",Solar="Terrias_terrias_",RoleCards="Terrias_wuna_wuna_";
+    private const string Prayer=RoleCards+"white_sun_prayer",Requiem=RoleCards+"grave_song",Token=RoleCards+"coronation_token";
+    private const string Burn="buff_burn",Extraordinary="buff_extraordinary",Radiance=Solar+"solar_radiance",Crown=Solar+"solar_crown",
+        Tier=Solar+"solar_crown_tier",Ember=Solar+"ember",Cloak=Solar+"ember_cloak",BodyBurn=Solar+"body_burn",Flame=Solar+"gathered_flame";
+    private static readonly string[] SolarCards={"spark","draw_flame","solar_coronation","solar_ignition","ember_cloak_card","gathered_flame_shield","solar_return"};
+    private static readonly string[] SolarBuffs={"ember","ember_cloak","body_burn","solar_radiance","solar_crown","solar_crown_tier","gathered_flame","solar_coefficient"};
+
+    internal static Result<Unit> Register(ICoreSession session,ScopeRef runtime)
+    {
+        var scripts=session.GetService<ICareerRuleApi>();if(!scripts.IsSuccess)return Result<Unit>.Failure(scripts.Error);
+        var catalogue=session.GetService<IContentApi>();if(!catalogue.IsSuccess)return Result<Unit>.Failure(catalogue.Error);
+        var entries=new List<(ContentKind Kind,string File,string Row,string Name)>
+        {
+            (ContentKind.Career,"wuna","wuna","Wuna"),(ContentKind.Role,"wuna","wuna","WunaProfile"),
+            (ContentKind.CardPack,"terrias","cardpack_solar_ember_crown_canopy","SolarPack")
+        };
+        foreach(string id in new[]{"wuna_white_sun_prayer","wuna_grave_song","wuna_coronation_token"})entries.Add((ContentKind.Card,"wuna",id,"Wuna."+id));
+        foreach(string id in SolarCards)entries.Add((ContentKind.Card,"terrias",id,"Solar."+id));
+        foreach(string id in SolarBuffs)entries.Add((ContentKind.Buff,"terrias",id,"Solar."+id));
+        foreach(var entry in entries)
+        {
+            var known=catalogue.Value.RegisterContent(new ContentDefinition(entry.Name,entry.Kind,packageRow:new NativeTableRow(entry.File,entry.Row)));
+            if(known.IsSuccess)continue;
+            // Early independent contract hosts have no native tables. Native package rows and their IDs are also used by the game itself.
+            if(known.Error.Code==CoreErrorCode.SourceUnavailable)
+            {
+                var current=catalogue.Value.GetCardTable(new ContentQuery(runtime,ContentKind.Card));
+                if(current.IsSuccess&&current.Value.Rows.Count==0)break;
+            }
+            return Result<Unit>.Failure(known.Error);
+        }
+        var rule=new CareerRule(Role,"1",new[]{Prayer,Requiem},new[]{Token}.Concat(SolarCards.Select(x=>Solar+x)),
+            SolarBuffs.Select(x=>Solar+x),new[]{Ember,Burn},new[]{"Burnout","白曜"},Prayer,5,new[]{"白曜"},
+            new[]{new LegacyCareerCounter("Ember","Terrias.Ember.Versioned.","Level",new[]{"TerriasPersistentEmber","TerriasWunaPersistentEmber"},"TerriasWunaPersistentEmber",0,99)});
+        var registered=scripts.Value.Register(rule,Handle);
+        return registered.IsSuccess?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(registered.Error);
+    }
+
+    private static void Handle(ICareerTurn t)
+    {
+        switch(t.Moment)
+        {
+            case CareerMoment.Initialized:
+                if(t.HasCareer){t.SetCooldown(Prayer,0);t.SetCooldown(Requiem,0);}
+                break;
+            case CareerMoment.BattleOpened:
+                if(t.HasCareer)
+                {
+                    var ember=Math.Clamp(t.ReadAdventureValue("Ember"),0,99);
+                    if(ember>0)t.AddBuff(Ember,ember);
+                    t.SetBattleValue("EnemyBurn",t.Buff(Burn,CareerTargets.Enemies));
+                }
+                break;
+            case CareerMoment.RoundStarted: StartRound(t);break;
+            case CareerMoment.Victory: case CareerMoment.Escape:
+                if(t.HasCareer)t.SetAdventureValue("Ember",t.Buff(Ember));
+                break;
+            case CareerMoment.Skill: Skill(t);break;
+            case CareerMoment.Card: Play(t);break;
+            case CareerMoment.BuffApplied:
+                if(t.Definition==Radiance&&t.HasCareer)t.SetBuffCap(Radiance,15);
+                if(t.Definition==Ember)SyncEmber(t);
+                if(t.Definition==Cloak){ClearBurn(t);t.SetBattleValue("Ward",1);}
+                if(t.Definition==Crown)SetCrown(t);
+                break;
+            case CareerMoment.BuffCleared:
+                if(t.Definition==Ember)SyncEmber(t,0);
+                if(t.Definition==Crown){int tier=t.Buff(Tier);SpendRadiance(t,tier*2);t.RemoveBuff(Tier);}
+                break;
+            case CareerMoment.BuffChanged:
+                if(t.Definition==Ember)SyncEmber(t);
+                if(t.Definition==Burn&&t.HasCareer)EnemyBurnChanged(t);
+                break;
+            case CareerMoment.ActionStarted:
+                int stacks=t.Buff(Radiance);if(stacks>0)t.AddBuff(Extraordinary,5*stacks);
+                break;
+            case CareerMoment.ActionResolved:
+                if(t.CardTags.Contains("白曜"))
+                {
+                    if(t.Buff(Crown)>0)TriggerCrown(t);
+                    else if(t.Debit>0)t.AddBuff(Radiance,t.Debit);
+                }
+                break;
+        }
+    }
+
+    private static void StartRound(ICareerTurn t)
+    {
+        bool ward=t.ReadBattleValue("Ward")!=0||t.Buff(Cloak)>0;
+        if(ward){ClearBurn(t);t.RemoveBuff(Cloak);t.SetBattleValue("Ward",0);}
+        if(t.HasCareer)
+        {
+            t.SetBattleValue("RadianceGranted",0);
+            foreach(var skill in new[]{Prayer,Requiem})t.SetCooldown(skill,Math.Max(0,t.Cooldown(skill)-1));
+            int gain=(t.Buff(Burn)+t.Buff(Burn,CareerTargets.Enemies))/2;
+            if(gain>0)t.AddBuff(Ember,gain);
+            t.SetBattleValue("EnemyBurn",t.Buff(Burn,CareerTargets.Enemies));
+        }
+        int gathered=t.Buff(Flame);
+        if(gathered>0){if(!ward)t.AddBuff(Burn,gathered);t.AddBuff(Extraordinary,10*gathered);}
+        int spent=Math.Min(t.Buff(Ember),t.Buff(Burn));
+        if(spent>0){Reduce(t,Burn,spent);ConsumeEmber(t,spent);}
+        int body=t.Buff(BodyBurn);
+        if(body>0){t.Damage((t.MaxHealth/100+1)*body,CareerTargets.Self,"True");t.RemoveBuff(BodyBurn);}
+    }
+    private static void EnemyBurnChanged(ICareerTurn t)
+    {
+        int sum=t.Buff(Burn,CareerTargets.Enemies),previous=t.ReadBattleValue("EnemyBurn");
+        t.SetBattleValue("EnemyBurn",sum);
+        if(sum>previous&&t.ReadBattleValue("RadianceGranted")==0)
+        {t.SetBattleValue("RadianceGranted",1);t.AddBuff(Radiance,1);}
+    }
+    private static void SyncEmber(ICareerTurn t,int? current=null)
+    {
+        int value=current??t.Buff(Ember),previous=t.ReadBattleValue("DamageBonus");
+        if(value==previous)return;
+        t.SetBattleValue("DamageBonus",value);t.ChangeDamagePercent(value-previous);
+    }
+    private static void ConsumeEmber(ICareerTurn t,int amount)
+    {
+        if(amount<=0)return;
+        Reduce(t,Ember,amount);SyncEmber(t);
+        if(!t.HasCareer)return;
+        t.Heal((int)Math.Max(1L,(long)t.MaxHealth*amount/100));t.ChangeMaxHealth(amount);
+    }
+    private static void Skill(ICareerTurn t)
+    {
+        if(t.Cooldown(t.Definition)>0){t.Notice("技能尚未冷却。");return;}
+        if(t.Definition==Prayer)
+        {
+            var marked=t.MarkPartyHands(applied=>{applied.GrantCard(Token,true);applied.SetCooldown(Prayer,5);});
+            if(!marked.IsSuccess)t.Notice(marked.Error.Message);
+        }
+        else if(t.Definition==Requiem)
+        {
+            int ember=t.Buff(Ember);
+            if(ember<=30){t.Notice("余烬不足。");return;}
+            ConsumeEmber(t,ember);t.SetCooldown(Requiem,4);t.AddBuff(Burn,ember/2,CareerTargets.All);
+            t.AddBuff(Cloak,1);t.TriggerBuff(Burn,"StartRound",CareerTargets.All);
+        }
+    }
+    private static void Play(ICareerTurn t)
+    {
+        switch(t.Definition)
+        {
+            case Token:t.AddBuff(Radiance,2);t.AddBuff(Crown,2);break;
+            case Solar+"spark":t.Damage(5);t.AddBuff(Burn,2,CareerTargets.Selected);t.AddBuff(Radiance,1);break;
+            case Solar+"draw_flame":
+                int stacks=t.Buff(Burn,CareerTargets.Selected);
+                if(stacks>0){t.RemoveBuff(Burn,CareerTargets.Selected);t.AddBuff(Flame,stacks);}break;
+            case Solar+"solar_coronation":t.AddBuff(Radiance,3);t.AddBuff(Crown,2);break;
+            case Solar+"solar_ignition":t.AddBuff(Burn,2,CareerTargets.Enemies);t.TriggerBuff(Burn,"StartRound",CareerTargets.Enemies);break;
+            case Solar+"ember_cloak_card":t.GainShield((t.Buff(Burn)+t.Buff(BodyBurn))/2);t.AddBuff(Cloak,1);break;
+            case Solar+"gathered_flame_shield":int flame=t.Buff(Flame);if(flame>0)t.RemoveBuff(Flame);t.GainShield(6+flame);break;
+            case Solar+"solar_return":t.AddBuff(Radiance,1);t.Draw(1);break;
+        }
+    }
+    private static void ClearBurn(ICareerTurn t){t.RemoveBuff(Burn);t.RemoveBuff(BodyBurn);}
+    private static void Reduce(ICareerTurn t,string id,int count)
+    {int current=t.Buff(id);if(count<=0||current<=0)return;if(count>=current)t.RemoveBuff(id);else t.AddBuff(id,-count);}
+    private static void SpendRadiance(ICareerTurn t,int amount)=>Reduce(t,Radiance,amount);
+    private static void SetCrown(ICareerTurn t)
+    {
+        int r=t.Buff(Radiance),level=r>=15?5:r>=12?4:r>=8?3:r>=4?2:r>=1?1:0;
+        t.RemoveBuff(Tier);if(level>0)t.AddBuff(Tier,level);
+    }
+    private static void TriggerCrown(ICareerTurn t)
+    {
+        int tier=t.Buff(Tier);
+        if(tier>=1)
+        {
+            int transferred=0;
+            foreach(var b in t.NegativeBuffs().Where(b=>b!=Burn&&b!=BodyBurn&&b!=Flame)){transferred+=t.Buff(b);t.RemoveBuff(b);}
+            if(transferred>0)t.AddBuff(Burn,transferred);
+        }
+        if(tier>=2)t.Draw(1);
+        if(tier>=3)t.ChangeEnergy(1);
+        if(tier>=4){int burn=t.Buff(Burn);if(burn>0){t.RemoveBuff(Burn);t.AddBuff(Flame,burn);}}
+        if(tier>=5){t.AddBuff(Burn,5,CareerTargets.Enemies);t.TriggerBuff(Burn,"StartRound",CareerTargets.Enemies);}
+    }
+}

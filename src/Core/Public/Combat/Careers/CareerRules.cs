@@ -1,0 +1,90 @@
+using System;
+using System.Collections.Generic;
+using Aura.Core.Api.Operations;
+
+namespace Aura.Core.Api.Combat.Careers
+{
+    public enum CareerMoment { Initialized, BattleOpened, RoundStarted, Victory, Escape, Skill, Card, BuffApplied, BuffCleared, BuffChanged, ActionStarted, ActionResolved }
+    public enum CareerTargets { Self, Enemies, All, Selected }
+
+    /// <summary>Legacy host GameVars storing a counter by player digest or owner suffix. A bare key is accepted only in an original one-player save.</summary>
+    public sealed class LegacyCareerCounter
+    {
+        public string Field { get; }
+        public string HashedPrefix { get; }
+        public string ValueMember { get; }
+        public IReadOnlyList<string> OwnerKeys { get; }
+        public string? SoloKey { get; }
+        public int Minimum { get; }
+        public int Maximum { get; }
+        public LegacyCareerCounter(string field,string hashedPrefix,string valueMember,IEnumerable<string> ownerKeys,
+            string? soloKey,int minimum,int maximum)
+        {Field=field;HashedPrefix=hashedPrefix;ValueMember=valueMember;OwnerKeys=new List<string>(ownerKeys).AsReadOnly();SoloKey=soloKey;Minimum=minimum;Maximum=maximum;}
+    }
+
+    /// <summary>One player's native career and the package-owned card and buff scripts which call its rule.</summary>
+    public sealed class CareerRule
+    {
+        public string Career { get; }
+        public string Version { get; }
+        public IReadOnlyList<string> Skills { get; }
+        public IReadOnlyList<string> Cards { get; }
+        public IReadOnlyList<string> Buffs { get; }
+        public IReadOnlyList<string> WatchedBuffs { get; }
+        public IReadOnlyList<string> PartyHandTags { get; }
+        public IReadOnlyList<string> OnceHandTags { get; }
+        public string? PartyHandSkill { get; }
+        public int PartyHandCooldown { get; }
+        public IReadOnlyList<LegacyCareerCounter> LegacyCounters { get; }
+
+        public CareerRule(string career,string version,IEnumerable<string> skills,IEnumerable<string> cards,
+            IEnumerable<string> buffs,IEnumerable<string> watchedBuffs,IEnumerable<string> partyHandTags,string? partyHandSkill=null,int partyHandCooldown=0,IEnumerable<string>? onceHandTags=null,IEnumerable<LegacyCareerCounter>? legacyCounters=null)
+        {
+            Career=career;Version=version;Skills=Freeze(skills);Cards=Freeze(cards);
+            Buffs=Freeze(buffs);WatchedBuffs=Freeze(watchedBuffs);PartyHandTags=Freeze(partyHandTags);PartyHandSkill=partyHandSkill;PartyHandCooldown=partyHandCooldown;
+            OnceHandTags=Freeze(onceHandTags??Array.Empty<string>());
+            LegacyCounters=new List<LegacyCareerCounter>(legacyCounters??Array.Empty<LegacyCareerCounter>()).AsReadOnly();
+        }
+        private static IReadOnlyList<string> Freeze(IEnumerable<string> ids)=>new List<string>(ids).AsReadOnly();
+    }
+
+    /// <summary>Live only during its original, local native callback. Targeted commands reuse the native script executor.</summary>
+    public interface ICareerTurn
+    {
+        CareerMoment Moment { get; }
+        string Definition { get; }
+        bool HasCareer { get; }
+        int Debit { get; }
+        IReadOnlyCollection<string> CardTags { get; }
+        int MaxHealth { get; }
+        int Buff(string definition,CareerTargets targets=CareerTargets.Self);
+        void AddBuff(string definition,int amount,CareerTargets targets=CareerTargets.Self);
+        void RemoveBuff(string definition,CareerTargets targets=CareerTargets.Self);
+        void SetBuffCap(string definition,int maximum);
+        void TriggerBuff(string definition,string nativeEvent,CareerTargets targets);
+        void Heal(int amount);
+        void ChangeMaxHealth(int amount);
+        void ChangeDamagePercent(int delta);
+        void Damage(int amount,CareerTargets targets=CareerTargets.Selected,string type="Normal");
+        void GainShield(int amount);
+        void Draw(int count);
+        void ChangeEnergy(int amount);
+        void GrantCard(string definition,bool applyPartyTags=false);
+        void Notice(string message);
+        Result<Unit> MarkPartyHands(Action<ICareerTurn> committed);
+        int Cooldown(string skill);
+        void SetCooldown(string skill,int turns);
+        int ReadBattleValue(string key);
+        void SetBattleValue(string key,int value);
+        int ReadAdventureValue(string key);
+        void SetAdventureValue(string key,int value);
+        IReadOnlyList<string> NegativeBuffs();
+    }
+
+    public interface ICareerRuleApi
+    {
+        Result<Revision> Register(CareerRule rule,Action<ICareerTurn> handler);
+        Result<Revision> Update(CareerRule rule,Revision expected,Action<ICareerTurn> handler);
+        Result<Unit> Withdraw(string career,Revision expected);
+    }
+}
