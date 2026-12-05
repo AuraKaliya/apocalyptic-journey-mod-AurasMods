@@ -1,0 +1,90 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Aura.Core.Api.Combat.Effects;
+using Aura.Core.Api.Hosting;
+using Aura.Core.Api.Operations;
+
+namespace Aura.Core.Companions.Collection
+{
+    internal sealed partial class CompanionCaptureService
+    {
+        private sealed class SeenOffer
+        {
+            internal readonly ScopeRef Scope;internal readonly OfferRow Offer;internal CombatUnitRef? Unit;
+            internal readonly int NextNativeIndex;
+            internal SeenOffer(ScopeRef scope,OfferRow offer){Scope=scope;Offer=offer;NextNativeIndex=EnemyManager.Instance?.IndexCount??-1;}
+        }
+        private sealed class ReplicaJob
+        {
+            internal readonly ReplicaRetirement Fact;internal readonly string Player;
+            internal ScopeRef? Scope;internal string State="",Reason="";internal long Generation;
+            internal ReplicaJob(ReplicaRetirement fact,string player,ScopeRef? scope){Fact=fact;Player=player;Scope=scope;}
+        }
+        private readonly Dictionary<string,SeenOffer> observedOffers=new Dictionary<string,SeenOffer>(StringComparer.Ordinal);
+        private readonly Dictionary<string,ReplicaJob> replicaJobs=new Dictionary<string,ReplicaJob>(StringComparer.Ordinal);
+        private void RememberOffer(ScopeRef scope,OfferRow row)
+        {
+            if(!observedOffers.TryGetValue(row.Target,out var seen))observedOffers[row.Target]=seen=new SeenOffer(scope,row);
+            if(!seen.Scope.Equals(scope)||seen.Offer.Battle!=row.Battle||seen.Offer.Instance!=row.Instance||seen.Offer.Species!=row.Species||seen.Offer.Variant!=row.Variant)return;
+            if(seen.Unit!=null)return;
+            var snap=effects.GetCombatSnapshot(scope);var unit=snap.IsSuccess?snap.Value.Units.FirstOrDefault(u=>u.Team==CombatTeam.Enemies&&u.InstanceId==row.Instance&&!u.Dead):null;
+            if(unit!=null&&NativeCaptureTarget.Bind(effects,unit.Unit) is {IsSuccess:true} bound&&bound.Value.Definition==row.Species&&bound.Value.Variant==row.Variant)
+                seen.Unit=unit.Unit;
+        }
+        private void RememberRetirement(ScopeRef source,ReplicaRetirement fact)
+        {
+            ScopeRef? scope=source.Kind==ScopeKind.Battle?source:null;
+            if(observedOffers.TryGetValue(fact.Target,out var old)&&old.Offer.Battle==fact.Battle&&old.Offer.Save==fact.Save&&old.Offer.Variant==fact.Variant)scope=old.Scope;
+            if(replicaJobs.TryGetValue(fact.Target,out var existing)){if(CaptureLedger.Json(existing.Fact)==CaptureLedger.Json(fact)&&!existing.Scope.HasValue)existing.Scope=scope;return;}
+            replicaJobs.Add(fact.Target,new ReplicaJob(fact,network.CurrentMembership.LocalMember,scope));
+        }
+        private void Record(ReplicaJob job,string state,string why,long generation=0)
+        {
+            if(job.State==state&&job.Reason==why&&job.Generation==generation)return;
+            var entry=new ReplicaEvidence{Original=job.Fact,Player=job.Player,LocalBattle=job.Scope?.InstanceId??"",Generation=generation,State=state,Reason=why};
+            ledger.RecordReplica(entry);job.State=state;job.Reason=why;job.Generation=generation;
+            log("event=capture.replica-retirement receipt="+job.Fact.Receipt+" target="+job.Fact.Target+" battle="+entry.LocalBattle+" generation="+generation+" state="+state+" reason="+why);
+        }
+        private void ProcessReplicaRetirements(ScopeRef? battle)
+        {
+            foreach(var job in replicaJobs.Values.ToArray())
+            {
+                var fact=job.Fact;
+                if(job.State=="Applied"||job.State=="OriginalGone"||job.State=="ScopeClosed"||job.Player!=owner.LocalPlayer.Id||save!=fact.Save)continue;
+                if(job.Scope.HasValue&&!scopes.IsLive(job.Scope.Value)){CloseReplica(job);continue;}
+                if(!battle.HasValue||!battle.Equals(job.Scope)){Record(job,"AwaitingIdentity","The original host battle has no correlated live local battle.");continue;}
+                var snapshot=effects.GetCombatSnapshot(battle.Value);
+                if(!snapshot.IsSuccess){Record(job,"AwaitingIdentity",snapshot.Error.Message);continue;}
+                var current=snapshot.Value.Units.FirstOrDefault(u=>u.Team==CombatTeam.Enemies&&u.InstanceId==fact.Instance);
+                if(!native.TryGetValue(fact.Target,out var held)&&observedOffers.TryGetValue(fact.Target,out var seen)&&seen.Scope.Equals(battle.Value)&&
+                    seen.Offer.Species==fact.Species&&seen.Offer.Variant==fact.Variant&&seen.Offer.Instance==fact.Instance&&seen.Offer.Battle==fact.Battle&&current!=null)
+                {
+                    // 25641160 assigns eN from EnemyManager.IndexCount and increments it for each spawn. A not-yet-allocated index can be correlated once;
+                    // an already reused slot requires the original local unit generation recorded while the host offer was live.
+                    bool newlySpawned=seen.Unit==null&&seen.NextNativeIndex>=0&&fact.Instance.StartsWith("e",StringComparison.Ordinal)&&int.TryParse(fact.Instance.Substring(1),out int index)&&
+                        index>=seen.NextNativeIndex&&EnemyManager.Instance!=null&&EnemyManager.Instance.IndexCount>index&&!native.Any(p=>p.Value.Matches(current.Unit));
+                    if(newlySpawned||seen.Unit?.Generation==current.Unit.Generation)
+                    {
+                        var found=NativeCaptureTarget.Bind(effects,current.Unit);
+                        if(found.IsSuccess&&found.Value.Definition==fact.Species&&found.Value.Variant==fact.Variant){held=found.Value;native[fact.Target]=held;nativeScopes[fact.Target]=battle.Value;seen.Unit=current.Unit;}
+                    }
+                }
+                if(held==null){Record(job,"AwaitingIdentity","No original local unit has proved this host target token.");continue;}
+                if(held.Partial){Record(job,"NeedsReconciliation","The original native cleanup returned after partial mutation.",held.Unit.Generation);continue;}
+                if(!held.CompletedFor(fact.Receipt)&&(current==null||!held.Matches(current.Unit)||!held.SameForm))
+                {Record(job,"OriginalGone","The correlated original unit or form is no longer present on this peer.",held.Unit.Generation);continue;}
+                var removed=held.RemoveForCapture(false,fact.Receipt);
+                if(removed.IsSuccess)Record(job,"Applied","",held.Unit.Generation);
+                else Record(job,removed.Error.Code==CoreErrorCode.NeedsReconciliation?"NeedsReconciliation":"AwaitingCleanup",removed.Error.Message,held.Unit.Generation);
+            }
+        }
+        private void CloseReplica(ReplicaJob job)
+        {
+            if(job.State=="Applied"||job.State=="OriginalGone"||job.State=="ScopeClosed")return;
+            if(!scopes.ProfileReady||scopes.LocalPlayer.Id!=job.Player){log("event=capture.replica-scope-closed receipt="+job.Fact.Receipt+" reason=OriginalOwnerUnavailable");return;}
+            try{Record(job,"ScopeClosed","The original local battle ended before complete replica cleanup could be verified.",job.Generation);}
+            catch(Exception ex){log("event=capture.replica-evidence-deferred target="+job.Fact.Target+" reason="+ex.GetBaseException().Message);}
+        }
+    }
+}

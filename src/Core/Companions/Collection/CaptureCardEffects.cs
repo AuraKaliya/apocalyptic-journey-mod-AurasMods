@@ -1,0 +1,93 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Aura.Core.Api.Combat.Effects;
+using Aura.Core.Api.Companions;
+using Aura.Core.Api.Hosting;
+using Aura.Core.Api.Networking;
+using Aura.Core.Api.Operations;
+using Witch.UI;
+
+namespace Aura.Core.Companions.Collection
+{
+    internal sealed partial class CompanionCaptureService
+    {
+        private sealed class PlayedCapture
+        {
+            internal readonly ScopeRef Battle;internal readonly CombatUnitRef Unit;internal readonly string Actor,Play,Card;
+            internal readonly long Until=DateTime.UtcNow.AddSeconds(15).Ticks;
+            internal CaptureOffer? Offer;internal NetworkTicket? Ticket;internal string? Capture;
+            internal PlayedCapture(ScopeRef battle,CombatUnitRef unit,string actor,string play,string card){Battle=battle;Unit=unit;Actor=actor;Play=play;Card=card;}
+        }
+        private readonly Dictionary<string,PlayedCapture> pendingCards=new Dictionary<string,PlayedCapture>(StringComparer.Ordinal);
+        private readonly Dictionary<string,string> notices=new Dictionary<string,string>(StringComparer.Ordinal);
+        private readonly HashSet<string> playedEffects=new HashSet<string>(StringComparer.Ordinal);
+        internal string? IdentifyTarget(ScopeRef battle,string card,string target)
+        {
+            if(!enabled||!rules.Values.Any(r=>r.Spec.RequiredCard==card||r.Spec.RequiredCard==null)||!Prepare())return null;
+            if(Host)ObserveTargets();else BindReplicas();
+            var snapshot=effects.GetCombatSnapshot(battle);var unit=snapshot.IsSuccess?snapshot.Value.Units.FirstOrDefault(u=>u.InstanceId==target&&!u.Dead):null;
+            if(unit==null)return null;
+            var keys=Host?targets.Values.Where(t=>t.Battle==battle.InstanceId&&t.Instance==target&&rules.Values.Any(r=>(r.Spec.RequiredCard==null||r.Spec.RequiredCard==card)&&r.Spec.Enemy==t.Enemy&&r.Spec.Variant==t.Variant)).Select(t=>t.Id):
+                replicaOffers.Values.Where(o=>o.Battle.Equals(battle)&&o.NativeInstance==target&&rules.TryGetValue(o.Policy,out var r)&&(r.Spec.RequiredCard==null||r.Spec.RequiredCard==card)).Select(o=>o.Target);
+            return keys.Distinct(StringComparer.Ordinal).FirstOrDefault(k=>native.TryGetValue(k,out var bound)&&bound.Matches(unit.Unit)&&bound.OrdinaryWindow);
+        }
+        internal void ObservePlayedCard(ScopeRef battle,OwnerRef actor,string definition,string play,string? target)
+        {
+            if(!enabled||!actor.Equals(owner.LocalPlayer)||!rules.Values.Any(r=>r.Spec.RequiredCard==definition)||!playedEffects.Add(play))return;
+            var snapshot=effects.GetCombatSnapshot(battle);
+            var unit=snapshot.IsSuccess?snapshot.Value.Units.FirstOrDefault(u=>!u.Dead&&u.Team==CombatTeam.Enemies&&u.InstanceId==target):null;
+            if(unit==null){Tip("该牌未选中可捕获的原生敌人，未进行捕获检定。");return;}
+            pendingCards[play]=new PlayedCapture(battle,unit.Unit,actor.Id,play,definition);nextTick=0;
+        }
+        private void AdvanceCards()
+        {
+            foreach(var item in pendingCards.Values.ToArray())
+            {
+                if(!scopes.IsLive(item.Battle)||item.Actor!=owner.LocalPlayer.Id){pendingCards.Remove(item.Play);continue;}
+                if(item.Ticket!=null)
+                {
+                    var status=commands.GetNetworkResult(item.Ticket);
+                    if(!status.IsSuccess||status.Value.Status==OperationStatus.Accepted)
+                    {
+                        if(DateTime.UtcNow.Ticks>item.Until){commands.RefreshNetworkResult(item.Ticket);pendingCards.Remove(item.Play);Tip("捕获受理回执尚待核对。操作 "+item.Capture);}
+                        continue;
+                    }
+                    if(status.Value.Status!=OperationStatus.Committed)Tip(status.Value.Error?.Message??"主机拒绝了这次捕获。");
+                    pendingCards.Remove(item.Play);continue;
+                }
+                if(DateTime.UtcNow.Ticks>item.Until){pendingCards.Remove(item.Play);Tip("未取得该牌原目标的可捕声明或支付回执，未进行捕获检定。");continue;}
+                var current=cards.GetPublishedPlays(item.Battle);
+                var accepted=current.IsSuccess?current.Value.FirstOrDefault(p=>p.PlayId==item.Play&&p.Player.Id==item.Actor&&p.ExecutedEffects>0&&p.TargetInstance==item.Unit.InstanceId):null;
+                if(accepted==null)continue;
+                if(accepted.TargetGeneration==null){Tip("出牌时未取得原敌代次，未进行捕获检定。");pendingCards.Remove(item.Play);continue;}
+                if(item.Offer==null)
+                {
+                    var matching=rules.Values.Where(r=>r.Spec.RequiredCard==item.Card).SelectMany(r=>Host&&book!=null?Offers(item.Battle,item.Actor,r):replicaOffers.Values.Where(o=>o.Battle.Equals(item.Battle)&&o.Policy==r.Id&&o.Signature==r.Signature))
+                        .Where(o=>o.Target==accepted.TargetGeneration&&o.NativeInstance==item.Unit.InstanceId&&native.TryGetValue(o.Target,out var held)&&held.Matches(item.Unit)).ToArray();
+                    if(matching.Length==0)continue;
+                    if(matching.Length!=1){Tip("同一张牌的可捕规则冲突，未进行捕获检定。");pendingCards.Remove(item.Play);continue;}
+                    item.Offer=matching[0];
+                }
+                var collection=documents.GetCollection(item.Offer.Collection);
+                if(!collection.IsSuccess){Tip(collection.Error.Message);pendingCards.Remove(item.Play);continue;}
+                var sent=new Api(this,owner,commands).RequestCapture(item.Offer,collection.Value.Revision,"card/"+item.Play,item.Play);
+                if(!sent.IsSuccess){if(sent.Error.Code!=CoreErrorCode.SourceUnavailable){Tip(sent.Error.Message);pendingCards.Remove(item.Play);}continue;}
+                item.Ticket=sent.Value.Ticket;item.Capture=sent.Value.CaptureId;notices[item.Capture]="";Tip("正在结算捕获。");
+            }
+            foreach(var row in ForOwner(owner.LocalPlayer.Id))
+            {
+                if(!notices.TryGetValue(row.Id,out var before))continue;
+                string state=row.Status+"/"+row.Reason;if(state==before)continue;notices[row.Id]=state;
+                string? message=row.Status switch{CaptureStatus.Captured=>"捕获成功，个体已写入收藏。",CaptureStatus.RollFailed=>"捕获检定未通过。",
+                    CaptureStatus.Rejected=>row.Reason,CaptureStatus.NeedsReconciliation=>"捕获待核对："+row.Reason+" 操作 "+row.Id,_=>null};
+                if(message!=null)Tip(message);
+            }
+        }
+        private void Tip(string message)
+        {
+            log("event=capture.player-feedback message="+message);
+            if(enabled&&UIManager.Instance!=null)UIManager.Instance.ShowTip(message);
+        }
+    }
+}

@@ -1,0 +1,3 @@
+Id,Type,Note,Name,Name_en,Description,Description_en
+identifier,type,notes,name,english_name,description,english_description
+Ball,技能牌,,精灵球,Spirit Ball,对选中的可捕获敌人进行检定。成功率从10%起，每损失1%生命提高0.8个百分点，最高90%。成功后加入个人精灵收藏。,Attempt to capture an eligible enemy. Chance increases from 10% to 90% as the target loses health. A successful capture enters your personal collection.

@@ -20,6 +20,7 @@ namespace Aura.Core.Combat.Cards
             internal OperationStart Fact=null!;
             internal string Definition="",Play="",Reason="";
             internal string? Target;
+            internal string? TargetGeneration;
             internal bool Delayed,Paid;
             internal bool Finished;
             internal int Before,After,Debit;
@@ -32,6 +33,8 @@ namespace Aura.Core.Combat.Cards
         [ThreadStatic] private static string? executingStep;
         internal static string? CurrentPlayId=>executingPlay;
         internal static string? CurrentEffectStep=>executingStep;
+        internal event Action<ScopeRef,OwnerRef,string,string,string?>? TargetedEffectResolved;
+        internal Func<ScopeRef,string,string,string?>? IdentifyTargetGeneration;
         internal PlayAttempt? BeginPlay(string instance,string? nativeTarget)
         {
             var scope=Current;if(!scope.HasValue)return null;
@@ -68,6 +71,9 @@ namespace Aura.Core.Combat.Cards
             if(redirects.Count==1)result.Target=redirects.Single();
             else if(redirects.Count>1)Log("event=combat.target-conflict play="+result.Play+" kept="+initialTarget);
             if(changes.Count>0)result.Cost=b.Costs.Quote(b.Scope,b.Owner,board,card,quote.IntentId,quote.Revision,changes);
+            if(result.Target!=null&&IdentifyTargetGeneration!=null)
+                try{result.TargetGeneration=IdentifyTargetGeneration(b.Scope,result.Definition,result.Target);}
+                catch(Exception ex){Log("event=combat.target-identification-deferred play="+play+" reason="+ex.GetBaseException().Message);}
             return result;
         }
         internal void Paid(PlayAttempt attempt,int before,int after)
@@ -93,6 +99,9 @@ namespace Aura.Core.Combat.Cards
             if(executingStep==null || executingPlay!=attempt.Play)return;
             Append(attempt.Battle.Scope,"card/resolved/"+executingStep,CombatCardPoints.EffectResolved,
                 new CombatCardFact(attempt.Battle.Scope,attempt.Battle.Owner,attempt.Cost.InstanceId,attempt.Definition,executingStep,CardZone.Resolving));
+            if(TargetedEffectResolved!=null)foreach(Action<ScopeRef,OwnerRef,string,string,string?> listener in TargetedEffectResolved.GetInvocationList())
+                try{listener(attempt.Battle.Scope,attempt.Battle.Owner,attempt.Definition,attempt.Play,attempt.Target);}
+                catch(Exception ex){Log("event=combat.play-observer-failed play="+attempt.Play+" reason="+ex.GetBaseException().Message);}
             if(attempt.Finished)Publish(attempt);
         }
         internal void Finish(PlayAttempt attempt)

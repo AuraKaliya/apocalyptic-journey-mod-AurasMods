@@ -171,9 +171,12 @@ namespace Aura.Core.State.Files
                             readOnly = true;
                         }
                     }
-                    bool exists = File.Exists(path);
+                    bool exists;
+                    try { File.GetAttributes(path); exists = true; }
+                    catch (FileNotFoundException) { exists = false; }
+                    catch (DirectoryNotFoundException) { exists = false; }
                     if (creating && exists) return Result<ISystemFileSession>.Failure(CoreErrorCode.Conflict, "Document already exists.");
-                    if (!creating && !exists) return Result<ISystemFileSession>.Failure(CoreErrorCode.SourceUnavailable, "Document does not exist.");
+                    if (!creating && !exists) return Result<ISystemFileSession>.Failure(new CoreError(CoreErrorCode.SourceUnavailable, "Document does not exist.","systemFile.missing",null,null));
                     string body, hash = "";
                     long revision = 0;
                     bool dirty = creating;
@@ -297,7 +300,8 @@ namespace Aura.Core.State.Files
 
             public Result<Unit> CloseSystemFile(ISystemFileSession handle, DirtyFilePolicy policy, IStagingContext? write = null)
             {
-                var control = access.CheckControl();
+                bool releasingReader = write == null && policy == DirtyFilePolicy.Discard && handle is FileSession reader && reader.Api == this && reader.IsReadOnly;
+                var control = releasingReader ? access.CheckRead(access.Runtime) : access.CheckControl();
                 if (!control.IsSuccess) return control;
                 var existing = Resolve(handle, false);
                 if (!existing.IsSuccess) return Result<Unit>.Failure(existing.Error);

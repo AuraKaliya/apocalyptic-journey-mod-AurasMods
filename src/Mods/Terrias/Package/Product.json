@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "productId": "Terrias",
-  "productVersion": "0.1.6",
+  "productVersion": "0.1.7",
   "requiredApi": {
-    "minInclusive": "0.1.6",
+    "minInclusive": "0.1.7",
     "maxExclusive": "0.2.0"
   },
   "modules": [
@@ -19,6 +19,8 @@
         "Content.Resources",
         "Settings.Personal",
         "Rewards.Battle",
+        "Companions.Collection",
+        "Companions.Capture",
         "Registration.BusinessHooks",
         "Presentation.Views"
       ],
@@ -28,6 +30,8 @@
   "resources": [
     { "source": "src/resource/Terrias/Data/Card/FieldNotes.csv", "target": "Data/Card/FieldNotes.csv" },
     { "source": "src/resource/Terrias/Text/Card/FieldNotes.csv", "target": "Text/Card/FieldNotes.csv" },
+    { "source": "src/resource/Terrias/Data/Card/SpiritBall.csv", "target": "Data/Card/SpiritBall.csv" },
+    { "source": "src/resource/Terrias/Text/Card/SpiritBall.csv", "target": "Text/Card/SpiritBall.csv" },
     { "source": "src/resource/Terrias/images/WunaPortrait.png", "target": "Resources/Images/WunaPortrait.png" },
     { "source": "src/resource/Terrias/audio/WunaSelection.wav", "target": "Resources/Audio/WunaSelection.wav" }
   ]

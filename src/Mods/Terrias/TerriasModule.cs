@@ -4,6 +4,7 @@ using Aura.Core.Api.State;
 using Terrias.Storage;
 using Terrias.Presentation;
 using Terrias.Rewards;
+using Terrias.Companions;
 
 namespace Terrias;
 
@@ -20,6 +21,8 @@ public sealed class TerriasModule : ICoreModule
         if(!runtime.IsSuccess)return Result<Unit>.Failure(runtime.Error);
         var rewards = FieldNotesReward.Register(session,runtime.Value);
         if (!rewards.IsSuccess) return rewards;
+        var capture=SpiritCapture.Register(session,runtime.Value);
+        if(!capture.IsSuccess)return capture;
         presentation=new TerriasViews(session);
         return presentation.Register(runtime.Value);
     }

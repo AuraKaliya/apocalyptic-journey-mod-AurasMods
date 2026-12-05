@@ -21,6 +21,8 @@ namespace Aura.Core.Combat.Cards
         private sealed class Payment
         {
             public string Play="",Definition="";
+            public string? Target;
+            public string? TargetGeneration;
             public int Debit,Effects;
             public bool Delayed;
         }
@@ -61,7 +63,8 @@ namespace Aura.Core.Combat.Cards
         private void ClosePublished(ScopeRef scope)
         {foreach(var k in publicRows.Keys.Where(k=>k.Item1.Equals(scope)).ToArray())publicRows.Remove(k);foreach(var k in outbox.Keys.Where(k=>k.Item1.Equals(scope)).ToArray())outbox.Remove(k);}
         private static bool ValidPayment(Payment? p)=>p!=null&&Guid.TryParseExact(p.Play,"N",out _)&&p.Definition!=null&&p.Definition.Length>0&&p.Definition.Length<=180&&
-            !p.Definition.Any(char.IsControl)&&p.Debit>=0&&p.Effects>=0&&p.Effects<=4096;
+            !p.Definition.Any(char.IsControl)&&(p.Target==null||p.Target.Length>0&&p.Target.Length<=150&&!p.Target.Any(char.IsControl))&&
+            (p.TargetGeneration==null||p.Target!=null&&NetworkCommandWire.Digest(p.TargetGeneration))&&p.Debit>=0&&p.Effects>=0&&p.Effects<=4096;
         private static string Identity(OwnerRef player,string play)=>player.Id+"/"+play;
         private Result<Unit> ValidatePayment(NetworkActionContext<Payment> command)
         {
@@ -70,13 +73,13 @@ namespace Aura.Core.Combat.Cards
                 command.IntentId!="card-pay/"+p.Play+"/"+p.Effects || transport?.CurrentMembership.Members.Contains(command.Player.Id)!=true)
                 return CostLedger.Fail(CoreErrorCode.NotAuthorized,"The payment evidence is outside the authenticated actor's current battle.");
             var key=(command.Scope,Identity(command.Player,p.Play));
-            if(publicRows.TryGetValue(key,out var old) && (old.Definition!=p.Definition || old.Paid!=p.Debit || old.Delayed!=p.Delayed))
+            if(publicRows.TryGetValue(key,out var old) && (old.Definition!=p.Definition || old.Paid!=p.Debit || old.Delayed!=p.Delayed||old.TargetInstance!=p.Target||old.TargetGeneration!=p.TargetGeneration))
                 return CostLedger.Fail(CoreErrorCode.Conflict,"The original accepted card or debit differs.");
             return CostLedger.Ok();
         }
         private Result<string> AcceptPayment(IStagingContext stage,NetworkActionContext<Payment> c)
         {
-            var p=c.Payload;var key=(c.Scope,Identity(c.Player,p.Play));var row=new PublicCardPlay(c.Player,p.Play,p.Definition,p.Debit,p.Effects,p.Delayed);
+            var p=c.Payload;var key=(c.Scope,Identity(c.Player,p.Play));var row=new PublicCardPlay(c.Player,p.Play,p.Definition,p.Debit,p.Effects,p.Delayed,p.Target,p.TargetGeneration);
             var staged=operations.StageMemory(networkOwner!,stage,"combat/public-card/"+key.Item2,()=>ValidatePayment(c),()=>
             {
                 if(!publicRows.TryGetValue(key,out var old)||old.ExecutedEffects<p.Effects)publicRows[key]=row;
@@ -86,10 +89,10 @@ namespace Aura.Core.Combat.Cards
         private void Publish(PlayAttempt attempt)
         {
             var b=attempt.Battle;
-            var p=new Payment{Play=attempt.Play,Definition=attempt.Definition,Debit=attempt.Debit,Effects=attempt.Steps.Count,Delayed=attempt.Delayed};
+            var p=new Payment{Play=attempt.Play,Definition=attempt.Definition,Debit=attempt.Debit,Effects=attempt.Steps.Count,Delayed=attempt.Delayed,Target=attempt.Target,TargetGeneration=attempt.TargetGeneration};
             if(transport==null || !transport.CurrentMembership.Connected || transport.CurrentMembership.IsHost)
             {
-                publicRows[(b.Scope,Identity(b.Owner,p.Play))]=new PublicCardPlay(b.Owner,p.Play,p.Definition,p.Debit,p.Effects,p.Delayed);
+                publicRows[(b.Scope,Identity(b.Owner,p.Play))]=new PublicCardPlay(b.Owner,p.Play,p.Definition,p.Debit,p.Effects,p.Delayed,p.Target,p.TargetGeneration);
                 transport?.ProjectionsChanged();return;
             }
             if(transport.CurrentMembership.LocalMember!=b.Owner.Id)return;
@@ -117,7 +120,7 @@ namespace Aura.Core.Combat.Cards
             }
         }
         private IReadOnlyDictionary<string,string> PublicSnapshot(ScopeRef scope)=>publicRows.Where(p=>p.Key.Item1.Equals(scope)).ToDictionary(p=>p.Key.Item2,p=>
-            new JObject{["actor"]=p.Value.Player.Id,["play"]=p.Value.PlayId,["definition"]=p.Value.Definition,["paid"]=p.Value.Paid,["effects"]=p.Value.ExecutedEffects,["delayed"]=p.Value.Delayed}.ToString(Formatting.None));
+            new JObject{["actor"]=p.Value.Player.Id,["play"]=p.Value.PlayId,["definition"]=p.Value.Definition,["paid"]=p.Value.Paid,["effects"]=p.Value.ExecutedEffects,["delayed"]=p.Value.Delayed,["target"]=p.Value.TargetInstance,["targetGeneration"]=p.Value.TargetGeneration}.ToString(Formatting.None));
         private void ApplyPublic(ScopeRef scope,IReadOnlyDictionary<string,string?> delta)
         {
             if(scope.Kind!=ScopeKind.Battle)return;
@@ -126,9 +129,9 @@ namespace Aura.Core.Combat.Cards
             {
                 if(pair.Value==null){changes.Add((pair.Key,null));continue;}
                 var data=JObject.Parse(pair.Value);var p=new Payment{Play=(string)data["play"]!,Definition=(string)data["definition"]!,Debit=(int)data["paid"]!,
-                    Effects=(int)data["effects"]!,Delayed=(bool)data["delayed"]!};string member=(string)data["actor"]!;
+                    Effects=(int)data["effects"]!,Delayed=(bool)data["delayed"]!,Target=(string?)data["target"],TargetGeneration=(string?)data["targetGeneration"]};string member=(string)data["actor"]!;
                 if(!ValidPayment(p)||string.IsNullOrWhiteSpace(member)||member+"/"+p.Play!=pair.Key)throw new InvalidOperationException("Invalid host public card summary.");
-                changes.Add((pair.Key,new PublicCardPlay(new OwnerRef(OwnerKind.Player,member),p.Play,p.Definition,p.Debit,p.Effects,p.Delayed)));
+                changes.Add((pair.Key,new PublicCardPlay(new OwnerRef(OwnerKind.Player,member),p.Play,p.Definition,p.Debit,p.Effects,p.Delayed,p.Target,p.TargetGeneration)));
             }
             foreach(var c in changes)if(c.value==null)publicRows.Remove((scope,c.key));else publicRows[(scope,c.key)]=c.value;
         }

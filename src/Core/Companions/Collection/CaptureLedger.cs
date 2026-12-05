@@ -1,0 +1,119 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using Aura.Core.Api.Companions;
+using Aura.Core.State.Transactions;
+using Aura.Foundation.Storage;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+
+namespace Aura.Core.Companions.Collection
+{
+    internal sealed class CaptureOrder
+    {
+        public string Id="",Operation="",Intent="",Save="",Host="",Player="",Policy="",Signature="",Collection="",Target="",Species="",Individual="",Battle="",Native="",Reason="";
+        public string Variant="";
+        public string? Play;
+        public string Work="reserve";
+        public long Admission,ExpectedRevision,FileRevision,Deadline,RetiredAt;
+        public int BaseChance,Bonus,Budget,SuccessCost,FailureCost,Chance,Cost;
+        public int WorldEpoch;
+        public int? Roll;
+        public bool Passed,StartedRemoval,Retired,Wave,Victory,FileSettled,ReleaseRequired;
+        public CaptureStatus Status;
+        internal CaptureOrder Copy()=>(CaptureOrder)MemberwiseClone();
+        internal bool HoldsTarget=>!Retired&&(Work=="reserve"||Status==CaptureStatus.AwaitingIndividual||Status==CaptureStatus.AwaitingRetirement||Passed&&(Status==CaptureStatus.NeedsReconciliation||Status==CaptureStatus.ReleasingSlot));
+        internal CaptureReceipt Receipt()=>new CaptureReceipt(Id,Operation,Policy,Collection,Target,Individual,Status,Chance,Roll,Cost,Play,Admission,FileRevision,Wave,Victory,Reason);
+    }
+    internal sealed class CaptureBook
+    {
+        public string Save="",Host="",Salt="";
+        public Dictionary<string,CaptureOrder> Orders=new Dictionary<string,CaptureOrder>(StringComparer.Ordinal);
+        [JsonIgnore] internal string Digest="";
+    }
+    internal sealed class FileAttempt
+    {
+        public string Host="",Save="",Player="",Capture="",Stage="",Error="";
+        public int Used;
+        public long RetryAfter;
+        public bool Permanent;
+        [JsonIgnore] internal string Digest="";
+    }
+    internal sealed class ReplicaRetirement
+    {
+        public string Save="",Host="",Target="",Battle="",Instance="",Species="",Variant="",Receipt="";
+        internal static ReplicaRetirement From(CaptureOrder order)=>new ReplicaRetirement{Save=order.Save,Host=order.Host,Target=order.Target,Battle=order.Battle,
+            Instance=order.Native,Species=order.Species,Variant=order.Variant,Receipt=CaptureLedger.Key("replica",order.Id,order.Target)};
+    }
+    internal sealed class ReplicaEvidence
+    {
+        public string Player="",LocalBattle="",State="",Reason="";
+        public long Generation;
+        public ReplicaRetirement Original=new ReplicaRetirement();
+    }
+    internal sealed class CaptureLedger
+    {
+        private readonly string root;
+        internal CaptureLedger(string root)=>this.root=root;
+        internal static string Key(params string[] fields)=>AtomicFileStore.Key(new JArray(fields).ToString(Formatting.None));
+        internal static string Json(object value)=>JsonConvert.SerializeObject(value,Formatting.None);
+        internal static T Parse<T>(string json) where T:class=>OperationJournal.Parse(json).ToObject<T>()??throw new InvalidDataException("Empty capture record.");
+        internal static bool DigestId(string? id)=>id!=null&&id.Length==64&&id.All(Uri.IsHexDigit);
+        internal static string Id(string save,string player,string intent)=>Key(save,player,intent);
+        private string PathFor(string role,params string[] identity)=>AtomicFileStore.Resolve(root,"Capture/"+role+"/"+Key(identity).Substring(0,40)+".json");
+        private static T? Read<T>(string path,out string digest) where T:class
+        {
+            digest="";byte[] bytes;
+            try{bytes=File.ReadAllBytes(path);}catch(FileNotFoundException){return null;}catch(DirectoryNotFoundException){return null;}
+            var envelope=OperationJournal.Parse(AtomicFileStore.ReadUtf8(bytes)) as JObject;
+            if(envelope?["schema"]?.Type!=JTokenType.Integer||(int)envelope["schema"]! !=1||envelope["body"] is not JObject body||
+                (string?)envelope["digest"]!=AtomicFileStore.Key(body.ToString(Formatting.None)))throw new InvalidDataException("Capture journal checksum or schema differs: "+path);
+            digest=AtomicFileStore.Digest(bytes);return body.ToObject<T>()??throw new InvalidDataException("Empty capture journal body.");
+        }
+        private static string Write(string path,string expected,object value)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            using var lease=new FileStream(Path.ChangeExtension(path,".lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);
+            if(AtomicFileStore.Fingerprint(path)!=expected)throw new IOException("The recorded capture participant changed. Read its original decisions again.");
+            var body=JObject.FromObject(value);var envelope=new JObject{["schema"]=1,["digest"]=AtomicFileStore.Key(body.ToString(Formatting.None)),["body"]=body};
+            var bytes=AtomicFileStore.Utf8(envelope.ToString(Formatting.None));AtomicFileStore.Write(path,bytes);return AtomicFileStore.Digest(bytes);
+        }
+        internal CaptureBook Open(string save,string host)
+        {
+            var result=Read<CaptureBook>(PathFor("host",host,save),out var digest)??new CaptureBook{Save=save,Host=host,Salt=Guid.NewGuid().ToString("N")+Guid.NewGuid().ToString("N")};
+            if(result.Save!=save||result.Host!=host||!DigestId(result.Salt)||result.Orders==null||result.Orders.Any(p=>p.Value==null||p.Value.Id!=p.Key||
+                p.Key!=Id(save,p.Value.Player,p.Value.Intent)||p.Value.Host!=host||p.Value.Save!=save||!DigestId(p.Value.Target)||!DigestId(p.Value.Signature)||
+                p.Value.Individual!=Key(p.Value.Player,p.Value.Collection,p.Key)||!Enum.IsDefined(typeof(CaptureStatus),p.Value.Status)||p.Value.Cost<0||
+                p.Value.Roll.HasValue&&(p.Value.Roll<0||p.Value.Roll>9999||p.Value.Passed!=(p.Value.Roll<p.Value.Chance))||p.Value.Retired&&(!p.Value.Passed||p.Value.FileRevision<1)))
+                throw new InvalidDataException("Capture journal identity or participant evidence differs.");
+            result.Digest=digest;return result;
+        }
+        internal void Save(CaptureBook book)=>book.Digest=Write(PathFor("host",book.Host,book.Save),book.Digest,book);
+        internal FileAttempt ReadAttempt(CaptureOrder row,string stage)
+        {
+            var item=Read<FileAttempt>(PathFor("owner",row.Host,row.Save,row.Player,row.Id,stage),out var digest)??new FileAttempt{Host=row.Host,Save=row.Save,Player=row.Player,Capture=row.Id,Stage=stage};
+            if(item.Host!=row.Host||item.Save!=row.Save||item.Player!=row.Player||item.Capture!=row.Id||item.Stage!=stage||item.Used<0||item.Used>3)throw new InvalidDataException("Original file retry evidence differs.");
+            item.Digest=digest;return item;
+        }
+        internal void Save(FileAttempt item)=>item.Digest=Write(PathFor("owner",item.Host,item.Save,item.Player,item.Capture,item.Stage),item.Digest,item);
+        internal void RecordReplica(ReplicaEvidence evidence)
+        {
+            var orig=evidence.Original;string path=PathFor("replica",orig.Host,orig.Save,evidence.Player,orig.Target);
+            var old=Read<ReplicaEvidence>(path,out string previous);
+            if(old!=null&&(old.Player!=evidence.Player||Json(old.Original)!=Json(orig)))throw new InvalidDataException("Conflicting replica retirement record.");
+            if(old==null||Json(old)!=Json(evidence))Write(path,previous,evidence);
+        }
+        // The per-save secret was persisted when the host accepted the request. Replaying after a lost commit produces the same unbiased draw.
+        internal static int Roll(CaptureBook book,string operation)
+        {
+            using var mac=new HMACSHA256(AtomicFileStore.Utf8(book.Salt));
+            for(int block=0;;block++)
+            {
+                var bytes=mac.ComputeHash(AtomicFileStore.Utf8(operation+"/"+block.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+                for(int i=0;i<bytes.Length;i+=2){int n=(bytes[i]<<8)|bytes[i+1];if(n<60000)return n%10000;}
+            }
+        }
+    }
+}

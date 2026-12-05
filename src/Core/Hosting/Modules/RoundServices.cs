@@ -18,6 +18,8 @@ using Aura.Core.Adventure.Events;
 using Aura.Core.Adventure.Map;
 using Aura.Core.Adventure.Modes;
 using Aura.Core.Adventure.SharedInventory;
+using Aura.Core.Companions;
+using Aura.Core.Companions.Collection;
 using Aura.Core.Api.Adventure.Events;
 using Aura.Core.Api.Adventure.Map;
 using Aura.Core.Api.Adventure.Modes;
@@ -55,6 +57,9 @@ namespace Aura.Core.Hosting.Modules
         internal readonly AdventureMapService Map;
         internal readonly AdventureModeService Modes;
         internal readonly SharedInventoryService SharedInventory;
+        internal readonly CompanionProjectionService Projections;
+        internal readonly CompanionCollectionService Collections;
+        internal readonly CompanionCaptureService Captures;
         internal readonly NetworkActionService NetworkActions;
         internal readonly ConsistencyService Consistency;
         internal readonly SettingsService Settings;
@@ -88,6 +93,12 @@ namespace Aura.Core.Hosting.Modules
             Cards.AttachNetwork(NetworkActions);
             Effects = new CombatEffectsService(Scopes, Operations, Registrations, Random, log);
             Simulation = new SimulationService(Scopes);
+            var combatFacts=Effects.Bind(host);
+            Projections=new CompanionProjectionService(Scopes,Operations,combatFacts.GetCombatSnapshot);
+            Collections=new CompanionCollectionService(Scopes,Files,Operations,log);
+            Captures=new CompanionCaptureService(Scopes,Operations,NetworkActions,Collections,combatFacts,Cards.Bind(host),dataRoot,log);
+            Cards.TargetedEffectResolved+=Captures.ObservePlayedCard;
+            Cards.IdentifyTargetGeneration=Captures.IdentifyTarget;
             Events = new AdventureEventService(Scopes, Registrations, Operations, NetworkActions, dataRoot, log);
             Map = new AdventureMapService(Scopes, Registrations, Operations, host, NetworkActions, log);
             Modes = new AdventureModeService(Scopes, Registrations, Operations, host, dataRoot, log);
@@ -153,6 +164,7 @@ namespace Aura.Core.Hosting.Modules
             NetworkActions.RecoverAuthorized();
             foreach (var module in modules.ToArray()) Operations.RecoverAuthorized(module);
             Settings.RefreshProfile();
+            Collections.RecoverProfile();
         }
 
         // A provider can annotate the Core descriptor. The host still owns the actual battle and its level.
@@ -207,6 +219,11 @@ namespace Aura.Core.Hosting.Modules
             Content.ResourcesChanged -= Consistency.RefreshLocal;
             Consistency.LeaveRoom();
             Events.Close();
+            Projections.Close();
+            Cards.TargetedEffectResolved-=Captures.ObservePlayedCard;
+            Cards.IdentifyTargetGeneration=null;
+            Captures.Close();
+            Collections.Close();
             Map.Close();
             Modes.Close();
             SharedInventory.Close();

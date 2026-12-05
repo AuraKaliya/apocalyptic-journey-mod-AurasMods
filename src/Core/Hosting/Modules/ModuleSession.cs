@@ -15,6 +15,7 @@ using Aura.Core.Api.Adventure.Events;
 using Aura.Core.Api.Adventure.Map;
 using Aura.Core.Api.Adventure.Modes;
 using Aura.Core.Api.Adventure.SharedInventory;
+using Aura.Core.Api.Companions;
 using Aura.Core.Api.Settings;
 using Aura.Core.Api.Networking;
 using Aura.Core.Api.Networking.Consistency;
@@ -45,6 +46,9 @@ namespace Aura.Core.Hosting.Modules
             ["Adventure.Map"] = typeof(IMapApi),
             ["Adventure.Modes"] = typeof(IAdventureModeApi),
             ["Adventure.SharedInventory"] = typeof(ISharedInventoryApi),
+            ["Companions.Projection"] = typeof(ICompanionProjectionApi),
+            ["Companions.Collection"] = typeof(ICompanionCollectionApi),
+            ["Companions.Capture"] = typeof(ICompanionCaptureApi),
             ["Networking.Actions"] = typeof(INetworkActionApi),
             ["Networking.Consistency"] = typeof(IRoomConsistencyApi),
             ["Settings.Personal"] = typeof(ISettingsApi),
@@ -84,6 +88,9 @@ namespace Aura.Core.Hosting.Modules
                 [typeof(IMapApi)] = world.Map.Bind(access),
                 [typeof(IAdventureModeApi)] = world.Modes.Bind(access),
                 [typeof(ISharedInventoryApi)] = world.SharedInventory.Bind(access),
+                [typeof(ICompanionProjectionApi)] = world.Projections.Bind(access),
+                [typeof(ICompanionCollectionApi)] = world.Collections.Bind(access),
+                [typeof(ICompanionCaptureApi)] = world.Captures.Bind(access),
                 [typeof(ISettingsApi)] = world.Settings.Bind(access),
                 [typeof(IChoiceApi)] = world.Choices.Bind(access),
                 [typeof(IViewApi)] = world.Views.Bind(access),

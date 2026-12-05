@@ -81,6 +81,8 @@ namespace Aura.Core.Hosting.Modules
                 services.Rewards.AttachNative();
                 services.Shops.AttachNative();
                 services.AttachCombat();
+                services.Projections.AttachNative();
+                services.Captures.AttachNative();
                 services.Modes.AttachNative();
                 services.Map.AttachNative();
                 services.Events.AttachNative();
