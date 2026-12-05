@@ -1,0 +1,5 @@
+# Published JSON is fingerprinted byte for byte by the resource manager.
+src/resource/**/Resources/**/*.json text eol=lf
+# These two originals were registered with CRLF before the repository fixed its checkout format.
+src/resource/Terrias/Resources/Familiars/Growth.json text eol=crlf
+src/resource/Terrias/Resources/Companions/spirit-artifacts.json text eol=crlf
