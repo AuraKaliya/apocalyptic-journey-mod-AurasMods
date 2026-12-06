@@ -36,7 +36,7 @@ internal sealed partial class WorkshopPanel
     private void DrawExchange(List<ViewComponent> rows)
     {
         if(workshop is not IWorkshopExchangeApi)return;
-        rows.Add(Button("ChooseWorkFile","导入作品或旧设计稿库",workPicker==null&&!dirty));
+        rows.Add(Button("ChooseWorkFile","导入作品或旧设计稿库",!dirty));
         if(importFile==null)return;
         rows.Add(Label("FileDigest","文件 SHA-256　"+importFile.Sha256));
         rows.Add(Input("ImportAs",importAs,"另存草稿 ID（留空沿用原 ID）"));
@@ -77,7 +77,6 @@ internal sealed partial class WorkshopPanel
         if(key=="ChooseWorkFile")
         {
             if(dirty)return Message("请先保存当前编辑，或在作品信息页放弃编辑。");
-            if (workPicker != null) return Message("正在选择作品文件。");
             var original = scopes.LocalPlayer;
             var selected=api.ChooseWorkFile(result=>
             {

@@ -64,7 +64,7 @@ namespace AuraTools.Presentation
                 Button("White", "白色"), Button("Black", "黑色"), Button("Erase", "橡皮")));
             if (workshop is IWorkshopImageFiles)
             {
-                rows.Add(Row("Files", Button("ChooseReference", "选择参考图", choosing == null), Button("ExportPng", "导出 PNG 序列")));
+                rows.Add(Row("Files", Button("ChooseReference", "选择参考图"), Button("ExportPng", "导出 PNG 序列")));
                 if (reference != null)
                 {
                     rows.Add(Row("Reference", Button("MoveReference", "拖动参考图", tool != ArtTool.Move), Button("CenterReference", "居中"), Button("RemoveReference", "移除参考图")));

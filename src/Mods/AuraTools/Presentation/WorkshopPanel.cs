@@ -83,10 +83,11 @@ namespace AuraTools.Presentation
                 if (kind == WorkKind.Card && workshop is IWorkshopEditHistoryApi)
                     rows.Add(Button("ResumeEditor", "继续上次卡牌编辑", !dirty));
                 rows.Add(Input("WorkId", newId, "新作品 ID")); rows.Add(Button("New", "新建草稿", newId.Trim().Length != 0));
+                DrawLegacyEditor(rows);
                 DrawExchange(rows);
                 if (kind == WorkKind.PixelEmoji && workshop is IWorkshopImageFiles)
                 {
-                    rows.Add(Button("ChooseLegacy", "打开旧表情库", choosingLibrary == null && !dirty));
+                    rows.Add(Button("ChooseLegacy", "打开旧表情库", !dirty));
                     for (int i = 0; i < legacy.Count; i++)
                         rows.Add(legacy[i].Draft != null ? Button("Legacy/" + i, "导入　" + legacy[i].Name, !dirty) :
                             Label("LegacyIssue." + i, legacy[i].Name + "　" + legacy[i].Issue));
@@ -177,13 +178,14 @@ namespace AuraTools.Presentation
                     var checkpoint = CheckpointWork();
                     if (!checkpoint.IsSuccess) return checkpoint;
                 }
-                CloseExchange();
+                CloseExchange(); ClearLegacyEditor();
                 choosing?.Dispose(); choosing = null; choosingLibrary?.Dispose(); choosingLibrary = null;
                 visible = false; return Refresh();
             }
             if (!visible || !scopes.HasLocalPlayer || !author.Equals(scopes.LocalPlayer) || choices.HasPendingInput)
                 return Result<Unit>.Failure(CoreErrorCode.NotAuthorized, "此输入已失去原玩家、当前面板或选择资格。");
             string key = action.Key, value = action.Value ?? "";
+            if (key.StartsWith("OldEditor.",StringComparison.Ordinal)) return LegacyEditorAction(key);
             if (key == "ResumeEditor") return ResumeEditor();
             if (key == "WorkUndo" || key == "WorkRedo") return MoveWorkHistory(key == "WorkRedo");
             if (key == "Diagram" && action.Diagram != null) return OnDiagram(action.Diagram);
@@ -312,7 +314,7 @@ namespace AuraTools.Presentation
         }
         private static bool Index(string key, string prefix, int count, out int index)
         { index = -1; return key.StartsWith(prefix, StringComparison.Ordinal) && int.TryParse(key.Substring(prefix.Length), out index) && index >= 0 && index < count; }
-        private void ClearEditor() { CloseExchange(); editing = null; recoveredView = null; copiedFragment = ""; choosingLibrary?.Dispose(); choosingLibrary = null; legacy = Array.Empty<LegacyEmojiDraft>(); ResetArtEditor(); ResetGraphEditor(); visible = false; draft = null; author = null; dirty = false; page = Page.Library; status = ""; browser.Clear(); previewUnits.Clear(); }
+        private void ClearEditor() { CloseExchange(); ClearLegacyEditor(); editing = null; recoveredView = null; copiedFragment = ""; choosingLibrary?.Dispose(); choosingLibrary = null; legacy = Array.Empty<LegacyEmojiDraft>(); ResetArtEditor(); ResetGraphEditor(); visible = false; draft = null; author = null; dirty = false; page = Page.Library; status = ""; browser.Clear(); previewUnits.Clear(); }
         public void Dispose() { ClearEditor(); watch?.Dispose(); watch = null; }
     }
 }

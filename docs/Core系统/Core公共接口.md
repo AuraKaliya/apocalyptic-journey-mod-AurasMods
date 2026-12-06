@@ -1008,3 +1008,7 @@ Companions.FamiliarTraining 提供 IFamiliarTrainingApi。提供者登记已发�
 `IWorkshopEditHistoryApi` 是 `IWorkshopApi` 的可选接口。OpenEditor 以本人的实际草稿为基准。ResumeLastEditor 可找到本提供者、本人、对应作品类型的上次编辑，即使新作品尚未正式保存。返回的 WorkEditSession 携带编辑修订、正式草稿修订、当前内容、撤销和重做资格、保存差异及视图。RecordEdit 只在内容实际变化时追加一步。移动历史由 Core 核对本人、作品与原编辑修订，重新核对目标快照摘要后切换。MoveHistory 以及 SaveEditor 均以已接受的检查点为准。陈旧编辑单可从同一工作区重新打开。
 
 编辑历史由 Core 的个人系统文件持有，记录整件内容（属性、节点、组、连线、图像、依赖）、保存基准及最多各 40 步的撤销和重做，重复内容按摘要共用。视口、选区和临时输入随工作区保存在本机。首次建立草稿时，SaveEditor 将作品、索引及编辑基准放在同一事务核准；已有草稿按其原修订保存。正式草稿以修订与保存基准摘要共同识别，工作区以修订与整份原文摘要共同识别。其他分支恢复到相同修订时仍可识别并保留双方。历史提交回执仅在每份目标的实际修订和正文同时匹配后采用。若其他编辑者已经保存，旧窗口返回修订冲突，仍可查看私有历史并显式放弃。DiscardEditor 清除这份私有编辑记录。ImportEditor 只接受本人选定的空闲新作品身份，输入是已解码的当前作品、基准、两栈及视图，可以复用正常编辑、保存和撤销流程。受管发布原件及队友订阅有各自独立的身份。
+
+### 从原卡牌编辑记录恢复本人工作区
+
+`IWorkshopLegacyEditorApi.ChooseLegacyEditor` 让当前本机作者选择旧 `CustomCardEditor.json`。成功结果给出来源 SHA-256、修订、原作品、保存基线、两份有序的撤销与重做状态，以及原选区、坐标和未提交字段。读取空会话时作品为空。由本人确认新作品 ID 后，`IWorkshopEditHistoryApi.ImportEditor` 把这些状态写入该身份的私有工作区。选择文件与预览不产生正式草稿或发布版本。旧剪贴的图经 `IWorkshopBlueprintEditingApi.PasteNodes` 的同一入口转换。[旧卡牌编辑记录恢复](../AuraTools功能/旧卡牌编辑记录恢复.md)
