@@ -40,7 +40,12 @@ namespace Aura.Stage03.Tests
             round.Start(paths,Write,new ContentContractChecks.FixtureHost(readPublishedTables: true));
             try
             {
-                if(log.Count(l=>l.Contains("event=module.activated "))!=4)throw new Exception("Four packages must activate.");
+                foreach (var package in paths)
+                {
+                    var provider = Path.GetFileName(package);
+                    if (log.Count(line => line == $"event=module.activated provider={provider} module=Runtime") != 1)
+                        throw new Exception($"Expected one active Runtime module for {provider}.");
+                }
                 var session=(ICoreSession)AppDomain.CurrentDomain.GetData("Aura.Stage03.AtlasA.Session")!;
                 var scope=session.GetScope(ScopeKind.Runtime,null,OwnerRef.System).Value;
                 var manifest=session.GetService<IResourceApi>().Value.GetPublishedManifest(scope).Value;

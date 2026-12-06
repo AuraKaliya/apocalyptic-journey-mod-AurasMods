@@ -1,7 +1,5 @@
 using System;
-using System.IO;
 using System.Linq;
-using System.Reflection;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Operations;
 using Aura.Core.Api.Presentation;
@@ -26,12 +24,10 @@ namespace Aura.Stage03.Tests
             foreach(var kind in new[]{ScopeKind.Runtime,ScopeKind.Adventure,ScopeKind.Battle})
                 Ok(live.RegisterSetting(new SettingSpec(kind.ToString(),kind.ToString(),SettingValueKind.Integer,"0",
                     writer:SettingWriter.Host,requiredScope:kind)));
-            var assembly=Assembly.Load("AuraTools.Runtime");
-            var type=assembly.GetType("AuraTools.Presentation.SettingsPanel",true)!;
-            var panel=(IDisposable)Activator.CreateInstance(type,BindingFlags.Instance|BindingFlags.NonPublic,null,new object[]{ui},null)!;
+            var module = new AuraTools.AuraToolsModule();
             try
             {
-                Ok((Result<Unit>)type.GetMethod("Register",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(panel,null)!);
+                Ok(module.Activate(ui));
                 var journey=world.Scopes.Open(ScopeKind.Adventure,runtime,OwnerRef.System,"the-adventure");
                 var fight=world.Scopes.Open(ScopeKind.Battle,journey,OwnerRef.System,"the-battle");
                 ViewHost.Instance At(ViewSurface surface,string name) => Ok(world.Views.Mount(world.Views.Visible(surface).Single(v=>v.Id.LocalId==name),runtime));
@@ -59,7 +55,7 @@ namespace Aura.Stage03.Tests
                 Ok(world.Views.Input(Current(),"Close"));
                 Require(Current().Root.Kind==ComponentKind.Hidden,"Actual settings close did not release its visible model.");
             }
-            finally { panel.Dispose();ui.Close();provider.Close();world.Close(); }
+            finally { module.Deactivate(ModuleStopReason.Reload);ui.Close();provider.Close();world.Close(); }
         }
     }
 }

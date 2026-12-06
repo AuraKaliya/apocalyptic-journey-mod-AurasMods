@@ -10,6 +10,13 @@ namespace Aura.Stage02.Tests
 {
     internal static class ProviderChecks
     {
+        private static void RequireRuntime(List<string> logs, params string[] providers)
+        {
+            foreach (var provider in providers)
+                StateContractChecks.Require(logs.Count(line => line == $"event=module.activated provider={provider} module=Runtime") == 1,
+                    $"Expected one active Runtime module for {provider}");
+        }
+
         internal static void Legacy(string root)
         {
             var logs = new List<string>();
@@ -22,7 +29,7 @@ namespace Aura.Stage02.Tests
                 var reference = product.GetReferencedAssemblies().Single(a => a.Name == "Aura.Core.Api");
                 StateContractChecks.Require(reference.Version == new Version(0,1,0,0) &&
                     typeof(ICoreModule).Assembly.GetName().Version! > reference.Version, "Original SDK binary was not exercised");
-                StateContractChecks.Require(logs.Count(l => l.Contains("event=module.activated "))==2,"Both old and new providers must activate");
+                RequireRuntime(logs, "Terrias", "AuraTools");
             }
             finally { round.Stop(Log); }
         }
@@ -38,7 +45,7 @@ namespace Aura.Stage02.Tests
             round.Start(packages, Log);
             try
             {
-                StateContractChecks.Require(logs.Count(l => l.Contains("event=module.activated ")) == 4, "Four packaged modules must activate");
+                RequireRuntime(logs, "Terrias", "AuraTools", "StudyLedger", "StudyObserver");
                 var world = (RoundServices)typeof(ModuleRound).GetField("services", BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(round)!;
                 var adventure = world.Scopes.Open(ScopeKind.Adventure, world.Scopes.Root, OwnerRef.System, "study", "RoleTable.Listen");
                 foreach (var level in new[]{"level_10044","level_10045"})

@@ -52,8 +52,13 @@ namespace Aura.Core.Simulation
         private readonly Dictionary<ScopeRef, (string fingerprint, long revision)> revisions = new Dictionary<ScopeRef, (string, long)>();
 
         internal SimulationService(ScopeCatalog scopes, ISimulationSource? source = null)
-        { this.scopes = scopes; this.source = source; scopes.Released += CloseScope; scopes.Changed += ObserveSampleBattle; }
-        internal void AttachNative(ISimulationSource native) => source = native;
+        { this.scopes = scopes; this.source = source; scopes.Released += CloseScope; }
+        internal void AttachNative(ISimulationSource native)
+        {
+            source = native;
+            scopes.Changed -= ObserveSampleBattle;
+            scopes.Changed += ObserveSampleBattle;
+        }
         internal ISimulationApi Bind(SessionAccess access) => new Api(this, access);
         private void CloseScope(ScopeRef scope) => revisions.Remove(scope);
         internal void Close() { scopes.Changed -= ObserveSampleBattle; scopes.Released -= CloseScope; sampleScenes.Clear(); revisions.Clear(); source = null; }

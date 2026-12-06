@@ -25,7 +25,7 @@ internal static partial class OlimyaGold
         var entries=new List<(ContentKind Kind,string File,string Id)>{
             (ContentKind.Career,"olimya","olimya"),(ContentKind.Role,"olimya","olimya"),
             (ContentKind.Card,"olimya","olimya_golden_touch"),(ContentKind.CardPack,"terrias","cardpack_false_gold_dream"),
-            (ContentKind.Keyword,"terrias","gold_dream_keyword")};
+            (ContentKind.Enchantment,"terrias","gold_dream_keyword")};
         var statuses=new[]{Mark,False}.Concat(Due).Concat(Tiers).ToArray();
         entries.AddRange(Deck.Select(id=>(ContentKind.Card,"terrias",id)));
         entries.AddRange(statuses.Select(id=>(ContentKind.Buff,"terrias",id.Substring(Row.Length))));

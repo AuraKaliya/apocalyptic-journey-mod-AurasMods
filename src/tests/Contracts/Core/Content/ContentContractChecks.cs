@@ -285,31 +285,41 @@ namespace Aura.Stage03.Tests
                 {
                     if (readPublishedTables)
                     {
-                        foreach (var row in ReadCards(pkg)) { Live[row.Id] = row.Fields; yield return row; }
+                        foreach (var row in ReadPublishedTables(pkg))
+                        {
+                            if (row.Kind == ContentKind.Card) Live[row.Id] = row.Fields;
+                            yield return row;
+                        }
                         continue;
                     }
                     string id=pkg.Folder+"_Atlas_Brush"; var fields=Fields("Id",id,"Name","绘图笔","Rarity","1");
                     Live[id]=fields; yield return new NativeDefinition(ContentKind.Card,id,ContentSource.Package,pkg.Provider,fields);
                 }
             }
-            private static IEnumerable<NativeDefinition> ReadCards(ContentPackage package)
+            private static IEnumerable<NativeDefinition> ReadPublishedTables(ContentPackage package)
             {
                 var game = Assembly.Load("Witch.Core");
                 var readerType = game.GetType("ExcelTableReader", true)!;
                 var reader = FormatterServices.GetUninitializedObject(readerType);
                 var dataType = game.GetType("GameConfigData", true)!;
-                object? combined = null;
-                foreach (string directory in new[] { "Data/Card/", "Text/Card/" })
-                    foreach (var file in package.Files.Where(p => p.Key.StartsWith(directory, StringComparison.Ordinal) && p.Key.EndsWith(".csv", StringComparison.OrdinalIgnoreCase)).OrderBy(p => p.Key, StringComparer.Ordinal))
-                    {
-                        using var table = (DataTable)readerType.GetMethod("ReadCsvWindows")!.Invoke(reader, new object[] { file.Value.FullPath })!;
-                        string prefix = package.Folder + "_" + Path.GetFileNameWithoutExtension(file.Key);
-                        var part = Activator.CreateInstance(dataType, new object[] { table, prefix });
-                        combined = dataType.GetMethod("Concat")!.Invoke(null, new[] { combined, part });
-                    }
-                if (combined == null) yield break;
-                var rows = (Dictionary<string, Dictionary<string, string>>)dataType.GetField("dataDic")!.GetValue(combined)!;
-                foreach (var row in rows) yield return new NativeDefinition(ContentKind.Card, row.Key, ContentSource.Package, package.Provider, row.Value);
+                var tables = (Array)typeof(GameContentBoundary).GetField("Tables", BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null)!;
+                foreach (System.Runtime.CompilerServices.ITuple mapping in tables)
+                {
+                    var kind = (ContentKind)mapping[0]!;
+                    var folder = (string)mapping[2]!;
+                    object? combined = null;
+                    foreach (string directory in new[] { $"Data/{folder}/", $"Text/{folder}/" })
+                        foreach (var file in package.Files.Where(p => p.Key.StartsWith(directory, StringComparison.Ordinal) && p.Key.EndsWith(".csv", StringComparison.OrdinalIgnoreCase)).OrderBy(p => p.Key, StringComparer.Ordinal))
+                        {
+                            using var table = (DataTable)readerType.GetMethod("ReadCsvWindows")!.Invoke(reader, new object[] { file.Value.FullPath })!;
+                            string prefix = package.Folder + "_" + Path.GetFileNameWithoutExtension(file.Key);
+                            var part = Activator.CreateInstance(dataType, new object[] { table, prefix });
+                            combined = dataType.GetMethod("Concat")!.Invoke(null, new[] { combined, part });
+                        }
+                    if (combined == null) continue;
+                    var rows = (Dictionary<string, Dictionary<string, string>>)dataType.GetField("dataDic")!.GetValue(combined)!;
+                    foreach (var row in rows) yield return new NativeDefinition(kind, row.Key, ContentSource.Package, package.Provider, row.Value);
+                }
             }
             public bool Cached(ContentKind kind,string id)=>Live.ContainsKey(id);
             public (bool?,bool?) Admission(ContentKind kind,string id,IReadOnlyDictionary<string,string> fields)=>(true,true);

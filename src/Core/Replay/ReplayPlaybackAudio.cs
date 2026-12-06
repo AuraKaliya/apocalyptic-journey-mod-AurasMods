@@ -41,6 +41,7 @@ namespace Aura.Core.Replay
         }
         public void Dispose()
         {
+            if (output is null && legacyClip is null) return;
             if(output!=null){foreach(var source in playing.Values)if(source!=null)source.Stop();UnityEngine.Object.Destroy(output);}
             if(legacyClip!=null)UnityEngine.Object.Destroy(legacyClip);legacyClip=null;
             output=null;playing.Clear();
