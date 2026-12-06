@@ -27,8 +27,43 @@ namespace Aura.Stage05.Tests
             Evidence(Path.Combine(extended,"wal"));
             Console.WriteLine("shop assertions: materialized price, inventory, refresh, native prompts, protected edits, frozen options, crash evidence, durable continuations and long Unity Mono paths");
         }
+        private static void RestoredSaleIdentity()
+        {
+            var vars=new Dictionary<string,string>{{"Id","projection"},{"InstanceID","physical"},{"Tag","Burnout"}};
+            var row=new Dictionary<string,string>
+            {
+                ["Id"]="projection",
+                ["InitScript"]=@"self.Vars:set_Item(""BaseScript"", ""CommonCardItem""); self.Vars:set_Item(""CanSelf"", ""True"");"
+            };
+            var sale=new MarketSale{Action="sell-card",Definition="projection",Physical="physical",
+                ItemProof=MarketSale.Contents(vars),ItemDataProof=MarketSale.Contents(row)};
+            var restored=new Dictionary<string,string>(vars) {["BaseScript"]="CommonCardItem",["CanSelf"]="True"};
+            Check(sale.ItemContents(restored,row)==sale.ItemProof && restored.Count==5 && vars.Count==3,
+                "Reopening the original sale lost its identity after native InitScript filled its own two keys.");
+            Check(MarketSale.CardContents(restored,row)==MarketSale.CardContents(vars,row),
+                "Previewing a warehouse card on just one peer changed the next quote.");
+            var oldAfterPreview=MarketSale.Contents(restored);
+            Check(MarketSale.CardContents(vars,row,oldAfterPreview)==oldAfterPreview,
+                "An older initialized quote failed to match its untouched disk copy.");
+            restored["CanSelf"]="False";
+            Check(sale.ItemContents(restored,row)!=sale.ItemProof,"A changed targeting rule was accepted as a default.");
+            restored["CanSelf"]="True";
+            restored["Tag"]="Eternal";
+            Check(sale.ItemContents(restored,row)!=sale.ItemProof,"The loader hid a changed card tag.");
+            restored["Tag"]="Burnout";
+            row["InitScript"]+=@" self.Vars:set_Item(""NeedRemove"", ""True"");";
+            restored["NeedRemove"]="True";
+            Check(MarketSale.CardContents(restored,row)==sale.ItemProof &&
+                MarketSale.CardContents(vars,row,oldAfterPreview)==oldAfterPreview,
+                "An initialized three-field card no longer matched a partial quote.");
+            row["InitScript"]+=" self:Run();";
+            sale.ItemDataProof=MarketSale.Contents(row);
+            Check(sale.ItemContents(restored,row)!=sale.ItemProof,"An unverified script was treated as a literal initializer.");
+        }
+
         private static void Orders(string root)
         {
+            RestoredSaleIdentity();
             using var f=new ShopFixture(root);var facts=new List<string>();f.RegisterFacts(facts);
             Check(Take(f.Other.GetShops(f.Adventure)).Single().Id==f.Shop.Id,"Shop objects were not shared.");
             var first=f.Quote(ShopItemKind.Card);int wallet=f.Account.Money;

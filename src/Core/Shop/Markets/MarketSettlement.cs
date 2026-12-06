@@ -90,6 +90,12 @@ internal sealed partial class PersonalMarketService
         return new PaymentView{Order=order,Save=saveIdentity(),Room=room.RoomId,Generation=room.Generation,
             OwnsAsset=order.HasAsset && role!=null && order.Holds(role)};
     }
+    private PaymentView? CurrentPayment(string player)
+    {
+        var view=NetworkServer.active?Payment(player):receivedPayment;
+        return view!=null && view.Order.Player==player && CurrentOrderView(view.Room,view.Generation,view.Save)?view:null;
+    }
+
     private IReadOnlyDictionary<string,string> ProjectPayment(ScopeRef scope,string member)
     {
         var result=new Dictionary<string,string>();
@@ -317,10 +323,10 @@ internal sealed partial class PersonalMarketService
                 }
             }
             string actor=host.LocalPlayer.Id;
-            var view=NetworkServer.active?Payment(actor):receivedPayment;
+            var view=CurrentPayment(actor);
             var role=RoleTable.Instance;var profile=GameRuntimeData.Instance;
-            if(view==null || role?.Id!=actor || profile?.PlayerId!=view.Order.Profile || view.Save!=saveIdentity())return;
-            var o=view.Order;if(o.Player!=actor)return;
+            if(view==null || role?.Id!=actor || profile?.PlayerId!=view.Order.Profile)return;
+            var o=view.Order;
             if(o.State=="AwaitingTruth")
             {
                 string stamp=o.Debit(profile);
@@ -370,7 +376,7 @@ internal sealed partial class PersonalMarketService
     private void ShowTrades(Visit visit,Offer offer,List<ViewComponent> rows)
     {
         displayed.Clear();var shelf=offer.Shelf;var c=offer.Catalog;
-        var pay=NetworkServer.active?Payment(host.LocalPlayer.Id):receivedPayment;
+        var pay=CurrentPayment(visit.Player);
         if(pay!=null)
         {
             string status=pay.Order.State switch{"AwaitingTruth"=>"等待本人真理扣付","Paid"=>"真理已付，等待原仓库入账","Delivering"=>"核对原货物及仓库",
@@ -402,7 +408,8 @@ internal sealed partial class PersonalMarketService
     }
     private Result<Unit> ClickTrade(Visit visit,string key)
     {
-        if(!displayed.TryGetValue(key,out var message) || Visible(visit) is not Offer offer || message.Offer!=offer.Visit ||
+        if(!displayed.TryGetValue(key,out var message) || !CurrentCustomer(visit,message.Profile) ||
+            Visible(visit) is not Offer offer || message.Offer!=offer.Visit ||
             message.Revision!=offer.Shelf.Revision)return Result<Unit>.Failure(CoreErrorCode.StaleRevision,"该货架报价已过期。");
         var result=SendTrade(message);if(!result.IsSuccess)IssueTrade(visit.Player,result.Error.Message);return result;
     }

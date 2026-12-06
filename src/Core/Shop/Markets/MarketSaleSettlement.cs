@@ -28,7 +28,12 @@ internal sealed partial class PersonalMarketService
     }
     private sealed class SaleView
     {
-        public string Room="",Shape="";public long Generation;public int CurrentGold;public MarketSale Sale=null!;
+        // The room and the durable wallet have different save-identity contracts.
+        // Only the room projection uses the mode's current adventure key.
+        public string AdventureKey="",Room="",Shape="";
+        public long Generation;
+        public int CurrentGold;
+        public MarketSale Sale=null!;
     }
     private readonly Dictionary<string,SaleMessage> saleButtons=new(StringComparer.Ordinal);
     private IDisposable saleProjection=null!;
@@ -113,7 +118,7 @@ internal sealed partial class PersonalMarketService
                 throw new InvalidDataException("完成交易的原角色收据已回退。");
             if(!o.Unequip)o.DiskShape(role,true);
         }
-        var room=network.CurrentMembership;return new SaleView{Room=room.RoomId,Generation=room.Generation,Sale=o,Shape=o.CurrentShape(role),CurrentGold=MarketSale.Money(role)};
+        var room=network.CurrentMembership;return new SaleView{AdventureKey=saveIdentity(),Room=room.RoomId,Generation=room.Generation,Sale=o,Shape=o.CurrentShape(role),CurrentGold=MarketSale.Money(role)};
     }
     private IReadOnlyDictionary<string,string> ProjectSale(ScopeRef scope,string member)
     {
@@ -121,11 +126,14 @@ internal sealed partial class PersonalMarketService
         try{var save=WalletNative.CurrentSave();if(save!=null&&LatestSale(save,member) is {} v)result["sale"]=JsonConvert.SerializeObject(v);}
         catch(Exception e){IssueTrade(member,e.GetBaseException().Message);}return result;
     }
+    private bool CurrentSale(SaleView view)=>CurrentOrderView(view.Room,view.Generation,view.AdventureKey);
+
     private void ReceiveSale(ScopeRef scope,IReadOnlyDictionary<string,string?> delta)
     {
         if(NetworkServer.active||!scope.Equals(Adventure)||!delta.TryGetValue("sale",out var raw))return;
         var v=raw==null?null:JsonConvert.DeserializeObject<SaleView>(raw);var room=network.CurrentMembership;
-        if(v!=null&&(v.Sale==null||v.Sale.Id!=v.Sale.Terms()||v.Sale.Player!=host.LocalPlayer.Id||v.Room!=room.RoomId||v.Generation!=room.Generation))return;
+        if(v!=null && (v.Sale==null || v.Sale.Id!=v.Sale.Terms() || v.Sale.Player!=host.LocalPlayer.Id ||
+            string.IsNullOrEmpty(v.AdventureKey) || v.Room!=room.RoomId || v.Generation!=room.Generation)) return;
         receivedSale=v;nextSale=DateTime.MinValue;Changed();
     }
     private Result<Unit> SaleAction(ScopeRef scope,string member,SaleMessage m,bool commit)

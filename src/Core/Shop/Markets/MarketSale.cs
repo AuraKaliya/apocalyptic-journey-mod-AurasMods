@@ -4,6 +4,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Aura.Core.Adventure.Wallets;
 using Aura.Core.Api.Shop;
 using Aura.Foundation.Storage;
@@ -29,10 +30,70 @@ internal sealed class MarketSale
     internal string Terms()=>Hash(Schema,Previous,Market,Save,Player,Profile,Visit,Shelf,Intent,Action,Physical,Definition,Location,ItemProof,ItemDataProof,EnchantProof,EnchantDataProof,BaseGold,QuotedMultiplier,QuotedGain);
     internal string Credit(int primary,int final)=>Hash(Id,PriceVersion,PriceBefore,Multiplier,primary,final);
     internal static string Contents(IDictionary<string,string> vars)=>Hash(vars.OrderBy(p=>p.Key,StringComparer.Ordinal).Select(p=>new[]{p.Key,p.Value}).ToArray());
-    internal static string Contents(JToken? item)
+    private static Dictionary<string,string> Variables(JToken? item)
     {
         if(item?["Vars"] is not JObject vars||vars.Properties().Any(p=>p.Value.Type!=JTokenType.String))throw new InvalidDataException("物品原变量不可核实。");
-        return Contents(vars.Properties().ToDictionary(p=>p.Name,p=>(string)p.Value!,StringComparer.Ordinal));
+        return vars.Properties().ToDictionary(p=>p.Name,p=>(string)p.Value!,StringComparer.Ordinal);
+    }
+    internal static string Contents(JToken? item)=>Contents(Variables(item));
+
+    // ICard.SetCardMsg runs InitScript again when an original card is restored.
+    // Only a literal, complete initializer can prove where the added keys came from.
+    private static readonly Regex InitializationField=new(
+        @"^self\.Vars:set_Item\(\s*""(BaseScript|CanSelf|NeedRemove)""\s*,\s*""([a-zA-Z0-9_]+)""\s*\)$",
+        RegexOptions.CultureInvariant);
+
+    internal string ItemContents(IDictionary<string,string> vars,IDictionary<string,string>? data=null)
+    {
+        string exact=Contents(vars);
+        if (exact==ItemProof || Type!=DataType.Card) return exact;
+        if (data==null)
+        {
+            var manager=GameConfigManager.Instance;
+            if(manager==null || !manager.DataConfigCache.TryGetValue(Definition,out var cached)) return exact;
+            data=cached.data;
+        }
+        return data!=null && Contents(data)==ItemDataProof ? CardContents(vars,data,ItemProof) : exact;
+    }
+
+    internal static string CardContents(IDictionary<string,string> vars,IDictionary<string,string> data,string? expected=null)
+    {
+        string exact=Contents(vars);
+        if (exact==expected || !data.TryGetValue("InitScript",out string script) || string.IsNullOrEmpty(script)) return exact;
+        var defaults=new Dictionary<string,string>(StringComparer.Ordinal);
+        foreach(var line in script.Split(';'))
+        {
+            var statement=line.Trim();
+            if(statement.Length==0)continue;
+            var match=InitializationField.Match(statement);
+            if(!match.Success)return exact;
+            string key=match.Groups[1].Value;
+            string value=match.Groups[2].Value;
+            if(!defaults.TryAdd(key,value) || vars.TryGetValue(key,out var actual) && actual!=value)return exact;
+        }
+        if(defaults.Count==0)return exact;
+        // A warehouse preview may have initialized only this player's copy. New
+        // quotes use the same canonical fields on both sides of that preview.
+        var original=new Dictionary<string,string>(vars,StringComparer.Ordinal);
+        foreach(string key in defaults.Keys)original.Remove(key);
+        string canonical=Contents(original);
+        if(expected==null || canonical==expected)return canonical;
+
+        // A historic order signed the literal values actually present at quote
+        // time. Accept only the exact old digest, including partially initialized cards.
+        var fields=defaults.ToArray();
+        // The three permitted keys bound this to seven candidate digests.
+        for(int mask=1;mask<(1<<fields.Length);mask++)
+        {
+            for(int i=0;i<fields.Length;i++)
+            {
+                var field=fields[i];
+                if((mask&(1<<i))==0)original.Remove(field.Key);
+                else original[field.Key]=field.Value;
+            }
+            if(Contents(original)==expected)return expected;
+        }
+        return exact;
     }
     internal static readonly string[] Collections={"cardList","UnCardList","relicList","WithoutArmedRelicList"};
     internal static ObservableCollection<DataConfig> Collection(RoleTable r,string name)=>name switch
@@ -42,13 +103,13 @@ internal sealed class MarketSale
         .Where(c=>c!=null&&c.InstanceID==Physical).Select(c=>(name,c))).ToArray();
     private static string Attachment(RoleTable r,string physical)=>r.enchasedDict.TryGetValue(physical,out var a)?Contents(a.Vars):"";
     private static string AttachmentData(RoleTable r,string physical)=>r.enchasedDict.TryGetValue(physical,out var a)?Contents(a.data):"";
-    internal bool IsOriginal(DataConfig item)=>item.Type==Type&&item.InstanceID==Physical&&Contents(item.Vars)==ItemProof&&Contents(item.data)==ItemDataProof;
+    internal bool IsOriginal(DataConfig item)=>item.Type==Type&&item.InstanceID==Physical&&ItemContents(item.Vars,item.data)==ItemProof&&Contents(item.data)==ItemDataProof;
     internal bool HasOriginalAttachment(RoleTable role)=>Attachment(role,Physical)==EnchantProof&&AttachmentData(role,Physical)==EnchantDataProof;
-    internal string CurrentShape(RoleTable r)=>Hash(Inventory(r).Select(x=>Hash(x.Location,Contents(x.Item.Vars))).ToArray(),Attachment(r,Physical));
+    internal string CurrentShape(RoleTable r)=>Hash(Inventory(r).Select(x=>Hash(x.Location,ItemContents(x.Item.Vars,x.Item.data))).ToArray(),Attachment(r,Physical));
     internal string CurrentShape(JToken r)
     {
         var entries=Collections.SelectMany(n=>r[n] is JArray list?list.Where(x=>(string?)x["Vars"]?["InstanceID"]==Physical)
-            .Select(x=>Hash(n,Contents(x))):throw new InvalidDataException("原库存没有本人栏目。")).ToArray();
+            .Select(x=>Hash(n,ItemContents(Variables(x)))):throw new InvalidDataException("原库存没有本人栏目。")).ToArray();
         var attach=r["enchasedDict"]?[Physical];return Hash(entries,attach==null?"":Contents(attach));
     }
     internal static MarketSale Quote(RoleTable role,DataConfig item,string where,string action,MarketBuyback policy)
@@ -59,7 +120,8 @@ internal sealed class MarketSale
         bool card=action=="sell-card",unequip=action=="unequip";
         if(!card&&!unequip&&action!="sell-relic"||card!=(item.Type==DataType.Card)||!card&&item.Type!=DataType.Relic||
             unequip&&(!policy.AllowUnequip||where!="relicList"))throw new InvalidDataException("该物品不支持所选交易。");
-        var order=new MarketSale{Action=action,Player=role.Id,Physical=item.InstanceID,Definition=def,Location=where,ItemProof=Contents(item.Vars),
+        var order=new MarketSale{Action=action,Player=role.Id,Physical=item.InstanceID,Definition=def,Location=where,
+            ItemProof=card?CardContents(item.Vars,item.data):Contents(item.Vars),
             ItemDataProof=Contents(item.data),EnchantProof=Attachment(role,item.InstanceID),EnchantDataProof=AttachmentData(role,item.InstanceID),
             BaseGold=unequip?0:checked((card?policy.CardGold:policy.RelicGold)*Math.Max(1,rank)),
             QuotedMultiplier=role.MoneyMultiplier};
@@ -104,7 +166,7 @@ internal sealed class MarketSale
         var attach=enchants[Physical];string actual=attach==null?"":Contents(attach);
         if(moved&&!Unequip){if(found.Count==0&&actual=="")return;}
         else if(found.Count==1&&found[0].Name==(moved?"WithoutArmedRelicList":Location)&&
-            (string?)found[0].Item["Vars"]?["Id"]==Definition&&Contents(found[0].Item)==ItemProof&&actual==EnchantProof)return;
+            (string?)found[0].Item["Vars"]?["Id"]==Definition&&ItemContents(Variables(found[0].Item))==ItemProof&&actual==EnchantProof)return;
         throw new InvalidDataException("原冒险保存的实物、位置或附魔尚未匹配。");
     }
     internal int ExpectedCredit(int before)
@@ -137,7 +199,7 @@ internal sealed class MarketSale
     }
     internal DataConfig RebuildOriginal(SortedDictionary<string,string> vars,SortedDictionary<string,string> data)
     {
-        if(Contents(vars)!=ItemProof||Contents(data)!=ItemDataProof||!vars.TryGetValue("InstanceID",out var physical)||physical!=Physical||
+        if(ItemContents(vars,data)!=ItemProof||Contents(data)!=ItemDataProof||!vars.TryGetValue("InstanceID",out var physical)||physical!=Physical||
             !data.TryGetValue("Id",out var definition)||definition!=Definition)throw new InvalidDataException("原实物的私人原件损坏。");
         var item=new DataConfig(Definition,Type);
         item.data=new Dictionary<string,string>(data,StringComparer.Ordinal);item.Vars.Clear();

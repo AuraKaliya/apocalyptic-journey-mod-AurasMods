@@ -240,6 +240,18 @@ internal sealed partial class PersonalMarketService : IDisposable
             ReferenceEquals(visit.Map!.ModeMapManager,visit.Manager) && host.LocalPlayer.Id==visit.Player && Ordinary(visit.Map) &&
             (level==visit.Level || level==visit.Level+1) && (visit.Save.Length==0 || visit.Save==save);
     }
+    // A sale or purchase can finish after leaving its node. Its projected order
+    // still belongs to exactly one active room generation and adventure.
+    private bool CurrentOrderView(string roomId,long generation,string adventureKey)
+    {
+        var room=network.CurrentMembership;
+        return room.Connected && room.RoomId==roomId && room.Generation==generation &&
+            !string.IsNullOrEmpty(adventureKey) && adventureKey==saveIdentity();
+    }
+
+    private static bool CurrentCustomer(Visit visit,string profile)=>
+        RoleTable.Instance?.Id==visit.Player && !string.IsNullOrEmpty(profile) && GameRuntimeData.Instance?.PlayerId==profile;
+
     private bool Current(Visit? visit)
     {
         if(visit==null || !SameNode(visit))return false;

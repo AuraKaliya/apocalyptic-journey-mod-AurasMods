@@ -50,8 +50,7 @@ internal sealed partial class PersonalMarketService
         {
             string member=host.LocalPlayer.Id;
             var view=NetworkServer.active&&WalletNative.CurrentSave() is SaveInfo save?LatestSale(save,member):receivedSale;
-            var room=network.CurrentMembership;
-            if(!room.Connected||view==null||view.Room!=room.RoomId||view.Generation!=room.Generation||view.Sale.Save!=saveIdentity()||
+            if(view==null||!CurrentSale(view)||
                 view.Sale.Player!=member||view.Sale.Profile!=GameRuntimeData.Instance?.PlayerId||
                 RoleTable.Instance is not RoleTable role||role.Id!=member)return;
             var o=view.Sale;if(o.State=="Cancelled"||FightManager.Instance?.IsFake==true)return;
@@ -63,10 +62,27 @@ internal sealed partial class PersonalMarketService
                 if(journal.Cancelled){Report("cancel");return;}
                 if(!journal.MoveStarted)
                 {
-                    try{o.Before(role);if(role.MoneyMultiplier!=o.QuotedMultiplier||WalletNative.MoneyAfter(role.Money,o.BaseGold,role.MoneyMultiplier)-(int)role.Money!=o.QuotedGain)
-                            throw new InvalidDataException("本人的倍率或余额改变，原报价已失效。");}
-                    catch(InvalidDataException){journal.Cancelled=true;StoreLocal(o,journal);Report("cancel");return;}
-                    var item=o.Before(role);journal.Vars=new SortedDictionary<string,string>(item.Vars,StringComparer.Ordinal);
+                    // A restored role can be published before its original inventory arrives.
+                    // Only judge the quote against the same item and slot the host still holds.
+                    if(o.CurrentShape(role)!=view.Shape)
+                    {
+                        IssueTrade(member,"等待本人库存与房主保存的原物、栏位及附魔一致。");
+                        return;
+                    }
+                    DataConfig item;
+                    try
+                    {
+                        item=o.Before(role);
+                        if(role.MoneyMultiplier!=o.QuotedMultiplier ||
+                            WalletNative.MoneyAfter(role.Money,o.BaseGold,role.MoneyMultiplier)-(int)role.Money!=o.QuotedGain)
+                            throw new InvalidDataException("本人的倍率或余额改变，原报价已失效。");
+                    }
+                    catch(InvalidDataException error)
+                    {
+                        log("event=market.sale-cancelled player="+member+" operation="+o.Id+" reason="+error.Message);
+                        journal.Cancelled=true;StoreLocal(o,journal);Report("cancel");return;
+                    }
+                    journal.Vars=new SortedDictionary<string,string>(item.Vars,StringComparer.Ordinal);
                     journal.Data=new SortedDictionary<string,string>(item.data,StringComparer.Ordinal);journal.MoveStarted=true;StoreLocal(o,journal);
                     bool AlreadyPlaced()=>o.Unequip&&role.WithoutArmedRelicList.Contains(item)&&o.After(role);
                     try{MarketSale.Collection(role,o.Location).Remove(item);}
@@ -142,7 +158,7 @@ internal sealed partial class PersonalMarketService
                     journal.ListenerError=error.GetBaseException().GetType().Name;
                     log("event=market.credited-listener operation="+o.Id+" reason="+error.GetBaseException().Message);
                 }
-                if(!observed||!ReferenceEquals(role,RoleTable.Instance)||host.LocalPlayer.Id!=o.Player||saveIdentity()!=o.Save)
+                if(!observed||!ReferenceEquals(role,RoleTable.Instance)||host.LocalPlayer.Id!=o.Player||!CurrentSale(view))
                     throw new InvalidDataException("原币值通知或随后的原角色实值尚未取得。");
                 journal.Final=role.Money;journal.Proof=o.Credit(journal.Primary,journal.Final);StoreLocal(o,journal);
             }

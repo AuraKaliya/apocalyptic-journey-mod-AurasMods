@@ -19,7 +19,7 @@ internal sealed partial class PersonalMarketService
     {
         var policy=Buyback(offer.Catalog.Key);saleButtons.Clear();
         var view=NetworkServer.active&&WalletNative.CurrentSave() is SaveInfo save?LatestSale(save,visit.Player):receivedSale;
-        var status=view?.Sale;
+        var status=view!=null && CurrentSale(view)?view.Sale:null;
         if(status!=null)
         {
             string message=status.State switch{"Authorized"=>"等待本人核对原实物","Moved"=>"原实物已保存，等待本人的金币报价","Crediting"=>"金币报价已核准，等待本人的到账凭据",
@@ -35,7 +35,7 @@ internal sealed partial class PersonalMarketService
         int pages=Math.Max(1,(items.Length+perPage-1)/perPage);salePage=Math.Clamp(salePage,0,pages-1);
         if(salePage>0)rows.Add(new ViewComponent("SalePrev"+visit.Lease,ComponentKind.Button,"上一页"));
         if(salePage+1<pages)rows.Add(new ViewComponent("SaleNext"+visit.Lease,ComponentKind.Button,"下一页"));
-        var pay=NetworkServer.active?Payment(visit.Player):receivedPayment;
+        var pay=CurrentPayment(visit.Player);
         bool available=(status==null||status.State=="Completed"||status.State=="Cancelled")&&(pay==null||pay.Order.State=="Observed"||pay.Order.State=="Cancelled");
         foreach(var item in items.Skip(salePage*perPage).Take(perPage))
         {
@@ -74,7 +74,8 @@ internal sealed partial class PersonalMarketService
         if(key=="SaleOpen"+visit.Lease){inventoryOpen=!inventoryOpen;selectedSale="";Changed();return Result<Unit>.Success(Unit.Value);}
         if(key=="SalePrev"+visit.Lease||key=="SaleNext"+visit.Lease)
         {salePage=Math.Max(0,salePage+(key.StartsWith("SalePrev",StringComparison.Ordinal)?-1:1));selectedSale="";Changed();return Result<Unit>.Success(Unit.Value);}
-        if(!saleButtons.TryGetValue(key,out var m)||Visible(visit) is not {} offer||m.Visit!=offer.Visit||m.Shelf!=offer.Shelf.Revision)
+        if(!saleButtons.TryGetValue(key,out var m)||!CurrentCustomer(visit,m.PlayerProfile)||
+            Visible(visit) is not {} offer||m.Visit!=offer.Visit||m.Shelf!=offer.Shelf.Revision)
             return Result<Unit>.Failure(CoreErrorCode.StaleRevision,"本人原报价已失效。");
         if(key.StartsWith("SaleI",StringComparison.Ordinal)){selectedSale=key;Changed();return Result<Unit>.Success(Unit.Value);}
         if(key!="SaleYes"+(selectedSale.Length>=5?selectedSale.Substring(5):""))return Result<Unit>.Failure(CoreErrorCode.StaleRevision,"原确认按钮已失效。");
