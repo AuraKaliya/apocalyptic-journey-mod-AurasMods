@@ -14,6 +14,8 @@ using Aura.Core.Api.Operations;
 using Aura.Core.Content.Catalog;
 using Aura.Core.Hosting.Modules;
 using Aura.Foundation.Storage;
+using Aura.Tests;
+using static Aura.Tests.ContentTableFixture;
 
 namespace Aura.Stage03.Tests
 {
@@ -23,6 +25,7 @@ namespace Aura.Stage03.Tests
         {
             Directory.CreateDirectory(fixtureRoot);
             NativeFileConvention(fixtureRoot);
+            MoonRewardPool();
             Check(GameContentBoundary.FormatKeywordDescription("({0}){0}/{1}/{tag}/{missing} <color=red>x</color>",
                 Fields("DesVal1","7"),Fields("DesVal1","4","DesVal2","9","tag","blue"))=="7/9/blue/{missing} <color=red>x</color>",
                 "keyword projection removes parenthesized alternatives, resolves existing initialized and named Vars, preserves missing placeholders and tags");
@@ -37,7 +40,7 @@ namespace Aura.Stage03.Tests
             var b=new SessionAccess(scopes,"AtlasB","Main",log.Add);
             AddPackage(world,fixtureRoot,"AtlasA","Installed_A","blue","green");
             AddPackage(world,fixtureRoot,"AtlasB","Installed_B","amber","gold");
-            var host=new FixtureHost();
+            var host=new ContentTableFixture();
             world.AttachNative(host);
             var api=world.Bind(a);
             var second=world.Bind(a2);
@@ -234,12 +237,6 @@ namespace Aura.Stage03.Tests
             }
             reader.Close(); reopened.Close();
         }
-        private static Dictionary<string,string> Fields(params string[] pairs)
-        {
-            var fields=new Dictionary<string,string>(StringComparer.Ordinal);
-            for (int i=0;i<pairs.Length;i+=2) fields.Add(pairs[i],pairs[i+1]);
-            return fields;
-        }
         private static void AddPackage(ContentCatalog world,string root,string provider,string folder,string skin,string second,Version? installed=null)
         {
             var path=Path.Combine(root,folder);
@@ -253,6 +250,72 @@ namespace Aura.Stage03.Tests
                 files.Add(input.Item1,new PublishedFile(target,input.Item3,bytes.Length,AtomicFileStore.Digest(bytes)));
             }
             world.AddPackage(provider,installed ?? new Version(1,0,0),path,files);
+        }
+        private static void MoonRewardPool()
+        {
+            const string prefix="Terrias_terrias_", pack=prefix+"cardpack_moon_homecoming", blessing=prefix+"new_moon_blessing";
+            var expected=new[]{"frostmoon_new_god","flower_sea_moon_night","moon_offering","kuutar_morning_mist",
+                "moon_homecoming_night","moon_chronicle_i","moon_chronicle_ii","moon_chronicle_iii","luonnotar","new_moon_blessing"}
+                .Select(id=>prefix+id).ToArray();
+            var core=Assembly.Load("Witch.Core");
+            var reader=FormatterServices.GetUninitializedObject(core.GetType("ExcelTableReader",true)!);
+            var table=core.GetType("GameConfigData",true)!;
+            object Read(string folder,string group)
+            {
+                string csv=Path.Combine(Directory.GetCurrentDirectory(),"src","resource","Terrias",folder,group,"terrias.csv");
+                using var rows=(DataTable)reader.GetType().GetMethod("ReadCsvWindows")!.Invoke(reader,new object[]{csv})!;
+                return Activator.CreateInstance(table,new object[]{rows,"Terrias_terrias"})!;
+            }
+            var packs=Read("Data","CardPack");
+            Check(((Dictionary<string,string>)table.GetMethod("GetOneById")!.Invoke(packs,new object[]{pack})!)["Type"]=="Normal",
+                "The Homecoming Moon must use an ordinary pack.");
+            var cards=table.GetMethod("Concat")!.Invoke(null,new[]{Read("Data","Card"),Read("Text","Card")})!;
+            var all=(List<Dictionary<string,string>>)table.GetMethod("Getlines")!.Invoke(cards,null)!;
+            var witch=Assembly.Load("Witch");
+            var config=witch.GetType("GameConfigManager",true)!;
+            var runtime=witch.GetType("GameRuntimeData",true)!;
+            var game=config.BaseType!.GetProperty("Instance")!.GetValue(null)!;
+            var profile=runtime.BaseType!.GetProperty("Instance")!.GetValue(null)!;
+            var enabled=runtime.GetField("UseCardPack")!;
+            var unlocked=runtime.GetField("UnLockDataConfigs")!;
+            var locked=config.GetField("LockedIds")!;
+            var seeds=witch.GetType("TempDataManager",true)!.GetField("seeds")!;
+            var previous=(enabled.GetValue(profile),unlocked.GetValue(profile),locked.GetValue(game),seeds.GetValue(null));
+            var active=new HashSet<string>();
+            var granted=new HashSet<string>();
+            var gated=new HashSet<string>((HashSet<string>)table.GetField("LockedIds")!.GetValue(cards)!);
+            var isLocked=runtime.GetMethod("IsLocked")!;
+            bool Unlocked(string id)=>!(bool)isLocked.Invoke(profile,new object[]{id})!;
+            void AssertPool(string[] wanted)
+            {
+                // 25641160 CardChoiceUI.Start. Draw the entire eligible set without replacement
+                // so a lucky draw cannot conceal a missing or unexpected candidate. Never call Select.
+                var packed=(List<Dictionary<string,string>>)config.GetMethod("CardPackCheck")!.Invoke(game,new object[]{all})!;
+                var candidates=packed.Where(row=>row["Type"]!="诅咒" && Unlocked(row["Id"])).ToList();
+                var pool=witch.GetType("RandomPool",true)!;
+                var dice=witch.GetType("Dice",true)!.GetProperty("Default")!.GetValue(null)!;
+                var instance=Activator.CreateInstance(pool,new object[]{candidates,dice})!;
+                var drawn=(List<Dictionary<string,string>>)pool.GetMethod("DrawByRarity")!.Invoke(instance,new object[]{candidates.Count})!;
+                Check(candidates.Count==wanted.Length && drawn.Count==wanted.Length &&
+                    new HashSet<string>(drawn.Select(row=>row["Id"])).SetEquals(wanted),
+                    "Wrong Moon reward candidates: "+string.Join(",",drawn.Select(row=>row["Id"])));
+            }
+            try
+            {
+                enabled.SetValue(profile,active); unlocked.SetValue(profile,granted); locked.SetValue(game,gated);
+                seeds.SetValue(null,new[]{.13f,.72f,.41f});
+                Check(expected.All(Unlocked) && all.Count(row=>expected.Contains(row["Id"]))==10,"All ten rows must exist and be unlocked before pack selection.");
+                AssertPool(Array.Empty<string>());
+                active.Add(pack); AssertPool(expected);
+                gated.Add(blessing); AssertPool(expected.Where(id=>id!=blessing).ToArray());
+                granted.Add(blessing); AssertPool(expected);
+                Console.WriteLine("Moon rewards: disabled=0 enabled=10 locked=9 unlocked=10");
+            }
+            finally
+            {
+                enabled.SetValue(profile,previous.Item1); unlocked.SetValue(profile,previous.Item2);
+                locked.SetValue(game,previous.Item3); seeds.SetValue(null,previous.Item4);
+            }
         }
         private static void NativeFileConvention(string root)
         {
@@ -269,68 +332,6 @@ namespace Aura.Stage03.Tests
             var merged=gameData.GetMethod("Concat")!.Invoke(null,new[]{first,second});
             var actual=(Dictionary<string,string>)gameData.GetMethod("GetOneById")!.Invoke(merged,new object[]{prefix+"_Brush"})!;
             Check(actual["Id"]==prefix+"_Brush" && actual["Name"]=="first","native locked marker and first-data/second-text merge");
-        }
-        internal sealed class FixtureHost : INativeContentBoundary
-        {
-            private readonly bool readPublishedTables;
-            internal FixtureHost(bool readPublishedTables = false) => this.readPublishedTables = readPublishedTables;
-            internal readonly Dictionary<string,IReadOnlyDictionary<string,string>> Live = new Dictionary<string,IReadOnlyDictionary<string,string>>();
-            internal bool RejectNext;
-            public string Locale=>"zh-CN";
-            public IEnumerable<NativeDefinition> Read(IEnumerable<ContentPackage> packages)
-            {
-                var baseFields=Fields("Id","card_3","Name","原名","Name_en","Original","Name_ja","","Description","第一行\\n第二行","Rarity","1","Type","技能牌","Icon","OldArt");
-                Live["card_3"]=baseFields; yield return new NativeDefinition(ContentKind.Card,"card_3",ContentSource.Game,"Game",baseFields);
-                foreach (var pkg in packages)
-                {
-                    if (readPublishedTables)
-                    {
-                        foreach (var row in ReadPublishedTables(pkg))
-                        {
-                            if (row.Kind == ContentKind.Card) Live[row.Id] = row.Fields;
-                            yield return row;
-                        }
-                        continue;
-                    }
-                    string id=pkg.Folder+"_Atlas_Brush"; var fields=Fields("Id",id,"Name","绘图笔","Rarity","1");
-                    Live[id]=fields; yield return new NativeDefinition(ContentKind.Card,id,ContentSource.Package,pkg.Provider,fields);
-                }
-            }
-            private static IEnumerable<NativeDefinition> ReadPublishedTables(ContentPackage package)
-            {
-                var game = Assembly.Load("Witch.Core");
-                var readerType = game.GetType("ExcelTableReader", true)!;
-                var reader = FormatterServices.GetUninitializedObject(readerType);
-                var dataType = game.GetType("GameConfigData", true)!;
-                var tables = (Array)typeof(GameContentBoundary).GetField("Tables", BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null)!;
-                foreach (System.Runtime.CompilerServices.ITuple mapping in tables)
-                {
-                    var kind = (ContentKind)mapping[0]!;
-                    var folder = (string)mapping[2]!;
-                    object? combined = null;
-                    foreach (string directory in new[] { $"Data/{folder}/", $"Text/{folder}/" })
-                        foreach (var file in package.Files.Where(p => p.Key.StartsWith(directory, StringComparison.Ordinal) && p.Key.EndsWith(".csv", StringComparison.OrdinalIgnoreCase)).OrderBy(p => p.Key, StringComparer.Ordinal))
-                        {
-                            using var table = (DataTable)readerType.GetMethod("ReadCsvWindows")!.Invoke(reader, new object[] { file.Value.FullPath })!;
-                            string prefix = package.Folder + "_" + Path.GetFileNameWithoutExtension(file.Key);
-                            var part = Activator.CreateInstance(dataType, new object[] { table, prefix });
-                            combined = dataType.GetMethod("Concat")!.Invoke(null, new[] { combined, part });
-                        }
-                    if (combined == null) continue;
-                    var rows = (Dictionary<string, Dictionary<string, string>>)dataType.GetField("dataDic")!.GetValue(combined)!;
-                    foreach (var row in rows) yield return new NativeDefinition(kind, row.Key, ContentSource.Package, package.Provider, row.Value);
-                }
-            }
-            public bool Cached(ContentKind kind,string id)=>Live.ContainsKey(id);
-            public (bool?,bool?) Admission(ContentKind kind,string id,IReadOnlyDictionary<string,string> fields)=>(true,true);
-            public Result<Unit> Apply(ContentKind kind,string id,IReadOnlyDictionary<string,string>? original,
-                IReadOnlyDictionary<string,string>? before,IReadOnlyDictionary<string,string>? after)
-            {
-                if (RejectNext) { RejectNext=false; return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"Fixture native row is unavailable."); }
-                if (after==null) Live.Remove(id); else Live[id]=after;
-                return Result<Unit>.Success(Unit.Value);
-            }
-            public void Close() { }
         }
         private static T Ok<T>(Result<T> result) => result.IsSuccess ? result.Value : throw new Exception(result.Error.Code + " " + result.Error.Message);
         private static void Reject<T>(Result<T> r,CoreErrorCode code) => Check(!r.IsSuccess && r.Error.Code==code,"expected " + code + (r.IsSuccess?" (succeeded)":" but got " + r.Error.Code+" "+r.Error.Message));

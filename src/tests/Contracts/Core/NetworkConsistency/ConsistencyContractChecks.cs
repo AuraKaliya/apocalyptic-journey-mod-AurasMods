@@ -38,7 +38,8 @@ namespace Aura.Stage04.Tests
                 Lobby=Scopes.Open(ScopeKind.Lobby,Scopes.Root,OwnerRef.System,"native");
                 Content=new ContentCatalog(Path.Combine(Root,"ModData"),Logs.Add);
                 Published=Content.BindResources(Access);Service=new ConsistencyService(Path.Combine(Root,"ModData"),Published,Scopes.Root,Logs.Add);
-                Service.ProjectedResourcesChanged+=Content.SetRoomResources;Content.ResourcesChanged+=Service.RefreshLocal;
+                Service.ProjectedResourcesChanged += list => Content.SetRoomResources(list, Service.SelectedRoots);
+                Content.ResourcesChanged += Service.RefreshLocal;
                 Api=Service.Bind(Access);
                 AtomicFileStore.Write(Path.Combine(Root,"ModData","Players","draft.txt"),AtomicFileStore.Utf8(id+"-PRIVATE-DRAFT"));
             }

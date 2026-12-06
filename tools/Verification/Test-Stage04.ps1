@@ -1,9 +1,9 @@
 [CmdletBinding()]
 param(
     [ValidateSet('Debug','Release')][string]$Configuration='Release',
-    [ValidateSet('workshop-install','actions','consistency')][string[]]$Scenario=@('workshop-install','actions','consistency'),
+    [ValidateSet('workshop-install','actions','consistency')][ValidateNotNullOrEmpty()][string[]]$Scenario=@('workshop-install','actions','consistency'),
     [string]$DotNet='D:/ThirdLibrary/dotnet/8.0.428/dotnet.exe',
-    [string]$Mono='D:/Unity/6000.0.46f1/Editor/Data/MonoBleedingEdge/bin/mono.exe',
+    [string]$Mono=(Join-Path $PSScriptRoot 'Invoke-UnityMono.ps1'),
     [string]$GameManagedDir
 )
 $ErrorActionPreference='Stop'
@@ -19,21 +19,21 @@ try{
     $assembly=Join-Path $repo "build/bin/Aura.Stage04.Tests/$Configuration/netstandard2.1/Aura.Stage04.Tests.dll"
     $results=@(foreach($test in $Scenario){
         $log=Join-Path $run "$test.log"
-        & $Mono $assembly $test (Join-Path $run $test) (Join-Path $repo 'dist/Terrias') *> $log
+        & (Join-Path $PSScriptRoot 'Invoke-VerificationCase.ps1') $Mono $assembly $test (Join-Path $run $test) (Join-Path $repo 'dist/Terrias') *> $log
         $code=$LASTEXITCODE
         if($test -eq 'workshop-install' -and $code -eq 0){
             $recovery=Join-Path $run 'separate-processes'
-            & $Mono $assembly workshop-before $recovery (Join-Path $repo 'dist/Terrias') *> (Join-Path $run 'workshop-before.log')
+            & (Join-Path $PSScriptRoot 'Invoke-VerificationCase.ps1') $Mono $assembly workshop-before $recovery (Join-Path $repo 'dist/Terrias') *> (Join-Path $run 'workshop-before.log')
             if($LASTEXITCODE -ne 86){$code=1}
             else{
-                & $Mono $assembly workshop-reopen $recovery (Join-Path $repo 'dist/Terrias') *> (Join-Path $run 'workshop-reopen.log')
+                & (Join-Path $PSScriptRoot 'Invoke-VerificationCase.ps1') $Mono $assembly workshop-reopen $recovery (Join-Path $repo 'dist/Terrias') *> (Join-Path $run 'workshop-reopen.log')
                 $code=$LASTEXITCODE
                 if($code -eq 0){
                     $fresh=Join-Path $run 'new-install'
-                    & $Mono $assembly workshop-before-new $fresh (Join-Path $repo 'dist/Terrias') *> (Join-Path $run 'workshop-before-new.log')
+                    & (Join-Path $PSScriptRoot 'Invoke-VerificationCase.ps1') $Mono $assembly workshop-before-new $fresh (Join-Path $repo 'dist/Terrias') *> (Join-Path $run 'workshop-before-new.log')
                     if($LASTEXITCODE -ne 86){$code=1}
                     else{
-                        & $Mono $assembly workshop-reopen-new $fresh (Join-Path $repo 'dist/Terrias') *> (Join-Path $run 'workshop-reopen-new.log')
+                        & (Join-Path $PSScriptRoot 'Invoke-VerificationCase.ps1') $Mono $assembly workshop-reopen-new $fresh (Join-Path $repo 'dist/Terrias') *> (Join-Path $run 'workshop-reopen-new.log')
                         $code=$LASTEXITCODE
                     }
                 }

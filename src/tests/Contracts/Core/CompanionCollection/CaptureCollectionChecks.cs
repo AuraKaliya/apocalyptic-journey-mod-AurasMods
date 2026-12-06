@@ -1,0 +1,70 @@
+using System;
+using System.Linq;
+using Aura.Core.Api.Companions;
+using Aura.Core.Api.Hosting;
+using Aura.Core.Api.Operations;
+using Aura.Core.Companions.Collection;
+using Aura.Core.Hosting.Modules;
+using Aura.Core.State.Files;
+using Aura.Core.State.Transactions;
+
+namespace Aura.Stage08.Tests
+{
+    internal static class CaptureCollectionChecks
+    {
+        private static T Take<T>(Result<T> result)=>result.IsSuccess?result.Value:throw new InvalidOperationException(result.Error.Code+" "+result.Error.Message);
+        private static void Check(bool test,string label){if(!test)throw new Exception(label);Console.WriteLine("pass "+label);}
+        internal static void Run(string root)
+        {
+            var scopes=new ScopeCatalog("capture",1,Console.WriteLine){LocalPlayer=new OwnerRef(OwnerKind.Player,"A")};
+            var ops=new OperationCoordinator(root,Console.WriteLine);var files=new SystemFileStore(root,ops);var service=new CompanionCollectionService(scopes,files,ops,Console.WriteLine);
+            var a=new SessionAccess(scopes,"AtlasA","Collection",Console.WriteLine);var b=new SessionAccess(scopes,"AtlasB","Inspector",Console.WriteLine);var ca=service.Bind(a);var cb=service.Bind(b);
+            scopes.ProfileReady=false;var registration=Take(ca.RegisterCollection(new CompanionCollectionDefinition("Creature",1,1)));string book=registration.Collection;
+            Check(!ca.GetCollection(book).IsSuccess,"declarations can load before an identified player while private data waits for its owner");scopes.ProfileReady=true;var issued=Take(ca.GetCollection(book));
+            var reserve=Take(service.Reserve(a.LocalPlayer,book,"op-1","first-room/e0/1","AtlasA/Fox",issued.Revision));Check(reserve.State==CaptureFileState.Reserved&&reserve.FileRevision.Value>0,"capacity preflight creates a verifiable on-disk reservation");
+            var full=Take(cb.GetCollection(book));Check(full.ReservedSlots==1&&full.Individuals.Count==0,"reserved slots are not reported as owned individuals");
+            Check(!service.Reserve(a.LocalPlayer,book,"op-2","first-room/e1/1","AtlasA/Fox",full.Revision).IsSuccess,"full collection refuses a different capture before RNG admission");
+            var alias=service.Reserve(a.LocalPlayer,book,"op-1","first-room/e9/4","AtlasA/Fox",full.Revision);Check(!alias.IsSuccess&&alias.Error.Code==CoreErrorCode.Conflict,"a retransmitted intent cannot change the target generation");
+            var cancelled=Take(service.ApplyDecision(a.LocalPlayer,book,"op-1","first-room/e0/1","AtlasA/Fox",false));Check(cancelled.State==CaptureFileState.Released,"failed host roll releases the original slot");
+            var next=Take(service.Reserve(a.LocalPlayer,book,"op-2","first-room/e1/1","AtlasA/Fox",Take(cb.GetCollection(book)).Revision));
+            var order=new CaptureOrder
+            {
+                Id=next.Capture,Player=next.Owner.Id,Collection=book,Target=next.TargetGeneration,Individual=next.Individual,
+                Species="AtlasA/Fox",Save=CaptureLedger.Key("first-room","adventure"),CarryCapacity=registration.CarryCapacity,
+                Work="individual",Passed=true
+            };
+            var premature=service.CompleteSettlement(a.LocalPlayer,order);
+            Check(!premature.IsSuccess&&premature.Error.Code==CoreErrorCode.NeedsReconciliation,
+                "a reservation alone cannot be settled as a captured individual");
+            var pending=Take(service.PrepareIndividual(a.LocalPlayer,order));
+            var held=Take(cb.GetIndividual(book,next.Individual));
+            Check(pending.State==CaptureFileState.AwaitingWorld&&pending.Individual==next.Individual&&held.OriginalCapture==order.Id&&
+                !held.IsSettled&&held.OriginalCarrySlot==null&&pending.FileRevision.Value>next.FileRevision.Value,
+                "an individually saved capture awaits world retirement without a deployed slot");
+            service.Close();a.Close();b.Close();var nextScopes=new ScopeCatalog("fresh",10,Console.WriteLine){LocalPlayer=new OwnerRef(OwnerKind.Player,"A")};var newOps=new OperationCoordinator(root,Console.WriteLine);
+            var reopened=new CompanionCollectionService(nextScopes,new SystemFileStore(root,newOps),newOps,Console.WriteLine);var inspector=new SessionAccess(nextScopes,"AtlasB","Inspector",Console.WriteLine);var view=reopened.Bind(inspector);
+            var owner=inspector.LocalPlayer;
+            var prior=Take(view.GetCaptureEvidence(book,order.Id));
+            var file=Take(reopened.RosterFile(owner));
+            var blocked=file.ReadDevelopment(book,doc=>doc.Settled(next.Individual));
+            Check(prior.State==CaptureFileState.AwaitingWorld&&prior.FileRevision.Equals(pending.FileRevision)&&
+                !Take(view.GetCollection(book)).Individuals.Single().IsSettled&&!blocked.IsSuccess&&blocked.Error.Code==CoreErrorCode.Conflict,
+                "reopening without the provider preserves the pending individual and denies development and deployment");
+            Check(Take(reopened.PrepareIndividual(owner,order)).FileRevision.Equals(prior.FileRevision),
+                "replaying the original individual step after interruption does not write again");
+            order.Work="settle";order.Retired=true;
+            var other=reopened.CompleteSettlement(new OwnerRef(OwnerKind.Player,"B"),order);
+            Check(!other.IsSuccess&&other.Error.Code==CoreErrorCode.NotAuthorized,"another player cannot settle the original capture");
+            var received=Take(reopened.CompleteSettlement(owner,order));
+            var replay=Take(reopened.CompleteSettlement(owner,order));
+            var settled=Take(view.GetCollection(book)).Individuals.Single();
+            Check(received.State==CaptureFileState.Owned&&received.FileRevision.Value==prior.FileRevision.Value+1&&
+                replay.FileRevision.Equals(received.FileRevision)&&replay.Individual==next.Individual&&
+                settled.Id==next.Individual&&settled.OriginalCapture==order.Id&&settled.IsSettled&&settled.OriginalCarrySlot==0&&
+                settled.Revision.Value==held.Revision.Value+1&&file.ReadDevelopment(book,doc=>doc.Settled(next.Individual)).IsSuccess&&
+                Take(view.GetCaptureEvidence(book,order.Id)).FileRevision.Equals(received.FileRevision),
+                "the original world confirmation settles exactly once into the first carry slot and unlocks the same individual");
+            reopened.Close();inspector.Close();
+        }
+    }
+}

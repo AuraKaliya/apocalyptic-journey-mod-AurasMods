@@ -8,6 +8,7 @@ using Aura.Core.Api.Operations;
 using Aura.Core.Api.Settings;
 using Aura.Core.Hosting.Modules;
 using Newtonsoft.Json.Linq;
+using Aura.Tests;
 
 namespace Aura.Stage03.Tests
 {
@@ -37,15 +38,10 @@ namespace Aura.Stage03.Tests
             var round=new ModuleRound("publication",1,new ModuleAssemblyStore());
             var log=new System.Collections.Generic.List<string>();
             void Write(string line){Console.WriteLine(line);log.Add(line);}
-            round.Start(paths,Write,new ContentContractChecks.FixtureHost(readPublishedTables: true));
+            round.Start(paths,Write,new ContentTableFixture(readPublishedTables: true));
             try
             {
-                foreach (var package in paths)
-                {
-                    var provider = Path.GetFileName(package);
-                    if (log.Count(line => line == $"event=module.activated provider={provider} module=Runtime") != 1)
-                        throw new Exception($"Expected one active Runtime module for {provider}.");
-                }
+                ContentTableFixture.RequireModules(paths, log);
                 var session=(ICoreSession)AppDomain.CurrentDomain.GetData("Aura.Stage03.AtlasA.Session")!;
                 var scope=session.GetScope(ScopeKind.Runtime,null,OwnerRef.System).Value;
                 var manifest=session.GetService<IResourceApi>().Value.GetPublishedManifest(scope).Value;

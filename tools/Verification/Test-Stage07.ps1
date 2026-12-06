@@ -1,9 +1,9 @@
 [CmdletBinding()]
 param(
     [ValidateSet('Debug','Release')][string]$Configuration='Release',
-    [ValidateSet('nodes','events','modes','shared')][string[]]$Scenario=@('nodes','events','modes','shared'),
+    [ValidateSet('nodes','events','modes','shared')][ValidateNotNullOrEmpty()][string[]]$Scenario=@('nodes','events','modes','shared'),
     [string]$DotNet='D:/ThirdLibrary/dotnet/8.0.428/dotnet.exe',
-    [string]$Mono='D:/Unity/6000.0.46f1/Editor/Data/MonoBleedingEdge/bin/mono.exe',
+    [string]$Mono=(Join-Path $PSScriptRoot 'Invoke-UnityMono.ps1'),
     [string]$GameManagedDir
 )
 $ErrorActionPreference='Stop'
@@ -19,7 +19,7 @@ try {
     $assembly=Join-Path $repo "build/bin/Aura.Stage07.Tests/$Configuration/netstandard2.1/Aura.Stage07.Tests.dll"
     $results=@(foreach ($scenarioName in $Scenario) {
         $log=Join-Path $run "$scenarioName.log"
-        & $Mono $assembly $scenarioName (Join-Path $run $scenarioName) *> $log
+        & (Join-Path $PSScriptRoot 'Invoke-VerificationCase.ps1') $Mono $assembly $scenarioName (Join-Path $run $scenarioName) *> $log
         $passed=$LASTEXITCODE -eq 0
         if (!$passed) { Get-Content -LiteralPath $log -Tail 12 | Out-Host }
         Write-Host "$scenarioName -> $passed"

@@ -26,6 +26,7 @@ namespace Aura.Stage01.Tests
             {
                 switch (scenario)
                 {
+                    case "original-handshake": OriginalHandshake(host); break;
                     case "single-terrias": Single(host, "Terrias"); break;
                     case "single-auratools": Single(host, "AuraTools"); break;
                     case "dual": Dual(host, false); break;
@@ -44,6 +45,7 @@ namespace Aura.Stage01.Tests
                     case "failed-highest": FailedHighest(host); break;
                     case "damaged-auratools": DamagedCopy(host, "AuraTools", "Terrias"); break;
                     case "damaged-terrias": DamagedCopy(host, "Terrias", "AuraTools"); break;
+                    case "missing-resource": MissingResource(host); break;
                     default: throw new ArgumentException("Unknown host cycle case: " + scenario);
                 }
             }
@@ -53,14 +55,31 @@ namespace Aura.Stage01.Tests
             }
         }
 
+        private static void OriginalHandshake(LoadFixture host)
+        {
+            // Both release packages are intact. Stop at the real host's failed-load gate before any Unity module can run.
+            host.Begin("Terrias", "AuraTools");
+            host.Enter("Terrias", "AuraTools");
+            host.Finish();
+            foreach (var product in new[] { "Terrias", "AuraTools" })
+            {
+                host.Count(1, "event=entry.registered", "provider=" + product, "assembly=" + product + ".Entry");
+                host.Count(1, "event=package.skipped", "provider=" + product, "entered=True", "hostLoaded=False");
+                host.Count(1, "event=version.candidate", "provider=" + product);
+            }
+            host.Count(1, "event=host.packages-complete", "enabledPackages=2 entered=2 successful=0");
+            host.Count(1, "event=version.unavailable");
+            host.Count(0, "event=bootstrap.rejected");
+            host.ExpectNoRuntimeOrChoice();
+        }
+
         private static void Single(LoadFixture host, string product)
         {
             host.Begin(product);
             host.Enter(product);
             host.MarkLoaded(product);
             host.Finish();
-            host.Count(1, "event=module.activated provider=" + product);
-            host.Count(1, "event=runtime.activated", "activeModules=1");
+            host.ExpectActive(1, product);
             host.Count(0, "event=bootstrap.rejected");
             host.ProbeNativeCallbacks();
         }
@@ -81,9 +100,7 @@ namespace Aura.Stage01.Tests
             host.Finish();
             host.Finish();
             host.Enter(second);
-            host.Count(1, "event=module.activated provider=Terrias");
-            host.Count(1, "event=module.activated provider=AuraTools");
-            host.Count(1, "event=runtime.activated", "activeModules=2");
+            host.ExpectActive(1, first, second);
             host.Count(2, "event=entry.reused");
             host.ProbeNativeCallbacks();
         }
@@ -91,17 +108,19 @@ namespace Aura.Stage01.Tests
         private static void Reload(LoadFixture host)
         {
             host.NormalRound("Terrias", "AuraTools");
+            host.ExpectActive(1, "Terrias", "AuraTools");
             host.NormalRound("AuraTools");
-            host.Count(1, "event=module.stopped provider=Terrias", "generation=1");
-            host.Count(1, "event=module.activated provider=AuraTools", "generation=2");
+            host.ExpectStopped(1, "Terrias", "AuraTools");
+            host.ExpectActive(2, "AuraTools");
             host.Count(0, "event=module.activated provider=Terrias", "generation=2");
 
             host.NormalRound();
+            host.ExpectStopped(2, "AuraTools");
             host.Count(1, "event=runtime.deactivated", "generation=2");
             if (ModHookRegistry.GetAfter("Fight_Start.Init")?.Count > 0)
                 throw new InvalidOperationException("A battle callback survived disabling both packages.");
             host.NormalRound("Terrias");
-            host.Count(1, "event=module.activated provider=Terrias", "generation=3");
+            host.ExpectActive(3, "Terrias");
             host.Count(3, "event=runtime.activated");
             host.ProbeNativeCallbacks();
         }
@@ -122,7 +141,7 @@ namespace Aura.Stage01.Tests
             host.Enter("Terrias", "AuraTools");
             host.MarkLoaded("AuraTools");
             host.Finish();
-            host.Count(1, "event=module.activated provider=AuraTools");
+            host.ExpectActive(2, "AuraTools");
             host.Count(0, "event=module.activated provider=Terrias");
         }
 
@@ -138,7 +157,8 @@ namespace Aura.Stage01.Tests
             var current = host.Choice();
             current();
             current();
-            host.Count(1, "event=runtime.activated", "activeModules=2");
+            host.ExpectActive(2, "Terrias", "AuraTools");
+            host.Count(1, "event=runtime.activated");
             host.Count(2, "event=version.selected", "provider=AuraTools", "core=" + host.Higher.ToString(3));
             host.ExpectResidentCore(host.Higher);
         }
@@ -151,16 +171,16 @@ namespace Aura.Stage01.Tests
                 json["requiredApi"]!["minInclusive"] = "0.2.0";
                 json["requiredApi"]!["maxExclusive"] = "0.3.0";
                 var modules = (JArray)json["modules"]!;
-                var additional = (JObject)modules[0].DeepClone();
+                var additional = (JObject)modules.Single(m => (string?)m["id"] == "Runtime").DeepClone();
                 additional["id"] = "Additional";
                 modules.Add(additional);
             });
             host.NormalRound("Terrias", "AuraTools");
             host.Choice()();
             host.Count(1, "event=package.rejected", "provider=Terrias", "reason=incompatible-api", "required=[0.2.0", "actual=" + host.Higher.ToString(3),
-                "modules=Additional,Runtime");
+                "modules=" + string.Join(",", host.ModuleIds("Terrias").OrderBy(id => id, StringComparer.Ordinal)));
             host.Count(0, "event=module.activated provider=Terrias");
-            host.Count(1, "event=module.activated provider=AuraTools");
+            host.ExpectActive(1, "AuraTools");
             host.ExpectResidentCore(host.Higher);
         }
 
@@ -168,6 +188,7 @@ namespace Aura.Stage01.Tests
         {
             host.InstallHigherBundle("AuraTools");
             host.NormalRound("Terrias");
+            host.ExpectActive(1, "Terrias");
             host.ExpectResidentCore(host.BaseVersion);
             host.NormalRound("AuraTools", "Terrias");
             host.Choice()();
@@ -196,7 +217,11 @@ namespace Aura.Stage01.Tests
             host.InstallHigherBundle("AuraTools");
             if(scenario=="subset-native-dependent")host.Native("AuraTools").Dependencies.Add(host.Native("Terrias").ModId);
             if(scenario=="subset-module-dependent")host.EditManifest("AuraTools",json=>
-                ((JObject)((JArray)json["modules"]!)[0])["dependsOn"]=new JArray("Terrias/Runtime"));
+            {
+                // A package is usable if *any* independent module survives. Make all of them require the omitted provider.
+                foreach (var module in (JArray)json["modules"]!)
+                    ((JArray)module["dependsOn"]!).Add("Terrias/Runtime");
+            });
             host.NormalRound("AuraTools","Terrias");
             var strict=host.Choice();
             var verified=(Func<string[],bool>?)AppDomain.CurrentDomain.GetData("AuraMods.Bootstrap.ContinueVerified.v1")??
@@ -225,7 +250,7 @@ namespace Aura.Stage01.Tests
             if(scenario=="subset-after-update")
             {
                 if(!success || verified(new[]{updated}))throw new Exception("Valid subset must activate exactly once.");
-                host.Count(1,"event=module.activated provider=AuraTools");host.Count(0,"event=module.activated provider=Terrias");
+                host.ExpectActive(1, "AuraTools");host.Count(0,"event=module.activated provider=Terrias");
                 host.Count(1,"event=version.safe-subset","providers=AuraTools","omitted=Terrias");
                 host.ExpectResidentCore(host.Higher);
             }
@@ -247,7 +272,7 @@ namespace Aura.Stage01.Tests
             host.NormalRound("Terrias", "AuraTools");
             host.Count(1, "event=bootstrap.rejected", "Unlisted native table: Data/Card/old.csv",
                 "Unlisted native table: Text/KeyWordsDic/old.xlsx");
-            host.Count(1, "event=module.activated provider=AuraTools", "generation=1");
+            host.ExpectActive(1, "AuraTools");
             host.Count(0, "event=module.activated provider=Terrias");
 
             File.Move(data, data + ".removed");
@@ -256,7 +281,7 @@ namespace Aura.Stage01.Tests
             host.NormalRound("AuraTools", "Terrias");
             host.Count(1, "event=bootstrap.restart-required", "Previously consumed native Data/Text changed",
                 "Data/Card/old.csv", "Text/KeyWordsDic/old.xlsx");
-            host.Count(1, "event=module.activated provider=AuraTools", "generation=2");
+            host.ExpectActive(2, "AuraTools");
             host.Count(0, "event=module.activated provider=Terrias");
         }
 
@@ -269,19 +294,19 @@ namespace Aura.Stage01.Tests
             host.PublishTable("Terrias", RoundTripTable, OriginalRows);
             string toolsTable = host.PublishTable("AuraTools", RoundTripTable, OriginalRows);
             host.NormalRound("Terrias", "AuraTools");
-            host.Count(1, "event=runtime.activated", "activeModules=2", "generation=1");
+            host.ExpectActive(1, "Terrias", "AuraTools");
 
             host.PublishTable("Terrias", RoundTripTable, ChangedRows);
             host.NormalRound("AuraTools", "Terrias");
             host.Count(1, "event=bootstrap.restart-required", "generation=2", "Terrias/" + RoundTripTable);
-            host.Count(1, "event=module.activated provider=AuraTools", "generation=2");
+            host.ExpectActive(2, "AuraTools");
 
             host.PublishTable("Terrias", RoundTripTable, OriginalRows);
             host.NormalRound();
             host.NormalRound("Terrias", "AuraTools");
             host.Count(1, "event=bootstrap.restart-required", "generation=3", "Terrias/" + RoundTripTable);
             host.Count(0, "event=module.activated provider=Terrias", "generation=3");
-            host.Count(1, "event=module.activated provider=AuraTools", "generation=3");
+            host.ExpectActive(3, "AuraTools");
 
             // A writer can make a native input unknowable at collection time. Releasing
             // its handle gives us an intact disk file, but no proof about host memory.
@@ -303,9 +328,7 @@ namespace Aura.Stage01.Tests
                     throw new InvalidOperationException("Expected the installation left by the A/B/A process: " + file);
             }
             host.NormalRound("AuraTools", "Terrias");
-            host.Count(1, "event=module.activated provider=AuraTools", "generation=1");
-            host.Count(1, "event=module.activated provider=Terrias", "generation=1");
-            host.Count(1, "event=runtime.activated", "activeModules=2", "generation=1");
+            host.ExpectActive(1, "AuraTools", "Terrias");
             host.Count(0, "event=bootstrap.restart-required");
             host.Count(0, "event=bootstrap.rejected");
         }
@@ -353,7 +376,7 @@ namespace Aura.Stage01.Tests
             host.NormalRound(broken, healthy);
             host.Count(1, "event=package.rejected", "provider=" + broken, "reason=shared-files", "Aura.Core.dll");
             host.Count(1, "event=version.selected", "provider=" + healthy, "core=" + host.BaseVersion.ToString(3));
-            host.Count(1, "event=module.activated provider=" + healthy, "generation=1");
+            host.ExpectActive(1, healthy);
             host.Count(0, "event=module.activated provider=" + broken);
             host.ExpectResidentCore(host.BaseVersion);
 
@@ -363,6 +386,24 @@ namespace Aura.Stage01.Tests
             host.Count(1, "event=version.unavailable", "core=" + host.Higher.ToString(3));
             host.Count(1, "event=runtime.activated");
             host.ExpectResidentCore(host.BaseVersion);
+        }
+
+        private static void MissingResource(LoadFixture host)
+        {
+            const string item = "Resources/Companions/spirit-reactions.json";
+            string path = Path.Combine(host.Native("Terrias").DirectoryName, item);
+            string held = path + ".held";
+            File.Move(path, held);
+            try
+            {
+                host.NormalRound("Terrias", "AuraTools");
+                host.Count(1, "event=package.rejected root=", "Terrias", "spirit-reactions.json");
+                host.ExpectActive(1, "AuraTools");
+            }
+            finally { File.Move(held, path); }
+            host.NormalRound("AuraTools", "Terrias");
+            host.ExpectStopped(1, "AuraTools");
+            host.ExpectActive(2, "Terrias", "AuraTools");
         }
 
         private sealed class LoadFixture : ILogHandler
@@ -398,6 +439,35 @@ namespace Aura.Stage01.Tests
             }
 
             internal ModConfig Native(string product) => configs[product];
+
+            internal string[] ModuleIds(string product)
+            {
+                var package = JObject.Parse(File.ReadAllText(Path.Combine(configs[product].DirectoryName, "CorePackage.json")));
+                var ids = ((JArray)package["modules"]!).Select(m => (string)m["id"]!).ToArray();
+                if (ids.Count(id => id == "Runtime") != 1 || ids.Distinct(StringComparer.Ordinal).Count() != ids.Length)
+                    throw new InvalidDataException("Invalid product module identity for " + product);
+                return ids;
+            }
+
+            internal void ExpectActive(int generation, params string[] products) => ExpectModules(generation, true, products);
+            internal void ExpectStopped(int generation, params string[] products) => ExpectModules(generation, false, products);
+
+            private void ExpectModules(int generation, bool opening, string[] products)
+            {
+                var keys = products.SelectMany(p => ModuleIds(p).Select(id => (Provider: p, Id: id))).ToArray();
+                string gen = "generation=" + generation.ToString(CultureInfo.InvariantCulture);
+                string action = opening ? "event=module.activated" : "event=module.stopped";
+                Count(keys.Length, action, gen);
+                foreach (var key in keys)
+                    Count(1, action + " provider=" + key.Provider + " module=" + key.Id + " ", gen);
+                if (opening)
+                {
+                    Count(1, "event=runtime.activated", "activeModules=" + keys.Length + " ", gen);
+                    Count(0, "event=module.rejected", gen);
+                }
+                else Count(0, "event=module.stop-failed", gen);
+                Program.ExpectCallbacks(opening ? "open" : "close", generation, keys.Select(k => k.Provider + "/" + k.Id));
+            }
 
             internal string WriteFile(string product, string relative, string body)
             {

@@ -66,6 +66,7 @@ namespace Aura.Stage01.Tests
                 var probe = Fingerprint(probeFile, ProbePath);
                 ((JArray)manifest["files"]!).Add(probe);
                 var modules = (JArray)manifest["modules"]!;
+                var terriasModules = modules.Select(m => "Terrias/" + (string)m["id"]!).ToArray();
                 modules.Add(Declaration("Dependent", "Probe"));
                 modules.Add(Declaration("Missing", "NoSuchModule"));
                 modules.Add(Declaration("CycleA", "CycleB"));
@@ -83,9 +84,14 @@ namespace Aura.Stage01.Tests
                 WriteManifest(packagePath, manifest);
 
                 var toolsManifest = JObject.Parse(File.ReadAllText(toolsPath));
-                toolsManifest["modules"]![0]!["dependsOn"] = new JArray("Terrias/Dependent");
+                var toolsModules = (JArray)toolsManifest["modules"]!;
+                var toolKeys = toolsModules.Select(m => "AuraTools/" + (string)m["id"]!).ToArray();
+                var allKeys = terriasModules.Concat(toolKeys).ToArray();
+                var runtime = toolsModules.Single(m => (string?)m["id"] == "Runtime");
+                ((JArray)runtime["dependsOn"]!).Add("Terrias/Dependent");
                 WriteManifest(toolsPath, toolsManifest);
                 RuntimeHost.Activate(Runtime, 1, roots, log.Add);
+                Program.ExpectCallbacks("open", 1, allKeys);
                 Require(Has(log, "event=module.activated provider=AuraTools module=Runtime"), "cross-provider dependency resolved");
                 Require(Has(log, "event=module.rejected provider=Terrias module=Missing", "Terrias/NoSuchModule"), "missing dependency identified");
                 Require(Has(log, "event=module.rejected provider=Terrias module=CycleA", "Terrias/CycleA -> Terrias/CycleB -> Terrias/CycleA"), "dependency cycle reported");
@@ -110,6 +116,9 @@ namespace Aura.Stage01.Tests
                 RuntimeHost.Activate(Runtime, 1, roots.Reverse().ToArray(), log.Add);
                 Require(sessions.Count == count, "duplicate generation is idempotent");
                 RuntimeHost.Activate(Runtime, 2, roots.Reverse().ToArray(), log.Add);
+                Program.ExpectCallbacks("open", 1, allKeys);
+                Program.ExpectCallbacks("close", 1, allKeys);
+                Program.ExpectCallbacks("open", 2, allKeys);
                 Require(sessions.Count == count * 2, "new generation activates exactly once");
                 Require(!service.IsActive && !service.HasCapability("Hosting.ModuleLifecycle"), "retained service closes after reload");
                 Require(oldSession.GetService<IModuleLifecycle>().Error.Code == CoreErrorCode.ScopeClosed &&
@@ -121,6 +130,8 @@ namespace Aura.Stage01.Tests
                 Require(current.IsActive && current.Generation == 2, "late release cannot affect current generation");
                 RuntimeHost.Deactivate(Runtime, 2, log.Add);
                 RuntimeHost.Activate(Runtime, 2, roots, log.Add);
+                Program.ExpectCallbacks("open", 2, allKeys);
+                Program.ExpectCallbacks("close", 2, allKeys);
                 Require(!current.IsActive && sessions.Count == count * 2, "sealed generation cannot be reopened");
 
                 // Replace the image without changing its AssemblyVersion or MVID. A valid new release digest still needs a restart.
@@ -134,6 +145,7 @@ namespace Aura.Stage01.Tests
                 File.WriteAllBytes(toolsPath, originalTools);
                 log.Clear();
                 RuntimeHost.Activate(Runtime, 3, roots, log.Add);
+                Program.ExpectCallbacks("open", 3, allKeys);
                 Require(Has(log, "event=module.rejected provider=Terrias module=Probe", "RestartRequired"), "resident module digest change requires restart");
                 Require(Has(log, "event=module.activated provider=AuraTools module=Runtime"), "unrelated provider remains active");
                 RuntimeHost.Deactivate(Runtime, 3, log.Add);
@@ -141,6 +153,7 @@ namespace Aura.Stage01.Tests
                 using (var broken = new FileStream(changedProbeFile, FileMode.Append, FileAccess.Write, FileShare.None)) broken.WriteByte(0x43);
                 log.Clear();
                 RuntimeHost.Activate(Runtime, 4, roots, log.Add);
+                Program.ExpectCallbacks("open", 4, toolKeys);
                 Require(Has(log, "event=package.rejected", "digest", "ContractProbeV2.dll") &&
                     !Has(log, "event=module.activated provider=Terrias"), "corrupted package rejected before activation");
                 Require(Has(log, "event=module.activated provider=AuraTools module=Runtime"), "corrupted sibling isolated");
@@ -151,6 +164,7 @@ namespace Aura.Stage01.Tests
                 WriteManifest(packagePath, incompatible);
                 log.Clear();
                 RuntimeHost.Activate(Runtime, 5, roots, log.Add);
+                Program.ExpectCallbacks("open", 5, toolKeys);
                 Require(Has(log, "event=package.rejected", "UnsupportedVersion", "Terrias", "9.0.0", "running="), "API range error reports expected and actual versions");
                 Require(Has(log, "event=module.activated provider=AuraTools module=Runtime"), "compatible sibling still available");
             }

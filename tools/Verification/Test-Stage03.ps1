@@ -2,9 +2,9 @@
 param(
     [ValidateSet('Debug','Release')][string]$Configuration='Release',
     [string]$DotNet='D:/ThirdLibrary/dotnet/8.0.428/dotnet.exe',
-    [string]$Mono='D:/Unity/6000.0.46f1/Editor/Data/MonoBleedingEdge/bin/mono.exe',
+    [string]$Mono=(Join-Path $PSScriptRoot 'Invoke-UnityMono.ps1'),
     [string]$GameManagedDir,
-    [ValidateSet('content','settings','views-and-input','packages','packages-reverse')][string[]]$Scenario=@('content','settings','views-and-input','packages','packages-reverse')
+    [ValidateSet('content','settings','views-and-input','packages','packages-reverse')][ValidateNotNullOrEmpty()][string[]]$Scenario=@('content','settings','views-and-input','packages','packages-reverse')
 )
 $ErrorActionPreference='Stop'
 $repo=(Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../..')).Path
@@ -28,7 +28,7 @@ try{
             foreach($name in 'AtlasA','AtlasB'){Copy-Item -LiteralPath (Join-Path $atlas $name) -Destination $fixture -Recurse}
         }
         $log=Join-Path $run "$test.log"
-        & $Mono $runner $test $fixture *> $log
+        & (Join-Path $PSScriptRoot 'Invoke-VerificationCase.ps1') $Mono $runner $test $fixture *> $log
         $code=$LASTEXITCODE
         if($code -ne 0){Get-Content -LiteralPath $log -Tail 8 | Out-Host}
         Write-Host "$test -> $($code -eq 0) ($log)"

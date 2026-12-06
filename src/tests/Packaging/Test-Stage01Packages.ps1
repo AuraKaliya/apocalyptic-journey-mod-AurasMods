@@ -14,6 +14,30 @@ if (-not $GameManagedDir) {
 }
 $checkOptions = @{ GameManagedDir = $GameManagedDir; DotNet = $DotNet }
 foreach ($package in @($terrias,$tools)) { & $check -PackageRoot $package @checkOptions }
+foreach ($product in 'Terrias','AuraTools') {
+    $spec = Get-Content -Raw -LiteralPath (Join-Path $root "src/Mods/$product/Package/Product.json") | ConvertFrom-Json
+    $package = Join-Path $FixtureRoot $product
+    $manifest = Get-Content -Raw -LiteralPath (Join-Path $package 'CorePackage.json') | ConvertFrom-Json
+    $sources = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    $targets = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    foreach ($file in $manifest.files) { [void]$targets.Add($file.path) }
+    foreach ($file in $spec.resources) {
+        [void]$sources.Add($file.source)
+        if (!$targets.Contains($file.target)) { throw "Missing packaged target $product/$($file.target)" }
+        if ((Get-FileHash -LiteralPath (Join-Path $root $file.source)).Hash -ne
+            (Get-FileHash -LiteralPath (Join-Path $package $file.target)).Hash) {
+            throw "Published bytes differ from source $($file.source)"
+        }
+    }
+    foreach ($folder in 'Data','Text','ModResource','Resources','Archive','audio','images') {
+        $directory = Join-Path $root "src/resource/$product/$folder"
+        if (!(Test-Path -LiteralPath $directory)) { continue }
+        foreach ($asset in Get-ChildItem -LiteralPath $directory -File -Recurse) {
+            $path = [IO.Path]::GetRelativePath($root,$asset.FullName).Replace('\','/')
+            if (!$sources.Contains($path)) { throw "Missing product resource $path" }
+        }
+    }
+}
 foreach ($name in 'Aura.Core.Api','Aura.Foundation','Aura.Core') {
     $a = (Get-FileHash -LiteralPath (Join-Path $terrias "Runtime/$name.dll")).Hash
     $b = (Get-FileHash -LiteralPath (Join-Path $tools "Runtime/$name.dll")).Hash
@@ -47,7 +71,9 @@ function Build-EntryFixture([string]$Output, [string[]]$Options) {
     if ($LASTEXITCODE -ne 0) { throw "Unable to compile the package metadata fixture: $Output" }
 }
 function Set-EntryType([string]$TypeName) {
-    $manifest.modules[0].entryType = $TypeName
+    # Keep all original module identities. An invalid final declaration must fail even after valid earlier ones.
+    foreach ($module in $manifest.modules) { $module.entryType = 'Stage01PackageFixtures.InheritedModule' }
+    $manifest.modules[-1].entryType = $TypeName
     $productEntry.size = (Get-Item -LiteralPath $productFile).Length
     $productEntry.sha256 = (Get-FileHash -LiteralPath $productFile).Hash.ToLowerInvariant()
     [IO.File]::WriteAllText($manifestPath, ($manifest | ConvertTo-Json -Depth 20))

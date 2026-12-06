@@ -2,9 +2,9 @@
 param(
     [ValidateSet('Debug','Release')][string]$Configuration = 'Release',
     [string]$DotNet = 'D:/ThirdLibrary/dotnet/8.0.428/dotnet.exe',
-    [string]$Mono = 'D:/Unity/6000.0.46f1/Editor/Data/MonoBleedingEdge/bin/mono.exe',
+    [string]$Mono = (Join-Path $PSScriptRoot 'Invoke-UnityMono.ps1'),
     [string]$GameManagedDir,
-    [string[]]$Scenario = @('state-and-scopes','random','registration','transactions','interrupt','recover','provider','provider-reverse','legacy-provider')
+    [ValidateNotNullOrEmpty()][string[]]$Scenario = @('state-and-scopes','random','registration','transactions','interrupt','recover','provider','provider-reverse','legacy-provider')
 )
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../..')).Path
@@ -52,7 +52,7 @@ try {
             Copy-Item -LiteralPath (Join-Path $repo 'dist/AuraTools') -Destination $fixture -Recurse
         }
         $log = Join-Path $run "$test.log"
-        & $Mono $runner $test $fixture *> $log
+        & (Join-Path $PSScriptRoot 'Invoke-VerificationCase.ps1') $Mono $runner $test $fixture *> $log
         $code = $LASTEXITCODE
         $expected = if ($test -eq 'interrupt') { 73 } else { 0 }
         $passed = $code -eq $expected

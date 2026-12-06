@@ -1,11 +1,26 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 
 namespace Aura.Stage01.Tests;
 
 internal static class Program
 {
+    // Keep BCL-only callback evidence separate from the runtime's own lifecycle logs.
+    private static readonly List<string> Callbacks = new();
+    internal static void ExpectCallbacks(string action, int generation, IEnumerable<string> expected)
+    {
+        string prefix = action + "/" + generation.ToString(CultureInfo.InvariantCulture) + "/";
+        var actual = Callbacks.Where(c => c.StartsWith(prefix, StringComparison.Ordinal)).Select(c => c.Substring(prefix.Length)).ToArray();
+        var required = expected.ToArray();
+        if (!actual.OrderBy(c => c, StringComparer.Ordinal).SequenceEqual(required.OrderBy(c => c, StringComparer.Ordinal)))
+            throw new InvalidOperationException(prefix + " expected " + string.Join(",", required) + " observed " + string.Join(",", actual));
+        Console.WriteLine("Verified " + prefix + actual.Length + " product module callbacks.");
+    }
+
     private static int Main(string[] args)
     {
         try
@@ -13,11 +28,12 @@ internal static class Program
             if (args.Length != 2) throw new ArgumentException("Expected a scenario and its private package directory.");
             string scenario = args[0];
             string root = Path.GetFullPath(args[1]);
+            AppDomain.CurrentDomain.SetData("Aura.Stage01.Tests.ProductCallbacks", Callbacks);
             bool contract = scenario == "runtime";
             if (contract)
             {
                 string folder = Path.Combine(root, "Terrias", "Runtime");
-                foreach (var name in new[] { "Aura.Core.Api", "Aura.Foundation", "Aura.Core" })
+                foreach (var name in new[] { "0Harmony", "Aura.Core.Api", "Aura.Foundation", "Aura.Core" })
                     Assembly.LoadFrom(Path.Combine(folder, name + ".dll"));
             }
 

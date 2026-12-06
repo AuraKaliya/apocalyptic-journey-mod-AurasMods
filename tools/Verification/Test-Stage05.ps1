@@ -1,9 +1,9 @@
 [CmdletBinding()]
 param(
     [ValidateSet('Debug', 'Release')][string]$Configuration = 'Release',
-    [ValidateSet('rewards', 'rewards-recovery', 'shop', 'inventory', 'inventory-recovery')][string[]]$Scenario = @('rewards','rewards-recovery','shop','inventory','inventory-recovery'),
+    [ValidateSet('rewards', 'rewards-recovery', 'shop', 'inventory', 'inventory-recovery')][ValidateNotNullOrEmpty()][string[]]$Scenario = @('rewards','rewards-recovery','shop','inventory','inventory-recovery'),
     [string]$DotNet = 'D:/ThirdLibrary/dotnet/8.0.428/dotnet.exe',
-    [string]$Mono = 'D:/Unity/6000.0.46f1/Editor/Data/MonoBleedingEdge/bin/mono.exe',
+    [string]$Mono = (Join-Path $PSScriptRoot 'Invoke-UnityMono.ps1'),
     [string]$GameManagedDir
 )
 $ErrorActionPreference = 'Stop'
@@ -26,21 +26,21 @@ try {
         $log = Join-Path $run "$group.log"
         $state = Join-Path $run $group
         if ($group -eq 'inventory-recovery') {
-            & $Mono $assembly inventory-interrupt $state *> $log
+            & (Join-Path $PSScriptRoot 'Invoke-VerificationCase.ps1') $Mono $assembly inventory-interrupt $state *> $log
             $code = $LASTEXITCODE
             if ($code -eq 86) {
-                & $Mono $assembly inventory-reopen $state *>> $log
+                & (Join-Path $PSScriptRoot 'Invoke-VerificationCase.ps1') $Mono $assembly inventory-reopen $state *>> $log
                 $code = $LASTEXITCODE
             } else { $code = 1 }
         } elseif ($group -eq 'rewards-recovery') {
-            & $Mono $assembly rewards-interrupt $state *> $log
+            & (Join-Path $PSScriptRoot 'Invoke-VerificationCase.ps1') $Mono $assembly rewards-interrupt $state *> $log
             $code = $LASTEXITCODE
             if ($code -eq 0) {
-                & $Mono $assembly rewards-reopen $state *>> $log
+                & (Join-Path $PSScriptRoot 'Invoke-VerificationCase.ps1') $Mono $assembly rewards-reopen $state *>> $log
                 $code = $LASTEXITCODE
             }
         } else {
-            & $Mono $assembly $group $state *> $log
+            & (Join-Path $PSScriptRoot 'Invoke-VerificationCase.ps1') $Mono $assembly $group $state *> $log
             $code = $LASTEXITCODE
         }
         if ($code) { Get-Content -LiteralPath $log -Tail 12 | Out-Host }
