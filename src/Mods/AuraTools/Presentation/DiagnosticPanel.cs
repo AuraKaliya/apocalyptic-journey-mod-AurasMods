@@ -37,8 +37,11 @@ namespace AuraTools.Presentation
                 var window=views.RegisterView(new ViewDefinition("Diagnostics"+pair.Item1,"1",pair.Item1,new MountSpec(ViewSurface.Overlay,
                     new ViewRect(.1f,.1f,.9f,.89f)),capturesInput:true),Render,Click);
                 if(!window.IsSuccess)return Result<Unit>.Failure(window.Error);windows[pair.Item1]=window.Value;
-                var icon=views.RegisterView(new ViewDefinition("OpenDiagnostics"+pair.Item1,"1",pair.Item1,new MountSpec(pair.Item2,
-                    new ViewRect(.02f,.10f,.16f,.155f))),c=>pair.Item1==ScopeKind.Lobby&&!tools.On(c.Scope,"LobbyHealth")?new ViewComponent("Hidden",ComponentKind.Hidden):new ViewComponent("Open",ComponentKind.Button,"运行诊断"),(c,_)=>Open(c.Scope));
+                bool battle=pair.Item2==ViewSurface.BattleHud;
+                var icon=views.RegisterView(new ViewDefinition("OpenDiagnostics"+pair.Item1,"1",pair.Item1,
+                    new MountSpec(pair.Item2,battle?BattleHudButtons.Diagnostics:new ViewRect(.02f,.10f,.16f,.155f)),battle?BattleHudButtons.Theme:null),
+                    c=>pair.Item1==ScopeKind.Lobby&&!tools.On(c.Scope,"LobbyHealth")?new ViewComponent("Hidden",ComponentKind.Hidden):
+                        battle?BattleHudButtons.Button("诊断","运行诊断"):new ViewComponent("Open",ComponentKind.Button,"运行诊断"),(c,_)=>Open(c.Scope));
                 if(!icon.IsSuccess)return Result<Unit>.Failure(icon.Error);
             }
             var sub=scopes.Observe(change=>{if(change.Kind==ScopeChangeKind.Closed&&opened.Equals(change.Scope))Close();});

@@ -40,8 +40,9 @@ namespace AuraTools.Presentation
             var view=views.Value.RegisterView(new ViewDefinition("CompanionStatus","1",ScopeKind.Battle,new MountSpec(ViewSurface.Overlay,new ViewRect(.22f,.16f,.81f,.84f)),capturesInput:true),Render,
                 (ctx,a)=>{if(a.Key=="Close")visible=null;return views.Value.Refresh(panel!);});
             if(!view.IsSuccess)return Result<Unit>.Failure(view.Error);panel=view.Value;
-            var open=views.Value.RegisterView(new ViewDefinition("OpenCompanionStatus","1",ScopeKind.Battle,new MountSpec(ViewSurface.BattleHud,new ViewRect(.80f,.78f,.96f,.84f))),
-                _=>new ViewComponent("Open",ComponentKind.Button,"伙伴与归属"),(ctx,_)=>{visible=ctx.Scope;return views.Value.Refresh(panel);});
+            var open=views.Value.RegisterView(new ViewDefinition("OpenCompanionStatus","1",ScopeKind.Battle,
+                new MountSpec(ViewSurface.BattleHud,BattleHudButtons.Ownership),BattleHudButtons.Theme),
+                _=>BattleHudButtons.Button("归属","伙伴与归属"),(ctx,_)=>{visible=ctx.Scope;return views.Value.Refresh(panel);});
             return open.IsSuccess?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(open.Error);
         }
     }

@@ -46,9 +46,10 @@ namespace AuraTools.Presentation
             panel = window.Value;
             foreach (var surface in new[] { ViewSurface.Menu, ViewSurface.Lobby, ViewSurface.BattleHud })
             {
+                bool battle = surface == ViewSurface.BattleHud;
                 var button = views.RegisterView(new ViewDefinition("OpenWorkshop" + surface, "1", ScopeKind.Runtime,
-                    new MountSpec(surface, surface == ViewSurface.BattleHud ? new ViewRect(.80f,.80f,.96f,.86f) : new ViewRect(.28f,.025f,.47f,.085f))),
-                    ctx => Button("Open", "创作工坊"), (ctx, action) =>
+                    new MountSpec(surface, battle ? BattleHudButtons.Workshop : new ViewRect(.28f,.025f,.47f,.085f)), battle ? BattleHudButtons.Theme : null),
+                    ctx => battle ? BattleHudButtons.Button("工坊", "创作工坊") : Button("Open", "创作工坊"), (ctx, action) =>
                     {
                         if (!scopes.HasLocalPlayer || choices.HasPendingInput)
                             return Result<Unit>.Failure(CoreErrorCode.NotAuthorized, "请先完成当前选择并载入本机档案。");

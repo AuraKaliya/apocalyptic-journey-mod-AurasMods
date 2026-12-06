@@ -8,6 +8,22 @@ using Aura.Core.Api.Simulation;
 
 namespace AuraTools.Presentation
 {
+    // FightUI uses a 1920 × 1080 reference canvas. Keep the two groups tied to the
+    // respective native edges, leaving the middle clear for Process and its tooltip.
+    internal static class BattleHudButtons
+    {
+        internal static readonly ViewTheme Theme = new ViewTheme(accent: "#243957F2");
+        internal static readonly ViewRect Ownership = Slot(0, 714);
+        internal static readonly ViewRect Preview = Slot(0, 784);
+        internal static readonly ViewRect Statistics = Slot(1, -736);
+        internal static readonly ViewRect Workshop = Slot(1, -666);
+        internal static readonly ViewRect Diagnostics = Slot(1, -596);
+
+        private static ViewRect Slot(float edge, float left) => new ViewRect(edge, 1, edge, 1, left, -52, left + 64, -6);
+        internal static ViewComponent Button(string label, string name) =>
+            new ViewComponent("Open", ComponentKind.Button, label, accessibleName: name);
+    }
+
     internal sealed class BattlePreviewPanel : IDisposable
     {
         private readonly ISimulationApi simulations;
@@ -41,8 +57,8 @@ namespace AuraTools.Presentation
             if (!window.IsSuccess) return Result<Unit>.Failure(window.Error);
             panel = window.Value;
             var button = views.RegisterView(new ViewDefinition("OpenBattlePreview", "1", ScopeKind.Battle,
-                new MountSpec(ViewSurface.BattleHud, new ViewRect(.80f, .87f, .96f, .93f))),
-                ctx => new ViewComponent("Open", ComponentKind.Button, "战斗试算"), (ctx, _) => Open(ctx.Scope));
+                new MountSpec(ViewSurface.BattleHud, BattleHudButtons.Preview), BattleHudButtons.Theme),
+                ctx => BattleHudButtons.Button("试算", "战斗试算"), (ctx, _) => Open(ctx.Scope));
             if (!button.IsSuccess) return Result<Unit>.Failure(button.Error);
             if (simulations is ISimulationSamplesApi)
             {

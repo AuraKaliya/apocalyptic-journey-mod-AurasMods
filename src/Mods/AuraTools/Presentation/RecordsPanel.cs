@@ -50,9 +50,11 @@ namespace AuraTools.Presentation
             panel=window.Value;handles.Add(panel);
             foreach(var item in new[]{(ScopeKind.Runtime,ViewSurface.Menu),(ScopeKind.Adventure,ViewSurface.Map),(ScopeKind.Battle,ViewSurface.BattleHud)})
             {
-                var anchor=item.Item2==ViewSurface.Menu?new ViewRect(.035f,.18f,.19f,.235f):new ViewRect(.80f,.67f,.96f,.735f);
-                var launcher=views.RegisterView(new ViewDefinition("OpenRecords"+item.Item2,"1",item.Item1,new MountSpec(item.Item2,anchor)),
-                    ctx=>item.Item2==ViewSurface.BattleHud&&!tools.On(ctx.Scope,"Statistics")?new ViewComponent("Hidden",ComponentKind.Hidden):new ViewComponent("Open",ComponentKind.Button,item.Item2==ViewSurface.BattleHud?"战斗贡献":"冒险历程"),(ctx,_)=>Open(ctx.Scope));
+                bool inBattle=item.Item2==ViewSurface.BattleHud;
+                var anchor=inBattle?BattleHudButtons.Statistics:item.Item2==ViewSurface.Menu?new ViewRect(.035f,.18f,.19f,.235f):new ViewRect(.80f,.67f,.96f,.735f);
+                var launcher=views.RegisterView(new ViewDefinition("OpenRecords"+item.Item2,"1",item.Item1,new MountSpec(item.Item2,anchor),inBattle?BattleHudButtons.Theme:null),
+                    ctx=>inBattle&&!tools.On(ctx.Scope,"Statistics")?new ViewComponent("Hidden",ComponentKind.Hidden):
+                        inBattle?BattleHudButtons.Button("贡献","战斗贡献"):new ViewComponent("Open",ComponentKind.Button,"冒险历程"),(ctx,_)=>Open(ctx.Scope));
                 if(!launcher.IsSuccess)return Result<Unit>.Failure(launcher.Error);
                 handles.Add(launcher.Value);
             }

@@ -123,8 +123,9 @@ internal static class SpiritProgression
             if(!open.IsSuccess)return Result<Unit>.Failure(open.Error);
             var onField=views.RegisterView(new ViewDefinition("SpiritCommands","1",ScopeKind.Battle,new MountSpec(ViewSurface.Overlay,new ViewRect(.22f,.16f,.77f,.82f)),capturesInput:true),BattlePanel,BattleClick);
             if(!onField.IsSuccess)return Result<Unit>.Failure(onField.Error);battleWindow=onField.Value;
-            var go=views.RegisterView(new ViewDefinition("DeploySpirit","1",ScopeKind.Battle,new MountSpec(ViewSurface.BattleHud,new ViewRect(.02f,.25f,.14f,.31f))),
-                _=>new ViewComponent("Open",ComponentKind.Button,"伙伴指令"),(ctx,_)=>
+            var go=views.RegisterView(new ViewDefinition("DeploySpirit","1",ScopeKind.Battle,
+                new MountSpec(ViewSurface.BattleHud,new ViewRect(0,1,0,1,644,-52,708,-6)),new ViewTheme(accent:"#663B29F2")),
+                _=>new ViewComponent("Open",ComponentKind.Button,"指令",accessibleName:"伙伴指令"),(ctx,_)=>
                 {
                     if(choices.HasPendingInput)return Result<Unit>.Failure(CoreErrorCode.Conflict,"请先完成当前选择。");
                     if(!inCombat.Equals(ctx.Scope)){ticket=null;recalled=null;message="";}
