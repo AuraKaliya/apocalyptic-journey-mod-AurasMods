@@ -47,9 +47,24 @@ internal sealed class V17MovieStore
             duration<=0||duration>TimeSpan.MaxValue.Ticks/TimeSpan.TicksPerMillisecond||width<=0||height<=0||bytes<16||!V17Package.Digest(hash))
             throw new InvalidDataException("原登记的时长、画幅、帧率、字节数或摘要无效。");
         string file=OriginalFile(media,q.Text(8,2048));
-        var origin=q.Text(9,100) switch {"mp4-mpeg4-aac-bt709.v1"=>HistoricalMovieOrigin.OriginalExport,
-            "mp4-mpeg4-aac-bt709.import.v1"=>HistoricalMovieOrigin.NormalizedImport,_=>HistoricalMovieOrigin.Registered};
+        var origin = Origin(q.Text(9,100), width, height, fps);
         return(new HistoricalReplayMovie(media,created,duration,width,height,fps,bytes,hash,origin),file);
+    }
+
+    internal static HistoricalMovieOrigin Origin(string profile, int width, int height, double fps)
+    {
+        const string codec = "mp4-mpeg4-aac-bt709.v1";
+        if (profile == "mp4-mpeg4-aac-bt709.import.v1") return HistoricalMovieOrigin.NormalizedImport;
+        if (profile == codec) return HistoricalMovieOrigin.OriginalExport;
+
+        // Match the original exporter and the tolerance used by its MP4 verifier.
+        double rate = Math.Round(fps);
+        if ((width, height) is not ((1280, 720) or (1920, 1080)) || rate is < 1 or > 60 || Math.Abs(rate - fps) > .01)
+            return HistoricalMovieOrigin.Registered;
+        string prefix = FormattableString.Invariant($"{codec}.{width}x{height}.{ReplayDecisionTimelineV17.Profile}.{rate}fps.");
+        if (!profile.StartsWith(prefix, StringComparison.Ordinal)) return HistoricalMovieOrigin.Registered;
+        return profile.Substring(prefix.Length) is "audio.hud" or "audio.clean" or "silent.hud" or "silent.clean"
+            ? HistoricalMovieOrigin.OriginalExport : HistoricalMovieOrigin.Registered;
     }
 
     internal HistoricalReplayMovieList List()
