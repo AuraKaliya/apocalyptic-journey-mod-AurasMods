@@ -19,6 +19,11 @@ namespace AuraTools.Presentation
         private IDisposable? choosing;
         private int offsetX, offsetY, scale = 100, opacity = 45;
 
+        private void RememberArt(PixelArt? art)
+        {
+            if (editing == null) history.Save(art,frame);
+        }
+
         private void ResetArtEditor()
         {
             choosing?.Dispose(); choosing = null;
@@ -37,7 +42,7 @@ namespace AuraTools.Presentation
         private void DrawArt(List<ViewComponent> rows)
         {
             var art = draft!.Content.Art;
-            rows.Add(Row("History", Button("UndoArt", "撤销", history.CanUndo), Button("RedoArt", "重做", history.CanRedo)));
+            rows.Add(Row("History", Button("UndoArt", "撤销", editing?.CanUndo ?? history.CanUndo), Button("RedoArt", "重做", editing?.CanRedo ?? history.CanRedo)));
             rows.Add(Row("Dimensions", Input("Width", width.ToString(), "宽"), Input("Height", height.ToString(), "高"),
                 Button("Resize", art == null ? "新建画布" : "调整尺寸")));
             if (art == null) return;
@@ -101,6 +106,7 @@ namespace AuraTools.Presentation
             int limit = work.Kind == WorkKind.Card ? 128 : 64;
             if (key == "UndoArt" || key == "RedoArt")
             {
+                if (editing != null) return MoveWorkHistory(key == "RedoArt");
                 if (!history.Restore(work.Content, ref frame, key == "RedoArt")) return Refresh();
                 width = work.Content.Art?.Width ?? width; height = work.Content.Art?.Height ?? height; return Edited();
             }
@@ -114,7 +120,7 @@ namespace AuraTools.Presentation
                 if (width < 1 || height < 1 || width > limit || height > limit) return Message("尺寸范围为 1–" + limit + "。");
                 bool keep = art != null && Editable(art, work.Kind) && key == "Resize";
                 if (keep && width == art!.Width && height == art.Height) return Refresh();
-                if (art == null || Editable(art, work.Kind)) history.Save(art, frame); else history.Clear();
+                if (art == null || Editable(art, work.Kind)) RememberArt(art); else history.Clear();
                 var next = new PixelArt { Width = width, Height = height, PlayOnce = art?.PlayOnce ?? false };
                 if (keep)
                     foreach (var old in art!.Frames)
@@ -145,21 +151,21 @@ namespace AuraTools.Presentation
                 case "EarlierFrame": case "LaterFrame":
                     int dest = frame + (key == "EarlierFrame" ? -1 : 1);
                     if (dest < 0 || dest >= art.Frames.Count) return Refresh();
-                    history.Save(art, frame); art.Frames.RemoveAt(frame); art.Frames.Insert(dest, current); frame = dest; break;
+                    RememberArt(art); art.Frames.RemoveAt(frame); art.Frames.Insert(dest, current); frame = dest; break;
                 case "BlankFrame": case "CopyFrame":
                     if (art.Frames.Count >= 24 || work.Kind != WorkKind.PixelEmoji) return Message("已达到帧数上限。");
-                    history.Save(art, frame);
+                    RememberArt(art);
                     art.Frames.Insert(++frame, new PixelFrame { Rgba = key == "BlankFrame" ? new byte[current.Rgba.Length] :
                         (byte[])current.Rgba.Clone(), DurationMs = current.DurationMs }); break;
                 case "RemoveFrame":
                     if (art.Frames.Count <= 1) return Message("至少需要保留一帧。");
-                    history.Save(art, frame); art.Frames.RemoveAt(frame); frame = Math.Min(frame, art.Frames.Count - 1); break;
+                    RememberArt(art); art.Frames.RemoveAt(frame); frame = Math.Min(frame, art.Frames.Count - 1); break;
                 case "Duration":
                     if (!int.TryParse(value, out int duration) || duration < 40 || duration > 5000) return Message("帧时长范围为 40–5000 毫秒。");
                     if (current.DurationMs == duration) return Refresh();
-                    history.Save(art, frame); current.DurationMs = duration; break;
-                case "Playback": history.Save(art, frame); art.PlayOnce = !art.PlayOnce; break;
-                case "UseGameIcon": history.Save(art, frame); work.Content.Art = null; frame = 0; break;
+                    RememberArt(art); current.DurationMs = duration; break;
+                case "Playback": RememberArt(art); art.PlayOnce = !art.PlayOnce; break;
+                case "UseGameIcon": RememberArt(art); work.Content.Art = null; frame = 0; break;
                 case "ChooseReference":
                     if (!(workshop is IWorkshopImageFiles images)) return Message("图像文件服务尚未就绪。");
                     var selected = images.ChooseReference(work, result =>
@@ -229,7 +235,7 @@ namespace AuraTools.Presentation
                 }
             }
             if (positions.All(n => ColorAt(n) == brush)) return Refresh();
-            history.Save(art, frame);
+            RememberArt(art);
             foreach (int n in positions)
             {
                 int i = n * 4;

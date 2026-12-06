@@ -19,7 +19,7 @@ namespace Aura.Core.Workshop
     // original is a separate document. A received resource never acquires an entry in this index.
     internal sealed class WorkshopFiles
     {
-        internal const string Index = "Workshop.Library", Draft = "Workshop.Draft", Original = "Workshop.Original";
+        internal const string Index = "Workshop.Library", Draft = "Workshop.Draft", Original = "Workshop.Original", Editor = "Workshop.Editor", Recent = "Workshop.Recent";
         private readonly SessionAccess storage;
         private readonly ISystemFileApi files;
         private readonly IOperationApi operations;
@@ -38,7 +38,7 @@ namespace Aura.Core.Workshop
 
         private Result<Unit> Register()
         {
-            foreach (string kind in new[] { Index, Draft, Original })
+            foreach (string kind in new[] { Index, Draft, Original, Editor, Recent })
             {
                 var result = files.RegisterSystemFile(new SystemFileSchema(kind, 1, new[] { new SystemFileField("data", FileValueKind.Object) }));
                 if (!result.IsSuccess) return result;
@@ -54,8 +54,10 @@ namespace Aura.Core.Workshop
             internal readonly ISystemFileSession Session;
             internal readonly Revision Revision;
             internal readonly JObject Data;
-            internal Document(ISystemFileApi files, ISystemFileSession session, Revision revision, JObject data, Action released)
-            { this.files = files; Session = session; Revision = revision; Data = data; this.released = released; }
+            internal readonly string OriginalHash;
+            internal readonly bool InitiallyDirty;
+            internal Document(ISystemFileApi files, ISystemFileSession session, Revision revision, JObject data, string originalHash, bool initiallyDirty, Action released)
+            { this.files = files; Session = session; Revision = revision; Data = data; OriginalHash = originalHash; InitiallyDirty = initiallyDirty; this.released = released; }
             public void Dispose()
             {
                 if (closed) return;
@@ -95,7 +97,7 @@ namespace Aura.Core.Workshop
             {
                 var data = OperationJournal.Parse(snap.Value.Json)["data"] as JObject;
                 if (data == null) throw new System.IO.InvalidDataException("作品系统文件缺少 data 对象。");
-                return Result<Document>.Success(new Document(files, opened.Value, snap.Value.Revision, data, Release));
+                return Result<Document>.Success(new Document(files, opened.Value, snap.Value.Revision, data, AtomicFileStore.Key(snap.Value.Json), snap.Value.IsDirty, Release));
             }
             catch
             {
@@ -125,15 +127,38 @@ namespace Aura.Core.Workshop
         internal Result<Unit> Commit(string purpose, params Document[] writes)
         {
             var values = writes.Select(d => new JObject { ["data"] = d.Data }.ToString(Formatting.None)).ToArray();
-            var evidence = new JArray(writes.Select((d, i) => new JArray(d.Session.File.Document, d.Revision.Value, AtomicFileStore.Key(values[i]))));
-            var start = operations.BeginOperation(new OperationRequest(storage.Runtime, "work/" + AtomicFileStore.Key(purpose + evidence),
-                storage.LocalPlayer, "Workshop." + purpose, evidence.ToString(Formatting.None)));
-            if (!start.IsSuccess) return Result<Unit>.Failure(start.Error);
-            if (!start.Value.IsNew)
+            var evidence = new JArray(writes.Select((d, i) => new JArray(d.Session.File.Document, d.Revision.Value, d.OriginalHash, AtomicFileStore.Key(values[i]))));
+            string logical = "work/" + AtomicFileStore.Key(purpose + evidence);
+            var actor = storage.LocalPlayer;
+            var intent = logical;
+            Result<OperationStart> start;
+            while (true)
             {
+                start = operations.BeginOperation(new OperationRequest(storage.Runtime, intent, actor, "Workshop." + purpose, evidence.ToString(Formatting.None)));
+                if (!start.IsSuccess) return Result<Unit>.Failure(start.Error);
+                if (start.Value.IsNew) break;
                 var old = operations.GetOperationResult(start.Value.Operation);
-                return old.IsSuccess && old.Value.Status == OperationStatus.Committed ? Result<Unit>.Success(Unit.Value) :
-                    Result<Unit>.Failure(CoreErrorCode.NeedsReconciliation, "作品操作尚待核对 " + start.Value.Operation);
+                Result<Unit> Uncertain() => Result<Unit>.Failure(CoreErrorCode.NeedsReconciliation, "作品操作与当前实值尚待核对 " + start.Value.Operation);
+                if (!old.IsSuccess || !storage.HasLocalPlayer || !storage.LocalPlayer.Equals(actor)) return Uncertain();
+                bool committedBefore = old.Value.Status == OperationStatus.Committed;
+                if (!committedBefore && (old.Value.Status is not (OperationStatus.Rejected or OperationStatus.Cancelled) ||
+                    old.Value.Steps.Any(step => step.Applied))) return Uncertain();
+                for (int i = 0; i < writes.Length; i++)
+                {
+                    var doc = writes[i];
+                    var current = files.ReadSystemFile(doc.Session);
+                    if (!current.IsSuccess) return Uncertain();
+                    if (committedBefore)
+                    {
+                        if (current.Value.IsDirty || current.Value.Revision.Value != doc.Revision.Value + 1 ||
+                            !JToken.DeepEquals(OperationJournal.Parse(current.Value.Json),OperationJournal.Parse(values[i]))) return Uncertain();
+                    }
+                    else if (current.Value.Revision.Value != doc.Revision.Value || current.Value.IsDirty != doc.InitiallyDirty ||
+                        AtomicFileStore.Key(current.Value.Json) != doc.OriginalHash) return Uncertain();
+                }
+                if (committedBefore) return Result<Unit>.Success(Unit.Value);
+                // Derive the next attempt from the previous receipt. Concurrent retriers converge on the same attempt.
+                intent = logical + "/" + AtomicFileStore.Key(start.Value.Operation.Value);
             }
             var tx = start.Value.Transaction!;
             for (int i = 0; i < writes.Length; i++)

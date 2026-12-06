@@ -37,7 +37,7 @@ internal sealed partial class WorkshopPanel
         var catalog = read.Value.ToDictionary(d => d.TypeId, StringComparer.Ordinal);
         DrawDiagram(rows, graph, catalog);
         var palette = read.Value.Where(d => (d.Title + " " + d.TypeId + " " + d.Category).IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0).ToArray();
-        rows.Add(Row("GraphTools", Button("B/Undo", "撤销", graphUndo.Count > 0), Button("B/Redo", "重做", graphRedo.Count > 0),
+        rows.Add(Row("GraphTools", Button("B/Undo", "撤销", editing?.CanUndo ?? graphUndo.Count > 0), Button("B/Redo", "重做", editing?.CanRedo ?? graphRedo.Count > 0),
             Button("B/Targeted", graph.Targeted ? "使用时选择目标" : "使用时无需目标")));
         rows.Add(Input("B/Filter", filter, "按节点名称、类别或 ID 查找"));
         palettePage = ClampPage(palettePage, palette.Length);
@@ -134,6 +134,7 @@ internal sealed partial class WorkshopPanel
         string action = parts[1], arg = parts.Length == 3 ? parts[2] : "";
         if (action == "Undo" || action == "Redo")
         {
+            if (editing != null) return MoveWorkHistory(action == "Redo");
             var take = action == "Undo" ? graphUndo : graphRedo;
             var leave = action == "Undo" ? graphRedo : graphUndo;
             if (take.Count == 0) return Refresh();
@@ -153,7 +154,18 @@ internal sealed partial class WorkshopPanel
         var definitions = lookup.Value.ToDictionary(d => d.TypeId, StringComparer.Ordinal);
         var current = graph.Nodes.FirstOrDefault(n => n.Id == selectedNode);
         definitions.TryGetValue(current?.TypeId ?? "", out var spec);
-        var before = api.ConvertGraph(draft); if (!before.IsSuccess) return Fault(before.Error);
+        if (action == "From")
+        {
+            if (current != null && spec != null && spec.Ports.Any(p => p.Output && p.Id == arg))
+            { fromNode = current.Id; chosenOutput = arg; }
+            return Refresh();
+        }
+        WorkBlueprint? before = null;
+        if (editing == null)
+        {
+            var prior = api.ConvertGraph(draft); if (!prior.IsSuccess) return Fault(prior.Error);
+            before = prior.Value;
+        }
         switch (action)
         {
             case "Targeted": graph.Targeted = !graph.Targeted; break;
@@ -167,11 +179,6 @@ internal sealed partial class WorkshopPanel
                 graph.Nodes.Add(added.Value); SelectInDiagram(added.Value.Id); nodePage = (graph.Nodes.Count - 1) / PageSize; break;
             default:
                 if (current == null || spec == null) return Message("所选节点已失效。");
-                if (action == "From")
-                {
-                    if (spec.Ports.Any(p => p.Output && p.Id == arg)) { fromNode = current.Id; chosenOutput = arg; }
-                    return Refresh();
-                }
                 if (action == "To")
                 {
                     if (workshop is not IWorkshopBlueprintEditingApi editor) return Message("缺少蓝图连线服务。");
@@ -210,7 +217,7 @@ internal sealed partial class WorkshopPanel
                 else return Message("该节点属性已失效。");
                 break;
         }
-        RememberGraph(before.Value);
+        if (before != null) RememberGraph(before);
         return Edited();
     }
 }

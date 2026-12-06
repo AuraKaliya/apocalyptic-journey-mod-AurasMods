@@ -59,7 +59,7 @@ namespace Aura.Core.Workshop
             return Result<WorkDraft>.Success(new WorkDraft(kind, localId, id, document.Revision, content));
         }
 
-        private Result<WorkDraft> SaveDraft(SessionAccess access, WorkDraft draft)
+        private Result<WorkDraft> SaveDraft(SessionAccess access, WorkDraft draft, WorkshopFiles.Document? editor = null)
         {
             var guard = CheckDraft(access, draft);
             if (!guard.IsSuccess) return Result<WorkDraft>.Failure(guard.Error);
@@ -74,12 +74,28 @@ namespace Aura.Core.Workshop
             {
                 var prior = ReadDraft(document, draft.Resource, draft.Kind, draft.LocalId);
                 if (!prior.IsSuccess) return prior;
-                if (JToken.DeepEquals(document.Data["content"], content)) return prior;
+                if (editor != null && !new WorkEditorLedger(draft.Kind,editor.Data).MatchesSaved(prior.Value))
+                    return Result<WorkDraft>.Failure(new CoreError(CoreErrorCode.Conflict,"正式草稿已换为另一份保存内容，已保留原工作区与当前正式稿。","editor.baseline",document.Revision.Value,null));
+                if (JToken.DeepEquals(document.Data["content"], content))
+                {
+                    if (editor == null) return prior;
+                    MarkEditorSaved(draft.Revision.Value);
+                    var savedEditor = files.Commit("SaveEditor", editor);
+                    return savedEditor.IsSuccess ? prior : Result<WorkDraft>.Failure(savedEditor.Error);
+                }
             }
             document.Data["id"] = draft.Resource.ToString(); document.Data["kind"] = draft.Kind.ToString();
             document.Data["local"] = draft.LocalId; document.Data["content"] = content;
+            void MarkEditorSaved(long revision)
+            {
+                if (editor == null) return;
+                editor.Data["savedRevision"] = revision;
+                editor.Data["baseline"] = editor.Data["current"]!.DeepClone();
+                new WorkEditorLedger(draft.Kind,editor.Data).Compact();
+            }
+            MarkEditorSaved(checked(draft.Revision.Value + 1));
             Result<Unit> stored;
-            if (draft.Revision.Value > 0) stored = files.Commit("SaveDraft", document);
+            if (draft.Revision.Value > 0) stored = editor == null ? files.Commit("SaveDraft", document) : files.Commit("SaveEditor", document, editor);
             else
             {
                 var indexOpen = files.Open(WorkshopFiles.Index, "library", true, WorkshopFiles.EmptyIndex());
@@ -87,7 +103,7 @@ namespace Aura.Core.Workshop
                 using var index = indexOpen.Value;
                 Entries(index, "drafts")[draft.Resource.ToString()] = new JObject
                 { ["provider"] = access.Provider.Value, ["kind"] = draft.Kind.ToString(), ["local"] = draft.LocalId };
-                stored = files.Commit("CreateDraft", document, index);
+                stored = editor == null ? files.Commit("CreateDraft", document, index) : files.Commit("CreateEditorDraft", document, index, editor);
             }
             return stored.IsSuccess ? Result<WorkDraft>.Success(new WorkDraft(draft.Kind, draft.LocalId, draft.Resource,
                 new Revision(checked(draft.Revision.Value + 1)), parsed)) : Result<WorkDraft>.Failure(stored.Error);

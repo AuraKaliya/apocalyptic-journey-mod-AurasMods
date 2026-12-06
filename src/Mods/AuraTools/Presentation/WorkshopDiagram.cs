@@ -18,7 +18,7 @@ internal sealed partial class WorkshopPanel
     private void ResetDiagram()
     {
         diagramSelection.Clear(); diagramMembers.Clear(); diagramPorts.Clear();
-        diagram = null; groupName = "";
+        diagram = null; restoredDiagramPosition = false; groupName = "";
         diagramX = diagramY = -20; diagramScale = 1;
     }
 
@@ -100,7 +100,7 @@ internal sealed partial class WorkshopPanel
                 if (source != target) links.Add(new DiagramLink(source, from, target, to));
             }
         }
-        if (diagram == null) FitDiagram(nodes);
+        if (diagram == null && !restoredDiagramPosition) FitDiagram(nodes);
         diagram = new ViewDiagram(nodes, links, diagramX, diagramY, diagramScale, IWorkshopBlueprintEditingApi.Prefix);
         rows.Add(new ViewComponent("Diagram", diagram, accessibleName: "蓝图节点与连线"));
         rows.Add(Row("Diagram.Selection", Button("D/Fit", "全图"), Button("D/Copy", "复制选区", diagramSelection.Count > 0),
@@ -236,6 +236,7 @@ internal sealed partial class WorkshopPanel
 
     private void RememberGraph(WorkBlueprint original)
     {
+        if (editing != null) return;
         graphUndo.Add(original);
         if (graphUndo.Count > HistoryLimit) graphUndo.RemoveAt(0);
         graphRedo.Clear();
