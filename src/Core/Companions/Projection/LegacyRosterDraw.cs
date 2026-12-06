@@ -27,9 +27,9 @@ internal sealed partial class CompanionProjectionService
     {
         if(draw.PreparationPath.Length<1 || draw.PreparationPath.Length>8 || draw.PreparationPath.Any(p=>!Named(p,100)))return null;
         var manager=GameConfigManager.Instance;
-        var mod=manager?.modConfigs?.SingleOrDefault(m=>m.ModId==entry.Owner.Provider.Value&&m.Enabled);
-        if(manager==null||mod==null)return null;
-        var original=FindRosterOrigin(entry,mod.DirectoryName,owner,manager.PlayerId);
+        var modRoot = RosterPackageRoot?.Invoke(entry.Owner.Provider.Value);
+        if(manager==null||modRoot==null)return null;
+        var original=FindRosterOrigin(entry,modRoot,owner,manager.PlayerId);
         if(original==null||AtomicFileStore.Digest(original.Bytes)!=digest)return null;
         string? result=null;
         var parse=new JsonLoadSettings{DuplicatePropertyNameHandling=DuplicatePropertyNameHandling.Error};

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Operations;
@@ -52,9 +51,7 @@ internal sealed partial class FamiliarSelectionService
             if(!pendingDepartures.TryGetValue(id,out var sample))
             {
                 sample=new DepartureSample{Player=player,Profile=profile,Plan=plan,Key=key};pendingDepartures.Add(id,sample);
-                var original=trainingStore.Read(host.LocalPlayer,profile,plan,(doc,rev)=>doc["departures"]?[key] is JObject prior?prior:
-                    new JObject{["source"]=kind,["identity"]=source,["player"]=player,["profile"]=profile,["plan"]=plan,
-                        ["revision"]=rev,["bodies"]=doc["bodies"]!.DeepClone()});
+                var original=trainingStore.SampleDeparture(host.LocalPlayer,profile,plan,key,kind,source);
                 if(original.IsSuccess)sample.Snapshot=(JObject)original.Value.DeepClone();else sample.Error=original.Error.Message;
             }
             PersistDeparture(sample);
@@ -64,13 +61,7 @@ internal sealed partial class FamiliarSelectionService
     {
         if(host.LocalPlayer.Id!=sample.Player||OwnProfile!=sample.Profile)return;
         if(sample.Snapshot==null){TrainingProblem(sample.Error);return;}
-        string signature=FamiliarTrainingStore.Key(sample.Snapshot);
-        var saved=trainingStore!.Write(host.LocalPlayer,sample.Profile,sample.Plan,"departure/"+sample.Key,signature,null,doc=>
-        {
-            var all=(JObject)(doc["departures"]??(doc["departures"]=new JObject()));
-            if(all[sample.Key]!=null&&!JToken.DeepEquals(all[sample.Key],sample.Snapshot))throw new InvalidDataException("本人出发时的原修订冲突。");
-            all[sample.Key]=sample.Snapshot.DeepClone();
-        });
+        var saved=trainingStore!.SaveDeparture(host.LocalPlayer,sample.Profile,sample.Plan,sample.Key,sample.Snapshot);
         if(saved.IsSuccess)pendingDepartures.Remove((sample.Profile,sample.Plan,sample.Key));
         else TrainingProblem(saved.Error.Message);
     }
@@ -82,12 +73,8 @@ internal sealed partial class FamiliarSelectionService
         foreach(var source in sources)
         {
             var key=DepartureKey(source.Kind,source.Id,host.LocalPlayer.Id,profile,plan);
-            if(doc["departures"]?[key] is not JObject original)continue;
-            if((string?)original["source"]!=source.Kind||(string?)original["identity"]!=source.Id||
-                (string?)original["player"]!=host.LocalPlayer.Id||(string?)original["profile"]!=profile||(string?)original["plan"]!=plan||
-                original["bodies"] is not JObject||original["revision"]?.Type!=JTokenType.Integer||(long)original["revision"]!<0)
-                throw new InvalidDataException("本人出发时的原身份、修订或内容不符。");
-            return original;
+            var original=FamiliarTrainingStore.ReadDeparture(doc,key,source.Kind,source.Id,host.LocalPlayer.Id,profile,plan);
+            if(original!=null)return original;
         }
         return null;
     }

@@ -124,7 +124,7 @@ internal sealed partial class FamiliarSelectionService
     {
         if(!Signed(choice.Operation)||!Signed(signature)||trainingStore==null)return TrainingFail<Unit>(CoreErrorCode.SourceUnavailable,"原冒险使魔或养成来源不可用。");
         var own=host.LocalPlayer;
-        var present=trainingStore.Read(own,profile,plan,(doc,_)=>doc["runs"]?[choice.Operation]);
+        var present=trainingStore.Read(own,profile,plan,(doc,_)=>FamiliarTrainingStore.ReadRun(doc,choice.Operation));
         if(!present.IsSuccess)return Result<Unit>.Failure(present.Error);
         if(present.Value!=null)return (string?)present.Value["raw"]==choice.Partner&&(string?)present.Value["signature"]==signature?Trained():
             TrainingFail<Unit>(CoreErrorCode.Conflict,"原冒险的使魔快照与初始选择不同。");
@@ -229,7 +229,9 @@ internal sealed partial class FamiliarSelectionService
                 return TrainingFail<TrainedFamiliar>(CoreErrorCode.SourceUnavailable,"原冒险没有登记此培养规则。");
             return service.trainingStore!.Read(owner.LocalPlayer,access.Value,plan,(doc,_)=>
             {
-                var item=doc["runs"]?[admission.Operation]?["original"]?.ToObject<FamiliarBody>()??throw new InvalidDataException("尚未读到本人原冒险的培养快照。");
+                var run=FamiliarTrainingStore.ReadRun(doc,admission.Operation);
+                if((string?)run?["raw"]!=admission.Partner||(string?)run?["signature"]!=signature||
+                    run?["original"]?.ToObject<FamiliarBody>() is not FamiliarBody item)throw new InvalidDataException("尚未读到本人原冒险的培养快照。");
                 var rules=service.ReadRules(doc,plan,signature);item.Validate(rules);return item.View(rules);
             });
         }
@@ -260,7 +262,7 @@ internal sealed partial class FamiliarSelectionService
             }
             return service.trainingStore!.Read(owner.LocalPlayer,access.Value,plan,(doc,_)=>
             {
-                var run=doc["runs"]?[choice.Operation];
+                var run=FamiliarTrainingStore.ReadRun(doc,choice.Operation);
                 if((string?)run?["raw"]!=choice.Partner||(string?)run?["signature"]!=signature||
                     run?["original"]?.ToObject<FamiliarBody>() is not FamiliarBody original)throw new InvalidDataException("本人原冒险出发凭据不可读。");
                 var source=service.ReadRules(doc,plan,signature);original.Validate(source);

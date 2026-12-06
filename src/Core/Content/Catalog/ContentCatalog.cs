@@ -65,6 +65,7 @@ namespace Aura.Core.Content.Catalog
         }
         internal void AddPackage(string provider, Version productVersion, string root, IReadOnlyDictionary<string,PublishedFile> files) =>
             packages.Add(provider,new ContentPackage(provider,productVersion,root,files));
+        internal string? PackageRoot(string provider) => packages.TryGetValue(provider, out var package) ? package.Root : null;
         internal void AttachNative() => AttachNative(new GameContentBoundary(log, Changed, id =>
             rows.TryGetValue((ContentKind.Card,id),out var row) ? row.Id.Provider.Value : null));
         internal void AttachNative(INativeContentBoundary boundary)

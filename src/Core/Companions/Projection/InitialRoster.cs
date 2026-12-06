@@ -24,6 +24,8 @@ internal sealed partial class CompanionProjectionService
         internal DateTime NextCancellationCheck;
         internal RosterSource(SessionAccess owner,CompanionRosterBootstrap declaration){Holders.Add(owner,declaration);}
     }
+    // The native ModId includes the author. The verified package directory identifies the provider in both registries.
+    internal Func<string, string?>? RosterPackageRoot;
     private readonly Dictionary<string,RosterSource> initialRosters=new(StringComparer.Ordinal);
     internal ICompanionRosterBootstrapApi BindRosterBootstrap(SessionAccess actor)=>new DevelopmentApi(this,actor);
 
@@ -82,8 +84,8 @@ internal sealed partial class CompanionProjectionService
         if(marker.Value.Pending!=null)return ReconcileLegacyDraw(own.Value,entry,r,holder.Provider.Value,person,marker.Value.Hash,marker.Value.Pending);
         if(marker.Value.Version>=r.Version){entry.CompleteFor=person;return Ok();}
         var manager=GameConfigManager.Instance;
-        var mod=manager?.modConfigs?.SingleOrDefault(m=>m.ModId==holder.Provider.Value&&m.Enabled);
-        if(mod==null||manager==null||!manager.TryGetModOwnConfiguration(mod,out var config)||config?.ExtensionData==null||
+        var modRoot = RosterPackageRoot?.Invoke(holder.Provider.Value);
+        if(modRoot==null||manager==null||!manager.TryGetModOwnConfiguration(modRoot,out var config)||config?.ExtensionData==null||
             !config.ExtensionData.TryGetValue(r.ConfigurationKey,out var raw))
             return Fail<Unit>(CoreErrorCode.SourceUnavailable,"等待提供者的原生 Configuration.json 与个人配置 "+r.ConfigurationKey);
         var value=raw as JValue;
@@ -92,7 +94,7 @@ internal sealed partial class CompanionProjectionService
         RosterOrigin? originalRoster=null;RosterTransfer? old=null;string digest=marker.Value.Hash;
         if(digest=="")
         {
-            originalRoster=FindRosterOrigin(entry,mod.DirectoryName,person,manager.PlayerId);
+            originalRoster=FindRosterOrigin(entry,modRoot,person,manager.PlayerId);
             if(originalRoster!=null)
             {
                 byte[] bytes=originalRoster.Bytes;

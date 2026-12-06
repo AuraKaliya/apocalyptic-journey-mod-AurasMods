@@ -69,10 +69,39 @@ internal sealed class FamiliarTrainingStore
             throw new InvalidDataException("该培养本体属于其他原账号或规则。");
         return body;
     }
+    private static bool Digest(string? value)=>value!=null&&value.Length==64&&value.All(Uri.IsHexDigit);
+    private static string? ActionSignature(JObject doc,string intent)
+    {
+        const string prefix="departure/";
+        const string adventure="adventure/";
+        var value=doc["actions"]![intent];
+        if(value==null)
+        {
+            if(intent.StartsWith(prefix,StringComparison.Ordinal)&&doc["departures"]?[intent.Substring(prefix.Length)]!=null)
+                throw new InvalidDataException("本人出发时的原采样缺少操作凭据。");
+            if(intent.StartsWith(adventure,StringComparison.Ordinal)&&doc["runs"]?[intent.Substring(adventure.Length)]!=null)
+                throw new InvalidDataException("本人冒险使魔快照缺少操作凭据。");
+            return null;
+        }
+        if(value.Type!=JTokenType.String||!Digest((string?)value))throw new InvalidDataException("本人使魔操作凭据损坏。");
+        if(intent.StartsWith(prefix,StringComparison.Ordinal)&&
+            (doc["departures"]?[intent.Substring(prefix.Length)] is not JObject sample||Key(sample)!=(string?)value))
+            throw new InvalidDataException("本人出发时的采样与原凭据不符。");
+        if(intent.StartsWith(adventure,StringComparison.Ordinal)&&
+            (doc["runs"]?[intent.Substring(adventure.Length)] is not JObject run||!JToken.DeepEquals(run["signature"],value)||
+             run["raw"]?.Type!=JTokenType.String||!TrainingCatalog.Name((string?)run["raw"])||
+             run["partner"]?.Type!=JTokenType.String||!TrainingCatalog.Name((string?)run["partner"])||
+             run["original"] is not JObject original||!JToken.DeepEquals(original["Partner"],run["partner"])))
+            throw new InvalidDataException("本人冒险使魔快照与原凭据不符。");
+        return (string)value!;
+    }
+    internal static JObject? ReadRun(JObject doc,string operation)
+        =>ActionSignature(doc,"adventure/"+operation)==null?null:(JObject)doc["runs"]![operation]!;
     internal Result<Unit> Write(OwnerRef player,string profile,string plan,string intent,string fingerprint,long? expected,Action<JObject> edit)
     {
+        if(!Digest(fingerprint))return Result<Unit>.Failure(CoreErrorCode.InvalidInput,"本人使魔操作摘要无效。");
         // The first empty file may open at revision one. An absent roster was displayed as revision zero.
-        var before=Read(player,profile,plan,(doc,rev)=>(Original:(string?)doc["actions"]?[intent],Revision:rev));
+        var before=Read(player,profile,plan,(doc,rev)=>(Original:ActionSignature(doc,intent),Revision:rev));
         if(!before.IsSuccess)return Result<Unit>.Failure(before.Error);
         if(before.Value.Original!=null)return Repeat(before.Value.Original,fingerprint);
         if(expected.HasValue&&expected!=before.Value.Revision)return Result<Unit>.Failure(CoreErrorCode.StaleRevision,"本人养成记录已经改变。");
@@ -81,12 +110,14 @@ internal sealed class FamiliarTrainingStore
         {
             var state=files.ReadSystemFile(opened.Value);if(!state.IsSuccess)return Result<Unit>.Failure(state.Error);
             var doc=Decode(state.Value,player,profile,plan);
-            if((string?)doc["actions"]?[intent] is string prior)return Repeat(prior,fingerprint);
+            if(ActionSignature(doc,intent) is string prior)return Repeat(prior,fingerprint);
             if(before.Value.Revision!=0&&state.Value.Revision.Value!=before.Value.Revision||before.Value.Revision==0&&((JObject)doc["actions"]!).Count>0)
                 return Result<Unit>.Failure(CoreErrorCode.StaleRevision,"原文件在准备写入期间已变更。");
             edit(doc);doc["actions"]![intent]=fingerprint;
+            ActionSignature(doc,intent);
             string key=Key(plan,profile,intent,state.Value.Revision.Value,fingerprint);
-            var start=operations.BeginOperation(new OperationRequest(opened.Value.Scope,"familiar/"+key,player,"FamiliarTraining.Write",fingerprint));
+            // The store and intent keep the raw digest. The journal requires a JSON value, even for a scalar.
+            var start=operations.BeginOperation(new OperationRequest(opened.Value.Scope,"familiar/"+key,player,"FamiliarTraining.Write",JsonConvert.SerializeObject(fingerprint)));
             if(!start.IsSuccess)return Result<Unit>.Failure(start.Error);
             if(start.Value.Transaction is IWriteTransaction tx)
             {
@@ -95,12 +126,39 @@ internal sealed class FamiliarTrainingStore
                 var committed=operations.Commit(tx);if(!committed.IsSuccess)return Result<Unit>.Failure(committed.Error);
             }
             var result=operations.GetOperationResult(start.Value.Operation);
-            return result.IsSuccess&&result.Value.Status==OperationStatus.Committed?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(CoreErrorCode.NeedsReconciliation,"等待本人原文件提交回执。");
+            if(!result.IsSuccess||result.Value.Status!=OperationStatus.Committed)return Result<Unit>.Failure(CoreErrorCode.NeedsReconciliation,"等待本人原文件提交回执。");
+            // A previous receipt can survive restoration of an older player file. Read a fresh handle from disk.
+            var saved=Read(player,profile,plan,(current,rev)=>rev==state.Value.Revision.Value+1&&JToken.DeepEquals(current,JObject.Parse(doc.ToString(Formatting.None))));
+            if(!saved.IsSuccess)return Result<Unit>.Failure(saved.Error);
+            return saved.Value?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(CoreErrorCode.NeedsReconciliation,"本人使魔操作已提交，但原文件修订或正文未能对上。");
         }
         catch(Exception e){return Result<Unit>.Failure(CoreErrorCode.Conflict,e.GetBaseException().Message);}
         finally{files.CloseSystemFile(opened.Value,DirtyFilePolicy.Discard);}
     }
     internal static Result<Unit> Repeat(string actual,string expected)=>actual==expected?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(CoreErrorCode.Conflict,"同一原意图已使用其他内容。");
+    internal Result<JObject> SampleDeparture(OwnerRef player,string profile,string plan,string key,string kind,string source)=>
+        Read(player,profile,plan,(doc,rev)=>ReadDeparture(doc,key,kind,source,player.Id,profile,plan)??
+            new JObject{["source"]=kind,["identity"]=source,["player"]=player.Id,["profile"]=profile,["plan"]=plan,
+                ["revision"]=rev,["bodies"]=doc["bodies"]!.DeepClone()});
+    internal Result<Unit> SaveDeparture(OwnerRef player,string profile,string plan,string key,JObject snapshot)=>
+        Write(player,profile,plan,"departure/"+key,Key(snapshot),null,doc=>
+        {
+            var all=(JObject)(doc["departures"]??(doc["departures"]=new JObject()));
+            if(all[key]!=null&&!JToken.DeepEquals(all[key],snapshot))throw new InvalidDataException("本人出发时的原修订冲突。");
+            all[key]=snapshot.DeepClone();
+        });
+    internal static JObject? ReadDeparture(JObject doc,string key,string kind,string source,string player,string profile,string plan)
+    {
+        var value=doc["departures"]?[key];
+        var signed=ActionSignature(doc,"departure/"+key);
+        if(value==null&&signed==null)return null; // Older rosters have no departure journal.
+        if(value is not JObject original||!JToken.DeepEquals(original["source"],new JValue(kind))||
+            !JToken.DeepEquals(original["identity"],new JValue(source))||!JToken.DeepEquals(original["player"],new JValue(player))||
+            !JToken.DeepEquals(original["profile"],new JValue(profile))||!JToken.DeepEquals(original["plan"],new JValue(plan))||
+            original["bodies"] is not JObject||original["revision"]?.Type!=JTokenType.Integer||(long)original["revision"]!<0)
+            throw new InvalidDataException("本人出发时的原身份、修订或内容不符。");
+        return original;
+    }
     internal static FamiliarBody Body(JObject doc,string partner,TrainingCatalog rules)
     {
         var value=doc["bodies"]![partner];if(value==null)return FamiliarBody.Fresh(partner,rules);

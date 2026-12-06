@@ -94,8 +94,8 @@ internal static class ThousandSelves
         if(!t.Definition.StartsWith(Prefix,StringComparison.Ordinal))return;
         string id=t.Definition.Substring(Prefix.Length);
         if(t.Moment==CareerMoment.CardPrepared)t.RestoreDeclaredCardTagsOnce("TerriasMasqueradeKeywordsV2",new[]{MasqueradeIds.FacesTag,MasqueradeIds.SelvesTag});
-        var state=Load(t,out var previous,out _);
-        int layers=t.Buff(Carrier);
+        var state=Load(t,out var previous,out int savedLayers);
+        int layers=t.Moment==CareerMoment.CardPrepared&&t.ReadBattleValue("RecordOpen")==0?savedLayers:t.Buff(Carrier);
         if(id=="staff")
         {
             int damage=MasqueradeCardRules.StaffDamage(layers,state?.Record);

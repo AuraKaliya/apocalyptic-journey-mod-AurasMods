@@ -79,7 +79,7 @@ internal sealed partial class FamiliarSelectionService
             {
                 var result=trainingStore.Write(host.LocalPlayer,profile,w.Plan,"win/"+w.Id,w.Id,null,doc=>
                 {
-                    var run=doc["runs"]?[w.Choice]??throw new InvalidDataException("等待原冒险的本人快照。");
+                    var run=FamiliarTrainingStore.ReadRun(doc,w.Choice)??throw new InvalidDataException("等待原冒险的本人快照。");
                     if((string?)run["raw"]!=w.Partner||(string?)run["signature"]!=w.Source)throw new InvalidDataException("原住民、选择或规则签章不符。");
                     var rule=ReadRules(doc,w.Plan,w.Source);var body=FamiliarTrainingStore.Body(doc,(string)run["partner"]!,rule);
                     body.Earn(rule.Plan.VictoryExperience,rule);FamiliarTrainingStore.Put(doc,body);

@@ -84,10 +84,10 @@ internal sealed partial class CareerRuleService
         var bytes=AtomicFileStore.Utf8(new JObject{["data"]=data,["digest"]=RecordHash(data)}.ToString(Formatting.None));
         AtomicFileStore.Write(j.Path,bytes);j.FileHash=AtomicFileStore.Digest(bytes);
     }
-    private string? ReadPersonalRecord(RoleTable role,string adventure,string field)
+    private string? ReadPersonalRecord(RoleTable role,string adventure,string field,bool reconcile=true)
     {
         var book=PersonalJournal(adventure,role.Id,field);
-        RepairObserved(book,role);
+        if(reconcile)RepairObserved(book,role);
         if(book.Pending.Any(r=>r.Phase!="Applied"))throw new InvalidOperationException("原面相操作的执行结果尚待对账。");
         if(book.Head.Length!=0&&(Held(role,AnchorKey(field))!=book.Head||book.LastValue!=Held(role,field)))throw new InvalidOperationException("原角色与已确认的冒险记录来自不同进度。");
         return book.Pending.LastOrDefault()?.Value??Held(role,field);
@@ -177,13 +177,14 @@ internal sealed partial class CareerRuleService
     }
     private void ReleaseRecordScope(ScopeRef scope)
     {ReleaseMaximumOrders(scope);recordAdventureViews.Remove(scope);if(scope.Kind==ScopeKind.Adventure){originalRecordInputs.Clear();observedHealth.Clear();durableHealthRead.Clear();trackedHealthKeys.Clear();trackedHealthRole=null;personalJournals.Clear();foreach(var key in recordHeadViews.Keys.Where(x=>x.Scope.Equals(scope)).ToArray())recordHeadViews.Remove(key);}}
+    private string PersonalAdventureId(ScopeRef adventure)=>IsFieldAuthority?RecordAdventureId(GameSaveManager.GetNowSave()):
+        recordAdventureViews.TryGetValue(adventure,out var actual)?actual:"";
     private void TickPersonalRecords()
     {
         if(UnityEngine.Time.realtimeSinceStartup<recordPoll)return;recordPoll=UnityEngine.Time.realtimeSinceStartup+.5;
         if(!scopes.ProfileReady||!system.HasLocalPlayer||RoleTable.Instance is not RoleTable role||role.Id!=system.LocalPlayer.Id)return;
         var adventures=scopes.OfKind(ScopeKind.Adventure);if(adventures.Count!=1)return;
-        string id=IsFieldAuthority?RecordAdventureId(GameSaveManager.GetNowSave()):
-            recordAdventureViews.TryGetValue(adventures[0],out var actual)?actual:"";
+        string id=PersonalAdventureId(adventures[0]);
         if(string.IsNullOrWhiteSpace(id))return;
         PollMaximumOrders(adventures[0],role,id);
         foreach(string field in declarations.Values.SelectMany(d=>d.Spec.PersonalRecordFields).Append(MaximumRecordField).Distinct().ToArray())

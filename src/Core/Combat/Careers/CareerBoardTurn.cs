@@ -183,7 +183,15 @@ namespace Aura.Core.Combat.Careers
                     if(ActorFrame==null&&active.Unit is StatusManager body&&ReferenceEquals(body,FightPlayer.Instance?.Status))
                         host.NoteBoardWrite(Battle,body,active.Rule.Spec.Career,key,prior??"",value);
                 }}
-            public IReadOnlyList<CombatCardView> Cards(){CheckRead();return ActorFrame?.Hand()??host.cards.Bind(source).GetCardZones(Battle,Player).Value.Cards;}
+            // Native card faces run InitScript during adventure loading, before Fight_Start owns any zones.
+            private bool AdventureCardPreview=>Moment==CareerMoment.CardPrepared&&ActorFrame==null&&
+                !active.Battle.HasValue&&host.scopes.OfKind(ScopeKind.Battle).Count==0;
+            public IReadOnlyList<CombatCardView> Cards()
+            {
+                CheckRead();
+                if(AdventureCardPreview)return Array.Empty<CombatCardView>();
+                return ActorFrame?.Hand()??host.cards.Bind(source).GetCardZones(Battle,Player).Value.Cards;
+            }
             private static string Field(IDictionary<string,string> row,string key,string fallback="")=>row.TryGetValue(key,out var value)?value:fallback;
             private static CareerCardDefinition DefinitionRow(string id,Dictionary<string,string> row)
             {

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Aura.Core.Api.Combat.Careers;
+using Aura.Core.Api.Hosting;
 using Aura.Core.Adventure.Modes;
 using Aura.Core.Combat.Cards;
 using Aura.Foundation.Storage;
@@ -29,6 +30,17 @@ internal sealed partial class CareerRuleService
     }
     private sealed partial class Turn:ICareerRecordTurn
     {
+        private string PreviewRecordIdentity(out RoleTable? role)
+        {
+            CheckRead();
+            role=null;
+            if(!source.HasLocalPlayer||RoleTable.Instance is not RoleTable local||local.Id!=Player.Id||
+                !ReferenceEquals(executor.Self,active.Unit)||executor.Self.InstanceId!=local.Id)return "";
+            var adventures=host.scopes.OfKind(ScopeKind.Adventure);
+            if(adventures.Count!=1)return "";
+            role=local;
+            return host.PersonalAdventureId(adventures[0]);
+        }
         private RoleTable OriginalRecordRole()
         {
             CheckRead();
@@ -46,6 +58,7 @@ internal sealed partial class CareerRuleService
         {
             get
             {
+                if(AdventureCardPreview)return PreviewRecordIdentity(out _);
                 OriginalRecordRole();
                 var id=host.IsFieldAuthority?RecordAdventureId(GameSaveManager.GetNowSave()):
                     host.fieldSlots.TryGetValue(Battle,out var original)&&original.Room==host.network.CurrentMembership.RoomId&&
@@ -56,7 +69,13 @@ internal sealed partial class CareerRuleService
         }
         public string? ReadRoleRecord(string field)
         {
-            var r=OriginalRecordRole();return host.ReadPersonalRecord(r,AdventureIdentity,ValidateRecordField(field));
+            CheckRead();ValidateRecordField(field);
+            if(AdventureCardPreview)
+            {
+                var id=PreviewRecordIdentity(out var role);
+                return role==null||string.IsNullOrWhiteSpace(id)?null:host.ReadPersonalRecord(role,id,field,reconcile:false);
+            }
+            return host.ReadPersonalRecord(OriginalRecordRole(),AdventureIdentity,field,reconcile:Moment!=CareerMoment.CardPrepared);
         }
         public CareerRecordReceipt GetRoleRecordReceipt(string field)
         {
@@ -109,7 +128,16 @@ internal sealed partial class CareerRuleService
             config.Vars[migration]="1";
         }
         public CareerStatusImage CaptureStatus(IReadOnlyCollection<string> excludedBuffs)
-        {OriginalRecordRole();return NativeCareerStatusImage.Capture(executor.Self,Filters(excludedBuffs));}
+        {
+            CheckRead();var supported=Filters(excludedBuffs);
+            if(AdventureCardPreview)
+            {
+                PreviewRecordIdentity(out var role);
+                // Only the adventure's own health is present. No hand, shield, energy or combat buffs exist yet.
+                return new CareerStatusImage(health:role?.San);
+            }
+            OriginalRecordRole();return NativeCareerStatusImage.Capture(executor.Self,supported);
+        }
         public bool RestoreStatus(CareerStatusImage image,CareerStatusFields fields,IReadOnlyCollection<string> excludedBuffs,string? replaceCurrentBattleCards=null)
         {
             Check();OriginalRecordRole();

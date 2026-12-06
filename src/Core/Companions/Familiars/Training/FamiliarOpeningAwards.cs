@@ -125,7 +125,7 @@ internal sealed partial class FamiliarSelectionService
         }
         var proof=trainingStore!.Read(host.LocalPlayer,profile,plan,(doc,_)=>
         {
-            var original=doc["runs"]?[choice.Operation]??throw new InvalidDataException("本人原冒险的使魔快照不存在。");
+            var original=FamiliarTrainingStore.ReadRun(doc,choice.Operation)??throw new InvalidDataException("本人原冒险的使魔快照不存在。");
             var b=original["original"]?.ToObject<FamiliarBody>()??throw new InvalidDataException("本人期初培养状态缺失。");
             if((string?)original["raw"]!=choice.Partner||(string?)original["signature"]!=signature)throw new InvalidDataException("本人入场来源与当前准入不匹配。");
             return new TrainingLoadout{Run=choice.Run,Choice=choice.Operation,Player=host.LocalPlayer.Id,Profile=profile,Partner=choice.Partner,Catalog=plan,Signature=signature,

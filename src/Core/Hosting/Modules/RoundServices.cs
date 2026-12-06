@@ -141,6 +141,7 @@ namespace Aura.Core.Hosting.Modules
             Careers.OriginalBenefitSource=Content.OpeningSource;
             Careers.RoundStatusPublication=id=>Content.OpeningSource(DataType.Buff,id);
             Careers.ConvertedOpponent=Projections.ConvertedToPlayerSide;
+            Projections.RosterPackageRoot = Content.PackageRoot;
             Projections.CarryPublishedSource=Content.OpeningSource;
             Projections.EquipmentResources=Content.BindResources;
             Records = new Records.AdventureRecordService(Scopes,host,Effects,Cards,Projections,Simulation,NetworkActions,Random,Content.ResourceStore.EffectiveManifest,dataRoot,()=>Content.ResourceRevision.Value,log);
@@ -251,15 +252,15 @@ namespace Aura.Core.Hosting.Modules
         {
             if (fact.Scope.Kind == ScopeKind.Runtime || !Scopes.ProfileReady) return;
             ScopeRef target = fact.Kind == ScopeChangeKind.Opened ? fact.Scope : fact.Parent ?? Scopes.Root;
-            string point = fact.Kind == ScopeChangeKind.Opened ? "Hosting.AfterOpen" : "Hosting.AfterClose";
-            var start = hostOperations.BeginOperation(new OperationRequest(target, point + "/" + fact.Scope.InstanceId, Scopes.LocalPlayer, point));
+            var point = fact.Kind == ScopeChangeKind.Opened ? CoreLifecyclePoints.AfterOpen : CoreLifecyclePoints.AfterClose;
+            if (!Registrations.HasHook(target, point)) return;
+            var start = hostOperations.BeginOperation(new OperationRequest(target, point.Id + "/" + fact.Scope.InstanceId, Scopes.LocalPlayer, point.Id));
             if (!start.IsSuccess) { Log("event=scope.fact-rejected reason=" + start.Error.Message); return; }
             if (!start.Value.IsNew) return;
             var frame = Registrations.Capture(target, start.Value.Operation, new Revision(fact.Scope.Generation), fact.Source);
             var receipt = hostOperations.Commit(start.Value.Transaction!);
             if (!receipt.IsSuccess || receipt.Value.Status != OperationStatus.Committed) return;
-            var result = frame.Append(fact.Kind == ScopeChangeKind.Opened ? CoreLifecyclePoints.AfterOpen : CoreLifecyclePoints.AfterClose,
-                () => fact, receipt.Value, Operations.RunChild);
+            var result = frame.Append(point, () => fact, receipt.Value, Operations.RunChild);
             if (!result.IsSuccess) Log("event=scope.append-rejected operation=" + start.Value.Operation + " reason=" + result.Error.Message);
         }
 

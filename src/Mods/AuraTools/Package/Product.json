@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "productId": "AuraTools",
-  "productVersion": "0.1.125",
+  "productVersion": "0.1.126",
   "requiredApi": {
-    "minInclusive": "0.1.125",
+    "minInclusive": "0.1.126",
     "maxExclusive": "0.2.0"
   },
   "modules": [
