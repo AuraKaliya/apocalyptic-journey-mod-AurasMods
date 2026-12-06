@@ -37,7 +37,7 @@ internal sealed partial class MediaService
             definition.AlternativeResources.Count==0&&MaterialPath(m.UiMaterial)&&MaterialPath(m.MeshMaterial)&&Property(m.TextureProperty)&&
             new[]{m.UiPass,m.MeshPass,m.PipelineTag}.All(v=>v!=null&&(v.Length==0||Name(v)))&&
             m.Numbers.Count<=64&&m.Colors.Count<=32&&m.Parameters.Count<=16&&m.TextureProperty!="_MainTex"&&
-            m.Numbers.All(k=>Property(k.Key)&&Finite(k.Value))&&m.Colors.All(k=>Property(k.Key)&&ColorUtility.TryParseHtmlString(k.Value,out _))&&
+            m.Numbers.All(k=>Property(k.Key)&&Finite(k.Value))&&m.Colors.All(k=>Property(k.Key)&&ValidTint(k.Value))&&
             !m.Numbers.Keys.Intersect(m.Colors.Keys,StringComparer.Ordinal).Any()&&!m.Numbers.ContainsKey(m.TextureProperty)&&!m.Colors.ContainsKey(m.TextureProperty)&&
             m.Parameters.All(p=>p!=null&&m.Numbers.TryGetValue(p.Property,out var initial)&&Name(p.Title)&&Finite(p.Minimum)&&Finite(p.Maximum)&&
                 p.Minimum<=initial&&initial<=p.Maximum&&Finite(p.Step)&&p.Step>0&&p.Maximum>p.Minimum)&&

@@ -9,7 +9,6 @@ using Aura.Core.Api.Presentation;
 using Aura.Core.Hosting.Modules;
 using Aura.Foundation.Storage;
 using Newtonsoft.Json;
-using UnityEngine;
 
 namespace Aura.Core.Presentation.Media;
 
@@ -33,7 +32,7 @@ internal sealed partial class MediaService
             new[]{d.Bundle,d.Mask,d.Noise}.All(Pinned)&&d.Bindings.Count==6&&d.Bindings.All(Property)&&d.Bindings.Distinct().Count()==6&&
             d.Layers.Count==4&&d.Layers.All(l=>l!=null&&Name(l.Material,160)&&!Path.IsPathRooted(l.Material)&&!l.Material.Contains("..")&&
                 l.Floats.Count<=64&&l.Colors.Count<=32&&l.Floats.All(p=>Property(p.Key)&&!float.IsNaN(p.Value)&&!float.IsInfinity(p.Value))&&
-                l.Colors.All(p=>Property(p.Key)&&ColorUtility.TryParseHtmlString(p.Value,out _)));
+                l.Colors.All(p=>Property(p.Key)&&ValidTint(p.Value)));
     }
     private Result<Revision> RegisterOrbit(SessionAccess who,CharacterOrbitDefinition spec,Revision? expected)
     {

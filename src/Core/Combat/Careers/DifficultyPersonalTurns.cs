@@ -79,19 +79,28 @@ internal sealed partial class CareerRuleService
     {
         cards.OriginalPricesAvailable=DifficultyQuoteReady;
         h.Patch(AccessTools.Method(typeof(Fight_PlayerTurn),"$Rougamo_Init"),
-            prefix:new HarmonyMethod(typeof(CareerRuleService),nameof(OpenHardTurn)),finalizer:new HarmonyMethod(typeof(CareerRuleService),nameof(CloseHardTurn)));
+            prefix: new HarmonyMethod(typeof(PersonalTurnPatch), nameof(PersonalTurnPatch.Open)),
+            finalizer: new HarmonyMethod(typeof(PersonalTurnPatch), nameof(PersonalTurnPatch.Close)));
         h.Patch(AccessTools.Method(typeof(UIManager),nameof(UIManager.ShowTip),new[]{typeof(string),typeof(Action)}),
             prefix:new HarmonyMethod(typeof(CareerRuleService),nameof(OwnHardTurnTip)));
     }
-    private static void OpenHardTurn(Fight_PlayerTurn __instance,out HardTurn? __state)
+    // Harmony stores __state per declaring type. Holder round conversion also patches this method.
+    private static class PersonalTurnPatch
     {
-        __state=openingPersonalTurn;openingPersonalTurn=null;
-        var s=CareerScriptBridge.Current;
-        if(s?.PersonalHardSeat() is not HardPlayer seat||!ReferenceEquals(NativeTurn.GetValue(seat.Fight),__instance)||FightUI.IsReset)return;
-        openingPersonalTurn=new HardTurn{Seat=seat,Turn=__instance,Page=seat.Page};
-        s.UpdateHardPrices(seat);
+        internal static void Open(Fight_PlayerTurn __instance, out HardTurn? __state)
+        {
+            __state = openingPersonalTurn;
+            openingPersonalTurn = null;
+            var service = CareerScriptBridge.Current;
+            if (service?.PersonalHardSeat() is not HardPlayer seat ||
+                !ReferenceEquals(NativeTurn.GetValue(seat.Fight), __instance) || FightUI.IsReset) return;
+            openingPersonalTurn = new HardTurn { Seat = seat, Turn = __instance, Page = seat.Page };
+            service.UpdateHardPrices(seat);
+        }
+
+        internal static void Close(HardTurn? __state) => openingPersonalTurn = __state;
     }
-    private static void CloseHardTurn(HardTurn? __state)=>openingPersonalTurn=__state;
+
     private static void OwnHardTurnTip(ref Action? __1)
     {
         if(openingPersonalTurn is not HardTurn w||__1 is not Action original)return;

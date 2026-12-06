@@ -42,7 +42,7 @@ internal sealed class NativeMarketRoute : IDisposable
             Patch(typeof(NormalMapManager),"RandomGenerate",nameof(Generated),true);
             Patch(typeof(MapSelectUI),"ReadyToSelect",nameof(BeforeSelection));
             Patch(typeof(MapSelectUI),"ApplySyncedNodeData",nameof(CopyMapRow));
-            patches.Patch(AccessTools.Method(typeof(MapItem),"Init"),prefix:new HarmonyMethod(typeof(NativeMarketRoute),nameof(ShowBuilding)),
+            patches.Patch(AccessTools.DeclaredMethod(typeof(MapItem), nameof(MapItem.Init), new[] { typeof(MapTree.Node) }),prefix:new HarmonyMethod(typeof(NativeMarketRoute),nameof(ShowBuilding)),
                 postfix:new HarmonyMethod(typeof(NativeMarketRoute),nameof(RestoreBuilding)));
             Patch(typeof(MapManager),"RpcLoadMap",nameof(HostLoad));
             Patch(typeof(NormalMapManager),"UserCode_RpcLoadMap__String__String",nameof(LocalLoad));

@@ -35,9 +35,8 @@ internal sealed partial class NativeModes
     {
         patches.Patch(AccessTools.Method(typeof(FightUI),"CreateCardItemInternal",new[]{typeof(DataConfig)}),
             prefix:new HarmonyMethod(typeof(NativeModes),nameof(BeginCreateCard)),finalizer:new HarmonyMethod(typeof(NativeModes),nameof(EndCreateCard)));
-        var trigger=typeof(EventCenter).GetMethods().Single(m=>m.Name=="EventTrigger"&&m.IsGenericMethodDefinition&&
-            m.GetParameters().Length==3&&m.GetParameters()[0].ParameterType==typeof(string)).MakeGenericMethod(typeof(CreateData));
-        patches.Patch(trigger,prefix:new HarmonyMethod(typeof(NativeModes),nameof(LocalCreateSignal)));
+        Action<string, CreateData, bool> created = EventCenter.Instance.EventTrigger<CreateData>;
+        patches.Patch(created.Method, prefix: new HarmonyMethod(typeof(NativeModes), nameof(LocalCreateSignal)));
     }
     private static void BeginCreateCard(FightUI __instance,DataConfig __0,out CreatingDraw? __state)
     {

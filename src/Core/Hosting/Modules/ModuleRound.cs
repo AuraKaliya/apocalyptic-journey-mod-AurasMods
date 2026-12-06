@@ -35,6 +35,7 @@ namespace Aura.Core.Hosting.Modules
             var modRoot = Directory.GetParent(Path.GetFullPath(successfulRoots[0])) ?? throw new InvalidDataException("Missing package parent.");
             bool isPlayer = modRoot.Name.Equals("Mods", StringComparison.OrdinalIgnoreCase) && modRoot.Parent != null &&
                 Directory.Exists(Path.Combine(modRoot.Parent.FullName, "Managed"));
+            if (isPlayer) NativeLuaAssemblies.Bind(log);
             // Games store user data independently of published packages. A standalone host uses its own fixture directory.
             string dataRoot = Path.GetFullPath(Path.Combine(isPlayer ? UnityEngine.Application.persistentDataPath : modRoot.FullName, "ModData"));
             services = new RoundServices(RuntimeId, Generation, dataRoot, log, profileReady: !isPlayer);

@@ -45,8 +45,11 @@ namespace Aura.Core.Adventure.Modes
                 new HarmonyMethod(typeof(NativeModes),nameof(BeginDeckAction)),finalizer:new HarmonyMethod(typeof(NativeModes),nameof(EndDeckAction)));
             patches.Patch(AccessTools.Method(typeof(EnemyManager),"LoadRes",new[]{typeof(string)}),
                 prefix:new HarmonyMethod(typeof(NativeModes),nameof(BeginOriginalRoster)),finalizer:new HarmonyMethod(typeof(NativeModes),nameof(EndOriginalRoster)));
-            patches.Patch(AccessTools.Method(typeof(FightManager),"UserCode_Init__String__Byte_005B_005D__Byte_005B_005D__Single__Single"),
-                finalizer:new HarmonyMethod(typeof(NativeModes),nameof(EndOriginalFightInit)));
+            const string init = "UserCode_Init__String__Byte[]__Byte[]__Single__Single";
+            var initializeFight = AccessTools.DeclaredMethod(typeof(FightManager), init,
+                new[] { typeof(string), typeof(byte[]), typeof(byte[]), typeof(float), typeof(float) })
+                ?? throw new MissingMethodException(nameof(FightManager), init);
+            patches.Patch(initializeFight, finalizer: new HarmonyMethod(typeof(NativeModes), nameof(EndOriginalFightInit)));
             patches.Patch(AccessTools.Method(typeof(EnemyManager),"AddEnemy",new[]{typeof(string)}),postfix:
                 new HarmonyMethod(typeof(NativeModes),nameof(ExpeditionEnemyAdded)));
             patches.Patch(AccessTools.Method(typeof(OtherObj),"DoAction",Type.EmptyTypes),postfix:

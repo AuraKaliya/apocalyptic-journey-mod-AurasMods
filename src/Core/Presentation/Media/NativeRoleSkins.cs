@@ -22,7 +22,8 @@ internal sealed partial class NativeMediaSignals
         foreach(var type in new[]{typeof(AnimatorRole),typeof(Witch.MapRole),typeof(Witch.SceneRole)})
             Hook(type,"$Rougamo_Update",nameof(AdvanceSkinIdle),null);
         Hook(typeof(StatusManager),"$Rougamo_InitAnimator",nameof(BeforeFightSkin),null);
-        Hook(typeof(IRole),nameof(IRole.TryGetAnimationConfig),null,nameof(SkinActionConfig));
+        Hook(typeof(IRole), nameof(IRole.TryGetAnimationConfig), null, nameof(SkinActionConfig),
+            new[] { typeof(IStatusManager.AnimatedState) });
     }
     private static void SceneRoleInitialized(AnimatorRole __instance,DataConfig __1)=>RoleStyled(__instance,__1);
     private static void BeforeCareerPortrait(Transform __1)=>Guard(h=>{if(__1!=null)h.BeforeVisual(__1.Find("RoleBack"),PresentationSlot.RoleSkin);});

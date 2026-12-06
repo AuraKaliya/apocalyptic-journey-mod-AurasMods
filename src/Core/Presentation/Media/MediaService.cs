@@ -86,6 +86,15 @@ namespace Aura.Core.Presentation.Media
         private bool dirty,closed;
         private static long Now=>(long)(System.Diagnostics.Stopwatch.GetTimestamp()*(TimeSpan.TicksPerSecond/(double)System.Diagnostics.Stopwatch.Frequency));
         private static string Key(params string[] parts)=>AtomicFileStore.Key(new JArray(parts).ToString(Formatting.None));
+        // Material declarations can be validated before Unity creates a renderer.
+        // Keep named HTML colors on the host's own palette.
+        private static bool ValidTint(string? value)
+        {
+            if (string.IsNullOrEmpty(value)) return false;
+            if (value![0] != '#') return UnityEngine.ColorUtility.TryParseHtmlString(value, out _);
+            return value.Length is 4 or 5 or 7 or 9 && value.Skip(1).All(Uri.IsHexDigit);
+        }
+
         private static bool Name(string? s,int max=200)=>!string.IsNullOrWhiteSpace(s)&&s!.Length<=max&&s==s.Trim()&&!s.Any(char.IsControl);
         private static Result<T> Fail<T>(CoreErrorCode code,string why)=>Result<T>.Failure(code,why);
         private static Result<Unit> Ok()=>Result<Unit>.Success(Unit.Value);

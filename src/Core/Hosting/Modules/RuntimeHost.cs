@@ -95,7 +95,10 @@ namespace Aura.Core.Hosting.Modules
                 Pending.Enqueue(() =>
                 {
                     try { action(write); }
-                    catch (Exception ex) { write("event=runtime.failed reason=" + ex.GetBaseException().Message); }
+                    catch (Exception ex)
+                    {
+                        write($"event=runtime.failed reason={ex.GetBaseException().Message} exception={ex}");
+                    }
                 });
                 if (draining) return;
                 draining = true;

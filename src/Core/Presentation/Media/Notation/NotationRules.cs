@@ -7,7 +7,6 @@ using Aura.Core.Api.Presentation;
 using Aura.Core.Hosting.Modules;
 using Aura.Foundation.Storage;
 using Newtonsoft.Json;
-using UnityEngine;
 
 namespace Aura.Core.Presentation.Media;
 
@@ -25,12 +24,12 @@ internal sealed partial class MediaService
     internal IEnumerable<NoteRule> Notations=>notations.Values;
     internal bool CurrentNotation(NoteRule rule)=>notations.TryGetValue(rule.Id,out var value)&&ReferenceEquals(value,rule);
     private static bool NoteInk(CharacterOrbitLayer ink)=>ink!=null&&Name(ink.Material,170)&&ink.Floats.Count<=64&&ink.Colors.Count<=32&&
-        ink.Floats.All(p=>Id(p.Key)&&!float.IsNaN(p.Value)&&!float.IsInfinity(p.Value))&&ink.Colors.All(p=>Id(p.Key)&&ColorUtility.TryParseHtmlString(p.Value,out _));
+        ink.Floats.All(p=>Id(p.Key)&&!float.IsNaN(p.Value)&&!float.IsInfinity(p.Value))&&ink.Colors.All(p=>Id(p.Key)&&ValidTint(p.Value));
     private static bool ValidNotation(CombatNotationDefinition s)=>s!=null&&Id(s.LocalId)&&Name(s.Field)&&Name(s.Career)&&Name(s.HudShader)&&Name(s.FlightShader)&&
         new[]{s.Background,s.Frame,s.Bundle,s.Noise}.All(Pinned)&&NoteInk(s.HudMaterial)&&NoteInk(s.FlightMaterial)&&
         s.AnimatedProperties.Count==6&&s.AnimatedProperties.All(Id)&&s.Glyphs.Count is >0 and <=32&&
         s.Glyphs.All(g=>g!=null&&g.Token?.Length==1&&!char.IsControl(g.Token[0])&&Name(g.Card,180)&&Pinned(g.Icon)&&Pinned(g.FlyingIcon)&&
-            g.FlightSize>=1&&g.FlightSize<=256&&new[]{g.OuterTint,g.CoreTint,g.LineTint,g.CentreTint}.All(c=>ColorUtility.TryParseHtmlString(c,out _)))&&
+            g.FlightSize>=1&&g.FlightSize<=256&&new[]{g.OuterTint,g.CoreTint,g.LineTint,g.CentreTint}.All(ValidTint))&&
         s.Glyphs.Select(g=>g.Token).Distinct().Count()==s.Glyphs.Count&&s.Glyphs.Select(g=>g.Card).Distinct().Count()==s.Glyphs.Count;
     private void RemoveNotation(SessionAccess holder,string id)
     {
