@@ -64,7 +64,6 @@ internal static class ReplayUrpRendererIsolationApi
                     "Replay camera already has URP additional data before renderer isolation.");
 
             var additional = camera.gameObject.AddComponent(additionalType);
-            ReplayRendererCameraLeaseTokenV17 ownershipToken = default;
             try
             {
                 SetOptionalBoolean(additional, "renderPostProcessing", false);
@@ -78,7 +77,6 @@ internal static class ReplayUrpRendererIsolationApi
                     throw new InvalidOperationException(
                         "URP rejected the Core replay renderer slot assignment.");
 
-                ownershipToken = registration.Acquire(camera.GetInstanceID());
                 V17RenderLog.Info("[Aura.Core] event=replay.v17-render replay URP renderer assigned: asset="
                                   + pipelineAsset.name
                                   + ", camera=" + camera.GetInstanceID()
@@ -91,22 +89,13 @@ internal static class ReplayUrpRendererIsolationApi
                     camera,
                     additional,
                     registration,
-                    additionalType,
-                    ownershipToken);
+                    additionalType);
             }
             catch (Exception assignmentFailure)
             {
                 var rollbackFailures = new List<Exception>();
                 try { InvokeRequired(additional, "SetRenderer", new[] { typeof(int) }, -1); }
                 catch (Exception ex) { rollbackFailures.Add(ex); }
-                if (ownershipToken.IsValid)
-                {
-                    var release = registration.Release(ownershipToken);
-                    if (release != ReplayRendererCameraReleaseV17.Released)
-                        rollbackFailures.Add(new InvalidOperationException(
-                            "Replay renderer assignment rollback rejected ownership release: "
-                            + release + "."));
-                }
                 Object.Destroy(additional);
                 if (rollbackFailures.Count > 0)
                     throw new AggregateException(
@@ -250,11 +239,18 @@ internal static class ReplayUrpRendererIsolationApi
                               ?? throw new MissingMethodException(assetType.FullName, "GetRenderer");
             var dataList = dataField.GetValue(asset) as Array
                            ?? throw new InvalidOperationException("URP renderer data list is unavailable.");
-            var renderers = renderersField.GetValue(asset) as Array
-                            ?? throw new InvalidOperationException("URP renderer instance list is unavailable.");
-            if (dataList.Length == 0 || renderers.Length != dataList.Length)
+            if (dataList.Length == 0) throw new InvalidOperationException("URP renderer data list is empty.");
+            var renderers = renderersField.GetValue(asset) as Array;
+            if (renderers == null || renderers.Length < dataList.Length)
+            {
+                // The first replay can open before URP has initialized its instance array.
+                // Resolve the host default through the same lazy path as a native camera.
+                getRenderer.Invoke(asset, new object[] { -1 });
+                renderers = renderersField.GetValue(asset) as Array;
+            }
+            if (renderers == null || renderers.Length != dataList.Length || !ReferenceEquals(dataField.GetValue(asset), dataList))
                 throw new InvalidOperationException(
-                    "URP renderer data and instance lists are not initialized consistently.");
+                    $"URP renderer layout changed during initialization (data={dataList.Length}, instances={renderers?.Length}).");
 
             var defaultIndexField = FindField(assetType, "m_DefaultRendererIndex");
             var defaultIndex = defaultIndexField?.GetValue(asset) is int configured ? configured : 0;
@@ -647,20 +643,17 @@ internal static class ReplayUrpRendererIsolationApi
         private RendererRegistration? registration;
         private readonly Type additionalType;
         private readonly PropertyInfo scriptableRendererProperty;
-        private readonly ReplayRendererCameraLeaseTokenV17 ownershipToken;
 
         internal ReplayUrpRendererIsolationLease(
             Camera camera,
             Object additionalData,
             RendererRegistration registration,
-            Type additionalType,
-            ReplayRendererCameraLeaseTokenV17 ownershipToken)
+            Type additionalType)
         {
             this.camera = camera;
             this.additionalData = additionalData;
             this.registration = registration;
             this.additionalType = additionalType;
-            this.ownershipToken = ownershipToken;
             scriptableRendererProperty = FindProperty(additionalType, "scriptableRenderer")
                                          ?? throw new MissingMemberException(
                                              additionalType.FullName,
@@ -680,14 +673,36 @@ internal static class ReplayUrpRendererIsolationApi
                                || !ReferenceEquals(camera.gameObject.GetComponent(additionalType), additionalData))
                 throw new InvalidOperationException(
                     "Replay camera URP renderer ownership was externally changed.");
-            if (!currentRegistration.ValidateLease(ownershipToken, camera.GetInstanceID()))
-                throw new InvalidOperationException(
-                    "Replay camera no longer owns the dedicated URP renderer lease.");
             var expectedRenderer = currentRegistration.ResolveRenderer();
             var assignedRenderer = scriptableRendererProperty.GetValue(additionalData, null);
             if (!ReferenceEquals(expectedRenderer, assignedRenderer))
                 throw new InvalidOperationException(
                     "Replay camera no longer points at the AuraTools dedicated URP renderer.");
+        }
+
+        // Preview and export retain distinct cameras and worlds. Only a synchronous
+        // offscreen draw owns the shared renderer, including callbacks during Render.
+        internal void Render(Camera expectedCamera, RenderTexture target, V17ArchiveLighting lighting)
+        {
+            Validate(expectedCamera);
+            var owner = registration!;
+            var token = owner.Acquire(expectedCamera.GetInstanceID());
+            try
+            {
+                Canvas.ForceUpdateCanvases();
+                // A canvas callback can synchronously close this preview or resize its target.
+                Validate(expectedCamera);
+                if (expectedCamera.enabled || target == null || expectedCamera.targetTexture != target || !target.IsCreated())
+                    throw new InvalidOperationException("旧回放截图目标已更换。");
+                if (!owner.ValidateLease(token, expectedCamera.GetInstanceID()))
+                    throw new InvalidOperationException("Replay camera lost its offscreen draw lease.");
+                lighting.Render(expectedCamera);
+            }
+            finally
+            {
+                if (owner.Release(token) != ReplayRendererCameraReleaseV17.Released)
+                    throw new InvalidOperationException("Replay URP renderer ownership release was rejected.");
+            }
         }
 
         public void Dispose()
@@ -709,10 +724,6 @@ internal static class ReplayUrpRendererIsolationApi
             {
                 if (additionalData != null) Object.Destroy(additionalData);
                 additionalData = null;
-                var release = currentRegistration.Release(ownershipToken);
-                if (release != ReplayRendererCameraReleaseV17.Released)
-                    failure ??= new InvalidOperationException(
-                        "Replay URP renderer ownership release was rejected: " + release + ".");
                 V17RenderLog.Info("[Aura.Core] event=replay.v17-render replay URP renderer released: camera="
                                   + (camera == null ? "destroyed" : camera.GetInstanceID().ToString())
                                   + ", slot=" + currentRegistration.Slot

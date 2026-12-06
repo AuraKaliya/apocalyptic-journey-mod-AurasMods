@@ -43,13 +43,25 @@ internal sealed class ReplaySceneTrack
         if(scene.Gaps.Count>0)return scene.Gaps.ToArray();
         return scene.Pieces.Count is <1 or >1400?new[]{"画面中有效原件数量异常。"}:Array.Empty<string>();
     }
-    internal IEnumerable<string> Coverage(ReplayTimeline timeline,long first,long last,long start,long end)
+    internal IEnumerable<string> Coverage(VideoRequest request)
     {
         if(Historical!=null)
         {
-            try{LegacyV17.Native.V17NativeResources.CheckBuild(Historical.Document.Header.GameBuildProvenance);return Array.Empty<string>();}
+            try
+            {
+                LegacyV17.Native.V17NativeResources.CheckBuild(Historical.Document.Header.GameBuildProvenance);
+                var state=new LegacyV17.Native.V17FrameState(Historical);
+                foreach(long step in request.HistoricalSteps())
+                {
+                    state.Advance((int)Math.Min(step,Historical.Events.Length));
+                    state.RequireBindings();
+                }
+                return Array.Empty<string>();
+            }
             catch(Exception e){return new[]{e.GetBaseException().Message};}
         }
+        var timeline=request.Timeline;
+        long first=request.First,last=request.Last,start=request.Start,end=request.End;
         var segment=timeline.Segment(first)!;
         var times=new SortedSet<long>{start,end};
         if(battles.TryGetValue(segment.BattleId,out var rows))

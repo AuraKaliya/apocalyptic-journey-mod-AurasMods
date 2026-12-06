@@ -86,6 +86,9 @@ internal sealed class ReplayBattleSceneRuntimeV17 : IDisposable
         view.ApplyState(state);
     }
 
+    internal void BindBirth(ReplayEntityPresentationBindingV17 birth, ReplayVisibleStateV17 state)
+        => view.BindEntity(birth, state);
+
     internal void RestoreTimedPresentationsAt(
         IEnumerable<ReplayJournalEventV17> presentationEvents,
         long targetTicks,
@@ -141,6 +144,7 @@ internal sealed class ReplayBattleSceneRuntimeV17 : IDisposable
         switch (value.EventType)
         {
             case ReplayEventTypesV17.EntityPresented:
+            case ReplayEventTypesV17.EntityPresentationChanged:
                 if (message.EntityBinding != null) view.BindEntity(message.EntityBinding, state);
                 break;
             case ReplayEventTypesV17.CardMotionPresented:

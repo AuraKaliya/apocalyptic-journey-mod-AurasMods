@@ -22,6 +22,7 @@ namespace Aura.Core.Replay
         private Color32[] atlas = Array.Empty<Color32>();
         private int atlasWidth, atlasHeight;
         private bool dirty = true;
+        private string? lastRenderFailure;
         internal readonly HashSet<string> FallbackReasons=new(StringComparer.Ordinal);
         private readonly Color32 ink = new Color32(235,240,241,255);
         private readonly Color32 muted = new Color32(157,180,184,255);
@@ -133,19 +134,35 @@ namespace Aura.Core.Replay
             foreach(var caption in words)Draw(caption);
             frame.SetPixels32(pixels);frame.Apply(false);
         }
+        private string RenderFailure(ReplayFrame picture, Exception error)
+        {
+            var reason = error.GetBaseException().Message;
+            if (reason != lastRenderFailure)
+            {
+                lastRenderFailure = reason;
+                Debug.LogWarning($"[Aura.Core] event=replay.render-failed battle={picture.BattleId} step={picture.Sequence} historical={historical != null} exception={error}");
+            }
+            return reason;
+        }
+
         private (bool Native,string? Observation,string[] Reasons) Compose(ReplayFrame picture,ReplaySegment? span)
         {
             if(historical!=null)
             {
                 try{historical.Draw(picture,frame);return (true,picture.Fact.StepId,Array.Empty<string>());}
-                catch(Exception e){string reason=e.GetBaseException().Message;Summary(picture,reason);return(false,picture.Fact.StepId,new[]{reason});}
+                catch (Exception e)
+                {
+                    string reason = RenderFailure(picture, e);
+                    Summary(picture, reason);
+                    return (false, picture.Fact.StepId, new[] { reason });
+                }
             }
             var observed=span==null?null:original?.At(span,picture.Sequence,picture.PresentationMilliseconds);
             var why=ReplaySceneTrack.Gaps(observed,picture.PresentationMilliseconds);
             if(why.Length==0&&native!=null)
             {
                 try{native.Draw(observed!.Scene!,frame);return(true,observed.Id,why);}
-                catch(Exception e){why=new[]{e.GetBaseException().Message};}
+                catch (Exception e) { why = new[] { RenderFailure(picture, e) }; }
             }
             Summary(picture,why.FirstOrDefault()??"缺少原画面");
             return(false,observed?.Id,why);

@@ -13,6 +13,9 @@ internal sealed class V17Timeline
 {
     internal readonly ReplayDocumentV17 Document;
     internal readonly ReplayJournalEventV17[] Events;
+    // A collapsed decision wait can make different source instants look simultaneous.
+    // Retain the signed effective times separately, without modifying the V17 document.
+    private readonly long[]? originalTicks;
     internal readonly string OriginalRoot;
     internal readonly RecordInfo Record;
     internal readonly ReplayTimeline Timeline;
@@ -30,11 +33,17 @@ internal sealed class V17Timeline
     {
         OriginalRoot=root;
         var playback=new ReplayDecisionTimelineV17(doc);
+        var original=doc;
         Document=doc=playback.Document;var h=doc.Header;
         attachments=doc.Assets.ToDictionary(a=>a.Sha256,StringComparer.OrdinalIgnoreCase);
         Assets=Array.AsReadOnly(doc.Assets.Select(a=>new HistoricalReplayAsset(a.Sha256,a.MediaType,a.Usage,a.ByteLength,a.Width,a.Height,a.Channels,a.SampleRate,a.SampleFrames)).ToArray());
         var ordered=Events=doc.TruthEvents.Concat(doc.PresentationEvents).OrderBy(At).ThenBy(e=>e.Sequence).ToArray();
         if(ordered.Length==0)throw new InvalidDataException("封存的 V17 文档没有任何已确认步骤。");
+        if(playback.HasDecisionTiming)
+        {
+            var ticks=original.TruthEvents.Concat(original.PresentationEvents).ToDictionary(e=>e.Sequence,At);
+            originalTicks=ordered.Select(e=>ticks[e.Sequence]).ToArray();
+        }
         truths=doc.TruthEvents.OrderBy(e=>e.Sequence).ToArray();originalPoints=doc.TruthCheckpoints.OrderBy(p=>p.EventSequence).ToArray();
         names=doc.Presentation.Entities.ToDictionary(x=>x.DescriptorId,StringComparer.Ordinal);reducer.Reset(doc.InitialState);
         long end=playback.DurationTicks;
@@ -63,6 +72,11 @@ internal sealed class V17Timeline
         Timeline=new ReplayTimeline(Record,facts,checkpoints,new RecordCoverage(new long[]{1},gaps.AsReadOnly()),Units);
     }
     private static long At(ReplayJournalEventV17 e)=>e.Presentation==null?e.TimeTicks:ReplayPresentationTimingV17.EffectiveTimeTicks(e);
+    internal (long Playback,long Original) Instant(int index)
+    {
+        long playback=At(Events[index]);
+        return (playback,originalTicks?[index]??playback);
+    }
     private static long Millis(long ticks)=>ticks/(ReplayProtocolV17.TimebaseTicksPerSecond/1000);
     private IReadOnlyList<RecordedUnit> Units(long cursor)
     {

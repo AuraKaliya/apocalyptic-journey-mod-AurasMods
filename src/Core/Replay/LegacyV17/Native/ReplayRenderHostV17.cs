@@ -14,6 +14,7 @@ internal sealed class ReplayRenderHostV17 : IDisposable
     internal Canvas CaptureCanvas { get; }
     internal Transform CaptureRoot { get; }
     private readonly RenderTexture target;
+    private readonly V17ArchiveLighting lighting;
     internal ReplayRenderHostV17(Transform root,ReplaySceneDescriptorV17 scene,RenderTexture target)
     {
         this.target=target;
@@ -21,15 +22,12 @@ internal sealed class ReplayRenderHostV17 : IDisposable
         CaptureRoot=owner.transform;CaptureRoot.SetParent(root,false);
         CaptureRoot.localPosition=new Vector3(10000,10000,0);
         Camera=CreateManualCamera(CaptureRoot,scene,target,out lease);
-        try{CaptureCanvas=CreateCaptureCanvas(CaptureRoot,Camera,scene);V17ArchiveLighting.Add(CaptureRoot,scene);}
+        try{CaptureCanvas=CreateCaptureCanvas(CaptureRoot,Camera,scene);lighting=new V17ArchiveLighting(CaptureRoot,scene);}
         catch{lease.Dispose();throw;}
     }
     internal void Draw()
     {
-        if(Camera.enabled||Camera.targetTexture!=target||!target.IsCreated())throw new InvalidOperationException("旧回放截图目标已更换。");
-        lease.Validate(Camera);
-        Canvas.ForceUpdateCanvases();
-        Camera.Render();
+        lease.Render(Camera, target, lighting);
     }
     public void Dispose(){Camera.enabled=false;Camera.targetTexture=null;lease.Dispose();}
     private static Camera CreateManualCamera(

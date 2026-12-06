@@ -25,6 +25,28 @@ namespace Aura.Core.Replay
             long elapsed=checked(End-Start);
             Frames=checked((int)Math.Max(first==last?1L:2L,1+(elapsed*profile.FramesPerSecond+999)/1000));
         }
+        internal (long Sequence,long Time) Position(int index)
+        {
+            long time=index==Frames-1?End:Math.Min(End,Start+1000L*index/Profile.FramesPerSecond);
+            long sequence=index==0?First:index==Frames-1?Last:Timeline.SequenceAt(time,First,Last);
+            return (sequence,time);
+        }
+
+        // Skip repeated frames in long still intervals. The first and last frames pin
+        // the selected steps even when several journal entries have the same clock.
+        internal IEnumerable<long> HistoricalSteps()
+        {
+            int index=0;
+            while(true)
+            {
+                long sequence=Position(index).Sequence;
+                yield return sequence;
+                if(index==Frames-1||sequence==Last)yield break;
+                long next=Timeline.Time(sequence+1)-Start;
+                long sample=(next*Profile.FramesPerSecond+999)/1000;
+                index=(int)Math.Min(Frames-1,Math.Max(index+1L,sample));
+            }
+        }
         internal static Result<VideoPlan> Prepare(ReplayTimeline timeline,IReadOnlyList<RecordObservation> media,long first,long last,VideoProfile profile,ReplaySceneTrack? visual=null)
         {
             var segment=timeline.Segment(first);
@@ -39,7 +61,7 @@ namespace Aura.Core.Replay
                 var missing=timeline.Session.Gaps.Where(g=>g.FromSequence<=last&&g.ThroughSequence>=first&&
                     (g.Kind==RecordGapKind.Audio||g.Kind==RecordGapKind.Visual)).Select(g=>g.Reason).Concat(sound.Missing).Distinct().ToList();
                 var request=new VideoRequest(timeline,profile,sound,first,last){Visual=visual};
-                if(visual!=null)missing.AddRange(visual.Coverage(timeline,first,last,request.Start,request.End));
+                if(visual!=null)missing.AddRange(visual.Coverage(request));
                 return Result<VideoPlan>.Success(new VideoPlan(first,last,request.Frames,missing,request));
             }
             catch(Exception ex){return Result<VideoPlan>.Failure(CoreErrorCode.SourceUnavailable,ex.GetBaseException().Message);}
@@ -85,9 +107,7 @@ namespace Aura.Core.Replay
                     Status.State=ExportState.Encoding;
                 }
                 int index=Status.FramesWritten,rate=request.Profile.FramesPerSecond;
-                long time=index==request.Frames-1?request.End:Math.Min(request.End,request.Start+1000L*index/rate);
-                long seq=index==0?request.First:index==request.Frames-1?request.Last:
-                    request.Timeline.SequenceAt(time,request.First,request.Last);
+                var (seq,time)=request.Position(index);
                 var frame=request.Timeline.Frame(seq,time);
                 if(!frame.IsSuccess)throw new InvalidDataException(frame.Error.Message);
                 long a=(long)index*AviMovie.SampleRate/rate,b=(long)(index+1)*AviMovie.SampleRate/rate;
