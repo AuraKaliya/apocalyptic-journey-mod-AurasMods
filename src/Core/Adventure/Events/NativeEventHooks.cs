@@ -4,9 +4,11 @@ using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using Aura.Core.Api.Adventure.Events;
+using Aura.Core.Api.Hosting;
 using Data.Save;
 using HarmonyLib;
 using Michsky.MUIP;
+using Mirror;
 using UnityEngine;
 using UnityEngine.Events;
 using Witch.UI.Window;
@@ -18,9 +20,24 @@ namespace Aura.Core.Adventure.Events
         private const string PatchId="Aura.Core.Adventure.Events";
         private static NativeEventHooks? live;
         private readonly Harmony patches=new Harmony(PatchId);
+        private readonly MethodInfo serverReset=AccessTools.DeclaredMethod(typeof(MapManager),"UserCode_ResetEvent",Type.EmptyTypes)
+            ??throw new MissingMethodException(nameof(MapManager),"UserCode_ResetEvent");
         private readonly AdventureEventService service;
         private readonly Action<string> log;
         private NativeEventWindow? current;
+        // Each actual server broadcast starts a new event, including revisits to the same
+        // node. Its wait belongs to the adventure, not the first player's short-lived UI.
+        private sealed class EventWait
+        {
+            internal readonly MapManager Map;
+            internal readonly object Mode;
+            internal readonly ScopeRef Adventure;
+            internal readonly long Visit;
+            internal EventWait(MapManager map,ScopeRef adventure,long visit)
+            {Map=map;Mode=map.ModeMapManager;Adventure=adventure;Visit=visit;}
+        }
+        private EventWait? wait;
+        private long visit;
         private readonly ConditionalWeakTable<EventUI,object> returned=new ConditionalWeakTable<EventUI,object>();
         private readonly ConditionalWeakTable<EventUI,object> retired=new ConditionalWeakTable<EventUI,object>();
         private sealed class ShopOrigin
@@ -37,6 +54,15 @@ namespace Aura.Core.Adventure.Events
                 patches.Patch(target,before==null?null:new HarmonyMethod(typeof(NativeEventHooks),before),after==null?null:new HarmonyMethod(typeof(NativeEventHooks),after));}
             try
             {
+                // 25641160: these are the three Mirror broadcast bodies, after any mode
+                // routing. SlotMachineManager's local-only load is intentionally left alone.
+                foreach(var type in new[]{typeof(Witch.NormalMapManager),typeof(Witch.TeachMapManager),typeof(Witch.SublimationManager)})
+                    patches.Patch(AccessTools.DeclaredMethod(type,"$Rougamo_RpcLoadMap",new[]{typeof(string),typeof(string)}),
+                        prefix:new HarmonyMethod(typeof(NativeEventHooks),nameof(BeforeBroadcast)));
+                patches.Patch(serverReset,
+                    prefix:new HarmonyMethod(typeof(NativeEventHooks),nameof(BeforeServerReset)));
+                patches.Patch(AccessTools.DeclaredMethod(typeof(MapManager),nameof(MapManager.RpcTryChange),Type.EmptyTypes),
+                    prefix:new HarmonyMethod(typeof(NativeEventHooks),nameof(FinishWait)));
                 Patch("ShowChoices",nameof(BeforeOptions),nameof(AfterOptions));Patch("TryChangeMap",nameof(BeforeMapReturn),null);Patch("OnDestroy",nameof(BeforeDestroy),null);
                 patches.Patch(AccessTools.Method(typeof(Witch.UI.UIBase),"Close"),prefix:new HarmonyMethod(typeof(NativeEventHooks),nameof(ClosingWindow)));
                 patches.Patch(AccessTools.Method(typeof(Witch.UI.UIBase),"OnEnable"),postfix:new HarmonyMethod(typeof(NativeEventHooks),nameof(OpenedWindow)));
@@ -45,6 +71,44 @@ namespace Aura.Core.Adventure.Events
             }
             catch{Dispose();throw;}
         }
+        private static void BeforeBroadcast(NetworkBehaviour __instance,string __0)
+        {
+            var owner=live;
+            if(owner==null||!NetworkServer.active||!__instance.isServer)return;
+            var map=MapManager.Instance;
+            if(map==null||!map.isServer)return;
+            var route=map.ModeMapManager is Modes.ModeManagerProxy proxy?proxy.Base:map.ModeMapManager;
+            if(!ReferenceEquals(route,__instance))return;
+            owner.wait=null;
+            if(__0!="event"||NetworkServer.connections.Count<2||owner.service.HostedAdventure() is not ScopeRef scope)return;
+            // ShowEventUI also sends CmdEventWait when ShowUI fails before Awake.
+            // Initialize through the server body before dispatch, while no visit is guarded.
+            try{owner.serverReset.Invoke(map,null);}
+            catch(Exception ex)
+            {owner.log("event=event.wait-init-failed reason="+ex.GetBaseException().Message);return;}
+            if(map.eventWait!=0||map.eventDone!=0)
+            {owner.log("event=event.wait-init-failed reason=native-counters-not-reset");return;}
+            owner.wait=new EventWait(map,scope,++owner.visit);
+            owner.log("event=event.wait-open adventure="+scope.InstanceId+" visit="+owner.visit+" mode="+__instance.GetType().Name);
+        }
+        private static bool BeforeServerReset(MapManager __instance)
+        {
+            var owner=live;
+            if(owner?.wait is not EventWait w||!NetworkServer.active||!__instance.isServer||
+                !ReferenceEquals(__instance,w.Map)||!ReferenceEquals(MapManager.Instance,w.Map)||
+                !ReferenceEquals(__instance.ModeMapManager,w.Mode)||!w.Adventure.Equals(owner.service.HostedAdventure()))return true;
+            // Every EventUI.Awake sends ResetEvent. The broadcast already initialized
+            // the counters. Keep all native completion, announcement and quorum checks.
+            owner.log("event=event.wait-preserved adventure="+w.Adventure.InstanceId+" visit="+w.Visit+
+                " waiting="+__instance.eventWait+" done="+__instance.eventDone+" members="+NetworkServer.connections.Count);
+            return false;
+        }
+        private static void FinishWait(MapManager __instance)
+        {
+            var owner=live;
+            if(owner?.wait is EventWait w&&ReferenceEquals(w.Map,__instance))owner.wait=null;
+        }
+        internal void ReleaseWait(ScopeRef scope){if(wait?.Adventure.Equals(scope)==true)wait=null;}
         private static bool BeforeOptions(EventUI __instance,ref bool __state)
         {
             var owner=live;if(owner==null)return true;
@@ -95,7 +159,7 @@ namespace Aura.Core.Adventure.Events
         private static void AfterShopClose(ShopUI? __state){if(live!=null)live.closingShop=__state;}
         private static void BeforeDestroy(EventUI __instance)
         {var owner=live;if(owner?.current?.Matches(__instance)==true)owner.service.End();}
-        public void Dispose(){if(live==this)live=null;patches.UnpatchAll(PatchId);current?.Release();current=null;}
+        public void Dispose(){if(live==this)live=null;wait=null;patches.UnpatchAll(PatchId);current?.Release();current=null;}
     }
 
     internal sealed class NativeEventWindow:IEventWindow

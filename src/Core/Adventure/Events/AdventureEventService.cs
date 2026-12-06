@@ -81,6 +81,12 @@ namespace Aura.Core.Adventure.Events
         }
         internal IEventApi Bind(SessionAccess access)=>new Api(this,access);
         internal void AttachNative(){native??=new NativeEventHooks(this,log);}
+        internal ScopeRef? HostedAdventure()
+        {
+            if(closed||!host.IsAuthority||!host.HasLocalPlayer)return null;
+            var runs=scopes.OfKind(ScopeKind.Adventure);
+            return runs.Count==1?runs[0]:null;
+        }
         internal bool Owns(IEventWindow expected)=>ReferenceEquals(window,expected) && page!=null;
         private static string HostSave(){var save=Data.Save.GameSaveManager.GetNowSave();return save==null||string.IsNullOrEmpty(save.Name)||string.IsNullOrEmpty(save.CreatedTime)?"":AtomicFileStore.Key(save.Name+"\n"+save.CreatedTime);}
         internal string SaveIdentity()=>network.CurrentMembership.Connected&&!network.CurrentMembership.IsHost?sharedSave:hostSave();
@@ -282,7 +288,7 @@ namespace Aura.Core.Adventure.Events
         private void ReleaseWindow(){var old=window;page=null;window=null;if(old is NativeEventWindow view)native?.ReleaseWindow(view);}
         internal void End(){var old=page;ReleaseWindow();if(old!=null&&scopes.IsLive(old.Interaction))scopes.Close(old.Interaction);}
         private void ScopeClosed(ScopeRef scope){if(page?.Interaction.Equals(scope)==true)ReleaseWindow();
-            if(scope.Kind==ScopeKind.Adventure){visits.Clear();results.Clear();ballots.Clear();decisions.Clear();published.Clear();replicated.Clear();
+            if(scope.Kind==ScopeKind.Adventure){native?.ReleaseWait(scope);visits.Clear();results.Clear();ballots.Clear();decisions.Clear();published.Clear();replicated.Clear();
                 hostSessions.Clear();peerSessions.Clear();followed.Clear();tickets.Clear();sharedSave="";} }
         // Filenames are lookup keys for legacy Windows Mono. The record retains and checks each full identity.
         private static string JournalKey(string save,OwnerRef player,string id)=>AtomicFileStore.Key(new JArray(save,player.Id,id).ToString(Formatting.None)).Substring(0,24);
