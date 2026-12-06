@@ -18,7 +18,7 @@ internal sealed partial class WorkshopPanel
 
     private void ResetGraphEditor()
     {
-        graphUndo.Clear(); graphRedo.Clear();
+        ResetDiagram(); graphUndo.Clear(); graphRedo.Clear();
         filter = fromNode = chosenOutput = selectedNode = ""; palettePage = nodePage = 0;
     }
 
@@ -35,6 +35,7 @@ internal sealed partial class WorkshopPanel
         var read = api.GetNodeCatalog();
         if (!read.IsSuccess) { rows.Add(Label("BlueprintError", read.Error.Message)); return; }
         var catalog = read.Value.ToDictionary(d => d.TypeId, StringComparer.Ordinal);
+        DrawDiagram(rows, graph, catalog);
         var palette = read.Value.Where(d => (d.Title + " " + d.TypeId + " " + d.Category).IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0).ToArray();
         rows.Add(Row("GraphTools", Button("B/Undo", "撤销", graphUndo.Count > 0), Button("B/Redo", "重做", graphRedo.Count > 0),
             Button("B/Targeted", graph.Targeted ? "使用时选择目标" : "使用时无需目标")));
@@ -113,7 +114,17 @@ internal sealed partial class WorkshopPanel
             if (!result.IsSuccess) return Fault(result.Error);
             ResetGraphEditor();
             draft.Content.Blueprint = result.Value; draft.Content.Nodes.Clear(); draft.Content.Edges.Clear();
-            selectedNode = result.Value.Nodes.FirstOrDefault()?.Id ?? "";
+            // A three-chain draft had no stored layout. Arrange those newly converted nodes once.
+            if (result.Value.Nodes.All(n => n.X == 0 && n.Y == 0))
+            {
+                int column = 0, row = -1;
+                foreach (var node in result.Value.Nodes)
+                {
+                    if (row < 0 || node.TypeId.StartsWith("entry.", StringComparison.Ordinal)) { row++; column = 0; }
+                    node.X = column++ * 260; node.Y = row * 265;
+                }
+            }
+            SelectInDiagram(result.Value.Nodes.FirstOrDefault()?.Id ?? "");
             return Edited();
         }
         var graph = draft.Content.Blueprint;
@@ -136,7 +147,7 @@ internal sealed partial class WorkshopPanel
             case "PaletteNext": palettePage++; return Refresh();
             case "NodesPrev": nodePage--; return Refresh();
             case "NodesNext": nodePage++; return Refresh();
-            case "Node": selectedNode = arg; return Refresh();
+            case "Node": SelectInDiagram(arg); return Refresh();
         }
         var lookup = api.GetNodeCatalog(); if (!lookup.IsSuccess) return Fault(lookup.Error);
         var definitions = lookup.Value.ToDictionary(d => d.TypeId, StringComparer.Ordinal);
@@ -151,7 +162,9 @@ internal sealed partial class WorkshopPanel
                     return Message("节点已满或该入口已存在。");
                 int number = 1; while (graph.Nodes.Any(n => n.Id == "n" + number)) number++;
                 var added = api.CreateNode(arg, "n" + number); if (!added.IsSuccess) return Fault(added.Error);
-                graph.Nodes.Add(added.Value); selectedNode = added.Value.Id; nodePage = (graph.Nodes.Count - 1) / PageSize; break;
+                added.Value.X = current == null ? Math.Clamp(diagramX + 30, -1000000, 1000000) : Math.Clamp(current.X + 254, -1000000, 1000000);
+                added.Value.Y = current == null ? Math.Clamp(diagramY + 30, -1000000, 1000000) : current.Y;
+                graph.Nodes.Add(added.Value); SelectInDiagram(added.Value.Id); nodePage = (graph.Nodes.Count - 1) / PageSize; break;
             default:
                 if (current == null || spec == null) return Message("所选节点已失效。");
                 if (action == "From")
@@ -161,22 +174,20 @@ internal sealed partial class WorkshopPanel
                 }
                 if (action == "To")
                 {
-                    var source = graph.Nodes.FirstOrDefault(n => n.Id == fromNode);
-                    if (source == null || !definitions.TryGetValue(source.TypeId, out var from)) return Message("请先选择出口。");
-                    var output = from.Ports.FirstOrDefault(p => p.Output && p.Id == chosenOutput);
-                    var input = spec.Ports.FirstOrDefault(p => !p.Output && p.Id == arg);
-                    if (source == current || output == null || input == null || input.Kind != output.Kind) return Message("端口方向或类型不匹配。");
-                    graph.Edges.RemoveAll(e => e.To == current.Id && e.Input == arg ||
-                        output.Kind == WorkPortKind.Execution && e.From == source.Id && e.Output == output.Id);
-                    graph.Edges.Add(new WorkEdge { From = source.Id, Output = output.Id, To = current.Id, Input = input.Id });
+                    if (workshop is not IWorkshopBlueprintEditingApi editor) return Message("缺少蓝图连线服务。");
+                    var proposed = new WorkEdge { From = fromNode, Output = chosenOutput, To = current.Id, Input = arg };
+                    var connected = editor.ConnectNodes(draft, proposed);
+                    if (!connected.IsSuccess) return Fault(connected.Error);
                     fromNode = chosenOutput = "";
+                    if (!connected.Value.Changed) return Refresh();
+                    draft.Content.Blueprint = connected.Value.Graph;
                 }
                 else if (action == "Detach") graph.Edges.RemoveAll(e => e.To == current.Id && e.Input == arg);
                 else if (action == "Delete")
                 {
                     graph.Nodes.Remove(current); graph.Edges.RemoveAll(e => e.From == current.Id || e.To == current.Id);
                     if (fromNode == current.Id) fromNode = chosenOutput = "";
-                    selectedNode = graph.Nodes.FirstOrDefault()?.Id ?? "";
+                    SelectInDiagram(graph.Nodes.FirstOrDefault()?.Id ?? "");
                 }
                 else if (action == "Status" && spec.RequiresStatus) current.StatusId = value.Trim();
                 else if (action == "Actor" && spec.DefaultActors.Contains(arg)) current.Actor = arg;
@@ -199,7 +210,7 @@ internal sealed partial class WorkshopPanel
                 else return Message("该节点属性已失效。");
                 break;
         }
-        graphUndo.Add(before.Value); if (graphUndo.Count > HistoryLimit) graphUndo.RemoveAt(0); graphRedo.Clear();
+        RememberGraph(before.Value);
         return Edited();
     }
 }

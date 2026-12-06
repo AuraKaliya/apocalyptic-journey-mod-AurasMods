@@ -45,7 +45,7 @@ internal static class BlueprintPalette
     internal static bool Identifier(string? id) => id != null && id.Length is >= 1 and <= 100 &&
         id.All(c => c is >= 'A' and <= 'Z' or >= 'a' and <= 'z' or >= '0' and <= '9' or '-' or '_');
 
-    internal static CustomCardCompilation Compile(WorkBlueprint input, Func<string, string?> readStatus)
+    internal static CustomCardCompilation Compile(WorkBlueprint input, Func<string, string?> readStatus, bool inferEmptyInputs = false)
     {
         var issues = new CustomCardCompilation();
         if (input.Nodes == null || input.Edges == null || input.Groups == null ||
@@ -88,6 +88,19 @@ internal static class BlueprintPalette
             graph.Edges.Add(new CardGraphEdge { Id = "edge" + index++, From = e.From, To = e.To, Output = e.Output, Input = e.Input });
         }
         if (!issues.Success) return issues;
+        if (inferEmptyInputs)
+        {
+            CardBlueprintNumbers.AdoptEmptyInputs(graph);
+            var saved = input.Nodes.ToDictionary(n => n.Id, StringComparer.Ordinal);
+            foreach (var node in graph.Nodes)
+                foreach (var number in node.Numbers.Where(pair => !pair.Value.IsSet))
+                {
+                    if (!saved[node.Id].Numbers.TryGetValue(number.Key, out var operand))
+                        saved[node.Id].Numbers[number.Key] = operand = new WorkOperand();
+                    operand.Ratio = number.Value.Kind == CardNumberKind.Ratio;
+                    operand.Percent = number.Value.Format == CardNumberFormat.Percent;
+                }
+        }
         return CustomCardCompiler.Compile(new CustomCardDocument { Graph = graph, Targeted = input.Targeted }, readStatus);
     }
 }

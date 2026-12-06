@@ -7,7 +7,7 @@ using Aura.Core.Api.Operations;
 namespace Aura.Core.Api.Presentation
 {
     public enum ViewSurface { Menu, Settings, BattleHud, Codex, Overlay, Lobby, BattleRewards, RewardChoice, Shop, Vault, Rest, Map, MapTopBar }
-    public enum ComponentKind { Column, Row, Text, Button, Input, Progress, Image, Scroll, Audio, Hidden, PixelCanvas, Slider, Bitmap }
+    public enum ComponentKind { Column, Row, Text, Button, Input, Progress, Image, Scroll, Audio, Hidden, PixelCanvas, Slider, Bitmap, Diagram }
 
     /// <summary>Unity-style normalized anchors and pixel offsets in the requested native or custom container.</summary>
     public readonly struct ViewRect
@@ -81,6 +81,7 @@ namespace Aura.Core.Api.Presentation
         public IReadOnlyList<ViewComponent> Children { get; }
         public PixelCanvas? Pixels { get; }
         public ViewBitmap? Bitmap { get; }
+        public ViewDiagram? Diagram { get; }
         public ViewComponent(string key,ComponentKind kind,string text="",IEnumerable<ViewComponent>? children=null,
             bool enabled=true,double fraction=0,string resource="",string? accessibleName=null)
         {
@@ -90,6 +91,8 @@ namespace Aura.Core.Api.Presentation
         }
         public ViewComponent(string key, PixelCanvas pixels, bool enabled = true, string? accessibleName = null)
             : this(key, ComponentKind.PixelCanvas, enabled: enabled, accessibleName: accessibleName) => Pixels = pixels;
+        public ViewComponent(string key, ViewDiagram diagram, bool enabled = true, string? accessibleName = null)
+            : this(key, ComponentKind.Diagram, enabled: enabled, accessibleName: accessibleName) => Diagram = diagram;
         public ViewComponent(string key, ViewBitmap bitmap, string? accessibleName = null)
             : this(key, ComponentKind.Bitmap, enabled: false, accessibleName: accessibleName) => Bitmap = bitmap;
     }
@@ -133,7 +136,9 @@ namespace Aura.Core.Api.Presentation
     {
         public string Key { get; }
         public string? Value { get; }
-        internal ViewAction(string key,string? value = null) { Key=key; Value=value; }
+        public DiagramGesture? Diagram { get; }
+        internal ViewAction(string key,string? value = null) { Key=key; Value=value; Diagram=null; }
+        internal ViewAction(string key,DiagramGesture gesture) { Key=key; Value=null; Diagram=gesture; }
     }
 
     public interface IViewApi

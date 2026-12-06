@@ -161,8 +161,11 @@ namespace AuraTools.Presentation
                 choosing?.Dispose(); choosing = null; choosingLibrary?.Dispose(); choosingLibrary = null;
                 visible = false; return Refresh();
             }
-            if (!author.Equals(scopes.LocalPlayer) || choices.HasPendingInput) return Message("请先完成当前玩家的选择。");
+            if (!visible || !scopes.HasLocalPlayer || !author.Equals(scopes.LocalPlayer) || choices.HasPendingInput)
+                return Result<Unit>.Failure(CoreErrorCode.NotAuthorized, "此输入已失去原玩家、当前面板或选择资格。");
             string key = action.Key, value = action.Value ?? "";
+            if (key == "Diagram" && action.Diagram != null) return OnDiagram(action.Diagram);
+            if (key.StartsWith("D/", StringComparison.Ordinal)) return DiagramButton(key.Substring(2), value);
             if (Enum.TryParse<Page>(key, out var selectedPage)) { page = selectedPage; status = ""; return Refresh(); }
             if (key == "KindCard" || key == "KindEmoji") { kind = key == "KindCard" ? WorkKind.Card : WorkKind.PixelEmoji; return Refresh(); }
             if (key == "WorkId") { newId = value.Trim(); return Refresh(); }
@@ -251,7 +254,7 @@ namespace AuraTools.Presentation
         private Result<Unit> Edited() { dirty = true; status = ""; return Refresh(); }
         private static bool Index(string key, string prefix, int count, out int index)
         { index = -1; return key.StartsWith(prefix, StringComparison.Ordinal) && int.TryParse(key.Substring(prefix.Length), out index) && index >= 0 && index < count; }
-        private void ClearEditor() { choosingLibrary?.Dispose(); choosingLibrary = null; legacy = Array.Empty<LegacyEmojiDraft>(); ResetArtEditor(); ResetGraphEditor(); visible = false; draft = null; author = null; dirty = false; page = Page.Library; status = ""; browser.Clear(); previewUnits.Clear(); }
+        private void ClearEditor() { copiedFragment = ""; choosingLibrary?.Dispose(); choosingLibrary = null; legacy = Array.Empty<LegacyEmojiDraft>(); ResetArtEditor(); ResetGraphEditor(); visible = false; draft = null; author = null; dirty = false; page = Page.Library; status = ""; browser.Clear(); previewUnits.Clear(); }
         public void Dispose() { ClearEditor(); watch?.Dispose(); watch = null; }
     }
 }

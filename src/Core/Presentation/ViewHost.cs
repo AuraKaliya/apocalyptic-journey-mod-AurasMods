@@ -125,7 +125,7 @@ namespace Aura.Core.Presentation
                     var node=pending.Pop();
                     if(node==null||string.IsNullOrWhiteSpace(node.Key)||!components.TryAdd(node.Key,node)||
                         !Enum.IsDefined(typeof(ComponentKind),node.Kind)||node.Kind==ComponentKind.PixelCanvas && node.Pixels==null ||
-                        node.Kind==ComponentKind.Bitmap && node.Bitmap==null ||
+                        node.Kind==ComponentKind.Bitmap && node.Bitmap==null || node.Kind==ComponentKind.Diagram && node.Diagram==null ||
                         double.IsNaN(node.Fraction)||double.IsInfinity(node.Fraction))
                         return Result<Instance>.Failure(CoreErrorCode.InvalidInput,"Invalid or duplicate component key.");
                     foreach(var child in node.Children)pending.Push(child);
@@ -144,18 +144,18 @@ namespace Aura.Core.Presentation
         }
         internal bool IsCurrent(Instance instance) => scopes.IsLive(instance.Context.Scope) &&
             mounted.TryGetValue((instance.View.Id,instance.Context.Scope),out var actual) && ReferenceEquals(actual,instance);
-        internal Result<Unit> Input(Instance source,string key,string? value=null)
+        internal Result<Unit> Input(Instance source,string key,string? value=null,DiagramGesture? diagram=null)
         {
             var valid=source.Owner.CheckWrite(source.Context.Scope);
             if(!valid.IsSuccess)return valid;
             if(!mounted.TryGetValue((source.View.Id,source.Context.Scope),out var live)||source!=live)
                 return Result<Unit>.Failure(CoreErrorCode.ScopeClosed,"The component was rebound.");
             if(!source.Components.TryGetValue(key,out var component)||!component.Enabled||
-                (value==null ? component.Kind!=ComponentKind.Button : component.Kind!=ComponentKind.Input && component.Kind!=ComponentKind.PixelCanvas && component.Kind!=ComponentKind.Slider))
+                (diagram!=null ? component.Kind!=ComponentKind.Diagram : value==null ? component.Kind!=ComponentKind.Button : component.Kind!=ComponentKind.Input && component.Kind!=ComponentKind.PixelCanvas && component.Kind!=ComponentKind.Slider))
                 return Result<Unit>.Failure(CoreErrorCode.NotAuthorized,"This component cannot be activated.");
             var action=source.View.Owners[source.Owner].Activate;
             if(action==null)return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"Missing action.");
-            try{return action(source.Context,new ViewAction(key,value))??Result<Unit>.Failure(CoreErrorCode.InvalidInput,"No input result.");}
+            try{return action(source.Context,diagram==null?new ViewAction(key,value):new ViewAction(key,diagram))??Result<Unit>.Failure(CoreErrorCode.InvalidInput,"No input result.");}
             catch(Exception ex){return Result<Unit>.Failure(CoreErrorCode.InvalidInput,ex.GetBaseException().Message);}
         }
         private static bool Valid(ViewDefinition definition)

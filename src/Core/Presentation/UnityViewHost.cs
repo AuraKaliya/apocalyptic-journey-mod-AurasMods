@@ -150,6 +150,7 @@ namespace Aura.Core.Presentation
         private void Reconcile(bool resourcesChanged)
         {
             var retain=new HashSet<(ViewId,ScopeRef)>();
+            DiagramCanvasView? restoreDiagram=null;
             foreach(ViewSurface surface in Enum.GetValues(typeof(ViewSurface)))
             {
                 Transform? panel;
@@ -185,6 +186,9 @@ namespace Aura.Core.Presentation
                         if(old!=null && ReferenceEquals(old.Instance,model.Value))continue;
                         var scrollPositions=old?.Root==null ? null : old.Root.GetComponentsInChildren<ScrollRect>()
                             .ToDictionary(s=>s.gameObject.name,s=>s.verticalNormalizedPosition,StringComparer.Ordinal);
+                        var focused=EventSystem.current?.currentSelectedGameObject?.GetComponent<DiagramCanvasView>();
+                        string? focusedDiagram=focused!=null&&old?.Root!=null&&ReferenceEquals(old.Instance.Owner,model.Value.Owner)&&
+                            focused.transform.IsChildOf(old.Root.transform)?focused.ComponentKey:null;
                         if(old!=null)Remove(old);
                         var item=Node("Aura."+view.Id.Provider+"."+view.Id.LocalId,parent);
                         Rect(item,view.Definition.Mount.Rect);
@@ -193,6 +197,8 @@ namespace Aura.Core.Presentation
                         var skin=view.Definition.Theme;
                         var content=Draw(model.Value.Root,item.transform,skin,model.Value,(id)=>Result(views.Input(model.Value,id)));
                         Stretch(content);
+                        if(focusedDiagram!=null)restoreDiagram=content.GetComponentsInChildren<DiagramCanvasView>(true)
+                            .FirstOrDefault(d=>d.ComponentKey==focusedDiagram);
                         if(scrollPositions!=null && scrollPositions.Count>0)
                         {
                             LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)content.transform);
@@ -222,6 +228,8 @@ namespace Aura.Core.Presentation
                 previousWindowFocus=null;
             }
             if(modal!=null)modal.transform.SetAsLastSibling();
+            if(restoreDiagram!=null&&EventSystem.current?.currentSelectedGameObject?.GetComponentInParent<TMP_InputField>()==null)
+                restoreDiagram.RestoreFocus();
             KeepFocus(modal!=null?modal:overlayFocus);
             UpdateGameplayInput(modal!=null||overlayOwnsInput);
         }
@@ -395,6 +403,21 @@ namespace Aura.Core.Presentation
                 var button=obj.AddComponent<Button>();button.targetGraphic=fill;button.interactable=node.Enabled;
                 button.onClick.AddListener(()=>pressed(node.Key));
                 var label=Node("Label",obj.transform);Stretch(label);Text(label,node.Text,theme,true);
+            }
+            else if(node.Kind==ComponentKind.Diagram && node.Diagram is ViewDiagram model && binding!=null)
+            {
+                size.minHeight=190;size.preferredHeight=ViewDiagram.ViewHeight;
+                var surface=Node("DiagramViewport",obj.transform);Stretch(surface);
+                var fit=surface.AddComponent<AspectRatioFitter>();fit.aspectMode=AspectRatioFitter.AspectMode.FitInParent;
+                fit.aspectRatio=(float)ViewDiagram.ViewWidth/ViewDiagram.ViewHeight;
+                var background=surface.AddComponent<Image>();background.color=ColorOf(theme.Background,new Color(.10f,.12f,.15f));
+                surface.AddComponent<RectMask2D>();
+                var diagram=surface.AddComponent<DiagramCanvasView>();diagram.targetGraphic=background;
+                var font=surface.GetComponentInParent<Canvas>()?.GetComponentInChildren<TMP_Text>(true)?.font;
+                bool InFront()=>surface!=null&&surface.activeInHierarchy&&views.IsCurrent(binding)&&modal==null&&choices.Active==null&&
+                    (!overlayOwnsInput||overlayFocus!=null&&surface.transform.IsChildOf(overlayFocus.transform));
+                diagram.Bind(node.Key,model,node.Enabled,font,ColorOf(theme.Foreground,Color.white),ColorOf(theme.Accent,Color.cyan),InFront,
+                    gesture=>{if(!InFront())return false;var reply=views.Input(binding,node.Key,diagram:gesture);Result(reply);return reply.IsSuccess;});
             }
             else if(node.Kind==ComponentKind.PixelCanvas && node.Pixels!=null && binding!=null)
             {
