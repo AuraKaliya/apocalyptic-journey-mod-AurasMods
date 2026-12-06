@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Aura.Core.Api.Registration;
 
 namespace Aura.Core.Api.Adventure.Modes
 {
@@ -47,5 +48,13 @@ namespace Aura.Core.Api.Adventure.Modes
             EndlessPressurePerVictory=endlessGrowth;FirstMilestone=firstMilestone;
             Hazards=Array.AsReadOnly(hazards.ToArray());Milestones=Array.AsReadOnly(milestones.ToArray());
         }
+
+        [RegistrationConstructor]
+        private ExpeditionChoices(int initialPressure,int pressureStep,int maximumRequired,int endlessPressureMinimum,
+            int endlessPressurePerVictory,int firstMilestone,IEnumerable<ExpeditionOption> hazards,
+            IEnumerable<ExpeditionOption> milestones,string? legacyPrefix)
+            : this(initialPressure,pressureStep,maximumRequired,endlessPressureMinimum,endlessPressurePerVictory,
+                firstMilestone,hazards,milestones)
+        {LegacyPrefix=legacyPrefix;}
     }
 }

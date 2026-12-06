@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Aura.Core.Api.Registration;
 
 namespace Aura.Core.Api.Adventure.Modes
 {
@@ -60,6 +61,16 @@ namespace Aura.Core.Api.Adventure.Modes
             FirstEliteFloor=firstEliteFloor;EndlessFloor=endlessFloor;LateBossFloor=lateBossFloor;
             EarlyBossEnemies=Array.AsReadOnly((earlyBossEnemies??Array.Empty<string>()).Distinct(StringComparer.Ordinal).OrderBy(id=>id,StringComparer.Ordinal).ToArray());
             LateBossEnemies=Array.AsReadOnly((lateBossEnemies??Array.Empty<string>()).Distinct(StringComparer.Ordinal).OrderBy(id=>id,StringComparer.Ordinal).ToArray());
+        }
+
+        [RegistrationConstructor]
+        private ModeExpedition(int firstEliteFloor,int endlessFloor,int lateBossFloor,IEnumerable<string>? earlyBossEnemies,
+            IEnumerable<string>? lateBossEnemies,IEnumerable<ExpeditionTheme>? themes,ExpeditionLegacySource? legacy,
+            ExpeditionCombat? combat,ExpeditionChoices? choices,ExpeditionEnemies? enemies,ExpeditionCardRules? cardRules)
+            : this(firstEliteFloor,endlessFloor,lateBossFloor,earlyBossEnemies,lateBossEnemies)
+        {
+            Themes=Array.AsReadOnly((themes??Array.Empty<ExpeditionTheme>()).ToArray());
+            Legacy=legacy;Combat=combat;Choices=choices;Enemies=enemies;CardRules=cardRules;
         }
     }
 

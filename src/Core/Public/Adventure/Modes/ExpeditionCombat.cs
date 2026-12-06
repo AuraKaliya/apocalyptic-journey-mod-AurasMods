@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Aura.Core.Api.Registration;
 
 namespace Aura.Core.Api.Adventure.Modes
 {
@@ -30,7 +31,9 @@ namespace Aura.Core.Api.Adventure.Modes
         public int CardChoices {get;}
         public int Blessings {get;}
         public IReadOnlyList<IReadOnlyList<int>> RelicRarities {get;}
-        public ExpeditionVictoryReward(int firstFloor,bool? boss,int cards,int blessings,IEnumerable<IEnumerable<int>> relicRarities)
+        [RegistrationConstructor]
+        public ExpeditionVictoryReward(int firstFloor,bool? boss,[RegistrationField(nameof(CardChoices))] int cards,
+            int blessings,IEnumerable<IEnumerable<int>> relicRarities)
         {
             FirstFloor=firstFloor;Boss=boss;CardChoices=cards;Blessings=blessings;
             RelicRarities=Array.AsReadOnly(relicRarities.Select(g=>(IReadOnlyList<int>)Array.AsReadOnly(g.Distinct().OrderBy(r=>r).ToArray())).ToArray());

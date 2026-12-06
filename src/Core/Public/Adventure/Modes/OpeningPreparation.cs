@@ -4,6 +4,7 @@ using System.Collections.ObjectModel;
 using System.Linq;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Operations;
+using Aura.Core.Api.Registration;
 
 namespace Aura.Core.Api.Adventure.Modes
 {
@@ -34,6 +35,14 @@ namespace Aura.Core.Api.Adventure.Modes
             ExcludedBlessings=Array.AsReadOnly((excludedBlessings??Array.Empty<string>()).Distinct(StringComparer.Ordinal).OrderBy(s=>s,StringComparer.Ordinal).ToArray());
             LegacyPacks=legacyPacks;LegacyComplete=legacyComplete;LegacyDeck=legacyDeck;LegacyOrigins=legacyOrigins;LegacyBlessings=legacyBlessings;
         }
+
+        [RegistrationConstructor]
+        private OpeningPreparation(int deckSize,int originPoints,IReadOnlyDictionary<int,int> blessingsPerTier,
+            IEnumerable<string>? excludedCardMarkers,IEnumerable<string>? excludedBlessings,string? legacyComplete,string? legacyDeck,
+            string? legacyOrigins,string? legacyBlessings,string? legacyPacks,OpeningStory? story)
+            : this(deckSize,originPoints,blessingsPerTier,excludedCardMarkers,excludedBlessings,
+                legacyComplete,legacyDeck,legacyOrigins,legacyBlessings,legacyPacks)
+        {Story=story;}
     }
 
     /// <summary>Numbered native dialogue pages shown after every present member has completed preparation.</summary>

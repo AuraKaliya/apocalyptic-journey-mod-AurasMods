@@ -1,19 +1,53 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Operations;
 using Aura.Core.Api.Registration;
 using Aura.Core.Hosting.Modules;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using Newtonsoft.Json.Serialization;
 
 namespace Aura.Core.Registration
 {
     internal static class RegistrationData
     {
+        // The wire shape is the canonical set of public properties. SDK types that
+        // grew With... options or overloads explicitly declare how to restore all
+        // those properties. Unmarked types keep the normal Json.NET contract.
+        private sealed class SnapshotResolver : DefaultContractResolver
+        {
+            protected override JsonObjectContract CreateObjectContract(Type objectType)
+            {
+                var contract = base.CreateObjectContract(objectType);
+                if (objectType.Assembly != typeof(RegistrationConstructorAttribute).Assembly) return contract;
+                var ctor = objectType.GetConstructors(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+                    .SingleOrDefault(c => c.IsDefined(typeof(RegistrationConstructorAttribute), false));
+                if (ctor == null) return contract;
+
+                var parameters = ctor.GetParameters();
+                var properties = CreateConstructorParameters(ctor, contract.Properties);
+                contract.CreatorParameters.Clear();
+                for (var i = 0; i < parameters.Length; i++)
+                {
+                    var property = properties[i];
+                    var field = parameters[i].GetCustomAttribute<RegistrationFieldAttribute>();
+                    var name = field?.Name ?? parameters[i].Name!;
+                    var member = contract.Properties.GetClosestMatchProperty(name)
+                        ?? throw new JsonSerializationException($"Unknown registration field {objectType.FullName}.{name}.");
+                    property.PropertyName = member.PropertyName;
+                    contract.CreatorParameters.AddProperty(property);
+                }
+                contract.OverrideCreator = args => ctor.Invoke(args);
+                return contract;
+            }
+        }
+
         private static readonly JsonSerializerSettings Settings = new JsonSerializerSettings
         {
+            ContractResolver = new SnapshotResolver(),
             TypeNameHandling = TypeNameHandling.None,
             DateParseHandling = DateParseHandling.None,
             ReferenceLoopHandling = ReferenceLoopHandling.Error,

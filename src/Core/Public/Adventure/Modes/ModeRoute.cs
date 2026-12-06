@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Aura.Core.Api.Registration;
 
 namespace Aura.Core.Api.Adventure.Modes
 {
@@ -67,6 +68,7 @@ namespace Aura.Core.Api.Adventure.Modes
         public ModeFinale? Finale { get; }
         public ModeRoute(IEnumerable<FixedRouteNode> nodes,IEnumerable<ModeEncounter>? encounters=null)
             :this(nodes,encounters,null){}
+        [RegistrationConstructor]
         public ModeRoute(IEnumerable<FixedRouteNode> nodes,IEnumerable<ModeEncounter>? encounters,ModeFinale? finale)
         { Nodes=Array.AsReadOnly(nodes.ToArray()); Encounters=Array.AsReadOnly((encounters??Array.Empty<ModeEncounter>()).ToArray()); Finale=finale; }
     }

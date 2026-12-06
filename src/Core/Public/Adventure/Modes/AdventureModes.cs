@@ -60,6 +60,12 @@ namespace Aura.Core.Api.Adventure.Modes
         public ModeSpec(string localId,string title,string baseMode,IEnumerable<ModeSectionSpec> sections,IEnumerable<StartField>? startFields,ModeRoute? route)
         {LocalId=localId;Title=title;BaseMode=baseMode;Sections=Array.AsReadOnly((sections??Array.Empty<ModeSectionSpec>()).ToArray());
          StartFields=Array.AsReadOnly((startFields??Array.Empty<StartField>()).ToArray());Route=route;}
+
+        [RegistrationConstructor]
+        private ModeSpec(string localId,string title,string baseMode,IEnumerable<ModeSectionSpec> sections,
+            IEnumerable<StartField>? startFields,ModeRoute? route,OpeningPreparation? preparation,ModeBattleRules? battleRules,
+            ModeExpedition? expedition) : this(localId,title,baseMode,sections,startFields,route)
+        {Preparation=preparation;BattleRules=battleRules;Expedition=expedition;}
     }
     public sealed partial class ModePlan
     {

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Aura.Core.Api.Registration;
 
 namespace Aura.Core.Api.Adventure.Modes
 {
@@ -27,6 +28,10 @@ namespace Aura.Core.Api.Adventure.Modes
         }
         public ExpeditionDeckIntent(string intent,string card,int copies)
         {Intent=intent;Card=card;Copies=copies;}
+        [RegistrationConstructor]
+        private ExpeditionDeckIntent(string intent,string card,int copies,ExpeditionCardHealth? cardHealth)
+            : this(intent,card,copies)
+        {CardHealth=cardHealth;}
     }
     /// <summary>At a real draw or discard the holder loses a percentage of maximum health, down to one HP.
     /// Drawing also increases the original living enemies' maximum and current health through their native setters.</summary>
@@ -52,10 +57,11 @@ namespace Aura.Core.Api.Adventure.Modes
         public ExpeditionEnemies(string pressureBuff,IEnumerable<ExpeditionBuff> turnPool,IEnumerable<ExpeditionBuff> evolutionPool,
             bool reinforceEndless=false,IEnumerable<ModeEncounter>? encounterPrograms=null)
             :this(pressureBuff,turnPool,evolutionPool,reinforceEndless,encounterPrograms,Array.Empty<ExpeditionDeckIntent>()){}
+        [RegistrationConstructor]
         private ExpeditionEnemies(string pressureBuff,IEnumerable<ExpeditionBuff> turnPool,IEnumerable<ExpeditionBuff> evolutionPool,
-            bool reinforceEndless,IEnumerable<ModeEncounter>? encounterPrograms,IEnumerable<ExpeditionDeckIntent> intents)
+            bool reinforceEndless,IEnumerable<ModeEncounter>? encounterPrograms,IEnumerable<ExpeditionDeckIntent>? deckIntents)
         {
-            DeckIntents=Array.AsReadOnly(intents.ToArray());
+            DeckIntents=Array.AsReadOnly((deckIntents??Array.Empty<ExpeditionDeckIntent>()).ToArray());
             PressureBuff=pressureBuff;TurnPool=Array.AsReadOnly(turnPool.ToArray());EvolutionPool=Array.AsReadOnly(evolutionPool.ToArray());
             ReinforceEndless=reinforceEndless;EncounterPrograms=Array.AsReadOnly((encounterPrograms??Array.Empty<ModeEncounter>()).ToArray());
         }

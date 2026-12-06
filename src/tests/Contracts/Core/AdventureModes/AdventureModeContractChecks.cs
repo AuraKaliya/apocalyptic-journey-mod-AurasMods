@@ -20,6 +20,7 @@ namespace Aura.Stage07.Tests
         private static void Check(bool condition,string reason){if(!condition)throw new Exception(reason);}
         public static void Run(string root)
         {
+            ModeSnapshotChecks.Run();
             var s=new ScopeCatalog("mode-test",1,Console.WriteLine);
             var registry=new RegistrationRegistry(s.Contains,AdventureModePoints.All);var ops=new OperationCoordinator(root,Console.WriteLine);
             var a=new SessionAccess(s,"AtlasA","Provider",Console.WriteLine);var b=new SessionAccess(s,"AtlasB","RoomUI",Console.WriteLine);
