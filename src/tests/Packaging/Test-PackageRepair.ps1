@@ -36,6 +36,21 @@ if (@($runs | Where-Object { $_ -like 'Packed *' }).Count -ne 1 -or
     @($runs | Where-Object { $_ -like 'Up to date:*' }).Count -ne 1) { throw "Concurrent rebuild produced unexpected results: $runs" }
 $verify = Join-Path $fixture 'tools/Verification/Test-ModPackage.ps1'
 & $verify -PackageRoot $out -GameManagedDir $GameManagedDir -DotNet $DotNet
+if ($IsWindows) {
+    # Force a fresh write with the same inputs, including the UTF-8 product description.
+    $desktop = Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe'
+    $options = @('-Product', $product)
+    if ($GameManagedDir) { $options += @('-GameManagedDir', $GameManagedDir) }
+    if ($DotNet) { $options += @('-DotNet', $DotNet) }
+    $expected = Get-FileHash -LiteralPath (Join-Path $out 'CorePackage.json'), (Join-Path $out 'ModConfig.json')
+    [IO.File]::Move($missingFile, (Join-Path $fixture 'missing-for-desktop-rebuild.dll'))
+    & $desktop -NoLogo -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File $pack @options
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $missingFile -PathType Leaf)) { throw 'Windows PowerShell package repair failed.' }
+    foreach ($file in $expected) {
+        if ((Get-FileHash -LiteralPath $file.Path).Hash -cne $file.Hash) { throw "Package JSON differs between shells: $($file.Path)" }
+    }
+    Write-Output 'PASS Windows PowerShell 5.1 and PowerShell 7 write byte-identical package JSON'
+}
 $unknown = Join-Path $out 'player-owned.txt'
 [IO.File]::WriteAllText($unknown, 'retain this file')
 $rejected = $false

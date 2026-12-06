@@ -10,8 +10,10 @@ if ($LASTEXITCODE -ne 0) { throw "Cannot enumerate SDKs with $DotNet" }
 for ($index = $installed.Count - 1; $index -ge 0; $index--) {
     if ($installed[$index] -match '^(\S+) \[(.+)\]$') {
         $sdk = Join-Path $Matches[2] $Matches[1]
-        if (Test-Path -LiteralPath (Join-Path $sdk 'System.Reflection.MetadataLoadContext.dll')) {
-            return [pscustomobject]@{ DotNet = $DotNet; Directory = $sdk }
+        # Windows PowerShell runs on .NET Framework. The SDK ships its MSBuild tools for both runtimes.
+        $tools = if ($PSEdition -eq 'Desktop') { Join-Path $sdk 'Sdks/Microsoft.NET.Sdk/tools/net472' } else { $sdk }
+        if (Test-Path -LiteralPath (Join-Path $tools 'System.Reflection.MetadataLoadContext.dll') -PathType Leaf) {
+            return [pscustomobject]@{ DotNet = $DotNet; Directory = $sdk; ToolsDirectory = $tools }
         }
     }
 }

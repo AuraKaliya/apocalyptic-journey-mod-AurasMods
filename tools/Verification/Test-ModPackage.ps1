@@ -13,8 +13,8 @@ if (-not $package.PSIsContainer -or ($package.Attributes -band [IO.FileAttribute
 $base = $package.FullName.TrimEnd('\','/') + [IO.Path]::DirectorySeparatorChar
 $all = @(Get-ChildItem -LiteralPath $package.FullName -Recurse -Force)
 if (@($all | Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint }).Count) { throw "Unexpected link in $PackageRoot" }
-$manifest = Get-Content -LiteralPath (Join-Path $base 'CorePackage.json') -Raw | ConvertFrom-Json -AsHashtable
-$native = Get-Content -LiteralPath (Join-Path $base 'ModConfig.json') -Raw | ConvertFrom-Json -AsHashtable
+$manifest = Get-Content -LiteralPath (Join-Path $base 'CorePackage.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+$native = Get-Content -LiteralPath (Join-Path $base 'ModConfig.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 if (-not $ExpectedProduct) { $ExpectedProduct = $package.Name }
 if ($manifest.schemaVersion -ne 1 -or $manifest.productId -cne $ExpectedProduct -or $native.ModName -cne $ExpectedProduct -or $native.ModVersion -cne $manifest.productVersion) { throw "Package identity or schema mismatch: $PackageRoot" }
 $required = [ordered]@{ entry='Scripts/Entry.dll'; api='Runtime/Aura.Core.Api.dll'; foundation='Runtime/Aura.Foundation.dll'; core='Runtime/Aura.Core.dll'; product="Runtime/$ExpectedProduct.Runtime.dll" }
@@ -41,7 +41,8 @@ foreach ($entry in $manifest.files) {
     if (-not $AllowContentDrift -and ($item.Length -ne $entry.size -or (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne $entry.sha256)) { throw "Size or SHA-256 mismatch: $relative" }
 }
 foreach ($item in $all) {
-    $relative = [IO.Path]::GetRelativePath($base,$item.FullName).Replace('\','/')
+    if (-not $item.FullName.StartsWith($base,[StringComparison]::OrdinalIgnoreCase)) { throw "Path escapes package: $($item.FullName)" }
+    $relative = $item.FullName.Substring($base.Length).Replace('\','/')
     if ($item.PSIsContainer) {
         $prefix = $relative + '/'
         if (-not @($paths | Where-Object { $_.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase) }).Count) { throw "Unlisted package directory: $relative" }
@@ -62,16 +63,29 @@ if (-not $AllowContentDrift) {
     if (-not $GameManagedDir) {
         $GameManagedDir = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) "Steam/steamapps/common/Witch's Apocalyptic Journey/Witch's Apocalyptic Journey_Data/Managed"
     }
-    if (-not ('System.Reflection.MetadataLoadContext' -as [type])) {
+    if ($PSEdition -eq 'Desktop' -or -not ('System.Reflection.MetadataLoadContext' -as [type])) {
         $sdk = & (Join-Path $PSScriptRoot 'Get-VerificationSdk.ps1') -DotNet $DotNet
-        Add-Type -LiteralPath (Join-Path $sdk.Directory 'System.Reflection.MetadataLoadContext.dll')
+        Add-Type -LiteralPath (Join-Path $sdk.ToolsDirectory 'System.Reflection.MetadataLoadContext.dll')
     }
 
     # Use the target Mono class library, not the verifier's own .NET types. No package code executes.
     $hostFiles = Get-ChildItem -LiteralPath $GameManagedDir -File -Filter '*.dll'
     $candidates = [string[]](@($binaryPaths.Values) + @($hostFiles.FullName))
-    $resolver = [Reflection.PathAssemblyResolver]::new($candidates)
-    $context = [Reflection.MetadataLoadContext]::new($resolver, 'mscorlib')
+    $redirect = $null
+    if ($PSEdition -eq 'Desktop') {
+        # System.Memory expects the SDK's binding redirect for Unsafe. Scope it to this exact reference.
+        $memory = [Reflection.Assembly]::LoadFrom((Join-Path $sdk.ToolsDirectory 'System.Memory.dll'))
+        $requested = ($memory.GetReferencedAssemblies() | Where-Object Name -eq 'System.Runtime.CompilerServices.Unsafe').FullName
+        $unsafe = [Reflection.Assembly]::LoadFrom((Join-Path $sdk.ToolsDirectory 'System.Runtime.CompilerServices.Unsafe.dll'))
+        $redirect = [ResolveEventHandler]{ param($sender, $request) if ($request.Name -eq $requested) { return $unsafe } }
+        [AppDomain]::CurrentDomain.add_AssemblyResolve($redirect)
+    }
+    try {
+        $resolver = [Reflection.PathAssemblyResolver]::new($candidates)
+        $context = [Reflection.MetadataLoadContext]::new($resolver, 'mscorlib')
+    } finally {
+        if ($redirect) { [AppDomain]::CurrentDomain.remove_AssemblyResolve($redirect) }
+    }
     try {
         $api = $context.LoadFromAssemblyPath($binaryPaths.api)
         $contract = $api.GetType('Aura.Core.Api.Hosting.ICoreModule', $true, $false)

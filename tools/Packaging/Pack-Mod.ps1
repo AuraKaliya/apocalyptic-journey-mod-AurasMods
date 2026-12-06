@@ -11,10 +11,10 @@ $verification = @{}
 if ($GameManagedDir) { $verification.GameManagedDir = $GameManagedDir }
 if ($DotNet) { $verification.DotNet = $DotNet }
 $productDir = Join-Path $root "src/Mods/$Product/Package"
-$spec = Get-Content -LiteralPath (Join-Path $productDir 'Product.json') -Raw | ConvertFrom-Json -AsHashtable
-$native = Get-Content -LiteralPath (Join-Path $productDir 'ModConfig.template.json') -Raw | ConvertFrom-Json -AsHashtable
+$spec = Get-Content -LiteralPath (Join-Path $productDir 'Product.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+$native = Get-Content -LiteralPath (Join-Path $productDir 'ModConfig.template.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 if ($spec.productId -cne $Product -or $native.ModName -cne $Product) { throw "Unexpected product identity in $productDir" }
-$native.ModVersion = $spec.productVersion
+$native | Add-Member -NotePropertyName ModVersion -NotePropertyValue $spec.productVersion -Force
 
 function Resolve-Child([string]$Parent, [string]$Relative) {
     if ([string]::IsNullOrWhiteSpace($Relative) -or [IO.Path]::IsPathRooted($Relative) -or $Relative -match '[:\\]|(^|/)(\.{0,2})(/|$)') { throw "Invalid relative path: $Relative" }
@@ -60,6 +60,24 @@ if ((Get-Item -LiteralPath $dist).Attributes -band [IO.FileAttributes]::ReparseP
 $destination = Resolve-Child $dist $Product
 $nativeText = $native | ConvertTo-Json -Depth 16
 $manifestText = $manifest | ConvertTo-Json -Depth 24
+if ($PSEdition -eq 'Desktop') {
+    # Windows PowerShell uses different indentation and empty arrays. Keep the same package bytes as pwsh.
+    if (-not ('Newtonsoft.Json.Linq.JObject' -as [type])) {
+        $sdk = & (Join-Path $root 'tools/Verification/Get-VerificationSdk.ps1') -DotNet $DotNet
+        Add-Type -LiteralPath (Join-Path $sdk.ToolsDirectory 'Newtonsoft.Json.dll')
+    }
+    $nativeText = [Newtonsoft.Json.Linq.JObject]::Parse($nativeText).ToString()
+    $manifestText = [Newtonsoft.Json.Linq.JObject]::Parse($manifestText).ToString()
+}
+function Remove-PackageStage([string]$Work, [string]$WorkName) {
+    $cleanupDir = (Resolve-Path -LiteralPath $Work).Path
+    if ($cleanupDir -ne (Resolve-Child $dist $WorkName) -or
+        ((Get-Item -LiteralPath $cleanupDir).Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+        @(Get-ChildItem -Force -Recurse -LiteralPath $cleanupDir -Attributes ReparsePoint).Count) { throw "Unexpected staging path: $cleanupDir" }
+    Add-Type -AssemblyName Microsoft.VisualBasic
+    [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory($cleanupDir,'OnlyErrorDialogs','SendToRecycleBin','ThrowException')
+    if (Test-Path -LiteralPath $cleanupDir) { throw "Staging directory retained: $cleanupDir" }
+}
 function Publish-Package {
     if (Test-Path -LiteralPath $destination) {
         # Only replace a previously generated, fully accounted-for package. An unrelated directory is preserved.
@@ -87,21 +105,23 @@ function Publish-Package {
     [IO.File]::WriteAllText((Join-Path $staged 'ModConfig.json'), $nativeText, $utf8)
     [IO.File]::WriteAllText((Join-Path $staged 'CorePackage.json'), $manifestText, $utf8)
     & (Join-Path $root 'tools/Verification/Test-ModPackage.ps1') -PackageRoot $staged -ExpectedProduct $Product -Quiet @verification
-    if (Test-Path -LiteralPath $destination) { [IO.Directory]::Move($destination, $previous) }
+    if (Test-Path -LiteralPath $destination) {
+        try { [IO.Directory]::Move($destination, $previous) }
+        catch {
+            $cause = $_.Exception.GetBaseException()
+            # Only discard our candidate if the old package is still in place.
+            if ((Test-Path -LiteralPath $destination) -and -not (Test-Path -LiteralPath $previous)) {
+                Remove-PackageStage $work $workName
+            }
+            throw [IO.IOException]::new("Cannot replace '$destination'. Close Explorer windows or programs using its subfolders and check write access. $($cause.Message)", $cause)
+        }
+    }
     try { [IO.Directory]::Move($staged, $destination) }
     catch {
         if ((Test-Path -LiteralPath $previous) -and -not (Test-Path -LiteralPath $destination)) { [IO.Directory]::Move($previous, $destination) }
         throw
     }
-    $cleanupDir = (Resolve-Path -LiteralPath $work).Path
-    if ($cleanupDir -ne (Resolve-Child $dist $workName) -or
-        ((Get-Item -LiteralPath $cleanupDir).Attributes -band [IO.FileAttributes]::ReparsePoint) -or
-        @(Get-ChildItem -Force -Recurse -LiteralPath $cleanupDir -Attributes ReparsePoint).Count) { throw "Unexpected staging path: $cleanupDir" }
-    if (Test-Path -LiteralPath $cleanupDir) {
-        Add-Type -AssemblyName Microsoft.VisualBasic
-        [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory($cleanupDir,'OnlyErrorDialogs','SendToRecycleBin','ThrowException')
-    }
-    if (Test-Path -LiteralPath $cleanupDir) { throw "Staging directory retained: $cleanupDir" }
+    Remove-PackageStage $work $workName
     Write-Output "Packed $Product -> $destination"
 }
 
