@@ -35,9 +35,9 @@ namespace Aura.Core.Workshop
             if (program.Diagnostics.Count > 0) return Invalid(program.Diagnostics[0]);
             var envelope = new JObject
             {
-                ["schema"] = saved.Content.Blueprint != null ? 3 : saved.Content.Nodes.Any(n => n.Trigger != WorkTrigger.Use) ? 2 : 1,
+                ["schema"] = saved.Content.Burnout||saved.Content.Retain||saved.Content.Note.Length>0 ? 4 : saved.Content.Blueprint != null ? 3 : saved.Content.Nodes.Any(n => n.Trigger != WorkTrigger.Use) ? 2 : 1,
                 ["provider"] = saved.Resource.Provider.Value, ["id"] = saved.Resource.LocalId,
-                ["kind"] = saved.Kind.ToString(), ["version"] = version.ToString(), ["content"] = WorkFormat.WriteContent(saved.Content, true),
+                ["kind"] = saved.Kind.ToString(), ["version"] = version.ToString(), ["content"] = WorkFormat.WriteContent(saved.Content, true, true),
                 ["schemes"] = new JObject(schemes.Select(p => new JProperty(p.Key, p.Value)))
             };
             if (program.Blueprint != null)
@@ -49,7 +49,7 @@ namespace Aura.Core.Workshop
                 saved.Content.Dependencies.OrderBy(d => d.ToString(), StringComparer.Ordinal));
             var item = new PublishedResource(reference, descriptor, bytes.LongLength, providerVersion);
             return Result<WorkPublication>.Success(new WorkPublication(item, bytes,
-                new WorkRelease(reference, saved.Kind, saved.Content, saved.Kind == WorkKind.Card ? WorkFormat.NativeCardId(reference) : null), program));
+                new WorkRelease(reference, saved.Kind, WorkFormat.ReadContent(envelope["content"]!,saved.Kind), saved.Kind == WorkKind.Card ? WorkFormat.NativeCardId(reference) : null), program));
         }
 
         internal static Result<WorkPublication> Read(PublishedResource item, byte[] bytes, Func<PublishedResourceRef, Result<PublishedResource>> resolve,
@@ -60,7 +60,7 @@ namespace Aura.Core.Workshop
                 throw new InvalidDataException("作品的发布身份、同步策略或内容摘要不一致。");
             var data = WorkFormat.Decode(bytes);
             int schema = WorkFormat.Integer(data, "schema");
-            if (schema is not (1 or 2 or 3))
+            if (schema is not (1 or 2 or 3 or 4))
                 return Result<WorkPublication>.Failure(CoreErrorCode.UnsupportedVersion, "无法解析该作品的结构 " + item.Identity);
             var kind = WorkFormat.EnumValue<WorkKind>(data, "kind");
             if (WorkFormat.RequiredText(data, "provider") != item.Identity.Id.Provider.Value ||
@@ -68,10 +68,7 @@ namespace Aura.Core.Workshop
                 (kind == WorkKind.Card) != (item.Descriptor.Kind == ResourceKind.AuthoredCard))
                 throw new InvalidDataException("原件身份与资源清单不一致 " + item.Identity);
             var content = WorkFormat.ReadContent(data["content"]!, kind);
-            if ((schema == 3) != (content.Blueprint != null))
-                throw new InvalidDataException("发行格式与节点图版本不一致。");
-            if (schema == 1 && content.Nodes.Any(n => n.Trigger != WorkTrigger.Use))
-                throw new InvalidDataException("作品的触发入口超出该格式版本。");
+            ValidateShape(schema,content,data);
             if (!content.Dependencies.SequenceEqual(item.Descriptor.Dependencies)) throw new InvalidDataException("作品依赖与同步清单不一致。");
             var frozen = data["schemes"] as JObject;
             if (data["schemes"] != null && frozen == null) throw new InvalidDataException("具名方案清单损坏。");
@@ -82,7 +79,6 @@ namespace Aura.Core.Workshop
                 return effects.Length > 0 && effects.All(WorkCompiler.BuiltIn) ? effects : null;
             }
             JObject? originalStatuses = data["statusSources"] as JObject;
-            if (schema == 3 && originalStatuses == null) throw new InvalidDataException("蓝图缺少当时发布的状态来源清单。");
             string? OriginalStatus(string id)
             {
                 var signed = originalStatuses?[id];
@@ -97,6 +93,15 @@ namespace Aura.Core.Workshop
                 throw new InvalidDataException("蓝图状态清单和实际引用不一致。");
             return Result<WorkPublication>.Success(new WorkPublication(item, bytes,
                 new WorkRelease(item.Identity, kind, content, kind == WorkKind.Card ? WorkFormat.NativeCardId(item.Identity) : null), program));
+        }
+
+        internal static void ValidateShape(int schema,WorkContent content,JObject data)
+        {
+            if (schema<4 && ((schema==3)!=(content.Blueprint!=null)||content.Burnout||content.Retain||content.Note.Length!=0||content.ImportReview.Count>0))
+                throw new InvalidDataException("发行格式与节点图或原卡元数据不一致。");
+            if (schema==1&&content.Nodes.Any(n=>n.Trigger!=WorkTrigger.Use))throw new InvalidDataException("作品的触发入口超出该格式版本。");
+            if(content.Blueprint!=null&&data["statusSources"] is not JObject)throw new InvalidDataException("蓝图缺少当时发布的状态来源清单。");
+            if(data["schemes"]!=null&&data["schemes"] is not JObject)throw new InvalidDataException("具名方案清单损坏。");
         }
 
         private static Result<WorkPublication> Invalid(WorkDiagnostic d) =>

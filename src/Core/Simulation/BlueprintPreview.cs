@@ -72,9 +72,12 @@ internal sealed class BlueprintPreview
                 preview.initial = preview.Copy(hand: source.Hand.Concat(new[]{card}));
                 preview.state = preview.Copy(power: checked(source.Power - debit));
                 for (int i = 0; i < rules.WorkUseCount.Value; i++) preview.Entry(CardRuleTrigger.Use);
-                preview.state = preview.Copy(discard: checked(preview.state.DiscardCount + 1));
-                preview.selected = null;
-                preview.Entry(CardRuleTrigger.Discard);
+                if(!draft.Content.Burnout)
+                {
+                    preview.state = preview.Copy(discard: checked(preview.state.DiscardCount + 1));
+                    preview.selected = null;
+                    preview.Entry(CardRuleTrigger.Discard);
+                }
             }
             else preview.Entry(trigger == WorkTrigger.Draw ? CardRuleTrigger.Draw : CardRuleTrigger.Discard);
             return preview.Finish(null);

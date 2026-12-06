@@ -117,7 +117,7 @@ internal sealed class WorkEditorLedger
             x.Type == JTokenType.String ? (string)x! : throw new InvalidDataException("编辑器选区损坏。")).ToList(),
             Fields = fields.Properties().ToDictionary(p => p.Name,p => WorkFormat.RequiredText(fields,p.Name),StringComparer.Ordinal) };
         ViewData(ui);
-        var draft = new WorkDraft(kind,id.LocalId,id.Resource,new Revision(SavedRevision),Get(Current));
+        var draft = new WorkDraft(kind,id.LocalId,id.Resource,new Revision(SavedRevision),Get(Current),id.HasImportOriginal);
         return new WorkEditSession(draft,ui,generation,Stamp(Data),SavedRevision == 0 || Current != Baseline,Undo.Count > 0,Redo.Count > 0,!MatchesSaved(id));
     }
 }

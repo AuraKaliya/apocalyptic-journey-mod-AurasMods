@@ -34,6 +34,7 @@ internal sealed partial class WorkshopPanel
     private Result<Unit> RestoreWorkEditor(WorkEditSession recovered)
     {
         ResetArtEditor(); ResetGraphEditor();
+        importPage = 0;
         editing = recovered; draft = recovered.Draft; kind = draft.Kind; dirty = recovered.Dirty || recovered.SavedChanged;
         recoveredView = recovered.View;
         var fields = recovered.View.Fields;
@@ -98,6 +99,8 @@ internal sealed partial class WorkshopPanel
         if (editing == null || draft == null || workshop is not IWorkshopEditHistoryApi api) return Result<Unit>.Success(Unit.Value);
         if (!scopes.HasLocalPlayer || !author.Equals(scopes.LocalPlayer))
             return Result<Unit>.Failure(CoreErrorCode.NotAuthorized,"原本机作者已退出编辑。");
+        if (!editing.Draft.Resource.Equals(draft.Resource))
+            return Result<Unit>.Failure(CoreErrorCode.Conflict, "当前作品与编辑工作区不匹配，请重新打开此草稿。");
         var result = api.RecordEdit(editing,draft.Content,CaptureWorkView());
         if (!result.IsSuccess)
         {

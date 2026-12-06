@@ -40,6 +40,7 @@ namespace Aura.Core.Workshop
             string? author = storage.HasLocalPlayer ? storage.LocalPlayer.Id : null;
             if (currentAuthor != author)
             {
+                exchangeGeneration++;
                 authorChanged?.Invoke();
                 currentAuthor = author;
                 catalog.ResourceStore.SetLocalWorks(Array.Empty<PublishedResource>());

@@ -73,8 +73,11 @@ namespace Aura.Core.Workshop
             {
                 if (content.Art == null) result.Reject("art", "表情至少需要一帧。");
                 if (content.Blueprint != null) result.Reject("blueprint", "表情无法发布卡牌流程。");
+                if(content.Burnout||content.Retain||!string.IsNullOrEmpty(content.Note)||content.ImportReview?.Count>0)
+                    result.Reject("content","卡牌备注与原生卡牌标签仅供卡牌作品使用。");
                 return result;
             }
+            if(content.Note==null||content.Note.Length>4096)result.Reject("note","作者备注须为最多 4096 个字符的文本。");
             if (string.IsNullOrWhiteSpace(content.Description) || content.Description.Length > 2048)
                 result.Reject("description", "卡牌说明须包含 1–2048 个字符。");
             if (content.Cost < 0 || content.Cost > 99) result.Reject("cost", "费用须介于 0 到 99。");
@@ -87,7 +90,15 @@ namespace Aura.Core.Workshop
             {
                 if (content.Nodes == null || content.Edges == null || content.Nodes.Count != 0 || content.Edges.Count != 0)
                     result.Reject("blueprint", "卡牌只能包含一张执行图。");
-                var graph = Graph.BlueprintPalette.Compile(content.Blueprint, statusSource ?? (_ => null));
+                string? OriginalSource(string id)
+                {
+                    string? version=statusSource?.Invoke(id);
+                    var original=content.OriginalReferences?.FirstOrDefault(r=>r!=null&&r.Kind=="PublishedStatus"&&r.Id==id);
+                    if(original==null||original.ObservedVersion==version)return version;
+                    result.Reject("blueprint."+id,"状态 "+id+" 原来源已更换或暂不可用。可恢复原版本，或在作品信息中明确采用当前来源。");
+                    return null;
+                }
+                var graph = Graph.BlueprintPalette.Compile(content.Blueprint, OriginalSource);
                 result.Blueprint = graph;
                 result.BlueprintTargeted = content.Blueprint.Targeted;
                 foreach (var issue in graph.Issues)

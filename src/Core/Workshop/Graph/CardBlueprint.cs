@@ -24,9 +24,9 @@ internal sealed class CardGraphNode
     public string VariableName { get; set; } = "";
     public Dictionary<string,CardNumber> Numbers { get; set; } = new();
     // Convenience accessors share the single persisted operand store; legacy JSON is read by migration only.
-    public double Number { get=>PeekOperand("a").Value;set=>SetNumber("a",value); }
-    public double Second { get=>PeekOperand("b").Value;set=>SetNumber("b",value); }
-    public double Third { get=>PeekOperand("c").Value;set=>SetNumber("c",value); }
+    [Newtonsoft.Json.JsonIgnore] public double Number { get=>PeekOperand("a").Value;set=>SetNumber("a",value); }
+    [Newtonsoft.Json.JsonIgnore] public double Second { get=>PeekOperand("b").Value;set=>SetNumber("b",value); }
+    [Newtonsoft.Json.JsonIgnore] public double Third { get=>PeekOperand("c").Value;set=>SetNumber("c",value); }
     public CardNumber PeekOperand(string port)=>Numbers.TryGetValue(port=="b"||port=="c"?port:"a",out var value)?value:new();
     public CardNumber Operand(string port)
     {

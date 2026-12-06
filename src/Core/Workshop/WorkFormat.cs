@@ -55,7 +55,7 @@ namespace Aura.Core.Workshop
             Version.TryParse(text, out var value) && value.Build >= 0 && value.ToString() == text ? value :
                 throw new InvalidDataException("作品版本须为完整版本号。");
 
-        internal static JObject WriteContent(WorkContent content, bool canonical = false)
+        internal static JObject WriteContent(WorkContent content, bool canonical = false,bool publication=false)
         {
             if (content.Nodes == null || content.Edges == null || content.Dependencies == null ||
                 content.Nodes.Any(n => n == null) || content.Edges.Any(e => e == null) ||
@@ -78,21 +78,31 @@ namespace Aura.Core.Workshop
                 ["edges"] = new JArray(edges.Select(e => new JObject { ["from"] = e.From, ["output"] = e.Output, ["to"] = e.To, ["input"] = e.Input })),
                 ["dependencies"] = new JArray(deps.Select(Reference))
             };
-            if (content.Art != null)
-            {
-                if (content.Art.Frames == null || content.Art.Frames.Any(f => f == null || f.Rgba == null) ||
-                    content.Art.Frames.Sum(f => (long)f.Rgba.Length) > MaxBytes)
-                    throw new InvalidDataException("像素帧无效或超过作品大小上限。");
-                result["art"] = new JObject
-                {
-                    ["width"] = content.Art.Width, ["height"] = content.Art.Height,
-                    ["frames"] = new JArray(content.Art.Frames.Select(f => new JObject
-                    { ["durationMs"] = f.DurationMs, ["rgba"] = Convert.ToBase64String(f.Rgba) }))
-                };
-                if (content.Art.PlayOnce) result["art"]!["playOnce"] = true;
-            }
+            if (content.Art != null)result["art"]=WriteArt(content.Art);
             if (content.Blueprint != null) result["blueprint"] = Graph.BlueprintFormat.Write(content.Blueprint, canonical);
+            if(content.Burnout)result["burnout"]=true;
+            if(content.Retain)result["retain"]=true;
+            if(!string.IsNullOrEmpty(content.Note))result["note"]=content.Note;
+            if(publication)return result;
+            if(content.ImportReview==null||content.ImportReview.Count>2048||content.ImportReview.Any(s=>s==null||s.Length>4096))
+                throw new InvalidDataException("作品修订说明损坏或过长。");
+            if(content.ImportReview.Count>0)result["importReview"]=new JArray(content.ImportReview);
+            if(content.InactiveCanvas!=null)result["inactiveCanvas"]=WriteArt(content.InactiveCanvas);
+            if(content.OriginalReferences==null||content.OriginalReferences.Count>2048||content.OriginalReferences.Any(r=>r==null))
+                throw new InvalidDataException("旧作品参考清单无效。");
+            if(content.OriginalReferences.Count!=0)
+                result["originalReferences"]=new JArray(content.OriginalReferences.Select(r=>new JObject{
+                    ["kind"]=r.Kind,["id"]=r.Id,["ownerId"]=r.OwnerId,["ownerName"]=r.OwnerName,["name"]=r.Name,["observedVersion"]=r.ObservedVersion}));
             return result;
+        }
+        private static JObject WriteArt(PixelArt art)
+        {
+            if(art.Frames==null||art.Frames.Any(f=>f==null||f.Rgba==null)||art.Frames.Sum(f=>(long)f.Rgba.Length)>MaxBytes)
+                throw new InvalidDataException("像素帧无效或超过作品大小上限。");
+            var body=new JObject{["width"]=art.Width,["height"]=art.Height,
+                ["frames"]=new JArray(art.Frames.Select(f=>new JObject{["durationMs"]=f.DurationMs,["rgba"]=Convert.ToBase64String(f.Rgba)}))};
+            if(art.PlayOnce)body["playOnce"]=true;
+            return body;
         }
 
         internal static JObject Node(WorkNode n)
@@ -129,6 +139,23 @@ namespace Aura.Core.Workshop
                 content.Description = RequiredText(body, "description");
                 content.GameIcon = OptionalText(body, "gameIcon", content.GameIcon);
                 content.Cost = Integer(body, "cost");
+                content.Burnout=Flag(body,"burnout");content.Retain=Flag(body,"retain");content.Note=OptionalText(body,"note","");
+                if(body["importReview"]!=null)content.ImportReview=Array(body,"importReview").Select(t=>t.Type==JTokenType.String?t.Value<string>()!:throw new InvalidDataException("作品修订说明含非文本。")).ToList();
+                if(body["inactiveCanvas"]!=null)content.InactiveCanvas=ReadArt(body["inactiveCanvas"]!);
+                if(body["originalReferences"]!=null)
+                {
+                    var seen=new HashSet<(string,string)>();
+                    foreach(var value in Array(body,"originalReferences"))
+                    {
+                        var r=new OriginalWorkReference{Kind=RequiredText(value,"kind"),Id=RequiredText(value,"id"),
+                            OwnerId=RequiredText(value,"ownerId"),OwnerName=RequiredText(value,"ownerName"),
+                            Name=RequiredText(value,"name"),ObservedVersion=RequiredText(value,"observedVersion")};
+                        if(seen.Count>=2048||r.Kind is not ("State" or "Artwork" or "PublishedStatus")||string.IsNullOrWhiteSpace(r.Id)||
+                            r.Id.Length>500||r.Name.Length>500||r.OwnerId.Length>200||r.OwnerName.Length>500||r.ObservedVersion.Length>256||
+                            !seen.Add((r.Kind,r.Id)))throw new InvalidDataException("旧作品参考记录损坏。");
+                        content.OriginalReferences.Add(r);
+                    }
+                }
                 content.Rarity = body["rarity"] == null ? 1 : Integer(body, "rarity");
                 content.Nodes = Array(body, "nodes").Select(Node).ToList();
                 content.Edges = Array(body, "edges").Select(e => new WorkEdge
@@ -139,18 +166,15 @@ namespace Aura.Core.Workshop
                 if (body["blueprint"] is JToken graph) content.Blueprint = Graph.BlueprintFormat.Read(graph);
             }
             if (body["dependencies"] != null) content.Dependencies = Array(body, "dependencies").Select(Reference).ToList();
-            if (body["art"] is JToken art)
-            {
-                content.Art = new PixelArt
-                {
-                    Width = Integer(art, "width"), Height = Integer(art, "height"),
-                    PlayOnce = art["playOnce"] == null ? false : art["playOnce"]!.Type == JTokenType.Boolean ? (bool)art["playOnce"]! : throw new InvalidDataException("作品播放方式损坏。"),
-                    Frames = Array(art, "frames").Select(f => new PixelFrame
-                    { DurationMs = f["durationMs"] == null ? 150 : Integer(f, "durationMs"), Rgba = Convert.FromBase64String(RequiredText(f, "rgba")) }).ToList()
-                };
-            }
+            if (body["art"] is JToken art)content.Art=ReadArt(art);
             return content;
         }
+        private static PixelArt ReadArt(JToken art)=>new PixelArt
+        {
+            Width=Integer(art,"width"),Height=Integer(art,"height"),PlayOnce=Flag(art,"playOnce"),
+            Frames=Array(art,"frames").Select(f=>new PixelFrame
+            {DurationMs=f["durationMs"]==null?150:Integer(f,"durationMs"),Rgba=Convert.FromBase64String(RequiredText(f,"rgba"))}).ToList()
+        };
 
         internal static byte[] Encode(JObject json)
         {
@@ -172,6 +196,7 @@ namespace Aura.Core.Workshop
         internal static string RequiredText(JToken parent, string key) => parent[key]?.Type == JTokenType.String ?
             (string)parent[key]! : throw new InvalidDataException("缺少文本字段 " + key);
         private static string OptionalText(JToken parent, string key, string fallback) => parent[key] == null ? fallback : RequiredText(parent, key);
+        private static bool Flag(JToken parent,string field)=>parent[field]==null?false:parent[field]!.Type==JTokenType.Boolean?(bool)parent[field]!:throw new InvalidDataException("作品标签损坏 "+field);
         internal static T EnumValue<T>(JToken parent, string key) where T : struct, Enum
         {
             string text = RequiredText(parent, key);

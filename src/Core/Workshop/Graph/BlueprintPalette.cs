@@ -76,7 +76,7 @@ internal static class BlueprintPalette
         var groups = new HashSet<string>(StringComparer.Ordinal);
         foreach (var g in input.Groups)
         {
-            if (g == null || !Identifier(g.Id) || !groups.Add(g.Id) || g.Name == null || g.Name.Length > 128)
+            if (g == null || !Identifier(g.Id) || !groups.Add(g.Id) || g.Name == null || g.Name.Length > 500)
             { issues.Issues.Add(new CardCompileIssue { Message = "分组身份重复或名称无效。" }); continue; }
             graph.Groups.Add(new CardGraphGroup { Id = g.Id, Name = g.Name, Collapsed = g.Collapsed });
         }

@@ -202,6 +202,8 @@ Core 在写入入口按当前提供者、执行阶段及具体操作重新检查
 
 ### 工坊与资源同步
 
+同一个 `IWorkshopApi` 可转为 `IWorkshopExchangeApi`。本机作者可通过 `ChooseWorkFile` 或 `InspectWorkFile` 获取原文件摘要和逐行读取结果，再以该结果、行号和新草稿 ID 调用 `ImportWork`。来源受本机作者、提供者、当前会话和身份切换代次约束。回执给出实际保存的草稿与修订。相同原行重发返回已有的私人草稿，同 ID 异原件或只有活动编辑记录时返回冲突。前端对导入回执调用 `OpenEditor`，再由返回的工作区恢复实际编辑值和历史。`HasImportOriginal` 由该作品的正式草稿来源决定，在保存、撤销和跨次重开时可查。`ExportDraft` 导出当前编辑值，`ExportRelease` 导出指定发布身份的确切原字节，`ExportOriginal` 和 `ExportImportedOriginal` 可在选择时及重开后分别取回完整导入原件。发布结构 4 增加原生焚毁、保留和公开卡面风味文字。`CurrentStatusSource` 可在作者明确切换时取得当前状态的实现摘要。迁移提示、旧资源说明与停用画布留在私人编辑资料中。 [作品文件交换与旧库](../AuraTools功能/自制卡作品交换与旧库.md)
+
 第九阶段提供 `Workshop.Works`。第三方模块从自己的会话取得 `IWorkshopApi`。草稿身份包含调用提供者、当前本机作者、作品种类和本地 ID。新建只取得修订 0 的草稿，`SaveDraft` 比较打开时的修订并返回已保存的新修订。接口在宿主线程返回结果。节点或连线未完成时仍可保存，发布会重新打开原修订并拒绝尚未保存的修改。[工坊 SDK](../../src/Core/Public/Workshop/WorkshopContracts.cs)
 
 | 调用 | 生效时点与失败结果 |

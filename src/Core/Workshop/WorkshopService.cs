@@ -28,6 +28,8 @@ namespace Aura.Core.Workshop
         private readonly SimulationService simulation;
         private readonly string imageRoot;
         private readonly string exportRoot;
+        private readonly string importRoot;
+        private long exchangeGeneration;
         private readonly Action<string> log;
         private readonly Dictionary<(string, string), Scheme> schemes = new Dictionary<(string, string), Scheme>();
         private event Action? availabilityChanged;
@@ -37,6 +39,7 @@ namespace Aura.Core.Workshop
         {
             this.catalog = catalog; this.simulation = simulation; this.log = log;
             exportRoot = AtomicFileStore.Resolve(dataRoot, "Exports/Workshop");
+            importRoot = AtomicFileStore.Resolve(dataRoot, "Imports/Workshop");
             imageRoot = AtomicFileStore.Resolve(dataRoot, "Cache/WorkshopImages");
             storage = new SessionAccess(scopes, "Core.Workshop", "Storage", log);
             files = new WorkshopFiles(storage, store, operations);

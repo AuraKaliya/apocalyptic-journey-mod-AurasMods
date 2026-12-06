@@ -40,7 +40,7 @@ namespace Aura.Core.Simulation
             if (!rules.WorkUseCount.HasValue)
                 return Result<SimulationStep>.Success(new SimulationStep(0, source, Array.Empty<SimulationDelta>(), Array.Empty<string>(),
                     new SimulationGap("UseToDiscard", "快照未证明本牌使用次数及普通弃牌去向。")));
-            if (compiled.Has(WorkTrigger.Discard))
+            if (compiled.Has(WorkTrigger.Discard)&&!draft.Content.Burnout)
             {
                 // Native UseCallback adds InternalThrow just once, after all uses. Input selectors preserve this order.
                 var scripts = Enumerable.Repeat(compiled.Script(WorkTrigger.Use), rules.WorkUseCount.Value).Concat(new[] { compiled.Script(WorkTrigger.Discard) });
@@ -48,6 +48,7 @@ namespace Aura.Core.Simulation
             }
             else
                 rule = CardRule.Read(compiled.Script(WorkTrigger.Use), requiredTarget, false, rules.WorkUseCount.Value, null);
+            if(draft.Content.Burnout)rule=new CardRule(rule.Script,false,rule.Repeats,rule.Effects,rule.Gap,true);
             const string card = "work-preview";
             if (source.Hand.Any(h => h.InstanceId == card))
                 return Result<SimulationStep>.Failure(CoreErrorCode.Conflict, "该快照已经包含工坊试算牌。");

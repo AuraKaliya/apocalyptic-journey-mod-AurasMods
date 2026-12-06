@@ -25,11 +25,11 @@ namespace Aura.Core.Simulation
             RegexOptions.CultureInvariant);
         internal readonly SimEffect[] Effects;
         internal readonly string? Gap;
-        internal readonly bool Retain;
+        internal readonly bool Retain,RemovedOnUse;
         internal readonly string Script;
         internal readonly int Repeats;
-        internal CardRule(string script, bool retain, int repeats, IEnumerable<SimEffect> effects, string? gap)
-        { Script = script; Retain = retain; Repeats = repeats; Effects = effects.ToArray(); Gap = gap; }
+        internal CardRule(string script, bool retain, int repeats, IEnumerable<SimEffect> effects, string? gap,bool removedOnUse=false)
+        { Script = script; Retain = retain; Repeats = repeats; Effects = effects.ToArray(); Gap = gap; RemovedOnUse=removedOnUse; }
 
         internal static CardRule Read(string script, SimulationTarget defaultTarget, bool retain, int repeats, string? boundary)
         {
@@ -237,7 +237,7 @@ namespace Aura.Core.Simulation
                 }
             }
             var next=new BattleSnapshot(State.Battle,State.Player,State.Revision,State.ActorUnitId,State.CanPlay,State.Power-(played?.ChargedPower??0),
-                State.DrawCount,State.DiscardCount+(played!=null&&!rule.Retain?1:0),State.Hand.Where(h=>played==null||rule.Retain||h.InstanceId!=played.InstanceId),
+                State.DrawCount,State.DiscardCount+(played!=null&&!rule.Retain&&!rule.RemovedOnUse?1:0),State.Hand.Where(h=>played==null||rule.Retain||h.InstanceId!=played.InstanceId),
                 State.Units.Select(u=>units[u.InstanceId]),rules.WithUnits(factors));
             var changes=Compare(State,next);
             State=next;index++;

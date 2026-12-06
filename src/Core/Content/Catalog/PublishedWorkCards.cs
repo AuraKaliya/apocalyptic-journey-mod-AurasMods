@@ -35,6 +35,8 @@ namespace Aura.Core.Content.Catalog
             };
             if (program.Has(WorkTrigger.Draw)) fields["DrawScript"] = program.Script(WorkTrigger.Draw);
             if (program.Has(WorkTrigger.Discard)) fields["DropScript"] = program.Script(WorkTrigger.Discard);
+            if (body.Burnout || body.Retain) fields["Tag"]=(body.Burnout?"Burnout,":"")+(body.Retain?"Retain,":"");
+            if(body.Note.Length>0)fields["Note"]=body.Note;
             var definition = new ContentDefinition(id, ContentKind.Card, fields);
             var key = (ContentKind.Card, id);
             if (workCards.TryGetValue(id, out var current) && CatalogRules.Equal(current.Value, definition))

@@ -57,6 +57,14 @@ namespace Aura.Core.Api.Workshop
         public string GameIcon { get; set; } = "Icon/Card/卡面占位";
         public int Cost { get; set; } = 1;
         public int Rarity { get; set; } = 1;
+        /// <summary>Use the native card disposition and round retention tags. Missing legacy fields default to false.</summary>
+        public bool Burnout { get; set; }
+        public bool Retain { get; set; }
+        public string Note { get; set; } = "";
+        public List<string> ImportReview { get; set; } = new List<string>();
+        /// <summary>Private references retained for author review. Only active dependencies and art enter a release.</summary>
+        public List<OriginalWorkReference> OriginalReferences { get; set; } = new List<OriginalWorkReference>();
+        public PixelArt? InactiveCanvas { get; set; }
         public List<WorkNode> Nodes { get; set; } = new List<WorkNode>();
         public List<WorkEdge> Edges { get; set; } = new List<WorkEdge>();
         /// <summary>A typed blueprint has its own nodes and ports. Clear the simple Nodes and Edges collections when adopting one.</summary>
@@ -72,8 +80,9 @@ namespace Aura.Core.Api.Workshop
         public ResourceId Resource { get; }
         public Revision Revision { get; }
         public WorkContent Content { get; }
-        internal WorkDraft(WorkKind kind, string localId, ResourceId resource, Revision revision, WorkContent content)
-        { Kind = kind; LocalId = localId; Resource = resource; Revision = revision; Content = content; }
+        public bool HasImportOriginal { get; }
+        internal WorkDraft(WorkKind kind, string localId, ResourceId resource, Revision revision, WorkContent content,bool hasImportOriginal=false)
+        { Kind = kind; LocalId = localId; Resource = resource; Revision = revision; Content = content; HasImportOriginal=hasImportOriginal; }
     }
 
     public sealed class WorkDiagnostic

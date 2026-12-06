@@ -56,10 +56,10 @@ namespace Aura.Core.Workshop
             if ((string?)document.Data["id"] != id.ToString() || (string?)document.Data["kind"] != kind.ToString() || (string?)document.Data["local"] != localId)
                 return Result<WorkDraft>.Failure(CoreErrorCode.Conflict, "草稿文件与请求身份不同。");
             var content = WorkFormat.ReadContent(document.Data["content"]!, kind);
-            return Result<WorkDraft>.Success(new WorkDraft(kind, localId, id, document.Revision, content));
+            return Result<WorkDraft>.Success(new WorkDraft(kind, localId, id, document.Revision, content, document.Data["import"] is JObject));
         }
 
-        private Result<WorkDraft> SaveDraft(SessionAccess access, WorkDraft draft, WorkshopFiles.Document? editor = null)
+        private Result<WorkDraft> SaveDraft(SessionAccess access, WorkDraft draft, WorkshopFiles.Document? editor = null, JObject? import = null)
         {
             var guard = CheckDraft(access, draft);
             if (!guard.IsSuccess) return Result<WorkDraft>.Failure(guard.Error);
@@ -94,6 +94,7 @@ namespace Aura.Core.Workshop
                 new WorkEditorLedger(draft.Kind,editor.Data).Compact();
             }
             MarkEditorSaved(checked(draft.Revision.Value + 1));
+            if (import != null) document.Data["import"] = import;
             Result<Unit> stored;
             if (draft.Revision.Value > 0) stored = editor == null ? files.Commit("SaveDraft", document) : files.Commit("SaveEditor", document, editor);
             else
@@ -106,7 +107,7 @@ namespace Aura.Core.Workshop
                 stored = editor == null ? files.Commit("CreateDraft", document, index) : files.Commit("CreateEditorDraft", document, index, editor);
             }
             return stored.IsSuccess ? Result<WorkDraft>.Success(new WorkDraft(draft.Kind, draft.LocalId, draft.Resource,
-                new Revision(checked(draft.Revision.Value + 1)), parsed)) : Result<WorkDraft>.Failure(stored.Error);
+                new Revision(checked(draft.Revision.Value + 1)), parsed, document.Data["import"] is JObject)) : Result<WorkDraft>.Failure(stored.Error);
         }
 
         private static CoreError Stale(Revision actual) => new CoreError(CoreErrorCode.StaleRevision, "草稿已有新修订，请重新打开。",

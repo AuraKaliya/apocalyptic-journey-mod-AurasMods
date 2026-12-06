@@ -43,7 +43,8 @@ internal sealed partial class WorkshopService
         });
     }
 
-    private WorkBlueprint ConvertChains(WorkContent source)
+    private WorkBlueprint ConvertChains(WorkContent source)=>ConvertChains(source,Lookup);
+    private static WorkBlueprint ConvertChains(WorkContent source,Func<string,string,IReadOnlyList<WorkNode>?> lookup)
     {
         var graph = new WorkBlueprint { Targeted = false };
         var originals = source.Nodes.ToDictionary(n => n.Id, StringComparer.Ordinal);
@@ -69,7 +70,7 @@ internal sealed partial class WorkshopService
             {
                 current = originals[next.To];
                 if (!visited.Add(current.Id)) throw new InvalidDataException("原执行图重复进入同一节点。");
-                var effects = current.Kind == WorkNodeKind.Named ? Lookup(current.Scheme, current.SchemeVersion) : new[] { current };
+                var effects = current.Kind == WorkNodeKind.Named ? lookup(current.Scheme, current.SchemeVersion) : new[] { current };
                 if (effects == null) throw new InvalidDataException("无法展开原具名方案 " + current.Scheme + "@" + current.SchemeVersion);
                 foreach (var effect in effects)
                 {

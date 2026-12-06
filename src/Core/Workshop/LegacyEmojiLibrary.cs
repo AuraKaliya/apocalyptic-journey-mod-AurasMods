@@ -19,6 +19,8 @@ namespace Aura.Core.Workshop
             0x8FAA45FF, 0xBBD273FF, 0x2F6A50FF, 0x47A878FF, 0x78CFB1FF, 0x28506FFF, 0x3579A8FF, 0x62A9D1FF,
             0x9DD7E8FF, 0x313C87FF, 0x4D57B7FF, 0x777DDAFF, 0x59347CFF, 0x8652A1FF, 0xB879B4FF, 0xE7A9C5FF
         };
+        internal static uint LegacyPixelColor(int index)=>index>=0&&index<LegacyPalette.Length?LegacyPalette[index]:
+            throw new InvalidDataException("旧作品使用了未知的调色板索引。");
 
         private sealed partial class Api
         {

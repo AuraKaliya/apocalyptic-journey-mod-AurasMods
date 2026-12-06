@@ -83,6 +83,7 @@ namespace AuraTools.Presentation
                 if (kind == WorkKind.Card && workshop is IWorkshopEditHistoryApi)
                     rows.Add(Button("ResumeEditor", "继续上次卡牌编辑", !dirty));
                 rows.Add(Input("WorkId", newId, "新作品 ID")); rows.Add(Button("New", "新建草稿", newId.Trim().Length != 0));
+                DrawExchange(rows);
                 if (kind == WorkKind.PixelEmoji && workshop is IWorkshopImageFiles)
                 {
                     rows.Add(Button("ChooseLegacy", "打开旧表情库", choosingLibrary == null && !dirty));
@@ -124,10 +125,18 @@ namespace AuraTools.Presentation
         {
             var c = draft!.Content;
             rows.Add(Input("Name", c.Name, "作品名称"));
+            if(workshop is IWorkshopExchangeApi)
+            {
+                rows.Add(Button("ExportWork","导出当前草稿文件"));
+                if(draft.HasImportOriginal)rows.Add(Button("ExportDraftOriginal","导出导入时的完整原文件"));
+            }
             rows.Add(Input("Version", version, "发布版本"));
             if (dirty) rows.Add(Button("Discard", "放弃本次未保存编辑"));
             if (draft.Kind != WorkKind.Card) return;
             rows.Add(Input("Description", c.Description, "卡面说明"));
+            rows.Add(Input("WorkNote",c.Note,"卡面风味文字（随发布同步）"));
+            rows.Add(Row("CardTags",Button("WorkBurnout",c.Burnout?"焚毁　开":"焚毁　关"),Button("WorkRetain",c.Retain?"保留　开":"保留　关")));
+            DrawImportDetails(rows,c);
             rows.Add(Input("Cost", c.Cost.ToString(), "能量费用")); rows.Add(Input("Rarity", c.Rarity.ToString(), "稀有度"));
             rows.Add(Input("GameIcon", c.GameIcon, "游戏卡图"));
             if (c.Art == null && c.GameIcon != null && c.GameIcon.StartsWith("Icon/", StringComparison.Ordinal) && !System.IO.Path.HasExtension(c.GameIcon))
@@ -152,6 +161,7 @@ namespace AuraTools.Presentation
                 var read = workshop.ReadRelease(id);
                 string title = read.IsSuccess ? read.Value.Content.Name : "来源不可用";
                 rows.Add(Label("Release" + i, title + "　" + id.Id.Provider + "　" + id.Version + "　" + id.Sha256.Substring(0,8)));
+                if(workshop is IWorkshopExchangeApi)rows.Add(Button("ExportRelease/"+id.Sha256,"导出此发布原件"));
                 if (kind == WorkKind.PixelEmoji)
                     rows.Add(Row("Emoji" + i, Button("Send/" + i, "发送", available.Value.Contains(id)),
                         Button((fav.Value.Contains(id) ? "Unfavorite/" : "Favorite/") + i, fav.Value.Contains(id) ? "移除收藏" : "收藏")));
@@ -167,6 +177,7 @@ namespace AuraTools.Presentation
                     var checkpoint = CheckpointWork();
                     if (!checkpoint.IsSuccess) return checkpoint;
                 }
+                CloseExchange();
                 choosing?.Dispose(); choosing = null; choosingLibrary?.Dispose(); choosingLibrary = null;
                 visible = false; return Refresh();
             }
@@ -177,6 +188,7 @@ namespace AuraTools.Presentation
             if (key == "WorkUndo" || key == "WorkRedo") return MoveWorkHistory(key == "WorkRedo");
             if (key == "Diagram" && action.Diagram != null) return OnDiagram(action.Diagram);
             if (key.StartsWith("D/", StringComparison.Ordinal)) return DiagramButton(key.Substring(2), value);
+            var exchange=ExchangeAction(key,value);if(exchange!=null)return exchange;
             if (Enum.TryParse<Page>(key, out var selectedPage)) { page = selectedPage; status = ""; return Refresh(); }
             if (key == "KindCard" || key == "KindEmoji") { kind = key == "KindCard" ? WorkKind.Card : WorkKind.PixelEmoji; return Refresh(); }
             if (key == "WorkId") { newId = value.Trim(); return Refresh(); }
@@ -203,16 +215,7 @@ namespace AuraTools.Presentation
                 if (dirty) return Message("请先保存当前草稿，或在作品信息中放弃编辑。");
                 var opened = workshop.OpenDraft(kind, key == "New" ? newId : key.Substring(5), key == "New");
                 if (!opened.IsSuccess) return Fault(opened.Error);
-                if (opened.Value.Kind == WorkKind.Card && workshop is IWorkshopEditHistoryApi editorApi)
-                {
-                    var resumed = editorApi.OpenEditor(opened.Value);
-                    return resumed.IsSuccess ? RestoreWorkEditor(resumed.Value) : Fault(resumed.Error);
-                }
-                editing = null; recoveredView = null; ResetArtEditor(); ResetGraphEditor(); draft = opened.Value; page = Page.Card; dirty = draft.Revision.Value == 0; frame = 0;
-                width = draft.Content.Art?.Width ?? 16; height = draft.Content.Art?.Height ?? 16;
-                selectedNode = draft.Content.Nodes.FirstOrDefault()?.Id ?? "";
-                previewTrigger = draft.Content.Nodes.FirstOrDefault(n => n.Kind == WorkNodeKind.Start)?.Trigger ?? WorkTrigger.Use;
-                linkTo = ""; status = ""; return Refresh();
+                return ActivateDraft(opened.Value);
             }
             if (key.StartsWith("Send/", StringComparison.Ordinal) || key.StartsWith("Favorite/", StringComparison.Ordinal) || key.StartsWith("Unfavorite/", StringComparison.Ordinal))
             {
@@ -260,6 +263,9 @@ namespace AuraTools.Presentation
                 case "Version": version = value.Trim(); return Refresh();
                 case "Name": c.Name = value; break;
                 case "Description": c.Description = value; break;
+                case "WorkNote": c.Note=value;break;
+                case "WorkBurnout": c.Burnout=!c.Burnout;break;
+                case "WorkRetain": c.Retain=!c.Retain;break;
                 case "Cost": if (!int.TryParse(value, out int cost)) return Message("请输入整数费用。"); c.Cost = cost; break;
                 case "Rarity": if (!int.TryParse(value, out int rarity)) return Message("请输入整数稀有度。"); c.Rarity = rarity; break;
                 case "GameIcon": c.GameIcon = value.Trim(); break;
@@ -279,6 +285,21 @@ namespace AuraTools.Presentation
             return Edited();
         }
 
+        private Result<Unit> ActivateDraft(WorkDraft opened, string notice = "")
+        {
+            status = notice;
+            if (opened.Kind == WorkKind.Card && workshop is IWorkshopEditHistoryApi editorApi)
+            {
+                var resumed = editorApi.OpenEditor(opened);
+                return resumed.IsSuccess ? RestoreWorkEditor(resumed.Value) : Fault(resumed.Error);
+            }
+            editing = null; recoveredView = null; ResetArtEditor(); ResetGraphEditor(); draft = opened; kind = draft.Kind; page = Page.Card; dirty = draft.Revision.Value == 0; frame = 0;
+            width = draft.Content.Art?.Width ?? 16; height = draft.Content.Art?.Height ?? 16;
+            selectedNode = draft.Content.Nodes.FirstOrDefault()?.Id ?? "";
+            previewTrigger = draft.Content.Nodes.FirstOrDefault(n => n.Kind == WorkNodeKind.Start)?.Trigger ?? WorkTrigger.Use;
+            linkTo = ""; return Refresh();
+        }
+
         private Result<Unit> Edited()
         {
             dirty = true; status = "";
@@ -291,7 +312,7 @@ namespace AuraTools.Presentation
         }
         private static bool Index(string key, string prefix, int count, out int index)
         { index = -1; return key.StartsWith(prefix, StringComparison.Ordinal) && int.TryParse(key.Substring(prefix.Length), out index) && index >= 0 && index < count; }
-        private void ClearEditor() { editing = null; recoveredView = null; copiedFragment = ""; choosingLibrary?.Dispose(); choosingLibrary = null; legacy = Array.Empty<LegacyEmojiDraft>(); ResetArtEditor(); ResetGraphEditor(); visible = false; draft = null; author = null; dirty = false; page = Page.Library; status = ""; browser.Clear(); previewUnits.Clear(); }
+        private void ClearEditor() { CloseExchange(); editing = null; recoveredView = null; copiedFragment = ""; choosingLibrary?.Dispose(); choosingLibrary = null; legacy = Array.Empty<LegacyEmojiDraft>(); ResetArtEditor(); ResetGraphEditor(); visible = false; draft = null; author = null; dirty = false; page = Page.Library; status = ""; browser.Clear(); previewUnits.Clear(); }
         public void Dispose() { ClearEditor(); watch?.Dispose(); watch = null; }
     }
 }
