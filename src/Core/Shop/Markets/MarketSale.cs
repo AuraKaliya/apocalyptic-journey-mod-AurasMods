@@ -38,7 +38,8 @@ internal sealed class MarketSale
     internal static string Contents(JToken? item)=>Contents(Variables(item));
 
     // ICard.SetCardMsg runs InitScript again when an original card is restored.
-    // Only a literal, complete initializer can prove where the added keys came from.
+    // Only literal assignments can prove defaults. The optional managed preparation
+    // hook is terminal, and every additional field it produces stays in the digest.
     private static readonly Regex InitializationField=new(
         @"^self\.Vars:set_Item\(\s*""(BaseScript|CanSelf|NeedRemove)""\s*,\s*""([a-zA-Z0-9_]+)""\s*\)$",
         RegexOptions.CultureInvariant);
@@ -61,17 +62,24 @@ internal sealed class MarketSale
         string exact=Contents(vars);
         if (exact==expected || !data.TryGetValue("InitScript",out string script) || string.IsNullOrEmpty(script)) return exact;
         var defaults=new Dictionary<string,string>(StringComparer.Ordinal);
+        bool prepared=false;
         foreach(var line in script.Split(';'))
         {
             var statement=line.Trim();
             if(statement.Length==0)continue;
+            if(prepared)return exact;
+            if(statement=="CS.Aura.Core.Combat.Careers.CareerScriptBridge.Prepare(self)")
+            {
+                prepared=true;
+                continue;
+            }
             var match=InitializationField.Match(statement);
             if(!match.Success)return exact;
             string key=match.Groups[1].Value;
             string value=match.Groups[2].Value;
             if(!defaults.TryAdd(key,value) || vars.TryGetValue(key,out var actual) && actual!=value)return exact;
         }
-        if(defaults.Count==0)return exact;
+        if(defaults.Count==0 || prepared && !defaults.ContainsKey("BaseScript"))return exact;
         // A warehouse preview may have initialized only this player's copy. New
         // quotes use the same canonical fields on both sides of that preview.
         var original=new Dictionary<string,string>(vars,StringComparer.Ordinal);

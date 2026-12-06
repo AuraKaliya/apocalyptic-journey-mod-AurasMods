@@ -56,6 +56,26 @@ namespace Aura.Stage05.Tests
             Check(MarketSale.CardContents(restored,row)==sale.ItemProof &&
                 MarketSale.CardContents(vars,row,oldAfterPreview)==oldAfterPreview,
                 "An initialized three-field card no longer matched a partial quote.");
+            const string prepare="CS.Aura.Core.Combat.Careers.CareerScriptBridge.Prepare(self);";
+            row["InitScript"]+=prepare;
+            Check(sale.ItemContents(restored,row)!=sale.ItemProof,"A replaced initialization table was accepted.");
+            sale.ItemDataProof=MarketSale.Contents(row);
+            Check(sale.ItemContents(restored,row)==sale.ItemProof,"Managed preparation hid a literal default.");
+            restored["Usable"]="0";
+            Check(sale.ItemContents(restored,row)!=sale.ItemProof,"A dynamic usability change was ignored.");
+            restored.Remove("Usable");
+            const string basic=@"self.Vars:set_Item(""BaseScript"", ""CommonCardItem"");";
+            const string target=@"self.Vars:set_Item(""CanSelf"", ""True"");";
+            var preview=new Dictionary<string,string>(vars) {["BaseScript"]="CommonCardItem"};
+            var polymorph=new Dictionary<string,string>{{"InitScript",basic+prepare}};
+            Check(MarketSale.CardContents(preview,polymorph)==sale.ItemProof,"Polymorph lost its quote after preparation.");
+            polymorph["InitScript"]+=prepare;
+            Check(MarketSale.CardContents(preview,polymorph)!=sale.ItemProof,"Two consecutive preparation hooks were accepted.");
+            polymorph["InitScript"]=prepare+basic;
+            Check(MarketSale.CardContents(preview,polymorph)!=sale.ItemProof,"A non-terminal preparation hook was accepted.");
+            polymorph["InitScript"]=target+prepare;
+            var missingBase=new Dictionary<string,string>(vars) {["CanSelf"]="True"};
+            Check(MarketSale.CardContents(missingBase,polymorph)!=sale.ItemProof,"Preparation without a base script was accepted.");
             row["InitScript"]+=" self:Run();";
             sale.ItemDataProof=MarketSale.Contents(row);
             Check(sale.ItemContents(restored,row)!=sale.ItemProof,"An unverified script was treated as a literal initializer.");
