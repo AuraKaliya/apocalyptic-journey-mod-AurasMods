@@ -106,7 +106,7 @@ namespace Aura.Core.Presentation
             long catalogRevision=resourceRevision();
             bool resourcesChanged=catalogRevision!=lastResources;lastResources=catalogRevision;
             try{Reconcile(resourcesChanged);}
-            catch(Exception ex){log("event=view.native-failed reason="+ex.GetBaseException().Message);}
+            catch(Exception ex){log("event=view.native-failed reason="+ex.GetBaseException());}
         }
 
         private bool RefreshContainers()
@@ -145,6 +145,18 @@ namespace Aura.Core.Presentation
             var scaler=root.GetComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution=new Vector2(1920,1080);scaler.matchWidthOrHeight=0.5f;
             return root.transform;
+        }
+
+        // EventSystem can retain the managed wrapper of a button destroyed during a scene change.
+        // Use Unity's lifetime check before callers access the selection or its components.
+        internal static GameObject? SelectedObject
+        {
+            get
+            {
+                var events=EventSystem.current;
+                var selected=events!=null ? events.currentSelectedGameObject : null;
+                return selected!=null ? selected : null;
+            }
         }
 
         private void Reconcile(bool resourcesChanged)
@@ -186,7 +198,7 @@ namespace Aura.Core.Presentation
                         if(old!=null && ReferenceEquals(old.Instance,model.Value))continue;
                         var scrollPositions=old?.Root==null ? null : old.Root.GetComponentsInChildren<ScrollRect>()
                             .ToDictionary(s=>s.gameObject.name,s=>s.verticalNormalizedPosition,StringComparer.Ordinal);
-                        var focused=EventSystem.current?.currentSelectedGameObject?.GetComponent<DiagramCanvasView>();
+                        var focused=old==null ? null : SelectedObject?.GetComponent<DiagramCanvasView>();
                         string? focusedDiagram=focused!=null&&old?.Root!=null&&ReferenceEquals(old.Instance.Owner,model.Value.Owner)&&
                             focused.transform.IsChildOf(old.Root.transform)?focused.ComponentKey:null;
                         if(old!=null)Remove(old);
@@ -214,7 +226,7 @@ namespace Aura.Core.Presentation
             overlayOwnsInput=consuming.Length>0;
             if(overlayOwnsInput)
             {
-                if(overlayFocus==null && modal==null)previousWindowFocus=EventSystem.current?.currentSelectedGameObject;
+                if(overlayFocus==null && modal==null)previousWindowFocus=SelectedObject;
                 if(inputShield==null){inputShield=Node("Aura.Core.WindowBackdrop",Overlay());Stretch(inputShield);inputShield.AddComponent<Image>().color=new Color(0,0,0,.28f);}
                 overlayFocus=consuming.OrderBy(v=>v.Root.transform.GetSiblingIndex()).Last().Root;
                 inputShield.transform.SetAsLastSibling();
@@ -228,7 +240,7 @@ namespace Aura.Core.Presentation
                 previousWindowFocus=null;
             }
             if(modal!=null)modal.transform.SetAsLastSibling();
-            if(restoreDiagram!=null&&EventSystem.current?.currentSelectedGameObject?.GetComponentInParent<TMP_InputField>()==null)
+            if(restoreDiagram!=null&&SelectedObject?.GetComponentInParent<TMP_InputField>()==null)
                 restoreDiagram.RestoreFocus();
             KeepFocus(modal!=null?modal:overlayFocus);
             UpdateGameplayInput(modal!=null||overlayOwnsInput);
@@ -322,7 +334,7 @@ namespace Aura.Core.Presentation
             CloseModal();
             if(entry==null)return;
             var theme=new ViewTheme();
-            priorSelection=EventSystem.current?.currentSelectedGameObject;
+            priorSelection=SelectedObject;
             modalScope=entry.State.Request;
             modalArmed=!UIHeld();
             modal=Node("Aura.Core.Choice."+entry.State.Request.InstanceId,Overlay());Stretch(modal);

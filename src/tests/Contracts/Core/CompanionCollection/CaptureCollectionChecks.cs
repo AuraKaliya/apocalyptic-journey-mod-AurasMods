@@ -65,6 +65,32 @@ namespace Aura.Stage08.Tests
                 Take(view.GetCaptureEvidence(book,order.Id)).FileRevision.Equals(received.FileRevision),
                 "the original world confirmation settles exactly once into the first carry slot and unlocks the same individual");
             reopened.Close();inspector.Close();
+            ReplicaReceipts(root);
+        }
+
+        private static void ReplicaReceipts(string root)
+        {
+            var ledger=new CaptureLedger(root);
+            var fact=new ReplicaRetirement{Host="H",Save="S",Battle="host-battle",Target=CaptureLedger.Key("target"),
+                Receipt=CaptureLedger.Key("removal"),Instance="e1",Species="enemy_10008",Variant="base"};
+            ReplicaEvidence Evidence(string battle,string state,long generation)=>
+                new ReplicaEvidence{Player="A",Original=fact,LocalBattle=battle,State=state,Generation=generation};
+            ledger.RecordReplica(Evidence("first","Applied",4));
+            var restarted=new CaptureLedger(root);
+            restarted.RecordReplica(Evidence("","AwaitingIdentity",0));
+            restarted.RecordReplica(Evidence("","ScopeClosed",0));
+            var first=restarted.ReadReplica(fact,"A","");
+            Check(first?.State=="Applied"&&first.LocalBattle=="first"&&first.Generation==4,
+                "a map replay keeps the original local retirement receipt and generation");
+            Check(restarted.ReadReplica(fact,"A","second")==null&&restarted.ReadReplica(fact,"B","")==null,
+                "a different battle or player has no authority from the old receipt");
+            restarted.RecordReplica(Evidence("second","OriginalGone",7));
+            Check(restarted.ReadReplica(fact,"A","second")?.Generation==7&&restarted.ReadReplica(fact,"A","first")?.Generation==4,
+                "a later local battle keeps a separate witness for the same host retirement");
+            fact.Receipt=CaptureLedger.Key("conflicting");
+            try{restarted.ReadReplica(fact,"A","first");}
+            catch(System.IO.InvalidDataException){return;}
+            throw new InvalidOperationException("a conflicting receipt was accepted for the original target");
         }
     }
 }

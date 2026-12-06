@@ -185,7 +185,8 @@ internal sealed class DiagramCanvasView : Selectable, IInitializePotentialDragHa
     public void OnScroll(PointerEventData data)
     {
         if(!Allowed()||drag!=DragKind.None||!Point(data,out var p)||!Inside(p)||Math.Abs(data.scrollDelta.y)<.001f)return;
-        if(EventSystem.current?.currentSelectedGameObject?.GetComponentInParent<TMP_InputField>()?.isFocused==true)return;
+        var input=UnityViewHost.SelectedObject?.GetComponentInParent<TMP_InputField>();
+        if(input!=null&&input.isFocused)return;
         RestoreFocus();if(!Focused)return;
         lastPoint=p;var at=World(p);
         double units=Mathf.Clamp(data.scrollDelta.y,-3,3);

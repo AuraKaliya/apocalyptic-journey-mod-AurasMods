@@ -106,11 +106,33 @@ namespace Aura.Core.Companions.Collection
             item.Digest=digest;return item;
         }
         internal void Save(FileAttempt item)=>item.Digest=Write(PathFor("owner",item.Host,item.Save,item.Player,item.Capture,item.Stage),item.Digest,item);
+        // The original v1 path remains the first local witness. A later correlated
+        // battle has its own evidence; a runtime-only replay cannot replace either.
+        private ReplicaEvidence? Replica(ReplicaRetirement orig,string player,string battle,out string path,out string previous)
+        {
+            ReplicaEvidence? ReadOriginal(string file,out string digest)
+            {
+                var row=Read<ReplicaEvidence>(file,out digest);
+                if(row!=null&&(row.Player!=player||Json(row.Original)!=Json(orig)||row.LocalBattle==null||row.Generation<0||
+                    row.State is not ("Applied" or "OriginalGone" or "AwaitingIdentity" or "AwaitingCleanup" or "NeedsReconciliation" or "ScopeClosed")||
+                    row.State=="Applied"&&(row.LocalBattle.Length==0||row.Generation==0)||
+                    row.State=="OriginalGone"&&row.LocalBattle.Length==0))
+                    throw new InvalidDataException("Conflicting or incomplete replica retirement record.");
+                return row;
+            }
+            path=PathFor("replica",orig.Host,orig.Save,player,orig.Target);
+            var old=ReadOriginal(path,out previous);
+            if(old==null||battle.Length==0||old.LocalBattle.Length==0||old.LocalBattle==battle)return old;
+            path=PathFor("replica",orig.Host,orig.Save,player,orig.Target,battle);
+            var local=ReadOriginal(path,out previous);
+            if(local!=null&&local.LocalBattle!=battle)throw new InvalidDataException("Replica battle identity differs.");
+            return local;
+        }
+        internal ReplicaEvidence? ReadReplica(ReplicaRetirement orig,string player,string battle)=>Replica(orig,player,battle,out _,out _);
         internal void RecordReplica(ReplicaEvidence evidence)
         {
-            var orig=evidence.Original;string path=PathFor("replica",orig.Host,orig.Save,evidence.Player,orig.Target);
-            var old=Read<ReplicaEvidence>(path,out string previous);
-            if(old!=null&&(old.Player!=evidence.Player||Json(old.Original)!=Json(orig)))throw new InvalidDataException("Conflicting replica retirement record.");
+            var old=Replica(evidence.Original,evidence.Player,evidence.LocalBattle,out string path,out string previous);
+            if(old!=null&&(old.State is "Applied" or "OriginalGone"||old.LocalBattle.Length>0&&evidence.LocalBattle.Length==0))return;
             if(old==null||Json(old)!=Json(evidence))Write(path,previous,evidence);
         }
         // The per-save secret was persisted when the host accepted the request. Replaying after a lost commit produces the same unbiased draw.
