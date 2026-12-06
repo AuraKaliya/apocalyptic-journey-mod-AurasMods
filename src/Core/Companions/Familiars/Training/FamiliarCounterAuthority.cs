@@ -8,6 +8,7 @@ using Aura.Core.Adventure.Wallets;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Networking;
 using Aura.Core.Api.Operations;
+using Aura.Core.Networking.Commands;
 using Aura.Core.State.Transactions;
 using Data.Save;
 using Newtonsoft.Json;
@@ -32,7 +33,7 @@ internal sealed partial class FamiliarSelectionService
             "Familiar.CounterOriginalRole.v1","Familiar.CounterNativeFields.v1","Familiar.CounterSaved.v1"),CanAnswerCounter,(stage,c)=>
         {
             var apply=operations.StageNativeStep(host,stage,"familiar/defeat-counter/"+c.Payload.Id,()=>CanAnswerCounter(c),()=>AcceptCounter(c));
-            return apply.IsSuccess?Result<string>.Success(c.Payload.Id):Result<string>.Failure(apply.Error);
+            return apply.IsSuccess?NetworkCommandWire.TextReceipt(c.Payload.Id):Result<string>.Failure(apply.Error);
         });
         if(!r.IsSuccess)throw new InvalidOperationException(r.Error.Message);
         counterSubscription=network.RegisterMemberProjection("Companions.DefeatCounter.v1",PublishCounter,ReceiveCounter);

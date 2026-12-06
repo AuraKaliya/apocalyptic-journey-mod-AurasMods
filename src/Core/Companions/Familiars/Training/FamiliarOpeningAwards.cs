@@ -9,6 +9,7 @@ using Aura.Core.Api.Companions;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Networking;
 using Aura.Core.Api.Operations;
+using Aura.Core.Networking.Commands;
 using Aura.Core.Hosting.Modules;
 using Aura.Core.State.Transactions;
 using Data.Save;
@@ -101,7 +102,7 @@ internal sealed partial class FamiliarSelectionService
             "Familiar.OriginalLoadout.v1","Familiar.SealLoadout.v1","Familiar.Admission.v1"),c=>SealLoadout(c.Player.Id,c.Payload,false),(stage,c)=>{
                 var write=ops.StageNativeStep(host,stage,"familiar/loadout/"+c.Payload.Identity(),()=>SealLoadout(c.Player.Id,c.Payload,false),()=>
                 {var complete=SealLoadout(c.Player.Id,c.Payload,true);if(!complete.IsSuccess)throw new InvalidDataException(complete.Error.Message);});
-                return write.IsSuccess?Result<string>.Success(c.Payload.Identity()):Result<string>.Failure(write.Error);
+                return write.IsSuccess?NetworkCommandWire.TextReceipt(c.Payload.Identity()):Result<string>.Failure(write.Error);
             });
         if(!registered.IsSuccess)throw new InvalidOperationException(registered.Error.Message);
         scopes.Released+=CloseTrainingAwards;

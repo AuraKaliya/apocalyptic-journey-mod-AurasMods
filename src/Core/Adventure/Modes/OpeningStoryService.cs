@@ -5,6 +5,7 @@ using Aura.Core.Api.Adventure.Modes;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Networking;
 using Aura.Core.Api.Operations;
+using Aura.Core.Networking.Commands;
 using Aura.Core.Adventure.Wallets;
 using Data.Save;
 using Newtonsoft.Json;
@@ -220,7 +221,7 @@ internal sealed partial class AdventureModeService
                         var stored=AcceptStory(c.Scope,c.Player.Id,c.Payload,true);
                         if(!stored.IsSuccess)throw new InvalidOperationException(stored.Error.Message);
                     });
-                return result.IsSuccess?Result<string>.Success(c.Payload.Operation):Result<string>.Failure(result.Error);
+                return result.IsSuccess?NetworkCommandWire.TextReceipt(c.Payload.Operation):Result<string>.Failure(result.Error);
             });
         if(!action.IsSuccess)throw new InvalidOperationException(action.Error.Message);
     }

@@ -4,6 +4,7 @@ using System.Linq;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Networking;
 using Aura.Core.Api.Operations;
+using Aura.Core.Networking.Commands;
 using Newtonsoft.Json;
 using Witch.UI.Window;
 
@@ -105,7 +106,7 @@ internal sealed partial class CompanionProjectionService
     {
         var p=c.Payload;var r=operations.StageMemory(authority!,stage,"intent-player/"+p.Challenge,()=>CheckIntentPlayer(c),()=>
         {var ticket=intentPlayerProofs[(c.Scope,p.Member)];ticket.Personal=p.Personal;ticket.Serial=p.Serial;dirty=true;network?.ProjectionsChanged();});
-        return r.IsSuccess?Result<string>.Success(p.Personal):Result<string>.Failure(r.Error);
+        return r.IsSuccess?NetworkCommandWire.TextReceipt(p.Personal):Result<string>.Failure(r.Error);
     }
     private void AcceptIntentPlayer(ScopeRef scope,string member,string? json)
     {

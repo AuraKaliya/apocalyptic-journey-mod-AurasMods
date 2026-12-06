@@ -6,6 +6,7 @@ using Aura.Core.Api.Combat.Cards;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Networking;
 using Aura.Core.Api.Operations;
+using Aura.Core.Networking.Commands;
 using Aura.Core.Combat.Cards;
 
 namespace Aura.Core.Combat.Careers
@@ -75,7 +76,7 @@ namespace Aura.Core.Combat.Careers
                     var write=transactions.StageMemory(system,stage,"rank/source/"+ProofIntent(p),()=>Check(c),()=>{
                         rankProofs.TryAdd((c.Scope,p.Player,p.Play,p.Step),p);
                     },()=>TryOriginalRankStep(c.Scope,p));
-                    return write.IsSuccess?Result<string>.Success(ProofIntent(p)):Result<string>.Failure(write.Error);
+                    return write.IsSuccess?NetworkCommandWire.TextReceipt(ProofIntent(p)):Result<string>.Failure(write.Error);
                 });
             if(!result.IsSuccess)throw new InvalidOperationException(result.Error.Message);
         }

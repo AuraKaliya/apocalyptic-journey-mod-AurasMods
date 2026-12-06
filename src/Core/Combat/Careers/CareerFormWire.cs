@@ -6,6 +6,7 @@ using Aura.Core.Api.Combat.Cards;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Networking;
 using Aura.Core.Api.Operations;
+using Aura.Core.Networking.Commands;
 using HarmonyLib;
 using Newtonsoft.Json;
 
@@ -77,7 +78,7 @@ internal sealed partial class CareerRuleService
             "Career.OriginalForm.v1","Career.BindNativeForm.v1","Career.FormReceipt.v1"),Valid,(stage,c)=>{
                 var row=c.Payload;var key=(c.Scope,row.Player);
                 var saved=transactions.StageMemory(system,stage,"form/"+row.Player,()=>Valid(c),()=>{formViews[key]=row;},()=>{ApplyVisual(c.Scope,row);network.ProjectionsChanged();});
-                return saved.IsSuccess?Result<string>.Success(row.Role):Result<string>.Failure(saved.Error);
+                return saved.IsSuccess?NetworkCommandWire.TextReceipt(row.Role):Result<string>.Failure(saved.Error);
             });
         if(!register.IsSuccess)throw new InvalidOperationException(register.Error.Message);
         formProjection=network.RegisterMemberProjection("Career.FormView.v1",(scope,_)=>{

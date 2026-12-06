@@ -37,7 +37,7 @@ namespace Aura.Core.Adventure.Modes
                 string who=c.Player.Id;var a=c.Payload;
                 var staged=operations.StageNativeStep(netOwner!,tx,"ExpeditionChoice."+a.Order+"."+a.Intent,()=>Check(c.Scope,who,a),()=>
                 {var applied=native!.ChangeExpeditionChoice(who,a,true);if(!applied.IsSuccess)throw new InvalidOperationException(applied.Error.Message);});
-                return staged.IsSuccess?Result<string>.Success(a.Order):Result<string>.Failure(staged.Error);
+                return staged.IsSuccess?NetworkCommandWire.TextReceipt(a.Order):Result<string>.Failure(staged.Error);
             });
             if(!r.IsSuccess)throw new InvalidOperationException(r.Error.Message);
         }

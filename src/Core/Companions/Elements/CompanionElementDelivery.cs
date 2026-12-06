@@ -6,6 +6,7 @@ using Aura.Core.Api.Companions;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Networking;
 using Aura.Core.Api.Operations;
+using Aura.Core.Networking.Commands;
 using Newtonsoft.Json;
 using Witch.UI.Window;
 
@@ -182,7 +183,7 @@ internal sealed partial class CompanionProjectionService
     private Result<string> StageElementReply(IStagingContext stage,NetworkActionContext<ElementResult> c)
     {
         var a=c.Payload;var saved=operations.StageMemory(authority!,stage,"element/"+a.Id,()=>CheckElementReply(c),()=>{elementReplies[(c.Scope,a.Id)]=a;dirty=true;});
-        return saved.IsSuccess?Result<string>.Success(a.Id):Result<string>.Failure(saved.Error);
+        return saved.IsSuccess?NetworkCommandWire.TextReceipt(a.Id):Result<string>.Failure(saved.Error);
     }
     private void ReleaseElements(ScopeRef scope)
     {

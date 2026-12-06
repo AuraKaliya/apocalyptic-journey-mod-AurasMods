@@ -4,6 +4,7 @@ using System.Linq;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Networking;
 using Aura.Core.Api.Operations;
+using Aura.Core.Networking.Commands;
 using Newtonsoft.Json;
 
 namespace Aura.Core.Combat.Careers
@@ -62,7 +63,7 @@ namespace Aura.Core.Combat.Careers
                     var report=c.Payload;
                     var write=transactions.StageMemory(system,stage,"career/owner-proof/"+report.Anchor,()=>CheckOwnerReport(c.Scope,c.Player.Id,report),
                         ()=>AcceptOwnerReport(c.Scope,c.Player.Id,report));
-                    return write.IsSuccess?Result<string>.Success(report.Anchor):Result<string>.Failure(write.Error);
+                    return write.IsSuccess?NetworkCommandWire.TextReceipt(report.Anchor):Result<string>.Failure(write.Error);
                 });
             if(!action.IsSuccess)throw new InvalidOperationException(action.Error.Message);
         }

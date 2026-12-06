@@ -5,6 +5,7 @@ using Aura.Core.Api.Combat.Careers;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Networking;
 using Aura.Core.Api.Operations;
+using Aura.Core.Networking.Commands;
 using Witch.UI;
 using Witch.UI.Window;
 
@@ -43,7 +44,7 @@ namespace Aura.Core.Combat.Careers
                 var original=FightManager.Instance.statuses[c.Payload.Target];
                 var changed=transactions.StageNativeStep(system,stage,"career/target-skill/"+c.Payload.Action,
                     ()=>CheckMark(c.Scope,c.Player.Id,c.IntentId,c.Payload),()=>ApplyMarkToEnemy(c.Scope,c.Player.Id,c.Payload,frozen,original));
-                return changed.IsSuccess?Result<string>.Success(c.Payload.Action):Result<string>.Failure(changed.Error);
+                return changed.IsSuccess?NetworkCommandWire.TextReceipt(c.Payload.Action):Result<string>.Failure(changed.Error);
             });
             if(!registered.IsSuccess)throw new InvalidOperationException(registered.Error.Message);
         }

@@ -26,7 +26,7 @@ namespace Aura.Core.Adventure.Modes
                 NetworkInitiator.RoomMember,"OwnOrdinaryRole.v1","FreezeOrdinaryOpening.v1"),Check,(tx,c)=>
             {
                 var step=operations.StageNativeStep(netOwner!,tx,"ordinary-start/"+c.Player.Id,()=>Check(c),()=>AcceptOrdinary(c.Scope,c.Player.Id,c.Payload));
-                return step.IsSuccess?Result<string>.Success(c.Payload.Intent):Result<string>.Failure(step.Error);
+                return step.IsSuccess?NetworkCommandWire.TextReceipt(c.Payload.Intent):Result<string>.Failure(step.Error);
             });
             if(!registered.IsSuccess)throw new InvalidOperationException(registered.Error.Message);
         }

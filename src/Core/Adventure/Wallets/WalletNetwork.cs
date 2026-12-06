@@ -7,6 +7,7 @@ using Aura.Core.Api.Adventure.Wallets;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Networking;
 using Aura.Core.Api.Operations;
+using Aura.Core.Networking.Commands;
 using Newtonsoft.Json;
 
 namespace Aura.Core.Adventure.Wallets
@@ -37,7 +38,7 @@ namespace Aura.Core.Adventure.Wallets
                 "Wallet.OriginalOwner.v1","Wallet.AdvanceGrant.v1","Wallet.OriginalReceipt.v1"),c=>Validate(c.Scope,c.Player.Id,c.Payload),(stage,c)=>
                 {
                     var r=c.Payload;var step=operations.StageNativeStep(host,stage,"CardWallet/"+r.Id,()=>Validate(c.Scope,c.Player.Id,r),()=>Receive(c.Player.Id,r));
-                    return step.IsSuccess?Result<string>.Success(r.Id):Result<string>.Failure(step.Error);
+                    return step.IsSuccess?NetworkCommandWire.TextReceipt(r.Id):Result<string>.Failure(step.Error);
                 });
             if(!result.IsSuccess)throw new InvalidOperationException(result.Error.Message);
             projection=network.RegisterMemberProjection("Adventure.CardWallets.v1",Project,Consume);

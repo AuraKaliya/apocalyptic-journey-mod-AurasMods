@@ -29,7 +29,7 @@ namespace Aura.Core.Adventure.Modes
                 string who=c.Player.Id,token=c.Payload.Token;
                 var op=operations.StageNativeStep(netOwner!,tx,"ExpeditionSeen."+token+"."+who+"."+c.Payload.Interrupted,()=>Check(c.Scope,who,c.Payload),()=>
                 {if(c.Payload.Interrupted)native!.StopOriginalRoster(token);else native!.RememberExpeditionNode(who,token);});
-                return op.IsSuccess?Result<string>.Success(token):Result<string>.Failure(op.Error);
+                return op.IsSuccess?NetworkCommandWire.TextReceipt(token):Result<string>.Failure(op.Error);
             });
             if(!result.IsSuccess)throw new InvalidOperationException(result.Error.Message);
             network.Ticked+=TickExpeditionDelivery;

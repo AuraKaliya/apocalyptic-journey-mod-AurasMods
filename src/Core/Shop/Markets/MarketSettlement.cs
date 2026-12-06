@@ -8,6 +8,7 @@ using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Networking;
 using Aura.Core.Api.Operations;
 using Aura.Core.Api.Presentation;
+using Aura.Core.Networking.Commands;
 using Aura.Core.State.Transactions;
 using Aura.Foundation.Storage;
 using Data.Save;
@@ -46,7 +47,7 @@ internal sealed partial class PersonalMarketService
                 var result=operations.StageNativeStep(host,stage,"market/"+c.Payload.Intent+"/"+c.Payload.Action,()=>Handle(c.Scope,c.Player.Id,c.Payload,false),()=>{
                     var actual=Handle(c.Scope,c.Player.Id,c.Payload,true);if(!actual.IsSuccess)throw new InvalidOperationException(actual.Error.Message);
                 });
-                return result.IsSuccess?Result<string>.Success(c.Payload.Intent):Result<string>.Failure(result.Error);
+                return result.IsSuccess?NetworkCommandWire.TextReceipt(c.Payload.Intent):Result<string>.Failure(result.Error);
             });
         if(!action.IsSuccess)throw new InvalidOperationException(action.Error.Message);
         settlementView=network.RegisterMemberProjection("Shop.PersonalMarketPayment.v1",ProjectPayment,ReceivePayment);

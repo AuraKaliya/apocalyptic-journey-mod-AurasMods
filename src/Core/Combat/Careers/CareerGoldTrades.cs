@@ -8,6 +8,7 @@ using Aura.Core.Api.Combat.Careers;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Networking;
 using Aura.Core.Api.Operations;
+using Aura.Core.Networking.Commands;
 using Aura.Core.Combat.Cards;
 using Witch.UI;
 
@@ -72,7 +73,7 @@ namespace Aura.Core.Combat.Careers
                 var frozen=SourceForTrade(ctx.Scope,quote)??throw new InvalidOperationException("Original wallet rule unavailable.");
                 var step=transactions.StageNativeStep(system,stage,"career/trade/"+quote.Id,()=>ValidateTrade(ctx),()=>
                     dividendWallet.AdmitTrade(ctx.Scope,ctx.Player.Id,quote.Provider,quote.Rule,frozen.Rule.Version,quote.Card,quote.Origin,quote.Id,quote.Before,quote.Amount));
-                return step.IsSuccess?Result<string>.Success(quote.Id):Result<string>.Failure(step.Error);
+                return step.IsSuccess?NetworkCommandWire.TextReceipt(quote.Id):Result<string>.Failure(step.Error);
             });
             if(!registered.IsSuccess)throw new InvalidOperationException(registered.Error.Message);
         }

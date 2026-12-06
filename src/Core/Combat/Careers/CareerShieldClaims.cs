@@ -6,6 +6,7 @@ using Aura.Core.Api.Combat.Effects;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Networking;
 using Aura.Core.Api.Operations;
+using Aura.Core.Networking.Commands;
 using Aura.Foundation.Storage;
 using Newtonsoft.Json;
 
@@ -48,7 +49,7 @@ namespace Aura.Core.Combat.Careers
             {
                 var queued=transactions.StageNativeStep(system,stage,"career/crystal/"+c.Payload,()=>ValidateClaim(c.Scope,c.Player.Id,c.Payload),()=>
                 {var result=ClaimNow(c.Scope,c.Player.Id,c.Payload);if(!result.IsSuccess)throw new InvalidOperationException(result.Error.Message);});
-                return queued.IsSuccess?Result<string>.Success(c.Payload):Result<string>.Failure(queued.Error);
+                return queued.IsSuccess?NetworkCommandWire.TextReceipt(c.Payload):Result<string>.Failure(queued.Error);
             });
             if(!command.IsSuccess)throw new InvalidOperationException(command.Error.Message);
             shieldProjection=network.RegisterProjection("Combat.CareerShieldClaims.v1",scope=>shieldOffers.Where(k=>k.Key.Scope.Equals(scope)).ToDictionary(k=>k.Key.Id,k=>JsonConvert.SerializeObject(k.Value.State)),

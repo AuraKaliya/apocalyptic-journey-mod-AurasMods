@@ -6,6 +6,7 @@ using Aura.Core.Api.Combat.Careers;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Networking;
 using Aura.Core.Api.Operations;
+using Aura.Core.Networking.Commands;
 using Aura.Foundation.Storage;
 using Newtonsoft.Json;
 using Witch.Core;
@@ -76,7 +77,7 @@ namespace Aura.Core.Combat.Careers
                 "Career.ProgressionOwner.v1","Career.ConfirmProgression.v1","Career.ProgressionResult.v1"),Validate,(stage,c)=>{
                     var actual=c.Payload;
                     var stored=transactions.StageMemory(system,stage,"career/progression/"+actual.Id,()=>Validate(c),()=>FinishRankOrder(c.Scope,actual));
-                    return stored.IsSuccess?Result<string>.Success(actual.Id):Result<string>.Failure(stored.Error);
+                    return stored.IsSuccess?NetworkCommandWire.TextReceipt(actual.Id):Result<string>.Failure(stored.Error);
                 });
             if(!registered.IsSuccess)throw new InvalidOperationException(registered.Error.Message);
             rankProjection=network.RegisterMemberProjection("Career.Progression.v1",PublishRanks,ReceiveRanks);

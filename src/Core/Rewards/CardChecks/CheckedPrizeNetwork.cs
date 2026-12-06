@@ -35,7 +35,7 @@ internal sealed partial class CheckedCardRewardService
             c=>Verify(c.Player.Id,c.Payload,false),(stage,c)=>{
                 var r=operations.StageNativeStep(host,stage,"prize/"+c.Payload.Id,()=>Verify(c.Player.Id,c.Payload,false),()=>
                 {var done=Verify(c.Player.Id,c.Payload,true);if(!done.IsSuccess)throw new InvalidDataException(done.Error.Message);});
-                return r.IsSuccess?Result<string>.Success(c.Payload.Id):Result<string>.Failure(r.Error);
+                return r.IsSuccess?NetworkCommandWire.TextReceipt(c.Payload.Id):Result<string>.Failure(r.Error);
             });
         if(!a.IsSuccess)throw new InvalidOperationException(a.Error.Message);
         projection=network.RegisterMemberProjection("Rewards.CheckedPrize.v1",Project,Consume);

@@ -6,6 +6,7 @@ using Aura.Core.Api.Combat.Effects;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Networking;
 using Aura.Core.Api.Operations;
+using Aura.Core.Networking.Commands;
 using Aura.Core.State.Transactions;
 using Newtonsoft.Json;
 
@@ -148,7 +149,7 @@ internal sealed partial class FamiliarSelectionService
                 var row=remoteEchoes[c.Payload.Id];if(row.Terminal||row.Native.Length!=0)return;
                 row.Terminal=true;network.ProjectionsChanged();log("event=familiar.hit-echo-unavailable order="+c.Payload.Id+" reason="+c.Payload.Reason);
             });
-            return done.IsSuccess?Result<string>.Success(c.Payload.Id):Result<string>.Failure(done.Error);
+            return done.IsSuccess?NetworkCommandWire.TextReceipt(c.Payload.Id):Result<string>.Failure(done.Error);
         });
         if(!r.IsSuccess)throw new InvalidOperationException(r.Error.Message);
     }

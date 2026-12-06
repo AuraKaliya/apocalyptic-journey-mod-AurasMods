@@ -34,7 +34,7 @@ namespace Aura.Core.Adventure.Modes
                     if(!check.IsSuccess)throw new InvalidOperationException(check.Error.Message);
                     if(order!=null)AcceptOpening(order);
                 });
-                return staged.IsSuccess?Result<string>.Success(c.Payload.Intent):Result<string>.Failure(staged.Error);
+                return staged.IsSuccess?NetworkCommandWire.TextReceipt(c.Payload.Intent):Result<string>.Failure(staged.Error);
             });
             if(!posted.IsSuccess)throw new InvalidOperationException(posted.Error.Message);
             Result<Unit> MatchProof(NetworkActionContext<OpeningProof> c)
@@ -53,7 +53,7 @@ namespace Aura.Core.Adventure.Modes
                     if(c.Payload.Signature.Length>0&&OriginalOrder(c.Payload.Mode,c.Player.Id)?.Committed==false)provenOpenings[c.Payload.Signature]=c.Payload.Actual;
                     requestedCollect=true;
                 });
-                return staged.IsSuccess?Result<string>.Success(c.Payload.Signature):Result<string>.Failure(staged.Error);
+                return staged.IsSuccess?NetworkCommandWire.TextReceipt(c.Payload.Signature):Result<string>.Failure(staged.Error);
             });
             if(!confirmed.IsSuccess)throw new InvalidOperationException(confirmed.Error.Message);
             AttachOpeningStory(channel);

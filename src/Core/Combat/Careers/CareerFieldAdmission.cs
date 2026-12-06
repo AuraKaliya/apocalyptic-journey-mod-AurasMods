@@ -4,6 +4,7 @@ using System.Linq;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Networking;
 using Aura.Core.Api.Operations;
+using Aura.Core.Networking.Commands;
 
 namespace Aura.Core.Combat.Careers
 {
@@ -63,7 +64,7 @@ namespace Aura.Core.Combat.Careers
                 "Field.OriginalOverflow.v1","Field.ConfirmCurrentField.v1","Field.OverflowPermit.v1"),Validate,(stage,c)=>{
                 var input=c.Payload;
                 var write=transactions.StageMemory(system,stage,"field/overflow/"+input.Id,()=>Validate(c),()=>overflowAdmissions[(c.Scope,input.Id)]=input);
-                return write.IsSuccess?Result<string>.Success(input.Id):Result<string>.Failure(write.Error);
+                return write.IsSuccess?NetworkCommandWire.TextReceipt(input.Id):Result<string>.Failure(write.Error);
             });
             if(!registration.IsSuccess)throw new InvalidOperationException(registration.Error.Message);
         }

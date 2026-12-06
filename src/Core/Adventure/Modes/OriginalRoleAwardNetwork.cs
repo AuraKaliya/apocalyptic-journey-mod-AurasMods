@@ -38,7 +38,7 @@ internal sealed partial class AdventureModeService
         {
             var step = operations.StageMemory(netOwner!, write, "origin/" + command.Payload.Id,
                 () => ValidateAwardProof(command), () => ApplyAwardProof(command));
-            return step.IsSuccess ? Result<string>.Success(command.Payload.Id) : Result<string>.Failure(step.Error);
+            return step.IsSuccess ? NetworkCommandWire.TextReceipt(command.Payload.Id) : Result<string>.Failure(step.Error);
         });
         if (!action.IsSuccess) throw new InvalidOperationException(action.Error.Message);
         awardActions = api;

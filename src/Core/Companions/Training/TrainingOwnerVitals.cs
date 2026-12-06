@@ -5,6 +5,7 @@ using System.Linq;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Networking;
 using Aura.Core.Api.Operations;
+using Aura.Core.Networking.Commands;
 using Newtonsoft.Json;
 using Witch.UI.Window;
 
@@ -162,7 +163,7 @@ internal sealed partial class CompanionProjectionService
         {
             var v=c.Payload;
             var saved=operations.StageMemory(authority!,stage,"training-vitals/"+v.Id,()=>Validate(c),()=>schoolBatches[c.Scope].Answers.TryAdd(v.Id,v));
-            return saved.IsSuccess?Result<string>.Success(v.Id):Result<string>.Failure(saved.Error);
+            return saved.IsSuccess?NetworkCommandWire.TextReceipt(v.Id):Result<string>.Failure(saved.Error);
         });
     }
     private void CloseSchoolSurvey(ScopeRef scope)=>schoolBatches.Remove(scope);

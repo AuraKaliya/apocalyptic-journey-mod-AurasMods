@@ -124,6 +124,20 @@ namespace Aura.Stage04.Tests
             Check(Declare(otherHostApi,Spec("Vote")).Action=="AtlasB/Vote","second provider's local Vote coexists");
             Error(otherHostApi.UnregisterNetworkAction(first),CoreErrorCode.NotAuthorized,"foreign provider cannot unregister a saved handle");
 
+            Value(host.Api.RegisterNetworkAction<string>(Spec("OwnerStep"), _=>Ok(),
+                (_,c)=>NetworkCommandWire.TextReceipt(c.Payload)));
+            Value(red.Api.RegisterNetworkAction<string>(Spec("OwnerStep"), _=>Ok(),
+                (_,c)=>NetworkCommandWire.TextReceipt(c.Payload)));
+            foreach (var id in new[] { "627b5a4e45ed1d4d80e29627f127e6131f5bba52eac915fd78b47e876e786441", "00123", "true" })
+            {
+                var command=new NetworkActionRequest<string>("AtlasA/OwnerStep",1,red.Lobby,"confirm/"+id,id);
+                var ticket=Value(red.Api.SubmitNetworkAction(command));
+                var receipt=Value(red.Api.GetNetworkResult(ticket));
+                Check(receipt.Status==OperationStatus.Committed && receipt.ResultJson==Newtonsoft.Json.JsonConvert.ToString(id) &&
+                      ReferenceEquals(ticket,Value(red.Api.SubmitNetworkAction(command))),
+                      "host returns the original text ID as a JSON string and reuses the ticket on retry");
+            }
+            redLink.Commands.Clear();
             redLink.HoldCommand=true;blueLink.HoldCommand=true;
             var finalRed=Value(red.Api.SubmitNetworkAction(red.Request("AtlasA/Vote","red-last",target:"last")));
             var finalBlue=Value(blue.Api.SubmitNetworkAction(blue.Request("AtlasA/Vote","blue-last",target:"last")));

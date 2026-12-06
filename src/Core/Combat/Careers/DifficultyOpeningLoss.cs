@@ -9,6 +9,7 @@ using Aura.Core.Api.Combat.Difficulties;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Networking;
 using Aura.Core.Api.Operations;
+using Aura.Core.Networking.Commands;
 using Aura.Foundation.Storage;
 using Data.Save;
 using Newtonsoft.Json;
@@ -84,7 +85,7 @@ internal sealed partial class CareerRuleService
                 var committed=AcceptOpeningLoss(c.Scope,c.Player.Id,c.Payload,true);
                 if(!committed.IsSuccess)throw new IOException(committed.Error.Message);
             });
-            return step.IsSuccess?Result<string>.Success(c.Payload.Order):Result<string>.Failure(step.Error);
+            return step.IsSuccess?NetworkCommandWire.TextReceipt(c.Payload.Order):Result<string>.Failure(step.Error);
         });
         if(!registered.IsSuccess)throw new InvalidOperationException(registered.Error.Message);
     }

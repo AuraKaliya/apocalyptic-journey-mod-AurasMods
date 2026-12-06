@@ -6,6 +6,7 @@ using Aura.Core.Api.Companions;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Networking;
 using Aura.Core.Api.Operations;
+using Aura.Core.Networking.Commands;
 using Newtonsoft.Json;
 using Witch.UI.Window;
 
@@ -289,7 +290,7 @@ internal sealed partial class CompanionProjectionService
     private Result<string> StageOwnedWrite(IStagingContext stage,NetworkActionContext<WriteAnswer> c)
     {
         var a=c.Payload;var r=operations.StageMemory(authority!,stage,"intent-target/"+a.Id,()=>CheckOwnedWrite(c),()=>{intentWriteAnswers[(c.Scope,a.Id)]=a;dirty=true;});
-        return r.IsSuccess?Result<string>.Success(a.Id):Result<string>.Failure(r.Error);
+        return r.IsSuccess?NetworkCommandWire.TextReceipt(a.Id):Result<string>.Failure(r.Error);
     }
     private void ReadOwnedWrite(ScopeRef scope,string id,string? json)
     {

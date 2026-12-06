@@ -13,6 +13,11 @@ namespace Aura.Core.Networking.Commands
     internal static class NetworkCommandWire
     {
         internal const int MaximumBytes=24576;
+
+        // Execute returns JSON. An opaque order or actor ID must remain a string
+        // even when all of its characters happen to be decimal digits.
+        internal static Result<string> TextReceipt(string value) =>
+            Result<string>.Success(JsonConvert.ToString(value));
         internal static readonly ScopeKind[] Scopes={ScopeKind.Runtime,ScopeKind.Lobby,ScopeKind.Adventure,ScopeKind.Battle};
         internal static bool Part(string? text,int limit=150)=>!string.IsNullOrWhiteSpace(text)&&text.Length<=limit&&text==text.Trim()&&!text.Any(char.IsControl);
         internal static bool Local(string? id)=>id!=null&&Part(id)&&!id.Contains("/")&&!id.Contains("\\");

@@ -4,6 +4,7 @@ using System.Linq;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Networking;
 using Aura.Core.Api.Operations;
+using Aura.Core.Networking.Commands;
 using Newtonsoft.Json;
 
 namespace Aura.Core.Combat.Careers;
@@ -36,7 +37,7 @@ internal sealed partial class CareerRuleService
         var named=commands.RegisterNetworkAction<HolderAnswer>(new NetworkActionSpec("CompleteHolderRoundStatus",1,ScopeKind.Battle,NetworkInitiator.RoomMember,
             "HolderRound.Result.v1","HolderRound.OriginalOwner.v1","HolderRound.Receipt.v1"),CheckHolderAnswer,(stage,c)=>{
                 var step=transactions.StageMemory(system,stage,"holder-round/"+c.Payload.Id,()=>CheckHolderAnswer(c),()=>CommitHolderAnswer(c.Scope,c.Payload));
-                return step.IsSuccess?Result<string>.Success(c.Payload.Id):Result<string>.Failure(step.Error);
+                return step.IsSuccess?NetworkCommandWire.TextReceipt(c.Payload.Id):Result<string>.Failure(step.Error);
             });
         if(!named.IsSuccess)throw new InvalidOperationException(named.Error.Message);
         holderProjection=network.RegisterMemberProjection("Combat.HolderRoundStatus.v1",PublishHolderOrders,ReceiveHolderOrders);

@@ -5,6 +5,7 @@ using Aura.Core.Api.Combat.Careers;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Networking;
 using Aura.Core.Api.Operations;
+using Aura.Core.Networking.Commands;
 using Aura.Foundation.Storage;
 using Newtonsoft.Json;
 
@@ -31,12 +32,12 @@ namespace Aura.Core.Combat.Careers
                 "Field.OriginalNativeSkill.v1","Field.ApplyRegisteredSkill.v1","Field.Application.v1"),CheckFieldSkill,(stage,c)=>
             {
                 var stamp=c.Payload;var key=FieldKey(c.Player.Id,stamp.Operation,1);
-                if(appliedFields.ContainsKey((c.Scope,key)))return Result<string>.Success(key);
+                if(appliedFields.ContainsKey((c.Scope,key)))return NetworkCommandWire.TextReceipt(key);
                 var found=FindTrigger(stamp.Skill,true);if(!found.HasValue)return Result<string>.Failure(CoreErrorCode.SourceUnavailable,"Original field declaration is unavailable.");
                 var frozen=found.Value;
                 var change=transactions.StageMemory(system,stage,"career/field/"+key,()=>CheckFieldSkill(c),
                     ()=>ApplyField(c.Scope,c.Player.Id,stamp.Operation,1,frozen.Rule,frozen.Trigger,false),()=>{network.ProjectionsChanged();PumpWorldEffects();});
-                return change.IsSuccess?Result<string>.Success(key):Result<string>.Failure(change.Error);
+                return change.IsSuccess?NetworkCommandWire.TextReceipt(key):Result<string>.Failure(change.Error);
             });
             if(!registered.IsSuccess)throw new InvalidOperationException(registered.Error.Message);
         }

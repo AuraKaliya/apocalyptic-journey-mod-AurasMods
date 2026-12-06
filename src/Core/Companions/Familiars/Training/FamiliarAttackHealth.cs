@@ -4,6 +4,7 @@ using System.Linq;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Networking;
 using Aura.Core.Api.Operations;
+using Aura.Core.Networking.Commands;
 using Aura.Core.State.Transactions;
 using Newtonsoft.Json;
 
@@ -88,7 +89,7 @@ internal sealed partial class FamiliarSelectionService
         {
             var saved=op.StageMemory(host,stage,"familiar/health/"+c.Payload.Id,()=>Check(c),()=>
             {var active=attackHealthRequests[(c.Scope,c.Payload.Id)];active.Settled=true;active.Health=c.Payload.Value;});
-            return saved.IsSuccess?Result<string>.Success(c.Payload.Id):Result<string>.Failure(saved.Error);
+            return saved.IsSuccess?NetworkCommandWire.TextReceipt(c.Payload.Id):Result<string>.Failure(saved.Error);
         });
         if(!result.IsSuccess)throw new InvalidOperationException(result.Error.Message);
     }

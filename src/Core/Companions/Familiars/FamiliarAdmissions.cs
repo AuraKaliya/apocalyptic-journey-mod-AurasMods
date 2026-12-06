@@ -4,6 +4,7 @@ using System.Linq;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Networking;
 using Aura.Core.Api.Operations;
+using Aura.Core.Networking.Commands;
 using Aura.Core.State.Transactions;
 using Data.Save;
 using Newtonsoft.Json;
@@ -47,7 +48,7 @@ namespace Aura.Core.Companions
                 {
                     witnesses[(original.Room,original.Generation,original.Player)]=original;
                 },()=>ReconcileRole(original.Player));
-                return stored.IsSuccess?Result<string>.Success(original.Token):Result<string>.Failure(stored.Error);
+                return stored.IsSuccess?NetworkCommandWire.TextReceipt(original.Token):Result<string>.Failure(stored.Error);
             });
             if(!registered.IsSuccess)throw new InvalidOperationException(registered.Error.Message);
         }

@@ -7,6 +7,7 @@ using Aura.Core.Api.Adventure.Modes;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Networking;
 using Aura.Core.Api.Operations;
+using Aura.Core.Networking.Commands;
 using HarmonyLib;
 using Witch.UI.Window;
 
@@ -192,7 +193,7 @@ internal sealed partial class AdventureModeService
         {
             var step=operations.StageNativeStep(netOwner!,tx,"DeckDraw."+c.Payload.Key,()=>Check(c.Scope,c.Player.Id,c.Payload),
                 ()=>native!.GrowDrawTargets(c.Scope,c.Player.Id,c.Payload));
-            return step.IsSuccess?Result<string>.Success(c.Payload.Key):Result<string>.Failure(step.Error);
+            return step.IsSuccess?NetworkCommandWire.TextReceipt(c.Payload.Key):Result<string>.Failure(step.Error);
         });
         if(!handle.IsSuccess)throw new InvalidOperationException(handle.Error.Message);
     }

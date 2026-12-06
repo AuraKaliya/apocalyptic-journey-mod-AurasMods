@@ -7,6 +7,7 @@ using Aura.Core.Api.Combat.Effects;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Networking;
 using Aura.Core.Api.Operations;
+using Aura.Core.Networking.Commands;
 using Newtonsoft.Json;
 using Witch.Core;
 
@@ -52,7 +53,7 @@ internal sealed partial class CareerRuleService
             "Gear.OriginalPlayer.v1","Gear.FreezeOwner.v1","Gear.Frozen.v1"),Valid,(stage,c)=>{
                 var p=c.Payload;var k=(c.Scope,p.Seat,p.Player,p.Number);
                 var stored=transactions.StageMemory(system,stage,"gear/frame/"+p.Seat+"/"+p.Player+"/"+p.Number,()=>Valid(c),()=>gearFrames.TryAdd(k,p),()=>PumpGearOpening(k));
-                return stored.IsSuccess?Result<string>.Success(p.Seat+"/"+p.Number):Result<string>.Failure(stored.Error);
+                return stored.IsSuccess?NetworkCommandWire.TextReceipt(p.Seat+"/"+p.Number):Result<string>.Failure(stored.Error);
             });
         if(!add.IsSuccess)throw new InvalidOperationException(add.Error.Message);
     }

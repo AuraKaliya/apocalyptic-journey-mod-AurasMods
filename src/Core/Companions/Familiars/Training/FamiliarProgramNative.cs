@@ -7,6 +7,7 @@ using Aura.Core.Api.Companions;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Networking;
 using Aura.Core.Api.Operations;
+using Aura.Core.Networking.Commands;
 using Aura.Core.State.Transactions;
 using HarmonyLib;
 using Witch.Core;
@@ -239,7 +240,7 @@ internal sealed partial class FamiliarSelectionService
             "Familiar.ProcAuthority.v1","Familiar.ProcOriginal.v1","Familiar.ProcReceipt.v1"),Validate,(stage,c)=>
         {
             var w=ops.StageNativeStep(host,stage,"familiar/original-proc/"+c.Payload.Id,()=>Validate(c),()=>AdmitProc(c.Scope,c.Payload));
-            return w.IsSuccess?Result<string>.Success(c.Payload.Id):Result<string>.Failure(w.Error);
+            return w.IsSuccess?NetworkCommandWire.TextReceipt(c.Payload.Id):Result<string>.Failure(w.Error);
         });
         if(!registered.IsSuccess)throw new InvalidOperationException(registered.Error.Message);
     }

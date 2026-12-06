@@ -5,6 +5,7 @@ using Aura.Core.Api.Combat.Effects;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Networking;
 using Aura.Core.Api.Operations;
+using Aura.Core.Networking.Commands;
 using Newtonsoft.Json;
 using Witch.UI.Window;
 
@@ -145,7 +146,7 @@ internal sealed partial class CompanionProjectionService
     {
         var h=c.Payload;var result=operations.StageMemory(authority!,stage,"training-contact/"+h.Id,()=>CheckSchoolContact(c),
             ()=>{CommitContact(c.Scope,h);MarkSetAdmission(c.Scope,h.Actor,c.AdmissionSequence);});
-        return result.IsSuccess?Result<string>.Success(h.Id):Result<string>.Failure(result.Error);
+        return result.IsSuccess?NetworkCommandWire.TextReceipt(h.Id):Result<string>.Failure(result.Error);
     }
     private string? AuthorizeShield(ScopeRef scope,Actor a,IntentDeck d,string reason,string trigger,int turn,int batch=0)
     {
@@ -203,7 +204,7 @@ internal sealed partial class CompanionProjectionService
             var order=shields[(c.Scope,a.Id)];finishedShields[(c.Scope,a.Id)]=a;FinishShield(c.Scope,order,a);
             MarkSetAdmission(c.Scope,order.Actor,c.AdmissionSequence);
         });
-        return result.IsSuccess?Result<string>.Success(a.Id):Result<string>.Failure(result.Error);
+        return result.IsSuccess?NetworkCommandWire.TextReceipt(a.Id):Result<string>.Failure(result.Error);
     }
     private void ReadShield(ScopeRef scope,string key,string? value)
     {

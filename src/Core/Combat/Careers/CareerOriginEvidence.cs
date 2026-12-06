@@ -6,6 +6,7 @@ using Aura.Core.Adventure.Wallets;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Networking;
 using Aura.Core.Api.Operations;
+using Aura.Core.Networking.Commands;
 using Aura.Foundation.Storage;
 using Data.Save;
 using Newtonsoft.Json;
@@ -117,7 +118,7 @@ internal sealed partial class CareerRuleService
             "Career.OriginalBlessing.v1","Career.PersistOrigin.v1","Career.OriginDiskReceipt.v1"),c=>ValidateOrigin(c.Scope,c.Payload,c.Player.Id),(stage,c)=>{
             var step=transactions.StageNativeStep(system,stage,"equipment/origin/"+c.Payload.Key,()=>ValidateOrigin(c.Scope,c.Payload,c.Player.Id),
                 ()=>PersistOrigin(c.Scope,c.Payload,c.Player.Id));
-            return step.IsSuccess?Result<string>.Success(c.Payload.Key):Result<string>.Failure(step.Error);
+            return step.IsSuccess?NetworkCommandWire.TextReceipt(c.Payload.Key):Result<string>.Failure(step.Error);
         });
         if(!result.IsSuccess)throw new InvalidOperationException(result.Error.Message);
     }

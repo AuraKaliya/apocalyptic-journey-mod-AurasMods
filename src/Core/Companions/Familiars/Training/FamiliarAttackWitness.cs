@@ -6,6 +6,7 @@ using Aura.Core.Api.Combat.Effects;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Networking;
 using Aura.Core.Api.Operations;
+using Aura.Core.Networking.Commands;
 using Aura.Core.State.Transactions;
 using HarmonyLib;
 using Witch.Core;
@@ -182,7 +183,7 @@ internal sealed partial class FamiliarSelectionService
         var r=commands.RegisterNetworkAction<AttackFact>(new NetworkActionSpec("FamiliarOriginalAttack",1,ScopeKind.Battle,NetworkInitiator.RoomMember,
             "Familiar.AttackEvent.v1","Familiar.AttackBatch.v1","Familiar.AttackReceipt.v1"),Valid,(stage,c)=>
         {var result=op.StageNativeStep(host,stage,"familiar/attack/"+c.Payload.Id,()=>Valid(c),()=>RecordAttack(c.Scope,c.Payload,null));
-            return result.IsSuccess?Result<string>.Success(c.Payload.Id):Result<string>.Failure(result.Error);});
+            return result.IsSuccess?NetworkCommandWire.TextReceipt(c.Payload.Id):Result<string>.Failure(result.Error);});
         if(!r.IsSuccess)throw new InvalidOperationException(r.Error.Message);
     }
 }

@@ -5,6 +5,7 @@ using Aura.Core.Api.Combat.Careers;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Networking;
 using Aura.Core.Api.Operations;
+using Aura.Core.Networking.Commands;
 using Aura.Foundation.Storage;
 using Newtonsoft.Json;
 
@@ -157,9 +158,9 @@ namespace Aura.Core.Combat.Careers
             var action=commands.RegisterNetworkAction<OwnerReceipt>(new NetworkActionSpec("NativeFieldOwnerReceipt",1,ScopeKind.Battle,NetworkInitiator.RoomMember,
                 "Field.AuthenticatedStatusOwner.v1","Field.RecordOriginalWrite.v1","Field.OwnerReceipt.v1"),ValidateFieldReceipt,(stage,context)=>{
                 var p=context.Payload;
-                if(fieldCompletions.ContainsKey((context.Scope,p.Id)))return Result<string>.Success(p.Id);
+                if(fieldCompletions.ContainsKey((context.Scope,p.Id)))return NetworkCommandWire.TextReceipt(p.Id);
                 var change=transactions.StageMemory(system,stage,"career/field-write/"+p.Id,()=>ValidateFieldReceipt(context),()=>StoreFieldCompletion(context.Scope,p));
-                return change.IsSuccess?Result<string>.Success(p.Id):Result<string>.Failure(change.Error);
+                return change.IsSuccess?NetworkCommandWire.TextReceipt(p.Id):Result<string>.Failure(change.Error);
             });
             if(!action.IsSuccess)throw new InvalidOperationException(action.Error.Message);
             ConfigureOverflowAdmission();

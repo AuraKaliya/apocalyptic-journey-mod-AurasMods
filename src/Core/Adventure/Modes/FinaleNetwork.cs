@@ -70,7 +70,7 @@ namespace Aura.Core.Adventure.Modes
                 var original=c.Payload;string member=c.Player.Id;
                 var staged=operations.StageNativeStep(netOwner!,tx,"ModeEnding."+original.Operation+"."+member,
                     ()=>ValidateFinale(c.Scope,member,original),()=>native!.AcceptFinale(member,original.Stage));
-                return staged.IsSuccess?Result<string>.Success(original.Operation):Result<string>.Failure(staged.Error);
+                return staged.IsSuccess?NetworkCommandWire.TextReceipt(original.Operation):Result<string>.Failure(staged.Error);
             });
             if(!register.IsSuccess)throw new InvalidOperationException(register.Error.Message);
         }

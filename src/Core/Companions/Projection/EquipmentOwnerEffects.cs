@@ -6,6 +6,7 @@ using Aura.Core.Api.Combat.Effects;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Networking;
 using Aura.Core.Api.Operations;
+using Aura.Core.Networking.Commands;
 using Aura.Core.Combat.Effects;
 using Newtonsoft.Json;
 using Witch.UI;
@@ -68,12 +69,12 @@ internal sealed partial class CompanionProjectionService
         RegisterCommand<SetImpact>("SetImpact",c=>CheckImpact(c.Scope,c.Player.Id,c.Payload),(stage,c)=>
         {
             var result=operations.StageMemory(authority!,stage,"gear-hit/"+c.Payload.Id,()=>CheckImpact(c.Scope,c.Player.Id,c.Payload),()=>{AcceptSetHit(c.Scope,c.Payload);MarkSetAdmission(c.Scope,c.Payload.Unit,c.AdmissionSequence);});
-            return result.IsSuccess?Result<string>.Success(c.Payload.Id):Result<string>.Failure(result.Error);
+            return result.IsSuccess?NetworkCommandWire.TextReceipt(c.Payload.Id):Result<string>.Failure(result.Error);
         });
         RegisterCommand<SetAnswer>("SetOwner",c=>CheckSetAnswer(c.Scope,c.Player.Id,c.Payload),(stage,c)=>
         {
             var result=operations.StageMemory(authority!,stage,"gear-prelude/"+c.Payload.Id,()=>CheckSetAnswer(c.Scope,c.Player.Id,c.Payload),()=>{AcceptSetAnswer(c.Scope,c.Payload);MarkSetAdmission(c.Scope,StateForSets(c.Scope).Requests[c.Payload.Id].Unit,c.AdmissionSequence);});
-            return result.IsSuccess?Result<string>.Success(c.Payload.Id):Result<string>.Failure(result.Error);
+            return result.IsSuccess?NetworkCommandWire.TextReceipt(c.Payload.Id):Result<string>.Failure(result.Error);
         });
     }
     private void MarkSetAdmission(ScopeRef scope,string unit,long order)
