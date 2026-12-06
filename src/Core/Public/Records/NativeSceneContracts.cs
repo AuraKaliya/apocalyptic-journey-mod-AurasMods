@@ -59,6 +59,9 @@ public sealed class RecordedNativeScene
     public int Version {get;internal set;}=1;
     public int Width {get;internal set;}public int Height {get;internal set;}
     public int HoldMilliseconds {get;internal set;}
+    /// <summary>Format 2 only. SHA-256 of the authorized battle camera PNG. Each indexed
+    /// native mesh projects into this image. Empty for format 1 and missing frames.</summary>
+    public string CameraColor {get;internal set;}="";
     public string ClearColor {get;internal set;}="";
     public IReadOnlyList<RecordedVisualPiece> Pieces {get;internal set;}=Array.Empty<RecordedVisualPiece>();
     public IReadOnlyList<string> Gaps {get;internal set;}=Array.Empty<string>();

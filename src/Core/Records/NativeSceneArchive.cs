@@ -62,7 +62,7 @@ internal sealed partial class AdventureRecordService
         {
             var view=service.store.Resolve(owner,record);var b=view.Book;
             if(!b.Observations.TryGetValue(observation,out var row)||row.Player!=owner||row.Kind!=RecordObservationKind.NativeScene||
-                row.AfterSequence>view.Info.LastSequence||row.Scene==null||row.Scene.Version!=1||
+                row.AfterSequence>view.Info.LastSequence||row.Scene==null||row.Scene.Version is not (1 or 2)||
                 !row.Scene.Pieces.Any(p=>(image?p.Texture:p.Geometry)==digest))
                 throw new FileNotFoundException("该本人视角和封存位置没有引用此画面原件。");
             return b.ReadVisual(digest);

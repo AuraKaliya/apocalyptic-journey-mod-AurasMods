@@ -676,7 +676,7 @@ flowchart TD
 
 ## 战斗记录、回放、视频与 AI 的输入输出
 
-实现 `Records.Adventure` 的记录服务同时提供 `IRecordNativeSceneApi` 读取接口。先用 `IRecordApi.GetLocalObservations` 找到该本人视角下的 `NativeScene` 样本，再以同一记录、观测 ID 与样本引用的摘要读取 `GetOriginalGeometry`、`GetOriginalTexturePng`。样本的时间、有效时长、原战斗物理身体与手牌、画布变换及明确缺口供回放和视频导出共用。视角未记录这份原件或封存后才到达时，读取返回原件不可用。[原生画面契约](../../src/Core/Public/Records/NativeSceneContracts.cs) · [录制与使用](原生战斗画面录制与回放.md)
+实现 `Records.Adventure` 的记录服务同时提供 `IRecordNativeSceneApi` 读取接口。先用 `IRecordApi.GetLocalObservations` 找到该本人视角下的 `NativeScene` 样本，再以同一记录、观测 ID 与样本引用的摘要读取 `GetOriginalGeometry`、`GetOriginalTexturePng`。样本的时间、有效时长、原战斗物理身体与手牌、画布变换及明确缺口供回放和视频导出共用。`RecordedNativeScene.Version` 缺省为 1，逐件读取原纹理。第二版的 `CameraColor` 是本人主相机实际画面的 SHA-256，每件索引的 `Texture` 与它相同，`Geometry` 记录该件的代表网格和投影 UV。第一版和缺段的 `CameraColor` 默认为空串。原生窗口或独立界面遮挡时只读回缺口原因。视角未记录这份原件或封存后才到达时，读取返回原件不可用。[原生画面契约](../../src/Core/Public/Records/NativeSceneContracts.cs) · [录制与使用](原生战斗画面录制与回放.md)
 
 已有的 `IReplayApi` 服务可通过 `IReplayPictureApi.GetCurrentPicture(session,width,height)` 读取当前已授权时间点。结果包括原观测身份、原生画面或战况面板、降级原因和可直接嵌入 Core 视图的 `ViewBitmap`。尺寸范围为 320×180 至 1920×1080。战斗录像前端和离线 AVI 使用同一取帧与渲染实现。独立面板可用 `new ViewComponent(key,bitmap,accessibleName)` 显示只读图像。[画面契约](../../src/Core/Public/Records/RenderedReplay.cs) · [预览与导出](原生战斗画面录制与回放.md#玩家预览和离线输出)
 

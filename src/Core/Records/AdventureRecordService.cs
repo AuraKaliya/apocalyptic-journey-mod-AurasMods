@@ -85,6 +85,7 @@ namespace Aura.Core.Records
         {
             if(closed)return;
             Safe(()=>{if(battle.HasValue)CloseBattle(battle.Value);if(adventure.HasValue)CloseAdventure(adventure.Value);});
+            ReleaseScene();
             recordPreferences?.Dispose();recordPreferences=null;
             journeyHooks?.Dispose();journeyHooks=null;CloseJourney();
             closed=true;transfers?.Dispose();transfers=null;companions.OriginalRecordSlot-=CaptureSlot;ClearTransfers();
@@ -132,6 +133,7 @@ namespace Aura.Core.Records
         private void CloseAdventure(ScopeRef scope)
         {
             if(!adventure.HasValue||!adventure.Value.Equals(scope))return;
+            ReleaseScene();
             StopJourney(true);
             if(Authority&&nativeOrigin&&active!=null){Append(Fact(RecordEventKind.AdventureClosed,"adventure/"+scope.InstanceId,"close"));DeliverClosure(active);FlushProjection();}
             active=null;adventure=null;battle=null;battleId="";currentRound="";lastMapLevel=null;begun.Clear();actionOrigins.Clear();wireCache.Clear();nativeOrigin=false;
@@ -152,6 +154,7 @@ namespace Aura.Core.Records
         private void CloseBattle(ScopeRef scope)
         {
             if(!battle.HasValue||!battle.Value.Equals(scope))return;
+            ReleaseScene();
             ResolveTransfers();ClearTransfers();
             foreach(var key in localBatches.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())localBatches.Remove(key);
             if(Authority&&nativeOrigin&&active!=null&&battleId.Length>0){Append(Fact(RecordEventKind.BattleClosed,"battle/"+battleId,"close"));FlushProjection();}

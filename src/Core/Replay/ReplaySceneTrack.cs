@@ -37,10 +37,12 @@ internal sealed class ReplaySceneTrack
     {
         if(row==null)return new[]{"该时点没有本视角的原生画面。"};
         var scene=row.Scene;
-        if(scene==null||scene.Version!=1||scene.Width<=0||scene.Height<=0||scene.Width>32768||scene.Height>32768||
+        if(scene==null||scene.Version is not (1 or 2)||scene.Width<=0||scene.Height<=0||scene.Width>32768||scene.Height>32768||
             scene.HoldMilliseconds<1||scene.HoldMilliseconds>1000)return new[]{"原生画面的格式或尺寸缺失。"};
         if(time<row.PresentationMilliseconds||time-row.PresentationMilliseconds>scene.HoldMilliseconds)return new[]{"距本视角的上一张原画面已超过其有效时间。"};
         if(scene.Gaps.Count>0)return scene.Gaps.ToArray();
+        if(scene.Version==2 && (scene.CameraColor?.Length!=64 || scene.Pieces.Any(p=>p.Texture!=scene.CameraColor)))
+            return new[]{"原生战斗相机的画面与物件索引不一致。"};
         return scene.Pieces.Count is <1 or >1400?new[]{"画面中有效原件数量异常。"}:Array.Empty<string>();
     }
     internal IEnumerable<string> Coverage(VideoRequest request)
@@ -64,6 +66,9 @@ internal sealed class ReplaySceneTrack
         long first=request.First,last=request.Last,start=request.Start,end=request.End;
         var segment=timeline.Segment(first)!;
         var times=new SortedSet<long>{start,end};
+        // The first frame is pinned to its requested step. A newer observation at
+        // that same timestamp can be visible on the next tick, even without a new sample.
+        if(start<end)times.Add(start+1);
         if(battles.TryGetValue(segment.BattleId,out var rows))
         {
             foreach(var o in rows)
@@ -81,6 +86,9 @@ internal sealed class ReplaySceneTrack
             long seq=time==start?first:time==end?last:timeline.SequenceAt(time,first,last);
             foreach(string reason in Gaps(At(segment,seq,time),time))reasons.Add(reason);
         }
+        // Two distinct endpoint steps can share the same clock. Position() still emits both.
+        if(start==end&&first!=last)
+            foreach(string reason in Gaps(At(segment,last,end),end))reasons.Add(reason);
         return reasons;
     }
 }

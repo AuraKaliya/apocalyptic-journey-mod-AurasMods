@@ -20,10 +20,13 @@ namespace Aura.Core.Records
         internal static RecordCoverage Coverage(RecordBook book,long head)
         {
             var gaps=new List<RecordGap>();long previous=0;
+            var battles=new Dictionary<string,(long First,long Last)>(StringComparer.Ordinal);
             var assigned=new HashSet<long>(book.Facts.Values.Select(x=>x.Fact).Where(f=>f.Sequence<=head&&f.Kind==RecordEventKind.AttributionResolved&&f.AttributionSourceSequence.HasValue)
                 .Select(f=>f.AttributionSourceSequence!.Value));
             foreach(var f in book.Facts.Values.Select(x=>x.Fact).Where(x=>x.Sequence<=head))
             {
+                if(!string.IsNullOrEmpty(f.BattleId))
+                    battles[f.BattleId]=(battles.TryGetValue(f.BattleId,out var span)?span.First:f.Sequence,f.Sequence);
                 if(f.Sequence>previous+1)gaps.Add(RecordBook.Gap(previous+1,f.Sequence-1,RecordGapKind.State,"This perspective has no authoritative events for the interval.",true));
                 if(f.Gap.HasValue&&(f.Gap!=RecordGapKind.Attribution||!assigned.Contains(f.Sequence)))gaps.Add(RecordBook.Gap(f.Sequence,f.Sequence,f.Gap.Value,f.Detail,
                     f.Gap==RecordGapKind.RoundStart||f.Gap==RecordGapKind.Storage||f.Kind==RecordEventKind.AdventureResumed&&f.Gap==RecordGapKind.State));
@@ -36,7 +39,23 @@ namespace Aura.Core.Records
                 gaps.Add(RecordBook.Gap(cp.Sequence,cp.Sequence,kind,"Unavailable in this perspective's checkpoint."));
             if(head>0)
             {
-                gaps.Add(RecordBook.Gap(1,head,RecordGapKind.Visual,"仅保存可见状态和有证据的变化，原生逐帧画面未采集。"));
+                // Several local samples (including an overlay) may share one fact. Only a battle
+                // with no samples at all has a sequence-wide gap. Resolve actual sample validity,
+                // obstruction and expiry on the presentation clock in ReplaySceneTrack.
+                var unobserved=new HashSet<string>(battles.Keys,StringComparer.Ordinal);
+                foreach(var row in book.Observations.Values)
+                {
+                    if(unobserved.Count==0)break;
+                    if(row.Kind==RecordObservationKind.NativeScene&&row.Scene!=null&&row.Player==book.Header.Perspective&&
+                        row.AdventureId==book.Header.Adventure&&!string.IsNullOrEmpty(row.BattleId)&&
+                        battles.TryGetValue(row.BattleId,out var range)&&row.AfterSequence>=range.First&&row.AfterSequence<=range.Last)
+                        unobserved.Remove(row.BattleId);
+                }
+                foreach(var id in unobserved)
+                {
+                    var range=battles[id];
+                    gaps.Add(RecordBook.Gap(range.First,range.Last,RecordGapKind.Visual,"这场战斗没有本视角的原生画面记录。"));
+                }
                 gaps.Add(RecordBook.Gap(1,head,RecordGapKind.Audio,"原生 AudioManager 的实际播放线索可查，完整输出混音及其他播放源未采集。"));
                 gaps.Add(RecordBook.Gap(1,head,RecordGapKind.Random,"有回执的 Core 随机流可查，未暴露的宿主随机输入不可重建。"));
                 foreach(var cue in book.Observations.Values.Where(o=>o.AfterSequence<=head&&o.Media!=null&&!o.Media.Resolvable))

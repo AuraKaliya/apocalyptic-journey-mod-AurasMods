@@ -167,11 +167,21 @@ internal sealed class NativeReplayRenderer : IDisposable
         GL.PushMatrix();
         try
         {
-            commands.SetRenderTarget(target);commands.SetViewport(new Rect(0,0,vw,vh));commands.ClearRenderTarget(true,true,ColorOf(scene.ClearColor));
-            commands.SetGlobalVector(ScreenInfo,new Vector4(vw,vh,1+1f/vw,1+1f/vh));
-            foreach(var piece in DrawOrder(scene))Add(commands,piece);
-            commands.SetGlobalVector(Eye,eye);commands.SetGlobalVector(ScreenInfo,screen);
-            Graphics.ExecuteCommandBuffer(commands);
+            if (scene.Version==2)
+            {
+                var original=OriginalTexture(scene.Pieces[0]);
+                if (original.width!=scene.Width || original.height!=scene.Height)
+                    throw new InvalidDataException("本人原战斗画面的像素尺寸与归档不符。");
+                Graphics.Blit(original,target);
+            }
+            else
+            {
+                commands.SetRenderTarget(target);commands.SetViewport(new Rect(0,0,vw,vh));commands.ClearRenderTarget(true,true,ColorOf(scene.ClearColor));
+                commands.SetGlobalVector(ScreenInfo,new Vector4(vw,vh,1+1f/vw,1+1f/vh));
+                foreach(var piece in DrawOrder(scene))Add(commands,piece);
+                commands.SetGlobalVector(Eye,eye);commands.SetGlobalVector(ScreenInfo,screen);
+                Graphics.ExecuteCommandBuffer(commands);
+            }
             if(vw!=w||vh!=h)
             {
                 if(black.Length!=w*h){black=new Color32[w*h];Array.Fill(black,new Color32(0,0,0,255));}
