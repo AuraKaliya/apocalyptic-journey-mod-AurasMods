@@ -267,6 +267,7 @@ namespace Aura.Core.Hosting.Modules
         {
             Diagnostics.AttachNativeLogs();
             Cards.AttachNative();
+            Workshop.AttachBlueprints(Scopes,Cards,Careers,NetworkActions,Choices,Projections);
             Careers.Attach();Familiars.Attach();
             CardWallets.AttachNative();
             CheckedPrizes.AttachNative();
@@ -274,7 +275,7 @@ namespace Aura.Core.Hosting.Modules
             Simulation.AttachNative(new NativeSimulationSource(Cards.Bind(host), Cards.GetBattleCardId, scope => Registrations.HasHook(scope,
                 CombatEffectPoints.DamageInput, CombatEffectPoints.DamageApplication, CombatEffectPoints.DamageSettled,
                 CombatEffectPoints.HealSettled, CombatEffectPoints.BuffSettled, CombatEffectPoints.ActionSettled, CombatEffectPoints.UnitRetired,
-                CombatCardPoints.PlayInput, CombatCardPoints.Played, CombatCardPoints.EffectStarted, CombatCardPoints.EffectResolved)));
+                CombatCardPoints.PlayInput, CombatCardPoints.Played, CombatCardPoints.EffectStarted, CombatCardPoints.EffectResolved),Careers.CanUseBaseWorkshopPrices));
         }
 
         internal void Close()

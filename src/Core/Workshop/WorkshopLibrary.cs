@@ -174,7 +174,7 @@ namespace Aura.Core.Workshop
             var prior = releases[key] as JObject;
             if (prior != null && (long?)prior["draftRevision"] == document.Revision.Value)
                 return Result<PublishedResourceRef>.Success(IndexedRelease(prior).Identity);
-            var prepared = WorkPublication.Prepare(read.Value, version, provider, Lookup, catalog.ResourceStore.Dependency);
+            var prepared = WorkPublication.Prepare(read.Value, version, provider, Lookup, catalog.ResourceStore.Dependency, StatusSource);
             if (!prepared.IsSuccess) return Result<PublishedResourceRef>.Failure(prepared.Error);
             var item = prepared.Value.Item;
             if (prior != null)

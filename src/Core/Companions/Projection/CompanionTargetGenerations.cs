@@ -48,7 +48,7 @@ namespace Aura.Core.Companions
         }
         private void RefreshCardTargets(ScopeRef battle)
         {
-            if(native is not NativeCompanions bridge||(actionTables.Count==0&&!cardRules.Values.Any(r=>UsesTarget(r.Spec.Kind))&&FamiliarHitTargets?.Invoke()!=true))return;
+            if(native is not NativeCompanions bridge||(actionTables.Count==0&&!cardRules.Values.Any(r=>UsesTarget(r.Spec.Kind))&&FamiliarHitTargets?.Invoke()!=true&&NeedsWorkshopBodies?.Invoke()!=true))return;
             var state=snapshot(battle);if(!state.IsSuccess)return;
             var seen=new HashSet<string>(StringComparer.Ordinal);
             foreach(var live in state.Value.Units.Where(u=>!u.Dead&&u.CurHp>0))
@@ -58,6 +58,9 @@ namespace Aura.Core.Companions
             {cardTargets.Remove(k);dirty=true;}
         }
         internal Func<bool>? FamiliarHitTargets;
+        internal Func<bool>? NeedsWorkshopBodies;
+        internal string WorkshopBody(ScopeRef scope,StatusManager target)=>target.fatherObject is OtherObj?TargetToken(scope,target):OriginalPlayerBodyStamp(scope,target);
+        internal string WorkshopWriter(StatusManager target)=>NativeIntentOwner(target);
         internal string FamiliarHitTarget(ScopeRef battle,StatusManager target)=>TargetToken(battle,target);
         private void AcceptCardTarget(ScopeRef battle,string instance,string? json)
         {

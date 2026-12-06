@@ -19,6 +19,13 @@ namespace AuraTools.Presentation
         private void DrawGraph(List<ViewComponent> rows)
         {
             var content = draft!.Content;
+            if (content.Blueprint != null)
+            {
+                DrawBlueprint(rows);
+                DrawPreview(rows);
+                return;
+            }
+            if (workshop is IWorkshopBlueprintApi) rows.Add(Button("Blueprint", "用完整节点库编辑"));
             var selected = content.Nodes.FirstOrDefault(n => n.Id == selectedNode);
             foreach (var node in content.Nodes)
             {
@@ -47,6 +54,11 @@ namespace AuraTools.Presentation
                 rows.Add(Row("Links", Button("Connect", "连接到 in"), Button("Disconnect", "断开 next"),
                     Button("DeleteNode", "删除节点")));
             }
+            DrawPreview(rows);
+        }
+        private void DrawPreview(List<ViewComponent> rows)
+        {
+            var content = draft!.Content;
             rows.Add(Input("PreviewTarget", previewTarget, "试算目标 ID"));
             rows.Add(Input("KnownRandom", knownTargets, "已知随机目标 ID，依次用逗号隔开"));
             rows.Add(Row("TargetSource", Button("SampleEnemy", "练习敌人"), Button("SampleAlly", "练习伙伴"), Button("LoadTargets", "读取本场目标")));
@@ -55,7 +67,8 @@ namespace AuraTools.Presentation
                     Button("Random/" + i, "加入随机序列", previewUnits[i].Side == VisibleSide.Enemy && previewUnits[i].Active)));
             rows.Add(Row("Preview", Button("PreviewExample", "练习目标试算"), Button("PreviewBattle", "当前战斗试算")));
             rows.Add(Row("PreviewTiming", Enum.GetValues(typeof(WorkTrigger)).Cast<WorkTrigger>().Select(t =>
-                Button("Timing/" + t, "试算" + TriggerName(t), previewTrigger != t && content.Nodes.Any(n => n.Kind == WorkNodeKind.Start && n.Trigger == t))).ToArray()));
+                Button("Timing/" + t, "试算" + TriggerName(t), previewTrigger != t && (content.Blueprint != null ?
+                    content.Blueprint.Nodes.Any(n => n.TypeId == "entry." + t) : content.Nodes.Any(n => n.Kind == WorkNodeKind.Start && n.Trigger == t)))).ToArray()));
         }
 
         private static string NodeName(WorkNodeKind kind) => kind switch
@@ -64,6 +77,7 @@ namespace AuraTools.Presentation
         private Result<Unit> EditGraph(string key, string value)
         {
             var c = draft!.Content;
+            if (key == "Blueprint" || key.StartsWith("B/", StringComparison.Ordinal)) return EditBlueprint(key, value);
             var selected = c.Nodes.FirstOrDefault(n => n.Id == selectedNode);
             if (key.StartsWith("Entry/", StringComparison.Ordinal) || key.StartsWith("Timing/", StringComparison.Ordinal))
             {

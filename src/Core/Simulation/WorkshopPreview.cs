@@ -22,6 +22,11 @@ namespace Aura.Core.Simulation
             var rules = (BattleRules)source.Boundary;
             if (!Enum.IsDefined(typeof(WorkTrigger), trigger))
                 return Result<SimulationStep>.Failure(CoreErrorCode.InvalidInput, "触发时点无效。");
+            if(trigger==WorkTrigger.Use&&rules.WorkUseCount.HasValue&&rules.Work?.BaseWorkPrices!=true)
+                return Result<SimulationStep>.Success(new SimulationStep(0,source,Array.Empty<SimulationDelta>(),Array.Empty<string>(),
+                    new SimulationGap("WorkPrice","快照未证明该草稿在当前职业、难度与改费声明下的资格门槛和实际扣费。")));
+            if (compiled.Blueprint != null)
+                return BlueprintPreview.Run(draft, compiled, source, trigger, target, knownRandomTargets);
             var requiredTarget = compiled.TargetFor(trigger);
             var rule = CardRule.Read(compiled.Script(trigger), requiredTarget, false, 1, null);
             if (trigger != WorkTrigger.Use)
@@ -52,11 +57,13 @@ namespace Aura.Core.Simulation
             if (requiredTarget == SimulationTarget.Selected && source.Units.Any(u => u.InstanceId != source.ActorUnitId && !u.SelectableByCard.HasValue))
                 return Result<SimulationStep>.Success(new SimulationStep(0, source, Array.Empty<SimulationDelta>(), Array.Empty<string>(),
                     new SimulationGap("Target", "快照缺少原生可选目标证据。")));
-            var draftCard = new VisibleHandCard(card, draft.Resource.ToString(), draft.Content.Name, draft.Content.Cost,
-                draft.Content.Cost, true, requiredTarget, legalTargets: requiredTarget == SimulationTarget.Selected ? eligible : null);
+            if(!rules.Units.TryGetValue(source.ActorUnitId,out var actor))return Result<SimulationStep>.Failure(CoreErrorCode.SourceUnavailable,"使用者身体缺失。");
+            var price=BlueprintBattleFacts.BasePrice(draft.Content.Cost,actor);
+            var draftCard = new VisibleHandCard(card, draft.Resource.ToString(), draft.Content.Name, price.Threshold,
+                price.Debit, true, requiredTarget, legalTargets: requiredTarget == SimulationTarget.Selected ? eligible : null);
             var isolated = new IsolatedBattle(new BattleSnapshot(source.Battle, source.Player, source.Revision, source.ActorUnitId,
                 source.CanPlay, source.Power, source.DrawCount, source.DiscardCount, source.Hand.Concat(new[] { draftCard }), source.Units,
-                new BattleRules(this, rules.Strength, rules.Perceive, rules.FriendlyShieldFactor, cards, rules.Units, rules.WorkUseCount)));
+                new BattleRules(this, rules.Strength, rules.Perceive, rules.FriendlyShieldFactor, cards, rules.Units, rules.WorkUseCount, rules.Work)));
             var actions = isolated.Candidates().Where(a => a.CardInstance == card).ToArray();
             var action = actions.FirstOrDefault(a => requiredTarget != SimulationTarget.Selected || target == null || a.TargetInstance == target);
             if (action == null) return Result<SimulationStep>.Failure(CoreErrorCode.InvalidInput, "当前费用、行动窗口或所选目标不允许打出该草稿。");
@@ -72,7 +79,8 @@ namespace Aura.Core.Simulation
                 new VisibleUnit("ally", "练习伙伴", VisibleSide.Ally, 6, 10, 0, true, selectableByCard: true) };
             var empty = new Dictionary<string, float>();
             var rules = new BattleRules(this, 0, 0, 1, new Dictionary<string, CardRule>(),
-                units.ToDictionary(u => u.InstanceId, u => new UnitRule(u.Side == VisibleSide.LocalPlayer, empty, empty, null)), 1);
+                units.ToDictionary(u => u.InstanceId, u => new UnitRule(u.Side == VisibleSide.LocalPlayer, empty, empty, null)), 1,
+                new BlueprintBattleFacts(3,true,1,1,new[]{"target"},new[]{"author","ally"},true));
             return new BattleSnapshot(battle, access.LocalPlayer, new Revision(0), "author", true, Math.Max(3, cost), 0, 0,
                 Array.Empty<VisibleHandCard>(), units, rules);
         }

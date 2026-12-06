@@ -25,9 +25,9 @@ namespace Aura.Core.Combat.Cards
             if(final!=null&&final.Zone!=CardZone.Removed)return false;
             removedInstances[physical]=data;return true;
         }
-        private bool BurnEncounterHand(string physical,DataConfig data)
+        private bool BurnEncounterHand(string physical,DataConfig data,bool internalBurn=false)
         {
-            var card=ControlById(physical);if(card==null||card.hasDone||card.Tags.Contains("Froze"))return false;
+            var card=ControlById(physical);if(card==null||card.hasDone||!internalBurn&&card.Tags.Contains("Froze"))return false;
             var deck=FightCardManager.Instance.FightcardList;
             var original=roster.ToArray();
             int intended=Array.FindIndex(original,s=>s.Id==physical),first=deck.FindIndex(d=>ReferenceEquals(d,data));
@@ -36,7 +36,7 @@ namespace Aura.Core.Combat.Cards
                 // Native InternalBurning removes the first identical reference. Put the accepted physical slot there for this synchronous call.
                 deck.RemoveAt(intended);deck.Insert(first,data);var held=roster[intended];roster.RemoveAt(intended);roster.Insert(first,held);
             }
-            try{card.Burning();}
+            try{if(internalBurn)card.InternalBurning();else card.Burning();}
             finally
             {
                 if(intended>=0&&first>=0&&first!=intended)
@@ -49,7 +49,8 @@ namespace Aura.Core.Combat.Cards
                 }
             }
             var final=Read(world.Player).Find(physical);
-            if(!card.hasDone||final!=null&&final.Zone!=CardZone.Removed)return false;
+            if(!card.hasDone)return false;
+            if(final!=null&&final.Zone!=CardZone.Removed)return internalBurn&&final.Zone!=CardZone.Hand;
             removedInstances[physical]=data;return true;
         }
     }

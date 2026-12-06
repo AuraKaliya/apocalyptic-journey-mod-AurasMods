@@ -14,21 +14,27 @@ namespace Aura.Core.Workshop
     internal sealed class WorkCompilation
     {
         internal readonly List<WorkDiagnostic> Diagnostics = new List<WorkDiagnostic>();
+        internal Graph.CustomCardCompilation? Blueprint;
+        internal bool BlueprintTargeted;
         private readonly Dictionary<WorkTrigger, List<WorkNode>> routes = new Dictionary<WorkTrigger, List<WorkNode>>();
         internal void Reject(string path, string message) => Diagnostics.Add(new WorkDiagnostic(path, message));
 
-        internal bool Has(WorkTrigger trigger) => routes.ContainsKey(trigger);
+        private static string ScriptField(WorkTrigger trigger) => trigger switch
+        { WorkTrigger.Draw => "DrawScript", WorkTrigger.Discard => "DropScript", _ => "UseScript" };
+        internal bool Has(WorkTrigger trigger) => Blueprint?.Scripts.ContainsKey(ScriptField(trigger)) ?? routes.ContainsKey(trigger);
         internal void Add(WorkTrigger trigger, List<WorkNode> effects) => routes.Add(trigger, effects);
         private IReadOnlyList<WorkNode> Route(WorkTrigger trigger) => routes.TryGetValue(trigger, out var effects) ? effects : Array.Empty<WorkNode>();
         internal SimulationTarget TargetFor(WorkTrigger trigger)
         {
+            if (Blueprint != null) return trigger == WorkTrigger.Use && BlueprintTargeted ? SimulationTarget.Selected : SimulationTarget.Self;
             var effects = Route(trigger);
             if (effects.Any(n => n.Target == SimulationTarget.Selected)) return SimulationTarget.Selected;
             return effects.Any(n => n.Target == SimulationTarget.RandomEnemy) ? SimulationTarget.RandomEnemy : SimulationTarget.Self;
         }
 
         // Only literal commands produced by the typed graph cross into the native command interpreter.
-        internal string Script(WorkTrigger trigger) => string.Join(";", Route(trigger).Select(effect =>
+        internal string Script(WorkTrigger trigger) => Blueprint != null ? Blueprint.Scripts.GetValueOrDefault(ScriptField(trigger), "") :
+            string.Join(";", Route(trigger).Select(effect =>
         {
             string selector = effect.Target switch { SimulationTarget.Self => "Self", SimulationTarget.RandomEnemy => "AllRandomTarget1", _ => "Target" };
             string method = effect.Kind switch { WorkNodeKind.Shield => "ChangeDefence", WorkNodeKind.Heal => "ChangeHp", _ => "Damage" };
@@ -44,7 +50,8 @@ namespace Aura.Core.Workshop
             Enum.IsDefined(typeof(SimulationTarget), node.Target) && node.Amount >= 0 && node.Amount <= 9999;
 
         internal static WorkCompilation Compile(WorkKind kind, WorkContent content,
-            Func<string, string, IReadOnlyList<WorkNode>?> scheme, Func<PublishedResourceRef, Result<PublishedResource>> resolve)
+            Func<string, string, IReadOnlyList<WorkNode>?> scheme, Func<PublishedResourceRef, Result<PublishedResource>> resolve,
+            Func<string, string?>? statusSource = null)
         {
             var result = new WorkCompilation();
             if (string.IsNullOrWhiteSpace(content.Name) || content.Name.Length > 128)
@@ -65,6 +72,7 @@ namespace Aura.Core.Workshop
             if (kind == WorkKind.PixelEmoji)
             {
                 if (content.Art == null) result.Reject("art", "表情至少需要一帧。");
+                if (content.Blueprint != null) result.Reject("blueprint", "表情无法发布卡牌流程。");
                 return result;
             }
             if (string.IsNullOrWhiteSpace(content.Description) || content.Description.Length > 2048)
@@ -75,6 +83,17 @@ namespace Aura.Core.Workshop
                 content.GameIcon.Length > 256 || content.GameIcon.Any(char.IsControl) || System.IO.Path.HasExtension(content.GameIcon) ||
                 !GameMedia.TryResolveAddress("game:sprite/" + content.GameIcon, out _, out _)))
                 result.Reject("gameIcon", "请选择游戏 Icon 目录中的卡图。");
+            if (content.Blueprint != null)
+            {
+                if (content.Nodes == null || content.Edges == null || content.Nodes.Count != 0 || content.Edges.Count != 0)
+                    result.Reject("blueprint", "卡牌只能包含一张执行图。");
+                var graph = Graph.BlueprintPalette.Compile(content.Blueprint, statusSource ?? (_ => null));
+                result.Blueprint = graph;
+                result.BlueprintTargeted = content.Blueprint.Targeted;
+                foreach (var issue in graph.Issues)
+                    result.Reject("blueprint." + issue.NodeId + (issue.PortId == "" ? "" : "." + issue.PortId), issue.Message);
+                return result;
+            }
             if (content.Nodes == null || content.Edges == null || content.Nodes.Count > 128 || content.Edges.Count > 128 ||
                 content.Nodes.Any(n => n == null) || content.Edges.Any(e => e == null))
             { result.Reject("graph", "节点和连线清单无效，或超过各 128 项的上限。"); return result; }

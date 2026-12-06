@@ -91,6 +91,7 @@ namespace Aura.Core.Workshop
                 };
                 if (content.Art.PlayOnce) result["art"]!["playOnce"] = true;
             }
+            if (content.Blueprint != null) result["blueprint"] = Graph.BlueprintFormat.Write(content.Blueprint, canonical);
             return result;
         }
 
@@ -135,6 +136,7 @@ namespace Aura.Core.Workshop
                     From = RequiredText(e, "from"), To = RequiredText(e, "to"),
                     Output = OptionalText(e, "output", "next"), Input = OptionalText(e, "input", "in")
                 }).ToList();
+                if (body["blueprint"] is JToken graph) content.Blueprint = Graph.BlueprintFormat.Read(graph);
             }
             if (body["dependencies"] != null) content.Dependencies = Array(body, "dependencies").Select(Reference).ToList();
             if (body["art"] is JToken art)

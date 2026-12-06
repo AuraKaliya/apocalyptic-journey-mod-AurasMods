@@ -8,7 +8,7 @@ using Aura.Core.Api.Simulation;
 
 namespace Aura.Core.Simulation
 {
-    internal enum SimEffectKind { Damage, Shield, Heal }
+    internal enum SimEffectKind { Damage, Shield, Heal, TrueDamage }
     internal readonly struct SimEffect
     {
         internal readonly SimEffectKind Kind;
@@ -94,18 +94,40 @@ namespace Aura.Core.Simulation
             return new UnitRule(Player,values,Filters,Gap,AfterAttack);
         }
     }
+    internal sealed class BlueprintBattleFacts
+    {
+        internal static (int Threshold,int Debit) BasePrice(int cost,UnitRule actor)
+        {
+            int threshold=Math.Max(0,checked((int)(cost*actor.Get("CardCost",1))));
+            return (threshold,Math.Min(threshold,4));
+        }
+        internal readonly int MaxEnergy;
+        internal readonly bool BaseWorkPrices;
+        internal readonly bool? TrueIgnoresShield;
+        internal readonly float PlayerHealthGain, PlayerHeal;
+        internal readonly string[] Enemies, Friends;
+        internal BlueprintBattleFacts(int maxEnergy, bool? trueIgnoresShield, float playerHealthGain, float playerHeal,
+            IEnumerable<string> enemies, IEnumerable<string> friends,bool baseWorkPrices=false)
+        {
+            MaxEnergy=maxEnergy; TrueIgnoresShield=trueIgnoresShield; PlayerHealthGain=playerHealthGain; PlayerHeal=playerHeal;
+            Enemies=enemies.ToArray(); Friends=friends.ToArray();BaseWorkPrices=baseWorkPrices;
+        }
+    }
     internal sealed class BattleRules
     {
         internal readonly object Issuer;
         internal readonly int Strength, Perceive;
         internal readonly float FriendlyShieldFactor;
         internal readonly int? WorkUseCount;
+        internal readonly BlueprintBattleFacts? Work;
         internal readonly IReadOnlyDictionary<string, CardRule> Cards;
         internal readonly IReadOnlyDictionary<string, UnitRule> Units;
         internal BattleRules(object issuer, int strength, int perceive, float friendlyShieldFactor, IReadOnlyDictionary<string,CardRule> cards,
-            IReadOnlyDictionary<string,UnitRule> units, int? workUseCount = null)
-        { Issuer = issuer; Strength = strength; Perceive = perceive; FriendlyShieldFactor = friendlyShieldFactor; Cards = cards; Units = units; WorkUseCount = workUseCount; }
-        internal BattleRules WithUnits(Dictionary<string,UnitRule> units) => new BattleRules(Issuer, Strength, Perceive, FriendlyShieldFactor, Cards, units, WorkUseCount);
+            IReadOnlyDictionary<string,UnitRule> units, int? workUseCount = null, BlueprintBattleFacts? work = null)
+        { Issuer = issuer; Strength = strength; Perceive = perceive; FriendlyShieldFactor = friendlyShieldFactor; Cards = cards; Units = units;
+          WorkUseCount = workUseCount; Work=work; }
+        internal BattleRules WithUnits(Dictionary<string,UnitRule> units) => new BattleRules(Issuer, Strength, Perceive, FriendlyShieldFactor,
+            Cards, units, WorkUseCount, Work);
     }
 
     internal sealed class IsolatedBattle
@@ -140,8 +162,8 @@ namespace Aura.Core.Simulation
             return Resolve(rules.Cards[card.InstanceId], card.DefinitionId, action.TargetInstance, random, card);
         }
 
-        internal Result<SimulationStep> Trigger(string definition, CardRule rule, IReadOnlyList<string> random) =>
-            Resolve(rule, definition, null, random, null);
+        internal Result<SimulationStep> Trigger(string definition, CardRule rule, IReadOnlyList<string> random, string? target = null) =>
+            Resolve(rule, definition, target, random, null);
 
         private Result<SimulationStep> Resolve(CardRule rule, string definition, string? targetInstance, IReadOnlyList<string> random, VisibleHandCard? played)
         {
@@ -178,6 +200,12 @@ namespace Aura.Core.Simulation
                     int hp=target.Health, shield=target.Shield;
                     switch(effect.Kind)
                     {
+                        case SimEffectKind.TrueDamage:
+                            if (rules.Work?.TrueIgnoresShield is not bool bypass) return Gap("TrueDamage", "快照缺少真实伤害类型的破盾规则。");
+                            int originalTrue = RoundNative(effect.Amount * actor.Get("TruePercentDamage", 1));
+                            var trueGap = ApplyHit(id, definition, "True", originalTrue, bypass, units, factors);
+                            if (trueGap != null) return Gap(trueGap.Operation, trueGap.Reason);
+                            continue;
                         case SimEffectKind.Damage:
                             int hit=RoundNative((effect.Amount*actor.Get("PercentDamage",1)+actor.Get("DefaultDamage",0))*
                                 (actor.Player?1f+rules.Strength*.03f:1f));
@@ -198,9 +226,11 @@ namespace Aura.Core.Simulation
                                 (1f+rules.Perceive*.04f)*(defence.Player?rules.FriendlyShieldFactor:1f)));
                             break;
                         case SimEffectKind.Heal:
-                            if(defence.Player || defence.Get("ConversionRate",0)!=0)
+                            if(defence.Player && rules.Work==null || defence.Get("ConversionRate",0)!=0)
                                 return Gap("Heal","Player healing modifiers or overheal conversion require their native rule.");
-                            hp=(int)Math.Min(target.MaxHealth,(long)hp+RoundNative(effect.Amount*defence.Get("HealMultiplier",1)));
+                            int baseHeal=checked((int)(effect.Amount*defence.Get("HealMultiplier",1)));
+                            int healed=defence.Player?checked((int)Math.Round(baseHeal*rules.Work!.PlayerHeal,MidpointRounding.ToEven)):baseHeal;
+                            hp=(int)Math.Min(target.MaxHealth,(long)hp+healed);
                             break;
                     }
                     units[id]=target.With(hp,shield);

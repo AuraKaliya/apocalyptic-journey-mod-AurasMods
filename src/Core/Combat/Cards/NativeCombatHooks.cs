@@ -167,9 +167,9 @@ namespace Aura.Core.Combat.Cards
                 for(int i=Math.Max(0,a.DelayedCount);i<queue.Count;i++)
                 {
                     var entry=queue[i];if(!ReferenceEquals(entry.Item1,a.Item.dataConfig))continue;
-                    var action=entry.Item2;pendingVisualSteps++;
+                    var action=entry.Item2;var originalExecutor=a.Item.scriptExecutor;pendingVisualSteps++;
                     queue[i]=(entry.Item1,()=>{if(!ReferenceEquals(current,h)||!h.world.Current.Equals(p.Battle.Scope)){action();return;}
-                        var prior=h.world.StartEffect(p);try{action();h.world.Resolved(p);}finally{
+                        var prior=h.world.StartEffect(p);try{h.BlueprintDelay(p,originalExecutor,action);h.world.Resolved(p);}finally{
                             h.world.EndEffect(prior);if(--pendingVisualSteps==0)h.world.EndVisual(p);}});
                 }
             try{h.world.Finish(p);}finally{if(pendingVisualSteps==0||!p.Finished)h.world.EndVisual(p);}

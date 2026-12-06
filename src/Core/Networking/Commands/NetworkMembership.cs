@@ -58,6 +58,7 @@ namespace Aura.Core.Networking.Commands
         internal event Action<NetworkPeerMessage>? ConsistencyReceived;
         internal event Action<NetworkPeerMessage>? PresentationReceived;
         internal event Action<NetworkPeerMessage>? RecordWindowReceived;
+        internal event Action<NetworkPeerMessage>? WorkshopReceived;
 
         private void Deliver<T>(Action<T>? listeners, T value)
         {
@@ -137,8 +138,16 @@ namespace Aura.Core.Networking.Commands
         internal Result<Unit> SendConsistency(string targetMember, string payload) => SendPeer("consistency", targetMember, payload);
         internal Result<Unit> SendPresentation(string targetMember, string payload) => SendPeer("presentation", targetMember, payload);
         internal Result<Unit> SendRecordWindow(string target,string payload)=>SendPeer("records",target,payload);
+        internal Result<Unit> SendWorkshop(string target,string payload)=>SendPeer("workshop",target,payload);
+        internal string WorkshopBattleToken(ScopeRef scope)
+        {
+            var membership=CurrentMembership;
+            if(!membership.Connected||!scopes.IsLive(scope)||scope.Kind!=Aura.Core.Api.Hosting.ScopeKind.Battle)return "";
+            if(membership.IsHost)return ScopeToken(membership.RoomId,scope);
+            return bindings.TryGetValue(scope.Kind,out var pair)&&pair.Local.Equals(scope)?pair.Token:"";
+        }
         private void DeliverPeer(string channel, string sender, string payload) =>
-            Deliver(channel switch{"consistency"=>ConsistencyReceived,"presentation"=>PresentationReceived,"records"=>RecordWindowReceived,_=>null},
+            Deliver(channel switch{"consistency"=>ConsistencyReceived,"presentation"=>PresentationReceived,"records"=>RecordWindowReceived,"workshop"=>WorkshopReceived,_=>null},
                 new NetworkPeerMessage(CurrentMembership,sender,payload));
         private Result<Unit> SendPeer(string channel, string targetMember, string payload)
         {

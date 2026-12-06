@@ -102,6 +102,9 @@ namespace Aura.Core.Combat.Careers
             }
             return result;
         }
+        internal bool CanUseBaseWorkshopPrices(ScopeRef scope)=>DifficultyQuoteReady(scope)&&
+            (!personalDifficulties.TryGetValue(scope,out var seat)||seat.Prices.Length==0)&&
+            !active.Values.Any(a=>a.Pricing!=null&&a.PricingOwner?.IsActive==true&&a.Battle.Equals(scope)&&Live(a));
         internal ICareerBoardApi BindBoard(SessionAccess access)=>new BoardReader(this,access);
         internal event Action<ScopeRef,StatusManager,string,string,string,string,string,string>? OriginalTextWritten;
         private void NoteBoardWrite(ScopeRef scope,StatusManager body,string career,string field,string before,string after)

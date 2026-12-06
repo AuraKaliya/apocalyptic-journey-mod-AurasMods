@@ -49,6 +49,7 @@ namespace Aura.Core.Workshop
         {
             authorChanged?.Invoke(); authorChanged = null;
             CloseEmoji();
+            runningBlueprints?.Dispose(); runningBlueprints = null;
             catalog.ResourcesChanged -= ProjectEffective;
             catalog.ClearWorkCards();
             schemes.Clear();
@@ -154,7 +155,13 @@ namespace Aura.Core.Workshop
                 });
         }
 
-        private WorkCompilation Compile(WorkDraft draft) => WorkCompiler.Compile(draft.Kind, draft.Content, Lookup, catalog.ResourceStore.Dependency);
+        private string? StatusSource(string id)
+        {
+            if (!catalog.NativeGame) return null;
+            try { return runningBlueprints?.Careers.OpeningBuffVersion(id) ?? catalog.OpeningSource(DataType.Buff, id); }
+            catch (InvalidOperationException) { return null; }
+        }
+        private WorkCompilation Compile(WorkDraft draft) => WorkCompiler.Compile(draft.Kind, draft.Content, Lookup, catalog.ResourceStore.Dependency, StatusSource);
 
         private Result<Unit> CheckDraft(SessionAccess access, WorkDraft draft)
         {

@@ -59,6 +59,8 @@ namespace Aura.Core.Api.Workshop
         public int Rarity { get; set; } = 1;
         public List<WorkNode> Nodes { get; set; } = new List<WorkNode>();
         public List<WorkEdge> Edges { get; set; } = new List<WorkEdge>();
+        /// <summary>A typed blueprint has its own nodes and ports. Clear the simple Nodes and Edges collections when adopting one.</summary>
+        public WorkBlueprint? Blueprint { get; set; }
         public PixelArt? Art { get; set; }
         public List<PublishedResourceRef> Dependencies { get; set; } = new List<PublishedResourceRef>();
     }

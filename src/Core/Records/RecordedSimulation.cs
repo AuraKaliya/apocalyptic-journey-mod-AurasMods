@@ -20,7 +20,8 @@ namespace Aura.Core.Records
                 format=1,scope=snapshot.Battle.InstanceId,generation=snapshot.Battle.Generation,player=snapshot.Player.Id,
                 revision=snapshot.Revision.Value,actor=snapshot.ActorUnitId,playable=snapshot.CanPlay,power=snapshot.Power,
                 draw=snapshot.DrawCount,discard=snapshot.DiscardCount,hand=snapshot.Hand,units=snapshot.Units,
-                strength=rules.Strength,perceive=rules.Perceive,shield=rules.FriendlyShieldFactor,
+                strength=rules.Strength,perceive=rules.Perceive,shield=rules.FriendlyShieldFactor,workUseCount=rules.WorkUseCount,
+                work=rules.Work is BlueprintBattleFacts w ? new {w.MaxEnergy,w.TrueIgnoresShield,w.PlayerHealthGain,w.PlayerHeal,w.Enemies,w.Friends,w.BaseWorkPrices} : null,
                 cards=rules.Cards.ToDictionary(p=>p.Key,p=>new {script=p.Value.Script,retain=p.Value.Retain,repeats=p.Value.Repeats,gap=p.Value.Gap,
                     effects=p.Value.Effects.Select(e=>new {kind=(int)e.Kind,target=(int)e.Target,amount=e.Amount,selection=e.Selection})}),
                 unitRules=rules.Units.ToDictionary(p=>p.Key,p=>new {player=p.Value.Player,values=p.Value.Values,filters=p.Value.Filters,gap=p.Value.Gap,
@@ -52,7 +53,13 @@ namespace Aura.Core.Records
                 (int)Field(u,"Health"),(int)Field(u,"MaxHealth"),(int)Field(u,"Shield"),(bool)Field(u,"Active"),
                 Field(u,"Buffs").Select(b=>new VisibleBuff(S(b,"Id"),(int)Field(b,"Stacks"))),(bool?)u["SelectableByCard"]));
             var scope=new ScopeRef(ScopeKind.Battle,S(data,"scope"),(int)Field(data,"generation"),OwnerRef.System);
-            var rules=new BattleRules(issuer,(int)Field(data,"strength"),(int)Field(data,"perceive"),(float)Field(data,"shield"),cards,unitRules);
+            BlueprintBattleFacts? work=null;
+            if(data["work"] is JObject w)
+                work=new BlueprintBattleFacts((int)Field(w,"MaxEnergy"),(bool?)w["TrueIgnoresShield"],(float)Field(w,"PlayerHealthGain"),
+                    (float)Field(w,"PlayerHeal"),Field(w,"Enemies").ToObject<string[]>()!,Field(w,"Friends").ToObject<string[]>()!,(bool?)w["BaseWorkPrices"]==true);
+            int? workUseCount=(int?)data["workUseCount"];
+            if(workUseCount is <0 or >64)throw new InvalidDataException("Invalid archived workshop play count.");
+            var rules=new BattleRules(issuer,(int)Field(data,"strength"),(int)Field(data,"perceive"),(float)Field(data,"shield"),cards,unitRules,workUseCount,work);
             return new BattleSnapshot(scope,new OwnerRef(OwnerKind.Player,owner),new Revision((long)Field(data,"revision")),S(data,"actor"),
                 (bool)Field(data,"playable"),(int)Field(data,"power"),(int)Field(data,"draw"),(int)Field(data,"discard"),hand,units,rules);
         }

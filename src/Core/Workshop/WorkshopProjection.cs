@@ -28,7 +28,7 @@ namespace Aura.Core.Workshop
             if (found.Value.ByteLength > WorkFormat.MaxBytes) return Result<WorkPublication>.Failure(CoreErrorCode.InvalidInput, "作品原件过大 " + reference);
             var bytes = resources.ReadPublished(reference, storage.Runtime);
             if (!bytes.IsSuccess) return Result<WorkPublication>.Failure(bytes.Error);
-            try { return WorkPublication.Read(found.Value, bytes.Value, d => resources.ResolveResource(d, storage.Runtime)); }
+            try { return WorkPublication.Read(found.Value, bytes.Value, d => resources.ResolveResource(d, storage.Runtime), StatusSource); }
             catch (Exception ex) when (Recoverable(ex))
             { return Result<WorkPublication>.Failure(new CoreError(CoreErrorCode.InvalidInput, ex.GetBaseException().Message, "work", null, new[] { reference.ToString() })); }
         }
@@ -210,7 +210,11 @@ namespace Aura.Core.Workshop
                 }
             }
             var ready = catalog.ProjectCard(publication.Release, publication.Program, icon, current);
-            if (ready.IsSuccess) projected.Add(publication.Item.Identity);
+            if (ready.IsSuccess)
+            {
+                projected.Add(publication.Item.Identity);
+                if (publication.Program.Blueprint != null) publishedBlueprints[publication.Release.NativeCardId!] = publication;
+            }
             return ready;
         }
     }

@@ -18,8 +18,9 @@ namespace Aura.Core.Simulation
         private readonly ICombatCardApi cards;
         private readonly Func<CardItem, string?> battleCardId;
         private readonly Func<ScopeRef, bool> hasEffectTransforms;
-        internal NativeSimulationSource(ICombatCardApi cards, Func<CardItem, string?> battleCardId, Func<ScopeRef, bool> hasEffectTransforms)
-        { this.cards = cards; this.battleCardId = battleCardId; this.hasEffectTransforms = hasEffectTransforms; }
+        private readonly Func<ScopeRef,bool>? basePrices;
+        internal NativeSimulationSource(ICombatCardApi cards, Func<CardItem, string?> battleCardId, Func<ScopeRef, bool> hasEffectTransforms,Func<ScopeRef,bool>? basePrices=null)
+        { this.cards = cards; this.battleCardId = battleCardId; this.hasEffectTransforms = hasEffectTransforms; this.basePrices=basePrices; }
 
         public Result<SimulationCapture> Read(ScopeRef battle, OwnerRef player, object issuer)
         {
@@ -102,7 +103,18 @@ namespace Aura.Core.Simulation
             bool canPlay = fight.fightType == FightType.Player && CardItem.canUse && !actor.isEnd && actor.Status.state != IStatusManager.State.NoAction;
             long uses = (actor.Status.dynamicVariables.TryGetValue("UseCount", out var useCount) ? (int)useCount : 1) + (long)CommonCardItem.ExUseCount;
             int? standardUses = !customGate && !callbacks && !transforms && uses >= 0 && uses <= 64 ? (int)uses : null;
-            var rules = new BattleRules(issuer, fight.TempVarsMap["Strength"], fight.TempVarsMap["Perceive"], Commands.DebugPlayerDefendGainMultiplier, cardRules, unitRules, standardUses);
+            var enemies = EnemyManager.Instance?.enemyList.Where(e => e != null && e.enabled && e.Status != null &&
+                e.Status.state != IStatusManager.State.Dead).Select(e => e.Status.InstanceId) ?? Enumerable.Empty<string>();
+            var friends = fight.roleQueue.Where(r => r != null && !string.IsNullOrEmpty(r.InstanceId) && fight.statuses.ContainsKey(r.InstanceId))
+                .Select(r => r.InstanceId).ToList();
+            foreach (var partner in fight.patternManager?.PatternList ?? Enumerable.Empty<Partner>())
+                if (partner?.Status != null && partner.Status.state != IStatusManager.State.Dead && !friends.Contains(partner.Status.InstanceId))
+                    friends.Add(partner.Status.InstanceId);
+            var work = new BlueprintBattleFacts(actor.MaxPowerCount, trueType == null ? null : trueType.ignoreDefend,
+                Commands.DebugPlayerMaxHpGainMultiplier, Commands.DebugPlayerHealMultiplier, enemies, friends,
+                !customGate&&!callbacks&&!transforms&&basePrices?.Invoke(battle)==true&&cards.GetCostModifiers(battle,player) is {IsSuccess:true} mods&&mods.Value.Count==0);
+            var rules = new BattleRules(issuer, fight.TempVarsMap["Strength"], fight.TempVarsMap["Perceive"], Commands.DebugPlayerDefendGainMultiplier,
+                cardRules, unitRules, standardUses, work);
             return Result<SimulationCapture>.Success(new SimulationCapture(actor.Status.InstanceId, canPlay, actor.CurPowerCount,
                 piles.cardList.Count, piles.usedCardList.Count, hand, units, rules));
         }
