@@ -35,9 +35,13 @@ namespace Aura.Core.State.Files
             ? api.StageSave(write,document,expected,json,true)
             : Result<StepId>.Failure(CoreErrorCode.NotAuthorized,"Unrecognized managed file service.");
         // The owner prefix groups files. The full digest includes owner, provider, kind and document so prefixes may collide safely.
-        internal static string Relative(string provider, SystemFileId file) => "Profiles/" +
-            AtomicFileStore.Key(file.Owner.Kind + "/" + file.Owner.Id).Substring(0,12) + "/Files/" +
+        // One owner root drives documents, rename intents and every listing so paths cannot drift apart.
+        internal static string OwnerRoot(OwnerRef owner) => "Profiles/" +
+            AtomicFileStore.Key(owner.Kind + "/" + owner.Id).Substring(0,12);
+        internal static string Relative(string provider, SystemFileId file) => OwnerDirectory(file.Owner) + "/" +
             AtomicFileStore.Key(OperationTargets.File(new ProviderId(provider),file)) + ".json";
+        // Shared with the management facet so a listing scans exactly the directory Relative writes to.
+        internal static string OwnerDirectory(OwnerRef owner) => OwnerRoot(owner) + "/Files";
 
         private sealed class FileSession : ISystemFileSession
         {
@@ -45,6 +49,7 @@ namespace Aura.Core.State.Files
             internal readonly SystemFileCodec Codec;
             internal readonly string Relative;
             internal readonly FileStream? Lease;
+            internal readonly string WriteId;
             internal string Json, BaseHash;
             internal long Revision;
             internal JObject? LegacySource;
@@ -55,10 +60,10 @@ namespace Aura.Core.State.Files
             public ScopeRef Scope { get; }
             public bool IsReadOnly => Lease == null;
             internal FileSession(Api api, SystemFileCodec codec, SystemFileId file, ScopeRef scope, string relative, FileStream? lease,
-                string json, long revision, string hash, bool dirty)
+                string json, long revision, string hash, bool dirty, string writeId)
             {
                 Api = api; Codec = codec; File = file; Scope = scope; Relative = relative; Lease = lease;
-                Json = json; Revision = revision; BaseHash = hash; Dirty = dirty;
+                Json = json; Revision = revision; BaseHash = hash; Dirty = dirty; WriteId = writeId;
             }
         }
 
@@ -146,11 +151,32 @@ namespace Aura.Core.State.Files
             public Result<ISystemFileSession> OpenSystemFile(SystemFileId file, bool readOnly = false) =>
                 Checked(() => Open(file, readOnly, null, null));
 
+            /// <summary>Management-only creation with a caller-chosen write generation so a rename stays deterministic.</summary>
+            internal Result<ISystemFileSession> CreateSystemFileWithWriteId(SystemFileId file, string initialJson, string writeId) =>
+                Checked(() =>
+                {
+                    if (initialJson == null) return Result<ISystemFileSession>.Failure(CoreErrorCode.InvalidInput, "Missing document content.");
+                    if (!SystemFileCodec.ValidWriteId(writeId))
+                        return Result<ISystemFileSession>.Failure(CoreErrorCode.InvalidInput, "Invalid system-file write generation.");
+                    return Open(file, false, initialJson, null, null, writeId);
+                });
+
+            /// <summary>Returns the session generation and the exact pending byte digest without touching disk.</summary>
+            internal Result<(string WriteId, string Digest)> PrepareManagedWrite(ISystemFileSession handle, long revision, string json)
+            {
+                if (!(handle is FileSession file) || file.Api != this || file.Closed || file.IsReadOnly)
+                    return Result<(string WriteId, string Digest)>.Failure(CoreErrorCode.NotAuthorized, "Foreign or read-only file handle.");
+                if (json == null) return Result<(string WriteId, string Digest)>.Failure(CoreErrorCode.InvalidInput, "Missing document content.");
+                string contents = file.Codec.Validate(json).ToString(Formatting.None);
+                byte[] bytes = file.Codec.Encode(file.File, access.Provider.Value, revision, contents, file.LegacySource, file.WriteId);
+                return Result<(string WriteId, string Digest)>.Success((file.WriteId, AtomicFileStore.Digest(bytes)));
+            }
+
             internal Result<ISystemFileSession> OpenManaged(IStagingContext write, SystemFileId file, string? initial) =>
                 Checked(() => Open(file, false, initial, null, write));
             internal void ReleaseManaged(ISystemFileSession handle)
             { if (handle is FileSession file && ReferenceEquals(file.Api, this) && !file.Staged.HasValue) Close(file); }
-            private Result<ISystemFileSession> Open(SystemFileId file, bool readOnly, string? initial, byte[]? source, IStagingContext? staging = null)
+            private Result<ISystemFileSession> Open(SystemFileId file, bool readOnly, string? initial, byte[]? source, IStagingContext? staging = null, string? writeId = null)
             {
                 var health = readOnly || staging != null ? access.CheckRead(access.Runtime) : access.CheckControl();
                 if (!health.IsSuccess) return Result<ISystemFileSession>.Failure(health.Error);
@@ -161,6 +187,8 @@ namespace Aura.Core.State.Files
                 }
                 if (!ValidId(file.Kind) || !ValidId(file.Document) || !ValidId(file.Owner.Id))
                     return Result<ISystemFileSession>.Failure(CoreErrorCode.InvalidInput, "File kind, document and owner are required.");
+                if (writeId != null && !SystemFileCodec.ValidWriteId(writeId))
+                    return Result<ISystemFileSession>.Failure(CoreErrorCode.InvalidInput, "Invalid system-file write generation.");
                 if (!access.CanRead(file.Owner) || (!readOnly && !access.CanWrite(file.Owner, file.Owner.Kind == OwnerKind.Team)))
                     return Result<ISystemFileSession>.Failure(CoreErrorCode.NotAuthorized, "Document owner does not grant this access.");
                 if (!store.codecs.TryGetValue((access.Provider.Value, file.Kind), out var codec))
@@ -217,7 +245,10 @@ namespace Aura.Core.State.Files
                         if (!store.openScopes.TryGetValue(relative,out scope)) scope=(created,0);
                     }
                     store.openScopes[relative] = (scope.Scope, scope.Readers + 1);
-                    var session = new FileSession(this, codec, file, scope.Scope, relative, lease, body, revision, hash, dirty) { LegacySource=legacySource };
+                    // Each session owns a fresh write generation. Saving the same JSON in a new session therefore
+                    // produces different raw bytes and a different raw digest than an identical earlier document.
+                    var session = new FileSession(this, codec, file, scope.Scope, relative, lease, body, revision, hash, dirty,
+                        writeId ?? Guid.NewGuid().ToString("N")) { LegacySource=legacySource };
                     if (!readOnly) store.writers.Add(relative, session);
                     sessions.Add(session);
                     store.openFiles.Add(session);
@@ -294,7 +325,7 @@ namespace Aura.Core.State.Files
                     return Result<StepId>.Failure(new CoreError(CoreErrorCode.StaleRevision, "Wrong document revision.", "revision", file.Revision, new[] { file.File.Document }));
                 long revision = checked(file.Revision + 1);
                 string contents = candidate == null ? file.Json : file.Codec.Validate(candidate).ToString(Formatting.None);
-                byte[] bytes = file.Codec.Encode(file.File, access.Provider.Value, revision, contents, file.LegacySource);
+                byte[] bytes = file.Codec.Encode(file.File, access.Provider.Value, revision, contents, file.LegacySource, file.WriteId);
                 string digest = AtomicFileStore.Digest(bytes);
                 if (file.Staged.HasValue)
                 {

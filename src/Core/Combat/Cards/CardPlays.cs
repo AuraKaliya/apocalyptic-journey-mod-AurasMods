@@ -31,12 +31,14 @@ namespace Aura.Core.Combat.Cards
             internal bool Finished,PaymentWindow,Settled,DelayedFault;
             internal string? PreludeFailure;
             internal int PendingEffects;
+            internal readonly Dictionary<string,int> Continuations=new(StringComparer.Ordinal);
             internal RuleLink Cause=null!;
             internal int Before,After,Debit;
             internal string[] Tags=Array.Empty<string>();
-            internal bool CareerResolved;
+            internal bool ActionReturnReported,ReportingActionReturn;
             internal readonly List<string> Steps=new List<string>();
             internal readonly SortedSet<int> Successful=new SortedSet<int>();
+            internal bool ConfirmedEffects=>PreludeFailure==null&&!DelayedFault&&Successful.Count==Steps.Count&&(!Delayed||Steps.Count!=0);
             internal string[] WalletSources=Array.Empty<string>(),ProgressionSources=Array.Empty<string>();
             internal string? CompanionSource;
             internal string[] CaptureSources=Array.Empty<string>();
@@ -197,7 +199,8 @@ namespace Aura.Core.Combat.Cards
         {
             if(executingStep==null || executingPlay!=attempt.Play)return;
             int position=attempt.Steps.IndexOf(executingStep)+1;
-            if(position>0&&attempt.Successful.Add(position)&&attempt.PrizeDeclared&&attempt.PrizeStep==0&&PrizeAtSuccess!=null)
+            if(position<=0||!attempt.Successful.Add(position))return;
+            if(attempt.PrizeDeclared&&attempt.PrizeStep==0&&PrizeAtSuccess!=null)
             {
                 attempt.PrizeStep=position;
                 try{foreach(var outcome in PrizeAtSuccess(attempt,position))attempt.CheckedOutcomes.Add(outcome);}
@@ -205,14 +208,17 @@ namespace Aura.Core.Combat.Cards
             }
             if(attempt.CompanionSource!=null&&attempt.CompanionStep==0&&position>0)attempt.CompanionStep=position;
             if(attempt.CaptureSources.Length>0&&attempt.CaptureStep==0&&position>0)attempt.CaptureStep=position;
-            if(attempt.Finished)NotifyActionResolved(attempt);
+            if(!attempt.Continuations.ContainsKey(executingStep)&&attempt.PreludeFailure==null)ReportEffectReturn(attempt,executingStep);
+            if(attempt.Finished)Publish(attempt);
+        }
+        private void ReportEffectReturn(PlayAttempt attempt,string step)
+        {
             using var cause=attempt.Cause.Enter();
-            Append(attempt.Battle.Scope,"card/resolved/"+executingStep,CombatCardPoints.EffectResolved,
-                new CombatCardFact(attempt.Battle.Scope,attempt.Battle.Owner,attempt.Cost.InstanceId,attempt.Definition,executingStep,CardZone.Resolving),attempt.ResolvedFrame);
+            Append(attempt.Battle.Scope,"card/resolved/"+step,CombatCardPoints.EffectResolved,
+                new CombatCardFact(attempt.Battle.Scope,attempt.Battle.Owner,attempt.Cost.InstanceId,attempt.Definition,step,CardZone.Resolving),attempt.ResolvedFrame);
             if(TargetedEffectResolved!=null)foreach(Action<ScopeRef,OwnerRef,string,string,string?> listener in TargetedEffectResolved.GetInvocationList())
                 try{listener(attempt.Battle.Scope,attempt.Battle.Owner,attempt.Definition,attempt.Play,attempt.Target);}
                 catch(Exception ex){Diag.For(Log, "combat.play-observer-failed")?.Write(("play", attempt.Play), ("reason", ex.GetBaseException()));}
-            if(attempt.Finished)Publish(attempt);
         }
         internal void ConfirmPayment(PlayAttempt attempt)
         {
@@ -227,9 +233,9 @@ namespace Aura.Core.Combat.Cards
 
         internal void Settle(PlayAttempt attempt)
         {
-            if(!attempt.Finished || attempt.Settled || !attempt.DelayedFault && attempt.PendingEffects!=0)return;
+            if(attempt.Settled||!ReportActionReturn(attempt))return;
             attempt.Settled=true;
-            if(attempt.DelayedFault || attempt.Successful.Count!=attempt.Steps.Count || attempt.Delayed && attempt.Steps.Count==0)
+            if(!attempt.ConfirmedEffects)
             {
                 attempt.Settlement=CardSettlement.NeedsReconciliation;
                 attempt.Reason=attempt.PreludeFailure??"存在未确认返回的效果或延迟归属不明。";
@@ -263,13 +269,8 @@ namespace Aura.Core.Combat.Cards
                 attempt.Finished=true;
                 if(attempt.PreludeFailure!=null)
                 {
-                    attempt.Reason=attempt.PreludeFailure;
-                    attempt.Settled=true;
-                    attempt.Settlement=CardSettlement.NeedsReconciliation;
-                    attempt.Battle.Plays[attempt.Operation]=attempt.Snapshot();
                     Publish(attempt);
-                    registrations.Schedule.Report(attempt.Battle.Scope,attempt.Operation,RuleMilestone.Resolved,RuleDecision.Uncertain);
-                    registrations.Schedule.Report(attempt.Battle.Scope,attempt.Operation,RuleMilestone.Settled,RuleDecision.Uncertain);
+                    Settle(attempt);
                     return;
                 }
                 if(firstCommit)NotifyCareer(attempt,NativeActionCommitted);
@@ -287,8 +288,7 @@ namespace Aura.Core.Combat.Cards
                         try{observe(attempt.Battle.Scope,attempt.Battle.Owner,attempt.Play,attempt.Cost.InstanceId,Array.AsReadOnly(attempt.Tags));}
                         catch(Exception e){Diag.For(Log, "combat.physical-tags-observer-failed")?.Write(("play", attempt.Play), ("reason", e.GetBaseException()));}
                 Publish(attempt);
-                if(attempt.Steps.Count>0)NotifyActionResolved(attempt);
-                registrations.Schedule.Report(attempt.Battle.Scope,attempt.Operation,RuleMilestone.Resolved,RuleDecision.Continue);
+                ReportActionReturn(attempt);
                 if(Source is NativeCombatCards actual && !actual.IsLocalBattle(attempt.Battle.Owner))return;
                 var sent=attempt.Frame.Append(CombatCardPoints.Played,()=>receipt,done.Value,operations.RunChild);
                 if(!sent.IsSuccess)Diag.For(Log, "combat.card-hook-rejected")?.Write(("play", attempt.Play), ("reason", sent.Error.Message));
@@ -299,11 +299,21 @@ namespace Aura.Core.Combat.Cards
                 ("instance", attempt.Cost.InstanceId), ("debit", attempt.Debit), ("delayed", attempt.Delayed),
                 ("effects", attempt.Steps.Count));
         }
-        private void NotifyActionResolved(PlayAttempt attempt)
+        private bool ReportActionReturn(PlayAttempt attempt)
         {
-            if(!attempt.Paid||attempt.CareerResolved)return;
-            attempt.CareerResolved=true;
-            NotifyCareer(attempt,NativeActionResolved);
+            if(!attempt.Paid||!attempt.Finished||attempt.PendingEffects!=0||attempt.Continuations.Count!=0||attempt.ReportingActionReturn)return false;
+            if(attempt.ActionReturnReported)return true;
+            attempt.ActionReturnReported=true;
+            attempt.ReportingActionReturn=true;
+            try
+            {
+                using var cause=attempt.Cause.Enter();
+                bool confirmed=attempt.ConfirmedEffects;
+                if(confirmed&&attempt.Steps.Count!=0)NotifyCareer(attempt,NativeActionResolved);
+                registrations.Schedule.Report(attempt.Battle.Scope,attempt.Operation,RuleMilestone.Resolved,confirmed?RuleDecision.Continue:RuleDecision.Uncertain);
+                return true;
+            }
+            finally{attempt.ReportingActionReturn=false;}
         }
         private void NotifyCareer(PlayAttempt p,Action<ScopeRef,OwnerRef,string,string,string,int,IReadOnlyCollection<string>>? handler)
         {

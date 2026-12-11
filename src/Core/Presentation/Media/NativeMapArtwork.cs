@@ -46,9 +46,9 @@ internal sealed partial class NativeMediaSignals
     }
     private readonly Dictionary<int,MapInit> mapAnchors=new();
     private readonly Dictionary<int,(MapItem Item,MapTree.Node Node,ScopeRef Scope,string Subject,string Signature)> changedMapOwners=new();
-    private sealed class MapAnimationWrite
+    private struct MapAnimationWrite
     {
-        internal MapArtwork Bound=null!;internal Texture Frame=null!,Previous=null!;
+        internal MapArtwork? Bound;internal Texture? Frame,Previous;
     }
     // The host builds some hand cards before activating them. Track these actual instances,
     // including temporarily hidden cards. A page scan is only needed on initial attachment.
@@ -129,18 +129,19 @@ internal sealed partial class NativeMediaSignals
     });
     private string MapSignature(ScopeRef scope,string subject)=>string.Join("\n",
         media.PersonalAssets(scope,PresentationSlot.MapNodeArtwork,subject).Select(media.ScenerySignature));
-    private static void BeforeMapArtFrame(MapItem __instance,out MapAnimationWrite? __state)
+    private static void BeforeMapArtFrame(MapItem __instance,out MapAnimationWrite __state)
     {
-        __state=null;var h=current;
-        if(h==null||__instance==null||!h.mapArt.TryGetValue(__instance.GetInstanceID(),out var b)||!h.MapStillHere(b)||!__instance.NeedUp||
+        __state=default;var h=current;
+        // MapItem advances its cursor only when its 0.2 s animation interval elapses (build 25641160).
+        if(h==null||h.mapArt.Count==0||__instance==null||!__instance.NeedUp||__instance.animationTimeCounter+Time.deltaTime<.2f||
+            !h.mapArt.TryGetValue(__instance.GetInstanceID(),out var b)||!h.MapStillHere(b)||
             b.Material==null||!ReferenceEquals(b.Renderer.sharedMaterial,b.Material)||__instance.AnimatedStateSprites==null||
             __instance.AnimIndex<0||__instance.AnimIndex>=__instance.AnimatedStateSprites.Count||b.Material.mainTexture!=(b.Written??b.Native))return;
         __state=new MapAnimationWrite{Bound=b,Frame=__instance.AnimatedStateSprites[__instance.AnimIndex],Previous=b.Material.mainTexture};
     }
-    private static void AfterMapArtFrame(MapAnimationWrite? __state)
+    private static void AfterMapArtFrame(MapAnimationWrite __state)
     {
-        if(__state==null||current is not NativeMediaSignals h)return;
-        var b=__state.Bound;
+        if(__state.Bound is not MapArtwork b||__state.Frame==null||current is not NativeMediaSignals h)return;
         if(b.Item==null||!h.mapArt.TryGetValue(b.Item.GetInstanceID(),out var registered)||!ReferenceEquals(registered,b)||
             !h.MapStillHere(b)||!ReferenceEquals(b.Renderer.sharedMaterial,b.Material)||b.Material.mainTexture!=__state.Frame||
             b.Material.mainTexture==__state.Previous)return;

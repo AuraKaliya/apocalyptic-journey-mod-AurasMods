@@ -160,6 +160,11 @@ namespace Aura.Core.State.Files
             {
                 if (obj["formatVersion"]?.Type != JTokenType.Integer || (int)obj["formatVersion"]! != 1)
                     throw new FileRuleException(CoreErrorCode.UnsupportedVersion, "Unsupported system-file envelope.");
+                // The write generation is optional for first-release envelopes; when present it must be a
+                // lowercase 32 hex GUID so two rebuilds of the same payload cannot share their raw bytes.
+                JToken? writeId = obj["writeId"];
+                if (writeId != null && (writeId.Type != JTokenType.String || !ValidWriteId((string?)writeId)))
+                    throw new FileRuleException(CoreErrorCode.InvalidInput, "Invalid system-file write generation.");
                 if ((string?)obj["provider"] != provider || (string?)obj["kind"] != file.Kind ||
                     (string?)obj["document"] != file.Document || (string?)obj["ownerKind"] != file.Owner.Kind.ToString() || (string?)obj["owner"] != file.Owner.Id)
                     throw new FileRuleException(CoreErrorCode.Conflict, "System file identity or owner mismatch.");
@@ -216,7 +221,7 @@ namespace Aura.Core.State.Files
             return (int)obj[field]!;
         }
 
-        internal byte[] Encode(SystemFileId file, string provider, long revision, string json, JObject? legacySource)
+        internal byte[] Encode(SystemFileId file, string provider, long revision, string json, JObject? legacySource, string? writeId = null)
         {
             var envelope = new JObject
             {
@@ -225,7 +230,22 @@ namespace Aura.Core.State.Files
                 ["owner"] = file.Owner.Id, ["revision"] = revision, ["payload"] = Validate(json)
             };
             if (legacySource != null) envelope.Add("legacySource",legacySource.DeepClone());
+            // Every new write carries the session's generation so a rebuilt document always differs on disk.
+            if (writeId != null)
+            {
+                if (!ValidWriteId(writeId)) throw new InvalidDataException("Invalid system-file write generation.");
+                envelope.Add("writeId", writeId);
+            }
             return AtomicFileStore.Utf8(envelope.ToString(Formatting.None));
+        }
+
+        /// <summary>A write generation is 32 lowercase hex characters. Old envelopes have no such field.</summary>
+        internal static bool ValidWriteId(string? value)
+        {
+            if (value == null || value.Length != 32) return false;
+            foreach (char c in value)
+                if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) return false;
+            return true;
         }
     }
 }

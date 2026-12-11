@@ -82,7 +82,8 @@ namespace Aura.Core.Combat.Effects
                 hooks.harmony.Patch(AccessTools.Method(typeof(StatusManager),"Init",new[]{typeof(FightObject)}),postfix:new HarmonyMethod(typeof(NativeCombatEffects),nameof(FieldBodyInitialized)));
                 hooks.Patch(typeof(BuffBarUI),"AddBuff",new[]{typeof(string),typeof(int)},nameof(Add),nameof(End));
                 hooks.Patch(typeof(BuffBarUI),"AddBuff",new[]{typeof(IBuffItemConfig)},nameof(AddConfig),nameof(End));
-                hooks.Patch(typeof(BuffBarUI),"CreateNewBuff",new[]{typeof(string),typeof(int)},nameof(AdjustNewBuff));
+                hooks.Patch(typeof(BuffBarUI),"CreateNewBuff",new[]{typeof(string),typeof(int)},nameof(AdjustNewBuff),nameof(NewBuffDone));
+                hooks.Patch(typeof(Fight.ActionCommand.UpdateBuff),"InternalExecute",Type.EmptyTypes,nameof(ApplyingBuffImage),nameof(BuffImageApplied));
                 hooks.Patch(typeof(BuffBarUI),"RemoveBuff",new[]{typeof(string)},nameof(Remove),nameof(End));
                 hooks.Patch(typeof(BuffItemConfig),"set_Level",new[]{typeof(int)},nameof(Level),nameof(LevelDone));
                 hooks.harmony.Patch(AccessTools.PropertyGetter(typeof(BuffItemConfig),"UpperBound"),postfix:new HarmonyMethod(typeof(NativeCombatEffects),nameof(ReadStatusLimit)));
@@ -231,6 +232,12 @@ namespace Aura.Core.Combat.Effects
                 return;
             }
             if(current==null)return;
+            if(capture.OwnerStack!=null)
+            {
+                current.service.NativeOwnerStack(capture);
+                if(__state.ActionRoot)current.service.NativeComplete(capture.Result.Target.Battle,capture.Result.Operation,!capture.Failed);
+                return;
+            }
             if(__state.Target==null){capture.Failed=true;capture.Result.Evidence="Target disappeared before observation.";}
             current.service.Record(capture,__state.Target==null?capture.Before:NativeCombatHost.Read(__state.Target));
             if(top!=null&&ReferenceEquals(top.Target,__state.Target)&&top.Capture.Result.ActualType==capture.Result.ActualType&&
@@ -247,15 +254,38 @@ namespace Aura.Core.Combat.Effects
                 catch(Exception error){Diag.For(current?.log, "field.overflow-failed")?.Write(("reason", error.GetBaseException()));}
             }
         }
-        private static void Add(BuffBarUI __instance,string __0,int __1,out Frame? __state)
-        {__state=Buff(__instance.status,__0,__1,__1<0?CombatEffectKind.RemoveBuff:CombatEffectKind.AddBuff);if(__state!=null){__state.CheckCareerAmount=__1>0;__state.FieldRoundInput=Careers.CareerScriptBridge.Current?.BindRoundBar(__instance.status,__0,__1);}}
-        private static void AddConfig(BuffBarUI __instance,IBuffItemConfig __0,out Frame? __state)
-        {__state=__0==null?null:Buff(__instance.status,__0.BuffId,__0.Level,__0.Level<0?CombatEffectKind.RemoveBuff:CombatEffectKind.AddBuff);if(__state!=null){__state.CheckCareerAmount=__0!.Level>0;__state.FieldRoundInput=Careers.CareerScriptBridge.Current?.BindRoundBar(__instance.status,__0.BuffId,__0.Level);}}
+        private static bool Add(BuffBarUI __instance,string __0,int __1,ref BuffBarUI __result,out Frame? __state)
+        {
+            __state=Buff(__instance.status,__0,__1,__1<0?CombatEffectKind.RemoveBuff:CombatEffectKind.AddBuff);
+            if(__state!=null){__state.CheckCareerAmount=__1>0;__state.FieldRoundInput=Careers.CareerScriptBridge.Current?.BindRoundBar(__instance.status,__0,__1);}
+            if(!RouteOwnerStack(__instance.status,__0,__1,ref __state,__instance))return true;
+            __result=__instance;return false;
+        }
+        private static bool AddConfig(BuffBarUI __instance,IBuffItemConfig __0,ref BuffBarUI __result,out Frame? __state)
+        {
+            __state=null;
+            return __0==null||Add(__instance,__0.BuffId,__0.Level,ref __result,out __state);
+        }
+        private static bool RouteOwnerStack(StatusManager? target,string buff,int amount,ref Frame? frame,BuffBarUI? bar=null)
+        {
+            if(buffImageDepth!=0||target==null||Careers.CareerScriptBridge.Current is not {} career||
+                !career.RemoteStackTarget(target,buff,amount,bar))return false;
+            frame??=Buff(target,buff,amount,CombatEffectKind.AddBuff);
+            if(frame!=null)
+            {
+                int effective=CareerAmount(target,buff,amount);
+                frame.Capture.OwnerStack=career.OrderRemoteStack(target,buff,effective,frame.Capture.Result);
+            }
+            else Diag.For(current?.log,"combat.owner-grant-unavailable")?.Write(("target",target.InstanceId),("buff",buff));
+            return true;
+        }
         private static int CareerAmount(StatusManager? target,string id,int level)
         {
             if(level<=0||!SameBuff(target,id)||!top!.CheckCareerAmount)return level;
             top.CheckCareerAmount=false;
             var career=Careers.CareerScriptBridge.Current;
+            if(buffImageDepth!=0||target?.IsApplyingAuthoritativeStatus==true||target!=null&&Careers.NativeCareerStatusImage.Restoring(target,id)||
+                career?.HasIssuedStackAmount(target,id)==true)return level;
             int effective=career?.AdjustBuff(script?.Actor,id,level)??level;
             top.FieldOverflow=career?.CaptureFieldOverflow(target,id,effective,top.FieldRoundInput);
             return effective;
@@ -277,8 +307,13 @@ namespace Aura.Core.Combat.Effects
             }
         }
         private static void FieldBodyInitialized(StatusManager __instance)=>Careers.CareerScriptBridge.Current?.ObserveFieldBody(__instance);
-        private static void FieldBuffCreated(BuffItemConfig __0,StatusManager __1)
+        private static void FieldBuffCreated(BuffItemConfig __0,StatusManager __1,BuffBarUI __2)
         {
+            if(creatingBuff!=null&&creatingBuff.Config==null&&ReferenceEquals(creatingBuff.Bar,__2)&&creatingBuff.Id==__0.BuffId)
+            {
+                creatingBuff.Config=__0;
+                __0.level=creatingBuff.Grant.Gain.Remainder;
+            }
             top?.FieldOverflow?.Witness(__0,__1);
             Careers.CareerScriptBridge.Current?.SeeGrantPrimary(__1,__0);
         }
@@ -304,7 +339,42 @@ namespace Aura.Core.Combat.Effects
             if(__state==null||__exception!=null)return;
             try{__state();}catch(Exception error){Diag.For(current?.log, "field.round-completion-failed")?.Write(("reason", error.GetBaseException()));}
         }
-        private static void AdjustNewBuff(BuffBarUI __instance,string __0,ref int __1)=>__1=CareerAmount(__instance.status,__0,__1);
+        private sealed class NewStack
+        {
+            internal Frame? Remote;
+            internal NewStack? Previous;
+            internal BuffBarUI Bar=null!;
+            internal string Id="";
+            internal BuffItemConfig? Config;
+            internal Careers.CareerRuleService.StackGrant Grant=null!;
+        }
+        [ThreadStatic] private static NewStack? creatingBuff;
+        [ThreadStatic] private static int buffImageDepth;
+        private static void ApplyingBuffImage()=>buffImageDepth++;
+        private static void BuffImageApplied()=>buffImageDepth--;
+        private static bool AdjustNewBuff(BuffBarUI __instance,string __0,ref int __1,out NewStack? __state)
+        {
+            __state=null;
+            Frame? direct=null;
+            if(RouteOwnerStack(__instance.status,__0,__1,ref direct,__instance))
+            {if(direct!=null)__state=new NewStack{Remote=direct};return false;}
+            __1=CareerAmount(__instance.status,__0,__1);
+            if(__1<=0||buffImageDepth!=0||__instance.isDisplay)return true;
+            var grant=Careers.CareerScriptBridge.Current?.CaptureStackGain(__instance.status,__0,0,__1);
+            if(grant==null)return true;
+            __state=creatingBuff=new NewStack{Previous=creatingBuff,Bar=__instance,Id=__0,Grant=grant};
+            return true;
+        }
+        private static void NewBuffDone(NewStack? __state,Exception? __exception)
+        {
+            if(__state==null)return;
+            if(__state.Remote!=null){End(__state.Remote,__exception);return;}
+            creatingBuff=__state.Previous;
+            if(__exception!=null||__state.Config is not BuffItemConfig config)return;
+            if(config.level==0&&!config.CanZero&&ReferenceEquals(__state.Bar.GetBuff(__state.Id)?.buffConfig,config))
+                __state.Bar.RemoveBuff(__state.Id);
+            __state.Grant.Complete();
+        }
         private static void Remove(BuffBarUI __instance,string __0,out Frame? __state)=>__state=Buff(__instance.status,__0,null,CombatEffectKind.RemoveBuff);
         private static bool SameBuff(StatusManager? target,string? id)=>top!=null&&ReferenceEquals(top.Target,target)&&top.Capture.Result.ActualType==id&&
             (top.Capture.Result.Kind==CombatEffectKind.AddBuff||top.Capture.Result.Kind==CombatEffectKind.RemoveBuff);
@@ -319,20 +389,35 @@ namespace Aura.Core.Combat.Effects
             var target=__instance.status as StatusManager;var id=__instance.buffConfig?.BuffId;
             __state=SameBuff(target,id)?null:Buff(target,id,null,CombatEffectKind.RemoveBuff);
         }
-        private sealed class LevelWrite{internal Frame? Owner,Nested;}
-        private static void Level(BuffItemConfig __instance,ref int __0,out LevelWrite? __state)
+        private sealed class LevelWrite{internal Frame? Owner,Nested;internal Careers.CareerRuleService.StackGrant? Grant;}
+        private static bool Level(BuffItemConfig __instance,ref int __0,out LevelWrite? __state)
         {
-            __state=null;int delta=__0-__instance.level;if(delta==0)return;
+            __state=null;int delta=__0-__instance.level;if(delta==0)return true;
             var target=__instance.status as StatusManager;string id=__instance.BuffId;
-            if(delta>0)__0=(int)Math.Min(int.MaxValue,(long)__instance.level+CareerAmount(target,id,delta));
+            Careers.CareerRuleService.StackGrant? grant=null;
+            if(delta>0)
+            {
+                Frame? direct=null;
+                if(ReferenceEquals(target?.GetBuff(id)?.buffConfig,__instance)&&RouteOwnerStack(target,id,delta,ref direct))
+                {if(direct!=null)__state=new LevelWrite{Nested=direct};return false;}
+                int amount=CareerAmount(target,id,delta);
+                if(buffImageDepth==0)
+                    grant=Careers.CareerScriptBridge.Current?.CaptureStackGain(target,id,__instance.level,amount,__instance);
+                __0=grant?.Gain.Remainder??(int)Math.Min(int.MaxValue,(long)__instance.level+amount);
+            }
             if(SameBuff(target,id)&&top!.SettingLevel==0)
-            {top.SettingLevel++;__state=new LevelWrite{Owner=top};return;}
+            {top.SettingLevel++;__state=new LevelWrite{Owner=top,Grant=grant};return true;}
             var frame=Buff(target,id,delta,delta<0?CombatEffectKind.RemoveBuff:CombatEffectKind.AddBuff);
-            if(frame!=null){if(delta>0)frame.FieldOverflow=Careers.CareerScriptBridge.Current?.CaptureFieldOverflow(target,id,delta);frame.SettingLevel++;__state=new LevelWrite{Owner=frame,Nested=frame};}
+            if(frame!=null){if(delta>0)frame.FieldOverflow=Careers.CareerScriptBridge.Current?.CaptureFieldOverflow(target,id,delta);frame.SettingLevel++;__state=new LevelWrite{Owner=frame,Nested=frame,Grant=grant};}
+            else if(grant!=null)__state=new LevelWrite{Grant=grant};
+            return true;
         }
         private static void LevelDone(LevelWrite? __state,Exception? __exception)
         {
-            if(__state?.Owner==null)return;__state.Owner.SettingLevel--;if(__state.Nested!=null)End(__state.Nested,__exception);
+            if(__state==null)return;
+            if(__state.Owner!=null)__state.Owner.SettingLevel--;
+            if(__state.Nested!=null)End(__state.Nested,__exception);
+            if(__exception==null)__state.Grant?.Complete();
         }
         private static Frame? Buff(StatusManager? target,string? id,int? amount,CombatEffectKind kind)
         {

@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "productId": "AuraTools",
-  "productVersion": "0.1.150",
+  "productVersion": "0.1.151",
   "requiredApi": {
-    "minInclusive": "0.1.149",
+    "minInclusive": "0.1.151",
     "maxExclusive": "0.2.0"
   },
   "modules": [
@@ -46,7 +46,7 @@
         "Companions.Battle",
         "Operations.Transactions"
       ],
-      "optionalCapabilities": []
+      "optionalCapabilities": ["State.SystemFileManagement"]
     },
     {
       "id": "Bundled.BattleMusic",

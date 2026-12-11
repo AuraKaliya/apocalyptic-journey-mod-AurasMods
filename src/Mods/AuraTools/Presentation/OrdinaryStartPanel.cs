@@ -32,6 +32,8 @@ internal sealed class OrdinaryStartPanel : IDisposable
     private StartSlot? editor;
     private int page;
     private string role="",search="",notice="",name="默认";
+    private OrdinaryStartValidation validation=OrdinaryStartValidation.Empty;
+    private bool catalogVerified;
     internal OrdinaryStartPanel(ICoreSession session,ToolPreferences tools)
     {
         this.tools=tools;setup=(IConfiguredStartApi)session.GetService<IOrdinaryStartApi>().Value;
@@ -63,8 +65,10 @@ internal sealed class OrdinaryStartPanel : IDisposable
     private Result<Unit> Open()
     {
         var data=active.Read();if(!data.IsSuccess)return Result<Unit>.Failure(data.Error);
-        var choices=setup.ReadCatalog();if(!choices.IsSuccess)return Result<Unit>.Failure(choices.Error);
-        draft=data.Value;catalog=choices.Value;owner=scopes.LocalPlayer;role=search=notice="";editor=null;selectRole=false;page=0;
+        var choices=setup.ReadCatalog();
+        if(!choices.IsSuccess){catalogVerified=false;notice="";return Result<Unit>.Failure(choices.Error);}
+        draft=data.Value;catalog=choices.Value;catalogVerified=true;owner=scopes.LocalPlayer;role=search=notice="";editor=null;selectRole=false;page=0;
+        validation=CheckDraft();
         return views.Refresh(panel);
     }
     private void Close(){owner=null;draft=null;actions.Clear();if(panel!=null)views.Refresh(panel);}
@@ -81,18 +85,29 @@ internal sealed class OrdinaryStartPanel : IDisposable
             return Result<Unit>.Failure(CoreErrorCode.StaleRevision,"本人开局页面已经改变。");
         work(action.Value??"");return views.Refresh(panel);
     }
-    private string Title(StartSlot slot,string? id)=>string.IsNullOrEmpty(id)?"沿用备战":id=="?"?"随机揭晓":catalog[slot].FirstOrDefault(c=>c.Id==id)?.Name??id!;
+    private string Title(StartSlot slot,string? id)=>string.IsNullOrEmpty(id)?"沿用备战":id=="?"?"随机揭晓":
+        catalog[slot].FirstOrDefault(c=>c.Id==id)?.Name??id!+"（无效）";
     private static string SlotName(StartSlot slot)=>slot switch{StartSlot.Career=>"角色",StartSlot.Familiar=>"使魔",StartSlot.Deck=>"卡牌",_=>"遗物"};
     private void Edit(StartSlot? slot){editor=slot;search="";page=0;notice="";}
+    private OrdinaryStartValidation CheckDraft()=>OrdinaryStartValidation.Check(draft!,catalog,tools.On(runtime,"StarterDeck"),tools.On(runtime,"RandomRole"));
     private void Save()
     {
-        var result=active.Save(runtime,draft!);notice=result.IsSuccess?"已保存，新开世界推演时生效。":result.Error.Message;
+        // Departure re-checks on the host, but the panel checks the candidates it actually read so problems surface before saving.
+        var choices=setup.ReadCatalog();
+        catalogVerified=choices.IsSuccess;
+        if(choices.IsSuccess)catalog=choices.Value;
+        validation=CheckDraft();
+        var result=active.Save(runtime,draft!);
+        // Render appends validation.Detail() and the unverified note, so the list stays current while the player keeps editing.
+        notice=result.IsSuccess?(catalogVerified?(validation.Blocked?"已保存草稿；请先修正下列不能启程的项目。":
+            validation.HasAdvisory?"已保存；有部分配置当前不会使用。":"已保存，新开世界推演时生效。"):
+            "已保存草稿；候选目录读取失败，本次未能验证，不能确认可启程，请重新打开核对。"):result.Error.Message;
     }
     private ViewComponent Render(ViewContext ctx)
     {
         actions.Clear();
         if(draft==null||!scopes.HasLocalPlayer||!owner.Equals(scopes.LocalPlayer))return new ViewComponent("Hidden",ComponentKind.Hidden);
-        var model=draft;var rows=new List<ViewComponent>{Text("Title","自定义开局")};
+        var model=draft;validation=CheckDraft();var rows=new List<ViewComponent>{Text("Title","自定义开局")};
         if(editor.HasValue)Editor(rows,model,editor.Value);
         else
         {
@@ -110,13 +125,16 @@ internal sealed class OrdinaryStartPanel : IDisposable
                 Button("Relics","遗物 · "+Description(loadout,false),()=>Edit(StartSlot.Relics),equipment)));
             rows.Add(Button("Import","载入原 MOD 开局配置",()=>{
                 var imported=ImportedStartChoices.Read(settings,runtime,catalog,role==""?model.Career:role,model.Familiar);
-                if(imported.IsSuccess){LoadEquipment(loadout,imported.Value);notice="已载入草稿。";}else notice=imported.Error.Message;
+                if(imported.IsSuccess){LoadEquipment(loadout,imported.Value);notice="已载入草稿。";validation=CheckDraft();}else notice=imported.Error.Message;
             },equipment));
             rows.Add(Input("PresetName","具名预设",name,s=>name=s.Trim()));
             rows.Add(Row("Presets",Button("Load","载入具名预设",LoadNamed,name!=""),Button("Store","保存具名预设",()=>{
                 var saved=active.Save(runtime,model,name);notice=saved.IsSuccess?"已保存整份开局方案。":saved.Error.Message;},name!="")));
         }
-        if(notice!="")rows.Add(Text("Notice",notice));
+        var detail=validation.Detail();
+        var stale=catalogVerified?"":"候选目录未刷新，清单可能过期。";
+        var banner=string.Join(" ",new[]{notice,detail,stale}.Where(text=>text!=""));
+        if(banner!="")rows.Add(Text("Notice",banner));
         var footer=Row("Footer",Button("Back",editor.HasValue?"返回配置":"返回妙妙工具",()=>{if(editor.HasValue){selectRole=false;Edit(null);}else directory.ReturnFromTool();}),
             Button("Save","保存开局方案",Save));
         return new ViewComponent("Window",ComponentKind.Column,children:new[]{new ViewComponent("Body",ComponentKind.Scroll,children:rows),footer});
@@ -134,15 +152,19 @@ internal sealed class OrdinaryStartPanel : IDisposable
             draft=new StartProfile{Enabled=previous.Enabled,Career=old.Value.Career??"",Familiar=old.Value.Familiar??""};
             LoadEquipment(draft.Global,old.Value);
         }
-        draft.Revision=previous.Revision;role="";notice="已载入草稿，保存后生效。";
+        draft.Revision=previous.Revision;role="";notice="已载入草稿，保存后生效。";validation=CheckDraft();
     }
     private static void LoadEquipment(StartLoadout target,OrdinaryStartChoice source)
     {
         target.Cards=source.Deck?.ToList()??new();target.CardsMode=source.Deck==null?"native":target.Cards.Count==0?"empty":"replace";
         target.Relics=source.Relics?.ToList()??new();target.RelicsMode=source.Relics==null?"native":target.Relics.Count==0?"empty":"replace";
     }
-    private static string Description(StartLoadout source,bool deck)=>source.Mode(deck) switch
-    {"inherit"=>"继承全局","native"=>"沿用备战","empty"=>"明确清空",_=>"替换 "+source.Items(deck).Count+" 项"};
+    private string Description(StartLoadout source,bool deck)
+    {
+        var text=source.Mode(deck) switch
+        {"inherit"=>"继承全局","native"=>"沿用备战","empty"=>"明确清空",_=>"替换 "+source.Items(deck).Count+" 项"};
+        return validation.HasBlocking(deck?StartSlot.Deck:StartSlot.Relics,role==""?null:role)?text+"（需修正）":text;
+    }
     private bool selectRole;
     private void Editor(List<ViewComponent> rows,StartProfile model,StartSlot slot)
     {

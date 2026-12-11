@@ -117,7 +117,13 @@ namespace Aura.Core.Combat.Careers
             public int Buff(string definition,CareerTargets targets=CareerTargets.Self)
             {int level=0;Act(targets,()=>{CheckActorResults(executor.Object);level=executor.Object.Sum(x=>Math.Max(0,x?.GetBuff(definition)?.buffConfig?.Level??0));},readOnly:true);return level;}
             public void AddBuff(string definition,int amount,CareerTargets targets=CareerTargets.Self)
-            {if(amount!=0)Act(targets,()=>executor.AddBuff(definition,N(amount)));}
+            {
+                if(amount==0)return;
+                var previous=host.grantingTurn;
+                host.grantingTurn=this;
+                try { Act(targets,()=>executor.AddBuff(definition,N(amount))); }
+                finally { host.grantingTurn=previous; }
+            }
             public void RemoveBuff(string definition,CareerTargets targets=CareerTargets.Self)=>Act(targets,()=>executor.RemoveBuff(definition));
             public void SetBuffCap(string definition,int maximum)
             {

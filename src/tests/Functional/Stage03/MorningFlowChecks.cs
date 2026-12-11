@@ -11,7 +11,7 @@ using Aura.Core.Api.Presentation;
 
 namespace Aura.Stage03.Tests;
 
-internal static class MorningFlowChecks
+internal static partial class MorningFlowChecks
 {
     private const string Pouch = "Terrias_terrias_star_stone_pouch", Clock = "Terrias_terrias_miracle_clock";
     private const string Light = "Terrias_terrias_starlight", Bless = "Terrias_terrias_star_blessing";
@@ -30,6 +30,11 @@ internal static class MorningFlowChecks
         EmptyGuidance(respond);
         BlackStoneAndClock(respond);
         IndependentHolder(respond);
+        ReplayChecks(role,respond);
+        StarlightFromOtherSources(respond);
+        RelicPouchFollowsOriginalCareer(respond);
+        PaymentAndRefund(role,respond);
+        CardGrantChecks(role,respond);
     }
 
     private static void WhiteStone(Action<ICareerTurn> respond)
@@ -127,12 +132,67 @@ internal static class MorningFlowChecks
         Require(t.Buff(Clock) == 10 && t.BuffCap(Clock) == 10 && t.Buff(Light) == 22, "external zero settled the wrong level or repeated");
     }
 
+    private static void RelicPouchFollowsOriginalCareer(Action<ICareerTurn> respond)
+    {
+        const string relic="Terrias_terrias_relic_star_stone_pouch";
+        foreach(bool original in new[]{false,true})
+        {
+            var t=new Turn(respond){HasCareer=original};
+            t.Seed(relic,1,9);t.Send(CareerMoment.BuffApplied,relic);
+            t.SetBattleValue("RelicBlack",0);t.SetBuffLevel(relic,0,true);
+            t.HasCareer=!original;
+            t.Send(CareerMoment.ActionResolved);
+            Require(t.HasBuff(relic)==original&&t.Buff(relic)==(original?9:0),"the last stone used the career after a form change");
+        }
+    }
+
+    private static void PaymentAndRefund(Type role,Action<ICareerTurn> respond)
+    {
+        const string resonance="Terrias_terrias_resonance",overture="Terrias_terrias_stellar_overture_start";
+        var price=(Func<CareerPriceQuery,IReadOnlyList<CostModifierSpec>>)role.GetMethod("Price",BindingFlags.Static|BindingFlags.NonPublic)!
+            .CreateDelegate(typeof(Func<CareerPriceQuery,IReadOnlyList<CostModifierSpec>>));
+        var quoteConstructor=typeof(CardCostQuote).GetConstructors(BindingFlags.Instance|BindingFlags.NonPublic).Single();
+        foreach(var (card,due,echo,stars,debit,spent) in new[]{
+            ("card",0,2,0,0,0),("card",1,2,0,0,1),("card",4,2,0,2,2),("card",3,2,1,2,0),(overture,1,2,1,0,1),(overture,2,0,0,2,0)})
+        {
+            var t=new Turn(respond){CardTags=new[]{"启明星"},Debit=debit};
+            t.Seed(resonance,echo,9);
+            t.Seed(Bless,stars,9);
+            var quote=(CardCostQuote)quoteConstructor.Invoke(new object?[]{t.Battle,t.Player,"original","play-1",new Revision(1),
+                6,6,due,due,10,Array.Empty<CardCostContribution>(),Array.Empty<string>()});
+            var prices=price(new CareerPriceQuery(card,t.CardTags,quote,new Dictionary<string,int>{{resonance,echo},{Bless,stars}}));
+            Require((prices.SingleOrDefault(x=>x.Target==CostTarget.Debit)?.Fixed??due)==debit,"incorrect post-modification payment");
+            t.AppliedPrices=prices;
+            t.Send(CareerMoment.PaymentConfirmed,card);
+            int afterPayment=t.Buff(Bless);
+            Require(t.Buff(resonance)==echo-spent&&afterPayment==stars-(card!="card"||stars==0?0:1),"payment used the wrong resource");
+            // The random overture from a consumed blessing is independent of the seal refund.
+            t.WriteText("Bless/"+t.PlayId,"");
+            t.Send(CareerMoment.ActionResolved,card);
+            Require(t.Buff(Bless)==afterPayment+debit,"seal did not refund the original actual debit");
+        }
+    }
+
+    private static void StarlightFromOtherSources(Action<ICareerTurn> respond)
+    {
+        foreach (var (before, amount, remainder, blessings, cards) in new[] {
+            (9, 1, 10, 1, 0), (29, 2, 1, 1, 1), (26, 38, 4, 4, 2), (0, 30, 0, 3, 1), (5, 30, 5, 3, 1) })
+        {
+            var holder = new Turn(respond) { HasCareer = false };
+            if (before > 0) holder.Seed(Light, before, 30);
+            holder.AddBuff(Light, amount);
+            Require(holder.Buff(Light) == remainder && holder.Buff(Bless) == blessings &&
+                holder.Grants.Count == cards && holder.Grants.All(id => id == "Terrias_terrias_stellar_overture_close"),
+                $"non-career holder gained {amount} at {before}, expected {remainder}/{blessings}/{cards}");
+        }
+    }
+
     private static void Require(bool test, string message)
     {
         if (!test) throw new InvalidOperationException("Morning flow: " + message);
     }
 
-    private sealed class Turn : ICareerBoardTurn, ICardSelectionTurn, ICareerBuffLimits
+    private class Turn : ICareerBoardTurn, ICardSelectionTurn, ICareerBuffLimits, ICareerStackGainTurn
     {
         private readonly Action<ICareerTurn> respond;
         private readonly Dictionary<string, (int Level, int Cap)> buffs = new();
@@ -156,6 +216,7 @@ internal static class MorningFlowChecks
         }
         internal CombatCardView Card(string instance, string id) => new(instance, id, Player, CardZone.Discard, Piles.Count);
         internal void Seed(string id, int value, int cap) => buffs[id] = (value, cap);
+        internal int WritesTo(string id) => history.Count(entry => entry.StartsWith(id+"=",StringComparison.Ordinal));
         internal void Send(CareerMoment moment, string definition = "original-card")
         {
             var original = (Moment, Definition);
@@ -179,14 +240,22 @@ internal static class MorningFlowChecks
         public OwnerRef Player { get; } = new(OwnerKind.Player, "holder");
         public ScopeRef Battle => new(ScopeKind.Battle, "morning-flow", 1, Player);
         public string? PlayId => "play-1";
-        public IReadOnlyCollection<string> CardTags => Array.Empty<string>();
-        public int Debit => 0;
+        public IReadOnlyCollection<string> CardTags { get; set; } = Array.Empty<string>();
+        public int Debit { get; set; }
         public IReadOnlyList<CostModifierSpec> AppliedPrices { get; set; } = Array.Empty<CostModifierSpec>();
         public int Buff(string definition, CareerTargets targets = CareerTargets.Self) => buffs.TryGetValue(definition, out var b) ? b.Level : 0;
         public bool HasBuff(string definition) => buffs.ContainsKey(definition);
         public int BuffCap(string definition) => buffs.TryGetValue(definition, out var b) ? b.Cap : 0;
-        public void AddBuff(string definition, int amount, CareerTargets targets = CareerTargets.Self) =>
-            SetBuffLevel(definition, Buff(definition) + amount);
+        public CareerStackGain? StackGain { get; private set; }
+        public bool WasGrantedBy(ICareerTurn turn) => ReferenceEquals(this, turn);
+        public void AddBuff(string definition, int amount, CareerTargets targets = CareerTargets.Self)
+        {
+            if (definition != Light || amount <= 0) { SetBuffLevel(definition, Buff(definition) + amount); return; }
+            var previous = StackGain;
+            StackGain = new CareerStackGain(Buff(definition), amount, 30);
+            try { SetBuffLevel(definition, StackGain.Remainder); Send(CareerMoment.StackGained, definition); }
+            finally { StackGain = previous; }
+        }
         public void RemoveBuff(string definition, CareerTargets targets = CareerTargets.Self) => buffs.Remove(definition);
         public void SetBuffLevel(string definition, int level, bool keepZero = false)
         {
@@ -209,9 +278,9 @@ internal static class MorningFlowChecks
             if (Buff(definition) > cap) SetBuffLevel(definition, cap, true);
             return cap;
         }
-        public string DrawRandom(string pool, IReadOnlyList<RandomCandidate> candidates)
+        public virtual string DrawRandom(string pool, IReadOnlyList<RandomCandidate> candidates)
         {
-            Require(pool == "CareerStone" && candidates.Any(c => c.Id == Stone && c.Weight > 0), "unexpected draw or impossible result");
+            Require((pool == "CareerStone" || pool == "RelicStone") && candidates.Any(c => c.Id == Stone && c.Weight > 0), "unexpected draw or impossible result");
             Rolls.Add(candidates.ToArray());
             return Stone;
         }
@@ -228,12 +297,12 @@ internal static class MorningFlowChecks
             Grants.Add(definition);
             history.Add("give/" + definition);
         }
-        public CareerCardDefinition? CardInfo(string definition) => null;
+        public virtual CareerCardDefinition? CardInfo(string definition) => null;
         public void Notice(string message) => Notices.Add(message);
         public int Cooldown(string skill) => cooldown;
         public void SetCooldown(string skill, int turns) { cooldown = turns; CooldownWrites++; }
         public bool IsChoosing(string channel) => finish != null;
-        public void ChooseCards(CardSelectionRequest request, Func<CombatCardView, bool> eligible, Action<ICareerBoardTurn, CardSelectionResult> complete,
+        public virtual void ChooseCards(CardSelectionRequest request, Func<CombatCardView, bool> eligible, Action<ICareerBoardTurn, CardSelectionResult> complete,
             bool requireOriginalTarget = false, Func<IReadOnlyList<CombatCardView>, IEnumerable<string>>? automatic = null)
         {
             Require(!Pending && request.SelectFirstShownOnCancel, "guidance must request the displayed first card on close");
@@ -255,14 +324,14 @@ internal static class MorningFlowChecks
         public bool OwnsBlessing(string id) => false;
 
         // Calls outside the simulated operations fail so an unexpected gameplay side effect cannot be hidden.
-        public int Health => throw new NotSupportedException();
-        public int MaxHealth => throw new NotSupportedException();
+        public virtual int Health => throw new NotSupportedException();
+        public virtual int MaxHealth => 100;
         public bool SettledOnEnemy => throw new NotSupportedException();
         public int SettledBuffDelta => throw new NotSupportedException();
         public CareerBuffPolarity SettledPolarity => throw new NotSupportedException();
         public void TriggerBuff(string definition, string nativeEvent, CareerTargets targets) => throw new NotSupportedException();
         public void Heal(int amount) => throw new NotSupportedException();
-        public void ChangeHealth(int amount) => throw new NotSupportedException();
+        public virtual void ChangeHealth(int amount) => throw new NotSupportedException();
         public void ChangeMaxHealth(int amount) => throw new NotSupportedException();
         public void ChangeDamagePercent(int delta) => throw new NotSupportedException();
         public void Damage(int amount, CareerTargets targets, string type) => throw new NotSupportedException();
@@ -274,9 +343,9 @@ internal static class MorningFlowChecks
         public int ReadAdventureValue(string key) => throw new NotSupportedException();
         public void SetAdventureValue(string key, int value) => throw new NotSupportedException();
         public IReadOnlyList<string> NegativeBuffs() => throw new NotSupportedException();
-        public IReadOnlyList<CombatCardView> Cards() => throw new NotSupportedException();
-        public IReadOnlyList<CareerCardDefinition> Definitions(string? tag) => throw new NotSupportedException();
-        public void Give(string definition, CardZone zone, string? tag) => throw new NotSupportedException();
+        public virtual IReadOnlyList<CombatCardView> Cards() => throw new NotSupportedException();
+        public virtual IReadOnlyList<CareerCardDefinition> Definitions(string? tag) => throw new NotSupportedException();
+        public void Give(string definition, CardZone zone, string? tag) => Grants.Add(definition);
         public bool Burn(string instance) => throw new NotSupportedException();
         public void MarkCard(string instance, string tag) => throw new NotSupportedException();
         public void DrawMarked(int count, string tag, Action<ICareerBoardTurn> settled) => throw new NotSupportedException();
@@ -289,7 +358,7 @@ internal static class MorningFlowChecks
         public void AdjustBuffs(CareerTargets targets, CareerBuffPolarity polarity, int add, bool doubleCurrent) => throw new NotSupportedException();
         public void DoubleShields(CareerTargets targets) => throw new NotSupportedException();
         public bool GiveBlessing(string id) => throw new NotSupportedException();
-        public void SetUsable(bool usable) => throw new NotSupportedException();
+        public virtual void SetUsable(bool usable) => throw new NotSupportedException();
         public void SetDamageDisplay(int amount) => throw new NotSupportedException();
         public void GrantRandomPositiveBuff(int count) => throw new NotSupportedException();
         public void SetBuffBonus(string counter, int cost, int add, IReadOnlyList<string> excluded) => throw new NotSupportedException();

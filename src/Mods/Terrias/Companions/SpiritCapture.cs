@@ -45,7 +45,7 @@ internal static class SpiritCapture
         });
         if(!handler.IsSuccess)return Result<Unit>.Failure(handler.Error);
         var registered=hooks.Value.RegisterHook(new HookDeclaration("VictorySpiritBall",runtime,"OfferSpiritBall","1",new[]{RewardOrigin.Victory.ToString()}),BattleRewardPoints.EntriesReady,
-            ctx=>Result<StepPlan>.Success(ctx.Fact.Origin==RewardOrigin.Victory?new StepPlan(PlannedStep.Create("SpiritBall",new HandlerRef("OfferSpiritBall","1"),"SpiritBall")):StepPlan.Empty));
+            ctx=>SpiritVictoryRewards.Offer(content.Value,ctx.Fact,"SpiritBall","OfferSpiritBall"));
         return registered.IsSuccess?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(registered.Error);
     }
 }

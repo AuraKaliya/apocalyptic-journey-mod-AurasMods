@@ -82,6 +82,7 @@ namespace Aura.Core.Combat.Effects
         internal ICombatEffectsApi Bind(SessionAccess access)=>new Api(this,access,operations.Bind(access),random.Bind(access));
         internal void CloseScope(ScopeRef scope)
         {
+            ReleaseOwnerStacks(scope);
             if(!battles.TryGetValue(scope,out var b))return;
             battles.Remove(scope);foreach(var id in b.Results.Keys)actionResults.Remove(id);foreach(var observer in b.Observers.ToArray())observer.Dispose();
         }
@@ -182,21 +183,38 @@ namespace Aura.Core.Combat.Effects
         }
         private void Run(Battle b,OperationId op,IEnumerable<Planned> sequence)
         {
+            if(waitingStacks.Keys.Any(key=>key.Scope.Equals(b.Scope)&&key.Op.Equals(op)))return;
             var group=sequence.ToArray();bool complete=true;
-            foreach(var step in group)
+            int index=0;
+            void Advance()
             {
+            while(index<group.Length)
+            {
+                var step=group[index++];
                 var valid=Validate(b,step.Request);if(!valid.IsSuccess){complete=false;Diag.For(log, "combat.segment-skipped")?.Write(("operation", op), ("step", step.Step), ("reason", valid.Error.Message));continue;}
                 var units=host.Units();var req=step.Request;
                 var actor=units.First(u=>u.Id==req.Executor.InstanceId);var target=units.First(u=>u.Id==req.Target.InstanceId);
                 var capture=Start(b,op,step.Step,step.Parent,step.Rules,req.Kind,req.Source,req.OriginalTrigger,actor,target,req.Type,req.Amount);
                 try{host.Execute(req,capture);}
                 catch(Exception ex){capture.Failed=true;capture.Result.Evidence=ex.GetBaseException().Message;complete=false;}
+                if(capture.OwnerStack!=null)
+                {
+                    WaitForOwner(capture,applied=>
+                    {
+                        complete&=applied;
+                        if(!applied)index=group.Length;
+                        Enqueue(Advance);
+                    },complete&&index==group.Length);
+                    return;
+                }
                 var after=capture.NativeAfter??host.Units().FirstOrDefault(u=>ReferenceEquals(u.Identity,target.Identity));
                 if(after==null){capture.Failed=true;capture.Result.Evidence="Original target left the authoritative unit list.";complete=false;}
                 Record(capture,after??target);
             }
             var expected=new HashSet<StepId>(group.Select(s=>s.Step));
             CompleteAction(b,op,complete&&b.Results.TryGetValue(op,out var recorded)&&expected.All(id=>recorded.Any(x=>x.Step.Equals(id))),expected);
+            }
+            Advance();
         }
         private CombatCapture Start(Battle b,OperationId op,StepId step,StepId? previous,string[] chain,CombatEffectKind kind,string source,
             string trigger,CombatHostUnit? actor,CombatHostUnit target,string type,int? amount)
@@ -230,7 +248,7 @@ namespace Aura.Core.Combat.Effects
             if(!b.Results.TryGetValue(fact.Operation,out var list))b.Results[fact.Operation]=list=new List<CombatSettlement>();
             if(list.Any(s=>s.Step.Equals(fact.Step)))return;
             cap.End(after);
-            if(fact.Kind==CombatEffectKind.AddBuff||fact.Kind==CombatEffectKind.RemoveBuff)BuffBoundary(cap,after);
+            if((fact.Kind==CombatEffectKind.AddBuff||fact.Kind==CombatEffectKind.RemoveBuff)&&cap.StackReceipt?.Failure==null)BuffBoundary(cap,after);
             b.Revision++;list.Add(fact);b.Timeline.Add(fact);
             RecordOutcome?.Invoke(fact,after);
             if(fact.Kind!=CombatEffectKind.UnitRetired)
@@ -255,7 +273,13 @@ namespace Aura.Core.Combat.Effects
             Buff(Track(b,current),fact.ActualType).Reconcile(level,fact.Kind==CombatEffectKind.AddBuff?fact.Source:null,fact.Operation);
         }
         internal void NativeComplete(ScopeRef battle,OperationId op,bool complete)
-        {if(scopes.IsLive(battle))CompleteAction(State(battle),op,complete);}
+        {
+            if(!scopes.IsLive(battle))return;
+            if(waitingStacks.Keys.Any(k=>k.Scope.Equals(battle)&&k.Op.Equals(op)))
+            {nativeReturns[(battle,op)]=complete&&(!nativeReturns.TryGetValue((battle,op),out var previous)||previous);return;}
+            var state=State(battle);
+            CompleteAction(state,op,complete&&(!state.Results.TryGetValue(op,out var rows)||rows.All(r=>r.Outcome!=CombatOutcome.Uncertain)));
+        }
         internal void NativeRetired(CombatHostUnit before,CombatHostUnit after,bool checkedDeath,CombatSettlement? inFlight,Action<CombatSettlement>? confirmed=null)
         {
             var battle=CurrentBattle;if(!battle.HasValue)return;var b=State(battle.Value);var unit=Track(b,before);
@@ -289,7 +313,7 @@ namespace Aura.Core.Combat.Effects
         internal void FlushFacts()
         {
             if(closed||publishing||draining||!core.CheckControl().IsSuccess)return;publishing=true;
-            try{while(deferred.Count>0)deferred.Dequeue()();}finally{publishing=false;}
+            try{PollOwnerStacks();while(deferred.Count>0)deferred.Dequeue()();}finally{publishing=false;}
         }
         private void PublishSegment(Battle b,CombatCapture cap)
         {

@@ -107,13 +107,22 @@ internal static class NativeCareerStatusImage
         if (owner.Defend != value) throw new InvalidOperationException("Shield replacement was not applied.");
     }
 
+    [ThreadStatic] private static IStatusManager? restoringOwner;
+    [ThreadStatic] private static string? restoringBuff;
+    internal static bool Restoring(IStatusManager owner, string buff) => ReferenceEquals(restoringOwner, owner) && restoringBuff == buff;
+
     private static void ApplyBuffs(IStatusManager owner, CareerStatusImage target, Func<string, string, bool> supported)
     {
         var ids = Capture(owner, supported).Buffs.Keys.Union(target.Buffs.Keys).OrderBy(id => id, StringComparer.Ordinal).ToArray();
         foreach (var id in ids)
         {
             target.Buffs.TryGetValue(id, out var saved);
-            SetBuff(owner, id, saved);
+            var previousOwner = restoringOwner;
+            var previousBuff = restoringBuff;
+            restoringOwner = owner;
+            restoringBuff = id;
+            try { SetBuff(owner, id, saved); }
+            finally { restoringOwner = previousOwner; restoringBuff = previousBuff; }
         }
     }
 

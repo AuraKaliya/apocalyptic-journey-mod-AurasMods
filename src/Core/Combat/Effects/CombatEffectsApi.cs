@@ -79,11 +79,17 @@ namespace Aura.Core.Combat.Effects
                 var check=world.Access(access,battle,false);if(!check.IsSuccess)return Result<CombatSettlement>.Failure(check.Error);
                 if(world.State(battle).Results.TryGetValue(operation,out var list))
                 {var entry=list.FirstOrDefault(s=>s.Step.Equals(step));if(entry!=null)return Result<CombatSettlement>.Success(entry);}
+                if(world.waitingStacks.ContainsKey((battle,operation,step)))return Fail<CombatSettlement>(CoreErrorCode.SourceUnavailable,"Awaiting the original beneficiary's stack receipt.");
                 return Fail<CombatSettlement>(CoreErrorCode.SourceUnavailable,"No confirmed segment under this battle and operation.");
             }
             public Result<CombatActionReceipt> GetActionReceipt(ScopeRef battle,OperationId operation)
             {
                 var check=world.Access(access,battle,false);if(!check.IsSuccess)return Result<CombatActionReceipt>.Failure(check.Error);
+                if(world.waitingStacks.Keys.Any(k=>k.Scope.Equals(battle)&&k.Op.Equals(operation)))
+                {
+                    var state=world.State(battle);
+                    return Result<CombatActionReceipt>.Success(new CombatActionReceipt(operation,state.Results.TryGetValue(operation,out var partial)?partial:Array.Empty<CombatSettlement>(),false));
+                }
                 return world.State(battle).Results.ContainsKey(operation)&&world.actionResults.TryGetValue(operation,out var row)?
                     Result<CombatActionReceipt>.Success(row):Fail<CombatActionReceipt>(CoreErrorCode.SourceUnavailable,"No completed observation of that action in this battle.");
             }

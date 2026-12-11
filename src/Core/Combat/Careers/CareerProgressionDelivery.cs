@@ -15,11 +15,13 @@ namespace Aura.Core.Combat.Careers
 {
     internal sealed partial class CareerRuleService
     {
-        private sealed class RankOrder
+        internal sealed class RankOrder
         {
             public string Id="",Track="",Player="",Room="",Seat="",Buff="",Action="";
             public string Target="",OriginalHolder="",HeldCareer="",Event="",Offset="";
             public string BuffSource="";
+            public int StackPeriod;
+            public string EventStep="";
             public int? MaximumStatus;
             public bool OpeningAdjust;
             public string OpeningMode="";
@@ -32,11 +34,13 @@ namespace Aura.Core.Combat.Careers
             public RankBenefit Kind;
             public int[] CapsBefore=Array.Empty<int>(),CapsAfter=Array.Empty<int>();
         }
-        private sealed class RankOrderResult
+        internal sealed class RankOrderResult
         {
             public string Id="",Player="",Room="",Seat="",Outcome="";public long Members;public int Before,After;
             public string? HandOperation;
             public int? Primary;
+            public int Birth,StackAmount;
+            public string EventStep="",Action="";
             public string[]? Entries;
         }
         private sealed class RankResultDelivery
@@ -68,7 +72,7 @@ namespace Aura.Core.Combat.Careers
                     !rankOrders.TryGetValue((c.Scope,p.Id),out var order)||p.Player!=order.Player||p.Room!=order.Room||p.Seat!=order.Seat||
                     p.Members!=order.Members||!RankSeat(c.Scope,p.Seat,p.Room,p.Members)||
                     !new[]{"Applied","OriginalUnavailable","NeedsReconciliation"}.Contains(p.Outcome)&&!(order.OpeningAdjust&&p.Outcome=="OpeningExpired")||
-                    !ValidOpeningHandReport(order,p))return Result<Unit>.Failure(CoreErrorCode.NotAuthorized,"Unknown original progression order.");
+                    !ValidOpeningHandReport(order,p)||!ValidStackReply(order,p))return Result<Unit>.Failure(CoreErrorCode.NotAuthorized,"Unknown original progression order.");
                 if(rankResults.TryGetValue((c.Scope,p.Id),out var previous)&&JsonConvert.SerializeObject(previous)!=JsonConvert.SerializeObject(p))
                     return Result<Unit>.Failure(CoreErrorCode.Conflict,"The original progression outcome differs.");
                 return Result<Unit>.Success(Unit.Value);
@@ -202,6 +206,7 @@ namespace Aura.Core.Combat.Careers
                     if(o.Sequence<=n){rankInbox.Remove(pair.Key);continue;}if(o.Sequence!=n+1)continue;
                     bool? ready=o.OpeningAdjust?CanOpenBenefit(scope,o):true;
                     var answer=new RankOrderResult{Id=o.Id,Player=o.Player,Room=o.Room,Members=o.Members,Seat=o.Seat,Outcome="OriginalUnavailable"};
+                    if(o.StackPeriod>0){answer.Action=o.Action;answer.EventStep=o.EventStep;answer.Birth=o.Birth;}
                     bool hand=o.OpeningMode=="Hand";
                     if(!ready.HasValue&&!(hand&&openingHands.ContainsKey(pair.Key)))continue;
                     try
@@ -283,13 +288,15 @@ namespace Aura.Core.Combat.Careers
             switch(order.Kind)
             {
                 case RankBenefit.Buff:
+                    if(order.StackPeriod>0&&(!cyclingBuffs.TryGetValue(order.Buff,out var cycle)||cycle.Spec.StackPeriod!=order.StackPeriod||
+                        cycle.Spec.Career!=order.Track||cycle.Handlers.Keys.All(s=>!s.IsActive)))return;
                     if(order.BuffSource.Length>0&&!OpeningBuffMatches(body,order.Buff,order.BuffSource)){result.Outcome="OriginalUnavailable";return;}
                     result.Before=body.GetBuff(order.Buff)?.buffConfig?.Level??0;
                     if(!NativeBuffExists(order.Buff)){result.Outcome="OriginalUnavailable";return;}
                     if(order.MaximumStatus is int required&&body.GetBuff(order.Buff)?.buffConfig is BuffItemConfig previous&&previous.UpperBound<required)
                     {result.Outcome="OriginalUnavailable";return;}
                     var parent=trackingGrant;
-                    var grant=new GrantPrimary{Body=body,Status=order.Buff,Parent=Effects.NativeCombatEffects.CurrentBuffFrame};
+                    var grant=new GrantPrimary{Body=body,Status=order.Buff,Parent=Effects.NativeCombatEffects.CurrentBuffFrame,OwnerStack=order.StackPeriod>0};
                     if(order.MaximumStatus.HasValue&&result.Before>=order.MaximumStatus.Value)grant.Observed=result.Before;
                     trackingGrant=grant;
                     try
@@ -303,6 +310,7 @@ namespace Aura.Core.Combat.Careers
                         result.After=body.GetBuff(order.Buff)?.buffConfig?.Level??0;
                     }
                     if(order.MaximumStatus.HasValue&&!result.Primary.HasValue){result.Outcome="NeedsReconciliation";return;}
+                    if(order.StackPeriod>0&&!ConfirmOwnerStack(order,result,grant.CompletedStack)){result.Outcome="NeedsReconciliation";return;}
                     break;
                 case RankBenefit.Power:
                     result.Before=FightPlayer.Instance.CurPowerCount;

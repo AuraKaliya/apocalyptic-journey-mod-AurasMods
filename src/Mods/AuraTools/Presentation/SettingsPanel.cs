@@ -261,7 +261,9 @@ namespace AuraTools.Presentation
                 if(detailId=="page:presets")
                 {
                     items.Add(new ViewComponent("PresetName",ComponentKind.Input,presetName,accessibleName:"预设名称"));
-                    items.Add(Row("PresetActions",Button("SavePreset","保存当前设置"),Button("LoadPreset","预览预设")));
+                    items.Add(Label("PresetNameHint","上方名称用于保存、改名和另存。"));
+                    items.Add(Row("PresetActions",Button("SavePreset","保存当前设置"),Button("LoadPreset","按名称预览")));
+                    RenderPresetLibrary(items);
                 }
                 items.Add(Button("ChoosePreset","从文件预览旧预设"));
             }
@@ -320,6 +322,8 @@ namespace AuraTools.Presentation
                 return Refresh();
             }
             if(key=="ChoosePreset"||key=="SavePreset"||key=="LoadPreset"||key=="RetryShared"||key=="ReplanShared"||key.StartsWith("Apply/",StringComparison.Ordinal))return PresetAction(key);
+            if(key.StartsWith("PresetLoad/",StringComparison.Ordinal)||key.StartsWith("PresetRename/",StringComparison.Ordinal)||
+                key.StartsWith("PresetCopy/",StringComparison.Ordinal)||key.StartsWith("PresetDelete/",StringComparison.Ordinal))return PresetLibraryAction(key);
             if(key=="StopPreview"){StopMedia();return Refresh();}
             return Result<Unit>.Failure(CoreErrorCode.InvalidInput,"未知设置操作。");
         }

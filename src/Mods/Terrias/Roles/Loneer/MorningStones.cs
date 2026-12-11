@@ -142,13 +142,20 @@ internal sealed partial class LoneerMorning
         Exact(turn, RelicPouch, InitialBlackCapacity);
     }
 
+    private static void OpenRelicPouch(ICareerBoardTurn turn)
+    {
+        turn.SetBattleValue("RelicRefills", turn.HasCareer ? 1 : 0);
+        turn.SetBattleValue("RelicBlack", turn.Buff(RelicPouch));
+        turn.SetBattleValue("RelicWhite", 1);
+    }
+
     private void DrawRelicStone(ICareerBoardTurn turn)
     {
         int black = turn.ReadBattleValue("RelicBlack");
         int white = turn.ReadBattleValue("RelicWhite");
         if (black + white == 0)
         {
-            if (!turn.HasCareer) { turn.RemoveBuff(RelicPouch); return; }
+            if (turn.ReadBattleValue("RelicRefills") == 0) { turn.RemoveBuff(RelicPouch); return; }
             RefillRelicPouch(turn);
             black = InitialBlackCapacity;
             white = 1;
@@ -161,7 +168,7 @@ internal sealed partial class LoneerMorning
         turn.SetBuffLevel(RelicPouch, black, true);
         Starlight(turn, drewWhite ? black : 1);
         if (white + black != 0) return;
-        if (turn.HasCareer) RefillRelicPouch(turn);
+        if (turn.ReadBattleValue("RelicRefills") != 0) RefillRelicPouch(turn);
         else turn.RemoveBuff(RelicPouch);
     }
 }

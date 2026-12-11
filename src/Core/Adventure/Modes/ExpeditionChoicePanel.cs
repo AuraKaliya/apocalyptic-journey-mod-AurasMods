@@ -63,6 +63,7 @@ namespace Aura.Core.Adventure.Modes
                 Label(d.Hazard?"第 "+d.Floor+" 层 · 队伍震荡":"第 "+d.Floor+" 层 · "+d.Owner+" 的个人里程碑");
                 bool mayPick=!d.Accepted&&(d.Hazard?!world.IsRemote:d.Owner==world.LocalMember);
                 if(d.Accepted)Label("已受理　"+string.Join("、",d.Picks.Select(id=>d.Pool.Single(o=>o.Id==id).Title))+"　正在核对原角色与原物。");
+                else if(d.AwaitingPackOffer)Label("正在核对本人启用的卡包。");
                 else
                 {
                     Label((mayPick?"已选 ":"等待房主选择　")+d.Picks.Count+" / "+d.Required);

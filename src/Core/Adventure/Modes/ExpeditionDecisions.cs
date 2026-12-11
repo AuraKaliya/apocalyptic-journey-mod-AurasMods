@@ -94,6 +94,7 @@ namespace Aura.Core.Adventure.Modes
             int growth=hazard&&floor.Floor>=installedPlan.Expedition.EndlessFloor?policy.EndlessPressurePerVictory:0;
             var row=ExpeditionDecision.Create(floor,key,member,hazard?policy.Hazards:policy.Milestones,needed,growth,Stamp(installedPlan),position);
             if(book.Rows.ContainsKey(row.Id)||AlreadySettledLegacy(floor,row))return false;
+            row.AwaitingPackOffer=!hazard&&row.Pool.Any(option=>option.Terms.Any(term=>term.Kind==ExpeditionEffect.GivePackCard));
             ImportExpeditionOffers(floor,row);
             book.Rows.Add(row.Id,row);
             return true;
@@ -182,6 +183,8 @@ namespace Aura.Core.Adventure.Modes
                     return AdventureModeService.No(CoreErrorCode.ScopeClosed,"原房间、存档或目标不可用。");
                 var book=ChoiceBook(f);
                 if(!book.Rows.TryGetValue(a.Order,out var row))return AdventureModeService.No(CoreErrorCode.SourceUnavailable,"原选择未找到。");
+                if(a.Action=="pack-offer")return StorePersonalOffer(f,book,row,actor,a,write);
+                if(row.AwaitingPackOffer)return AdventureModeService.No(CoreErrorCode.SourceUnavailable,"正在等候受益人生成本次卡包奖励。");
                 if(a.Action=="prepare"||a.Action=="checkpoint"||a.Action=="complete")return VerifyRecipient(f,book,row,actor,a,write);
                 if(!row.CanControl(actor,World.LocalMember)||
                     row.Floor!=f.Floor&&!(row.Hazard&&!row.SharedApplied&&row.Floor<f.Floor))
@@ -241,6 +244,7 @@ namespace Aura.Core.Adventure.Modes
             try
             {
                 var local=LocalExpeditionRows();LocalChoiceCount=local.Length;pendingRoleGrant=HasRoleGrant(local);
+                CapturePersonalOffer(local);
                 string fingerprint=OpeningOrder.Hash(local.Select(d=>new {d.Id,d.Revision,d.SharedApplied,Done=d.Proofs.ContainsKey(World.LocalMember)}).ToArray());
                 if(seenChoices!=fingerprint){seenChoices=fingerprint;World.expeditionChoices?.Notice();}
             }catch(Exception e){pendingRoleGrant=true;ExpeditionProblem(e);}

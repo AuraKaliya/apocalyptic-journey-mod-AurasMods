@@ -50,6 +50,7 @@ namespace Aura.Core.Hosting.Modules
             ["Combat.CardInstances"] = typeof(ICardInstanceApi),
             ["State.Tables"] = typeof(IStateApi),
             ["State.SystemFiles"] = typeof(ISystemFileApi),
+            [SystemFileCapabilities.Management] = typeof(ISystemFileManagementApi),
             ["Content.Catalog"] = typeof(IContentApi),
             ["Content.Resources"] = typeof(IResourceApi),
             ["Workshop.Works"] = typeof(IWorkshopApi),
@@ -121,6 +122,7 @@ namespace Aura.Core.Hosting.Modules
             business = world.BusinessCapabilities;
             choices = world.Choices;
             var diagnostics = world.Diagnostics.Bind(access,world);
+            var systemFiles = world.Files.Bind(access);
             services = new Dictionary<Type, object>
             {
                 [typeof(IModuleLifecycle)] = this,
@@ -139,7 +141,8 @@ namespace Aura.Core.Hosting.Modules
                 [typeof(IRegistrationApi)] = world.Registrations.Bind(access),
                 [typeof(IRuleApi)] = world.Registrations.BindRules(access),
                 [typeof(IStateApi)] = world.Tables.Bind(access),
-                [typeof(ISystemFileApi)] = world.Files.Bind(access),
+                [typeof(ISystemFileApi)] = systemFiles,
+                [typeof(ISystemFileManagementApi)] = (ISystemFileManagementApi)systemFiles,
                 [typeof(IContentApi)] = world.Content.Bind(access),
                 [typeof(IResourceApi)] = world.Content.BindResources(access),
                 [typeof(IWorkshopApi)] = world.Workshop.Bind(access),

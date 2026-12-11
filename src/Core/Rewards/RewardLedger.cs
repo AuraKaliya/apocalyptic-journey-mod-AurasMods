@@ -14,6 +14,7 @@ namespace Aura.Core.Rewards
         internal string Provider;
         internal RewardEntrySpec Item;
         internal RewardPoolSpec? Pool;
+        internal string[]? FrozenPoolCards;
         internal long Version = 1;
         internal RewardEntryState State = RewardEntryState.Pending;
         internal string[] Candidates = Array.Empty<string>();

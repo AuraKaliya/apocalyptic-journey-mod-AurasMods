@@ -49,6 +49,7 @@ namespace Aura.Core.Combat.Cards
         private readonly Dictionary<(ScopeRef,string),Outbox> outbox=new Dictionary<(ScopeRef,string),Outbox>();
         private string room="";
         internal event Action<ScopeRef,PublicCardPlay>? RecordPayment;
+        internal event Action<ScopeRef,string,int[],string>? PaymentProofRefused;
         internal event Action<ScopeRef,IReadOnlyList<PublicCardPlay>>? PublicPaymentsReceived;
         private readonly HashSet<ScopeRef> observedPublicPayments=new();
         internal bool HasPublicPayments(ScopeRef scope)=>observedPublicPayments.Contains(scope);
@@ -162,7 +163,11 @@ namespace Aura.Core.Combat.Cards
                     var result=sender.GetNetworkResult(row.Ticket);
                     if(result.IsSuccess && result.Value.Status==OperationStatus.Committed){outbox.Remove(pair.Key);continue;}
                     if(result.IsSuccess && result.Value.Status!=OperationStatus.Accepted)
-                    {Diag.For(Log, "combat.public-card-rejected")?.Write(("play", row.Payment.Play), ("reason", result.Value.Error?.Message));outbox.Remove(pair.Key);continue;}
+                    {
+                        string reason=result.Value.Error?.Message??result.Value.Status.ToString();
+                        Diag.For(Log, "combat.public-card-rejected")?.Write(("play", row.Payment.Play), ("reason", reason));
+                        outbox.Remove(pair.Key);PaymentProofRefused?.Invoke(row.Scope,row.Payment.Play,row.Payment.Successful,reason);continue;
+                    }
                 }
                 var p=row.Payment;var sent=sender.SubmitNetworkAction(new NetworkActionRequest<Payment>(Protocol+"/"+PaymentAction,1,row.Scope,PaymentIntent(p),p));
                 if(sent.IsSuccess)row.Ticket=sent.Value;

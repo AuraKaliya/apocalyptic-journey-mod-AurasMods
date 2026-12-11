@@ -15,7 +15,7 @@ using XLua;
 
 namespace Aura.Core.Content.Catalog
 {
-    internal sealed class GameContentBoundary : INativeContentBoundary
+    internal sealed partial class GameContentBoundary : INativeContentBoundary
     {
         private static readonly (ContentKind Kind,DataType Table,string Folder)[] Tables =
         {

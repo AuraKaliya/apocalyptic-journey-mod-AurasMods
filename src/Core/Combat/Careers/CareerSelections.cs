@@ -42,16 +42,18 @@ internal sealed partial class CareerRuleService
             }
             var battle=Battle;var player=Player;var room=host.network.CurrentMembership.RoomId;var target=executor.Target;var generation=host.network.CurrentMembership.Generation;
             var wait=Prelude;
-            bool Live()=>!active.Ended&&(wait==null||wait.Active&&(originalWindow?.Invoke()??true))&&host.network.CurrentMembership.Generation==generation&&OriginalBoard(battle,player,room)&&executor.Self.CurHp>0&&
-                (!requireOriginalTarget||target!=null&&target.CurHp>0&&FightManager.Instance.statuses.TryGetValue(target.InstanceId,out var live)&&ReferenceEquals(live,target));
             var channel=request.Channel;
             if(channel.Length!=0&&!active.PendingSelections.Add(channel))
             {
                 if(wait!=null)throw new InvalidOperationException("This effect already has a pending selection.");
                 return;
             }
+            var effect=host.cards.HoldOriginalEffect(battle,player,executor,Definition);
+            bool Live()=>!active.Ended&&(effect==null||effect.IsActive)&&(wait==null||wait.Active&&(originalWindow?.Invoke()??true))&&
+                host.network.CurrentMembership.Generation==generation&&OriginalBoard(battle,player,room)&&executor.Self.CurHp>0&&
+                (!requireOriginalTarget||target!=null&&target.CurHp>0&&FightManager.Instance.statuses.TryGetValue(target.InstanceId,out var live)&&ReferenceEquals(live,target));
             var returnSelection=wait?.Hold();
-            bool channelHeld=true,applied=false,opening=true;
+            bool channelHeld=true,applied=false,opening=true,released=false;
             void ReleaseChannel()
             {
                 if(channelHeld&&channel.Length!=0)active.PendingSelections.Remove(channel);
@@ -65,15 +67,26 @@ internal sealed partial class CareerRuleService
                 var next=new Turn(host,active,executor,Moment,Definition,Debit,CardTags,source,Live)
                     {OriginalCareer=OriginalCareer,PaidRound=PaidRound,Prelude=wait,
                         frozenTradeAction=frozenTradeAction,frozenTradePhysical=frozenTradePhysical,PreludeQuote=PreludeQuote};
-                try{complete(next,result);applied=true;}
+                try
+                {
+                    if(effect==null)complete(next,result);
+                    else effect.Run(()=>complete(next,result));
+                    applied=true;
+                }
                 finally{next.Closed=true;executor.Target=previous;}
             }
             void Release()
             {
                 ReleaseChannel();
-                if(returnSelection==null)return;
-                if(opening)returnSelection(applied);
-                else host.choiceRouter.AfterCardsReleased(()=>returnSelection(applied));
+                if(released||effect==null&&returnSelection==null)return;
+                released=true;
+                void Return()
+                {
+                    try{returnSelection?.Invoke(applied);}
+                    finally{effect?.Return(applied?null:"原牌选牌请求已失效或未完成。");}
+                }
+                if(opening)Return();
+                else host.choiceRouter.AfterCardsReleased(Return);
             }
             try
             {

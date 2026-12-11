@@ -107,14 +107,17 @@ namespace Aura.Core.Api.Content
         /// <summary>Null when the player's profile or the corresponding native query is unavailable.</summary>
         public bool? IsVisible { get; }
         public bool? EligibleForShopPool { get; }
+        /// <summary>For a CardPack row, the local player's active native selection. Null for other rows or before the profile is ready.</summary>
+        public bool? IsLocalPackEnabled { get; }
         internal ContentSnapshot(DefinitionId id, string? nativeId, ContentSource source, Version? version, Revision revision,
             string locale, IReadOnlyDictionary<string,string> baseline, IReadOnlyDictionary<string,string> fields,
-            IReadOnlyDictionary<string,string> owners, bool available, string? reason, bool? visible, bool? eligible)
+            IReadOnlyDictionary<string,string> owners, bool available, string? reason, bool? visible, bool? eligible,
+            bool? localPackEnabled = null)
         {
             Id = id; NativeId = nativeId; Source = source; PackageVersion = version; Revision = revision; Locale = locale;
             Baseline = ContentValues.Fields(baseline); Effective = ContentValues.Fields(fields); FieldSources = ContentValues.Fields(owners);
             Name = Localize("Name"); Description = Localize("Description"); IsAvailable = available; UnavailableReason = reason;
-            IsVisible = visible; EligibleForShopPool = eligible;
+            IsVisible = visible; EligibleForShopPool = eligible; IsLocalPackEnabled = localPackEnabled;
         }
         public string Localize(string field)
         {

@@ -48,17 +48,18 @@ namespace Aura.Core.Adventure.Modes
             return PhysicalCards(role).Where(c=>terms.Kind==ExpeditionEffect.RemoveCardTag?Tags(c).Contains(terms.Definition):
                 !role.enchasedDict.ContainsKey(c.InstanceID)).Select(c=>(c.InstanceID,c.data.Localize("Name")+" · "+c.InstanceID.Substring(0,Math.Min(8,c.InstanceID.Length)))).ToArray();
         }
-        private static string[] PackCards(ExpeditionTerm term)
+        internal static string[] PackCards(ExpeditionTerm term,bool personal)
         {
+            if(term.OfferedCards!=null)return term.OfferedCards;
             var game=Singleton<GameConfigManager>.Instance;
-            var ids=game.GetItemsByPack(DataType.Card,term.Definition,false).Where(r=>!KindValue(r,"Id").StartsWith("*",StringComparison.Ordinal)&&KindValue(r,"Rarity")!="7").Select(r=>r["Id"]).Distinct().OrderBy(id=>id,StringComparer.Ordinal).ToArray();
+            var ids=game.GetItemsByPack(DataType.Card,term.Definition,!personal).Where(r=>!KindValue(r,"Id").StartsWith("*",StringComparison.Ordinal)&&KindValue(r,"Rarity")!="7").Select(r=>r["Id"]).Distinct().OrderBy(id=>id,StringComparer.Ordinal).ToArray();
             return ids.Length!=0?ids:term.Fallbacks.Where(id=>game.GetTable(DataType.Card).GetOneById(id)!=null).ToArray();
         }
         internal static bool Available(ExpeditionOffer option,RoleTable role,bool personal)
         {
             foreach(var e in option.Terms)
             {
-                if(e.Kind==ExpeditionEffect.GivePackCard&&(PackCards(e).Length==0||
+                if(e.Kind==ExpeditionEffect.GivePackCard&&(PackCards(e,personal).Length==0||
                     role.cardList.Count>=role.CardTopCount&&role.UnCardList.Count>=role.VarsMap["Wisdom"]/2+2))return false;
                 if((e.Kind==ExpeditionEffect.ChooseRelic||e.Kind==ExpeditionEffect.RemoveCardTag||e.Kind==ExpeditionEffect.EnchantCard)&&!Targets(option,role,personal).Any())return false;
             }
@@ -109,7 +110,7 @@ namespace Aura.Core.Adventure.Modes
                     case ExpeditionEffect.GiveCards:
                     case ExpeditionEffect.GivePackCard:
                     case ExpeditionEffect.GiveBlessing:
-                        var pool=term.Kind==ExpeditionEffect.GivePackCard?PackCards(term):Rows(term.Kind==ExpeditionEffect.GiveBlessing?DataType.Bless:DataType.Card,submittedDraws==null)
+                        var pool=term.Kind==ExpeditionEffect.GivePackCard?PackCards(term,submittedDraws==null):Rows(term.Kind==ExpeditionEffect.GiveBlessing?DataType.Bless:DataType.Card,submittedDraws==null)
                             .Where(r=>term.Kind==ExpeditionEffect.GiveBlessing||!string.IsNullOrWhiteSpace(KindValue(r,"PackBelong"))&&
                                 !KindValue(r,"Tag").Split('|',',',' ').Intersect(new[]{"Curse","Unusable"}).Any()).Select(r=>r["Id"]).Distinct().OrderBy(id=>id,StringComparer.Ordinal).ToArray();
                         if(pool.Length==0)throw new InvalidOperationException("原玩家的可用奖励池为空，领取资格已保留。");
@@ -117,8 +118,13 @@ namespace Aura.Core.Adventure.Modes
                         {
                             string id=OpeningOrder.Hash(new object[]{seed,i});
                             string picked=pool[ExpeditionDecision.Draw(seed+"/"+i,pool.Length)];
-                            if(submittedDraws!=null&&(!submittedDraws.TryGetValue(id,out picked)||!pool.Contains(picked,StringComparer.Ordinal)))
-                                throw new InvalidOperationException("本人的抽取原件未能匹配本次批准的资源池。");
+                            if(submittedDraws!=null)
+                            {
+                                if(!submittedDraws.TryGetValue(id,out var reported)||!pool.Contains(reported,StringComparer.Ordinal)||
+                                    term.OfferedCards!=null&&reported!=picked)
+                                    throw new InvalidOperationException("本人的抽取原件未能匹配本次批准的资源池。");
+                                picked=reported;
+                            }
                             Add(i,picked);
                         }
                         break;

@@ -105,7 +105,8 @@ namespace Aura.Core.Api.Rewards
     public sealed class RewardPoolSpec
     {
         public string LocalId { get; }
-        /// <summary>Empty uses all native-eligible rows. Otherwise only eligible IDs enumerated here participate.</summary>
+        /// <summary>Empty uses the live native pool. A published choice with explicit cards freezes its eligible IDs for this receiver.
+        /// Core checks that the original card definitions can still be instantiated before drawing or refreshing.</summary>
         public IReadOnlyList<WeightedRewardCard> Cards { get; }
         public int Refreshes { get; }
         public RewardPoolSpec(string localId, IEnumerable<WeightedRewardCard>? cards = null, int refreshes = 0)

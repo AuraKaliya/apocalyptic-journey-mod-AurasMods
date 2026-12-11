@@ -13,7 +13,7 @@ using Aura.Core.State.Transactions;
 
 namespace Aura.Stage06.Tests
 {
-    public static class CombatEffectsContractChecks
+    public static partial class CombatEffectsContractChecks
     {
         private sealed class Unit
         {
@@ -27,13 +27,16 @@ namespace Aura.Stage06.Tests
         {
             internal readonly Unit Hero=new Unit("hero","A"),Partner=new Unit("partner","A"),Other=new Unit("other","B"),Enemy=new Unit("enemy",null);
             internal int Mutations,SourceCalculations;
+            internal Action<CombatEffectRequest,CombatCapture>? DeliverOwnerBuff;
             public IReadOnlyList<CombatHostUnit> Units()=>new[]{Hero.Read(),Partner.Read(),Other.Read(),Enemy.Read()};
             public CombatDamageType? DamageType(string id)=>new[]{"Normal","Magic","Dot","True","Heal"}.Contains(id)
                 ?new CombatDamageType(id,id=="True"||id=="Dot",id=="Normal"||id=="Magic","Configs/DamageType/"+id):null;
             public bool HasBuff(string id)=>id=="buff_test";
             public void Execute(CombatEffectRequest r,CombatCapture c)
             {
-                var target=(Unit)c.Before.Identity;Mutations++;
+                var target=(Unit)c.Before.Identity;
+                if(target==Other&&r.Kind==CombatEffectKind.AddBuff&&DeliverOwnerBuff!=null){DeliverOwnerBuff(r,c);return;}
+                Mutations++;
                 void Health(int wanted){int prior=target.Hp;target.Hp=Math.Min(target.Max,wanted);c.Direct(CombatField.Health,prior,target.Hp,wanted);}
                 void Shield(int amount){int before=target.Shield;target.Shield=Math.Max(0,amount);c.Direct(CombatField.Shield,before,target.Shield,amount);}
                 switch(r.Kind)
@@ -72,6 +75,7 @@ namespace Aura.Stage06.Tests
                 new CombatEffectRequest(kind,units[actor],units["enemy"],source,amount,type,"play/root",all);
             CombatSettlement One(string id,CombatEffectRequest req)=>Take(aa.Submit(battle,id,new[]{req})).Segments.Single();
             var observed=new List<CombatSettlement>();var sub=Take(bb.SubscribeEvents(battle,observed.Add));
+            OwnerStackDeliveryChecks(host,service,aa,battle,units);
             host.Enemy.Shield=4;host.Enemy.Cap=2;
             var first=One("limited",R(CombatEffectKind.Damage,10,"Normal","partner"));Check(first.HitInput==10&&first.Filtered==5&&first.Applied==10&&
                 first.ShieldAbsorbed==4&&first.HealthLost==2&&first.Limited==4&&first.Source.Owner?.Id=="A"&&first.Source.Executor?.InstanceId=="partner","Limited damage or partner attribution.");

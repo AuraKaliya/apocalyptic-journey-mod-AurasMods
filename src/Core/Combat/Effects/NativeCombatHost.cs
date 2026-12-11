@@ -42,6 +42,13 @@ namespace Aura.Core.Combat.Effects
         {
             if(!NativeCombatEffects.Available)throw new InvalidOperationException("The native combat interception boundary is unavailable.");
             var status=(StatusManager)capture.Before.Identity;var actor=FightManager.Instance.statuses[request.Executor.InstanceId];
+            if(request.Kind==CombatEffectKind.AddBuff&&Careers.CareerScriptBridge.Current is {} careers&&
+                careers.RemoteStackTarget(status,request.Type,request.Amount,null))
+            {
+                int amount=careers.AdjustBuff(actor,request.Type,request.Amount);
+                capture.OwnerStack=careers.OrderRemoteStack(status,request.Type,amount,capture.Result);
+                return;
+            }
             NativeCombatEffects.Issue(capture,()=>{
                 switch(request.Kind)
                 {

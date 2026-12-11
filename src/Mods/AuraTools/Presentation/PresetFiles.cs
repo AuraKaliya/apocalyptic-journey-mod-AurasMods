@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.Serialization;
@@ -33,9 +34,36 @@ namespace AuraTools.Presentation
         private readonly ISystemFileApi files;
         private readonly IScopeLifecycle scopes;
         private readonly IOperationApi operations;
+        private readonly ISystemFileManagementApi? management;
+        internal const string UnsupportedMessage="当前 Core 不支持预设列表，请更新。";
         internal PresetFiles(ICoreSession session)
-        { files=session.GetService<ISystemFileApi>().Value; scopes=session.GetService<IScopeLifecycle>().Value; operations=session.GetService<IOperationApi>().Value; }
+        {
+            files=session.GetService<ISystemFileApi>().Value; scopes=session.GetService<IScopeLifecycle>().Value; operations=session.GetService<IOperationApi>().Value;
+            // Optional facet of the file service: an older Core does not register it, so the page keeps the
+            // by-name save and preview path and only loses the list management controls.
+            var service=session.GetService<ISystemFileManagementApi>();
+            if(service.IsSuccess)management=service.Value;
+        }
+        // Only documents of this provider, this "Preset" kind and the local player are visible or changeable.
+        internal bool CanManagePresets=>management!=null;
         private SystemFileId Id(string name)=>new SystemFileId("Preset",name,scopes.LocalPlayer);
+        private Result<T> Managed<T>(Func<ISystemFileManagementApi,Result<T>> action)
+        {
+            if(management==null)return Result<T>.Failure(CoreErrorCode.CapabilityUnavailable,UnsupportedMessage);
+            if(!scopes.HasLocalPlayer)return Result<T>.Failure(CoreErrorCode.NotAuthorized,"需要本人档案后才能管理预设。");
+            return action(management);
+        }
+        internal Result<IReadOnlyList<SystemFileEntry>> List(ScopeRef scope)=>
+            Managed(api=>api.ListSystemFiles(scope,"Preset",scopes.LocalPlayer));
+        // List returns each entry's revision and raw-byte digest; the digest covers the write generation, so a
+        // rebuilt document never matches an older listing even when its payload is unchanged. The management
+        // UI freezes both and always submits them with duplicate/rename/delete.
+        internal Result<Revision> Duplicate(ScopeRef scope,string source,Revision expected,string sourceDigest,string document)=>
+            Managed(api=>api.DuplicateSystemFile(scope,Id(source),expected,sourceDigest,document));
+        internal Result<Revision> Rename(ScopeRef scope,string source,Revision expected,string sourceDigest,string document)=>
+            Managed(api=>api.RenameSystemFile(scope,Id(source),expected,sourceDigest,document));
+        internal Result<Unit> Delete(ScopeRef scope,string source,Revision expected,string sourceDigest)=>
+            Managed(api=>api.DeleteSystemFile(scope,Id(source),expected,sourceDigest));
         internal static string MergeSettings(string previous,string incoming)
         {
             var document=LegacySettings.Read(previous);

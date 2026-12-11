@@ -84,10 +84,17 @@ namespace Aura.Core.Combat.Cards
                 if(supplied!=null)return supplied;
                 if(cloneFrom!=null){string copy=Source!.Clone(cloneFrom);b.Costs.Inherit(copy,inherit);return copy;}
                 if(req.Kind!=HandEntryKind.Generate)return Acquire(req);
+                b.OriginalGenerations.Remove(op,out var original);
+                if(original!=null&&!original.CanGenerate())
+                    throw new InvalidOperationException("原生成请求的玩家或战斗已结束。");
                 if(CheckGeneratedSource?.Invoke(b.Scope,op,req.NativeId!)==false)
                     throw new InvalidOperationException("The accepted physical card definition has changed.");
                 string? physical=Acquire(req);
-                if(physical!=null)OnGenerated?.Invoke(b.Scope,op,req.NativeId!,physical);
+                if(physical!=null)
+                {
+                    original?.Prepare?.Invoke(physical);
+                    OnGenerated?.Invoke(b.Scope,op,req.NativeId!,physical);
+                }
                 return physical;
             }
             HandEntryLine End(CardZone destination,HandOutcome outcome,string why="",string? displaced=null)=>
@@ -143,7 +150,13 @@ namespace Aura.Core.Combat.Cards
             if(full && (policy.Kind==OverflowKind.RemoveFromBattle || policy.Kind==OverflowKind.RouteTo))
             {
                 var dest=policy.Kind==OverflowKind.RemoveFromBattle?CardZone.Removed:policy.Destination;
-                Source!.Move(id,dest,policy.Position);return End(dest,dest==CardZone.Removed?HandOutcome.Removed:HandOutcome.Routed);
+                Source!.Move(id,dest,policy.Position);
+                if(req.Kind==HandEntryKind.Generate)
+                {
+                    var observed=Source.Read(b.Owner).Find(id);
+                    if(observed?.Zone!=dest)return End(observed?.Zone??origin,HandOutcome.NeedsReconciliation,"无法确认生成原件的溢出去向。");
+                }
+                return End(dest,dest==CardZone.Removed?HandOutcome.Removed:HandOutcome.Routed);
             }
             if(full && policy.Kind==OverflowKind.ReplaceHandCard)Source!.Move(policy.DisplacedInstance!,policy.Destination,policy.Position);
             if(!b.EntryCauses.TryGetValue(op,out var cause))b.EntryCauses.Add(op,cause=new RuleLink(op,RuleLink.Current));
@@ -206,7 +219,7 @@ namespace Aura.Core.Combat.Cards
         }
         private void TryResolveEntry(Battle b,OperationId op)
         {
-            if(!b.SubmittedEntries.Contains(op) || !b.Entries.TryGetValue(op,out var receipt) ||
+            if(!b.SubmittedEntries.Contains(op) || b.BuildingEntries.ContainsKey(op) || !b.Entries.TryGetValue(op,out var receipt) ||
                 receipt.Lines.Any(l=>l.Outcome is HandOutcome.Waiting or HandOutcome.Queued))return;
             b.SubmittedEntries.Remove(op);
             using var cause=b.EntryCauses[op].Enter();
@@ -227,6 +240,10 @@ namespace Aura.Core.Combat.Cards
             internal RuleLink? Cause;
             internal OperationId[] Operations=Array.Empty<OperationId>();
         }
+        internal bool HandEntryReturned(ScopeRef scope,OperationId operation)=>
+            battles.TryGetValue(scope,out var battle)&&battle.Entries.TryGetValue(operation,out var receipt)&&
+            !battle.BuildingEntries.ContainsKey(operation)&&!battle.SubmittedEntries.Contains(operation)&&
+            receipt.Lines.All(line=>line.Outcome is not (HandOutcome.Waiting or HandOutcome.Queued or HandOutcome.NeedsReconciliation));
         internal Arrival? RegisteredHand(string instance,string definition,bool early=true)
         {
             var scope=Current;if(!scope.HasValue || Source is NativeCombatCards native && !native.IsLocalBattle(Player))return null;
@@ -235,6 +252,12 @@ namespace Aura.Core.Combat.Cards
             // Claim only this arrival before any listener can requeue the same physical card.
             b.ArrivalCauses.Remove(instance,out var cause);
             b.Pending.Remove(instance,out var listeners);
+            var operations=listeners?.Select(x=>x.op).Distinct().ToArray()??Array.Empty<OperationId>();
+            foreach(var op in operations)
+            {
+                b.BuildingEntries.TryGetValue(op,out int building);
+                b.BuildingEntries[op]=building+1;
+            }
             if(listeners!=null)
                 foreach(var listener in listeners)
                     if(b.Entries.TryGetValue(listener.op,out var receipt))
@@ -257,7 +280,7 @@ namespace Aura.Core.Combat.Cards
             var fact=new CombatCardFact(b.Scope,Player,instance,definition,id,CardZone.Hand,tags,new Revision(b.Revision),source);
             var late=Freeze(b,CombatCardPoints.EnteredHand);
             if(early)Append(b.Scope,id+"/registered",CombatCardPoints.HandRegistered,fact,Freeze(b,CombatCardPoints.HandRegistered));
-            return new Arrival{Fact=fact,Late=late,Cause=cause,Operations=listeners?.Select(x=>x.op).Distinct().ToArray()??Array.Empty<OperationId>()};
+            return new Arrival{Fact=fact,Late=late,Cause=cause,Operations=operations};
         }
         internal void Entered(string instance,string definition,Arrival? registered=null)
         {
@@ -270,7 +293,12 @@ namespace Aura.Core.Combat.Cards
             using var active=arrival.Cause?.Enter();
             Append(scope.Value,fact.ActionId,CombatCardPoints.EnteredHand,fact,arrival.Late);
             NativeHandEntered?.Invoke(scope.Value,Player,instance,definition,fact.ActionId);
-            foreach(var op in arrival.Operations)TryResolveEntry(b,op);
+            foreach(var op in arrival.Operations)
+            {
+                int remaining=b.BuildingEntries[op]-1;
+                if(remaining==0)b.BuildingEntries.Remove(op);else b.BuildingEntries[op]=remaining;
+                TryResolveEntry(b,op);
+            }
             SampleZones(scope.Value);
         }
         internal void Pump()

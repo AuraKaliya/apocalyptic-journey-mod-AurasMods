@@ -94,7 +94,7 @@ internal static partial class SpiritProgression
         });
         if(!handler.IsSuccess)return Result<Unit>.Failure(handler.Error);
         var grant=hooks.Value.RegisterHook(new HookDeclaration("VictorySpiritArts",runtime.Value,"OfferSpiritArt","1",new[]{RewardOrigin.Victory.ToString()}),BattleRewardPoints.EntriesReady,
-            ctx=>Result<StepPlan>.Success(ctx.Fact.Origin==RewardOrigin.Victory?new StepPlan(PlannedStep.Create("SpiritArts",new HandlerRef("OfferSpiritArt","1"),"SpiritArts")):StepPlan.Empty));
+            ctx=>SpiritVictoryRewards.Offer(content.Value,ctx.Fact,"SpiritArts","OfferSpiritArt"));
         return grant.IsSuccess?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(grant.Error);
     }
 

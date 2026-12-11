@@ -4,7 +4,7 @@
   "categories": [
     {"id":"general","title":"通用设置","icon":"settings","groups":[
       {"id":"presets","title":"配置预设","items":[
-        {"key":"page:presets","title":"预设库","hint":"保存或载入个人配置。","terms":"导出 配置方案"},
+        {"key":"page:presets","title":"预设库","hint":"管理本人预设：载入、改名、另存和删除。","terms":"导出 配置方案 列表 改名 复制 删除"},
         {"key":"page:import","title":"导入预设","hint":"预览差异，选择要应用的设置。","terms":"旧预设 文件 导入"},
         {"key":"field:AuraTools/Tools.Presets","title":"启用工具预设库"}]},
       {"id":"sources","title":"内容来源","items":[

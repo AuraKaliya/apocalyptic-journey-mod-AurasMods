@@ -43,6 +43,7 @@ namespace Aura.Core.Rewards
         private Candidate[] visible = Array.Empty<Candidate>();
         private RandomPool? refreshPool;
         private bool firstDrawSeen;
+        private bool frozenDrawUnavailable;
         private DataConfig? observed;
         private GameObject? observedView;
         private int beforeCount;
@@ -53,10 +54,15 @@ namespace Aura.Core.Rewards
         private static List<Dictionary<string,string>> Eligible(RewardRow row)
         {
             var game = Singleton<GameConfigManager>.Instance;
-            var pool = row.Pool != null && row.Pool.Cards.Count > 0 ?
-                new HashSet<string>(row.Pool.Cards.Select(x => x.NativeId),StringComparer.Ordinal) : null;
-            return game.CardPackCheck(game.GetTable(DataType.Card).Getlines()).Where(card =>
-                card.TryGetValue("Id",out string id) && (pool == null || pool.Contains(id)) &&
+            var table=game.GetTable(DataType.Card);
+            // A provider's explicit offer keeps the player's pack admission at publication.
+            // Instantiation and the definition's current validity are still checked at use.
+            List<Dictionary<string,string>> Rows(IEnumerable<string> ids)=>
+                ids.Select(id=>table.GetOneById(id)).Where(card=>card!=null).ToList();
+            var candidates=row.FrozenPoolCards!=null ? Rows(row.FrozenPoolCards) :
+                game.CardPackCheck(row.Pool?.Cards.Count>0 ? Rows(row.Pool.Cards.Select(c=>c.NativeId)) : table.Getlines());
+            return candidates.Where(card =>
+                card.TryGetValue("Id",out string id) &&
                 card.TryGetValue("Type",out string type) && type != "诅咒" && card.TryGetValue("Rarity",out string rarity) &&
                 (rarity == "1" || rarity == "2" || rarity == "3" || rarity == "4") &&
                 !Singleton<GameRuntimeData>.Instance.IsLocked(id) && game.DataConfigCache.TryGetValue(id,out var prototype) &&
@@ -85,11 +91,13 @@ namespace Aura.Core.Rewards
             if (active == null) return;
             if (refreshPool == null) firstDrawSeen = true;
             var cache = Singleton<GameConfigManager>.Instance.DataConfigCache;
-            var valid = native.Where(x => x.data.TryGetValue("Id",out string id) && cache.TryGetValue(id,out var value) && value.Type == DataType.Card)
-                .GroupBy(x => x.data["Id"],StringComparer.Ordinal).Select(g => g.First()).ToArray();
+            var valid = active.FrozenPoolCards!=null ? Eligible(active).Select(card=>(data:card,weight:1f)).ToArray() :
+                native.Where(x => x.data.TryGetValue("Id",out string id) && cache.TryGetValue(id,out var value) && value.Type == DataType.Card)
+                    .GroupBy(x => x.data["Id"],StringComparer.Ordinal).Select(g => g.First()).ToArray();
             var rowsById = valid.ToDictionary(x => x.data["Id"],x => x.data,StringComparer.Ordinal);
             var weights = world.DrawWeights(Ledger,active,valid.Select(x => new WeightedRewardCard(x.data["Id"],x.weight)).ToArray(),refreshPool != null);
-            if (weights.Count == 0) return; // Initial choice eligibility is also checked before spending its opportunity.
+            frozenDrawUnavailable = active.FrozenPoolCards != null && weights.Count == 0;
+            if (weights.Count == 0) return; // A native animation may still build placeholders. Displayed rejects them before input.
             var approved = weights.Select(x => (rowsById[x.NativeId],x.Weight)).ToArray();
             native.Clear(); native.AddRange(approved);
             Diag.For(world.Log, "reward.weights")?.Write(
@@ -101,9 +109,22 @@ namespace Aura.Core.Rewards
             if (choice == null || !ReferenceEquals(choice,source) || active == null || visible.Length != 0) return;
             var slots = NativeSlots.Select(field => new Candidate((GameObject)field.GetValue(source))).ToArray();
             visible = slots;
+            if(active.FrozenPoolCards!=null && (frozenDrawUnavailable || !FrozenSlotsAvailable(active,slots)))
+            {
+                active.LastDrawFailure="原奖励候选已失效。";
+                foreach(var slot in slots)slot.Button.interactable=false;
+                Notice("原奖励候选已失效，本次选牌机会已消耗。");
+                Abandon(active);
+                return;
+            }
             AttachCandidateClicks(active,slots);
             world.ChoiceBound(Ledger,active,slots.Select(c => c.Id).ToArray());
             if (active.Refreshes > 0) ShowRefresh(source,active);
+        }
+        private static bool FrozenSlotsAvailable(RewardRow row,IEnumerable<Candidate> slots)
+        {
+            var live=Eligible(row).Select(card=>card["Id"]).ToHashSet(StringComparer.Ordinal);
+            return slots.All(slot=>live.Contains(slot.Id));
         }
         private void ShowRefresh(CardChoiceUI source,RewardRow row)
         {
@@ -161,6 +182,8 @@ namespace Aura.Core.Rewards
                 return RewardRules.Reject(CoreErrorCode.StaleRevision,"The concrete card slot is no longer selectable.");
             if (receiver.UnCardList.Count >= receiver.MaxAlCardCount)
                 return RewardRules.Reject(CoreErrorCode.Conflict,"未装备卡已满，请先整理卡牌。");
+            if(row.FrozenPoolCards!=null&&!FrozenSlotsAvailable(row,new[]{visible[claim.Slot]}))
+                return RewardRules.Reject(CoreErrorCode.SourceUnavailable,"原奖励候选已失效。");
             return RewardRules.Ok();
         }
         private void SelectCard(RewardRow row,RewardClaim claim)
@@ -221,6 +244,8 @@ namespace Aura.Core.Rewards
                     prepared.Add(new Candidate(fresh));
                 }
                 var next = prepared.ToArray();
+                if(row.FrozenPoolCards!=null&&(frozenDrawUnavailable||!FrozenSlotsAvailable(row,next)))
+                    throw new InvalidOperationException("原奖励候选已失效。");
                 AttachCandidateClicks(row,next);
                 for (int i = 0; i < next.Length; i++)
                 {
@@ -258,6 +283,7 @@ namespace Aura.Core.Rewards
         }
         private void ReleaseChoice(bool transferToNative = false)
         {
+            frozenDrawUnavailable=false;
             foreach (var c in visible.Where(s => s.View != null))
             {
                 c.Button.onClick.RemoveAllListeners();

@@ -143,6 +143,8 @@ namespace Aura.Core.Rewards
                         relic = new DataConfig(item.NativeId!,DataType.Relic);
                         point.RewardType = "Relic"; point.Init(relic); break;
                     case RewardEntryKind.CardChoice:
+                        if(row.Pool?.Cards.Count>0)
+                            row.FrozenPoolCards=Eligible(row).Select(card=>card["Id"]).ToArray();
                         point.RewardType = "Bless";
                         point.Init(item.Label ?? "Card".Localize("BattleRewardUI"),"Select a card".Localize("BattleRewardUI"),window.cardIcon);
                         break;

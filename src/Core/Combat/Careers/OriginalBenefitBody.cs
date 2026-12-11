@@ -54,6 +54,8 @@ namespace Aura.Core.Combat.Careers
             internal string Status="";
             internal int? Observed;
             internal object? Parent,Frame;
+            internal bool OwnerStack;
+            internal CareerStackGain? CompletedStack;
         }
         private GrantPrimary? trackingGrant;
         internal void BindGrantFrame(StatusManager body,string id,object? parent,object frame)

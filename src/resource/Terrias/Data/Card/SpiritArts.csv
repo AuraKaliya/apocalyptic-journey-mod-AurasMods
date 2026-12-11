@@ -1,6 +1,6 @@
 Id,Rarity,Expend,Tag,InitScript,DrawScript,UseScript,DropScript,Icon,Effects,Action,PackBelong
 identifier,rarity,energy,tags,initialize,draw,play,discard,art,effect,animation,pack
-Summon,2,1,Skill,"self.Vars:set_Item(""BaseScript"", ""CommonCardItem"");",,,,Icon/Card/卡面占位,,,cardpack_1
-Recall,3,1,Skill,"self.Vars:set_Item(""BaseScript"", ""CommonCardItem"");",,,,Icon/Card/卡面占位,,,cardpack_1
-Heart,3,1,Skill,"self.Vars:set_Item(""BaseScript"", ""AttackCardItem""); self.Vars:set_Item(""CanSelf"", ""False"");",,,,Icon/Card/卡面占位,,,cardpack_1
-Mimic,3,1,Skill,"self.Vars:set_Item(""BaseScript"", ""AttackCardItem""); self.Vars:set_Item(""CanSelf"", ""False"");",,,,Icon/Card/卡面占位,,,cardpack_1
+Summon,2,1,Skill,"self.Vars:set_Item(""BaseScript"", ""CommonCardItem"");",,,,Icon/Card/卡面占位,,,Terrias_terrias_cardpack_more_dimensions
+Recall,3,1,Skill,"self.Vars:set_Item(""BaseScript"", ""CommonCardItem"");",,,,Icon/Card/卡面占位,,,Terrias_terrias_cardpack_more_dimensions
+Heart,3,1,Skill,"self.Vars:set_Item(""BaseScript"", ""AttackCardItem""); self.Vars:set_Item(""CanSelf"", ""False"");",,,,Icon/Card/卡面占位,,,Terrias_terrias_cardpack_more_dimensions
+Mimic,3,1,Skill,"self.Vars:set_Item(""BaseScript"", ""AttackCardItem""); self.Vars:set_Item(""CanSelf"", ""False"");",,,,Icon/Card/卡面占位,,,Terrias_terrias_cardpack_more_dimensions

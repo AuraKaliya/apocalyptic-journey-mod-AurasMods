@@ -15,6 +15,8 @@ namespace Aura.Core.Adventure.Modes
         public int Count,MissingPressure;
         public string Definition="";
         public string[] Fallbacks=Array.Empty<string>();
+        // Null retains the original rules for offers written before personal packs were captured.
+        public string[]? OfferedCards;
         internal static ExpeditionTerm Freeze(ExpeditionChoiceEffect e)=>new ExpeditionTerm{Kind=e.Kind,Count=e.Amount,
             MissingPressure=e.PressureIfNoTarget,Definition=e.Definition??"",Fallbacks=e.Fallbacks.ToArray()};
     }
@@ -29,7 +31,7 @@ namespace Aura.Core.Adventure.Modes
     {
         public string Id="",Save="",Mode="",Run="",Owner="",Source="",Target="",Chosen="",Key="";
         public int Floor,Position=-1,Required=1,Revision=1,Passive;
-        public bool Accepted,SharedApplied;
+        public bool Accepted,SharedApplied,AwaitingPackOffer;
         public string[] Members=Array.Empty<string>(),Offers=Array.Empty<string>();
         public bool[] Refreshed=new bool[3];
         public List<string> Picks=new List<string>();

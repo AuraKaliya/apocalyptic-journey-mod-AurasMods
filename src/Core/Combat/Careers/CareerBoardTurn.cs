@@ -207,23 +207,29 @@ namespace Aura.Core.Combat.Careers
                 return ActorFrame?.Cards()??host.cards.Bind(source).GetCardZones(Battle,Player).Value.Cards;
             }
             private static string Field(IDictionary<string,string> row,string key,string fallback="")=>row.TryGetValue(key,out var value)?value:fallback;
-            private static CareerCardDefinition DefinitionRow(string id,Dictionary<string,string> row)
+            private static CareerCardDefinition DefinitionRow(string id,Dictionary<string,string> row,bool enabled)
             {
                 var tags=Field(row,"Tag").Split(new[]{',','、',';','|',' '},StringSplitOptions.RemoveEmptyEntries);
                 int.TryParse(Field(row,"Rarity","1"),out var tier);
                 string name=row.Localize("Name");
                 var names=row.Where(x=>x.Key=="CNName"||x.Key.StartsWith("Name",StringComparison.Ordinal)).Select(x=>x.Value).Distinct().ToArray();
-                string pack=Field(row,"PackBelong");var enabled=Singleton<GameRuntimeData>.Instance.UseCardPack;
-                return new CareerCardDefinition(id,string.IsNullOrEmpty(name)?id:name,tier,Array.AsReadOnly(tags),Array.AsReadOnly(names),
-                    pack.Length>0&&(enabled.Count==0||enabled.Contains(pack)));
+                return new CareerCardDefinition(id,string.IsNullOrEmpty(name)?id:name,tier,Array.AsReadOnly(tags),Array.AsReadOnly(names),enabled);
             }
             public CareerCardDefinition? CardInfo(string definition)
-            {CheckRead();var row=GameConfigManager.Instance.GetTable(DataType.Card)?.GetOneById(definition);return row==null?null:DefinitionRow(definition,row);}
+            {
+                CheckRead();var game=GameConfigManager.Instance;
+                var row=game.GetTable(DataType.Card)?.GetOneById(definition);
+                if(row==null)return null;
+                bool enabled=Singleton<GameRuntimeData>.Instance?.UseCardPack!=null&&game.CardPackCheck(new List<Dictionary<string,string>>{row}).Count!=0;
+                return DefinitionRow(definition,row,enabled);
+            }
             public IReadOnlyList<CareerCardDefinition> Definitions(string? tag=null)
             {
                 CheckRead();var table=GameConfigManager.Instance.GetTable(DataType.Card);
                 if(table?.dataDic==null)return Array.Empty<CareerCardDefinition>();
-                return table.dataDic.Select(x=>DefinitionRow(x.Key,x.Value)).Where(x=>tag==null||x.Tags.Contains(tag)).OrderBy(x=>x.Id,StringComparer.Ordinal).ToArray();
+                var enabled=Singleton<GameRuntimeData>.Instance?.UseCardPack==null?new HashSet<Dictionary<string,string>>():
+                    GameConfigManager.Instance.CardPackCheck(table.dataDic.Values.ToList()).ToHashSet();
+                return table.dataDic.Select(x=>DefinitionRow(x.Key,x.Value,enabled.Contains(x.Value))).Where(x=>tag==null||x.Tags.Contains(tag)).OrderBy(x=>x.Id,StringComparer.Ordinal).ToArray();
             }
             public void Give(string definition,CardZone zone=CardZone.Hand,string? tag=null)
             {

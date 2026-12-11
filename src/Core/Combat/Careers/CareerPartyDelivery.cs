@@ -27,7 +27,10 @@ namespace Aura.Core.Combat.Careers
             foreach(var pair in localOrders.ToArray())
             {
                 var order=pair.Value;var battle=pair.Key.Scope;
-                if(!scopes.IsLive(battle)||order.Receiver!=scopes.LocalPlayer.Id||order.Room!=room.RoomId||order.Membership!=room.Generation)
+                if(order.Cancelled)
+                    SetDrawState(order,order.Current.HasValue?CareerDrawStatus.NeedsReconciliation:CareerDrawStatus.Rejected,"Party sequence ended before this original draw was confirmed.");
+                else if(!scopes.IsLive(battle)||order.Receiver!=scopes.LocalPlayer.Id||order.Room!=room.RoomId||order.Membership!=room.Generation||
+                    order.Sequence.Length!=0&&!AliveMember(order.Receiver))
                     SetDrawState(order,CareerDrawStatus.Rejected,"Original battle, member or room generation ended.");
                 else if(cards.Current.Equals(battle)&&cards.Source!=null&&FightPlayer.Instance?.Status!=null&&UnityEngine.Time.realtimeSinceStartup>=order.Retry)
                 {
@@ -36,9 +39,15 @@ namespace Aura.Core.Combat.Careers
                     catch(Exception e)
                     {SetDrawState(order,order.Current.HasValue?CareerDrawStatus.NeedsReconciliation:CareerDrawStatus.Pending,e.GetBaseException().Message);}
                 }
-                if(order.Status==CareerDrawStatus.Completed||order.Status==CareerDrawStatus.Rejected)
-                {terminalOrders[pair.Key]=order;localOrders.Remove(pair.Key);}
+                if(order.Status==CareerDrawStatus.Completed||order.Status==CareerDrawStatus.Rejected||
+                    order.Sequence.Length!=0&&order.Status==CareerDrawStatus.NeedsReconciliation)
+                {
+                    terminalOrders[pair.Key]=order;localOrders.Remove(pair.Key);
+                    if(order.Sequence.Length!=0&&!order.Cancelled&&scopes.IsLive(battle)&&order.Room==room.RoomId&&order.Membership==room.Generation)
+                        ReportPartyDelivery(battle,order);
+                }
             }
+            TickPartySequences();
         }
         private void AdvanceDraw(ScopeRef battle,TeamOrder order)
         {
@@ -72,6 +81,7 @@ namespace Aura.Core.Combat.Careers
             var original=ops.GetOperationResult(order.Current.Value);
             if(!original.IsSuccess){SetDrawState(order,CareerDrawStatus.NeedsReconciliation,original.Error.Message);return;}
             var result=original.Value;
+            order.NativeStageApplied|=result.Steps.Any(s=>s.Applied);
             if(result.Status==OperationStatus.Accepted){SetDrawState(order,CareerDrawStatus.Pending,"The original operation is still open.");return;}
             if(result.Status==OperationStatus.Rejected||result.Status==OperationStatus.Cancelled)
             {
@@ -94,6 +104,8 @@ namespace Aura.Core.Combat.Careers
             {SetDrawState(order,CareerDrawStatus.NeedsReconciliation,"An original physical hand entry still needs reconciliation.");return;}
             if(hand.Value.Lines.Any(l=>l.Outcome==EntryOutcome.Queued||l.Outcome==EntryOutcome.Waiting))
             {SetDrawState(order,CareerDrawStatus.Pending,"Waiting for the original physical hand entries.");return;}
+            if(!cards.HandEntryReturned(battle,order.Current.Value))
+            {SetDrawState(order,CareerDrawStatus.Pending,"Waiting for the original hand construction and on-draw scripts to return.");return;}
             // Only a complete original line set can settle a batch after a native exception.
             // Kept / rejected / routed are final physical dispositions under the original policy.
             string dispositions=string.Join(",",hand.Value.Lines.GroupBy(l=>l.Outcome).Select(g=>g.Key+"="+g.Count()));

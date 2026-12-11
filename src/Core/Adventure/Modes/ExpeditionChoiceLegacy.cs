@@ -123,6 +123,7 @@ namespace Aura.Core.Adventure.Modes
             if(!vars.TryGetValue(field,out var raw)||string.IsNullOrWhiteSpace(raw))return;
             var state=JObject.Parse(raw);
             if((string?)state["Key"]!=HistoricalKey(row))return;
+            row.AwaitingPackOffer=false;
             row.Offers=state["Offers"]?.ToObject<string[]>()??Array.Empty<string>();
             row.Refreshed=state["Refreshed"]?.ToObject<bool[]>()??Array.Empty<bool>();
             row.Picks=state["Selected"]?.ToObject<List<string>>()??new List<string>();

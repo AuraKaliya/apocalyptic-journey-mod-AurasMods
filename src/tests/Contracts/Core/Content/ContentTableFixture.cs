@@ -12,7 +12,7 @@ using Newtonsoft.Json.Linq;
 
 namespace Aura.Tests;
 
-internal sealed class ContentTableFixture : INativeContentBoundary
+internal sealed class ContentTableFixture : INativeContentBoundary, INativeCardPackSelection
 {
     internal static Dictionary<string,string> Fields(params string[] pairs)
     {
@@ -43,6 +43,8 @@ internal sealed class ContentTableFixture : INativeContentBoundary
     internal ContentTableFixture(bool readPublishedTables = false) => this.readPublishedTables = readPublishedTables;
     internal readonly Dictionary<string,IReadOnlyDictionary<string,string>> Live = new Dictionary<string,IReadOnlyDictionary<string,string>>();
     internal bool RejectNext { get; set; }
+    internal Func<string,bool?>? PackSelection {get;set;}
+    public bool? IsLocalPackEnabled(string id)=>PackSelection?.Invoke(id);
     public string Locale=>"zh-CN";
     public IEnumerable<NativeDefinition> Read(IEnumerable<ContentPackage> packages)
     {

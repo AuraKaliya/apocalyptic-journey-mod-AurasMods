@@ -66,6 +66,7 @@ internal sealed partial class SettingsPanel
             if(inspected.Equals(request))CloseInspection();
             choiceLifetime?.Dispose();choiceLifetime=null;
         }
+        CancelPresetDelete();
         directory?.ReturnFromTool();
         detailId="";StopMedia();ResetPlan();
     }

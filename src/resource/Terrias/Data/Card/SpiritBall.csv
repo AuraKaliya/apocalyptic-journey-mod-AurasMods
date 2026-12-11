@@ -1,3 +1,3 @@
 Id,Rarity,Expend,Tag,InitScript,DrawScript,UseScript,DropScript,Icon,Effects,Action,PackBelong
 identifier,rarity,energy,tags,initialize,draw,play,discard,art,effect,animation,pack
-Ball,3,1,"Retain,Annihilation","self.Vars:set_Item(""BaseScript"", ""AttackCardItem""); self.Vars:set_Item(""CanSelf"", ""False""); self.Vars:set_Item(""NeedRemove"", ""True"");",,,,Icon/Card/卡面占位,,,cardpack_1
+Ball,3,1,"Retain,Annihilation","self.Vars:set_Item(""BaseScript"", ""AttackCardItem""); self.Vars:set_Item(""CanSelf"", ""False""); self.Vars:set_Item(""NeedRemove"", ""True"");",,,,Icon/Card/卡面占位,,,Terrias_terrias_cardpack_more_dimensions

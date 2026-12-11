@@ -53,7 +53,8 @@ namespace Aura.Stage03.Tests
             var round=new ModuleRound("publication",1,new ModuleAssemblyStore());
             var log=new System.Collections.Generic.List<string>();
             void Write(string line){Console.WriteLine(line);log.Add(line);}
-            round.Start(paths,Write,new ContentTableFixture(readPublishedTables: true));
+            var tables=new ContentTableFixture(readPublishedTables:true);
+            round.Start(paths,Write,tables);
             try
             {
                 ContentTableFixture.RequireModules(paths, log);
@@ -77,6 +78,7 @@ namespace Aura.Stage03.Tests
                 var settings=session.GetService<ISettingsApi>().Value.GetEffectiveSetting("Terrias/Portrait",scope).Value;
                 if(settings.EffectiveJson!="\"Terrias/WunaPortrait\"" || settings.Source!=SettingSource.ProviderDefault)throw new Exception("Incorrect initial effective portrait.");
                 CheckMorningRules();
+                MoreDimensionsChecks.Run(session,scope,tables);
                 CheckPresetModules();
             }
             finally{round.Stop(Write);}
@@ -149,6 +151,7 @@ namespace Aura.Stage03.Tests
         private static void CheckPresetModules()
         {
             var runtime=AppDomain.CurrentDomain.GetAssemblies().Single(a=>a.GetName().Name=="AuraTools.Runtime");
+            StartDraftChecks.Run(runtime);
             var merge=runtime.GetType("AuraTools.Presentation.PresetFiles",true)!.GetMethod("MergeSettings",BindingFlags.Static|BindingFlags.NonPublic)!;
             var original=JObject.Parse("{'presetId':'sample','other':null,'modules':[{'moduleId':'Elsewhere','payload':{'future':null,'empty':[]}},"
                 +"{'moduleId':'AuraTools.Settings','payload':{'extension':{},'settings':[]}}]}");

@@ -166,6 +166,7 @@ public interface IOperationApi
 | `Operations.Transactions` | `IOperationApi` | 本地具名动作声明负载类型和版本、作用域、可选目标及处理器。调用方通过返回的 `Kind` 提交并按操作 ID 查询。预期修订使用 `OperationTargets.Table / File / RandomPool` 生成稳定键。提交前重核参与对象，未知目标或陈旧修订以具体错误退回。网络行为指令接入阶段 04 的主机解析和连接身份核实。 |
 | `State.Tables` | `IStateApi` | `DefineTable` 声明字段可见性、写权限和主机／个人权威。`WriteTable` 按行身份暂存修改。`ReadTable` 指定同一操作句柄时可读取自己的草稿。`Observe` 在提交后按投影返回变化的行，续订错过修订时得到 `Rebased` 和完整基线。 |
 | `State.SystemFiles` | `ISystemFileApi` | 按提供者、文件种类、文档和所有者识别文件。登记 schema、字段默认值和具名迁移后，可打开、读快照、编辑草稿及暂存保存。多个读写句柄共享同一文件作用域，同时只发放一份写权。带新正文的 `SaveSystemFile(staging,file,expected,json)` 允许具名续步在自己的事务中写入，取消时保留进入操作前的草稿。 |
+| `State.SystemFileManagement` | `ISystemFileManagementApi` | 本人预设库按文件种类列出可读项及不可读原因。另存、改名和删除提交列表中的修订与原件摘要，Core 在写锁内复核。已有目标返回冲突；中断的改名只有在原改名意图、源和目标均可证实时才继续。新封装带写入标识，同名同内容重建后的旧确认会过期。[文件管理契约](../../src/Core/Public/Files/SystemFileManagementContracts.cs) |
 | `Operations.Random` | `IRandomApi` | `OpenStream` 定位作用域中的提供者随机流。`SetPool` 登记带权候选。`Preview` 不推进游标。`Draw` 为事务预约一次正式抽取，提交后可用 `GetReceipt` 查所选身份、前后游标、次数和失败原因。 |
 
 同一随机流有未结束的抽取时，改池和另一笔抽取返回 `Conflict`。完成或取消之后可重试。正式受理的有限次抽取遇到空池、数量不合法或池修订过期，提交后消耗一次，游标停在原处。同一意图重发依原操作查回执。纯预览、权限拒绝和主动取消均保持次数。公共随机流只服务主动接入的机制。各玩法何时使用原生抽样点由对应业务阶段核实。
@@ -663,6 +664,20 @@ sequenceDiagram
 SDK 0.1.15 的能力 `Content.CareerBoard` 提供 `ICareerBoardApi`。模块可读取本人、原战斗、具名职业的文本字段，订阅视图重绘，并以本提供者原生牌登记按真实出牌逐段计算的队伍抽牌规则。声明以职业、规则版本、牌定义集合和可选的原生清除状态判等。主机校核原玩家和已付款的出牌回执，每个有效效果序号只计算一次。各原受益人按自己的战斗范围、物理牌和入手回执执行。房间或成员代次改变后旧请求失效。[职业战斗接口](../../src/Core/Public/Combat/Careers/CareerBoard.cs)
 
 0.1.150 提供支付后的职业前置。使用 `WithPaymentConfirmed()` 登记实际付款回调，从冻结的胜出报价消费折扣，即使原攻击目标在付款时已失效也能结清。使用 `CareerRule.WithBeforeCardEffects(所需BUFF)` 登记后，本人付款时至少持有一个所列 BUFF 才进入前置，省略列表表示无此限制。`BeforeCardEffects` 回调读取本次原实牌和已经胜出的报价。Core 等待回调发起的受管选牌与必需数据续步写完，再恢复同一张原牌。未就绪的数据续步自入队起最多等 5 秒，玩家选择没有这个时限。迟到答复、作用域失效和写入失败均结束原有依赖。单选请求调用 `WithFirstShownOnCancel()` 可在正常关窗时取得展示首张，首张失效且有其他候选时重显。职业回调可通过 `ICareerBuffLimits` 读取实例上限、降低上限并同步裁切实值，缺少该 BUFF 时返回 0。[职业契约](../../src/Core/Public/Combat/Careers/CareerRules.cs) · [选牌与结果](../../src/Core/Public/Presentation/CardSelections.cs)
+
+#### 持有者的层数、实牌与逐段返回（0.1.151）
+
+卡包快照的 `IsLocalPackEnabled` 取自本人的原生启包判定。查询卡包时 `true` 和 `false` 分别表示生效与停用，`null` 表示当前无法核实或查询对象不是卡包。胜利的专门追加和无尽里程碑在生成新候选时固定原玩家的资格。已有原单保留候选身份，实际领取时复核原件仍可生成。[内容快照](../../src/Core/Public/Content/ContentContracts.cs)
+
+| 真实调用 | Core 交付给 MOD 的结果 | 归属与结束条件 |
+| --- | --- | --- |
+| `CareerRule.WithStackCycle(buff, period)` | 本人实际获得已声明 BUFF 时，按截断前的正增量写回余数，并交付一次 `StackGained`。回执含原层数、增加量、余数与完整周期数，MOD 决定每个阈值的收益。 | 以实际受益身体为准。联机显示回写、状态镜像恢复和回滚不会再次授奖。新建与已有 BUFF 走同一契约。[层数事实](../../src/Core/Public/Combat/Careers/CareerStackGain.cs) |
+| `ICareerHandEntryTurn.GenerateToHand` | 将物理标签附到本次生成的原件。选牌或队列返回时根据原操作读取每张牌的真实去向。已进手、满手转至原玩家牌堆、拒绝和结果待核对可分别处理。 | 原玩家或战斗失效时结束等待。有写入而去向不明的订单只按原 ID 对账。`TryBurnHandCard` 对仍在原手牌的可焚毁原件返回焚前等阶。[发牌与焚毁](../../src/Core/Public/Combat/Careers/CareerHandEntryTurn.cs) |
+| `ICareerPartySequenceTurn.RunPartySequence` | MOD 提供有序步骤及各步每人的抽数。主机固定原受益人，收齐该步的去向和原生建牌返回，才允许进入下一步。零抽的本地效果也保留原顺序。 | 作用域、出牌、效果序号和成员共同区分原请求。回执不确定或原作用域结束时停止后续收益。清除 BUFF 后保留哪些公共记录由 `StateAfterBuffRemoved` 声明。[队伍效果](../../src/Core/Public/Combat/Careers/CareerBoard.cs) |
+
+原牌的行动完成点同时等待宿主已排入的时锁脚本和本牌追加的选牌、发牌、逐句重奏。原生出牌触发两份延迟脚本时，第一份返回只结束该步。原生脚本和业务续步都结束后，同一牌才结算一次行动后收益。[原牌完成点](../../src/Core/Combat/Cards/CardPlays.cs)
+
+主机经公共效果接口给其他玩家增加循环 BUFF 时，Core 将增量和原操作、效果步、受益人及身体身份一起送达。受益人结算阈值后回传。30 秒内无法确认时该步进入 `Uncertain` 并释放等待，后续收益停止。迟到的同单回执仅校正可证实的结果，查询原操作即可读取。[受益人配送](../../src/Core/Combat/Careers/RemoteStackGains.cs) · [原单对账](../../src/Core/Combat/Effects/OwnerStackSettlement.cs)
 
 `ICareerBoardTurn` 扩展原职业回调，可操作本人所在战斗的卡区、物理标签、报价、状态、祝福与遗物。延后选牌保留原发起模块、原玩家、战斗、选择和必要的原生目标，状态改变时给出具体拒绝。价格回调只读，分别为资格与实扣贡献固定值，保留其他来源的优先级、冲突规则和最后上下限。实际支付回调可读取本提供者胜出的费用声明。计次抽取使用已登记的随机流及操作回执。[费用与打出](../../src/Core/Public/Combat/Cards/CombatCardContracts.cs)
 

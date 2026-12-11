@@ -90,7 +90,25 @@ namespace Aura.Core.Api.Combat.Careers
     {
         public string State { get; }
         public int DrawEach { get; }
-        public CareerPartyResult(string state,int drawEach=0){State=state;DrawEach=drawEach;}
+        /// <summary>Optional public state after the registered buff disappears. A null value preserves the original full reset.</summary>
+        public string? StateAfterBuffRemoved { get; }
+        /// <summary>One draw count per ordered effect. A zero is a local effect without a draw. Null denotes an ordinary immediate party rule.</summary>
+        public IReadOnlyList<int>? OrderedDraws { get; }
+        /// <summary>Set when an older public state cannot establish the original order. The owner stops before the first effect.</summary>
+        public string? SequenceFailure { get; }
+        public CareerPartyResult(string state,int drawEach=0):this(state,drawEach,null,null){}
+        public CareerPartyResult(string state,int drawEach,string? stateAfterBuffRemoved,IReadOnlyList<int>? orderedDraws,string? sequenceFailure=null)
+        {
+            State=state;DrawEach=drawEach;StateAfterBuffRemoved=stateAfterBuffRemoved;SequenceFailure=sequenceFailure;
+            OrderedDraws=orderedDraws==null?null:new List<int>(orderedDraws).AsReadOnly();
+        }
+    }
+    /// <summary>During a paid card effect, freeze one private step per public draw count. After each step Core
+    /// waits for the original recipients' checked hand dispositions and returned on-draw scripts before proceeding.
+    /// A changed owner, battle or membership ends the sequence. The same card-effect identity starts it once.</summary>
+    public interface ICareerPartySequenceTurn
+    {
+        void RunPartySequence(IReadOnlyList<int> draws,Action<ICareerBoardTurn,int> effect,Action<ICareerBoardTurn>? completed=null);
     }
     public enum CareerDrawStatus { Pending, Completed, Rejected, NeedsReconciliation }
     public sealed class CareerDrawReceipt

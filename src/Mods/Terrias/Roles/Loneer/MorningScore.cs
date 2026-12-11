@@ -15,21 +15,33 @@ internal sealed partial class LoneerMorning
     private static string NoteCard(char note)=>Row+Overtures[Notes.IndexOf(note)];
     private static CareerPartyResult PartyScore(CareerPartyCard action)
     {
-        var old=action.Previous.Split('|');string notes=old[0];int last=-1,total=0,draw=0;
-        if(old.Length==3){int.TryParse(old[1],out last);int.TryParse(old[2],out total);}
+        var old=action.Previous.Split('|');
+        string notes=old[0];int last=-1,total=0,draw=0;
+        if(old.Length>=3){last=int.Parse(old[1]);total=int.Parse(old[2]);}
+        // Older boards have only (last,total). They prove the last draw, but not the order of an entire replay.
+        string history=old.Length>=4?old[3]:last>=0?"?":"";
+        IReadOnlyList<int>? ordered=null;string? failure=null;
         string id=Short(action.Definition);int ix=Array.IndexOf(Overtures,id);
         if(ix>=0)
         {
-            notes+=Notes[ix];if(notes.Length==3){last=draw=PartyDrawCount(notes);total=checked(total+draw);notes=Notes[ix].ToString();}
+            notes+=Notes[ix];
+            if(notes.Length==3)
+            {
+                last=draw=PartyDrawCount(notes);total=checked(total+draw);
+                history+=(char)('0'+draw);notes=Notes[ix].ToString();
+            }
         }
         else switch(id)
         {
             case "blank_star_score":case "star_orbit_transpose":case "rest_mark":notes="";break;
             case "meter_rewrite":if(notes.Length>0)notes=notes.Substring(0,notes.Length-1)+Notes[(Notes.IndexOf(notes[notes.Length-1])+1)%4];break;
-            case "witch_star_score":draw=total;break;
-            case "star_score_echo":draw=Math.Max(0,last);break;
+            case "witch_star_score":
+                if(history.StartsWith("?",StringComparison.Ordinal))failure="旧谱面缺少逐句记录，本次无法确认重奏顺序。";
+                ordered=failure==null?history.Select(c=>c-'0').ToArray():Array.Empty<int>();break;
+            case "star_score_echo":ordered=last<0?Array.Empty<int>():new[]{last};break;
         }
-        return new CareerPartyResult(notes+"|"+last+"|"+total,draw);
+        string suffix="|"+last+"|"+total+"|"+history;
+        return new CareerPartyResult(notes+suffix,draw,suffix,ordered,failure);
     }
     private static string ClearNotes(ICareerBoardTurn t)
     {
@@ -52,8 +64,7 @@ internal sealed partial class LoneerMorning
         switch(id)
         {
             case "witch_star_score":
-                var history=History(t);if(history.Length==0)t.Notice("尚未完成星谱。");
-                foreach(var pattern in history)Cadence(t,pattern);
+                Replay(t,false);
                 break;
             case "star_map":
                 t.DrawMarked(3,Seal,next=>SelectCards(next,"星图 · 选择焚毁的手牌",c=>c.Zone==CardZone.Hand,3,false,
@@ -73,13 +84,23 @@ internal sealed partial class LoneerMorning
                 int count=ClearNotes(t).Length;if(count>0){t.AddBuff(Resonance,count);t.Draw(count);}break;
             case "morning_star_stage":t.AddBuff(Stage,1);break;
             case "star_score_echo":
-                var completed=History(t);
-                if(completed.Length==0){foreach(char c in "SUT")t.Give(NoteCard(c));break;}
-                Cadence(t,completed[completed.Length-1]);Compose(t);break;
+                Replay(t,true);break;
             default:CurseCard(t,id);break;
         }
     }
     private static string[] History(ICareerBoardTurn t)=>t.ReadText("谱句").Split(new[]{','},StringSplitOptions.RemoveEmptyEntries);
+    private static void Replay(ICareerBoardTurn t,bool latest)
+    {
+        var history=History(t);
+        var phrases=latest&&history.Length>0?new[]{history[history.Length-1]}:history;
+        ((ICareerPartySequenceTurn)t).RunPartySequence(phrases.Select(PartyDrawCount).ToArray(),
+            (turn,index)=>Cadence(turn,phrases[index]),turn=>
+            {
+                if(phrases.Length!=0){if(latest)Compose(turn);}
+                else if(latest){foreach(char c in "SUT")turn.Give(NoteCard(c));}
+                else turn.Notice("尚未完成星谱。");
+            });
+    }
     private void Record(ICareerBoardTurn t,char note)
     {
         string pattern=t.ReadText("星谱")+note;
@@ -100,8 +121,11 @@ internal sealed partial class LoneerMorning
     {
         var candidates=t.Definitions().Where(c=>c.EnabledPack&&!c.Id.StartsWith("*",StringComparison.Ordinal)&&!IsOverture(c.Id)&&c.Id!=WitchScore&&
             c.Id!="Terrias_wuna_wuna_grave_song"&&c.Names.Concat(new[]{c.Name}).Any(n=>n.Contains("曲")&&!n.Contains("圣庭墓曲")&&!n.Contains("聖庭墓曲"))).ToArray();
-        if(candidates.Length==0){t.AddBuff(Bless,1);return;}
-        t.Give(Pick(t,"Composition",candidates.Select(c=>c.Id)),CardZone.Hand,Seal);
+        if(candidates.Length==0||t is not ICareerHandEntryTurn hand){t.AddBuff(Bless,1);return;}
+        hand.GenerateToHand(Pick(t,"Composition",candidates.Select(c=>c.Id)),Seal,(next,line)=>
+        {
+            if(ObtainedCard(line)==false)next.AddBuff(Bless,1);
+        });
     }
     // Projection cards run inside the original autonomous action and can only see this actor's private deck.
     private static void ProjectedMorning(CareerActorCard actor)

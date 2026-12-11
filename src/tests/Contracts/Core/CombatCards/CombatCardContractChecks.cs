@@ -38,6 +38,7 @@ namespace Aura.Stage06.Tests
             public string Generate(string definition)=>Add("generated-"+(++Generated),CardZone.Generated,1,definition).Id;
             public void SetCapacity(int value)=>Board.Capacity=Math.Min(20,Math.Max(5,value));
             internal bool FailQueue,HoldDelay;
+            internal int DelayedUses=1;
             internal CombatCardService.PlayAttempt? Pending;
             internal Action<int>? BeforeDraw;
             public void DrawBatch(OwnerRef owner,int count,Action consume){BeforeDraw?.Invoke(count);consume();}
@@ -56,7 +57,7 @@ namespace Aura.Stage06.Tests
                 var p=Service.BeginPlay(id,target)!;var c=Board.Find(id)!;
                 if(!p.Cost.CanPay||!p.Battle.Costs.Reserve(p.Cost,p.Play)){Service.Finish(p);return;}int before=Board.Energy;Board.Energy-=p.Cost.Debit;
                 Service.Paid(p,before,Board.Energy);Service.ConfirmPayment(p);
-                if(HoldDelay && p.Delayed){p.PendingEffects=1;Pending=p;}
+                if(HoldDelay && p.Delayed){p.PendingEffects=DelayedUses;Pending=p;}
                 if(!c.Tags.Contains("Recycle"))c.Zone=CardZone.Discard;
                 if(!p.Delayed)for(int i=0;i<2;i++){var prior=Service.StartEffect(p);Service.Resolved(p);Service.EndEffect(prior);}
                 Service.Finish(p);
@@ -251,7 +252,9 @@ namespace Aura.Stage06.Tests
         public static void Run(string root)
         {
             RulePaths(root);
+            PartyReturnChecks(root);
             CapabilityPaths(root);
+            OriginalGenerationChecks(root);
             SelectPhysicalCards(Path.Combine(root,"select"));
             int n=0;Fixture New()=>new Fixture(Path.Combine(root,(++n).ToString()));
             foreach(bool reverse in new[]{false,true})

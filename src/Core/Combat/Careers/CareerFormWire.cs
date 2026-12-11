@@ -148,6 +148,7 @@ internal sealed partial class CareerRuleService
     }
     private void TickForms()
     {
+        if(personalForm==null&&deferredForms.Count==0&&formViews.Count==0&&pendingForms.Count==0)return;
         var room=network.CurrentMembership;
         if(personalForm is FormSession f&&(!OwnsDisplayedFace(f)||!f.Owner.IsActive||!scopes.IsLive(f.Battle)||room.RoomId!=f.Room||room.Generation!=f.Epoch||!ReferenceEquals(RoleTable.Instance,f.Role)||
             !ReferenceEquals(FightPlayer.Instance?.Status,f.Body)||FightManager.Instance==null||

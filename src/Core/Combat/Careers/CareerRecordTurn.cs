@@ -143,7 +143,11 @@ internal sealed partial class CareerRuleService
             Check();OriginalRecordRole();
             if(replaceCurrentBattleCards!=null&&!active.Rule.Spec.Cards.Contains(replaceCurrentBattleCards))throw new ArgumentException("The replacement card is undeclared.");
             return NativeCareerStatusImage.TryApply(executor.Self,image,fields,Filters(excludedBuffs),replaceCurrentBattleCards==null?null:
-                ()=> host.cards.Source is NativeCombatCards deck&&(active.RecordDeck??=new CareerPileReplacement()).ReplaceBattleCards(deck,Player,executor,replaceCurrentBattleCards));
+                ()=> {
+                    if(host.cards.Source is not NativeCombatCards deck)return false;
+                    if(active.RecordDeck==null){active.RecordDeck=new CareerPileReplacement();host.replacementDecks.Add(active.RecordDeck);}
+                    return active.RecordDeck.ReplaceBattleCards(deck,Player,executor,replaceCurrentBattleCards);
+                });
         }
         public int AvailableHandSlots
         {

@@ -53,7 +53,7 @@ namespace Aura.Core.Adventure.Modes
             }
             if(DateTime.UtcNow<nextProgress)return false;
             // Native synchronization authenticates the current RoleTable. The following intent references only this receiver's observation.
-            PlayerManager.Instance?.CmdSyncRoleTable(role);
+            if(stage!="pack-offer")PlayerManager.Instance?.CmdSyncRoleTable(role);
             nextProgress=DateTime.UtcNow.AddSeconds(2);
             var submitted=choiceChannel.SubmitNetworkAction(new NetworkActionRequest<ExpeditionAnswer>("Core/ExpeditionChoice",1,ActiveScope,
                 intent+"."+Guid.NewGuid().ToString("N"),answer));

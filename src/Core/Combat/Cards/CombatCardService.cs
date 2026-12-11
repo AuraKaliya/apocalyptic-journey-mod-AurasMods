@@ -38,6 +38,7 @@ namespace Aura.Core.Combat.Cards
             internal string Fingerprint="";
             internal long Revision,Epoch;
             internal readonly Dictionary<OperationId,HandEntryReceipt> Entries=new Dictionary<OperationId,HandEntryReceipt>();
+            internal readonly Dictionary<OperationId,OriginalGeneration> OriginalGenerations=new();
             internal readonly Dictionary<OperationId,CardPlayReceipt> Plays=new Dictionary<OperationId,CardPlayReceipt>();
             internal readonly Dictionary<OperationId,CardMutationReceipt> Mutations=new Dictionary<OperationId,CardMutationReceipt>();
             internal readonly Dictionary<OperationId,Aura.Core.Api.Capabilities.HandCapacityReceipt> CapacityChanges=new();
@@ -48,6 +49,7 @@ namespace Aura.Core.Combat.Cards
             internal readonly Dictionary<OperationId,RuleLink> EntryCauses=new();
             internal readonly Dictionary<OperationId,RegistrationFrame?> EntryFrames=new();
             internal readonly HashSet<OperationId> SubmittedEntries=new();
+            internal readonly Dictionary<OperationId,int> BuildingEntries=new();
             internal readonly Dictionary<string,string> HandArrivals=new Dictionary<string,string>(StringComparer.Ordinal);
             internal readonly List<Deferred> Waiting=new List<Deferred>();
             internal readonly Contributions Properties=new();

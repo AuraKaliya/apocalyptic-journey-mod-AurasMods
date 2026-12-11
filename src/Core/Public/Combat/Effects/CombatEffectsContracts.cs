@@ -144,6 +144,13 @@ namespace Aura.Core.Api.Combat.Effects
         public CombatEvidence Confirmed { get; internal set; }
         public string Evidence { get; internal set; }="";
         internal CombatSettlement(){}
+        internal CombatSettlement ConfirmOwnerStack(int before,int after,int amount)
+        {
+            var confirmed=(CombatSettlement)MemberwiseClone();
+            confirmed.BuffBefore=before;confirmed.BuffAfter=after;confirmed.BuffDelta=after-before;confirmed.Applied=amount;
+            confirmed.Outcome=CombatOutcome.Applied;confirmed.Evidence="Authenticated late owner receipt for the original step";
+            return confirmed;
+        }
     }
     public sealed class CombatActionReceipt
     {

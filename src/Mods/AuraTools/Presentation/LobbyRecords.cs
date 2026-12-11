@@ -101,7 +101,20 @@ internal sealed partial class RecordsPanel
         string team=members?"队伍 "+string.Join("、",players.Rows.Where(r=>r.Id!="Unattributed").Select(r=>r.Id))+"　":"";
         long? best=evidence.Hits.Select(h=>(long?)h.HealthLost+h.ShieldAbsorbed).Max();
         var ranking=score(players);
-        return team+"最强一击 "+(best?.ToString()??"—")+"　队伍 DPT "+Rate(players.Team.OutputDpt)+"　MVP "+(ranking.IsSuccess?ranking.Value??"—":ranking.Error.Message);
+        string mvp;
+        if(!ranking.IsSuccess)mvp=ranking.Error.Message;
+        else
+        {
+            var name=ranking.Value;
+            if(name!=null)mvp=name;
+            else
+            {
+                // Same summary as the capability call; a failed read above still shows its own error only.
+                var reason=DamageHistoryScore.Missing(players);
+                mvp=reason==null?"—":"—（"+reason+"）";
+            }
+        }
+        return team+"最强一击 "+(best?.ToString()??"—")+"　队伍 DPT "+Rate(players.Team.OutputDpt)+"　MVP "+mvp;
     }
     private static string Known(string? text)=>string.IsNullOrWhiteSpace(text)?"未记录":text!;
     private static string Rate(double? n)=>n?.ToString("0.##",CultureInfo.CurrentCulture)??"—";

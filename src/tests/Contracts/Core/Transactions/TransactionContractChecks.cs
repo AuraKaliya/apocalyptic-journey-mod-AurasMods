@@ -90,6 +90,7 @@ namespace Aura.Stage02.Tests
             CheckOperations(Path.Combine(fixtureRoot,"operations"));
             CheckActions(Path.Combine(fixtureRoot,"actions"));
             CheckFiles(Path.Combine(fixtureRoot,"files"));
+            CheckPresetManagement(Path.Combine(fixtureRoot,"preset-management"));
             CheckActionFiles(Path.Combine(fixtureRoot,"action-files"));
             CheckSharedDeclarations(Path.Combine(fixtureRoot,"holders"));
             CheckTableRevisions(Path.Combine(fixtureRoot,"table-revision"));

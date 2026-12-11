@@ -60,6 +60,8 @@ namespace Aura.Core.Combat.Effects
         internal bool IsProjection;
         internal bool DirectWrites;
         internal int LastBuffLevel;
+        internal Func<OwnerStackReceipt?>? OwnerStack;
+        internal OwnerStackReceipt? StackReceipt;
         private readonly ICombatEffectHost host;
         private readonly Action<string> log;
         internal CombatCapture(CombatSettlement result,CombatHostUnit before,RegistrationFrame frame,string[] rules,ICombatEffectHost host,Action<string> log)

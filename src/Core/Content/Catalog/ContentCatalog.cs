@@ -320,7 +320,9 @@ namespace Aura.Core.Content.Catalog
             var admission = row.NativeId != null && native != null ? native.Admission(row.Id.Kind,row.NativeId,row.Effective) : ((bool?)null,(bool?)null);
             return new ContentSnapshot(row.Id,row.NativeId,row.Source,row.PackageVersion,revision,
                 string.IsNullOrWhiteSpace(locale) ? native?.Locale ?? "zh-CN" : locale!,row.Baseline,row.Effective,row.Owners,
-                missing == null,missing,admission.Item1,admission.Item2);
+                missing == null,missing,admission.Item1,admission.Item2,
+                row.Id.Kind==ContentKind.CardPack && row.NativeId!=null && native is INativeCardPackSelection packs
+                    ? packs.IsLocalPackEnabled(row.NativeId) : null);
         }
         private ContentList Query(ContentQuery q, bool cards)
         {

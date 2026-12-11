@@ -26,9 +26,12 @@ namespace Aura.Core.Combat.Careers
         }
         private sealed class TeamOrder
         {
-            public string Id="",Room="",Receiver="",Play="",Payer="",Rule="";
+            public string Id="",Room="",Receiver="",Play="",Payer="",Rule="",Sequence="";
             public long Membership;
-            public int Count,Step;
+            public int Count,Step,Stage;
+            public bool Cancelled;
+            internal bool NativeStageApplied;
+            internal PartySignal? Received;
             internal int Accounted,Attempt;
             internal OperationId? Current;
             internal CoreErrorCode? PriorFailure;
@@ -39,8 +42,8 @@ namespace Aura.Core.Combat.Careers
             internal CareerDrawReceipt Receipt()=>new CareerDrawReceipt(Id,Play,Count,Accounted,Status,Reason,Batches);
         }
         private readonly Dictionary<string,PartyRule> partyRules=new Dictionary<string,PartyRule>(StringComparer.Ordinal);
-        private readonly Dictionary<(ScopeRef Scope,string Rule,string Player),string> publicBoard=new Dictionary<(ScopeRef,string,string),string>();
-        private readonly Dictionary<(ScopeRef Scope,string Rule,string Player,string Play),int> paidSteps=new Dictionary<(ScopeRef,string,string,string),int>();
+        private readonly Dictionary<(ScopeRef Scope,string Rule,string Player),(string State,string? OnClear)> publicBoard=new();
+        private readonly HashSet<(ScopeRef Scope,string Rule,string Player,string Play,int Step)> paidSteps=new();
         private readonly Dictionary<(ScopeRef Scope,string Id),TeamOrder> teamOrders=new Dictionary<(ScopeRef,string),TeamOrder>();
         private readonly Dictionary<(ScopeRef Scope,string Id),TeamOrder> localOrders=new Dictionary<(ScopeRef,string),TeamOrder>();
         private readonly Dictionary<(ScopeRef Scope,string Id),TeamOrder> terminalOrders=new Dictionary<(ScopeRef,string),TeamOrder>();
@@ -66,23 +69,27 @@ namespace Aura.Core.Combat.Careers
         }
         private void ConfigurePartyCards()
         {
+            ConfigurePartySequences();
             cards.RecordPayment+=PartyPayment;
-            teamChannel=network.RegisterMemberProjection("Combat.CareerPartyDraws.v1",(scope,member)=>
-            {
-                var room=network.CurrentMembership;
-                return teamOrders.Where(k=>k.Key.Scope.Equals(scope)&&k.Value.Receiver==member&&k.Value.Room==room.RoomId&&k.Value.Membership==room.Generation)
-                    .ToDictionary(k=>k.Key.Id,k=>JsonConvert.SerializeObject(k.Value),StringComparer.Ordinal);
-            },(scope,changes)=>
+            void Receive(ScopeRef scope,IReadOnlyDictionary<string,string?> changes)
             {
                 var room=network.CurrentMembership;if(!room.Connected||room.IsHost)return;
                 foreach(var entry in changes.Where(c=>c.Value!=null))
                 {
                     var row=JsonConvert.DeserializeObject<TeamOrder>(entry.Value!);
-                    if(row!=null&&row.Id==entry.Key&&row.Receiver==room.LocalMember&&row.Room==room.RoomId&&row.Membership==room.Generation&&
-                        row.Count>0&&row.Count<=4096&&row.Step>0&&ValidId(row.Play)&&ValidId(row.Rule)&&ValidId(row.Payer)&&!terminalOrders.ContainsKey((scope,row.Id))&&!localOrders.ContainsKey((scope,row.Id)))
-                        localOrders[(scope,row.Id)]=row;
+                    if(row==null||row.Id!=entry.Key||row.Receiver!=room.LocalMember||row.Room!=room.RoomId||row.Membership!=room.Generation||
+                        row.Count<=0||row.Count>4096||row.Step<=0||!ValidId(row.Play)||!ValidId(row.Rule)||!ValidId(row.Payer))continue;
+                    var key=(scope,row.Id);
+                    if(localOrders.TryGetValue(key,out var existing)){if(row.Cancelled)existing.Cancelled=true;continue;}
+                    if(!terminalOrders.ContainsKey(key))localOrders[key]=row;
                 }
-            });
+            }
+            teamChannel=network.RegisterMemberProjection("Combat.CareerPartyDraws.v1",(scope,member)=>
+            {
+                var room=network.CurrentMembership;
+                return teamOrders.Where(k=>k.Key.Scope.Equals(scope)&&k.Value.Receiver==member&&k.Value.Room==room.RoomId&&k.Value.Membership==room.Generation)
+                    .ToDictionary(k=>k.Key.Id,k=>JsonConvert.SerializeObject(k.Value),StringComparer.Ordinal);
+            },Receive,replace:Receive);
         }
         private void PartyPayment(ScopeRef scope,PublicCardPlay card)
         {
@@ -92,28 +99,33 @@ namespace Aura.Core.Combat.Careers
             {
                 if(!declarations.TryGetValue(p.Rule.Spec.Career,out var original)||original!=p.Rule)continue;
                 var handler=p.Holders.FirstOrDefault(x=>x.Key.IsActive);if(handler.Value==null)continue;
-                string id=p.Rule.Spec.Career+"/"+p.Version;var payer=(scope,id,card.Player.Id);var playback=(scope,id,card.Player.Id,card.PlayId);
-                paidSteps.TryGetValue(playback,out int done);
-                for(int step=done+1;step<=card.ExecutedEffects;step++)
+                string id=p.Rule.Spec.Career+"/"+p.Version;var payer=(scope,id,card.Player.Id);
+                foreach(int step in card.SuccessfulEffectSteps)
                 {
-                    paidSteps[playback]=step;publicBoard.TryGetValue(payer,out var prior);
+                    if(!paidSteps.Add((scope,id,card.Player.Id,card.PlayId,step)))continue;
+                    publicBoard.TryGetValue(payer,out var prior);
                     try
                     {
                         CareerPartyResult result;
-                        using(ExecutionGuard.Restrict(handler.Key))result=handler.Value(new CareerPartyCard(card.Definition,card.PlayId,step,prior??""));
-                        if(result==null||result.State==null||result.State.Length>1048576||result.DrawEach<0||result.DrawEach>4096)
+                        using(ExecutionGuard.Restrict(handler.Key))result=handler.Value(new CareerPartyCard(card.Definition,card.PlayId,step,prior.State??""));
+                        if(result==null||result.State==null||result.State.Length>1048576||result.StateAfterBuffRemoved?.Length>1048576||
+                            result.DrawEach<0||result.DrawEach>4096||result.OrderedDraws?.Any(n=>n<0||n>4096)==true||
+                            result.OrderedDraws!=null&&result.DrawEach!=0)
                             throw new InvalidOperationException("The public card transition returned an invalid state or draw count.");
-                        publicBoard[payer]=result.State;if(result.DrawEach==0)continue;
-                        foreach(string member in room.Connected?room.Members:new[]{scopes.LocalPlayer.Id})
-                        {
-                            if(!AliveMember(member))continue;
-                            var order=new TeamOrder{Room=room.RoomId,Membership=room.Generation,Receiver=member,Payer=card.Player.Id,Rule=id,Play=card.PlayId,Step=step,Count=result.DrawEach};
-                            order.Id=AtomicFileStore.Key(JsonConvert.SerializeObject(new[]{id,card.Player.Id,card.PlayId,step.ToString(System.Globalization.CultureInfo.InvariantCulture),member}));
-                            teamOrders[(scope,order.Id)]=order;if(member==scopes.LocalPlayer.Id)localOrders[(scope,order.Id)]=order;
-                        }
+                        publicBoard[payer]=(result.State,result.StateAfterBuffRemoved);
+                        if(result.DrawEach==0&&result.OrderedDraws==null)continue;
+                        var members=(room.Connected?room.Members:new[]{scopes.LocalPlayer.Id}).Where(AliveMember).Distinct().ToArray();
+                        if(result.OrderedDraws!=null)
+                            AddPartySequence(scope,id,card.Player.Id,card.PlayId,step,result,members);
+                        else foreach(string member in members)
+                            AddTeamOrder(scope,id,card.Player.Id,card.PlayId,step,result.DrawEach,member,"",0);
                         network.ProjectionsChanged();
                     }
-                    catch(Exception ex){Diag.For(log, "career.team-rule-rejected")?.Write(("career", id), ("play", card.PlayId), ("reason", ex.GetBaseException()));}
+                    catch(Exception ex)
+                    {
+                        RejectPartySequence(scope,id,card.Player.Id,card.PlayId,step);
+                        Diag.For(log, "career.team-rule-rejected")?.Write(("career", id), ("play", card.PlayId), ("reason", ex.GetBaseException()));
+                    }
                 }
             }
         }
@@ -130,7 +142,11 @@ namespace Aura.Core.Combat.Careers
             }
             if(player==null)return;
             foreach(var p in partyRules.Values.Where(r=>r.ResetOnBuffRemoved==script.Id))
-                publicBoard.Remove((scope,p.Rule.Spec.Career+"/"+p.Version,player));
+            {
+                var key=(scope,p.Rule.Spec.Career+"/"+p.Version,player);
+                if(publicBoard.TryGetValue(key,out var board)&&board.OnClear!=null)publicBoard[key]=(board.OnClear,board.OnClear);
+                else publicBoard.Remove(key);
+            }
         }
         private bool AliveMember(string player)
         {
@@ -143,12 +159,13 @@ namespace Aura.Core.Combat.Careers
         private void ReleasePartyCards(ScopeRef scope)
         {
             foreach(var k in publicBoard.Keys.Where(x=>x.Scope.Equals(scope)).ToArray())publicBoard.Remove(k);
-            foreach(var k in paidSteps.Keys.Where(x=>x.Scope.Equals(scope)).ToArray())paidSteps.Remove(k);
+            paidSteps.RemoveWhere(x=>x.Scope.Equals(scope));
+            ReleasePartySequences(scope);
             foreach(var k in teamOrders.Keys.Where(x=>x.Scope.Equals(scope)).ToArray())teamOrders.Remove(k);
             foreach(var k in localOrders.Keys.Where(x=>x.Scope.Equals(scope)).ToArray())localOrders.Remove(k);
             foreach(var k in terminalOrders.Keys.Where(x=>x.Scope.Equals(scope)).ToArray())terminalOrders.Remove(k);
         }
         private void ClosePartyCards()
-        {cards.RecordPayment-=PartyPayment;teamChannel?.Dispose();partyRules.Clear();publicBoard.Clear();paidSteps.Clear();localOrders.Clear();teamOrders.Clear();terminalOrders.Clear();}
+        {cards.RecordPayment-=PartyPayment;teamChannel?.Dispose();ClosePartySequences();partyRules.Clear();publicBoard.Clear();paidSteps.Clear();localOrders.Clear();teamOrders.Clear();terminalOrders.Clear();}
     }
 }
