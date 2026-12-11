@@ -89,7 +89,7 @@ namespace Aura.Core.Adventure.Modes
             var payload=new EndingAck{Run=phase.Run,Mode=phase.Mode,Operation=phase.Operation,Stage=phase.Stage};
             var ticket=finaleChannel.SubmitNetworkAction(new NetworkActionRequest<EndingAck>("Core/FinishModeDialogue",1,ActiveScope,
                 "ending."+phase.Operation+"."+phase.Stage,payload));
-            if(!ticket.IsSuccess)Log("event=mode.ending-response-rejected reason="+ticket.Error.Message);
+            if(!ticket.IsSuccess)Diag.For(Log, "mode.ending-response-rejected")?.Write(("reason", ticket.Error.Message));
             return ticket.IsSuccess;
         }
         private void TickFinale()=>native?.TickFinale();

@@ -57,7 +57,7 @@ internal sealed partial class WorkshopService
                 catch(Exception ex){result=Result<LegacyCardEditorSession>.Failure(CoreErrorCode.SourceUnavailable,ex.GetBaseException().Message);}
                 main.Post(_=>{
                     try{Finish(result);}
-                    catch(Exception ex){owner.log("event=work.legacy-editor-listener-failed reason="+ex.GetBaseException().Message);}
+                    catch(Exception ex){Diag.For(owner.log, "work.legacy-editor-listener-failed")?.Write(("reason", ex.GetBaseException()));}
                 },null);
             }
             var job=new ReleaseAction(Cancel);

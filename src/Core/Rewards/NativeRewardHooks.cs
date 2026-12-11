@@ -79,7 +79,7 @@ namespace Aura.Core.Rewards
         {
             var hooks = current;
             if (hooks == null) return;
-            try { call(hooks); } catch (Exception e) { hooks.world.Log("event=reward.host-failed reason=" + e.GetBaseException().Message); }
+            try { call(hooks); } catch (Exception e) { Diag.For(hooks.world.Log, "reward.host-failed")?.Write(("reason", e.GetBaseException())); }
         }
         private static void EventRequested(ModHookContext c) => Run(h =>
         {
@@ -122,7 +122,7 @@ namespace Aura.Core.Rewards
             if (c.Target is MapManager map && ReferenceEquals(map,MapManager.Instance) && map.ModeMapManager != null &&
                 c.Arguments.Length == 1 && c.Arguments[0] is BattleRewardsUI w && h.windows.TryGetValue(w,out var surface))
             {
-                try{surface.ApplyModeVictory();}catch(Exception e){h.world.Log("event=mode.victory-relic-unavailable reason="+e.GetBaseException().Message);}
+                try{surface.ApplyModeVictory();}catch(Exception e){Diag.For(h.world.Log, "mode.victory-relic-unavailable")?.Write(("reason", e.GetBaseException()));}
                 surface.MeasureCoverage(); h.world.EntriesReady(surface.Ledger);
             }
         });

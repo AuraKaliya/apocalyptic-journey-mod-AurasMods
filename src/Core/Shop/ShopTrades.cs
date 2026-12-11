@@ -51,9 +51,11 @@ namespace Aura.Core.Shop
             var status=refresh?ShopTradeStatus.Refreshed:quote.Entry?.Kind==ShopItemKind.RandomBlessing?ShopTradeStatus.ChoicePurchased:ShopTradeStatus.Delivered;
             var factRequest=FactRequest(factScope,order.Id,status,quote.Actor);
             order.Facts[status]=registry.Capture(factScope,new OperationId(OperationJournal.Identify(factRequest)),quote.ShelfRevision,"Shop."+status);
-            log("event=shop.intent provider="+access.Provider.Value+" module="+access.Module.Value+" operation="+write.Operation+
-                " owner="+quote.Actor.Id+" adventure="+window.Ref.Adventure.InstanceId+" shop="+window.Ref.Id+" entry="+quote.Entry?.Id+
-                " nativeInstance="+quote.Entry?.InstanceId+" quotedRevision="+quote.ShelfRevision.Value+" seen="+quote.Price);
+            Diag.For(log, "shop.intent")?.Write(
+                ("provider", access.Provider.Value), ("module", access.Module.Value), ("operation", write.Operation),
+                ("owner", quote.Actor.Id), ("adventure", window.Ref.Adventure.InstanceId), ("shop", window.Ref.Id),
+                ("entry", quote.Entry?.Id), ("nativeInstance", quote.Entry?.InstanceId), ("quotedRevision", quote.ShelfRevision.Value),
+                ("seen", quote.Price));
             Result<Unit> Validate()
             {
                 var live=Locate(access,window.Ref);if(!live.IsSuccess)return Result<Unit>.Failure(live.Error);
@@ -189,7 +191,7 @@ namespace Aura.Core.Shop
                     queuedPrompts.Enqueue(order);PresentNextPrompt();break;
                 case ShopTradeStatus.AwaitingReveal:
                     var result=Resume(host,order.Window.Ref.Adventure,order.Id);
-                    if(!result.IsSuccess)log("event=shop.choice-deferred order="+order.Id+" reason="+result.Error.Message);break;
+                    if(!result.IsSuccess)Diag.For(log, "shop.choice-deferred")?.Write(("order", order.Id), ("reason", result.Error.Message));break;
                 default: PublishFact(order.Receipt,order.Window.Ref.Scope);break;
             }
         }
@@ -348,6 +350,8 @@ namespace Aura.Core.Shop
                 if(existing.Selection!=null&&existing.Selection!=selected)return Failed<ShopReceipt>(CoreErrorCode.Conflict,"This transaction already chose a different option.");
                 if(!existing.Options.Any(o=>o.Id==selected))return Failed<ShopReceipt>(CoreErrorCode.InvalidInput,"Unknown frozen option.");
                 if(existing.Phase=="Prepared"||existing.Phase=="Cancelled")return Failed<ShopReceipt>(CoreErrorCode.Conflict,"These options were not purchased.");
+                if(existing.Phase!="Delivered"&&ChoiceRestriction(adventure.Value,true) is {Length:>0} reason)
+                    return Failed<ShopReceipt>(CoreErrorCode.Conflict,reason);
                 ChoiceOrder order;using(JourneyWindow?.Invoke(actor.Player,id.Value,"Shop.Delivered"))order=Journal.Claim(actor,id,selected);
                 var fact=order.Receipt(order.Status);Log(fact);
                 PublishFact(fact,adventure.Value);return Result<ShopReceipt>.Success(fact);
@@ -361,6 +365,8 @@ namespace Aura.Core.Shop
             try
             {
                 var row=Journal.Find(actor,id);if(row==null)return Failed<ShopReceipt>(CoreErrorCode.SourceUnavailable,"Missing purchased or prepared shop choice.");
+                if(row.Phase is not ("Delivered" or "Cancelled")&&ChoiceRestriction(adventure,true) is {Length:>0} reason)
+                    return Failed<ShopReceipt>(CoreErrorCode.Conflict,reason);
                 if(row.Phase=="Charging")row=Journal.Reveal(actor,id);
                 if(row.Phase=="Claiming"||row.Phase=="Delivered")return Claim(access,id,row.Selection!);
                 if(row.Phase=="Cancelled")return Result<ShopReceipt>.Success(row.Receipt(row.Status));
@@ -374,6 +380,12 @@ namespace Aura.Core.Shop
                             var current=AccountFor(host);if(current==null||current.Adventure!=row.Adventure||!scopes.IsLive(adventure))return;
                             try
                             {
+                                // A queued request can be activated after another mechanism has frozen the role.
+                                // Dismiss only the transient prompt. Preserve the journal and resume once unlocked.
+                                if(ChoiceRestriction(adventure,true).Length!=0)
+                                {
+                                    recoveredAdventure=null;deferredClose.Add(id);return;
+                                }
                                 int? price=null;
                                 if(Journal.Find(current,id)?.Phase=="Prepared")
                                 {
@@ -391,7 +403,7 @@ namespace Aura.Core.Shop
                             }
                             catch(Exception ex)
                             {
-                                log("event=shop.reveal-blocked order="+id+" reason="+ex.GetBaseException().Message);
+                                Diag.For(log, "shop.reveal-blocked")?.Write(("order", id), ("reason", ex.GetBaseException()));
                                 Journal.CancelUnrevealed(current,id);deferredClose.Add(id);
                             }
                         }
@@ -407,20 +419,24 @@ namespace Aura.Core.Shop
         {internal readonly ShopReceipt Fact;internal readonly ScopeRef Scope;internal QueuedFact(ShopReceipt fact,ScopeRef scope){Fact=fact;Scope=scope;}}
         private readonly Dictionary<OperationId,QueuedFact> pendingFacts=new Dictionary<OperationId,QueuedFact>();
         private readonly HashSet<OperationId> deferredClose=new HashSet<OperationId>();
+        internal Func<ScopeRef,bool,string> ChoiceRestriction=(_,_)=>"";
         private ScopeRef? recoveredAdventure;
         internal void RestorePurchasedChoices()
         {
             var adventure=Adventure();var actor=AccountFor(host);
             if(actor==null||!actor.CanCheckpoint||!adventure.HasValue||recoveredAdventure.Equals(adventure))return;
+            if(ChoiceRestriction(adventure.Value,true).Length!=0)return;
             foreach(var fact in Journal.Unpublished(actor))PublishFact(fact,adventure.Value);
             foreach(var fact in Settlements.Unpublished(actor))PublishFact(fact,adventure.Value);
             foreach(var pending in Journal.Pending(actor))
             {
-                if(pending.Phase=="Prepared"){if(!orders.ContainsKey(new OperationId(pending.Operation)))Journal.CancelUnrevealed(actor,new OperationId(pending.Operation));continue;}
+                if(ChoiceRestriction(adventure.Value,true).Length!=0)return;
+                if(pending.Phase=="Prepared"&&!orders.ContainsKey(new OperationId(pending.Operation)))
+                {Journal.CancelUnrevealed(actor,new OperationId(pending.Operation));continue;}
                 var resumed=Resume(host,adventure.Value,new OperationId(pending.Operation));
-                if(!resumed.IsSuccess)log("event=shop.restore-blocked order="+pending.Operation+" reason="+resumed.Error.Message);
+                if(!resumed.IsSuccess)Diag.For(log, "shop.restore-blocked")?.Write(("order", pending.Operation), ("reason", resumed.Error.Message));
             }
-            recoveredAdventure=adventure;
+            if(ChoiceRestriction(adventure.Value,true).Length==0)recoveredAdventure=adventure;
         }
         internal void Tick()
         {
@@ -449,16 +465,18 @@ namespace Aura.Core.Shop
                 if(durableChoice&&!Journal.BeginFact(account!,receipt,begin.Value.Operation))return;
                 if(durableNative&&!Settlements.UpdateFact(account!,receipt,begin.Value.Operation,false))return;
                 var steps=frame.Append(ShopPoints.AfterTrade,()=>receipt,committed.Value,operations.RunChild);
-                if(!steps.IsSuccess){log("event=shop.append-rejected order="+receipt.Operation+" reason="+steps.Error.Message);return;}
+                if(!steps.IsSuccess){Diag.For(log, "shop.append-rejected")?.Write(("order", receipt.Operation), ("reason", steps.Error.Message));return;}
                 if(durableChoice)Journal.CompleteFact(account!,receipt,begin.Value.Operation);
                 if(durableNative)Settlements.UpdateFact(account!,receipt,begin.Value.Operation,true);
             }
-            catch(Exception ex){log("event=shop.append-reconciliation order="+receipt.Operation+" reason="+ex.GetBaseException().Message);}
+            catch(Exception ex){Diag.For(log, "shop.append-reconciliation")?.Write(("order", receipt.Operation), ("reason", ex.GetBaseException()));}
         }
         private static OperationRequest FactRequest(ScopeRef scope,OperationId order,ShopTradeStatus status,OwnerRef actor)=>
             new OperationRequest(scope,"fact/"+order.Value+"/"+status,actor,"Shop.AfterTrade");
-        private void Log(ShopReceipt receipt)=>log("event=shop.trade order="+receipt.Operation.Value+" owner="+receipt.Actor.Id+
-            " entry="+receipt.EntryId+" shelf="+receipt.ShelfRevision.Value+" status="+receipt.Status+" seen="+receipt.SeenPrice+" actual="+receipt.ActualAmount+
-            " walletBefore="+receipt.WalletBefore+" walletAfter="+receipt.WalletAfter+" target="+receipt.TargetCard+" instances="+string.Join(",",receipt.DeliveredInstances)+" reason="+receipt.Reason);
+        private void Log(ShopReceipt receipt)=>Diag.For(log, "shop.trade")?.Write(
+            ("order", receipt.Operation.Value), ("owner", receipt.Actor.Id), ("entry", receipt.EntryId),
+            ("shelf", receipt.ShelfRevision.Value), ("status", receipt.Status), ("seen", receipt.SeenPrice),
+            ("actual", receipt.ActualAmount), ("walletBefore", receipt.WalletBefore), ("walletAfter", receipt.WalletAfter),
+            ("target", receipt.TargetCard), ("instances", string.Join(",",receipt.DeliveredInstances)), ("reason", receipt.Reason));
     }
 }

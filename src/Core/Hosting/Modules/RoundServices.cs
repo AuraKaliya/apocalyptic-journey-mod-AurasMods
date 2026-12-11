@@ -40,6 +40,7 @@ namespace Aura.Core.Hosting.Modules
 {
     internal sealed class RoundServices
     {
+        internal readonly Aura.Core.Framework.Capabilities.CapabilityRegistry BusinessCapabilities = new();
         internal readonly RuntimeDiagnostics Diagnostics;
         internal readonly ScopeCatalog Scopes;
         internal readonly RegistrationRegistry Registrations;
@@ -80,15 +81,16 @@ namespace Aura.Core.Hosting.Modules
         private readonly IOperationApi hostOperations;
         internal readonly Action<string> Log;
 
-        internal RoundServices(string runtime, int generation, string dataRoot, Action<string> log, bool profileReady = true)
+        internal RoundServices(string runtime, int generation, string dataRoot, Action<string> log, bool profileReady = true, RuntimeDiagnostics? diagnostics = null)
         {
-            Diagnostics=new RuntimeDiagnostics(dataRoot,runtime,generation,log);
+            Diagnostics=diagnostics ?? new RuntimeDiagnostics(dataRoot,runtime,generation,log);
             Log=log=Diagnostics.Write;
             Scopes = new ScopeCatalog(runtime, generation, log) { ProfileReady = profileReady };
             host = new SessionAccess(Scopes, "Core", "Hosting", log);
+            Scopes.Changed += Diagnostics.ScopeChanged;
             Operations = new OperationCoordinator(dataRoot, log);
             hostOperations = Operations.Bind(host);
-            Files = new SystemFileStore(dataRoot, Operations);
+            Files = new SystemFileStore(dataRoot, Operations,log);
             NetworkActions=new NetworkActionService(Scopes,Operations,log);
             var points = new RegistrationPoint[] { CoreLifecyclePoints.BeforeBattleOpen, CoreLifecyclePoints.AfterOpen,
                 CoreLifecyclePoints.AfterClose, ShopPoints.BeforeShelf, ShopPoints.BeforeTrade, ShopPoints.AfterTrade, PersonalDicePoints.Adjust,
@@ -134,7 +136,7 @@ namespace Aura.Core.Hosting.Modules
             Modes.AttachNetwork(NetworkActions);
             Modes.AttachEncounterCards(Cards);
             SharedInventory = new SharedInventoryService(Scopes, Operations, NetworkActions, dataRoot, log);
-            Inventory = new InventoryService(dataRoot, Operations, log);
+            Inventory = new InventoryService(dataRoot, Operations, log){MapRestriction=Modes.VaultRestriction};
             Content = new ContentCatalog(dataRoot,log);
             Modes.OpeningSource=Content.OpeningSource;
             Familiars.OriginalRoleAwards=Modes;
@@ -152,6 +154,7 @@ namespace Aura.Core.Hosting.Modules
             Consistency.AcquirePackage=RoomWorkshopDownload.Acquire;
             NetworkActions.MembershipChanged += membership =>
             {
+                Diagnostics.SetRole(!membership.Connected ? "Solo" : membership.IsHost ? "Host" : "Client");
                 if (membership.Connected)
                     Consistency.SetRoom(membership.RoomId, membership.Generation, membership.HostMember, membership.LocalMember, membership.Members);
                 else Consistency.LeaveRoom();
@@ -163,7 +166,7 @@ namespace Aura.Core.Hosting.Modules
                 if (!sent.IsSuccess)
                 {
                     Consistency.NotifySendFailure(member,sent.Error.Message);
-                    log("event=consistency.send-rejected member=" + member + " reason=" + sent.Error.Message);
+                    Diag.For(log, "consistency.send-rejected")?.Write(("member", member), ("reason", sent.Error.Message));
                 }
             };
             Content.ResourcesChanged += Consistency.RefreshLocal;
@@ -181,17 +184,24 @@ namespace Aura.Core.Hosting.Modules
             Records.ConfigureJourney(Settings.Bind(host));
             Workshop.AttachEmoji(NetworkActions, Settings.Bind(host));
             Content.ResourcesChanged += Settings.ResourcesChanged;
-            Choices = new ChoiceRouter(Scopes,log);
+            Choices = new ChoiceRouter(Scopes,log){Cards=Cards};
+            Records.BindPresentation(MediaSignals,Choices);
+            Records.BindInteractions(Careers,Choices);
+            Records.RecordContent=Content;
             Careers.ConfigureBoard(Choices,Random,Operations,Effects);
             Careers.ConfigureDividends(Effects,Projections,CardWallets);
-            Shops = new ShopService(Scopes, Operations, Registrations, Choices, dataRoot, log);
+            Shops = new ShopService(Scopes, Operations, Registrations, Choices, dataRoot, log){ChoiceRestriction=Modes.RoleSettlementRestriction};
             Records.BindJourneySettlements(Shops,Rewards);
             Views = new ViewHost(Scopes,log);
+            Views.Navigation = new Aura.Core.GUI.GuiNavigation(Views,Scopes,host,Settings.Bind(host),Content.BindResources(host),hostOperations,Choices.Bind(host),log);
             CheckedPrizes=new Aura.Core.Rewards.CheckedCardRewardService(Scopes,Cards,NetworkActions,Operations,dataRoot,()=>Modes.CurrentSave,Content.OpeningSource,log);
             Familiars.ConfigureVictoryPrizes(CheckedPrizes);
             Familiars.ConfigureTrainingView(Views.Bind(host));
             Markets = new PersonalMarketService(Scopes,NetworkActions,host,Views.Bind(host),Choices.Bind(host),()=>Modes.CurrentSave,Content.OpeningSource,Operations,log,dataRoot);
             Modes.AttachOpeningPanel(Views.Bind(host),Choices.Bind(host),dataRoot);
+            var claims=new Aura.Core.Adventure.MapClaims(Scopes,host,Views.Bind(host),Shops,SharedInventory,NetworkActions.Bind(host),Modes.RoleSettlementRestriction);
+            NetworkActions.Ticked+=claims.Tick;
+            host.OnClose(()=>{NetworkActions.Ticked-=claims.Tick;claims.Dispose();});
             var roomPanel=new RoomConsistencyPanel(Views.Bind(host),Consistency.Bind(host));
             NetworkActions.Ticked+=roomPanel.Tick;
             NetworkActions.Ticked+=Diagnostics.Flush;
@@ -240,7 +250,7 @@ namespace Aura.Core.Hosting.Modules
             if (!changes.IsSuccess || changes.Value.Any(c => string.IsNullOrWhiteSpace(c.Tag)))
             {
                 hostOperations.Cancel(tx, CancelReason.PrerequisiteLost);
-                Log("event=scope.annotation-rejected reason=" + (changes.IsSuccess ? "InvalidTag" : changes.Error.Message));
+                Diag.For(Log, "scope.annotation-rejected")?.Write(("reason", (changes.IsSuccess ? "InvalidTag" : changes.Error.Message)));
                 return Array.Empty<string>();
             }
             var receipt = hostOperations.Commit(tx);
@@ -255,13 +265,13 @@ namespace Aura.Core.Hosting.Modules
             var point = fact.Kind == ScopeChangeKind.Opened ? CoreLifecyclePoints.AfterOpen : CoreLifecyclePoints.AfterClose;
             if (!Registrations.HasHook(target, point)) return;
             var start = hostOperations.BeginOperation(new OperationRequest(target, point.Id + "/" + fact.Scope.InstanceId, Scopes.LocalPlayer, point.Id));
-            if (!start.IsSuccess) { Log("event=scope.fact-rejected reason=" + start.Error.Message); return; }
+            if (!start.IsSuccess) { Diag.For(Log, "scope.fact-rejected")?.Write(("reason", start.Error.Message)); return; }
             if (!start.Value.IsNew) return;
             var frame = Registrations.Capture(target, start.Value.Operation, new Revision(fact.Scope.Generation), fact.Source);
             var receipt = hostOperations.Commit(start.Value.Transaction!);
             if (!receipt.IsSuccess || receipt.Value.Status != OperationStatus.Committed) return;
             var result = frame.Append(point, () => fact, receipt.Value, Operations.RunChild);
-            if (!result.IsSuccess) Log("event=scope.append-rejected operation=" + start.Value.Operation + " reason=" + result.Error.Message);
+            if (!result.IsSuccess) Diag.For(Log, "scope.append-rejected")?.Write(("operation", start.Value.Operation), ("reason", result.Error.Message));
         }
 
         internal void AttachCombat()
@@ -318,6 +328,9 @@ namespace Aura.Core.Hosting.Modules
             Content.Close();
             host.Close();
             Scopes.Close(Scopes.Root);
+            Scopes.Changed -= Diagnostics.ScopeChanged;
+            Diag.For(Log,"runtime.deactivated")?.Write();
+            Diagnostics.Close();
         }
     }
 }

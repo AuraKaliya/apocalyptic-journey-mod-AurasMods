@@ -97,7 +97,7 @@ internal sealed partial class FamiliarSelectionService
         if(birth<1||!Key(definition))return null;
         string variant=nativeEnemy.dataConfig!.data.GetValueOrDefault("VariantId",definition!);
         var encounter=controllers.OriginalFamiliarEncounter(b,fight.Save);
-        if(encounter==null){log("event=familiar.counter-unavailable enemy="+before.Id+" reason=OriginalEncounterUnavailable");return null;}
+        if(encounter==null){Diag.For(log, "familiar.counter-unavailable")?.Write(("enemy", before.Id), ("reason", "OriginalEncounterUnavailable"));return null;}
         var permissions=new List<CounterOrder>();
         foreach(var owner in fight.Party)
         {

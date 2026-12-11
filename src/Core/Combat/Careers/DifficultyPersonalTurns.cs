@@ -132,7 +132,7 @@ internal sealed partial class CareerRuleService
         {
             if(!OriginalSeat(seat)||!ReferenceEquals(burn.Page,UIManager.Instance?.GetUI<FightUI>("FightUI"))||
                 !ReferenceEquals(NativeTurn.GetValue(seat.Fight),burn.Moment)||cards.Source is not NativeCombatCards native)
-            {seat.Pending.Remove(burn);log("event=difficulty.burn-unverified turn="+burn.Number+" reason=original-turn-ended");continue;}
+            {seat.Pending.Remove(burn);Diag.For(log, "difficulty.burn-unverified")?.Write(("turn", burn.Number), ("reason", "original-turn-ended"));continue;}
             var selected=CurrentDifficulties(seat.Battle);if(selected==null)continue;
             seat.Pending.Remove(burn);var pool=burn.Pool.ToList();
             foreach(var rule in burn.Rules)
@@ -142,8 +142,9 @@ internal sealed partial class CareerRuleService
                 {
                     int index=UnityEngine.Random.Range(0,pool.Count);var target=pool[index];pool.RemoveAt(index);
                     bool done=native.BurnEncounterCard(target.Key,target.Value);
-                    log("event=difficulty.turn-burn hard="+rule.Rule.NativeDifficulty+" player="+seat.Role.Id+" turn="+burn.Number+" instance="+target.Key+
-                        " original="+target.Value+" applied="+done);
+                    Diag.For(log, "difficulty.turn-burn")?.Write(
+                        ("hard", rule.Rule.NativeDifficulty), ("player", seat.Role.Id), ("turn", burn.Number),
+                        ("instance", target.Key), ("original", target.Value), ("applied", done));
                 }
             }
         }
@@ -198,7 +199,7 @@ internal sealed partial class CareerRuleService
         {
             if(!OriginalSeat(seat)){seat.PricesReady=false;continue;}
             try{UpdateHardPrices(seat);}
-            catch(Exception e){seat.PricesReady=false;log("event=difficulty.price-unavailable reason="+e.GetType().Name);}
+            catch(Exception e){seat.PricesReady=false;Diag.For(log, "difficulty.price-unavailable")?.Write(("reason", e.GetType().Name));}
         }
     }
     private bool DifficultyQuoteReady(ScopeRef scope)

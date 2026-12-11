@@ -74,13 +74,15 @@ internal sealed partial class NativeMediaSignals
                 next.View=node.AddComponent<BodyOrbitRenderer>();
                 next.View.Configure(renderer,art,()=>OriginalOrbit(next)&&media.SceneryResourceRevision==next.ResourceRevision&&
                     ReferenceEquals(media.SelectOrbit(scope,id,next.Rule),next.Rule));
-                log("event=presentation.character-orbit player="+body.InstanceId+" career="+id+" source="+rule.Id+" revision="+rule.Revision);
+                Diag.For(log, "presentation.character-orbit")?.Write(
+                    ("player", body.InstanceId), ("career", id), ("source", rule.Id),
+                    ("revision", rule.Revision));
             }
             catch(Exception e)
             {
                 if(node!=null){node.SetActive(false);UnityEngine.Object.Destroy(node);}
                 next.View=null;next.Art?.Dispose();next.Art=null;
-                log("event=presentation.character-orbit-unavailable player="+body.InstanceId+" source="+rule.Id+" reason="+e.GetBaseException().Message);
+                Diag.For(log, "presentation.character-orbit-unavailable")?.Write(("player", body.InstanceId), ("source", rule.Id), ("reason", e.GetBaseException()));
             }
         }
     }

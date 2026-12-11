@@ -6,6 +6,8 @@
 /output/
 /outputs/
 /artifacts/
+/.worktrees/
+/.agent-team/
 /ModsData/
 /.codex/tmp/
 /开发参考资料/
@@ -31,9 +33,15 @@
 
 # Unity workspaces and imported caches.
 [Ll]ibrary/
+!/src/Core/Presentation/Library/
 [Tt]emp/
 [Ll]ogs/
 [Uu]ser[Ss]ettings/
+/src/resource/UnityProject/[Bb]uilds/
+/src/resource/UnityProject/MemoryCaptures/
+/src/resource/UnityProject/Recordings/
+/src/resource/UnityProject/*.csproj
+/src/resource/UnityProject/*.sln
 
 # Local scripting environments, machine files and credentials.
 __pycache__/

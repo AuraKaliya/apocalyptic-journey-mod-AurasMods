@@ -119,8 +119,11 @@ namespace Aura.Core.Companions.Collection
             current.Orders[order.Id]=order;
             try{ledger.Save(current);}catch{book=null;throw;}
             dirty=true;
-            log("event=capture.progress operation="+order.Operation+" capture="+order.Id+" player="+order.Player+" target="+order.Target+" state="+order.Status+
-                " fileStep="+order.Work+" fileRevision="+order.FileRevision+" roll="+order.Roll+" actualCost="+order.Cost+" reason="+order.Reason);
+            Diag.For(log, "capture.progress")?.Write(
+                ("operation", order.Operation), ("capture", order.Id), ("player", order.Player),
+                ("target", order.Target), ("state", order.Status), ("fileStep", order.Work),
+                ("fileRevision", order.FileRevision), ("roll", order.Roll), ("actualCost", order.Cost),
+                ("reason", order.Reason));
         }
         private void Tick()
         {
@@ -136,7 +139,7 @@ namespace Aura.Core.Companions.Collection
                 if(Host&&dirty){dirty=false;network.ProjectionsChanged();}
                 lastError="";
             }
-            catch(Exception ex){string reason=ex.GetBaseException().Message;if(reason!=lastError){log("event=capture.deferred reason="+reason);lastError=reason;}}
+            catch(Exception ex){string reason=ex.GetBaseException().Message;if(reason!=lastError){Diag.For(log, "capture.deferred")?.Write(("reason", reason));lastError=reason;}}
             finally{pumping=false;}
         }
         private void ObserveTargets()

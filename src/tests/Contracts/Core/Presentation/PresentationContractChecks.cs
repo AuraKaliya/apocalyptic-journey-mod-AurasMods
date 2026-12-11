@@ -27,9 +27,30 @@ namespace Aura.Stage03.Tests
         }
         internal static void Run(string root)
         {
+            var anchor=new ViewComponent("Status",ComponentKind.Text,"状态");
+            var row=new[]{"one","value"};
+            var table=new Aura.Core.Api.GUI.HoverTable("详情",new[]{"名称","效果"},new[]{row});
+            var attached=anchor.WithHoverTable(table);
+            row[0]="changed";
+            Check(anchor.Hover==null&&attached.Key==anchor.Key&&attached.Hover?.Rows.Single()[0]=="one",
+                "A hover table must copy its cells and keep the original control declaration immutable.");
+            GuiContractChecks.Run(System.IO.Path.Combine(root,"gui"));
             var log=new List<string>();
             var world=new RoundServices("stage03",1,root,line=>{log.Add(line);Console.WriteLine(line);});
             var a=world.Bind("One","Views");var b=world.Bind("Two","Views");
+            var fields=new Dictionary<string,string>{{"slot","flower"}};
+            var plain=new ArchiveLine("record","","");var filtered=plain.WithFacets(fields);fields.Clear();
+            Check(plain.Facets.Count==0&&filtered.Facets["slot"]=="flower","Book filters retain an immutable copy.");
+            var books=Ok(a.GetService<ILibraryArchiveApi>());
+            Func<Result<ArchiveQuery>> read=()=>Result<ArchiveQuery>.Success((_,_,_)=>Array.Empty<ArchiveLine>());
+            Func<IArchiveNavigation,ArchivePages> factory=_=>throw new InvalidOperationException("Registration must not open a book");
+            LibraryArchive Book(string path)=>new LibraryArchive("Book","Archive","Find",new[]{"All"},new[]{"Default"},read,
+                new ArchiveBook("archive.bundle","Book.prefab",new[]{"Roster"}).WithPages(factory,path));
+            Ok(books.Register(Book("Assets/Actions.prefab")));Ok(books.Register(Book("Assets/Actions.prefab")));
+            Ok(Ok(b.GetService<ILibraryArchiveApi>()).Register(Book("Assets/Actions.prefab")));
+            Error(books.Register(Book("Assets/Other.prefab")),CoreErrorCode.Conflict);
+            Error(books.Register(Book("../outside.prefab")),CoreErrorCode.InvalidInput);
+            Console.WriteLine("pass archive declaration equivalence, provider isolation and template validation");
             var run=world.Scopes.Root;var fight=world.Scopes.Open(ScopeKind.Battle,run,OwnerRef.System,"one");
             var va=Ok(a.GetService<IViewApi>());var vb=Ok(b.GetService<IViewApi>());
             var first=new MountSpec(ViewSurface.BattleHud,new ViewRect(.1f,.2f,.4f,.9f),"Left");

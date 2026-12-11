@@ -50,7 +50,7 @@ namespace Aura.Core.Records
     internal sealed class ArchiveHeader
     {
         public int Format=1;
-        public string Adventure="",Perspective="",Name="",GameBuild="",CoreVersion="",RulesVersion="",UpdatedUtc="";
+        public string Adventure="",Perspective="",Name="",GameBuild="",CoreVersion="",RulesVersion="",UpdatedUtc="",Mode="",Role="";
         public long ContentRevision;
     }
     internal sealed class SealedView
@@ -59,17 +59,25 @@ namespace Aura.Core.Records
         public string Adventure="",Perspective="",Id="",CreatedUtc="";
         public long Head;
         public long[]? Facts,Checkpoints;
+        public long[]? Decisions;
         public string[]? Observations;
         public RecordGap[]? Gaps;
     }
 
-    /// <summary>Immutable fact files are committed before publication. The directory itself is the recoverable sequence index.</summary>
+    /// <summary>Runtime records append to a compressed journal. Original per-event files remain readable.</summary>
     internal sealed class RecordStore
     {
         private readonly string root;
         private readonly Action<string> log;
         private readonly Dictionary<(string,string),WeakReference<RecordBook>> loaded=new Dictionary<(string,string),WeakReference<RecordBook>>();
         internal RecordStore(string root,Action<string> log){this.root=Path.Combine(root,"Records");this.log=log;}
+        internal RecordJournal? Writer {get;private set;}
+        internal void BeginRecording()=>Writer??=new RecordJournal();
+        internal void Close()
+        {
+            try{Writer?.Dispose();}
+            finally{Writer?.ReportFailures(log);Writer=null;}
+        }
         private string Profile(string owner)=>AtomicFileStore.Resolve(root,RecordJson.Key("profile",owner).Substring(0,24));
         private string BookPath(string owner,string adventure)=>AtomicFileStore.Resolve(Profile(owner),"runs/"+RecordJson.Key("run",adventure).Substring(0,24));
         private string SealPath(string owner,string id)=>AtomicFileStore.Resolve(Profile(owner),"sealed/"+RecordJson.Key("seal",id).Substring(0,24)+".json");
@@ -114,7 +122,7 @@ namespace Aura.Core.Records
             else throw new FileNotFoundException("Original adventure record is unavailable.");
             if(header.Format!=1||header.Perspective!=key.Perspective||header.Adventure!=key.Adventure)
                 throw new InvalidDataException("Adventure identity or record perspective mismatch.");
-            ready=new RecordBook(directory,header,log);loaded[key]=new WeakReference<RecordBook>(ready);return ready;
+            ready=new RecordBook(directory,header,log,Writer);loaded[key]=new WeakReference<RecordBook>(ready);return ready;
         }
         internal (RecordBook Book,RecordInfo Info) Resolve(string owner,string id)
         {
@@ -126,13 +134,15 @@ namespace Aura.Core.Records
         }
         internal RecordInfo Seal(RecordBook book,long head)
         {
-            var seal=new SealedView{Adventure=book.Header.Adventure,Perspective=book.Header.Perspective,Head=head,CreatedUtc=RecordJson.Stamp()};
+            book.Fence();
+            var seal=new SealedView{Adventure=book.Header.Adventure,Perspective=book.Header.Perspective,Head=head,CreatedUtc=RecordJson.Stamp(),
+                Decisions=book.Decisions.Keys.Where(k=>k<=head).OrderBy(k=>k).ToArray()};
             seal.Facts=book.Facts.Keys.Where(n=>n<=head).ToArray();
             seal.Checkpoints=book.Checkpoints.Keys.Where(n=>n<=head).ToArray();
             seal.Observations=book.Observations.Where(p=>p.Value.AfterSequence<=head).Select(p=>p.Key).OrderBy(k=>k,StringComparer.Ordinal).ToArray();
             seal.Gaps=book.Corrupt.Where(g=>g.FromSequence<=head).ToArray();
             seal.Id=RecordJson.Key("sealed",seal.Adventure,seal.Perspective,head.ToString(CultureInfo.InvariantCulture),
-                RecordJson.Encode(seal.Facts),RecordJson.Encode(seal.Checkpoints),RecordJson.Encode(seal.Observations),RecordJson.Encode(seal.Gaps));
+                RecordJson.Encode(seal.Facts),RecordJson.Encode(seal.Checkpoints),RecordJson.Encode(seal.Observations),RecordJson.Encode(seal.Gaps),RecordJson.Encode(seal.Decisions));
             var path=SealPath(seal.Perspective,seal.Id);
             using(var lease=Lock(path))if(!Exists(path))Write(path,seal);
             return Resolve(seal.Perspective,seal.Id).Info;
@@ -155,6 +165,7 @@ namespace Aura.Core.Records
                         string? last=Directory.Exists(folder)?Directory.EnumerateFiles(folder,"*.json").OrderByDescending(f=>f,StringComparer.Ordinal).FirstOrDefault():null;
                         long.TryParse(Path.GetFileNameWithoutExtension(last),NumberStyles.None,CultureInfo.InvariantCulture,out var seq);
                         if(Exists(mark))seq=Math.Max(seq,Read<long>(mark));
+                        last=RecordJournal.Last(directory,ref seq)??last;
                         rows.Add(RecordBook.Describe(h,null,seq,last==null?h.UpdatedUtc:File.GetLastWriteTimeUtc(last).ToString("o",CultureInfo.InvariantCulture)));
                     }
                 }
@@ -175,7 +186,7 @@ namespace Aura.Core.Records
             return Array.AsReadOnly(rows.OrderByDescending(x=>x.UpdatedUtc,StringComparer.Ordinal).ThenBy(x=>x.Id,StringComparer.Ordinal).ToArray());
             RecordInfo Damaged(string key,Exception failure)
             {
-                string reason=failure.GetBaseException().Message;log("event=records.header-unavailable view="+key+" reason="+reason);
+                string reason=failure.GetBaseException().Message;Diag.For(log, "records.header-unavailable")?.Write(("view", key), ("reason", reason));
                 return new RecordInfo{Id=key,Perspective=owner,Name="无法读取的记录 "+key,Readable=false,StatusReason=reason};
             }
         }
@@ -189,24 +200,31 @@ namespace Aura.Core.Records
         internal readonly SortedDictionary<long,ArchivedCheckpoint> Checkpoints=new SortedDictionary<long,ArchivedCheckpoint>();
         internal readonly Dictionary<string,RecordObservation> Observations=new Dictionary<string,RecordObservation>(StringComparer.Ordinal);
         internal readonly List<RecordGap> Corrupt=new List<RecordGap>();
-        private readonly Dictionary<string,long> identities=new Dictionary<string,long>(StringComparer.Ordinal);
+        private readonly Dictionary<(string Battle,string Operation,string Step),long> identities=new();
         internal long Head {get;private set;}
         internal long LastMilliseconds {get;private set;}
+        internal readonly ContributionStatistics.Index Contributions=new();
         private RecordBook(string directory,ArchiveHeader header){this.directory=directory;Header=header;}
         internal RecordBook Snapshot(SealedView seal)
         {
             var result=new RecordBook(directory,Header);
+            foreach(var item in resourceCache)result.resourceCache[item.Key]=item.Value;
             IEnumerable<long> available=seal.Facts??Facts.Values.Where(r=>r.Fact.Sequence<=seal.Head&&string.CompareOrdinal(r.Fact.RecordedUtc,seal.CreatedUtc)<=0).Select(r=>r.Fact.Sequence);
             foreach(long position in available)
                 if(position<=seal.Head&&Facts.TryGetValue(position,out var entry))result.Index(position,entry);
             foreach(long position in seal.Checkpoints??Checkpoints.Keys.Where(k=>result.Facts.ContainsKey(k)))
                 if(position<=seal.Head&&Checkpoints.TryGetValue(position,out var cp))result.IndexCheckpoint(position,cp);
+            foreach(long key in seal.Decisions??Array.Empty<long>())
+                if(result.Checkpoints.ContainsKey(key)&&Decisions.TryGetValue(key,out var point))result.Decisions[key]=point;
             foreach(string key in (IEnumerable<string>?)seal.Observations??Observations.Keys)
                 if(Observations.TryGetValue(key,out var value)&&value.AfterSequence<=seal.Head&&
-                    (seal.Observations!=null||string.CompareOrdinal(value.ObservedUtc,seal.CreatedUtc)<=0))result.Observations[key]=value;
+                    (seal.Observations!=null||string.CompareOrdinal(value.ObservedUtc,seal.CreatedUtc)<=0)){
+                    result.Observations[key]=value;
+                    if(Performances.TryGetValue(key,out var pose))result.Performances[key]=pose;
+                }
             result.Corrupt.AddRange(seal.Gaps??Corrupt.Where(g=>g.FromSequence<=seal.Head));result.Head=seal.Head;return result;
         }
-        internal RecordBook(string directory,ArchiveHeader header,Action<string> log)
+        internal RecordBook(string directory,ArchiveHeader header,Action<string> log,RecordJournal? writer=null)
         {
             this.directory=directory;Header=header;
             Load("facts",(n,path)=>Index(n,RecordStore.Read<ArchivedFact>(path)),true);
@@ -223,8 +241,17 @@ namespace Aura.Core.Records
                     if(!ValidObservation(observation)||name!=observation.Id+".json")throw new InvalidDataException("Private observation identity mismatch.");
                     Protect(observation.Draw);Observations[observation.Id]=observation;
                 }
-                catch(Exception ex){log("event=records.private-observation-unavailable reason="+ex.GetBaseException().Message);}
+                catch(Exception ex){Diag.For(log, "records.private-observation-unavailable")?.Write(("reason", ex.GetBaseException()));}
             }
+            var number=RecordJournal.Load(directory,header,ApplyBatch,(end,reason)=>
+            {
+                long from=end==0?Math.Max(1,Head+1):Math.Max(1,Math.Min(Head+1,end));
+                Corrupt.Add(Gap(from,Math.Max(end,from),RecordGapKind.Storage,reason,true));
+                Head=Math.Max(Head,end);
+                Diag.For(log, "records.batch-unavailable")?.Write(("through", end), ("reason", reason));
+            });
+            journal=writer;
+            if(writer!=null)stream=new RecordJournal.StreamState(directory,header,number,Head,this);
             void Load(string name,Action<long,string> apply,bool fact)
             {
                 string parent=AtomicFileStore.Resolve(directory,name);if(!Directory.Exists(parent))return;
@@ -234,18 +261,30 @@ namespace Aura.Core.Records
                     if(fact)Head=Math.Max(Head,seq);
                     try{apply(seq,AtomicFileStore.Resolve(parent,Path.GetFileName(file)));}
                     catch(Exception ex) when(ex is IOException||ex is JsonException||ex is ArgumentException||ex is InvalidOperationException||ex is InvalidDataException)
-                    {Corrupt.Add(Gap(seq,seq,RecordGapKind.Storage,"Unreadable "+name+" entry at "+seq,fact));log("event=records.read-gap sequence="+seq+" reason="+ex.GetBaseException().Message);}
+                    {Corrupt.Add(Gap(seq,seq,RecordGapKind.Storage,"Unreadable "+name+" entry at "+seq,fact));Diag.For(log, "records.read-gap")?.Write(("sequence", seq), ("reason", ex.GetBaseException()));}
                 }
             }
         }
         internal static RecordGap Gap(long from,long through,RecordGapKind type,string text,bool affectsRounds=false)=>new RecordGap{
             FromSequence=from,ThroughSequence=through,Kind=type,Reason=text,AffectsRoundCount=affectsRounds};
-        internal static string Identity(RecordFact f)=>RecordJson.Key(f.BattleId,f.OperationId,f.StepId);
+        private static (string,string,string) Identity(RecordFact f)=>(f.BattleId,f.OperationId,f.StepId);
+        private readonly Dictionary<string,long> battleHeads=new(StringComparer.Ordinal);
+        // A peer can receive this page after another fight has started. Never borrow the archive-wide head.
+        internal bool TryAttachInteraction(RecordObservation value)
+        {
+            if(value.Player!=Header.Perspective||value.AdventureId!=Header.Adventure||
+                !battleHeads.TryGetValue(value.BattleId,out long at))return false;
+            value.AfterSequence=at;
+            value.Id=RecordJson.Key(value.Player,value.BattleId,value.OperationId,value.StepId,value.Kind.ToString());
+            PutObservation(value);
+            return true;
+        }
         internal bool Contains(RecordFact f)=>identities.ContainsKey(Identity(f));
-        internal RecordFact? ByStep(string battle,string operation,string step)=>identities.TryGetValue(RecordJson.Key(battle,operation,step),out long sequence)?Facts[sequence].Fact:null;
+        internal RecordFact? ByStep(string battle,string operation,string step)=>identities.TryGetValue((battle,operation,step),out long sequence)?Facts[sequence].Fact:null;
         internal RecordResources ReadResources(string digest)
         {
             if(digest==null||digest.Length!=64||!digest.All(Uri.IsHexDigit))throw new FileNotFoundException("No resource manifest was observed for this sequence.");
+            if(resourceCache.TryGetValue(digest,out var current))return current;
             var value=RecordStore.Read<RecordResources>(AtomicFileStore.Resolve(directory,"resources/"+digest+".json"));
             if(value.Digest!=digest||value.Digest!=ResourceDigest(value))throw new InvalidDataException("Recorded resource manifest identity does not match.");
             return value;
@@ -254,6 +293,11 @@ namespace Aura.Core.Records
         internal void PutResources(RecordResources value)
         {
             if(value.Digest!=ResourceDigest(value))throw new InvalidDataException("Invalid recorded resource manifest.");
+            if(resourceCache.ContainsKey(value.Digest))return;
+            if(journal!=null)
+            {
+                resourceCache.Add(value.Digest,value);Queue(new JournalRow{Resources=value});return;
+            }
             string path=AtomicFileStore.Resolve(directory,"resources/"+value.Digest+".json");
             if(RecordStore.Exists(path)){ReadResources(value.Digest);return;}
             using var lease=RecordStore.Lock(path);
@@ -262,10 +306,16 @@ namespace Aura.Core.Records
         }
         private bool ValidObservation(RecordObservation value)=>value.Player==Header.Perspective&&value.AdventureId==Header.Adventure&&
             value.Id==RecordJson.Key(value.Player,value.BattleId,value.OperationId,value.StepId,value.Kind.ToString())&&value.AfterSequence>=0;
-        internal void PutObservation(RecordObservation value)
+        internal void PutObservation(RecordObservation value,SceneCommit? presentation=null)
         {
             if(!ValidObservation(value))throw new InvalidDataException("Private observation owner or identity differs from its record.");
             if(Observations.ContainsKey(value.Id))return;
+            if(journal!=null)
+            {
+                Protect(value.Draw);Observations.Add(value.Id,value);
+                if(presentation!=null)Performances.Add(value.Id,presentation);
+                Queue(new JournalRow{Local=value,Scene=presentation});return;
+            }
             string path=AtomicFileStore.Resolve(directory,"local/"+value.Id+".json");
             using var lease=RecordStore.Lock(path);
             if(RecordStore.Exists(path))
@@ -283,10 +333,12 @@ namespace Aura.Core.Records
             var f=value.Fact;
             if(f==null||f.Sequence!=seq||seq<=0||f.AdventureId!=Header.Adventure||string.IsNullOrEmpty(f.OperationId)||string.IsNullOrEmpty(f.StepId)||
                 f.PresentationMilliseconds<0||!Enum.IsDefined(typeof(RecordEventKind),f.Kind)||value.Audience==null)throw new InvalidDataException("Invalid or misplaced record fact.");
-            string key=Identity(f);
+            var key=Identity(f);
             if(identities.TryGetValue(key,out var other)&&other!=seq)throw new InvalidDataException("A fact identity points to two logical sequences.");
             f.Party=Array.AsReadOnly(f.Party.ToArray());if(f.Before!=null)Protect(f.Before);if(f.After!=null)Protect(f.After);Protect(f.Draw);
+            if(!string.IsNullOrEmpty(f.BattleId))battleHeads[f.BattleId]=Math.Max(seq,battleHeads.GetValueOrDefault(f.BattleId));
             identities[key]=seq;Facts[seq]=value;Head=Math.Max(Head,seq);LastMilliseconds=Math.Max(LastMilliseconds,f.PresentationMilliseconds);
+            Contributions.Added(f);
         }
         private static void Protect(RecordedUnit unit)=>unit.Buffs=Array.AsReadOnly(unit.Buffs.ToArray());
         private static void Protect(RecordedDraw? draw)
@@ -297,6 +349,10 @@ namespace Aura.Core.Records
             if(Facts.TryGetValue(seq,out var previous))
             {if(RecordJson.Encode(previous.Fact)!=RecordJson.Encode(value.Fact))throw new InvalidDataException("Conflicting authoritative facts at "+seq);return false;}
             if(Contains(value.Fact))throw new InvalidDataException("A duplicate fact was sent at a different sequence.");
+            if(journal!=null)
+            {
+                Index(seq,value);Queue(new JournalRow{Fact=value});return true;
+            }
             var path=FileAt("facts",seq);
             using var lease=RecordStore.Lock(path);
             if(RecordStore.Exists(path))
@@ -312,6 +368,7 @@ namespace Aura.Core.Records
         internal void Advertise(long head)
         {
             if(head<=Head)return;
+            if(journal!=null){Head=head;Queue(new JournalRow{Advertised=head});return;}
             string path=AtomicFileStore.Resolve(directory,"authority-head.json");
             using var lease=RecordStore.Lock(path);
             long old=RecordStore.Exists(path)?RecordStore.Read<long>(path):0;
@@ -329,6 +386,10 @@ namespace Aura.Core.Records
         {
             if(cp.Sequence<=0||cp.Sequence>Head)throw new InvalidDataException("Checkpoint has no preceding fact.");
             if(Checkpoints.ContainsKey(cp.Sequence))return;
+            if(journal!=null)
+            {
+                IndexCheckpoint(cp.Sequence,cp);Queue(new JournalRow{Point=cp});return;
+            }
             string path=FileAt("checkpoints",cp.Sequence);
             using var lease=RecordStore.Lock(path);
             if(RecordStore.Exists(path)){IndexCheckpoint(cp.Sequence,RecordStore.Read<ArchivedCheckpoint>(path));return;}
@@ -336,7 +397,7 @@ namespace Aura.Core.Records
         }
         internal RecordInfo Info(SealedView? seal)=>Describe(Header,seal,Head,Facts.Values.LastOrDefault()?.Fact.RecordedUtc??Header.UpdatedUtc);
         internal static RecordInfo Describe(ArchiveHeader h,SealedView? seal,long head,string utc)=>new RecordInfo{Id=seal?.Id??h.Adventure,AdventureId=h.Adventure,Name=h.Name,
-            Perspective=h.Perspective,GameBuild=h.GameBuild,CoreVersion=h.CoreVersion,RulesVersion=h.RulesVersion,
+            Perspective=h.Perspective,Mode=h.Mode,Role=h.Role,GameBuild=h.GameBuild,CoreVersion=h.CoreVersion,RulesVersion=h.RulesVersion,
             ContentRevision=h.ContentRevision,LastSequence=seal?.Head??head,Sealed=seal!=null,UpdatedUtc=seal?.CreatedUtc??utc};
     }
 }

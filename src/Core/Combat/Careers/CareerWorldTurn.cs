@@ -30,7 +30,7 @@ namespace Aura.Core.Combat.Careers
             foreach(var row in deferredChoices.Where(c=>c.Done||!c.Live()).ToArray())deferredChoices.Remove(row);
             if(deferredChoices.Count==0||deferredChoices[0].Started)return;
             var first=deferredChoices[0];first.Started=true;
-            try{first.Done=first.Start();}catch(Exception e){first.Done=true;log("event=career.hand-choice-rejected reason="+e.GetBaseException().Message);}
+            try{first.Done=first.Start();}catch(Exception e){first.Done=true;Diag.For(log, "career.hand-choice-rejected")?.Write(("reason", e.GetBaseException()));}
         }
         private readonly Dictionary<(ScopeRef,SessionAccess), (FightPlayer Body,int Amount)> extraPower=new Dictionary<(ScopeRef,SessionAccess),(FightPlayer,int)>();
         private void ActualHandEntry(ScopeRef scope,OwnerRef player,string instance,string definition,string fact)
@@ -82,25 +82,16 @@ namespace Aura.Core.Combat.Careers
                 var row=new WaitingHandChoice{Scope=battle,Player=player,Live=Live};
                 row.Start=()=>
                 {
-                    var next=new Turn(host,active,executor,Moment,Definition,Debit,CardTags,source,Live);
-                    try
-                    {
-                        var hand=next.Cards().Where(c=>c.Zone==CardZone.Hand&&c.InstanceId!=exclude).ToArray();
-                        if(hand.Length==0)return true;
-                        next.Choose(title,hand.Select(c=>new ChoiceOption(c.InstanceId,next.CardInfo(c.NativeId)?.Name??c.NativeId)).ToArray(),false,(callback,id)=>
+                    var opened=host.choiceRouter.RequestCards(source,battle,new CardSelectionRequest(title,1,1),
+                        c=>c.Zone==CardZone.Hand&&c.InstanceId!=exclude&&!c.Tags.Contains("Froze"),result=>
                         {
-                            try
-                            {
-                                var original=hand.FirstOrDefault(c=>c.InstanceId==id);if(original==null)return;
-                                if(!callback.Cards().Any(c=>c.InstanceId==id&&c.NativeId==original.NativeId&&c.Zone==CardZone.Hand))
-                                {callback.Notice("原手牌已离开本次选择。");return;}
-                                selected((ICareerWorldTurn)callback,original,callback.GetPrice(original.InstanceId));
-                            }
-                            finally{row.Done=true;}
-                        });
-                    }
-                    finally{next.Closed=true;}
-                    return false;
+                            if(result.Selected.Count!=1||!Live())return;
+                            var next=new Turn(host,active,executor,Moment,Definition,Debit,CardTags,source,Live);
+                            try{var card=result.Selected[0];selected(next,card,next.GetPrice(card.InstanceId));}
+                            finally{next.Closed=true;}
+                        },Live,()=>row.Done=true);
+                    if(!opened.IsSuccess)throw new InvalidOperationException(opened.Error.Message);
+                    return row.Done;
                 };
                 host.deferredChoices.Add(row);
             }

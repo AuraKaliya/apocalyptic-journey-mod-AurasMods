@@ -13,20 +13,14 @@ namespace Aura.Core.Adventure.Modes
     {
         private static bool LegacyMatches(SaveInfo? save,ExpeditionLegacySource? old)
         {
-            if(old==null||save?.GameVars==null)return false;
-            var fields=save.GameVars;
+            return old!=null&&save?.GameVars!=null&&LegacyFieldsMatch(save.GameVars,old);
+        }
+        private static bool LegacyFieldsMatch(IReadOnlyDictionary<string,string> fields,ExpeditionLegacySource old)
+        {
             return fields.TryGetValue(old.Prefix+"Mode",out var enabled)&&enabled=="1"&&
                 fields.TryGetValue(old.Prefix+"RunId",out var original)&&!string.IsNullOrWhiteSpace(original);
         }
 
-        private static string? LegacyMode(SaveInfo? save)
-        {
-            if(save?.GameVars==null||current==null||!save.GameVars.Any(p=>p.Value=="1"&&p.Key.EndsWith("Mode",StringComparison.Ordinal)))return null;
-            var registered=current.World.ListHost();if(!registered.IsSuccess)return null;
-            var matches=registered.Value.Where(m=>m.Expedition?.Legacy is ExpeditionLegacySource old&&
-                (save.modeType=="Normal"||save.modeType==old.HistoricalMode||save.modeType==m.ModeId)&&LegacyMatches(save,old)).Select(m=>m.ModeId).Distinct().ToArray();
-            return matches.Length==1?matches[0]:null;
-        }
 
         private static int SavedCursor(Dice dice)
         {
@@ -72,7 +66,9 @@ namespace Aura.Core.Adventure.Modes
             if(!copied.Valid(plan.ModeId,World.CurrentSave))throw new InvalidOperationException("旧节点格式不能转换为当前循环地图。");
             string value=JsonConvert.SerializeObject(copied,Formatting.None);
             WriteModeColumn(save,ExpeditionKey,value);cachedFloorText=value;cachedFloor=copied;World.PublishFinale();
-            World.Log("event=mode.expedition-import run="+run+" floor="+floor+" node="+save.Level+" preserved=true");
+            Diag.For(World.Log, "mode.expedition-import")?.Write(
+                ("run", run), ("floor", floor), ("node", save.Level),
+                ("preserved", "true"));
             return copied;
         }
 

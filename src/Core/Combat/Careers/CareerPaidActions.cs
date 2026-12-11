@@ -12,7 +12,7 @@ internal sealed partial class CareerRuleService
     private sealed class PaidActor
     {
         internal Active Rule=null!;internal ScriptExecutor Executor=null!;internal SessionAccess Source=null!;
-        internal Action<ICareerTurn> Run=null!;internal bool OriginalCareer;
+        internal Action<ICareerTurn> Run=null!;internal bool OriginalCareer,HandlesPrelude,HandlesPayment;
     }
     private sealed class PaidAction
     {
@@ -35,9 +35,13 @@ internal sealed partial class CareerRuleService
         {
             if(rule.Battle.HasValue&&!rule.Battle.Value.Equals(scope)||!Live(rule)||!ReferenceEquals(rule.Unit,body))continue;
             var handler=rule.Rule.Handlers.FirstOrDefault(v=>v.Key.IsActive);
-            if(handler.Value!=null)action.Actors.Add(new PaidActor{Rule=rule,Executor=rule.Executor,Source=handler.Key,Run=handler.Value,OriginalCareer=rule.OwnCareer});
+            if(handler.Value!=null)action.Actors.Add(new PaidActor{Rule=rule,Executor=rule.Executor,Source=handler.Key,Run=handler.Value,
+                OriginalCareer=rule.OwnCareer,HandlesPayment=rule.Rule.Spec.HandlesPaymentConfirmed,HandlesPrelude=rule.Rule.Spec.HandlesBeforeCardEffects&&
+                    (rule.Rule.Spec.BeforeCardEffectsBuffs.Count==0||rule.Rule.Spec.BeforeCardEffectsBuffs.Any(id=>body.GetBuff(id)?.buffConfig!=null))});
         }
         if(action.Actors.Count>0||action.PlayerTurn>0)paidActions.Add(key,action);
+        if(!action.Fight.IsFake&&!Witch.UI.Window.FightUI.IsReset&&action.Actors.Any(a=>a.HandlesPayment))
+            DispatchPaidAction(scope,owner,play,physical,CareerMoment.PaymentConfirmed);
     }
     private void CommittedAction(ScopeRef scope,OwnerRef player,string play,string physical,string definition,int debit,IReadOnlyCollection<string> tags)
         =>DispatchPaidAction(scope,player,play,physical,CareerMoment.ActionCommitted);
@@ -54,17 +58,20 @@ internal sealed partial class CareerRuleService
         if(moment==CareerMoment.ActionCommitted&&action.Actors.Count==0)paidActions.Remove(key);
         foreach(var actor in action.Actors)
         {
+            if(moment==CareerMoment.PaymentConfirmed&&!actor.HandlesPayment)continue;
             bool Open()=>SameBody()&&actor.Source.IsActive&&ReferenceEquals(actor.Executor.Self,action.Body)&&ReferenceEquals(actor.Executor.dataConfig,action.Role.Career);
-            if(!Open()){log("event=career.paid-action-cancelled player="+player.Id+" play="+play+" provider="+actor.Rule.Rule.Provider+" reason=original actor or module expired");continue;}
+            if(!Open()){Diag.For(log, "career.paid-action-cancelled")?.Write(
+                ("player", player.Id), ("play", play), ("provider", actor.Rule.Rule.Provider),
+                ("reason", "original actor or module expired"));continue;}
             var turn=new Turn(this,actor.Rule,actor.Executor,moment,action.Definition,action.Debit,action.Tags,actor.Source,Open){OriginalCareer=actor.OriginalCareer,PaidRound=action.PlayerTurn,FirstCommitted=first};
-            try{actor.Run(turn);}catch(Exception ex){log("event=career.paid-action-failed player="+player.Id+" play="+play+" reason="+ex.GetBaseException().Message);}
+            try{actor.Run(turn);}catch(Exception ex){Diag.For(log, "career.paid-action-failed")?.Write(("player", player.Id), ("play", play), ("reason", ex.GetBaseException()));}
             finally{turn.Closed=true;}
         }
     }
     private void ReleasePaidActions(ScopeRef scope)
     {
         foreach(var key in paidActions.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())
-        {log("event=career.paid-action-cancelled player="+key.Player+" play="+key.Play+" reason=original scope closed");paidActions.Remove(key);}
+        {Diag.For(log, "career.paid-action-cancelled")?.Write(("player", key.Player), ("play", key.Play), ("reason", "original scope closed"));paidActions.Remove(key);}
         foreach(var key in receivedRounds.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())receivedRounds.Remove(key);
         firstCommittedTurns.RemoveWhere(k=>k.Scope.Equals(scope));
         RetireOriginalWork(scope);

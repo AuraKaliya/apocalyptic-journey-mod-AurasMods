@@ -174,12 +174,12 @@ namespace Aura.Core.Shop
                 void Reject(ProviderId provider,CoreError error)
                 {
                     rejected.Add(provider.Value);
-                    log("event=shop.stock-provider-rejected provider="+provider.Value+" shop="+window.Ref.Id+" reason="+error.Message);
+                    Diag.For(log, "shop.stock-provider-rejected")?.Write(("provider", provider.Value), ("shop", window.Ref.Id), ("reason", error.Message));
                 }
                 var baseline=Shelf(window);
                 var patches=frame.Transform(ShopPoints.BeforeShelf,()=>baseline,Reject,
                     (provider,patch)=>contributions.Add((provider.Value,patch)));
-                if(!patches.IsSuccess){hostOps.Cancel(tx,CancelReason.PrerequisiteLost);log("event=shop.edit-rejected reason="+patches.Error.Message);return;}
+                if(!patches.IsSuccess){hostOps.Cancel(tx,CancelReason.PrerequisiteLost);Diag.For(log, "shop.edit-rejected")?.Write(("reason", patches.Error.Message));return;}
                 var accepted=new List<(string Provider,ShopEdit Edit,IReadOnlyList<ShelfChange> Plan)>();
                 foreach(var group in contributions.GroupBy(c=>c.Provider,StringComparer.Ordinal))
                 {
@@ -197,16 +197,17 @@ namespace Aura.Core.Shop
                 foreach(var conflict in targets.GroupBy(p=>p.Key,StringComparer.Ordinal).Where(g=>g.Count()>1))
                 {
                     foreach(var item in conflict)rejected.Add(item.Provider);
-                    log("event=shop.stock-conflict shop="+window.Ref.Id+" item="+conflict.Key+" providers="+string.Join(",",conflict.Select(x=>x.Provider)));
+                    Diag.For(log, "shop.stock-conflict")?.Write(
+                        ("shop", window.Ref.Id), ("item", conflict.Key), ("providers", string.Join(",",conflict.Select(x=>x.Provider))));
                 }
                 var combined=new ShopEdit(accepted.Where(c=>!rejected.Contains(c.Provider)).SelectMany(c=>c.Edit.Changes).ToArray());
                 if(combined.Changes.Count>0)
                 {
                     var staged=StageChanges(host,tx,window,new Revision(window.Revision),combined);
-                    if(!staged.IsSuccess){hostOps.Cancel(tx,CancelReason.PrerequisiteLost);log("event=shop.edit-rejected reason="+staged.Error.Message);return;}
+                    if(!staged.IsSuccess){hostOps.Cancel(tx,CancelReason.PrerequisiteLost);Diag.For(log, "shop.edit-rejected")?.Write(("reason", staged.Error.Message));return;}
                 }
                 var done=hostOps.Commit(tx);
-                if(!done.IsSuccess)log("event=shop.edit-rejected reason="+done.Error.Message);
+                if(!done.IsSuccess)Diag.For(log, "shop.edit-rejected")?.Write(("reason", done.Error.Message));
             }
             finally{window.Publishing=false;}
         }

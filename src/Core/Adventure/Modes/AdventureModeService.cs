@@ -31,17 +31,29 @@ namespace Aura.Core.Adventure.Modes
         internal ScopeRef? EncounterBattle=>LiveScope(ScopeKind.Battle);
         internal SessionAccess HostAccess=>host;
         internal Result<IReadOnlyList<ModePlan>> ListHost()=>List(host,ActiveScope);
+        private long identityRevision=-1;
+        private ScopeRef? identityScope;
+        private IReadOnlyList<ModePlan> identityPlans=Array.Empty<ModePlan>();
+        internal IReadOnlyList<ModePlan> SaveIdentityPlans()
+        {
+            var scope=ActiveScope;long revision=registry.CatalogRevision;
+            if(identityRevision==revision&&identityScope.Equals(scope))return identityPlans;
+            var list=List(host,scope);
+            if(!list.IsSuccess)return Array.Empty<ModePlan>();
+            identityScope=scope;identityRevision=revision;return identityPlans=list.Value;
+        }
         private readonly Dictionary<(string save,string owner),StartState> starts=new Dictionary<(string,string),StartState>();
         private readonly Dictionary<(string save,string mode),ModePlan> frozen=new Dictionary<(string,string),ModePlan>();
         private readonly Dictionary<(ScopeRef scope,string owner),StartResult> results=new Dictionary<(ScopeRef,string),StartResult>();
-        internal Func<string>? CurrentMode,SaveIdentity;
+        internal Func<NativeModes.SaveIdentityResult>? CurrentMode;
+        internal Func<string>? SaveIdentity;
         internal Func<StartSlot,string,bool>? IsDefinition;
         private NativeModes? native;
         private IAdventureModeApi? panelApi;
         internal AdventureModeService(ScopeCatalog scopes,RegistrationRegistry registrations,OperationCoordinator operations,SessionAccess host,string dataRoot,Action<string> log)
         {this.scopes=scopes;registry=registrations;this.operations=operations;this.host=host;FinaleRoot=dataRoot;Log=log;commands=operations.Bind(host);scopes.Changed+=ObserveModeScope;}
         internal IAdventureModeApi Bind(SessionAccess access)=>new Bound(this,access,registry.Bind(access));
-        internal void AttachNative(){native??=new NativeModes(this);native.Attach();}
+        internal void AttachNative(GUI.ModeCards cards){native??=new NativeModes(this,cards);native.Attach();}
         internal void CloseScope(ScopeRef scope)
         {foreach(var k in results.Keys.Where(k=>k.scope.Equals(scope)).ToArray())results.Remove(k);
          if(scope.Kind==ScopeKind.Battle){native?.ReleaseEncounterListeners(scope);native?.ReleasePrivateCards(scope);native?.EndCardCracks(scope);native?.CloseCardHealth(scope);}
@@ -50,17 +62,24 @@ namespace Aura.Core.Adventure.Modes
         internal ScopeRef ActiveScope=>scopes.OfKind(ScopeKind.Adventure).LastOrDefault() is {Kind:ScopeKind.Adventure} adventure?adventure:
             scopes.OfKind(ScopeKind.Lobby).LastOrDefault() is {Kind:ScopeKind.Lobby} lobby?lobby:scopes.Root;
         private string Save=>IsRemote?(HasRemoteMode?replicaSave:""):SaveIdentity?.Invoke()??"";
-        private static bool Id(string? id)=>id!=null && id.Length>0 && id.Length<=96 && id.All(c=>c>='A'&&c<='Z'||c>='a'&&c<='z'||c>='0'&&c<='9'||c=='_'||c=='-');
+        internal static bool Id(string? id)=>id!=null && id.Length>0 && id.Length<=96 && id.All(c=>c>='A'&&c<='Z'||c>='a'&&c<='z'||c>='0'&&c<='9'||c=='_'||c=='-');
         private static string NativeId(string provider,string id)=>"AuraMode."+provider+"."+id;
         internal static Result<Unit> Ok()=>Result<Unit>.Success(Unit.Value);
         internal static Result<Unit> No(CoreErrorCode code,string why)=>Result<Unit>.Failure(code,why);
+        // Both gameplay revisions and in-flight finale stamps exclude presentation and legacy lookup hints.
+        internal static Newtonsoft.Json.Linq.JObject GameplayFields(Newtonsoft.Json.Linq.JObject shape)
+        {
+            foreach(string key in new[]{nameof(ModeSpec.MenuOrder),nameof(ModeSpec.LegacySave),nameof(ModeSpec.MapFeatures),nameof(ModeSpec.EvacuationIcon)})
+                shape.Remove(key);
+            return shape;
+        }
         private static long Version(object data)
         {
             if(data is ModeSpec m&&m.Route==null&&m.BattleRules==null&&m.Preparation==null&&m.Expedition==null)data=new{m.LocalId,m.Title,m.BaseMode,m.Sections,m.StartFields};
             string json=JsonConvert.SerializeObject(data);
-            if(data is ModeSpec old&&(old.BattleRules==null||old.Expedition==null))
+            if(data is ModeSpec old)
             {
-                var shape=Newtonsoft.Json.Linq.JObject.Parse(json);
+                var shape=GameplayFields(Newtonsoft.Json.Linq.JObject.Parse(json));
                 if(old.BattleRules==null)shape.Remove(nameof(ModeSpec.BattleRules));
                 if(old.Expedition==null)shape.Remove(nameof(ModeSpec.Expedition));
                 json=shape.ToString(Formatting.None);
@@ -70,8 +89,12 @@ namespace Aura.Core.Adventure.Modes
         private static Result<Unit> ValidateSpec(ModeSpec? m,string provider)
         {
             if(m==null || !Id(m.LocalId)||string.IsNullOrWhiteSpace(m.Title)||m.Title.Length>160||!Bases.Contains(m.BaseMode)||
+                m.LegacySave is {} legacy&&(!Id(legacy.NamePrefix)||!Id(legacy.Marker))||
                 m.Sections.Count!=m.Sections.Select(s=>s?.Section).Distinct().Count()||m.StartFields.Count!=m.StartFields.Select(s=>s?.Slot).Distinct().Count())
                 return No(CoreErrorCode.InvalidInput,"Invalid or duplicate mode, section or start-field identity.");
+            if(m.MapFeatures.Any(f=>string.IsNullOrWhiteSpace(f)||f.Length>192||!f.Contains("/"))||
+                m.EvacuationIcon.Length!=0&&!m.EvacuationIcon.StartsWith(provider+"/",StringComparison.Ordinal))
+                return No(CoreErrorCode.InvalidInput,"地图功能须声明来源，撤离图标须归模式提供者。");
             var opening=m.Preparation;
             if(opening?.Story is OpeningStory story && (EndingDefinition.Pages(story.Pages) is not string[] pages ||
                 pages.Any(id=>!Id(id)||!id.StartsWith(provider+"_",StringComparison.Ordinal)) ||
@@ -114,13 +137,25 @@ namespace Aura.Core.Adventure.Modes
         internal Result<ModePlan> Plan(SessionAccess access,ScopeRef scope)
         {
             var ready=access.CheckRead(scope);if(!ready.IsSuccess)return Result<ModePlan>.Failure(ready.Error);
-            string mode=IsRemote?(HasRemoteMode?replicaMode:"Normal"):CurrentMode?.Invoke()??"Normal";
-            if(string.IsNullOrEmpty(mode))mode="Normal";
-            if(frozen.TryGetValue((Save,mode),out var selected))return Result<ModePlan>.Success(selected);
-            var registered=Lookup(mode);
-            if(registered!=null)return Result<ModePlan>.Success(registered);
-            if(!Bases.Contains(mode)&&mode!="Story")return Result<ModePlan>.Failure(CoreErrorCode.SourceUnavailable,"The save's mode provider is absent: "+mode);
-            return Result<ModePlan>.Success(new ModePlan(mode,"Game",new ModeSpec(mode,mode,mode,Array.Empty<ModeSectionSpec>()),new Revision(1)));
+            var identity=SelectedIdentity();
+            string mode=identity.Mode;
+            if(identity.Custom&&!identity.Certain)return Result<ModePlan>.Failure(CoreErrorCode.NeedsReconciliation,"存档的模式身份存在冲突。");
+            if(!identity.External)
+            {
+                if(frozen.TryGetValue((Save,mode),out var selected))return Result<ModePlan>.Success(selected);
+                if(identity.Custom)
+                {
+                    var registered=Lookup(mode);
+                    return registered!=null?Result<ModePlan>.Success(registered):
+                        Result<ModePlan>.Failure(CoreErrorCode.SourceUnavailable,"The save's mode provider is absent: "+mode);
+                }
+            }
+            return Result<ModePlan>.Success(new ModePlan(mode,"Game",new ModeSpec(mode,mode,mode,Array.Empty<ModeSectionSpec>()),new Revision(1),identity.External));
+        }
+        private NativeModes.SaveIdentityResult SelectedIdentity()
+        {
+            if(IsRemote)return HasRemoteMode?replicaIdentity:NativeModes.SaveIdentityResult.FromMode("Normal");
+            return CurrentMode?.Invoke()??NativeModes.SaveIdentityResult.FromMode("Normal");
         }
         private sealed class StartState
         {
@@ -168,10 +203,11 @@ namespace Aura.Core.Adventure.Modes
             var facts=new List<ModeDecision>();string source="ModeHandler."+p.Provider+"."+spec.Handler;
             var frame=registry.Capture(ActiveScope,new OperationId(Guid.NewGuid().ToString("N")),p.Revision,source);
             var result=frame.Transform(AdventureModePoints.Dispatch,()=>new ModeDispatch(p,section,method,type,id),
-                (provider,error)=>Log("event=mode.handler-rejected provider="+provider+" reason="+error.Message),
+                (provider,error)=>Diag.For(Log, "mode.handler-rejected")?.Write(("provider", provider), ("reason", error.Message)),
                 (provider,decision)=>{if(provider.Value==p.Provider&&decision!=null)facts.Add(decision);});
             if(!result.IsSuccess||facts.Count!=1)
-            {Log("event=mode.section-cancelled mode="+p.ModeId+" source="+source+" reason="+(result.IsSuccess?"no unique live handler":result.Error.Message));return new ModeDecision(false);}
+            {Diag.For(Log, "mode.section-cancelled")?.Write(
+                ("mode", p.ModeId), ("source", source), ("reason", (result.IsSuccess?"no unique live handler":result.Error.Message)));return new ModeDecision(false);}
             return facts[0];
         }
         internal Result<Unit> SelectFromPanel(StartOptionSnapshot row,StartSlot slot,string id)

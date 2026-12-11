@@ -1,0 +1,30 @@
+{
+  "id": "World.DimensionMarket",
+  "tool": "OpenAI imagegen (built-in)",
+  "prompt": "Precise object edit for a game map node illustration. Use the exact central hand-drawn doodle from this reference card as the subject. Extract the black ink little white-haired girl with round eyes, tiny rectangular mouth and funny large curly moustache holding an old black telephone receiver to her right ear, its cord hanging down. Preserve the original naive sketch, facial expression, proportions, line irregularities and small sparkles exactly. Remove ALL outer framing, titles, UI elements, lettering, text boxes, card edges and decorations outside that doodle. Extend the same faintly mottled ivory paper across the full canvas. A single borderless portrait image with 2:3 aspect ratio, viewed frontally, flat full bleed, no surrounding surface, no shadows. Center the original subject large, leaving 10 percent clear space on both sides, 16 percent above the hair for a game overlay and 9 percent below the cord. Preserve all of her hair and the phone. Black ink on warm off-white paper, no other colors. Absolutely no words, numerals, lettering, marks resembling text, logos, frame, outlines around the canvas or watermarks.",
+  "reference": {
+    "path": "src/resource/Terrias/ModResource/Images/CardPack/more_dimensions.png",
+    "sha256": "3bb96169d5b329018f01c8bcbf0ab559f1b29f76b73c0a3e518a837c0ae7ad5b",
+    "size": [
+      1005,
+      1566
+    ]
+  },
+  "source": {
+    "path": "src/resource/Terrias/GUI/Sources/Map/DimensionShop.png",
+    "sha256": "5b1a5f0cb7704e79e3fae0372970ec6b574779fba2c3736064e5c64a929187d3",
+    "size": [
+      1024,
+      1536
+    ]
+  },
+  "exportFilter": "scale=320:480:flags=lanczos",
+  "output": {
+    "path": "src/resource/Terrias/ModResource/Images/MapNode/DimensionShop.png",
+    "sha256": "5d1dc7ff84f9b6845668f11cd345ec9dd66df4a05d0c773c3c3c7b569ad72085",
+    "size": [
+      320,
+      480
+    ]
+  }
+}

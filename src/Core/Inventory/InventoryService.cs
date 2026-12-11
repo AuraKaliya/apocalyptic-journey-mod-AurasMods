@@ -23,6 +23,7 @@ namespace Aura.Core.Inventory
 
         internal InventoryService(string dataRoot, OperationCoordinator operations, Action<string> log, IInventoryHost? host = null)
         { journal = new InventoryJournal(dataRoot); this.operations = operations; this.log = log; native = host; }
+        internal Func<ScopeRef,bool,string> MapRestriction=(_,_)=>"";
         internal void AttachNative() => native = NativeInventoryHost.Attach();
         internal void CloseScope(ScopeRef scope) { observations.Remove(scope);(native as NativeInventoryHost)?.CloseMapVault(scope); }
         internal void Close() { (native as IDisposable)?.Dispose(); native = null; observations.Clear(); }
@@ -125,7 +126,7 @@ namespace Aura.Core.Inventory
             finally
             {
                 if(firstFood.Length!=0)try{CompletedMeal?.Invoke(scope,owner,record.Operation,firstFood);}
-                catch(Exception error){log("event=inventory.meal-presentation-failed operation="+record.Operation+" reason="+error.GetBaseException().Message);}
+                catch(Exception error){Diag.For(log, "inventory.meal-presentation-failed")?.Write(("operation", record.Operation), ("reason", error.GetBaseException()));}
             }
         }
         private static Result<InventoryReceipt> ReceiptOf(InventoryRecord record, OwnerRef owner) =>
@@ -256,23 +257,30 @@ namespace Aura.Core.Inventory
             entry.Result = new InventoryChange(entry.Item, entry.From, to, status, reason, entry.Before!, after, afterObserved,
                 to.HasValue ? entry.DestinationId ?? entry.Item : null);
             journal.Save(record);
-            log("event=inventory.item operation=" + record.Operation + " provider=" + record.Provider + " player=" + record.Player +
-                " instance=" + entry.Item + " destinationInstance=" + entry.Result.DestinationInstanceId + " from=" + entry.From + " to=" + to + " status=" + status +
-                " wallet=" + after.Wallet + " hp=" + after.Health + "/" + after.MaxHealth + " reason=" + reason);
+            Diag.For(log, "inventory.item")?.Write(
+                ("operation", record.Operation), ("provider", record.Provider), ("player", record.Player),
+                ("instance", entry.Item), ("destinationInstance", entry.Result.DestinationInstanceId), ("from", entry.From),
+                ("to", to), ("status", status), ("wallet", after.Wallet),
+                ("hp", after.Health + "/" + after.MaxHealth), ("reason", reason));
         }
 
-        private sealed class Api : IInventoryApi, IMapVaultApi
+        private sealed class Api : IInventoryApi, IMapVaultApi, IMapVaultAvailability
         {
             private readonly InventoryService service;
             private readonly SessionAccess access;
             internal Api(InventoryService service, SessionAccess access) { this.service = service; this.access = access; }
+            public string MapVaultDisabledReason(ScopeRef adventure)
+            {
+                var check=access.CheckRead(adventure);
+                return check.IsSuccess?service.MapRestriction(adventure,false):check.Error.Message;
+            }
             public Result<Unit> OpenMapVault(ScopeRef adventure)
             {
                 var permit=access.CheckWrite(adventure);
                 if(!permit.IsSuccess)return permit;
                 var state=service.Read(access,adventure,access.LocalPlayer,false);
                 if(!state.IsSuccess)return Result<Unit>.Failure(state.Error);
-                return service.native is NativeInventoryHost game?game.OpenOnMap(adventure,state.Value.Player):
+                return service.native is NativeInventoryHost game?game.OpenOnMap(adventure,state.Value.Player,service.MapRestriction):
                     Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"原生地图保险箱不可用。");
             }
             public Result<InventorySnapshot> GetInventory(ScopeRef adventure, OwnerRef owner) => service.Snapshot(access, adventure, owner);

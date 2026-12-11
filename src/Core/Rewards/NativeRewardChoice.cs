@@ -92,7 +92,9 @@ namespace Aura.Core.Rewards
             if (weights.Count == 0) return; // Initial choice eligibility is also checked before spending its opportunity.
             var approved = weights.Select(x => (rowsById[x.NativeId],x.Weight)).ToArray();
             native.Clear(); native.AddRange(approved);
-            world.Log($"event=reward.weights scope={Ledger.Scope.InstanceId} entry={active.Id} native={valid.Length} effective={approved.Length} refresh={refreshPool != null}");
+            Diag.For(world.Log, "reward.weights")?.Write(
+                ("scope", Ledger.Scope.InstanceId), ("entry", active.Id), ("native", valid.Length),
+                ("effective", approved.Length), ("refresh", refreshPool != null));
         }
         internal void Displayed(CardChoiceUI source)
         {
@@ -141,7 +143,9 @@ namespace Aura.Core.Rewards
                     if (receiver.UnCardList.Count >= receiver.MaxAlCardCount)
                     {
                         binding.NativeClick.Invoke(); // opens the original inventory-management modal
-                        world.Log($"event=reward.capacity scope={Ledger.Scope.InstanceId} entry={row.Id} count={receiver.UnCardList.Count} max={receiver.MaxAlCardCount}");
+                        Diag.For(world.Log, "reward.capacity")?.Write(
+                            ("scope", Ledger.Scope.InstanceId), ("entry", row.Id), ("count", receiver.UnCardList.Count),
+                            ("max", receiver.MaxAlCardCount));
                         return;
                     }
                     world.NativeClick(Ledger,new RewardClaim(row.Id,new Revision(row.Version),slot,binding.Id));
@@ -166,7 +170,9 @@ namespace Aura.Core.Rewards
             binding.NativeClick.Invoke();
             if (receiver.UnCardList.Count(x => ReferenceEquals(x,binding.Data)) != before+1)
                 throw new InvalidOperationException("The native selection did not add the exact chosen card.");
-            world.Log($"event=reward.card-written scope={Ledger.Scope.InstanceId} entry={row.Id} native={binding.Id} instance={binding.Data.InstanceID} count={receiver.UnCardList.Count}");
+            Diag.For(world.Log, "reward.card-written")?.Write(
+                ("scope", Ledger.Scope.InstanceId), ("entry", row.Id), ("native", binding.Id),
+                ("instance", binding.Data.InstanceID), ("count", receiver.UnCardList.Count));
         }
         internal void BeforeSelect(GameObject? view,DataConfig data)
         {

@@ -27,7 +27,7 @@ namespace Aura.Core.Adventure.Modes
                 }
                 expeditionSelectorsReady=true;
             }
-            catch(Exception error){expeditionSelectorsReady=false;World.Log("event=mode.expedition-map-unavailable reason="+error.GetBaseException().Message);}
+            catch(Exception error){expeditionSelectorsReady=false;Diag.For(World.Log, "mode.expedition-map-unavailable")?.Write(("reason", error.GetBaseException()));}
         }
         private static IEnumerable<CodeInstruction> ReadExpeditionLimits(IEnumerable<CodeInstruction> instructions,MethodBase __originalMethod)
         {

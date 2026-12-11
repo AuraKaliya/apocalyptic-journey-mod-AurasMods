@@ -46,6 +46,7 @@ internal sealed partial class CompanionProjectionService
     }
     private DrawOrder ArchiveDraw(SessionAccess actor,DrawOrder typed)
     {
+        checkedDrawFolders.Clear();
         var path=DrawPath(actor,typed.Collection,typed.Id,".order");
         ResourceCatalog.InstallOnce(path,AtomicFileStore.Utf8(JObject.FromObject(typed).ToString(Formatting.None)));
         return ArchivedDraw(actor,typed.Collection,typed.Id)??throw new IOException("尚未读回原祈愿的十件实物。");
@@ -79,6 +80,36 @@ internal sealed partial class CompanionProjectionService
             !DrawPayment(o).ReadStamp(fieldStamp,out int before,out int after)||expectedBefore.HasValue&&before!=expectedBefore||expectedAfter.HasValue&&after!=expectedAfter)
             throw new IOException("原祈愿已受理，当时的真实钱包扣款印记缺失或被回滚。");
     }
+    // A crash can leave the signed order on disk before the collection receives it.
+    // Preserve the original pre-image check before *any* unrelated mutation. Only
+    // restore the reservation inside that mutation. Payment still needs Recover.
+    private readonly HashSet<(string Provider,string Module,string Player,string Profile,string Catalog)> checkedDrawFolders=new();
+    private void RestorePendingDraw(string collection,JObject body,long revision,string? preparing)
+    {
+        if(cards==null)return;
+        foreach(var catalog in draws.Values.Where(x=>x.Registration.Definition.Collection==collection))
+        foreach(var actor in catalog.Owners)
+        {
+            string id=catalog.Registration.Id;
+            var profile=GameRuntimeData.Instance?.PlayerId;
+            if(!Named(profile))throw new InvalidDataException("需先取得本人资料以核对原祈愿。");
+            var key=(actor.Provider.Value,actor.Module.Value,actor.LocalPlayer.Id,profile!,id);
+            if(checkedDrawFolders.Contains(key))continue;
+            var copy=new CaptureCollectionFile.Development((JObject)body.DeepClone(),revision);
+            var order=OrphanDraw(actor,collection,id,copy);
+            if(order==null){checkedDrawFolders.Add(key);continue;}
+            if(preparing=="wish-prepare/"+order.Id)continue;
+            RestoreReservation(body,revision,order);
+        }
+    }
+    private static void RestoreReservation(JObject body,long revision,DrawOrder order)
+    {
+        var current=new CaptureCollectionFile.Development(body,revision);
+        if(!order.Valid()||order.State!="Prepared"||order.Revision!=revision||
+            order.BeforeInventory!=DrawBefore(current,order.Catalog)||WishOrders(current)[order.Id]!=null)
+            throw new InvalidDataException("原祈愿与收藏前态不同，已保留原件等待核对。");
+        WishOrders(current).Add(order.Id,JObject.FromObject(order));
+    }
     private DrawOrder? OrphanDraw(SessionAccess actor,string collection,string catalog,CaptureCollectionFile.Development d)
     {
         var folder=DrawFolder(actor,collection);string[] files;
@@ -95,7 +126,11 @@ internal sealed partial class CompanionProjectionService
                 if(o.Catalog==catalog&&o.Provider==actor.Provider.Value&&o.Module==actor.Module.Value&&o.Player==actor.LocalPlayer.Id&&
                     o.Collection==collection&&o.Person==GameRuntimeData.Instance?.PlayerId&&o.Id.StartsWith(partial,StringComparison.Ordinal))
                     candidates.Add(o);
-            }catch(Exception e){log("event=equipment.wish-archive-unavailable file="+partial+" reason="+e.GetType().Name);}
+            }catch(Exception e)
+            {
+                Diag.For(log, "equipment.wish-archive-unavailable")?.Write(("file", partial), ("reason", e.GetType().Name));
+                throw new IOException("未能核对独立祈愿原单，已保留收藏前态，请稍后重试。"+partial,e);
+            }
         }
         return candidates.OrderBy(x=>x.Revision).ThenBy(x=>x.Id,StringComparer.Ordinal).FirstOrDefault();
     }

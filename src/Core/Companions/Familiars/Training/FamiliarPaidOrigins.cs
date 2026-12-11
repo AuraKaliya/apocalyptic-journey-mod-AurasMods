@@ -218,12 +218,14 @@ internal sealed partial class FamiliarSelectionService
         if (selected && OriginalRoleAwards?.AdmitOriginalOrigin(save, r.Id, r.Player, r.Attribute, r.Amount, evidence) != true) return;
         var finished = JsonConvert.DeserializeObject<PaidOriginPermission>(JsonConvert.SerializeObject(r))!;
         finished.Selected = selected; finished.Resolved = true; SavePermission(save, finished);
-        log("event=familiar.paid-origin original=" + r.Id + " player=" + r.Player + " play=" + r.Play + " selected=" + selected);
+        Diag.For(log, "familiar.paid-origin")?.Write(
+            ("original", r.Id), ("player", r.Player), ("play", r.Play),
+            ("selected", selected));
     }
     private void PermissionIssue(Exception ex)
     {
         string issue = ex.GetBaseException().Message;
         if (issue == lastPermissionIssue) return;
-        lastPermissionIssue = issue; log("event=familiar.paid-origin-pending reason=" + issue);
+        lastPermissionIssue = issue; Diag.For(log, "familiar.paid-origin-pending")?.Write(("reason", issue));
     }
 }

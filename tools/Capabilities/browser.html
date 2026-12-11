@@ -1,0 +1,70 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>业务能力目录 · R9</title>
+<style>
+:root{--paper:#f6f5ef;--ink:#142f35;--sub:#4d6467;--line:#d5ddd7;--teal:#08665f;--gold:#945713;--light:#e4f2ec;font:15px/1.63 "Microsoft YaHei UI","PingFang SC",sans-serif;color:var(--ink);background:var(--paper)}*{box-sizing:border-box}body{margin:0}header{background:#17393c;color:#fff;padding:24px max(4vw,20px) 18px;border-top:4px solid #c39450}h1{font:600 30px/1.45 "Source Han Serif SC",SimSun,serif;margin:4px 0}header small{letter-spacing:2px;color:#efd39e}header p{color:#d3e3e1;margin:4px 0}header a{color:#fff}header .links{float:right;display:flex;gap:20px}main{max-width:1660px;margin:auto;padding:0 4vw 28px}nav{display:flex;overflow:auto;gap:8px;border-bottom:1px solid var(--line);margin:13px 0}button,input,select{font:inherit;color:inherit}button,select{cursor:pointer}button{border:0;background:none;text-align:left}nav button{padding:10px 14px;white-space:nowrap;border-bottom:3px solid transparent}nav button[aria-pressed=true]{border-color:var(--teal);color:var(--teal);font-weight:bold}button:hover{background:#e2ece6}a{color:var(--teal);text-underline-offset:3px}input,select,.plain{border:1px solid #b8c8c4;background:white;padding:8px 11px;border-radius:6px;max-width:100%}#search{flex:1;min-width:min(320px,100%)}.bar,#filters,.tags{display:flex;gap:8px;align-items:center;flex-wrap:wrap}#filters{margin-top:9px}select{font-size:14px;max-width:min(310px,100%)}#count{color:var(--sub);margin:12px 0;font-size:13px}.split{display:grid;grid-template-columns:minmax(300px,39fr) minmax(0,61fr);gap:16px;align-items:start}.pane{background:white;border:1px solid var(--line);border-radius:10px;overflow:auto;height:clamp(430px,calc(100vh - 378px),980px);scrollbar-width:thin}#rows button{display:block;width:100%;padding:13px 18px;border-bottom:1px solid #e1e7e3;overflow-wrap:anywhere}#rows button[aria-pressed=true]{box-shadow:inset 4px 0 var(--teal);background:var(--light)}#rows small,.muted{color:var(--sub)}#rows b,#rows code{display:block}code,pre{font:13px/1.7 Consolas,monospace;overflow-wrap:anywhere;white-space:pre-wrap}pre{background:#f2f6f4;padding:10px 14px;border-radius:6px;margin:7px 0}article{padding:22px 26px;overflow-wrap:anywhere}article h2{margin:8px 0;font-size:23px}article h3{font-size:15px;border-top:1px solid var(--line);padding-top:14px;margin:18px 0 6px}article p{margin:8px 0}span.tag{display:inline-block;background:var(--light);color:#145e55;font-size:12px;padding:2px 9px;border-radius:4px}.tag.gold{background:#fbefd9;color:var(--gold)}.jump{border:1px solid var(--line);margin:4px 8px 4px 0;padding:6px 9px;border-radius:5px;color:var(--teal);max-width:100%;overflow-wrap:anywhere}.tip{color:#654719;background:#faf3e6;padding:10px 14px;border-left:3px solid #d4a252;font-size:14px}.empty{padding:22px;color:var(--sub)}:focus-visible{outline:3px solid #b77828;outline-offset:-3px}footer{margin-top:13px;color:var(--sub);font-size:13px}@media(max-width:800px){header .links{float:none;font-size:13px;margin-bottom:12px}.split{grid-template-columns:1fr}.pane{height:auto}#rows{max-height:34vh}article{padding:16px}nav button{padding:9px}h1{font-size:26px}}
+</style></head><body>
+<header><div class="links"><a href="../../docs/Core/架构/业务能力库.md">完整设计稿 ↗</a><a href="../../docs/Core/架构/原生业务覆盖矩阵.md">矩阵原文 ↗</a><a href="catalog.json" download>下载 JSON</a></div><small>CORE　 /　 R9　　 契约目录</small><h1>业务能力目录</h1><p>按玩家意图查找能力，沿现有接口、业务挂接点和工坊节点追溯依据。</p></header>
+<main><nav id="tabs" aria-label="目录视图"></nav><div class="bar"><input id="search" type="search" aria-label="搜索目录" placeholder="搜索当前视图 · 中文、英文 ID、原接口或节点，空格组合条件"><button id="reset" class="plain">清除筛选</button></div><div id="filters"></div><div id="count" role="status"></div><div class="split"><section class="pane" id="rows" aria-label="搜索结果"></section><article class="pane" id="detail" aria-label="条目详情" tabindex="0"></article></div><footer>Core __VERSION__　·　静态索引。实际可用范围由当前模块、权限和场景决定。源码链接需保留本地仓库的相对位置。</footer></main>
+<script id="data" type="application/json">__DATA__</script><script>
+'use strict'
+const db=JSON.parse(document.getElementById('data').textContent),$=id=>document.getElementById(id),esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),tag=(s,g=false)=>'<span class="tag'+(g?' gold':'')+'">'+esc(s)+'</span>',h=s=>'<h3>'+esc(s)+'</h3>',p=s=>'<p>'+esc(s)+'</p>',pre=s=>'<pre>'+esc(s)+'</pre>',tip=s=>'<p class="tip">'+esc(s)+'</p>',file=(path,line)=>path?'<p><a href="../../'+esc(encodeURI(path))+'" target="_blank" rel="noopener">'+esc(path)+'</a>'+(line?' · 第 '+line+' 行':'')+'</p>':''
+const a=db.abilities,sdk=db.sdk,groups=db.groups,nodes=db.nodes,types={Trigger:'触发',Query:'查询',Selector:'选择器',Condition:'条件',Expression:'表达式',Transform:'变换',Action:'动作',Flow:'流程',State:'状态',Template:'模板'}
+const data=[a.map(x=>({...x,kindName:types[x.kind]+' · '+x.kind,levelName:x.level+' 级',usage:x.management?'受控管理':'其他业务与机制',sub:x.provider+' · '+x.category+' · '+x.status})),
+sdk.filter(t=>t.kind==='interface').map(t=>({...t,title:t.id,sub:t.members.length+' 个直接成员 · '+t.ns,area:t.ns.replace('Aura.Core.Api.',''),mapping:t.members.some(m=>m.references.length)?'有目录关联':'沿用原接口'})),
+db.services.map(t=>({...t,id:t.key,title:t.key,sub:t.type})),
+sdk.filter(t=>t.kind==='point').flatMap(t=>t.members.map(m=>({...m,id:t.id+'.'+m.id,title:t.id+'.'+m.id,sub:m.signature.split('"')[1]||t.ns,source:t.path,pointType:m.signature.includes('TransformPoint')?'Transform':'AppendStep'}))),
+nodes.map(n=>({...n,id:n.TypeId,title:n.Title,sub:n.Category+' · v'+n.Version})),db.nativeCoverage.rows.map(x=>({...x,sub:x.id+' · '+x.profile+' · '+x.review})),db.nativeCoverage.sources.files.map(x=>({...x,sub:x.status}))],
+names=['业务能力','现有 SDK','服务键','业务 Hook','工坊节点','原生覆盖矩阵','原生定位'],filters=[[['provider','提供者'],['category','领域'],['kindName','性质'],['levelName','层级'],['status','接入状态'],['usage','用途'],['scopeHint','范围'],['evidence','依据类型']],[['area','命名空间'],['mapping','关联']],[],[['pointType','窗口']],[['Category','节点分类']],[['profile','范围'],['review','缺口'],['direction','方向'],['state','覆盖状态']],[['status','文件归类']]]
+const norm=s=>String(s).normalize('NFKC').toLowerCase(),link=(i,id,label=id)=>'<button class="jump" data-tab="'+i+'" data-id="'+esc(id)+'">'+esc(label)+'</button>',refs=ids=>ids.map(id=>link(0,id)).join(''),related=(i,ids)=>ids.map(id=>link(i,id)).join('')
+for(const tab of data)for(const row of tab)row.hay=norm(JSON.stringify(row));for(const row of data[0]){let t=sdk.find(t=>row.anchor.startsWith(t.id+'.'));if(t)row.hay+=' '+norm(t.members.filter(m=>m.references.includes(row.id)).map(m=>m.signature).join(' '))}
+let tab=0,choice='',selected={},visible=[]
+function search(list,query,sel){
+const q=norm(query).trim(),words=q.split(/\s+/).filter(Boolean)
+function score(x){
+    if([x.id,x.localId,x.title].some(v=>v&&norm(v)===q))return 0
+    if(x.localId&&norm(x.localId.split('.').pop())===q)return 1
+    if(x.aliases?.some(v=>norm(v)===q))return 2
+    if(norm(x.title).includes(q)||norm(x.localId||'').includes(q))return 3
+    return 4
+}
+return list.filter(x=>Object.entries(sel).every(([k,v])=>!v||k==='direction'||k==='state'||x[k]===v)&&
+ (!x.directions||x.directions.some(d=>(!sel.direction||d.name===sel.direction)&&(!sel.state||d.state===sel.state)&&(!sel.direction||sel.state||d.state!=='不适用')))&&words.every(w=>x.hay.includes(w))).sort((x,y)=>(q?score(x)-score(y):0)||(x.id<y.id?-1:x.id>y.id?1:0))}
+function openTab(i,id=''){tab=i;choice=id;selected={};$('search').value='';$('tabs').innerHTML=names.map((n,j)=>'<button data-tab="'+j+'" aria-pressed="'+(i===j)+'">'+n+'　'+data[j].length+'</button>').join('')
+$('filters').innerHTML=filters[i].map(([k,n])=>'<select data-key="'+k+'" aria-label="'+n+'"><option value="">全部'+n+'</option>'+(k==='direction'?db.nativeCoverage.directions:k==='state'?db.nativeCoverage.states:[...new Set(data[i].map(x=>x[k]))].sort()).map(v=>'<option>'+esc(v)+'</option>').join('')+'</select>').join('')
+render();let b=$('rows').querySelector('[aria-pressed=true]');if(b)$('rows').scrollTop=b.offsetTop-$('rows').firstElementChild.offsetTop}
+function render(){visible=search(data[tab],$('search').value,selected);if(!visible.some(x=>x.id===choice))choice=visible[0]?.id||''
+$('count').textContent=visible.length+' / '+data[tab].length+' 项　'+['已接入 '+db.bindings.length+' 项。其余为候选，仍沿用原接口。','按声明接口列出签名。可勾选查看尚未单列的成员。','服务存在仅表示相应机制可供解析。','保留旧字段和原挂接点字面值。','按原节点版本展示端口，关联只供讨论。','Steam '+db.nativeCoverage.gameBuild+' · '+db.nativeCoverage.coverage+' · '+db.nativeCoverage.sdkMembers.filter(m=>m.keys.length).length+'/'+db.nativeCoverage.sdkMembers.length+' 项牌区 SDK 与挂接点有关联声明。方向与状态按同一格筛选。',db.nativeCoverage.sources.available?'按字段名查阅本机反编译行号。同名命中须结合原生调用核对。':'未提供对应构建的本地反编译资料。'][tab]
+$('rows').innerHTML=visible.map(x=>'<button data-row="'+esc(x.id)+'" aria-pressed="'+(x.id===choice)+'"><b>'+esc(x.title)+'</b>'+(x.id!==x.title?'<code>'+esc(x.id)+'</code>':'')+'<small>'+esc(x.sub)+'</small></button>').join('')||'<p class="empty">没有匹配项。试试减少筛选条件。</p>';$('rows').scrollTop=0;detail()}
+function member(m){return '<section class="'+(m.references.length?'mapped':'retained')+'">'+pre(m.signature)+'<small>第 '+m.line+' 行　'+(m.references.length?'关联条目':'继续沿用原接口')+'</small> '+refs(m.references)+'</section>'}
+function detail(){let x=visible.find(v=>v.id===choice),box=$('detail');box.scrollTop=0;if(!x){box.innerHTML=p('清除筛选后可查看全部条目。');return}
+let v='<div class="muted">'+esc(x.sub)+'</div><h2>'+esc(x.title)+'</h2>'
+if(tab===0){let g=groups.find(t=>t.provider===x.provider&&t.domain===x.domain&&t.category===x.category),t=sdk.find(t=>x.anchor.startsWith(t.id+'.')),m=t?.members.filter(m=>m.references.includes(x.id))||[]
+v+='<div class="tags">'+tag(x.kindName)+tag(x.levelName)+tag(x.status,true)+(x.management?tag('管理',true):'')+'</div>'+pre(x.id)+h('作用范围 · '+x.scopeHint)+p(g.boundary)
+if(x.example)v+=h('业务含义')+p(x.example.intent)+p(x.example.boundary)+h('相关能力 · 供对照')+refs(x.example.related);if(x.aliases.length)v+=p('搜索词　'+x.aliases.join('、'))
+if(x.binding){const b=x.binding;v+=h('编译契约 · v'+b.major)+pre(b.input+' → Result<'+b.output+'>')+p('实现　'+b.implementation+'　 /　可见范围　'+b.visibility)+p('副作用标记　'+b.effects)+(b.source?link(0,b.source):'')+tip('按当前会话绑定。可见范围与工坊授权分别检查。提交成功后仍需查看实际回执。')}else v+=tip('候选 · '+x.evidence+'。当前构建尚无独立绑定。')
+if(x.source)v+=h('现有依据 · '+x.anchor)+file(x.source,x.line)+m.map(j=>pre(j.signature)).join('')+(t?link(t.kind==='point'?3:1,t.kind==='point'?x.anchor:t.id,'查看原声明与关联'):'')
+if(x.nodes.length)v+=h('相关工坊节点')+related(4,x.nodes)
+if(x.nativeRows.length)v+=h('原生流程与缺口')+x.nativeRows.map(id=>link(5,id,id+' · '+data[5].find(r=>r.id===id).title)).join('');if(!x.source&&!x.nodes.length&&!x.binding)v+=p('尚未指定代码接点，需结合真实消费时点补齐契约。')
+let others=a.filter(y=>y.id!==x.id&&y.area===x.area);if(others.length)v+=h('同领域能力')+others.map(y=>link(0,y.id,y.provider+' · '+y.title)).join('')
+}else if(tab===1){v+=file(x.path,x.line)+related(2,x.serviceKeys)+h('直接声明')+'<label><input id="only" type="checkbox"> 只看未单列的成员</label>'+x.members.map(member).join('');if(!x.members.length)v+=p('没有直接声明的成员。')}
+else if(tab===2){v+=h('对应接口')+link(1,x.type.split('.').pop(),x.type)}
+else if(tab===3){v+=tag(x.pointType)+pre(x.signature)+file(x.source,x.line)+h('关联身份')+refs(x.references)}
+else if(tab===5){
+ v+=tag(x.evidence)+tag(x.runtime)+h('实际消费与限制')+p(x.note)+p(x.scope)+h('原生接点 · '+(x.native[0].startsWith('AllScripts.')?'AllScripts.dll':'Witch.dll'))+pre(x.native.join('\n'))+file(x.source)
+ v+=h('十个覆盖方向')+tip('覆盖描述本行范围。编译声明、旧接口依据和当前会话能否调用分别判断。')
+ for(const d of x.directions){
+  v+='<section>'+tag(d.name)+tag(d.state,['缺少接入','部分覆盖','待核'].includes(d.state))
+  for(const r of d.refs)v+=link(0,r.id,r.id.split('/').pop())+tag(r.compiled?'已接入':'候选')+(r.sdk?tag(r.sdk):'')
+  v+='</section>'
+ }
+ v+=h('关联原生文件')+data[6].filter(t=>t.references.includes(x.id)).map(t=>link(6,t.id,t.title)).join('')+file(db.nativeCoverage.document)
+}
+else if(tab===6){
+ v+=pre(x.id)+p('Steam '+db.nativeCoverage.gameBuild+' · 字段名命中只用于定位。文件关联不保证每个命中都属于同一业务。')
+ v+=related(5,x.references)+Object.entries(x.fields).map(([k,lines])=>h(k)+p(lines.join('、'))).join('')
+}
+else{v+=pre(x.id)+p(x.Description)+h('候选关联')+(refs(x.references)||p('仅供编辑器使用'))+h('原节点端口')+x.Ports.map(t=>pre((t.Output?'输出':'输入')+'　'+t.Id+'　'+t.Label+'　'+t.Kind+(t.Required?'　必需':''))).join('')+tip('保留原节点的顺序、默认值、取消与等待语义。此处关联不能直接用于自动转换。')}
+box.innerHTML=v}
+document.addEventListener('click',e=>{let b=e.target.closest('button');if(!b)return;if(b.id==='reset')openTab(tab);else if(b.dataset.tab!=null)openTab(+b.dataset.tab,b.dataset.id||'');else if(b.dataset.row){choice=b.dataset.row;for(let el of $('rows').children)el.setAttribute('aria-pressed',String(el===b));detail()}})
+$('search').oninput=render;document.addEventListener('change',e=>{let k=e.target.dataset.key;if(k){selected[k]=e.target.value;render()}if(e.target.id==='only')for(let el of $('detail').querySelectorAll('.mapped'))el.hidden=e.target.checked})
+if(location.hash==='#native')openTab(5);else{openTab(0,'Core/Query/Cards.GetBattleDeck');selected.usage='其他业务与机制';$('filters').querySelector('[data-key=usage]').value=selected.usage;render()}
+</script></body></html>

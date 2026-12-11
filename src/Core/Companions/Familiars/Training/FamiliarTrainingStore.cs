@@ -25,7 +25,8 @@ internal sealed class FamiliarTrainingStore
             new SystemFileField("player",FileValueKind.String),new SystemFileField("profile",FileValueKind.String),new SystemFileField("plan",FileValueKind.String),
             new SystemFileField("bodies",FileValueKind.Object),new SystemFileField("runs",FileValueKind.Object),new SystemFileField("actions",FileValueKind.Object)
             ,new SystemFileField("rules",FileValueKind.Object),new SystemFileField("legacy",FileValueKind.Object),
-            new SystemFileField("departures",FileValueKind.Object,false,"{}")
+            new SystemFileField("departures",FileValueKind.Object,false,"{}"),
+            new SystemFileField("history",FileValueKind.Object,false,"{}")
         },validatorId:"FamiliarTraining.Roster.v1",validate:CheckSchema));
         if(!schema.IsSuccess)throw new InvalidDataException(schema.Error.Message);
     }
@@ -36,14 +37,14 @@ internal sealed class FamiliarTrainingStore
             var value=JObject.Parse(json,new JsonLoadSettings{DuplicatePropertyNameHandling=DuplicatePropertyNameHandling.Error});
             if(!TrainingCatalog.Name((string?)value["player"])||!TrainingCatalog.Name((string?)value["profile"])||!TrainingCatalog.Name((string?)value["plan"])||
                 value["bodies"] is not JObject||value["runs"] is not JObject||value["actions"] is not JObject||value["rules"] is not JObject||
-                value["legacy"] is not JObject||value["departures"]!=null&&value["departures"] is not JObject)
+                value["legacy"] is not JObject||value["history"]!=null&&value["history"] is not JObject||value["departures"]!=null&&value["departures"] is not JObject)
                 throw new InvalidDataException("本人使魔文件字段缺失。");
             return Result<Unit>.Success(Unit.Value);
         }
         catch(Exception e){return Result<Unit>.Failure(CoreErrorCode.InvalidInput,e.Message);}
     }
     internal static string Key(params object[] values)=>AtomicFileStore.Key(JsonConvert.SerializeObject(values));
-    private static JObject Empty(string player,string profile,string plan)=>new(){["player"]=player,["profile"]=profile,["plan"]=plan,["bodies"]=new JObject(),["runs"]=new JObject(),["actions"]=new JObject(),["rules"]=new JObject(),["legacy"]=new JObject()};
+    private static JObject Empty(string player,string profile,string plan)=>new(){["player"]=player,["profile"]=profile,["plan"]=plan,["history"]=new JObject(),["bodies"]=new JObject(),["runs"]=new JObject(),["actions"]=new JObject(),["rules"]=new JObject(),["legacy"]=new JObject()};
     private Result<ISystemFileSession> Open(OwnerRef player,string profile,string plan,bool writing)
     {
         var id=new SystemFileId(Kind,Key(plan,profile),player);var opened=files.OpenSystemFile(id,!writing);
@@ -94,6 +95,23 @@ internal sealed class FamiliarTrainingStore
              run["original"] is not JObject original||!JToken.DeepEquals(original["Partner"],run["partner"])))
             throw new InvalidDataException("本人冒险使魔快照与原凭据不符。");
         return (string)value!;
+    }
+    internal static IReadOnlyList<FamiliarLife> Lives(JObject doc,string key)
+    {
+        var value=doc["history"]?[key];
+        if(value!=null&&value is not JArray)throw new InvalidDataException("该使魔的往轮记录损坏。");
+        var cycles=(JArray?)value??new JArray();
+        return Array.AsReadOnly(cycles.Select(x=>new FamiliarLife((int)x["cycle"]!,(int)x["level"]!,(int)x["aptitude"]!,
+            x["blessings"]!.Select(b=>new FamiliarBlessingOption((string)b["Id"]!,(string)b["Name"]!,
+                (string)b["Description"]!,(string)b["Icon"]!)))).OrderByDescending(x=>x.Cycle).ToArray());
+    }
+    internal static void Remember(JObject doc,FamiliarBody b,TrainingCatalog rules)
+    {
+        var history=(JObject)(doc["history"]??=new JObject());
+        var cycles=(JArray)(history[b.Partner]??=new JArray());
+        if(cycles.Any(x=>(int?)x["cycle"]==b.Rebirth+1))throw new InvalidDataException("该轮成长记录已经存在，请核对原档。");
+        cycles.Add(new JObject{["cycle"]=checked(b.Rebirth+1),["level"]=b.Level,["aptitude"]=b.Aptitude,
+            ["blessings"]=JArray.FromObject(b.View(rules).Blessings)});
     }
     internal static JObject? ReadRun(JObject doc,string operation)
         =>ActionSignature(doc,"adventure/"+operation)==null?null:(JObject)doc["runs"]![operation]!;

@@ -67,9 +67,10 @@ internal sealed partial class FamiliarSelectionService
     {
         frozenPrograms.Remove(scope);
         foreach(var entry in waitingProcGroups.Where(pair=>pair.Value.Scope.Equals(scope)).ToArray())
-        {log("event=familiar.native-proc-expired original="+entry.Key.Original+" release="+entry.Key.Release+" result=OriginalDepartureUnavailable");waitingProcGroups.Remove(entry.Key);}
+        {Diag.For(log, "familiar.native-proc-expired")?.Write(
+            ("original", entry.Key.Original), ("release", entry.Key.Release), ("result", "OriginalDepartureUnavailable"));waitingProcGroups.Remove(entry.Key);}
         foreach(var w in localProcs.Values.Where(v=>v.Scope.Equals(scope)).ToArray())
-        {log("event=familiar.native-proc-expired original="+w.Event.Id);localProcs.Remove(w.Event.Id);}
+        {Diag.For(log, "familiar.native-proc-expired")?.Write(("original", w.Event.Id));localProcs.Remove(w.Event.Id);}
         foreach(var k in acceptedProcs.Keys.Where(k=>k.Item1.Equals(scope)).ToArray())acceptedProcs.Remove(k);
         foreach(var k in procSequence.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())procSequence.Remove(k);
         foreach(var k in usedNativeProc.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())usedNativeProc.Remove(k);
@@ -109,7 +110,7 @@ internal sealed partial class FamiliarSelectionService
     {
         LocalProc? original=null;
         if(current is FamiliarSelectionService s&&!fromNetwork&&programCaster is ScriptExecutor caster)
-            try{original=s.TakeProc(caster,name,value);}catch(Exception e){s.log("event=familiar.native-proc-source reason="+e.GetBaseException().Message);}
+            try{original=s.TakeProc(caster,name,value);}catch(Exception e){Diag.For(s.log, "familiar.native-proc-source")?.Write(("reason", e.GetBaseException()));}
         events.EventTrigger(name,value,fromNetwork);
         if(original!=null&&current is FamiliarSelectionService same)
         {
@@ -166,7 +167,7 @@ internal sealed partial class FamiliarSelectionService
         {
             var template=group.Value;var source=template.Event;
             if(!OriginalProcOpen(template))
-            {waitingProcGroups.Remove(group.Key);log("event=familiar.native-proc original="+source.Id+" release="+group.Key.Release+" result=OriginalBodyEnded");continue;}
+            {waitingProcGroups.Remove(group.Key);Diag.For(log, "familiar.native-proc")?.Write(("original", source.Id), ("release", group.Key.Release), ("result", "OriginalBodyEnded"));continue;}
             var rule=template.Rules.Single(r=>r.Release==group.Key.Release);
             try
             {
@@ -250,7 +251,7 @@ internal sealed partial class FamiliarSelectionService
         foreach(var w in localProcs.Values.ToArray())
         {
             var e=w.Event;
-            if(!OriginalProcOpen(w)){log("event=familiar.native-proc original="+e.Id+" result=OriginalBodyEnded");localProcs.Remove(e.Id);continue;}
+            if(!OriginalProcOpen(w)){Diag.For(log, "familiar.native-proc")?.Write(("original", e.Id), ("result", "OriginalBodyEnded"));localProcs.Remove(e.Id);continue;}
             if(e.Caster==""){e.Caster=OriginalProcCaster(w.Scope,w.Caster);if(e.Caster.Length==0)continue;}
             if(e.Target!=""&&e.TargetStamp=="")
             {

@@ -67,7 +67,9 @@ namespace Aura.Core.Networking.Consistency
                         bool first=!manifests.TryGetValue(authenticatedMember,out var old);
                         if(!first && m.Revision<=old!.Revision)break;
                         manifests[authenticatedMember]=m;Invalidate("Published room manifest changed.");
-                        log("event=sync.manifest room="+room+" generation="+generation+" member="+authenticatedMember+" packages="+m.Packages.Count+" resources="+m.Resources.Count);
+                        Diag.For(log, "sync.manifest")?.Write(
+                            ("room", room), ("generation", generation), ("member", authenticatedMember),
+                            ("packages", m.Packages.Count), ("resources", m.Resources.Count));
                         if(first && manifests.ContainsKey(local)) SendManifest(authenticatedMember);
                         break;
                     case "get": Serve(authenticatedMember,payload);break;
@@ -80,7 +82,7 @@ namespace Aura.Core.Networking.Consistency
                 }
             }
             catch(Exception ex) when(RoomArchive.Recoverable(ex))
-            {log("event=sync.packet-rejected room="+room+" member="+authenticatedMember+" reason="+ex.GetBaseException().Message);}
+            {Diag.For(log, "sync.packet-rejected")?.Write(("room", room), ("member", authenticatedMember), ("reason", ex.GetBaseException()));}
         }
         private bool MatchesRoom(JObject env)=>ReleaseEvidence.Long(env,"schema")==1 && ReleaseEvidence.Str(env,"room",256)==room && ReleaseEvidence.Long(env,"generation")==generation;
         private void Serve(string member,JObject request)

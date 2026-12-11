@@ -1,3 +1,4 @@
+using Aura.Core.Api.GUI;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -93,13 +94,11 @@ namespace Aura.Core.Adventure.Modes
                 rows.Add(new ViewComponent("Close",ComponentKind.Button,"关闭"));return new ViewComponent("Rows",ComponentKind.Scroll,children:rows);
             },(ctx,action)=>{historyOpen=false;return views.Refresh(history!);});
             if(!view.IsSuccess)throw new InvalidOperationException(view.Error.Message);history=view.Value;
-            var icon=views.RegisterView(new ViewDefinition("OpenExpeditionExitHistory","1",ScopeKind.Runtime,
-                new MountSpec(ViewSurface.Menu,new ViewRect(.02f,.25f,.18f,.31f))),ctx=>
-                world.HostAccess.IsProfileReady&&Directory.Exists(world.ExpeditionExitDirectory())?new ViewComponent("Open",ComponentKind.Button,"循环冒险撤离记录"):Hidden(),(ctx,action)=>
+            var icon=((IGuiSource)views).Gui.Register(new GuiEntry("ExpeditionExitHistory","循环冒险撤离记录",GuiArea.Settings,_=>{historyOpen=false;views.Refresh(history!);},order:60,group:"记录与回放"),ctx=>
             {
                 if(choices.HasPendingInput)return AdventureModeService.No(CoreErrorCode.Conflict,"请先完成当前输入。");
                 historyOpen=true;return views.Refresh(history!);
-            });
+            },_=>world.HostAccess.IsProfileReady&&Directory.Exists(world.ExpeditionExitDirectory()));
             if(!icon.IsSuccess)throw new InvalidOperationException(icon.Error.Message);
         }
     }

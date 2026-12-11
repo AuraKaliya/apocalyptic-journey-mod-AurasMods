@@ -111,14 +111,14 @@ namespace Aura.Core.Companions
                     }
                     if(receipt.Value.Status==OperationStatus.Committed)ReceiveRoleGrant(battle,p);
                     FinishCarryPlay(battle,p,receipt.Value);
-                    log("event=companion.card-receipt play="+p.Play+" status="+receipt.Value.Status+" reason="+receipt.Value.Error?.Message);
+                    Diag.For(log, "companion.card-receipt")?.Write(("play", p.Play), ("status", receipt.Value.Status), ("reason", receipt.Value.Error?.Message));
                     if(receipt.Value.Error!=null)Witch.UI.UIManager.Instance?.ShowTip(receipt.Value.Error.Message);
                     cardEffects.Remove(pair.Key);continue;
                 }
                 if(!published.Value.Any(f=>f.PlayId==p.Play&&f.Player.Id==p.Player&&f.SuccessfulEffectSteps.Contains(p.Step)))continue;
                 var declared=IssuedEffect(battle,p.Card,p.Signature);
                 if(declared==null)
-                {log("event=companion.card-cancelled play="+p.Play+" reason=source-changed");cardEffects.Remove(pair.Key);continue;}
+                {Diag.For(log, "companion.card-cancelled")?.Write(("play", p.Play), ("reason", "source-changed"));cardEffects.Remove(pair.Key);continue;}
                 var message=new EffectRequest{Card=p.Card,Play=p.Play,Target=p.Target,Signature=p.Signature,Step=p.Step};
                 if(IsRoleEffect(declared)&&localRoleInputs.TryGetValue((battle,p.Play),out var role))message.Role=role.Input;
                 if(IsCarryCard(declared)&&carryPayments.TryGetValue((battle,p.Play),out var carrier))message.Carry=carrier;
@@ -126,7 +126,7 @@ namespace Aura.Core.Companions
                 {
                     if(!developmentRules.TryGetValue(declared.DeploymentRule!,out var deployment)){cardEffects.Remove(pair.Key);continue;}
                     var frozen=RequestData(authority,battle,deployment.Registration.Rule.Collection,deployment.Registration.Id,p.Play);
-                    if(!frozen.IsSuccess){log("event=companion.card-cancelled play="+p.Play+" reason="+frozen.Error.Message);cardEffects.Remove(pair.Key);continue;}
+                    if(!frozen.IsSuccess){Diag.For(log, "companion.card-cancelled")?.Write(("play", p.Play), ("reason", frozen.Error.Message));cardEffects.Remove(pair.Key);continue;}
                     message.Deployment=frozen.Value;
                 }
                 var sent=sender.SubmitNetworkAction(new NetworkActionRequest<EffectRequest>(commandPrefix+"CompanionCard",1,battle,

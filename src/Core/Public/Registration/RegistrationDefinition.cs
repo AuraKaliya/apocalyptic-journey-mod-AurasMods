@@ -13,6 +13,7 @@ namespace Aura.Core.Api.Registration
         internal Delegate? Callback { get; }
         internal object? Content { get; }
         internal int Priority { get; }
+        internal RulePolicy? Policy { get; private set; }
         internal Func<object?, OperationId, StepId, IStagingContext, Result<Unit>>? StepHandler { get; }
 
         private RegistrationDefinition(RegistrationKind kind, RegistrationSpec spec, RegistrationPoint? point,
@@ -30,6 +31,14 @@ namespace Aura.Core.Api.Registration
         public static RegistrationDefinition Append<TFact>(HookDeclaration spec,
             AppendPoint<TFact> point, Func<FactContext<TFact>, Result<StepPlan>> append) =>
             new RegistrationDefinition(RegistrationKind.AppendStep, spec, point, typeof(TFact), append);
+
+        internal static RegistrationDefinition Rule<T>(BusinessRule<T> rule,string signature)
+        {
+            Result<StepPlan> Plan(FactContext<T> fact) => Result<StepPlan>.Success(
+                rule.Match!=null && !rule.Match(fact)?StepPlan.Empty:new StepPlan(PlannedStep.Rule(rule,fact,signature)));
+            return new RegistrationDefinition(RegistrationKind.AppendStep,rule.Declaration,rule.Point,typeof(T),
+                (Func<FactContext<T>,Result<StepPlan>>)Plan,signature,rule.Policy.Priority){Policy=rule.Policy};
+        }
 
         public static RegistrationDefinition Handler<TArgs>(HandlerSpec<TArgs> spec, Func<StepContext<TArgs>, Result<Unit>> execute) =>
             new RegistrationDefinition(RegistrationKind.Handler, spec, null, typeof(TArgs), execute,

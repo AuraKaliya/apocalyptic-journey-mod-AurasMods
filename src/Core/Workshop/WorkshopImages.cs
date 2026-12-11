@@ -56,7 +56,7 @@ namespace Aura.Core.Workshop
                         catch (Exception ex)
                         {
                             if (result.IsSuccess && result.Value is IDisposable resource) resource.Dispose();
-                            owner.log("event=work.picker-callback-failed provider=" + access.Provider + " reason=" + ex.GetBaseException().Message);
+                            Diag.For(owner.log, "work.picker-callback-failed")?.Write(("provider", access.Provider), ("reason", ex.GetBaseException()));
                         }
                     }
                     var shown = NativeFileSelection.Show(native,title,filter,directory,Finish);

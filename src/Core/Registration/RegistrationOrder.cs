@@ -25,7 +25,7 @@ namespace Aura.Core.Registration
     {
         // Permit forward declarations while providers are registering. Invocation always
         // requires every named prerequisite and validates the whole graph before calling anyone.
-        internal static Result<string[]> Sort(IEnumerable<OrderNode> nodes, bool requireReferences)
+        internal static Result<string[]> Sort(IEnumerable<OrderNode> nodes, bool requireReferences, Func<string,int>? priority=null)
         {
             var graph = nodes.ToDictionary(n => n.Id, n => n, StringComparer.Ordinal);
             var dependencies = graph.Keys.ToDictionary(k => k, _ => new SortedSet<string>(StringComparer.Ordinal), StringComparer.Ordinal);
@@ -45,7 +45,12 @@ namespace Aura.Core.Registration
             var dependents = graph.Keys.ToDictionary(k => k, _ => new List<string>(), StringComparer.Ordinal);
             foreach (var pair in dependencies)
                 foreach (string dep in pair.Value) dependents[dep].Add(pair.Key);
-            var ready = new SortedSet<string>(remaining.Where(p => p.Value == 0).Select(p => p.Key), StringComparer.Ordinal);
+            IComparer<string> comparer=priority==null?StringComparer.Ordinal:Comparer<string>.Create((a,b)=>
+            {
+                int byPriority=priority(b).CompareTo(priority(a));
+                return byPriority!=0?byPriority:StringComparer.Ordinal.Compare(a,b);
+            });
+            var ready = new SortedSet<string>(remaining.Where(p => p.Value == 0).Select(p => p.Key), comparer);
             var sorted = new List<string>(graph.Count);
             while (ready.Count != 0)
             {

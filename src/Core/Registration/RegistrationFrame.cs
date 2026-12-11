@@ -70,6 +70,10 @@ namespace Aura.Core.Registration
             entries = visible;
         }
 
+        // Each committed occurrence has its own receipt and dispatch cache, with the accepted bindings.
+        internal RegistrationFrame ForFact(OperationId operation,Revision revision)=>
+            new RegistrationFrame(registry,Scope,operation,revision,Source,sequence,entries,previousExclusive,published);
+
         internal static Result<Unit> CheckEdit(EditToken? edit, SessionAccess access, ScopeRef scope, OperationId operation, string point)
         {
             var health = access.CheckRead(scope);
@@ -80,7 +84,7 @@ namespace Aura.Core.Registration
             return Result<Unit>.Success(Unit.Value);
         }
 
-        private Result<RegistrationEntry[]> Ordered(RegistrationPoint point)
+        private Result<RegistrationEntry[]> Ordered(RegistrationPoint point,Action<CoreError>? isolate=null)
         {
             if (!registry.IsLive(Scope)) return Result<RegistrationEntry[]>.Failure(CoreErrorCode.ScopeClosed, "This operation scope has closed.");
             var error = registry.CheckPoint(point, published);
@@ -92,7 +96,12 @@ namespace Aura.Core.Registration
             foreach (string key in order.Value)
             {
                 var available = entries[key].Select(Scope);
-                if (!available.IsSuccess) return Result<RegistrationEntry[]>.Failure(available.Error);
+                if (!available.IsSuccess)
+                {
+                    if(isolate==null)return Result<RegistrationEntry[]>.Failure(available.Error);
+                    isolate(available.Error);
+                    continue;
+                }
                 selected.Add(available.Value);
             }
             return Result<RegistrationEntry[]>.Success(selected.ToArray());
@@ -121,6 +130,9 @@ namespace Aura.Core.Registration
                     var context = new TransformContext<TSnapshot>(snapshot(), Source, Revision, edit);
                     var transform = (Func<TransformContext<TSnapshot>, Result<TChange>>)entry.Callback!;
                     var change = transform(context);
+                    Diag.For(registry.Diagnostics,"hook.transform")?.Write(("provider",entry.Owner.Provider),
+                        ("module",entry.Owner.Module),("operation",Operation),("point",point.Id),
+                        ("revision",Revision),("accepted",change?.IsSuccess==true));
                     if (change == null || !change.IsSuccess)
                     {
                         var error = change?.Error ?? InvalidCallback<IReadOnlyList<TChange>>(entry,"The transform returned no result.").Error;

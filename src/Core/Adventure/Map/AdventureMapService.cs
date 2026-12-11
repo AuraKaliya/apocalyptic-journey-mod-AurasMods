@@ -61,14 +61,14 @@ namespace Aura.Core.Adventure.Map
             if(!begin.IsSuccess||!begin.Value.IsNew)return;var tx=begin.Value.Transaction!;
             var frame=registry.Capture(map.Adventure,begin.Value.Operation,map.Revision,map.Mode);editing=frame;
             var proposals=new List<(string Provider,MapEdits Changes)>();var rejected=new HashSet<string>();
-            try{frame.Transform(AdventureMapPoints.BeforeNodes,()=>map,(p,e)=>{rejected.Add(p.Value);log("event=map.edit-rejected provider="+p+" reason="+e.Message);},(p,v)=>proposals.Add((p.Value,v)));}
+            try{frame.Transform(AdventureMapPoints.BeforeNodes,()=>map,(p,e)=>{rejected.Add(p.Value);Diag.For(log, "map.edit-rejected")?.Write(("provider", p), ("reason", e.Message));},(p,v)=>proposals.Add((p.Value,v)));}
             finally{editing=null;}
             var acceptedRows=new List<MapNodeEdit>();
             foreach(var group in proposals.Where(p=>!rejected.Contains(p.Provider)).GroupBy(p=>p.Provider,StringComparer.Ordinal))
             {
                 var items=group.SelectMany(p=>p.Changes.Changes).ToArray();
                 if(items.Any(e=>e==null || !map.Nodes.Any(n=>n.Id==e.NodeId&&n.Depth>=map.Level)||!source.Valid(e)) || items.Select(e=>e.NodeId).Distinct().Count()!=items.Length)
-                {log("event=map.edit-rejected provider="+group.Key+" reason=InvalidNode");continue;}
+                {Diag.For(log, "map.edit-rejected")?.Write(("provider", group.Key), ("reason", "InvalidNode"));continue;}
                 acceptedRows.AddRange(items);
             }
             if(acceptedRows.Count>0){var edits=acceptedRows.GroupBy(c=>c.NodeId,StringComparer.Ordinal).Select(g=>g.Last()).ToArray();
@@ -106,7 +106,9 @@ namespace Aura.Core.Adventure.Map
             {var prior=requests[entry.Key];int reached=source.ActualLevel;if(reached<=prior.RequestedAtLevel)continue;
                 var done=new NodeAdvanceReceipt(prior.Adventure,prior.NodeId,prior.Player,prior.Operation,prior.RequestedAtLevel,reached);requests[entry.Key]=done;
                 advances.Remove(entry.Key);var receipt=committed[entry.Key];committed.Remove(entry.Key);entry.Value.Append(AdventureMapPoints.AfterAdvance,()=>done,receipt,operations.RunChild);
-                log("event=map.advanced player="+prior.Player.Id+" node="+prior.NodeId+" old="+prior.RequestedAtLevel+" actual="+reached);}
+                Diag.For(log, "map.advanced")?.Write(
+                    ("player", prior.Player.Id), ("node", prior.NodeId), ("old", prior.RequestedAtLevel),
+                    ("actual", reached));}
         }
         private void Closed(ScopeRef scope){if(current.Equals(scope)){current=null;stamp="";offered="";requests.Clear();advances.Clear();committed.Clear();accepted.Clear();}}
         internal void Close(){network.Ticked-=Poll;scopes.Released-=Closed;native?.Dispose();source=null;}

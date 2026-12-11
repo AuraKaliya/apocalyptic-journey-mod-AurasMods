@@ -43,6 +43,7 @@ namespace Aura.Core.Combat.Careers
             internal IStatusManager Unit=null!;
             internal bool OwnCareer;
             internal ScopeRef? Battle;
+            internal readonly HashSet<string> PendingSelections=new(StringComparer.Ordinal);
             internal readonly Dictionary<string,int> Values=new Dictionary<string,int>(StringComparer.Ordinal);
             internal readonly Dictionary<string,string> Text=new Dictionary<string,string>(StringComparer.Ordinal);
             internal Func<CareerPriceQuery,IReadOnlyList<Aura.Core.Api.Combat.Cards.CostModifierSpec>>? Pricing;
@@ -66,6 +67,9 @@ namespace Aura.Core.Combat.Careers
             cards.CheckGeneratedSource=CheckOpeningCardSource;cards.OnGenerated=MarkOpeningCard;
             cards.RecordPayment+=ConfirmOpeningPaid;
             scopes.Released+=Released;cards.NativeActionPaid+=FreezePaidActions;cards.NativeActionCommitted+=CommittedAction;cards.NativeActionBegan+=ActionBegan;cards.NativeActionResolved+=ActionResolved;network.Ticked+=Tick;
+            cards.BeginPaidPrelude=BeforeCardEffects;
+            cards.HasPaidPrelude=HasPaidPrelude;
+            cards.NativePaidActionCancelled+=CancelPaidAction;
         }
         internal void Attach()
         {
@@ -102,12 +106,13 @@ namespace Aura.Core.Combat.Careers
                 if(target==null||FightManager.Instance?.statuses.TryGetValue(target.InstanceId,out var actual)!=true||!ReferenceEquals(actual,target))return;
                 foreach(var a in active.Values.ToArray())if(a.Rule.Spec.WatchedBuffs.Contains(id))Send(a,CareerMoment.BuffChanged,id);
             }
-            catch(Exception e){log("event=career.status-observation-failed reason="+e.GetBaseException().Message);}
+            catch(Exception e){Diag.For(log, "career.status-observation-failed")?.Write(("reason", e.GetBaseException()));}
         }
         internal ICareerRuleApi Bind(SessionAccess access)=>new Api(this,access);
         private static bool ValidId(string? id)=>id!=null&&id.Length>0&&id.Length<=220&&!id.Any(char.IsControl);
         private static bool Same(IReadOnlyList<string> a,IReadOnlyList<string> b)=>a.Count==b.Count&&a.All(b.Contains);
-        private static bool Same(CareerRule a,CareerRule b)=>a.Version==b.Version&&Same(a.Skills,b.Skills)&&Same(a.Cards,b.Cards)&&
+        private static bool Same(CareerRule a,CareerRule b)=>a.Version==b.Version&&a.HandlesPaymentConfirmed==b.HandlesPaymentConfirmed&&
+            a.HandlesBeforeCardEffects==b.HandlesBeforeCardEffects&&Same(a.BeforeCardEffectsBuffs,b.BeforeCardEffectsBuffs)&&Same(a.Skills,b.Skills)&&Same(a.Cards,b.Cards)&&
             Same(a.ProjectionCards,b.ProjectionCards)&&a.ProjectionResultTargets.SequenceEqual(b.ProjectionResultTargets)&&Same(a.Buffs,b.Buffs)&&Same(a.WatchedBuffs,b.WatchedBuffs)&&Same(a.PartyHandTags,b.PartyHandTags)&&Same(a.OnceHandTags,b.OnceHandTags)&&
             a.PartyHandSkill==b.PartyHandSkill&&a.PartyHandCooldown==b.PartyHandCooldown&&Same(a.Equipment,b.Equipment)&&SameOriginGrants(a,b)&&SameMilestones(a,b)&&Same(a.PersonalRecordFields,b.PersonalRecordFields)&&SameCounters(a,b);
         private Result<Revision> Save(SessionAccess caller,CareerRule rule,Action<ICareerTurn> handler,Revision? expected)
@@ -166,7 +171,7 @@ namespace Aura.Core.Combat.Careers
                     !ReferenceEquals(executor.dataConfig,RoleTable.Instance?.Career)||!declarations.TryGetValue(executor.Id,out var declaration))return;
                 Ensure(declaration,executor,true);
             }
-            catch(Exception e){log("event=career.initialize-failed reason="+e.GetBaseException().Message);}
+            catch(Exception e){Diag.For(log, "career.initialize-failed")?.Write(("reason", e.GetBaseException()));}
         }
         private Active Ensure(Declaration declaration,ScriptExecutor executor,bool nativeInitialize=false)
         {
@@ -176,6 +181,7 @@ namespace Aura.Core.Combat.Careers
                     End(prior);
                 }
                 var owner=new Active{Rule=declaration,Executor=executor,Unit=executor.Self,OwnCareer=executor.Id==declaration.Spec.Career,Battle=cards.Current};active.Add(declaration.Spec.Career,owner);
+                if(owner.Battle is ScopeRef opened)dirtyBoards.Add(opened);
                 foreach(var kind in new[]{("FightStart",CareerMoment.BattleOpened),("StartRound",CareerMoment.RoundStarted),("StartRoundEnd",CareerMoment.RoundDrawn),("EndRound",CareerMoment.RoundEnded),("Win",CareerMoment.Victory),("Escape",CareerMoment.Escape)})
                     EventCenter.Instance.AddEventListener(kind.Item1+executor.Self.InstanceId,(Action)(()=>
                     {
@@ -209,7 +215,7 @@ namespace Aura.Core.Combat.Careers
                     var a=Ensure(d,career);Send(a,point,id,executor);
                 }
             }
-            catch(Exception e){log("event=career.script-failed reason="+e.GetBaseException().Message);}
+            catch(Exception e){Diag.For(log, "career.script-failed")?.Write(("reason", e.GetBaseException()));}
         }
         private bool Live(Active a)=>!a.Ended&&a.Rule.Handlers.Keys.Any(h=>h.IsActive)&&ReferenceEquals(a.Executor.dataConfig,RoleTable.Instance?.Career)&&
             FightPlayer.Instance!=null&&ReferenceEquals(a.Unit,FightPlayer.Instance.Status)&&ReferenceEquals(a.Unit,a.Executor.Self);
@@ -225,7 +231,7 @@ namespace Aura.Core.Combat.Careers
                 registration.Value(window);
                 returned=true;
             }
-            catch(Exception ex){log("event=career.rule-failed career="+a.Rule.Spec.Career+" point="+moment+" reason="+ex.GetBaseException().Message);}
+            catch(Exception ex){Diag.For(log, "career.rule-failed")?.Write(("career", a.Rule.Spec.Career), ("point", moment), ("reason", ex.GetBaseException()));}
             finally{window.Closed=true;EndMediaSkill(observed,returned);}
         }
         private void ActionBegan(ScopeRef battle,OwnerRef owner,string play,string physical,string definition,int debit,IReadOnlyCollection<string> tags)
@@ -242,7 +248,7 @@ namespace Aura.Core.Combat.Careers
             TickPersonalRecords();
             TickForms();
             foreach(var record in active.Values.Where(a=>a.RecordDeck!=null).ToArray())
-                try{record.RecordDeck!.Tick();}catch(Exception error){log("event=career.card-replacement-retry error="+error.GetBaseException().Message);}
+                try{record.RecordDeck!.Tick();}catch(Exception error){Diag.For(log, "career.card-replacement-retry")?.Write(("error", error.GetBaseException().Message));}
             TickFields();
             TickRanks();
             TickOrigins();
@@ -252,10 +258,10 @@ namespace Aura.Core.Combat.Careers
             {
                 dirtyBoards.Remove(visible);
                 if(scopes.IsLive(visible))foreach(Action<ScopeRef> watch in BoardsChanged?.GetInvocationList()??Array.Empty<Delegate>())
-                    try{watch(visible);}catch(Exception ex){log("event=career.board-observer-failed reason="+ex.GetBaseException().Message);}
+                    try{watch(visible);}catch(Exception ex){Diag.For(log, "career.board-observer-failed")?.Write(("reason", ex.GetBaseException()));}
             }
             foreach(var wait in waitingForHand.ToArray())
-                try{if(wait())waitingForHand.Remove(wait);}catch(Exception ex){waitingForHand.Remove(wait);log("event=career.hand-completion-failed reason="+ex.GetBaseException().Message);}
+                try{if(wait())waitingForHand.Remove(wait);}catch(Exception ex){waitingForHand.Remove(wait);Diag.For(log, "career.hand-completion-failed")?.Write(("reason", ex.GetBaseException()));}
             var battle=cards.Current;
             if(battle.HasValue&&FightManager.Instance!=null&&FightManager.Instance.fightType!=FightType.Win&&FightManager.Instance.fightType!=FightType.Escape&&
                 FightManager.Instance.fightType!=FightType.Loss&&FightPlayer.Instance?.Status!=null&&RoleTable.Instance?.Career?.scriptExecutor is ScriptExecutor c&&ReferenceEquals(c.Self,FightPlayer.Instance.Status))
@@ -277,6 +283,9 @@ namespace Aura.Core.Combat.Careers
         private void End(Active a){a.RecordDeck?.Reset();active.Remove(a.Rule.Spec.Career);a.Ended=true;EventCenter.Instance?.Clear(a);}
         internal void Close()
         {
+            cards.BeginPaidPrelude=null;
+            cards.HasPaidPrelude=null;
+            cards.NativePaidActionCancelled-=CancelPaidAction;
             scopes.Changed-=OpeningScope;cards.NativeActionPaid-=SealPaidOpening;openingWindows.Clear();
             cards.CheckGeneratedSource=null;cards.OnGenerated=null;openingHands.Clear();openingHandOperations.Clear();
             cards.RecordPayment-=ConfirmOpeningPaid;openingClosedAtHost.Clear();openingEnemies.Clear();

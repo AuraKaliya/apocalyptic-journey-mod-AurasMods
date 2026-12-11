@@ -24,7 +24,7 @@ namespace Aura.Core.Companions
         {
             internal string Id="",Source="",Attachment="",AttachmentSource="";
             internal int Price;
-            internal bool Retain,Burn,Ouroboros,Recycle;
+            internal bool Retain,Burn,Ouroboros,Recycle,Passive;
             internal bool NativeProgram,Prepared,Unavailable,Combo,UsesClock;
             internal string? CareerProgramVersion;
             internal long InitializedAt=-1;
@@ -39,6 +39,7 @@ namespace Aura.Core.Companions
         private sealed class RoleDeck
         {
             internal string Owner="",Fingerprint="",Token="";
+            internal readonly HashSet<string> Members=new(StringComparer.Ordinal);
             internal readonly List<RoleDeckCard> Draw=new(),Hand=new(),Discard=new();
             internal readonly List<RoleDeckCard> Unresolved=new();
             internal int MaxEnergy,Energy,Shuffle,Round;
@@ -131,8 +132,9 @@ namespace Aura.Core.Companions
             card.Retain=tags.Contains("Retain")||tags.Contains("Retained")||tags.Contains("Froze");card.Burn=tags.Contains("Burnout");
             card.Ouroboros=tags.Contains("Ouroboros");card.Recycle=tags.Contains("Recycle");
             card.NativeProgram=safe;
-            return !safe&&card.Use.Count==0||string.IsNullOrWhiteSpace(row.GetValueOrDefault("UseScript"))&&
-                (attach.Length==0||string.IsNullOrWhiteSpace(gm.GetOne(DataType.EnchTag,attach)?.GetValueOrDefault("UseScript")))?null:card;
+            card.Passive=!safe&&card.Use.Count==0||string.IsNullOrWhiteSpace(row.GetValueOrDefault("UseScript"))&&
+                (attach.Length==0||string.IsNullOrWhiteSpace(gm.GetOne(DataType.EnchTag,attach)?.GetValueOrDefault("UseScript")));
+            return card;
         }
         private RoleDeck FreezeRoleDeck(RoleTable role,RoleInput original,string fallback,string token)
         {
@@ -147,10 +149,11 @@ namespace Aura.Core.Companions
                 RoleDeckCard? card;try{card=ReadDeckCard(id,attachment??"",original.ClockCard);}catch{card=null;}
                 if(card?.UsesClock==true && original.Remaining.HasValue)deck.SkillTime[id]=original.Remaining.Value;
                 if(card!=null){card.VirtualId=Hash(token,item.InstanceID??"",Invariant(deck.Draw.Count));deck.Draw.Add(card);}
-                else log("event=companion.role-deck-excluded card="+id+" original="+item.InstanceID+" attachment="+attachment);
+                else Diag.For(log, "companion.role-deck-excluded")?.Write(("card", id), ("original", item.InstanceID), ("attachment", attachment));
             }
-            if(deck.Draw.Count==0)deck.Draw.Add(ReadDeckCard(fallback,"")??throw new InvalidOperationException("没有可独立执行的原牌，基础行动原件也不可用。"));
+            if(deck.Draw.All(c=>c.Passive))deck.Draw.Add(ReadDeckCard(fallback,"")??throw new InvalidOperationException("没有可独立执行的原牌，基础行动原件也不可用。"));
             foreach(var card in deck.Draw.Where(c=>c.VirtualId.Length==0))card.VirtualId=Hash(token,"fallback",card.Id);
+            deck.Members.UnionWith(deck.Draw.Select(c=>c.VirtualId));
             deck.Fingerprint=Hash(deck.Draw.Select(c=>Hash(c.Id,c.Source,c.Attachment,c.AttachmentSource,c.CareerProgramVersion??"")).ToArray());
             ShuffleRole(deck);return deck;
         }

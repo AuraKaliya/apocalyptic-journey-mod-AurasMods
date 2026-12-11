@@ -122,6 +122,6 @@ internal sealed partial class NativeModes
             if(FightManager.Instance!=null&&FightCardManager.Instance.CardTags.TryGetValue(card,out var battleTags))battleTags.Add(rule.AcquiredTag);
         }
         if(!Matches(card,OwnedCard,Stamp(identity,card)))card.Vars[OwnedCard]=Stamp(identity,card);
-        affixDirty=true;World.Log("event=mode.expedition-card-acquired player="+owner.Id+" card="+card.InstanceID+" tag="+rule.AcquiredTag);
+        affixDirty=true;Diag.For(World.Log, "mode.expedition-card-acquired")?.Write(("player", owner.Id), ("card", card.InstanceID), ("tag", rule.AcquiredTag));
     }
 }

@@ -172,7 +172,7 @@ namespace Aura.Core.Adventure.Modes
                     SameSource(DataType.EnchTag);var target=Item(s.Instance);
                     if(role.enchasedDict.ContainsKey(target.InstanceID))throw new InvalidOperationException("原卡已有附魔。");
                     var enchant=new OpeningAsset{Definition=s.Definition,Instance=new Guid(s.Id.Substring(0,32)).ToString()}.Create(DataType.EnchTag);
-                    role.enchasedDict[target.InstanceID]=enchant;s.Native=new[]{target.data["Id"],enchant.InstanceID};break;
+                    NativeEnchantmentBindings.Attach(role,target.InstanceID,enchant);s.Native=new[]{target.data["Id"],enchant.InstanceID};break;
                 case ExpeditionEffect.GiveGold:
                     int before=role.Money,multiplier=role.MoneyMultiplier;
                     string money=ExpeditionApproval.MoneyMark(s.Id);

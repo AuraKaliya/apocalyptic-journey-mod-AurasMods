@@ -18,6 +18,14 @@ namespace Aura.Core.Hosting.Modules
         private static ModuleRound? current;
 
         public static void Activate(string runtimeId, int generation, string[] successfulRoots, Action<string> log)
+            => ActivateWithDiagnostics(runtimeId,generation,successfulRoots,log,Array.Empty<string[]>());
+
+        public static void ObserveBootstrap(string runtimeId,int generation,string[] entry)
+        {
+            if (current?.RuntimeId == runtimeId && current.Generation == generation) current.ObserveBootstrap(entry);
+        }
+
+        public static void ActivateWithDiagnostics(string runtimeId, int generation, string[] successfulRoots, Action<string> log, string[][] startup)
         {
             if (successfulRoots == null) throw new ArgumentNullException(nameof(successfulRoots));
             var roots = (string[])successfulRoots.Clone();
@@ -34,7 +42,7 @@ namespace Aura.Core.Hosting.Modules
                 current = new ModuleRound(runtimeId, generation, Assemblies);
                 try
                 {
-                    current.Start(roots, write);
+                    current.Start(roots, write, startup:startup);
                 }
                 catch
                 {

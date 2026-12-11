@@ -299,7 +299,7 @@ internal sealed partial class PersonalMarketService : IDisposable
         var data=new Dictionary<string,string>();
         if(!NetworkServer.active || authority==null || !authority.Scope.Equals(scope))return data;
         try{var offer=Own(authority,member);if(offer!=null)data["own"]=JsonConvert.SerializeObject(offer);}
-        catch(Exception error){log("event=market.offer-pending player="+member+" reason="+error.GetBaseException().Message);}
+        catch(Exception error){Diag.For(log, "market.offer-pending")?.Write(("player", member), ("reason", error.GetBaseException()));}
         return data;
     }
     private void Receive(ScopeRef scope,IReadOnlyDictionary<string,string?> delta)
@@ -353,7 +353,7 @@ internal sealed partial class PersonalMarketService : IDisposable
         return action.Key.StartsWith("Sale",StringComparison.Ordinal)?ClickSale(local,action.Key):ClickTrade(local,action.Key);
     }
     internal bool Waiting=>Current(local) && dismissed.Length==0;
-    internal void Log(Exception error)=>log("event=market.native-pending reason="+error.GetBaseException().Message);
+    internal void Log(Exception error)=>Diag.For(log, "market.native-pending")?.Write(("reason", error.GetBaseException()));
     public void Dispose()
     {
         CloseSales();CloseTrades();scopes.Released-=Release;network.MembershipChanged-=Membership;network.Ticked-=PrepareArrivals;projection.Dispose();route?.Dispose();route=null;markets.Clear();local=authority=null;replica=null;

@@ -59,13 +59,15 @@ namespace Aura.Core.Combat.Careers
                         if(supplied.HasValue)
                         {
                             career.Vars[dst]=Math.Max(source.Minimum,Math.Min(source.Maximum,supplied.Value)).ToString(CultureInfo.InvariantCulture);
-                            host.log("event=career.counter-migrated provider="+rule.Provider+" career="+native+" owner="+pair.Key+" field="+source.Field);
+                            Diag.For(host.log, "career.counter-migrated")?.Write(
+                                ("provider", rule.Provider), ("career", native), ("owner", pair.Key),
+                                ("field", source.Field));
                         }
                         career.Vars.Remove(problem);
                     }
                     catch(Exception e)
                     {
-                        career.Vars[problem]="unreadable";host.log("event=career.counter-unreadable owner="+pair.Key+" field="+source.Field+" reason="+e.GetBaseException().Message);
+                        career.Vars[problem]="unreadable";Diag.For(host.log, "career.counter-unreadable")?.Write(("owner", pair.Key), ("field", source.Field), ("reason", e.GetBaseException()));
                     }
                 }
             }

@@ -64,7 +64,9 @@ internal sealed partial class CompanionProjectionService
                 if(subject==null)continue;
                 string holder=NativeIntentOwner(subject),stamp=SchoolStamp(actor,subject);
                 if(stamp.Length==0||!network.CurrentMembership.Members.Contains(holder))
-                {log("event=companion.training-vitals-unavailable actor="+actor.Unit.InstanceId+" target="+subject.InstanceId+" batch="+number+" reason=OriginalHolder");continue;}
+                {Diag.For(log, "companion.training-vitals-unavailable")?.Write(
+                    ("actor", actor.Unit.InstanceId), ("target", subject.InstanceId), ("batch", number),
+                    ("reason", "OriginalHolder"));continue;}
                 var request=new SchoolQuery{Room=room,Generation=roomGeneration,Member=holder,Actor=actor.Unit.InstanceId,Token=actor.Data.Token,
                     Term=deck.School.Term,Target=subject.InstanceId,Stamp=stamp,Batch=number,Field=field};
                 request.Id=request.Key();batch.Questions[request.Id]=request;
@@ -81,7 +83,9 @@ internal sealed partial class CompanionProjectionService
         }
         batch.Sealed=true;network.ProjectionsChanged();
         foreach(var q in batch.Questions.Values.Where(q=>!batch.Answers.TryGetValue(q.Id,out var v)||v.State!="Observed"))
-            log("event=companion.training-vitals-unavailable actor="+q.Actor+" target="+q.Target+" field="+q.Field+" order="+q.Id+" batch="+number);
+            Diag.For(log, "companion.training-vitals-unavailable")?.Write(
+                ("actor", q.Actor), ("target", q.Target), ("field", q.Field),
+                ("order", q.Id), ("batch", number));
     }
     private SchoolVital? OriginalSchoolVital(Actor actor,StatusManager original)
     {

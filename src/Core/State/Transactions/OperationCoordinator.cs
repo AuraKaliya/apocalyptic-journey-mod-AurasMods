@@ -24,7 +24,7 @@ namespace Aura.Core.State.Transactions
         internal OperationCoordinator(string dataRoot, Action<string> log, Action<OperationId, int>? afterDurableWrite = null)
         {
             this.log = log ?? throw new ArgumentNullException(nameof(log));
-            journal = new OperationJournal(dataRoot, Log, afterDurableWrite);
+            journal = new OperationJournal(dataRoot, log, afterDurableWrite);
         }
 
         internal void RecoverAuthorized(SessionAccess access)
@@ -46,12 +46,6 @@ namespace Aura.Core.State.Transactions
         internal bool FilePending(string relative)
         {
             lock (gate) return journal.HasReservations(new[] {relative},string.Empty);
-        }
-
-        private void Log(string message)
-        {
-            try { log(message.Replace("\r", "\\r").Replace("\n", "\\n")); }
-            catch (Exception) { /* Logging does not change a committed outcome. */ }
         }
 
         private sealed class Entry
@@ -149,6 +143,8 @@ namespace Aura.Core.State.Transactions
                             previous.Parent == request.Parent?.Value && access.CanRead(new OwnerRef(previous.ActorKind,previous.Actor));
                         if (!mayReplay && !Owns(access, previous)) return Result<OperationStart>.Failure(CoreErrorCode.NotAuthorized, "Intent belongs to another module.");
                         if (previous.Fingerprint != hash) return Result<OperationStart>.Failure(CoreErrorCode.Conflict, "This intent already has another request: " + id);
+                        Diag.For(log,"operation.reused")?.Write(("operation",id),("provider",previous.Provider),
+                            ("module",previous.Module),("scope",request.Scope.InstanceId),("status",previous.Status));
                         return Result<OperationStart>.Success(new OperationStart(new OperationId(id), null));
                     }
                     var write = access.CheckWrite(request.Scope);
@@ -173,7 +169,9 @@ namespace Aura.Core.State.Transactions
                     foreach (var item in request.ExpectedRevisions) record.ExpectedRevisions.Add(item.Key, item.Value);
                     var entry = new Entry(record, access, request.Scope);
                     entries.Add(id, entry);
-                    Log("event=operation.accepted operation=" + id + " parent=" + record.Parent + " provider=" + record.Provider + " scope=" + record.Scope);
+                    Diag.For(log, "operation.accepted")?.Write(
+                        ("operation", id), ("parent", record.Parent), ("provider", record.Provider),
+                        ("scope", request.Scope.InstanceId), ("scopeKind",request.Scope.Kind), ("module",record.Module), ("actor",record.Actor), ("kind",record.Kind));
                     return Result<OperationStart>.Success(new OperationStart(new OperationId(id), new WriteToken(this, entry, access)));
                 }
             }

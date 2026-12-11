@@ -1,4 +1,6 @@
 using System;
+using Aura.Core.Api.GUI;
+using Aura.Core.Presentation;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -21,7 +23,8 @@ namespace Aura.Core.Adventure.Modes
         private readonly IViewApi views;
         private readonly IChoiceApi choices;
         private readonly string dataRoot;
-        private ViewRegistration? launcher,panel;
+        private ViewRegistration? panel;
+        private string offered="";
         private readonly Dictionary<string,Action> actions=new Dictionary<string,Action>(StringComparer.Ordinal);
         private readonly List<string> cards=new List<string>(),blessings=new List<string>();
         private readonly int[] origins=new int[4];
@@ -33,32 +36,34 @@ namespace Aura.Core.Adventure.Modes
         {this.world=world;this.api=api;this.views=views;this.choices=choices;this.dataRoot=dataRoot;}
         internal void Attach()
         {
-            var a=views.RegisterView(new ViewDefinition("ModeOpeningEntry","1",ScopeKind.Adventure,
-                new MountSpec(ViewSurface.Map,new ViewRect(.015f,.18f,.17f,.25f))),ctx=>
-            {
-                var plan=world.WantsOpening(ctx.Scope);
-                return plan?new ViewComponent("Open",ComponentKind.Button,"开局整备"):Hidden();
-            },(ctx,_)=>Open(ctx.Scope));
-            if(!a.IsSuccess)throw new InvalidOperationException(a.Error.Message);launcher=a.Value;
+            var a=((IGuiSource)views).Gui.Register(new GuiMapEntry("ModeOpeningEntry","继续整备","",10,
+                _=>new GuiEntryState("继续本人的开局整备"),GuiArea.MapAction),ctx=>Open(ctx.Scope),ctx=>world.ShowPreparation(ctx.Scope));
+            if(!a.IsSuccess)throw new InvalidOperationException(a.Error.Message);
             var b=views.RegisterView(new ViewDefinition("ModeOpeningPanel","1",ScopeKind.Adventure,
-                new MountSpec(ViewSurface.Overlay,new ViewRect(.13f,.08f,.86f,.92f)),capturesInput:true),Render,Click);
+                new MountSpec(ViewSurface.Overlay,new ViewRect(.13f,.08f,.86f,.92f)),GuiControls.MapTheme,GuiWindowKind.MapWindow,"Close"),Render,Click);
             if(!b.IsSuccess)throw new InvalidOperationException(b.Error.Message);panel=b.Value;
         }
         private static ViewComponent Hidden()=>new ViewComponent("Hidden",ComponentKind.Hidden);
         internal Result<Unit> Open(ScopeRef scope)
         {
             if(choices.HasPendingInput)return AdventureModeService.No(CoreErrorCode.Conflict,"请先完成当前选择。");
-            if(!world.WantsOpening(scope))return AdventureModeService.No(CoreErrorCode.SourceUnavailable,"本次模式没有开局整备。");
+            if(!world.LocalPreparationPending(scope))return AdventureModeService.No(CoreErrorCode.SourceUnavailable,"本次模式没有开局整备。");
             visible=scope;return panel==null?AdventureModeService.Ok():views.Refresh(panel);
+        }
+        internal void Offer(ScopeRef scope,string save,string member)
+        {
+            string identity=scope.InstanceId+"/"+save+"/"+member;
+            if(offered==identity||choices.HasPendingInput||Witch.UI.UIManager.Instance is not {} ui||NativeMapTopBar.Visible(ui)==null)return;
+            if(Open(scope).IsSuccess)offered=identity;
         }
         internal void Notice(string identity)
         {
+            if(visible.HasValue&&!world.ShowPreparation(visible.Value)){YieldToStory();return;}
             if(lastNotice==identity)return;lastNotice=identity;
-            if(launcher!=null)views.Refresh(launcher);
             if(visible.HasValue&&panel!=null)views.Refresh(panel);
         }
         internal void Close()
-        {visible=null;actions.Clear();key="";revision="";intent="";message="";lastNotice="";cards.Clear();blessings.Clear();Array.Clear(origins,0,origins.Length);}
+        {visible=null;offered="";actions.Clear();key="";revision="";intent="";message="";lastNotice="";cards.Clear();blessings.Clear();Array.Clear(origins,0,origins.Length);}
         internal bool CanShowStory => !choices.HasPendingInput;
         internal void YieldToStory()
         {
@@ -171,7 +176,17 @@ namespace Aura.Core.Adventure.Modes
                     });
                 }
                 if(form.Intent!=null)Label("原操作 "+form.Intent);
-                if(damaged)Button("ResetDraft","重新填写个人草稿",()=>{damaged=false;intent="";message="";Store();});
+                if(form.State==OpeningState.Editing)
+                {
+                    var invalid=cards.Except(form.Cards.Select(c=>c.Id)).Concat(blessings.Except(form.Blessings.Select(c=>c.Id))).Distinct().ToArray();
+                    if(invalid.Length>0)Label("以下选项已不可用，可移除后重新选择。");
+                    foreach(string id in invalid)Button("Discard"+actions.Count,"移除失效项　"+id,()=>{
+                        cards.RemoveAll(c=>c==id);blessings.RemoveAll(c=>c==id);step=page=0;Edit();
+                    });
+                    if(damaged)Button("ResetDraft","重新填写个人草稿",()=>{
+                        damaged=false;cards.Clear();blessings.Clear();Array.Clear(origins,0,origins.Length);step=page=0;Edit();
+                    });
+                }
             }
             if(message.Length>0)Label(message);
             Button("Refresh","重新读取状态",()=>{});

@@ -89,7 +89,9 @@ internal sealed partial class FamiliarSelectionService
         if(!OriginalAttacker(batch))
         {
             counter.Last=fact.Seq;batch.Settled.Add(plan);
-            log("event=familiar.attack-unavailable original="+fact.Id+" member="+fact.Player+" sequence="+fact.Seq+" result=OriginalBodyEnded");return;
+            Diag.For(log, "familiar.attack-unavailable")?.Write(
+                ("original", fact.Id), ("member", fact.Player), ("sequence", fact.Seq),
+                ("result", "OriginalBodyEnded"));return;
         }
         var choice=StatusChoice(f,batch.Owner);if(choice?.Training==null)return;
         if(!choice.Training.TryGetValue(plan,out var digest))
@@ -113,7 +115,10 @@ internal sealed partial class FamiliarSelectionService
         var delivery=new AttackDelivery();
         delivery.Next=AttackSteps(batch,choice,load,effects,before,after,delivery).GetEnumerator();
         counter.Count=after;batch.Delivery.Add(plan,delivery);
-        log("event=familiar.attack-settlements original="+fact.Id+" player="+fact.Player+" plan="+plan+" sequence="+fact.Seq+" before="+before+" after="+after+" health="+fact.Health);
+        Diag.For(log, "familiar.attack-settlements")?.Write(
+            ("original", fact.Id), ("player", fact.Player), ("plan", plan),
+            ("sequence", fact.Seq), ("before", before), ("after", after),
+            ("health", fact.Health));
         AdvanceDelivery(batch,plan,delivery,counter);
     }
     private static IEnumerable<(AttackTarget? Target,AttackRule Rule,string Trait,string Order,int Amount)> AttackSteps(AttackBatch batch,
@@ -155,7 +160,7 @@ internal sealed partial class FamiliarSelectionService
             if(!attackHealthRequests.TryGetValue((batch.Fight.Scope,job.Reading),out var query))return;
             if(!query.Settled&&OriginalAttacker(batch)&&DateTime.UtcNow<query.Until)return;
             job.Health=query.Settled?query.Health:-1;
-            log("event=familiar.original-attack-health original="+batch.Fact.Id+" order="+job.Reading+" value="+job.Health);
+            Diag.For(log, "familiar.original-attack-health")?.Write(("original", batch.Fact.Id), ("order", job.Reading), ("value", job.Health));
             attackHealthRequests.Remove((batch.Fight.Scope,job.Reading));job.Reading="";network.ProjectionsChanged();
         }
         int quota=0;
@@ -189,7 +194,9 @@ internal sealed partial class FamiliarSelectionService
     {
         if(amount<=0)return;
         if(!b.Targets.TryGetValue(t.Primary,out var enemy)||!AttackTargetOpen(b,t,enemy))
-        {log("event=familiar.attack-unavailable order="+order+" original="+b.Fact.Id+" target="+t.Instance+" reason=OriginalTargetEnded");return;}
+        {Diag.For(log, "familiar.attack-unavailable")?.Write(
+            ("order", order), ("original", b.Fact.Id), ("target", t.Instance),
+            ("reason", "OriginalTargetEnded"));return;}
         if(b.Local==null)
         {
             var e=b.Fact;var permit=new EchoPermit{Id=order,Primary=t.Primary,Member=e.Player,Enemy=t.Instance,Birth=t.Birth,Room=e.Room,Members=e.Members,
@@ -209,8 +216,10 @@ internal sealed partial class FamiliarSelectionService
         finally
         {
             generatedEchoDepth--;script.Object=targets;script.status=status;script.Target=previous;
-            log("event=familiar.attack-step order="+order+" original="+b.Fact.Id+" target="+t.Instance+" amount="+amount+
-                " healthBefore="+life+" healthAfter="+enemy.CurHp+" shieldBefore="+shield+" shieldAfter="+enemy.Defend);
+            Diag.For(log, "familiar.attack-step")?.Write(
+                ("order", order), ("original", b.Fact.Id), ("target", t.Instance),
+                ("amount", amount), ("healthBefore", life), ("healthAfter", enemy.CurHp),
+                ("shieldBefore", shield), ("shieldAfter", enemy.Defend));
         }
     }
 }

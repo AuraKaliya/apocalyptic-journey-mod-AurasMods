@@ -40,7 +40,7 @@ internal sealed partial class MediaService
         if(top.Length==1){lastDirectorConflict="";return lastDirector=top[0];}
         if(lastDirector!=null&&!options.Contains(lastDirector))lastDirector=null;
         string conflict=string.Join(",",top.Select(r=>r.Id+"@"+r.Revision))+" retained="+(lastDirector?.Id??"none");
-        if(conflict!=lastDirectorConflict){lastDirectorConflict=conflict;log("event=presentation.battle-opening-conflict "+conflict);}
+        if(conflict!=lastDirectorConflict){lastDirectorConflict=conflict;Diag.For(log,"presentation.battle-opening-conflict")?.Write(("detail",conflict));}
         return lastDirector;
     }
     private void DropDirector(string id,SessionAccess holder)

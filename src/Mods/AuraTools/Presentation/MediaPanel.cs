@@ -1,3 +1,4 @@
+using Aura.Core.Api.GUI;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -36,14 +37,16 @@ namespace AuraTools.Presentation
                 new PresentationDefinition("HouseScore","小屋音乐 · 第一首",PresentationSlot.BattleMusic,"*",PresentationAssets.NativeMusic("HouseBGM",0))};
             foreach(var offering in offerings){var add=media.RegisterPresentation(offering);if(!add.IsSuccess)return Result<Unit>.Failure(add.Error);}
             var window=views.RegisterView(new ViewDefinition("MediaSettings","1",ScopeKind.Runtime,
-                new MountSpec(ViewSurface.Overlay,new ViewRect(.12f,.09f,.88f,.90f)),capturesInput:true),Render,Click);
+                new MountSpec(ViewSurface.SettingsDetail,ViewRect.Fill),GuiControls.SettingsTheme,GuiWindowKind.Native),Render,Click);
             if(!window.IsSuccess)return Result<Unit>.Failure(window.Error);panel=window.Value;registrations.Add(panel);
-            foreach(var surface in new[]{ViewSurface.Menu,ViewSurface.Settings,ViewSurface.Lobby})
+            var gui=((IGuiSource)views).Gui;
+            foreach(var item in new (string Id,string Title,PresentationSlot? Slot)[]{
+                ("Media","全部音画资源",null),("Media.Frame","卡框与牌底",PresentationSlot.CardFrame),("Media.Skin","立绘与皮肤",PresentationSlot.RoleSkin),
+                ("Media.Sound","音乐与音效",PresentationSlot.BattleMusic),("Media.Scene","演出资源",PresentationSlot.SkillScene)})
             {
-                var entry=views.RegisterView(new ViewDefinition("OpenMedia"+surface,"1",ScopeKind.Runtime,
-                        new MountSpec(surface,new ViewRect(.50f,.025f,.68f,.085f))),
-                    _=>new ViewComponent("Open",ComponentKind.Button,"音画与演出"),(_,__)=>Open());
-                if(!entry.IsSuccess)return Result<Unit>.Failure(entry.Error);registrations.Add(entry.Value);
+                var entry=gui.Register(new GuiEntry(item.Id,item.Title,GuiArea.Settings,_=>{Clear();views.Refresh(panel);},inlineDetail:true,settingsView:"MediaSettings"),
+                    _=>Open(item.Slot));
+                if(!entry.IsSuccess)return Result<Unit>.Failure(entry.Error);
             }
             var observing=scopes.Observe(c=>{if(open.HasValue&&c.Kind==ScopeChangeKind.Closed&&open.Value.Equals(c.Scope)){Clear();if(panel!=null)views.Refresh(panel);}});
             if(!observing.IsSuccess)return Result<Unit>.Failure(observing.Error);watch=observing.Value;return Result<Unit>.Success(Unit.Value);
@@ -56,10 +59,10 @@ namespace AuraTools.Presentation
             var lobby=scopes.Find(ScopeKind.Lobby,runtime,OwnerRef.System);
             return lobby.IsSuccess&&lobby.Value.Count==1?lobby.Value[0]:runtime;
         }
-        private Result<Unit> Open()
+        private Result<Unit> Open(PresentationSlot? initial)
         {
             Clear();if(!scopes.HasLocalPlayer)return Result<Unit>.Failure(CoreErrorCode.NotAuthorized,"请先选择本机玩家档案。");
-            open=Context();viewer=scopes.LocalPlayer;
+            open=Context();viewer=scopes.LocalPlayer;Select(initial);
             if(choices.HasPendingInput){var read=choices.OpenReadOnly(open.Value);if(!read.IsSuccess){Clear();return Result<Unit>.Failure(read.Error);}readOnly=read.Value;}
             var changes=media.ObserveRecent(open.Value,items=>{
                 roomShows=items.Where(item=>item.Audience==PresentationAudience.Unified).ToArray();
@@ -162,7 +165,7 @@ namespace AuraTools.Presentation
                 }
                 Button("Back","返回音画分类",()=>Select(null));
             }
-            if(message.Length>0)Label(message);Button("Close","关闭",Clear);
+            if(message.Length>0)Label(message);Button("Close","返回分类",()=>((IGuiSettingsDirectory)((IGuiSource)views).Gui).ReturnFromTool());
             return new ViewComponent("MediaRoot",ComponentKind.Column,children:new[]{new ViewComponent("MediaRows",ComponentKind.Scroll,children:rows)});
         }
         private void Write(PresentationChoices previous,string? option)

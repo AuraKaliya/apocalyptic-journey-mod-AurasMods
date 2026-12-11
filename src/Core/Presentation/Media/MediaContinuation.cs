@@ -58,7 +58,7 @@ namespace Aura.Core.Presentation.Media
                     else{row.Status=PresentationStepStatus.Failed;row.Reason=result.Error.Message;}
                 }
                 catch(Exception ex){row.Status=PresentationStepStatus.Failed;row.Reason=ex.GetBaseException().Message;}
-                log("event=presentation.story-step id="+row.Id+" op="+row.Operation+" status="+row.Status);
+                Diag.For(log, "presentation.story-step")?.Write(("id", row.Id), ("operation", row.Operation), ("status", row.Status));
             }
         }
     }

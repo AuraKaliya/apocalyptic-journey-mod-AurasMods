@@ -101,7 +101,7 @@ internal sealed partial class CompanionProjectionService
                 DeploySignature=source.Signature,RecallSignature=recall.Signature};
             localCarries[(battle,selected.DeploymentRule)]=new LocalCarry{Offer=offer,Fight=f,Epoch=f.TempVarsMap,Role=role};
             battleCardSources[(battle,source.Signature)]=source.Spec;battleCardSources[(battle,recall.Signature)]=recall.Spec;
-        }catch(Exception ex){log("event=companion.entry-card-unavailable rule="+selected.DeploymentRule+" reason="+ex.GetBaseException().Message);}
+        }catch(Exception ex){Diag.For(log, "companion.entry-card-unavailable")?.Write(("rule", selected.DeploymentRule), ("reason", ex.GetBaseException()));}
     }
     private bool ActualCarryOwner(ScopeRef b,LocalCarry local)
     {
@@ -132,7 +132,7 @@ internal sealed partial class CompanionProjectionService
                 Notice=new CarryNotice{Token=st.Operation.Value,Owner=c.Player.Id,Room=room,Membership=roomGeneration,Source=p.Load.Rule,Phase=CarryPhase.Deploy,Serial=1,Signature=p.DeploySignature}};
             seat.Notice.Physical=CarryPhysical(seat.Notice);carrySeats.Add((c.Scope,c.Player.Id,p.Load.Rule),seat);
             battleCardSources[(c.Scope,p.DeploySignature)]=a.Spec;battleCardSources[(c.Scope,p.RecallSignature)]=r.Spec;
-            dirty=true;log("event=companion.entry-card-offered player="+c.Player.Id+" original="+p.Load.Individual+" token="+seat.Notice.Token);
+            dirty=true;Diag.For(log, "companion.entry-card-offered")?.Write(("player", c.Player.Id), ("original", p.Load.Individual), ("token", seat.Notice.Token));
         });
         return write.IsSuccess?Result<string>.Success("{}"):Result<string>.Failure(write.Error);
     }

@@ -52,7 +52,7 @@ internal sealed partial class FamiliarSelectionService
         remoteCounters.Remove(s);
         foreach(var k in originalCounterBodies.Keys.Where(k=>k.Scope.Equals(s)).ToArray())originalCounterBodies.Remove(k);
         foreach(var k in waitingCounterStatus.Keys.Where(k=>k.Scope.Equals(s)).ToArray())
-        {waitingCounterStatus.Remove(k);log("event=familiar.counter-status-unavailable order="+k.Id+" reason=OriginalBattleEnded");}
+        {waitingCounterStatus.Remove(k);Diag.For(log, "familiar.counter-status-unavailable")?.Write(("order", k.Id), ("reason", "OriginalBattleEnded"));}
         foreach(var k in displayCounters.Keys.Where(k=>k.Scope.Equals(s)).ToArray())displayCounters.Remove(k);
         shownCounterStatus.RemoveWhere(k=>k.Scope.Equals(s));
         if(s.Kind==ScopeKind.Adventure){counterTicket=null;counterTicketKey="";}
@@ -107,7 +107,10 @@ internal sealed partial class FamiliarSelectionService
         {
             var role=save.roleTable[r.Player];next.Stage="Done";next.Confirmation=r.Proposal();next.Snapshot=RawCounter(role,CounterMarker(r.Field))!;
             ArchiveCounter(next,true);SaveCounter(save,next,role);OfferCounterStatus(next);
-            log("event=familiar.counter-saved original="+r.Original+" step="+r.Step+" order="+r.Id+" owner="+r.Player+" authorized="+r.Amount+" base="+r.Before+" result="+r.After+" current="+RawCounter(role,r.Field));
+            Diag.For(log, "familiar.counter-saved")?.Write(
+                ("original", r.Original), ("step", r.Step), ("order", r.Id),
+                ("owner", r.Player), ("authorized", r.Amount), ("base", r.Before),
+                ("result", r.After), ("current", RawCounter(role,r.Field)));
             return;
         }
         next.Before=p.Before;next.Prior=p.Prior;next.Site=p.Site;next.Authorization=checked(r.Authorization+1);next.After=(int)Math.Min(int.MaxValue,(long)OriginalCount(p.Before)+r.Amount);

@@ -48,7 +48,7 @@ namespace Aura.Core.Combat.Careers
             else if(state.MirrorCaught&&mirror!=state.LastMirror)
             {
                 state.Amount=Math.Max(0,Math.Min(state.NativeLimit,mirror));
-                log("event=career.owner-status-native original="+state.Anchor+" player="+state.Subject+" actual="+state.Amount);
+                Diag.For(log, "career.owner-status-native")?.Write(("original", state.Anchor), ("player", state.Subject), ("actual", state.Amount));
             }
             state.LastMirror=mirror;return state.Amount;
         }
@@ -88,7 +88,9 @@ namespace Aura.Core.Combat.Careers
             var native=PlayerBody(scope,sender);
             if(native!=null&&benefits.TryGetValue((scope,report.Anchor),out var fact))
                 ObserveOwnerMirror(state,native.Buffs.FirstOrDefault(b=>b.Id==fact.OwnerStatus)?.Level??0);
-            log("event=career.owner-status-confirmed original="+report.Anchor+" player="+sender+" revision="+report.Revision+" actual="+report.Amount);
+            Diag.For(log, "career.owner-status-confirmed")?.Write(
+                ("original", report.Anchor), ("player", sender), ("revision", report.Revision),
+                ("actual", report.Amount));
         }
         private WitnessedOwnerStatus TrackOwnerStatus(ScopeRef scope,Benefit benefit,IStatusManager actual)
         {
@@ -107,7 +109,7 @@ namespace Aura.Core.Combat.Careers
                 if(witness.Revision==0||witness.Amount!=observed){witness.Amount=observed;witness.Revision++;witness.Retry=0;}
                 return true;
             }
-            catch(Exception e){log("event=career.owner-observation-unavailable original="+witness.Anchor+" reason="+e.GetBaseException().Message);return false;}
+            catch(Exception e){Diag.For(log, "career.owner-observation-unavailable")?.Write(("original", witness.Anchor), ("reason", e.GetBaseException()));return false;}
         }
         private void FreezeOwnerObservations(ScopeRef scope,string play)
         {
@@ -126,7 +128,7 @@ namespace Aura.Core.Combat.Careers
             }
             actionOwnerFrames[(scope,scopes.LocalPlayer.Id,play)]=frame;
             var packet=reports.Count==0?null:JsonConvert.SerializeObject(reports);
-            if(packet?.Length>8192){log("event=career.owner-proof-unavailable action="+play+" reason=registered-status-observations-exceed-wire-limit");packet=null;}
+            if(packet?.Length>8192){Diag.For(log, "career.owner-proof-unavailable")?.Write(("action", play), ("reason", "registered-status-observations-exceed-wire-limit"));packet=null;}
             frozenOwnerObservations[(scope,play)]=packet;
         }
         private void ReceiveOriginalStatuses(ScopeRef scope,OwnerRef actor,string play,string packet)
@@ -150,7 +152,7 @@ namespace Aura.Core.Combat.Careers
                     original.Values[(row.Career,row.Buff)]=row.Amount;
                 }
             }
-            catch(JsonException e){log("event=career.owner-proof-invalid member="+actor.Id+" reason="+e.Message);}
+            catch(JsonException e){Diag.For(log, "career.owner-proof-invalid")?.Write(("member", actor.Id), ("reason", e));}
             actionOwnerFrames[key]=original;
         }
         private static bool ReadOwnerLimit(string buff,out int maximum)
@@ -175,7 +177,7 @@ namespace Aura.Core.Combat.Careers
                     var result=commands.GetNetworkResult(row.Ticket);
                     if(!result.IsSuccess||result.Value.Status==OperationStatus.Accepted)continue;
                     if(result.Value.Status==OperationStatus.Committed)row.Confirmed=Math.Max(row.Confirmed,row.Sent);
-                    else log("event=career.owner-observation-refused original="+row.Anchor+" revision="+row.Sent+" reason="+result.Value.Error?.Message);
+                    else Diag.For(log, "career.owner-observation-refused")?.Write(("original", row.Anchor), ("revision", row.Sent), ("reason", result.Value.Error?.Message));
                     row.Ticket=null;
                 }
                 if(row.Confirmed>=row.Revision)continue;

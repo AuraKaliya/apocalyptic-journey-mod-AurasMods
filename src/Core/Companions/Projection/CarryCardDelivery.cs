@@ -136,9 +136,10 @@ internal sealed partial class CompanionProjectionService
                 raw.data=fields;raw.Vars["Aura.Companion.Carry"]=notice.Token;raw.Vars["TotalExCost"]=deploy?Invariant(notice.Cost):"0";
                 local.Physical=raw;n.RegisterIssuedOriginal(raw,notice.Physical);ui.CreateCardItem(raw);
                 var actual=n.Read(authority.LocalPlayer).Find(notice.Physical);
-                log("event=companion.entry-card-delivered owner="+notice.Owner+" rule="+notice.Source+" individual="+local.Offer.Load.Individual+
-                    " receipt="+notice.Receipt+" phase="+notice.Phase+" original="+notice.Physical+" exchanges="+notice.Exchanges+" extra="+notice.Cost+
-                    " zone="+(actual?.Zone.ToString()??"pending-native-entry"));
+                Diag.For(log, "companion.entry-card-delivered")?.Write(
+                    ("owner", notice.Owner), ("rule", notice.Source), ("individual", local.Offer.Load.Individual),
+                    ("receipt", notice.Receipt), ("phase", notice.Phase), ("original", notice.Physical),
+                    ("exchanges", notice.Exchanges), ("extra", notice.Cost), ("zone", (actual?.Zone.ToString()??"pending-native-entry")));
             }
             catch(Exception e){RoleIssue(notice.Token,"原发牌回调结果待核："+e.GetBaseException().Message);}
             }
@@ -152,7 +153,7 @@ internal sealed partial class CompanionProjectionService
         if(local==null)return;
         local.Paying="";
         if(receipt.Status==OperationStatus.Rejected||receipt.Status==OperationStatus.Cancelled)
-        {local.Refund=proof.Physical;log("event=companion.entry-card-refund-pending original="+proof.Physical+" source="+attempted.Play);}
+        {local.Refund=proof.Physical;Diag.For(log, "companion.entry-card-refund-pending")?.Write(("original", proof.Physical), ("source", attempted.Play));}
         if(receipt.Status==OperationStatus.NeedsReconciliation){local.Closed=true;RoleIssue(proof.Token,"原行动已发生部分效果，等待对账。");}
     }
     private void RefundCarryCard(ScopeRef battle,LocalCarry local,CarryNotice n,NativeCombatCards native)
@@ -178,6 +179,6 @@ internal sealed partial class CompanionProjectionService
         }
         var report=api.GetHandEntry(battle,authority.LocalPlayer,begin.Value.Operation);local.Refund="";
         var returned=report.IsSuccess?report.Value.Lines.FirstOrDefault(x=>x.InstanceId==n.Physical):null;
-        log("event=companion.entry-card-refund original="+n.Physical+" outcome="+returned?.Outcome+" zone="+returned?.Destination);
+        Diag.For(log, "companion.entry-card-refund")?.Write(("original", n.Physical), ("outcome", returned?.Outcome), ("zone", returned?.Destination));
     }
 }

@@ -92,7 +92,7 @@ namespace Aura.Core.Companions.Collection
         }
         private void Tip(string message)
         {
-            log("event=capture.player-feedback message="+message);
+            Diag.For(log, "capture.player-feedback")?.Write(("message", message));
             if(enabled&&UIManager.Instance!=null)UIManager.Instance.ShowTip(message);
         }
     }

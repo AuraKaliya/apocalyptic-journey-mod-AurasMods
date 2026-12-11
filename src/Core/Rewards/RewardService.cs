@@ -54,7 +54,10 @@ namespace Aura.Core.Rewards
             if (plan==null || grants==null) return null;
             if (!(reward.Surface is IRewardGrantSource source)) throw new InvalidOperationException("Native reward account is unavailable.");
             var record=grants.Begin(source.Account,reward,entry,provider,module,operation,plan);
-            Log($"event=reward.grant-prepared scope={reward.Scope.InstanceId} operation={operation} save={record.Save} receiver={record.Player} entry={entry} kind={record.Kind} instance={record.Instance} walletBefore={record.Before} expectedWallet={record.Expected}");
+            Diag.For(Log, "reward.grant-prepared")?.Write(
+                ("scope", reward.Scope.InstanceId), ("operation", operation), ("save", record.Save),
+                ("receiver", record.Player), ("entry", entry), ("kind", record.Kind),
+                ("instance", record.Instance), ("walletBefore", record.Before), ("expectedWallet", record.Expected));
             JourneyOrder?.Invoke("Reward",record.Operation,record.Player,record.Kind.ToString(),record.NativeId??record.Entry);
             return record;
         }
@@ -63,7 +66,9 @@ namespace Aura.Core.Rewards
             if (record==null) return;
             grants!.Complete(((IRewardGrantSource)reward.Surface).Account,record);
             if(JourneyNotice!=null&&JournalResult(new OperationId(record.Operation)) is RewardGrantReceipt fact)JourneyNotice(fact);
-            Log($"event=reward.grant-observed scope={reward.Scope.InstanceId} operation={record.Operation} entry={record.Entry} receiver={record.Player}");
+            Diag.For(Log, "reward.grant-observed")?.Write(
+                ("scope", reward.Scope.InstanceId), ("operation", record.Operation), ("entry", record.Entry),
+                ("receiver", record.Player));
         }
         internal void CloseScope(ScopeRef scope)
         {
@@ -84,7 +89,9 @@ namespace Aura.Core.Rewards
             if (rewards.TryGetValue(scope,out var existing)) return existing;
             var reward = new RewardLedger(surface,scope,adventure,battle,origin,mode,note);
             rewards.Add(scope,reward);
-            Log($"event=reward.open scope={scope.InstanceId} adventure={adventure.InstanceId} battle={battle?.InstanceId} receiver={scope.Owner.Id} source={origin} mode={mode}");
+            Diag.For(Log, "reward.open")?.Write(
+                ("scope", scope.InstanceId), ("adventure", adventure.InstanceId), ("battle", battle?.InstanceId),
+                ("receiver", scope.Owner.Id), ("source", origin), ("mode", mode));
             return reward;
         }
         internal void End(RewardLedger reward)
@@ -118,7 +125,9 @@ namespace Aura.Core.Rewards
             reward.Ready = true;
             if (reward.Origin == RewardOrigin.Unattributed)
             {
-                Log($"event=reward.observed scope={reward.Scope.InstanceId} source=Unattributed rows={reward.Rows.Count} untracked={reward.UntrackedButtons}");
+                Diag.For(Log, "reward.observed")?.Write(
+                    ("scope", reward.Scope.InstanceId), ("source", "Unattributed"), ("rows", reward.Rows.Count),
+                    ("untracked", reward.UntrackedButtons));
                 return;
             }
             var start = Start(reward,"ready","BattleRewards.EntriesReady");
@@ -130,7 +139,9 @@ namespace Aura.Core.Rewards
             void Reject(string provider,CoreError error,IEnumerable<string>? entries = null)
             {
                 rejected.Add(provider);
-                Log($"event=reward.edit-rejected scope={reward.Scope.InstanceId} provider={provider} entries={string.Join(",",entries ?? error.RelatedIds)} code={error.Code} reason={error.Message}");
+                Diag.For(Log, "reward.edit-rejected")?.Write(
+                    ("scope", reward.Scope.InstanceId), ("provider", provider), ("entries", string.Join(",",entries ?? error.RelatedIds)),
+                    ("code", error.Code), ("reason", error.Message));
             }
             var sets = frame.Transform(BattleRewardPoints.EditEntries,() => baseline,(p,e) => Reject(p.Value,e));
             if (sets.IsSuccess)
@@ -153,7 +164,8 @@ namespace Aura.Core.Rewards
                 foreach (var conflict in touched.GroupBy(x => x.Entry,StringComparer.Ordinal).Where(g => g.Count() > 1))
                 {
                     foreach (var item in conflict) rejected.Add(item.Provider);
-                    Log($"event=reward.edit-conflict scope={reward.Scope.InstanceId} entry={conflict.Key} providers={string.Join(",",conflict.Select(x => x.Provider))}");
+                    Diag.For(Log, "reward.edit-conflict")?.Write(
+                        ("scope", reward.Scope.InstanceId), ("entry", conflict.Key), ("providers", string.Join(",",conflict.Select(x => x.Provider))));
                 }
                 var accepted = plans.Where(p => !rejected.Contains(p.Provider)).ToArray();
                 if (accepted.Length > 0)
@@ -176,7 +188,9 @@ namespace Aura.Core.Rewards
             var receipt = commands.Commit(tx);
             if (!receipt.IsSuccess || receipt.Value.Status != OperationStatus.Committed) return;
             var snapshot = reward.Snapshot();
-            Log($"event=reward.entries-ready scope={reward.Scope.InstanceId} operation={tx.Operation} origin={reward.Origin} revision={reward.Version} rows={snapshot.Entries.Count}");
+            Diag.For(Log, "reward.entries-ready")?.Write(
+                ("scope", reward.Scope.InstanceId), ("operation", tx.Operation), ("origin", reward.Origin),
+                ("revision", reward.Version), ("rows", snapshot.Entries.Count));
             readyDispatch.Add(frame.Operation,reward);
             try
             {
@@ -227,7 +241,8 @@ namespace Aura.Core.Rewards
             if (!step.IsSuccess) { commands.Cancel(tx,CancelReason.PrerequisiteLost); Failure(reward,"claim",step.Error); return false; }
             var result = commands.Commit(tx);
             if (!result.IsSuccess || result.Value.Status != OperationStatus.Committed)
-            { Log("event=reward.claim-rejected scope=" + reward.Scope.InstanceId + " reason=" + (result.IsSuccess ? result.Value.Reason : result.Error.Message)); return false; }
+            { Diag.For(Log, "reward.claim-rejected")?.Write(
+                ("scope", reward.Scope.InstanceId), ("reason", (result.IsSuccess ? result.Value.Reason : result.Error.Message))); return false; }
             return true;
         }
         internal void NativeRefresh(RewardLedger reward,RewardRow row)
@@ -244,7 +259,9 @@ namespace Aura.Core.Rewards
         {
             if (reward.Closing || !ReferenceEquals(reward.Find(row.Id),row) || row.State != RewardEntryState.Choosing) return;
             row.Candidates = (string[])ids.Clone(); row.LastDrawFailure = null; reward.Changed(row);
-            Log($"event=reward.candidates scope={reward.Scope.InstanceId} entry={row.Id} revision={row.Version} remaining={row.Refreshes} ids={string.Join(",",ids)}");
+            Diag.For(Log, "reward.candidates")?.Write(
+                ("scope", reward.Scope.InstanceId), ("entry", row.Id), ("revision", row.Version),
+                ("remaining", row.Refreshes), ("ids", string.Join(",",ids)));
         }
         internal void ObserveNativeSelect(RewardLedger reward,RewardRow row,string id)
         {
@@ -256,7 +273,7 @@ namespace Aura.Core.Rewards
         {
             if (row.State != RewardEntryState.Choosing || reward.Closing) return;
             row.State = RewardEntryState.Abandoned; reward.Changed(row);
-            Log($"event=reward.abandoned scope={reward.Scope.InstanceId} entry={row.Id} revision={row.Version}");
+            Diag.For(Log, "reward.abandoned")?.Write(("scope", reward.Scope.InstanceId), ("entry", row.Id), ("revision", row.Version));
         }
         private void PublishClaim(RewardLedger reward,RewardRow row,string? nativeId)
         {
@@ -266,13 +283,15 @@ namespace Aura.Core.Rewards
             var result = commands.Commit(start.Value.Transaction!);
             if (!result.IsSuccess || result.Value.Status != OperationStatus.Committed) return;
             var fact = new RewardClaimed(reward.Snapshot(),row.Id,nativeId);
-            Log($"event=reward.claimed scope={reward.Scope.InstanceId} entry={row.Id} provider={row.Provider} native={nativeId} operation={result.Value.Operation}");
+            Diag.For(Log, "reward.claimed")?.Write(
+                ("scope", reward.Scope.InstanceId), ("entry", row.Id), ("provider", row.Provider),
+                ("native", nativeId), ("operation", result.Value.Operation));
             var steps = frame.Append(BattleRewardPoints.Claimed,() => fact,result.Value,operations.RunChild);
             if (!steps.IsSuccess) Failure(reward,"after-claim",steps.Error);
         }
         private Result<OperationStart> Start(RewardLedger reward,string id,string kind) =>
             commands.BeginOperation(new OperationRequest(reward.Scope,id,reward.Scope.Owner,kind));
         private void Failure(RewardLedger reward,string kind,CoreError error) =>
-            Log($"event=reward.{kind}-rejected scope={reward.Scope.InstanceId} code={error.Code} reason={error.Message}");
+            Diag.For(Log, "reward." + kind + "-rejected")?.Write(("scope", reward.Scope.InstanceId), ("code", error.Code), ("reason", error.Message));
     }
 }

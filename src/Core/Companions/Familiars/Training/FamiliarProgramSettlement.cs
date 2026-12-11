@@ -45,8 +45,9 @@ internal sealed partial class FamiliarSelectionService
             var statuses=enemy.Body.GetBuffs();
             if(!NativeCompanions.IsRoleWriter(enemy.Body)||statuses==null||statuses.Any(b=>b?.buffConfig==null||!ReferenceEquals(b.buffConfig.status,enemy.Body)))
             {
-                log("event=familiar.status-program original="+original+" owner="+body.InstanceId+" round="+round+
-                    " enemy="+enemy.Body.InstanceId+" result=OriginalEnemyStatusesUnavailable");
+                Diag.For(log, "familiar.status-program")?.Write(
+                    ("original", original), ("owner", body.InstanceId), ("round", round),
+                    ("enemy", enemy.Body.InstanceId), ("result", "OriginalEnemyStatusesUnavailable"));
                 return;
             }
             snapshot.Add(statuses.Where(b=>b.buffConfig.Level>0&&OriginalNegative(b.buffConfig)&&!benefits.ContainsBattleField(b.buffConfig.BuffId))
@@ -105,7 +106,9 @@ internal sealed partial class FamiliarSelectionService
     }
     private void EndProgram(ProgramOpportunity w,string outcome)
     {
-        programWork.Remove(w);log("event=familiar.status-program original="+w.Id+" owner="+w.Owner.Member+" round="+w.Round+" result="+outcome);
+        programWork.Remove(w);Diag.For(log, "familiar.status-program")?.Write(
+            ("original", w.Id), ("owner", w.Owner.Member), ("round", w.Round),
+            ("result", outcome));
     }
     private void PumpPrograms()
     {
@@ -139,7 +142,9 @@ internal sealed partial class FamiliarSelectionService
                 var receiver=benefits.CaptureBenefitBody(scope,w.Owner.Member,spec.Plan);
                 if(receiver==null||!ReferenceEquals(receiver.Body,w.Body)||!benefits.DeliverStatus(receiver,id,run.Amount,run.Id,v))continue;
                 w.Terminals.Add(run.Id);
-                log("event=familiar.owner-status-authorized original="+w.Id+" item="+run.Id+" owner="+w.Owner.Member+" status="+id+" amount="+run.Amount);
+                Diag.For(log, "familiar.owner-status-authorized")?.Write(
+                    ("original", w.Id), ("item", run.Id), ("owner", w.Owner.Member),
+                    ("status", id), ("amount", run.Amount));
                 continue;
             }
             w.Terminals.Add(run.Id);
@@ -153,8 +158,10 @@ internal sealed partial class FamiliarSelectionService
                 int before=target.GetBuff(id)?.buffConfig.Level??0;string outcome="NeedsReconciliation";
                 try{if(target.AddBuff(id,run.Amount)!=null)outcome="Applied";}
                 catch(Exception error){Report(w.Owner.Member,"original enemy status "+run.Id+" "+error.GetBaseException().Message);}
-                finally{log("event=familiar.original-enemy-status original="+w.Id+" item="+run.Id+" part="+i+" target="+target.InstanceId+
-                    " birth="+w.TargetStamp+" status="+id+" before="+before+" actual="+(target.GetBuff(id)?.buffConfig.Level??0)+" result="+outcome);}
+                finally{Diag.For(log, "familiar.original-enemy-status")?.Write(
+                    ("original", w.Id), ("item", run.Id), ("part", i),
+                    ("target", target.InstanceId), ("birth", w.TargetStamp), ("status", id),
+                    ("before", before), ("actual", (target.GetBuff(id)?.buffConfig.Level??0)), ("result", outcome));}
             }
         }
         if(w.Terminals.Count==w.Effects.Count)EndProgram(w,"Settled");

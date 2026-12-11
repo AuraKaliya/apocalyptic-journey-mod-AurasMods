@@ -68,7 +68,7 @@ internal sealed partial class CompanionProjectionService
         }
         catch(Exception e)
         {
-            log("event=companion.element-unavailable action="+fact.ActionId+" reason="+e.GetBaseException().Message);
+            Diag.For(log, "companion.element-unavailable")?.Write(("action", fact.ActionId), ("reason", e.GetBaseException()));
             ConfirmExecutedIntent(scope,fact,plan,"NeedsReconciliation");
         }
     }
@@ -78,7 +78,9 @@ internal sealed partial class CompanionProjectionService
         elementRuns.Remove((run.Scope,run.Key));
         if(run.Current.Length!=0){elementIssued.Remove((run.Scope,run.Current));elementInbox.Remove((run.Scope,run.Current));}
         run.Steps.Dispose();dirty=true;
-        log("event=companion.element-result action="+run.Fact.ActionId+" plan="+run.Key+" steps="+run.Number+" success="+ok+" reason="+reason);
+        Diag.For(log, "companion.element-result")?.Write(
+            ("action", run.Fact.ActionId), ("plan", run.Key), ("steps", run.Number),
+            ("success", ok), ("reason", reason));
         run.Done?.Invoke(ok,reason);network?.ProjectionsChanged();
     }
     private void ServeElements(ScopeRef scope)
@@ -143,8 +145,11 @@ internal sealed partial class CompanionProjectionService
                     RoleBody(w.Target) is StatusManager pictured&&Alive(pictured)&&OriginalTargetStamp(origin.Actor,pictured).Length==0)continue;
                 answer=new ElementResult{Id=w.Id,State="NeedsReconciliation",Reason="已受理的原生步骤正在结算。"};elementLocalReceipts.Add(pair.Key,answer);
                 try{ApplyElement(scope,w,answer);}catch(Exception e){answer.State="NeedsReconciliation";answer.Reason=e.GetBaseException().Message;}
-                log("event=companion.element-owner action="+w.Action+" job="+w.Job+" step="+w.Number+" method="+w.Method+
-                    " target="+w.Target+" writer="+w.Writer+" result="+answer.State+" before="+answer.Before+" after="+answer.After+" reason="+answer.Reason);
+                Diag.For(log, "companion.element-owner")?.Write(
+                    ("action", w.Action), ("job", w.Job), ("step", w.Number),
+                    ("method", w.Method), ("target", w.Target), ("writer", w.Writer),
+                    ("result", answer.State), ("before", answer.Before), ("after", answer.After),
+                    ("reason", answer.Reason));
             }
             if(scopes.IsAuthority){if(!elementReplies.ContainsKey(pair.Key)){elementReplies[pair.Key]=answer;progressed=true;}continue;}
             if(sender==null)continue;

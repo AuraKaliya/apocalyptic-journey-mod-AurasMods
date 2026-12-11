@@ -73,8 +73,11 @@ namespace Aura.Core.Adventure.Modes
         internal void WritePayment(EndingPayment p)
         {
             AtomicFileStore.Write(PaymentPath(p.Player,p.Operation),AtomicFileStore.Utf8(JsonConvert.SerializeObject(p,Formatting.None)));
-            Log("event=mode.settlement run="+p.Run+" player="+p.Player+" operation="+p.Operation+" ending="+p.Ending+" status="+p.Status+
-                " coins="+p.Coins+" score="+p.Score+" before="+p.Before.Money+"/"+p.Before.Truth+"/"+p.Before.Runs+" after="+p.After.Money+"/"+p.After.Truth+"/"+p.After.Runs+" reason="+p.Reason);
+            Diag.For(Log, "mode.settlement")?.Write(
+                ("run", p.Run), ("player", p.Player), ("operation", p.Operation),
+                ("ending", p.Ending), ("status", p.Status), ("coins", p.Coins),
+                ("score", p.Score), ("before", p.Before.Money + "/" + p.Before.Truth + "/" + p.Before.Runs), ("after", p.After.Money + "/" + p.After.Truth + "/" + p.After.Runs),
+                ("reason", p.Reason));
         }
     }
     internal sealed partial class NativeModes
@@ -219,7 +222,7 @@ namespace Aura.Core.Adventure.Modes
             if(h==null||p==null||!ReferenceEquals(h.payingScreen,__instance))return;
             try
             {
-                if(p.Status!="Completed")h.World.Log("event=mode.settlement-resume-required operation="+p.Operation+" reason="+p.Status);
+                if(p.Status!="Completed")Diag.For(h.World.Log, "mode.settlement-resume-required")?.Write(("operation", p.Operation), ("reason", p.Status));
             }
             catch(Exception ex){h.FinaleError(ex);}
             finally{h.paying=null;h.payingScreen=null;h.originalSelection=null;h.executingReturn=false;}

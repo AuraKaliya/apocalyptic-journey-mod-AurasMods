@@ -246,7 +246,8 @@ namespace Aura.Core.Settings
             return Result<SettingSnapshot>.Success(new SettingSnapshot(key,spec?.Title??(string)saved!["title"]!,spec?.Kind??(SettingValueKind)(int)saved!["kind"]!,
                 writer,new Revision(Version(body,key)),chosen,spec?.DefaultJson,effective,source,spec!=null,usable,canEdit&&authority&&access.IsProfileReady,
                 spec?.Choices,spec?.Minimum,spec?.Maximum,spec?.NativeResource,SettingTargets.For(key,writer,scope,access.LocalPlayer),declaration?.Revision??default,spec?.ResourceKinds,
-                effective!=null&&spec?.Kind==SettingValueKind.Resource?MediaKind(access,(string)OperationJournal.Parse(effective)!,scope):null));
+                effective!=null&&spec?.Kind==SettingValueKind.Resource?MediaKind(access,(string)OperationJournal.Parse(effective)!,scope):null)
+                {CanRequestHostChange=access.IsProfileReady&&GuestMayRequest(spec,scope)});
         }
         private static CoreError Stale(string key,long actual) => new CoreError(CoreErrorCode.StaleRevision,"The setting changed after it was displayed.","revision",actual,new[]{key});
     }

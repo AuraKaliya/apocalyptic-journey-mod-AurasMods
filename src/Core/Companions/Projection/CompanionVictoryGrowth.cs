@@ -38,7 +38,7 @@ internal sealed partial class CompanionProjectionService
     private readonly Dictionary<string,long> failedPartyReads=new(StringComparer.Ordinal);
     private readonly HashSet<(string Save,string Operation)> paidParties=new();
     private long nextGrowth;
-    internal void GrowthIssue(Exception e)=>log("event=companion.growth-pending reason="+e.GetBaseException().Message);
+    internal void GrowthIssue(Exception e)=>Diag.For(log, "companion.growth-pending")?.Write(("reason", e.GetBaseException()));
 
     private string PartyPath(GrowthParty p)=>Path.Combine(GrowthDirectory(p.Member,p.Save,"party"),Hash(p.Local,p.Rule).Substring(0,18)+".json");
     private static string PartySeal(GrowthParty p)=>Hash(JsonConvert.SerializeObject(p,Formatting.None));
@@ -71,7 +71,7 @@ internal sealed partial class CompanionProjectionService
             if(string.IsNullOrEmpty(id)||party.Originals.Any(x=>x.Id==id))continue;
             var settled=doc.Settled(id!);if(!settled.IsSuccess)continue;
             var source=ReadGrowth(settled.Value,id!,rule);
-            if(!source.IsSuccess){log("event=companion.growth-unavailable individual="+id+" reason="+source.Error.Message);continue;}
+            if(!source.IsSuccess){Diag.For(log, "companion.growth-unavailable")?.Write(("individual", id), ("reason", source.Error.Message));continue;}
             party.Originals.Add(new OriginalGrowth{Id=id!,Capture=(string)settled.Value["capture"]!,Profile=source.Value.Profile,Aptitude=source.Value.Aptitude});
         }
         if(party.Originals.Count==0)return;
@@ -149,7 +149,7 @@ internal sealed partial class CompanionProjectionService
         if(paidParties.Contains((win.Save,intent))||!writtenParties.Contains((p.Save,p.Member,p.Local,p.Rule)))return;
         if(authority==null||authority.LocalPlayer.Id!=win.Member||!string.Equals(p.Member,win.Member,StringComparison.Ordinal))return;
         var opened=collections!.DevelopmentFile(authority,p.Collection,false);
-        if(!opened.IsSuccess){log("event=companion.growth-pending operation="+intent+" reason="+opened.Error.Message);return;}
+        if(!opened.IsSuccess){Diag.For(log, "companion.growth-pending")?.Write(("operation", intent), ("reason", opened.Error.Message));return;}
         int reward=p.Rewards[Math.Min(p.Rewards.Length,win.Rarity)-1];
         var args=new JArray(win.Save,win.Encounter,win.Member,win.Local,win.Anchor,win.Rarity,p.Signature,PartySeal(p));
         var receipt=opened.Value.ChangeDevelopment(p.Collection,authority.Provider.Value,authority.Module.Value,intent,"victory-growth",args,doc=>
@@ -181,9 +181,11 @@ internal sealed partial class CompanionProjectionService
             }
             return Result<(string,long,long)>.Success((p.Selected,doc.Revision,checked(doc.Revision+1)));
         });
-        if(receipt.IsSuccess){paidParties.Add((win.Save,intent));log("event=companion.growth-applied operation="+intent+" player="+p.Member+
-            " encounter="+win.Encounter+" original="+p.Local+" members="+p.Originals.Count+" active="+p.Selected+" amount="+reward+" revision="+receipt.Value.FileRevision.Value);}
-        else log("event=companion.growth-pending operation="+intent+" reason="+receipt.Error.Message);
+        if(receipt.IsSuccess){paidParties.Add((win.Save,intent));Diag.For(log, "companion.growth-applied")?.Write(
+            ("operation", intent), ("player", p.Member), ("encounter", win.Encounter),
+            ("original", p.Local), ("members", p.Originals.Count), ("active", p.Selected),
+            ("amount", reward), ("revision", receipt.Value.FileRevision.Value));}
+        else Diag.For(log, "companion.growth-pending")?.Write(("operation", intent), ("reason", receipt.Error.Message));
     }
     private void CloseGrowth(ScopeRef scope)
     {liveEncounters.Remove(scope);originalGrowthFields.Remove(scope);growthTickets.Remove(scope);growthJoined.Remove(scope);}

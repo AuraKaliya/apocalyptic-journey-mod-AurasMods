@@ -65,7 +65,7 @@ namespace Aura.Core.Records
                 Hook("RefreshBgmSourceVolumes",Type.EmptyTypes,null,nameof(GainOrStop));
                 Ready=true;
             }
-            catch(Exception ex){harmony.UnpatchAll(PatchId);log("event=records.audio-unavailable reason="+ex.GetBaseException().Message);}
+            catch(Exception ex){harmony.UnpatchAll(PatchId);Diag.For(log, "records.audio-unavailable")?.Write(("reason", ex.GetBaseException()));}
         }
         private void Hook(string name,Type[] args,string? before=null,string? after=null,string? finish=null)
         {
@@ -114,7 +114,7 @@ namespace Aura.Core.Records
                 var source=media.MusicSource(__instance,__originalMethod.Name);
                 __state=!__0||source==null||source.clip==null||!source.isPlaying;
             }
-            catch(Exception ex){media.log("event=records.audio-query-unavailable reason="+ex.GetBaseException().Message);}
+            catch(Exception ex){Diag.For(media.log, "records.audio-query-unavailable")?.Write(("reason", ex.GetBaseException()));}
         }
         private static void MusicAfter(AudioManager __instance,bool __state,MethodBase __originalMethod)=>current?.Observe(()=>
         {
@@ -181,7 +181,7 @@ namespace Aura.Core.Records
         }
         private void Observe(Action read)
         {
-            try{read();}catch(Exception ex){log("event=records.audio-observation-failed reason="+ex.GetBaseException().Message);}
+            try{read();}catch(Exception ex){Diag.For(log, "records.audio-observation-failed")?.Write(("reason", ex.GetBaseException()));}
         }
         public void Dispose()
         {if(ReferenceEquals(current,this)){current=null;context=null;harmony.UnpatchAll(PatchId);}buses.Clear();}

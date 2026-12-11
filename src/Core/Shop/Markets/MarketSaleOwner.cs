@@ -79,14 +79,14 @@ internal sealed partial class PersonalMarketService
                     }
                     catch(InvalidDataException error)
                     {
-                        log("event=market.sale-cancelled player="+member+" operation="+o.Id+" reason="+error.Message);
+                        Diag.For(log, "market.sale-cancelled")?.Write(("player", member), ("operation", o.Id), ("reason", error));
                         journal.Cancelled=true;StoreLocal(o,journal);Report("cancel");return;
                     }
                     journal.Vars=new SortedDictionary<string,string>(item.Vars,StringComparer.Ordinal);
                     journal.Data=new SortedDictionary<string,string>(item.data,StringComparer.Ordinal);journal.MoveStarted=true;StoreLocal(o,journal);
                     bool AlreadyPlaced()=>o.Unequip&&role.WithoutArmedRelicList.Contains(item)&&o.After(role);
                     try{MarketSale.Collection(role,o.Location).Remove(item);}
-                    catch(Exception error)when(o.RemovedFromOwner(role)||AlreadyPlaced()){log("event=market.removed-listener operation="+o.Id+" reason="+error.GetBaseException().Message);}
+                    catch(Exception error)when(o.RemovedFromOwner(role)||AlreadyPlaced()){Diag.For(log, "market.removed-listener")?.Write(("operation", o.Id), ("reason", error.GetBaseException()));}
                     if(!o.RemovedFromOwner(role)&&!AlreadyPlaced())throw new InvalidDataException("原移出回调后物件并未处于预期位置。");
                     journal.Removed=true;StoreLocal(o,journal);
                     if(AlreadyPlaced()){journal.PlacementStarted=true;journal.Moved=true;StoreLocal(o,journal);}
@@ -156,7 +156,7 @@ internal sealed partial class PersonalMarketService
                 catch(Exception error)when(observed)
                 {
                     journal.ListenerError=error.GetBaseException().GetType().Name;
-                    log("event=market.credited-listener operation="+o.Id+" reason="+error.GetBaseException().Message);
+                    Diag.For(log, "market.credited-listener")?.Write(("operation", o.Id), ("reason", error.GetBaseException()));
                 }
                 if(!observed||!ReferenceEquals(role,RoleTable.Instance)||host.LocalPlayer.Id!=o.Player||!CurrentSale(view))
                     throw new InvalidDataException("原币值通知或随后的原角色实值尚未取得。");
@@ -191,9 +191,9 @@ internal sealed partial class PersonalMarketService
         try
         {
             if(o.Unequip){role.IsMoveOn=true;role.WithoutArmedRelicList.Add(item);}
-            else role.enchasedDict.Remove(o.Physical);
+            else NativeEnchantmentBindings.ForgetMapping(role,o.Physical);
         }
-        catch(Exception error)when(o.After(role)){log("event=market.placed-listener operation="+o.Id+" reason="+error.GetBaseException().Message);}
+        catch(Exception error)when(o.After(role)){Diag.For(log, "market.placed-listener")?.Write(("operation", o.Id), ("reason", error.GetBaseException()));}
         finally{if(o.Unequip)role.IsMoveOn=originalFlag;}
         if(!o.After(role))throw new InvalidDataException("原实物的去向或附魔仍需核对。");
         state.Moved=true;StoreLocal(o,state);

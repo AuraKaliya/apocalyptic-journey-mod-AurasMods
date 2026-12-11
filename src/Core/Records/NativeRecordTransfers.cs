@@ -31,7 +31,7 @@ namespace Aura.Core.Records
                 patches.Patch(execute,prefix:new HarmonyMethod(typeof(NativeRecordTransfers),nameof(Entering)),
                     finalizer:new HarmonyMethod(typeof(NativeRecordTransfers),nameof(Leaving)));
             }
-            catch(Exception ex){log("event=records.native-transfer-unavailable reason="+ex.GetBaseException().Message);}
+            catch(Exception ex){Diag.For(log, "records.native-transfer-unavailable")?.Write(("reason", ex.GetBaseException()));}
         }
         private static void Sending(string __0,string __1,string __2,string __3,ref byte[] __4,string[] __5)
         {
@@ -51,7 +51,7 @@ namespace Aura.Core.Records
                 if(originalLength>0)Buffer.BlockCopy(__4!,0,tagged,0,originalLength);
                 Buffer.BlockCopy(marker,0,tagged,originalLength,marker.Length);__4=tagged;
             }
-            catch(Exception ex){hooks.log("event=records.transfer-send-unavailable reason="+ex.GetBaseException().Message);}
+            catch(Exception ex){Diag.For(hooks.log, "records.transfer-send-unavailable")?.Write(("reason", ex.GetBaseException()));}
         }
         private static void Routed(string __0,string __1,string __2,string __3)
         {if(__0=="OnlineDamage")current?.owner.Routed(__2,__3,__1);}
@@ -66,7 +66,7 @@ namespace Aura.Core.Records
                 if(marker.StartsWith(Prefix,StringComparison.Ordinal))Current=hooks.owner.ReceiveNativeTransfer(marker.Substring(Prefix.Length),
                     __instance.SourceInstanceId,__instance.FromDataConfigId,__instance.InstanceId,__instance.ThisVars);
             }
-            catch(Exception ex){hooks.log("event=records.transfer-read-unavailable reason="+ex.GetBaseException().Message);}
+            catch(Exception ex){Diag.For(hooks.log, "records.transfer-read-unavailable")?.Write(("reason", ex.GetBaseException()));}
         }
         private static void Leaving(AdventureRecordService.Transfer? __state){Current=__state;}
         public void Dispose(){if(ReferenceEquals(current,this)){current=null;Current=null;patches.UnpatchAll(HookId);}}

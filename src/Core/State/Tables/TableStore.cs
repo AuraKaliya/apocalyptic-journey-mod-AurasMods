@@ -256,7 +256,7 @@ namespace Aura.Core.State.Tables
                     var next = new Cursor(binding, cell.Revision);
                     var visibleChanges = ids.Where(id => ViewChanged(previous, cell.Rows, id, fields)).ToArray();
                     try { using (ExecutionGuard.Restrict(access)) listener(new StateUpdate<TSnapshot>(StateUpdateKind.Committed, fresh.Value, new Cursor(binding, before), next, visibleChanges)); }
-                    catch (Exception ex) { store.log("event=state.observer-failed reason=" + ex.GetBaseException().Message); }
+                    catch (Exception ex) { Diag.For(store.log, "state.observer-failed")?.Write(("reason", ex.GetBaseException())); }
                 }, () => { lock (cell.Observers) cell.Observers.Remove(watch!); access.RemoveCleanup(watch!.Dispose); });
                 lock (cell.Observers) cell.Observers.Add(watch);
                 access.OnClose(watch.Dispose);

@@ -93,8 +93,11 @@ namespace Aura.Core.Api.Shop
         public IReadOnlyList<string> DefinitionIds { get; }
         internal ShopOption(string id,string title,IEnumerable<string> assets){Id=id;Title=title;DefinitionIds=Array.AsReadOnly(assets.ToArray());}
     }
+    /// <summary>What the original order can still do. A delivery already has a frozen selection.</summary>
+    public enum ShopContinuation { None, Reveal, ReconcilePayment, Choose, ResumeDelivery }
     public sealed class ShopReceipt
     {
+        public ShopContinuation Continuation {get;internal set;}
         public OperationId Operation { get; }
         public ShopTradeStatus Status { get; }
         public OwnerRef Actor { get; }

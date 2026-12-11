@@ -33,7 +33,6 @@ namespace Aura.Core.Companions
             public RoleInput? Role;
             public CarryPlay? Carry;
         }
-        private sealed class WithdrawRequest { public string Token=""; }
         private readonly Dictionary<(ScopeRef,string,string,string,string),Issued> issued=new Dictionary<(ScopeRef,string,string,string,string),Issued>();
         private sealed class Issued
         {
@@ -176,14 +175,17 @@ namespace Aura.Core.Companions
                     throw new InvalidOperationException("The native partner was not admitted to its original native execution seat.");
                 d.Preparing=false;d.Sequence++;Install(battle,live.Unit,d);var fact=Projection(actors[(battle,id)]);known[(battle,id,live.Unit.Generation)]=fact;created[(battle,operation)]=fact;
                 if(d.Individual.Length!=0)previousDeployment[(battle,player.Id,d.Individual)]=d.Fingerprint;
-                log("event=companion.deployed operation="+operation+" battle="+battle.InstanceId+" unit="+id+" generation="+live.Unit.Generation+" player="+player.Id+" individual="+d.Individual+" fingerprint="+d.Fingerprint+" previous="+d.Previous);
+                Diag.For(log, "companion.deployed")?.Write(
+                    ("operation", operation), ("battle", battle.InstanceId), ("unit", id),
+                    ("generation", live.Unit.Generation), ("player", player.Id), ("individual", d.Individual),
+                    ("fingerprint", d.Fingerprint), ("previous", d.Previous));
             }
             catch
             {
                 if(d.Preparing)
                 {
                     d.Preparing=false;d.Uncertain=true;d.Sequence++;
-                    log("event=companion.entry-unconfirmed operation="+operation+" unit="+d.Native+" owner="+player.Id);
+                    Diag.For(log, "companion.entry-unconfirmed")?.Write(("operation", operation), ("unit", d.Native), ("owner", player.Id));
                 }
                 throw;
             }
@@ -211,29 +213,10 @@ namespace Aura.Core.Companions
                 return w.network!.Bind(actor).SubmitNetworkAction(new NetworkActionRequest<DeployRequest>(w.commandPrefix+"Deploy",1,battle,intent,data.Value));
             });
             public Result<NetworkTicket> RequestWithdrawal(CombatUnitRef unit,string intent)
-            {
-                if(unit==null)return Fail<NetworkTicket>(CoreErrorCode.InvalidInput,"A unit is required.");
-                return Once(unit.Battle,intent,Hash("withdraw",unit.InstanceId,Invariant(unit.Generation)),()=>
-                {
-                    var found=w.Resolve(unit,false);if(!found.IsSuccess)return Result<NetworkTicket>.Failure(found.Error);
-                    if(found.Value.Data.Owner!=actor.LocalPlayer.Id)return Fail<NetworkTicket>(CoreErrorCode.NotAuthorized,"Only the original owner may withdraw this partner.");
-                    return w.network!.Bind(actor).SubmitNetworkAction(new NetworkActionRequest<WithdrawRequest>(w.commandPrefix+"Withdraw",1,unit.Battle,intent,new WithdrawRequest{Token=found.Value.Data.Token}));
-                });
-            }
+                =>Fail<NetworkTicket>(CoreErrorCode.UnsupportedBoundary,"当前未开放主动伙伴指令。收回由对应实牌或业务效果结算。");
         }
         private Result<Actor> ForToken(ScopeRef b,string token)=>Named(token)&&actors.Values.FirstOrDefault(a=>a.Unit.Battle.Equals(b)&&a.Data.Token==token&&!a.Data.Retired) is Actor a?Result<Actor>.Success(a):
             Fail<Actor>(CoreErrorCode.SourceUnavailable,"The original deployment has retired.");
-        private Result<Unit> CheckWithdrawal(NetworkActionContext<WithdrawRequest> c)
-        {
-            if(c.Payload==null)return Fail<Unit>(CoreErrorCode.InvalidInput,"Missing withdrawal.");
-            var found=ForToken(c.Scope,c.Payload.Token);if(!found.IsSuccess)return Result<Unit>.Failure(found.Error);
-            if(found.Value.Data.Owner!=c.Player.Id)return Fail<Unit>(CoreErrorCode.NotAuthorized,"The connected player does not own this projection.");
-            return CheckRelease(found.Value,CompanionExit.Withdrawn);
-        }
-        private Result<string> StageWithdrawal(IStagingContext stage,NetworkActionContext<WithdrawRequest> c)
-        {
-            var r=operations.StageNativeStep(authority!,stage,"companion/withdraw/"+c.Payload.Token,()=>CheckWithdrawal(c),()=>Remove(Require(ForToken(c.Scope,c.Payload.Token)),CompanionExit.Withdrawn));
-            return r.IsSuccess?Result<string>.Success(JsonConvert.SerializeObject(new{unit=c.Payload.Token})):Result<string>.Failure(r.Error);
-        }
+
     }
 }

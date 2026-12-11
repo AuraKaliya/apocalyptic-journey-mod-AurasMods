@@ -8,12 +8,18 @@ namespace Aura.Core.Replay;
 internal sealed class ReplaySceneTrack
 {
     private readonly Dictionary<string,RecordObservation[]> battles;
+    private readonly HashSet<string> basic;
+    internal bool Basic(string id)=>basic.Contains(id);
+    internal const string BasicReason="本场采用基础记录，仅提供战况摘要。";
     internal readonly Func<string,byte[]> Read;
     internal LegacyV17.V17Timeline? Historical {get;}
+    internal StructuredTrack? Structured {get;}
 
-    internal ReplaySceneTrack(RecordInfo record,IEnumerable<RecordObservation> observations,Func<string,byte[]> read,LegacyV17.V17Timeline? historical=null)
+    internal ReplaySceneTrack(RecordInfo record,IEnumerable<RecordObservation> observations,Func<string,byte[]> read,LegacyV17.V17Timeline? historical=null,StructuredTrack? structured=null)
     {
-        Read=read;Historical=historical;
+        Read=read;Historical=historical;Structured=structured;
+        basic=new HashSet<string>(observations.Where(o=>o.Kind==RecordObservationKind.RecordingPolicy&&o.Source=="Basic"&&
+            o.Player==record.Perspective&&o.AfterSequence<=record.LastSequence).Select(o=>o.BattleId),StringComparer.Ordinal);
         battles=observations.Where(o=>o.Kind==RecordObservationKind.NativeScene&&o.Player==record.Perspective&&o.AfterSequence<=record.LastSequence)
             .GroupBy(o=>o.BattleId,StringComparer.Ordinal).ToDictionary(g=>g.Key,g=>g.OrderBy(o=>o.PresentationMilliseconds)
             .ThenBy(o=>o.AfterSequence).ThenBy(o=>o.ObservedUtc,StringComparer.Ordinal).ThenBy(o=>o.Id,StringComparer.Ordinal).ToArray(),StringComparer.Ordinal);
@@ -65,6 +71,8 @@ internal sealed class ReplaySceneTrack
         var timeline=request.Timeline;
         long first=request.First,last=request.Last,start=request.Start,end=request.End;
         var segment=timeline.Segment(first)!;
+        if(Basic(segment.BattleId))return new[]{BasicReason};
+        if(Structured?.Has(segment.BattleId)==true)return Structured.Coverage(segment,first,last,start,end);
         var times=new SortedSet<long>{start,end};
         // The first frame is pinned to its requested step. A newer observation at
         // that same timestamp can be visible on the next tick, even without a new sample.

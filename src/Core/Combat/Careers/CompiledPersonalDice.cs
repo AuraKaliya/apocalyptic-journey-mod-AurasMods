@@ -38,7 +38,7 @@ internal sealed partial class CareerRuleService
     {
         var game=typeof(ScriptExecutor).Assembly.GetReferencedAssemblies().FirstOrDefault(a=>a.Name=="AllScripts");
         var root=game==null?null:Assembly.Load(game).GetType("AllScripts.AllScripts");
-        if(root==null){log("event=dice.compiled-source-unavailable");return;}
+        if(root==null){Diag.For(log, "dice.compiled-source-unavailable")?.Write();return;}
         var operands=new Dictionary<int,bool>();
         int hooked=0;
         foreach(var script in root.GetNestedTypes(BindingFlags.Public|BindingFlags.NonPublic))
@@ -58,7 +58,7 @@ internal sealed partial class CareerRuleService
             }
             hooked+=consumers.Length;
         }
-        log("event=dice.compiled-sources registered="+hooked);
+        Diag.For(log, "dice.compiled-sources")?.Write(("registered", hooked));
     }
 
     private static IEnumerable<Type> NestedScripts(Type current)

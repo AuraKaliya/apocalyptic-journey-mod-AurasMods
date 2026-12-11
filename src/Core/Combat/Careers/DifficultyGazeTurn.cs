@@ -86,7 +86,7 @@ internal sealed partial class CareerRuleService
             if(row==null||HardRowSignature(row)!=original.HardSource||!row.TryGetValue("MaxCount",out string limit)||
                 !int.TryParse(limit,out int maximum)||count>maximum||count>rule.Tiers.Count||
                 original.BuffSources[count-1].Length==0)
-            {log("event=difficulty.gain-source-unavailable hard="+rule.NativeDifficulty+" count="+count);continue;}
+            {Diag.For(log, "difficulty.gain-source-unavailable")?.Write(("hard", rule.NativeDifficulty), ("count", count));continue;}
             var tier=rule.Tiers[count-1];string source=original.BuffSources[count-1];
             var level=new GainTier{Source=original.Source,Tier=tier,BuffSource=source,
                 CostKey="Hard.Gain."+RankHash(original.Source.Provider,rule.LocalId,original.Source.Signature,
@@ -99,7 +99,7 @@ internal sealed partial class CareerRuleService
             string Key(GainTier t)=>t.Source.Provider+"/"+t.Source.Rule.LocalId;
             var seat=(turn.Seat.Battle,group.Key);
             var winner=group.Count()==1?group.First():gazeIncumbents.TryGetValue(seat,out var prior)?group.FirstOrDefault(t=>Key(t)==prior):null;
-            if(group.Count()>1)log("event=difficulty.gain-rule-conflict buff="+group.Key+" retained="+(winner==null?"none":Key(winner)));
+            if(group.Count()>1)Diag.For(log, "difficulty.gain-rule-conflict")?.Write(("buff", group.Key), ("retained", (winner==null?"none":Key(winner))));
             if(winner!=null){active.Add(winner);gazeIncumbents[seat]=Key(winner);}
             else gazeIncumbents.Remove(seat);
         }
@@ -134,7 +134,8 @@ internal sealed partial class CareerRuleService
                 {
                     if(!OriginalGaze(turn))return;
                     try{ApplyGazeGain(turn,level,physical);}
-                    catch(Exception error){log("event=difficulty.card-gain-unverified id="+physical+" hard="+level.Source.Rule.NativeDifficulty+" reason="+error.GetType().Name);}
+                    catch(Exception error){Diag.For(log, "difficulty.card-gain-unverified")?.Write(
+                        ("id", physical), ("hard", level.Source.Rule.NativeDifficulty), ("reason", error.GetType().Name));}
                 }
             }
         }
@@ -144,21 +145,23 @@ internal sealed partial class CareerRuleService
     {
         var body=turn.Seat.Body;var tier=level.Tier;
         if(HealingBonusSource(tier.Buff,body)!=level.BuffSource)
-        {log("event=difficulty.card-gain-unverified id="+physical+" reason=original-buff-source-changed");return;}
+        {Diag.For(log, "difficulty.card-gain-unverified")?.Write(("id", physical), ("reason", "original-buff-source-changed"));return;}
         int before=body.GetBuff(tier.Buff)?.buffConfig.Level??0;
         ObserveGazeNative(body,tier.Buff);
         var beforeItem=level.Physical;
         try{body.AddBuff(tier.Buff,1);}
-        catch(Exception error){log("event=difficulty.gain-callback-failed id="+physical+" reason="+error.GetType().Name);}
+        catch(Exception error){Diag.For(log, "difficulty.gain-callback-failed")?.Write(("id", physical), ("reason", error.GetType().Name));}
         int after=body.GetBuff(tier.Buff)?.buffConfig.Level??0;
         ObserveGazeNative(body,tier.Buff);
         if(level.Physical!=null&&(beforeItem==null||ReferenceEquals(beforeItem,level.Physical)))
             level.Owned=Math.Min(after,level.Owned+Math.Max(0,Math.Min(1,after-before)));
-        log("event=difficulty.card-gain player="+turn.Seat.Role.Id+" instance="+physical+" turn="+turn.Seat.Round+" before="+before+" after="+after);
+        Diag.For(log, "difficulty.card-gain")?.Write(
+            ("player", turn.Seat.Role.Id), ("instance", physical), ("turn", turn.Seat.Round),
+            ("before", before), ("after", after));
         if(!OriginalGaze(turn)||HealingBonusSource(tier.Buff,body)!=level.BuffSource)return;
         foreach(int threshold in tier.TemporaryCurseAt.OrderBy(i=>i))
             if(after>=threshold&&level.TriggeredCurses.Add(threshold))
-                try{AddGazeCurse(turn,level,threshold);}catch(Exception error){log("event=difficulty.curse-unavailable threshold="+threshold+" reason="+error.GetType().Name);}
+                try{AddGazeCurse(turn,level,threshold);}catch(Exception error){Diag.For(log, "difficulty.curse-unavailable")?.Write(("threshold", threshold), ("reason", error.GetType().Name));}
         if(tier.CostAt>0&&after>=tier.CostAt&&!level.CostDue)
         {level.CostDue=true;InstallGazePrice(turn,level);}
         if(tier.EndTurnAt>0&&after>=tier.EndTurnAt&&!level.EndRequested)
@@ -168,7 +171,7 @@ internal sealed partial class CareerRuleService
     {
         if(!level.CostDue||level.HasCost||!OriginalGaze(turn))return;
         try{ChangeGazePrice(turn,level,true);level.HasCost=true;}
-        catch(Exception error){if(level.CostAttempt<=1)log("event=difficulty.card-gain-price-pending reason="+error.GetType().Name);}
+        catch(Exception error){if(level.CostAttempt<=1)Diag.For(log, "difficulty.card-gain-price-pending")?.Write(("reason", error.GetType().Name));}
     }
     private void GazeNativeEnding(EndWindow w)
     {
@@ -189,7 +192,7 @@ internal sealed partial class CareerRuleService
                 foreach(var tier in ends)tier.EndFrame=-1;
                 turn.Seat.Fight.TurnEnd();
             }
-            catch(Exception error){log("event=difficulty.card-gain-unverified player="+turn.Seat.Role.Id+" reason="+error.GetType().Name);}
+            catch(Exception error){Diag.For(log, "difficulty.card-gain-unverified")?.Write(("player", turn.Seat.Role.Id), ("reason", error.GetType().Name));}
         }
     }
     private void EndGazeTurn(ScopeRef scope,StatusManager body,FightUnit moment)
@@ -216,7 +219,7 @@ internal sealed partial class CareerRuleService
     {
         if(!gazeTurns.TryGetValue(scope,out var turn))return;
         gazeTurns.Remove(scope);
-        if(turn.Pending.Count!=0)log("event=difficulty.card-gain-unverified reason=original-turn-ended pending="+turn.Pending.Count);
+        if(turn.Pending.Count!=0)Diag.For(log, "difficulty.card-gain-unverified")?.Write(("reason", "original-turn-ended"), ("pending", turn.Pending.Count));
         foreach(var level in turn.Active??Array.Empty<GainTier>())
         {
             try
@@ -228,7 +231,7 @@ internal sealed partial class CareerRuleService
                     ReferenceEquals(seat.Fight.TempVarsMap,seat.Epoch)&&ReferenceEquals(FightPlayer.Instance?.Status,seat.Body)&&HealingBonusSource(level.Tier.Buff,seat.Body)==level.BuffSource)
                     physical.Level=Math.Max(0,physical.Level-Math.Min(level.Owned,Math.Max(0,physical.Level)));
             }
-            catch(Exception error){log("event=difficulty.card-gain-release reason="+error.GetType().Name);}
+            catch(Exception error){Diag.For(log, "difficulty.card-gain-release")?.Write(("reason", error.GetType().Name));}
         }
     }
 }

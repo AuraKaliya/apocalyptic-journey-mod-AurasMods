@@ -7,7 +7,7 @@ using Aura.Core.Api.Operations;
 
 namespace Aura.Core.Api.Presentation
 {
-    public enum PresentationSlot { RoleSkin, CardArtwork, CardFrame, BattleMusic, CardSound, Voice, SkillScene, CardScene, MealScene, EventScene, ModeCover, ModeHighlight, BattlefieldBackdrop, MapNodeArtwork, BlessingIcon, BuffIcon, EnemyDictionaryIcon, CardMaterial }
+    public enum PresentationSlot { RoleSkin, CardArtwork, CardFrame, BattleMusic, CardSound, Voice, SkillScene, CardScene, MealScene, EventScene, ModeCover, ModeHighlight, BattlefieldBackdrop, MapNodeArtwork, BlessingIcon, BuffIcon, EnemyDictionaryIcon, CardMaterial, GuiEntryIcon }
     public enum BattlefieldMotif { None, Embers, Petals, Stars }
     /// <summary>Optional colors, geometry and particle limit attached to an individual published battlefield image.</summary>
     public sealed class BattlefieldAtmosphere

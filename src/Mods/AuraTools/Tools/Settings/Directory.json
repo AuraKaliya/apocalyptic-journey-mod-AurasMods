@@ -1,0 +1,50 @@
+{
+  "initial": "general",
+  "fallback": "content",
+  "categories": [
+    {"id":"general","title":"通用设置","icon":"settings","groups":[
+      {"id":"presets","title":"配置预设","items":[
+        {"key":"page:presets","title":"预设库","hint":"保存或载入个人配置。","terms":"导出 配置方案"},
+        {"key":"page:import","title":"导入预设","hint":"预览差异，选择要应用的设置。","terms":"旧预设 文件 导入"},
+        {"key":"field:AuraTools/Tools.Presets","title":"启用工具预设库"}]},
+      {"id":"sources","title":"内容来源","items":[
+        {"key":"page:sources","title":"来源查询","hint":"按名称或原生 ID 查看卡牌与资源来源。"},
+        {"key":"field:AuraTools/ListPublishedResources","title":"列出已发布资源","hint":"在来源页显示资源清单。"}]}
+    ]},
+    {"id":"adventure","title":"冒险工具","icon":"AuraTools/Gui.gameplay","groups":[
+      {"id":"map","title":"地图与奖励","items":[
+        {"key":"field:AuraTools/Tools.SafeBox","title":"显示保险箱工具入口","hint":"在冒险地图顶栏显示快捷按钮，点击打开游戏原生保险箱。","terms":"保险柜 SafeBox"},
+        {"key":"field:AuraTools/Tools.CardRefresh","title":"奖励候选刷新"}]},
+      {"id":"start","title":"开局与休整","items":[
+        {"key":"field:AuraTools/Tools.Feast"},{"key":"field:AuraTools/Tools.FeastLimit","title":"单批美餐上限"}]}
+    ]},
+    {"id":"wonder","title":"妙妙工具","icon":"AuraTools/Gui.starter-deck","groups":[
+      {"id":"opening","title":"开局配置","items":[{"key":"tool:AuraTools/OrdinaryStart","title":"自定义开局","hint":"提前配置世界推演新局的角色、使魔、卡牌和遗物。","terms":"个人开局 初始牌组 替换 遗物"},
+        {"key":"field:AuraTools/Tools.StarterDeck"},{"key":"field:AuraTools/Tools.RandomRole"},{"key":"field:AuraTools/Tools.Start.*"}]}
+    ]},
+    {"id":"battle","title":"战斗工具","icon":"AuraTools/Gui.damage-statistics","groups":[
+      {"id":"statistics","title":"贡献统计","items":[{"key":"field:AuraTools/Tools.Statistics","title":"本场贡献面板","terms":"本机 伤害 DPT"}]}
+    ]},
+    {"id":"records","title":"数据记录与回放","icon":"AuraTools/Gui.records","groups":[
+      {"id":"capture","title":"记录偏好","items":[{"key":"field:Core/Records.Detail","title":"战斗记录级别","hint":"从下一场战斗起生效。"},{"key":"field:Core/Records.*"}]},
+      {"id":"history","title":"查看记录","items":[
+        {"key":"tool:AuraTools/History","terms":"DPT 冒险 历史 战斗回放"},
+        {"key":"tool:AuraTools/BattleStatistics"},{"key":"tool:Core/ExpeditionExitHistory"},
+        {"key":"tool:AuraTools/SimulationSamples","terms":"战斗试算 样本 结构化记录"},{"key":"tool:AuraTools/CaptureSample"}]}
+    ]},
+    {"id":"media","title":"视觉与音频","icon":"AuraTools/Gui.presentation","groups":[
+      {"id":"appearance","title":"视觉资源","items":[{"key":"tool:AuraTools/Media.Frame"},{"key":"tool:AuraTools/Media.Skin"},{"key":"field:Core/Media.Icons.*"}]},
+      {"id":"audio","title":"声音与演出","items":[{"key":"tool:AuraTools/Media.Sound"},{"key":"tool:AuraTools/Media.Scene"},{"key":"tool:AuraTools/Media","title":"全部音画资源"}]},
+      {"id":"preferences","title":"表现偏好","items":[{"key":"field:Core/Media.*"}]}
+    ]},
+    {"id":"workshop","title":"创作工坊","icon":"AuraTools/Gui.extensions","groups":[
+      {"id":"works","title":"作品管理","items":[{"key":"tool:AuraTools/Workshop","title":"我的草稿","terms":"工坊 编辑器 自制卡 表情"},{"key":"tool:AuraTools/PublishedWorks","title":"已发布与收藏"},{"key":"field:Core/ShowWorkshopEmoji"}]}
+    ]},
+    {"id":"content","title":"MOD 内容设置","icon":"all","groups":[]},
+    {"id":"advanced","title":"高级设置与诊断","icon":"AuraTools/Gui.file-logging","groups":[
+      {"id":"logs","title":"日志与诊断","items":[{"key":"field:Core/Diagnostics.Mode","title":"日志模式"},{"key":"field:Core/Diagnostics.GameMinimum","title":"游戏异常日志最低等级"},{"key":"field:Core/Diagnostics.Minimum","title":"文件日志最低等级"},{"key":"field:Core/Diagnostics.Enabled","title":"写入本机日志文件"},{"key":"tool:AuraTools/Diagnostics*"},{"key":"field:AuraTools/Tools.Health"},{"key":"field:AuraTools/Tools.LobbyHealth"}]},
+      {"id":"tracing","title":"追踪与性能","items":[{"key":"field:Core/Diagnostics.Window","title":"详细追踪时段"},{"key":"field:Core/Diagnostics.Providers"},{"key":"field:Core/Diagnostics.Categories"},{"key":"field:Core/Diagnostics.Systems"},{"key":"field:Core/Diagnostics.Operation"},{"key":"field:Core/Diagnostics.Metrics","title":"独立性能统计","hint":"战斗统计从下一场起生效。"}]},
+      {"id":"files","title":"文件与保留策略","items":[{"key":"field:Core/Diagnostics.Retained","title":"保留本人日志文件数"},{"key":"field:Core/Diagnostics.*"}]}
+    ]}
+  ]
+}

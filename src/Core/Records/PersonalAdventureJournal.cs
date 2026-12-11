@@ -147,6 +147,7 @@ internal sealed partial class AdventureRecordService
         if(operation!=null&&phase!=null&&session.Book.Observations.ContainsKey(ReceiptKey(session,operation,phase)))return;
         long n=checked(session.Order+1);var book=session.Book;string step=n.ToString(CultureInfo.InvariantCulture);
         var row=new AdventureJournalEntry{Order=n,Event=kind,OriginalOperation=operation??"",WalletBefore=walletBefore,WalletAfter=walletAfter,SettlementAmount=amount,Session=session.Session,Subject=subject,Title=title,Choice=choice,
+            Wallet=session.Role.Money,DeckSize=session.Role.cardList.Count,EquippedRelics=session.Role.relicList.Count,
             TimeUtc=RecordJson.Stamp(),ActiveMilliseconds=Math.Max(0,session.LastSeen-session.Start),Changes=changes};
         var note=new RecordObservation{Kind=RecordObservationKind.AdventureJournal,Player=book.Header.Perspective,AdventureId=book.Header.Adventure,
             OperationId=operation??session.Session,StepId=phase??step,BattleId="",AfterSequence=book.Head,ObservedUtc=row.TimeUtc,Journey=row};
@@ -190,7 +191,9 @@ internal sealed partial class AdventureRecordService
     }
     private sealed partial class Api : IAdventureJournalApi
     {
-        public Result<AdventureJournalPage> ReadJournal(string recordId,int skip=0,int count=16)=>Query(owner=>{
+        public Result<AdventureJournalPage> ReadJournal(string recordId,int skip=0,int count=16)=>JournalPage(recordId,skip,count,false);
+        public Result<AdventureJournalPage> ReadTimeline(string recordId,int skip,int count)=>JournalPage(recordId,skip,count,true);
+        private Result<AdventureJournalPage> JournalPage(string recordId,int skip,int count,bool includeBattles)=>Query(owner=>{
             if(skip<0||count<1||count>100)throw new ArgumentException("历程页大小或位置无效。");
             var result=service.store.Resolve(owner,recordId);
             var all=result.Book.Observations.Values.Where(o=>o.Player==owner&&o.Kind==RecordObservationKind.AdventureJournal&&o.Journey!=null)
@@ -200,10 +203,17 @@ internal sealed partial class AdventureRecordService
             var live=service.journey;
             if(!result.Info.Sealed&&live!=null&&ReferenceEquals(live.Book,result.Book)&&service.OriginalJournalBody(live.Book,live.Role)&&service.JourneyEnabled())
             {var same=all.FirstOrDefault(e=>e.Session==live.Session);if(same!=null)total=checked(total+Math.Max(0,service.clock.ElapsedMilliseconds-live.Start-same.ActiveMilliseconds));}
-            var entries=all.Where(e=>e.Event is not ("Clock" or "SealClock" or "ReceiptOpened" or "ReceiptClosed")).Skip(skip).Take(count+1).ToArray();
+            var entries=all.Where(e=>e.Event is not ("Clock" or "SealClock" or "ReceiptOpened" or "ReceiptClosed"));
+            if(includeBattles)
+            {
+                var battles=result.Book.Facts.Values.Select(f=>f.Fact).Where(f=>f.Sequence<=result.Info.LastSequence&&f.Kind==RecordEventKind.BattleOpened&&f.BattleId.Length>0)
+                    .GroupBy(f=>f.BattleId,StringComparer.Ordinal).Select(g=>g.First()).Select(f=>new AdventureJournalEntry{Event="BattleOpened",Title="进入战斗",BattleId=f.BattleId,TimeUtc=f.RecordedUtc});
+                entries=entries.Concat(battles).OrderByDescending(e=>e.TimeUtc,StringComparer.Ordinal).ThenByDescending(e=>e.Order);
+            }
+            var page=entries.Skip(skip).Take(count+1).ToArray();
             bool partial=groups.Any(g=>!g.Any(e=>e.Event=="SessionClosed") && (result.Info.Sealed?g.First().Event!="SealClock":live?.Session!=g.Key));
             if(all.Length>0&&result.Book.Facts.Values.Any(f=>f.Fact.Kind==RecordEventKind.AdventureClosed&&string.CompareOrdinal(f.Fact.RecordedUtc,all[all.Length-1].TimeUtc)<0))partial=true;
-            return new AdventureJournalPage{Entries=entries.Take(count).ToArray(),HasMore=entries.Length>count,PlayedMilliseconds=all.Length==0?(long?)null:total,PartialDuration=partial};
+            return new AdventureJournalPage{Entries=page.Take(count).ToArray(),HasMore=page.Length>count,PlayedMilliseconds=all.Length==0?(long?)null:total,PartialDuration=partial};
         });
     }
 }

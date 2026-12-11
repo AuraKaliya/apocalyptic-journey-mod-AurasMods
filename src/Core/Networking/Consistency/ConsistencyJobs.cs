@@ -52,7 +52,9 @@ namespace Aura.Core.Networking.Consistency
         private void Pause(Transfer job,string reason)
         {
             job.State=SyncJobState.Interrupted;job.Reason=reason;
-            log("event=sync.interrupted job="+job.Id+" member="+job.Source+" offset="+job.Offset+" reason="+reason);
+            Diag.For(log, "sync.interrupted")?.Write(
+                ("job", job.Id), ("member", job.Source), ("offset", job.Offset),
+                ("reason", reason));
         }
         private Result<SyncJob> Start(SessionAccess owner,ConsistencyPlan plan)
         {
@@ -139,7 +141,9 @@ namespace Aura.Core.Networking.Consistency
                 archive.Accept(item,j.Staging);
                 ClearStaging(j);
                 j.Verified.Add(item.Identity);j.Index++;
-                log("event=sync.resource-verified room="+room+" generation="+generation+" job="+j.Id+" member="+member+" release="+item.Identity);
+                Diag.For(log, "sync.resource-verified")?.Write(
+                    ("room", room), ("generation", generation), ("job", j.Id),
+                    ("member", member), ("release", item.Identity));
                 Reproject();
                 Advance(j);
             }
@@ -148,13 +152,15 @@ namespace Aura.Core.Networking.Consistency
         private void Stop(Transfer j,SyncJobState state,string why)
         {
             j.State=state;j.Reason=why;j.Source="";ClearStaging(j);
-            log("event=sync.job room="+room+" generation="+generation+" job="+j.Id+" result="+state+" verified="+j.Verified.Count+" reason="+why);
+            Diag.For(log, "sync.job")?.Write(
+                ("room", room), ("generation", generation), ("job", j.Id),
+                ("result", state), ("verified", j.Verified.Count), ("reason", why));
         }
         private void ClearStaging(Transfer j)
         {
             if(j.Staging.Length==0)return;
             try{if(File.Exists(j.Staging))File.Delete(j.Staging);}
-            catch(Exception ex) when(RoomArchive.Recoverable(ex)){log("event=sync.staging-cleanup-failed job="+j.Id+" reason="+ex.GetType().Name);}
+            catch(Exception ex) when(RoomArchive.Recoverable(ex)){Diag.For(log, "sync.staging-cleanup-failed")?.Write(("job", j.Id), ("reason", ex.GetType().Name));}
             j.Staging="";j.Offset=0;
         }
     }

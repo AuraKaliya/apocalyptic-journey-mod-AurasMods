@@ -1,12 +1,119 @@
 # Core 公共接口
 
-**重构详细设计已确认。** Terrias、AuraTools 与第三方 MOD 共用同一 SDK。0.1.1 开放装载、作用域、业务 Hook、事务和系统文件，0.1.2 增加内容目录、受管资源、个人设置、视图与交互选择，0.1.3 增加房间一致性、主机权威指令与共享预设。0.1.4 开放战后奖励、商店和本机库存。旧数据按已知格式读取，仅为允许缺失的字段填入声明的默认值，写出使用当前格式。[分阶段开发与验收计划](../测试验收/分阶段开发与验收计划.md)
+**重构详细设计已确认。** Terrias、AuraTools 与第三方 MOD 共用同一 SDK。0.1.1 开放装载、作用域、业务 Hook、事务和系统文件，0.1.2 增加内容目录、受管资源、个人设置、视图与交互选择，0.1.3 增加房间一致性、主机权威指令与共享预设。0.1.4 开放战后奖励、商店和本机库存。旧数据按已知格式读取，仅为允许缺失的字段填入声明的默认值，写出使用当前格式。
 
 ## C# 调用入口与类型
+
+### 业务能力库（0.1.147 起）
+
+需要此服务的模块在清单声明 `Framework.BusinessCapabilities`，从会话获取 `Aura.Core.Api.Capabilities.IBusinessCapabilities`。旧服务和 Hook 保持原签名。服务键表示目录存在，`List()` 只列当前调用者可绑定的声明。具体业务仍在调用时复核范围、玩家、操作与写权。分类和候选见[业务能力库](../Core/架构/业务能力库.md)。
+
+```csharp
+// 在模块初始化时解析，保存成功绑定的委托。调用时传入本场作用域及所属玩家。
+var service = session.GetService<IBusinessCapabilities>();
+if (!service.IsSuccess) return Result<Unit>.Failure(service.Error);
+var deck = service.Value.Bind(GameCapabilities.Cards.GetBattleDeck);
+if (!deck.IsSuccess) return Result<Unit>.Failure(deck.Error);
+var snapshot = deck.Value(new CardZoneInput(battle, owner));
+if (!snapshot.IsSuccess) return Result<Unit>.Failure(snapshot.Error);
+if (!snapshot.Value.BattleDeckComplete)
+    return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable, "本场牌籍不完整。");
+// 使用 snapshot.Value.Cards，按 InstanceId 选原件，保留 Revision。
+```
+
+| 入口 | 调用与结果 |
+|---|---|
+| Cards | GetZones 返回同版快照。GetBattleDeck、GetHand、GetDrawPile、GetDiscardPile 各自投影一项，保留范围、修订和牌籍完整度。需要一次一致读取多个区时只调用一次 GetZones。各次独立调用可能跨修订 |
+| Combat | ListDamageTypes 排除治疗。DealDamage 接受单目标单段请求及原意图，通过 Submit 返回行动回执。Complete 为假时按原 Operation 查询 GetActionReceipt。StageDamage 仅向已有操作暂存并返回 StepId，提交者仍负责原操作。用 GetSettlement 读取单段结果及证据 |
+| Shop | GetQuote 和 GetRefreshQuote 读取本人报价。Trade、RefreshShelf 提交并返回原单。StageTrade、StageRefreshShelf 只暂存。GetTradeReceipt、ConfirmTrade、CancelTrade 跟随原单状态。GetPendingChoices、ResumeChoice 限本人当前冒险的随机商品货单，含待核对阶段 |
+
+调用成功表示获得该接口承诺的结果。仍须检查交易阶段、行动完整度和实际结算。遇到 NeedsReconciliation，先按原操作对账。禁止以新意图盲目重试。界面退出只结束本次展示，不能据此推断资产已返还。
+
+**自有能力。** 每个独立功能保留一次 CreateFeature 返回的目录。默认 Feature 仅该目录可见，Provider 允许同提供者，Public 允许其他提供者按相同签名绑定。跨 MOD 使用双方可引用的契约类型。主版本单独传入，默认 1。缺失或不可见返回 CapabilityUnavailable，类型错误返回 InvalidInput。核心机制按调用方会话绑定，不能代用提供者的写权。
+
+RegisterRead 登记同步只读的 Query、Selector、Condition 或 Expression。条件返回 bool 或 bool?，空值为未知。Project 声明一个强类型只读来源和结果投影，可串联。先登记来源。绑定检查依赖可见范围、签名和副作用。单条计划最多 64 层。自定义回调只能同步处理获准数据，禁止从回调调用捕获的其他能力委托，改用显式投影。业务模块仍负责自己读取的私有数据与公开字段。普通 C# 回调属于受信任代码。
+
+同作用域、身份、主版本、签名、描述字段、来源与委托相等时重复提交返回原登记。修改传入 replace 原凭据，撤销使用 Unregister。不能借更新换所有者或签名。声明或依赖更换后旧委托返回 StaleRevision，重新绑定即可。模块关闭释放声明，旧会话返回 ScopeClosed。已提交和等待中的交易、战斗步骤由原机制继续按原回执处置。
+
+本版不自动把目录授权传给工坊、联机指令、试算或回放。状态、触发点、限定变换、具名续步和持久写入继续通过各自 SDK 使用。复杂动作组合暂沿现有处理器及事务机制接入。
 
 契约源码在 `src/Core/Public/`，产物为 `Aura.Core.Api.dll`。调用者引用契约，Core 将已核实提供者、模块、加载代次绑定到会话。逻辑接口 `RegisterProvider(manifest)` 由装载器代表本轮实际成功的包调用，第三方在清单登记模块类型，和两个产品一样从 `Activate` 取得会话。业务方法从会话取得服务，调用中省去可由调用者随意填写的提供者 ID。[程序集与装载](../总体架构/项目结构与运行架构.md#程序集与装载)
 
 开发模块可从[作用域与操作](#模块作用域与操作)、[业务 Hook](#声明数据变更与后续步骤)和[公共服务索引](#公共服务索引)定位接口。具体签名按[工坊与资源同步](#工坊与资源同步)、[冒险与战斗](#冒险战斗和机制状态)、[奖励、商店与预设](#战后奖励商店与预设)展开。
+
+### 业务窗口、规则与实牌贡献（0.1.149 起）
+
+完整顺序见[原生接入与规则调度](../Core/架构/原生接入与规则调度.md)。模块按实际使用声明以下服务，现有 Hook 和具名续步可继续使用。
+
+| 服务键 | 会话接口 | 用途 |
+|---|---|---|
+| Framework.Rules | [IRuleApi](../../src/Core/Public/Registration/RuleContracts.cs) | Windows 列出业务时点、可等待范围、证据和裁决。Register、Update、Unregister 按原句柄和修订管理规则 |
+| Combat.CardRules | [ICardRuleApi](../../src/Core/Public/Combat/Cards/CardRules.cs) | 注册版本化卡牌声明或将单选请求绑定到规则 |
+| Combat.CardInstances | [ICardInstanceApi](../../src/Core/Public/Combat/Cards/CardInstances.cs) | 查询实牌身份、复制来源及贡献，暂存本方变更 |
+
+**注册。** BusinessRule 绑定 AppendPoint。Match 读取事实，CheckLive 复核当前条件，Execute 只在给定 Staging 内暂存。After 使用同一事实窗口的步骤身份。归一化参数、策略、依赖和语义版本参与等价判断。闭包捕获的业务值必须写入 parameters，行为改变须更新语义版本。旧注册与普通具名步骤共用提供者身份空间。
+
+已取得 rules、cards 和 battle 的模块可直接注册以下规则。
+
+```csharp
+var entry = new EntryCostRule("StarDiscount", "Star", add: -1, limit: 3);
+var registration = rules.Register(entry.Bind(battle, cards));
+```
+
+同一声明也可以交给 Combat.CardRules 的 Register(battle, json)。当前版本支持下列模板。注册时解析，未知字段、重复字段、类型不符和不支持的版本均拒绝。Limit 缺省为 0，表示无限。BeforeLayout 缺省为 false，选择建牌返回后的窗口。
+
+```json
+{"Version":1,"Template":"Cards.EntryCost","Id":"StarDiscount","Tag":"Star","Add":-1,"Limit":3,"BeforeLayout":false}
+```
+
+**读取与恢复。** Observe(scope, changed) 订阅本模块在该范围的变化，Read(scope, parent) 补读当前历史。回调为只读，退出时释放订阅。RuleStatus 区分提交回执、进度、原因、当前池已用及预留次数。独立分支可能在原调用返回后完成。等待状态的 Ticket 只用于匹配本模块请求。手动等待由后续业务入口调用 Resume，范围、时机或身份不符及重复答复均拒绝。
+
+RegisterChoice(rule, request, eligible) 要求 WaitBefore 为 Choice，最少和最多均为一张。Core 打开选择队列并负责恢复，Execute 的 DecisionValue 是已确认的本场实例 ID。调用方要按业务条件复核目标。手动 Resume 无法越过该请求。
+
+| OnConfirmation 证据 | 受管入手或复制到手 | 受管出牌 |
+|---|---|---|
+| Submitted、Committed | 当前事务接口在返回提交回执时确认 | 同左 |
+| Applied | 批次全部实际入手或替换成功 | 支付确认 |
+| Resolved | 全部行已确定结果，含明确未入手 | 出牌操作已返回 |
+| Settled | 不支持 | 登记的直属效果全部确认返回 |
+
+后三种原生证据要求子操作内恰有一个能提供对应证据的暂存动作，缺失或歧义在写入前拒绝。Choice、Moment 用于显式等待。等待不能追改原生输入。CardPlayReceipt.Status 说明受理或延迟方式，Settlement 独立说明完成情况。读取旧快照缺少 Settlement 时按 Pending 处理。
+
+**实牌。** BattleCardRef 同时包含战斗、所有者和原件 ID。GetIdentity 只在有证据时给出冒险来源或受管复制关系，来源不能授权写入。ListContributions 按稳定身份返回。SetContribution 首次创建可省略修订，等价重复沿用原项。更新及 RemoveContribution 需要本方当前修订。AddTag 与 SuppressTag 同名时抑制优先。DescriptionLine 接收已本地化的一行文字。期限限回合或战斗，模块退出撤回本方贡献。
+
+标签影响 CardItem.Tags 和 Core 快照，直接读取共享 CardTags 表的原生脚本和排序仍按原值。永久附魔继续使用已有商店等业务入口。普通实牌贡献不会运行附魔装卸脚本。GameCapabilities.Cards 同步提供 GetIdentity、ListContributions、SetContribution、RemoveContribution 和四个新增时点 HandRegistered、HandEntryResolved、PaymentConfirmed、PlaySettled。
+
+### 卡牌与牌区的类型化入口（0.1.148 起）
+
+从同一服务绑定 `GameCapabilities.Cards`。按[原生业务覆盖矩阵](../Core/架构/原生业务覆盖矩阵.md)选择入口。具体签名见[卡牌键](../../src/Core/Public/Capabilities/CardCapabilities.cs)、[输入与回执](../../src/Core/Public/Capabilities/CardInputs.cs)、[选牌组合](../../src/Core/Public/Capabilities/CardSelectionCommands.cs)和[只读观察](../../src/Core/Public/Capabilities/CardSignals.cs)。旧 `ICombatCardApi` 的声明维持兼容。编译目录显示声明，每次调用仍需检查会话、实际主体、权限和结果。
+
+| 需求 | 调用和边界 |
+|---|---|
+| 本人冒险持牌 | GetAdventureDeck 分开返回 Equipped、Reserve 和附魔关联。IdentitiesComplete 为假时不能按实例号推断唯一。 |
+| 本场原件 | GetZones 读取同一修订。GetCard、GetZone、GetDefinitionRef、HasTag 基于当前可见快照。IsInBattleDeck 可返回未知。只按原件身份继续操作，隐藏牌序不由枚举顺序推断。 |
+| 容量与移动 | ChangeHandCapacity 使用当前修订和增量，回读宿主实际值，按 GetCapacityReceipt 追溯。Discard 限手牌，Burn 还支持抽弃堆指定原件。Shuffle 按原生普通洗牌处理。GetMovementReceipt 返回当次观测，不承诺动画完成。 |
+| 入手与替换 | PreviewHandEntry 无写入。Draw、Acquire、CreateInHand 分别按数量、指定原件、定义提交。RequestHandEntry 在父操作暂存。GetHandEntryReceipt 逐行区分等待、排队和实际结果。ResolveHandReplacement 由原模块在新操作暂存，传原操作和零基行号，空替换目标表示取消。旧入口只处理单行。 |
+| 选牌 | Interaction.ChooseCards 只选择。SelectAndAcquire 限抽、弃、先制区单选，明确取原件或复制。GetSelectionReceipt 按原模块、战斗与意图读取。Submitted 后用 Submission.Operation 查入手或变换回执。 |
+| 费用与出牌 | GetBaseCost 读有效定义 Expend。GetCostQuote 与 ListLegalPlays 读当时门槛、实扣报价及目标。Play 要用同意图报价。GetPlayReceipt、GetCostConsumption、ListPublishedPlays 分别用于本次操作、受管修正和公开结果。 |
+| 复制与变换 | Copy、Transform 独立提交。StageCopy、StageTransform、StagePlay 归父操作提交。复制的最终位置继续查 GetMutationReceipt。 |
+| 扩展 | AdjustHandEntry、AdjustPlay 只在输入窗口返回变换。EnteredHand、Played、EffectStarted、EffectResolved 沿既有追加窗口注册。三类脚本进入、CostPaid、PlayAccepted、ZoneChanged 为只读观察，释放返回的订阅即可停止。牌区差异只覆盖检查点，不保证每次往返都可见。 |
+
+独立写入携带稳定意图。相同意图重发同一请求，先读原回执。更换输入应使用新的意图。对 `CardSubmission<T>` 分别检查外层 Result、Receipt.Status 和 Outcome。请求已受理仍可能等待，事后跟踪使用原 Operation。若结果待核对，保留现有身份核查实际状态，避免再次触发原生副作用。以下片段展示如何提交并保留查询身份。
+
+```csharp
+var draw = service.Value.Bind(GameCapabilities.Cards.Draw);
+var read = service.Value.Bind(GameCapabilities.Cards.GetHandEntryReceipt);
+if (!draw.IsSuccess || !read.IsSuccess) return;
+var plan = new HandPlan(snapshot.Value.Revision,
+    new HandEntryRequest(HandEntryKind.Draw, count: 2), new OverflowPolicy());
+var submitted = draw.Value(new CardCommand<HandPlan>(battle, owner, intent, plan));
+if (!submitted.IsSuccess) return;
+var receipt = submitted.Value.Receipt;
+if (receipt.Status != OperationStatus.Committed) return;
+var lookup = new CardReceiptInput(battle, owner, receipt.Operation);
+var current = read.Value(lookup);
+// 按行处理结果。等待或排队时保存 lookup，在后续状态变化后重新查询。
+```
 
 ### 模块、作用域与操作
 
@@ -53,6 +160,7 @@ public interface IOperationApi
 | 能力 | SDK 服务 | 可观察的结果 |
 | --- | --- | --- |
 | `Hosting.ModuleLifecycle` | `IModuleLifecycle` | 提供运行身份、加载代次及模块有效状态。 |
+| `Framework.BusinessCapabilities` | `IBusinessCapabilities` | 按调用模块和功能范围列举、绑定、登记、投影、更新及撤销业务能力。 |
 | `Hosting.Scopes` | `IScopeLifecycle` | `HasLocalPlayer` 指示实际本机身份是否就绪。`Observe` 先交付父在前的基线，随后实时报告打开与关闭。运行、房间、冒险、战斗、交互及系统文件各有具体身份。按条件匹配到多个交互时，`GetScope` 返回 `Conflict` 和候选 ID。`Find` 返回可选实例，提交时携带选定的 `ScopeRef`。 |
 | `Registration.BusinessHooks` | `IRegistrationApi` | 用 `CoreLifecyclePoints.BeforeBattleOpen` 给战斗描述添加标签。`AfterOpen`、`AfterClose` 提供已成立的事实。机制所有者可用 `RegisterContributionPoint` 发布自己的列表、数值或独占节点，由各提供者登记贡献。所有者按同一来源和作用域调用 `ResolveList / ResolveNumeric / ResolveExclusive`。 |
 | `Operations.Transactions` | `IOperationApi` | 本地具名动作声明负载类型和版本、作用域、可选目标及处理器。调用方通过返回的 `Kind` 提交并按操作 ID 查询。预期修订使用 `OperationTargets.Table / File / RandomPool` 生成稳定键。提交前重核参与对象，未知目标或陈旧修订以具体错误退回。网络行为指令接入阶段 04 的主机解析和连接身份核实。 |
@@ -92,6 +200,7 @@ public interface IOperationApi
 | `Content.Catalog` · `IContentApi` | `RegisterContent` 绑定已有发布包 CSV 行或声明新定义，`ResolveNative` 与 `ResolveContent` 在活动作用域返回带来源及修订的快照。`GetCardTable`、`ListContributions`、`Observe` 支持按所有者与语言浏览。 | 卡牌原生身份沿用游戏包目录前缀。`SetCardTable` 和 `UpdateCardOverride` 按字段应用，实际后写者生效。撤回后重算底层声明。已打开的图鉴、详情、商店保留实例与价格，重绘不会消费随机流。 |
 | `Content.Resources` · `IResourceApi` | `RegisterResource` 声明类型、包内相对路径、版本、SHA-256、同步策略和固定版本依赖。`ResolveResource` 可按活动身份或精确版本查询，`ReadPublished` 读取经过校验的历史原件。 | 包内相对路径须与该包的发布清单相符。相同身份和版本出现另一份摘要时拒绝。同一身份换版本可回读旧原件。`GetPublishedManifest` 分列“同步主机”和“同步所有”，进房交换在阶段 04 接入。 |
 | `Settings.Personal` · `ISettingsApi` | 注册设置及字段约束，以实际场景查询声明、玩家覆盖、生效值与来源。`SetPlayerOverride`、`ClearPlayerOverride` 和 `ApplyPreset` 通过操作事务提交。 | 玩家选择的资源消失时保留引用，依次尝试提供者默认和宿主兜底。恢复来源后沿用玩家选择。个人与主机共享的预设分组单独预览、确认并回读实际回执。作用域变化废弃过期预览。宿主图片与音频可由 `GameMedia.Sprite` 或 `GameMedia.Audio` 引用。 |
+| `GUI.Components` · [IGuiApi](#gui-组件与入口) | 注册原生区域入口、组合页、跨 MOD 展示组件及资源槽。 | Core 按会话管理句柄，校验发布者、版本、可见性及操作时的真实作用域。 |
 | `Presentation.Views` · `IViewApi` | `RegisterView` 指定菜单、设置、图鉴、战斗 HUD 或覆盖层，声明挂点路径、锚点、像素偏移、主题和控件树。`Refresh` 使原回调代次失效。`UpdateView` 与 `Unregister` 校验句柄。 | 第三方可自定 HUD 位置、组合与替换关系。竞争时按优先级选用有可用挂点的控件。最高优先级同分时保留上一次有效结果并记录提供者；撤销替换后恢复原控件。输入控件会回传自身稳定键及文本值。 |
 | `Presentation.Choices` · `IChoiceApi` | `Request` 传入父作用域、选项、目标失效后是否能重选以及是否允许取消／查阅。`RegisterInspector` 给活动请求增加查阅按钮，`OpenReadOnly` 返回关闭时释放的句柄。 | 同一时刻至多有一个可提交请求。查阅时暂停原请求，释放后回到仍有效的请求。手柄确认绑定当前请求，下一项须松开再按。请求父域关闭后原回执失效。 |
 
@@ -102,7 +211,7 @@ public interface IOperationApi
 | 能力 | 可调用操作 | 运行规则 |
 | --- | --- | --- |
 | `Networking.Actions` · `INetworkActionApi` | `RegisterNetworkAction<T>` 显式声明动作、负载版、作用域、允许的发起者、校验及执行业务。客户端以 `SubmitNetworkAction<T>` 发送，在 `GetNetworkResult` 查询回执。房间仍有效且原模块持有票据时，重连后可用 `RefreshNetworkResult` 向主机只读取回已受理的结果。 | 主机用已认证的 Mirror 连接确认玩家。写入交给主机事务；回执含受理顺序、操作 ID、玩家、结果或拒绝原因。同意图同负载返回原回执，改负载返回冲突。房间与作用域代次不同的命令失效。 |
-| `Networking.Consistency` · `IRoomConsistencyApi` | 在 Lobby 作用域读 `GetSessionConfiguration` 和 `CompareSessionConfiguration`。资源作业用 `RequestResourceSync`、`GetJob`、`RetryJob`。包作业接受明确选项及同意，经 `RequestPackageSync`、`GetPackageJob` 和 `RetryPackageJob` 返回每包实况。 | 包比对分别给出身份、启停、版本、摘要、实际运行版本及无法核实的来源。资源按房主或全员目标组装并验证摘要。入房时按稳定身份取得已核实的房间版本；离开后个人偏好和本机发布选择继续生效。DLL 来自可核实的发布来源，房间里的受管资源传输只交换登记的发布资源。 |
+| `Networking.Consistency` · `IRoomConsistencyApi` | 在 Lobby 作用域读 `GetSessionConfiguration` 和 `CompareSessionConfiguration`。资源作业用 `RequestResourceSync`、`GetJob`、`RetryJob`。包作业接受明确选项及同意，经 `RequestPackageSync`、`GetPackageJob` 和 `RetryPackageJob` 返回每包实况。 | 包比对区分磁盘清单、待重启时已知的运行目标和证据缺项。资源按房主或全员目标组装并验证摘要。入房时按稳定身份取得已核实的房间版本；离开后个人偏好和本机发布选择继续生效。DLL 来自可核实的发布来源，房间里的受管资源传输只交换登记的发布资源。 |
 | `Settings.Personal` · `ISettingsApi.RequestSharedPreset` | 用已预览的预设、共享组和稳定意图 ID 向主机申请。个人组使用原有本地事务，客户端按 `NetworkTicket` 查询共享申请。 | 主机复查字段可见性、声明版本、权限与实际修订。任一共享项过期则拒绝该组并回传当前修订。重新预览后可只申请共享组，个人组保持原回执与修订。 |
 
 在实际游戏中，从整备房间的“版本与资源检查”读取差异、勾选需安装的发布包并明确确认。房间成员的原生准备、退出和开局由游戏决定。工坊安装维持本机原生启停状态，校验磁盘文件后，分别显示已安装、仍需本机启用或须重启生效。[契约源码](../../src/Core/Public/Networking) · [单机与房间设计](联机配置与共享数据.md)
@@ -189,6 +298,7 @@ Core 在写入入口按当前提供者、执行阶段及具体操作重新检查
 
 | 契约目录及接口 | 主要操作 | 实现与写权 |
 | --- | --- | --- |
+| `Capabilities/IBusinessCapabilities` | List、Bind、CreateFeature、RegisterRead、Project、Unregister | 每次运行共享声明，按调用会话绑定，领域系统保留唯一写入路径。 |
 | `Hosting/ICoreSession`、`Registration/IRegistrationApi`、`Operations/IOperationApi` | 获取作用域与服务、注册与更新 Hook、提交行为、查询回执。 | `ModuleHost`、`RegistrationRegistry`、`OperationCoordinator` 校验来源、注册所有权和运行代次。 |
 | `State/IStateApi`、`State/ISystemFileApi` | `DefineTable / ReadTable / WriteTable / Observe`，创建、打开、迁移、保存系统文件。 | `TableStore` 管表和订阅，`SystemFileStore` 按文件种类与所有者写入。 |
 | `Content/IContentApi`、`IResourceApi`、`IWorkshopApi` | `RegisterContent / GetCardTable / SetCardTable`，注册资源、解析版本，保存与发布作品。图鉴展示清单也归内容目录。 | `ContentCatalog`、`CardDefinitionStore`、`ResourceManager`、`WorkshopPublisher` 区分声明所有者、原生定义和作者。 |
@@ -552,6 +662,8 @@ sequenceDiagram
 
 SDK 0.1.15 的能力 `Content.CareerBoard` 提供 `ICareerBoardApi`。模块可读取本人、原战斗、具名职业的文本字段，订阅视图重绘，并以本提供者原生牌登记按真实出牌逐段计算的队伍抽牌规则。声明以职业、规则版本、牌定义集合和可选的原生清除状态判等。主机校核原玩家和已付款的出牌回执，每个有效效果序号只计算一次。各原受益人按自己的战斗范围、物理牌和入手回执执行。房间或成员代次改变后旧请求失效。[职业战斗接口](../../src/Core/Public/Combat/Careers/CareerBoard.cs)
 
+0.1.150 提供支付后的职业前置。使用 `WithPaymentConfirmed()` 登记实际付款回调，从冻结的胜出报价消费折扣，即使原攻击目标在付款时已失效也能结清。使用 `CareerRule.WithBeforeCardEffects(所需BUFF)` 登记后，本人付款时至少持有一个所列 BUFF 才进入前置，省略列表表示无此限制。`BeforeCardEffects` 回调读取本次原实牌和已经胜出的报价。Core 等待回调发起的受管选牌与必需数据续步写完，再恢复同一张原牌。未就绪的数据续步自入队起最多等 5 秒，玩家选择没有这个时限。迟到答复、作用域失效和写入失败均结束原有依赖。单选请求调用 `WithFirstShownOnCancel()` 可在正常关窗时取得展示首张，首张失效且有其他候选时重显。职业回调可通过 `ICareerBuffLimits` 读取实例上限、降低上限并同步裁切实值，缺少该 BUFF 时返回 0。[职业契约](../../src/Core/Public/Combat/Careers/CareerRules.cs) · [选牌与结果](../../src/Core/Public/Presentation/CardSelections.cs)
+
 `ICareerBoardTurn` 扩展原职业回调，可操作本人所在战斗的卡区、物理标签、报价、状态、祝福与遗物。延后选牌保留原发起模块、原玩家、战斗、选择和必要的原生目标，状态改变时给出具体拒绝。价格回调只读，分别为资格与实扣贡献固定值，保留其他来源的优先级、冲突规则和最后上下限。实际支付回调可读取本提供者胜出的费用声明。计次抽取使用已登记的随机流及操作回执。[费用与打出](../../src/Core/Public/Combat/Cards/CombatCardContracts.cs)
 
 伙伴进战快照、捕获结算、心变与百变的归属，以及召唤牌效果怎样消费退场回执，见[伙伴投影与精灵收藏](伙伴投影与精灵收藏.md)。
@@ -561,11 +673,11 @@ SDK 0.1.15 的能力 `Content.CareerBoard` 提供 `ICareerBoardApi`。模块可�
 | `RegisterCombatRule(point, condition, handlerId)`、`Evaluate(condition, context) → Match`、`SelectTargets(context, selector) → Targets` | 战斗节点明确是入手、已出牌、回合、受击前后、单位退场等；条件可组合，目标按阵营、主人、存活和稳定身份筛选。需要玩家选择时返回选择请求，由指令恢复上下文 | 可区分取消、空集、过期目标和真命中。`DrawRandom(tx, stream, candidates, count, policy)` 暂存随机结果、抽取位置及是否放回；预览在隔离上下文取样。 |
 | `AddBuff(tx, target, buffId, stacks)`、`RemoveBuff(tx, target, buffId, amount)`、`DealDamage(tx, source, target, amount, kind)`、`Heal(tx, source, target, amount, kind)` | 来源从动作上下文补足，各动作返回 `StepId`。移除可显式指定层数或全部。使用 `GetSettlement(receipt, stepId)` 查实际结果 | 结算含实际目标、来源／主人、前后生命与盾、有效治疗／伤害、吸收、免疫、溢出或未知原因，区分请求值与实值。条件依赖实值时，Core 在结算边界调用具名续步，避免处理器从飘字推算。 |
 | `GetCombatSnapshot(battle, perspective)`、`GetLegalActions(context, actor)`、`SubmitCombatAction(context, intent)`、`StageAction(tx, action)` | 共用动作类型含获得／消耗／移动／变换／交换卡、增减护盾／费用／货币、技能、变更场地、回合计时及控制权。每种动作声明目标、单位、约束、结算和所有者 | 牌动作检查实际牌区、容量、是否入手；变换声明承接个体、强化、载体或新实例。钱包用真实增量。复活、取消、替换宿主效果与追加动作均关联原动作，重复通知可识别。 |
-| `GetCardZones(battle, owner, perspective) → CardZones`（拟名） | 在允许的视角下返回各牌区和创建、处理中的牌，含定义、战斗牌实例、所属玩家、牌区修订及可见次序。`GetLegalActions` 返回资格费用与预计实扣；用牌沿用 `SubmitCombatAction`，移牌／复制／变换沿用 `StageAction`。 | `Combat.DrawInput / Combat.CardPlayInput` 拟在宿主消费输入前接受 Transform。`GetSettlement` 可按同一出牌关联已付费用、去向和多次效果执行。排队、取消、待释放和部分写入可分别查询，私人手牌按视角裁剪。 |
+| `ICombatCardApi.GetCardZones(battle, owner)` | 本机玩家按战斗实例读取一次 `CardZoneSnapshot`。`BattleDeck` 表示本场成员，`Hand`、`DrawPile`、`DiscardPile` 表示当前位置。`All` 包含可见的其他牌。以 `BattleDeckComplete` 判断成员身份是否齐全，以 `InstanceId` 区分同名实牌。抽牌堆不公开未来顺序。用 `GetLegalCardActions` 单独查询可执行动作和费用。 | 用牌、移牌、复制和变换仍走对应行为入口。`GetSettlement` 按同一次出牌关联已付费用、去向和效果执行。 |
 | `PreviewHandEntry(context, request, overflowPolicy) → HandEntryPlan`、`RequestHandEntry(tx, request, overflowPolicy) → HandEntryReceipt` | 统一承接普通抽牌、指定取牌及生成到手。传入来源、目标玩家、数量／实例、顺序、修订和满手策略。缺省 `Native` 依入口处理，另可保留来源、拒绝、转移至指定牌区、替换手牌、限期等待、本场移除或使用具名策略。 | 只读预览不消耗随机数。逐牌返回实际去向、预留、被替换项、失败或待对账原因。真正入手按手牌登记一次。批量可按顺序逐项处理，要求整批成功时先核验事务边界。 |
 | `ApplyCardCostModifier(tx, id, spec) → ModifierHandle`、`GetCardCostQuote(context, card, intent?) → CostQuote` | 声明选择器、提供者、运算、目标列及 `Play / Turn / Battle / Run` 时效，支持附带“下次成功使用后核销”。报价列出原生基线、门槛、预计实扣、各来源贡献及其到期条件。所有者经 `UpdateRegistration / Unregister` 修订或撤销。 | 卡面、`GetLegalActions`、资格检查与扣费共用同一报价。接受前复核修订与余额；取消或拒绝不核销下次优惠，成功重发返回原回执。冒险声明随本局恢复。原位变换延续实例，复制使用新身份。门槛及实扣各自先合计加减、乘倍率后向零取整一次、取最高显式优先级固定值、再限幅至非负。同级固定值相异或上下限无交集时保留上一有效声明集，首次冲突保留原生基线。[卡牌改费](战斗牌区与出牌结算.md#改费声明与统一报价)。 |
 | `ICompanionDevelopmentApi` 与 `ICompanionBattleApi` | 通过 `RegisterRule` 登记训练、装备、套装及出战规则。所属玩家按个体修订调用 `Train / Equip / Unequip`，以 `SelectDeployment` 选择本局出战个体。进战后由 `GetEntryLoadout` 查询基线，`RequestDeployment` 提交具名出战意图，`GetDeployments` 查询实际采用的快照。 | 个人文件与捕获共用个体身份。待核对的个体不能培养、装备或出战。每次合法新出战固定当时属性和套装，同代重建沿用原快照。 |
-| `GetUnitIntent(unit) / RequestUnitControl(tx, unit, controller, side, actions, policy) / BorrowForm(tx, unit, source, traits, actions)` | 原生选目标和出手时分别记录永久主人、这次控制者、阵营及实际目标，借形保留借用者身份。通过 `GetActionHistory` 查询当时的归属。 | `RequestWithdrawal` 交主机处理，`GetRelease` 给出退场原因与原单位代次。召唤牌仅按自己的 `CompanionReturnRule` 消费相符的退场事实。[战斗 SDK](../../src/Core/Public/Companions/Projection/CompanionBattleContracts.cs) |
+| `GetUnitIntent(unit) / RequestUnitControl(tx, unit, controller, side, actions, policy) / BorrowForm(tx, unit, source, traits, actions)` | 原生选目标和出手时分别记录永久主人、这次控制者、阵营及实际目标，借形保留借用者身份。通过 `GetActionHistory` 查询当时的归属。 | `RequestWithdrawal` 是已停用的手动指令，调用返回不支持，`GetRelease` 给出退场原因与原单位代次。召唤牌仅按自己的 `CompanionReturnRule` 消费相符的退场事实。[战斗 SDK](../../src/Core/Public/Companions/Projection/CompanionBattleContracts.cs) |
 
 **单段战斗效果的四项规则已确认。** `Combat.DamageInput` 开放消费前的受击数值与类型，`Combat.DamageApplication` 开放通过过滤后的待应用量。已出手后转攻新目标另建步骤。`DealDamage` 从来源修正前的基础量开始，每段只走一次来源计算；在受击输入窗口改类型只影响后续分支。`DealDamage / Heal` 返回 `StepId`。`GetSettlement(receipt, stepId)` 返回原请求与实际类型、效果来源、目标代次、执行单位、出手时主人、当前生命与最大生命的前后值、护盾前后、吸收、有效损血、过量、限伤、有效治疗及转盾，附每项证据。全盾吸收可触发命中；生命伤害只取有效损血，伤害转复生治疗记治疗。玩家汇总计入伙伴一次，Terrias 指定玩法收益接收者。
 
@@ -612,7 +724,7 @@ sequenceDiagram
 | `GetShopEntries(shop, query)`、`SetShopEntries(edit, revision, changes)`、`GetQuote(shop, entry, actor) → Quote`、`Trade(tx, quote, quantity, direction)`、`RefreshShop(tx, shop, quote)` | 货单支持增删、替换、编辑与排序。读取在售商品身份、标价及货单代次。普通购买按购买入口的当前标价检查余额。主动刷货对照刷新报价、费用、次数与新货单。 | 商品换代后旧指令失效，同件改价沿用主体的点击流程，保留原生容量提示。回执记录实际扣付、交付与库存。共享库存由主机裁决。附魔回执关联目标卡和写入结果。随机商品的回执分别记录已购选择权与已收资产，按原交易 ID 恢复或处理重发。 |
 | `GetCatalogEntries(catalog, query)`、`SetCatalogEntries(edit, revision, changes)`、`GetInventory(container, owner)`、`TransferItem(tx, from, to, item, count)`、`ConsumeFood(tx, foodIds, beneficiary)` | 图鉴可改可见项、顺序和展示字段。容器区分卡组、未装备集合、保险箱、遗物仓、共享库存和系统文件内装备；食物使用实例 ID | 图鉴可见、可购买、可抽及已拥有分别表达。移动检查容量、槽、禁止移出标签、最低留牌量与地图条件。共享美餐先确认食物归属和消费，再触发已用餐信号，批量操作写出每项实际结果。 |
 
-举例，同一商店由普通模式沿用宿主；无尽之海替换货单并沿用交易，Terrias 声明货品和路线，AuraTools 的界面仅消费允许查询或执行的操作。无尽深渊可以共享压力，仍分别发个人奖励。模式必须明确共享的是决策、库存、结算余额中的哪一项。
+例如，无尽深渊的普通商店沿用原生货架。其他模式可替换货单并沿用交易，AuraTools 的界面只消费允许查询或执行的操作。无尽深渊可以共享压力，仍分别发个人奖励。模式必须明确共享的是决策、库存、结算余额中的哪一项。
 
 专属模式复用游戏模式框架，成员退出、断线重置和重新入局按宿主对应流程处理。奖励刷新和放弃遵循该奖励入口的原生逻辑，保险箱存取与退出遵循原生暂存、合并和保存时点。美餐为独立业务，本地食物调用原生进食入口，共享食物走原生按实例和受益者的结算，批量操作逐份关联实际结果。
 
@@ -665,7 +777,7 @@ flowchart TD
 | 公共操作 | 输入 → 返回 | 失败与恢复 |
 | --- | --- | --- |
 | `CheckWorkshopUpdates(localInstalls) → UpdateCheck`、`RequestWorkshopUpdate(check, selection, consent) → Job`（拟名） | 单机按已定位的工坊条目对照远端与本机状态，逐项返回有更新、无更新或无法核实及原因。更新回应关联本次检查、玩家选择与同意。 | 查询只读。更新完成后复用作业结果查询并核对本机版本差异。分别返回磁盘版本、运行版本及受影响模块是否待重启。选择“退出游戏”结束本次启动，选择“重新检查”只重查工坊。 |
-| `GetSessionConfiguration(lobby, member) → Snapshot`、`CompareSessionConfiguration(host, member) → Comparison` | 快照返回成员身份、包 ID／名称／作者、版本、启停、工坊来源与 ID、可比资源指纹及其覆盖范围。结果按包列出缺失、启停差异、版本或内容差异、已核实范围和待查项。 | 大厅摘要可用于展示，安装计划须有可确认的房主目标。同名候选无法消歧时返回原因。本机安装路径只供定位，玩家 `ModData` 位于包清单之外。 |
+| `GetSessionConfiguration(lobby) → Result<RoomConfiguration>`、`CompareSessionConfiguration(lobby) → Result<ConsistencyPlan>` | 快照返回成员身份、包 ID／名称／作者、版本、启停、工坊来源与 ID、可比资源指纹及其覆盖范围。包差异的 `PackageDifference.Id` 取包 ID，缺 ID 时回退名称。名称也缺失时不能据此提交。运行中 Core 的比较项没有关联包，按差异类型及 `Host`、`Local` 区分。房主自查保留待重启与缺证据项，版本和内容冲突用于比较不同成员。 | 大厅摘要可用于展示，安装计划须有可确认的房主目标。同名候选无法消歧时返回原因。本机安装路径只供定位，玩家 `ModData` 位于包清单之外。 |
 | `CompareCoreVersions(local, host) → Diff`、`GetReadiness(lobby) → Readiness` | 版本查询分列随包、磁盘及当前运行的 Core 和主机目标。准备查询只读宿主报告的成员、准备和开局状态。 | 文件已更新但旧程序集或数据仍在用时报告待重启。准备与重新准备由游戏驱动，查询和包作业均不发送准备命令。 |
 | `PlanPackageSync(hostSnapshot, localInstalls) → SyncPlan`、`RequestPackageSync(plan, selection, consent) → Job`、`GetJob(job) → JobState`、`CancelJob(job)` | 计划按包列出主机目标、来源、可核实的版本／摘要、需安装或替换的发布文件、待选的本机启停及手动项。各 MOD 及其随包 Core 共用此接口。按玩家选择执行，启停交由宿主管理。 | 来源不唯一、目标不可得、文件占用或部分失败时逐包返回。重试先核对实际安装，区分已写入与当前进程已生效。包作业的文件范围止于发布清单，个人 `ModData` 独立保存。 |
 | `GetHealth(scope, filter)`、`QueryDiagnostics(filter, cursor)`、`InspectView(view, scope)` | 按初始化、注册、资源解析、宿主接入、订阅及包状态查询，返回首个失败、关联操作与可观测范围；卡牌 UI 可查绑定对象、代次及源修订 | 区分未安装、未启用、来源暂缺、已拒绝和运行时错误。只读诊断按读者权限裁剪，普通日志不带私有作品内容或其他玩家隐藏的牌。 |
@@ -676,11 +788,11 @@ flowchart TD
 
 ## 战斗记录、回放、视频与 AI 的输入输出
 
-实现 `Records.Adventure` 的记录服务同时提供 `IRecordNativeSceneApi` 读取接口。先用 `IRecordApi.GetLocalObservations` 找到该本人视角下的 `NativeScene` 样本，再以同一记录、观测 ID 与样本引用的摘要读取 `GetOriginalGeometry`、`GetOriginalTexturePng`。样本的时间、有效时长、原战斗物理身体与手牌、画布变换及明确缺口供回放和视频导出共用。`RecordedNativeScene.Version` 缺省为 1，逐件读取原纹理。第二版的 `CameraColor` 是本人主相机实际画面的 SHA-256，每件索引的 `Texture` 与它相同，`Geometry` 记录该件的代表网格和投影 UV。第一版和缺段的 `CameraColor` 默认为空串。原生窗口或独立界面遮挡时只读回缺口原因。视角未记录这份原件或封存后才到达时，读取返回原件不可用。[原生画面契约](../../src/Core/Public/Records/NativeSceneContracts.cs) · [录制与使用](原生战斗画面录制与回放.md)
+从 0.1.138 起，`Records.Detail` 以个人设置提供基础、完整和开发三级。默认完整，下一场战斗生效。新战斗的 `BattlePresentation` 与 `Decision` 是本机观测，绑定已知的权威序号。私有表现数据由 Core 按视角和封存清单解析。`IRecordNativeSceneApi` 继续按记录、观测 ID 和摘要读取历史 `NativeScene` 的原纹理和几何。未获准的视角、未引用的原件和封存后到达的内容均不可用。[历史画面契约](../../src/Core/Public/Records/NativeSceneContracts.cs) · [记录机制](战斗记录与场景重建.md)
 
-已有的 `IReplayApi` 服务可通过 `IReplayPictureApi.GetCurrentPicture(session,width,height)` 读取当前已授权时间点。结果包括原观测身份、原生画面或战况面板、降级原因和可直接嵌入 Core 视图的 `ViewBitmap`。尺寸范围为 320×180 至 1920×1080。战斗录像前端和离线 AVI 使用同一取帧与渲染实现。独立面板可用 `new ViewComponent(key,bitmap,accessibleName)` 显示只读图像。[画面契约](../../src/Core/Public/Records/RenderedReplay.cs) · [预览与导出](原生战斗画面录制与回放.md#玩家预览和离线输出)
+已有的 `IReplayApi` 服务可通过 `IReplayPictureApi.GetCurrentPicture(session,width,height)` 读取当前已授权时间点。结果包括原观测身份、结构化重建（`StructuredBattle`）、历史原生画面、V17 预制体或战况面板、降级原因和可直接嵌入 Core 视图的 `ViewBitmap`。尺寸范围为 320×180 至 1920×1080。战斗录像前端和离线 AVI 使用同一取帧与渲染实现。独立面板可用 `new ViewComponent(key,bitmap,accessibleName)` 显示只读图像。[画面契约](../../src/Core/Public/Records/RenderedReplay.cs) · [预览与导出](战斗记录与场景重建.md#玩家预览和离线输出)
 
-0.1.10 的 `Records.Adventure` 提供 `IRecordApi`。每个玩家按权限查询冒险和逻辑步，封存时同时固定事实、检查点和本地表现观察的成员清单。`GetResources` 返回指定时点生效的资源原件，`GetLocalObservations` 返回本机观察，`QueryContributions` 的汇总可追溯至原结算。远端迟到的归属证据只补充原步骤。[正式契约](../../src/Core/Public/Records/RecordContracts.cs) · [首轮独审](../测试验收/阶段10记录架构审查.md)
+0.1.10 的 `Records.Adventure` 提供 `IRecordApi`。每个玩家按权限查询冒险和逻辑步，封存时同时固定事实、检查点和本地表现观察的成员清单。`GetResources` 返回指定时点生效的资源原件，`GetLocalObservations` 返回本机观察，`QueryContributions` 的汇总可追溯至原结算。远端迟到的归属证据只补充原步骤。[正式契约](../../src/Core/Public/Records/RecordContracts.cs)
 
 `IReplayApi` 同时可转换为 `IHistoricalReplayApi`。用 `ListV17(completed)` 在后台发现本人原 SQLite 和导入或导出的 V17 包，再用列表返回的对象调用 `OpenV17(original,completed)`。完成通知在宿主线程交付可读会话。玩家随后可定位原事实和演出，按原 SHA 读取这份会话已经验证的 PNG/WAV。释放任务句柄可取消待交付读取，关闭会话会释放原附件。[契约](../../src/Core/Public/Records/HistoricalReplay.cs) · [V17 旧战斗回放与媒体](V17旧战斗回放与媒体.md)
 
@@ -695,7 +807,7 @@ V17 原包或旧库的观看会话可交给 `IReplayPictureApi` 或 `IReplayApi.
 | 公共操作 | 输入 → 返回 | 可验证边界 |
 | --- | --- | --- |
 | `CaptureSnapshot(scope, perspective, purpose) → SnapshotRef`、`SubscribeEvents(filter, afterSequence)`、`QueryRecords(scope, perspective, range) → Page` | 快照含游戏构建、Core／规则及内容修订、作用域、可见字段及摘要；按冒险／战斗／行动／步骤读取展示、意图、已提交、拒绝和表现事件及有序序号 | 日志串起语义主人、实际执行单位、前后生命与盾、随机结果、来源、记录视角。缺来源、序列缺口和未观测到的随机决策均有标记；事实记录保留原值。 |
-| `StartRecording(scope, perspective, channels) → Recording`、`SealRecording(recording) → RecordRef`、`GetCoverage(record)` | 封存初始快照、检查点、事件与表现时间线、可用规则和资源清单，保留未覆盖字段及区段 | 冒险历程跨读档按冒险身份、视角和战斗关联。回放只读已提交事实。 |
+| `StartRecording(scope, perspective, channels) → Recording`、`SealRecording(recording) → RecordRef`、`GetCoverage(record)` | 封存初始快照、检查点、事件与表现时间线、可用规则和资源清单，保留未覆盖字段及区段 | 冒险历程跨读档按冒险身份、视角和战斗关联。回放只读已提交事实。原窗口退出时，所属模块可在生命周期回调内通过 CloseReplay 释放本人的播放会话，同时结束声音和未完成的导出。保存的记录不变。 |
 | `QueryContributions(record, metric, range) → ContributionSummary` | `OutputDpt / HealthDpt / ShieldDpt` 分别以友方对敌方造成的有效损血加实耗护盾、仅有效损血、仅实耗护盾为分子。返回分子合计、分项、实际回合数、均值、统计阵营与范围、未归属项和完整度。支持按回合、玩家、执行单位、来源和实际类型展开。 | 主机按每次整轮意图批次建立 `RoundId`，按目标步骤 `StepId` 去重，迟到结果补原轮。伙伴明细在所属玩家合计计一次。全队使用相同已开始回合数，包含进行中及零输出轮。过量、限伤、治疗、得盾和主动扣盾单列。开局段独立，零轮均值为空，证据缺失返回已知分量和缺项。跨战按总分子／总分母计算。[每回合伤害统计](战斗效果结算与归属.md#dpt-的统计范围与回合分母) |
 | `RequestReplay(record, perspective) → PlaybackSession`、`Seek(session, tick)`、`SetPlayback(session, state, speed)`、`ReadFrame(session, tick)`、`CloseReplay(session)` | 从检查点和记录的结果还原该时点的可见状态，给出逻辑序号与表现时间。快进、暂停、跳转共用同一回放会话 | 只还原有证据的状态区间，标出缺口及下一有效检查点，允许从该检查点继续。缺少音画素材单列。历史规则逐步再执行的能力由 `GetCoverage` 单列，需经专项对比验证。 |
 | `ExportVideo(record, perspective, range, profile, destination) → Job` | 使用同一回放时间线按时间戳取画面和音轨；返回进度、缺失资源、媒体能力、取消或输出结果 | 默认导出玩家选择的连续可还原区间。仅缺音轨或装饰素材时，列出可降级项，由玩家决定继续或取消。缺状态时给出缺段及可选区间。编码器、格式、音画对齐阈值在实现阶段验证。取消释放读者／媒体资源并标记不完整产物，保留原记录。 |
@@ -713,7 +825,7 @@ flowchart LR
     I --> A["候选评估及首个差异"]
 ```
 
-## 契约怎样验收
+## 共享场地与职业接口
 
 ### 0.1.22 的共享场地、原单位回合与个人入手
 
@@ -729,11 +841,7 @@ flowchart LR
 
 在实际付费牌的权威回调内，`OwnerStatus` 读取由房间、成员、战斗及原出牌 ID 固定的原身状态。同一原牌较早步骤造成的变化对后步可见。写操作以这些原值决定应增减的数量，按当前实际余额限幅，防止把一笔旧操作的绝对层数写回后来的状态。0.1.22 的原单位回合消费者只针对房主管理的敌人，客机本人和伙伴的抢占与回合执行归入 0.1.23 天幕适配。
 
-逐项核对的宿主读写点、归属、失败、测试、日志及人工操作见[两个 MOD 的业务场景核对](业务场景与接口核对.md)。日志至少带系统、提供者、生命周期实例、操作／父操作、执行端、结果或失败原因。跨文件、网络及回放再带文档 ID、修订和事件序号。每个写入用例从玩家操作查到实际资产，也能从资产变更查回唯一操作。
-
-- **功能测试**覆盖每个场景的可见结果及失败前态。**Core 契约测试**用两个提供者、两位同场玩家和连续两场战斗验证幂等、所有者、排序、快照、权限、过期、事务失败及恢复。另以同一记录比较实战、统计、回放和模拟的可比字段。
-- **包结构检查**逐个验证 Terrias 单装、AuraTools 单装与双装的 `Scripts/Entry.dll`、Core 版本清单、必需库及运行资源映射。宿主接点和发布包必须标明验证过的游戏构建。
-- **开发审查与最终验收。** 设计阶段曾编译 C# 声明和一个只引用公开契约的最小第三方模块。后续开发轮由独立审查者沿真实调用核对接口的职责、兼容、业务算法与步骤。功能贯通后集中编写与运行测试，在候选包上核对宿主回调顺序、实际资产和故障恢复，最后统一交开发者手验。[分阶段开发与验收计划](../测试验收/分阶段开发与验收计划.md)
+相关宿主读写点和失败结果见[两个 MOD 的业务场景核对](业务场景与接口核对.md)。跨模块日志以提供者、生命周期和操作身份关联。
 
 ### 章节终局与原生领奖
 
@@ -771,13 +879,31 @@ Core API 0.1.25 的 `Adventure.CareerProgression` 按提供者、本地轨道 ID
 
 `ICareerReactionApi` 允许显式登记收入与支出返还、真实伤害分红、目标技能、具名冒险金币交易。交易声明决定固定项、钱包及状态除数、折抵状态、付款方向及是否以真钱余额为限。Core 按原人受理顺序计算金额，核验有效原牌效果或真实抽牌轮，并读回真钱结果。`ICareerTradeTurn.SettleGold` 的回调包含同一原单的请求额、钱包前后值与原状态。`IsOriginalPlayerTurn` 核对本体轮次，`HandArrival` 区别同一物理牌的不同入手。注册变更后，已付款动作沿原声明完成。参见[奥莉米娅结算](../Terrias内容/奥莉米娅与虚假的黄金梦.md)。
 
-## 普通冒险个人开局
+<a id="普通冒险个人开局"></a>
 
-`IOrdinaryStartApi` 由能力 `Adventure.OrdinaryStart` 提供。`GetOwnStart` 返回普通大厅本人可用目录、已确认的方案、存档身份与修订。`Submit` 校验同一存档、槽位、本人准备状态及预期修订。房主提交直接落盘，客机取得可观察的具名动作回执，只有实际连接所属玩家可以设置自己的方案。`Observe` 通知本人投影变化。选项的空引用表示沿用原生，空列表表示显式清空；角色和使魔可独立选择随机。原方案的首次揭晓身份随原角色存档保留。界面和个人预设见[普通冒险的个人开局](../AuraTools功能/业务与流程.md#普通冒险的个人开局)。
+模式菜单、运行期派发与记录标题使用同一份模式身份。每项旧档声明可以指定自己的标记和文件名前缀。`ModePlan.IsExternal` 表示当前模式由原生或外部 MOD 接管准备与启程，房间成员读取同一判定。已标记的 Core 模式在提供者缺失时返回来源不可用，互相矛盾的证据返回归属待核实。
+
+## 世界推演自定义开局
+
+`IOrdinaryStartApi` 由能力 `Adventure.OrdinaryStart` 提供。`GetOwnStart` 返回普通大厅本人可用目录、已确认的方案、存档身份与修订。`Submit` 校验同一存档、槽位、本人准备状态及预期修订。房主提交直接落盘，客机取得可观察的具名动作回执，只有实际连接所属玩家可以设置自己的方案。`Observe` 通知本人投影变化。选项的空引用表示沿用原生，空列表表示显式清空；角色和使魔可独立选择随机。原方案的首次揭晓身份随原角色存档保留。
+
+`IConfiguredStartApi` 由同一会话的普通开局服务提供。`ReadCatalog()` 在局外读取本人已开放的角色、使魔、卡牌和遗物。`RegisterProfile(id, readOwnProfile)` 返回会话持有的注册句柄。准备或启程时读取启用的配置，多来源同时启用会返回冲突。`ConfiguredOpening` 提供个人配置修订、角色选择和按最终角色解析槽位的只读回调。Core 将本次选择随房间的具名指令提交，按新角色身份冻结并在原生开局完成时核对实物。所有者注销或会话结束会释放回调。Core 为新订单保存提供者、模块和配置 ID，手动订单的配置 ID 为空。只有同一注册来源可以撤回其已受理的自动订单。旧版无来源的订单按原摘要读取，关闭配置时保留。意图 ID 仅用于识别重发。[自定义开局](../AuraTools功能/业务与流程.md#自定义开局)
 
 ## 运行诊断
 
-`IRuntimeDiagnosticsApi` 对本机当前作用域提供 `GetHealth`、`QueryDiagnostics` 与 `InspectView`。包的已安装、已停用、未观测和模块的必需／可选能力分别呈现。分页游标固定原运行、代次和序号。公开日志只给事件、提供者、结果及可跨条目匹配的操作标识。当前可见控件返回对象、绑定代次与来源修订，卡牌来自本人的实际手牌或仍打开且未被裁剪的原窗口。磁盘日志在本机 `ModData/Core/Diagnostics` 以原子段保存。写盘失败、内存窗口截断和等待重写分别可查。
+**已确认 · Core 0.1.139**。在模块激活时用 `ICoreSession.GetService<T>()` 获取服务。Core 按真实会话填入提供者与模块，作用域结束后旧句柄失效。协议类型见 [Logging.cs](../../src/Core/Public/Diagnostics/Logging.cs)，启动与数据流见 [日志与运行诊断](../Core/架构/日志与运行诊断.md)。
+
+| 接口与能力键 | 调用约定 |
+| --- | --- |
+| `ILogEventRegistry` · `Diagnostics.LogEventRegistry` | `Register(LogEventSpec)`、`Update`、`Unregister`。同一提供者和本地 ID 共享定义。系统名、等级、类别、可见性、聚合策略及完整字段定义相同即可幂等复用。冲突返回 Conflict，保留原声明。只有唯一持有者可以更新。注销按所属模块移除，已捕获事件保留原定义 |
+| `ILoggingApi` · `Diagnostics.Logging` 与 `IModuleLogger` · `Diagnostics.ModuleLogger` | 先用 `IsEnabled(id)` 保护计算，再用 `Emit(id,context,fields)` 提交当前作用域的声明字段。Count 接受 int 或 long，Number 接受有限浮点数，Flag 接受布尔，Identifier 脱敏，Code 限定声明词表。字段缺失、越界或类型不匹配返回 InvalidInput。未持有声明返回 NotAuthorized。关闭采集时跳过输出 |
+| `ITraceApi` · `Diagnostics.Trace` | `BeginTrace(scope)` 返回本机追踪标识。跨续步用 `LogContext` 传递，按实际情况附已有事务、父事务、步骤和修订。追踪标识不能作为写权限或去重凭证 |
+| `IPerformanceApi` · `Diagnostics.Performance` | `Enabled` 和 `Measure(scope,metric,count,milliseconds,bytes)`。数值非负，按模块、作用域与指标汇总。独立性能采集默认关闭 |
+| `IDiagnosticQueryApi` · `Diagnostics.DiagnosticQuery` | `Query(scope,filter,after,limit)` 组合筛选最低等级、类别、系统、提供者、事件、追踪与操作。默认 40 行，范围 1 至 128。公开元数据裁剪后分页，过期游标返回 StaleRevision |
+| `IDiagnosticSettingsApi` · `Diagnostics.DiagnosticSettings` | 本机 AuraTools 会话可用 `StartTrace` 和 `StopTrace` 设置临时范围。五分钟、下一场战斗、当前冒险或界面期满自动停止。其他提供者不能开启全局追踪。持久偏好仍走设置服务 |
+| `IRuntimeDiagnosticsApi` · `Hosting.Diagnostics` | 兼容 `GetHealth`、`QueryDiagnostics` 与 `InspectView`。用于模块状态、脱敏事件及当前可读界面的绑定和来源修订。游标绑定运行身份、装载代次和本地序号 |
+
+公开查询不返回原始文件正文。个人事件与开发范围事件经过本机偏好和可见性校验，聚合结果沿用原事件可见范围。日志只承担观测，业务结果以主机回执、事务参与方和记录服务为准。
 
 ## 原玩家战斗记录与状态交换
 
@@ -813,7 +939,7 @@ ICareerFormTurn.AvailableForms 按本地真实职业表与解锁状态返回可�
 
 ## 原持有者的回合末状态
 
-战场服务可查询 `ICareerRoundEndBuffApi`。提供者用自己的职业声明、原生状态及有序目标状态列表登记效果。Core 在原持有者实际结束回合时取层数，按声明顺序施加。客机伙伴由双方的原行动批次与本人状态合流，销毁原身体或清除原状态后旧回调失效。[回合末契约](../../src/Core/Public/Combat/Careers/CareerWorld.cs) · [月华独审](../测试验收/月华回合末架构审查.md)
+战场服务可查询 `ICareerRoundEndBuffApi`。提供者用自己的职业声明、原生状态及有序目标状态列表登记效果。Core 在原持有者实际结束回合时取层数，按声明顺序施加。客机伙伴由双方的原行动批次与本人状态合流，销毁原身体或清除原状态后旧回调失效。[回合末契约](../../src/Core/Public/Combat/Careers/CareerWorld.cs)
 
 ## 已付款卡牌的个人检定奖励
 
@@ -826,6 +952,12 @@ ICareerFormTurn.AvailableForms 按本地真实职业表与解锁状态返回可�
 ## 使魔个人培养
 
 ### 精灵意图目录
+
+0.1.146 在已有服务对象上增加以下可选契约。调用方应先判断接口是否可用，缺失时停用对应动作。个人资产由本人维护，联机战斗继续按主机接纳的出战资料执行。
+
+- 收藏索引可转为 `ICompanionProfileIndexApi`，一次读取个体、培养与默认携带位，缺少成长时保留空值。
+- 出战培养服务可转为 [IEquipmentChangeApi](../../src/Core/Public/Companions/Projection/EquipmentChanges.cs)。无装备预览及换装预览只改读取副本。交换要求两人同部位都有装备。受理时同号同输入返回原回执，过期预览须重新比较。祈愿状态的 `LastCompleted` 是最近完成的原单号，缺省为空。
+- 使魔培养服务可转为 [IFamiliarHistoryApi](../../src/Core/Public/Companions/Familiars/FamiliarHistory.cs)。按本人、计划与伙伴查询图鉴及往轮。旧档缺少历程时返回空集合。候选来源缺失时 `PendingUnavailable` 给出原因并禁止该项选择。`FamiliarSpecies.WithArchive` 可补充本提供者计划的名录及缺省名，两项均参与登记等价判断。省略时沿用培养表与已有本体。
 
 精灵个人资源另有 `Companions.Ascension`。出战成长声明用 `WithAscension` 提供星级和分配规则，`ICompanionAscensionApi` 提供本人材料预览、逐单确认与复核、锁定和本源分配。消费、归还装备和材料的原捕获终态同存；原已受理出战沿用自己的完整配置。[归元契约](../../src/Core/Public/Companions/Training/CompanionAscension.cs) · [规则与算例](../Terrias内容/精灵归元与本源分配.md)
 
@@ -890,7 +1022,31 @@ Companions.FamiliarTraining 提供 IFamiliarTrainingApi。提供者登记已发�
 
 ### 地图顶栏和原生保险箱入口
 
-`ViewSurface.MapTopBar` 是实际冒险地图的顶栏，随原人、视图和可交互状态挂载。保险箱使用这一入口；第三方的地图图鉴也可以在同一原按钮容器登记独立控件。库存服务的实例同时实现 `IMapVaultApi.OpenMapVault(adventure)`，用当前本机玩家与原生地图复核调用。打开已有窗口可重复提交，Scope 结束、转场或窗口被另一来源接管时释放本次持有关系。存取操作及额度沿用 `IInventoryApi` 与原游戏逻辑。[玩家入口](../AuraTools功能/业务与流程.md)
+游戏构建 25641160 的 `Witch.dll` 由 `MapSelectUI` 管理候选牌和铺牌，由 `TopBarUI` 提供原生按钮组。使用 [GuiMapEntry 与 GuiMapTool](../../src/Core/Public/GUI/MapControls.cs) 注册本局功能。提供者、本地 ID 与当前冒险共同定位一次交互。旧版 `GuiEntry` 文字入口仍可用。
+
+| 声明 | 行为 |
+| --- | --- |
+| `GuiMapEntry` | 默认加入 `MapTopBar`，按顺序从原生组向左排列。选择 `MapAction` 时，使用顶栏下方的临时文字按钮。未提供图标或读取失败时显示名称。 |
+| `GuiEntryState` | 标题、提示和图标可随状态变化。提示缺省沿用入口名称。禁用原因非空时拒绝提交。正数表示可操作数量。状态回调只读取，提交时复核。 |
+| `GuiMapTool` | 默认加入 `Core/MapToolbox`。直接动作成功后收起，具名小窗挂载本模块的 `FloatingDetail`，退出回调清理选择与订阅。备战的 `Core/Toolbox` 保持独立。 |
+| `ModeSpec.WithMapControls` | 声明具名功能和本提供者的撤离图标。默认空集合，第三方可显式接入。展示字段不改变原存档玩法修订。 |
+| `GuiWindowKind.MapWindow` | 冒险作用域中挂载到 Overlay，地图被遮挡时暂停显示。确认、取消和焦点沿用 Core 的窗口栈。 |
+
+同一作用域的等价声明复用注册结果。动态状态委托也参与入口等价判断。提供者使用当前句柄更新、刷新或注销。每个工具只控制自己的可见性。当前没有可用工具时收起该工具箱。
+
+通过 `IMapVaultAvailability.MapVaultDisabledReason(adventure)` 读取按钮禁用原因，空串表示当前没有已知限制。`IMapVaultApi.OpenMapVault(adventure)` 提交时重新核实本人、原地图、顶栏和角色结算，无法核实时返回原因。窗口已经打开就复用。转场、作用域结束或其他来源接管时释放持有关系。[玩家入口](../AuraTools功能/业务与流程.md)
+
+构建 25641160 的 `Witch.dll` 在 `SafeBoxUI.PutItBack` 中先改取出标志或次数，再检查两组容量。`CreateItem` 可能将进入备用区的卡标为主牌组。重开时 `ShowHadItems` 还会从未合并的原库存建行，卡牌和遗物都可能丢失原件标志。
+
+原生前置通知无法取消方法。Core 在地图入口持有的保险箱中，过滤已经暂取或丢弃的原行，对 `PutItBack`、`PutIntoStore` 和 `LoseItem` 做提交前校验。按同一实物在身上两处、原库存和出入暂存列表中的出现次数恢复行标志。取卡时主备均满、来源不唯一或旧窗口已失效时拒绝。程序转移回执保留拒绝原因。实际转移、额度和最终合并由游戏执行。
+
+### 地图领取与商店续办
+
+`ShopReceipt.Continuation` 给出下一步。普通回执和已结束订单默认为 `None`。`Reveal` 表示尚未付款的首次展示，仅由原购买流程办理。`ReconcilePayment` 先核对付款证据。`Choose` 表示已付款，可以继续选择。`ResumeDelivery` 仅续发已选定的内容。三种续办都使用原操作身份。角色正在整备、等待本层发放凭据或尚未同步时，自动恢复、排队激活和确认均须在写入前复核。受限时保留原单。
+
+共享库存由房主逐笔裁定。丢失回执时保留原实物、原受益人、原修订和原意图。已受理但尚未看到到账记录时，客机可单独请求本局库存。只有明确提供整批替换回调的通道接受这种请求。房主按实际连接、房间、成员和作用域定向发送，客机收齐同一批次才替换旧库存。此操作不执行领取。
+
+【领取】使用本人的原交易与主机共享库存。已付款商品沿用 `ResumeChoice` 和原操作身份。申请共享物品携带库存版本、实物身份、受益者和意图，主机按受理顺序核验。受理回执与受益人实际到账分别展示。
 
 ### 职业技能的实物完成点
 
@@ -943,7 +1099,7 @@ Companions.FamiliarTraining 提供 IFamiliarTrainingApi。提供者登记已发�
 
 从 `IFamiliarTrainingApi` 的 `IFamiliarPaidOriginApi` 扩展面注册、显式更新与撤回本人方案的具名效果。参数是完整方案、效果名及版本，返回当前修订。核心对照成长表中当前所选祝福的 `value` 和实际提交的卡定义。每笔收益取 `amount` 和 `parameters.origin`，合法旧条目缺少属性时沿用 Lucky。未发生原生付款、模拟视角或非本人的祝福不产生权限。
 
-通用冒险结算对每份权限持久保存原支付意图、受益人、源声明和领取回执。房主审核本人原角色表的准备凭据；玩家在自己的原身执行原生本源和阈值祝福，房主封存实际成果并防止旧角色同步回退。原生上限为零余量时结清零增量，缺少原单、原件损坏或已签入的资源版本变化时保留操作编号与原因。玩家行为见[永久本源结算审查](../测试验收/原行动永久本源结算架构审查.md)。
+通用冒险结算对每份权限持久保存原支付意图、受益人、源声明和领取回执。房主审核本人原角色表的准备凭据；玩家在自己的原身执行原生本源和阈值祝福，房主封存实际成果并防止旧角色同步回退。原生上限为零余量时结清零增量，缺少原单、原件损坏或已签入的资源版本变化时保留操作编号与原因。
 
 ### 卡牌动态材质
 
@@ -1014,3 +1170,72 @@ Companions.FamiliarTraining 提供 IFamiliarTrainingApi。提供者登记已发�
 ### 从原卡牌编辑记录恢复本人工作区
 
 `IWorkshopLegacyEditorApi.ChooseLegacyEditor` 让当前本机作者选择旧 `CustomCardEditor.json`。成功结果给出来源 SHA-256、修订、原作品、保存基线、两份有序的撤销与重做状态，以及原选区、坐标和未提交字段。读取空会话时作品为空。由本人确认新作品 ID 后，`IWorkshopEditHistoryApi.ImportEditor` 把这些状态写入该身份的私有工作区。选择文件与预览不产生正式草稿或发布版本。旧剪贴的图经 `IWorkshopBlueprintEditingApi.PasteNodes` 的同一入口转换。[旧卡牌编辑记录恢复](../AuraTools功能/旧卡牌编辑记录恢复.md)
+
+
+## 战斗选择、状态显示与记录
+
+公开契约见[实牌选择](../../src/Core/Public/Presentation/CardSelections.cs)、[牌区快照](../../src/Core/Public/Combat/Cards/CombatCardContracts.cs)、[职业](../../src/Core/Public/Combat/Careers/CareerBoard.cs)和[记录](../../src/Core/Public/Records/RecordContracts.cs)。以下为可选接口，调用方从原服务或当前回调对象检查能力，旧调用者仍能使用原有接口。
+
+| 入口 | 约定 |
+| --- | --- |
+| `ICombatCardApi.GetCardZones` | 见[本场成员和当前位置](战斗牌区与出牌结算.md#本场卡组和实牌选择)。本场卡组按实牌身份识别，不能用冒险存档牌组或几个牌区的并集推断。一般快照的 `CurrentCost` 可为空。打开选牌时才为展示候选报价，报价不预留资源 |
+| `IChoiceApi` 上的 `ICardSelectionApi.ChooseCards` | 本机本人战斗，传标题、上下限、只读条件和完成回调。无候选可同步完成。默认冻结初次可用范围，提交时复核实例与定义。`refreshPool` 允许新候选，`requiresBattleDeck` 要求成员身份齐全。暂不可读时短暂重试，仍不可读则失效并说明原因 |
+| `CardSelectionRequest` 和结果 | 最少数受剩余候选数限制。单选或声明 `CompleteAtLimit` 时选满即提交。默认不可取消，指定取消文案才允许主动取消。结果区分 `Cancelled`、有序的 `Selected`、当前 `Candidates` 和仍有效的 `RemainingOriginal`。业务有随机或替代结果时用 `ReportOutcome` 标注本人记录 |
+| `ICareerBoardTurn` 上的 `ICardSelectionTurn` | 同一非空通道可用 `IsChoosing` 防重复。业务只在完成回调使用新的短期操作对象。可要求原目标仍有效。战斗、行动者、成员代次或必需目标失效时撤销。自动单位只读自己的牌，按提供者策略或候选次序选择，在权威行动内完成 |
+| `ICareerBoardApi` 上的 `ILocalCareerApi.HasCareer` | 查询本场本机实际职业，供专属立绘等按需显示。安装卡包本身不会授予职业 |
+| `IRecordApi` 上的 `IBattleInteractionHistory.ReadBattleInteractions` | 按记录、场次和包含在内的序号上限查询本人视角，返回选牌、伙伴归属与护盾领取，最近记录在前。封存只含封存时可见项。延迟的客机记录须匹配本人、档案和权威场次才补入。未确定身份的项在离场时放弃并汇总报告缺口 |
+
+投影与伙伴按原行动队列执行。手动撤回的旧入口只保留兼容拒绝，控制、借形和释放仍可由已获权限的业务效果发起。原收回牌保持自身规则。
+
+投影目标可用 `ProjectionTargetMode`、`ProjectionIncludeSelf`、`ProjectionTargetCount`、`ProjectionTargetSet` 表达。模式包括自身、无目标、单体、全体、随机若干与声明的目标集合。数量默认一，限制在一至一百二十八之间。逐字段优先读取实牌变量，其次读卡表。新字段均无值时才读取对应的旧 `TerriasProjection*` 名称。未指定模式时沿用原牌的目标判定。
+
+`NotationLayout` 与 `HoverTable` 由提供者声明，未提供新布局的调用与历史记录沿用原布局和签名。普通文字、图片或按钮可调用 `ViewComponent.WithHoverTable(table)` 获得带只读提示的新声明。沿用原控件键刷新即可替换悬停中的表格。技能附加说明随字段变化更新。限时图标用 `ViewComponent.TimedPickup`，本机倒计时只负责显示。详见[组件库](../GUI/业务/组件库.md#战斗组件)。
+
+## GUI 组件与入口
+
+**已确认 · 0.1.146**　[契约](../../src/Core/Public/GUI/GuiContracts.cs) · [组合控件](../../src/Core/Public/GUI/Components.cs) · [界面规划](../GUI/业务/游戏界面规划.md)
+
+在发布声明的必需或可选能力中列出 `GUI.Components`，通过 `session.GetService<IGuiApi>()` 获取。现有 `IViewApi` 在此版本也实现 `IGuiSource`。自定义 HUD 继续通过 `ViewDefinition` 选择锚点、组合、主题和替换对象。
+
+| 调用 | 输入与结果 | 生命周期与失败 |
+| --- | --- | --- |
+| Register | GuiEntry、打开动作、可选显示条件，返回 GuiRegistration | 默认运行范围、顺序 100。条件只读。相同声明复用，冲突保留原项 |
+| Publish | GuiComponentSpec 指定本地 ID、版本、可见范围、包名、预制体路径和有序文本槽 | 提供者包清单之外的资源无法装载。模块关闭释放声明 |
+| Resolve | 提供者、本地 ID、最低版本，成功返回 GuiTemplate | 只允许相同主版本且达到下限。缺少声明、越权、版本不符分别返回 SourceUnavailable、NotAuthorized、CapabilityUnavailable |
+| GuiTemplate.Bind | 控件键、备用文字、有序值，返回只读 ViewComponent | 消费者、修订和槽位数在挂载时核对。资源损坏时显示备用文字 |
+| Update | 当前句柄和新声明，成功返回新句柄 | 同一身份更新。过期句柄返回 StaleRevision |
+| Invalidate / Unregister | 当前句柄，返回操作结果 | 重新计算显示或退出登记，不向业务服务重发动作 |
+
+SettingsHome 与 Settings 对应设置首页和可导航工具。带 LeaveSettings 的首页声明其 SettingsView，并将视图挂载到 SettingsPage。右栏工具声明 InlineDetail、SettingsView 和 SettingsDetail 挂点。Core 将当前提供者、模块、视图和作用域核对一致后才挂载。首页通过 GUI 服务的 IGuiSettingsDirectory 枚举和打开工具，过期的入口返回失败。离开页签与关闭整个设置窗口分别向 LeaveSettings 传 false 和 true。字段快照的 CanRequestHostChange 表示当前客机是否可向主机申请。可取消的选择可以通过 IChoiceViewLifetime.TrackChoice 绑定到编辑页，释放时按原请求身份撤回。[分类与详情](../AuraTools/业务/通用设置/设置目录.md)
+
+`GuiFloatingButtonSpec` 登记图标、宿主、生命周期和停靠规则。工具由 `GuiEntry` 声明小窗和所属横条，从 `IGuiFloatingApi` 控制展开与关闭。`FloatingDetail` 只挂载当前工具所属的视图。`IAdventureEvidenceApi.ReadRunSummary` 读取本人档案的状态与战斗引用。`ReadDamageEvidence` 返回同一可见序号内的有效命中、生命与护盾实扣值、成员贡献及证据缺口。`IAdventureOverviewApi.ReadTimeline` 读取本人的历程条目。兼容接口 `ReadOverview` 保留 0.1.142 的读取签名，其中可空的 `Mvp` 字段自 0.1.143 起返回空值。[悬浮组件](../GUI/业务/组件库.md#悬浮按钮)
+
+**书卷与操作页**
+
+`ILibraryArchiveApi` 按提供者登记书卷。同一身份重复提交时，数据源、书签顺序、模板、操作页路径与控制器工厂等声明均须等价。旧版书卷仍可沿用原构造和管理路由。[书卷交互契约](../../src/Core/Public/Presentation/ArchiveInteraction.cs)供新内容使用。
+
+| 接口 | 输入、所有权和结果 |
+| --- | --- |
+| `ArchiveBook.WithPages` | 传入控制器工厂及可选操作页路径。每次打开创建一个控制器，关闭释放。模板取自同一提供者的书卷包，省略时由 Core 生成通用双栏 |
+| `ArchivePages.Source / Bind` | 按书签返回数据源，声明相对节点、文字、图像、占位、提示、动作和拖放组。共享同一来源的书签共享选择。来源失效时允许返回，绑定异常关闭并恢复原生入口 |
+| `IArchiveNavigation` | 打开书签、传入上下文、选择记录、调整组合条件。直接进入使用空上下文。捷径可带分类与返回位置 |
+| `IArchiveOperations` | 双栏、确认、返回、消息与刷新。提交由业务服务再次核对本人、原对象和修订。刷新重新读取当前页，确认取消不执行提交 |
+
+```mermaid
+sequenceDiagram
+    participant U as 书卷或地图
+    participant M as 提供者操作页
+    participant C as Core 个人收藏
+    U->>M: 选择目标与装备
+    M->>C: 按实例预览转移或交换
+    C-->>M: 双方前后属性、修订与预览凭据
+    U->>M: 确认
+    M->>C: 原预览与操作号
+    C->>C: 核对所有者、修订、规则和原回执
+    C-->>M: 同次提交双方变动或返回拒绝原因
+    M-->>U: 重新读取个人收藏
+```
+
+MapTopBar 由地图顶栏排列。Library 表示补充红绸入口，完整档案仍经 ILibraryArchiveApi 注册。ArchiveManagement 的 Group 指向完整档案 ID，Selected 传当前个体。MainMenu 面向确有需要的外部扩展。具名模式仍使用 IAdventureModeApi 注册。
+
+`IFamiliarManagementApi.OpenManagement(scope, plan, partner)` 在原名录能力上允许指定当前伙伴。原个体不在本人名录时返回 StaleRevision。原有双参数调用保持可用。

@@ -11,6 +11,11 @@ using Aura.Core.Api.Operations;
 
 [assembly: AssemblyVersion("0.1.0.0")]
 
+namespace Terrias.Presentation
+{
+    public sealed class WitchArchiveModule : Stage01PackageFixtures.ModuleBase<int> { }
+}
+
 namespace Stage01PackageFixtures
 {
     public interface IModuleExtension : ICoreModule { }

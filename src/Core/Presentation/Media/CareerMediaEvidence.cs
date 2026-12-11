@@ -43,7 +43,7 @@ namespace Aura.Core.Combat.Careers
         private void PublishMediaSkill(ScopeRef scope,string actor,string skill,string operation)
         {
             try{ConfirmedMediaSkill?.Invoke(scope,actor,skill,operation);}
-            catch(Exception ex){log("event=career.presentation-failed reason="+ex.GetBaseException().Message);}
+            catch(Exception ex){Diag.For(log, "career.presentation-failed")?.Write(("reason", ex.GetBaseException()));}
         }
     }
 }

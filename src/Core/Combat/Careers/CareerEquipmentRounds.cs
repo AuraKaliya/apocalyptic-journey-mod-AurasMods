@@ -104,7 +104,7 @@ internal sealed partial class CareerRuleService
         foreach(var k in gearRoundNumber.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())gearRoundNumber.Remove(k);
         foreach(var k in gearFrames.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())gearFrames.Remove(k);
         foreach(var k in gearOpenings.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())
-        {log("event=equipment.owner-turn-closed player="+k.Player+" original="+k.Number);gearOpenings.Remove(k);}
+        {Diag.For(log, "equipment.owner-turn-closed")?.Write(("player", k.Player), ("original", k.Number));gearOpenings.Remove(k);}
     }
     private void SendGearTrigger(RankMember source,string original,CombatUnitRef target,StatusManager body,string buff,string ev,string offset)
     {

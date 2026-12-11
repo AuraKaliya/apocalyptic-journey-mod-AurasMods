@@ -75,8 +75,9 @@ internal sealed partial class CareerRuleService
             Living(live,use.Body)&&use.RoleReset==formRoleReset&&use.Actor==scopes.LocalPlayer.Id&&
             hardSkillSequences.TryGetValue((use.Battle,use.Actor,use.Career,use.Skill),out var serial)&&serial==held.Sequence;
     }
-    private void UnverifiedSkill(FormSkillUse use,string reason)=>log("event=difficulty.skill-unverified battle="+use.Battle.InstanceId+
-        " player="+use.Actor+" skill="+use.Skill+" action="+use.Difficulty?.Sequence+" reason="+reason);
+    private void UnverifiedSkill(FormSkillUse use,string reason)=>Diag.For(log, "difficulty.skill-unverified")?.Write(
+        ("battle", use.Battle.InstanceId), ("player", use.Actor), ("skill", use.Skill),
+        ("action", use.Difficulty?.Sequence), ("reason", reason));
     private void ApplyDifficultySkill(FormSkillUse use,DifficultySkill original,long multiplier)
     {
         if(multiplier<=1)return;
@@ -84,12 +85,14 @@ internal sealed partial class CareerRuleService
             ReferenceEquals(form.Role,use.Role)&&ReferenceEquals(form.Body,use.Body)&&form.Faces.TryGetValue(use.Career,out var face)&&
             ReferenceEquals(face.Times,original.OriginalTimes)))return;
         if(!original.OriginalTimes.TryGetValue(use.Skill,out int actual)||actual!=original.Primary)
-        {log("event=difficulty.skill-unverified skill="+use.Skill+" reason=cooldown-changed-after-original");return;}
+        {Diag.For(log, "difficulty.skill-unverified")?.Write(("skill", use.Skill), ("reason", "cooldown-changed-after-original"));return;}
         int after=(int)Math.Min(int.MaxValue,actual*multiplier);
         original.OriginalTimes[use.Skill]=after;
         if(ReferenceEquals(original.OriginalTimes,use.Role.SkillTime)&&use.Role.Career?.scriptExecutor is ScriptExecutor visible)
             visible.UpdateSkillTime();
-        log("event=difficulty.skill-cooldown player="+use.Actor+" battle="+use.Battle.InstanceId+" action="+original.Sequence+" skill="+use.Skill+
-            " before="+original.Before+" original="+actual+" after="+after);
+        Diag.For(log, "difficulty.skill-cooldown")?.Write(
+            ("player", use.Actor), ("battle", use.Battle.InstanceId), ("action", original.Sequence),
+            ("skill", use.Skill), ("before", original.Before), ("original", actual),
+            ("after", after));
     }
 }

@@ -96,7 +96,7 @@ internal sealed partial class CareerRuleService
             }
             return true;
         }
-        catch(Exception e){service.log("event=career.record-role-waits-for-original-save actor="+__0.Id+" reason="+e.GetBaseException().Message);return false;}
+        catch(Exception e){Diag.For(service.log, "career.record-role-waits-for-original-save")?.Write(("actor", __0.Id), ("reason", e.GetBaseException()));return false;}
     }
     private void SeedDurableHealth(SaveInfo save,RecordAnchor a)
     {
@@ -126,7 +126,7 @@ internal sealed partial class CareerRuleService
                 __instance.SpecialVarMap[key]=JsonConvert.SerializeObject(w);
             }
         }
-        catch(Exception error){service.log("event=career.record-health-pending reason="+error.GetBaseException().Message);}
+        catch(Exception error){Diag.For(service.log, "career.record-health-pending")?.Write(("reason", error.GetBaseException()));}
     }
     private static HealthProof? HealthOf(RoleTable role,string adventure,string op)
     {

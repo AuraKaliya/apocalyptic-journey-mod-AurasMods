@@ -20,6 +20,8 @@ namespace Aura.Core.Adventure.Modes
             {
                 if(c.Payload==null||c.IntentId!=c.Payload.Intent||transport?.CurrentMembership.Members.Contains(c.Player.Id)!=true)
                     return No(CoreErrorCode.NotAuthorized,"提交者与原房间连接不一致。");
+                if(c.Payload.Source is {} source&&!c.SubmittedBy(source.Provider,source.Module))
+                    return No(CoreErrorCode.NotAuthorized,"开局来源与提交会话不一致。");
                 return VerifyOrdinary(c.Scope,c.Player.Id,c.Payload);
             }
             var registered=channel.RegisterNetworkAction<OrdinaryPacket>(new NetworkActionSpec(OrdinaryCommand,1,ScopeKind.Lobby,
@@ -36,20 +38,20 @@ namespace Aura.Core.Adventure.Modes
             var order=OrdinaryFor(player);
             string encoded=order==null?"":Convert.ToBase64String(Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(order)));
             int count=(encoded.Length+1799)/1800;
-            rows["ordinary.meta"]=new JArray(Save,player,transport!.CurrentMembership.Generation,EditableOrdinary(player),count,order?.Digest??"").ToString(Formatting.None);
+            rows["ordinary.meta"]=new JArray(Save,player,transport!.CurrentMembership.Generation,EditableOrdinary(player),count,order?.Digest??"",native?.OrdinaryRestored(player)==true,NativeModes.ConfirmedWorld).ToString(Formatting.None);
             for(int i=0;i<count;i++)rows["ordinary.part."+i]=encoded.Substring(i*1800,Math.Min(1800,encoded.Length-i*1800));
         }
         private void ReceiveOrdinary(ScopeRef scope,IReadOnlyDictionary<string,string?> delta)
         {
             if(!IsRemote||scope.Kind!=ScopeKind.Lobby||transport==null)return;
             var room=transport.CurrentMembership;string subject=room.RoomId+"/"+room.Generation+"/"+Save;
-            if(subject!=ordinaryRoom){ordinaryParts.Clear();ordinaryReplica=null;ordinaryReplicaEditable=false;ordinaryRoom=subject;}
+            if(subject!=ordinaryRoom){ordinaryParts.Clear();ordinaryReplica=null;ordinaryReplicaEditable=false;replicaWorld=null;ordinaryRoleRestored=false;ordinaryRoom=subject;}
             if(!delta.Keys.Any(k=>k.StartsWith("ordinary.",StringComparison.Ordinal)))return;
             foreach(var pair in delta.Where(p=>p.Key.StartsWith("ordinary.",StringComparison.Ordinal)))
                 if(pair.Value==null)ordinaryParts.Remove(pair.Key);else ordinaryParts[pair.Key]=pair.Value;
-            ordinaryReplica=null;ordinaryReplicaEditable=false;
+            ordinaryReplica=null;ordinaryReplicaEditable=false;replicaWorld=null;ordinaryRoleRestored=false;
             if(!ordinaryParts.TryGetValue("ordinary.meta",out var raw))return;
-            var meta=JArray.Parse(raw);if(meta.Count!=6||(string?)meta[0]!=Save||(string?)meta[1]!=host.LocalPlayer.Id||(long?)meta[2]!=room.Generation)return;
+            var meta=JArray.Parse(raw);if(meta.Count<6||meta.Count>8||(string?)meta[0]!=Save||(string?)meta[1]!=host.LocalPlayer.Id||(long?)meta[2]!=room.Generation)return;
             int count=(int)meta[4]!;if(count<0||count>110)return;
             if(count!=0)
             {
@@ -59,21 +61,22 @@ namespace Aura.Core.Adventure.Modes
                 if(order?.Valid(Save,host.LocalPlayer.Id)!=true||order!.Digest!=(string?)meta[5])return;
                 ordinaryReplica=order;
             }
-            ordinaryReplicaEditable=(bool)meta[3]!;NotifyOrdinary();
+            ordinaryReplicaEditable=(bool)meta[3]!;ordinaryRoleRestored=meta.Count>=7&&(bool?)meta[6]==true;replicaWorld=meta.Count==8?(bool?)meta[7]:null;NotifyOrdinary();
         }
         internal bool OrdinaryReady(out string reason)
         {
             reason="";if(!ordinaryPending.HasValue)return true;var pending=ordinaryPending.Value;
             if(!scopes.IsLive(pending.Scope)){ordinaryPending=null;return true;}
             var result=pending.Channel.GetNetworkResult(pending.Ticket);
-            if(result.IsSuccess&&result.Value.Status==OperationStatus.Committed&&ordinaryReplica?.Intent==pending.Intent){ordinaryPending=null;return true;}
+            if(!result.IsSuccess){ordinaryPending=null;reason=result.Error.Message;return false;}
+            if(result.Value.Status==OperationStatus.Committed&&ordinaryReplica?.Intent==pending.Intent){ordinaryPending=null;return true;}
             if(result.IsSuccess&&result.Value.Status!=OperationStatus.Accepted&&result.Value.Status!=OperationStatus.Committed)
             {ordinaryPending=null;reason=result.Value.Error?.Message??"房主拒绝了普通开局选择。";return false;}
             reason="正在等待房主确认本人的开局选择。";return false;
         }
         private void ClearOrdinaryRoom()
-        {ordinaryParts.Clear();ordinaryRoom="";ordinaryReplica=null;ordinaryReplicaEditable=false;ordinaryPending=null;}
-        internal bool OrdinaryMode(ModePlan p)=>p.Provider=="Game"&&p.ModeId=="Normal";
+        {ordinaryReceipts.Clear();ordinaryParts.Clear();ordinaryRoom="";ordinaryReplica=null;ordinaryReplicaEditable=false;replicaWorld=null;ordinaryPending=null;ordinaryRoleRestored=false;}
+        internal bool OrdinaryMode(ModePlan p)=>p.Provider=="Game"&&!p.IsExternal&&p.ModeId=="Normal";
         internal bool OwnsOrdinary(ModePlan p,string player)=>OrdinaryMode(p)&&OrdinaryFor(player)!=null;
         private ModePlan WithOrdinaryOrder(ModePlan plan,OwnerRef player)
         {

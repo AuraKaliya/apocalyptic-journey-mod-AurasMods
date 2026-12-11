@@ -71,7 +71,7 @@ internal sealed partial class CompanionProjectionService
         string key=RoleTurnKey(w.Room,w.Members,w.Token,w.Step,w.Batch);
         if(roleCompletions.TryGetValue((w.Scope,key),out var fact)&&fact.Native==w.Native&&fact.Play==w.Play&&fact.Writer==w.Writer)return false;
         if(DateTime.UtcNow<w.Until)return true;
-        log("event=companion.role-completion-unconfirmed token="+w.Token+" batch="+w.Batch+" original="+w.Native);
+        Diag.For(log, "companion.role-completion-unconfirmed")?.Write(("token", w.Token), ("batch", w.Batch), ("original", w.Native));
         return false;
     }
     private static bool NativeCanRoute(IStatusManager unit)

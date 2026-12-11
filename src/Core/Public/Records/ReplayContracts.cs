@@ -115,6 +115,8 @@ namespace Aura.Core.Api.Records
         Result<ReplayFrame> GetPosition(PlaybackSession session);
         Result<Unit> SetPlayback(PlaybackSession session, PlaybackState state, double speed = 1);
         Result<IDisposable> ObservePosition(PlaybackSession session, Action<ReplayFrame> changed);
+        /// <summary>Release this client's local playback and cancel its unfinished exports. Allowed during lifecycle callbacks.
+        /// The module, player and live runtime must still own the session. Saved records remain unchanged.</summary>
         Result<Unit> CloseReplay(PlaybackSession session);
         /// <summary>Build a media inventory for one contiguous, restorable range. The destination name is relative to the current player's export directory.</summary>
         Result<VideoPlan> PlanVideo(PlaybackSession session, long firstSequence, long lastSequence, VideoProfile profile);

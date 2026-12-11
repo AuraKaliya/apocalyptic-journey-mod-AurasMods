@@ -95,7 +95,7 @@ namespace Aura.Core.Companions
                 role.SpecialVarMap[Pending]=JsonConvert.SerializeObject(witnessed);
                 service.ObserveTrainingDeparture("preparation",witnessed.Token,witnessed.Player);
             }
-            catch(Exception e){service.log("event=familiar.choice-unavailable player="+role.Id+" reason="+e.GetBaseException().Message);}
+            catch(Exception e){Diag.For(service.log, "familiar.choice-unavailable")?.Write(("player", role.Id), ("reason", e.GetBaseException()));}
         }
         private static void StartRoles(ModHookContext c)
         {
@@ -106,7 +106,7 @@ namespace Aura.Core.Companions
             foreach(var pair in roles.ToArray())
             {
                 if(pair.Value?.Id!=pair.Key||!Key(pair.Key))continue;
-                try{service.Freeze(save,pair.Value,true);}catch(Exception e){service.log("event=familiar.choice-unavailable player="+pair.Key+" reason="+e.GetBaseException().Message);}
+                try{service.Freeze(save,pair.Value,true);}catch(Exception e){Diag.For(service.log, "familiar.choice-unavailable")?.Write(("player", pair.Key), ("reason", e.GetBaseException()));}
             }
         }
         private static void ReceivedRole(ModHookContext c)
@@ -114,7 +114,7 @@ namespace Aura.Core.Companions
             var service=current;var save=GameSaveManager.GetNowSave();
             if(service==null||!Mirror.NetworkServer.active||c.Target is not GameServer server||c.Arguments.Length!=1||c.Arguments[0] is not RoleTable request||
                 save?.roleTable==null||!save.roleTable.TryGetValue(request.Id,out var native)||!server.RoleTables.TryGetValue(request.Id,out var observed)||!ReferenceEquals(native,observed))return;
-            try{service.Freeze(save,native,false);}catch(Exception e){service.log("event=familiar.choice-unavailable player="+request.Id+" reason="+e.GetBaseException().Message);}
+            try{service.Freeze(save,native,false);}catch(Exception e){Diag.For(service.log, "familiar.choice-unavailable")?.Write(("player", request.Id), ("reason", e.GetBaseException()));}
         }
         private static void SanitizeUploadedRole(ModHookContext c)
         {
@@ -213,7 +213,7 @@ namespace Aura.Core.Companions
                 foreach(var entry in extras)if(role.ExtraordinaryBlessings.Count(x=>x==entry.id)<extras.Length)role.ExtraordinaryBlessings.Insert(Math.Min(entry.index,role.ExtraordinaryBlessings.Count),entry.id);
                 throw;
             }
-            log("event=familiar.selected player="+role.Id+" source="+origin.Partner+" operation="+origin.Operation);
+            Diag.For(log, "familiar.selected")?.Write(("player", role.Id), ("source", origin.Partner), ("operation", origin.Operation));
             network.ProjectionsChanged();
         }
         private IReadOnlyDictionary<string,string> Publish(ScopeRef scope,string member)
@@ -226,7 +226,7 @@ namespace Aura.Core.Companions
                 if(save?.roleTable?.ContainsKey(member)==true&&Stored(save,member) is Selection s)
                     rows["own"]=JsonConvert.SerializeObject(new Projection{Room=room.RoomId,Generation=room.Generation,Choice=s});
             }
-            catch(Exception e){log("event=familiar.projection-unavailable player="+member+" reason="+e.GetBaseException().Message);}
+            catch(Exception e){Diag.For(log, "familiar.projection-unavailable")?.Write(("player", member), ("reason", e.GetBaseException()));}
             return rows;
         }
         private void Receive(ScopeRef scope,IReadOnlyDictionary<string,string?> delta)
@@ -288,7 +288,7 @@ namespace Aura.Core.Companions
         {
             var ok=owner.CheckControl();if(!ok.IsSuccess)return Result<Revision>.Failure(ok.Error);
             if(s==null||!Key(s.Id)||!Key(s.Partner)||!s.Partner.StartsWith(owner.Provider.Value+"_",StringComparison.Ordinal)||
-                !Key(s.Blessing)||s.Placeholder&&!s.Blessing.StartsWith(owner.Provider.Value+"_",StringComparison.Ordinal)||
+                s.ArchivePlan!=null&&(!Key(s.ArchivePlan)||!TrainingCatalog.Name(s.ArchiveName))||!Key(s.Blessing)||s.Placeholder&&!s.Blessing.StartsWith(owner.Provider.Value+"_",StringComparison.Ordinal)||
                 s.LegacyRunKey!=null&&(!Key(s.LegacyRunKey)||!s.LegacyRunKey.StartsWith(owner.Provider.Value+"_",StringComparison.Ordinal)))
                 return Result<Revision>.Failure(CoreErrorCode.InvalidInput,"Invalid source, Partner, Bless or legacy key.");
             string key=owner.Provider.Value+"/"+s.Id;
@@ -296,7 +296,7 @@ namespace Aura.Core.Companions
             if(expected.HasValue&&(old==null||old.Revision!=expected.Value.Value))return Result<Revision>.Failure(CoreErrorCode.StaleRevision,"The familiar declaration changed.");
             if(declarations.Any(p=>p.Key!=key&&(p.Value.Spec.Partner==s.Partner||s.Placeholder&&p.Value.Spec.Blessing==s.Blessing)))
                 return Result<Revision>.Failure(CoreErrorCode.Conflict,"The same native Partner or placeholder already has an owner.");
-            bool same=old!=null&&old.Spec.Partner==s.Partner&&old.Spec.Blessing==s.Blessing&&old.Spec.Placeholder==s.Placeholder&&old.Spec.LegacyRunKey==s.LegacyRunKey;
+            bool same=old!=null&&old.Spec.Partner==s.Partner&&old.Spec.Blessing==s.Blessing&&old.Spec.Placeholder==s.Placeholder&&old.Spec.LegacyRunKey==s.LegacyRunKey&&old.Spec.ArchivePlan==s.ArchivePlan&&old.Spec.ArchiveName==s.ArchiveName;
             if(old!=null&&!same&&!expected.HasValue)return Result<Revision>.Failure(CoreErrorCode.Conflict,"The existing familiar declaration differs.");
             if(!same)declarations[key]=old=new Entry{Provider=owner.Provider.Value,Spec=s,Revision=++revision};
             var entry=old!;

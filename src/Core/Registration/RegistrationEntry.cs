@@ -93,6 +93,7 @@ namespace Aura.Core.Registration
         internal Func<object?, OperationId, StepId, IStagingContext, Result<Unit>>? StepHandler { get; }
         internal string? Content { get; }
         internal int Priority { get; }
+        internal RulePolicy? RulePolicy { get; }
         internal OrderNode Order { get; }
 
         internal RegistrationEntry(SessionAccess owner, RegistrationDefinition definition, RegistrationHandle handle)
@@ -104,7 +105,8 @@ namespace Aura.Core.Registration
             PayloadType = definition.PayloadType;
             Callback = definition.Callback;
             StepHandler = definition.StepHandler;
-            Priority = definition.Priority;
+            Priority = definition.Priority;RulePolicy=definition.Policy;
+            if(handle.Kind==RegistrationKind.AppendStep)Content=definition.Content as string;
             if (handle.Kind == RegistrationKind.List || handle.Kind == RegistrationKind.Exclusive)
             {
                 // A provider's serializer may itself run code. Capture data under the same
@@ -127,7 +129,8 @@ namespace Aura.Core.Registration
 
         internal bool SameExecutableContract(RegistrationEntry other) =>
             Spec.HandlerId == other.Spec.HandlerId && Spec.SemanticVersion == other.Spec.SemanticVersion &&
-            PayloadType == other.PayloadType && Point?.GetType() == other.Point?.GetType();
+            PayloadType == other.PayloadType && Point?.GetType() == other.Point?.GetType() &&
+            (Handle.Kind!=RegistrationKind.AppendStep || Content==other.Content);
 
         // Share the canonical content and handle while invoking only callbacks published
         // by this particular module. A closed module's captured services are never reused.
@@ -140,7 +143,7 @@ namespace Aura.Core.Registration
             PayloadType = declaration.PayloadType;
             Callback = implementation?.Callback;
             StepHandler = implementation?.StepHandler;
-            Priority = declaration.Priority;
+            Priority = declaration.Priority;RulePolicy=declaration.RulePolicy;
             Content = declaration.Content;
             Order = declaration.Order;
         }

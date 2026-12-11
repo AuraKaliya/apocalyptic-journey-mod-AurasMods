@@ -42,8 +42,8 @@ namespace Aura.Core.Rewards
                 return !rule.ExcludedRarities.Contains(raw[0]-'0');
             }
             var present=all.Where(Shown).ToList();
-            if(invalid>0)world.Log("event=mode.victory-relic-skipped reason=unknown-native-rarity rows="+invalid+
-                " examples="+string.Join(",",invalidExamples));
+            if(invalid>0)Diag.For(world.Log, "mode.victory-relic-skipped")?.Write(
+                ("reason", "unknown-native-rarity"), ("rows", invalid), ("examples", string.Join(",",invalidExamples)));
             var fresh=game.CardPackCheck(present.Where(r=>!owner.relicGets.ContainsKey(r["Id"])&&!profile.IsLocked(r["Id"])).ToList());
             return fresh.Count>0||owner.relicGets.Count<all.Count?fresh:present;
         }
@@ -57,7 +57,8 @@ namespace Aura.Core.Rewards
             var candidates=EligibleRelics(receiver,rule);
             if(candidates.Count==0)
             {
-                world.Log("event=mode.victory-relic-unavailable mode="+mode.Plan.ModeId+" scope="+Ledger.Scope.InstanceId+" reason=empty-native-pool");return;
+                Diag.For(world.Log, "mode.victory-relic-unavailable")?.Write(
+                    ("mode", mode.Plan.ModeId), ("scope", Ledger.Scope.InstanceId), ("reason", "empty-native-pool"));return;
             }
             for(int i=0;i<rule.Count&&!Ledger.Closing;i++)
             {
@@ -68,10 +69,12 @@ namespace Aura.Core.Rewards
                 {
                     // The native method draws from the current map die and creates the physical button and pending relic entry, including its standard empty-draw fallback.
                     window.RandomSetRelic(candidates);
-                    world.Log("event=mode.victory-relic mode="+mode.Plan.ModeId+" scope="+Ledger.Scope.InstanceId+" receiver="+receiver.Id+
-                        " entry="+row+" pool="+candidates.Count+" original="+draw.RelicObserved);
+                    Diag.For(world.Log, "mode.victory-relic")?.Write(
+                        ("mode", mode.Plan.ModeId), ("scope", Ledger.Scope.InstanceId), ("receiver", receiver.Id),
+                        ("entry", row), ("pool", candidates.Count), ("original", draw.RelicObserved));
                 }
-                catch(Exception e){world.Log("event=mode.victory-relic-unavailable mode="+mode.Plan.ModeId+" scope="+Ledger.Scope.InstanceId+" reason="+e.GetBaseException().Message);break;}
+                catch(Exception e){Diag.For(world.Log, "mode.victory-relic-unavailable")?.Write(
+                    ("mode", mode.Plan.ModeId), ("scope", Ledger.Scope.InstanceId), ("reason", e.GetBaseException()));break;}
                 finally{modeDraw=null;}
             }
         }

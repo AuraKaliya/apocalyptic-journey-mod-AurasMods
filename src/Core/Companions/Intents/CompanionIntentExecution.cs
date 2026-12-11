@@ -36,7 +36,7 @@ internal sealed partial class CompanionProjectionService
     internal void RunIntentScript(ScriptExecutor script,int phase)
     {
         try{RunVerifiedIntent(script,phase);}
-        catch(Exception error){log("event=companion.intent-unavailable phase="+phase+" reason="+error.GetBaseException().Message);}
+        catch(Exception error){Diag.For(log, "companion.intent-unavailable")?.Write(("phase", phase), ("reason", error.GetBaseException()));}
     }
     private void RunVerifiedIntent(ScriptExecutor script,int phase)
     {
@@ -96,7 +96,9 @@ internal sealed partial class CompanionProjectionService
                 }
             }
         }
-        catch(Exception e){state="NeedsReconciliation";log("event=companion.intent-result original="+fact.ActionId+" plan="+plan.Key+" result="+state+" reason="+e.GetBaseException().Message);}
+        catch(Exception e){state="NeedsReconciliation";Diag.For(log, "companion.intent-result")?.Write(
+            ("original", fact.ActionId), ("plan", plan.Key), ("result", state),
+            ("reason", e.GetBaseException()));}
         if(state=="Applied"&&peerWrites.Count>0)state="AwaitingTargets";
         if(state is not ("AwaitingTargets" or "AwaitingElements"))deck.Executed[plan.Key]=state=="Applied";
         if(!scopes.IsAuthority)deck.AwaitingKey=plan.Key;
@@ -149,7 +151,9 @@ internal sealed partial class CompanionProjectionService
                     if(actors.TryGetValue((scope,current.Fact.Unit.InstanceId),out var actor)&&actor.Data.Token==current.Plan.Token&&
                         actor.Model is Partner original&&plannerDecks.TryGetValue(original,out var deck))
                     {deck.ConfirmedKey=current.Plan.Key;actor.Data.IntentState=CurrentIntentState(actor);actor.Data.Sequence++;dirty=true;network?.ProjectionsChanged();}
-                    log("event=companion.intent-partial original="+current.Fact.ActionId+" plan="+current.Plan.Key+" result=NeedsReconciliation input="+current.State);
+                    Diag.For(log, "companion.intent-partial")?.Write(
+                        ("original", current.Fact.ActionId), ("plan", current.Plan.Key), ("result", "NeedsReconciliation"),
+                        ("input", current.State));
                 }
             }
         }while(progressed);
@@ -157,7 +161,7 @@ internal sealed partial class CompanionProjectionService
     private void CommitIntentUse(Actor actor,FrozenIntent plan,CompanionActionFact fact)
     {
         if(actor.Model is not Partner p||!plannerDecks.TryGetValue(p,out var deck))return;
-        if(deck.Magic<plan.Cost){log("event=companion.intent-pending original="+fact.ActionId+" reason=OriginalReservedMagic");return;}
+        if(deck.Magic<plan.Cost){Diag.For(log, "companion.intent-pending")?.Write(("original", fact.ActionId), ("reason", "OriginalReservedMagic"));return;}
         int before=deck.Magic;deck.Magic-=plan.Cost;deck.Ready[plan.Id]=plan.ReadyTurn;
         deck.Magic=(int)Math.Min(deck.Maximum,(long)deck.Magic+AdvanceSchool(deck,plan));
         if(deck.PreparedCharges>0&&plan.Effects.Any(e=>DirectIntent(e.Kind))&&--deck.PreparedCharges==0)deck.PreparedPercent=0;
@@ -181,8 +185,10 @@ internal sealed partial class CompanionProjectionService
         a.Data.IntentRemaining=deck.Magic;deck.ConfirmedKey=plan.Key;deck.PreviewThreat=0;
         a.Data.IntentState=CurrentIntentState(a);a.Data.Sequence++;
         SetIntentCooldowns(deck);
-        dirty=true;network?.ProjectionsChanged();log("event=companion.intent-paid original="+fact.ActionId+" plan="+plan.Key+" ability="+plan.Id+
-            " owner="+fact.OriginalOwner?.Id+" controller="+fact.Controller?.Id+" before="+before+" after="+deck.Magic+" cost="+plan.Cost+" ready="+plan.ReadyTurn);
+        dirty=true;network?.ProjectionsChanged();Diag.For(log, "companion.intent-paid")?.Write(
+            ("original", fact.ActionId), ("plan", plan.Key), ("ability", plan.Id),
+            ("owner", fact.OriginalOwner?.Id), ("controller", fact.Controller?.Id), ("before", before),
+            ("after", deck.Magic), ("cost", plan.Cost), ("ready", plan.ReadyTurn));
     }
     internal void CompleteDelayedIntent(FightObject holder)
     {
@@ -196,16 +202,16 @@ internal sealed partial class CompanionProjectionService
                 if(!Alive((StatusManager)entry.Key.Status)||healing.TargetStamp!=OriginalTargetStamp(actor,target)||
                     !entry.Value.ById.TryGetValue(healing.Plan.Id,out var original)||original.DonorSource!=healing.Plan.Donor||
                     original.Physical.dataConfig.scriptExecutor is not ScriptExecutor script||!ReferenceEquals(script.Self,entry.Key.Status))
-                {log("event=companion.delayed-heal-unverified original="+healing.Source+" reason=OriginalTargetUnavailable");continue;}
+                {Diag.For(log, "companion.delayed-heal-unverified")?.Write(("original", healing.Source), ("reason", "OriginalTargetUnavailable"));continue;}
                 try
                 {
                     var routed=new List<IntentWrite>();var write=MakeIntentWrite(actor,healing.Plan,healing.Fact.ActionId,healing.Step,healing.TargetIndex,0,true);
                     int before=target.CurHp;DispatchOriginal(actor,script,target,healing.Plan.Effects[healing.Step],write,routed);
                     if(routed.Count!=0)
                     {if(!AcceptOriginalWrites(actor.Unit.Battle,actor,healing.Fact,healing.Plan,routed.ToArray(),true))throw new InvalidOperationException("原延时目标订单失效。");}
-                    else log("event=companion.delayed-heal-complete original="+healing.Source+" before="+before+" after="+target.CurHp);
+                    else Diag.For(log, "companion.delayed-heal-complete")?.Write(("original", healing.Source), ("before", before), ("after", target.CurHp));
                 }
-                catch(Exception e){log("event=companion.delayed-heal-unverified original="+healing.Source+" reason="+e.GetBaseException().Message);}
+                catch(Exception e){Diag.For(log, "companion.delayed-heal-unverified")?.Write(("original", healing.Source), ("reason", e.GetBaseException()));}
             }
         }
     }

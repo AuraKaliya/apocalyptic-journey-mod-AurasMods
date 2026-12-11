@@ -37,7 +37,7 @@ internal sealed partial class FamiliarSelectionService
         return death=>
         {
             if(death.FinalDefeat!=true||!death.Target.Equals(dying.Unit)||!CurrentBattle(f))return;
-            var state=battleEffects.Bind(host).GetCombatSnapshot(scope);if(!state.IsSuccess){log("event=familiar.defeat-targets-unavailable original="+death.Operation);return;}
+            var state=battleEffects.Bind(host).GetCombatSnapshot(scope);if(!state.IsSuccess){Diag.For(log, "familiar.defeat-targets-unavailable")?.Write(("original", death.Operation));return;}
             var candidates=state.Value.Units.Where(u=>!u.Unit.Equals(dying.Unit)&&!u.Dead&&u.CurHp>0&&u.Team==CombatTeam.Enemies&&
                 f.Original.statuses.TryGetValue(u.InstanceId,out var real)&&real.fatherObject is Enemy&&controllers.RecordTargetSide(u.Unit,CombatTeam.Enemies)==CombatTeam.Enemies)
                 .OrderBy(u=>u.InstanceId,StringComparer.Ordinal).Select(u=>(Body:f.Original.statuses[u.InstanceId],Ref:u.Unit)).ToArray();
@@ -55,7 +55,7 @@ internal sealed partial class FamiliarSelectionService
         {
             int factor=(int?)row.Effect["amount"]??0;if(factor<=0)continue;
             string order=FamiliarTrainingStore.Key(w.Order,row.Rule.Signature,row.Trait,row.Index);
-            if(candidates.Length==0){log("event=familiar.defeat-transfer-empty original="+order);continue;}
+            if(candidates.Length==0){Diag.For(log, "familiar.defeat-transfer-empty")?.Write(("original", order));continue;}
             ulong draw=ulong.Parse(order.Substring(0,16),NumberStyles.HexNumber,CultureInfo.InvariantCulture);
             var selected=candidates[(int)(draw%(uint)candidates.Length)];
             var state=battleEffects.Bind(host).GetCombatSnapshot(w.Fight.Scope);
@@ -64,12 +64,14 @@ internal sealed partial class FamiliarSelectionService
             if(current==null||!w.Fight.Original.statuses.TryGetValue(current.InstanceId,out var live)||!ReferenceEquals(live,enemy)||
                 !NativeCompanions.IsRoleWriter(enemy)||controllers.RecordTargetSide(selected.Ref,CombatTeam.Enemies)!=CombatTeam.Enemies||
                 !benefits.OpeningBuffMatches(enemy,w.Status,w.Version))
-            {log("event=familiar.defeat-transfer-unavailable original="+order+" target="+selected.Ref.InstanceId);continue;}
+            {Diag.For(log, "familiar.defeat-transfer-unavailable")?.Write(("original", order), ("target", selected.Ref.InstanceId));continue;}
             int amount=(int)Math.Min(int.MaxValue,(long)factor*w.SourceLevel);int before=enemy.GetBuff(w.Status)?.buffConfig.Level??0;
             string outcome="NeedsReconciliation";
             try{if(enemy.AddBuff(w.Status,amount)!=null)outcome="Applied";}
-            finally{log("event=familiar.defeat-transfer original="+order+" target="+current.InstanceId+" generation="+selected.Ref.Generation+
-                " status="+w.Status+" requested="+amount+" before="+before+" after="+(enemy.GetBuff(w.Status)?.buffConfig.Level??0)+" outcome="+outcome);}
+            finally{Diag.For(log, "familiar.defeat-transfer")?.Write(
+                ("original", order), ("target", current.InstanceId), ("generation", selected.Ref.Generation),
+                ("status", w.Status), ("requested", amount), ("before", before),
+                ("after", (enemy.GetBuff(w.Status)?.buffConfig.Level??0)), ("outcome", outcome));}
         }
     }
 }

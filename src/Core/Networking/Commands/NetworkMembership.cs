@@ -47,6 +47,7 @@ namespace Aura.Core.Networking.Commands
             internal readonly Action<string> Reply;
             internal readonly HashSet<string> Ready = new HashSet<string>(StringComparer.Ordinal);
             internal readonly Dictionary<(string Channel,string Token,string Key),string> Published = new Dictionary<(string,string,string),string>();
+            internal long NextProjectionRefresh;
             internal PeerRoute(Sender sender, string nonce, Action<string> reply) { Sender = sender; Nonce = nonce; Reply = reply; }
         }
         private readonly Dictionary<string,PeerRoute> routes = new Dictionary<string,PeerRoute>(StringComparer.Ordinal);
@@ -65,7 +66,7 @@ namespace Aura.Core.Networking.Commands
             if (listeners == null) return;
             foreach (Action<T> listener in listeners.GetInvocationList())
                 try { listener(value); }
-                catch (Exception ex) { log("event=network.observer-failed reason=" + ex.GetBaseException().Message); }
+                catch (Exception ex) { Diag.For(log, "network.observer-failed")?.Write(("reason", ex.GetBaseException())); }
         }
         private void Publish(NetworkMembership next)
         {

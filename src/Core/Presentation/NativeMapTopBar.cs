@@ -16,7 +16,7 @@ internal static class NativeMapTopBar
         return ui.GetAllExitButtons().Any(button=>button!=null&&button.isActiveAndEnabled&&
             button.GetComponentInParent<UIBase>() is {} page&&page!=map&&page!=bar&&page!=own&&page.isActiveAndEnabled);
     }
-    internal static TopBarUI? Visible(UIManager ui)
+    internal static TopBarUI? Visible(UIManager ui,UIBase? own=null)
     {
         var map=ui.GetUI<MapSelectUI>("MapSelectUI");
         var bar=ui.GetUI<TopBarUI>("TopBarUI");
@@ -24,7 +24,7 @@ internal static class NativeMapTopBar
             RoleTable.Instance==null||MapManager.Instance?.ModeMapManager==null||
             FightManager.Instance!=null&&FightManager.Instance.fightType!=FightType.None||
             ui.WindowObj!=null||ui.InputObj!=null||
-            Covered(ui,map,bar))return null;
+            Covered(ui,map,bar,own))return null;
         if(bar.transform.Find("Content/Buttons/CardBack") is not RectTransform)return null;
         return bar;
     }

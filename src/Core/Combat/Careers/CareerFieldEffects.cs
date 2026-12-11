@@ -101,7 +101,7 @@ namespace Aura.Core.Combat.Careers
                 var body=MemoryPack.MemoryPackSerializer.Deserialize<Fight.ActionCommand.EventTriggerSync.EventTriggerData>(packet.Value);
                 if(body.EventName=="StartRound"+owner&&(body.ParamBytes==null||body.ParamBytes.Length==0))armed.RemoteStarts.Add(owner);
             }
-            catch(Exception error){log("event=field.peer-start-unreadable reason="+error.GetType().Name);}
+            catch(Exception error){Diag.For(log, "field.peer-start-unreadable")?.Write(("reason", error.GetType().Name));}
         }
         private void ReadExistingRoundBuffs(FightManager fight)
         {
@@ -144,14 +144,14 @@ namespace Aura.Core.Combat.Careers
                 var slot=FieldSlot(armed.Scope);
                 if(slot.State.Stacks<1||!fieldRules.TryGetValue(slot.State.Field,out var rule)||rule.Spec.Effects is not CareerFieldEffects effects||
                     effects.RoundBuff==null&&effects.HealPercentPerStack==0)return null;
-                if(effects.RoundBuff is string buff&&!NativeBuffExists(buff)){log("event=field.round-unavailable field="+slot.State.Field+" reason=missing-native-buff");return null;}
+                if(effects.RoundBuff is string buff&&!NativeBuffExists(buff)){Diag.For(log, "field.round-unavailable")?.Write(("field", slot.State.Field), ("reason", "missing-native-buff"));return null;}
                 var originals=fight.statuses.Values.Where(u=>u!=null&&Living(fight,u)).Distinct().ToArray();
                 var admitted=new List<FieldPermit>();
                 foreach(var target in originals)
                 {
                     if(!ReferenceEquals(fight,FightManager.Instance)||!scopes.IsLive(armed.Scope)||!Living(fight,target))continue;
                     var permit=HostPermit(armed.Scope,slot,target,rule);
-                    if(permit==null){log("event=field.round-unavailable unit="+target.InstanceId+" reason=unresolved-native-owner");continue;}
+                    if(permit==null){Diag.For(log, "field.round-unavailable")?.Write(("unit", target.InstanceId), ("reason", "unresolved-native-owner"));continue;}
                     admitted.Add(permit);
                 }
                 // Host listeners receive this opening before a new overflow can register for the same opening.
@@ -161,7 +161,7 @@ namespace Aura.Core.Combat.Careers
                     network.ProjectionsChanged();
                 };
             }
-            catch(Exception error){log("event=field.round-incomplete reason="+error.GetBaseException().Message);return null;}
+            catch(Exception error){Diag.For(log, "field.round-incomplete")?.Write(("reason", error.GetBaseException()));return null;}
         }
 
         internal sealed class FieldOverflow

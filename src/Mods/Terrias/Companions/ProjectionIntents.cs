@@ -9,7 +9,7 @@ namespace Terrias.Companions;
 internal static class ProjectionIntents
 {
     private const string Resource="Companion.ProjectionIntents";
-    private const string Digest="fb5fce283081e88a82e14e1d6f7997e816bb55e113d8779cb3c334c19e40cce0";
+    private const string Digest=RegisteredJson.ProjectionIntentsSha256;
     private static readonly string[] Rows={"staff_tap","staff_combo","shield_blessing","magic_interference","you_are_enhanced","charge","holy_heal","wait"};
 
     internal static Result<Unit> Register(ICoreSession session,ScopeRef scope)
@@ -28,7 +28,7 @@ internal static class ProjectionIntents
         }
         var version=new Version(1,0,0);
         var declared=files.Value.RegisterResource(new ResourceDescriptor(Resource,ResourceKind.Text,version,
-            "Resources/Companions/projection-intents.json",Digest,ResourceSyncPolicy.SyncFromHost));
+            RegisteredJson.ProjectionIntentsPath,Digest,ResourceSyncPolicy.SyncFromHost));
         if(!declared.IsSuccess)return Result<Unit>.Failure(declared.Error);
         var source=new PublishedResourceRef(new ResourceId(session.Provider,Resource),version,Digest);
         var rule=actions.Value.RegisterCatalog(new CompanionIntentCatalog("ProjectionIntents","Terrias/Spirits",source));

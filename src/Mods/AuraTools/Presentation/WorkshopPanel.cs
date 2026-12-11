@@ -1,3 +1,4 @@
+using Aura.Core.Api.GUI;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -44,20 +45,18 @@ namespace AuraTools.Presentation
                 new MountSpec(ViewSurface.Overlay, new ViewRect(.09f, .07f, .91f, .93f)), capturesInput: true), Render, Click);
             if (!window.IsSuccess) return Result<Unit>.Failure(window.Error);
             panel = window.Value;
-            foreach (var surface in new[] { ViewSurface.Menu, ViewSurface.Lobby, ViewSurface.BattleHud })
+            var gui=((IGuiSource)views).Gui;
+            foreach(var route in new[]{("Workshop","我的草稿",Page.Library),("PublishedWorks","已发布与收藏",Page.Releases)})
             {
-                bool battle = surface == ViewSurface.BattleHud;
-                var button = views.RegisterView(new ViewDefinition("OpenWorkshop" + surface, "1", ScopeKind.Runtime,
-                    new MountSpec(surface, battle ? BattleHudButtons.Workshop : new ViewRect(.28f,.025f,.47f,.085f)), battle ? BattleHudButtons.Theme : null),
-                    ctx => battle ? BattleHudButtons.Button("工坊", "创作工坊") : Button("Open", "创作工坊"), (ctx, action) =>
-                    {
-                        if (!scopes.HasLocalPlayer || choices.HasPendingInput)
-                            return Result<Unit>.Failure(CoreErrorCode.NotAuthorized, "请先完成当前选择并载入本机档案。");
-                        if (!author.Equals(scopes.LocalPlayer)) { ClearEditor(); author = scopes.LocalPlayer; }
-                        visible = true;
-                        return Refresh();
-                    });
-                if (!button.IsSuccess) return Result<Unit>.Failure(button.Error);
+                var button=gui.Register(new GuiEntry(route.Item1,route.Item2,GuiArea.Settings,_=>CloseWorkspace(true),order:70,group:"创作"),ctx=>
+                {
+                    if(!scopes.HasLocalPlayer||choices.HasPendingInput)
+                        return Result<Unit>.Failure(CoreErrorCode.NotAuthorized,"请先完成当前选择并载入本机档案。");
+                    if(!author.Equals(scopes.LocalPlayer)){ClearEditor();author=scopes.LocalPlayer;}
+                    if(editing==null||!dirty)page=route.Item3;
+                    visible=true;return Refresh();
+                });
+                if(!button.IsSuccess)return Result<Unit>.Failure(button.Error);
             }
             var subscription = workshop.ObserveAvailable(() => { if (visible && page == Page.Releases) Refresh(); });
             if (!subscription.IsSuccess) return Result<Unit>.Failure(subscription.Error);
@@ -172,17 +171,7 @@ namespace AuraTools.Presentation
 
         private Result<Unit> Click(ViewContext context, ViewAction action)
         {
-            if (action.Key == "Close")
-            {
-                if (visible && scopes.HasLocalPlayer && author.Equals(scopes.LocalPlayer) && editing != null)
-                {
-                    var checkpoint = CheckpointWork();
-                    if (!checkpoint.IsSuccess) return checkpoint;
-                }
-                CloseExchange(); ClearLegacyEditor();
-                choosing?.Dispose(); choosing = null; choosingLibrary?.Dispose(); choosingLibrary = null;
-                visible = false; return Refresh();
-            }
+            if (action.Key == "Close")return CloseWorkspace(false);
             if (!visible || !scopes.HasLocalPlayer || !author.Equals(scopes.LocalPlayer) || choices.HasPendingInput)
                 return Result<Unit>.Failure(CoreErrorCode.NotAuthorized, "此输入已失去原玩家、当前面板或选择资格。");
             string key = action.Key, value = action.Value ?? "";
@@ -315,6 +304,17 @@ namespace AuraTools.Presentation
         }
         private static bool Index(string key, string prefix, int count, out int index)
         { index = -1; return key.StartsWith(prefix, StringComparison.Ordinal) && int.TryParse(key.Substring(prefix.Length), out index) && index >= 0 && index < count; }
+        private Result<Unit> CloseWorkspace(bool parentClosed)
+        {
+            if(visible&&scopes.HasLocalPlayer&&author.Equals(scopes.LocalPlayer)&&editing!=null)
+            {
+                var checkpoint=CheckpointWork();
+                if(!checkpoint.IsSuccess){status=checkpoint.Error.Message;if(!parentClosed)return checkpoint;}
+            }
+            CloseExchange();ClearLegacyEditor();
+            choosing?.Dispose();choosing=null;choosingLibrary?.Dispose();choosingLibrary=null;
+            visible=false;return Refresh();
+        }
         private void ClearEditor() { CloseExchange(); ClearLegacyEditor(); editing = null; recoveredView = null; copiedFragment = ""; choosingLibrary?.Dispose(); choosingLibrary = null; legacy = Array.Empty<LegacyEmojiDraft>(); ResetArtEditor(); ResetGraphEditor(); visible = false; draft = null; author = null; dirty = false; page = Page.Library; status = ""; browser.Clear(); previewUnits.Clear(); }
         public void Dispose() { ClearEditor(); watch?.Dispose(); watch = null; }
     }

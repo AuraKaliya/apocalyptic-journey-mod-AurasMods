@@ -98,7 +98,10 @@ namespace Aura.Core.Rewards
             var binding = new NativeRow(row,view,relic,true);
             if (Ledger.Origin != RewardOrigin.Unattributed) BindRow(binding);
             rows.Add(row,binding); world.NativeRow(Ledger,row);
-            world.Log($"event=reward.row scope={Ledger.Scope.InstanceId} entry={row.Id} kind={kind} amount={amount} native={row.Item.NativeId} instance={relic?.InstanceID} view={view.GetInstanceID()}");
+            Diag.For(world.Log, "reward.row")?.Write(
+                ("scope", Ledger.Scope.InstanceId), ("entry", row.Id), ("kind", kind),
+                ("amount", amount), ("native", row.Item.NativeId), ("instance", relic?.InstanceID),
+                ("view", view.GetInstanceID()));
         }
         private void BindRow(NativeRow row)
         {
@@ -214,9 +217,12 @@ namespace Aura.Core.Rewards
             foreach (var next in prepared.Where(x => x.Relic != null))
             {
                 try { GameSaveAnalyser.Instance.TryPushNative(next.Relic!,OperObj.Relics,OperType.RewardShow); }
-                catch (Exception ex) { world.Log("event=reward.display-report-failed entry=" + next.Row.Id + " reason=" + ex.GetBaseException().Message); }
+                catch (Exception ex) { Diag.For(world.Log, "reward.display-report-failed")?.Write(("entry", next.Row.Id), ("reason", ex.GetBaseException())); }
             }
-            world.Log($"event=reward.entries-edited scope={Ledger.Scope.InstanceId} removed={string.Join(",",removed.Select(x => x.Binding.Row.Id))} added={string.Join(",",prepared.Select(x => x.Row.Id))} money={oldMoney}->{money} cards={oldCards}->{cards} relics={oldRelics.Length}->{relics.Count} wallet={(int)receiver.Money}");
+            Diag.For(world.Log, "reward.entries-edited")?.Write(
+                ("scope", Ledger.Scope.InstanceId), ("removed", string.Join(",",removed.Select(x => x.Binding.Row.Id))), ("added", string.Join(",",prepared.Select(x => x.Row.Id))),
+                ("money", oldMoney + "->" + money), ("cards", oldCards + "->" + cards), ("relics", oldRelics.Length + "->" + relics.Count),
+                ("wallet", (int)receiver.Money));
             return RewardRules.Ok();
         }
         public Result<Unit> CheckClaim(RewardRow row,RewardClaim claim)
@@ -244,7 +250,9 @@ namespace Aura.Core.Rewards
                     window.CardCount--; binding.View.SetActive(false); Object.Destroy(binding.View);
                     world.ChoiceClosed(Ledger,row);
                     Notice("没有可抽取的卡牌，本次选牌机会已消耗。");
-                    world.Log($"event=reward.draw-failed scope={Ledger.Scope.InstanceId} entry={row.Id} consumed=1 reason=no-eligible-cards");
+                    Diag.For(world.Log, "reward.draw-failed")?.Write(
+                        ("scope", Ledger.Scope.InstanceId), ("entry", row.Id), ("consumed", "1"),
+                        ("reason", "no-eligible-cards"));
                     return;
                 }
                 active = row;
@@ -262,7 +270,9 @@ namespace Aura.Core.Rewards
             else if (binding.Relic != null && (window.RelicRewardList.Any(x => ReferenceEquals(x,binding.Relic)) ||
                 receiver.relicList.Concat(receiver.WithoutArmedRelicList).Count(x => ReferenceEquals(x,binding.Relic)) != 1))
                 throw new InvalidOperationException("Native relic transfer needs reconciliation.");
-            world.Log($"event=reward.native-claim scope={Ledger.Scope.InstanceId} entry={row.Id} wallet={wallet}->{(int)receiver.Money} pending={money}->{Money} cards={cards}->{window.CardCount} relic={binding.Relic?.InstanceID}");
+            Diag.For(world.Log, "reward.native-claim")?.Write(
+                ("scope", Ledger.Scope.InstanceId), ("entry", row.Id), ("wallet", wallet + "->" + (int)receiver.Money),
+                ("pending", money + "->" + Money), ("cards", cards + "->" + window.CardCount), ("relic", binding.Relic?.InstanceID));
         }
         private void RedeemCreated(NativeRow binding)
         {
@@ -292,7 +302,10 @@ namespace Aura.Core.Rewards
         {
             if (!completed) { Ledger.Closing = true; walletAtExit = receiver.Money; }
             RecordSettlement(completed);
-            world.Log($"event=reward.settlement-{(completed ? "completed" : "begin")} scope={Ledger.Scope.InstanceId} receiver={Ledger.Scope.Owner.Id} walletBefore={walletAtExit} walletNow={(int)receiver.Money} pending={Money} unopened={window.CardCount} relics={string.Join(",",window.RelicRewardList.Select(r => r.InstanceID))}");
+            Diag.For(world.Log, completed ? "reward.settlement-completed" : "reward.settlement-begin")?.Write(
+                ("scope", Ledger.Scope.InstanceId), ("receiver", Ledger.Scope.Owner.Id), ("walletBefore", walletAtExit),
+                ("walletNow", (int)receiver.Money), ("pending", Money), ("unopened", window.CardCount),
+                ("relics", string.Join(",",window.RelicRewardList.Select(r => r.InstanceID))));
         }
         internal void Detach()
         {
@@ -309,7 +322,7 @@ namespace Aura.Core.Rewards
                     row.View.GetComponent<PointUse>().Init(row.Row.Item.Label ?? "Card".Localize("BattleRewardUI"),
                         "奖励来源已关闭，此次未开启的选牌机会将在离场时折算。",window!.cardIcon);
                     row.Button.Interactable(false);
-                    world.Log("event=reward.choice-cancelled scope=" + Ledger.Scope.InstanceId + " entry=" + row.Row.Id + " settlement=native-unopened");
+                    Diag.For(world.Log, "reward.choice-cancelled")?.Write(("scope", Ledger.Scope.InstanceId), ("entry", row.Row.Id), ("settlement", "native-unopened"));
                     continue;
                 }
                 var fallback = new UnityEvent(); bool used = false;

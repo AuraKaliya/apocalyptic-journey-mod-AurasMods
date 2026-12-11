@@ -37,16 +37,18 @@ internal sealed partial class CareerRuleService
             var operation=new OperationId(Guid.NewGuid().ToString("N"));
             var frame=DiceRegistrations.Capture(scope,operation,new Revision(0),id);
             var changes=frame.Transform(PersonalDicePoints.Adjust,()=>snapshot,
-                (provider,error)=>log("event=dice.provider-unavailable provider="+provider.Value+" reason="+error.Message));
-            if(!changes.IsSuccess){log("event=dice.rules-unavailable reason="+changes.Error.Message);return;}
+                (provider,error)=>Diag.For(log, "dice.provider-unavailable")?.Write(("provider", provider.Value), ("reason", error.Message)));
+            if(!changes.IsSuccess){Diag.For(log, "dice.rules-unavailable")?.Write(("reason", changes.Error.Message));return;}
             long amount=changes.Value.Sum(x=>(long)x);
             if(amount==0)return;
             int value=checked((int)(snapshot.Value+amount)),bonus=checked((int)(snapshot.Bonus+amount));
             new Dice.State(value,bonus).CopyTo(result);
-            log("event=dice.adjusted player="+scopes.LocalPlayer.Id+" operation="+operation.Value+" kind="+slot+" source="+id+
-                " before="+snapshot.Value+" after="+value+" bonus="+bonus);
+            Diag.For(log, "dice.adjusted")?.Write(
+                ("player", scopes.LocalPlayer.Id), ("operation", operation.Value), ("kind", slot),
+                ("source", id), ("before", snapshot.Value), ("after", value),
+                ("bonus", bonus));
         }
-        catch(Exception e){log("event=dice.adjustment-unavailable reason="+e.GetBaseException().Message);}
+        catch(Exception e){Diag.For(log, "dice.adjustment-unavailable")?.Write(("reason", e.GetBaseException()));}
     }
 
     // A deferred native card callback may have read the shared wrapper when its listener was installed.

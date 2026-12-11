@@ -59,11 +59,11 @@ namespace Aura.Core.Hosting.Modules
                     if (actual.Length != 1 || !ReferenceEquals(actual[0], bridge))
                         throw new InvalidOperationException($"XLua resolved {stage} to a different type. Restart required.");
                 }
-                log($"event=lua.bound {identity} added={!present} bridges={Bridges.Length}");
+                Diag.For(log,"lua.bound")?.Write(("binding",identity),("added",!present),("bridges",Bridges.Length));
             }
             catch (Exception ex)
             {
-                log($"event=lua.bind-failed {identity} stage={stage} reason={ex.GetBaseException().Message}");
+                Diag.For(log,"lua.bind-failed")?.Write(("binding",identity),("stage",stage),("reason",ex));
                 throw;
             }
         }

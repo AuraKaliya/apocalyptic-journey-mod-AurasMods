@@ -57,7 +57,9 @@ internal sealed partial class CheckedCardRewardService
         p.Resolved=p.Outcome();
         unsavedWins[p.Id]=p;CheckedRewardJournal.Save(root,p);unsavedWins.Remove(p.Id);
         if(selected&&draw.Roll==-2)SelectNativeVictoryPrize(p);
-        log("event=familiar.victory-sample player="+member+" original="+sample+" count="+rows.Length+" consumed="+consumed+" physical="+draw.Asset);
+        Diag.For(log, "familiar.victory-sample")?.Write(
+            ("player", member), ("original", sample), ("count", rows.Length),
+            ("consumed", consumed), ("physical", draw.Asset));
     }
     private void SelectNativeVictoryPrize(PersonalCheckedReward source)
     {

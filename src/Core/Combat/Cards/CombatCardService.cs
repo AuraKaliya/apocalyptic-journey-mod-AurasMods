@@ -40,21 +40,32 @@ namespace Aura.Core.Combat.Cards
             internal readonly Dictionary<OperationId,HandEntryReceipt> Entries=new Dictionary<OperationId,HandEntryReceipt>();
             internal readonly Dictionary<OperationId,CardPlayReceipt> Plays=new Dictionary<OperationId,CardPlayReceipt>();
             internal readonly Dictionary<OperationId,CardMutationReceipt> Mutations=new Dictionary<OperationId,CardMutationReceipt>();
+            internal readonly Dictionary<OperationId,Aura.Core.Api.Capabilities.HandCapacityReceipt> CapacityChanges=new();
+            internal readonly Dictionary<OperationId,Aura.Core.Api.Capabilities.CardMovement> Movements=new();
+            internal readonly Dictionary<(string,string,string),Selection> Selections=new();
             internal readonly Dictionary<string,List<(OperationId op,int line)>> Pending=new Dictionary<string,List<(OperationId,int)>>(StringComparer.Ordinal);
+            internal readonly Dictionary<string,RuleLink> ArrivalCauses=new(StringComparer.Ordinal);
+            internal readonly Dictionary<OperationId,RuleLink> EntryCauses=new();
+            internal readonly Dictionary<OperationId,RegistrationFrame?> EntryFrames=new();
+            internal readonly HashSet<OperationId> SubmittedEntries=new();
             internal readonly Dictionary<string,string> HandArrivals=new Dictionary<string,string>(StringComparer.Ordinal);
             internal readonly List<Deferred> Waiting=new List<Deferred>();
+            internal readonly Contributions Properties=new();
+            private long propertyRevision;
             internal bool Draining;
             internal Battle(ScopeRef scope,OwnerRef owner,CostLedger costs){Scope=scope;Owner=owner;Costs=costs;}
             internal Revision Version(CardBoard board)
             {
-                string fingerprint=board.Fingerprint(); if(fingerprint!=Fingerprint || Epoch!=Costs.Epoch)
-                { Revision++;Epoch=Costs.Epoch;Fingerprint=fingerprint; }
+                string fingerprint=board.Fingerprint(); if(fingerprint!=Fingerprint || Epoch!=Costs.Epoch || propertyRevision!=Properties.Revision)
+                { Revision++;propertyRevision=Properties.Revision;Epoch=Costs.Epoch;Fingerprint=fingerprint; }
                 return new Revision(Revision);
             }
         }
         internal sealed class Deferred
         {
             internal OperationId Operation;
+            internal SessionAccess? Issuer;
+            internal Action? Cleanup;
             internal int Line,Turns;
             internal string Turn="";
             internal string? Existing;
@@ -85,7 +96,7 @@ namespace Aura.Core.Combat.Cards
         internal ICombatCardApi Bind(SessionAccess access)=>new Bound(this,access);
         internal void AttachNative(){if(!closed){native??=new NativeCombatCards(this);Source=native;native.Attach();}}
         internal void CloseScope(ScopeRef scope)
-        {ClosePublished(scope);if(battles.TryGetValue(scope,out var b)){b.Costs.CloseBattle();battles.Remove(scope);native?.EndBattle();}}
+        {StopObserving(scope);ClosePublished(scope);if(battles.TryGetValue(scope,out var b)){foreach(var wait in b.Waiting.ToArray())RemoveWait(b,wait);b.Costs.CloseBattle();battles.Remove(scope);native?.EndBattle();}}
         internal void Close(){closed=true;CloseNetwork();native?.Detach();foreach(var key in battles.Keys.ToArray())CloseScope(key);ledgers.Clear();Source=null;}
         internal ScopeRef? Current => scopes.OfKind(ScopeKind.Battle).Count==1?scopes.OfKind(ScopeKind.Battle)[0]:(ScopeRef?)null;
         internal OwnerRef Player => host.LocalPlayer;
@@ -98,6 +109,9 @@ namespace Aura.Core.Combat.Cards
             if(scope.Kind!=ScopeKind.Battle || Source==null)return Result<Battle>.Failure(CoreErrorCode.SourceUnavailable,"The native battle has not opened.");
             if(!access.HasLocalPlayer || owner.Kind!=OwnerKind.Player || !owner.Equals(access.LocalPlayer))
                 return Result<Battle>.Failure(CoreErrorCode.NotAuthorized,"Only one's local physical hand is visible.");
+            if(access!=host && Source is NativeCombatCards nativeHost &&
+                (!scope.Equals(Current) || !nativeHost.IsLocalBattle(owner)))
+                return Result<Battle>.Failure(CoreErrorCode.SourceUnavailable,"当前原生战斗与请求的本机角色不匹配。");
             if(!battles.TryGetValue(scope,out var battle))
             {
                 if(!ledgers.TryGetValue(owner.Id,out var costs))ledgers.Add(owner.Id,costs=new CostLedger(dataRoot,owner.Id));
@@ -117,13 +131,27 @@ namespace Aura.Core.Combat.Cards
             catch(Exception e){return Result<T>.Failure(CoreErrorCode.SourceUnavailable,e.GetBaseException().Message);}
         }
         private static CombatCardView View(OwnerRef owner,CardRecord c)=>new CombatCardView(c.Id,c.Definition,owner,c.Zone,
-            c.Zone==CardZone.DrawPile?(int?)null:c.Position,c.Tags,c.NativeInstance);
+            c.Zone is CardZone.DrawPile or CardZone.BetweenZones?(int?)null:c.Position,c.Tags,c.NativeInstance){InBattleDeck=c.InBattleDeck};
         private static CardZoneSnapshot Snapshot(Battle b,CardBoard board)
         {
-            var visible=board.Cards.OrderBy(c=>c.Zone).ThenBy(c=>c.Zone==CardZone.DrawPile?0:c.Position)
+            var visible=board.Cards.Concat(board.BetweenZones).OrderBy(c=>c.Zone).ThenBy(c=>c.Zone==CardZone.DrawPile?0:c.Position)
                 .ThenBy(c=>c.Zone==CardZone.DrawPile?c.Id:"",StringComparer.Ordinal).Select(c=>View(b.Owner,c));
-            return new CardZoneSnapshot(b.Scope,b.Owner,new Revision(b.Revision),board.Capacity,board.Cards.Count(c=>c.Zone==CardZone.QueuedHand),board.Turn,visible);
+            return new CardZoneSnapshot(b.Scope,b.Owner,new Revision(b.Revision),board.Capacity,board.Cards.Count(c=>c.Zone==CardZone.QueuedHand),board.Turn,visible){BattleDeckComplete=board.RosterComplete};
         }
+        internal Result<CombatCardView[]> SelectionSnapshot(SessionAccess access,ScopeRef scope,Func<CombatCardView,bool> eligible,bool quote,bool requiresBattleDeck)
+            =>Query(access,scope,access.LocalPlayer,(battle,board)=>{
+                if(requiresBattleDeck&&!board.RosterComplete)return Result<CombatCardView[]>.Failure(CoreErrorCode.SourceUnavailable,"本场卡组有尚未核实的实牌身份。");
+                var snapshot=Snapshot(battle,board);
+                CombatCardView[] filtered;
+                using(ExecutionGuard.Restrict(access))filtered=snapshot.Cards.Where(eligible).ToArray();
+                if(quote&&filtered.Length!=0)
+                {
+                    var byId=board.Cards.Concat(board.BetweenZones).ToDictionary(c=>c.Id,StringComparer.Ordinal);
+                    foreach(var view in filtered)
+                        view.CurrentCost=battle.Costs.Quote(battle.Scope,battle.Owner,board,byId[view.InstanceId],null,snapshot.Revision).Debit;
+                }
+                return Result<CombatCardView[]>.Success(filtered);
+            });
         private static Result<CardCostQuote> Quote(Battle b,CardBoard board,string id,string? intent)
         {
             var card=board.Find(id); if(card==null)return Result<CardCostQuote>.Failure(CoreErrorCode.SourceUnavailable,"Physical card disappeared.");
@@ -141,27 +169,33 @@ namespace Aura.Core.Combat.Cards
             return CostLedger.Ok();
         }
         private Result<StepId> Stage(SessionAccess access,IStagingContext stage,OwnerRef actor,Revision? expected,string target,
-            Func<Battle,CardBoard,Result<Unit>> check,Action<Battle,CardBoard> apply,Action? committed=null)
+            Func<Battle,CardBoard,Result<Unit>> check,Action<Battle,CardBoard> apply,Action? committed=null,bool? confirmsSettlement=null)
         {
             if(stage==null)return Result<StepId>.Failure(CoreErrorCode.InvalidInput,"Missing parent operation.");
             var permission=operations.ValidateStaging(access,stage);if(!permission.IsSuccess)return Result<StepId>.Failure(permission.Error);
             Result<Unit> Verify()=>Query(access,stage.Scope,actor,(b,x)=>expected.HasValue && b.Revision!=expected.Value.Value?
                 CostLedger.Fail(CoreErrorCode.StaleRevision,"The battle cards, energy or cost declarations changed."):check(b,x));
             var ready=Verify();if(!ready.IsSuccess)return Result<StepId>.Failure(ready.Error);
-            return operations.StageNativeStep(access,stage,"combat/card/"+target,Verify,()=>
+            var staged=operations.StageNativeStep(access,stage,"combat/card/"+target,Verify,()=>
             {var match=Context(access,stage.Scope,actor);if(!match.IsSuccess)throw new InvalidOperationException(match.Error.Message);
-                var board=Read(match.Value);apply(match.Value,board);},committed);
+                var board=Read(match.Value);apply(match.Value,board);},()=>{committed?.Invoke();SampleZones(stage.Scope);});
+            if(staged.IsSuccess && confirmsSettlement.HasValue)registrations.Schedule.Supplies(stage,confirmsSettlement.Value);
+            return staged;
         }
-        private void Append<T>(ScopeRef scope,string intent,AppendPoint<T> point,T value,RegistrationFrame? captured=null)
+        private RegistrationFrame? Freeze(Battle battle,RegistrationPoint point)=>
+            registrations.HasHook(battle.Scope,point)
+                ?registrations.Capture(battle.Scope,new OperationId("capture/"+point.Id),new Revision(battle.Revision),point.Id):null;
+        private void Append<T>(ScopeRef scope,string intent,AppendPoint<T> point,T value,RegistrationFrame? captured)
         {
+            if(captured==null || Source is NativeCombatCards actual && !actual.IsLocalBattle(Player))return;
             var begin=commands.BeginOperation(new OperationRequest(scope,intent,Player,point.Id));
-            if(!begin.IsSuccess){Log("event=combat.card-fact-rejected point="+point.Id+" reason="+begin.Error.Message);return;}
+            if(!begin.IsSuccess){Diag.For(Log, "combat.card-fact-rejected")?.Write(("point", point.Id), ("reason", begin.Error.Message));return;}
             var start=begin.Value;
             var done=start.Transaction!=null?commands.Commit(start.Transaction):commands.GetOperationResult(start.Operation);
             if(!done.IsSuccess || done.Value.Status!=OperationStatus.Committed)return;
-            var frame=captured??registrations.Capture(scope,start.Operation,new Revision(battles.TryGetValue(scope,out var b)?b.Revision:0),point.Id);
+            var frame=captured.ForFact(start.Operation,new Revision(battles.TryGetValue(scope,out var b)?b.Revision:0));
             var steps=frame.Append(point,()=>value,done.Value,operations.RunChild);
-            if(!steps.IsSuccess)Log("event=combat.card-fact-rejected point="+point.Id+" reason="+steps.Error.Message);
+            if(!steps.IsSuccess)Diag.For(Log, "combat.card-fact-rejected")?.Write(("point", point.Id), ("reason", steps.Error.Message));
         }
         private sealed partial class Bound:ICombatCardApi
         {

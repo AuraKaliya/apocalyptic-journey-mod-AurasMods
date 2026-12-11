@@ -349,7 +349,7 @@ internal sealed partial class PersonalMarketService
     private void IssueTrade(string member,string reason)
     {
         string text=member+"　"+reason;if(detail==text)return;detail=text;
-        log("event=market.order-pending player="+member+" reason="+reason);Changed();
+        Diag.For(log, "market.order-pending")?.Write(("player", member), ("reason", reason));Changed();
     }
     private Result<Unit> SendTrade(TradeMessage input)
     {

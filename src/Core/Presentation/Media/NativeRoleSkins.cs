@@ -70,7 +70,7 @@ internal sealed partial class NativeMediaSignals
     private void LoadSkin(ScopeRef scope,MediaService.Asset primary,string lease,Func<bool> alive,Action<MediaService.RoleSet?> ready)
     {
         var result=media.RoleFrames(scope,primary);
-        if(!result.IsSuccess){log("event=presentation.skin-unavailable option="+primary.Id+" reason="+result.Error.Message);ready(null);return;}
+        if(!result.IsSuccess){Diag.For(log, "presentation.skin-unavailable")?.Write(("option", primary.Id), ("reason", result.Error.Message));ready(null);return;}
         var set=result.Value;var images=set.Frames.Values.ToArray();int remaining=images.Length;bool failed=false;
         foreach(var image in images)
         {

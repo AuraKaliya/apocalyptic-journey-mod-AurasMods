@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Aura.Core.Api.Content;
 using Aura.Core.Api.Hosting;
@@ -66,6 +67,34 @@ namespace Aura.Core.Content.Catalog
         internal void AddPackage(string provider, Version productVersion, string root, IReadOnlyDictionary<string,PublishedFile> files) =>
             packages.Add(provider,new ContentPackage(provider,productVersion,root,files));
         internal string? PackageRoot(string provider) => packages.TryGetValue(provider, out var package) ? package.Root : null;
+        private static byte[] ReadPublished(PublishedFile file)
+        {
+            var bytes=File.ReadAllBytes(file.FullPath);
+            using var stream=new MemoryStream(bytes,false);
+            file.Verify(stream);
+            return bytes;
+        }
+        internal byte[] ReadLibrarySearch(string digest)
+        {
+            const string path="Resources/GUI/librarysearch.bundle";
+            foreach(var package in packages.Values.OrderBy(p=>p.Provider,StringComparer.Ordinal))
+            {
+                if(package.Provider!="Terrias" && package.Provider!="AuraTools")continue;
+                if(!package.Files.TryGetValue(path,out var file) || file.Role!="resource" ||
+                   !string.Equals(file.Digest,digest,StringComparison.OrdinalIgnoreCase))continue;
+                try { return ReadPublished(file); }
+                catch(Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+                { Diag.For(log, "gui.library.bundle-unavailable")?.Write(("provider", package.Provider), ("reason", ex)); }
+            }
+            throw new FileNotFoundException("缺少与当前 Core 匹配的图书馆检索组件",path);
+        }
+        internal byte[] ReadArchiveAsset(string provider,string name)
+        {
+            string path="Resources/GUI/"+name;
+            if(!packages.TryGetValue(provider,out var package) || !package.Files.TryGetValue(path,out var file) ||
+                file.Role!="resource")throw new InvalidDataException("缺少已登记的档案资源 "+provider+"/"+path);
+            return ReadPublished(file);
+        }
         internal void AttachNative() => AttachNative(new GameContentBoundary(log, Changed, id =>
             rows.TryGetValue((ContentKind.Card,id),out var row) ? row.Id.Provider.Value : null));
         internal void AttachNative(INativeContentBoundary boundary)
@@ -136,7 +165,7 @@ namespace Aura.Core.Content.Catalog
             {
                 if (!observers.Contains(observer) || !observer.Access.CheckRead(observer.Query.Scope).IsSuccess) continue;
                 try { using (ExecutionGuard.Restrict(observer.Access)) observer.Send(Query(observer.Query,false)); }
-                catch (Exception ex) { log("event=content.observer-failed provider=" + observer.Access.Provider + " reason=" + ex.GetBaseException().Message); }
+                catch (Exception ex) { Diag.For(log, "content.observer-failed")?.Write(("provider", observer.Access.Provider), ("reason", ex.GetBaseException())); }
             }
         }
         internal IDisposable BatchNotifications()
@@ -272,8 +301,9 @@ namespace Aura.Core.Content.Catalog
             else { rows[key] = after; identities[after.Id] = key; }
             if (original != null)
                 identities[new DefinitionId(new ProviderId(original.Provider),key.Kind,key.Id)] = key;
-            log("event=content.applied id=" + key.Id + " provider=" + (def?.Handle.Provider.Value ?? original?.Provider ?? "-") +
-                " revision=" + (sequence + 1) + " removed=" + (after == null));
+            Diag.For(log, "content.applied")?.Write(
+                ("id", key.Id), ("provider", (def?.Handle.Provider.Value ?? original?.Provider ?? "-")), ("revision", (sequence + 1)),
+                ("removed", (after == null)));
             return Result<Unit>.Success(Unit.Value);
         }
 

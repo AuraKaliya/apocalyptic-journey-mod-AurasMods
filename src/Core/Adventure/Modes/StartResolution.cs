@@ -25,8 +25,9 @@ namespace Aura.Core.Adventure.Modes
         {
             string save=Save;
             if(string.IsNullOrWhiteSpace(save))return Result<PreparedStart>.Failure(CoreErrorCode.SourceUnavailable,"The original save or room token is unavailable.");
-            if(prepared.TryGetValue((save,player.Id),out var approved))return Result<PreparedStart>.Success(approved);
             var scope=ActiveScope;var mode=Plan(host,scope);if(!mode.IsSuccess)return Result<PreparedStart>.Failure(mode.Error);
+            if(mode.Value.IsExternal)return Result<PreparedStart>.Failure(CoreErrorCode.SourceUnavailable,"当前模式使用外部开局流程。");
+            if(prepared.TryGetValue((save,player.Id),out var approved))return Result<PreparedStart>.Success(approved);
             var p=WithOrdinaryOrder(mode.Value,player);var state=State(player);
             string identity=AtomicFileStore.Key(save+"\n"+p.ModeId+"\n"+player.Id);
             var selected=new Dictionary<StartSlot,string>(state.Choices);
@@ -36,7 +37,7 @@ namespace Aura.Core.Adventure.Modes
                 var edits=new Dictionary<StartSlot,List<string>>();
                 var snap=new StartOptionSnapshot(scope,player,p,new Revision(state.Revision),selected,state.Locked);
                 var result=frame.Transform(AdventureModePoints.Prepare,()=>snap,
-                    (provider,error)=>Log("event=mode.start-hook-rejected provider="+provider+" reason="+error.Message),(provider,changes)=>
+                    (provider,error)=>Diag.For(Log, "mode.start-hook-rejected")?.Write(("provider", provider), ("reason", error.Message)),(provider,changes)=>
                     {
                         if(changes==null || changes.Choices.Any(entry=>!p.Spec.StartFields.Any(f=>f.Slot==entry.Key &&
                             (f.PlayerMayChoose||provider.Value==p.Provider) && f.Options.Any(o=>o.Id==entry.Value))))return;
@@ -45,7 +46,7 @@ namespace Aura.Core.Adventure.Modes
                     });
                 if(!result.IsSuccess)return Result<PreparedStart>.Failure(result.Error);
                 foreach(var entry in edits)if(entry.Value.Distinct(StringComparer.Ordinal).Count()==1)selected[entry.Key]=entry.Value[0];
-                    else Log("event=mode.start-field-conflict player="+player.Id+" slot="+entry.Key);
+                    else Diag.For(Log, "mode.start-field-conflict")?.Write(("player", player.Id), ("slot", entry.Key));
             }
             var fields=new Dictionary<StartSlot,StartOption>();
             foreach(var f in p.Spec.StartFields)
@@ -62,6 +63,8 @@ namespace Aura.Core.Adventure.Modes
                     }
                 }
                 var chosen=f.Options.FirstOrDefault(o=>o.Id==choice);
+                if(chosen!=null&&!initial&&player.Equals(host.LocalPlayer)&&!LocalPack(Theme(p,f.Slot,chosen.Id)?.RequiredPack))
+                    return Result<PreparedStart>.Failure(CoreErrorCode.SourceUnavailable,"请在战备卡包页启用当前起始主题，或重新选择主题。");
                 if(chosen==null)
                 {
                     if(f.Required && !initial)return Result<PreparedStart>.Failure(CoreErrorCode.InvalidInput,"Select a valid "+f.Slot+" before starting.");
@@ -103,7 +106,10 @@ namespace Aura.Core.Adventure.Modes
             if(state.Result?.ActionId==result.ActionId)return;
             state.Result=result;state.Locked=true;state.Revision++;
             results[(ActiveScope,result.Player.Id)]=result;
-            Log($"event=mode.start-committed scope={ActiveScope.InstanceId} mode={result.ModeId} player={result.Player.Id} action={result.ActionId} reused={result.ReusedSave} career={result.Career} familiar={result.Familiar} cards={string.Join(",",result.Cards)} relics={string.Join(",",result.Relics)}");
+            Diag.For(Log, "mode.start-committed")?.Write(
+                ("scope", ActiveScope.InstanceId), ("mode", result.ModeId), ("player", result.Player.Id),
+                ("action", result.ActionId), ("reused", result.ReusedSave), ("career", result.Career),
+                ("familiar", result.Familiar), ("cards", string.Join(",",result.Cards)), ("relics", string.Join(",",result.Relics)));
             transport?.ProjectionsChanged();
             var scope=ActiveScope;if(!host.IsAuthority)return;
             var started=commands.BeginOperation(new OperationRequest(scope,"mode-start/"+result.ActionId,OwnerRef.System,AdventureModePoints.Started.Id));

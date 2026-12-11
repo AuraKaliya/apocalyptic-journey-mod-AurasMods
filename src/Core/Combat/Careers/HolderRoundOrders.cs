@@ -99,8 +99,10 @@ internal sealed partial class CareerRuleService
     {
         if(!holderConfirmed.TryAdd((scope,answer.Id),answer))return;
         var o=holderHostOrders[(scope,answer.Id)];
-        log("event=holder.round-status player="+o.Owner+" actor="+o.Actor+" target="+o.Target+" original="+o.Id+" result="+answer.Outcome+
-            " stacks="+answer.Observed+" requested="+answer.Requested+" before="+answer.Before+" after="+answer.After);
+        Diag.For(log, "holder.round-status")?.Write(
+            ("player", o.Owner), ("actor", o.Actor), ("target", o.Target),
+            ("original", o.Id), ("result", answer.Outcome), ("stacks", answer.Observed),
+            ("requested", answer.Requested), ("before", answer.Before), ("after", answer.After));
         network.ProjectionsChanged();
     }
     private HolderAnswer? PerformHolderOrder(ScopeRef scope,HolderOrder order)
@@ -193,7 +195,7 @@ internal sealed partial class CareerRuleService
                 if(sent.IsSuccess)item.Ticket=sent.Value;
             }
         }
-        catch(Exception error){log("event=holder.round-unavailable reason="+error.GetBaseException().GetType().Name);}
+        catch(Exception error){Diag.For(log, "holder.round-unavailable")?.Write(("reason", error.GetBaseException().GetType().Name));}
         finally{settlingHolders=false;}
     }
     private void ReleaseHolderRound(ScopeRef scope)
@@ -203,7 +205,7 @@ internal sealed partial class CareerRuleService
         foreach(var p in holderListeners.Where(p=>holderFrames.Values.Any(f=>f.Window.Scope.Equals(scope)&&ReferenceEquals(f.Window.Actor,p.Value.Body))||
             cards.Current.Equals(scope)).Select(p=>p.Key).ToArray())holderListeners.Remove(p);
         foreach(var pending in holderHostOrders.Where(p=>p.Key.Scope.Equals(scope)&&!holderConfirmed.ContainsKey(p.Key)))
-            log("event=holder.round-status original="+pending.Key.Id+" result=OriginalBattleClosed");
+            Diag.For(log, "holder.round-status")?.Write(("original", pending.Key.Id), ("result", "OriginalBattleClosed"));
         foreach(var k in holderFrames.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())holderFrames.Remove(k);
         foreach(var k in holderHostOrders.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())holderHostOrders.Remove(k);
         foreach(var k in holderInbox.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())holderInbox.Remove(k);

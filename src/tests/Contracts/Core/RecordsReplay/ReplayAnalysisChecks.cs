@@ -69,7 +69,7 @@ internal static partial class RecordsReplayChecks
         book.PutObservation(sound);
     }
 
-    private static void CheckReplay(RoundServices world, IRecordApi records, IReplayApi replay, string missing, string complete)
+    private static void CheckReplay(RoundServices world, IRecordApi records, IReplayApi replay, IScopeLifecycle scopes, string missing, string complete)
     {
         Require(replay.RequestReplay(complete, Other).Error.Code == CoreErrorCode.NotAuthorized, "foreign perspective rejected");
         var partial = Ok(replay.RequestReplay(missing, Local));
@@ -135,7 +135,17 @@ internal static partial class RecordsReplayChecks
         var sibling = Ok(world.Bind("Archive", "ReaderB").GetService<IReplayApi>());
         Require(!sibling.GetPosition(session).IsSuccess, "different module cannot control this player");
         Ok(replay.CloseReplay(partial));
-        Ok(replay.CloseReplay(session));
+        Require(!sibling.CloseReplay(session).IsSuccess,"another module cannot dispose a personal replay");
+        var queued=Ok(replay.ExportVideo(session,plan,"lifetime",true));
+        var window=Ok(scopes.OpenInteraction(world.Scopes.Root,Local,"ReplayWindow"));
+        bool closed=false,controlDenied=false;
+        using(Ok(scopes.Observe(change=>
+        {
+            if(change.Kind!=ScopeChangeKind.Closed||!window.Equals(change.Scope))return;
+            controlDenied=!replay.Seek(session,3).IsSuccess;
+            closed=replay.CloseReplay(session).IsSuccess;
+        })))Ok(scopes.CloseInteraction(window));
+        Require(closed&&controlDenied&&queued.State==ExportState.Canceled,"window exit must release playback without allowing commands");
         Require(!replay.ReadFrame(session, 2).IsSuccess, "closed replay cannot be reused");
     }
 

@@ -24,7 +24,7 @@ internal static class WitchArchiveResources
             "b75f0b0be62f184a16491e75a4eacac1d9d7788e1e909e5fa078b1bb9d2971bf",ResourceSyncPolicy.SyncFromHost),
         new ResourceDescriptor("Archive.OlimyaAvatar",ResourceKind.Image,new Version(1,0,0),"ModResource/Images/Icon/Olimya.png",
             "6b12aca66fb8e0cad96a543e6cbde83704e4cf9278ceec078fd49e88933ac01a",ResourceSyncPolicy.SyncFromHost),
-        new ResourceDescriptor("WitchArchiveText",ResourceKind.Text,new Version(1,0,0),"Resources/Archive/witches.json",
-            "8ed0498338f2d7c55cb7fa92048e52be074867f7ebbb5101ee5eb84aa4e165a0",ResourceSyncPolicy.SyncFromHost),
+        new ResourceDescriptor("WitchArchiveText",ResourceKind.Text,new Version(1,0,0),RegisteredJson.WitchArchivePath,
+            RegisteredJson.WitchArchiveSha256,ResourceSyncPolicy.SyncFromHost),
     };
 }

@@ -1,4 +1,7 @@
 using System;
+using Aura.Core.Api.Capabilities;
+using Aura.Core.Framework.Capabilities;
+using Aura.Core.Api.Diagnostics;
 using System.Collections.Generic;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Operations;
@@ -30,10 +33,21 @@ namespace Aura.Core.Hosting.Modules
         private static readonly Dictionary<string, Type> Capabilities = new Dictionary<string, Type>(StringComparer.Ordinal)
         {
             [LifecycleCapability] = typeof(IModuleLifecycle),
+            ["Framework.BusinessCapabilities"] = typeof(IBusinessCapabilities),
             ["Hosting.Diagnostics"] = typeof(IRuntimeDiagnosticsApi),
+            ["Diagnostics.Logging"] = typeof(ILoggingApi),
+            ["Diagnostics.ModuleLogger"] = typeof(IModuleLogger),
+            ["Diagnostics.LogEventRegistry"] = typeof(ILogEventRegistry),
+            ["Diagnostics.Trace"] = typeof(ITraceApi),
+            ["Diagnostics.Performance"] = typeof(IPerformanceApi),
+            ["Diagnostics.DiagnosticQuery"] = typeof(IDiagnosticQueryApi),
+            ["Diagnostics.DiagnosticSettings"] = typeof(IDiagnosticSettingsApi),
             ["Hosting.Scopes"] = typeof(IScopeLifecycle),
             ["Operations.Transactions"] = typeof(IOperationApi),
             ["Registration.BusinessHooks"] = typeof(IRegistrationApi),
+            ["Framework.Rules"] = typeof(IRuleApi),
+            ["Combat.CardRules"] = typeof(ICardRuleApi),
+            ["Combat.CardInstances"] = typeof(ICardInstanceApi),
             ["State.Tables"] = typeof(IStateApi),
             ["State.SystemFiles"] = typeof(ISystemFileApi),
             ["Content.Catalog"] = typeof(IContentApi),
@@ -82,7 +96,10 @@ namespace Aura.Core.Hosting.Modules
             ["Networking.Actions"] = typeof(INetworkActionApi),
             ["Networking.Consistency"] = typeof(IRoomConsistencyApi),
             ["Settings.Personal"] = typeof(ISettingsApi),
+            ["GUI.Components"] = typeof(Aura.Core.Api.GUI.IGuiApi),
             ["Presentation.Views"] = typeof(IViewApi),
+            ["Presentation.LibraryArchives"] = typeof(ILibraryArchiveApi),
+            ["Companions.Index"] = typeof(ICompanionIndexApi),
             ["Presentation.Signals"] = typeof(IPresentationApi),
             ["Presentation.Choices"] = typeof(IChoiceApi),
             ["Operations.Random"] = typeof(IRandomApi),
@@ -90,6 +107,8 @@ namespace Aura.Core.Hosting.Modules
             ["Records.Replay"] = typeof(Aura.Core.Api.Records.IReplayApi),
         };
         private readonly SessionAccess access;
+        private readonly CapabilityRegistry business;
+        private readonly Aura.Core.Presentation.ChoiceRouter choices;
         private readonly Dictionary<Type, object> services;
         public string RuntimeId => access.Runtime.InstanceId;
         public int Generation => access.Runtime.Generation;
@@ -99,15 +118,26 @@ namespace Aura.Core.Hosting.Modules
         internal ModuleSession(RoundServices world, SessionAccess access)
         {
             this.access = access;
+            business = world.BusinessCapabilities;
+            choices = world.Choices;
+            var diagnostics = world.Diagnostics.Bind(access,world);
             services = new Dictionary<Type, object>
             {
                 [typeof(IModuleLifecycle)] = this,
-                [typeof(IRuntimeDiagnosticsApi)] = world.Diagnostics.Bind(access,world),
+                [typeof(IRuntimeDiagnosticsApi)] = diagnostics,
                 [typeof(INetworkActionApi)] = world.NetworkActions.Bind(access),
                 [typeof(IRoomConsistencyApi)] = world.Consistency.Bind(access),
+                [typeof(ILoggingApi)] = diagnostics,
+                [typeof(IModuleLogger)] = diagnostics,
+                [typeof(ILogEventRegistry)] = diagnostics,
+                [typeof(ITraceApi)] = diagnostics,
+                [typeof(IPerformanceApi)] = diagnostics,
+                [typeof(IDiagnosticQueryApi)] = diagnostics,
+                [typeof(IDiagnosticSettingsApi)] = diagnostics,
                 [typeof(IScopeLifecycle)] = access,
                 [typeof(IOperationApi)] = world.Operations.Bind(access),
                 [typeof(IRegistrationApi)] = world.Registrations.Bind(access),
+                [typeof(IRuleApi)] = world.Registrations.BindRules(access),
                 [typeof(IStateApi)] = world.Tables.Bind(access),
                 [typeof(ISystemFileApi)] = world.Files.Bind(access),
                 [typeof(IContentApi)] = world.Content.Bind(access),
@@ -128,6 +158,7 @@ namespace Aura.Core.Hosting.Modules
                 [typeof(Aura.Core.Api.Combat.Careers.ICareerReactionApi)] = world.Careers.BindReactions(access),
                 [typeof(Aura.Core.Api.Combat.Careers.ICareerProgressionApi)] = world.Careers.BindProgressions(access),
                 [typeof(ICombatCardApi)] = world.Cards.Bind(access),
+                [typeof(ICardInstanceApi)] = (ICardInstanceApi)world.Cards.Bind(access),
                 [typeof(ICombatEffectsApi)] = world.Effects.Bind(access),
                 [typeof(ISimulationApi)] = world.Simulation.Bind(access),
                 [typeof(IEventApi)] = world.Events.Bind(access),
@@ -156,6 +187,9 @@ namespace Aura.Core.Hosting.Modules
                 [typeof(ISettingsApi)] = world.Settings.Bind(access),
                 [typeof(IChoiceApi)] = world.Choices.Bind(access),
                 [typeof(IViewApi)] = world.Views.Bind(access),
+                [typeof(Aura.Core.Api.GUI.IGuiApi)] = world.Views.Gui.Bind(access),
+                [typeof(ILibraryArchiveApi)] = world.Views.Archives.Bind(access),
+                [typeof(ICompanionIndexApi)] = world.Projections.BindIndex(access),
                 [typeof(IPresentationApi)] = world.MediaSignals.Bind(access),
                 [typeof(IRandomApi)] = world.Random.Bind(access),
                 [typeof(Aura.Core.Api.Records.IRecordApi)] = world.Records.Bind(access),
@@ -167,6 +201,14 @@ namespace Aura.Core.Hosting.Modules
         {
             var health = access.CheckRead(access.Runtime);
             if (!health.IsSuccess) return Result<TService>.Failure(health.Error);
+            if(typeof(TService)==typeof(ICardRuleApi) && !services.ContainsKey(typeof(ICardRuleApi)))
+                services.Add(typeof(ICardRuleApi),new Aura.Core.Combat.Cards.CardRuleCompiler(
+                    (IRuleApi)services[typeof(IRuleApi)],(ICombatCardApi)services[typeof(ICombatCardApi)],access,choices.RequestCards));
+            if(typeof(TService)==typeof(IBusinessCapabilities) && !services.ContainsKey(typeof(TService)))
+                services.Add(typeof(TService),business.Bind(access,new GameBindings(
+                    (ICombatCardApi)services[typeof(ICombatCardApi)],(ICombatEffectsApi)services[typeof(ICombatEffectsApi)],
+                    (IShopApi)services[typeof(IShopApi)],(IRegistrationApi)services[typeof(IRegistrationApi)],
+                    (IContentApi)services[typeof(IContentApi)],choices.RequestCards,(ICardSelectionApi)services[typeof(IChoiceApi)])));
             return services.TryGetValue(typeof(TService), out var value) ? Result<TService>.Success((TService)value)
                 : Result<TService>.Failure(CoreErrorCode.CapabilityUnavailable, typeof(TService).FullName ?? typeof(TService).Name);
         }

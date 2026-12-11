@@ -57,7 +57,7 @@ internal static class V17NativeResources
 
 internal static class V17RenderLog
 {
-    internal static void Info(string message)=>Debug.Log(message);
-    internal static void Error(string message,Exception error)=>Debug.LogWarning(message+" "+error.GetBaseException().Message);
+    internal static void Info(string message)=>Diag.For(Aura.Core.Hosting.Modules.RuntimeDiagnostics.NativeSink,"replay.v17-render")?.Write(("detail",message));
+    internal static void Error(string message,Exception error)=>Diag.For(Aura.Core.Hosting.Modules.RuntimeDiagnostics.NativeSink,"replay.v17-render-failed")?.Write(("reason",error));
     internal static string Message(string template,params object[] values)=>string.Format(template,values);
 }

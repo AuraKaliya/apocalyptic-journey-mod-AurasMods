@@ -95,16 +95,24 @@ function Publish-Package {
     [void][IO.Directory]::CreateDirectory($work)
     $staged = Resolve-Child $work 'next'
     $previous = Resolve-Child $work 'previous'
-    [void][IO.Directory]::CreateDirectory($staged)
-    foreach ($relative in $inputs.Keys) {
-        $out = Resolve-Child $staged $relative
-        [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($out))
-        [IO.File]::Copy($inputs[$relative].Source, $out)
+    try {
+        [void][IO.Directory]::CreateDirectory($staged)
+        foreach ($relative in $inputs.Keys) {
+            $out = Resolve-Child $staged $relative
+            [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($out))
+            [IO.File]::Copy($inputs[$relative].Source, $out)
+        }
+        $utf8 = [Text.UTF8Encoding]::new($false)
+        [IO.File]::WriteAllText((Join-Path $staged 'ModConfig.json'), $nativeText, $utf8)
+        [IO.File]::WriteAllText((Join-Path $staged 'CorePackage.json'), $manifestText, $utf8)
+        & (Join-Path $root 'tools/Verification/Test-ModPackage.ps1') -PackageRoot $staged -ExpectedProduct $Product -Quiet @verification
+    } catch {
+        # The previous package has not been moved. Only this attempt's candidate exists here.
+        $failure = $_.Exception
+        try { Remove-PackageStage $work $workName }
+        catch { throw [IO.IOException]::new("$($failure.Message) Candidate cleanup failed at '$work': $($_.Exception.Message)", $failure) }
+        throw
     }
-    $utf8 = [Text.UTF8Encoding]::new($false)
-    [IO.File]::WriteAllText((Join-Path $staged 'ModConfig.json'), $nativeText, $utf8)
-    [IO.File]::WriteAllText((Join-Path $staged 'CorePackage.json'), $manifestText, $utf8)
-    & (Join-Path $root 'tools/Verification/Test-ModPackage.ps1') -PackageRoot $staged -ExpectedProduct $Product -Quiet @verification
     if (Test-Path -LiteralPath $destination) {
         try { [IO.Directory]::Move($destination, $previous) }
         catch {

@@ -77,7 +77,7 @@ internal sealed partial class CareerRuleService
             {
                 var prior=originalLossWrite;var call=new OriginalLossWrite{Role=role,Body=body,Path=path,Report=r};originalLossWrite=call;
                 try{body.CurHp=desired;}
-                catch(Exception e){log("event=difficulty.opening-loss-listener order="+order.Id+" type="+e.GetType().Name);}
+                catch(Exception e){Diag.For(log, "difficulty.opening-loss-listener")?.Write(("order", order.Id), ("type", e.GetType().Name));}
                 finally{originalLossWrite=prior;}
                 if(!call.Observed||!ReferenceEquals(role,RoleTable.Instance)||!ReferenceEquals(body,FightPlayer.Instance?.Status)||body.CurHp!=role.San)
                     throw new IOException("开战扣血已进入，但原玩家的生命通知尚未证实。");
@@ -117,10 +117,13 @@ internal sealed partial class CareerRuleService
                 issued.Results.Add(actor,report.Proof);issued.Facts.Add(actor,report);save.roleTable[actor]=role;WriteLossBook(save,book);
                 if((string?)WalletNative.ReadAdventure(save).Data["roleTable"]?[actor]?["SpecialVarMap"]?[key]!=report.Proof)throw new IOException("原角色扣血章仍未入档。");
                 foreach(var seat in openingSeats.Values.Where(s=>s.Order?.Id==issued.Id))seat.Order=issued;
-                network.ProjectionsChanged();log("event=difficulty.opening-loss-settled player="+actor+" order="+issued.Id+" opening="+report.Opening+" before="+report.Before+" requested="+report.Request+" after="+report.After+" current="+role.San);
+                network.ProjectionsChanged();Diag.For(log, "difficulty.opening-loss-settled")?.Write(
+                    ("player", actor), ("order", issued.Id), ("opening", report.Opening),
+                    ("before", report.Before), ("requested", report.Request), ("after", report.After),
+                    ("current", role.San));
             }
             return Result<Unit>.Success(Unit.Value);
         }
-        catch(Exception e){log("event=difficulty.opening-loss-unavailable order="+report.Order+" reason="+e.GetType().Name);return Fail(CoreErrorCode.NeedsReconciliation,"房主原冒险的扣血单等待核实。");}
+        catch(Exception e){Diag.For(log, "difficulty.opening-loss-unavailable")?.Write(("order", report.Order), ("reason", e.GetType().Name));return Fail(CoreErrorCode.NeedsReconciliation,"房主原冒险的扣血单等待核实。");}
     }
 }

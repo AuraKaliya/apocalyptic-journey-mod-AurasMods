@@ -55,6 +55,31 @@ function Expect-Rejection([string]$Package, [string]$ExpectedError) {
 
 $manifestPath = Join-Path $terrias 'CorePackage.json'
 $originalManifest = [IO.File]::ReadAllBytes($manifestPath)
+
+# A pack made from a CRLF checkout is internally consistent but cannot register the LF release.
+$archiveRelative = 'Resources/Archive/witches.json'
+$archivePath = Join-Path $terrias $archiveRelative
+$originalArchive = [IO.File]::ReadAllBytes($archivePath)
+try {
+    $utf8 = [Text.UTF8Encoding]::new($false,$true)
+    if ($IsWindows) {
+        $caseOnly = $utf8.GetString($originalManifest) | ConvertFrom-Json -AsHashtable
+        ($caseOnly.files | Where-Object path -ceq $archiveRelative).path = $archiveRelative.ToLowerInvariant()
+        [IO.File]::WriteAllText($manifestPath,($caseOnly | ConvertTo-Json -Depth 20),$utf8)
+        & $check -PackageRoot $terrias @checkOptions -Quiet
+    }
+    $crlf = $utf8.GetString($originalArchive).Replace("`r`n","`n").Replace("`n","`r`n")
+    [IO.File]::WriteAllBytes($archivePath,$utf8.GetBytes($crlf))
+    $changed = $utf8.GetString($originalManifest) | ConvertFrom-Json -AsHashtable
+    $archiveRow = $changed.files | Where-Object path -ceq $archiveRelative
+    $archiveRow.size = (Get-Item -LiteralPath $archivePath).Length
+    $archiveRow.sha256 = (Get-FileHash -LiteralPath $archivePath).Hash.ToLowerInvariant()
+    [IO.File]::WriteAllText($manifestPath,($changed | ConvertTo-Json -Depth 20),$utf8)
+    Expect-Rejection $terrias "Registered resource SHA-256 mismatch: $archiveRelative"
+} finally {
+    [IO.File]::WriteAllBytes($archivePath,$originalArchive)
+    [IO.File]::WriteAllBytes($manifestPath,$originalManifest)
+}
 $manifest = Get-Content -Raw -LiteralPath $manifestPath | ConvertFrom-Json -AsHashtable
 $productEntry = @($manifest.files | Where-Object role -eq 'product')[0]
 $productFile = Join-Path $terrias $productEntry.path
@@ -85,6 +110,10 @@ try {
     Set-EntryType 'Stage01PackageFixtures.InheritedModule'
     & $check -PackageRoot $terrias @checkOptions -Quiet
     Write-Output 'Verified concrete module inheriting a generic base and an indirect interface without invoking its throwing constructors.'
+    $archiveModule = $manifest.modules | Where-Object id -ceq 'WitchArchive'
+    $archiveModule.entryType = 'Terrias.Presentation.WitchArchiveModule'
+    [IO.File]::WriteAllText($manifestPath, ($manifest | ConvertTo-Json -Depth 20))
+    Expect-Rejection $terrias "Missing registered resource fingerprint: $archiveRelative"
     foreach ($wrongType in 'Missing','NoContract','AbstractModule','InternalModule','OpenModule`1','RequiresArgument','InternalContainer+NestedModule') {
         $typeName = 'Stage01PackageFixtures.' + $wrongType
         Set-EntryType $typeName

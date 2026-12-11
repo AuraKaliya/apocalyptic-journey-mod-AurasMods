@@ -1,0 +1,223 @@
+#nullable enable
+using System;
+using System.Linq;
+using System.Reflection;
+using Data.Save;
+using Witch.Core;
+using Witch.UI.Window;
+
+namespace Aura.Core.Combat.Cards;
+
+internal sealed partial class NativeCombatCards
+{
+    private static readonly FieldInfo FightUnitField=typeof(FightManager).GetField("fightUnit",BindingFlags.NonPublic|BindingFlags.Instance)!;
+    private PaidContinuation? heldPlay;
+    private CommonCardItem? resumingItem;
+    private int releasedInputFrame=-1;
+
+    private sealed class PaidContinuation
+    {
+        internal readonly NativeAttempt Attempt;
+        internal readonly CombatCardService.PlayAttempt Play;
+        internal readonly (bool Use,Action? Callbacks) Result;
+        internal readonly bool Late;
+        internal readonly FightManager Fight;
+        internal readonly FightPlayer Player;
+        internal readonly StatusManager Body;
+        internal readonly RoleTable Role;
+        internal readonly object Epoch;
+        internal readonly FightUI? View;
+        internal readonly object? OriginalTurn;
+        internal readonly int Turn;
+        internal readonly DataConfig Data;
+        internal readonly string PhysicalId;
+        internal readonly IScriptExecutor Executor;
+        internal readonly StatusManager? Target;
+        internal readonly IStatusManager? ScriptTarget;
+        internal readonly bool InHand,InWait;
+        internal bool Returned,Closed,Waited;
+        internal bool? Outcome;
+
+        internal PaidContinuation(NativeCombatCards host,NativeAttempt attempt,(bool,Action?) result)
+        {
+            Attempt=attempt;Play=attempt.Play!;Result=result;
+            Late=GameSaveManager.GetValue<bool>(GameVar.LateThrow);
+            Fight=FightManager.Instance;Player=FightPlayer.Instance;View=UI;Turn=host.turn;
+            Body=attempt.Item.status;Role=RoleTable.Instance;Epoch=Fight.TempVarsMap;
+            OriginalTurn=FightUnitField.GetValue(Fight);
+            var item=attempt.Item;
+            Data=item.dataConfig;PhysicalId=Data.InstanceID;Executor=item.scriptExecutor;ScriptTarget=Executor.Target;
+            if(item is AttackCardItem)
+                Target=Selected.GetValue(item) as StatusManager??EnemyManager.Instance?.enemyList.FirstOrDefault()?.Status as StatusManager;
+            InHand=FightUI.cardItemList.Contains(item);InWait=FightUI.WaitCard.Contains(item);
+        }
+
+        internal bool SameBoard(NativeCombatCards host)=>ReferenceEquals(current,host)&&host.world.Current.Equals(Play.Battle.Scope)&&
+            Fight!=null && Fight==FightManager.Instance && !Fight.IsFake && View!=null && View==UI && !FightUI.IsReset &&
+            Player!=null && Player==FightPlayer.Instance && ReferenceEquals(Player.Status,Body) && ReferenceEquals(Attempt.Item.status,Body) &&
+            ReferenceEquals(RoleTable.Instance,Role) && ReferenceEquals(Epoch,Fight.TempVarsMap) && host.IsLocalBattle(Play.Battle.Owner) &&
+            Fight.fightType is not (FightType.None or FightType.Win or FightType.Loss or FightType.Escape);
+
+        internal bool OwnsControl(NativeCombatCards host)
+        {
+            var item=Attempt.Item;
+            return item!=null && !item.hasDone && ReferenceEquals(item.dataConfig,Data) && ReferenceEquals(item.scriptExecutor,Executor) &&
+                Data.InstanceID==PhysicalId && Definition(Data)==Play.Definition &&
+                host.known.TryGetValue(Play.Cost.InstanceId,out var original) && ReferenceEquals(original,Data) &&
+                host.bindings.TryGetValue(item.gameObject,out var physical) && physical==Play.Cost.InstanceId &&
+                FightUI.cardItemList.Contains(item)==InHand && FightUI.WaitCard.Contains(item)==InWait;
+        }
+
+        internal bool TargetLive()
+        {
+            // Common cards can carry a default enemy in the executor even when their effect only targets self.
+            return Attempt.Item is not AttackCardItem || Target!=null && Fight.statuses.TryGetValue(Target.InstanceId,out var attackTarget) &&
+                ReferenceEquals(attackTarget,Target) && LegalTarget(Attempt.Item,Target);
+        }
+        internal bool OriginalTargetWillRun()=>Attempt.Item is AttackCardItem?
+            ReferenceEquals(Target,Selected.GetValue(Attempt.Item) as StatusManager??EnemyManager.Instance?.enemyList.FirstOrDefault()?.Status as StatusManager):
+            ReferenceEquals(ScriptTarget,Executor.Target);
+        internal bool Live(NativeCombatCards host)=>!Closed && SameBoard(host) && OwnsControl(host) && host.turn==Turn &&
+            Fight.fightType==FightType.Player && ReferenceEquals(OriginalTurn,FightUnitField.GetValue(Fight)) &&
+            !Player.isEnd && Attempt.Item.status.CurHp>0 && Attempt.Item.status.state is not (IStatusManager.State.NoAction or IStatusManager.State.Dead) &&
+            TargetLive();
+    }
+
+    private static bool InterceptPaid((bool,Action?) result,CommonCardItem item)
+    {
+        var host=current;
+        var begin=host?.world.BeginPaidPrelude;
+        if(host==null || begin==null || host.Active(item) is not {Play:{Paid:true,NativeAdventure:true}} attempt)return false;
+        if(host.world.HasPaidPrelude?.Invoke(attempt.Play)!=true)return false;
+        var hold=new PaidContinuation(host,attempt,result);
+        host.heldPlay=hold;
+        bool claimed;
+        try
+        {
+            using var cause=attempt.Play.Cause.Enter();
+            claimed=begin(attempt.Play,()=>hold.Live(host),success=>host.CompletePaid(hold,success));
+        }
+        catch(Exception error)
+        {
+            hold.Outcome=false;claimed=true;
+            Diag.For(host.world.Log,"combat.paid-prelude-failed")?.Write(("play",attempt.Play.Play),("reason",error.GetBaseException().Message));
+        }
+        if(hold.Closed)return true;
+        if(attempt.Play.Delayed && (claimed || hold.Outcome.HasValue))attempt.TimelockSource=hold;
+        if(!claimed && (hold.Outcome==null || hold.Outcome==true && hold.Live(host) && hold.OriginalTargetWillRun()))
+        {
+            host.heldPlay=null;hold.Closed=true;
+            return false;
+        }
+        attempt.Prelude=hold;
+        if(!hold.Live(host))hold.Outcome=false;
+        return true;
+    }
+
+    private void CompletePaid(PaidContinuation hold,bool success)
+    {
+        if(!ReferenceEquals(heldPlay,hold) || hold.Closed || hold.Outcome.HasValue)return;
+        hold.Outcome=success;
+        if(hold.Returned)ResumePaid(hold);
+    }
+
+    internal void CheckPaidContinuation()
+    {
+        if(heldPlay is { Returned:true } hold && !hold.Live(this))CompletePaid(hold,false);
+    }
+
+    private void AbandonPaidContinuation()
+    {
+        if(heldPlay is not {} hold)return;
+        heldPlay=null;hold.Closed=true;
+        // The scope is shutting down. Its original views and operation are owned by the closing battle.
+        world.CancelPaidAction(hold.Play,"原战斗在已付款的出牌前置期间关闭。");world.EndVisual(hold.Play);
+    }
+
+    private void ResumePaid(PaidContinuation hold)
+    {
+        if(!ReferenceEquals(heldPlay,hold) || hold.Closed || !hold.Outcome.HasValue)return;
+        bool run=hold.Outcome.Value && hold.Live(this);
+        if(hold.Waited)releasedInputFrame=UnityEngine.Time.frameCount;
+        hold.Closed=true;heldPlay=null;
+        var attempt=hold.Attempt;
+        var play=hold.Play;
+        if(!run)world.CancelPaidAction(play,"已付款的出牌前置未完成或原出牌条件已失效。");
+        var oldResuming=resumingItem;
+        resumingItem=attempt.Item;
+        attempts.Push(attempt);
+        var previousEffect=(CombatCardService.CurrentPlayId,CombatCardService.CurrentEffectStep);
+        int depth=effects.Count;
+        using var cause=play.Cause.Enter();
+        try
+        {
+            if(hold.SameBoard(this) && hold.OwnsControl(this))
+                InvokePaidTail(hold,run);
+        }
+        catch(Exception error)
+        {
+            world.CancelPaidAction(play,"已付款的原生尾段未完整返回。"+error.GetBaseException().Message);
+            Diag.For(world.Log,"combat.paid-tail-failed")?.Write(("play",play.Play),("reason",error.GetBaseException().Message));
+        }
+        finally
+        {
+            if(Active()==attempt)attempts.Pop();
+            while(effects.Count>depth)effects.Pop();
+            world.EndEffect(previousEffect);resumingItem=oldResuming;
+            if(ReferenceEquals(current,this) && world.Current.Equals(play.Battle.Scope))FinishOriginal(attempt);
+        }
+    }
+
+    private static void InvokePaidTail(PaidContinuation hold,bool run)
+    {
+        var item=hold.Attempt.Item;
+        var result=run?hold.Result:(Use:false,Callbacks:CancellationDisposition(hold));
+        if(item is AttackCardItem attack)
+        {
+            var old=Selected.GetValue(attack);
+            var scriptTarget=hold.Executor.Target;
+            try
+            {
+                if(run){Selected.SetValue(attack,hold.Target);hold.Executor.Target=hold.Target;}
+                AttackTail(attack,result,hold.Late);
+            }
+            finally
+            {
+                if(attack!=null && ReferenceEquals(attack.dataConfig,hold.Data))
+                {Selected.SetValue(attack,old);hold.Executor.Target=scriptTarget;}
+            }
+        }
+        else
+        {
+            // UseCardDirectly clears Target as soon as the public wrapper returns.
+            var previous=hold.Executor.Target;
+            try
+            {
+                if(run)hold.Executor.Target=hold.ScriptTarget;
+                CommonTail(item,result,hold.Late);
+            }
+            finally
+            {
+                if(item!=null && ReferenceEquals(item.dataConfig,hold.Data))hold.Executor.Target=previous;
+            }
+        }
+    }
+
+    private static Action? CancellationDisposition(PaidContinuation hold)
+    {
+        Action? disposition=null;
+        if(hold.Result.Callbacks!=null)
+            foreach(Action part in hold.Result.Callbacks.GetInvocationList())
+            {
+                // Verified Witch 25641160 callback closures: Burnout, Fragmented and Ouroboros.
+                // Instant queues the card's own scripts and Combo invokes gameplay; neither is a disposition.
+                var type=part.Method.DeclaringType;
+                if(type==typeof(CommonCardItem) && part.Method.Name=="<TryUse>b__11_0" ||
+                    type?.DeclaringType==typeof(CommonCardItem) && part.Method.Name is "<.cctor>b__7" or "<.cctor>b__8" or "<.cctor>b__12")
+                    disposition+=part;
+            }
+        if(disposition==null && hold.InWait)
+            disposition=()=>hold.Attempt.Item.InternalThrow();
+        return disposition;
+    }
+}

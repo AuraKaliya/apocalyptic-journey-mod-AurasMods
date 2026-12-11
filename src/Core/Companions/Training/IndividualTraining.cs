@@ -184,14 +184,14 @@ internal sealed partial class CompanionProjectionService
         ["equipped"]=new JArray(s.Equipped),["learned"]=new JArray(s.Learned),["passives"]=new JArray(s.Passives),["new"]=new JArray(s.New),
         ["intentSource"]=s.IntentSource,["trainingSource"]=s.TrainingSource,["elementSource"]=s.ElementSource,
         ["plan"]=new JArray(s.Plan.Select(n=>new JObject{["id"]=n.Id,["stage"]=n.Stage,["level"]=n.Level,["kind"]=n.Passive?"Passive":"Intent"}))};
+    private static string Field(string id,string key,string fallback)
+    {
+        var cache=GameConfigManager.Instance?.DataConfigCache;
+        if(cache==null||!cache.TryGetValue(id,out var row)||row==null||!row.data.ContainsKey(key))return fallback;
+        string value=row.data.Localize(key);return string.IsNullOrEmpty(value)?fallback:value;
+    }
     private CompanionTrainingView ViewTraining(TrainingState s)
     {
-        string Field(string id,string key,string fallback)
-        {
-            var cache=GameConfigManager.Instance?.DataConfigCache;
-            if(cache==null||!cache.TryGetValue(id,out var row)||row==null||!row.data.ContainsKey(key))return fallback;
-            string value=row.data.Localize(key);return string.IsNullOrEmpty(value)?fallback:value;
-        }
         var list=new List<CompanionAbilityDescription>();
         foreach(string id in s.Learned.Concat(s.Passives).Concat(s.Plan.Select(a=>a.Id)).Distinct(StringComparer.Ordinal))
         {

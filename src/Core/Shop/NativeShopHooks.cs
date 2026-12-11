@@ -52,7 +52,7 @@ namespace Aura.Core.Shop
         private static void Safe(Action<NativeShopHooks> action)
         {
             var c=current;if(c==null)return;
-            try{action(c);}catch(Exception ex){c.log("event=shop.native-error reason="+ex.GetBaseException().Message);}
+            try{action(c);}catch(Exception ex){Diag.For(c.log, "shop.native-error")?.Write(("reason", ex.GetBaseException()));}
         }
         private static void Before(ModHookContext c)=>Safe(h=>{if(c.Target is ShopUI ui){var w=h.Window(ui);if(w!=null){h.building.Add(ui.GetInstanceID());w.BeforeRebuild();}}});
         private static void Generated(ModHookContext c)=>Safe(h=>{if(c.Target is ShopUI ui){h.building.Remove(ui.GetInstanceID());h.Observe(ui,true);}});
@@ -98,7 +98,7 @@ namespace Aura.Core.Shop
         private void Click(ShopQuote quote)
         {
             var result=service.Click(quote);
-            if(!result.IsSuccess)log("event=shop.click-rejected entry="+quote.Entry?.Id+" reason="+result.Error.Message);
+            if(!result.IsSuccess)Diag.For(log, "shop.click-rejected")?.Write(("entry", quote.Entry?.Id), ("reason", result.Error.Message));
         }
         internal void BindButtons(IShopWindow window)
         {
@@ -141,7 +141,7 @@ namespace Aura.Core.Shop
                         // Forward independent listeners while the native purchase listener is gated.
                         // If one replaces the shelf, Click still checks the original item.
                         lease.Source.Invoke();
-                        try{Click(original);}catch(Exception ex){log("event=shop.click-failed reason="+ex.GetBaseException().Message);}
+                        try{Click(original);}catch(Exception ex){Diag.For(log, "shop.click-failed")?.Write(("reason", ex.GetBaseException()));}
                     });
                     button.onClick=lease.Gate;buttons[key]=lease;
                 }

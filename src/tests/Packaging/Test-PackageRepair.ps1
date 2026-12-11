@@ -2,7 +2,10 @@
 param([Parameter(Mandatory)][string]$FixtureRoot, [string]$GameManagedDir, [string]$DotNet)
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../../..')).Path
-$fixture = [IO.Directory]::CreateDirectory((Join-Path $FixtureRoot 'repair-checkout')).FullName
+# Windows PowerShell 5.1 copies the longest published card image through two nested package directories.
+# Keep this generated checkout short even when the Git worktree itself is nested.
+$fixture = [IO.Directory]::CreateDirectory((Join-Path $repo ('build/pf/' + [Guid]::NewGuid().ToString('N')))).FullName
+Write-Output "Package repair fixture: $fixture"
 $product = 'Terrias'
 $package = Join-Path $FixtureRoot $product
 foreach ($folder in 'tools/Packaging','tools/Verification','src/Mods/Terrias/Package','src/Foundation/ThirdParty/Harmony','dist') {
@@ -51,6 +54,27 @@ if ($IsWindows) {
     }
     Write-Output 'PASS Windows PowerShell 5.1 and PowerShell 7 write byte-identical package JSON'
 }
+$archive = $definition.resources | Where-Object target -ceq 'Resources/Archive/witches.json'
+$archiveInput = Join-Path $fixture $archive.source
+$sourceBytes = [IO.File]::ReadAllBytes($archiveInput)
+$publishedHash = (Get-FileHash -LiteralPath (Join-Path $out $archive.target)).Hash
+$publishedManifest = (Get-FileHash -LiteralPath (Join-Path $out 'CorePackage.json')).Hash
+try {
+    $crlf = [Text.Encoding]::UTF8.GetString($sourceBytes).Replace("`r`n","`n").Replace("`n","`r`n")
+    [IO.File]::WriteAllText($archiveInput, $crlf, [Text.UTF8Encoding]::new($false))
+    $rejected = $false
+    try { & $pack -Product $product -GameManagedDir $GameManagedDir -DotNet $DotNet }
+    catch {
+        if ($_.Exception.Message -notlike '*Registered resource SHA-256 mismatch: Resources/Archive/witches.json*') { throw }
+        $rejected = $true
+    }
+    if (-not $rejected -or (Get-FileHash -LiteralPath (Join-Path $out $archive.target)).Hash -cne $publishedHash -or
+        (Get-FileHash -LiteralPath (Join-Path $out 'CorePackage.json')).Hash -cne $publishedManifest -or
+        @(Get-ChildItem -LiteralPath (Join-Path $fixture 'dist') -Directory -Force -Filter '.Terrias-*').Count) {
+        throw 'Rejected candidate did not preserve the release and clean its staging directory.'
+    }
+    Write-Output 'PASS rejected CRLF candidate retains the previous release and recycles only its staging directory'
+} finally { [IO.File]::WriteAllBytes($archiveInput, $sourceBytes) }
 $unknown = Join-Path $out 'player-owned.txt'
 [IO.File]::WriteAllText($unknown, 'retain this file')
 $rejected = $false

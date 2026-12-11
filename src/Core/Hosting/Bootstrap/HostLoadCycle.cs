@@ -38,7 +38,11 @@ namespace Aura.Core.Hosting.Bootstrap
         private readonly Dictionary<string,ulong> workshopIds=new Dictionary<string,ulong>(RootComparer);
         private Action<string, int, Action<string>>? deactivate;
 
+        private readonly Queue<string[]> startup = new();
+        private Action<string,int,string[]>? observer;
+        private bool player;
         internal HostLoadCycle(Action<string> log) => output = log;
+        internal static HostLoadCycle ForPlayer(Action<string> log) => new HostLoadCycle(log) { player = true };
 
         internal void Register(string product, string root, Assembly entry)
         {
@@ -51,6 +55,7 @@ namespace Aura.Core.Hosting.Bootstrap
             if (!open)
             {
                 generation++;
+                startup.Clear(); observer = null;
                 open = true;
                 completed = false;
                 Log("round.started", "domain=" + AppDomain.CurrentDomain.Id);
@@ -130,6 +135,7 @@ namespace Aura.Core.Hosting.Bootstrap
                 conflictingEntries.Clear();
                 workshopIds.Clear();
                 Log("round.closed");
+                startup.Clear(); observer = null;
             }
         }
 
@@ -527,7 +533,16 @@ namespace Aura.Core.Hosting.Bootstrap
                     typeof(Action<string, int, string[], Action<string>>), host, "Activate");
                 deactivate = (Action<string, int, Action<string>>)Delegate.CreateDelegate(
                     typeof(Action<string, int, Action<string>>), host, "Deactivate");
-                start(runtime, generation, accepted.Select(p => p.Root).ToArray(), RuntimeLog);
+                string[] roots = accepted.Select(p => p.Root).ToArray();
+                if (player && host.GetMethod("ActivateWithDiagnostics") != null && host.GetMethod("ObserveBootstrap") != null)
+                {
+                    var activate = (Action<string,int,string[],Action<string>,string[][]>)Delegate.CreateDelegate(
+                        typeof(Action<string,int,string[],Action<string>,string[][]>),host,"ActivateWithDiagnostics");
+                    observer = (Action<string,int,string[]>)Delegate.CreateDelegate(typeof(Action<string,int,string[]>),host,"ObserveBootstrap");
+                    activate(runtime,generation,roots,RuntimeLog,startup.ToArray());
+                    startup.Clear();
+                }
+                else start(runtime, generation, roots, RuntimeLog);
             }
             finally
             {
@@ -546,10 +561,60 @@ namespace Aura.Core.Hosting.Bootstrap
             return Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         }
 
-        private void RuntimeLog(string message) => output("[Aura.Core] " + message);
+        private void RuntimeLog(string message)
+        {
+            if (!player) { output("[Aura.Core] " + message); return; }
+            // Earlier runtimes still use the v1 text callback. Keep private paths and raw exception text out of Unity.
+            if (message.StartsWith("event=",StringComparison.Ordinal))
+            {
+                var kind = message.Split(' ')[0];
+                if (kind == "event=runtime.activated") output("[Aura.Core] 运行时初始化完成");
+                else if (kind is "event=runtime.failed" or "event=runtime.rejected" or "event=module.rejected" or "event=package.rejected")
+                    output("[Aura.Core][错误] " + kind);
+                return;
+            }
+            int suffix=message.LastIndexOf(" runtime=",StringComparison.Ordinal);
+            output("[Aura.Core] " + (suffix<0?message:message.Substring(0,suffix)));
+        }
+        private void Observe(string name,string detail)
+        {
+            string Field(string key)
+            {
+                foreach(var item in detail.Split(' '))
+                    if(item.StartsWith(key+"=",StringComparison.Ordinal))
+                    {
+                        string value=item.Substring(key.Length+1);
+                        if(value.Length<=80 && value.All(c=>char.IsLetterOrDigit(c)||c=='.'||c=='_'||c=='-'))return value;
+                    }
+                return "";
+            }
+            var row = new[]{name,Field("provider"),Field("core"),Field("api"),Field("reason"),Field("successful"),
+                Field("entered"),Field("hostLoaded"),Field("assembly"),DateTime.UtcNow.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture)};
+            if(observer!=null)observer(runtime,generation,row);
+            else { if(startup.Count==128)startup.Dequeue(); startup.Enqueue(row); }
+            string? line = name switch
+            {
+                "round.started" => "开始加载 MOD，轮次 " + generation,
+                "host.packages-complete" => "游戏确认加载 " + row[5] + " 个接入 Core 的包",
+                "version.selected" => "选用 Core " + row[2] + "，接口 " + row[3],
+                "version.awaiting-choice" => "[提示] 随包版本不同，等待玩家选择",
+                "version.safe-subset" => "[警告] 仅启用已核实的兼容模块",
+                "bootstrap.restart-required" => "[警告] 已加载的数据发生变化，需要重启游戏",
+                "bootstrap.rejected" or "entry.conflict" or "package.rejected" or "version.unavailable" =>
+                    "[错误] " + name + " " + row[1] + " " + row[4],
+                "package.skipped" or "entry.late" or "version.subset-unavailable" => "[警告] " + name + " " + row[1],
+                _ => null
+            };
+            if(line!=null)output("[Aura.Core] "+line);
+        }
 
         private void Log(string name, string detail = "")
         {
+            if (player)
+            {
+                try { Observe(name,detail); } catch (Exception) { /* Bootstrap diagnostics are optional. */ }
+                return;
+            }
             RuntimeLog("event=" + name + " runtime=" + runtime + " generation=" + generation +
                 (detail.Length == 0 ? "" : " " + detail));
         }

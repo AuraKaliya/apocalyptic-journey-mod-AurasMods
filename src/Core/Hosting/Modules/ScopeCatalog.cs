@@ -41,6 +41,12 @@ namespace Aura.Core.Hosting.Modules
 
         internal bool IsLive(ScopeRef scope) => entries.ContainsKey(scope);
 
+        internal bool HasKind(ScopeKind kind)
+        {
+            foreach(var entry in entries.Values)if(entry.Scope.Kind==kind)return true;
+            return false;
+        }
+
         internal IReadOnlyList<ScopeRef> OfKind(ScopeKind kind) =>
             entries.Values.Where(e => e.Scope.Kind == kind).Select(e => e.Scope).OrderBy(s => s.Generation).ToArray();
 
@@ -99,7 +105,9 @@ namespace Aura.Core.Hosting.Modules
 
         private void Notify(Entry entry, ScopeChangeKind kind)
         {
-            log($"event=scope.{kind.ToString().ToLowerInvariant()} kind={entry.Scope.Kind} scope={entry.Scope.InstanceId} scopeGeneration={entry.Scope.Generation} parent={entry.Parent?.InstanceId}");
+            Diag.For(log, kind == ScopeChangeKind.Opened ? "scope.opened" : "scope.closed")?.Write(
+                ("kind", entry.Scope.Kind), ("scope", entry.Scope.InstanceId), ("scopeGeneration", entry.Scope.Generation),
+                ("parent", entry.Parent?.InstanceId));
             var change = entry.Change(kind);
             Action<ScopeChange>[] observers;
             lock (listeners) observers = listeners.ToArray();
@@ -110,7 +118,7 @@ namespace Aura.Core.Hosting.Modules
         private void Deliver(Action<ScopeChange> listener, ScopeChange change)
         {
             try { listener(change); }
-            catch (Exception ex) { log("event=scope.observer-failed reason=" + ex.GetBaseException().Message); }
+            catch (Exception ex) { Diag.For(log, "scope.observer-failed")?.Write(("reason", ex.GetBaseException())); }
         }
 
         private sealed class Entry

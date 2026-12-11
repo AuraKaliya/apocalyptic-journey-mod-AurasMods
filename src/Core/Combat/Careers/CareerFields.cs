@@ -236,7 +236,10 @@ namespace Aura.Core.Combat.Careers
             appliedFields[(scope,key)]=fact;if(actor==scopes.LocalPlayer.Id)fieldInbox[(scope,key)]=fact;
             AdmitWorld(scope,actor,action,step,rule.Spec.Career,trigger.Definition,CareerAuthorityMoment.FieldSource,before,handCondition);
             fieldDirty.Add(scope);if(notify)network.ProjectionsChanged();
-            log("event=career.field-applied source="+trigger.Definition+" player="+actor+" action="+action+" step="+step+" sequence="+sequence+" field="+after.Field+" before="+before.Revision+" after="+after.Revision+" result="+outcome);
+            Diag.For(log, "career.field-applied")?.Write(
+                ("source", trigger.Definition), ("player", actor), ("action", action),
+                ("step", step), ("sequence", sequence), ("field", after.Field),
+                ("before", before.Revision), ("after", after.Revision), ("result", outcome));
         }
         private void TickFields()
         {
@@ -246,7 +249,7 @@ namespace Aura.Core.Combat.Careers
                 var fact=item.Value;var app=fact.Application;var room=network.CurrentMembership;
                 var seat=(item.Key.Scope,fact.Room,fact.Membership,fact.Actor);
                 if(!scopes.IsLive(item.Key.Scope)||room.RoomId!=fact.Room||room.Generation!=fact.Membership||scopes.LocalPlayer.Id!=fact.Actor)
-                {fieldInbox.Remove(item.Key);log("event=career.field-cancelled ordinal="+fact.Ordinal+" action="+app.Action+" reason=original-room-or-recipient-ended");continue;}
+                {fieldInbox.Remove(item.Key);Diag.For(log, "career.field-cancelled")?.Write(("ordinal", fact.Ordinal), ("action", app.Action), ("reason", "original-room-or-recipient-ended"));continue;}
                 fieldReceived.TryGetValue(seat,out long prev);
                 if(fact.Ordinal<=prev){fieldInbox.Remove(item.Key);continue;}
                 if(fact.Ordinal!=prev+1)continue;
@@ -255,15 +258,15 @@ namespace Aura.Core.Combat.Careers
                 fieldInbox.Remove(item.Key);fieldReceived[seat]=fact.Ordinal;fieldDelivered.Add(item.Key);
                 if(!captured||owner!.Signature!=fact.Signature||owner.Actor!=fact.Actor||owner.Room!=room.RoomId||owner.Membership!=room.Generation||!owner.Source.IsActive||
                     !ReferenceEquals(owner.Executor.dataConfig,RoleTable.Instance?.Career)||!ReferenceEquals(owner.Active.Unit,FightPlayer.Instance?.Status))
-                {log("event=career.field-original-unavailable ordinal="+fact.Ordinal+" action="+app.Action+" step="+app.Step);continue;}
+                {Diag.For(log, "career.field-original-unavailable")?.Write(("ordinal", fact.Ordinal), ("action", app.Action), ("step", app.Step));continue;}
                 var old=fieldDelivery;fieldDelivery=app;
                 var targets=TakeFieldTargets(item.Key.Scope,app);
                 bool LiveOriginal()=>owner.Source.IsActive&&scopes.IsLive(item.Key.Scope)&&ReferenceEquals(owner.Active.Unit,FightPlayer.Instance?.Status)&&owner.Actor==scopes.LocalPlayer.Id&&
                     (targets==null||ReferenceEquals(targets.Card.Self,targets.Source)&&ReferenceEquals(owner.Active.Unit,targets.Source));
                 if(owner.RequiresOriginalCardTargets&&(targets==null||!ReferenceEquals(targets.Card.Self,targets.Source)||!ReferenceEquals(targets.Source,owner.Active.Unit)))
-                {fieldDelivery=old;log("event=career.field-original-targets-unavailable action="+app.Action+" step="+app.Step);continue;}
+                {fieldDelivery=old;Diag.For(log, "career.field-original-targets-unavailable")?.Write(("action", app.Action), ("step", app.Step));continue;}
                 var turn=new Turn(this,owner.Active,targets?.Card??owner.Executor,CareerMoment.FieldResolved,owner.Definition,0,null,owner.Source,LiveOriginal){OriginalFieldTargets=targets};
-                try{owner.Reaction(turn);}catch(Exception e){log("event=career.field-completion-failed action="+app.Action+" reason="+e.GetBaseException().Message);}
+                try{owner.Reaction(turn);}catch(Exception e){Diag.For(log, "career.field-completion-failed")?.Write(("action", app.Action), ("reason", e.GetBaseException()));}
                 finally{turn.Closed=true;fieldDelivery=old;}
             }
             foreach(var scope in fieldDirty.ToArray())
@@ -271,7 +274,7 @@ namespace Aura.Core.Combat.Careers
                 fieldDirty.Remove(scope);
                 dirtyBoards.Add(scope);
                 foreach(Action<ScopeRef> callback in FieldChanged?.GetInvocationList()??Array.Empty<Delegate>())
-                    try{callback(scope);}catch(Exception e){log("event=career.field-observer-failed reason="+e.GetBaseException().Message);}
+                    try{callback(scope);}catch(Exception e){Diag.For(log, "career.field-observer-failed")?.Write(("reason", e.GetBaseException()));}
             }
         }
         private void ReleaseFields(ScopeRef scope)
@@ -287,7 +290,8 @@ namespace Aura.Core.Combat.Careers
             foreach(var k in fieldOwners.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())fieldOwners.Remove(k);
             foreach(var k in appliedFields.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())appliedFields.Remove(k);
             foreach(var k in fieldInbox.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())
-            {log("event=career.field-cancelled ordinal="+fieldInbox[k].Ordinal+" action="+fieldInbox[k].Application.Action+" reason=original-scope-ended");fieldInbox.Remove(k);}
+            {Diag.For(log, "career.field-cancelled")?.Write(
+                ("ordinal", fieldInbox[k].Ordinal), ("action", fieldInbox[k].Application.Action), ("reason", "original-scope-ended"));fieldInbox.Remove(k);}
             foreach(var k in fieldOffered.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())fieldOffered.Remove(k);
             foreach(var k in fieldReceived.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())fieldReceived.Remove(k);
             foreach(var k in fieldAdmissions.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())fieldAdmissions.Remove(k);

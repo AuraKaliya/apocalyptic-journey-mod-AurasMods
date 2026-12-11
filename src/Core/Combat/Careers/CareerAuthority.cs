@@ -107,7 +107,7 @@ namespace Aura.Core.Combat.Careers
             if(originalEffects.Contains((scope,key)))return;
             var holder=r.Holders.FirstOrDefault(h=>h.Key.IsActive);if(holder.Value==null)return;
             var body=PlayerBody(scope,member);
-            if(body==null){log("event=career.authority-unavailable original="+key+" reason=original-combatant-unavailable");return;}
+            if(body==null){Diag.For(log, "career.authority-unavailable")?.Write(("original", key), ("reason", "original-combatant-unavailable"));return;}
             originalEffects.Add((scope,key));var room=network.CurrentMembership;
             worldEffects.Enqueue(new WorldEffect{Scope=scope,Rule=r,Member=member,Action=action,Key=key,Definition=definition,Room=room.RoomId,Membership=room.Generation,
                 Effect=step,Unit=body.Unit,Moment=moment,Field=field,Owner=holder.Key,Handler=holder.Value,HandCondition=handCondition,
@@ -133,14 +133,14 @@ namespace Aura.Core.Combat.Careers
                     if(row.Moment==CareerAuthorityMoment.AfterAction&&turn.OwnerStatus(row.Rule.Buff)<=0)continue;
                     row.Handler(turn);
                 }
-                catch(Exception error){log("event=career.world-effect-failed original="+row.Key+" reason="+error.GetBaseException().Message);}
+                catch(Exception error){Diag.For(log, "career.world-effect-failed")?.Write(("original", row.Key), ("reason", error.GetBaseException()));}
                 finally{turn.Closed=true;}
             }
             foreach(var x in benefitInbox.OrderBy(p=>p.Value.Sequence).ToArray())
             {
                 var benefit=x.Value;var seat=(x.Key.Scope,benefit.Room,benefit.Membership,benefit.Actor);
                 if(room.RoomId!=benefit.Room||room.Generation!=benefit.Membership||!scopes.IsLive(x.Key.Scope)||scopes.LocalPlayer.Id!=benefit.Actor)
-                {benefitInbox.Remove(x.Key);log("event=career.benefit-cancelled original="+benefit.Key+" reason=original-room-or-recipient-ended");continue;}
+                {benefitInbox.Remove(x.Key);Diag.For(log, "career.benefit-cancelled")?.Write(("original", benefit.Key), ("reason", "original-room-or-recipient-ended"));continue;}
                 benefitReceived.TryGetValue(seat,out long previous);
                 if(benefit.Sequence<=previous){benefitInbox.Remove(x.Key);continue;}
                 if(benefit.Sequence!=previous+1||!benefitOwners.ContainsKey((x.Key.Scope,benefit.Action)))continue;

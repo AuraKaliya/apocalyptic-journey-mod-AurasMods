@@ -30,7 +30,10 @@ internal sealed class ContentTableFixture : INativeContentBoundary
             var expected = packageManifest["modules"]!.Select(module => (string)module["id"]!).OrderBy(id => id, StringComparer.Ordinal);
             string prefix = $"event=module.activated provider={provider} module=";
             var actual = log.Where(line => line.StartsWith(prefix, StringComparison.Ordinal))
-                .Select(line => line.Substring(prefix.Length)).OrderBy(id => id, StringComparer.Ordinal);
+                .Select(line => {
+                    int end=line.IndexOf(' ',prefix.Length);
+                    return end<0 ? line.Substring(prefix.Length) : line.Substring(prefix.Length,end-prefix.Length);
+                }).OrderBy(id => id, StringComparer.Ordinal);
             if (!expected.SequenceEqual(actual))
                 throw new Exception($"Unexpected active modules for {provider}. Expected {string.Join(",", expected)}, got {string.Join(",", actual)}.");
         }

@@ -167,7 +167,9 @@ namespace Aura.Core.Adventure.Modes
             var save=GameSaveManager.GetNowSave()??throw new InvalidOperationException("The original run is unavailable.");
             if(World.IsRemote||World.CurrentSave!=state.Run||installedPlan?.ModeId!=state.Mode)throw new InvalidOperationException("The original ending has expired.");
             WriteModeColumn(save,MarkerFor(state.Mode),JsonConvert.SerializeObject(state,Formatting.None));
-            World.Log("event=mode.ending-progress mode="+state.Mode+" run="+state.Run+" operation="+state.Operation+" phase="+state.Stage+" ready="+state.Ready.Count);
+            Diag.For(World.Log, "mode.ending-progress")?.Write(
+                ("mode", state.Mode), ("run", state.Run), ("operation", state.Operation),
+                ("phase", state.Stage), ("ready", state.Ready.Count));
             World.PublishFinale();
         }
         internal void SnapshotFinale(ModePlan plan,string recipient,Dictionary<string,string> rows)
@@ -204,7 +206,7 @@ namespace Aura.Core.Adventure.Modes
         private void FinaleError(Exception ex)
         {
             string message=ex.GetBaseException().Message;
-            if(lastEndingError!=message){lastEndingError=message;World.Log("event=mode.ending-unverified reason="+message);UIManager.Instance?.ShowTip(message);}
+            if(lastEndingError!=message){lastEndingError=message;Diag.For(World.Log, "mode.ending-unverified")?.Write(("reason", message));UIManager.Instance?.ShowTip(message);}
         }
         private bool AllowFinaleNode(FixedRouteNode slot)
         {

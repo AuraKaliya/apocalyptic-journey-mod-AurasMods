@@ -44,11 +44,11 @@ internal sealed partial class ReplayService
                 try{result=Result<R>.Success(publish(task.GetAwaiter().GetResult()));}
                 catch(Exception e)
                 {
-                    service.log("event=replay.v17-read-failed reason="+e.GetBaseException().Message);
+                    Diag.For(service.log, "replay.v17-read-failed")?.Write(("reason", e.GetBaseException()));
                     result=Result<R>.Failure(e is UnauthorizedAccessException?CoreErrorCode.NotAuthorized:CoreErrorCode.SourceUnavailable,e.GetBaseException().Message);
                 }
                 try{using(ExecutionGuard.Restrict(access))completed(result);}
-                catch(Exception e){service.log("event=replay.v17-listener-failed reason="+e.GetBaseException().Message);}
+                catch(Exception e){Diag.For(service.log, "replay.v17-listener-failed")?.Write(("reason", e.GetBaseException()));}
             };
             historyWork=work;return Result<IDisposable>.Success(work);
         }
@@ -79,7 +79,9 @@ internal sealed partial class ReplayService
                 var visual=new ReplaySceneTrack(historyView.Record,local,historyView.ReadAsset,historyView);
                 var player=new Player(historyView.Timeline,local,visual){Historical=historyView};
                 var session=historyView.Timeline.Session;players.Add(session,player);
-                service.log("event=replay.v17-open record="+original.RecordId+" root="+original.DocumentRoot+" player="+original.Perspective+" source="+original.Source);
+                Diag.For(service.log, "replay.v17-open")?.Write(
+                    ("record", original.RecordId), ("root", original.DocumentRoot), ("player", original.Perspective),
+                    ("source", original.Source));
                 return session;
             },completed);
         }

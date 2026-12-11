@@ -114,7 +114,7 @@ namespace Aura.Core.Content.Catalog
             foreach (var pending in entries.Values.Where(e=>e.Holders.Count==0 && e.Key!=except).ToArray())
             {
                 var result=Withdraw(pending);
-                if (!result.IsSuccess) log("event=content.cleanup-pending declaration="+pending.Key+" reason="+result.Error.Message);
+                if (!result.IsSuccess) Diag.For(log, "content.cleanup-pending")?.Write(("declaration", pending.Key), ("reason", result.Error.Message));
             }
         }
 
@@ -122,7 +122,7 @@ namespace Aura.Core.Content.Catalog
         {
             if (!entries.TryGetValue(full, out var entry) || entry.Handle.Lease != lease || !entry.Holders.Remove(access) || entry.Holders.Count!=0) return;
             var result = Withdraw(entry);
-            if (!result.IsSuccess) log("event=content.cleanup-pending declaration=" + full + " reason=" + result.Error.Message);
+            if (!result.IsSuccess) Diag.For(log, "content.cleanup-pending")?.Write(("declaration", full), ("reason", result.Error.Message));
         });
     }
 

@@ -190,7 +190,7 @@ internal sealed partial class CheckedCardRewardService : IDisposable
             try{Write(save,o);pending.Remove(o.Id);}catch(Exception e){Issue(o.Id,e);}
     }
     private void Issue(string id,Exception e)
-    {string reason=e.GetBaseException().Message;if(!issues.TryGetValue(id,out var old)||old!=reason)log("event=prize.unsettled operation="+id+" reason="+reason);issues[id]=reason;}
+    {string reason=e.GetBaseException().Message;if(!issues.TryGetValue(id,out var old)||old!=reason)Diag.For(log, "prize.unsettled")?.Write(("operation", id), ("reason", reason));issues[id]=reason;}
     private void Release(ScopeRef scope)
     {
         foreach(var k in frozen.Keys.Where(x=>x.Item1.Equals(scope)).ToArray())frozen.Remove(k);

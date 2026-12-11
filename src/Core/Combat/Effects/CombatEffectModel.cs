@@ -67,7 +67,7 @@ namespace Aura.Core.Combat.Effects
         internal void Input(ref int amount,ref string type)
         {
             Result.ReceivedInput=amount;Result.Confirmed|=CombatEvidence.ReceivedInput;var window=new DamageWindow(Result.Source,Result.Target,amount,type);
-            var changes=Frame.Transform(CombatEffectPoints.DamageInput,()=>window,(p,e)=>log("event=combat.input-rejected provider="+p+" reason="+e.Message));
+            var changes=Frame.Transform(CombatEffectPoints.DamageInput,()=>window,(p,e)=>Diag.For(log, "combat.input-rejected")?.Write(("provider", p), ("reason", e.Message)));
             if(changes.IsSuccess)foreach(var edit in changes.Value)
             {
                 if(edit==null||edit.Amount<0||(edit.Type!=null&&(edit.Type=="Heal"||host.DamageType(edit.Type)==null)))continue;
@@ -78,7 +78,7 @@ namespace Aura.Core.Combat.Effects
         internal void Application(ref int amount,int filtered,bool converts)
         {
             Result.Filtered=filtered;var window=new DamageWindow(Result.Source,Result.Target,amount,Result.ActualType);
-            var changes=Frame.Transform(CombatEffectPoints.DamageApplication,()=>window,(p,e)=>log("event=combat.application-rejected provider="+p+" reason="+e.Message));
+            var changes=Frame.Transform(CombatEffectPoints.DamageApplication,()=>window,(p,e)=>Diag.For(log, "combat.application-rejected")?.Write(("provider", p), ("reason", e.Message)));
             if(changes.IsSuccess)foreach(var edit in changes.Value)
             {if(edit!=null&&edit.Amount>=0&&edit.Type==null)amount=edit.Amount.Value;}
             Applying=true;Converted=converts;Result.Applied=amount;Result.HitConfirmed=true;Result.Confirmed|=CombatEvidence.Filtered|CombatEvidence.Application;

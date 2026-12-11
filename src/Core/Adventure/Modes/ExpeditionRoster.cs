@@ -115,7 +115,7 @@ namespace Aura.Core.Adventure.Modes
         {
             if(__exception is not RosterFault fault)return __exception;
             var h=ActiveExpedition();var token=h?.OriginalRosterToken();
-            if(h!=null&&token!=null){h.World.Log("event=mode.expedition-roster-aborted detail="+fault.Message);h.StopOriginalRoster(token);}
+            if(h!=null&&token!=null){Diag.For(h.World.Log, "mode.expedition-roster-aborted")?.Write(("detail", fault.Message));h.StopOriginalRoster(token);}
             // The ordinary Init stack unwound before ActionQueue population and ReadyToStart.
             return null;
         }

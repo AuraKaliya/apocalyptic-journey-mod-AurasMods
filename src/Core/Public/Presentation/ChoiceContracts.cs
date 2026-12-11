@@ -44,4 +44,9 @@ namespace Aura.Core.Api.Presentation
         Result<ChoiceState> Cancel(ScopeRef request);
         Result<IDisposable> OpenReadOnly(ScopeRef parent);
     }
+    /// <summary>Bind an issuer's cancellable choice to its editing page. Disposing withdraws that request on the Core thread.</summary>
+    public interface IChoiceViewLifetime
+    {
+        Result<IDisposable> TrackChoice(ScopeRef request);
+    }
 }

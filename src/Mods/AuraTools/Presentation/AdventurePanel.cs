@@ -1,3 +1,4 @@
+using Aura.Core.Api.GUI;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -52,31 +53,23 @@ namespace AuraTools.Presentation
             if (!registered.IsSuccess) return Result<Unit>.Failure(registered.Error);
             panel = registered.Value;
             var launchers = new[] { (ViewSurface.BattleRewards,"奖励明细"), (ViewSurface.RewardChoice,"候选与刷新"),
-                (ViewSurface.Shop,"货单与待领商品"), (ViewSurface.Vault,"保险箱存取"), (ViewSurface.Rest,"美餐与共享食物"), (ViewSurface.Map,"待领商品与共享库存") };
+                (ViewSurface.Shop,"货单与待领商品"), (ViewSurface.Rest,"美餐与共享食物") };
             foreach (var (mount, title) in launchers)
             {
                 var launcher = new ViewDefinition("Open" + mount, "1", ScopeKind.Adventure,
                     new MountSpec(mount, new ViewRect(.77f, .015f, .97f, .072f)));
                 var result = views.RegisterView(launcher, ctx =>
                 {
-                    if (mount == ViewSurface.Vault && !tools.On(ctx.Scope,"SafeBox")) return new ViewComponent("Hidden",ComponentKind.Hidden);
-                    if (mount == ViewSurface.Map)
-                    {
-                        var pending = shop.GetPendingChoices(ctx.Scope);
-                        var stock=shared?.GetInventories(ctx.Scope);var claims=shared?.GetMyClaims(ctx.Scope);
-                        if ((!pending.IsSuccess || pending.Value.Count == 0)&&!(stock?.IsSuccess==true&&stock.Value.Any(i=>i.Kind==SharedItemKind.Entitlement))&&
-                            !(claims?.IsSuccess==true&&claims.Value.Count>0)) return new ViewComponent("Empty", ComponentKind.Hidden);
-                    }
                     return new ViewComponent("Open", ComponentKind.Button, title);
                 }, (ctx, _) => Open(ctx.Scope, mount));
                 if (!result.IsSuccess) return Result<Unit>.Failure(result.Error);
             }
             if(inventory is IMapVaultApi mapVault)
             {
-                var openVault=views.RegisterView(new ViewDefinition("MapVault","1",ScopeKind.Adventure,
-                    new MountSpec(ViewSurface.MapTopBar,new ViewRect(0,0,1,1),"Content/Buttons")),
-                    ctx=>tools.On(ctx.Scope,"SafeBox")?new ViewComponent("OpenVault",ComponentKind.Button,"保险箱"):new ViewComponent("Hidden",ComponentKind.Hidden),
-                    (ctx,_)=>tools.On(ctx.Scope,"SafeBox")?mapVault.OpenMapVault(ctx.Scope):Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"地图保险箱入口已停用。"));
+                var openVault=((IGuiSource)views).Gui.Register(
+                    new GuiMapEntry("MapVault","保险箱","AuraTools/Gui.vault",20,
+                        c=>new GuiEntryState(disabledReason:(inventory as IMapVaultAvailability)?.MapVaultDisabledReason(c.Scope)??"")),
+                    ctx=>mapVault.OpenMapVault(ctx.Scope),ctx=>tools.On(ctx.Scope,"SafeBox"));
                 if(!openVault.IsSuccess)return Result<Unit>.Failure(openVault.Error);
             }
             var watch = scopes.Observe(change =>
@@ -97,7 +90,7 @@ namespace AuraTools.Presentation
                 readOnly = guard.Value;
             }
             opened = scope; surface = mount;
-            if(shared!=null&&(mount==ViewSurface.Rest||mount==ViewSurface.Map))
+            if(shared!=null&&mount==ViewSurface.Rest)
             {
                 var observation=shared.Observe(scope,()=>{if(opened.HasValue&&opened.Value.Equals(scope)&&panel!=null)views.Refresh(panel);});
                 if(observation.IsSuccess)sharedViewWatch=observation.Value;
@@ -113,8 +106,7 @@ namespace AuraTools.Presentation
             var rows = new List<ViewComponent>(); actions.Clear();
             switch (surface)
             {
-                case ViewSurface.Shop:
-                case ViewSurface.Map: RenderShop(rows, context.Scope);if(surface==ViewSurface.Map)RenderShared(rows,context.Scope);break;
+                case ViewSurface.Shop: RenderShop(rows,context.Scope);break;
                 case ViewSurface.BattleRewards:
                 case ViewSurface.RewardChoice: RenderRewards(rows, context.Scope); break;
                 default: RenderInventory(rows, context.Scope); break;
@@ -194,9 +186,8 @@ namespace AuraTools.Presentation
             }
             var pending = shop.GetPendingChoices(scope);
             if (!pending.IsSuccess) { rows.Add(Text("PendingUnavailable",pending.Error.Message)); return; }
-            if (pending.Value.Count == 0 && surface == ViewSurface.Map) rows.Add(Text("Empty", "没有待领商品。"));
             foreach (var item in pending.Value)
-                Command(rows, "继续选择已付款的商品", () =>
+                Command(rows, item.Continuation switch {ShopContinuation.Choose=>"继续选择已付款的商品",ShopContinuation.ResumeDelivery=>"按原选择核对并续发",ShopContinuation.ReconcilePayment=>"核对付款进度",_=>"返回待确认商品"}, () =>
                 {
                     var result = shop.ResumeChoice(scope, item.Operation);
                     if (!result.IsSuccess) return result.Error.Message;
@@ -220,20 +211,6 @@ namespace AuraTools.Presentation
                 RenderShared(rows,scope);
                 return;
             }
-            rows.Add(Text("Wallet", "随身金币 " + snapshot.Balances.Wallet + "　保险箱金币 " + snapshot.Balances.VaultMoney));
-            foreach (var moneyAction in new[] { VaultMoneyAction.Deposit, VaultMoneyAction.Withdraw })
-            {
-                string intent = Guid.NewGuid().ToString("N");
-                Command(rows, moneyAction == VaultMoneyAction.Deposit ? "按原生额度存入金币" : "按原生额度取出金币",
-                    () => Describe(inventory.TransferMoney(snapshot, moneyAction, intent)));
-            }
-            foreach (var item in snapshot.Items.Where(i => i.Container != InventoryContainer.LocalFood))
-            {
-                string intent = Guid.NewGuid().ToString("N");
-                bool vault = item.Container == InventoryContainer.VaultCards || item.Container == InventoryContainer.VaultRelics;
-                Command(rows, (vault ? "取出 " : "存入 ") + item.Name + (item.PendingVaultDeposit ? "（暂存）" : ""),
-                    () => Describe(inventory.TransferItem(snapshot, item.Container, item.InstanceId, intent)));
-            }
         }
         private void RenderShared(List<ViewComponent> rows,ScopeRef scope)
         {
@@ -246,7 +223,7 @@ namespace AuraTools.Presentation
                 Command(rows,"受益玩家　"+(chosen.Equals(scopes.LocalPlayer)?"自己":chosen.Id),()=>{
                     var options=eligible.Value.ToList();recipient=options[(options.IndexOf(chosen)+1)%options.Count];return "";
                 });
-            foreach(var stock in offered.Value.Where(s=>surface==ViewSurface.Rest||s.Kind==SharedItemKind.Entitlement))
+            foreach(var stock in offered.Value.Where(s=>s.Kind==SharedItemKind.NativeFood))
             {
                 bool food=stock.Kind==SharedItemKind.NativeFood;
                 rows.Add(Text("Shared"+rows.Count,(food?"共享食物":stock.Stock)+"　剩余 "+stock.Items.Count+" 份"));
@@ -268,7 +245,7 @@ namespace AuraTools.Presentation
                     decision.Value.Status==OperationStatus.Committed?"房主已受理　顺序 "+decision.Value.AdmissionSequence:"申请未通过　"+decision.Value.Error?.Message));
             }
             var mine=shared.GetMyClaims(scope);if(!mine.IsSuccess)return;
-            foreach(var claim in mine.Value.Reverse())foreach(var part in claim.Items)
+            foreach(var claim in mine.Value.Where(c=>c.Stock==ISharedInventoryApi.NativeFood).Reverse())foreach(var part in claim.Items)
             {
                 string status=part.State==SharedClaimState.Delivered?"已领取":part.State==SharedClaimState.AwaitingBeneficiary?"库存已扣，等待受益玩家确认":
                     part.State==SharedClaimState.NeedsReconciliation?"需要对账":part.State==SharedClaimState.Rejected?"已拒绝":"等待结算";

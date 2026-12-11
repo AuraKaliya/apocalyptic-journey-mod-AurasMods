@@ -59,7 +59,7 @@ internal sealed partial class FamiliarSelectionService
             applyingOriginal=applicable.Select(rule=>new BlessingApplication{Body=body,Role=role,Fight=fight,Epoch=fight.TempVarsMap,Room=room.RoomId,
                 Generation=room.Generation,Original=Guid.NewGuid().ToString("N"),Signature=proof,Script=__instance,Data=data,Rule=rule}).ToArray();
         }
-        catch(Exception e){s.log("event=familiar.original-blessing-unavailable reason="+e.GetBaseException().Message);}
+        catch(Exception e){Diag.For(s.log, "familiar.original-blessing-unavailable")?.Write(("reason", e.GetBaseException()));}
     }
     private static void BlessingFinished(BlessingApplication[]? __state,Exception? __exception)
     {
@@ -70,11 +70,11 @@ internal sealed partial class FamiliarSelectionService
             try
             {
                 if(__exception!=null||app.Marker?.Written!=true||app.Basis?.Written!=true||!s.BlessingVersionMatches(app))
-                {s.log("event=familiar.original-blessing-incomplete original="+app.Original+" blessing="+app.Rule.Spec.SourceBlessing);continue;}
+                {Diag.For(s.log, "familiar.original-blessing-incomplete")?.Write(("original", app.Original), ("blessing", app.Rule.Spec.SourceBlessing));continue;}
                 s.openingBasis.RemoveAll(b=>!ReferenceEquals(b.Fight,app.Fight)||!ReferenceEquals(b.Epoch,app.Epoch));
                 if(!s.openingBasis.Any(b=>ReferenceEquals(b.Body,app.Body)&&b.Rule.Signature==app.Rule.Signature))s.openingBasis.Add(app);
             }
-            catch(Exception e){s.log("event=familiar.original-blessing-unavailable original="+app.Original+" reason="+e.GetBaseException().Message);}
+            catch(Exception e){Diag.For(s.log, "familiar.original-blessing-unavailable")?.Write(("original", app.Original), ("reason", e.GetBaseException()));}
         }
     }
     private bool BlessingVersionMatches(BlessingApplication app)

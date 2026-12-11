@@ -31,7 +31,7 @@ public sealed partial class MorningNotation:ICoreModule
         var glyphs=cards.Select((card,i)=>new CombatNotationGlyph("SUTC"[i].ToString(),"Terrias_terrias_stellar_overture_"+card,refs[4+i],refs[8+i],
             sizes[i],inks[i][0],inks[i][1],inks[i][2],inks[i][3]));
         var registered=notation.RegisterNotation(new CombatNotationDefinition(Track,Terrias.Roles.LoneerMorning.Career,"星谱",refs[2],refs[3],refs[0],refs[1],
-            "Terrias/StarScoreHud","Terrias/CardUseStardust",Hud,Flights,new[]{"_TerriasLitAmount","_TerriasPulse","_TerriasFlowTime","_TerriasFlowStrength","_TerriasSlotIndex","_TerriasTint"},glyphs));
+            "Terrias/StarScoreHud","Terrias/CardUseStardust",Hud,Flights,new[]{"_TerriasLitAmount","_TerriasPulse","_TerriasFlowTime","_TerriasFlowStrength","_TerriasSlotIndex","_TerriasTint"},glyphs).WithLayout(Layout));
         return registered.IsSuccess?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(registered.Error);
     }
     public void Deactivate(ModuleStopReason reason){}

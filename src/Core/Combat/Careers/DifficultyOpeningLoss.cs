@@ -112,7 +112,7 @@ internal sealed partial class CareerRuleService
     private void LossIssue(OpeningSeat s,Exception e)
     {
         string reason=e.GetBaseException().Message;if(s.Issue==reason)return;
-        s.Issue=reason;log("event=difficulty.opening-loss-unavailable battle="+s.Scope.InstanceId+" reason="+reason);
+        s.Issue=reason;Diag.For(log, "difficulty.opening-loss-unavailable")?.Write(("battle", s.Scope.InstanceId), ("reason", reason));
     }
     private void TickOpeningLoss(){foreach(var seat in openingSeats.Values.ToArray())TickOpeningSeat(seat);TickLateLoss();}
     private void TickOpeningSeat(OpeningSeat seat)
@@ -214,7 +214,8 @@ internal sealed partial class CareerRuleService
         if(book.Current!=null)book.History[book.Current.Id]=book.Current;
         book.Current=new OpeningLossOrder{Id=RankHash(book.Save,Guid.NewGuid().ToString("N")),Save=book.Save,Host=scopes.LocalPlayer.Id,Node=anchor,Sources=sources.ToArray(),Percent=percentages.ToArray(),Players=players};
         WriteLossBook(save,book);seat.Order=book.Current;network.ProjectionsChanged();
-        log("event=difficulty.opening-loss-admitted battle="+seat.Scope.InstanceId+" operation="+book.Current.Id+" percent="+string.Join(",",percentages));
+        Diag.For(log, "difficulty.opening-loss-admitted")?.Write(
+            ("battle", seat.Scope.InstanceId), ("operation", book.Current.Id), ("percent", string.Join(",",percentages)));
     }
     private IReadOnlyDictionary<string,string> ProjectOpeningLoss(ScopeRef scope,string member)
     {

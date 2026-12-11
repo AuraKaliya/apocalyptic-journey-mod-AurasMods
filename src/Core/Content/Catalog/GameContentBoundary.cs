@@ -89,7 +89,7 @@ namespace Aura.Core.Content.Catalog
                             else sources[key] = pkg.Provider;
                         }
                     }
-                    catch (Exception ex) { log("event=content.origin-unavailable provider=" + pkg.Provider + " file=" + file.Key + " reason=" + ex.GetBaseException().Message); }
+                    catch (Exception ex) { Diag.For(log, "content.origin-unavailable")?.Write(("provider", pkg.Provider), ("file", file.Key), ("reason", ex.GetBaseException())); }
                 }
             // AddNativeIds runs before installing mods on the first load. A later Init can retain old table rows.
             gameIds ??= new HashSet<string>(game.NativeIds,StringComparer.Ordinal);
@@ -198,8 +198,8 @@ namespace Aura.Core.Content.Catalog
                     views.Refresh(id,changedFields,after);
                 }
             }
-            log("event=content.native-applied id=" + id + " fields=" + string.Join(",",changedFields) +
-                " cache=" + (after == null ? "removed" : Cached(kind,id).ToString()));
+            Diag.For(log, "content.native-applied")?.Write(
+                ("id", id), ("fields", string.Join(",",changedFields)), ("cache", (after == null ? "removed" : Cached(kind,id).ToString())));
             return Result<Unit>.Success(Unit.Value);
         }
 

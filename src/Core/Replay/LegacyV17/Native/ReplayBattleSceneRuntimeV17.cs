@@ -74,6 +74,7 @@ internal sealed class ReplayBattleSceneRuntimeV17 : IDisposable
     internal V17OriginalArt BeginArt()=>new(assets);
 
     internal void Draw() => renderHost.Draw();
+    internal Canvas HudCanvas => renderHost.CaptureCanvas;
 
     internal void Restore(ReplayVisibleStateV17 state, ReplayPresentationCheckpointV17? checkpoint)
     {

@@ -54,7 +54,14 @@ namespace Aura.Core.Replay
                 if(first!=null){Sequence=first.FirstSequence;Milliseconds=first.StartMilliseconds;}
             }
             internal void Pause(){Playing=false;Audio.Dispose();}
-            public void Dispose(){Pause();MovieRead?.Dispose();MovieRead=null;Movie?.Dispose();Movie=null;Movies=null;Preview?.Dispose();Preview=null;foreach(var job in Jobs.Values)job.Dispose();Jobs.Clear();Progress.Clear();Listeners.Clear();}
+            public void Dispose()
+            {
+                Pause();MovieRead?.Dispose();MovieRead=null;Movie?.Dispose();Movie=null;Movies=null;
+                Preview?.Dispose();Preview=null;
+                foreach(var job in Jobs.Values)job.Dispose();
+                foreach(var observers in Progress.Values)observers.Clear();
+                Jobs.Clear();Progress.Clear();Listeners.Clear();
+            }
         }
 
         private sealed partial class Api : IReplayApi,IReplayPictureApi,IHistoricalReplayApi,IHistoricalReplayMovieApi
@@ -84,7 +91,8 @@ namespace Aura.Core.Replay
                 var media=archive.GetLocalObservations(recordId,0,record.LastSequence);
                 if(!media.IsSuccess)return Result<PlaybackSession>.Failure(media.Error);
                 ReplaySceneTrack visual;
-                try{visual=new ReplaySceneTrack(record,media.Value,service.records.FreezeSceneFiles(perspective.Id,record.Id,record.LastSequence,media.Value));}
+                try{visual=new ReplaySceneTrack(record,media.Value,service.records.FreezeSceneFiles(perspective.Id,record.Id,record.LastSequence,media.Value),
+                    structured:service.records.FreezePresentation(perspective.Id,record.Id,record.LastSequence,media.Value));}
                 catch(Exception e){return Result<PlaybackSession>.Failure(CoreErrorCode.SourceUnavailable,e.GetBaseException().Message);}
                 var player=new Player(timeline.Value,media.Value,visual);
                 players.Add(timeline.Value.Session,player);return Result<PlaybackSession>.Success(timeline.Value.Session);
@@ -155,12 +163,17 @@ namespace Aura.Core.Replay
             private void Notify<T>(List<Action<T>> listeners,T value)
             {
                 foreach(var listener in listeners.ToArray())
+                {
+                    if(listeners.Count==0)break;
                     try{using(ExecutionGuard.Restrict(access))listener(value);}
-                    catch(Exception ex){service.log("event=replay.listener-failed reason="+ex.GetBaseException().Message);}
+                    catch(Exception ex){Diag.For(service.log, "replay.listener-failed")?.Write(("reason", ex.GetBaseException()));}
+                }
             }
             public Result<Unit> CloseReplay(PlaybackSession session)
             {
-                var found=Find(session,true);if(!found.IsSuccess)return Result<Unit>.Failure(found.Error);
+                // Releasing the caller's own player is valid from a scope-close callback. Keep the
+                // session, host-thread, module and perspective checks. Playback commands still require control.
+                var found=Find(session);if(!found.IsSuccess)return Result<Unit>.Failure(found.Error);
                 Remove(session,found.Value);return Result<Unit>.Success(Unit.Value);
             }
             public Result<VideoPlan> PlanVideo(PlaybackSession session,long firstSequence,long lastSequence,VideoProfile profile)
@@ -176,7 +189,9 @@ namespace Aura.Core.Replay
                 {
                     var job=new VideoExportJob(service.dataRoot,request,destinationName,acceptMissingMedia);
                     found.Value.Jobs.Add(job.Status,job);found.Value.Progress.Add(job.Status,new List<Action<VideoExport>>());
-                    service.log("event=replay.export-start record="+session.RecordId+" job="+job.Status.Id+" first="+request.First+" last="+request.Last);
+                    Diag.For(service.log, "replay.export-start")?.Write(
+                        ("record", session.RecordId), ("job", job.Status.Id), ("first", request.First),
+                        ("last", request.Last));
                     return Result<VideoExport>.Success(job.Status);
                 }
                 catch(Exception ex) when(ex is IOException||ex is ArgumentException||ex is UnauthorizedAccessException)
@@ -199,6 +214,7 @@ namespace Aura.Core.Replay
                 PollHistory();
                 foreach(var pair in players.ToArray())
                 {
+                    if(!players.ContainsKey(pair.Key))continue;
                     var p=pair.Value;
                     if(!access.IsActive||!access.HasLocalPlayer||access.LocalPlayer.Id!=pair.Key.Perspective){Remove(pair.Key,p);continue;}
                     if(p.Movie is LegacyV17.Movies.V17OriginalMovie movie&&movie.Tick(now))Notify(movie.Listeners,movie.Status);
@@ -210,7 +226,7 @@ namespace Aura.Core.Replay
                         bool notify=next!=p.Sequence||now-p.Notified>=200;
                         p.Milliseconds=time;p.Sequence=next;
                         try{if(next==segment.LastSequence)p.Pause();else p.Audio.Show(p.Sound!,time,p.Speed);}
-                        catch(Exception ex){p.Pause();service.log("event=replay.audio-failed reason="+ex.GetBaseException().Message);}
+                        catch(Exception ex){p.Pause();Diag.For(service.log, "replay.audio-failed")?.Write(("reason", ex.GetBaseException()));}
                         if(notify){p.Notified=now;var frame=p.Timeline.Frame(next,time);if(frame.IsSuccess)Notify(p.Listeners,frame.Value);}
                     }
                     foreach(var job in p.Jobs.Values.Where(x=>x.Status.State==ExportState.Encoding||x.Status.State==ExportState.Queued).Take(1).ToArray())
@@ -218,7 +234,9 @@ namespace Aura.Core.Replay
                         job.Tick();var status=job.Status;
                         if(status.State!=ExportState.Encoding||status.FramesWritten%6==0)Notify(p.Progress[status],status);
                         if(status.State==ExportState.Failed||status.State==ExportState.Completed)
-                            service.log("event=replay.export-end record="+pair.Key.RecordId+" job="+status.Id+" status="+status.State+" reason="+status.Reason);
+                            Diag.For(service.log, "replay.export-end")?.Write(
+                                ("record", pair.Key.RecordId), ("job", status.Id), ("status", status.State),
+                                ("reason", status.Reason));
                     }
                 }
             }

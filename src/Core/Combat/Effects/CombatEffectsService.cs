@@ -93,6 +93,9 @@ namespace Aura.Core.Combat.Effects
         internal ScopeRef? CurrentBattle
         {get{var all=scopes.OfKind(ScopeKind.Battle);return !closed&&all.Count==1?all[0]:(ScopeRef?)null;}}
         internal bool CanObserve=>!closed&&core.CheckRead(core.Runtime).IsSuccess;
+        internal long? KnownGeneration(ScopeRef scope,string id,object body)=>
+            battles.TryGetValue(scope,out var current)&&current.Units.TryGetValue(id,out var unit)&&ReferenceEquals(unit.Identity,body)
+                ?unit.Ref.Generation:null;
         private Battle State(ScopeRef scope)
         {if(!battles.TryGetValue(scope,out var b))battles.Add(scope,b=new Battle(scope));return b;}
         private static Result<T> Fail<T>(CoreErrorCode code,string message)=>Result<T>.Failure(code,message);
@@ -182,7 +185,7 @@ namespace Aura.Core.Combat.Effects
             var group=sequence.ToArray();bool complete=true;
             foreach(var step in group)
             {
-                var valid=Validate(b,step.Request);if(!valid.IsSuccess){complete=false;log("event=combat.segment-skipped operation="+op+" step="+step.Step+" reason="+valid.Error.Message);continue;}
+                var valid=Validate(b,step.Request);if(!valid.IsSuccess){complete=false;Diag.For(log, "combat.segment-skipped")?.Write(("operation", op), ("step", step.Step), ("reason", valid.Error.Message));continue;}
                 var units=host.Units();var req=step.Request;
                 var actor=units.First(u=>u.Id==req.Executor.InstanceId);var target=units.First(u=>u.Id==req.Target.InstanceId);
                 var capture=Start(b,op,step.Step,step.Parent,step.Rules,req.Kind,req.Source,req.OriginalTrigger,actor,target,req.Type,req.Amount);
@@ -237,9 +240,12 @@ namespace Aura.Core.Combat.Effects
                     b.LastLethal[fact.Target.Generation]=fact;
                 else if(fact.Kind==CombatEffectKind.StateChanged&&fact.HealthBefore>0)b.LastLethal.Remove(fact.Target.Generation);
             }
-            log("event=combat.segment op="+fact.Operation+" step="+fact.Step+" parent="+fact.ParentStep+" kind="+fact.Kind+" source="+fact.Source.DefinitionId+
-                " executor="+fact.Source.Executor?.InstanceId+" owner="+fact.Source.Owner?.Id+" target="+fact.Target.InstanceId+" type="+fact.ActualType+
-                " outcome="+fact.Outcome+" shield="+fact.ShieldAbsorbed+" hp="+fact.HealthLost+" heal="+fact.EffectiveHeal+" buffDelta="+fact.BuffDelta+" evidence="+fact.Evidence);
+            Diag.For(log, "combat.segment")?.Write(
+                ("operation", fact.Operation), ("step", fact.Step), ("parent", fact.ParentStep),
+                ("kind", fact.Kind), ("source", fact.Source.DefinitionId), ("executor", fact.Source.Executor?.InstanceId),
+                ("owner", fact.Source.Owner?.Id), ("target", fact.Target.InstanceId), ("type", fact.ActualType),
+                ("outcome", fact.Outcome), ("shield", fact.ShieldAbsorbed), ("hp", fact.HealthLost),
+                ("heal", fact.EffectiveHeal), ("buffDelta", fact.BuffDelta), ("evidence", fact.Evidence));
             deferred.Enqueue(()=>PublishSegment(b,cap));
         }
         internal void BuffBoundary(CombatCapture cap,CombatHostUnit current)
@@ -293,7 +299,7 @@ namespace Aura.Core.Combat.Effects
             {
                 if(!sub.Owner.IsActive)continue;
                 try{using var pure=ExecutionGuard.Restrict(sub.Owner);sub.Listener(fact);}
-                catch(Exception ex){log("event=combat.observer-failed reason="+ex.GetBaseException().Message);}
+                catch(Exception ex){Diag.For(log, "combat.observer-failed")?.Write(("reason", ex.GetBaseException()));}
             }
             var point=fact.Kind==CombatEffectKind.Damage?CombatEffectPoints.DamageSettled:fact.Kind==CombatEffectKind.Heal?CombatEffectPoints.HealSettled:
                 fact.Kind==CombatEffectKind.AddBuff||fact.Kind==CombatEffectKind.RemoveBuff?CombatEffectPoints.BuffSettled:
@@ -312,7 +318,7 @@ namespace Aura.Core.Combat.Effects
                 try {parent=from;rules=chain;activeRule=access.Provider.Value+"/"+key;return operations.RunChild(access,p,scope,key,payload,handler);}
                 finally{parent=oldParent;rules=oldRules;activeRule=oldRule;}
             });
-            if(!result.IsSuccess)log("event=combat.continuation-rejected origin="+origin+" reason="+result.Error.Message);
+            if(!result.IsSuccess)Diag.For(log, "combat.continuation-rejected")?.Write(("origin", origin), ("reason", result.Error.Message));
         }
     }
 }

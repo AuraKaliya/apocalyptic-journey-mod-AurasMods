@@ -16,7 +16,7 @@ namespace Aura.Core.Adventure.Modes
         internal IReadOnlyList<EncounterInstruction> EncounterProgram(ModePlan plan,RegistrationFrame frame,EncounterObservation state)
         {
             var list=new List<EncounterChanges>();
-            var invoked=frame.Transform(ModeEncounterPoints.Act,()=>state,(p,e)=>Log("event=mode.encounter-rejected provider="+p+" reason="+e.Message),
+            var invoked=frame.Transform(ModeEncounterPoints.Act,()=>state,(p,e)=>Diag.For(Log, "mode.encounter-rejected")?.Write(("provider", p), ("reason", e.Message)),
                 (p,c)=>{if(p.Value==plan.Provider&&c!=null)list.Add(c);});
             if(!invoked.IsSuccess||list.Count>1)throw new InvalidOperationException("The active mode needs one unambiguous encounter program.");
             return list.SingleOrDefault()?.Steps??Array.Empty<EncounterInstruction>();
@@ -113,7 +113,7 @@ namespace Aura.Core.Adventure.Modes
                     }
                 }
             }
-            catch(Exception ex){World.Log("event=mode.encounter-program-failed mode="+plan.ModeId+" actor="+e.Self.InstanceId+" reason="+ex.GetBaseException().Message);}
+            catch(Exception ex){Diag.For(World.Log, "mode.encounter-program-failed")?.Write(("mode", plan.ModeId), ("actor", e.Self.InstanceId), ("reason", ex.GetBaseException()));}
             finally{e.Object.Clear();e.Object.AddRange(prior);e.status=status;}
         }
     }

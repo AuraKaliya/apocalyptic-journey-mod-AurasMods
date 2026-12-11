@@ -178,6 +178,6 @@ internal sealed partial class AdventureModeService
     private void IssueAward(string reason)
     {
         if (reason == lastAwardIssue) return;
-        lastAwardIssue = reason; Log("event=adventure.origin-award reason=" + reason);
+        lastAwardIssue = reason; Diag.For(Log, "adventure.origin-award")?.Write(("reason", reason));
     }
 }

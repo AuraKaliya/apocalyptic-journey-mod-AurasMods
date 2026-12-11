@@ -16,6 +16,7 @@ namespace Aura.Core.Replay
         private readonly ReplaySceneTrack? original;
         private readonly NativeReplayRenderer? native;
         private readonly LegacyV17.Native.V17FrameRenderer? historical;
+        private readonly StructuredFrameRenderer? structured;
         private readonly Texture2D frame;
         private readonly Font font;
         private readonly Color32[] pixels;
@@ -40,6 +41,7 @@ namespace Aura.Core.Replay
             this.original=original;
             if(original?.Historical is LegacyV17.V17Timeline archive)historical=new LegacyV17.Native.V17FrameRenderer(archive,profile.Width,profile.Height);
             else if(original!=null)native=new NativeReplayRenderer(original);
+            if(original?.Structured!=null)structured=new StructuredFrameRenderer(original.Structured,profile.Width,profile.Height);
             width=profile.Width;height=profile.Height;size=Math.Max(11,Math.Min(24,height/24));
             font=Font.CreateDynamicFontFromOSFont(new[]{"Microsoft YaHei UI","Microsoft YaHei","Noto Sans CJK SC","Arial"},size);
             if(font==null)throw new InvalidOperationException("未能打开回放画面的中文字体。");
@@ -140,7 +142,8 @@ namespace Aura.Core.Replay
             if (reason != lastRenderFailure)
             {
                 lastRenderFailure = reason;
-                Debug.LogWarning($"[Aura.Core] event=replay.render-failed battle={picture.BattleId} step={picture.Sequence} historical={historical != null} exception={error}");
+                Diag.For(Aura.Core.Hosting.Modules.RuntimeDiagnostics.NativeSink,"replay.render-failed")?.Write(
+                    ("battle",picture.BattleId),("step",picture.Sequence),("historical",historical!=null),("reason",error));
             }
             return reason;
         }
@@ -157,8 +160,18 @@ namespace Aura.Core.Replay
                     return (false, picture.Fact.StepId, new[] { reason });
                 }
             }
+            if(span!=null&&structured!=null&&original?.Structured?.Has(picture.BattleId)==true)
+            {
+                try{return(true,structured.Draw(picture,span,frame),Array.Empty<string>());}
+                catch(Exception e)
+                {
+                    string reason=RenderFailure(picture,e);
+                    Summary(picture,reason);
+                    return(false,null,new[]{reason});
+                }
+            }
             var observed=span==null?null:original?.At(span,picture.Sequence,picture.PresentationMilliseconds);
-            var why=ReplaySceneTrack.Gaps(observed,picture.PresentationMilliseconds);
+            var why=original?.Basic(picture.BattleId)==true?new[]{ReplaySceneTrack.BasicReason}:ReplaySceneTrack.Gaps(observed,picture.PresentationMilliseconds);
             if(why.Length==0&&native!=null)
             {
                 try{native.Draw(observed!.Scene!,frame);return(true,observed.Id,why);}
@@ -170,7 +183,8 @@ namespace Aura.Core.Replay
         internal RenderedReplayPicture Preview(ReplayFrame picture,ReplaySegment span)
         {
             var state=Compose(picture,span);
-            return new RenderedReplayPicture(picture,new ViewBitmap(width,height,frame.GetRawTextureData(),false),state.Observation,state.Native,state.Reasons,historical!=null);
+            return new RenderedReplayPicture(picture,new ViewBitmap(width,height,frame.GetRawTextureData(),false),state.Observation,state.Native,state.Reasons,
+                historical!=null,original?.Structured?.Has(picture.BattleId)==true);
         }
         internal byte[] Encode(ReplayFrame picture,ReplaySegment span,bool allowFallback)
         {
@@ -180,6 +194,6 @@ namespace Aura.Core.Replay
             return frame.EncodeToJPG(82);
         }
         internal byte[] Encode(ReplayFrame picture){Summary(picture,"缺少原画面");return frame.EncodeToJPG(82);}
-        public void Dispose(){historical?.Dispose();native?.Dispose();Font.textureRebuilt-=Rebuilt;UnityEngine.Object.Destroy(frame);UnityEngine.Object.Destroy(font);}
+        public void Dispose(){structured?.Dispose();historical?.Dispose();native?.Dispose();Font.textureRebuilt-=Rebuilt;UnityEngine.Object.Destroy(frame);UnityEngine.Object.Destroy(font);}
     }
 }

@@ -165,8 +165,9 @@ namespace Aura.Core.Workshop
             }, () =>
             {
                 RecoverProfile();
-                log("event=work.published provider=" + editor.Provider + " work=" + draft.Resource + " version=" + version +
-                    " draftRevision=" + draft.Revision + " operation=" + write.Operation);
+                Diag.For(log, "work.published")?.Write(
+                    ("provider", editor.Provider), ("work", draft.Resource), ("version", version),
+                    ("draftRevision", draft.Revision), ("operation", write.Operation));
             });
         }
 

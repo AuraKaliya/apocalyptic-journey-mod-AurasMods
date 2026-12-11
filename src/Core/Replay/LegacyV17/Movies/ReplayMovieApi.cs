@@ -43,7 +43,9 @@ internal sealed partial class ReplayService
                 // Prepare can finish synchronously. The original authenticated session must still be live at the decoder callback.
                 var next=new V17OriginalMovie(original,pin.Take(),()=>SamePlayer(session,player),service.clock.ElapsedMilliseconds);
                 player.Pause();player.Movie?.Dispose();player.Movie=next;
-                service.log("event=replay.v17-movie-open record="+player.Historical.Document.Header.RecordId+" player="+session.Perspective+" media="+original.Id+" sha256="+original.Sha256);
+                Diag.For(service.log, "replay.v17-movie-open")?.Write(
+                    ("record", player.Historical.Document.Header.RecordId), ("player", session.Perspective), ("media", original.Id),
+                    ("sha256", original.Sha256));
                 return next.Session;
             },completed,pin.Dispose);
             if(work.IsSuccess)player.MovieRead=work.Value;else pin.Dispose();

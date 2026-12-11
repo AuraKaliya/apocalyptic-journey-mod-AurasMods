@@ -101,7 +101,7 @@ internal sealed partial class NativeModes
             if(h.World.IsRemote)h.World.ReportCardDraw(scope,packet);
             else h.GrowDrawTargets(scope,packet.Player,packet);
         }
-        catch(Exception error){h.World.Log("event=expedition.card-cycle-unavailable reason="+error.GetBaseException().Message);}
+        catch(Exception error){Diag.For(h.World.Log, "expedition.card-cycle-unavailable")?.Write(("reason", error.GetBaseException()));}
     }
     internal Result<Unit> ValidateDraw(ScopeRef scope,string player,CardDraw p)
     {
@@ -168,10 +168,11 @@ internal sealed partial class NativeModes
             }
             finally
             {
-                World.Log("event=expedition.card-health player="+player+" physical="+p.Physical+" draw="+p.Sequence+
-                    " target="+(row.Body==null?"":row.Body.InstanceId)+" state="+row.Phase+" maxBefore="+row.BeforeMax+
-                    " maxRequested="+row.AfterMax+" actualMax="+(row.Body==null?0:row.Body.Status.MaxHp)+
-                    " hpBeforeSecondWrite="+row.BeforeCurrent+" hpAfter="+row.AfterCurrent+" reason="+row.Reason);
+                Diag.For(World.Log, "expedition.card-health")?.Write(
+                    ("player", player), ("physical", p.Physical), ("draw", p.Sequence),
+                    ("target", (row.Body==null?"":row.Body.InstanceId)), ("state", row.Phase), ("maxBefore", row.BeforeMax),
+                    ("maxRequested", row.AfterMax), ("actualMax", (row.Body==null?0:row.Body.Status.MaxHp)), ("hpBeforeSecondWrite", row.BeforeCurrent),
+                    ("hpAfter", row.AfterCurrent), ("reason", row.Reason));
             }
         }
     }
@@ -224,7 +225,7 @@ internal sealed partial class AdventureModeService
     internal void CloseCardDraws(ScopeRef scope)
     {
         foreach(var key in pendingDraws.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())
-        {Log("event=expedition.card-draw-closed original="+key.Key);pendingDraws.Remove(key);}
+        {Diag.For(Log, "expedition.card-draw-closed")?.Write(("original", key.Key));pendingDraws.Remove(key);}
     }
 
 }

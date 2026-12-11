@@ -3,6 +3,10 @@ using System.Reflection;
 using Data.Save;
 using HarmonyLib;
 using Mirror;
+using System.Collections.Generic;
+using Witch;
+using Witch.UI;
+using Witch.UI.Window;
 
 namespace Aura.Core.Records
 {
@@ -37,6 +41,12 @@ namespace Aura.Core.Records
             }
         }
         internal string RulesVersion=>"records/1 simulation/1 game/"+GameBuild;
+        internal static string OwnCareer=>RoleTable.Instance?.Career?.data?.Localize("Name")??"";
+        internal static string ModeTitle()
+        {
+            var save=GameSaveManager.GetNowSave();if(save==null)return "";
+            return Adventure.Modes.NativeModes.RecordedModeTitle(save);
+        }
         internal (string Id,string Name)? SaveIdentity(string host)
         {
             var save=GameSaveManager.GetNowSave();
@@ -53,10 +63,52 @@ namespace Aura.Core.Records
                 if(pendingRevision!=null&&pendingJson!=null)Patch(typeof(FightManager),"TryApplyPendingActionIntentBatch",nameof(Pending),nameof(Applied));
                 RoundSourceReady=true;
             }
-            catch(Exception ex){log("event=records.round-source-unavailable reason="+ex.GetBaseException().Message);}
+            catch(Exception ex){Diag.For(log, "records.round-source-unavailable")?.Write(("reason", ex.GetBaseException()));}
+            void Optional(Type type,string method,string hook,bool after=false)
+            {
+                try{Patch(type,method,after?null:hook,after?hook:null);}
+                catch(Exception ex){Diag.For(log, "records.observer-unavailable")?.Write(("target", method), ("reason", ex.GetBaseException()));}
+            }
+            Optional(typeof(UIManager),"ShowPopUpDamage",nameof(Damage));
+            Optional(typeof(EffectManager),"InternalPlayEffect",nameof(Effect));
+            Optional(typeof(FightUI),"UpdateCardItemPos",nameof(Layout),true);
+            Optional(typeof(CardItem),"HandleSelectModeClick",nameof(SelectCard));
+            Optional(typeof(CardItem),"EffectOfThrowCard",nameof(ThrowCard));
+            Optional(typeof(CardItem),"EffectOfBurnCard",nameof(BurnCard));
+            Optional(typeof(SkillItem),"TrueUse",nameof(Skill));
+            Optional(typeof(AttackCardItem),"BeginLineMode",nameof(BeganAim),true);
+            Optional(typeof(AttackCardItem),"CancelLineMode",nameof(CancelAim),true);
+            Optional(typeof(AttackCardItem),"CommitOrCancelFromKeyboard",nameof(CancelAim),true);
+            Optional(typeof(CommonCardItem),"OnBeginDrag",nameof(Drag));
+            Optional(typeof(CommonCardItem),"OnEndDrag",nameof(Dragged));
+            foreach(var type in new[]{typeof(CommonCardItem),typeof(AttackCardItem)})
+            {
+                Optional(type,"TrueUse",nameof(UseCard));
+                Optional(type,"DrawEffect",nameof(Draw));
+            }
             try{Patch(typeof(MapManager),"MapUIStart",null,nameof(Map));}
-            catch(Exception ex){log("event=records.map-source-unavailable reason="+ex.GetBaseException().Message);}
+            catch(Exception ex){Diag.For(log, "records.map-source-unavailable")?.Write(("reason", ex.GetBaseException()));}
         }
+        private static void Damage(string __0,string __1,StatusManager __2,UnityEngine.Vector2 __3,string __4)
+            =>current?.records.Popup(__0,__1,__2,__3,__4);
+        private static void Effect(IStatusManager __0,List<IStatusManager> __1,string __2)=>current?.records.PlayEffect(__0,__1,__2);
+        private static void Layout(FightUI __instance)=>current?.records.CardLayout(__instance);
+        private static void Skill(SkillItem __instance)=>current?.records.Decision("skill",__instance.dataConfig?.InstanceID??"");
+        private static void SelectCard(CardItem __instance)=>current?.records.Decision("select",__instance.dataConfig?.InstanceID??"");
+        private static void UseCard(CardItem __instance)
+        {
+            if(__instance is AttackCardItem attack)current?.records.EndAim(attack);
+            // A TrueUse prefix is only an attempt. CardNetwork publishes the actual payment and selected target.
+            current?.records.Decision("attempt",__instance.dataConfig?.InstanceID??"");
+            current?.records.CardMotion(__instance,"Attempt");
+        }
+        private static void BeganAim(AttackCardItem __instance,bool __result){if(__result)current?.records.Aim(__instance);}
+        private static void CancelAim(AttackCardItem __instance)=>current?.records.EndAim(__instance);
+        private static void Drag(CardItem __instance)=>current?.records.CardMotion(__instance,"Drag");
+        private static void Dragged(CardItem __instance)=>current?.records.EndDrag(__instance);
+        private static void Draw(CardItem __instance)=>current?.records.CardMotion(__instance,"Draw");
+        private static void ThrowCard(CardItem __instance)=>current?.records.CardMotion(__instance,"Throw");
+        private static void BurnCard(CardItem __instance)=>current?.records.CardMotion(__instance,"Burn");
         private void Patch(Type owner,string name,string? before,string? after,string? finish=null)
         {
             var method=AccessTools.Method(owner,name)??throw new MissingMethodException(owner.FullName,name);

@@ -49,7 +49,7 @@ internal sealed partial class FamiliarSelectionService
             AttachRecoveryBasis(patches);
             recoveryHooks=patches;
         }
-        catch(Exception error){patches.UnpatchAll(RecoveryPatch);log("event=familiar.revival-hook-unavailable reason="+error.GetBaseException().Message);}
+        catch(Exception error){patches.UnpatchAll(RecoveryPatch);Diag.For(log, "familiar.revival-hook-unavailable")?.Write(("reason", error.GetBaseException()));}
     }
     private void DetachOwnerRecovery()
     {
@@ -85,7 +85,7 @@ internal sealed partial class FamiliarSelectionService
             var w=s.OriginalRecovery(scope,body,rules);
             if(w!=null&&body.isResurrecting&&!s.scheduledRevivals.ContainsKey(__instance))s.scheduledRevivals[__instance]=w;
         }
-        catch(Exception e){s.log("event=familiar.revival-schedule-unavailable reason="+e.GetBaseException().Message);}
+        catch(Exception e){Diag.For(s.log, "familiar.revival-schedule-unavailable")?.Write(("reason", e.GetBaseException()));}
     }
     private static void EnterRevival(object __instance,out RecoveryWitness? __state)
     {
@@ -112,7 +112,7 @@ internal sealed partial class FamiliarSelectionService
         events.EventTrigger(key,fromNetwork);
         if(fromNetwork||w==null||w.Seen||key!="ResurrectionEnd"+w.Player||current is not FamiliarSelectionService s)return;
         w.Seen=true;
-        try{if(s.StillRecovering(w))s.AcceptRecovery(w,false);else s.log("event=familiar.revival-expired original="+w.Key);}
-        catch(Exception e){s.log("event=familiar.revival-observer-failed reason="+e.GetBaseException().Message);}
+        try{if(s.StillRecovering(w))s.AcceptRecovery(w,false);else Diag.For(s.log, "familiar.revival-expired")?.Write(("original", w.Key));}
+        catch(Exception e){Diag.For(s.log, "familiar.revival-observer-failed")?.Write(("reason", e.GetBaseException()));}
     }
 }

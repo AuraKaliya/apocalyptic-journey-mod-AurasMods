@@ -77,7 +77,7 @@ internal sealed partial class MediaService
         var retained=previous!=null&&options.Contains(previous)?previous:null;
         string conflict=string.Join(",",options.TakeWhile(r=>r.Spec.Priority==options[0].Spec.Priority).Select(r=>r.Id+"@"+r.Revision))+" retained="+(retained?.Id??"none");
         if(!orbitConflicts.TryGetValue(key,out var last)||last!=conflict)
-        {orbitConflicts[key]=conflict;log("event=presentation.character-orbit-conflict scope="+scope.InstanceId+" career="+career+" sources="+conflict);}
+        {orbitConflicts[key]=conflict;Diag.For(log, "presentation.character-orbit-conflict")?.Write(("scope", scope.InstanceId), ("career", career), ("sources", conflict));}
         return retained;
     }
     internal void ClearOrbitConflicts(ScopeRef? scope)

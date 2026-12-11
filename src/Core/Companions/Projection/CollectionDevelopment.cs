@@ -82,7 +82,12 @@ namespace Aura.Core.Companions.Collection
         internal Result<T> ReadDevelopment<T>(string collection,Func<Development,Result<T>> read)
         {
             var opened=Open(collection,false,false);
-            if(!opened.IsSuccess)return Absent(opened.Error)?read(new Development(Empty(collection),0)):Result<T>.Failure(opened.Error);
+            if(!opened.IsSuccess)
+            {
+                if(!Absent(opened.Error))return Result<T>.Failure(opened.Error);
+                try{return read(new Development(Empty(collection),0));}
+                catch(Exception ex){return Fail<T>(CoreErrorCode.NeedsReconciliation,ex.GetBaseException().Message);}
+            }
             try
             {
                 var doc=Decode(collection,opened.Value);if(!doc.IsSuccess)return Result<T>.Failure(doc.Error);
@@ -110,12 +115,13 @@ namespace Aura.Core.Companions.Collection
         {
             if(!Named(intent)||!Named(provider))return Fail<CompanionDevelopmentReceipt>(CoreErrorCode.InvalidInput,"A durable change requires an explicit intent.");
             string signature=Key(action,arguments.ToString(Formatting.None)),key=Key(provider,module,intent);
-            var opened=Open(collection,true,action=="grant"||action=="select"||action=="carry-roster"||action=="initial-roster");if(!opened.IsSuccess)return Result<CompanionDevelopmentReceipt>.Failure(opened.Error);
+            var opened=Open(collection,true,action=="grant"||action=="select"||action=="carry-roster"||action=="initial-roster"||action=="carry-start"||action=="wish-target"||action=="wish-prepare");if(!opened.IsSuccess)return Result<CompanionDevelopmentReceipt>.Failure(opened.Error);
             try
             {
                 var doc=Decode(collection,opened.Value);if(!doc.IsSuccess)return Result<CompanionDevelopmentReceipt>.Failure(doc.Error);
                 var data=new Development(doc.Value.Body,doc.Value.Revision);
                 if(data.Receipts[key]!=null||data.Receipts[Key(provider,intent)]!=null)return Original(data,provider,module,intent,signature);
+                RestorePending?.Invoke(collection,data.Body,data.Revision,action=="wish-prepare"?intent:null);
                 var changed=apply(data);if(!changed.IsSuccess)return Result<CompanionDevelopmentReceipt>.Failure(changed.Error);
                 var r=changed.Value;data.Receipts.Add(key,new JObject{["intent"]=intent,["provider"]=provider,["module"]=module,["action"]=action,["item"]=r.Item,
                     ["before"]=r.Before,["after"]=r.After,["revision"]=checked(data.Revision+1),["signature"]=signature});

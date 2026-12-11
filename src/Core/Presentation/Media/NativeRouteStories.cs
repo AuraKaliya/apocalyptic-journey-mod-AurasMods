@@ -70,7 +70,7 @@ internal sealed partial class MediaService
             routeReleases[(gate.Scope,gate.Room,gate.Epoch,gate.Operation)]=new HashSet<string>(room.Members,StringComparer.Ordinal);
             dirty=true;
         }
-        log("event=presentation.route-released op="+gate.Operation+" reason="+reason);
+        Diag.For(log, "presentation.route-released")?.Write(("operation", gate.Operation), ("reason", reason));
     }
     private void CloseRoutes(ScopeRef scope)
     {
@@ -94,7 +94,7 @@ internal sealed partial class MediaService
                     (j.Room.Length==0||j.Room==gate.Room&&j.RoomGeneration==gate.Epoch));
                 bool lost=gate.Room!=room.RoomId||gate.Epoch!=room.Generation;
                 gate.Released=gate.Released||playback?.Released==true||lost||originalRouteReleases.Contains((gate.Scope,gate.Room,gate.Epoch,gate.Operation));
-                if(lost)log("event=presentation.route-released op="+gate.Operation+" reason=original-membership-ended");
+                if(lost)Diag.For(log, "presentation.route-released")?.Write(("operation", gate.Operation), ("reason", "original-membership-ended"));
             }
             if(gate.Released)
             {

@@ -66,15 +66,15 @@ namespace Aura.Core.Workshop
                             else
                             {
                                 localFailures[item.Identity] = restored.Error;
-                                log("event=work.original-unavailable release=" + item.Identity + " reason=" + restored.Error.Message);
+                                Diag.For(log, "work.original-unavailable")?.Write(("release", item.Identity), ("reason", restored.Error.Message));
                             }
                         }
                         catch (Exception ex) when (Recoverable(ex))
-                        { log("event=work.index-entry-unavailable entry=" + row.Name + " reason=" + ex.GetBaseException().Message); }
+                        { Diag.For(log, "work.index-entry-unavailable")?.Write(("entry", row.Name), ("reason", ex.GetBaseException())); }
                     }
                 }
                 else if (!WorkshopFiles.Missing(opened.Error))
-                { log("event=work.index-unavailable reason=" + opened.Error.Message); return; }
+                { Diag.For(log, "work.index-unavailable")?.Write(("reason", opened.Error.Message)); return; }
             }
             if (!loadedArchive)
             {
@@ -87,9 +87,9 @@ namespace Aura.Core.Workshop
                     if (old.IsSuccess)
                     {
                         var restored = Project(old.Value, false);
-                        if (!restored.IsSuccess) log("event=work.history-unavailable release=" + item.Identity + " reason=" + restored.Error.Message);
+                        if (!restored.IsSuccess) Diag.For(log, "work.history-unavailable")?.Write(("release", item.Identity), ("reason", restored.Error.Message));
                     }
-                    else log("event=work.history-unavailable release=" + item.Identity + " reason=" + old.Error.Message);
+                    else Diag.For(log, "work.history-unavailable")?.Write(("release", item.Identity), ("reason", old.Error.Message));
                 }
                 loadedArchive = true;
             }
@@ -137,7 +137,7 @@ namespace Aura.Core.Workshop
                         {
                             var retired = catalog.SetWorkAdmission(prior, false);
                             if (retired.IsSuccess) available.Remove(prior);
-                            else log("event=work.withdraw-pending release=" + prior + " reason=" + retired.Error.Message);
+                            else Diag.For(log, "work.withdraw-pending")?.Write(("release", prior), ("reason", retired.Error.Message));
                             continue;
                         }
                         var reference = item.Identity;
@@ -159,10 +159,10 @@ namespace Aura.Core.Workshop
                             if (had)
                             {
                                 var restored = catalog.SetWorkAdmission(prior, true);
-                                if (!restored.IsSuccess) log("event=work.admission-unresolved release=" + prior + " reason=" + restored.Error.Message);
+                                if (!restored.IsSuccess) Diag.For(log, "work.admission-unresolved")?.Write(("release", prior), ("reason", restored.Error.Message));
                             }
                             localFailures[reference] = ready.Error;
-                            log("event=work.projection-rejected release=" + reference + " reason=" + ready.Error.Message);
+                            Diag.For(log, "work.projection-rejected")?.Write(("release", reference), ("reason", ready.Error.Message));
                             continue;
                         }
                         if (had) available.Remove(prior);

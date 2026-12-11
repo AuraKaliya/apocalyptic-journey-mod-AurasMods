@@ -36,7 +36,9 @@ namespace Aura.Core.Shop
             var assets=Phase=="Delivered"&&status==ShopTradeStatus.Delivered?Options.Single(o=>o.Id==Selection).Assets.Select(a=>a.Instance):Array.Empty<string>();
             return new ShopReceipt(new OperationId(Operation),status,new OwnerRef(OwnerKind.Player,Player),Entry,Seen,paid?Price:0,
                 MoneyBefore,status==ShopTradeStatus.Delivered&&WalletAfterDelivery.HasValue?WalletAfterDelivery.Value:paid?MoneyBefore-Price:MoneyBefore,
-                new Revision(Shelf),reason,paid?Options.Select(o=>o.Option()):Array.Empty<ShopOption>(),assets);
+                new Revision(Shelf),reason,paid?Options.Select(o=>o.Option()):Array.Empty<ShopOption>(),assets)
+                {Continuation=Phase switch {"Prepared"=>ShopContinuation.Reveal,"Charging"=>ShopContinuation.ReconcilePayment,
+                    "Paid"=>ShopContinuation.Choose,"Claiming"=>ShopContinuation.ResumeDelivery,_=>ShopContinuation.None}};
         }
         internal ShopTradeStatus Status=>Phase switch {"Paid" or "Claiming"=>ShopTradeStatus.ChoicePurchased,"Delivered"=>ShopTradeStatus.Delivered,"Charging"=>ShopTradeStatus.NeedsReconciliation,
             "Cancelled"=>ShopTradeStatus.Cancelled,_=>ShopTradeStatus.AwaitingReveal};
@@ -84,12 +86,16 @@ namespace Aura.Core.Shop
                 throw new InvalidDataException("Shop order identity, candidates or phase is invalid: "+Path.GetFileName(path));
             return order;
         }
+        internal long Revision {get;private set;}
         private void Write(IShopAccount account,ChoiceOrder row)
         {
             if(!Healthy(row,account))throw new InvalidDataException("Invalid candidate or order identity.");
             AtomicFileStore.Write(OrderPath(account,row.Operation),AtomicFileStore.Utf8(JsonConvert.SerializeObject(row,Formatting.None)));
-            log("event=shop.choice order="+row.Operation+" owner="+account.Player+" save="+AtomicFileStore.Key(account.Adventure)+
-                " phase="+row.Phase+" amount="+row.Price+" walletBefore="+row.MoneyBefore+" candidates="+row.Options.Length+" selection="+row.Selection);
+            Revision++;
+            Diag.For(log, "shop.choice")?.Write(
+                ("order", row.Operation), ("owner", account.Player), ("save", AtomicFileStore.Key(account.Adventure)),
+                ("phase", row.Phase), ("amount", row.Price), ("walletBefore", row.MoneyBefore),
+                ("candidates", row.Options.Length), ("selection", row.Selection));
         }
         internal ChoiceOrder Prepare(IShopAccount account,OperationId operation,string entry,long shelf,int seen,int price,Func<ShopBundle[]> draw)
         {
@@ -119,7 +125,7 @@ namespace Aura.Core.Shop
                 try{row=Read(path,account);}
                 catch(Exception ex) when(ex is IOException||ex is InvalidDataException||ex is JsonException||ex is UnauthorizedAccessException||
                     ex is ArgumentException||ex is FormatException||ex is OverflowException)
-                {log("event=shop.choice-file-rejected file="+Path.GetFileName(path)+" reason="+ex.GetBaseException().Message);continue;}
+                {Diag.For(log, "shop.choice-file-rejected")?.Write(("file", Path.GetFileName(path)), ("reason", ex.GetBaseException()));continue;}
                 yield return row;
             }
         }

@@ -16,6 +16,7 @@ internal static class Program
                 case "workshop": WorkshopChecks.Run(root); break;
                 case "legacy-workshop": LegacyWorkshopChecks.Run(root); break;
                 case "wallets": WalletChecks.Run(root); break;
+                case "diagnostics": DiagnosticChecks.Run(root); break;
                 case "records": RecordsReplayChecks.Run(root); break;
                 default: throw new ArgumentException("未知的产品场景 " + args[0]);
             }

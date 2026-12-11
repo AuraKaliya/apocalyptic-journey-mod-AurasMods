@@ -46,7 +46,9 @@ internal sealed partial class FamiliarSelectionService
                 __result=body.state!=IStatusManager.State.Dead&&body.CurHp>0;
                 if(!__result||body.MaxHp!=maximum||role.maxSan!=maximum)throw new InvalidOperationException("The original body did not finish resurrection.");
                 GameSaveManager.UpdateRoles(role);
-                service.log("event=familiar.original-rescue player="+role.Id+" scope="+scope.InstanceId+" source="+buff+" maximum="+maximum);
+                Diag.For(service.log, "familiar.original-rescue")?.Write(
+                    ("player", role.Id), ("scope", scope.InstanceId), ("source", buff),
+                    ("maximum", maximum));
                 break;
             }
         }

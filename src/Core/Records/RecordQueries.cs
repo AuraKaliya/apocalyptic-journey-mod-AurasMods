@@ -33,7 +33,7 @@ namespace Aura.Core.Records
                 if(!Access.HasLocalPlayer||Access.LocalPlayer.Id!=Owner||!Access.IsActive){Dispose();return;}
                 Last=fact.Sequence;
                 try{using(ExecutionGuard.Restrict(Access))Listener(fact);}
-                catch(Exception ex){service?.log("event=records.listener-failed provider="+Access.Provider.Value+" reason="+ex.GetBaseException().Message);}
+                catch(Exception ex){Diag.For(service?.log, "records.listener-failed")?.Write(("provider", Access.Provider.Value), ("reason", ex.GetBaseException()));}
             }
         }
         private void Notify(RecordBook book,RecordFact fact)
@@ -41,7 +41,7 @@ namespace Aura.Core.Records
             foreach(var o in observers.ToArray())
                 if(o.Adventure==book.Header.Adventure&&o.Owner==book.Header.Perspective)o.Deliver(fact);
         }
-        private sealed partial class Api : IRecordApi
+        private sealed partial class Api : IRecordApi,IBattleInteractionHistory
         {
             private readonly AdventureRecordService service;
             private readonly SessionAccess access;
@@ -98,11 +98,20 @@ namespace Aura.Core.Records
                 {
                     var book=service.active;
                     if(book==null||book.Header.Perspective!=owner||service.battleId.Length==0)throw new FileNotFoundException("No authorized battle record has arrived.");
-                    var cp=service.Capture(book,battle);
+                    var cp=service.Capture(book,battle,decision:true);
                     if(cp==null)throw new FileNotFoundException("The public state has not reached the local battle yet.");
                     return service.Materialize(book,book.Header.Adventure,cp);
                 },true);
             }
+            public Result<IReadOnlyList<RecordObservation>> ReadBattleInteractions(string recordId,string battleId,long throughSequence)
+                =>Query<IReadOnlyList<RecordObservation>>(owner=>
+                {
+                    if(string.IsNullOrWhiteSpace(battleId)||throughSequence<0)throw new ArgumentException("Invalid battle or record position.");
+                    var view=service.store.Resolve(owner,recordId);long end=Math.Min(throughSequence,view.Info.LastSequence);
+                    return Array.AsReadOnly(view.Book.Observations.Values.Where(o=>o.Player==owner&&o.BattleId==battleId&&o.AfterSequence<=end&&
+                        o.Kind is RecordObservationKind.CompanionChange or RecordObservationKind.ShieldClaim or RecordObservationKind.CardSelection)
+                        .OrderByDescending(o=>o.AfterSequence).ThenByDescending(o=>o.ObservedUtc,StringComparer.Ordinal).ToArray());
+                });
             public Result<IReadOnlyList<RecordObservation>> GetLocalObservations(string recordId,long fromSequence,long throughSequence)=>Query<IReadOnlyList<RecordObservation>>(owner=>
             {
                 if(fromSequence<0||throughSequence<fromSequence)throw new ArgumentException("Invalid local observation interval.");
@@ -141,6 +150,7 @@ namespace Aura.Core.Records
         }
         private RecordCheckpoint Materialize(RecordBook book,string id,ArchivedCheckpoint cp)
         {
+            cp=book.WithDecision(cp);
             var gaps=new HashSet<RecordGapKind>(cp.Gaps);
             BattleSnapshot? privateState=null;
             if(cp.Simulation!=null)
@@ -149,7 +159,7 @@ namespace Aura.Core.Records
                 else
                 {
                     try{privateState=RecordedSimulation.Restore(cp.Simulation,book.Header.Perspective,simulation);}
-                    catch(Exception ex){gaps.Add(RecordGapKind.Rules);log("event=records.checkpoint-rules-unavailable sequence="+cp.Sequence+" reason="+ex.GetBaseException().Message);}
+                    catch(Exception ex){gaps.Add(RecordGapKind.Rules);Diag.For(log, "records.checkpoint-rules-unavailable")?.Write(("sequence", cp.Sequence), ("reason", ex.GetBaseException()));}
                 }
                 if(privateState!=null&&privateState.Units.Any(u=>!u.SelectableByCard.HasValue))gaps.Add(RecordGapKind.Rules);
             }

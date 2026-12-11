@@ -36,6 +36,46 @@ namespace Aura.Core.Combat.Cards
                 roster.Add(new Slot{Data=data,Id=id});
             }
         }
+        // Pile bindings and the roster are independent observations. Reconcile physical slots, never card names.
+        // A temporarily unplaced member stays readable without making it a legal hand/pile mutation target.
+        private void BindRoster(CardBoard board,Dictionary<string,CardRecord> byId,Action<DataConfig,string> addUnplaced)
+        {
+            bool matched=true;
+            foreach(var slot in roster)
+            {
+                if(byId.TryGetValue(slot.Id,out var row))row.InBattleDeck=row.Zone!=CardZone.Removed;
+                else if(!removedInstances.ContainsKey(slot.Id))matched=false;
+            }
+            if(matched)return;
+            var assigned=new HashSet<string>(StringComparer.Ordinal);
+            foreach(var slot in roster)if(byId.ContainsKey(slot.Id))assigned.Add(slot.Id);
+            var loose=board.Cards.Where(c=>c.Zone!=CardZone.Removed&&!assigned.Contains(c.Id)&&known.ContainsKey(c.Id))
+                .GroupBy(c=>known[c.Id]).ToDictionary(g=>g.Key,g=>g.OrderBy(c=>c.Id,StringComparer.Ordinal).ToArray());
+            foreach(var group in roster.GroupBy(s=>s.Data))
+            {
+                var missing=group.Where(s=>!assigned.Contains(s.Id)).ToArray();
+                if(loose.TryGetValue(group.Key,out var matches))
+                {
+                    if(matches.Length>missing.Length){board.RosterComplete=false;continue;}
+                    for(int i=0;i<matches.Length;i++)
+                    {
+                        missing[i].Id=matches[i].Id;assigned.Add(matches[i].Id);
+                    }
+                }
+                foreach(var slot in group)
+                {
+                    if(byId.TryGetValue(slot.Id,out var current))
+                    {
+                        current.InBattleDeck=current.Zone!=CardZone.Removed;
+                        continue;
+                    }
+                    if(removedInstances.ContainsKey(slot.Id))continue;
+                    known[slot.Id]=slot.Data;
+                    addUnplaced(slot.Data,slot.Id);
+                    board.BetweenZones[board.BetweenZones.Count-1].InBattleDeck=true;
+                }
+            }
+        }
         private bool StillBound(DataConfig data)
         {
             var deck=FightCardManager.Instance;
@@ -118,7 +158,7 @@ namespace Aura.Core.Combat.Cards
         private DataConfig DistinctBinding(string id,DataConfig data)
         {
             if(!FightUI.cardItemList.Any(x=>x!=null && ReferenceEquals(x.dataConfig,data) && ControlId(x)!=id) &&
-                !(UI?.createCardQueue.Contains(data)??false))return data;
+                !creating.Contains(data) && !(UI?.createCardQueue.Contains(data)??false))return data;
             // The host rejects the *same reference* twice. Only split the new hand binding when two
             // independently transformed battle cards still share that backing object.
             var detached=(DataConfig)data.Clone();detached.Vars["InstanceID"]=data.InstanceID;

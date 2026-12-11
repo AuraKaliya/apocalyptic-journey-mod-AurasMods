@@ -8,33 +8,35 @@ internal sealed partial class AdventureRecordService
 {
     private ISettingsApi? personalSettings;
     private IDisposable? recordPreferences;
-    private string sceneSetting="", preferencePlayer="";
-    private bool keepScenes=true;
+    private string detailKey="", preferencePlayer="";
+    private enum Detail { Basic, Full, Development }
+    private Detail preference=Detail.Full, detail=Detail.Full;
+    private bool Detailed => detail!=Detail.Basic;
     internal void ConfigurePersonalRecords(ISettingsApi settings)
     {
-        string Declare(string id,string label)
-        {
-            var setting=settings.RegisterSetting(new SettingSpec(id,label,SettingValueKind.Boolean,"true"));
-            if(!setting.IsSuccess)throw new InvalidOperationException(setting.Error.Message);
-            return setting.Value;
-        }
-        sceneSetting=Declare("Records.NativeScene","录制本人原生战斗画面");
+        var setting=settings.RegisterSetting(new SettingSpec("Records.Detail","战斗记录级别（下一场生效）",
+            SettingValueKind.Text,"\"完整\"",choices:new[]{"基础","完整","开发"}));
+        if(!setting.IsSuccess)throw new InvalidOperationException(setting.Error.Message);
+        detailKey=setting.Value;
         personalSettings=settings;
     }
-    private bool AllowsSceneRecording()
+    private Detail CurrentDetail()
     {
-        if(!core.HasLocalPlayer || personalSettings==null)return false;
+        if(!core.HasLocalPlayer || personalSettings==null)return Detail.Full;
         string current=core.LocalPlayer.Id;
         if(current!=preferencePlayer || recordPreferences==null)
         {
             recordPreferences?.Dispose(); recordPreferences=null;
-            preferencePlayer=current; keepScenes=false;
+            preferencePlayer=current; preference=Detail.Full;
             var result=personalSettings.ObserveSettings(core.Runtime,rows=>{
                 if(!core.HasLocalPlayer || core.LocalPlayer.Id!=current)return;
-                keepScenes=rows.FirstOrDefault(r=>r.Key==sceneSetting)?.EffectiveJson=="true";
+                preference=rows.FirstOrDefault(r=>r.Key==detailKey)?.EffectiveJson?.Trim('"') switch
+                {
+                    "基础"=>Detail.Basic, "开发"=>Detail.Development, _=>Detail.Full
+                };
             });
             if(result.IsSuccess)recordPreferences=result.Value;
         }
-        return keepScenes;
+        return preference;
     }
 }

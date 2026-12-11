@@ -117,7 +117,7 @@ internal sealed partial class CompanionProjectionService
             {
                 if(!deck.ById.TryGetValue(id,out var card))continue;
                 try{var eligible=ResolveCandidate(actor,deck,card,elements);if(eligible!=null)into.Add((card,eligible));}
-                catch(Exception e){log("event=companion.intent-candidate-unavailable unit="+actor.Data.Token+" intent="+id+" reason="+e.GetBaseException().Message);}
+                catch(Exception e){Diag.For(log, "companion.intent-candidate-unavailable")?.Write(("unit", actor.Data.Token), ("intent", id), ("reason", e.GetBaseException()));}
             }
         }
         IEnumerable<string> trained=actor.Data.TrainedActions;

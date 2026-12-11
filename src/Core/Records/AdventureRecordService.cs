@@ -67,7 +67,7 @@ namespace Aura.Core.Records
             cards.RecordPhysicalPlay+=ObservePhysicalPlay;
             random.Committed+=ObserveRandom;
             companions.OriginalRecordSlot+=CaptureSlot;
-            projection=network.RegisterMemberProjection("Records.Adventure",Project,Receive);
+            projection=network.RegisterMemberProjection("Records.Adventure",Project,Receive,ReportPageDelivery);
             network.Ticked+=Tick;network.MembershipChanged+=MemberChanged;network.RecordWindowReceived+=ReceiveWindowAck;
             MemberChanged(network.CurrentMembership);
         }
@@ -75,6 +75,7 @@ namespace Aura.Core.Records
         internal void AttachNative()
         {
             if(native!=null||closed)return;
+            store.BeginRecording();
             native=new NativeRecordHooks(this,log);
             journeyHooks=new JourneyHooks(this);
             media=new NativeRecordMedia(this,log);
@@ -88,13 +89,14 @@ namespace Aura.Core.Records
             ReleaseScene();
             recordPreferences?.Dispose();recordPreferences=null;
             journeyHooks?.Dispose();journeyHooks=null;CloseJourney();
-            closed=true;transfers?.Dispose();transfers=null;companions.OriginalRecordSlot-=CaptureSlot;ClearTransfers();
+            ReleaseInteractions();closed=true;transfers?.Dispose();transfers=null;companions.OriginalRecordSlot-=CaptureSlot;ClearTransfers();
             media?.Dispose();media=null;native?.Dispose();native=null;scopes.Changed-=ScopeChanged;network.Ticked-=Tick;network.MembershipChanged-=MemberChanged;
             network.RecordWindowReceived-=ReceiveWindowAck;projection.Dispose();
             effects.RecordInput-=EffectStarted;effects.RecordOutcome-=EffectFinished;
             effects.RecordAction-=ObserveAction;cards.RecordPayment-=ObservePayment;cards.RecordDenial-=ObserveDenial;
             cards.RecordPhysicalPlay-=ObservePhysicalPlay;
             random.Committed-=ObserveRandom;
+            try{store.Close();}catch(Exception ex){Diag.For(log, "records.shutdown-failed")?.Write(("reason", ex));}
             foreach(var observer in observers.ToArray())observer.Dispose();begun.Clear();
         }
         private ScopeRef? Single(ScopeKind kind){var items=scopes.OfKind(kind);return items.Count==1?items[0]:(ScopeRef?)null;}
@@ -103,7 +105,7 @@ namespace Aura.Core.Records
         {
             if(closed)return;
             try{action();}
-            catch(Exception ex){interrupted="Observation failed ("+ex.GetBaseException().GetType().Name+").";log("event=records.observation-failed reason="+ex.GetBaseException().Message);}
+            catch(Exception ex){interrupted="Observation failed ("+ex.GetBaseException().GetType().Name+").";Diag.For(log, "records.observation-failed")?.Write(("reason", ex.GetBaseException()));}
         }
         private void ScopeChanged(ScopeChange change)=>Safe(()=>
         {
@@ -117,11 +119,13 @@ namespace Aura.Core.Records
         {
             if(adventure.HasValue&&adventure.Value.Equals(scope)&&active!=null)return;
             adventure=scope;
-            if(!Authority){if(currentPage?.Terminal!=true&&replicaArchive?.Header.Perspective==core.LocalPlayer.Id){active=replicaArchive;nativeOrigin=false;}return;}
+            if(!Authority){if(currentPage?.Terminal!=true&&replicaArchive?.Header.Perspective==core.LocalPlayer.Id){active=replicaArchive;nativeOrigin=false;
+                if(battle.HasValue&&battle.Equals(replicaBattle)&&active.Header.Adventure==projectedArchive){battleId=projectedBattle;FlushInteractions();}}return;}
             if(!core.HasLocalPlayer||native==null)return;
             var save=native.SaveIdentity(core.LocalPlayer.Id);if(save==null)return;
             if(active!=null&&active.Header.Adventure==save.Value.Id&&active.Header.Perspective==core.LocalPlayer.Id)return;
             active=store.Open(new ArchiveHeader{Adventure=save.Value.Id,Perspective=core.LocalPlayer.Id,Name=save.Value.Name,
+                Mode=NativeRecordHooks.ModeTitle(),Role=NativeRecordHooks.OwnCareer,
                 GameBuild=native.GameBuild,CoreVersion=typeof(AdventureRecordService).Assembly.GetName().Version!.ToString(),RulesVersion=native.RulesVersion,
                 ContentRevision=contentRevision(),UpdatedUtc=RecordJson.Stamp()},true);
             nativeOrigin=true;originMilliseconds=active.LastMilliseconds;originTick=clock.ElapsedMilliseconds;lastMapLevel=null;manifestRevision=-1;manifest="";
@@ -136,13 +140,16 @@ namespace Aura.Core.Records
             ReleaseScene();
             StopJourney(true);
             if(Authority&&nativeOrigin&&active!=null){Append(Fact(RecordEventKind.AdventureClosed,"adventure/"+scope.InstanceId,"close"));DeliverClosure(active);FlushProjection();}
+            store.Writer?.Flush();active?.CheckStorage(log);
             active=null;adventure=null;battle=null;battleId="";currentRound="";lastMapLevel=null;begun.Clear();actionOrigins.Clear();wireCache.Clear();nativeOrigin=false;
         }
         private void OpenBattle(ScopeRef scope,bool observedStart)
         {
             if(battle.HasValue&&battle.Value.Equals(scope)&&battleId.Length>0)return;
-            battle=scope;currentRound="";openingKnown=observedStart;checkpointDue=true;
-            if(!Authority){if(active?.Header.Adventure==projectedArchive&&scope.Equals(replicaBattle))battleId=projectedBattle;return;}
+            BeginScene();battle=scope;currentRound="";openingKnown=observedStart;checkpointDue=true;
+            Diag.For(log,"records.battle-started")?.Write(("scope",scope.InstanceId),("scopeKind",ScopeKind.Battle),
+                ("battle",scope.InstanceId),("observedStart",observedStart),("detailLevel",detail),("authority",Authority));
+            if(!Authority){if(active?.Header.Adventure==projectedArchive&&scope.Equals(replicaBattle))battleId=projectedBattle;FlushInteractions();return;}
             if(active==null&&Single(ScopeKind.Adventure) is ScopeRef a)OpenAdventure(a);
             if(active==null)return;
             battleId=scope.InstanceId;
@@ -150,6 +157,7 @@ namespace Aura.Core.Records
             fact.Detail=native?.Level??"";
             if(!observedStart){fact.Gap=RecordGapKind.RoundStart;fact.Detail="Initial round evidence unavailable. "+fact.Detail;}
             Append(fact);
+            FlushInteractions();
         }
         private void CloseBattle(ScopeRef scope)
         {
@@ -158,7 +166,10 @@ namespace Aura.Core.Records
             ResolveTransfers();ClearTransfers();
             foreach(var key in localBatches.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())localBatches.Remove(key);
             if(Authority&&nativeOrigin&&active!=null&&battleId.Length>0){Append(Fact(RecordEventKind.BattleClosed,"battle/"+battleId,"close"));FlushProjection();}
-            begun.Clear();actionOrigins.Clear();battle=null;battleId="";currentRound="";openingKnown=false;checkpointDue=false;
+            store.Writer?.Flush();active?.CheckStorage(log);
+            Diag.For(log,"records.battle-ended")?.Write(("scope",scope.InstanceId),("scopeKind",ScopeKind.Battle),
+                ("battle",scope.InstanceId),("head",active?.Head),("completeStart",openingKnown),("backlog",store.Writer?.Backlog));
+            ForgetInteractions(scope);begun.Clear();actionOrigins.Clear();battle=null;battleId="";currentRound="";openingKnown=false;checkpointDue=false;
         }
         internal static string BatchKey(int revision,string json)=>RecordJson.Key("native-round",revision.ToString(CultureInfo.InvariantCulture),json);
         internal void RoundBatch(int revision,string json)=>Safe(()=>
@@ -247,10 +258,12 @@ namespace Aura.Core.Records
                     f.ExecutorTeam=source.ExecutorTeam;f.OriginalTeam=source.OriginalTeam;f.CompanionId=source.CompanionId;f.ActionId=source.ActionId;f.Source=source.Source;f.Trigger=source.Trigger;
                     f.RoundId=source.RoundId;f.Opening=source.Opening;}
             }
-            Append(f);checkpointDue=true;
+            Append(f);
+            if(f.Gap==RecordGapKind.State||f.Kind==RecordEventKind.UnitRetired)checkpointDue=true;
         });
         private void Append(RecordFact fact)
         {
+            long start=performance==null?0:Stopwatch.GetTimestamp();
             var book=active??throw new InvalidOperationException("No current record.");if(book.Contains(fact))return;
             if(interrupted!=null&&fact.Kind!=RecordEventKind.CoverageGap)
             {
@@ -261,23 +274,34 @@ namespace Aura.Core.Records
             fact.Resources=CurrentResources(book);
             var recipients=network.CurrentMembership.Connected?network.CurrentMembership.Members.ToArray():new[]{core.LocalPlayer.Id};
             var row=new ArchivedFact{Fact=fact,Audience=recipients};if(!book.Put(row))return;
-            projectionDirty=true;Notify(book,fact);
+            projectionDirty|=network.CurrentMembership.Connected;Changed(fact);Notify(book,fact);performance?.Measured("facts",start);
         }
         private void Tick()=>Safe(()=>
         {
             if(native==null)return;
+            store.Writer?.ReportFailures(log);
             SendPageAck();
+            RetryPages();
             ResolveTransfers();
             if(active!=null&&(!core.HasLocalPlayer||active.Header.Perspective!=core.LocalPlayer.Id))
             {active=null;nativeOrigin=false;battleId="";currentRound="";begun.Clear();actionOrigins.Clear();wireCache.Clear();}
-            media?.Poll();
+            if(clock.ElapsedMilliseconds>=nextAudioPoll){nextAudioPoll=clock.ElapsedMilliseconds+100;media?.Poll();}
             if(active==null&&adventure.HasValue&&Authority)OpenAdventure(adventure.Value);
             if(Authority&&active!=null&&battle.HasValue&&battleId.Length==0)OpenBattle(battle.Value,native.StartWasObserved);
-            if(checkpointDue&&active!=null&&battle.HasValue&&battleId.Length>0){checkpointDue=false;Capture(active,battle.Value);}
+            if(checkpointDue&&active!=null&&battle.HasValue&&battleId.Length>0&&FightManager.Instance?.statuses?.Count>0)
+            {checkpointDue=false;Capture(active,battle.Value);}
             PollJourney();
-            PollOriginalScene();
+            PollPresentation();
             if(projectionDirty&&clock.ElapsedMilliseconds-lastProjectionTick>=180)FlushProjection();
         });
-        private void FlushProjection(){projectionDirty=false;lastProjectionTick=clock.ElapsedMilliseconds;network.ProjectionsChanged();}
+        private long nextAudioPoll;
+        private void FlushProjection()
+        {
+            projectionDirty=false;lastProjectionTick=clock.ElapsedMilliseconds;
+            if(!network.CurrentMembership.Connected||!network.CurrentMembership.IsHost)return;
+            long start=performance==null?0:Stopwatch.GetTimestamp();
+            network.ProjectionChanged("Records.Adventure");
+            performance?.Measured("recordProjection",start);
+        }
     }
 }

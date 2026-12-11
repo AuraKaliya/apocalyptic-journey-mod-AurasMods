@@ -18,12 +18,12 @@ namespace Aura.Core.Combat.Cards
             int index=positions.FindIndex(s=>s.Id==physical);if(index<0)return false;
             var pile=original==CardZone.DrawPile?FightCardManager.Instance.cardList:FightCardManager.Instance.usedCardList;
             if(index>=pile.Count||!ReferenceEquals(pile[index],data))return false;
-            // BurnCardByData removes only the selected pile entry and plays the native burn animation; the deck roster remains as in the original.
+            // This operation targets one physical slot. Native BurnCardByData scans both piles by InstanceID.
             pile.RemoveAt(index);
             UI.DoCardUseAnimation(new UseCard.CardUseData{cardData=data,isBurning=true},toThrow:false,needInit:true);
             var final=Read(world.Player).Find(physical);
             if(final!=null&&final.Zone!=CardZone.Removed)return false;
-            removedInstances[physical]=data;return true;
+            Receive(physical,data);removedInstances[physical]=data;return true;
         }
         private bool BurnEncounterHand(string physical,DataConfig data,bool internalBurn=false)
         {
@@ -51,7 +51,7 @@ namespace Aura.Core.Combat.Cards
             var final=Read(world.Player).Find(physical);
             if(!card.hasDone)return false;
             if(final!=null&&final.Zone!=CardZone.Removed)return internalBurn&&final.Zone!=CardZone.Hand;
-            removedInstances[physical]=data;return true;
+            Receive(physical,data);removedInstances[physical]=data;return true;
         }
     }
 }

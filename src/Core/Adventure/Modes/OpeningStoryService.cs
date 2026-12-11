@@ -80,7 +80,7 @@ internal sealed partial class AdventureModeService
             if(had)save.GameVars[s.Key]=old;else save.GameVars.Remove(s.Key);
             throw;
         }
-        Log("event=mode.opening-story player="+s.Player+" operation="+s.Operation+" outcome="+s.Outcome);
+        Diag.For(Log, "mode.opening-story")?.Write(("player", s.Player), ("operation", s.Operation), ("outcome", s.Outcome));
         transport?.ProjectionsChanged();
     }
 

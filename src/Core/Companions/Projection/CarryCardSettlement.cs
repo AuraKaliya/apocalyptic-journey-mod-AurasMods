@@ -49,7 +49,7 @@ internal sealed partial class CompanionProjectionService
     {
         if(model==null||FightManager.Instance==null||FightManager.Instance.IsFake)return;
         try{var snapshot=ReadCarryBody(model,false,0,0);carryBirths.Remove(model);carryBirths.Add(model,snapshot);}
-        catch(Exception e){log("event=companion.entry-birth-unavailable unit="+model.InstanceId+" reason="+e.GetBaseException().Message);}
+        catch(Exception e){Diag.For(log, "companion.entry-birth-unavailable")?.Write(("unit", model.InstanceId), ("reason", e.GetBaseException()));}
     }
     private CarryBody RememberCarryBody(Actor actor,bool owner)
     {

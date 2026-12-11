@@ -51,8 +51,9 @@ namespace Aura.Core.Rewards
                 catch(Exception e){error=e.GetBaseException().Message;}
                 finally{expeditionRow=null;}
                 var row=Ledger.Find(id);if(row==null)unavailable.Add(slot);
-                world.Log("event=mode.expedition-victory-row scope="+Ledger.Scope.InstanceId+" receiver="+receiver.Id+
-                    " entry="+id+" requested="+kind+" observed="+(row?.Item.Kind.ToString()??"unavailable")+" reason="+error);
+                Diag.For(world.Log, "mode.expedition-victory-row")?.Write(
+                    ("scope", Ledger.Scope.InstanceId), ("receiver", receiver.Id), ("entry", id),
+                    ("requested", kind), ("observed", (row?.Item.Kind.ToString()??"unavailable")), ("reason", error));
             }
             expeditionRendering=true;
             try
@@ -66,7 +67,9 @@ namespace Aura.Core.Rewards
                     if(pool.Count==0)window.RandomSetCard();else window.RandomSetRelic(pool);
                 });
                 window.item1.SetActive(false);
-                world.Log("event=mode.expedition-victory run="+mode.Expedition!.Run+" floor="+mode.Expedition.Floor+" node="+mode.Expedition.Position+" receiver="+receiver.Id+" rows="+next);
+                Diag.For(world.Log, "mode.expedition-victory")?.Write(
+                    ("run", mode.Expedition!.Run), ("floor", mode.Expedition.Floor), ("node", mode.Expedition.Position),
+                    ("receiver", receiver.Id), ("rows", next));
                 if(unavailable.Count!=0)Witch.UI.UIManager.Instance?.ShowTip("本次胜利的第 "+string.Join("、",unavailable)+" 项未能核实生成。可领取其他奖励，详情见本场日志。");
             }
             finally{expeditionRendering=false;}

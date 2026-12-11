@@ -50,7 +50,7 @@ internal sealed partial class CareerRuleService
                     value.Counts==null||value.Counts.Any(k=>!ValidId(k.Key)||k.Value<1))return;
                 hardSelections[scope]=value;RefreshHardPlayerRules();SettleDifficultySkills();
             }
-            catch(JsonException e){log("event=difficulty.selection-invalid reason="+e.GetType().Name);}
+            catch(JsonException e){Diag.For(log, "difficulty.selection-invalid")?.Write(("reason", e.GetType().Name));}
         });
     }
     private Dictionary<string,int>? CurrentDifficulties(ScopeRef battle)
@@ -88,6 +88,6 @@ internal sealed partial class CareerRuleService
         hardSelections.Remove(scope);
         foreach(var key in hardSkillSequences.Keys.Where(x=>x.Scope.Equals(scope)).ToArray())hardSkillSequences.Remove(key);
         foreach(var item in unresolvedHardSkills.Where(x=>x.Battle.Equals(scope)).ToArray())
-        {unresolvedHardSkills.Remove(item);log("event=difficulty.skill-unverified skill="+item.Skill+" reason=original-battle-ended");}
+        {unresolvedHardSkills.Remove(item);Diag.For(log, "difficulty.skill-unverified")?.Write(("skill", item.Skill), ("reason", "original-battle-ended"));}
     }
 }

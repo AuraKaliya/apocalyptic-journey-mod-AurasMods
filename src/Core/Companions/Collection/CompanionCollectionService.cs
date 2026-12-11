@@ -33,7 +33,7 @@ namespace Aura.Core.Companions.Collection
             if(closed||!scopes.ProfileReady||!scopes.LocalPlayer.Equals(expected)||expected.Kind!=OwnerKind.Player)
                 return Result<CaptureCollectionFile>.Failure(CoreErrorCode.NotAuthorized,"The active local player does not own this collection.");
             if(!player.Equals(expected)||file==null){player=expected;file=new CaptureCollectionFile(expected,document,storageOperations);}
-            file.BirthInventory=BirthInventory;
+            file.BirthInventory=BirthInventory;file.RestorePending=RestorePending;
             return Result<CaptureCollectionFile>.Success(file);
         }
         internal void RecoverProfile(){if(!closed)operations.RecoverAuthorized(storage);}
@@ -51,6 +51,7 @@ namespace Aura.Core.Companions.Collection
             return passed?local.Value.Confirm(collection,capture,target,species):local.Value.Release(collection,capture,target,species);
         }
         internal Func<string,string,string,Newtonsoft.Json.Linq.JObject?>? BirthInventory;
+        internal Action<string,Newtonsoft.Json.Linq.JObject,long,string?>? RestorePending;
         internal Func<string,Result<Unit>>? PrepareRoster;
         internal Result<CaptureCollectionFile> RosterFile(OwnerRef who)=>Open(who);
         internal int Capacity(string collection)=>definitions.TryGetValue(collection,out var d)?d.Capacity:0;

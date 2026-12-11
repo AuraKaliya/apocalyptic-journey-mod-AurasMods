@@ -1,12 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Aura.Core.Api.Operations;
 
 namespace Aura.Core.Api.Combat.Careers
 {
     public enum CareerMoment { Initialized, BattleOpened, RoundStarted, Victory, Escape, Skill, Card, BuffApplied, BuffCleared, BuffChanged, ActionStarted, ActionResolved,
         CardPrepared, EquipmentPresent, EquipmentAcquired, RoundEnded, RoundDrawn, AppliedBuff, HandEntered, FieldResolved, EquipmentOffsetConsumed, CheckDiceRolled, ValueDiceRolled, PersonalRecordReady=32, PersonalRecordSettled=33,
-        FormFirstEntered=34, FormResumed=35, FormSuspended=36, ReceivedBuff=37, ActionCommitted=38 }
+        FormFirstEntered=34, FormResumed=35, FormSuspended=36, ReceivedBuff=37, ActionCommitted=38, BeforeCardEffects=39, PaymentConfirmed=40 }
     public enum CareerTargets { Self, Enemies, All, Selected, Allies }
 
     /// <summary>Legacy host GameVars storing a counter by player digest or owner suffix. A bare key is accepted only in an original one-player save.</summary>
@@ -27,6 +28,27 @@ namespace Aura.Core.Api.Combat.Careers
     /// <summary>One player's native career and the package-owned card and buff scripts which call its rule.</summary>
     public sealed partial class CareerRule
     {
+        /// <summary>Run after an original card has paid and before its native effects.
+        /// A managed card selection in this callback keeps that original play waiting until the result is applied.</summary>
+        public bool HandlesBeforeCardEffects { get; private set; }
+        public IReadOnlyList<string> BeforeCardEffectsBuffs { get; private set; }=Array.Empty<string>();
+        public bool HandlesPaymentConfirmed { get; private set; }
+        /// <summary>Receive the actual paid quote even when the original card's target has since expired.</summary>
+        public CareerRule WithPaymentConfirmed()
+        {
+            var copy=(CareerRule)MemberwiseClone();
+            copy.HandlesPaymentConfirmed=true;
+            return copy;
+        }
+        /// <param name="selfBuffs">When supplied, require at least one of these buffs on the original payer at payment.</param>
+        public CareerRule WithBeforeCardEffects(params string[] selfBuffs)
+        {
+            if(selfBuffs==null||selfBuffs.Any(string.IsNullOrWhiteSpace))throw new ArgumentException("A buff identity is required.",nameof(selfBuffs));
+            var copy=(CareerRule)MemberwiseClone();
+            copy.HandlesBeforeCardEffects=true;
+            copy.BeforeCardEffectsBuffs=Freeze(selfBuffs.Distinct(StringComparer.Ordinal));
+            return copy;
+        }
         public string Career { get; }
         public string Version { get; }
         public IReadOnlyList<string> Skills { get; }
@@ -55,6 +77,14 @@ namespace Aura.Core.Api.Combat.Careers
         public CareerRule(string career,string version,IEnumerable<string> skills,IEnumerable<string> cards,IEnumerable<string> buffs,IEnumerable<string> equipment)
             :this(career,version,skills,cards,buffs,Array.Empty<string>(),Array.Empty<string>())
         {Equipment=Freeze(equipment);}
+    }
+
+    /// <summary>Limits on the current actor's battle buff. An absent buff returns zero.</summary>
+    public interface ICareerBuffLimits
+    {
+        int BuffCap(string definition);
+        /// <summary>Reduce the live cap to at least minimum and clamp excess stacks. Returns the effective cap.</summary>
+        int ReduceBuffCap(string definition,int amount,int minimum=1);
     }
 
     /// <summary>Live only during its original, local native callback. Targeted commands reuse the native script executor.</summary>

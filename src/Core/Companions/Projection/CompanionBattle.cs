@@ -111,11 +111,10 @@ namespace Aura.Core.Companions
             if(ReferenceEquals(network,transport))return;
             if(network!=null)throw new InvalidOperationException("Companion actions already have a transport.");
             collections=collection;cards=cardService;network=transport;log=write;authority=new SessionAccess(scopes,"Core/Companions","Battle",write);
-            collection.BirthInventory=BirthInventory;
+            collection.BirthInventory=BirthInventory;collection.RestorePending=RestorePendingDraw;
             commandPrefix=authority.Provider.Value+"/";sender=network.Bind(authority);
             RegisterCommand<DeployRequest>("Deploy",CheckDeploy,StageDeploy);
             RegisterCommand<EffectRequest>("CompanionCard",CheckEffect,StageEffect);
-            RegisterCommand<WithdrawRequest>("Withdraw",CheckWithdrawal,StageWithdrawal);
             RegisterSetOwners();
             RegisterSchoolSurvey();
             RegisterCommand<GrowthSeat>("GrowthSeat",CheckGrowthSeat,StageGrowthSeat);
@@ -158,7 +157,7 @@ namespace Aura.Core.Companions
         {
             CloseIntentPlayers(s);CloseIntentWrites(s);CloseSchool(s);
             foreach(var k in cardTargets.Keys.Where(k=>k.Battle.Equals(s)).ToArray())cardTargets.Remove(k);
-            if(s.Kind==ScopeKind.Adventure){saves.Remove(s);return;}
+            if(s.Kind==ScopeKind.Adventure){pinnedTeams.RemoveWhere(k=>k.Scope.Equals(s));saves.Remove(s);return;}
             if(s.Kind!=ScopeKind.Battle)return;
             ClearSetOwners(s);
             ClearRoleBattle(s);
@@ -194,8 +193,10 @@ namespace Aura.Core.Companions
             if(adventure.Kind!=ScopeKind.Adventure||!scopes.IsLive(adventure))return Fail<string>(CoreErrorCode.ScopeClosed,"A live adventure is required.");
             if(scopes.IsAuthority)
             {
+                var host=network?.CurrentMembership.HostMember;
+                if(!Named(host))return Fail<string>(CoreErrorCode.SourceUnavailable,"正在等待房主存档身份。");
                 var save=GameSaveManager.GetNowSave();if(save!=null&&Named(save.Name)&&Named(save.CreatedTime))
-                    return Result<string>.Success(Hash(network?.CurrentMembership.HostMember??"",save.Name,save.CreatedTime));
+                    return Result<string>.Success(Hash(host!,save.Name,save.CreatedTime));
             }
             return saves.TryGetValue(adventure,out var key)?Result<string>.Success(key):Fail<string>(CoreErrorCode.SourceUnavailable,"The authoritative save identity is not available.");
         }
@@ -214,7 +215,7 @@ namespace Aura.Core.Companions
             room=m.Connected?m.RoomId:"";roomGeneration=m.Generation;nextScan=0;
             if(m.Connected&&m.IsHost)
                 foreach(var a in actors.Values.Where(a=>a.Data.ControlSlots>0&&!m.Members.Contains(a.Data.Controller)))
-                {ClearControlMarker(a);a.Data.ControlSlots=0;a.Data.ControlOrigin="";a.Data.Controller=a.Data.Owner;a.Data.Side=a.Data.Team;a.Data.Sequence++;if(a.Model!=null)ReviewIntent(a.Model);dirty=true;}
+                {ClearControlMarker(a);a.Data.ControlSlots=0;a.Data.ControlOrigin="";a.Data.Controller=a.Data.Owner;a.Data.Side=a.Data.Team;a.Data.Sequence++;ObserveUnit(a,"Restored");if(a.Model!=null)ReviewIntent(a.Model);dirty=true;}
         }
         private void ScopeChanged(ScopeChange c)
         {if(c.Kind==ScopeChangeKind.Opened&&c.Scope.Kind==ScopeKind.Battle)CaptureEntry(c);}
@@ -234,6 +235,8 @@ namespace Aura.Core.Companions
             foreach(var rule in developmentRules.Values.Select(r=>r.Registration).Where(r=>r.Rule.Kind==CompanionRuleKind.Deployment))
             {
                 string collection=rule.Rule.Collection;
+                var pinned=PinRoster(adventure,collection,save.Value);
+                if(!pinned.IsSuccess){entryUnavailable[battle]=pinned.Error;continue;}
                 var file=collections!.DevelopmentFile(authority,collection,false);
                 // Selection, training and all equipment must come from the same original document revision.
                 var load=!file.IsSuccess?Result<CompanionLoadout>.Failure(file.Error):file.Value.ReadDevelopment(collection,doc=>
@@ -247,8 +250,12 @@ namespace Aura.Core.Companions
                     return selectedLoadout;
                 });
                 baselines[(battle,collection,rule.Id)]=(owner,load);
-                if(load.IsSuccess)log("event=companion.entry-loadout battle="+battle.InstanceId+" owner="+owner.Id+" individual="+load.Value.Individual+" fingerprint="+load.Value.Fingerprint);
-                else log("event=companion.entry-unavailable battle="+battle.InstanceId+" owner="+owner.Id+" rule="+rule.Id+" reason="+load.Error.Message);
+                if(load.IsSuccess)Diag.For(log, "companion.entry-loadout")?.Write(
+                    ("battle", battle.InstanceId), ("owner", owner.Id), ("individual", load.Value.Individual),
+                    ("fingerprint", load.Value.Fingerprint));
+                else Diag.For(log, "companion.entry-unavailable")?.Write(
+                    ("battle", battle.InstanceId), ("owner", owner.Id), ("rule", rule.Id),
+                    ("reason", load.Error.Message));
             }
             try{JoinForGrowth(battle,save.Value,owner.Id);}catch(Exception e){GrowthIssue(e);}
         }
@@ -286,11 +293,11 @@ namespace Aura.Core.Companions
         }
         private void Install(ScopeRef battle,CombatUnitRef unit,WireUnit data)
         {
-            if(actors.TryGetValue((battle,unit.InstanceId),out var previous)&&Same(previous.Unit,unit)&&previous.Data.Token==data.Token){previous.Data=data;return;}
+            if(actors.TryGetValue((battle,unit.InstanceId),out var previous)&&Same(previous.Unit,unit)&&previous.Data.Token==data.Token){bool changed=previous.Data.Controller!=data.Controller||previous.Data.Side!=data.Side;previous.Data=data;if(changed)ObserveUnit(previous,data.ControlSlots==0?"Restored":"Control");return;}
             previous?.Borrowed?.Restore(false);
             var actor=new Actor{Unit=unit,Data=data};
             if(native is NativeCompanions n&&n.TryUnit(data.Native,out var model))actor.Model=model;
-            actors[(battle,unit.InstanceId)]=actor;dirty=true;
+            actors[(battle,unit.InstanceId)]=actor;ObserveUnit(actor,"Joined");dirty=true;
         }
         private Result<StepId> StageChange(SessionAccess actor,IStagingContext stage,CombatUnitRef unit,string action,Func<Actor,Result<Unit>> validate,Action<Actor> execute)
         {

@@ -65,6 +65,7 @@ namespace Aura.Core.Companions.Collection
             }
             catch(Exception ex){return Fail<Unit>(CoreErrorCode.NeedsReconciliation,ex.GetBaseException().Message);}
         }
+        internal Action<string,JObject,long,string?>? RestorePending;
         private JObject Empty(string collection)=>new JObject{["collection"]=collection,["player"]=player.Id,["attempts"]=new JObject(),["individuals"]=new JObject()};
         private Result<ISystemFileSession> Open(string collection,bool write,bool create)
         {
@@ -130,7 +131,8 @@ namespace Aura.Core.Companions.Collection
             try
             {
                 var doc=Decode(collection,opened.Value);if(!doc.IsSuccess)return Result<CaptureFileEvidence>.Failure(doc.Error);
-                var body=doc.Value.Body;var attempts=(JObject)body["attempts"]!;var individuals=(JObject)body["individuals"]!;var row=attempts[capture] as JObject;
+                var body=doc.Value.Body;RestorePending?.Invoke(collection,body,doc.Value.Revision,null);
+                var attempts=(JObject)body["attempts"]!;var individuals=(JObject)body["individuals"]!;var row=attempts[capture] as JObject;
                 string individual=Key(player.Id,collection,capture);bool already=false;
                 if(row!=null)
                 {
@@ -164,6 +166,7 @@ namespace Aura.Core.Companions.Collection
                     if(!saved.IsSuccess)return Result<CaptureFileEvidence>.Failure(saved.Error);
                 }
             }
+            catch(Exception e){return Fail<CaptureFileEvidence>(CoreErrorCode.NeedsReconciliation,e.GetBaseException().Message);}
             finally{files.CloseSystemFile(opened.Value,DirtyFilePolicy.Discard);}
             return Evidence(collection,capture);
         }

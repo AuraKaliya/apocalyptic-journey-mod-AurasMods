@@ -44,6 +44,12 @@ namespace Aura.Core.Api.Adventure.Modes
         {Slot=slot;PlayerMayChoose=playerMayChoose;Required=required;DefaultOption=defaultOption;DrawIfUnselected=drawIfUnselected;Behavior=behavior;
          Options=Array.AsReadOnly((options??Array.Empty<StartOption>()).ToArray());}
     }
+    public sealed class LegacyModeSave
+    {
+        public string NamePrefix {get;}
+        public string Marker {get;}
+        public LegacyModeSave(string namePrefix,string marker){NamePrefix=namePrefix;Marker=marker;}
+    }
     public sealed partial class ModeSpec
     {
         public string LocalId {get;}
@@ -52,6 +58,21 @@ namespace Aura.Core.Api.Adventure.Modes
         public IReadOnlyList<ModeSectionSpec> Sections {get;}
         public IReadOnlyList<StartField> StartFields {get;}
         public ModeRoute? Route {get;}
+        public LegacyModeSave? LegacySave {get;private set;}
+        public ModeSpec WithLegacySave(LegacyModeSave legacy){var copy=(ModeSpec)MemberwiseClone();copy.LegacySave=legacy;return copy;}
+        /// <summary>Explicit opt-ins for provider-owned map controls. Empty leaves optional extensions hidden.</summary>
+        public IReadOnlyList<string> MapFeatures {get;private set;}=Array.Empty<string>();
+        public string EvacuationIcon {get;private set;}="";
+        public ModeSpec WithMapControls(IEnumerable<string> features,string evacuationIcon="")
+        {
+            var copy=(ModeSpec)MemberwiseClone();
+            copy.MapFeatures=Array.AsReadOnly(features.Distinct(StringComparer.Ordinal).OrderBy(f=>f,StringComparer.Ordinal).ToArray());
+            copy.EvacuationIcon=evacuationIcon??"";
+            return copy;
+        }
+        public int MenuOrder {get;private set;}=100;
+        public ModeSpec WithMenuOrder(int order)
+        {var copy=(ModeSpec)MemberwiseClone();copy.MenuOrder=order;return copy;}
         public OpeningPreparation? Preparation { get; private set; }
         public ModeSpec WithPreparation(OpeningPreparation rules)
         {var copy=(ModeSpec)MemberwiseClone();copy.Preparation=rules;return copy;}
@@ -64,8 +85,9 @@ namespace Aura.Core.Api.Adventure.Modes
         [RegistrationConstructor]
         private ModeSpec(string localId,string title,string baseMode,IEnumerable<ModeSectionSpec> sections,
             IEnumerable<StartField>? startFields,ModeRoute? route,OpeningPreparation? preparation,ModeBattleRules? battleRules,
-            ModeExpedition? expedition) : this(localId,title,baseMode,sections,startFields,route)
-        {Preparation=preparation;BattleRules=battleRules;Expedition=expedition;}
+            ModeExpedition? expedition,int? menuOrder=null,LegacyModeSave? legacySave=null,IEnumerable<string>? mapFeatures=null,string? evacuationIcon=null) : this(localId,title,baseMode,sections,startFields,route)
+        {Preparation=preparation;BattleRules=battleRules;Expedition=expedition;MenuOrder=menuOrder??100;LegacySave=legacySave;
+         MapFeatures=Array.AsReadOnly((mapFeatures??Array.Empty<string>()).ToArray());EvacuationIcon=evacuationIcon??"";}
     }
     public sealed partial class ModePlan
     {
@@ -73,7 +95,10 @@ namespace Aura.Core.Api.Adventure.Modes
         public string Provider {get;}
         public ModeSpec Spec {get;}
         public Revision Revision {get;}
-        internal ModePlan(string id,string provider,ModeSpec spec,Revision revision){ModeId=id;Provider=provider;Spec=spec;Revision=revision;}
+        /// <summary>The original host or another MOD owns preparation and departure for this unregistered mode.</summary>
+        public bool IsExternal {get;}
+        internal ModePlan(string id,string provider,ModeSpec spec,Revision revision,bool external=false)
+        {ModeId=id;Provider=provider;Spec=spec;Revision=revision;IsExternal=external;}
         public ModeSectionSpec Section(ModeSection section)=>Spec.Sections.FirstOrDefault(s=>s.Section==section)??new ModeSectionSpec(section,ModeBehavior.Inherit);
     }
     public sealed class StartOptionSnapshot

@@ -56,7 +56,14 @@ internal sealed partial class FamiliarSelectionService
         if(choice.Training==null)return;
         foreach(var binding in openingBindings.Values.OrderBy(v=>v.Key,StringComparer.Ordinal))
         {
-            if(!choice.Training.TryGetValue(binding.Spec.Plan,out string signature)||!sourceHistory.TryGetValue(signature,out var catalog))continue;
+            if(!choice.Training.TryGetValue(binding.Spec.Plan,out string signature))continue;
+            if(!sourceHistory.TryGetValue(signature,out var catalog))
+            {
+                if(trainingStore==null||!host.HasLocalPlayer||OwnProfile is not string profile)continue;
+                var restored=trainingStore.Read(host.LocalPlayer,profile,binding.Spec.Plan,(doc,_)=>ReadRules(doc,binding.Spec.Plan,signature));
+                if(!restored.IsSuccess){Report(receiver.Member,"opening "+binding.Key+" "+restored.Error.Message);continue;}
+                catalog=restored.Value;
+            }
             receiver.OriginalTraining.Add(binding);
             bool card=binding.Spec.Benefit is FamiliarOpeningBenefit.Generate or FamiliarOpeningBenefit.GenerateTagged;
             var names=binding.Spec.Options.Where(v=>v.Benefit==FamiliarPersonalBenefit.Status).Select(v=>v.Definition);
@@ -129,6 +136,7 @@ internal sealed partial class FamiliarSelectionService
             var original=FamiliarTrainingStore.ReadRun(doc,choice.Operation)??throw new InvalidDataException("本人原冒险的使魔快照不存在。");
             var b=original["original"]?.ToObject<FamiliarBody>()??throw new InvalidDataException("本人期初培养状态缺失。");
             if((string?)original["raw"]!=choice.Partner||(string?)original["signature"]!=signature)throw new InvalidDataException("本人入场来源与当前准入不匹配。");
+            b.Validate(ReadRules(doc,plan,signature));
             return new TrainingLoadout{Run=choice.Run,Choice=choice.Operation,Player=host.LocalPlayer.Id,Profile=profile,Partner=choice.Partner,Catalog=plan,Signature=signature,
                 Level=b.Level,Rebirth=b.Rebirth,Aptitude=b.Aptitude,Growth=b.Growth.ToArray(),Final=b.Final};
         });

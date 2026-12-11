@@ -113,7 +113,17 @@ internal sealed partial class CompanionProjectionService
             if(pools.Any(p=>p.Id==pi))throw new InvalidDataException("祈愿池身份重复。");
             pools.Add(new EquipmentDrawPool(pi,DrawName(pool),sets));
         }
-        c.Registration=new EquipmentDrawRegistration(id,++ruleRevision,spec,pieces,pools,costs,yields,refund);return c;
+        c.Registration=new EquipmentDrawRegistration(id,++ruleRevision,spec,pieces,pools,costs,yields,refund);
+        var descriptions=new List<EquipmentThreshold>();
+        foreach(var set in List(doc["sets"],1,128))
+            foreach(var bonus in (set["bonuses"] as JArray??new JArray()).OfType<JObject>())
+                if(int.TryParse(bonus["requiredPieces"]?.ToString(),out int count)&&count>0)
+                {
+                    var labels=bonus["description"] as JObject;
+                    descriptions.Add(new EquipmentThreshold(DrawKey(set["id"]),count,labels?["zh-Hans"]?.ToString()??labels?["en"]?.ToString()??""));
+                }
+        c.Registration.Thresholds=descriptions.AsReadOnly();
+        return c;
     }
     private Result<EquipmentDrawRegistration> SaveDraw(SessionAccess actor,EquipmentDrawDefinition spec,EquipmentDrawRegistration? prior)
     {

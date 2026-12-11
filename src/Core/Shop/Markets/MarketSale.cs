@@ -223,7 +223,7 @@ internal sealed class MarketSale
         if(After(role))return;
         var item=Before(role);
         if(!Stored(role,Location).Remove(item))throw new InvalidDataException("原实物无法按已核准的移出回执恢复。");
-        if(Unequip)Stored(role,"WithoutArmedRelicList").Add(item);else role.enchasedDict.Remove(Physical);
+        if(Unequip)Stored(role,"WithoutArmedRelicList").Add(item);else NativeEnchantmentBindings.ForgetMapping(role,Physical);
         if(!After(role))throw new InvalidDataException("原装卸位置仍需核对。");
     }
     internal static int Money(JToken r)=>r["money"]?.Type==JTokenType.Integer?(int)r["money"]!:throw new InvalidDataException("保存的金币字段无法读取。");

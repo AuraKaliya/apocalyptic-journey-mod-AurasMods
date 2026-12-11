@@ -74,7 +74,7 @@ namespace Aura.Core.Combat.Careers
             {
                 var valid=AdmitOverflow(scope,permit.Member,input);
                 if(valid.IsSuccess){overflowAdmissions[(scope,input.Id)]=input;ApplyOnOwner(scope,permit,body,input,permit.To,input.Requested);}
-                else log("event=field.overflow-declined original="+input.Id+" reason="+valid.Error.Message);
+                else Diag.For(log, "field.overflow-declined")?.Write(("original", input.Id), ("reason", valid.Error.Message));
                 return;
             }
             pendingOverflows[(scope,input.Id)]=new PendingOverflow{Input=input,Permit=permit,Body=body};
@@ -99,7 +99,7 @@ namespace Aura.Core.Combat.Careers
                 if(result.Value.Status==OperationStatus.Accepted)continue;
                 pendingOverflows.Remove(item.Key);
                 if(result.Value.Status!=OperationStatus.Committed)
-                {log("event=field.overflow-declined original="+input.Id+" reason="+result.Value.Status);continue;}
+                {Diag.For(log, "field.overflow-declined")?.Write(("original", input.Id), ("reason", result.Value.Status));continue;}
                 var fight=FightManager.Instance;
                 if(fight==null||!Living(fight,job.Body)||!MatchesFieldBody(scope,job.Permit,job.Body)||!IsLocalBuffOwner(job.Body))
                 {input.Outcome="OriginalTargetUnavailable";CompleteOwnerWrite(scope,input);continue;}

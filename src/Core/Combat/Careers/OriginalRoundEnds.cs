@@ -130,7 +130,7 @@ internal sealed partial class CareerRuleService
             if(!service.peerEnds.TryAdd((w.Scope,fact.Id),fact))return;
             service.network.ProjectionsChanged();
         }
-        catch(Exception e){service.log("event=buff.original-round-pending reason="+e.GetBaseException().Message);}
+        catch(Exception e){Diag.For(service.log, "buff.original-round-pending")?.Write(("reason", e.GetBaseException()));}
     }
     private IReadOnlyDictionary<string,string> PublishRoundEnds(ScopeRef scope,string member)
     {
@@ -189,7 +189,7 @@ internal sealed partial class CareerRuleService
                 var held=source.Held;
                 if(!fight.statuses.TryGetValue(e.Target,out var body)||!ReferenceEquals(body,held.Unit)||!Living(fight,body)||
                     !IsLocalBuffOwner(body)||!ReferenceEquals(body.GetBuff(held.Rule.Buff)?.scriptExecutor,held.Script))
-                {log("event=buff.original-round-closed operation="+e.Id+" unit="+e.Target);continue;}
+                {Diag.For(log, "buff.original-round-closed")?.Write(("operation", e.Id), ("unit", e.Target));continue;}
                 var previous=deliveringRound;int oldStacks=deliveringStacks;
                 try{deliveringRound=held;deliveringStacks=source.Stacks;ConsumeRoundBuff(held);}
                 finally{deliveringRound=previous;deliveringStacks=oldStacks;}

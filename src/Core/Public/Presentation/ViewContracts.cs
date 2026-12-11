@@ -1,4 +1,5 @@
 using System;
+using Aura.Core.Api.GUI;
 using System.Collections.Generic;
 using System.Linq;
 using Aura.Core.Api.Hosting;
@@ -6,8 +7,8 @@ using Aura.Core.Api.Operations;
 
 namespace Aura.Core.Api.Presentation
 {
-    public enum ViewSurface { Menu, Settings, BattleHud, Codex, Overlay, Lobby, BattleRewards, RewardChoice, Shop, Vault, Rest, Map, MapTopBar }
-    public enum ComponentKind { Column, Row, Text, Button, Input, Progress, Image, Scroll, Audio, Hidden, PixelCanvas, Slider, Bitmap, Diagram }
+    public enum ViewSurface { Menu, Settings, BattleHud, Codex, Overlay, Lobby, BattleRewards, RewardChoice, Shop, Vault, Rest, Map, MapTopBar, SettingsPage, SettingsDetail, FloatingDetail }
+    public enum ComponentKind { Column, Row, Text, Button, Input, Progress, Image, Scroll, Audio, Hidden, PixelCanvas, Slider, Bitmap, Diagram, Prefab, SettingsColumns, Search, ConfirmedInput, SplitColumns, NativePortrait }
 
     /// <summary>Unity-style normalized anchors and pixel offsets in the requested native or custom container.</summary>
     public readonly struct ViewRect
@@ -63,14 +64,44 @@ namespace Aura.Core.Api.Presentation
         public ViewTheme Theme { get; }
         public ViewId? Replaces { get; }
         public int Priority { get; }
+        public GuiTheme? Style { get; }
+        public GuiWindowKind WindowKind { get; }
+        public string? BackKey { get; }
+        public ViewDefinition(string id,string version,ScopeKind lifetime,MountSpec mount,GuiTheme style,GuiWindowKind window,string? backKey=null)
+            : this(id,version,lifetime,mount,style.Palette,capturesInput:window is GuiWindowKind.Modal or GuiWindowKind.Page or GuiWindowKind.Inspector or GuiWindowKind.MapWindow)
+        { Style=style;WindowKind=window;BackKey=backKey; }
         public bool CapturesInput { get; }
         public ViewDefinition(string id,string version,ScopeKind lifetime,MountSpec mount,ViewTheme? theme=null,ViewId? replaces=null,int priority=0,bool capturesInput=false)
-        { Id=id; Version=version; Lifetime=lifetime; Mount=mount; Theme=theme??new ViewTheme(); Replaces=replaces; Priority=priority; CapturesInput=capturesInput; }
+        { Id=id; Version=version; Lifetime=lifetime; Mount=mount; Theme=theme??new ViewTheme(); Replaces=replaces; Priority=priority; CapturesInput=capturesInput;WindowKind=capturesInput?GuiWindowKind.Modal:GuiWindowKind.Native; }
     }
 
     /// <summary>Stable keys identify controls through a redraw. A button dispatches its own key with its binding generation.</summary>
     public sealed class ViewComponent
     {
+        /// <summary>Optional read-only detail. The anchor keeps its normal action and focus.</summary>
+        public HoverTable? Hover { get; private set; }
+        /// <summary>Returns a new declaration. Refresh with the same key to replace the table under a stationary pointer.</summary>
+        public ViewComponent WithHoverTable(HoverTable table)
+        {
+            if(Kind is not (ComponentKind.Button or ComponentKind.Text or ComponentKind.Image)||PickupDeadline.HasValue)
+                throw new InvalidOperationException("Use an ordinary button, text or image as the hover anchor.");
+            var copy=(ViewComponent)MemberwiseClone();
+            copy.Hover=table??throw new ArgumentNullException(nameof(table));
+            return copy;
+        }
+
+        /// <summary>Absolute display deadline. The gameplay authority always validates the claim independently.</summary>
+        public long? PickupDeadline { get; private set; }
+        public static ViewComponent TimedPickup(string key,string resource,long dueUnixMilliseconds,string label)
+        {
+            if(dueUnixMilliseconds<=0||string.IsNullOrWhiteSpace(label))throw new ArgumentException("Invalid pickup.");
+            return new ViewComponent(key,ComponentKind.Button,label,resource:resource){PickupDeadline=dueUnixMilliseconds};
+        }
+        public GuiTemplate? Template { get; }
+        public IReadOnlyList<string> Values { get; }=Array.Empty<string>();
+        internal ViewComponent(string key,GuiTemplate template,string fallback,string[] values)
+            : this(key,ComponentKind.Prefab,fallback,enabled:false)
+        { Template=template;Values=Array.AsReadOnly(values.ToArray()); }
         public string Key { get; }
         public ComponentKind Kind { get; }
         public string Text { get; }

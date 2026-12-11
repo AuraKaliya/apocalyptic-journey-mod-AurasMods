@@ -52,7 +52,7 @@ namespace Aura.Core.Adventure.Modes
                 h.actionNumbers[actor]=(unit,sequence);h.localRounds[(actor,sequence)]=seen;
                 if(h.pendingLoss.TryGetValue((actor,sequence),out var order))h.ApplyPrivateLoss(order);
             }
-            catch(Exception ex){h.World.Log("event=mode.encounter-card-unverified actor="+actor+" reason="+ex.GetBaseException().Message);}
+            catch(Exception ex){Diag.For(h.World.Log, "mode.encounter-card-unverified")?.Write(("actor", actor), ("reason", ex.GetBaseException()));}
         }
         private void SchedulePrivateRemoval(ScriptExecutor executor,int amount)
         {
@@ -104,9 +104,13 @@ namespace Aura.Core.Adventure.Modes
                     if(native.BurnEncounterCard(id,slot.Zone))applied++;
                 }
                 cards.RefreshCosts();
-                World.Log("event=mode.encounter-cards owner="+World.LocalMember+" operation="+order.Operation+" selected="+targets.Length+" removed="+applied);
+                Diag.For(World.Log, "mode.encounter-cards")?.Write(
+                    ("owner", World.LocalMember), ("operation", order.Operation), ("selected", targets.Length),
+                    ("removed", applied));
             }
-            catch(Exception ex){World.Log("event=mode.encounter-card-unverified owner="+World.LocalMember+" operation="+order.Operation+" removed="+applied+" reason="+ex.GetBaseException().Message);}
+            catch(Exception ex){Diag.For(World.Log, "mode.encounter-card-unverified")?.Write(
+                ("owner", World.LocalMember), ("operation", order.Operation), ("removed", applied),
+                ("reason", ex.GetBaseException()));}
         }
         internal void ReleasePrivateCards(ScopeRef battle)
         {if(lossBattle.Equals(battle)){lossBattle=null;ResetPrivateCards();}}

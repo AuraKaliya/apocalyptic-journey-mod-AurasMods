@@ -64,7 +64,7 @@ internal sealed partial class FamiliarSelectionService
                 if(benefits.OpeningBuffMatches(original,id,source))
                     levels.Add(id,new HitLevel{Source=source,Level=Math.Max(0,original.GetBuff(id)?.buffConfig?.Level??0)});
             }
-            catch(Exception e){log("event=familiar.hit-source-unavailable status="+id+" reason="+e.GetBaseException().Message);}
+            catch(Exception e){Diag.For(log, "familiar.hit-source-unavailable")?.Write(("status", id), ("reason", e.GetBaseException()));}
         }
         return levels;
     }

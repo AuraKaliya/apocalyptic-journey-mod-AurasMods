@@ -85,7 +85,9 @@ internal sealed partial class FamiliarSelectionService
                     body.Earn(rule.Plan.VictoryExperience,rule);FamiliarTrainingStore.Put(doc,body);
                 });
                 if(!result.IsSuccess)TrainingProblem(result.Error.Message);
-                else log("event=familiar.victory-credited player="+player+" original="+w.Encounter+" partner="+w.Partner+" operation="+w.Id);
+                else Diag.For(log, "familiar.victory-credited")?.Write(
+                    ("player", player), ("original", w.Encounter), ("partner", w.Partner),
+                    ("operation", w.Id));
             }
         }
     }

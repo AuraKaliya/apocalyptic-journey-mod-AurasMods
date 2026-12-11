@@ -48,7 +48,9 @@ namespace Aura.Core.Rewards
                 var result = reward.Surface.Replace(new[] {new RowMutation(null,row)});
                 if (!result.IsSuccess) throw new InvalidOperationException(result.Error.Message);
                 reward.Rows.Add(row); reward.Version++;
-                Log($"event=reward.appended scope={reward.Scope.InstanceId} entry={row.Id} provider={row.Provider} pool={item.PoolId} operation={stage.Operation}");
+                Diag.For(Log, "reward.appended")?.Write(
+                    ("scope", reward.Scope.InstanceId), ("entry", row.Id), ("provider", row.Provider),
+                    ("pool", item.PoolId), ("operation", stage.Operation));
             });
         }
         private Result<StepId> StageClaim(SessionAccess access,IStagingContext stage,RewardClaim claim)
@@ -120,7 +122,9 @@ namespace Aura.Core.Rewards
                 {
                     row.LastDrawFailure = next.Error.Message;
                     Failure(reward,"refresh",next.Error);
-                    Log($"event=reward.refresh-consumed scope={reward.Scope.InstanceId} entry={row.Id} remaining={row.Refreshes} operation={stage.Operation}");
+                    Diag.For(Log, "reward.refresh-consumed")?.Write(
+                        ("scope", reward.Scope.InstanceId), ("entry", row.Id), ("remaining", row.Refreshes),
+                        ("operation", stage.Operation));
                 }
             });
         }

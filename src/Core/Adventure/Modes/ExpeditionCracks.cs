@@ -65,7 +65,9 @@ internal sealed partial class NativeModes
             physical.Vars[CounterValue]=(state.Count>=rule.Threshold?0:state.Count).ToString();
             affixDirty=true;
         }
-        World.Log("event=mode.expedition-card-play scope="+scope.InstanceId+" play="+play+" player="+owner.Id+" card="+instance+" count="+state.Count);
+        Diag.For(World.Log, "mode.expedition-card-play")?.Write(
+            ("scope", scope.InstanceId), ("play", play), ("player", owner.Id),
+            ("card", instance), ("count", state.Count));
     }
     private Crack? CurrentCrack(string? physical)=>physical!=null&&crackScope.HasValue&&World.EncounterBattle.Equals(crackScope)&&
         FightManager.Instance?.IsFake==false&&cracks.TryGetValue(physical,out var state)&&state.Count>=state.Rule.Threshold?state:null;

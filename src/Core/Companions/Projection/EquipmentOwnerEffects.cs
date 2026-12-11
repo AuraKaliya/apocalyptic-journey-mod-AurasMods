@@ -136,7 +136,7 @@ internal sealed partial class CompanionProjectionService
                 !ReferenceEquals(RoleBody(hit.Victim),saved.Original)||!Alive(saved.Original)||
                 visible.IsSuccess&&!visible.Value.Units.Any(u=>Same(u.Unit,saved.Target)))
             {
-                state.Unbound.Remove(pair.Key);log("event=equipment.hit-original-lost original="+hit.Operation+" step="+hit.Step);continue;
+                state.Unbound.Remove(pair.Key);Diag.For(log, "equipment.hit-original-lost")?.Write(("original", hit.Operation), ("step", hit.Step));continue;
             }
             if(!visible.IsSuccess)continue;
             string birth=OriginalTargetStamp(actor,saved.Original);
@@ -185,7 +185,7 @@ internal sealed partial class CompanionProjectionService
             requested.Any(r=>r.Room==room&&r.Membership==roomGeneration&&!state.Results.ContainsKey(r.Id))&&DateTime.UtcNow.Ticks<until)yield return null;
         foreach(var req in requested.Where(r=>!state.Results.ContainsKey(r.Id)))
         {
-            state.Expired.Add(req.Id);log("event=equipment.owner-prelude-unavailable unit="+req.Unit+" batch="+batch+" original="+req.Id);
+            state.Expired.Add(req.Id);Diag.For(log, "equipment.owner-prelude-unavailable")?.Write(("unit", req.Unit), ("batch", batch), ("original", req.Id));
         }
         network?.ProjectionsChanged();
     }
@@ -224,7 +224,7 @@ internal sealed partial class CompanionProjectionService
         if(state.Tickets.TryGetValue(id,out var ticket))
         {
             var result=sender!.GetNetworkResult(ticket);if(!result.IsSuccess||result.Value.Status==OperationStatus.Accepted)return;
-            if(result.Value.Status!=OperationStatus.Committed)log("event=equipment.owner-rejected original="+id+" reason="+result.Value.Error?.Message);
+            if(result.Value.Status!=OperationStatus.Committed)Diag.For(log, "equipment.owner-rejected")?.Write(("original", id), ("reason", result.Value.Error?.Message));
             else
             {
                 state.AwaitingProjection.TryGetValue(token,out long observed);

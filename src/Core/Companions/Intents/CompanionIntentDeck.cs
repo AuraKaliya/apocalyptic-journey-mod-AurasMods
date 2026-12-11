@@ -53,7 +53,7 @@ internal sealed partial class CompanionProjectionService
         if(actor.Data.School is TrainingOffer study)
         {
             deck.Passive=current?.School.Term==PassiveTerm(study)?current.Passive:DeployedPassive(actor);
-            if(deck.Passive==null){log("event=companion.training-source-unavailable original="+actor.Data.Token+" passive="+study.Passive);return false;}
+            if(deck.Passive==null){Diag.For(log, "companion.training-source-unavailable")?.Write(("original", actor.Data.Token), ("passive", study.Passive));return false;}
             deck.School.Term=PassiveTerm(study);
         }
         var choices=profile.PveAttack.Concat(profile.PveDefense).Concat(profile.FallbackAttack).Concat(profile.FallbackDefense)
@@ -68,12 +68,12 @@ internal sealed partial class CompanionProjectionService
                 deck.ById.Add(id,entry);deck.Physical.Add(entry.Physical,entry);roots.Add(Hash(id,definition.Origin.Id,
                     definition.Origin.Definition.Source.Sha256,entry.DonorSource,entry.AdapterSource));
             }
-            catch(Exception e){log("event=companion.intent-source-unavailable unit="+unit.InstanceId+" intent="+id+" reason="+e.GetBaseException().Message);}
+            catch(Exception e){Diag.For(log, "companion.intent-source-unavailable")?.Write(("unit", unit.InstanceId), ("intent", id), ("reason", e.GetBaseException()));}
         }
-        if(deck.ById.Count==0)log("event=companion.intent-absent unit="+unit.InstanceId+" profile="+profile.Id);
+        if(deck.ById.Count==0)Diag.For(log, "companion.intent-absent")?.Write(("unit", unit.InstanceId), ("profile", profile.Id));
         string topology=Hash(roots.ToArray());
         if(!scopes.IsAuthority&&actor.Data.IntentDeckSource.Length!=0&&actor.Data.IntentDeckSource!=topology)
-        {log("event=companion.intent-deck-unavailable unit="+unit.InstanceId+" reason=OriginalPublishedDeck");return false;}
+        {Diag.For(log, "companion.intent-deck-unavailable")?.Write(("unit", unit.InstanceId), ("reason", "OriginalPublishedDeck"));return false;}
         deck.Topology=topology;
         if(scopes.IsAuthority){actor.Data.IntentDeckSource=topology;dirty=true;}
         // The full deck is installed only after every bound physical entry is ready.

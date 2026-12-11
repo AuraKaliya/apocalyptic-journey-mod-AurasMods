@@ -28,11 +28,13 @@ namespace Aura.Core.Presentation.Media
             if(prior==null)definitions.Add(id,prior=next);
             else if(prior.Signature!=next.Signature){foreach(var holder in prior.Holders)next.Holders.Add(holder);definitions[id]=prior=next;}
             if(prior.Holders.Add(actor))actor.OnClose(()=>Remove(actor,id));
+            if(spec.Slot==PresentationSlot.GuiEntryIcon||replacement!=null)GuiIconsChanged();
             optionsCache.Clear();dirty=true;signals?.RefreshBindings();return Result<string>.Success(id);
         }
         private void Remove(SessionAccess actor,string id)
         {
-            if(definitions.TryGetValue(id,out var row)&&row.Holders.Remove(actor)&&row.Holders.Count==0)definitions.Remove(id);
+            if(definitions.TryGetValue(id,out var row)&&row.Holders.Remove(actor)&&row.Holders.Count==0)
+            {definitions.Remove(id);if(row.Spec.Slot==PresentationSlot.GuiEntryIcon)GuiIconsChanged();}
             optionsCache.Clear();dirty=true;signals?.RefreshBindings();
         }
         private sealed partial class Api:IPresentationApi,IRegisteredPresentationSubjects,IRouteStoryPresentation,ICardMaterialApi
@@ -100,7 +102,7 @@ namespace Aura.Core.Presentation.Media
                 string target="media/"+Key(request.Operation,request.Step);
                 return world.operations.StageMemory(actor,child,target,()=>actor.CheckRead(request.Scope),()=>{},()=>{
                     var result=world.Begin(actor,request,true);
-                    if(!result.IsSuccess)world.log("event=presentation.child-unavailable op="+request.Operation+" reason="+result.Error.Message);});
+                    if(!result.IsSuccess)Diag.For(world.log, "presentation.child-unavailable")?.Write(("operation", request.Operation), ("reason", result.Error.Message));});
             }
             public Result<IDisposable> ObservePlayback(string playbackId,Action<PresentationReceipt> listener)
             {

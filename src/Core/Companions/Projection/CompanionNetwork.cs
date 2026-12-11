@@ -25,14 +25,26 @@ namespace Aura.Core.Companions
         private readonly Dictionary<(ScopeRef,string),NetworkTicket> reportTickets=new Dictionary<(ScopeRef,string),NetworkTicket>();
         private readonly Dictionary<(ScopeRef,string),ActionWire> witnesses=new Dictionary<(ScopeRef,string),ActionWire>();
         private readonly Dictionary<(ScopeRef,string),long> reportExpiry=new Dictionary<(ScopeRef,string),long>();
+        internal Action<ScopeRef,string,string,string,string,string,string,string,string>? Interaction;
+        private void ObserveAction(ScopeRef scope,ActionWire action)=>Interaction?.Invoke(scope,action.Id,action.Skipped?"Skipped":"Action",
+            action.Card,action.Target,action.Owner,action.Controller,action.Executor,action.Native);
+        private void ObserveUnit(Actor actor,string kind)
+        {
+            var d=actor.Data;
+            Interaction?.Invoke(actor.Unit.Battle,d.Token+"/"+Invariant(d.Sequence),kind,d.Definition,d.Side.ToString(),d.Owner,d.Controller,"",d.Native);
+        }
         private void RecordAction(Actor actor,CompanionActionFact f,long sequence)
         {
             var w=new ActionWire{Id=f.ActionId,Native=f.Unit.InstanceId,Token=actor.Data.Token,Owner=f.OriginalOwner?.Id??"",Controller=f.Controller?.Id??"",Individual=f.Individual??"",
                 Card=f.CardDefinition,Target=f.Target??"",Executor=f.Executor,Slot=sequence,Team=f.OriginalTeam,Side=f.ActingTeam,Skipped=f.Skipped,
                 Room=room,Membership=roomGeneration,ControlOrigin=f.ControlStep,FormOrigin=f.BorrowedStep};
+            ObserveAction(f.Unit.Battle,w);
             var key=(f.Unit.Battle,f.ActionId);if(scopes.IsAuthority){reports[key]=w;dirty=true;}
             else {pendingReports[key]=w;reportExpiry[key]=DateTime.UtcNow.AddSeconds(30).Ticks;}
-            log("event=companion.action action="+w.Id+" unit="+w.Native+" originalOwner="+w.Owner+" controller="+w.Controller+" executor="+w.Executor+" target="+w.Target+" skipped="+w.Skipped);
+            Diag.For(log, "companion.action")?.Write(
+                ("action", w.Id), ("unit", w.Native), ("originalOwner", w.Owner),
+                ("controller", w.Controller), ("executor", w.Executor), ("target", w.Target),
+                ("skipped", w.Skipped));
         }
         private Result<Unit> CheckReport(NetworkActionContext<ActionWire> c)
         {
@@ -67,6 +79,7 @@ namespace Aura.Core.Companions
         private void ImportAction(ScopeRef b,ActionWire f)
         {
             if(!actors.TryGetValue((b,f.Native),out var a)||a.Data.Token!=f.Token)return;
+            if(!actions.ContainsKey((b,f.Id)))ObserveAction(b,f);
             actions[(b,f.Id)]=new CompanionActionFact(f.Id,a.Unit,Player(f.Owner),Player(f.Controller),f.Team,f.Side,f.Individual.Length>0?f.Individual:null,f.Card,
                 f.Target.Length>0?f.Target:null,f.Executor,f.Skipped){ControlStep=f.ControlOrigin,BorrowedStep=f.FormOrigin};
         }
@@ -189,10 +202,10 @@ namespace Aura.Core.Companions
         {
             if(closed||network==null||native==null||authority==null||!authority.IsProfileReady||!network.CurrentMembership.Connected||DateTime.UtcNow.Ticks<nextScan)return;
             nextScan=DateTime.UtcNow.AddMilliseconds(150).Ticks;
-            try{TickGrowth();}catch(Exception error){GrowthIssue(error);}
+            try{PinAdventureTeams();TickGrowth();}catch(Exception error){GrowthIssue(error);}
             if(Battle is not ScopeRef b)return;
             TickSetOwners(b);
-            try{TickCarryCards(b);}catch(Exception error){log("event=companion.entry-card-unavailable reason="+error.GetBaseException().Message);}
+            try{TickCarryCards(b);}catch(Exception error){Diag.For(log, "companion.entry-card-unavailable")?.Write(("reason", error.GetBaseException()));}
             RefreshCardTargets(b);
             RefreshIntentPlayers(b);
             TickIntentWrites(b);TickElements(b);
@@ -209,7 +222,7 @@ namespace Aura.Core.Companions
                     if(reportTickets.TryGetValue(p.Key,out var ticket))
                     {
                         var done=sender!.GetNetworkResult(ticket);if(done.IsSuccess&&done.Value.Status!=OperationStatus.Accepted)
-                        {if(done.Value.Status!=OperationStatus.Committed)log("event=companion.action-rejected action="+p.Key.Item2+" reason="+done.Value.Error?.Message);CloseReport(p.Key);}
+                        {if(done.Value.Status!=OperationStatus.Committed)Diag.For(log, "companion.action-rejected")?.Write(("action", p.Key.Item2), ("reason", done.Value.Error?.Message));CloseReport(p.Key);}
                     }
                     else if(witnesses.ContainsKey(p.Key))
                     {
@@ -217,7 +230,7 @@ namespace Aura.Core.Companions
                         if(sent.IsSuccess)reportTickets[p.Key]=sent.Value;
                     }
                     if(reportExpiry.TryGetValue(p.Key,out var until)&&DateTime.UtcNow.Ticks>=until)
-                    {log("event=companion.action-unconfirmed action="+p.Key.Item2+" reason=MissingOriginalHostReceipt");CloseReport(p.Key);}
+                    {Diag.For(log, "companion.action-unconfirmed")?.Write(("action", p.Key.Item2), ("reason", "MissingOriginalHostReceipt"));CloseReport(p.Key);}
                 }
             }
             foreach(var unit in actors.Values.Where(a=>a.Unit.Battle.Equals(b)&&!a.Data.Retired&&a.Data.OpeningEffects.Count>0&&a.Model is Partner).ToArray())

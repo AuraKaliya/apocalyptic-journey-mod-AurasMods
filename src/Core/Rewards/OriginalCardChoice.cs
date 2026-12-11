@@ -44,7 +44,7 @@ internal sealed partial class NativeRewardSurface
         catch(Exception error)
         {
             patches.UnpatchAll(NativeChoicePatch);
-            log("event=reward.native-choice-unavailable reason="+error.GetBaseException().Message);
+            Diag.For(log, "reward.native-choice-unavailable")?.Write(("reason", error.GetBaseException()));
         }
     }
     internal static void DetachOriginalChoice()
@@ -128,8 +128,10 @@ internal sealed partial class NativeRewardSurface
             if(Ledger.Find(row.Id)==null&&lease.Before!=null)BindGenerated(RewardEntryKind.CardChoice,0,lease.Before,true);
             if(!ReferenceEquals(Ledger.Find(row.Id),row)||!rows.TryGetValue(row,out var bound)||!bound.Generated||!ReferenceEquals(lease.View,bound.View))
                 throw new InvalidOperationException("未能核对原生选择行与已登记的按钮。",fault);
-            world.Log("event=reward.native-card-appended scope="+Ledger.Scope.InstanceId+" provider="+row.Provider+" entry="+row.Id+
-                " receiver="+receiver.Id+" object="+bound.View.GetInstanceID()+" before="+count+" after="+window.CardCount+" callback="+(fault?.GetType().Name??"ok"));
+            Diag.For(world.Log, "reward.native-card-appended")?.Write(
+                ("scope", Ledger.Scope.InstanceId), ("provider", row.Provider), ("entry", row.Id),
+                ("receiver", receiver.Id), ("object", bound.View.GetInstanceID()), ("before", count),
+                ("after", window.CardCount), ("callback", (fault?.GetType().Name??"ok")));
         }
         finally
         {

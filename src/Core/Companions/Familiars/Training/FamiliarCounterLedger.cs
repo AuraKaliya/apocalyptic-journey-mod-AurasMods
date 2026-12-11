@@ -146,7 +146,7 @@ internal sealed partial class FamiliarSelectionService
     private CounterOrder? NextCounter(string member)=>counters.Values.Where(r=>r.Player==member&&r.Stage is not ("Done" or "Unselected")&&!invalidCounterIds.Contains(r.Id)&&
         (!badCounters.TryGetValue(AdventureModeService.AwardOwnerKey(member),out long barrier)||r.Sequence<barrier)).OrderBy(r=>r.Sequence).FirstOrDefault();
     private void CounterIssue(string reason)
-    {if(lastCounterError!=reason){lastCounterError=reason;log("event=familiar.counter-pending reason="+reason);}}
+    {if(lastCounterError!=reason){lastCounterError=reason;Diag.For(log, "familiar.counter-pending")?.Write(("reason", reason));}}
     private CounterAttempt Attempt(CounterOrder row,bool claim)
     {
         if(trainingRoot==null||!host.HasLocalPlayer||row.Player!=host.LocalPlayer.Id)throw new InvalidOperationException("原玩家私人文件未就绪。");

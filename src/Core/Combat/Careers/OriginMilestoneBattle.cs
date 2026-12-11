@@ -200,9 +200,7 @@ internal sealed partial class CareerRuleService
     {
         if (!issuedSeals.Remove(scope, out var grants)) return;
         foreach (var item in grants)
-            if (item.Role.enchasedDict.TryGetValue(item.Card, out var current) && ReferenceEquals(current, item.Seal) &&
-                !item.Role.cardList.Concat(item.Role.UnCardList).Any(c => c.InstanceID == item.Card))
-                item.Role.enchasedDict.Remove(item.Card);
+            NativeEnchantmentBindings.ReleaseTemporary(item.Role,item.Card,item.Seal);
     }
 
     private sealed partial class Turn : IOriginBlessingTurn
@@ -269,7 +267,7 @@ internal sealed partial class CareerRuleService
             original.Vars.TryGetValue("Tag",out string prior);
             var originalTags = (prior ?? "").Split(new[]{'|',',','，',' ',';','；'},StringSplitOptions.RemoveEmptyEntries);
             original.Vars["Tag"] = string.Join("|",originalTags.Concat(tags).Distinct(StringComparer.Ordinal));
-            role.enchasedDict.Add(original.InstanceID,seal);
+            NativeEnchantmentBindings.Attach(role,original.InstanceID,seal);
             var scope = Battle;
             if (!host.issuedSeals.TryGetValue(scope,out var inventory)) host.issuedSeals[scope] = inventory = new();
             inventory.Add((role,original.InstanceID,seal));

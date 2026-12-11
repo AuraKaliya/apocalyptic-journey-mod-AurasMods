@@ -105,7 +105,7 @@ namespace Aura.Core.Combat.Careers
                 !ReferenceEquals(bound.Unit.GetBuff(bound.Rule.Buff)?.scriptExecutor,bound.Script))return;
             var holder=bound.Rule.Holders.FirstOrDefault(x=>x.Key.IsActive);if(holder.Value==null){DropRoundBuff(bound);return;}
             bound.Handled=true;var turn=new BuffTurn(this,bound,holder.Key);
-            try{holder.Value(turn);}catch(Exception error){log("event=career.next-buff-failed unit="+bound.Unit.InstanceId+" buff="+bound.Rule.Buff+" reason="+error.GetBaseException().Message);}
+            try{holder.Value(turn);}catch(Exception error){Diag.For(log, "career.next-buff-failed")?.Write(("unit", bound.Unit.InstanceId), ("buff", bound.Rule.Buff), ("reason", error.GetBaseException()));}
             finally
             {
                 turn.Ended=true;

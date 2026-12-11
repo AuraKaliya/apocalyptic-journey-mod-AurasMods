@@ -20,7 +20,7 @@ internal sealed partial class CompanionProjectionService
     {
         var s=actor.Data.School;if(s==null)return null;
         try{return OriginalSchoolTable(actor.Data.Collection,s.TrainingSource,s.ElementSource).Passives.TryGetValue(s.Passive,out var rule)?rule:null;}
-        catch(Exception e){log("event=companion.passive-source-unavailable original="+actor.Data.Token+" reason="+e.GetBaseException().Message);return null;}
+        catch(Exception e){Diag.For(log, "companion.passive-source-unavailable")?.Write(("original", actor.Data.Token), ("reason", e.GetBaseException()));return null;}
     }
     private static string PassiveTerm(TrainingOffer s)=>Hash(s.Personal,s.Species,s.Profile,s.TrainingSource,s.Passive);
     private static bool SchoolNumeric(string kind)=>DirectIntent(kind)||kind=="magic.recover";

@@ -77,8 +77,10 @@ internal sealed partial class CompanionProjectionService
         if(order==null||!order.Valid())throw new InvalidDataException("祈愿原单与当时封存的来源、物品或钱包不相符。");
         return order;
     }
-    private static Result<Unit> ReserveDrawSpace(CaptureCollectionFile.Development d)
+    private Result<Unit> ReserveDrawSpace(string collection,CaptureCollectionFile.Development d)
     {
+        if(draws.Values.Any(c=>c.Registration.Definition.Collection==collection&&d.Items.Count>=c.Capacity))
+            return Fail<Unit>(CoreErrorCode.Conflict,"装备仓库已满，请先腾出位置。");
         foreach(var row in WishOrders(d).Properties().Select(p=>p.Value).Where(p=>(string?)p["State"]=="Prepared"))
         {
             var held=ReadOrder(row);

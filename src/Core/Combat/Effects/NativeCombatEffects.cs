@@ -89,9 +89,9 @@ namespace Aura.Core.Combat.Effects
                 hooks.Patch(typeof(BuffItem),"ClearBuff",Type.EmptyTypes,nameof(Clear),nameof(End));
                 foreach(string name in new[]{"Damage","OnlineDamage","AddBuff","RemoveBuff","ChangeHp","PureChangeHp"})
                     hooks.Patch(typeof(ScriptExecutor),name,null,nameof(BeginScript),nameof(EndScript));
-                current=hooks;log("event=combat.hooks status=attached game=25641160");
+                current=hooks;Diag.For(log, "combat.hooks")?.Write(("status", "attached"), ("game", "25641160"));
             }
-            catch(Exception ex){hooks.harmony.UnpatchAll(PatchId);hooks.enabled=false;Destroy(go);log("event=combat.hooks status=unavailable reason="+ex.GetBaseException().Message);}
+            catch(Exception ex){hooks.harmony.UnpatchAll(PatchId);hooks.enabled=false;Destroy(go);Diag.For(log, "combat.hooks")?.Write(("status", "unavailable"), ("reason", ex.GetBaseException()));}
             return hooks;
         }
         private void Patch(Type type,string name,Type[]? args,string prefix,string? finish=null)
@@ -123,7 +123,7 @@ namespace Aura.Core.Combat.Effects
         internal void NotifyDrawFailure(string reason)
         {
             try{Witch.UI.UIManager.Instance?.GetUI<CaptionUI>("CaptionUI")?.ShowCaption("抽取失败："+reason,CaptionStyle.Top,3f,1.5f,3);}
-            catch(Exception ex){log("event=combat.draw-notice-unavailable reason="+ex.GetBaseException().Message);}
+            catch(Exception ex){Diag.For(log, "combat.draw-notice-unavailable")?.Write(("reason", ex.GetBaseException()));}
         }
         internal void Dispose()
         {
@@ -133,7 +133,7 @@ namespace Aura.Core.Combat.Effects
         private static Frame? Start(StatusManager? target,StatusManager? actor,CombatEffectKind kind,string source,string type,int? amount)
         {
             try{return StartTracked(target,actor,kind,source,type,amount);}
-            catch(Exception ex){current?.log("event=combat.observation-unavailable reason="+ex.GetBaseException().Message);return null;}
+            catch(Exception ex){Diag.For(current?.log, "combat.observation-unavailable")?.Write(("reason", ex.GetBaseException()));return null;}
         }
         private static Frame? StartTracked(StatusManager? target,StatusManager? actor,CombatEffectKind kind,string source,string type,int? amount)
         {
@@ -244,7 +244,7 @@ namespace Aura.Core.Combat.Effects
             if(failure==null&&frame.FieldOverflow!=null)
             {
                 try{frame.FieldOverflow.Complete();}
-                catch(Exception error){current?.log("event=field.overflow-failed reason="+error.GetBaseException().Message);}
+                catch(Exception error){Diag.For(current?.log, "field.overflow-failed")?.Write(("reason", error.GetBaseException()));}
             }
         }
         private static void Add(BuffBarUI __instance,string __0,int __1,out Frame? __state)
@@ -289,7 +289,7 @@ namespace Aura.Core.Combat.Effects
                 var provider=Careers.CareerScriptBridge.Current?.OriginalStatusLimit;
                 if(provider!=null)__result=provider(__instance,__result);
             }
-            catch(Exception e){current?.log("event=familiar.status-limit-unavailable reason="+e.GetBaseException().Message);}
+            catch(Exception e){Diag.For(current?.log, "familiar.status-limit-unavailable")?.Write(("reason", e.GetBaseException()));}
         }
         private static void FieldSignal(string __0,bool __1,out Action? __state)
         {
@@ -302,7 +302,7 @@ namespace Aura.Core.Combat.Effects
         private static void FieldSignalDone(Action? __state,Exception? __exception)
         {
             if(__state==null||__exception!=null)return;
-            try{__state();}catch(Exception error){current?.log("event=field.round-completion-failed reason="+error.GetBaseException().Message);}
+            try{__state();}catch(Exception error){Diag.For(current?.log, "field.round-completion-failed")?.Write(("reason", error.GetBaseException()));}
         }
         private static void AdjustNewBuff(BuffBarUI __instance,string __0,ref int __1)=>__1=CareerAmount(__instance.status,__0,__1);
         private static void Remove(BuffBarUI __instance,string __0,out Frame? __state)=>__state=Buff(__instance.status,__0,null,CombatEffectKind.RemoveBuff);

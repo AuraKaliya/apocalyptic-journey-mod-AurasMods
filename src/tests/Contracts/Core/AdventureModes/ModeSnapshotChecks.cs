@@ -4,6 +4,9 @@ using System.Collections.Generic;
 using System.Linq;
 using Aura.Core.Api.Adventure.Modes;
 using Aura.Core.Registration;
+using Aura.Core.Adventure.Modes;
+using Aura.Core.Api.Operations;
+using Aura.Foundation.Storage;
 using Newtonsoft.Json;
 
 namespace Aura.Stage07.Tests
@@ -35,6 +38,48 @@ namespace Aura.Stage07.Tests
             var old = Read(legacy);
             Check(old.LocalId=="Legacy" && old.Route==null && old.Preparation==null && old.BattleRules==null && old.Expedition==null,
                 "The original mode declaration should not opt into later features.");
+            bool NativeSlot(string name,bool origin=false)=>Aura.Core.Adventure.Modes.NativeModes.ClaimsUncertainSlot("Normal",name,"Normal","Normal",origin,null);
+            Check(!NativeSlot("ThirdParty123")&&NativeSlot("Normal999")&&NativeSlot("ThirdParty123",true),
+                "A foreign save using the Normal base must not reserve the native slot without a matching filename or world identity.");
+            var inMenu=RoundTrip(old.WithMenuOrder(10).WithLegacySave(new LegacyModeSave("OlderSolar","OldMarker")));
+            Check(old.MenuOrder==100 && old.LegacySave==null && inMenu.MenuOrder==10 && inMenu.LegacySave?.NamePrefix=="OlderSolar" && inMenu.LegacySave.Marker=="OldMarker",
+                "Menu order and legacy save identity must survive registration without mutating the original declaration.");
+
+            var first=new ModePlan("AuraMode.AtlasA.Legacy","AtlasA",inMenu,new Revision(1));
+            var second=new ModePlan("AuraMode.AtlasB.Legacy","AtlasB",old.WithLegacySave(new LegacyModeSave("OtherMoon","OwnerFlag")),new Revision(1));
+            var plans=new[]{first,second};
+            var fields=new Dictionary<string,string>{{"OldMarker","1"}};
+            var found=NativeModes.Identify("OlderSolar123","Normal",fields,plans);
+            Check(found.CustomMode==first.ModeId&&found.FitsSlot(first.ModeId)&&!found.FitsSlot("Normal"),"arbitrary registered marker in Normal wrapper");
+            fields["OwnerFlag"]="1";
+            Check(!NativeModes.Identify("OlderSolar123","Normal",fields,plans).Certain&&
+                NativeModes.ClaimsUncertainSlot(second.ModeId,"OlderSolar123",first.ModeId,"Normal",false,second,fields),"both conflicting declarations reserve their own slot");
+            fields.Clear();fields[AdventureModeService.Marker]="Normal";
+            Check(!NativeModes.Identify("Other123","Normal",fields,plans).FitsSlot("Normal"),"malformed managed marker must not authorize deleting an external file");
+            fields[AdventureModeService.Marker]="AuraMode.Unavailable.Missing";
+            var missing=NativeModes.Identify("Other123","Normal",fields,plans);
+            Check(missing.Custom&&missing.Certain&&!missing.External,"a missing Core provider retains its identity");
+            fields.Clear();
+            Check(NativeModes.Identify("ThirdParty1","ThirdParty",fields,plans).External&&
+                NativeModes.Identify("ThirdParty1","Normal",fields,plans).External&&
+                !NativeModes.OwnsMenuSlot("ThirdParty",plans)&&NativeModes.OwnsMenuSlot("Normal",plans)&&NativeModes.OwnsMenuSlot(first.ModeId,plans),
+                "foreign reads and deletes stay native while owned slots remain protected");
+            fields[NativeModes.WorldIdentity]=NativeModes.WorldSimulation;
+            Check(NativeModes.Identify("Normal123","Normal",fields,plans).FitsSlot("Normal"),"confirmed native world identity");
+            fields[AdventureModeService.Marker]=first.ModeId;
+            Check(!NativeModes.Identify("Normal123","Normal",fields,plans).Certain,"conflicting current identities");
+
+            var source=new AdventureModeService.OrdinaryOrderSource{Provider="AtlasA",Module="Setup",Profile="Active"};
+            var legacyOrder=new AdventureModeService.OrdinaryOrder{Save="save",Player="me",Intent="cfg-manual",Revision=1,Request="request"};
+            legacyOrder.Digest=AtomicFileStore.Key(JsonConvert.SerializeObject(new object?[]{1,"save","me","cfg-manual",1L,"request",null,null,null,null,null,null}));
+            Check(legacyOrder.Valid("save","me")&&!legacyOrder.OwnedBy(source),"legacy manual order must retain its original digest and provenance");
+            legacyOrder.Schema=2;legacyOrder.Source=source;legacyOrder.Selection="choice";legacyOrder.Digest=legacyOrder.Identity();
+            var reload=JsonConvert.DeserializeObject<AdventureModeService.OrdinaryOrder>(JsonConvert.SerializeObject(legacyOrder))!;
+            Check(reload.Valid("save","me")&&reload.OwnedBy(source)&&
+                !reload.OwnedBy(new AdventureModeService.OrdinaryOrderSource{Provider="AtlasB",Module="Setup",Profile="Active"})&&
+                !reload.OwnedBy(new AdventureModeService.OrdinaryOrderSource{Provider="AtlasA",Module="Other",Profile="Active"}),"reload preserves exact configuration source");
+            reload.Source!.Profile=null;
+            Check(!reload.Valid("save","me")&&!reload.OwnedBy(source),"mutating the source must invalidate the accepted order");
 
             var effect = new EncounterEffect(EncounterEffectKind.AddBuff,EncounterTarget.Actor,2,"AtlasA_Sun");
             var encounter = new ModeEncounter("AtlasA_Boss","AtlasA_Trait",new[]{effect},new[]{

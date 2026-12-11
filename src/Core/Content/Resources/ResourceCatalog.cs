@@ -73,7 +73,7 @@ namespace Aura.Core.Content.Resources
             {
                 PublishedResource item;
                 try { item = Decode(File.ReadAllText(AtomicFileStore.Resolve(folder, Path.GetFileName(path)))); }
-                catch (Exception ex) when (FileError(ex)) { log("event=resource.manifest-unreadable file=" + Path.GetFileName(path)); continue; }
+                catch (Exception ex) when (FileError(ex)) { Diag.For(log, "resource.manifest-unreadable")?.Write(("file", Path.GetFileName(path))); continue; }
                 if (Workshop.WorkFormat.IsWork(item) && path.Equals(MetadataPath(item.Identity), StringComparison.OrdinalIgnoreCase))
                     yield return item;
             }
@@ -148,6 +148,8 @@ namespace Aura.Core.Content.Resources
         private Result<PublishedResource> CheckSource(PublishedResource item, HashSet<PublishedResourceRef> path)
         {
             if (!path.Add(item.Identity)) return Missing(item.Identity.ToString(), "Cyclic published dependency.");
+            var diagnostics=Diag.Owner(log);
+            long started=diagnostics?.MetricsEnabled==true?System.Diagnostics.Stopwatch.GetTimestamp():0;
             try
             {
                 if (authored.TryGetValue(item.Identity.Id, out var local) && local.Identity.Equals(item.Identity))
@@ -169,7 +171,11 @@ namespace Aura.Core.Content.Resources
                 return Result<PublishedResource>.Success(item);
             }
             catch (Exception ex) when (FileError(ex)) { return Missing(item.Identity.ToString(), ex.Message); }
-            finally { path.Remove(item.Identity); }
+            finally
+            {
+                path.Remove(item.Identity);
+                if(started!=0)diagnostics!.Measure("resource.verify",1,(System.Diagnostics.Stopwatch.GetTimestamp()-started)*1000d/System.Diagnostics.Stopwatch.Frequency);
+            }
         }
 
         private Result<Unit> Publish(CatalogDeclarations<ResourceDescriptor>.Entry? old, CatalogDeclarations<ResourceDescriptor>.Entry? next)
@@ -252,7 +258,7 @@ namespace Aura.Core.Content.Resources
         }
 
         private void Changed(ResourceId id, string state)
-        { Revision = new Revision(Revision.Value + 1); log("event=resource." + state + " id=" + id + " revision=" + Revision); }
+        { Revision = new Revision(Revision.Value + 1); Diag.For(log, "resource." + state)?.Write(("provider",id.Provider), ("id", id), ("revision", Revision)); }
 
         private Result<PublishedResource> Stored(PublishedResourceRef reference)
         {

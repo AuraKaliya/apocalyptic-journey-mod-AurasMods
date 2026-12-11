@@ -1,0 +1,251 @@
+{
+  "theme": "LibraryBook",
+  "reference": "Masters/LibraryBook/Reference.png",
+  "referenceSha256": "75f2e2c0f2b5c35451f4be8457723d3986a0f34b2bdc9688d6f44eca8bd86b57",
+  "source": "image_gen",
+  "profile": "书卷纸面，暖色黄铜，左上主光，深棕轮廓，完整像素物件。母版以绘制精度和材质为准。",
+  "swatches": [
+    {
+      "material": "Page",
+      "x": 350,
+      "y": 19,
+      "rgb": "#F2C584"
+    },
+    {
+      "material": "PortraitBacking",
+      "x": 1150,
+      "y": 305,
+      "rgb": "#222239"
+    },
+    {
+      "material": "RibbonLight",
+      "x": 170,
+      "y": 206,
+      "rgb": "#D4313C"
+    },
+    {
+      "material": "RibbonMidtone",
+      "x": 137,
+      "y": 219,
+      "rgb": "#BE2E3E"
+    },
+    {
+      "material": "RibbonShadow",
+      "x": 155,
+      "y": 239,
+      "rgb": "#A72634"
+    },
+    {
+      "material": "LensReflection",
+      "x": 154,
+      "y": 61,
+      "rgb": "#FBFDF7"
+    },
+    {
+      "material": "LensBlue",
+      "x": 166,
+      "y": 83,
+      "rgb": "#6F9AB5"
+    },
+    {
+      "material": "BrassLight",
+      "x": 151,
+      "y": 39,
+      "rgb": "#FAD386"
+    },
+    {
+      "material": "BrassMidtone",
+      "x": 195,
+      "y": 59,
+      "rgb": "#E09A42"
+    },
+    {
+      "material": "BrassShadow",
+      "x": 156,
+      "y": 45,
+      "rgb": "#7A4620"
+    },
+    {
+      "material": "Wood",
+      "x": 234,
+      "y": 123,
+      "rgb": "#A03F2B"
+    },
+    {
+      "material": "Ink",
+      "x": 521,
+      "y": 84,
+      "rgb": "#29252A"
+    }
+  ],
+  "assets": [
+    {
+      "id": "SearchLens",
+      "width": 112,
+      "height": 96,
+      "artWidth": 99,
+      "artHeight": 72,
+      "border": 0,
+      "prompt": "Use case: background-extraction. Edit the supplied approved fantasy PC game library interface mockup, extracting and faithfully reconstructing just the specified ONE item as an isolated, clean, production-study transparent RGBA sprite. No UI, no other item, no border, no background at all. Preserve the reference silhouette, orientation, proportions and relative scale of details closely. Use its distinctive richly painted, hand-pixelled object style, clustered tones and crisp stepped ink edges, slim dark brown outer rim, precise small warm ivory speculars, light from upper left, self shading towards lower right, strong readable large material shapes at a small UI size. Never use simplified outline-only icon art; no vector smoothness, no photorealism, no added embellishments. Preserve the tactile material separations, colored fill and sharp contour. Keep internal and contact occlusion within the object only, remove all cast shadows on the paper, no glow, no detached flecks, no floor, no halo, no checkerboard. Place the complete object centered within a SQUARE transparent canvas with the longest visible dimension spanning about 82% of the width, clear padding on all four sides. Only one icon, no words, no labels and no watermark. TARGET: only the small brass magnifying glass directly to the LEFT of 搜索精灵 in the upper-left field. Match exactly its geometry: large nearly round pale sky-blue painted lens on the left, golden stepped brass bezel with a dark bottom lip, single short warm turned brown wooden handle pointing shallowly down to the RIGHT at about 20 degrees with small brass collar and cap. Keep entire blue glass optically filled and bright with the soft white reflection lobes just like the sample; transparency is outside the object only. Do not include the search field or any paper, text or icon next to it.",
+      "sha256": "0e9aeaf8737ce01b26fa35cb50c7a224d2950a74ef98e6a8fde0ac5dfb7f1a75"
+    },
+    {
+      "id": "FilterCards",
+      "width": 112,
+      "height": 96,
+      "artWidth": 78,
+      "artHeight": 67,
+      "border": 0,
+      "prompt": "Use case: background-extraction. Edit the supplied approved fantasy PC game library interface mockup, extracting and faithfully reconstructing just the specified ONE item as an isolated, clean, production-study transparent RGBA sprite. No UI, no other item, no border, no background at all. Preserve the reference silhouette, orientation, proportions and relative scale of details closely. Use its distinctive richly painted, hand-pixelled object style, clustered tones and crisp stepped ink edges, slim dark brown outer rim, precise small warm ivory speculars, light from upper left, self shading towards lower right, strong readable large material shapes at a small UI size. Never use simplified outline-only icon art; no vector smoothness, no photorealism, no added embellishments. Preserve the tactile material separations, colored fill and sharp contour. Keep internal and contact occlusion within the object only, remove all cast shadows on the paper, no glow, no detached flecks, no floor, no halo, no checkerboard. Place the complete object centered within a SQUARE transparent canvas with the longest visible dimension spanning about 82% of the width, clear padding on all four sides. Only one icon, no words, no labels and no watermark. TARGET: only the stack of multicolour library catalogue slips immediately to the LEFT of 筛选 at the top center of the reference. Copy its small horizontal footprint and distinctive fanned staggered silhouette: three overlapping, slightly counter-rotated, broad rounded tabbed old index cards in muted slate blue, faded rose red, and a honey ochre manila card on top with a raised label tab. A restrained darker inset border and a few short uneven warm sienna record strokes on the front card, NO legible typography, letters, digits, symbols, stamps or badges. Important: no extra objects or motifs. Each slip is thick pressed paper with a visible stock edge, little highlights along its top, subtle mottled fibre and a shadow against the slip behind it. Same hand-placed stepped pixels, material definition, dark umber edge and body proportions as the reference. No button, triangles, magnifier, label, button edges, background paper or protruding embellishments.",
+      "sha256": "8f9b794e6110bebb90d51c1219fe502a07318b758c56679b5a56d79d34726de9"
+    },
+    {
+      "id": "SortRibbon",
+      "width": 112,
+      "height": 96,
+      "artWidth": 105,
+      "artHeight": 72,
+      "border": 0,
+      "prompt": "Use case: background-extraction. Edit the supplied approved fantasy PC game library interface mockup, extracting and faithfully reconstructing just the specified ONE item as an isolated, clean, production-study transparent RGBA sprite. No UI, no other item, no border, no background at all. Preserve the reference silhouette, orientation, proportions and relative scale of details closely. Use its distinctive richly painted, hand-pixelled object style, clustered tones and crisp stepped ink edges, slim dark brown outer rim, precise small warm ivory speculars, light from upper left, self shading towards lower right, strong readable large material shapes at a small UI size. Never use simplified outline-only icon art; no vector smoothness, no photorealism, no added embellishments. Preserve the tactile material separations, colored fill and sharp contour. Keep internal and contact occlusion within the object only, remove all cast shadows on the paper, no glow, no detached flecks, no floor, no halo, no checkerboard. Place the complete object centered within a SQUARE transparent canvas with the longest visible dimension spanning about 82% of the width, clear padding on all four sides. Only one icon, no words, no labels and no watermark. TARGET: only the miniature sorting emblem to the left of 排序 in the upper right of reference. EXACTLY TWO separate chunky antique brass arrow emblems vertically side by side, LEFT ARROW POINTS UP, RIGHT ARROW POINTS DOWN, their two gold shafts separated and lined up vertically with top and bottom on the same grid. One short folded crimson silk banner runs horizontally BEHIND the two arrows. Its fishtail ends are visible left and right. Dark sienna bevels, golden edges and small off-white highlights, ruby folds in the cloth. Reproduce that recognizable filled, chunky silhouette and palette of the reference. Overall width to height around 1.34 to 1. No extra arrows, no decoration, no paper whatsoever, no characters or surrounding field.",
+      "sha256": "80f5638fd0ca24ec86d128b1a94beb0aeb20894338a504a65af2798523f535f8"
+    },
+    {
+      "id": "PaperField",
+      "width": 528,
+      "height": 124,
+      "artWidth": 524,
+      "artHeight": 120,
+      "border": 34,
+      "prompt": "Use case: background-extraction / game UI sprite. Edit the attached approved library inventory design. Reconstruct and isolate ONLY the empty pale parchment backing plate under the 筛选 button near the top center as a pristine standalone 9-slice sprite with transparent outside. Erase the stack of index cards, characters and triangle completely, repair the blank paper under them. The inner paper stays opaque and unbroken. There should be ONE plain, symmetric wide rectangular paper ticket (width about 3.0 times its height), straight horizontal and vertical flat edges, four identical small 45-degree clipped bevel corners. Slightly warm honey ivory parchment surface with fine low-contrast mottled block printing texture like source, fine dark sepia ink double keyline, slim light-catching inner rim to top and left and narrow brown occlusion on bottom edge. Sharp, distinct filled pixel-art bevels that read at 54 game pixels height. Keep all decorative detailing within the narrow outer rim, perfectly straight continuous lines along the four edge middles, even fill throughout center to enable stretching. Follow the precise palette and quiet rendering of the existing search bar, not a new elaborate frame. Absolutely NO icon, no text, no lettering, no symbols, no rivets, no slots, no shadows on background, no curl or skew, no seams, cuts or divisions drawn through paper. Orthographic flat front view. The entire long horizontal panel should fill about 92 percent of width of landscape transparent canvas, centered, with air on all edges. Outside of the clipped rectangle must be true transparent alpha.",
+      "sha256": "60b657c204d1ab261e6d0f93a1b3a9f27a2b7877367c069bb441f4e179e5617c"
+    },
+    {
+      "id": "PortraitMount",
+      "owner": "Core",
+      "width": 288,
+      "height": 288,
+      "artWidth": 284,
+      "artHeight": 284,
+      "border": 62,
+      "prompt": "Use case: precise-object-edit for a game UI reusable image. From the supplied approved Chinese fantasy game inventory art, isolate and reconstruct exactly ONE blank normal dark indigo portrait mount of the type framing the green slime in the middle. Remove absolutely everything else. Front-facing flat near-square mount centered upright on a completely transparent canvas with about 7 percent clear margins. The OUTSIDE of the mount is transparent. The INSIDE is fully OPAQUE midnight indigo with the quiet velvet print grain from the original, even dark fill, hex #222239. Keep the actual reference's slim bevelled warm ivory-gold double paper edge, brown ink shadow on lower right, and four small, highly crafted mirror-paired Art Nouveau gilt scroll corner pieces within the square. Preserve dimensional, finely pixel-clustered highlights, shadows, patina, contrast and subtle age. Do not simplify to flat outline shapes. All four edges of the square must be straight, symmetric and perfectly level, no rotation or perspective. Each corner ornament confined to the outer 12 percent, borders only 3 to 5 percent thick. Uninterrupted indigo throughout center, including along entire bottom. This will be 9-sliced in Unity. NO creature, NO slime, NO portrait, NO words, NO number or letters, NO ribbon or folds, NO logo, NO ornaments in the middle, NO label area, NO straight internal divider across center, no background outside frame, no drop shadow beyond the sprite. Only the one empty portrait plate with opaque dark center.",
+      "sha256": "3bfa751a49680b2fe10426bb17ee92ce328741fbf3091a39d49fdfbd482a910b"
+    },
+    {
+      "id": "SpiritPocket",
+      "owner": "Terrias",
+      "width": 224,
+      "height": 224,
+      "artWidth": 220,
+      "artHeight": 220,
+      "border": 0,
+      "prompt": "Use case: background-extraction for a reusable Unity game UI sprite. Edit the approved archive mockup: precisely isolate ONE of the empty small square party pockets on the lower right of the reference. It must be a single warm buff, solid, nearly square parchment mount with the softly recessed stamped round capture orb in its center, like the example. A blank slot. Preserve the subdued honey-on-honey palette, dim chestnut rim, subtly clipped bevelled small corners, tiny ochre corner sprays and fine grain of the reference. The circular medallion occupies about two thirds of the square. Keep the horizontal recessed belt, round central button, soft raised paper relief and crisp tiny ivory edge highlights; dimensional, carefully hand-shaded pixels, low contrast, readable and distinct. It must resemble paper pressed in the shape of a round clasp, not a separate object resting on a card. No reds or blues. Do not simplify the materials to line art. Straight-on flat view, centered on a perfectly transparent square canvas with about 8 percent clear space around all edges. No cast shadow outside the mount. Paper INSIDE the tile is opaque. Only the single empty slot. No icon outside, no other slots, no text, no numbers, no characters, no background texture beyond the edge of the tile.",
+      "sha256": "82f798035860edcd638feca0448935a91ac707e5da166e934545bde16d3025e8"
+    },
+    {
+      "id": "CourtNight",
+      "owner": "Terrias",
+      "width": 1472,
+      "height": 920,
+      "artWidth": 1472,
+      "artHeight": 920,
+      "border": 0,
+      "fullBleed": true,
+      "reference": "spreadReference",
+      "prompt": "Use case: background-extraction for a fantasy Unity game GUI. Reconstruct ONLY the landscape from the large TOP RIGHT picture in this supplied open-book reference, remove the character and recover the covered background. Output a 16:10 full bleed landscape, entirely opaque. Preserve the exact cinematic side view of a delightful gothic fantasy library at night, medium distance, shadowy indigo and muted periwinkle sky and foliage framing both edges, tiny golden lit mullioned windows, blue-purple angled tiled rooftops, fantastical spiral tower and trees, tranquil atmosphere, in the same intricate low-resolution hand-painted pixel art style. Keep architecture in the back and on either side, unobstructed quiet slightly lit stone courtyard across the lower foreground; center foreground left empty for a future full-body character to stand in. Subdued colors, readable clusters of pixels, no blurry gradient. No book, UI, paper, frame, labels or text, no character, people, creature, animal, no floating symbols. Fill every edge with only this beautiful game environment.",
+      "sha256": "014c1600cc54817adf1672e03546e608f88102fe3069fb975696a62462f3fef8"
+    },
+    {
+      "id": "SpiritSeal",
+      "owner": "Terrias",
+      "width": 360,
+      "height": 240,
+      "artWidth": 352,
+      "artHeight": 232,
+      "border": 0,
+      "fullBleed": false,
+      "reference": "spreadReference",
+      "prompt": "Use case: precise object extraction. Recreate as one standalone transparent game UI sprite ONLY the ornate round red and ivory capture ball with gold centre button, black metal band, small dark red braided cord loop and knot trailing to its LEFT, seen at right end of the left title bar of the reference. Red glossy enamel upper half, aged pearl ivory lower half, hand painted textured dark rim, amber highlights, tarnished brass metal, strong upper left light, deep rich burgundy occlusion, authentic detailed premium old fantasy pixel game art, visible careful irregular pixel clusters and precise dark silhouette. Match shape, richness, proportions and perspective exactly. Entire ball within canvas, cord close to ball, short natural tight contact shadow only. One horizontal cutout object on clear transparent RGBA, 12% breathing room all around. No book, no paper, no decorations outside the cord and ball, no text, no frame, no background, no square tile. Do not simplify into line art or a cartoon icon.",
+      "sha256": "699a1ff2fde883105d64e9b70bc3ce98935ff4f853e200384c064f0e692d02af"
+    },
+    {
+      "id": "SelectedFold",
+      "owner": "Core",
+      "width": 144,
+      "height": 144,
+      "artWidth": 142,
+      "artHeight": 142,
+      "border": 0,
+      "fullBleed": false,
+      "reference": "reference",
+      "prompt": "Use case: precise extraction for a sprite layer. Make ONE separate, isolated, solid deep crimson folded fabric book corner protector as seen on the TOP LEFT corner of the selected first portrait tile in the supplied reference. It is the red triangular folded SILK corner ONLY, set to clip around the top LEFT right-angle corner of a rectangular picture frame. Deep red subtly textured satin with stitched dotted antique gold hem, wine-red folded edges and highlights, small folded bit around outside edges, gently curving diagonal cut from bottom left to top right. Dense, masterfully shaded fantasy pixel art with fine individual pixel clusters. Cropped snugly but wholly contained with clear 10% padding. No portrait, no character, no underlying paper or frame, no book, no text, no other corner, no square background. Everything apart from that single small triangular upper-left red silk slip is RGBA transparent. Preserve rich tactile detail without simplification.",
+      "sha256": "243bab3aa16aba10a995a788504a66c5c0757ca0081db520ff020fb110a34b06"
+    },
+    {
+      "id": "PageStock",
+      "owner": "Core",
+      "width": 1024,
+      "height": 1113,
+      "artWidth": 1024,
+      "artHeight": 1113,
+      "fullBleed": true,
+      "border": 0,
+      "reference": "spreadReference",
+      "prompt": "Use case: texture extraction for a 2D pixel RPG. Extract and reconstruct only the clean light parchment paper material of the RIGHT HAND book page in the supplied reference (look at the soft tan stipple around the stats). One perfectly flat portrait 7:8 edge-to-edge tile texture of clean warm golden-tan paper, muted buttery parchment base around #E4C48F, very restrained aged grain and tiny faint printed halftone dots following the original near the outer right and bottom margins. Very subtle small variations in color. Keep nearly uniform luminous value throughout, quiet and devoid of features in the center for readable dark text and overlaid icons. Precise, rich, painterly pixel game paper texture at 1:1. Orthographic straight-on surface only. NO cast shadows, NO book shape or page seam, NO bevels, NO edges, no border, flourishes, folds, stains, frames, game interface, symbols, logos, text, ink or drawings. No gradients or vignette. Absolutely no surrounding scene or margin. Only the plain FULL BLEED neutral paper substrate filling all four sides of the image.",
+      "sha256": "c9db38335a0e905ae757c0c780c9a7b30686991063a3032c2bfed67e639614cb"
+    },
+    {
+      "id": "WitchSeal",
+      "owner": "Terrias",
+      "width": 408,
+      "height": 244,
+      "artWidth": 402,
+      "artHeight": 238,
+      "border": 0,
+      "fullBleed": false,
+      "reference": "spreadReference",
+      "prompt": "Use case: collectible inventory icon for a pixel-art fantasy PC game. Use the supplied approved library GUI images for STYLE ONLY. Paint ONE standalone isolated title ornament which will REPLACE the little ball charm at the right of the left-hand parchment header. Subject: A broad-brim dark midnight-violet witch hat turned to the right, its slightly bent pointed tip tilted to the left. Detailed old brass and gold crescent moon brooch with one cut amethyst on a burgundy silk band, one small gold four-pointed star dangling on a short chain. Elegant curved purple silk folds, warm brown rim, crisp silhouette. Single richly illustrated witch's hat; keep brim wide so the silhouette is horizontal. Match the scale of details, warm left-top lighting, painterly highlights, deliberate crisp clusters of pixels, depth, exquisite tactile realistic material rendering and dark ink pixel outline of the title ball and the brass magnifier of the second reference. It must be legible even at 150x100. Center the object fully contained with generous clean transparent padding, no cropped edges. Completely transparent RGBA around it. No backing plate, capsule or ball, frame, cast shadow, halo, text, interface, sheet or background at all. No simplified line icons.",
+      "sha256": "565ba98e5c03c5818b851eb5450d8b79c7de22222ce5396b3af5e5e67107be3f"
+    },
+    {
+      "id": "FamiliarSeal",
+      "owner": "Terrias",
+      "width": 408,
+      "height": 244,
+      "artWidth": 402,
+      "artHeight": 238,
+      "border": 0,
+      "fullBleed": false,
+      "reference": "spreadReference",
+      "prompt": "Use case: collectible inventory icon for a pixel-art fantasy PC game. Use the supplied approved library GUI images for STYLE ONLY. Paint ONE standalone isolated title ornament which will REPLACE the little ball charm at the right of the left-hand parchment header. Subject: An exquisite antique golden bell hanging from a loop of braided deep teal and dark emerald cord, small tied knot on the left, a tiny enameled teal paw-print medallion and warm red thread tassel. A single integrated pet collar bell charm. Tarnished bronze, rich hammered gold, two or three bright hand-placed glints, dark brown rim, delicately textured knot. No animal or animal face. Horizontal silhouette. Match the scale of details, warm left-top lighting, painterly highlights, deliberate crisp clusters of pixels, depth, exquisite tactile realistic material rendering and dark ink pixel outline of the title ball and the brass magnifier of the second reference. It must be legible even at 150x100. Center the object fully contained with generous clean transparent padding, no cropped edges. Completely transparent RGBA around it. No backing plate, capsule or ball, frame, cast shadow, halo, text, interface, sheet or background at all. No simplified line icons.",
+      "sha256": "a9fc8f8de8079adbbb1e5f8fe7cce181269625a906396388abe0b7693f0de731"
+    },
+    {
+      "id": "WitchGallery",
+      "owner": "Terrias",
+      "width": 1472,
+      "height": 920,
+      "artWidth": 1472,
+      "artHeight": 920,
+      "border": 0,
+      "fullBleed": true,
+      "reference": "spreadReference",
+      "prompt": "Use case: landscape background game asset for a JRPG character viewer. Use the attached book mockup's top right panel only as an ART STYLE reference. Paint a new independent full-bleed horizontal 16:10 SCENE. The high gallery of a witch academy's old gothic library, seen straight on, at blue hour. Tall arched cathedral windows at center reveal a soft luminous twilight lavender indigo sky with small stars and treetop shadows. Broad quiet pools of light at the center. Narrow bookcases disappearing into warm shadow and brass astrolabe relics on both outer edges, with draped dark garnet curtains, hint of candles. Exquisite old gilded detailing on the architecture, muted rich dark violets on the sides, dreamy amethyst. Keep the central 55 percent a restful middle tone, luminous but subdued, ideal behind the pale hair and dark cloak of a character portrait that will be added later. Keep the readable clusters of pixels and beautiful dimensional hand-rendered fantasy Japanese PC game illustration of the reference, clean dark contours, carefully detailed tactile highlights. No silhouettes, no character, absolutely no people, creature, pet, book page, buttons, UI, labels, text, borders, frame, letterboxing, collage or interface. Use the entire canvas as the environment from edge to edge.",
+      "sha256": "84d6d35234a08a8c2b826762c92a36bd6eef28c92826a034d872704b790aab23"
+    },
+    {
+      "id": "FamiliarGarden",
+      "owner": "Terrias",
+      "width": 1472,
+      "height": 920,
+      "artWidth": 1472,
+      "artHeight": 920,
+      "border": 0,
+      "fullBleed": true,
+      "reference": "spreadReference",
+      "prompt": "Use case: landscape background game asset for a JRPG character viewer. Use the attached book mockup's top right panel only as an ART STYLE reference. Paint a new independent full-bleed horizontal 16:10 SCENE. A small sheltered mossy courtyard just outside the witch's library at dusk. Old leafy stone arch and ivy, little amber lanterns on the far left and right, softly glowing honey-lit windows receding in the distance, a secluded tended emerald and teal garden. Lavender-blue flowers and a few charming tiny glowing fireflies along the far edges. The center should be an empty, open, quieter mid-value soft blue-green sky and distant, simplified foliage, with no architectural clutter or focal object behind the small pet figure to be added later. Shaded dark bluish stone path at bottom. Keep the readable clusters of pixels and beautiful dimensional hand-rendered fantasy Japanese PC game illustration of the reference, clean dark contours, carefully detailed tactile highlights. No silhouettes, no character, absolutely no people, creature, pet, book page, buttons, UI, labels, text, borders, frame, letterboxing, collage or interface. Use the entire canvas as the environment from edge to edge.",
+      "sha256": "453d774cfa8ecb588991c98affc63d053b34bbc74d0dec737b30b1a77bb92731"
+    }
+  ],
+  "spreadReference": "../../Terrias/GUI/Masters/LibraryBook/SpiritBook.png",
+  "spreadSha256": "f1d4bd1290c6fa29741b8ed27d2efa1f583fe86c7cb1dc22223a74d4eb4f808f"
+}

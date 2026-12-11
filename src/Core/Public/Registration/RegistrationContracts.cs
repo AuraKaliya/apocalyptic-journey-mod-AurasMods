@@ -78,6 +78,7 @@ namespace Aura.Core.Api.Registration
     public abstract class RegistrationPoint
     {
         public string Id { get; }
+        internal BusinessWindow? Window { get; set; }
         internal RegistrationPoint(string id) => Id = id;
     }
 

@@ -51,13 +51,15 @@ internal sealed partial class CompanionProjectionService
             {
                 var current=body.GetBuff(effect.Key);
                 if(!actor.Data.OpeningSources.TryGetValue(effect.Key,out var source)||!GearStatusMatches(body,effect.Key,source))
-                {log("event=equipment.opening-unavailable unit="+actor.Data.Token+" buff="+effect.Key+" reason=OriginalSource");continue;}
+                {Diag.For(log, "equipment.opening-unavailable")?.Write(("unit", actor.Data.Token), ("buff", effect.Key), ("reason", "OriginalSource"));continue;}
                 int prior=current?.buffConfig.Level??0;
                 body.AddBuff(effect.Key,effect.Value);
                 int after=body.GetBuff(effect.Key)?.buffConfig.Level??0;
-                log("event=equipment.opening-applied unit="+actor.Data.Token+" owner="+actor.Data.Owner+" buff="+effect.Key+" before="+prior+" after="+after);
+                Diag.For(log, "equipment.opening-applied")?.Write(
+                    ("unit", actor.Data.Token), ("owner", actor.Data.Owner), ("buff", effect.Key),
+                    ("before", prior), ("after", after));
             }
-            catch(Exception e){log("event=equipment.opening-reconcile unit="+actor.Data.Token+" buff="+effect.Key+" reason="+e.GetBaseException().Message);}
+            catch(Exception e){Diag.For(log, "equipment.opening-reconcile")?.Write(("unit", actor.Data.Token), ("buff", effect.Key), ("reason", e.GetBaseException()));}
         }
     }
     internal int PartnerInitiative(Partner partner)
@@ -185,5 +187,5 @@ internal sealed partial class NativeCompanions
 
 internal sealed partial class CompanionProjectionService
 {
-    internal void GearIssue(string operation,Exception error)=>log("event=equipment.battle-unavailable operation="+operation+" reason="+error.GetBaseException().Message);
+    internal void GearIssue(string operation,Exception error)=>Diag.For(log, "equipment.battle-unavailable")?.Write(("operation", operation), ("reason", error.GetBaseException()));
 }

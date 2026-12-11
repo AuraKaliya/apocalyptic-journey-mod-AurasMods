@@ -145,13 +145,13 @@ namespace Aura.Core.Settings
                 if(!initial.IsSuccess)return Result<IDisposable>.Failure(initial.Error);
                 if(listener==null)return Result<IDisposable>.Failure(CoreErrorCode.InvalidInput,"Missing setting observer.");
                 bool active=true;
-                string Fingerprint(IReadOnlyList<SettingSnapshot> values) => new JArray(values.Select(v=>new JArray(v.Key,v.Revision.Value,
-                    v.DeclarationRevision.Value,new JValue(v.EffectiveJson),new JValue(v.PlayerJson),(int)v.Source,v.CanWrite,v.SelectedSourceAvailable))).ToString(Formatting.None);
+                string Fingerprint(IReadOnlyList<SettingSnapshot> values) => access.LocalPlayer.Id+"/"+new JArray(values.Select(v=>new JArray(v.Key,v.TargetId,v.Revision.Value,
+                    v.DeclarationRevision.Value,new JValue(v.EffectiveJson),new JValue(v.PlayerJson),(int)v.Source,v.CanWrite,v.CanRequestHostChange,v.SelectedSourceAvailable))).ToString(Formatting.None);
                 string previous=Fingerprint(initial.Value);
                 void Send(IReadOnlyList<SettingSnapshot> values)
                 {
                     try { using var guard=ExecutionGuard.Restrict(access);listener(values); }
-                    catch(Exception ex){service.log("event=settings.observer-failed provider="+access.Provider+" reason="+ex.GetBaseException().Message);}
+                    catch(Exception ex){Diag.For(service.log, "settings.observer-failed")?.Write(("provider", access.Provider), ("reason", ex.GetBaseException()));}
                 }
                 void Changed()
                 {

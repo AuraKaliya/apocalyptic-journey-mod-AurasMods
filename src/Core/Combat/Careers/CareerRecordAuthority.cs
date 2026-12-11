@@ -44,7 +44,7 @@ internal sealed partial class CareerRuleService
                         service.originalRecordInputs.Remove(old);
                     service.originalRecordInputs[proposal.Operation]=proposal;
                 }
-                catch(Exception invalid){service.log("event=career.record-native-proposal-invalid actor="+received.Id+" reason="+invalid.GetBaseException().Message);}
+                catch(Exception invalid){Diag.For(service.log, "career.record-native-proposal-invalid")?.Write(("actor", received.Id), ("reason", invalid.GetBaseException()));}
             }
             // Native CollectRoleTables can deliver a pre-commit role after a later save. The host retains the
             // registered field and its matching seal from the authoritative adventure without changing unrelated fields.
@@ -61,7 +61,7 @@ internal sealed partial class CareerRuleService
                 Put(received,a.Field,a.Value);Put(received,AnchorKey(a.Field),a.Operation);
             }
         }
-        catch(Exception error){service.log("event=career.record-native-role-rejected actor="+received.Id+" reason="+error.GetBaseException().Message);}
+        catch(Exception error){Diag.For(service.log, "career.record-native-role-rejected")?.Write(("actor", received.Id), ("reason", error.GetBaseException()));}
     }
     private static string HostAnchor(string actor,string field)=>AnchorPrefix+RecordHash(new[]{actor,field});
     private Result<Unit> CheckRecordInput(NetworkActionContext<RecordRequest> ctx,bool write)=>CommitRecord(ctx.Player.Id,ctx.Scope,ctx.Payload,write);
@@ -141,7 +141,7 @@ internal sealed partial class CareerRuleService
                 return Fail(CoreErrorCode.NeedsReconciliation,"原存档落盘后的角色与冒险记录尚未一致。");
             originalRecordInputs.Remove(r.Operation);network.ProjectionsChanged();return Result<Unit>.Success(Unit.Value);
         }
-        catch(Exception e){log("event=career.record-verification-failed actor="+actor+" reason="+e.GetBaseException().Message);
+        catch(Exception e){Diag.For(log, "career.record-verification-failed")?.Write(("actor", actor), ("reason", e.GetBaseException()));
             return Fail(CoreErrorCode.NeedsReconciliation,"房主尚未核实原存档。");}
     }
 }

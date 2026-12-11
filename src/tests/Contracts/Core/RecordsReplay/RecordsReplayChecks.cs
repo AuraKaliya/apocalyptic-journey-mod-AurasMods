@@ -35,13 +35,22 @@ internal static partial class RecordsReplayChecks
             var records = Ok(session.GetService<IRecordApi>());
             var replay = Ok(session.GetService<IReplayApi>());
             CheckStatistics(records, seals.Before, seals.Complete);
-            CheckReplay(world, records, replay, seals.Missing, seals.Complete);
+            CheckReplay(world, records, replay, Ok(session.GetService<IScopeLifecycle>()), seals.Missing, seals.Complete);
             var cold = new RecordStore(folder, Console.WriteLine).Resolve(Player, seals.Complete).Book;
             CheckAnalysis(cold, world, Ok(session.GetService<ISimulationApi>()));
+            var enemyBook=store.Open(Header("enemy-hit"),true);
+            var enemyHit=Hit(1,null,Enemy(90,0),Enemy(0,0));enemyHit.AdventureId="enemy-hit";
+            enemyHit.ExecutorTeam=CombatTeam.Enemies;enemyHit.Before!.Team=enemyHit.After!.Team=CombatTeam.Players;
+            enemyBook.Put(new ArchivedFact{Fact=enemyHit,Audience=new[]{Player}});
+            var observed=Ok(((IAdventureEvidenceApi)records).ReadDamageEvidence("enemy-hit"));
+            Require(observed.Hits.Single().HealthLost==90&&observed.Players.Team.Sequences.Count==0,
+                "a verified enemy strike is hit evidence and stays outside the team's DPT");
         }
         finally { world.Close(); }
         CheckDamageIsolation(folder);
         CheckLegacy(folder);
+        CheckJournal(Path.Combine(folder,"r1"));
+        CheckRecordWindows(Path.Combine(folder,"windows"));
     }
 
     private static ArchiveHeader Header(string id) => new()
@@ -184,6 +193,22 @@ internal static partial class RecordsReplayChecks
         Require(original.Unattributed.HealthLost == 6 && original.Unattributed.ShieldAbsorbed == 4 &&
             original.Team.OutputDpt == 10 && original.Gaps.Any(g => g.Kind == RecordGapKind.Attribution),
             "first seal keeps the unresolved amount");
+        var overview=Ok(((IAdventureOverviewApi)records).ReadOverview(complete));
+        Require(overview.BestHit==10&&overview.Players.Team.OutputDpt==6.5&&overview.Battles.Any(b=>b.Id==Battle),"lobby summary does not match its sealed battle evidence");
+        var evidence=(IAdventureEvidenceApi)records;
+        var run=Ok(evidence.ReadRunSummary(complete));
+        var damage=Ok(evidence.ReadDamageEvidence(complete));
+        Require(run.Battles.Any(b=>b.Id==Battle)&&damage.Hits.Select(h=>h.Sequence).SequenceEqual(new long[]{3,6})&&
+            damage.Hits[0].HealthLost==6&&damage.Hits[0].ShieldAbsorbed==4,"separate run metadata and frozen hit evidence");
+        Require(overview.Mvp==null&&AuraTools.Presentation.DamageHistoryScore.Mvp(original)==null&&
+            AuraTools.Presentation.DamageHistoryScore.Mvp(damage.Players)==Ally,"consumer ranking requires resolved attribution");
+        ContributionRow Row(string id,long health,long shield)=>new ContributionRow(id,health,shield,2,true,new long[]{3});
+        var empty=new ContributionRow("",0,0,2,true,Array.Empty<long>());
+        var tie=new ContributionSummary(Row("Team",10,99),empty,empty,empty,
+            new[]{Row("B",5,99),Row("A",5,0)},Array.Empty<RecordGap>());
+        Require(AuraTools.Presentation.DamageHistoryScore.Mvp(tie)=="A","shield damage does not win or break a tie");
+        var later=Ok(evidence.ReadDamageEvidence("save-1"));
+        Require(later.Hits.Any(h=>h.Sequence==11)&&!later.Players.Team.Sequences.Contains(11),"pre-round hits are distinct from DPT contributions");
         var summary = Ok(records.QueryContributions(complete, new ContributionRange()));
         var team = summary.Team;
         Require(team.StartedRounds == 2 && team.HealthLost == 9 && team.ShieldAbsorbed == 4 &&

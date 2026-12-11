@@ -21,6 +21,21 @@ internal sealed partial class CompanionProjectionService
         return ActorRow(native);
     }
 
+    private static IReadOnlyList<CombatCardView> ProjectedCards(RoleDeck deck,IStatusManager actor)
+    {
+        var result=new List<CombatCardView>();
+        var owner=new Aura.Core.Api.Hosting.OwnerRef(Aura.Core.Api.Hosting.OwnerKind.Player,deck.Owner);
+        void Add(IEnumerable<RoleDeckCard> cards,CardZone zone)
+        {
+            int index=0;
+            foreach(var c in cards.Where(x=>!x.Unavailable&&!x.Held))
+                result.Add(new CombatCardView(c.VirtualId,c.Id,owner,zone,zone==CardZone.DrawPile?null:index++,c.Tags)
+                    {InBattleDeck=deck.Members.Contains(c.VirtualId),CurrentCost=zone==CardZone.Hand?RolePrice(c,actor):null});
+        }
+        Add(deck.Hand,CardZone.Hand);Add(deck.Draw.OrderBy(x=>x.VirtualId,StringComparer.Ordinal),CardZone.DrawPile);Add(deck.Discard,CardZone.Discard);
+        return result.AsReadOnly();
+    }
+
     internal static bool UseActorCard(ScriptExecutor? executor,CareerMoment phase)
     {
         var original=roleProgram;
@@ -34,7 +49,7 @@ internal sealed partial class CompanionProjectionService
             Battle=original.Battle,Deployment=deck.Token,Executor=executor,Actor=original.Actor,Allies=original.Allies,Enemies=original.Opponents,
             Target=original.Selected.FirstOrDefault(),Action=original.Action,Step=original.EffectStep,
             Live=()=>ReferenceEquals(roleProgram,original)&&ReferenceEquals(original.Executor,executor)&&original.Live(),
-            Hand=()=>deck.Hand.Where(c=>!c.Unavailable&&!c.Held).Select((c,i)=>new CombatCardView(c.VirtualId,c.Id,new Aura.Core.Api.Hosting.OwnerRef(Aura.Core.Api.Hosting.OwnerKind.Player,deck.Owner),CardZone.Hand,i,c.Tags)).ToArray(),
+            Cards=()=>ProjectedCards(deck,original.Actor),
             Move=original.Move
         };
         original.AcceptedProgram.Run(context,phase);

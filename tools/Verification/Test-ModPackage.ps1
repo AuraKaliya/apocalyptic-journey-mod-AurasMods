@@ -23,6 +23,7 @@ $paths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgn
 [void]$paths.Add('CorePackage.json')
 [void]$paths.Add('ModConfig.json')
 $binaryPaths = @{}
+$resourceHashes = [Collections.Generic.Dictionary[string,string]]::new([StringComparer]::OrdinalIgnoreCase)
 foreach ($entry in $manifest.files) {
     $relative = [string]$entry.path
     if (-not $relative -or $relative -match '[:\\]|(^|/)(\.{0,2})(/|$)' -or [IO.Path]::IsPathRooted($relative) -or -not $paths.Add($relative)) { throw "Invalid or duplicate package path $relative" }
@@ -39,6 +40,7 @@ foreach ($entry in $manifest.files) {
     $item = Get-Item -LiteralPath $path -ErrorAction Stop
     if ($item.PSIsContainer) { throw "Expected a plain file: $relative" }
     if (-not $AllowContentDrift -and ($item.Length -ne $entry.size -or (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne $entry.sha256)) { throw "Size or SHA-256 mismatch: $relative" }
+    if ($entry.role -ceq 'resource' -and -not $AllowContentDrift) { $resourceHashes.Add($relative, [string]$entry.sha256) }
 }
 foreach ($item in $all) {
     if (-not $item.FullName.StartsWith($base,[StringComparison]::OrdinalIgnoreCase)) { throw "Path escapes package: $($item.FullName)" }
@@ -116,6 +118,45 @@ if (-not $AllowContentDrift) {
             }
             if ($role -eq 'core' -and @($projectRefs | Where-Object { $_ -notin @('Aura.Core.Api','Aura.Foundation') }).Count) { throw "Core references a product: $name" }
             if ($role -eq 'product') {
+                # Each value uses the same digest constant as the product's runtime registration.
+                # The manifest hashes above have already been checked against the packaged bytes.
+                $prefix = 'Aura.Resource.Sha256/'
+                $declared = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+                foreach ($attribute in $assembly.GetCustomAttributesData()) {
+                    if ($attribute.AttributeType.FullName -cne 'System.Reflection.AssemblyMetadataAttribute') { continue }
+                    $key = [string]$attribute.ConstructorArguments[0].Value
+                    if (-not $key.StartsWith($prefix, [StringComparison]::Ordinal)) { continue }
+                    $resource = $key.Substring($prefix.Length)
+                    $expectedHash = [string]$attribute.ConstructorArguments[1].Value
+                    if (-not $declared.Add($resource) -or $expectedHash -notmatch '^[0-9a-fA-F]{64}\z') {
+                        throw "Invalid registered resource fingerprint: $resource"
+                    }
+                    if (-not $resourceHashes.ContainsKey($resource)) { throw "Missing registered package resource: $resource" }
+                    if ($resourceHashes[$resource] -ne $expectedHash) {
+                        throw "Registered resource SHA-256 mismatch: $resource (registered $expectedHash, packaged $($resourceHashes[$resource]))"
+                    }
+                }
+                # The local release definition identifies modules whose registration must be verifiable.
+                # Older DLLs of this release can lack the metadata even when their manifest was regenerated.
+                if ($ExpectedProduct -cmatch '^[A-Za-z][A-Za-z0-9._-]*\z') {
+                    $definitionPath = Join-Path $PSScriptRoot "../../src/Mods/$ExpectedProduct/Package/Product.json"
+                    if (Test-Path -LiteralPath $definitionPath -PathType Leaf) {
+                        $definition = Get-Content -Raw -Encoding UTF8 -LiteralPath $definitionPath | ConvertFrom-Json
+                        if ($definition.productId -ceq $ExpectedProduct -and $definition.productVersion -ceq $manifest.productVersion) {
+                            $activeOwners = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+                            foreach ($owner in $definition.modules) {
+                                if ($manifest.modules | Where-Object { $_.id -ceq $owner.id -and $_.entryType -ceq $owner.entryType }) {
+                                    [void]$activeOwners.Add($owner.id)
+                                }
+                            }
+                            foreach ($file in $definition.resources) {
+                                if ($file.registeredBy -and $activeOwners.Contains($file.registeredBy) -and -not $declared.Contains($file.target)) {
+                                    throw "Missing registered resource fingerprint: $($file.target) ($ExpectedProduct/$($file.registeredBy)). Rebuild the product DLL to verify this release."
+                                }
+                            }
+                        }
+                    }
+                }
                 foreach ($module in $manifest.modules) {
                     $type = $assembly.GetType($module.entryType, $false, $false)
                     if (-not $type -or $type.Assembly -ne $assembly -or -not $type.IsVisible -or $type.IsAbstract -or
@@ -128,4 +169,4 @@ if (-not $AllowContentDrift) {
     } finally { $context.Dispose() }
 }
 
-if (-not $Quiet) { Write-Output "Verified package $ExpectedProduct ($($manifest.files.Count) immutable files)." }
+if (-not $Quiet -and -not $AllowContentDrift) { Write-Output "Verified package $ExpectedProduct ($($manifest.files.Count) immutable files, $($declared.Count) registered resource digests)." }

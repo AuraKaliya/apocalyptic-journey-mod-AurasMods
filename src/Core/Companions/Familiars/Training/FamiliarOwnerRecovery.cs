@@ -71,7 +71,7 @@ internal sealed partial class FamiliarSelectionService
                     string v=benefits.OpeningBuffVersion(b.BuffId);
                     if(benefits.OpeningBuffMatches(original.Body,b.BuffId,v))w.Harm.Add(new OriginalHarm{Id=b.BuffId,Version=v,Item=item,Level=b.Level});
                 }
-                catch(Exception e){w.Partial=true;log("event=familiar.revival-original-buff-unavailable status="+b.BuffId+" reason="+e.GetBaseException().Message);}
+                catch(Exception e){w.Partial=true;Diag.For(log, "familiar.revival-original-buff-unavailable")?.Write(("status", b.BuffId), ("reason", e.GetBaseException()));}
             }
             recoveryWork.Add(w);
         }
@@ -93,7 +93,7 @@ internal sealed partial class FamiliarSelectionService
                 if(open!=true)continue;
                 var original=OriginalRecovery(p.Key,body,entry.Rules);
                 if(original==null)continue;recoveryOpenings.Remove(p.Key);
-                try{AcceptRecovery(original,true);}catch(Exception e){log("event=familiar.opening-recovery-unavailable reason="+e.GetBaseException().Message);}
+                try{AcceptRecovery(original,true);}catch(Exception e){Diag.For(log, "familiar.opening-recovery-unavailable")?.Write(("reason", e.GetBaseException()));}
             }
             foreach(var w in recoveryWork.ToArray())try{SettleRecovery(w);}catch(Exception e)
             {FinishRecovery(w,"NeedsReconciliation "+e.GetBaseException().Message);}
@@ -133,8 +133,10 @@ internal sealed partial class FamiliarSelectionService
                 WatchOriginalWrite(grant);
                 if(!grant.Written||grant.Primary-grant.Before!=effect.Amount)w.Partial=true;
                 int after=body.GetBuff(effect.Value)?.buffConfig?.Level??0;
-                log("event=familiar.opening-recovery order="+w.Id+" from="+basis.Original+" status="+effect.Value+" approved="+effect.Amount+
-                    " before="+grant.Before+" primary="+grant.Primary+" after="+after);
+                Diag.For(log, "familiar.opening-recovery")?.Write(
+                    ("order", w.Id), ("from", basis.Original), ("status", effect.Value),
+                    ("approved", effect.Amount), ("before", grant.Before), ("primary", grant.Primary),
+                    ("after", after));
             }
             FinishRecovery(w,w.Partial?"NeedsReconciliation":"Applied");return;
         }
@@ -151,18 +153,22 @@ internal sealed partial class FamiliarSelectionService
                 if(available<=negative.Level)body.RemoveBuff(negative.Id);
                 else body.AddBuff(negative.Id,-negative.Level);
             }
-            catch(Exception error){w.Partial=true;log("event=familiar.revival-cleanse-unverified original="+w.Id+" status="+negative.Id+" reason="+error.GetBaseException().Message);}
+            catch(Exception error){w.Partial=true;Diag.For(log, "familiar.revival-cleanse-unverified")?.Write(("original", w.Id), ("status", negative.Id), ("reason", error.GetBaseException()));}
         }
         if(!StillRecovering(original)){FinishRecovery(w,"OriginalBodyChanged");return;}
         int beforePower=original.Actor.CurPowerCount;
         try{original.Actor.CurPowerCount=(int)Math.Min(Math.Max(0,original.Actor.MaxPowerCount),(long)beforePower+w.MissingPower);}
-        catch(Exception error){w.Partial=true;log("event=familiar.revival-power-unverified order="+w.Id+" reason="+error.GetBaseException().Message);}
+        catch(Exception error){w.Partial=true;Diag.For(log, "familiar.revival-power-unverified")?.Write(("order", w.Id), ("reason", error.GetBaseException()));}
         w.Draw=Math.Max(1,checked(effects.Sum(e=>e.Amount)));
-        log("event=familiar.revival-power order="+w.Id+" before="+beforePower+" after="+original.Actor.CurPowerCount+" draw="+w.Draw);
+        Diag.For(log, "familiar.revival-power")?.Write(
+            ("order", w.Id), ("before", beforePower), ("after", original.Actor.CurPowerCount),
+            ("draw", w.Draw));
         if(FinishRecoveryDraw(w))FinishRecovery(w,w.Partial?"NeedsReconciliation":"Applied");
     }
     private void FinishRecovery(RecoveryWork w,string outcome)
-    {recoveryWork.Remove(w);log("event=familiar.recovery owner="+w.Original.Player+" order="+w.Id+" effect="+w.Rule.Spec.EffectKind+" result="+outcome);}
+    {recoveryWork.Remove(w);Diag.For(log, "familiar.recovery")?.Write(
+        ("owner", w.Original.Player), ("order", w.Id), ("effect", w.Rule.Spec.EffectKind),
+        ("result", outcome));}
     private bool FinishRecoveryDraw(RecoveryWork w)
     {
         if(w.Draw==0)return true;
@@ -193,7 +199,8 @@ internal sealed partial class FamiliarSelectionService
         if(!actual.IsSuccess||actual.Value.Lines.Count!=w.Draw){w.Partial=true;return true;}
         if(actual.Value.Lines.Any(l=>l.Outcome is HandDisposition.Queued or HandDisposition.Waiting))return false;
         if(actual.Value.Lines.Any(l=>l.Outcome==HandDisposition.NeedsReconciliation))w.Partial=true;
-        log("event=familiar.revival-draw order="+w.Id+" operation="+op.Value+" entries="+string.Join(",",actual.Value.Lines.Select(l=>l.InstanceId+"/"+l.Outcome)));
+        Diag.For(log, "familiar.revival-draw")?.Write(
+            ("order", w.Id), ("operation", op.Value), ("entries", string.Join(",",actual.Value.Lines.Select(l=>l.InstanceId+"/"+l.Outcome))));
         return true;
     }
 }

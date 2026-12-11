@@ -103,7 +103,7 @@ internal sealed partial class NativeModes
             if(h.World.ReplyToOpeningStory(p.Story,p.Challenge,"Seen"))
             {h.openingStoryPage=null;Singleton<DialogueManager>.Instance.EndDialogue();}
         }
-        catch(Exception error){h.World.Log("event=mode.opening-dialogue-pending reason="+error.GetBaseException().Message);}
+        catch(Exception error){Diag.For(h.World.Log, "mode.opening-dialogue-pending")?.Write(("reason", error.GetBaseException()));}
     }
     internal void ReleaseOpeningStoryPage()
     {

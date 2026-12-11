@@ -117,7 +117,10 @@ namespace Aura.Core.State.Random
                         : !access.CanWrite(request.Stream.Owner, false) ? Result<Unit>.Failure(CoreErrorCode.NotAuthorized, "Random authority changed.") : Result<Unit>.Success(Unit.Value),
                     () => { state.Cursor = receipt.CursorAfter; state.Remaining -= receipt.ChargedUses; state.Version++; state.Committed.Add(write.Operation, (request, receipt)); },
                     () => {
-                        store.log($"event=random.committed provider={access.Provider} stream={request.Stream.Id} scope={scope.Value.InstanceId} operation={write.Operation} cursorBefore={receipt.CursorBefore} cursorAfter={receipt.CursorAfter} uses={receipt.ChargedUses} result={receipt.Failure?.Code.ToString() ?? "drawn"} reason={receipt.Failure?.Message}");
+                        Diag.For(store.log, "random.committed")?.Write(
+                            ("provider", access.Provider), ("stream", request.Stream.Id), ("scope", scope.Value.InstanceId),
+                            ("operation", write.Operation), ("cursorBefore", receipt.CursorBefore), ("cursorAfter", receipt.CursorAfter),
+                            ("uses", receipt.ChargedUses), ("result", receipt.Failure?.Code.ToString() ?? "drawn"), ("reason", receipt.Failure?.Message));
                         store.Committed?.Invoke(receipt);
                     },
                     () => state.Pending.Remove(write.Operation), currentRevision: () => state.PoolRevision);

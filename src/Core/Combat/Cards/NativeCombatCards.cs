@@ -15,11 +15,12 @@ using UIManager=Witch.UI.UIManager;
 
 namespace Aura.Core.Combat.Cards
 {
-    internal sealed partial class NativeCombatCards:ICombatCardHost
+    internal sealed partial class NativeCombatCards:ICombatCardHost,IDrawBatchHost
     {
         private static readonly FieldInfo Selected=typeof(AttackCardItem).GetField("hitEnemy",BindingFlags.Instance|BindingFlags.NonPublic)!;
         private static readonly MethodInfo AllowedTarget=typeof(AttackCardItem).GetMethod("IsSelectableTarget",BindingFlags.Static|BindingFlags.NonPublic)!;
         private static readonly MethodInfo DisplayCost=typeof(ICard).GetMethod("SetCardCostVisual",BindingFlags.Static|BindingFlags.NonPublic)!;
+        internal static void PaintCost(UnityEngine.Transform face,string cost)=>DisplayCost.Invoke(null,new object[]{face,cost});
         private readonly CombatCardService world;
         private readonly Dictionary<string,DataConfig> known=new Dictionary<string,DataConfig>(StringComparer.Ordinal);
         private readonly Dictionary<DataConfig,string> identities=new Dictionary<DataConfig,string>();
@@ -101,23 +102,32 @@ namespace Aura.Core.Combat.Cards
             var board=new CardBoard{Energy=fp.CurPowerCount,Capacity=ui.CardTopCount,Turn=turn.ToString(CultureInfo.InvariantCulture),
                 Save=save==null || string.IsNullOrEmpty(save.Name) || string.IsNullOrEmpty(save.CreatedTime)?"":AtomicFileStore.Key(save.Name+"\n"+save.CreatedTime),
                 Playable=fm.fightType==FightType.Player && CardItem.canUse && fp.Status.state!=IStatusManager.State.NoAction && fp.Status.state!=IStatusManager.State.Dead};
-            var seen=new HashSet<string>(StringComparer.Ordinal);
+            var seen=new Dictionary<string,CardRecord>(StringComparer.Ordinal);
+            var origins=new Dictionary<string,object?>(StringComparer.Ordinal);
+            if(RoleTable.Instance?.cardList is {} equipped)
+                foreach(var card in equipped)
+                    if(card!=null && !string.IsNullOrEmpty(card.InstanceID))
+                        origins[card.InstanceID]=origins.ContainsKey(card.InstanceID)?null:card;
             void Add(DataConfig? data,CardZone zone,int index,CardItem? item=null,string? physical=null)
             {
-                if(data==null)return;string id=physical??(item!=null?ControlId(item):Identity(data));if(!seen.Add(id))return;
+                if(data==null)return;string id=physical??(item!=null?ControlId(item):Identity(data));if(seen.ContainsKey(id))return;
+                if(!string.IsNullOrEmpty(data.InstanceID) && origins.TryGetValue(data.InstanceID,out var original) &&
+                    ReferenceEquals(original,data))provenOrigins[id]=data.InstanceID;
                 IEnumerable<string> tags=item!=null?item.Tags:deck.CardTags.TryGetValue(data,out var active)?active:Array.Empty<string>();
                 if(item==null&&world.CareerPhysicalTags!=null)tags=tags.Concat(world.CareerPhysicalTags(id)).Distinct(StringComparer.Ordinal);
                 if(item==null&&world.ProjectModeTags!=null)tags=world.ProjectModeTags(id,tags);
+                if(item==null && hasProperties)tags=MergeTags(id,new HashSet<string>(tags,StringComparer.Ordinal));
                 var multiple=fp.Status.dynamicVariables.TryGetValue("CardCost",out var cost)?cost:1f;
                 bool usable=(!data.Vars.TryGetValue("Usable",out var u)||u!="0") && !tags.Contains("Unusable") &&
                     (item==null || item is CommonCardItem && !item.hasUse && item.status!=null && item.status.state!=IStatusManager.State.Dead && item.status.state!=IStatusManager.State.NoAction);
                 if(usable&&zone==CardZone.Hand&&item is CommonCardItem carry)usable=Aura.Core.Companions.NativeCompanions.CarryCardAllowed(carry);
-                board.Cards.Add(new CardRecord{Id=id,NativeInstance=data.InstanceID,Definition=Definition(data),AdventureId=adventureIds.TryGetValue(id,out var lineage)?lineage:
-                    RoleTable.Instance?.cardList.Any(d=>ReferenceEquals(d,data)||!string.IsNullOrEmpty(data.InstanceID) && d.InstanceID==data.InstanceID)==true?data.InstanceID:"",
+                var record=new CardRecord{Id=id,NativeInstance=data.InstanceID,Definition=Definition(data),AdventureId=adventureIds.TryGetValue(id,out var lineage)?lineage:
+                    !string.IsNullOrEmpty(data.InstanceID) && origins.ContainsKey(data.InstanceID)?data.InstanceID:"",
                     Zone=zone,Position=index,Tags=tags.OrderBy(t=>t,StringComparer.Ordinal).ToArray(),Usable=usable,
                     Baseline=(int)(Int(data.data,"Expend")*multiple),Extra=Int(data.Vars,"TotalExCost")+Int(data.Vars,"ExCost")+Int(data.Vars,"OnceExCost"),
                     NeedsTarget=item is AttackCardItem,Targets=item is AttackCardItem attack?fm.statuses.Values.Where(t=>LegalTarget(attack,t)).Select(t=>t.InstanceId)
-                        .Distinct().OrderBy(x=>x,StringComparer.Ordinal).ToArray():Array.Empty<string>()});
+                        .Distinct().OrderBy(x=>x,StringComparer.Ordinal).ToArray():Array.Empty<string>()};
+                seen.Add(id,record);(zone==CardZone.BetweenZones?board.BetweenZones:board.Cards).Add(record);
             }
             int i=0;foreach(var c in FightUI.cardItemList)if(c!=null)Add(c.dataConfig,CardZone.Hand,i++,c);
             i=0;foreach(var c in FightUI.WaitCard)if(c!=null)Add(c.dataConfig,CardZone.Resolving,i++,c);
@@ -126,6 +136,7 @@ namespace Aura.Core.Combat.Cards
             i=0;foreach(var c in deck.usedCardList){Add(c,CardZone.Discard,i,physical:PileId(CardZone.Discard,i));i++;}
             i=0;foreach(var c in deck.nascentList)Add(c,CardZone.Preemptive,i++);
             i=0;foreach(var c in removedInstances)Add(c.Value,CardZone.Removed,i++,physical:c.Key);
+            BindRoster(board,seen,(data,id)=>Add(data,CardZone.BetweenZones,-1,physical:id));
             return board;
         }
         public bool CanGenerate(string id)=>!string.IsNullOrWhiteSpace(id) && Singleton<GameConfigManager>.Instance.GetTable(DataType.Card)?.GetOneById(id)!=null;
@@ -150,10 +161,36 @@ namespace Aura.Core.Combat.Cards
             var data=known[instance];Controlled(()=>{DetachPhysical(instance,data);Receive(instance,data);removedInstances.Remove(instance);
                 var binding=DistinctBinding(instance,data);queuedIds[binding]=instance;UI!.CreateCardItem(binding);});
         }
+        // FightUI.CreateCardItem(int) wraps the batch in three event windows. The managed
+        // path keeps those windows while reserving physical identities and reporting each line.
+        public void DrawBatch(OwnerRef owner,int count,Action consume)
+        {
+            var ui=UI;
+            void CheckOwner()
+            {
+                if(ui==null || UI!=ui || !IsLocalBattle(owner))
+                    throw new InvalidOperationException("抽牌期间原生战斗主体发生变化。");
+            }
+            CheckOwner();
+            for(int i=0;i<count;i++)
+            {
+                Singleton<EventCenter>.Instance.EventTrigger("ICreateCardItem"+owner.Id);
+                CheckOwner();
+            }
+            Singleton<EventCenter>.Instance.EventTrigger("CreateCardItem"+owner.Id);
+            CheckOwner();
+            consume();
+            CheckOwner();
+            Singleton<EventCenter>.Instance.EventTrigger("EndCreateCardItem"+owner.Id);
+            if(ui!=null)ui.transform.SetAsFirstSibling();
+        }
         public void NativeFull(HandEntryRequest req,string? id)
         {
-            if(req.Kind==HandEntryKind.Draw){Controlled(()=>UI!.CreateCardItem(1));return;}
-            var data=known[id!];Controlled(()=>WithSupply(id!,()=>{DetachPhysical(id!,data);UI!.CreateCardItem(data);}));
+            // Capacity includes in-flight construction. A second numeric draw could fire listeners
+            // and consume a different card. The data overload can silently drop a shared reference.
+            if(req.Kind!=HandEntryKind.Draw)Move(id!,CardZone.DrawPile,PilePosition.Top);
+            UIManager.Instance.ShowTip("手牌满了");
+            if(req.Kind==HandEntryKind.Draw)Singleton<NarrationManager>.Instance.Play(21);
         }
         public void Move(string instance,CardZone destination,PilePosition pos)
         {
@@ -176,7 +213,7 @@ namespace Aura.Core.Combat.Cards
             }
             if(destination==CardZone.Removed)
             {
-                removedInstances[instance]=data;
+                Receive(instance,data);removedInstances[instance]=data;
                 int slot=roster.FindIndex(s=>s.Id==instance);
                 if(slot>=0){deck.FightcardList.RemoveAt(slot);roster.RemoveAt(slot);}
                 return;

@@ -106,7 +106,9 @@ internal sealed partial class CompanionProjectionService
         {
             if(shortKey&&id.Length==18)damagedGrowthFiles.Add((saveKey,id));
             else if(Digest(id))damagedGrowth.Add((saveKey,id));
-            log("event=companion.growth-record-unavailable save="+saveKey+" encounter="+id+" source="+source+" reason="+error.GetBaseException().Message);
+            Diag.For(log, "companion.growth-record-unavailable")?.Write(
+                ("save", saveKey), ("encounter", id), ("source", source),
+                ("reason", error.GetBaseException()));
         }
         foreach(var row in native.GameVars.Where(v=>v.Key.StartsWith(GrowthPrefix,StringComparison.Ordinal)))
         {

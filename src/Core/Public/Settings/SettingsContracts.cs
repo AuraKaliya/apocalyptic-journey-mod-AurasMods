@@ -80,6 +80,7 @@ namespace Aura.Core.Api.Settings
         public bool DeclarationAvailable { get; }
         public bool SelectedSourceAvailable { get; }
         public bool CanWrite { get; }
+        public bool CanRequestHostChange { get; internal set; }
         public IReadOnlyList<string> Choices { get; }
         public IReadOnlyList<ResourceKind> ResourceKinds { get; }
         public decimal? Minimum { get; }

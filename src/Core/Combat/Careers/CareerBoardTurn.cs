@@ -48,7 +48,7 @@ namespace Aura.Core.Combat.Careers
                     if((sourceUnit.GetBuff(plan.Counter)?.buffConfig?.Level??0)==before-plan.Cost)total=(int)Math.Min(int.MaxValue,(long)total+plan.Add);
                 }
             }
-            catch(Exception ex){log("event=career.buff-bonus-failed id="+id+" reason="+ex.GetBaseException().Message);}
+            catch(Exception ex){Diag.For(log, "career.buff-bonus-failed")?.Write(("id", id), ("reason", ex.GetBaseException()));}
             finally{applyingBonus=false;}
             return total;
         }
@@ -98,7 +98,7 @@ namespace Aura.Core.Combat.Careers
                         x.Selector!=CostSelector.BattleInstance||x.Match!=card.Id||x.Lifetime!=CostLifetime.Battle||x.NextAcceptedPlay))continue;
                     result.AddRange(proposed.Select(x=>new CardCostContribution(a.Rule.Provider,x,0)));
                 }
-                catch(Exception ex){log("event=career.price-rejected provider="+a.Rule.Provider+" reason="+ex.GetBaseException().Message);}
+                catch(Exception ex){Diag.For(log, "career.price-rejected")?.Write(("provider", a.Rule.Provider), ("reason", ex.GetBaseException()));}
             }
             return result;
         }
@@ -112,14 +112,27 @@ namespace Aura.Core.Combat.Careers
             if(OriginalTextWritten==null||CombatCardService.CurrentPlayId is not string play||CombatCardService.CurrentEffectStep is not string step)return;
             foreach(Action<ScopeRef,StatusManager,string,string,string,string,string,string> listener in OriginalTextWritten.GetInvocationList())
                 try{listener(scope,body,career,field,play,step,before,after);}
-                catch(Exception e){log("event=career.original-board-observer-failed reason="+e.GetBaseException().Message);}
+                catch(Exception e){Diag.For(log, "career.original-board-observer-failed")?.Write(("reason", e.GetBaseException()));}
         }
-        private event Action<ScopeRef>? BoardsChanged;
+        internal event Action<ScopeRef>? BoardsChanged;
+        internal string DisplayField(ScopeRef battle,string career,string field)
+        {
+            if(active.TryGetValue(career,out var state)&&state.Battle.Equals(battle)&&Live(state)&&
+                ReferenceEquals(state.Unit,FightPlayer.Instance?.Status)&&state.Text.TryGetValue(field,out var text))return text;
+            return "";
+        }
         private readonly HashSet<ScopeRef> dirtyBoards=new HashSet<ScopeRef>();
-        private sealed class BoardReader:ICareerBoardApi
+        private sealed class BoardReader:ICareerBoardApi,ILocalCareerApi
         {
             private readonly CareerRuleService service;private readonly SessionAccess access;
             internal BoardReader(CareerRuleService service,SessionAccess access){this.service=service;this.access=access;}
+            public Result<bool> HasCareer(ScopeRef battle,string career)
+            {
+                var check=access.CheckRead(battle);if(!check.IsSuccess)return Result<bool>.Failure(check.Error);
+                return Result<bool>.Success(battle.Kind==ScopeKind.Battle&&access.HasLocalPlayer&&
+                    service.active.TryGetValue(career,out var state)&&state.OwnCareer&&state.Battle.Equals(battle)&&service.Live(state)&&
+                    ReferenceEquals(state.Unit,FightPlayer.Instance?.Status));
+            }
             public Result<IDisposable> ObserveBoards(Action<ScopeRef> changed)
             {
                 var health=access.CheckControl();if(!health.IsSuccess)return Result<IDisposable>.Failure(health.Error);
@@ -157,12 +170,13 @@ namespace Aura.Core.Combat.Careers
             public bool SettledOnEnemy { get {CheckRead();return Moment==CareerMoment.AppliedBuff&&host.settledBuff.Enemy;} }
             public int SettledBuffDelta { get {CheckRead();return Moment==CareerMoment.AppliedBuff||Moment==CareerMoment.ReceivedBuff?host.settledBuff.Delta:0;} }
             public CareerBuffPolarity SettledPolarity { get {CheckRead();return Moment==CareerMoment.AppliedBuff||Moment==CareerMoment.ReceivedBuff?host.settledBuff.Polarity:CareerBuffPolarity.Any;} }
-            public string? PlayId { get {CheckRead();return host.cards.DispatchPlay??CombatCardService.CurrentPlayId;} }
+            internal CardCostQuote? PreludeQuote;
+            public string? PlayId { get {CheckRead();return PreludeQuote!=null?frozenTradeAction:host.cards.DispatchPlay??CombatCardService.CurrentPlayId;} }
             public IReadOnlyList<CostModifierSpec> AppliedPrices
             {
                 get
                 {
-                    CheckRead();var quote=host.cards.DispatchQuote;if(quote==null)return Array.Empty<CostModifierSpec>();
+                    CheckRead();var quote=PreludeQuote??host.cards.DispatchQuote;if(quote==null)return Array.Empty<CostModifierSpec>();
                     bool Won(CostModifierSpec rule,CostTarget column,int final)
                     {
                         return (rule.Target==CostTarget.Both||rule.Target==column)&&rule.Fixed==final&&
@@ -190,7 +204,7 @@ namespace Aura.Core.Combat.Careers
             {
                 CheckRead();
                 if(AdventureCardPreview)return Array.Empty<CombatCardView>();
-                return ActorFrame?.Hand()??host.cards.Bind(source).GetCardZones(Battle,Player).Value.Cards;
+                return ActorFrame?.Cards()??host.cards.Bind(source).GetCardZones(Battle,Player).Value.Cards;
             }
             private static string Field(IDictionary<string,string> row,string key,string fallback="")=>row.TryGetValue(key,out var value)?value:fallback;
             private static CareerCardDefinition DefinitionRow(string id,Dictionary<string,string> row)
@@ -263,8 +277,8 @@ namespace Aura.Core.Combat.Careers
                 var operation=InOperation("career.draw.hand",tx=>{_ =api.RequestHandEntry(tx,player,preview.Zones.Revision,request,new OverflowPolicy()).Value;return tx.Operation;});
                 bool Resume()
                 {
-                    if(!OriginalBoard(battle,player,room)){host.log("event=career.draw-abandoned operation="+operation.Value+" reason=original-player-or-battle-ended");return true;}
-                    var got=api.GetHandEntry(battle,player,operation);if(!got.IsSuccess){host.log("event=career.draw-receipt-unavailable operation="+operation.Value+" reason="+got.Error.Message);return true;}
+                    if(!OriginalBoard(battle,player,room)){Diag.For(host.log, "career.draw-abandoned")?.Write(("operation", operation.Value), ("reason", "original-player-or-battle-ended"));return true;}
+                    var got=api.GetHandEntry(battle,player,operation);if(!got.IsSuccess){Diag.For(host.log, "career.draw-receipt-unavailable")?.Write(("operation", operation.Value), ("reason", got.Error.Message));return true;}
                     foreach(var line in got.Value.Lines.Where(l=>l.InstanceId!=null&&(l.Outcome==CardHandOutcome.Queued||l.Outcome==CardHandOutcome.Entered)))
                         host.StagePhysicalTag(battle,line.InstanceId!,tag,active.Rule.Provider);
                     if(got.Value.Lines.Any(l=>l.Outcome==CardHandOutcome.Queued))return false;
@@ -325,7 +339,13 @@ namespace Aura.Core.Combat.Careers
             }
             public void Choose(string title,IReadOnlyList<ChoiceOption> options,bool canCancel,Action<ICareerBoardTurn,string?> finish,bool requireOriginalTarget=false)
             {
-                Check();var originalBattle=Battle;var originalPlayer=Player;var originalTarget=executor.Target;var room=host.network.CurrentMembership.RoomId;
+                Check();
+                if(ActorFrame!=null)
+                {
+                    if(options.Count==0&&!canCancel)throw new InvalidOperationException("投影没有合法选择。");
+                    finish(this,options.FirstOrDefault()?.Id);return;
+                }
+                var originalBattle=Battle;var originalPlayer=Player;var originalTarget=executor.Target;var room=host.network.CurrentMembership.RoomId;
                 var request=new ChoiceRequest(Guid.NewGuid().ToString("N"),originalBattle,title,options,canCancel,false,true);
                 bool finished=false;
                 Result<Unit> Complete(string? selected)
@@ -343,7 +363,7 @@ namespace Aura.Core.Combat.Careers
                 var opened=host.choiceRouter.Bind(source).Request(request,selection=>Complete(selection),s=>{
                     if(s.Status==ChoiceStatus.Cancelled)host.waitingForHand.Add(()=>
                     {
-                        var result=Complete(null);if(!result.IsSuccess)host.log("event=career.choice-cancelled reason="+result.Error.Message);
+                        var result=Complete(null);if(!result.IsSuccess)Diag.For(host.log, "career.choice-cancelled")?.Write(("reason", result.Error.Message));
                         return true;
                     });
                 });

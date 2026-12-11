@@ -38,7 +38,11 @@ internal sealed partial class CompanionProjectionService
                     (string?)o["Provider"]==actor.Provider.Value&&(string?)o["Module"]==actor.Module.Value);
                 string? owed=(string?)pending?["Intent"]??world.OrphanDraw(actor,c.Registration.Definition.Collection,catalog,d)?.Intent;
                 return Result<EquipmentDrawState>.Success(new EquipmentDrawState(choice[0],choice[1],(int?)state["pity"]??0,(bool?)state["guarantee"]??false,
-                    c.Count,c.Cost,c.Capacity,d.Items.Count,owed,d.Revision));
+                    c.Count,c.Cost,c.Capacity,d.Items.Count,owed,d.Revision){
+                    LastCompleted=WishOrders(d).Properties().Select(x=>x.Value).Where(o=>(string?)o["State"]=="Complete"&&
+                        (string?)o["Provider"]==actor.Provider.Value&&(string?)o["Module"]==actor.Module.Value&&(string?)o["Catalog"]==catalog)
+                        .OrderByDescending(o=>(long?)o["Revision"]).Select(o=>(string?)o["Intent"]).FirstOrDefault()
+                });
             });
         }
         public Result<CompanionDevelopmentReceipt> SelectTarget(string catalog,string pool,string set,Revision expected,string intent)
@@ -145,9 +149,7 @@ internal sealed partial class CompanionProjectionService
                     {
                         var restored=Edit(collection,"wish-prepare/"+id,"wish-prepare",new JArray(historic.Catalog,historic.Revision,intent),d=>
                         {
-                            if(DrawBefore(d,historic.Catalog)!=historic.BeforeInventory||WishOrders(d)[id]!=null)
-                                return Fail<(string,long,long)>(CoreErrorCode.NeedsReconciliation,"原收藏前态不同，不能把历史祈愿发入当前仓库。");
-                            WishOrders(d).Add(id,JObject.FromObject(historic));return Change(id,d.Revision,d.Revision+1);
+                            RestoreReservation(d.Body,d.Revision,historic);return Change(id,d.Revision,d.Revision+1);
                         });
                         if(!restored.IsSuccess)return Result<EquipmentDrawReceipt>.Failure(restored.Error);
                         initial=FindDraw(collection,intent);
@@ -195,8 +197,10 @@ internal sealed partial class CompanionProjectionService
                 });
                 if(!commit.IsSuccess)return Result<EquipmentDrawReceipt>.Failure(commit.Error);
                 var result=FindDraw(collection,intent);
-                if(result.IsSuccess)world.log("event=equipment.wish-settled operation="+o.Id+" member="+o.Player+" source="+o.Source+
-                    " status="+result.Value.State+" before="+result.Value.Before+" after="+result.Value.After+" count="+result.Value.Items.Count);
+                if(result.IsSuccess)Diag.For(world.log, "equipment.wish-settled")?.Write(
+                    ("operation", o.Id), ("member", o.Player), ("source", o.Source),
+                    ("status", result.Value.State), ("before", result.Value.Before), ("after", result.Value.After),
+                    ("count", result.Value.Items.Count));
                 return result.IsSuccess?Result<EquipmentDrawReceipt>.Success(result.Value.View(stamp.Length==0?"真理不足，此单未扣费。":"")):Result<EquipmentDrawReceipt>.Failure(result.Error);
             }
             catch(Exception e){return Fail<EquipmentDrawReceipt>(CoreErrorCode.NeedsReconciliation,e.GetBaseException().Message);}

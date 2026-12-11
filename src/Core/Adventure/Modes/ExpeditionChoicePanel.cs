@@ -1,4 +1,5 @@
 using System;
+using Aura.Core.Api.GUI;
 using System.Collections.Generic;
 using System.Linq;
 using Aura.Core.Api.Hosting;
@@ -13,7 +14,7 @@ namespace Aura.Core.Adventure.Modes
         private readonly IViewApi views;
         private readonly IChoiceApi choices;
         private readonly Dictionary<string,Action> buttons=new Dictionary<string,Action>(StringComparer.Ordinal);
-        private ViewRegistration? entry,overlay;
+        private ViewRegistration? overlay;
         private ScopeRef? visible;
         private string order="",target="",message="";
         private int page;
@@ -22,16 +23,18 @@ namespace Aura.Core.Adventure.Modes
         internal void Attach()
         {
             RegisterHistory();
-            var launcher=views.RegisterView(new ViewDefinition("ExpeditionChoices","1",ScopeKind.Adventure,
-                new MountSpec(ViewSurface.Map,new ViewRect(.015f,.26f,.18f,.33f))),c=>
-                Current().Length==0?Hidden():new ViewComponent("Open",ComponentKind.Button,"本层压力与个人奖励"),(c,a)=>
+            var gui=((IGuiSource)views).Gui;
+            NativeModes.RegisterEvacuation(gui);
+            var launcher=gui.Register(new GuiMapEntry("ExpeditionChoices","压力与奖励","",20,
+                _=>new GuiEntryState("本层压力与个人奖励",world.ExpeditionHost?.LocalChoiceCount??0),GuiArea.MapAction),c=>
                 {
                     if(choices.HasPendingInput)return AdventureModeService.No(CoreErrorCode.Conflict,"请先完成当前输入。");
+                    if(Current().Length==0)return AdventureModeService.No(CoreErrorCode.StaleRevision,"本层选项已处理。");
                     visible=c.Scope;Notice();return AdventureModeService.Ok();
-                });
-            if(!launcher.IsSuccess)throw new InvalidOperationException(launcher.Error.Message);entry=launcher.Value;
+                },c=>c.Scope.Equals(world.ActiveScope)&&world.ExpeditionHost?.LocalChoiceCount>0);
+            if(!launcher.IsSuccess)throw new InvalidOperationException(launcher.Error.Message);
             var panel=views.RegisterView(new ViewDefinition("ExpeditionDecision","1",ScopeKind.Adventure,
-                new MountSpec(ViewSurface.Overlay,new ViewRect(.17f,.12f,.84f,.88f)),capturesInput:true),Render,(ctx,act)=>
+                new MountSpec(ViewSurface.Overlay,new ViewRect(.17f,.12f,.84f,.88f)),GuiControls.MapTheme,GuiWindowKind.MapWindow,"Close"),Render,(ctx,act)=>
                 {
                     if(!visible.Equals(ctx.Scope)||!buttons.TryGetValue(act.Key,out var cb))return AdventureModeService.No(CoreErrorCode.ScopeClosed,"原选择窗口已关闭。");
                     try{cb();}catch(Exception ex){message=ex.GetBaseException().Message;}Notice();return AdventureModeService.Ok();
@@ -40,7 +43,7 @@ namespace Aura.Core.Adventure.Modes
         }
         private ExpeditionDecision[] Current()=>world.ExpeditionHost?.LocalExpeditionRows()??Array.Empty<ExpeditionDecision>();
         private static ViewComponent Hidden()=>new ViewComponent("Hidden",ComponentKind.Hidden);
-        internal void Notice(){if(entry!=null)views.Refresh(entry);if(overlay!=null)views.Refresh(overlay);}
+        internal void Notice(){if(overlay!=null)views.Refresh(overlay);}
         internal void Reset(){visible=null;historyOpen=false;buttons.Clear();order=target=message="";page=0;}
         internal void Result(string original,string detail){if(original==order){message=detail;Notice();}}
         private ViewComponent Render(ViewContext c)

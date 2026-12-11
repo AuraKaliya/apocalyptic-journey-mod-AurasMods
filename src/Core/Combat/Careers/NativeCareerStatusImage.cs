@@ -13,7 +13,7 @@ internal static class NativeCareerStatusImage
         && fight.fightType!=FightType.Win && fight.fightType!=FightType.Escape && fight.fightType!=FightType.Loss
         && fight.statuses.TryGetValue(body.InstanceId,out var actual) && ReferenceEquals(actual,body)
         && ReferenceEquals(owner,FightPlayer.Instance?.Status) && body.InstanceId==RoleTable.Instance?.Id;
-    private static void Report(string message)=>UnityEngine.Debug.LogWarning("Aura.Core career.status "+message);
+    private static void Report(string message)=>Diag.For(Aura.Core.Hosting.Modules.RuntimeDiagnostics.NativeSink,"combat.status-image-unavailable")?.Write(("reason",message));
     private static string Get(IDictionary<string,string>? data,string key)=>data!=null&&data.TryGetValue(key,out var value)?value:"";
     private static bool IsStateVariable(string key)=> key!="Id"&&key!="InstanceID"&&key!="stack"&&key!="BaseScript"
         &&key!="Usable"&&key!="CanSelf"&&key!="RawData"&&!key.StartsWith("DesVal",StringComparison.Ordinal)&&!key.StartsWith("__",StringComparison.Ordinal);

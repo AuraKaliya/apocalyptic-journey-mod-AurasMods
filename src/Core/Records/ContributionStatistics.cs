@@ -34,7 +34,7 @@ namespace Aura.Core.Records
             }
             if(previous<head)gaps.Add(RecordBook.Gap(previous+1,head,RecordGapKind.State,"The end of this authority stream is missing.",true));
             foreach(var g in book.Corrupt.Where(g=>g.FromSequence<=head))gaps.Add(RecordBook.Gap(g.FromSequence,g.ThroughSequence,g.Kind,g.Reason,g.AffectsRoundCount));
-            var checkpoints=book.Checkpoints.Values.Where(c=>c.Sequence<=head).ToArray();
+            var checkpoints=book.Checkpoints.Values.Where(c=>c.Sequence<=head).Select(book.WithDecision).ToArray();
             foreach(var cp in checkpoints)foreach(var kind in cp.Gaps)
                 gaps.Add(RecordBook.Gap(cp.Sequence,cp.Sequence,kind,"Unavailable in this perspective's checkpoint."));
             if(head>0)
@@ -43,10 +43,14 @@ namespace Aura.Core.Records
                 // with no samples at all has a sequence-wide gap. Resolve actual sample validity,
                 // obstruction and expiry on the presentation clock in ReplaySceneTrack.
                 var unobserved=new HashSet<string>(battles.Keys,StringComparer.Ordinal);
+                var basic=new HashSet<string>(StringComparer.Ordinal);
                 foreach(var row in book.Observations.Values)
                 {
                     if(unobserved.Count==0)break;
-                    if(row.Kind==RecordObservationKind.NativeScene&&row.Scene!=null&&row.Player==book.Header.Perspective&&
+                    if(row.Kind==RecordObservationKind.RecordingPolicy&&row.Source=="Basic"&&row.AfterSequence<=head)
+                        basic.Add(row.BattleId);
+                    if((row.Kind==RecordObservationKind.NativeScene&&row.Scene!=null||
+                        row.Kind==RecordObservationKind.BattlePresentation&&book.Performances.TryGetValue(row.Id,out var pose)&&pose.State!=null)&&row.Player==book.Header.Perspective&&
                         row.AdventureId==book.Header.Adventure&&!string.IsNullOrEmpty(row.BattleId)&&
                         battles.TryGetValue(row.BattleId,out var range)&&row.AfterSequence>=range.First&&row.AfterSequence<=range.Last)
                         unobserved.Remove(row.BattleId);
@@ -54,7 +58,8 @@ namespace Aura.Core.Records
                 foreach(var id in unobserved)
                 {
                     var range=battles[id];
-                    gaps.Add(RecordBook.Gap(range.First,range.Last,RecordGapKind.Visual,"这场战斗没有本视角的原生画面记录。"));
+                    gaps.Add(RecordBook.Gap(range.First,range.Last,RecordGapKind.Visual,basic.Contains(id)
+                        ?"本场采用基础记录，仅提供战况摘要。":"这场战斗没有本视角的战场表现记录。"));
                 }
                 gaps.Add(RecordBook.Gap(1,head,RecordGapKind.Audio,"原生 AudioManager 的实际播放线索可查，完整输出混音及其他播放源未采集。"));
                 gaps.Add(RecordBook.Gap(1,head,RecordGapKind.Random,"有回执的 Core 随机流可查，未暴露的宿主随机输入不可重建。"));
@@ -69,49 +74,90 @@ namespace Aura.Core.Records
         {
             if(range==null||range.FromSequence<1||range.ThroughSequence<range.FromSequence||!Enum.IsDefined(typeof(ContributionGroup),group))
                 throw new ArgumentException("Invalid contribution range or grouping.");
-            var all=book.Facts.Values.Select(e=>e.Fact).Where(f=>f.Sequence<=head&&
-                (range.BattleId==null||range.BattleId==f.BattleId)).ToArray();
-            bool InWindow(long seq)=>range.FromSequence<=seq&&seq<=range.ThroughSequence;
-            var allRounds=all.Where(f=>f.Kind==RecordEventKind.RoundOpened&&f.RoundId!=null)
-                .ToDictionary(f=>(f.BattleId,f.RoundId!),f=>f);
-            var selectedRounds=allRounds.Values.Where(f=>InWindow(f.Sequence)&&(range.RoundId==null||f.RoundId==range.RoundId)).ToArray();
-            var resolved=all.Where(f=>f.Kind==RecordEventKind.AttributionResolved&&f.AttributionSourceSequence.HasValue)
-                .GroupBy(f=>f.AttributionSourceSequence!.Value).Where(g=>g.Count()==1).ToDictionary(g=>g.Key,g=>g.Single());
-            var totals=new Dictionary<string,Total>(StringComparer.Ordinal);
-            var team=new Total();var opening=new Total();var noOwner=new Total();var unknown=new Total();
-            var coverage=Coverage(book,head);
-            var scopeFacts=all.Where(f=>f.BattleId.Length>0).ToArray();
-            var opened=scopeFacts.FirstOrDefault(f=>f.Kind==RecordEventKind.BattleOpened);
-            var closed=scopeFacts.LastOrDefault(f=>f.Kind==RecordEventKind.BattleClosed);
-            long first=range.BattleId==null||opened==null?range.FromSequence:Math.Max(range.FromSequence,opened.Sequence);
-            long last=Math.Min(head,range.BattleId==null||closed==null?range.ThroughSequence:Math.Min(range.ThroughSequence,closed.Sequence));
-            var gaps=coverage.Gaps.Where(g=>g.FromSequence<=last&&g.ThroughSequence>=first).ToList();
-            bool denominatorKnown=!gaps.Any(g=>g.AffectsRoundCount);
-            if(range.BattleId!=null&&range.RoundId!=null&&selectedRounds.Length==1)denominatorKnown=true;
-            foreach(var f in all)
+            var counter=book.Contributions.Get(book,head,range,group);
+            return counter.Snapshot(Coverage(book,head),head);
+        }
+
+        // Only requested groupings are kept hot. A late page or attribution correction invalidates the
+        // cached sums. The next read folds the original facts once, including all known corrections.
+        internal sealed class Index
+        {
+            private readonly Dictionary<(string? Battle,ContributionGroup Group),Rollup> hot=new();
+            private long through;
+            internal void Added(RecordFact fact)
             {
-                if(f.Effect!=CombatEffectKind.Damage||f.Before==null||f.HealthLost<0||f.ShieldAbsorbed<0)continue;
-                var origin=resolved.TryGetValue(f.Sequence,out var amendment)?amendment:f;
-                if(!InWindow(f.Sequence)||range.RoundId!=null&&origin.RoundId!=range.RoundId)continue;
+                if(fact.Sequence<=through||fact.Kind==RecordEventKind.AttributionResolved)
+                    hot.Clear();
+                else foreach(var item in hot.Values)item.Append(fact);
+                through=Math.Max(through,fact.Sequence);
+            }
+            internal Rollup Get(RecordBook book,long head,ContributionRange range,ContributionGroup group)
+            {
+                var key=(range.BattleId,group);
+                bool live=head==book.Head&&range.FromSequence==1&&range.ThroughSequence==long.MaxValue&&range.RoundId==null;
+                if(live&&hot.TryGetValue(key,out var cached))return cached;
+                var value=new Rollup(range,group);
+                var rows=book.Facts.Values.Select(e=>e.Fact).Where(f=>f.Sequence<=head&&
+                    (range.BattleId==null||range.BattleId==f.BattleId)).ToArray();
+                var resolved=rows.Where(f=>f.Kind==RecordEventKind.AttributionResolved&&f.AttributionSourceSequence.HasValue)
+                    .GroupBy(f=>f.AttributionSourceSequence!.Value).Where(g=>g.Count()==1).ToDictionary(g=>g.Key,g=>g.Single());
+                foreach(var row in rows)value.ObserveRound(row);
+                foreach(var row in rows)value.Add(row,resolved.TryGetValue(row.Sequence,out var origin)?origin:row);
+                if(live)
+                {
+                    if(hot.Count>=12)hot.Clear();
+                    hot.Add(key,value);
+                }
+                return value;
+            }
+        }
+
+        internal sealed class Rollup
+        {
+            private readonly ContributionRange range;
+            private readonly ContributionGroup group;
+            private readonly List<RecordFact> starts=new();
+            private readonly Dictionary<(string,string),RecordFact> allRounds=new();
+            private readonly Dictionary<string,Total> totals=new(StringComparer.Ordinal);
+            private readonly Total team=new(),opening=new(),noOwner=new(),unknown=new();
+            private readonly List<RecordGap> gaps=new();
+            private RecordFact? closed;
+            internal Rollup(ContributionRange range,ContributionGroup group){this.range=range;this.group=group;}
+            private bool InWindow(long seq)=>range.FromSequence<=seq&&seq<=range.ThroughSequence;
+            internal void ObserveRound(RecordFact f)
+            {
+                if(f.Kind==RecordEventKind.RoundOpened&&f.RoundId!=null)allRounds[(f.BattleId,f.RoundId)]=f;
+                if(f.Kind==RecordEventKind.BattleOpened)starts.Add(f);
+                if(f.Kind==RecordEventKind.BattleClosed)closed=f;
+            }
+            internal void Append(RecordFact f)
+            {
+                if(range.BattleId!=null&&f.BattleId!=range.BattleId)return;
+                ObserveRound(f);Add(f,f);
+            }
+            internal void Add(RecordFact f,RecordFact origin)
+            {
+                if(f.Effect!=CombatEffectKind.Damage||f.Before==null||f.HealthLost<0||f.ShieldAbsorbed<0)return;
+                if(!InWindow(f.Sequence)||range.RoundId!=null&&origin.RoundId!=range.RoundId)return;
                 bool hasRound=origin.RoundId!=null&&allRounds.ContainsKey((origin.BattleId,origin.RoundId));
                 if(f.Outcome!=CombatOutcome.Applied)
                 {
                     if(f.Outcome==CombatOutcome.Uncertain)unknown.Add(f);
-                    continue;
+                    return;
                 }
                 var target=origin.TargetEffectiveTeam??f.Before.Team;
-                if(origin.ExecutorTeam==CombatTeam.Unknown||target==CombatTeam.Unknown){unknown.Add(f);continue;}
-                if(origin.ExecutorTeam!=CombatTeam.Players||target!=CombatTeam.Enemies||f.ExecutorId==f.Before.Id)continue;
+                if(origin.ExecutorTeam==CombatTeam.Unknown||target==CombatTeam.Unknown){unknown.Add(f);return;}
+                if(origin.ExecutorTeam!=CombatTeam.Players||target!=CombatTeam.Enemies||f.ExecutorId==f.Before.Id)return;
                 if(!hasRound)
                 {
                     if(origin.Opening)opening.Add(f);
-                    else{unknown.Add(f);denominatorKnown=false;gaps.Add(RecordBook.Gap(f.Sequence,f.Sequence,RecordGapKind.RoundStart,"The original team round was not observed.",true));}
-                    continue;
+                    else{unknown.Add(f);gaps.Add(RecordBook.Gap(f.Sequence,f.Sequence,RecordGapKind.RoundStart,"The original team round was not observed.",true));}
+                    return;
                 }
                 if(!InWindow(allRounds[(origin.BattleId,origin.RoundId!)].Sequence))
                 {
-                    denominatorKnown=false;
-                    if(!gaps.Any(g=>g.FromSequence==f.Sequence&&g.Kind==RecordGapKind.RoundStart))
+
+
                         gaps.Add(RecordBook.Gap(f.Sequence,f.Sequence,RecordGapKind.RoundStart,"所选部分回合包含实扣，原团队回合起点在此序号范围外。",true));
                 }
                 team.Add(f);
@@ -120,21 +166,35 @@ namespace Aura.Core.Records
                 if(!totals.TryGetValue(key,out var row))totals.Add(key,row=new Total());
                 row.Add(f);
             }
-            int count=selectedRounds.Length;
-            if(group==ContributionGroup.Round||group==ContributionGroup.Battle)
-                foreach(var r in selectedRounds){string id=Group(r,group);if(!totals.ContainsKey(id))totals.Add(id,new Total());}
-            if(group==ContributionGroup.Battle&&range.RoundId==null)
-                foreach(var r in all.Where(f=>f.Kind==RecordEventKind.BattleOpened&&InWindow(f.Sequence)))
-                    if(!totals.ContainsKey(r.BattleId))totals.Add(r.BattleId,new Total());
-            if(group==ContributionGroup.Player)
-                foreach(string player in selectedRounds.SelectMany(r=>r.Party).Distinct(StringComparer.Ordinal))
-                    if(!totals.ContainsKey(player))totals.Add(player,new Total());
-            int Denominator(string id)=>group==ContributionGroup.Round?selectedRounds.Count(f=>Group(f,group)==id):
-                group==ContributionGroup.Battle?selectedRounds.Count(f=>f.BattleId==id):count;
-            var rows=totals.Select(pair=>pair.Value.Snapshot(pair.Key,Denominator(pair.Key),denominatorKnown))
-                .OrderByDescending(row=>row.HealthLost+row.ShieldAbsorbed).ThenBy(row=>row.Id,StringComparer.Ordinal).ToArray();
-            return new ContributionSummary(team.Snapshot("Team",count,denominatorKnown),opening.Snapshot("Opening",0,false),
-                noOwner.Snapshot("Unattributed",count,denominatorKnown),unknown.Snapshot("Unverified",0,false),Array.AsReadOnly(rows),Array.AsReadOnly(gaps.ToArray()));
+            internal ContributionSummary Snapshot(RecordCoverage coverage,long head)
+            {
+                var opened=starts.FirstOrDefault();
+                long first=range.BattleId==null||opened==null?range.FromSequence:Math.Max(range.FromSequence,opened.Sequence);
+                long last=Math.Min(head,range.BattleId==null||closed==null?range.ThroughSequence:Math.Min(range.ThroughSequence,closed.Sequence));
+                var gaps=coverage.Gaps.Where(g=>g.FromSequence<=last&&g.ThroughSequence>=first).ToList();
+                var selectedRounds=allRounds.Values.Where(f=>InWindow(f.Sequence)&&(range.RoundId==null||f.RoundId==range.RoundId)).ToArray();
+                bool denominatorKnown=!gaps.Any(g=>g.AffectsRoundCount)||(range.BattleId!=null&&range.RoundId!=null&&selectedRounds.Length==1);
+                foreach(var gap in this.gaps)
+                {
+                    denominatorKnown=false;
+                    if(!gaps.Any(g=>g.FromSequence==gap.FromSequence&&g.Kind==gap.Kind))gaps.Add(gap);
+                }
+                int count=selectedRounds.Length;
+                if(group==ContributionGroup.Round||group==ContributionGroup.Battle)
+                    foreach(var r in selectedRounds){string id=Group(r,group);if(!totals.ContainsKey(id))totals.Add(id,new Total());}
+                if(group==ContributionGroup.Battle&&range.RoundId==null)
+                    foreach(var r in starts.Where(f=>InWindow(f.Sequence)))
+                        if(!totals.ContainsKey(r.BattleId))totals.Add(r.BattleId,new Total());
+                if(group==ContributionGroup.Player)
+                    foreach(string player in selectedRounds.SelectMany(r=>r.Party).Distinct(StringComparer.Ordinal))
+                        if(!totals.ContainsKey(player))totals.Add(player,new Total());
+                int Denominator(string id)=>group==ContributionGroup.Round?selectedRounds.Count(f=>Group(f,group)==id):
+                    group==ContributionGroup.Battle?selectedRounds.Count(f=>f.BattleId==id):count;
+                var rows=totals.Select(pair=>pair.Value.Snapshot(pair.Key,Denominator(pair.Key),denominatorKnown))
+                    .OrderByDescending(row=>row.HealthLost+row.ShieldAbsorbed).ThenBy(row=>row.Id,StringComparer.Ordinal).ToArray();
+                return new ContributionSummary(team.Snapshot("Team",count,denominatorKnown),opening.Snapshot("Opening",0,false),
+                    noOwner.Snapshot("Unattributed",count,denominatorKnown),unknown.Snapshot("Unverified",0,false),Array.AsReadOnly(rows),Array.AsReadOnly(gaps.ToArray()));
+            }
         }
         private static string Group(RecordFact fact,ContributionGroup by)
         {

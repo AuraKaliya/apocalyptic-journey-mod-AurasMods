@@ -52,18 +52,25 @@ internal sealed partial class NativeMediaSignals
     }
     private readonly Dictionary<string,NoteBody> noteBoards=new(StringComparer.Ordinal);
     private readonly Dictionary<string,NotePlay> notePlays=new(StringComparer.Ordinal);
+    private bool notationDirty=true;
+    private FightUI? notationPage;
+    private readonly Dictionary<string,SkillHint> skillHints=new(StringComparer.Ordinal);
+    internal void InvalidateNotation()=>notationDirty=true;
+    private void BoardChanged(ScopeRef scope){if(battle.Equals(scope))InvalidateNotation();}
     private void AttachNotation()
     {
-        cardPayments.OriginalVisualStarted+=NoteCardStart;cardPayments.OriginalVisualCommitted+=NoteCardCommitted;
+        careers.BoardsChanged+=BoardChanged;cardPayments.OriginalVisualStarted+=NoteCardStart;cardPayments.OriginalVisualCommitted+=NoteCardCommitted;
         cardPayments.TargetedEffectResolved+=NoteCardResolved;cardPayments.OriginalVisualEnded+=NotePlayEnded;careers.OriginalTextWritten+=NoteWrite;
     }
     private void DetachNotation()
     {
-        cardPayments.OriginalVisualStarted-=NoteCardStart;cardPayments.OriginalVisualCommitted-=NoteCardCommitted;
+        careers.BoardsChanged-=BoardChanged;cardPayments.OriginalVisualStarted-=NoteCardStart;cardPayments.OriginalVisualCommitted-=NoteCardCommitted;
         cardPayments.TargetedEffectResolved-=NoteCardResolved;cardPayments.OriginalVisualEnded-=NotePlayEnded;careers.OriginalTextWritten-=NoteWrite;CloseNotation();
     }
     private void CloseNotation(ScopeRef? scope=null)
     {
+        notationDirty=true;notationPage=null;
+        foreach(var hint in skillHints.Values)hint.Clear();skillHints.Clear();
         foreach(var row in noteBoards.Where(p=>!scope.HasValue||p.Value.Scope.Equals(scope.Value)).ToArray())DropNotation(row.Key);
         foreach(var row in notePlays.Where(p=>!scope.HasValue||p.Value.Scope.Equals(scope.Value)).ToArray())notePlays.Remove(row.Key);
     }
@@ -84,6 +91,7 @@ internal sealed partial class NativeMediaSignals
     }
     internal void DropNotation(string id)
     {
+        notationDirty=true;if(skillHints.Remove(id,out var hint))hint.Clear();
         if(noteBoards.TryGetValue(id,out var old))
         {
             if(old.View!=null){old.View.gameObject.SetActive(false);old.View.Release();UnityEngine.Object.Destroy(old.View.gameObject);}
@@ -101,13 +109,31 @@ internal sealed partial class NativeMediaSignals
         OriginalNotes(o.Scope,o.Viewer,o.Fight,o.Epoch,o.Body,o.Page)&&o.Assets==media.SceneryResourceRevision;
     private void DrawNotations(IReadOnlyCollection<string>? committedBoards=null)
     {
-        foreach(var b in noteBoards.Values.ToArray())if(!OriginalNotes(b))DropNotation(b.Rule.Id);
+        foreach(var b in noteBoards.Values.ToArray())if(!OriginalNotes(b)){DropNotation(b.Rule.Id);notationDirty=true;}
         if(battle is not ScopeRef scope||!owner.HasLocalPlayer||FightManager.Instance is not FightManager fight||FightPlayer.Instance?.Status is not StatusManager body||
-            UIManager.Instance?.GetUI<FightUI>("FightUI") is not FightUI page||!OriginalNotes(scope,owner.LocalPlayer.Id,fight,fight.TempVarsMap,body,page))return;
+            UIManager.Instance?.GetUI<FightUI>("FightUI") is not FightUI page||!OriginalNotes(scope,owner.LocalPlayer.Id,fight,fight.TempVarsMap,body,page))
+        {
+            if(notationPage!=null){foreach(var hint in skillHints.Values)hint.Clear();skillHints.Clear();}
+            notationPage=null;notationDirty=true;return;
+        }
+        if(notationPage!=page){notationPage=page;notationDirty=true;}
+        if(!notationDirty&&committedBoards==null)
+        {
+            foreach(var hint in skillHints.Values)hint.Refresh(page);
+            return;
+        }
+        notationDirty=false;
         foreach(var rule in media.Notations.ToArray())
         {
-            var board=careers.BindBoard(owner).GetBoard(scope,owner.LocalPlayer,rule.Spec.Career);
-            string notes=board.IsSuccess&&board.Value.TryGetValue(rule.Spec.Field,out string value)?value:"";
+            var layout=rule.Spec.Layout;
+            if(layout.Skill.Length!=0)
+            {
+                if(!skillHints.TryGetValue(rule.Id,out var hint))skillHints.Add(rule.Id,hint=new SkillHint(layout.Skill));
+                var detail=careers.DisplayField(scope,rule.Spec.Career,layout.DetailField);
+                hint.Value=detail.Length==0?"":"\n"+layout.DetailLabel+detail;
+                hint.Refresh(page);
+            }
+            string notes=careers.DisplayField(scope,rule.Spec.Career,rule.Spec.Field);
             if(!noteBoards.TryGetValue(rule.Id,out var state))
             {
                 if(notes.Length==0&&(committedBoards==null||!committedBoards.Contains(rule.Id)))continue;
@@ -123,10 +149,14 @@ internal sealed partial class NativeMediaSignals
                 catch(Exception error)
                 {
                     state.View?.Release();state.View=null;go.SetActive(false);UnityEngine.Object.Destroy(go);
-                    log("event=presentation.notation-unavailable source="+rule.Id+" reason="+error.GetBaseException().Message);
+                    Diag.For(log, "presentation.notation-unavailable")?.Write(("source", rule.Id), ("reason", error.GetBaseException()));
                 }
             }
-            state.Text=notes;
+            if(state.Text!=notes)
+            {
+                state.Text=notes;
+                media.RecordNotation?.Invoke(scope,rule,notes,"","","",0,0,default,default,0,false);
+            }
             if(state.View!=null)state.View.Show(notes);
         }
     }
@@ -166,8 +196,8 @@ internal sealed partial class NativeMediaSignals
             !original.Rules.TryGetValue(rule.Id,out var frozen)||!ReferenceEquals(rule,frozen)||original.Member!=player.Id||
             !OriginalNotes(scope,player.Id,original.Fight,original.Epoch,original.Body,original.Page))
             return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"没有这张本人原牌正在执行的效果步。");
-        if(slot is <0 or >2||!rule.Spec.Glyphs.Any(g=>g.Token==token&&g.Card==original.Card)||phrase==null||
-            phrase.Length!=0&&(phrase.Length!=3||slot!=2||phrase.Any(c=>!rule.Spec.Glyphs.Any(g=>g.Token==c.ToString()))))
+        if(slot<0||slot>=rule.Spec.Layout.Slots.Count||!rule.Spec.Glyphs.Any(g=>g.Token==token&&g.Card==original.Card)||phrase==null||
+            phrase.Length!=0&&(phrase.Length!=rule.Spec.Layout.Slots.Count||slot!=phrase.Length-1||phrase.Any(c=>!rule.Spec.Glyphs.Any(g=>g.Token==c.ToString()))))
             return Result<Unit>.Failure(CoreErrorCode.InvalidInput,"符号、槽位或本次完成的谱句不符。");
         if(!original.Writes.TryGetValue((rule.Id,step),out var write)||write.Before.Length!=slot||
             write.Before.Any(c=>!rule.Spec.Glyphs.Any(g=>g.Token==c.ToString()))||
@@ -195,14 +225,18 @@ internal sealed partial class NativeMediaSignals
         {
             var notes=group.ToArray();foreach(var c in notes)c.Played=true;
             if(!media.CurrentNotation(group.Key)||!noteBoards.TryGetValue(group.Key.Id,out var board)||board.View==null)
-            {log("event=presentation.original-notation-ended original="+play+" source="+group.Key.Id);continue;}
+            {Diag.For(log, "presentation.original-notation-ended")?.Write(("original", play), ("source", group.Key.Id));continue;}
             for(int i=0;i<notes.Length;i++)
             {
                 var cue=notes[i];
                 int index=card.Cues.TakeWhile(c=>!ReferenceEquals(c,cue)).Count(c=>ReferenceEquals(c.Rule,group.Key)&&card.Successful.Contains(c.Step));
+                media.RecordNotation?.Invoke(card.Scope,group.Key,board.Text,play,cue.Token,cue.Phrase,cue.Slot,index,
+                    card.Point,card.Size,card.Rotation,card.Visible);
                 board.View.Cue(cue.Token,cue.Slot,cue.Phrase,card.Point,card.Size,card.Rotation,index,card.Visible);
             }
-            log("event=presentation.original-notation player="+card.Member+" original="+play+" physical="+card.Physical+" cues="+notes.Length+" visible="+card.Visible);
+            Diag.For(log, "presentation.original-notation")?.Write(
+                ("player", card.Member), ("original", play), ("physical", card.Physical),
+                ("cues", notes.Length), ("visible", card.Visible));
         }
     }
 }

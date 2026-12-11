@@ -169,9 +169,9 @@ namespace Aura.Core.Content.Catalog
                     }
                     pendingDictionaryPages.Add(window.GetInstanceID());
                     if (window.gameObject.activeInHierarchy) RedrawDirectory(window,added?null:id);
-                    log("event=content.dictionary-membership id="+id+" result="+(added?"added":"removed"));
+                    Diag.For(log, "content.dictionary-membership")?.Write(("id", id), ("result", (added?"added":"removed")));
                 }
-                catch (Exception ex) { log("event=content.view-unavailable id="+id+" consumer=DictionaryUI reason="+ex.GetBaseException().Message); }
+                catch (Exception ex) { Diag.For(log, "content.view-unavailable")?.Write(("id", id), ("consumer", "DictionaryUI"), ("reason", ex.GetBaseException())); }
             }
         }
         internal void DictionaryOpened(DictionaryUI window)
@@ -213,9 +213,9 @@ namespace Aura.Core.Content.Catalog
                     }
                     var kind=target.GetType().Name; counts[kind]=counts.TryGetValue(kind,out var count)?count+1:1;
                 }
-                catch (Exception ex) { log("event=content.view-unavailable id=" + id + " consumer=" + target.GetType().Name + " reason=" + ex.GetBaseException().Message); }
+                catch (Exception ex) { Diag.For(log, "content.view-unavailable")?.Write(("id", id), ("consumer", target.GetType().Name), ("reason", ex.GetBaseException())); }
             }
-            if (counts.Count != 0) log("event=content.views-refreshed id=" + id + " consumers=" + string.Join(",",counts.Select(x=>x.Key+"="+x.Value)));
+            if (counts.Count != 0) Diag.For(log, "content.views-refreshed")?.Write(("id", id), ("consumers", string.Join(",",counts.Select(x=>x.Key+"="+x.Value))));
         }
         private static bool IsLocalized(string name,string basis) => name==basis || name.StartsWith(basis+"_",StringComparison.Ordinal);
         private static void RebindPresentationFields(DataConfig data,IReadOnlyDictionary<string,string> effective,IEnumerable<string> changes)
@@ -251,7 +251,7 @@ namespace Aura.Core.Content.Catalog
             internal readonly string Name, Description, Cost, Rarity, RarityName, RarityColor, Text;
             internal readonly List<string> Keywords=new List<string>();
             internal readonly Sprite Icon;
-            internal CardMessage(MonoBehaviour target,DataConfig data)
+            internal CardMessage(MonoBehaviour target,DataConfig data,int? quoted=null)
             {
                 Name=data.data.Localize("Name");
                 Description=data.Description().Highlight(Keywords);
@@ -265,7 +265,7 @@ namespace Aura.Core.Content.Catalog
                 var status=(target as CardItem)?.status;
                 if (status!=null) cost=(int)Mathf.Abs(cost*(status.dynamicVariables.TryGetValue("CardCost",out var factor)?factor:1f));
                 cost+=Number(data.Vars,"TotalExCost")+Number(data.Vars,"ExCost")+Number(data.Vars,"OnceExCost");
-                Cost=Math.Max(0,cost).ToString(CultureInfo.InvariantCulture);
+                Cost=(quoted??Math.Max(0,cost)).ToString(CultureInfo.InvariantCulture);
                 Rarity=data.data.TryGetValue("Rarity",out var rarity)?rarity:"";
                 var names=Singleton<TempDataManager>.Instance;
                 RarityName=names.RarityMap.TryGetValue(Rarity,out var nameKey)?nameKey.Localize("Tips"):Rarity;
@@ -310,6 +310,25 @@ namespace Aura.Core.Content.Catalog
             var tooltip=UIManager.Instance.GetTooltip();
             if (tooltip!=null && tooltip.gameObject.activeInHierarchy && TooltipOwner?.GetValue(tooltip) is Transform owner && owner==display.transform)
                 tooltip.Show(owner,display.title,display.text,display.keyWords,display.msg,display.icon,display.type);
+        }
+        // DisplayCard.Init runs arbitrary InitScript. Render the native prefab from already computed values.
+        internal static void Preview(Transform face,KeywordDisplay tip,DataConfig data,int? cost,IReadOnlyList<string> tags)
+        {
+            // An undrawn card may not yet have the native display tags. Never initialize a live card for a preview.
+            if(!data.Vars.ContainsKey("Tag"))
+            {
+                var copy=new DataConfig{data=new Dictionary<string,string>(data.data),Vars=new Dictionary<string,string>(data.Vars)};
+                copy.Vars["Tag"]=string.Join(",",tags);
+                data=copy;
+            }
+            var message=new CardMessage(tip,data,cost);
+            face.Find("Front/Icons/Ench")?.gameObject.SetActive(false);
+            ICard.SetCardStyle(face,data);
+            Write(face,"Front/字体/nameTxt",message.Name);
+            Write(face,"Front/字体/msgTxt",message.Description);
+            Aura.Core.Combat.Cards.NativeCombatCards.PaintCost(face,message.Cost);
+            message.Apply(tip);
+            if(tags.Count!=0)tip.text+="\n"+string.Join(" · ",tags);
         }
         private static void Write(Transform root,string path,string value)
         { var text=root.Find(path)?.GetComponent<TMP_Text>(); if (text!=null) text.text=value; }

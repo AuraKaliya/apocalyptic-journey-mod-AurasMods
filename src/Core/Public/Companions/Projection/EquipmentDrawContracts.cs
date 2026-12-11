@@ -38,8 +38,16 @@ public sealed class EquipmentDrawPool
     {Id=id;Name=name;Sets=new System.Collections.ObjectModel.ReadOnlyDictionary<string,string>(sets);}
 }
 
+public sealed class EquipmentThreshold
+{
+    public string Set {get;}
+    public int Required {get;}
+    public string Description {get;}
+    internal EquipmentThreshold(string set,int required,string description){Set=set;Required=required;Description=description;}
+}
 public sealed class EquipmentDrawRegistration
 {
+    public IReadOnlyList<EquipmentThreshold> Thresholds {get;internal set;}=System.Array.Empty<EquipmentThreshold>();
     public string Id {get;}
     public Revision Revision {get;}
     public EquipmentDrawDefinition Definition {get;}
@@ -66,6 +74,7 @@ public sealed class EquipmentDrawState
     public int Capacity {get;}
     public int Stored {get;}
     public string? Pending {get;}
+    public string? LastCompleted {get;internal set;}
     public Revision Revision {get;}
     internal EquipmentDrawState(string pool,string target,int pity,bool guarantee,int count,int cost,int cap,int stored,string? pending,long revision)
     {Pool=pool;Target=target;RarityPity=pity;TargetGuaranteed=guarantee;Count=count;Cost=cost;Capacity=cap;Stored=stored;Pending=pending;Revision=new Revision(revision);}

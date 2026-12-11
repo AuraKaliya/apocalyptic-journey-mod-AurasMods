@@ -133,7 +133,7 @@ namespace Aura.Core.Workshop
                 {
                     if (!access.IsActive) return;
                     try { using (ExecutionGuard.Restrict(access)) changed(); }
-                    catch (Exception ex) { owner.log("event=work.observer-failed provider=" + access.Provider + " reason=" + ex.GetBaseException().Message); }
+                    catch (Exception ex) { Diag.For(owner.log, "work.observer-failed")?.Write(("provider", access.Provider), ("reason", ex.GetBaseException())); }
                 }
                 owner.availabilityChanged += Notify;
                 var release = new ReleaseAction(() => owner.availabilityChanged -= Notify);

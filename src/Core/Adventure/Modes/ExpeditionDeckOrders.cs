@@ -54,7 +54,7 @@ internal sealed partial class NativeModes
         if(Directory.Exists(dir))foreach(var file in Directory.EnumerateFiles(dir,"*.json"))
         {
             try{var order=LoadDeckOrder(file,save,player);if(!order.Complete)openDeckOrders.Add(order.Id,order);}
-            catch(Exception e){World.Log("event=expedition.intent-file-unavailable file="+Path.GetFileName(file)+" reason="+e.GetBaseException().Message);}
+            catch(Exception e){Diag.For(World.Log, "expedition.intent-file-unavailable")?.Write(("file", Path.GetFileName(file)), ("reason", e.GetBaseException()));}
         }
         deckArchive=dir;
     }
@@ -158,7 +158,9 @@ internal sealed partial class NativeModes
             }
             order.Result[i]=archived==stamp+"/Full"?"Full":"Received";
             try{SaveDeckOrder(path,order);}catch{order.Result[i]="";throw;}
-            World.Log("event=expedition.intent-asset order="+order.Id+" player="+role.Id+" physical="+physical+" state="+order.Result[i]);
+            Diag.For(World.Log, "expedition.intent-asset")?.Write(
+                ("order", order.Id), ("player", role.Id), ("physical", physical),
+                ("state", order.Result[i]));
         }
         if(order.Complete){openDeckOrders.Remove(order.Id);deckPiles.Remove(order.Id);}
     }

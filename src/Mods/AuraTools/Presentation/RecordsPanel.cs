@@ -1,3 +1,4 @@
+using Aura.Core.Api.GUI;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -12,6 +13,8 @@ namespace AuraTools.Presentation
     internal sealed partial class RecordsPanel : IDisposable
     {
         private const int PageSize=12;
+        private readonly Aura.Core.Api.Capabilities.IBusinessCapabilities capabilities;
+        private Aura.Core.Api.Capabilities.CapabilityCall<ContributionSummary,string?> score=null!;
         private readonly IRecordApi records;
         private readonly IViewApi views;
         private readonly IChoiceApi choices;
@@ -20,7 +23,7 @@ namespace AuraTools.Presentation
         private readonly List<ViewRegistration> handles=new List<ViewRegistration>();
         private readonly Dictionary<string,Action> actions=new Dictionary<string,Action>(StringComparer.Ordinal);
         private ScopeRef? opened;
-        private IDisposable? lifecycle,readOnly;
+        private IDisposable? readOnly;
         private ViewRegistration? panel;
         private RecordInfo? selected;
         private HistoricalReplayList? historical;
@@ -35,42 +38,49 @@ namespace AuraTools.Presentation
         private string message="";
 
         private readonly ToolPreferences tools;
+        private readonly PlayerWindowLifetime lifetime;
         internal RecordsPanel(ICoreSession session,ToolPreferences tools)
         {
             this.tools=tools;
+            capabilities=session.GetService<Aura.Core.Api.Capabilities.IBusinessCapabilities>().Value.CreateFeature();
             records=session.GetService<IRecordApi>().Value;views=session.GetService<IViewApi>().Value;
             choices=session.GetService<IChoiceApi>().Value;scopes=session.GetService<IScopeLifecycle>().Value;
+            lifetime=new PlayerWindowLifetime(scopes,"AdventureRecords");
             playback=new ReplayPanel(session,()=>{if(panel!=null)views.Refresh(panel);});
         }
         internal Result<Unit> Register()
         {
+            var ranking=RecordCapabilities.Register(capabilities);
+            if(!ranking.IsSuccess)return Result<Unit>.Failure(ranking.Error);
+            score=ranking.Value;
             var window=views.RegisterView(new ViewDefinition("AdventureRecords","1",ScopeKind.Runtime,
                 new MountSpec(ViewSurface.Overlay,new ViewRect(.12f,.10f,.88f,.88f)),capturesInput:true),Render,Click);
             if(!window.IsSuccess)return Result<Unit>.Failure(window.Error);
             panel=window.Value;handles.Add(panel);
-            foreach(var item in new[]{(ScopeKind.Runtime,ViewSurface.Menu),(ScopeKind.Adventure,ViewSurface.Map),(ScopeKind.Battle,ViewSurface.BattleHud)})
+            var gui=((IGuiSource)views).Gui;
+            foreach(var entry in new[]{
+                new GuiEntry("History","冒险历程与回放",GuiArea.Settings,_=>{Clear();views.Refresh(panel);},order:30,group:"记录与回放"),
+                new GuiEntry("BattleStatistics","本场贡献与 DPT",GuiArea.Settings,_=>{Clear();views.Refresh(panel);},lifetime:ScopeKind.Battle,order:31,group:"记录与回放")})
             {
-                bool inBattle=item.Item2==ViewSurface.BattleHud;
-                var anchor=inBattle?BattleHudButtons.Statistics:item.Item2==ViewSurface.Menu?new ViewRect(.035f,.18f,.19f,.235f):new ViewRect(.80f,.67f,.96f,.735f);
-                var launcher=views.RegisterView(new ViewDefinition("OpenRecords"+item.Item2,"1",item.Item1,new MountSpec(item.Item2,anchor),inBattle?BattleHudButtons.Theme:null),
-                    ctx=>inBattle&&!tools.On(ctx.Scope,"Statistics")?new ViewComponent("Hidden",ComponentKind.Hidden):
-                        inBattle?BattleHudButtons.Button("贡献","战斗贡献"):new ViewComponent("Open",ComponentKind.Button,"冒险历程"),(ctx,_)=>Open(ctx.Scope));
-                if(!launcher.IsSuccess)return Result<Unit>.Failure(launcher.Error);
-                handles.Add(launcher.Value);
+                var result=gui.Register(entry,c=>Open(c.Scope),
+                    c=>entry.Lifetime!=ScopeKind.Battle||tools.On(c.Scope,"Statistics"));
+                if(!result.IsSuccess)return Result<Unit>.Failure(result.Error);
             }
-            var watch=scopes.Observe(change=>{if(change.Kind==ScopeChangeKind.Closed&&change.Scope.Equals(opened))Clear();});
-            if(!watch.IsSuccess)return Result<Unit>.Failure(watch.Error);
-            lifecycle=watch.Value;return Result<Unit>.Success(Unit.Value);
+            var lobby=RegisterLobby(gui);if(!lobby.IsSuccess)return lobby;
+            var map=RegisterMapRecords(gui);if(!map.IsSuccess)return map;
+            return lifetime.Observe(()=>{Clear();views.Refresh(panel);});
         }
         private Result<Unit> Open(ScopeRef scope)
         {
-            Clear();opened=scope;
+            Clear();
+            var lease=lifetime.Open(scope);if(!lease.IsSuccess)return lease;
+            opened=scope;
             if(choices.HasPendingInput)
             {
                 var guard=choices.OpenReadOnly(scope);if(!guard.IsSuccess){Clear();return Result<Unit>.Failure(guard.Error);}
                 readOnly=guard.Value;
             }
-            if(scope.Kind!=ScopeKind.Runtime&&scopes.HasLocalPlayer)
+            if(scope.Kind is ScopeKind.Adventure or ScopeKind.Battle)
             {
                 var book=records.StartRecording(scope,scopes.LocalPlayer);
                 if(book.IsSuccess){selected=book.Value;ShowCurrentBattle();}
@@ -86,6 +96,7 @@ namespace AuraTools.Presentation
         }
         private void Clear()
         {
+            lifetime.Close();
             LeaveHistory();
             playback.Dispose();
             readOnly?.Dispose();readOnly=null;opened=null;selected=null;historical=null;row=null;battle=null;detail=null;
@@ -306,7 +317,7 @@ namespace AuraTools.Presentation
         }
         public void Dispose()
         {
-            Clear();lifecycle?.Dispose();lifecycle=null;
+            lifetime.Dispose();Clear();
             foreach(var handle in handles.AsEnumerable().Reverse())views.Unregister(handle);
             handles.Clear();
         }

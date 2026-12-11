@@ -9,7 +9,7 @@ namespace Terrias.Companions;
 internal static class SpiritIntents
 {
     private const string Collection="Terrias/Spirits",Table="Companion.SpiritIntents";
-    private const string Sha="ad9beb96ad20f610ef7711ee43414257bf8d25e541fc84e34e17102f01fc3f8b";
+    private const string Sha=RegisteredJson.SpiritIntentsSha256;
     internal static Result<Unit> Register(ICoreSession session,ScopeRef scope)
     {
         var content=session.GetService<IContentApi>();if(!content.IsSuccess)return Result<Unit>.Failure(content.Error);
@@ -27,24 +27,24 @@ internal static class SpiritIntents
             return Result<Unit>.Failure(declared.Error);
         }
         var version=new Version(1,0,0);
-        var file=assets.Value.RegisterResource(new ResourceDescriptor(Table,ResourceKind.Text,version,"Resources/Companions/spirit-intents.json",Sha,ResourceSyncPolicy.SyncFromHost));
+        var file=assets.Value.RegisterResource(new ResourceDescriptor(Table,ResourceKind.Text,version,RegisteredJson.SpiritIntentsPath,Sha,ResourceSyncPolicy.SyncFromHost));
         if(!file.IsSuccess)return Result<Unit>.Failure(file.Error);
         var reg=api.Value.RegisterCatalog(new CompanionIntentCatalog("SpiritIntents",Collection,new PublishedResourceRef(new ResourceId(session.Provider,Table),version,Sha)));
         if(!reg.IsSuccess)return Result<Unit>.Failure(reg.Error);
         var training=session.GetService<ICompanionTrainingApi>();if(!training.IsSuccess)return Result<Unit>.Failure(training.Error);
-        var definitions=new[]{("Companion.SpiritTraining","spirit-training","6a6c0f6bc521bde93ca14cb4e942b155ce5e44246b03f0a77d56e52a618f6d9c"),
-            ("Companion.SpiritElements","spirit-elements","0246e2d104aa2bbbcafd13dc19ca417d376bb544da3d0499f6f6efcf05d0972e")};
+        var definitions=new[]{("Companion.SpiritTraining",RegisteredJson.SpiritTrainingPath,RegisteredJson.SpiritTrainingSha256),
+            ("Companion.SpiritElements",RegisteredJson.SpiritElementsPath,RegisteredJson.SpiritElementsSha256)};
         var sources=new PublishedResourceRef[definitions.Length];
         for(int i=0;i<definitions.Length;i++)
         {
             var (key,path,hash)=definitions[i];var published=assets.Value.RegisterResource(new ResourceDescriptor(key,ResourceKind.Text,version,
-                "Resources/Companions/"+path+".json",hash,ResourceSyncPolicy.SyncFromHost));
+                path,hash,ResourceSyncPolicy.SyncFromHost));
             if(!published.IsSuccess)return Result<Unit>.Failure(published.Error);
             sources[i]=new PublishedResourceRef(new ResourceId(session.Provider,key),version,hash);
         }
-        const string reactions="Companion.SpiritReactions",checksum="98107c23f2180e757a178ecf7d55a7cfc3ed84a44322caef8e4788d35532b215";
+        const string reactions="Companion.SpiritReactions",checksum=RegisteredJson.SpiritReactionsSha256;
         var program=assets.Value.RegisterResource(new ResourceDescriptor(reactions,ResourceKind.Text,version,
-            "Resources/Companions/spirit-reactions.json",checksum,ResourceSyncPolicy.SyncFromHost));
+            RegisteredJson.SpiritReactionsPath,checksum,ResourceSyncPolicy.SyncFromHost));
         if(!program.IsSuccess)return Result<Unit>.Failure(program.Error);
         var ready=training.Value.RegisterTraining(new CompanionTrainingCatalog("SpiritTraining",Collection,sources[0],sources[1])
             .WithElementReactions(new PublishedResourceRef(new ResourceId(session.Provider,reactions),version,checksum)));

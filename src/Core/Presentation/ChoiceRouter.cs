@@ -10,7 +10,7 @@ using Aura.Core.Hosting.Modules;
 
 namespace Aura.Core.Presentation
 {
-    internal sealed class ChoiceRouter
+    internal sealed partial class ChoiceRouter
     {
         internal sealed class Entry
         {
@@ -22,9 +22,11 @@ namespace Aura.Core.Presentation
             internal Action<ChoiceState>? Listener;
             internal ChoiceState State;
             internal bool Submitting;
+            internal CardOffer? Cards;
+            internal string Trace = "";
             internal Entry(SessionAccess owner,ChoiceRequest definition,ScopeRef scope,Func<string,Result<Unit>> submit,Action<ChoiceState>? listener)
             { Owner=owner; Parent=definition.Parent;this.definition=definition; State=new ChoiceState(scope,ChoiceStatus.Queued); Submit=submit; Listener=listener; }
-            internal void ReleaseCallbacks(){definition=null;Submit=null;Listener=null;}
+            internal void ReleaseCallbacks(){definition=null;Submit=null;Listener=null;Cards?.Release();Cards=null;}
         }
         private sealed class Reader { internal readonly ScopeRef Parent; internal Reader(ScopeRef parent)=>Parent=parent; }
         private readonly List<Entry> queue = new List<Entry>();
@@ -35,32 +37,42 @@ namespace Aura.Core.Presentation
         private readonly ScopeCatalog scopes;
         private readonly Action<string> log;
         internal long Revision { get; private set; }
+        internal Action<ScopeRef,string,string>? RecordDecision;
+        internal bool Pending=>queue.Count!=0;
         internal Entry? Active => queue.FirstOrDefault(e => e.State.Status==ChoiceStatus.Active);
         internal ChoiceRouter(ScopeCatalog scopes,Action<string> log)
         { this.scopes=scopes; this.log=log; scopes.Released+=OnScopeClosed; }
+        private readonly Dictionary<SessionAccess,IChoiceApi> services=new();
         internal IChoiceApi Bind(SessionAccess owner)
         {
+            if(services.TryGetValue(owner,out var bound))return bound;
             owner.OnClose(() =>
             {
+                services.Remove(owner);
                 foreach (var entry in entries.Values.Where(e=>e.Owner==owner).ToArray())
                 {
-                    queue.Remove(entry);
+                    if(queue.Remove(entry)){entry.ReleaseCallbacks();scopes.Close(entry.State.Request);}
                     entries.Remove(entry.State.Request);
                 }
                 Promote();
             });
-            return new Service(this,owner);
+            return services[owner]=new Service(this,owner);
         }
         internal void Tick() { while (mainThread.TryDequeue(out var action)) action(); }
         private void Notify(Entry entry,ChoiceStatus status,string selected="",string reason="")
         {
+            using var trace=Diag.Owner(log)?.ResumeTrace(entry.Trace);
             entry.State=new ChoiceState(entry.State.Request,status,selected,reason);
+            Diag.For(log,"gui.choice.status")?.Write(("provider",entry.Owner.Provider),("module",entry.Owner.Module),
+                ("scope",entry.State.Request.InstanceId),("scopeKind",ScopeKind.Interaction),("status",status));
+            if(status==ChoiceStatus.Active||status==ChoiceStatus.Submitted)
+                RecordDecision?.Invoke(entry.Parent,status==ChoiceStatus.Active?"choice":"selected",entry.Definition.Id+"/"+selected);
             Revision++;
             var listener=entry.Listener;
             if(status==ChoiceStatus.Submitted || status==ChoiceStatus.Cancelled || status==ChoiceStatus.Invalidated)entry.ReleaseCallbacks();
             if(listener==null || !entry.Owner.IsActive)return;
             try {using (ExecutionGuard.Restrict(entry.Owner)) listener(entry.State);}
-            catch(Exception ex){log("event=choice.observer-failed reason="+ex.GetBaseException().Message);}
+            catch(Exception ex){Diag.For(log, "choice.observer-failed")?.Write(("reason", ex.GetBaseException()));}
         }
         private void Promote()
         {
@@ -80,13 +92,17 @@ namespace Aura.Core.Presentation
         {
             if(entries.TryGetValue(scope,out var entry) && queue.Remove(entry))
                 Notify(entry,ChoiceStatus.Invalidated,reason:"ScopeClosed");
-            foreach(var ended in entries.Values.Where(e=>e.Parent.Equals(scope)).ToArray()) entries.Remove(ended.State.Request);
+            foreach(var ended in entries.Values.Where(e=>e.Parent.Equals(scope)).ToArray())
+            {
+                if(queue.Remove(ended))Notify(ended,ChoiceStatus.Invalidated,reason:"ParentClosed");
+                entries.Remove(ended.State.Request);
+            }
             readers.RemoveWhere(r=>r.Parent.Equals(scope));
             Promote();
         }
-        internal void Close() { scopes.Released-=OnScopeClosed; queue.Clear(); readers.Clear(); entries.Clear(); Inspectors.Clear(); }
+        internal void Close() { scopes.Released-=OnScopeClosed;foreach(var entry in queue)entry.ReleaseCallbacks();queue.Clear(); readers.Clear(); entries.Clear();services.Clear(); Inspectors.Clear(); }
 
-        private sealed class Service : IChoiceApi
+        private sealed partial class Service : IChoiceApi,IChoiceViewLifetime,ICardSelectionApi
         {
             private readonly ChoiceRouter router;
             private readonly SessionAccess owner;
@@ -121,6 +137,8 @@ namespace Aura.Core.Presentation
                     return scope;
                 }
                 var entry=new Entry(owner,request,scope.Value,submit,changed);
+                var diagnostics=Diag.Owner(router.log);
+                if(diagnostics!=null)entry.Trace=diagnostics.CurrentTrace.Length!=0?diagnostics.CurrentTrace:scope.Value.InstanceId;
                 router.entries.Add(scope.Value,entry); router.queue.Add(entry);
                 if(router.queue.Count>1)router.Notify(entry,ChoiceStatus.Queued);
                 router.Promote();
@@ -143,8 +161,10 @@ namespace Aura.Core.Presentation
                 var found=Resolve(request,true);
                 if(!found.IsSuccess)return Result<ChoiceState>.Failure(found.Error);
                 var entry=found.Value;
+                if(entry.Cards!=null)return router.SubmitCards(entry,new[]{selectedId},false);
                 if(!entry.Definition.Options.Any(o=>o.Id==selectedId))return Result<ChoiceState>.Failure(CoreErrorCode.InvalidInput,"Unknown choice option.");
                 Result<Unit> applied;
+                using var trace=Diag.Owner(router.log)?.ResumeTrace(entry.Trace);
                 entry.Submitting=true;
                 try {applied=entry.Submit!(selectedId)??Result<Unit>.Failure(CoreErrorCode.InvalidInput,"Missing choice result.");}
                 catch(Exception ex){applied=Result<Unit>.Failure(CoreErrorCode.InvalidInput,ex.GetBaseException().Message);}
@@ -162,8 +182,26 @@ namespace Aura.Core.Presentation
                 var found=Resolve(request,true);
                 if(!found.IsSuccess)return Result<ChoiceState>.Failure(found.Error);
                 if(!found.Value.Definition.CanCancel)return Result<ChoiceState>.Failure(CoreErrorCode.NotAuthorized,"This choice is required.");
+                if(found.Value.Cards!=null)return router.SubmitCards(found.Value,Array.Empty<string>(),true);
                 router.Finish(found.Value,ChoiceStatus.Cancelled);
                 return Result<ChoiceState>.Success(found.Value.State);
+            }
+            public Result<IDisposable> TrackChoice(ScopeRef request)
+            {
+                var permission=owner.CheckControl();if(!permission.IsSuccess)return Result<IDisposable>.Failure(permission.Error);
+                var found=Resolve(request,false);if(!found.IsSuccess)return Result<IDisposable>.Failure(found.Error);
+                var entry=found.Value;
+                if(!router.queue.Contains(entry)||!entry.Definition.CanCancel)
+                    return Result<IDisposable>.Failure(CoreErrorCode.NotAuthorized,"只能绑定本人仍可取消的选择。");
+                return Result<IDisposable>.Success(new ReleaseAction(()=>router.mainThread.Enqueue(()=>{
+                    if(entry.Submitting||!router.queue.Contains(entry))return;
+                    if(entry.Cards?.Spec.SelectFirstShownOnCancel==true)
+                    {
+                        if(entry==router.Active)router.SubmitCards(entry,Array.Empty<string>(),true);
+                        return;
+                    }
+                    router.Finish(entry,ChoiceStatus.Cancelled,reason:"ViewClosed");
+                })));
             }
             public Result<IDisposable> OpenReadOnly(ScopeRef parent)
             {
@@ -181,6 +219,8 @@ namespace Aura.Core.Presentation
                 return Result<IDisposable>.Success(new ReleaseAction(release));
             }
         }
+        // Use the existing module lifetime. Binding a new service on every book open would add cleanup handlers.
+        internal Result<IDisposable> Inspect(SessionAccess owner) => new Service(this,owner).OpenReadOnly(owner.Runtime);
         internal Result<ChoiceState> Input(Entry entry,string? option) =>
             option==null ? new Service(this,entry.Owner).Cancel(entry.State.Request) : new Service(this,entry.Owner).Confirm(entry.State.Request,option);
     }

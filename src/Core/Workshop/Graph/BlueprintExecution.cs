@@ -84,7 +84,7 @@ public sealed partial class BlueprintExecution
     {
         if (closed) return;
         closed = true; CancelChoice(); bodies.Clear(); runtime.Forget(this);
-        foreach(var release in cleanup.ToArray())try{release();}catch(Exception e){runtime.Log("event=work.blueprint-cleanup reason="+e.GetBaseException().Message);}
+        foreach(var release in cleanup.ToArray())try{release();}catch(Exception e){Diag.For(runtime.Log, "work.blueprint-cleanup")?.Write(("reason", e.GetBaseException()));}
         cleanup.Clear();
     }
 }
@@ -171,7 +171,7 @@ internal sealed partial class BlueprintRuntime : IDisposable
         foreach(var e in pending.Where(p=>!p.Active).ToArray())e.Finish();
         for(int count=ready.Count;count>0;count--)
         {
-            try{ready.Dequeue()();}catch(Exception e){Log("event=work.blueprint-interrupted reason="+e.GetBaseException().Message);}
+            try{ready.Dequeue()();}catch(Exception e){Diag.For(Log, "work.blueprint-interrupted")?.Write(("reason", e.GetBaseException()));}
         }
     }
     public void Dispose()

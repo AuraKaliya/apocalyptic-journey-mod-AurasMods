@@ -35,7 +35,9 @@ namespace Aura.Core.Combat.Careers
                 if(role?.relicList==null||!role.relicList.Any(r=>r!=null&&r.data.TryGetValue("Id",out var id)&&id==trigger.Definition))continue;
                 FieldChange(slot.State,entry,trigger,out var next);slot.State=next;
                 fieldDirty.Add(scope);
-                log("event=career.equipment-opening-field member="+member+" relic="+trigger.Definition+" field="+next.Field+" stacks="+next.Stacks);
+                Diag.For(log, "career.equipment-opening-field")?.Write(
+                    ("member", member), ("relic", trigger.Definition), ("field", next.Field),
+                    ("stacks", next.Stacks));
             }
             if(fieldDirty.Contains(scope))network.ProjectionsChanged();
         }
@@ -55,7 +57,7 @@ namespace Aura.Core.Combat.Careers
                     if(terms.Rule!=null)ApplyOriginGrant(role,data,terms.Provider,terms.Rule);
                 }
             }
-            catch(Exception error){log("event=career.equipment-acquisition-unresolved id="+executor.Id+" reason="+error.GetBaseException().Message);}
+            catch(Exception error){Diag.For(log, "career.equipment-acquisition-unresolved")?.Write(("id", executor.Id), ("reason", error.GetBaseException()));}
             Row(executor,CareerMoment.EquipmentAcquired);
         }
 
@@ -80,7 +82,9 @@ namespace Aura.Core.Combat.Careers
             role.SpecialVarMap[key]="done/"+JsonConvert.SerializeObject(new {player=role.Id,instance=item.InstanceID,before,after,applied});
             GameSaveManager.UpdateRoles(role);
             TrackOrigin(role,item,provider,grant.Definition);
-            log("event=career.equipment-origin-applied player="+role.Id+" item="+item.InstanceID+" primary="+after[0]+" secondary="+after[1]+" other="+after[2]);
+            Diag.For(log, "career.equipment-origin-applied")?.Write(
+                ("player", role.Id), ("item", item.InstanceID), ("primary", after[0]),
+                ("secondary", after[1]), ("other", after[2]));
         }
     }
 }

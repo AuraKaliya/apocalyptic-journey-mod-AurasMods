@@ -167,9 +167,10 @@ namespace Aura.Core.Adventure.Modes
         internal void ReceiveExpeditionChoices(ScopeRef scope,IReadOnlyDictionary<string,string?> delta)
         {
             if(!World.IsRemote||scope.Kind!=ScopeKind.Adventure||!delta.TryGetValue("expedition.choices",out var json))return;
+            replicaChoicesScope=null;
             var all=json==null?Array.Empty<ExpeditionDecision>():JsonConvert.DeserializeObject<ExpeditionDecision[]>(json)??Array.Empty<ExpeditionDecision>();
             var f=ReadFloor();if(f==null||all.Any(d=>!d.Valid(f.Run,f.Save,f.Mode)||!d.VisibleTo(World.LocalMember)))return;
-            replicaChoices=all;
+            replicaChoices=all;if(json!=null)replicaChoicesScope=scope;
         }
         internal Result<Unit> ChangeExpeditionChoice(string actor,ExpeditionAnswer a,bool write)
         {
@@ -215,6 +216,15 @@ namespace Aura.Core.Adventure.Modes
                 return AdventureModeService.No(CoreErrorCode.NeedsReconciliation,"保存的原选择或角色来源暂时无法核实，请保留原单并查看房主日志。");
             }
         }
+        private ScopeRef? replicaChoicesScope;
+        internal bool GrantStateReady(ScopeRef scope,string mode)=>ActiveExpedition()==this&&lifetime?.Adventure is ScopeRef current&&
+            current.Equals(scope)&&installedPlan?.ModeId==mode&&ReadFloor()!=null&&(!World.IsRemote||replicaChoicesScope.Equals(scope));
+        private bool pendingRoleGrant;
+        internal int LocalChoiceCount {get;private set;}
+        internal bool AwaitingRoleGrant(bool recheck)=>ActiveExpedition()==this&&
+            (recheck?HasRoleGrant(LocalExpeditionRows()):pendingRoleGrant);
+        private bool HasRoleGrant(IEnumerable<ExpeditionDecision> rows)=>rows.Any(d=>d.Accepted&&
+            d.Members.Contains(World.LocalMember)&&!d.Proofs.ContainsKey(World.LocalMember));
         internal void TickDecisions()
         {
             if(ActiveExpedition()!=this||installedPlan?.Expedition?.Choices==null||DateTime.UtcNow<pollDecisions)return;
@@ -226,9 +236,14 @@ namespace Aura.Core.Adventure.Modes
                 var view=UIManager.Instance?.GetUI<MapSelectUI>("MapSelectUI");
                 if(!World.IsRemote&&view!=null&&OwnsView(view))CreateFloorDecisions(f);
                 if(view!=null&&OwnsView(view))SettleExpeditionGrants(f);
-                var local=LocalExpeditionRows();string fingerprint=OpeningOrder.Hash(local.Select(d=>new {d.Id,d.Revision,d.SharedApplied,Done=d.Proofs.ContainsKey(World.LocalMember)}).ToArray());
-                if(seenChoices!=fingerprint){seenChoices=fingerprint;World.expeditionChoices?.Notice();}
             }catch(Exception e){ExpeditionProblem(e);}
+            // A failed settlement must not hide its source decision or unlock the original role.
+            try
+            {
+                var local=LocalExpeditionRows();LocalChoiceCount=local.Length;pendingRoleGrant=HasRoleGrant(local);
+                string fingerprint=OpeningOrder.Hash(local.Select(d=>new {d.Id,d.Revision,d.SharedApplied,Done=d.Proofs.ContainsKey(World.LocalMember)}).ToArray());
+                if(seenChoices!=fingerprint){seenChoices=fingerprint;World.expeditionChoices?.Notice();}
+            }catch(Exception e){pendingRoleGrant=true;ExpeditionProblem(e);}
         }
     }
 }

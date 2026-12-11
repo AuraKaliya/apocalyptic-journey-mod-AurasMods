@@ -72,7 +72,7 @@ namespace Aura.Core.Hosting.Modules
             var hooks = current;
             if (hooks == null) return;
             try { callback(hooks); }
-            catch (Exception ex) { hooks.world.Log("event=scope.host-failed reason=" + ex.GetBaseException().Message); }
+            catch (Exception ex) { Diag.For(hooks.world.Log, "scope.host-failed")?.Write(("reason", ex.GetBaseException())); }
         }
 
         private void RefreshProfile()
@@ -122,6 +122,7 @@ namespace Aura.Core.Hosting.Modules
             adventureCreated = save.CreatedTime;
             adventure = world.Scopes.Open(ScopeKind.Adventure, world.Scopes.Root, OwnerRef.System,
                 "adventure", atNativeEntry?"RoleTable.Listen":"Hosting.AttachAdventure");
+            world.Projections.PinAdventureTeams(true);
         }
 
         private static void Battle(ModHookContext context) => Dispatch(h => h.OpenBattle());
@@ -137,7 +138,7 @@ namespace Aura.Core.Hosting.Modules
             level = actual.level;
             var tags = world.BattleTags(adventure.Value, level);
             battle = world.Scopes.Open(ScopeKind.Battle, adventure.Value, OwnerRef.System, level, atNativeEntry?"Fight_Start.Init":"Hosting.AttachBattle", tags);
-            world.Log($"event=scope.battle-level scope={battle.Value.InstanceId} adventure={adventure.Value.InstanceId} level={level}");
+            Diag.For(world.Log, "scope.battle-level")?.Write(("scope", battle.Value.InstanceId), ("adventure", adventure.Value.InstanceId), ("level", level));
         }
 
         private static void RememberEnding(ModHookContext context) => Dispatch(h =>

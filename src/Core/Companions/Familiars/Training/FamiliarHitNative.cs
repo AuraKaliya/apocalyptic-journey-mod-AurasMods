@@ -65,7 +65,7 @@ internal sealed partial class FamiliarSelectionService
                 patches.Patch(route,prefix:Hook(nameof(Routing)));
                 patches.Patch(AccessTools.Method(typeof(ObjTargetAction),"InternalExecute"),prefix:Hook(nameof(Entering)),finalizer:Hook(nameof(Leaving)));
             }
-            catch(Exception e){patches.UnpatchAll(PatchId);owner.log("event=familiar.hit-native-unavailable reason="+e.GetBaseException().Message);}
+            catch(Exception e){patches.UnpatchAll(PatchId);Diag.For(owner.log, "familiar.hit-native-unavailable")?.Write(("reason", e.GetBaseException()));}
         }
         private static void ReadSender(NetworkConnectionToClient __2,out string? __state)
         {__state=authenticated;authenticated=__2?.identity?.GetComponent<PlayerManager>()?.PlayerId;}
@@ -100,7 +100,7 @@ internal sealed partial class FamiliarSelectionService
                 if(mark==null)return !Emitting;
                 __4=Append(__4,mark);return true;
             }
-            catch(Exception e){owner.log("event=familiar.hit-wire-unavailable reason="+e.GetBaseException().Message);return !Emitting;}
+            catch(Exception e){Diag.For(owner.log, "familiar.hit-wire-unavailable")?.Write(("reason", e.GetBaseException()));return !Emitting;}
         }
         private static bool Routing(string __0,string __1,string __2,string __3,byte[] __4,string[] __5)
         {
@@ -112,7 +112,7 @@ internal sealed partial class FamiliarSelectionService
                 bool admitted=authenticated==__2&&current.owner.AdmitRemoteHit(mark,__1,__2,__3,__5);
                 return admitted||mark.Order.Length==0;
             }
-            catch(Exception e){current.owner.log("event=familiar.hit-wire-rejected reason="+e.GetBaseException().Message);return !managed;}
+            catch(Exception e){Diag.For(current.owner.log, "familiar.hit-wire-rejected")?.Write(("reason", e.GetBaseException()));return !managed;}
         }
         private static bool Entering(ObjTargetAction __instance,out RemoteHit? __state)
         {
@@ -126,7 +126,7 @@ internal sealed partial class FamiliarSelectionService
                 // Only a managed after-hit payment has a second authorization at its native target.
                 return Active!=null||mark.Order.Length==0;
             }
-            catch(Exception e){current.owner.log("event=familiar.hit-target-unavailable reason="+e.GetBaseException().Message);return !managed;}
+            catch(Exception e){Diag.For(current.owner.log, "familiar.hit-target-unavailable")?.Write(("reason", e.GetBaseException()));return !managed;}
         }
         private static void Leaving(RemoteHit? __state)=>Active=__state;
         public void Dispose(){if(ReferenceEquals(current,this)){current=null;Active=null;patches.UnpatchAll(PatchId);}}

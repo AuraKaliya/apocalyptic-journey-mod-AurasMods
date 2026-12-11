@@ -70,7 +70,7 @@ internal sealed partial class CareerRuleService
     {
         var capture=creatingGazeHand;
         if(__1||capture==null||__0!="EndCreateCardItem"+capture.Turn.Seat.Body.InstanceId)return;
-        try{ReadGazeHand(capture);}catch(Exception e){capture.Service.log("event=difficulty.gain-hand-unavailable reason="+e.GetType().Name);}
+        try{ReadGazeHand(capture);}catch(Exception e){Diag.For(capture.Service.log, "difficulty.gain-hand-unavailable")?.Write(("reason", e.GetType().Name));}
     }
     private static void AfterGazeCard(GainHand? __state)
     {
@@ -81,7 +81,7 @@ internal sealed partial class CareerRuleService
             ReadGazeHand(__state);
             foreach(var id in __state.Actual)__state.Service.AddGazeGain(__state.Turn,id);
         }
-        catch(Exception e){__state.Service.log("event=difficulty.gain-hand-unavailable reason="+e.GetType().Name);}
+        catch(Exception e){Diag.For(__state.Service.log, "difficulty.gain-hand-unavailable")?.Write(("reason", e.GetType().Name));}
     }
     private static void BeforeGazePile(ScriptExecutor __instance,string __0,out GainPile? __state)
         =>__state=FreezeGazePile(__instance,__0,null,true);
@@ -118,11 +118,11 @@ internal sealed partial class CareerRuleService
             foreach(var data in __state.Inserted)
             {
                 var matches=__state.InsertedPhysical.Where(p=>ReferenceEquals(p.Value,data)).Select(p=>p.Key).ToArray();
-                if(matches.Length==0)__state.Service.log("event=difficulty.gain-pile-unavailable reason=original-slot-unverified instance="+data.InstanceID);
+                if(matches.Length==0)Diag.For(__state.Service.log, "difficulty.gain-pile-unavailable")?.Write(("reason", "original-slot-unverified"), ("instance", data.InstanceID));
                 foreach(string original in matches)__state.Service.AddGazeGain(__state.Turn,original);
             }
         }
-        catch(Exception e){__state.Service.log("event=difficulty.gain-pile-unavailable reason="+e.GetType().Name);}
+        catch(Exception e){Diag.For(__state.Service.log, "difficulty.gain-pile-unavailable")?.Write(("reason", e.GetType().Name));}
     }
     private void ChangeGazePrice(GainTurn turn,GainTier level,bool add)
     {
@@ -158,7 +158,7 @@ internal sealed partial class CareerRuleService
             return curse&&HardRowSignature(cached.data)==HardRowSignature(row);
         }
         var pool=table.dataDic.Where(Eligible).OrderBy(c=>c.Key,StringComparer.Ordinal).ToArray();
-        if(pool.Length==0){log("event=difficulty.curse-unavailable reason=empty-verified-pool threshold="+threshold);return;}
+        if(pool.Length==0){Diag.For(log, "difficulty.curse-unavailable")?.Write(("reason", "empty-verified-pool"), ("threshold", threshold));return;}
         var chosen=pool[UnityEngine.Random.Range(0,pool.Length)];
         var card=new DataConfig(chosen.Key,DataType.Card);
         if(card.Type!=DataType.Card||HardRowSignature(card.data)!=HardRowSignature(chosen.Value))throw new InvalidOperationException("CardSourceChanged");
@@ -169,6 +169,8 @@ internal sealed partial class CareerRuleService
         deck.cardList.Insert(target,card);
         deck.CardTagCheck(card);
         turn.Screen.DoCardUseAnimation(new UseCard.CardUseData{cardData=card,isBurning=false},false,true);
-        log("event=difficulty.temporary-curse owner="+turn.Seat.Role.Id+" operation="+purpose+" card="+chosen.Key+" instance="+card.InstanceID);
+        Diag.For(log, "difficulty.temporary-curse")?.Write(
+            ("owner", turn.Seat.Role.Id), ("operation", purpose), ("card", chosen.Key),
+            ("instance", card.InstanceID));
     }
 }

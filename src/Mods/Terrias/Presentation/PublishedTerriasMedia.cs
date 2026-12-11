@@ -63,8 +63,8 @@ internal static class PublishedTerriasMedia
         new PresentationDefinition("Scene.Olimya.Feast","奥莉米娅 - 美餐",PresentationSlot.MealScene,"role-meal/Terrias_olimya_olimya","Terrias/Media.Scene.Olimya.Feast",true,20,1.5),
         new PresentationDefinition("Mode.SolarMemory.ModeCover","日耀回忆 · 封面",PresentationSlot.ModeCover,"AuraMode.Terrias.SolarMemory","Terrias/Media.Mode.SolarMemory.ModeCover",true,20,3),
         new PresentationDefinition("Mode.SolarMemory.ModeHighlight","日耀回忆 · 选中封面",PresentationSlot.ModeHighlight,"AuraMode.Terrias.SolarMemory","Terrias/Media.Mode.SolarMemory.ModeHighlight",true,20,3),
-        new PresentationDefinition("Mode.EndlessAbyss.ModeCover","无尽之渊 · 封面",PresentationSlot.ModeCover,"AuraMode.Terrias.EndlessAbyss","Terrias/Media.Mode.EndlessAbyss.ModeCover",true,20,3),
-        new PresentationDefinition("Mode.EndlessAbyss.ModeHighlight","无尽之渊 · 选中封面",PresentationSlot.ModeHighlight,"AuraMode.Terrias.EndlessAbyss","Terrias/Media.Mode.EndlessAbyss.ModeHighlight",true,20,3),
+        new PresentationDefinition("Mode.EndlessAbyss.ModeCover","无尽深渊 · 封面",PresentationSlot.ModeCover,"AuraMode.Terrias.EndlessAbyss","Terrias/Media.Mode.EndlessAbyss.ModeCover",true,20,3),
+        new PresentationDefinition("Mode.EndlessAbyss.ModeHighlight","无尽深渊 · 选中封面",PresentationSlot.ModeHighlight,"AuraMode.Terrias.EndlessAbyss","Terrias/Media.Mode.EndlessAbyss.ModeHighlight",true,20,3),
     };
     internal static Result<Unit> Register(ICoreSession session)
     {

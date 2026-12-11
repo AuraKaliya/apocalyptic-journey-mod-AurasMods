@@ -67,7 +67,7 @@ internal sealed partial class NativeModes
             var created=MemoryPack.MemoryPackSerializer.Deserialize<CreateData>(envelope.ParamBytes);
             if(created.Id==actor&&created.dataType==DataType.Card)h.ObserveCreate(scope,created,null);
         }
-        catch(Exception e){h.World.Log("event=expedition.card-peer-evidence-unavailable reason="+e.GetBaseException().Message);}
+        catch(Exception e){Diag.For(h.World.Log, "expedition.card-peer-evidence-unavailable")?.Write(("reason", e.GetBaseException()));}
     }
     private void ObserveCreate(ScopeRef scope,CreateData created,CreatingDraw? local)
     {

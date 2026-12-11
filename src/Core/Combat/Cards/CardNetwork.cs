@@ -123,7 +123,9 @@ namespace Aura.Core.Combat.Cards
             {
                 if(!publicRows.TryGetValue(key,out var old)||old.ExecutedEffects<p.Effects||old.ExecutedEffects==p.Effects&&old.SuccessfulEffectSteps.Count<p.Successful.Length)publicRows[key]=row;
             },()=>{if(p.OwnerObservations!=null)ReceiveOriginalOwnerObservations?.Invoke(c.Scope,c.Player,p.Play,p.OwnerObservations);
-                RecordPayment?.Invoke(c.Scope,publicRows[key]);transport?.ProjectionsChanged();Log($"event=combat.public-card-accepted scope={c.Scope.InstanceId} player={c.Player.Id} play={p.Play} effects={p.Effects}");});
+                RecordPayment?.Invoke(c.Scope,publicRows[key]);transport?.ProjectionsChanged();Diag.For(Log, "combat.public-card-accepted")?.Write(
+                    ("scope", c.Scope.InstanceId), ("player", c.Player.Id), ("play", p.Play),
+                    ("effects", p.Effects));});
             return staged.IsSuccess?Result<string>.Success(new JObject{["play"]=p.Play,["effects"]=p.Effects}.ToString(Formatting.None)):Result<string>.Failure(staged.Error);
         }
         private void Publish(PlayAttempt attempt)
@@ -135,7 +137,7 @@ namespace Aura.Core.Combat.Cards
                 PrizeStep=attempt.PrizeStep,CheckedOutcomes=attempt.CheckedOutcomes.ToArray(),Successful=attempt.Successful.ToArray(),WalletSources=attempt.WalletSources,ProgressionSources=attempt.ProgressionSources,CompanionSource=attempt.CompanionSource,CompanionStep=attempt.CompanionStep,CaptureSources=attempt.CaptureSources,CaptureStep=attempt.CaptureStep,FormTarget=attempt.FormTarget};
             var paid=new PublicCardPlay(b.Owner,p.Play,p.Definition,p.Debit,p.Effects,p.Delayed,p.Target,p.TargetGeneration,p.HandCondition,p.NativeAdventure,p.Successful,p.WalletSources,p.ProgressionSources,p.CompanionSource,p.CompanionStep,p.CaptureSources,p.CaptureStep,p.FormTarget){VisualAction=p.VisualAction,VisualBirth=p.VisualBirth,CheckedOutcomes=Array.AsReadOnly(p.CheckedOutcomes),CheckedStep=p.PrizeStep};
             if(p.FormTarget!=null)
-                try{LocalFormPayment?.Invoke(b.Scope,paid);}catch(Exception error){Log("event=career.form-payment scope="+b.Scope.InstanceId+" play="+p.Play+" reason="+error.GetBaseException().Message);}
+                try{LocalFormPayment?.Invoke(b.Scope,paid);}catch(Exception error){Diag.For(Log, "career.form-payment")?.Write(("scope", b.Scope.InstanceId), ("play", p.Play), ("reason", error.GetBaseException()));}
             if(transport==null || !transport.CurrentMembership.Connected || transport.CurrentMembership.IsHost)
             {
                 publicRows[(b.Scope,Identity(b.Owner,p.Play))]=paid;RecordPayment?.Invoke(b.Scope,paid);
@@ -149,6 +151,7 @@ namespace Aura.Core.Combat.Cards
         }
         private void Flush()
         {
+            native?.CheckPaidContinuation();
             if(sender==null || transport==null || !transport.CurrentMembership.Connected || transport.CurrentMembership.IsHost)return;
             var now=DateTime.UtcNow;
             foreach(var pair in outbox.ToArray())
@@ -159,7 +162,7 @@ namespace Aura.Core.Combat.Cards
                     var result=sender.GetNetworkResult(row.Ticket);
                     if(result.IsSuccess && result.Value.Status==OperationStatus.Committed){outbox.Remove(pair.Key);continue;}
                     if(result.IsSuccess && result.Value.Status!=OperationStatus.Accepted)
-                    {Log("event=combat.public-card-rejected play="+row.Payment.Play+" reason="+result.Value.Error?.Message);outbox.Remove(pair.Key);continue;}
+                    {Diag.For(Log, "combat.public-card-rejected")?.Write(("play", row.Payment.Play), ("reason", result.Value.Error?.Message));outbox.Remove(pair.Key);continue;}
                 }
                 var p=row.Payment;var sent=sender.SubmitNetworkAction(new NetworkActionRequest<Payment>(Protocol+"/"+PaymentAction,1,row.Scope,PaymentIntent(p),p));
                 if(sent.IsSuccess)row.Ticket=sent.Value;
@@ -185,7 +188,7 @@ namespace Aura.Core.Combat.Cards
             observedPublicPayments.Add(scope);
             if(PublicPaymentsReceived!=null)foreach(Action<ScopeRef,IReadOnlyList<PublicCardPlay>> listener in PublicPaymentsReceived.GetInvocationList())
                 try{listener(scope,changes.Where(c=>c.value!=null).Select(c=>c.value!).ToArray());}
-                catch(Exception e){Log("event=combat.payment-observer-failed reason="+e.GetBaseException().Message);}
+                catch(Exception e){Diag.For(Log, "combat.payment-observer-failed")?.Write(("reason", e.GetBaseException()));}
         }
         private sealed partial class Bound
         {

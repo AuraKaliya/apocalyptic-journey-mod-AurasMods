@@ -53,7 +53,9 @@ internal sealed partial class FamiliarSelectionService
     private void VictoryProblem((ScopeRef,string,string,string) key,string reason)
     {
         if(victoryProblems.TryGetValue(key,out var last)&&last==reason)return;
-        victoryProblems[key]=reason;log("event=familiar.victory-gold-pending encounter="+key.Item2+" player="+key.Item3+" plan="+key.Item4+" reason="+reason);
+        victoryProblems[key]=reason;Diag.For(log, "familiar.victory-gold-pending")?.Write(
+            ("encounter", key.Item2), ("player", key.Item3), ("plan", key.Item4),
+            ("reason", reason));
     }
     private Result<Revision> BindVictoryGold(SessionAccess owner,FamiliarVictoryGoldRule spec,Revision? expected)
     {

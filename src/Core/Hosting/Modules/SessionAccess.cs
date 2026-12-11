@@ -17,8 +17,11 @@ namespace Aura.Core.Hosting.Modules
         internal ProviderId Provider { get; }
         internal ModuleId Module { get; }
         internal ScopeRef Runtime => scopes.Root;
-        internal void ReportCallback(string operation,Exception error) => log("event="+operation+" provider="+Provider.Value+" reason="+error.GetBaseException().Message);
+        internal void ReportCallback(string operation,Exception error) => Diag.For(log, operation)?.Write(("provider", Provider.Value), ("reason", error.GetBaseException()));
         internal bool IsActive => Volatile.Read(ref active) != 0;
+        internal void ReportCapability(string id,int major,Exception error) =>
+            Diag.For(log,"capability.invoke-failed")?.Write(("provider",Provider.Value),("module",Module.Value),
+                ("capability",id),("version",major),("reason",error.GetBaseException()));
         public bool HasLocalPlayer => scopes.ProfileReady;
         public OwnerRef LocalPlayer => scopes.LocalPlayer;
         public bool IsAuthority => scopes.IsAuthority;
@@ -135,7 +138,7 @@ namespace Aura.Core.Hosting.Modules
             lock (cleanup) { callbacks = cleanup.ToArray(); cleanup.Clear(); }
             foreach (var action in callbacks)
             {
-                try { action(); } catch (Exception ex) { log("event=session.cleanup-failed reason=" + ex.GetBaseException().Message); }
+                try { action(); } catch (Exception ex) { Diag.For(log, "session.cleanup-failed")?.Write(("reason", ex.GetBaseException())); }
             }
             foreach (var scope in interactions.ToArray()) scopes.Close(scope);
             interactions.Clear();

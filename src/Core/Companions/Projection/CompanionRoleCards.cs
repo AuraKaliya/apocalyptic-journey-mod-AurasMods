@@ -139,7 +139,7 @@ namespace Aura.Core.Companions
             catch(Exception e){RoleIssue(play,e.GetBaseException().Message);return null;}
         }
         private void RoleIssue(string play,string why)
-        {log("event=companion.role-card-unavailable play="+play+" reason="+why);Witch.UI.UIManager.Instance?.ShowTip(why);}
+        {Diag.For(log, "companion.role-card-unavailable")?.Write(("play", play), ("reason", why));Witch.UI.UIManager.Instance?.ShowTip(why);}
         private Result<Unit> CheckRoleInput(NetworkActionContext<EffectRequest> c,CompanionCardEffect spec,PublicCardPlay play)
         {
             var input=c.Payload.Role;bool grants=spec.Kind==CompanionCardEffectKind.GrantRoleCard;
@@ -174,7 +174,9 @@ namespace Aura.Core.Companions
             {
                 roleOffers.Add((c.Scope,c.Player.Id,input.Grant),new RoleAdmission{Owner=c.Player.Id,OriginalBody=RoleBody(c.Player.Id),Face=ReadRoleFace(role),
                     Room=room,Membership=roomGeneration,Definition=spec.RoleCardTemplate!,Issue=input.Issue});
-                log("event=companion.role-card-admitted player="+c.Player.Id+" play="+c.Payload.Play+" step="+step+" career="+input.Career);return;
+                Diag.For(log, "companion.role-card-admitted")?.Write(
+                    ("player", c.Player.Id), ("play", c.Payload.Play), ("step", step),
+                    ("career", input.Career));return;
             }
             var issued=roleOffers[(c.Scope,c.Player.Id,input.Grant)];
             issued.ConsumedBy=c.Payload.Play;
@@ -203,7 +205,9 @@ namespace Aura.Core.Companions
                 ui.CreateCardItem(card);
                 var actual=nc.Read(authority!.LocalPlayer).Find(physical);
                 local.Delivered=actual!=null;
-                log("event=companion.role-card-delivered player="+p.Player+" play="+p.Play+" physical="+physical+" zone="+(actual?.Zone.ToString()??"awaiting-entry"));
+                Diag.For(log, "companion.role-card-delivered")?.Write(
+                    ("player", p.Player), ("play", p.Play), ("physical", physical),
+                    ("zone", (actual?.Zone.ToString()??"awaiting-entry")));
             }
             catch(Exception e){RoleIssue(p.Play,e.GetBaseException().Message);}
         }

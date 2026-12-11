@@ -114,8 +114,8 @@ internal sealed class FamiliarBody
     public int Level=1,Experience,Aptitude,Rebirth,Roll,At;
     public List<string> Growth=new(),Options=new();
     internal static FamiliarBody Fresh(string partner,TrainingCatalog c)=>new(){Partner=partner,Name=c.Definition(partner)?.DisplayName??partner,Aptitude=TrainingCatalog.Aptitude(partner,0)};
-    internal TrainedFamiliar View(TrainingCatalog c)=>new(Partner,Name,Level,Experience,c.Needed(Level),Aptitude,Rebirth,
-        Growth.Concat(Final==""?Array.Empty<string>():new[]{Final}).Select(c.Option),PendingId==""?null:new FamiliarGrowthChoice(PendingId,At,At==8,Options.Select(c.Option)));
+    internal TrainedFamiliar View(TrainingCatalog c,TrainingCatalog? offer=null)=>new(Partner,Name,Level,Experience,c.Needed(Level),Aptitude,Rebirth,
+        Growth.Concat(Final==""?Array.Empty<string>():new[]{Final}).Select(c.Option),PendingId==""?null:new FamiliarGrowthChoice(PendingId,At,At==8,Options.Select((offer??c).Option)));
     internal void Validate(TrainingCatalog c)
     {if(!TrainingCatalog.Name(Partner)||!TrainingCatalog.Name(Name)||Level<1||Level>10||Experience<0||(Level<10?Experience>=c.Needed(Level):Experience!=0)||
         Aptitude<0||Aptitude>100||Rebirth<0||Roll<0||Growth==null||Growth.Count>3||Growth.Distinct().Count()!=Growth.Count||

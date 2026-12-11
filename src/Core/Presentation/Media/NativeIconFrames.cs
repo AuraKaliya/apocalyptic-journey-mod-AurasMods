@@ -139,7 +139,7 @@ internal sealed partial class NativeMediaSignals
                 var sprite=b.Frames[Math.Max(0,index)];if(visible!=sprite)b.Write(sprite);b.Last=sprite;
                 if(b.Showing.Length>0){media.Actual(b.Scope,b.Slot,b.Subject,b.Showing);b.Showing="";}
             }
-            catch(Exception e){DropIcon(pair.Key);log("event=presentation.icon-unavailable reason="+e.GetType().Name);}
+            catch(Exception e){DropIcon(pair.Key);Diag.For(log, "presentation.icon-unavailable")?.Write(("reason", e.GetType().Name));}
         }
     }
     private void PrepareIcon(IconSite b)

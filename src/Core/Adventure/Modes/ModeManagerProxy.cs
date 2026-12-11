@@ -26,7 +26,9 @@ namespace Aura.Core.Adventure.Modes
         {
             if(!host.Owns(this))return new ModeDecision(true,type,id);
             var answer=host.World.Decide(Plan,section,method,type,id);
-            host.World.Log($"event=mode.node mode={Plan.ModeId} section={section} method={method} behavior={Plan.Section(section).Behavior} native={answer.CallBase}");
+            Diag.For(host.World.Log, "mode.node")?.Write(
+                ("mode", Plan.ModeId), ("section", section), ("method", method),
+                ("behavior", Plan.Section(section).Behavior), ("native", answer.CallBase));
             return answer;
         }
         public void ReadyToChangeMap(){if(Dispatch(ModeSection.Map,"ReadyToChangeMap").CallBase)Base.ReadyToChangeMap();}

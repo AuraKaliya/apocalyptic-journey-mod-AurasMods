@@ -74,10 +74,11 @@ namespace Aura.Core.Companions
                     result=RetryCancelledMarker(target)?"original-marker-revoked":"original-marker-awaiting-reconciliation";
                 }
                 try{if(target.Model!=null)ReviewIntent(target.Model);network?.ProjectionsChanged();}
-                catch(Exception ex){log("event=companion.control-display-unavailable step="+sourceStep+" reason="+ex.GetBaseException().Message);}
-                log("event=companion.control-interrupted step="+sourceStep+" unit="+target.Unit.InstanceId+" original="+result);
+                catch(Exception ex){Diag.For(log, "companion.control-display-unavailable")?.Write(("step", sourceStep), ("reason", ex.GetBaseException()));}
+                Diag.For(log, "companion.control-interrupted")?.Write(("step", sourceStep), ("unit", target.Unit.InstanceId), ("original", result));
                 throw new InvalidOperationException("控制未完成，原件处理结果 "+result+"。"+failure.GetBaseException().Message,failure);
             }
+            PublishControl(target);
         }
         private bool RetryCancelledMarker(Actor actor)
         {
@@ -95,7 +96,7 @@ namespace Aura.Core.Companions
             catch(Exception error){ReportControlCleanup(actor,id,error);return false;}
         }
         private void ReportControlCleanup(Actor actor,string id,Exception error)
-        {log("event=companion.control-cleanup-pending unit="+actor.Unit.InstanceId+" marker="+id+" reason="+error.GetBaseException().Message);}
+        {Diag.For(log, "companion.control-cleanup-pending")?.Write(("unit", actor.Unit.InstanceId), ("marker", id), ("reason", error.GetBaseException()));}
         private void ObserveControlMarker(Actor actor)
         {
             if(!scopes.IsAuthority||actor.ControlMarker==null||actor.ControlMarkerId.Length==0)return;
@@ -104,6 +105,7 @@ namespace Aura.Core.Companions
             actor.ControlMarker=null;actor.ControlMarkerId="";
             actor.Data.ControlSlots=0;actor.Data.Controller=actor.Data.Owner;actor.Data.Side=actor.Data.Team;
             actor.Data.ControlLease="";actor.Data.ControlOrigin="";actor.Data.Sequence=checked(actor.Data.Sequence+1);
+            ObserveUnit(actor,"Restored");
             if(actor.Model!=null)ReviewIntent(actor.Model);
             dirty=true;network?.ProjectionsChanged();
         }

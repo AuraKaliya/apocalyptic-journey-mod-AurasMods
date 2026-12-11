@@ -30,48 +30,83 @@ namespace Aura.Core.Registration
             {
                 // Freeze the entire plan, including payloads and handlers, before executing
                 // its first child. Then route each stable identity through the durable coordinator.
-                var selected = Ordered(point);
+                CoreError? unavailable=null;
+                var selected = Ordered(point,error=>unavailable??=error);
                 if (!selected.IsSuccess) return Result<IReadOnlyList<Receipt>>.Failure(selected.Error);
-                var planned = Plan(point, fact, selected.Value);
-                if (!planned.IsSuccess) return Result<IReadOnlyList<Receipt>>.Failure(planned.Error);
-                var result = ExecuteSteps(planned.Value, run);
+                var planned = Plan(point, fact, selected.Value,out var failure);
+                Diag.For(registry.Diagnostics,"hook.append")?.Write(("operation",Operation),("point",point.Id),
+                    ("count",planned.Length),("revision",Revision));
+                var result = ExecuteSteps(point.Id,planned,run,failure??unavailable);
                 completedFacts[point.Id] = result;
                 return result;
             }
             finally { dispatching.Remove(point.Id); }
         }
 
-        private Result<FrozenStep[]> Plan<TFact>(AppendPoint<TFact> point, Func<TFact> fact, RegistrationEntry[] selected)
+        private FrozenStep[] Plan<TFact>(AppendPoint<TFact> point,Func<TFact> fact,RegistrationEntry[] selected,out CoreError? failure)
         {
-            var steps = new Dictionary<string, FrozenStep>(StringComparer.Ordinal);
-            foreach (var entry in selected)
+            var steps=new Dictionary<string,FrozenStep>(StringComparer.Ordinal);
+            var invalid=new HashSet<string>(StringComparer.Ordinal);
+            CoreError? first=null;
+            foreach(var entry in selected)
             {
                 try
                 {
-                    using var restricted = new CallbackScope(this, entry.Owner);
-                    var append = (Func<FactContext<TFact>, Result<StepPlan>>)entry.Callback!;
-                    var plan = append(new FactContext<TFact>(fact(), Source, Scope, Operation, Revision));
-                    if (plan == null) return InvalidCallback<FrozenStep[]>(entry, "No plan result.");
-                    if (!plan.IsSuccess) return Result<FrozenStep[]>.Failure(plan.Error);
-                    if (plan.Value == null) return InvalidCallback<FrozenStep[]>(entry, "Use StepPlan.Empty when no steps are required.");
-                    foreach (var step in plan.Value.Steps)
+                    using var restricted=new CallbackScope(this,entry.Owner);
+                    var append=(Func<FactContext<TFact>,Result<StepPlan>>)entry.Callback!;
+                    var plan=append(new FactContext<TFact>(fact(),Source,Scope,Operation,Revision));
+                    if(plan==null || !plan.IsSuccess || plan.Value==null)
                     {
-                        var bind = BindStep(entry, point.Id, step);
-                        if (!bind.IsSuccess) return Result<FrozenStep[]>.Failure(bind.Error);
-                        var item = bind.Value;
-                        if (steps.TryGetValue(item.Order.Id, out var existing))
+                        first??=plan!=null&&!plan.IsSuccess?plan.Error:new CoreError(CoreErrorCode.InvalidInput,"Missing plan.");
+                        continue;
+                    }
+                    foreach(var step in plan.Value.Steps)
+                    {
+                        var bound=BindStep(entry,point.Id,step);
+                        if(!bound.IsSuccess)
                         {
-                            if (!ReferenceEquals(existing.Handler, item.Handler) || existing.Payload != item.Payload)
-                                return Result<FrozenStep[]>.Failure(CoreErrorCode.Conflict, "Different declarations for child step " + item.Order.Id);
+                            first??=bound.Error;
+                            if(step!=null && RegistrationData.IsName(step.LocalId))
+                                invalid.Add(RegistrationData.StepKey(entry.Owner.Provider,step.LocalId));
+                            continue;
                         }
-                        else steps.Add(item.Order.Id, item);
+                        var item=bound.Value;
+                        if(steps.TryGetValue(item.Order.Id,out var prior))
+                        {
+                            if(!ReferenceEquals(prior.Handler,item.Handler)||prior.Payload!=item.Payload)
+                            {
+                                invalid.Add(item.Order.Id);
+                                first??=new CoreError(CoreErrorCode.Conflict,"Different declarations for child step "+item.Order.Id);
+                            }
+                        }
+                        else steps.Add(item.Order.Id,item);
                     }
                 }
-                catch (Exception ex) { return InvalidCallback<FrozenStep[]>(entry, ex.GetBaseException().Message); }
+                catch(Exception ex){first??=InvalidCallback<FrozenStep[]>(entry,ex.GetBaseException().Message).Error;}
             }
-            var order = RegistrationOrder.Sort(steps.Values.Select(s => s.Order), true);
-            return order.IsSuccess ? Result<FrozenStep[]>.Success(order.Value.Select(id => steps[id]).ToArray()) :
-                Result<FrozenStep[]>.Failure(order.Error);
+            // Discard only the invalid branch. Nothing runs until dependencies and all payloads are frozen.
+            while(true)
+            {
+                foreach(var id in invalid)steps.Remove(id);
+                invalid.Clear();
+                foreach(var item in steps.Values)
+                    if(item.Order.After.Any(id=>!steps.ContainsKey(id)))
+                    {
+                        invalid.Add(item.Order.Id);
+                        first??=new CoreError(CoreErrorCode.SourceUnavailable,"Missing prerequisite for "+item.Order.Id);
+                    }
+                if(invalid.Count!=0)continue;
+                var order=RegistrationOrder.Sort(steps.Values.Select(s=>s.Order),true,
+                    id=>steps[id].Inline?.Policy?.Priority??0);
+                if(order.IsSuccess)
+                {
+                    failure=first;
+                    return order.Value.Select(id=>steps[id]).ToArray();
+                }
+                first??=order.Error;
+                foreach(var id in order.Error.RelatedIds.Where(steps.ContainsKey))invalid.Add(id);
+                if(invalid.Count==0){failure=first;return Array.Empty<FrozenStep>();}
+            }
         }
 
         private Result<FrozenStep> BindStep(RegistrationEntry contributor, string point, PlannedStep step)
@@ -81,6 +116,13 @@ namespace Aura.Core.Registration
                 step.After.Any(d => !RegistrationData.IsName(d.Provider.Value) || !RegistrationData.IsName(d.LocalId)))
                 return InvalidCallback<FrozenStep>(contributor, "Missing or invalid step, handler or dependency identity.");
             var provider = contributor.Owner.Provider;
+            if(step.Inline!=null)
+            {
+                var stepId=RegistrationData.StepKey(provider,step.LocalId);
+                var edges=new OrderNode(stepId,step.After.Select(d=>RegistrationData.StepKey(d.Provider,d.LocalId)));
+                var payloadText=RegistrationData.Freeze(new{Version=contributor.Spec.SemanticVersion,Policy=step.Arguments});
+                return Result<FrozenStep>.Success(new FrozenStep(edges,point+"/"+stepId,entries[contributor.Order.Id],"",payloadText){Inline=step,Issuer=contributor});
+            }
             string handlerKey = RegistrationData.Key(provider, RegistrationKind.Handler, step.Handler.LocalId,
                 step.Handler.Scope ?? contributor.Handle.Scope);
             if (!entries.TryGetValue(handlerKey, out var group))
@@ -107,50 +149,154 @@ namespace Aura.Core.Registration
             return Result<FrozenStep>.Success(new FrozenStep(order, point + "/" + id, group, args, payload));
         }
 
-        private Result<IReadOnlyList<Receipt>> ExecuteSteps(FrozenStep[] ordered, RunRegisteredStep run)
+        private Result<IReadOnlyList<Receipt>> ExecuteSteps(string point,FrozenStep[] ordered,RunRegisteredStep run,CoreError? failure)
         {
-            var receipts = new List<Receipt>();
-            var committed = new HashSet<string>(StringComparer.Ordinal);
-            CoreError? unavailable = null;
-            foreach (var item in ordered)
+            var receipts=new List<Receipt>();
+            var finished=new Dictionary<string,bool>(StringComparer.Ordinal);
+            var started=new HashSet<string>(StringComparer.Ordinal);
+            var root=new RuleLink(Operation,RuleLink.Current??capturedCause);
+            bool draining=false,dirty=false;
+            void Drain()
             {
-                var binding = item.Handler.Select(Scope);
-                if (!binding.IsSuccess) { unavailable ??= binding.Error; continue; }
-                var handler = binding.Value;
-                string? failedDependency = item.Order.After.FirstOrDefault(key => !committed.Contains(key));
-                Result<Receipt> result;
+                if(draining){dirty=true;return;}
+                draining=true;
                 try
                 {
-                    result = run(handler.Owner, Operation, Scope, item.Key, item.Payload, stage =>
+                    do
                     {
-                        if (failedDependency != null)
-                            return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable, "Prerequisite did not commit: " + failedDependency);
-                        var health = handler.Check(Scope);
-                        if (!health.IsSuccess) return health;
-                        using var restricted = new CallbackScope(this, handler.Owner, stage);
-                        object? args = RegistrationData.Thaw(item.Args, handler.PayloadType);
-                        return handler.StepHandler!(args, Operation, new StepId(item.Key), stage) ??
-                            Result<Unit>.Failure(CoreErrorCode.InvalidInput, "Child handler returned no result.");
-                    });
+                        dirty=false;
+                        foreach(var item in ordered)
+                        {
+                            if(started.Contains(item.Order.Id) || item.Order.After.Any(id=>!finished.ContainsKey(id)))continue;
+                            started.Add(item.Order.Id);
+                            var failed=item.Order.After.FirstOrDefault(id=>!finished[id]);
+                            Start(item,failed);
+                        }
+                    }while(dirty && started.Count<ordered.Length);
                 }
-                catch (Exception ex)
-                {
-                    result = Result<Receipt>.Failure(CoreErrorCode.NeedsReconciliation, item.Key + ": " + ex.GetBaseException().Message);
-                }
-                if (!result.IsSuccess)
-                {
-                    unavailable ??= result.Error;
-                    continue;
-                }
-                receipts.Add(result.Value);
-                if (result.Value.Status == OperationStatus.Committed) committed.Add(item.Order.Id);
+                finally{draining=false;}
             }
-            return unavailable == null ? Result<IReadOnlyList<Receipt>>.Success(receipts.AsReadOnly()) :
-                Result<IReadOnlyList<Receipt>>.Failure(unavailable);
+            void Start(FrozenStep item,string? failed)
+            {
+                var binding=item.Issuer!=null?Result<RegistrationEntry>.Success(item.Issuer):item.Handler.Select(Scope);
+                if(!binding.IsSuccess){failure??=binding.Error;finished[item.Order.Id]=false;return;}
+                var handler=binding.Value;
+                if(!registry.IsLive(Scope)||!handler.Check(Scope).IsSuccess)
+                {
+                    failure??=new CoreError(CoreErrorCode.ScopeClosed,"原作用域或处理器已关闭。");
+                    finished[item.Order.Id]=false;return;
+                }
+                var policy=item.Inline?.Policy;
+                RuleSchedule.Activation? activation=null;
+                var link=new RuleLink(Operation,root,item.Key);
+                if(policy!=null)
+                {
+                    if(failed!=null){finished[item.Order.Id]=false;return;}
+                    activation=registry.Schedule.Start(handler.Owner,Scope,Operation,point,item.Order.Id,
+                        handler.Order.Id,policy,root,out bool fresh);
+                    if(!fresh || activation.Status!=RuleProgress.Planned)
+                    {
+                        if(fresh)registry.Schedule.Publish(activation);
+                        finished[item.Order.Id]=activation.Status==RuleProgress.Committed;
+                        if(activation.Status==RuleProgress.Rejected)
+                            failure??=new CoreError(CoreErrorCode.Conflict,activation.Reason);
+                        return;
+                    }
+                    link=activation.Link;
+                }
+                else if(link.Depth>RuleSchedule.MaxDepth || ++link.Tree.Steps>RuleSchedule.MaxSteps)
+                {
+                    failure??=new CoreError(CoreErrorCode.Conflict,"Continuation budget exceeded at "+item.Key);
+                    finished[item.Order.Id]=false;return;
+                }
+                void End(RuleProgress status,string reason="")
+                {
+                    if(activation!=null){registry.Schedule.Forget(activation);activation.Finish(status,reason);registry.Schedule.Publish(activation);}
+                    finished[item.Order.Id]=status==RuleProgress.Committed;
+                    Diag.For(registry.Diagnostics,"hook.step")?.Write(("root",link.Tree.Root),("parent",Operation),
+                        ("operation",link.Operation),("scope",Scope.InstanceId),("step",item.Key),("provider",handler.Owner.Provider),
+                        ("module",handler.Owner.Module),("status",status),("reason",reason));
+                    Drain();
+                }
+                void Confirm(RuleDecision decision,string? _)
+                {
+                    End(decision==RuleDecision.Continue?RuleProgress.Committed:
+                        decision==RuleDecision.Cancel?RuleProgress.Cancelled:RuleProgress.NeedsReconciliation,activation?.Reason??"");
+                }
+                void Run(RuleDecision decision,string? value)
+                {
+                    if(decision!=RuleDecision.Continue){Confirm(decision,null);return;}
+                    if(!registry.IsLive(Scope)||!handler.Check(Scope).IsSuccess){End(RuleProgress.Cancelled,"原作用域或处理器已关闭。");return;}
+                    using var cause=link.Enter();
+                    if(activation!=null){activation.Status=RuleProgress.Running;registry.Schedule.Publish(activation);}
+                    try
+                    {
+                        if(item.Inline?.Live!=null)
+                        {
+                            bool eligible;
+                            using(new CallbackScope(this,handler.Owner))eligible=item.Inline.Live();
+                            if(!eligible){End(RuleProgress.Skipped,"执行条件已变化。");return;}
+                        }
+                    }
+                    catch(Exception ex){End(RuleProgress.Rejected,ex.GetBaseException().Message);return;}
+                    Result<Receipt> result;
+                    try
+                    {
+                        result=run(handler.Owner,Operation,Scope,item.Key,item.Payload,stage=>
+                        {
+                            link.Operation=stage.Operation;
+                            if(activation!=null)registry.Schedule.Track(activation,stage.Operation);
+                            if(failed!=null)return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"Prerequisite did not commit: "+failed);
+                            var health=handler.Check(Scope);
+                            if(!health.IsSuccess)return health;
+                            using var restricted=new CallbackScope(this,handler.Owner,stage);
+                            if(item.Inline!=null)return RuleSchedule.Validate(activation!,item.Inline.Inline!(activation!.Cause,stage,value));
+                            object? args=RegistrationData.Thaw(item.Args,handler.PayloadType);
+                            return handler.StepHandler!(args,Operation,new StepId(item.Key),stage)??
+                                Result<Unit>.Failure(CoreErrorCode.InvalidInput,"Child handler returned no result.");
+                        });
+                    }
+                    catch(Exception ex){result=Result<Receipt>.Failure(CoreErrorCode.NeedsReconciliation,ex.GetBaseException().Message);}
+                    if(!result.IsSuccess)
+                    {
+                        failure??=result.Error;
+                        End(result.Error.Code==CoreErrorCode.NeedsReconciliation?RuleProgress.NeedsReconciliation:RuleProgress.Rejected,result.Error.Message);
+                        return;
+                    }
+                    var receipt=result.Value;
+                    receipts.Add(receipt);
+                    if(activation!=null)activation.Receipt=receipt;
+                    if(receipt.Status==OperationStatus.Committed && policy?.ConfirmAt is RuleMilestone confirmation)
+                    {
+                        if(confirmation is RuleMilestone.Submitted or RuleMilestone.Committed){End(RuleProgress.Committed);return;}
+                        if(!registry.Schedule.Wait(activation!,confirmation,Confirm))End(activation!.Status,activation.Reason);
+                        return;
+                    }
+                    End(receipt.Status switch {
+                        OperationStatus.Committed=>RuleProgress.Committed,
+                        OperationStatus.Rejected=>RuleProgress.Rejected,
+                        OperationStatus.Cancelled=>RuleProgress.Cancelled,
+                        _=>RuleProgress.NeedsReconciliation
+                    },receipt.Reason);
+                }
+                if(policy?.WaitBefore is RuleMilestone moment)
+                {
+                    if(!registry.Schedule.Wait(activation!,moment,Run))End(activation!.Status,activation.Reason);
+                    else if(activation!.Ticket!=null && item.Inline!.Open!=null)registry.Schedule.Open(activation!,item.Inline.Open);
+                }
+                else Run(RuleDecision.Continue,null);
+            }
+            Drain();
+            return failure==null?Result<IReadOnlyList<Receipt>>.Success(Array.AsReadOnly(receipts.ToArray())):
+                Result<IReadOnlyList<Receipt>>.Failure(failure);
         }
+
+        private readonly RuleLink? capturedCause=RuleLink.Current;
 
         private sealed class FrozenStep
         {
+            internal PlannedStep? Inline;
+            internal RegistrationEntry? Issuer;
             internal readonly OrderNode Order;
             internal readonly string Key;
             internal readonly FrozenRegistration Handler;

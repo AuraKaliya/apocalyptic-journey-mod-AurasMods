@@ -104,7 +104,7 @@ internal sealed partial class CareerRuleService
             if(evt.EventName?.StartsWith(HolderPulseName,StringComparison.Ordinal)==true&&(evt.ParamBytes==null||evt.ParamBytes.Length==0))
                 svc.ReceiveHolderPulse(__instance.From,evt.EventName);
         }
-        catch(Exception e){svc.log("event=holder.pulse-invalid reason="+e.GetType().Name);}
+        catch(Exception e){Diag.For(svc.log, "holder.pulse-invalid")?.Write(("reason", e.GetType().Name));}
     }
     private static void LeaveHolderPacket(EventTriggerSync? __state)=>holderPacket=__state;
     internal void WitnessHolderPacket(string owner,EventTriggerSync packet)

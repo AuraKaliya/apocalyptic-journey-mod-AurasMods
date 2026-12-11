@@ -21,8 +21,9 @@ namespace Aura.Core.State.Files
         private readonly Dictionary<string, FileSession> writers = new Dictionary<string, FileSession>(StringComparer.Ordinal);
         private readonly HashSet<FileSession> openFiles = new HashSet<FileSession>();
         private readonly Dictionary<string, (ScopeRef Scope, int Readers)> openScopes = new Dictionary<string, (ScopeRef, int)>(StringComparer.Ordinal);
-        internal SystemFileStore(string dataRoot, OperationCoordinator transactions)
-        { root = Path.GetFullPath(dataRoot); operations = transactions; }
+        private readonly Action<string>? log;
+        internal SystemFileStore(string dataRoot, OperationCoordinator transactions, Action<string>? log = null)
+        { root = Path.GetFullPath(dataRoot); operations = transactions; this.log = log; }
 
         internal ISystemFileApi Bind(SessionAccess access) => new Api(this, access);
         internal static Result<ISystemFileSession> OpenManagedDocument(ISystemFileApi files, IStagingContext write, SystemFileId id, string? initial) =>
@@ -87,7 +88,7 @@ namespace Aura.Core.State.Files
                 });
             }
 
-            private static Result<T> Checked<T>(Func<Result<T>> operation)
+            private Result<T> Checked<T>(Func<Result<T>> operation)
             {
                 try { return operation(); }
                 catch (FileRuleException ex) { return Result<T>.Failure(ex.Error); }
@@ -95,7 +96,10 @@ namespace Aura.Core.State.Files
                     ex is FormatException || ex is OverflowException || ex is InvalidCastException)
                 { return Result<T>.Failure(CoreErrorCode.InvalidInput, ex.Message); }
                 catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
-                { return Result<T>.Failure(CoreErrorCode.SourceUnavailable, ex.Message); }
+                {
+                    Diag.For(store.log,"data.file.failed")?.Write(("provider",access.Provider),("module",access.Module),("reason",ex));
+                    return Result<T>.Failure(CoreErrorCode.SourceUnavailable, ex.Message);
+                }
             }
 
             private static bool ValidId(string? value) => !string.IsNullOrWhiteSpace(value) && value == value.Trim() && !value.Any(char.IsControl);
@@ -204,6 +208,8 @@ namespace Aura.Core.State.Files
                         legacySource = decoded.LegacySource;
                         if (source == null) hash = AtomicFileStore.Digest(bytes);
                         dirty |= decoded.Converted;
+                        if(decoded.Converted)Diag.For(store.log,"data.file.migrated")?.Write(("provider",access.Provider),("document",file.Document),
+                            ("revision",revision),("schema",codec.Schema.Version),("committed",false));
                     }
                     if (!store.openScopes.TryGetValue(relative, out var scope))
                     {
@@ -216,6 +222,9 @@ namespace Aura.Core.State.Files
                     sessions.Add(session);
                     store.openFiles.Add(session);
                     lease = null;
+                    Diag.For(store.log,"data.file.opened")?.Write(("provider",access.Provider),("module",access.Module),
+                        ("document",file.Document),("scope",scope.Scope.InstanceId),("scopeKind",ScopeKind.SystemFile),
+                        ("revision",revision),("readOnly",readOnly),("creating",creating));
                     return Result<ISystemFileSession>.Success(session);
                 }
                 finally { lease?.Dispose(); }
@@ -304,6 +313,9 @@ namespace Aura.Core.State.Files
                     () =>
                     {
                         file.BaseHash = file.StagedHash!; file.Revision = revision; file.Json = file.StagedJson!; file.Dirty = false;
+                        Diag.For(store.log,"data.file.saved")?.Write(("provider",access.Provider),("module",access.Module),
+                            ("operation",write.Operation),("scope",file.Scope.InstanceId),("scopeKind",ScopeKind.SystemFile),
+                            ("document",file.File.Document),("revision",revision),("bytes",bytes.Length));
                         if (file.CloseOnCommit) Close(file);
                     },
                     () => { file.Staged = null; file.StagedHash=null; file.StagedJson=null; file.CloseOnCommit = false; });

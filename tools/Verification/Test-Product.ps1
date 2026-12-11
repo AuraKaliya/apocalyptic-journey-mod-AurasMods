@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [ValidateSet('Debug','Release')][string]$Configuration='Release',
-    [ValidateSet('workshop','legacy-workshop','wallets','records')][ValidateNotNullOrEmpty()][string[]]$Scenario=@('workshop','legacy-workshop','wallets','records'),
+    [ValidateSet('workshop','legacy-workshop','wallets','records','diagnostics')][ValidateNotNullOrEmpty()][string[]]$Scenario=@('workshop','legacy-workshop','wallets','records','diagnostics'),
     [string]$DotNet='D:/ThirdLibrary/dotnet/8.0.428/dotnet.exe',
     [string]$Mono=(Join-Path $PSScriptRoot 'Invoke-UnityMono.ps1'),
     [string]$GameManagedDir

@@ -87,7 +87,7 @@ namespace Aura.Core.Networking.Consistency
             for(int i=0;i<job.Items.Count;i++)if(job.Items[i].State==PackageItemState.Queued || job.Items[i].State==PackageItemState.CheckingWorkshop)
                 job.Items[i]=new PackageSyncItem(job.Items[i].Id,PackageItemState.RoomChanged,"Room or requester closed.");
         }
-        private static string Identity(RoomPackage p)=>p.Id.Length==0?p.Name:p.Id;
+        internal static string PackageKey(RoomPackage p)=>p.Id.Length==0?p.Name:p.Id;
         private void AdvancePackage(PackageWork job)
         {
             while(job.State==PackageSyncState.Running)
@@ -100,14 +100,16 @@ namespace Aura.Core.Networking.Consistency
                     return;
                 }
                 string id=job.Items[position].Id;
-                var targets=job.Plan.Room.Received.Single(m=>m.Member==job.Plan.Room.Host).Packages.Where(p=>Identity(p)==id).Select(HostTarget).ToArray();
-                var locals=installed.Values.Where(p=>Identity(p)==id).ToArray();
+                var targets=job.Plan.Room.Received.Single(m=>m.Member==job.Plan.Room.Host).Packages.Where(p=>PackageKey(p)==id).Select(HostTarget).ToArray();
+                var locals=installed.Values.Where(p=>PackageKey(p)==id).ToArray();
                 var localInfo=locals.Length==1?locals[0]:null;
                 void Record(PackageItemState state,string why)
                 {
                     bool? enable=targets.Length==1 && targets[0].Enabled!=(localInfo?.Enabled??false)?targets[0].Enabled:state==PackageItemState.DisableLocally?false:(bool?)null;
                     job.Items[position]=new PackageSyncItem(id,state,why,enable);
-                    log("event=sync.package room="+room+" job="+job.Id+" provider="+id+" result="+state+" reason="+why);
+                    Diag.For(log, "sync.package")?.Write(
+                        ("room", room), ("job", job.Id), ("provider", id),
+                        ("result", state), ("reason", why));
                 }
                 if(targets.Length>1 || locals.Length>1){Record(PackageItemState.ManualInstallation,"Ambiguous package identity.");continue;}
                 var target=targets.FirstOrDefault();

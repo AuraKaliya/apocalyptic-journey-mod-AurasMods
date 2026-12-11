@@ -108,7 +108,7 @@ namespace Aura.Core.Adventure.Modes
         {
             lastOpeningError=message;
             if(lastOpeningMessage==message)return;
-            lastOpeningMessage=message;Log("event=mode.opening-pending scope="+ActiveScope.InstanceId+" reason="+message);
+            lastOpeningMessage=message;Diag.For(Log, "mode.opening-pending")?.Write(("scope", ActiveScope.InstanceId), ("reason", message));
         }
         private void PollOpening()
         {
@@ -117,6 +117,7 @@ namespace Aura.Core.Adventure.Modes
             try
             {
                 var scope=ActiveScope;var plan=OpeningMode(scope);
+                pendingMap=null;
                 if(plan==null||!host.HasLocalPlayer||string.IsNullOrEmpty(Save)||!FirstMap)return;
                 var role=RoleTable.Instance;if(role==null||role.Id!=host.LocalPlayer.Id||!role.IsStarted)return;
                 if(draftTicket!=null&&draftScope==Save&&openingActions!=null)
@@ -133,6 +134,8 @@ namespace Aura.Core.Adventure.Modes
                     }
                 }
                 var local=OriginalOrder(plan.ModeId,role.Id);
+                if(LocalPreparationPending(scope))pendingMap=scope;
+                if(local==null&&NeedsOpening(plan,role))openingPanel?.Offer(scope,Save,role.Id);
                 openingPanel?.Notice(Save+"/"+role.Id+"/"+local?.Signature+"/"+local?.Committed+"/"+lastOpeningError);
                 if(local!=null)
                 {
@@ -171,7 +174,7 @@ namespace Aura.Core.Adventure.Modes
                     if(!verified.IsSuccess){ReportOpening(verified.Error.Message);continue;}
                     if(OpeningNativeRole.Actual(observed,order)!=proof){requestedCollect=true;continue;}
                     order.Committed=true;order.Actual=proof;SaveOrder(order,observed);provenOpenings.Remove(order.Signature);
-                    Log("event=mode.opening-committed mode="+plan.ModeId+" player="+member+" intent="+order.Intent);
+                    Diag.For(Log, "mode.opening-committed")?.Write(("mode", plan.ModeId), ("player", member), ("intent", order.Intent));
                     lastOpeningError="";lastOpeningMessage="";transport?.ProjectionsChanged();
                 }
                 string roomState=Save+"/"+transport?.CurrentMembership.Generation+"/"+PreparationReady(true,out _)+"/"+StoryGroupReady(plan);
@@ -291,7 +294,7 @@ namespace Aura.Core.Adventure.Modes
         private void ClearOpening()
         {
             ClearOpeningStory();
-            openingPanel?.Close();openingReplica=null;openingPartScope=null;openingParts.Clear();draftTicket=null;confirmationTicket=null;
+            pendingMap=null;openingPanel?.Close();openingReplica=null;openingPartScope=null;openingParts.Clear();draftTicket=null;confirmationTicket=null;
             pendingOpeningRoles.Clear();lastRoomState="";groupReady=false;replicaEntitled=false;groupGeneration=-1;groupOrder=null;provenOpenings.Clear();draftScope="";requestedCollect=false;lastOpeningError="";lastOpeningMessage="";nextNativeCollect=DateTime.MinValue;
         }
         private void CloseOpening()

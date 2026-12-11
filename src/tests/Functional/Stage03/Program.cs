@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using Aura.Core.Api.Content;
+using Aura.Core.Api.Combat.Cards;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Operations;
 using Aura.Core.Api.Settings;
@@ -24,12 +25,26 @@ namespace Aura.Stage03.Tests
                     case "views-and-input":PresentationContractChecks.Run(root);break;
                     case "settings":SettingsContractChecks.Run(root);break;
                     case "content":ContentContractChecks.Run(root);break;
+                    case "Terrias":case "AuraTools":Standalone(root,args[0]);break;
                     case "packages":Packages(root,false);break;
                     case "packages-reverse":Packages(root,true);break;
                     default:throw new ArgumentException("Unknown case: "+args[0]);
                 }
                 Console.WriteLine("PASS "+args[0]);return 0;
             }catch(Exception ex){Console.Error.WriteLine(ex);return 1;}
+        }
+        private static void Standalone(string root,string product)
+        {
+            var paths=new[]{Path.Combine(root,product)};
+            var round=new ModuleRound("standalone",1,new ModuleAssemblyStore());
+            var log=new System.Collections.Generic.List<string>();
+            void Write(string line){Console.WriteLine(line);log.Add(line);}
+            try
+            {
+                round.Start(paths,Write,new ContentTableFixture(readPublishedTables:true));
+                ContentTableFixture.RequireModules(paths,log);
+            }
+            finally{round.Stop(Write);}
         }
         private static void Packages(string root,bool reverse)
         {
@@ -45,13 +60,91 @@ namespace Aura.Stage03.Tests
                 var session=(ICoreSession)AppDomain.CurrentDomain.GetData("Aura.Stage03.AtlasA.Session")!;
                 var scope=session.GetScope(ScopeKind.Runtime,null,OwnerRef.System).Value;
                 var manifest=session.GetService<IResourceApi>().Value.GetPublishedManifest(scope).Value;
-                foreach(string id in new[]{"Terrias/WunaPortrait","Terrias/WunaSelection","AtlasA/SampleSkin","AtlasB/SampleSkin"})
+                foreach(string id in new[]{"Terrias/WunaPortrait","Terrias/WunaSelection","Terrias/Battle.MoonCrystal","AtlasA/SampleSkin","AtlasB/SampleSkin"})
                     if(!manifest.Entries.Any(e=>e.Identity.Id.ToString()==id))throw new Exception("Missing published resource "+id);
+                string[] art={"adventure-archive","damage-statistics","extensions","file-logging","gameplay","mod-sync","presentation","records","starter-deck"};
+                var shared=typeof(ModuleRound).Assembly.GetManifestResourceNames();
+                if(!shared.Contains("Aura.Core.GUI.Icons.toolbox.png"))throw new Exception("Missing shared toolbox icon.");
+                foreach(string name in art)
+                {
+                    string key="AuraTools/Gui."+name,relative=Path.Combine("Resources","GUI","Icons",name+".png");
+                    var published=manifest.Entries.Single(e=>e.Identity.Id.ToString()==key);
+                    var bytes=File.ReadAllBytes(Path.Combine(root,"AuraTools",relative));
+                    if(published.Descriptor.Kind!=ResourceKind.Image||published.Identity.Sha256!=Aura.Foundation.Storage.AtomicFileStore.Digest(bytes)||
+                        File.Exists(Path.Combine(root,"Terrias",relative))||shared.Contains("Aura.Core.GUI.Icons."+name+".png"))
+                        throw new Exception("Provider artwork escaped the product boundary: "+key);
+                }
                 var settings=session.GetService<ISettingsApi>().Value.GetEffectiveSetting("Terrias/Portrait",scope).Value;
                 if(settings.EffectiveJson!="\"Terrias/WunaPortrait\"" || settings.Source!=SettingSource.ProviderDefault)throw new Exception("Incorrect initial effective portrait.");
+                CheckMorningRules();
                 CheckPresetModules();
             }
             finally{round.Stop(Write);}
+        }
+        private static void CheckMorningRules()
+        {
+            var type=AppDomain.CurrentDomain.GetAssemblies().Select(a=>a.GetType("Terrias.Presentation.MorningNotation",false)).Single(t=>t!=null)!;
+            var role=type.Assembly.GetType("Terrias.Roles.LoneerMorning",true)!;
+            MorningFlowChecks.Run(role);
+            var guide=(Func<CombatCardView,bool>)role.GetMethod("CanGuide",BindingFlags.Static|BindingFlags.NonPublic)!
+                .CreateDelegate(typeof(Func<CombatCardView,bool>));
+            var owner=new OwnerRef(OwnerKind.Player,"local");
+            var membership=typeof(CombatCardView).GetProperty(nameof(CombatCardView.InBattleDeck))!;
+            CombatCardView Card(CardZone zone,bool member,string id,string instance,params string[] tags)
+            {
+                var card=new CombatCardView(instance,id,owner,zone,null,tags);
+                membership.SetValue(card,member);
+                return card;
+            }
+            bool Allowed(CardZone zone,bool member=true,string id="ordinary",params string[] tags)=>guide(Card(zone,member,id,"physical",tags));
+            void Check(bool condition,string observation)
+            {
+                if(!condition)throw new Exception("Published guidance eligibility does not match the two live card piles and career exclusions: "+observation);
+            }
+            Check(Allowed(CardZone.DrawPile,true,"Terrias_terrias_star_map"),"draw pile real card");
+            Check(Allowed(CardZone.Discard,true,"Terrias_terrias_rest_mark"),"discard pile real card");
+            Check(Allowed(CardZone.DrawPile,false,"Terrias_terrias_meter_rewrite"),"draw pile card outside the initial roster");
+            Check(Allowed(CardZone.Discard,false,"Terrias_terrias_prewritten_measure"),"discard pile card outside the initial roster");
+            Check(!Allowed(CardZone.Hand,true,"Terrias_terrias_star_map"),"hand card");
+            Check(!Allowed(CardZone.Hand,false,"Terrias_terrias_star_map"),"hand card outside the initial roster");
+            Check(!Allowed(CardZone.Resolving,true,"Terrias_terrias_star_map"),"card being resolved");
+            Check(!Allowed(CardZone.BetweenZones,true,"Terrias_terrias_star_map"),"card held between zones");
+            Check(!Allowed(CardZone.Preemptive,true,"Terrias_terrias_star_map"),"preemptive card");
+            Check(!Allowed(CardZone.QueuedHand,true,"Terrias_terrias_star_map"),"card queued for the hand");
+            Check(!Allowed(CardZone.Generated,true,"Terrias_terrias_star_map"),"generated card");
+            Check(!Allowed(CardZone.Removed,true,"Terrias_terrias_star_map"),"removed card");
+            Check(!Allowed(CardZone.DrawPile,true,"Terrias_terrias_stellar_overture_start"),"overture in the draw pile");
+            Check(!Allowed(CardZone.Discard,true,"Terrias_terrias_witch_star_score"),"witch star score in the discard pile");
+            Check(!Allowed(CardZone.DrawPile,true,"Terrias_loneer_loneer_morning_star_prayer"),"morning star prayer in the draw pile");
+            Check(!Allowed(CardZone.Discard,true,"ordinary","指引牌"),"guidance tag in the discard pile");
+            Check(!Allowed(CardZone.DrawPile,true,"ordinary","衍生牌"),"derived tag in the draw pile");
+            Check(Allowed(CardZone.DrawPile,true,"Terrias_terrias_star_map","Burnout"),"unrelated tag in the draw pile");
+            var duplicateA=Card(CardZone.DrawPile,true,"Terrias_terrias_star_map","copy-a");
+            var duplicateB=Card(CardZone.DrawPile,false,"Terrias_terrias_star_map","copy-b");
+            Check(duplicateA.NativeId==duplicateB.NativeId&&duplicateA.InstanceId!=duplicateB.InstanceId,"same-name case keeps one NativeId and two entity identities");
+            Check(guide(duplicateA)&&guide(duplicateB),"two same-name cards with different identities are both guidance candidates");
+            var layout=(Aura.Core.Api.Presentation.NotationLayout)type.GetField("Layout",BindingFlags.Static|BindingFlags.NonPublic)!.GetValue(null)!;
+            var hints=layout.Hints;
+            const string notes="SUTC";
+            if(hints.Count!=84||hints["SU"].Rows[2][1]!="调律")throw new Exception("Incorrect score lookup or note order.");
+            foreach(char first in notes)
+            {
+                var start=hints[first.ToString()].Rows;
+                if(start.Last()[1]!="三声和弦")throw new Exception("Missing ordinary phrase.");
+                foreach(char second in notes)
+                {
+                    string pair=first.ToString()+second;
+                    var next=hints[pair].Rows;
+                    if(next.Count!=4)throw new Exception("A two-note state must show all four continuations.");
+                    for(int i=0;i<notes.Length;i++)
+                    {
+                        var end=hints[pair+notes[i]].Rows.Single();
+                        if(!end.SequenceEqual(next[i])||end.Any(string.IsNullOrWhiteSpace)||
+                            (end[1]=="三声和弦" ? end[2]!=start.Last()[2] : !start.Any(row=>row.SequenceEqual(end))))
+                            throw new Exception("Inconsistent preview and completed phrase for "+pair+notes[i]);
+                    }
+                }
+            }
         }
         private static void CheckPresetModules()
         {

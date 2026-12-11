@@ -41,7 +41,9 @@ internal sealed partial class CareerRuleService
             if(!ReferenceEquals(enemy.Status,body)||body.CurHp!=combined)throw new IOException("原敌人生命已由其他监听更改。");
             if(scene.Fight.statusData.ContainsKey(enemy.InstanceId))scene.Fight.statusData[enemy.InstanceId]=new StatusDataTransfer(body);
             step.Count=stacks;step.Entered=false;
-            log("event=difficulty.boundary-health enemy="+enemy.InstanceId+" prior="+maximum+"/"+current+" after="+body.MaxHp+"/"+body.CurHp+" stacks="+stacks);
+            Diag.For(log, "difficulty.boundary-health")?.Write(
+                ("enemy", enemy.InstanceId), ("prior", maximum + "/" + current), ("after", body.MaxHp + "/" + body.CurHp),
+                ("stacks", stacks));
         }
         catch(Exception e){BoundaryIssue(rule+"/"+enemy.InstanceId,e);}
     }
@@ -101,7 +103,7 @@ internal sealed partial class CareerRuleService
                     item.State="Removing";WriteBoundary(save,o);
                     bool removed=false;
                     try{removed=role.relicList.Remove(native);}
-                    catch(Exception e){log("event=difficulty.boundary-removal-interrupted physical="+item.Id+" type="+e.GetType().Name);}
+                    catch(Exception e){Diag.For(log, "difficulty.boundary-removal-interrupted")?.Write(("physical", item.Id), ("type", e.GetType().Name));}
                     if(!ReferenceEquals(role,RoleTable.Instance)||NativeBoundaryItem(role,o,item)!=null||!removed&&role.relicList.Contains(native))
                         throw new IOException("未能核实原受理的遗物已从两个永久栏位移出。");
                     role.SpecialVarMap[key]=receipt;
@@ -114,7 +116,9 @@ internal sealed partial class CareerRuleService
         }
         if(unfinished)return;
         o.Stage="Complete";WriteBoundary(save,o);
-        log("event=difficulty.boundary-complete order="+o.Key+" level="+o.Boundary+" branch="+o.Choice+" originals="+string.Join(",",o.Items.Select(i=>i.Id)));
+        Diag.For(log, "difficulty.boundary-complete")?.Write(
+            ("order", o.Key), ("level", o.Boundary), ("branch", o.Choice),
+            ("originals", string.Join(",",o.Items.Select(i=>i.Id))));
         string message=o.Choice==1?"本场敌方生命提高 "+o.Percent+"%。":o.Choice==0?
             (o.Items.Length>0?o.Items.Length+" 张原始牌获得 "+o.OriginalTag+"。":"没有符合条件的原始牌。"):
             (o.Items.Length>0?"原装备遗物已移出。":"没有可移出的已装备遗物。");

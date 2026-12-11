@@ -68,14 +68,16 @@ namespace Aura.Core.Combat.Careers
                 if(__instance.SpecialVarMap.TryGetValue(key,out var value)||rule.LegacyRemainder!=null&&__instance.SpecialVarMap.TryGetValue(rule.LegacyRemainder,out value))
                 {
                     if(!int.TryParse(value,NumberStyles.None,CultureInfo.InvariantCulture,out rem)||rem<0||rem>=rule.Denominator)
-                    {h.log("event=wallet.rebate-declined declaration="+rule.LocalId+" reason=invalid-remainder");continue;}
+                    {Diag.For(h.log, "wallet.rebate-declined")?.Write(("declaration", rule.LocalId), ("reason", "invalid-remainder"));continue;}
                 }
                 long numerator=Math.Abs(delta)*rule.Numerator+rem;
                 long added=Math.Min(Math.Max(0,2147483646L-current),numerator/rule.Denominator);
                 __instance.SpecialVarMap[key]=(numerator%rule.Denominator).ToString(CultureInfo.InvariantCulture);
                 // The original change owns the single property notification. This contribution is never multiplied twice.
                 current+=(int)added;__instance.money=current;
-                h.log("event=wallet.rebate player="+__instance.Id+" declaration="+rule.LocalId+" delta="+delta+" added="+added);
+                Diag.For(h.log, "wallet.rebate")?.Write(
+                    ("player", __instance.Id), ("declaration", rule.LocalId), ("delta", delta),
+                    ("added", added));
             }
         }
         private void UpdateWalletPreviews()

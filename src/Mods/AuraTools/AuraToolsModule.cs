@@ -40,10 +40,6 @@ public sealed class AuraToolsModule : ICoreModule
         adventure = new AdventurePanel(session,preferences);
         var registeredAdventure = adventure.Register();
         if (!registeredAdventure.IsSuccess) return registeredAdventure;
-        var companions = CompanionPanel.Register(session);
-        if (!companions.IsSuccess) return companions;
-        var familiar=FamiliarRosterLauncher.Register(session);
-        if(!familiar.IsSuccess)return familiar;
         battlePreview = new BattlePreviewPanel(session);
         var preview=battlePreview.Register();
         if(!preview.IsSuccess)return preview;

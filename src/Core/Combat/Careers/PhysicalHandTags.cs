@@ -51,7 +51,7 @@ namespace Aura.Core.Combat.Careers
                 host.taggedControls[obj]=(scope,physical,__instance.dataConfig);
                 __result=tags.Merge(__result);
             }
-            catch(Exception e){host.log("event=career.card-tags-unavailable reason="+e.GetBaseException().Message);}
+            catch(Exception e){Diag.For(host.log, "career.card-tags-unavailable")?.Write(("reason", e.GetBaseException()));}
         }
         private void ApplyPhysicalTags(ScopeRef scope,string physical,CardItem item,string fact,Marked mark)
         {

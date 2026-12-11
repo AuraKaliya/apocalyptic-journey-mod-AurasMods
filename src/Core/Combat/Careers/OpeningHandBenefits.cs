@@ -63,7 +63,9 @@ internal sealed partial class CareerRuleService
     {
         if(!openingEnemies.TryGetValue(key,out var original))return;
         openingEnemies.Remove(key);
-        log("event=familiar.opening-enemy original="+key.Id+" holder="+original.Owner.Player+" target="+original.Target?.InstanceId+" result="+result);
+        Diag.For(log, "familiar.opening-enemy")?.Write(
+            ("original", key.Id), ("holder", original.Owner.Player), ("target", original.Target?.InstanceId),
+            ("result", result));
     }
     private void AdvanceOpeningEnemies(ScopeRef scope)
     {
@@ -94,7 +96,7 @@ internal sealed partial class CareerRuleService
         var who=original.Owner;var target=original.Target;string status=original.Status;string id=witness.Id;
         if(witness.Outcome!="Applied"||openingClosedAtHost.Contains((scope,who.Player))||
             FightManager.Instance?.fightType is FightType.Enemy or FightType.Partner or FightType.OtherTurn or FightType.Win or FightType.Escape or FightType.Loss)
-        {log("event=familiar.opening-enemy original="+id+" holder="+who.Player+" result=OpeningExpired");return;}
+        {Diag.For(log, "familiar.opening-enemy")?.Write(("original", id), ("holder", who.Player), ("result", "OpeningExpired"));return;}
         ApplyOriginalEnemy(who,id,target,status,original);
     }
     private void ApplyOriginalEnemy(OriginalBody who,string id,StatusManager target,string status,OpeningEnemy original)
@@ -113,7 +115,9 @@ internal sealed partial class CareerRuleService
         finally
         {
             int actual=target!=null?target.GetBuff(status)?.buffConfig.Level??0:0;
-            log("event=familiar.opening-enemy original="+id+" holder="+who.Player+" target="+target?.InstanceId+" before="+prior+" after="+actual+" result="+outcome);
+            Diag.For(log, "familiar.opening-enemy")?.Write(
+                ("original", id), ("holder", who.Player), ("target", target?.InstanceId),
+                ("before", prior), ("after", actual), ("result", outcome));
         }
     }
     private bool CheckOpeningCardSource(ScopeRef scope,OperationId op,string definition)=>
@@ -213,8 +217,9 @@ internal sealed partial class CareerRuleService
         answer.Entries=lines.Select(l=>JsonConvert.SerializeObject(new[]{l.InstanceId==null?"":RankHash(order.Id,op.Value,l.InstanceId),l.Outcome.ToString(),l.Destination.ToString()})).ToArray();
         answer.After=lines.Count(l=>HandPlaced(l.Outcome));
         answer.Outcome=lines.Any(l=>l.Outcome==HandDisposition.NeedsReconciliation)?"NeedsReconciliation":"Applied";
-        log("event=familiar.opening-hand original="+order.Id+" owner="+order.Player+" operation="+op.Value+" actual="+
-            JsonConvert.SerializeObject(lines.Select(l=>new{l.InstanceId,l.Outcome,l.Destination})));
+        Diag.For(log, "familiar.opening-hand")?.Write(
+            ("original", order.Id), ("owner", order.Player), ("operation", op.Value),
+            ("actual", JsonConvert.SerializeObject(lines.Select(l=>new{l.InstanceId,l.Outcome,l.Destination}))));
         return true;
     }
 }

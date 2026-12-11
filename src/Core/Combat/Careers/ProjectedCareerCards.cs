@@ -20,7 +20,7 @@ internal sealed partial class CareerRuleService
         internal IStatusManager[] Allies = Array.Empty<IStatusManager>(), Enemies = Array.Empty<IStatusManager>();
         internal IStatusManager? Target;
         internal Func<bool> Live = null!;
-        internal Func<IReadOnlyList<CombatCardView>> Hand = null!;
+        internal Func<IReadOnlyList<CombatCardView>> Cards = null!;
         internal Func<string,bool,bool> Move = null!;
         internal FieldApplication? Field;
     }

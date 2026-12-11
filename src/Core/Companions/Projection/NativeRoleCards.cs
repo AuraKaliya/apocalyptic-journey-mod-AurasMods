@@ -61,11 +61,29 @@ internal sealed partial class CompanionProjectionService
         }
         return true;
     }
+    private static string RoleOption(RoleDeckCard card,string name)
+    {
+        var cfg=card.Config;
+        return cfg?.Vars.TryGetValue(name,out var value)==true&&!string.IsNullOrEmpty(value)?value:cfg?.data.GetValueOrDefault(name,"")??"";
+    }
+    // Keep the original package spelling readable without tying new providers to that package.
+    private static string ProjectionOption(RoleDeckCard card,string name)
+    {
+        string current=RoleOption(card,"Projection"+name);
+        return current.Length!=0?current:RoleOption(card,"TerriasProjection"+name);
+    }
+    private static bool NeedsRoleTarget(RoleDeckCard card)
+    {
+        string mode=ProjectionOption(card,"TargetMode").ToLowerInvariant();
+        if(mode.Length!=0)return mode is "singlefriendly" or "singleenemy" or "anysingleunit" or "declaredtargetset";
+        return RoleOption(card,"BaseScript").EndsWith("AttackCardItem",StringComparison.Ordinal)||
+            card.Use.Any(x=>x.Target==RoleTarget.Enemy);
+    }
     private static IStatusManager[] RoleTargets(RoleDeckCard c,RoleProgramFrame frame)
     {
         var cfg=c.Config;string body=cfg?.data.GetValueOrDefault("UseScript","")??"";
-        string Option(string name)=>cfg?.Vars.TryGetValue(name,out var value)==true&&!string.IsNullOrEmpty(value)?value:cfg?.data.GetValueOrDefault(name,"")??"";
-        string explicitMode=Option("TerriasProjectionTargetMode").ToLowerInvariant();
+        string Option(string name)=>RoleOption(c,name);
+        string explicitMode=ProjectionOption(c,"TargetMode").ToLowerInvariant();
         bool support=body.Contains("ChangeHp")||body.Contains("ChangeDefence")||body.Contains("Heal");
         bool attack=body.Contains("Damage")||cfg?.Vars.GetValueOrDefault("BaseScript","")?.EndsWith("AttackCardItem",StringComparison.Ordinal)==true||
             c.Use.Any(e=>e.Target!=RoleTarget.Self);
@@ -73,21 +91,21 @@ internal sealed partial class CompanionProjectionService
         var friends=frame.Allies.Where(x=>!ReferenceEquals(x,frame.Actor))
             .OrderBy(x=>x.MaxHp>0?x.CurHp/(double)x.MaxHp:1).ThenBy(x=>x.InstanceId,StringComparer.Ordinal).ToArray();
         var enemies=frame.Opponents;
-        bool include=string.Equals(Option("TerriasProjectionIncludeSelf"),"True",StringComparison.OrdinalIgnoreCase);
+        bool include=string.Equals(ProjectionOption(c,"IncludeSelf"),"True",StringComparison.OrdinalIgnoreCase);
         var friendSet=include?friends.Concat(new[]{frame.Actor}).ToArray():friends;
-        int n=int.TryParse(Option("TerriasProjectionTargetCount"),out int actual)?Math.Clamp(actual,1,128):1;
+        int n=int.TryParse(ProjectionOption(c,"TargetCount"),out int actual)?Math.Clamp(actual,1,128):1;
         if(explicitMode.Length==0&&Option("BaseScript").EndsWith("AttackCardItem",StringComparison.Ordinal))
             explicitMode=string.Equals(Option("CanSelf"),"True",StringComparison.OrdinalIgnoreCase)?"anysingleunit":"singleenemy";
         switch(explicitMode)
         {
             case "self":return new[]{frame.Actor};case "notarget":return Array.Empty<IStatusManager>();
-            case "singlefriendly":return friends.Take(1).ToArray();case "singleenemy":return One(enemies);
+            case "singlefriendly":return friendSet.Take(1).ToArray();case "singleenemy":return One(enemies);
             case "allenemies":return enemies;case "allfriends":case "allfriendlies":return friendSet;
             case "randomenemyn":case "randomenemies":return enemies.OrderBy(_=>frame.Random.Next()).Take(n).ToArray();
             case "randomfriendlyn":case "randomfriendlies":case "randomfriends":return friendSet.OrderBy(_=>frame.Random.Next()).Take(n).ToArray();
             case "anysingleunit":return support?frame.Allies.OrderBy(x=>x.CurHp/(double)Math.Max(1,x.MaxHp)).Take(1).ToArray():One(enemies);
             case "declaredtargetset":
-                var kinds=new HashSet<string>(Option("TerriasProjectionTargetSet").Split(new[]{',',';','|',' '},StringSplitOptions.RemoveEmptyEntries),StringComparer.OrdinalIgnoreCase);
+                var kinds=new HashSet<string>(ProjectionOption(c,"TargetSet").Split(new[]{',',';','|',' '},StringSplitOptions.RemoveEmptyEntries),StringComparer.OrdinalIgnoreCase);
                 return (kinds.Contains("Enemies")?enemies:Array.Empty<IStatusManager>()).Concat(kinds.Contains("Friendlies")?friends:Array.Empty<IStatusManager>())
                     .Concat(include||kinds.Contains("Self")?new[]{frame.Actor}:Array.Empty<IStatusManager>()).OrderBy(x=>x.InstanceId,StringComparer.Ordinal).Take(n).ToArray();
         }

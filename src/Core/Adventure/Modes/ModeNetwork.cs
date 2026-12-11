@@ -15,7 +15,8 @@ namespace Aura.Core.Adventure.Modes
 {
     internal sealed partial class AdventureModeService
     {
-        private string replicaMode="",replicaSave="";
+        private NativeModes.SaveIdentityResult replicaIdentity;
+        private string replicaSave="";
         private NetworkActionService? transport;
         private SessionAccess? netOwner;
         private IDisposable? projection;
@@ -24,6 +25,7 @@ namespace Aura.Core.Adventure.Modes
         {
             if(ReferenceEquals(transport,network))return;
             transport=network;netOwner=new SessionAccess(scopes,"Core","ModeStart",Log);var channel=network.Bind(netOwner);
+            network.Ticked+=TickConfiguredReady;
             foreach(var scope in new[]{ScopeKind.Lobby,ScopeKind.Adventure})
             {
                 var spec=new NetworkActionSpec("ChooseStart."+scope,1,scope,NetworkInitiator.RoomMember,"ValidateStart.v1","StageStart.v1");
@@ -53,15 +55,16 @@ namespace Aura.Core.Adventure.Modes
         private string observedRoom="";
         private void MembershipChanged(NetworkMembership next)
         {if(observedRoom!=next.RoomId){if(observedRoom.Length!=0)InvalidateMode();else ClearReplica();observedRoom=next.RoomId;}if(next.IsHost)transport?.ProjectionsChanged();}
-        private void CloseNetwork(){CloseRoleAwards();CloseOpening();if(transport!=null){transport.MembershipChanged-=MembershipChanged;transport.Ticked-=TickFinale;transport.Ticked-=TickExpeditionDelivery;}projection?.Dispose();netOwner?.Close();transport=null;}
+        private void CloseNetwork(){CloseRoleAwards();CloseOpening();if(transport!=null){transport.Ticked-=TickConfiguredReady;transport.MembershipChanged-=MembershipChanged;transport.Ticked-=TickFinale;transport.Ticked-=TickExpeditionDelivery;}projection?.Dispose();netOwner?.Close();transport=null;}
         internal IReadOnlyDictionary<string,string> SnapshotNetwork(ScopeRef scope,string recipient)
         {
             var rows=new Dictionary<string,string>(StringComparer.Ordinal);
             if(scope.Kind==ScopeKind.Battle){native?.SnapshotCardLoss(scope,recipient,rows);return rows;}
             if(scope.Kind!=ScopeKind.Lobby&&scope.Kind!=ScopeKind.Adventure)return rows;
-            var plan=Plan(host,scope);if(!plan.IsSuccess)return rows;
+            var identity=SelectedIdentity();
             string save=Save;if(string.IsNullOrEmpty(save))return rows;
-            rows["mode"]=new JObject{["id"]=plan.Value.ModeId,["save"]=save}.ToString(Formatting.None);
+            rows["mode"]=new JObject{["id"]=identity.Mode,["save"]=save,["certain"]=identity.Certain,["custom"]=identity.Custom}.ToString(Formatting.None);
+            var plan=Plan(host,scope);if(!plan.IsSuccess||plan.Value.IsExternal)return rows;
             ProjectOrdinary(scope,recipient,rows);
             if(starts.TryGetValue((save,recipient),out var item))
             {
@@ -76,7 +79,13 @@ namespace Aura.Core.Adventure.Modes
         {
             if(scope.Kind==ScopeKind.Battle){native?.ReceiveCardLoss(scope,delta);return;}
             if(delta.TryGetValue("mode",out string? mapping) && mapping!=null)
-            {var mode=JObject.Parse(mapping);if(!BindRemote(scope,(string)mode["id"]!,(string)mode["save"]!))return;native?.ScopeOpened();}
+            {
+                var mode=JObject.Parse(mapping);string id=(string)mode["id"]!;
+                var prior=NativeModes.SaveIdentityResult.FromMode(id);
+                var identity=new NativeModes.SaveIdentityResult(id,(bool?)mode["certain"]??true,(bool?)mode["custom"]??prior.Custom);
+                if(!BindRemote(scope,identity,(string)mode["save"]!))return;
+                native?.ScopeOpened();
+            }
             if(!HasRemoteMode)return;
             ReceiveOrdinary(scope,delta);
             if(scope.Kind==ScopeKind.Adventure){native?.ReceiveFinale(scope,delta);native?.ReceiveExpedition(scope,delta);native?.ReceiveExpeditionChoices(scope,delta);native?.ReceiveCardReceipt(scope,delta);}

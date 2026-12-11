@@ -28,7 +28,7 @@ namespace Aura.Core.Workshop
         internal void AttachEmoji(NetworkActionService network, ISettingsApi settings)
         {
             var registered = settings.RegisterSetting(new SettingSpec("ShowWorkshopEmoji", "显示玩家自制表情", SettingValueKind.Boolean, "true"));
-            if (!registered.IsSuccess) { log("event=work.emoji-unavailable reason=" + registered.Error.Message); return; }
+            if (!registered.IsSuccess) { Diag.For(log, "work.emoji-unavailable")?.Write(("reason", registered.Error.Message)); return; }
             preference = registered.Value;
             emojiNetwork = network; emojiSettings = settings;
             network.PresentationReceived += ReceiveEmoji;
@@ -38,7 +38,7 @@ namespace Aura.Core.Workshop
             {
                 var original = Read(exact);
                 if (original.IsSuccess) return original.Value.Release.Content.Art;
-                log("event=work.emoji-skipped release=" + exact + " reason=" + original.Error.Message);
+                Diag.For(log, "work.emoji-skipped")?.Write(("release", exact), ("reason", original.Error.Message));
                 return null;
             });
         }
@@ -121,7 +121,7 @@ namespace Aura.Core.Workshop
             if (lastRendered.TryGetValue(message.PlayerId, out var earlier) && now - earlier < .85) return;
             lastRendered[message.PlayerId] = now;
             if (!available.TryGetValue(reference, out var kind) || kind != WorkKind.PixelEmoji)
-            { log("event=work.emoji-skipped sender=" + message.PlayerId + " release=" + reference + " reason=Unavailable"); return; }
+            { Diag.For(log, "work.emoji-skipped")?.Write(("sender", message.PlayerId), ("release", reference), ("reason", "Unavailable")); return; }
             Display(message.PlayerId, reference);
         }
 

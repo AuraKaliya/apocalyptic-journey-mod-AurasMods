@@ -85,11 +85,11 @@ namespace Aura.Core.Adventure.Events
             // Initialize through the server body before dispatch, while no visit is guarded.
             try{owner.serverReset.Invoke(map,null);}
             catch(Exception ex)
-            {owner.log("event=event.wait-init-failed reason="+ex.GetBaseException().Message);return;}
+            {Diag.For(owner.log, "event.wait-init-failed")?.Write(("reason", ex.GetBaseException()));return;}
             if(map.eventWait!=0||map.eventDone!=0)
-            {owner.log("event=event.wait-init-failed reason=native-counters-not-reset");return;}
+            {Diag.For(owner.log, "event.wait-init-failed")?.Write(("reason", "native-counters-not-reset"));return;}
             owner.wait=new EventWait(map,scope,++owner.visit);
-            owner.log("event=event.wait-open adventure="+scope.InstanceId+" visit="+owner.visit+" mode="+__instance.GetType().Name);
+            Diag.For(owner.log, "event.wait-open")?.Write(("adventure", scope.InstanceId), ("visit", owner.visit), ("mode", __instance.GetType().Name));
         }
         private static bool BeforeServerReset(MapManager __instance)
         {
@@ -99,8 +99,9 @@ namespace Aura.Core.Adventure.Events
                 !ReferenceEquals(__instance.ModeMapManager,w.Mode)||!w.Adventure.Equals(owner.service.HostedAdventure()))return true;
             // Every EventUI.Awake sends ResetEvent. The broadcast already initialized
             // the counters. Keep all native completion, announcement and quorum checks.
-            owner.log("event=event.wait-preserved adventure="+w.Adventure.InstanceId+" visit="+w.Visit+
-                " waiting="+__instance.eventWait+" done="+__instance.eventDone+" members="+NetworkServer.connections.Count);
+            Diag.For(owner.log, "event.wait-preserved")?.Write(
+                ("adventure", w.Adventure.InstanceId), ("visit", w.Visit), ("waiting", __instance.eventWait),
+                ("done", __instance.eventDone), ("members", NetworkServer.connections.Count));
             return false;
         }
         private static void FinishWait(MapManager __instance)
@@ -119,7 +120,7 @@ namespace Aura.Core.Adventure.Events
                 if(!owner.service.OwnsWindow(next)&&ReferenceEquals(owner.current,next)){owner.current=null;next.Release();}
                 return !__state;
             }
-            catch(Exception ex){owner.current?.Release();owner.current=null;owner.service.End();owner.log("event=event.native-read-failed reason="+ex.GetBaseException().Message);return true;}
+            catch(Exception ex){owner.current?.Release();owner.current=null;owner.service.End();Diag.For(owner.log, "event.native-read-failed")?.Write(("reason", ex.GetBaseException()));return true;}
         }
         private static void AfterOptions(EventUI __instance,bool __state)
         {var owner=live;if(owner?.current?.Matches(__instance)!=true||__state)return;owner.service.BindOriginal(owner.current);}

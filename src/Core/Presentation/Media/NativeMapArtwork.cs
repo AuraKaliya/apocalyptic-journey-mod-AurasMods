@@ -25,24 +25,110 @@ internal sealed partial class NativeMediaSignals
         internal Vector2 NativePosition,WrittenPosition;
         internal Vector3 NativeScale,WrittenScale;
         internal ScopeRef Scope;
-        internal string Subject="",Lease="";
+        internal string Subject="",Lease="",Loading="",Signature="";
+        internal int Id,NativeWrites,RestoredFrames;
+        internal string Binding="";
+        internal bool Concealed,Retry,Failed;
+        internal void Reveal()
+        {
+            if(Concealed&&Renderer!=null)Renderer.forceRenderingOff=false;
+            Concealed=false;
+        }
     }
     private readonly Dictionary<int,MapArtwork> mapArt=new();
-    private readonly Dictionary<int,(MapItem Item,Vector2 Position)> mapAnchors=new();
+    private sealed class MapInit
+    {
+        internal MapItem Item=null!;
+        internal RectTransform Icon=null!;
+        internal Vector2 Origin,Adjusted;
+        internal MapArtwork? Native;
+        internal bool Owned,Foreign;
+    }
+    private readonly Dictionary<int,MapInit> mapAnchors=new();
     private readonly Dictionary<int,(MapItem Item,MapTree.Node Node,ScopeRef Scope,string Subject,string Signature)> changedMapOwners=new();
     private sealed class MapAnimationWrite
     {
         internal MapArtwork Bound=null!;internal Texture Frame=null!,Previous=null!;
     }
-    private static void LeaveMapArtwork(MapItem __instance)=>Guard(h=>
+    // The host builds some hand cards before activating them. Track these actual instances,
+    // including temporarily hidden cards. A page scan is only needed on initial attachment.
+    private MapSelectUI? scannedMap;
+    private readonly HashSet<int> awaitingMap=new();
+    private readonly Dictionary<int,MapItem> mapCandidates=new();
+    private static void LeaveMapArtwork(MapItem __instance,out string __state)
     {
-        if(__instance==null)return;
-        int id=__instance.GetInstanceID();
-        h.changedMapOwners.Remove(id);
-        if(h.mapArt.TryGetValue(id,out var old))h.DropMapArtwork(old);
-        if(__instance.transform.Find("Front/icon") is RectTransform icon)h.mapAnchors[id]=(__instance,icon.anchoredPosition);
+        string held="";
+        Guard(h=>{
+            int id=__instance.GetInstanceID();
+            h.mapCandidates.Remove(id);h.awaitingMap.Remove(id);
+            h.changedMapOwners.Remove(id);
+            if(h.mapArt.TryGetValue(id,out var old))
+            {
+                // Hold the old cache reference until the new binding can acquire its own.
+                held=old.Lease;
+                old.Lease="";
+                h.DropMapArtwork(old);
+            }
+            if(__instance.transform.Find("Front/icon") is RectTransform icon)
+            {
+                // MapItem adds its transparent-edge offset to the incoming anchor. Undo that
+                // addition only on a previously owned card whose native result is still intact.
+                if(h.mapAnchors.TryGetValue(id,out var prior)&&prior.Owned&&!prior.Foreign&&prior.Icon==icon&&
+                    ReferenceEquals(prior.Item,__instance)&&icon.anchoredPosition==prior.Adjusted)
+                    icon.anchoredPosition=prior.Origin;
+                h.mapAnchors[id]=new MapInit{Item=__instance,Icon=icon,Origin=icon.anchoredPosition};
+            }
+        });
+        __state=held;
+    }
+    private static void CaptureNativeMapArtwork(MapItem __instance)=>Guard(h=>
+    {
+        if(!h.mapAnchors.TryGetValue(__instance.GetInstanceID(),out var init)||init.Icon==null||
+           init.Icon.GetComponent<MeshRenderer>() is not MeshRenderer renderer||renderer.sharedMaterial is not Material material)return;
+        init.Adjusted=init.Icon.anchoredPosition;
+        init.Native=new MapArtwork{Icon=init.Icon,Renderer=renderer,Material=material,Native=material.mainTexture,
+            NativeTiling=material.mainTextureScale,NativeOffset=material.mainTextureOffset,
+            NativePosition=init.Adjusted,NativeScale=init.Icon.localScale};
     });
-    private static void EnterMapArtwork(MapItem __instance)=>Guard(h=>h.FindMapArtwork(__instance));
+    // Harmony finalizers run after all postfixes, including the market's identity restoration.
+    private static void EnterMapArtwork(MapItem __instance,string? __state,Exception? __exception)=>Guard(h=>
+    {
+        try
+        {
+            if(__instance==null)return;
+            if(__exception!=null){h.mapAnchors.Remove(__instance.GetInstanceID());return;}
+            if(h.mapAnchors.TryGetValue(__instance.GetInstanceID(),out var init))
+            {
+                init.Foreign=init.Native is {} snapshot&&!OwnsMapTarget(snapshot);
+                init.Native=null;
+            }
+            h.TrackMapCard(__instance);
+        }
+        finally{if(!string.IsNullOrEmpty(__state))h.player.Stop(__state!);}
+    });
+    private void TrackMapCard(MapItem item)
+    {
+        int id=item.GetInstanceID();
+        mapCandidates[id]=item;
+        var watch=item.GetComponent<MapCardVisibility>()??item.gameObject.AddComponent<MapCardVisibility>();
+        watch.Item=item;watch.Id=id;
+        awaitingMap.Add(id);FindMapArtwork(item);
+    }
+    internal static void ForgetMapCard(int id,MapItem item)
+    {
+        var h=current;
+        if(h==null||!h.mapCandidates.TryGetValue(id,out var known)||!ReferenceEquals(known,item))return;
+        if(h.mapArt.TryGetValue(id,out var binding))h.DropMapArtwork(binding);
+        h.mapCandidates.Remove(id);h.mapAnchors.Remove(id);h.awaitingMap.Remove(id);h.changedMapOwners.Remove(id);
+    }
+    internal static void CardVisible(MapItem item)=>Guard(h=>{
+        if(item==null)return;
+        int id=item.GetInstanceID();
+        if(h.mapArt.TryGetValue(id,out var b)&&b.Failed)b.Retry=true;
+        if(h.awaitingMap.Contains(id))h.FindMapArtwork(item);
+    });
+    private string MapSignature(ScopeRef scope,string subject)=>string.Join("\n",
+        media.PersonalAssets(scope,PresentationSlot.MapNodeArtwork,subject).Select(media.ScenerySignature));
     private static void BeforeMapArtFrame(MapItem __instance,out MapAnimationWrite? __state)
     {
         __state=null;var h=current;
@@ -60,39 +146,53 @@ internal sealed partial class NativeMediaSignals
             b.Material.mainTexture==__state.Previous)return;
         // The game's cursor and timing advance normally. Keep its newest real frame for immediate release.
         b.Native=__state.Frame;
-        if(b.Written!=null)b.Material.mainTexture=b.Written;
+        b.NativeWrites++;
+        if(b.Written!=null){b.Material.mainTexture=b.Written;b.RestoredFrames++;}
     }
     private static string MapIdentity(MapItem item)=>item?.node?.data!=null&&item.node.data.TryGetValue("Id",out var id)?id:"";
     private void FindMapArtwork(MapItem? item)
     {
-        if(item==null||!item.gameObject.activeInHierarchy||MapIdentity(item) is not {Length:>0} subject)return;
-        int id=item.GetInstanceID();if(mapArt.ContainsKey(id)||changedMapOwners.TryGetValue(id,out var foreign)&&
-            ReferenceEquals(foreign.Item,item)&&ReferenceEquals(foreign.Node,item.node))return;
-        var page=UIManager.Instance?.GetUI<MapSelectUI>("MapSelectUI");
+        if(item==null||MapIdentity(item) is not {Length:>0} subject)return;
+        int id=item.GetInstanceID();
+        if(mapArt.ContainsKey(id)||mapAnchors.TryGetValue(id,out var init)&&init.Foreign||
+            changedMapOwners.TryGetValue(id,out var foreign)&&ReferenceEquals(foreign.Item,item)&&ReferenceEquals(foreign.Node,item.node))
+        {awaitingMap.Remove(id);return;}
+        var page=item.GetComponentInParent<MapSelectUI>(true);
+        var shown=UIManager.Instance?.GetUI<MapSelectUI>("MapSelectUI");
         var adventures=scopes.OfKind(ScopeKind.Adventure);
-        if(adventures.Count!=1||page==null||!page.isActiveAndEnabled||!item.transform.IsChildOf(page.transform)||
-            item.transform.Find("Front/icon") is not RectTransform icon||!icon.gameObject.activeInHierarchy||
-            icon.GetComponent<MeshRenderer>() is not MeshRenderer renderer||renderer.material is not Material material||material.mainTexture==null)return;
-        var b=new MapArtwork{Item=item,Node=item.node,Page=page,Subject=subject,Scope=adventures[0],Icon=icon,Renderer=renderer,Material=material,
+        if(!owner.HasLocalPlayer||adventures.Count!=1||page==null||shown!=null&&!ReferenceEquals(shown,page))return;
+        if(item.transform.Find("Front/icon") is not RectTransform icon||!icon.gameObject.activeSelf)return;
+        if(MapSignature(adventures[0],subject).Length==0){awaitingMap.Remove(id);return;}
+        if(icon.GetComponent<MeshRenderer>() is not MeshRenderer renderer||renderer.material is not Material material||material.mainTexture==null)return;
+        awaitingMap.Remove(id);
+        if(mapAnchors.TryGetValue(id,out var origin))origin.Owned=true;
+        var b=new MapArtwork{Id=id,Item=item,Node=item.node,Page=page,Subject=subject,Scope=adventures[0],Icon=icon,Renderer=renderer,Material=material,
             Native=material.mainTexture,NativePosition=icon.anchoredPosition,NativeScale=icon.localScale,
             NativeTiling=material.mainTextureScale,NativeOffset=material.mainTextureOffset};
         mapArt[id]=b;
         LoadMapArtwork(b);
     }
-    private bool MapStillHere(MapArtwork b)=>owner.HasLocalPlayer&&scopes.IsLive(b.Scope)&&b.Item!=null&&b.Icon!=null&&b.Renderer!=null&&b.Page!=null&&
-        b.Item.gameObject.activeInHierarchy&&b.Icon.gameObject.activeInHierarchy&&ReferenceEquals(UIManager.Instance?.GetUI<MapSelectUI>("MapSelectUI"),b.Page)&&
-        b.Page.isActiveAndEnabled&&b.Item.transform.IsChildOf(b.Page.transform)&&ReferenceEquals(b.Item.node,b.Node)&&MapIdentity(b.Item)==b.Subject;
+    private bool MapStillHere(MapArtwork b)=>owner.HasLocalPlayer&&scopes.IsLive(b.Scope)&&b.Item!=null&&b.Icon!=null&&b.Icon.gameObject.activeSelf&&b.Renderer!=null&&b.Page!=null&&
+        (UIManager.Instance?.GetUI<MapSelectUI>("MapSelectUI") is not {} page||ReferenceEquals(page,b.Page))&&
+        b.Item.transform.IsChildOf(b.Page.transform)&&ReferenceEquals(b.Item.node,b.Node)&&MapIdentity(b.Item)==b.Subject;
     private void LoadMapArtwork(MapArtwork b)
     {
         if(!MapStillHere(b))return;
-        string lease=b.Lease="map-art/"+(++serial);
-        ProbeScenery(b.Scope,PresentationSlot.MapNodeArtwork,b.Subject,lease,()=>b.Lease==lease&&MapStillHere(b),(asset,sprite)=>
+        string signature=MapSignature(b.Scope,b.Subject);
+        if(!b.Retry&&signature==b.Signature)return;
+        b.Retry=false;b.Failed=false;
+        if(b.Loading.Length!=0)player.Stop(b.Loading);
+        b.Signature=signature;
+        if(signature.Length==0){DropMapArtwork(b);return;}
+        string lease=b.Loading="map-art/"+(++serial);b.Binding=lease;
+        Diag.For(log,"gui.map.binding")?.Write(("scope",b.Scope.InstanceId),("id",b.Subject),("binding",lease),("source","Prepare"));
+        // Keep the last valid artwork while a new source loads. For a cold asynchronous
+        // request hide only the placeholder renderer. The frame, title and hit target stay live.
+        if(b.Written==null&&!b.Renderer.forceRenderingOff){b.Renderer.forceRenderingOff=true;b.Concealed=true;}
+        ProbeScenery(b.Scope,PresentationSlot.MapNodeArtwork,b.Subject,lease,()=>b.Loading==lease&&MapStillHere(b),(asset,sprite)=>
         {
-            // A subsequent owner of this material or transform keeps its new values.
-            if(!ReferenceEquals(b.Renderer.sharedMaterial,b.Material)||b.Material.mainTexture!=b.Native||
-                b.Material.mainTextureScale!=b.NativeTiling||b.Material.mainTextureOffset!=b.NativeOffset||
-                b.Icon.anchoredPosition!=b.NativePosition||b.Icon.localScale!=b.NativeScale)return;
-            var t=sprite.texture;if(t==null)return;
+            if(!OwnsMapTarget(b)){YieldMapArtwork(b);return;}
+            var t=sprite.texture;if(t==null)throw new InvalidOperationException("地图图片已释放。");
             var rect=sprite.textureRect;
             float width=rect.width,height=rect.height,left=0,right=0,top=0,bottom=0;
             if(t.isReadable&&width==t.width&&height==t.height)
@@ -101,18 +201,42 @@ internal sealed partial class NativeMediaSignals
                 left=edges.leftTransparentWidth;right=edges.rightTransparentWidth;top=edges.topTransparentHeight;bottom=edges.bottomTransparentHeight;
             }
             float scale=Mathf.Min(1f,160f/Math.Max(1f,width-left-right),238f/Math.Max(1f,height-top-bottom));
-            Vector2 origin=mapAnchors.TryGetValue(b.Item.GetInstanceID(),out var anchor)&&ReferenceEquals(b.Item,anchor.Item)?anchor.Position:b.NativePosition;
+            Vector2 origin=mapAnchors.TryGetValue(b.Item.GetInstanceID(),out var anchor)&&ReferenceEquals(b.Item,anchor.Item)?anchor.Origin:b.NativePosition;
             b.WrittenScale=new Vector3(width*scale,height*scale,b.NativeScale.z);
             b.WrittenPosition=origin+new Vector2(right-left,top-bottom)*(.5f*scale);
             b.WrittenTiling=new Vector2(width/t.width,height/t.height);b.WrittenOffset=new Vector2(rect.x/t.width,rect.y/t.height);
+            string previous=b.Lease;b.Lease=lease;b.Loading="";
             b.Written=t;b.Material.mainTexture=t;b.Material.mainTextureScale=b.WrittenTiling;b.Material.mainTextureOffset=b.WrittenOffset;
             b.Icon.localScale=b.WrittenScale;b.Icon.anchoredPosition=b.WrittenPosition;
+            b.Reveal();
+            if(previous.Length!=0)player.Stop(previous);
+            Diag.For(log,"gui.sprite.changed")?.Write(("scope",b.Scope.InstanceId),("id",b.Subject),
+                ("asset",asset.Id),("binding",b.Lease),("source","Override"));
             media.Actual(b.Scope,PresentationSlot.MapNodeArtwork,b.Subject,asset.Id);
+        },()=>{
+            if(b.Loading!=lease)return;
+            Diag.For(log,"gui.map.binding")?.Write(("scope",b.Scope.InstanceId),("id",b.Subject),("binding",lease),("source","Unavailable"));
+            b.Loading="";b.Failed=true;player.Stop(lease);b.Reveal();
+            if(b.Written!=null)RestoreMapArtwork(b);
+            media.Actual(b.Scope,PresentationSlot.MapNodeArtwork,b.Subject,"当前原地图外观");
+        },()=>{
+            if(b.Loading!=lease)return;
+            b.Loading="";player.Stop(lease);b.Retry=true;
+            if(!MapStillHere(b))b.Reveal();
         });
     }
     private void DropMapArtwork(MapArtwork b)
     {
-        string lease=b.Lease;b.Lease="";
+        Diag.For(log,"gui.map.released")?.Write(("scope",b.Scope.InstanceId),("id",b.Subject),("binding",b.Binding),("instance",b.Id),
+            ("nativeWrites",b.NativeWrites),("restoredFrames",b.RestoredFrames));
+        string lease=b.Lease,pending=b.Loading;b.Lease=b.Loading="";
+        if(pending.Length!=0)player.Stop(pending);
+        b.Reveal();RestoreMapArtwork(b);
+        if(mapArt.TryGetValue(b.Id,out var live)&&ReferenceEquals(live,b))mapArt.Remove(b.Id);
+        if(lease.Length!=0)player.Stop(lease);
+    }
+    private void RestoreMapArtwork(MapArtwork b)
+    {
         if(b.Written!=null)
         {
             if(b.Material!=null)
@@ -127,43 +251,76 @@ internal sealed partial class NativeMediaSignals
                 if(b.Icon.anchoredPosition==b.WrittenPosition)b.Icon.anchoredPosition=b.NativePosition;
             }
         }
-        foreach(var p in mapArt.Where(p=>ReferenceEquals(p.Value,b)).ToArray())mapArt.Remove(p.Key);
-        if(lease.Length!=0)player.Stop(lease);
+        b.Written=null;
+        if(b.Lease.Length!=0){string old=b.Lease;b.Lease="";player.Stop(old);}
+    }
+    private static MaterialPropertyBlock? mapProperties;
+    private static bool OverridesArtwork(Renderer renderer)
+    {
+        if(!renderer.HasPropertyBlock())return false;
+        var block=mapProperties??=new MaterialPropertyBlock();
+        renderer.GetPropertyBlock(block,0);
+        if(block.isEmpty)renderer.GetPropertyBlock(block);
+        bool overridden=block.HasTexture("_MainTex")||block.HasVector("_MainTex_ST");
+        block.Clear();
+        return overridden;
+    }
+    private static bool OwnsMapTarget(MapArtwork b)
+    {
+        bool written=b.Written!=null;
+        return b.Icon!=null&&b.Renderer!=null&&b.Material!=null&&!OverridesArtwork(b.Renderer)&&ReferenceEquals(b.Renderer.sharedMaterial,b.Material)&&
+            b.Material.mainTexture==(written?b.Written:b.Native)&&
+            b.Material.mainTextureScale==(written?b.WrittenTiling:b.NativeTiling)&&
+            b.Material.mainTextureOffset==(written?b.WrittenOffset:b.NativeOffset)&&
+            b.Icon.localScale==(written?b.WrittenScale:b.NativeScale)&&
+            b.Icon.anchoredPosition==(written?b.WrittenPosition:b.NativePosition);
+    }
+    private void YieldMapArtwork(MapArtwork b)
+    {
+        Diag.For(log,"gui.sprite.changed")?.Write(("scope",b.Scope.InstanceId),("id",b.Subject),("binding",b.Binding),("source","External"));
+        if(mapAnchors.TryGetValue(b.Id,out var init))init.Foreign=true;
+        changedMapOwners[b.Item.GetInstanceID()]=(b.Item,b.Node,b.Scope,b.Subject,b.Signature);
+        media.Actual(b.Scope,PresentationSlot.MapNodeArtwork,b.Subject,"当前原地图外观");
+        DropMapArtwork(b);
     }
     private void RefreshMapArtwork(bool changed)
     {
-        string Signature(ScopeRef scope,string subject)=>string.Join("\n",media.PersonalAssets(scope,PresentationSlot.MapNodeArtwork,subject).Select(media.ScenerySignature));
+        var page=UIManager.Instance?.GetUI<MapSelectUI>("MapSelectUI");
         if(changed)foreach(var p in changedMapOwners.ToArray())
-            if(!scopes.IsLive(p.Value.Scope)||Signature(p.Value.Scope,p.Value.Subject)!=p.Value.Signature)changedMapOwners.Remove(p.Key);
+            if(!scopes.IsLive(p.Value.Scope)||MapSignature(p.Value.Scope,p.Value.Subject)!=p.Value.Signature)changedMapOwners.Remove(p.Key);
         foreach(var b in mapArt.Values.ToArray())
         {
-            if(!MapStillHere(b)){DropMapArtwork(b);continue;}
-            if(b.Written!=null&&(b.Material==null||!ReferenceEquals(b.Renderer.sharedMaterial,b.Material)||b.Material.mainTexture!=b.Written))
-            {
-                changedMapOwners[b.Item.GetInstanceID()]=(b.Item,b.Node,b.Scope,b.Subject,Signature(b.Scope,b.Subject));
-                media.Actual(b.Scope,PresentationSlot.MapNodeArtwork,b.Subject,"当前原地图外观");
-                DropMapArtwork(b);
-            }
-            else if(changed)DropMapArtwork(b);
+            if(!MapStillHere(b)){DropMapArtwork(b);awaitingMap.Add(b.Id);continue;}
+            if(!OwnsMapTarget(b)){YieldMapArtwork(b);continue;}
+            if(changed&&b.Failed)b.Retry=true;
+            if(changed||b.Retry)LoadMapArtwork(b);
         }
-        foreach(var k in mapAnchors.Where(p=>p.Value.Item==null).Select(p=>p.Key).ToArray())mapAnchors.Remove(k);
-        foreach(var k in changedMapOwners.Where(p=>p.Value.Item==null).Select(p=>p.Key).ToArray())changedMapOwners.Remove(k);
-        var page=UIManager.Instance?.GetUI<MapSelectUI>("MapSelectUI");
-        if(page==null||!page.isActiveAndEnabled)return;
-        foreach(var node in page.GetComponentsInChildren<MapItem>(false))FindMapArtwork(node);
+        if(!ReferenceEquals(page,scannedMap))
+        {
+            scannedMap=page;
+            if(page!=null)foreach(var item in page.GetComponentsInChildren<MapItem>(true))TrackMapCard(item);
+        }
+        if(changed)foreach(int id in mapCandidates.Keys)awaitingMap.Add(id);
+        foreach(int id in awaitingMap.ToArray())
+        {
+            if(!mapCandidates.TryGetValue(id,out var item)){awaitingMap.Remove(id);continue;}
+            if(item==null){ForgetMapCard(id,item!);continue;}
+            FindMapArtwork(item);
+        }
     }
-    private void ProbeScenery(ScopeRef scope,PresentationSlot slot,string subject,string lease,Func<bool> alive,Action<MediaService.Asset,Sprite> ready)
+    private void ProbeScenery(ScopeRef scope,PresentationSlot slot,string subject,string lease,Func<bool> alive,Action<MediaService.Asset,Sprite> ready,Action? failed=null,Action? superseded=null)
     {
         var options=media.PersonalAssets(scope,slot,subject);
         var original=options.Select(media.ScenerySignature).ToArray();
         void Next(int i)
         {
-            if(!alive()||i>=options.Length)return;
+            if(!alive()){superseded?.Invoke();return;}
+            if(i>=options.Length){failed?.Invoke();return;}
             var source=options[i];
             player.Probe(source,lease,ok=>
             {
-                if(!alive())return;
-                if(!media.PersonalAssets(scope,slot,subject).Select(media.ScenerySignature).SequenceEqual(original,StringComparer.Ordinal))return;
+                if(!alive()){superseded?.Invoke();return;}
+                if(!media.PersonalAssets(scope,slot,subject).Select(media.ScenerySignature).SequenceEqual(original,StringComparer.Ordinal)){superseded?.Invoke();return;}
                 if(ok&&player.SpriteFor(source) is Sprite sprite)
                 {
                     try
@@ -172,11 +329,19 @@ internal sealed partial class NativeMediaSignals
                         if(pixels.width>0&&pixels.height>0&&(!sprite.packed||sprite.packingRotation==SpritePackingRotation.None))
                         {ready(source,sprite);return;}
                     }
-                    catch(Exception error){log("event=presentation.scenery-source-unavailable slot="+slot+" id="+source.Id+" reason="+error.GetType().Name);}
+                    catch(Exception error){Diag.For(log, "presentation.scenery-source-unavailable")?.Write(("slot", slot), ("id", source.Id), ("reason", error.GetType().Name));}
                 }
                 Next(i+1);
-            });
+            },slot==PresentationSlot.MapNodeArtwork);
         }
         Next(0);
     }
+}
+
+internal sealed class MapCardVisibility : MonoBehaviour
+{
+    internal MapItem? Item;
+    internal int Id;
+    private void OnDestroy(){if(!ReferenceEquals(Item,null))NativeMediaSignals.ForgetMapCard(Id,Item!);}
+    private void OnEnable(){if(Item!=null)NativeMediaSignals.CardVisible(Item);}
 }

@@ -1,3 +1,4 @@
+using Aura.Core.Api.GUI;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -32,16 +33,16 @@ namespace AuraTools.Presentation
         }
         internal Result<Unit> Register()
         {
-            foreach(var pair in new[]{(ScopeKind.Runtime,ViewSurface.Menu),(ScopeKind.Lobby,ViewSurface.Lobby),(ScopeKind.Adventure,ViewSurface.Map),(ScopeKind.Battle,ViewSurface.BattleHud)})
+            var gui=((IGuiSource)views).Gui;
+            foreach(var kind in new[]{ScopeKind.Runtime,ScopeKind.Lobby,ScopeKind.Adventure,ScopeKind.Battle})
             {
-                var window=views.RegisterView(new ViewDefinition("Diagnostics"+pair.Item1,"1",pair.Item1,new MountSpec(ViewSurface.Overlay,
-                    new ViewRect(.1f,.1f,.9f,.89f)),capturesInput:true),Render,Click);
-                if(!window.IsSuccess)return Result<Unit>.Failure(window.Error);windows[pair.Item1]=window.Value;
-                bool battle=pair.Item2==ViewSurface.BattleHud;
-                var icon=views.RegisterView(new ViewDefinition("OpenDiagnostics"+pair.Item1,"1",pair.Item1,
-                    new MountSpec(pair.Item2,battle?BattleHudButtons.Diagnostics:new ViewRect(.02f,.10f,.16f,.155f)),battle?BattleHudButtons.Theme:null),
-                    c=>pair.Item1==ScopeKind.Lobby&&!tools.On(c.Scope,"LobbyHealth")?new ViewComponent("Hidden",ComponentKind.Hidden):
-                        battle?BattleHudButtons.Button("诊断","运行诊断"):new ViewComponent("Open",ComponentKind.Button,"运行诊断"),(c,_)=>Open(c.Scope));
+                var window=views.RegisterView(new ViewDefinition("Diagnostics"+kind,"2",kind,new MountSpec(ViewSurface.SettingsDetail,
+                    ViewRect.Fill),GuiControls.SettingsTheme,GuiWindowKind.Native),Render,Click);
+                if(!window.IsSuccess)return Result<Unit>.Failure(window.Error);windows[kind]=window.Value;
+                var icon=gui.Register(new GuiEntry("Diagnostics"+kind,kind switch {
+                    ScopeKind.Lobby=>"房间诊断",ScopeKind.Adventure=>"本局诊断",ScopeKind.Battle=>"本场诊断",_=>"运行诊断"},
+                    GuiArea.Settings,_=>{Close();views.Refresh(windows[kind]);},true,kind,90,"高级与诊断","Diagnostics"+kind),c=>Open(c.Scope),
+                    c=>kind!=ScopeKind.Lobby||tools.On(c.Scope,"LobbyHealth"));
                 if(!icon.IsSuccess)return Result<Unit>.Failure(icon.Error);
             }
             var sub=scopes.Observe(change=>{if(change.Kind==ScopeChangeKind.Closed&&opened.Equals(change.Scope))Close();});
@@ -77,7 +78,7 @@ namespace AuraTools.Presentation
             if(tab!=Tab.Views)
             {
                 actions["filter"]=v=>{filter=(v??"").Trim();ResetPage();};
-                rows.Add(new ViewComponent("filter",ComponentKind.Input,filter,accessibleName:tab==Tab.Health?"按提供者 ID 查询":"按事件、提供者或操作编号筛选"));
+                rows.Add(new ViewComponent("filter",ComponentKind.Input,filter,accessibleName:tab==Tab.Health?"按提供者 ID 查询":"按类别、等级、系统、模块、事件、追踪或操作编号筛选"));
             }
             message="";int index=0;
             if(tab==Tab.Health && !tools.On(ctx.Scope,"Health"))rows.Add(Text("Disabled","已关闭模块健康检查。"));
@@ -94,21 +95,22 @@ namespace AuraTools.Presentation
             }
             else
             {
-                rows.Add(Text("FilePrefs", "文件最低级别、引擎来源与写盘间隔可在工具箱个人设置中调整。"));
+                rows.Add(Text("FilePrefs", "在个人设置中调整日志模式、追踪范围与写盘策略。"));
                 var page=diagnostics.QueryDiagnostics(ctx.Scope,cursor,filter,30);
                 if(!page.IsSuccess)message=page.Error.Message;
                 else
                 {
                     var data=page.Value;last=data.Entries.Count;next=data.Cursor;
                     rows.Add(Text("journal",data.JournalStatus+(data.EarlierDiscarded?"　较早的内存记录已移出窗口":"")));
-                    foreach(var v in data.Entries)rows.Add(Text("item."+(++index),v.Sequence+"　"+v.TimeUtc.ToLocalTime().ToString("HH:mm:ss")+"　"+v.Event+"　"+v.Provider+
+                    foreach(var v in data.Entries)rows.Add(Text("item."+(++index),v.Sequence+"　"+v.TimeUtc.ToLocalTime().ToString("HH:mm:ss")+"　"+v.Level+" · "+v.Category+"　"+v.Event+"　"+v.Provider+
+                        (v.Module.Length==0?"":"/"+v.Module)+(v.Trace.Length==0?"":"　追踪 "+v.Trace)+
                         (v.Operation.Length==0?"":"　操作 "+v.Operation)+"　"+v.Result));
                     rows.Add(new ViewComponent("Pages",ComponentKind.Row,children:new[]{Button("prev","上一页",()=>cursor=pages.Pop(),pages.Count>0),
                         Button("next","下一页",()=>{pages.Push(cursor);cursor=next;},last==30)}));
                 }
             }
             if(index==0)rows.Add(Text("empty",message.Length>0?message:"当前范围没有匹配的记录。"));
-            rows.Add(new ViewComponent("bottom",ComponentKind.Row,children:new[]{Button("refresh","刷新",()=>{}),Button("close","关闭",Close)}));
+            rows.Add(new ViewComponent("bottom",ComponentKind.Row,children:new[]{Button("refresh","刷新",()=>{}),Button("close","返回分类",()=>((IGuiSettingsDirectory)((IGuiSource)views).Gui).ReturnFromTool())}));
             return new ViewComponent("body",ComponentKind.Scroll,children:rows);
         }
         private static string Health(ModuleHealth state)=>state switch

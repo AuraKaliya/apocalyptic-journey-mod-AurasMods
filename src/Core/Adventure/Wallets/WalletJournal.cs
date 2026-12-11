@@ -68,7 +68,7 @@ namespace Aura.Core.Adventure.Wallets
             {
                 WalletOrder? row=null;
                 try{row=Read<WalletOrder>(path);if(row==null||!row.Valid()||row.Host!=host||row.Save!=save||FileFor(dir,row.Id)!=path)throw new InvalidDataException("Wallet receipt identity mismatch.");}
-                catch(Exception e){log("event=wallet.journal-unavailable item="+Path.GetFileName(path)+" reason="+e.GetBaseException().Message);row=null;}
+                catch(Exception e){Diag.For(log, "wallet.journal-unavailable")?.Write(("item", Path.GetFileName(path)), ("reason", e.GetBaseException()));row=null;}
                 if(row!=null)yield return row;
             }
         }

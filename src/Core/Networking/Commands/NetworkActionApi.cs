@@ -53,10 +53,10 @@ namespace Aura.Core.Networking.Commands
                     old=new Definition(spec,typeof(T),new NetworkActionRegistration(key,new Revision(++service.revision)));
                     service.actions[key]=old;
                 }
-                var callback=new Callback((payload,scope,player,intent,target,seq)=>{
+                var callback=new Callback((payload,scope,player,intent,target,seq,submittedBy)=>{
                     var typed=payload.ToObject<T>(Serializer());
                     if(typed==null)throw new FormatException("Network action payload is null or incompatible.");
-                    return new NetworkActionContext<T>(key,scope,new OwnerRef(OwnerKind.Player,player.Player),player.IsHost,intent,target,typed,seq);
+                    return new NetworkActionContext<T>(key,scope,new OwnerRef(OwnerKind.Player,player.Player),player.IsHost,intent,target,typed,seq,submittedBy);
                 },c=>validate((NetworkActionContext<T>)c),(s,c)=>execute(s,(NetworkActionContext<T>)c));
                 old.Holders.TryAdd(owner,callback);
                 return Result<NetworkActionRegistration>.Success(old.Handle);
@@ -90,14 +90,18 @@ namespace Aura.Core.Networking.Commands
                     using(var guard=ExecutionGuard.Restrict(owner))packet["payload"]=JToken.FromObject(request.Payload!,Serializer());
                     var expected=new JObject();foreach(var item in request.ExpectedRevisions)expected[item.Key]=item.Value;packet["expected"]=expected;
                     string hash=Fingerprint(packet);
-                    string id=AtomicFileStore.Key(new JArray(owner.Provider.Value,owner.Module.Value,Identify(service.peerRoom,binding.Token,owner.LocalPlayer.Id,request.IntentId)).ToString(Formatting.None));
+                    string id=CallerTicket(owner.Provider.Value,owner.Module.Value,Identify(service.peerRoom,binding.Token,owner.LocalPlayer.Id,request.IntentId));
                     packet["ticket"]=id;packet["hash"]=hash;
                     if(service.requests.TryGetValue(id,out var previous))
                     {
                         if(previous.Owner!=owner)return Result<NetworkTicket>.Failure(CoreErrorCode.NotAuthorized,"Ticket belongs to another module session.");
                         if(previous.Hash!=hash)return Result<NetworkTicket>.Failure(CoreErrorCode.Conflict,"The intent already has a different payload.");
                         if(previous.Receipt.Status==OperationStatus.Accepted&&previous.Wire!=null)
-                            try{service.outbound(previous.Wire);}catch(Exception ex){return Result<NetworkTicket>.Failure(CoreErrorCode.SourceUnavailable,ex.GetBaseException().Message);}
+                            try
+                            {
+                                Diag.For(service.log,"network.transfer.retried")?.Write(("intent",request.IntentId),("ticket",id),("action",request.Action));
+                                service.outbound(previous.Wire);
+                            }catch(Exception ex){return Result<NetworkTicket>.Failure(CoreErrorCode.SourceUnavailable,ex.GetBaseException().Message);}
                         return Result<NetworkTicket>.Success(previous.Ticket);
                     }
                     if(!service.actions.TryGetValue(request.Action,out var definition))return Result<NetworkTicket>.Failure(CoreErrorCode.CapabilityUnavailable,"Unregistered network action.");
@@ -105,8 +109,20 @@ namespace Aura.Core.Networking.Commands
                     if(definition.Spec.Scope!=request.Scope.Kind)return Result<NetworkTicket>.Failure(CoreErrorCode.InvalidInput,"Wrong scope for registered action.");
                     string wire=NetworkCommandWire.Encode(packet);
                     var ticket=new NetworkTicket(id);service.requests.Add(id,new Pending(ticket,owner,request.Scope,wire,hash,service.peerRoom,binding.Token,request.IntentId,request.Action));
-                    try{service.outbound(wire);}
-                    catch(Exception ex){return Result<NetworkTicket>.Failure(CoreErrorCode.SourceUnavailable,ex.GetBaseException().Message);}
+                    Diag.For(service.log,"network.command.submitted")?.Write(("provider",owner.Provider),("module",owner.Module),
+                        ("scope",request.Scope.InstanceId),("intent",request.IntentId),("action",request.Action),("ticket",id),("originTrace",Diag.Owner(service.log)?.CurrentTrace));
+                    Diag.For(service.log,"network.payload.encoded")?.Write(("ticket",id),("intent",request.IntentId),
+                        ("version",request.PayloadVersion),("bytes",System.Text.Encoding.UTF8.GetByteCount(wire)));
+                    try
+                    {
+                        service.outbound(wire);
+                        Diag.For(service.log,"network.command.sent")?.Write(("ticket",id),("intent",request.IntentId),("action",request.Action));
+                    }
+                    catch(Exception ex)
+                    {
+                        Diag.For(service.log,"network.command.send-failed")?.Write(("ticket",id),("intent",request.IntentId),("reason",ex));
+                        return Result<NetworkTicket>.Failure(CoreErrorCode.SourceUnavailable,ex.GetBaseException().Message);
+                    }
                     return Result<NetworkTicket>.Success(ticket);
                 }
                 catch(Exception ex){return Result<NetworkTicket>.Failure(CoreErrorCode.InvalidInput,ex.GetBaseException().Message);}
@@ -164,7 +180,14 @@ namespace Aura.Core.Networking.Commands
             string token=NetworkCommandWire.Text(request,"scope"),intent=NetworkCommandWire.Text(request,"intent");
             string action=NetworkCommandWire.Text(request,"action",301),clientHash=NetworkCommandWire.Text(request,"hash");
             var response=NetworkCommandWire.Packet("receipt");response["room"]=clientRoom;response["scope"]=token;response["hash"]=clientHash;response["actor"]=sender.Player;
-            JObject Reject(CoreError error){response["status"]=(int)OperationStatus.Rejected;response["error"]=NetworkCommandWire.Error(error);return response;}
+            string? ticket=(string?)request["ticket"];
+            Diag.For(log,"network.command.received")?.Write(("action",action),("intent",intent),("ticket",ticket),("actor",sender.Player),("query",query));
+            JObject Reject(CoreError error)
+            {
+                Diag.For(log,"network.command.rejected")?.Write(("ticket",ticket),("action",action),("actor",sender.Player),
+                    ("intent",intent),("code",error.Code),("revision",error.CurrentRevision));
+                response["status"]=(int)OperationStatus.Rejected;response["error"]=NetworkCommandWire.Error(error);return response;
+            }
             if(request["kind"]?.Type!=JTokenType.Integer || !NetworkCommandWire.Scopes.Contains((ScopeKind)(int)request["kind"]!) ||
                 !NetworkCommandWire.Action(action)||!NetworkCommandWire.Nonce(clientRoom)||!NetworkCommandWire.Digest(token)||
                 !NetworkCommandWire.Digest(clientHash)||!NetworkCommandWire.Digest((string?)request["ticket"]))
@@ -174,18 +197,26 @@ namespace Aura.Core.Networking.Commands
             string hash=query?clientHash:Fingerprint(request),id=Identify(hostRoom,token,sender.Player,intent);
             if(hash!=clientHash)return Reject(new CoreError(CoreErrorCode.Conflict,"Network request fingerprint mismatch."));
             if(decisions.TryGetValue(id,out var prior))
-                return prior.Hash==hash?(JObject)prior.Reply.DeepClone():Reject(new CoreError(CoreErrorCode.Conflict,"This player already used the intent with another request."));
+            {
+                if(prior.Hash!=hash)return Reject(new CoreError(CoreErrorCode.Conflict,"This player already used the intent with another request."));
+                Diag.For(log,"network.command.reused")?.Write(("ticket",ticket),("intent",intent),
+                    ("operation",(string?)prior.Reply["operation"]),("action",action));
+                return (JObject)prior.Reply.DeepClone();
+            }
             var local=One(kind);
             if(!local.HasValue || ScopeToken(hostRoom,local.Value)!=token)
                 return Reject(new CoreError(CoreErrorCode.ScopeClosed,"The original host room or scope has ended."));
             if(query)return null; // A query can precede admission; it must never create or reject an otherwise valid intent.
             var scope=local.Value;
+            using var correlation=Diag.Owner(log)?.Correlate(ticket);
             long order=++sequence;response["seq"]=order;
             JObject Remember(JObject answer)
             {
                 decisions[id]=new ServerResult(hash,(JObject)answer.DeepClone());
-                log("event=network.decided room="+hostRoom+" scope="+token+" actor="+sender.Player+" action="+action+" intent="+intent+" sequence="+order+
-                    " operation="+(string?)answer["operation"]+" status="+(int?)answer["status"]+" error="+(string?)answer["error"]?["message"]);
+                Diag.For(log, "network.decided")?.Write(
+                    ("room", hostRoom), ("scope", scope.InstanceId), ("actor", sender.Player), ("ticket",ticket),
+                    ("action", action), ("intent", intent), ("sequence", order),
+                    ("operation", (string?)answer["operation"]), ("status", (OperationStatus)(int)answer["status"]!));
                 return answer;
             }
             JObject Deny(CoreErrorCode code,string reason)=>Remember(Reject(new CoreError(code,reason)));
@@ -216,10 +247,13 @@ namespace Aura.Core.Networking.Commands
                 object context;
                 using(ExecutionGuard.Restrict(executor.Key))
                 {
-                    context=executor.Value.Decode(request["payload"]!,scope,sender,intent,(string?)request["target"],order);
+                    context=executor.Value.Decode(request["payload"]!,scope,sender,intent,(string?)request["target"],order,
+                        (provider,module)=>CallerTicket(provider,module,id)==ticket);
                     var valid=executor.Value.Validate(context);
                     if(valid==null)return Deny(CoreErrorCode.InvalidInput,"Validator returned no result.");
                     if(!valid.IsSuccess)return Remember(Reject(valid.Error));
+                    Diag.For(log,"network.command.validated")?.Write(("ticket",ticket),("intent",intent),("actor",sender.Player),
+                        ("action",action),("scope",scope.InstanceId),("sequence",order));
                 }
                 if(!sender.StillMember()||!executor.Key.IsActive||!scopes.IsLive(scope)||!currentHost.Equals(authority.LocalPlayer))return Deny(CoreErrorCode.ScopeClosed,"The sender, handler, host profile or scope is no longer active.");
                 string? resultJson=null;
@@ -238,7 +272,12 @@ namespace Aura.Core.Networking.Commands
                 },error=>failed=error);
                 if(!executed.IsSuccess)return Remember(Reject(executed.Error));
                 var receipt=executed.Value;response["status"]=(int)receipt.Status;response["operation"]=receipt.Operation.Value;
-                if(receipt.Status==OperationStatus.Committed)response["result"]=resultJson;
+                if(receipt.Status==OperationStatus.Committed)
+                {
+                    response["result"]=resultJson;
+                    Diag.For(log,"network.command.committed")?.Write(("ticket",ticket),("intent",intent),("actor",sender.Player),
+                        ("action",action),("scope",scope.InstanceId),("operation",receipt.Operation),("status",receipt.Status));
+                }
                 else
                 {
                     var code=receipt.Status==OperationStatus.NeedsReconciliation?CoreErrorCode.NeedsReconciliation:CoreErrorCode.InvalidInput;

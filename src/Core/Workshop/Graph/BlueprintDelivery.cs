@@ -63,7 +63,7 @@ internal sealed partial class BlueprintRuntime
     private bool Send(string to,Message msg)
     {
         var result=Network.SendWorkshop(to,JsonConvert.SerializeObject(msg,Formatting.None,new JsonSerializerSettings{NullValueHandling=NullValueHandling.Ignore}));
-        if(!result.IsSuccess)Log("event=work.delivery-send id="+msg.Id+" reason="+result.Error.Message);
+        if(!result.IsSuccess)Diag.For(Log, "work.delivery-send")?.Write(("id", msg.Id), ("reason", result.Error.Message));
         return result.IsSuccess;
     }
     internal void Deliver(BlueprintExecution execution,BlueprintOrder order,StatusManager target,Action<BlueprintReport> done)
@@ -79,9 +79,10 @@ internal sealed partial class BlueprintRuntime
     {
         if(!calls.TryGetValue(id,out var waiting))return;
         calls.Remove(id);
-        Log("event=work.blueprint-effect operation="+id+" node="+waiting.Order.Node+" target="+waiting.Order.Target+" result="+reply.State+
-            " hp="+reply.HpBefore+"/"+reply.HpAfter+" shield="+reply.ShieldBefore+"/"+reply.ShieldAfter+
-            " buff="+reply.BuffBefore+"/"+reply.BuffAfter+" reason="+reply.Reason);
+        Diag.For(Log, "work.blueprint-effect")?.Write(
+            ("operation", id), ("node", waiting.Order.Node), ("target", waiting.Order.Target),
+            ("result", reply.State), ("hp", reply.HpBefore + "/" + reply.HpAfter), ("shield", reply.ShieldBefore + "/" + reply.ShieldAfter),
+            ("buff", reply.BuffBefore + "/" + reply.BuffAfter), ("reason", reply.Reason));
         if(waiting.Execution.Active)waiting.Complete(reply);
         else waiting.Execution.Finish();
     }
@@ -290,7 +291,7 @@ internal sealed partial class BlueprintRuntime
             }
             report.State="Applied";report.Reason="";
         }
-        catch(Exception e){report.State="NeedsReconciliation";report.Reason="原生步骤未完整返回。";Log("event=work.writer-incomplete operation="+o.Id+" reason="+e.GetBaseException().Message);}
+        catch(Exception e){report.State="NeedsReconciliation";report.Reason="原生步骤未完整返回。";Diag.For(Log, "work.writer-incomplete")?.Write(("operation", o.Id), ("reason", e.GetBaseException()));}
         finally
         {
             try{report.HpAfter=target.CurHp;report.MaxAfter=target.MaxHp;report.ShieldAfter=target.Defend;report.BuffAfter=Layers();}

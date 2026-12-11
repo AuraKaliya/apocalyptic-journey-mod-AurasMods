@@ -54,7 +54,7 @@ namespace Aura.Core.Combat.Careers
                 var die=executor.CheckDice??throw new InvalidOperationException("The original native check die is unavailable.");
                 int outcome=RollFromSource(die,null,executor).Value;
                 active.Values.Add(key,outcome);
-                host.log("event=career.native-die operation="+key+" player="+Player.Id+" outcome="+outcome);
+                Diag.For(host.log, "career.native-die")?.Write(("operation", key), ("player", Player.Id), ("outcome", outcome));
                 return outcome;
             }
 

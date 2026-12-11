@@ -21,16 +21,18 @@ namespace Aura.Core.Adventure.Modes
         private void RefreshPanel(GameEntryUI? ui)
         {
             if(ui==null||!ui.isActiveAndEnabled)return;
-            var info=World.LocalOptions();var existing=ui.transform.Find("AuraModeStartOptions");
-            if(!info.IsSuccess||info.Value.Mode.Provider=="Game"||info.Value.Locked){if(existing!=null)existing.gameObject.SetActive(false);return;}
+            var page=ui.cardPackUI;
+            if(page==null)return;
+            var info=World.LocalOptions();var existing=page.transform.Find("AuraModeStartOptions");
+            if(!info.IsSuccess||info.Value.Mode.Provider=="Game"||info.Value.Locked||RoleTable.Instance?.IsStarted==true){if(existing!=null)existing.gameObject.SetActive(false);return;}
             var snap=info.Value;var rows=snap.Mode.Spec.StartFields.Where(f=>f.PlayerMayChoose&&f.Options.Count!=0).ToArray();
             if(rows.Length==0){if(existing!=null)existing.gameObject.SetActive(false);return;}
             RectTransform group;
             if(existing==null)
             {
-                var root=new GameObject("AuraModeStartOptions",typeof(RectTransform),typeof(CanvasRenderer),typeof(Image));root.transform.SetParent(ui.transform,false);
+                var root=new GameObject("AuraModeStartOptions",typeof(RectTransform),typeof(CanvasRenderer),typeof(Image));root.transform.SetParent(page.transform,false);
                 root.GetComponent<Image>().color=new Color(.07f,.09f,.13f,.92f);
-                group=(RectTransform)root.transform;group.anchorMin=group.anchorMax=new Vector2(1,.5f);group.pivot=new Vector2(1,.5f);group.anchoredPosition=new Vector2(-20,0);
+                group=(RectTransform)root.transform;group.anchorMin=group.anchorMax=new Vector2(.5f,0);group.pivot=new Vector2(.5f,0);group.anchoredPosition=new Vector2(0,12);
             }
             else{group=(RectTransform)existing;existing.gameObject.SetActive(true);}
             group.sizeDelta=new Vector2(260,14+rows.Length*43);
@@ -49,10 +51,14 @@ namespace Aura.Core.Adventure.Modes
                     string cur=active.Value.Selected.TryGetValue(field.Slot,out var choice)?choice:field.DefaultOption??"";
                     var available=field.Options.Where(o=>AdventureModeService.LocalPack(AdventureModeService.Theme(active.Value.Mode,field.Slot,o.Id)?.RequiredPack)&&o.Definitions.All(d=>World.IsDefinition?.Invoke(field.Slot,d)!=false)).ToArray();
                     if(available.Length==0)return;
-                    int pos=Array.FindIndex(available,p=>p.Id==cur);var next=available[(pos+1)%available.Length];
-                    var result=World.SelectFromPanel(active.Value,field.Slot,next.Id);
-                    if(result.IsSuccess){if(World.HostAccess.IsAuthority)RefreshPanel(ui);else button.GetComponentInChildren<TextMeshProUGUI>().text=SlotName(field.Slot)+"　等待主机";}
-                    else UIManager.Instance.ShowTip(result.Error.Message);
+                    var choices=World.MenuChoices;if(choices==null||choices.HasPendingInput)return;
+                    var options=available.OrderByDescending(o=>o.Id==cur).Select(o=>new Aura.Core.Api.Presentation.ChoiceOption(o.Id,AdventureModeService.Theme(active.Value.Mode,field.Slot,o.Id)?.Title??o.Id));
+                    var pick=choices.Request(new Aura.Core.Api.Presentation.ChoiceRequest("ModeField."+field.Slot,active.Value.Scope,"选择起始"+SlotName(field.Slot),options,allowInspection:false),id=>{
+                        if(page==null||!page.gameObject.activeInHierarchy)return Aura.Core.Api.Operations.Result<Aura.Core.Api.Operations.Unit>.Failure(Aura.Core.Api.Operations.CoreErrorCode.ScopeClosed,"战备页面已关闭。");
+                        var result=World.SelectFromPanel(active.Value,field.Slot,id);
+                        if(result.IsSuccess){if(World.HostAccess.IsAuthority)RefreshPanel(ui);else button.GetComponentInChildren<TextMeshProUGUI>().text=SlotName(field.Slot)+"　等待主机";}
+                        return result;
+                    });if(!pick.IsSuccess)UIManager.Instance.ShowTip(pick.Error.Message);
                 });
             }
         }

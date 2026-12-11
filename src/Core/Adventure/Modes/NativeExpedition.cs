@@ -38,7 +38,13 @@ namespace Aura.Core.Adventure.Modes
         }
         internal static ExpeditionTheme? Theme(ModePlan plan,StartSlot slot,string option)=>
             slot==StartSlot.Deck?plan.Expedition?.Themes.FirstOrDefault(x=>x.Option==option):null;
-        internal static bool LocalPack(string? pack)=>pack==null||Singleton<GameRuntimeData>.Instance?.UseCardPack?.Contains(pack)==true;
+        internal static bool LocalPack(string? pack)
+        {
+            if(pack==null)return true;
+            var lobby=Witch.UI.UIManager.Instance?.GetUI<Witch.UI.Window.GameEntryUI>("GameEntryUI");
+            var page=lobby!=null&&lobby.isActiveAndEnabled?lobby.cardPackUI:null;
+            return page!=null&&page.TotalCardPack.Count>0?page.UseCardPack.Contains(pack):Singleton<GameRuntimeData>.Instance?.UseCardPack?.Contains(pack)==true;
+        }
         internal bool AllowsTheme(ModePlan plan,StartSlot slot,string option,OwnerRef member,string? selectedPack)
         {
             var pack=Theme(plan,slot,option)?.RequiredPack;
@@ -62,7 +68,7 @@ namespace Aura.Core.Adventure.Modes
         private static bool IsDispatcher(NativeModes h,NormalMapManager manager)=>
             h.installed is ModeManagerProxy proxy&&ReferenceEquals(proxy.Base,manager);
         private void ClearExpedition()
-        {remoteFloor=null;cachedFloor=null;cachedFloorText="";remoteFloorScope=null;expeditionError="";replicaChoices=Array.Empty<ExpeditionDecision>();seenChoices="";activeGrantOpening=null;World.ClearProgressReceipts();ClearExpeditionDelivery();}
+        {LocalChoiceCount=0;pendingRoleGrant=false;replicaChoicesScope=null;remoteFloor=null;cachedFloor=null;cachedFloorText="";remoteFloorScope=null;expeditionError="";replicaChoices=Array.Empty<ExpeditionDecision>();seenChoices="";activeGrantOpening=null;World.ClearProgressReceipts();ClearExpeditionDelivery();}
         private ExpeditionFloor? ReadFloor()
         {
             if(World.IsRemote)return remoteFloorScope.HasValue&&remoteFloorScope.Equals(lifetime?.Adventure)?remoteFloor:null;
@@ -76,7 +82,7 @@ namespace Aura.Core.Adventure.Modes
         private void ExpeditionProblem(Exception error)
         {
             string why=error.GetBaseException().Message;if(expeditionError==why)return;expeditionError=why;
-            World.Log("event=mode.expedition-paused reason="+why);UIManager.Instance?.ShowTip(why);
+            Diag.For(World.Log, "mode.expedition-paused")?.Write(("reason", why));UIManager.Instance?.ShowTip(why);
         }
         private MapTree.Node SlotNode(ExpeditionSlot slot,Dice origin)
         {
@@ -124,7 +130,9 @@ namespace Aura.Core.Adventure.Modes
             }
             boundMap!.SetLevel(0);boundMap.mapList=Array.Empty<string>();boundMap.mapData=Array.Empty<string>();
             cachedFloor=next;cachedFloorText=raw;expeditionError="";World.PublishFinale();
-            World.Log("event=mode.expedition-floor mode="+next.Mode+" run="+next.Run+" floor="+next.Floor+" first="+next.Start.Destination+" boss="+next.Boss.Destination);
+            Diag.For(World.Log, "mode.expedition-floor")?.Write(
+                ("mode", next.Mode), ("run", next.Run), ("floor", next.Floor),
+                ("first", next.Start.Destination), ("boss", next.Boss.Destination));
             return next;
         }
         private void AttachExpedition()
@@ -144,7 +152,6 @@ namespace Aura.Core.Adventure.Modes
             Hook(typeof(MapSelectUI),"ReadyToSelect",nameof(ExpeditionSelect));
             Hook(typeof(MapSelectUI),"SendNode",nameof(ExpeditionSelect));
             Hook(typeof(MapSelectUI),"ShowMap",nameof(ExpeditionVisible),true);
-            Hook(typeof(MapSelectUI),"Start",nameof(ExpeditionPanel),true);
             Hook(typeof(MapSelectUI),"TryContinue",nameof(ExpeditionGate));
             Hook(typeof(MapManager),"SelectMapOnServer",nameof(ExpeditionSend));
             Hook(typeof(MapManager),"UserCode_CmdNextMap",nameof(ExpeditionEnter));
@@ -170,7 +177,7 @@ namespace Aura.Core.Adventure.Modes
             return false;
         }
         private static void ExpeditionSelect(MapSelectUI __instance)=>DrawExpedition(__instance,false);
-        private static void ExpeditionVisible(MapSelectUI __instance){DrawExpedition(__instance,true);ExpeditionPanel(__instance);}
+        private static void ExpeditionVisible(MapSelectUI __instance){DrawExpedition(__instance,true);}
         private static void DrawExpedition(MapSelectUI view,bool visible)
         {
             var h=ActiveExpedition();

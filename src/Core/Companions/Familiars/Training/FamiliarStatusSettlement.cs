@@ -44,7 +44,7 @@ internal sealed partial class FamiliarSelectionService
         var all=statusRules.Values.Where(r=>r.Spec.ObservedStatus==trigger&&r.Spec.Rule!=FamiliarStatusReactionKind.TransferAtDefeat).OrderBy(r=>r.Signature,StringComparer.Ordinal).ToArray();
         bool originalStatus=false;
         try{originalStatus=all.Length!=0&&benefits.OpeningBuffMatches(original.Holder,trigger,benefits.OpeningBuffVersion(trigger));}
-        catch(Exception e){log("event=familiar.status-source-unavailable status="+trigger+" reason="+e.GetBaseException().Message);}
+        catch(Exception e){Diag.For(log, "familiar.status-source-unavailable")?.Write(("status", trigger), ("reason", e.GetBaseException()));}
         foreach(var owner in fight.Party)
         {
             var baseRows=grants.Where(g=>ReferenceEquals(g.Owner,owner)).ToList();
@@ -137,13 +137,15 @@ internal sealed partial class FamiliarSelectionService
         int total=(int)Math.Min(int.MaxValue,basis+bonus);if(total==0)return;
         string order=work.Base?.Order??work.Order;
         bool given=benefits.DeliverStatus(receiver,work.Status,total,order,work.Version,cap);
-        log("event=familiar.status-gain member="+work.Owner.Member+" order="+work.Order+" original="+order+" status="+work.Status+" basis="+(work.Base?.Amount??0)+
-            " amount="+total+" cap="+cap+" result="+(given?"Ordered":"OriginalUnavailable"));
+        Diag.For(log, "familiar.status-gain")?.Write(
+            ("member", work.Owner.Member), ("order", work.Order), ("original", order),
+            ("status", work.Status), ("basis", (work.Base?.Amount??0)), ("amount", total),
+            ("cap", cap), ("result", (given?"Ordered":"OriginalUnavailable")));
     }
     private void CloseStatusBenefits(ScopeRef scope)
     {
         foreach(var w in pendingStatus.Where(w=>w.Fight.Scope.Equals(scope)).ToArray())
-        {pendingStatus.Remove(w);log("event=familiar.status-pending-closed order="+w.Order+" player="+w.Owner.Member);}
+        {pendingStatus.Remove(w);Diag.For(log, "familiar.status-pending-closed")?.Write(("order", w.Order), ("player", w.Owner.Member));}
         statusRoundClaims.RemoveWhere(k=>k.Scope.Equals(scope));
     }
 }

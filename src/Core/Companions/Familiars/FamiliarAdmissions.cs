@@ -61,7 +61,7 @@ namespace Aura.Core.Companions
         }
         private void Report(string player,string reason)
         {
-            if(warnings.Add(player+"/"+reason))log("event=familiar.choice-unavailable player="+player+" reason="+reason);
+            if(warnings.Add(player+"/"+reason))Diag.For(log, "familiar.choice-unavailable")?.Write(("player", player), ("reason", reason));
         }
         private void Reconcile()
         {

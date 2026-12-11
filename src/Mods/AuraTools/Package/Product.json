@@ -1,12 +1,20 @@
 {
   "schemaVersion": 1,
   "productId": "AuraTools",
-  "productVersion": "0.1.133",
+  "productVersion": "0.1.150",
   "requiredApi": {
-    "minInclusive": "0.1.133",
+    "minInclusive": "0.1.149",
     "maxExclusive": "0.2.0"
   },
   "modules": [
+    {
+      "id": "Bundled.GuiIcons",
+      "assembly": "Runtime/AuraTools.Runtime.dll",
+      "entryType": "AuraTools.Presentation.BundledGuiIcons",
+      "dependsOn": [],
+      "requiredCapabilities": ["Content.Resources", "Presentation.Signals"],
+      "optionalCapabilities": []
+    },
     {
       "id": "Runtime",
       "assembly": "Runtime/AuraTools.Runtime.dll",
@@ -14,6 +22,7 @@
       "dependsOn": [],
       "requiredCapabilities": [
         "Hosting.ModuleLifecycle",
+        "Framework.BusinessCapabilities",
         "Hosting.Diagnostics",
         "State.SystemFiles",
         "Content.Catalog",
@@ -21,6 +30,7 @@
         "Workshop.Works",
         "Settings.Personal",
         "Presentation.Views",
+        "GUI.Components",
         "Presentation.Signals",
         "Presentation.Choices",
         "Rewards.Battle",
@@ -61,20 +71,6 @@
         "Presentation.Signals"
       ],
       "optionalCapabilities": []
-    },
-    {
-      "id": "SpiritTraining",
-      "assembly": "Runtime/AuraTools.Runtime.dll",
-      "entryType": "AuraTools.Presentation.SpiritTrainingPanel",
-      "dependsOn": [],
-      "requiredCapabilities": [
-        "Presentation.Views",
-        "Companions.Collection",
-        "Companions.Training"
-      ],
-      "optionalCapabilities": [
-        "Companions.Ascension"
-      ]
     },
     {
       "id": "Bundled.Skill.official.career_1.careercard_1",
@@ -462,6 +458,17 @@
     }
   ],
   "resources": [
+    {"source": "src/resource/UnityProject/Assets/AuraTools/GUI/Icons/mod-sync.png", "target": "Resources/GUI/Icons/mod-sync.png"},
+    {"source": "src/resource/UnityProject/Assets/AuraTools/GUI/Icons/adventure-archive.png", "target": "Resources/GUI/Icons/adventure-archive.png"},
+    {"source": "src/resource/AuraTools/GUI/Map/vault.png", "target": "Resources/GUI/Icons/vault.png"},
+    {"source": "src/resource/UnityProject/Assets/AuraTools/GUI/Icons/damage-statistics.png", "target": "Resources/GUI/Icons/damage-statistics.png"},
+    {"source": "src/resource/UnityProject/Assets/AuraTools/GUI/Icons/extensions.png", "target": "Resources/GUI/Icons/extensions.png"},
+    {"source": "src/resource/UnityProject/Assets/AuraTools/GUI/Icons/file-logging.png", "target": "Resources/GUI/Icons/file-logging.png"},
+    {"source": "src/resource/UnityProject/Assets/AuraTools/GUI/Icons/gameplay.png", "target": "Resources/GUI/Icons/gameplay.png"},
+    {"source": "src/resource/UnityProject/Assets/AuraTools/GUI/Icons/presentation.png", "target": "Resources/GUI/Icons/presentation.png"},
+    {"source": "src/resource/UnityProject/Assets/AuraTools/GUI/Icons/records.png", "target": "Resources/GUI/Icons/records.png"},
+    {"source": "src/resource/UnityProject/Assets/AuraTools/GUI/Icons/starter-deck.png", "target": "Resources/GUI/Icons/starter-deck.png"},
+    {"source": "src/resource/Core/GUI/Bundles/librarysearch.bundle", "target": "Resources/GUI/librarysearch.bundle"},
     {
       "source": "src/resource/AuraTools/Resources/Media/Audio/battle_bgm.mp3",
       "target": "Resources/Media/Audio/battle_bgm.mp3"

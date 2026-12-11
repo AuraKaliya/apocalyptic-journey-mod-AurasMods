@@ -89,6 +89,7 @@ public sealed class TrainedFamiliar
     public int Aptitude {get;}
     public int Rebirths {get;}
     public IReadOnlyList<FamiliarBlessingOption> Blessings {get;}
+    public string? PendingUnavailable {get;internal set;}
     public FamiliarGrowthChoice? Pending {get;}
     internal TrainedFamiliar(string partner,string name,int level,int experience,int needed,int aptitude,int rebirths,IEnumerable<FamiliarBlessingOption> blessings,FamiliarGrowthChoice? pending)
     {Partner=partner;Name=name;Level=level;Experience=experience;ExperienceNeeded=needed;Aptitude=aptitude;Rebirths=rebirths;Blessings=Array.AsReadOnly(blessings.ToArray());Pending=pending;}
@@ -104,6 +105,12 @@ public sealed class FamiliarRosterSnapshot
 }
 
 /// <summary>Manages only the authenticated player's persistent roster. The adventure selection and traits are frozen for the original run.</summary>
+/// <summary>Open the local management page with a previously displayed roster member selected.</summary>
+public interface IFamiliarManagementApi
+{
+    Result<Unit> OpenManagement(ScopeRef scope,string plan,string partner);
+}
+
 public interface IFamiliarTrainingApi
 {
     Result<Revision> RegisterHitBenefit(FamiliarHitRule rule);

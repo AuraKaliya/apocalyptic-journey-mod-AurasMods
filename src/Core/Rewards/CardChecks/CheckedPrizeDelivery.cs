@@ -100,7 +100,7 @@ internal sealed partial class CheckedCardRewardService
                 p.InventoryBefore=InventoryShape(role,o);p.State="GrantStarted";CheckedRewardJournal.Save(root,p);
                 try{if(o.VictoryBlessing)GrantOriginalBlessing(o,p,role,actual);else GrantRelic.Invoke(null,new object[]{actual});}
                 catch(Exception error)when(NativePrizeAsset.Locate(role,o.AssetType,o.Draw.Asset,o.Draw.Relic)!=null)
-                {log("event=prize.listener-failed operation="+o.Id+" reason="+error.GetBaseException().Message);}
+                {Diag.For(log, "prize.listener-failed")?.Write(("operation", o.Id), ("reason", error.GetBaseException()));}
                 if(!ReferenceEquals(role,RoleTable.Instance)||role.Id!=o.Actor)throw new InvalidDataException("原持有人在入库时已离开。");
                 location=NativePrizeAsset.Locate(role,o.AssetType,o.Draw.Asset,o.Draw.Relic);
             }

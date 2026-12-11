@@ -40,7 +40,7 @@ namespace Aura.Core.Presentation
             request=loading;
             yield return loading.SendWebRequest();
             if(request!=loading)yield break;
-            if(loading.result!=UnityWebRequest.Result.Success)log("event=view.media-unavailable reason="+loading.error);
+            if(loading.result!=UnityWebRequest.Result.Success)Diag.For(log, "view.media-unavailable")?.Write(("reason", loading.error));
             else if(stillBound())
             {
                 if(kind==ComponentKind.Image)

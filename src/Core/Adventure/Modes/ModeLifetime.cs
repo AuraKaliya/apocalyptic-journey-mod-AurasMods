@@ -27,9 +27,9 @@ namespace Aura.Core.Adventure.Modes
         internal bool Owns(ModeLifetime life)=>life.Epoch==modeEpoch&&!Leaving&&
             (!life.Lobby.HasValue||scopes.IsLive(life.Lobby.Value))&&(!life.Adventure.HasValue||scopes.IsLive(life.Adventure.Value));
         private bool HasRemoteMode=>!Leaving&&transport?.CurrentMembership.Connected==true&&replicaRoom==transport.CurrentMembership.RoomId&&
-            !string.IsNullOrEmpty(replicaMode)&&((replicaLobby.HasValue&&scopes.IsLive(replicaLobby.Value))||
+            !string.IsNullOrEmpty(replicaIdentity.Mode)&&((replicaLobby.HasValue&&scopes.IsLive(replicaLobby.Value))||
             (replicaAdventure.HasValue&&scopes.IsLive(replicaAdventure.Value)));
-        private void ClearReplica(){ClearOrdinaryRoom();replicaMode="";replicaSave="";replicaRoom="";replicaLobby=null;replicaAdventure=null;}
+        private void ClearReplica(){ClearOrdinaryRoom();replicaIdentity=default;replicaSave="";replicaRoom="";replicaLobby=null;replicaAdventure=null;}
         internal void LeavingRoom()
         {
             leavingLobby=LiveScope(ScopeKind.Lobby);leavingAdventure=LiveScope(ScopeKind.Adventure);
@@ -49,19 +49,19 @@ namespace Aura.Core.Adventure.Modes
             if(change.Kind!=ScopeChangeKind.Opened||change.Scope.Kind!=ScopeKind.Adventure)return;
             if(!Leaving)native?.ScopeOpened();
         }
-        private bool BindRemote(ScopeRef scope,string mode,string save)
+        private bool BindRemote(ScopeRef scope,NativeModes.SaveIdentityResult identity,string save)
         {
             var membership=transport?.CurrentMembership;
             if(membership==null||!membership.Connected||membership.IsHost||!scopes.IsLive(scope)||
-                scope.Kind!=ScopeKind.Lobby&&scope.Kind!=ScopeKind.Adventure||string.IsNullOrWhiteSpace(mode)||string.IsNullOrWhiteSpace(save))return false;
+                scope.Kind!=ScopeKind.Lobby&&scope.Kind!=ScopeKind.Adventure||string.IsNullOrWhiteSpace(identity.Mode)||string.IsNullOrWhiteSpace(save))return false;
             if(Leaving)
             {
                 if(scope.Kind!=ScopeKind.Adventure||leavingAdventure.Equals(scope)||!leavingAdventure.HasValue||scopes.IsLive(leavingAdventure.Value))return false;
                 NewSelection();
             }
-            if(replicaMode!=mode||replicaSave!=save||replicaRoom!=membership.RoomId)
+            if(!replicaIdentity.Equals(identity)||replicaSave!=save||replicaRoom!=membership.RoomId)
             {modeEpoch++;native?.ReleaseDispatcher();replicaLobby=null;replicaAdventure=null;}
-            replicaMode=mode;replicaSave=save;replicaRoom=membership.RoomId;
+            replicaIdentity=identity;replicaSave=save;replicaRoom=membership.RoomId;
             if(scope.Kind==ScopeKind.Lobby)replicaLobby=scope;else replicaAdventure=scope;
             return true;
         }

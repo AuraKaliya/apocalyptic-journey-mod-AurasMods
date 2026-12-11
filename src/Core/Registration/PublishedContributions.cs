@@ -41,15 +41,15 @@ namespace Aura.Core.Registration
                 if (!current.Holds(access))
                 {
                     published[point.Id] = new PublishedPoint(point, current.Holders.Concat(new[] { access }), current.Handle, version);
-                    catalogRevision++;
+                    InvalidateCatalog();
                 }
                 return Result<RegistrationHandle>.Success(current.Handle);
             }
             var handle = new RegistrationHandle(access.Provider, access.Module, RegistrationKind.ContributionPoint,
                 point.LocalId, access.Runtime, new Revision(1), new object());
             published.Add(point.Id, new PublishedPoint(point, new[] { access }, handle, version));
-            catalogRevision++;
-            WriteLog("event=registration.point-published provider=" + access.Provider + " point=" + point.Id + " version=" + version);
+            InvalidateCatalog();
+            Diag.For(log, "registration.point-published")?.Write(("provider", access.Provider), ("point", point.Id), ("version", version));
             return Result<RegistrationHandle>.Success(handle);
         }
 
@@ -81,8 +81,8 @@ namespace Aura.Core.Registration
             var next = new RegistrationHandle(access.Provider, access.Module, handle.Kind, handle.LocalId, handle.Scope,
                 new Revision(expected.Value + 1), handle.Lease);
             published[prior.Point.Id] = new PublishedPoint(prior.Point, prior.Holders, next, version);
-            catalogRevision++;
-            WriteLog("event=registration.point-updated provider=" + access.Provider + " point=" + prior.Point.Id + " version=" + version);
+            InvalidateCatalog();
+            Diag.For(log, "registration.point-updated")?.Write(("provider", access.Provider), ("point", prior.Point.Id), ("version", version));
             return Result<RegistrationHandle>.Success(next);
         }
 
@@ -91,18 +91,18 @@ namespace Aura.Core.Registration
             var remaining = point.Holders.Where(h => !ReferenceEquals(h, access)).ToArray();
             if (remaining.Length == 0) { Withdraw(point); return; }
             published[point.Point.Id] = new PublishedPoint(point.Point, remaining, point.Handle, point.Version);
-            catalogRevision++;
+            InvalidateCatalog();
         }
 
         private void Withdraw(PublishedPoint point)
         {
             published.Remove(point.Point.Id);
-            catalogRevision++;
+            InvalidateCatalog();
             // A newly published symbol receives a new lease and may have a different schema.
             // Captured operations retain the old declarations as long as the owner remains live.
             RemoveWhere(entry => entry.Point?.Id == point.Point.Id);
             foreach (var key in exclusive.Keys.Where(k => k.Point == point.Point.Id).ToArray()) exclusive.Remove(key);
-            WriteLog("event=registration.point-withdrawn provider=" + point.Handle.Provider + " point=" + point.Point.Id);
+            Diag.For(log, "registration.point-withdrawn")?.Write(("provider", point.Handle.Provider), ("point", point.Point.Id));
         }
 
         private Result<T> Query<T>(SessionAccess access, ContributionPoint point, ScopeRef scope, string source,

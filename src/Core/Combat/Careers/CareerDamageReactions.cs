@@ -86,7 +86,7 @@ namespace Aura.Core.Combat.Careers
                 }
                 if(recipients.Count>0)pendingDividends[fact]=recipients;
             }
-            catch(Exception error){log("event=career.dividend-input-unavailable operation="+fact.Operation.Value+" reason="+error.GetBaseException().Message);}
+            catch(Exception error){Diag.For(log, "career.dividend-input-unavailable")?.Write(("operation", fact.Operation.Value), ("reason", error.GetBaseException()));}
         }
 
         private void SettleDividends(CombatSettlement fact,CombatHostUnit after)
@@ -112,10 +112,14 @@ namespace Aura.Core.Combat.Careers
                     {
                         int before=recipient.Body.Defend;
                         recipient.Body.Defend=(int)Math.Min(int.MaxValue,(long)before+amount);
-                        log("event=career.dividend-shield operation="+fact.Operation.Value+" step="+fact.Step.Value+" member="+recipient.Member+" actual="+(recipient.Body.Defend-before));
+                        Diag.For(log, "career.dividend-shield")?.Write(
+                            ("operation", fact.Operation.Value), ("step", fact.Step.Value), ("member", recipient.Member),
+                            ("actual", (recipient.Body.Defend-before)));
                     }
                 }
-                catch(Exception error){log("event=career.dividend-unresolved operation="+fact.Operation.Value+" step="+fact.Step.Value+" member="+recipient.Member+" reason="+error.GetBaseException().Message);}
+                catch(Exception error){Diag.For(log, "career.dividend-unresolved")?.Write(
+                    ("operation", fact.Operation.Value), ("step", fact.Step.Value), ("member", recipient.Member),
+                    ("reason", error.GetBaseException()));}
             }
         }
 
@@ -142,7 +146,8 @@ namespace Aura.Core.Combat.Careers
             foreach(var key in waitingForOwner.Keys.Where(k=>k.Battle.Equals(scope)).ToArray())
             {
                 waitingForOwner.Remove(key);
-                log("event=career.dividend-unresolved operation="+key.Operation+" step="+key.Step+" reason=original-companion-slot-unconfirmed");
+                Diag.For(log, "career.dividend-unresolved")?.Write(
+                    ("operation", key.Operation), ("step", key.Step), ("reason", "original-companion-slot-unconfirmed"));
             }
             foreach(var pending in pendingDividends.Keys.Where(k=>k.Target.Battle.Equals(scope)).ToArray())pendingDividends.Remove(pending);
         }

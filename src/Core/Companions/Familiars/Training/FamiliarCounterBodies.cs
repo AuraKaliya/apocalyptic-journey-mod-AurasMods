@@ -99,7 +99,7 @@ internal sealed partial class FamiliarSelectionService
             if(controllers.OriginalFamiliarEncounter(scope,fight.Save)!=r.Encounter||!fight.Original.statuses.TryGetValue(r.Player,out var body)||
                 body==null||body.CurHp<=0||!ReferenceEquals(body,saved.Body)||!ReferenceEquals(body.fatherObject,saved.Parent)||!Signed(r.StatusSource))
             {
-                waitingCounterStatus.Remove(item.Key);log("event=familiar.counter-status-unavailable order="+r.Id+" reason=OriginalBodyOrStatusEnded");continue;
+                waitingCounterStatus.Remove(item.Key);Diag.For(log, "familiar.counter-status-unavailable")?.Write(("order", r.Id), ("reason", "OriginalBodyOrStatusEnded"));continue;
             }
             string source=CounterActor(scope,body);if(source.Length==0)continue;
             var m=network.CurrentMembership;displayCounters[item.Key]=new CounterDisplay{Order=r.Id,Sequence=r.Sequence,Owner=r.Player,Room=m.RoomId,Members=m.Generation,
@@ -143,7 +143,7 @@ internal sealed partial class FamiliarSelectionService
             var w=item.Value;var m=network.CurrentMembership;
             if(m.RoomId!=w.Room||m.Generation!=w.Members){shownCounterStatus.Add(item.Key);continue;}
             string source=CounterActor(b,me);if(source.Length==0)continue;
-            if(source!=w.Source){shownCounterStatus.Add(item.Key);log("event=familiar.counter-status-unavailable order="+w.Order+" reason=OriginalBodyEnded");continue;}
+            if(source!=w.Source){shownCounterStatus.Add(item.Key);Diag.For(log, "familiar.counter-status-unavailable")?.Write(("order", w.Order), ("reason", "OriginalBodyEnded"));continue;}
             var text=RawCounter(role,CounterMarker(w.Field));if(text==null)continue;
             var mark=JsonConvert.DeserializeObject<CounterHead>(text);
             if(mark==null||mark.Owner!=role.Id||mark.Field!=w.Field||mark.Sequence<w.Sequence||
@@ -154,7 +154,7 @@ internal sealed partial class FamiliarSelectionService
     }
     private void SetCounterBuff(StatusManager me,string status,string version,int desired,string order)
     {
-        if(!benefits.OpeningBuffMatches(me,status,version)){log("event=familiar.counter-status-unavailable order="+order+" reason=OriginalStatusSource");return;}
+        if(!benefits.OpeningBuffMatches(me,status,version)){Diag.For(log, "familiar.counter-status-unavailable")?.Write(("order", order), ("reason", "OriginalStatusSource"));return;}
         var previous=me.GetBuff(status)?.buffConfig;int before=previous?.Level??0;
         try
         {
@@ -163,6 +163,8 @@ internal sealed partial class FamiliarSelectionService
             else if(previous==null)me.AddBuff(status,desired);
             else previous.Level=desired;
         }
-        finally{log("event=familiar.counter-status order="+order+" owner="+me.InstanceId+" status="+status+" requested="+desired+" before="+before+" actual="+(me.GetBuff(status)?.buffConfig.Level??0));}
+        finally{Diag.For(log, "familiar.counter-status")?.Write(
+            ("order", order), ("owner", me.InstanceId), ("status", status),
+            ("requested", desired), ("before", before), ("actual", (me.GetBuff(status)?.buffConfig.Level??0)));}
     }
 }

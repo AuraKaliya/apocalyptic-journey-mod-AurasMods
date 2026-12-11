@@ -73,28 +73,48 @@ namespace Aura.Core.Settings
         }
         private void AcceptProjection(ScopeRef scope,IReadOnlyDictionary<string,string?> rows)
         {
-            if(network?.CurrentMembership.Connected!=true||network.CurrentMembership.IsHost||scopes.IsAuthority||!scopes.IsLive(scope))return;
+            string? batch=network?.ActiveProjectionBatch;
+            void Reject(CoreErrorCode code) => Diag.For(log,"settings.shared.rejected")?.Write(("scope",scope.InstanceId),
+                ("batch",batch),("rejected",rows.Count),("code",code));
+            if(network?.CurrentMembership.Connected!=true||network.CurrentMembership.IsHost||scopes.IsAuthority||!scopes.IsLive(scope))
+            { Reject(CoreErrorCode.ScopeClosed);return; }
             if(!shared.TryGetValue(scope,out var previous))previous=Empty();
             var body=(JObject)previous.DeepClone();
             var values=(JObject)body["values"]!;var versions=(JObject)body["versions"]!;
-            foreach(var row in rows)
+            int applied=0,stale=0;
+            try
             {
-                string key=row.Key;if(!Qualified(key))return;
-                if(row.Value==null){values.Remove(key);versions.Remove(key);continue;}
-                var item=OperationJournal.Parse(row.Value) as JObject;
-                if(item?["revision"]?.Type!=JTokenType.Integer||item["entry"]==null)return;
-                long version=(long)item["revision"]!;
-                if(version<1)return;
-                if(version<Version(body,key))continue;
-                var entry=item["entry"] as JObject;
-                if(entry==null&&item["entry"]!.Type!=JTokenType.Null || entry!=null&&(
-                    (int?)entry["writer"]!=(int)SettingWriter.Host||(bool?)entry["visible"]!=true||
-                    entry["title"]?.Type!=JTokenType.String||entry["value"]==null))return;
-                if(entry==null)values.Remove(key);else values[key]=entry.DeepClone();
-                versions[key]=version;
+                foreach(var row in rows)
+                {
+                    string key=row.Key;
+                    if(!Qualified(key)){Reject(CoreErrorCode.InvalidInput);return;}
+                    if(row.Value==null)
+                    {
+                        bool removed=values.Remove(key);
+                        if(versions.Remove(key)||removed)applied++;
+                        continue;
+                    }
+                    var item=OperationJournal.Parse(row.Value) as JObject;
+                    if(item?["revision"]?.Type!=JTokenType.Integer||item["entry"]==null){Reject(CoreErrorCode.InvalidInput);return;}
+                    long version=(long)item["revision"]!;
+                    if(version<1){Reject(CoreErrorCode.InvalidInput);return;}
+                    if(version<Version(body,key)){stale++;continue;}
+                    var entry=item["entry"] as JObject;
+                    if(entry==null&&item["entry"]!.Type!=JTokenType.Null || entry!=null&&(
+                        (int?)entry["writer"]!=(int)SettingWriter.Host||(bool?)entry["visible"]!=true||
+                        entry["title"]?.Type!=JTokenType.String||entry["value"]==null)){Reject(CoreErrorCode.InvalidInput);return;}
+                    if(version!=Version(body,key)||!JToken.DeepEquals(entry,values[key]))applied++;
+                    if(entry==null)values.Remove(key);else values[key]=entry.DeepClone();
+                    versions[key]=version;
+                }
             }
+            catch(Exception){Reject(CoreErrorCode.InvalidInput);throw;}
+            if(stale>0)Diag.For(log,"settings.shared.stale")?.Write(("scope",scope.InstanceId),("batch",batch),
+                ("stale",stale),("code",CoreErrorCode.StaleRevision));
             if(JToken.DeepEquals(body,previous))return;
             shared[scope]=body;
+            Diag.For(log,"settings.shared.applied")?.Write(("scope",scope.InstanceId),("batch",batch),
+                ("count",applied),("stale",stale),("unchanged",rows.Count-applied-stale));
             Changed?.Invoke();
         }
         internal sealed class SharedPatch
@@ -136,6 +156,7 @@ namespace Aura.Core.Settings
             {
                 var changed=Stage(write,action.Payload.Fields.Select(f=>new Change(f.Key,new Revision(f.Revision),f.Json)).ToArray());
                 if(!changed.IsSuccess)return Result<string>.Failure(changed.Error);
+                Diag.For(service.log,"settings.shared.staged")?.Write(("operation",write.Operation),("scope",action.Scope.InstanceId),("count",action.Payload.Fields.Length));
                 var rows=new JArray();
                 var draft=service.drafts[(write.Operation,SettingWriter.Host)].Body;
                 foreach(var field in action.Payload.Fields)
@@ -166,6 +187,9 @@ namespace Aura.Core.Settings
                 }
                 var commands=networkApi??=service.network.Bind(access);
                 string room=service.network.CurrentMembership.RoomId;
+                using var correlation=Diag.Owner(service.log)?.Correlate(intentId);
+                Diag.For(service.log,"settings.shared.requested")?.Write(("provider",access.Provider),("module",access.Module),
+                    ("intent",intentId),("scope",frozen.Scope.InstanceId),("count",patch.Count));
                 var sent=commands.SubmitNetworkAction(new NetworkActionRequest<SharedPatch>(SystemProvider+"/ApplyPreset."+frozen.Scope.Kind,1,
                     frozen.Scope,intentId,new SharedPatch{Fields=patch.ToArray()}));
                 if(!sent.IsSuccess)return sent;

@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "productId": "Terrias",
-  "productVersion": "0.1.133",
+  "productVersion": "0.1.150",
   "requiredApi": {
-    "minInclusive": "0.1.133",
+    "minInclusive": "0.1.150",
     "maxExclusive": "0.2.0"
   },
   "modules": [
@@ -14,6 +14,7 @@
       "dependsOn": [],
       "requiredCapabilities": [
         "Hosting.ModuleLifecycle",
+        "Framework.BusinessCapabilities",
         "State.SystemFiles",
         "Content.Catalog",
         "Content.CareerRules",
@@ -31,6 +32,9 @@
         "Presentation.Choices",
         "Registration.BusinessHooks",
         "Presentation.Views",
+        "GUI.Components",
+        "Presentation.LibraryArchives",
+        "Companions.Index",
         "Combat.BattleFields",
         "Adventure.CardWalletRewards",
         "Adventure.CareerProgression",
@@ -46,9 +50,10 @@
         "Companions.EquipmentDraw",
         "Companions.IntentCatalog",
         "Companions.Training",
+        "Companions.Ascension",
         "Companions.RosterBootstrap"
       ],
-      "optionalCapabilities": []
+      "optionalCapabilities": ["Adventure.Modes"]
     },
     {
       "id": "SolarMemory",
@@ -66,21 +71,17 @@
       "optionalCapabilities": []
     },
     {
-      "id": "EndlessAbyss",
+      "id": "MapIcons",
       "assembly": "Runtime/Terrias.Runtime.dll",
-      "entryType": "Terrias.Adventure.EndlessAbyssModule",
+      "entryType": "Terrias.Presentation.MapIcons",
       "dependsOn": [],
-      "requiredCapabilities": [
-        "Hosting.ModuleLifecycle",
-        "Hosting.Scopes",
-        "Adventure.Modes"
-      ],
+      "requiredCapabilities": ["Hosting.ModuleLifecycle","Content.Resources"],
       "optionalCapabilities": []
     },
     {
-      "id": "EndlessSea",
+      "id": "EndlessAbyss",
       "assembly": "Runtime/Terrias.Runtime.dll",
-      "entryType": "Terrias.Adventure.EndlessSeaModule",
+      "entryType": "Terrias.Adventure.EndlessAbyssModule",
       "dependsOn": [],
       "requiredCapabilities": [
         "Hosting.ModuleLifecycle",
@@ -99,8 +100,7 @@
         "Hosting.Scopes",
         "Content.Catalog",
         "Content.Resources",
-        "Presentation.Views",
-        "Presentation.Choices"
+        "Presentation.LibraryArchives"
       ],
       "optionalCapabilities": []
     },
@@ -275,7 +275,6 @@
         "Hosting.ModuleLifecycle",
         "Content.Resources",
         "Settings.Personal",
-        "Presentation.Views",
         "Presentation.Signals"
       ],
       "optionalCapabilities": []
@@ -300,13 +299,15 @@
       "requiredCapabilities": [
         "Hosting.ModuleLifecycle",
         "Settings.Personal",
-        "Presentation.Views",
         "Presentation.Signals"
       ],
       "optionalCapabilities": []
     }
   ],
   "resources": [
+    {"source": "src/resource/Core/GUI/Bundles/librarysearch.bundle", "target": "Resources/GUI/librarysearch.bundle"},
+    {"source": "src/resource/Terrias/GUI/Bundles/spiritarchive.bundle", "target": "Resources/GUI/spiritarchive.bundle"},
+    {"source": "src/resource/UnityProject/Assets/Terrias/GUI/LibraryBook/Sprites/SpiritPocket.png", "target": "Resources/GUI/SpiritPocket.png"},
     {"source": "src/resource/Terrias/Data/Blessing/terrias.csv", "target": "Data/Blessing/terrias.csv"},
     {"source": "src/resource/Terrias/Data/Card/loneer.csv", "target": "Data/Card/loneer.csv"},
     {"source": "src/resource/Terrias/Data/Career/loneer.csv", "target": "Data/Career/loneer.csv"},
@@ -628,6 +629,11 @@
     {"source": "src/resource/Terrias/ModResource/Images/Card/Terrias/radiant_oath.png", "target": "ModResource/Images/Card/Terrias/radiant_oath.png"},
     {"source": "src/resource/Terrias/ModResource/Images/Card/Terrias/scorching_canopy_card.png", "target": "ModResource/Images/Card/Terrias/scorching_canopy_card.png"},
     {"source": "src/resource/Terrias/ModResource/Images/Card/Terrias/solar_eclipse.png", "target": "ModResource/Images/Card/Terrias/solar_eclipse.png"},
+    {"source": "src/resource/Terrias/ModResource/Images/MapNode/DimensionShop.png", "target": "ModResource/Images/MapNode/DimensionShop.png"},
+    {"source": "src/resource/Terrias/GUI/Battle/moon-crystal.png", "target": "Resources/GUI/Battle/moon-crystal.png"},
+    {"source": "src/resource/Terrias/GUI/Map/spirit.png", "target": "Resources/GUI/Map/spirit.png"},
+    {"source": "src/resource/Terrias/GUI/Map/evacuate.png", "target": "Resources/GUI/Map/evacuate.png"},
+    {"source": "src/resource/UnityProject/Assets/Terrias/GUI/LibraryBook/Sprites/FamiliarSeal.png", "target": "Resources/GUI/Map/familiar.png"},
     {"source": "src/resource/Terrias/ModResource/Images/CardPack/more_dimensions.png", "target": "ModResource/Images/CardPack/more_dimensions.png"},
     {"source": "src/resource/Terrias/ModResource/Images/Card/MoreDimension/fate_star.png", "target": "ModResource/Images/Card/MoreDimension/fate_star.png"},
     {"source": "src/resource/Terrias/ModResource/Images/Card/MoreDimension/help_me.png", "target": "ModResource/Images/Card/MoreDimension/help_me.png"},
@@ -725,7 +731,7 @@
     {"source": "src/resource/Terrias/ModResource/Images/Character/Loneer1.png", "target": "ModResource/Images/Character/Loneer1.png"},
     {"source": "src/resource/Terrias/ModResource/Images/Character/Olimya1.png", "target": "ModResource/Images/Character/Olimya1.png"},
     {"source": "src/resource/Terrias/ModResource/Images/Character/WuNa1.png", "target": "ModResource/Images/Character/WuNa1.png"},
-    {"source": "src/resource/Terrias/Archive/witches.json", "target": "Resources/Archive/witches.json"},
+    {"source": "src/resource/Terrias/Archive/witches.json", "target": "Resources/Archive/witches.json", "registeredBy": "WitchArchive"},
     {"source": "src/resource/Terrias/ModResource/Images/Card/ThousandSelves/initial.png", "target": "ModResource/Images/Card/ThousandSelves/initial.png"},
     {"source": "src/resource/Terrias/ModResource/Images/Card/ThousandSelves/trace.png", "target": "ModResource/Images/Card/ThousandSelves/trace.png"},
     {"source": "src/resource/Terrias/ModResource/Images/Card/ThousandSelves/smile.png", "target": "ModResource/Images/Card/ThousandSelves/smile.png"},
@@ -783,7 +789,7 @@
     {"source": "src/resource/Terrias/Resources/Media/Modes/endless_sea_title_c.png", "target": "Resources/Media/Modes/endless_sea_title_c.png"},
     {"source": "src/resource/Terrias/Resources/Media/Modes/endless_sea_title_h.png", "target": "Resources/Media/Modes/endless_sea_title_h.png"},
     {"source": "src/resource/Terrias/ModResource/Images/Buff/Terrias/moonlight.png", "target": "ModResource/Images/Buff/Terrias/moonlight.png"},
-    {"source": "src/resource/Terrias/Resources/Familiars/Growth.json", "target": "Resources/Familiars/Growth.json"},
+    {"source": "src/resource/Terrias/Resources/Familiars/Growth.json", "target": "Resources/Familiars/Growth.json", "registeredBy": "Runtime"},
     {"source": "src/resource/Terrias/Resources/Companions/Art/gladiators-finale.flower.png", "target": "Resources/Companions/Art/gladiators-finale.flower.png"},
     {"source": "src/resource/Terrias/Resources/Companions/Art/gladiators-finale.plume.png", "target": "Resources/Companions/Art/gladiators-finale.plume.png"},
     {"source": "src/resource/Terrias/Resources/Companions/Art/gladiators-finale.sands.png", "target": "Resources/Companions/Art/gladiators-finale.sands.png"},
@@ -844,22 +850,22 @@
     {"source": "src/resource/Terrias/Resources/Companions/Art/viridescent-venerer.sands.png", "target": "Resources/Companions/Art/viridescent-venerer.sands.png"},
     {"source": "src/resource/Terrias/Resources/Companions/Art/viridescent-venerer.goblet.png", "target": "Resources/Companions/Art/viridescent-venerer.goblet.png"},
     {"source": "src/resource/Terrias/Resources/Companions/Art/viridescent-venerer.circlet.png", "target": "Resources/Companions/Art/viridescent-venerer.circlet.png"},
-    {"source": "src/resource/Terrias/Resources/Companions/spirit-artifacts.json", "target": "Resources/Companions/spirit-artifacts.json"},
+    {"source": "src/resource/Terrias/Resources/Companions/spirit-artifacts.json", "target": "Resources/Companions/spirit-artifacts.json", "registeredBy": "Runtime"},
     {"source": "src/resource/Terrias/ModResource/Images/Buff/Terrias/afterglow_omen.png", "target": "ModResource/Images/Buff/Terrias/afterglow_omen.png"},
     {"source": "src/resource/Terrias/Resources/Media/Scenery/scorching_canopy.png", "target": "Resources/Media/Scenery/scorching_canopy.png"},
     {"source": "src/resource/Terrias/Resources/Media/Scenery/samsara_garden.png", "target": "Resources/Media/Scenery/samsara_garden.png"},
     {"source": "src/resource/Terrias/Resources/Media/Scenery/moon_domain.png", "target": "Resources/Media/Scenery/moon_domain.png"},
-    {"source": "src/resource/Terrias/Resources/Companions/spirit-intents.json", "target": "Resources/Companions/spirit-intents.json"},
-    {"source": "src/resource/Terrias/Resources/Companions/projection-intents.json", "target": "Resources/Companions/projection-intents.json"},
+    {"source": "src/resource/Terrias/Resources/Companions/spirit-intents.json", "target": "Resources/Companions/spirit-intents.json", "registeredBy": "Runtime"},
+    {"source": "src/resource/Terrias/Resources/Companions/projection-intents.json", "target": "Resources/Companions/projection-intents.json", "registeredBy": "Runtime"},
     {"source": "src/resource/Terrias/ModResource/Images/Buff/Terrias/huanghun_2.png", "target": "ModResource/Images/Buff/Terrias/huanghun_2.png"},
     {"source": "src/resource/Terrias/ModResource/Images/Buff/Terrias/huanghun_3.png", "target": "ModResource/Images/Buff/Terrias/huanghun_3.png"},
     {"source": "src/resource/Terrias/ModResource/Images/Buff/Terrias/huanghun_4.png", "target": "ModResource/Images/Buff/Terrias/huanghun_4.png"},
     {"source": "src/resource/Terrias/ModResource/Images/Buff/Loneer/renkui_2.png", "target": "ModResource/Images/Buff/Loneer/renkui_2.png"},
     {"source": "src/resource/Terrias/ModResource/Images/Buff/Loneer/renkui_3.png", "target": "ModResource/Images/Buff/Loneer/renkui_3.png"},
     {"source": "src/resource/Terrias/ModResource/Images/Buff/Loneer/renkui_4.png", "target": "ModResource/Images/Buff/Loneer/renkui_4.png"},
-    {"source": "src/resource/Terrias/Resources/Companions/spirit-training.json", "target": "Resources/Companions/spirit-training.json"},
-    {"source": "src/resource/Terrias/Resources/Companions/spirit-elements.json", "target": "Resources/Companions/spirit-elements.json"},
-    {"source": "src/resource/Terrias/Resources/Companions/spirit-reactions.json", "target": "Resources/Companions/spirit-reactions.json"},
+    {"source": "src/resource/Terrias/Resources/Companions/spirit-training.json", "target": "Resources/Companions/spirit-training.json", "registeredBy": "Runtime"},
+    {"source": "src/resource/Terrias/Resources/Companions/spirit-elements.json", "target": "Resources/Companions/spirit-elements.json", "registeredBy": "Runtime"},
+    {"source": "src/resource/Terrias/Resources/Companions/spirit-reactions.json", "target": "Resources/Companions/spirit-reactions.json", "registeredBy": "Runtime"},
     {"source": "src/resource/Terrias/Configuration.json", "target": "Configuration.json"},
     {"source": "src/resource/Terrias/Resources/Media/RoleVisuals/terrias_visuals", "target": "Resources/Media/RoleVisuals/terrias_visuals"},
     {"source": "src/resource/Terrias/Resources/Media/RoleVisuals/WunaOrbitTrailMask.png", "target": "Resources/Media/RoleVisuals/WunaOrbitTrailMask.png"},

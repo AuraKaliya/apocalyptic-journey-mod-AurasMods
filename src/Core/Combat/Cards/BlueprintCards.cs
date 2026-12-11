@@ -66,9 +66,13 @@ internal sealed partial class CombatCardService
         var operation=new OperationId("work/"+activation+"/"+step);
         var policy=Effective(battle.Value,board,operation,request,new OverflowPolicy());
         if(!policy.IsSuccess)throw new InvalidOperationException(policy.Error.Message);
+        if(board.Vacancies==0 && NeedsIssuer(policy.Value))
+            throw new InvalidOperationException("蓝图入手需要明确的替换目标。");
         var applied=ExecuteLine(battle.Value,board,operation,0,request,policy.Value);
         battle.Value.Entries[operation]=new HandEntryReceipt(operation,new[]{applied});
-        Log("event=work.card-entry operation="+operation+" card="+card+" from="+source+" result="+applied.Outcome+" destination="+applied.Destination);
+        Diag.For(Log, "work.card-entry")?.Write(
+            ("operation", operation), ("card", card), ("from", source),
+            ("result", applied.Outcome), ("destination", applied.Destination));
         if(applied.Outcome is HandOutcome.Rejected or HandOutcome.Cancelled or HandOutcome.NeedsReconciliation)
             throw new InvalidOperationException(applied.Reason);
         return operation;

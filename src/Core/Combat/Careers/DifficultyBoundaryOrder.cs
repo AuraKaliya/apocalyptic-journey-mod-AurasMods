@@ -57,7 +57,7 @@ internal sealed partial class CareerRuleService
     {
         string message=error.GetBaseException().Message;
         if(boundaryIssues.TryGetValue(key,out var old)&&old==message)return;
-        boundaryIssues[key]=message;log("event=difficulty.boundary-unavailable operation="+key+" reason="+message);
+        boundaryIssues[key]=message;Diag.For(log, "difficulty.boundary-unavailable")?.Write(("operation", key), ("reason", message));
     }
     private static string[] BoundaryTags(DataConfig card)=>ExpeditionGrant.Tags(card);
     private static bool HasBoundaryTag(DataConfig card,string tag)=>BoundaryTags(card).Contains(tag,StringComparer.Ordinal)||

@@ -16,7 +16,7 @@ namespace Aura.Core.Api.Records
 
     public enum RecordGapKind { State, RoundStart, Attribution, Random, Rules, Audio, Visual, Storage }
     public enum ContributionGroup { Player, Executor, Source, DamageType, Round, Battle }
-    public enum RecordObservationKind { PersonalDraw, ReplicaEffect, MediaCue, CardRejected, PhysicalCardPlay, NativeScene, AdventureJournal }
+    public enum RecordObservationKind { PersonalDraw, ReplicaEffect, MediaCue, CardRejected, PhysicalCardPlay, NativeScene, AdventureJournal, BattlePresentation, Decision, RecordingPolicy, CompanionChange, ShieldClaim, CardSelection }
 
     /// <summary>A local perspective of one adventure, including its separate battle instances across saves.</summary>
     public sealed class RecordInfo
@@ -25,6 +25,8 @@ namespace Aura.Core.Api.Records
         public string AdventureId { get; internal set; } = "";
         public string Name { get; internal set; } = "";
         public string Perspective { get; internal set; } = "";
+        public string Mode {get;internal set;}="";
+        public string Role {get;internal set;}="";
         public string GameBuild { get; internal set; } = "";
         public string CoreVersion { get; internal set; } = "";
         public string RulesVersion { get; internal set; } = "";
@@ -151,6 +153,10 @@ namespace Aura.Core.Api.Records
     /// <summary>A private local observation anchored after the last authority sequence known at observation time.</summary>
     public sealed class RecordObservation
     {
+        public string? SelectedDefinitions {get;internal set;}
+        public string? OriginalOwner {get;internal set;}
+        public string? Controller {get;internal set;}
+        public string? Executor {get;internal set;}
         public AdventureJournalEntry? Journey {get;internal set;}
         public RecordedNativeScene? Scene {get;internal set;}
         public string? CardInstance { get; internal set; }
@@ -273,6 +279,10 @@ namespace Aura.Core.Api.Records
         {Team=team;Opening=opening;Unattributed=unattributed;Unverified=unverified;Rows=rows;Gaps=gaps;}
     }
 
+    public interface IBattleInteractionHistory
+    {
+        Result<IReadOnlyList<RecordObservation>> ReadBattleInteractions(string recordId,string battleId,long throughSequence);
+    }
     public interface IRecordApi
     {
         Result<IReadOnlyList<RecordInfo>> ListRecords();

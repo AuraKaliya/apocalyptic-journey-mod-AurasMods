@@ -85,6 +85,19 @@ namespace Aura.Core.Api.Registration
             LocalId = localId; Handler = handler; ArgumentType = type; Arguments = args;
             After = Array.AsReadOnly((after ?? Array.Empty<StepRef>()).ToArray());
         }
+        internal RulePolicy? Policy { get; private set; }
+        internal Func<Func<bool>,Action<RuleDecision,string?>,Result<Unit>>? Open {get;private set;}
+        internal Func<bool>? Live { get; private set; }
+        internal Func<RuleCause,IStagingContext,string?,Result<Unit>>? Inline { get; private set; }
+        internal static PlannedStep Rule<T>(BusinessRule<T> rule,FactContext<T> fact,string signature) =>
+            new PlannedStep(rule.Declaration.LocalId,new HandlerRef(rule.Declaration.LocalId,rule.Declaration.SemanticVersion),
+                typeof(string),signature,rule.After)
+            {
+                Policy=rule.Policy,
+                Open=rule.Open==null?null:(live,complete)=>rule.Open(fact,live,complete),
+                Live=rule.CheckLive==null?null:()=>rule.CheckLive(fact),
+                Inline=(cause,stage,value)=>rule.Execute(new RuleExecution<T>(fact,cause,stage,value))
+            };
         public static PlannedStep Create<TArgs>(string localId, HandlerRef handler, TArgs args, params StepRef[] after) =>
             new PlannedStep(localId, handler, typeof(TArgs), args, after);
     }

@@ -59,7 +59,7 @@ namespace Aura.Core.Adventure.Modes
         private static bool CanAdvanceOpening()
         {
             var h=current;if(h==null||h.World.CanTravelOpening(true,out var reason))return true;
-            h.World.Log("event=mode.opening-travel-held reason="+reason);return false;
+            Diag.For(h.World.Log, "mode.opening-travel-held")?.Write(("reason", reason));return false;
         }
         [ThreadStatic] private static string? reportedOwner;
         private static void RoleSender(NetworkConnectionToClient __2,out string? __state)
@@ -69,7 +69,7 @@ namespace Aura.Core.Adventure.Modes
         private static void LeaveSender(string? __state)=>reportedOwner=__state;
         private static void StampOpening(RoleTable __0)
         {
-            try{Aura.Core.Companions.FamiliarSelectionService.StampCounterUpload(__0);current?.World.StampRoleAward(__0);current?.World.StampOutgoingOpening(__0);}catch(Exception e){current?.World.Log("event=mode.opening-role-stamp reason="+e.GetBaseException().Message);}
+            try{Aura.Core.Companions.FamiliarSelectionService.StampCounterUpload(__0);current?.World.StampRoleAward(__0);current?.World.StampOutgoingOpening(__0);}catch(Exception e){Diag.For(current?.World.Log, "mode.opening-role-stamp")?.Write(("reason", e.GetBaseException()));}
         }
         private static void BeforeOpeningScript(ScriptExecutor __instance,string __0,out OpeningNativeRole.NativeBlessing? __state)
         {
@@ -83,32 +83,32 @@ namespace Aura.Core.Adventure.Modes
                 __state??=h?.World.BeginAwardMilestone(__instance,__0);
                 __state??=h?.World.BeginOpeningMilestone(__instance,__0);
             }
-            catch(Exception e){current?.World.Log("event=mode.opening-milestone-check reason="+e.GetBaseException().Message);}
+            catch(Exception e){Diag.For(current?.World.Log, "mode.opening-milestone-check")?.Write(("reason", e.GetBaseException()));}
         }
         private static void AfterOpeningScript(OpeningNativeRole.NativeBlessing? __state)
         {
             try{if(__state!=null){if(current?.World.CompleteAwardMilestone(__state)==true)return;
                 if(ReferenceEquals(current?.activeGrantOpening,__state.Order)&&ReferenceEquals(__state.Role,RoleTable.Instance))OpeningNativeRole.EndMilestone(__state);
                 else current?.World.CompleteOpeningMilestone(__state);}}
-            catch(Exception e){current?.World.Log("event=mode.opening-milestone-unsettled reason="+e.GetBaseException().Message);}
+            catch(Exception e){Diag.For(current?.World.Log, "mode.opening-milestone-unsettled")?.Write(("reason", e.GetBaseException()));}
         }
         private static bool ProtectAwardRole(ref RoleTable __0)
         {
             var world = current?.World;
             if (world == null || __0 == null) return true;
             try{if(!Aura.Core.Companions.FamiliarSelectionService.ProtectCounterUpload(__0,reportedOwner))return false;}
-            catch(Exception e){world.Log("event=familiar.counter-role-rejected reason="+e.GetBaseException().Message);return false;}
+            catch(Exception e){Diag.For(world.Log, "familiar.counter-role-rejected")?.Write(("reason", e.GetBaseException()));return false;}
             if (reportedOwner == null) world.StampRoleAward(__0);
             if (!world.HasOriginalAwards(__0.Id)) return true;
             if (reportedOwner != null && reportedOwner != __0.Id) return false;
             try { __0 = world.PreserveRoleAwards(__0); return true; }
-            catch (Exception e) { world.Log("event=adventure.origin-role-rejected reason=" + e.GetBaseException().Message); return false; }
+            catch (Exception e) { Diag.For(world.Log, "adventure.origin-role-rejected")?.Write(("reason", e.GetBaseException())); return false; }
         }
         private static bool ProtectOpening(ref RoleTable __0)
         {
             var h=current;if(h==null)return true;
             try{if(!Aura.Core.Companions.FamiliarSelectionService.ProtectCounterUpload(__0,reportedOwner))return false;}
-            catch(Exception e){h.World.Log("event=familiar.counter-role-rejected reason="+e.GetBaseException().Message);return false;}
+            catch(Exception e){Diag.For(h.World.Log, "familiar.counter-role-rejected")?.Write(("reason", e.GetBaseException()));return false;}
             if(ActiveExpedition()==h&&h.installedPlan?.Expedition?.Choices!=null&&reportedOwner!=null&&
                 (reportedOwner.Length==0||__0==null||reportedOwner!=__0.Id))return false;
             if (__0 == null) return false;
@@ -116,12 +116,12 @@ namespace Aura.Core.Adventure.Modes
             if (reportedOwner == null || reportedOwner == __0.Id)
             {
                 try { __0 = h.World.PreserveRoleAwards(__0); }
-                catch (Exception e) { h.World.Log("event=adventure.origin-role-rejected reason=" + e.GetBaseException().Message); return false; }
+                catch (Exception e) { Diag.For(h.World.Log, "adventure.origin-role-rejected")?.Write(("reason", e.GetBaseException())); return false; }
             }
             if(!h.World.WantsOpening(h.World.ActiveScope))return true;
             if(reportedOwner!=null&&(reportedOwner.Length==0||__0==null||reportedOwner!=__0.Id))return false;
             try{__0=h.World.PreserveOpening(__0);return true;}
-            catch(Exception e){h.World.Log("event=mode.opening-role-check-failed reason="+e.GetBaseException().Message);return false;}
+            catch(Exception e){Diag.For(h.World.Log, "mode.opening-role-check-failed")?.Write(("reason", e.GetBaseException()));return false;}
         }
     }
 }

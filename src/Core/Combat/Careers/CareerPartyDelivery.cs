@@ -14,8 +14,10 @@ namespace Aura.Core.Combat.Careers
         {
             if(order.Status==status&&order.Reason==reason)return;
             order.Status=status;order.Reason=reason;
-            log("event=career.team-draw original="+order.Id+" player="+order.Receiver+" play="+order.Play+" effect="+order.Step+
-                " accounted="+order.Accounted+"/"+order.Count+" operation="+(order.Current?.Value??"-")+" status="+status+" reason="+reason);
+            Diag.For(log, "career.team-draw")?.Write(
+                ("original", order.Id), ("player", order.Receiver), ("play", order.Play),
+                ("effect", order.Step), ("accounted", order.Accounted + "/" + order.Count), ("operation", (order.Current?.Value??"-")),
+                ("status", status), ("reason", reason));
         }
         private static bool Retryable(CoreErrorCode code)=>code==CoreErrorCode.StaleRevision||code==CoreErrorCode.Conflict||
             code==CoreErrorCode.SourceUnavailable||code==CoreErrorCode.NotAuthorized;

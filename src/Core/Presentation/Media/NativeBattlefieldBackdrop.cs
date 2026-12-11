@@ -32,7 +32,7 @@ internal sealed partial class NativeMediaSignals
     {
         if(fieldArt!=null&&(!scope.HasValue||scope.Value.Equals(fieldArt.Scope)))DropFieldArtwork();
         foreach(var b in mapArt.Values.Where(v=>!scope.HasValue||scope.Value.Equals(v.Scope)).ToArray())DropMapArtwork(b);
-        if(!scope.HasValue||scope.Value.Kind==ScopeKind.Adventure){mapAnchors.Clear();changedMapOwners.Clear();}
+        if(!scope.HasValue||scope.Value.Kind==ScopeKind.Adventure){mapAnchors.Clear();changedMapOwners.Clear();mapCandidates.Clear();awaitingMap.Clear();scannedMap=null;}
     }
     private void DropFieldArtwork()
     {

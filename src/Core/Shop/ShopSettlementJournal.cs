@@ -91,7 +91,9 @@ namespace Aura.Core.Shop
                 account.Checkpoint();AfterWrite?.Invoke("native-checkpoint");
             }
             e.Phase="Final";Write(account,e);
-            log("event=shop.native-receipt order="+e.Operation+" payer="+e.Player+" kind="+e.Kind+" nativeInstance="+e.NativeInstance+" status="+e.Status);
+            Diag.For(log, "shop.native-receipt")?.Write(
+                ("order", e.Operation), ("payer", e.Player), ("kind", e.Kind),
+                ("nativeInstance", e.NativeInstance), ("status", e.Status));
         }
         private static bool Confirmed(IShopAccount account,Entry entry)=>entry.Phase!="Started"&&
             (!RequiresNative(entry)||account.PaymentMarker(Marker(entry.Operation))==entry.NativeReceipt);
@@ -109,8 +111,8 @@ namespace Aura.Core.Shop
                 try{entry=Read(account,path);}
                 catch(Exception ex) when(ex is IOException||ex is InvalidDataException||ex is JsonException||ex is UnauthorizedAccessException||
                     ex is ArgumentException||ex is FormatException||ex is OverflowException)
-                {log("event=shop.settlement-file-rejected file="+Path.GetFileName(path)+" reason="+ex.GetBaseException().Message);continue;}
-                if(!Confirmed(account,entry)){log("event=shop.native-reconciliation order="+entry.Operation+" phase="+entry.Phase);continue;}
+                {Diag.For(log, "shop.settlement-file-rejected")?.Write(("file", Path.GetFileName(path)), ("reason", ex.GetBaseException()));continue;}
+                if(!Confirmed(account,entry)){Diag.For(log, "shop.native-reconciliation")?.Write(("order", entry.Operation), ("phase", entry.Phase));continue;}
                 if((entry.Status==ShopTradeStatus.Delivered||entry.Status==ShopTradeStatus.Refreshed)&&entry.Continuation!="Done")
                     yield return entry.Receipt(true);
             }

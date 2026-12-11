@@ -132,8 +132,9 @@ namespace Aura.Core.Combat.Careers
         private void PresentHandReport(ScopeRef scope,string member,HandOutcome receipt)
         {
             if(!displayedHands.Add((scope,receipt.Intent,member)))return;
-            log("event=career.party-hands scope="+scope.InstanceId+" intent="+receipt.Intent+" member="+member+" count="+receipt.Count+
-                " result="+(receipt.Applied?"Applied":"NeedsReconciliation")+" reason="+receipt.Reason);
+            Diag.For(log, "career.party-hands")?.Write(
+                ("scope", scope.InstanceId), ("intent", receipt.Intent), ("member", member),
+                ("count", receipt.Count), ("result", (receipt.Applied?"Applied":"NeedsReconciliation")), ("reason", receipt.Reason));
             if(!receipt.Applied)UIManager.Instance?.GetUI<CaptionUI>("CaptionUI")?.ShowCaption(member+" · "+receipt.Reason,CaptionStyle.Top,3f,1.5f,3);
         }
         private static void NativeHandChanged(ModHookContext input)

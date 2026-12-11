@@ -18,6 +18,7 @@ namespace Aura.Stage05.Tests
         private static void Check(bool condition,string message){if(!condition)throw new InvalidOperationException(message);}
         public static void Run(string root)
         {
+            FrozenRole(Path.Combine(root,"frozen-role"));
             Orders(Path.Combine(root,"orders"));Edits(Path.Combine(root,"edits"));RandomOrders(Path.Combine(root,"random"));
             Evidence(Path.Combine(root,"evidence"));FrozenFacts(Path.Combine(root,"facts"));Queued(Path.Combine(root,"queue"));
             IsolatedDamage(Path.Combine(root,"isolation"));NativeRecovery(Path.Combine(root,"native-recovery"));
@@ -165,6 +166,35 @@ namespace Aura.Stage05.Tests
             Take(hooks.RegisterHook(new HookDeclaration("Price",f.Scopes.Root,"Price","1"),ShopPoints.BeforeTrade,_=>Result<ShopTradeChange>.Success(new ShopTradeChange(7))));
             var priced=Take(f.Api.Trade(card,"ordered-price"));Check(priced.ActualAmount==9,"Provider-stable replacement price changed with registration order.");
         }
+        private static void FrozenRole(string root)
+        {
+            var account=new ShopAccountFixture();OperationId id;
+            using(var f=new ShopFixture(root,account))
+            {
+                var choices=f.Choices.Bind(f.A);
+                var block=Take(choices.Request(new ChoiceRequest("hold",f.Adventure,"hold",new[]{new ChoiceOption("go","go")},canCancel:true),_=>Result<Unit>.Success(Unit.Value)));
+                var queued=f.Buy(ShopItemKind.RandomBlessing,"freeze");id=queued.Operation;
+                Check(Take(f.Api.GetPendingChoices(f.Adventure)).Single().Continuation==ShopContinuation.Reveal,"Unpaid order appeared as a paid choice.");
+                f.Service.ChoiceRestriction=(_,_)=>"held";
+                Take(choices.Cancel(block));f.Service.Tick();f.Service.RestorePurchasedChoices();
+                Check(account.Purchases==0&&!choices.HasPendingInput,"Queued reveal charged a frozen player.");
+                f.Service.ChoiceRestriction=(_,_)=>"";
+                f.Service.RestorePurchasedChoices();
+                Check(account.Purchases==1&&Take(f.Api.GetPendingChoices(f.Adventure)).Single().Continuation==ShopContinuation.Choose,"Unlock did not restore the same order.");
+                f.Service.ChoiceRestriction=(_,_)=>"held";
+                Check(!f.Api.ConfirmTrade(id,"left").IsSuccess&&account.Grants==0,"Open choice granted into a frozen role.");
+                if(choices.HasPendingInput)Take(f.Api.CancelTrade(id));
+            }
+            using var next=new ShopFixture(root,account);
+            next.Service.ChoiceRestriction=(_,_)=>"waiting for original player";
+            next.Service.RestorePurchasedChoices();
+            Check(!next.Choices.Bind(next.A).HasPendingInput&&!next.Api.ResumeChoice(next.Adventure,id).IsSuccess,"Recovery bypassed the freeze.");
+            next.Service.ChoiceRestriction=(_,_)=>"";
+            next.Service.RestorePurchasedChoices();
+            Check(next.Choices.Bind(next.A).HasPendingInput,"A blocked recovery was marked complete.");
+            Take(next.Api.ConfirmTrade(id,"left"));
+            Check(account.Grants==2&&account.Purchases==1,"Recovery paid twice or lost the frozen grant.");
+        }
         private static void Queued(string root)
         {
             using var f=new ShopFixture(root);
@@ -242,11 +272,15 @@ namespace Aura.Stage05.Tests
             journal.AfterNativeWrite=point=>{if(point=="payment")throw new IOException("power loss after native checkpoint");};
             ExpectInterrupt(()=>journal.Reveal(actor,two));int after=actor.Money;
             journal=new ShopChoiceJournal(root,Console.WriteLine);
+            var charging=journal.Find(actor,two)!;
+            Check(charging.Receipt(charging.Status).Continuation==ShopContinuation.ReconcilePayment,"Interrupted payment was offered for selection.");
             Check(journal.Reveal(actor,two).Phase=="Paid"&&actor.Money==after&&actor.Purchases==1,"Native payment was repeated after interruption.");
             journal.AfterNativeWrite=point=>{if(point=="grant")throw new IOException("power loss after one native grant");};
             ExpectInterrupt(()=>journal.Claim(actor,two,"left"));
             string consumed=original.Options[0].Assets[0].Instance;Check(actor.Assets.Remove(consumed),"No first grant to consume.");
             journal=new ShopChoiceJournal(root,Console.WriteLine);
+            var delivering=journal.Find(actor,two)!;
+            Check(delivering.Receipt(delivering.Status).Continuation==ShopContinuation.ResumeDelivery,"Interrupted delivery was offered for reselection.");
             var complete=journal.Claim(actor,two,"left");journal.Claim(actor,two,"left");
             Check(complete.Phase=="Delivered"&&actor.Grants==2&&!actor.Assets.Contains(consumed)&&actor.Money==after,"An already consumed grant was reissued.");
             string file=Directory.EnumerateFiles(Path.Combine(root,"Shop"),"*.json",SearchOption.AllDirectories).First(p=>(string)JObject.Parse(File.ReadAllText(p))["Operation"]! == two.Value);

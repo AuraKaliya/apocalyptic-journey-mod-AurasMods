@@ -113,7 +113,7 @@ namespace Aura.Core.Combat.Careers
                         }
                         network.ProjectionsChanged();
                     }
-                    catch(Exception ex){log("event=career.team-rule-rejected career="+id+" play="+card.PlayId+" reason="+ex.GetBaseException().Message);}
+                    catch(Exception ex){Diag.For(log, "career.team-rule-rejected")?.Write(("career", id), ("play", card.PlayId), ("reason", ex.GetBaseException()));}
                 }
             }
         }

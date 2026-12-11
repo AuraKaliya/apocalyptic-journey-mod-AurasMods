@@ -1,0 +1,224 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Aura.Core.Api.GUI;
+using Aura.Core.Api.Operations;
+using Aura.Core.Api.Presentation;
+using Aura.Core.Presentation;
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+using Object=UnityEngine.Object;
+
+namespace Aura.Core.GUI;
+
+internal sealed class FloatingToolbar : MonoBehaviour
+{
+    private GuiCatalog catalog=null!;
+    private GuiCatalog.Route launcher=null!;
+    private Action<Result<Unit>> submit=null!;
+    private Func<GuiCatalog.Route,Sprite?> icon=null!;
+    private RectTransform host=null!,root=null!,rail=null!,content=null!,detail=null!;
+    private TMP_Text tip=null!;
+    private ScrollRect scroll=null!;
+    private Button main=null!;
+    private readonly List<(GuiCatalog.Route Route,Button Button)> buttons=new();
+    private GuiCatalog.Item? showing,hinted;
+    private readonly Dictionary<GuiCatalog.Item,(string Icon,string Caption)> appearance=new();
+    private long iconRevision=-1;
+    private bool expanded,right;
+    private float height=.52f;
+    internal ViewSurface Host=>((GuiFloatingButtonSpec)launcher.Entry).Host;
+    internal Transform? Detail=>showing!=null?detail:null;
+    internal bool Matches(GuiCatalog.Route route)=>launcher.Item==route.Item&&launcher.Context.Scope.Equals(route.Context.Scope);
+    internal static FloatingToolbar Create(RectTransform parent,GuiCatalog catalog,GuiCatalog.Route route,
+        Func<GuiCatalog.Route,Sprite?> icon,Action<Result<Unit>> submit,int index)
+    {
+        var mount=Child(parent,"Aura.Floating."+route.Key);
+        mount.anchorMin=Vector2.zero;mount.anchorMax=Vector2.one;mount.offsetMin=mount.offsetMax=Vector2.zero;
+        var bar=mount.gameObject.AddComponent<FloatingToolbar>();
+        bar.catalog=catalog;bar.launcher=route;bar.icon=icon;bar.submit=submit;bar.host=parent;bar.root=mount;
+        var spec=(GuiFloatingButtonSpec)route.Entry;
+        bar.right=spec.Dock==GuiDockEdge.Right;bar.height=Mathf.Clamp(.52f-index*.12f,.2f,.8f);
+        if(route.Item.Dock is {} dock&&dock.Scope.Equals(route.Context.Scope)){bar.right=dock.Right;bar.height=dock.Height;}
+        bar.Initialize(spec);return bar;
+    }
+    private static RectTransform Child(Transform parent,string name)
+    {
+        var rect=(RectTransform)new GameObject(name,typeof(RectTransform)).transform;
+        rect.gameObject.layer=parent.gameObject.layer;rect.SetParent(parent,false);return rect;
+    }
+    private static void Size(RectTransform rect,float x,float y,float width,float height)
+    {rect.anchorMin=rect.anchorMax=rect.pivot=Vector2.zero;rect.anchoredPosition=new Vector2(x,y);rect.sizeDelta=new Vector2(width,height);}
+    private static Image Background(RectTransform rect,Color color)
+    {var image=rect.gameObject.AddComponent<Image>();image.color=color;return image;}
+    private void Initialize(GuiFloatingButtonSpec spec)
+    {
+        main=MakeButton(root,launcher,()=>submit(catalog.ToggleButton(launcher)),true);
+        if(spec.Movable)main.gameObject.AddComponent<FloatingDrag>().Bind(this);
+        rail=Child(root,"Tools");Background(rail,new Color(.12f,.085f,.16f,.97f));
+        var viewport=Child(rail,"Viewport");viewport.anchorMin=Vector2.zero;viewport.anchorMax=Vector2.one;
+        viewport.offsetMin=new Vector2(4,2);viewport.offsetMax=new Vector2(-4,-2);viewport.gameObject.AddComponent<RectMask2D>();
+        content=Child(viewport,"Icons");scroll=rail.gameObject.AddComponent<ScrollRect>();
+        scroll.viewport=viewport;scroll.content=content;scroll.vertical=false;scroll.horizontal=true;scroll.movementType=ScrollRect.MovementType.Clamped;
+        detail=Child(root,"Detail");Background(detail,new Color(.095f,.073f,.13f,.98f));
+        tip=Child(root,"Hint").gameObject.AddComponent<TextMeshProUGUI>();tip.alignment=TextAlignmentOptions.Center;
+        tip.fontSize=20;tip.richText=false;tip.raycastTarget=false;
+        rail.gameObject.SetActive(false);detail.gameObject.SetActive(false);tip.gameObject.SetActive(false);
+        Layout();
+    }
+    private Button MakeButton(RectTransform parent,GuiCatalog.Route route,Action activate,bool primary=false)
+    {
+        var rect=Child(parent,route.Entry.Title);var hit=Background(rect,primary?Color.clear:new Color(.21f,.16f,.25f,.95f));
+        var b=rect.gameObject.AddComponent<Button>();b.targetGraphic=hit;b.onClick.AddListener(()=>{
+            if(Host==ViewSurface.Map&&(Witch.UI.UIManager.Instance is not {} ui||NativeMapTopBar.Visible(ui)==null||catalog.InputBusy?.Invoke()==true))return;
+            activate();
+        });
+        var art=Child(rect,"Icon");art.anchorMin=Vector2.zero;art.anchorMax=Vector2.one;
+        float inset=primary?1:7;art.offsetMin=new Vector2(inset,inset);art.offsetMax=-art.offsetMin;
+        var image=art.gameObject.AddComponent<Image>();image.preserveAspect=true;image.raycastTarget=false;
+        SetButtonIcon(b,route,primary);
+        var hint=rect.gameObject.AddComponent<FloatingHint>();
+        hint.Show=()=>{if(tip==null)return;hinted=route.Item;tip.text=EntryBadge.Hint(route,catalog.State(route));tip.gameObject.SetActive(true);Reveal(b);};
+        hint.Hide=()=>{if(tip!=null&&hinted==route.Item){hinted=null;tip.gameObject.SetActive(false);}};
+        return b;
+    }
+    private void SetButtonIcon(Button button,GuiCatalog.Route route,bool primary)
+    {
+        var art=(RectTransform)button.transform.Find("Icon");
+        var image=art.GetComponent<Image>();
+        image.sprite=icon(route);image.enabled=image.sprite!=null;
+        if(primary)button.targetGraphic=image.enabled?image:button.GetComponent<Image>();
+        var fallback=art.Find("Fallback");
+        if(!image.enabled&&fallback==null)
+        {
+            var rect=Child(art,"Fallback");fallback=rect;
+            rect.anchorMin=Vector2.zero;rect.anchorMax=Vector2.one;rect.offsetMin=rect.offsetMax=Vector2.zero;
+            var text=rect.gameObject.AddComponent<TextMeshProUGUI>();text.text=route.Entry.Title.Substring(0,1);
+            text.alignment=TextAlignmentOptions.Center;text.raycastTarget=false;
+        }
+        var state=catalog.State(route);
+        string caption=state.Caption.Length==0?route.Entry.Title:state.Caption;
+        appearance[route.Item]=(state.Icon,state.Caption);
+        if(fallback!=null){fallback.GetComponent<TMP_Text>().text=caption.Substring(0,1);fallback.gameObject.SetActive(!image.enabled);}
+    }
+    private void Reveal(Button button)
+    {
+        if(button==main||scroll==null||!rail.gameObject.activeSelf)return;
+        float extra=content.rect.width-scroll.viewport.rect.width;if(extra<=0)return;
+        var rect=(RectTransform)button.transform;
+        float left=scroll.viewport.InverseTransformPoint(rect.TransformPoint(rect.rect.min)).x-scroll.viewport.rect.xMin;
+        float delta=left<0?left:Mathf.Max(0,left+rect.rect.width-scroll.viewport.rect.width);
+        if(delta!=0)scroll.horizontalNormalizedPosition=Mathf.Clamp01(scroll.horizontalNormalizedPosition+delta/extra);
+    }
+    internal void Sync(GuiCatalog.Route[] tools,long resources)
+    {
+        bool active=catalog.Expanded?.Item==launcher.Item;
+        if(active&&!tools.Any()){catalog.CollapseFloating();active=false;}
+        var next=active?catalog.Detail?.Item:null;
+        if(next!=null&&(!tools.Any(t=>t.Item==next)||!catalog.CanSubmitDetail())){catalog.CloseFloatingDetail();next=null;}
+        bool rebuild=buttons.Count!=tools.Length||buttons.Where((b,i)=>b.Route.Item!=tools[i].Item).Any();
+        if(iconRevision!=resources)
+        {
+            SetButtonIcon(main,launcher,true);
+            if(!rebuild)foreach(var pair in buttons)SetButtonIcon(pair.Button,pair.Route,false);
+        }
+        iconRevision=resources;
+        var prior=showing;bool was=expanded;
+        int selectedIndex=-1;string? selectedKey=null;
+        if(active&&rebuild&&EventSystem.current?.currentSelectedGameObject is {} selected)
+        {
+            selectedIndex=buttons.FindIndex(pair=>pair.Button.gameObject==selected||selected.transform.IsChildOf(pair.Button.transform));
+            if(selectedIndex>=0)selectedKey=buttons[selectedIndex].Route.Key;
+        }
+        if(rebuild)
+        {
+            foreach(var b in buttons){appearance.Remove(b.Route.Item);b.Button.gameObject.SetActive(false);Destroy(b.Button.gameObject);}buttons.Clear();
+            foreach(var tool in tools)
+                buttons.Add((tool,MakeButton(content,tool,()=>submit(catalog.ToggleTool(tool)))));
+        }
+        int pending=0;
+        foreach(var pair in buttons)
+        {
+            var state=catalog.State(pair.Route);
+            if(!appearance.TryGetValue(pair.Route.Item,out var priorArt)||priorArt!=(state.Icon,state.Caption))
+                SetButtonIcon(pair.Button,pair.Route,false);
+            if(hinted==pair.Route.Item)tip.text=EntryBadge.Hint(pair.Route,state);
+            pair.Button.interactable=state.Enabled;
+            EntryBadge.Set(pair.Button.transform,state.Count);
+            if(state.Count>0)pending=1;
+        }
+        EntryBadge.Set(main.transform,active?0:pending,true);
+        expanded=active;showing=next;rail.gameObject.SetActive(active);detail.gameObject.SetActive(next!=null);
+        if(rebuild||was!=active||prior!=next)Layout();
+        if(was&&!active)main.Select();
+        else if(active&&(!was||prior!=null&&next==null))
+            (buttons.FirstOrDefault(p=>p.Route.Item==prior).Button??buttons.FirstOrDefault().Button)?.Select();
+        else if(active&&selectedKey!=null&&buttons.Count!=0)
+            (buttons.FirstOrDefault(pair=>pair.Route.Key==selectedKey).Button??buttons[Math.Min(selectedIndex,buttons.Count-1)].Button).Select();
+        if(!active&&was)tip.gameObject.SetActive(false);
+    }
+    private void OnRectTransformDimensionsChange(){if(tip!=null)Layout();}
+    private void Layout()
+    {
+        float w=host.rect.width,h=host.rect.height;if(w<=0||h<=0)return;
+        float size=Mathf.Min(78,w*.14f,h*.15f),step=Mathf.Min(56,size);
+        float x=right?w-12-size:12,y=Mathf.Clamp(h*height-size/2,h*.13f,Mathf.Max(h*.13f,h*.87f-size));
+        Size((RectTransform)main.transform,x,y,size,size);
+        float width=Mathf.Min(8+buttons.Count*step,Mathf.Max(step,w-size-36));
+        float rx=right?x-width-6:x+size+6;
+        Size(rail,rx,y+(size-step)/2,width,step);
+        content.anchorMin=content.anchorMax=content.pivot=new Vector2(0,.5f);
+        content.sizeDelta=new Vector2(buttons.Count*step,step-4);
+        for(int i=0;i<buttons.Count;i++)
+        {
+            var b=buttons[i].Button;Size((RectTransform)b.transform,i*step,0,step-3,step-4);
+            var nav=new Navigation{mode=Navigation.Mode.Explicit,selectOnLeft=i>0?buttons[i-1].Button:!right?main:b,
+                selectOnRight=i+1<buttons.Count?buttons[i+1].Button:right?main:b};
+            if(showing!=null){nav.selectOnUp=b.navigation.selectOnUp;nav.selectOnDown=b.navigation.selectOnDown;}
+            b.navigation=nav;
+        }
+        var mainNav=new Navigation{mode=Navigation.Mode.Automatic};
+        if(expanded&&buttons.Count>0){mainNav.mode=Navigation.Mode.Explicit;if(right)mainNav.selectOnLeft=buttons.Last().Button;else mainNav.selectOnRight=buttons[0].Button;}
+        main.navigation=mainNav;
+        float pw=Mathf.Min(700,w-24),above=h*.96f-(y+size+8),below=y-8-h*.12f;
+        float ph=Mathf.Max(20,Mathf.Min(435,Mathf.Max(above,below)));
+        Size(detail,right?w-pw-12:12,above>=below?y+size+8:y-8-ph,pw,ph);
+        Size(tip.rectTransform,Mathf.Clamp(right?x-170:x+size,0,Mathf.Max(0,w-180)),above>=below?y-30:y+size,180,30);
+    }
+    internal Button? ActiveTool=>buttons.FirstOrDefault(b=>b.Route.Item==showing).Button;
+    internal bool DetailAbove=>detail.anchoredPosition.y>rail.anchoredPosition.y;
+    internal void NavigateTo(Selectable first)
+    {
+        foreach(var pair in buttons)
+        {var nav=pair.Button.navigation;if(DetailAbove)nav.selectOnUp=first;else nav.selectOnDown=first;pair.Button.navigation=nav;}
+    }
+    internal void Drag(PointerEventData data,bool finish)
+    {
+        if(!RectTransformUtility.ScreenPointToLocalPointInRectangle(host,data.position,data.pressEventCamera,out var p))return;
+        if(expanded)catalog.CollapseFloating();
+        var area=host.rect;
+        height=Mathf.Clamp01((p.y-area.yMin)/area.height);right=p.x>=area.center.x;
+        if(finish)launcher.Item.Dock=(launcher.Context.Scope,right,height);
+        Layout();
+        if(!finish){var r=(RectTransform)main.transform;var pos=r.anchoredPosition;pos.x=Mathf.Clamp(p.x-area.xMin-r.rect.width/2,0,area.width-r.rect.width);r.anchoredPosition=pos;}
+    }
+}
+
+internal sealed class FloatingHint : MonoBehaviour,IPointerEnterHandler,IPointerExitHandler,ISelectHandler,IDeselectHandler
+{
+    internal Action? Show,Hide;
+    public void OnPointerEnter(PointerEventData e)=>Show?.Invoke();
+    public void OnPointerExit(PointerEventData e)=>Hide?.Invoke();
+    public void OnSelect(BaseEventData e)=>Show?.Invoke();
+    public void OnDeselect(BaseEventData e)=>Hide?.Invoke();
+}
+internal sealed class FloatingDrag : MonoBehaviour,IBeginDragHandler,IDragHandler,IEndDragHandler
+{
+    private FloatingToolbar bar=null!;
+    internal void Bind(FloatingToolbar value)=>bar=value;
+    public void OnBeginDrag(PointerEventData e){e.eligibleForClick=false;bar.Drag(e,false);}
+    public void OnDrag(PointerEventData e)=>bar.Drag(e,false);
+    public void OnEndDrag(PointerEventData e)=>bar.Drag(e,true);
+}

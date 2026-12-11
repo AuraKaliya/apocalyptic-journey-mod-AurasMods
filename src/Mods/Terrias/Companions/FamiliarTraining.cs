@@ -1,6 +1,10 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
+using Aura.Core.Api.GUI;
+using Terrias.Presentation;
 using System.Text;
+using Aura.Core.Api.Adventure.Modes;
 using Aura.Core.Api.Companions;
 using Aura.Core.Api.Combat.Effects;
 using Aura.Core.Api.Registration;
@@ -13,13 +17,13 @@ namespace Terrias.Companions;
 
 internal static class FamiliarTraining
 {
-    private const string Digest="d1b9eb9520a84286b3fb57f7c663b8a38976a12944e68d7538155afc30f19eaa";
+    private const string Digest=RegisteredJson.FamiliarGrowthSha256;
     internal static Result<Unit> Register(ICoreSession session,ScopeRef runtime)
     {
         var resources=session.GetService<IResourceApi>();if(!resources.IsSuccess)return Result<Unit>.Failure(resources.Error);
         var api=session.GetService<IFamiliarTrainingApi>();if(!api.IsSuccess)return Result<Unit>.Failure(api.Error);
         const string id="FamiliarTrainingRules";var version=new Version(1,0,0);
-        var registered=resources.Value.RegisterResource(new ResourceDescriptor(id,ResourceKind.Other,version,"Resources/Familiars/Growth.json",Digest,ResourceSyncPolicy.SyncFromHost));
+        var registered=resources.Value.RegisterResource(new ResourceDescriptor(id,ResourceKind.Other,version,RegisteredJson.FamiliarGrowthPath,Digest,ResourceSyncPolicy.SyncFromHost));
         if(!registered.IsSuccess)return Result<Unit>.Failure(registered.Error);
         var bytes=resources.Value.ReadPublished(new PublishedResourceRef(new ResourceId(session.Provider,id),version,Digest),runtime);
         if(!bytes.IsSuccess)return Result<Unit>.Failure(bytes.Error);
@@ -101,12 +105,68 @@ internal static class FamiliarTraining
             FamiliarOpeningBenefit.RandomPersonal,new[]{new FamiliarOpeningOption(FamiliarPersonalBenefit.Status,100,"buff_extraordinary"),
             new FamiliarOpeningOption(FamiliarPersonalBenefit.PercentHealing,10),new FamiliarOpeningOption(FamiliarPersonalBenefit.Energy,2)}));
         if(!modification.IsSuccess)return Result<Unit>.Failure(modification.Error);
+        var archive=FamiliarArchive.Register(session,runtime,api.Value,resources.Value);
+        if(!archive.IsSuccess)return archive;
+        var modes=session.GetService<IAdventureModeApi>();
+        if(!modes.IsSuccess)return Result<Unit>.Success(Unit.Value);
         var views=session.GetService<IViewApi>();if(!views.IsSuccess)return Result<Unit>.Failure(views.Error);
-        var launch=views.Value.RegisterView(new ViewDefinition("FamiliarRoster","1",ScopeKind.Runtime,new MountSpec(ViewSurface.Menu,new ViewRect(.02f,.35f,.18f,.40f))),
-            _=>new ViewComponent("Open",ComponentKind.Button,"使魔培养"),(ctx,_)=>api.Value.OpenManagement(ctx.Scope,"Terrias/Familiars"));
-        if(!launch.IsSuccess)return Result<Unit>.Failure(launch.Error);
-        var adventure=views.Value.RegisterView(new ViewDefinition("FamiliarMapRoster","1",ScopeKind.Adventure,new MountSpec(ViewSurface.Map,new ViewRect(.02f,.35f,.18f,.40f))),
-            _=>new ViewComponent("Open",ComponentKind.Button,"本局使魔"),(ctx,_)=>api.Value.OpenManagement(ctx.Scope,"Terrias/Familiars"));
-        return adventure.IsSuccess?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(adventure.Error);
+        var scopes=session.GetService<IScopeLifecycle>();if(!scopes.IsSuccess)return Result<Unit>.Failure(scopes.Error);
+        var gui=((IGuiSource)views.Value).Gui;
+        GuiRegistration? tool=null;
+        ScopeRef? visible=null,cached=null;
+        OwnerRef? member=null;
+        long retry=0;
+        TrainedFamiliar? snapshot=null;
+        const string plan="Terrias/Familiars";
+        bool Available(GuiContext c)
+        {
+            if(!scopes.Value.HasLocalPlayer)return false;
+            var mode=modes.Value.GetModePlan(c.Scope);
+            if(!mode.IsSuccess||!mode.Value.Spec.MapFeatures.Contains(MapIcons.FamiliarFeature,StringComparer.Ordinal))return false;
+            if(!cached.Equals(c.Scope)||!member.Equals(scopes.Value.LocalPlayer))
+            {cached=c.Scope;member=scopes.Value.LocalPlayer;snapshot=null;retry=0;}
+            // The departure snapshot is immutable. Avoid reopening the player's file on every GUI poll.
+            long now=System.Diagnostics.Stopwatch.GetTimestamp();
+            if(snapshot==null&&now>=retry)
+            {
+                var read=api.Value.GetRunSnapshot(c.Scope,plan);
+                if(read.IsSuccess)snapshot=read.Value;
+                retry=now+2*System.Diagnostics.Stopwatch.Frequency;
+            }
+            return snapshot!=null;
+        }
+        var panel=views.Value.RegisterView(new ViewDefinition("RunFamiliar","1",ScopeKind.Adventure,
+            new MountSpec(ViewSurface.FloatingDetail,ViewRect.Fill)),ctx=>{
+            if(!visible.Equals(ctx.Scope)||snapshot==null||!scopes.Value.HasLocalPlayer||!member.Equals(scopes.Value.LocalPlayer))
+                return new ViewComponent("Hidden",ComponentKind.Hidden);
+            var body=snapshot;var rows=new List<ViewComponent>();
+            void Label(string text)=>rows.Add(new ViewComponent("Line"+rows.Count,ComponentKind.Text,text));
+            Label("本局使魔　"+body.Name+"　等级 "+body.Level+"　资质 "+body.Aptitude);
+            Label("出发时的祝福");
+            foreach(var blessing in body.Blessings)Label(blessing.Name+"　"+blessing.Description);
+            if(body.Blessings.Count==0)Label("出发时尚无祝福。");
+            var effects=api.Value.GetRunEffects(ctx.Scope,plan);
+            if(effects.IsSuccess)
+            {
+                foreach(var effect in effects.Value)
+                {
+                    var title=body.Blessings.FirstOrDefault(b=>b.Id==effect.Blessing)?.Name;
+                    if(title!=null&&effect.Amount!=0)Label(title+"　生效数值 "+effect.Amount);
+                }
+            }
+            else Label(effects.Error.Message);
+            return new ViewComponent("Run",ComponentKind.Column,children:new[]{
+                new ViewComponent("Info",ComponentKind.Scroll,children:rows),new ViewComponent("Close",ComponentKind.Button,"关闭")});
+        },(ctx,_)=>((IGuiFloatingApi)gui).CloseDetail(tool!,ctx.Scope));
+        if(!panel.IsSuccess)return Result<Unit>.Failure(panel.Error);
+        var entry=gui.Register(new GuiMapTool("RunFamiliar","本局使魔",30,"Terrias/Map.familiar","RunFamiliar",
+            ()=>{visible=null;views.Value.Refresh(panel.Value);}),c=>{
+                var current=api.Value.GetRunSnapshot(c.Scope,plan);
+                if(!current.IsSuccess){snapshot=null;return Result<Unit>.Failure(current.Error);}
+                snapshot=current.Value;visible=c.Scope;return views.Value.Refresh(panel.Value);
+            },Available);
+        if(!entry.IsSuccess)return Result<Unit>.Failure(entry.Error);
+        tool=entry.Value;
+        return Result<Unit>.Success(Unit.Value);
     }
 }

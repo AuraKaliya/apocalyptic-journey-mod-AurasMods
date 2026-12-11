@@ -101,7 +101,7 @@ namespace Aura.Core.Combat.Careers
             fieldOutbox.Remove(key);
             if(row.Key.Length>0&&row.Role?.Career?.Vars.TryGetValue(row.Key,out var old)==true&&old==StampDigest(row.Stamp))
                 row.Role.Career.Vars.Remove(row.Key);
-            log("event=career.field-skill original="+key.Action+" result="+result);
+            Diag.For(log, "career.field-skill")?.Write(("original", key.Action), ("result", result));
         }
         private void ReleaseFieldSkills(ScopeRef scope)
         {foreach(var row in fieldOutbox.Where(k=>k.Key.Scope.Equals(scope)).ToArray())EndStamp(row.Key,row.Value,"original scope closed");}

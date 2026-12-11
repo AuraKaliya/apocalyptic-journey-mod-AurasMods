@@ -120,7 +120,9 @@ namespace Aura.Core.Adventure.Wallets
         {
             foreach(var r in pendingAdmissions.Values.Where(p=>p.Save==currentSave&&p.Host==currentHost).OrderBy(p=>p.Sequence).ToArray())
             {
-                journal.SaveOrder(r);orders[r.Id]=r;pendingAdmissions.Remove(r.Id);log("event=wallet.admitted op="+r.Id+" player="+r.Actor+" play="+r.Play+" step="+r.Step);
+                journal.SaveOrder(r);orders[r.Id]=r;pendingAdmissions.Remove(r.Id);Diag.For(log, "wallet.admitted")?.Write(
+                    ("operation", r.Id), ("player", r.Actor), ("play", r.Play),
+                    ("step", r.Step));
                 network.ProjectionsChanged();
             }
         }
@@ -158,12 +160,14 @@ namespace Aura.Core.Adventure.Wallets
         private void Issue(string key,string reason)
         {
             if(localReasons.TryGetValue(key,out var previous)&&previous==reason)return;
-            localReasons[key]=reason;log("event=wallet.needs-reconciliation op="+key+" reason="+reason);
+            localReasons[key]=reason;Diag.For(log, "wallet.needs-reconciliation")?.Write(("operation", key), ("reason", reason));
         }
         private void Persist(WalletOrder order)
         {
             unsealedJournal.Add(order.Id);journal.SaveOrder(order);unsealedJournal.Remove(order.Id);localReasons.Remove(order.Id);network.ProjectionsChanged();
-            log("event=wallet.phase op="+order.Id+" player="+order.Actor+" save="+order.Save+" phase="+order.Status+" reason="+order.Reason);
+            Diag.For(log, "wallet.phase")?.Write(
+                ("operation", order.Id), ("player", order.Actor), ("save", order.Save),
+                ("phase", order.Status), ("reason", order.Reason));
         }
         private void Released(ScopeRef scope)
         {

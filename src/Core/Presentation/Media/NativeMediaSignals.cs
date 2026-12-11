@@ -58,9 +58,9 @@ namespace Aura.Core.Presentation.Media
         private ScopeRef? battle;private string music="",musicKey="",profile="";
         private long serial;private float next;
         internal NativeMediaSignals(MediaService media,NativeMediaPlayer player,CombatCardService cards,CombatEffectsService effects,CareerRuleService careers,AdventureEventService events,ISettingsApi preferences,
-            SessionAccess owner,ScopeCatalog scopes,Action<string> log)
+            SessionAccess owner,ScopeCatalog scopes,Action<string> log,GUI.ModeCards modeCards)
         {
-            this.media=media;this.player=player;this.cards=cards.Bind(owner);this.events=events;this.preferences=preferences;this.owner=owner;this.scopes=scopes;this.log=log;
+            this.modeCards=modeCards;this.media=media;this.player=player;this.cards=cards.Bind(owner);this.events=events;this.preferences=preferences;this.owner=owner;this.scopes=scopes;this.log=log;
             this.effects=effects;this.careers=careers;cardPayments=cards;profile=owner.HasLocalPlayer?owner.LocalPlayer.Id:"";
             cards.OriginalVisualCommitted+=HearOrbitPayment;cards.NativeActionCommitted+=HearOriginalPayment;cards.RecordPayment+=HearHostPayment;cards.PublicPaymentsReceived+=HearPublicPayments;
             current=this;player.MaterialPreview=PreviewCardMaterial;events.PresentedChoice+=Event;scopes.Changed+=Changed;effects.RecordOutcome+=ObserveEffect;careers.ConfirmedMediaSkill+=ConfirmedSkill;
@@ -70,7 +70,10 @@ namespace Aura.Core.Presentation.Media
             InstallRoleSkins();
             InstallIconFrames();
             InstallSkillEvidence();
-            Hook(typeof(MapItem),"$Rougamo_Init",nameof(LeaveMapArtwork),nameof(EnterMapArtwork));
+            // The public wrapper's postfix restores the gameplay node after the native visual fallback.
+            Hook(typeof(MapItem),nameof(MapItem.Init),nameof(LeaveMapArtwork),null,new[]{typeof(MapTree.Node)},nameof(EnterMapArtwork));
+            // Snapshot the real engine write before other outer-postfix owners can replace it.
+            Hook(typeof(MapItem),"$Rougamo_Init",null,nameof(CaptureNativeMapArtwork),postfixPriority:Priority.First);
             Hook(typeof(MapItem),"$Rougamo_PlayAnimatedPerFrame",nameof(BeforeMapArtFrame),nameof(AfterMapArtFrame));
             Hook(typeof(ICard),"SetCardStyle",nameof(BeforeCard),nameof(CardStyled));
             Hook(typeof(AnimatorRole),"Init",nameof(BeforeRole),nameof(RoleStyled));
@@ -80,21 +83,21 @@ namespace Aura.Core.Presentation.Media
             Hook(typeof(AudioManager),"PlayVocal",nameof(Voice),nameof(VoicePlayed),new[]{typeof(string),typeof(AudioClip)},nameof(VoiceReturned));
             var active=scopes.OfKind(ScopeKind.Battle);if(active.Count==1){battle=active[0];if(!cards.HasPublicPayments(active[0]))pendingOriginalSnapshot=battle;CollectCards(false);}
         }
-        private void Hook(Type type,string method,string? before,string? after,Type[]? parameters=null,string? finalizer=null)
+        private void Hook(Type type,string method,string? before,string? after,Type[]? parameters=null,string? finalizer=null,int postfixPriority=Priority.Last)
         {
             try
             {
                 var original=AccessTools.Method(type,method,parameters)??throw new MissingMethodException(type.FullName,method);
                 patches.Patch(original,before==null?null:new HarmonyMethod(typeof(NativeMediaSignals),before),
-                    after==null?null:new HarmonyMethod(typeof(NativeMediaSignals),after){priority=Priority.Last},
+                    after==null?null:new HarmonyMethod(typeof(NativeMediaSignals),after){priority=postfixPriority},
                     finalizer:finalizer==null?null:new HarmonyMethod(typeof(NativeMediaSignals),finalizer){priority=Priority.Last});
             }
-            catch(Exception ex){log("event=presentation.signal-unavailable point="+type.Name+"."+method+" reason="+ex.GetBaseException().Message);}
+            catch(Exception ex){Diag.For(log, "presentation.signal-unavailable")?.Write(("point", type.Name + "." + method), ("reason", ex.GetBaseException()));}
         }
         private static void Guard(Action<NativeMediaSignals> callback)
         {
             var hook=current;if(hook==null||!hook.owner.HasLocalPlayer)return;
-            try{callback(hook);}catch(Exception ex){hook.log("event=presentation.signal-failed reason="+ex.GetBaseException().Message);}
+            try{callback(hook);}catch(Exception ex){Diag.For(hook.log, "presentation.signal-failed")?.Write(("reason", ex.GetBaseException()));}
         }
         private static void CardStyled(Transform __0,DataConfig __1)=>Guard(h=>{
             if(__0==null||__1==null||!__1.data.TryGetValue("Id",out var id))return;
@@ -127,7 +130,7 @@ namespace Aura.Core.Presentation.Media
                 __state.Proof=h.CaptureSkill(__state,__instance);
                 h.activeSkill=__state;
             }
-            catch(Exception ex){h.log("event=presentation.skill-unavailable reason="+ex.GetBaseException().Message);}
+            catch(Exception ex){Diag.For(h.log, "presentation.skill-unavailable")?.Write(("reason", ex.GetBaseException()));}
         }
         private static Exception? AfterSkill(NativeSkill? __state,Exception? __exception)
         {
@@ -193,7 +196,7 @@ namespace Aura.Core.Presentation.Media
                     __state.Lease=lease;__state.Submitted=clip;__state.Description=selected.Id+" · "+selected.Version;__1=clip;
                 }
             }
-            catch(Exception ex){h.log("event=presentation.voice-failed reason="+ex.GetBaseException().Message);}
+            catch(Exception ex){Diag.For(h.log, "presentation.voice-failed")?.Write(("reason", ex.GetBaseException()));}
         }
         private static void VoicePlayed(AudioManager __instance,string __0,AudioClip __1,VoiceCall? __state)=>Guard(h=>{
             if(__state!=null&&AccessTools.Field(typeof(AudioManager),"_vocalSources")?.GetValue(__instance) is Dictionary<string,AudioSource> voices&&
@@ -403,7 +406,7 @@ namespace Aura.Core.Presentation.Media
                 if(source==null||source.clip!=held.Value.Submitted)EndVoice(held.Key,held.Value,false);
                 else if(!source.isPlaying&&!AudioListener.pause)EndVoice(held.Key,held.Value,true);
             }
-            if(changed==null){var observe=preferences.ObserveSettings(scopes.Root,_=>RefreshBindings());if(observe.IsSuccess)changed=observe.Value;}
+            if(changed==null){var observe=preferences.ObserveSettings(scopes.Root,_=>{RefreshBindings();media.GuiIconsChanged();});if(observe.IsSuccess)changed=observe.Value;}
             foreach(var b in bound.Values.Where(b=>b.Node==null||!b.Node.gameObject.activeInHierarchy).ToArray())Release(b,true);
             bool redrawModeCovers=refresh;
             if(refresh)

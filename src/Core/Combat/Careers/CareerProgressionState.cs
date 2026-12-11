@@ -61,7 +61,7 @@ namespace Aura.Core.Combat.Careers
         private static string OriginalRankRole(string member)=>"Aura.CareerRank.Role/"+AtomicFileStore.Key(member);
         private static string RankStorage(string track,string member)=>"Aura.CareerRank/1/"+RankHash(track,member);
         private void RankWarn(ScopeRef scope,string reason)
-        {if(rankWarnings.Add((scope,reason)))log("event=career.rank-unavailable battle="+scope.InstanceId+" reason="+reason);}
+        {if(rankWarnings.Add((scope,reason)))Diag.For(log, "career.rank-unavailable")?.Write(("battle", scope.InstanceId), ("reason", reason));}
         private bool RankSeat(ScopeRef scope,string seat,string room,long members)
         {
             var m=network.CurrentMembership;
@@ -81,7 +81,7 @@ namespace Aura.Core.Combat.Careers
             }
             if(added.Count==0)return;
             try{NativeAdventureSave.Write(save);}
-            catch(Exception e){foreach(string k in added)save.GameVars.Remove(k);log("event=career.rank-original-unavailable reason="+e.GetBaseException().Message);}
+            catch(Exception e){foreach(string k in added)save.GameVars.Remove(k);Diag.For(log, "career.rank-original-unavailable")?.Write(("reason", e.GetBaseException()));}
         }
         private static RankAccount ReadRankAccount(SaveInfo save,string member,RankDeclaration track,string originalCareer)
         {
@@ -182,8 +182,10 @@ namespace Aura.Core.Combat.Careers
             }
             finally{advancingRank=false;}
             member.Level=proof.After;
-            log("event=career.rank-committed player="+member.Player+" action="+play+" step="+step+" branch="+member.Branch+
-                " before="+proof.Before+" after="+proof.After+" caps="+string.Join(",",after));
+            Diag.For(log, "career.rank-committed")?.Write(
+                ("player", member.Player), ("action", play), ("step", step),
+                ("branch", member.Branch), ("before", proof.Before), ("after", proof.After),
+                ("caps", string.Join(",",after)));
             if(overflow)OrderRankCaps(member,op,before,after);
             else EmitRank(member,member,RankMoment.TierReached,"tier/"+member.Level,exactLevel:member.Level);
             network.ProjectionsChanged();

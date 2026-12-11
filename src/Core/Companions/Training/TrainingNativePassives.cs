@@ -73,7 +73,7 @@ internal sealed partial class CompanionProjectionService
         TickSchool(battle);return ids.Any(id=>shields.ContainsKey((battle,id)));
     }
     internal void ObserveSchoolContact(StatusManager body,string kind)
-    {try{SchoolContactAt(body,kind);}catch(Exception e){log("event=companion.training-observation-unavailable reason="+e.GetBaseException().Message);}}
+    {try{SchoolContactAt(body,kind);}catch(Exception e){Diag.For(log, "companion.training-observation-unavailable")?.Write(("reason", e.GetBaseException()));}}
     private void SchoolContactAt(StatusManager body,string kind)
     {
         if(body==null||!NativeCompanions.IsRoleWriter(body)||FightManager.Instance is not FightManager f||f.IsFake||FightUI.IsReset||
@@ -112,7 +112,7 @@ internal sealed partial class CompanionProjectionService
             if(!ReferenceEquals(FightManager.Instance,old.Fight)||!ReferenceEquals(old.Fight.TempVarsMap,old.Epoch)||!ReferenceEquals(RoleBody(h.Target),old.Target)||
                 !ReferenceEquals(old.Target.fatherObject,old.Father)||!Alive(old.Target)||old.Actor.Data.Retired||old.Actor.Data.Token!=h.ActorStamp||
                 h.Room!=room||h.Generation!=roomGeneration||old.Unit!=null&&actual.IsSuccess&&!actual.Value.Units.Any(v=>Same(v.Unit,old.Unit)))
-            {unboundContacts.Remove(pending.Key);log("event=companion.training-contact-lost original="+h.Witness);continue;}
+            {unboundContacts.Remove(pending.Key);Diag.For(log, "companion.training-contact-lost")?.Write(("original", h.Witness));continue;}
             string stamp=OriginalTargetStamp(old.Actor,old.Target);if(stamp.Length==0)continue;
             h.Stamp=stamp;unboundContacts.Remove(pending.Key);QueueSchoolContact(scope,h);
         }
@@ -227,7 +227,7 @@ internal sealed partial class CompanionProjectionService
                 deliveredStudy.Add(key);var original=(scope,token);waitingStudyProjection.TryGetValue(original,out long order);
                 waitingStudyProjection[original]=Math.Max(order,status.Value.AdmissionSequence);
             }
-            else {deliveredStudy.Add(key);log("event=companion.training-rejected original="+id+" reason="+status.Value.Error?.Message);}
+            else {deliveredStudy.Add(key);Diag.For(log, "companion.training-rejected")?.Write(("original", id), ("reason", status.Value.Error?.Message));}
             tickets.Remove(key);return;
         }
         var sent=sender.SubmitNetworkAction(new NetworkActionRequest<T>(commandPrefix+cmd,1,scope,cmd+"/"+id,data));
@@ -270,8 +270,10 @@ internal sealed partial class CompanionProjectionService
             }
             actor.Data.SchoolPending=Math.Max(0,actor.Data.SchoolPending-1);TouchSchool(actor);
         }
-        log("event=companion.training-shield original="+w.Id+" trigger="+w.Trigger+" receiver="+w.Recipient+" result="+(answer?.Result??"NeedsReconciliation")+
-            " entered="+answer?.Entered+" observed="+answer?.Observed+" shield="+answer?.Before+"/"+answer?.After+" hp="+answer?.HpBefore+"/"+answer?.HpAfter);
+        Diag.For(log, "companion.training-shield")?.Write(
+            ("original", w.Id), ("trigger", w.Trigger), ("receiver", w.Recipient),
+            ("result", (answer?.Result??"NeedsReconciliation")), ("entered", answer?.Entered), ("observed", answer?.Observed),
+            ("shield", answer?.Before + "/" + answer?.After), ("hp", answer?.HpBefore + "/" + answer?.HpAfter));
         dirty=true;network?.ProjectionsChanged();
     }
     private void CloseSchool(ScopeRef scope)

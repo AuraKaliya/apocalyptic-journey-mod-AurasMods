@@ -60,7 +60,7 @@ namespace Aura.Core.Presentation.Media
             var go=new GameObject("Aura.Core.Presentation.Media");DontDestroyOnLoad(go);
             var player=go.AddComponent<NativeMediaPlayer>();player.log=log;return player;
         }
-        internal void Probe(MediaService.Asset asset,string user,Action<bool> ready)
+        internal void Probe(MediaService.Asset asset,string user,Action<bool> ready,bool mapCard=false)
         {
             string identity=asset.Identity;
             if(cache.TryGetValue(identity,out var existing))
@@ -68,7 +68,31 @@ namespace Aura.Core.Presentation.Media
                 existing.Users.Add(user);if(existing.Complete)ready(existing.Good);else existing.Waiting.Add(ready);return;
             }
             var entry=new Loaded();entry.Users.Add(user);entry.Waiting.Add(ready);cache.Add(identity,entry);
+            // Small published node PNGs can be resident before the first visible frame. Larger
+            // assets and host addresses use the normal asynchronous loader. Both share one lease cache.
+            if(mapCard&&TrySmallPng(entry,asset.Path)){Complete(entry,true);return;}
             StartCoroutine(Load(entry,asset));
+        }
+        private static bool TrySmallPng(Loaded item,string path)
+        {
+            if(!path.EndsWith(".png",StringComparison.OrdinalIgnoreCase))return false;
+            Texture2D? texture=null;
+            try
+            {
+                using var stream=File.OpenRead(path);
+                if(stream.Length<24||stream.Length>384*1024)return false;
+                using var reader=new BinaryReader(stream);
+                var bytes=reader.ReadBytes((int)stream.Length);
+                int Side(int i)=>(bytes[i]<<24)|(bytes[i+1]<<16)|(bytes[i+2]<<8)|bytes[i+3];
+                if(bytes.Length<24||Side(0)!=unchecked((int)0x89504e47)||Side(16) is <1 or >512||Side(20) is <1 or >512)return false;
+                texture=new Texture2D(2,2,TextureFormat.RGBA32,false);
+                if(!texture.LoadImage(bytes,false))return false;
+                item.Sprite=Sprite.Create(texture,new Rect(0,0,texture.width,texture.height),Vector2.one*.5f);
+                if(item.Sprite==null)return false;
+                item.Texture=texture;item.Owned=true;return true;
+            }
+            catch(Exception e) when(e is IOException or UnauthorizedAccessException or ArgumentException or UnityException){return false;}
+            finally{if(texture!=null&&item.Sprite==null)Destroy(texture);}
         }
         private IEnumerator Load(Loaded item,MediaService.Asset asset)
         {
@@ -116,7 +140,7 @@ namespace Aura.Core.Presentation.Media
         private void Complete(Loaded item,bool good)
         {
             item.Complete=true;item.Good=good;
-            foreach(var pending in item.Waiting.ToArray())try{pending(good);}catch(Exception ex){log("event=presentation.prepare-callback-failed reason="+ex.GetBaseException().Message);}
+            foreach(var pending in item.Waiting.ToArray())try{pending(good);}catch(Exception ex){Diag.For(log, "presentation.prepare-callback-failed")?.Write(("reason", ex.GetBaseException()));}
             item.Waiting.Clear();
         }
         internal Sprite? SpriteFor(MediaService.Asset asset)=>cache.TryGetValue(asset.Identity,out var c)&&c.Good?c.Sprite:null;

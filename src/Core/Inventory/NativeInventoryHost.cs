@@ -32,7 +32,12 @@ namespace Aura.Core.Inventory
             active = host;
             return host;
         }
-        public void Dispose() { CloseMapVault(null);if (ReferenceEquals(active, this)) active = null; }
+        public void Dispose()
+        {
+            CloseMapVault(null);
+            if(!ReferenceEquals(active,this))return;
+            active=null;vaultPatches?.UnpatchAll(MapVaultPatchId);vaultPatches=null;
+        }
         private static FieldInfo VaultList(string name) => typeof(SafeBoxUI).GetField(name, BindingFlags.NonPublic | BindingFlags.Static)
             ?? throw new MissingFieldException(typeof(SafeBoxUI).FullName, name);
         private static IEnumerable<DataConfig> ReadList(FieldInfo field) => (List<DataConfig>)field.GetValue(null)!;
@@ -137,15 +142,16 @@ namespace Aura.Core.Inventory
                 return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable, "The native vault does not have one bound row for this source instance.");
             if (moving != null) return Result<Unit>.Failure(CoreErrorCode.Conflict, "A native vault transfer is already in progress.");
             var exact = rows[0].dataConfig;
-            moving = exact;
+            moving = exact;programmaticRow=rows[0].gameObject;transferRefusal=null;
             recordIdentity = identityChanged;
             try
             {
                 if (withdraw) vault.PutItBack(rows[0].gameObject);
                 else vault.PutIntoStore(rows[0].gameObject);
+                if(transferRefusal!=null)return Result<Unit>.Failure(CoreErrorCode.Conflict,transferRefusal);
                 identityChanged(exact.InstanceID);
             }
-            finally { moving = null; recordIdentity = null; }
+            finally { moving = null; recordIdentity = null; programmaticRow=null;transferRefusal=null; }
             return Result<Unit>.Success(Unit.Value);
         }
     }

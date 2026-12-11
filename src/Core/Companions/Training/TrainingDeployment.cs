@@ -95,7 +95,9 @@ internal sealed partial class CompanionProjectionService
         unit.School=s.PublicSelection();unit.TrainedActions=s.Equipped.ToArray();unit.Initiative=checked(unit.Initiative+s.Speed-100);return Ok();
         Result<Unit> Denied(string reason)
         {
-            log("event=companion.training-origin-rejected owner="+unit.Owner+" individual="+offer.Individual+" capture="+original?.Capture+" reason="+reason);
+            Diag.For(log, "companion.training-origin-rejected")?.Write(
+                ("owner", unit.Owner), ("individual", offer.Individual), ("capture", original?.Capture),
+                ("reason", reason));
             return Fail<Unit>(CoreErrorCode.NotAuthorized,reason);
         }
     }

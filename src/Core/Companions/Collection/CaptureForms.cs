@@ -23,7 +23,7 @@ namespace Aura.Core.Companions.Collection
             }
             if(options.Count==0)return Array.Empty<string>();
             paidOffers[(battle,play)]=options.ToArray();
-            if(options.Count>128){log("event=capture.policy-conflict play="+play+" count="+options.Count);return Array.Empty<string>();}
+            if(options.Count>128){Diag.For(log, "capture.policy-conflict")?.Write(("play", play), ("count", options.Count));return Array.Empty<string>();}
             return options.Select(p=>p.Signature).OrderBy(s=>s,StringComparer.Ordinal).ToArray();
         }
         private Rule? Issued(ScopeRef battle,Proposal p)

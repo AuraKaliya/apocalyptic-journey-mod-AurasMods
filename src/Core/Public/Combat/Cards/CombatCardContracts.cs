@@ -8,7 +8,7 @@ using Aura.Core.Api.Registration;
 
 namespace Aura.Core.Api.Combat.Cards
 {
-    public enum CardZone { Generated, DrawPile, QueuedHand, Hand, Resolving, Discard, Removed, Preemptive }
+    public enum CardZone { Generated, DrawPile, QueuedHand, Hand, Resolving, Discard, Removed, Preemptive, BetweenZones }
     public enum PilePosition { Top, Bottom }
     public enum HandEntryKind { Draw, Take, Generate }
     public enum OverflowKind { Native, KeepSource, Reject, RouteTo, ReplaceHandCard, Defer, RemoveFromBattle, Named }
@@ -16,6 +16,7 @@ namespace Aura.Core.Api.Combat.Cards
     public enum CostLifetime { Play, Turn, Battle, Run }
     public enum CostTarget { Threshold, Debit, Both, AlignToThreshold, AlignToDebit }
     public enum CostSelector { All, BattleInstance, AdventureInstance, Definition, Tag }
+    public enum CardSettlement { Pending, Settled, Rejected, NeedsReconciliation }
     public enum CardPlayStatus { Rejected, Accepted, Delayed, NeedsReconciliation }
     public enum CardMutationKind { Transform, Copy }
     public sealed class CardMutationReceipt
@@ -38,6 +39,9 @@ namespace Aura.Core.Api.Combat.Cards
     {
         public string InstanceId { get; }
         public string BattleCardId => InstanceId;
+        /// <summary>Membership of the acting unit's live roster, independent of its current pile.</summary>
+        public bool InBattleDeck { get; internal set; }
+        public int? CurrentCost { get; internal set; }
         public string? NativeInstanceId { get; }
         public string NativeId { get; }
         public OwnerRef Owner { get; }
@@ -56,10 +60,18 @@ namespace Aura.Core.Api.Combat.Cards
         public int Reserved { get; }
         public string TurnId { get; }
         public IReadOnlyList<CombatCardView> Cards { get; }
+        public bool BattleDeckComplete { get; internal set; }=true;
+        public IReadOnlyList<CombatCardView> All => Cards;
+        public IReadOnlyList<CombatCardView> BattleDeck { get; }
+        public IReadOnlyList<CombatCardView> DrawPile { get; }
+        public IReadOnlyList<CombatCardView> DiscardPile { get; }
         public IReadOnlyList<CombatCardView> Hand { get; }
         internal CardZoneSnapshot(ScopeRef battle,OwnerRef owner,Revision revision,int capacity,int reserved,string turn,IEnumerable<CombatCardView> cards)
         { Battle=battle; Owner=owner; Revision=revision; Capacity=capacity; Reserved=reserved;TurnId=turn;
-          Cards=Array.AsReadOnly(cards.ToArray());Hand=Array.AsReadOnly(Cards.Where(c=>c.Zone==CardZone.Hand).ToArray()); }
+          Cards=Array.AsReadOnly(cards.ToArray());
+          BattleDeck=Filter(c=>c.InBattleDeck);Hand=Filter(c=>c.Zone==CardZone.Hand);
+          DrawPile=Filter(c=>c.Zone==CardZone.DrawPile);DiscardPile=Filter(c=>c.Zone==CardZone.Discard); }
+        private IReadOnlyList<CombatCardView> Filter(Func<CombatCardView,bool> match)=>Array.AsReadOnly(Cards.Where(match).ToArray());
     }
     public sealed class OverflowPolicy
     {
@@ -84,7 +96,7 @@ namespace Aura.Core.Api.Combat.Cards
         public int Count { get; }
         public bool Atomic { get; }
         public HandEntryRequest(HandEntryKind kind,string? instanceId=null,string? nativeId=null,CardZone source=CardZone.DrawPile,int count=1,bool atomic=false)
-        {Kind=kind;InstanceId=instanceId;NativeId=nativeId;Source=source;Count=count;Atomic=atomic;}
+        {Kind=kind;InstanceId=instanceId;NativeId=nativeId;Source=kind==HandEntryKind.Generate && source==CardZone.DrawPile?CardZone.Generated:source;Count=count;Atomic=atomic;}
     }
     public sealed class HandEntryPreview
     {
@@ -208,6 +220,7 @@ namespace Aura.Core.Api.Combat.Cards
         public string PlayId { get; }
         public string InstanceId { get; }
         public CardPlayStatus Status { get; }
+        public CardSettlement Settlement { get; internal set; }
         public int EnergyBefore { get; }
         public int EnergyAfter { get; }
         public int ActualDebit { get; }
@@ -224,8 +237,18 @@ namespace Aura.Core.Api.Combat.Cards
         public string NativeId { get; }
         public string ActionId { get; }
         public CardZone Zone { get; }
-        internal CombatCardFact(ScopeRef battle,OwnerRef owner,string card,string definition,string action,CardZone zone)
-        {Battle=battle;Owner=owner;InstanceId=card;NativeId=definition;ActionId=action;Zone=zone;}
+        /// <summary>Frozen at the observed window. Missing evidence is distinct from a known empty tag set.</summary>
+        public IReadOnlyList<string> Tags { get; }
+        public bool TagsKnown { get; }
+        public Revision Revision { get; }
+        public OperationId? OriginOperation { get; }
+        internal CombatCardFact(ScopeRef battle,OwnerRef owner,string card,string definition,string action,CardZone zone,
+            IEnumerable<string>? tags=null,Revision revision=default,OperationId? origin=null)
+        {
+            Battle=battle;Owner=owner;InstanceId=card;NativeId=definition;ActionId=action;Zone=zone;
+            TagsKnown=tags!=null;Tags=Array.AsReadOnly((tags??Array.Empty<string>()).ToArray());
+            Revision=revision;OriginOperation=origin;
+        }
     }
     /// <summary>The host publishes only an accepted card's public definition and settlement counts. Private hand and pile identities stay with the owning player.</summary>
     public sealed class PublicCardPlay
@@ -262,12 +285,31 @@ namespace Aura.Core.Api.Combat.Cards
     {
         public static readonly TransformPoint<HandEntryPreview,OverflowPolicy> DrawInput=new TransformPoint<HandEntryPreview,OverflowPolicy>("Combat.DrawInput");
         public static readonly TransformPoint<CardPlayRequest,CardPlayRequest> PlayInput=new TransformPoint<CardPlayRequest,CardPlayRequest>("Combat.CardPlayInput");
+        public static readonly AppendPoint<CombatCardFact> HandRegistered=new AppendPoint<CombatCardFact>("Combat.HandRegistered");
+        public static readonly AppendPoint<HandEntryReceipt> HandEntryResolved=new AppendPoint<HandEntryReceipt>("Combat.HandEntryResolved");
+        public static readonly AppendPoint<CardPlayReceipt> PaymentConfirmed=new AppendPoint<CardPlayReceipt>("Combat.PaymentConfirmed");
+        public static readonly AppendPoint<CardPlayReceipt> PlaySettled=new AppendPoint<CardPlayReceipt>("Combat.CardPlaySettled");
         public static readonly AppendPoint<CombatCardFact> EnteredHand=new AppendPoint<CombatCardFact>("Combat.CardEnteredHand");
         public static readonly AppendPoint<CardPlayReceipt> Played=new AppendPoint<CardPlayReceipt>("Combat.CardPlayed");
         public static readonly AppendPoint<CombatCardFact> EffectStarted=new AppendPoint<CombatCardFact>("Combat.CardEffectStarted");
         public static readonly AppendPoint<CombatCardFact> EffectResolved=new AppendPoint<CombatCardFact>("Combat.CardEffectResolved");
         internal static readonly TransformPoint<HandEntryPreview,OverflowPolicy> Overflow=new TransformPoint<HandEntryPreview,OverflowPolicy>("Combat.NamedOverflow");
-        internal static RegistrationPoint[] All => new RegistrationPoint[]{DrawInput,PlayInput,EnteredHand,Played,EffectStarted,EffectResolved,Overflow};
+        static CombatCardPoints()
+        {
+            void Fact(RegistrationPoint point,string evidence,WindowTiming timing=WindowTiming.AfterStage) =>
+                point.Window=new BusinessWindow(point.Id,timing,true,evidence,"依赖先行，独立步骤按优先级和稳定身份排序。等待仅阻塞相关续步。");
+            DrawInput.Window=new BusinessWindow(DrawInput.Id,WindowTiming.BeforeConsume,false,"容量与来源已读取，可变换溢出策略。","多个不同有效方案冲突时保留原方案。");
+            PlayInput.Window=new BusinessWindow(PlayInput.Id,WindowTiming.BeforeConsume,false,"已报价，尚未消费本次输入。","重定向冲突保留原目标，费用按报价机制合并。");
+            Fact(HandRegistered,"原件已登记，在已确认的原生布局入口前。缺少该接点时不补发。");
+            Fact(EnteredHand,"原生建牌返回后，提供本次登记的快照。其他监听可能已移动原件。");
+            Fact(HandEntryResolved,"受管入手各行已确定去向，需分别检查结果。",WindowTiming.AfterOperation);
+            Fact(PaymentConfirmed,"TryUse 返回且已观察到本次扣付，含零费。");
+            Fact(EffectStarted,"一次已接入效果开始。");
+            Fact(EffectResolved,"一次已接入效果返回。");
+            Fact(Played,"出牌回执已提交，延迟效果可能仍在等待。",WindowTiming.AfterOperation);
+            Fact(PlaySettled,"本次已登记的直接效果已返回，不等待未来回合的派生状态。",WindowTiming.AfterOperation);
+        }
+        internal static RegistrationPoint[] All => new RegistrationPoint[]{DrawInput,PlayInput,HandRegistered,HandEntryResolved,PaymentConfirmed,PlaySettled,EnteredHand,Played,EffectStarted,EffectResolved,Overflow};
     }
     public interface ICombatCardApi
     {

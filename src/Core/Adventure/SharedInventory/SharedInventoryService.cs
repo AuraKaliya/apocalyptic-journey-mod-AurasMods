@@ -15,6 +15,7 @@ namespace Aura.Core.Adventure.SharedInventory
 {
     internal sealed partial class SharedInventoryService
     {
+        private const string InventoryChannel="Adventure.SharedInventory.v1";
         private const string SystemId="Core/SharedInventory",MealStock=ISharedInventoryApi.NativeFood;
         private readonly ScopeCatalog scopes;
         private readonly NetworkActionService network;
@@ -51,7 +52,7 @@ namespace Aura.Core.Adventure.SharedInventory
             this.scopes=scopes;this.operations=operations;this.network=network;this.log=log;this.host=host;journal=new SharedLedger(dataRoot);
             owner=new SessionAccess(scopes,SystemId,"Authority",log);commands=network.Bind(owner);
             Register<ClaimRequest>("Claim",Validate,Stage);Register<Confirmation>("ConfirmMeal",ValidateAck,StageAck);
-            projection=network.RegisterProjection("Adventure.SharedInventory.v1",Project,Accept);
+            projection=network.RegisterMemberProjection(InventoryChannel,(scope,_)=>Project(scope),Accept,replace:(scope,rows)=>AcceptRows(scope,rows,true));
             scopes.Released+=CloseScope;network.MembershipChanged+=MembersChanged;network.Ticked+=Tick;
         }
         private void Register<T>(string action,Func<NetworkActionContext<T>,Result<Unit>> validate,Func<IStagingContext,NetworkActionContext<T>,Result<string>> stage)
@@ -66,6 +67,7 @@ namespace Aura.Core.Adventure.SharedInventory
         {foreach(var sub in listeners.Where(s=>s.Scope.Equals(scope)).ToArray())sub.Release();if(bound.HasValue&&bound.Value.Equals(scope))Reset();}
         private void MembersChanged(NetworkMembership membership)
         {
+            notificationsPending=true;
             if(room!=membership.RoomId){Reset();room=membership.RoomId;}
             acknowledgments.Clear();
         }
@@ -147,10 +149,10 @@ namespace Aura.Core.Adventure.SharedInventory
                     notificationsPending=false;
                     foreach(var item in listeners.Where(s=>s.Scope.Equals(adventure.Value)).ToArray())
                         try{using var guard=ExecutionGuard.Restrict(item.Owner);item.Notify();}
-                        catch(Exception ex){log("event=shared-inventory.observer-failed reason="+ex.GetBaseException().Message);}
+                        catch(Exception ex){Diag.For(log, "shared-inventory.observer-failed")?.Write(("reason", ex.GetBaseException()));}
                 }
             }
-            catch(Exception ex){log("event=shared-inventory.deferred reason="+ex.GetBaseException().Message);}
+            catch(Exception ex){Diag.For(log, "shared-inventory.deferred")?.Write(("reason", ex.GetBaseException()));}
             finally{pumping=false;}
         }
         private IReadOnlyDictionary<string,string> Project(ScopeRef scope)
@@ -176,10 +178,18 @@ namespace Aura.Core.Adventure.SharedInventory
             }
             wireCache[scope]=rows;return rows;
         }
-        private void Accept(ScopeRef scope,IReadOnlyDictionary<string,string?> changed)
+        internal bool IsLocalAuthority=>Host;
+        internal Result<Unit> RefreshClaims(ScopeRef scope)
+        {
+            if(!Host)return network.RequestProjection(InventoryChannel,scope);
+            Dirty();return Pass();
+        }
+        private void Accept(ScopeRef scope,IReadOnlyDictionary<string,string?> changed)=>AcceptRows(scope,changed,false);
+        private void AcceptRows(ScopeRef scope,IReadOnlyDictionary<string,string?> changed,bool replace)
         {
             if(Host||scope.Kind!=ScopeKind.Adventure||!network.CurrentMembership.Connected||!scopes.IsLive(scope))return;
             if(bound.HasValue&&!bound.Value.Equals(scope))Reset();bound=scope;
+            if(replace)replicaData.Clear();
             foreach(var row in changed){if(row.Value==null)replicaData.Remove(row.Key);else replicaData[row.Key]=row.Value;}
             notificationsPending=true;
             if(!replicaData.TryGetValue("save",out var key)){save="";views.Clear();copies.Clear();return;}

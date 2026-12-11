@@ -187,7 +187,9 @@ internal sealed partial class FamiliarSelectionService
     private void End(PaidHandWork work, string result)
     {
         paidHandWork.Remove(work);
-        log("event=familiar.paid-hand player=" + work.Role.Id + " play=" + work.Play + " physical=" + work.Physical +
-            " original=" + work.Id + " round=" + work.Round + " generated=" + work.Definition + " result=" + result);
+        Diag.For(log, "familiar.paid-hand")?.Write(
+            ("player", work.Role.Id), ("play", work.Play), ("physical", work.Physical),
+            ("original", work.Id), ("round", work.Round), ("generated", work.Definition),
+            ("result", result));
     }
 }

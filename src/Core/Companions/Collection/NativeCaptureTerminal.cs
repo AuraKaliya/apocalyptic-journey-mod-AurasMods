@@ -121,7 +121,9 @@ namespace Aura.Core.Companions.Collection
                 !ReferenceEquals(__instance.Self,w.Original))return true;
             if(w.Mode!=CaptureRetirementMode.AdaptedNativeDeath&&!w.Suppress.Contains((__0??"").Replace("*","").Trim())&&
                 !(w.Count==1&&w.Manager.enemyList.Count==0))return true;
-            report?.Invoke("event=capture.successor-suppressed capture="+w.Capture+" native="+w.Original.InstanceId+" successor="+__0+" policy="+w.Mode);
+            Diag.For(report, "capture.successor-suppressed")?.Write(
+                ("capture", w.Capture), ("native", w.Original.InstanceId), ("successor", __0),
+                ("policy", w.Mode));
             return false;
         }
         private static void Spawned(EnemyManager __instance,string __result)
@@ -130,7 +132,7 @@ namespace Aura.Core.Companions.Collection
             if(w==null||!w.Active||w.WheelDepth==0||w.OtherDeath!=0||string.IsNullOrEmpty(__result)||!ReferenceEquals(__instance,w.Manager))return;
             var enemy=__instance.enemyList.Find(e=>e!=null&&e.Status?.InstanceId==__result);
             if(enemy==null)return;
-            w.WheelUnit=__result;report?.Invoke("event=capture.native-wheel capture="+w.Capture+" native="+w.Original.InstanceId+" next="+__result);
+            w.WheelUnit=__result;Diag.For(report, "capture.native-wheel")?.Write(("capture", w.Capture), ("native", w.Original.InstanceId), ("next", __result));
         }
         public void Dispose(){report=null;hooks.UnpatchAll(PatchId);}
     }

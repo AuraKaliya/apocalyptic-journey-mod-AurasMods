@@ -96,6 +96,11 @@ namespace Aura.Core.Api.Inventory
     }
 
     /// <summary>Opens the local native vault from the original adventure map bar. Reading and actual transfers use IInventoryApi.</summary>
+    /// <summary>Read-only explanation for the map shortcut. Opening always rechecks the live role.</summary>
+    public interface IMapVaultAvailability
+    {
+        string MapVaultDisabledReason(ScopeRef adventure);
+    }
     public interface IMapVaultApi
     {
         Result<Unit> OpenMapVault(ScopeRef adventure);

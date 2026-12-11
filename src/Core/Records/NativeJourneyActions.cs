@@ -75,9 +75,9 @@ internal sealed partial class AdventureRecordService
             this.service=service;installed=service;
             void Attach(MethodBase? target,string before,bool finish=true)
             {
-                if(target==null){service.log("event=records.journal-hook-unavailable reason="+before);return;}
+                if(target==null){Diag.For(service.log, "records.journal-hook-unavailable")?.Write(("reason", before));return;}
                 try { patches.Patch(target,new HarmonyMethod(typeof(JourneyHooks),before),finalizer:finish?new HarmonyMethod(typeof(JourneyHooks),nameof(Finish)):null); }
-                catch(Exception ex){service.log("event=records.journal-hook-unavailable cause="+before+" reason="+ex.GetBaseException().Message);}
+                catch(Exception ex){Diag.For(service.log, "records.journal-hook-unavailable")?.Write(("cause", before), ("reason", ex.GetBaseException()));}
             }
             MethodInfo? Original(Type owner,string name)=>AccessTools.Method(owner,"$Rougamo_"+name);
             Attach(Original(typeof(EventUI),"Init"),nameof(OpenEvent));
@@ -107,7 +107,7 @@ internal sealed partial class AdventureRecordService
         private static JournalAction? Start(string kind,string title,string subject="",string choice="",DataConfig? data=null)
         {
             try{return installed?.StartAction(kind,title,subject,choice,data);}
-            catch(Exception ex){installed?.log("event=records.journal-entry-unavailable reason="+ex.GetBaseException().Message);return null;}
+            catch(Exception ex){Diag.For(installed?.log, "records.journal-entry-unavailable")?.Write(("reason", ex.GetBaseException()));return null;}
         }
         private static string Definition(DataConfig? item)=>item?.data?.TryGetValue("Id",out var id)==true?id:"";
         private static string Name(DataConfig? item)=>item?.data?.TryGetValue("Name",out var title)==true?title:Definition(item);
@@ -137,7 +137,7 @@ internal sealed partial class AdventureRecordService
         private static Exception? Finish(Exception? __exception,JournalAction? __state)
         {
             if(__state!=null)try{installed?.EndAction(__state,__exception);}
-            catch(Exception ex){installed?.log("event=records.journal-result-unavailable reason="+ex.GetBaseException().Message);}
+            catch(Exception ex){Diag.For(installed?.log, "records.journal-result-unavailable")?.Write(("reason", ex.GetBaseException()));}
             return __exception;
         }
         public void Dispose(){if(ReferenceEquals(installed,service)){installed=null;patches.UnpatchAll(Id);}}

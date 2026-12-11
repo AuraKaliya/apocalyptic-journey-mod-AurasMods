@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Text;
 using Aura.Core.Api.Hosting;
+using Aura.Core.Api.Companions;
 using Aura.Core.Api.Operations;
 using Aura.Core.Api.State;
 using Aura.Core.Companions;
@@ -26,6 +27,21 @@ internal static class FamiliarDepartureChecks
 
     internal static void Run(string root)
     {
+        TrainingCatalog Rules(string name)=>new("AtlasA",new FamiliarTrainingPlan("Training","1",new JObject{
+            ["schemaVersion"]=3,["ownerModId"]="AtlasA",["speciesProfiles"]=new JArray(),
+            ["blessings"]=new JArray(new JObject{["id"]="gift",["name"]=name,["category"]="growth",["tier"]=1})
+        }.ToString()));
+        var current=Rules("current");var original=Rules("original");
+        var body=FamiliarBody.Fresh(Partner,current);body.PendingId="pending";body.Options.Add("gift");body.At=2;
+        Check(body.View(current,original).Pending!.Options[0].Name=="original","pending option reads the frozen source");
+        var history=new JObject();body.PendingId="";body.Growth.Add("gift");body.Rebirth=2;body.Level=10;
+        Check(FamiliarTrainingStore.Lives(history,Partner).Count==0,"missing history never manufactures old cycles");
+        FamiliarTrainingStore.Remember(history,body,current);
+        var lives=FamiliarTrainingStore.Lives(JObject.Parse(history.ToString()),Partner);
+        Check(lives.Count==1&&lives[0].Cycle==3&&lives[0].Blessings[0].Name=="current","rebirth summary survives reload with its original labels");
+        bool duplicate=false;
+        try{FamiliarTrainingStore.Remember(history,body,current);}catch(InvalidDataException){duplicate=true;}
+        Check(duplicate,"duplicate rebirth summary is rejected");
         string directory=Directory.CreateDirectory(Path.Combine(root,"fd")).FullName;
         var owner=new OwnerRef(OwnerKind.Player,"A");
         FamiliarTrainingStore Open(int generation,out SessionAccess access)
@@ -44,7 +60,7 @@ internal static class FamiliarDepartureChecks
         var envelope=JObject.Parse(File.ReadAllText(file));
         var payload=(JObject)envelope["payload"]!;
         Check((string?)payload["actions"]!["grow"]==digest,"the real journal stores a JSON scalar and the private file keeps the unquoted digest");
-        payload.Remove("departures");
+        payload.Remove("departures");payload.Remove("history");
         void WriteFixture()=>File.WriteAllText(file,envelope.ToString(Formatting.None),new UTF8Encoding(false));
         WriteFixture();
         string source=FamiliarTrainingStore.Key("adventure-A");

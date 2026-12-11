@@ -116,7 +116,7 @@ internal sealed partial class CareerRuleService
         if(fields!=CareerStatusFields.None)Put(role,FactKey(delta.Operation),NativeRecordFact(delta));
         StartHealth(role,delta);
         try{SavePersonal(j);}catch{delta.Phase="Applying";throw;}
-        log("event=career.record-applied actor="+role.Id+" operation="+delta.Operation+" waiting=original-save");
+        Diag.For(log, "career.record-applied")?.Write(("actor", role.Id), ("operation", delta.Operation), ("waiting", "original-save"));
         SyncPersonal(j,role);
         return true;
     }
@@ -197,7 +197,7 @@ internal sealed partial class CareerRuleService
                 {Put(role,field,j.LastValue);Put(role,AnchorKey(field),j.Head);}
                 SyncPersonal(j,role);
             }
-            catch(Exception error){log("event=career.record-unavailable field="+field+" reason="+error.GetBaseException().Message);}
+            catch(Exception error){Diag.For(log, "career.record-unavailable")?.Write(("field", field), ("reason", error.GetBaseException()));}
         }
     }
     private void SyncPersonal(RecordJournal j,RoleTable role)
@@ -236,7 +236,7 @@ internal sealed partial class CareerRuleService
     private void RecordReason(RecordJournal j,RecordChange c,string reason)
     {
         if(j.LastReason==reason)return;j.LastReason=reason;
-        log("event=career.record-pending actor="+j.Actor+" operation="+c.Operation+" reason="+reason);
+        Diag.For(log, "career.record-pending")?.Write(("actor", j.Actor), ("operation", c.Operation), ("reason", reason));
     }
     private void ConfirmRecord(RecordJournal j,RoleTable role,RecordChange change)
     {
@@ -244,7 +244,7 @@ internal sealed partial class CareerRuleService
         j.Head=change.Operation;j.LastValue=change.Value;j.Pending.RemoveAt(0);j.Completed.Add(change.Action);j.LastReason="";
         try{SavePersonal(j);}catch{personalJournals.Remove((j.Adventure,j.Actor,j.Field));throw;}
         RetireHealth(role,j,change);
-        log("event=career.record-committed actor="+j.Actor+" operation="+change.Operation+" native=verified");
+        Diag.For(log, "career.record-committed")?.Write(("actor", j.Actor), ("operation", change.Operation), ("native", "verified"));
         if(active.TryGetValue(change.Career,out var actor)&&Live(actor))Send(actor,CareerMoment.PersonalRecordSettled,change.Field);
     }
     private void ClosePersonalRecords(){scopes.Released-=ReleaseRecordScope;recordAdventureLease?.Dispose();recordNativeHooks?.UnpatchAll(HealthPatches);recordAdventureViews.Clear();recordHeadViews.Clear();personalJournals.Clear();originalRecordInputs.Clear();observedHealth.Clear();durableHealthRead.Clear();trackedHealthKeys.Clear();trackedHealthRole=null;}

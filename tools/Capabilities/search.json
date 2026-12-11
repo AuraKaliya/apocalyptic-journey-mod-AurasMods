@@ -1,0 +1,150 @@
+{
+  "aliases": {
+    "Core/Query/Cards.GetBattleDeck": [
+      "卡组",
+      "本场牌籍",
+      "FightcardList",
+      "BattleDeck"
+    ],
+    "Core/Query/Cards.GetDrawPile": [
+      "抽牌库",
+      "cardList"
+    ],
+    "Core/Query/Cards.GetDiscardPile": [
+      "墓地",
+      "usedCardList"
+    ],
+    "Core/Query/Cards.GetAdventureDeck": [
+      "冒险牌组",
+      "实际卡组"
+    ],
+    "Core/Action/Combat.DealDamage": [
+      "普通伤害",
+      "真实伤害",
+      "单段伤害",
+      "Damage"
+    ],
+    "Core/Action/Equipment.RequestWish": [
+      "圣遗物祈愿"
+    ],
+    "Terrias/Query/Notation.GetAvailableMelodies": [
+      "星谱提示",
+      "曲目"
+    ],
+    "Terrias/Action/Archives.OpenWitchArchive": [
+      "魔女档案"
+    ],
+    "AuraTools/Query/Records.CalculateMvp": [
+      "贡献评分",
+      "MVP"
+    ],
+    "AuraTools/Query/Preparation.GetCustomStart": [
+      "个人开局"
+    ],
+    "Core/Action/Combat.StageDamage": [
+      "普通伤害",
+      "真实伤害",
+      "单段伤害",
+      "Damage"
+    ]
+  },
+  "examples": {
+    "Core/Query/Cards.GetBattleDeck": {
+      "intent": "在籍与位置分开。按战斗、所属玩家和快照修订取 BattleDeck，手牌中仍在籍的原件也在结果里。",
+      "boundary": "保留 BattleDeckComplete。范围不完整时不能把空结果当作保底依据。",
+      "related": [
+        "Core/Query/Cards.GetZones",
+        "Core/Query/Cards.GetHand",
+        "Core/Query/Cards.GetDrawPile",
+        "Core/Query/Cards.GetDiscardPile",
+        "Core/Query/Cards.GetAdventureDeck",
+        "Terrias/Action/Guidance.ChooseGuidedCard"
+      ]
+    },
+    "Core/Action/Combat.DealDamage": {
+      "intent": "提交单目标单段伤害。保留原意图，检查行动回执是否完整。向已有操作加入步骤时使用 StageDamage。",
+      "boundary": "命中、盾吸收、损血和最终击败分开。真实伤害可采用类型预设。",
+      "related": [
+        "Core/Query/Combat.ListDamageTypes",
+        "Core/Transform/Combat.AdjustDamageInput",
+        "Core/Transform/Combat.AdjustDamageApplication",
+        "Core/Query/Combat.GetSettlement",
+        "Core/Trigger/Combat.DamageResolved",
+        "Core/Action/Combat.DamageAndRecover",
+        "Core/Action/Combat.StageDamage"
+      ]
+    },
+    "Core/Action/Combat.DamageAndRecover": {
+      "intent": "按本段已确认的实际损血和声明的比例、取整方式请求治疗，再读取实际治疗结果。",
+      "boundary": "全盾吸收可命中但没有实损。证据缺失时保留未知。重复回执不能再触发一次。",
+      "related": [
+        "Core/Action/Combat.DealDamage",
+        "Core/Trigger/Combat.DamageResolved",
+        "Core/Query/Combat.GetSettlement",
+        "Core/Action/Combat.Heal",
+        "Core/Trigger/Combat.HealingResolved"
+      ]
+    },
+    "Terrias/Action/Guidance.ChooseGuidedCard": {
+      "intent": "按本人抽牌堆、弃牌堆和角色规则筛选，同名实牌分别可选。",
+      "boundary": "正常关闭取展示首张，首张失效时重显。确认没有候选则写空指引。原战斗结束后旧请求失效。",
+      "related": [
+        "Core/Query/Cards.GetZones",
+        "Terrias/Condition/Guidance.CanGuide",
+        "Core/Action/Interaction.ChooseCards",
+        "Core/Query/Cards.GetDiscardPile",
+        "Terrias/Action/Guidance.SetGuidedCard"
+      ]
+    },
+    "Core/Action/Equipment.RequestWish": {
+      "intent": "图书馆和冒险共用原资产机制。请求绑定目录、预期修订及原意图。",
+      "boundary": "中断先取原单状态。仅补有证据未完成的步骤，不能重新扣款或重抽。",
+      "related": [
+        "Core/Query/Equipment.GetWishState",
+        "Core/Action/Equipment.SelectWishTarget",
+        "Core/Action/Equipment.ResumeWish",
+        "Core/Query/Equipment.GetWishReceipt"
+      ]
+    },
+    "Terrias/Query/Notation.GetAvailableMelodies": {
+      "intent": "按行动者、有序激活音、规则和影响效果的状态修订查询可接续曲目。HUD 悬停读取，移出隐藏。",
+      "boundary": "只读查询不得演奏或写音。开放给其他提供者须由 Terrias 显式声明。",
+      "related": [
+        "Terrias/Query/Notation.GetActiveNotes",
+        "Terrias/Trigger/Notation.NotesChanged",
+        "Terrias/Trigger/Notation.MelodyCompleted"
+      ]
+    },
+    "AuraTools/Query/Records.CalculateMvp": {
+      "intent": "按工具自己的口径读取贡献、逐段命中和完整度。评分版本随 AuraTools 发布。",
+      "boundary": "未确认和未归属贡献分开呈现，避免用零代替缺失。",
+      "related": [
+        "Core/Query/Records.QueryContributions",
+        "Core/Query/Records.GetCoverage",
+        "Core/Query/Records.GetDamageEvidence",
+        "Core/Query/Records.GetRunSummary"
+      ]
+    },
+    "Core/Action/Cards.SelectAndAcquire": {
+      "intent": "先确定来源与候选，再选择原件或明确复制，依据容量和溢出策略等待入手回执。",
+      "boundary": "取消、目标失效、手满与实际入手分开。纯指引选择无需搬牌。",
+      "related": [
+        "Core/Query/Cards.GetDrawPile",
+        "Core/Query/Cards.GetDiscardPile",
+        "Core/Action/Interaction.ChooseCards",
+        "Core/Query/Cards.PreviewHandEntry",
+        "Core/Action/Cards.RequestHandEntry",
+        "Core/Query/Cards.GetHandEntryReceipt"
+      ]
+    },
+    "Core/Template/Flow.OncePerRound": {
+      "intent": "固定主体和回合身份，显式指定按首次尝试、首次受理还是首次成功计数。",
+      "boundary": "等待期间占位，按策略确认或释放。额外行动是否重置取决于所绑定的回合时点。",
+      "related": [
+        "Core/State/State.RoundCounter",
+        "Core/Trigger/Lifecycle.RoundStarted",
+        "Core/Flow/Flow.AwaitResult"
+      ]
+    }
+  }
+}

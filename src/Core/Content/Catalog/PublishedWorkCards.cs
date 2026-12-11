@@ -54,7 +54,7 @@ namespace Aura.Core.Content.Catalog
             {
                 (native as GameContentBoundary)?.SetHistorical(id, false);
                 var removed = Apply((ContentKind.Card, id), null, null, Array.Empty<CatalogDeclarations<CardTableOverride>.Entry>());
-                if (!removed.IsSuccess) log("event=work.card-withdraw-failed id=" + id + " reason=" + removed.Error.Message);
+                if (!removed.IsSuccess) Diag.For(log, "work.card-withdraw-failed")?.Write(("id", id), ("reason", removed.Error.Message));
             }
             workCards.Clear();
         }

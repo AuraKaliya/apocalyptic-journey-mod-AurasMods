@@ -26,7 +26,8 @@ public sealed class EndlessAbyssModule : ICoreModule
                 "Terrias_terrias_cardpack_more_dimensions",fallbacks:new[]{"Terrias_terrias_polymorph","Terrias_terrias_witch_projection","Terrias_terrias_heart_change","Terrias_SpiritArts_Mimic","Terrias_SpiritArts_Heart"})),
             new ExpeditionOption("remove-burnout","从一张原卡移除焚毁",new ExpeditionChoiceEffect(ExpeditionEffect.RemoveCardTag,1,"Burnout")),
             new ExpeditionOption("add-extinction","给一张未附魔的原卡附加绝灭",new ExpeditionChoiceEffect(ExpeditionEffect.EnchantCard,1,"enchtag_2"))}).WithLegacyPrefix("Terrias_EndlessAbyss");
-        var registered=modes.Value.RegisterMode(runtime.Value,new ModeSpec("EndlessAbyss","无尽深渊","Normal",Array.Empty<ModeSectionSpec>(),new[]{EndlessExpedition.ThemeDeck()}).WithExpedition(EndlessExpedition.Cycle.WithLegacy(legacy).WithChoices(options)));
+        var registered=modes.Value.RegisterMode(runtime.Value,new ModeSpec("EndlessAbyss","无尽深渊","Normal",Array.Empty<ModeSectionSpec>(),new[]{EndlessExpedition.ThemeDeck()}).WithMapControls(new[]{Terrias.Presentation.MapIcons.FamiliarFeature},"Terrias/Map.evacuate")
+            .WithExpedition(EndlessExpedition.Cycle.WithLegacy(legacy).WithChoices(options)));
         return registered.IsSuccess?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(registered.Error);
     }
     public void Deactivate(ModuleStopReason reason) { }

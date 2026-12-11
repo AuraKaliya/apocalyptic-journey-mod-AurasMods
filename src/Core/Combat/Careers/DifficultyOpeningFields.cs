@@ -59,7 +59,7 @@ internal sealed partial class CareerRuleService
             !scopes.IsLive(change.Scope)||!originalDifficultyFields.Add(change.Scope))return;
         try
         {
-            var selected=AuthorityDifficulties();if(selected==null){log("event=difficulty.opening-field-skipped reason=no-original-save");return;}
+            var selected=AuthorityDifficulties();if(selected==null){Diag.For(log, "difficulty.opening-field-skipped")?.Write(("reason", "no-original-save"));return;}
             var candidates=new SortedDictionary<string,(FieldRule Rule,int Count,List<string> Sources)>(StringComparer.Ordinal);
             foreach(var entry in hardRules.Values.Where(e=>e.Rule.Moment==DifficultyMoment.BattleOpeningField)
                 .OrderBy(e=>e.Provider,StringComparer.Ordinal).ThenBy(e=>e.Rule.LocalId,StringComparer.Ordinal))
@@ -67,7 +67,7 @@ internal sealed partial class CareerRuleService
                 int copies=HardCopies(entry.Rule,selected);if(copies==0)continue;
                 string field=entry.Rule.Buff!;
                 if(!fieldRules.TryGetValue(field,out var rule)||!NativeBuffExists(field))
-                {log("event=difficulty.opening-field-skipped field="+field+" reason=missing-original-field");continue;}
+                {Diag.For(log, "difficulty.opening-field-skipped")?.Write(("field", field), ("reason", "missing-original-field"));continue;}
                 if(!candidates.TryGetValue(field,out var candidate))candidate=(rule,0,new List<string>());
                 candidate.Count=(int)Math.Min(rule.Spec.Maximum,(long)candidate.Count+(long)copies*entry.Rule.Amount);
                 candidate.Sources.Add(entry.Rule.NativeDifficulty);candidates[field]=candidate;
@@ -77,9 +77,10 @@ internal sealed partial class CareerRuleService
             var slot=FieldSlot(change.Scope);
             FieldChange(slot.State,chosen.Rule,new CareerFieldTrigger(chosen.Sources[0],chosen.Count),out var next);
             slot.State=next;fieldDirty.Add(change.Scope);network.ProjectionsChanged();
-            log("event=difficulty.opening-field battle="+change.Scope.InstanceId+" candidates="+candidates.Count+
-                " sources="+string.Join(",",chosen.Sources)+" field="+next.Field+" stacks="+next.Stacks);
+            Diag.For(log, "difficulty.opening-field")?.Write(
+                ("battle", change.Scope.InstanceId), ("candidates", candidates.Count), ("sources", string.Join(",",chosen.Sources)),
+                ("field", next.Field), ("stacks", next.Stacks));
         }
-        catch(Exception e){log("event=difficulty.opening-field-unavailable battle="+change.Scope.InstanceId+" reason="+e.GetType().Name);}
+        catch(Exception e){Diag.For(log, "difficulty.opening-field-unavailable")?.Write(("battle", change.Scope.InstanceId), ("reason", e.GetType().Name));}
     }
 }

@@ -23,11 +23,17 @@ internal sealed partial class FamiliarSelectionService
             new MountSpec(ViewSurface.Overlay,new ViewRect(.22f,.12f,.82f,.89f)),capturesInput:true),RenderRoster,HandleRoster);
         if(!panel.IsSuccess)throw new InvalidOperationException(panel.Error.Message);rosterPanel=panel.Value;
     }
-    private Result<Unit> OpenTraining(SessionAccess owner,ScopeRef scope,string plan)
+    private Result<Unit> OpenTraining(SessionAccess owner,ScopeRef scope,string plan,string partner="")
     {
         var read=owner.CheckRead(scope);if(!read.IsSuccess)return read;
         if(rosterPanel==null||!owner.HasLocalPlayer||OwnProfile is not string profile||!PlanId(plan))return TrainingFail<Unit>(CoreErrorCode.SourceUnavailable,"本人资料或面板不可用。");
-        openedTraining=(scope,owner.LocalPlayer.Id,profile,plan);selectedBody="";enteredName="";choice="";confirmation="";legacyJson="";rosterMessage="";importing=false;
+        if(partner.Length>0)
+        {
+            var roster=BindTraining(owner).GetOwnRoster(scope,plan);
+            if(!roster.IsSuccess||!roster.Value.Members.Any(m=>m.Partner==partner))
+                return TrainingFail<Unit>(CoreErrorCode.StaleRevision,"原使魔已不在名录中。");
+        }
+        openedTraining=(scope,owner.LocalPlayer.Id,profile,plan);selectedBody=partner;enteredName="";choice="";confirmation="";legacyJson="";rosterMessage="";importing=false;
         return rosterViews!.Refresh(rosterPanel);
     }
     private bool ValidWindow()=>openedTraining.HasValue&&host.HasLocalPlayer&&host.LocalPlayer.Id==openedTraining.Value.Owner&&OwnProfile==openedTraining.Value.Profile&&scopes.IsLive(openedTraining.Value.Scope);

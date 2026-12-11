@@ -56,8 +56,9 @@ namespace Aura.Core.Api.Networking
         public string? Target { get; }
         public T Payload { get; }
         public long AdmissionSequence { get; }
-        internal NetworkActionContext(string action,ScopeRef scope,OwnerRef player,bool host,string intent,string? target,T payload,long sequence)
-        {Action=action;Scope=scope;Player=player;IsHostPlayer=host;IntentId=intent;Target=target;Payload=payload;AdmissionSequence=sequence;}
+        internal Func<string,string,bool> SubmittedBy {get;}
+        internal NetworkActionContext(string action,ScopeRef scope,OwnerRef player,bool host,string intent,string? target,T payload,long sequence,Func<string,string,bool> submittedBy)
+        {Action=action;Scope=scope;Player=player;IsHostPlayer=host;IntentId=intent;Target=target;Payload=payload;AdmissionSequence=sequence;SubmittedBy=submittedBy;}
     }
     public sealed class NetworkTicket
     {

@@ -106,7 +106,7 @@ namespace Aura.Core.Adventure.Modes
                 if(row==null)
                 {
                     string reason="章节节点缺少原生定义　"+slot.Map+" / "+slot.Content;
-                    if(reason!=host.chapterError){host.chapterError=reason;host.World.Log("event=mode.route-unavailable mode="+plan.ModeId+" reason="+reason);}
+                    if(reason!=host.chapterError){host.chapterError=reason;Diag.For(host.World.Log, "mode.route-unavailable")?.Write(("mode", plan.ModeId), ("reason", reason));}
                     return null;
                 }
                 result.Add(slot.Position,(slot,row));
@@ -242,7 +242,7 @@ namespace Aura.Core.Adventure.Modes
             if(rows==null){UIManager.Instance?.ShowTip(h.chapterError??"章节资源尚未就绪。");return false;}
             if(rows.TryGetValue(__instance.Level%6,out var fixedNode))
             {if(!h.AllowFinaleNode(fixedNode.Slot))return false;
-             SetNode(h,node,fixedNode.Slot,fixedNode.Row);h.World.Log("event=mode.route-enter mode="+h.installedPlan!.ModeId+" level="+__instance.Level+" content="+fixedNode.Slot.Content);}
+             SetNode(h,node,fixedNode.Slot,fixedNode.Row);Diag.For(h.World.Log, "mode.route-enter")?.Write(("mode", h.installedPlan!.ModeId), ("level", __instance.Level), ("content", fixedNode.Slot.Content));}
             return true;
         }
         private static bool ContinueChapter(NormalMapManager __instance)

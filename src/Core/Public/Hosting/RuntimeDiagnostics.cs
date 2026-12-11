@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Aura.Core.Api.Operations;
+using Aura.Core.Api.Diagnostics;
 
 namespace Aura.Core.Api.Hosting
 {
@@ -22,6 +23,22 @@ namespace Aura.Core.Api.Hosting
         public string Provider {get;}
         public string Operation {get;}
         public string Result {get;}
+        public LogLevel Level { get; internal set; }
+        public LogCategory Category { get; internal set; }
+        public string System { get; internal set; } = "";
+        public string Module { get; internal set; } = "";
+        public string Trace { get; internal set; } = "";
+        public string ParentOperation { get; internal set; } = "";
+        public string Step { get; internal set; } = "";
+        public string Scope { get; internal set; } = "";
+        public string ScopeKind { get; internal set; } = "";
+        public string Adventure { get; internal set; } = "";
+        public string Battle { get; internal set; } = "";
+        public string Role { get; internal set; } = "";
+        public string Actor { get; internal set; } = "";
+        public string Ticket { get; internal set; } = "";
+        public string Intent { get; internal set; } = "";
+        public long? Revision { get; internal set; }
         internal DiagnosticEntry(long sequence,DateTime time,string name,string provider,string operation,string result)
         {Sequence=sequence;TimeUtc=time;Event=name;Provider=provider;Operation=operation;Result=result;}
     }

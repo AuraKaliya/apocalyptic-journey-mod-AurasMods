@@ -763,6 +763,8 @@ internal static class ReplayResourceResolverV17
     internal static Sprite? Sprite(string path)
     {
         if (string.IsNullOrWhiteSpace(path)) return null;
+        if(StructuredArt.Active is { } art&&path.StartsWith("Mods/",StringComparison.OrdinalIgnoreCase))
+            return art.Resolve(path).FirstOrDefault();
         return V17NativeResources.Load<Sprite>(path, true)
                ?? V17NativeResources.Load<Sprite>(path, false)
                ?? V17NativeResources.LoadAll<Sprite>(path).FirstOrDefault();
@@ -774,7 +776,8 @@ internal static class ReplayResourceResolverV17
     internal static Sprite[] Sprites(string path, IReadOnlyList<string> frameNames)
     {
         if (string.IsNullOrWhiteSpace(path)) return Array.Empty<Sprite>();
-        var values = V17NativeResources.LoadAll<Sprite>(path)
+        var values = (StructuredArt.Active is { } art&&path.StartsWith("Mods/",StringComparison.OrdinalIgnoreCase)
+            ? art.Resolve(path) : V17NativeResources.LoadAll<Sprite>(path))
             .Where(item => item != null)
             .ToArray();
         Array.Sort(values, (left, right) => ReplayNativeFrameNameComparerV17.Instance.Compare(left.name, right.name));

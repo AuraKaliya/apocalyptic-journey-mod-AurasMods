@@ -72,7 +72,7 @@ namespace Aura.Core.Adventure.Modes
                     break;
                 default:return;
             }
-            h!.World.Log("event=mode.story mode="+h.installedPlan!.ModeId+" story="+e.Id+" action="+action);
+            Diag.For(h!.World.Log, "mode.story")?.Write(("mode", h.installedPlan!.ModeId), ("story", e.Id), ("action", action));
         }
         internal static void EncounterAction(ScriptExecutor? e,string point)
         {
@@ -119,7 +119,7 @@ namespace Aura.Core.Adventure.Modes
                     h.ApplyEncounterRules(e,boss,EncounterMoment.BeforeAction,program);
                     Execute(e,act.Effects);
                     h.ApplyEncounterRules(e,boss,EncounterMoment.AfterAction,program);
-                    h!.World.Log("event=mode.encounter-action mode="+h.installedPlan!.ModeId+" actor="+enemy.InstanceId+" action="+act.Card);
+                    Diag.For(h!.World.Log, "mode.encounter-action")?.Write(("mode", h.installedPlan!.ModeId), ("actor", enemy.InstanceId), ("action", act.Card));
                     break;
             }
         }

@@ -204,7 +204,9 @@ internal sealed partial class CompanionProjectionService
             }
             if(ok&&g.Next<g.Writes.Length)continue;
             receivingIntents.Remove(pair.Key);foreach(var w in g.Writes){intentWriteOrders.Remove((scope,w.Id));intentWriteInbox.Remove((scope,w.Id));}
-            log("event=companion.intent-delivery original="+g.Fact.ActionId+" plan="+g.Plan.Key+" delayed="+g.Delayed+" result="+(ok?"Applied":"NeedsReconciliation")+" reason="+reason);
+            Diag.For(log, "companion.intent-delivery")?.Write(
+                ("original", g.Fact.ActionId), ("plan", g.Plan.Key), ("delayed", g.Delayed),
+                ("result", (ok?"Applied":"NeedsReconciliation")), ("reason", reason));
             dirty=true;network?.ProjectionsChanged();
             if(!g.Delayed)ConfirmExecutedIntent(scope,g.Fact,g.Plan,ok?"Applied":"NeedsReconciliation");
         }
@@ -262,8 +264,10 @@ internal sealed partial class CompanionProjectionService
                      RoleBody(w.Target) is StatusManager target&&OriginalTargetStamp(original.Actor,target).Length==0))continue;
                 try{answer=ApplyOwnedIntent(scope,w);}catch(Exception e){answer=new WriteAnswer{Id=w.Id,State="NeedsReconciliation",Reason=e.GetBaseException().Message};}
                 localIntentWriteAnswers[pair.Key]=answer;
-                log("event=companion.intent-owner-write original="+w.Action+" target="+w.Target+" stamp="+w.Stamp+" result="+answer.State+
-                    " hp="+answer.HpBefore+"/"+answer.HpAfter+" shield="+answer.ShieldBefore+"/"+answer.ShieldAfter+" buff="+answer.BuffBefore+"/"+answer.BuffAfter);
+                Diag.For(log, "companion.intent-owner-write")?.Write(
+                    ("original", w.Action), ("target", w.Target), ("stamp", w.Stamp),
+                    ("result", answer.State), ("hp", answer.HpBefore + "/" + answer.HpAfter), ("shield", answer.ShieldBefore + "/" + answer.ShieldAfter),
+                    ("buff", answer.BuffBefore + "/" + answer.BuffAfter));
             }
             if(scopes.IsAuthority){intentWriteAnswers[pair.Key]=answer;continue;}
             if(sender==null)continue;
@@ -302,7 +306,7 @@ internal sealed partial class CompanionProjectionService
     private void CloseIntentWrites(ScopeRef s)
     {
         ReleaseElements(s);
-        foreach(var k in receivingIntents.Keys.Where(k=>k.Scope.Equals(s)).ToArray()){log("event=companion.intent-delivery plan="+k.Id+" result=OriginalBattleClosed");receivingIntents.Remove(k);}
+        foreach(var k in receivingIntents.Keys.Where(k=>k.Scope.Equals(s)).ToArray()){Diag.For(log, "companion.intent-delivery")?.Write(("plan", k.Id), ("result", "OriginalBattleClosed"));receivingIntents.Remove(k);}
         foreach(var k in deliveryOrigins.Keys.Where(k=>k.Scope.Equals(s)).ToArray())deliveryOrigins.Remove(k);
         foreach(var k in intentWriteOrders.Keys.Where(k=>k.Scope.Equals(s)).ToArray())intentWriteOrders.Remove(k);
         foreach(var k in intentWriteInbox.Keys.Where(k=>k.Scope.Equals(s)).ToArray())intentWriteInbox.Remove(k);

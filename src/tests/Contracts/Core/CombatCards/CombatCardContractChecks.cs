@@ -4,7 +4,10 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Aura.Core.Api.Combat.Cards;
+using Aura.Core.Api.Capabilities;
 using Aura.Core.Api.Hosting;
+using Aura.Core.Api.Presentation;
+using Aura.Core.Presentation;
 using Aura.Core.Api.Operations;
 using Aura.Core.Api.Registration;
 using Aura.Core.Combat.Cards;
@@ -16,11 +19,11 @@ using Newtonsoft.Json.Linq;
 
 namespace Aura.Stage06.Tests
 {
-    public static class CombatCardContractChecks
+    public static partial class CombatCardContractChecks
     {
         private static T Take<T>(Result<T> v)=>v.IsSuccess?v.Value:throw new InvalidOperationException(v.Error.Code+" "+v.Error.Message);
         private static void Assert(bool x,string why){if(!x)throw new InvalidOperationException(why);}
-        private sealed class BoardHost:ICombatCardHost
+        private sealed class BoardHost:ICombatCardHost,IDrawBatchHost,IHandCapacityHost
         {
             internal readonly CardBoard Board=new CardBoard{Save="save-A",Turn="1",Capacity=2,Energy=6,Playable=true};
             internal CombatCardService Service=null!;
@@ -33,7 +36,16 @@ namespace Aura.Stage06.Tests
             {DrawCalls++;if(shuffle && !Board.Cards.Any(c=>c.Zone==CardZone.DrawPile)){Shuffled++;foreach(var c in Board.Cards.Where(c=>c.Zone==CardZone.Discard))c.Zone=CardZone.DrawPile;}
              return Board.Cards.LastOrDefault(c=>c.Zone==CardZone.DrawPile)?.Id;}
             public string Generate(string definition)=>Add("generated-"+(++Generated),CardZone.Generated,1,definition).Id;
-            public void Queue(string instance)=>Board.Find(instance)!.Zone=CardZone.QueuedHand;
+            public void SetCapacity(int value)=>Board.Capacity=Math.Min(20,Math.Max(5,value));
+            internal bool FailQueue,HoldDelay;
+            internal CombatCardService.PlayAttempt? Pending;
+            internal Action<int>? BeforeDraw;
+            public void DrawBatch(OwnerRef owner,int count,Action consume){BeforeDraw?.Invoke(count);consume();}
+            public void Queue(string instance)
+            {
+                if(FailQueue)throw new InvalidOperationException("queue interrupted");
+                Board.Find(instance)!.Zone=CardZone.QueuedHand;
+            }
             public void Move(string instance,CardZone dest,PilePosition pos){var c=Board.Find(instance)!;c.Zone=dest;c.Position=pos==PilePosition.Top?999:0;}
             public void NativeFull(HandEntryRequest req,string? id){if(id!=null)Move(id,CardZone.DrawPile,PilePosition.Top);}
             public void Transform(string instance,string def)=>Board.Find(instance)!.Definition=def;
@@ -43,7 +55,9 @@ namespace Aura.Stage06.Tests
             {
                 var p=Service.BeginPlay(id,target)!;var c=Board.Find(id)!;
                 if(!p.Cost.CanPay||!p.Battle.Costs.Reserve(p.Cost,p.Play)){Service.Finish(p);return;}int before=Board.Energy;Board.Energy-=p.Cost.Debit;
-                Service.Paid(p,before,Board.Energy);if(!c.Tags.Contains("Recycle"))c.Zone=CardZone.Discard;
+                Service.Paid(p,before,Board.Energy);Service.ConfirmPayment(p);
+                if(HoldDelay && p.Delayed){p.PendingEffects=1;Pending=p;}
+                if(!c.Tags.Contains("Recycle"))c.Zone=CardZone.Discard;
                 if(!p.Delayed)for(int i=0;i<2;i++){var prior=Service.StartEffect(p);Service.Resolved(p);Service.EndEffect(prior);}
                 Service.Finish(p);
             }
@@ -80,8 +94,165 @@ namespace Aura.Stage06.Tests
             internal HandEntryReceipt Enter(HandEntryRequest r,OverflowPolicy p)
             {var op=Write(t=>Api.RequestHandEntry(t,Player,Zones().Revision,r,p));return Take(Api.GetHandEntry(Battle,Player,op));}
         }
+        private static void SelectPhysicalCards(string root)
+        {
+            var f=new Fixture(root);
+            var router=new ChoiceRouter(f.Scopes,_=>{}){Cards=f.World};
+            var service=router.Bind(f.A);var api=(ICardSelectionApi)service;
+            var first=f.Game.Add("copy-A",CardZone.DrawPile,2);first.InBattleDeck=true;
+            var second=f.Game.Add("copy-B",CardZone.Hand,1);second.InBattleDeck=true;
+            f.Game.Add("temporary",CardZone.Hand);f.Game.Add("burned",CardZone.Removed);
+            var snap=f.Zones();
+            Assert(snap.BattleDeck.Count==2&&snap.Hand.Count==2&&snap.DrawPile.Single().Position==null&&snap.DiscardPile.Count==0,"Membership must be independent of pile and draw order");
+            var spec=new CardSelectionRequest("Guide",1,1,"Random",refreshPool:true,requiresBattleDeck:true);
+            CardSelectionResult? result=null;
+            Take(api.ChooseCards(f.Battle,spec,c=>c.InBattleDeck,x=>result=x));
+            var entry=router.Active!;Assert(router.PrepareCards(entry)&&entry.Cards!.Shown.Length==2,"Eligible physical cards");
+            Assert(entry.Cards!.Shown.Single(c=>c.InstanceId==first.Id).CurrentCost==2,"Selection quote");
+            first.Zone=CardZone.Hand;
+            Take(router.SubmitCards(entry,new[]{first.Id},false));
+            Assert(result!.Selected.Single().InstanceId==first.Id&&result.Selected[0].Zone==CardZone.Hand,"A legal pile move invalidated guidance");
+            Assert(!router.SubmitCards(entry,new[]{second.Id},false).IsSuccess,"Late double submission");
+            result=null;
+            Take(api.ChooseCards(f.Battle,spec,c=>c.InBattleDeck,x=>result=x));
+            entry=router.Active!;first.InBattleDeck=false;first.Zone=CardZone.Removed;
+            Assert(!router.SubmitCards(entry,new[]{first.Id},false).IsSuccess&&result==null&&router.Active==entry,"Stale click must reselect");
+            var third=f.Game.Add("later",CardZone.Discard);third.InBattleDeck=true;
+            Take(service.Cancel(entry.State.Request));
+            Assert(result!.Cancelled&&result.RemainingOriginal.Single().InstanceId==second.Id,"Cancellation included a later card");
+            result=null;
+            Take(api.ChooseCards(f.Battle,new CardSelectionRequest("Burn",3,3),c=>c.Zone==CardZone.Hand,x=>result=x));
+            entry=router.Active!;f.Game.Add("new-hand",CardZone.Hand);
+            Assert(router.PrepareCards(entry)&&entry.Cards!.Min==2,"Queued fixed selection expanded to later draws");
+            Assert(!router.SubmitCards(entry,new[]{second.Id,second.Id},false).IsSuccess,"Same physical card selected twice");
+            Take(router.SubmitCards(entry,new[]{"temporary",second.Id},false));
+            Assert(result!.Selected.Select(x=>x.InstanceId).SequenceEqual(new[]{"temporary",second.Id}),"Multi-selection order");
+            var ordered=new CardSelectionRequest("指引",1,1,"关闭",refreshPool:true).WithFirstShownOnCancel();
+            var rule=new Aura.Core.Api.Combat.Careers.CareerRule("One.Test","1",Array.Empty<string>(),Array.Empty<string>(),Array.Empty<string>(),Array.Empty<string>());
+            string[] requiredBuffs={"pouch"};
+            var registered=rule.WithBeforeCardEffects(requiredBuffs);
+            requiredBuffs[0]="changed";
+            Assert(!rule.HandlesBeforeCardEffects&&registered.HandlesBeforeCardEffects&&registered.BeforeCardEffectsBuffs.Single()=="pouch",
+                "A published career declaration must retain its frozen prerequisite");
+            bool InDiscard(CombatCardView card)=>card.Zone==CardZone.Discard;
+            var fourth=f.Game.Add("other-copy",CardZone.Discard);
+            result=null;
+            Take(api.ChooseCards(f.Battle,ordered,InDiscard,x=>result=x));
+            entry=router.Active!;
+            Assert(router.PrepareCards(entry)&&entry.Cards!.Shown[0].InstanceId==third.Id,"Expected shown discard order");
+            fourth.Position=-1;
+            var viewLease=Take(((IChoiceViewLifetime)service).TrackChoice(entry.State.Request));
+            viewLease.Dispose();router.Tick();
+            Assert(result!.Cancelled&&result.Selected.Single().InstanceId==third.Id,"Closing the tracked view must pick the shown first copy after reordering");
+            result=null;
+            Take(api.ChooseCards(f.Battle,ordered,InDiscard,x=>result=x));
+            entry=router.Active!;
+            Assert(router.PrepareCards(entry)&&entry.Cards!.Shown[0].InstanceId==fourth.Id,"Shown order not refreshed for a new request");
+            fourth.Zone=CardZone.Hand;
+            Assert(!service.Cancel(entry.State.Request).IsSuccess&&router.Active==entry&&result==null,"Removed first copy was silently replaced");
+            Take(service.Cancel(entry.State.Request));
+            Assert(result!.Selected.Single().InstanceId==third.Id,"Refreshed first copy was not applied");
+            third.Zone=CardZone.Hand;
+            var trace=new List<string>();
+            var step=new Aura.Core.Combat.Careers.CareerRuleService.EffectWait(ok=>trace.Add(ok?"native":"aborted"));
+            var parent=step.Hold();
+            step.Return(true);
+            var nested=step.Hold();
+            Take(router.RequestCards(f.A,f.Battle,ordered,InDiscard,outcome=>{
+                Assert(outcome.Candidates.Count==0&&outcome.Selected.Count==0,"False empty result");
+                trace.Add("write-empty");
+            },()=>true,()=>nested(true)));
+            Assert(trace.SequenceEqual(new[]{"write-empty"}),"Synchronous child returned before its parent applied the result");
+            parent(true);parent(true);nested(false);
+            Assert(trace.SequenceEqual(new[]{"write-empty","native"}),"Late callback repeated the original play");
+            trace.Clear();
+            step=new Aura.Core.Combat.Careers.CareerRuleService.EffectWait(ok=>trace.Add(ok?"native":"aborted"));
+            parent=step.Hold();nested=step.Hold();step.Return(true);
+            nested(false);parent(true);nested(true);
+            Assert(trace.SequenceEqual(new[]{"aborted"}),"An invalidated child resumed its paid parent");
+            int count=0,releases=0;
+            Take(router.RequestCards(f.A,f.Battle,spec,c=>c.InBattleDeck,_=>count++,()=>true,()=>releases++));
+            Take(api.ChooseCards(f.Battle,spec,c=>c.InBattleDeck,_=>count++));
+            router.RetireCards(router.Active!);
+            Assert(releases==1&&count==0&&router.Active!=null,"Invalidation incorrectly executed cancellation or lost next request");
+            f.Scopes.Close(f.Battle);
+            Assert(!router.Pending&&count==0,"Scope closure left a live request");
+            router.Close();
+        }
+
+        private static void CapabilityPaths(string root)
+        {
+            var f=new Fixture(Path.Combine(root,"typed"));
+            var commands=(ICardCommands)f.Api;
+            var domain=new CardDomain(f.Api,null!);
+            f.Game.Add("top",CardZone.DrawPile);
+            f.Game.Add("occupied",CardZone.Hand);
+            int batches=0;
+            f.Game.BeforeDraw=count=>{Assert(count==1,"batch count");batches++;};
+            var signals=new List<CardSignal>();
+            var listener=Take(commands.Observe(new CardWatch(f.Battle,f.Player,signals.Add),CardSignalKind.ZoneChanged));
+            var plan=new HandPlan(f.Zones().Revision,new HandEntryRequest(HandEntryKind.Draw),new OverflowPolicy());
+            var command=new CardCommand<HandPlan>(f.Battle,f.Player,"draw-once",plan);
+            var first=Take(domain.Enter(command,HandEntryKind.Draw));
+            var again=Take(domain.Enter(command,HandEntryKind.Draw));
+            Assert(first.Receipt.Status==OperationStatus.Committed && again.Receipt.Operation.Equals(first.Receipt.Operation)
+                && batches==1 && f.Game.DrawCalls==1,"repeated intent fired the draw twice");
+            f.Game.Build("top");
+            Assert(signals.Any(x=>x.Current==CardZone.QueuedHand)&&signals.Any(x=>x.Current==CardZone.Hand),"missing observed transitions");
+            listener.Dispose();
+            var bad=new CardCommand<HandPlan>(f.Battle,f.Player,"stale",plan);
+            var rejected=Take(domain.Enter(bad,HandEntryKind.Draw));
+            Assert(rejected.Receipt.Status!=OperationStatus.Committed && Take(domain.Enter(bad,HandEntryKind.Draw)).Receipt.Operation.Equals(rejected.Receipt.Operation)
+                && batches==1,"stale staging was replayed or consumed a batch");
+
+            var entry=f.Enter(new HandEntryRequest(HandEntryKind.Generate,nativeId:"sample",count:2),
+                new OverflowPolicy(OverflowKind.ReplaceHandCard,CardZone.Discard));
+            var foreign=Take(f.OpsB.BeginOperation(new OperationRequest(f.Battle,"foreign",f.Player,"CardTest"))).Transaction!;
+            Assert(!((ICardCommands)f.ApiB).ResolveReplacement(foreign,f.Player,entry.Operation,1,null).IsSuccess,"foreign replacement");
+            f.Write(t=>commands.ResolveReplacement(t,f.Player,entry.Operation,1,null));
+            var lines=Take(f.Api.GetHandEntry(f.Battle,f.Player,entry.Operation)).Lines;
+            Assert(lines[0].Outcome==HandOutcome.Waiting && lines[1].Outcome==HandOutcome.Cancelled,"replacement targeted wrong line");
+            f.A.Close();
+            Assert(Take(f.ApiB.GetHandEntry(f.Battle,f.Player,entry.Operation)).Lines[0].Outcome==HandOutcome.Cancelled,"orphaned replacement");
+
+            var g=new Fixture(Path.Combine(root,"deferred"));
+            g.Game.Board.Capacity=0;
+            var pending=g.Enter(new HandEntryRequest(HandEntryKind.Generate,nativeId:"sample"),
+                new OverflowPolicy(OverflowKind.Defer,fallback:new OverflowPolicy()));
+            g.Game.Board.Capacity=1;g.Game.FailQueue=true;g.World.Pump();g.World.Pump();
+            Assert(Take(g.Api.GetHandEntry(g.Battle,g.Player,pending.Operation)).Lines[0].Outcome==HandOutcome.NeedsReconciliation
+                && g.Game.Generated==1,"uncertain deferred line retried or left waiting");
+
+            var capacity=new Fixture(Path.Combine(root,"capacity"));
+            var change=(ICardCommands)capacity.Api;
+            var resize=new CardCommand<HandCapacityChange>(capacity.Battle,capacity.Player,"grow",
+                new HandCapacityChange(capacity.Zones().Revision,50));
+            var resized=Take(change.Submit("ChangeHandCapacity",resize,
+                (stage,request)=>change.StageCapacity(stage,capacity.Player,request),change.GetCapacity));
+            var actual=Take(resized.Outcome);
+            Assert(actual.Before==2 && actual.RequestedDelta==50 && actual.Actual==20 &&
+                actual.Revision.Value==capacity.Zones().Revision.Value,"capacity must use the host result");
+
+            var h=new Fixture(Path.Combine(root,"acquire"));
+            h.Game.Add("original",CardZone.Discard);
+            var router=new ChoiceRouter(h.Scopes,_=>{}){Cards=h.World};
+            var select=(ICardCommands)h.Api;
+            var request=new CardCommand<SelectCardPlan>(h.Battle,h.Player,"choose",new SelectCardPlan("pick",CardZone.Discard));
+            Assert(Take(select.Select(router.RequestCards,request)).Status==CardSelectionStatus.Waiting,"choice not pending");
+            var active=router.Active!;
+            Assert(router.PrepareCards(active),"no original offered");
+            Take(router.SubmitCards(active,new[]{"original"},false));
+            var selected=Take(select.SelectionReceipt(new ChoiceLookup(h.Battle,h.Player,"choose")));
+            Assert(selected.Status==CardSelectionStatus.Submitted && selected.SelectedInstance=="original" &&
+                h.Game.Board.Find("original")!.Zone==CardZone.QueuedHand,"selected original not submitted");
+            Assert(Take(select.Select(router.RequestCards,request)).Status==CardSelectionStatus.Submitted && router.Active==null,"choice was replayed");
+        }
+
         public static void Run(string root)
         {
+            RulePaths(root);
+            CapabilityPaths(root);
+            SelectPhysicalCards(Path.Combine(root,"select"));
             int n=0;Fixture New()=>new Fixture(Path.Combine(root,(++n).ToString()));
             foreach(bool reverse in new[]{false,true})
             {

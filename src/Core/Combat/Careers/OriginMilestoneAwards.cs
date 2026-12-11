@@ -134,7 +134,7 @@ internal sealed partial class CareerRuleService
             }
             return true;
         }
-        catch (Exception e) { world.log("event=origin.upload-rejected owner=" + __0.Id + " reason=" + e.GetBaseException().Message); return false; }
+        catch (Exception e) { Diag.For(world.log, "origin.upload-rejected")?.Write(("owner", __0.Id), ("reason", e.GetBaseException())); return false; }
     }
 
     private IEnumerable<Grant> StoredMilestones(SaveInfo save, string member)
@@ -206,7 +206,9 @@ internal sealed partial class CareerRuleService
         {
             VerifyMilestoneFile(disk, change.Grant, change.Json);
             verifiedMilestones[(scope, change.Grant.Key)] = change.Json;
-            log("event=origin.blessing-confirmed owner=" + role.Id + " blessing=" + change.Grant.Blessing + " instance=" + change.Grant.Instance + " retired=" + change.Grant.Retired);
+            Diag.For(log, "origin.blessing-confirmed")?.Write(
+                ("owner", role.Id), ("blessing", change.Grant.Blessing), ("instance", change.Grant.Instance),
+                ("retired", change.Grant.Retired));
         }
         network.ProjectionsChanged();
     }

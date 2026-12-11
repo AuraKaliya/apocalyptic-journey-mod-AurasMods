@@ -83,7 +83,7 @@ namespace Aura.Core.Rewards
                     journalExit=world.JourneyWindow?.Invoke(exitRecord.Player,exitRecord.Operation,"Reward.Delivered");
                 }
             }
-            catch(Exception ex){world.Log("event=reward.settlement-reconciliation scope="+Ledger.Scope.InstanceId+" reason="+ex.GetBaseException().Message);}
+            catch(Exception ex){Diag.For(world.Log, "reward.settlement-reconciliation")?.Write(("scope", Ledger.Scope.InstanceId), ("reason", ex.GetBaseException()));}
         }
     }
 }

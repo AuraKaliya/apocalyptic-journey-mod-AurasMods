@@ -22,7 +22,7 @@ namespace Aura.Core.Companions.Collection
                 if(order.Work=="hold")continue;
                 string intent=CaptureLedger.Key(order.Id,proof.Stage,proof.Result,proof.Revision.ToString(System.Globalization.CultureInfo.InvariantCulture),proof.WorldEpoch.ToString(System.Globalization.CultureInfo.InvariantCulture),proof.Reason);
                 var sent=commands.SubmitNetworkAction(new NetworkActionRequest<Acknowledgment>(Provider+"/CaptureFileProof",1,scopes.Root,intent,proof));
-                if(!sent.IsSuccess&&sent.Error.Code!=CoreErrorCode.SourceUnavailable)log("event=capture.file-ack-deferred capture="+order.Id+" reason="+sent.Error.Message);
+                if(!sent.IsSuccess&&sent.Error.Code!=CoreErrorCode.SourceUnavailable)Diag.For(log, "capture.file-ack-deferred")?.Write(("capture", order.Id), ("reason", sent.Error.Message));
             }
         }
         private Acknowledgment? PersonalStep(CaptureOrder row)
@@ -44,7 +44,10 @@ namespace Aura.Core.Companions.Collection
             long now=DateTime.UtcNow.Ticks;if(now<retry.RetryAfter)return null;
             // Debit a retry before writing, so process death cannot reset the retry allowance. Always consult fresh file evidence first.
             retry.Used++;retry.RetryAfter=DateTime.UtcNow.AddMilliseconds(250*(1<<(retry.Used-1))).Ticks;ledger.Save(retry);
-            log("event=capture.file-attempt operation="+row.Operation+" capture="+row.Id+" owner="+row.Player+" file="+row.Collection+" stage="+row.Work+" attempt="+retry.Used+" remaining="+(3-retry.Used));
+            Diag.For(log, "capture.file-attempt")?.Write(
+                ("operation", row.Operation), ("capture", row.Id), ("owner", row.Player),
+                ("file", row.Collection), ("stage", row.Work), ("attempt", retry.Used),
+                ("remaining", (3-retry.Used)));
             var player=owner.LocalPlayer;
             Result<CaptureFileEvidence> change;
             try

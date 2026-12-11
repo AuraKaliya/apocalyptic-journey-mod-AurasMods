@@ -19,7 +19,7 @@ namespace Aura.Core.Combat.Cards
         internal CardZone Zone;
         internal int Position, Baseline, Extra;
         internal string[] Tags=Array.Empty<string>();
-        internal bool Usable=true, NeedsTarget;
+        internal bool Usable=true, NeedsTarget, InBattleDeck;
         internal string[] Targets=Array.Empty<string>();
         internal int NativeThreshold => Math.Max(0,Baseline+Extra);
         internal int NativeDebit => Math.Max(0,Math.Min(Baseline,4)+Extra);
@@ -31,10 +31,12 @@ namespace Aura.Core.Combat.Cards
         internal int Capacity, Energy;
         internal bool Playable;
         internal List<CardRecord> Cards=new List<CardRecord>();
+        internal readonly List<CardRecord> BetweenZones=new();
+        internal bool RosterComplete=true;
         internal int Vacancies => Math.Max(0,Capacity-Cards.Count(c=>c.Zone==CardZone.Hand || c.Zone==CardZone.QueuedHand));
         internal CardRecord? Find(string? instance) => Cards.FirstOrDefault(c=>c.Id==instance);
         internal string Fingerprint() => AtomicFileStore.Key(JsonConvert.SerializeObject(new {Save,Turn,Capacity,Energy,Playable,
-            Cards=Cards.Select(c=>new {c.Id,c.Zone,c.Definition,c.Position,c.Baseline,c.Extra,c.Usable,c.Targets,c.Tags})}));
+            RosterComplete,Cards=Cards.Concat(BetweenZones).Select(c=>new {c.Id,c.Zone,c.InBattleDeck,c.Definition,c.Position,c.Baseline,c.Extra,c.Usable,c.Targets,c.Tags})}));
     }
 
     internal sealed class CostLedger

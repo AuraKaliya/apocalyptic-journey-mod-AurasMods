@@ -98,7 +98,9 @@ namespace Aura.Core.Adventure.Modes
                 init.Actor.Attack=(int)Math.Min(int.MaxValue,Math.Max(0,Math.Round(init.Actor.Attack*attack)));
             }
             if(max<=0||present<0||present>max||scaledMax>int.MaxValue||scaledCurrent>int.MaxValue)
-            {current?.World.Log("event=mode.enemy-health-unavailable mode="+init.Rule.Plan.ModeId+" unit="+init.Actor.InstanceId+" max="+max+" current="+present);return;}
+            {Diag.For(current?.World.Log, "mode.enemy-health-unavailable")?.Write(
+                ("mode", init.Rule.Plan.ModeId), ("unit", init.Actor.InstanceId), ("max", max),
+                ("current", present));return;}
             init.OriginalMaximum=max;init.OriginalCurrent=present;
             init.Maximum=(int)Math.Max(1,scaledMax);init.Current=present==0?0:(int)Math.Max(1,Math.Min(scaledCurrent,init.Maximum));
             // Enemy.Init has already finished its native modifiers. StatusManager and the server's initial StatusDataTransfer sample these same two fields next.
@@ -113,8 +115,10 @@ namespace Aura.Core.Adventure.Modes
             bool host=fight.netIdentity!=null&&fight.isServer;
             string projection="local";
             if(host)projection=fight.statusData.TryGetValue(__state.Actor.InstanceId,out var row)&&row.maxHp==__state.Maximum&&row.curHp==__state.Current?"matched":"unavailable";
-            current?.World.Log("event=mode.enemy-health mode="+__state.Rule.Plan.ModeId+" battle="+__state.Rule.Battle?.InstanceId+" unit="+__state.Actor.InstanceId+
-                " maxBefore="+__state.OriginalMaximum+" hpBefore="+__state.OriginalCurrent+" max="+__state.Maximum+" hp="+__state.Current+" projection="+projection);
+            Diag.For(current?.World.Log, "mode.enemy-health")?.Write(
+                ("mode", __state.Rule.Plan.ModeId), ("battle", __state.Rule.Battle?.InstanceId), ("unit", __state.Actor.InstanceId),
+                ("maxBefore", __state.OriginalMaximum), ("hpBefore", __state.OriginalCurrent), ("max", __state.Maximum),
+                ("hp", __state.Current), ("projection", projection));
             return __exception;
         }
     }

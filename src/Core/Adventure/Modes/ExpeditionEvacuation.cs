@@ -4,9 +4,8 @@ using Aura.Core.Api.Adventure.Modes;
 using Aura.Core.Api.Hosting;
 using Aura.Foundation.Storage;
 using Mirror;
-using TMPro;
-using UnityEngine;
-using UnityEngine.UI;
+using Aura.Core.Api.GUI;
+using Aura.Core.Api.Operations;
 using Witch.UI.Window;
 using UIManager=Witch.UI.UIManager;
 
@@ -14,37 +13,42 @@ namespace Aura.Core.Adventure.Modes
 {
     internal sealed partial class NativeModes
     {
-        private static void ExpeditionPanel(MapSelectUI __instance)
+        internal static void RegisterEvacuation(IGuiApi gui)
         {
-            var h=ActiveExpedition();if(h==null||!h.OwnsView(__instance))return;
-            try
+            var result=gui.Register(new GuiMapEntry("ExpeditionExit","撤离","",30,ctx=>
             {
-                var floor=h.ReadFloor();if(floor==null)return;
-                var existing=__instance.transform.Find("AuraExpeditionExit");var button=existing!=null?existing.GetComponent<Button>():MakeButton(__instance.transform,"AuraExpeditionExit");
-                var rect=(RectTransform)button.transform;
-                rect.anchorMin=rect.anchorMax=new Vector2(1,1);rect.pivot=new Vector2(1,1);rect.sizeDelta=new Vector2(224,42);rect.anchoredPosition=new Vector2(-22,-72);
-                button.GetComponentInChildren<TextMeshProUGUI>().text="第 "+floor.Floor+" 层　撤离";
-                button.onClick.RemoveAllListeners();
-                int originalNode=h.boundMap!.Level;
-                button.onClick.AddListener(()=>
+                var h=ActiveExpedition();var floor=h?.ReadFloor();
+                if(h==null||floor==null)return new GuiEntryState(disabledReason:"当前楼层已改变。");
+                return new GuiEntryState("第 "+floor.Floor+" 层　"+(h.World.IsRemote?"查看撤离条件 · 由房主确认":"撤离"),
+                    icon:h.installedPlan!.Spec.EvacuationIcon);
+            }),ctx=>{
+                var h=ActiveExpedition();var ui=UIManager.Instance;var view=ui?.GetUI<MapSelectUI>("MapSelectUI");
+                var floor=h?.ReadFloor();
+                if(h==null||ui==null||view==null||floor==null||!h.World.ActiveScope.Equals(ctx.Scope)||!h.OwnsView(view))
+                    return AdventureModeService.No(CoreErrorCode.ScopeClosed,"原地图已经改变。");
+                int level=h.boundMap!.Level;
+                long depth=(long)(floor.Floor-1)*6+level;
+                if(depth<0||depth>int.MaxValue)return AdventureModeService.No(CoreErrorCode.InvalidInput,"撤离深度超出原生结算范围。");
+                string summary="第 "+floor.Floor+" 层，本层已完成 "+level+" 个节点，累计深度 "+depth+"。";
+                if(h.World.IsRemote)
                 {
-                    if(!ReferenceEquals(h,ActiveExpedition())||!h.OwnsView(__instance))return;
-                    if(h.World.IsRemote){UIManager.Instance?.ShowTip("由当前房主确认队伍撤离。");return;}
+                    ui.ShowTip(summary+" 仅房主可以确认队伍撤离。");
+                    return AdventureModeService.Ok();
+                }
+                var members=h.World.VerifiedFinaleMembers().OrderBy(x=>x,StringComparer.Ordinal).ToArray();
+                ui.ShowModalWindow("主动撤离",summary+" 确认后全队将进入成功结算。",()=>
+                {
                     try
                     {
-                        var currentFloor=h.ReadFloor();
-                        if(currentFloor==null||currentFloor.Run!=floor.Run||currentFloor.Floor!=floor.Floor||h.boundMap?.Level!=originalNode)return;
-                        long depth=(long)(floor.Floor-1)*6+originalNode;
-                        if(depth>int.MaxValue)throw new InvalidOperationException("撤离深度超过原生结算范围。");
-                        UIManager.Instance?.ShowModalWindow("主动撤离","队伍将按第 "+floor.Floor+" 层、已完成 "+depth+" 个节点进入成功结算。",()=>
-                        {
-                            try{h.Evacuate(__instance,floor,originalNode,(int)depth);}catch(Exception ex){h.ExpeditionProblem(ex);}
-                        },0f,null,true,true,"撤离","取消",true);
+                        if(!h.World.ActiveScope.Equals(ctx.Scope)||!members.SequenceEqual(h.World.VerifiedFinaleMembers().OrderBy(x=>x,StringComparer.Ordinal)))
+                            throw new InvalidOperationException("队伍或冒险已改变，请重新确认撤离。");
+                        h.Evacuate(view,floor,level,(int)depth);
                     }
                     catch(Exception ex){h.ExpeditionProblem(ex);}
-                });
-            }
-            catch(Exception ex){h.ExpeditionProblem(ex);}
+                },0f,null,true,true,"撤离","取消",true);
+                return AdventureModeService.Ok();
+            },ctx=>ActiveExpedition() is {} h&&h.World.ActiveScope.Equals(ctx.Scope)&&h.ReadFloor()!=null);
+            if(!result.IsSuccess)throw new InvalidOperationException(result.Error.Message);
         }
         private void Evacuate(MapSelectUI view,ExpeditionFloor original,int level,int depth)
         {

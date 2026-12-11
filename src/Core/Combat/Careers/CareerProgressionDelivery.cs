@@ -183,7 +183,9 @@ namespace Aura.Core.Combat.Careers
             if(!rankResults.TryAdd((scope,done.Id),done))return;
             if(IsFieldAuthority)
                 try{ConfirmOpeningEnemy(scope,done);}catch(Exception e){RankWarn(scope,done.Id+" "+e.GetBaseException().Message);}
-            log("event=career.rank-benefit original="+done.Id+" player="+done.Player+" before="+done.Before+" after="+done.After+" result="+done.Outcome);
+            Diag.For(log, "career.rank-benefit")?.Write(
+                ("original", done.Id), ("player", done.Player), ("before", done.Before),
+                ("after", done.After), ("result", done.Outcome));
             if(IsFieldAuthority)network.ProjectionsChanged();
         }
         private bool applyingRank;

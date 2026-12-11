@@ -1,0 +1,4 @@
+interface:
+  display_name: "书卷 GUI 美术与预制体"
+  short_description: "基于美术母版制作透明素材、可编辑的 Unity 预制体和本地 MOD 包"
+  default_prompt: "使用 $aura-produce-gui-art 按图书馆书卷母版制作一个可复用的 GUI 组件，完成 Unity 导入、布局和打包。"

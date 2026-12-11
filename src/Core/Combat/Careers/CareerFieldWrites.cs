@@ -136,7 +136,7 @@ namespace Aura.Core.Combat.Careers
             catch(Exception error)
             {
                 receipt.Outcome="ObservationIncomplete";
-                log("event=field.owner-write-failed original="+receipt.Id+" reason="+error.GetBaseException().Message);
+                Diag.For(log, "field.owner-write-failed")?.Write(("original", receipt.Id), ("reason", error.GetBaseException()));
             }
             finally{executingFieldPermit=previous;awaitingRoundBar=previousBar;executingRoundReceipt=previousReceipt;CompleteOwnerWrite(scope,receipt);}
         }
@@ -149,8 +149,10 @@ namespace Aura.Core.Combat.Careers
         {
             if(fieldCompletions.ContainsKey((scope,receipt.Id)))return;
             fieldCompletions[(scope,receipt.Id)]=receipt;
-            log("event=field.owner-receipt original="+receipt.Id+" permit="+receipt.Permit+" actor="+receipt.Actor+" round="+receipt.Round+
-                " requested="+receipt.Requested+" before="+receipt.Prior+" after="+receipt.After+" result="+receipt.Outcome);
+            Diag.For(log, "field.owner-receipt")?.Write(
+                ("original", receipt.Id), ("permit", receipt.Permit), ("actor", receipt.Actor),
+                ("round", receipt.Round), ("requested", receipt.Requested), ("before", receipt.Prior),
+                ("after", receipt.After), ("result", receipt.Outcome));
             if(receipt.Round)network.ProjectionsChanged();
         }
         private void ConfigureFieldWrites()
@@ -253,7 +255,7 @@ namespace Aura.Core.Combat.Careers
                         else
                         {
                             if(!string.IsNullOrEmpty(receipt.ChildOverflow))pendingOverflows.Remove((scope,receipt.ChildOverflow));
-                            log("event=field.owner-receipt-rejected original="+receipt.Id+" reason="+previous.Value.Status);
+                            Diag.For(log, "field.owner-receipt-rejected")?.Write(("original", receipt.Id), ("reason", previous.Value.Status));
                         }
                         fieldReturn.Remove(kv.Key);continue;
                     }

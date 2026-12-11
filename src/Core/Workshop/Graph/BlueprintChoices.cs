@@ -77,7 +77,9 @@ public sealed partial class BlueprintExecution
                             if(zone==CardZone.Hand)
                             {
                                 var destination=original.MoveBlueprintHand(p.Id,p.Hand!,p.Data,effect=="Burn");
-                                runtime.Log("event=work.card-moved operation="+Id+" physical="+p.Id+" effect="+effect+" destination="+destination);
+                                Diag.For(runtime.Log, "work.card-moved")?.Write(
+                                    ("operation", Id), ("physical", p.Id), ("effect", effect),
+                                    ("destination", destination));
                             }
                             else
                             {
@@ -89,7 +91,7 @@ public sealed partial class BlueprintExecution
                         }
                         if(Active)completed();else cancelled();
                     }
-                    catch(Exception e){runtime.Log("event=work.choice-incomplete operation="+Id+" reason="+e.GetBaseException().Message);cancelled();}
+                    catch(Exception e){Diag.For(runtime.Log, "work.choice-incomplete")?.Write(("operation", Id), ("reason", e.GetBaseException()));cancelled();}
                 }
                 ApplyNext();
                 return;

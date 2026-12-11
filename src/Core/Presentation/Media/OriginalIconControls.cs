@@ -31,7 +31,7 @@ internal sealed partial class NativeMediaSignals
             patches.Patch(original,prefix:new HarmonyMethod(typeof(NativeMediaSignals),nameof(NewBuffIcon)),
                 transpiler:new HarmonyMethod(typeof(NativeMediaSignals),nameof(ObserveBuffSprite)),finalizer:new HarmonyMethod(typeof(NativeMediaSignals),nameof(EndBuffIcon)));
         }
-        catch(Exception e){log("event=presentation.signal-unavailable point=BuffItem.Init.Icon reason="+e.GetBaseException().Message);}
+        catch(Exception e){Diag.For(log, "presentation.signal-unavailable")?.Write(("point", "BuffItem.Init.Icon"), ("reason", e.GetBaseException()));}
     }
     private static void NewBuffIcon(BuffItem __instance,BuffItemConfig __0,StatusManager __1,BuffBarUI __2,out BuffLoad? __state)
     {
@@ -113,7 +113,7 @@ internal sealed partial class NativeMediaSignals
                 else same=!Path.HasExtension(config.Icon)&&Resources.Load<Sprite>(config.Icon)==visible;
                 if(same)BindBuffSprite(item,config,status,item.buffBarUI,visible);
             }
-            catch(Exception error){log("event=presentation.icon-original-unavailable buff="+config.BuffId+" reason="+error.GetType().Name);}
+            catch(Exception error){Diag.For(log, "presentation.icon-original-unavailable")?.Write(("buff", config.BuffId), ("reason", error.GetType().Name));}
             finally
             {
                 if(sample!=null)UnityEngine.Object.Destroy(sample);

@@ -100,6 +100,7 @@ namespace Aura.Core.Adventure.Modes
         private static Result<Unit> ReplaceDeck(RoleTable role,OpeningOrder order)
         {
             if(!order.ReplaceDeck)return AdventureModeService.Ok();
+            if(Inventory.NativeInventoryHost.HasWithdrawnOpeningCard(role))return Gap("开局牌组含尚未结算的保险箱卡，保留原件并暂停替换。");
             var old=order.Before;var desired=order.Cards;
             var deck=role.cardList.Select(OpeningAsset.Read).ToArray();var reserve=role.UnCardList.Select(OpeningAsset.Read).ToArray();
             bool settled=Same(deck,desired);
@@ -114,7 +115,7 @@ namespace Aura.Core.Adventure.Modes
             for(int i=prefix;i<desired.Length;i++)role.cardList.Insert(i,desired[i].Create(DataType.Card));
             while(role.cardList.Count>desired.Length)role.cardList.RemoveAt(role.cardList.Count-1);
             if(role.UnCardList.Count!=0)role.UnCardList.Clear();
-            foreach(var id in replaceable)role.enchasedDict.Remove(id);
+            foreach(var id in replaceable)NativeEnchantmentBindings.ForgetMapping(role,id);
             role.CardTopCount=Math.Max(role.CardTopCount,role.cardList.Count);role.CardBottomCount=Math.Min(role.CardBottomCount,role.cardList.Count);
             role.MaxAlCardCount=Math.Min(role.MaxAlCardCount,role.UnCardList.Count);
             return Same(role.cardList.Select(OpeningAsset.Read).ToArray(),desired)?AdventureModeService.Ok():Gap("原生牌组没有收到预定的全部物理牌。");

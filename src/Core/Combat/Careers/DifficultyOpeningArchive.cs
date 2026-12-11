@@ -65,7 +65,7 @@ internal sealed partial class CareerRuleService
                 result[row.Id]=JsonConvert.SerializeObject(new LossOffer{Member=member,Room=room.RoomId,Generation=room.Generation,Order=copy});
             }
         }
-        catch(Exception error){log("event=difficulty.opening-loss-archive-read reason="+error.GetType().Name);}
+        catch(Exception error){Diag.For(log, "difficulty.opening-loss-archive-read")?.Write(("reason", error.GetType().Name));}
         return result;
     }
     private void ReceiveLateLoss(ScopeRef scope,IReadOnlyDictionary<string,string?> delta)
@@ -81,7 +81,7 @@ internal sealed partial class CareerRuleService
                 if(offer?.Order is OpeningLossOrder o&&o.Valid()&&o.Id==item.Key&&o.Host==room.HostMember&&offer.Room==room.RoomId&&
                     offer.Generation==room.Generation&&offer.Member==scopes.LocalPlayer.Id&&o.Players.Contains(offer.Member,StringComparer.Ordinal))rows[item.Key]=o;
             }
-            catch(JsonException e){log("event=difficulty.opening-loss-archive-invalid reason="+e.GetType().Name);}
+            catch(JsonException e){Diag.For(log, "difficulty.opening-loss-archive-invalid")?.Write(("reason", e.GetType().Name));}
         }
     }
     private void TickLateLoss()
@@ -119,9 +119,9 @@ internal sealed partial class CareerRuleService
                 var sent=commands.SubmitNetworkAction(new NetworkActionRequest<LossReport>("Core/OriginalOpeningLoss",1,adventure,"settle/"+r.Proof+"/"+prior.Attempt,r));
                 lateLossTickets[o.Id]=(sent.IsSuccess?sent.Value:null,prior.Attempt+1);
                 }
-                catch(Exception error){log("event=difficulty.opening-loss-history-unavailable order="+o.Id+" reason="+error.GetType().Name);}
+                catch(Exception error){Diag.For(log, "difficulty.opening-loss-history-unavailable")?.Write(("order", o.Id), ("reason", error.GetType().Name));}
             }
         }
-        catch(Exception e){log("event=difficulty.opening-loss-archive-unavailable reason="+e.GetType().Name);}
+        catch(Exception e){Diag.For(log, "difficulty.opening-loss-archive-unavailable")?.Write(("reason", e.GetType().Name));}
     }
 }

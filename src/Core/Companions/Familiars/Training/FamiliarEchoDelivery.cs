@@ -56,8 +56,9 @@ internal sealed partial class FamiliarSelectionService
             Room=m.RoomId,Members=m.Generation,Type=rule.Spec.DamageType,Trait=trait,Requested=amount};
         remoteEchoes[order]=new EchoOrder{Permit=p,Scope=original.Fight.Scope,Source=original.Source,Enemy=original.Enemy,Valid=()=>InOriginalHit(original),
             Parent=original.Fact.Operation.Value,Step=original.Fact.Step.Value};network.ProjectionsChanged();
-        log("event=familiar.hit-echo-authorized order="+order+" member="+p.Member+" target="+p.Enemy+" amount="+amount+
-            " parent="+original.Fact.Operation.Value+" step="+original.Fact.Step.Value);
+        Diag.For(log, "familiar.hit-echo-authorized")?.Write(
+            ("order", order), ("member", p.Member), ("target", p.Enemy),
+            ("amount", amount), ("parent", original.Fact.Operation.Value), ("step", original.Fact.Step.Value));
     }
     private IReadOnlyDictionary<string,string> ProjectEcho(ScopeRef scope,string member)
     {
@@ -86,7 +87,7 @@ internal sealed partial class FamiliarSelectionService
                 else {entry.Entered=true;entry.Failure="OriginalCasterOrTargetEnded";}
                 receivedEchoes[p.Id]=entry;
             }
-            catch(Exception error){log("event=familiar.hit-permit-unavailable order="+item.Key+" reason="+error.GetBaseException().Message);}
+            catch(Exception error){Diag.For(log, "familiar.hit-permit-unavailable")?.Write(("order", item.Key), ("reason", error.GetBaseException()));}
         }
     }
     private void TickHitDeliveries()
@@ -97,7 +98,7 @@ internal sealed partial class FamiliarSelectionService
             {
                 if(order.Valid()&&network.CurrentMembership.RoomId==order.Permit.Room&&network.CurrentMembership.Generation==order.Permit.Members)continue;
                 order.Terminal=true;network.ProjectionsChanged();
-                log("event=familiar.hit-echo-unavailable order="+order.Permit.Id+" reason=OriginalBattleMemberOrBodyEnded");
+                Diag.For(log, "familiar.hit-echo-unavailable")?.Write(("order", order.Permit.Id), ("reason", "OriginalBattleMemberOrBodyEnded"));
             }
             return;
         }
@@ -122,9 +123,11 @@ internal sealed partial class FamiliarSelectionService
                 owner.Script.Object=new List<IStatusManager>{enemy};owner.Script.Target=enemy;owner.Script.status=null;
                 owner.Script.Damage(p.Requested.ToString(CultureInfo.InvariantCulture),p.Type);
                 if(!owner.NativeSent)owner.Failure="NoOriginalNativeDispatch";
-                log("event=familiar.hit-echo-executed order="+p.Id+" native="+owner.NativeSent+" member="+p.Member+" amount="+p.Requested);
+                Diag.For(log, "familiar.hit-echo-executed")?.Write(
+                    ("order", p.Id), ("native", owner.NativeSent), ("member", p.Member),
+                    ("amount", p.Requested));
             }
-            catch(Exception ex){if(!owner.NativeSent)owner.Failure="OriginalDamageInterrupted";log("event=familiar.hit-echo-reconcile order="+p.Id+" reason="+ex.GetBaseException().Message);}
+            catch(Exception ex){if(!owner.NativeSent)owner.Failure="OriginalDamageInterrupted";Diag.For(log, "familiar.hit-echo-reconcile")?.Write(("order", p.Id), ("reason", ex.GetBaseException()));}
             finally{owner.Script.Object=objects;owner.Script.Target=target;owner.Script.status=status;emittingEcho=old;}
         }
     }
@@ -147,7 +150,7 @@ internal sealed partial class FamiliarSelectionService
             var done=operations.StageMemory(host,stage,"familiar/echo-result/"+c.Payload.Id,()=>Valid(c),()=>
             {
                 var row=remoteEchoes[c.Payload.Id];if(row.Terminal||row.Native.Length!=0)return;
-                row.Terminal=true;network.ProjectionsChanged();log("event=familiar.hit-echo-unavailable order="+c.Payload.Id+" reason="+c.Payload.Reason);
+                row.Terminal=true;network.ProjectionsChanged();Diag.For(log, "familiar.hit-echo-unavailable")?.Write(("order", c.Payload.Id), ("reason", c.Payload.Reason));
             });
             return done.IsSuccess?NetworkCommandWire.TextReceipt(c.Payload.Id):Result<string>.Failure(done.Error);
         });
@@ -168,16 +171,17 @@ internal sealed partial class FamiliarSelectionService
     {
         if(!remoteEchoes.TryGetValue(order,out var original)||original.Terminal)return;
         original.Terminal=true;network.ProjectionsChanged();
-        log("event=familiar.hit-echo-settled order="+order+" parent="+original.Parent+
-            " originalStep="+original.Step+" effect="+result.Operation.Value+" effectStep="+result.Step.Value+
-            " member="+original.Permit.Member+" approved="+original.Permit.Requested+" input="+result.HitInput+
-            " shield="+result.ShieldAbsorbed+" health="+result.HealthLost+" result="+result.Outcome);
+        Diag.For(log, "familiar.hit-echo-settled")?.Write(
+            ("order", order), ("parent", original.Parent), ("originalStep", original.Step),
+            ("effect", result.Operation.Value), ("effectStep", result.Step.Value), ("member", original.Permit.Member),
+            ("approved", original.Permit.Requested), ("input", result.HitInput), ("shield", result.ShieldAbsorbed),
+            ("health", result.HealthLost), ("result", result.Outcome));
     }
     private void ClearHitDeliveries(ScopeRef scope)
     {
         foreach(var k in remoteEchoes.Where(x=>x.Value.Scope.Equals(scope)).ToArray())
         {
-            if(!k.Value.Terminal)log("event=familiar.hit-echo-reconcile order="+k.Key+" reason=OriginalBattleEnded");
+            if(!k.Value.Terminal)Diag.For(log, "familiar.hit-echo-reconcile")?.Write(("order", k.Key), ("reason", "OriginalBattleEnded"));
             remoteEchoes.Remove(k.Key);
         }
         foreach(var k in receivedEchoes.Where(x=>x.Value.Scope.Equals(scope)).Select(x=>x.Key).ToArray())receivedEchoes.Remove(k);

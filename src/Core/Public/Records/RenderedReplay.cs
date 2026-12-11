@@ -5,7 +5,7 @@ using Aura.Core.Api.Presentation;
 
 namespace Aura.Core.Api.Records;
 
-public enum ReplayPictureSource { NativeScene, BattleSummary, HistoricalNativePrefabs }
+public enum ReplayPictureSource { NativeScene, BattleSummary, HistoricalNativePrefabs, StructuredBattle }
 
 /// <summary>Pixels and original observation (when available) for a single authorized playback position. Reasons describe why the panel was used.</summary>
 public sealed class RenderedReplayPicture
@@ -16,9 +16,10 @@ public sealed class RenderedReplayPicture
     public long PresentationMilliseconds { get; }
     public ViewBitmap Image { get; }
     public IReadOnlyList<string> Reasons { get; }
-    internal RenderedReplayPicture(ReplayFrame frame, ViewBitmap image, string? id, bool native, IEnumerable<string> reasons,bool historical=false)
+    internal RenderedReplayPicture(ReplayFrame frame, ViewBitmap image, string? id, bool native, IEnumerable<string> reasons,bool historical=false,bool structured=false)
     {
-        Source = native ? historical?ReplayPictureSource.HistoricalNativePrefabs:ReplayPictureSource.NativeScene : ReplayPictureSource.BattleSummary;
+        Source = !native ? ReplayPictureSource.BattleSummary : structured ? ReplayPictureSource.StructuredBattle :
+            historical ? ReplayPictureSource.HistoricalNativePrefabs : ReplayPictureSource.NativeScene;
         ObservationId = id; Sequence = frame.Sequence; PresentationMilliseconds = frame.PresentationMilliseconds;
         Image = image; Reasons = Array.AsReadOnly(new List<string>(reasons).ToArray());
     }

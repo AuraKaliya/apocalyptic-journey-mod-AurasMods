@@ -24,6 +24,7 @@ namespace Aura.Stage03.Tests
             foreach(var kind in new[]{ScopeKind.Runtime,ScopeKind.Adventure,ScopeKind.Battle})
                 Ok(live.RegisterSetting(new SettingSpec(kind.ToString(),kind.ToString(),SettingValueKind.Integer,"0",
                     writer:SettingWriter.Host,requiredScope:kind)));
+            Ok(live.RegisterSetting(new SettingSpec("Mode","选择类型",SettingValueKind.Text,"\"a\"",choices:new[]{"a","b"})));
             var module = new AuraTools.AuraToolsModule();
             try
             {
@@ -31,29 +32,87 @@ namespace Aura.Stage03.Tests
                 var journey=world.Scopes.Open(ScopeKind.Adventure,runtime,OwnerRef.System,"the-adventure");
                 var fight=world.Scopes.Open(ScopeKind.Battle,journey,OwnerRef.System,"the-battle");
                 ViewHost.Instance At(ViewSurface surface,string name) => Ok(world.Views.Mount(world.Views.Visible(surface).Single(v=>v.Id.LocalId==name),runtime));
-                ViewHost.Instance Current()=>At(ViewSurface.Overlay,"SettingsPanel");
-                Ok(world.Views.Input(At(ViewSurface.Menu,"OpenMenu"),"Open"));
+                ViewHost.Instance Current()=>At(ViewSurface.SettingsPage,"SettingsPanel");
+                string Editor(ViewHost.Instance page,string id)=>page.Components.Keys.Single(k=>k.StartsWith("Edit/Scopes/"+id+"@",StringComparison.Ordinal));
+                void Scope(string kind){Ok(world.Views.Input(Current(),"ShowScopes"));Ok(world.Views.Input(Current(),"Scope/"+kind));}
+                void Category(string id)=>Ok(world.Views.Input(Current(),"Category/"+id));
+                Require(!world.Views.Visible(ViewSurface.Menu).Any(v=>v.Id.Provider.Value=="AuraTools"),"Unexpected main-menu launcher.");
+                Ok(world.Views.Navigation!.Settings());
+                Require(Current().Components["PageTitle"].Text=="通用设置","The fifth tab did not open its default directory.");
+                Category("wonder");
+                var wonder=Current();
+                Require(wonder.Components["Open/tool:AuraTools/OrdinaryStart"].Enabled&&wonder.Components["Name/tool:AuraTools/OrdinaryStart"].Text.Split('\n')[0]=="自定义开局","The pre-departure setup is missing from Wonder Tools");
+                var lobby=world.Scopes.Open(ScopeKind.Lobby,runtime,OwnerRef.System,"setup-room");
+                var toolbar=world.Views.Gui.Routes(Aura.Core.Api.GUI.GuiArea.Toolbox).Select(r=>r.Entry.Id).ToArray();
+                Require(toolbar.Contains("LobbyDpt")&&toolbar.Contains("LobbyJourney")&&!toolbar.Contains("OrdinaryStart"),"The lobby did not expose the two record readers independently of pre-departure setup");
+                world.Scopes.Close(lobby);
+                Ok(world.Views.Input(Current(),"DirectorySearch","保险箱"));
+                Ok(world.Views.Input(Current(),"Find/field:AuraTools/Tools.SafeBox"));
+                Require(Current().Components["PageTitle"].Text=="冒险工具","Search failed to navigate across categories.");
+                world.Views.Navigation.LeaveSettings(false);Ok(world.Views.Navigation.Settings());
+                Require(Current().Components["PageTitle"].Text=="冒险工具","Switching native tabs lost the category.");
+                Category("content");
+                void ChooseMode()
+                {
+                    var current=Current();
+                    Ok(world.Views.Input(current,current.Components.Keys.Single(k=>k.StartsWith("Select/Scopes/Mode@",StringComparison.Ordinal))));
+                }
+                ChooseMode();var original=world.Choices.Active!;
+                var inspect=world.Choices.Inspectors.Values.Single(i=>i.Label=="查看来源").Open;
+                inspect(original.State.Request);
+                Require(world.Choices.Active==null,"Source inspector did not suspend the pending choice.");
+                Ok(world.Views.Input(At(ViewSurface.Overlay,"SourceInspector"),"Close"));
+                Require(world.Choices.Active==original&&Current().Root.Kind!=ComponentKind.Hidden,"Inspector closed its parent editor.");
+                Ok(world.Choices.Input(original,"b"));
+                Require(Ok(live.GetEffectiveSetting("Scopes/Mode",fight)).EffectiveJson=="\"b\"","Could not commit after inspecting the source.");
                 var battlePage=Current();
-                Require(battlePage.Components.ContainsKey("Edit/Scopes/Battle") && !battlePage.Components.ContainsKey("Edit/Scopes/Adventure") &&
-                    battlePage.Components.ContainsKey("Scope/Adventure") && battlePage.Components.ContainsKey("Scope/Runtime"),"Production panel failed to bind current battle or expose its live parent contexts.");
-                Ok(world.Views.Input(battlePage,"Edit/Scopes/Battle","5"));
+                Require(!battlePage.Components.Keys.Any(k=>k.StartsWith("Edit/Scopes/Adventure@"))&&battlePage.Components.ContainsKey("ShowScopes"),"Incorrect active context.");
+                Ok(world.Views.Input(battlePage,Editor(battlePage,"Battle"),"5"));
                 Require(Ok(live.GetEffectiveSetting("Scopes/Battle",fight)).PlayerJson=="5","The actual battle editor wrote to another scope.");
-                Ok(world.Views.Input(Current(),"Scope/Adventure"));
+                Scope("Adventure");
                 var adventurePage=Current();
-                Require(!adventurePage.Components.ContainsKey("Edit/Scopes/Battle") && adventurePage.Components.ContainsKey("Edit/Scopes/Adventure"),
+                Require(!adventurePage.Components.Keys.Any(k=>k.StartsWith("Edit/Scopes/Battle@")),
                     "Switching scope kept stale battle fields on the page.");
-                Ok(world.Views.Input(adventurePage,"Edit/Scopes/Adventure","9"));
+                Ok(world.Views.Input(adventurePage,Editor(adventurePage,"Adventure"),"9"));
                 Require(Ok(live.GetEffectiveSetting("Scopes/Adventure",journey)).PlayerJson=="9","The actual adventure editor wrote to a battle or runtime scope.");
-                Ok(world.Views.Input(Current(),"Scope/Runtime"));
-                Require(Current().Components.ContainsKey("Edit/Scopes/Runtime"),"The active runtime settings could not be reached inside a battle.");
-                Ok(world.Views.Input(Current(),"Scope/Battle"));
+                Scope("Runtime");Editor(Current(),"Runtime");Scope("Battle");Category("records");
+                void Launch(string id)=>Ok(world.Views.Input(Current(),"Open/tool:AuraTools/"+id));
+                Launch("CaptureSample");
+                var sample=At(ViewSurface.Overlay,"SimulationSamples");
+                Require(sample.Components.ContainsKey("SaveSample"),"No manual capture in the current battle.");
+                Launch("BattleStatistics");
+                var records=At(ViewSurface.Overlay,"AdventureRecords");
+                Require(records.Root.Kind!=ComponentKind.Hidden,"Current battle statistics did not open.");
                 world.Scopes.Close(fight);
-                Require(Current().Components.ContainsKey("Edit/Scopes/Adventure"),"Closing the selected battle did not rebind the panel to the current adventure.");
+                Require(!world.Views.IsCurrent(sample)&&!world.Views.IsCurrent(records)&&
+                    At(ViewSurface.Overlay,"SimulationSamples").Root.Kind==ComponentKind.Hidden&&
+                    At(ViewSurface.Overlay,"AdventureRecords").Root.Kind==ComponentKind.Hidden,
+                    "Battle closure left an input-capturing window behind.");
+                Require(!world.Views.Input(sample,"SaveSample").IsSuccess,"A closed battle accepted a sample request.");
+                Category("content");Editor(Current(),"Adventure");
                 world.Scopes.Close(journey);
-                Require(Current().Components.ContainsKey("Edit/Scopes/Runtime") && !Current().Components.ContainsKey("Scope/Battle"),
+                Require(Editor(Current(),"Runtime").Length!=0 && !Current().Components.ContainsKey("ShowScopes"),
                     "Closed scopes remained selectable after the adventure ended.");
-                Ok(world.Views.Input(Current(),"Close"));
+                ChooseMode();var retiring=world.Choices.Active!;
+                inspect(retiring.State.Request);
+                world.Views.Navigation.HideSettings();world.Choices.Tick();
+                Require(!world.Choices.Pending&&At(ViewSurface.Overlay,"SourceInspector").Root.Kind==ComponentKind.Hidden,
+                    "Session closure retained a suspended editor choice or its source inspector.");
                 Require(Current().Root.Kind==ComponentKind.Hidden,"Actual settings close did not release its visible model.");
+                Ok(world.Views.Navigation.Settings());
+                Require(Current().Components["PageTitle"].Text=="通用设置","New window retained the previous category.");
+                Category("content");ChooseMode();
+                var newJourney=world.Scopes.Open(ScopeKind.Adventure,runtime,OwnerRef.System,"second-adventure");
+                world.Choices.Tick();Require(!world.Choices.Pending,"Changing scenes retained the previous scope's pending choice.");
+                world.Scopes.Close(newJourney);
+                Category("records");Launch("SimulationSamples");
+                Launch("History");
+                Require(At(ViewSurface.Overlay,"SimulationSamples").Root.Kind==ComponentKind.Hidden&&
+                    At(ViewSurface.Overlay,"AdventureRecords").Root.Kind!=ComponentKind.Hidden,"Tool handoff left two libraries open.");
+                world.Scopes.CloseOwner(world.Scopes.LocalPlayer);
+                Require(At(ViewSurface.Overlay,"SimulationSamples").Root.Kind==ComponentKind.Hidden&&
+                    At(ViewSurface.Overlay,"AdventureRecords").Root.Kind==ComponentKind.Hidden,
+                    "Profile exit left personal data visible.");
             }
             finally { module.Deactivate(ModuleStopReason.Reload);ui.Close();provider.Close();world.Close(); }
         }

@@ -37,7 +37,8 @@ namespace Aura.Core.Adventure.Modes
             foreach(var line in new[]{end.StandardEnding,end.HiddenPrelude,end.HiddenEnding})
                 foreach(var id in Pages(line)??throw new InvalidOperationException("Invalid native dialogue boundaries."))Add(DataType.Dialogue,id);
             foreach(var boss in route.Encounters){Add(DataType.Enemy,boss.Enemy);Add(DataType.Buff,boss.Trait);foreach(var action in boss.Actions)Add(DataType.EnemyCard,action.Card);}
-            return AtomicFileStore.Key(JsonConvert.SerializeObject(new { Package=package,Mode=plan.Spec,Definitions=definitions },Formatting.None));
+            var mode=AdventureModeService.GameplayFields(Newtonsoft.Json.Linq.JObject.FromObject(plan.Spec));
+            return AtomicFileStore.Key(JsonConvert.SerializeObject(new { Package=package,Mode=mode,Definitions=definitions },Formatting.None));
         }
     }
 }

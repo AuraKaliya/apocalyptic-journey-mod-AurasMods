@@ -105,6 +105,11 @@ namespace Aura.Core.Api.Combat.Careers
         internal CareerDrawReceipt(string id,string play,int requested,int accounted,CareerDrawStatus status,string reason,IEnumerable<OperationId> batches)
         {Id=id;Play=play;Requested=requested;Accounted=accounted;Status=status;Reason=reason;Batches=new List<OperationId>(batches).AsReadOnly();}
     }
+    /// <summary>Optional local ownership query. An active card pack alone does not imply this career.</summary>
+    public interface ILocalCareerApi
+    {
+        Result<bool> HasCareer(ScopeRef battle,string career);
+    }
     public interface ICareerBoardApi
     {
         Result<IReadOnlyDictionary<string,string>> GetBoard(ScopeRef battle,OwnerRef player,string career);

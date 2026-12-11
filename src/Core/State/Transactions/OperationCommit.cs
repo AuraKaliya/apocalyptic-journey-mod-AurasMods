@@ -58,7 +58,10 @@ namespace Aura.Core.State.Transactions
                                 return Reject(entry, new CoreError(CoreErrorCode.NeedsReconciliation, "Another unfinished operation reserves a document."));
                             if (!journal.AllAtBase(entry.Record))
                                 return Reject(entry, new CoreError(CoreErrorCode.StaleRevision, "A document changed since opening."));
+                            Diag.For(log,"operation.staged")?.Write(("operation",entry.Record.Id),("count",entry.Record.Steps.Count),
+                                ("provider",entry.Record.Provider),("module",entry.Record.Module));
                             journal.Save(entry.Record);
+                            Diag.For(log,"operation.prepared")?.Write(("operation",entry.Record.Id),("count",entry.Record.Steps.Count));
                             journalPrepared = true;
                             journal.Apply(entry.Record,() => access.IsActive && access.IsProfileReady &&
                                 access.CanWrite(new OwnerRef(entry.Record.ActorKind,entry.Record.Actor),entry.Record.ActorKind==OwnerKind.Team) &&
@@ -157,8 +160,25 @@ namespace Aura.Core.State.Transactions
             }
         }
 
+        // Preserve the original decision when a complete domain command fails during staging.
+        // No native step has run. Repeated intents read this same rejected receipt.
+        internal Result<Receipt> RejectStaging(SessionAccess access,IWriteTransaction transaction,CoreError error)
+        {
+            var control=access.CheckControl();
+            if(!control.IsSuccess)return Result<Receipt>.Failure(control.Error);
+            lock(gate)
+            {
+                if(transaction is not WriteToken token || token.Coordinator!=this || token.Access!=access)
+                    return Result<Receipt>.Failure(CoreErrorCode.NotAuthorized,"Foreign transaction.");
+                if(token.Entry.Open)Reject(token.Entry,error);
+                return Get(access,token.Operation);
+            }
+        }
+
         private Result<Receipt> Reject(Entry entry, CoreError error)
         {
+            Diag.For(log,"operation.rejected")?.Write(("operation",entry.Record.Id),("code",error.Code),
+                ("provider",entry.Record.Provider),("revision",error.CurrentRevision));
             entry.Record.Status = OperationStatus.Rejected;
             entry.Record.Reason = error.Code + ": " + error.Message;
             Finish(entry);
@@ -179,15 +199,18 @@ namespace Aura.Core.State.Transactions
             entry.Memory.Clear();
             entry.FileChecks.Clear();
             entry.Revisions.Clear();
-            Log("event=operation.finished operation=" + entry.Record.Id + " provider=" + entry.Record.Provider + " scope=" +
-                entry.Record.Scope + " status=" + entry.Record.Status + " reason=" + entry.Record.Reason);
+            Diag.For(log, "operation.finished")?.Write(
+                ("operation",entry.Record.Id), ("parent",entry.Record.Parent), ("provider",entry.Record.Provider),
+                ("module",entry.Record.Module), ("actor",entry.Record.Actor), ("kind",entry.Record.Kind),
+                ("scope",entry.Scope.InstanceId), ("scopeKind",entry.Scope.Kind), ("durable",entry.Record.Persisted),
+                ("status", entry.Record.Status), ("reason", entry.Record.Reason));
             return Result<Receipt>.Success(entry.Record.ToReceipt());
         }
 
         private void Notify(Action callback)
         {
             try { callback(); }
-            catch (Exception ex) { Log("event=operation.observer-failed reason=" + ex.GetBaseException().Message); }
+            catch (Exception ex) { Diag.For(log, "operation.observer-failed")?.Write(("reason", ex.GetBaseException())); }
         }
 
         internal Result<Receipt> RunChild(SessionAccess contributor, OperationId parent, ScopeRef scope, string stepKey, string payloadJson,

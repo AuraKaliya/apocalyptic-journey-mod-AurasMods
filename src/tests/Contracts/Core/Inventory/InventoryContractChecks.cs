@@ -80,6 +80,19 @@ namespace Aura.Stage05.Tests
 
         internal static void Run(string root)
         {
+            var reserve=MapVaultItemRoute.Resolve(false,0,1,1,0,1,false);
+            Require(reserve.Error==""&&!reserve.Equipped&&reserve.Original,"Returning an original in reserve must debit reserve and release the original flag.");
+            var deck=MapVaultItemRoute.Resolve(false,1,0,1,0,1,false);
+            Require(deck.Error==""&&deck.Equipped&&deck.Original,"Reopening the vault lost a deck withdrawal.");
+            Require(MapVaultItemRoute.Resolve(true,0,0,1,0,0,true).Error.Length>0&&
+                MapVaultItemRoute.Resolve(true,0,0,0,1,0,true).Error.Length>0,"Full deck and reserve allowed a quota write.");
+            Require(MapVaultItemRoute.Resolve(true,0,0,1,0,0,false).Error==""&&
+                MapVaultItemRoute.Resolve(true,0,1,1,0,1,false).Error.Length>0&&
+                MapVaultItemRoute.Resolve(false,1,1,1,0,1,false).Error.Length>0,"An ambiguous or stale card row was transferable.");
+            Require(MapVaultItemRoute.Resolve(true,0,0,1,0,1,false).Error.Length>0&&
+                MapVaultItemRoute.Resolve(false,1,0,1,0,2,false).Error.Length>0,"A stale discard or duplicate outgoing row could delete a returned original.");
+            var deposited=MapVaultItemRoute.Resolve(true,0,0,0,1,0,false);
+            Require(deposited.Error==""&&!deposited.Original,"A pending deposit consumed the native withdrawal flag.");
             var f = new Fixture(root, new Host());
             var snapshot = f.View();
             Require(snapshot.Items.Count(i => i.DefinitionId == "SameCard") == 2 && snapshot.Balances.Wallet == 230, "native identities");

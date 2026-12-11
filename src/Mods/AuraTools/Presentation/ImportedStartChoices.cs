@@ -12,7 +12,7 @@ namespace AuraTools.Presentation;
 
 internal static class ImportedStartChoices
 {
-    internal static Result<OrdinaryStartChoice> Read(ISettingsApi settings, ScopeRef scope, OrdinaryStartForm form, string? career, string? familiar)
+    internal static Result<OrdinaryStartChoice> Read(ISettingsApi settings, ScopeRef scope, IReadOnlyDictionary<StartSlot,IReadOnlyList<OpeningCandidate>> catalog, string? career, string? familiar)
     {
         try
         {
@@ -35,7 +35,7 @@ internal static class ImportedStartChoices
                 if((string?)list.Attribute("type")!="array"||list.Elements().Any(s=>(string?)s.Attribute("type")!="string"))
                     throw new InvalidOperationException("旧开局字段需要原 ID 数组 "+field);
                 var values=list.Elements().Select(e=>e.Value).ToArray();
-                var known=new HashSet<string>(form.Catalog[slot].Select(e=>e.Id),StringComparer.Ordinal);
+                var known=new HashSet<string>(catalog[slot].Select(e=>e.Id),StringComparer.Ordinal);
                 var missing=values.Where(v=>!known.Contains(v)).Distinct().ToArray();
                 if(missing.Length>0)throw new InvalidOperationException("当前普通开局缺少 "+string.Join("、",missing));
                 if(values.Length>(slot==StartSlot.Deck?15:6)||slot==StartSlot.Relics&&values.Distinct().Count()!=values.Length)

@@ -28,7 +28,9 @@ namespace Aura.Core.Adventure.Modes
             return ui!=null&&(NativeReady.GetValue(ui) is Dictionary<string,bool> flags&&flags.TryGetValue(player,out var value)&&value||
                 player==World.HostAccess.LocalPlayer.Id&&!Mirror.NetworkServer.active&&SelfReady.GetValue(ui) is true);
         }
-        internal bool OrdinaryEditingOpen(string player)=>OrdinaryWindow() is GameEntryUI ui&&ui.isActiveAndEnabled&&StartInProgress.GetValue(ui) is false&&!ReadyInLobby(player);
+        internal bool OrdinaryEditingOpen(string player)=>OrdinaryWindow() is GameEntryUI ui&&ui.isActiveAndEnabled&&
+            (checkingDeparture&&player==World.HostAccess.LocalPlayer.Id||StartInProgress.GetValue(ui) is false&&!ReadyInLobby(player));
+        internal bool OrdinaryRestored(string player)=>restored.Contains(player)||GameServer.Instance?.RoleTables?.TryGetValue(player,out var role)==true&&role?.IsStarted==true;
         internal bool OrdinaryNewMember(string player)=>freshlyCreated.Contains(player)&&!restored.Contains(player)&&
             GameServer.Instance?.LobbyInfo?.AddedPlayers?.Any(p=>p.Id==player)==true&&
             (!GameServer.Instance.RoleTables.TryGetValue(player,out var role)||role?.IsStarted==false);

@@ -96,7 +96,7 @@ internal sealed partial class FamiliarSelectionService
             }
             if(offers.Count!=0)hitsBefore[original]=offers;
         }
-        catch(Exception ex){log("event=familiar.hit-observation-unavailable step="+original.Step.Value+" reason="+ex.GetBaseException().Message);}
+        catch(Exception ex){Diag.For(log, "familiar.hit-observation-unavailable")?.Write(("step", original.Step.Value), ("reason", ex.GetBaseException()));}
     }
     private void CompleteFamiliarHit(CombatSettlement fact,CombatHostUnit target)
     {
@@ -111,7 +111,7 @@ internal sealed partial class FamiliarSelectionService
             if(fact.Outcome!=CombatOutcome.Applied||!fact.HitConfirmed||fact.HealthLost==0&&fact.ShieldAbsorbed==0)return;
             awaitingHitLoadouts.AddRange(initial);ApplyAvailableHitOrders();
         }
-        catch(Exception e){log("event=familiar.hit-result-unavailable step="+fact.Step.Value+" reason="+e.GetBaseException().Message);}
+        catch(Exception e){Diag.For(log, "familiar.hit-result-unavailable")?.Write(("step", fact.Step.Value), ("reason", e.GetBaseException()));}
     }
     private bool InOriginalHit(HitOpportunity o)=>!Witch.UI.Window.FightUI.IsReset&&CurrentBattle(o.Fight)&&o.Fight.Original.statuses.TryGetValue(o.Owner.Member,out var who)&&
         ReferenceEquals(who,o.Source)&&o.Fight.Original.statuses.TryGetValue(o.Fact.Target.InstanceId,out var target)&&ReferenceEquals(target,o.Enemy)&&
@@ -169,8 +169,10 @@ internal sealed partial class FamiliarSelectionService
         }
         if(!InOriginalHit(o))
         {
-            log("event=familiar.hit-unavailable order="+order+" member="+o.Owner.Member+" originalRound="+o.Round+
-                " parent="+o.Fact.Operation.Value+" step="+o.Fact.Step.Value+" target="+o.Fact.Target.InstanceId+" reason=OriginalTargetOrProofUnavailable");return;
+            Diag.For(log, "familiar.hit-unavailable")?.Write(
+                ("order", order), ("member", o.Owner.Member), ("originalRound", o.Round),
+                ("parent", o.Fact.Operation.Value), ("step", o.Fact.Step.Value), ("target", o.Fact.Target.InstanceId),
+                ("reason", "OriginalTargetOrProofUnavailable"));return;
         }
         if(spec.Benefit==FamiliarHitBenefit.FirstHitAddsStatus)
         {
@@ -196,8 +198,10 @@ internal sealed partial class FamiliarSelectionService
     private void ApplyLocalHit(HitOpportunity o,HitRule rule,string trait,string order,CombatEffectKind kind,string type,int amount)
     {
         var result=battleEffects.RunConfirmedFollowup(o.Fact,"familiar/"+order,kind,rule.Spec.Plan+"/"+trait,type,amount);
-        log("event=familiar.hit-settled parent="+o.Fact.Operation.Value+" step="+o.Fact.Step.Value+" order="+order+" member="+o.Owner.Member+
-            " target="+o.Enemy.InstanceId+" trait="+trait+" requested="+amount+" result="+(result.IsSuccess?result.Value.Outcome.ToString():result.Error.Message));
+        Diag.For(log, "familiar.hit-settled")?.Write(
+            ("parent", o.Fact.Operation.Value), ("step", o.Fact.Step.Value), ("order", order),
+            ("member", o.Owner.Member), ("target", o.Enemy.InstanceId), ("trait", trait),
+            ("requested", amount), ("result", (result.IsSuccess?result.Value.Outcome.ToString():result.Error.Message)));
     }
     private void TickFamiliarHits(){ApplyAvailableHitOrders();TickHitDeliveries();}
 }

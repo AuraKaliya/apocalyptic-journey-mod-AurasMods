@@ -1,0 +1,22 @@
+{
+  "id": "claim",
+  "tool": "OpenAI imagegen (built-in)",
+  "prompt": "Game UI inventory claim icon. One tiny pixel-art closed square gift box, gold ribbon and bow, pale ivory faces, two subtle amber shadow steps. Silhouette bold and recognizable at 28 pixels on dark violet. Front three-quarter view, authentic 24 by 24 pixel grid with hard square edges and minimal simple highlights. Centered single isolated object on fully transparent background with 9% padding. No tile, no frame, shadows, text, numbers, badges, glow or gradients.",
+  "source": {
+    "path": "src/resource/Core/GUI/Sources/Floating/Claim.png",
+    "sha256": "db4c4da83789b2991209183387d0e5162a3be3a48bd0a1e82d816b65be68f282",
+    "size": [
+      1254,
+      1254
+    ]
+  },
+  "exportFilter": "crop=760:760,scale=112:112:flags=lanczos",
+  "output": {
+    "path": "src/resource/Core/GUI/Floating/claim.png",
+    "sha256": "c79506a4880b9298b4598e303848405b98f091a7336ebf13ef7d4891769e6888",
+    "size": [
+      112,
+      112
+    ]
+  }
+}

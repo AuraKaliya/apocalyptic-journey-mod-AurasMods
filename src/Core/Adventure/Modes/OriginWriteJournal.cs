@@ -52,7 +52,7 @@ internal sealed class OriginWriteJournal
             patches.Patch(callback, prefix: new HarmonyMethod(typeof(OriginWriteJournal), nameof(BeforeDelayedDelivery)) { priority = Priority.First });
             Available = true;
         }
-        catch (Exception ex) { log("event=adventure.origin-observer-unavailable reason=" + ex.GetBaseException().Message); }
+        catch (Exception ex) { Diag.For(log, "adventure.origin-observer-unavailable")?.Write(("reason", ex.GetBaseException())); }
     }
 
     internal static OriginWriteJournal Open(string root, OpeningOrder order, string assigned)

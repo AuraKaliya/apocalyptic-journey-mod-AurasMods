@@ -59,7 +59,13 @@ namespace Aura.Core.Companions
             a.Data.ControlLease=actualLease??Guid.NewGuid().ToString("N");a.Data.ControlOrigin=sourceStep??"";
             a.Data.Sequence=checked(a.Data.Sequence+1);
             if(native is NativeCompanions n&&n.TryUnit(a.Unit.InstanceId,out var u))ReviewIntent(u);
-            dirty=true;network?.ProjectionsChanged();log("event=companion.control unit="+a.Unit.InstanceId+" owner="+a.Data.Owner+" controller="+controller.Id+" side="+side+" slots="+duration);
+            if(actualLease==null)PublishControl(a);
+        }
+        private void PublishControl(Actor a)
+        {
+            ObserveUnit(a,"Control");dirty=true;network?.ProjectionsChanged();Diag.For(log, "companion.control")?.Write(
+                ("unit", a.Unit.InstanceId), ("owner", a.Data.Owner), ("controller", a.Data.Controller),
+                ("side", a.Data.Side), ("slots", a.Data.ControlSlots));
         }
         private Result<Unit> CheckForm(Actor a,CombatUnitRef source,BorrowedTraits traits,int duration)
         {
@@ -81,7 +87,9 @@ namespace Aura.Core.Companions
             if((traits&BorrowedTraits.Actions)!=0)ReviewIntent(obj,borrowedFrom:donor);
             dirty=true;network?.ProjectionsChanged();
             if(FightManager.Instance?.isServer==true)FightManager.Instance.BroadcastActionIntent(obj);
-            log("event=companion.borrow unit="+a.Unit.InstanceId+" generation="+a.Unit.Generation+" donor="+source.InstanceId+" traits="+traits+" slots="+duration);
+            Diag.For(log, "companion.borrow")?.Write(
+                ("unit", a.Unit.InstanceId), ("generation", a.Unit.Generation), ("donor", source.InstanceId),
+                ("traits", traits), ("slots", duration));
         }
         private static string FormKey(WireUnit d)=>d.FormSlots==0?"":d.Form?.Version??"";
         private Result<Unit> CheckRelease(Actor a,CompanionExit reason,bool fromCarryCard=false)
@@ -176,10 +184,10 @@ namespace Aura.Core.Companions
         {
             activeSlot=slot.Parent;if(!completed||!actors.TryGetValue((slot.Unit.Battle,slot.Unit.InstanceId),out var a)||!Same(a.Unit,slot.Unit)||a.Data.Retired)return;
             if(!scopes.IsAuthority){if(slot.Form>0&&slot.FormLease==FormKey(a.Data))a.Borrowed?.ConsumeSlot();return;}
-            var d=a.Data;bool changed=false;
-            if(slot.Control>0&&d.ControlSlots>0&&slot.ControlLease==d.ControlLease){changed=true;if(--d.ControlSlots==0){d.Controller=d.Owner;d.Side=d.Team;ClearControlMarker(a);}}
+            var d=a.Data;bool changed=false,restored=false;
+            if(slot.Control>0&&d.ControlSlots>0&&slot.ControlLease==d.ControlLease){changed=true;if(--d.ControlSlots==0){d.Controller=d.Owner;d.Side=d.Team;ClearControlMarker(a);restored=true;}}
             if(slot.Form>0&&d.FormSlots>0&&slot.FormLease==FormKey(d)){changed=true;a.Borrowed?.ConsumeSlot();if(--d.FormSlots==0){a.Borrowed?.Restore();a.Borrowed=null;a.AppliedForm="";d.Form=null;d.Borrowed="";d.BorrowDefinition="";}}
-            if(changed){d.Sequence=checked(d.Sequence+1);if(a.Model!=null)ReviewIntent(a.Model);dirty=true;}
+            if(changed){d.Sequence=checked(d.Sequence+1);if(restored)ObserveUnit(a,"Restored");if(a.Model!=null)ReviewIntent(a.Model);dirty=true;}
             else if(d.Sequence!=slot.Version&&a.Model!=null)ReviewIntent(a.Model);
         }
         private CombatTeam EffectiveSide(StatusManager status)

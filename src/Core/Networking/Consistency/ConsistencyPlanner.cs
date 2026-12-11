@@ -94,14 +94,14 @@ namespace Aura.Core.Networking.Consistency
             foreach(var hostDisk in host.Packages)
             {
                 var target=ConsistencyService.HostTarget(hostDisk);
-                if(hostDisk.RequiresRestart)result.Add(new PackageDifference(hostDisk.Id,PackageDifferenceKind.RestartRequired,"Host has installed different bytes; its current process still uses the earlier release.",hostDisk));
+                if(hostDisk.RequiresRestart)result.Add(new PackageDifference(ConsistencyService.PackageKey(hostDisk),PackageDifferenceKind.RestartRequired,"Host has installed different bytes; its current process still uses the earlier release.",hostDisk));
                 bool repeated=target.Id.Length!=0 && host.Packages.Count(p=>p.Id==target.Id)>1;
                 var peers=local.Packages.Where(p=>p.Id.Length!=0 && p.Id==target.Id).ToArray();
                 if(peers.Length==0) peers=local.Packages.Where(p=>(target.Id.Length==0 || p.Id.Length==0) && p.Name==target.Name &&
                     (p.WorkshopId.Length==0 || target.WorkshopId.Length==0 || p.WorkshopId==target.WorkshopId) &&
                     (p.Author.Length==0 || target.Author.Length==0 || p.Author==target.Author)).ToArray();
                 foreach(var peer in peers) matched.Add(peer);
-                string id=target.Id.Length==0?target.Name:target.Id;
+                string id=ConsistencyService.PackageKey(target);
                 if(repeated || peers.Length>1 || target.Id.Length==0 && host.Packages.Count(p=>p.Name==target.Name && p.Author==target.Author)>1)
                 { result.Add(new PackageDifference(id,PackageDifferenceKind.Unknown,"Ambiguous native package identity.",target)); continue; }
                 if(peers.Length==0)
@@ -118,14 +118,14 @@ namespace Aura.Core.Networking.Consistency
                     "Native enabled state differs.",target,installed));
                 if(!target.Enabled)continue;
                 if(target.Version.Length==0 || installed.Version.Length==0) result.Add(new PackageDifference(id,PackageDifferenceKind.Unknown,"Product version unavailable.",target,installed));
-                else if(target.Version!=installed.Version) result.Add(new PackageDifference(id,PackageDifferenceKind.Version,"Product versions differ.",target,installed));
+                else if(host.Member!=local.Member && target.Version!=installed.Version) result.Add(new PackageDifference(id,PackageDifferenceKind.Version,"Product versions differ.",target,installed));
                 if(target.ReleaseDigest.Length==0 || installed.ReleaseDigest.Length==0 || target.Evidence!=installed.Evidence)
                     result.Add(new PackageDifference(id,PackageDifferenceKind.Unknown,"Comparable release fingerprints unavailable.",target,installed));
-                else if(target.ReleaseDigest!=installed.ReleaseDigest)
+                else if(host.Member!=local.Member && target.ReleaseDigest!=installed.ReleaseDigest)
                     result.Add(new PackageDifference(id,PackageDifferenceKind.Content,"Same-scope release fingerprints differ.",target,installed));
             }
             foreach(var extra in local.Packages.Where(p=>p.Enabled && !matched.Contains(p)))
-                result.Add(new PackageDifference(extra.Id,PackageDifferenceKind.DisableLocally,"Extra enabled local package; its files can stay installed.",null,extra));
+                result.Add(new PackageDifference(ConsistencyService.PackageKey(extra),PackageDifferenceKind.DisableLocally,"Extra enabled local package; its files can stay installed.",null,extra));
         }
     }
 }

@@ -346,12 +346,13 @@ namespace Aura.Stage02.Tests
             var receipts = Ok(f.Frame(parent: parent).Append(f.After, () => "", parent, f.Operations.RunChild));
             Check(called == 7 && receipts.Count(r => r.Status == OperationStatus.Rejected) == 2 &&
                 receipts.Any(r => r.Reason.Contains("Prerequisite did not commit")), "Failed child did not isolate dependent and independent siblings.");
-            Ok(f.B.RegisterHandler(new HandlerSpec<int>("only-beta", f.Root, "1"), c => Pass()));
+            bool foreignCalled=false;
+            Ok(f.B.RegisterHandler(new HandlerSpec<int>("only-beta", f.Root, "1"), c => {foreignCalled=true;return Pass();}));
             Ok(f.A.UpdateRegistration(a, a.Revision, RegistrationDefinition.Append(new HookDeclaration("plan", f.Root, "plan", "2"),
                 f.After, c => Result<StepPlan>.Success(new StepPlan(PlannedStep.Create("bad", new HandlerRef("only-beta", "1"), 0))))));
             var next = f.Parent("foreign-handler");
             Error(f.Frame(parent: next).Append(f.After, () => "", next, f.Operations.RunChild), CoreErrorCode.SourceUnavailable);
-            Check(called == 7, "Planning resolved another provider's handler by local ID.");
+            Check(!foreignCalled && called == 14, "A foreign handler ran, a dependent leaked, or the independent branch was lost.");
         }
 
         private static void ScopeRelease(Fixture f)

@@ -9,6 +9,7 @@ using Aura.Core.Api.Content;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Operations;
 using Aura.Core.Companions;
+using Aura.Core.Companions.Collection;
 using Aura.Core.Content.Catalog;
 using Aura.Core.Hosting.Modules;
 using Aura.Core.State.Transactions;
@@ -86,9 +87,40 @@ internal static class ArtifactBattleChecks
             var registered=Read(api.Register(spec));
             Check(ReferenceEquals(registered,Read(api.Register(spec)))&&registered.Pools.Count==3&&registered.Pieces.Count==60&&
                 registered.Pieces.GroupBy(p=>p.Set).Count(g=>g.Count()==5)==12,"three original pools, twelve five-slot sets, idempotent registration");
+            ReservationRecovery();
             new Cases(world,registered).Run();
         }
         finally{actor.Close();world.Close();catalog.Close();}
+    }
+
+    private static void ReservationRecovery()
+    {
+        const string collection="Terrias/Spirits",catalog="Terrias/ArtifactWishes";
+        var initial=new JObject{["individuals"]=new JObject()};
+        var d=new CaptureCollectionFile.Development(initial,4);
+        string before=(string)Call(null,"DrawBefore",d,catalog);
+        var order=New("DrawOrder");
+        string id=(string)Call(null,"DrawOrderId",collection,"Terrias","Runtime","A","draw");
+        string source=new string('a',64);
+        foreach(var pair in new Dictionary<string,object>{
+            ["Id"]=id,["Collection"]=collection,["Catalog"]=catalog,["Provider"]="Terrias",["Module"]="Runtime",["Player"]="A",
+            ["Person"]="profile",["Intent"]="draw",["Pool"]="pool",["Target"]="set",["Source"]=source,["Material"]="dust",
+            ["Revision"]=4L,["Capacity"]=8,["BeforeInventory"]=before
+        })Put(order,pair.Key,pair.Value);
+        Get<SortedDictionary<string,JObject>>(order,"Items").Add(new string('b',64),new JObject{
+            ["affixes"]=new JArray(new JObject()),["catalog"]=catalog,["table"]=source,["material"]="dust",["grade"]=1,["rule"]="flower"
+        });
+        Put(order,"Proof",Call(order,"Terms"));
+        var altered=(JObject)initial.DeepClone();altered["defaultActive"]="other";
+        bool rejected=false;
+        try{Call(null,"RestoreReservation",altered,4L,order);}catch(InvalidOperationException e)when(e.InnerException is InvalidDataException){rejected=true;}
+        Check(rejected,"orphan cannot be inserted into a different pre-image");
+        Call(null,"RestoreReservation",initial,4L,order);
+        CaptureCollectionFile.Roster(initial,6,CaptureLedger.Key("adventure","run"));
+        var reloaded=new CaptureCollectionFile.Development(JObject.Parse(initial.ToString()),5);
+        var stored=Call(null,"ReadOrder",((JObject)Call(null,"WishOrders",reloaded))[id]!);
+        Check(Get<string>(stored,"State")=="Prepared"&&Get<string>(stored,"Proof")==Get<string>(order,"Proof")&&reloaded.Items.Count==0,
+            "pinning a party preserves the signed pending order without crediting items");
     }
 
     private sealed class Cases

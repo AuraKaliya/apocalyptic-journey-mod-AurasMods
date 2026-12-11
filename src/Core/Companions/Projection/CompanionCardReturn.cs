@@ -44,11 +44,14 @@ namespace Aura.Core.Companions
                 reason==CompanionExit.BattleEnded?CompanionReturnStatus.Skipped:CompanionReturnStatus.AwaitingOwner;
             d.Detail=d.ReturnStatus==CompanionReturnStatus.Skipped?"The native battle zones have already closed.":"";
             retiredUnits[(battle,d.Token)]=d;RememberExit(battle,a);if(broadcast)dirty=true;
-            log("event=companion.exit battle="+battle.InstanceId+" unit="+d.Native+" generation="+a.Unit.Generation+" exit="+d.ExitId+" reason="+reason+" sourcePlay="+d.Play+" return="+d.ReturnStatus);
+            Diag.For(log, "companion.exit")?.Write(
+                ("battle", battle.InstanceId), ("unit", d.Native), ("generation", a.Unit.Generation),
+                ("exit", d.ExitId), ("reason", reason), ("sourcePlay", d.Play),
+                ("return", d.ReturnStatus));
         }
         private void RememberExit(ScopeRef b,Actor a)
         {
-            var d=a.Data;exits[(b,d.Native,a.Unit.Generation)]=new CompanionExitReceipt(a.Unit,d.Exit,d.ExitId,d.ReturnStatus,d.Play.Length==0?null:d.Play,d.Destination,d.Detail);
+            var d=a.Data;ObserveUnit(a,"Exit/"+d.Exit+"/"+d.ReturnStatus);exits[(b,d.Native,a.Unit.Generation)]=new CompanionExitReceipt(a.Unit,d.Exit,d.ExitId,d.ReturnStatus,d.Play.Length==0?null:d.Play,d.Destination,d.Detail);
         }
         private static ReturnAnswer Answer(WireUnit d,CompanionReturnStatus state,string reason,CardZone? destination=null)=>new ReturnAnswer{Exit=d.ExitId,Token=d.Token,Play=d.Play,Status=state,Detail=reason,Zone=destination};
         private ReturnAnswer? TryReturn(ScopeRef scope,WireUnit d,LocalReturn job)
@@ -131,7 +134,9 @@ namespace Aura.Core.Companions
         {
             d.ReturnStatus=p.Status;d.Destination=p.Zone;d.Detail=p.Detail;d.Sequence++;dirty=true;
             if(actors.TryGetValue((b,d.Native),out var a)&&a.Data.Token==d.Token)RememberExit(b,a);
-            log("event=companion.card-return exit="+d.ExitId+" play="+d.Play+" owner="+d.Owner+" result="+d.ReturnStatus+" zone="+d.Destination+" reason="+d.Detail);
+            Diag.For(log, "companion.card-return")?.Write(
+                ("exit", d.ExitId), ("play", d.Play), ("owner", d.Owner),
+                ("result", d.ReturnStatus), ("zone", d.Destination), ("reason", d.Detail));
         }
     }
 }

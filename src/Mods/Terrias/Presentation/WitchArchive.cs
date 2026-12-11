@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Runtime.Serialization;
@@ -12,7 +11,7 @@ using Aura.Core.Api.Presentation;
 
 namespace Terrias.Presentation;
 
-internal sealed class WitchArchive:IDisposable
+internal sealed partial class WitchArchive
 {
     [DataContract] private sealed class Manifest
     {
@@ -28,23 +27,16 @@ internal sealed class WitchArchive:IDisposable
     private readonly ICoreSession session;
     private readonly IContentApi catalog;
     private readonly IResourceApi resources;
-    private readonly IViewApi views;
-    private readonly IChoiceApi choices;
     private readonly Dictionary<ResourceId,PublishedResourceRef> originalArt=new Dictionary<ResourceId,PublishedResourceRef>();
     private ScopeRef runtime;
-    private ViewRegistration? panel;
-    private IDisposable? contentChanged,originalChoice;
-    private DefinitionId? selected;
-    private bool open,background;
-    private string info="";
     internal WitchArchive(ICoreSession session)
     {
         this.session=session;catalog=session.GetService<IContentApi>().Value;resources=session.GetService<IResourceApi>().Value;
-        views=session.GetService<IViewApi>().Value;choices=session.GetService<IChoiceApi>().Value;
     }
     internal Result<Unit> Register(ScopeRef scope)
     {
         runtime=scope;
+        RegisterLinkedImages();
         foreach(var asset in WitchArchiveResources.All)
         {
             var add=resources.RegisterResource(asset);
@@ -80,42 +72,66 @@ internal sealed class WitchArchive:IDisposable
                 if(!reg.IsSuccess)return Result<Unit>.Failure(reg.Error);
             }
         }catch(Exception ex){return Result<Unit>.Failure(CoreErrorCode.InvalidInput,ex.GetBaseException().Message);}
-        var window=views.RegisterView(new ViewDefinition("WitchArchive","1",ScopeKind.Runtime,new MountSpec(ViewSurface.Overlay,
-            new ViewRect(.14f,.08f,.86f,.9f)),capturesInput:true),Render,Select);
-        if(!window.IsSuccess)return Result<Unit>.Failure(window.Error);panel=window.Value;
-        foreach(var surface in new[]{ViewSurface.Menu,ViewSurface.Codex})
-        {
-            var entry=views.RegisterView(new ViewDefinition("OpenWitchArchive"+surface,"1",ScopeKind.Runtime,
-                new MountSpec(surface,new ViewRect(.025f,.43f,.185f,.495f))),ctx=>new ViewComponent("Open",ComponentKind.Button,Label(ctx.Scope,"Name")),(ctx,a)=>Open(ctx.Scope));
-            if(!entry.IsSuccess)return Result<Unit>.Failure(entry.Error);
-        }
-        var subscription=catalog.Observe(Query(),_=>{if(open&&panel!=null)views.Refresh(panel);});
-        if(!subscription.IsSuccess)return Result<Unit>.Failure(subscription.Error);contentChanged=subscription.Value;return Ok();
+        var archives=session.GetService<ILibraryArchiveApi>();
+        if(!archives.IsSuccess)return Result<Unit>.Failure(archives.Error);
+        var book=new ArchiveBook("spiritarchive.bundle",
+            "Assets/Terrias/GUI/LibraryBook/Prefabs/Characters/CharacterArchive.prefab",
+            new[]{"Profiles","Skills","Story"},order:1).WithPages(nav=>new Pages(this,nav),BookActions.OperationPrefab);
+        return archives.Value.Register(new LibraryArchive("Characters","角色档案","搜索角色",
+            new[]{"全部角色","双主动","双被动"},new[]{"默认顺序","按名称","按称号"},Open,book));
     }
-    private static Result<Unit> Ok()=>Result<Unit>.Success(Unit.Value);
-    private ContentQuery Query()=>new ContentQuery(runtime,ContentKind.Text,session.Provider);
+
+    private Result<ArchiveQuery> Open()
+    {
+        var all=catalog.ListContributions(new ContentQuery(runtime,ContentKind.Text,session.Provider));
+        if(!all.IsSuccess)return Result<ArchiveQuery>.Failure(all.Error);
+        var text=new ArchiveText(catalog,runtime);
+        var rows=all.Value.Rows.Where(row=>Field(row,"Archive")=="WitchArchive")
+            .OrderBy(row=>int.TryParse(Field(row,"Order"),out int order)?order:int.MaxValue)
+            .ThenBy(row=>row.Id.LocalId,StringComparer.Ordinal)
+            .Select(row=>
+            {
+                var job=catalog.ResolveNative(ContentKind.Career,Field(row,"Career"),runtime,row.Locale);
+                string Read(string field)
+                {
+                    string current=job.IsSuccess?job.Value.Localize(field):"";
+                    return string.IsNullOrWhiteSpace(current)?Localized(row,field):current;
+                }
+                string name=Read("Name"),title=Read("Title");
+                string? Art(string field)
+                {
+                    string key=Field(row,field);
+                    return AvailableArt(key)?key:null;
+                }
+                string action2=Read("Action2"),passive2=Read("Passive2");
+                ArchiveDetails Describe()
+                {
+                    var skills=new[]{text.Skill(Read("Action1"),"主动"),text.Skill(action2,"主动"),
+                        text.Skill(Read("Passive1"),"被动"),text.Skill(passive2,"被动")};
+                    string body=string.Join("\n\n",skills.Where(s=>s.Length!=0));
+                    return new ArchiveDetails(new Dictionary<string,string>
+                    {
+                        ["Career"]=Field(row,"Career"),
+                        ["Description"]=(job.IsSuccess&&Field(job.Value,"SanMax").Length!=0?"初始 SAN 上限　"+Field(job.Value,"SanMax")+"\n":"")+text.Plain(Read("Description")),
+                        ["Story"]=Localized(row,"Background"),
+                        ["Skills"]=body.Length==0?"技能资料暂不可用":body
+                    },Art("Portrait"));
+                }
+                var line=new ArchiveLine(row.Id.LocalId,name,name,title,null,null,Art("Avatar"),Describe);
+                return (Line:line,TwoActions:!string.IsNullOrWhiteSpace(action2),TwoPassives:!string.IsNullOrWhiteSpace(passive2));
+            }).ToArray();
+        return Result<ArchiveQuery>.Success((query,filter,sort)=>
+        {
+            string key=query.Trim();
+            var matches=rows.Where(r=>(filter==0 || (filter==1?r.TwoActions:r.TwoPassives)) &&
+                (r.Line.Name.IndexOf(key,StringComparison.OrdinalIgnoreCase)>=0 ||
+                 r.Line.Note.IndexOf(key,StringComparison.OrdinalIgnoreCase)>=0)).Select(r=>r.Line);
+            if(sort!=0)matches=matches.OrderBy(r=>sort==1?r.Name:r.Note,StringComparer.CurrentCulture);
+            return matches.ToArray();
+        });
+    }
+
     private static string Field(ContentSnapshot row,string name)=>row.Effective.TryGetValue(name,out var value)?value:"";
-    private ContentSnapshot[] Current()
-    {
-        var all=catalog.ListContributions(Query());if(!all.IsSuccess){info=all.Error.Message;return Array.Empty<ContentSnapshot>();}
-        return all.Value.Rows.Where(row=>Field(row,"Archive")=="WitchArchive").OrderBy(row=>int.TryParse(Field(row,"Order"),out var n)?n:int.MaxValue)
-            .ThenBy(row=>row.Id.LocalId,StringComparer.Ordinal).ToArray();
-    }
-    private Result<Unit> Open(ScopeRef scope)
-    {
-        Close();if(choices.HasPendingInput)
-        {
-            var guard=choices.OpenReadOnly(scope);if(!guard.IsSuccess)return Result<Unit>.Failure(guard.Error);originalChoice=guard.Value;
-        }
-        open=true;background=false;var rows=Current();selected=rows.Length==0?(DefinitionId?)null:rows[0].Id;return views.Refresh(panel!);
-    }
-    private void Close(){open=false;selected=null;originalChoice?.Dispose();originalChoice=null;info="";}
-    public void Dispose(){Close();contentChanged?.Dispose();}
-    private string Label(ScopeRef scope,string key)
-    {
-        var row=catalog.ResolveContent(new DefinitionId(session.Provider,ContentKind.Text,"ArchiveLabels"),scope);
-        return row.IsSuccess?Localized(row.Value,key):key;
-    }
     private bool AvailableArt(string value)
     {
         if(!ResourceId.TryParse(value,out var id)||!originalArt.TryGetValue(id,out var expected))return false;
@@ -128,43 +144,5 @@ internal sealed class WitchArchive:IDisposable
         foreach(var lang in (key=="zh-Hans"?new[]{key,"zh-Hant","en","ja"}:new[]{key,"zh-Hans","en","zh-Hant","ja"}).Distinct())
             if(row.Effective.TryGetValue(field+"_"+lang,out var text)&&!string.IsNullOrWhiteSpace(text))return text;
         return Field(row,field);
-    }
-    private Result<Unit> Select(ViewContext ctx,ViewAction action)
-    {
-        if(!open||!ctx.Scope.Equals(runtime))return Result<Unit>.Failure(CoreErrorCode.ScopeClosed,"原档案窗口已关闭。");
-        if(action.Key=="close")Close();
-        else if(action.Key=="basic"||action.Key=="background")background=action.Key=="background";
-        else if(action.Key.StartsWith("pick.",StringComparison.Ordinal))
-        {var item=Current().FirstOrDefault(row=>row.Id.LocalId==action.Key.Substring(5));if(item!=null)selected=item.Id;}
-        return views.Refresh(panel!);
-    }
-    private ViewComponent Render(ViewContext ctx)
-    {
-        if(!open||!ctx.Scope.Equals(runtime))return new ViewComponent("Hidden",ComponentKind.Hidden);
-        var rows=Current();var current=rows.FirstOrDefault(e=>selected.HasValue&&e.Id.Equals(selected.Value));
-        var items=new List<ViewComponent>{new ViewComponent("title",ComponentKind.Text,Label(ctx.Scope,"Name"))};
-        if(rows.Length!=0)items.Add(new ViewComponent("index",ComponentKind.Row,children:rows.Select(row=>
-        {
-            var tile=new List<ViewComponent>();string avatar=Field(row,"Avatar");
-            if(AvailableArt(avatar))
-                tile.Add(new ViewComponent("avatar."+row.Id.LocalId,ComponentKind.Image,Localized(row,"Name"),resource:avatar));
-            tile.Add(new ViewComponent("pick."+row.Id.LocalId,ComponentKind.Button,Localized(row,"Name")));
-            return new ViewComponent("entry."+row.Id.LocalId,ComponentKind.Column,children:tile);
-        })));
-        if(current!=null)
-        {
-            string name=Localized(current,"Name"),title=Localized(current,"Title");
-            var job=catalog.ResolveNative(ContentKind.Career,Field(current,"Career"),runtime,current.Locale);
-            if(job.IsSuccess){if(!string.IsNullOrWhiteSpace(job.Value.Name))name=job.Value.Name;string nativeTitle=job.Value.Localize("Title");if(nativeTitle.Length>0)title=nativeTitle;}
-            items.Add(new ViewComponent("identity",ComponentKind.Text,name+"　"+title));
-            string portrait=Field(current,"Portrait");
-            if(AvailableArt(portrait))
-                items.Add(new ViewComponent("portrait",ComponentKind.Image,name,resource:portrait));
-            items.Add(new ViewComponent("sections",ComponentKind.Row,children:new[]{new ViewComponent("basic",ComponentKind.Button,Label(ctx.Scope,"Basic")),
-                new ViewComponent("background",ComponentKind.Button,Label(ctx.Scope,"BackgroundTab"))}));
-            items.Add(new ViewComponent("body",ComponentKind.Text,Localized(current,background?"Background":"Description")));
-        }
-        else items.Add(new ViewComponent("missing",ComponentKind.Text,info.Length>0?info:Label(ctx.Scope,"Empty")));
-        items.Add(new ViewComponent("close",ComponentKind.Button,Label(ctx.Scope,"Close")));return new ViewComponent("scroll",ComponentKind.Scroll,children:items);
     }
 }

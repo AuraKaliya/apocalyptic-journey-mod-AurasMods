@@ -13,14 +13,25 @@ namespace Aura.Core.Combat.Careers
 {
     internal sealed partial class CareerRuleService
     {
-        private sealed partial class Turn:ICareerWorldTurn,ICareerUnitTargets
+        private sealed partial class Turn:ICareerWorldTurn,ICareerUnitTargets,ICareerBuffLimits
         {
             private readonly CareerRuleService host;
             private readonly Active active;
             private readonly ScriptExecutor executor;
             private readonly SessionAccess source;
             private readonly Func<bool>? originalWindow;
-            internal bool Closed;
+            private readonly Records.RecordPerformance? metrics=Records.RecordPerformance.Active;
+            private readonly long started=Records.RecordPerformance.Active==null?0:System.Diagnostics.Stopwatch.GetTimestamp();
+            private bool closed;
+            internal bool Closed
+            {
+                get=>closed;
+                set
+                {
+                    if(value&&!closed)metrics?.Measured("career/"+active.Rule.Spec.Career+"/"+Moment,started);
+                    closed=value;
+                }
+            }
             public CareerMoment Moment { get; }
             public string Definition { get; }
             public int Debit { get; }
@@ -112,6 +123,24 @@ namespace Aura.Core.Combat.Careers
             {
                 Check();if(maximum<1)throw new ArgumentOutOfRangeException(nameof(maximum));
                 var b=executor.Self.GetBuff(definition)?.buffConfig;if(b!=null)b.UpperBound=maximum;
+            }
+            public int BuffCap(string definition)
+            {
+                CheckRead();
+                return executor.Self.GetBuff(definition)?.buffConfig?.UpperBound??0;
+            }
+            public int ReduceBuffCap(string definition,int amount,int minimum=1)
+            {
+                Check();
+                if(amount<0)throw new ArgumentOutOfRangeException(nameof(amount));
+                if(minimum<1)throw new ArgumentOutOfRangeException(nameof(minimum));
+                var buff=executor.Self.GetBuff(definition)?.buffConfig;
+                if(buff==null)return 0;
+                int previous=buff.UpperBound;
+                int next=Math.Min(previous,Math.Max(minimum,previous-amount));
+                if(next!=previous)buff.UpperBound=next;
+                if(buff.Level>buff.UpperBound)buff.Level=buff.UpperBound;
+                return buff.UpperBound;
             }
             public void TriggerBuff(string definition,string nativeEvent,CareerTargets targets)=>Act(targets,()=>executor.RunImmediately(definition,nativeEvent));
             public void Heal(int amount){if(amount>0)Act(CareerTargets.Self,()=>executor.ChangeHp(N(amount)));}

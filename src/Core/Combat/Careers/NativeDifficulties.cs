@@ -92,10 +92,10 @@ internal sealed partial class CareerRuleService
             if(!saved.TryGetValue(id,out int count)||count<1)continue;
             var row=GameConfigManager.Instance?.GetOne(DataType.Hard,id);
             if(row==null||!row.TryGetValue("MaxCount",out var cap)||!int.TryParse(cap,out int maximum)||count>maximum)
-            {log("event=difficulty.selection-unavailable hard="+id);continue;}
+            {Diag.For(log, "difficulty.selection-unavailable")?.Write(("hard", id));continue;}
             var buff=entry.Rule.Buff==null?null:GameConfigManager.Instance?.GetOne(DataType.Buff,entry.Rule.Buff);
             if(entry.Rule.Buff!=null&&(buff==null||!buff.TryGetValue("Id",out var actual)||actual!=entry.Rule.Buff))
-            {log("event=difficulty.buff-unavailable hard="+id+" buff="+entry.Rule.Buff);continue;}
+            {Diag.For(log, "difficulty.buff-unavailable")?.Write(("hard", id), ("buff", entry.Rule.Buff));continue;}
             result.Add(new HardUse{Entry=entry,Count=count,Buff=buff,BuffSource=buff==null?"":HardRowSignature(buff)});
         }
         return result.ToArray();
@@ -148,7 +148,7 @@ internal sealed partial class CareerRuleService
         return uses.Length==0?null:new EnemyDecision{Service=service,Fight=fight,Enemies=manager,Epoch=fight.TempVarsMap,Uses=uses};
     }
     private static void OpeningHardEnemy(EnemyManager __instance,out EnemyDecision? __state)
-    {__state=null;try{__state=HardEnemies(DifficultyMoment.EnemySpawnBuff,__instance);}catch(Exception e){CareerScriptBridge.Current?.log("event=difficulty.spawn-unavailable reason="+e.GetType().Name);}}
+    {__state=null;try{__state=HardEnemies(DifficultyMoment.EnemySpawnBuff,__instance);}catch(Exception e){Diag.For(CareerScriptBridge.Current?.log, "difficulty.spawn-unavailable")?.Write(("reason", e.GetType().Name));}}
     private static void OpenedHardEnemy(EnemyManager __instance,string __result,EnemyDecision? __state)
     {
         if(__state==null||string.IsNullOrEmpty(__result))return;
@@ -157,7 +157,7 @@ internal sealed partial class CareerRuleService
             var all=__instance.enemyList.Where(e=>e!=null&&e.Status?.InstanceId==__result).ToArray();
             if(all.Length==1)WriteHardBuffs(__state,all[0],all[0].Status as StatusManager);
         }
-        catch(Exception e){__state.Service.log("event=difficulty.spawn-unavailable reason="+e.GetType().Name);}
+        catch(Exception e){Diag.For(__state.Service.log, "difficulty.spawn-unavailable")?.Write(("reason", e.GetType().Name));}
     }
     private static void StartingHardAction(OtherObj __instance,out EnemyDecision? __state)
     {
@@ -169,7 +169,7 @@ internal sealed partial class CareerRuleService
             if(state==null||!state.Service.cards.Current.HasValue||!state.Enemies.enemyList.Contains(enemy)||state.Fight.fightType==FightType.None)return;
             state.Actor=enemy;state.Status=status;__state=state;
         }
-        catch(Exception e){CareerScriptBridge.Current?.log("event=difficulty.action-unavailable reason="+e.GetType().Name);}
+        catch(Exception e){Diag.For(CareerScriptBridge.Current?.log, "difficulty.action-unavailable")?.Write(("reason", e.GetType().Name));}
     }
     private static void FinishedHardAction(bool __result,EnemyDecision? __state)
     {if(__result&&__state?.Actor!=null&&__state.Status?.state==IStatusManager.State.Default)WriteHardBuffs(__state,__state.Actor,__state.Status);}
@@ -186,14 +186,17 @@ internal sealed partial class CareerRuleService
                     status==null||!ReferenceEquals(enemy.Status,status)||!Living(fight,status)||!action.Service.IsLocalBuffOwner(status))return;
                 var source=GameConfigManager.Instance?.GetOne(DataType.Buff,buff);
                 if(source==null||!ReferenceEquals(use.Buff,source)||use.BuffSource!=HardRowSignature(source))
-                {action.Service.log("event=difficulty.enemy-buff-unavailable hard="+use.Entry.Rule.NativeDifficulty+" reason=source-changed");continue;}
+                {Diag.For(action.Service.log, "difficulty.enemy-buff-unavailable")?.Write(("hard", use.Entry.Rule.NativeDifficulty), ("reason", "source-changed"));continue;}
                 int before=status.GetBuff(buff)?.buffConfig.Level??0;
                 int input=(int)Math.Min(int.MaxValue,(long)use.Entry.Rule.Amount*use.Count);
                 status.AddBuff(buff,input);
                 int after=status.GetBuff(buff)?.buffConfig.Level??0;
-                action.Service.log("event=difficulty.enemy-buff hard="+use.Entry.Rule.NativeDifficulty+" unit="+status.InstanceId+" buff="+buff+" requested="+input+" before="+before+" after="+after);
+                Diag.For(action.Service.log, "difficulty.enemy-buff")?.Write(
+                    ("hard", use.Entry.Rule.NativeDifficulty), ("unit", status.InstanceId), ("buff", buff),
+                    ("requested", input), ("before", before), ("after", after));
             }
-            catch(Exception error){action.Service.log("event=difficulty.enemy-buff-unavailable hard="+use.Entry.Rule.NativeDifficulty+" reason="+error.GetType().Name);}
+            catch(Exception error){Diag.For(action.Service.log, "difficulty.enemy-buff-unavailable")?.Write(
+                ("hard", use.Entry.Rule.NativeDifficulty), ("reason", error.GetType().Name));}
         }
     }
 }

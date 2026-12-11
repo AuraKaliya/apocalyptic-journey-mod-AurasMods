@@ -103,9 +103,15 @@ namespace AuraTools.Presentation
                     if(rendered.IsSuccess)
                     {
                         var view=rendered.Value;
-                        string caption=view.Source==ReplayPictureSource.NativeScene?"原生战斗画面":view.Source==ReplayPictureSource.HistoricalNativePrefabs?"V17 原预制体与观测姿态":"战况面板";
+                        string caption=view.Source switch
+                        {
+                            ReplayPictureSource.StructuredBattle=>"战场重建",
+                            ReplayPictureSource.NativeScene=>"历史战斗画面",
+                            ReplayPictureSource.HistoricalNativePrefabs=>"V17 原预制体与观测姿态",
+                            _=>"战况面板"
+                        };
                         rows.Add(new ViewComponent("PlaybackImage",view.Image,caption));
-                        if(view.Reasons.Count>0)Label("原画面缺段　"+string.Join("，",view.Reasons.Take(3)));
+                        if(view.Reasons.Count>0)Label("画面说明　"+string.Join("，",view.Reasons.Take(3)));
                     }
                     else Label("画面不可用　"+rendered.Error.Message);
                 }
@@ -141,7 +147,7 @@ namespace AuraTools.Presentation
                     foreach(string missing in plan.MissingMedia)Label(missing);
                     Button("Encode",plan.MissingMedia.Count>0?"接受列出的音画缺项并导出":"导出所选区间",()=>Begin(playback));
                     if(plan.MissingMedia.Count==0&&playback.RecordId.StartsWith("v17/",StringComparison.Ordinal))
-                        Button("EncodeFallback","允许原预制体缺段显示战况并导出",()=>Begin(playback,true));
+                        Button("EncodeFallback","缺少画面时使用战况摘要并导出",()=>Begin(playback,true));
                     Button("DiscardPlan","取消本次选段导出",()=>plan=null);
                 }
             }

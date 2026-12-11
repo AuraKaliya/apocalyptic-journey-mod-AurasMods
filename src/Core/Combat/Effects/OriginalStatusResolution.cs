@@ -20,7 +20,7 @@ namespace Aura.Core.Combat.Effects
             foreach(var action in complete)
             {
                 try{action();}
-                catch(Exception error){log("event=combat.status-followup-unavailable operation="+Settlement.Operation.Value+" reason="+error.GetBaseException().Message);}
+                catch(Exception error){Diag.For(log, "combat.status-followup-unavailable")?.Write(("operation", Settlement.Operation.Value), ("reason", error.GetBaseException()));}
             }
             complete.Clear();
         }
@@ -35,8 +35,8 @@ namespace Aura.Core.Combat.Effects
             var confirmed=new List<Action<CombatSettlement>>();
             foreach(Func<CombatHostUnit,Action<CombatSettlement>?> watch in observers.GetInvocationList())
                 try{var finish=watch(before);if(finish!=null)confirmed.Add(finish);}
-                catch(Exception ex){log("event=combat.enemy-before-removal-observer-failed reason="+ex.GetBaseException().Message);}
-            return result=>{foreach(var finish in confirmed)try{finish(result);}catch(Exception ex){log("event=combat.enemy-after-removal-observer-failed original="+result.Operation+" reason="+ex.GetBaseException().Message);}};
+                catch(Exception ex){Diag.For(log, "combat.enemy-before-removal-observer-failed")?.Write(("reason", ex.GetBaseException()));}
+            return result=>{foreach(var finish in confirmed)try{finish(result);}catch(Exception ex){Diag.For(log, "combat.enemy-after-removal-observer-failed")?.Write(("original", result.Operation), ("reason", ex.GetBaseException()));}};
         }
         internal event Action<OriginalStatusResolution>? OriginalStatusStarted;
         internal OriginalStatusResolution? ObserveOriginalStatus(ScriptExecutor executor,StatusManager holder,CombatSettlement settlement)
@@ -48,7 +48,7 @@ namespace Aura.Core.Combat.Effects
             foreach(Action<OriginalStatusResolution> handler in OriginalStatusStarted.GetInvocationList())
             {
                 try{handler(observation);}
-                catch(Exception error){log("event=combat.status-observer-unavailable operation="+settlement.Operation.Value+" reason="+error.GetBaseException().Message);}
+                catch(Exception error){Diag.For(log, "combat.status-observer-unavailable")?.Write(("operation", settlement.Operation.Value), ("reason", error.GetBaseException()));}
             }
             return observation;
         }

@@ -24,7 +24,7 @@ public sealed class CompanionAscensionState
 public sealed class CompanionAscensionQuote
 {
     public string Collection {get;}public CompanionAscensionState Target {get;}public IReadOnlyList<CompanionAscensionState> Donors {get;}
-    public int Offered {get;}public int Applied {get;}public int Overflow=>Offered-Applied;public int After {get;}public int NewRank {get;}
+    public int Offered {get;}public int Applied {get;}public int Overflow=>Offered-Applied;public int After {get;}public int NewRank {get;}public int NewPointBudget {get;internal set;}
     public string Signature {get;}
     internal CompanionAscensionQuote(string c,CompanionAscensionState target,IEnumerable<CompanionAscensionState> donors,int offered,int applied,int after,int rank,string signature)
     {Collection=c;Target=target;Donors=Array.AsReadOnly(donors.ToArray());Offered=offered;Applied=applied;After=after;NewRank=rank;Signature=signature;}

@@ -102,7 +102,14 @@ namespace Aura.Core.Companions
             private Result<T> Read<T>(string collection,Func<CaptureCollectionFile.Development,Result<T>> read)
             {var file=File(collection,false);return file.IsSuccess?file.Value.ReadDevelopment(collection,read):Result<T>.Failure(file.Error);}
             private Result<CompanionDevelopmentReceipt> Edit(string collection,string intent,string action,JArray args,Func<CaptureCollectionFile.Development,Result<(string,long,long)>> apply)
-            {var file=File(collection,true);return file.IsSuccess?file.Value.ChangeDevelopment(collection,actor.Provider.Value,actor.Module.Value,intent,action,args,apply):Result<CompanionDevelopmentReceipt>.Failure(file.Error);}
+            {
+                var file=File(collection,true);
+                var result=file.IsSuccess?file.Value.ChangeDevelopment(collection,actor.Provider.Value,actor.Module.Value,intent,action,args,apply):Result<CompanionDevelopmentReceipt>.Failure(file.Error);
+                Diag.For(world.log,"companion.collection-edit")?.Write(("provider",actor.Provider.Value),("module",actor.Module.Value),
+                    ("collection",collection),("operation",action),("intent",intent),("player",actor.LocalPlayer.Id),
+                    ("result",result.IsSuccess?"Recorded":result.Error.Code.ToString()),("revision",result.IsSuccess?result.Value.FileRevision.Value:-1));
+                return result;
+            }
             private static Result<(string,long,long)> Change(string id,long before,long after)=>Result<(string,long,long)>.Success((id,before,after));
             public Result<CompanionDevelopmentReceipt> GetReceipt(string c,string intent)=>Read(c,d=>CaptureCollectionFile.Original(d,actor.Provider.Value,actor.Module.Value,intent));
             public Result<IReadOnlyList<CompanionEquipment>> GetEquipment(string c)=>Read(c,d=>Result<IReadOnlyList<CompanionEquipment>>.Success(d.Equipment()));
@@ -119,7 +126,7 @@ namespace Aura.Core.Companions
             {
                 var spec=world.Rule(c,rule,CompanionRuleKind.Equipment);if(!spec.IsSuccess)return Result<(string,long,long)>.Failure(spec.Error);
                 if(!world.developmentRules[rule].Holders.Contains(actor))return Fail<(string,long,long)>(CoreErrorCode.NotAuthorized,"Only the equipment provider can issue an original item.");
-                var reserved=ReserveDrawSpace(d);if(!reserved.IsSuccess)return Result<(string,long,long)>.Failure(reserved.Error);
+                var reserved=world.ReserveDrawSpace(c,d);if(!reserved.IsSuccess)return Result<(string,long,long)>.Failure(reserved.Error);
                 string id=Hash(actor.LocalPlayer.Id,c,actor.Provider.Value,actor.Module.Value,origin);
                 if(d.Items[id]!=null)return Fail<(string,long,long)>(CoreErrorCode.NeedsReconciliation,"Equipment exists without its grant receipt.");
                 var item=new JObject{["rule"]=rule,["origin"]=origin,["level"]=1,["revision"]=1};
@@ -178,7 +185,7 @@ namespace Aura.Core.Companions
                 var check=actor.CheckRead(adventure);if(!check.IsSuccess)return Result<string?>.Failure(check.Error);
                 var save=world.AdventureKey(adventure);return save.IsSuccess?Read(c,d=>
                 {
-                    string? prev=(string?)d.Party[save.Value];
+                    string? prev=CaptureCollectionFile.Selected(d,world.collections?.CarryCapacity(c)??0,save.Value);
                     return prev!=null&&!CaptureCollectionFile.CanDeploy(d,world.collections?.CarryCapacity(c)??0,save.Value,prev)?
                         Fail<string?>(CoreErrorCode.NeedsReconciliation,"本局原出战个体仍在仓库，请选定一个携带位恢复。"):Result<string?>.Success(prev);
                 }):Result<string?>.Failure(save.Error);

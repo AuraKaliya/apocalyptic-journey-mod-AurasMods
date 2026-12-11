@@ -72,7 +72,7 @@ internal sealed partial class CompanionProjectionService
         catch(Exception ex){result=Fail<Unit>(CoreErrorCode.NeedsReconciliation,ex.GetBaseException().Message);}
         if(result.IsSuccess)entry.Diagnostic=null;
         else if(entry.Diagnostic!=person+result.Error.Message)
-        {entry.Diagnostic=person+result.Error.Message;log("event=companion.initial-roster-pending collection="+collection+" player="+person+" reason="+result.Error.Message);}
+        {entry.Diagnostic=person+result.Error.Message;Diag.For(log, "companion.initial-roster-pending")?.Write(("collection", collection), ("player", person), ("reason", result.Error.Message));}
         return result;
     }
     private Result<Unit> OpenInitialRoster(RosterSource entry,string person)
@@ -156,7 +156,9 @@ internal sealed partial class CompanionProjectionService
             return Result<(string,long,long)>.Success((r.Collection,before,d.Individuals.Count));
         });
         if(result.IsSuccess&&old?.PreparedDraw==null&&(grant||old?.GrantVersion>=r.Version))entry.CompleteFor=person;
-        if(result.IsSuccess)log("event=companion.initial-roster-settled player="+person+" collection="+r.Collection+" old="+result.Value.Before+" now="+result.Value.After+" source="+digest);
+        if(result.IsSuccess)Diag.For(log, "companion.initial-roster-settled")?.Write(
+            ("player", person), ("collection", r.Collection), ("old", result.Value.Before),
+            ("now", result.Value.After), ("source", digest));
         return result.IsSuccess?Ok():Result<Unit>.Failure(result.Error);
     }
 

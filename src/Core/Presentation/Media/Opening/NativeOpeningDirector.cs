@@ -36,7 +36,7 @@ internal sealed partial class NativeMediaSignals
                 m.ReturnType==typeof(void)&&m.GetParameters().Select(p=>p.ParameterType).SequenceEqual(signature));
             patches.Patch(original,transpiler:new HarmonyMethod(typeof(NativeMediaSignals),nameof(AtOriginalReady)));
         }
-        catch(Exception e){log("event=presentation.battle-opening-unavailable reason="+e.GetBaseException().Message);}
+        catch(Exception e){Diag.For(log, "presentation.battle-opening-unavailable")?.Write(("reason", e.GetBaseException()));}
     }
     private static IEnumerable<CodeInstruction> AtOriginalReady(IEnumerable<CodeInstruction> original)
     {
@@ -51,7 +51,7 @@ internal sealed partial class NativeMediaSignals
         if(service!=null)
         {
             try {if(service.TryHoldOpening(fight))return;}
-            catch(Exception ex){service.log("event=presentation.battle-opening-failed reason="+ex.GetBaseException().Message);}
+            catch(Exception ex){Diag.For(service.log, "presentation.battle-opening-failed")?.Write(("reason", ex.GetBaseException()));}
         }
         fight.ReadyToStart();
     }
@@ -70,7 +70,7 @@ internal sealed partial class NativeMediaSignals
         var roster=OpeningCast(fight,body,rule.Spec.IncludeCompanions);
         int friendly=roster.Count(a=>a.Friendly);
         if(friendly==0||friendly==roster.Count||roster.Count>32)
-        {log("event=presentation.battle-opening-unavailable source="+rule.Id+" friends="+friendly+" enemies="+(roster.Count-friendly));return false;}
+        {Diag.For(log, "presentation.battle-opening-unavailable")?.Write(("source", rule.Id), ("friends", friendly), ("enemies", (roster.Count-friendly)));return false;}
         var hold=new OpeningHold{Fight=fight,Epoch=fight.TempVarsMap,Connection=Mirror.NetworkClient.connection,Player=role,Member=role.Id,Ui=ui,Body=body,Rule=rule};
         var go=new GameObject("Aura.BattleOpening",typeof(RectTransform));go.SetActive(false);
         try
@@ -78,7 +78,9 @@ internal sealed partial class NativeMediaSignals
             var view=go.AddComponent<OpeningDirectorCanvas>();hold.View=view;
             view.Configure(roster,rule.Spec,()=>ShowCurrentOpening(hold),reason=>FinishOpening(hold,reason));
             director=hold;go.SetActive(true);
-            log("event=presentation.battle-opening-started level="+fight.level+" member="+role.Id+" source="+rule.Id+" friends="+friendly+" enemies="+(roster.Count-friendly));
+            Diag.For(log, "presentation.battle-opening-started")?.Write(
+                ("level", fight.level), ("member", role.Id), ("source", rule.Id),
+                ("friends", friendly), ("enemies", (roster.Count-friendly)));
             return true;
         }
         catch
@@ -126,7 +128,9 @@ internal sealed partial class NativeMediaSignals
             // Closing the view can synchronously replace the room. Verify the original preparation at the actual send.
             bool ready=OriginalDirectorRoom(hold);
             try{if(ready)hold.Fight.ReadyToStart();}
-            finally{log("event=presentation.battle-opening-finished member="+hold.Member+" source="+hold.Rule.Id+" result="+reason+" originalReady="+ready);}
+            finally{Diag.For(log, "presentation.battle-opening-finished")?.Write(
+                ("member", hold.Member), ("source", hold.Rule.Id), ("result", reason),
+                ("originalReady", ready));}
         }
     }
 }

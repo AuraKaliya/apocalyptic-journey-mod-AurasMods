@@ -17,6 +17,7 @@ namespace Aura.Core.Combat.Careers
         private sealed class ShieldOffer
         {
             internal CombatUnitRef Target=null!;internal CareerShieldClaim State=null!;
+            internal double NetworkDeadline;
             internal int Percent;internal bool Settling;internal long Sequence;
             internal Action<CombatUnitRef,int,Action<bool,int>>? RecipientWrite;
         }
@@ -52,7 +53,7 @@ namespace Aura.Core.Combat.Careers
                 return queued.IsSuccess?NetworkCommandWire.TextReceipt(c.Payload):Result<string>.Failure(queued.Error);
             });
             if(!command.IsSuccess)throw new InvalidOperationException(command.Error.Message);
-            shieldProjection=network.RegisterProjection("Combat.CareerShieldClaims.v1",scope=>shieldOffers.Where(k=>k.Key.Scope.Equals(scope)).ToDictionary(k=>k.Key.Id,k=>JsonConvert.SerializeObject(k.Value.State)),
+            shieldProjection=network.RegisterProjection("Combat.CareerShieldClaims.v1",scope=>shieldOffers.Where(k=>k.Key.Scope.Equals(scope)).ToDictionary(k=>k.Key.Id,k=>PublishClaim(k.Value)),
                 (scope,changes)=>
                 {
                     if(network.CurrentMembership.IsHost)return;
@@ -60,11 +61,24 @@ namespace Aura.Core.Combat.Careers
                     {
                         if(row.Value==null){knownShields.Remove((scope,row.Key));continue;}
                         var offer=JsonConvert.DeserializeObject<CareerShieldClaim>(row.Value);
-                        if(offer!=null&&offer.Id==row.Key&&offer.Id.Length==64&&Enum.IsDefined(typeof(ShieldClaimStatus),offer.Status))knownShields[(scope,row.Key)]=offer;
+                        if(offer!=null&&offer.Status==ShieldClaimStatus.Available&&
+                            (double?)Newtonsoft.Json.Linq.JObject.Parse(row.Value)["NetworkDeadline"] is double deadline&&deadline>0)
+                        {
+                            long due=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()+(long)(1000*Math.Clamp(deadline-Mirror.NetworkTime.time,0,120));
+                            offer=new CareerShieldClaim(offer.Id,offer.Career,offer.Target,due,offer.Status,offer.Beneficiary,offer.ActualShield);
+                        }
+                        if(offer!=null&&offer.Id==row.Key&&offer.Id.Length==64&&Enum.IsDefined(typeof(ShieldClaimStatus),offer.Status)){knownShields[(scope,row.Key)]=offer;ClaimChanged?.Invoke(scope,offer);}
                     }
                     dirtyBoards.Add(scope);
                 });
         }
+        private static string PublishClaim(ShieldOffer offer)
+        {
+            var json=Newtonsoft.Json.Linq.JObject.FromObject(offer.State);
+            json["NetworkDeadline"]=offer.NetworkDeadline;
+            return json.ToString(Newtonsoft.Json.Formatting.None);
+        }
+        internal Action<ScopeRef,CareerShieldClaim>? ClaimChanged;
         private long shieldSequence;
         private void EnforceClaimLimit(ScopeRef scope,string channel,int limit)
         {
@@ -82,8 +96,8 @@ namespace Aura.Core.Combat.Careers
             string id=AtomicFileStore.Key(work.Key+"/"+step);if(shieldOffers.ContainsKey((work.Scope,id)))return;
             if(pendingLimit<0||pendingLimit>256)throw new ArgumentOutOfRangeException(nameof(pendingLimit));
             var state=new CareerShieldClaim(id,work.Rule.Career,live.Name,DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()+seconds*1000L,ShieldClaimStatus.Available,"",0);
-            shieldOffers[(work.Scope,id)]=new ShieldOffer{State=state,Target=target,Percent=percent,Sequence=++shieldSequence};
-            EnforceClaimLimit(work.Scope,state.Career,pendingLimit);dirtyBoards.Add(work.Scope);network.ProjectionsChanged();
+            shieldOffers[(work.Scope,id)]=new ShieldOffer{State=state,Target=target,NetworkDeadline=Mirror.NetworkTime.time+seconds,Percent=percent,Sequence=++shieldSequence};
+            ClaimChanged?.Invoke(work.Scope,state);EnforceClaimLimit(work.Scope,state.Career,pendingLimit);dirtyBoards.Add(work.Scope);network.ProjectionsChanged();
         }
         internal string CompanionElementField(ScopeRef scope)=>IsFieldAuthority&&scopes.IsLive(scope)?FieldSlot(scope).State.Field:"";
         internal void OpenElementCrystal(ScopeRef scope,string operation,string channel,CombatUnitRef target,int percent,int seconds,int pendingLimit,Action<CombatUnitRef,int,Action<bool,int>> deliver)
@@ -97,8 +111,8 @@ namespace Aura.Core.Combat.Careers
             if(victim==null)return;
             if(pendingLimit<0||pendingLimit>256)throw new ArgumentOutOfRangeException(nameof(pendingLimit));
             var state=new CareerShieldClaim(id,channel,victim.Name,DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()+seconds*1000L,ShieldClaimStatus.Available,"",0);
-            shieldOffers[(scope,id)]=new ShieldOffer{State=state,Target=target,Percent=percent,RecipientWrite=deliver,Sequence=++shieldSequence};
-            EnforceClaimLimit(scope,channel,pendingLimit);dirtyBoards.Add(scope);network.ProjectionsChanged();
+            shieldOffers[(scope,id)]=new ShieldOffer{State=state,Target=target,NetworkDeadline=Mirror.NetworkTime.time+seconds,Percent=percent,RecipientWrite=deliver,Sequence=++shieldSequence};
+            ClaimChanged?.Invoke(scope,state);EnforceClaimLimit(scope,channel,pendingLimit);dirtyBoards.Add(scope);network.ProjectionsChanged();
         }
         private Result<Unit> ValidateClaim(ScopeRef scope,string player,string id)
         {
@@ -122,18 +136,21 @@ namespace Aura.Core.Combat.Careers
             {
                 var original=offer.State;
                 offer.State=new CareerShieldClaim(original.Id,original.Career,original.Target,original.DueUnixMilliseconds,ShieldClaimStatus.Settling,target.InstanceId,0);
-                dirtyBoards.Add(scope);network.ProjectionsChanged();
+                ClaimChanged?.Invoke(scope,offer.State);dirtyBoards.Add(scope);network.ProjectionsChanged();
                 void Completed(bool ok,int received)
                 {
                     if(!scopes.IsLive(scope)||!shieldOffers.TryGetValue((scope,original.Id),out var active)||!ReferenceEquals(active,offer)||!offer.Settling)return;
                     offer.Settling=false;
                     offer.State=new CareerShieldClaim(original.Id,original.Career,original.Target,original.DueUnixMilliseconds,
                         ok?status:ShieldClaimStatus.NeedsReconciliation,target.InstanceId,received);
+                    ClaimChanged?.Invoke(scope,offer.State);
                     dirtyBoards.Add(scope);network.ProjectionsChanged();
-                    log("event=companion.crystal-received original="+original.Id+" beneficiary="+target.InstanceId+" actual="+received+" verified="+ok);
+                    Diag.For(log, "companion.crystal-received")?.Write(
+                        ("original", original.Id), ("beneficiary", target.InstanceId), ("actual", received),
+                        ("verified", ok));
                 }
                 try{offer.RecipientWrite(target,offer.Percent,Completed);}
-                catch(Exception ex){log("event=companion.crystal-rejected original="+original.Id+" reason="+ex.GetBaseException().Message);Completed(false,0);}
+                catch(Exception ex){Diag.For(log, "companion.crystal-rejected")?.Write(("original", original.Id), ("reason", ex.GetBaseException()));Completed(false,0);}
                 return;
             }
             int actual=0;
@@ -143,10 +160,13 @@ namespace Aura.Core.Combat.Careers
                 if(unit==null||!FightManager.Instance.statuses.TryGetValue(target.InstanceId,out var native))status=ShieldClaimStatus.Cancelled;
                 else{int before=native.Defend;int delta=(int)Math.Min(int.MaxValue,Math.Max(1L,(long)unit.MaxHp*offer.Percent/100));native.Defend=(int)Math.Min(int.MaxValue,(long)before+delta);actual=native.Defend-before;}
             }
-            catch(Exception e){status=ShieldClaimStatus.NeedsReconciliation;log("event=career.shield-needs-reconciliation id="+offer.State.Id+" reason="+e.GetBaseException().Message);}
+            catch(Exception e){status=ShieldClaimStatus.NeedsReconciliation;Diag.For(log, "career.shield-needs-reconciliation")?.Write(("id", offer.State.Id), ("reason", e.GetBaseException()));}
             var prior=offer.State;offer.State=new CareerShieldClaim(prior.Id,prior.Career,prior.Target,prior.DueUnixMilliseconds,status,target.InstanceId,actual);
+            ClaimChanged?.Invoke(scope,offer.State);
             offer.Settling=false;dirtyBoards.Add(scope);network.ProjectionsChanged();
-            log("event=career.shield-settled id="+prior.Id+" unit="+target.InstanceId+" actual="+actual+" status="+status);
+            Diag.For(log, "career.shield-settled")?.Write(
+                ("id", prior.Id), ("unit", target.InstanceId), ("actual", actual),
+                ("status", status));
         }
         private void TickClaims()
         {

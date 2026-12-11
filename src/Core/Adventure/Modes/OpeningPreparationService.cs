@@ -15,10 +15,40 @@ namespace Aura.Core.Adventure.Modes
     internal sealed partial class AdventureModeService
     {
         private OpeningPreparationPanel? openingPanel;
+        internal Aura.Core.Api.Presentation.IChoiceApi? MenuChoices;
         internal Func<DataType,string,string> OpeningSource=(type,id)=>throw new InvalidOperationException("开局数据源未接入。");
         internal bool WantsOpening(ScopeRef scope)=>OpeningMode(scope)!=null;
+        internal bool LocalPreparationPending(ScopeRef scope)=>scope.Equals(ActiveScope)&&FirstMap&&WantsOpening(scope)&&!PreparationReady(false,out _);
+        private ScopeRef? pendingMap;
+        internal bool ShowPreparation(ScopeRef scope)=>pendingMap.Equals(scope);
+        internal string RoleSettlementRestriction(ScopeRef scope,bool recheck)=>RoleRestriction(scope,recheck,false);
+        internal string VaultRestriction(ScopeRef scope,bool recheck)=>RoleRestriction(scope,recheck,true);
+        private string RoleRestriction(ScopeRef scope,bool recheck,bool vault)
+        {
+            try
+            {
+                if(Leaving||!scopes.IsLive(scope)||IsRemote&&(!HasRemoteMode||!replicaAdventure.Equals(scope)))
+                    return "请等待本局模式与玩家同步。";
+                if(recheck)
+                {
+                    if(!scope.Equals(ActiveScope)||MapManager.Instance?.ModeMapManager==null||RoleTable.Instance==null||
+                        !host.HasLocalPlayer||RoleTable.Instance.Id!=host.LocalPlayer.Id)return "请等待本局地图和本人角色就绪。";
+                    var plan=Plan(host,scope);
+                    if(!plan.IsSuccess)return plan.Error.Message;
+                    if(plan.Value.Expedition?.Choices!=null&&native?.GrantStateReady(scope,plan.Value.ModeId)!=true)
+                        return "请等待本层奖励记录同步。";
+                }
+                if(native?.AwaitingRoleGrant(recheck)==true)return "请等待本层奖励与角色数据核对完成。";
+                if(!(recheck?LocalPreparationPending(scope):ShowPreparation(scope)))return "";
+                // A withdrawn original must remain returnable until the opening order takes ownership.
+                if(vault&&RoleTable.Instance is {} role&&Inventory.NativeInventoryHost.HasWithdrawnOpeningCard(role)&&
+                    OpeningMode(scope) is {} planWithDraft&&OriginalOrder(planWithDraft.ModeId,role.Id)==null&&draftTicket==null)return "";
+                return "请先完成本人的开局整备和角色确认。";
+            }
+            catch(Exception error){return "暂时无法核对本局角色记录。"+error.GetBaseException().Message;}
+        }
         internal void AttachOpeningPanel(Aura.Core.Api.Presentation.IViewApi view,Aura.Core.Api.Presentation.IChoiceApi choices,string dataRoot)
-        {openingPanel=new OpeningPreparationPanel(this,BindOpening(host),view,choices,dataRoot);openingPanel.Attach();
+        {MenuChoices=choices;openingPanel=new OpeningPreparationPanel(this,BindOpening(host),view,choices,dataRoot);openingPanel.Attach();
             expeditionChoices=new ExpeditionChoicePanel(this,view,choices);expeditionChoices.Attach();}
         internal void OpenPreparationPanel(){if(ActiveScope.Kind==ScopeKind.Adventure)openingPanel?.Open(ActiveScope);}
         private const string OpeningCommand="PrepareOpening",ConfirmCommand="ObserveOpening";
@@ -167,6 +197,8 @@ namespace Aura.Core.Adventure.Modes
         }
         private Result<Unit> SubmitDraft(ScopeRef scope,OpeningDraft draft)
         {
+            if(RoleTable.Instance is {} current&&Inventory.NativeInventoryHost.HasWithdrawnOpeningCard(current))
+                return No(CoreErrorCode.Conflict,"请先从地图保险箱归还本次暂取的卡，再提交整备。");
             if(host.IsAuthority)
             {
                 var check=ValidateOpening(scope,host.LocalPlayer.Id,draft,out var row);
@@ -190,7 +222,7 @@ namespace Aura.Core.Adventure.Modes
         private void AcceptOpening(OpeningOrder row)
         {
             SaveOrder(row,null);lastOpeningError="";
-            Log("event=mode.opening-authorized mode="+row.Mode+" player="+row.Player+" intent="+row.Intent);
+            Diag.For(Log, "mode.opening-authorized")?.Write(("mode", row.Mode), ("player", row.Player), ("intent", row.Intent));
             transport?.ProjectionsChanged();
         }
     }

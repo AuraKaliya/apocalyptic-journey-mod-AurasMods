@@ -65,7 +65,7 @@ internal sealed partial class CareerRuleService
             if(!order.Valid())throw new InvalidOperationException("The original settlement identity is incomplete.");
             raw=JsonConvert.SerializeObject(order);
             unsavedMaximum[order.Action]=order;
-            try{ArchiveMaximum(order);}catch(Exception e){log("event=maximum.archive-pending operation="+order.Action+" reason="+e.GetBaseException().Message);}
+            try{ArchiveMaximum(order);}catch(Exception e){Diag.For(log, "maximum.archive-pending")?.Write(("operation", order.Action), ("reason", e.GetBaseException()));}
             save.GameVars[key]=raw;
         }
         RestoreMaximumArchive(save);
@@ -214,7 +214,9 @@ internal sealed partial class CareerRuleService
             if(role.maxSan!=order.Before||body!=null&&body.MaxHp!=order.Before)
             {
                 if(!maximumWait.ContainsKey(order.Action))
-                {maximumWait[order.Action]=id;log("event=original.maximum-wait player="+role.Id+" operation="+order.Action+" expected="+order.Before+" actual="+role.maxSan);}
+                {maximumWait[order.Action]=id;Diag.For(log, "original.maximum-wait")?.Write(
+                    ("player", role.Id), ("operation", order.Action), ("expected", order.Before),
+                    ("actual", role.maxSan));}
                 return;
             }
             ChangePersonalRecord(role,id,MaximumSource,"Core",order.Action,MaximumRecordField,before,order.Value(),CareerStatusFields.Health,()=>
@@ -227,13 +229,13 @@ internal sealed partial class CareerRuleService
                 }
                 catch(Exception error)
                 {
-                    log("event=original.maximum-native-callback player="+role.Id+" operation="+order.Action+" reason="+error.GetBaseException().Message);
+                    Diag.For(log, "original.maximum-native-callback")?.Write(("player", role.Id), ("operation", order.Action), ("reason", error.GetBaseException()));
                 }
                 return ReferenceEquals(role,RoleTable.Instance)&&role.maxSan==order.After&&role.san<=role.maxSan&&
                     (body==null||ReferenceEquals(body,FightPlayer.Instance?.Status)&&body.MaxHp==order.After);
             },Observe);
             maximumWait.Remove(order.Action);
         }
-        catch(Exception e){log("event=original.maximum-delivery-pending player="+role?.Id+" reason="+e.GetBaseException().Message);}
+        catch(Exception e){Diag.For(log, "original.maximum-delivery-pending")?.Write(("player", role?.Id), ("reason", e.GetBaseException()));}
     }
 }

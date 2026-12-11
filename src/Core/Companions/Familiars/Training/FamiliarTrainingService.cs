@@ -86,7 +86,7 @@ internal sealed partial class FamiliarSelectionService
             catch(Exception error){TrainingProblem(error.GetBaseException().Message);}
         nextTraining=DateTime.MinValue;
     }
-    private void TrainingProblem(string reason){if(lastTrainingProblem!=reason){lastTrainingProblem=reason;log("event=familiar.training-pending reason="+reason);}}
+    private void TrainingProblem(string reason){if(lastTrainingProblem!=reason){lastTrainingProblem=reason;Diag.For(log, "familiar.training-pending")?.Write(("reason", reason));}}
     private string? OwnProfile=>Singleton<GameRuntimeData>.Instance is GameRuntimeData p&&TrainingCatalog.Name(p.PlayerId)?p.PlayerId:null;
     private Selection? TrainingSelection(ScopeRef adventure)
     {
@@ -124,7 +124,11 @@ internal sealed partial class FamiliarSelectionService
     {
         if(!Signed(choice.Operation)||!Signed(signature)||trainingStore==null)return TrainingFail<Unit>(CoreErrorCode.SourceUnavailable,"原冒险使魔或养成来源不可用。");
         var own=host.LocalPlayer;
-        var present=trainingStore.Read(own,profile,plan,(doc,_)=>FamiliarTrainingStore.ReadRun(doc,choice.Operation));
+        var present=trainingStore.Read(own,profile,plan,(doc,_)=>{
+            var stored=FamiliarTrainingStore.ReadRun(doc,choice.Operation);
+            if(stored!=null&&(string?)stored["signature"]==signature)ReadRules(doc,plan,signature);
+            return stored;
+        });
         if(!present.IsSuccess)return Result<Unit>.Failure(present.Error);
         if(present.Value!=null)return (string?)present.Value["raw"]==choice.Partner&&(string?)present.Value["signature"]==signature?Trained():
             TrainingFail<Unit>(CoreErrorCode.Conflict,"原冒险的使魔快照与初始选择不同。");
@@ -169,7 +173,7 @@ internal sealed partial class FamiliarSelectionService
     {if(trainingPlans.TryGetValue(key,out var rule)&&rule.Holders.Remove(owner)&&rule.Holders.Count==0)trainingPlans.Remove(key);}
     private static bool PlanId(string key)=>TrainingCatalog.Name(key)&&key.Split('/').Length==2&&key.Split('/').All(TrainingCatalog.Name);
     internal IFamiliarTrainingApi BindTraining(SessionAccess owner)=>new TrainingApi(this,owner);
-    private sealed partial class TrainingApi : IFamiliarTrainingApi
+    private sealed partial class TrainingApi : IFamiliarTrainingApi,IFamiliarManagementApi,IFamiliarHistoryApi
     {
         public Result<Revision> RegisterStatusReaction(FamiliarStatusReaction r)=>service.SaveReaction(owner,r,null);
         public Result<Revision> UpdateStatusReaction(FamiliarStatusReaction r,Revision expected)=>service.SaveReaction(owner,r,expected);
@@ -202,6 +206,7 @@ internal sealed partial class FamiliarSelectionService
         {
             var ok=owner.CheckRead(owner.Runtime);return ok.IsSuccess?Result<IReadOnlyList<string>>.Success(service.trainingPlans.Keys.OrderBy(k=>k,StringComparer.Ordinal).ToArray()):Result<IReadOnlyList<string>>.Failure(ok.Error);
         }
+        public Result<Unit> OpenManagement(ScopeRef scope,string plan,string partner)=>service.OpenTraining(owner,scope,plan,partner);
         public Result<Unit> OpenManagement(ScopeRef scope,string plan)=>service.OpenTraining(owner,scope,plan);
         private Result<string> Check(ScopeRef scope,string plan,bool write)
         {
@@ -217,9 +222,48 @@ internal sealed partial class FamiliarSelectionService
             {
                 var catalog=service.trainingPlans.TryGetValue(plan,out var live)?live.Catalog:
                     service.ReadRules(doc,plan,((JObject)doc["rules"]!).Properties().LastOrDefault()?.Name??"");
-                var available=catalog.SpeciesById.Keys.Concat(((JObject)doc["bodies"]!).Properties().Select(x=>x.Name)).Distinct(StringComparer.Ordinal);
-                return new FamiliarRosterSnapshot(new Revision(revision),plan,available.Select(p=>FamiliarTrainingStore.Body(doc,p,catalog).View(catalog)));
+                var extra=ArchiveSpecies(plan).ToDictionary(x=>x.Partner,StringComparer.Ordinal);
+                var available=catalog.SpeciesById.Keys.Concat(extra.Keys).Concat(((JObject)doc["bodies"]!).Properties().Select(x=>x.Name)).Distinct(StringComparer.Ordinal);
+                return new FamiliarRosterSnapshot(new Revision(revision),plan,available.Select(p=>{
+                    var body=FamiliarTrainingStore.Body(doc,p,catalog);
+                    ApplyArchiveName(body,extra.Values);
+                    if(body.PendingId==""||body.OfferSource=="")return body.View(catalog);
+                    try
+                    {
+                        var offer=service.ReadRules(doc,plan,body.OfferSource);
+                        if(body.Options.Any(id=>!offer.Traits.ContainsKey(id)))throw new InvalidDataException("原候选缺少祝福定义。");
+                        return body.View(catalog,offer);
+                    }
+                    catch(Exception error)
+                    {
+                        // Only this read copy loses its buttons. Keep the durable offer and its identity.
+                        body.Options.Clear();
+                        var unavailable=body.View(catalog);unavailable.PendingUnavailable="原候选暂不可用。"+error.GetBaseException().Message;
+                        return unavailable;
+                    }
+                }));
             });
+        }
+        public Result<IReadOnlyList<FamiliarLife>> History(ScopeRef scope,string plan,string partner)
+        {
+            var access=Check(scope,plan,false);
+            if(!access.IsSuccess)return Result<IReadOnlyList<FamiliarLife>>.Failure(access.Error);
+            return service.trainingStore!.Read<IReadOnlyList<FamiliarLife>>(owner.LocalPlayer,access.Value,plan,(doc,_)=>{
+                if(!TrainingCatalog.Name(partner))throw new InvalidDataException("缺少使魔身份。");
+                var key=service.trainingPlans.TryGetValue(plan,out var live)?live.Catalog.Definition(partner)?.FullSpeciesId??partner:partner;
+                return FamiliarTrainingStore.Lives(doc,key);
+            });
+        }
+        public Result<IReadOnlyList<FamiliarGuideEntry>> Guide(ScopeRef scope,string plan,string partner)
+        {
+            var access=Check(scope,plan,false);
+            if(!access.IsSuccess)return Result<IReadOnlyList<FamiliarGuideEntry>>.Failure(access.Error);
+            if(!service.trainingPlans.TryGetValue(plan,out var live)||!TrainingCatalog.Name(partner))
+                return TrainingFail<IReadOnlyList<FamiliarGuideEntry>>(CoreErrorCode.SourceUnavailable,"当前使魔来源不可用。");
+            var c=live.Catalog;
+            return Result<IReadOnlyList<FamiliarGuideEntry>>.Success(Array.AsReadOnly(c.Traits.Values.OrderBy(t=>t.Category,StringComparer.Ordinal)
+                .ThenBy(t=>t.Tier).ThenBy(t=>t.Id,StringComparer.Ordinal)
+                .Select(t=>new FamiliarGuideEntry(t.Option(),t.Category,t.Tier,t.RequiredLevel,c.Allows(t,partner))).ToArray()));
         }
         public Result<TrainedFamiliar> GetRunSnapshot(ScopeRef adventure,string plan)
         {
@@ -232,7 +276,7 @@ internal sealed partial class FamiliarSelectionService
                 var run=FamiliarTrainingStore.ReadRun(doc,admission.Operation);
                 if((string?)run?["raw"]!=admission.Partner||(string?)run?["signature"]!=signature||
                     run?["original"]?.ToObject<FamiliarBody>() is not FamiliarBody item)throw new InvalidDataException("尚未读到本人原冒险的培养快照。");
-                var rules=service.ReadRules(doc,plan,signature);item.Validate(rules);return item.View(rules);
+                var rules=service.ReadRules(doc,plan,signature);item.Validate(rules);ApplyArchiveName(item,ArchiveSpecies(plan));return item.View(rules);
             });
         }
         public Result<int> GetRunEffectAmount(ScopeRef adventure,string plan,string kind)
@@ -296,29 +340,40 @@ internal sealed partial class FamiliarSelectionService
                 var prior=service.ProtectDeparture(adventure,plan,access.Value);if(!prior.IsSuccess)return prior;
             }
             string key=FamiliarTrainingStore.Key(owner.Provider.Value,intent);var fingerprint=FamiliarTrainingStore.Key(plan,expected.Value,input);
-            return service.trainingStore!.Write(owner.LocalPlayer,access.Value,plan,key,fingerprint,expected.Value,doc=>{doc["rules"]![rules.Catalog.Signature]=JObject.FromObject(rules.Catalog.Plan);mutation(doc,rules.Catalog);});
+            var result=service.trainingStore!.Write(owner.LocalPlayer,access.Value,plan,key,fingerprint,expected.Value,doc=>{doc["rules"]![rules.Catalog.Signature]=JObject.FromObject(rules.Catalog.Plan);mutation(doc,rules.Catalog);});
+            Diag.For(service.log,"familiar.training-edit")?.Write(("provider",owner.Provider.Value),("module",owner.Module.Value),
+                ("plan",plan),("scope",scope.InstanceId),("operation",input[0]),("intent",intent),("expected",expected.Value),
+                ("result",result.IsSuccess?"Recorded":result.Error.Code.ToString()));
+            return result;
         }
-        private static FamiliarBody Existing(JObject doc,TrainingCatalog rules,string partner)
+        private static void ApplyArchiveName(FamiliarBody body,IEnumerable<FamiliarSpecies> known)
+        {
+            if(body.Name==body.Partner&&known.FirstOrDefault(x=>x.Partner==body.Partner)?.ArchiveName is string title)body.Name=title;
+        }
+        private IEnumerable<FamiliarSpecies> ArchiveSpecies(string plan)=>service.declarations.Values
+            .Where(x=>x.Spec.ArchivePlan!=null&&x.Provider+"/"+x.Spec.ArchivePlan==plan).Select(x=>x.Spec);
+        private FamiliarBody Existing(JObject doc,TrainingCatalog rules,string plan,string partner)
         {
             if(!TrainingCatalog.Name(partner))throw new InvalidDataException("需要真实完整 Partner 编号。");
             string key=rules.Definition(partner)?.FullSpeciesId??partner;
-            if(!rules.SpeciesById.ContainsKey(key)&&doc["bodies"]?[key]==null)throw new InvalidDataException("该使魔尚无本人的原选择记录。");
+            if(!rules.SpeciesById.ContainsKey(key)&&!ArchiveSpecies(plan).Any(x=>x.Partner==key)&&doc["bodies"]?[key]==null)throw new InvalidDataException("该使魔尚无本人的原选择记录。");
             return FamiliarTrainingStore.Body(doc,key,rules);
         }
         public Result<Unit> Rename(ScopeRef scope,string plan,string partner,string name,Revision expected,string intent)=>
-            Edit(scope,plan,intent,expected,new[]{"rename",partner,name},(doc,r)=>{var b=Existing(doc,r,partner);
+            Edit(scope,plan,intent,expected,new[]{"rename",partner,name},(doc,r)=>{var b=Existing(doc,r,plan,partner);
                 string clean=(name??"").Trim();if(clean.Length==0||clean.Length>24||clean.Any(char.IsControl))throw new InvalidDataException("使魔昵称应为1至24个可显示字符。");
                 b.Name=clean;FamiliarTrainingStore.Put(doc,b);});
         public Result<Unit> ChooseBlessing(ScopeRef scope,string plan,string partner,string choiceId,string blessingId,Revision expected,string intent)=>
-            Edit(scope,plan,intent,expected,new[]{"choose",partner,choiceId,blessingId},(doc,r)=>{var b=Existing(doc,r,partner);
+            Edit(scope,plan,intent,expected,new[]{"choose",partner,choiceId,blessingId},(doc,r)=>{var b=Existing(doc,r,plan,partner);
                 var offered=b.OfferSource.Length==0?r:service.ReadRules(doc,plan,b.OfferSource);
                 if(b.PendingId!=choiceId||!b.Options.Contains(blessingId)||!offered.Traits.TryGetValue(blessingId,out var t)||!offered.Allows(t,b.Partner))
                     throw new InvalidDataException("候选编号、物种或原祝福来源已变更。");
                 if(b.At==8)b.Final=blessingId;else b.Growth.Add(blessingId);
                 b.PendingId="";b.OfferSource="";b.At=0;b.Options.Clear();r.Offer(b);FamiliarTrainingStore.Put(doc,b);});
         public Result<Unit> Rebirth(ScopeRef scope,string plan,string partner,Revision expected,string intent)=>
-            Edit(scope,plan,intent,expected,new[]{"rebirth",partner},(doc,r)=>{var b=Existing(doc,r,partner);
+            Edit(scope,plan,intent,expected,new[]{"rebirth",partner},(doc,r)=>{var b=Existing(doc,r,plan,partner);
                 if(b.Level!=10||b.PendingId!=""||b.Growth.Count<3||b.Final=="")throw new InvalidDataException("使魔需达到10级并完成所有祝福选择。");
+                FamiliarTrainingStore.Remember(doc,b,r);
                 b.Rebirth=checked(b.Rebirth+1);b.Aptitude=TrainingCatalog.Aptitude(b.Partner,b.Rebirth);b.Level=1;b.Experience=0;b.Growth.Clear();b.Final="";b.Roll=0;b.At=0;b.Options.Clear();
                 FamiliarTrainingStore.Put(doc,b);});
         public Result<Unit> ImportOwnLegacy(ScopeRef scope,string plan,byte[] original,Revision expected,string intent)

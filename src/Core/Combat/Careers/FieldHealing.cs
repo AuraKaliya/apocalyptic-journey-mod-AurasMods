@@ -32,7 +32,7 @@ internal sealed partial class CareerRuleService
             receipt.MaximumHealth=body.MaxHp;receipt.HealthBefore=body.CurHp;
             receipt.HealRequested=FieldHealAmount(receipt.MaximumHealth,permit.HealPercent,permit.Stacks);
             try{body.Heal(receipt.HealRequested,"Heal");receipt.HealStatus="Returned";}
-            catch(Exception e){receipt.HealStatus="Interrupted";log("event=field.heal-interrupted original="+receipt.Id+" reason="+e.GetType().Name);}
+            catch(Exception e){receipt.HealStatus="Interrupted";Diag.For(log, "field.heal-interrupted")?.Write(("original", receipt.Id), ("reason", e.GetType().Name));}
             receipt.HealthAfter=body.CurHp;
             if(receipt.HealStatus!="Returned"){receipt.BonusStatus="Skipped";return;}
             if(permit.CapBuff==""){receipt.BonusStatus="NotSelected";return;}
@@ -42,15 +42,17 @@ internal sealed partial class CareerRuleService
             {receipt.BonusStatus="OriginalSourceUnavailable";return;}
             receipt.BonusBefore=body.GetBuff(permit.CapBuff)?.buffConfig.Level??0;
             try{body.AddBuff(permit.CapBuff,permit.CapAmount);receipt.BonusStatus="Returned";}
-            catch(Exception e){receipt.BonusStatus="Interrupted";log("event=field.bonus-interrupted original="+receipt.Id+" reason="+e.GetType().Name);}
+            catch(Exception e){receipt.BonusStatus="Interrupted";Diag.For(log, "field.bonus-interrupted")?.Write(("original", receipt.Id), ("reason", e.GetType().Name));}
             receipt.BonusAfter=body.GetBuff(permit.CapBuff)?.buffConfig.Level??0;
         }
-        catch(Exception e){log("event=field.heal-observation-incomplete original="+receipt.Id+" reason="+e.GetType().Name);}
+        catch(Exception e){Diag.For(log, "field.heal-observation-incomplete")?.Write(("original", receipt.Id), ("reason", e.GetType().Name));}
         finally
         {
             receipt.Outcome="HealingObserved";
-            log("event=field.heal original="+receipt.Id+" unit="+permit.Target+" requested="+receipt.HealRequested+" hp="+receipt.HealthBefore+">"+receipt.HealthAfter+
-                " result="+receipt.HealStatus+" bonus="+receipt.BonusStatus+" stacks="+receipt.BonusBefore+">"+receipt.BonusAfter);
+            Diag.For(log, "field.heal")?.Write(
+                ("original", receipt.Id), ("unit", permit.Target), ("requested", receipt.HealRequested),
+                ("hp", receipt.HealthBefore + ">" + receipt.HealthAfter), ("result", receipt.HealStatus), ("bonus", receipt.BonusStatus),
+                ("stacks", receipt.BonusBefore + ">" + receipt.BonusAfter));
             CompleteOwnerWrite(scope,receipt);
         }
     }

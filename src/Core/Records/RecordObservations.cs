@@ -23,12 +23,13 @@ namespace Aura.Core.Records
                         Sha256=e.Identity.Sha256,Kind=e.Descriptor.Kind.ToString()}).ToArray()),
                 Unavailable=Array.AsReadOnly(available.Unavailable.OrderBy(p=>p.Key.ToString(),StringComparer.Ordinal)
                     .Select(p=>p.Key+" · "+p.Value.Code).ToArray())};
-            foreach(var entry in available.Unavailable)log("event=records.resource-unavailable id="+entry.Key+" reason="+entry.Value.Message);
+            foreach(var entry in available.Unavailable)Diag.For(log, "records.resource-unavailable")?.Write(("id", entry.Key), ("reason", entry.Value.Message));
             value.Digest=RecordBook.ResourceDigest(value);book.PutResources(value);
             manifestRevision=revision;manifest=value.Digest;return manifest;
         }
         private void ObserveRandom(DrawReceipt receipt)=>Safe(()=>
         {
+            if(!Detailed&&battle.HasValue&&receipt.Stream.Owner.Kind==OwnerKind.Player)return;
             var book=active;
             if(book==null||!receipt.Operation.HasValue||!adventure.HasValue||!core.HasLocalPlayer||
                 !scopes.Contains(adventure.Value,receipt.Stream.Scope)||book.Header.Perspective!=core.LocalPlayer.Id)return;
@@ -49,12 +50,12 @@ namespace Aura.Core.Records
         });
         private void ObserveReplica(CombatSettlement item)
         {
-            if(!battle.Equals(item.Target.Battle)||!replicaBattle.Equals(item.Target.Battle)||battleId.Length==0)return;
+            if(!Detailed||!battle.Equals(item.Target.Battle)||!replicaBattle.Equals(item.Target.Battle)||battleId.Length==0)return;
             Local(RecordObservationKind.ReplicaEffect,item.Operation.Value,item.Step.Value,item.Target.InstanceId,item.HealthAfter,item.ShieldAfter);
         }
         private void ObservePhysicalPlay(ScopeRef scope,OwnerRef player,string play,string instance,string definition,string? target)=>Safe(()=>
         {
-            if(!scope.Equals(battle)||active==null||!core.HasLocalPlayer||!player.Equals(core.LocalPlayer)||active.Header.Perspective!=player.Id)return;
+            if(!Detailed||!scope.Equals(battle)||active==null||!core.HasLocalPlayer||!player.Equals(core.LocalPlayer)||active.Header.Perspective!=player.Id)return;
             string operation="card/"+player.Id+"/"+play;
             string id=RecordJson.Key(player.Id,battleId,operation,"physical",RecordObservationKind.PhysicalCardPlay.ToString());
             if(active.Observations.ContainsKey(id))return;
@@ -75,7 +76,7 @@ namespace Aura.Core.Records
         });
         private void ObserveDenial(ScopeRef scope,OwnerRef player,string play,string card,string reason)=>Safe(()=>
         {
-            if(scope.Equals(battle)&&player.Equals(core.LocalPlayer))Local(RecordObservationKind.CardRejected,"card/"+play,"denied",source:card,reason:reason);
+            if(Detailed&&scope.Equals(battle)&&player.Equals(core.LocalPlayer))Local(RecordObservationKind.CardRejected,"card/"+play,"denied",source:card,reason:reason);
         });
         private void ObserveAction(ScopeRef scope,CombatActionReceipt action)=>Safe(()=>
         {
@@ -91,7 +92,7 @@ namespace Aura.Core.Records
             if(!action.Complete){f.Gap=RecordGapKind.State;f.Detail="原行动仍缺少可确认的结算段。";}
             Append(f);
         });
-        internal string MediaArchive=>!closed&&active!=null&&adventure.HasValue&&core.HasLocalPlayer&&active.Header.Perspective==core.LocalPlayer.Id?active.Header.Adventure:"";
+        internal string MediaArchive=>Detailed&&!closed&&active!=null&&adventure.HasValue&&core.HasLocalPlayer&&active.Header.Perspective==core.LocalPlayer.Id?active.Header.Adventure:"";
         internal void Media(RecordedMediaCue cue)=>Safe(()=>
         {
             if(MediaArchive.Length==0)return;
@@ -99,7 +100,7 @@ namespace Aura.Core.Records
             Local(RecordObservationKind.MediaCue,origin?.OperationId??"native/presentation","cue/"+Guid.NewGuid().ToString("N"),mediaCue:cue);
         });
         private void Local(RecordObservationKind kind,string operation,string step,string target="",int? health=null,int? shield=null,RecordedDraw? draw=null,
-            RecordedMediaCue? mediaCue=null,string source="",string reason="",string? instance=null,string? play=null,RecordedNativeScene? scene=null)
+            RecordedMediaCue? mediaCue=null,string source="",string reason="",string? instance=null,string? play=null,SceneCommit? presentation=null)
         {
             var book=active;
             if(book==null||!core.HasLocalPlayer||book.Header.Perspective!=core.LocalPlayer.Id)return;
@@ -107,9 +108,9 @@ namespace Aura.Core.Records
             var observation=new RecordObservation{Kind=kind,Id=RecordJson.Key(player,battleId,operation,step,kind.ToString()),
                 Player=player,AdventureId=book.Header.Adventure,BattleId=battleId,AfterSequence=book.Head,
                 ObservedUtc=RecordJson.Stamp(),OperationId=operation,StepId=step,Target=target,HealthAfter=health,ShieldAfter=shield,Draw=draw,Media=mediaCue,
-                Source=source,Detail=reason,CardInstance=instance,PlayId=play,Scene=scene,
+                Source=source,Detail=reason,CardInstance=instance,PlayId=play,
                 PresentationMilliseconds=checked(originMilliseconds+Math.Max(0,clock.ElapsedMilliseconds-originTick))};
-            book.PutObservation(observation);
+            book.PutObservation(observation,presentation);
         }
     }
 }

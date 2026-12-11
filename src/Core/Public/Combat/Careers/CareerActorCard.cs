@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Aura.Core.Api.Combat.Cards;
 using Aura.Core.Api.Operations;
+using Aura.Core.Api.Presentation;
 
 namespace Aura.Core.Api.Combat.Careers;
 
@@ -55,6 +56,12 @@ public sealed class CareerActorCard : ICareerUnitTargets
     public bool RemoveUnitBuff(string unit, string id) => Ops.RemoveUnitBuff(unit, id);
     public int RemoveUnitBuffStacks(string unit, string id) => Ops.RemoveUnitBuffStacks(unit, id);
     public string DrawRandom(string pool, IReadOnlyList<RandomCandidate> candidates) => Ops.DrawRandom(pool, candidates);
+    public IReadOnlyList<CombatCardView> Cards()=>Ops.Cards();
+    public void SetUsable(bool usable)=>Ops.SetUsable(usable);
+    public void ChooseCards(CardSelectionRequest request,Func<CombatCardView,bool> eligible,
+        Action<CareerActorCard,CardSelectionResult> complete,bool requireOriginalTarget=false,
+        Func<IReadOnlyList<CombatCardView>,IEnumerable<string>>? automatic=null)
+        =>((ICardSelectionTurn)turn).ChooseCards(request,eligible,(next,result)=>complete(new CareerActorCard(next),result),requireOriginalTarget,automatic);
     public IReadOnlyList<string> Hand() => Ops.Cards().Where(card => card.Zone == CardZone.Hand).Select(card => card.InstanceId).ToArray();
     public bool DiscardHandCard(string instance) => Ops.DiscardHandCard(instance);
     public bool BurnHandCard(string instance) => Hand().Contains(instance) && Ops.Burn(instance);

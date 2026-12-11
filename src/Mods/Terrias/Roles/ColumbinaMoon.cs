@@ -116,14 +116,19 @@ internal static partial class ColumbinaMoon
         var board=session.GetService<ICareerBoardApi>();if(!board.IsSuccess)return Result<Unit>.Failure(board.Error);
         var views=session.GetService<IViewApi>();if(!views.IsSuccess)return Result<Unit>.Failure(views.Error);
         var scopes=session.GetService<IScopeLifecycle>();if(!scopes.IsSuccess)return Result<Unit>.Failure(scopes.Error);
-        var hud=views.Value.RegisterView(new ViewDefinition("MoonField","1",ScopeKind.Battle,new MountSpec(ViewSurface.BattleHud,new ViewRect(.027f,.52f,.22f,.60f))),ctx=>
+        var resources=session.GetService<IResourceApi>();if(!resources.IsSuccess)return Result<Unit>.Failure(resources.Error);
+        var icon=resources.Value.RegisterResource(new ResourceDescriptor("Battle.MoonCrystal",ResourceKind.Image,new Version(1,0,0),
+            "Resources/GUI/Battle/moon-crystal.png","4b7488734077354d503d2e10d04bdbb4522067fea0400304c01d1a7032269188",ResourceSyncPolicy.SyncFromHost));
+        if(!icon.IsSuccess)return Result<Unit>.Failure(icon.Error);
+        var hud=views.Value.RegisterView(new ViewDefinition("MoonCrystals","2",ScopeKind.Battle,
+            new MountSpec(ViewSurface.BattleHud,new ViewRect(.31f,.62f,.73f,.74f)),new ViewTheme(background:"#00000000")),ctx=>
         {
-            var current=fields.ReadField(ctx.Scope);var items=new List<ViewComponent>();
-            if(current.IsSuccess&&current.Value.Field==Domain)items.Add(new ViewComponent("MoonDomain",ComponentKind.Text,"月之领域　"+current.Value.Stacks));
             var offers=fields.GetShieldClaims(ctx.Scope);
-            if(offers.IsSuccess)foreach(var o in offers.Value.Where(x=>x.Career==Career&&x.Status==ShieldClaimStatus.Available))
-                items.Add(new ViewComponent("Take."+o.Id,ComponentKind.Button,"拾取结晶 · "+o.Target));
-            return items.Count==0?new ViewComponent("Hidden",ComponentKind.Hidden):new ViewComponent("Moon",ComponentKind.Column,children:items);
+            if(!offers.IsSuccess)return new ViewComponent("Hidden",ComponentKind.Hidden);
+            var items=offers.Value.Where(x=>x.Career==Career&&x.Status==ShieldClaimStatus.Available)
+                .OrderBy(x=>x.DueUnixMilliseconds).ThenBy(x=>x.Id,StringComparer.Ordinal)
+                .Select(o=>ViewComponent.TimedPickup("Take."+o.Id,"Terrias/Battle.MoonCrystal",o.DueUnixMilliseconds,"元素结晶 · "+o.Target)).ToArray();
+            return items.Length==0?new ViewComponent("Hidden",ComponentKind.Hidden):new ViewComponent("Crystals",ComponentKind.Row,children:items);
         },(ctx,action)=>action.Key.StartsWith("Take.",StringComparison.Ordinal)?fields.ClaimShield(ctx.Scope,action.Key.Substring(5)):
             Result<Unit>.Failure(CoreErrorCode.InvalidInput,"Unknown crystal control."));
         if(!hud.IsSuccess)return Result<Unit>.Failure(hud.Error);

@@ -246,10 +246,10 @@ namespace Aura.Core.State.Transactions
                         }
                         else File.Delete(AtomicFileStore.Resolve(root, "Operations/" + id + ".pending"));
                     }
-                    catch (Exception ex) { log("event=operation.recovery-failed operation=" + id + " reason=" + ex.Message); }
+                    catch (Exception ex) { Diag.For(log, "operation.recovery-failed")?.Write(("operation", id), ("reason", ex)); }
                 }
             }
-            catch (IOException ex) { log("event=operation.recovery-deferred reason=" + ex.Message); }
+            catch (IOException ex) { Diag.For(log, "operation.recovery-deferred")?.Write(("reason", ex)); }
         }
 
         internal bool AllAtBase(OperationRecord record) => record.Steps.All(step =>
@@ -276,8 +276,9 @@ namespace Aura.Core.State.Transactions
                         throw new InvalidDataException("Participant changed before repair: " + step.Target);
                     AtomicFileStore.Write(path, step.Contents!);
                     int index = record.Steps.IndexOf(step);
-                    log("event=operation.participant-written operation=" + record.Id + " index=" + index +
-                        " provider=" + record.Provider + " target=" + step.Target + " sha256=" + step.After);
+                    Diag.For(log, "operation.participant-written")?.Write(
+                        ("operation", record.Id), ("index", index), ("provider", record.Provider),
+                        ("target", step.Target), ("sha256", step.After));
                     afterWrite?.Invoke(new OperationId(record.Id), index);
                     step.Applied = true;
                     Save(record);
@@ -285,14 +286,14 @@ namespace Aura.Core.State.Transactions
                 record.Status = OperationStatus.Committed;
                 record.Reason = "";
                 Save(record);
-                log("event=operation.reconciled operation=" + record.Id + " provider=" + record.Provider + " scope=" + record.Scope);
+                Diag.For(log, "operation.reconciled")?.Write(("operation", record.Id), ("provider", record.Provider), ("scope", record.Scope));
             }
             catch (Exception ex)
             {
                 record.Status = OperationStatus.NeedsReconciliation;
                 record.Reason = ex.Message;
                 Save(record);
-                log("event=operation.pending operation=" + record.Id + " reason=" + ex.Message);
+                Diag.For(log, "operation.pending")?.Write(("operation", record.Id), ("reason", ex.Message));
             }
         }
     }

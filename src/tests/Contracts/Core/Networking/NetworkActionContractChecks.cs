@@ -111,6 +111,7 @@ namespace Aura.Stage04.Tests
             host.Service.SetMembers("host",new[]{"blue","red","host"});
             var hostLink=new Link(host,host);var redLink=new Link(host,red);var blueLink=new Link(host,blue);
             hostLink.Connect();redLink.Connect();blueLink.Connect();
+            CheckRecordProjection(host,red,blue);
             Check(!host.Lobby.Equals(red.Lobby)&&red.Service.CurrentMembership.RoomId==host.Service.CurrentMembership.RoomId,"different local scope IDs bind the same authenticated room");
             var first=votes.Register(host,host.Module,host.Api);
             var standby=new SessionAccess(host.Scopes,"AtlasA","Standby",Console.WriteLine);
@@ -216,6 +217,35 @@ namespace Aura.Stage04.Tests
             CheckNetworkRecovery(Path.Combine(root,"durable"));
         }
 
+        private static void CheckRecordProjection(Peer host,Peer red,Peer blue)
+        {
+            const string channel="Records.Adventure";
+            int unrelated=0,received=0,other=0;
+            using var idle=host.Service.RegisterMemberProjection("Unrelated",(scope,member)=>
+                {unrelated++;return new Dictionary<string,string>();},(_,_)=>{});
+            using var sender=host.Service.RegisterMemberProjection(channel,(scope,member)=>
+                scope.Kind==ScopeKind.Runtime?new Dictionary<string,string>{{"archive","page-"+member}}:new Dictionary<string,string>(),(_,_)=>{});
+            using var first=red.Service.RegisterMemberProjection(channel,(_,_)=>new Dictionary<string,string>(),(_,rows)=>
+                {if(rows.TryGetValue("archive",out var row)&&row=="page-red")received++;});
+            using var second=blue.Service.RegisterMemberProjection(channel,(_,_)=>new Dictionary<string,string>(),(_,rows)=>
+                {if(rows.TryGetValue("archive",out var row)&&row=="page-blue")other++;});
+            red.Service.Hello();blue.Service.Hello();
+            unrelated=0;
+            host.Service.ProjectionChanged(channel);
+            Check(received==1&&other==1&&unrelated==0,"unchanged records do not replay or enumerate unrelated sources");
+            host.Service.RetryMemberProjection(channel,"red");
+            Check(received==2&&other==1&&unrelated==0,"lost record window retries only for its authenticated recipient");
+            Check(!red.Service.RequestProjection(channel,red.Scopes.Root).IsSuccess,"An incremental-only source accepted replacement.");
+            int applied=0,leaked=0;
+            using var stock=host.Service.RegisterMemberProjection("Stock",(s,m)=>s.Kind==ScopeKind.Runtime?
+                new Dictionary<string,string>{{"owner",m},{"item","delivered"}}:new Dictionary<string,string>(),(_,_)=>{},replace:(_,_)=>{});
+            using var mine=red.Service.RegisterMemberProjection("Stock",(_,_)=>new Dictionary<string,string>(),(_,_)=>{},
+                replace:(s,rows)=>{if(s.Equals(red.Scopes.Root)&&rows.Count==2&&rows["owner"]=="red"&&rows["item"]=="delivered")applied++;});
+            using var theirs=blue.Service.RegisterMemberProjection("Stock",(_,_)=>new Dictionary<string,string>(),(_,_)=>{},replace:(_,_)=>leaked++);
+            host.Service.ProjectionChanged("Stock");
+            Check(red.Service.RequestProjection("Stock",red.Scopes.Root).IsSuccess&&applied==1&&leaked==0&&unrelated==0,
+                "Committed stock could not recover a complete snapshot for only its original member.");
+        }
         private static void CheckChannels(Peer host,Peer red,Peer blue,Link redLink)
         {
             var hostSeen=new List<NetworkPeerMessage>();var redSeen=new List<NetworkPeerMessage>();var blueSeen=new List<NetworkPeerMessage>();

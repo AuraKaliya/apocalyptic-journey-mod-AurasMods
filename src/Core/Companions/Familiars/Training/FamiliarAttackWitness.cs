@@ -68,7 +68,7 @@ internal sealed partial class FamiliarSelectionService
         foreach(var k in attackSequences.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())attackSequences.Remove(k);
         foreach(var k in localAttacks.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())localAttacks.Remove(k);
         foreach(var k in attackBatches.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())
-        {if(!attackBatches[k].Done)log("event=familiar.attack-unsettled original="+attackBatches[k].Fact.Id+" scope="+scope.InstanceId);attackBatches.Remove(k);}
+        {if(!attackBatches[k].Done)Diag.For(log, "familiar.attack-unsettled")?.Write(("original", attackBatches[k].Fact.Id), ("scope", scope.InstanceId));attackBatches.Remove(k);}
         foreach(var k in attackProgress.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())attackProgress.Remove(k);
     }
     private static void EnterAttack(ScriptExecutor __instance,out ScriptExecutor? __state){__state=activeAttack;activeAttack=__instance;}
@@ -138,7 +138,7 @@ internal sealed partial class FamiliarSelectionService
         foreach(var pair in localAttacks.ToArray())
         {
             var w=pair.Value;var e=w.Fact;
-            if(!CurrentAttack(w)){log("event=familiar.original-attack-cancelled original="+e.Id+" reason=OriginalBodyEnded");localAttacks.Remove(pair.Key);continue;}
+            if(!CurrentAttack(w)){Diag.For(log, "familiar.original-attack-cancelled")?.Write(("original", e.Id), ("reason", "OriginalBodyEnded"));localAttacks.Remove(pair.Key);continue;}
             e.Source=AttackActor(w.Scope,w.Caster);if(e.Source=="")continue;
             bool ready=true;
             for(int i=0;i<e.Targets.Length;i++)

@@ -17,6 +17,7 @@ namespace Aura.Core.Registration
         private readonly Func<ScopeRef, ScopeRef, bool> contains;
         private readonly Action<string> log;
         private long catalogRevision;
+        internal long CatalogRevision=>catalogRevision;
         private long nextFrame;
 
         internal RegistrationRegistry(Func<ScopeRef, ScopeRef, bool> contains, params RegistrationPoint[] points)
@@ -30,6 +31,7 @@ namespace Aura.Core.Registration
             {
                 if (point == null || !RegistrationData.IsName(point.Id)) throw new ArgumentException("Invalid mechanism point.", nameof(points));
                 this.points.Add(point.Id, point.GetType());
+                DescribeWindow(point);
             }
         }
 
@@ -45,6 +47,7 @@ namespace Aura.Core.Registration
 
         internal void CloseScope(ScopeRef scope)
         {
+            Schedule.Close(scope);
             RemoveWhere(e => e.Handle.Scope.Equals(scope));
             foreach (var definition in published.Values.Where(p => p.Handle.Scope.Equals(scope)).ToArray()) Withdraw(definition);
             foreach (var key in exclusive.Keys.Where(k => k.Scope.Equals(scope)).ToArray()) exclusive.Remove(key);
@@ -55,7 +58,7 @@ namespace Aura.Core.Registration
             foreach (var entry in entries.Values.Select(g => g.Declaration).Where(matches).ToArray())
             {
                 entries.Remove(entry.Order.Id);
-                catalogRevision++;
+                InvalidateCatalog();
                 Record("registration.released", entry);
             }
         }
@@ -63,18 +66,31 @@ namespace Aura.Core.Registration
         private void ReleaseHolder(RegistrationGroup group, SessionAccess session)
         {
             group.Leave(session);
-            catalogRevision++;
+            InvalidateCatalog();
             if (group.Count == 0)
             {
                 entries.Remove(group.Declaration.Order.Id);
                 Record("registration.removed", group.Declaration);
             }
-            else WriteLog("event=registration.holder-released provider=" + session.Provider + " module=" + session.Module +
-                " registration=" + group.Declaration.Handle.LocalId);
+            else Diag.For(log, "registration.holder-released")?.Write(
+                ("provider", session.Provider), ("module", session.Module), ("registration", group.Declaration.Handle.LocalId));
         }
 
-        internal bool HasHook(ScopeRef scope, params RegistrationPoint[] candidates) => entries.Values.Any(group =>
-            contains(group.Declaration.Handle.Scope, scope) && candidates.Any(point => point.Id == group.Declaration.Point?.Id));
+        private void InvalidateCatalog(){catalogRevision++;hookIndex=null;}
+        private long hookIndexRevision=-1;
+        private ILookup<string,RegistrationEntry>? hookIndex;
+        internal bool HasHook(ScopeRef scope, params RegistrationPoint[] candidates)
+        {
+            if(hookIndexRevision!=catalogRevision)
+            {
+                hookIndex=entries.Values.Select(g=>g.Declaration).Where(e=>e.Point!=null).ToLookup(e=>e.Point!.Id,StringComparer.Ordinal);
+                hookIndexRevision=catalogRevision;
+            }
+            foreach(var point in candidates)
+                foreach(var entry in hookIndex![point.Id])
+                    if(contains(entry.Handle.Scope,scope))return true;
+            return false;
+        }
 
         internal RegistrationFrame Capture(ScopeRef scope, OperationId operation, Revision revision, string source)
         {
@@ -172,12 +188,15 @@ namespace Aura.Core.Registration
                     if (group!.Implementation(owner) == null)
                     {
                         group.Join(candidate);
-                        catalogRevision++;
-                        WriteLog("event=registration.holder-added provider=" + owner.Provider + " module=" + owner.Module +
-                            " registration=" + spec.LocalId + " revision=" + existing.Handle.Revision);
+                        InvalidateCatalog();
+                        Diag.For(log, "registration.holder-added")?.Write(
+                            ("provider", owner.Provider), ("module", owner.Module), ("registration", spec.LocalId),
+                            ("revision", existing.Handle.Revision));
                     }
+                    Record("registration.reused",existing);
                     return Result<RegistrationHandle>.Success(existing.Handle);
                 }
+                if (oldHandle == null) Record("registration.conflict",candidate);
                 if (oldHandle == null) return Result<RegistrationHandle>.Failure(new CoreError(CoreErrorCode.Conflict,
                     "The registered declaration differs.", "registration", existing.Handle.Revision.Value, new[] { key }));
                 var local = group!.Implementation(owner);
@@ -188,7 +207,7 @@ namespace Aura.Core.Registration
             if (graphError != null) return Result<RegistrationHandle>.Failure(graphError);
             if (group == null) entries.Add(key, new RegistrationGroup(candidate));
             else group.Update(candidate);
-            catalogRevision++;
+            InvalidateCatalog();
             Record(existing == null ? "registration.created" : "registration.updated", candidate);
             return Result<RegistrationHandle>.Success(handle);
         }
@@ -196,6 +215,19 @@ namespace Aura.Core.Registration
         private CoreError? CheckDeclarationOrder(RegistrationEntry candidate)
         {
             if (candidate.Point == null) return null;
+            if(candidate.RulePolicy?.Pool is string pool)
+            {
+                foreach(var group in entries.Values)
+                {
+                    var prior=group.Declaration;
+                    if(prior.Owner.Provider.Value==candidate.Owner.Provider.Value && prior.RulePolicy?.Pool==pool &&
+                        prior.RulePolicy.Limit!=candidate.RulePolicy.Limit &&
+                        (contains(prior.Handle.Scope,candidate.Handle.Scope)||contains(candidate.Handle.Scope,prior.Handle.Scope)))
+                        return new CoreError(CoreErrorCode.Conflict,"同一提供者在重叠作用域内共享的次数上限须一致。");
+                }
+                if(Schedule.PoolConflict(candidate.Owner.Provider,pool,candidate.RulePolicy.Limit,candidate.Handle.Scope,contains))
+                    return new CoreError(CoreErrorCode.Conflict,"本作用域已有不同上限的共享次数记录。");
+            }
             var proposed = entries.ToDictionary(e => e.Key, e => e.Value.Declaration, StringComparer.Ordinal);
             proposed[candidate.Order.Id] = candidate;
             foreach (var entry in proposed.Values)
@@ -242,15 +274,11 @@ namespace Aura.Core.Registration
         }
 
         private void Record(string name, RegistrationEntry entry) =>
-            WriteLog("event=" + name + " provider=" + entry.Owner.Provider + " module=" + entry.Owner.Module +
-                " registration=" + entry.Handle.LocalId + " kind=" + entry.Handle.Kind +
-                " scope=" + entry.Handle.Scope.InstanceId + " revision=" + entry.Handle.Revision);
+            Diag.For(log, name)?.Write(
+                ("provider", entry.Owner.Provider), ("module", entry.Owner.Module), ("registration", entry.Handle.LocalId),
+                ("kind", entry.Handle.Kind), ("scope", entry.Handle.Scope.InstanceId), ("revision", entry.Handle.Revision));
 
-        internal void WriteLog(string message)
-        {
-            try { log(message.Replace("\r", "\\r").Replace("\n", "\\n")); }
-            catch (Exception ex) { System.Diagnostics.Trace.WriteLine(ex.Message); }
-        }
+        internal Action<string> Diagnostics => log;
 
         private sealed partial class BoundApi : IRegistrationApi
         {

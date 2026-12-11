@@ -25,8 +25,24 @@ namespace Aura.Stage07.Tests
             var registry=new RegistrationRegistry(s.Contains,AdventureModePoints.All);var ops=new OperationCoordinator(root,Console.WriteLine);
             var a=new SessionAccess(s,"AtlasA","Provider",Console.WriteLine);var b=new SessionAccess(s,"AtlasB","RoomUI",Console.WriteLine);
             var host=new SessionAccess(s,"Core","Modes",Console.WriteLine);var w=new AdventureModeService(s,registry,ops,host,root,Console.WriteLine);
-            var api=w.Bind(a);var front=w.Bind(b);w.SaveIdentity=()=>"first-save";string active="Normal";w.CurrentMode=()=>active;w.IsDefinition=(slot,id)=>id!="missing";
+            var api=w.Bind(a);var front=w.Bind(b);w.SaveIdentity=()=>"first-save";string active="Normal";w.CurrentMode=()=>Aura.Core.Adventure.Modes.NativeModes.SaveIdentityResult.FromMode(active);w.IsDefinition=(slot,id)=>id!="missing";
             var room=s.Open(ScopeKind.Lobby,s.Root,OwnerRef.System,"two");var advent=s.Open(ScopeKind.Adventure,s.Root,OwnerRef.System,"run");
+            var receipts=new AdventureModeService.OrdinaryReceipts();
+            receipts.Remember(room,"first-save","me","A","source-A-choice",null);
+            receipts.Remember(room,"first-save","me","B","source-B-choice",null);
+            Check(receipts.Read(room,"first-save","me","A","source-A-choice")?.IsSuccess==true&&
+                receipts.Read(room,"first-save","me","B","source-B-choice")?.IsSuccess==true&&
+                receipts.Read(room,"first-save","me","A","different")?.IsSuccess==false&&
+                receipts.Read(advent,"first-save","me","A","source-A-choice")==null,"A/B/A replays keep both original receipts scoped to the room");
+            receipts.Clear();
+            Check(receipts.Read(room,"first-save","me","A","source-A-choice")==null,"leaving the original room retires its receipts");
+            active="OtherMod";
+            Check(Ok(api.GetModePlan(room)).IsExternal&&w.SnapshotNetwork(room,s.LocalPlayer.Id)["mode"].Contains("OtherMod"),
+                "an external native mode must pass through and reach remote peers");
+            active="AuraMode.Absent.Unavailable";
+            Check(!api.GetModePlan(room).IsSuccess&&w.SnapshotNetwork(room,s.LocalPlayer.Id)["mode"].Contains("Absent"),
+                "a managed save missing its provider must remain protected on both sides");
+            active="Normal";
             var sections=new[]{new ModeSectionSpec(ModeSection.Opening,ModeBehavior.Modify),new ModeSectionSpec(ModeSection.Shop,ModeBehavior.Replace,"shop"),
                 new ModeSectionSpec(ModeSection.Map,ModeBehavior.Inherit),new ModeSectionSpec(ModeSection.Ending,ModeBehavior.Modify,"finish")};
             StartField[] Fields()=>new[]{new StartField(StartSlot.Career,new[]{new StartOption("mage",new[]{"career_1"}),new StartOption("knight",new[]{"career_2"})},defaultOption:"mage"),
@@ -37,7 +53,21 @@ namespace Aura.Stage07.Tests
             var handle=Ok(api.RegisterMode(s.Root,Spec("Test mode")));Check(ReferenceEquals(Ok(api.RegisterMode(s.Root,Spec("Test mode"))),handle),"equivalent registration");
             Check(!api.RegisterMode(s.Root,Spec("Changed")).IsSuccess,"silent mode override");Ok(front.RegisterMode(s.Root,Spec("Other mode")));Check(Ok(api.ListModes(room)).Count==2,"provider collision");
             Check(!api.RegisterMode(s.Root,new ModeSpec("Empty","Empty","Normal",sections,new[]{new StartField(StartSlot.Deck,Array.Empty<StartOption>())})).IsSuccess,"empty required pool");
-            active=Ok(api.ListModes(room)).Single(p=>p.Provider=="AtlasA").ModeId;
+            var plain=Ok(api.ListModes(room)).Single(p=>p.Provider=="AtlasA");
+            var presentation=plain.Spec.WithMapControls(new[]{"AtlasA/Snapshot","AtlasA/Snapshot"},"AtlasA/Return");
+            Check(plain.Spec.MapFeatures.Count==0&&!api.RegisterMode(s.Root,presentation).IsSuccess,"Map presentation silently replaced an existing declaration.");
+            handle=Ok(api.UpdateMode(handle,handle.Revision,presentation));
+            var decorated=Ok(api.ListModes(room)).Single(p=>p.Provider=="AtlasA");
+            var restored=(ModeSpec)RegistrationData.Thaw(RegistrationData.Freeze(decorated.Spec),typeof(ModeSpec))!;
+            var legacy=Newtonsoft.Json.Linq.JObject.Parse(RegistrationData.Freeze(plain.Spec));
+            legacy.Remove("MapFeatures");legacy.Remove("EvacuationIcon");
+            var prior=(ModeSpec)RegistrationData.Thaw(legacy.ToString(),typeof(ModeSpec))!;
+            Check(prior.MapFeatures.Count==0&&prior.EvacuationIcon=="","Legacy declarations unexpectedly acquired map controls.");
+            Check(decorated.Revision.Equals(plain.Revision)&&restored.MapFeatures.SequenceEqual(new[]{"AtlasA/Snapshot"})&&
+                restored.EvacuationIcon=="AtlasA/Return","Map controls changed the save revision or failed to round trip.");
+            var stamp=AdventureModeService.GameplayFields(Newtonsoft.Json.Linq.JObject.FromObject(restored));
+            Check(stamp["MapFeatures"]==null&&stamp["EvacuationIcon"]==null,"Presentation entered the original ending stamp.");
+            active=decorated.ModeId;
             Ok(api.RegisterModeHandler(s.Root,"shop","1",d=>Result<ModeDecision>.Success(new ModeDecision(false,"event","event_2"))));
             Ok(api.RegisterModeHandler(s.Root,"finish","1",d=>Result<ModeDecision>.Success(new ModeDecision(false,terminal:true))));
             var plan=Ok(api.GetModePlan(room));Check(w.Decide(plan,ModeSection.Shop,"RpcLoadMap","build","shop").NodeId=="event_2","replaced consumed node");

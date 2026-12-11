@@ -61,7 +61,7 @@ internal sealed class MarketOrder
             {
                 incoming.cardList.Remove(stale);incoming.UnCardList.Remove(stale);
                 incoming.relicList.Remove(stale);incoming.WithoutArmedRelicList.Remove(stale);
-                incoming.enchasedDict?.Remove(Instance);
+                if(incoming.enchasedDict!=null)NativeEnchantmentBindings.ForgetMapping(incoming,Instance);
             }
             if(expected!=null)
             {
@@ -72,7 +72,7 @@ internal sealed class MarketOrder
                 if(saved.enchasedDict?.TryGetValue(Instance,out var enchant)==true)
                 {
                     if(incoming.enchasedDict==null)throw new InvalidDataException("上传角色缺少原装备附魔表。");
-                    incoming.enchasedDict[Instance]=enchant;
+                    NativeEnchantmentBindings.RestoreMapping(incoming,Instance,enchant);
                 }
             }
         }

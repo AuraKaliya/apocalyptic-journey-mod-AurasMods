@@ -12,6 +12,47 @@ namespace Aura.Core.Companions
 {
     internal sealed partial class CompanionProjectionService
     {
+        // One private snapshot per save. Map reads and native battle entry also use this
+        // boundary if the authoritative identity arrived after the adventure opened.
+        private readonly HashSet<(ScopeRef Scope,string Player,string Collection,string Save)> pinnedTeams=new();
+        private Result<Unit> PinRoster(ScopeRef adventure,string collection,string save)
+        {
+            int capacity=collections?.CarryCapacity(collection)??0;
+            if(capacity==0)return Ok();
+            var key=(adventure,scopes.LocalPlayer.Id,collection,save);
+            if(pinnedTeams.Contains(key))return Ok();
+            var ready=PrepareInitialRoster(collection);if(!ready.IsSuccess)return ready;
+            var own=collections!.RosterFile(scopes.LocalPlayer);if(!own.IsSuccess)return Result<Unit>.Failure(own.Error);
+            var exists=own.Value.ReadDevelopment(collection,d=>Result<bool>.Success(d.Body["carry"]?["adventures"]?[save] is JArray));
+            if(!exists.IsSuccess)return Result<Unit>.Failure(exists.Error);
+            if(!exists.Value)
+            {
+                var saved=own.Value.ChangeDevelopment(collection,"Core","Companions.Carry","carry-start/"+save,"carry-start",new JArray(save,capacity),d=>{
+                    CaptureCollectionFile.Roster(d.Body,capacity,save);
+                    return Result<(string,long,long)>.Success((save,d.Revision,checked(d.Revision+1)));
+                });
+                if(!saved.IsSuccess)return Result<Unit>.Failure(saved.Error);
+            }
+            pinnedTeams.Add(key);
+            return Ok();
+        }
+        private long nextRosterCheck;
+        internal void PinAdventureTeams(bool opening=false)
+        {
+            long now=DateTime.UtcNow.Ticks;
+            if((!opening&&now<nextRosterCheck)||!scopes.ProfileReady)return;
+            nextRosterCheck=now+TimeSpan.TicksPerSecond;
+            foreach(var scope in scopes.OfKind(ScopeKind.Adventure))
+            {
+                var save=AdventureKey(scope);if(!save.IsSuccess)continue;
+                foreach(var collection in developmentRules.Values.Select(x=>x.Registration.Rule)
+                    .Where(x=>x.Kind==CompanionRuleKind.Deployment).Select(x=>x.Collection).Distinct())
+                {
+                    var result=PinRoster(scope,collection,save.Value);
+                    if(!result.IsSuccess){GrowthIssue(new InvalidOperationException(result.Error.Message));nextRosterCheck=now+10*TimeSpan.TicksPerSecond;}
+                }
+            }
+        }
         internal ICompanionCarryApi BindCarry(SessionAccess actor)=>new DevelopmentApi(this,actor);
         private sealed partial class DevelopmentApi:ICompanionCarryApi
         {

@@ -134,8 +134,9 @@ internal sealed partial class AdventureModeService
             updated.Seal = row.Native!.Signature; updated.Native = null;
         }
         PersistAward(save, updated);
-        Log("event=adventure.origin-award phase=" + p.Phase + " original=" + row.Id + " owner=" + row.Player +
-            " attribute=" + row.Attribute + " actual=" + role.VarsMap[row.Attribute]);
+        Diag.For(Log, "adventure.origin-award")?.Write(
+            ("phase", p.Phase), ("original", row.Id), ("owner", row.Player),
+            ("attribute", row.Attribute), ("actual", role.VarsMap[row.Attribute]));
     }
     private void TickRoleAward()
     {

@@ -221,7 +221,7 @@ internal sealed partial class PersonalMarketService
             if(commit){network.ProjectionsChanged();Changed();}return Result<Unit>.Success(Unit.Value);
         }
         catch(Exception e)when(e is IOException||e is UnauthorizedAccessException)
-        {log("event=market.sale-disk player="+member+" reason="+e.GetBaseException().Message);return Result<Unit>.Failure(CoreErrorCode.NeedsReconciliation,"原冒险存档暂不可核对。");}
+        {Diag.For(log, "market.sale-disk")?.Write(("player", member), ("reason", e.GetBaseException()));return Result<Unit>.Failure(CoreErrorCode.NeedsReconciliation,"原冒险存档暂不可核对。");}
         catch(Exception e){return Result<Unit>.Failure(CoreErrorCode.Conflict,e.GetBaseException().Message);}
     }
 }

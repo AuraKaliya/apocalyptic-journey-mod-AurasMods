@@ -38,7 +38,7 @@ namespace Aura.Core.Combat.Careers
                 original.Generation==room.Generation&&original.Actor==benefit.Actor&&ReferenceEquals(original.Body,FightPlayer.Instance?.Status);
             if(!Live()||!benefitExecutors.TryGetValue((scope,benefit.Action,benefit.Career),out var frozen)||!frozen.Source.IsActive||
                 !ReferenceEquals(frozen.Executor,RoleTable.Instance?.Career?.scriptExecutor)||!ReferenceEquals(frozen.Executor.Self,FightPlayer.Instance?.Status))
-            {log("event=career.benefit-unavailable original="+benefit.Key+" reason=original-owner-or-battle-unavailable");return;}
+            {Diag.For(log, "career.benefit-unavailable")?.Write(("original", benefit.Key), ("reason", "original-owner-or-battle-unavailable"));return;}
             if(benefit.OwnerStatus is string buff)
             {
                 if(!frozen.Active.Rule.Spec.Buffs.Contains(buff))return;
@@ -48,9 +48,12 @@ namespace Aura.Core.Combat.Careers
                     if(benefit.Amount==0&&before>0)actual.RemoveBuff(buff);
                     else if(before!=benefit.Amount)actual.AddBuff(buff,benefit.Amount-before);
                     int after=actual.GetBuff(buff)?.buffConfig.Level??0;
-                    log("event=career.owner-status original="+benefit.Key+" player="+benefit.Actor+" buff="+buff+" previous="+before+" target="+benefit.Amount+" actual="+after+" result="+(after==benefit.Amount?"applied":"needs-reconciliation"));
+                    Diag.For(log, "career.owner-status")?.Write(
+                        ("original", benefit.Key), ("player", benefit.Actor), ("buff", buff),
+                        ("previous", before), ("target", benefit.Amount), ("actual", after),
+                        ("result", (after==benefit.Amount?"applied":"needs-reconciliation")));
                 }
-                catch(Exception error){log("event=career.owner-status-unavailable original="+benefit.Key+" reason="+error.GetBaseException().Message);}
+                catch(Exception error){Diag.For(log, "career.owner-status-unavailable")?.Write(("original", benefit.Key), ("reason", error.GetBaseException()));}
                 SampleOwnerStatus(witness);
                 return;
             }
@@ -70,9 +73,11 @@ namespace Aura.Core.Combat.Careers
                     case CareerOwnerBenefit.AdventureHealth:turn.IncreaseAdventureHealth(benefit.Amount,benefit.Step);break;
                     case CareerOwnerBenefit.Shield:turn.GainShield(benefit.Amount);break;
                 }
-                log("event=career.benefit-committed original="+benefit.Key+" owner="+benefit.Actor+" amount="+benefit.Amount+" type="+benefit.Kind);
+                Diag.For(log, "career.benefit-committed")?.Write(
+                    ("original", benefit.Key), ("owner", benefit.Actor), ("amount", benefit.Amount),
+                    ("type", benefit.Kind));
             }
-            catch(Exception e){log("event=career.benefit-needs-reconciliation original="+benefit.Key+" reason="+e.GetBaseException().Message);}
+            catch(Exception e){Diag.For(log, "career.benefit-needs-reconciliation")?.Write(("original", benefit.Key), ("reason", e.GetBaseException()));}
             finally{turn.Closed=true;ownerBenefitAction=previous;}
         }
         private void ReleaseWorldEffects(ScopeRef scope)
@@ -80,7 +85,7 @@ namespace Aura.Core.Combat.Careers
             foreach(var k in benefits.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())benefits.Remove(k);
             foreach(var k in benefitOwners.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())benefitOwners.Remove(k);
             foreach(var k in benefitInbox.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())
-            {log("event=career.benefit-cancelled original="+k.Key+" reason=original-scope-ended");benefitInbox.Remove(k);}
+            {Diag.For(log, "career.benefit-cancelled")?.Write(("original", k.Key), ("reason", "original-scope-ended"));benefitInbox.Remove(k);}
             foreach(var k in benefitExecutors.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())benefitExecutors.Remove(k);
             ReleaseOwnerStatus(scope);
             foreach(var k in benefitOffered.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())benefitOffered.Remove(k);

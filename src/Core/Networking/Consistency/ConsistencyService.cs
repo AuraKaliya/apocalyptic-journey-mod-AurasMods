@@ -60,7 +60,7 @@ namespace Aura.Core.Networking.Consistency
                 catch(Exception ex) when(RoomArchive.Recoverable(ex))
                 {
                     ObservePackage(dir,mod.ModId??"",mod.ModName??"",mod.ModAuthor??"",workshop,mod.Enabled,mod.ModVersion??"","","","unverified");
-                    log("event=sync.package-unverified provider="+(mod.ModName??"")+" reason="+ex.GetType().Name);
+                    Diag.For(log, "sync.package-unverified")?.Write(("provider", (mod.ModName??"")), ("reason", ex.GetType().Name));
                 }
                 seen.Add(dir);
             }
@@ -85,12 +85,12 @@ namespace Aura.Core.Networking.Consistency
             if(room==roomId && generation>membershipGeneration)return;
             if(room==roomId && generation==membershipGeneration)
             {
-                if(host!=hostMember || local!=localMember || !members.SetEquals(next))log("event=sync.membership-rejected reason=ChangedWithoutGeneration");
+                if(host!=hostMember || local!=localMember || !members.SetEquals(next))Diag.For(log, "sync.membership-rejected")?.Write(("reason", "ChangedWithoutGeneration"));
                 return;
             }
             LeaveRoom();
             room=roomId;generation=membershipGeneration;host=hostMember;local=localMember;members.UnionWith(next);
-            log("event=sync.room room="+room+" generation="+generation+" members="+string.Join(",",members));
+            Diag.For(log, "sync.room")?.Write(("room", room), ("generation", generation), ("members", string.Join(",",members)));
             RefreshLocal();
         }
         internal void LeaveRoom()

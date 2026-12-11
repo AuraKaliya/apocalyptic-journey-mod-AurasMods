@@ -60,7 +60,7 @@ namespace Aura.Core.Networking.Commands
         {
             if(closed||Ticked==null)return;
             foreach(Action listener in Ticked.GetInvocationList())
-                try{listener();}catch(Exception ex){log("event=network.tick-failed reason="+ex.GetBaseException().Message);}
+                try{listener();}catch(Exception ex){Diag.For(log, "network.tick-failed")?.Write(("reason", ex.GetBaseException()));}
         }
         internal void AttachMirror(){if(!closed&&driver==null)driver=MirrorCommandDriver.Attach(this);}
         internal void Close()
@@ -85,10 +85,10 @@ namespace Aura.Core.Networking.Commands
         }
         private sealed class Callback
         {
-            internal readonly Func<JToken,ScopeRef,Sender,string,string?,long,object> Decode;
+            internal readonly Func<JToken,ScopeRef,Sender,string,string?,long,Func<string,string,bool>,object> Decode;
             internal readonly Func<object,Result<Unit>> Validate;
             internal readonly Func<IStagingContext,object,Result<string>> Apply;
-            internal Callback(Func<JToken,ScopeRef,Sender,string,string?,long,object> decode,Func<object,Result<Unit>> validate,Func<IStagingContext,object,Result<string>> apply)
+            internal Callback(Func<JToken,ScopeRef,Sender,string,string?,long,Func<string,string,bool>,object> decode,Func<object,Result<Unit>> validate,Func<IStagingContext,object,Result<string>> apply)
             {Decode=decode;Validate=validate;Apply=apply;}
         }
         private sealed class Definition
@@ -109,6 +109,7 @@ namespace Aura.Core.Networking.Commands
             internal readonly ScopeRef Scope;
             internal readonly string Hash,Room,ScopeToken,Intent,Action;
             internal string? Wire;
+            internal readonly long Submitted = System.Diagnostics.Stopwatch.GetTimestamp();
             internal NetworkActionReceipt Receipt;
             internal bool HasHostDecision;
             internal Pending(NetworkTicket ticket,SessionAccess owner,ScopeRef scope,string wire,string hash,string room,string token,string intent,string action)
@@ -131,6 +132,8 @@ namespace Aura.Core.Networking.Commands
                 approved.Add(frame[key]?.DeepClone()??JValue.CreateNull());
             return AtomicFileStore.Key(OperationJournal.Canonical(approved).ToString(Formatting.None));
         }
+        private static string CallerTicket(string provider,string module,string intentKey)=>
+            AtomicFileStore.Key(new JArray(provider,module,intentKey).ToString(Formatting.None));
         private static string Identify(string room,string token,string player,string intent) =>
             AtomicFileStore.Key(new JArray(room,token,player,intent).ToString(Formatting.None));
         private static string ScopeToken(string room,ScopeRef scope)=>AtomicFileStore.Key(room+"/"+OperationJournal.ScopeKey(scope));
@@ -149,6 +152,7 @@ namespace Aura.Core.Networking.Commands
         }
         private void Invalidate(Pending pending,string reason)
         {
+            Diag.For(log,"network.command.invalidated")?.Write(("ticket",pending.Ticket.Value),("intent",pending.Intent),("action",pending.Action));
             pending.Receipt=new NetworkActionReceipt(pending.Ticket,OperationStatus.Cancelled,null,pending.Player,0,null,new CoreError(CoreErrorCode.ScopeClosed,reason));
             pending.Wire=null;
             Deliver(ReceiptChanged,pending.Ticket);
@@ -199,11 +203,15 @@ namespace Aura.Core.Networking.Commands
                 string actual=NetworkCommandWire.Text(msg,"actor");
                 request.Receipt=new NetworkActionReceipt(request.Ticket,status,op==null?null:new OperationId(op),new OwnerRef(OwnerKind.Player,actual),
                     (long?)msg["seq"]??0,(string?)msg["result"],error==null?null:NetworkCommandWire.ReadError(error));
+                using var correlation=Diag.Owner(log)?.Correlate(request.Ticket.Value);
+                Diag.For(log,"network.receipt.received")?.Write(("ticket",request.Ticket.Value),("intent",request.Intent),("actor",actual),
+                    ("operation",op),("action",request.Action),("status",status),("scope",request.Scope.InstanceId),
+                    ("rttMs",(System.Diagnostics.Stopwatch.GetTimestamp()-request.Submitted)*1000d/System.Diagnostics.Stopwatch.Frequency));
                 request.HasHostDecision=true;
                 request.Wire=null;
                 Deliver(ReceiptChanged,request.Ticket);
             }
-            catch(Exception ex){log("event=network.reply-rejected reason="+ex.GetBaseException().Message);}
+            catch(Exception ex){Diag.For(log, "network.reply-rejected")?.Write(("reason", ex.GetBaseException()));}
         }
         private void ReadDirectory(JObject packet)
         {
@@ -263,14 +271,20 @@ namespace Aura.Core.Networking.Commands
                     if(type=="presentation-up"){ReceivePeerUp("presentation",sender,client,msg);return;}
                     if(type=="records-up"){ReceivePeerUp("records",sender,client,msg);return;}
                     if(type=="workshop-up"){ReceivePeerUp("workshop",sender,client,msg);return;}
-                    if(type!="command"&&type!="query")return;
                     if(!routes.TryGetValue(sender.Player,out var current)||current.Nonce!=client||!current.Sender.StillMember())return;
+                    if(type=="projection-refresh"){RefreshProjection(current,msg);return;}
+                    if(type!="command"&&type!="query")return;
                     var response=Decide(sender,msg,type=="query");
                     if(response==null)return;
                     response["client"]=client;response["ticket"]=msg["ticket"]?.DeepClone();
-                    if(sender.StillMember())reply(NetworkCommandWire.Encode(response));
+                    if(sender.StillMember())
+                    {
+                        reply(NetworkCommandWire.Encode(response));
+                        Diag.For(log,"network.receipt.sent")?.Write(("ticket",(string?)response["ticket"]),
+                            ("intent",(string?)msg["intent"]),("operation",(string?)response["operation"]),("actor",sender.Player));
+                    }
                 }
-                catch(Exception ex){log("event=network.request-rejected reason="+ex.GetBaseException().Message);}
+                catch(Exception ex){Diag.For(log, "network.request-rejected")?.Write(("reason", ex.GetBaseException()));}
             });
             if(dispatching)return;
             dispatching=true;

@@ -74,7 +74,9 @@ namespace Aura.Core.Combat.Careers
             if(!ReferenceEquals(FightManager.Instance.statuses[request.Target],original)||original.AddBuff(skill.Buff,skill.Stacks)==null||
                 (original.GetBuff(skill.Buff)?.buffConfig?.Level??0)<1)throw new InvalidOperationException("The original enemy did not accept the native status.");
             nextMarkTurn[(scope,actor,skill.Skill)]=(int)Math.Min(int.MaxValue,(long)OwnerTurn(scope,actor)+skill.Cooldown);
-            log("event=career.target-skill action="+request.Action+" player="+actor+" target="+request.Target+" birth="+request.Birth+" status="+skill.Buff);
+            Diag.For(log, "career.target-skill")?.Write(
+                ("action", request.Action), ("player", actor), ("target", request.Target),
+                ("birth", request.Birth), ("status", skill.Buff));
         }
         private sealed partial class Turn
         {
@@ -115,7 +117,7 @@ namespace Aura.Core.Combat.Careers
                 if(!scopes.IsLive(kv.Key.Scope)||room.RoomId!=sent.Request.Room||room.Generation!=sent.Request.Membership)
                 {
                     awaitingMarks.Remove(kv.Key);
-                    log("event=career.target-skill-ended action="+sent.Request.Action+" reason=original-battle-closed");
+                    Diag.For(log, "career.target-skill-ended")?.Write(("action", sent.Request.Action), ("reason", "original-battle-closed"));
                     continue;
                 }
                 var receipt=commands.GetNetworkResult(sent.Ticket);
@@ -127,7 +129,7 @@ namespace Aura.Core.Combat.Careers
                     if(!ReferenceEquals(sent.Role,RoleTable.Instance)||!ReferenceEquals(sent.Role.Career,sent.Actor.Executor.dataConfig)||
                         !ReferenceEquals(sent.Actor.Unit,FightPlayer.Instance?.Status))
                     {
-                        log("event=career.target-skill-unresolved action="+sent.Request.Action+" reason=original-recipient-changed");
+                        Diag.For(log, "career.target-skill-unresolved")?.Write(("action", sent.Request.Action), ("reason", "original-recipient-changed"));
                         UIManager.Instance?.ShowTip("原目标已生效，技能冷却无法写回原角色。");
                         continue;
                     }

@@ -73,7 +73,7 @@ internal sealed partial class CompanionProjectionService
             !ReferenceEquals(p,deck.Body)||deck.Playing||FightManager.Instance.IsFake)return;
         bool Live()=>scheduled()&&LiveNativeRole(p)&&ReferenceEquals(actors[(battle,p.InstanceId)],actor)&&p.Status.state!=IStatusManager.State.NoAction&&!FightUI.IsReset;
         if(actor.Data.RoleWriter!=authority!.LocalPlayer.Id||!NativeCompanions.IsRoleWriter(p.Status))
-        {log("event=companion.role-turn-unverified unit="+p.InstanceId+" reason=holder-runs-on-another-endpoint");return;}
+        {Diag.For(log, "companion.role-turn-unverified")?.Write(("unit", p.InstanceId), ("reason", "holder-runs-on-another-endpoint"));return;}
         deck.Playing=true;deck.Round++;
         var random=new System.Random(unchecked((int)Convert.ToUInt32(Hash(deck.Token,Invariant(deck.Round)).Substring(0,8),16)));
         int budget=256;
@@ -88,7 +88,7 @@ internal sealed partial class CompanionProjectionService
         {
             try{return SameSource(card)&&PrepareNativeCard(card,frame,refresh);}
             catch(Exception error) when(error.GetBaseException() is RoleOwnerPending unavailable){Hold(card,unavailable,pending);return false;}
-            catch(Exception ex){card.Unavailable=true;log("event=companion.role-card-excluded unit="+p.InstanceId+" card="+card.Id+" reason="+ex.GetBaseException().Message);return false;}
+            catch(Exception ex){card.Unavailable=true;Diag.For(log, "companion.role-card-excluded")?.Write(("unit", p.InstanceId), ("card", card.Id), ("reason", ex.GetBaseException()));return false;}
         }
         void Hold(RoleDeckCard card,RoleOwnerPending reason,string phase)
         {
@@ -97,11 +97,14 @@ internal sealed partial class CompanionProjectionService
             {
                 card.Unavailable=true;deck.Hand.Remove(card);
                 if(!deck.Unresolved.Contains(card))deck.Unresolved.Add(card);
-                log("event=companion.role-card-unverified unit="+p.InstanceId+" card="+card.Id+" original="+card.VirtualId+" phase="+phase+
-                    " entered="+reason.Entered+" reason="+reason.Message);return;
+                Diag.For(log, "companion.role-card-unverified")?.Write(
+                    ("unit", p.InstanceId), ("card", card.Id), ("original", card.VirtualId),
+                    ("phase", phase), ("entered", reason.Entered), ("reason", reason.Message));return;
             }
             card.ReconsiderAfter=deck.Round+1;
-            log("event=companion.role-card-pending unit="+p.InstanceId+" card="+card.Id+" original="+card.VirtualId+" phase="+phase+" reason="+reason.Message);
+            Diag.For(log, "companion.role-card-pending")?.Write(
+                ("unit", p.InstanceId), ("card", card.Id), ("original", card.VirtualId),
+                ("phase", phase), ("reason", reason.Message));
         }
         void Draw(int count)
         {
@@ -133,7 +136,9 @@ internal sealed partial class CompanionProjectionService
         {
             try{Invoke(card,phase);return !card.Held&&!card.Unavailable;}
             catch(Exception e) when(e.GetBaseException() is RoleOwnerPending reason){Hold(card,reason,name);return false;}
-            catch(Exception ex){card.Unavailable=true;log("event=companion.role-card-excluded unit="+p.InstanceId+" card="+card.Id+" phase="+name+" reason="+ex.GetBaseException().Message);return false;}
+            catch(Exception ex){card.Unavailable=true;Diag.For(log, "companion.role-card-excluded")?.Write(
+                ("unit", p.InstanceId), ("card", card.Id), ("phase", name),
+                ("reason", ex.GetBaseException()));return false;}
         }
         bool SameSource(RoleDeckCard card)
         {
@@ -223,21 +228,27 @@ internal sealed partial class CompanionProjectionService
                 foreach(var candidate in deck.Hand.ToArray())
                 {
                     var frame=Frame();frame.Card=candidate;
-                    if(candidate.Held||candidate.UsesClock&&(!deck.SkillTime.TryGetValue(candidate.Id,out int wait)||wait>0)||!Prepare(candidate,frame,true)||RolePrice(candidate,p.Status)>deck.Energy||
+                    if(candidate.Passive||candidate.Held||candidate.UsesClock&&(!deck.SkillTime.TryGetValue(candidate.Id,out int wait)||wait>0)||!Prepare(candidate,frame,true)||RolePrice(candidate,p.Status)>deck.Energy||
                         candidate.Config?.Vars.GetValueOrDefault("Usable","True") is "False" or "0")continue;
                     frame.Selected=RoleTargets(candidate,frame);
+                    if(frame.Selected.Length==0&&NeedsRoleTarget(candidate))continue;
                     try{RequireRoleOwners(candidate,frame,"PreUseScript","UseScript");}
                     catch(RoleOwnerPending reason){Hold(candidate,reason,"play");continue;}
                     approved=frame;card=candidate;break;
                 }
                 if(card==null)break;
                 deck.Hand.Remove(card);
-                if(!SameSource(card)){log("event=companion.role-card-excluded reason=definition-changed card="+card.Id);Draw(1);continue;}
+                if(!SameSource(card)){Diag.For(log, "companion.role-card-excluded")?.Write(("reason", "definition-changed"), ("card", card.Id));Draw(1);continue;}
+                if(!Live()||approved==null||approved.Selected.Any(x=>x.CurHp<=0||!ReferenceEquals(RoleBody(x.InstanceId),x)))
+                {deck.Hand.Add(card);break;}
                 int price=RolePrice(card,p.Status);budget--;deck.Energy-=price;deck.Revision++;
                 try{Invoke(card,card.Use,true,approved);}
-                catch(Exception e){card.Unavailable=true;log("event=companion.role-play-partial unit="+p.InstanceId+" card="+card.Id+" reason="+e.GetBaseException().Message);continue;}
+                catch(Exception e){card.Unavailable=true;Diag.For(log, "companion.role-play-partial")?.Write(("unit", p.InstanceId), ("card", card.Id), ("reason", e.GetBaseException()));continue;}
                 if(card.Recycle)deck.Hand.Add(card);else if(card.Ouroboros&&!card.Burn)deck.Draw.Insert(0,card);else if(!card.Burn)deck.Discard.Add(card);
-                log("event=companion.role-played unit="+p.InstanceId+" player="+deck.Owner+" source="+actor.Data.Step+" round="+deck.Round+" card="+card.Id+" debit="+price+" power="+deck.Energy);
+                Diag.For(log, "companion.role-played")?.Write(
+                    ("unit", p.InstanceId), ("player", deck.Owner), ("source", actor.Data.Step),
+                    ("round", deck.Round), ("card", card.Id), ("debit", price),
+                    ("power", deck.Energy));
             }
             foreach(var card in deck.Hand.Where(x=>!x.Retain&&!x.Held).ToArray())
             {

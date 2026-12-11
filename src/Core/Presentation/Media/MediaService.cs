@@ -110,10 +110,10 @@ namespace Aura.Core.Presentation.Media
         }
         internal IPresentationApi Bind(SessionAccess access)=>new Api(this,access);
         internal void OriginalMeal(ScopeRef scope,OwnerRef actor,string operation,string food)=>signals?.OriginalMeal(scope,actor,operation,food);
-        internal void AttachNative()
+        internal void AttachNative(GUI.ModeCards modeCards)
         {
             if(player!=null||closed)return;
-            player=NativeMediaPlayer.Create(log);signals=new NativeMediaSignals(this,player,cards,effects,careers,events,preferences,owner,scopes,log);
+            player=NativeMediaPlayer.Create(log);signals=new NativeMediaSignals(this,player,cards,effects,careers,events,preferences,owner,scopes,log,modeCards);
         }
         internal void Close()
         {
@@ -137,11 +137,11 @@ namespace Aura.Core.Presentation.Media
         }
         internal void Actual(ScopeRef scope,PresentationSlot slot,string subject,string value)
         {if(owner.HasLocalPlayer)lastActual[(scope,slot,subject,owner.LocalPlayer.Id)]=value;}
-        internal void ProfileChanged(){lastActual.Clear();lastDefault.Clear();optionsCache.Clear();}
+        internal void ProfileChanged(){GuiIconsChanged();lastActual.Clear();lastDefault.Clear();optionsCache.Clear();}
         internal Asset[] PersonalAssets(ScopeRef scope,PresentationSlot slot,string subject)
         {
             if(!owner.HasLocalPlayer||closed||!scopes.IsLive(scope)||!PersonalSlotEnabled(scope,slot))return Array.Empty<Asset>();
-            var choice=Choices(scope,slot,subject,null);if(!choice.IsSuccess)return Array.Empty<Asset>();
+            var choice=Choices(scope,slot,subject,null,slot is PresentationSlot.MapNodeArtwork or PresentationSlot.GuiEntryIcon);if(!choice.IsSuccess)return Array.Empty<Asset>();
             if(choice.Value.Selection==OriginalCardStyle)return Array.Empty<Asset>();
             var options=choice.Value.Options.Where(o=>o.Available).ToDictionary(o=>o.Id,StringComparer.Ordinal);
             var ids=new List<string>();if(choice.Value.Selection!=null&&options.ContainsKey(choice.Value.Selection))ids.Add(choice.Value.Selection);
@@ -164,6 +164,14 @@ namespace Aura.Core.Presentation.Media
                 }
             }
             return list.ToArray();
+        }
+        internal long GuiIconRevision {get;private set;}
+        internal void GuiIconsChanged()=>GuiIconRevision++;
+        internal string? GuiEntryArtwork(ScopeRef scope,string entry)
+        {
+            const PresentationSlot slot=PresentationSlot.GuiEntryIcon;
+            if(!Entries(slot,entry).Any())return null;
+            return Preferred(scope,slot,entry)?.Path;
         }
         internal Asset? Preferred(ScopeRef scope,PresentationSlot slot,string subject)
             =>PersonalAssets(scope,slot,subject).FirstOrDefault();
@@ -200,7 +208,7 @@ namespace Aura.Core.Presentation.Media
             PresentationSlot.CardSound=>"出牌音效",PresentationSlot.Voice=>"角色语音",PresentationSlot.SkillScene=>"技能 CG",PresentationSlot.CardScene=>"出牌 CG",
             PresentationSlot.MealScene=>"美餐 CG",PresentationSlot.ModeCover=>"模式封面",PresentationSlot.ModeHighlight=>"模式选中封面",
             PresentationSlot.BattlefieldBackdrop=>"战斗场地",PresentationSlot.MapNodeArtwork=>"地图节点图",PresentationSlot.BlessingIcon=>"祝福图标",
-            PresentationSlot.BuffIcon=>"状态图标",PresentationSlot.EnemyDictionaryIcon=>"敌人图鉴头像",PresentationSlot.CardMaterial=>"卡牌动态材质",_=>"事件 CG"};
+            PresentationSlot.BuffIcon=>"状态图标",PresentationSlot.EnemyDictionaryIcon=>"敌人图鉴头像",PresentationSlot.CardMaterial=>"卡牌动态材质",PresentationSlot.GuiEntryIcon=>"工具栏图标",_=>"事件 CG"};
         private static bool IsAudio(PresentationSlot slot)=>slot==PresentationSlot.BattleMusic||slot==PresentationSlot.CardSound||slot==PresentationSlot.Voice;
         private static bool IsScene(PresentationSlot slot)=>slot>=PresentationSlot.SkillScene&&slot<=PresentationSlot.EventScene;
         private static bool Matches(PresentationSlot slot,ResourceKind kind)=>IsAudio(slot)?kind==ResourceKind.Audio:
@@ -238,7 +246,7 @@ namespace Aura.Core.Presentation.Media
                 yield break;
             }
         }
-        private Result<PresentationChoices> Choices(ScopeRef scope,PresentationSlot slot,string subject,string? native)
+        private Result<PresentationChoices> Choices(ScopeRef scope,PresentationSlot slot,string subject,string? native,bool runtimeOnly=false)
         {
             if(!Enum.IsDefined(typeof(PresentationSlot),slot)||!Name(subject)||native!=null&&!Address(native))return Fail<PresentationChoices>(CoreErrorCode.InvalidInput,"无效的信号、对象或宿主素材。");
             string globalField=fields[(slot,"*")],field=fields[(slot,subject=="*"?"*":"")];
@@ -264,8 +272,11 @@ namespace Aura.Core.Presentation.Media
             {
                 var prepared=new List<PresentationOption>();
                 if(slot is PresentationSlot.CardFrame or PresentationSlot.CardMaterial)prepared.Add(new PresentationOption(OriginalCardStyle,"原生外观",OriginalCardStyle,null,null,true,""));
+                // A runtime card needs its selected source and applicable defaults only.
+                // Keep the complete, independently selectable catalogue for the settings page.
                 foreach(var d in declared)
                 {
+                    if(runtimeOnly&&d.Id!=selected&&!SuggestedFor(d,subject))continue;
                     var found=Resolve(slot,d.Id,d.Spec.Resource,d.Spec.Seconds,scope);
                     if(found.IsSuccess&&d.Spec.CardMaterial!=null)
                     {
@@ -290,14 +301,16 @@ namespace Aura.Core.Presentation.Media
                     prepared.Add(new PresentationOption(d.Id,d.Spec.Title,found.IsSuccess?found.Value.Resource:d.Spec.Resource,found.IsSuccess?found.Value.Version:null,
                         found.IsSuccess&&found.Value.Digest.Length>0?found.Value.Digest:null,found.IsSuccess,found.IsSuccess?"":found.Error.Message));
                 }
-                foreach(var published in content.ResourceStore.MediaRoots().Where(r=>slot!=PresentationSlot.CardMaterial&&Matches(slot,r.Descriptor.Kind)).OrderBy(r=>r.Identity.Id.ToString(),StringComparer.Ordinal))
+                if(!runtimeOnly||selected?.StartsWith("resource:",StringComparison.Ordinal)==true)
+                foreach(var published in content.ResourceStore.MediaRoots().Where(r=>slot!=PresentationSlot.CardMaterial&&Matches(slot,r.Descriptor.Kind)&&
+                    (!runtimeOnly||"resource:"+r.Identity.Id==selected)).OrderBy(r=>r.Identity.Id.ToString(),StringComparer.Ordinal))
                 {
                     string resource=published.Identity.Id.ToString(),id="resource:"+resource;
                     var actual=Resolve(slot,id,resource,3,scope);
                     prepared.Add(new PresentationOption(id,resource,resource,published.Identity.Version.ToString(),published.Identity.Sha256,actual.IsSuccess,
                         actual.IsSuccess?"":actual.Error.Message));
                 }
-                options=prepared.AsReadOnly();if(options.All(o=>o.Available))optionsCache[(scope,slot,subject)]=options;
+                options=prepared.AsReadOnly();if(!runtimeOnly&&options.All(o=>o.Available))optionsCache[(scope,slot,subject)]=options;
             }
             var visible=new HashSet<string>(options.Where(o=>o.Available).Select(o=>o.Id),StringComparer.Ordinal);
             string? effective=null;string reason="";var source=PresentationSource.Unavailable;

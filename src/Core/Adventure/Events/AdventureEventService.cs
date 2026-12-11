@@ -111,25 +111,27 @@ namespace Aura.Core.Adventure.Events
             var frame=registry.Capture(model.Interaction,begun.Value.Operation,new Revision(model.Version),actual.Definition);
             var accepted=new List<(string Provider,EventChanges Change)>();var rejected=new HashSet<string>(StringComparer.Ordinal);
             editing=frame;
-            try { frame.Transform(AdventureEventPoints.BeforeOptions,model.Snapshot,(p,e)=>{rejected.Add(p.Value);log("event=event.edit-rejected provider="+p+" reason="+e.Message);},(p,change)=>accepted.Add((p.Value,change))); }
+            try { frame.Transform(AdventureEventPoints.BeforeOptions,model.Snapshot,(p,e)=>{rejected.Add(p.Value);Diag.For(log, "event.edit-rejected")?.Write(("provider", p), ("reason", e.Message));},(p,change)=>accepted.Add((p.Value,change))); }
             finally {editing=null;}
             bool edited=false;
             foreach(var group in accepted.Where(x=>!rejected.Contains(x.Provider)).GroupBy(x=>x.Provider,StringComparer.Ordinal))
             {
                 long before=model.Version;var r=model.Apply(group.Key,group.Select(p=>p.Change),actual.HasBranch);if(r.IsSuccess)edited|=model.Version!=before;
-                else log("event=event.edit-rejected provider="+group.Key+" reason="+r.Error.Message);
+                else Diag.For(log, "event.edit-rejected")?.Write(("provider", group.Key), ("reason", r.Error.Message));
             }
             control.Commit(begun.Value.Transaction!);
             if(model.Decision.Kind!=EventDecision.Personal&&network.CurrentMembership.IsHost)hostSessions[model.TeamEvent]=model.Id;
             network.ProjectionsChanged();
-            log("event=event.open id="+pageId+" player="+model.Owner.Id+" choices="+model.Options.Count+" decision="+model.Decision.Kind);
+            Diag.For(log, "event.open")?.Write(
+                ("id", pageId), ("player", model.Owner.Id), ("choices", model.Options.Count),
+                ("decision", model.Decision.Kind));
             if(!edited)return false;
             if(model.Options.Count==0 && model.OnEmpty!=EmptyEventAction.Block)
             {
                 if(!enteringEmpty.Add(model.Definition))
                 {
                     model.BlockEmpty("空事件分支重复进入 "+model.Definition);
-                    log("event=event.empty-cycle page="+model.Id);actual.Show(model,id=>Click(model,id));return true;
+                    Diag.For(log, "event.empty-cycle")?.Write(("page", model.Id));actual.Show(model,id=>Click(model,id));return true;
                 }
                 try{if(model.OnEmpty==EmptyEventAction.NativeEntry)actual.Enter();else actual.Run(new EventOption("Core/Empty",actual.Definition,model.EmptyArgument));}
                 finally{enteringEmpty.Remove(model.Definition);}
@@ -144,12 +146,12 @@ namespace Aura.Core.Adventure.Events
             if(model.Decision.Kind==EventDecision.Personal||!network.CurrentMembership.Connected)
             {
                 var r=Choose(host,model.Snapshot(),id,intent,false);
-                if(!r.IsSuccess){log("event=event.choice-rejected reason="+r.Error.Message);window?.Notify("选项未生效　"+r.Error.Message);}
+                if(!r.IsSuccess){Diag.For(log, "event.choice-rejected")?.Write(("reason", r.Error.Message));window?.Notify("选项未生效　"+r.Error.Message);}
             }
             else
             {
                 var r=Send(host,model.Snapshot(),id,model.VoteIntent(id));
-                if(!r.IsSuccess){log("event=event.vote-rejected reason="+r.Error.Message);window?.Notify("投票未提交　"+r.Error.Message);}
+                if(!r.IsSuccess){Diag.For(log, "event.vote-rejected")?.Write(("reason", r.Error.Message));window?.Notify("投票未提交　"+r.Error.Message);}
                 else window?.Notify("已投票，等待队伍决定。达成条件前可以改选。");
             }
         }
@@ -223,9 +225,11 @@ namespace Aura.Core.Adventure.Events
             {
                 frame.Append(AdventureEventPoints.AfterChoice,()=>completed,receipt.Value,operations.RunChild);
                 try{PresentedChoice?.Invoke(model.Adventure,model.Definition,op.Value);}
-                catch(Exception ex){log("event=events.presentation-observer-failed reason="+ex.GetBaseException().Message);}
+                catch(Exception ex){Diag.For(log, "events.presentation-observer-failed")?.Write(("reason", ex.GetBaseException()));}
             }
-            log("event=event.choice page="+model.Id+" player="+model.Owner.Id+" option="+id+" operation="+op+" status="+completed.Status);
+            Diag.For(log, "event.choice")?.Write(
+                ("page", model.Id), ("player", model.Owner.Id), ("option", id),
+                ("operation", op), ("status", completed.Status));
             return Result<EventChoiceReceipt>.Success(completed);
         }
         private sealed class VoteRequest{public string Page="",Option="";public long Revision;}
@@ -279,7 +283,7 @@ namespace Aura.Core.Adventure.Events
         private void ClickTeam(EventPageModel p,string session,string id)
         {
             var result=Choose(host,p.Snapshot(),id,"team/"+p.Id,true);
-            if(!result.IsSuccess){log("event=event.team-rejected reason="+result.Error.Message);return;}
+            if(!result.IsSuccess){Diag.For(log, "event.team-rejected")?.Write(("reason", result.Error.Message));return;}
             if(network.CurrentMembership.IsHost&&result.Value.Status==EventChoiceState.Submitted)
             {published[p.Id]=id;network.ProjectionsChanged();}
             else if(result.Value.Status==EventChoiceState.WaitingForParty)followed.Add(session);

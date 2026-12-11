@@ -17,7 +17,8 @@ namespace Aura.Core.Adventure.SharedInventory
         {public string Stock="",Generation="",Beneficiary="";public long Revision;public string[] Items=Array.Empty<string>();}
         private sealed class Confirmation
         {public string Claim="",Item="";public SharedClaimState State;public long Revision;public MealVitals? Before,After;}
-        private string ClaimKey(NetworkActionContext<ClaimRequest> action)=>SharedLedger.Key(save,action.Player.Id,action.IntentId);
+        internal string ClaimIdentity(string player,string intent)=>SharedLedger.Key(save,player,intent);
+        private string ClaimKey(NetworkActionContext<ClaimRequest> action)=>ClaimIdentity(action.Player.Id,action.IntentId);
         private static string Fingerprint(ClaimRequest req)=>SharedLedger.Key(req.Stock,req.Generation,req.Revision.ToString(System.Globalization.CultureInfo.InvariantCulture),req.Beneficiary,SharedLedger.Json(req.Items));
         private Result<Unit> Validate(NetworkActionContext<ClaimRequest> action)
         {
@@ -51,8 +52,9 @@ namespace Aura.Core.Adventure.SharedInventory
                 Persist();
                 if(record.Kind==SharedItemKind.NativeFood)TakeReserved(record);
                 SyncStocks();
-                log("event=shared-inventory.claim id="+id+" actor="+action.Player.Id+" beneficiary="+req.Beneficiary+" admission="+record.Sequence+" stock="+record.Stock+
-                    " items="+string.Join(",",record.Entries.Select(e=>e.Item.Id+"/"+e.State)));
+                Diag.For(log, "shared-inventory.claim")?.Write(
+                    ("id", id), ("actor", action.Player.Id), ("beneficiary", req.Beneficiary),
+                    ("admission", record.Sequence), ("stock", record.Stock), ("items", string.Join(",",record.Entries.Select(e=>e.Item.Id+"/"+e.State))));
             });
             return stage.IsSuccess?Result<string>.Success(ClaimJson(record)):Result<string>.Failure(stage.Error);
         }
@@ -107,7 +109,7 @@ namespace Aura.Core.Adventure.SharedInventory
                 IDisposable? observer=null;bool terminal=false;
                 var watched=commands.ObserveNetworkResult(sent.Value,r=>{
                     if(r.Status==OperationStatus.Accepted)return;terminal=true;observer?.Dispose();
-                    if(r.Status!=OperationStatus.Committed)log("event=shared-inventory.confirm-deferred claim="+record.Id+" reason="+r.Error?.Message);
+                    if(r.Status!=OperationStatus.Committed)Diag.For(log, "shared-inventory.confirm-deferred")?.Write(("claim", record.Id), ("reason", r.Error?.Message));
                 });
                 if(watched.IsSuccess){observer=watched.Value;if(terminal)observer.Dispose();}
             }
@@ -138,10 +140,11 @@ namespace Aura.Core.Adventure.SharedInventory
                 host.Apply(entry.Item,player);proof.After=host.ReadVitals();proof.State=SharedClaimState.Delivered;
                 host.Mark(key,SharedLedger.Json(proof));
             }
-            catch(Exception ex){proof.State=SharedClaimState.NeedsReconciliation;log("event=shared-inventory.benefit-uncertain claim="+record.Id+" reason="+ex.GetBaseException().Message);}
+            catch(Exception ex){proof.State=SharedClaimState.NeedsReconciliation;Diag.For(log, "shared-inventory.benefit-uncertain")?.Write(("claim", record.Id), ("reason", ex.GetBaseException()));}
             journal.WriteProof(proof);
-            log("event=shared-inventory.native-benefit claim="+record.Id+" item="+entry.Item.Id+" player="+player+" before="+proof.Before.Health+"/"+proof.Before.Maximum+
-                " after="+proof.After?.Health+"/"+proof.After?.Maximum+" state="+proof.State);
+            Diag.For(log, "shared-inventory.native-benefit")?.Write(
+                ("claim", record.Id), ("item", entry.Item.Id), ("player", player),
+                ("before", proof.Before.Health + "/" + proof.Before.Maximum), ("after", proof.After?.Health + "/" + proof.After?.Maximum), ("state", proof.State));
             return proof;
         }
         private Result<Unit> ValidateAck(NetworkActionContext<Confirmation> action)

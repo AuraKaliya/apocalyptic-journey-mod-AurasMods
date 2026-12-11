@@ -1,0 +1,178 @@
+using System;
+using Aura.Core.Api.Diagnostics;
+using System.Collections.Generic;
+using System.Linq;
+using Aura.Core.Api.Combat.Cards;
+using Aura.Core.Api.Combat.Careers;
+using Aura.Core.Api.Companions;
+using Aura.Core.Api.Content;
+using Aura.Core.Api.Hosting;
+using Aura.Core.Api.Operations;
+using Aura.Core.Api.Presentation;
+
+namespace Terrias.Roles;
+
+internal sealed partial class LoneerMorning
+{
+    private readonly IFamiliarTrainingApi training;
+    private readonly ICombatNotationApi? notation;
+    private readonly IModuleLogger? diagnostics;
+    internal Aura.Core.Api.Capabilities.IBusinessCapabilities Capabilities { get; }
+    private LoneerMorning(IFamiliarTrainingApi training,ICombatNotationApi? notation,ICoreSession session,Aura.Core.Api.Capabilities.IBusinessCapabilities feature)
+    {
+        Capabilities=feature;
+        this.training=training;this.notation=notation;
+        var registry=session.GetService<ILogEventRegistry>();
+        var logger=session.GetService<IModuleLogger>();
+        if(registry.IsSuccess && logger.IsSuccess && registry.Value.Register(new LogEventSpec(
+            "score.progress","Terrias.Characters.Loneer",LogCategory.Business,LogLevel.Debug,
+            new[]{new LogField("position",LogFieldType.Count),new LogField("progress",LogFieldType.Count),
+                new LogField("completed",LogFieldType.Flag),new LogField("play",LogFieldType.Identifier)})).IsSuccess)
+            diagnostics=logger.Value;
+    }
+    internal const string Career="Terrias_loneer_loneer";
+    private const string Row="Terrias_terrias_",Prayer=Career+"_morning_star_prayer",Pack=Row+"cardpack_morning_star_overture";
+    private const string Light=Row+"starlight",Bless=Row+"star_blessing",Resonance=Row+"resonance",Score=Row+"star_score",
+        Clock=Row+"miracle_clock",Pouch=Row+"star_stone_pouch",Stage=Row+"star_stage",RelicPouch=Row+"relic_star_stone_pouch",
+        WitchScore=Row+"witch_star_score",Seal="启明星",Guide="指引牌",Derived="衍生牌",Vow="buff_VowPower";
+    private static readonly string[] Regular={"star_map","blank_star_score","meter_rewrite","prewritten_measure","star_orbit_transpose","rest_mark","morning_star_stage","star_score_echo",
+        "reverse_formula","morning_star_afterglow","omen_transfer","all_beings_aspect","all_beings_wish","all_beings_ferry","morning_star_elegy"};
+    private static readonly string[] Overtures={"stellar_overture_start","stellar_overture_sustain","stellar_overture_turn","stellar_overture_close"};
+    private static readonly string[] States={"star_stone_pouch","miracle_clock","starlight","star_blessing","star_score","resonance","star_stage","relic_star_stone_pouch"};
+    private static readonly string[] Blessings={"dream_talker","delirious_talker","forgotten_one","wisher","unspeakable_one","withered_one","blind_one"};
+    private static readonly string[] Relics={"black_sun_cross","timeless_clock","loneer_star_stone_pouch","fox_woman_harp","dim_star_stone"};
+    internal static Result<Unit> Register(ICoreSession session,ScopeRef runtime)
+    {
+        var directory=session.GetService<Aura.Core.Api.Capabilities.IBusinessCapabilities>();
+        if(!directory.IsSuccess)return Result<Unit>.Failure(directory.Error);
+        var feature=directory.Value.CreateFeature();
+        var published=PublishGuidance(feature);
+        if(!published.IsSuccess)return published;
+        var sdk=session.GetService<ICareerRuleApi>();if(!sdk.IsSuccess)return Result<Unit>.Failure(sdk.Error);
+        var content=session.GetService<IContentApi>();if(!content.IsSuccess)return Result<Unit>.Failure(content.Error);
+        var entries=new List<(ContentKind Kind,string File,string Id)>{(ContentKind.Career,"loneer","loneer"),(ContentKind.Role,"loneer","loneer"),
+            (ContentKind.Card,"loneer","loneer_morning_star_prayer"),(ContentKind.CardPack,"terrias","cardpack_morning_star_overture"),
+            (ContentKind.Card,"cursecard","abyss_deficit")};
+        var allCards=Regular.Concat(Overtures).Concat(new[]{"witch_star_score"}).ToArray();
+        entries.AddRange(allCards.Select(x=>(ContentKind.Card,"terrias",x)));entries.AddRange(States.Select(x=>(ContentKind.Buff,"terrias",x)));
+        entries.AddRange(Blessings.Select(x=>(ContentKind.Blessing,"terrias",x)));entries.AddRange(Relics.Select(x=>(ContentKind.Relic,"terrias",x)));
+        foreach(var e in entries)
+        {
+            var item=content.Value.RegisterContent(new ContentDefinition("Morning."+e.Kind+"."+e.Id,e.Kind,packageRow:new NativeTableRow(e.File,e.Id)));
+            if(item.IsSuccess)continue;
+            if(item.Error.Code==CoreErrorCode.SourceUnavailable)
+            {var table=content.Value.GetCardTable(new ContentQuery(runtime,ContentKind.Card));if(table.IsSuccess&&table.Value.Rows.Count==0)break;}
+            return Result<Unit>.Failure(item.Error);
+        }
+        var decl=new CareerRule(Career,"1",new[]{Prayer},allCards.Select(x=>Row+x),States.Append("star_clay_doll_trait").Select(x=>Row+x),new[]{Clock},Array.Empty<string>())
+            .WithEquipment(Blessings.Concat(Relics).Select(x=>Row+x))
+            .WithPaymentConfirmed().WithBeforeCardEffects(Pouch)
+            .WithProjectionCards(new[]{Row+"omen_transfer"},ProjectedMorning,CareerTargets.Self,CareerTargets.Selected);
+        var familiar=session.GetService<IFamiliarTrainingApi>();if(!familiar.IsSuccess)return Result<Unit>.Failure(familiar.Error);
+        var presentation=session.GetService<IPresentationApi>();
+        var registered=sdk.Value.Register(decl,new LoneerMorning(familiar.Value,presentation.IsSuccess?presentation.Value as ICombatNotationApi:null,session,feature).Callback);if(!registered.IsSuccess)return Result<Unit>.Failure(registered.Error);
+        var board=session.GetService<ICareerBoardApi>();if(!board.IsSuccess)return Result<Unit>.Failure(board.Error);
+        var party=board.Value.RegisterPartyCards(Career,"1",allCards.Select(x=>Row+x).ToArray(),PartyScore,Score);
+        return party;
+    }
+    private static void Exact(ICareerBoardTurn t,string id,int n)
+    {
+        int before=t.Buff(id);if(n<=0){if(before>0)t.RemoveBuff(id);return;}
+        if(before!=n)t.AddBuff(id,n-before);
+    }
+    private static string Short(string id)=>id.StartsWith(Row,StringComparison.Ordinal)?id.Substring(Row.Length):id;
+    private static string Pick(ICareerBoardTurn t,string channel,IEnumerable<string> choices)=>t.DrawRandom(channel,choices.Distinct(StringComparer.Ordinal).Select(s=>new RandomCandidate(s)).ToArray());
+    private void Callback(ICareerTurn raw)
+    {
+        if(raw is not ICareerBoardTurn t)return;
+        switch(t.Moment)
+        {
+            case CareerMoment.FormFirstEntered:
+                OpenMorningPassives(t);
+                break;
+            case CareerMoment.Initialized:if(t.HasCareer)t.SetCooldown(Prayer,0);break;
+            case CareerMoment.BattleOpened:
+                t.SetPricing(Price);t.SetBuffBonus(Resonance,1,1,new[]{Score});EquipmentStart(t);
+                OpenMorningPassives(t);
+                break;
+            case CareerMoment.RoundStarted:
+                if(t.HasCareer&&t.Cooldown(Prayer)>0)t.SetCooldown(Prayer,t.Cooldown(Prayer)-1);
+                TickClock(t);
+                t.SetBattleValue("OneCost",0);EquipmentRound(t);
+                string prelude=t.ReadText("伏谱");t.WriteText("伏谱","");
+                foreach(char note in prelude)t.Give(NoteCard(note));break;
+            case CareerMoment.RoundEnded:EquipmentEnd(t);break;
+            case CareerMoment.RoundDrawn:if(t.OwnsRelic(Row+"black_sun_cross"))t.AddBuff(Vow,Curses(t,true).Length);break;
+            case CareerMoment.AppliedBuff:EquipmentBuff(t);break;
+            case CareerMoment.BuffApplied:
+                if(t.Definition==Pouch)RestoreMorningCap(t,Pouch,PrayerPouchCap);
+                if(t.Definition==Clock)ClockGranted(t);
+                if(t.Definition==Row+"star_clay_doll_trait")Exact(t,Row+"star_clay_body",1);
+                break;
+            case CareerMoment.ActionCommitted:
+                if(t is ICareerOriginalPlayerAction {FirstCommittedAction:true})FirstActionResource(t);
+                if(t.HasBuff(Row+"star_clay_doll_trait"))Starlight(t,1);
+                break;
+            case CareerMoment.BuffCleared:
+                if(t.Definition==Score){t.WriteText("星谱","");t.WriteText("谱句","");}
+                if(t.Definition==Clock){t.SetBattleValue(ClockLevel,0);t.WriteText("时钟","");}
+                break;
+            case CareerMoment.BuffChanged:
+                if(t.Definition==Clock&&t.ReadBattleValue(ClockTickInProgress)==0)ObserveClock(t);
+                break;
+            case CareerMoment.CardPrepared:
+                if(t.Definition==Row+"omen_transfer"||t.Definition==Row+"reverse_formula")t.SetUsable(Curses(t,true).Any());
+                if(t.Definition==NoteCard('C'))t.SetDamageDisplay(10+t.BuffKinds(CareerTargets.Self)+t.BuffKinds(CareerTargets.Selected));break;
+            case CareerMoment.Skill:
+                if(t.Definition==Prayer&&t.HasCareer)UsePrayer(t);
+                break;
+            case CareerMoment.PaymentConfirmed:Paid(t);break;
+            case CareerMoment.BeforeCardEffects:
+                if(t.HasBuff(Pouch))DrawCareerStone(t);
+                break;
+            case CareerMoment.Card:Play(t);break;
+            case CareerMoment.ActionStarted:EquipmentAction(t);break;
+            case CareerMoment.ActionResolved:
+                if(t.ReadText("Bless/"+t.PlayId)=="1"){t.WriteText("Bless/"+t.PlayId,"");t.Give(NoteCard(Pick(t,"Overture",new[]{"S","U","T"})[0]));}
+                if(t.CardTags.Contains(Seal)&&!IsOverture(t.Definition)&&t.Debit>0)t.AddBuff(Bless,t.Debit);
+                if(t.Debit==1)t.SetBattleValue("OneCost",t.ReadBattleValue("OneCost")+1);
+                if(IsOverture(t.Definition)&&t.Buff(Stage)>0)t.Draw(t.Buff(Stage));
+                if(t.HasBuff(RelicPouch))DrawRelicStone(t);
+                break;
+        }
+    }
+    private static bool IsOverture(string id)=>Overtures.Contains(Short(id));
+    private static void Paid(ICareerBoardTurn t)
+    {
+        var fee=t.AppliedPrices.FirstOrDefault(s=>s.Target==CostTarget.Debit&&s.LocalId.StartsWith("Morning.Pay.",StringComparison.Ordinal));
+        if(fee==null)return;
+        string[] parts=fee.LocalId.Split('.');
+        if(parts[2]=="Bless"&&t.Buff(Bless)>0)
+        {Exact(t,Bless,t.Buff(Bless)-1);t.WriteText("Bless/"+t.PlayId,"1");}
+        else if(parts[2]=="Resonance"&&int.TryParse(parts[3],out int n))Exact(t,Resonance,Math.Max(0,t.Buff(Resonance)-n));
+    }
+    private static IReadOnlyList<CostModifierSpec> Price(CareerPriceQuery q)
+    {
+        if(IsOverture(q.Definition))return Array.Empty<CostModifierSpec>();
+        q.Buffs.TryGetValue(Bless,out int blessing);q.Buffs.TryGetValue(Resonance,out int resonance);
+        if(blessing==0&&resonance<=0)return Array.Empty<CostModifierSpec>();
+        int threshold=q.Cost.Threshold,debit=q.Cost.Debit,spent=Math.Min(resonance,debit);
+        string name;
+        if(blessing>0){threshold=threshold/2+threshold%2;debit=debit/2+debit%2;name="Bless";}
+        else{if(spent==0)return Array.Empty<CostModifierSpec>();threshold=Math.Max(0,threshold-spent);debit-=spent;name="Resonance."+spent;}
+        return new[]{new CostModifierSpec("Morning.Threshold."+name,CostLifetime.Battle,CostTarget.Threshold,CostSelector.BattleInstance,q.Cost.InstanceId,fixedValue:threshold,priority:100),
+            new CostModifierSpec("Morning.Pay."+name,CostLifetime.Battle,CostTarget.Debit,CostSelector.BattleInstance,q.Cost.InstanceId,fixedValue:debit,priority:100)};
+    }
+    private void Starlight(ICareerBoardTurn t,int gain,IReadOnlyList<FamiliarRunEffect>? known=null,CycleBody? original=null)
+    {
+        if(gain<=0)return;int before=t.Buff(Light);long total=(long)before+gain;
+        int blessings=(int)(total/10-before/10),closings=(int)(total/30);
+        if(closings>0)original??=new CycleBody(t);
+        Exact(t,Light,(int)(total%30));if(blessings>0)t.AddBuff(Bless,blessings);
+        for(int i=0;i<closings;i++)t.Give(NoteCard('C'));
+        if(closings==0)return;
+        void Apply(ICareerBoardTurn next,IReadOnlyList<FamiliarRunEffect> effects)
+        {for(int i=0;i<closings;i++)ApplyStarlightCycle(next,original!,effects);}
+        if(known!=null)Apply(t,known);else WithOriginalEffects(t,"FamiliarStarlightCycle",Apply);
+    }
+}

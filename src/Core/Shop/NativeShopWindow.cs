@@ -196,9 +196,7 @@ namespace Aura.Core.Shop
             var card=Cards().SingleOrDefault(c=>c.InstanceID==target);
             if(card==null)return new NativeTrade(false,"The target has left the eligible card zones.");
             var row=(ShopItem)line.Subject;var data=row.dataConfig;var role=RoleTable.Instance;
-            string tag=data.Vars["Tag"].Replace(" ","");string old=card.Vars["Tag"];
-            role.enchasedDict.Add(card.InstanceID,data);card.Vars["Tag"]=old+","+tag;
-            data.scriptExecutor.RunScript("LoadScript");
+            NativeEnchantmentBindings.Purchase(role,card,data);
             if(Ui.SellCardPrefab!=null)foreach(var item in Ui.SellCardPrefab.transform.parent.GetComponentsInChildren<SellItem>())item.CheckEnch();
             int beforeDebit=account.Money;account.Charge(price);UObject.Destroy(row.gameObject);
             return new NativeTrade(true,"",data.InstanceID).WithSettlement(beforeDebit-account.Money);

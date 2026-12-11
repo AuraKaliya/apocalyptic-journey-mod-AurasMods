@@ -172,7 +172,7 @@ internal sealed partial class CompanionProjectionService
             if(used<=0)return Fail<CompanionAscensionQuote>(CoreErrorCode.Conflict,"原个体已达到最高星级。");
             var after=goal.Value.Value+used;string signature=Hash(actor.LocalPlayer.Id,collection,rule,holder.Signature,run.Value??"",target,Invariant(d.Revision),
                 goal.Value.Species,Invariant(goal.Value.IndividualRevision.Value),string.Join("/",donors.Select(v=>v.Individual)),Invariant(offered),Invariant(after));
-            return Result<CompanionAscensionQuote>.Success(new CompanionAscensionQuote(collection,goal.Value,donors,offered,used,after,RankOf(policy,after),signature));
+            return Result<CompanionAscensionQuote>.Success(new CompanionAscensionQuote(collection,goal.Value,donors,offered,used,after,RankOf(policy,after),signature){NewPointBudget=Budget(policy,after)});
         }
         public Result<CompanionAscensionQuote> PreviewAscension(string collection,string rule,string target,IReadOnlyList<string> donorIndividuals)=>
             Read(collection,d=>RankQuote(collection,rule,target,donorIndividuals,d));

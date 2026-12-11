@@ -15,6 +15,10 @@ public sealed class AdventureAssetChange
 }
 public sealed class AdventureJournalEntry
 {
+    public string BattleId {get;internal set;}="";
+    public int? Wallet {get;internal set;}
+    public int? DeckSize {get;internal set;}
+    public int? EquippedRelics {get;internal set;}
     public long Order {get;internal set;}
     public string Session {get;internal set;}="";
     public long ActiveMilliseconds {get;internal set;}

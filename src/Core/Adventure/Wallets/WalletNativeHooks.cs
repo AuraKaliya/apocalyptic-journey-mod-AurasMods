@@ -83,7 +83,7 @@ namespace Aura.Core.Adventure.Wallets
                 instance.Patch(AccessTools.Method(typeof(GameSaveManager),"UpdateRoles"),prefix:protect);
                 hooks=instance;native=this;WalletGoldCapture.Available=true;
             }
-            catch(Exception e){instance.UnpatchAll(PatchId);log("event=wallet.native-unavailable reason="+e.GetBaseException().Message);}
+            catch(Exception e){instance.UnpatchAll(PatchId);Diag.For(log, "wallet.native-unavailable")?.Write(("reason", e.GetBaseException()));}
         }
         private static void EnterSender(NetworkConnectionToClient __2,ref string? __state)
         {__state=sender;sender=__2?.identity?.GetComponent<PlayerManager>()?.PlayerId??"";}

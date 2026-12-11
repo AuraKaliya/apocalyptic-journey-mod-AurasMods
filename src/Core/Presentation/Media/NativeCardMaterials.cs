@@ -120,7 +120,7 @@ internal sealed partial class NativeMediaSignals
         if(image==null&&style.Layer==CardMaterialLayer.Frame)image=ResourceLoader.Load<Sprite>("Icon/CardTemplate/NewTemplate/铜卡");
         if(image==null)return null;
         if(!MakeCardMaterial(scope,subject,asset,style,false,image.texture,effect.texture,out var use,out var reason))
-        {if(owned!=null)UnityEngine.Object.Destroy(owned);log("event=presentation.card-material-preview-unavailable reason="+reason);return null;}
+        {if(owned!=null)UnityEngine.Object.Destroy(owned);Diag.For(log, "presentation.card-material-preview-unavailable")?.Write(("reason", reason));return null;}
         use.Graphic=picture;use.Original=picture.material;picture.sprite=image;picture.material=use.Owned;
         return ()=>{ReleaseCardMaterial(use);if(owned!=null)UnityEngine.Object.Destroy(owned);};
     }
@@ -141,7 +141,7 @@ internal sealed partial class NativeMediaSignals
             var effect=ok?player.SpriteFor(asset)?.texture:null;
             if(texture==null||effect==null){finished(false);return;}
             if(!MakeCardMaterial(b.Scope,b.Subject,asset,plan,mesh,texture,effect,out var use,out var reason))
-            {log("event=presentation.card-material-unavailable selection="+asset.Id+" reason="+reason);finished(false);return;}
+            {Diag.For(log, "presentation.card-material-unavailable")?.Write(("selection", asset.Id), ("reason", reason));finished(false);return;}
             use.Original=original;use.Mesh=renderer;use.Graphic=image;
             if(mesh)
             {

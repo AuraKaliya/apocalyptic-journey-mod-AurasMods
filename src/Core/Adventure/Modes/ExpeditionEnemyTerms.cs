@@ -82,7 +82,7 @@ namespace Aura.Core.Adventure.Modes
             ExpeditionTableEntry? Entry(DataType type,string id,int amount=1,int weight=1)
             {
                 try{return new ExpeditionTableEntry{Id=id,Amount=amount,Weight=weight,Source=ObservedEnemySource(type,id)};}
-                catch(Exception){World.Log("event=mode.expedition-source-missing type="+type+" id="+id);return null;}
+                catch(Exception){Diag.For(World.Log, "mode.expedition-source-missing")?.Write(("type", type), ("id", id));return null;}
             }
             ExpeditionTableEntry[] Buffs(IEnumerable<ExpeditionBuff> pool)=>pool.Select(p=>Entry(DataType.Buff,p.Definition,p.Amount,p.Weight)).OfType<ExpeditionTableEntry>().ToArray();
             var frozen=new ExpeditionEnemyTerms{Pressure=Entry(DataType.Buff,enemy.PressureBuff),Turn=Buffs(enemy.TurnPool),Evolution=Buffs(enemy.EvolutionPool)};
@@ -91,7 +91,7 @@ namespace Aura.Core.Adventure.Modes
             frozen.Programs=enemy.EncounterPrograms.Where(p=>ExpeditionEnemyTerms.Dependencies(p).All(dependencies.ContainsKey)).ToArray();
             frozen.ProgramBuffs=frozen.Programs.SelectMany(ExpeditionEnemyTerms.Dependencies).Distinct(StringComparer.Ordinal)
                 .OrderBy(id=>id,StringComparer.Ordinal).Select(id=>dependencies[id]).ToArray();
-            foreach(var p in enemy.EncounterPrograms.Except(frozen.Programs))World.Log("event=mode.expedition-program-unavailable trait="+p.Trait);
+            foreach(var p in enemy.EncounterPrograms.Except(frozen.Programs))Diag.For(World.Log, "mode.expedition-program-unavailable")?.Write(("trait", p.Trait));
             var original=new List<ExpeditionTableEntry>();
             if(enemy.ReinforceEndless&&node.Floor>=rules.EndlessFloor)
             {
@@ -99,7 +99,7 @@ namespace Aura.Core.Adventure.Modes
                 {
                     var pool=ids.Select(id=>Entry(DataType.Enemy,id)).OfType<ExpeditionTableEntry>().ToArray();
                     if(pool.Length!=0)original.Add(ExpeditionEnemyTerms.Pick(pool,node.Run+"/"+node.Floor+"/"+node.Position+"/"+node.Destination+"/"+salt));
-                    else World.Log("event=mode.expedition-reinforcement-unavailable pool="+salt);
+                    else Diag.For(World.Log, "mode.expedition-reinforcement-unavailable")?.Write(("pool", salt));
                 }
                 if(node.Boss)Roll(rules.LateBossEnemies,"special");
                 Roll(rules.EarlyBossEnemies,"normal");

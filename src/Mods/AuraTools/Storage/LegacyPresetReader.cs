@@ -48,7 +48,7 @@ internal sealed class LegacyPresetReader
         ["presentation.card-use-audio"]=(1,"Core/Media.CardSound.Enabled"),["presentation.pixel-emoji"]=(1,"Core/ShowWorkshopEmoji"),
         ["presentation.skill-cg"]=(10,"Core/Media.SkillScene.Enabled"),["presentation.card-use-cg"]=(1,"Core/Media.CardScene.Enabled"),
         ["presentation.event-cg"]=(3,"Core/Media.EventScene.Enabled"),["records.damage-statistics"]=(1,"AuraTools/Tools.Statistics"),
-        ["records.battle-replay"]=(1,"Core/Records.NativeScene"),["multiplayer.mod-sync"]=(1,""),
+        ["records.battle-replay"]=(1,""),["multiplayer.mod-sync"]=(1,""),
         ["system.file-logging"]=(5,"Core/Diagnostics.Enabled"),["system.preset-library"]=(1,"AuraTools/Tools.Presets"),
         ["system.mod-health"]=(1,"AuraTools/Tools.Health"),["multiplayer.lobby-status"]=(1,"AuraTools/Tools.LobbyHealth"),
         ["records.adventure-archive"]=(1,"Core/Records.PersonalJournal")

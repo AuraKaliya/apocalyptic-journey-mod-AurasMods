@@ -60,7 +60,7 @@ namespace Aura.Core.Companions.Collection
             if(replicaJobs.TryGetValue(fact.Target,out var existing))
             {
                 if(CaptureLedger.Json(existing.Fact)!=CaptureLedger.Json(fact))
-                {log("event=capture.replica-conflict target="+fact.Target);return;}
+                {Diag.For(log, "capture.replica-conflict")?.Write(("target", fact.Target));return;}
                 if(!scope.HasValue||scope.Equals(existing.Scope)||existing.Scope is ScopeRef prior&&scopes.IsLive(prior))return;
             }
             replicaJobs[fact.Target]=new ReplicaJob(fact,network.CurrentMembership.LocalMember,scope);
@@ -77,14 +77,15 @@ namespace Aura.Core.Companions.Collection
                 // Runtime publishes recent retirements even on the map after a restart.
                 // An actual later battle projection creates a new, independently checked job.
                 job.State="Historical";
-                log("event=capture.replica-history receipt="+job.Fact.Receipt+" battle="+prior.LocalBattle+
-                    " generation="+prior.Generation+" state="+prior.State);
+                Diag.For(log, "capture.replica-history")?.Write(
+                    ("receipt", job.Fact.Receipt), ("battle", prior.LocalBattle), ("generation", prior.Generation),
+                    ("state", prior.State));
                 return false;
             }
             catch(Exception ex)
             {
                 string why=ex.GetBaseException().Message;
-                if(job.Reason!=why)log("event=capture.replica-evidence-deferred target="+job.Fact.Target+" reason="+why);
+                if(job.Reason!=why)Diag.For(log, "capture.replica-evidence-deferred")?.Write(("target", job.Fact.Target), ("reason", why));
                 job.Reason=why;return false;
             }
         }
@@ -93,7 +94,9 @@ namespace Aura.Core.Companions.Collection
             if(job.State==state&&job.Reason==why&&job.Generation==generation)return;
             var entry=new ReplicaEvidence{Original=job.Fact,Player=job.Player,LocalBattle=job.Scope?.InstanceId??"",Generation=generation,State=state,Reason=why};
             ledger.RecordReplica(entry);job.State=state;job.Reason=why;job.Generation=generation;
-            log("event=capture.replica-retirement receipt="+job.Fact.Receipt+" target="+job.Fact.Target+" battle="+entry.LocalBattle+" generation="+generation+" state="+state+" reason="+why);
+            Diag.For(log, "capture.replica-retirement")?.Write(
+                ("receipt", job.Fact.Receipt), ("target", job.Fact.Target), ("battle", entry.LocalBattle),
+                ("generation", generation), ("state", state), ("reason", why));
         }
         private void ProcessReplicaRetirements(ScopeRef? battle)
         {
@@ -132,10 +135,10 @@ namespace Aura.Core.Companions.Collection
         private void CloseReplica(ReplicaJob job)
         {
             if(!job.Scope.HasValue||job.State is "Applied" or "OriginalGone" or "ScopeClosed" or "Historical")return;
-            if(!scopes.ProfileReady||scopes.LocalPlayer.Id!=job.Player){log("event=capture.replica-scope-closed receipt="+job.Fact.Receipt+" reason=OriginalOwnerUnavailable");return;}
+            if(!scopes.ProfileReady||scopes.LocalPlayer.Id!=job.Player){Diag.For(log, "capture.replica-scope-closed")?.Write(("receipt", job.Fact.Receipt), ("reason", "OriginalOwnerUnavailable"));return;}
             if(!NeedsReplicaWork(job))return;
             try{Record(job,"ScopeClosed","The original local battle ended before complete replica cleanup could be verified.",job.Generation);}
-            catch(Exception ex){log("event=capture.replica-evidence-deferred target="+job.Fact.Target+" reason="+ex.GetBaseException().Message);}
+            catch(Exception ex){Diag.For(log, "capture.replica-evidence-deferred")?.Write(("target", job.Fact.Target), ("reason", ex.GetBaseException()));}
         }
     }
 }

@@ -84,11 +84,13 @@ namespace Aura.Core.Adventure.Modes
         private void ApplyEnemyBuff(EnemyLease lease,ExpeditionTableEntry entry,int amount)
         {
             if(!BodyAlive(lease)||amount<=0)return;
-            if(!SameEnemySource(DataType.Buff,entry)){World.Log("event=mode.expedition-buff-unavailable id="+entry.Id);return;}
+            if(!SameEnemySource(DataType.Buff,entry)){Diag.For(World.Log, "mode.expedition-buff-unavailable")?.Write(("id", entry.Id));return;}
             int before=lease.Status.GetBuff(entry.Id)?.buffConfig.Level??0;
             lease.Status.AddBuff(entry.Id,amount);
             int after=lease.Status.GetBuff(entry.Id)?.buffConfig.Level??0;
-            World.Log("event=mode.expedition-buff unit="+lease.Status.InstanceId+" buff="+entry.Id+" requested="+amount+" before="+before+" after="+after);
+            Diag.For(World.Log, "mode.expedition-buff")?.Write(
+                ("unit", lease.Status.InstanceId), ("buff", entry.Id), ("requested", amount),
+                ("before", before), ("after", after));
         }
         private static void ExpeditionEnemyAdded(EnemyManager __instance,string __result)
         {
@@ -144,7 +146,7 @@ namespace Aura.Core.Adventure.Modes
                     enemies.enemyList.Count!=issued.Base+index+1||!ReferenceEquals(enemies.enemyList[issued.Base+index],original)||
                     NativeRowDigest(original.dataConfig)!=originals.NativeRows[index]||original.dataConfig.data["Id"]!=entry.Id)
                     throw new RosterFault("增援原件没有注册到所批准的宿主位置　"+entry.Id);
-                issued.Instances.Add(actual);World.Log("event=mode.expedition-spawn id="+entry.Id+" unit="+actual);
+                issued.Instances.Add(actual);Diag.For(World.Log, "mode.expedition-spawn")?.Write(("id", entry.Id), ("unit", actual));
             }
             CheckOriginalRoster(originals);issued.Complete=true;
         }
@@ -192,7 +194,7 @@ namespace Aura.Core.Adventure.Modes
                     var originalBuffs=source.Terms.ProgramBuffs.Where(b=>deps.Contains(b.Id)).ToArray();
                     bool SourcesReady()=>originalBuffs.All(b=>h.SameEnemySource(DataType.Buff,b));
                     if(!SourcesReady())
-                    {h.World.Log("event=mode.expedition-program-unavailable trait="+program.Trait);continue;}
+                    {Diag.For(h.World.Log, "mode.expedition-program-unavailable")?.Write(("trait", program.Trait));continue;}
                     if(source.Status.MirrorSc is ScriptExecutor e&&ReferenceEquals(e.Self,source.Status))
                         Execute(e,program.StartRound,()=>h.CanRunEnemyAction(source)&&ReferenceEquals(e.Self,source.Status)&&SourcesReady());
                 }

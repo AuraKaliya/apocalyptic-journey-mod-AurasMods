@@ -4,6 +4,8 @@ using Aura.Core.Api.Companions;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Operations;
 using Aura.Core.Companions.Collection;
+using Aura.Core.Companions;
+using Newtonsoft.Json.Linq;
 using Aura.Core.Hosting.Modules;
 using Aura.Core.State.Files;
 using Aura.Core.State.Transactions;
@@ -64,8 +66,62 @@ namespace Aura.Stage08.Tests
                 settled.Revision.Value==held.Revision.Value+1&&file.ReadDevelopment(book,doc=>doc.Settled(next.Individual)).IsSuccess&&
                 Take(view.GetCaptureEvidence(book,order.Id)).FileRevision.Equals(received.FileRevision),
                 "the original world confirmation settles exactly once into the first carry slot and unlocks the same individual");
+            ArchiveChanges(nextScopes,newOps,reopened,owner);
             reopened.Close();inspector.Close();
             ReplicaReceipts(root);
+        }
+
+        private static void ArchiveChanges(ScopeCatalog scopes,OperationCoordinator ops,CompanionCollectionService service,OwnerRef player)
+        {
+            scopes.ProfileReady=true;
+            var actor=new SessionAccess(scopes,"AtlasA","Archive",Console.WriteLine);
+            var collection=service.Bind(actor);
+            string book=Take(collection.RegisterCollection(new CompanionCollectionDefinition("Archive",6,6))).Collection;
+            var file=Take(service.RosterFile(player));
+            var first=Take(file.ChangeDevelopment(book,"AtlasA","Archive","target","wish-target",new JArray(),d=>
+                Result<(string,long,long)>.Success(("target",d.Revision,d.Revision+1))));
+            Check(first.FileRevision.Value==1,"first wish selection can initialize an empty personal store at revision zero");
+            string save=CaptureLedger.Key("archive","save");
+            string Add(string token)
+            {
+                string target="room/"+token;
+                var r=Take(service.Reserve(player,book,token,target,"AtlasA/Fox",Take(collection.GetCollection(book)).Revision));
+                var order=new CaptureOrder{Id=token,Player=player.Id,Collection=book,Target=target,Individual=r.Individual,
+                    Species="AtlasA/Fox",Save=save,CarryCapacity=6,Work="individual",Passed=true};
+                Take(service.PrepareIndividual(player,order));order.Work="settle";order.Retired=true;
+                Take(service.CompleteSettlement(player,order));return r.Individual;
+            }
+            string a=Add("one"),b=Add("two");
+            var world=new CompanionProjectionService(scopes,ops,_=>throw new InvalidOperationException());
+            typeof(CompanionProjectionService).GetField("collections",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance)!.SetValue(world,service);
+            var dev=world.BindDevelopment(actor);var gear=(IEquipmentChangeApi)dev;
+            string deploy=Take(dev.RegisterRule(new CompanionRule("Deploy",book,"Deployment",CompanionRuleKind.Deployment,
+                new CompanionAttributes(health:10),species:"*",partnerDefinition:"Fox"))).Id;
+            string Equip(string target,string key,int hp)
+            {
+                var rule=Take(dev.RegisterRule(new CompanionRule(key,book,key,CompanionRuleKind.Equipment,new CompanionAttributes(health:hp),slot:"flower")));
+                string id=Take(dev.GrantEquipment(book,rule.Id,"grant"+key)).Item;
+                Take(dev.Equip(book,target,Take(collection.GetIndividual(book,target)).Revision,id,"equip"+key));return id;
+            }
+            string left=Equip(a,"First",2),right=Equip(b,"Second",8);
+            var swap=Take(gear.PreviewEquipment(book,deploy,a,right,true));
+            var transfer=Take(gear.PreviewEquipment(book,deploy,a,right));
+            Check(swap.After.Attributes.Health==18&&swap.SourceAfter!.Attributes.Health==12&&transfer.SourceAfter!.Attributes.Health==10&&
+                Take(gear.PreviewUnequipped(book,deploy,a)).Attributes.Health==10&&Take(dev.PreviewLoadout(book,a,deploy)).Attributes.Health==12,
+                "swap and transfer quote both wearers using deployment rules without writing");
+            var paid=Take(gear.AcceptEquipment(swap,"swap"));
+            Check(Take(gear.AcceptEquipment(swap,"swap")).FileRevision.Equals(paid.FileRevision)&&!gear.AcceptEquipment(transfer,"stale").IsSuccess&&
+                Take(dev.PreviewLoadout(book,a,deploy)).Equipment["flower"]==right&&Take(dev.PreviewLoadout(book,b,deploy)).Equipment["flower"]==left,
+                "swap commits both wearers once and rejects stale transfer");
+            Check(Take(file.ReadDevelopment(book,d=>{
+                string other=CaptureLedger.Key("legacy","save");d.Body["defaultActive"]=a;
+                bool inherited=CaptureCollectionFile.Selected(d,6,other)==a;
+                CaptureCollectionFile.Roster(d.Body,6,null)[0]=JValue.CreateNull();
+                d.Party[other]=JValue.CreateNull();
+                return Result<bool>.Success(inherited&&CaptureCollectionFile.Selected(d,6,other)==null&&
+                    (string?)CaptureCollectionFile.Roster(d.Body,6,other)[0]==a);
+            })),"legacy lead, explicit clearing and independent run slots agree");
+            actor.Close();
         }
 
         private static void ReplicaReceipts(string root)

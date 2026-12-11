@@ -43,7 +43,7 @@ namespace Aura.Core.Presentation.Media
                 if(status==job.Status&&selected==job.Selected&&released==job.Released&&final){Dispose();return;}
                 if(status==job.Status&&selected==job.Selected&&released==job.Released)return;
                 status=job.Status;selected=job.Selected;released=job.Released;
-                try{using(ExecutionGuard.Restrict(actor))callback(job.Read());}catch(Exception ex){world.log("event=presentation.listener-failed reason="+ex.GetBaseException().Message);}
+                try{using(ExecutionGuard.Restrict(actor))callback(job.Read());}catch(Exception ex){Diag.For(world.log, "presentation.listener-failed")?.Write(("reason", ex.GetBaseException()));}
                 if(final)Dispose();
             }
             public void Dispose(){if(disposed)return;disposed=true;world.watchers.Remove(this);actor.RemoveCleanup(Dispose);}
@@ -61,7 +61,7 @@ namespace Aura.Core.Presentation.Media
                 if(disposed)return;
                 if(!actor.IsActive||!actor.HasLocalPlayer||actor.LocalPlayer.Id!=player){Dispose();return;}
                 var rows=api.GetRecent(Scope);if(!rows.IsSuccess){Dispose();return;}
-                try{using(ExecutionGuard.Restrict(actor))listener(rows.Value);}catch(Exception e){world.log("event=presentation.listener-failed reason="+e.GetBaseException().Message);}
+                try{using(ExecutionGuard.Restrict(actor))listener(rows.Value);}catch(Exception e){Diag.For(world.log, "presentation.listener-failed")?.Write(("reason", e.GetBaseException()));}
             }
             public void Dispose(){if(disposed)return;disposed=true;world.recentWatchers.Remove(this);actor.RemoveCleanup(Dispose);}
         }
@@ -189,7 +189,7 @@ namespace Aura.Core.Presentation.Media
                 },ok=>Ended(j,ok)))
                 {Ended(j,false);return;}
             }
-            catch(Exception ex){log("event=presentation.play-failed id="+j.Id+" reason="+ex.GetBaseException().Message);Ended(j,false);}
+            catch(Exception ex){Diag.For(log, "presentation.play-failed")?.Write(("id", j.Id), ("reason", ex.GetBaseException()));Ended(j,false);}
         }
         private void Ended(Playback j,bool ok)
         {
@@ -229,8 +229,11 @@ namespace Aura.Core.Presentation.Media
         {
             recentChanged.Add(j.Scope);
             var selected=j.Selected<0?null:j.Candidates[j.Selected];
-            log("event=presentation."+name+" id="+j.Id+" scope="+j.Scope.InstanceId+" owner="+j.Owner+" op="+j.Request.Operation+" step="+j.Request.Step+
-                " status="+j.Status+" option="+(selected?.Id??"-")+" version="+(selected?.Version??"-")+" sha256="+(selected?.Digest??"-")+" release="+j.Released);
+            Diag.For(log, "presentation." + name)?.Write(
+                ("id", j.Id), ("scope", j.Scope.InstanceId), ("owner", j.Owner),
+                ("operation", j.Request.Operation), ("step", j.Request.Step), ("status", j.Status),
+                ("option", (selected?.Id??"-")), ("version", (selected?.Version??"-")), ("sha256", (selected?.Digest??"-")),
+                ("release", j.Released));
         }
         private void ReplyToHost(Playback job,string state,bool[]? flags,double position=0,double duration=0,bool paused=false)
         {

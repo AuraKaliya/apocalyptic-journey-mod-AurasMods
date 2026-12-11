@@ -167,7 +167,7 @@ internal sealed partial class CareerRuleService
                 if(reply.IsSuccess&&reply.Value.Status==OperationStatus.Committed){pendingForms.Remove(p);continue;}
                 if(reply.IsSuccess&&reply.Value.Status!=OperationStatus.Accepted)
                 {
-                    if(reply.Value.Error?.Code!=CoreErrorCode.SourceUnavailable){pendingForms.Remove(p);log("event=career.form-rejected player="+row.Player+" play="+row.Action+" reason="+reply.Value.Error?.Message);continue;}
+                    if(reply.Value.Error?.Code!=CoreErrorCode.SourceUnavailable){pendingForms.Remove(p);Diag.For(log, "career.form-rejected")?.Write(("player", row.Player), ("play", row.Action), ("reason", reply.Value.Error?.Message));continue;}
                     p.Ticket=null;
                 }
                 else continue;
@@ -249,7 +249,7 @@ internal sealed partial class CareerRuleService
         host.formRoleReset++;host.usedFormSkills.Clear();
         var f=host.personalForm;if(f==null||!ReferenceEquals(f.Role,__instance))return;
         try{host.RestorePersonalForm(f,false);}
-        catch(Exception error){host.log("event=career.form-release-before-reset reason="+error.GetBaseException().Message);}
+        catch(Exception error){Diag.For(host.log, "career.form-release-before-reset")?.Write(("reason", error.GetBaseException()));}
     }
     private static bool SerializeOriginalRole(object __instance,object __0,ref object __result)
     {

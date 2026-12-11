@@ -112,7 +112,7 @@ namespace Aura.Core.Combat.Careers
 
         private sealed partial class Turn
         {
-            private string? frozenTradeAction,frozenTradePhysical;
+            internal string? frozenTradeAction,frozenTradePhysical;
             public Result<Unit> SettleGold(string localId,Action<ICareerTradeTurn,CareerGoldChange> after)
             {
                 Check();
@@ -183,7 +183,7 @@ namespace Aura.Core.Combat.Careers
                         if(receipt.Value.State==CardWalletStatus.Completed)
                         {
                             tradeWait.Remove(q.Id);
-                            if(!row.Original()){log("event=career.trade-followup-cancelled id="+q.Id+" reason=original-battle-ended");continue;}
+                            if(!row.Original()){Diag.For(log, "career.trade-followup-cancelled")?.Write(("id", q.Id), ("reason", "original-battle-ended"));continue;}
                             row.Apply(new CareerGoldChange(q.Id,q.Amount,receipt.Value.Before,receipt.Value.After,q.Balance,q.Credit));
                         }
                         else if(receipt.Value.State==CardWalletStatus.Cancelled)
@@ -195,7 +195,7 @@ namespace Aura.Core.Combat.Careers
                         row.Freeze();row.Frozen=true;
                         if((long)q.Before+q.Amount<0){tradeWait.Remove(q.Id);UIManager.Instance?.ShowTip("原出牌的钱包余额不足。");continue;}
                     }
-                    if(!row.Original()||!row.Ready()){tradeWait.Remove(q.Id);log("event=career.trade-cancelled id="+q.Id+" reason=original-input-changed");UIManager.Instance?.ShowTip("原付款所需的战斗状态已改变。");continue;}
+                    if(!row.Original()||!row.Ready()){tradeWait.Remove(q.Id);Diag.For(log, "career.trade-cancelled")?.Write(("id", q.Id), ("reason", "original-input-changed"));UIManager.Instance?.ShowTip("原付款所需的战斗状态已改变。");continue;}
                     double now=UnityEngine.Time.realtimeSinceStartupAsDouble;
                     if(now<row.Retry)continue;row.Retry=now+0.4;
                     string intent="trade/"+q.Id+"/"+row.Attempt.ToString(CultureInfo.InvariantCulture);
@@ -217,13 +217,13 @@ namespace Aura.Core.Combat.Careers
                     var sent=commands.SubmitNetworkAction(new NetworkActionRequest<TradeQuote>(system.Provider.Value+"/OriginalCareerTrade",1,row.Battle,intent,q));
                     if(sent.IsSuccess)row.Ticket=sent.Value;
                 }
-                catch(Exception error){log("event=career.trade-needs-reconciliation id="+q.Id+" reason="+error.GetBaseException().Message);}
+                catch(Exception error){Diag.For(log, "career.trade-needs-reconciliation")?.Write(("id", q.Id), ("reason", error.GetBaseException()));}
             }
         }
         private void ReleaseGoldTrades(ScopeRef scope)
         {
             foreach(var row in tradeWait.Values.Where(v=>v.Battle.Equals(scope)).ToArray())
-            {tradeWait.Remove(row.Quote.Id);log("event=career.trade-followup-cancelled id="+row.Quote.Id+" reason=original-battle-closed");}
+            {tradeWait.Remove(row.Quote.Id);Diag.For(log, "career.trade-followup-cancelled")?.Write(("id", row.Quote.Id), ("reason", "original-battle-closed"));}
             originalTrades.RemoveWhere(v=>v.Battle.Equals(scope));
             foreach(var key in priorTrades.Keys.Where(k=>k.Battle.Equals(scope)).ToArray())priorTrades.Remove(key);
             foreach(var key in paidTrades.Keys.Where(k=>k.Battle.Equals(scope)).ToArray())paidTrades.Remove(key);
