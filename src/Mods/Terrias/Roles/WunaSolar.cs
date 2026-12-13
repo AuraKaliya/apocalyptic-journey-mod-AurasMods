@@ -50,11 +50,11 @@ internal static partial class WunaSolar
             }
             return Result<Unit>.Failure(known.Error);
         }
-        var rule=new CareerRule(Role,"6",new[]{Prayer,Requiem},new[]{Token}.Concat(SolarCards.Concat(AdvancedCards).Concat(FieldCards).Select(x=>Solar+x)),
+        var rule=new CareerRule(Role,"7",new[]{Prayer,Requiem},new[]{Token}.Concat(SolarCards.Concat(AdvancedCards).Concat(FieldCards).Select(x=>Solar+x)),
             SolarBuffs.Select(x=>Solar+x).Concat(new[]{Cycle,Canopy}),new[]{Ember,Burn,Crown},new[]{"Burnout","白曜"},Prayer,5,new[]{"白曜"},
-            new[]{new LegacyCareerCounter("Ember","Terrias.Ember.Versioned.","Level",new[]{"TerriasPersistentEmber","TerriasWunaPersistentEmber"},"TerriasWunaPersistentEmber",0,99)})
+            new[]{new LegacyCareerCounter("Ember","Terrias.Ember.Versioned.","Level",new[]{"TerriasPersistentEmber","TerriasWunaPersistentEmber"},"TerriasWunaPersistentEmber",0,int.MaxValue)})
             .WithProjectionCards(SolarCards.Concat(AdvancedCards.Where(id=>id!=Wheel)).Concat(FieldCards).Select(id=>Solar+id).Append(Token),PlayActorCard,CareerTargets.Self,CareerTargets.Selected,CareerTargets.Enemies)
-            .WithAutomaticTurns(Handle).WithSkillCondition(Requiem,Ember,RequiemMinimum)
+            .WithStatusOffset(Burn,Ember,Cloak).WithAutomaticTurns(Handle).WithSkillCondition(Requiem,Ember,RequiemMinimum)
             .WithEquipment(SolarRelics.Concat(SolarBlessings).Select(s=>Solar+s),new EquipmentOriginGrant(Solar+"white_radiance_saint",10,10));
         var registered=scripts.Value.Register(rule,Handle);
         return registered.IsSuccess?RegisterCanopy(session):Result<Unit>.Failure(registered.Error);
@@ -69,8 +69,8 @@ internal static partial class WunaSolar
                 if(t.HasCareer)t.SetAdventureValue("Ember",t.Buff(Ember));
                 break;
             case CareerMoment.FormFirstEntered:
-                if(t.HasCareer){int ember=Math.Clamp(t.ReadAdventureValue("Ember"),0,99);
-                    if(ember>0&&t.Buff(Ember)==0)t.AddBuff(Ember,ember);t.SetBattleValue("EnemyBurn",t.Buff(Burn,CareerTargets.Enemies));}
+                if(t.HasCareer){int ember=Math.Max(0,t.ReadAdventureValue("Ember"));
+                    if(ember>0&&t.Buff(Ember)==0)t.AddBuff(Ember,ember);}
                 break;
             case CareerMoment.Initialized:
                 if(t.HasCareer){t.SetCooldown(Prayer,0);t.SetCooldown(Requiem,0);}
@@ -81,12 +81,23 @@ internal static partial class WunaSolar
             case CareerMoment.BattleOpened:
                 if(t.HasCareer)
                 {
-                    var ember=Math.Clamp(t.ReadAdventureValue("Ember"),0,99);
-                    if(ember>0)t.AddBuff(Ember,ember);
-                    t.SetBattleValue("EnemyBurn",t.Buff(Burn,CareerTargets.Enemies));
+                    var ember=Math.Max(0,t.ReadAdventureValue("Ember"));
+                    if(ember>0&&t.Buff(Ember)==0)t.AddBuff(Ember,ember);
+
                 }
                 break;
-            case CareerMoment.RoundStarted: StartRound(t);break;
+            case CareerMoment.RoundOpening:
+                t.SetBattleValue("RadianceGranted",0);
+                break;
+            case CareerMoment.RoundAfterField:
+                bool ward=t.Buff(Cloak)>0;
+                if(ward){ClearBurn(t);t.RemoveBuff(Cloak);}
+                t.SetBattleValue("OpeningWard",ward?1:0);
+                break;
+            case CareerMoment.RoundSnapshot:
+                if(t.HasCareer)t.SetBattleValue("OpeningEmber",t.Buff(Burn,CareerTargets.All)/2);
+                break;
+            case CareerMoment.RoundResources: StartRound(t);break;
             case CareerMoment.Victory: case CareerMoment.Escape:
                 if(t.HasCareer)t.SetAdventureValue("Ember",t.Buff(Ember));
                 break;
@@ -102,7 +113,7 @@ internal static partial class WunaSolar
                 if(t.Definition==Cycle)t.SetBattleValue("CyclePreviousBurn",t.Buff(Burn));
                 if(t.Definition==Radiance&&t.HasCareer)t.SetBuffCap(Radiance,15);
                 if(t.Definition==Ember)SyncEmber(t);
-                if(t.Definition==Cloak){ClearBurn(t);t.SetBattleValue("Ward",1);}
+                if(t.Definition==Cloak)ClearBurn(t);
                 if(t.Definition==Crown)SetCrown(t);
                 break;
             case CareerMoment.BuffCleared:
@@ -112,7 +123,10 @@ internal static partial class WunaSolar
             case CareerMoment.BuffChanged:
                 if(t.Definition==Burn)ObserveFlameCycle(t);
                 if(t.Definition==Ember)SyncEmber(t);
-                if(t.Definition==Burn&&t.HasCareer)EnemyBurnChanged(t);
+                break;
+            case CareerMoment.EnemyStatusIncreased:
+                if(t.Definition==Burn&&t.HasCareer&&t.Debit>0&&t.ReadBattleValue("RadianceGranted")==0)
+                {t.SetBattleValue("RadianceGranted",1);t.AddBuff(Radiance,1);}
                 break;
             case CareerMoment.ReceivedBuff:
                 if(t.Definition==Radiance&&t.Buff(OriginRadiance)>0&&t is ICareerReceivedBuff receipt&&receipt.TryClaimRound("OriginRadiance"))t.AddBuff(Radiance,1);
@@ -133,27 +147,18 @@ internal static partial class WunaSolar
 
     private static void StartRound(ICareerTurn t)
     {
-        bool ward=t.ReadBattleValue("Ward")!=0||t.Buff(Cloak)>0;
-        if(ward){ClearBurn(t);t.RemoveBuff(Cloak);t.SetBattleValue("Ward",0);}
         if(t.HasCareer)
         {
-            t.SetBattleValue("RadianceGranted",0);
             foreach(var skill in new[]{Prayer,Requiem})t.SetCooldown(skill,Math.Max(0,t.Cooldown(skill)-1));
-            int gain=(t.Buff(Burn)+t.Buff(Burn,CareerTargets.Enemies))/2;
+            int gain=t.ReadBattleValue("OpeningEmber");
             if(gain>0)t.AddBuff(Ember,gain);
-            t.SetBattleValue("EnemyBurn",t.Buff(Burn,CareerTargets.Enemies));
         }
         int gathered=t.Buff(Flame);
-        if(gathered>0){if(!ward)t.AddBuff(Burn,gathered);t.AddBuff(Extraordinary,10*gathered);}
-        int spent=Math.Min(t.Buff(Ember),t.Buff(Burn));
-        if(spent>0){Reduce(t,Burn,spent);ConsumeEmber(t,spent);}
-    }
-    private static void EnemyBurnChanged(ICareerTurn t)
-    {
-        int sum=t.Buff(Burn,CareerTargets.Enemies),previous=t.ReadBattleValue("EnemyBurn");
-        t.SetBattleValue("EnemyBurn",sum);
-        if(sum>previous&&t.ReadBattleValue("RadianceGranted")==0)
-        {t.SetBattleValue("RadianceGranted",1);t.AddBuff(Radiance,1);}
+        if(gathered>0)
+        {
+            if(t.ReadBattleValue("OpeningWard")==0)t.AddBuff(Burn,gathered);
+            t.AddBuff(Extraordinary,Capped(10L*gathered));
+        }
     }
     private static void SyncEmber(ICareerTurn t,int? current=null)
     {
@@ -164,7 +169,14 @@ internal static partial class WunaSolar
     private static void ConsumeEmber(ICareerTurn t,int amount)
     {
         if(amount<=0)return;
-        Reduce(t,Ember,amount);SyncEmber(t);
+        int before=t.Buff(Ember);
+        Reduce(t,Ember,amount);
+        RewardConsumption(t,Math.Clamp(before-t.Buff(Ember),0,amount));
+    }
+    private static void RewardConsumption(ICareerTurn t,int amount)
+    {
+        if(amount<=0)return;
+        SyncEmber(t);
         if(!t.HasCareer)return;
         t.Heal((int)Math.Max(1L,(long)t.MaxHealth*amount/100));t.ChangeMaxHealth(amount);
     }

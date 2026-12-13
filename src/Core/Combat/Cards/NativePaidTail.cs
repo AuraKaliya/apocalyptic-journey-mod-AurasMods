@@ -115,12 +115,12 @@ internal sealed partial class NativeCombatCards
     private static bool AllowSkill(SkillItem __instance)=>!BlocksPaidInput() || !ReferenceEquals(__instance.status,FightPlayer.Instance?.Status);
     private static bool AllowBattleShortcut()=>!BlocksBattleInput();
     private static bool AllowTurnButton(ButtonManager __instance)=>!BlocksBattleInput() || __instance!=UI?.turnButton;
-    private static bool BlocksPaidInput()=>current?.heldPlay!=null||current?.closingTurn!=null;
+    private static bool BlocksPaidInput()=>current?.heldPlay!=null||current?.closingTurn!=null||current?.world.SettlementPending?.Invoke()==true;
     private static bool BlocksBattleInput()
     {
         var host=current;
         if(host==null)return false;
-        if(host.heldPlay!=null||host.closingTurn!=null)return true;
+        if(BlocksPaidInput())return true;
         if(host.releasedInputFrame<0)return false;
         if(host.releasedInputFrame==UnityEngine.Time.frameCount)return true;
         host.releasedInputFrame=-1;

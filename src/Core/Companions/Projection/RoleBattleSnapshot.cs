@@ -19,6 +19,7 @@ internal sealed partial class CompanionProjectionService
         public int Strength;
         public List<RolePriceChange> Prices=new();
         public Dictionary<string,SeatFace> OtherCareers=new(StringComparer.Ordinal);
+        public int MoneyMultiplier=100;
         public int Energy,Maximum,Gold,HandLimit,Health,MaxHealth,Defense;
         public Dictionary<string,int> Values=new(StringComparer.Ordinal);
         public Dictionary<string,string> Text=new(StringComparer.Ordinal);
@@ -62,7 +63,7 @@ internal sealed partial class CompanionProjectionService
         var board=source.Read(owner);
         var role=entry.Owner;
         var state=new RoleBattleSnapshot{Energy=board.Energy,Maximum=FightPlayer.Instance.MaxPowerCount,
-            Gold=role.Money,HandLimit=board.Capacity,Health=entry.Body.CurHp,MaxHealth=entry.Body.MaxHp,Defense=entry.Body.Defend,
+            Gold=role.Money,MoneyMultiplier=role.MoneyMultiplier,HandLimit=board.Capacity,Health=entry.Body.CurHp,MaxHealth=entry.Body.MaxHp,Defense=entry.Body.Defend,
             Blessings=role.blessingConfigs.Select(Asset).ToList(),Relics=role.relicList.Select(Asset).ToList(),
             Buffs=NativeCareerStatusImage.CaptureSeat(entry.Body,StateKey).Buffs.Values.ToList()};
         CareerScriptBridge.Current?.CopySeatState(entry.Input.Career,role,state.Values,state.Text,state.Cooldowns);

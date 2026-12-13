@@ -28,6 +28,7 @@ namespace Aura.Core.Combat.Cards
         private readonly Dictionary<DataConfig,string> identities=new Dictionary<DataConfig,string>();
         private readonly Dictionary<UnityEngine.GameObject,string> bindings=new Dictionary<UnityEngine.GameObject,string>();
         private readonly Dictionary<string,string> adventureIds=new Dictionary<string,string>(StringComparer.Ordinal);
+        internal bool DrawingHand=>FightUI.InIEn||creating.Count!=0||UI?.createCardQueue.Count>0;
         private readonly HashSet<DataConfig> creating=new HashSet<DataConfig>();
         private int turn;
         internal int NativeTurnNumber => turn;
@@ -103,7 +104,7 @@ namespace Aura.Core.Combat.Cards
             var save=GameSaveManager.GetNowSave();
             var board=new CardBoard{Energy=fp.CurPowerCount,Capacity=ui.CardTopCount,Turn=turn.ToString(CultureInfo.InvariantCulture),
                 Save=save==null || string.IsNullOrEmpty(save.Name) || string.IsNullOrEmpty(save.CreatedTime)?"":AtomicFileStore.Key(save.Name+"\n"+save.CreatedTime),
-                Playable=fm.fightType==FightType.Player && CardItem.canUse && fp.Status.state!=IStatusManager.State.NoAction && fp.Status.state!=IStatusManager.State.Dead};
+                Playable=fm.fightType==FightType.Player && world.SettlementPending?.Invoke()!=true && CardItem.canUse && fp.Status.state!=IStatusManager.State.NoAction && fp.Status.state!=IStatusManager.State.Dead};
             var seen=new Dictionary<string,CardRecord>(StringComparer.Ordinal);
             var origins=new Dictionary<string,object?>(StringComparer.Ordinal);
             if(RoleTable.Instance?.cardList is {} equipped)
@@ -161,7 +162,9 @@ namespace Aura.Core.Combat.Cards
         public void Queue(string instance)
         {
             var data=known[instance];Controlled(()=>{DetachPhysical(instance,data);Receive(instance,data);removedInstances.Remove(instance);
-                var binding=DistinctBinding(instance,data);queuedIds[binding]=instance;UI!.CreateCardItem(binding);});
+                var binding=DistinctBinding(instance,data);queuedIds[binding]=instance;UI!.CreateCardItem(binding);
+                if(FightCardManager.Instance.cardList.Contains(binding)&&!UI.createCardQueue.Contains(binding))
+                    world.ReceivedInPile(instance,Definition(binding));});
         }
         // FightUI.CreateCardItem(int) wraps the batch in three event windows. The managed
         // path keeps those windows while reserving physical identities and reporting each line.

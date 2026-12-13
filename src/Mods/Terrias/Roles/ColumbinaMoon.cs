@@ -34,19 +34,20 @@ internal static partial class ColumbinaMoon
             {var table=content.Value.GetCardTable(new ContentQuery(runtime,ContentKind.Card));if(table.IsSuccess&&table.Value.Rows.Count==0)break;}
             return Result<Unit>.Failure(registered.Error);
         }
-        var rule=career.Value.Register(new CareerRule(Career,"2",new[]{Tide,Home},Deck.Select(x=>Row+x),Statuses.Select(x=>Row+x),Array.Empty<string>())
+        var rule=career.Value.Register(new CareerRule(Career,"3",new[]{Tide,Home},Deck.Select(x=>Row+x),Statuses.Select(x=>Row+x),Array.Empty<string>())
             .WithSeatHandEntry().WithAutomaticTurns(Act).WithOtherHandCard(Row+"moon_offering"),Act);
         if(!rule.IsSuccess)return Result<Unit>.Failure(rule.Error);
         var wallet=session.GetService<ICardWalletRewardApi>();
         if(!wallet.IsSuccess)return Result<Unit>.Failure(wallet.Error);
         var blessing=wallet.Value.Register(new CardWalletRewardDefinition("NewMoonBlessing",Row+"new_moon_blessing","1",30,90));
         if(!blessing.IsSuccess)return Result<Unit>.Failure(blessing.Error);
-        var field=worlds.Value.RegisterField(new CareerFieldDefinition(Domain,Career,"1",1,
+        var field=worlds.Value.RegisterField(new CareerFieldDefinition(Domain,Career,"2",1,
             new[]{new CareerFieldTrigger(Row+"frostmoon_new_god"),new CareerFieldTrigger(Row+"flower_sea_moon_night",0,FieldTriggerMode.Observe),new CareerFieldTrigger(Row+"kuutar_morning_mist",0,FieldTriggerMode.Observe),
                 new CareerFieldTrigger(Row+"moon_homecoming_night",0,FieldTriggerMode.Observe,Chronicles[1])},
-            new[]{new CareerFieldTrigger(Home),new CareerFieldTrigger(Tide,0,FieldTriggerMode.Observe)}));
+            new[]{new CareerFieldTrigger(Home,mode:FieldTriggerMode.AfterSource),new CareerFieldTrigger(Tide,0,FieldTriggerMode.Observe)}));
         if(!field.IsSuccess)return Result<Unit>.Failure(field.Error);
-        var authority=worlds.Value.RegisterAuthorityRules(Career,"1",Ripple,Tide,World,Ripple,Gravity,Marrow);
+        var program=Companions.SpiritIntents.ReactionProgram(session);
+        var authority=worlds.Value.RegisterAuthorityRules(Career,"2",Ripple,Tide,t=>World(t,program),Ripple,Gravity,Marrow);
         if(!authority.IsSuccess)return Result<Unit>.Failure(authority.Error);
         var core=worlds.Value.RegisterNextTurnBuff(Career,Row+"dendro_core","1",t=>{int stacks=t.Stacks;if(stacks>0){t.Damage(Product(stacks,10),"True");t.Remove();}});
         if(!core.IsSuccess)return Result<Unit>.Failure(core.Error);
@@ -70,8 +71,10 @@ internal static partial class ColumbinaMoon
             case CareerMoment.Initialized:if(t.HasCareer){t.SetCooldown(Tide,0);t.SetCooldown(Home,0);}break;
             case CareerMoment.BattleOpened:if(t.HasCareer)t.WriteText("哥伦比娅","1");break;
             case CareerMoment.RoundStarted:if(t.HasCareer){TickSkill(t,Tide);TickSkill(t,Home);}break;
-            case CareerMoment.HandEntered:
+            case CareerMoment.CardObtained:
                 if(t.HasCareer)TickSkill(t,Home);
+                break;
+            case CareerMoment.HandEntered:
                 if(t.Definition==Chronicles[0])t.AdjustBattleEnergyMaximum(1);
                 else if(t.Definition==Chronicles[1])t.IncreaseAdventureHealth(5,"Chronicle.II");
                 else if(t.Definition==Chronicles[2])t.GainShield(Percent(t.MaxHealth,10));
@@ -82,7 +85,7 @@ internal static partial class ColumbinaMoon
                 if(t.Definition==Home)t.SetCooldown(Home,7);
                 break;
             case CareerMoment.CardPrepared:
-                if(t.Definition==Row+"moon_offering")t.SetUsable(t.Cards().Any(c=>c.Zone==CardZone.Hand&&c.InstanceId!=t.OriginalCard&&!c.Tags.Contains("Froze")));
+                if(t.Definition==Row+"moon_offering")t.SetUsable(t.Cards().Any(c=>c.Zone==CardZone.Hand&&c.InstanceId!=t.OriginalCard));
                 break;
             case CareerMoment.ActionStarted:
                 if(t.Definition==Row+"moon_homecoming_night"&&t.PlayId!=null)t.SetBattleValue("Chronicles/"+t.PlayId,ChronicleMask(t));break;

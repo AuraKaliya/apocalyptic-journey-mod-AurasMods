@@ -8,11 +8,11 @@ namespace Aura.Core.Combat.Cards
 {
     internal sealed partial class NativeCombatCards
     {
-        internal bool BurnEncounterCard(string physical,CardZone original)
+        internal bool BurnEncounterCard(string physical,CardZone original,bool selected=false)
         {
             var board=Read(world.Player);
             if(board.Find(physical)?.Zone!=original||!known.TryGetValue(physical,out var data)||UI==null)return false;
-            if(original==CardZone.Hand)return BurnEncounterHand(physical,data);
+            if(original==CardZone.Hand)return BurnEncounterHand(physical,data,selected);
             if(original!=CardZone.DrawPile&&original!=CardZone.Discard)return false;
             var positions=original==CardZone.DrawPile?drawSlots:discardSlots;
             int index=positions.FindIndex(s=>s.Id==physical);if(index<0)return false;

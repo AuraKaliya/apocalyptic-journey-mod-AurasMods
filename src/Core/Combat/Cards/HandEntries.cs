@@ -97,8 +97,13 @@ namespace Aura.Core.Combat.Cards
                 }
                 return physical;
             }
-            HandEntryLine End(CardZone destination,HandOutcome outcome,string why="",string? displaced=null)=>
-                new HandEntryLine(id,definition,origin,destination,outcome,why,displaced);
+            HandEntryLine End(CardZone destination,HandOutcome outcome,string why="",string? displaced=null)
+            {
+                if(outcome==HandOutcome.Routed&&destination is CardZone.DrawPile or CardZone.Discard&&req.Kind!=HandEntryKind.Draw&&
+                    id!=null&&definition!=null&&Source!.Read(b.Owner).Find(id)?.Zone==destination)
+                    ReceivedInPile(id,definition);
+                return new HandEntryLine(id,definition,origin,destination,outcome,why,displaced);
+            }
             if(req.Kind==HandEntryKind.Take && (existing==null || existing.Zone!=req.Source))
                 return End(origin,HandOutcome.Rejected,"Original instance left its source.");
             // The native batch may free a slot in EndCreateCardItem. Never displace or wait for a slot
@@ -211,6 +216,11 @@ namespace Aura.Core.Combat.Cards
             return "";
         }
         internal event Action<ScopeRef,OwnerRef,string,string,string>? NativeHandEntered;
+        internal event Action<ScopeRef,OwnerRef,string,string,string>? NativePileReceived;
+        internal void ReceivedInPile(string instance,string definition)
+        {
+            if(Current is {} scope)NativePileReceived?.Invoke(scope,Player,instance,definition,Guid.NewGuid().ToString("N"));
+        }
         private void SubmittedEntry(Battle b,OperationId op)
         {
             b.SubmittedEntries.Add(op);

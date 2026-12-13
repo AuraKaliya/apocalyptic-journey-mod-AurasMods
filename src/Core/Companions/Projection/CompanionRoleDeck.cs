@@ -211,7 +211,10 @@ namespace Aura.Core.Companions
                 deck.Body=InstallSeat(scope,row,deck.State);
                 var unit=actors[(scope,row.Native)];
                 if(unit.Seat?.Status is StatusManager status)
+                {
+                    Aura.Core.Combat.Careers.CareerScriptBridge.Current?.CaptureSeatRanks(scope,member.Id,status);
                     SeatStatus(status,Aura.Core.Api.Combat.Careers.CareerMoment.SeatRestored,deck.Career);
+                }
                 created[(scope,op)]=known[(scope,row.Native,unit.Unit.Generation)]=Projection(unit);
                 dirty=true;network?.ProjectionsChanged();
             }

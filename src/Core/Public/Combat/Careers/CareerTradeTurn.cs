@@ -7,6 +7,9 @@ namespace Aura.Core.Api.Combat.Careers
     public interface ICareerTradeTurn : ICareerWorldTurn, ICareerCardOperations
     {
         int AdventureGold {get;}
+        int ReadOriginalCardValue(string field);
+        void SetOriginalCardValue(string field,int value);
+        void DiscardEntireHand();
         int Energy {get;}
         /// <summary>During a settlement continuation, checks the physical player round in which the order originated.</summary>
         bool IsOriginalPlayerTurn {get;}

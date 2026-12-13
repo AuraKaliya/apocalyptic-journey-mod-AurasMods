@@ -59,7 +59,7 @@ internal sealed partial class CompanionProjectionService
             bool enters=deck.Hand.Count<deck.State.HandLimit;
             if(enters)deck.Hand.Add(granted);else deck.Draw.Add(granted);
             deck.Revision++;
-            if(enters)original.Entered(granted);
+            if(enters)original.Entered(granted);else original.Obtained(granted);
             return new CareerCardGrant(definition,granted.VirtualId,enters?CareerCardGrantState.Entered:
                 CareerCardGrantState.ReturnedToPile,enters?CardZone.Hand:CardZone.DrawPile,"");
         };

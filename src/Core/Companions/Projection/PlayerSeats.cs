@@ -143,6 +143,7 @@ internal sealed partial class CompanionProjectionService
         var fight=FightManager.Instance;
         if(fight!=null&&fight.statuses.TryGetValue(id,out var body)&&ReferenceEquals(body.fatherObject,seat))
         {
+            CareerScriptBridge.Current?.ReleaseSeatRanks(actor.Unit.Battle,body);
             ownedSeats.Remove(body);
             fight.statuses.Remove(id);fight.statusData.Remove(id);
             fight.roleQueue.RemoveAll(row=>row.InstanceId==id);
@@ -299,7 +300,7 @@ internal sealed partial class CompanionProjectionService
                 FinishExit(scope,actor,CompanionExit.Defeated,true);
                 roleDecks.Remove((scope,actor.Data.Token));ReleaseSeat(actor);continue;
             }
-            if(fight.fightType!=FightType.Player||!roleDecks.TryGetValue((scope,actor.Data.Token),out var deck)||deck.Playing)continue;
+            if(fight.fightType!=FightType.Player||CareerScriptBridge.Current?.OpeningPending==true||!roleDecks.TryGetValue((scope,actor.Data.Token),out var deck)||deck.Playing)continue;
             int batch=BatchOf(fight);
             if(deck.CompletedBatch==batch)continue;
             if(stoppedSeats.TryGetValue((scope,deck.Owner),out int end)&&end==batch)deck.StopBatch=batch;

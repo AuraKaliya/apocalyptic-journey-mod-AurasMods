@@ -42,7 +42,12 @@ internal sealed partial class CompanionProjectionService
         internal CompanionActionFact Fact=null!;internal ElementPlan Plan=null!;internal ElementRules Rules=null!;
         internal string Key="",Current="";internal int Number;internal long Until,Slot,Sequence;
         internal IEnumerator<ElementMove> Steps=null!;internal ElementMove? Pending;internal Action<bool,string>? Done;
-        internal bool Complete,Crystal;
+        internal bool Complete,Crystal,WholeSide;
+        internal string SourceBody=>Career?.Actor.InstanceId??Fact.Unit.InstanceId;
+        internal string Executor=>Career!=null?"":Fact.Executor;
+        internal Aura.Core.Api.Combat.Careers.ICareerAuthorityTurn? Career;
+        internal Action<ElementBody,string,bool>? Reacted;
+        internal Action<ElementBody,int,int,int>? Claim;
     }
     private readonly Dictionary<(ScopeRef Scope,string Id),ElementRun> elementRuns=new();
     private readonly Dictionary<(ScopeRef Scope,string Id),ElementCommand> elementIssued=new(),elementInbox=new();

@@ -172,7 +172,7 @@ namespace Aura.Core.Combat.Careers
             public int SettledBuffDelta { get {CheckRead();return Moment==CareerMoment.AppliedBuff||Moment==CareerMoment.ReceivedBuff?host.settledBuff.Delta:0;} }
             public CareerBuffPolarity SettledPolarity { get {CheckRead();return Moment==CareerMoment.AppliedBuff||Moment==CareerMoment.ReceivedBuff?host.settledBuff.Polarity:CareerBuffPolarity.Any;} }
             internal CardCostQuote? PreludeQuote;
-            public string? PlayId { get {CheckRead();return ActorFrame!=null?ActorFrame.Action:PreludeQuote!=null?frozenTradeAction:host.cards.DispatchPlay??CombatCardService.CurrentPlayId;} }
+            public string? PlayId { get {CheckRead();return ActorFrame!=null?ActorFrame.Action:frozenTradeAction??host.cards.DispatchPlay??CombatCardService.CurrentPlayId;} }
             public IReadOnlyList<CostModifierSpec> AppliedPrices
             {
                 get
@@ -263,6 +263,7 @@ namespace Aura.Core.Combat.Careers
                 else if(zone==CardZone.DrawPile||zone==CardZone.Discard)deck.Move(instance,zone,PilePosition.Top);
                 else throw new ArgumentOutOfRangeException(nameof(zone));
             }
+            private string? selectedForBurn;
             public bool Burn(string instance)
             {
                 Check();if(ActorFrame!=null)return ActorFrame.Move(instance,true);
@@ -270,7 +271,7 @@ namespace Aura.Core.Combat.Careers
                 if(card==null)return false;
                 if(host.cards.Source is NativeCombatCards native)
                 {
-                    if(card.Zone==CardZone.Hand)return native.BurnEncounterCard(instance,card.Zone);
+                    if(card.Zone==CardZone.Hand)return native.BurnEncounterCard(instance,card.Zone,instance==selectedForBurn);
                     native.BurnPileCard(instance,executor.Self.InstanceId);
                 }
                 else host.cards.Source!.Move(instance,CardZone.Removed,PilePosition.Top);

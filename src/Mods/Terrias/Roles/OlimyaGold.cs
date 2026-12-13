@@ -40,8 +40,8 @@ internal static partial class OlimyaGold
             }
             return Result<Unit>.Failure(result.Error);
         }
-        var rules=career.Value.Register(new CareerRule(Career,"1",new[]{Touch},Deck.Select(s=>Row+s),statuses,Array.Empty<string>())
-            .WithAutomaticTurns(Handle),Handle);
+        var rules=career.Value.Register(new CareerRule(Career,"2",new[]{Touch},Deck.Select(s=>Row+s),statuses,Array.Empty<string>())
+            .WithDrawSettlement(Due).WithAutomaticTurns(Handle),Handle);
         if(!rules.IsSuccess)return Result<Unit>.Failure(rules.Error);
         return RegisterRoleRules(session);
     }
@@ -86,24 +86,30 @@ internal static partial class OlimyaGold
                     if(!result.IsSuccess)turn.Notice(result.Error.Message);
                 }
                 break;
-            case CareerMoment.BattleOpened:
-                if(turn.Cards().Any(c=>Deck.Any(key=>Row+key==c.NativeId)))turn.SetBattleValue("GoldDreamActive",1);
+            case CareerMoment.RoundOpening:
+                if(turn.HasCareer)turn.ClearShield();
                 break;
             case CareerMoment.RoundStarted:
-                if(turn.HasCareer){turn.ClearShield();int remaining=turn.Cooldown(Touch);if(remaining>0)turn.SetCooldown(Touch,remaining-1);}
+                if(turn.HasCareer){int remaining=turn.Cooldown(Touch);if(remaining>0)turn.SetCooldown(Touch,remaining-1);}
                 break;
             case CareerMoment.RoundDrawn:
-                if(turn.ReadBattleValue("GoldDreamActive")==1)SettleDebt(turn);
+                if(Due.Any(id=>turn.Buff(id)>0))SettleDebt(turn);
                 break;
             case CareerMoment.CardPrepared:
                 if(turn.Definition==Row+"wager"){int stake=Stake(turn.AdventureGold);turn.SetValueDisplay(stake);turn.SetUsable(turn.AdventureGold>=stake);}
                 if(turn.Definition==Row+"fortune_throw"){turn.SetValueDisplay(Saturate((long)Ascension(turn)+1));turn.SetUsable((long)turn.Buff(False)+turn.AdventureGold>=1000);}
                 break;
             case CareerMoment.Card:
-                if(Deck.Any(id=>Row+id==turn.Definition)){turn.SetBattleValue("GoldDreamActive",1);Play(turn);}
+                if(Deck.Any(id=>Row+id==turn.Definition)){Play(turn);}
                 break;
             case CareerMoment.ActionResolved:
-                if(turn.Definition!=Row+"wager"&&turn.CardTags.Contains(Tag)){turn.SetBattleValue("GoldDreamActive",1);Grow(turn);}
+                if(turn.Definition==Row+"fortune_throw"&&turn.OriginalCard!=null)
+                {
+                    int next=Saturate(Ascension(turn)+1L);
+                    turn.SetOriginalCardValue("FortuneThrow",next);
+                    turn.RefreshTradePreviews();
+                }
+                if(turn.CardTags.Contains(Tag)){Grow(turn);}
                 break;
         }
     }
@@ -140,7 +146,6 @@ internal static partial class OlimyaGold
     {
         var debt=new Debt(turn);
         if(debt.First==0&&debt.Second==0&&debt.Third==0)return;
-        var hand=turn.Cards().Where(c=>c.Zone==CardZone.Hand).Select(c=>(c.InstanceId,Arrival:turn.HandArrival(c.InstanceId))).ToArray();
         var result=turn.SettleGold("DebtDue",(original,paid)=>
         {
             var current=new Debt(original);
@@ -153,16 +158,14 @@ internal static partial class OlimyaGold
             current.Third-=debt.Third;current.Apply(original);
             if(debt.First-reserved<=-paid.Requested)return;
             if(!original.IsOriginalPlayerTurn){original.Notice("借据已结算，原回合已结束，本次弃牌与体力罚没已到期。");return;}
-            foreach(var item in hand)
-                if(original.HandArrival(item.InstanceId)==item.Arrival)original.DiscardHandCard(item.InstanceId);
+            original.DiscardEntireHand();
             if(original.Energy>0)original.ChangeEnergy(-original.Energy);
         });
         if(!result.IsSuccess)turn.Notice(result.Error.Message);
     }
     private static int Ascension(ICareerTradeTurn turn)
     {
-        var id=turn.OriginalCard;
-        return id==null?0:turn.ReadBattleValue("FortuneThrow/"+id);
+        return Math.Max(0,turn.ReadOriginalCardValue("FortuneThrow"));
     }
     private static void TradeRejected(ICareerTradeTurn turn,string reason)
     {
@@ -182,8 +185,7 @@ internal static partial class OlimyaGold
                 {
                     var current=new Debt(original);
                     current.Coins=Saturate((long)current.Coins-paid.Requested);
-                    current.Coins=Saturate((long)current.Coins+Interest(current.Coins));
-                    current.Third=Saturate((long)current.Third+Interest(current.Total));current.Apply(original);
+                    current.Apply(original);
                 });
                 if(!wager.IsSuccess)TradeRejected(turn,wager.Error.Message);
                 break;
@@ -207,7 +209,6 @@ internal static partial class OlimyaGold
                         int damage=Saturate((long)(Math.Max(0,roll)/10)*(ascension+1L));
                         if(damage>0)original.DamageUnit(target,damage,"True");
                     }
-                    original.SetBattleValue("FortuneThrow/"+original.OriginalCard,Saturate(ascension+1L));
                 });
                 if(!payment.IsSuccess)TradeRejected(turn,payment.Error.Message);
                 break;

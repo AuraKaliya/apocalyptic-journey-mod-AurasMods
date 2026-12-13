@@ -68,6 +68,9 @@ internal sealed partial class CareerRuleService
         internal Func<string,bool> OwnBlessing=null!,OwnRelic=null!,GrantBlessing=null!;
         internal CardCostQuote? Price;
         internal string? Physical;
+        internal DataConfig? OriginalData;
+        internal int MoneyMultiplier=100;
+        internal Action ForceDiscard=null!;
         internal Func<string,CardCostQuote>? Quote;
         internal Func<int> ReadEnergy=null!,ReadGold=null!;
         internal Action<int> WriteGold=null!;
@@ -137,6 +140,9 @@ internal sealed partial class CareerRuleService
     internal void RunSeat(ActorCardFrame frame,CareerMoment moment,string id,int debit=0,IReadOnlyCollection<string>? tags=null,CareerStackGain? grant=null)
     {
         if(!frame.Live()||frame.Effect?.Invoke() is not {} memory||!scopes.IsLive(frame.Battle)||!IsFieldAuthority)return;
+        if(moment==CareerMoment.RoundStarted)SeatRankEvent(frame,RankMoment.HolderTurn);
+        if(moment==CareerMoment.ActionStarted&&FindTrigger(id,false) is {} source&&source.Trigger.HandCondition is string required)
+            memory.Values["OriginalHand/"+frame.Action]=frame.Cards().Any(c=>c.Zone==CardZone.Hand&&c.NativeId==required)?1:0;
         if(moment==CareerMoment.Skill)
         {
             if(frame.Clock==null||!ReadySeatSkills(memory.Career,frame.Clock,frame.Actor).Any(s=>s.Id==id&&
@@ -146,15 +152,17 @@ internal sealed partial class CareerRuleService
         }
         var rules=declarations.Values.Where(d=>moment switch
         {
-            CareerMoment.HandEntered=>d.Spec.HandlesSeatEntry&&(d.Spec.Cards.Contains(id)||d.Spec.Career==memory.Career),
+            CareerMoment.CardObtained or CareerMoment.HandEntered=>d.Spec.HandlesSeatEntry&&(d.Spec.Cards.Contains(id)||d.Spec.Career==memory.Career),
             CareerMoment.Card or CareerMoment.CardPrepared=>d.Spec.SupportsAutomaticTurns&&d.Spec.Cards.Contains(id),
             CareerMoment.StackGained=>d.Spec.SupportsAutomaticTurns&&d.Spec.CyclingBuff==id,
             CareerMoment.BuffApplied or CareerMoment.BuffCleared=>d.Spec.SupportsAutomaticTurns&&d.Spec.Buffs.Contains(id),
-            CareerMoment.BuffChanged=>d.Spec.SupportsAutomaticTurns&&d.Spec.WatchedBuffs.Contains(id),
+            CareerMoment.EquipmentOffsetConsumed=>d.Spec.SupportsAutomaticTurns&&d.Spec.OffsetResource==id,
+                    CareerMoment.BuffChanged or CareerMoment.EnemyStatusIncreased=>d.Spec.SupportsAutomaticTurns&&d.Spec.WatchedBuffs.Contains(id),
             CareerMoment.PaymentConfirmed=>d.Spec.HandlesPaymentConfirmed,
             CareerMoment.CardUseAccepted=>d.Spec.HandlesCardUseAccepted,
             CareerMoment.ActionStarted or CareerMoment.ActionResolved or CareerMoment.ActionCommitted or
-                CareerMoment.RoundStarted or CareerMoment.RoundDrawn or CareerMoment.RoundEnded=>d.Spec.SupportsAutomaticTurns,
+                CareerMoment.RoundOpening or CareerMoment.RoundAfterField or CareerMoment.RoundSnapshot or CareerMoment.RoundResources or
+                    CareerMoment.RoundStarted or CareerMoment.RoundDrawn or CareerMoment.RoundEnded=>d.Spec.SupportsAutomaticTurns,
             CareerMoment.SeatRestored=>d.Spec.SupportsAutomaticTurns,
             _=>d.Spec.Career==memory.Career
         }).ToArray();
@@ -166,13 +174,15 @@ internal sealed partial class CareerRuleService
         if(!frame.Live())return;
         if(moment==CareerMoment.ActionResolved)
         {
+            memory.Values.Remove("OriginalHand/"+frame.Action);
             AfterSeatAction(frame);
+            SeatRankEvent(frame,RankMoment.PlayerAction);
             return;
         }
         if(moment is not (CareerMoment.Skill or CareerMoment.Card)||FindTrigger(id,moment==CareerMoment.Skill) is not {} trigger)return;
         var step=Math.Max(1,frame.Step);
-        bool handCondition=trigger.Trigger.HandCondition is string condition&&
-            frame.Cards().Any(c=>c.Zone==CardZone.Hand&&c.NativeId==condition);
+        bool handCondition=trigger.Trigger.HandCondition!=null&&
+            memory.Values.TryGetValue("OriginalHand/"+frame.Action,out int hadCard)&&hadCard!=0;
         ApplyField(frame.Battle,frame.Actor.InstanceId,frame.Action,step,trigger.Rule,trigger.Trigger,handCondition:handCondition,seat:frame);
         PumpWorldEffects();
     }
@@ -180,7 +190,7 @@ internal sealed partial class CareerRuleService
     private void DispatchSeat(ActorCardFrame frame,SeatEffect memory,Declaration rule,CareerMoment moment,string id,
         int debit,IReadOnlyCollection<string>? tags,CareerStackGain? grant)
     {
-        var caller=moment==CareerMoment.HandEntered
+        var caller=moment is CareerMoment.CardObtained or CareerMoment.HandEntered
             ?rule.Handlers.Where(p=>p.Key.IsActive).Select(p=>new KeyValuePair<Aura.Core.Hosting.Modules.SessionAccess,Action<ICareerBoardTurn>>(p.Key,t=>p.Value(t))).FirstOrDefault()
             :rule.Automatic.FirstOrDefault(pair=>pair.Key.IsActive);
         if(caller.Value==null||moment==CareerMoment.Skill&&!rule.Spec.Skills.Contains(id))return;

@@ -139,7 +139,7 @@ internal sealed partial class CompanionProjectionService
         bool hand=deck.Hand.Count<deck.State.HandLimit;
         (hand?deck.Hand:summon==null?deck.Discard:deck.Draw).Add(generated);
         deck.Revision++;
-        if(hand)frame.Entered(generated);
+        if(hand)frame.Entered(generated);else frame.Obtained(generated);
         return true;
     }
 

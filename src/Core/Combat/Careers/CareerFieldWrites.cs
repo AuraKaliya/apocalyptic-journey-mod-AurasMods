@@ -25,6 +25,7 @@ namespace Aura.Core.Combat.Careers
         {
             public string Id="";
             public long Ordinal;
+            public int Round;
             public FieldPermit Permit=null!;
         }
         private sealed class OwnerReceipt
@@ -98,8 +99,9 @@ namespace Aura.Core.Combat.Careers
         private void IssueFieldRound(ScopeRef scope,FieldPermit permit)
         {
             var seat=(scope,FieldSeat(permit));fieldOrderHead.TryGetValue(seat,out long prior);
-            var row=new FieldOrder{Id=Guid.NewGuid().ToString("N"),Ordinal=checked(prior+1),Permit=permit};
+            var row=new FieldOrder{Id=Guid.NewGuid().ToString("N"),Ordinal=checked(prior+1),Permit=permit,Round=opening?.Number??0};
             fieldOrderHead[seat]=row.Ordinal;fieldOrders[(scope,row.Id)]=row;
+            if(opening is {Issued:true,Ready:false} window&&scope.Equals(window.Scope))window.Orders.Add(row.Id);
             if(permit.Member==scopes.LocalPlayer.Id)ApplyRoundOrder(scope,row);
         }
         private static OwnerReceipt NewFieldReceipt(FieldPermit p,string id,bool round)=>new OwnerReceipt{
@@ -109,9 +111,12 @@ namespace Aura.Core.Combat.Careers
             var p=row.Permit;
             if(p.Member!=scopes.LocalPlayer.Id||!CurrentSeat(scope,p)||fieldCompletions.ContainsKey((scope,row.Id))||fieldReturn.ContainsKey((scope,row.Id)))return;
             var seat=(scope,FieldSeat(p));fieldOrderRead.TryGetValue(seat,out long prior);if(row.Ordinal!=prior+1)return;
+            if(opening is not {} round||!round.Scope.Equals(scope)||row.Round>round.Number)return;
             // Reserve this original before native AddBuff can reenter a round or a projection.
             fieldOrderRead[seat]=row.Ordinal;
             var receipt=NewFieldReceipt(p,row.Id,true);receipt.Requested=p.Stacks;
+            if(row.Round!=round.Number||round.Ready||!ReferenceEquals(round.Turn,NativeTurn.GetValue(round.Fight)))
+            {receipt.Outcome="OriginalTargetUnavailable";CompleteOwnerWrite(scope,receipt);return;}
             var fight=FightManager.Instance;
             if(fight==null||fight.IsFake||fight.statuses==null||!fight.statuses.TryGetValue(p.Target,out var body)||!Living(fight,body)||
                 !MatchesFieldBody(scope,p,body)||!IsLocalBuffOwner(body))
@@ -220,7 +225,7 @@ namespace Aura.Core.Combat.Careers
                 var p=order?row?.Permit:JsonConvert.DeserializeObject<FieldPermit>(item.Value!);
                 if(p==null||p.Room!=room.RoomId||p.Members!=room.Generation||p.Member!=scopes.LocalPlayer.Id||p.Birth<1||p.Stacks<1||
                     !Guid.TryParseExact(p.Nonce,"N",out _)||p.Id!=PermitId(p)||!ValidId(p.Target)||
-                    (order?row==null||row.Ordinal<1||!Guid.TryParseExact(row.Id,"N",out _)||item.Key!="r/"+row.Id:item.Key!="p/"+p.Id))continue;
+                    (order?row==null||row.Round<1||row.Ordinal<1||!Guid.TryParseExact(row.Id,"N",out _)||item.Key!="r/"+row.Id:item.Key!="p/"+p.Id))continue;
                 fieldPermits[(scope,p.Id)]=p;
                 if(row!=null&&!fieldCompletions.ContainsKey((scope,row.Id)))fieldOrders[(scope,row.Id)]=row;
             }

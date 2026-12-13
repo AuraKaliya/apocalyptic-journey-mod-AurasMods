@@ -71,7 +71,10 @@ namespace Aura.Core.Combat.Effects
                 hooks.harmony.Patch(AccessTools.Method(typeof(StatusManager),"UnDamageCalucate"),postfix:new HarmonyMethod(typeof(NativeCombatEffects),nameof(Resisted)));
                 foreach(var field in new[]{"CurHp","MaxHp","Defend"})hooks.Patch(typeof(StatusManager),"set_"+field,new[]{typeof(int)},nameof(Write),nameof(Written));
                 hooks.PatchSignals();
-                hooks.Patch(typeof(EventCenter),"EventTrigger",new[]{typeof(string),typeof(bool)},nameof(FieldSignal),nameof(FieldSignalDone));
+                hooks.harmony.Patch(typeof(EventCenter).GetMethods(BindingFlags.Instance|BindingFlags.NonPublic)
+                .Single(m=>m.Name=="EventTriggerInternal"&&!m.IsGenericMethod&&m.GetParameters().Length==2),
+                prefix:new HarmonyMethod(typeof(NativeCombatEffects),nameof(BeforeStatus)));
+            hooks.Patch(typeof(EventCenter),"EventTrigger",new[]{typeof(string),typeof(bool)},nameof(FieldSignal),nameof(FieldSignalDone));
                 hooks.Patch(typeof(BuffItem),"Init",new[]{typeof(BuffItemConfig),typeof(StatusManager),typeof(BuffBarUI)},nameof(FieldBuffCreated));
                 foreach(string route in new[]{"Reliable","Unreliable"})
                 {
@@ -225,6 +228,8 @@ namespace Aura.Core.Combat.Effects
             if(__exception!=null){capture.Failed=true;capture.Result.Evidence=__exception.GetBaseException().Message;}
             if(__exception==null&&__state.StatusResolution!=null&&__state.StatusScript!=null)
                 (__state.StatusScript.CompletedStatuses??=new List<OriginalStatusResolution>()).Add(__state.StatusResolution);
+            if(!capture.Failed&&buffImageDepth==0&&capture.Result.Kind==CombatEffectKind.AddBuff&&__state.Target?.fatherObject is Enemy)
+                Careers.CareerScriptBridge.Current?.EnemyIncrease(__state.Target,capture.Result.ActualType,capture.Result.BuffBefore);
             if(__state.Owned)
             {
                 if(__state.Target!=null)capture.NativeAfter=NativeCombatHost.Read(__state.Target);
@@ -326,11 +331,16 @@ namespace Aura.Core.Combat.Effects
             }
             catch(Exception e){Diag.For(current?.log, "familiar.status-limit-unavailable")?.Write(("reason", e.GetBaseException()));}
         }
+        private static bool BeforeStatus(string __0,object __1)
+            =>__1 is not ScriptExecutor script||!__0.StartsWith("StartRound",StringComparison.Ordinal)||
+                Careers.CareerScriptBridge.Current?.BeforeStatus(__0,script)!=false;
+
         private static void FieldSignal(string __0,bool __1,out Action? __state)
         {
             top?.FieldOverflow?.Witness(__0);
             Careers.CareerScriptBridge.Current?.SeeGrantSignal(__0);
-            __state=Careers.CareerScriptBridge.Current?.BeginFieldRoundSignal(__0,__1);
+            Careers.CareerScriptBridge.Current?.OpenRound(__0,__1);
+            __state=null;
             __state+=Careers.CareerScriptBridge.Current?.BeginRankRound(__0,__1);
             __state+=Careers.CareerScriptBridge.Current?.BeginDifficultyRound(__0,__1);
         }

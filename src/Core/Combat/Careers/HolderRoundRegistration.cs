@@ -71,7 +71,7 @@ internal sealed partial class CareerRuleService
             h.Patch(AccessTools.Method(typeof(Fight_PlayerTurn),"$Rougamo_Init"),prefix:new HarmonyMethod(typeof(CareerRuleService),nameof(ArmHolderPlayer)),
                 finalizer:new HarmonyMethod(typeof(CareerRuleService),nameof(RestoreHolderPlayer)));
             h.Patch(AccessTools.Method(typeof(UIManager),nameof(UIManager.ShowTip),new[]{typeof(string),typeof(Action)}),
-                prefix:new HarmonyMethod(typeof(CareerRuleService),nameof(BindHolderTip)));
+                prefix:new HarmonyMethod(typeof(CareerRuleService),nameof(BindHolderTip)){priority=Priority.Last});
             HarmonyMethod Last(string name)=>new HarmonyMethod(typeof(CareerRuleService),name){priority=Priority.Last,after=new[]{"Aura.Core.OriginalRoundEnds"}};
             h.Patch(AccessTools.Method(typeof(FightManager),nameof(FightManager.DOAllAction)),postfix:Last(nameof(TrackHolderSchedule)));
             h.Patch(AccessTools.Method(typeof(FightManager),nameof(FightManager.DoAction),new[]{typeof(FightObject)}),postfix:Last(nameof(TrackHolderSlot)));

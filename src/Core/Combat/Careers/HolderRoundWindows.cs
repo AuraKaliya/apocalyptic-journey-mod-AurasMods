@@ -53,17 +53,24 @@ internal sealed partial class CareerRuleService
         ReferenceEquals(w.Fight,FightManager.Instance)&&!w.Fight.IsFake&&!FightUI.IsReset&&ReferenceEquals(w.Epoch,w.Fight.TempVarsMap)&&
         ReferenceEquals(w.Page,UIManager.Instance?.GetUI<FightUI>("FightUI"))&&ReferenceEquals(w.Turn,NativeTurn.GetValue(w.Fight))&&
         Living(w.Fight,w.Actor)&&(int)ConsumedBatch.GetValue(w.Fight)==w.Batch;
-    private static void ArmHolderPlayer(Fight_PlayerTurn __instance,out HolderWindow? __state)
+    [ThreadStatic] private static Fight_PlayerTurn? enteringPlayerTurn;
+    private static void ArmHolderPlayer(Fight_PlayerTurn __instance,out (HolderWindow?,Fight_PlayerTurn?) __state)
     {
-        __state=enteredHolder;
+        __state=(enteredHolder,enteringPlayerTurn);
+        enteringPlayerTurn=__instance;
         enteredHolder=CareerScriptBridge.Current?.OpenHolderWindow(FightManager.Instance,__instance,FightPlayer.Instance?.Status as StatusManager,true);
     }
-    private static void RestoreHolderPlayer(HolderWindow? __state)=>enteredHolder=__state;
+    private static void RestoreHolderPlayer((HolderWindow?,Fight_PlayerTurn?) __state)
+        =>(enteredHolder,enteringPlayerTurn)=__state;
     private static void BindHolderTip(ref Action? __1)
     {
-        var w=enteredHolder;if(w==null||__1 is not Action expected)return;
+        if(enteringPlayerTurn is not {} turn||__1 is not Action expected)return;
+        var w=enteredHolder;
         enteredHolder=null;
-        __1=()=>{var old=runningHolder;runningHolder=w;try{expected();}finally{runningHolder=old;}};
+        enteringPlayerTurn=null;
+        // 其它规则可能已包装提示回调。由当前 Init 确定原回合，不依赖委托的 Target。
+        if(w!=null)__1=()=>{var old=runningHolder;runningHolder=w;try{expected();}finally{runningHolder=old;}};
+        if(CareerScriptBridge.Current is {} host)__1=host.AwaitOpening(turn,__1);
     }
     private void WitnessRemoteHolder(ScopeRef scope,StatusManager actor)
     {

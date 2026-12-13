@@ -21,7 +21,7 @@ internal sealed partial class CompanionProjectionService
         {
             if(!before.Levels.TryGetValue(a.Id,out int count)||count<1||!g.Rules.Pairs.TryGetValue((a.Id,incoming),out var r))continue;
             plan.Rule=r;plan.Used=a;plan.Count=count;plan.Moon=g.Rules.Field.Length>0&&r.FieldEffect.Length>0&&
-                CompoundElementBridge?.CompanionElementField(g.Scope)==g.Rules.Field;break;
+                (g.Career?.Field.Field??CompoundElementBridge?.CompanionElementField(g.Scope))==g.Rules.Field;break;
         }
         return plan;
     }
@@ -59,12 +59,12 @@ internal sealed partial class CompanionProjectionService
     private IEnumerable<ElementMove> Hit(ElementRun g,ElementBody target,int value,string type="Normal")
     {
         if(value<=0)yield break;
-        if(target.Writer==g.Fact.Executor)
+        if(target.Writer==g.Executor)
         {
             yield return Move("OriginalHit",target,value,type:type);
             yield break;
         }
-        var quoted=Move("Quote",target,value,type:type,writer:g.Fact.Executor);yield return quoted;
+        var quoted=Move("Quote",target,value,type:type,writer:g.Executor);yield return quoted;
         if(quoted.Result.Alive)yield return Move("Hit",target,quoted.Result.Value,type:quoted.Result.Type);
     }
     private IEnumerable<ElementMove> ResolveHit(ElementRun g,ElementReaction choice,int damage)
@@ -72,7 +72,7 @@ internal sealed partial class CompanionProjectionService
         var rule=choice.Rule;var victim=choice.Victim;
         if(rule!=null)yield return Move("Consume",victim,buff:choice.Used!.Buff,expected:choice.Count);
         int adjusted=Scaled(damage,rule?.HitMultiplier??1);
-        foreach(var unit in rule?.HitSide==true?SameSide(g,victim):new[]{victim})
+        foreach(var unit in rule?.HitSide==true&&!g.WholeSide?SameSide(g,victim):new[]{victim})
             foreach(var part in Hit(g,unit,adjusted))yield return part;
         if(rule==null)
         {
@@ -86,7 +86,7 @@ internal sealed partial class CompanionProjectionService
     {
         var r=choice.Rule;
         if(r==null||r.MagicDenominator<=0)yield break;
-        var source=g.Plan.Bodies.Single(t=>t.Id==g.Fact.Unit.InstanceId);
+        var source=g.Plan.Bodies.Single(t=>t.Id==g.SourceBody);
         var magic=Move("Source",source);yield return magic;
         int value=Scaled(magic.Result.Power,choice.Count,r.MagicDenominator);
         foreach(var t in r.GeneratedSide?SameSide(g,choice.Victim):new[]{choice.Victim})
@@ -120,10 +120,19 @@ internal sealed partial class CompanionProjectionService
         if(r.ClaimSeconds>0)
         {
             var original=Move("CrystalTarget",victim);yield return original;
-            if(original.Result.Alive)OpenCrystal(g,victim,r.ClaimPercent,r.ClaimSeconds,r.ClaimLimit);
+            if(original.Result.Alive)
+            {
+                if(g.Claim!=null)g.Claim(victim,r.ClaimPercent,r.ClaimSeconds,r.ClaimLimit);
+                else OpenCrystal(g,victim,r.ClaimPercent,r.ClaimSeconds,r.ClaimLimit);
+            }
+        }
+        if(g.Reacted!=null)
+        {
+            g.Reacted(victim,r.FieldEffect,choice.Moon);
+            yield break;
         }
         if(!choice.Moon)yield break;
-        var self=g.Plan.Bodies.Single(t=>t.Id==g.Fact.Unit.InstanceId);
+        var self=g.Plan.Bodies.Single(t=>t.Id==g.SourceBody);
         // The old bonus checks the acting body's own career. A collected companion is not its owner's player body.
         if(r.FieldEffect=="bloom")
         {

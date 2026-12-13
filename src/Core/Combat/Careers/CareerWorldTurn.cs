@@ -33,12 +33,16 @@ namespace Aura.Core.Combat.Careers
             try{first.Done=first.Start();}catch(Exception e){first.Done=true;Diag.For(log, "career.hand-choice-rejected")?.Write(("reason", e.GetBaseException()));}
         }
         private readonly Dictionary<(ScopeRef,SessionAccess), (FightPlayer Body,int Amount)> extraPower=new Dictionary<(ScopeRef,SessionAccess),(FightPlayer,int)>();
+        private void ActualPileEntry(ScopeRef scope,OwnerRef player,string instance,string definition,string fact)
+            =>ReceiveCard(scope,player,definition,fact,false);
         private void ActualHandEntry(ScopeRef scope,OwnerRef player,string instance,string definition,string fact)
+            =>ReceiveCard(scope,player,definition,fact,true);
+        private void ReceiveCard(ScopeRef scope,OwnerRef player,string definition,string fact,bool hand)
         {
             if(!scopes.IsLive(scope)||!scopes.LocalPlayer.Equals(player)||FightPlayer.Instance?.Status==null||
                 RoleTable.Instance?.Career?.scriptExecutor is not ScriptExecutor career||!ReferenceEquals(career.Self,FightPlayer.Instance.Status))return;
             string? prior=handAction;handAction=fact;
-            try{foreach(var d in declarations.Values.ToArray()){var a=Ensure(d,career);a.Battle??=scope;Send(a,CareerMoment.HandEntered,definition);}}
+            try{foreach(var d in declarations.Values.ToArray()){var a=Ensure(d,career);a.Battle??=scope;Send(a,CareerMoment.CardObtained,definition);if(hand)Send(a,CareerMoment.HandEntered,definition);}}
             finally{handAction=prior;}
         }
         private void ReleasePower(ScopeRef scope,SessionAccess? actor=null)
@@ -67,7 +71,7 @@ namespace Aura.Core.Combat.Careers
             public string OriginalAction
             {
                 get{CheckRead();return ActorFrame!=null?ActorFrame.Action+"/"+ActorFrame.Step:frozenTradeAction??host.ownerBenefitAction??(Moment==CareerMoment.FieldResolved&&host.fieldDelivery!=null?host.fieldDelivery.Action+"/"+host.fieldDelivery.Step:
-                    Moment==CareerMoment.HandEntered?host.handAction??"":
+                    Moment is CareerMoment.CardObtained or CareerMoment.HandEntered?host.handAction??"":
                     Moment==CareerMoment.RoundStarted||Moment==CareerMoment.RoundDrawn||Moment==CareerMoment.RoundEnded?
                         Battle.InstanceId+"/"+Player.Id+"/"+Moment+"/"+host.TurnNumber(Battle):
                     Moment==CareerMoment.Skill?host.observingMediaSkill?.Operation??"":CombatCardService.CurrentEffectStep??host.cards.DispatchPlay??"");}
@@ -81,7 +85,7 @@ namespace Aura.Core.Combat.Careers
                 var battle=Battle;var player=Player;var room=host.network.CurrentMembership.RoomId;string? exclude=OriginalCard;
                 if(ActorFrame!=null)
                 {
-                    bool Eligible(CombatCardView card)=>card.Zone==CardZone.Hand&&card.InstanceId!=exclude&&!card.Tags.Contains("Froze");
+                    bool Eligible(CombatCardView card)=>card.Zone==CardZone.Hand&&card.InstanceId!=exclude;
                     ChooseCards(new CardSelectionRequest(title,1,1),Eligible,(_,result)=>
                     {
                         if(result.Selected.Count!=1||!ActorFrame.Live())return;
@@ -95,11 +99,15 @@ namespace Aura.Core.Combat.Careers
                 row.Start=()=>
                 {
                     var opened=host.choiceRouter.RequestCards(source,battle,new CardSelectionRequest(title,1,1),
-                        c=>c.Zone==CardZone.Hand&&c.InstanceId!=exclude&&!c.Tags.Contains("Froze"),result=>
+                        c=>c.Zone==CardZone.Hand&&c.InstanceId!=exclude,result=>
                         {
                             if(result.Selected.Count!=1||!Live())return;
                             var next=new Turn(host,active,executor,Moment,Definition,Debit,CardTags,source,Live);
-                            try{var card=result.Selected[0];selected(next,card,next.GetPrice(card.InstanceId));}
+                            try
+                        {
+                            var card=next.Cards().SingleOrDefault(c=>c.Zone==CardZone.Hand&&c.InstanceId!=exclude&&c.InstanceId==result.Selected[0].InstanceId);
+                            if(card!=null){next.selectedForBurn=card.InstanceId;selected(next,card,next.GetPrice(card.InstanceId));}
+                        }
                             finally{next.Closed=true;}
                         },Live,()=>row.Done=true);
                     if(!opened.IsSuccess)throw new InvalidOperationException(opened.Error.Message);

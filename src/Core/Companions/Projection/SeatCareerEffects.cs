@@ -25,10 +25,23 @@ internal sealed partial class CompanionProjectionService
         return deck;
     }
     internal string? ReadSeatCareer(IStatusManager unit)=>LiveSeatDeck(unit)?.Career;
+    internal void RefillSeats()
+    {
+        foreach(var body in ownedSeats.ToArray())
+            if(body.CurHp>0&&LiveSeatDeck(body) is {} deck&&deck.Round>0&&deck.Energy<deck.MaxEnergy)
+            {deck.Energy=deck.MaxEnergy;deck.Revision++;}
+    }
+    internal bool GrantSeatEnergy(IStatusManager unit,int amount)
+    {
+        if(amount<=0||LiveSeatDeck(unit) is not {} deck)return false;
+        deck.Energy=(int)Math.Min(int.MaxValue,(long)deck.Energy+amount);
+        deck.Revision++;
+        return true;
+    }
     internal bool CreditSeat(IStatusManager unit,int amount)
     {
         if(amount<0||LiveSeatDeck(unit) is not {} deck)return false;
-        deck.State.Gold=CareerScriptBridge.Current?.SeatGoldAfter(deck.Career,deck.State.Values,deck.State.Gold,amount)
+        deck.State.Gold=CareerScriptBridge.Current?.SeatGoldAfter(deck.Career,deck.State.Values,deck.State.Gold,amount,deck.State.MoneyMultiplier)
             ??(int)Math.Min(int.MaxValue,(long)deck.State.Gold+amount);
         deck.Revision++;
         return true;

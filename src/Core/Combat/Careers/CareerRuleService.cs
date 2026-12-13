@@ -79,7 +79,7 @@ namespace Aura.Core.Combat.Careers
             cards.RecordPayment+=ConfirmOpeningPaid;
             scopes.Released+=Released;cards.NativeActionPaid+=FreezePaidActions;cards.NativeActionCommitted+=CommittedAction;cards.NativeActionBegan+=ActionBegan;cards.NativeActionResolved+=ActionResolved;network.Ticked+=Tick;
             cards.NativeActionAccepted+=AcceptedAction;
-            cards.NeedsPlayerInput=NeedsPlayerInput;
+            cards.NeedsPlayerInput=NeedsPlayerInput;cards.SettlementPending=SettlementPending;
             cards.BeginPaidPrelude=BeforeCardEffects;
             cards.HasPaidPrelude=HasPaidPrelude;
             cards.NativePaidActionCancelled+=CancelPaidAction;
@@ -129,7 +129,7 @@ namespace Aura.Core.Combat.Careers
         internal ICareerRuleApi Bind(SessionAccess access)=>new Api(this,access);
         private static bool ValidId(string? id)=>id!=null&&id.Length>0&&id.Length<=220&&!id.Any(char.IsControl);
         private static bool Same(IReadOnlyList<string> a,IReadOnlyList<string> b)=>a.Count==b.Count&&a.All(b.Contains);
-        private static bool Same(CareerRule a,CareerRule b)=>a.Version==b.Version&&a.CyclingBuff==b.CyclingBuff&&a.StackPeriod==b.StackPeriod&&a.HandlesPaymentConfirmed==b.HandlesPaymentConfirmed&&
+        private static bool Same(CareerRule a,CareerRule b)=>a.Version==b.Version&&Same(a.DrawSettlementStatuses,b.DrawSettlementStatuses)&&a.OpeningWard==b.OpeningWard&&a.OffsetStatus==b.OffsetStatus&&a.OffsetResource==b.OffsetResource&&a.CyclingBuff==b.CyclingBuff&&a.StackPeriod==b.StackPeriod&&a.HandlesPaymentConfirmed==b.HandlesPaymentConfirmed&&
             a.HandlesCardUseAccepted==b.HandlesCardUseAccepted&&a.SupportsAutomaticTurns==b.SupportsAutomaticTurns&&a.HandlesSeatEntry==b.HandlesSeatEntry&&
             a.SkillConditions.Select(x=>(x.Skill,x.Buff,x.Minimum)).SequenceEqual(b.SkillConditions.Select(x=>(x.Skill,x.Buff,x.Minimum)))&&
             Same(a.RequiresOtherHandCard,b.RequiresOtherHandCard)&&
@@ -141,7 +141,11 @@ namespace Aura.Core.Combat.Careers
         {
             var check=caller.CheckControl();if(!check.IsSuccess)return Result<Revision>.Failure(check.Error);
             bool Own(string id)=>ValidId(id)&&id.StartsWith(caller.Provider.Value+"_",StringComparison.OrdinalIgnoreCase);
-            if(handler==null||rule==null||!Own(rule.Career)||!ValidId(rule.Version)||new[]{rule.Skills,rule.Cards,rule.Buffs,rule.WatchedBuffs,rule.PartyHandTags}
+            if(handler==null||rule==null||!Own(rule.Career)||!ValidId(rule.Version)||
+                rule.DrawSettlementStatuses.Any(id=>!rule.Buffs.Contains(id))||rule.OpeningWard!=null&&!rule.Buffs.Contains(rule.OpeningWard)||
+                rule.OffsetStatus!=null&&(!ValidId(rule.OffsetStatus)||!rule.WatchedBuffs.Contains(rule.OffsetStatus)||
+                    rule.OffsetResource==null||!rule.Buffs.Contains(rule.OffsetResource)||rule.OffsetStatus==rule.OffsetResource||
+                    declarations.Values.Any(d=>d.Spec.Career!=rule.Career&&d.Spec.OffsetStatus==rule.OffsetStatus))||new[]{rule.Skills,rule.Cards,rule.Buffs,rule.WatchedBuffs,rule.PartyHandTags}
                 .Any(group=>group.Count>256||group.Any(x=>!ValidId(x))||group.Distinct().Count()!=group.Count)||
                 rule.Skills.Concat(rule.Cards).Concat(rule.Buffs).Concat(rule.Equipment).Any(x=>!Own(x))||rule.Equipment.Distinct().Count()!=rule.Equipment.Count||rule.Equipment.Count>256||rule.Skills.Intersect(rule.Cards).Any()||
                 rule.CyclingBuff!=null&&!rule.Buffs.Contains(rule.CyclingBuff)||rule.ProjectionCards.Distinct().Count()!=rule.ProjectionCards.Count||rule.ProjectionCards.Except(rule.Cards).Any()||
@@ -216,7 +220,8 @@ namespace Aura.Core.Combat.Careers
                         if(kind.Item2==CareerMoment.Victory && declaration.Spec.Milestones.Count>0 &&
                             (currentVictory==null || !owner.Battle.Equals(currentVictory.Battle) || !ReferenceEquals(currentVictory.Body,owner.Unit))) return;
                         if(kind.Item2==CareerMoment.BattleOpened&&owner.Battle.HasValue)OpenEquipmentFields(owner.Battle.Value);
-                        Send(owner,kind.Item2,declaration.Spec.Career);
+                        if(kind.Item2==CareerMoment.RoundDrawn&&QueueRoundSettlement(owner))return;
+                    Send(owner,kind.Item2,declaration.Spec.Career);
                         if(kind.Item2==CareerMoment.BattleOpened)ObserveRecordReady(owner);
                         if(kind.Item2==CareerMoment.Victory||kind.Item2==CareerMoment.Escape)End(owner);
                     }),owner,EventDispose.OnFightEnd);
@@ -272,7 +277,7 @@ namespace Aura.Core.Combat.Careers
         {ResolvePaidActions(battle,owner,play,physical);ConsumeHandMark(battle,play,physical);}
         private void Action(ScopeRef battle,OwnerRef owner,string definition,int debit,IReadOnlyCollection<string> tags,CareerMoment moment)
         {if(owner.Equals(scopes.LocalPlayer))foreach(var a in active.Values.ToArray())if(!a.Battle.HasValue||a.Battle.Value.Equals(battle))Send(a,moment,definition,null,debit,tags);}
-        private bool NeedsPlayerInput(ScopeRef battle)=>choiceRouter.HasBattleInput(battle)||
+        private bool NeedsPlayerInput(ScopeRef battle)=>SettlementPending()||choiceRouter.HasBattleInput(battle)||
             originalWork.Any(x=>x.Returned!=null&&x.Scope.Equals(battle)&&x.Player==scopes.LocalPlayer.Id)||
             pendingSkills.Keys.Any(x=>x.Scope.Equals(battle))||
             namedEffectQueues.Values.Any(q=>q.Battle.Equals(battle)&&!q.Active.Ended&&q.Count>0&&
@@ -288,7 +293,7 @@ namespace Aura.Core.Combat.Careers
             TickForms();
             if(replacementDecks.Count!=0)foreach(var deck in replacementDecks.ToArray())
                 try{deck.Tick();}catch(Exception error){Diag.For(log, "career.card-replacement-retry")?.Write(("error", error.GetBaseException().Message));}
-            TickFields();
+            TickFields();TickOpening();
             TickRanks();
             TickOrigins();
             PollMilestones();
@@ -305,7 +310,7 @@ namespace Aura.Core.Combat.Careers
             if(battle.HasValue&&FightManager.Instance!=null&&FightManager.Instance.fightType!=FightType.Win&&FightManager.Instance.fightType!=FightType.Escape&&
                 FightManager.Instance.fightType!=FightType.Loss&&FightPlayer.Instance?.Status!=null&&RoleTable.Instance?.Career?.scriptExecutor is ScriptExecutor c&&ReferenceEquals(c.Self,FightPlayer.Instance.Status))
                 BindBattleCareers(battle.Value,c);
-            TickNetwork();UpdateWalletPreviews();TickTargetedSkills();TickGoldTrades();
+            TickNetwork();UpdateWalletPreviews();TickTargetedSkills();TickDrawSettlement();TickGoldTrades();FinishPaidActions();
         }
         private void BindBattleCareers(ScopeRef battle,ScriptExecutor career)
         {
@@ -347,7 +352,7 @@ namespace Aura.Core.Combat.Careers
             cards.NativeActionAccepted-=AcceptedAction;
             if(namedEffectReleaseHooked){scopes.Released-=ReleaseNamedEffects;namedEffectReleaseHooked=false;}
             namedEffectQueues.Clear();
-            cards.NeedsPlayerInput=null;
+            cards.NeedsPlayerInput=null;cards.SettlementPending=null;
             cards.BeginPaidPrelude=null;
             cards.HasPaidPrelude=null;
             cards.NativePaidActionCancelled-=CancelPaidAction;

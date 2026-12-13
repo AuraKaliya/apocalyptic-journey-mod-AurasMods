@@ -5,7 +5,7 @@ solar_coefficient,,,,0,0,0,1,Mods/Terrias/ModResource/Images/Buff/Terrias/solar_
 gathered_flame,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Apply(self);,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Clear(self);,0,0,0,999,Mods/Terrias/ModResource/Images/Buff/Terrias/gathered_flame,正面,2,,,,FALSE
 body_burn,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Apply(self);,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Clear(self);,0,0,0,999,Mods/Terrias/ModResource/Images/Buff/Terrias/body_burn,负面,2,,,,FALSE
 ember,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Apply(self);,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Clear(self);,0,0,0,99,Mods/Terrias/ModResource/Images/Buff/Terrias/wuna_ember,能力,3,,,,FALSE
-ember_cloak,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Apply(self);,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Clear(self);,1,0,0,1,Mods/Terrias/ModResource/Images/Buff/Terrias/ember_cloak,能力,2,,,,FALSE
+ember_cloak,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Apply(self);,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Clear(self);,0,0,0,1,Mods/Terrias/ModResource/Images/Buff/Terrias/ember_cloak,能力,2,,,,FALSE
 solar_crown,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Apply(self);,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Clear(self);,1,0,0,2,Mods/Terrias/ModResource/Images/Buff/Terrias/solar_crown,能力,3,,,,FALSE
 solar_crown_tier,,,,0,0,0,5,Mods/Terrias/ModResource/Images/Buff/Terrias/solar_crown_tier,能力,3,,,,FALSE
 star_stone_pouch,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Apply(self);,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Clear(self);,0,0,0,9,Mods/Terrias/ModResource/Images/Buff/Terrias/star_stone_pouch,特性,2,,,,True

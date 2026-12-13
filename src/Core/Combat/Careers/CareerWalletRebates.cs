@@ -86,9 +86,10 @@ namespace Aura.Core.Combat.Careers
             return ((int)added,(int)(numerator%rule.Denominator));
         }
         private static string SeatRebateKey(ReactionEntry entry)=>"Aura.Wallet.Rebate/"+entry.Provider+"/"+entry.Rule.LocalId;
-        internal int SeatGoldAfter(string career,Dictionary<string,int> values,int before,int amount)
+        internal int SeatGoldAfter(string career,Dictionary<string,int> values,int before,int amount,int multiplier=100)
         {
-            int current=(int)Math.Clamp((long)before+amount,0,int.MaxValue);
+            long delta=amount>0?(long)amount*multiplier/100:amount;
+            int current=(int)Math.Clamp(before+delta,0,int.MaxValue-1L);
             long actual=(long)current-before;
             if(actual==0)return current;
             var direction=actual>0?WalletDirection.Income:WalletDirection.Spending;

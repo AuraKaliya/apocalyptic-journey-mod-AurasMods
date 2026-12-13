@@ -97,6 +97,7 @@ namespace Aura.Core.Combat.Careers
             rankTracks.Remove(r.Key);
             foreach(var k in rankMarkers.Keys.Where(k=>k.Key==r.Key).ToArray())ClearRankMarker(k);
             foreach(var k in rankPublic.Keys.Where(k=>k.Key==r.Key).ToArray())rankPublic.Remove(k);
+            foreach(var key in seatRanks.Keys.Where(k=>k.Track==r.Key).ToArray())seatRanks.Remove(key);
             foreach(var key in rankRoster.Keys.Where(k=>k.Track==r.Key).ToArray())rankRoster.Remove(key);
             foreach(var key in rankViews.Keys.Where(k=>k.Track==r.Key).ToArray())rankViews.Remove(key);
             network.ProjectionsChanged();

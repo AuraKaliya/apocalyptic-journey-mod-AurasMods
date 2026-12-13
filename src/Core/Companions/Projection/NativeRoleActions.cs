@@ -127,7 +127,7 @@ internal sealed partial class CompanionProjectionService
         RoleProgramFrame Frame()
         {
             var units=FightManager.Instance!.statuses.Values.Where(Alive).OrderBy(s=>s.InstanceId,StringComparer.Ordinal).ToArray();
-            return new RoleProgramFrame{Actor=p.Status,Deck=deck,Live=Live,Decide=Decide,Random=random,Draw=Draw,Entered=Entered,Battle=battle,Move=MoveHand,
+            return new RoleProgramFrame{Actor=p.Status,Deck=deck,Live=Live,Decide=Decide,Random=random,Draw=Draw,Entered=Entered,Obtained=Obtained,Battle=battle,Move=MoveHand,ForceDiscard=ForceDiscard,
                 Quote=id=>Quote(deck.Hand.Single(c=>c.VirtualId==id)),
                 Allies=units.Where(x=>EffectiveSide(x)==actor.Data.Side).Cast<IStatusManager>().ToArray(),
                 Opponents=units.Where(x=>EffectiveSide(x)==Opposite(actor.Data.Side)).Cast<IStatusManager>().ToArray()};
@@ -154,9 +154,16 @@ internal sealed partial class CompanionProjectionService
                 ("unit", p.InstanceId), ("card", card.Id), ("original", card.VirtualId),
                 ("phase", phase), ("reason", reason.Message));
         }
+        void Obtained(RoleDeckCard card)
+        {
+            if(!Live())return;
+            var frame=Frame();frame.Action=Hash(deck.Token,card.VirtualId,"obtained",Invariant(deck.Revision));
+            SeatMoment(frame,CareerMoment.CardObtained,card.Id);
+        }
         void Entered(RoleDeckCard card)
         {
             if(!Live())return;
+            Obtained(card);
             var frame=Frame();frame.Action=Hash(deck.Token,card.VirtualId,"entry",Invariant(deck.Revision));
             SeatMoment(frame,CareerMoment.HandEntered,card.Id);
         }
@@ -170,6 +177,16 @@ internal sealed partial class CompanionProjectionService
                 Entered(card);var frame=Frame();
                 if(!Prepare(card,frame,pending:"draw")){if(!card.Held)card.Unavailable=true;continue;}
                 if((card.NativeProgram||card.Draw.Count>0)&&!Lifecycle(card,card.Draw,"draw")&&!card.Held)card.Unavailable=true;
+            }
+        }
+        void ForceDiscard()
+        {
+            foreach(var card in deck.Hand.ToArray())
+            {
+                if(!Live()||!deck.Hand.Remove(card))continue;
+                deck.Revision++;
+                deck.Discard.Add(card);
+                if(!card.Held&&!card.Unavailable&&SameSource(card))Lifecycle(card,card.Drop,"drop");
             }
         }
         bool MoveHand(string id,bool burn)
@@ -249,7 +266,7 @@ internal sealed partial class CompanionProjectionService
                 if(!Live())return;
                 if(--effects<0)throw new InvalidOperationException("连续效果超过本次结算上限。");
                 if(command.Method=="DrawCount"){Draw(int.Parse(command.Argument,CultureInfo.InvariantCulture));continue;}
-                if(command.Method=="ChangePower"){deck.Energy=(int)Math.Min(deck.MaxEnergy,(long)deck.Energy+int.Parse(command.Argument,CultureInfo.InvariantCulture));continue;}
+                if(command.Method=="ChangePower"){deck.Energy=(int)Math.Clamp((long)deck.Energy+int.Parse(command.Argument,CultureInfo.InvariantCulture),0,int.MaxValue);continue;}
                 var targets=command.Target==RoleTarget.Self?new[]{p.Status}:command.Target==RoleTarget.Enemies?foes:
                     single==null?Array.Empty<IStatusManager>():new[]{single};
                 e.status=null;e.SetStatus(targets.Where(x=>ReferenceEquals(RoleBody(x.InstanceId),x)));e.Target=single;
@@ -288,7 +305,7 @@ internal sealed partial class CompanionProjectionService
             }
             if(opening&&deck.Round>1)
             {
-            deck.Revision++;deck.Energy=deck.MaxEnergy;
+            deck.Revision++;
             foreach(string key in deck.SkillTime.Keys.ToArray())
                 if(deck.SkillTime[key]>0&&CareerScriptBridge.Current?.OwnsSeatSkill(deck.Career,key)!=true)deck.SkillTime[key]--;
             foreach(var prior in deck.Hand.Where(c=>c.Held&&!c.Unavailable&&c.ReconsiderAfter<=deck.Round).ToArray())
@@ -305,6 +322,8 @@ internal sealed partial class CompanionProjectionService
                 }
             }
             var start=Frame();start.Action=Hash(deck.Token,"start",Invariant(deck.Round));
+            EventCenter.Instance.EventTrigger("StartRound"+p.InstanceId);
+            if(!Live())return;
             SeatMoment(start,CareerMoment.RoundStarted,deck.Career);
             Draw(5);
             var drawn=Frame();drawn.Action=Hash(deck.Token,"drawn",Invariant(deck.Round));
@@ -432,7 +451,7 @@ internal sealed partial class CompanionProjectionService
                     break;
                 }
                 if(!Live())return;
-                if(card.Recycle){deck.Hand.Add(card);Entered(card);}
+                if(card.Recycle)deck.Hand.Add(card);
                 else if(card.Ouroboros&&!card.Burn)deck.Draw.Insert(0,card);
                 else if(!card.Burn)deck.Discard.Add(card);
                 memory.Complete(next,selected,approved.Results.Outcome,conditions,approved.Results.Reason??"");

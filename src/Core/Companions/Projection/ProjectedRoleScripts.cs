@@ -83,6 +83,9 @@ internal sealed partial class CompanionProjectionService
         };
         frame.ReadEnergy=()=>deck.Energy;
         frame.ReadGold=()=>state.Gold;
+        frame.MoneyMultiplier=state.MoneyMultiplier;
+        frame.OriginalData=original.Card?.Config;
+        frame.ForceDiscard=original.ForceDiscard;
         frame.WriteGold=n=>{state.Gold=n;deck.Revision++;};
         frame.PickOption=(options,allowCancel)=>
         {
@@ -92,7 +95,7 @@ internal sealed partial class CompanionProjectionService
             return original.Live()&&option?.Kind==AutoActionKind.Option?option.Definition:null;
         };
         frame.Draw=original.Draw;
-        frame.Energy=n=>deck.Energy=(int)Math.Clamp((long)deck.Energy+n,0,deck.MaxEnergy);
+        frame.Energy=n=>deck.Energy=(int)Math.Clamp((long)deck.Energy+n,0,int.MaxValue);
         frame.Rarity=id=>
         {
             var config=deck.Hand.Single(c=>c.VirtualId==id).Config;
@@ -117,11 +120,17 @@ internal sealed partial class CompanionProjectionService
             c.FixedCost=price;RoleTags(c);
             bool entered=deck.Hand.Count<state.HandLimit;
             if(entered)deck.Hand.Add(c);else deck.Draw.Add(c);
-            deck.Revision++;if(entered)original.Entered?.Invoke(c);
+            deck.Revision++;if(entered)original.Entered?.Invoke(c);else original.Obtained(c);
             return new HandEntryLine(c.VirtualId,id,CardZone.Generated,entered?CardZone.Hand:CardZone.DrawPile,
                 entered?Aura.Core.Api.Combat.Cards.HandOutcome.Entered:Aura.Core.Api.Combat.Cards.HandOutcome.Routed,"");
         };
-        frame.AddMaximumEnergy=n=>deck.MaxEnergy=(int)Math.Min(int.MaxValue,(long)deck.MaxEnergy+n);
+        frame.AddMaximumEnergy=n=>
+        {
+            int prior=deck.MaxEnergy;
+            deck.MaxEnergy=(int)Math.Min(int.MaxValue,(long)prior+n);
+            deck.Energy=(int)Math.Min(int.MaxValue,(long)deck.Energy+deck.MaxEnergy-prior);
+            deck.Revision++;
+        };
         frame.OwnBlessing=id=>state.Blessings.Any(b=>b.Definition==id);
         frame.OwnRelic=id=>state.Relics.Any(b=>b.Definition==id);
         frame.GrantBlessing=id=>
@@ -146,7 +155,7 @@ internal sealed partial class CompanionProjectionService
             RoleTags(card);
             if(zone==CardZone.Hand&&deck.Hand.Count<state.HandLimit){deck.Hand.Add(card);original.Entered?.Invoke(card);}
             else if(zone==CardZone.Discard)deck.Discard.Add(card);
-            else deck.Draw.Add(card);
+            else {deck.Draw.Add(card);if(zone==CardZone.Hand)original.Obtained(card);}
             deck.Revision++;
         };
     }

@@ -90,9 +90,10 @@ internal sealed partial class CompanionProjectionService
         internal string? SkippedStep;
         internal (int Gold,int Truth)[] Benefits=Array.Empty<(int,int)>();
         internal SeatCardPlan? SeatCard;
-        internal Action<RoleDeckCard> Entered=null!;
+        internal Action<RoleDeckCard> Entered=null!,Obtained=null!;
         internal Action<int> Draw=null!;
         internal Func<string,bool,bool> Move=null!;
+        internal Action ForceDiscard=null!;
         internal Aura.Core.Api.Hosting.ScopeRef Battle;
         internal string Action="";
         internal int EffectStep;

@@ -32,7 +32,7 @@ internal static partial class WunaSolar
                 turn.SetBattleValue("CharmBurn",turn.Buff(Burn));
                 if(Has("coronation_throne"))ObserveThrone(turn);
                 break;
-            case CareerMoment.RoundStarted:
+            case CareerMoment.RoundAfterField:
                 if(Has("solar_prism")){turn.SetBattleValue("PrismThisRound",0);turn.SetBattleValue("PrismPrevious",turn.Buff(Radiance));}
                 if(Has("ember_cloak_lining")&&turn.Buff(Burn)>0){int before=turn.Buff(Burn);Reduce(turn,Burn,1);if(turn.Buff(Burn)<before)turn.AddBuff(Flame,2);}
                 if(Has("miniature_sunwheel"))
@@ -44,11 +44,7 @@ internal static partial class WunaSolar
                 if(Has("gathered_flame_charm"))ObserveCharm(turn);
                 break;
             case CareerMoment.EquipmentOffsetConsumed:
-                if(turn.Definition==Ember&&turn.Debit>0)
-                {
-                    SyncEmber(turn);
-                    if(turn.HasCareer){turn.Heal((int)Math.Max(1L,(long)turn.MaxHealth*turn.Debit/100));turn.ChangeMaxHealth(turn.Debit);}
-                }
+                if(turn.Definition==Ember)RewardConsumption(turn,turn.Debit);
                 break;
             case CareerMoment.ActionStarted:
                 if(Has("solar_prism"))
@@ -111,11 +107,11 @@ internal static partial class WunaSolar
         {
             if(radiance>=4)t.GiveHolder(CareerOwnerBenefit.Draw,1,"DialDraw");
             if(radiance>=8)t.GiveHolder(CareerOwnerBenefit.Power,1,"DialPower");
-            if(radiance>=12)foreach(var original in t.LivingUnits())t.Trigger(original.Unit,Burn,"StartRound",Ember);
+            if(radiance>=12)foreach(var original in t.LivingUnits())t.Trigger(original.Unit,Burn,"StartRound");
         }
         burning=t.Enemies().Where(u=>u.Buffs.Any(b=>b.Id==Burn&&b.Level>0)).ToArray();
         if(Has("sun_bottle")&&burning.Length>0)
-        {var id=t.Pick("SunBottle",burning.Select(e=>e.InstanceId).ToArray());t.Trigger(burning.First(e=>e.InstanceId==id).Unit,Burn,"StartRound",Ember);}
+        {var id=t.Pick("SunBottle",burning.Select(e=>e.InstanceId).ToArray());t.Trigger(burning.First(e=>e.InstanceId==id).Unit,Burn,"StartRound");}
         enemies=t.Enemies().ToArray();
         burning=enemies.Where(u=>u.Buffs.Any(b=>b.Id==Burn&&b.Level>0)).Take(4).ToArray();
         bool dial=Has("blazing_sundial"),belt=Has("burning_calamity_wind_belt");

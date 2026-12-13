@@ -73,7 +73,10 @@ internal sealed partial class CareerRuleService
             string physical=deck.Generate(template);var data=deck.PrepareFormCard(physical,template,option.Name,option.Portrait);
             host.roleCards[data]=new FormCard{Battle=Battle,Player=Player.Id,Provider=active.Rule.Provider,Role=form,Template=template,Physical=physical,Declaration=active.Rule.Spec.Career,
                 Data=data,Body=(StatusManager)executor.Self};
-            GiveNative(physical,AvailableHandSlots>0?CardZone.Hand:CardZone.Discard,null);
+            var zone=AvailableHandSlots>0?CardZone.Hand:CardZone.Discard;
+            GiveNative(physical,zone,null);
+            if(zone==CardZone.Discard&&Cards().Any(c=>c.InstanceId==physical&&c.Zone==zone))
+                host.cards.ReceivedInPile(physical,template);
         }
         public bool HasFormCard(string template)
         {

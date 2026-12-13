@@ -864,9 +864,13 @@ flowchart LR
 
 ### 0.1.22 的共享场地、原单位回合与个人入手
 
-`Combat.BattleFields` 提供 `ICareerWorldApi`。提供者用自己的职业、原牌或原技能、对应状态和显式版本注册场地，等价重登记复用原修订，异声明须显式更新。战斗内共享一份有上限的场地。触发项可声明层数、仅不同场地时替换、只观察，房主在原牌实际效果和已验证的原技能受理时冻结前后场地。第三方在 `CareerMoment.FieldResolved` 读取 `FieldApplication.Before/After/Disposition/Sequence`、原行动及效果步号。`ICareerWorldTurn.OriginalAction` 在该续步返回原行动和步号的组合，计次抽取沿用这份身份。房间、成员代与战斗共同限制序号范围，受益人缺前序时保留后序。原生钩点和两个产品用法见[归月专题](../Terrias内容/哥伦比娅与归家的月亮.md)。
+`Combat.BattleFields` 提供 `ICareerWorldApi`。提供者用自己的职业、原牌或原技能、对应状态和显式版本注册场地，等价重登记复用原修订，异声明须显式更新。战斗内共享一份有上限的场地。触发项可声明层数、仅不同场地时替换、只观察或在来源效果完成后再设置场地（`FieldTriggerMode.AfterSource`）。房主在原牌实际效果和已验证的原技能受理时冻结前后场地。第三方在 `CareerMoment.FieldResolved` 读取 `FieldApplication.Before/After/Disposition/Sequence`、原行动及效果步号。`ICareerWorldTurn.OriginalAction` 在该续步返回原行动和步号的组合，计次抽取沿用这份身份。房间、成员代与战斗共同限制序号范围，受益人缺前序时保留后序。原生钩点和两个产品用法见[归月专题](../Terrias内容/哥伦比娅与归家的月亮.md)。
 
 `RegisterNextTurnBuff` 按原状态脚本与目标实物订阅下一次原单位回合。回调可读当时的 `Stacks`、`MaximumHealth`，可对原目标结算伤害、跳过回合并清除对应状态。`RegisterAuthorityRules` 允许提供者声明随共享场地或真实出牌结算的业务规则。房主提供原身、敌方快照与代次、伤害和 Buff 结算、原操作计次抽取及本人收益投递。个人抽牌复用 0.1.15 的逐批原牌区回执。UI 可通过 `GetShieldClaims/ClaimShield` 查看与提交本人领取，回执保存实际受益和盾增量。[公开接口](../../src/Core/Public/Combat/Careers/CareerWorld.cs)
+
+回合开始时，Core 通过 `RoundOpening` 重置个人轮次，核对主机发出的当轮场地单与实值回执，再依次派发 `RoundAfterField`、`RoundSnapshot` 和 `RoundResources`。`WithStatusOffset` 指定生效状态、抵消资源和可选保护状态。来源效果在全场快照阶段读取主机固定的存活单位总量，普通或主动执行指定状态前逐次扣除资源，按实际扣除值通知持有者。`EnemyStatusIncreased` 表示敌方发生了实际增量，由观察者各自判断是否触发。投影使用主机托管的独立战斗身份。[开轮和状态处理](../../src/Core/Combat/Careers/CareerStatusTiming.cs)
+
+`CareerMoment.CardObtained` 表示实际取得。原意获得手牌且满手后成功进入本人牌堆时也会触发，普通抽牌被阻止和直接置入弃牌堆均不触发。
 
 `CareerMoment.HandEntered` 由原生手牌新视图和对应实物共同证明。相同视图的重复回调只发一次，实际离手后再次抽回产生新凭据。个人回调可调整本战魔能上限、按原操作增加冒险最大生命，以及让所属玩家从现有实物手牌中选择。满手策略和手牌权限沿用现有契约。[入手机制](../../src/Core/Combat/Careers/CareerWorldTurn.cs)
 
@@ -911,6 +915,8 @@ Core API 0.1.25 的 `Adventure.CareerProgression` 按提供者、本地轨道 ID
 来源卡脚本调用 `CareerScriptBridge.Progress(self)`。Core 从真实施法者、执行器和付款取得同一出牌及步骤，房主原子保存个人晋阶。职业规则可在原房主回调中通过 `ICareerProgressionSource.ReadRank` 查询原行动者的等级，通过 `PublishRankSignal` 提交已声明的具名时点。当前战斗的等级和原冒险中本人的晋阶前后值分别用 `GetOwnTrack`、`GetOwnAdvance` 读取。缺源、过期、非原拥有者、不支持的旧结构均有明确结果。[公开类型](../../src/Core/Public/Combat/Careers/CareerProgression.cs) · [两套命座的接入](../Terrias内容/哥伦比娅与归家的月亮.md)
 
 ## 职业钱包和真实伤害的续步
+
+`WithDrawSettlement` 声明需要等本次抽牌完成的状态。仅本人实际持有这些状态时延后结算并暂停新的行动，选择过程仍可继续。`ICareerTradeTurn.ReadOriginalCardValue` 与 `SetOriginalCardValue` 以原实牌为作用域，投影使用召唤时复制的数值。`DiscardEntireHand` 用于强制清手，单张普通弃置仍遵守原牌限制。
 
 `ICareerReactionApi` 允许显式登记收入与支出返还、真实伤害分红、目标技能、具名冒险金币交易。交易声明决定固定项、钱包及状态除数、折抵状态、付款方向及是否以真钱余额为限。Core 按原人受理顺序计算金额，核验有效原牌效果或真实抽牌轮，并读回真钱结果。`ICareerTradeTurn.SettleGold` 的回调包含同一原单的请求额、钱包前后值与原状态。`IsOriginalPlayerTurn` 核对本体轮次，`HandArrival` 区别同一物理牌的不同入手。注册变更后，已付款动作沿原声明完成。参见[奥莉米娅结算](../Terrias内容/奥莉米娅与虚假的黄金梦.md)。
 
@@ -1007,6 +1013,8 @@ ICareerFormTurn.AvailableForms 按本地真实职业表与解锁状态返回可�
 同属个人收藏的培养能力 `Companions.Training` 提供 `ICompanionTrainingApi`。提供者用 `CompanionTrainingCatalog` 登记两份按版本与摘要核实的种族培养、元素原表。前端用 `ListCollections`、`GetTraining` 读取本人的个体和可用配置，`EquipIntent`、`EquipPassive`、`SetElement` 需要个体修订及意图号。各次出战的真实身体、已学习来源、原行动和受益人另有房主核对。批量首发使用 `GetBirthProfile` 核对原种族、原初始技能、被动和实战元素处理器是否齐备，缺项返回具体原因。[精灵个人培养与实战被动](../Terrias内容/精灵个人培养与实战被动.md)
 
 `IBoundedShieldClaimTurn` 可从实际受理的 `ICareerAuthorityTurn` 获取。提供者以具名渠道、作用域和上限登记领取项。超过上限时，最早的候选进入 `ShieldClaimStatus.Settling`，其原超时受益人回读实值后封单。未设上限的原调用沿用既有行为。
+
+`ICareerElementTurn.Element` 与精灵意图共用提供者发布的同一反应表和步骤。按附着顺序匹配第一项，消耗附着，执行主伤害、衍生伤害、附加状态和结晶。调用者获得反应修正后的主伤害，按每次反应的原目标、场地与步骤结算职业收益。不同战斗身体的计数独立，投影在召唤时复制生效计数和成长分支，之后只参与战斗内的收益与触发。[职业元素步骤](../../src/Core/Companions/Elements/CareerElementSteps.cs)
 
 `CompanionTrainingCatalog.WithElementReactions(PublishedResourceRef)` 增补第三份签名文本，声明有向反应、按顺序匹配的附着、原状态、原场地及领取渠道。战斗中的每个实际伤害段按原出手者和受益身体分别送交，近身原生调用与远端实值均可按原槽追查。原结晶可从 `ICareerWorldApi.GetShieldClaims` 查询和领取。[精灵元素攻击与原始反应](../Terrias内容/精灵元素攻击与原始反应.md)
 

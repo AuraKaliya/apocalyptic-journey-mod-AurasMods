@@ -67,7 +67,7 @@ internal sealed partial class FamiliarSelectionService
             {Diag.For(log, "familiar.defeat-transfer-unavailable")?.Write(("original", order), ("target", selected.Ref.InstanceId));continue;}
             int amount=(int)Math.Min(int.MaxValue,(long)factor*w.SourceLevel);int before=enemy.GetBuff(w.Status)?.buffConfig.Level??0;
             string outcome="NeedsReconciliation";
-            try{if(enemy.AddBuff(w.Status,amount)!=null)outcome="Applied";}
+            try{benefits.TransferStatus(enemy,w.Status,amount,w.SourceLevel);if(enemy.GetBuff(w.Status)!=null)outcome="Applied";}
             finally{Diag.For(log, "familiar.defeat-transfer")?.Write(
                 ("original", order), ("target", current.InstanceId), ("generation", selected.Ref.Generation),
                 ("status", w.Status), ("requested", amount), ("before", before),

@@ -7,7 +7,7 @@ using Aura.Core.Api.Operations;
 
 namespace Aura.Core.Api.Combat.Careers
 {
-    public enum FieldTriggerMode { Add, IfDifferent, Observe }
+    public enum FieldTriggerMode { Add, IfDifferent, Observe, AfterSource }
     public sealed class CareerFieldTrigger
     {
         public string Definition {get;}
@@ -116,6 +116,14 @@ namespace Aura.Core.Api.Combat.Careers
         {Id=id;Career=career;Target=target;DueUnixMilliseconds=dueUnixMilliseconds;Status=status;Beneficiary=beneficiary;ActualShield=actualShield;}
     }
     public enum CareerOwnerBenefit { Power, Draw, AdventureHealth, Shield }
+    /// <summary>按提供者的反应表执行一次命中。返回修正后的主伤害，次级效果不计入该值。</summary>
+    public interface ICareerElementTurn
+    {
+        int ProjectedMaximumHealth {get;}
+        int Element(Content.PublishedResourceRef program,CombatUnitRef target,string incoming,int damage,bool wholeSide,string step,
+            Action<CombatUnitRef,string,bool,string> reacted);
+    }
+
     public interface ICareerAuthorityTurn
     {
         CareerAuthorityMoment Moment {get;}

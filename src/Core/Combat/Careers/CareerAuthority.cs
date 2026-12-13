@@ -26,6 +26,7 @@ namespace Aura.Core.Combat.Careers
             internal long Membership;internal int Effect;internal CombatUnitRef Unit=null!;internal CareerAuthorityMoment Moment;internal BattleFieldSnapshot Field=null!;
             internal SessionAccess Owner=null!;internal Action<ICareerAuthorityTurn> Handler=null!;
             internal bool HandCondition;
+            internal Action? AfterSource;
             internal ActorCardFrame? Seat;
             internal OriginalOwnerFrame? OriginalOwner;
         }
@@ -37,7 +38,7 @@ namespace Aura.Core.Combat.Careers
         private readonly Dictionary<string,AuthorityRule> authorityRules=new Dictionary<string,AuthorityRule>(StringComparer.Ordinal);
         private readonly Queue<WorldEffect> worldEffects=new Queue<WorldEffect>();
         private readonly HashSet<(ScopeRef Scope,string Key)> originalEffects=new HashSet<(ScopeRef,string)>();
-        private readonly Dictionary<(ScopeRef Scope,string Rule,long Body,string Name),int> combatValues=new Dictionary<(ScopeRef,string,long,string),int>();
+        private readonly Dictionary<(ScopeRef Scope,string Rule,string Member,long Body,string Name),int> combatValues=new Dictionary<(ScopeRef,string,string,long,string),int>();
         private readonly Dictionary<(ScopeRef Scope,string Key),Benefit> benefits=new Dictionary<(ScopeRef,string),Benefit>();
         private readonly Dictionary<(ScopeRef Scope,string Key),Benefit> benefitInbox=new Dictionary<(ScopeRef,string),Benefit>();
         private readonly HashSet<(ScopeRef Scope,string Key)> deliveredBenefits=new HashSet<(ScopeRef,string)>();
@@ -111,7 +112,7 @@ namespace Aura.Core.Combat.Careers
                         FieldSlot(seat.Battle).State,seat:seat);
             PumpWorldEffects();
         }
-        private void AdmitWorld(ScopeRef scope,string member,string action,int step,string career,string definition,CareerAuthorityMoment moment,BattleFieldSnapshot field,bool handCondition=false,ActorCardFrame? seat=null)
+        private void AdmitWorld(ScopeRef scope,string member,string action,int step,string career,string definition,CareerAuthorityMoment moment,BattleFieldSnapshot field,bool handCondition=false,ActorCardFrame? seat=null,Action? afterSource=null)
         {
             if(!authorityRules.TryGetValue(career,out var r))return;
             string key=AtomicFileStore.Key(JsonConvert.SerializeObject(new{r.Provider,career,member,action,step,moment}));
@@ -122,7 +123,7 @@ namespace Aura.Core.Combat.Careers
             if(body==null){Diag.For(log, "career.authority-unavailable")?.Write(("original", key), ("reason", "original-combatant-unavailable"));return;}
             originalEffects.Add((scope,key));var room=network.CurrentMembership;
             worldEffects.Enqueue(new WorldEffect{Scope=scope,Rule=r,Member=member,Action=action,Key=key,Definition=definition,Room=room.RoomId,Membership=room.Generation,
-                Effect=step,Unit=body.Unit,Moment=moment,Field=field,Owner=holder.Key,Handler=holder.Value,HandCondition=handCondition,
+                Effect=step,Unit=body.Unit,Moment=moment,Field=field,Owner=holder.Key,Handler=holder.Value,HandCondition=handCondition,AfterSource=afterSource,
                 Seat=seat,OriginalOwner=seat==null?OriginalOwnerAt(scope,member,action):null});
         }
         private void PumpWorldEffects()
@@ -144,6 +145,7 @@ namespace Aura.Core.Combat.Careers
                     if(turn.Read(row.Unit) is not CombatUnitSnapshot actor||actor.Dead||actor.CurHp<=0)continue;
                     if(row.Moment==CareerAuthorityMoment.AfterAction&&turn.OwnerStatus(row.Rule.Buff)<=0)continue;
                     row.Handler(turn);
+                    row.AfterSource?.Invoke();
                 }
                 catch(Exception error){Diag.For(log, "career.world-effect-failed")?.Write(("original", row.Key), ("reason", error.GetBaseException()));}
                 finally{turn.Closed=true;}
@@ -159,7 +161,7 @@ namespace Aura.Core.Combat.Careers
                 benefitInbox.Remove(x.Key);benefitReceived[seat]=benefit.Sequence;ApplyBenefit(x.Key.Scope,benefit);
             }
         }
-        private sealed partial class AuthorityTurn:ICareerAuthorityTurn,IBoundedShieldClaimTurn
+        private sealed partial class AuthorityTurn:ICareerAuthorityTurn,IBoundedShieldClaimTurn,ICareerElementTurn
         {
             private readonly CareerRuleService world;internal readonly WorldEffect Work;internal bool Closed;private int index;
             private readonly ICombatEffectsApi effects;
@@ -169,6 +171,16 @@ namespace Aura.Core.Combat.Careers
                 if(Closed||!world.IsFieldAuthority||!Work.Owner.CheckWrite(Work.Scope).IsSuccess||!world.scopes.IsLive(Work.Scope)||
                     Work.Seat is {} seat&&(!seat.Live()||!FightManager.Instance.statuses.TryGetValue(Work.Member,out var live)||!ReferenceEquals(live,seat.Actor)))
                     throw new InvalidOperationException("The initiating host battle window ended.");
+            }
+            private int pendingMaximum;
+            public int ProjectedMaximumHealth=>(int)Math.Min(int.MaxValue,(long)Actor.MaxHp+pendingMaximum);
+            public int Element(Aura.Core.Api.Content.PublishedResourceRef program,CombatUnitRef target,string incoming,int damage,bool wholeSide,string step,
+                Action<CombatUnitRef,string,bool,string> reacted)
+            {
+                Check();
+                if(!ValidId(step)||damage<0||!program.Id.Provider.Equals(Work.Owner.Provider)||reacted==null)
+                    throw new ArgumentException("无效的原始元素命中或规则来源。");
+                return world.companionOrigins.ResolveElement(this,Work.Owner,program,target,incoming,damage,wholeSide,step,reacted);
             }
             public CareerAuthorityMoment Moment=>Work.Moment;
             public string Definition=>Work.Definition;
@@ -243,8 +255,8 @@ namespace Aura.Core.Combat.Careers
             }
             public void AddBuff(CombatUnitRef target,string id,int amount){if(amount<=0)return;if(OwnerTarget(target,id))ChangeOwner(id,amount,false);else Issue(target,CombatEffectKind.AddBuff,amount,id);}
             public void RemoveBuff(CombatUnitRef target,string id,int amount,bool all=false){if(amount<=0&&!all)return;if(OwnerTarget(target,id))ChangeOwner(id,-Math.Max(0,amount),all);else Issue(target,CombatEffectKind.RemoveBuff,amount,id,all);}
-            public int State(string name){Check();return world.combatValues.TryGetValue((Work.Scope,Work.Rule.Career,Work.Unit.Generation,name),out int value)?value:0;}
-            public void SetState(string name,int value){Check();if(!ValidId(name))throw new InvalidOperationException("Invalid private battle field.");world.combatValues[(Work.Scope,Work.Rule.Career,Work.Unit.Generation,name)]=value;}
+            public int State(string name){Check();return world.combatValues.TryGetValue((Work.Scope,Work.Rule.Career,Work.Member,Work.Unit.Generation,name),out int value)?value:0;}
+            public void SetState(string name,int value){Check();if(!ValidId(name))throw new InvalidOperationException("Invalid private battle field.");world.combatValues[(Work.Scope,Work.Rule.Career,Work.Member,Work.Unit.Generation,name)]=value;}
             public string Pick(string name,IReadOnlyList<string> choices)
             {
                 Check();if(!ValidId(name)||choices==null||choices.Count==0||choices.Distinct().Count()!=choices.Count)throw new InvalidOperationException("Empty or duplicate original candidate.");
@@ -283,6 +295,7 @@ namespace Aura.Core.Combat.Careers
                 string key=AtomicFileStore.Key(Work.Key+"/"+step);
                 if(world.benefits.ContainsKey((Work.Scope,key)))return;
                 var seat=(Work.Scope,Work.Room,Work.Membership,Work.Member);world.benefitOffered.TryGetValue(seat,out long previous);
+                if(kind==CareerOwnerBenefit.AdventureHealth)pendingMaximum=(int)Math.Min(int.MaxValue,(long)pendingMaximum+amount);
                 var item=new Benefit{Key=key,Action=Work.Action,Actor=Work.Member,Room=Work.Room,Membership=Work.Membership,Sequence=checked(previous+1),Career=Work.Rule.Career,Kind=kind,Amount=amount,Step=step,OwnerStatus=ownerStatus};
                 world.benefitOffered[seat]=item.Sequence;
                 world.benefits[(Work.Scope,key)]=item;if(item.Actor==world.scopes.LocalPlayer.Id)world.benefitInbox[(Work.Scope,key)]=item;

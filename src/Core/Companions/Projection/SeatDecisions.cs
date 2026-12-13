@@ -36,7 +36,7 @@ internal sealed partial class CompanionProjectionService
             card.UsesClock&&(!deck.SkillTime.TryGetValue(card.Id,out int time)||time>0)||
             card.Config?.Vars.GetValueOrDefault("Usable","True") is "False" or "0")return false;
         return CareerScriptBridge.Current?.AllowsSeatCard(deck.Career,card.Id,
-            deck.Hand.Count(c=>!c.Held&&!c.Unavailable&&(ReferenceEquals(c,card)||!c.Tags.Contains("Froze"))))!=false;
+            deck.Hand.Count(c=>!c.Held&&!c.Unavailable))!=false;
     }
 
 }

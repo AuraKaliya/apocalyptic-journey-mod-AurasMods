@@ -37,11 +37,37 @@ namespace Aura.Core.Combat.Careers
             internal long Sequence;
             internal Action Freeze=null!;
             internal bool Frozen;
-            internal double Retry;
+            internal double Retry,Deadline;
         }
         private readonly Dictionary<string,TradeContinuation> tradeWait=new Dictionary<string,TradeContinuation>(StringComparer.Ordinal);
         private readonly HashSet<(ScopeRef Battle,string Id)> originalTrades=new HashSet<(ScopeRef,string)>();
         private long tradeSequence;
+        private readonly Dictionary<Active,Fight_PlayerTurn> settlingDraws=new();
+        private readonly Dictionary<string,TradeContinuation> uncertainTrades=new(StringComparer.Ordinal);
+        private bool SettlementPending()=>OpeningPending||settlingDraws.Count>0||tradeWait.Count>0;
+        private bool QueueRoundSettlement(Active owner)
+        {
+            if(FightManager.Instance is not {} fight||NativeTurn.GetValue(fight) is not Fight_PlayerTurn turn||
+                !owner.Rule.Spec.DrawSettlementStatuses.Any(id=>owner.Unit.GetBuff(id)?.buffConfig?.Level>0))return false;
+            settlingDraws[owner]=turn;
+            return true;
+        }
+        private void TickDrawSettlement()
+        {
+            if(settlingDraws.Count==0)return;
+            foreach(var pair in settlingDraws.ToArray())
+            {
+                var actor=pair.Key;
+                if(!Live(actor)||FightManager.Instance is not {} fight||!ReferenceEquals(pair.Value,NativeTurn.GetValue(fight)))
+                {settlingDraws.Remove(actor);continue;}
+                if(actor.Battle is not {} scope){settlingDraws.Remove(actor);continue;}
+                if(cards.Source is NativeCombatCards { DrawingHand:true }||choiceRouter.HasBattleInput(scope))continue;
+                if(uncertainTrades.Values.Any(t=>actor.Battle.Equals(t.Battle)&&t.Quote.Origin.StartsWith("round/",StringComparison.Ordinal)))
+                {settlingDraws.Remove(actor);continue;}
+                settlingDraws.Remove(actor);
+                Send(actor,CareerMoment.RoundDrawn,actor.Rule.Spec.Career);
+            }
+        }
         private readonly Dictionary<(ScopeRef Battle,string Signature),ReactionEntry> priorTrades=new Dictionary<(ScopeRef,string),ReactionEntry>();
         private readonly Dictionary<(ScopeRef Battle,string Actor,string Play,string Provider,string Rule),ReactionEntry> paidTrades=
             new Dictionary<(ScopeRef,string,string,string,string),ReactionEntry>();
@@ -132,7 +158,7 @@ namespace Aura.Core.Combat.Careers
                     int requested=rule.Quote(before,balance,credit);
                     if((long)before+requested<0)return Result<Unit>.Failure(CoreErrorCode.Conflict,"投影的战斗金币不足。");
                     if(!host.originalTrades.Add((Battle,key)))return Result<Unit>.Success(Unit.Value);
-                    int final=host.SeatGoldAfter(memory.Career,memory.Values,before,requested);
+                    int final=host.SeatGoldAfter(memory.Career,memory.Values,before,requested,seat.MoneyMultiplier);
                     seat.WriteGold(final);
                     after(this,new CareerGoldChange(key,requested,before,final,balance,credit));
                     return Result<Unit>.Success(Unit.Value);
@@ -152,7 +178,7 @@ namespace Aura.Core.Combat.Careers
                 var battle=Battle;
                 if(host.originalTrades.Contains((battle,q.Id)))return Result<Unit>.Success(Unit.Value);
 
-                string? physical=OriginalCard;var original=executor.Target;var own=active.Unit;
+                string? physical=OriginalCard;var original=executor.Target is {} target&&selectedUnits.ContainsKey(target.InstanceId)?target:null;var own=active.Unit;
                 var selected=selectedUnits.ToArray();var action=q.Origin;
                 var originalData=role.Career;var player=Player;
                 var originalRound=NativeTurn.GetValue(FightManager.Instance);
@@ -174,9 +200,6 @@ namespace Aura.Core.Combat.Careers
                 };
                 pending.Apply=change=>
                 {
-                    var native=FightManager.Instance;
-                    if(native==null||physical!=null&&original!=null&&(!native.statuses.TryGetValue(original.InstanceId,out var actual)||!ReferenceEquals(actual,original)))
-                        throw new InvalidOperationException("已确认原钱包，原动作的目标不再可用。");
                     var next=new Turn(host,active,executor,Moment,Definition,Debit,CardTags,source,Original){frozenTradeAction=action,frozenTradePhysical=physical,originalPlayerTurn=SamePlayerRound};
                     foreach(var unit in selected)next.selectedUnits[unit.Key]=unit.Value;
                     try{after(next,change);}finally{next.Closed=true;}
@@ -187,12 +210,51 @@ namespace Aura.Core.Combat.Careers
         }
         private void TickGoldTrades()
         {
+            foreach(var held in uncertainTrades.Values.ToArray())
+            {
+                if(!held.Original()){uncertainTrades.Remove(held.Quote.Id);continue;}
+                var proof=dividendWallet.OwnTrade(held.Quote.Id);
+                if(proof?.State is not (CardWalletStatus.Completed or CardWalletStatus.Cancelled))continue;
+                uncertainTrades.Remove(held.Quote.Id);
+                if(proof.Value.State==CardWalletStatus.Completed)
+                {
+                    var offer=held.Quote;
+                    try{held.Apply(new CareerGoldChange(offer.Id,offer.Amount,proof.Value.Before,proof.Value.After,offer.Balance,offer.Credit));}
+                    catch(Exception error)
+                    {
+                        paidActions.Remove((held.Battle,offer.Player,offer.Origin.Split('/')[0]));
+                        Diag.For(log,"career.trade-recovery-failed")?.Write(("id",offer.Id),("reason",error.GetBaseException()));
+                    }
+                }
+            }
             foreach(var row in tradeWait.Values.OrderBy(item=>item.Sequence).GroupBy(item=>(item.Battle,item.Quote.Player)).Select(group=>group.First()).ToArray())
             {
                 var q=row.Quote;
+                void Stop(string reason)
+                {
+                    tradeWait.Remove(q.Id);
+                    // 已受理而尚无最终实值的操作不可重付，也不可执行依赖该回执的出牌后效。
+                    var key=(row.Battle,q.Player,q.Origin.Split('/')[0]);
+                    // 已冻结报价和已经开始扣款是两个阶段。只有本人钱包存在落账证据才需要等待恢复。
+                    if(row.Frozen&&row.Original()&&dividendWallet.OwnTrade(q.Id) is {} proof&&
+                        proof.State is not (CardWalletStatus.Completed or CardWalletStatus.Cancelled))uncertainTrades[q.Id]=row;
+                    if(!q.Origin.StartsWith("round/",StringComparison.Ordinal))
+                    {
+                        foreach(var later in tradeWait.Values.Where(x=>x.Battle.Equals(row.Battle)&&x.Quote.Player==q.Player&&
+                            x.Quote.Origin.StartsWith(key.Item3+"/",StringComparison.Ordinal)&&!x.Frozen).ToArray())
+                            tradeWait.Remove(later.Quote.Id);
+                        if(!uncertainTrades.ContainsKey(q.Id))paidActions.Remove(key);
+                    }
+                    Diag.For(log,"career.trade-needs-reconciliation")?.Write(("id",q.Id),("reason",reason));
+                    UIManager.Instance?.ShowTip("本次金币结算未确认，已停止后续效果。");
+                }
                 try
                 {
+                    double started=UnityEngine.Time.realtimeSinceStartupAsDouble;
+                    if(row.Deadline==0)row.Deadline=started+20;
+                    if(!row.Original()){Stop("原玩家或战斗已结束");continue;}
                     var receipt=dividendWallet.OwnTrade(q.Id);
+                    if(started>=row.Deadline&&receipt?.State!=CardWalletStatus.Completed){Stop("等待原钱包回执超时");continue;}
                     if(receipt.HasValue)
                     {
                         if(receipt.Value.State==CardWalletStatus.Completed)
@@ -201,6 +263,7 @@ namespace Aura.Core.Combat.Careers
                             if(!row.Original()){Diag.For(log, "career.trade-followup-cancelled")?.Write(("id", q.Id), ("reason", "original-battle-ended"));continue;}
                             row.Apply(new CareerGoldChange(q.Id,q.Amount,receipt.Value.Before,receipt.Value.After,q.Balance,q.Credit));
                         }
+                        else if(receipt.Value.State==CardWalletStatus.NeedsReconciliation)Stop(receipt.Value.Reason);
                         else if(receipt.Value.State==CardWalletStatus.Cancelled)
                         {tradeWait.Remove(q.Id);UIManager.Instance?.ShowTip(receipt.Value.Reason);}
                         continue;
@@ -232,11 +295,13 @@ namespace Aura.Core.Combat.Careers
                     var sent=commands.SubmitNetworkAction(new NetworkActionRequest<TradeQuote>(system.Provider.Value+"/OriginalCareerTrade",1,row.Battle,intent,q));
                     if(sent.IsSuccess)row.Ticket=sent.Value;
                 }
-                catch(Exception error){Diag.For(log, "career.trade-needs-reconciliation")?.Write(("id", q.Id), ("reason", error.GetBaseException()));}
+                catch(Exception error){Stop(error.GetBaseException().Message);}
             }
         }
         private void ReleaseGoldTrades(ScopeRef scope)
         {
+            foreach(var held in uncertainTrades.Values.Where(x=>x.Battle.Equals(scope)).ToArray())uncertainTrades.Remove(held.Quote.Id);
+            foreach(var actor in settlingDraws.Keys.Where(a=>a.Battle.Equals(scope)).ToArray())settlingDraws.Remove(actor);
             foreach(var row in tradeWait.Values.Where(v=>v.Battle.Equals(scope)).ToArray())
             {tradeWait.Remove(row.Quote.Id);Diag.For(log, "career.trade-followup-cancelled")?.Write(("id", row.Quote.Id), ("reason", "original-battle-closed"));}
             originalTrades.RemoveWhere(v=>v.Battle.Equals(scope));

@@ -15,6 +15,8 @@ internal sealed partial class NativeCompanions
         if(active!=null&&__instance.status is StatusManager body&&active.world.OwnsSeat(body))
             active.world.RestoreExpiredForm(body,__instance);
     }
+    internal static void RoundStatus(CareerMoment moment,string id,StatusManager? recipient=null,int debit=0)
+        =>active?.world.RoundStatus(moment,id,recipient,debit);
     internal static void ObserveSeatStatus(IStatusManager target,CareerMoment moment,string id)
     {
         if(target is StatusManager body)active?.world.ObserveSeatStatus(body,moment,id);
@@ -61,7 +63,18 @@ internal sealed partial class CompanionProjectionService
             foreach(var seat in ownedSeats.ToArray())SeatStatus(seat,moment,id);
     }
 
-    private void SeatStatus(StatusManager body,CareerMoment moment,string id,CareerStackGain? gain=null)
+    internal void RoundStatus(CareerMoment moment,string id,StatusManager? recipient,int debit)
+    {
+        if(!scopes.IsAuthority||FightUI.IsReset||ownedSeats.Count==0)return;
+        if(recipient!=null)
+        {
+            if(ownedSeats.Contains(recipient))SeatStatus(recipient,moment,id,debit:debit);
+            return;
+        }
+        foreach(var body in ownedSeats.ToArray())SeatStatus(body,moment,id,debit:debit);
+    }
+
+    private void SeatStatus(StatusManager body,CareerMoment moment,string id,CareerStackGain? gain=null,int debit=0)
     {
         var fight=FightManager.Instance;
         if(fight==null||fight.IsFake||Battle is not {} battle||body==null||body.CurHp<=0||
@@ -77,7 +90,7 @@ internal sealed partial class CompanionProjectionService
                 if(!Live())return;
                 var frame=create();
                 frame.Action=Hash(deck.Token,"status",moment.ToString(),id,Invariant(++deck.Attempts));
-                SeatMoment(frame,moment,id,grant:gain);
+                SeatMoment(frame,moment,id,debit,grant:gain);
             }
             if(seatStatusFrames.TryGetValue(body,out var current))Deliver(current);
             else if(!deck.Playing&&Live())RunRole(seat,actor,deck,battle,Live,BatchOf(fight),requestedDraw:0,statusCallback:Deliver);

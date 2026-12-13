@@ -22,6 +22,7 @@ namespace Aura.Core.Combat.Careers
         private sealed class Slot
         {
             public string Nonce="",Room="",AdventureId="";public long Membership;
+            public OpeningFacts? Opening;
             public BattleFieldSnapshot State=new BattleFieldSnapshot("","",0,0);
         }
         private sealed class FieldFact
@@ -140,7 +141,7 @@ namespace Aura.Core.Combat.Careers
         private static string FieldKey(string actor,string action,int step)=>AtomicFileStore.Key(JsonConvert.SerializeObject(new{actor,action,step}));
         private void ConfigureFields()
         {
-            cards.NativeActionBegan+=CaptureFieldCard;cards.RecordPayment+=OnPublicFieldCard;cards.RecordPayment+=GearPayment;cards.NativeHandEntered+=ActualHandEntry;ConfirmedMediaSkill+=OnFieldSkill;
+            cards.NativeActionBegan+=CaptureFieldCard;cards.RecordPayment+=OnPublicFieldCard;cards.RecordPayment+=GearPayment;cards.NativeHandEntered+=ActualHandEntry;cards.NativePileReceived+=ActualPileEntry;ConfirmedMediaSkill+=OnFieldSkill;
             cards.ReadOriginalHandCondition=(battle,play)=>fieldOwners.TryGetValue((battle,play),out var original)&&original.HandCondition;
             ConfigureFieldWrites();ConfigureFieldSkills();ConfigureBenefits();ConfigureClaims();ConfigureRanks();ConfigureOriginEvidence();ConfigureGearFrames();ConfigureForms();ConfigurePersonalRecords();
             fieldProjection=network.RegisterMemberProjection("Combat.CareerFields.v1",(scope,member)=>
@@ -227,6 +228,21 @@ namespace Aura.Core.Combat.Careers
             var key=FieldKey(actor,action,step);
             if(appliedFields.ContainsKey((scope,key)))return;
             var slot=FieldSlot(scope);var before=slot.State;
+            if(trigger.Mode==FieldTriggerMode.AfterSource)
+            {
+                // 先完成原场地上的权威步骤，再提交新场地，连带效果也能读到正确的场地。
+                AdmitWorld(scope,actor,action,step,rule.Spec.Career,trigger.Definition,CareerAuthorityMoment.FieldSource,before,handCondition,seat,
+                    ()=>CommitField(scope,actor,action,step,rule,trigger,seat,true));
+                return;
+            }
+            CommitField(scope,actor,action,step,rule,trigger,seat,notify);
+            AdmitWorld(scope,actor,action,step,rule.Spec.Career,trigger.Definition,CareerAuthorityMoment.FieldSource,before,handCondition,seat);
+        }
+        private void CommitField(ScopeRef scope,string actor,string action,int step,FieldRule rule,CareerFieldTrigger trigger,ActorCardFrame? seat,bool notify)
+        {
+            var key=FieldKey(actor,action,step);
+            if(appliedFields.ContainsKey((scope,key)))return;
+            var slot=FieldSlot(scope);var before=slot.State;
             var outcome=FieldChange(before,rule,trigger,out var after);
             var recipient=(scope,slot.Room,slot.Membership,actor);fieldOffered.TryGetValue(recipient,out long previous);
             long sequence=checked(previous+1);
@@ -235,7 +251,6 @@ namespace Aura.Core.Combat.Careers
             fieldOffered[recipient]=fact.Ordinal;
             appliedFields[(scope,key)]=fact;if(actor==scopes.LocalPlayer.Id)fieldInbox[(scope,key)]=fact;
             if(seat!=null)seat.Field=application;
-            AdmitWorld(scope,actor,action,step,rule.Spec.Career,trigger.Definition,CareerAuthorityMoment.FieldSource,before,handCondition,seat);
             fieldDirty.Add(scope);if(notify)network.ProjectionsChanged();
             Diag.For(log, "career.field-applied")?.Write(
                 ("source", trigger.Definition), ("player", actor), ("action", action),
@@ -280,6 +295,7 @@ namespace Aura.Core.Combat.Careers
         }
         private void ReleaseFields(ScopeRef scope)
         {
+            if(opening?.Scope.Equals(scope)==true)opening=null;
             equipmentOpenings.Remove(scope);
             ClearGearRound(scope);
             originalEquipment.RemoveWhere(k=>k.Scope.Equals(scope));
@@ -300,9 +316,10 @@ namespace Aura.Core.Combat.Careers
         }
         private void CloseFields()
         {
+            opening=null;
             foreach(var scope in fieldSlots.Keys.Concat(fieldOwners.Keys.Select(x=>x.Scope)).Concat(fieldOutbox.Keys.Select(x=>x.Scope)).Distinct().ToArray())ReleaseFields(scope);
             foreach(var scope in extraPower.Keys.Select(x=>x.Item1).Distinct().ToArray())ReleasePower(scope);
-            cards.NativeActionBegan-=CaptureFieldCard;cards.RecordPayment-=OnPublicFieldCard;cards.RecordPayment-=GearPayment;cards.NativeHandEntered-=ActualHandEntry;ConfirmedMediaSkill-=OnFieldSkill;
+            cards.NativeActionBegan-=CaptureFieldCard;cards.RecordPayment-=OnPublicFieldCard;cards.RecordPayment-=GearPayment;cards.NativeHandEntered-=ActualHandEntry;cards.NativePileReceived-=ActualPileEntry;ConfirmedMediaSkill-=OnFieldSkill;
             fieldWriteProjection?.Dispose();fieldProjection?.Dispose();fieldRules.Clear();FieldChanged=null;cards.ReadOriginalHandCondition=null;
             deferredChoices.Clear();
             foreach(var b in roundBuffs.Values.ToArray())DropRoundBuff(b);

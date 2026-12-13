@@ -143,7 +143,11 @@ namespace Aura.Core.Combat.Cards
             }
             var deck=FightCardManager.Instance;var ui=UI!;
             bool wasQueued=ui.createCardQueue.Contains(call.data);
-            if(p.Policy.Kind==OverflowKind.Native && !wasQueued)return;
+            if(p.Policy.Kind==OverflowKind.Native&&!wasQueued)
+            {
+                if(call.fresh&&deck.cardList.Contains(call.data))h.world.ReceivedInPile(h.Identity(call.data),Definition(call.data));
+                return;
+            }
             if(wasQueued)
             {
                 // DrawScript can enter here while its last reserved slot is between dequeue and hand registration.
@@ -152,7 +156,7 @@ namespace Aura.Core.Combat.Cards
             }
             else if(!deck.cardList.Remove(call.data))return;
             string id=h.Identity(call.data);
-            if(p.Policy.Kind==OverflowKind.Native){deck.cardList.Add(call.data);return;}
+            if(p.Policy.Kind==OverflowKind.Native){deck.cardList.Add(call.data);h.world.ReceivedInPile(id,Definition(call.data));return;}
             if(call.source!=CardZone.Generated)
             {
                 var old=call.source==CardZone.Discard?deck.usedCardList:deck.cardList;

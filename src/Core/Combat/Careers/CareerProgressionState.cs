@@ -38,7 +38,7 @@ namespace Aura.Core.Combat.Careers
             {Scope=m.Scope,Player=m.Player,Seat=m.Seat,Room=m.Room,Track=m.Track,Birth=m.Birth,Members=m.Members,Save=m.Save,Role=m.Role,Body=m.Body};
             internal ScopeRef Scope;internal SaveInfo Save=null!;internal RoleTable Role=null!;internal StatusManager Body=null!;
             internal RankAccount Account=null!;internal RankDeclaration TrackRule=null!;internal CareerRankBranch Rule=null!;
-            internal int OpeningMax;
+            internal int OpeningMax;internal bool Projected;
         }
         private readonly Dictionary<(ScopeRef Scope,string Track,string Player),RankMember> rankRoster=new Dictionary<(ScopeRef,string,string),RankMember>();
         private readonly Dictionary<(ScopeRef Scope,string Track),RankView> rankViews=new Dictionary<(ScopeRef,string),RankView>();
@@ -147,7 +147,7 @@ namespace Aura.Core.Combat.Careers
         private bool advancingRank;
         private void RaiseRank(RankMember member,string play,int step)
         {
-            if(advancingRank||!RankSeat(member.Scope,member.Seat,member.Room,member.Members)||!ReferenceEquals(member.Save,GameSaveManager.GetNowSave()))return;
+            if(member.Projected||advancingRank||!RankSeat(member.Scope,member.Seat,member.Room,member.Members)||!ReferenceEquals(member.Save,GameSaveManager.GetNowSave()))return;
             string op=RankHash(member.Track,member.Player,play,step);
             var track=member.TrackRule;
             RankAccount original;

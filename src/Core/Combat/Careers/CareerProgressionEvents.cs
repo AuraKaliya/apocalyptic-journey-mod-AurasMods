@@ -31,14 +31,14 @@ namespace Aura.Core.Combat.Careers
             var admission=(scope,play.Player.Id,play.PlayId);
             if(!rankPlays.TryGetValue(admission,out var tracks))rankPlays.Add(admission,tracks=ResolvePaidRankRules(scope,play));
             rankPayments[admission]=play;
-            if(play.SuccessfulEffectSteps.Count==0)return;
+            if(play.ExecutedEffects==0)return;
             foreach(var definition in tracks)
             {
                 if(!definition.Holders.Any(h=>h.IsActive))continue;
                 var actor=GetRankMember(scope,definition,play.Player.Id);if(actor==null)continue;
                 if(definition.Spec.SourceCard==play.Definition)
                     foreach(int s in play.SuccessfulEffectSteps)if(rankProofs.TryGetValue((scope,play.Player.Id,play.PlayId,s),out var proof))TryOriginalRankStep(scope,proof);
-                foreach(var source in RankParty().Select(p=>GetRankMember(scope,definition,p,allowDeadSource:true)).Where(p=>p!=null).ToArray())
+                foreach(var source in CombatParty(scope,definition).ToArray())
                     EmitRank(source!,actor,RankMoment.PlayerAction,play.PlayId);
             }
         }
@@ -65,7 +65,7 @@ namespace Aura.Core.Combat.Careers
                 var acting=GetRankMember(arm.Scope,r,actor);if(acting==null)continue;
                 ready.Add((acting,acting,RankMoment.HolderTurn));
                 if(!party)continue;
-                foreach(string p in RankParty())if(GetRankMember(arm.Scope,r,p,allowDeadSource:true) is RankMember member)ready.Add((member,acting,RankMoment.TeamTurn));
+                foreach(var member in CombatParty(arm.Scope,r))ready.Add((member,acting,RankMoment.TeamTurn));
             }
             return ()=>{
                 equipment?.Invoke();
@@ -83,7 +83,7 @@ namespace Aura.Core.Combat.Careers
             var track=source.TrackRule;var scope=source.Scope;
             if(!track.Holders.Any(h=>h.IsActive)||!RankSeat(scope,source.Seat,source.Room,source.Members))return;
             string field=FieldSlot(scope).State.Field;
-            var party=RankParty().Select(p=>GetRankMember(scope,track,p)).Where(p=>p!=null).ToDictionary(p=>p!.Player,p=>p!,StringComparer.Ordinal);
+            var party=CombatParty(scope,track).ToDictionary(p=>p.Player,StringComparer.Ordinal);
             for(int i=0;i<source.Rule.Effects.Count;i++)
             {
                 var e=source.Rule.Effects[i];
@@ -100,12 +100,14 @@ namespace Aura.Core.Combat.Careers
                         long amount=e.Amount;
                         if(e.Basis!=RankAmountBasis.Fixed)
                         {
-                            int basis=e.Basis==RankAmountBasis.StartingMaxHealthPercent?recipient.OpeningMax:CurrentRankMaximum(recipient);
+                            int basis=e.Basis==RankAmountBasis.StartingMaxHealthPercent?recipient.OpeningMax:recipient.Projected?recipient.Body.MaxHp:CurrentRankMaximum(recipient);
                             if(basis<=0){RankWarn(scope,key+" 原生生命证据不足");continue;}
                             amount=(long)basis*e.Amount/100;
                         }
                         amount=Math.Min(int.MaxValue,Math.Max(e.Minimum,amount+e.FlatBonus));
-                        if(amount>0)OrderRankBenefit(recipient,e,(int)amount,key);
+                        if(amount<=0)continue;
+                        if(recipient.Projected)DeliverSeatRank(recipient,e,(int)amount);
+                        else OrderRankBenefit(recipient,e,(int)amount,key);
                     }
                     catch(Exception error){RankWarn(scope,key+" "+error.GetBaseException().Message);}
                 }
@@ -116,18 +118,16 @@ namespace Aura.Core.Combat.Careers
             public Result<CareerRankSnapshot> ReadRank(string track)
             {
                 Check();
-                if(Work.Seat!=null)return Result<CareerRankSnapshot>.Failure(CoreErrorCode.SourceUnavailable,"该队友没有独立的冒险成长记录。");
                 if(world.rankTracks.TryGetValue(Work.Owner.Provider.Value+"/"+track,out var d)&&d.Holders.Contains(Work.Owner)&&
-                    world.GetRankMember(Work.Scope,d,Work.Member) is RankMember member)return Result<CareerRankSnapshot>.Success(member.Public());
+                    world.CombatRank(Work.Scope,d,Work.Member) is RankMember member)return Result<CareerRankSnapshot>.Success(member.Public());
                 return Result<CareerRankSnapshot>.Failure(CoreErrorCode.SourceUnavailable,"This original player's progression is unavailable.");
             }
             public Result<Unit> PublishRankSignal(string track,string signal,string step)
             {
                 Check();
-                if(Work.Seat!=null)return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"该队友没有独立的冒险成长记录。");
                 if(!ValidId(signal)||!ValidId(step)||!world.rankTracks.TryGetValue(Work.Owner.Provider.Value+"/"+track,out var d)||!d.Holders.Contains(Work.Owner))
                     return Result<Unit>.Failure(CoreErrorCode.NotAuthorized,"The original provider does not own this track or signal.");
-                var m=world.GetRankMember(Work.Scope,d,Work.Member);
+                var m=world.CombatRank(Work.Scope,d,Work.Member);
                 if(m==null)return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"The original native recipient is unavailable.");
                 if(!d.Spec.Branches.Any(b=>b.Effects.Any(e=>e.Moment==RankMoment.Named&&e.Signal==signal)))
                     return Result<Unit>.Failure(CoreErrorCode.InvalidInput,"The progression signal is undeclared.");

@@ -10,6 +10,8 @@ internal static class SpiritIntents
 {
     private const string Collection="Terrias/Spirits",Table="Companion.SpiritIntents";
     private const string Sha=RegisteredJson.SpiritIntentsSha256;
+    internal static PublishedResourceRef ReactionProgram(ICoreSession session)=>
+        new(new ResourceId(session.Provider,"Companion.SpiritReactions"),new Version(1,0,0),RegisteredJson.SpiritReactionsSha256);
     internal static Result<Unit> Register(ICoreSession session,ScopeRef scope)
     {
         var content=session.GetService<IContentApi>();if(!content.IsSuccess)return Result<Unit>.Failure(content.Error);
@@ -47,7 +49,7 @@ internal static class SpiritIntents
             RegisteredJson.SpiritReactionsPath,checksum,ResourceSyncPolicy.SyncFromHost));
         if(!program.IsSuccess)return Result<Unit>.Failure(program.Error);
         var ready=training.Value.RegisterTraining(new CompanionTrainingCatalog("SpiritTraining",Collection,sources[0],sources[1])
-            .WithElementReactions(new PublishedResourceRef(new ResourceId(session.Provider,reactions),version,checksum)));
+            .WithElementReactions(ReactionProgram(session)));
         return ready.IsSuccess?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(ready.Error);
     }
 }

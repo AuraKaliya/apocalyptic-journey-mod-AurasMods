@@ -18,7 +18,7 @@ internal sealed partial class CareerRuleService
     {
         internal string Physical="",Definition="";internal int Debit;internal IReadOnlyCollection<string> Tags=Array.Empty<string>();
         internal RoleTable Role=null!;internal IStatusManager Body=null!;internal FightManager Fight=null!;
-        internal long PlayerTurn;
+        internal long PlayerTurn;internal bool WaitingForEffects;
         internal readonly List<PaidActor> Actors=new();
     }
     private readonly Dictionary<(ScopeRef Scope,string Player,string Play),PaidAction> paidActions=new();
@@ -51,7 +51,24 @@ internal sealed partial class CareerRuleService
     private void CommittedAction(ScopeRef scope,OwnerRef player,string play,string physical,string definition,int debit,IReadOnlyCollection<string> tags)
         =>DispatchPaidAction(scope,player,play,physical,CareerMoment.ActionCommitted);
     private void ResolvePaidActions(ScopeRef scope,OwnerRef player,string play,string physical)
-        =>DispatchPaidAction(scope,player,play,physical,CareerMoment.ActionResolved);
+    {
+        if(!paidActions.TryGetValue((scope,player.Id,play),out var action))return;
+        if(HasPendingEffects(scope,player.Id,play)){action.WaitingForEffects=true;return;}
+        DispatchPaidAction(scope,player,play,physical,CareerMoment.ActionResolved);
+    }
+    private bool HasPendingEffects(ScopeRef scope,string player,string play)
+        =>tradeWait.Values.Concat(uncertainTrades.Values).Any(entry=>entry.Battle.Equals(scope)&&entry.Quote.Player==player&&
+            entry.Quote.Origin.StartsWith(play+"/",StringComparison.Ordinal));
+    private void FinishPaidActions()
+    {
+        if(!paidActions.Values.Any(a=>a.WaitingForEffects))return;
+        foreach(var pair in paidActions.Where(p=>p.Value.WaitingForEffects).ToArray())
+        {
+            var (scope,player,play)=pair.Key;
+            if(player==scopes.LocalPlayer.Id&&!HasPendingEffects(scope,player,play))
+                DispatchPaidAction(scope,scopes.LocalPlayer,play,pair.Value.Physical,CareerMoment.ActionResolved);
+        }
+    }
     private void DispatchPaidAction(ScopeRef scope,OwnerRef player,string play,string physical,CareerMoment moment)
     {
         var key=(scope,player.Id,play);
@@ -69,7 +86,7 @@ internal sealed partial class CareerRuleService
             if(!Open()){Diag.For(log, "career.paid-action-cancelled")?.Write(
                 ("player", player.Id), ("play", play), ("provider", actor.Rule.Rule.Provider),
                 ("reason", "original actor or module expired"));continue;}
-            var turn=new Turn(this,actor.Rule,actor.Executor,moment,action.Definition,action.Debit,action.Tags,actor.Source,Open){OriginalCareer=actor.OriginalCareer,PaidRound=action.PlayerTurn,FirstCommitted=first};
+            var turn=new Turn(this,actor.Rule,actor.Executor,moment,action.Definition,action.Debit,action.Tags,actor.Source,Open){OriginalCareer=actor.OriginalCareer,PaidRound=action.PlayerTurn,FirstCommitted=first,frozenTradePhysical=physical,frozenTradeAction=play};
             try{actor.Run(turn);}catch(Exception ex){Diag.For(log, "career.paid-action-failed")?.Write(("player", player.Id), ("play", play), ("reason", ex.GetBaseException()));}
             finally{turn.Closed=true;}
         }
@@ -95,6 +112,7 @@ internal sealed partial class CareerRuleService
                 throw new InvalidOperationException("A round claim requires the original local buff recipient.");
             var scope=Battle;
             host.gearRoundNumber.TryGetValue((scope,active.Unit.InstanceId,false),out long ordinal);
+                if(host.opening is {} round&&round.Scope.Equals(scope))ordinal=round.Number;
             var key=(scope,active.Unit,active.Rule.Provider,active.Rule.Spec.Career,localId);
             if(host.receivedRounds.TryGetValue(key,out var claimed)&&claimed==ordinal)return false;
             host.receivedRounds[key]=ordinal;return true;

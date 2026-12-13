@@ -8,7 +8,8 @@ namespace Aura.Core.Api.Combat.Careers
     public enum CareerMoment { Initialized, BattleOpened, RoundStarted, Victory, Escape, Skill, Card, BuffApplied, BuffCleared, BuffChanged, ActionStarted, ActionResolved,
         CardPrepared, EquipmentPresent, EquipmentAcquired, RoundEnded, RoundDrawn, AppliedBuff, HandEntered, FieldResolved, EquipmentOffsetConsumed, CheckDiceRolled, ValueDiceRolled, PersonalRecordReady=32, PersonalRecordSettled=33,
         FormFirstEntered=34, FormResumed=35, FormSuspended=36, ReceivedBuff=37, ActionCommitted=38, BeforeCardEffects=39, PaymentConfirmed=40, StackGained=41, CardUseAccepted=42,
-        SeatRestored=43 }
+        SeatRestored=43, RoundOpening=44, RoundAfterField=45, RoundSnapshot=46, RoundResources=47,
+        EnemyStatusIncreased=48, CardObtained=49 }
     public enum CareerTargets { Self, Enemies, All, Selected, Allies }
 
     /// <summary>Legacy host GameVars storing a counter by player digest or owner suffix. A bare key is accepted only in an original one-player save.</summary>
@@ -31,6 +32,26 @@ namespace Aura.Core.Api.Combat.Careers
     {
         /// <summary>Run after an original card has paid and before its native effects.
         /// A managed card selection in this callback keeps that original play waiting until the result is applied.</summary>
+        public IReadOnlyList<string> DrawSettlementStatuses { get; private set; }=Array.Empty<string>();
+        public CareerRule WithDrawSettlement(IEnumerable<string> statuses)
+        {
+            var copy=(CareerRule)MemberwiseClone();
+            copy.DrawSettlementStatuses=new List<string>(statuses).AsReadOnly();
+            return copy;
+        }
+        public string? OffsetStatus { get; private set; }
+        public string? OffsetResource { get; private set; }
+        public string? OpeningWard { get; private set; }
+
+        /// <summary>指定在原生回合状态每次生效前一比一抵消的资源。消耗按实际扣除层数回报。</summary>
+        public CareerRule WithStatusOffset(string status,string resource,string? openingWard=null)
+        {
+            var copy=(CareerRule)MemberwiseClone();
+            copy.OffsetStatus=status;
+            copy.OffsetResource=resource;copy.OpeningWard=openingWard;
+            return copy;
+        }
+
         public bool HandlesBeforeCardEffects { get; private set; }
         public IReadOnlyList<string> BeforeCardEffectsBuffs { get; private set; }=Array.Empty<string>();
         public bool HandlesPaymentConfirmed { get; private set; }

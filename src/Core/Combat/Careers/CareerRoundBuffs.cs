@@ -104,18 +104,26 @@ namespace Aura.Core.Combat.Careers
                 FightManager.Instance?.statuses==null||!FightManager.Instance.statuses.TryGetValue(bound.Unit.InstanceId,out var current)||!ReferenceEquals(current,bound.Unit)||
                 !ReferenceEquals(bound.Unit.GetBuff(bound.Rule.Buff)?.scriptExecutor,bound.Script))return;
             var holder=bound.Rule.Holders.FirstOrDefault(x=>x.Key.IsActive);if(holder.Value==null){DropRoundBuff(bound);return;}
-            bound.Handled=true;var turn=new BuffTurn(this,bound,holder.Key);
+            int? due=null;
+            if(bound.Rule.Grants.Length==0&&bound.Unit.fatherObject is FightPlayer or OtherPlayer&&
+                opening is {} w&&w.Scope.Equals(bound.Battle)&&ReferenceEquals(w.Turn,NativeTurn.GetValue(w.Fight)))
+            {
+                if(!w.Before.TryGetValue(bound,out int old)||old<=0)return;
+                w.Before.Remove(bound);
+                due=Math.Min(old,bound.Unit.GetBuff(bound.Rule.Buff).buffConfig.Level);
+            }
+            bound.Handled=true;var turn=new BuffTurn(this,bound,holder.Key){Due=due};
             try{holder.Value(turn);}catch(Exception error){Diag.For(log, "career.next-buff-failed")?.Write(("unit", bound.Unit.InstanceId), ("buff", bound.Rule.Buff), ("reason", error.GetBaseException()));}
             finally
             {
                 turn.Ended=true;
-                if(bound.Rule.Grants.Length==0)DropRoundBuff(bound);
+                if(bound.Rule.Grants.Length==0&&!turn.Remainder)DropRoundBuff(bound);
                 else bound.Handled=false;
             }
         }
         private sealed class BuffTurn:ICareerNextTurnBuff
         {
-            private readonly CareerRuleService world;private readonly RoundBuff original;private readonly SessionAccess owner;internal bool Ended;
+            private readonly CareerRuleService world;private readonly RoundBuff original;private readonly SessionAccess owner;internal bool Ended,Remainder;internal int? Due;
             internal BuffTurn(CareerRuleService world,RoundBuff original,SessionAccess owner){this.world=world;this.original=original;this.owner=owner;}
             private void Check()
             {
@@ -123,7 +131,7 @@ namespace Aura.Core.Combat.Careers
                     !ReferenceEquals(original.Unit.GetBuff(original.Rule.Buff)?.scriptExecutor,original.Script)||!ReferenceEquals(original.Script.Self,original.Unit))
                     throw new InvalidOperationException("The original next-turn buff or its authority has ended.");
             }
-            public int Stacks {get{Check();return ReferenceEquals(world.deliveringRound,original)?world.deliveringStacks:original.Unit.GetBuff(original.Rule.Buff).buffConfig.Level;}}
+            public int Stacks {get{Check();return Due??(ReferenceEquals(world.deliveringRound,original)?world.deliveringStacks:original.Unit.GetBuff(original.Rule.Buff).buffConfig.Level);}}
             public int MaximumHealth {get{Check();return original.Unit.MaxHp;}}
             private void WithOriginal(Action effect)
             {
@@ -134,7 +142,13 @@ namespace Aura.Core.Combat.Careers
             public void Damage(int amount,string damageType){if(amount>0)WithOriginal(()=>original.Script.Damage(amount.ToString(System.Globalization.CultureInfo.InvariantCulture),damageType));}
             public void SkipTurn(){WithOriginal(()=>original.Script.ChangeRound());}
             internal void Give(string id,int stacks){WithOriginal(()=>original.Script.AddBuff(id,stacks.ToString(System.Globalization.CultureInfo.InvariantCulture)));}
-            public void Remove(){WithOriginal(()=>original.Script.RemoveBuff(original.Rule.Buff));}
+            public void Remove()
+            {
+                Check();
+                var current=original.Unit.GetBuff(original.Rule.Buff).buffConfig;
+                if(Due is int n&&current.Level>n){current.Level-=n;Remainder=true;}
+                else WithOriginal(()=>original.Script.RemoveBuff(original.Rule.Buff));
+            }
         }
         private void UnbindRecurring(RoundRule rule)
         {

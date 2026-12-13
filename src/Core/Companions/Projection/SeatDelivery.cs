@@ -53,7 +53,7 @@ internal sealed partial class CompanionProjectionService
             FightManager.Instance is not {} fight||fight.IsFake||Battle is not {} scope)return true;
         if(verb!="draw")
         {
-            int after=(int)Math.Clamp(verb=="set"?amount:(long)deck.Energy+amount,0,deck.MaxEnergy);
+            int after=(int)Math.Clamp(verb=="set"?amount:(long)deck.Energy+amount,0,int.MaxValue);
             if(after!=deck.Energy){deck.Energy=after;deck.Revision++;}
             return true;
         }

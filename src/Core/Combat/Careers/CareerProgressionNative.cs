@@ -75,6 +75,7 @@ namespace Aura.Core.Combat.Careers
             originalRankBattles.Remove(scope);
             foreach(var k in pastRankRules.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())pastRankRules.Remove(k);
             foreach(var k in rankHistory.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())rankHistory.Remove(k);
+            foreach(var k in seatRanks.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())seatRanks.Remove(k);
             foreach(var k in rankRoster.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())rankRoster.Remove(k);
             foreach(var k in rankViews.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())rankViews.Remove(k);
             foreach(var k in rankPublic.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())rankPublic.Remove(k);

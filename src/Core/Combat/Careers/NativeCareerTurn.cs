@@ -115,7 +115,16 @@ namespace Aura.Core.Combat.Careers
             }
             public int MaxHealth{get{CheckRead();return executor.Self.MaxHp;}}
             public int Buff(string definition,CareerTargets targets=CareerTargets.Self)
-            {int level=0;Act(targets,()=>{CheckActorResults(executor.Object);level=executor.Object.Sum(x=>Math.Max(0,x?.GetBuff(definition)?.buffConfig?.Level??0));},readOnly:true);return level;}
+            {
+                if(Moment==CareerMoment.RoundSnapshot&&targets==CareerTargets.All&&FightManager.Instance is {} fight)
+                {
+                    CheckRead();
+                    if(host.opening?.Snapshot is {} shared&&active.Rule.Spec.OffsetStatus==definition)
+                        return shared.Totals.TryGetValue(definition,out int frozen)?frozen:0;
+                    return (int)Math.Min(int.MaxValue,fight.statuses.Values.Distinct().Where(body=>Living(fight,body))
+                        .Sum(body=>(long)Math.Max(0,body.GetBuff(definition)?.buffConfig?.Level??0)));
+                }
+                int level=0;Act(targets,()=>{CheckActorResults(executor.Object);level=executor.Object.Sum(x=>Math.Max(0,x?.GetBuff(definition)?.buffConfig?.Level??0));},readOnly:true);return level;}
             public void AddBuff(string definition,int amount,CareerTargets targets=CareerTargets.Self)
             {
                 if(amount==0)return;

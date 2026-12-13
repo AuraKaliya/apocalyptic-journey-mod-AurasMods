@@ -73,7 +73,7 @@ namespace Aura.Core.Combat.Careers
             var room=network.CurrentMembership;
             if(!room.Connected)
                 return IsFieldAuthority&&NativeBuffBar.GetValue(target) is BuffBarUI bar&&!bar.isDisplay?scopes.LocalPlayer.Id:null;
-            if(target.fatherObject is Enemy)return room.HostMember;
+            if(target.fatherObject is Enemy||companionOrigins?.OwnsSeat(target)==true)return room.HostMember;
             var id=target.InstanceId;
             if(target.fatherObject is FightPlayer||target.fatherObject is OtherPlayer)
                 return room.Members.Contains(id)?id:null;
@@ -116,13 +116,14 @@ namespace Aura.Core.Combat.Careers
         {
             var host=CareerScriptBridge.Current;
             if(host==null||context.Target is not Fight_PlayerTurn turn||FightManager.Instance is not FightManager fight||fight.IsFake||
-                !fight.isServer||!host.IsFieldAuthority||!ReferenceEquals(NativeTurn.GetValue(fight),turn)||host.cards.Current is not ScopeRef scope||
+                !ReferenceEquals(NativeTurn.GetValue(fight),turn)||host.cards.Current is not ScopeRef scope||
                 !host.scopes.IsLive(scope)||host.nativeFieldTurns.TryGetValue(turn,out _))return;
             // The native reset branch only restores the existing button. It never opens a turn.
             if(FightUI.IsReset&&UIManager.Instance?.GetUI<FightUI>("FightUI")!=null)return;
-            host.nativeFieldTurns.Add(turn,new FieldTurn{Fight=fight,Scope=scope});
+            if(fight.isServer&&host.IsFieldAuthority)host.nativeFieldTurns.Add(turn,new FieldTurn{Fight=fight,Scope=scope});
+            host.ArmOpening(scope,fight,turn);
         }
-        internal Action? BeginFieldRoundSignal(string name,bool fromNetwork)
+        internal Action? BeginFieldRoundSignal(string name,bool fromNetwork,bool preparing=false)
         {
             if(string.IsNullOrEmpty(name)||!name.StartsWith("StartRound",StringComparison.Ordinal)||name.StartsWith("StartRoundEnd",StringComparison.Ordinal))return null;
             var fight=FightManager.Instance;
@@ -131,11 +132,14 @@ namespace Aura.Core.Combat.Careers
                 NativeTurn.GetValue(fight) is not Fight_PlayerTurn turn||!nativeFieldTurns.TryGetValue(turn,out var armed)||
                 !ReferenceEquals(armed.Fight,fight)||!scopes.IsLive(armed.Scope)||!cards.Current.Equals(armed.Scope)||fight.statuses==null)return null;
             string actor=name.Substring("StartRound".Length);
-            if(!fight.statuses.TryGetValue(actor,out var player)||player==null||!Living(fight,player)||
-                (fromNetwork?player.fatherObject is not OtherPlayer:!ReferenceEquals(player,FightPlayer.Instance?.Status)))return null;
-            if(!fromNetwork&&player.state!=IStatusManager.State.Default)return null;
-            if(fromNetwork&&!armed.RemoteStarts.Contains(actor)||FieldOwner(player)==null)return null;
-            if(armed.OpenedMembers.Add(actor))RecordMarkTurn(armed.Scope,actor);
+            if(!preparing)
+            {
+                if(!fight.statuses.TryGetValue(actor,out var player)||player==null||!Living(fight,player)||
+                    (fromNetwork?player.fatherObject is not OtherPlayer:!ReferenceEquals(player,FightPlayer.Instance?.Status)))return null;
+                if(!fromNetwork&&player.state!=IStatusManager.State.Default)return null;
+                if(fromNetwork&&!armed.RemoteStarts.Contains(actor)||FieldOwner(player)==null)return null;
+                if(armed.OpenedMembers.Add(actor))RecordMarkTurn(armed.Scope,actor);
+            }
             if(armed.Settled)return null;
             // A skipped player never emits StartRound. The first actual player signal represents this team turn.
             armed.Settled=true;

@@ -8,6 +8,7 @@ namespace Aura.Core.Combat.Cards;
 internal sealed partial class CombatCardService
 {
     internal Func<ScopeRef,bool>? NeedsPlayerInput;
+    internal Func<bool>? SettlementPending;
     internal event Action<ScopeRef, OwnerRef>? PlayerRequestedEnd;
     internal void ReportPersonalEnd(ScopeRef battle) => PlayerRequestedEnd?.Invoke(battle,Player);
 }
