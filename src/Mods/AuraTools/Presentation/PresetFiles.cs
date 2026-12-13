@@ -35,12 +35,11 @@ namespace AuraTools.Presentation
         private readonly IScopeLifecycle scopes;
         private readonly IOperationApi operations;
         private readonly ISystemFileManagementApi? management;
-        internal const string UnsupportedMessage="当前 Core 不支持预设列表，请更新。";
+        internal const string UnsupportedMessage="当前无法管理预设列表。";
         internal PresetFiles(ICoreSession session)
         {
             files=session.GetService<ISystemFileApi>().Value; scopes=session.GetService<IScopeLifecycle>().Value; operations=session.GetService<IOperationApi>().Value;
-            // Optional facet of the file service: an older Core does not register it, so the page keeps the
-            // by-name save and preview path and only loses the list management controls.
+            // The optional management service supplies listing, cloning, renaming and deletion.
             var service=session.GetService<ISystemFileManagementApi>();
             if(service.IsSuccess)management=service.Value;
         }
@@ -66,21 +65,21 @@ namespace AuraTools.Presentation
             Managed(api=>api.DeleteSystemFile(scope,Id(source),expected,sourceDigest));
         internal static string MergeSettings(string previous,string incoming)
         {
-            var document=LegacySettings.Read(previous);
-            var replacement=LegacySettings.Read(incoming).Element("modules")!.Elements().Single();
+            var document=SettingsFiles.Read(previous);
+            var replacement=SettingsFiles.Read(incoming).Element("modules")!.Elements().Single();
             var modules=document.Element("modules")!;
             var own=modules.Elements().SingleOrDefault(m=>(string?)m.Element("moduleId")=="AuraTools.Settings");
             if(own==null)modules.Add(new XElement(replacement));
             else
             {
-                if(!LegacyPresetReader.ReadsSettings(own))throw new NotSupportedException("同名预设的设置模块需要更高版本才能写入，请另存为新名称。");
+                if(!PresetReader.ReadsVersion(own))throw new NotSupportedException("同名预设的设置模块需要更高版本才能写入，请另存为新名称。");
                 var payload=own.Element("payload")!;
                 var settings=replacement.Element("payload")!.Element("settings")!;
                 var previousSettings=payload.Element("settings");
                 if(previousSettings==null)payload.Add(new XElement(settings));
                 else previousSettings.ReplaceWith(new XElement(settings));
             }
-            return LegacySettings.Write(document);
+            return SettingsFiles.Write(document);
         }
         internal Result<string> Load(string name)
         {

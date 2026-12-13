@@ -22,13 +22,9 @@ internal sealed partial class WorkshopService
         private static CoreError Changed(Revision current) => new(CoreErrorCode.StaleRevision,
             "此编辑工作区已有新操作，请重新打开本人上次工作区。","editor.revision",current.Value,null);
 
-        public Result<WorkEditSession> OpenEditor(WorkDraft original) => Run(true, () => Start(original,null));
-        public Result<WorkEditSession> ImportEditor(WorkDraft fresh,WorkEditArchive archive) => Run(true, () =>
-            archive == null || archive.Current == null || archive.Baseline == null || archive.View == null ||
-            archive.Undo == null || archive.Redo == null || archive.Undo.Any(v => v == null) || archive.Redo.Any(v => v == null) ?
-                Result<WorkEditSession>.Failure(CoreErrorCode.InvalidInput,"原存档缺少当前作品、保存基准、视图或有效的历史栈。") : Start(fresh,archive));
+        public Result<WorkEditSession> OpenEditor(WorkDraft original) => Run(true, () => Start(original));
 
-        private Result<WorkEditSession> Start(WorkDraft request, WorkEditArchive? imported)
+        private Result<WorkEditSession> Start(WorkDraft request)
         {
             var guard = owner.CheckDraft(access,request); if (!guard.IsSuccess) return Result<WorkEditSession>.Failure(guard.Error);
             var actual = ActualDraft(request.Kind,request.LocalId); if (!actual.IsSuccess) return Result<WorkEditSession>.Failure(actual.Error);
@@ -41,8 +37,6 @@ internal sealed partial class WorkshopService
             if (!recent.IsSuccess) return Result<WorkEditSession>.Failure(recent.Error);
             using var pointer = recent.Value;
             bool existing = (bool?)doc.Data["active"] == true;
-            if (imported != null && (existing || draft.Revision.Value != 0))
-                return Result<WorkEditSession>.Failure(CoreErrorCode.Conflict,"请选择尚无草稿及恢复记录的新作品 ID。");
             bool redirect = (string?)pointer.Data["resource"] != draft.Resource.ToString();
             pointer.Data["local"] = draft.LocalId; pointer.Data["resource"] = draft.Resource.ToString();
             WorkEditorLedger ledger;
@@ -62,16 +56,9 @@ internal sealed partial class WorkshopService
                 return Result<WorkEditSession>.Failure(CoreErrorCode.InvalidInput,"原工作区的版本或状态损坏，已保留原件。");
             doc.Data.RemoveAll(); doc.Data.Merge(WorkEditorLedger.Empty(draft));
             ledger = new WorkEditorLedger(draft.Kind,doc.Data);
-            if (imported != null && (imported.Undo.Count > WorkEditorLedger.Limit || imported.Redo.Count > WorkEditorLedger.Limit))
-                return Result<WorkEditSession>.Failure(CoreErrorCode.InvalidInput,"旧撤销或重做栈超过 40 步。");
-            ledger.Current = ledger.Add(imported?.Current ?? draft.Content);
-            ledger.Baseline = ledger.Add(imported?.Baseline ?? draft.Content);
-            if (imported != null)
-            {
-                foreach (var item in imported.Undo) ledger.Undo.Add(ledger.Add(item));
-                foreach (var item in imported.Redo) ledger.Redo.Add(ledger.Add(item));
-            }
-            doc.Data["view"] = WorkEditorLedger.ViewData(imported?.View ?? new WorkEditorView());
+            ledger.Current = ledger.Add(draft.Content);
+            ledger.Baseline = ledger.Current;
+            doc.Data["view"] = WorkEditorLedger.ViewData(new WorkEditorView());
             ledger.Compact();
             var stored = redirect ? owner.files.Commit("BeginEditor",doc,pointer) : owner.files.Commit("BeginEditor",doc);
             return stored.IsSuccess ? Result<WorkEditSession>.Success(ledger.State(draft,new Revision(doc.Revision.Value + 1))) :

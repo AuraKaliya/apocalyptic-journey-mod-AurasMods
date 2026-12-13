@@ -12,21 +12,6 @@ namespace Aura.Core.Api.Combat.Careers
         EnemyStatusIncreased=48, CardObtained=49 }
     public enum CareerTargets { Self, Enemies, All, Selected, Allies }
 
-    /// <summary>Legacy host GameVars storing a counter by player digest or owner suffix. A bare key is accepted only in an original one-player save.</summary>
-    public sealed class LegacyCareerCounter
-    {
-        public string Field { get; }
-        public string HashedPrefix { get; }
-        public string ValueMember { get; }
-        public IReadOnlyList<string> OwnerKeys { get; }
-        public string? SoloKey { get; }
-        public int Minimum { get; }
-        public int Maximum { get; }
-        public LegacyCareerCounter(string field,string hashedPrefix,string valueMember,IEnumerable<string> ownerKeys,
-            string? soloKey,int minimum,int maximum)
-        {Field=field;HashedPrefix=hashedPrefix;ValueMember=valueMember;OwnerKeys=new List<string>(ownerKeys).AsReadOnly();SoloKey=soloKey;Minimum=minimum;Maximum=maximum;}
-    }
-
     /// <summary>One player's native career and the package-owned card and buff scripts which call its rule.</summary>
     public sealed partial class CareerRule
     {
@@ -89,19 +74,17 @@ namespace Aura.Core.Api.Combat.Careers
         public IReadOnlyList<string> OnceHandTags { get; }
         public string? PartyHandSkill { get; }
         public int PartyHandCooldown { get; }
-        public IReadOnlyList<LegacyCareerCounter> LegacyCounters { get; }
         public IReadOnlyList<string> Equipment { get; private set; }=Array.Empty<string>();
         public IReadOnlyList<string> PersonalRecordFields {get;private set;}=Array.Empty<string>();
         public CareerRule WithPersonalRecords(params string[] fields)
         {var copy=(CareerRule)MemberwiseClone();copy.PersonalRecordFields=Freeze(fields);return copy;}
 
         public CareerRule(string career,string version,IEnumerable<string> skills,IEnumerable<string> cards,
-            IEnumerable<string> buffs,IEnumerable<string> watchedBuffs,IEnumerable<string> partyHandTags,string? partyHandSkill=null,int partyHandCooldown=0,IEnumerable<string>? onceHandTags=null,IEnumerable<LegacyCareerCounter>? legacyCounters=null)
+            IEnumerable<string> buffs,IEnumerable<string> watchedBuffs,IEnumerable<string> partyHandTags,string? partyHandSkill=null,int partyHandCooldown=0,IEnumerable<string>? onceHandTags=null)
         {
             Career=career;Version=version;Skills=Freeze(skills);Cards=Freeze(cards);
             Buffs=Freeze(buffs);WatchedBuffs=Freeze(watchedBuffs);PartyHandTags=Freeze(partyHandTags);PartyHandSkill=partyHandSkill;PartyHandCooldown=partyHandCooldown;
             OnceHandTags=Freeze(onceHandTags??Array.Empty<string>());
-            LegacyCounters=new List<LegacyCareerCounter>(legacyCounters??Array.Empty<LegacyCareerCounter>()).AsReadOnly();
         }
         private static IReadOnlyList<string> Freeze(IEnumerable<string> ids)=>new List<string>(ids).AsReadOnly();
         public CareerRule(string career,string version,IEnumerable<string> skills,IEnumerable<string> cards,IEnumerable<string> buffs,IEnumerable<string> equipment)

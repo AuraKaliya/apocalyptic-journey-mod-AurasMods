@@ -10,8 +10,6 @@ namespace Aura.Core.Workshop;
 internal static class WorkshopExchangeFiles
 {
     internal const int SingleLimit=12*1024*1024;
-    // Up to 128 indented rows. Each compact row can contain up to 300000 structural marks at depth 80.
-    internal const long LibraryLimit=128L*(SingleLimit+300000L*162)+1024*1024;
     internal static bool Sha(string? text)=>text!=null&&text.Length==64&&System.Linq.Enumerable.All(text,Uri.IsHexDigit);
     private static string Author(string root,string provider,string player)
     {
@@ -24,7 +22,7 @@ internal static class WorkshopExchangeFiles
     }
     internal static (string Path,string Hash) Store(string root,string provider,string player,Stream input,string suffix)
     {
-        if(input.Length<1||input.Length>LibraryLimit)throw new InvalidDataException("文件超出旧库 128 项容量。");
+        if(input.Length<1||input.Length>SingleLimit)throw new InvalidDataException("作品文件为空或超过 12 MiB。");
         input.Position=0;string digest=FileFingerprint.Sha256(input);input.Position=0;
         string target=AtomicFileStore.Resolve(Author(root,provider,player),digest.Substring(0,32)+suffix);
         Put(target,input,digest);return(target,digest);
@@ -36,7 +34,7 @@ internal static class WorkshopExchangeFiles
         var stream=File.Open(path,FileMode.Open,FileAccess.Read,FileShare.Read);
         try
         {
-            if(stream.Length>LibraryLimit||FileFingerprint.Sha256(stream)!=digest)throw new InvalidDataException("保存的原文件或作者身份不一致。");
+            if(stream.Length>SingleLimit||FileFingerprint.Sha256(stream)!=digest)throw new InvalidDataException("保存的原文件或作者身份不一致。");
             stream.Position=0;return stream;
         }
         catch{stream.Dispose();throw;}

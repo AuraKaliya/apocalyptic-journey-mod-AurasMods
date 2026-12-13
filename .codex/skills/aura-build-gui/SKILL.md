@@ -17,8 +17,8 @@ description: 为《魔女：终末旅途》的 Core、Terrias、AuraTools 或第
 ## 编写与复用
 
 1. 先看已有控件和样式。动态列表用 GuiControls 和 ViewComponent 组合。用稳定业务身份做键。必要时提供 ViewDefinition 的返回键。作用域使用真实的房间、冒险或战斗；重算可见条件不得提交事务。
-2. 有预制体时复用 [Unity 制作流程](../aura-produce-gui-art/SKILL.md)。发布只读摘要可参考 [Terrias 注册](../../../src/Mods/Terrias/Companions/SpiritArchive.cs) 和 [AuraTools 消费](../../../src/Mods/AuraTools/Presentation/SpiritTrainingPanel.cs)。使用声明方清单中的 GUI 包，预制体根默认关闭，避免携带交互监听。发布有序文本槽位和可见范围。消费方按提供者、组件 ID、兼容版本解析，并准备缺失时的备用内容。
+2. 有预制体时复用 [Unity 制作流程](../aura-produce-gui-art/SKILL.md)。发布只读摘要可参考 [Terrias 注册](../../../src/Mods/Terrias/Companions/SpiritArchive.cs) 和 [Core 组件契约](../../../src/Core/Public/GUI/GuiContracts.cs)。使用声明方清单中的 GUI 包，预制体根默认关闭，避免携带交互监听。发布有序文本槽位和可见范围。消费方按提供者、组件 ID、兼容版本解析，并准备缺失时的备用内容。
 3. 控件更新先读业务已提交状态，在变化通知中刷新。原控件与新模型绑定代次分开。核对按下和释放之间的刷新、焦点输入期间的外部改值、列表重排、迟到的图像和窗口退出。对照[刷新规则](../../../docs/GUI/架构/数据绑定与刷新.md)和[窗口输入](../../../docs/GUI/业务/窗口与交互.md)。
 4. 保留本人权限、原业务修订及在途操作。请求期间的只读查看不能成为管理入口。相同意图重发使用原回执。日志接入参考[诊断技能](../aura-instrument-diagnostics/SKILL.md)，按 GUI 类别检查绑定、释放与局部更新情况，避免记录表单内容。
 
-新增样例放进编辑器 [GuiComponents](../../../src/resource/UnityProject/Assets/Preview/GuiComponents.unity)。按变化范围构建 GUI 和 Release 包。无界面契约入口为 tools/Verification/Test-Stage03.ps1 的 settings、views-and-input 和两个加载顺序。核对控件复用、降级、失效句柄和窗口关闭。分别陈述构建结果、安装状态与实机观察。
+新增样例放进编辑器 [GuiComponents](../../../src/resource/UnityProject/Assets/Preview/GuiComponents.unity)。按变化范围构建 GUI 和 Release 包。使用 [Test.ps1](../../../tools/Test/Test.ps1) 按影响选择 gui、menu、settings、views-and-input 或具体业务。资源改动再显式选择 unity。分别记录首次及重复打开的等待、长帧、焦点和画面，离线逻辑结果不能代替实机验收。核对控件复用、降级、失效句柄和窗口关闭。分别陈述构建结果、安装状态与实机观察。

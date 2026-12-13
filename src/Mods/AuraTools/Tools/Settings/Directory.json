@@ -5,7 +5,7 @@
     {"id":"general","title":"通用设置","icon":"settings","groups":[
       {"id":"presets","title":"配置预设","items":[
         {"key":"page:presets","title":"预设库","hint":"管理本人预设：载入、改名、另存和删除。","terms":"导出 配置方案 列表 改名 复制 删除"},
-        {"key":"page:import","title":"导入预设","hint":"预览差异，选择要应用的设置。","terms":"旧预设 文件 导入"},
+        {"key":"page:import","title":"导入预设","hint":"预览差异，选择要应用的设置。","terms":"预设 文件 导入"},
         {"key":"field:AuraTools/Tools.Presets","title":"启用工具预设库"}]},
       {"id":"sources","title":"内容来源","items":[
         {"key":"page:sources","title":"来源查询","hint":"按名称或原生 ID 查看卡牌与资源来源。"},
@@ -20,7 +20,7 @@
     ]},
     {"id":"wonder","title":"妙妙工具","icon":"AuraTools/Gui.starter-deck","groups":[
       {"id":"opening","title":"开局配置","items":[{"key":"tool:AuraTools/OrdinaryStart","title":"自定义开局","hint":"提前配置世界推演新局的角色、使魔、卡牌和遗物。","terms":"个人开局 初始牌组 替换 遗物"},
-        {"key":"field:AuraTools/Tools.StarterDeck"},{"key":"field:AuraTools/Tools.RandomRole"},{"key":"field:AuraTools/Tools.Start.*"}]}
+        {"key":"field:AuraTools/Tools.StarterDeck"},{"key":"field:AuraTools/Tools.RandomRole"}]}
     ]},
     {"id":"battle","title":"战斗工具","icon":"AuraTools/Gui.damage-statistics","groups":[
       {"id":"statistics","title":"贡献统计","items":[{"key":"field:AuraTools/Tools.Statistics","title":"本场贡献面板","terms":"本机 伤害 DPT"}]}

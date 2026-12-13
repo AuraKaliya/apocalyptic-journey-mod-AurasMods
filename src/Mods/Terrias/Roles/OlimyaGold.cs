@@ -50,8 +50,8 @@ internal static partial class OlimyaGold
     {
         var api=session.GetService<ICareerReactionApi>();if(!api.IsSuccess)return Result<Unit>.Failure(api.Error);
         CareerReaction[] definitions={
-            new WalletRebate(Career,"Income","1",WalletDirection.Income,1,2,"TerriasOlimyaIncomeRemainder"),
-            new WalletRebate(Career,"Spending","1",WalletDirection.Spending,1,2,"TerriasOlimyaSpendingRemainder"),
+            new WalletRebate(Career,"Income","1",WalletDirection.Income,1,2),
+            new WalletRebate(Career,"Spending","1",WalletDirection.Spending,1,2),
             new DamageDividend(Career,"Dreamweaver","1",DamageReceiver.InjuredCareer,DamageMeasure.HealthLost,DamageBenefit.Shield),
             new DamageDividend(Career,"GoldenIncome","1",DamageReceiver.OwnerHittingMarkedTarget,DamageMeasure.Both,DamageBenefit.AdventureGold,Mark),
             new TargetedBuffSkill(Career,"GoldenTouch","1",Touch,Mark,1,3),

@@ -28,7 +28,7 @@ internal static partial class CardNodeCatalog
         CardNodeKind.PickFriend=>"随机选择一个友方",CardNodeKind.PickFromSet=>"从集合随机选择一个角色",
         CardNodeKind.Value=>n.ValueKind==CardValueKind.Read?CustomCardNames.Name(n.Field,CustomCardNames.Fields):CustomCardNames.Name(n.ValueKind,CustomCardNames.Values),
         CardNodeKind.Object=>CustomCardNames.Name(n.Subject,CustomCardNames.Objects),CardNodeKind.Stop=>"结束本次流程",
-        CardNodeKind.Note=>"注释",_=>"旧稿待修订"
+        CardNodeKind.Note=>"注释",_=>"未支持的节点"
     };
     public static string Category(CardGraphNode n)=>n.Kind switch
     {
@@ -77,7 +77,7 @@ internal static partial class CardNodeCatalog
         CardNodeKind.Effect when n.Effect==CardEffectKind.Shuffle=>"重洗使用者牌堆，沿用原生洗牌规则。",
         CardNodeKind.Effect when n.Effect==CardEffectKind.Draw=>"使用者抽取指定张数，入手完成后继续。",
         CardNodeKind.Effect=>string.Format(System.Globalization.CultureInfo.InvariantCulture, "对{0}执行{1}；数量非负并向下取整。", (FixedOwner(n)?"使用者":n.ManyTargets?"指定集合":"指定角色"), CustomCardNames.Name(n.Effect,CustomCardNames.Effects)),
-        _=>"保留旧稿内容，修订后才能制作。"
+        _=>"请替换当前不支持的节点。"
     };
     public static bool IsSelection(CardEffectKind e)=>e==CardEffectKind.Discard||e==CardEffectKind.Burn||e==CardEffectKind.SelectFromDeck||e==CardEffectKind.SelectFromDiscard;
     public static bool Executable(CardNodeKind kind)=>kind!=CardNodeKind.Value&&kind!=CardNodeKind.Object&&kind!=CardNodeKind.Note&&kind!=CardNodeKind.Unsupported;

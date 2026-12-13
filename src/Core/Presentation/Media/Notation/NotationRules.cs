@@ -14,10 +14,7 @@ internal sealed partial class MediaService
 {
     internal sealed class NoteRule
     {
-        internal string Id="",Signature="",LegacySignature="";
-        internal bool Matches(string signature)=>Signature==signature||LegacySignature==signature;
-        internal NoteRule ForReplay(string signature)=>signature==Signature?this:
-            new NoteRule{Id=Id,Signature=signature,Spec=Spec.WithLayout(NotationLayout.Legacy)};
+        internal string Id="",Signature="";
         internal long Revision;
         internal CombatNotationDefinition Spec=null!;
         internal readonly HashSet<SessionAccess> Holders=new();
@@ -46,14 +43,13 @@ internal sealed partial class MediaService
         {
             var check=actor.CheckControl();if(!check.IsSuccess)return Result<Revision>.Failure(check.Error);
             if(!ValidNotation(definition))return Fail<Revision>(CoreErrorCode.InvalidInput,"谱面来源、真实原卡或符号映射不完整。");
-            string id=actor.Provider.Value+"/"+definition.LocalId;string legacy=AtomicFileStore.Key(JsonConvert.SerializeObject(definition));
-            string signature=ReferenceEquals(definition.Layout,NotationLayout.Legacy)?legacy:
-                AtomicFileStore.Key(legacy+"|"+JsonConvert.SerializeObject(definition.Layout));
+            string id=actor.Provider.Value+"/"+definition.LocalId;string content=AtomicFileStore.Key(JsonConvert.SerializeObject(definition));
+            string signature=AtomicFileStore.Key(content+"|"+JsonConvert.SerializeObject(definition.Layout));
             world.notations.TryGetValue(id,out var old);
             if(expected.HasValue&&(old==null||!old.Holders.Contains(actor)))return Fail<Revision>(CoreErrorCode.NotAuthorized,"本模块没有原谱面。");
             if(expected.HasValue&&old!.Revision!=expected.Value.Value)return Fail<Revision>(CoreErrorCode.StaleRevision,"原谱面已更新。");
             if(!expected.HasValue&&old!=null&&old.Signature!=signature)return Fail<Revision>(CoreErrorCode.Conflict,"同一谱面已有不同的声明。");
-            var next=old?.Signature==signature?old:new NoteRule{Id=id,Signature=signature,LegacySignature=legacy,Revision=++world.noteGeneration,Spec=definition};
+            var next=old?.Signature==signature?old:new NoteRule{Id=id,Signature=signature,Revision=++world.noteGeneration,Spec=definition};
             if(old!=null&&old!=next){next.Holders.UnionWith(old.Holders);world.signals?.DropNotation(id);}
             world.notations[id]=next;world.signals?.InvalidateNotation();
             if(next.Holders.Add(actor))actor.OnClose(()=>world.RemoveNotation(actor,id));

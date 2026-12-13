@@ -26,7 +26,7 @@ public sealed class FamiliarGuideEntry
     {Blessing=blessing;Category=category;Tier=tier;MinimumLevel=minimum;SpeciesAllowed=allowed;}
 }
 /// <summary>Optional on IFamiliarTrainingApi. Only the current local profile may read its past cycles.
-/// Missing legacy cycles are omitted. Species compatibility alone never grants a choice.</summary>
+/// Only recorded cycles are included. Species compatibility alone never grants a choice.</summary>
 public interface IFamiliarHistoryApi
 {
     Result<IReadOnlyList<FamiliarLife>> History(ScopeRef scope,string plan,string partner);

@@ -41,16 +41,9 @@ namespace Aura.Core.Adventure.Modes
                 original=JsonConvert.DeserializeObject<Dictionary<string,int>>(json)??throw new InvalidOperationException("Invalid saved mode counters.");
             foreach(var initial in finale.Counters)
             {
-                if(original!=null)
-                {
-                    int saved=original.TryGetValue(initial.Key,out var supplied)?supplied:initial.Value;
-                    if(saved<0)throw new InvalidOperationException("Invalid saved encounter counter "+initial.Key);
-                    found.Add(initial.Key,saved);continue;
-                }
-                if(!finale.LegacyCounters.TryGetValue(initial.Key,out string old)||!old.StartsWith(plan.Provider+"_",StringComparison.Ordinal)||
-                    !save.GameVars.TryGetValue(old,out string value)){found.Add(initial.Key,initial.Value);continue;}
-                if(!int.TryParse(value,out int count)||count<0)throw new InvalidOperationException("Invalid saved encounter counter "+initial.Key);
-                found.Add(initial.Key,count);
+                int saved=original!=null&&original.TryGetValue(initial.Key,out var supplied)?supplied:initial.Value;
+                if(saved<0)throw new InvalidOperationException("Invalid saved encounter counter "+initial.Key);
+                found.Add(initial.Key,saved);
             }
             return found;
         }

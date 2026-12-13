@@ -85,17 +85,10 @@ internal sealed partial class CareerRuleService
                 if(level>0&&level%rule.EveryLevels==0&&!scene.Visited.Contains(sourceKey))
                 {
                     int step=level/rule.EveryLevels;
-                    var legacy=rule.LegacyCompleted!=null&&save.GameVars.TryGetValue(rule.LegacyCompleted,out var old)&&
-                        old.Split(new[]{',','|',';',' '},StringSplitOptions.RemoveEmptyEntries).Contains(step.ToString(CultureInfo.InvariantCulture));
-                    if(!legacy)
-                    {
-                        var o=OpenBoundary(scene,save,source,player,step);
-                        if(o!=null)scene.Orders[sourceKey]=o;
-                    }
+                    var order=OpenBoundary(scene,save,source,player,step);
+                    if(order!=null)scene.Orders[sourceKey]=order;
                     scene.Visited.Add(sourceKey);
                 }
-                int stacks=rule.LegacyCombatStacks!=null&&fight.TempVarsMap.TryGetValue(rule.LegacyCombatStacks,out int prior)?Math.Max(0,prior):0;
-                if(stacks>0)ApplyBoundaryHealth(scene,sourceKey+"/legacy",rule.EnemyHealthPercent,stacks,enemy,body);
             }
             catch(Exception error){BoundaryIssue(source.Provider+"/"+source.Spec.LocalId,error);}
         }

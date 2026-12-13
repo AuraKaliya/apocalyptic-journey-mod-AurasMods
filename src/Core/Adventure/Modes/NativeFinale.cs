@@ -120,7 +120,7 @@ namespace Aura.Core.Adventure.Modes
                 {
                     if(victory)
                     {
-                        bool key=RoleTable.Instance.cardList.Any(c=>c?.data!=null&&c.data.TryGetValue("Id",out var id)&&(id==spec.RequiredCard||id==spec.LegacyCard));
+                        bool key=RoleTable.Instance.cardList.Any(c=>c?.data!=null&&c.data.TryGetValue("Id",out var id)&&id==spec.RequiredCard);
                         state.Ending=key?"Hidden":"Standard";
                         state.Members=(ticket.Members.Length>0?ticket.Members:World.NativeFinaleMembers()).ToList();
                         state.Stage=key?"HiddenPrelude":"StandardDialogue";
@@ -151,10 +151,7 @@ namespace Aura.Core.Adventure.Modes
             if(World.IsRemote||World.ActiveScope.Kind!=ScopeKind.Adventure||(!ReferenceEquals(ActiveExpedition(),this)&&
                 (CurrentRoute(out var owner)?.Finale==null||!ReferenceEquals(owner,this))))return null;
             var save=GameSaveManager.GetNowSave();if(save==null||installedPlan==null)return null;
-            if(!save.GameVars.TryGetValue(MarkerFor(installedPlan.ModeId),out var json))
-            {
-                if(!RestoreLegacyEvacuation(save,installedPlan)||!save.GameVars.TryGetValue(MarkerFor(installedPlan.ModeId),out json))return null;
-            }
+            if(!save.GameVars.TryGetValue(MarkerFor(installedPlan.ModeId),out var json))return null;
             var state=JsonConvert.DeserializeObject<FinalePhase>(json);
             string? endKey=installedPlan.Expedition!=null?"Evacuation":installedPlan.Spec.Route?.Finale?.MainLevel;
             if(state==null||endKey==null||(installedPlan.Expedition!=null)!=(state.Ending=="Evacuation")||state.Mode!=installedPlan.ModeId||state.Run!=World.CurrentSave||state.Operation!=AtomicFileStore.Key(state.Run+"\n"+state.Mode+"\n"+endKey)||

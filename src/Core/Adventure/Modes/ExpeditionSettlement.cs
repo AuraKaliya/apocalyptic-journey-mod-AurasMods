@@ -101,7 +101,7 @@ namespace Aura.Core.Adventure.Modes
                     s.Started=before;
                     if(scripted)
                     {
-                        s.Opening=g.ForScript(row,s,OpeningBaseline.Read(role,ExpeditionGrant.Empty),World.OpeningSource);
+                        s.Opening=g.ForScript(row,s,OpeningBaseline.Read(role),World.OpeningSource);
                     }
                     Save();
                     if(!scripted)ApplyAsset(role,s,Save);

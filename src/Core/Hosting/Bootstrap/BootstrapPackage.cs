@@ -10,10 +10,9 @@ namespace Aura.Core.Hosting.Bootstrap
     internal sealed class BootstrapPackage
     {
         internal const string ManifestName = "CorePackage.json";
-        // Legacy bundles have three shared images. Load the combat hook library before Core when the selected release needs it.
         internal IEnumerable<(string Name, PackageFile File)> SharedImages()
         {
-            if (CoreVersion >= new Version(0, 1, 5, 0)) yield return ("0Harmony", RequiredFile("Runtime/0Harmony.dll", "dependency"));
+            yield return ("0Harmony", RequiredFile("Runtime/0Harmony.dll", "dependency"));
             yield return ("Aura.Core.Api", RequiredFile("Runtime/Aura.Core.Api.dll", "api"));
             yield return ("Aura.Foundation", RequiredFile("Runtime/Aura.Foundation.dll", "foundation"));
             yield return ("Aura.Core", RequiredFile("Runtime/Aura.Core.dll", "core"));
@@ -120,7 +119,7 @@ namespace Aura.Core.Hosting.Bootstrap
             return file;
         }
 
-        internal bool Supports(Version api) => MinimumApi <= api && api < MaximumApi;
+        internal bool Supports(Version api) => ApiVersion >= ApiGeneration.Minimum && MinimumApi <= api && api < MaximumApi;
 
         internal string SharedFingerprint()
         {

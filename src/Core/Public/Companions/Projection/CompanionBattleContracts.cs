@@ -183,8 +183,6 @@ namespace Aura.Core.Api.Companions
         Result<StepId> RequestUnitControl(IStagingContext transaction,CombatUnitRef unit,OwnerRef controller,CombatTeam side,int actions,CompanionTargetPolicy policy);
         Result<StepId> BorrowForm(IStagingContext transaction,CombatUnitRef unit,CombatUnitRef source,BorrowedTraits traits,int actions);
         Result<StepId> ReleaseUnit(IStagingContext transaction,CombatUnitRef unit,CompanionExit reason);
-        [Obsolete("Manual orders are unavailable. Use the issuing card or effect.")]
-        Result<NetworkTicket> RequestWithdrawal(CombatUnitRef unit,string intent);
         Result<NetworkActionReceipt> GetRequestResult(NetworkTicket ticket);
         Result<CompanionExitReceipt> GetRelease(CombatUnitRef unit);
     }

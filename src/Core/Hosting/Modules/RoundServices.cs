@@ -143,7 +143,6 @@ namespace Aura.Core.Hosting.Modules
             Content = new ContentCatalog(dataRoot,log);
             Modes.OpeningSource=Content.OpeningSource;
             Modes.OpeningProvider=Content.OpeningProvider;
-            Modes.RetiredOpeningCard=Content.AdventureContent.Retired;
             Familiars.OriginalRoleAwards=Modes;
             Careers.OriginalBenefitSource=Content.OpeningSource;
             Careers.RoundStatusPublication=id=>Content.OpeningSource(DataType.Buff,id);
@@ -202,8 +201,7 @@ namespace Aura.Core.Hosting.Modules
             CheckedPrizes=new Aura.Core.Rewards.CheckedCardRewardService(Scopes,Cards,NetworkActions,Operations,dataRoot,()=>Modes.CurrentSave,Content.OpeningSource,log);
             Familiars.ConfigureVictoryPrizes(CheckedPrizes);
             Familiars.ConfigureTrainingView(Views.Bind(host));
-            Markets = new PersonalMarketService(Scopes,NetworkActions,host,Views.Bind(host),Choices.Bind(host),()=>Modes.CurrentSave,Content.OpeningSource,Operations,log,dataRoot)
-                {RetiredCard=Content.AdventureContent.Retired};
+            Markets = new PersonalMarketService(Scopes,NetworkActions,host,Views.Bind(host),Choices.Bind(host),()=>Modes.CurrentSave,Content.OpeningSource,Operations,log,dataRoot);
             Modes.AttachOpeningPanel(Views.Bind(host),Choices.Bind(host),dataRoot);
             var claims=new Aura.Core.Adventure.MapClaims(Scopes,host,Views.Bind(host),Shops,SharedInventory,NetworkActions.Bind(host),Modes.RoleSettlementRestriction);
             NetworkActions.Ticked+=claims.Tick;

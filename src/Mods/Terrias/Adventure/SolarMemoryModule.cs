@@ -51,9 +51,9 @@ public sealed partial class SolarMemoryModule:ICoreModule
             .WithMenuText(new GuiText("日耀回忆","日耀回憶","Solar Memory","日耀の記憶"),
                 new GuiText("乌娜的专属回忆\n首领连战\n探寻不同结局","烏娜的專屬回憶\n首領連戰\n探尋不同結局",
                     "WuNa’s memories\nA series of boss battles\nDiscover different endings","ウナの記憶\n連続ボス戦\n異なる結末を探す"))
-            .WithLegacySave(new LegacyModeSave("TerriasSolarMemory","Terrias_SolarMemoryMode")).WithPreparation(SolarPreparation.Rules)
+            .WithPreparation(SolarPreparation.Rules)
             .WithBattleRules(new ModeBattleRules(300,new ModeRelicReward(1,new[]{4},
-                new[]{"ember_cloak_lining","Terrias_terrias_ember_cloak_lining","SunExp_sunexp_ember_cloak_lining"}))));
+                new[]{Prefix+"ember_cloak_lining"}))));
         return installed.IsSuccess?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(installed.Error);
     }
     private static ModeEncounter MirrorArray()

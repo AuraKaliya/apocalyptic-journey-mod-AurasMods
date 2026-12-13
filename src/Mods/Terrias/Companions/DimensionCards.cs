@@ -25,11 +25,8 @@ internal static class DimensionCards
         const string prefix="Terrias_terrias_";
         const string blessing=prefix+"spirit_partner";
         if(data.Value is not IAdventureContentApi inventory)return Result<Unit>.Failure(CoreErrorCode.CapabilityUnavailable,"缺少冒险内容登记。");
-        var history=inventory.RegisterAdventureContent(new[]{
-            "Terrias_FieldNotes_Survey","Terrias_SpiritBall_Ball","Terrias_SpiritArts_Heart",
-            "Terrias_SpiritArts_Mimic","Terrias_SpiritArts_Summon","Terrias_SpiritArts_Recall"
-        },new[]{blessing});
-        if(!history.IsSuccess)return history;
+        var registration=inventory.RegisterAdventureBlessings(new[]{blessing});
+        if(!registration.IsSuccess)return registration;
         var heart=new CompanionCardEffect("Terrias_terrias_heart_change",CompanionCardEffectKind.ControlTarget,
             actions:1,targetPolicy:CompanionTargetPolicy.Reselect).WithControlWindow(2,"Terrias_terrias_heart_change_control");
         var registered=battle.Value.RegisterCardEffect(heart);

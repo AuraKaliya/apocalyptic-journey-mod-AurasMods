@@ -20,7 +20,6 @@ internal sealed partial class OrdinaryStartPanel : IDisposable
     private readonly ISettingsApi settings;
     private readonly ToolPreferences tools;
     private readonly ConfiguredStartFile active;
-    private readonly OrdinaryStartPresets presets;
     private readonly ScopeRef runtime;
     private readonly IGuiSettingsDirectory directory;
     private readonly Dictionary<string,Action<string>> actions=new(StringComparer.Ordinal);
@@ -40,7 +39,7 @@ internal sealed partial class OrdinaryStartPanel : IDisposable
         scopes=session.GetService<IScopeLifecycle>().Value;views=session.GetService<IViewApi>().Value;
         settings=session.GetService<ISettingsApi>().Value;runtime=session.GetScope(ScopeKind.Runtime,null,OwnerRef.System).Value;
         directory=(IGuiSettingsDirectory)((IGuiSource)views).Gui;
-        active=new ConfiguredStartFile(session);presets=new OrdinaryStartPresets(session);
+        active=new ConfiguredStartFile(session);
     }
     internal Result<Unit> Register()
     {
@@ -64,7 +63,7 @@ internal sealed partial class OrdinaryStartPanel : IDisposable
     private static Result<Unit> Ok()=>Result<Unit>.Success(Unit.Value);
     private Result<Unit> Open()
     {
-        var data=ReadWorkspace();if(!data.IsSuccess)return Result<Unit>.Failure(data.Error);
+        var data=active.Load();if(!data.IsSuccess)return Result<Unit>.Failure(data.Error);
         workspace=data.Value;draft=ConfiguredStartFile.Copy(workspace.Draft);
         owner=scopes.LocalPlayer;role=search=notice="";editor=null;selectRole=false;page=0;afterDraft=overwrite=null;
         RefreshCatalog();saved=ConfiguredStartFile.Encode(draft);ReconnectDraft();
@@ -126,9 +125,8 @@ internal sealed partial class OrdinaryStartPanel : IDisposable
         actions.Clear();
         if(afterDraft!=null||overwrite!=null)return Confirm();
         var model=draft!;validation=CheckDraft();
-        string status=workspace.Pending?"旧方案待处理":workspace.Applied.Enabled?"生效版本 "+workspace.AppliedRevision:"未启用";
+        string status=workspace.Applied.Enabled?"生效版本 "+workspace.AppliedRevision:"未启用";
         var rows=new List<ViewComponent>{Text("Title","自定义开局 · "+status+(Dirty?" · 草稿有修改":""))};
-        if(workspace.Pending)rows.Add(Text("Legacy","旧开局记录已保留。修正并应用，或停用方案后再准备。"));
         if(editor.HasValue)Editor(rows,model,editor.Value);
         else
         {
@@ -144,17 +142,11 @@ internal sealed partial class OrdinaryStartPanel : IDisposable
             bool equipment=tools.On(runtime,"StarterDeck");
             rows.Add(Row("Equipment",Button("Cards","卡牌 · "+Description(loadout,true),()=>Edit(StartSlot.Deck),equipment),
                 Button("Relics","遗物 · "+Description(loadout,false),()=>Edit(StartSlot.Relics),equipment)));
-            rows.Add(Button("Import","载入原 MOD 开局配置",()=>{
-                var imported=ImportedStartChoices.Read(settings,runtime,role==""?model.Career:role,model.Familiar);
-                if(!imported.IsSuccess){notice=imported.Error.Message;return;}
-                string targetRole=role;
-                ProtectDraft(()=>{LoadEquipment(targetRole==""?draft!.Global:draft!.Role(targetRole),imported.Value);RefreshCatalog();notice="已将原清单完整载入编辑区。";});
-            },equipment));
             rows.Add(Input("PresetName","具名预设",name,s=>name=s.Trim()));
             rows.Add(Row("Presets",Button("Load","载入具名预设",()=>ProtectDraft(LoadNamed),name!=""),
                 Button("Store","保存具名预设",StoreNamed,name!="")));
             rows.Add(Row("Applied",Button("Restore","载入生效方案",()=>ProtectDraft(()=>ReplaceDraft(workspace.Applied)),workspace.AppliedRevision>0),
-                Button("Disable","停用方案",()=>WriteWorkspace(disable:true),workspace.Applied.Enabled||workspace.Pending)));
+                Button("Disable","停用方案",()=>WriteWorkspace(disable:true),workspace.Applied.Enabled)));
         }
         var detail=validation.Detail();
         var stale=catalogVerified?"":"候选目录暂不可读。可以保存草稿或预设，请重新核对后应用。";
@@ -169,16 +161,7 @@ internal sealed partial class OrdinaryStartPanel : IDisposable
     {
         var next=active.ReadPreset(name);
         if(next.IsSuccess){ReplaceDraft(next.Value);return;}
-        if(next.Error.FieldPath!="systemFile.missing"){notice=next.Error.Message;return;}
-        var old=presets.Load(name);
-        if(!old.IsSuccess){notice=old.Error.Message;return;}
-        var model=new StartProfile{Enabled=draft!.Enabled,Career=old.Value.Career??"",Familiar=old.Value.Familiar??""};
-        LoadEquipment(model.Global,old.Value);ReplaceDraft(model);
-    }
-    private static void LoadEquipment(StartLoadout target,OrdinaryStartChoice source)
-    {
-        target.Cards=source.Deck?.ToList()??new();target.CardsMode=source.Deck==null?"native":target.Cards.Count==0?"empty":"replace";
-        target.Relics=source.Relics?.ToList()??new();target.RelicsMode=source.Relics==null?"native":target.Relics.Count==0?"empty":"replace";
+        notice=next.Error.FieldPath=="systemFile.missing"?"没有找到此名称的开局预设。":next.Error.Message;
     }
     private string Description(StartLoadout source,bool deck)
     {

@@ -4,7 +4,7 @@ $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../../..')).Path
 # Windows PowerShell 5.1 copies the longest published card image through two nested package directories.
 # Keep this generated checkout short even when the Git worktree itself is nested.
-$fixture = [IO.Directory]::CreateDirectory((Join-Path $repo ('build/pf/' + [Guid]::NewGuid().ToString('N')))).FullName
+$fixture = [IO.Directory]::CreateDirectory((Join-Path $FixtureRoot 'repair')).FullName
 Write-Output "Package repair fixture: $fixture"
 $product = 'Terrias'
 $package = Join-Path $FixtureRoot $product

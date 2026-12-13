@@ -52,7 +52,6 @@ namespace Aura.Core.State.Files
             internal readonly string WriteId;
             internal string Json, BaseHash;
             internal long Revision;
-            internal JObject? LegacySource;
             internal bool Dirty, Closed, CloseOnCommit;
             internal OperationId? Staged;
             internal string? StagedJson, StagedHash;
@@ -126,30 +125,10 @@ namespace Aura.Core.State.Files
                 return Result<Unit>.Success(Unit.Value);
             });
 
-            public Result<Unit> RegisterDataMigration(string kind, int from, int to, string converterId, Func<string, Result<string>> convert) => Checked(() =>
-            {
-                var control = access.CheckControl();
-                if (!control.IsSuccess) return control;
-                if (!store.codecs.TryGetValue((access.Provider.Value, kind), out var codec))
-                    return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable, "Unknown system file kind.");
-                if (!codec.Holders.ContainsKey(access)) return Result<Unit>.Failure(CoreErrorCode.NotAuthorized, "Only a registered schema owner can register a migration.");
-                if (from < 0 || to <= from || to > codec.Schema.Version || !ValidId(converterId) || convert == null)
-                    return Result<Unit>.Failure(CoreErrorCode.InvalidInput, "Invalid migration version range or converter.");
-                if (codec.Migrations.TryGetValue(from, out var old))
-                {
-                    if (old.To != to || old.Id != converterId) return Result<Unit>.Failure(CoreErrorCode.Conflict, "A migration already starts at this version.");
-                }
-                else { old = new SystemFileCodec.Migration(to,converterId); codec.Migrations.Add(from,old); }
-                old.Holders.TryAdd(access,convert);
-                return Result<Unit>.Success(Unit.Value);
-            });
-
             public Result<ISystemFileSession> CreateSystemFile(SystemFileId file, string initialJson) =>
-                Checked(() => Open(file, false, initialJson ?? throw new ArgumentNullException(nameof(initialJson)), null));
-            public Result<ISystemFileSession> ImportLegacySystemFile(SystemFileId file, byte[] source) =>
-                Checked(() => Open(file, false, null, source ?? throw new ArgumentNullException(nameof(source))));
+                Checked(() => Open(file, false, initialJson ?? throw new ArgumentNullException(nameof(initialJson))));
             public Result<ISystemFileSession> OpenSystemFile(SystemFileId file, bool readOnly = false) =>
-                Checked(() => Open(file, readOnly, null, null));
+                Checked(() => Open(file, readOnly, null));
 
             /// <summary>Management-only creation with a caller-chosen write generation so a rename stays deterministic.</summary>
             internal Result<ISystemFileSession> CreateSystemFileWithWriteId(SystemFileId file, string initialJson, string writeId) =>
@@ -158,7 +137,7 @@ namespace Aura.Core.State.Files
                     if (initialJson == null) return Result<ISystemFileSession>.Failure(CoreErrorCode.InvalidInput, "Missing document content.");
                     if (!SystemFileCodec.ValidWriteId(writeId))
                         return Result<ISystemFileSession>.Failure(CoreErrorCode.InvalidInput, "Invalid system-file write generation.");
-                    return Open(file, false, initialJson, null, null, writeId);
+                    return Open(file, false, initialJson, writeId:writeId);
                 });
 
             /// <summary>Returns the session generation and the exact pending byte digest without touching disk.</summary>
@@ -167,16 +146,16 @@ namespace Aura.Core.State.Files
                 if (!(handle is FileSession file) || file.Api != this || file.Closed || file.IsReadOnly)
                     return Result<(string WriteId, string Digest)>.Failure(CoreErrorCode.NotAuthorized, "Foreign or read-only file handle.");
                 if (json == null) return Result<(string WriteId, string Digest)>.Failure(CoreErrorCode.InvalidInput, "Missing document content.");
-                string contents = file.Codec.Validate(json).ToString(Formatting.None);
-                byte[] bytes = file.Codec.Encode(file.File, access.Provider.Value, revision, contents, file.LegacySource, file.WriteId);
+                string contents = file.Codec.Validate(json, file.File.Document).ToString(Formatting.None);
+                byte[] bytes = file.Codec.Encode(file.File, access.Provider.Value, revision, contents, file.WriteId);
                 return Result<(string WriteId, string Digest)>.Success((file.WriteId, AtomicFileStore.Digest(bytes)));
             }
 
             internal Result<ISystemFileSession> OpenManaged(IStagingContext write, SystemFileId file, string? initial) =>
-                Checked(() => Open(file, false, initial, null, write));
+                Checked(() => Open(file, false, initial, write));
             internal void ReleaseManaged(ISystemFileSession handle)
             { if (handle is FileSession file && ReferenceEquals(file.Api, this) && !file.Staged.HasValue) Close(file); }
-            private Result<ISystemFileSession> Open(SystemFileId file, bool readOnly, string? initial, byte[]? source, IStagingContext? staging = null, string? writeId = null)
+            private Result<ISystemFileSession> Open(SystemFileId file, bool readOnly, string? initial, IStagingContext? staging = null, string? writeId = null)
             {
                 var health = readOnly || staging != null ? access.CheckRead(access.Runtime) : access.CheckControl();
                 if (!health.IsSuccess) return Result<ISystemFileSession>.Failure(health.Error);
@@ -195,7 +174,7 @@ namespace Aura.Core.State.Files
                     return Result<ISystemFileSession>.Failure(CoreErrorCode.SourceUnavailable, "Unknown file kind: " + file.Kind);
                 string relative = Relative(access.Provider.Value, file);
                 string path = AtomicFileStore.Resolve(store.root, relative);
-                bool creating = initial != null || source != null;
+                bool creating = initial != null;
                 if (store.writers.TryGetValue(relative, out var writer))
                 {
                     if (creating) return Result<ISystemFileSession>.Failure(CoreErrorCode.Conflict, "Document already has a writer.");
@@ -225,19 +204,15 @@ namespace Aura.Core.State.Files
                     string body, hash = "";
                     long revision = 0;
                     bool dirty = creating;
-                    JObject? legacySource = null;
-                    if (initial != null) body = codec.Validate(initial).ToString(Formatting.None);
+                    if (initial != null) body = codec.Validate(initial, file.Document).ToString(Formatting.None);
                     else
                     {
-                        byte[] bytes = source ?? System.IO.File.ReadAllBytes(path);
-                        var decoded = codec.Read(bytes, file, access.Provider.Value, source != null);
+                        byte[] bytes = System.IO.File.ReadAllBytes(path);
+                        var decoded = codec.Read(bytes, file, access.Provider.Value);
                         body = decoded.Json;
                         revision = decoded.Revision;
-                        legacySource = decoded.LegacySource;
-                        if (source == null) hash = AtomicFileStore.Digest(bytes);
-                        dirty |= decoded.Converted;
-                        if(decoded.Converted)Diag.For(store.log,"data.file.migrated")?.Write(("provider",access.Provider),("document",file.Document),
-                            ("revision",revision),("schema",codec.Schema.Version),("committed",false));
+                        hash = AtomicFileStore.Digest(bytes);
+                        dirty |= decoded.DefaultsApplied;
                     }
                     if (!store.openScopes.TryGetValue(relative, out var scope))
                     {
@@ -248,7 +223,7 @@ namespace Aura.Core.State.Files
                     // Each session owns a fresh write generation. Saving the same JSON in a new session therefore
                     // produces different raw bytes and a different raw digest than an identical earlier document.
                     var session = new FileSession(this, codec, file, scope.Scope, relative, lease, body, revision, hash, dirty,
-                        writeId ?? Guid.NewGuid().ToString("N")) { LegacySource=legacySource };
+                        writeId ?? Guid.NewGuid().ToString("N"));
                     if (!readOnly) store.writers.Add(relative, session);
                     sessions.Add(session);
                     store.openFiles.Add(session);
@@ -291,7 +266,7 @@ namespace Aura.Core.State.Files
                     if (hash!=file.BaseHash)
                     {
                         var current=file.Codec.Read(bytes,file.File,access.Provider.Value);
-                        file.BaseHash=hash; file.Revision=current.Revision; file.Json=current.Json; file.Dirty=current.Converted; file.LegacySource=current.LegacySource;
+                        file.BaseHash=hash; file.Revision=current.Revision; file.Json=current.Json; file.Dirty=current.DefaultsApplied;
                     }
                 }
                 return Result<SystemFileSnapshot>.Success(new SystemFileSnapshot(file.File, file.Codec.Schema.Version, new Revision(file.Revision), file.Json, file.Dirty));
@@ -303,7 +278,7 @@ namespace Aura.Core.State.Files
                 if (!result.IsSuccess) return Result<Unit>.Failure(result.Error);
                 var file = result.Value;
                 if (file.Staged.HasValue) return Result<Unit>.Failure(CoreErrorCode.Conflict, "The draft is staged for a pending write.");
-                file.Json = file.Codec.Validate(json).ToString(Formatting.None);
+                file.Json = file.Codec.Validate(json, file.File.Document).ToString(Formatting.None);
                 file.Dirty = true;
                 return Result<Unit>.Success(Unit.Value);
             });
@@ -324,8 +299,8 @@ namespace Aura.Core.State.Files
                 if (expected.Value != file.Revision)
                     return Result<StepId>.Failure(new CoreError(CoreErrorCode.StaleRevision, "Wrong document revision.", "revision", file.Revision, new[] { file.File.Document }));
                 long revision = checked(file.Revision + 1);
-                string contents = candidate == null ? file.Json : file.Codec.Validate(candidate).ToString(Formatting.None);
-                byte[] bytes = file.Codec.Encode(file.File, access.Provider.Value, revision, contents, file.LegacySource, file.WriteId);
+                string contents = candidate == null ? file.Json : file.Codec.Validate(candidate, file.File.Document).ToString(Formatting.None);
+                byte[] bytes = file.Codec.Encode(file.File, access.Provider.Value, revision, contents, file.WriteId);
                 string digest = AtomicFileStore.Digest(bytes);
                 if (file.Staged.HasValue)
                 {

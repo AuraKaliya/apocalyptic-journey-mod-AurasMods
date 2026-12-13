@@ -15,7 +15,7 @@ namespace Aura.Core.Adventure.Modes
         public Dictionary<string,string[]> Tags=new Dictionary<string,string[]>();
         internal static ExpeditionRoleState Capture(RoleTable role)=>new ExpeditionRoleState
         {
-            Baseline=OpeningBaseline.Read(role,ExpeditionGrant.Empty),Physical=OpeningOrder.Hash(OpeningBaseline.Canonical(JObject.FromObject(role))),
+            Baseline=OpeningBaseline.Read(role),Physical=OpeningOrder.Hash(OpeningBaseline.Canonical(JObject.FromObject(role))),
             Money=role.Money,MoneyMultiplier=role.MoneyMultiplier,
             MaxHealth=role.MaxSan,DeckLimit=role.CardTopCount,ReserveLimit=role.VarsMap["Wisdom"]/2+2,
             Equipped=role.relicList.ToDictionary(x=>x.InstanceID,x=>x.data["Id"],StringComparer.Ordinal),

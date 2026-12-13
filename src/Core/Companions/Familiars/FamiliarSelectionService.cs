@@ -142,7 +142,7 @@ namespace Aura.Core.Companions
                 throw new FormatException("The original familiar selection is incomplete.");
             return s;
         }
-        private Selection? FindSource(SaveInfo save,RoleTable role,bool allowLegacy)
+        private Selection? FindSource(SaveInfo save,RoleTable role,bool startingAdventure)
         {
             string? id=null;string token="";string run=RunId(save);
             // A mode which owns the start slot writes its actual choice to the native role. Its replacement takes precedence over the lobby preview.
@@ -163,33 +163,22 @@ namespace Aura.Core.Companions
             }
             if(id==null)
             {
-                if(!allowLegacy)return null;
-                // Old data has one run-wide key. It carries authority only in a proven one-person adventure.
-                var membership=network.CurrentMembership;
-                var lobby=GameServer.Instance?.LobbyInfo;
-                if(save.roleTable.Count==1&&(!membership.Connected||membership.Members.Count==1)&&
-                    lobby!=null&&lobby.AddedPlayers.Count==1&&lobby.AddedPlayers[0].Id==role.Id)
-                {
-                    var legacy=declarations.Values.Where(x=>x.Spec.LegacyRunKey!=null&&save.GameVars.TryGetValue(x.Spec.LegacyRunKey,out var selected)&&selected==x.Spec.Partner).ToArray();
-                    if(legacy.Length==1)id=legacy[0].Spec.Partner;
-                }
-                if(id==null)
-                {
-                    var partners=Singleton<GameConfigManager>.Instance.GetTable(DataType.Partner).Getlines();
-                    var matches=declarations.Values.Where(e=>e.Spec.Placeholder&&HasNativeBless(role,e.Spec.Blessing)&&
-                        partners.Count(row=>row.TryGetValue("Bless",out var id)&&id==e.Spec.Blessing)==1).ToArray();
-                    if(matches.Length!=1)return null;
-                    id=matches[0].Spec.Partner;
-                }
+                // Only the host's actual starting role can attest to a unique native placeholder.
+                if(!startingAdventure)return null;
+                var partners=Singleton<GameConfigManager>.Instance.GetTable(DataType.Partner).Getlines();
+                var matches=declarations.Values.Where(e=>e.Spec.Placeholder&&HasNativeBless(role,e.Spec.Blessing)&&
+                    partners.Count(row=>row.TryGetValue("Bless",out var blessingId)&&blessingId==e.Spec.Blessing)==1).ToArray();
+                if(matches.Length!=1)return null;
+                id=matches[0].Spec.Partner;
             }
             if(!FromTable(id,out var blessing))throw new InvalidOperationException("The selected native Partner row is unavailable: "+id);
             var rule=declarations.Values.FirstOrDefault(r=>r.Spec.Partner==id);
             if(rule!=null&&rule.Spec.Blessing!=blessing)throw new InvalidOperationException("The original Partner.Bless differs from its registered source.");
             return new Selection{Player=role.Id,Partner=id,Bless=blessing,Run=run,Token=token,Placeholder=rule?.Spec.Placeholder==true,Operation=Hash("familiar",run,role.Id,id,blessing)};
         }
-        private void Freeze(SaveInfo save,RoleTable role,bool allowLegacy)
+        private void Freeze(SaveInfo save,RoleTable role,bool startingAdventure)
         {
-            var stored=Stored(save,role.Id);var origin=stored??FindSource(save,role,allowLegacy);
+            var stored=Stored(save,role.Id);var origin=stored??FindSource(save,role,startingAdventure);
             if(origin==null)return;
             string key=Storage(role.Id);
             var held=role.blessingConfigs.Select((data,index)=>(data,index)).Where(p=>origin.Placeholder&&
@@ -288,15 +277,14 @@ namespace Aura.Core.Companions
         {
             var ok=owner.CheckControl();if(!ok.IsSuccess)return Result<Revision>.Failure(ok.Error);
             if(s==null||!Key(s.Id)||!Key(s.Partner)||!s.Partner.StartsWith(owner.Provider.Value+"_",StringComparison.Ordinal)||
-                s.ArchivePlan!=null&&(!Key(s.ArchivePlan)||!TrainingCatalog.Name(s.ArchiveName))||!Key(s.Blessing)||s.Placeholder&&!s.Blessing.StartsWith(owner.Provider.Value+"_",StringComparison.Ordinal)||
-                s.LegacyRunKey!=null&&(!Key(s.LegacyRunKey)||!s.LegacyRunKey.StartsWith(owner.Provider.Value+"_",StringComparison.Ordinal)))
-                return Result<Revision>.Failure(CoreErrorCode.InvalidInput,"Invalid source, Partner, Bless or legacy key.");
+                s.ArchivePlan!=null&&(!Key(s.ArchivePlan)||!TrainingCatalog.Name(s.ArchiveName))||!Key(s.Blessing)||s.Placeholder&&!s.Blessing.StartsWith(owner.Provider.Value+"_",StringComparison.Ordinal))
+                return Result<Revision>.Failure(CoreErrorCode.InvalidInput,"Invalid source, Partner or Bless.");
             string key=owner.Provider.Value+"/"+s.Id;
             declarations.TryGetValue(key,out var old);
             if(expected.HasValue&&(old==null||old.Revision!=expected.Value.Value))return Result<Revision>.Failure(CoreErrorCode.StaleRevision,"The familiar declaration changed.");
             if(declarations.Any(p=>p.Key!=key&&(p.Value.Spec.Partner==s.Partner||s.Placeholder&&p.Value.Spec.Blessing==s.Blessing)))
                 return Result<Revision>.Failure(CoreErrorCode.Conflict,"The same native Partner or placeholder already has an owner.");
-            bool same=old!=null&&old.Spec.Partner==s.Partner&&old.Spec.Blessing==s.Blessing&&old.Spec.Placeholder==s.Placeholder&&old.Spec.LegacyRunKey==s.LegacyRunKey&&old.Spec.ArchivePlan==s.ArchivePlan&&old.Spec.ArchiveName==s.ArchiveName;
+            bool same=old!=null&&old.Spec.Partner==s.Partner&&old.Spec.Blessing==s.Blessing&&old.Spec.Placeholder==s.Placeholder&&old.Spec.ArchivePlan==s.ArchivePlan&&old.Spec.ArchiveName==s.ArchiveName;
             if(old!=null&&!same&&!expected.HasValue)return Result<Revision>.Failure(CoreErrorCode.Conflict,"The existing familiar declaration differs.");
             if(!same)declarations[key]=old=new Entry{Provider=owner.Provider.Value,Spec=s,Revision=++revision};
             var entry=old!;

@@ -1,9 +1,0 @@
-{
-  "schemaVersion": 2,
-  "enabled": true,
-  "autoInstallBundledSkins": true,
-  "showEntrySkinButton": true,
-  "syncRemote": true,
-  "candidateSelectionConfigured": false,
-  "enabledSkinIds": []
-}

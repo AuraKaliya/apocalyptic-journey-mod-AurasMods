@@ -99,7 +99,7 @@ namespace Aura.Core.Combat.Careers
             AttachHolderRounds();
             AttachMilestones();
             AttachDifficulties();
-            ModHookRegistry.AddBefore("GameServer.StartRole",ImportSelectedRoleTables);
+            ModHookRegistry.AddBefore("GameServer.StartRole",BindSelectedRoles);
             ModHookRegistry.AddBefore("Fight_PlayerTurn.Init",OnNativeFieldTurn);
         }
         private static void BuffBarChanged(ModHookContext input)
@@ -136,7 +136,7 @@ namespace Aura.Core.Combat.Careers
             a.FormSource==b.FormSource&&a.FormTemplate==b.FormTemplate&&a.FormCarrier==b.FormCarrier&&
             a.HandlesBeforeCardEffects==b.HandlesBeforeCardEffects&&Same(a.BeforeCardEffectsBuffs,b.BeforeCardEffectsBuffs)&&Same(a.Skills,b.Skills)&&Same(a.Cards,b.Cards)&&
             Same(a.ProjectionCards,b.ProjectionCards)&&a.ProjectionResultTargets.SequenceEqual(b.ProjectionResultTargets)&&Same(a.Buffs,b.Buffs)&&Same(a.WatchedBuffs,b.WatchedBuffs)&&Same(a.PartyHandTags,b.PartyHandTags)&&Same(a.OnceHandTags,b.OnceHandTags)&&
-            a.PartyHandSkill==b.PartyHandSkill&&a.PartyHandCooldown==b.PartyHandCooldown&&Same(a.Equipment,b.Equipment)&&SameOriginGrants(a,b)&&SameMilestones(a,b)&&Same(a.PersonalRecordFields,b.PersonalRecordFields)&&SameCounters(a,b);
+            a.PartyHandSkill==b.PartyHandSkill&&a.PartyHandCooldown==b.PartyHandCooldown&&Same(a.Equipment,b.Equipment)&&SameOriginGrants(a,b)&&SameMilestones(a,b)&&Same(a.PersonalRecordFields,b.PersonalRecordFields);
         private Result<Revision> Save(SessionAccess caller,CareerRule rule,Action<ICareerTurn> handler,Revision? expected)
         {
             var check=caller.CheckControl();if(!check.IsSuccess)return Result<Revision>.Failure(check.Error);
@@ -152,7 +152,7 @@ namespace Aura.Core.Combat.Careers
                 rule.FormSource!=null&&(!rule.Cards.Contains(rule.FormSource)||!rule.Cards.Contains(rule.FormTemplate!)||!rule.Buffs.Contains(rule.FormCarrier!))||
                 rule.PersonalRecordFields.Count>32||rule.PersonalRecordFields.Any(f=>!ValidId(f)||!f.StartsWith(caller.Provider.Value+".",StringComparison.Ordinal))||
                 rule.PersonalRecordFields.Distinct().Count()!=rule.PersonalRecordFields.Count||
-                !ValidOrigins(rule)||!ValidMilestones(rule)||!ValidCounters(caller.Provider.Value,rule)||rule.OnceHandTags.Any(x=>!rule.PartyHandTags.Contains(x))||rule.PartyHandTags.Count>0&&(rule.PartyHandSkill==null||!rule.Skills.Contains(rule.PartyHandSkill)||rule.PartyHandCooldown<1))
+                !ValidOrigins(rule)||!ValidMilestones(rule)||rule.OnceHandTags.Any(x=>!rule.PartyHandTags.Contains(x))||rule.PartyHandTags.Count>0&&(rule.PartyHandSkill==null||!rule.Skills.Contains(rule.PartyHandSkill)||rule.PartyHandCooldown<1))
                 return Result<Revision>.Failure(CoreErrorCode.InvalidInput,"Career scripts need unique, provider-owned definitions and a semantic version.");
             declarations.TryGetValue(rule.Career,out var registration);
             if(declarations.Values.Any(d=>d!=registration&&(d.Spec.Cards.Intersect(rule.Cards).Any()||d.Spec.Buffs.Intersect(rule.Buffs).Any()||d.Spec.Equipment.Intersect(rule.Equipment).Any()||d.Spec.PersonalRecordFields.Intersect(rule.PersonalRecordFields).Any())))

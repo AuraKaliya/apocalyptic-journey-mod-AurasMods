@@ -1,0 +1,184 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using Aura.Core.Api.Companions;
+using Aura.Core.Api.Hosting;
+using Aura.Core.Api.Operations;
+using Aura.Core.Hosting.Modules;
+using Aura.Foundation.Storage;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using Witch.Mod;
+
+namespace Aura.Companions.Tests;
+
+internal static class InitialRosterChecks
+{
+    private const string Collection="Terrias/Spirits",Setting="GrantAllSpiritsOnFirstLoad";
+    private static T Read<T>(Result<T> result)=>result.IsSuccess?result.Value:throw new InvalidOperationException(result.Error.Message);
+    private static void Check(bool condition,string message)
+    {
+        if(!condition)throw new InvalidOperationException("initial-roster: "+message);
+        Console.WriteLine("pass initial-roster "+message);
+    }
+
+    internal static void Run(string root,string repository,string runtime)
+    {
+        string package=Path.GetFullPath(Path.Combine(repository,"src","resource","Terrias"));
+        string directory=Path.Combine(package,"Resources","Companions");
+        var files=Directory.EnumerateFiles(directory,"*",SearchOption.AllDirectories).ToDictionary(
+            file=>Path.GetRelativePath(package,file).Replace('\\','/'),
+            file=>new PublishedFile(file,"resource",new FileInfo(file).Length,AtomicFileStore.Digest(File.ReadAllBytes(file))),
+            StringComparer.OrdinalIgnoreCase);
+        var assembly=Assembly.LoadFrom(runtime);
+        var method=assembly.GetType("Terrias.Companions.SpiritProgression",true)!
+            .GetMethod("Register",BindingFlags.NonPublic|BindingFlags.Static)!;
+        var register=(Func<ICoreSession,Result<Unit>>)method.CreateDelegate(typeof(Func<ICoreSession,Result<Unit>>));
+        var config=JsonConvert.DeserializeObject<ModConfigurationData>(File.ReadAllText(Path.Combine(package,"Configuration.json")))!;
+        Check((bool)JToken.FromObject(config.ExtensionData[Setting]),"the shipped switch is enabled by default");
+
+        Dictionary<string,JToken> Rows(string path,string section)=>
+            JObject.Parse(File.ReadAllText(Path.Combine(directory,path)))[section]!.ToDictionary(row=>(string)row["nativeEnemyId"]!,StringComparer.Ordinal);
+        var profiles=Rows("spirit-training.json","speciesProfiles");
+        var elements=Rows("spirit-elements.json","profiles");
+        Check(profiles.Count==58&&profiles.Keys.All(elements.ContainsKey),"58 distinct species with starting elements");
+        // Supply the two tables normally populated by the game loader, leaving native lookups intact.
+        var enemies=(GameConfigData)Activator.CreateInstance(typeof(GameConfigData),true)!;
+        foreach(string id in profiles.Keys)enemies.dataDic.Add(id,new Dictionary<string,string>
+            {["Id"]=id,["Name"]=id,["Animation"]="Enemy/"+id,["Hp"]="100",["Attack"]="8",["Defend"]="3"});
+        var configs=NativeMap<string,ModConfigurationData>("modOwnConfigurationByDirectory");
+        var tables=NativeMap<DataType,GameConfigData>("_tables");
+        string key=package.Replace('\\','/');
+        configs.Add(key,config);
+        try
+        {
+            tables.Add(DataType.Enemy,enemies);
+            try
+            {
+                CompanionCollectionSnapshot? prior=null;
+                Open(1,"owner",(collection,startup,training,carry)=>
+                {
+                    const string last="Terrias_terrias_boss_second_sun_last_day";
+                    var delayed=enemies.dataDic[last];
+                    enemies.dataDic.Remove(last);
+                    var waiting=startup.GetStatus(Collection);
+                    Check(!waiting.IsSuccess&&waiting.Error.Code==CoreErrorCode.SourceUnavailable&&
+                        Read(collection.GetCollection(Collection)).Individuals.Count==0,"an incomplete enemy table grants no partial roster");
+                    enemies.dataDic.Add(last,delayed);
+                    Read(startup.GetStatus(Collection));
+                    var granted=Read(collection.GetCollection(Collection));
+                    Check(granted.Owner.Id=="owner"&&granted.Individuals.Count==58&&
+                        granted.Individuals.Select(x=>x.Id).Distinct().Count()==58&&
+                        granted.Individuals.Select(x=>x.OriginalCapture).Distinct().Count()==58&&
+                        profiles.Keys.ToHashSet().SetEquals(granted.Individuals.Select(x=>x.Definition)),
+                        "one physical individual and one receipt per species on retry");
+                    Check(granted.ReservedSlots==0&&granted.Individuals.All(x=>x.IsSettled&&x.OriginalCarrySlot==null&&
+                            x.OriginalForm?.Definition==x.Definition&&x.OriginalForm.Animation=="Enemy/"+x.Definition)&&
+                        Read(carry.GetRoster(Collection,null)).Slots.SequenceEqual(new string?[6]),
+                        "all forms are settled in storage without filling the default team");
+                    foreach(string id in new[]{"enemy_10001",last})
+                    {
+                        var original=granted.Individuals.Single(x=>x.Definition==id);
+                        string replacement=(string?)elements[id]["element"]=="pyro"?"hydro":"pyro";
+                        var changed=Read(training.SetElement(Collection,original.Id,original.Revision,replacement,"change/"+id));
+                        Check(changed.Item==original.Id&&changed.After==original.Revision.Value+1,
+                            "native and Terrias starters accept training immediately: "+id);
+                    }
+                    prior=Read(collection.GetCollection(Collection));
+                });
+                // A new service graph means CompleteFor cannot conceal a missing on-disk receipt.
+                Open(2,"owner",(collection,startup,training,_)=>
+                {
+                    Read(startup.GetStatus(Collection));
+                    var reopened=Read(collection.GetCollection(Collection));
+                    Check(reopened.Revision.Equals(prior!.Revision)&&reopened.Individuals.Count==58&&
+                        prior.Individuals.Select(x=>x.Id).ToHashSet().SetEquals(reopened.Individuals.Select(x=>x.Id)),
+                        "reopening the same profile preserves all IDs and the collection revision");
+                    var native=reopened.Individuals.Single(x=>x.Definition=="enemy_10001");
+                    var restored=Read(training.SetElement(Collection,native.Id,native.Revision,(string)elements[native.Definition]["element"]!,"restore-native"));
+                    Check(restored.After==native.Revision.Value+1,"reopening preserves the starter's changed element");
+                });
+                config.ExtensionData[Setting]=false;
+                Open(3,"second",(collection,startup,_,_)=>
+                {
+                    Read(startup.GetStatus(Collection));
+                    var disabled=Read(collection.GetCollection(Collection));
+                    Check(disabled.Owner.Id=="second"&&disabled.Individuals.Count==0&&disabled.ReservedSlots==0,
+                        "a new player who disabled the grant has an empty collection");
+                    config.ExtensionData[Setting]=true;
+                    Read(startup.GetStatus(Collection));
+                    var enabled=Read(collection.GetCollection(Collection));
+                    Check(enabled.Individuals.Count==58&&!enabled.Individuals.Select(x=>x.Id).Intersect(prior!.Individuals.Select(x=>x.Id)).Any(),
+                        "disabling did not consume eligibility or share the first player's individuals");
+                });
+            }
+            finally{tables.Remove(DataType.Enemy);}
+        }
+        finally{configs.Remove(key);}
+
+        void Open(int generation,string owner,Action<ICompanionCollectionApi,ICompanionRosterBootstrapApi,ICompanionTrainingApi,ICompanionCarryApi> verify)
+        {
+            var world=new RoundServices("initial-roster",generation,root,Console.WriteLine);
+            var profile=GameRuntimeData.Instance;
+            string? original=profile.PlayerId;
+            try
+            {
+                // Any collection mutation first reconciles outstanding artifact orders for this native profile.
+                profile.PlayerId=owner;
+                world.Scopes.LocalPlayer=new OwnerRef(OwnerKind.Player,owner);
+                world.Content.AddPackage("Terrias",assembly.GetName().Version!,package,files);
+                var session=world.Bind("Terrias","Runtime");
+                var collection=Read(session.GetService<ICompanionCollectionApi>());
+                Read(collection.RegisterCollection(new CompanionCollectionDefinition("Spirits",int.MaxValue,6)));
+                Read(register(new BirthFixture(session,profiles,elements)));
+                verify(collection,Read(session.GetService<ICompanionRosterBootstrapApi>()),
+                    Read(session.GetService<ICompanionTrainingApi>()),Read(session.GetService<ICompanionCarryApi>()));
+            }
+            finally{profile.PlayerId=original;world.Close();}
+        }
+    }
+
+    private static Dictionary<TKey,TValue> NativeMap<TKey,TValue>(string name) where TKey:notnull=>
+        (Dictionary<TKey,TValue>)typeof(GameConfigManager).GetField(name,BindingFlags.Instance|BindingFlags.NonPublic)!
+            .GetValue(GameConfigManager.Instance)!;
+
+    // Headless Mono has no compiled Lua action cache. Substitute only the result of the
+    // birth check; the real entry point, configuration, published catalogs and writes run.
+    private sealed class BirthFixture : ICoreSession,ICompanionTrainingApi
+    {
+        private readonly ICoreSession session;
+        private readonly Dictionary<string,JToken> profiles,elements;
+        private CompanionTrainingCatalog catalog=null!;
+        public BirthFixture(ICoreSession session,Dictionary<string,JToken> profiles,Dictionary<string,JToken> elements)
+            =>(this.session,this.profiles,this.elements)=(session,profiles,elements);
+        public ProviderId Provider=>session.Provider;
+        public ModuleId Module=>session.Module;
+        public Result<T> GetService<T>() where T:class=>typeof(T)==typeof(ICompanionTrainingApi)
+            ?Result<T>.Success((T)(object)this):session.GetService<T>();
+        public Result<ScopeRef> GetScope(ScopeKind kind,ScopeRef? parent,OwnerRef owner)=>session.GetScope(kind,parent,owner);
+        public Result<CompanionTrainingRegistration> RegisterTraining(CompanionTrainingCatalog declaration)
+        {
+            var registration=Read(session.GetService<ICompanionTrainingApi>()).RegisterTraining(declaration);
+            if(registration.IsSuccess)catalog=registration.Value.Definition;
+            return registration;
+        }
+        public Result<CompanionBirthProfile> GetBirthProfile(string collection,string species,string variant)
+        {
+            var profile=profiles[species];
+            var intent=Read(Read(session.GetService<ICompanionIntentApi>()).GetProfile(collection,species,variant));
+            if(intent.Id!=(string?)profile["profileId"])throw new InvalidDataException("No intent profile for "+species);
+            return Result<CompanionBirthProfile>.Success(new CompanionBirthProfile((string)profile["speciesId"]!,species,variant,
+                profile["defaultIntentIds"]!.Select(x=>(string)x!), (string)profile["initialPassiveId"]!,
+                (string)elements[species]["element"]!,intent.Source,catalog));
+        }
+        public Result<CompanionTrainingRegistration> UpdateTraining(CompanionTrainingRegistration original,CompanionTrainingCatalog next)=>throw new NotSupportedException();
+        public Result<Unit> WithdrawTraining(CompanionTrainingRegistration original)=>throw new NotSupportedException();
+        public Result<IReadOnlyList<string>> ListCollections()=>throw new NotSupportedException();
+        public Result<CompanionTrainingView> GetTraining(string collection,string individual)=>throw new NotSupportedException();
+        public Result<CompanionDevelopmentReceipt> EquipIntent(string c,string individual,Revision expected,int slot,string ability,string intent)=>throw new NotSupportedException();
+        public Result<CompanionDevelopmentReceipt> EquipPassive(string c,string individual,Revision expected,string ability,string intent)=>throw new NotSupportedException();
+        public Result<CompanionDevelopmentReceipt> SetElement(string c,string individual,Revision expected,string element,string intent)=>throw new NotSupportedException();
+    }
+}

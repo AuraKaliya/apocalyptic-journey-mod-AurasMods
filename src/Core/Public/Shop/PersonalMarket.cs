@@ -18,19 +18,18 @@ public sealed class PersonalMarket
     public int CardPrice { get; }
     public int RelicPrice { get; }
     public int RefreshPrice { get; }
-    public string? LegacyPrefix { get; }
     public MarketBuyback? Buyback { get; private set; }
     public PersonalMarket(string id,string mapRow,string destination,IEnumerable<string> cardPacks,IEnumerable<int> relicRarities,
-        int slots,int cardPrice,int relicPrice,int refreshPrice,string? legacyPrefix=null)
+        int slots,int cardPrice,int relicPrice,int refreshPrice)
     {
-        Id=id; MapRow=mapRow; Destination=destination; LegacyPrefix=legacyPrefix;
+        Id=id; MapRow=mapRow; Destination=destination;
         CardPacks=System.Array.AsReadOnly(cardPacks.Distinct().OrderBy(x=>x,System.StringComparer.Ordinal).ToArray());
         RelicRarities=System.Array.AsReadOnly(relicRarities.Distinct().OrderBy(x=>x).ToArray());
         Slots=slots; CardPrice=cardPrice; RelicPrice=relicPrice; RefreshPrice=refreshPrice;
     }
     /// <summary>Accept original player-owned items in the entered market. Gold is quoted per native rarity before wallet modifiers.</summary>
     public PersonalMarket WithBuyback(int cardGoldPerRarity,int relicGoldPerRarity,bool allowUnequip=true)=>
-        new PersonalMarket(Id,MapRow,Destination,CardPacks,RelicRarities,Slots,CardPrice,RelicPrice,RefreshPrice,LegacyPrefix)
+        new PersonalMarket(Id,MapRow,Destination,CardPacks,RelicRarities,Slots,CardPrice,RelicPrice,RefreshPrice)
         {Buyback=new MarketBuyback(cardGoldPerRarity,relicGoldPerRarity,allowUnequip)};
 }
 

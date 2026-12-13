@@ -14,8 +14,6 @@ namespace Aura.Core.Replay
     {
         private readonly int width, height, size;
         private readonly ReplaySceneTrack? original;
-        private readonly NativeReplayRenderer? native;
-        private readonly LegacyV17.Native.V17FrameRenderer? historical;
         private readonly StructuredFrameRenderer? structured;
         private readonly Texture2D frame;
         private readonly Font font;
@@ -39,9 +37,7 @@ namespace Aura.Core.Replay
         internal ReplayImage(VideoProfile profile,ReplaySceneTrack? original=null)
         {
             this.original=original;
-            if(original?.Historical is LegacyV17.V17Timeline archive)historical=new LegacyV17.Native.V17FrameRenderer(archive,profile.Width,profile.Height);
-            else if(original!=null)native=new NativeReplayRenderer(original);
-            if(original?.Structured!=null)structured=new StructuredFrameRenderer(original.Structured,profile.Width,profile.Height);
+            if(original!=null)structured=new StructuredFrameRenderer(original.Structured,profile.Width,profile.Height);
             width=profile.Width;height=profile.Height;size=Math.Max(11,Math.Min(24,height/24));
             font=Font.CreateDynamicFontFromOSFont(new[]{"Microsoft YaHei UI","Microsoft YaHei","Noto Sans CJK SC","Arial"},size);
             if(font==null)throw new InvalidOperationException("未能打开回放画面的中文字体。");
@@ -143,24 +139,14 @@ namespace Aura.Core.Replay
             {
                 lastRenderFailure = reason;
                 Diag.For(Aura.Core.Hosting.Modules.RuntimeDiagnostics.NativeSink,"replay.render-failed")?.Write(
-                    ("battle",picture.BattleId),("step",picture.Sequence),("historical",historical!=null),("reason",error));
+                    ("battle",picture.BattleId),("step",picture.Sequence),("reason",error));
             }
             return reason;
         }
 
-        private (bool Native,string? Observation,string[] Reasons) Compose(ReplayFrame picture,ReplaySegment? span)
+        private (bool Structured,string? Observation,string[] Reasons) Compose(ReplayFrame picture,ReplaySegment? span)
         {
-            if(historical!=null)
-            {
-                try{historical.Draw(picture,frame);return (true,picture.Fact.StepId,Array.Empty<string>());}
-                catch (Exception e)
-                {
-                    string reason = RenderFailure(picture, e);
-                    Summary(picture, reason);
-                    return (false, picture.Fact.StepId, new[] { reason });
-                }
-            }
-            if(span!=null&&structured!=null&&original?.Structured?.Has(picture.BattleId)==true)
+            if(span!=null&&structured!=null&&original?.CanRender(picture.BattleId)==true)
             {
                 try{return(true,structured.Draw(picture,span,frame),Array.Empty<string>());}
                 catch(Exception e)
@@ -170,30 +156,23 @@ namespace Aura.Core.Replay
                     return(false,null,new[]{reason});
                 }
             }
-            var observed=span==null?null:original?.At(span,picture.Sequence,picture.PresentationMilliseconds);
-            var why=original?.Basic(picture.BattleId)==true?new[]{ReplaySceneTrack.BasicReason}:ReplaySceneTrack.Gaps(observed,picture.PresentationMilliseconds);
-            if(why.Length==0&&native!=null)
-            {
-                try{native.Draw(observed!.Scene!,frame);return(true,observed.Id,why);}
-                catch (Exception e) { why = new[] { RenderFailure(picture, e) }; }
-            }
-            Summary(picture,why.FirstOrDefault()??"缺少原画面");
-            return(false,observed?.Id,why);
+            var missing=original?.MissingReason(picture.BattleId)??Records.ContributionStatistics.NoSceneReason;
+            Summary(picture,missing);
+            return(false,null,new[]{missing});
         }
         internal RenderedReplayPicture Preview(ReplayFrame picture,ReplaySegment span)
         {
             var state=Compose(picture,span);
-            return new RenderedReplayPicture(picture,new ViewBitmap(width,height,frame.GetRawTextureData(),false),state.Observation,state.Native,state.Reasons,
-                historical!=null,original?.Structured?.Has(picture.BattleId)==true);
+            return new RenderedReplayPicture(picture,new ViewBitmap(width,height,frame.GetRawTextureData(),false),state.Observation,state.Structured,state.Reasons);
         }
         internal byte[] Encode(ReplayFrame picture,ReplaySegment span,bool allowFallback)
         {
             var state=Compose(picture,span);
-            if(!state.Native&&!allowFallback)throw new InvalidOperationException("原画面无法输出，须确认降级："+string.Join("，",state.Reasons));
-            if(!state.Native)foreach(var reason in state.Reasons)FallbackReasons.Add(reason);
+            if(!state.Structured&&!allowFallback)throw new InvalidOperationException("原画面无法输出，须确认降级："+string.Join("，",state.Reasons));
+            if(!state.Structured)foreach(var reason in state.Reasons)FallbackReasons.Add(reason);
             return frame.EncodeToJPG(82);
         }
         internal byte[] Encode(ReplayFrame picture){Summary(picture,"缺少原画面");return frame.EncodeToJPG(82);}
-        public void Dispose(){structured?.Dispose();historical?.Dispose();native?.Dispose();Font.textureRebuilt-=Rebuilt;UnityEngine.Object.Destroy(frame);UnityEngine.Object.Destroy(font);}
+        public void Dispose(){structured?.Dispose();Font.textureRebuilt-=Rebuilt;UnityEngine.Object.Destroy(frame);UnityEngine.Object.Destroy(font);}
     }
 }

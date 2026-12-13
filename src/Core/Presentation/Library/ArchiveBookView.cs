@@ -49,7 +49,7 @@ internal sealed partial class ArchiveBookView : MonoBehaviour, IArchiveNavigatio
     private float nextFrame;
 
     internal void Show(LibraryArchive definition,HouseManager house,Transform content,ArchiveRibbon ribbon,
-        Func<string,string?> resolve,Action<string> write,Action finish,Func<bool> live,Func<bool> writable,Func<bool> canManage,Action<string> manage)
+        Func<string,string?> resolve,Action<string> write,Action finish,Func<bool> live,Func<bool> writable)
     {
         this.live=live;this.writable=writable;
         onClose=finish; archive=definition; log=write; entry=ribbon;
@@ -83,8 +83,8 @@ internal sealed partial class ArchiveBookView : MonoBehaviour, IArchiveNavigatio
         }
         close.onClick.AddListener(Close);
         var book=definition.Book!;
-        controller=book.Factory?.Invoke(this)??new LegacyArchivePages(this,book,canManage,manage);
-        tabs=book.Chapters.Count!=0?book.Chapters:LegacyArchivePages.OldSections;
+        controller=book.Factory?.Invoke(this)??throw new InvalidOperationException("Missing archive controller");
+        tabs=book.Chapters;
         foreach(string id in tabs)
         {
             var source=controller.Source(id,archive);

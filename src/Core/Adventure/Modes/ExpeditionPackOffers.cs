@@ -16,7 +16,7 @@ internal sealed partial class NativeModes
     private static ExpeditionTerm[] PackTerms(ExpeditionDecision row)=>row.Pool
         .SelectMany(option=>option.Terms).Where(term=>term.Kind==ExpeditionEffect.GivePackCard).ToArray();
 
-    private static string[] CatalogCards(string pack,bool includeLocked)=>Singleton<GameConfigManager>.Instance
+    internal static string[] CatalogCards(string pack,bool includeLocked)=>Singleton<GameConfigManager>.Instance
         .GetItemsByPack(DataType.Card,pack,includeLocked)
         .Where(row=>row.TryGetValue("Id",out var id)&&id.Length>0&&id[0]!='*'&&
             row.TryGetValue("Rarity",out var rarity)&&rarity!="7")

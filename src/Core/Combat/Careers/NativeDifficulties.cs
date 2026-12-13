@@ -56,15 +56,15 @@ internal sealed partial class CareerRuleService
         if(rule==null||!ValidId(rule.LocalId)||!ValidId(rule.NativeDifficulty)||rule.Amount<1||rule.Amount>10000||
             !Enum.IsDefined(typeof(DifficultyMoment),rule.Moment)||
             (rule.Moment==DifficultyMoment.PriorBattlesHealthLoss?
-                rule.PercentageLimit<1||rule.PercentageLimit>100||rule.LegacyCounter!=null&&(!ValidId(rule.LegacyCounter)||!rule.LegacyCounter.StartsWith(owner.Provider.Value+"_",StringComparison.Ordinal)):
-                rule.PercentageLimit!=0||rule.LegacyCounter!=null)||
+                rule.PercentageLimit<1||rule.PercentageLimit>100:
+                rule.PercentageLimit!=0)||
             (rule.Moment==DifficultyMoment.EnemySpawnBuff||rule.Moment==DifficultyMoment.EnemyActionBuff||rule.Moment==DifficultyMoment.BattleOpeningField?!ValidId(rule.Buff):rule.Buff!=null))
             return Result<Revision>.Failure(CoreErrorCode.InvalidInput,"Invalid native difficulty, effect or amount.");
         var key=(owner.Provider.Value,rule.LocalId);
         hardRules.TryGetValue(key,out var old);
         if(expected.HasValue&&(old==null||!old.Holders.Contains(owner)||expected.Value.Value!=old.Revision))
             return Result<Revision>.Failure(CoreErrorCode.StaleRevision,"The native difficulty registration changed.");
-        bool same=old!=null&&old.Rule.NativeDifficulty==rule.NativeDifficulty&&old.Rule.Buff==rule.Buff&&old.Rule.PercentageLimit==rule.PercentageLimit&&old.Rule.LegacyCounter==rule.LegacyCounter&&
+        bool same=old!=null&&old.Rule.NativeDifficulty==rule.NativeDifficulty&&old.Rule.Buff==rule.Buff&&old.Rule.PercentageLimit==rule.PercentageLimit&&
             old.Rule.Amount==rule.Amount&&old.Rule.Moment==rule.Moment;
         if(old!=null&&!same&&!expected.HasValue)return Result<Revision>.Failure(CoreErrorCode.Conflict,"The difficulty already has a different declaration.");
         if(!same)

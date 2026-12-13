@@ -20,7 +20,7 @@ public sealed class AuraToolsModule : ICoreModule
     {
         var files = session.GetService<ISystemFileApi>();
         if(!files.IsSuccess)return Result<Unit>.Failure(files.Error);
-        var registered=LegacySettings.Register(files.Value);
+        var registered=SettingsFiles.Register(files.Value);
         if(!registered.IsSuccess)return registered;
         var preferences=new ToolPreferences(session);
         var preferencesReady=preferences.Register();if(!preferencesReady.IsSuccess)return preferencesReady;

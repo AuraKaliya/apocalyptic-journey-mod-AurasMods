@@ -49,12 +49,12 @@ namespace Aura.Core.Api.Combat.Careers
     public sealed class CareerRankTrack
     {
         public string Id { get; } public string Version { get; } public string SourceCard { get; } public string DisplayBuff { get; }
-        public int Maximum { get; } public int OverflowOriginCapIncrease { get; } public string LegacyPrefix { get; }
+        public int Maximum { get; } public int OverflowOriginCapIncrease { get; }
         public IReadOnlyList<CareerRankBranch> Branches { get; }
         public CareerRankTrack(string id,string version,string sourceCard,string displayBuff,int maximum,int overflowOriginCapIncrease,
-            IEnumerable<CareerRankBranch> branches,string legacyPrefix="")
+            IEnumerable<CareerRankBranch> branches)
         { Id=id;Version=version;SourceCard=sourceCard;DisplayBuff=displayBuff;Maximum=maximum;OverflowOriginCapIncrease=overflowOriginCapIncrease;
-            Branches=Array.AsReadOnly(branches.ToArray());LegacyPrefix=legacyPrefix; }
+            Branches=Array.AsReadOnly(branches.ToArray()); }
     }
 
     public sealed class CareerRankSnapshot

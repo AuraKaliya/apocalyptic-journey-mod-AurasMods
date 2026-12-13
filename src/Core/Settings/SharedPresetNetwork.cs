@@ -28,7 +28,7 @@ namespace Aura.Core.Settings
             if(network!=null)throw new InvalidOperationException("Settings network transport is already bound.");
             network=transport;
             networkOwner=new SessionAccess(scopes,SystemProvider,"SharedPreset",log);
-            var settings=new Api(this,networkOwner,files.Bind(networkOwner));
+            var settings=new Api(this,networkOwner);
             var commands=network.Bind(networkOwner);
             foreach(var kind in NetworkCommandWire.Scopes)
             {

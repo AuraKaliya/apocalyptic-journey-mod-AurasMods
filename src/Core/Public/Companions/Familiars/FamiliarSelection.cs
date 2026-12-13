@@ -10,13 +10,12 @@ namespace Aura.Core.Api.Companions
         public string Partner {get;}
         public string Blessing {get;}
         public bool Placeholder {get;}
-        public string? LegacyRunKey {get;}
         public string? ArchivePlan {get;private set;}
         public string? ArchiveName {get;private set;}
         public FamiliarSpecies WithArchive(string localPlan,string displayName)=>
-            new FamiliarSpecies(Id,Partner,Blessing,Placeholder,LegacyRunKey){ArchivePlan=localPlan,ArchiveName=displayName};
-        public FamiliarSpecies(string id,string partner,string blessing,bool placeholder=false,string? legacyRunKey=null)
-        {Id=id;Partner=partner;Blessing=blessing;Placeholder=placeholder;LegacyRunKey=legacyRunKey;}
+            new FamiliarSpecies(Id,Partner,Blessing,Placeholder){ArchivePlan=localPlan,ArchiveName=displayName};
+        public FamiliarSpecies(string id,string partner,string blessing,bool placeholder=false)
+        {Id=id;Partner=partner;Blessing=blessing;Placeholder=placeholder;}
     }
 
     public sealed class FamiliarChoice

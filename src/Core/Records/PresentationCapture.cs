@@ -4,8 +4,8 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Reflection;
-using Aura.Core.Replay.LegacyV17.Contract;
-using Aura.Core.Replay.LegacyV17.Native;
+using Aura.Core.Replay.Contract;
+using Aura.Core.Replay.Native;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -14,16 +14,16 @@ using Witch.UI.Window;
 
 namespace Aura.Core.Records;
 
-// ReplayV17 的可见状态提取器。仅在宿主线程读取运行中的对象，目录条目发布后不再修改。
-internal sealed class ReplayCaptureCatalogV17
+// Replay 的可见状态提取器。仅在宿主线程读取运行中的对象，目录条目发布后不再修改。
+internal sealed class ReplayCaptureCatalog
 {
-    private readonly Dictionary<string, ReplayContentProvenanceV17> provenanceCache = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ReplayContentProvenance> provenanceCache = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> ownerVersions = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, ReplayEntityDescriptorV17> entities = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, ReplayCardDescriptorV17> cards = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, ReplayBuffDescriptorV17> buffs = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, ReplayIntentDescriptorV17> intents = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, ReplayEffectDescriptorV17> effects = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ReplayEntityDescriptor> entities = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ReplayCardDescriptor> cards = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ReplayBuffDescriptor> buffs = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ReplayIntentDescriptor> intents = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ReplayEffectDescriptor> effects = new(StringComparer.Ordinal);
     private int revision;
     internal int Revision => revision;
     private readonly Dictionary<string,(int ObjectId,int Generation)> generations=new(StringComparer.Ordinal);
@@ -34,7 +34,7 @@ internal sealed class ReplayCaptureCatalogV17
             generations[entity]=(id,previous.Generation+1);
         return generations[entity].Generation;
     }
-    internal ReplayPresentationCapsuleV17 Capsule => new()
+    internal ReplayPresentationCapsule Capsule => new()
     {
         Scene = CloneScene(Scene),
         Ui = Ui,
@@ -44,28 +44,28 @@ internal sealed class ReplayCaptureCatalogV17
         Intents = intents.Values.ToList(),
         Effects = effects.Values.ToList()
     };
-    internal ReplaySceneDescriptorV17 Scene { get; } = CreateSceneDescriptor();
+    internal ReplaySceneDescriptor Scene { get; } = CreateSceneDescriptor();
 
-    internal ReplayUiTemplateDescriptorV17 Ui { get; } = new()
+    internal ReplayUiTemplateDescriptor Ui { get; } = new()
     {
-        HandPresentationContract = ReplayHandLifecycleContractV17.Contract,
-        DecisionTimingContract = ReplayDecisionTimelineV17.Contract
+        HandPresentationContract = "observed-arrival-and-layout.v1",
+        DecisionTimingContract = "confirmed-decisions.v1"
     };
-    private static ReplaySceneDescriptorV17 CloneScene(ReplaySceneDescriptorV17 value) => new()
+    private static ReplaySceneDescriptor CloneScene(ReplaySceneDescriptor value) => new()
     {
         DescriptorId = value.DescriptorId ?? "scene",
         ReferenceWidth = value.ReferenceWidth,
         ReferenceHeight = value.ReferenceHeight,
         BackgroundAssetSha256 = value.BackgroundAssetSha256 ?? "",
-        ClearColor = ReplayFastCloneV17.Color(value.ClearColor),
+        ClearColor = ReplayFastClone.Color(value.ClearColor),
         CameraOrthographicSizeQ16 = value.CameraOrthographicSizeQ16,
-        CameraPosition = new ReplayVector3Q16V17
+        CameraPosition = new ReplayVector3Q16
         {
             X = value.CameraPosition?.X ?? 0,
             Y = value.CameraPosition?.Y ?? 0,
             Z = value.CameraPosition?.Z ?? 0
         },
-        CameraRotation = new ReplayVector3Q16V17
+        CameraRotation = new ReplayVector3Q16
         {
             X = value.CameraRotation?.X ?? 0,
             Y = value.CameraRotation?.Y ?? 0,
@@ -95,7 +95,7 @@ internal sealed class ReplayCaptureCatalogV17
         Scene.ClearColor = ParseColor(ColorUtility.ToHtmlStringRGBA(camera.backgroundColor));
     }
 
-    internal ReplayEntityDescriptorV17 RegisterEntity(
+    internal ReplayEntityDescriptor RegisterEntity(
         StatusManager? status,
         string archetype,
         IDataConfig? config,
@@ -105,7 +105,7 @@ internal sealed class ReplayCaptureCatalogV17
         var descriptorId=DescriptorId("entity",provenance);
         if (entities.TryGetValue(descriptorId, out var existing)) return existing;
         var animationRoot = (status?.fatherObject as IRole)?.AnimationLocation ?? "";
-        var descriptor = new ReplayEntityDescriptorV17
+        var descriptor = new ReplayEntityDescriptor
         {
             DescriptorId = descriptorId,
             Archetype = archetype,
@@ -122,7 +122,7 @@ internal sealed class ReplayCaptureCatalogV17
         CaptureAnimationCatalog(status, config, descriptor);
         if (descriptor.Animations.Count == 0)
         {
-            descriptor.Animations.Add(new ReplayAnimationDescriptorV17
+            descriptor.Animations.Add(new ReplayAnimationDescriptor
             {
                 State = "Idle",
                 Loop = true,
@@ -134,7 +134,7 @@ internal sealed class ReplayCaptureCatalogV17
         return descriptor;
     }
 
-    internal ReplayCardDescriptorV17 RegisterCard(IDataConfig? config, string stableId)
+    internal ReplayCardDescriptor RegisterCard(IDataConfig? config, string stableId)
     {
         var provenance = Provenance("Card", stableId);
         var descriptorId = DescriptorId("card", provenance);
@@ -157,7 +157,7 @@ internal sealed class ReplayCaptureCatalogV17
                 : rarity == "2"
                     ? "Icon/CardTemplate/NewTemplate/金卡"
                     : "Icon/CardTemplate/NewTemplate/铜卡";
-        var descriptor = new ReplayCardDescriptorV17
+        var descriptor = new ReplayCardDescriptor
         {
             DescriptorId = descriptorId,
             Provenance = provenance,
@@ -184,13 +184,13 @@ internal sealed class ReplayCaptureCatalogV17
         return descriptor;
     }
 
-    internal ReplayBuffDescriptorV17 RegisterBuff(IDataConfig? config, string stableId)
+    internal ReplayBuffDescriptor RegisterBuff(IDataConfig? config, string stableId)
     {
         var provenance = Provenance("Buff", stableId);
         var descriptorId = DescriptorId("buff", provenance);
         if (buffs.TryGetValue(descriptorId, out var existing)) return existing;
         var icon = First(Read(config?.Vars, "Icon"), Read(config?.data, "Icon"));
-        var descriptor = new ReplayBuffDescriptorV17
+        var descriptor = new ReplayBuffDescriptor
         {
             DescriptorId = descriptorId,
             Provenance = provenance,
@@ -206,22 +206,22 @@ internal sealed class ReplayCaptureCatalogV17
         return descriptor;
     }
 
-    internal ReplayIntentDescriptorV17 RegisterIntent(IDataConfig? config, string stableId)
+    internal ReplayIntentDescriptor RegisterIntent(IDataConfig? config, string stableId)
     {
         var provenance = Provenance("Intent", stableId);
         var descriptorId = DescriptorId("intent", provenance);
         if (intents.TryGetValue(descriptorId, out var existing)) return existing;
         var requestedIcon = Read(config?.data, "Icon");
         var requestedBackIcon = Read(config?.data, "BackIcon");
-        var descriptor = new ReplayIntentDescriptorV17
+        var descriptor = new ReplayIntentDescriptor
         {
             DescriptorId = descriptorId,
             Provenance = provenance,
             Name = First(Read(config?.Vars, "Name"), Localize(config, "Name"), Read(config?.data, "Name"), stableId),
             Description = First(Read(config?.Vars, "Description"), Localize(config, "Description"), Read(config?.data, "Description")),
             IconAssetSha256 = "",
-            IconResourcePath = First(requestedIcon,ReplayIntentVisualContractV17.DefaultIconResourcePath),
-            BackIconResourcePath = First(requestedBackIcon,ReplayIntentVisualContractV17.DefaultBackIconResourcePath)
+            IconResourcePath = First(requestedIcon,ReplayIntentVisualContract.DefaultIconResourcePath),
+            BackIconResourcePath = First(requestedBackIcon,ReplayIntentVisualContract.DefaultBackIconResourcePath)
         };
         intents.Add(descriptorId, descriptor);
         revision++;
@@ -235,21 +235,21 @@ internal sealed class ReplayCaptureCatalogV17
         var descriptorId = "effect:" + effectName.Trim();
         if (!effects.ContainsKey(descriptorId))
         {
-            var descriptor = new ReplayEffectDescriptorV17
+            var descriptor = new ReplayEffectDescriptor
             {
                 DescriptorId = descriptorId,
                 ResourcePath = effectName,
                 Primitive = "NativeResource",
                 DurationTicks = 0,
-                Color = new ReplayColorQ8V17 { R = 255, G = 225, B = 150, A = 210 }
+                Color = new ReplayColorQ8 { R = 255, G = 225, B = 150, A = 210 }
             };
             effects.Add(descriptorId, descriptor);
             revision++;
         }
         return descriptorId;
     }
-    internal ReplayEntityPresentationBindingV17 Binding(
-        ReplayEntityStateV17 state,
+    internal ReplayEntityPresentationBinding Binding(
+        ReplayEntityState state,
         string descriptorId,
         StatusManager? status)
     {
@@ -264,7 +264,7 @@ internal sealed class ReplayCaptureCatalogV17
         var statusRect = status?.statusBarObj?.GetComponent<RectTransform>();
         if (statusRect != null && statusRect.rect.width > 0f && statusRect.rect.height > 0f)
             statusSize = statusRect.rect.size;
-        return new ReplayEntityPresentationBindingV17
+        return new ReplayEntityPresentationBinding
         {
             AttachmentBounds = CaptureAttachmentBounds(root),
             EntityId = state.EntityId,
@@ -290,7 +290,7 @@ internal sealed class ReplayCaptureCatalogV17
             SortingLayerName = renderer?.sortingLayerName ?? "Default",
             SortingOrder = renderer?.sortingOrder ?? 0,
             FlipX = renderer?.flipX ?? false,
-            Color = new ReplayColorQ8V17
+            Color = new ReplayColorQ8
             {
                 R = ToByte(color.r),
                 G = ToByte(color.g),
@@ -302,7 +302,7 @@ internal sealed class ReplayCaptureCatalogV17
     private void CaptureAnimationCatalog(
         StatusManager? status,
         IDataConfig? config,
-        ReplayEntityDescriptorV17 descriptor)
+        ReplayEntityDescriptor descriptor)
     {
         var role = status?.fatherObject as IRole;
         var states = new Dictionary<string, (IStatusManager.AnimatedState? State, Sprite[] Frames)>(StringComparer.OrdinalIgnoreCase);
@@ -325,13 +325,13 @@ internal sealed class ReplayCaptureCatalogV17
                 .Select(item => item.name ?? "")
                 .ToList();
             if(frameNames.Count==0)continue;
-            descriptor.Animations.Add(new ReplayAnimationDescriptorV17
+            descriptor.Animations.Add(new ReplayAnimationDescriptor
             {
                 State = state,
                 ResourcePath = !string.IsNullOrWhiteSpace(animationLocation)
                     ? animationLocation.TrimEnd('/') + "/" + state
                     : AnimationResource(config, state),
-                FrameDurationTicks = Math.Max(1L, (long)Math.Round(perFrame * ReplayProtocolV17.TimebaseTicksPerSecond)),
+                FrameDurationTicks = Math.Max(1L, (long)Math.Round(perFrame * ReplayProtocol.TimebaseTicksPerSecond)),
                 Loop = animationConfig?.isLoop
                        ?? (string.Equals(state, "Idle", StringComparison.OrdinalIgnoreCase)
                            || string.Equals(state, "Wait", StringComparison.OrdinalIgnoreCase)),
@@ -354,9 +354,9 @@ internal sealed class ReplayCaptureCatalogV17
         return root.TrimEnd('/') + "/" + (string.IsNullOrWhiteSpace(state) ? "Idle" : state);
     }
 
-    private static ReplaySceneDescriptorV17 CreateSceneDescriptor() => new();
+    private static ReplaySceneDescriptor CreateSceneDescriptor() => new();
 
-    private ReplayContentProvenanceV17 Provenance(string kind, string stableId)
+    private ReplayContentProvenance Provenance(string kind, string stableId)
     {
         var id = string.IsNullOrWhiteSpace(stableId) ? "unknown" : stableId.Trim();
         var key = kind + "|" + id;
@@ -364,7 +364,7 @@ internal sealed class ReplayCaptureCatalogV17
         var owner = Owner(id);
         if (!ownerVersions.TryGetValue(owner, out var version))
             ownerVersions[owner] = version = ResolveOwnerVersion(owner);
-        var provenance = new ReplayContentProvenanceV17
+        var provenance = new ReplayContentProvenance
         {
             OwnerModId = owner,
             ContentKind = kind ?? "",
@@ -375,15 +375,15 @@ internal sealed class ReplayCaptureCatalogV17
         return provenance;
     }
 
-    private static string DescriptorId(string prefix, ReplayContentProvenanceV17 value)
+    private static string DescriptorId(string prefix, ReplayContentProvenance value)
     {
         return prefix + ":" + value.OwnerModId + ":" + value.StableContentId;
     }
 
     private static string EntityContentKind(string archetype)
     {
-        return archetype == ReplayEntityArchetypesV17.EnemyCombatant ? "Enemy"
-            : archetype == ReplayEntityArchetypesV17.AlliedCombatant ? "Partner"
+        return archetype == ReplayEntityArchetypes.EnemyCombatant ? "Enemy"
+            : archetype == ReplayEntityArchetypes.AlliedCombatant ? "Partner"
             : "Role";
     }
 
@@ -425,28 +425,28 @@ internal sealed class ReplayCaptureCatalogV17
         return new string(chars);
     }
 
-    private static ReplayColorQ8V17 ParseColor(string value)
+    private static ReplayColorQ8 ParseColor(string value)
     {
         if (ColorUtility.TryParseHtmlString(value ?? "", out var color))
-            return new ReplayColorQ8V17 { R = ToByte(color.r), G = ToByte(color.g), B = ToByte(color.b), A = ToByte(color.a) };
-        return new ReplayColorQ8V17 { R = 210, G = 210, B = 220, A = 255 };
+            return new ReplayColorQ8 { R = ToByte(color.r), G = ToByte(color.g), B = ToByte(color.b), A = ToByte(color.a) };
+        return new ReplayColorQ8 { R = 210, G = 210, B = 220, A = 255 };
     }
 
-    internal static ReplayBoundsQ16V17? CaptureAttachmentBounds(Transform? root)
+    internal static ReplayBoundsQ16? CaptureAttachmentBounds(Transform? root)
     {
         var collider = root?.GetComponent<BoxCollider>();
         if (collider == null || !collider.enabled) return null;
-        return new ReplayBoundsQ16V17 { Center = Vector(collider.center), Size = Vector(collider.size) };
+        return new ReplayBoundsQ16 { Center = Vector(collider.center), Size = Vector(collider.size) };
     }
 
-    private static ReplayVector3Q16V17 Vector(Vector3 value) => new()
+    private static ReplayVector3Q16 Vector(Vector3 value) => new()
     {
         X = Quantize(value.x),
         Y = Quantize(value.y),
         Z = Quantize(value.z)
     };
 
-    private static ReplayVector2Q16V17 Vector(Vector2 value) => new()
+    private static ReplayVector2Q16 Vector(Vector2 value) => new()
     {
         X = Quantize(value.x),
         Y = Quantize(value.y)
@@ -495,16 +495,16 @@ internal sealed class ReplayCaptureCatalogV17
     }
 }
 
-internal static class ReplayFactCaptureV17
+internal static class ReplayFactCapture
 {
-    internal static ReplayVisibleStateV17 CaptureVisibleState(
+    internal static ReplayVisibleState CaptureVisibleState(
         int roundSequence,
         int actorTurnSequence,
-        ReplayCaptureCatalogV17 catalog,
+        ReplayCaptureCatalog catalog,
         string recordId = "")
     {
         var manager = FightManager.Instance;
-        var result = new ReplayVisibleStateV17
+        var result = new ReplayVisibleState
         {
             LevelId = manager?.level ?? "",
             PerspectivePlayerId = RoleTable.Instance?.Id ?? "single-player",
@@ -531,13 +531,13 @@ internal static class ReplayFactCaptureV17
             if (!string.IsNullOrWhiteSpace(entity.EntityId)) result.Entities.Add(entity);
         }
         result.ActiveActorId = result.Entities.FirstOrDefault(item =>
-            item.Team == ReplayTeamsV17.Friendly && item.OwnerPlayerId == (RoleTable.Instance?.Id ?? ""))?.EntityId
-            ?? result.Entities.FirstOrDefault(item => item.Team == ReplayTeamsV17.Friendly)?.EntityId
+            item.Team == ReplayTeams.Friendly && item.OwnerPlayerId == (RoleTable.Instance?.Id ?? ""))?.EntityId
+            ?? result.Entities.FirstOrDefault(item => item.Team == ReplayTeams.Friendly)?.EntityId
             ?? "";
         CaptureVisibleCards(result, catalog);
-        result.Intents = ReplayIntentCaptureV17.CapturePlans(catalog);
+        result.Intents = ReplayIntentCapture.CapturePlans(catalog);
         var localPlayer = FightPlayer.Instance;
-        result.Resources.Add(new ReplayVisibleResourceStateV17
+        result.Resources.Add(new ReplayVisibleResourceState
         {
             OwnerPlayerId = result.PerspectivePlayerId,
             ResourceId = "Power",
@@ -548,19 +548,19 @@ internal static class ReplayFactCaptureV17
         CaptureVisibleSkills(result);
         return result;
     }
-    private static void CaptureVisibleSkills(ReplayVisibleStateV17 target)
+    private static void CaptureVisibleSkills(ReplayVisibleState target)
     {
         var career = RoleTable.Instance?.Career;
         if (career?.data == null) return;
         for (var index = 1; index <= 2; index++)
         {
-            var skillId = ReplayCaptureCatalogV17.Read(career.data, "Skill" + index);
-            var icon = ReplayCaptureCatalogV17.Read(career.data, "ActionImage" + index);
+            var skillId = ReplayCaptureCatalog.Read(career.data, "Skill" + index);
+            var icon = ReplayCaptureCatalog.Read(career.data, "ActionImage" + index);
             if (string.IsNullOrWhiteSpace(skillId) || string.IsNullOrWhiteSpace(icon)) continue;
             var cooldown = RoleTable.Instance?.SkillTime?.TryGetValue(skillId, out var value) == true
                 ? Math.Max(0, value)
                 : 0;
-            target.Resources.Add(new ReplayVisibleResourceStateV17
+            target.Resources.Add(new ReplayVisibleResourceState
             {
                 OwnerPlayerId = target.PerspectivePlayerId,
                 ResourceId = "Skill" + index,
@@ -573,12 +573,12 @@ internal static class ReplayFactCaptureV17
         }
     }
 
-    private static ReplayEntityStateV17 CaptureEntity(
+    private static ReplayEntityState CaptureEntity(
         string entityId,
         StatusManager status,
         int fallbackSlot,
         IReadOnlyDictionary<string, int> enemySlots,
-        ReplayCaptureCatalogV17 catalog)
+        ReplayCaptureCatalog catalog)
     {
         var enemy = status.fatherObject as Enemy;
         var player = status.fatherObject as FightPlayer;
@@ -590,29 +590,29 @@ internal static class ReplayFactCaptureV17
             : FightManager.Instance?.roleQueue?.FirstOrDefault(item =>
                 string.Equals(item.InstanceId, remote.InstanceId, StringComparison.Ordinal))?.career;
         var stableId = enemy != null
-            ? ReplayCaptureCatalogV17.Read(config?.data, "Id").Replace("*", "")
+            ? ReplayCaptureCatalog.Read(config?.data, "Id").Replace("*", "")
             : partner != null
-                ? ReplayCaptureCatalogV17.Read(config?.data, "Id").Replace("*", "")
+                ? ReplayCaptureCatalog.Read(config?.data, "Id").Replace("*", "")
                 : player != null
-                    ? ReplayCaptureCatalogV17.First(
-                        ReplayCaptureCatalogV17.Read(RoleTable.Instance?.Career?.data, "Id"),
+                    ? ReplayCaptureCatalog.First(
+                        ReplayCaptureCatalog.Read(RoleTable.Instance?.Career?.data, "Id"),
                         RoleTable.Instance?.Id ?? "player")
-                    : ReplayCaptureCatalogV17.First(
-                        ReplayCaptureCatalogV17.Read(remoteRole?.data, "Id"),
+                    : ReplayCaptureCatalog.First(
+                        ReplayCaptureCatalog.Read(remoteRole?.data, "Id"),
                         remote?.Id ?? entityId);
         var archetype = enemy != null
-            ? ReplayEntityArchetypesV17.EnemyCombatant
+            ? ReplayEntityArchetypes.EnemyCombatant
             : partner != null
-                ? ReplayEntityArchetypesV17.AlliedCombatant
-                : ReplayEntityArchetypesV17.PlayerCombatant;
+                ? ReplayEntityArchetypes.AlliedCombatant
+                : ReplayEntityArchetypes.PlayerCombatant;
         var contentConfig = player != null ? RoleTable.Instance?.Career : remoteRole ?? config;
         var presentationDescriptor = catalog.RegisterEntity(status, archetype, contentConfig, stableId);
-        var result = new ReplayEntityStateV17
+        var result = new ReplayEntityState
         {
             EntityId = entityId,
             DescriptorId = presentationDescriptor.DescriptorId,
             SpawnGeneration = catalog.Generation(entityId,status),
-            Team = enemy != null ? ReplayTeamsV17.Enemy : ReplayTeamsV17.Friendly,
+            Team = enemy != null ? ReplayTeams.Enemy : ReplayTeams.Friendly,
             OwnerPlayerId = player != null ? RoleTable.Instance?.Id ?? "" : remote?.InstanceId ?? "",
             SlotIndex = enemySlots.TryGetValue(entityId, out var slot) ? slot : fallbackSlot,
             IsPresent = true,
@@ -627,7 +627,7 @@ internal static class ReplayFactCaptureV17
         {
             var configValue = buff.buffConfig;
             var descriptor = catalog.RegisterBuff(configValue.dataConfig, configValue.BuffId ?? "");
-            result.Buffs.Add(new ReplayBuffStateV17
+            result.Buffs.Add(new ReplayBuffState
             {
                 InstanceId = entityId + "|" + (configValue.BuffId ?? ""),
                 DescriptorId = descriptor.DescriptorId,
@@ -639,30 +639,30 @@ internal static class ReplayFactCaptureV17
         return result;
     }
 
-    private static void CaptureVisibleCards(ReplayVisibleStateV17 target, ReplayCaptureCatalogV17 catalog)
+    private static void CaptureVisibleCards(ReplayVisibleState target, ReplayCaptureCatalog catalog)
     {
         var handOrder = 0;
         foreach (var item in (FightUI.cardItemList ?? new List<CardItem>()).Where(item => item != null && item.dataConfig != null && !item.hasDone))
             target.Cards.Add(VisibleCard("Hand", handOrder++, item.dataConfig, catalog, item));
-        target.ZoneCounts.Add(new ReplayVisibleZoneCountV17
+        target.ZoneCounts.Add(new ReplayVisibleZoneCount
         {
             OwnerPlayerId = RoleTable.Instance?.Id ?? "",
             Zone = "Draw",
             Count = FightCardManager.Instance?.cardList?.Count ?? 0
         });
-        target.ZoneCounts.Add(new ReplayVisibleZoneCountV17
+        target.ZoneCounts.Add(new ReplayVisibleZoneCount
         {
             OwnerPlayerId = RoleTable.Instance?.Id ?? "",
             Zone = "Discard",
             Count = FightCardManager.Instance?.usedCardList?.Count ?? 0
         });
-        target.ZoneCounts.Add(new ReplayVisibleZoneCountV17
+        target.ZoneCounts.Add(new ReplayVisibleZoneCount
         {
             OwnerPlayerId = RoleTable.Instance?.Id ?? "",
             Zone = "Hand",
             Count = handOrder
         });
-        target.ZoneCounts.Add(new ReplayVisibleZoneCountV17
+        target.ZoneCounts.Add(new ReplayVisibleZoneCount
         {
             OwnerPlayerId = RoleTable.Instance?.Id ?? "",
             Zone = "Nascent",
@@ -670,20 +670,20 @@ internal static class ReplayFactCaptureV17
         });
     }
 
-    internal static ReplayVisibleCardStateV17 CaptureCardView(CardItem card, ReplayCaptureCatalogV17 catalog) =>
+    internal static ReplayVisibleCardState CaptureCardView(CardItem card, ReplayCaptureCatalog catalog) =>
         VisibleCard("Hand", Math.Max(0, FightUI.cardItemList?.IndexOf(card) ?? 0), card.dataConfig, catalog, card);
 
-    private static ReplayVisibleCardStateV17 VisibleCard(
+    private static ReplayVisibleCardState VisibleCard(
         string zone,
         int order,
         DataConfig config,
-        ReplayCaptureCatalogV17 catalog,
+        ReplayCaptureCatalog catalog,
         CardItem? cardItem = null)
     {
-        var descriptor = catalog.RegisterCard(config, ReplayCaptureCatalogV17.Read(config.data, "Id"));
-        var result = new ReplayVisibleCardStateV17
+        var descriptor = catalog.RegisterCard(config, ReplayCaptureCatalog.Read(config.data, "Id"));
+        var result = new ReplayVisibleCardState
         {
-            CardInstanceId = config.InstanceID ?? ReplayCaptureCatalogV17.Read(config.Vars, "InstanceID"),
+            CardInstanceId = config.InstanceID ?? ReplayCaptureCatalog.Read(config.Vars, "InstanceID"),
             DescriptorId = descriptor.DescriptorId,
             OwnerPlayerId = RoleTable.Instance?.Id ?? "",
             Zone = zone,
@@ -698,7 +698,7 @@ internal static class ReplayFactCaptureV17
     }
 
     private static void CaptureCardLayout(
-        ReplayVisibleCardStateV17 target,
+        ReplayVisibleCardState target,
         CardItem? cardItem,
         int referenceWidth,
         int referenceHeight)
@@ -731,12 +731,12 @@ internal static class ReplayFactCaptureV17
             relativeScale = new Vector3(relativeScale.x * ratio, relativeScale.y * ratio, relativeScale.z);
         }
         target.HasMeasuredLayout = true;
-        target.CanvasPosition = new ReplayVector2Q16V17
+        target.CanvasPosition = new ReplayVector2Q16
         {
             X = Quantize((screen.x / Screen.width - 0.5f) * Math.Max(1, referenceWidth)),
             Y = Quantize(screen.y / Screen.height * Math.Max(1, referenceHeight))
         };
-        target.CanvasSize = new ReplayVector2Q16V17
+        target.CanvasSize = new ReplayVector2Q16
         {
             X = Quantize(rect.rect.width),
             Y = Quantize(rect.rect.height)
@@ -745,7 +745,7 @@ internal static class ReplayFactCaptureV17
             ? rect.parent.eulerAngles.z + cardItem.initAngle.z
             : rect.eulerAngles.z;
         target.RotationZQ16 = Quantize(Mathf.DeltaAngle(canvas?.transform.eulerAngles.z ?? 0f, targetRotation));
-        target.LocalScale = new ReplayVector3Q16V17
+        target.LocalScale = new ReplayVector3Q16
         {
             X = Quantize(relativeScale.x),
             Y = Quantize(relativeScale.y),
@@ -753,7 +753,7 @@ internal static class ReplayFactCaptureV17
         };
     }
 
-    internal static ReplayTransformSampleV17? CaptureCardTransformSample(
+    internal static ReplayTransformSample? CaptureCardTransformSample(
         CardItem? cardItem,
         long offsetTicks,
         int referenceWidth,
@@ -778,20 +778,20 @@ internal static class ReplayFactCaptureV17
             if (canvas != null && current == canvas.transform) break;
         }
         var hasFade = TryCardMaterialFade(rect, out var materialFade);
-        return new ReplayTransformSampleV17
+        return new ReplayTransformSample
         {
             OffsetTicks = Math.Max(0L, offsetTicks),
-            CanvasPosition = new ReplayVector2Q16V17
+            CanvasPosition = new ReplayVector2Q16
             {
                 X = Quantize((screen.x / Screen.width - 0.5f) * Math.Max(1, referenceWidth)),
                 Y = Quantize(screen.y / Screen.height * Math.Max(1, referenceHeight))
             },
-            CanvasSize = new ReplayVector2Q16V17
+            CanvasSize = new ReplayVector2Q16
             {
                 X = Quantize(rect.rect.width),
                 Y = Quantize(rect.rect.height)
             },
-            LocalScale = new ReplayVector3Q16V17
+            LocalScale = new ReplayVector3Q16
             {
                 X = Quantize(SafeRatio(rect.lossyScale.x, canvasScale.x)),
                 Y = Quantize(SafeRatio(rect.lossyScale.y, canvasScale.y)),
@@ -818,7 +818,7 @@ internal static class ReplayFactCaptureV17
         return false;
     }
 
-    internal static ReplayWorldTransformSampleV17? CaptureWorldTransformSample(
+    internal static ReplayWorldTransformSample? CaptureWorldTransformSample(
         StatusManager? status,
         long offsetTicks)
     {
@@ -827,29 +827,29 @@ internal static class ReplayFactCaptureV17
         if (root == null || body == null) return null;
         var sorting = body.GetComponent<SortingGroup>();
         var renderer = body.GetComponent<SpriteRenderer>();
-        return new ReplayWorldTransformSampleV17
+        return new ReplayWorldTransformSample
         {
-            AttachmentBounds = ReplayCaptureCatalogV17.CaptureAttachmentBounds(root),
+            AttachmentBounds = ReplayCaptureCatalog.CaptureAttachmentBounds(root),
             OffsetTicks = Math.Max(0L, offsetTicks),
-            WorldPosition = new ReplayVector3Q16V17
+            WorldPosition = new ReplayVector3Q16
             {
                 X = Quantize(root.position.x),
                 Y = Quantize(root.position.y),
                 Z = Quantize(root.position.z)
             },
-            RootScale = new ReplayVector3Q16V17
+            RootScale = new ReplayVector3Q16
             {
                 X = Quantize(root.lossyScale.x),
                 Y = Quantize(root.lossyScale.y),
                 Z = Quantize(root.lossyScale.z)
             },
-            BodyLocalPosition = new ReplayVector3Q16V17
+            BodyLocalPosition = new ReplayVector3Q16
             {
                 X = Quantize(body.localPosition.x),
                 Y = Quantize(body.localPosition.y),
                 Z = Quantize(body.localPosition.z)
             },
-            BodyLocalScale = new ReplayVector3Q16V17
+            BodyLocalScale = new ReplayVector3Q16
             {
                 X = Quantize(body.localScale.x),
                 Y = Quantize(body.localScale.y),
@@ -875,12 +875,12 @@ internal static class ReplayFactCaptureV17
         var rendered = cardItem?.transform.Find("Front/cost/cost")?.GetComponent<TMP_Text>()?.text ?? "";
         if (int.TryParse(rendered, NumberStyles.Integer, CultureInfo.InvariantCulture, out var visible))
             return Math.Max(0, visible);
-        var baseCost = ParseInt(ReplayCaptureCatalogV17.First(
-            ReplayCaptureCatalogV17.Read(config.Vars, "Expend"),
-            ReplayCaptureCatalogV17.Read(config.data, "Expend")));
-        var extra = ParseInt(ReplayCaptureCatalogV17.Read(config.Vars, "TotalExCost"))
-                    + ParseInt(ReplayCaptureCatalogV17.Read(config.Vars, "ExCost"))
-                    + ParseInt(ReplayCaptureCatalogV17.Read(config.Vars, "OnceExCost"));
+        var baseCost = ParseInt(ReplayCaptureCatalog.First(
+            ReplayCaptureCatalog.Read(config.Vars, "Expend"),
+            ReplayCaptureCatalog.Read(config.data, "Expend")));
+        var extra = ParseInt(ReplayCaptureCatalog.Read(config.Vars, "TotalExCost"))
+                    + ParseInt(ReplayCaptureCatalog.Read(config.Vars, "ExCost"))
+                    + ParseInt(ReplayCaptureCatalog.Read(config.Vars, "OnceExCost"));
         return Math.Max(0, baseCost + extra);
     }
 
@@ -894,21 +894,21 @@ internal static class ReplayFactCaptureV17
     {
         if (config == null || string.IsNullOrWhiteSpace(config.InstanceID)) return "";
         return RoleTable.Instance?.enchasedDict?.TryGetValue(config.InstanceID, out var enchant) == true
-            ? ReplayCaptureCatalogV17.First(
-                ReplayCaptureCatalogV17.Read(enchant.Vars, "Icon"),
-                ReplayCaptureCatalogV17.Read(enchant.data, "Icon"))
+            ? ReplayCaptureCatalog.First(
+                ReplayCaptureCatalog.Read(enchant.Vars, "Icon"),
+                ReplayCaptureCatalog.Read(enchant.data, "Icon"))
             : "";
     }
 }
 
-internal static class ReplayIntentCaptureV17
+internal static class ReplayIntentCapture
 {
     private static readonly BindingFlags InstanceFields = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
     private static readonly FieldInfo? SelectedCardsField = typeof(ObjectAction).GetField("CardList", InstanceFields);
 
-    internal static List<ReplayIntentStateV17> CapturePlans(ReplayCaptureCatalogV17 catalog)
+    internal static List<ReplayIntentState> CapturePlans(ReplayCaptureCatalog catalog)
     {
-        var result = new List<ReplayIntentStateV17>();
+        var result = new List<ReplayIntentState>();
         foreach (var enemy in (EnemyManager.Instance?.enemyList ?? new List<Enemy>())
                      .Where(item => item?.Status != null)
                      .OrderBy(item => item.Status.InstanceId, StringComparer.Ordinal))
@@ -919,19 +919,19 @@ internal static class ReplayIntentCaptureV17
                 var card = selected[slot];
                 var config = card?.dataConfig;
                 if (config == null || enemy.Status == null) continue;
-                var stableId = ReplayCaptureCatalogV17.First(
-                    ReplayCaptureCatalogV17.Read(config.data, "Id"),
-                    ReplayCaptureCatalogV17.Read(config.Vars, "Id"));
+                var stableId = ReplayCaptureCatalog.First(
+                    ReplayCaptureCatalog.Read(config.data, "Id"),
+                    ReplayCaptureCatalog.Read(config.Vars, "Id"));
                 var descriptor = catalog.RegisterIntent(config, stableId);
-                result.Add(new ReplayIntentStateV17
+                result.Add(new ReplayIntentState
                 {
                     IntentInstanceId = config.InstanceID ?? enemy.Status.InstanceId + "|intent|" + slot,
                     ActorId = enemy.Status.InstanceId ?? enemy.InstanceId ?? "",
                     DescriptorId = descriptor.DescriptorId,
                     SlotIndex = slot,
-                    DisplayValue = ReplayCaptureCatalogV17.First(
-                        ReplayCaptureCatalogV17.Read(config.Vars, "DesVal1"),
-                        ReplayCaptureCatalogV17.Read(config.data, "DesVal1")),
+                    DisplayValue = ReplayCaptureCatalog.First(
+                        ReplayCaptureCatalog.Read(config.Vars, "DesVal1"),
+                        ReplayCaptureCatalog.Read(config.data, "DesVal1")),
                     TargetIds = (config.scriptExecutor?.Object ?? new List<IStatusManager>())
                         .Where(item => item != null && !string.IsNullOrWhiteSpace(item.InstanceId))
                         .Select(item => item.InstanceId)

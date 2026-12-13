@@ -33,7 +33,7 @@ internal sealed class MarketOrder
     {
         var manager=GameConfigManager.Instance;
         var row=manager?.GetTable(type)?.GetOneById(id);
-        if(row==null || !manager!.DataConfigCache.TryGetValue(id,out var cached) || cached.Type!=type || cached.isCompiling ||
+        if(row==null || !manager!.DataConfigCache.TryGetValue(id,out var cached) || cached?.data==null || cached.Type!=type || cached.isCompiling ||
             JsonConvert.SerializeObject(row.OrderBy(x=>x.Key,StringComparer.Ordinal))!=JsonConvert.SerializeObject(cached.data.OrderBy(x=>x.Key,StringComparer.Ordinal)))
             throw new InvalidDataException("原商品已缺失、缓存仍在装载或已有另一版本。");
         return resolve(type,id);
@@ -44,7 +44,7 @@ internal sealed class MarketOrder
         var item=new DataConfig(Definition,Type);Instance=item.InstanceID;
         ItemVars=new SortedDictionary<string,string>(item.Vars,StringComparer.Ordinal);
     }
-    internal bool Holds(RoleTable role)=>Find(role)!=null;
+    internal bool Holds(RoleTable role,bool ownershipOnly=false)=>Find(role,ownershipOnly)!=null;
     internal void PreserveDelivery(RoleTable saved,RoleTable incoming)
     {
         if(saved.SpecialVarMap==null || !saved.SpecialVarMap.TryGetValue(Field,out var receipt) || receipt!=Id)
@@ -78,11 +78,21 @@ internal sealed class MarketOrder
         }
         incoming.SpecialVarMap[Field]=Id;
     }
-    private DataConfig? Find(RoleTable role)
+    // An already delivered item can outlive the active definition. The saved
+    // identity can establish possession for the view, never a source for delivery.
+    internal bool MatchesInventory(bool sameType,IDictionary<string,string>? vars,IDictionary<string,string>? data,bool ownershipOnly)
+    {
+        if(!sameType||Instance.Length==0||Definition.Length==0||MarketCatalog.Read(vars,"InstanceID")!=Instance)return false;
+        string saved=MarketCatalog.Read(vars,"Id"),live=MarketCatalog.Read(data,"Id");
+        if(saved.Length>0&&saved!=Definition)return false;
+        if(live.Length>0)return live==Definition;
+        return ownershipOnly&&saved==Definition;
+    }
+    private DataConfig? Find(RoleTable role,bool ownershipOnly=false)
     {
         var matches=role.cardList.Concat(role.UnCardList).Concat(role.relicList).Concat(role.WithoutArmedRelicList)
-            .Where(item=>item?.InstanceID==Instance).ToArray();
-        if(matches.Length>1 || matches.Length==1 && (matches[0].Type!=Type || MarketCatalog.Read(matches[0].data,"Id")!=Definition))
+            .Where(item=>item?.Vars!=null&&item.InstanceID==Instance).ToArray();
+        if(matches.Length>1 || matches.Length==1 && !MatchesInventory(matches[0].Type==Type,matches[0].Vars,matches[0].data,ownershipOnly))
             throw new InvalidDataException("原商品实例身份已冲突。");
         return matches.SingleOrDefault();
     }

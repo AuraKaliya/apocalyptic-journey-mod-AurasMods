@@ -28,10 +28,8 @@ namespace Aura.Core.Adventure.Modes
         public int[] OriginValues=Array.Empty<int>(),Caps=Array.Empty<int>();
         public OpeningAsset[] Deck=Array.Empty<OpeningAsset>(),Reserve=Array.Empty<OpeningAsset>(),Blessings=Array.Empty<OpeningAsset>();
         public SortedDictionary<string,OpeningAsset> Enchantments=new SortedDictionary<string,OpeningAsset>(StringComparer.Ordinal);
-        public bool DeckDone,OriginsDone,BlessingsDone;
         internal static readonly string[] Names={"Strength","Lucky","Perceive","Wisdom"};
-        internal static bool Flag(RoleTable role,string? key)=>key!=null&&role.SpecialVarMap.TryGetValue(key,out var v)&&v=="1";
-        internal static OpeningBaseline Read(RoleTable role,OpeningPreparation rules,string? excludedBlessing=null,string? operation=null)
+        internal static OpeningBaseline Read(RoleTable role,string? excludedBlessing=null,string? operation=null)
         {
             var chosen=role.ChooseVars??new List<string>();
             return new OpeningBaseline{Career=role.Career?.data["Id"]??"",NativeState=NativeDigest(role,excludedBlessing,operation),Chosen=chosen.ToArray(),
@@ -40,8 +38,7 @@ namespace Aura.Core.Adventure.Modes
                 Caps=Names.Select(n=>chosen.Count>0&&n==chosen[0]?role.MainVarUpperBound:chosen.Contains(n)?role.SecondaryVarUpperBound:role.OtherVarUpperBound).ToArray(),
                 Deck=role.cardList.Select(OpeningAsset.Read).ToArray(),Reserve=role.UnCardList.Select(OpeningAsset.Read).ToArray(),
                 Enchantments=new SortedDictionary<string,OpeningAsset>(role.enchasedDict.ToDictionary(p=>p.Key,p=>OpeningAsset.Read(p.Value)),StringComparer.Ordinal),
-                Blessings=role.blessingConfigs.Select(OpeningAsset.Read).ToArray(),DeckDone=Flag(role,rules.LegacyDeck),
-                OriginsDone=Flag(role,rules.LegacyOrigins),BlessingsDone=Flag(role,rules.LegacyBlessings)};
+                Blessings=role.blessingConfigs.Select(OpeningAsset.Read).ToArray()};
         }
         private static string NativeDigest(RoleTable role,string? excludedBlessing,string? operation)
         {
@@ -104,7 +101,7 @@ namespace Aura.Core.Adventure.Modes
             return new OpeningOrder{Save=draft.Save,Mode=draft.Mode,Player=player,Intent=draft.Intent,Signature=sig,Before=before,
                 OriginalRevision=draft.Revision,OriginalPacks=draft.Packs.ToArray(),Sources=sources,
                 Cards=Assets(draft.Cards,"card"),Blessings=Assets(draft.Blessings,"bless"),OriginAdds=draft.OriginAdds.ToArray(),
-                ReplaceDeck=!before.DeckDone&&rules.DeckSize>0};
+                ReplaceDeck=rules.DeckSize>0};
         }
         internal bool HasSources(Func<DataType,string,string> source)=>Sources.All(pair=>{
             int cut=pair.Key.IndexOf('/');return cut>0&&pair.Value==source(pair.Key.StartsWith("Card/",StringComparison.Ordinal)?DataType.Card:DataType.Bless,pair.Key.Substring(cut+1));});
@@ -129,7 +126,7 @@ namespace Aura.Core.Adventure.Modes
     {
         internal readonly OpeningCandidate[] Cards,Blessings;
         internal readonly string[] Packs;
-        internal OpeningPool(OpeningPreparation rules,RoleTable role,string[]? submitted=null)
+        internal OpeningPool(OpeningPreparation rules,string[]? submitted=null)
         {
             var game=Singleton<GameConfigManager>.Instance;
             var profile=Singleton<GameRuntimeData>.Instance;
@@ -137,8 +134,6 @@ namespace Aura.Core.Adventure.Modes
                 !string.IsNullOrWhiteSpace(id)&&!id.StartsWith("*",StringComparison.Ordinal)&&(id!="cardpack_13"||GameConfigManager.ShouldEnableOnlineCardPack())&&
                 (submitted!=null||!profile.IsLocked(id))).Select(row=>row["Id"]).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             IEnumerable<string> selected=submitted??profile.UseCardPack.ToArray();
-            if(rules.LegacyPacks!=null&&role.SpecialVarMap.TryGetValue(rules.LegacyPacks,out var historical)&&!string.IsNullOrWhiteSpace(historical))
-                selected=historical.Split('|');
             var packSet=new HashSet<string>(selected,StringComparer.OrdinalIgnoreCase);
             Packs=allowed.Where(packSet.Contains).OrderBy(id=>id,StringComparer.Ordinal).ToArray();
             if(Packs.Length==0&&submitted==null)Packs=allowed.Where(id=>id!="cardpack_13").Take(6).OrderBy(id=>id,StringComparer.Ordinal).ToArray();
@@ -171,16 +166,16 @@ namespace Aura.Core.Adventure.Modes
         internal Result<Unit> Validate(OpeningDraft draft,OpeningBaseline before,OpeningPreparation rules)
         {
             if(draft.Packs==null||!draft.Packs.SequenceEqual(Packs,StringComparer.Ordinal)||draft.OriginAdds==null||draft.OriginAdds.Length!=4||draft.Cards==null||draft.Blessings==null||
-                draft.Cards.Length!=(before.DeckDone?0:rules.DeckSize)||draft.Cards.Any(id=>!Cards.Any(c=>c.Id==id)))
+                draft.Cards.Length!=rules.DeckSize||draft.Cards.Any(id=>!Cards.Any(c=>c.Id==id)))
                 return AdventureModeService.No(CoreErrorCode.InvalidInput,"开局牌的数量、启用牌包或可用范围有变。");
             var origins=before.Origins().ToArray();
-            long capacity=before.OriginsDone?0:Math.Min(rules.OriginPoints,origins.Sum(o=>(long)o.Room));
+            long capacity=Math.Min(rules.OriginPoints,origins.Sum(o=>(long)o.Room));
             if(draft.OriginAdds.Any(n=>n<0)||draft.OriginAdds.Sum(n=>(long)n)!=capacity||
                 origins.Where((origin,i)=>draft.OriginAdds[i]>origin.Room).Any())
                 return AdventureModeService.No(CoreErrorCode.InvalidInput,"本源需要用完可分配额度，并逐项遵守当前角色的上限。");
             var tiers=Blessings.ToDictionary(b=>b.Id,b=>b.Tier,StringComparer.Ordinal);
-            if(draft.Blessings.Length!=(before.BlessingsDone?0:rules.BlessingsPerTier.Values.Sum())||draft.Blessings.Any(id=>id==null||!tiers.ContainsKey(id))||
-                !before.BlessingsDone&&rules.BlessingsPerTier.Any(q=>draft.Blessings.Count(id=>tiers[id]==q.Key)!=q.Value))
+            if(draft.Blessings.Length!=rules.BlessingsPerTier.Values.Sum()||draft.Blessings.Any(id=>id==null||!tiers.ContainsKey(id))||
+                rules.BlessingsPerTier.Any(q=>draft.Blessings.Count(id=>tiers[id]==q.Key)!=q.Value))
                 return AdventureModeService.No(CoreErrorCode.InvalidInput,"请按各阶层选择足量且已开放的祝福。");
             return AdventureModeService.Ok();
         }

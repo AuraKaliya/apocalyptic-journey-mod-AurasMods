@@ -51,8 +51,7 @@ internal static partial class WunaSolar
             return Result<Unit>.Failure(known.Error);
         }
         var rule=new CareerRule(Role,"7",new[]{Prayer,Requiem},new[]{Token}.Concat(SolarCards.Concat(AdvancedCards).Concat(FieldCards).Select(x=>Solar+x)),
-            SolarBuffs.Select(x=>Solar+x).Concat(new[]{Cycle,Canopy}),new[]{Ember,Burn,Crown},new[]{"Burnout","白曜"},Prayer,5,new[]{"白曜"},
-            new[]{new LegacyCareerCounter("Ember","Terrias.Ember.Versioned.","Level",new[]{"TerriasPersistentEmber","TerriasWunaPersistentEmber"},"TerriasWunaPersistentEmber",0,int.MaxValue)})
+            SolarBuffs.Select(x=>Solar+x).Concat(new[]{Cycle,Canopy}),new[]{Ember,Burn,Crown},new[]{"Burnout","白曜"},Prayer,5,new[]{"白曜"})
             .WithProjectionCards(SolarCards.Concat(AdvancedCards.Where(id=>id!=Wheel)).Concat(FieldCards).Select(id=>Solar+id).Append(Token),PlayActorCard,CareerTargets.Self,CareerTargets.Selected,CareerTargets.Enemies)
             .WithStatusOffset(Burn,Ember,Cloak).WithAutomaticTurns(Handle).WithSkillCondition(Requiem,Ember,RequiemMinimum)
             .WithEquipment(SolarRelics.Concat(SolarBlessings).Select(s=>Solar+s),new EquipmentOriginGrant(Solar+"white_radiance_saint",10,10));

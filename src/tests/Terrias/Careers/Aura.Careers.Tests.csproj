@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="Morning/**/*.cs" />
+    <ProjectReference Include="../../../Core/Public/Aura.Core.Api.csproj" />
+    <ProjectReference Include="../../../Core/Aura.Core.csproj" />
+    <ProjectReference Include="../../../Mods/Terrias/Terrias.Runtime.csproj" />
+  </ItemGroup>
+</Project>

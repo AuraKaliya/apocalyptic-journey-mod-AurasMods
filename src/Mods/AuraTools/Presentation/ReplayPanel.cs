@@ -14,7 +14,6 @@ namespace AuraTools.Presentation
     {
         private readonly IReplayApi replay;
         private readonly ReplayAnalysis analysis;
-        private readonly ReplayMoviePanel movies;
         private readonly Action refresh;
         private readonly Dictionary<string,Action<string?>> actions=new Dictionary<string,Action<string?>>();
         private PlaybackSession? session;
@@ -32,19 +31,12 @@ namespace AuraTools.Presentation
         internal ReplayPanel(ICoreSession module,Action refresh)
         {
             replay=module.GetService<IReplayApi>().Value;this.refresh=refresh;
-            movies=new ReplayMoviePanel(replay,refresh);
             analysis=new ReplayAnalysis(replay,module.GetService<ISimulationApi>().Value);
         }
         internal string Open(RecordInfo record,OwnerRef owner,long? near)
         {
             Dispose();return Start(replay.RequestReplay(record.Id,owner),near);
         }
-        internal Result<IDisposable> ListV17(Action<Result<HistoricalReplayList>> completed)=>replay is IHistoricalReplayApi history?history.ListV17(completed):
-            Result<IDisposable>.Failure(CoreErrorCode.SourceUnavailable,"当前 Core 未提供旧回放读取。");
-        internal Result<IDisposable> OpenV17(HistoricalReplay record,Action<Result<PlaybackSession>> completed)=>replay is IHistoricalReplayApi history?
-            history.OpenV17(record,completed):Result<IDisposable>.Failure(CoreErrorCode.SourceUnavailable,"当前 Core 未提供旧回放读取。");
-        internal string EnterV17(PlaybackSession ready){Dispose();return Start(Result<PlaybackSession>.Success(ready),null);}
-        internal void ReleaseV17(PlaybackSession ready)=>replay.CloseReplay(ready);
         private string Start(Result<PlaybackSession> opened,long? near)
         {
             if(!opened.IsSuccess)return opened.Error.Message;
@@ -71,13 +63,6 @@ namespace AuraTools.Presentation
             void Input(string key,string value,Action<string> apply)
             {actions[key]=v=>apply(v??"");rows.Add(new ViewComponent(key,ComponentKind.Input,value));}
             void DisplayResult(Result<Unit> result){if(!result.IsSuccess)message=result.Error.Message;}
-            if(movies.Active)
-            {
-                movies.Render(rows,actions,Label,Button);
-                return new ViewComponent("Replay",ComponentKind.Column,children:new[]{new ViewComponent("ReplayRows",ComponentKind.Scroll,children:rows)});
-            }
-            if(movies.Available&&playback.RecordId.StartsWith("v17/",StringComparison.Ordinal))
-                Button("OpenOriginalMovies","查看本人旧库登记的 MP4",()=>movies.Open(playback));
             if(analysis.Active)
             {
                 analysis.Render(Label,Button,Input);
@@ -106,8 +91,6 @@ namespace AuraTools.Presentation
                         string caption=view.Source switch
                         {
                             ReplayPictureSource.StructuredBattle=>"战场重建",
-                            ReplayPictureSource.NativeScene=>"历史战斗画面",
-                            ReplayPictureSource.HistoricalNativePrefabs=>"V17 原预制体与观测姿态",
                             _=>"战况面板"
                         };
                         rows.Add(new ViewComponent("PlaybackImage",view.Image,caption));
@@ -146,8 +129,6 @@ namespace AuraTools.Presentation
                 {
                     foreach(string missing in plan.MissingMedia)Label(missing);
                     Button("Encode",plan.MissingMedia.Count>0?"接受列出的音画缺项并导出":"导出所选区间",()=>Begin(playback));
-                    if(plan.MissingMedia.Count==0&&playback.RecordId.StartsWith("v17/",StringComparison.Ordinal))
-                        Button("EncodeFallback","缺少画面时使用战况摘要并导出",()=>Begin(playback,true));
                     Button("DiscardPlan","取消本次选段导出",()=>plan=null);
                 }
             }
@@ -161,9 +142,9 @@ namespace AuraTools.Presentation
             Button("Back",export?.State==ExportState.Encoding||export?.State==ExportState.Queued?"关闭回放并取消导出":"返回冒险记录",Dispose);
             return new ViewComponent("Replay",ComponentKind.Column,children:new[]{new ViewComponent("ReplayRows",ComponentKind.Scroll,children:rows)});
         }
-        private void Begin(PlaybackSession playback,bool allowFutureFallback=false)
+        private void Begin(PlaybackSession playback)
         {
-            var started=replay.ExportVideo(playback,plan!,filename,allowFutureFallback||plan!.MissingMedia.Count>0);
+            var started=replay.ExportVideo(playback,plan!,filename,plan!.MissingMedia.Count>0);
             if(!started.IsSuccess){message=started.Error.Message;return;}
             progress?.Dispose();export=started.Value;plan=null;message="";
             var subscribed=replay.ObserveExport(export,_=>refresh());
@@ -178,7 +159,7 @@ namespace AuraTools.Presentation
         }
         public void Dispose()
         {
-            movies.Dispose();watch?.Dispose();watch=null;progress?.Dispose();progress=null;analysis.Dispose();
+            watch?.Dispose();watch=null;progress?.Dispose();progress=null;analysis.Dispose();
             if(session!=null)replay.CloseReplay(session);session=null;frame=null;section=null;plan=null;export=null;
             selecting=false;segmentPage=0;actions.Clear();speed=1;message="";
         }

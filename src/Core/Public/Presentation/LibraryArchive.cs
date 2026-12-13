@@ -52,7 +52,7 @@ public sealed class ArchiveBook
 {
     internal string? OperationPrefab {get;private set;}
     internal Func<IArchiveNavigation,ArchivePages>? Factory {get;private set;}
-    /// <summary>Return a declaration with a provider-owned controller. The legacy constructors remain readable.</summary>
+    /// <summary>Return a declaration with a provider-owned controller.</summary>
     public ArchiveBook WithPages(Func<IArchiveNavigation,ArchivePages> create,string? operationPrefab=null)
     {
         var copy=(ArchiveBook)MemberwiseClone();
@@ -62,14 +62,11 @@ public sealed class ArchiveBook
     }
     public string Bundle { get; }
     public string Prefab { get; }
-    public LibraryArchive? Inventory { get; }
     /// <summary>Lower values appear first in the library. Ties follow provider and local ID.</summary>
     public int Order { get; }
     /// <summary>Ordered sibling spreads that share one selected record. Each key names
-    /// Bookmarks/KEY and Pages/KEY in the provider prefab. An empty list selects the equipment layout.</summary>
+    /// Bookmarks/KEY and Pages/KEY in the provider prefab.</summary>
     public IReadOnlyList<string> Chapters { get; }=Array.Empty<string>();
-    public ArchiveBook(string bundle,string prefab,LibraryArchive inventory)
-    { Bundle=bundle;Prefab=prefab;Inventory=inventory; }
     public ArchiveBook(string bundle,string prefab,IEnumerable<string> chapters,int order=0)
     { Bundle=bundle;Prefab=prefab;Order=order;Chapters=Array.AsReadOnly(chapters.ToArray()); }
 }

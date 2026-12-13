@@ -26,7 +26,7 @@ namespace Aura.Core.Companions.Collection
 
     internal sealed partial class CompanionCollectionFile
     {
-        // Progression shares the atomic document with the original capture. Older capture-only files start with empty sections.
+        // Progression shares the atomic document with the capture. Empty sections are created on first use.
         internal sealed class Development
         {
             internal readonly JObject Individuals,Items,Receipts,Party,Materials,Presets,Batches;
@@ -101,12 +101,10 @@ namespace Aura.Core.Companions.Collection
         {
             if(!Named(intent))return Fail<CompanionDevelopmentReceipt>(CoreErrorCode.InvalidInput,"A stable intent is required.");
             var r=doc.Receipts[Key(provider,module,intent)] as JObject;
-            bool legacy=r==null;
-            if(legacy)r=doc.Receipts[Key(provider,intent)] as JObject;
             if(r==null)return Fail<CompanionDevelopmentReceipt>(CoreErrorCode.SourceUnavailable,"No durable receipt exists for this intent.");
-            if((string?)r["provider"]!=provider||(string?)r["module"]!=(legacy?null:module)||(string?)r["intent"]!=intent||signature!=null&&signature!=(string?)r["signature"])
+            if((string?)r["provider"]!=provider||(string?)r["module"]!=module||(string?)r["intent"]!=intent||signature!=null&&signature!=(string?)r["signature"])
                 return Fail<CompanionDevelopmentReceipt>(CoreErrorCode.Conflict,"This original intent was used for a different change.");
-            return Result<CompanionDevelopmentReceipt>.Success(new CompanionDevelopmentReceipt(intent,provider,(string?)r["module"],(string)r["action"]!,(string)r["item"]!,
+            return Result<CompanionDevelopmentReceipt>.Success(new CompanionDevelopmentReceipt(intent,provider,module,(string)r["action"]!,(string)r["item"]!,
                 (long)r["before"]!,(long)r["after"]!,(long)r["revision"]!));
         }
 
@@ -120,7 +118,7 @@ namespace Aura.Core.Companions.Collection
             {
                 var doc=Decode(collection,opened.Value);if(!doc.IsSuccess)return Result<CompanionDevelopmentReceipt>.Failure(doc.Error);
                 var data=new Development(doc.Value.Body,doc.Value.Revision);
-                if(data.Receipts[key]!=null||data.Receipts[Key(provider,intent)]!=null)return Original(data,provider,module,intent,signature);
+                if(data.Receipts[key]!=null)return Original(data,provider,module,intent,signature);
                 RestorePending?.Invoke(collection,data.Body,data.Revision,action=="wish-prepare"?intent:null);
                 var changed=apply(data);if(!changed.IsSuccess)return Result<CompanionDevelopmentReceipt>.Failure(changed.Error);
                 var r=changed.Value;data.Receipts.Add(key,new JObject{["intent"]=intent,["provider"]=provider,["module"]=module,["action"]=action,["item"]=r.Item,

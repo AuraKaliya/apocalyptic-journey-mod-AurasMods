@@ -12,10 +12,7 @@ internal static class SolarPreparation
     internal static readonly OpeningPreparation Rules=new OpeningPreparation(11,50,
         new Dictionary<int,int>{{4,2},{3,3},{2,5},{1,5}},
         new[]{"solar_memory_event","SolarMemoryEvent","_event_","card_event","EventCard","事件牌","事件卡"},
-        TechnicalBlessings.SelectMany(id=>new[]{id,"Terrias_terrias_"+id}),
-        legacyComplete:"Terrias_SolarMemorySetupFinished",legacyDeck:"Terrias_SolarMemoryStarterDeckApplied",
-        legacyOrigins:"Terrias_SolarMemoryOriginConfigured",legacyBlessings:"Terrias_SolarMemoryBlessConfigured",
-        legacyPacks:"Terrias_SolarMemorySelectedPacks")
+        TechnicalBlessings.SelectMany(id=>new[]{id,"Terrias_terrias_"+id}))
         .WithStory(new OpeningStory(new RouteDialogue("Terrias_terrias_solar_memory_opening_1","Terrias_terrias_solar_memory_opening_4"),
-            continueIfUnavailable:true,legacySeen:"Terrias_SolarMemoryPostPreparationDialogueSeen"));
+            continueIfUnavailable:true));
 }

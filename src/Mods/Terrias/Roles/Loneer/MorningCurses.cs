@@ -117,7 +117,7 @@ internal sealed partial class LoneerMorning
     private sealed class ReversalRewards
     {
         private int resilient,starlight,keenEdge,impregnable,evergreen,energy,vow,extraordinary,rebirth;
-        private static readonly string[] CurseTablePrefixes={Row,"Terrias_cursecard_","SunExp_sunexp_","SunExp_cursecard_"};
+        private static readonly string[] CurseTablePrefixes={Row,"Terrias_cursecard_"};
 
         internal void Add(string definition,int rarity)
         {

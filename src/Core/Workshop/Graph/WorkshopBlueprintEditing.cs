@@ -82,15 +82,12 @@ internal sealed partial class WorkshopService
             if (fragment == null || fragment.Length > ViewDiagram.MaxClipboardCharacters || !fragment.StartsWith(prefix, StringComparison.Ordinal)
                 || !double.IsFinite(offsetX) || !double.IsFinite(offsetY))
                 return Result<WorkFragmentPaste>.Failure(CoreErrorCode.InvalidInput, "需要可读取的蓝图片段及有限坐标。");
-            var envelope = LegacyEditor.LegacyEditorJson.Object(LegacyEditor.LegacyEditorJson.Parse(fragment,80),"剪贴对象");
+            var envelope = WorkFileReader.Parse(fragment);
             if ((string?)envelope["Format"] != "AuraTools.CardFragment" || envelope["Graph"] is not JObject data)
                 throw new InvalidDataException("剪贴对象没有工坊格式或节点图。");
-            WorkBlueprint incoming;
-            if (envelope.Count == 2 && envelope.Property("Version") == null && data["Nodes"] is JArray && data["nodes"] == null)
-                incoming = LegacyWorkshopBlueprint.ReadFragment(data, LegacyWorkshopBlueprint.ClipboardSchema);
-            else if (envelope["Version"]?.Type == JTokenType.Integer && (long)envelope["Version"]! == 2 && data["nodes"] is JArray && data["Nodes"] == null)
-                incoming = BlueprintFormat.Read(data);
-            else return Result<WorkFragmentPaste>.Failure(CoreErrorCode.UnsupportedVersion, "无法确认这份剪贴片段的原格式或版本。");
+            if (envelope["Version"]?.Type != JTokenType.Integer || (long)envelope["Version"]! != 2 || data["nodes"] is not JArray)
+                return Result<WorkFragmentPaste>.Failure(CoreErrorCode.UnsupportedVersion, "不支持此剪贴片段的格式或版本。");
+            var incoming = BlueprintFormat.Read(data);
             if (incoming.Nodes.Count == 0 || graph.Nodes.Count + incoming.Nodes.Count > 1024 ||
                 graph.Edges.Count + incoming.Edges.Count > 4096 || graph.Groups.Count + incoming.Groups.Count > 128)
                 return Result<WorkFragmentPaste>.Failure(CoreErrorCode.InvalidInput, "片段为空或粘贴后超过节点、连线或分组上限。");

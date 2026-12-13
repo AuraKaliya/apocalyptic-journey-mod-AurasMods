@@ -13,10 +13,10 @@ using Aura.Core.Api.Operations;
 
 namespace Terrias.Presentation
 {
-    public sealed class WitchArchiveModule : Stage01PackageFixtures.ModuleBase<int> { }
+    public sealed class WitchArchiveModule : HostingPackageFixtures.ModuleBase<int> { }
 }
 
-namespace Stage01PackageFixtures
+namespace HostingPackageFixtures
 {
     public interface IModuleExtension : ICoreModule { }
 

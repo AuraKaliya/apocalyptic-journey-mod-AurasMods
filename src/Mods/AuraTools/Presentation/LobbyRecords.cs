@@ -19,10 +19,9 @@ internal sealed partial class RecordsPanel
     private IGuiFloatingApi floating=null!;
     private ScopeRef? room;
     private OwnerRef? lobbyPlayer;
-    private bool journeyView,originals;
+    private bool journeyView;
     private string mapNotice="";
     private RecordInfo? run;
-    private HistoricalAdventure? original;
     private string journalTab="时间线",lobbyBattle="",member="";
     private int listPage,detailPage,interactionPage;
     private (string Record,string Battle,long End)? interactionKey;
@@ -82,7 +81,7 @@ internal sealed partial class RecordsPanel
     private void LeaveLobbyRecords()
     {
         interactionKey=null;interactions=Array.Empty<RecordObservation>();
-        room=null;lobbyPlayer=null;mapNotice="";run=null;original=null;originals=false;lobbyBattle=member="";journalTab="时间线";listPage=detailPage=0;
+        room=null;lobbyPlayer=null;mapNotice="";run=null;lobbyBattle=member="";journalTab="时间线";listPage=detailPage=0;
         library=Array.Empty<RecordInfo>();lobbyActions.Clear();summaries.Clear();damageByRun.Clear();if(lobbyPanel!=null)views.Refresh(lobbyPanel);if(mapPanel!=null)views.Refresh(mapPanel);
     }
     private Result<AdventureRunSummary> Overview(RecordInfo item)
@@ -158,59 +157,25 @@ internal sealed partial class RecordsPanel
             if(nav.Count>0)lines.Add(new ViewComponent("Pages",ComponentKind.Row,children:nav));
         }
         if(live&&mapNotice.Length>0)Label(mapNotice);
-        var old=records as IHistoricalAdventureJournalApi;
-        if(run==null&&original==null)
+        if(run==null)
         {
-            if(journeyView&&old!=null)Button("Source",originals?"查看当前记录":"查看原 MOD 历程",()=>{originals=!originals;listPage=0;});
-            if(originals&&old!=null)
+            if(library.Count==0)Label(journeyView?"尚无本人的冒险历程。":"尚无本人的战斗记录。");
+            foreach(var item in library.Skip(listPage*LobbyPageSize).Take(LobbyPageSize))
             {
-                var list=old.ListHistoricalAdventures(listPage*LobbyPageSize,LobbyPageSize);
-                if(!list.IsSuccess)Label(list.Error.Message);
-                else
+                if(!item.Readable){Label(item.Name+"　"+item.StatusReason);continue;}
+                var query=Overview(item);if(!query.IsSuccess){Label(item.Name+"　"+query.Error.Message);continue;}
+                var data=query.Value;string title=Known(item.Mode)+"　"+data.Status+"　"+TimeLabel(data.StartedUtc);
+                if(journeyView)
                 {
-                    foreach(var item in list.Value.Items)
-                        Button("Old."+item.Id,TimeLabel(item.StartedUtc)+"　"+Known(item.Role)+" · "+Known(item.Mode)+"\n"+Known(item.Result)+"　"+Duration(item.PlayedMilliseconds,item.PartialDuration)+"　"+Known(item.Stage),
-                            ()=>{original=item;journalTab="时间线";detailPage=0;});
-                    if(list.Value.Notice!="")Label(list.Value.Notice);
-                    if(list.Value.Items.Count==0)Label("未找到本人的原 MOD 冒险历程。");
-                    Pages(listPage,list.Value.HasMore,n=>listPage=n);
+                    var journal=((IAdventureJournalApi)records).ReadJournal(item.Id,0,1);
+                    title+="\n"+Known(item.Role)+"　"+(journal.IsSuccess?Duration(journal.Value.PlayedMilliseconds,journal.Value.PartialDuration):"时长未记录")+"　层数 "+Known(data.Stage)+"　"+data.Battles.Count+" 场战斗";
                 }
+                else title+="\n"+DamageLine(item,true);
+                Button("Run."+item.Id,title,()=>{run=item;detailPage=0;journalTab="时间线";});
             }
-            else
-            {
-                if(library.Count==0)Label(journeyView?"尚无本人的冒险历程。":"尚无本人的战斗记录。");
-                foreach(var item in library.Skip(listPage*LobbyPageSize).Take(LobbyPageSize))
-                {
-                    if(!item.Readable){Label(item.Name+"　"+item.StatusReason);continue;}
-                    var query=Overview(item);if(!query.IsSuccess){Label(item.Name+"　"+query.Error.Message);continue;}
-                    var data=query.Value;string title=Known(item.Mode)+"　"+data.Status+"　"+TimeLabel(data.StartedUtc);
-                    if(journeyView)
-                    {
-                        var journal=((IAdventureJournalApi)records).ReadJournal(item.Id,0,1);
-                        title+="\n"+Known(item.Role)+"　"+(journal.IsSuccess?Duration(journal.Value.PlayedMilliseconds,journal.Value.PartialDuration):"时长未记录")+"　层数 "+Known(data.Stage)+"　"+data.Battles.Count+" 场战斗";
-                    }
-                    else title+="\n"+DamageLine(item,true);
-                    Button("Run."+item.Id,title,()=>{run=item;detailPage=0;journalTab="时间线";});
-                }
-                Pages(listPage,(listPage+1)*LobbyPageSize<library.Count,n=>{summaries.Clear();damageByRun.Clear();listPage=n;});
-            }
+            Pages(listPage,(listPage+1)*LobbyPageSize<library.Count,n=>{summaries.Clear();damageByRun.Clear();listPage=n;});
         }
-        else if(original!=null&&old!=null)
-        {
-            Label(Known(original.Role)+" · "+Known(original.Mode)+"　"+Known(original.Status)+"　"+Duration(original.PlayedMilliseconds,original.PartialDuration));
-            Tabs(new[]{"时间线","当前状态","关联战斗"});
-            if(journalTab=="关联战斗")Label("此旧档未保存可核对的战斗记录引用。");
-            else
-            {
-                var result=journalTab=="时间线"?old.ReadHistoricalEvents(original.Id,detailPage*LobbyPageSize,LobbyPageSize):old.ReadHistoricalSnapshots(original.Id,detailPage*LobbyPageSize,LobbyPageSize);
-                if(!result.IsSuccess)Label(result.Error.Message);
-                else{foreach(var item in result.Value.Items){Label(TimeLabel(item.TimeUtc)+"　"+item.Title+"　"+item.Detail);
-                    foreach(var asset in item.Inventory)Label(asset.Name+" ×"+asset.Count);}
-                    if(result.Value.Items.Count==0)Label("此页没有已保存的记录。");
-                    Pages(detailPage,result.Value.HasMore,n=>detailPage=n);}
-            }
-        }
-        else if(run!=null)
+        else
         {
             var result=Overview(run);
             if(!result.IsSuccess)Label(result.Error.Message);
@@ -295,8 +260,8 @@ internal sealed partial class RecordsPanel
         }
         var head=new List<ViewComponent>{new ViewComponent("Title",ComponentKind.Text,journeyView?"冒险历程":"DPT 记录")};
         if(live)head.Add(LobbyButton("Refresh","刷新",()=>{interactionKey=null;summaries.Clear();damageByRun.Clear();var book=records.StartRecording(ctx.Scope,scopes.LocalPlayer);if(book.IsSuccess){run=book.Value;mapNotice="";}else mapNotice="刷新失败，仍显示上次记录。"+book.Error.Message;}));
-        if(live?member!=""||lobbyBattle!="":run!=null||original!=null||originals)head.Add(LobbyButton("Back","‹ 返回",()=>{
-            if(member!="")member="";else if(lobbyBattle!="")lobbyBattle="";else if(original!=null)original=null;else if(run!=null)run=null;else originals=false;
+        if(live?member!=""||lobbyBattle!="":run!=null)head.Add(LobbyButton("Back","‹ 返回",()=>{
+            if(member!="")member="";else if(lobbyBattle!="")lobbyBattle="";else run=null;
         }));
         head.Add(LobbyButton("Close","关闭",()=>floating.CloseDetail(live?(journeyView?mapJourney:mapDpt):(journeyView?journeyTool:dptTool),ctx.Scope)));
         return new ViewComponent("LobbyHistory",ComponentKind.Column,children:new[]{new ViewComponent("Head",ComponentKind.Row,children:head),

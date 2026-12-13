@@ -142,5 +142,4 @@ public interface IFamiliarTrainingApi
     Result<Unit> Rename(ScopeRef scope,string plan,string partner,string name,Revision expected,string intent);
     Result<Unit> ChooseBlessing(ScopeRef scope,string plan,string partner,string choiceId,string blessingId,Revision expected,string intent);
     Result<Unit> Rebirth(ScopeRef scope,string plan,string partner,Revision expected,string intent);
-    Result<Unit> ImportOwnLegacy(ScopeRef scope,string plan,byte[] original,Revision expected,string intent);
 }

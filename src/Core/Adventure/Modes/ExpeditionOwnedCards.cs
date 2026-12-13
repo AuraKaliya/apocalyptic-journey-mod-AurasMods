@@ -14,17 +14,13 @@ namespace Aura.Core.Adventure.Modes;
 
 internal sealed partial class AdventureModeService
 {
-    private static Result<Unit> ValidateCardRules(ModeExpedition mode,string provider)
+    private static Result<Unit> ValidateCardRules(ModeExpedition mode)
     {
         var rule=mode.CardRules;if(rule==null)return Ok();
         bool Token(string s)=>!string.IsNullOrWhiteSpace(s)&&s.Length<=160&&!s.Any(c=>char.IsControl(c)||char.IsWhiteSpace(c)||"|,，;；".Contains(c));
         var names=new[]{rule.AcquiredTag,rule.TrackedTag,rule.TemporaryTag};
         if(names.Any(n=>!Token(n))||names.Distinct(StringComparer.Ordinal).Count()!=3||rule.Threshold<1||rule.Threshold>1000)
             return No(CoreErrorCode.InvalidInput,"永久收牌、裂痕或临时标签声明无效。");
-        var old=rule.Legacy;
-        if(old!=null&&(!Token(old.TrackedTag)||!Token(old.CleanupOption)||new[]{old.StarterInstance,old.PurifiedInstance,old.Markers,
-            old.StarterMarker,old.TemporaryMarker,old.Counter}.Any(k=>!Token(k)||!k.StartsWith(provider,StringComparison.Ordinal))))
-            return No(CoreErrorCode.NotAuthorized,"兼容卡牌字段必须属于登记规则的提供者。");
         return Ok();
     }
 }
@@ -112,8 +108,7 @@ internal sealed partial class NativeModes
             ObserveCardLife(role,card,rule,false);
         }
     }
-    private static bool Purified(ExpeditionCardRules r,DataConfig card)=>Matches(card,"Aura.Expedition.Purified."+r.AcquiredTag,card.InstanceID)||
-        r.Legacy!=null&&Matches(card,r.Legacy.PurifiedInstance,card.InstanceID);
+    private static bool Purified(ExpeditionCardRules r,DataConfig card)=>Matches(card,"Aura.Expedition.Purified."+r.AcquiredTag,card.InstanceID);
     private void WriteAcquiredTag(RoleTable owner,DataConfig card,ExpeditionCardRules rule,string identity)
     {
         if(!ExpeditionGrant.Tags(card).Contains(rule.AcquiredTag))

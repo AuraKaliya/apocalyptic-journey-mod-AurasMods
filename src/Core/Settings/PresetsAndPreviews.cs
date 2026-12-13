@@ -91,45 +91,6 @@ namespace Aura.Core.Settings
                 plans.Add(reference.Value,new PlanState(reference,access.LocalPlayer,scope,frozen));
                 return Result<PresetPlan>.Success(new PresetPlan(reference,scope,rows,()=>plans.Remove(reference.Value)));
             }
-            public Result<PresetPlan> PlanLegacyImport(SystemFileId destination,byte[] selectedSource,ScopeRef scope)
-            {
-                var allowed=access.CheckControl();if(!allowed.IsSuccess)return Result<PresetPlan>.Failure(allowed.Error);
-                var live=access.CheckRead(scope);if(!live.IsSuccess)return Result<PresetPlan>.Failure(live.Error);
-                if(!access.HasLocalPlayer || !destination.Owner.Equals(access.LocalPlayer))
-                    return Result<PresetPlan>.Failure(CoreErrorCode.NotAuthorized,"Choose the current player's profile for this import.");
-                var imported=sourceFiles.ImportLegacySystemFile(destination,selectedSource);
-                if(!imported.IsSuccess)return Result<PresetPlan>.Failure(imported.Error);
-                try
-                {
-                    var read=sourceFiles.ReadSystemFile(imported.Value);if(!read.IsSuccess)return Result<PresetPlan>.Failure(read.Error);
-                    var payload=OperationJournal.Parse(read.Value.Json);
-                    var changes=new List<PresetChange>();
-                    foreach(var pair in service.declarations.Where(p=>Provider(p.Key)==access.Provider.Value).OrderBy(p=>p.Key,StringComparer.Ordinal))
-                    {
-                        var owner=pair.Value.Holders.OrderBy(h=>h.Key.Module.Value,StringComparer.Ordinal).First();
-                        var binding=owner.Value.Legacy;
-                        if(binding==null || binding.FileKind!=destination.Kind || (binding.Document!=null&&binding.Document!=destination.Document))continue;
-                        JToken? token=payload;
-                        foreach(string segment in binding.Pointer.Substring(1).Split('/'))
-                            token=(token as JObject)?[segment.Replace("~1","/").Replace("~0","~")];
-                        if(token==null)continue;
-                        string value=token.ToString(Formatting.None);
-                        if(binding.Convert!=null)
-                        {
-                            Result<string> converted;
-                            try{using var guard=ExecutionGuard.Restrict(owner.Key);converted=binding.Convert(value);}
-                            catch(Exception ex){return Result<PresetPlan>.Failure(CoreErrorCode.InvalidInput,binding.ConverterId+": "+ex.Message);}
-                            if(converted==null)return Result<PresetPlan>.Failure(CoreErrorCode.InvalidInput,"Legacy converter returned no result.");
-                            if(!converted.IsSuccess)return Result<PresetPlan>.Failure(converted.Error);
-                            value=converted.Value;
-                        }
-                        changes.Add(new PresetChange(pair.Key,value));
-                    }
-                    if(changes.Count==0)return Result<PresetPlan>.Failure(CoreErrorCode.SourceUnavailable,"No registered setting accepts this legacy document.");
-                    return PlanPresetImport(new PresetData(changes),scope);
-                }
-                finally{sourceFiles.CloseSystemFile(imported.Value,DirtyFilePolicy.Discard);}
-            }
             public Result<StepId> ApplyPreset(IStagingContext write,PresetPlanRef plan,PresetGroupSelection group)
             {
                 var live=service.operations.ValidateStaging(access,write);if(!live.IsSuccess)return Result<StepId>.Failure(live.Error);

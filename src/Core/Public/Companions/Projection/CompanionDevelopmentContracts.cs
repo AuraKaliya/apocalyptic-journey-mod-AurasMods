@@ -75,14 +75,13 @@ namespace Aura.Core.Api.Companions
     {
         public string Intent { get; }
         public string Provider { get; }
-        /// <summary>Earlier provider-scoped records did not store a module identity.</summary>
-        public string? SourceModule { get; }
+        public string SourceModule { get; }
         public string Action { get; }
         public string Item { get; }
         public long Before { get; }
         public long After { get; }
         public Revision FileRevision { get; }
-        internal CompanionDevelopmentReceipt(string intent,string provider,string? module,string action,string item,long before,long after,long revision)
+        internal CompanionDevelopmentReceipt(string intent,string provider,string module,string action,string item,long before,long after,long revision)
         {Intent=intent;Provider=provider;SourceModule=module;Action=action;Item=item;Before=before;After=after;FileRevision=new Revision(revision);}
     }
 
@@ -104,8 +103,7 @@ namespace Aura.Core.Api.Companions
         public EquippedBattleStats? EquipmentStats {get;internal set;}
         public IReadOnlyList<CompanionEquipment> WornInstances {get;internal set;}=Array.Empty<CompanionEquipment>();
         public CompanionTrainingView? Abilities { get; internal set; }
-        internal string TrainingUid {get;set;}="";
-        internal string TrainingOrigin {get;set;}="";
+        internal string TrainingCapture {get;set;}="";
         internal string[] TrainingSources {get;set;}=Array.Empty<string>();
         internal CompanionLoadout(string collection,OwnerRef owner,string individual,string species,string rule,string partner,long revision,string fingerprint,
             CompanionAttributes attributes,IDictionary<string,int> training,IDictionary<string,string> equipment,IEnumerable<string> sets)

@@ -174,36 +174,20 @@ internal sealed partial class NativeModes
         string raw=rawMode??"";
         if(vars==null)return new SaveIdentityResult(raw,false,false);
         bool hasMarker=vars.TryGetValue(AdventureModeService.Marker,out var mark);
-        string? candidate=null;
         ModePlan? declared=null;
-        bool verified=true,registered=false;
-        void Claim(string id,bool evidence)
-        {
-            candidate??=id;
-            verified=verified&&candidate==id&&evidence;
-        }
+        bool registered=false;
         for(int i=0;i<plans.Count;i++)
         {
             var plan=plans[i];
             if(plan.ModeId==mark)declared=plan;
             if(plan.ModeId==raw)registered=true;
-            if(plan.Spec.LegacySave is {} single)
-            {
-                bool file=OriginalName(name,single.NamePrefix);
-                bool marker=vars.TryGetValue(single.Marker,out var value);
-                if(file||marker)Claim(plan.ModeId,(raw==plan.Spec.BaseMode||raw==plan.ModeId)&&file&&value=="1");
-            }
-            if(plan.Expedition?.Legacy is {} legacy&&(raw==legacy.HistoricalMode||OriginalName(name,legacy.HistoricalMode)||
-                vars.ContainsKey(legacy.Prefix+"Mode")||vars.ContainsKey(legacy.Prefix+"RunId")))
-                Claim(plan.ModeId,(raw==plan.Spec.BaseMode||raw==plan.ModeId||raw==legacy.HistoricalMode)&&LegacyFieldsMatch(vars,legacy));
         }
         bool hasOrigin=vars.TryGetValue(WorldIdentity,out var origin);
         if(hasMarker)
         {
-            bool matches=(declared!=null||QualifiedMode(mark))&&(raw==mark||(declared==null?IsMenuNative(raw):raw==declared.Spec.BaseMode)||raw==declared?.Expedition?.Legacy?.HistoricalMode);
-            return new SaveIdentityResult(mark??"",matches&&!hasOrigin&&(candidate==null||candidate==mark&&verified),true);
+            bool matches=(declared!=null||QualifiedMode(mark))&&(raw==mark||(declared==null?IsMenuNative(raw):raw==declared.Spec.BaseMode));
+            return new SaveIdentityResult(mark??"",matches&&!hasOrigin,true);
         }
-        if(candidate!=null)return new SaveIdentityResult(candidate,verified&&!hasOrigin,true);
         if(raw=="Normal"&&hasOrigin)return new SaveIdentityResult(raw,origin==WorldSimulation,false);
         return new SaveIdentityResult(raw,!IsMenuNative(raw)||OriginalName(name,raw),registered);
     }
@@ -222,13 +206,11 @@ internal sealed partial class NativeModes
         internal MenuSave(SaveInfo save,string? stamp,bool valid){Save=save;Stamp=stamp;Valid=valid;}
     }
     private static List<MenuSave> SavedModes(string id)=>ScanMenuSlots(new[]{id},RegisteredModes())[id];
-    internal static bool ClaimsUncertainSlot(string id,string name,string? decoded,string? raw,bool worldIdentity,ModePlan? plan,IReadOnlyDictionary<string,string>? vars=null)
+    internal static bool ClaimsUncertainSlot(string id,string name,string? decoded,string? raw,bool worldIdentity)
     {
         if(OriginalName(name,id))return true;
         if(IsMenuNative(id))return id=="Normal"&&worldIdentity;
-        return decoded==id||raw==id||plan?.Spec.LegacySave is {} old&&(OriginalName(name,old.NamePrefix)||vars?.ContainsKey(old.Marker)==true)||
-            plan?.Expedition?.Legacy is {} expedition&&(OriginalName(name,expedition.HistoricalMode)||raw==expedition.HistoricalMode||
-                vars?.ContainsKey(expedition.Prefix+"Mode")==true||vars?.ContainsKey(expedition.Prefix+"RunId")==true);
+        return decoded==id||raw==id;
     }
     private static Dictionary<string,List<MenuSave>> ScanMenuSlots(IEnumerable<string> ids,IReadOnlyList<ModePlan> plans,RefreshReads? reads=null)
     {
@@ -252,7 +234,7 @@ internal sealed partial class NativeModes
             }
             bool world=save?.GameVars?.TryGetValue(WorldIdentity,out var origin)==true&&origin==WorldSimulation;
             foreach(var slot in slots)
-                if(ClaimsUncertainSlot(slot.Key,name,mode,save?.modeType,world,plans.FirstOrDefault(p=>p.ModeId==slot.Key),save?.GameVars))
+                if(ClaimsUncertainSlot(slot.Key,name,mode,save?.modeType,world))
                     slot.Value.Add(new MenuSave(save!,null,false));
         }
         return slots;

@@ -17,7 +17,7 @@ internal sealed partial class AdventureModeService
     internal sealed class StorySession
     {
         public string Save="", Mode="", Player="", Preparation="", First="", Last="", Source="", Operation="", Outcome="";
-        public bool Finished => Outcome=="Seen" || Outcome=="LegacySeen" || Outcome=="Unavailable";
+        public bool Finished => Outcome=="Seen" || Outcome=="Unavailable";
         internal string Key => "Aura.OpeningStory/1/"+OpeningOrder.Hash(new[]{Mode,Player});
         internal string Identity() => OpeningOrder.Hash(new[]{Save,Mode,Player,Preparation,First,Last,Source});
     }
@@ -154,15 +154,8 @@ internal sealed partial class AdventureModeService
         if(role==null || role.Id!=player || !role.IsStarted || save?.roleTable?.ContainsKey(player)!=true)return;
         string source=StorySource(spec);
         if(source.Length==0 && !spec.ContinueIfUnavailable)throw new InvalidOperationException("原整备剧情缺页，正在等待已声明的原件。");
-        bool legacy=false;
-        if(spec.LegacySeen!=null)
-        {
-            if(role.SpecialVarMap.TryGetValue(spec.LegacySeen,out var own))legacy=own=="1";
-            else if(save.roleTable.Count==1 && Members().SequenceEqual(new[]{player}))
-                legacy=save.GameVars.TryGetValue(spec.LegacySeen,out var old) && old=="1";
-        }
         var s=new StorySession{Save=Save,Mode=plan.ModeId,Player=player,Preparation=OriginalOrder(plan.ModeId,player)?.Signature??"inherited",
-            First=spec.Pages.First,Last=spec.Pages.Last,Source=source,Outcome=legacy?"LegacySeen":source.Length==0?"Unavailable":"Showing"};
+            First=spec.Pages.First,Last=spec.Pages.Last,Source=source,Outcome=source.Length==0?"Unavailable":"Showing"};
         s.Operation=s.Identity();SaveStory(s);
     }
 

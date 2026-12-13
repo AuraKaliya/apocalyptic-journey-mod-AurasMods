@@ -1,7 +1,5 @@
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Operations;
-using Aura.Core.Api.State;
-using Terrias.Storage;
 using Terrias.Presentation;
 using Terrias.Companions;
 
@@ -12,10 +10,6 @@ public sealed class TerriasModule : ICoreModule
     private TerriasViews? presentation;
     public Result<Unit> Activate(ICoreSession session)
     {
-        var files = session.GetService<ISystemFileApi>();
-        if(!files.IsSuccess)return Result<Unit>.Failure(files.Error);
-        var registered=LegacyCollections.Register(files.Value);
-        if(!registered.IsSuccess)return registered;
         var runtime=session.GetScope(ScopeKind.Runtime,null,OwnerRef.System);
         if(!runtime.IsSuccess)return Result<Unit>.Failure(runtime.Error);
         var collections=session.GetService<Aura.Core.Api.Companions.ICompanionCollectionApi>();

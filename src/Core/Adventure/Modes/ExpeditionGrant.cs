@@ -24,7 +24,7 @@ namespace Aura.Core.Adventure.Modes
         public string Order="",Run="",Player="",Source="";
         public int Schema=1,Cursor,Missing;
         public List<ExpeditionAssetStep> Steps=new List<ExpeditionAssetStep>();
-        internal static readonly OpeningPreparation Empty=new OpeningPreparation(0,0,new Dictionary<int,int>());
+        private static readonly OpeningPreparation Empty=new OpeningPreparation(0,0,new Dictionary<int,int>());
         private static string KindValue(IDictionary<string,string> data,string key)=>data.TryGetValue(key,out var value)?value:"";
         internal static string[] Tags(DataConfig data)=>(data.Vars.TryGetValue("Tag",out var tag)?tag:KindValue(data.data,"Tag"))
             .Split(new[]{'|',',','，',' ',';','；'},StringSplitOptions.RemoveEmptyEntries).Distinct(StringComparer.Ordinal).ToArray();
@@ -55,18 +55,12 @@ namespace Aura.Core.Adventure.Modes
             var row=game.GetTable(DataType.Card).GetOneById(id);
             return row!=null&&KindValue(row,"Id")==id&&KindValue(row,"Rarity")!="7"&&!id.StartsWith("*",StringComparison.Ordinal);
         }
-        internal static string[] PackCards(ExpeditionTerm term,bool personal)
-        {
-            if(term.OfferedCards!=null)return FrozenCards(term.OfferedCards,PublishedCard);
-            var game=Singleton<GameConfigManager>.Instance;
-            var ids=game.GetItemsByPack(DataType.Card,term.Definition,!personal).Where(r=>!KindValue(r,"Id").StartsWith("*",StringComparison.Ordinal)&&KindValue(r,"Rarity")!="7").Select(r=>r["Id"]).Distinct().OrderBy(id=>id,StringComparer.Ordinal).ToArray();
-            return ids.Length!=0?ids:FrozenCards(term.Fallbacks,PublishedCard);
-        }
+        internal static string[] PackCards(ExpeditionTerm term)=>FrozenCards(term.OfferedCards??Array.Empty<string>(),PublishedCard);
         internal static bool Available(ExpeditionOffer option,RoleTable role,bool personal)
         {
             foreach(var e in option.Terms)
             {
-                if(e.Kind==ExpeditionEffect.GivePackCard&&(PackCards(e,personal).Length==0||
+                if(e.Kind==ExpeditionEffect.GivePackCard&&(PackCards(e).Length==0||
                     role.cardList.Count>=role.CardTopCount&&role.UnCardList.Count>=role.VarsMap["Wisdom"]/2+2))return false;
                 if((e.Kind==ExpeditionEffect.ChooseRelic||e.Kind==ExpeditionEffect.RemoveCardTag||e.Kind==ExpeditionEffect.EnchantCard)&&!Targets(option,role,personal).Any())return false;
             }
@@ -76,7 +70,7 @@ namespace Aura.Core.Adventure.Modes
             option.Terms.Any(s=>s.Kind==ExpeditionEffect.ChooseRelic||s.Kind==ExpeditionEffect.RemoveCardTag||s.Kind==ExpeditionEffect.EnchantCard)?
                 Targets(option,role,personal).Any(x=>x.Id==target):target.Length==0;
         internal static string DisplayName(string id)=>Singleton<GameConfigManager>.Instance?.GetOneById(id)?.Localize("Name")??id;
-        internal static string Fingerprint(RoleTable role)=>OpeningBaseline.Read(role,Empty).NativeState;
+        internal static string Fingerprint(RoleTable role)=>OpeningBaseline.Read(role).NativeState;
         internal static int MissingFor(RoleTable role,ExpeditionTerm[] terms)=>terms.Sum(e=>
             e.Kind==ExpeditionEffect.LoseEquippedRelic&&role.relicList.Count==0||e.Kind==ExpeditionEffect.MarkRandomCards&&!PhysicalCards(role).Any(c=>!Tags(c).Contains(e.Definition))?e.MissingPressure:0);
         internal static ExpeditionGrant Plan(ExpeditionDecision row,RoleTable role,Func<DataType,string,string> source,IReadOnlyDictionary<string,string>? submittedDraws=null)
@@ -117,7 +111,9 @@ namespace Aura.Core.Adventure.Modes
                     case ExpeditionEffect.GiveCards:
                     case ExpeditionEffect.GivePackCard:
                     case ExpeditionEffect.GiveBlessing:
-                        var pool=term.Kind==ExpeditionEffect.GivePackCard?PackCards(term,submittedDraws==null):Rows(term.Kind==ExpeditionEffect.GiveBlessing?DataType.Bless:DataType.Card,submittedDraws==null)
+                        var pool=term.Kind==ExpeditionEffect.GivePackCard
+                            ?(row.Hazard?NativeModes.CatalogCards(term.Definition,submittedDraws!=null):PackCards(term))
+                            :Rows(term.Kind==ExpeditionEffect.GiveBlessing?DataType.Bless:DataType.Card,submittedDraws==null)
                             .Where(r=>term.Kind==ExpeditionEffect.GiveBlessing||!string.IsNullOrWhiteSpace(KindValue(r,"PackBelong"))&&
                                 !KindValue(r,"Tag").Split('|',',',' ').Intersect(new[]{"Curse","Unusable"}).Any()).Select(r=>r["Id"]).Distinct().OrderBy(id=>id,StringComparer.Ordinal).ToArray();
                         if(pool.Length==0)throw new InvalidOperationException("原玩家的可用奖励池为空，领取资格已保留。");
@@ -128,7 +124,7 @@ namespace Aura.Core.Adventure.Modes
                             if(submittedDraws!=null)
                             {
                                 if(!submittedDraws.TryGetValue(id,out var reported)||!pool.Contains(reported,StringComparer.Ordinal)||
-                                    term.OfferedCards!=null&&reported!=picked)
+                                    term.Kind==ExpeditionEffect.GivePackCard&&!row.Hazard&&reported!=picked)
                                     throw new InvalidOperationException("本人的抽取原件未能匹配本次批准的资源池。");
                                 picked=reported;
                             }

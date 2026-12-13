@@ -123,10 +123,6 @@ namespace Aura.Core.Adventure.Modes
         }
         private bool NeedsOpening(ModePlan mode,RoleTable role)
         {
-            var rules=mode.Spec.Preparation!;
-            if(OpeningBaseline.Flag(role,rules.LegacyComplete))return false;
-            bool partial=OpeningBaseline.Flag(role,rules.LegacyDeck)||OpeningBaseline.Flag(role,rules.LegacyOrigins)||OpeningBaseline.Flag(role,rules.LegacyBlessings);
-            if(partial)return true;
             string right=Entitlement(mode.ModeId,role.Id);
             if(IsRemote)return role.SpecialVarMap.TryGetValue(OpeningRight,out var receipt)&&receipt==right||replicaEntitled;
             return pendingOpeningRoles.Contains(right)||GameSaveManager.GetNowSave()?.GameVars.TryGetValue(OpeningRight+"."+right,out var v)==true&&v=="1";
@@ -167,13 +163,13 @@ namespace Aura.Core.Adventure.Modes
             var order=OriginalOrder(plan.ModeId,role.Id);
             bool inherited=order==null&&(!FirstMap||!NeedsOpening(plan,role));
             var state=order==null?(inherited?OpeningState.Inherited:OpeningState.Editing):order.Committed?OpeningState.Committed:OpeningState.Authorized;
-            var baseline=order?.Before??OpeningBaseline.Read(role,rules);
-            var pool=state==OpeningState.Editing?new OpeningPool(rules,role):null;
+            var baseline=order?.Before??OpeningBaseline.Read(role);
+            var pool=state==OpeningState.Editing?new OpeningPool(rules):null;
             var revision=order?.OriginalRevision??baseline.Revision(Save,plan.ModeId,role.Id,plan.Revision.Value);
             string detail=lastOpeningError.Length>0?lastOpeningError:state==OpeningState.Authorized?"已受理，等待主机核对原生角色。":
                 state==OpeningState.Committed?"角色与原操作已写入主机存档。":inherited?"沿用这份存档中已经开始的角色。":"";
             return Result<OpeningForm>.Success(new OpeningForm(plan.ModeId,Save,role.Id,revision,order?.Intent,detail,rules,state,
-                !baseline.DeckDone&&rules.DeckSize>0,!baseline.OriginsDone&&rules.OriginPoints>0,!baseline.BlessingsDone&&rules.BlessingsPerTier.Count>0,
+                rules.DeckSize>0,rules.OriginPoints>0,rules.BlessingsPerTier.Count>0,
                 order?.OriginalPacks??pool?.Packs??Array.Empty<string>(),pool?.Cards??Array.Empty<OpeningCandidate>(),pool?.Blessings??Array.Empty<OpeningCandidate>(),baseline.Origins()));
         }
         private Result<Unit> ValidateOpening(ScopeRef scope,string member,OpeningDraft draft,out OpeningOrder? approved)
@@ -188,10 +184,10 @@ namespace Aura.Core.Adventure.Modes
             if(prior!=null)return prior.Intent==draft.Intent&&prior.Signature==OpeningOrder.Hash(draft)?Ok():No(CoreErrorCode.Conflict,"此角色的原整备已经受理。");
             if(!FirstMap||!NeedsOpening(mode,role))return No(CoreErrorCode.Conflict,"该角色已离开初始整备窗口。");
             if(!role.IsStarted)return No(CoreErrorCode.StaleRevision,"主机正读取角色，稍后可用原选择再次提交。");
-            var rules=mode.Spec.Preparation!;var before=OpeningBaseline.Read(role,rules);
+            var rules=mode.Spec.Preparation!;var before=OpeningBaseline.Read(role);
             if(before.Revision(Save,draft.Mode,member,mode.Revision.Value)!=draft.Revision)
                 return No(CoreErrorCode.StaleRevision,"主机记录的角色或启用规则已不同，请刷新后确认。");
-            var valid=new OpeningPool(rules,role,member==host.LocalPlayer.Id?null:draft.Packs).Validate(draft,before,rules);
+            var valid=new OpeningPool(rules,member==host.LocalPlayer.Id?null:draft.Packs).Validate(draft,before,rules);
             if(!valid.IsSuccess)return valid;
             approved=OpeningOrder.Authorize(draft,member,before,rules,OpeningSource);return Ok();
         }
@@ -211,7 +207,7 @@ namespace Aura.Core.Adventure.Modes
             if(local==null||mode==null||openingActions==null)return No(CoreErrorCode.ScopeClosed,"本机角色或主机已离开。");
             if(OriginalOrder(mode.ModeId,local.Id)==null)
             {
-                var validation=new OpeningPool(mode.Spec.Preparation!,local).Validate(draft,OpeningBaseline.Read(local,mode.Spec.Preparation!),mode.Spec.Preparation!);
+                var validation=new OpeningPool(mode.Spec.Preparation!).Validate(draft,OpeningBaseline.Read(local),mode.Spec.Preparation!);
                 if(!validation.IsSuccess)return validation;
             }
             var sent=openingActions.SubmitNetworkAction(new NetworkActionRequest<OpeningDraft>("Core/"+OpeningCommand,1,scope,

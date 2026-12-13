@@ -17,9 +17,8 @@ namespace Aura.Core.Api.Combat.Careers
         public WalletDirection Direction {get;}
         public int Numerator {get;}
         public int Denominator {get;}
-        public string? LegacyRemainder {get;}
-        public WalletRebate(string career,string id,string version,WalletDirection direction,int numerator,int denominator,string? legacyRemainder=null)
-            :base(career,id,version){Direction=direction;Numerator=numerator;Denominator=denominator;LegacyRemainder=legacyRemainder;}
+        public WalletRebate(string career,string id,string version,WalletDirection direction,int numerator,int denominator)
+            :base(career,id,version){Direction=direction;Numerator=numerator;Denominator=denominator;}
     }
     /// <summary>Signed gold made up of a fixed part, native wallet fraction and an owned status fraction, less a status balance.
     /// A missing source card selects the original player's completed draw phase.</summary>

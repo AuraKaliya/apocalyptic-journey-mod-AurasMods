@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
 using Aura.Core.Api.Companions;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Operations;
@@ -14,8 +13,8 @@ internal sealed partial class FamiliarSelectionService
 {
     private IViewApi? rosterViews;private ViewRegistration? rosterPanel;
     private (ScopeRef Scope,string Owner,string Profile,string Plan)? openedTraining;
-    private string selectedBody="",enteredName="",legacyJson="",rosterMessage="",confirmation="",choice="";
-    private Revision displayed;private bool importing;
+    private string selectedBody="",enteredName="",rosterMessage="",confirmation="",choice="";
+    private Revision displayed;
     internal void ConfigureTrainingView(IViewApi views)
     {
         rosterViews=views;
@@ -33,7 +32,7 @@ internal sealed partial class FamiliarSelectionService
             if(!roster.IsSuccess||!roster.Value.Members.Any(m=>m.Partner==partner))
                 return TrainingFail<Unit>(CoreErrorCode.StaleRevision,"原使魔已不在名录中。");
         }
-        openedTraining=(scope,owner.LocalPlayer.Id,profile,plan);selectedBody=partner;enteredName="";choice="";confirmation="";legacyJson="";rosterMessage="";importing=false;
+        openedTraining=(scope,owner.LocalPlayer.Id,profile,plan);selectedBody=partner;enteredName="";choice="";confirmation="";rosterMessage="";
         return rosterViews!.Refresh(rosterPanel);
     }
     private bool ValidWindow()=>openedTraining.HasValue&&host.HasLocalPlayer&&host.LocalPlayer.Id==openedTraining.Value.Owner&&OwnProfile==openedTraining.Value.Profile&&scopes.IsLive(openedTraining.Value.Scope);
@@ -67,13 +66,6 @@ internal sealed partial class FamiliarSelectionService
                 if(frozen.IsSuccess)rows.Add(Label("Run","本局出发时　"+frozen.Value.Name+"　等级 "+frozen.Value.Level+"　资质 "+frozen.Value.Aptitude));
             }
         }
-        if(importing)
-        {
-            rows.Add(Label("LegacyLabel","粘贴属于本人的旧使魔 JSON，导入会保留原件与已存在的培养进度。"));
-            rows.Add(new ViewComponent("LegacyJson",ComponentKind.Input,legacyJson,accessibleName:"本人旧使魔 JSON 正文"));
-            rows.Add(Button("Import",confirmation=="import"?"确认导入本人的原件":"核对并导入",legacyJson.Length>0));
-        }
-        else rows.Add(Button("ShowImport","导入本人旧档"));
         if(rosterMessage!="")rows.Add(Label("Result",rosterMessage));
         return new ViewComponent("Roster",ComponentKind.Column,children:new[]{new ViewComponent("Rows",ComponentKind.Scroll,children:rows),Button("Close","关闭")});
     }
@@ -83,8 +75,6 @@ internal sealed partial class FamiliarSelectionService
         var view=openedTraining!.Value;var api=BindTraining(host);var key=action.Key;var state=Trained();
         if(key=="Close")openedTraining=null;
         else if(key=="Name"){enteredName=action.Value??"";confirmation="";return Trained();}
-        else if(key=="LegacyJson"){legacyJson=action.Value??"";confirmation="";return Trained();}
-        else if(key=="ShowImport"){importing=true;confirmation="";}
         else if(key=="Prev"||key=="Next")
         {
             var read=api.GetOwnRoster(view.Scope,view.Plan);if(!read.IsSuccess)return Result<Unit>.Failure(read.Error);
@@ -98,11 +88,9 @@ internal sealed partial class FamiliarSelectionService
             if(key.StartsWith("Pick.",StringComparison.Ordinal))state=api.ChooseBlessing(view.Scope,view.Plan,selectedBody,choice,key.Substring(5),displayed,intent);
             else if(key=="Rename")state=api.Rename(view.Scope,view.Plan,selectedBody,enteredName,displayed,intent);
             else if(key=="Rebirth"&&confirmation=="rebirth")state=api.Rebirth(view.Scope,view.Plan,selectedBody,displayed,intent);
-            else if(key=="Import"&&confirmation=="import")state=api.ImportOwnLegacy(view.Scope,view.Plan,Encoding.UTF8.GetBytes(legacyJson),displayed,intent);
-            else if(key=="Import"||key=="Rebirth"){confirmation=key=="Import"?"import":"rebirth";return rosterViews!.Refresh(rosterPanel!);}
+            else if(key=="Rebirth"){confirmation="rebirth";return rosterViews!.Refresh(rosterPanel!);}
             else return TrainingFail<Unit>(CoreErrorCode.InvalidInput,"未知使魔管理操作。");
             confirmation="";rosterMessage=state.IsSuccess?"本人培养记录已保存。":state.Error.Message;
-            if(state.IsSuccess&&key=="Import"){importing=false;legacyJson="";}
         }
         return rosterViews!.Refresh(rosterPanel!);
     }

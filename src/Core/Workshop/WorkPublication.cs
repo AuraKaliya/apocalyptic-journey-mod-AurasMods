@@ -13,6 +13,7 @@ namespace Aura.Core.Workshop
 {
     internal sealed class WorkPublication
     {
+        internal const int Schema = 4;
         internal readonly PublishedResource Item;
         internal readonly byte[] Bytes;
         internal readonly WorkRelease Release;
@@ -35,7 +36,7 @@ namespace Aura.Core.Workshop
             if (program.Diagnostics.Count > 0) return Invalid(program.Diagnostics[0]);
             var envelope = new JObject
             {
-                ["schema"] = saved.Content.Burnout||saved.Content.Retain||saved.Content.Note.Length>0 ? 4 : saved.Content.Blueprint != null ? 3 : saved.Content.Nodes.Any(n => n.Trigger != WorkTrigger.Use) ? 2 : 1,
+                ["schema"] = Schema,
                 ["provider"] = saved.Resource.Provider.Value, ["id"] = saved.Resource.LocalId,
                 ["kind"] = saved.Kind.ToString(), ["version"] = version.ToString(), ["content"] = WorkFormat.WriteContent(saved.Content, true, true),
                 ["schemes"] = new JObject(schemes.Select(p => new JProperty(p.Key, p.Value)))
@@ -60,7 +61,7 @@ namespace Aura.Core.Workshop
                 throw new InvalidDataException("作品的发布身份、同步策略或内容摘要不一致。");
             var data = WorkFormat.Decode(bytes);
             int schema = WorkFormat.Integer(data, "schema");
-            if (schema is not (1 or 2 or 3 or 4))
+            if (schema != Schema)
                 return Result<WorkPublication>.Failure(CoreErrorCode.UnsupportedVersion, "无法解析该作品的结构 " + item.Identity);
             var kind = WorkFormat.EnumValue<WorkKind>(data, "kind");
             if (WorkFormat.RequiredText(data, "provider") != item.Identity.Id.Provider.Value ||
@@ -97,9 +98,7 @@ namespace Aura.Core.Workshop
 
         internal static void ValidateShape(int schema,WorkContent content,JObject data)
         {
-            if (schema<4 && ((schema==3)!=(content.Blueprint!=null)||content.Burnout||content.Retain||content.Note.Length!=0||content.ImportReview.Count>0))
-                throw new InvalidDataException("发行格式与节点图或原卡元数据不一致。");
-            if (schema==1&&content.Nodes.Any(n=>n.Trigger!=WorkTrigger.Use))throw new InvalidDataException("作品的触发入口超出该格式版本。");
+            if (schema != Schema) throw new InvalidDataException("不支持此作品格式版本。");
             if(content.Blueprint!=null&&data["statusSources"] is not JObject)throw new InvalidDataException("蓝图缺少当时发布的状态来源清单。");
             if(data["schemes"]!=null&&data["schemes"] is not JObject)throw new InvalidDataException("具名方案清单损坏。");
         }

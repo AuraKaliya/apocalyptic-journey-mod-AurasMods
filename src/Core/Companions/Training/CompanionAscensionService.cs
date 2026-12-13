@@ -34,26 +34,18 @@ internal sealed partial class CompanionProjectionService
     }
     private static string RankPolicyTerm(CompanionAscensionPolicy rule)=>Hash(string.Join("/",rule.Thresholds),string.Join("/",rule.PointBudgets),
         Invariant(rule.PerOriginLimit),Invariant(rule.StatPercentPerRank));
-    private static bool OriginalLocked(JObject row)=>(bool?)row["locked"]??(bool?)row["legacyInstance"]?["Metadata"]?["Locked"]??false;
+    private static bool OriginalLocked(JObject row)=>(bool?)row["locked"]??false;
     private static AscensionData OriginalAscension(JObject row,CompanionAscensionPolicy rule)
     {
-        var active=row["ascension"];var old=row["legacyInstance"]?["Ascension"];
-        var data=active??old;if(data==null)return new AscensionData();
+        var data=row["ascension"];
+        if(data==null)return new AscensionData();
         if(data is not JObject stored)throw new InvalidDataException("个体原归元记录结构损坏。");
-        if(active!=null&&((int?)stored["schema"]!=1||(string?)stored["policy"]!=RankPolicyTerm(rule)))throw new InvalidDataException("原归元规则版本与当前声明不一致。");
-        int value=(int?)stored[active==null?"GuiyuanValue":"value"]??0;
-        if(active==null)value=Math.Max(0,Math.Min(rule.Thresholds.Last(),value));
-        var o=stored[active==null?"Allocations":"origins"];
+        if((int?)stored["schema"]!=1||(string?)stored["policy"]!=RankPolicyTerm(rule))throw new InvalidDataException("原归元规则版本与当前声明不一致。");
+        int value=(int?)stored["value"]??0;
+        var o=stored["origins"];
         if(o!=null&&o is not JObject)throw new InvalidDataException("原本源分配必须是对象。");
         int Number(string name)=>(int?)o?[name]??0;
-        var vals=new[]{Number("Magic"),Number("Spirit"),Number("Luck"),Number("Perception")};
-        if(active==null)
-        {
-            for(int i=0;i<4;i++)vals[i]=Math.Max(0,Math.Min(rule.PerOriginLimit,vals[i]));
-            int over=Math.Max(0,vals.Sum()-Budget(rule,value));
-            foreach(int index in new[]{2,1,3,0}){int decrease=Math.Min(over,vals[index]);vals[index]-=decrease;over-=decrease;}
-        }
-        var allocation=new CompanionOrigins(vals[0],vals[1],vals[2],vals[3]);
+        var allocation=new CompanionOrigins(Number("Magic"),Number("Spirit"),Number("Luck"),Number("Perception"));
         if(!ValidAllocation(rule,value,allocation))throw new InvalidDataException("原归元值或分配超出已登记的界限。");
         return new AscensionData{Value=value,Allocation=allocation};
     }
@@ -79,24 +71,9 @@ internal sealed partial class CompanionProjectionService
             string enemy=(string)row["species"]!,capture=(string)row["capture"]!;
             if(attempts[capture] is not JObject receipt||(string?)receipt["id"]!=id||(string?)receipt["species"]!=enemy||
                 (string?)receipt["state"]!=nameof(CaptureFileState.Owned))
-                return Fail<string>(CoreErrorCode.NeedsReconciliation,"个体与原捕获或导入回执不一致。");
+                return Fail<string>(CoreErrorCode.NeedsReconciliation,"个体与原收藏回执不一致。");
             var form=row["originalForm"] as JObject;
             string variant=(string?)form?["variant"]??enemy;
-            if(row["legacyInstance"]!=null)
-            {
-                var identity=row["legacyInstance"]?["Identity"];
-                var source=row["legacyInstance"]?["Source"]?["Capture"];
-                string? uid=(string?)identity?["SpiritUid"],species=(string?)identity?["SpeciesId"];
-                string? sourceProvider=(string?)source?["SourceModId"];
-                if(string.IsNullOrWhiteSpace(sourceProvider))sourceProvider=enemy.StartsWith("enemy_",StringComparison.Ordinal)?"BaseGame":enemy.Split('_')[0];
-                if(string.Equals(sourceProvider,"base-game",StringComparison.OrdinalIgnoreCase))sourceProvider="BaseGame";
-                var originalVariant=(string?)source?["VariantId"];
-                if(!Named(uid)||!Named(species)||capture!="import/"+Hash(uid!)||(string?)row["legacyUid"]!=uid||form==null||
-                    (string?)source?["EnemyId"]!=enemy||(string.IsNullOrWhiteSpace(originalVariant)?enemy:originalVariant)!=variant||
-                    (string?)form["source"]!=sourceProvider)
-                    return Fail<string>(CoreErrorCode.NeedsReconciliation,"旧个体的原 UID、种族、原敌形态与已接收的原档不一致。");
-                return Result<string>.Success(species!);
-            }
             if(row["birth"]!=null)
             {
                 if(row["birth"] is not JObject birth||(string?)birth["definition"]!=enemy||!Named((string?)birth["species"])||

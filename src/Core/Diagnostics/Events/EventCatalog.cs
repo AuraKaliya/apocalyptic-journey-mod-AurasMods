@@ -102,7 +102,7 @@ internal static class EventCatalog
         Define("Core.Combat.Career", LogCategory.Business, Severity.Debug,
             "career.benefit-cancelled", "career.benefit-committed", "career.card-replacement-retry",
             "career.choice-cancelled", "career.continuation-applied", "career.continuation-pending",
-            "career.counter-migrated", "career.dividend-shield", "career.draw-abandoned",
+            "career.dividend-shield", "career.draw-abandoned",
             "career.equipment-opening-field", "career.equipment-origin-applied", "career.field-applied",
             "career.field-cancelled", "career.field-skill", "career.form-payment", "career.form-rejected",
             "career.form-release-before-reset", "career.hand-choice-rejected", "career.native-die",
@@ -122,7 +122,7 @@ internal static class EventCatalog
             "career.trade-needs-reconciliation", "career.world-effect-failed");
         Define("Core.Combat.Career", LogCategory.Business, Severity.Warning,
             "career.authority-unavailable", "career.benefit-unavailable", "career.card-tags-unavailable",
-            "career.continuation-expired", "career.continuation-uncertain", "career.counter-unreadable",
+            "career.continuation-expired", "career.continuation-uncertain",
             "career.dividend-input-unavailable", "career.dividend-unresolved", "career.draw-receipt-unavailable",
             "career.equipment-acquisition-unresolved", "career.field-original-targets-unavailable",
             "career.field-original-unavailable", "career.owner-observation-refused",
@@ -341,10 +341,9 @@ internal static class EventCatalog
         Define("Core.Registration", LogCategory.Registration, Severity.Warning,
             "registration.conflict");
         Define("Core.Replay", LogCategory.Business, Severity.Debug,
-            "replay.export-end", "replay.export-start", "replay.v17-movie-open", "replay.v17-open", "replay.v17-render");
+            "replay.export-end", "replay.export-start", "replay.scene-render");
         Define("Core.Replay", LogCategory.Business, Severity.Error,
-            "replay.audio-failed", "replay.listener-failed", "replay.render-failed", "replay.v17-listener-failed",
-            "replay.v17-read-failed", "replay.v17-render-failed");
+            "replay.audio-failed", "replay.listener-failed", "replay.render-failed", "replay.scene-render-failed");
         Define("Core.Rewards", LogCategory.Business, Severity.Error,
             "prize.listener-failed");
         Define("Core.Rewards", LogCategory.Business, Severity.Warning,
@@ -412,7 +411,7 @@ internal static class EventCatalog
             "work.blueprint-cleanup", "work.blueprint-effect", "work.blueprint-interrupted", "work.card-moved",
             "work.delivery-send", "work.projection-rejected", "work.published", "work.withdraw-pending");
         Define("Core.Workshop", LogCategory.Business, Severity.Error,
-            "work.legacy-editor-listener-failed", "work.observer-failed", "work.picker-callback-failed");
+            "work.observer-failed", "work.picker-callback-failed");
         Define("Core.Workshop", LogCategory.Business, Severity.Warning,
             "work.admission-unresolved", "work.choice-incomplete", "work.emoji-skipped", "work.emoji-unavailable",
             "work.history-unavailable", "work.index-entry-unavailable", "work.index-unavailable",

@@ -12,13 +12,11 @@ public sealed class BoundaryDifficulty
     public string CardTag {get;}
     public int Cards {get;}
     public int EnemyHealthPercent {get;}
-    public string? LegacyCompleted {get;}
-    public string? LegacyCombatStacks {get;}
     public BoundaryDifficulty(string localId,string version,string nativeDifficulty,int everyLevels,string cardTag,int cards,
-        int enemyHealthPercent,string? legacyCompleted=null,string? legacyCombatStacks=null)
+        int enemyHealthPercent)
     {
         LocalId=localId;Version=version;NativeDifficulty=nativeDifficulty;EveryLevels=everyLevels;CardTag=cardTag;Cards=cards;
-        EnemyHealthPercent=enemyHealthPercent;LegacyCompleted=legacyCompleted;LegacyCombatStacks=legacyCombatStacks;
+        EnemyHealthPercent=enemyHealthPercent;
     }
 }
 

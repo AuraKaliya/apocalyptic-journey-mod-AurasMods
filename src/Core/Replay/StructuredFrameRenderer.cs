@@ -3,8 +3,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Aura.Core.Api.Records;
-using Aura.Core.Replay.LegacyV17.Contract;
-using Aura.Core.Replay.LegacyV17.Native;
+using Aura.Core.Replay.Contract;
+using Aura.Core.Replay.Native;
 using UnityEngine;
 
 namespace Aura.Core.Replay;
@@ -16,7 +16,7 @@ internal sealed class StructuredFrameRenderer : IDisposable
     private readonly int width,height;
     private StructuredTrack.Take? take;
     private RenderTexture? target;
-    private ReplayBattleSceneRuntimeV17? world;
+    private ReplayBattleSceneRuntime? world;
     private ReplayNotation? notes;
     private ReplayPickups? pickups;
     private ReplayAim? aim;
@@ -24,7 +24,7 @@ internal sealed class StructuredFrameRenderer : IDisposable
     private Color32[]? bars;
     private int lastLayout=-1;
     private long lastTicks=-1,lastSequence=-1;
-    private ReplayVisibleStateV17? visible;
+    private ReplayVisibleState? visible;
     private readonly Dictionary<string,long> durations=new(StringComparer.Ordinal);
     internal StructuredFrameRenderer(StructuredTrack source,int width,int height)
     {
@@ -45,7 +45,7 @@ internal sealed class StructuredFrameRenderer : IDisposable
         try
         {
             StructuredArt.Active=art;
-            world=new ReplayBattleSceneRuntimeV17(new ReplayDocumentV17{Presentation=selected.Catalog},true,target);
+            world=new ReplayBattleSceneRuntime(selected.Catalog,true,target);
         }
         finally{StructuredArt.Active=previous;}
         take=selected;
@@ -53,10 +53,10 @@ internal sealed class StructuredFrameRenderer : IDisposable
         if(take.Pickups.Length>0)pickups=new ReplayPickups(source,take,world.HudCanvas);
         if(take.Notes.Length>0)notes=new ReplayNotation(source,take,world.HudCanvas,w,h);
     }
-    internal static ReplayVisibleStateV17 State(StructuredTrack.Take take,int index,ReplayFrame picture)
+    internal static ReplayVisibleState State(StructuredTrack.Take take,int index,ReplayFrame picture)
     {
         var local=take.Layouts[index].Data;
-        var state=ReplayStateReducerV17.Normalize(local.State!);
+        var state=ReplayStateReducer.Normalize(local.State!);
         var units=picture.Units.ToDictionary(x=>x.Id,StringComparer.Ordinal);
         foreach(var actor in state.Entities)
         {
@@ -75,16 +75,16 @@ internal sealed class StructuredFrameRenderer : IDisposable
                 int level=unit.Buffs.FirstOrDefault(b=>b.Id==id)?.Level??0;
                 var old=actor.Buffs.FirstOrDefault(x=>x.DescriptorId==descriptor.DescriptorId);
                 if(old!=null){if(level<=0)actor.Buffs.Remove(old);else old.Level=level;}
-                else if(level>0)actor.Buffs.Add(new ReplayBuffStateV17{DescriptorId=descriptor.DescriptorId,InstanceId=actor.EntityId+"|"+id,Level=level});
+                else if(level>0)actor.Buffs.Add(new ReplayBuffState{DescriptorId=descriptor.DescriptorId,InstanceId=actor.EntityId+"|"+id,Level=level});
             }
         }
         state.Entities.RemoveAll(actor=>!actor.IsPresent||picture.Fact.Kind==RecordEventKind.UnitRetired&&
             picture.Fact.FinalDefeat==true&&actor.EntityId==picture.Fact.After?.Id);
         return state;
     }
-    private ReplayJournalEventV17 Timed(ReplayJournalEventV17 cue)
+    private ReplayJournalEvent Timed(ReplayJournalEvent cue)
     {
-        if(cue.EventType!=ReplayEventTypesV17.EffectPresented)return cue;
+        if(cue.EventType!=ReplayEventTypes.EffectPresented)return cue;
         var key=cue.Presentation!.EffectDescriptorId;
         if(!durations.TryGetValue(key,out var duration))
         {
@@ -92,7 +92,7 @@ internal sealed class StructuredFrameRenderer : IDisposable
             duration=ReplayNativeEffectCompatibilityApi.Resolve(effect.ResourcePath).Select(x=>x.DurationMicroseconds).DefaultIfEmpty(120000).Max();
             durations[key]=duration;
         }
-        var clone=ReplayFastCloneV17.Event(cue);
+        var clone=ReplayFastClone.Event(cue);
         clone.Presentation!.DurationTicks=duration;
         return clone;
     }
@@ -103,7 +103,7 @@ internal sealed class StructuredFrameRenderer : IDisposable
         var scene=world!;
         var previous=RenderTexture.active;
         var previousArt=StructuredArt.Active;
-        long ticks=checked(picture.PresentationMilliseconds*(ReplayProtocolV17.TimebaseTicksPerSecond/1000));
+        long ticks=checked(picture.PresentationMilliseconds*(ReplayProtocol.TimebaseTicksPerSecond/1000));
         try
         {
             StructuredArt.Active=art;
@@ -111,7 +111,7 @@ internal sealed class StructuredFrameRenderer : IDisposable
             scene.SetWorldActive(true);
             bool restore=index!=lastLayout||lastTicks>ticks||lastSequence>picture.Sequence||ticks-lastTicks>500_000;
             if(restore||lastSequence!=picture.Sequence)visible=State(selected,index,picture);
-            bool Eligible(ReplayJournalEventV17 e)=>e.TimeTicks<=ticks&&e.Presentation!.TruthEventSequence<=picture.Sequence&&
+            bool Eligible(ReplayJournalEvent e)=>e.TimeTicks<=ticks&&e.Presentation!.TruthEventSequence<=picture.Sequence&&
                 e.Presentation.TruthEventSequence>=span.FirstSequence&&e.TimeTicks>=span.StartMilliseconds*1000;
             if(restore)
             {

@@ -22,8 +22,6 @@ namespace Aura.Core.Companions.Collection
             if(runs[save]==null)
             {
                 var initial=(JArray)standard.DeepClone();
-                if(body["development"]?["party"] is JObject selections&&selections.Property(save)==null&&
-                    (string?)body["defaultActive"] is string first&&initial.Values<string>().Contains(first,StringComparer.Ordinal))selections[save]=first;
                 if((string?)body["development"]?["party"]?[save] is string previous&&body["individuals"]?[previous] is JObject old&&((bool?)old["settled"]??true))
                     Add(initial,previous);
                 runs[save]=initial;

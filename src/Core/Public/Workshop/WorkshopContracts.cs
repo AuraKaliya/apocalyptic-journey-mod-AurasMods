@@ -33,7 +33,7 @@ namespace Aura.Core.Api.Workshop
     {
         public string Id { get; set; } = "";
         public WorkNodeKind Kind { get; set; }
-        /// <summary>Applies to an entry node. Historical entries run when the card is used.</summary>
+        /// <summary>Applies to an entry node. The default trigger is use.</summary>
         public WorkTrigger Trigger { get; set; } = WorkTrigger.Use;
         public SimulationTarget Target { get; set; } = SimulationTarget.Selected;
         public int Amount { get; set; } = 1;
@@ -57,14 +57,13 @@ namespace Aura.Core.Api.Workshop
         public string GameIcon { get; set; } = "Icon/Card/卡面占位";
         public int Cost { get; set; } = 1;
         public int Rarity { get; set; } = 1;
-        /// <summary>Use the native card disposition and round retention tags. Missing legacy fields default to false.</summary>
+        /// <summary>Use the native card disposition and round retention tags.</summary>
         public bool Burnout { get; set; }
         public bool Retain { get; set; }
         public string Note { get; set; } = "";
         public List<string> ImportReview { get; set; } = new List<string>();
         /// <summary>Private references retained for author review. Only active dependencies and art enter a release.</summary>
         public List<OriginalWorkReference> OriginalReferences { get; set; } = new List<OriginalWorkReference>();
-        public PixelArt? InactiveCanvas { get; set; }
         public List<WorkNode> Nodes { get; set; } = new List<WorkNode>();
         public List<WorkEdge> Edges { get; set; } = new List<WorkEdge>();
         /// <summary>A typed blueprint has its own nodes and ports. Clear the simple Nodes and Edges collections when adopting one.</summary>

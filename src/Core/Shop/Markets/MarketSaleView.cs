@@ -15,11 +15,30 @@ internal sealed partial class PersonalMarketService
 {
     private int salePage;
     private string selectedSale="";
+    internal static bool BlockUnavailableSale(MarketPage page,MarketPage.Lot lot,string? issue,bool canUnequip)
+    {
+        if(issue==null)return false;
+        if(lot.Name.Length==0)lot.Name="物品暂不可用";
+        lot.Description=issue;
+        lot.Price=page.Command("SaleBlocked"+page.Backpack.Count,"不可出售",false,issue);
+        if(canUnequip)lot.Unequip=page.Command("SaleBlockedUnequip"+page.Backpack.Count,"不可卸下",false,issue);
+        return true;
+    }
     private void ShowSales(Visit visit,Offer offer,MarketPage page)
     {
         var policy=Buyback(offer.Catalog.Key);
-        var view=NetworkServer.active&&WalletNative.CurrentSave() is SaveInfo save?LatestSale(save,visit.Player):receivedSale;
-        var status=view!=null&&CurrentSale(view)?view.Sale:null;
+        MarketSale? status=null;
+        try
+        {
+            var view=NetworkServer.active&&WalletNative.CurrentSave() is SaveInfo save?LatestSale(save,visit.Player):receivedSale;
+            if(view!=null&&CurrentSale(view))status=view.Sale;
+        }
+        catch(InvalidDataException error)
+        {
+            Log(error);
+            page.Busy=true;
+            page.Status="正在核对交易，已保留原单。";
+        }
         if(status!=null)
         {
             bool pending=status.State!="Completed"&&status.State!="Cancelled";
@@ -35,7 +54,7 @@ internal sealed partial class PersonalMarketService
         if(policy==null||RoleTable.Instance is not RoleTable role||role.Id!=visit.Player)return;
         page.HasBackpack=true;
         var items=MarketSale.Collections.SelectMany(location=>MarketSale.Collection(role,location)
-            .Where(c=>c!=null&&(c.Type!=DataType.Card||!RetiredCard(MarketCatalog.Read(c.data,"Id"))))
+            .Where(c=>c!=null)
             .Select(c=>(Location:location,Item:c))).ToArray();
         page.PackTotal=MarketPage.PageCount(items.Length,MarketPage.BackpackSize);
         salePage=Math.Clamp(salePage,0,page.PackTotal-1);page.PackNumber=salePage+1;
@@ -43,13 +62,16 @@ internal sealed partial class PersonalMarketService
         if(salePage+1<page.PackTotal)page.NextPack=page.Command("SaleNext"+visit.Lease,"下一页");
         foreach(var item in items.Skip(salePage*MarketPage.BackpackSize).Take(MarketPage.BackpackSize))
         {
-            var lot=Lot(item.Item.Type,MarketCatalog.Read(item.Item.data,"Id"),item.Item);
+            var definition=MarketCatalog.Read(item.Item.data,"Id");
+            var lot=string.IsNullOrWhiteSpace(definition)?new MarketPage.Lot():Lot(item.Item.Type,definition,item.Item);
             lot.Location=item.Location switch{"cardList"=>"主牌组","UnCardList"=>"备用牌","relicList"=>"已装备遗物",_=>"备用遗物"};
+            page.Backpack.Add(lot);
+            bool canUnequip=policy.AllowUnequip&&item.Location=="relicList";
+            if(BlockUnavailableSale(page,lot,MarketSale.SourceIssue(role,item.Item),canUnequip))continue;
             if(role.enchasedDict.TryGetValue(item.Item.InstanceID,out var enchant)&&enchant!=null)
                 lot.Name+=" · "+Title(DataType.EnchTag,MarketCatalog.Read(enchant.data,"Id"));
-            page.Backpack.Add(lot);
             lot.Price=Quote(item.Item.Type==DataType.Card?"sell-card":"sell-relic");
-            if(policy.AllowUnequip&&item.Location=="relicList")lot.Unequip=Quote("unequip");
+            if(canUnequip)lot.Unequip=Quote("unequip");
             ViewComponent Quote(string kind)
             {
                 try

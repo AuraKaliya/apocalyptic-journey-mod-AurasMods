@@ -118,31 +118,9 @@ internal sealed partial class OrdinaryStartPanel
     private OrdinaryStartValidation Validate(StartProfile model,IReadOnlyDictionary<StartSlot,IReadOnlyList<OpeningCandidate>> choices)=>
         OrdinaryStartValidation.Check(model,choices,options.Equipment,options.Random);
 
-    // The old Active is a read-only migration source. No new file is written on a transient catalog failure.
-    private Result<StartWorkspace> ReadWorkspace()
-    {
-        var data=active.Load();
-        if(!data.IsSuccess||!data.Value.Legacy)return data;
-        var state=data.Value;
-        bool apply=false;
-        if(state.Pending)
-        {
-            var choices=setup.ReadCatalog();
-            var features=tools.StartOptions(runtime);
-            if(!choices.IsSuccess||!features.IsSuccess)return data;
-            options=features.Value;
-            RefreshLabels(state.Draft,choices.Value);
-            if(state.Draft.Problems!.Values.Any(reason=>reason.StartsWith("暂时",StringComparison.Ordinal)))return data;
-            apply=!Validate(state.Draft,choices.Value).Blocked;
-        }
-        var next=state.Update(state.Draft,apply,false);
-        var stored=active.Save(runtime,next);
-        if(!stored.IsSuccess)return Result<StartWorkspace>.Failure(stored.Error);
-        return Result<StartWorkspace>.Success(next);
-    }
     private Result<Unit> PrepareProfile()
     {
-        var state=ReadWorkspace();
+        var state=active.Load();
         return state.IsSuccess?Ok():Result<Unit>.Failure(state.Error);
     }
     private Result<ConfiguredOpening?> ReadOwnProfile()
@@ -150,8 +128,6 @@ internal sealed partial class OrdinaryStartPanel
         var data=active.Load();
         if(!data.IsSuccess)return Result<ConfiguredOpening?>.Failure(data.Error);
         var state=data.Value;
-        if(state.Pending)return Result<ConfiguredOpening?>.Failure(CoreErrorCode.NeedsReconciliation,
-            "旧开局方案尚未通过核对，原件已保留。请编辑草稿并应用，或停用方案。");
         var model=state.Applied;
         if(!model.Enabled)return Result<ConfiguredOpening?>.Success(null);
         var choices=setup.ReadCatalog();

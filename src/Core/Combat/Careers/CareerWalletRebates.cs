@@ -65,7 +65,7 @@ namespace Aura.Core.Combat.Careers
                 var rule=(WalletRebate)entry.Rule;
                 string key="Aura.Wallet.Rebate/"+entry.Provider+"/"+rule.LocalId;
                 int rem=0;
-                if(__instance.SpecialVarMap.TryGetValue(key,out var value)||rule.LegacyRemainder!=null&&__instance.SpecialVarMap.TryGetValue(rule.LegacyRemainder,out value))
+                if(__instance.SpecialVarMap.TryGetValue(key,out var value))
                 {
                     if(!int.TryParse(value,NumberStyles.None,CultureInfo.InvariantCulture,out rem)||rem<0||rem>=rule.Denominator)
                     {Diag.For(h.log, "wallet.rebate-declined")?.Write(("declaration", rule.LocalId), ("reason", "invalid-remainder"));continue;}

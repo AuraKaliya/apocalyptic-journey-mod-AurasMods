@@ -8,7 +8,6 @@ using Aura.Core.Api.Operations;
 using Aura.Core.Hosting.Modules;
 using Aura.Core.State.Files;
 using Aura.Core.State.Transactions;
-using Aura.Foundation.Storage;
 using Data.Save;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -376,11 +375,5 @@ internal sealed partial class FamiliarSelectionService
                 FamiliarTrainingStore.Remember(doc,b,r);
                 b.Rebirth=checked(b.Rebirth+1);b.Aptitude=TrainingCatalog.Aptitude(b.Partner,b.Rebirth);b.Level=1;b.Experience=0;b.Growth.Clear();b.Final="";b.Roll=0;b.At=0;b.Options.Clear();
                 FamiliarTrainingStore.Put(doc,b);});
-        public Result<Unit> ImportOwnLegacy(ScopeRef scope,string plan,byte[] original,Revision expected,string intent)
-        {
-            if(original==null||original.Length==0||original.Length>2*1024*1024)return TrainingFail<Unit>(CoreErrorCode.InvalidInput,"缺少本人明确选择的旧培养文件。");
-            string source=AtomicFileStore.Digest(original);
-            return Edit(scope,plan,intent,expected,new[]{"legacy",source},(doc,c)=>ImportRoster(doc,c,original,source));
-        }
     }
 }

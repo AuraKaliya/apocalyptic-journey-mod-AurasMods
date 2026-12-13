@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text;
 using Aura.Core.Api.Content;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Operations;
@@ -43,7 +42,7 @@ internal sealed partial class WorkshopService
         private bool Current(WorkImportFile? selected)=>selected?.Original is SourceFile original&&ReferenceEquals(original.Binding,this)&&
             access.HasLocalPlayer&&access.LocalPlayer.Equals(original.Player)&&owner.exchangeGeneration==original.Generation&&original.Digest==selected.Sha256;
         public Result<IDisposable> ChooseWorkFile(Action<Result<WorkImportFile>> completed)=>
-            Pick("打开作品或旧设计稿库","作品 JSON\0*.json\0\0","",()=>access.HasLocalPlayer?Result<Unit>.Success(Unit.Value):
+            Pick("打开工坊作品","作品 JSON\0*.json\0\0","",()=>access.HasLocalPlayer?Result<Unit>.Success(Unit.Value):
                 Result<Unit>.Failure(CoreErrorCode.NotAuthorized,"需要本机作者档案。"),path=>{using var input=File.OpenRead(path);return Inspect(input);},completed);
         public Result<WorkImportFile> InspectWorkFile(byte[] original)=>Run(true,()=>
         {
@@ -70,7 +69,7 @@ internal sealed partial class WorkshopService
             using var input=WorkshopExchangeFiles.Read(owner.importRoot,access.Provider.Value,access.LocalPlayer.Id,selected.Sha256);
             var entries=Parse(input,index);
             if(index>=entries.Count||entries[index].Reason.Length>0||entries[index].Body is not WorkContent body)
-                return Result<WorkDraft>.Failure(CoreErrorCode.InvalidInput,index<entries.Count?entries[index].Reason:"原库槽位已经变化。");
+                return Result<WorkDraft>.Failure(CoreErrorCode.InvalidInput,index<entries.Count?entries[index].Reason:"所选作品已经变化。");
             var entry=entries[index];var id=WorkFormat.Id(access.Provider,access.LocalPlayer,entry.Kind,localId);
             var proof=new JObject{["sha256"]=selected.Sha256,["index"]=index,["sourceId"]=entry.Id,
                 ["sourceRelease"]=entry.Reference is PublishedResourceRef release?WorkFormat.Reference(release):null};
@@ -141,52 +140,7 @@ internal sealed partial class WorkshopService
     }
     private static List<Entry> Parse(Stream input,int keep)
     {
-        var entries=new List<Entry>();
-        void Add(int i,JToken? token,string? error=null)
-        {
-            if(i!=entries.Count)throw new InvalidDataException("作品文件含多个库清单。");
-            var entry=new Entry();
-            if (keep >= 0 && i != keep)
-            {
-                entries.Add(entry);
-                return;
-            }
-            try
-            {
-                if(token is not JObject row)throw new InvalidDataException(error??"原作品行损坏。");
-                entry.Name=row["Name"]?.Type==JTokenType.String?Brief(row.Value<string>("Name")!,100):"";
-                string authored=row["Id"]?.Type==JTokenType.String?row.Value<string>("Id")!:"";
-                if(!BlueprintPalette.Identifier(authored))throw new InvalidDataException("作品缺少合法的旧身份或 ID 超过 100 个字符。");
-                entry.Id=authored;
-                if(Encoding.UTF8.GetByteCount(row.ToString(Formatting.None))>WorkshopExchangeFiles.SingleLimit)
-                    throw new InvalidDataException("单个旧作品超过 12 MiB。");
-                var body=LegacyWorkshopBlueprint.ReadDocument(row);
-                WorkFormat.Encode(WorkFormat.WriteContent(body));
-                entry.Name=Brief(body.Name,100);if(i==keep)entry.Body=body;
-            }
-            catch(Exception e)when(InvalidDocument(e)){entry.Reason=Brief(e.GetBaseException().Message,384);}
-            entries.Add(entry);
-        }
-        JObject outer=new WorkFileReader(input,Add,keep).Read();
-        if(outer["data"] is JObject||outer["Items"]!=null)
-        {
-            JObject library=outer;
-            if(outer["data"] is JObject data)
-            {
-                if(outer["Items"]!=null||WorkFormat.Integer(outer,"schemaVersion") is <1 or >3||
-                    outer["revision"]?.Type!=JTokenType.Integer||(long)outer["revision"]!<0||outer["updatedUtc"]?.Type!=JTokenType.String||
-                    WorkFormat.RequiredText(outer,"updatedBy")!="AuraToolsExp"||WorkFormat.RequiredText(outer,"authorityId")!="AuraToolsExp")
-                    throw new InvalidDataException("旧设计稿库的写入者、原信封或版本不符。");
-                library=data;
-            }
-            if(WorkFormat.Integer(library,"SchemaVersion") is <1 or >3||library["Items"]?.Type!=JTokenType.Integer||
-                (int)library["Items"]! !=entries.Count)throw new InvalidDataException("不支持此旧设计稿库或条目清单。");
-            foreach(var group in entries.Where(e=>e.Id.Length>0).GroupBy(e=>e.Id,StringComparer.Ordinal).Where(g=>g.Count()>1))
-                foreach(var e in group){e.Body=null;e.Reason="原库有多个相同的作品 ID。";}
-            return entries;
-        }
-        if(entries.Count!=0||input.Length>WorkshopExchangeFiles.SingleLimit)throw new InvalidDataException("单个作品格式或大小无效。");
-        if((string?)outer["Format"]=="AuraTools.CustomCard"){Add(0,outer);return entries;}
+        JObject outer=WorkFileReader.Read(input);
         if((string?)outer["format"]!="Aura.Workshop.File"||WorkFormat.Integer(outer,"version")!=1)
             throw new InvalidDataException("未支持的作品文件格式或版本。");
         var single=new Entry();
@@ -206,7 +160,7 @@ internal sealed partial class WorkshopService
                 var release=WorkFormat.Reference(stamp);byte[] data=Convert.FromBase64String(WorkFormat.RequiredText(outer,"bytes"));
                 if(AtomicFileStore.Digest(data)!=release.Sha256)throw new InvalidDataException("发布原件摘要不符。");
                 var doc=WorkFormat.Decode(data);int schema=WorkFormat.Integer(doc,"schema");single.Kind=WorkFormat.EnumValue<WorkKind>(doc,"kind");
-                if(schema is <1 or >4||WorkFormat.RequiredText(doc,"provider")!=release.Id.Provider.Value||WorkFormat.RequiredText(doc,"id")!=release.Id.LocalId||
+                if(schema!=WorkPublication.Schema||WorkFormat.RequiredText(doc,"provider")!=release.Id.Provider.Value||WorkFormat.RequiredText(doc,"id")!=release.Id.LocalId||
                     WorkFormat.ParseVersion(WorkFormat.RequiredText(doc,"version"))!=release.Version)throw new InvalidDataException("发布结构或原件身份不符。");
                 single.Body=WorkFormat.ReadContent(doc["content"]!,single.Kind);WorkPublication.ValidateShape(schema,single.Body,doc);
                 RestoreReleaseSources(single.Body,doc);
@@ -217,7 +171,7 @@ internal sealed partial class WorkshopService
             single.Name=Brief(single.Body.Name,100);if(keep!=0)single.Body=null;
         }
         catch(Exception e)when(InvalidDocument(e)){single.Reason=Brief(e.GetBaseException().Message,384);single.Body=null;}
-        entries.Add(single);return entries;
+        return new List<Entry>{single};
     }
     private static bool InvalidDocument(Exception e)=>Recoverable(e)||e is NullReferenceException or IndexOutOfRangeException or
         InvalidCastException or KeyNotFoundException or ArithmeticException;

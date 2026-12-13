@@ -33,7 +33,6 @@ namespace Aura.Core.Adventure.Modes
         }
         internal static bool CurrentReceipt(RoleTable role,OpeningOrder order)=>HasSeal(role,order)&&
             ReadStamp(role,order,out var actual)>0&&actual==Actual(role,order);
-        private static readonly OpeningPreparation Empty=new OpeningPreparation(0,0,new Dictionary<int,int>());
         internal sealed class Steps
         {
             public string Signature="",Last="",Witness="";
@@ -59,7 +58,7 @@ namespace Aura.Core.Adventure.Modes
         private static string Fingerprint(OpeningBaseline state,OpeningOrder order,string? skip=null)=>OpeningOrder.Hash(new object[]{
             order.Signature,order.Player,state.NativeState,state.Career,state.Chosen,state.Caps,state.OriginValues,state.Deck,state.Reserve,state.Enchantments,
             state.Blessings.Where(a=>a.Instance!=skip).ToArray(),state.Extraordinary});
-        internal static string Actual(RoleTable role,OpeningOrder order,string? skip=null)=>Fingerprint(OpeningBaseline.Read(role,Empty,skip,order.OperationSuffix),order,skip);
+        internal static string Actual(RoleTable role,OpeningOrder order,string? skip=null)=>Fingerprint(OpeningBaseline.Read(role,skip,order.OperationSuffix),order,skip);
         internal static Steps? Read(RoleTable role,OpeningOrder order)
         {
             if(!role.SpecialVarMap.TryGetValue(Progress+order.OperationSuffix,out string raw))return null;

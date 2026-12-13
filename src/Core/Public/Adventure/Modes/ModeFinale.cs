@@ -15,15 +15,14 @@ namespace Aura.Core.Api.Adventure.Modes
     }
     public sealed class ModeFinale
     {
-        public string MainLevel {get;} public string HiddenLevel {get;} public string RequiredCard {get;} public string? LegacyCard {get;}
+        public string MainLevel {get;} public string HiddenLevel {get;} public string RequiredCard {get;}
         public RouteDialogue StandardEnding {get;} public RouteDialogue HiddenPrelude {get;} public RouteDialogue HiddenEnding {get;}
         public IReadOnlyDictionary<string,int> Counters {get;}
-        public IReadOnlyDictionary<string,string> LegacyCounters {get;}
-        public ModeFinale(string mainLevel,string hiddenLevel,string requiredCard,string? legacyCard,RouteDialogue standardEnding,
-            RouteDialogue hiddenPrelude,RouteDialogue hiddenEnding,IDictionary<string,int> counters,IDictionary<string,string>? legacyCounters=null)
-        {MainLevel=mainLevel;HiddenLevel=hiddenLevel;RequiredCard=requiredCard;LegacyCard=legacyCard;StandardEnding=standardEnding;
-         HiddenPrelude=hiddenPrelude;HiddenEnding=hiddenEnding;Counters=new ReadOnlyDictionary<string,int>(new SortedDictionary<string,int>(counters,StringComparer.Ordinal));
-         LegacyCounters=new ReadOnlyDictionary<string,string>(new SortedDictionary<string,string>(legacyCounters??new Dictionary<string,string>(),StringComparer.Ordinal));}
+        public ModeFinale(string mainLevel,string hiddenLevel,string requiredCard,RouteDialogue standardEnding,
+            RouteDialogue hiddenPrelude,RouteDialogue hiddenEnding,IDictionary<string,int> counters)
+        {MainLevel=mainLevel;HiddenLevel=hiddenLevel;RequiredCard=requiredCard;StandardEnding=standardEnding;
+         HiddenPrelude=hiddenPrelude;HiddenEnding=hiddenEnding;
+         Counters=new ReadOnlyDictionary<string,int>(new SortedDictionary<string,int>(counters,StringComparer.Ordinal));}
     }
     public enum EncounterMoment { RoundStart, BeforeAction, AfterAction }
     public enum EncounterWrite { AddBuff, RemoveBuff, Damage, TrueDamage, Shield, TriggerBuff, MoveCounter, QueueAction, BurnOwnerCards }

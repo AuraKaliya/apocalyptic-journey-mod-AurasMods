@@ -13,7 +13,6 @@ public interface ICareerRecordTurn : ICareerBoardTurn
     string RecordAction {get;}
     bool SubmitRoleRecord(string originalAction,string field,string? expected,string value,CareerStatusImage? nextStatus,
         CareerStatusFields fields,IReadOnlyCollection<string> excludedBuffs,string? replaceBattleCards=null);
-    void RestoreDeclaredCardTagsOnce(string migration,IReadOnlyCollection<string> tags);
     CareerStatusImage CaptureStatus(IReadOnlyCollection<string> excludedBuffs);
     bool RestoreStatus(CareerStatusImage image,CareerStatusFields fields,IReadOnlyCollection<string> excludedBuffs,string? replaceCurrentBattleCards=null);
     int AvailableHandSlots {get;}

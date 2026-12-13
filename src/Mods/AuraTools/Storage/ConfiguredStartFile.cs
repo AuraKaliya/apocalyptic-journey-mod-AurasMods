@@ -86,18 +86,16 @@ internal sealed class StartWorkspace
     [DataMember(Name="draft",IsRequired=true)] public StartProfile Draft=new();
     [DataMember(Name="applied",IsRequired=true)] public StartProfile Applied=new();
     [DataMember(Name="appliedRevision",IsRequired=true)] public long AppliedRevision;
-    [DataMember(Name="pending",IsRequired=true)] public bool Pending;
     internal long Revision;
-    internal bool Legacy;
     internal StartWorkspace Update(StartProfile? draft,bool apply,bool disable)
     {
         var next=new StartWorkspace{Revision=Revision,Draft=ConfiguredStartFile.Copy(draft??Draft),
-            Applied=ConfiguredStartFile.Copy(Applied),AppliedRevision=AppliedRevision,Pending=Pending};
+            Applied=ConfiguredStartFile.Copy(Applied),AppliedRevision=AppliedRevision};
         if(apply||disable)
         {
             if(apply)next.Applied=ConfiguredStartFile.Copy(next.Draft);
             if(disable)next.Applied.Enabled=false;
-            next.AppliedRevision=checked(AppliedRevision+1);next.Pending=false;
+            next.AppliedRevision=checked(AppliedRevision+1);
         }
         return next;
     }
@@ -108,7 +106,7 @@ internal sealed class ConfiguredStartFile
     private readonly ISystemFileApi files;
     private readonly IOperationApi operations;
     private readonly IScopeLifecycle scopes;
-    private SystemFileId Id(string? name)=>new("ConfiguredStart",name==null?"Active":"Preset/"+name,scopes.LocalPlayer);
+    private SystemFileId Preset(string name)=>new("ConfiguredStart","Preset/"+name,scopes.LocalPlayer);
     private SystemFileId Workspace=>new("StartWorkspace","Personal",scopes.LocalPlayer);
     internal ConfiguredStartFile(ICoreSession session)
     {files=session.GetService<ISystemFileApi>().Value;operations=session.GetService<IOperationApi>().Value;scopes=session.GetService<IScopeLifecycle>().Value;}
@@ -149,8 +147,7 @@ internal sealed class ConfiguredStartFile
         catch(Exception ex){return Result<T>.Failure(CoreErrorCode.NeedsReconciliation,ex.GetBaseException().Message);}
         finally{files.CloseSystemFile(file.Value,DirtyFilePolicy.Discard);}
     }
-    internal Result<StartProfile> ReadPreset(string name)=>ReadProfile(name);
-    private Result<StartProfile> ReadProfile(string? name)=>Read(Id(name),(json,revision)=>
+    internal Result<StartProfile> ReadPreset(string name)=>Read(Preset(name),(json,revision)=>
     {
         var model=Decode<StartProfile>(json);Validate(model);model.Revision=revision;return model;
     });
@@ -160,19 +157,17 @@ internal sealed class ConfiguredStartFile
         var data=Read(Workspace,(json,revision)=>
         {
             var state=Decode<StartWorkspace>(json);Validate(state.Draft);Validate(state.Applied);
-            if(state.AppliedRevision<0||state.Applied.Enabled&&(state.AppliedRevision==0||state.Pending))
+            if(state.AppliedRevision<0||state.Applied.Enabled&&state.AppliedRevision==0)
                 throw new SerializationException("生效版本记录无法核对，请检查原件。");
             state.Revision=revision;return state;
         });
-        if(data.IsSuccess||data.Error.FieldPath!="systemFile.missing")return data;
-        var old=ReadProfile(null);
-        if(!old.IsSuccess)return old.Error.FieldPath=="systemFile.missing"?Result<StartWorkspace>.Success(new StartWorkspace()):Result<StartWorkspace>.Failure(old.Error);
-        return Result<StartWorkspace>.Success(new StartWorkspace{Legacy=true,Draft=old.Value,Pending=old.Value.Enabled});
+        return !data.IsSuccess&&data.Error.FieldPath=="systemFile.missing"
+            ?Result<StartWorkspace>.Success(new StartWorkspace()):data;
     }
     internal Result<Unit> SavePreset(ScopeRef scope,StartProfile model,string name,long revision)=>
-        Save(scope,Id(name),Encode(model),revision,_=>{});
+        Save(scope,Preset(name),Encode(model),revision,_=>{});
     internal Result<Unit> Save(ScopeRef scope,StartWorkspace model)=>
-        Save(scope,Workspace,Encode(model),model.Revision,next=>{model.Revision=next;model.Legacy=false;});
+        Save(scope,Workspace,Encode(model),model.Revision,next=>model.Revision=next);
     private Result<Unit> Save(ScopeRef scope,SystemFileId id,string json,long expected,Action<long> success)
     {
         var file=files.OpenSystemFile(id);

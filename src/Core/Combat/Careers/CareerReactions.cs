@@ -66,8 +66,7 @@ namespace Aura.Core.Combat.Careers
             {
                 case CareerGoldTrade trade:return (trade.Card==null||rule.Cards.Contains(trade.Card))&&trade.FixedAmount>=0&&trade.WalletDivisor>=0&&trade.StatusDivisor>0&&
                     (trade.BalanceStatus==null||rule.Buffs.Contains(trade.BalanceStatus))&&(trade.CreditStatus==null||rule.Buffs.Contains(trade.CreditStatus));
-                case WalletRebate rebate:return Enum.IsDefined(typeof(WalletDirection),rebate.Direction)&&rebate.Numerator>=0&&rebate.Denominator>0&&
-                    (rebate.LegacyRemainder==null||ValidId(rebate.LegacyRemainder));
+                case WalletRebate rebate:return Enum.IsDefined(typeof(WalletDirection),rebate.Direction)&&rebate.Numerator>=0&&rebate.Denominator>0;
                 case TargetedBuffSkill skill:return rule.Skills.Contains(skill.Skill)&&rule.Buffs.Contains(skill.Buff)&&skill.Stacks>0&&skill.Cooldown>=0;
                 case DamageDividend benefit:return Enum.IsDefined(typeof(DamageMeasure),benefit.Measure)&&Enum.IsDefined(typeof(DamageBenefit),benefit.Benefit)&&
                     (benefit.Receiver==DamageReceiver.InjuredCareer&&benefit.Benefit==DamageBenefit.Shield&&benefit.TargetMark==null||

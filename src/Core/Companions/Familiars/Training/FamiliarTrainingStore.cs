@@ -23,8 +23,8 @@ internal sealed class FamiliarTrainingStore
         this.files=files;this.operations=operations;
         var schema=files.RegisterSystemFile(new SystemFileSchema(Kind,1,new[]{
             new SystemFileField("player",FileValueKind.String),new SystemFileField("profile",FileValueKind.String),new SystemFileField("plan",FileValueKind.String),
-            new SystemFileField("bodies",FileValueKind.Object),new SystemFileField("runs",FileValueKind.Object),new SystemFileField("actions",FileValueKind.Object)
-            ,new SystemFileField("rules",FileValueKind.Object),new SystemFileField("legacy",FileValueKind.Object),
+            new SystemFileField("bodies",FileValueKind.Object),new SystemFileField("runs",FileValueKind.Object),new SystemFileField("actions",FileValueKind.Object),
+            new SystemFileField("rules",FileValueKind.Object),
             new SystemFileField("departures",FileValueKind.Object,false,"{}"),
             new SystemFileField("history",FileValueKind.Object,false,"{}")
         },validatorId:"FamiliarTraining.Roster.v1",validate:CheckSchema));
@@ -37,14 +37,14 @@ internal sealed class FamiliarTrainingStore
             var value=JObject.Parse(json,new JsonLoadSettings{DuplicatePropertyNameHandling=DuplicatePropertyNameHandling.Error});
             if(!TrainingCatalog.Name((string?)value["player"])||!TrainingCatalog.Name((string?)value["profile"])||!TrainingCatalog.Name((string?)value["plan"])||
                 value["bodies"] is not JObject||value["runs"] is not JObject||value["actions"] is not JObject||value["rules"] is not JObject||
-                value["legacy"] is not JObject||value["history"]!=null&&value["history"] is not JObject||value["departures"]!=null&&value["departures"] is not JObject)
+                value["history"]!=null&&value["history"] is not JObject||value["departures"]!=null&&value["departures"] is not JObject)
                 throw new InvalidDataException("本人使魔文件字段缺失。");
             return Result<Unit>.Success(Unit.Value);
         }
         catch(Exception e){return Result<Unit>.Failure(CoreErrorCode.InvalidInput,e.Message);}
     }
     internal static string Key(params object[] values)=>AtomicFileStore.Key(JsonConvert.SerializeObject(values));
-    private static JObject Empty(string player,string profile,string plan)=>new(){["player"]=player,["profile"]=profile,["plan"]=plan,["history"]=new JObject(),["bodies"]=new JObject(),["runs"]=new JObject(),["actions"]=new JObject(),["rules"]=new JObject(),["legacy"]=new JObject()};
+    private static JObject Empty(string player,string profile,string plan)=>new(){["player"]=player,["profile"]=profile,["plan"]=plan,["history"]=new JObject(),["bodies"]=new JObject(),["runs"]=new JObject(),["actions"]=new JObject(),["rules"]=new JObject()};
     private Result<ISystemFileSession> Open(OwnerRef player,string profile,string plan,bool writing)
     {
         var id=new SystemFileId(Kind,Key(plan,profile),player);var opened=files.OpenSystemFile(id,!writing);

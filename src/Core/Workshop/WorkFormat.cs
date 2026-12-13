@@ -87,9 +87,8 @@ namespace Aura.Core.Workshop
             if(content.ImportReview==null||content.ImportReview.Count>2048||content.ImportReview.Any(s=>s==null||s.Length>4096))
                 throw new InvalidDataException("作品修订说明损坏或过长。");
             if(content.ImportReview.Count>0)result["importReview"]=new JArray(content.ImportReview);
-            if(content.InactiveCanvas!=null)result["inactiveCanvas"]=WriteArt(content.InactiveCanvas);
             if(content.OriginalReferences==null||content.OriginalReferences.Count>2048||content.OriginalReferences.Any(r=>r==null))
-                throw new InvalidDataException("旧作品参考清单无效。");
+                throw new InvalidDataException("作品参考清单无效。");
             if(content.OriginalReferences.Count!=0)
                 result["originalReferences"]=new JArray(content.OriginalReferences.Select(r=>new JObject{
                     ["kind"]=r.Kind,["id"]=r.Id,["ownerId"]=r.OwnerId,["ownerName"]=r.OwnerName,["name"]=r.Name,["observedVersion"]=r.ObservedVersion}));
@@ -137,11 +136,10 @@ namespace Aura.Core.Workshop
             if (kind == WorkKind.Card)
             {
                 content.Description = RequiredText(body, "description");
-                content.GameIcon = OptionalText(body, "gameIcon", content.GameIcon);
+                content.GameIcon = RequiredText(body, "gameIcon");
                 content.Cost = Integer(body, "cost");
                 content.Burnout=Flag(body,"burnout");content.Retain=Flag(body,"retain");content.Note=OptionalText(body,"note","");
                 if(body["importReview"]!=null)content.ImportReview=Array(body,"importReview").Select(t=>t.Type==JTokenType.String?t.Value<string>()!:throw new InvalidDataException("作品修订说明含非文本。")).ToList();
-                if(body["inactiveCanvas"]!=null)content.InactiveCanvas=ReadArt(body["inactiveCanvas"]!);
                 if(body["originalReferences"]!=null)
                 {
                     var seen=new HashSet<(string,string)>();
@@ -150,18 +148,18 @@ namespace Aura.Core.Workshop
                         var r=new OriginalWorkReference{Kind=RequiredText(value,"kind"),Id=RequiredText(value,"id"),
                             OwnerId=RequiredText(value,"ownerId"),OwnerName=RequiredText(value,"ownerName"),
                             Name=RequiredText(value,"name"),ObservedVersion=RequiredText(value,"observedVersion")};
-                        if(seen.Count>=2048||r.Kind is not ("State" or "Artwork" or "PublishedStatus")||string.IsNullOrWhiteSpace(r.Id)||
+                        if(seen.Count>=2048||r.Kind!="PublishedStatus"||string.IsNullOrWhiteSpace(r.Id)||
                             r.Id.Length>500||r.Name.Length>500||r.OwnerId.Length>200||r.OwnerName.Length>500||r.ObservedVersion.Length>256||
-                            !seen.Add((r.Kind,r.Id)))throw new InvalidDataException("旧作品参考记录损坏。");
+                            !seen.Add((r.Kind,r.Id)))throw new InvalidDataException("作品参考记录损坏。");
                         content.OriginalReferences.Add(r);
                     }
                 }
-                content.Rarity = body["rarity"] == null ? 1 : Integer(body, "rarity");
+                content.Rarity = Integer(body, "rarity");
                 content.Nodes = Array(body, "nodes").Select(Node).ToList();
                 content.Edges = Array(body, "edges").Select(e => new WorkEdge
                 {
                     From = RequiredText(e, "from"), To = RequiredText(e, "to"),
-                    Output = OptionalText(e, "output", "next"), Input = OptionalText(e, "input", "in")
+                    Output = RequiredText(e, "output"), Input = RequiredText(e, "input")
                 }).ToList();
                 if (body["blueprint"] is JToken graph) content.Blueprint = Graph.BlueprintFormat.Read(graph);
             }

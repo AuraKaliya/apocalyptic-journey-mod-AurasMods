@@ -1,7 +1,8 @@
 using System.Runtime.CompilerServices;
 [assembly: InternalsVisibleTo("Aura.Core")]
-[assembly: InternalsVisibleTo("Aura.Stage05.Tests")]
-[assembly: InternalsVisibleTo("Aura.Stage06.Tests")]
-[assembly: InternalsVisibleTo("Aura.Stage07.Tests")]
-[assembly: InternalsVisibleTo("Aura.Stage08.Tests")]
-[assembly: InternalsVisibleTo("Aura.Product.Tests")]
+[assembly: InternalsVisibleTo("Aura.Economy.Tests")]
+[assembly: InternalsVisibleTo("Aura.Combat.Tests")]
+[assembly: InternalsVisibleTo("Aura.Adventure.Tests")]
+[assembly: InternalsVisibleTo("Aura.Companions.Tests")]
+[assembly: InternalsVisibleTo("Aura.Services.Tests")]
+[assembly: InternalsVisibleTo("Aura.Careers.Tests")]

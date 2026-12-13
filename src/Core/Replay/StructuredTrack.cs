@@ -7,8 +7,8 @@ using Aura.Core.Api.Records;
 using Aura.Core.Content.Catalog;
 using Aura.Core.Presentation.Media;
 using Aura.Core.Records;
-using Aura.Core.Replay.LegacyV17.Contract;
-using Aura.Core.Replay.LegacyV17.Native;
+using Aura.Core.Replay.Contract;
+using Aura.Core.Replay.Native;
 
 namespace Aura.Core.Replay;
 
@@ -18,11 +18,11 @@ internal sealed class StructuredTrack
     internal sealed class Take
     {
         internal readonly string Build;
-        internal readonly ReplayPresentationCapsuleV17 Catalog;
+        internal readonly ReplayPresentationCapsule Catalog;
         internal readonly (RecordObservation Row,SceneCommit Data)[] Layouts;
         internal readonly (RecordObservation Row,NoteFrame Note)[] Notes;
         internal readonly (RecordObservation Row,PickupFrame Item)[] Pickups;
-        internal readonly ReplayJournalEventV17[] Cues;
+        internal readonly ReplayJournalEvent[] Cues;
         internal readonly AimPoint[] Aim;
         internal readonly Dictionary<string,PublishedSprite[]> Art=new(StringComparer.OrdinalIgnoreCase);
         internal Take((RecordObservation Row,SceneCommit Data)[] rows)
@@ -81,7 +81,7 @@ internal sealed class StructuredTrack
             {found=take;index=at;}
         }
         if(found==null)throw new InvalidDataException("该时点尚无本视角的完整战场布局。");
-        V17NativeResources.CheckBuild(found.Build);
+        ReplayNativeResources.CheckBuild(found.Build);
         var scene=found.Catalog.Scene;
         if(scene.ReferenceWidth is <1 or >32768||scene.ReferenceHeight is <1 or >32768)
             throw new InvalidDataException("缺少有效的战场画布尺寸。");

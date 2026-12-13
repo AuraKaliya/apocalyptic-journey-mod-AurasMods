@@ -20,28 +20,19 @@ namespace Aura.Core.Api.Adventure.Modes
         public bool ShouldSerializeStory() => Story != null;
         public OpeningPreparation WithStory(OpeningStory story)
         { var copy=(OpeningPreparation)MemberwiseClone(); copy.Story=story; return copy; }
-        public string? LegacyPacks { get; }
-        public string? LegacyComplete { get; }
-        public string? LegacyDeck { get; }
-        public string? LegacyOrigins { get; }
-        public string? LegacyBlessings { get; }
         public OpeningPreparation(int deckSize,int originPoints,IReadOnlyDictionary<int,int> blessingsPerTier,
-            IEnumerable<string>? excludedCardMarkers=null,IEnumerable<string>? excludedBlessings=null,
-            string? legacyComplete=null,string? legacyDeck=null,string? legacyOrigins=null,string? legacyBlessings=null,string? legacyPacks=null)
+            IEnumerable<string>? excludedCardMarkers=null,IEnumerable<string>? excludedBlessings=null)
         {
             DeckSize=deckSize;OriginPoints=originPoints;
             BlessingsPerTier=new ReadOnlyDictionary<int,int>(blessingsPerTier.OrderBy(p=>p.Key).ToDictionary(p=>p.Key,p=>p.Value));
             ExcludedCardMarkers=Array.AsReadOnly((excludedCardMarkers??Array.Empty<string>()).Distinct(StringComparer.Ordinal).OrderBy(s=>s,StringComparer.Ordinal).ToArray());
             ExcludedBlessings=Array.AsReadOnly((excludedBlessings??Array.Empty<string>()).Distinct(StringComparer.Ordinal).OrderBy(s=>s,StringComparer.Ordinal).ToArray());
-            LegacyPacks=legacyPacks;LegacyComplete=legacyComplete;LegacyDeck=legacyDeck;LegacyOrigins=legacyOrigins;LegacyBlessings=legacyBlessings;
         }
 
         [RegistrationConstructor]
         private OpeningPreparation(int deckSize,int originPoints,IReadOnlyDictionary<int,int> blessingsPerTier,
-            IEnumerable<string>? excludedCardMarkers,IEnumerable<string>? excludedBlessings,string? legacyComplete,string? legacyDeck,
-            string? legacyOrigins,string? legacyBlessings,string? legacyPacks,OpeningStory? story)
-            : this(deckSize,originPoints,blessingsPerTier,excludedCardMarkers,excludedBlessings,
-                legacyComplete,legacyDeck,legacyOrigins,legacyBlessings,legacyPacks)
+            IEnumerable<string>? excludedCardMarkers,IEnumerable<string>? excludedBlessings,OpeningStory? story)
+            : this(deckSize,originPoints,blessingsPerTier,excludedCardMarkers,excludedBlessings)
         {Story=story;}
     }
 
@@ -49,10 +40,9 @@ namespace Aura.Core.Api.Adventure.Modes
     public sealed class OpeningStory
     {
         public RouteDialogue Pages { get; }
-        public string? LegacySeen { get; }
         public bool ContinueIfUnavailable { get; }
-        public OpeningStory(RouteDialogue pages, bool continueIfUnavailable = false, string? legacySeen = null)
-        { Pages = pages; ContinueIfUnavailable = continueIfUnavailable; LegacySeen = legacySeen; }
+        public OpeningStory(RouteDialogue pages, bool continueIfUnavailable = false)
+        { Pages = pages; ContinueIfUnavailable = continueIfUnavailable; }
     }
 
     public enum OpeningState { Editing, Authorized, Committed, Inherited }

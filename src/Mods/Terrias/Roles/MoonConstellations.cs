@@ -43,7 +43,7 @@ internal static partial class MoonConstellations
             Once(3,100),new CareerRankEffect(4,RankMoment.Named,RankRecipient.Holder,RankBenefit.MaxHealth,50,signal:Gravity),
             Once(5,100),Buff(6,RankMoment.PlayerAction,RankRecipient.Actor,80,Domain)},DoveDisplay);
         var registered=api.Value.RegisterTrack(new CareerRankTrack(Track,"2",Native+"fate_star",Native+"constellation",6,10,
-            new[]{traveler,dove},"TerriasConstellation"));
+            new[]{traveler,dove}));
         return registered.IsSuccess?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(registered.Error);
     }
     internal static bool CanInterfereAtFifty(ICareerAuthorityTurn original)

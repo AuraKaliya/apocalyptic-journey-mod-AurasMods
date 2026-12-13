@@ -98,7 +98,7 @@ internal sealed partial class AdventureModeService
             return No(CoreErrorCode.SourceUnavailable, "等待较早原单或当前真实角色。");
         if (p.Phase == "start" && row.Native != null && p.Expected == row.Native.Signature)
             return (row.ExecutionSite.Length == 0 || row.ExecutionSite == p.Digest) &&
-                OpeningBaseline.Read(role, NoEquipment, operation: row.Suffix).NativeState == row.Native.Before.NativeState
+                OpeningBaseline.Read(role, operation: row.Suffix).NativeState == row.Native.Before.NativeState
                 ? Ok() : No(CoreErrorCode.Conflict, "原操作已绑定另一凭据或原角色已有变化。");
         if (p.Phase == "done" && row.Native != null && p.Expected == row.Native.Signature)
             return ReadAwardOutcome(role, row) is AwardResultProof physical && HasPhysicalOutcome(role, physical) &&
@@ -107,7 +107,7 @@ internal sealed partial class AdventureModeService
         if (p.Phase != "prepare" || row.ExecutionSite.Length != 0 || p.Expected != (row.Native?.Signature ?? "") ||
             row.Native != null && (OpeningNativeRole.Read(role, row.Native) != null || OpeningNativeRole.HasSeal(role, row.Native)))
             return No(CoreErrorCode.Conflict, "已有本源原生进度，不能更换准备凭据。");
-        return OpeningBaseline.Read(role, NoEquipment, operation: row.Suffix).NativeState == p.Digest ? Ok() :
+        return OpeningBaseline.Read(role, operation: row.Suffix).NativeState == p.Digest ? Ok() :
             No(CoreErrorCode.StaleRevision, "等待房主收到该玩家同一份原角色。");
     }
     private void ApplyAwardProof(NetworkActionContext<AwardProof> command)
@@ -118,7 +118,7 @@ internal sealed partial class AdventureModeService
         var updated = JsonConvert.DeserializeObject<RoleAward>(JsonConvert.SerializeObject(row))!;
         if (p.Phase == "prepare")
         {
-            var before = OpeningBaseline.Read(role, NoEquipment, operation: row.Suffix);
+            var before = OpeningBaseline.Read(role, operation: row.Suffix);
             int i = Array.IndexOf(OpeningBaseline.Names, row.Attribute);
             var draft = new OpeningDraft { Save = row.Save, Mode = "OriginalRoleAward", Intent = row.Id,
                 Revision = before.NativeState, OriginAdds = new int[4] };
@@ -153,7 +153,7 @@ internal sealed partial class AdventureModeService
             {
                 if (!order.HasSources(OpeningSource)) { IssueAward(row.Id + " 原阈值来源已换版"); return; }
                 var state = OpeningNativeRole.Read(role, order);
-                var baseline = OpeningBaseline.Read(role, NoEquipment, operation: row.Suffix);
+                var baseline = OpeningBaseline.Read(role, operation: row.Suffix);
                 if (row.ExecutionSite.Length == 0 && state == null && baseline.NativeState == order.Before.NativeState)
                 {
                     if (!OriginWriteJournal.Available) { IssueAward(row.Id + " 原生通知或阈值观察器不可用"); return; }
@@ -174,7 +174,7 @@ internal sealed partial class AdventureModeService
                 }
                 else proof.Digest = baseline.NativeState;
             }
-            else proof.Digest = OpeningBaseline.Read(role, NoEquipment, operation: row.Suffix).NativeState;
+            else proof.Digest = OpeningBaseline.Read(role, operation: row.Suffix).NativeState;
             string key = OpeningOrder.Hash(proof);
             if (lastAwardTicket == key && awardTicket != null)
             {

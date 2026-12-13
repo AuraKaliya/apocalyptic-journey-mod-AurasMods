@@ -14,16 +14,6 @@ namespace Aura.Core.Api.Adventure.Modes
         {Option=option;Title=title;RequiredPack=requiredPack;}
     }
 
-    /// <summary>Imports one provider-owned native GameVars prefix written by the first-generation six-node format.</summary>
-    public sealed class ExpeditionLegacySource
-    {
-        public string Prefix {get;}
-        public string HistoricalMode {get;}
-        public string SettlementPrefix {get;}
-        public ExpeditionLegacySource(string prefix,string historicalMode,string settlementPrefix)
-        {Prefix=prefix;HistoricalMode=historicalMode;SettlementPrefix=settlementPrefix;}
-    }
-
     /// <summary>A repeating six-node native map. The host owns the floor, eight offers and the two locked positions.
     /// The middle positions and their first entry continue to use the native map selection protocol.</summary>
     public sealed class ModeExpedition
@@ -34,7 +24,6 @@ namespace Aura.Core.Api.Adventure.Modes
         public IReadOnlyList<string> LateBossEnemies { get; }
         public int LateBossFloor { get; }
         public IReadOnlyList<ExpeditionTheme> Themes {get;private set;}=Array.Empty<ExpeditionTheme>();
-        public ExpeditionLegacySource? Legacy {get;private set;}
         public ExpeditionCombat? Combat {get;private set;}
         public ExpeditionChoices? Choices {get;private set;}
         public ExpeditionEnemies? Enemies {get;private set;}
@@ -51,8 +40,6 @@ namespace Aura.Core.Api.Adventure.Modes
         {var copy=(ModeExpedition)MemberwiseClone();copy.Choices=choices??throw new ArgumentNullException(nameof(choices));return copy;}
         public ModeExpedition WithCombat(ExpeditionCombat combat)
         {var copy=(ModeExpedition)MemberwiseClone();copy.Combat=combat??throw new ArgumentNullException(nameof(combat));return copy;}
-        public ModeExpedition WithLegacy(ExpeditionLegacySource source)
-        {var copy=(ModeExpedition)MemberwiseClone();copy.Legacy=source??throw new ArgumentNullException(nameof(source));return copy;}
         public ModeExpedition WithThemes(IEnumerable<ExpeditionTheme> themes)
         {var copy=(ModeExpedition)MemberwiseClone();copy.Themes=Array.AsReadOnly(themes.ToArray());return copy;}
         public ModeExpedition(int firstEliteFloor,int endlessFloor,int lateBossFloor,
@@ -65,12 +52,12 @@ namespace Aura.Core.Api.Adventure.Modes
 
         [RegistrationConstructor]
         private ModeExpedition(int firstEliteFloor,int endlessFloor,int lateBossFloor,IEnumerable<string>? earlyBossEnemies,
-            IEnumerable<string>? lateBossEnemies,IEnumerable<ExpeditionTheme>? themes,ExpeditionLegacySource? legacy,
+            IEnumerable<string>? lateBossEnemies,IEnumerable<ExpeditionTheme>? themes,
             ExpeditionCombat? combat,ExpeditionChoices? choices,ExpeditionEnemies? enemies,ExpeditionCardRules? cardRules)
             : this(firstEliteFloor,endlessFloor,lateBossFloor,earlyBossEnemies,lateBossEnemies)
         {
             Themes=Array.AsReadOnly((themes??Array.Empty<ExpeditionTheme>()).ToArray());
-            Legacy=legacy;Combat=combat;Choices=choices;Enemies=enemies;CardRules=cardRules;
+            Combat=combat;Choices=choices;Enemies=enemies;CardRules=cardRules;
         }
     }
 

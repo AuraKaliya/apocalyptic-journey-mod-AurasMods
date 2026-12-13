@@ -12,7 +12,6 @@ namespace Aura.Core.Adventure.Modes;
 internal sealed partial class AdventureModeService
 {
     internal Func<DataType,string,string> OpeningProvider=(_,_)=>"";
-    internal Func<string,bool> RetiredOpeningCard=_=>false;
     private readonly Dictionary<(SessionAccess Owner,string Id),(Func<Result<Unit>> Prepare,Action<StartInterruption> Notify,Subscription Lease)> notifiers=new();
     private readonly HashSet<(SessionAccess Owner,string Id)> changedProfiles=new();
     private void CheckChangedProfiles()
@@ -93,7 +92,7 @@ internal sealed partial class AdventureModeService
                 var row=game.GetTable(type).GetOneById(id);
                 if(row==null||!row.TryGetValue("Id",out var actual)||actual!=id)
                     return Result<StartReference>.Success(new StartReference("",source,"",
-                        slot==StartSlot.Deck&&world.RetiredOpeningCard(id)?"内容已下架，请替换或移除":"来源未加载或条目已移除，请检查模组"));
+                        "来源未加载或条目已移除，请检查模组"));
                 string pack=slot is StartSlot.Deck or StartSlot.Relics?game.GetPackBelong(row):"";
                 string reason=user.IsLocked(id)?"尚未解锁":pack!=""&&!GameContentBoundary.EffectivePacks(user).Contains(pack)?
                     "备战未启用卡包 "+pack:"";

@@ -43,7 +43,7 @@ internal sealed partial class NativeModes
     {__state=selectingNativeUse;selectingNativeUse=__instance;}
     private static void AfterCardUseRules(CardItem? __state)=>selectingNativeUse=__state;
     private static bool Cracked(ExpeditionCardRules rule,IEnumerable<string> tags)=>
-        tags.Contains(rule.TrackedTag,StringComparer.Ordinal)||rule.Legacy!=null&&tags.Contains(rule.Legacy.TrackedTag,StringComparer.Ordinal);
+        tags.Contains(rule.TrackedTag,StringComparer.Ordinal);
     internal void CountExpeditionPlay(ScopeRef scope,OwnerRef owner,string play,string instance,IReadOnlyCollection<string> tags)
     {
         if(ActiveExpedition()!=this||installedPlan?.Expedition?.CardRules is not ExpeditionCardRules rule||
@@ -81,7 +81,7 @@ internal sealed partial class NativeModes
         var card=h.CurrentCrack(id);
         if(card==null||!Cracked(card.Rule,__result))return;
         h.crackControls[control]=(id!,__instance.dataConfig);
-        var rule=card.Rule;var hidden=rule.Legacy!=null?new[]{rule.TrackedTag,rule.Legacy.TrackedTag}:new[]{rule.TrackedTag};
+        var rule=card.Rule;var hidden=new[]{rule.TrackedTag};
         // A transform can bind two independent controls to the very same permanent DataConfig. Only its original
         // battle identity may consume that permanent object. The other physical card still uses native battle burning.
         if(ReferenceEquals(selectingNativeUse,__instance)&&rule.TemporaryTag=="Fragmented"&&!__result.Contains(rule.TemporaryTag)&&
@@ -97,7 +97,7 @@ internal sealed partial class NativeModes
     {
         var state=CurrentCrack(physical);if(state==null)return source;
         var tags=source.ToArray();var rule=state.Rule;if(!Cracked(rule,tags))return tags;
-        var hidden=rule.Legacy!=null?new[]{rule.TrackedTag,rule.Legacy.TrackedTag}:new[]{rule.TrackedTag};
+        var hidden=new[]{rule.TrackedTag};
         return state.Tags.Merge(tags,new[]{rule.TemporaryTag},hidden).ToArray();
     }
     internal void EndCardCracks(ScopeRef? closing=null)

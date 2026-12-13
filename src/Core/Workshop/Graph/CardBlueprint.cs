@@ -23,7 +23,7 @@ internal sealed class CardGraphNode
     public string Label { get; set; } = "";
     public string VariableName { get; set; } = "";
     public Dictionary<string,CardNumber> Numbers { get; set; } = new();
-    // Convenience accessors share the single persisted operand store; legacy JSON is read by migration only.
+    // Convenience accessors share the single persisted operand store.
     [Newtonsoft.Json.JsonIgnore] public double Number { get=>PeekOperand("a").Value;set=>SetNumber("a",value); }
     [Newtonsoft.Json.JsonIgnore] public double Second { get=>PeekOperand("b").Value;set=>SetNumber("b",value); }
     [Newtonsoft.Json.JsonIgnore] public double Third { get=>PeekOperand("c").Value;set=>SetNumber("c",value); }

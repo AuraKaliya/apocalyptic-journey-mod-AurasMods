@@ -6,7 +6,6 @@ using Aura.Core.Api.Content;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Networking;
 using Aura.Core.Api.Operations;
-using Aura.Core.Api.State;
 
 namespace Aura.Core.Api.Settings
 {
@@ -27,17 +26,6 @@ namespace Aura.Core.Api.Settings
         }
     }
 
-    public sealed class LegacySettingBinding
-    {
-        public string FileKind { get; }
-        public string Pointer { get; }
-        public string? ConverterId { get; }
-        public string? Document { get; }
-        public Func<string,Result<string>>? Convert { get; }
-        public LegacySettingBinding(string fileKind,string pointer,string? converterId=null,Func<string,Result<string>>? convert=null,string? document=null)
-        { FileKind=fileKind; Pointer=pointer; ConverterId=converterId; Convert=convert;Document=document; }
-    }
-
     public sealed class SettingSpec
     {
         public string LocalId { get; }
@@ -53,14 +41,13 @@ namespace Aura.Core.Api.Settings
         public IReadOnlyList<string> Choices { get; }
         public IReadOnlyList<ResourceKind> ResourceKinds { get; }
         public ScopeKind? RequiredScope { get; }
-        public LegacySettingBinding? Legacy { get; }
         public SettingSpec(string localId,string title,SettingValueKind kind,string defaultJson,
             SettingWriter writer=SettingWriter.Personal,bool manageable=true,string? nativeResource=null,
-            decimal? minimum=null,decimal? maximum=null,IEnumerable<string>? choices=null,ScopeKind? requiredScope=null,LegacySettingBinding? legacy=null,
+            decimal? minimum=null,decimal? maximum=null,IEnumerable<string>? choices=null,ScopeKind? requiredScope=null,
             bool visibleToOtherProviders=true,IEnumerable<ResourceKind>? resourceKinds=null)
         {
             LocalId=localId; Title=title; Kind=kind; DefaultJson=defaultJson; Writer=writer; Manageable=manageable; NativeResource=nativeResource;
-            Minimum=minimum; Maximum=maximum; Choices=Array.AsReadOnly((choices??Array.Empty<string>()).ToArray()); RequiredScope=requiredScope; Legacy=legacy;
+            Minimum=minimum; Maximum=maximum; Choices=Array.AsReadOnly((choices??Array.Empty<string>()).ToArray()); RequiredScope=requiredScope;
             VisibleToOtherProviders=visibleToOtherProviders;
             ResourceKinds=Array.AsReadOnly((resourceKinds??Array.Empty<ResourceKind>()).Distinct().ToArray());
         }
@@ -166,7 +153,6 @@ namespace Aura.Core.Api.Settings
         Result<StepId> ClearPlayerOverride(IStagingContext write,string key,Revision expected);
         Result<PresetData> ExportPreset(IEnumerable<string> keys,ScopeRef scope);
         Result<PresetPlan> PlanPresetImport(PresetData data,ScopeRef scope);
-        Result<PresetPlan> PlanLegacyImport(SystemFileId destination,byte[] selectedSource,ScopeRef scope);
         Result<StepId> ApplyPreset(IStagingContext write,PresetPlanRef plan,PresetGroupSelection group);
         /// <summary>Submit a previewed shared group for authority validation. Read the original ticket through INetworkActionApi.</summary>
         Result<NetworkTicket> RequestSharedPreset(PresetPlanRef plan,PresetGroupSelection group,string intentId);

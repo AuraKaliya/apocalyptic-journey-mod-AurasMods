@@ -16,9 +16,8 @@ namespace Aura.Core.Api.Adventure.Modes
         public int Amount {get;}
         public string? Definition {get;}
         public int PressureIfNoTarget {get;}
-        public IReadOnlyList<string> Fallbacks {get;}
-        public ExpeditionChoiceEffect(ExpeditionEffect kind,int amount=1,string? definition=null,int pressureIfNoTarget=0,IEnumerable<string>? fallbacks=null)
-        {Kind=kind;Amount=amount;Definition=definition;PressureIfNoTarget=pressureIfNoTarget;Fallbacks=Array.AsReadOnly((fallbacks??Array.Empty<string>()).ToArray());}
+        public ExpeditionChoiceEffect(ExpeditionEffect kind,int amount=1,string? definition=null,int pressureIfNoTarget=0)
+        {Kind=kind;Amount=amount;Definition=definition;PressureIfNoTarget=pressureIfNoTarget;}
     }
     public sealed class ExpeditionOption
     {
@@ -38,23 +37,13 @@ namespace Aura.Core.Api.Adventure.Modes
         public int FirstMilestone {get;}
         public IReadOnlyList<ExpeditionOption> Hazards {get;}
         public IReadOnlyList<ExpeditionOption> Milestones {get;}
-        public string? LegacyPrefix {get;private set;}
-        public ExpeditionChoices WithLegacyPrefix(string prefix)
-        {var copy=(ExpeditionChoices)MemberwiseClone();copy.LegacyPrefix=prefix;return copy;}
-        public ExpeditionChoices(int initialPressure,int pressureStep,int maximumRequired,int endlessMinimum,int endlessGrowth,int firstMilestone,
+        [RegistrationConstructor]
+        public ExpeditionChoices(int initialPressure,int pressureStep,int maximumRequired,int endlessPressureMinimum,int endlessPressurePerVictory,int firstMilestone,
             IEnumerable<ExpeditionOption> hazards,IEnumerable<ExpeditionOption> milestones)
         {
-            InitialPressure=initialPressure;PressureStep=pressureStep;MaximumRequired=maximumRequired;EndlessPressureMinimum=endlessMinimum;
-            EndlessPressurePerVictory=endlessGrowth;FirstMilestone=firstMilestone;
+            InitialPressure=initialPressure;PressureStep=pressureStep;MaximumRequired=maximumRequired;EndlessPressureMinimum=endlessPressureMinimum;
+            EndlessPressurePerVictory=endlessPressurePerVictory;FirstMilestone=firstMilestone;
             Hazards=Array.AsReadOnly(hazards.ToArray());Milestones=Array.AsReadOnly(milestones.ToArray());
         }
-
-        [RegistrationConstructor]
-        private ExpeditionChoices(int initialPressure,int pressureStep,int maximumRequired,int endlessPressureMinimum,
-            int endlessPressurePerVictory,int firstMilestone,IEnumerable<ExpeditionOption> hazards,
-            IEnumerable<ExpeditionOption> milestones,string? legacyPrefix)
-            : this(initialPressure,pressureStep,maximumRequired,endlessPressureMinimum,endlessPressurePerVictory,
-                firstMilestone,hazards,milestones)
-        {LegacyPrefix=legacyPrefix;}
     }
 }

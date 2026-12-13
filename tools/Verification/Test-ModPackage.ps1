@@ -18,7 +18,7 @@ $native = Get-Content -LiteralPath (Join-Path $base 'ModConfig.json') -Raw -Enco
 if (-not $ExpectedProduct) { $ExpectedProduct = $package.Name }
 if ($manifest.schemaVersion -ne 1 -or $manifest.productId -cne $ExpectedProduct -or $native.ModName -cne $ExpectedProduct -or $native.ModVersion -cne $manifest.productVersion) { throw "Package identity or schema mismatch: $PackageRoot" }
 $required = [ordered]@{ entry='Scripts/Entry.dll'; api='Runtime/Aura.Core.Api.dll'; foundation='Runtime/Aura.Foundation.dll'; core='Runtime/Aura.Core.dll'; product="Runtime/$ExpectedProduct.Runtime.dll" }
-if ([version]$manifest.coreVersion -ge [version]'0.1.5') { $required.dependency = 'Runtime/0Harmony.dll' }
+$required.dependency = 'Runtime/0Harmony.dll'
 $paths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
 [void]$paths.Add('CorePackage.json')
 [void]$paths.Add('ModConfig.json')

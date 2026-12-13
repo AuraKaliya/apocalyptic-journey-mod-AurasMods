@@ -349,8 +349,8 @@ namespace Aura.Core.Content.Catalog
         {
             private readonly ContentCatalog owner; private readonly SessionAccess access;
             internal Session(ContentCatalog owner, SessionAccess access) { this.owner=owner; this.access=access; }
-            public Result<Unit> RegisterAdventureContent(IEnumerable<string> retiredCards,IEnumerable<string> permanentBlessings)=>
-                owner.AdventureContent.Register(access,retiredCards,permanentBlessings);
+            public Result<Unit> RegisterAdventureBlessings(IEnumerable<string> permanentBlessings)=>
+                owner.AdventureContent.Register(access,permanentBlessings);
             public Result<CatalogHandle> RegisterContent(ContentDefinition definition) => Content(definition,null,null);
             public Result<CatalogHandle> UpdateContent(CatalogHandle handle, Revision expected, ContentDefinition definition) =>
                 handle == null ? BadHandle() : Content(definition,handle,expected);

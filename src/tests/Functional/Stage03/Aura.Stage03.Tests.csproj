@@ -1,9 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
-  <ItemGroup>
-    <Compile Include="../../Contracts/Core/Content/*.cs;../../Contracts/Core/Presentation/*.cs;../../Contracts/Core/Settings/*.cs" Link="Contracts/%(Filename)%(Extension)" />
-    <ProjectReference Include="../../../Core/Aura.Core.csproj" />
-    <ProjectReference Include="../../../Mods/AuraTools/AuraTools.Runtime.csproj" />
-    <Reference Include="Newtonsoft.Json" HintPath="$(GameManagedDir)/Newtonsoft.Json.dll" Private="false" />
-  </ItemGroup>
-</Project>

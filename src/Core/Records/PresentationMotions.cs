@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Aura.Core.Replay.LegacyV17.Contract;
+using Aura.Core.Replay.Contract;
 using UnityEngine;
 using Witch;
 using Witch.UI.Window;
@@ -10,6 +10,7 @@ namespace Aura.Core.Records;
 
 internal sealed partial class AdventureRecordService
 {
+    private const string HandLayout="HandLayout";
     private void ObserveMotion(Action<PresentationSession> observe)
     {
         var state=presentation;
@@ -22,14 +23,14 @@ internal sealed partial class AdventureRecordService
     {
         if(s.Page!=page||FightUI.cardItemList==null)return;
         var now=Ticks;
-        foreach(var item in FightUI.cardItemList)if(item!=null&&!item.hasDone)s.Card(item,ReplayHandLifecycleContractV17.Layout,now);
+        foreach(var item in FightUI.cardItemList)if(item!=null&&!item.hasDone)s.Card(item,HandLayout,now);
         s.Dirty=true;
     });
     internal void Popup(string kind,string text,StatusManager target,Vector2 position,string final)=>ObserveMotion(s=>
-        s.Cue(ReplayEventTypesV17.DamageTextPresented,Ticks,new ReplayPresentationMessageV17
+        s.Cue(ReplayEventTypes.DamageTextPresented,Ticks,new ReplayPresentationMessage
         {
             Kind=kind,ActorId=target?.InstanceId??"",DisplayText=text,FinalDisplayText=final,
-            ScreenPosition=new ReplayVector2Q16V17{X=(int)Math.Round(position.x*65536d),Y=(int)Math.Round(position.y*65536d)},
+            ScreenPosition=new ReplayVector2Q16{X=(int)Math.Round(position.x*65536d),Y=(int)Math.Round(position.y*65536d)},
             DurationTicks=2_500_000
         }));
     internal void PlayEffect(IStatusManager actor,List<IStatusManager> targets,string name)=>ObserveMotion(s=>s.Effect(actor,targets,name,Ticks));
@@ -41,22 +42,22 @@ internal sealed partial class AdventureRecordService
             internal long Start,Sequence,Last;
             internal IStatusManager.AnimatedState Animation;
             internal int Stationary;
-            internal ReplayPresentationMessageV17 Message=null!;
+            internal ReplayPresentationMessage Message=null!;
             internal CardItem? Item;
             internal StatusManager? Body;
         }
-        private readonly List<ReplayJournalEventV17> pending=new();
+        private readonly List<ReplayJournalEvent> pending=new();
         private readonly Dictionary<int,Motion> cards=new();
         private readonly Dictionary<string,Motion> actors=new(StringComparer.Ordinal);
         private readonly List<int> finishedCards=new();
         private readonly List<string> finishedActors=new();
         private long cueSequence;
         private long nextSample;
-        internal void Cue(string type,long time,ReplayPresentationMessageV17 message,long sequence=0)
+        internal void Cue(string type,long time,ReplayPresentationMessage message,long sequence=0)
         {
             message.TruthEventSequence=sequence>0?sequence:Book.Head;
             var source=Book.Facts.TryGetValue(message.TruthEventSequence,out var f)?f.Fact.OperationId:"";
-            pending.Add(new ReplayJournalEventV17{Lane=ReplayJournalLanesV17.Presentation,Sequence=++cueSequence,
+            pending.Add(new ReplayJournalEvent{Lane=ReplayJournalLanes.Presentation,Sequence=++cueSequence,
                 EventId=capture+"/"+cueSequence,TransactionId=source,TimeTicks=time,EventType=type,
                 ActorId=message.ActorId,Presentation=message});
             owner.performance?.Count("cues");
@@ -69,7 +70,7 @@ internal sealed partial class AdventureRecordService
             var ids=targets?.OfType<StatusManager>().Where(x=>x!=null).Select(x=>x.InstanceId).Distinct().ToList()??new List<string>();
             if(ids.Count==0)ids.Add(from.InstanceId);
             foreach(var id in ids)
-                Cue(ReplayEventTypesV17.EffectPresented,now,new ReplayPresentationMessageV17{
+                Cue(ReplayEventTypes.EffectPresented,now,new ReplayPresentationMessage{
                     ActorId=from.InstanceId,TargetIds=new List<string>{id},EffectDescriptorId=descriptor,Kind="NativeResource"});
         }
         internal void Card(CardItem item,string kind,long now)
@@ -78,12 +79,12 @@ internal sealed partial class AdventureRecordService
             int key=item.GetInstanceID();
             if(cards.TryGetValue(key,out var old))
             {
-                if(kind==ReplayHandLifecycleContractV17.Layout&&old.Message.Kind!=kind)return;
+                if(kind==HandLayout&&old.Message.Kind!=kind)return;
                 End(old,now);
             }
-            var view=ReplayFactCaptureV17.CaptureCardView(item,catalog);
+            var view=ReplayFactCapture.CaptureCardView(item,catalog);
             var motion=new Motion{Item=item,Start=now,Sequence=Book.Head,
-                Message=new ReplayPresentationMessageV17{Kind=kind,CardView=view,DescriptorId=view.DescriptorId,SourceZone=view.Zone,
+                Message=new ReplayPresentationMessage{Kind=kind,CardView=view,DescriptorId=view.DescriptorId,SourceZone=view.Zone,
                     SourceSlot=view.Order,SourceInstanceId=view.CardInstanceId,VisualInstanceId=key.ToString(),Value=view.DisplayedCost}};
             cards[key]=motion;SampleCard(motion,now);
         }
@@ -96,7 +97,7 @@ internal sealed partial class AdventureRecordService
         }
         private void SampleCard(Motion motion,long now)
         {
-            var sample=ReplayFactCaptureV17.CaptureCardTransformSample(motion.Item,now-motion.Start,catalog.Scene.ReferenceWidth,catalog.Scene.ReferenceHeight);
+            var sample=ReplayFactCapture.CaptureCardTransformSample(motion.Item,now-motion.Start,catalog.Scene.ReferenceWidth,catalog.Scene.ReferenceHeight);
             if(sample!=null)
             {
                 var samples=motion.Message.TransformSamples;
@@ -114,9 +115,9 @@ internal sealed partial class AdventureRecordService
         {
             var message=motion.Message;
             message.DurationTicks=Math.Max(1,now-motion.Start);
-            if(message.Kind==ReplayHandLifecycleContractV17.Layout&&message.TransformSamples.Count<=2&&motion.Stationary>0)return;
-            if(message.TransformSamples.Count>0)Cue(ReplayEventTypesV17.CardMotionPresented,motion.Start,message,motion.Sequence);
-            else if(message.WorldTransformSamples.Count>0)Cue(ReplayEventTypesV17.ActorAnimationPresented,motion.Start,message,motion.Sequence);
+            if(message.Kind==HandLayout&&message.TransformSamples.Count<=2&&motion.Stationary>0)return;
+            if(message.TransformSamples.Count>0)Cue(ReplayEventTypes.CardMotionPresented,motion.Start,message,motion.Sequence);
+            else if(message.WorldTransformSamples.Count>0)Cue(ReplayEventTypes.ActorAnimationPresented,motion.Start,message,motion.Sequence);
         }
         // Only active movements get transform samples. Nothing is serialized each frame while the player thinks.
         private void SampleMotions(long now)
@@ -129,7 +130,7 @@ internal sealed partial class AdventureRecordService
                 var motion=pair.Value;
                 if(motion.Item!=null&&motion.Item.isActiveAndEnabled&&motion.Last!=now)SampleCard(motion,now);
                 bool drag=motion.Message.Kind=="Drag";
-                if(motion.Item==null||!motion.Item.isActiveAndEnabled||motion.Stationary>=4&&motion.Message.Kind==ReplayHandLifecycleContractV17.Layout||
+                if(motion.Item==null||!motion.Item.isActiveAndEnabled||motion.Stationary>=4&&motion.Message.Kind==HandLayout||
                     !drag&&now-motion.Start>=800_000)
                 {End(motion,now);finishedCards.Add(pair.Key);Dirty=true;}
                 else if(drag&&now-motion.Start>=3_000_000)
@@ -138,7 +139,7 @@ internal sealed partial class AdventureRecordService
                     var previous=motion.Message;
                     End(motion,now);
                     motion.Start=now;motion.Sequence=Book.Head;motion.Stationary=0;
-                    motion.Message=new ReplayPresentationMessageV17{Kind="Drag",CardView=previous.CardView,
+                    motion.Message=new ReplayPresentationMessage{Kind="Drag",CardView=previous.CardView,
                         DescriptorId=previous.DescriptorId,SourceZone=previous.SourceZone,SourceSlot=previous.SourceSlot,
                         SourceInstanceId=previous.SourceInstanceId,VisualInstanceId=previous.VisualInstanceId,Value=previous.Value};
                     SampleCard(motion,now);
@@ -161,11 +162,11 @@ internal sealed partial class AdventureRecordService
                 if(body==null||body._animatedState==IStatusManager.AnimatedState.Idle)continue;
                 if(!actors.TryGetValue(pair.Key,out var motion))
                 {
-                    motion=new Motion{Body=body,Start=now,Sequence=Book.Head,Animation=body._animatedState,Message=new ReplayPresentationMessageV17
+                    motion=new Motion{Body=body,Start=now,Sequence=Book.Head,Animation=body._animatedState,Message=new ReplayPresentationMessage
                         {ActorId=pair.Key,AnimationState=body._animatedState.ToString(),Kind="Animation"}};
                     actors.Add(pair.Key,motion);
                 }
-                var sample=ReplayFactCaptureV17.CaptureWorldTransformSample(body,now-motion.Start);
+                var sample=ReplayFactCapture.CaptureWorldTransformSample(body,now-motion.Start);
                 if(sample!=null)motion.Message.WorldTransformSamples.Add(sample);
             }
         }

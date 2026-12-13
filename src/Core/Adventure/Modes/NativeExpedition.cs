@@ -18,13 +18,10 @@ namespace Aura.Core.Adventure.Modes
 {
     internal sealed partial class AdventureModeService
     {
-        private static Result<Unit> ValidateExpedition(ModeSpec mode,string provider)
+        private static Result<Unit> ValidateExpedition(ModeSpec mode)
         {
             var rules=mode.Expedition;if(rules==null)return Ok();
-            var cardRules=ValidateCardRules(rules,provider);if(!cardRules.IsSuccess)return cardRules;
-            if(rules.Legacy is ExpeditionLegacySource legacy&&(!Id(legacy.Prefix)||!Id(legacy.SettlementPrefix)||!Id(legacy.HistoricalMode)||
-                !legacy.Prefix.StartsWith(provider+"_",StringComparison.Ordinal)||!legacy.SettlementPrefix.StartsWith(provider+"_",StringComparison.Ordinal)))
-                return No(CoreErrorCode.InvalidInput,"旧存档映射须归登记的提供者所有。");
+            var cardRules=ValidateCardRules(rules);if(!cardRules.IsSuccess)return cardRules;
             if(mode.BaseMode!="Normal"||mode.Route!=null||mode.Sections.Any(s=>
                 (s.Section==ModeSection.Map||s.Section==ModeSection.Node)&&s.Behavior!=ModeBehavior.Inherit)||
                 rules.FirstEliteFloor<1||rules.LateBossFloor<1||rules.EndlessFloor<rules.LateBossFloor||
@@ -34,7 +31,7 @@ namespace Aura.Core.Adventure.Modes
                     t.RequiredPack!=null&&!Id(t.RequiredPack)||!mode.StartFields.Any(f=>f.Slot==StartSlot.Deck&&f.Options.Any(o=>o.Id==t.Option))))
                 return No(CoreErrorCode.InvalidInput,"循环地图需要独立的普通模式地图、正楼层和可定位的首领表身份。");
             var combat=ValidateExpeditionCombat(rules);if(!combat.IsSuccess)return combat;
-            var enemies=ValidateExpeditionEnemies(rules);return enemies.IsSuccess?ValidateExpeditionChoices(rules,provider):enemies;
+            var enemies=ValidateExpeditionEnemies(rules);return enemies.IsSuccess?ValidateExpeditionChoices(rules):enemies;
         }
         internal static ExpeditionTheme? Theme(ModePlan plan,StartSlot slot,string option)=>
             slot==StartSlot.Deck?plan.Expedition?.Themes.FirstOrDefault(x=>x.Option==option):null;
@@ -97,13 +94,11 @@ namespace Aura.Core.Adventure.Modes
             if(save?.mapTree?.treedice==null||save.GameVars==null||Attr(save)!=installedPlan.ModeId||save.Level!=manager.Level)
                 throw new InvalidOperationException("原生地图和当前权威进度尚未一致。");
             var prior=ReadFloor();
-            if(prior==null&&LegacyMatches(save,installedPlan.Expedition!.Legacy))prior=ImportLegacyFloor(save,installedPlan);
             if(prior!=null&&manager.Level<6)return prior;
             if(manager.Level<0||manager.Level>6||manager.Level==6&&!mayAdvance||prior==null&&manager.Level!=0)
                 throw new InvalidOperationException("原楼层或已完成的第六节点缺少凭据。");
             if(prior!=null&&installedPlan.Expedition?.Choices!=null)CreateFloorDecisions(prior);
-            string? legacyRun=LegacyMatches(save,installedPlan.Expedition?.Legacy)?save.GameVars[installedPlan.Expedition!.Legacy!.Prefix+"RunId"]:null;
-            var next=ExpeditionFloor.Create(installedPlan,World.CurrentSave,prior?.Run??legacyRun??Guid.NewGuid().ToString("N"),
+            var next=ExpeditionFloor.Create(installedPlan,World.CurrentSave,prior?.Run??Guid.NewGuid().ToString("N"),
                 prior==null?1:checked(prior.Floor+1),save.Seed);
             next.Pressure=prior?.Pressure??1;next.Evolution=prior?.Evolution??0;next.PressureSeeded=prior?.PressureSeeded==true;
             if(next.PressureSeeded&&next.Floor>=installedPlan.Expedition!.EndlessFloor&&installedPlan.Expedition.Choices!=null)

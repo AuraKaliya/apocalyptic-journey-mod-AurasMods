@@ -250,8 +250,12 @@ namespace Aura.Core.Companions
             long revision=(long)row["revision"]!;string fingerprint=Hash(c,owner.Id,id,species,Invariant(revision),Hash(components.ToArray()));
             var loadout=new CompanionLoadout(c,owner,id,species,deploy,rule.Value.Rule.PartnerDefinition!,revision,fingerprint,
                 new CompanionAttributes(hp,atk,def,actions),training,equipment,activeSets){Growth=growth,EquipmentStats=gear.Value.View(),WornInstances=Array.AsReadOnly(wornInstances.ToArray())};
-            if(school!=null){loadout.Abilities=ViewTraining(school);loadout.TrainingUid=school.Uid;loadout.TrainingSources=new[]{school.IntentSource,school.TrainingSource,school.ElementSource};
-                loadout.TrainingOrigin=Newtonsoft.Json.JsonConvert.SerializeObject(TrainingOrigin.From(school));}
+            if(school!=null)
+            {
+                loadout.Abilities=ViewTraining(school);
+                loadout.TrainingSources=new[]{school.IntentSource,school.TrainingSource,school.ElementSource};
+                loadout.TrainingCapture=school.Capture;
+            }
             return Result<CompanionLoadout>.Success(loadout);
         }
     }

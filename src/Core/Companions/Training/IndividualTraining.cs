@@ -15,11 +15,9 @@ internal sealed partial class CompanionProjectionService
         internal TrainingTable Table=null!;
         internal TrainingRow Row=null!;
         internal CompanionIntentProfile Intent=null!;
-        internal string Individual="",Uid="",Element="",ElementAssignment="",Passive="",IntentSource="",TrainingSource="",ElementSource="";
+        internal string Individual="",Element="",ElementAssignment="",Passive="",IntentSource="",TrainingSource="",ElementSource="";
         internal long Revision;internal int Level,Speed;
         internal string Capture="";
-        internal int ImportedSpeed;
-        internal string[] ImportedIntents=Array.Empty<string>(),ImportedPassives=Array.Empty<string>();
         internal readonly List<string> Learned=new(),Passives=new(),Equipped=new(),New=new();
         internal readonly List<AbilityNode> Plan=new();
     }
@@ -97,9 +95,9 @@ internal sealed partial class CompanionProjectionService
     {foreach(string id in input)if(!target.Contains(id))target.Add(id);}
     private TrainingState IndividualTraining(string collection,JObject data,string id)
     {
-        var legacy=data["legacyInstance"] as JObject;var birth=data["birth"] as JObject;var school=data["school"] as JObject;
-        if(data["birth"]!=null&&birth==null||data["school"]!=null&&school==null||data["legacyInstance"]!=null&&legacy==null)
-            throw new InvalidDataException("个体的历史来源、出生单或培养记录损坏。");
+        var birth=data["birth"] as JObject;var school=data["school"] as JObject;
+        if(data["birth"]!=null&&birth==null||data["school"]!=null&&school==null)
+            throw new InvalidDataException("个体的出生单或培养记录损坏。");
         string enemy=(string?)data["species"]??"";
         string variant=(string?)birth?["variant"]??(string?)data["originalForm"]?["variant"]??enemy;
         var reference=school??birth;
@@ -112,58 +110,40 @@ internal sealed partial class CompanionProjectionService
         if(school!=null&&((int?)school["schema"]!=1||(string?)school["intentSource"]!=intentSource||
             (string?)school["trainingSource"]!=trainingSource||(string?)school["elementSource"]!=elementSource))
             throw new InvalidDataException("个体已选能力的旧版原表暂未就绪。");
-        var native=legacy?["Training"] as JObject;
-        if(legacy?["Training"]!=null&&native==null)throw new InvalidDataException("旧个体的 Training 原件损坏。");
-        string uid=(string?)legacy?["Identity"]?["SpiritUid"]??id;
-        string element=(string?)school?["element"]??(string?)legacy?["Element"]?["ElementId"]??(string?)birth?["element"]??row.Element;
-        if(!ElementPrograms.Contains(element))throw new InvalidDataException("旧个体的元素身份不受支持 "+element);
-        int level=(int?)legacy?["Growth"]?["Level"]??1;
+        string element=(string?)school?["element"]??(string?)birth?["element"]??row.Element;
+        if(!ElementPrograms.Contains(element))throw new InvalidDataException("该个体的元素身份不受支持 "+element);
+        int level=1;
         if(data["growth"] is JObject growth)foreach(var entry in growth.Properties())
             if((string?)entry.Value["profile"]==row.Profile||(string?)entry.Value["profile"]==row.Species)
                 level=Math.Max(level,(int?)entry.Value["level"]??1);
-        var s=new TrainingState{Individual=id,Uid=uid,Table=table,Row=row,Intent=profile,Level=level,Revision=(long)data["revision"]!,
-            Element=element,ElementAssignment=(string?)school?["elementAssignment"]??(string?)legacy?["Element"]?["Source"]??(legacy==null?"capture-default":"legacy-migration"),
+        var s=new TrainingState{Individual=id,Table=table,Row=row,Intent=profile,Level=level,Revision=(long)data["revision"]!,
+            Element=element,ElementAssignment=(string?)school?["elementAssignment"]??"capture-default",
             IntentSource=intentSource,TrainingSource=trainingSource,ElementSource=elementSource};
-        int speed=(int?)school?["speed"]??(int?)legacy?["Growth"]?["Speed"]??0;
-        s.Speed=speed is >=80 and <=120?speed:TrainingRoll(uid+":"+row.Profile+":speed",80,120);
-        s.Capture=(string?)data["capture"]??throw new InvalidDataException("旧个体缺原收藏回执。");
-        if(legacy!=null)
-        {
-            if(s.Capture!="import/"+Hash(uid))throw new InvalidDataException("旧精灵与原个人收藏导入回执不符。");
-            s.ImportedSpeed=(int?)legacy["Growth"]?["Speed"]??0;
-            s.ImportedIntents=StoredAbilities(native?["LearnedIntentIds"]).Concat(StoredAbilities(native?["ResolvedInherentIntentIds"])).Distinct(StringComparer.Ordinal).ToArray();
-            s.ImportedPassives=StoredAbilities(native?["LearnedPassiveIds"]).Concat(new[]{(string?)native?["ResolvedInherentPassiveId"]??""})
-                .Where(id=>id.Length>0).Distinct(StringComparer.Ordinal).ToArray();
-        }
+        int speed=(int?)school?["speed"]??0;
+        s.Speed=speed is >=80 and <=120?speed:TrainingRoll(id+":"+row.Profile+":speed",80,120);
+        s.Capture=(string?)data["capture"]??throw new InvalidDataException("该个体缺原收藏回执。");
         string[] defaults=birth==null?row.Defaults:StoredAbilities(birth["actions"]);
-        string innate=(string?)native?["ResolvedInherentPassiveId"]??(string?)birth?["passive"]??row.Passive;
+        string innate=(string?)birth?["passive"]??row.Passive;
         if(string.IsNullOrEmpty(innate))innate=row.Passive;
         if(defaults.Length is <1 or >3||!table.Passives.ContainsKey(innate))throw new InvalidDataException("个体缺少原生初始技能或被动。");
-        var inherited=StoredAbilities(native?["ResolvedInherentIntentIds"]);
-        if(inherited.Length==0)inherited=profile.PveAttack.Concat(profile.PveDefense).Distinct(StringComparer.Ordinal).ToArray();
-        GrowAbilities(s.Learned,StoredAbilities(school?["learned"]??native?["LearnedIntentIds"]));GrowAbilities(s.Learned,inherited);GrowAbilities(s.Learned,defaults);
-        GrowAbilities(s.Passives,StoredAbilities(school?["passives"]??native?["LearnedPassiveIds"]));GrowAbilities(s.Passives,new[]{innate});
-        GrowAbilities(s.Equipped,StoredAbilities(school?["equipped"]??native?["EquippedIntentIds"]));
+        GrowAbilities(s.Learned,StoredAbilities(school?["learned"]));
+        GrowAbilities(s.Learned,profile.PveAttack.Concat(profile.PveDefense));
+        GrowAbilities(s.Learned,defaults);
+        GrowAbilities(s.Passives,StoredAbilities(school?["passives"]));GrowAbilities(s.Passives,new[]{innate});
+        GrowAbilities(s.Equipped,StoredAbilities(school?["equipped"]));
         if(s.Equipped.Count==0)GrowAbilities(s.Equipped,defaults);
         if(s.Equipped.Count>3)throw new InvalidDataException("原装配技能超过三个槽位。");
-        s.Passive=(string?)school?["passive"]??(string?)native?["EquippedPassiveId"]??innate;if(s.Passive.Length==0)s.Passive=innate;
-        GrowAbilities(s.New,StoredAbilities(school?["new"]??native?["NewAbilityIds"]));
-        var saved=school?["plan"]??native?["UnlockPlan"];
-        bool migrate=native!=null&&school==null&&((int?)native["TrainingPlanVersion"]??0)<2;
-        if(migrate&&saved is JArray retired)
-        {
-            var previous=new HashSet<string>(retired.Select(n=>IntentKey(n,"AbilityId")),StringComparer.Ordinal);
-            s.Learned.RemoveAll(previous.Contains);s.Passives.RemoveAll(previous.Contains);s.New.RemoveAll(previous.Contains);
-            GrowAbilities(s.Learned,inherited);GrowAbilities(s.Passives,new[]{innate});GenerateTrainingPlan(s);
-        }
-        else if(saved is JArray nodes&&nodes.Count>0)
+        s.Passive=(string?)school?["passive"]??innate;if(s.Passive.Length==0)s.Passive=innate;
+        GrowAbilities(s.New,StoredAbilities(school?["new"]));
+        var saved=school?["plan"];
+        if(saved is JArray nodes&&nodes.Count>0)
         {
             if(nodes.Count>5)throw new InvalidDataException("培养解锁计划超过五阶。");
             foreach(var n in nodes)
             {
-                bool historic=school==null;string ability=IntentKey(n,historic?"AbilityId":"id");
-                string kind=(string?)n[historic?"AbilityKind":"kind"]??"";
-                var item=new AbilityNode{Stage=IntentNumber(n,historic?"Stage":"stage",0,1,5),Level=IntentNumber(n,historic?"RequiredLevel":"level",0,1,10000),
+                string ability=IntentKey(n,"id");
+                string kind=(string?)n["kind"]??"";
+                var item=new AbilityNode{Stage=IntentNumber(n,"stage",0,1,5),Level=IntentNumber(n,"level",0,1,10000),
                     Passive=kind=="Passive",Id=ability};
                 if(kind is not ("Passive" or "Intent")||s.Plan.Any(v=>v.Stage==item.Stage||v.Id==ability))throw new InvalidDataException("原始培养计划包含无效或重复的阶段。");
                 s.Plan.Add(item);
@@ -176,8 +156,7 @@ internal sealed partial class CompanionProjectionService
             var list=n.Passive?s.Passives:s.Learned;
             if(!list.Contains(n.Id)){list.Add(n.Id);GrowAbilities(s.New,new[]{n.Id});}
         }
-        if(migrate){s.Equipped.RemoveAll(i=>!s.Learned.Contains(i));GrowAbilities(s.Equipped,defaults.Where(i=>s.Learned.Contains(i)&&!s.Equipped.Contains(i)).Take(3-s.Equipped.Count).ToArray());if(!s.Passives.Contains(s.Passive))s.Passive=innate;}
-        if(!s.Equipped.All(s.Learned.Contains)||!s.Passives.Contains(s.Passive))throw new InvalidDataException("旧装配包含尚未学习的能力，保留原件。");
+        if(!s.Equipped.All(s.Learned.Contains)||!s.Passives.Contains(s.Passive))throw new InvalidDataException("当前装配包含尚未学习的能力，保留原件。");
         return s;
     }
     private static JObject WriteTraining(TrainingState s)=>new(){["schema"]=1,["speed"]=s.Speed,["element"]=s.Element,["elementAssignment"]=s.ElementAssignment,["passive"]=s.Passive,
@@ -214,7 +193,7 @@ internal sealed partial class CompanionProjectionService
     }
     private void GenerateTrainingPlan(TrainingState s)
     {
-        string seed=s.Uid+":"+s.Row.Profile+":training-v2";
+        string seed=s.Individual+":"+s.Row.Profile+":training-v2";
         var known=new HashSet<string>(s.Learned.Concat(s.Passives),StringComparer.Ordinal);
         var own=OriginalIntentTable(s.Table.Original.Definition.Collection,s.Intent.Source.ToString()).Actions;
         string Pick(string salt,IEnumerable<string> ids)=>ids.Where(id=>!known.Contains(id)).OrderBy(id=>GrowthSeed(seed+":"+salt+":"+id)).ThenBy(id=>id,StringComparer.Ordinal).FirstOrDefault()??"";

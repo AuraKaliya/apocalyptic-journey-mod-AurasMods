@@ -161,7 +161,7 @@ namespace Aura.Core.Companions.Collection
                         if(order!=null)RecordOriginalForm(born,order);
                         if(order!=null&&next==CaptureFileState.Owned)
                             CompanionRosters.OfferRunSlot(body,born,individual,order.CarryCapacity,order.Save);
-                        if(born["birth"]==null&&born["legacyInstance"]==null&&BirthInventory?.Invoke(collection,species,order?.Variant??species) is JObject basis)
+                        if(born["birth"]==null&&BirthInventory?.Invoke(collection,species,order?.Variant??species) is JObject basis)
                             born["birth"]=basis;
                     }
                     var saved=Write(opened.Value,doc.Value.Revision,body,capture+"/"+next+(requireIndividual?"/"+doc.Value.Revision.ToString(System.Globalization.CultureInfo.InvariantCulture):""));

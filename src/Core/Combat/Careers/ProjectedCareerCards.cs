@@ -33,7 +33,7 @@ internal sealed partial class CareerRuleService
         {
             var rebate=(WalletRebate)entry.Rule;
             string key=SeatRebateKey(entry);
-            if((role.SpecialVarMap.TryGetValue(key,out var saved)||rebate.LegacyRemainder!=null&&role.SpecialVarMap.TryGetValue(rebate.LegacyRemainder,out saved))&&
+            if((role.SpecialVarMap.TryGetValue(key,out var saved))&&
                 int.TryParse(saved,out int carried)&&carried>=0&&carried<rebate.Denominator)values[key]=carried;
         }
     }

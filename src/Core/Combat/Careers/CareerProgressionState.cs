@@ -98,23 +98,7 @@ namespace Aura.Core.Combat.Careers
                 return account;
             }
             var branch=track.Spec.Branches.FirstOrDefault(b=>b.Career==originalCareer)??track.Spec.Branches.Single(b=>b.Career=="");
-            int level=0;
-            if(track.Spec.LegacyPrefix.Length>0)
-            {
-                var sanitized=OwnerSuffix(member.Trim());
-                if(save.roleTable.Keys.Count(x=>OwnerSuffix(x.Trim())==sanitized)==1)
-                {
-                    string prefix=track.Spec.LegacyPrefix;
-                    var keys=new[]{prefix+"_Pool_"+OwnerSuffix(branch.Id)+"_"+sanitized,prefix+"_Role_"+OwnerSuffix(originalCareer)+"_"+sanitized};
-                    foreach(string old in keys)if(save.GameVars.TryGetValue(old,out var val))
-                    {
-                        if(!int.TryParse(val,NumberStyles.Integer,CultureInfo.InvariantCulture,out level)||level<0||level>track.Spec.Maximum)
-                            throw new FormatException("Invalid legacy rank at "+old);
-                        break;
-                    }
-                }
-            }
-            return new RankAccount{Track=track.Key,Player=member,Career=originalCareer,Branch=branch.Id,Level=level};
+            return new RankAccount{Track=track.Key,Player=member,Career=originalCareer,Branch=branch.Id,Level=0};
         }
         private RankMember? GetRankMember(ScopeRef scope,RankDeclaration track,string member,bool allowDeadSource=false)
         {

@@ -13,16 +13,9 @@ public sealed class DifficultyRule
     public int Amount { get; }
     public string? Buff { get; }
     public int PercentageLimit { get; }
-    public string? LegacyCounter { get; }
-
     /// <param name="amount">Positive buff stacks per selected copy or the positive cooldown multiplier per copy.</param>
-    public DifficultyRule(string localId, string nativeDifficulty, DifficultyMoment moment, int amount, string? buff = null)
-        : this(localId,nativeDifficulty,moment,amount,buff,0,null) { }
-
-    /// <summary>For prior-battle loss, amount is the percentage per previously accepted battle. The original provider may import its named native save counter once.</summary>
-    public DifficultyRule(string localId,string nativeDifficulty,DifficultyMoment moment,int amount,string? buff,
-        int percentageLimit,string? legacyCounter)
-    { LocalId=localId; NativeDifficulty=nativeDifficulty; Moment=moment; Amount=amount; Buff=buff; PercentageLimit=percentageLimit; LegacyCounter=legacyCounter; }
+    public DifficultyRule(string localId,string nativeDifficulty,DifficultyMoment moment,int amount,string? buff=null,int percentageLimit=0)
+    { LocalId=localId; NativeDifficulty=nativeDifficulty; Moment=moment; Amount=amount; Buff=buff; PercentageLimit=percentageLimit; }
 }
 
 /// <summary>Declarations are owned by the calling provider. Accepted original actions keep their captured declarations.</summary>

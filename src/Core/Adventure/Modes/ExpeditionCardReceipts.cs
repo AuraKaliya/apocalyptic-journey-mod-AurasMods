@@ -147,12 +147,6 @@ internal sealed partial class NativeModes
                 if(mark.Revision>CounterVersion(c,stamp))
                 {
                     c.Vars[CounterOwner]=stamp;c.Vars[CounterValue]=mark.Count.ToString();c.Vars[CounterPlay]=mark.Play;c.Vars[CounterRevision]=mark.Revision.ToString();
-                    if(rule.Legacy!=null&&mark.Play==Aura.Foundation.Storage.AtomicFileStore.Key(stamp+"\nlegacy-crack").Substring(0,32))
-                    {
-                        AddTag(c,rule.Legacy.TrackedTag,false);AddTag(c,rule.TrackedTag,mark.Tracked);AddTag(c,rule.TemporaryTag,mark.Temporary);
-                        if(c.Vars.TryGetValue(rule.Legacy.Markers,out var raw))
-                            c.Vars[rule.Legacy.Markers]=string.Join(",",Words(raw).Where(x=>x!=rule.Legacy.TemporaryMarker));
-                    }
                 }
                 if(mark.Kind=="Tracked")continue;
                 string key=mark.Kind=="Purified"?"Aura.Expedition.Purified."+rule.AcquiredTag:mark.Kind=="Starter"?StarterCard:OwnedCard;

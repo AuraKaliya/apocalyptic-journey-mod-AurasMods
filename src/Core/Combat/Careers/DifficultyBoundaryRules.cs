@@ -40,10 +40,8 @@ internal sealed partial class CareerRuleService
     private Result<Revision> SetBoundary(SessionAccess owner,BoundaryDifficulty d,Revision? expected)
     {
         var check=owner.CheckControl();if(!check.IsSuccess)return Result<Revision>.Failure(check.Error);
-        bool Legacy(string? s)=>s==null||ValidId(s)&&s.StartsWith(owner.Provider.Value,StringComparison.Ordinal);
         if(d==null||!ValidId(d.LocalId)||!ValidId(d.Version)||!ValidId(d.NativeDifficulty)||!ValidId(d.CardTag)||
-            d.EveryLevels<1||d.EveryLevels>10000||d.Cards<1||d.Cards>32||d.EnemyHealthPercent<1||d.EnemyHealthPercent>1000||
-            !Legacy(d.LegacyCompleted)||!Legacy(d.LegacyCombatStacks))return Result<Revision>.Failure(CoreErrorCode.InvalidInput,"无效的关口、卡牌标签或生命比例。");
+            d.EveryLevels<1||d.EveryLevels>10000||d.Cards<1||d.Cards>32||d.EnemyHealthPercent<1||d.EnemyHealthPercent>1000)return Result<Revision>.Failure(CoreErrorCode.InvalidInput,"无效的关口、卡牌标签或生命比例。");
         var key=(owner.Provider.Value,d.LocalId);boundaries.TryGetValue(key,out var old);string digest=RankHash(key.Item1,JsonConvert.SerializeObject(d));
         if(expected.HasValue&&(old==null||!old.Owners.Contains(owner)||old.Revision!=expected.Value.Value))return Result<Revision>.Failure(CoreErrorCode.StaleRevision,"原声明已变更。");
         if(old!=null&&old.Digest!=digest&&!expected.HasValue)return Result<Revision>.Failure(CoreErrorCode.Conflict,"存在不同的关口声明。");

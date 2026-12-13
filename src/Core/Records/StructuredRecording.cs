@@ -5,8 +5,8 @@ using System.Globalization;
 using System.Linq;
 using Aura.Core.Api.Records;
 using Aura.Core.Content.Catalog;
-using Aura.Core.Replay.LegacyV17.Contract;
-using Aura.Core.Replay.LegacyV17.Native;
+using Aura.Core.Replay.Contract;
+using Aura.Core.Replay.Native;
 using Witch;
 using Witch.UI;
 using Witch.UI.Window;
@@ -18,11 +18,11 @@ internal sealed class SceneCommit
 {
     public int Version=1;
     public string Build="";
-    public ReplayPresentationCapsuleV17? Catalog;
-    public ReplayVisibleStateV17? State;
-    public ReplayPresentationCheckpointV17? Layout;
+    public ReplayPresentationCapsule? Catalog;
+    public ReplayVisibleState? State;
+    public ReplayPresentationCheckpoint? Layout;
     public Dictionary<string,long>? UnitGenerations;
-    public ReplayJournalEventV17[] Cues=Array.Empty<ReplayJournalEventV17>();
+    public ReplayJournalEvent[] Cues=Array.Empty<ReplayJournalEvent>();
     public NoteFrame? Notation;
     public PickupFrame? Pickup;
     public AimPoint[]? Aim;
@@ -37,7 +37,7 @@ internal sealed partial class AdventureRecordService
     private long retryPresentation;
     private bool policyRecorded;
     private long PresentationTime=>checked(originMilliseconds+Math.Max(0,clock.ElapsedMilliseconds-originTick));
-    private long Ticks=>PresentationTime*(ReplayProtocolV17.TimebaseTicksPerSecond/1000);
+    private long Ticks=>PresentationTime*(ReplayProtocol.TimebaseTicksPerSecond/1000);
     private void BeginScene()
     {
         ReleaseScene();
@@ -130,7 +130,7 @@ internal sealed partial class AdventureRecordService
         internal readonly string Battle;
         internal readonly FightManager Fight;
         internal readonly FightUI Page;
-        private readonly ReplayCaptureCatalogV17 catalog=new();
+        private readonly ReplayCaptureCatalog catalog=new();
         private readonly string build=ReplayResourceCompatibilityApi.CurrentGameBuild;
         private readonly string capture=Guid.NewGuid().ToString("N");
         private int published=-1,ordinal,turn,round,layoutRetries;
@@ -181,8 +181,8 @@ internal sealed partial class AdventureRecordService
         }
         private void Capture(long now)
         {
-            var state=ReplayFactCaptureV17.CaptureVisibleState(round,turn,catalog);
-            var layout=new ReplayPresentationCheckpointV17{TimeTicks=now,EventSequence=Book.Head};
+            var state=ReplayFactCapture.CaptureVisibleState(round,turn,catalog);
+            var layout=new ReplayPresentationCheckpoint{TimeTicks=now,EventSequence=Book.Head};
             var generations=new Dictionary<string,long>(StringComparer.Ordinal);
             foreach(var entity in state.Entities)
                 if(Fight.statuses.TryGetValue(entity.EntityId,out var body)&&body!=null)

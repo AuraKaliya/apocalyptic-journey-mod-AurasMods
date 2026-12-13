@@ -32,21 +32,6 @@ namespace Aura.Core.Replay
             return (sequence,time);
         }
 
-        // Skip repeated frames in long still intervals. The first and last frames pin
-        // the selected steps even when several journal entries have the same clock.
-        internal IEnumerable<long> HistoricalSteps()
-        {
-            int index=0;
-            while(true)
-            {
-                long sequence=Position(index).Sequence;
-                yield return sequence;
-                if(index==Frames-1||sequence==Last)yield break;
-                long next=Timeline.Time(sequence+1)-Start;
-                long sample=(next*Profile.FramesPerSecond+999)/1000;
-                index=(int)Math.Min(Frames-1,Math.Max(index+1L,sample));
-            }
-        }
         internal static Result<VideoPlan> Prepare(ReplayTimeline timeline,IReadOnlyList<RecordObservation> media,long first,long last,VideoProfile profile,ReplaySceneTrack? visual=null)
         {
             var segment=timeline.Segment(first);
@@ -57,11 +42,11 @@ namespace Aura.Core.Replay
                 return Result<VideoPlan>.Failure(CoreErrorCode.InvalidInput,"视频尺寸须为偶数，支持 320×180 至 1920×1080，每秒 1 至 60 帧。");
             try
             {
-                var sound=new ReplaySoundtrack(media.Where(o=>o.AfterSequence<=last).ToArray(),timeline.Record,timeline.Time(first),timeline.Time(last),true,visual?.Historical);
+                var sound=new ReplaySoundtrack(media.Where(o=>o.AfterSequence<=last).ToArray(),timeline.Record,timeline.Time(first),timeline.Time(last),true);
                 var missing=timeline.Session.Gaps.Where(g=>g.FromSequence<=last&&g.ThroughSequence>=first&&
                     (g.Kind==RecordGapKind.Audio||g.Kind==RecordGapKind.Visual)).Select(g=>g.Reason).Concat(sound.Missing).Distinct().ToList();
                 var request=new VideoRequest(timeline,profile,sound,first,last){Visual=visual};
-                if(visual!=null)missing.AddRange(visual.Coverage(request));
+                if(visual!=null)missing.AddRange(visual.Coverage(request).Except(missing).ToArray());
                 return Result<VideoPlan>.Success(new VideoPlan(first,last,request.Frames,missing,request));
             }
             catch(Exception ex){return Result<VideoPlan>.Failure(CoreErrorCode.SourceUnavailable,ex.GetBaseException().Message);}

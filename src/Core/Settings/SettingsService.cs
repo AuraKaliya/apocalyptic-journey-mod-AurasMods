@@ -52,7 +52,7 @@ namespace Aura.Core.Settings
             scopes.Released+=ReleaseScope;
             RefreshProfile();
         }
-        internal ISettingsApi Bind(SessionAccess access) => new Api(this,access,files.Bind(access));
+        internal ISettingsApi Bind(SessionAccess access) => new Api(this,access);
 
         private sealed class Declaration
         {
@@ -168,8 +168,7 @@ namespace Aura.Core.Settings
         }
         private static string Signature(SettingSpec spec,string normalized) => new JArray(spec.Title,(int)spec.Kind,normalized,(int)spec.Writer,
             spec.Manageable,new JValue(spec.NativeResource),new JValue(spec.Minimum),new JValue(spec.Maximum),new JArray(spec.Choices.OrderBy(x=>x,StringComparer.Ordinal)),
-            new JValue((int?)spec.RequiredScope),new JValue(spec.Legacy?.FileKind),new JValue(spec.Legacy?.Pointer),new JValue(spec.Legacy?.ConverterId),
-            new JValue(spec.Legacy?.Document),spec.VisibleToOtherProviders,new JArray(spec.ResourceKinds.OrderBy(k=>k).Select(k=>(int)k))).ToString(Formatting.None);
+            new JValue((int?)spec.RequiredScope),spec.VisibleToOtherProviders,new JArray(spec.ResourceKinds.OrderBy(k=>k).Select(k=>(int)k))).ToString(Formatting.None);
         private static long Version(JObject body,string key) => (long?)body["versions"]![key]??0;
         private static bool MatchesHistory(JObject saved,SettingSpec spec) =>
             (SettingValueKind)(int)saved["kind"]! == spec.Kind && ((SettingWriter?)((int?)saved["writer"])??SettingWriter.Personal)==spec.Writer &&

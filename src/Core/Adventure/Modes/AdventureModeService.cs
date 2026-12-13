@@ -66,10 +66,10 @@ namespace Aura.Core.Adventure.Modes
         private static string NativeId(string provider,string id)=>"AuraMode."+provider+"."+id;
         internal static Result<Unit> Ok()=>Result<Unit>.Success(Unit.Value);
         internal static Result<Unit> No(CoreErrorCode code,string why)=>Result<Unit>.Failure(code,why);
-        // Both gameplay revisions and in-flight finale stamps exclude presentation and legacy lookup hints.
+        // Both gameplay revisions and in-flight finale stamps exclude presentation.
         internal static Newtonsoft.Json.Linq.JObject GameplayFields(Newtonsoft.Json.Linq.JObject shape)
         {
-            foreach(string key in new[]{nameof(ModeSpec.MenuOrder),nameof(ModeSpec.MenuTitle),nameof(ModeSpec.MenuDescription),nameof(ModeSpec.LegacySave),nameof(ModeSpec.MapFeatures),nameof(ModeSpec.EvacuationIcon)})
+            foreach(string key in new[]{nameof(ModeSpec.MenuOrder),nameof(ModeSpec.MenuTitle),nameof(ModeSpec.MenuDescription),nameof(ModeSpec.MapFeatures),nameof(ModeSpec.EvacuationIcon)})
                 shape.Remove(key);
             return shape;
         }
@@ -89,7 +89,6 @@ namespace Aura.Core.Adventure.Modes
         private static Result<Unit> ValidateSpec(ModeSpec? m,string provider)
         {
             if(m==null || !Id(m.LocalId)||string.IsNullOrWhiteSpace(m.Title)||m.Title.Length>160||!Bases.Contains(m.BaseMode)||
-                m.LegacySave is {} legacy&&(!Id(legacy.NamePrefix)||!Id(legacy.Marker))||
                 m.Sections.Count!=m.Sections.Select(s=>s?.Section).Distinct().Count()||m.StartFields.Count!=m.StartFields.Select(s=>s?.Slot).Distinct().Count())
                 return No(CoreErrorCode.InvalidInput,"Invalid or duplicate mode, section or start-field identity.");
             if(m.MapFeatures.Any(f=>string.IsNullOrWhiteSpace(f)||f.Length>192||!f.Contains("/"))||
@@ -97,9 +96,8 @@ namespace Aura.Core.Adventure.Modes
                 return No(CoreErrorCode.InvalidInput,"地图功能须声明来源，撤离图标须归模式提供者。");
             var opening=m.Preparation;
             if(opening?.Story is OpeningStory story && (EndingDefinition.Pages(story.Pages) is not string[] pages ||
-                pages.Any(id=>!Id(id)||!id.StartsWith(provider+"_",StringComparison.Ordinal)) ||
-                story.LegacySeen!=null&&(!Id(story.LegacySeen)||!story.LegacySeen.StartsWith(provider+"_",StringComparison.Ordinal))))
-                return No(CoreErrorCode.InvalidInput,"整备剧情须指向本提供者的连续原生页及已有的本人记录。");
+                pages.Any(id=>!Id(id)||!id.StartsWith(provider+"_",StringComparison.Ordinal))))
+                return No(CoreErrorCode.InvalidInput,"整备剧情须指向本提供者的连续原生页。");
             if(opening!=null&&(opening.DeckSize<0||opening.DeckSize>128||opening.OriginPoints<0||opening.OriginPoints>10000||
                 opening.BlessingsPerTier.Any(p=>p.Key<0||p.Key>99||p.Value<1||p.Value>128)||opening.BlessingsPerTier.Values.Sum(v=>(long)v)>128||
                 opening.DeckSize>0&&m.StartFields.Any(f=>f?.Slot==StartSlot.Deck)||
@@ -121,8 +119,8 @@ namespace Aura.Core.Adventure.Modes
                         (field.Slot==StartSlot.Career||field.Slot==StartSlot.Familiar)&&o.Definitions.Count!=1)
                         return No(CoreErrorCode.InvalidInput,"Malformed option in "+field.Slot+".");
             }
-            var map=ValidateExpedition(m,provider);if(!map.IsSuccess)return map;
-            var battle=ValidateBattleRules(m);return battle.IsSuccess?ModeRouteRules.Validate(m,provider):battle;
+            var map=ValidateExpedition(m);if(!map.IsSuccess)return map;
+            var battle=ValidateBattleRules(m);return battle.IsSuccess?ModeRouteRules.Validate(m):battle;
         }
         private Result<IReadOnlyList<ModePlan>> List(SessionAccess access,ScopeRef scope)
         {

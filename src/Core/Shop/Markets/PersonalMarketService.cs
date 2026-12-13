@@ -209,7 +209,7 @@ internal sealed partial class PersonalMarketService : IDisposable
         if(!save.GameVars.TryGetValue(probe.Storage,out var raw))
         {
             if(!create)throw new InvalidDataException("等待房主准备本人货架。");
-            var first=MarketShelf.First(catalog,role,RetiredCard);Write(save,first.Storage,JsonConvert.SerializeObject(first));return first;
+            var first=MarketShelf.First(catalog,role);Write(save,first.Storage,JsonConvert.SerializeObject(first));return first;
         }
         var shelf=JsonConvert.DeserializeObject<MarketShelf>(raw);
         if(shelf==null || shelf.Schema!=1 || shelf.Player!=role.Id || shelf.Save!=catalog.Save || shelf.Key!=catalog.Key ||
@@ -355,7 +355,7 @@ internal sealed partial class PersonalMarketService : IDisposable
     private MarketPage.Lot Lot(DataType type,string id,DataConfig? item=null)
     {
         var lot=new MarketPage.Lot{Name="空位"};
-        if(id.Length==0||type==DataType.Card&&RetiredCard(id))return lot;
+        if(id.Length==0)return lot;
         var manager=GameConfigManager.Instance;
         var row=item?.data??manager.GetTable(type).GetOneById(id);
         if(row==null){lot.Name="已下架";return lot;}
@@ -368,7 +368,7 @@ internal sealed partial class PersonalMarketService : IDisposable
             try
             {
                 IDataConfig? data=item;
-                if(data==null&&manager.DataConfigCache.TryGetValue(id,out var cached)&&cached.Type==type&&
+                if(data==null&&manager.DataConfigCache.TryGetValue(id,out var cached)&&cached?.data!=null&&cached.Type==type&&
                     !cached.isCompiling&&cached.data.Count==row.Count&&row.All(field=>
                         cached.data.TryGetValue(field.Key,out var value)&&value==field.Value))data=cached;
                 lot.Description=data!=null&&row.ContainsKey("Description")?data.Description():localized.Description();

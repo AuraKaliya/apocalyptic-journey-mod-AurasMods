@@ -45,12 +45,6 @@ namespace Aura.Core.Api.Adventure.Modes
         {Slot=slot;PlayerMayChoose=playerMayChoose;Required=required;DefaultOption=defaultOption;DrawIfUnselected=drawIfUnselected;Behavior=behavior;
          Options=Array.AsReadOnly((options??Array.Empty<StartOption>()).ToArray());}
     }
-    public sealed class LegacyModeSave
-    {
-        public string NamePrefix {get;}
-        public string Marker {get;}
-        public LegacyModeSave(string namePrefix,string marker){NamePrefix=namePrefix;Marker=marker;}
-    }
     public sealed partial class ModeSpec
     {
         public string LocalId {get;}
@@ -59,8 +53,6 @@ namespace Aura.Core.Api.Adventure.Modes
         public IReadOnlyList<ModeSectionSpec> Sections {get;}
         public IReadOnlyList<StartField> StartFields {get;}
         public ModeRoute? Route {get;}
-        public LegacyModeSave? LegacySave {get;private set;}
-        public ModeSpec WithLegacySave(LegacyModeSave legacy){var copy=(ModeSpec)MemberwiseClone();copy.LegacySave=legacy;return copy;}
         /// <summary>Explicit opt-ins for provider-owned map controls. Empty leaves optional extensions hidden.</summary>
         public IReadOnlyList<string> MapFeatures {get;private set;}=Array.Empty<string>();
         public string EvacuationIcon {get;private set;}="";
@@ -90,9 +82,9 @@ namespace Aura.Core.Api.Adventure.Modes
         [RegistrationConstructor]
         private ModeSpec(string localId,string title,string baseMode,IEnumerable<ModeSectionSpec> sections,
             IEnumerable<StartField>? startFields,ModeRoute? route,OpeningPreparation? preparation,ModeBattleRules? battleRules,
-            ModeExpedition? expedition,int? menuOrder=null,LegacyModeSave? legacySave=null,IEnumerable<string>? mapFeatures=null,string? evacuationIcon=null,
+            ModeExpedition? expedition,int? menuOrder=null,IEnumerable<string>? mapFeatures=null,string? evacuationIcon=null,
             GuiText? menuTitle=null,GuiText? menuDescription=null) : this(localId,title,baseMode,sections,startFields,route)
-        {Preparation=preparation;BattleRules=battleRules;Expedition=expedition;MenuOrder=menuOrder??100;LegacySave=legacySave;
+        {Preparation=preparation;BattleRules=battleRules;Expedition=expedition;MenuOrder=menuOrder??100;
          MenuTitle=menuTitle;MenuDescription=menuDescription;
          MapFeatures=Array.AsReadOnly((mapFeatures??Array.Empty<string>()).ToArray());EvacuationIcon=evacuationIcon??"";}
     }

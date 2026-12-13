@@ -119,6 +119,8 @@ namespace Aura.Core.Hosting.Modules
             Version bundledApi = ReadVersion(json, "apiVersion");
             var range = json["requiredApi"] as JObject ?? throw new InvalidDataException("Missing requiredApi.");
             Version minimum = ReadVersion(range, "minInclusive"), maximum = ReadVersion(range, "maxExclusive");
+            if (bundledApi < ApiGeneration.Minimum)
+                throw new InvalidDataException($"UnsupportedVersion: provider={id} bundled API {bundledApi} predates {ApiGeneration.Minimum}.");
             if (maximum <= minimum || runningApi < minimum || runningApi >= maximum)
                 throw new InvalidDataException($"UnsupportedVersion: provider={id} requires API [{minimum},{maximum}), running={runningApi}.");
 
@@ -126,8 +128,7 @@ namespace Aura.Core.Hosting.Modules
             CheckSharedAssembly(files, "Runtime/Aura.Core.Api.dll", "api", "Aura.Core.Api", bundledApi);
             CheckSharedAssembly(files, "Runtime/Aura.Core.dll", "core", "Aura.Core", bundledCore);
             CheckSharedAssembly(files, "Runtime/Aura.Foundation.dll", "foundation", "Aura.Foundation", null);
-            if (bundledCore >= new Version(0, 1, 5, 0))
-                CheckSharedAssembly(files, "Runtime/0Harmony.dll", "dependency", "0Harmony", new Version(2, 4, 2, 0));
+            CheckSharedAssembly(files, "Runtime/0Harmony.dll", "dependency", "0Harmony", new Version(2, 4, 2, 0));
             FileWithRole(files, "Scripts/Entry.dll", "entry");
             var moduleIds = new HashSet<string>(StringComparer.Ordinal);
             var modules = new List<ModuleDeclaration>();

@@ -206,8 +206,7 @@ internal sealed partial class CareerRuleService
         foreach(var use in choices)
         {
             var rule=use.Entry.Rule;string key=RankHash(use.Entry.Provider,rule.LocalId);
-            if(!book.Counts.TryGetValue(key,out long prior)&&rule.LegacyCounter!=null&&save.GameVars.TryGetValue(rule.LegacyCounter,out var legacy))
-            {if(!long.TryParse(legacy,NumberStyles.None,CultureInfo.InvariantCulture,out prior)||prior<0)throw new InvalidDataException("原难度历史计数无法解析。");}
+            book.Counts.TryGetValue(key,out long prior);
             sources.Add(key);percentages.Add((int)Math.Min(rule.PercentageLimit,Math.Min(prior,rule.PercentageLimit)*rule.Amount*use.Count));
             book.Counts[key]=checked(prior+1);
         }

@@ -58,6 +58,17 @@ if ($InstalledMods) {
     if ($live.Cards.Count -ne $expected.Count -or (Compare-Object $expected $live.Cards -CaseSensitive) -or
         @($release.Versions.Keys | Where-Object { $release.Versions[$_] -cne $live.Versions[$_] }).Count -or
         @($release.Hashes.Keys | Where-Object { $release.Hashes[$_] -cne $live.Hashes[$_] }).Count) {
-        'Installed versions, pack membership or runtime binaries differ from dist. No files changed.'
+        throw 'Installed versions, pack membership or runtime binaries differ from dist. No files changed.'
     }
+    foreach($product in 'Terrias','AuraTools'){
+        $folder=Join-Path $live.Root $product
+        $candidate=Join-Path $release.Root $product
+        & (Join-Path $PSScriptRoot 'Test-ModPackage.ps1') -PackageRoot $folder -Quiet
+        foreach($relative in 'CorePackage.json',"Runtime/$product.Runtime.dll"){
+            if((Get-FileHash -LiteralPath (Join-Path $candidate $relative)).Hash -ne (Get-FileHash -LiteralPath (Join-Path $folder $relative)).Hash){
+                throw "Installed package differs from dist: $product/$relative"
+            }
+        }
+    }
+    'PASS installed package resources, modules and manifests'
 }

@@ -14,11 +14,10 @@ namespace Aura.Core.Adventure.Modes
         public ExpeditionEffect Kind;
         public int Count,MissingPressure;
         public string Definition="";
-        public string[] Fallbacks=Array.Empty<string>();
-        // Null retains the original rules for offers written before personal packs were captured.
+        // Only the beneficiary can supply the personal pack offer, including an empty one.
         public string[]? OfferedCards;
         internal static ExpeditionTerm Freeze(ExpeditionChoiceEffect e)=>new ExpeditionTerm{Kind=e.Kind,Count=e.Amount,
-            MissingPressure=e.PressureIfNoTarget,Definition=e.Definition??"",Fallbacks=e.Fallbacks.ToArray()};
+            MissingPressure=e.PressureIfNoTarget,Definition=e.Definition??""};
     }
     internal sealed class ExpeditionOffer
     {
@@ -59,31 +58,23 @@ namespace Aura.Core.Adventure.Modes
             result.Offers=choices.ToArray();return result;
         }
         [JsonProperty(DefaultValueHandling=DefaultValueHandling.Ignore)] public bool Reselect;
-        // Reconcile only unchanged effects before any authorization. A signed
-        // draw or checkpoint belongs to its original order, even across a package update.
-        internal bool EmptyPersonalCompletion=>SharedApplied&&!Hazard&&Accepted&&Passive==0&&
-            Members.Length==1&&Members[0]==Owner&&Proofs.Count==0&&OriginalRoles.Count==0&&
-            Approvals.Count==0&&Checkpoints.Count==0&&Missing.Count==0&&ExpectedMissing.Count==0&&
-            Effects().All(term=>term.Kind is not (ExpeditionEffect.RaisePressure or ExpeditionEffect.EvolveEnemies));
         internal bool CanComplete(IEnumerable<string> connected)=>Accepted&&!SharedApplied&&
             (Hazard?Members.Where(connected.Contains).All(Proofs.ContainsKey):Proofs.ContainsKey(Owner));
+        // Recheck only pending choices. Never change an approved grant or physical checkpoint.
         internal bool RefreshUnapproved(string source,ExpeditionOffer[] current,Func<string,bool> present)
         {
-            if(SharedApplied&&!EmptyPersonalCompletion||Proofs.Count!=0||OriginalRoles.Count!=0||
+            if(SharedApplied||Proofs.Count!=0||OriginalRoles.Count!=0||
                 Approvals.Count!=0||Checkpoints.Count!=0||Missing.Count!=0||ExpectedMissing.Count!=0)return false;
             bool Matches(ExpeditionOffer old)
             {
                 var match=current.SingleOrDefault(option=>option.Id==old.Id);
                 return match!=null&&match.Terms.Length==old.Terms.Length&&old.Terms.Zip(match.Terms,(a,b)=>
-                    a.Kind==b.Kind&&a.Definition==b.Definition&&a.Count==b.Count&&a.MissingPressure==b.MissingPressure&&
-                    (a.Fallbacks.SequenceEqual(b.Fallbacks)||a.Kind==ExpeditionEffect.GivePackCard&&
-                        (a.OfferedCards!=null||a.Fallbacks.Where(present).All(b.Fallbacks.Contains)))).All(v=>v);
+                    a.Kind==b.Kind&&a.Definition==b.Definition&&a.Count==b.Count&&a.MissingPressure==b.MissingPressure).All(v=>v);
             }
             if(Source!=source&&!Pool.All(Matches))return false;
             bool exhausted=!Hazard&&Required==1&&Effects().Any(t=>t.Kind==ExpeditionEffect.GivePackCard&&t.OfferedCards!=null&&
                 t.OfferedCards.Length!=0&&t.OfferedCards.All(id=>!present(id)));
-            if(!exhausted&&Source==source&&!SharedApplied)return false;
-            SharedApplied=false;
+            if(!exhausted&&Source==source)return false;
             if(exhausted)
             {
                 Reselect|=Accepted;

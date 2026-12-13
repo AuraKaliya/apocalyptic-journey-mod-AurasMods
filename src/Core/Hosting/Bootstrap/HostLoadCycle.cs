@@ -295,7 +295,7 @@ namespace Aura.Core.Hosting.Bootstrap
             if (sources.Select(p => p.SharedFingerprint()).Distinct(StringComparer.Ordinal).Count() != 1)
                 throw new InvalidDataException("Conflicting verified shared files for Core " + maximum);
             foreach (var package in ordered.Where(p => !duplicates.Contains(p.Product) && !p.Supports(target.ApiVersion)))
-                Log("package.rejected", "provider=" + package.Product + " reason=incompatible-api required=[" +
+                Log("package.rejected", "provider=" + package.Product + " reason=incompatible-api bundled=" + package.ApiVersion + " required=[" +
                     package.MinimumApi + "," + package.MaximumApi + ") actual=" + target.ApiVersion +
                     " modules=" + string.Join(",", package.ModuleIds));
             Log("version.selected", "provider=" + target.Product + " core=" + target.CoreVersion + " api=" + target.ApiVersion);

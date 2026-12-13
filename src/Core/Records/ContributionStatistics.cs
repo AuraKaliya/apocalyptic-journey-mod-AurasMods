@@ -9,6 +9,8 @@ namespace Aura.Core.Records
 {
     internal static class ContributionStatistics
     {
+        internal const string BasicReason = "本场采用基础记录，仅提供战况摘要。";
+        internal const string NoSceneReason = "这场战斗没有本视角的战场表现记录。";
         private sealed class Total
         {
             private long health,shield;
@@ -39,9 +41,7 @@ namespace Aura.Core.Records
                 gaps.Add(RecordBook.Gap(cp.Sequence,cp.Sequence,kind,"Unavailable in this perspective's checkpoint."));
             if(head>0)
             {
-                // Several local samples (including an overlay) may share one fact. Only a battle
-                // with no samples at all has a sequence-wide gap. Resolve actual sample validity,
-                // obstruction and expiry on the presentation clock in ReplaySceneTrack.
+                // Only a battle with no local presentation state has a sequence-wide visual gap.
                 var unobserved=new HashSet<string>(battles.Keys,StringComparer.Ordinal);
                 var basic=new HashSet<string>(StringComparer.Ordinal);
                 foreach(var row in book.Observations.Values)
@@ -49,8 +49,8 @@ namespace Aura.Core.Records
                     if(unobserved.Count==0)break;
                     if(row.Kind==RecordObservationKind.RecordingPolicy&&row.Source=="Basic"&&row.AfterSequence<=head)
                         basic.Add(row.BattleId);
-                    if((row.Kind==RecordObservationKind.NativeScene&&row.Scene!=null||
-                        row.Kind==RecordObservationKind.BattlePresentation&&book.Performances.TryGetValue(row.Id,out var pose)&&pose.State!=null)&&row.Player==book.Header.Perspective&&
+                    if(row.Kind==RecordObservationKind.BattlePresentation&&book.Performances.TryGetValue(row.Id,out var pose)&&
+                        pose.State!=null&&row.Player==book.Header.Perspective&&
                         row.AdventureId==book.Header.Adventure&&!string.IsNullOrEmpty(row.BattleId)&&
                         battles.TryGetValue(row.BattleId,out var range)&&row.AfterSequence>=range.First&&row.AfterSequence<=range.Last)
                         unobserved.Remove(row.BattleId);
@@ -59,7 +59,7 @@ namespace Aura.Core.Records
                 {
                     var range=battles[id];
                     gaps.Add(RecordBook.Gap(range.First,range.Last,RecordGapKind.Visual,basic.Contains(id)
-                        ?"本场采用基础记录，仅提供战况摘要。":"这场战斗没有本视角的战场表现记录。"));
+                        ?BasicReason:NoSceneReason));
                 }
                 gaps.Add(RecordBook.Gap(1,head,RecordGapKind.Audio,"原生 AudioManager 的实际播放线索可查，完整输出混音及其他播放源未采集。"));
                 gaps.Add(RecordBook.Gap(1,head,RecordGapKind.Random,"有回执的 Core 随机流可查，未暴露的宿主随机输入不可重建。"));

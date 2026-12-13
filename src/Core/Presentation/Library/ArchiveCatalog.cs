@@ -20,13 +20,12 @@ internal sealed class ArchiveCatalog
         a.Title==b.Title && a.Id==b.Id && a.Placeholder==b.Placeholder && a.StripTitle==b.StripTitle &&
         a.EmptySlotImage==b.EmptySlotImage && a.Filters.SequenceEqual(b.Filters) && a.Sorts.SequenceEqual(b.Sorts) &&
         a.Open==b.Open && (a.Book==b.Book || a.Book!=null && b.Book!=null && a.Book.Bundle==b.Book.Bundle &&
-            a.Book.Prefab==b.Book.Prefab && a.Book.Order==b.Book.Order && a.Book.OperationPrefab==b.Book.OperationPrefab && a.Book.Factory==b.Book.Factory && a.Book.Chapters.SequenceEqual(b.Book.Chapters) &&
-            (a.Book.Inventory==b.Book.Inventory || a.Book.Inventory!=null && b.Book.Inventory!=null && Equivalent(a.Book.Inventory,b.Book.Inventory)));
+            a.Book.Prefab==b.Book.Prefab && a.Book.Order==b.Book.Order && a.Book.OperationPrefab==b.Book.OperationPrefab && a.Book.Factory==b.Book.Factory && a.Book.Chapters.SequenceEqual(b.Book.Chapters));
     private static bool ValidBook(ArchiveBook book)
     {
         if(book.OperationPrefab is string path&&(string.IsNullOrWhiteSpace(path)||!path.EndsWith(".prefab",StringComparison.Ordinal)||
             path.Split('/').Any(x=>x.Length==0||x=="."||x=="..")||path.Contains('\\')))return false;
-        if(book.Inventory!=null)return ValidSource(book.Inventory) && book.Inventory.Book==null;
+        if(book.Factory==null)return false;
         return book.Chapters.Count>0 && book.Chapters.Distinct(StringComparer.Ordinal).Count()==book.Chapters.Count &&
             book.Chapters.All(id=>!string.IsNullOrWhiteSpace(id) && id.All(c=>char.IsLetterOrDigit(c)||c=='_'));
     }

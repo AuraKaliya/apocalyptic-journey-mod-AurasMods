@@ -89,7 +89,7 @@ internal sealed partial class PersonalMarketService
         if(order.State=="Delivered")VerifyDelivered(save,order);
         var room=network.CurrentMembership;var role=WalletNative.HostRole(member);
         return new PaymentView{Order=order,Save=saveIdentity(),Room=room.RoomId,Generation=room.Generation,
-            OwnsAsset=order.HasAsset && role!=null && order.Holds(role)};
+            OwnsAsset=order.HasAsset && role!=null && order.Holds(role,ownershipOnly:true)};
     }
     private PaymentView? CurrentPayment(string player)
     {
@@ -147,8 +147,6 @@ internal sealed partial class PersonalMarketService
             throw new InvalidDataException("同一玩家的原意图与存档凭据不一致。");
         return one;
     }
-    internal Func<string,bool> RetiredCard=_=>false;
-    private bool Retired(MarketOrder order)=>order.Kind=="card"&&RetiredCard(order.Definition);
     private Result<Unit> Handle(ScopeRef scope,string member,TradeMessage input,bool write)
     {
         try
@@ -180,14 +178,14 @@ internal sealed partial class PersonalMarketService
                 {
                     if(input.Slot!=-1 || input.Expected!="" || !c.Cards.Any(id=>RowExists(DataType.Card,id)) &&
                         !c.Relics.Any(id=>RowExists(DataType.Relic,id) && !MarketShelf.HasRelic(role,id)))throw new InvalidDataException("没有可刷新的原商品。");
-                    o.Price=c.RefreshPrice;if(write)shelf.Draw(c,role,true,RetiredCard);
+                    o.Price=c.RefreshPrice;if(write)shelf.Draw(c,role,true);
                 }
                 else
                 {
                     if(input.Kind!="card" && input.Kind!="relic" || input.Slot<0 || input.Slot>=c.Slots)throw new InvalidDataException("原商品槽无效。");
                     bool card=input.Kind=="card";o.Price=card?c.CardPrice:c.RelicPrice;
                     o.Definition=card?shelf.Cards[input.Slot]:shelf.Relics[input.Slot];
-                    if(o.Definition.Length==0 || o.Definition!=input.Expected || Retired(o) || (card?shelf.Sold[input.Slot]:shelf.RelicUsed))
+                    if(o.Definition.Length==0 || o.Definition!=input.Expected || (card?shelf.Sold[input.Slot]:shelf.RelicUsed))
                         throw new InvalidDataException("原商品已售罄或报价已更换。");
                     o.CheckSpace(role);MarketOrder.DefinitionSource(o.Type,o.Definition,marketSource);
                     if(write)o.FreezeItem(marketSource);
@@ -198,10 +196,10 @@ internal sealed partial class PersonalMarketService
             else
             {
                 if(old==null || input.Id!=old.Id || input.Profile!=old.Profile || input.Intent!=old.Intent)throw new InvalidDataException("回执对应另一笔交易。");
-                if(input.Action=="insufficient"||input.Action=="retired"&&Retired(old))
+                if(input.Action=="insufficient")
                 {
                     if(old.State!="AwaitingTruth" && old.State!="Cancelled")throw new InvalidDataException("本单已确认扣款。");
-                    if(write && old.State!="Cancelled"){old.State="Cancelled";old.Reason=input.Action=="retired"?"原商品已下架，未扣款，原货架保留。":"个人真理不足，原货架保留。";PersistOrder(save,old);}
+                    if(write && old.State!="Cancelled"){old.State="Cancelled";old.Reason="个人真理不足，原货架保留。";PersistOrder(save,old);}
                 }
                 else if(input.Action=="paid")
                 {
@@ -247,7 +245,7 @@ internal sealed partial class PersonalMarketService
         }
         catch(Exception error){IssueTrade(incoming.Id,error.GetBaseException().Message);return false;}
     }
-    private bool RowExists(DataType type,string id)=>(type!=DataType.Card||!RetiredCard(id))&&GameConfigManager.Instance.GetTable(type).GetOneById(id)!=null;
+    private bool RowExists(DataType type,string id)=>GameConfigManager.Instance.GetTable(type).GetOneById(id)!=null;
 
     private void Deliver(SaveInfo save,RoleTable role,MarketOrder order)
     {
@@ -332,17 +330,15 @@ internal sealed partial class PersonalMarketService
             var o=view.Order;
             if(o.State=="AwaitingTruth")
             {
-                bool retired=false;
                 bool CanStart()
                 {
                     if(!o.HasAsset)return true;
-                    if(Retired(o)){retired=true;return false;}
                     if(MarketOrder.DefinitionSource(o.Type,o.Definition,marketSource)!=o.Source)
                         throw new InvalidDataException("原商品版本待核对，未扣款。");
                     o.CheckSpace(role);return true;
                 }
                 string stamp=o.Debit(profile,CanStart);
-                SendTrade(new TradeMessage{Action=retired?"retired":stamp.Length==0?"insufficient":"paid",Id=o.Id,Profile=o.Profile,Stamp=stamp,Intent=o.Intent});
+                SendTrade(new TradeMessage{Action=stamp.Length==0?"insufficient":"paid",Id=o.Id,Profile=o.Profile,Stamp=stamp,Intent=o.Intent});
             }
             else if(o.State=="Delivered" || o.State=="Observed")
             {

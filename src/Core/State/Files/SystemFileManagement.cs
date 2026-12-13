@@ -221,12 +221,13 @@ namespace Aura.Core.State.Files
                 catch (DirectoryNotFoundException) { return Result<Unit>.Success(Unit.Value); }
                 catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
                 { return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable, "文档暂时不可读。"); }
-                var revision = ReadStoredRevision(codec, source, bytes);
-                if (!revision.IsSuccess) return Result<Unit>.Failure(revision.Error);
-                if (revision.Value != expected.Value)
-                    return Result<Unit>.Failure(Stale(source.Document, revision.Value));
+                if (OperationJournal.Parse(AtomicFileStore.ReadUtf8(bytes)) is not JObject body)
+                    throw new InvalidDataException("文档根节点必须是 JSON 对象。");
+                long revision = SystemFileCodec.ReadRevision(body, source, access.Provider.Value);
+                if (revision != expected.Value)
+                    return Result<Unit>.Failure(Stale(source.Document, revision));
                 if (!string.Equals(AtomicFileStore.Digest(bytes), expectedDigest, StringComparison.Ordinal))
-                    return Result<Unit>.Failure(StaleContent(source.Document, revision.Value));
+                    return Result<Unit>.Failure(StaleContent(source.Document, revision));
                 return RemoveDocument(relative, "删除已提交，但旧文档尚未移除，请重试。");
             });
 
@@ -446,39 +447,12 @@ namespace Aura.Core.State.Files
                 return Result<Unit>.Success(Unit.Value);
             }
 
-            /// <summary>Keeps every module payload in place and rewrites only the schema's legacy identity field.</summary>
+            /// <summary>Change only the declared document name. Other modules retain their data.</summary>
             private static string RewriteIdentity(SystemFileCodec codec, string json, string document)
             {
                 var payload = OperationJournal.Parse(json) as JObject ?? throw new InvalidDataException("预设内容必须是 JSON 对象。");
-                string? identity = codec.Schema.LegacyIdentityField;
-                if (identity != null && payload[identity] != null) payload[identity] = document;
-                return codec.Validate(payload.ToString(Formatting.None)).ToString(Formatting.None);
-            }
-
-            /// <summary>Reads identity and revision without applying migrations or provider validators.</summary>
-            private Result<long> ReadStoredRevision(SystemFileCodec codec, SystemFileId file, byte[] bytes)
-            {
-                if (OperationJournal.Parse(AtomicFileStore.ReadUtf8(bytes)) is not JObject body)
-                    throw new InvalidDataException("文档根节点必须是 JSON 对象。");
-                if ((string?)body["format"] == "Aura.SystemFile")
-                {
-                    if (body["formatVersion"]?.Type != JTokenType.Integer || (int)body["formatVersion"]! != 1)
-                        throw new FileRuleException(CoreErrorCode.UnsupportedVersion, "不支持的系统文件封装版本。");
-                    if ((string?)body["provider"] != access.Provider.Value || (string?)body["kind"] != file.Kind ||
-                        (string?)body["document"] != file.Document || (string?)body["ownerKind"] != file.Owner.Kind.ToString() ||
-                        (string?)body["owner"] != file.Owner.Id)
-                        throw new FileRuleException(CoreErrorCode.Conflict, "系统文件身份或所有者不符。");
-                    if (body["revision"]?.Type != JTokenType.Integer || (long)body["revision"]! <= 0)
-                        throw new InvalidDataException("系统文件修订无效。");
-                    return Result<long>.Success((long)body["revision"]!);
-                }
-                if (codec.Schema.LegacyVersionField == null || (string?)body["format"] != codec.Schema.LegacyFormat)
-                    throw new FileRuleException(CoreErrorCode.UnsupportedVersion, "没有登记的旧格式匹配此文件。");
-                if (codec.Schema.LegacyMarkers.Count > 0 && !codec.Schema.LegacyMarkers.Any(marker => body[marker] != null))
-                    throw new FileRuleException(CoreErrorCode.UnsupportedVersion, "旧格式标记缺失。");
-                if (codec.Schema.LegacyIdentityField == null || (string?)body[codec.Schema.LegacyIdentityField] != file.Document)
-                    throw new FileRuleException(CoreErrorCode.Conflict, "旧文档身份不符。", codec.Schema.LegacyIdentityField);
-                return Result<long>.Success(0);
+                if (codec.Schema.DocumentField is string identity) payload[identity] = document;
+                return codec.Validate(payload.ToString(Formatting.None), document).ToString(Formatting.None);
             }
 
             /// <summary>Unlinks one sealed document. A failure leaves the file in place so a retry can finish.</summary>
@@ -509,26 +483,12 @@ namespace Aura.Core.State.Files
                     byte[] bytes = System.IO.File.ReadAllBytes(path);
                     string digest = AtomicFileStore.Digest(bytes);
                     if (OperationJournal.Parse(AtomicFileStore.ReadUtf8(bytes)) is not JObject body) return null;
-                    if ((string?)body["format"] == "Aura.SystemFile")
-                    {
-                        if (body["formatVersion"]?.Type != JTokenType.Integer || (int)body["formatVersion"]! != 1) return null;
-                        // Envelope documents name their provider and owner explicitly, so isolation is exact.
-                        if ((string?)body["provider"] != access.Provider.Value || (string?)body["kind"] != kind) return null;
-                        if ((string?)body["ownerKind"] != owner.Kind.ToString() || (string?)body["owner"] != owner.Id) return null;
-                        document = (string?)body["document"];
-                        if (!ValidId(document)) return null;
-                        if (body["revision"]?.Type == JTokenType.Integer && (long)body["revision"]! > 0) revision = (long)body["revision"]!;
-                    }
-                    else
-                    {
-                        // Legacy files carry no provider. Their registered format plus the path digest below keep
-                        // them inside this provider, kind and owner.
-                        if (codec.Schema.LegacyVersionField == null || (string?)body["format"] != codec.Schema.LegacyFormat) return null;
-                        if (codec.Schema.LegacyMarkers.Count > 0 && !codec.Schema.LegacyMarkers.Any(marker => body[marker] != null)) return null;
-                        if (codec.Schema.LegacyIdentityField == null) return null;
-                        document = (string?)body[codec.Schema.LegacyIdentityField];
-                        if (!ValidId(document)) return null;
-                    }
+                    if ((string?)body["format"] != "Aura.SystemFile" || body["formatVersion"]?.Type != JTokenType.Integer || (int)body["formatVersion"]! != 1) return null;
+                    if ((string?)body["provider"] != access.Provider.Value || (string?)body["kind"] != kind) return null;
+                    if ((string?)body["ownerKind"] != owner.Kind.ToString() || (string?)body["owner"] != owner.Id) return null;
+                    document = (string?)body["document"];
+                    if (!ValidId(document)) return null;
+                    if (body["revision"]?.Type == JTokenType.Integer && (long)body["revision"]! > 0) revision = (long)body["revision"]!;
                     var file = new SystemFileId(kind, document!, owner);
                     if (!string.Equals(Relative(access.Provider.Value, file), relative, StringComparison.Ordinal)) return null;
                     if (store.operations.FilePending(relative))

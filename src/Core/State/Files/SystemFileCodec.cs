@@ -29,23 +29,7 @@ namespace Aura.Core.State.Files
         internal readonly string Signature;
         private readonly List<(string[] Path, SystemFileField Field, JToken? Default)> fields =
             new List<(string[], SystemFileField, JToken?)>();
-        internal sealed class Migration
-        {
-            internal readonly int To;
-            internal readonly string Id;
-            internal readonly Dictionary<SessionAccess,Func<string,Result<string>>> Holders = new Dictionary<SessionAccess,Func<string,Result<string>>>();
-            internal Migration(int to,string id) { To=to;Id=id; }
-        }
-        internal readonly Dictionary<int, Migration> Migrations = new Dictionary<int, Migration>();
-        internal void Release(SessionAccess owner)
-        {
-            Holders.Remove(owner);
-            foreach (var pair in Migrations.ToArray())
-            {
-                pair.Value.Holders.Remove(owner);
-                if(pair.Value.Holders.Count==0) Migrations.Remove(pair.Key);
-            }
-        }
+        internal void Release(SessionAccess owner) => Holders.Remove(owner);
 
         internal SystemFileCodec(SessionAccess registrar, SystemFileSchema schema)
         {
@@ -67,14 +51,11 @@ namespace Aura.Core.State.Files
                 rows.Add(new JArray(key, (int)field.Kind, field.Required, fallback == null ? JValue.CreateNull() : OperationJournal.Canonical(fallback)));
             }
             fields.Sort((left, right) => left.Path.Length.CompareTo(right.Path.Length));
-            var storage = schema.LegacyStorage;
-            if (storage != null && (string.IsNullOrWhiteSpace(storage.WriterId) || storage.ModuleIds.Any(string.IsNullOrWhiteSpace) ||
-                storage.ModuleIds.Distinct(StringComparer.Ordinal).Count() != storage.ModuleIds.Count ||
-                (storage.PreserveModuleDocument && storage.ModuleIds.Count==0))) throw new InvalidDataException("Invalid legacy owner-storage declaration.");
-            Signature = new JArray(schema.Kind, schema.Version, new JValue(schema.LegacyVersionField), new JValue(schema.LegacyIdentityField),
-                new JValue(schema.LegacyFormat), new JValue(schema.LegacyDefaultVersion), new JArray(schema.LegacyMarkers.OrderBy(s => s, StringComparer.Ordinal)),
-                new JValue(schema.ValidatorId), rows, storage == null ? JValue.CreateNull() :
-                new JArray(storage.WriterId, storage.PreserveModuleDocument, new JArray(storage.ModuleIds.OrderBy(s=>s,StringComparer.Ordinal)))).ToString(Formatting.None);
+            if (schema.DocumentField != null && !fields.Any(x => x.Path.Length == 1 && x.Path[0] == schema.DocumentField &&
+                x.Field.Required && x.Field.Kind == FileValueKind.String))
+                throw new InvalidDataException("The document identity must name a required string field.");
+            Signature = new JArray(schema.Kind, schema.Version, new JValue(schema.DocumentField),
+                new JValue(schema.ValidatorId), rows).ToString(Formatting.None);
         }
 
         private static string[] PropertyPath(string value)
@@ -97,7 +78,7 @@ namespace Aura.Core.State.Files
             _ => false
         };
 
-        internal JObject Validate(string json)
+        internal JObject Validate(string json, string document)
         {
             var body = OperationJournal.Parse(json) as JObject ?? throw new InvalidDataException("System file payload must be an object.");
             foreach (var rule in fields)
@@ -127,6 +108,8 @@ namespace Aura.Core.State.Files
                 else if (rule.Field.Required) throw new FileRuleException(CoreErrorCode.InvalidInput, "Missing required field: " + rule.Field.Path, rule.Field.Path);
             }
             var holder = Holder;
+            if (holder.Value.DocumentField is string field && (string?)body[field] != document)
+                throw new FileRuleException(CoreErrorCode.Conflict, "The payload document identity does not match the selected file.", field);
             if (holder.Value.Validate != null)
             {
                 Result<Unit> valid;
@@ -148,98 +131,45 @@ namespace Aura.Core.State.Files
             return value != null;
         }
 
-        internal (string Json, long Revision, bool Converted, JObject? LegacySource) Read(byte[] bytes, SystemFileId file, string provider, bool import = false)
+        internal static long ReadRevision(JObject obj, SystemFileId file, string provider)
+        {
+            if ((string?)obj["format"] != "Aura.SystemFile" || obj["formatVersion"]?.Type != JTokenType.Integer || (int)obj["formatVersion"]! != 1)
+                throw new FileRuleException(CoreErrorCode.UnsupportedVersion, "Unsupported system-file envelope.");
+            if ((string?)obj["provider"] != provider || (string?)obj["kind"] != file.Kind ||
+                (string?)obj["document"] != file.Document || (string?)obj["ownerKind"] != file.Owner.Kind.ToString() || (string?)obj["owner"] != file.Owner.Id)
+                throw new FileRuleException(CoreErrorCode.Conflict, "System file identity or owner mismatch.");
+            if (obj["revision"]?.Type != JTokenType.Integer || (long)obj["revision"]! <= 0)
+                throw new InvalidDataException("Invalid system file revision.");
+            return (long)obj["revision"]!;
+        }
+
+        internal (string Json, long Revision, bool DefaultsApplied) Read(byte[] bytes, SystemFileId file, string provider)
         {
             var obj = OperationJournal.Parse(AtomicFileStore.ReadUtf8(bytes)) as JObject ?? throw new InvalidDataException("Expected a system file.");
-            bool currentEnvelope = (string?)obj["format"] == "Aura.SystemFile";
-            long revision = 0;
-            JObject? origin = null;
-            int sourceVersion;
-            JObject payload;
-            if (currentEnvelope)
-            {
-                if (obj["formatVersion"]?.Type != JTokenType.Integer || (int)obj["formatVersion"]! != 1)
-                    throw new FileRuleException(CoreErrorCode.UnsupportedVersion, "Unsupported system-file envelope.");
-                // The write generation is optional for first-release envelopes; when present it must be a
-                // lowercase 32 hex GUID so two rebuilds of the same payload cannot share their raw bytes.
-                JToken? writeId = obj["writeId"];
-                if (writeId != null && (writeId.Type != JTokenType.String || !ValidWriteId((string?)writeId)))
-                    throw new FileRuleException(CoreErrorCode.InvalidInput, "Invalid system-file write generation.");
-                if ((string?)obj["provider"] != provider || (string?)obj["kind"] != file.Kind ||
-                    (string?)obj["document"] != file.Document || (string?)obj["ownerKind"] != file.Owner.Kind.ToString() || (string?)obj["owner"] != file.Owner.Id)
-                    throw new FileRuleException(CoreErrorCode.Conflict, "System file identity or owner mismatch.");
-                if (obj["revision"]?.Type != JTokenType.Integer || (revision = (long)obj["revision"]!) <= 0)
-                    throw new InvalidDataException("Invalid system file revision.");
-                sourceVersion = Version(obj, "schemaVersion");
-                payload = obj["payload"] as JObject ?? throw new InvalidDataException("Missing system file payload.");
-                origin = obj["legacySource"] as JObject;
-            }
-            else
-            {
-                if (Schema.LegacyStorage != null)
-                {
-                    (obj,revision,origin) = LegacyOwnerFileReader.Unwrap(Schema.LegacyStorage,obj,file,import,bytes);
-                }
-                if (Schema.LegacyVersionField == null || (string?)obj["format"] != Schema.LegacyFormat ||
-                    (Schema.LegacyMarkers.Count > 0 && !Schema.LegacyMarkers.Any(name => obj[name] != null)) ||
-                    (obj["formatVersion"] != null && obj["payload"] != null))
-                    throw new FileRuleException(CoreErrorCode.UnsupportedVersion, "No registered legacy format matches this file.");
-                if (Schema.LegacyIdentityField != null && (string?)obj[Schema.LegacyIdentityField] != file.Document)
-                    throw new FileRuleException(CoreErrorCode.Conflict, "Legacy document identity mismatch.", Schema.LegacyIdentityField);
-                sourceVersion = obj[Schema.LegacyVersionField] == null && Schema.LegacyDefaultVersion.HasValue
-                    ? Schema.LegacyDefaultVersion.Value : Version(obj, Schema.LegacyVersionField);
-                payload = obj;
-            }
-            if (sourceVersion > Schema.Version) throw new FileRuleException(CoreErrorCode.UnsupportedVersion,
-                "Unsupported file schema " + sourceVersion + ", current " + Schema.Version + ".");
-            string json = payload.ToString(Formatting.None);
-            int version = sourceVersion;
-            while (version < Schema.Version)
-            {
-                if (!Migrations.TryGetValue(version, out var migration))
-                    throw new FileRuleException(CoreErrorCode.UnsupportedVersion, "Missing migration from schema " + version + ".");
-                Result<string> migrated;
-                try
-                {
-                    var converter = migration.Holders.OrderBy(h=>h.Key.Module.Value,StringComparer.Ordinal).First();
-                    using var guard = ExecutionGuard.Restrict(converter.Key);
-                    migrated = converter.Value(json) ?? throw new InvalidDataException("Converter returned no result.");
-                }
-                catch (Exception ex) { throw new FileRuleException(CoreErrorCode.InvalidInput, migration.Id + ": " + ex.Message); }
-                if (!migrated.IsSuccess) throw new FileRuleException(migrated.Error.Code, migration.Id + ": " + migrated.Error.Message);
-                json = migrated.Value;
-                version = migration.To;
-            }
-            var validated = Validate(json);
-            bool converted = !currentEnvelope || sourceVersion != Schema.Version || !JToken.DeepEquals(payload, validated);
-            return (validated.ToString(Formatting.None), revision, converted, origin);
+            var revision = ReadRevision(obj, file, provider);
+            if (obj["schemaVersion"]?.Type != JTokenType.Integer || (int)obj["schemaVersion"]! != Schema.Version)
+                throw new FileRuleException(CoreErrorCode.UnsupportedVersion, "Expected file schema " + Schema.Version + ".");
+            if (obj["writeId"]?.Type != JTokenType.String || !ValidWriteId((string?)obj["writeId"]))
+                throw new FileRuleException(CoreErrorCode.InvalidInput, "Invalid system-file write generation.");
+            var payload = obj["payload"] as JObject ?? throw new InvalidDataException("Missing system file payload.");
+            var validated = Validate(payload.ToString(Formatting.None), file.Document);
+            return (validated.ToString(Formatting.None), revision, !JToken.DeepEquals(payload, validated));
         }
 
-        private static int Version(JObject obj, string field)
-        {
-            if (obj[field]?.Type != JTokenType.Integer || (int)obj[field]! < 0) throw new InvalidDataException("Invalid schema version field: " + field);
-            return (int)obj[field]!;
-        }
-
-        internal byte[] Encode(SystemFileId file, string provider, long revision, string json, JObject? legacySource, string? writeId = null)
+        internal byte[] Encode(SystemFileId file, string provider, long revision, string json, string writeId)
         {
             var envelope = new JObject
             {
                 ["format"] = "Aura.SystemFile", ["formatVersion"] = 1, ["kind"] = file.Kind, ["schemaVersion"] = Schema.Version,
                 ["provider"] = provider, ["document"] = file.Document, ["ownerKind"] = file.Owner.Kind.ToString(),
-                ["owner"] = file.Owner.Id, ["revision"] = revision, ["payload"] = Validate(json)
+                ["owner"] = file.Owner.Id, ["revision"] = revision, ["payload"] = Validate(json, file.Document),
+                ["writeId"] = writeId
             };
-            if (legacySource != null) envelope.Add("legacySource",legacySource.DeepClone());
-            // Every new write carries the session's generation so a rebuilt document always differs on disk.
-            if (writeId != null)
-            {
-                if (!ValidWriteId(writeId)) throw new InvalidDataException("Invalid system-file write generation.");
-                envelope.Add("writeId", writeId);
-            }
+            if (!ValidWriteId(writeId)) throw new InvalidDataException("Invalid system-file write generation.");
             return AtomicFileStore.Utf8(envelope.ToString(Formatting.None));
         }
 
-        /// <summary>A write generation is 32 lowercase hex characters. Old envelopes have no such field.</summary>
+        /// <summary>A write generation is 32 lowercase hex characters.</summary>
         internal static bool ValidWriteId(string? value)
         {
             if (value == null || value.Length != 32) return false;

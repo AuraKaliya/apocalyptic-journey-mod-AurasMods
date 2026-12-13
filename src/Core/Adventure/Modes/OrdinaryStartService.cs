@@ -35,7 +35,7 @@ namespace Aura.Core.Adventure.Modes
         }
         internal sealed class OrdinaryOrder
         {
-            public int Schema=1;
+            public int Schema;
             public OrdinaryOrderSource? Source;
             public string? Selection;
             internal bool OwnedBy(OrdinaryOrderSource source)=>source.Profile!=null&&source.Matches(Source);
@@ -47,10 +47,10 @@ namespace Aura.Core.Adventure.Modes
             internal string Identity()
             {
                 var fields=new List<object?>{Schema,Save,Player,Intent,Revision,Request,Career,Familiar,RandomCareer,RandomFamiliar,Deck,Relics};
-                if(Schema==2)fields.AddRange(new object?[]{Source?.Provider,Source?.Module,Source?.Profile,Selection});
+                fields.AddRange(new object?[]{Source?.Provider,Source?.Module,Source?.Profile,Selection});
                 return AtomicFileStore.Key(JsonConvert.SerializeObject(fields));
             }
-            internal bool Valid(string save,string player)=>(Schema==2||Schema==1&&Source==null&&Selection==null)&&Save==save&&Player==player&&Revision>0&&Digest==Identity();
+            internal bool Valid(string save,string player)=>Schema==2&&Save==save&&Player==player&&Revision>0&&Digest==Identity();
         }
         private static string OrdinaryKey(string player)=>OrdinaryMarker+"/"+AtomicFileStore.Key(player);
         internal sealed class OrdinaryReceipts

@@ -56,8 +56,6 @@ internal sealed partial class CompanionProjectionService
                     world.OrphanDraw(actor,c.Registration.Definition.Collection,catalog,d)!=null)
                     return Fail<(string,long,long)>(CoreErrorCode.Conflict,"请先完成原祈愿。");
                 if(!c.Registration.Pools.Any(p=>p.Id==pool&&p.Sets.ContainsKey(set)))return Fail<(string,long,long)>(CoreErrorCode.InvalidInput,"目标套装不属于所选池。");
-                if((string?)d.Body["initialRoster"]?["pendingWish"]?["catalog"]==catalog)
-                    return Fail<(string,long,long)>(CoreErrorCode.NeedsReconciliation,"上一笔旧祈愿仍在核对本人付款凭据。");
                 var s=WishState(d,catalog);
                 string? prior=(string?)s["pool"],target=(string?)s["target"];
                 if(prior==null){prior=c.Registration.Pools[0].Id;target=c.Registration.Pools[0].Sets.Keys.First();}
@@ -125,7 +123,7 @@ internal sealed partial class CompanionProjectionService
                 if(o==null)
                 {
                     if(NativeDrawStamp(profile,"Aura.Core.EquipmentDraw/1/"+id)!=null||world.OrphanDraw(actor,collection,catalog,d)!=null)
-                        return Fail<(string,long,long)>(CoreErrorCode.NeedsReconciliation,"已有原钱包印记或旧祈愿尚待核对。");
+                        return Fail<(string,long,long)>(CoreErrorCode.NeedsReconciliation,"已有钱包印记或未完成的祈愿尚待核对。");
                     o=world.ArchiveDraw(actor,world.PrepareDraw(actor,c,d,intent,profile.PlayerId));
                 }
                 if(o.Catalog!=catalog||o.Person!=profile.PlayerId||o.Revision!=expected.Value||o.BeforeInventory!=DrawBefore(d,o.Catalog))

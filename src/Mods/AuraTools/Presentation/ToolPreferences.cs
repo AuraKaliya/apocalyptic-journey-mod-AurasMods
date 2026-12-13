@@ -21,12 +21,6 @@ internal sealed class ToolPreferences
             var registered=settings.RegisterSetting(new SettingSpec("Tools."+pair.Item1,pair.Item2,SettingValueKind.Boolean,"true"));
             if(!registered.IsSuccess)return Result<Unit>.Failure(registered.Error);
         }
-        foreach(string id in new[]{"globalProfile","roles","mode"})
-        {
-            var profile=settings.RegisterSetting(new SettingSpec("Tools.Start."+id,"旧开局预设 · "+id,SettingValueKind.Text,
-                id=="mode"?"\"global\"":"\"{}\""));
-            if(!profile.IsSuccess)return Result<Unit>.Failure(profile.Error);
-        }
         var limit=settings.RegisterSetting(new SettingSpec("Tools.FeastLimit","一批最多食用的本机食物",SettingValueKind.Integer,"64",minimum:1,maximum:128));
         return limit.IsSuccess?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(limit.Error);
     }

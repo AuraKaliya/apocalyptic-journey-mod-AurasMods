@@ -29,7 +29,7 @@ internal sealed class ReplayNotation : IDisposable
             if(prior.Signature!=note.Signature)throw new InvalidDataException("谱面资源版本已变更 "+note.Id);
             return prior.View;
         }
-        var rule=track.Media?.Notations.FirstOrDefault(r=>r.Id==note.Id&&r.Matches(note.Signature))?.ForReplay(note.Signature);
+        var rule=track.Media?.Notations.FirstOrDefault(r=>r.Id==note.Id&&r.Signature==note.Signature);
         if(rule==null)throw new InvalidDataException("缺少录制时的星谱声明或原始资源 "+note.Id);
         var root=new GameObject("ReplayNotation",typeof(RectTransform)){layer=canvas.gameObject.layer};
         root.transform.SetParent(canvas.transform,false);

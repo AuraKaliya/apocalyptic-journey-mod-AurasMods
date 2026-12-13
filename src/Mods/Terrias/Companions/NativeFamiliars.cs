@@ -27,7 +27,7 @@ internal static class NativeFamiliars
         }
         foreach(var d in definitions)
         {
-            var species=new FamiliarSpecies(d.Item1,"Terrias_terrias_"+d.Item2,"Terrias_terrias_"+d.Item3,true,"Terrias_FamiliarRunActivePartner");
+            var species=new FamiliarSpecies(d.Item1,"Terrias_terrias_"+d.Item2,"Terrias_terrias_"+d.Item3,true);
             var registered=service.Value.Register(d.Item1=="SandroneCat"?species.WithArchive("Familiars","桑多涅喵"):species);
             if(!registered.IsSuccess)return Result<Unit>.Failure(registered.Error);
         }

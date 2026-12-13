@@ -130,19 +130,10 @@ internal sealed class LibraryArchiveHost : IDisposable
                 var view=instance.AddComponent<ArchiveBookView>();
                 view.OperationPrefab=operations;view.Provider=owner.Provider.Value;view.Module=owner.Module.Value;
                 close=view.Close;back=view.Back;currentId=id;
-                bool CanManage()=>!choices.Pending && gui.Routes(GuiArea.ArchiveManagement,id).Count==1;
-                void Manage(string selected)
-                {
-                    var routes=gui.Routes(GuiArea.ArchiveManagement,id,selected);
-                    if(choices.Pending||routes.Count!=1)
-                    {report(Result<Unit>.Failure(CoreErrorCode.Conflict,"当前只能查看档案。"));return;}
-                    var result=gui.Invoke(routes[0]);
-                    if(result.IsSuccess)view.Close();else report(result);
-                }
                 var player=owner.LocalPlayer;bool ready=owner.HasLocalPlayer;
                 bool Live()=>owner.IsActive&&ready==owner.HasLocalPlayer&&(!ready||player.Equals(owner.LocalPlayer))&&catalog.Pages.TryGetValue(id,out var current)&&ReferenceEquals(current,archive);
                 view.Show(archive,house,book,button,k=>resolveIcon(owner,k),log,Released,Live,
-                    ()=>Live()&&!choices.Pending&&owner.CheckControl().IsSuccess,CanManage,Manage);
+                    ()=>Live()&&!choices.Pending&&owner.CheckControl().IsSuccess);
                 if(currentId!=id)return;
                 Diag.Owner(log)?.ViewChanged("library/"+id,true);
                 Diag.For(log, "gui.library.open")?.Write(("provider",provider),("page", id));

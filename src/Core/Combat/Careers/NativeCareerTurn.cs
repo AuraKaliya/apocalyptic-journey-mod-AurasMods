@@ -216,8 +216,6 @@ namespace Aura.Core.Combat.Careers
             {
                 CheckRead();if(!ValidId(key))throw new ArgumentOutOfRangeException(nameof(key));
                 var field="Aura.Career/"+active.Rule.Provider+"/"+key;
-                if(RoleTable.Instance.Career.Vars.ContainsKey(field+"/legacy-error"))
-                    throw new InvalidOperationException("The original native career field needs reconciliation: "+key);
                 return field;
             }
             // RoleTable.Career is serialized with its owning native player when GameServer.CollectRoleTables saves the adventure.

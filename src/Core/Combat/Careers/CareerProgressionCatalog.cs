@@ -59,7 +59,6 @@ namespace Aura.Core.Combat.Careers
             if(t==null||!ValidId(t.Id)||!ValidId(t.Version)||!ValidId(t.SourceCard)||!ValidId(t.DisplayBuff)||
                 !t.SourceCard.StartsWith(provider+"_",StringComparison.Ordinal)||!t.DisplayBuff.StartsWith(provider+"_",StringComparison.Ordinal)||
                 t.Maximum<1||t.Maximum>100||t.OverflowOriginCapIncrease<0||t.OverflowOriginCapIncrease>10000||
-                t.LegacyPrefix==null||t.LegacyPrefix.Length>0&&(!ValidId(t.LegacyPrefix)||!t.LegacyPrefix.StartsWith(provider,StringComparison.Ordinal))||
                 t.Branches.Count<1||t.Branches.Count>64||t.Branches.Any(b=>b==null||!ValidId(b.Id)||b.Career==null||b.Career.Length>0&&!ValidId(b.Career)||
                     b.Effects.Count>128||b.Display.Any(p=>!RankLabels.Contains(p.Key)||p.Value==null||p.Value.Length>8000)))return false;
             if(t.Branches.Count(b=>b.Career.Length==0)!=1||t.Branches.Select(b=>b.Id).Distinct().Count()!=t.Branches.Count||
@@ -72,12 +71,12 @@ namespace Aura.Core.Combat.Careers
         private Result<Revision> DeclareRank(SessionAccess owner,CareerRankTrack spec,Revision? expected)
         {
             var can=owner.CheckControl();if(!can.IsSuccess)return Result<Revision>.Failure(can.Error);
-            if(!ValidRank(owner.Provider.Value,spec))return Result<Revision>.Failure(CoreErrorCode.InvalidInput,"Invalid rank source, branch, benefit or legacy namespace.");
+            if(!ValidRank(owner.Provider.Value,spec))return Result<Revision>.Failure(CoreErrorCode.InvalidInput,"Invalid rank source, branch, or benefit.");
             string key=owner.Provider.Value+"/"+spec.Id;
             if(rankTracks.Values.Any(r=>r.Key!=key&&(r.Spec.SourceCard==spec.SourceCard||r.Spec.DisplayBuff==spec.DisplayBuff)))
                 return Result<Revision>.Failure(CoreErrorCode.Conflict,"Another progression already owns the source card or display marker.");
             string signature=AtomicFileStore.Key(JsonConvert.SerializeObject(new{spec.Id,spec.Version,spec.SourceCard,spec.DisplayBuff,spec.Maximum,
-                spec.OverflowOriginCapIncrease,spec.LegacyPrefix,branches=spec.Branches.OrderBy(b=>b.Id,StringComparer.Ordinal).Select(b=>new{
+                spec.OverflowOriginCapIncrease,branches=spec.Branches.OrderBy(b=>b.Id,StringComparer.Ordinal).Select(b=>new{
                     b.Id,b.Career,b.Effects,display=b.Display.OrderBy(p=>p.Key,StringComparer.Ordinal)})}));
             rankTracks.TryGetValue(key,out var old);
             if(expected.HasValue&&(old==null||old.Revision!=expected.Value.Value))return Result<Revision>.Failure(CoreErrorCode.StaleRevision,"The progression declaration changed.");

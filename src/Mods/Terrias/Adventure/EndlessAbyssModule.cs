@@ -12,7 +12,6 @@ public sealed class EndlessAbyssModule : ICoreModule
     {
         var modes=session.GetService<IAdventureModeApi>();if(!modes.IsSuccess)return Result<Unit>.Failure(modes.Error);
         var runtime=session.GetScope(ScopeKind.Runtime,null,OwnerRef.System);if(!runtime.IsSuccess)return Result<Unit>.Failure(runtime.Error);
-        var legacy=new ExpeditionLegacySource("Terrias_EndlessSea","TerriasEndlessSea","Terrias_EndlessAbyssEvacuation");
         var options=new ExpeditionChoices(1,3,3,5,1,2,new[]{
             new ExpeditionOption("sacrifice","献祭 · 随机移除一件装备遗物，获得两张随机牌，无遗物时注视 +1",
                 new ExpeditionChoiceEffect(ExpeditionEffect.LoseEquippedRelic,pressureIfNoTarget:1),new ExpeditionChoiceEffect(ExpeditionEffect.GiveCards,2)),
@@ -24,14 +23,14 @@ public sealed class EndlessAbyssModule : ICoreModule
                 new ExpeditionChoiceEffect(ExpeditionEffect.EvolveEnemies),new ExpeditionChoiceEffect(ExpeditionEffect.GiveBlessing))},new[]{
             new ExpeditionOption("relic","选择一个已解锁的1至3阶遗物",new ExpeditionChoiceEffect(ExpeditionEffect.ChooseRelic)),
             new ExpeditionOption("other-dimension-card","获得一张随机次元卡",new ExpeditionChoiceEffect(ExpeditionEffect.GivePackCard,1,
-                "Terrias_terrias_cardpack_more_dimensions",fallbacks:new[]{"Terrias_terrias_polymorph","Terrias_terrias_witch_projection","Terrias_terrias_heart_change","Terrias_terrias_fate_star","Terrias_terrias_spirit_ball"})),
+                "Terrias_terrias_cardpack_more_dimensions")),
             new ExpeditionOption("remove-burnout","从一张原卡移除焚毁",new ExpeditionChoiceEffect(ExpeditionEffect.RemoveCardTag,1,"Burnout")),
-            new ExpeditionOption("add-extinction","给一张未附魔的原卡附加绝灭",new ExpeditionChoiceEffect(ExpeditionEffect.EnchantCard,1,"enchtag_2"))}).WithLegacyPrefix("Terrias_EndlessAbyss");
+            new ExpeditionOption("add-extinction","给一张未附魔的原卡附加绝灭",new ExpeditionChoiceEffect(ExpeditionEffect.EnchantCard,1,"enchtag_2"))});
         var registered=modes.Value.RegisterMode(runtime.Value,new ModeSpec("EndlessAbyss","无尽深渊","Normal",Array.Empty<ModeSectionSpec>(),new[]{EndlessExpedition.ThemeDeck()}).WithMapControls(new[]{Terrias.Presentation.MapIcons.FamiliarFeature},"Terrias/Map.evacuate")
             .WithMenuText(new GuiText("无尽深渊","無盡深淵","Endless Abyss","無限の深淵"),
                 new GuiText("选择主题牌组\n挑战无尽轮回\n适时撤离","選擇主題牌組\n挑戰無盡輪迴\n適時撤離",
                     "Pick a themed deck\nFight through endless cycles\nChoose when to withdraw","テーマデッキを選択\n終わりなき戦い\n撤退の時を見極めよう"))
-            .WithExpedition(EndlessExpedition.Cycle.WithLegacy(legacy).WithChoices(options)));
+            .WithExpedition(EndlessExpedition.Cycle.WithChoices(options)));
         return registered.IsSuccess?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(registered.Error);
     }
     public void Deactivate(ModuleStopReason reason) { }

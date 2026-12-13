@@ -30,7 +30,6 @@ namespace AuraTools.Presentation
         private readonly IOperationApi operations;
         private readonly INetworkActionApi? network;
         private readonly PresetFiles presets;
-        private readonly LegacyPresetReader legacy;
         private readonly IPlayerJsonFiles? picker;
         private IDisposable? fileChoice;
         private ImportedPreset? imported;
@@ -74,7 +73,7 @@ namespace AuraTools.Presentation
                 "settings.saved","AuraTools.Settings",LogCategory.Business,LogLevel.Info,
                 new[]{new LogField("preset",LogFieldType.Flag)})).IsSuccess)diagnostics=logger.Value;
             this.tools=tools;
-            legacy=new LegacyPresetReader(session);picker=session.GetService<ISystemFileApi>().Value as IPlayerJsonFiles;
+            picker=session.GetService<ISystemFileApi>().Value as IPlayerJsonFiles;
             settings=session.GetService<ISettingsApi>().Value;views=session.GetService<IViewApi>().Value;
             choices=session.GetService<IChoiceApi>().Value;content=session.GetService<IContentApi>().Value;
             resources=session.GetService<IResourceApi>().Value;scopes=session.GetService<IScopeLifecycle>().Value;
@@ -266,12 +265,12 @@ namespace AuraTools.Presentation
                     items.Add(Row("PresetActions",Button("SavePreset","保存当前设置"),Button("LoadPreset","按名称预览")));
                     RenderPresetLibrary(items);
                 }
-                items.Add(Button("ChoosePreset","从文件预览旧预设"));
+                items.Add(Button("ChoosePreset","从文件预览预设"));
             }
             if(previewPlan==null)return;
             if(frozenSourceName.Length>0)items.Add(Label("File","所选原件　"+frozenSourceName));
             if(imported!=null)
-                for(int i=0;i<imported.Notices.Count;i++)items.Add(Label("LegacyNote"+i,imported.Notices[i]));
+                for(int i=0;i<imported.Notices.Count;i++)items.Add(Label("ModuleNote"+i,imported.Notices[i]));
             foreach(var group in previewPlan.Rows.GroupBy(r=>r.Writer))
             {
                 var label=group.Key==SettingWriter.Personal?"个人设置":group.Key==SettingWriter.Host?"主机共享设置":"来源不可用";
@@ -279,7 +278,7 @@ namespace AuraTools.Presentation
                 if(group.Key.HasValue&&groupResults.TryGetValue(group.Key.Value,out var outcome))items.Add(Label("Result/"+group.Key,outcome));
                 foreach(var item in group)
                 {
-                    string change=(imported!=null&&imported.Origins.TryGetValue(item.Key,out var origin)?origin+" → ":"")+item.Key+"   "+Display(item.CurrentJson)+" → "+Display(item.ProposedJson);
+                    string change=item.Key+"   "+Display(item.CurrentJson)+" → "+Display(item.ProposedJson);
                     if(item.Blocked!=null)items.Add(Label("Change/"+item.Key,change+"   "+item.Blocked.Message));
                     else items.Add(Button("Pick/"+item.Key,(selectedPreset.Contains(item.Key)?"☑  ":"☐  ")+change,
                         !(item.Writer==SettingWriter.Host&&sharedTicket!=null)));
@@ -448,7 +447,7 @@ namespace AuraTools.Presentation
                 if(original==null)
                 {
                     if(frozenSource==null)return Result<Unit>.Failure(CoreErrorCode.ScopeClosed,"原预设已关闭。");
-                    var parsed=legacy.Read(frozenSource,context);if(!parsed.IsSuccess)return Result<Unit>.Failure(parsed.Error);
+                    var parsed=PresetReader.Read(frozenSource);if(!parsed.IsSuccess)return Result<Unit>.Failure(parsed.Error);
                     imported=parsed.Value;original=parsed.Value.Data;
                 }
                 var fresh=settings.PlanPresetImport(original,context);if(!fresh.IsSuccess)return Result<Unit>.Failure(fresh.Error);
@@ -470,7 +469,7 @@ namespace AuraTools.Presentation
         }
         private Result<Unit> PresentPreset(string json,string displayName)
         {
-            var parsed=legacy.Read(json,context);if(!parsed.IsSuccess)return Result<Unit>.Failure(parsed.Error);
+            var parsed=PresetReader.Read(json);if(!parsed.IsSuccess)return Result<Unit>.Failure(parsed.Error);
             var candidate=settings.PlanPresetImport(parsed.Value.Data,context);if(!candidate.IsSuccess)return Result<Unit>.Failure(candidate.Error);
             ResetPlan();previewPlan=candidate.Value;frozenSource=json;frozenSourceName=displayName;imported=parsed.Value;
             foreach(var row in previewPlan.Rows.Where(r=>r.Writer.HasValue&&r.Blocked==null))selectedPreset.Add(row.Key);

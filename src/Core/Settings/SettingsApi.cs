@@ -19,12 +19,11 @@ namespace Aura.Core.Settings
         {
             private readonly SettingsService service;
             private readonly SessionAccess access;
-            private readonly ISystemFileApi sourceFiles;
             private readonly Dictionary<string,PlanState> plans=new Dictionary<string,PlanState>(StringComparer.Ordinal);
             private readonly Dictionary<string,PreviewState> previews=new Dictionary<string,PreviewState>(StringComparer.Ordinal);
-            internal Api(SettingsService service,SessionAccess access,ISystemFileApi sourceFiles)
+            internal Api(SettingsService service,SessionAccess access)
             {
-                this.service=service;this.access=access;this.sourceFiles=sourceFiles;
+                this.service=service;this.access=access;
                 void ClearProfile() { plans.Clear();previews.Clear(); }
                 service.ProfileChanged+=ClearProfile;
                 access.Observe(change=>{
@@ -56,9 +55,7 @@ namespace Aura.Core.Settings
                     spec.Minimum>spec.Maximum || (spec.Choices.Count>0 && spec.Kind!=SettingValueKind.Text && spec.Kind!=SettingValueKind.Resource) ||
                     spec.Choices.Any(x=>x==null) || spec.Choices.Distinct(StringComparer.Ordinal).Count()!=spec.Choices.Count ||
                     (spec.ResourceKinds.Count!=0 && (spec.Kind!=SettingValueKind.Resource || spec.ResourceKinds.Any(k=>!Enum.IsDefined(typeof(ResourceKind),k)))) ||
-                    (spec.NativeResource!=null&&(spec.Kind!=SettingValueKind.Resource||!ResourceAddress(spec.NativeResource))) ||
-                    (spec.Legacy!=null && (string.IsNullOrWhiteSpace(spec.Legacy.FileKind)||!spec.Legacy.Pointer.StartsWith("/",StringComparison.Ordinal)||
-                        ((spec.Legacy.ConverterId==null)!=(spec.Legacy.Convert==null))||(spec.Legacy.ConverterId!=null&&!Segment(spec.Legacy.ConverterId)))))
+                    (spec.NativeResource!=null&&(spec.Kind!=SettingValueKind.Resource||!ResourceAddress(spec.NativeResource))))
                     return Result<string>.Failure(CoreErrorCode.InvalidInput,"Invalid setting declaration.");
                 var valid=spec.Kind==SettingValueKind.Resource && spec.DefaultJson?.Trim()=="null"
                     ?Result<string>.Success("null"):Value(spec,spec.DefaultJson!);

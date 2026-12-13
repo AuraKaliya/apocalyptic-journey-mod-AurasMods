@@ -17,10 +17,9 @@ public sealed partial class SolarMemoryModule
     private const string Saved="SavedNames",Burned="BurnedNames",Unnamed="NamelessNames";
     private const string Radiance=Prefix+"solar_radiance",Burn="buff_burn",Body=Prefix+"body_burn",Crown=Prefix+CrownId;
     private static ModeFinale Ending()=>new ModeFinale(Prefix+"level_second_sun_last_day",Prefix+"level_saint_wuna",
-        Prefix+"blazing_crown_collapse","blazing_crown_collapse",Dialogue("solar_memory_second_sun_end",2),
+        Prefix+"blazing_crown_collapse",Dialogue("solar_memory_second_sun_end",2),
         Dialogue("solar_memory_saint_wuna_prelude",6),Dialogue("solar_memory_saint_wuna_end",3),
-        new Dictionary<string,int>{{Saved,8},{Burned,0},{Unnamed,0}},
-        new Dictionary<string,string>{{Saved,"Terrias_SolarFinaleSavedNames"},{Burned,"Terrias_SolarFinaleBurnedNames"},{Unnamed,"Terrias_SolarFinaleNamelessNames"}});
+        new Dictionary<string,int>{{Saved,8},{Burned,0},{Unnamed,0}});
     private static RouteDialogue Dialogue(string id,int pages)=>new RouteDialogue(Prefix+id+"_1",Prefix+id+"_"+pages);
     private static Result<Unit> RegisterFinale(ICoreSession session,ScopeRef scope,List<(ContentKind,string)> rows,List<FixedRouteNode> nodes)
     {

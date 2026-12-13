@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using UnityEngine;
@@ -41,9 +40,6 @@ namespace Aura.Core.Hosting.Bootstrap
             }
 
             register(product, mod.DirectoryName, entry);
-            // A 0.1.1/0.1.2 entry may own the original handshake when the game loads it first.
-            if(player)
-                Witch.Core.ModHookRegistry.AddAfter("GameConfigManager.PreCompileScripts",PresentPendingChoice);
         }
 
         private static void Output(string message)
@@ -51,22 +47,6 @@ namespace Aura.Core.Hosting.Bootstrap
             if(message.Contains("[错误]") || message.Contains("[Error]") || message.Contains("[Critical]"))Debug.LogError(message);
             else if(message.Contains("[警告]") || message.Contains("[Warning]"))Debug.LogWarning(message);
             else Debug.Log(message);
-        }
-
-        private static void PresentPendingChoice(Witch.Core.ModHookContext context)
-        {
-            if(!(AppDomain.CurrentDomain.GetData(UseInstalledKey) is Action decision) ||
-                GameObject.Find("Aura.Core.StartupVersions")!=null || !(context.Target is GameConfigManager host))return;
-            var packages=new List<WorkshopStartupWindow.Install>();
-            foreach(var config in host.modConfigs)
-            {
-                if(!config.Enabled||!File.Exists(Path.Combine(config.DirectoryName,BootstrapPackage.ManifestName)))continue;
-                try{packages.Add(new WorkshopStartupWindow.Install(new BootstrapPackage(config.DirectoryName),config.WorkshopPublishedFileId));}
-                catch(Exception ex){Debug.Log("[Aura.Core][警告] 工坊版本暂时无法核实 "+ex.GetType().Name);}
-            }
-            if(packages.Count>0)
-                WorkshopStartupWindow.Show(packages,()=>ReferenceEquals(AppDomain.CurrentDomain.GetData(UseInstalledKey),decision),
-                    decision,message=>{if(message.StartsWith("event=workshop.install-failed",StringComparison.Ordinal)) Debug.Log("[Aura.Core][错误] 工坊安装失败");});
         }
     }
 }

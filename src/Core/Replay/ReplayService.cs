@@ -31,10 +31,6 @@ namespace Aura.Core.Replay
 
         private sealed class Player : IDisposable
         {
-            internal LegacyV17.V17Timeline? Historical;
-            internal HistoricalReplayMovieList? Movies;
-            internal IDisposable? MovieRead;
-            internal LegacyV17.Movies.V17OriginalMovie? Movie;
             internal readonly ReplayTimeline Timeline;
             internal readonly IReadOnlyList<RecordObservation> Media;
             internal readonly ReplaySceneTrack Native;
@@ -56,7 +52,7 @@ namespace Aura.Core.Replay
             internal void Pause(){Playing=false;Audio.Dispose();}
             public void Dispose()
             {
-                Pause();MovieRead?.Dispose();MovieRead=null;Movie?.Dispose();Movie=null;Movies=null;
+                Pause();
                 Preview?.Dispose();Preview=null;
                 foreach(var job in Jobs.Values)job.Dispose();
                 foreach(var observers in Progress.Values)observers.Clear();
@@ -64,13 +60,12 @@ namespace Aura.Core.Replay
             }
         }
 
-        private sealed partial class Api : IReplayApi,IReplayPictureApi,IHistoricalReplayApi,IHistoricalReplayMovieApi
+        private sealed partial class Api : IReplayApi,IReplayPictureApi
         {
             private readonly ReplayService service;
             private readonly SessionAccess access;
             private readonly IRecordApi archive;
             private readonly Dictionary<PlaybackSession,Player> players=new Dictionary<PlaybackSession,Player>();
-            private LegacyV17.V17Library? history;
             internal Api(ReplayService service,SessionAccess access,IRecordApi archive){this.service=service;this.access=access;this.archive=archive;}
             private Result<Player> Find(PlaybackSession session,bool change=false)
             {
@@ -91,8 +86,8 @@ namespace Aura.Core.Replay
                 var media=archive.GetLocalObservations(recordId,0,record.LastSequence);
                 if(!media.IsSuccess)return Result<PlaybackSession>.Failure(media.Error);
                 ReplaySceneTrack visual;
-                try{visual=new ReplaySceneTrack(record,media.Value,service.records.FreezeSceneFiles(perspective.Id,record.Id,record.LastSequence,media.Value),
-                    structured:service.records.FreezePresentation(perspective.Id,record.Id,record.LastSequence,media.Value));}
+                try{visual=new ReplaySceneTrack(record,media.Value,
+                    service.records.FreezePresentation(perspective.Id,record.Id,record.LastSequence,media.Value));}
                 catch(Exception e){return Result<PlaybackSession>.Failure(CoreErrorCode.SourceUnavailable,e.GetBaseException().Message);}
                 var player=new Player(timeline.Value,media.Value,visual);
                 players.Add(timeline.Value.Session,player);return Result<PlaybackSession>.Success(timeline.Value.Session);
@@ -134,11 +129,9 @@ namespace Aura.Core.Replay
                     return Result<Unit>.Failure(CoreErrorCode.InvalidInput,"支持 0.25 至 2 倍速。");
                 var p=found.Value;p.Pause();p.Speed=speed;
                 if(state==PlaybackState.Paused)return Result<Unit>.Success(Unit.Value);
-                if(p.Movie is LegacyV17.Movies.V17OriginalMovie oldMovie&&oldMovie.Status.Phase!=HistoricalMoviePhase.Failed)
-                    oldMovie.Control(false,oldMovie.Status.Muted);
                 var segment=p.Timeline.Segment(p.Sequence);
                 if(segment==null||p.Sequence==segment.LastSequence)return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"已到区间终点。请选择可播放的起点。");
-                p.Sound=new ReplaySoundtrack(p.Media,p.Timeline.Record,p.Milliseconds,segment.EndMilliseconds,false,p.Historical);
+                p.Sound=new ReplaySoundtrack(p.Media,p.Timeline.Record,p.Milliseconds,segment.EndMilliseconds,false);
                 p.Playing=true;p.Started=service.clock.ElapsedMilliseconds;p.Origin=p.Milliseconds;return Result<Unit>.Success(Unit.Value);
             }
             public Result<ReplayFrame> SeekTime(PlaybackSession session,ReplaySegment segment,long presentationMilliseconds)
@@ -211,13 +204,11 @@ namespace Aura.Core.Replay
             }
             internal void Tick(long now)
             {
-                PollHistory();
                 foreach(var pair in players.ToArray())
                 {
                     if(!players.ContainsKey(pair.Key))continue;
                     var p=pair.Value;
                     if(!access.IsActive||!access.HasLocalPlayer||access.LocalPlayer.Id!=pair.Key.Perspective){Remove(pair.Key,p);continue;}
-                    if(p.Movie is LegacyV17.Movies.V17OriginalMovie movie&&movie.Tick(now))Notify(movie.Listeners,movie.Status);
                     if(p.Playing)
                     {
                         var segment=p.Timeline.Segment(p.Sequence)!;
@@ -241,7 +232,7 @@ namespace Aura.Core.Replay
                 }
             }
             private void Remove(PlaybackSession handle,Player p){players.Remove(handle);p.Dispose();}
-            internal void Close(){historyWork?.Dispose();historyWork=null;history=null;foreach(var p in players.Values)p.Dispose();players.Clear();service.clients.Remove(this);access.RemoveCleanup(Close);}
+            internal void Close(){foreach(var p in players.Values)p.Dispose();players.Clear();service.clients.Remove(this);access.RemoveCleanup(Close);}
         }
     }
 }

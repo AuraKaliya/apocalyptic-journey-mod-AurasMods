@@ -1,5 +1,6 @@
 <Project>
   <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)../../src/Core/Hosting/ApiGeneration.cs" Link="Bootstrap/ApiGeneration.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../src/Core/Hosting/Bootstrap/*.cs" Link="Bootstrap/%(Filename)%(Extension)" />
     <Reference Include="Witch" HintPath="$(GameManagedDir)/Witch.dll" Private="false" />
     <Reference Include="Witch.Core" HintPath="$(GameManagedDir)/Witch.Core.dll" Private="false" />

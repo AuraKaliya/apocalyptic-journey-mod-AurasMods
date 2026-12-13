@@ -5,7 +5,7 @@ using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Operations;
 
 // Compiled separately for each isolated product. The host selects the API before loading this file.
-namespace Stage01PackageFixtures
+namespace HostingPackageFixtures
 {
     public sealed class StartupModule : ICoreModule
     {
@@ -15,7 +15,7 @@ namespace Stage01PackageFixtures
 
         private static void Report(string row)
         {
-            var calls = (List<string>)AppDomain.CurrentDomain.GetData("Aura.Stage01.Tests.ProductCallbacks");
+            var calls = (List<string>)AppDomain.CurrentDomain.GetData("Aura.Hosting.Tests.ProductCallbacks");
             calls.Add(row);
         }
 

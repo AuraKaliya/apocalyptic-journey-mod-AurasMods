@@ -33,7 +33,7 @@ internal static class CardBlueprintCompiler
         {
             if(n.Version!=2||!Enum.IsDefined(typeof(CardNodeKind),n.Kind))Error(n.Id,"不支持这个节点版本或类型。");
             if(n.Numbers==null||n.Numbers.Count>3||n.Numbers.Any(p=>(p.Key!="a"&&p.Key!="b"&&p.Key!="c")||!CardBlueprintNumbers.Valid(p.Value)))Error(n.Id,"数值格式或数值数据无效。");
-            if(n.Kind==CardNodeKind.Unsupported)Error(n.Id,"旧监听不再支持，请重写或明确删除此节点；原稿已保留。");
+            if(n.Kind==CardNodeKind.Unsupported)Error(n.Id,"请替换或删除不支持的节点。");
             if(n.Label==null||n.Label.Length>500||n.ResourceId==null||n.VariableId==null||n.GroupId==null)Error(n.Id,"节点参数无效。");
             if(n.VariableName==null||n.VariableName.Length>32)Error(n.Id,"捕获名称最多 32 字。");
             if(CardNodeCatalog.FixedOwner(n)&&(n.Subject!=CardObjectKind.Self||n.ManyTargets))Error(n.Id,"此节点固定作用于使用者，不能修改对象范围。",connection:true);

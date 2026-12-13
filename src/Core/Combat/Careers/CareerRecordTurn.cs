@@ -109,24 +109,6 @@ internal sealed partial class CareerRuleService
             var set=new HashSet<string>(excluded,StringComparer.Ordinal);
             return (id,kind)=>!string.IsNullOrWhiteSpace(id)&&!set.Contains(id)&&(kind=="正面"||kind=="负面");
         }
-        public void RestoreDeclaredCardTagsOnce(string migration,IReadOnlyCollection<string> tags)
-        {
-            CheckRead();
-            if(Moment!=CareerMoment.CardPrepared||!active.Rule.Spec.Cards.Contains(Definition)||!ValidId(migration)||
-                !migration.StartsWith(source.Provider.Value,StringComparison.Ordinal)||tags==null||tags.Count>64||tags.Any(t=>!ValidId(t))||
-                executor.dataConfig is not DataConfig config)throw new InvalidOperationException("Tag migration requires the original provider's card initialization.");
-            if(config.Vars.TryGetValue(migration,out var done)&&done=="1")return;
-            var separators=new[]{'|',',','，',' ',';','；'};
-            var declared=config.data.TryGetValue("Tag",out var original)?original.Split(separators,StringSplitOptions.RemoveEmptyEntries):Array.Empty<string>();
-            var held=config.Vars.TryGetValue("Tag",out var before)?before.Split(separators,StringSplitOptions.RemoveEmptyEntries).ToList():new List<string>();
-            var missing=tags.Where(t=>declared.Contains(t)&&!held.Contains(t)).Distinct().ToArray();
-            if(missing.Length>0)
-            {
-                config.Vars["Tag"]=string.Join("|",held.Concat(missing));
-                if(FightCardManager.Instance?.CardTags?.TryGetValue(config,out var live)==true)foreach(string tag in missing)live.Add(tag);
-            }
-            config.Vars[migration]="1";
-        }
         public CareerStatusImage CaptureStatus(IReadOnlyCollection<string> excludedBuffs)
         {
             CheckRead();var supported=Filters(excludedBuffs);

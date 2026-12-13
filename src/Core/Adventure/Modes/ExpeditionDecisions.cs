@@ -93,9 +93,8 @@ namespace Aura.Core.Adventure.Modes
             int needed=hazard?Math.Min(policy.MaximumRequired,1+(floor.Pressure-1)/policy.PressureStep):1;
             int growth=hazard&&floor.Floor>=installedPlan.Expedition.EndlessFloor?policy.EndlessPressurePerVictory:0;
             var row=ExpeditionDecision.Create(floor,key,member,hazard?policy.Hazards:policy.Milestones,needed,growth,Stamp(installedPlan),position);
-            if(book.Rows.ContainsKey(row.Id)||AlreadySettledLegacy(floor,row))return false;
+            if(book.Rows.ContainsKey(row.Id))return false;
             row.AwaitingPackOffer=!hazard&&row.Pool.Any(option=>option.Terms.Any(term=>term.Kind==ExpeditionEffect.GivePackCard));
-            ImportExpeditionOffers(floor,row);
             book.Rows.Add(row.Id,row);
             return true;
         }
@@ -105,20 +104,18 @@ namespace Aura.Core.Adventure.Modes
             if(policy==null||World.IsRemote||AuthorityFinale()!=null)return;
             var members=World.VerifiedFinaleMembers();if(members.Length==0)return;
             var book=ChoiceBook(f);bool changed=false;
-            int pressure=0,evolve=0;
             if(!f.PressureSeeded)
             {
-                var legacy=LegacyChoiceLevels(f,policy);
-                pressure=Math.Max(policy.InitialPressure,legacy.pressure)-f.Pressure;evolve=legacy.evolution-f.Evolution;
+                int pressure=policy.InitialPressure-f.Pressure;
                 if(f.Floor>=plan!.Expedition!.EndlessFloor)pressure=Math.Max(pressure,policy.EndlessPressureMinimum-f.Pressure);
                 f.PressureSeeded=true;
-                try{PersistDecisions(f,book,pressure,evolve);}catch{f.PressureSeeded=false;throw;}
+                try{PersistDecisions(f,book,pressure,0);}catch{f.PressureSeeded=false;throw;}
             }
             // Process earlier unfinished hazards before the guard for a new floor. No existing
             // player approval, physical original or grant receipt can change package identity.
             string release=Stamp(plan!);
             ExpeditionOffer[]? milestones=null,hazards=null;
-            foreach(var row in book.Rows.Values.Where(r=>(!r.SharedApplied||r.EmptyPersonalCompletion)&&(r.Hazard||r.Floor==f.Floor||r.Accepted)))
+            foreach(var row in book.Rows.Values.Where(r=>!r.SharedApplied&&(r.Hazard||r.Floor==f.Floor||r.Accepted)))
             {
                 var current=row.Hazard?(hazards??=policy.Hazards.Select(ExpeditionOffer.Freeze).ToArray()):
                     (milestones??=policy.Milestones.Select(ExpeditionOffer.Freeze).ToArray());
@@ -126,8 +123,6 @@ namespace Aura.Core.Adventure.Modes
             }
             if(book.Rows.Values.Any(d=>d.Floor<f.Floor&&d.Hazard&&!d.SharedApplied))
             {if(changed)PersistDecisions(f,book);return;}
-            changed|=ImportPendingExpeditionVictory(book,f);
-            if(changed&&book.Rows.Values.Any(d=>d.Floor<f.Floor&&d.Hazard&&!d.SharedApplied)){PersistDecisions(f,book);return;}
             if(f.Floor<plan!.Expedition!.EndlessFloor)changed|=AddDecision(book,f,"floor","",true);
             if(f.Floor>=policy.FirstMilestone)
                 foreach(string member in members)changed|=AddDecision(book,f,"milestone",member,false);

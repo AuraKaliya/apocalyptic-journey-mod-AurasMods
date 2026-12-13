@@ -165,9 +165,8 @@ internal sealed partial class PersonalMarketService
                     throw new InvalidDataException("原商店离场或已停止收购。");
                 var shelf=Shelf(Catalog(save,m.Market),role,save);
                 if(shelf.Revision!=m.Shelf)throw new InvalidDataException("货架已换版，请重新查看。");
-                var found=MarketSale.Collections.SelectMany(loc=>MarketSale.Collection(role,loc).Where(c=>c?.InstanceID==m.Item).Select(c=>(loc,c))).Single();
+                var found=MarketSale.Collections.SelectMany(loc=>MarketSale.Collection(role,loc).Where(c=>c?.Vars!=null&&c.InstanceID==m.Item).Select(c=>(loc,c))).Single();
                 var previous=o?.Id??"";o=MarketSale.Quote(role,found.c,found.loc,m.Kind,policy);o.Previous=previous;
-                if(o.Type==DataType.Card&&RetiredCard(o.Definition))throw new InvalidDataException("该物品已下架。");
                 if(o.QuoteSignature()!=m.Quote)throw new InvalidDataException("原物、附魔、倍率或报价已改变。");
                 o.Save=WalletNative.SaveId(save);o.Market=m.Market;o.Profile=m.PlayerProfile;o.Visit=m.Visit;o.Shelf=m.Shelf;o.Intent=m.Intent;o.Id=o.Terms();
                 var disk=WalletNative.ReadAdventure(save).Data;o.DiskShape(NativeSaleRole(disk,member),false);

@@ -24,45 +24,16 @@ namespace Aura.Core.Api.State
         public string Kind { get; }
         public int Version { get; }
         public IReadOnlyList<SystemFileField> Fields { get; }
-        public string? LegacyVersionField { get; }
-        public string? LegacyIdentityField { get; }
-        public string? LegacyFormat { get; }
-        public int? LegacyDefaultVersion { get; }
-        public IReadOnlyList<string> LegacyMarkers { get; }
+        /// <summary>Optional required string field mirroring the document name when copying or renaming a file.</summary>
+        public string? DocumentField { get; }
         public string? ValidatorId { get; }
         public Func<string, Result<Unit>>? Validate { get; }
-        public LegacyOwnerStorage? LegacyStorage { get; }
-        public SystemFileSchema(string kind, int version, IEnumerable<SystemFileField> fields,
-            string? legacyVersionField = null, string? legacyIdentityField = null, string? legacyFormat = null,
-            int? legacyDefaultVersion = null, IEnumerable<string>? legacyMarkers = null,
+        public SystemFileSchema(string kind, int version, IEnumerable<SystemFileField> fields, string? documentField = null,
             string? validatorId = null, Func<string, Result<Unit>>? validate = null)
         {
             Kind = kind; Version = version; Fields = new List<SystemFileField>(fields).AsReadOnly();
-            LegacyVersionField = legacyVersionField; LegacyIdentityField = legacyIdentityField; LegacyFormat = legacyFormat;
-            LegacyDefaultVersion = legacyDefaultVersion;
-            LegacyMarkers = new List<string>(legacyMarkers ?? Array.Empty<string>()).AsReadOnly();
+            DocumentField = documentField;
             ValidatorId = validatorId; Validate = validate;
-        }
-
-        public SystemFileSchema(LegacyOwnerStorage storage, string kind, int version, IEnumerable<SystemFileField> fields,
-            string? legacyVersionField = null, string? legacyIdentityField = null, string? legacyFormat = null,
-            int? legacyDefaultVersion = null, IEnumerable<string>? legacyMarkers = null,
-            string? validatorId = null, Func<string, Result<Unit>>? validate = null)
-            : this(kind,version,fields,legacyVersionField,legacyIdentityField,legacyFormat,legacyDefaultVersion,legacyMarkers,validatorId,validate)
-        { LegacyStorage = storage ?? throw new ArgumentNullException(nameof(storage)); }
-    }
-
-    /// <summary>Opt-in reader for the original AuraShared owner store. Its writer identifies the old MOD, never a player.</summary>
-    public sealed class LegacyOwnerStorage
-    {
-        public string WriterId { get; }
-        public IReadOnlyList<string> ModuleIds { get; }
-        public bool PreserveModuleDocument { get; }
-        public LegacyOwnerStorage(string writerId, IEnumerable<string>? moduleIds = null, bool preserveModuleDocument = false)
-        {
-            WriterId = writerId;
-            ModuleIds = new List<string>(moduleIds ?? Array.Empty<string>()).AsReadOnly();
-            PreserveModuleDocument = preserveModuleDocument;
         }
     }
 
@@ -96,10 +67,8 @@ namespace Aura.Core.Api.State
     public interface ISystemFileApi
     {
         Result<Unit> RegisterSystemFile(SystemFileSchema schema);
-        Result<Unit> RegisterDataMigration(string kind, int from, int to, string converterId, Func<string, Result<string>> convert);
         Result<ISystemFileSession> CreateSystemFile(SystemFileId file, string initialJson);
         Result<ISystemFileSession> OpenSystemFile(SystemFileId file, bool readOnly = false);
-        Result<ISystemFileSession> ImportLegacySystemFile(SystemFileId file, byte[] source);
         Result<SystemFileSnapshot> ReadSystemFile(ISystemFileSession file);
         Result<Unit> ReplaceDraft(ISystemFileSession file, string json);
         Result<StepId> SaveSystemFile(IStagingContext write, ISystemFileSession file, Revision expected);

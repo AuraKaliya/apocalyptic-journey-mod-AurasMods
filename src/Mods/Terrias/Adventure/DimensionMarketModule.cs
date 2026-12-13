@@ -17,7 +17,7 @@ public sealed class DimensionMarketModule : ICoreModule
             packageRow:new NativeTableRow("terrias","dimension_shop")));
         if(!row.IsSuccess && row.Error.Code!=CoreErrorCode.SourceUnavailable)return Result<Unit>.Failure(row.Error);
         var entry=markets.Value.Register(new PersonalMarket("DimensionMarket","Terrias_terrias_dimension_shop","TerriasDimensionShop",
-            new[]{"Terrias_terrias_cardpack_more_dimensions"},new[]{3,4},3,8,8,1,"Terrias_DimensionShop_").WithBuyback(20,70));
+            new[]{"Terrias_terrias_cardpack_more_dimensions"},new[]{3,4},3,8,8,1).WithBuyback(20,70));
         return entry.IsSuccess?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(entry.Error);
     }
     public void Deactivate(ModuleStopReason reason) { }

@@ -59,8 +59,8 @@ public sealed class NotationLayout
             ||Slots.Count is <1 or >16||Slots.Any(s=>s==null||!(s.Top>=0&&s.Height>0&&s.Top+s.Height<=height&&s.X>=0&&s.Y>=0&&s.Size>0&&s.X+s.Size<=width&&s.Y+s.Size<=height)))
             throw new ArgumentException("Invalid notation layout.");
     }
-    // Exact geometry for pre-layout providers and archived recordings.
-    internal static readonly NotationLayout Legacy=new(148,326,.61f,6,42,.58f,new[]{
+    // Default board geometry for providers without a custom layout.
+    internal static readonly NotationLayout Default=new(148,326,.61f,6,42,.58f,new[]{
         new NotationSlot(0,146,48,92,46),new NotationSlot(146,80,48,173,45),new NotationSlot(226,100,47,253,45)});
 }
 
@@ -80,7 +80,7 @@ public sealed class CombatNotationDefinition
     public CharacterOrbitLayer FlightMaterial {get;}
     public IReadOnlyList<string> AnimatedProperties {get;}
     public IReadOnlyList<CombatNotationGlyph> Glyphs {get;}
-    [IgnoreDataMember] public NotationLayout Layout {get;private set;}=NotationLayout.Legacy;
+    [IgnoreDataMember] public NotationLayout Layout {get;private set;}=NotationLayout.Default;
     public CombatNotationDefinition WithLayout(NotationLayout layout)
     {
         var copy=(CombatNotationDefinition)MemberwiseClone();

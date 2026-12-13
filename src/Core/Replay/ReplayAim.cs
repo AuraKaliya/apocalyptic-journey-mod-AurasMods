@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using Aura.Core.Api.Records;
 using Aura.Core.Records;
-using Aura.Core.Replay.LegacyV17.Native;
+using Aura.Core.Replay.Native;
 using UnityEngine;
 
 namespace Aura.Core.Replay;
@@ -31,8 +31,8 @@ internal sealed class ReplayAim
         if(point==last)return;
         if(root==null)
         {
-            var prefab=V17NativeResources.Load<GameObject>("UI/LineUI",true)??throw new InvalidDataException("缺少原生选敌线预制体。");
-            var view=ReplayNativePrefabInstanceV17.Clone(prefab,canvas.transform,"ReplayAim");
+            var prefab=ReplayNativeResources.Load<GameObject>("UI/LineUI",true)??throw new InvalidDataException("缺少原生选敌线预制体。");
+            var view=ReplayNativePrefabInstance.Clone(prefab,canvas.transform,"ReplayAim");
             root=(RectTransform)view.transform;
             if(root.childCount<2)throw new InvalidDataException("选敌线节点不完整。");
         }

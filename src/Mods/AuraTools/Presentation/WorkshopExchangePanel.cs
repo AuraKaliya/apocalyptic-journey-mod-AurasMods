@@ -15,8 +15,6 @@ internal sealed partial class WorkshopPanel
     private int importPage;
     private void DrawImportDetails(List<ViewComponent> rows,WorkContent content)
     {
-        if(content.Art==null&&content.InactiveCanvas!=null)
-            rows.Add(Button("AdoptOldCanvas","启用旧像素稿并继续绘制"));
         int count=content.ImportReview.Count+content.OriginalReferences.Count;
         if(count==0)return;
         importPage=Math.Max(0,Math.Min(importPage,(count-1)/6));
@@ -36,7 +34,7 @@ internal sealed partial class WorkshopPanel
     private void DrawExchange(List<ViewComponent> rows)
     {
         if(workshop is not IWorkshopExchangeApi)return;
-        rows.Add(Button("ChooseWorkFile","导入作品或旧设计稿库",!dirty));
+        rows.Add(Button("ChooseWorkFile","导入作品",!dirty));
         if(importFile==null)return;
         rows.Add(Label("FileDigest","文件 SHA-256　"+importFile.Sha256));
         rows.Add(Input("ImportAs",importAs,"另存草稿 ID（留空沿用原 ID）"));
@@ -54,14 +52,6 @@ internal sealed partial class WorkshopPanel
     {
         if(workshop is not IWorkshopExchangeApi api)return null;
         if(key=="ReviewBack"||key=="ReviewNext"){importPage+=key=="ReviewBack"?-1:1;return Refresh();}
-        if(key=="AdoptOldCanvas"&&draft?.Content.InactiveCanvas is PixelArt canvas&&draft.Content.Art==null)
-        {
-            if(!Editable(canvas,WorkKind.Card))return Message("原像素画布的范围或颜色数据损坏。");
-            ResetArtEditor();width=canvas.Width;height=canvas.Height;
-            draft.Content.Art=new PixelArt{Width=width,Height=height,Frames=canvas.Frames.Select(f=>new PixelFrame{
-                DurationMs=f.DurationMs,Rgba=(byte[])f.Rgba.Clone()}).ToList()};
-            page=Page.Art;return Edited();
-        }
         if(key.StartsWith("RebindStatus/",StringComparison.Ordinal)&&draft!=null)
         {
             var target=key.Split('/');
@@ -87,7 +77,7 @@ internal sealed partial class WorkshopPanel
                 Message("已读取 "+result.Value.Rows.Count+" 项。请选择要保存的草稿。");
             });
             if(!selected.IsSuccess)return Fault(selected.Error);
-            importFile = null; importAs = ""; workPicker = selected.Value; return Message("请选择作品文件或旧设计稿库。");
+            importFile = null; importAs = ""; workPicker = selected.Value; return Message("请选择作品文件。");
         }
         if(key=="ImportAs"){importAs=value.Trim();return Refresh();}
         if(key=="ExportImportOriginal"&&importFile!=null)return PathResult(api.ExportOriginal(importFile));

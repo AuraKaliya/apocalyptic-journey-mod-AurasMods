@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Terrias/Adventure/*.cs;../../Terrias/CardPacks/*.cs;../../Terrias/Careers/Morning/*.cs;../../Terrias/GUI/*.cs;../../AuraTools/Settings/*.cs" Link="Business/%(Filename)%(Extension)" />
+    <Compile Include="../../Core/Content/*.cs;../../Core/Presentation/*.cs;../../Core/Settings/*.cs" Link="Contracts/%(Filename)%(Extension)" />
+    <ProjectReference Include="../../../Core/Aura.Core.csproj" />
+    <Reference Include="Newtonsoft.Json" HintPath="$(GameManagedDir)/Newtonsoft.Json.dll" Private="false" />
+  </ItemGroup>
+</Project>

@@ -16,7 +16,7 @@ description: 为《魔女：终末旅途》的 Core、Terrias、AuraTools 或接
 ## 接入
 
 - Core 内部先在 [EventCatalog](../../../src/Core/Diagnostics/Events/EventCatalog.cs) 声明策略，再使用 `Diag.For(log, "system.event")?.Write(("operation", op), ("step", step))`。沿用当前服务绑定的回调。把昂贵参数放在条件调用内部。业务写入、随机消耗、回执发送和计数推进必须独立完成，防止关掉日志时改变结果。
-- MOD 通过会话取得 `ILogEventRegistry` 和 `IModuleLogger`。注册 `LogEventSpec`，声明字段和可见性。先判 `IsEnabled` 再构造字段，用有效 `LogContext` 传递身份。对照[洛奈尔注册](../../../src/Mods/Terrias/Roles/LoneerMorning.cs)、[星谱进度](../../../src/Mods/Terrias/Roles/MorningScore.cs)和[设置保存](../../../src/Mods/AuraTools/Presentation/SettingsPanel.cs)。日志能力缺失时保留原有业务。
+- MOD 通过会话取得 `ILogEventRegistry` 和 `IModuleLogger`。注册 `LogEventSpec`，声明字段和可见性。先判 `IsEnabled` 再构造字段，用有效 `LogContext` 传递身份。对照[洛奈尔注册](../../../src/Mods/Terrias/Roles/Loneer/LoneerMorning.cs)、[星谱进度](../../../src/Mods/Terrias/Roles/Loneer/MorningScore.cs)和[设置保存](../../../src/Mods/AuraTools/Presentation/SettingsPanel.cs)。日志能力缺失时保留原有业务。
 - 一次 UI 行为横跨多步时，可用 `ITraceApi.BeginTrace` 建立本机追踪。异步续步显式携带标识。用 `IPerformanceApi` 汇总次数、耗时和字节。不要为采集日志额外读取 Unity 对象、序列化整个存档或复制回放。
 - 不记录原始账号、连接凭据、文件正文、隐藏手牌、网络负载、个人路径或草稿。身份字段使用 Identifier，枚举使用 Code。私有事件的重复汇总、错误与重试也必须保持相同可见范围。
 
@@ -24,4 +24,4 @@ description: 为《魔女：终末旅途》的 Core、Terrias、AuraTools 或接
 
 用同一输入核对标准模式与指定范围追踪。确认禁用明细后不会执行字段计算，触发相同意图时只有首次真实提交。查询使用脱敏后的编号。缺页时先区分队列丢失、窗口过期、权限裁剪和真实业务缺段。对照事务回执及最终数据判断结果。诊断文件可以关闭，事务恢复与战斗记录继续沿各自机制工作。
 
-仓库的无界面诊断检查入口为 `./tools/Verification/Test-Product.ps1 -Configuration Release -Scenario diagnostics`。联机变化另查 `Test-Stage04.ps1` 的 actions 与 consistency。明确区分静态核对、隔离运行和开发者实机观察。
+仓库的无界面诊断检查入口为 `./tools/Test/Test.ps1 -Case diagnostics`。联机变化按实际影响选择 actions 与 consistency。明确区分静态核对、隔离运行和开发者实机观察。

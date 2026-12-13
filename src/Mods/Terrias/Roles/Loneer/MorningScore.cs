@@ -17,10 +17,10 @@ internal sealed partial class LoneerMorning
     {
         var old=action.Previous.Split('|');
         string notes=old[0];int last=-1,total=0,draw=0;
-        if(old.Length>=3){last=int.Parse(old[1]);total=int.Parse(old[2]);}
-        // Older boards have only (last,total). They prove the last draw, but not the order of an entire replay.
-        string history=old.Length>=4?old[3]:last>=0?"?":"";
-        IReadOnlyList<int>? ordered=null;string? failure=null;
+        if(old.Length!=1&&old.Length!=4)throw new FormatException("星谱记录不完整。");
+        if(old.Length==4){last=int.Parse(old[1]);total=int.Parse(old[2]);}
+        string history=old.Length==4?old[3]:"";
+        IReadOnlyList<int>? ordered=null;
         string id=Short(action.Definition);int ix=Array.IndexOf(Overtures,id);
         if(ix>=0)
         {
@@ -36,12 +36,11 @@ internal sealed partial class LoneerMorning
             case "blank_star_score":case "star_orbit_transpose":case "rest_mark":notes="";break;
             case "meter_rewrite":if(notes.Length>0)notes=notes.Substring(0,notes.Length-1)+Notes[(Notes.IndexOf(notes[notes.Length-1])+1)%4];break;
             case "witch_star_score":
-                if(history.StartsWith("?",StringComparison.Ordinal))failure="旧谱面缺少逐句记录，本次无法确认重奏顺序。";
-                ordered=failure==null?history.Select(c=>c-'0').ToArray():Array.Empty<int>();break;
+                ordered=history.Select(c=>c-'0').ToArray();break;
             case "star_score_echo":ordered=last<0?Array.Empty<int>():new[]{last};break;
         }
         string suffix="|"+last+"|"+total+"|"+history;
-        return new CareerPartyResult(notes+suffix,draw,suffix,ordered,failure);
+        return new CareerPartyResult(notes+suffix,draw,suffix,ordered,null);
     }
     private static string ClearNotes(ICareerBoardTurn t)
     {

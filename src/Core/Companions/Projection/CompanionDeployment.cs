@@ -212,8 +212,6 @@ namespace Aura.Core.Companions
                 var data=w.RequestData(actor,battle,collection,rule,null);if(!data.IsSuccess)return Result<NetworkTicket>.Failure(data.Error);
                 return w.network!.Bind(actor).SubmitNetworkAction(new NetworkActionRequest<DeployRequest>(w.commandPrefix+"Deploy",1,battle,intent,data.Value));
             });
-            public Result<NetworkTicket> RequestWithdrawal(CombatUnitRef unit,string intent)
-                =>Fail<NetworkTicket>(CoreErrorCode.UnsupportedBoundary,"当前未开放主动伙伴指令。收回由对应实牌或业务效果结算。");
         }
         private Result<Actor> ForToken(ScopeRef b,string token)=>Named(token)&&actors.Values.FirstOrDefault(a=>a.Unit.Battle.Equals(b)&&a.Data.Token==token&&!a.Data.Retired) is Actor a?Result<Actor>.Success(a):
             Fail<Actor>(CoreErrorCode.SourceUnavailable,"The original deployment has retired.");
