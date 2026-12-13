@@ -1,0 +1,12 @@
+{
+  "Version": 3,
+  "FileReferences": {
+    "Moc": "Wuna.moc3",
+    "Textures": ["Textures/Texture00.png", "Textures/Texture01.png"],
+    "DisplayInfo": "Wuna.cdi3.json",
+    "Motions": {
+      "Idle": [{"File": "Motions/FloatIdle.motion3.json"}]
+    }
+  },
+  "Groups": []
+}

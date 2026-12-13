@@ -1092,6 +1092,16 @@ Companions.FamiliarTraining 提供 IFamiliarTrainingApi。提供者登记已发�
 
 `PresentationDefinition.WithRoleAnimations` 在 `RoleSkin` 上登记完整动作。每条 `RoleAnimationTrack` 声明动作名、有序的 `PublishedResourceRef`、每帧秒数、循环及朝向。主立绘和每帧都有精确发布身份，动作图须在该主资源的依赖内。Core 按实际职业和本人选择取得整套资源，动作缺件时重新解析候选；所有者可以用已注册声明显式更新和撤回。原生枚举覆盖的动作在战斗实物上生效，队伍、职业详情与地图角色使用 Idle。第二个提供者可为另一职业登记自己的动作表，独立控制选项。 [随包皮肤及宿主接点](../AuraTools功能/随包角色动作皮肤.md)
 
+### 备战角色大立绘
+
+Core API 0.1.152 在 `Presentation.Signals` 的 `IPresentationApi` 上提供 [ICareerPortraitApi](../../src/Core/Public/Presentation/CareerPortrait.cs)。`GameEntryUI` 展示职业详情时，Core 先按本人的 `RoleSkin` 设置解析实际皮肤，再用职业 ID 与皮肤选项全名精确匹配。职业提供者用空皮肤声明原装，皮肤提供者可声明自己提供的具名皮肤。未登记时使用 `Image`。原装声明只匹配原装。
+
+`RegisterCareerPortrait` 返回修订。相同声明重入复用修订，变更或 `WithdrawCareerPortrait` 要求原持有会话和预期修订。会话关闭时撤回。选择 `Live2D` 时提供精确版本的模型入口、同画布静态首帧和可选的本页布局。模型入口的直接依赖须位于同一提供者的模型目录中，包括模型数据、图集及一段循环的 `Idle` 动作。Core 只读取登记的文件。
+
+Core 管理相机、绘制纹理、首帧切换和释放。每个模型可以通过 `CreateGaze` 创建独立的只读视线回调。Core 用两眼网格中心计算相对偏移，向右、向上为正，横纵分别按 `GazeArea` 宽高归一化，未指定时使用全画布。回调接收当帧待机眼位，只覆盖 `ParamEyeBallX/Y`。
+
+Core 0.1.153 为本机备战界面保留一个动态模型。绑定页面、玩家、作用域、声明及资源修订都一致时可复用。切换到图片会立即解除显示绑定并停止绘制，后台读取完成后须等原装重新选中才继续实例化。恢复显示时重绑当前选项并延续待机时间。覆盖缓存、玩家变化、作用域关闭、声明更新或页面销毁会释放旧模型。[宿主接入](../../src/Core/Presentation/Media/Portraits/NativeCareerPortrait.cs) · [乌娜的布局和交互](../Terrias内容/角色与模式音画.md#乌娜的备战立绘)
+
 ### 主题卡框
 
 `PresentationDefinition.WithCardFrame` 指定可选牌底及 `CardVisualMapping`。声明的主图替换原牌框，牌底以精确发布身份作为其依赖。映射中的内容所有者须与真实卡定义一致，命中任一具名卡或卡包可作为默认。玩家还能选用未映射的任意正常卡。图鉴、商店与手牌沿原生渲染类型共用该声明。 [主题卡框与牌底](../AuraTools功能/主题卡框与牌底.md)

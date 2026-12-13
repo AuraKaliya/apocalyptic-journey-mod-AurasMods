@@ -276,7 +276,7 @@ internal static class EventCatalog
         Define("Core.Presentation", LogCategory.Business, Severity.Debug,
             "presentation.admitted", "presentation.battle-opening-finished", "presentation.battle-opening-started",
             "presentation.character-orbit", "presentation.closed", "presentation.original-notation",
-            "presentation.original-notation-ended", "presentation.playing", "presentation.ready",
+            "presentation.original-notation-ended", "presentation.playing", "presentation.portrait-ready", "presentation.ready",
             "presentation.route-released", "presentation.selected", "presentation.story-step");
         Define("Core.Presentation", LogCategory.Business, Severity.Error,
             "presentation.battle-opening-failed", "presentation.listener-failed", "presentation.play-failed",
@@ -289,6 +289,7 @@ internal static class EventCatalog
             "presentation.notation-flight-ink-unavailable", "presentation.notation-glyph-unavailable",
             "presentation.notation-hud-ink-unavailable", "presentation.notation-icon-unavailable",
             "presentation.notation-shaders-unavailable", "presentation.notation-unavailable",
+            "presentation.portrait-unavailable",
             "presentation.scenery-source-unavailable", "presentation.signal-unavailable",
             "presentation.skill-unavailable", "presentation.skin-unavailable");
         Define("Core.Presentation.Career", LogCategory.Business, Severity.Error,

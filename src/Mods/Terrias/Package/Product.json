@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "productId": "Terrias",
-  "productVersion": "0.1.151",
+  "productVersion": "0.1.153",
   "requiredApi": {
-    "minInclusive": "0.1.151",
+    "minInclusive": "0.1.153",
     "maxExclusive": "0.2.0"
   },
   "modules": [
@@ -267,6 +267,14 @@
       "optionalCapabilities": []
     },
     {
+      "id": "Visual.WunaPortrait",
+      "assembly": "Runtime/Terrias.Runtime.dll",
+      "entryType": "Terrias.Presentation.WunaPortrait",
+      "dependsOn": [],
+      "requiredCapabilities": ["Hosting.ModuleLifecycle", "Content.Resources", "Presentation.Signals"],
+      "optionalCapabilities": []
+    },
+    {
       "id": "Visual.RoleOrbit",
       "assembly": "Runtime/Terrias.Runtime.dll",
       "entryType": "Terrias.Presentation.SolarOrbit",
@@ -305,6 +313,14 @@
     }
   ],
   "resources": [
+    {"source": "src/resource/Terrias/Resources/Characters/Wuna/Live2D/Default/Wuna.model3.json", "target": "Resources/Characters/Wuna/Live2D/Default/Wuna.model3.json", "registeredBy": "Visual.WunaPortrait"},
+    {"source": "src/resource/Terrias/Resources/Characters/Wuna/Live2D/Default/Wuna.moc3", "target": "Resources/Characters/Wuna/Live2D/Default/Wuna.moc3", "registeredBy": "Visual.WunaPortrait"},
+    {"source": "src/resource/Terrias/Resources/Characters/Wuna/Live2D/Default/Wuna.cdi3.json", "target": "Resources/Characters/Wuna/Live2D/Default/Wuna.cdi3.json", "registeredBy": "Visual.WunaPortrait"},
+    {"source": "src/resource/Terrias/Resources/Characters/Wuna/Live2D/Default/Textures/Texture00.png", "target": "Resources/Characters/Wuna/Live2D/Default/Textures/Texture00.png", "registeredBy": "Visual.WunaPortrait"},
+    {"source": "src/resource/Terrias/Resources/Characters/Wuna/Live2D/Default/Textures/Texture01.png", "target": "Resources/Characters/Wuna/Live2D/Default/Textures/Texture01.png", "registeredBy": "Visual.WunaPortrait"},
+    {"source": "src/resource/Terrias/Resources/Characters/Wuna/Live2D/Default/Motions/FloatIdle.motion3.json", "target": "Resources/Characters/Wuna/Live2D/Default/Motions/FloatIdle.motion3.json", "registeredBy": "Visual.WunaPortrait"},
+    {"source": "src/resource/Terrias/Resources/Characters/Wuna/Live2D/Default/Poster.png", "target": "Resources/Characters/Wuna/Live2D/Default/Poster.png", "registeredBy": "Visual.WunaPortrait"},
+    {"source": "src/resource/Terrias/Resources/Characters/Wuna/Live2D/Default/Layouts/GameEntry.json", "target": "Resources/Characters/Wuna/Live2D/Default/Layouts/GameEntry.json", "registeredBy": "Visual.WunaPortrait"},
     {"source": "src/resource/Core/GUI/Bundles/librarysearch.bundle", "target": "Resources/GUI/librarysearch.bundle"},
     {"source": "src/resource/Terrias/GUI/Bundles/spiritarchive.bundle", "target": "Resources/GUI/spiritarchive.bundle"},
     {"source": "src/resource/UnityProject/Assets/Terrias/GUI/LibraryBook/Sprites/SpiritPocket.png", "target": "Resources/GUI/SpiritPocket.png"},
@@ -428,7 +444,7 @@
     {"source": "src/resource/Terrias/ModResource/AnimationLib/WuNa/Idle/frame_0023.png", "target": "ModResource/AnimationLib/WuNa/Idle/frame_0023.png"},
     {"source": "src/resource/Terrias/ModResource/AnimationLib/WuNa/Skill/config.json", "target": "ModResource/AnimationLib/WuNa/Skill/config.json"},
     {"source": "src/resource/Terrias/ModResource/AnimationLib/WuNa/Skill/Skill_00.png", "target": "ModResource/AnimationLib/WuNa/Skill/Skill_00.png"},
-    {"source": "src/resource/Terrias/ModResource/Images/Avatar/WuNa.png", "target": "ModResource/Images/Avatar/WuNa.png"},
+    {"source": "src/resource/Terrias/Resources/Characters/Wuna/Avatar.png", "target": "ModResource/Images/Avatar/WuNa.png"},
     {"source": "src/resource/Terrias/ModResource/Images/Buff/Terrias/body_burn.png", "target": "ModResource/Images/Buff/Terrias/body_burn.png"},
     {"source": "src/resource/Terrias/ModResource/Images/Buff/Terrias/ember_cloak.png", "target": "ModResource/Images/Buff/Terrias/ember_cloak.png"},
     {"source": "src/resource/Terrias/ModResource/Images/Buff/Terrias/gathered_flame.png", "target": "ModResource/Images/Buff/Terrias/gathered_flame.png"},
@@ -444,14 +460,14 @@
     {"source": "src/resource/Terrias/ModResource/Images/Card/Terrias/solar_return.png", "target": "ModResource/Images/Card/Terrias/solar_return.png"},
     {"source": "src/resource/Terrias/ModResource/Images/Card/Terrias/spark.png", "target": "ModResource/Images/Card/Terrias/spark.png"},
     {"source": "src/resource/Terrias/ModResource/Images/CardPack/cardpack_solar_ember_crown_canopy.png", "target": "ModResource/Images/CardPack/cardpack_solar_ember_crown_canopy.png"},
-    {"source": "src/resource/Terrias/ModResource/Images/CareerImage/WuNa.png", "target": "ModResource/Images/CareerImage/WuNa.png"},
-    {"source": "src/resource/Terrias/ModResource/Images/Character/WuNa.png", "target": "ModResource/Images/Character/WuNa.png"},
+    {"source": "src/resource/Terrias/Resources/Characters/Wuna/CareerPortrait.png", "target": "ModResource/Images/CareerImage/WuNa.png"},
+    {"source": "src/resource/Terrias/Resources/Characters/Wuna/StatusPortrait.png", "target": "ModResource/Images/Character/WuNa.png"},
     {"source": "src/resource/Terrias/ModResource/Images/Dialogue/WuNa.png", "target": "ModResource/Images/Dialogue/WuNa.png"},
-    {"source": "src/resource/Terrias/ModResource/Images/Icon/WuNa.png", "target": "ModResource/Images/Icon/WuNa.png"},
-    {"source": "src/resource/Terrias/ModResource/Images/Icon/WuNa2.png", "target": "ModResource/Images/Icon/WuNa2.png"},
+    {"source": "src/resource/Terrias/Resources/Characters/Wuna/ChoiceIcon.png", "target": "ModResource/Images/Icon/WuNa.png"},
+    {"source": "src/resource/Terrias/Resources/Characters/Wuna/RoleIcon.png", "target": "ModResource/Images/Icon/WuNa2.png"},
     {"source": "src/resource/Terrias/ModResource/Images/Skill/GraveSong.png", "target": "ModResource/Images/Skill/GraveSong.png"},
     {"source": "src/resource/Terrias/ModResource/Images/Skill/WhiteSunPrayer.png", "target": "ModResource/Images/Skill/WhiteSunPrayer.png"},
-    { "source": "src/resource/Terrias/images/WunaPortrait.png", "target": "Resources/Images/WunaPortrait.png" },
+    { "source": "src/resource/Terrias/Resources/Characters/Wuna/HudIcon.png", "target": "Resources/Images/WunaPortrait.png" },
     { "source": "src/resource/Terrias/audio/WunaSelection.wav", "target": "Resources/Audio/WunaSelection.wav" },
     {"source": "src/resource/Terrias/Data/Map/terrias.csv", "target": "Data/Map/terrias.csv"},
     {"source": "src/resource/Terrias/Text/Map/terrias.csv", "target": "Text/Map/terrias.csv"},
@@ -730,7 +746,7 @@
     {"source": "src/resource/Terrias/ModResource/Images/Character/Columbina2.png", "target": "ModResource/Images/Character/Columbina2.png"},
     {"source": "src/resource/Terrias/ModResource/Images/Character/Loneer1.png", "target": "ModResource/Images/Character/Loneer1.png"},
     {"source": "src/resource/Terrias/ModResource/Images/Character/Olimya1.png", "target": "ModResource/Images/Character/Olimya1.png"},
-    {"source": "src/resource/Terrias/ModResource/Images/Character/WuNa1.png", "target": "ModResource/Images/Character/WuNa1.png"},
+    {"source": "src/resource/Terrias/Resources/Characters/Wuna/ArchivePortrait.png", "target": "ModResource/Images/Character/WuNa1.png"},
     {"source": "src/resource/Terrias/Archive/witches.json", "target": "Resources/Archive/witches.json", "registeredBy": "WitchArchive"},
     {"source": "src/resource/Terrias/ModResource/Images/Card/ThousandSelves/initial.png", "target": "ModResource/Images/Card/ThousandSelves/initial.png"},
     {"source": "src/resource/Terrias/ModResource/Images/Card/ThousandSelves/trace.png", "target": "ModResource/Images/Card/ThousandSelves/trace.png"},

@@ -1,0 +1,1772 @@
+{
+	"Version": 3,
+	"Parameters": [
+		{
+			"Id": "ParamFloatX",
+			"GroupId": "WunaGroup0",
+			"Name": "重心 水平"
+		},
+		{
+			"Id": "ParamFloatY",
+			"GroupId": "WunaGroup0",
+			"Name": "重心 升降"
+		},
+		{
+			"Id": "ParamBreath",
+			"GroupId": "WunaGroup0",
+			"Name": "呼吸"
+		},
+		{
+			"Id": "ParamPelvis",
+			"GroupId": "WunaGroup0",
+			"Name": "骨盆倾斜"
+		},
+		{
+			"Id": "ParamWaist",
+			"GroupId": "WunaGroup0",
+			"Name": "腰椎"
+		},
+		{
+			"Id": "ParamChest",
+			"GroupId": "WunaGroup0",
+			"Name": "胸腔"
+		},
+		{
+			"Id": "ParamEyeLOpen",
+			"GroupId": "WunaGroup1",
+			"Name": "左眼 开合"
+		},
+		{
+			"Id": "ParamEyeROpen",
+			"GroupId": "WunaGroup1",
+			"Name": "右眼 开合"
+		},
+		{
+			"Id": "ParamEyeBallX",
+			"GroupId": "WunaGroup1",
+			"Name": "视线 · 水平"
+		},
+		{
+			"Id": "ParamEyeBallY",
+			"GroupId": "WunaGroup1",
+			"Name": "视线 · 俯仰"
+		},
+		{
+			"Id": "ParamNeck",
+			"GroupId": "WunaGroup1",
+			"Name": "颈部"
+		},
+		{
+			"Id": "ParamHead",
+			"GroupId": "WunaGroup1",
+			"Name": "头部倾斜"
+		},
+		{
+			"Id": "ParamLShoulder",
+			"GroupId": "WunaGroup2",
+			"Name": "托火侧肩带"
+		},
+		{
+			"Id": "ParamLUpper",
+			"GroupId": "WunaGroup2",
+			"Name": "托火侧上臂"
+		},
+		{
+			"Id": "ParamLFore",
+			"GroupId": "WunaGroup2",
+			"Name": "托火侧前臂"
+		},
+		{
+			"Id": "ParamLPalm",
+			"GroupId": "WunaGroup2",
+			"Name": "托火手腕"
+		},
+		{
+			"Id": "ParamRShoulder",
+			"GroupId": "WunaGroup2",
+			"Name": "胸前侧肩带"
+		},
+		{
+			"Id": "ParamRUpper",
+			"GroupId": "WunaGroup2",
+			"Name": "胸前侧上臂"
+		},
+		{
+			"Id": "ParamRFore",
+			"GroupId": "WunaGroup2",
+			"Name": "胸前侧前臂"
+		},
+		{
+			"Id": "ParamRPalm",
+			"GroupId": "WunaGroup2",
+			"Name": "胸前指尖"
+		},
+		{
+			"Id": "ParamFrontHip",
+			"GroupId": "WunaGroup3",
+			"Name": "交叠腿 髋"
+		},
+		{
+			"Id": "ParamFrontKnee",
+			"GroupId": "WunaGroup3",
+			"Name": "交叠腿 膝"
+		},
+		{
+			"Id": "ParamFrontAnkle",
+			"GroupId": "WunaGroup3",
+			"Name": "交叠腿 踝"
+		},
+		{
+			"Id": "ParamFarHip",
+			"GroupId": "WunaGroup3",
+			"Name": "下垂腿 髋"
+		},
+		{
+			"Id": "ParamFarKnee",
+			"GroupId": "WunaGroup3",
+			"Name": "下垂腿 膝"
+		},
+		{
+			"Id": "ParamFarAnkle",
+			"GroupId": "WunaGroup3",
+			"Name": "下垂腿 踝"
+		},
+		{
+			"Id": "ParamTempleR",
+			"GroupId": "WunaGroup4",
+			"Name": "右鬓发 · 发梢"
+		},
+		{
+			"Id": "ParamTempleL",
+			"GroupId": "WunaGroup4",
+			"Name": "左鬓发 · 发梢"
+		},
+		{
+			"Id": "ParamHairRoot",
+			"GroupId": "WunaGroup4",
+			"Name": "长发 发根"
+		},
+		{
+			"Id": "ParamHairMid",
+			"GroupId": "WunaGroup4",
+			"Name": "长发 中段"
+		},
+		{
+			"Id": "ParamHairTip",
+			"GroupId": "WunaGroup4",
+			"Name": "长发 发梢"
+		},
+		{
+			"Id": "ParamCurlRoot",
+			"GroupId": "WunaGroup4",
+			"Name": "侧发 发根"
+		},
+		{
+			"Id": "ParamCurlTip",
+			"GroupId": "WunaGroup4",
+			"Name": "侧发 发梢"
+		},
+		{
+			"Id": "ParamTress",
+			"GroupId": "WunaGroup4",
+			"Name": "肩前卷发"
+		},
+		{
+			"Id": "ParamBangs",
+			"GroupId": "WunaGroup4",
+			"Name": "刘海"
+		},
+		{
+			"Id": "ParamFlicker",
+			"GroupId": "WunaGroup5",
+			"Name": "火莲明灭"
+		},
+		{
+			"Id": "ParamLotus",
+			"GroupId": "WunaGroup5",
+			"Name": "火莲"
+		},
+		{
+			"Id": "ParamLCuff",
+			"GroupId": "WunaGroup5",
+			"Name": "托火 宽袖"
+		},
+		{
+			"Id": "ParamLSilk",
+			"GroupId": "WunaGroup5",
+			"Name": "托火 袖摆"
+		},
+		{
+			"Id": "ParamRCuff",
+			"GroupId": "WunaGroup5",
+			"Name": "胸前 宽袖"
+		},
+		{
+			"Id": "ParamRSilk",
+			"GroupId": "WunaGroup5",
+			"Name": "胸前 袖摆"
+		},
+		{
+			"Id": "ParamHemR",
+			"GroupId": "WunaGroup5",
+			"Name": "右裙侧"
+		},
+		{
+			"Id": "ParamTrainR",
+			"GroupId": "WunaGroup5",
+			"Name": "右裙尾"
+		},
+		{
+			"Id": "ParamHemL",
+			"GroupId": "WunaGroup5",
+			"Name": "左裙侧"
+		},
+		{
+			"Id": "ParamTrainL",
+			"GroupId": "WunaGroup5",
+			"Name": "左裙尾"
+		},
+		{
+			"Id": "ParamHalo",
+			"GroupId": "WunaGroup5",
+			"Name": "日轮"
+		},
+		{
+			"Id": "ParamFog",
+			"GroupId": "WunaGroup6",
+			"Name": "暗雾漂移"
+		},
+		{
+			"Id": "ParamDust",
+			"GroupId": "WunaGroup6",
+			"Name": "星尘明暗"
+		},
+		{
+			"Id": "ParamGlass20",
+			"GroupId": "WunaGroup6",
+			"Name": "镜片 20"
+		},
+		{
+			"Id": "ParamGlass19",
+			"GroupId": "WunaGroup6",
+			"Name": "镜片 19"
+		},
+		{
+			"Id": "ParamGlass18",
+			"GroupId": "WunaGroup6",
+			"Name": "镜片 18"
+		},
+		{
+			"Id": "ParamGlass17",
+			"GroupId": "WunaGroup6",
+			"Name": "镜片 17"
+		},
+		{
+			"Id": "ParamGlass16",
+			"GroupId": "WunaGroup6",
+			"Name": "镜片 16"
+		},
+		{
+			"Id": "ParamGlass15",
+			"GroupId": "WunaGroup6",
+			"Name": "镜片 15"
+		},
+		{
+			"Id": "ParamGlass14",
+			"GroupId": "WunaGroup6",
+			"Name": "镜片 14"
+		},
+		{
+			"Id": "ParamGlass13",
+			"GroupId": "WunaGroup6",
+			"Name": "镜片 13"
+		},
+		{
+			"Id": "ParamGlass12",
+			"GroupId": "WunaGroup6",
+			"Name": "镜片 12"
+		},
+		{
+			"Id": "ParamGlass11",
+			"GroupId": "WunaGroup6",
+			"Name": "镜片 11"
+		},
+		{
+			"Id": "ParamGlass10",
+			"GroupId": "WunaGroup6",
+			"Name": "镜片 10"
+		},
+		{
+			"Id": "ParamGlass9",
+			"GroupId": "WunaGroup6",
+			"Name": "镜片 9"
+		},
+		{
+			"Id": "ParamGlass8",
+			"GroupId": "WunaGroup6",
+			"Name": "镜片 8"
+		},
+		{
+			"Id": "ParamGlass7",
+			"GroupId": "WunaGroup6",
+			"Name": "镜片 7"
+		},
+		{
+			"Id": "ParamGlass6",
+			"GroupId": "WunaGroup6",
+			"Name": "镜片 6"
+		},
+		{
+			"Id": "ParamGlass5",
+			"GroupId": "WunaGroup6",
+			"Name": "镜片 5"
+		},
+		{
+			"Id": "ParamGlass4",
+			"GroupId": "WunaGroup6",
+			"Name": "镜片 4"
+		},
+		{
+			"Id": "ParamGlass3",
+			"GroupId": "WunaGroup6",
+			"Name": "镜片 3"
+		},
+		{
+			"Id": "ParamGlass2",
+			"GroupId": "WunaGroup6",
+			"Name": "镜片 2"
+		},
+		{
+			"Id": "ParamGlass1",
+			"GroupId": "WunaGroup6",
+			"Name": "镜片 1"
+		},
+		{
+			"Id": "ParamLThumb1",
+			"GroupId": "WunaGroup7",
+			"Name": "托莲 拇指 · 指根"
+		},
+		{
+			"Id": "ParamLThumb2",
+			"GroupId": "WunaGroup7",
+			"Name": "托莲 拇指 · 末节"
+		},
+		{
+			"Id": "ParamLIndex1",
+			"GroupId": "WunaGroup7",
+			"Name": "托莲 食指 · 指根"
+		},
+		{
+			"Id": "ParamLIndex2",
+			"GroupId": "WunaGroup7",
+			"Name": "托莲 食指 · 中节"
+		},
+		{
+			"Id": "ParamLIndex3",
+			"GroupId": "WunaGroup7",
+			"Name": "托莲 食指 · 末节"
+		},
+		{
+			"Id": "ParamLMiddle1",
+			"GroupId": "WunaGroup7",
+			"Name": "托莲 中指 · 指根"
+		},
+		{
+			"Id": "ParamLMiddle2",
+			"GroupId": "WunaGroup7",
+			"Name": "托莲 中指 · 中节"
+		},
+		{
+			"Id": "ParamLMiddle3",
+			"GroupId": "WunaGroup7",
+			"Name": "托莲 中指 · 末节"
+		},
+		{
+			"Id": "ParamLRing1",
+			"GroupId": "WunaGroup7",
+			"Name": "托莲 无名指 · 指根"
+		},
+		{
+			"Id": "ParamLRing2",
+			"GroupId": "WunaGroup7",
+			"Name": "托莲 无名指 · 中节"
+		},
+		{
+			"Id": "ParamLRing3",
+			"GroupId": "WunaGroup7",
+			"Name": "托莲 无名指 · 末节"
+		},
+		{
+			"Id": "ParamLLittle1",
+			"GroupId": "WunaGroup7",
+			"Name": "托莲 小指 · 指根"
+		},
+		{
+			"Id": "ParamLLittle2",
+			"GroupId": "WunaGroup7",
+			"Name": "托莲 小指 · 中节"
+		},
+		{
+			"Id": "ParamLLittle3",
+			"GroupId": "WunaGroup7",
+			"Name": "托莲 小指 · 末节"
+		},
+		{
+			"Id": "ParamRIndex1",
+			"GroupId": "WunaGroup8",
+			"Name": "胸前 食指 · 指根"
+		},
+		{
+			"Id": "ParamRIndex2",
+			"GroupId": "WunaGroup8",
+			"Name": "胸前 食指 · 中节"
+		},
+		{
+			"Id": "ParamRIndex3",
+			"GroupId": "WunaGroup8",
+			"Name": "胸前 食指 · 末节"
+		},
+		{
+			"Id": "ParamRMiddle1",
+			"GroupId": "WunaGroup8",
+			"Name": "胸前 中指 · 指根"
+		},
+		{
+			"Id": "ParamRMiddle2",
+			"GroupId": "WunaGroup8",
+			"Name": "胸前 中指 · 中节"
+		},
+		{
+			"Id": "ParamRMiddle3",
+			"GroupId": "WunaGroup8",
+			"Name": "胸前 中指 · 末节"
+		},
+		{
+			"Id": "ParamRRing1",
+			"GroupId": "WunaGroup8",
+			"Name": "胸前 无名指 · 指根"
+		},
+		{
+			"Id": "ParamRRing2",
+			"GroupId": "WunaGroup8",
+			"Name": "胸前 无名指 · 中节"
+		},
+		{
+			"Id": "ParamRRing3",
+			"GroupId": "WunaGroup8",
+			"Name": "胸前 无名指 · 末节"
+		},
+		{
+			"Id": "ParamRLittle1",
+			"GroupId": "WunaGroup8",
+			"Name": "胸前 小指 · 指根"
+		},
+		{
+			"Id": "ParamRLittle2",
+			"GroupId": "WunaGroup8",
+			"Name": "胸前 小指 · 中节"
+		},
+		{
+			"Id": "ParamRLittle3",
+			"GroupId": "WunaGroup8",
+			"Name": "胸前 小指 · 末节"
+		},
+		{
+			"Id": "ParamLotusRise",
+			"GroupId": "WunaGroup9",
+			"Name": "花托 · 悬离掌心"
+		},
+		{
+			"Id": "ParamLotusDrift",
+			"GroupId": "WunaGroup9",
+			"Name": "花托 · 横向随动"
+		},
+		{
+			"Id": "ParamPlume",
+			"GroupId": "WunaGroup9",
+			"Name": "焰尖 · 回摆"
+		},
+		{
+			"Id": "ParamEmberA",
+			"GroupId": "WunaGroup9",
+			"Name": "余火 · 内侧"
+		},
+		{
+			"Id": "ParamEmberB",
+			"GroupId": "WunaGroup9",
+			"Name": "余火 · 外侧"
+		},
+		{
+			"Id": "ParamWispR",
+			"GroupId": "WunaGroup10",
+			"Name": "外侧短发梢"
+		},
+		{
+			"Id": "ParamWaveR",
+			"GroupId": "WunaGroup10",
+			"Name": "外侧波浪卷"
+		},
+		{
+			"Id": "ParamLockR",
+			"GroupId": "WunaGroup10",
+			"Name": "内侧长卷"
+		},
+		{
+			"Id": "ParamBreezeR",
+			"GroupId": "WunaGroup10",
+			"Name": "光环前发丝"
+		},
+		{
+			"Id": "ParamWispL",
+			"GroupId": "WunaGroup10",
+			"Name": "托莲侧发梢"
+		},
+		{
+			"Id": "ParamFallL",
+			"GroupId": "WunaGroup10",
+			"Name": "腰侧发绺"
+		},
+		{
+			"Id": "ParamEdgeL",
+			"GroupId": "WunaGroup11",
+			"Name": "托莲侧 袖尖"
+		},
+		{
+			"Id": "ParamEdgeR",
+			"GroupId": "WunaGroup11",
+			"Name": "胸前侧 袖尖"
+		},
+		{
+			"Id": "ParamCharR",
+			"GroupId": "WunaGroup12",
+			"Name": "画面左 焦边"
+		},
+		{
+			"Id": "ParamLinenR",
+			"GroupId": "WunaGroup12",
+			"Name": "画面左 白衬"
+		},
+		{
+			"Id": "ParamCharL",
+			"GroupId": "WunaGroup12",
+			"Name": "画面右 焦边"
+		},
+		{
+			"Id": "ParamLinenL",
+			"GroupId": "WunaGroup12",
+			"Name": "画面右 白衬"
+		},
+		{
+			"Id": "ParamStreamR",
+			"GroupId": "WunaGroup12",
+			"Name": "画面左 飘带"
+		},
+		{
+			"Id": "ParamFinR",
+			"GroupId": "WunaGroup12",
+			"Name": "画面左 带尖"
+		},
+		{
+			"Id": "ParamStreamL",
+			"GroupId": "WunaGroup12",
+			"Name": "画面右 飘带"
+		},
+		{
+			"Id": "ParamFinL",
+			"GroupId": "WunaGroup12",
+			"Name": "画面右 带尖"
+		},
+		{
+			"Id": "ParamUnderskirt",
+			"GroupId": "WunaGroup12",
+			"Name": "内裙 褶皱"
+		},
+		{
+			"Id": "ParamKneeShade",
+			"GroupId": "WunaGroup13",
+			"Name": "交叠处 接触阴影"
+		},
+		{
+			"Id": "ParamBowNear",
+			"GroupId": "WunaGroup13",
+			"Name": "交叠腿 鞋带圈"
+		},
+		{
+			"Id": "ParamLaceNear1",
+			"GroupId": "WunaGroup13",
+			"Name": "交叠腿 带根"
+		},
+		{
+			"Id": "ParamLaceNear2",
+			"GroupId": "WunaGroup13",
+			"Name": "交叠腿 带尾"
+		},
+		{
+			"Id": "ParamBowFar",
+			"GroupId": "WunaGroup13",
+			"Name": "下垂腿 鞋带圈"
+		},
+		{
+			"Id": "ParamLaceFar1",
+			"GroupId": "WunaGroup13",
+			"Name": "下垂腿 带根"
+		},
+		{
+			"Id": "ParamLaceFar2",
+			"GroupId": "WunaGroup13",
+			"Name": "下垂腿 带尾"
+		},
+		{
+			"Id": "ParamLotusHeat",
+			"GroupId": "WunaGroup14",
+			"Name": "掌心与花瓣 · 暖光"
+		},
+		{
+			"Id": "ParamLotusWave",
+			"GroupId": "WunaGroup14",
+			"Name": "火莲 · 焰身"
+		},
+		{
+			"Id": "ParamLotusCurl",
+			"GroupId": "WunaGroup14",
+			"Name": "火莲 · 卷尾"
+		},
+		{
+			"Id": "ParamCuffLHeat",
+			"GroupId": "WunaGroup15",
+			"Name": "托莲袖 · 明暗"
+		},
+		{
+			"Id": "ParamCuffLWave",
+			"GroupId": "WunaGroup15",
+			"Name": "托莲袖 · 焰身"
+		},
+		{
+			"Id": "ParamCuffLCurl",
+			"GroupId": "WunaGroup15",
+			"Name": "托莲袖 · 卷尾"
+		},
+		{
+			"Id": "ParamCuffRHeat",
+			"GroupId": "WunaGroup15",
+			"Name": "胸前袖 · 明暗"
+		},
+		{
+			"Id": "ParamCuffRWave",
+			"GroupId": "WunaGroup15",
+			"Name": "胸前袖 · 焰身"
+		},
+		{
+			"Id": "ParamCuffRCurl",
+			"GroupId": "WunaGroup15",
+			"Name": "胸前袖 · 卷尾"
+		},
+		{
+			"Id": "ParamHemLHeat",
+			"GroupId": "WunaGroup16",
+			"Name": "画面右 裙焰 · 明暗"
+		},
+		{
+			"Id": "ParamHemLWave",
+			"GroupId": "WunaGroup16",
+			"Name": "画面右 裙焰 · 焰身"
+		},
+		{
+			"Id": "ParamHemLCurl",
+			"GroupId": "WunaGroup16",
+			"Name": "画面右 裙焰 · 卷尾"
+		},
+		{
+			"Id": "ParamHemRHeat",
+			"GroupId": "WunaGroup16",
+			"Name": "画面左 裙焰 · 明暗"
+		},
+		{
+			"Id": "ParamHemRWave",
+			"GroupId": "WunaGroup16",
+			"Name": "画面左 裙焰 · 焰身"
+		},
+		{
+			"Id": "ParamHemRCurl",
+			"GroupId": "WunaGroup16",
+			"Name": "画面左 裙焰 · 卷尾"
+		},
+		{
+			"Id": "ParamCoalLHeat",
+			"GroupId": "WunaGroup16",
+			"Name": "画面右 焦边 · 明暗"
+		},
+		{
+			"Id": "ParamCoalLWave",
+			"GroupId": "WunaGroup16",
+			"Name": "画面右 焦边 · 焰身"
+		},
+		{
+			"Id": "ParamCoalLCurl",
+			"GroupId": "WunaGroup16",
+			"Name": "画面右 焦边 · 卷尾"
+		},
+		{
+			"Id": "ParamCoalRHeat",
+			"GroupId": "WunaGroup16",
+			"Name": "画面左 焦边 · 明暗"
+		},
+		{
+			"Id": "ParamCoalRWave",
+			"GroupId": "WunaGroup16",
+			"Name": "画面左 焦边 · 焰身"
+		},
+		{
+			"Id": "ParamCoalRCurl",
+			"GroupId": "WunaGroup16",
+			"Name": "画面左 焦边 · 卷尾"
+		},
+		{
+			"Id": "ParamFireBounce",
+			"GroupId": "WunaGroup17",
+			"Name": "角色 · 火光反射"
+		},
+		{
+			"Id": "ParamFireSpill",
+			"GroupId": "WunaGroup17",
+			"Name": "拱门、镜片和雾 · 反光"
+		},
+		{
+			"Id": "ParamAshTime",
+			"GroupId": "WunaGroup17",
+			"Name": "余烬 · 上升时间"
+		},
+		{
+			"Id": "ParamBreathBlend",
+			"GroupId": "",
+			"Name": "呼吸"
+		},
+		{
+			"Id": "ParamChestBlend",
+			"GroupId": "",
+			"Name": "胸腔"
+		},
+		{
+			"Id": "ParamNeckBlend",
+			"GroupId": "",
+			"Name": "颈部"
+		},
+		{
+			"Id": "ParamHeadBlend",
+			"GroupId": "",
+			"Name": "头部倾斜"
+		},
+		{
+			"Id": "ParamLShoulderBlend",
+			"GroupId": "",
+			"Name": "托火侧肩带"
+		},
+		{
+			"Id": "ParamLUpperBlend",
+			"GroupId": "",
+			"Name": "托火侧上臂"
+		},
+		{
+			"Id": "ParamLForeBlend",
+			"GroupId": "",
+			"Name": "托火侧前臂"
+		},
+		{
+			"Id": "ParamHairRootBlend",
+			"GroupId": "",
+			"Name": "长发 发根"
+		},
+		{
+			"Id": "ParamHairMidBlend",
+			"GroupId": "",
+			"Name": "长发 中段"
+		},
+		{
+			"Id": "ParamHairTipBlend",
+			"GroupId": "",
+			"Name": "长发 发梢"
+		},
+		{
+			"Id": "ParamCurlRootBlend",
+			"GroupId": "",
+			"Name": "侧发 发根"
+		},
+		{
+			"Id": "ParamCurlTipBlend",
+			"GroupId": "",
+			"Name": "侧发 发梢"
+		},
+		{
+			"Id": "ParamFlickerBlend",
+			"GroupId": "",
+			"Name": "火莲明灭"
+		},
+		{
+			"Id": "ParamLCuffBlend",
+			"GroupId": "",
+			"Name": "托火 宽袖"
+		},
+		{
+			"Id": "ParamLSilkBlend",
+			"GroupId": "",
+			"Name": "托火 袖摆"
+		},
+		{
+			"Id": "ParamRCuffBlend",
+			"GroupId": "",
+			"Name": "胸前 宽袖"
+		},
+		{
+			"Id": "ParamRSilkBlend",
+			"GroupId": "",
+			"Name": "胸前 袖摆"
+		},
+		{
+			"Id": "ParamHemRBlend",
+			"GroupId": "",
+			"Name": "右裙侧"
+		},
+		{
+			"Id": "ParamTrainRBlend",
+			"GroupId": "",
+			"Name": "右裙尾"
+		},
+		{
+			"Id": "ParamHemLBlend",
+			"GroupId": "",
+			"Name": "左裙侧"
+		},
+		{
+			"Id": "ParamTrainLBlend",
+			"GroupId": "",
+			"Name": "左裙尾"
+		},
+		{
+			"Id": "ParamLotusRiseBlend",
+			"GroupId": "",
+			"Name": "花托 · 悬离掌心"
+		},
+		{
+			"Id": "ParamLotusDriftBlend",
+			"GroupId": "",
+			"Name": "花托 · 横向随动"
+		},
+		{
+			"Id": "ParamWispRBlend",
+			"GroupId": "",
+			"Name": "外侧短发梢"
+		},
+		{
+			"Id": "ParamLockRBlend",
+			"GroupId": "",
+			"Name": "内侧长卷"
+		},
+		{
+			"Id": "ParamWispLBlend",
+			"GroupId": "",
+			"Name": "托莲侧发梢"
+		},
+		{
+			"Id": "ParamEdgeRBlend",
+			"GroupId": "",
+			"Name": "胸前侧 袖尖"
+		},
+		{
+			"Id": "ParamCharRBlend",
+			"GroupId": "",
+			"Name": "画面左 焦边"
+		},
+		{
+			"Id": "ParamCoalLWaveBlend",
+			"GroupId": "",
+			"Name": "画面右 焦边 · 焰身"
+		},
+		{
+			"Id": "ParamCoalLCurlBlend",
+			"GroupId": "",
+			"Name": "画面右 焦边 · 卷尾"
+		},
+		{
+			"Id": "ParamCoalRWaveBlend",
+			"GroupId": "",
+			"Name": "画面左 焦边 · 焰身"
+		},
+		{
+			"Id": "ParamCoalRCurlBlend",
+			"GroupId": "",
+			"Name": "画面左 焦边 · 卷尾"
+		}
+	],
+	"ParameterGroups": [
+		{
+			"Id": "WunaGroup0",
+			"GroupId": "",
+			"Name": "重心与呼吸"
+		},
+		{
+			"Id": "WunaGroup1",
+			"GroupId": "",
+			"Name": "头部与眨眼"
+		},
+		{
+			"Id": "WunaGroup2",
+			"GroupId": "",
+			"Name": "双臂与手掌"
+		},
+		{
+			"Id": "WunaGroup3",
+			"GroupId": "",
+			"Name": "腿部与踝关节"
+		},
+		{
+			"Id": "WunaGroup4",
+			"GroupId": "",
+			"Name": "发束与刘海"
+		},
+		{
+			"Id": "WunaGroup5",
+			"GroupId": "",
+			"Name": "衣袖、裙摆和火莲"
+		},
+		{
+			"Id": "WunaGroup6",
+			"GroupId": "",
+			"Name": "场景与镜片"
+		},
+		{
+			"Id": "WunaGroup7",
+			"GroupId": "",
+			"Name": "托莲手 · 五指"
+		},
+		{
+			"Id": "WunaGroup8",
+			"GroupId": "",
+			"Name": "胸前手 · 四指"
+		},
+		{
+			"Id": "WunaGroup9",
+			"GroupId": "",
+			"Name": "火莲悬浮与光照"
+		},
+		{
+			"Id": "WunaGroup10",
+			"GroupId": "",
+			"Name": "发丝与发梢"
+		},
+		{
+			"Id": "WunaGroup11",
+			"GroupId": "",
+			"Name": "袖口与袖尖"
+		},
+		{
+			"Id": "WunaGroup12",
+			"GroupId": "",
+			"Name": "裙衬、焦边与飘带"
+		},
+		{
+			"Id": "WunaGroup13",
+			"GroupId": "",
+			"Name": "鞋带与交叠阴影"
+		},
+		{
+			"Id": "WunaGroup14",
+			"GroupId": "",
+			"Name": "火莲 · 焰流"
+		},
+		{
+			"Id": "WunaGroup15",
+			"GroupId": "",
+			"Name": "袖口 · 残焰"
+		},
+		{
+			"Id": "WunaGroup16",
+			"GroupId": "",
+			"Name": "裙摆 · 炽边"
+		},
+		{
+			"Id": "WunaGroup17",
+			"GroupId": "",
+			"Name": "反射光与余烬"
+		}
+	],
+	"Parts": [
+		{
+			"Id": "PartHead",
+			"Name": "头部"
+		},
+		{
+			"Id": "PartHairBack",
+			"Name": "后发"
+		},
+		{
+			"Id": "PartFace",
+			"Name": "面部"
+		},
+		{
+			"Id": "PartHairFront",
+			"Name": "前发"
+		},
+		{
+			"Id": "PartHeadAccessories",
+			"Name": "头部附件"
+		},
+		{
+			"Id": "PartExtra",
+			"Name": "附加物"
+		},
+		{
+			"Id": "PartBody",
+			"Name": "身体"
+		}
+	],
+	"Drawables": [
+		{
+			"Id": "ArtMeshLayer",
+			"Name": "FireL"
+		},
+		{
+			"Id": "ArtMeshLayer2",
+			"Name": "AshCuffR2"
+		},
+		{
+			"Id": "ArtMeshLayer3",
+			"Name": "AshCuffR1"
+		},
+		{
+			"Id": "ArtMeshLayer4",
+			"Name": "AshCuffR0"
+		},
+		{
+			"Id": "ArtMeshLayer5",
+			"Name": "HeartCuffR"
+		},
+		{
+			"Id": "ArtMeshLayer6",
+			"Name": "TongueCuffR"
+		},
+		{
+			"Id": "ArtMeshLayer7",
+			"Name": "GlowCuffR"
+		},
+		{
+			"Id": "ArtMeshLayer8",
+			"Name": "FireR"
+		},
+		{
+			"Id": "ArtMeshLayer9",
+			"Name": "EmberB"
+		},
+		{
+			"Id": "ArtMeshLayer10",
+			"Name": "EmberA"
+		},
+		{
+			"Id": "ArtMeshLayer11",
+			"Name": "Lotus"
+		},
+		{
+			"Id": "ArtMeshLayer12",
+			"Name": "AshLotus3"
+		},
+		{
+			"Id": "ArtMeshLayer13",
+			"Name": "AshLotus2"
+		},
+		{
+			"Id": "ArtMeshLayer14",
+			"Name": "AshLotus1"
+		},
+		{
+			"Id": "ArtMeshLayer15",
+			"Name": "AshLotus0"
+		},
+		{
+			"Id": "ArtMeshLayer16",
+			"Name": "HeartLotus"
+		},
+		{
+			"Id": "ArtMeshLayer17",
+			"Name": "TongueLotus"
+		},
+		{
+			"Id": "ArtMeshLayer18",
+			"Name": "LotusPlume"
+		},
+		{
+			"Id": "ArtMeshLayer19",
+			"Name": "GlowLotus"
+		},
+		{
+			"Id": "ArtMeshLayer20",
+			"Name": "LotusAura"
+		},
+		{
+			"Id": "ArtMeshLayer21",
+			"Name": "RLittle"
+		},
+		{
+			"Id": "ArtMeshLayer22",
+			"Name": "RMiddle"
+		},
+		{
+			"Id": "ArtMeshLayer23",
+			"Name": "RRing"
+		},
+		{
+			"Id": "ArtMeshLayer24",
+			"Name": "RIndex"
+		},
+		{
+			"Id": "ArtMeshLayer25",
+			"Name": "PalmR"
+		},
+		{
+			"Id": "ArtMeshLayer26",
+			"Name": "LitEdgeRHemR"
+		},
+		{
+			"Id": "ArtMeshLayer27",
+			"Name": "LitEdgeRCuffR"
+		},
+		{
+			"Id": "ArtMeshLayer28",
+			"Name": "EdgeR"
+		},
+		{
+			"Id": "ArtMeshLayer29",
+			"Name": "LitArmChestCuffR"
+		},
+		{
+			"Id": "ArtMeshLayer30",
+			"Name": "ArmChest"
+		},
+		{
+			"Id": "ArtMeshLayer31",
+			"Name": "ChestLining"
+		},
+		{
+			"Id": "ArtMeshLayer32",
+			"Name": "LitTempleLLotus"
+		},
+		{
+			"Id": "ArtMeshLayer33",
+			"Name": "TempleL"
+		},
+		{
+			"Id": "ArtMeshLayer34",
+			"Name": "EyeUpperR"
+		},
+		{
+			"Id": "ArtMeshLayer35",
+			"Name": "TempleR"
+		},
+		{
+			"Id": "ArtMeshLayer36",
+			"Name": "Fringe"
+		},
+		{
+			"Id": "ArtMeshLayer37",
+			"Name": "EyeUpperL"
+		},
+		{
+			"Id": "ArtMeshLayer38",
+			"Name": "EyeFoldL"
+		},
+		{
+			"Id": "ArtMeshLayer39",
+			"Name": "EyeLowerL"
+		},
+		{
+			"Id": "ArtMeshLayer40",
+			"Name": "EyeIrisL"
+		},
+		{
+			"Id": "ArtMeshLayer41",
+			"Name": "EyeWhiteL"
+		},
+		{
+			"Id": "ArtMeshLayer42",
+			"Name": "EyeFoldR"
+		},
+		{
+			"Id": "ArtMeshLayer43",
+			"Name": "EyeLowerR"
+		},
+		{
+			"Id": "ArtMeshLayer44",
+			"Name": "EyeIrisR"
+		},
+		{
+			"Id": "ArtMeshLayer45",
+			"Name": "EyeWhiteR"
+		},
+		{
+			"Id": "ArtMeshLayer46",
+			"Name": "BreezeR"
+		},
+		{
+			"Id": "ArtMeshLayer47",
+			"Name": "LitFaceLotus"
+		},
+		{
+			"Id": "ArtMeshFace",
+			"Name": "Face"
+		},
+		{
+			"Id": "ArtMeshLayer48",
+			"Name": "LLittle"
+		},
+		{
+			"Id": "ArtMeshLayer49",
+			"Name": "LRing"
+		},
+		{
+			"Id": "ArtMeshLayer50",
+			"Name": "LMiddle"
+		},
+		{
+			"Id": "ArtMeshLayer51",
+			"Name": "LIndex"
+		},
+		{
+			"Id": "ArtMeshLayer52",
+			"Name": "LThumb"
+		},
+		{
+			"Id": "ArtMeshLayer53",
+			"Name": "PalmL"
+		},
+		{
+			"Id": "ArtMeshLayer54",
+			"Name": "AshCuffL2"
+		},
+		{
+			"Id": "ArtMeshLayer55",
+			"Name": "AshCuffL1"
+		},
+		{
+			"Id": "ArtMeshLayer56",
+			"Name": "AshCuffL0"
+		},
+		{
+			"Id": "ArtMeshLayer57",
+			"Name": "HeartCuffL"
+		},
+		{
+			"Id": "ArtMeshLayer58",
+			"Name": "TongueCuffL"
+		},
+		{
+			"Id": "ArtMeshLayer59",
+			"Name": "GlowCuffL"
+		},
+		{
+			"Id": "ArtMeshLayer60",
+			"Name": "LitEdgeLHemL"
+		},
+		{
+			"Id": "ArtMeshLayer61",
+			"Name": "LitEdgeLCuffL"
+		},
+		{
+			"Id": "ArtMeshLayer62",
+			"Name": "CuffFireL"
+		},
+		{
+			"Id": "ArtMeshLayer63",
+			"Name": "EdgeL"
+		},
+		{
+			"Id": "ArtMeshLayer64",
+			"Name": "LitSleeveCuffL"
+		},
+		{
+			"Id": "ArtMeshLayer65",
+			"Name": "LitSleeveLotus"
+		},
+		{
+			"Id": "ArtMeshLayer66",
+			"Name": "Sleeve"
+		},
+		{
+			"Id": "ArtMeshLayer67",
+			"Name": "LitWispLLotus"
+		},
+		{
+			"Id": "ArtMeshLayer68",
+			"Name": "WispL"
+		},
+		{
+			"Id": "ArtMeshLayer69",
+			"Name": "LitShoulderLotus"
+		},
+		{
+			"Id": "ArtMeshLayer70",
+			"Name": "Shoulder"
+		},
+		{
+			"Id": "ArtMeshLayer71",
+			"Name": "Torso"
+		},
+		{
+			"Id": "ArtMeshLayer72",
+			"Name": "FallL"
+		},
+		{
+			"Id": "ArtMeshLayer73",
+			"Name": "HairRear"
+		},
+		{
+			"Id": "ArtMeshLayer74",
+			"Name": "LaceNear"
+		},
+		{
+			"Id": "ArtMeshLayer75",
+			"Name": "BowNear"
+		},
+		{
+			"Id": "ArtMeshLayer76",
+			"Name": "LitBootNearHemL"
+		},
+		{
+			"Id": "ArtMeshLayer77",
+			"Name": "BootNear"
+		},
+		{
+			"Id": "ArtMeshLayer78",
+			"Name": "LitLegNearHemR"
+		},
+		{
+			"Id": "ArtMeshLayer79",
+			"Name": "LegNear"
+		},
+		{
+			"Id": "ArtMeshLayer80",
+			"Name": "CrossShade"
+		},
+		{
+			"Id": "ArtMeshLayer81",
+			"Name": "LaceFar"
+		},
+		{
+			"Id": "ArtMeshLayer82",
+			"Name": "BowFar"
+		},
+		{
+			"Id": "ArtMeshLayer83",
+			"Name": "BootFar"
+		},
+		{
+			"Id": "ArtMeshLayer84",
+			"Name": "LitLegFarCoalR"
+		},
+		{
+			"Id": "ArtMeshLayer85",
+			"Name": "LegFar"
+		},
+		{
+			"Id": "ArtMeshLayer86",
+			"Name": "LitStreamLHemL"
+		},
+		{
+			"Id": "ArtMeshLayer87",
+			"Name": "StreamL"
+		},
+		{
+			"Id": "ArtMeshLayer88",
+			"Name": "LitStreamRHemR"
+		},
+		{
+			"Id": "ArtMeshLayer89",
+			"Name": "StreamR"
+		},
+		{
+			"Id": "ArtMeshLayer90",
+			"Name": "LitLinenLCoalL"
+		},
+		{
+			"Id": "ArtMeshLayer91",
+			"Name": "LinenL"
+		},
+		{
+			"Id": "ArtMeshLayer92",
+			"Name": "LitLinenRCoalR"
+		},
+		{
+			"Id": "ArtMeshLayer93",
+			"Name": "LinenR"
+		},
+		{
+			"Id": "ArtMeshLayer94",
+			"Name": "AshCoalL2"
+		},
+		{
+			"Id": "ArtMeshLayer95",
+			"Name": "AshCoalL1"
+		},
+		{
+			"Id": "ArtMeshLayer96",
+			"Name": "AshCoalL0"
+		},
+		{
+			"Id": "ArtMeshLayer97",
+			"Name": "HeartCoalL"
+		},
+		{
+			"Id": "ArtMeshLayer98",
+			"Name": "TongueCoalL"
+		},
+		{
+			"Id": "ArtMeshLayer99",
+			"Name": "GlowCoalL"
+		},
+		{
+			"Id": "ArtMeshLayer100",
+			"Name": "TraceCharLCoalL2"
+		},
+		{
+			"Id": "ArtMeshLayer101",
+			"Name": "TraceCharLCoalL1"
+		},
+		{
+			"Id": "ArtMeshLayer102",
+			"Name": "TraceCharLCoalL0"
+		},
+		{
+			"Id": "ArtMeshLayer103",
+			"Name": "BurnCharLCoalL"
+		},
+		{
+			"Id": "ArtMeshLayer104",
+			"Name": "LitCharLCoalL"
+		},
+		{
+			"Id": "ArtMeshLayer105",
+			"Name": "CharL"
+		},
+		{
+			"Id": "ArtMeshLayer106",
+			"Name": "AshCoalR2"
+		},
+		{
+			"Id": "ArtMeshLayer107",
+			"Name": "AshCoalR1"
+		},
+		{
+			"Id": "ArtMeshLayer108",
+			"Name": "AshCoalR0"
+		},
+		{
+			"Id": "ArtMeshLayer109",
+			"Name": "HeartCoalR"
+		},
+		{
+			"Id": "ArtMeshLayer110",
+			"Name": "TongueCoalR"
+		},
+		{
+			"Id": "ArtMeshLayer111",
+			"Name": "GlowCoalR"
+		},
+		{
+			"Id": "ArtMeshLayer112",
+			"Name": "TraceCharRCoalR2"
+		},
+		{
+			"Id": "ArtMeshLayer113",
+			"Name": "TraceCharRCoalR1"
+		},
+		{
+			"Id": "ArtMeshLayer114",
+			"Name": "TraceCharRCoalR0"
+		},
+		{
+			"Id": "ArtMeshLayer115",
+			"Name": "BurnCharRCoalR"
+		},
+		{
+			"Id": "ArtMeshLayer116",
+			"Name": "LitCharRCoalR"
+		},
+		{
+			"Id": "ArtMeshLayer117",
+			"Name": "CharR"
+		},
+		{
+			"Id": "ArtMeshLayer118",
+			"Name": "AshHemR2"
+		},
+		{
+			"Id": "ArtMeshLayer119",
+			"Name": "AshHemR1"
+		},
+		{
+			"Id": "ArtMeshLayer120",
+			"Name": "AshHemR0"
+		},
+		{
+			"Id": "ArtMeshLayer121",
+			"Name": "HeartHemR"
+		},
+		{
+			"Id": "ArtMeshLayer122",
+			"Name": "TongueHemR"
+		},
+		{
+			"Id": "ArtMeshLayer123",
+			"Name": "GlowHemR"
+		},
+		{
+			"Id": "ArtMeshLayer124",
+			"Name": "AshHemL2"
+		},
+		{
+			"Id": "ArtMeshLayer125",
+			"Name": "AshHemL1"
+		},
+		{
+			"Id": "ArtMeshLayer126",
+			"Name": "AshHemL0"
+		},
+		{
+			"Id": "ArtMeshLayer127",
+			"Name": "HeartHemL"
+		},
+		{
+			"Id": "ArtMeshLayer128",
+			"Name": "TongueHemL"
+		},
+		{
+			"Id": "ArtMeshLayer129",
+			"Name": "GlowHemL"
+		},
+		{
+			"Id": "ArtMeshLayer130",
+			"Name": "TraceTrainCoalR2"
+		},
+		{
+			"Id": "ArtMeshLayer131",
+			"Name": "TraceTrainCoalR1"
+		},
+		{
+			"Id": "ArtMeshLayer132",
+			"Name": "TraceTrainCoalR0"
+		},
+		{
+			"Id": "ArtMeshLayer133",
+			"Name": "BurnTrainCoalR"
+		},
+		{
+			"Id": "ArtMeshLayer134",
+			"Name": "LitTrainHemR"
+		},
+		{
+			"Id": "ArtMeshLayer135",
+			"Name": "TraceTrainCoalL2"
+		},
+		{
+			"Id": "ArtMeshLayer136",
+			"Name": "TraceTrainCoalL1"
+		},
+		{
+			"Id": "ArtMeshLayer137",
+			"Name": "TraceTrainCoalL0"
+		},
+		{
+			"Id": "ArtMeshLayer138",
+			"Name": "BurnTrainCoalL"
+		},
+		{
+			"Id": "ArtMeshLayer139",
+			"Name": "LitTrainHemL"
+		},
+		{
+			"Id": "ArtMeshLayer140",
+			"Name": "FoldFireL"
+		},
+		{
+			"Id": "ArtMeshLayer141",
+			"Name": "FoldFireR"
+		},
+		{
+			"Id": "ArtMeshLayer142",
+			"Name": "Train"
+		},
+		{
+			"Id": "ArtMeshLayer143",
+			"Name": "LitLockRCuffR"
+		},
+		{
+			"Id": "ArtMeshLayer144",
+			"Name": "LockR"
+		},
+		{
+			"Id": "ArtMeshLayer145",
+			"Name": "LitWaveRCuffR"
+		},
+		{
+			"Id": "ArtMeshLayer146",
+			"Name": "WaveR"
+		},
+		{
+			"Id": "ArtMeshLayer147",
+			"Name": "WispR"
+		},
+		{
+			"Id": "ArtMeshLayer148",
+			"Name": "HairWind"
+		},
+		{
+			"Id": "ArtMeshLayer149",
+			"Name": "Halo"
+		},
+		{
+			"Id": "ArtMeshLayer150",
+			"Name": "ArchCoalR"
+		},
+		{
+			"Id": "ArtMeshLayer151",
+			"Name": "AirCoalR"
+		},
+		{
+			"Id": "ArtMeshLayer152",
+			"Name": "ArchCoalL"
+		},
+		{
+			"Id": "ArtMeshLayer153",
+			"Name": "AirCoalL"
+		},
+		{
+			"Id": "ArtMeshLayer154",
+			"Name": "ArchHemR"
+		},
+		{
+			"Id": "ArtMeshLayer155",
+			"Name": "AirHemR"
+		},
+		{
+			"Id": "ArtMeshLayer156",
+			"Name": "ArchHemL"
+		},
+		{
+			"Id": "ArtMeshLayer157",
+			"Name": "AirHemL"
+		},
+		{
+			"Id": "ArtMeshLayer158",
+			"Name": "ArchCuffR"
+		},
+		{
+			"Id": "ArtMeshLayer159",
+			"Name": "AirCuffR"
+		},
+		{
+			"Id": "ArtMeshLayer160",
+			"Name": "ArchCuffL"
+		},
+		{
+			"Id": "ArtMeshLayer161",
+			"Name": "AirCuffL"
+		},
+		{
+			"Id": "ArtMeshLayer162",
+			"Name": "ArchLotus"
+		},
+		{
+			"Id": "ArtMeshLayer163",
+			"Name": "AirLotus"
+		},
+		{
+			"Id": "ArtMeshLayer164",
+			"Name": "Dust"
+		},
+		{
+			"Id": "ArtMeshLayer165",
+			"Name": "Glass20"
+		},
+		{
+			"Id": "ArtMeshLayer166",
+			"Name": "Glass19"
+		},
+		{
+			"Id": "ArtMeshLayer167",
+			"Name": "Glass18"
+		},
+		{
+			"Id": "ArtMeshLayer168",
+			"Name": "Glass17"
+		},
+		{
+			"Id": "ArtMeshLayer169",
+			"Name": "Glass16"
+		},
+		{
+			"Id": "ArtMeshLayer170",
+			"Name": "Glass15"
+		},
+		{
+			"Id": "ArtMeshLayer171",
+			"Name": "Glass14"
+		},
+		{
+			"Id": "ArtMeshLayer172",
+			"Name": "Glass13"
+		},
+		{
+			"Id": "ArtMeshLayer173",
+			"Name": "Glass12"
+		},
+		{
+			"Id": "ArtMeshLayer174",
+			"Name": "Glass11"
+		},
+		{
+			"Id": "ArtMeshLayer175",
+			"Name": "Glass10"
+		},
+		{
+			"Id": "ArtMeshLayer176",
+			"Name": "Glass9"
+		},
+		{
+			"Id": "ArtMeshLayer177",
+			"Name": "Glass8"
+		},
+		{
+			"Id": "ArtMeshLayer178",
+			"Name": "Glass7"
+		},
+		{
+			"Id": "ArtMeshLayer179",
+			"Name": "Glass6"
+		},
+		{
+			"Id": "ArtMeshLayer180",
+			"Name": "Glass5"
+		},
+		{
+			"Id": "ArtMeshLayer181",
+			"Name": "Glass4"
+		},
+		{
+			"Id": "ArtMeshLayer182",
+			"Name": "Glass3"
+		},
+		{
+			"Id": "ArtMeshLayer183",
+			"Name": "Glass2"
+		},
+		{
+			"Id": "ArtMeshLayer184",
+			"Name": "Glass1"
+		},
+		{
+			"Id": "ArtMeshLayer185",
+			"Name": "Gate"
+		},
+		{
+			"Id": "ArtMeshLayer186",
+			"Name": "Sky"
+		}
+	]
+}

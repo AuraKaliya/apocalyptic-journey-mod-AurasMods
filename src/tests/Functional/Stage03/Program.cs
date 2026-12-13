@@ -77,6 +77,7 @@ namespace Aura.Stage03.Tests
                 }
                 var settings=session.GetService<ISettingsApi>().Value.GetEffectiveSetting("Terrias/Portrait",scope).Value;
                 if(settings.EffectiveJson!="\"Terrias/WunaPortrait\"" || settings.Source!=SettingSource.ProviderDefault)throw new Exception("Incorrect initial effective portrait.");
+                CareerPortraitChecks.Run(round);
                 CheckMorningRules();
                 MoreDimensionsChecks.Run(session,scope,tables);
                 CheckPresetModules();

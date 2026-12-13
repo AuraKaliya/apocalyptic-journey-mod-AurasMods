@@ -13,6 +13,7 @@
     <Reference Include="System.Collections.Immutable" HintPath="$(GameManagedDir)/System.Collections.Immutable.dll" Private="false" />
     <Reference Include="Witch" HintPath="$(GameManagedDir)/Witch.dll" Private="false" />
     <Reference Include="Witch.Core" HintPath="$(GameManagedDir)/Witch.Core.dll" Private="false" />
+    <Reference Include="Live2D.Cubism" HintPath="$(GameManagedDir)/Live2D.Cubism.dll" Private="false" />
     <Reference Include="ZLinq" HintPath="$(GameManagedDir)/ZLinq.dll" Private="false" />
     <Reference Include="DOTween" HintPath="$(GameManagedDir)/DOTween.dll" Private="false" />
     <Reference Include="Plugins" HintPath="$(GameManagedDir)/Plugins.dll" Private="false" />

@@ -296,6 +296,34 @@ namespace Aura.Core.Content.Resources
         // A queued Unity load must keep the same bytes and file type even if the package updates before decoding completes.
         private string BlobPath(PublishedResource r) => AtomicFileStore.Resolve(cache,
             "Blobs/" + r.Identity.Sha256 + Path.GetExtension(r.Descriptor.PackagePath).ToLowerInvariant());
+
+        // Capture identities on the host thread. Large presentation files are read and verified off-thread
+        // without accessing a mutable catalogue. The view checks the resource revision before applying them.
+        internal (PublishedResource Item, Func<byte[]> Read) CapturePresentation(PublishedResourceRef id, bool dependency = false)
+        {
+            PublishedResource? item;
+            bool archived = roomReleases != null;
+            if (roomReleases != null && dependency) roomReleases.TryGetValue(id, out item);
+            else (roomCurrent ?? active).TryGetValue(id.Id, out item);
+            if (!archived && dependency && item != null && !item.Identity.Equals(id) && ValidReference(id))
+            {
+                // A still-active dependency may have advanced since this model pinned its release.
+                item = Decode(File.ReadAllText(MetadataPath(id)));
+                archived = true;
+            }
+            if (item == null || !item.Identity.Equals(id))
+                throw new InvalidDataException("Missing active presentation file: " + id);
+            string path = archived ? BlobPath(item) :
+                AtomicFileStore.Resolve(packages[id.Id.Provider.Value].Root, item.Descriptor.PackagePath);
+            return (item, () =>
+            {
+                byte[] bytes = File.ReadAllBytes(path);
+                if (bytes.LongLength != item.ByteLength || AtomicFileStore.Digest(bytes) != id.Sha256)
+                    throw new InvalidDataException("Presentation file changed: " + id);
+                return bytes;
+            });
+        }
+
         internal Result<string> PresentationFile(PublishedResource r)
         {
             try

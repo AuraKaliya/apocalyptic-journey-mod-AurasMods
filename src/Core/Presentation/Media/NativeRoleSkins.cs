@@ -28,7 +28,7 @@ internal sealed partial class NativeMediaSignals
     private static void SceneRoleInitialized(AnimatorRole __instance,DataConfig __1)=>RoleStyled(__instance,__1);
     private static void BeforeCareerPortrait(Transform __1)=>Guard(h=>{if(__1!=null)h.BeforeVisual(__1.Find("RoleBack"),PresentationSlot.RoleSkin);});
     private static void CareerPortrait(DataConfig __0,Transform __1)=>Guard(h=>{
-        if(__1!=null&&__0?.data.TryGetValue("Id",out var id)==true)h.Bind(__1.Find("RoleBack"),null,__0,id,PresentationSlot.RoleSkin);
+        if(__1!=null)h.ObserveCareerDetail(__1,__0);
     });
     private static void BeforeStatusPortrait(StatusUI __instance)=>Guard(h=>h.BeforeVisual(__instance.transform.Find("Background"),PresentationSlot.RoleSkin));
     private static void StatusPortrait(StatusUI __instance,StatusUIData __0)=>Guard(h=>{
@@ -46,7 +46,7 @@ internal sealed partial class NativeMediaSignals
         }
         var entry=UIManager.Instance?.GetUI<GameEntryUI>("GameEntryUI");
         var parent=entry!=null&&entry.isActiveAndEnabled?entry.careerChoiceParent:null;
-        if(parent!=null)Offer(parent.Find("RoleBack"),null,parent.Find("Content/RoleParent/Role")?.GetComponent<AnimatorRole>()?.dataConfig);
+        if(parent!=null)ObserveCareerDetail(parent,parent.Find("Content/RoleParent/Role")?.GetComponent<AnimatorRole>()?.dataConfig);
         foreach(var status in UnityEngine.Object.FindObjectsByType<StatusUI>(FindObjectsInactive.Exclude,FindObjectsSortMode.None))
             if(status.isActiveAndEnabled)Offer(status.transform.Find("Background"),null,status.statusUIData.career);
         void Offer(Transform? target,AnimatorRole? role,DataConfig? data)
