@@ -69,7 +69,7 @@ namespace Aura.Core.Adventure.Modes
         // Both gameplay revisions and in-flight finale stamps exclude presentation and legacy lookup hints.
         internal static Newtonsoft.Json.Linq.JObject GameplayFields(Newtonsoft.Json.Linq.JObject shape)
         {
-            foreach(string key in new[]{nameof(ModeSpec.MenuOrder),nameof(ModeSpec.LegacySave),nameof(ModeSpec.MapFeatures),nameof(ModeSpec.EvacuationIcon)})
+            foreach(string key in new[]{nameof(ModeSpec.MenuOrder),nameof(ModeSpec.MenuTitle),nameof(ModeSpec.MenuDescription),nameof(ModeSpec.LegacySave),nameof(ModeSpec.MapFeatures),nameof(ModeSpec.EvacuationIcon)})
                 shape.Remove(key);
             return shape;
         }

@@ -102,7 +102,7 @@ namespace Aura.Core.Hosting.Bootstrap
                     continue;
                 }
                 foreach(var child in Directory.EnumerateDirectories(root))
-                    if(!Path.GetFileName(child).Equals("ModData",StringComparison.OrdinalIgnoreCase))pending.Enqueue(child);
+                    if(!Path.GetFileName(child).Equals("ModData",StringComparison.OrdinalIgnoreCase) && !Path.GetFileName(child).Equals("ModsData",StringComparison.OrdinalIgnoreCase))pending.Enqueue(child);
             }
             return result;
         }
@@ -200,7 +200,7 @@ namespace Aura.Core.Hosting.Bootstrap
         {
             var parts=relative.Split('/');
             if(parts.Any(s=>string.IsNullOrWhiteSpace(s)||s=="."||s==".."||s.EndsWith(".",StringComparison.Ordinal)||s!=s.Trim()||
-                s.IndexOfAny(Path.GetInvalidFileNameChars())>=0||s.Equals("ModData",StringComparison.OrdinalIgnoreCase)||
+                s.IndexOfAny(Path.GetInvalidFileNameChars())>=0||(s.Equals("ModData",StringComparison.OrdinalIgnoreCase) || s.Equals("ModsData",StringComparison.OrdinalIgnoreCase))||
                 s.Equals("Drafts",StringComparison.OrdinalIgnoreCase)))throw new InvalidDataException("Invalid release path.");
             string current=target;
             foreach(var component in parts)

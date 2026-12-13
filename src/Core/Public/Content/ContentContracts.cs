@@ -135,6 +135,12 @@ namespace Aura.Core.Api.Content
         { Revision = revision; Rows = Array.AsReadOnly(rows.ToArray()); }
     }
 
+    /// <summary>Provider-owned legacy identities and fixed adventure grants, held for the registering session.</summary>
+    public interface IAdventureContentApi
+    {
+        Result<Unit> RegisterAdventureContent(IEnumerable<string> retiredCards,IEnumerable<string> permanentBlessings);
+    }
+
     public interface IContentApi
     {
         Result<CatalogHandle> RegisterContent(ContentDefinition definition);

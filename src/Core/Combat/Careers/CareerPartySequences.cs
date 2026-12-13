@@ -194,6 +194,24 @@ internal sealed partial class CareerRuleService
             if(draws==null||effect==null||draws.Any(n=>n<0||n>4096))throw new ArgumentException("Invalid party sequence.");
             if(Moment!=CareerMoment.Card||!host.partyRules.TryGetValue(active.Rule.Spec.Career,out var rule)||rule.Rule!=active.Rule||
                 !rule.Holders.ContainsKey(source)||!rule.Ids.Contains(Definition))throw new InvalidOperationException("No party rule for the original card.");
+            if(ActorFrame!=null)
+            {
+                var board=ActorFrame;var membership=host.network.CurrentMembership;
+                if(!host.scopes.IsAuthority||!board.Live())return;
+                string identity=active.Rule.Spec.Career+"/"+rule.Version;
+                for(int index=0;index<draws.Count&&board.Live();index++)
+                {
+                    effect(this,index);
+                    if(draws[index]<=0||!board.Live())continue;
+                    board.Draw(draws[index]);
+                    host.DrawPlayerSeats?.Invoke(Battle,draws[index]);
+                    foreach(var member in membership.Members.Where(host.AliveMember).Distinct())
+                        host.AddTeamOrder(Battle,identity,Player.Id,board.Action+"/"+board.Step,index+1,draws[index],member,"",0);
+                    host.network.ProjectionsChanged();
+                }
+                if(board.Live())completed?.Invoke(this);
+                return;
+            }
             var battle=Battle;var player=Player;
             var hold=host.cards.HoldOriginalEffect(battle,player,executor,Definition);
             if(hold==null)return;

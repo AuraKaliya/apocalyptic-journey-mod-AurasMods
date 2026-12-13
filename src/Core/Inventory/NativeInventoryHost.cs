@@ -16,16 +16,18 @@ namespace Aura.Core.Inventory
     internal sealed partial class NativeInventoryHost : IInventoryHost, IDisposable
     {
         private static NativeInventoryHost? active;
-        private readonly Dictionary<int, string> eatenThisFrame = new Dictionary<int, string>();
+        private readonly Dictionary<int,(string Identity,bool Deferred)> eatenThisFrame = new();
         private int foodFrame = -1;
         private DataConfig? moving;
         private Action<string>? recordIdentity;
         private readonly FieldInfo incomingCards = VaultList("InCardList"), outgoingCards = VaultList("OutCardList");
         private readonly FieldInfo incomingRelics = VaultList("InRelicList"), outgoingRelics = VaultList("OutRelicList");
 
-        internal static NativeInventoryHost Attach()
+        private Func<FoodItem,bool>? localBite;
+        private Action<string>? log;
+        internal static NativeInventoryHost Attach(Func<FoodItem,bool> localBite,Action<string> log)
         {
-            var host = new NativeInventoryHost();
+            var host = new NativeInventoryHost { localBite=localBite,log=log };
             ModHookRegistry.AddAfter("FoodItem.EatFood", OnEaten);
             ModHookRegistry.AddAfter("DataConfig.ReSetVars", OnIdentityReset);
             host.AttachMapVault();
@@ -35,7 +37,9 @@ namespace Aura.Core.Inventory
         public void Dispose()
         {
             CloseMapVault(null);
+            localBite=null;
             if(!ReferenceEquals(active,this))return;
+            Hosting.FrameWork.Cancel(MapVaultPatchId);
             active=null;vaultPatches?.UnpatchAll(MapVaultPatchId);vaultPatches=null;
         }
         private static FieldInfo VaultList(string name) => typeof(SafeBoxUI).GetField(name, BindingFlags.NonPublic | BindingFlags.Static)
@@ -48,8 +52,11 @@ namespace Aura.Core.Inventory
         }
         private static void OnEaten(ModHookContext context)
         {
-            if (active != null && context.Target is FoodItem item && item != null && item.dataConfig != null)
-                active.MarkEaten(item);
+            if (active is {} host && context.Target is FoodItem item && item != null && item.dataConfig != null)
+            {
+                bool deferred=!InventoryService.Dining.HasValue&&host.localBite?.Invoke(item)==true;
+                host.MarkEaten(item,deferred);
+            }
         }
         private static void OnIdentityReset(ModHookContext context)
         {
@@ -62,17 +69,44 @@ namespace Aura.Core.Inventory
             if (foodFrame == Time.frameCount) return;
             foodFrame = Time.frameCount; eatenThisFrame.Clear();
         }
-        private void MarkEaten(FoodItem food)
+        internal static void Consume(FoodItem food)
+        {
+            // Destroy is deferred until end of frame. Stop a second event reaching
+            // the food during that window, including a click queued before this slice.
+            var button=food.button;
+            bool clickable=button!=null&&button.interactable;
+            if(clickable)button!.interactable=false;
+            try { food.EatFood(); }
+            catch { if(clickable&&button!=null)button.interactable=true;throw; }
+        }
+        private void MarkEaten(FoodItem food,bool deferred=false)
         {
             FreshFrame();
-            eatenThisFrame[food.GetInstanceID()] = food.dataConfig.InstanceID;
+            if(food.button!=null)food.button.interactable=false;
+            eatenThisFrame[food.GetInstanceID()] = (food.dataConfig.InstanceID,deferred);
+        }
+        internal static bool DefersMeal(FoodItem food)=>active is {} host&&host.foodFrame==Time.frameCount&&
+            host.eatenThisFrame.TryGetValue(food.GetInstanceID(),out var entry)&&entry.Deferred&&entry.Identity==food.dataConfig.InstanceID;
+        internal bool AlreadyEaten(FoodItem food)
+        {
+            FreshFrame();
+            return eatenThisFrame.TryGetValue(food.GetInstanceID(),out var consumed)&&consumed.Identity==food.dataConfig.InstanceID;
+        }
+        internal bool Edible(FoodItem food)
+        {
+            if(food==null||!food.isActiveAndEnabled||food.dataConfig==null||string.IsNullOrEmpty(food.dataConfig.InstanceID)||
+                food.button==null||!food.button.isActiveAndEnabled||!food.button.IsInteractable()||AlreadyEaten(food))return false;
+            var rest=GameApp.Instance?.breakObj;
+            return rest!=null&&rest.activeInHierarchy&&food.transform.IsChildOf(rest.transform)&&UIManager.Instance is {} ui&&
+                ui.GetUI<CurtainTurnUI>("CurtainTurnUI")?.isActiveAndEnabled!=true;
         }
         private FoodItem[] Foods()
         {
             FreshFrame();
-            return UnityEngine.Object.FindObjectsByType<FoodItem>(FindObjectsSortMode.None)
-                .Where(f => f != null && f.isActiveAndEnabled && f.dataConfig != null && !string.IsNullOrEmpty(f.dataConfig.InstanceID) &&
-                    !(eatenThisFrame.TryGetValue(f.GetInstanceID(), out var consumed) && consumed == f.dataConfig.InstanceID))
+            var rest=GameApp.Instance?.breakObj;
+            if(rest==null||!rest.activeInHierarchy)return Array.Empty<FoodItem>();
+            return rest.GetComponentsInChildren<FoodItem>(false)
+                .Where(Edible)
                 .OrderBy(f => f.dataConfig.InstanceID, StringComparer.Ordinal).ToArray();
         }
 
@@ -125,7 +159,7 @@ namespace Aura.Core.Inventory
             {
                 var food = Foods().SingleOrDefault(f => f.dataConfig.InstanceID == item);
                 if (food == null) return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable, "This local food is no longer present.");
-                food.EatFood();
+                Consume(food);
                 // Destroy is deferred until the end of the frame. Subsequent batch items must see the committed consumption.
                 MarkEaten(food);
                 return Result<Unit>.Success(Unit.Value);

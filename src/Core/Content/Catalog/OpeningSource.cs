@@ -9,6 +9,14 @@ namespace Aura.Core.Content.Catalog
 {
     internal sealed partial class ContentCatalog
     {
+        internal string OpeningProvider(DataType type,string id)
+        {
+            var kind=type switch {DataType.Card=>ContentKind.Card,DataType.Relic=>ContentKind.Relic,
+                DataType.Partner=>ContentKind.Partner,_=>ContentKind.Career};
+            if(rows.TryGetValue((kind,id),out var row))return row.Id.Provider.Value;
+            return packages.Keys.FirstOrDefault(p=>id.StartsWith(p+"_",StringComparison.Ordinal))??"";
+        }
+
         internal string OpeningSource(DataType type,string id)
         {
             var row=Singleton<GameConfigManager>.Instance?.GetTable(type)?.GetOneById(id)??

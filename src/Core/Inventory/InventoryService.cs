@@ -11,7 +11,7 @@ using Newtonsoft.Json;
 
 namespace Aura.Core.Inventory
 {
-    internal sealed class InventoryService
+    internal sealed partial class InventoryService
     {
         private readonly InventoryJournal journal;
         private readonly Action<string> log;
@@ -24,9 +24,9 @@ namespace Aura.Core.Inventory
         internal InventoryService(string dataRoot, OperationCoordinator operations, Action<string> log, IInventoryHost? host = null)
         { journal = new InventoryJournal(dataRoot); this.operations = operations; this.log = log; native = host; }
         internal Func<ScopeRef,bool,string> MapRestriction=(_,_)=>"";
-        internal void AttachNative() => native = NativeInventoryHost.Attach();
+        internal void AttachNative() => native = NativeInventoryHost.Attach(OnLocalBite,log);
         internal void CloseScope(ScopeRef scope) { observations.Remove(scope);(native as NativeInventoryHost)?.CloseMapVault(scope); }
-        internal void Close() { (native as IDisposable)?.Dispose(); native = null; observations.Clear(); }
+        internal void Close() { currentBatch=null;mealPolicy=null;(native as IDisposable)?.Dispose(); native = null; observations.Clear(); }
         internal IInventoryApi Bind(SessionAccess access) => new Api(this, access);
 
         private Result<InventoryReading> Read(SessionAccess access, ScopeRef scope, OwnerRef owner, bool write)
@@ -67,6 +67,8 @@ namespace Aura.Core.Inventory
             if (snapshot == null || string.IsNullOrWhiteSpace(intent) || items == null || items.Count == 0 ||
                 items.Any(string.IsNullOrWhiteSpace))
                 return Result<InventoryReceipt>.Failure(CoreErrorCode.InvalidInput, "A snapshot, intent and concrete items are required.");
+            if(action==InventoryAction.Eat&&currentBatch!=null)
+                return Result<InventoryReceipt>.Failure(CoreErrorCode.Conflict,"正在享用本次美餐。");
             var live = Read(access, snapshot.Adventure, snapshot.Owner, true);
             if (!live.IsSuccess) return Result<InventoryReceipt>.Failure(live.Error);
             var state = live.Value;
@@ -264,23 +266,28 @@ namespace Aura.Core.Inventory
                 ("hp", after.Health + "/" + after.MaxHealth), ("reason", reason));
         }
 
-        private sealed class Api : IInventoryApi, IMapVaultApi, IMapVaultAvailability
+        private sealed class Api : IInventoryApi, IMapVaultApi, IMapVaultAvailability, ILocalMealBatchApi
         {
             private readonly InventoryService service;
             private readonly SessionAccess access;
             internal Api(InventoryService service, SessionAccess access) { this.service = service; this.access = access; }
+            public Result<IDisposable> RegisterLocalMealBatch(Func<ScopeRef,int> remainingLimit) =>
+                service.RegisterMealBatch(access,remainingLimit);
             public string MapVaultDisabledReason(ScopeRef adventure)
             {
                 var check=access.CheckRead(adventure);
+                if(check.IsSuccess&&adventure.Kind==ScopeKind.Adventure&&service.native is NativeInventoryHost game)
+                    game.PrepareMapVault(access,adventure);
                 return check.IsSuccess?service.MapRestriction(adventure,false):check.Error.Message;
             }
             public Result<Unit> OpenMapVault(ScopeRef adventure)
             {
                 var permit=access.CheckWrite(adventure);
                 if(!permit.IsSuccess)return permit;
-                var state=service.Read(access,adventure,access.LocalPlayer,false);
-                if(!state.IsSuccess)return Result<Unit>.Failure(state.Error);
-                return service.native is NativeInventoryHost game?game.OpenOnMap(adventure,state.Value.Player,service.MapRestriction):
+                if(adventure.Kind!=ScopeKind.Adventure||!adventure.Owner.Equals(OwnerRef.System)||!access.HasLocalPlayer)
+                    return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"当前冒险或本机角色不可用。");
+                // Opening a native view does not require a full localized inventory or a scene food scan.
+                return service.native is NativeInventoryHost game?game.OpenOnMap(adventure,access.LocalPlayer.Id,service.MapRestriction):
                     Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"原生地图保险箱不可用。");
             }
             public Result<InventorySnapshot> GetInventory(ScopeRef adventure, OwnerRef owner) => service.Snapshot(access, adventure, owner);

@@ -48,7 +48,7 @@ internal sealed class FamiliarTrainingStore
     private Result<ISystemFileSession> Open(OwnerRef player,string profile,string plan,bool writing)
     {
         var id=new SystemFileId(Kind,Key(plan,profile),player);var opened=files.OpenSystemFile(id,!writing);
-        return writing&&!opened.IsSuccess&&CaptureCollectionFile.Absent(opened.Error)?files.CreateSystemFile(id,Empty(player.Id,profile,plan).ToString(Formatting.None)):opened;
+        return writing&&!opened.IsSuccess&&CompanionCollectionFile.Absent(opened.Error)?files.CreateSystemFile(id,Empty(player.Id,profile,plan).ToString(Formatting.None)):opened;
     }
     internal Result<T> Read<T>(OwnerRef player,string profile,string plan,Func<JObject,long,T> read)
     {
@@ -56,7 +56,7 @@ internal sealed class FamiliarTrainingStore
         try
         {
             if(!opened.IsSuccess)
-                return CaptureCollectionFile.Absent(opened.Error)?Result<T>.Success(read(Empty(player.Id,profile,plan),0)):Result<T>.Failure(opened.Error);
+                return CompanionCollectionFile.Absent(opened.Error)?Result<T>.Success(read(Empty(player.Id,profile,plan),0)):Result<T>.Failure(opened.Error);
             var state=files.ReadSystemFile(opened.Value);if(!state.IsSuccess)return Result<T>.Failure(state.Error);
             return Result<T>.Success(read(Decode(state.Value,player,profile,plan),state.Value.Revision.Value));
         }

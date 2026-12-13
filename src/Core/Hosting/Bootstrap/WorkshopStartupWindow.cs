@@ -170,7 +170,7 @@ namespace Aura.Core.Hosting.Bootstrap
         private static void VerifyForDecision(BootstrapPackage package)
         {
             foreach(var file in package.Files)
-                if(file.Relative.Split('/').Any(x=>x.Equals("ModData",StringComparison.OrdinalIgnoreCase) || x.Equals("Drafts",StringComparison.OrdinalIgnoreCase)) ||
+                if(file.Relative.Split('/').Any(x=>(x.Equals("ModData",StringComparison.OrdinalIgnoreCase) || x.Equals("ModsData",StringComparison.OrdinalIgnoreCase)) || x.Equals("Drafts",StringComparison.OrdinalIgnoreCase)) ||
                     file.Relative.Equals("CorePackage.json",StringComparison.OrdinalIgnoreCase) || file.Relative.Equals("ModConfig.json",StringComparison.OrdinalIgnoreCase) ||
                     !new[]{"entry","foundation","api","core","product","resource","dependency"}.Contains(file.Role,StringComparer.Ordinal))
                     throw new InvalidDataException("发布清单含保留内容或无效角色。");

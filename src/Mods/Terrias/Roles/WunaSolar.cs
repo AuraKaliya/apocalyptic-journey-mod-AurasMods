@@ -12,6 +12,7 @@ internal static partial class WunaSolar
 {
     private const string Role="Terrias_wuna_wuna",Solar="Terrias_terrias_",RoleCards="Terrias_wuna_wuna_";
     private const string Prayer=RoleCards+"white_sun_prayer",Requiem=RoleCards+"grave_song",Token=RoleCards+"coronation_token";
+    private const int RequiemMinimum=31;
     private const string Burn="buff_burn",Extraordinary="buff_extraordinary",Radiance=Solar+"solar_radiance",Crown=Solar+"solar_crown",
         Tier=Solar+"solar_crown_tier",Ember=Solar+"ember",Cloak=Solar+"ember_cloak",BodyBurn=Solar+"body_burn",Flame=Solar+"gathered_flame";
     private static readonly string[] SolarCards={"spark","draw_flame","solar_coronation","solar_ignition","ember_cloak_card","gathered_flame_shield","solar_return","blazing_crown_collapse"};
@@ -52,7 +53,8 @@ internal static partial class WunaSolar
         var rule=new CareerRule(Role,"6",new[]{Prayer,Requiem},new[]{Token}.Concat(SolarCards.Concat(AdvancedCards).Concat(FieldCards).Select(x=>Solar+x)),
             SolarBuffs.Select(x=>Solar+x).Concat(new[]{Cycle,Canopy}),new[]{Ember,Burn,Crown},new[]{"Burnout","白曜"},Prayer,5,new[]{"白曜"},
             new[]{new LegacyCareerCounter("Ember","Terrias.Ember.Versioned.","Level",new[]{"TerriasPersistentEmber","TerriasWunaPersistentEmber"},"TerriasWunaPersistentEmber",0,99)})
-            .WithProjectionCards(SolarCards.Concat(AdvancedCards.Where(id=>id!=Wheel)).Concat(FieldCards).Select(id=>Solar+id),PlayActorCard,CareerTargets.Self,CareerTargets.Selected,CareerTargets.Enemies)
+            .WithProjectionCards(SolarCards.Concat(AdvancedCards.Where(id=>id!=Wheel)).Concat(FieldCards).Select(id=>Solar+id).Append(Token),PlayActorCard,CareerTargets.Self,CareerTargets.Selected,CareerTargets.Enemies)
+            .WithAutomaticTurns(Handle).WithSkillCondition(Requiem,Ember,RequiemMinimum)
             .WithEquipment(SolarRelics.Concat(SolarBlessings).Select(s=>Solar+s),new EquipmentOriginGrant(Solar+"white_radiance_saint",10,10));
         var registered=scripts.Value.Register(rule,Handle);
         return registered.IsSuccess?RegisterCanopy(session):Result<Unit>.Failure(registered.Error);
@@ -72,6 +74,9 @@ internal static partial class WunaSolar
                 break;
             case CareerMoment.Initialized:
                 if(t.HasCareer){t.SetCooldown(Prayer,0);t.SetCooldown(Requiem,0);}
+                break;
+            case CareerMoment.SeatRestored:
+                t.SetBattleValue("DamageBonus",0);SyncEmber(t);
                 break;
             case CareerMoment.BattleOpened:
                 if(t.HasCareer)
@@ -174,7 +179,7 @@ internal static partial class WunaSolar
         else if(t.Definition==Requiem)
         {
             int ember=t.Buff(Ember);
-            if(ember<=30){t.Notice("余烬不足。");return;}
+            if(ember<RequiemMinimum){t.Notice("余烬不足。");return;}
             ConsumeEmber(t,ember);t.SetCooldown(Requiem,4);t.AddBuff(Burn,ember/2,CareerTargets.All);
             t.AddBuff(Cloak,1);t.TriggerBuff(Burn,"StartRound",CareerTargets.All);
         }

@@ -33,6 +33,7 @@ namespace Aura.Core.Combat.Careers
             internal CareerRule Spec=null!;
             internal string Provider="";
             internal Revision Revision;
+            internal readonly Dictionary<SessionAccess,Action<ICareerBoardTurn>> Automatic=new();
             internal readonly Dictionary<SessionAccess,Action<CareerActorCard>> ActorCards=new();
             internal readonly Dictionary<SessionAccess,Action<ICareerTurn>> Handlers=new Dictionary<SessionAccess,Action<ICareerTurn>>();
         }
@@ -44,8 +45,14 @@ namespace Aura.Core.Combat.Careers
             internal bool OwnCareer;
             internal ScopeRef? Battle;
             internal readonly HashSet<string> PendingSelections=new(StringComparer.Ordinal);
-            internal readonly Dictionary<string,int> Values=new Dictionary<string,int>(StringComparer.Ordinal);
-            internal readonly Dictionary<string,string> Text=new Dictionary<string,string>(StringComparer.Ordinal);
+            internal readonly Dictionary<string,int> Values;
+            internal readonly Dictionary<string,string> Text;
+            // Nested callbacks on one projected actor must observe and retain each other's writes.
+            internal Active(SeatEffect? seat=null)
+            {
+                Values=seat?.Values??new Dictionary<string,int>(StringComparer.Ordinal);
+                Text=seat?.Text??new Dictionary<string,string>(StringComparer.Ordinal);
+            }
             internal Func<CareerPriceQuery,IReadOnlyList<Aura.Core.Api.Combat.Cards.CostModifierSpec>>? Pricing;
             internal SessionAccess? PricingOwner;
             internal (string Counter,int Cost,int Add,HashSet<string> Excluded,SessionAccess Owner)? BuffBonus;
@@ -71,6 +78,8 @@ namespace Aura.Core.Combat.Careers
             cards.CheckGeneratedSource=CheckOpeningCardSource;cards.OnGenerated=MarkOpeningCard;
             cards.RecordPayment+=ConfirmOpeningPaid;
             scopes.Released+=Released;cards.NativeActionPaid+=FreezePaidActions;cards.NativeActionCommitted+=CommittedAction;cards.NativeActionBegan+=ActionBegan;cards.NativeActionResolved+=ActionResolved;network.Ticked+=Tick;
+            cards.NativeActionAccepted+=AcceptedAction;
+            cards.NeedsPlayerInput=NeedsPlayerInput;
             cards.BeginPaidPrelude=BeforeCardEffects;
             cards.HasPaidPrelude=HasPaidPrelude;
             cards.NativePaidActionCancelled+=CancelPaidAction;
@@ -106,8 +115,13 @@ namespace Aura.Core.Combat.Careers
         {
             try
             {
+                if(target!=null&&NativeCareerStatusImage.Restoring(target,id))return;
                 ObserveGazeNative(target,id);
                 if(target==null||FightManager.Instance?.statuses.TryGetValue(target.InstanceId,out var actual)!=true||!ReferenceEquals(actual,target))return;
+                if(declarations.Values.Any(d=>d.Spec.SupportsAutomaticTurns&&d.Spec.WatchedBuffs.Contains(id)))
+                    Aura.Core.Companions.NativeCompanions.ObserveSeatStatus(target,CareerMoment.BuffChanged,id);
+                // Enemy counters are observed by the local career. A teammate has its own career and counters.
+                if(target.fatherObject is OtherPlayer)return;
                 foreach(var a in active.Values.ToArray())if(a.Rule.Spec.WatchedBuffs.Contains(id))Send(a,CareerMoment.BuffChanged,id);
             }
             catch(Exception e){Diag.For(log, "career.status-observation-failed")?.Write(("reason", e.GetBaseException()));}
@@ -116,6 +130,10 @@ namespace Aura.Core.Combat.Careers
         private static bool ValidId(string? id)=>id!=null&&id.Length>0&&id.Length<=220&&!id.Any(char.IsControl);
         private static bool Same(IReadOnlyList<string> a,IReadOnlyList<string> b)=>a.Count==b.Count&&a.All(b.Contains);
         private static bool Same(CareerRule a,CareerRule b)=>a.Version==b.Version&&a.CyclingBuff==b.CyclingBuff&&a.StackPeriod==b.StackPeriod&&a.HandlesPaymentConfirmed==b.HandlesPaymentConfirmed&&
+            a.HandlesCardUseAccepted==b.HandlesCardUseAccepted&&a.SupportsAutomaticTurns==b.SupportsAutomaticTurns&&a.HandlesSeatEntry==b.HandlesSeatEntry&&
+            a.SkillConditions.Select(x=>(x.Skill,x.Buff,x.Minimum)).SequenceEqual(b.SkillConditions.Select(x=>(x.Skill,x.Buff,x.Minimum)))&&
+            Same(a.RequiresOtherHandCard,b.RequiresOtherHandCard)&&
+            a.FormSource==b.FormSource&&a.FormTemplate==b.FormTemplate&&a.FormCarrier==b.FormCarrier&&
             a.HandlesBeforeCardEffects==b.HandlesBeforeCardEffects&&Same(a.BeforeCardEffectsBuffs,b.BeforeCardEffectsBuffs)&&Same(a.Skills,b.Skills)&&Same(a.Cards,b.Cards)&&
             Same(a.ProjectionCards,b.ProjectionCards)&&a.ProjectionResultTargets.SequenceEqual(b.ProjectionResultTargets)&&Same(a.Buffs,b.Buffs)&&Same(a.WatchedBuffs,b.WatchedBuffs)&&Same(a.PartyHandTags,b.PartyHandTags)&&Same(a.OnceHandTags,b.OnceHandTags)&&
             a.PartyHandSkill==b.PartyHandSkill&&a.PartyHandCooldown==b.PartyHandCooldown&&Same(a.Equipment,b.Equipment)&&SameOriginGrants(a,b)&&SameMilestones(a,b)&&Same(a.PersonalRecordFields,b.PersonalRecordFields)&&SameCounters(a,b);
@@ -127,6 +145,7 @@ namespace Aura.Core.Combat.Careers
                 .Any(group=>group.Count>256||group.Any(x=>!ValidId(x))||group.Distinct().Count()!=group.Count)||
                 rule.Skills.Concat(rule.Cards).Concat(rule.Buffs).Concat(rule.Equipment).Any(x=>!Own(x))||rule.Equipment.Distinct().Count()!=rule.Equipment.Count||rule.Equipment.Count>256||rule.Skills.Intersect(rule.Cards).Any()||
                 rule.CyclingBuff!=null&&!rule.Buffs.Contains(rule.CyclingBuff)||rule.ProjectionCards.Distinct().Count()!=rule.ProjectionCards.Count||rule.ProjectionCards.Except(rule.Cards).Any()||
+                rule.FormSource!=null&&(!rule.Cards.Contains(rule.FormSource)||!rule.Cards.Contains(rule.FormTemplate!)||!rule.Buffs.Contains(rule.FormCarrier!))||
                 rule.PersonalRecordFields.Count>32||rule.PersonalRecordFields.Any(f=>!ValidId(f)||!f.StartsWith(caller.Provider.Value+".",StringComparison.Ordinal))||
                 rule.PersonalRecordFields.Distinct().Count()!=rule.PersonalRecordFields.Count||
                 !ValidOrigins(rule)||!ValidMilestones(rule)||!ValidCounters(caller.Provider.Value,rule)||rule.OnceHandTags.Any(x=>!rule.PartyHandTags.Contains(x))||rule.PartyHandTags.Count>0&&(rule.PartyHandSkill==null||!rule.Skills.Contains(rule.PartyHandSkill)||rule.PartyHandCooldown<1))
@@ -150,8 +169,9 @@ namespace Aura.Core.Combat.Careers
             if(!registration.Handlers.ContainsKey(caller))
             {
                 registration.Handlers.Add(caller,handler);
+                if(rule.AutomaticTurn!=null)registration.Automatic.Add(caller,rule.AutomaticTurn);
                 if(rule.ProjectionAction!=null)registration.ActorCards.Add(caller,rule.ProjectionAction);
-                var initial=registration;caller.OnClose(()=>{initial.Handlers.Remove(caller);initial.ActorCards.Remove(caller);if(initial.Handlers.Count==0&&declarations.TryGetValue(rule.Career,out var current)&&current==initial)Forget(rule.Career,initial);});
+                var initial=registration;caller.OnClose(()=>{initial.Handlers.Remove(caller);initial.ActorCards.Remove(caller);initial.Automatic.Remove(caller);if(initial.Handlers.Count==0&&declarations.TryGetValue(rule.Career,out var current)&&current==initial)Forget(rule.Career,initial);});
             }
             return Result<Revision>.Success(registration.Revision);
         }
@@ -209,7 +229,12 @@ namespace Aura.Core.Combat.Careers
             try
             {
                 if(moment==CareerMoment.BuffCleared&&executor?.Self!=null)PartyBuffRemoved(executor);
-                if((moment==CareerMoment.BuffApplied||moment==CareerMoment.BuffCleared)&&executor?.Self!=null)ObserveRoundBuff(executor,moment);
+                if((moment==CareerMoment.BuffApplied||moment==CareerMoment.BuffCleared)&&executor?.Self!=null)
+                {
+                    ObserveRoundBuff(executor,moment);
+                    if(executor.Self.fatherObject is OtherPlayer&&declarations.Values.Any(d=>d.Spec.SupportsAutomaticTurns&&d.Spec.Buffs.Contains(executor.Id)))
+                        Aura.Core.Companions.NativeCompanions.ObserveSeatStatus(executor.Self,moment,executor.Id);
+                }
                 if(executor?.Self==null||!ReferenceEquals(executor.Self,FightPlayer.Instance?.Status)||RoleTable.Instance?.Career?.scriptExecutor is not ScriptExecutor career)return;
                 if(moment==CareerMoment.Card)CaptureOriginalFieldTargets(executor);
                 var id=executor.Id;
@@ -247,6 +272,13 @@ namespace Aura.Core.Combat.Careers
         {ResolvePaidActions(battle,owner,play,physical);ConsumeHandMark(battle,play,physical);}
         private void Action(ScopeRef battle,OwnerRef owner,string definition,int debit,IReadOnlyCollection<string> tags,CareerMoment moment)
         {if(owner.Equals(scopes.LocalPlayer))foreach(var a in active.Values.ToArray())if(!a.Battle.HasValue||a.Battle.Value.Equals(battle))Send(a,moment,definition,null,debit,tags);}
+        private bool NeedsPlayerInput(ScopeRef battle)=>choiceRouter.HasBattleInput(battle)||
+            originalWork.Any(x=>x.Returned!=null&&x.Scope.Equals(battle)&&x.Player==scopes.LocalPlayer.Id)||
+            pendingSkills.Keys.Any(x=>x.Scope.Equals(battle))||
+            namedEffectQueues.Values.Any(q=>q.Battle.Equals(battle)&&!q.Active.Ended&&q.Count>0&&
+                (q.Waiting.Keys.Any(k=>!q.Running.ContainsKey(k))||q.Running.Values.Any(e=>e.Open()&&!e.Unknown)))||
+            active.Values.Any(a=>!a.Ended&&a.Battle.Equals(battle)&&a.PendingSelections.Count!=0);
+
         private void Tick()
         {
             PumpOriginalWork();
@@ -307,10 +339,15 @@ namespace Aura.Core.Combat.Careers
         {
             readyBattle=null;readyCareer=null;readyBody=null;
             if(a.RecordDeck!=null){replacementDecks.Remove(a.RecordDeck);a.RecordDeck.Reset();}
+            namedEffectQueues.Remove(a);
             active.Remove(a.Rule.Spec.Career);a.Ended=true;EventCenter.Instance?.Clear(a);
         }
         internal void Close()
         {
+            cards.NativeActionAccepted-=AcceptedAction;
+            if(namedEffectReleaseHooked){scopes.Released-=ReleaseNamedEffects;namedEffectReleaseHooked=false;}
+            namedEffectQueues.Clear();
+            cards.NeedsPlayerInput=null;
             cards.BeginPaidPrelude=null;
             cards.HasPaidPrelude=null;
             cards.NativePaidActionCancelled-=CancelPaidAction;

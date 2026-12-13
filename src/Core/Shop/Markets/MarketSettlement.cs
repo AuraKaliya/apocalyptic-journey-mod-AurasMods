@@ -9,6 +9,7 @@ using Aura.Core.Api.Networking;
 using Aura.Core.Api.Operations;
 using Aura.Core.Api.Presentation;
 using Aura.Core.Networking.Commands;
+using Aura.Core.Presentation;
 using Aura.Core.State.Transactions;
 using Aura.Foundation.Storage;
 using Data.Save;
@@ -146,6 +147,8 @@ internal sealed partial class PersonalMarketService
             throw new InvalidDataException("同一玩家的原意图与存档凭据不一致。");
         return one;
     }
+    internal Func<string,bool> RetiredCard=_=>false;
+    private bool Retired(MarketOrder order)=>order.Kind=="card"&&RetiredCard(order.Definition);
     private Result<Unit> Handle(ScopeRef scope,string member,TradeMessage input,bool write)
     {
         try
@@ -177,14 +180,14 @@ internal sealed partial class PersonalMarketService
                 {
                     if(input.Slot!=-1 || input.Expected!="" || !c.Cards.Any(id=>RowExists(DataType.Card,id)) &&
                         !c.Relics.Any(id=>RowExists(DataType.Relic,id) && !MarketShelf.HasRelic(role,id)))throw new InvalidDataException("没有可刷新的原商品。");
-                    o.Price=c.RefreshPrice;if(write)shelf.Draw(c,role,true);
+                    o.Price=c.RefreshPrice;if(write)shelf.Draw(c,role,true,RetiredCard);
                 }
                 else
                 {
                     if(input.Kind!="card" && input.Kind!="relic" || input.Slot<0 || input.Slot>=c.Slots)throw new InvalidDataException("原商品槽无效。");
                     bool card=input.Kind=="card";o.Price=card?c.CardPrice:c.RelicPrice;
                     o.Definition=card?shelf.Cards[input.Slot]:shelf.Relics[input.Slot];
-                    if(o.Definition.Length==0 || o.Definition!=input.Expected || (card?shelf.Sold[input.Slot]:shelf.RelicUsed))
+                    if(o.Definition.Length==0 || o.Definition!=input.Expected || Retired(o) || (card?shelf.Sold[input.Slot]:shelf.RelicUsed))
                         throw new InvalidDataException("原商品已售罄或报价已更换。");
                     o.CheckSpace(role);MarketOrder.DefinitionSource(o.Type,o.Definition,marketSource);
                     if(write)o.FreezeItem(marketSource);
@@ -195,10 +198,10 @@ internal sealed partial class PersonalMarketService
             else
             {
                 if(old==null || input.Id!=old.Id || input.Profile!=old.Profile || input.Intent!=old.Intent)throw new InvalidDataException("回执对应另一笔交易。");
-                if(input.Action=="insufficient")
+                if(input.Action=="insufficient"||input.Action=="retired"&&Retired(old))
                 {
                     if(old.State!="AwaitingTruth" && old.State!="Cancelled")throw new InvalidDataException("本单已确认扣款。");
-                    if(write && old.State!="Cancelled"){old.State="Cancelled";old.Reason="个人真理不足，原货架保留。";PersistOrder(save,old);}
+                    if(write && old.State!="Cancelled"){old.State="Cancelled";old.Reason=input.Action=="retired"?"原商品已下架，未扣款，原货架保留。":"个人真理不足，原货架保留。";PersistOrder(save,old);}
                 }
                 else if(input.Action=="paid")
                 {
@@ -244,7 +247,7 @@ internal sealed partial class PersonalMarketService
         }
         catch(Exception error){IssueTrade(incoming.Id,error.GetBaseException().Message);return false;}
     }
-    private static bool RowExists(DataType type,string id)=>GameConfigManager.Instance.GetTable(type).GetOneById(id)!=null;
+    private bool RowExists(DataType type,string id)=>(type!=DataType.Card||!RetiredCard(id))&&GameConfigManager.Instance.GetTable(type).GetOneById(id)!=null;
 
     private void Deliver(SaveInfo save,RoleTable role,MarketOrder order)
     {
@@ -329,8 +332,17 @@ internal sealed partial class PersonalMarketService
             var o=view.Order;
             if(o.State=="AwaitingTruth")
             {
-                string stamp=o.Debit(profile);
-                SendTrade(new TradeMessage{Action=stamp.Length==0?"insufficient":"paid",Id=o.Id,Profile=o.Profile,Stamp=stamp,Intent=o.Intent});
+                bool retired=false;
+                bool CanStart()
+                {
+                    if(!o.HasAsset)return true;
+                    if(Retired(o)){retired=true;return false;}
+                    if(MarketOrder.DefinitionSource(o.Type,o.Definition,marketSource)!=o.Source)
+                        throw new InvalidDataException("原商品版本待核对，未扣款。");
+                    o.CheckSpace(role);return true;
+                }
+                string stamp=o.Debit(profile,CanStart);
+                SendTrade(new TradeMessage{Action=retired?"retired":stamp.Length==0?"insufficient":"paid",Id=o.Id,Profile=o.Profile,Stamp=stamp,Intent=o.Intent});
             }
             else if(o.State=="Delivered" || o.State=="Observed")
             {
@@ -348,8 +360,9 @@ internal sealed partial class PersonalMarketService
     }
     private void IssueTrade(string member,string reason)
     {
-        string text=member+"　"+reason;if(detail==text)return;detail=text;
-        Diag.For(log, "market.order-pending")?.Write(("player", member), ("reason", reason));Changed();
+        Diag.For(log, "market.order-pending")?.Write(("player", member), ("reason", reason));
+        if(member!=local?.Player||detail==reason)return;
+        detail=reason;Changed();
     }
     private Result<Unit> SendTrade(TradeMessage input)
     {
@@ -373,44 +386,62 @@ internal sealed partial class PersonalMarketService
         if(!sent.IsSuccess)return Result<Unit>.Failure(sent.Error);
         tradeTicket=sent.Value;return Result<Unit>.Success(Unit.Value);
     }
-    private void ShowTrades(Visit visit,Offer offer,List<ViewComponent> rows)
+    private int stockPage;
+    private void ShowTrades(Visit visit,Offer offer,PaymentView? pay,MarketPage page)
     {
-        displayed.Clear();var shelf=offer.Shelf;var c=offer.Catalog;
-        var pay=CurrentPayment(visit.Player);
-        if(pay!=null)
+        var shelf=offer.Shelf;var c=offer.Catalog;
+        if(pay!=null&&(pay.Order.State!="Observed"&&pay.Order.State!="Cancelled"||
+            pay.Order.Node==offer.Visit&&pay.Order.Intent==receiptIntent&&page.Status.Length==0))
         {
-            string status=pay.Order.State switch{"AwaitingTruth"=>"等待本人真理扣付","Paid"=>"真理已付，等待原仓库入账","Delivering"=>"核对原货物及仓库",
-                "Delivered"=>"实物与货架已落盘","Observed"=>"已收货",_=>pay.Order.Reason};
-            rows.Add(new ViewComponent("Status",ComponentKind.Text,status));
+            page.Status=pay.Order.State switch
+            {
+                "AwaitingTruth"=>"正在支付真理…","Paid" or "Delivering" or "Delivered"=>"正在更新货架…",
+                "Observed"=>pay.Order.Kind=="refresh"?"货架已刷新":"购买成功",
+                "Cancelled"=>pay.Order.Reason,_=>"正在核对交易…"
+            };
         }
-        bool available=pay==null || pay.Order.State=="Observed" || pay.Order.State=="Cancelled";
-        void Add(string kind,int slot,string def,string name,bool enabled)
+        page.StockTotal=MarketPage.PageCount(c.Slots,MarketPage.Columns);
+        stockPage=Math.Clamp(stockPage,0,page.StockTotal-1);page.StockNumber=stockPage+1;
+        if(stockPage>0)page.PrevStock=page.Command("PrevStock","上一页");
+        if(page.StockNumber<page.StockTotal)page.NextStock=page.Command("NextStock","下一页");
+        ViewComponent Add(string kind,int slot,string def,string name,bool enabled,string accessibleName)
         {
             string key="Buy"+AtomicFileStore.Key(visit.Lease+"/"+shelf.Revision+"/"+kind+"/"+slot+"/"+def);
-            if(enabled && available)
+            enabled&=!page.Busy&&page.Confirm==null;
+            if(enabled)
                 displayed[key]=new TradeMessage{Action="quote",Kind=kind,Slot=slot,Expected=def,Market=c.Key,Revision=shelf.Revision,
-                    Offer=offer.Visit,Profile=GameRuntimeData.Instance.PlayerId,Intent=Guid.NewGuid().ToString("N")};
-            rows.Add(new ViewComponent(key,enabled && available?ComponentKind.Button:ComponentKind.Text,name));
+                    Offer=offer.Visit,Profile=GameRuntimeData.Instance.PlayerId,Intent=MarketSale.Hash(key,pay?.Order.Id??"")};
+            return page.Command(key,name,enabled,accessibleName);
         }
-        for(int i=0;i<c.Slots;i++)
+        for(int i=stockPage*MarketPage.Columns;i<Math.Min(c.Slots,page.StockNumber*MarketPage.Columns);i++)
         {
-            string id=shelf.Cards[i];
-            Add("card",i,id,"卡牌　"+Title(DataType.Card,id)+(shelf.Sold[i]?"　已购":"　"+c.CardPrice+" 真理"),
-                id.Length>0 && !shelf.Sold[i] && RowExists(DataType.Card,id));
+            void Product(DataType type,string id,int price,bool bought)
+            {
+                bool card=type==DataType.Card;
+                var lot=Lot(type,id);
+                bool present=id.Length>0&&RowExists(type,id);
+                string state=!present?"已下架":bought?(card?"已购":"本局已购"):
+                    !card&&MarketShelf.HasRelic(RoleTable.Instance,id)?"已拥有":
+                    card&&RoleTable.Instance.UnCardList.Count>=RoleTable.Instance.MaxAlCardCount?"仓库已满":"";
+                lot.HasPrice=state.Length==0;
+                lot.Short=lot.HasPrice&&page.Payment.Amount<price;
+                lot.Price=Add(card?"card":"relic",i,id,state.Length>0?state:price.ToString(),
+                    lot.HasPrice&&!lot.Short,lot.Name+"　"+(lot.HasPrice?price+" "+page.Payment.Name:state));
+                lot.Location=(card?"卡牌":"遗物")+" · "+(state.Length>0?state:price+" "+page.Payment.Name)+(lot.Short?"（余额不足）":"");
+                (card?page.Cards:page.Relics).Add(lot);
+            }
+            Product(DataType.Card,shelf.Cards[i],c.CardPrice,shelf.Sold[i]);
+            Product(DataType.Relic,shelf.Relics[i],c.RelicPrice,shelf.RelicUsed);
         }
-        for(int i=0;i<c.Slots;i++)
-        {
-            string id=shelf.Relics[i];
-            Add("relic",i,id,"遗物　"+Title(DataType.Relic,id)+(shelf.RelicUsed?"　本局已购":"　"+c.RelicPrice+" 真理"),
-                id.Length>0 && !shelf.RelicUsed && !MarketShelf.HasRelic(RoleTable.Instance,id) && RowExists(DataType.Relic,id));
-        }
-        Add("refresh",-1,"","刷新货架　"+c.RefreshPrice+" 真理",true);
+        page.Short=page.Payment.Amount<c.RefreshPrice;
+        page.Refresh=Add("refresh",-1,"","刷新  "+c.RefreshPrice,!page.Short,"刷新货架　"+c.RefreshPrice+" "+page.Payment.Name);
     }
     private Result<Unit> ClickTrade(Visit visit,string key)
     {
         if(!displayed.TryGetValue(key,out var message) || !CurrentCustomer(visit,message.Profile) ||
             Visible(visit) is not Offer offer || message.Offer!=offer.Visit ||
             message.Revision!=offer.Shelf.Revision)return Result<Unit>.Failure(CoreErrorCode.StaleRevision,"该货架报价已过期。");
+        detail="";receiptIntent=message.Intent;
         var result=SendTrade(message);if(!result.IsSuccess)IssueTrade(visit.Player,result.Error.Message);return result;
     }
 }

@@ -30,6 +30,17 @@ internal sealed class ToolPreferences
         var limit=settings.RegisterSetting(new SettingSpec("Tools.FeastLimit","一批最多食用的本机食物",SettingValueKind.Integer,"64",minimum:1,maximum:128));
         return limit.IsSuccess?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(limit.Error);
     }
+    internal Result<(bool Equipment,bool Random)> StartOptions(ScopeRef scope)
+    {
+        var cards=settings.GetEffectiveSetting("AuraTools/Tools.StarterDeck",scope);
+        var roles=settings.GetEffectiveSetting("AuraTools/Tools.RandomRole",scope);
+        if(!cards.IsSuccess)return Result<(bool,bool)>.Failure(cards.Error);
+        if(!roles.IsSuccess)return Result<(bool,bool)>.Failure(roles.Error);
+        bool Known(SettingSnapshot row)=>row.DeclarationAvailable&&row.SelectedSourceAvailable&&row.EffectiveJson is "true" or "false";
+        if(!Known(cards.Value)||!Known(roles.Value))
+            return Result<(bool,bool)>.Failure(CoreErrorCode.SourceUnavailable,"无法核实开局编辑和随机职业开关，请稍后重试。");
+        return Result<(bool,bool)>.Success((cards.Value.EffectiveJson=="true",roles.Value.EffectiveJson=="true"));
+    }
     internal bool On(ScopeRef scope,string name)
     {
         var result=settings.GetEffectiveSetting("AuraTools/Tools."+name,scope);

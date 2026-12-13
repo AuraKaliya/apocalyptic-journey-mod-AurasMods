@@ -7,7 +7,8 @@ namespace Aura.Core.Api.Combat.Careers
 {
     public enum CareerMoment { Initialized, BattleOpened, RoundStarted, Victory, Escape, Skill, Card, BuffApplied, BuffCleared, BuffChanged, ActionStarted, ActionResolved,
         CardPrepared, EquipmentPresent, EquipmentAcquired, RoundEnded, RoundDrawn, AppliedBuff, HandEntered, FieldResolved, EquipmentOffsetConsumed, CheckDiceRolled, ValueDiceRolled, PersonalRecordReady=32, PersonalRecordSettled=33,
-        FormFirstEntered=34, FormResumed=35, FormSuspended=36, ReceivedBuff=37, ActionCommitted=38, BeforeCardEffects=39, PaymentConfirmed=40, StackGained=41 }
+        FormFirstEntered=34, FormResumed=35, FormSuspended=36, ReceivedBuff=37, ActionCommitted=38, BeforeCardEffects=39, PaymentConfirmed=40, StackGained=41, CardUseAccepted=42,
+        SeatRestored=43 }
     public enum CareerTargets { Self, Enemies, All, Selected, Allies }
 
     /// <summary>Legacy host GameVars storing a counter by player digest or owner suffix. A bare key is accepted only in an original one-player save.</summary>
@@ -33,6 +34,14 @@ namespace Aura.Core.Api.Combat.Careers
         public bool HandlesBeforeCardEffects { get; private set; }
         public IReadOnlyList<string> BeforeCardEffectsBuffs { get; private set; }=Array.Empty<string>();
         public bool HandlesPaymentConfirmed { get; private set; }
+        public bool HandlesCardUseAccepted { get; private set; }
+        /// <summary>Run once at accepted use, including zero cost. A pending listener never holds the native card.</summary>
+        public CareerRule WithCardUseAccepted()
+        {
+            var copy=(CareerRule)MemberwiseClone();
+            copy.HandlesCardUseAccepted=true;
+            return copy;
+        }
         /// <summary>Receive the actual paid quote even when the original card's target has since expired.</summary>
         public CareerRule WithPaymentConfirmed()
         {
@@ -94,6 +103,12 @@ namespace Aura.Core.Api.Combat.Careers
         int GetStacks(string unit,string buff);
         void DamageUnit(string unit,int amount);
     }
+    /// <summary>Explicit result of this card effect only. Independent triggers and costs keep their own results.</summary>
+    public interface ICardEffectFeedback
+    {
+        void ReportSkippedEffect(string reason);
+    }
+
     public interface ICareerTurn
     {
         CareerMoment Moment { get; }

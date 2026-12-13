@@ -131,9 +131,9 @@ internal sealed class MarketOrder
         return item;
     }
     private ProfileTruthDebit Payment()=>new ProfileTruthDebit(Id,Profile,Field,Price);
-    internal string Debit(GameRuntimeData profile)
+    internal string Debit(GameRuntimeData profile,Func<bool> canStart)
     {
-        string receipt=Payment().Apply(profile,out var before,out var after);
+        string receipt=Payment().Apply(profile,out var before,out var after,canStart:canStart);
         if(receipt.Length!=0){TruthBefore=before;TruthAfter=after;}
         return receipt;
     }

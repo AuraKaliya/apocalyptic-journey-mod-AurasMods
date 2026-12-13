@@ -114,16 +114,19 @@ namespace Aura.Core.Hosting.Modules
             Projections=new CompanionProjectionService(Scopes,Operations,combatFacts.GetCombatSnapshot);
             Collections=new CompanionCollectionService(Scopes,Files,Operations,log);
             Projections.Configure(Collections,Cards,NetworkActions,host,log);
+            Careers.DrawPlayerSeats=Projections.DrawPlayerSeats;
+            Careers.SeatStack=Projections.CaptureSeatStack;
             Projections.CompoundElementBridge=Careers;
             Effects.RecordOutcome+=Projections.CaptureSetHit;
             Collections.PrepareRoster=Projections.PrepareInitialRoster;
-            Projections.RosterStorageRoot=dataRoot;
             Familiars.ConfigureBattle(Cards,Effects,Projections,Careers);
             Familiars.ConfigureTraining(Files,Operations,Projections,dataRoot);
             Familiars.ConfigureVictoryWallet(CardWallets);
             Captures=new CompanionCaptureService(Scopes,Operations,NetworkActions,Collections,combatFacts,Cards.Bind(host),dataRoot,log);
             Cards.TargetedEffectResolved+=Captures.ObservePlayedCard;
             Cards.CaptureTargetPolicies=Captures.FreezePaidPolicies;
+            Projections.RequiresCaptureOwner=Captures.RequiresCaptureOwner;
+            Projections.SeatWalletTerms=CardWallets.SeatTerms;
             Cards.IdentifyTargetGeneration=(battle,card,target)=>Projections.IdentifyTargetGeneration(battle,card,target)??Captures.IdentifyTarget(battle,card,target);
             Events = new AdventureEventService(Scopes, Registrations, Operations, NetworkActions, dataRoot, log);
             Map = new AdventureMapService(Scopes, Registrations, Operations, host, NetworkActions, log);
@@ -139,6 +142,8 @@ namespace Aura.Core.Hosting.Modules
             Inventory = new InventoryService(dataRoot, Operations, log){MapRestriction=Modes.VaultRestriction};
             Content = new ContentCatalog(dataRoot,log);
             Modes.OpeningSource=Content.OpeningSource;
+            Modes.OpeningProvider=Content.OpeningProvider;
+            Modes.RetiredOpeningCard=Content.AdventureContent.Retired;
             Familiars.OriginalRoleAwards=Modes;
             Careers.OriginalBenefitSource=Content.OpeningSource;
             Careers.RoundStatusPublication=id=>Content.OpeningSource(DataType.Buff,id);
@@ -197,7 +202,8 @@ namespace Aura.Core.Hosting.Modules
             CheckedPrizes=new Aura.Core.Rewards.CheckedCardRewardService(Scopes,Cards,NetworkActions,Operations,dataRoot,()=>Modes.CurrentSave,Content.OpeningSource,log);
             Familiars.ConfigureVictoryPrizes(CheckedPrizes);
             Familiars.ConfigureTrainingView(Views.Bind(host));
-            Markets = new PersonalMarketService(Scopes,NetworkActions,host,Views.Bind(host),Choices.Bind(host),()=>Modes.CurrentSave,Content.OpeningSource,Operations,log,dataRoot);
+            Markets = new PersonalMarketService(Scopes,NetworkActions,host,Views.Bind(host),Choices.Bind(host),()=>Modes.CurrentSave,Content.OpeningSource,Operations,log,dataRoot)
+                {RetiredCard=Content.AdventureContent.Retired};
             Modes.AttachOpeningPanel(Views.Bind(host),Choices.Bind(host),dataRoot);
             var claims=new Aura.Core.Adventure.MapClaims(Scopes,host,Views.Bind(host),Shops,SharedInventory,NetworkActions.Bind(host),Modes.RoleSettlementRestriction);
             NetworkActions.Ticked+=claims.Tick;

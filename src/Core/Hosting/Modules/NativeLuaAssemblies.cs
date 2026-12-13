@@ -17,7 +17,7 @@ namespace Aura.Core.Hosting.Modules
         private static readonly Type[] Bridges =
         {
             typeof(CareerScriptBridge), typeof(HolderRoundStatusBridge), typeof(ChapterScripts),
-            typeof(CompanionIntentBridge), typeof(BlueprintExecution)
+            typeof(CompanionIntentBridge), typeof(Aura.Core.Companions.EntryCardScript), typeof(BlueprintExecution)
         };
 
         internal static void Bind(Action<string> log)

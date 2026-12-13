@@ -57,16 +57,16 @@ internal sealed partial class CompanionProjectionService
         if(PartySeal(ReadGrowthFile<GrowthParty>(path))!=PartySeal(p))throw new IOException("本人原携带队尚未写入。");
         writtenParties.Add(key);
     }
-    private void CaptureGrowthParty(ScopeRef battle,string save,OwnerRef owner,CompanionRuleRegistration rule,CaptureCollectionFile.Development doc)
+    private void CaptureGrowthParty(ScopeRef battle,string save,OwnerRef owner,CompanionRuleRegistration rule,CompanionCollectionFile.Development doc)
     {
         var plan=rule.Rule.Growth;
         if(plan==null||authority==null||!authority.HasLocalPlayer||!authority.LocalPlayer.Equals(owner)||
             FightManager.Instance is not FightManager fight||fight.IsFake||RoleTable.Instance?.Id!=owner.Id||MapManager.Instance is not MapManager map||map.Level<0)return;
         int capacity=collections?.CarryCapacity(rule.Rule.Collection)??0;if(capacity<=0)return;
         var party=new GrowthParty{Save=save,Member=owner.Id,Local=battle.InstanceId,Anchor=Hash(save,Invariant(map.Level),fight.level),
-            Rule=rule.Id,Collection=rule.Rule.Collection,Signature=Signature(rule.Rule),Selected=CaptureCollectionFile.Selected(doc,capacity,save)??"",
+            Rule=rule.Id,Collection=rule.Rule.Collection,Signature=Signature(rule.Rule),Selected=CompanionRosters.Selected(doc,capacity,save)??"",
             Limit=plan.MaximumLevel,First=plan.BaseExperience,Linear=plan.LinearExperience,Quadratic=plan.QuadraticDivisor,Reserve=plan.ReserveDivisor,Rewards=plan.VictoryExperienceByRarity.ToArray()};
-        foreach(string? id in CaptureCollectionFile.Roster(doc.Body,capacity,save).Values<string>())
+        foreach(string? id in CompanionRosters.Roster(doc.Body,capacity,save).Values<string>())
         {
             if(string.IsNullOrEmpty(id)||party.Originals.Any(x=>x.Id==id))continue;
             var settled=doc.Settled(id!);if(!settled.IsSuccess)continue;

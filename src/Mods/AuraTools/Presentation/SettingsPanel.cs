@@ -99,7 +99,8 @@ namespace AuraTools.Presentation
             var gui=((IGuiSource)views).Gui;
             directory=(IGuiSettingsDirectory)gui;
             menuWatch=directory.ObserveTools(()=>{if(homeVisible)Refresh();});
-            var launcher=gui.Register(new GuiEntry("Settings","AuraTools",GuiArea.SettingsHome,LeaveHome,order:0,settingsView:"SettingsPanel"),
+            var launcher=gui.Register(new GuiEntry("Settings","妙妙工具",GuiArea.SettingsHome,LeaveHome,order:0,settingsView:"SettingsPanel")
+                .WithLocalizedTitle(new GuiText("妙妙工具","妙妙工具","AuraTools","AuraTools")),
                 _=>{homeVisible=true;return Open();});
             if(!launcher.IsSuccess)return Result<Unit>.Failure(launcher.Error);
             var inspector=choices.RegisterInspector("Sources","查看来源",Inspect);

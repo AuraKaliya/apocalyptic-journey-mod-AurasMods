@@ -130,7 +130,7 @@ internal sealed partial class SettingsPanel
                 {
                     string reason=item.Tool?.Unavailable??"";
                     bool enabled=reason.Length==0 && (!detailPages.TryGetValue(item.Key,out var controller)||!controller.NeedsPresets||tools.On(context,"Presets"));
-                    rows.Add(GuiControls.SettingsRow("Row/"+item.Key,Label("Name/"+item.Key,Caption(item)),Button("Open/"+item.Key,
+                    rows.Add(GuiControls.SettingsRow("Row/"+item.Key,GuiControls.SettingsLabel("Name/"+item.Key,Caption(item)),Button("Open/"+item.Key,
                         !enabled?(reason.Length>0?reason:"预设库已停用"):item.Key=="page:import"?"预览  ›":"打开  ›",enabled)));
                 }
             }
@@ -164,8 +164,8 @@ internal sealed partial class SettingsPanel
         string label=Caption(item);
         if(shared)label+=request?"\n向主机申请":"\n主机共享";
         if(!field.DeclarationAvailable||!field.SelectedSourceAvailable)label+="\n来源不可用　已选 "+Display(field.PlayerJson)+"　生效 "+value;
-        var line=new List<ViewComponent>{Label("Name/"+item.Key,label)};
-        if(field.Kind==SettingValueKind.Boolean)line.Add(Button(Key("Toggle"),value=="true"?"☑ 开启":"☐ 关闭",edit));
+        var line=new List<ViewComponent>{GuiControls.SettingsLabel("Name/"+item.Key,label)};
+        if(field.Kind==SettingValueKind.Boolean)line.Add(GuiControls.SettingsToggle(Key("Toggle"),value=="true",edit));
         else if(field.Kind==SettingValueKind.Resource||field.Choices.Count!=0)
             line.Add(Button(Key("Select"),value+"  ›",edit));
         else line.Add(new ViewComponent(Key("Edit"),ComponentKind.ConfirmedInput,value,enabled:edit,accessibleName:item.Title));
@@ -173,7 +173,17 @@ internal sealed partial class SettingsPanel
         if(field.Kind==SettingValueKind.Resource&&field.EffectiveJson!=null)rows.Add(Button(Key("Preview"),"预览"+item.Title));
         if(field.PlayerJson!=null)rows.Add(Button(Key("Reset"),"恢复默认 · "+item.Title,field.CanWrite||request));
     }
+    internal Func<Func<Result<Unit>>,Result<Unit>>? GuardDetailExit;
     private Result<Unit> DirectoryClick(ViewContext ctx,ViewAction action)
+    {
+        string key=action.Key;
+        if(GuardDetailExit!=null&&(key is "Back" or "ClearSearch" or "DirectorySearch" or "Results"||
+            key.StartsWith("Category/",StringComparison.Ordinal)||key.StartsWith("Scope/",StringComparison.Ordinal)||
+            key.StartsWith("Open/",StringComparison.Ordinal)||key.StartsWith("Find/",StringComparison.Ordinal)))
+            return GuardDetailExit(()=>Navigate(ctx,action));
+        return Navigate(ctx,action);
+    }
+    private Result<Unit> Navigate(ViewContext ctx,ViewAction action)
     {
         if(!open||!homeVisible||readOnly!=null||choices.HasPendingInput)return Result<Unit>.Failure(CoreErrorCode.ScopeClosed,"请先完成当前输入。");
         if(!Nullable.Equals(displayedPlayer,scopes.HasLocalPlayer?scopes.LocalPlayer:(OwnerRef?)null))

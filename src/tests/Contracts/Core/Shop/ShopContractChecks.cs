@@ -18,6 +18,7 @@ namespace Aura.Stage05.Tests
         private static void Check(bool condition,string message){if(!condition)throw new InvalidOperationException(message);}
         public static void Run(string root)
         {
+            MarketPageChecks.Run();
             FrozenRole(Path.Combine(root,"frozen-role"));
             Orders(Path.Combine(root,"orders"));Edits(Path.Combine(root,"edits"));RandomOrders(Path.Combine(root,"random"));
             Evidence(Path.Combine(root,"evidence"));FrozenFacts(Path.Combine(root,"facts"));Queued(Path.Combine(root,"queue"));

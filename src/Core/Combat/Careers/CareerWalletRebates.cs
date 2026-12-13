@@ -70,15 +70,39 @@ namespace Aura.Core.Combat.Careers
                     if(!int.TryParse(value,NumberStyles.None,CultureInfo.InvariantCulture,out rem)||rem<0||rem>=rule.Denominator)
                     {Diag.For(h.log, "wallet.rebate-declined")?.Write(("declaration", rule.LocalId), ("reason", "invalid-remainder"));continue;}
                 }
-                long numerator=Math.Abs(delta)*rule.Numerator+rem;
-                long added=Math.Min(Math.Max(0,2147483646L-current),numerator/rule.Denominator);
-                __instance.SpecialVarMap[key]=(numerator%rule.Denominator).ToString(CultureInfo.InvariantCulture);
+                var (added,remainder)=Rebate(rule,current,delta,rem);
+                __instance.SpecialVarMap[key]=remainder.ToString(CultureInfo.InvariantCulture);
                 // The original change owns the single property notification. This contribution is never multiplied twice.
                 current+=(int)added;__instance.money=current;
                 Diag.For(h.log, "wallet.rebate")?.Write(
                     ("player", __instance.Id), ("declaration", rule.LocalId), ("delta", delta),
                     ("added", added));
             }
+        }
+        internal static (int Added,int Remainder) Rebate(WalletRebate rule,int current,long delta,int remainder)
+        {
+            long numerator=Math.Abs(delta)*rule.Numerator+Math.Clamp(remainder,0,rule.Denominator-1);
+            var added=Math.Min(Math.Max(0,2147483646L-current),numerator/rule.Denominator);
+            return ((int)added,(int)(numerator%rule.Denominator));
+        }
+        private static string SeatRebateKey(ReactionEntry entry)=>"Aura.Wallet.Rebate/"+entry.Provider+"/"+entry.Rule.LocalId;
+        internal int SeatGoldAfter(string career,Dictionary<string,int> values,int before,int amount)
+        {
+            int current=(int)Math.Clamp((long)before+amount,0,int.MaxValue);
+            long actual=(long)current-before;
+            if(actual==0)return current;
+            var direction=actual>0?WalletDirection.Income:WalletDirection.Spending;
+            foreach(var entry in reactions.Values.Where(r=>r.Live&&r.Rule.Career==career&&r.Rule is WalletRebate wr&&wr.Direction==direction)
+                .OrderBy(r=>r.Provider,StringComparer.Ordinal).ThenBy(r=>r.Rule.LocalId,StringComparer.Ordinal))
+            {
+                var rule=(WalletRebate)entry.Rule;
+                string key=SeatRebateKey(entry);
+                values.TryGetValue(key,out int remainder);
+                var (added,remaining)=Rebate(rule,current,actual,remainder);
+                values[key]=remaining;
+                current+=added;
+            }
+            return current;
         }
         private void UpdateWalletPreviews()
         {

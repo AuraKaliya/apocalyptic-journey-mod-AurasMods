@@ -307,7 +307,7 @@ namespace Aura.Core.Content.Catalog
             return Result<Unit>.Success(Unit.Value);
         }
 
-        private ContentSnapshot Snapshot(Row row, string? locale)
+        private ContentSnapshot Snapshot(Row row, string? locale,HashSet<string>? eligible=null)
         {
             string? missing = null;
             foreach (var dep in row.Needs)
@@ -317,7 +317,9 @@ namespace Aura.Core.Content.Catalog
             }
             if (missing == null && row.NativeId != null && native != null && !native.Cached(row.Id.Kind,row.NativeId))
                 missing = "Native instance cache is not ready: " + row.NativeId;
-            var admission = row.NativeId != null && native != null ? native.Admission(row.Id.Kind,row.NativeId,row.Effective) : ((bool?)null,(bool?)null);
+            var admission = row.NativeId==null||native==null?((bool?)null,(bool?)null):
+                native is GameContentBoundary game?game.Admission(row.Id.Kind,row.NativeId,row.Effective,eligible):
+                native.Admission(row.Id.Kind,row.NativeId,row.Effective);
             return new ContentSnapshot(row.Id,row.NativeId,row.Source,row.PackageVersion,revision,
                 string.IsNullOrWhiteSpace(locale) ? native?.Locale ?? "zh-CN" : locale!,row.Baseline,row.Effective,row.Owners,
                 missing == null,missing,admission.Item1,admission.Item2,
@@ -336,14 +338,19 @@ namespace Aura.Core.Content.Catalog
             if (q.Pack != null) selected = selected.Where(x=>string.Equals(x.Effective.TryGetValue("PackBelong",out var pack) && !string.IsNullOrWhiteSpace(pack) ? pack.Trim() : "cardpack_1", q.Pack,StringComparison.OrdinalIgnoreCase));
             if (q.Type != null) selected = selected.Where(x=>x.Effective.TryGetValue("Type",out var type) && type == q.Type);
             if (q.Rarity != null) selected = selected.Where(x=>x.Effective.TryGetValue("Rarity",out var rarity) && rarity == q.Rarity);
-            var result = selected.OrderBy(x=>x.Id.ToString(),StringComparer.Ordinal).Select(x=>Snapshot(x,q.Locale));
+            var ordered=selected.OrderBy(x=>x.Id.ToString(),StringComparer.Ordinal).ToArray();
+            var eligible=ordered.Length>1&&(cards||q.Kind==null||q.Kind==ContentKind.Card)&&native is GameContentBoundary game
+                ?game.EligibleCards(ordered.Where(x=>x.Id.Kind==ContentKind.Card&&x.NativeId!=null).Select(x=>x.NativeId!)):null;
+            var result=ordered.Select(x=>Snapshot(x,q.Locale,eligible));
             return new ContentList(revision,q.Visible.HasValue ? result.Where(x=>x.IsVisible == q.Visible) : result);
         }
 
-        private sealed class Session : IContentApi
+        private sealed class Session : IContentApi, IAdventureContentApi
         {
             private readonly ContentCatalog owner; private readonly SessionAccess access;
             internal Session(ContentCatalog owner, SessionAccess access) { this.owner=owner; this.access=access; }
+            public Result<Unit> RegisterAdventureContent(IEnumerable<string> retiredCards,IEnumerable<string> permanentBlessings)=>
+                owner.AdventureContent.Register(access,retiredCards,permanentBlessings);
             public Result<CatalogHandle> RegisterContent(ContentDefinition definition) => Content(definition,null,null);
             public Result<CatalogHandle> UpdateContent(CatalogHandle handle, Revision expected, ContentDefinition definition) =>
                 handle == null ? BadHandle() : Content(definition,handle,expected);

@@ -28,7 +28,7 @@ public sealed class AuraToolsModule : ICoreModule
         var observed=diagnostics.Register();if(!observed.IsSuccess)return observed;
         ordinary=new OrdinaryStartPanel(session,preferences);
         var opening=ordinary.Register();if(!opening.IsSuccess)return opening;
-        panel=new SettingsPanel(session,preferences);
+        panel=new SettingsPanel(session,preferences){GuardDetailExit=ordinary.GuardExit};
         var settings = panel.Register();
         if (!settings.IsSuccess) return settings;
         mediaPanel=new MediaPanel(session);

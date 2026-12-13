@@ -43,6 +43,11 @@ internal sealed partial class CareerRuleService
         if(!action.Fight.IsFake&&!Witch.UI.Window.FightUI.IsReset&&action.Actors.Any(a=>a.HandlesPayment))
             DispatchPaidAction(scope,owner,play,physical,CareerMoment.PaymentConfirmed);
     }
+    private void AcceptedAction(ScopeRef scope,OwnerRef player,string play,string physical,string definition,int debit,IReadOnlyCollection<string> tags)
+    {
+        if(FightManager.Instance!=null&&!FightManager.Instance.IsFake&&!Witch.UI.Window.FightUI.IsReset)
+            DispatchPaidAction(scope,player,play,physical,CareerMoment.CardUseAccepted);
+    }
     private void CommittedAction(ScopeRef scope,OwnerRef player,string play,string physical,string definition,int debit,IReadOnlyCollection<string> tags)
         =>DispatchPaidAction(scope,player,play,physical,CareerMoment.ActionCommitted);
     private void ResolvePaidActions(ScopeRef scope,OwnerRef player,string play,string physical)
@@ -59,6 +64,7 @@ internal sealed partial class CareerRuleService
         foreach(var actor in action.Actors)
         {
             if(moment==CareerMoment.PaymentConfirmed&&!actor.HandlesPayment)continue;
+            if(moment==CareerMoment.CardUseAccepted&&!actor.Rule.Rule.Spec.HandlesCardUseAccepted)continue;
             bool Open()=>SameBody()&&actor.Source.IsActive&&ReferenceEquals(actor.Executor.Self,action.Body)&&ReferenceEquals(actor.Executor.dataConfig,action.Role.Career);
             if(!Open()){Diag.For(log, "career.paid-action-cancelled")?.Write(
                 ("player", player.Id), ("play", play), ("provider", actor.Rule.Rule.Provider),

@@ -47,7 +47,7 @@ internal sealed partial class LoneerMorning
     {
         string notes=t.ReadText("星谱");t.WriteText("星谱","");t.SetBuffLevel(Score,0,true);return notes;
     }
-    private void Play(ICareerBoardTurn t)
+    private void Play(ICareerBoardTurn t,bool seat=false)
     {
         string id=Short(t.Definition);int note=Array.IndexOf(Overtures,id);
         if(note>=0)
@@ -59,7 +59,7 @@ internal sealed partial class LoneerMorning
                 case 2:t.AddBuff("buff_vulnerability",2,CareerTargets.Selected);break;
                 case 3:t.Damage(10+t.BuffKinds(CareerTargets.Self)+t.BuffKinds(CareerTargets.Selected));break;
             }
-            Record(t,Notes[note]);return;
+            Record(t,Notes[note],seat);return;
         }
         switch(id)
         {
@@ -98,10 +98,15 @@ internal sealed partial class LoneerMorning
             {
                 if(phrases.Length!=0){if(latest)Compose(turn);}
                 else if(latest){foreach(char c in "SUT")turn.Give(NoteCard(c));}
-                else turn.Notice("尚未完成星谱。");
+                else
+                {
+                    if(turn.Moment==CareerMoment.Card&&turn is ICardEffectFeedback feedback)
+                        feedback.ReportSkippedEffect("NoCompletedPhrase");
+                    turn.Notice("尚未完成星谱。");
+                }
             });
     }
-    private void Record(ICareerBoardTurn t,char note)
+    private void Record(ICareerBoardTurn t,char note,bool seat)
     {
         string pattern=t.ReadText("星谱")+note;
         int position=pattern.Length-1;
@@ -109,13 +114,16 @@ internal sealed partial class LoneerMorning
         if(pattern.Length==3)
         {
             var history=t.ReadText("谱句");t.WriteText("谱句",history.Length==0?pattern:history+","+pattern);
-            Cadence(t,pattern);CompleteFamiliarCadence(t);pattern=note.ToString();
+            Cadence(t,pattern);
+            if(seat)((ICareerPartySequenceTurn)t).RunPartySequence(new[]{PartyDrawCount(pattern)},(_,_)=>{});
+            else CompleteFamiliarCadence(t);
+            pattern=note.ToString();
         }
         t.WriteText("星谱",pattern);Exact(t,Score,pattern.Length);
         if(diagnostics?.IsEnabled("score.progress")==true)
             diagnostics.Emit("score.progress",new Aura.Core.Api.Diagnostics.LogContext(t.Battle),
                 ("position",position),("progress",pattern.Length),("completed",completed.Length!=0),("play",t.PlayId??""));
-        if(t.PlayId is string play)notation?.ReportNotation(t.Battle,Terrias.Presentation.MorningNotation.Track,play,note.ToString(),position,completed);
+        if(!seat&&t.PlayId is string play)notation?.ReportNotation(t.Battle,Terrias.Presentation.MorningNotation.Track,play,note.ToString(),position,completed);
     }
     private static void Compose(ICareerBoardTurn t)
     {
@@ -127,24 +135,6 @@ internal sealed partial class LoneerMorning
             if(ObtainedCard(line)==false)next.AddBuff(Bless,1);
         });
     }
-    // Projection cards run inside the original autonomous action and can only see this actor's private deck.
-    private static void ProjectedMorning(CareerActorCard actor)
-    {
-        bool Hand(CombatCardView c)=>c.Zone==CardZone.Hand&&!c.Tags.Contains("Froze");
-        bool Curse(CombatCardView c)=>Hand(c)&&c.Tags.Contains("Curse");
-        if(actor.Moment==CareerMoment.CardPrepared)
-        {
-            if(actor.Definition==Row+"omen_transfer")actor.SetUsable(actor.Cards().Any(Curse));
-            return;
-        }
-        if(actor.Moment!=CareerMoment.Card)return;
-        if(actor.Definition==Row+"omen_transfer")
-            actor.ChooseCards(new CardSelectionRequest("恶兆转移",1,1),Curse,(next,result)=>{
-                if(result.Selected.Count!=1||!next.BurnHandCard(result.Selected[0].InstanceId))return;
-                next.AddBuff("buff_weak",2,CareerTargets.Selected);next.AddBuff("buff_vulnerability",2,CareerTargets.Selected);
-            },true);
-    }
-
     private static void SelectCards(ICareerBoardTurn t,string title,Func<CombatCardView,bool> eligible,int maximum,bool optional,
         Action<ICareerBoardTurn,IReadOnlyList<CombatCardView>> submit,bool requireOriginalTarget=false)
     {

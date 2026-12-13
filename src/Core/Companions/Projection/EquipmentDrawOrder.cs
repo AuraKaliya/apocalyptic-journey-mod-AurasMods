@@ -20,9 +20,9 @@ internal sealed partial class CompanionProjectionService
         if(root[key]==null)root[key]=new JObject();
         return root[key] as JObject??throw new InvalidDataException("个人装备的原数据损坏："+key);
     }
-    private static JObject DrawBook(CaptureCollectionFile.Development d)=>DrawSection((JObject)d.Body["development"]!,"equipmentDraws");
-    private static JObject WishState(CaptureCollectionFile.Development d,string catalog)=>DrawSection(DrawSection(DrawBook(d),"catalogs"),catalog);
-    private static JObject WishOrders(CaptureCollectionFile.Development d)=>DrawSection(DrawBook(d),"orders");
+    private static JObject DrawBook(CompanionCollectionFile.Development d)=>DrawSection((JObject)d.Body["development"]!,"equipmentDraws");
+    private static JObject WishState(CompanionCollectionFile.Development d,string catalog)=>DrawSection(DrawSection(DrawBook(d),"catalogs"),catalog);
+    private static JObject WishOrders(CompanionCollectionFile.Development d)=>DrawSection(DrawBook(d),"orders");
     private static string[] OriginSelection(DrawCatalog c,JObject state)
     {
         var pools=c.Registration.Pools;
@@ -77,7 +77,7 @@ internal sealed partial class CompanionProjectionService
         if(order==null||!order.Valid())throw new InvalidDataException("祈愿原单与当时封存的来源、物品或钱包不相符。");
         return order;
     }
-    private Result<Unit> ReserveDrawSpace(string collection,CaptureCollectionFile.Development d)
+    private Result<Unit> ReserveDrawSpace(string collection,CompanionCollectionFile.Development d)
     {
         if(draws.Values.Any(c=>c.Registration.Definition.Collection==collection&&d.Items.Count>=c.Capacity))
             return Fail<Unit>(CoreErrorCode.Conflict,"装备仓库已满，请先腾出位置。");
@@ -93,7 +93,7 @@ internal sealed partial class CompanionProjectionService
         var range=c.Ranges[(stat,grade,main)];
         return new JObject{["stat"]=stat,["value"]=range.Min+random.Next(1+range.Max-range.Min)};
     }
-    private DrawOrder PrepareDraw(SessionAccess actor,DrawCatalog c,CaptureCollectionFile.Development data,string intent,string person)
+    private DrawOrder PrepareDraw(SessionAccess actor,DrawCatalog c,CompanionCollectionFile.Development data,string intent,string person)
     {
         var reg=c.Registration;var spec=reg.Definition;
         if((string?)data.Body["initialRoster"]?["pendingWish"]?["catalog"]==reg.Id)throw new InvalidDataException("上一笔旧祈愿仍在核对本人付款凭据。");

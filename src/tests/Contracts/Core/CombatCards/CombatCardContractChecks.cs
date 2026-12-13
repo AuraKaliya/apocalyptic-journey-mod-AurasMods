@@ -251,8 +251,18 @@ namespace Aura.Stage06.Tests
 
         public static void Run(string root)
         {
+            var mutable=new CardBoard();
+            var revisionCard=new CardRecord{Id="revisionCard",Tags=new[]{"tag"},Targets=new[]{"enemy"}};
+            mutable.BetweenZones.Add(revisionCard);
+            var revision=mutable.CaptureRevision();
+            if(!mutable.Matches(revision))throw new InvalidOperationException("Unchanged board advanced.");
+            revisionCard.Targets[0]="new";
+            if(mutable.Matches(revision))throw new InvalidOperationException("Target mutation escaped the revision.");
+            revisionCard.Targets[0]="enemy";revisionCard.Tags[0]="other";
+            if(mutable.Matches(revision))throw new InvalidOperationException("Tag mutation escaped the revision.");
             RulePaths(root);
             PartyReturnChecks(root);
+            SeatCareerChecks();
             CapabilityPaths(root);
             OriginalGenerationChecks(root);
             SelectPhysicalCards(Path.Combine(root,"select"));

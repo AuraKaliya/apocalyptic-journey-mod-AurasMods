@@ -117,7 +117,24 @@ namespace Aura.Core.Content.Catalog
             return row != null && game.DataConfigCache.TryGetValue(id,out var cache) && cache.Type == spec.Table &&
                 !cache.isCompiling && cache.data.Count == row.Count && row.All(x=>cache.data.TryGetValue(x.Key,out var value) && value == x.Value);
         }
-        public (bool?,bool?) Admission(ContentKind kind, string id, IReadOnlyDictionary<string,string> fields)
+        public (bool?,bool?) Admission(ContentKind kind, string id, IReadOnlyDictionary<string,string> fields)=>
+            Admission(kind,id,fields,null);
+        // Use the game's own pack filter once per list. Do not retain results
+        // across queries: lobby membership and enabled packs may have changed.
+        internal HashSet<string> EligibleCards(IEnumerable<string> ids)
+        {
+            var table=game.GetTable(DataType.Card);
+            var candidates=new List<Dictionary<string,string>>();
+            if(table!=null&&Singleton<GameRuntimeData>.Instance?.UseCardPack!=null)
+                foreach(string id in ids)
+                    if(!historicalCards.Contains(id)&&table.GetOneById(id) is {} row)candidates.Add(row);
+            var accepted=new HashSet<string>(StringComparer.Ordinal);
+            if(candidates.Count!=0)
+                foreach(var row in game.CardPackCheck(candidates))
+                    if(row.TryGetValue("Id",out string id))accepted.Add(id);
+            return accepted;
+        }
+        internal (bool?,bool?) Admission(ContentKind kind,string id,IReadOnlyDictionary<string,string> fields,HashSet<string>? eligible)
         {
             if (kind == ContentKind.Card && historicalCards.Contains(id)) return (false,false);
             var profile = Singleton<GameRuntimeData>.Instance;
@@ -126,6 +143,7 @@ namespace Aura.Core.Content.Catalog
             if (kind != ContentKind.Card || profile.UseCardPack == null) return (visible,null);
             bool rarity = fields.TryGetValue("Rarity",out var r) && (r == "1" || r == "2" || r == "3" || r == "4");
             if (!visible || !rarity || !fields.TryGetValue("Type",out var t) || t == "诅咒") return (visible,false);
+            if(eligible!=null)return (visible,eligible.Contains(id));
             var row = game.GetTable(DataType.Card)?.GetOneById(id);
             return (visible,row != null && game.CardPackCheck(new List<Dictionary<string,string>> { row }).Count != 0);
         }

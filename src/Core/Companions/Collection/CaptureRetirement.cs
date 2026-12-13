@@ -53,7 +53,7 @@ namespace Aura.Core.Companions.Collection
                     if(!observedRemoval.TryGetValue(order.Id,out var observed))
                     {
                         if(Battle?.InstanceId!=order.Battle||!native.TryGetValue(order.Target,out var unit)||!unit.CompletedFor(order.Id)&&
-                            (!targets.TryGetValue(order.Target,out var current)||current.Variant!=order.Variant||current.Enemy!=order.Species||current.Instance!=order.Native||!unit.Supports(order.RetirementMode)))
+                            (!targets.TryGetValue(order.Target,out var current)||current.Variant!=order.Variant||current.Enemy!=order.Species||current.Instance!=order.Native||!unit.CanRetire(order.RetirementMode)))
                         {Uncertain(order,"原战斗或敌人代次已结束，尚无该笔退场的原生存档凭据。");return;}
                         if(!order.StartedRemoval){order.StartedRemoval=true;Store(order.Copy());}
                         var removed=unit.RemoveForCapture(true,order.Id,order.RetirementMode,order.SuppressSuccessors);

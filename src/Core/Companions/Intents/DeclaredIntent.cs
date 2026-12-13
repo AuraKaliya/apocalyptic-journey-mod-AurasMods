@@ -12,7 +12,7 @@ internal sealed partial class CompanionProjectionService
     private sealed class DeclaredIntent
     {
         internal CompanionIntentRegistration Origin=null!;
-        internal string Id="",Card="",Adapter="",Pool="",Type="",Bonus="",Eligibility="";
+        internal string Id="",Card="",Adapter="",Pool="",Type="",Bonus="",Eligibility="",DisplayName="",Description="";
         internal int Cost,Cooldown,Priority,PreviewThreat,UseThreat,Decay;
         internal bool Wait,Reserved;
         internal IntentInstruction[] Effects=Array.Empty<IntentInstruction>();
@@ -35,6 +35,7 @@ internal sealed partial class CompanionProjectionService
     private static DeclaredIntent ReadAction(CompanionIntentRegistration source,JToken row)
     {
         var action=new DeclaredIntent{Origin=source,Id=IntentKey(row,"id"),Card=NativeIntentKey(row,"enemyCardId"),
+            DisplayName=(string?)row["displayName"]??"",Description=(string?)row["description"]??"",
             Type=(string?)row["type"]??"",Pool=(string?)row["pool"]??"Fallback",Cost=IntentNumber(row,"cost",0,0,100000),
             Cooldown=IntentNumber(row,"cooldown",0,0,10000),Priority=IntentNumber(row,"basePriority",1,0,10000),
             Eligibility=(string?)row["eligibilityPolicy"]??"",Bonus=(string?)row["priorityBonus"]??""};

@@ -69,6 +69,9 @@ namespace Aura.Core.Adventure.Modes
             ModHookRegistry.AddAfter("SaveInfo.Save",AfterSave);
             ModHookRegistry.AddBefore("GameServer.StartRole",BeforeStartRole);
             ModHookRegistry.AddAfter("GameEntryUI.SetReady",OrdinaryReadyChanged);
+            ModHookRegistry.AddBefore("GameEntryUI.OpenWindow",c=>Call(h=>{
+                if(ReferenceEquals(c.Target,h.OrdinaryWindow()))h.RecheckOwnReady("已重新打开备战，请确认选择后重新准备。");
+            }));
             ModHookRegistry.AddAfter("GameEntryUI.CheckCareer",AfterOrdinaryCareer);
             ModHookRegistry.AddBefore("MapManager.SetMap",MapBefore);
             ModHookRegistry.AddAfter("MapManager.SetMap",MapAfter);
@@ -168,7 +171,7 @@ namespace Aura.Core.Adventure.Modes
         private static void CacheSavedModes(ModHookContext c)=>Call(h=>
         {
             var plans=RegisteredModes();
-            var slots=ScanMenuSlots(AdventureModeService.Bases.Append("Story").Concat(plans.Select(p=>p.ModeId)),plans);
+            var slots=ScanMenuSlots(AdventureModeService.Bases.Append("Story").Concat(plans.Select(p=>p.ModeId)),plans,refresh);
             h.nativeMenuStamps.Clear();
             foreach(var slot in slots)
             {
@@ -237,13 +240,17 @@ namespace Aura.Core.Adventure.Modes
             if(p.Value.Fields.TryGetValue(StartSlot.Career,out var career))GameEntryUI.career=role.Career=new DataConfig(career.Definitions[0],DataType.Career);
             if(p.Value.Fields.TryGetValue(StartSlot.Familiar,out var pet))GameEntryUI.partner=new DataConfig(pet.Definitions[0],DataType.Partner);
         });
-        private static bool CanReady(bool __0)
+        private static bool CanReady(bool __0,GameEntryUI __instance)
         {
             var h=current;if(h==null)return true;
             if(!__0){h.CancelReady();return true;}
             var role=RoleTable.Instance;if(role==null||role.IsStarted||IsRestored(h,role))return true;
             var real=h.World.Plan(h.World.HostAccess,h.World.ActiveScope);if(!real.IsSuccess)return h.ExplainStart(real.Error.Message);
-            if(real.Value.Provider=="Game")return !h.World.OrdinaryMode(real.Value)||!h.IsRemote||h.ConfigureReady(role);
+            if(real.Value.Provider=="Game")
+            {
+                if(!h.World.OrdinaryMode(real.Value)||!h.IsRemote||h.ConfigureReady(role))return true;
+                RestoreReadyDisplay(__instance);return false;
+            }
             var p=h.World.Prepare(new OwnerRef(OwnerKind.Player,RoleTable.Instance.Id),false);
             return p.IsSuccess||h.ExplainStart(p.Error.Message);
         }
@@ -389,7 +396,7 @@ namespace Aura.Core.Adventure.Modes
         {
             var plans=World.ListHost();
             if(!plans.IsSuccess){cards.Dispose();return;}
-            cards.Sync(ui,plans.Value,mode=>ChooseMode(ui,mode));
+            cards.Sync(ui,plans.Value,mode=>ChooseMode(ui,mode),!IsRemote);
         }
     }
 }

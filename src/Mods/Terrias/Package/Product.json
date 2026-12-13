@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "productId": "Terrias",
-  "productVersion": "0.1.153",
+  "productVersion": "0.1.155",
   "requiredApi": {
-    "minInclusive": "0.1.153",
+    "minInclusive": "0.1.155",
     "maxExclusive": "0.2.0"
   },
   "modules": [
@@ -393,12 +393,6 @@
     {"source": "src/resource/Terrias/Text/RoleData/loneer.csv", "target": "Text/RoleData/loneer.csv"},
     {"source": "src/resource/Terrias/Data/Card/cursecard.csv", "target": "Data/Card/cursecard.csv"},
     {"source": "src/resource/Terrias/Text/Card/cursecard.csv", "target": "Text/Card/cursecard.csv"},
-    { "source": "src/resource/Terrias/Data/Card/FieldNotes.csv", "target": "Data/Card/FieldNotes.csv" },
-    { "source": "src/resource/Terrias/Text/Card/FieldNotes.csv", "target": "Text/Card/FieldNotes.csv" },
-    { "source": "src/resource/Terrias/Data/Card/SpiritBall.csv", "target": "Data/Card/SpiritBall.csv" },
-    { "source": "src/resource/Terrias/Text/Card/SpiritBall.csv", "target": "Text/Card/SpiritBall.csv" },
-    { "source": "src/resource/Terrias/Data/Card/SpiritArts.csv", "target": "Data/Card/SpiritArts.csv" },
-    { "source": "src/resource/Terrias/Text/Card/SpiritArts.csv", "target": "Text/Card/SpiritArts.csv" },
     {"source": "src/resource/Terrias/Data/Career/wuna.csv", "target": "Data/Career/wuna.csv"},
     {"source": "src/resource/Terrias/Text/Career/wuna.csv", "target": "Text/Career/wuna.csv"},
     {"source": "src/resource/Terrias/Data/RoleData/wuna.csv", "target": "Data/RoleData/wuna.csv"},

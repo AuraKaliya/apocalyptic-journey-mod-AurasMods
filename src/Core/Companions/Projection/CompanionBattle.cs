@@ -45,6 +45,7 @@ namespace Aura.Core.Companions
         private sealed class Actor
         {
             internal CombatUnitRef Unit=null!;internal WireUnit Data=null!;
+            internal OtherPlayer? Seat;
             internal OtherObj? Model;internal bool VerifiedReplica,LocalRetired;
             internal NativeCompanions.Form? Borrowed;
             internal IBuffItem? ControlMarker;
@@ -64,7 +65,8 @@ namespace Aura.Core.Companions
             public string RoleCareer="",RoleSource="",RoleModel="",RoleName="",RoleDeck="",RoleWriter="";
             public string CarryId="";
             public long Revision,Sequence;
-            public int Health,Attack,Defense,Actions,ControlSlots,FormSlots;
+            public int Health,Attack,Defense,Actions,ControlSlots,FormSlots,RoleMaximum;
+            public IStatusManager.State RoleState;
             public CombatTeam Team,Side;
             public CompanionTargetPolicy TargetPolicy;
             public BorrowedTraits Traits;
@@ -113,6 +115,7 @@ namespace Aura.Core.Companions
             collections=collection;cards=cardService;network=transport;log=write;authority=new SessionAccess(scopes,"Core/Companions","Battle",write);
             collection.BirthInventory=BirthInventory;collection.RestorePending=RestorePendingDraw;
             commandPrefix=authority.Provider.Value+"/";sender=network.Bind(authority);
+            RegisterCommand<EndSeat>("EndSeat",CheckEndSeat,StageEndSeat);
             RegisterCommand<DeployRequest>("Deploy",CheckDeploy,StageDeploy);
             RegisterCommand<EffectRequest>("CompanionCard",CheckEffect,StageEffect);
             RegisterSetOwners();
@@ -129,6 +132,8 @@ namespace Aura.Core.Companions
             RegisterCommand<ActionWire>("CompanionActionFact",CheckReport,StageReport);
             networkProjection=network.RegisterMemberProjection("Companions.Battle.v1",PublishBattle,ReceiveBattle);
             scopes.Changed+=ScopeChanged;network.Ticked+=BattleTick;network.MembershipChanged+=MembershipChanged;
+            cards.ValidateUse=ValidateRolePlay;
+            cards.PlayerRequestedEnd+=StopMySeat;
             cards.CaptureCompanionSource=CaptureCompanion;cards.TargetedEffectResolved+=CardResolved;MembershipChanged(network.CurrentMembership);
         }
         private void RegisterCommand<T>(string name,Func<NetworkActionContext<T>,Result<Unit>> check,Func<IStagingContext,NetworkActionContext<T>,Result<string>> execute)
@@ -136,8 +141,9 @@ namespace Aura.Core.Companions
         internal ICompanionBattleApi BindBattle(SessionAccess access)=>new BattleApi(this,access);
         private void CloseDevelopment()
         {
+            (native as NativeCompanions)?.ResetSeatWait();pendingStops.Clear();replicaRetries.Clear();
             closed=true;scopes.Changed-=ScopeChanged;
-            if(cards!=null){cards.TargetedEffectResolved-=CardResolved;cards.CaptureCompanionSource=null;}
+            if(cards!=null){cards.PlayerRequestedEnd-=StopMySeat;cards.ValidateUse=null;cards.TargetedEffectResolved-=CardResolved;cards.CaptureCompanionSource=null;}
             if(network!=null){network.Ticked-=BattleTick;network.MembershipChanged-=MembershipChanged;}
             networkProjection?.Dispose();
             foreach(var row in actors.Values){ClearControlMarker(row);row.Borrowed?.Restore(false);}
@@ -145,8 +151,9 @@ namespace Aura.Core.Companions
             liveEncounters.Clear();originalGrowthFields.Clear();verifiedEncounters.Clear();growthTickets.Clear();growthJoined.Clear();ownVerdicts.Clear();dirtyEncounters.Clear();growthArchive.Clear();scannedGrowth.Clear();
             damagedGrowth.Clear();damagedGrowthFiles.Clear();
             parties.Clear();writtenParties.Clear();readParties.Clear();failedPartyReads.Clear();paidParties.Clear();
+            foreach(var a in actors.Values)ReleaseSeat(a);
             setStates.Clear();actors.Clear();actions.Clear();pendingUnits.Clear();replicas.Clear();retiredUnits.Clear();cardEffects.Clear();exits.Clear();
-            localRoleInputs.Clear();roleOffers.Clear();roleDecks.Clear();observedRoleTurns.Clear();roleCompletions.Clear();
+            localRoleInputs.Clear();roleOffers.Clear();roleDecks.Clear();stoppedSeats.Clear();ownedSeats.Clear();observedRoleTurns.Clear();roleCompletions.Clear();
             localCarries.Clear();carrySeats.Clear();carryPayments.Clear();
             baselines.Clear();entryUnavailable.Clear();saves.Clear();previousDeployment.Clear();developmentRules.Clear();cardRules.Clear();replies.Clear();issued.Clear();
             originalTargets.Clear();pendingReports.Clear();reports.Clear();reportTickets.Clear();usedCards.Clear();expectedReports.Clear();witnesses.Clear();reportExpiry.Clear();
@@ -168,7 +175,7 @@ namespace Aura.Core.Companions
             foreach(var k in localCardSources.Keys.Where(k=>k.Scope.Equals(s)).ToArray())localCardSources.Remove(k);
             foreach(var k in actors.Keys.Where(k=>k.Item1.Equals(s)).ToArray())
             {
-                var a=actors[k];ClearControlMarker(a);if(!a.Data.Retired)FinishExit(s,a,CompanionExit.BattleEnded,false);a.Borrowed?.Restore(false);actors.Remove(k);
+                var a=actors[k];ClearControlMarker(a);if(!a.Data.Retired)FinishExit(s,a,CompanionExit.BattleEnded,false);a.Borrowed?.Restore(false);ReleaseSeat(a);actors.Remove(k);
             }
             foreach(var k in actions.Keys.Where(k=>k.Item1.Equals(s)).ToArray())actions.Remove(k);
             foreach(var k in baselines.Keys.Where(k=>k.Item1.Equals(s)).ToArray())baselines.Remove(k);
@@ -214,8 +221,9 @@ namespace Aura.Core.Companions
             foreach(var actor in actors.Values)actor.Data.SetSettledThrough=0;
             room=m.Connected?m.RoomId:"";roomGeneration=m.Generation;nextScan=0;
             if(m.Connected&&m.IsHost)
-                foreach(var a in actors.Values.Where(a=>a.Data.ControlSlots>0&&!m.Members.Contains(a.Data.Controller)))
-                {ClearControlMarker(a);a.Data.ControlSlots=0;a.Data.ControlOrigin="";a.Data.Controller=a.Data.Owner;a.Data.Side=a.Data.Team;a.Data.Sequence++;ObserveUnit(a,"Restored");if(a.Model!=null)ReviewIntent(a.Model);dirty=true;}
+                foreach(var a in actors.Values.Where(a=>a.Data.ControlSlots>0&&!m.Members.Contains(a.Data.Controller)&&
+                    !(LiveControllerSeat(a.Unit.Battle,a.Data.Controller) is {} seat&&m.Members.Contains(seat.Data.Owner))).ToArray())
+                    ReleaseControl(a);
         }
         private void ScopeChanged(ScopeChange c)
         {if(c.Kind==ScopeChangeKind.Opened&&c.Scope.Kind==ScopeKind.Battle)CaptureEntry(c);}
@@ -242,11 +250,12 @@ namespace Aura.Core.Companions
                 var load=!file.IsSuccess?Result<CompanionLoadout>.Failure(file.Error):file.Value.ReadDevelopment(collection,doc=>
                 {
                     CaptureGrowthParty(battle,save.Value,owner,rule,doc);
-                    if(CaptureCollectionFile.Selected(doc,collections.CarryCapacity(collection),save.Value) is not string selected)return Result<CompanionLoadout>.Failure(Missing("No individual was selected at native battle entry."));
-                    if(!CaptureCollectionFile.CanDeploy(doc,collections.CarryCapacity(collection),save.Value,selected))
+                    if(CompanionRosters.Selected(doc,collections.CarryCapacity(collection),save.Value) is not string selected)return Result<CompanionLoadout>.Failure(Missing("No individual was selected at native battle entry."));
+                    if(!CompanionRosters.CanDeploy(doc,collections.CarryCapacity(collection),save.Value,selected))
                         return Result<CompanionLoadout>.Failure(Missing("本局原选个体未占用携带位，等待玩家调整下一次出战。"));
                     var selectedLoadout=Loadout(collection,owner,selected,rule.Id,doc);
-                    if(selectedLoadout.IsSuccess)FreezeCarryEntry(battle,save.Value,owner,selectedLoadout.Value,doc);
+                    if(selectedLoadout.IsSuccess&&CarryPair(selectedLoadout.Value.DeploymentRule,out var pair,out _)&&pair.Spec.OpeningBlessing==null)
+                        FreezeCarryEntry(battle,save.Value,owner,selectedLoadout.Value);
                     return selectedLoadout;
                 });
                 baselines[(battle,collection,rule.Id)]=(owner,load);

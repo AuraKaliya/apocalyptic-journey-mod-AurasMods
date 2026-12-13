@@ -72,11 +72,13 @@ namespace Aura.Core.Combat.Cards
         [ThreadStatic] private static string? executingStep;
         internal static string? CurrentPlayId=>executingPlay;
         internal static string? CurrentEffectStep=>executingStep;
+        internal Func<ScopeRef,OwnerRef,string,string,string?>? ValidateUse;
         internal Func<PlayAttempt,string[]>? PrizeAtPayment;
         internal Func<PlayAttempt,int,string[]>? PrizeAtSuccess;
         internal event Action<ScopeRef,OwnerRef,string,string,string?>? TargetedEffectResolved;
         internal event Action<ScopeRef,OwnerRef,string,string,string,int,IReadOnlyCollection<string>>? NativeActionBegan;
         internal event Action<ScopeRef,OwnerRef,string,string,string,int,IReadOnlyCollection<string>>? NativeActionPaid;
+        internal event Action<ScopeRef,OwnerRef,string,string,string,int,IReadOnlyCollection<string>>? NativeActionAccepted;
         internal event Action<ScopeRef,OwnerRef,string,string,string,int,IReadOnlyCollection<string>>? NativeActionCommitted;
         internal Func<ScopeRef,StatusManager,string>? VisualBodyStamp;
         internal event Action<ScopeRef,OwnerRef,string,string,StatusManager?,string>? OriginalVisualCommitted;
@@ -129,6 +131,8 @@ namespace Aura.Core.Combat.Cards
                 try{result.VisualBirth=VisualBodyStamp?.Invoke(b.Scope,originalBody)??"";}catch(Exception error){Diag.For(Log, "card.visual-body-unavailable")?.Write(("reason", error.GetBaseException()));}
             }
             result.Tags=card.Tags.ToArray();
+            var rejection=ValidateUse?.Invoke(b.Scope,b.Owner,card.Definition,instance);
+            if(rejection!=null){result.Reason=rejection;return result;}
             string? initialTarget=requested?.request.TargetInstance??nativeTarget;
             var input=new CardPlayRequest(quote,initialTarget);result.Target=initialTarget;
             if(!PriceReady(b.Scope)){result.Reason=PendingNativeCost;return result;}
@@ -227,6 +231,7 @@ namespace Aura.Core.Combat.Cards
             using var cause=attempt.Cause.Enter();
             var receipt=attempt.Snapshot();
             attempt.Battle.Plays[attempt.Operation]=receipt;
+            NotifyCareer(attempt,NativeActionAccepted);
             Append(attempt.Battle.Scope,"card/payment/"+attempt.Play,CombatCardPoints.PaymentConfirmed,receipt,attempt.Payment);
             registrations.Schedule.Report(attempt.Battle.Scope,attempt.Operation,RuleMilestone.Applied,RuleDecision.Continue);
         }

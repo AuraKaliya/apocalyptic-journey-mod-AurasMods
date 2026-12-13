@@ -57,7 +57,7 @@ namespace Aura.Core.Combat.Careers
         {choiceRouter=choices;streams=random;transactions=ledger;cards.CareerPrices=Prices;boardEffects=effects;effects.RecordOutcome+=OnSettledBuff;ConfigurePartyCards();ConfigureFields();ConfigureTargetedSkills();ConfigureTradeCommands();
             cards.CareerPhysicalTags=id=>cards.Current is ScopeRef scope&&physicalTags.TryGetValue((scope,id),out var overlay)?
                 overlay.Sources.Values.SelectMany(s=>s.Tags).Distinct(StringComparer.Ordinal).ToArray():Array.Empty<string>();}
-        private static CareerBuffPolarity Polarity(string id)
+        internal static CareerBuffPolarity Polarity(string id)
         {
             var row=GameConfigManager.Instance.GetTable(DataType.Buff)?.GetOneById(id);
             if(row==null||!row.TryGetValue("Type",out var type))return CareerBuffPolarity.Any;
@@ -81,16 +81,17 @@ namespace Aura.Core.Combat.Careers
             }
             finally{settledBuff=prior;}
         }
-        private IReadOnlyList<CardCostContribution> Prices(CardRecord card,CardCostQuote quote)
+        private IReadOnlyList<CardCostContribution> Prices(CardRecord card,CardCostQuote quote)=>Prices(card,quote,null);
+        internal IReadOnlyList<CardCostContribution> Prices(CardRecord card,CardCostQuote quote,IStatusManager? seat)
         {
             var applicable=active.Values.Where(a=>a.Pricing!=null&&a.PricingOwner?.IsActive==true&&a.Battle.Equals(quote.Battle)&&Live(a)).ToArray();
             var result=new List<CardCostContribution>();
-            AddDifficultyPrices(quote,result);
+            if(seat==null)AddDifficultyPrices(quote,result);
             foreach(var a in applicable)
             {
                 try
                 {
-                    var buffs=a.Unit.GetBuffs().Where(x=>x?.buffConfig!=null).GroupBy(x=>x.buffConfig.BuffId)
+                    var buffs=(seat??a.Unit).GetBuffs().Where(x=>x?.buffConfig!=null).GroupBy(x=>x.buffConfig.BuffId)
                         .ToDictionary(g=>g.Key,g=>g.Sum(b=>Math.Max(0,b.buffConfig.Level)),StringComparer.Ordinal);
                     using var guard=ExecutionGuard.Restrict(a.PricingOwner!,null);
                     var proposed=a.Pricing!(new CareerPriceQuery(card.Definition,Array.AsReadOnly(card.Tags),quote,buffs));
@@ -165,18 +166,18 @@ namespace Aura.Core.Combat.Careers
         {
             private int randomCall;
             public ScopeRef Battle { get {CheckRead();return active.Battle??host.cards.Current??throw new InvalidOperationException("The original battle has ended.");} }
-            public OwnerRef Player { get {CheckRead();return source.LocalPlayer;} }
+            public OwnerRef Player { get {CheckRead();return ActorFrame!=null?new OwnerRef(OwnerKind.Player,ActorFrame.Actor.InstanceId):source.LocalPlayer;} }
             public int Health { get {CheckRead();return executor.Self.CurHp;} }
             public bool SettledOnEnemy { get {CheckRead();return Moment==CareerMoment.AppliedBuff&&host.settledBuff.Enemy;} }
             public int SettledBuffDelta { get {CheckRead();return Moment==CareerMoment.AppliedBuff||Moment==CareerMoment.ReceivedBuff?host.settledBuff.Delta:0;} }
             public CareerBuffPolarity SettledPolarity { get {CheckRead();return Moment==CareerMoment.AppliedBuff||Moment==CareerMoment.ReceivedBuff?host.settledBuff.Polarity:CareerBuffPolarity.Any;} }
             internal CardCostQuote? PreludeQuote;
-            public string? PlayId { get {CheckRead();return PreludeQuote!=null?frozenTradeAction:host.cards.DispatchPlay??CombatCardService.CurrentPlayId;} }
+            public string? PlayId { get {CheckRead();return ActorFrame!=null?ActorFrame.Action:PreludeQuote!=null?frozenTradeAction:host.cards.DispatchPlay??CombatCardService.CurrentPlayId;} }
             public IReadOnlyList<CostModifierSpec> AppliedPrices
             {
                 get
                 {
-                    CheckRead();var quote=PreludeQuote??host.cards.DispatchQuote;if(quote==null)return Array.Empty<CostModifierSpec>();
+                    CheckRead();var quote=ActorFrame!=null?ActorFrame.Price:PreludeQuote??host.cards.DispatchQuote;if(quote==null)return Array.Empty<CostModifierSpec>();
                     bool Won(CostModifierSpec rule,CostTarget column,int final)
                     {
                         return (rule.Target==CostTarget.Both||rule.Target==column)&&rule.Fixed==final&&
@@ -233,12 +234,15 @@ namespace Aura.Core.Combat.Careers
             }
             public void Give(string definition,CardZone zone=CardZone.Hand,string? tag=null)
             {
-                Check();var deck=host.cards.Source;if(deck==null||!deck.CanGenerate(definition))throw new InvalidOperationException("Unknown native card "+definition);
+                Check();if(ActorFrame!=null){ActorFrame.Give!(definition,zone,tag);return;}
+                var deck=host.cards.Source;if(deck==null||!deck.CanGenerate(definition))throw new InvalidOperationException("Unknown native card "+definition);
                 GiveNative(deck.Generate(definition),zone,tag);
             }
             public void GivePrepared(string definition,IReadOnlyList<string> tags,int? fixedBattleCost=null)
             {
-                Check();var deck=host.cards.Source;if(deck==null||!deck.CanGenerate(definition)||tags==null||tags.Any(t=>!ValidId(t))||fixedBattleCost<0)
+                Check();
+                if(ActorFrame!=null){ActorFrame.Grant(definition,null,tags,fixedBattleCost,null);return;}
+                var deck=host.cards.Source;if(deck==null||!deck.CanGenerate(definition)||tags==null||tags.Any(t=>!ValidId(t))||fixedBattleCost<0)
                     throw new InvalidOperationException("Invalid prepared card or physical contributions.");
                 string instance=deck.Generate(definition);foreach(var tag in tags.Distinct(StringComparer.Ordinal))host.StagePhysicalTag(Battle,instance,tag,active.Rule.Provider);
                 GiveNative(instance,CardZone.Hand,null);
@@ -273,11 +277,32 @@ namespace Aura.Core.Combat.Careers
                 return Cards().Any(c=>c.InstanceId==instance&&c.Zone==CardZone.Removed);
             }
             public void MarkCard(string instance,string tag)
-            {Check();if(Cards().Any(x=>x.InstanceId==instance&&x.Zone!=CardZone.Removed))host.StagePhysicalTag(Battle,instance,tag,active.Rule.Provider);}
-            public CardCostQuote GetPrice(string instance)=>host.cards.Bind(source).GetCardCostQuote(Battle,Player,instance).Value;
+            {
+                Check();
+                if(ActorFrame!=null)
+                {
+                    if(Cards().Any(c=>c.InstanceId==instance&&c.Zone==CardZone.Hand))ActorFrame.Mark(instance,tag);
+                    return;
+                }
+                if(Cards().Any(x=>x.InstanceId==instance&&x.Zone!=CardZone.Removed))host.StagePhysicalTag(Battle,instance,tag,active.Rule.Provider);
+            }
+            public CardCostQuote GetPrice(string instance)
+            {
+                CheckRead();
+                if(ActorFrame!=null)return ActorFrame.Quote?.Invoke(instance)??throw new InvalidOperationException("投影缺少当前手牌的实际费用。");
+                return host.cards.Bind(source).GetCardCostQuote(Battle,Player,instance).Value;
+            }
             public void DrawMarked(int count,string tag,Action<ICareerBoardTurn> settled)
             {
-                Check();var battle=Battle;var player=Player;var room=host.network.CurrentMembership.RoomId;var api=host.cards.Bind(source);
+                Check();
+                if(ActorFrame!=null)
+                {
+                    var prior=new HashSet<string>(Cards().Where(c=>c.Zone==CardZone.Hand).Select(c=>c.InstanceId));
+                    ActorFrame.Draw(count);
+                    foreach(var row in Cards().Where(c=>c.Zone==CardZone.Hand&&!prior.Contains(c.InstanceId)))ActorFrame.Mark(row.InstanceId,tag);
+                    settled(this);return;
+                }
+                var battle=Battle;var player=Player;var room=host.network.CurrentMembership.RoomId;var api=host.cards.Bind(source);
                 var request=new HandEntryRequest(HandEntryKind.Draw,count:count);
                 var preview=api.PreviewHandEntry(battle,player,request,new OverflowPolicy()).Value;
                 var operation=InOperation("career.draw.hand",tx=>{_ =api.RequestHandEntry(tx,player,preview.Zones.Revision,request,new OverflowPolicy()).Value;return tx.Operation;});
@@ -307,17 +332,31 @@ namespace Aura.Core.Combat.Careers
             }
             public void ModifyCost(CostModifierSpec spec)
             {
+                if(ActorFrame!=null)
+                {
+                    Check();
+                    if(ActorFrame.ModifyPrice!=null&&CostLedger.IsBattleDefinitionAdd(spec))
+                    {
+                        ActorFrame.ModifyPrice(source.Provider.Value,spec);
+                        return;
+                    }
+                    if(spec.Selector!=CostSelector.BattleInstance||spec.Match==null||spec.Fixed==null||spec.Target!=CostTarget.Both||spec.Lifetime!=CostLifetime.Battle)
+                        throw new InvalidOperationException("投影暂不支持此费用修改。");
+                    ActorFrame.Cost(spec.Match,spec.Fixed.Value);return;
+                }
                 Check();var api=host.cards.Bind(source);var old=api.GetCostModifiers(Battle,Player).Value.FirstOrDefault(m=>m.Provider==source.Provider.Value&&m.Spec.LocalId==spec.LocalId);
                 InOperation("career.cost",tx=>old==null?api.ApplyCardCostModifier(tx,Player,spec).Value:api.UpdateCardCostModifier(tx,Player,old.Revision,spec).Value);
             }
             public void ForgetCost(string localId)
             {
+                if(ActorFrame!=null)throw new InvalidOperationException("投影不能移除真人玩家的费用规则。");
                 Check();var api=host.cards.Bind(source);var old=api.GetCostModifiers(Battle,Player).Value.FirstOrDefault(m=>m.Provider==source.Provider.Value&&m.Spec.LocalId==localId);
                 if(old!=null)InOperation("career.cost.remove",tx=>api.RemoveCardCostModifier(tx,Player,localId,old.Revision).Value);
             }
             public string DrawRandom(string pool,IReadOnlyList<RandomCandidate> candidates)
             {
-                Check();var api=host.streams.Bind(source);
+                Check();if(ActorFrame?.Roll is {} seatRoll)return seatRoll(candidates);
+                var api=host.streams.Bind(source);
                 string identity=active.Rule.Spec.Career+"/"+pool;
                 if(ActorFrame!=null)identity="projection/"+ActorFrame.Deployment+"/"+identity;
                 string sourceSeed=Battle.InstanceId+"/"+Player.Id+"/"+identity;
@@ -349,7 +388,11 @@ namespace Aura.Core.Combat.Careers
                 if(ActorFrame!=null)
                 {
                     if(options.Count==0&&!canCancel)throw new InvalidOperationException("投影没有合法选择。");
-                    finish(this,options.FirstOrDefault()?.Id);return;
+                    var ids=options.Select(x=>x.Id).ToArray();
+                    var picked=ActorFrame.PickOption?.Invoke(ids,canCancel);
+                    if(!ActorFrame.Live()||requireOriginalTarget&&(ActorFrame.Target is not { CurHp:>0 } unit||
+                        !FightManager.Instance.statuses.TryGetValue(unit.InstanceId,out var present)||!ReferenceEquals(present,unit)))return;
+                    finish(this,picked!=null&&ids.Contains(picked)?picked:canCancel?null:ids[0]);return;
                 }
                 var originalBattle=Battle;var originalPlayer=Player;var originalTarget=executor.Target;var room=host.network.CurrentMembership.RoomId;
                 var request=new ChoiceRequest(Guid.NewGuid().ToString("N"),originalBattle,title,options,canCancel,false,true);
@@ -395,11 +438,12 @@ namespace Aura.Core.Combat.Careers
                 });
             }
             public void DoubleShields(CareerTargets target)=>Act(target,()=>{foreach(var status in executor.Object.ToArray())if(status.Defend>0)status.Defend=(int)Math.Min(int.MaxValue,(long)status.Defend*2);});
-            public bool OwnsBlessing(string id){CheckRead();return RoleTable.Instance.blessingConfigs.Any(c=>c!=null&&Field(c.data,"Id")==id);}
-            public bool OwnsRelic(string id){CheckRead();return RoleTable.Instance.relicList.Any(c=>c!=null&&Field(c.data,"Id")==id);}
+            public bool OwnsBlessing(string id){CheckRead();return ActorFrame?.OwnBlessing(id)??RoleTable.Instance.blessingConfigs.Any(c=>c!=null&&Field(c.data,"Id")==id);}
+            public bool OwnsRelic(string id){CheckRead();return ActorFrame?.OwnRelic(id)??RoleTable.Instance.relicList.Any(c=>c!=null&&Field(c.data,"Id")==id);}
             public bool GiveBlessing(string id)
             {
-                Check();var role=RoleTable.Instance;string? step=CombatCardService.CurrentEffectStep;
+                Check();if(ActorFrame!=null)return active.Rule.Spec.Equipment.Contains(id)&&ActorFrame.GrantBlessing(id);
+                var role=RoleTable.Instance;string? step=CombatCardService.CurrentEffectStep;
                 if(step==null||role==null||role.Id!=Player.Id||!active.Rule.Spec.Equipment.Contains(id)||GameConfigManager.Instance.GetTable(DataType.Bless)?.GetOneById(id)==null)return false;
                 string key="Aura.Career.Bless/"+AtomicFileStore.Key(JsonConvert.SerializeObject(new[]{Player.Id,source.Provider.Value,active.Rule.Spec.Career,step}));
                 if(role.SpecialVarMap.TryGetValue(key,out var stored))

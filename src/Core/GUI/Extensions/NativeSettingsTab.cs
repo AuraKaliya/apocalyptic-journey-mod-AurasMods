@@ -69,9 +69,8 @@ internal sealed class NativeSettingsTab : IDisposable
                 detail.anchorMin=new Vector2(.28f,.022f);detail.anchorMax=new Vector2(.982f,.835f);
                 detail.offsetMin=detail.offsetMax=Vector2.zero;
                 var source=(RectTransform)template.transform;
-                button=NativeSlotButton.Create(source,source.parent,"SettingsTab",navigation.Title,null,true);
+                button=NativeSlotButton.Create(source,source.parent,"SettingsTab",navigation.TitleIn(Globals.Language??"zh-CN"),null,true);
                 var rect=(RectTransform)button.transform;
-                rect.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,Mathf.Max(154,source.rect.width));
                 if(source.parent.GetComponent<LayoutGroup>()==null)
                     rect.anchoredPosition=source.anchoredPosition+Vector2.right*((source.rect.width+rect.rect.width)/2+4);
                 if(windows!.NeedAnimator&&source.TryGetComponent<Animator>(out var buttonAnimation))
@@ -86,13 +85,14 @@ internal sealed class NativeSettingsTab : IDisposable
         }
         bool available=navigation.Available;
         if(button!.gameObject.activeSelf!=available)button.gameObject.SetActive(available);
-        if(available)button.Caption(navigation.Title);
+        if(available)button.Caption(navigation.TitleIn(Globals.Language??"zh-CN"));
         bool reset=reopen||!available;reopen=false;
         if(reset&&IsCurrent(manager!.currentWindowIndex))manager.OpenWindowByIndex(0);
         Switched(manager!.currentWindowIndex);
         if(selected)navigation.RebindSelected();
     }
     private bool IsCurrent(int index)=>manager!=null&&index>=0&&index<manager.windows.Count&&manager.windows[index]==item;
+    internal Transform? Template(string relative)=>owner!=null?owner.transform.Find("Windows/setting/音画/Content/list/"+relative):null;
     private void Switched(int index)
     {
         bool active=owner!=null&&owner.isActiveAndEnabled&&IsCurrent(index);

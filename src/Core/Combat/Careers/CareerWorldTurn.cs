@@ -57,7 +57,8 @@ namespace Aura.Core.Combat.Careers
             public void IncreaseBodyMaximum(int amount)
             {
                 Check();
-                if(amount<=0||ActorFrame!=null||executor.Self is not StatusManager body||body.fatherObject is not FightPlayer||
+                if(ActorFrame!=null){IncreaseAdventureHealth(amount);return;}
+                if(amount<=0||executor.Self is not StatusManager body||body.fatherObject is not FightPlayer||
                     !ReferenceEquals(FightPlayer.Instance?.Status,body)||body.CurHp<=0||FightManager.Instance is not FightManager fight||fight.IsFake||
                     !fight.statuses.TryGetValue(body.InstanceId,out var actual)||!ReferenceEquals(actual,body))
                     throw new InvalidOperationException("需要原本机玩家的真实存活身体和正数生命上限增量。");
@@ -65,7 +66,7 @@ namespace Aura.Core.Combat.Careers
             }
             public string OriginalAction
             {
-                get{CheckRead();return frozenTradeAction??host.ownerBenefitAction??(Moment==CareerMoment.FieldResolved&&host.fieldDelivery!=null?host.fieldDelivery.Action+"/"+host.fieldDelivery.Step:
+                get{CheckRead();return ActorFrame!=null?ActorFrame.Action+"/"+ActorFrame.Step:frozenTradeAction??host.ownerBenefitAction??(Moment==CareerMoment.FieldResolved&&host.fieldDelivery!=null?host.fieldDelivery.Action+"/"+host.fieldDelivery.Step:
                     Moment==CareerMoment.HandEntered?host.handAction??"":
                     Moment==CareerMoment.RoundStarted||Moment==CareerMoment.RoundDrawn||Moment==CareerMoment.RoundEnded?
                         Battle.InstanceId+"/"+Player.Id+"/"+Moment+"/"+host.TurnNumber(Battle):
@@ -73,11 +74,22 @@ namespace Aura.Core.Combat.Careers
             }
             public BattleFieldSnapshot SharedField {get{CheckRead();return host.ReadField(source,Battle).Value;}}
             public FieldApplication? FieldApplication {get{CheckRead();return Moment==CareerMoment.FieldResolved?(ActorFrame?.Field??host.fieldDelivery):null;}}
-            public string? OriginalCard {get{CheckRead();return frozenTradePhysical??(host.cards.Source as NativeCombatCards)?.PhysicalSource(executor);}}
+            public string? OriginalCard {get{CheckRead();return ActorFrame!=null?ActorFrame.Physical:frozenTradePhysical??(host.cards.Source as NativeCombatCards)?.PhysicalSource(executor);}}
             public void ChooseOneHand(string title,Action<ICareerWorldTurn,CombatCardView,CardCostQuote> selected)
             {
                 Check();if(selected==null||string.IsNullOrWhiteSpace(title))throw new ArgumentException("Missing hand choice.");
                 var battle=Battle;var player=Player;var room=host.network.CurrentMembership.RoomId;string? exclude=OriginalCard;
+                if(ActorFrame!=null)
+                {
+                    bool Eligible(CombatCardView card)=>card.Zone==CardZone.Hand&&card.InstanceId!=exclude&&!card.Tags.Contains("Froze");
+                    ChooseCards(new CardSelectionRequest(title,1,1),Eligible,(_,result)=>
+                    {
+                        if(result.Selected.Count!=1||!ActorFrame.Live())return;
+                        var current=Cards().SingleOrDefault(c=>c.InstanceId==result.Selected[0].InstanceId&&Eligible(c));
+                        if(current!=null)selected(this,current,GetPrice(current.InstanceId));
+                    });
+                    return;
+                }
                 bool Live()=>OriginalBoard(battle,player,room);
                 var row=new WaitingHandChoice{Scope=battle,Player=player,Live=Live};
                 row.Start=()=>
@@ -119,12 +131,14 @@ namespace Aura.Core.Combat.Careers
                     !host.cards.Source!.CanGenerate(ownDefinition))throw new InvalidOperationException("The original declared effect card is unavailable.");
                 if(new DataConfig(ownDefinition,DataType.Card).scriptExecutor is not ScriptExecutor original)throw new InvalidOperationException("The original native card executor is unavailable.");
                 original.Self=executor.Self;original.Target=executor.Target;
-                var next=new Turn(host,active,original,Moment,Definition,Debit,CardTags,source,originalWindow);
+                var next=new Turn(host,active,original,Moment,Definition,Debit,CardTags,source,originalWindow)
+                    {ActorFrame=ActorFrame,OriginalFieldTargets=OriginalFieldTargets};
                 try{effect(next);}finally{next.Closed=true;}
             }
             public void AdjustBattleEnergyMaximum(int amount)
             {
-                Check();var body=FightPlayer.Instance;if(amount<=0||body==null||!ReferenceEquals(body.Status,executor.Self))return;
+                Check();if(ActorFrame!=null){if(amount>0)ActorFrame.AddMaximumEnergy!(amount);return;}
+                var body=FightPlayer.Instance;if(amount<=0||body==null||!ReferenceEquals(body.Status,executor.Self))return;
                 var key=(Battle,source);bool had=host.extraPower.TryGetValue(key,out var previous);
                 int before=body.MaxPowerCount;
                 body.MaxPowerCount=(int)Math.Min(int.MaxValue,(long)before+amount);
@@ -134,7 +148,13 @@ namespace Aura.Core.Combat.Careers
             }
             public void IncreaseAdventureHealth(int amount,string step="health")
             {
-                Check();var role=RoleTable.Instance;string origin=OriginalAction;
+                Check();
+                if(ActorFrame!=null)
+                {
+                    if(amount>0)ActorFrame.Actor.MaxHp=(int)Math.Min(int.MaxValue,(long)ActorFrame.Actor.MaxHp+amount);
+                    return;
+                }
+                var role=RoleTable.Instance;string origin=OriginalAction;
                 if(amount<=0||!ValidId(step)||role==null||role.Id!=Player.Id||origin.Length==0||!ReferenceEquals(FightPlayer.Instance?.Status,executor.Self))
                     throw new InvalidOperationException("The original player's adventure, health or effect is unavailable.");
                 string key="Aura.Career.Health/"+AtomicFileStore.Key(JsonConvert.SerializeObject(new[]{Player.Id,source.Provider.Value,active.Rule.Spec.Career,origin,Definition,step}));

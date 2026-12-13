@@ -13,9 +13,9 @@ internal sealed partial class CompanionProjectionService
 {
     // These are the complete career programs in game build 25641160. Each initializes this
     // slot unconditionally and has exactly one writer during play, its original StartRound.
-    private static string? VerifiedClockCard(RoleTable owner)
+    private static string? VerifiedClockCard(string careerId)
     {
-        var career = owner.Career?.data;
+        var career = GameConfigManager.Instance.GetOne(DataType.Career,careerId);
         if (career == null || !career.TryGetValue("Id", out var id) || !career.TryGetValue("SkillScript", out var program)) return null;
         var (card, digest) = id switch
         {

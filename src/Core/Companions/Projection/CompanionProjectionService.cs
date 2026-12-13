@@ -25,12 +25,13 @@ namespace Aura.Core.Companions
         private readonly Dictionary<(ScopeRef Battle,string Id,long Generation),CompanionProjection> known=new Dictionary<(ScopeRef,string,long),CompanionProjection>();
         private readonly Dictionary<(ScopeRef Battle,OperationId Operation),CompanionProjection> created=new Dictionary<(ScopeRef,OperationId),CompanionProjection>();
         private ICompanionHost? native;
+        internal readonly Aura.Core.Combat.AutoStrategies Strategies=new();
 
         internal CompanionProjectionService(ScopeCatalog scopes,OperationCoordinator operations,Func<ScopeRef,Result<CombatSnapshot>> snapshot,ICompanionHost? native=null)
         {this.scopes=scopes;this.operations=operations;this.snapshot=snapshot;this.native=native;scopes.Released+=CloseScope;}
-        internal void AttachNative()=>native??=new NativeCompanions(this,ObserveOwner);
+        internal void AttachNative(){native??=new NativeCompanions(this,ObserveOwner);EntryCardScript.Current=this;}
         internal ICompanionProjectionApi Bind(SessionAccess access)=>new Api(this,access);
-        internal void Close(){scopes.Released-=CloseScope;CloseDevelopment();(native as IDisposable)?.Dispose();known.Clear();created.Clear();native=null;}
+        internal void Close(){if(ReferenceEquals(EntryCardScript.Current,this))EntryCardScript.Current=null;scopes.Released-=CloseScope;CloseDevelopment();(native as IDisposable)?.Dispose();known.Clear();created.Clear();native=null;}
         private void ObserveOwner(string id,string definition,string owner)
         {
             var battles=scopes.OfKind(ScopeKind.Battle);

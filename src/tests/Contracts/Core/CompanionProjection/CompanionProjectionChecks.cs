@@ -25,6 +25,7 @@ namespace Aura.Stage08.Tests
         private static void Check(bool value,string reason){if(!value)throw new Exception(reason);}
         internal static void Run(string root)
         {
+            SeatCardChecks.Run();
             var scopes=new ScopeCatalog("projection",1,Console.WriteLine);
             var parent=scopes.Open(ScopeKind.Adventure,scopes.Root,OwnerRef.System,"run");
             var battle=scopes.Open(ScopeKind.Battle,parent,OwnerRef.System,"fight");

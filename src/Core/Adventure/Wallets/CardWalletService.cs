@@ -90,7 +90,10 @@ namespace Aura.Core.Adventure.Wallets
         }
         private static string Signature(Declaration r)=>WalletOrder.Hash(new[]{r.Provider,r.Spec.LocalId,r.Spec.NativeCard,r.Spec.Version,
             r.Spec.Gold.ToString(System.Globalization.CultureInfo.InvariantCulture),r.Spec.Truth.ToString(System.Globalization.CultureInfo.InvariantCulture)});
-        private string[] CaptureTerms(string card)=>declarations.Values.Where(r=>r.Spec.NativeCard==card&&r.Holders.Any(h=>h.IsActive)).Select(Signature).OrderBy(s=>s,StringComparer.Ordinal).ToArray();
+        private IEnumerable<Declaration> LiveTerms(string card)=>declarations.Values.Where(r=>r.Spec.NativeCard==card&&r.Holders.Any(h=>h.IsActive));
+        private string[] CaptureTerms(string card)=>LiveTerms(card).Select(Signature).OrderBy(s=>s,StringComparer.Ordinal).ToArray();
+        internal (int Gold,int Truth)[] SeatTerms(string card)=>LiveTerms(card).OrderBy(r=>r.Provider,StringComparer.Ordinal)
+            .ThenBy(r=>r.Spec.LocalId,StringComparer.Ordinal).Select(r=>(r.Spec.Gold,r.Spec.Truth)).ToArray();
         private void KeepRule(Declaration r){foreach(var battle in scopes.OfKind(ScopeKind.Battle))pastRules[(battle,Signature(r))]=r;}
         private void Paid(ScopeRef battle,PublicCardPlay play)
         {

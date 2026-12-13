@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Aura.Core.Api.Hosting;
+using Aura.Core.Api.GUI;
 using Aura.Core.Api.Networking;
 using Aura.Core.Api.Operations;
 using Aura.Core.Api.Registration;
@@ -71,6 +72,10 @@ namespace Aura.Core.Api.Adventure.Modes
             return copy;
         }
         public int MenuOrder {get;private set;}=100;
+        public GuiText? MenuTitle {get;private set;}
+        public GuiText? MenuDescription {get;private set;}
+        public ModeSpec WithMenuText(GuiText title,GuiText description)
+        {var copy=(ModeSpec)MemberwiseClone();copy.MenuTitle=title;copy.MenuDescription=description;return copy;}
         public ModeSpec WithMenuOrder(int order)
         {var copy=(ModeSpec)MemberwiseClone();copy.MenuOrder=order;return copy;}
         public OpeningPreparation? Preparation { get; private set; }
@@ -85,8 +90,10 @@ namespace Aura.Core.Api.Adventure.Modes
         [RegistrationConstructor]
         private ModeSpec(string localId,string title,string baseMode,IEnumerable<ModeSectionSpec> sections,
             IEnumerable<StartField>? startFields,ModeRoute? route,OpeningPreparation? preparation,ModeBattleRules? battleRules,
-            ModeExpedition? expedition,int? menuOrder=null,LegacyModeSave? legacySave=null,IEnumerable<string>? mapFeatures=null,string? evacuationIcon=null) : this(localId,title,baseMode,sections,startFields,route)
+            ModeExpedition? expedition,int? menuOrder=null,LegacyModeSave? legacySave=null,IEnumerable<string>? mapFeatures=null,string? evacuationIcon=null,
+            GuiText? menuTitle=null,GuiText? menuDescription=null) : this(localId,title,baseMode,sections,startFields,route)
         {Preparation=preparation;BattleRules=battleRules;Expedition=expedition;MenuOrder=menuOrder??100;LegacySave=legacySave;
+         MenuTitle=menuTitle;MenuDescription=menuDescription;
          MapFeatures=Array.AsReadOnly((mapFeatures??Array.Empty<string>()).ToArray());EvacuationIcon=evacuationIcon??"";}
     }
     public sealed partial class ModePlan

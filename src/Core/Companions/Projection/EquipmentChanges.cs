@@ -12,7 +12,7 @@ internal sealed partial class CompanionProjectionService
     private sealed partial class DevelopmentApi:IEquipmentChangeApi
     {
         public Result<CompanionLoadout> PreviewUnequipped(string collection,string deployment,string individual)=>Read(collection,d=>{
-            var copy=new CaptureCollectionFile.Development((JObject)d.Body.DeepClone(),d.Revision);
+            var copy=new CompanionCollectionFile.Development((JObject)d.Body.DeepClone(),d.Revision);
             var body=copy.Settled(individual);
             if(!body.IsSuccess)return Result<CompanionLoadout>.Failure(body.Error);
             body.Value["equipment"]=new JObject();
@@ -24,10 +24,10 @@ internal sealed partial class CompanionProjectionService
             if(!Named(collection)||!Named(deployment)||!Named(individual)||!Named(item))
                 return Fail<EquipmentChange>(CoreErrorCode.InvalidInput,"请选择有效的个体和装备。");
             return Read(collection,d=>ChangeGear(collection,deployment,individual,item,swap,
-                new CaptureCollectionFile.Development((JObject)d.Body.DeepClone(),d.Revision)));
+                new CompanionCollectionFile.Development((JObject)d.Body.DeepClone(),d.Revision)));
         }
 
-        private Result<EquipmentChange> ChangeGear(string collection,string deployment,string target,string item,bool swap,CaptureCollectionFile.Development d)
+        private Result<EquipmentChange> ChangeGear(string collection,string deployment,string target,string item,bool swap,CompanionCollectionFile.Development d)
         {
             Result<EquipmentChange> Invalid(string reason)=>Fail<EquipmentChange>(CoreErrorCode.Conflict,reason);
             if(d.Items[item] is not JObject piece)return Invalid("原装备已不在仓库中。");

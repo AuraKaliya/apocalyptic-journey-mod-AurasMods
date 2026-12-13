@@ -37,8 +37,8 @@ namespace Aura.Core.Hosting.Modules
             var modRoot = Directory.GetParent(Path.GetFullPath(successfulRoots[0])) ?? throw new InvalidDataException("Missing package parent.");
             bool isPlayer = modRoot.Name.Equals("Mods", StringComparison.OrdinalIgnoreCase) && modRoot.Parent != null &&
                 Directory.Exists(Path.Combine(modRoot.Parent.FullName, "Managed"));
-            // Games store user data independently of published packages. A standalone host uses its own fixture directory.
-            string dataRoot = Path.GetFullPath(Path.Combine(isPlayer ? UnityEngine.Application.persistentDataPath : modRoot.FullName, "ModData"));
+            string dataRoot = DataDirectory(modRoot,isPlayer);
+            Directory.CreateDirectory(dataRoot);
             var diagnostics=new RuntimeDiagnostics(dataRoot,RuntimeId,Generation,log,echoEvents:!isPlayer);
             try
             {
@@ -48,7 +48,7 @@ namespace Aura.Core.Hosting.Modules
             }
             catch { diagnostics.Close(); throw; }
             log=diagnostics.Write;
-            if (isPlayer) native = NativeScopeHooks.Prepare(services);
+            if (isPlayer) { native = NativeScopeHooks.Prepare(services); FrameWork.Start(log); }
             Version api = PackageManifest.NormalizeVersion(typeof(ICoreModule).Assembly.GetName().Version!);
             Version core = PackageManifest.NormalizeVersion(typeof(RuntimeHost).Assembly.GetName().Version!);
             var packages = new List<PackageManifest>();
@@ -95,7 +95,9 @@ namespace Aura.Core.Hosting.Modules
                     services.Diagnostics.Installed(installed.Id,installed.Enabled);
                 services.Diagnostics.InventoryReady();
             }
+            double modulesStart=elapsed.Elapsed.TotalMilliseconds;
             StartInDependencyOrder(declarations, log);
+            double modulesEnd=elapsed.Elapsed.TotalMilliseconds;
             if (active.Count != 0) native?.Attach();
             if (isPlayer && active.Count != 0)
             {
@@ -119,11 +121,20 @@ namespace Aura.Core.Hosting.Modules
                 views = UnityViewHost.Attach(services.Scopes,services.Views,services.Choices,services.Content.ResolveFile,
                     () => services.Content.ResourceRevision.Value,log,services.Content.ReadLibrarySearch,services.Content.ReadArchiveAsset,
                     services.MediaSignals.GuiEntryArtwork,()=>services.MediaSignals.GuiIconRevision);
+            if(isPlayer&&active.Count!=0)NativeScopeHooks.InstallTimings();
             Diag.For(log, "runtime.activated")?.Write(
                 ("core", core), ("api", api), ("activeModules", active.Count),
                 ("hostRoots", successfulRoots.Length));
+            Diag.For(log,"startup.phases")?.Write(("prepareMs",modulesStart),("modulesMs",modulesEnd-modulesStart),
+                ("nativeMs",elapsed.Elapsed.TotalMilliseconds-modulesEnd));
             services.Diagnostics.Started(packages.Select(p=>p.Id),active.Count,elapsed.Elapsed.TotalMilliseconds);
         }
+
+        // A game instance has a single writable root next to Mods. Test
+        // hosts remain self-contained, even when launched from another cwd.
+        internal static string DataDirectory(DirectoryInfo mods,bool player) => player
+            ? Path.GetFullPath(Path.Combine(mods.Parent!.FullName,"ModsData","AuraCore"))
+            : Path.GetFullPath(Path.Combine(mods.FullName,"ModData"));
 
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
         private void ObserveGamePackages(string modsRoot) =>
@@ -228,6 +239,7 @@ namespace Aura.Core.Hosting.Modules
         internal void Stop(Action<string> log)
         {
             if(services!=null)log=services.Diagnostics.Write;
+            if(native!=null) FrameWork.Stop();
             native?.Detach();
             views?.Detach();
             foreach (var item in active) item.Session.Close();

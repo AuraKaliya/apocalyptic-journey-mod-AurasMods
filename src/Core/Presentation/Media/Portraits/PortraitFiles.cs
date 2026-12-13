@@ -128,12 +128,12 @@ internal sealed partial class MediaService
         {
             if (unavailable != null) return Task.FromException<Dictionary<string, byte[]>>(unavailable);
             // Do not open paths supplied by a model. Resolve only captured, pinned sidecars.
-            return Task.Run(() =>
+            return Aura.Core.Hosting.FrameWork.Read(token =>
             {
                 var result = new Dictionary<string, byte[]>(StringComparer.Ordinal);
                 foreach (var file in files)
                 {
-                    cancel.ThrowIfCancellationRequested();
+                    token.ThrowIfCancellationRequested();
                     result.Add(file.Key, file.Value());
                 }
                 return result;

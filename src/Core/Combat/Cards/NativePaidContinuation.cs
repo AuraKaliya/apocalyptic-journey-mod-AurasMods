@@ -124,10 +124,12 @@ internal sealed partial class NativeCombatCards
     internal void CheckPaidContinuation()
     {
         if(heldPlay is { Returned:true } hold && !hold.Live(this))CompletePaid(hold,false);
+        ContinuePersonalEnd();
     }
 
     private void AbandonPaidContinuation()
     {
+        closingTurn=null;
         if(heldPlay is not {} hold)return;
         heldPlay=null;hold.Closed=true;
         // The scope is shutting down. Its original views and operation are owned by the closing battle.

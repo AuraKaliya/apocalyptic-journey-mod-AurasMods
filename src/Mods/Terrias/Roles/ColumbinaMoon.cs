@@ -34,7 +34,8 @@ internal static partial class ColumbinaMoon
             {var table=content.Value.GetCardTable(new ContentQuery(runtime,ContentKind.Card));if(table.IsSuccess&&table.Value.Rows.Count==0)break;}
             return Result<Unit>.Failure(registered.Error);
         }
-        var rule=career.Value.Register(new CareerRule(Career,"2",new[]{Tide,Home},Deck.Select(x=>Row+x),Statuses.Select(x=>Row+x),Array.Empty<string>()),Act);
+        var rule=career.Value.Register(new CareerRule(Career,"2",new[]{Tide,Home},Deck.Select(x=>Row+x),Statuses.Select(x=>Row+x),Array.Empty<string>())
+            .WithSeatHandEntry().WithAutomaticTurns(Act).WithOtherHandCard(Row+"moon_offering"),Act);
         if(!rule.IsSuccess)return Result<Unit>.Failure(rule.Error);
         var wallet=session.GetService<ICardWalletRewardApi>();
         if(!wallet.IsSuccess)return Result<Unit>.Failure(wallet.Error);
@@ -81,7 +82,7 @@ internal static partial class ColumbinaMoon
                 if(t.Definition==Home)t.SetCooldown(Home,7);
                 break;
             case CareerMoment.CardPrepared:
-                if(t.Definition==Row+"moon_offering")t.SetUsable(t.Cards().Any(c=>c.Zone==CardZone.Hand&&c.InstanceId!=t.OriginalCard));
+                if(t.Definition==Row+"moon_offering")t.SetUsable(t.Cards().Any(c=>c.Zone==CardZone.Hand&&c.InstanceId!=t.OriginalCard&&!c.Tags.Contains("Froze")));
                 break;
             case CareerMoment.ActionStarted:
                 if(t.Definition==Row+"moon_homecoming_night"&&t.PlayId!=null)t.SetBattleValue("Chronicles/"+t.PlayId,ChronicleMask(t));break;

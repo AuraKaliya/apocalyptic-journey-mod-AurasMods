@@ -64,13 +64,14 @@ internal sealed partial class LoneerMorning
             {var table=content.Value.GetCardTable(new ContentQuery(runtime,ContentKind.Card));if(table.IsSuccess&&table.Value.Rows.Count==0)break;}
             return Result<Unit>.Failure(item.Error);
         }
-        var decl=new CareerRule(Career,"1",new[]{Prayer},allCards.Select(x=>Row+x),States.Append("star_clay_doll_trait").Select(x=>Row+x),new[]{Clock},Array.Empty<string>())
-            .WithEquipment(Blessings.Concat(Relics).Select(x=>Row+x))
-            .WithPaymentConfirmed().WithBeforeCardEffects(Pouch).WithStackCycle(Light,30)
-            .WithProjectionCards(new[]{Row+"omen_transfer"},ProjectedMorning,CareerTargets.Self,CareerTargets.Selected);
         var familiar=session.GetService<IFamiliarTrainingApi>();if(!familiar.IsSuccess)return Result<Unit>.Failure(familiar.Error);
         var presentation=session.GetService<IPresentationApi>();
-        var registered=sdk.Value.Register(decl,new LoneerMorning(familiar.Value,presentation.IsSuccess?presentation.Value as ICombatNotationApi:null,session,feature).Callback);if(!registered.IsSuccess)return Result<Unit>.Failure(registered.Error);
+        var owner=new LoneerMorning(familiar.Value,presentation.IsSuccess?presentation.Value as ICombatNotationApi:null,session,feature);
+        var decl=new CareerRule(Career,"1",new[]{Prayer},allCards.Select(x=>Row+x),States.Append("star_clay_doll_trait").Select(x=>Row+x),new[]{Clock},Array.Empty<string>())
+            .WithEquipment(Blessings.Concat(Relics).Select(x=>Row+x))
+            .WithPaymentConfirmed().WithCardUseAccepted().WithStackCycle(Light,30)
+            .WithAutomaticTurns(owner.AutomaticTurn);
+        var registered=sdk.Value.Register(decl,owner.Callback);if(!registered.IsSuccess)return Result<Unit>.Failure(registered.Error);
         var board=session.GetService<ICareerBoardApi>();if(!board.IsSuccess)return Result<Unit>.Failure(board.Error);
         var party=board.Value.RegisterPartyCards(Career,"1",allCards.Select(x=>Row+x).ToArray(),PartyScore,Score);
         return party;
@@ -82,6 +83,32 @@ internal sealed partial class LoneerMorning
     }
     private static string Short(string id)=>id.StartsWith(Row,StringComparison.Ordinal)?id.Substring(Row.Length):id;
     private static string Pick(ICareerBoardTurn t,string channel,IEnumerable<string> choices)=>t.DrawRandom(channel,choices.Distinct(StringComparer.Ordinal).Select(s=>new RandomCandidate(s)).ToArray());
+    private void AutomaticTurn(ICareerBoardTurn turn)
+    {
+        if(turn.Moment==CareerMoment.Card){Play(turn,true);return;}
+        if(turn.Moment==CareerMoment.CardPrepared){Callback(turn);return;}
+        if(turn.Moment==CareerMoment.Skill&&turn.Definition==Prayer)UsePrayer(turn);
+        if(turn.Moment is CareerMoment.RoundStarted or CareerMoment.RoundDrawn or CareerMoment.RoundEnded or CareerMoment.Initialized or CareerMoment.FormFirstEntered or
+            CareerMoment.BuffChanged or CareerMoment.BuffApplied or CareerMoment.BuffCleared or CareerMoment.ActionStarted or CareerMoment.ActionResolved)Callback(turn);
+        if(turn.Moment==CareerMoment.StackGained&&turn.Definition==Light&&turn is ICareerStackGainTurn {StackGain:{} gain})
+        {
+            int blessings=(int)(gain.Total/10-gain.Before/10);
+            if(blessings>0)turn.AddBuff(Bless,blessings);
+            for(int i=0;i<gain.Cycles;i++)turn.Give(NoteCard('C'));
+        }
+        if(turn.Moment==CareerMoment.PaymentConfirmed)Paid(turn);
+        if(turn.Moment==CareerMoment.CardUseAccepted)Accepted(turn);
+    }
+    private void Accepted(ICareerBoardTurn turn)
+    {
+        if(turn.ReadText("Bless/"+turn.PlayId)=="1")
+        {
+            turn.WriteText("Bless/"+turn.PlayId,"");
+            turn.Give(NoteCard(Pick(turn,"Overture",new[]{"S","U","T"})[0]));
+        }
+        if(turn.CardTags.Contains(Seal)&&turn.Debit>0)turn.AddBuff(Bless,turn.Debit);
+        if(turn.HasBuff(Pouch))DrawCareerStone(turn);
+    }
     private void Callback(ICareerTurn raw)
     {
         if(raw is not ICareerBoardTurn t)return;
@@ -132,14 +159,10 @@ internal sealed partial class LoneerMorning
                 if(t.Definition==Prayer&&t.HasCareer)UsePrayer(t);
                 break;
             case CareerMoment.PaymentConfirmed:Paid(t);break;
-            case CareerMoment.BeforeCardEffects:
-                if(t.HasBuff(Pouch))DrawCareerStone(t);
-                break;
+            case CareerMoment.CardUseAccepted:Accepted(t);break;
             case CareerMoment.Card:Play(t);break;
             case CareerMoment.ActionStarted:EquipmentAction(t);break;
             case CareerMoment.ActionResolved:
-                if(t.ReadText("Bless/"+t.PlayId)=="1"){t.WriteText("Bless/"+t.PlayId,"");t.Give(NoteCard(Pick(t,"Overture",new[]{"S","U","T"})[0]));}
-                if(t.CardTags.Contains(Seal)&&t.Debit>0)t.AddBuff(Bless,t.Debit);
                 if(t.Debit==1)t.SetBattleValue("OneCost",t.ReadBattleValue("OneCost")+1);
                 if(IsOverture(t.Definition)&&t.Buff(Stage)>0)t.Draw(t.Buff(Stage));
                 if(t.HasBuff(RelicPouch))DrawRelicStone(t);

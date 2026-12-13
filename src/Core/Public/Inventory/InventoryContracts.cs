@@ -95,15 +95,23 @@ namespace Aura.Core.Api.Inventory
         { Operation = operation; Beneficiary = beneficiary; Changes = Array.AsReadOnly(changes.ToArray()); }
     }
 
-    /// <summary>Opens the local native vault from the original adventure map bar. Reading and actual transfers use IInventoryApi.</summary>
     /// <summary>Read-only explanation for the map shortcut. Opening always rechecks the live role.</summary>
     public interface IMapVaultAvailability
     {
         string MapVaultDisabledReason(ScopeRef adventure);
     }
+    /// <summary>Opens the local native vault from the original adventure map bar. Reading and actual transfers use IInventoryApi.</summary>
     public interface IMapVaultApi
     {
         Result<Unit> OpenMapVault(ScopeRef adventure);
+    }
+
+    /// <summary>Optional on IInventoryApi. After a native local bite, return the maximum
+    /// number of additional portions to eat in this rest, or zero to leave them untouched.
+    /// The provider's policy is rechecked before each slice. Shared stock has its own authority.</summary>
+    public interface ILocalMealBatchApi
+    {
+        Result<IDisposable> RegisterLocalMealBatch(Func<ScopeRef,int> remainingLimit);
     }
 
     public interface IInventoryApi

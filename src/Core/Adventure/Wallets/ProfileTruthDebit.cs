@@ -20,7 +20,7 @@ internal readonly struct ProfileTruthDebit
         return p.Length==3&&int.TryParse(p[0],NumberStyles.None,CultureInfo.InvariantCulture,out before)&&
             int.TryParse(p[1],NumberStyles.None,CultureInfo.InvariantCulture,out after)&&before>=price&&before-price==after&&p[2]==Seal(before,after);
     }
-    internal string Apply(GameRuntimeData profile,out int before,out int after,Action<string>? onSealed=null)
+    internal string Apply(GameRuntimeData profile,out int before,out int after,Action<string>? onSealed=null,Func<bool>? canStart=null)
     {
         before=after=-1;
         if(profile==null||profile.PlayerId!=person||price<0)throw new InvalidDataException("付款人与原账单不符。");
@@ -48,6 +48,8 @@ internal readonly struct ProfileTruthDebit
         }
         int balance=profile.Truth;
         if(balance<0||balance!=WalletNative.ProfileTruth(disk))throw new InvalidDataException("个人真理余额与实际存档不一致。");
+        // Only the first debit needs live merchandise. A sealed payment always resends its original receipt.
+        if(canStart!=null&&!canStart())return "";
         if(balance<price)return "";
         int remaining=balance-price;
         string stamp=balance.ToString(CultureInfo.InvariantCulture)+"/"+remaining.ToString(CultureInfo.InvariantCulture)+"/"+Seal(balance,remaining);

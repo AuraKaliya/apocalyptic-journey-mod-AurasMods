@@ -64,7 +64,7 @@ internal sealed class MarketShelf
     internal string Storage => "Aura.Market.Shelf/1/"+Key+"/"+Aura.Foundation.Storage.AtomicFileStore.Key(Player);
     internal static bool HasRelic(RoleTable role,string id)=>role.relicList.Concat(role.WithoutArmedRelicList)
         .Any(r=>r?.data!=null && MarketCatalog.Read(r.data,"Id")==id);
-    internal static MarketShelf First(MarketCatalog catalog,RoleTable role)
+    internal static MarketShelf First(MarketCatalog catalog,RoleTable role,Func<string,bool> retired)
     {
         var shelf=new MarketShelf{Save=catalog.Save,Key=catalog.Key,Player=role.Id};
         string Field(string name)=>MarketCatalog.Read(role.SpecialVarMap,catalog.Legacy+name);
@@ -93,7 +93,7 @@ internal sealed class MarketShelf
             shelf.Sold=bought.Select(value=>value=="1").ToArray();shelf.RelicUsed=Field("RelicPurchaseUsed")=="1";
             return shelf;
         }
-        shelf.Draw(catalog,role,false);
+        shelf.Draw(catalog,role,false,retired);
         if(hasLegacy)
         {
             void FirstSlot(string[] slots,string prior,string[] pool)
@@ -114,11 +114,12 @@ internal sealed class MarketShelf
         }
         return shelf;
     }
-    internal void Draw(MarketCatalog catalog,RoleTable role,bool refresh)
+    internal void Draw(MarketCatalog catalog,RoleTable role,bool refresh,Func<string,bool> retired)
     {
         if(refresh)Refreshes=checked(Refreshes+1);
         var seed=catalog.Seed+"|"+role.Id;string stream=refresh?"refresh.":"initial.";
         string[] Available(string[] pool,DataType type)=>pool.Where(id=>
+            (type!=DataType.Card || !retired(id)) &&
             GameConfigManager.Instance.GetTable(type).GetOneById(id)!=null &&
             (type!=DataType.Relic || !HasRelic(role,id))).ToArray();
         Cards=Sample(Available(catalog.Cards,DataType.Card),seed,stream+"cards",Refreshes,catalog.Slots);

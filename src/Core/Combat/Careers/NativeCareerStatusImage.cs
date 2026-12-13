@@ -18,6 +18,14 @@ internal static class NativeCareerStatusImage
     private static bool IsStateVariable(string key)=> key!="Id"&&key!="InstanceID"&&key!="stack"&&key!="BaseScript"
         &&key!="Usable"&&key!="CanSelf"&&key!="RawData"&&!key.StartsWith("DesVal",StringComparison.Ordinal)&&!key.StartsWith("__",StringComparison.Ordinal);
     public static CareerStatusImage Capture(IStatusManager owner, Func<string, string, bool> supported)
+        =>CaptureImage(owner,supported,null);
+
+    // A living seat can still own an empty counter. Ordinary status replacement continues to use
+    // zero as removal. Only the battle snapshot restores the game's explicitly persistent counters.
+    internal static bool MayKeepZero(string id)=>Get(Singleton<GameConfigManager>.Instance.GetOne(DataType.Buff,id),"CanZero")=="True";
+    internal static CareerStatusImage CaptureSeat(IStatusManager owner,Func<string,bool> variable)
+        =>CaptureImage(owner,(_,_)=>true,variable);
+    private static CareerStatusImage CaptureImage(IStatusManager owner,Func<string,string,bool> supported,Func<string,bool>? seatVariable)
     {
         if (!CanAct(owner))
             throw new InvalidOperationException("The original local player is unavailable.");
@@ -26,10 +34,11 @@ internal static class NativeCareerStatusImage
         {
             var config = item?.buffConfig;
             var type = config == null ? "" : Get(config.dataConfig.data, "Type");
-            if (config == null || !supported(config.BuffId, type) || config.Level <= 0) continue;
+            if (config == null || !supported(config.BuffId, type) ||
+                config.Level <= 0 && (seatVariable==null || config.Level!=0 || !MayKeepZero(config.BuffId))) continue;
             buffs.Add(new CareerBuffImage(config.BuffId, config.BuffName, type == "正面", config.Level, config.UpperBound,
                 config.ReducePerTurn, config.ReducePerUse, config.ReducePerAttacked,
-                config.dataConfig.Vars.Where(pair => IsStateVariable(pair.Key)).ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal)));
+                config.dataConfig.Vars.Where(pair => IsStateVariable(pair.Key)&&(seatVariable==null||seatVariable(pair.Key))).ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal)));
         }
         return new CareerStatusImage(owner.CurHp, Math.Max(0, FightPlayer.Instance.CurPowerCount),
             Math.Max(0, owner.Defend), buffs);
@@ -111,9 +120,19 @@ internal static class NativeCareerStatusImage
     [ThreadStatic] private static string? restoringBuff;
     internal static bool Restoring(IStatusManager owner, string buff) => ReferenceEquals(restoringOwner, owner) && restoringBuff == buff;
 
-    private static void ApplyBuffs(IStatusManager owner, CareerStatusImage target, Func<string, string, bool> supported)
+    internal static void RestoreSeat(IStatusManager owner,IEnumerable<CareerBuffImage> buffs)
     {
-        var ids = Capture(owner, supported).Buffs.Keys.Union(target.Buffs.Keys).OrderBy(id => id, StringComparer.Ordinal).ToArray();
+        if(owner.fatherObject is not OtherPlayer)throw new InvalidOperationException("Expected a combat teammate.");
+        ApplyBuffs(owner,new CareerStatusImage(owner.CurHp,0,owner.Defend,buffs.ToList()),(_,_)=>true,seat:true);
+    }
+
+    private static void ApplyBuffs(IStatusManager owner, CareerStatusImage target, Func<string, string, bool> supported,bool seat=false)
+    {
+        // Apply also restores a host-owned OtherPlayer. Reading its current IDs
+        // must not require the local player's hand, power, or career.
+        var current = (owner.GetBuffs() ?? Array.Empty<IBuffItem>()).Where(x => x?.buffConfig != null)
+            .Select(x => x.buffConfig).Where(b => (b.Level > 0||seat&&MayKeepZero(b.BuffId)) && supported(b.BuffId, Get(b.dataConfig.data, "Type")));
+        var ids = current.Select(b => b.BuffId).Union(target.Buffs.Keys).OrderBy(id => id, StringComparer.Ordinal).ToArray();
         foreach (var id in ids)
         {
             target.Buffs.TryGetValue(id, out var saved);
@@ -121,16 +140,16 @@ internal static class NativeCareerStatusImage
             var previousBuff = restoringBuff;
             restoringOwner = owner;
             restoringBuff = id;
-            try { SetBuff(owner, id, saved); }
+            try { SetBuff(owner, id, saved,seat); }
             finally { restoringOwner = previousOwner; restoringBuff = previousBuff; }
         }
     }
 
-    private static void SetBuff(IStatusManager owner, string id, CareerBuffImage? saved)
+    private static void SetBuff(IStatusManager owner, string id, CareerBuffImage? saved,bool seat)
     {
         var live = owner.GetBuff(id)?.buffConfig;
         var created = live == null;
-        if (saved == null || saved.Level <= 0)
+        if (saved == null || saved.Level <= 0 && !(seat&&MayKeepZero(id)))
         {
             if (live != null) owner.RemoveBuff(id);
             if (owner.GetBuff(id) != null) throw new InvalidOperationException("Buff removal failed: " + id);

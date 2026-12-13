@@ -17,6 +17,9 @@ internal static class EventCatalog
     }
     static EventCatalog()
     {
+        Define("Core.Hosting", LogCategory.Bootstrap, Severity.Info, "startup.phases");
+        Define("Core.Hosting", LogCategory.Business, Severity.Info, "screen.timing");
+        Define("Core.Hosting", LogCategory.Business, Severity.Warning, "frame.job-failed");
         Define("Core.Adventure", LogCategory.Business, Severity.Debug,
             "adventure.origin-award", "adventure.origin-role-rejected", "event.choice", "event.choice-rejected",
             "event.edit-rejected", "event.empty-cycle", "event.open", "event.team-rejected", "event.vote-rejected",
@@ -255,7 +258,7 @@ internal static class EventCatalog
         Define("Core.Inventory", LogCategory.Business, Severity.Debug,
             "inventory.item");
         Define("Core.Inventory", LogCategory.Business, Severity.Error,
-            "inventory.meal-presentation-failed");
+            "inventory.meal-presentation-failed", "inventory.meal-batch-failed");
         Define("Core.Networking", LogCategory.Network, Severity.Debug,
             "network.command.invalidated", "network.command.received", "network.command.rejected",
             "network.command.reused", "network.command.sent", "network.command.submitted", "network.command.validated",

@@ -9,6 +9,41 @@ namespace Aura.Core.Api.Combat.Careers;
 
 public sealed partial class CareerRule
 {
+    /// <summary>Bind standard battle moments on an isolated combat seat. The callback
+    /// must operate on the supplied combatant only and cannot issue adventure rewards.</summary>
+    internal Action<ICareerBoardTurn>? AutomaticTurn {get;private set;}
+    public bool HandlesSeatEntry {get;private set;}
+    /// <summary>Opt in to HandEntered on a restored teammate's subsequent acquisitions only.</summary>
+    public CareerRule WithSeatHandEntry()
+    {
+        var copy=(CareerRule)MemberwiseClone();copy.HandlesSeatEntry=true;return copy;
+    }
+    public bool SupportsAutomaticTurns=>AutomaticTurn!=null;
+    public IReadOnlyList<CareerSkillCondition> SkillConditions {get;private set;}=Array.Empty<CareerSkillCondition>();
+    public IReadOnlyList<string> RequiresOtherHandCard {get;private set;}=Array.Empty<string>();
+    /// <summary>Check the actor's actual status before offering and before submitting a skill.</summary>
+    public CareerRule WithSkillCondition(string skill,string buff,int minimum)
+    {
+        if(!Skills.Contains(skill)||!Buffs.Contains(buff)||minimum<=0||SkillConditions.Any(c=>c.Skill==skill&&c.Buff==buff))
+            throw new ArgumentException("Expected a declared skill and a positive status threshold.");
+        var copy=(CareerRule)MemberwiseClone();
+        copy.SkillConditions=Array.AsReadOnly(SkillConditions.Append(new CareerSkillCondition(skill,buff,minimum)).ToArray());
+        return copy;
+    }
+    /// <summary>The other physical card needs to be selectable, not necessarily playable.</summary>
+    public CareerRule WithOtherHandCard(string card)
+    {
+        if(!Cards.Contains(card))throw new ArgumentException("Expected a declared card.",nameof(card));
+        var copy=(CareerRule)MemberwiseClone();
+        copy.RequiresOtherHandCard=Freeze(RequiresOtherHandCard.Append(card).Distinct(StringComparer.Ordinal));
+        return copy;
+    }
+    public CareerRule WithAutomaticTurns(Action<ICareerBoardTurn> handle)
+    {
+        var copy=(CareerRule)MemberwiseClone();
+        copy.AutomaticTurn=handle??throw new ArgumentNullException(nameof(handle));
+        return copy;
+    }
     public IReadOnlyList<string> ProjectionCards {get;private set;} = Array.Empty<string>();
     public IReadOnlyList<CareerTargets> ProjectionResultTargets {get;private set;}=Array.AsReadOnly(new[]{CareerTargets.All});
     public bool ShouldSerializeProjectionResultTargets()=>ProjectionCards.Count>0;
@@ -29,6 +64,14 @@ public sealed partial class CareerRule
     }
 }
 
+public sealed class CareerSkillCondition
+{
+    public string Skill {get;}
+    public string Buff {get;}
+    public int Minimum {get;}
+    internal CareerSkillCondition(string skill,string buff,int minimum){Skill=skill;Buff=buff;Minimum=minimum;}
+}
+
 /// <summary>Card effects on the original combatant, targets and hand during this callback.</summary>
 public sealed class CareerActorCard : ICareerUnitTargets
 {
@@ -39,6 +82,8 @@ public sealed class CareerActorCard : ICareerUnitTargets
     public CareerMoment Moment => turn.Moment;
     public string Definition => turn.Definition;
     public FieldApplication? FieldApplication => (turn as ICareerWorldTurn)?.FieldApplication;
+    public bool OwnsBlessing(string id)=>((ICareerBoardTurn)turn).OwnsBlessing(id);
+    public bool GiveBlessing(string id)=>((ICareerBoardTurn)turn).GiveBlessing(id);
     public int Buff(string id, CareerTargets group = CareerTargets.Self) => turn.Buff(id, group);
     public void AddBuff(string id, int amount, CareerTargets group = CareerTargets.Self) => turn.AddBuff(id, amount, group);
     public void RemoveBuff(string id, CareerTargets group = CareerTargets.Self) => turn.RemoveBuff(id, group);

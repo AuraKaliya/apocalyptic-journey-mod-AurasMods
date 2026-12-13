@@ -11,6 +11,8 @@ namespace Aura.Core.Hosting.Modules
 {
     internal sealed class PublishedFile
     {
+        private readonly object verification = new object();
+        private (long Write,long Created)? lastVerified;
         internal string FullPath { get; }
         internal string Role { get; }
         internal long Size { get; }
@@ -18,7 +20,7 @@ namespace Aura.Core.Hosting.Modules
 
         internal PublishedFile(string fullPath, string role, long size, string digest)
         {
-            FullPath = fullPath;
+            FullPath = Path.GetFullPath(fullPath);
             Role = role;
             Size = size;
             Digest = digest;
@@ -28,6 +30,29 @@ namespace Aura.Core.Hosting.Modules
         {
             if (contents.Length != Size || !string.Equals(FileFingerprint.Sha256(contents), Digest, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("Published file size or digest differs: " + FullPath);
+        }
+
+        // Package descriptors belong to one activation. Reuse the proof for
+        // unchanged catalogue queries only. Transfers and actual byte reads
+        // still verify the exact bytes, independently of this fast path.
+        internal bool VerifySource()
+        {
+            lock(verification)
+            {
+                var info=new FileInfo(FullPath);
+                if(info.Length!=Size)throw new InvalidDataException("Published file size or digest differs: "+FullPath);
+                var stamp=(info.LastWriteTimeUtc.Ticks,info.CreationTimeUtc.Ticks);
+                if(lastVerified==stamp)return false;
+                using(var stream=File.OpenRead(FullPath))
+                {
+                    Verify(stream);
+                    info.Refresh();
+                    if(info.Length!=Size || stamp!=(info.LastWriteTimeUtc.Ticks,info.CreationTimeUtc.Ticks))
+                        throw new IOException("Published file changed while verifying: "+FullPath);
+                    lastVerified=stamp;
+                }
+                return true;
+            }
         }
     }
 
@@ -63,10 +88,11 @@ namespace Aura.Core.Hosting.Modules
         internal Version BundledApi { get; }
         internal ModuleDeclaration[] Modules { get; }
         internal string Root { get; }
+        internal string Descriptor { get; }
         internal IReadOnlyDictionary<string,PublishedFile> Files { get; }
 
         private PackageManifest(string id, Version productVersion, Version bundledCore, Version bundledApi, ModuleDeclaration[] modules,
-            string root, IReadOnlyDictionary<string,PublishedFile> files)
+            string root, IReadOnlyDictionary<string,PublishedFile> files,string descriptor)
         {
             Id = id;
             ProductVersion = productVersion;
@@ -75,13 +101,15 @@ namespace Aura.Core.Hosting.Modules
             Modules = modules;
             Root = root;
             Files = files;
+            Descriptor=descriptor;
         }
 
         internal static PackageManifest Read(string directory, Version runningApi)
         {
             var root = Path.GetFullPath(directory);
             ResolveFile(root, "ModConfig.json");
-            var json = JObject.Parse(File.ReadAllText(ResolveFile(root, "CorePackage.json")),
+            var descriptor=File.ReadAllText(ResolveFile(root,"CorePackage.json"));
+            var json = JObject.Parse(descriptor,
                 new JsonLoadSettings { DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error });
             if (json["schemaVersion"]?.Type != JTokenType.Integer || (int)json["schemaVersion"]! != 1)
                 throw new InvalidDataException("Unsupported CorePackage schemaVersion: " + json["schemaVersion"]);
@@ -114,7 +142,7 @@ namespace Aura.Core.Hosting.Modules
                 modules.Add(new ModuleDeclaration(id, localId, assembly, Text(module, "entryType"), dependencies,
                     Strings(module, "requiredCapabilities"), Strings(module, "optionalCapabilities")));
             }
-            return new PackageManifest(id, productVersion, bundledCore, bundledApi, modules.ToArray(),root,files);
+            return new PackageManifest(id, productVersion, bundledCore, bundledApi, modules.ToArray(),root,files,descriptor);
         }
 
         private static Dictionary<string, PublishedFile> ReadFiles(string root, JObject json)
@@ -135,7 +163,7 @@ namespace Aura.Core.Hosting.Modules
                 // The game rewrites Enabled and workshop fields after installation.
                 if (!path.Equals("ModConfig.json", StringComparison.OrdinalIgnoreCase))
                 {
-                    using (var contents = File.OpenRead(fullPath)) file.Verify(contents);
+                    file.VerifySource();
                 }
             }
             return files;

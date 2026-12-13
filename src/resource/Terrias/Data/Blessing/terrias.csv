@@ -17,3 +17,4 @@ sun_priest,4,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Equipment(self);,Ic
 *origin_spirit_50,0,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Equipment(self);,Mods/Terrias/ModResource/Images/Buff/Terrias/origin_core_radiance,本源超凡,,3,
 *origin_fortune_50,0,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Equipment(self);,Mods/Terrias/ModResource/Images/Buff/Terrias/origin_core_radiance,本源超凡,,3,
 *origin_perceive_50,0,,CS.Aura.Core.Combat.Careers.CareerScriptBridge.Equipment(self);,Mods/Terrias/ModResource/Images/Buff/Terrias/origin_core_radiance,本源超凡,,3,
+*spirit_partner,0,,CS.Aura.Core.Companions.EntryCardScript.Blessing(self);,Mods/Terrias/ModResource/Images/Card/MoreDimension/spirit_ball,正面,技能,3,Terrias_internal_adventure

@@ -34,14 +34,32 @@ internal sealed partial class NativeModes
     private string waitingPlayer="";
     private DateTime readyDeadline,nextReady;
     internal void CancelReady(){waitingReady=null;waitingPlayer="";}
+    internal void RecheckOwnReady(string reason)
+    {
+        if(!IsRemote||RoleTable.Instance?.IsStarted!=false||PlayerManager.Instance==null||
+            OrdinaryWindow() is not GameEntryUI ui||!World.OrdinaryPreparationActive()||StartInProgress.GetValue(ui) is true)return;
+        bool ready=SelfReady.GetValue(ui) is true;
+        if(!ready&&waitingReady==null)return;
+        CancelReady();
+        if(ready)ui.ChangeReady(false);
+        ExplainStart(reason);
+    }
+    private static readonly System.Reflection.MethodInfo ReadyDisplay=AccessTools.Method(typeof(GameEntryUI),"ApplyReadyButtonState");
+    private static void RestoreReadyDisplay(GameEntryUI ui)
+    {
+        var button=ui.transform.Find("ForeBack/Button");
+        if(button!=null)ReadyDisplay.Invoke(ui,new object[]{button,SelfReady.GetValue(ui) is true,false});
+    }
     private bool ConfigureReady(RoleTable role)
     {
         var ui=OrdinaryWindow();
-        if(ui==null||PlayerManager.Instance==null||NativePrepared.GetValue(ui) is false||ReadyInLobby(role.Id))return true;
+        if(ui==null||PlayerManager.Instance==null||NativePrepared.GetValue(ui) is false||SelfReady.GetValue(ui) is true)return true;
         var live=World.ConfigurationLobby;
         if(!live.HasValue)return ExplainStart("当前备战房间未就绪。");
         var room=live.Value;
-        var result=World.ConfigureReadyNow(room,role);
+        // A cancel is local first. Wait for the server to clear the old ready bit before
+        // attempting another submission, even when two clicks occur within one round trip.
+        var result=ReadyInLobby(role.Id)?Result<bool>.Success(false):World.ConfigureReadyNow(room,role);
         if(!result.IsSuccess){CancelReady();return ExplainStart(result.Error.Message);}
         if(result.Value){CancelReady();return true;}
         if(waitingReady!=ui){readyDeadline=DateTime.UtcNow.AddSeconds(20);nextReady=DateTime.UtcNow;waitingRoom=room;waitingPlayer=role.Id;}
@@ -64,7 +82,9 @@ internal sealed partial class NativeModes
 internal sealed partial class AdventureModeService
 {
     internal ScopeRef? ConfigurationLobby=>LiveScope(ScopeKind.Lobby);
-    private void TickConfiguredReady()=>native?.ContinueConfiguredReady();
+    internal bool OrdinaryPreparationActive()=>openingProfiles.Count!=0&&ConfigurationLobby is {} room&&OrdinaryLobby(room)&&
+        !ordinaryRoleRestored&&replicaWorld!=false;
+    private void TickConfiguredReady(){CheckChangedProfiles();native?.ContinueConfiguredReady();}
     internal Result<bool> ConfigureReadyNow(ScopeRef room,RoleTable role)
     {
         if(ordinaryPending.HasValue&&!OrdinaryReady(out var reason))

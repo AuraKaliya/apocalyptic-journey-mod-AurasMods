@@ -26,6 +26,17 @@ public static class GuiControls
         resource:"settings.category/"+icon,fraction:active?1:0);
     public static ViewComponent SettingsRow(string key,params ViewComponent[] controls)=>new(key,ComponentKind.Row,
         children:controls,resource:"settings.row");
+    public static ViewComponent SettingsToggle(string key,bool on,bool enabled=true)=>
+        new(key,ComponentKind.Button,on?"开启":"关闭",resource:on?"settings.toggle.on":"settings.toggle.off",enabled:enabled);
+    public static ViewComponent SettingsLabel(string key,string caption)
+    {
+        int split=caption.IndexOf('\n');
+        var labels=new List<ViewComponent>{new(key+"/Title",ComponentKind.Text,
+            split<0?caption:caption.Substring(0,split),resource:"settings.name")};
+        if(split>=0&&split+1<caption.Length)labels.Add(new ViewComponent(key+"/Hint",ComponentKind.Text,
+            caption.Substring(split+1),resource:"settings.hint"));
+        return new ViewComponent(key,ComponentKind.Column,caption,children:labels,resource:"settings.caption");
+    }
     public static ViewComponent Heading(string key,string text)=>new(key,ComponentKind.Text,text,resource:"settings.heading");
     public static ViewComponent Section(string key,string text)=>new(key,ComponentKind.Text,text,resource:"settings.section");
     public static ViewComponent Label(string key,string text)=>new(key,ComponentKind.Text,text);

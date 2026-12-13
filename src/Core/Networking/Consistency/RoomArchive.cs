@@ -1,6 +1,8 @@
 #nullable enable
 using System;
 using System.IO;
+using System.Collections.Generic;
+using Aura.Core.Hosting.Modules;
 using Aura.Core.Api.Content;
 using Aura.Core.Content.Catalog;
 using Aura.Core.Content.Resources;
@@ -13,6 +15,7 @@ namespace Aura.Core.Networking.Consistency
     internal sealed class RoomArchive
     {
         private readonly string cache;
+        private readonly Dictionary<string,PublishedFile> proofs=new(StringComparer.Ordinal);
         internal RoomArchive(string dataRoot){ cache=AtomicFileStore.Resolve(dataRoot,"Cache/Resources"); }
         private string Metadata(PublishedResource r)=>AtomicFileStore.Resolve(cache,"Manifests/"+AtomicFileStore.Key(r.Identity.Id+"@"+r.Identity.Version)+".json");
         private string Blob(PublishedResource r)=>AtomicFileStore.Resolve(cache,"Blobs/"+r.Identity.Sha256+Path.GetExtension(r.Descriptor.PackagePath).ToLowerInvariant());
@@ -22,8 +25,11 @@ namespace Aura.Core.Networking.Consistency
             {
                 var meta=ResourceCatalog.Decode(File.ReadAllText(Metadata(r)));
                 string path=Blob(r);
-                return meta.Identity.Equals(r.Identity) && meta.ByteLength==r.ByteLength && CatalogRules.Equal(meta.Descriptor,r.Descriptor) &&
-                    new FileInfo(path).Length==r.ByteLength && AtomicFileStore.Fingerprint(path)==r.Identity.Sha256;
+                if(!meta.Identity.Equals(r.Identity)||meta.ByteLength!=r.ByteLength||!CatalogRules.Equal(meta.Descriptor,r.Descriptor))return false;
+                if(!proofs.TryGetValue(path,out var file)||file.Size!=r.ByteLength||file.Digest!=r.Identity.Sha256)
+                    proofs[path]=file=new PublishedFile(path,"resource",r.ByteLength,r.Identity.Sha256);
+                file.VerifySource();
+                return true;
             }
             catch(Exception ex) when(Recoverable(ex)){return false;}
         }
@@ -53,6 +59,7 @@ namespace Aura.Core.Networking.Consistency
             var metadata=Metadata(r);
             if(File.Exists(metadata)) VerifyExisting(r,metadata);
             string blob=Blob(r);
+            proofs.Remove(blob);
             if(!File.Exists(blob))
             {
                 try { File.Move(staging,blob); } catch(IOException) when(File.Exists(blob)) { }

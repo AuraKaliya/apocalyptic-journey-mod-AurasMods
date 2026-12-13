@@ -21,6 +21,7 @@ namespace Aura.Stage07.Tests
         public static void Run(string root)
         {
             ModeSnapshotChecks.Run();
+            MenuPresentationChecks.Run();
             var s=new ScopeCatalog("mode-test",1,Console.WriteLine);
             var registry=new RegistrationRegistry(s.Contains,AdventureModePoints.All);var ops=new OperationCoordinator(root,Console.WriteLine);
             var a=new SessionAccess(s,"AtlasA","Provider",Console.WriteLine);var b=new SessionAccess(s,"AtlasB","RoomUI",Console.WriteLine);

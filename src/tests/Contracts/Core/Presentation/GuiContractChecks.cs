@@ -15,8 +15,26 @@ internal static class GuiContractChecks
     private static void Expect(bool ok,string reason)
     {if(!ok)throw new InvalidOperationException(reason);count++;}
     private static T Ok<T>(Result<T> r)=>r.IsSuccess?r.Value:throw new InvalidOperationException(r.Error.Message);
+    private static void CheckEnemyPortraitRead()
+    {
+        // The packaged Harmony is compiled against Mono mscorlib. Resolve its
+        // emit API in the actual test host so the test needs no second IL library.
+        const System.Reflection.BindingFlags flags=System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic;
+        var signals=typeof(Aura.Core.Presentation.Media.NativeMediaSignals);
+        var host=signals.GetMethod("EnemyInit",flags)!.Invoke(null,null);
+        var harmony=System.Reflection.Assembly.Load("0Harmony").GetType("HarmonyLib.PatchProcessor")!;
+        var read=harmony.GetMethods().First(m=>m.Name=="GetOriginalInstructions"&&m.GetParameters().Length==2&&m.GetParameters()[1].IsOut);
+        object?[] args={host,null};
+        var code=read.Invoke(null,args);
+        var isLoad=signals.GetMethod("ReadsPortrait",flags)!;
+        Func<object,int> count=body=>((System.Collections.IEnumerable)body).Cast<object>().Count(i=>(bool)isLoad.Invoke(null,new[]{i})!);
+        Expect(count(code!)==2,"Enemy portrait load pattern changed in the host");
+        var updated=signals.GetMethod("ReusePortraitRead",flags)!.Invoke(null,new[]{code,args[1]});
+        Expect(count(updated!)==0,"Enemy portrait reads were not shared");
+    }
     internal static void Run(string root)
     {
+        CheckEnemyPortraitRead();
         var w=new RoundServices("gui-api",1,root,_=>{});
         var t=w.Bind("Terrias","Archive");var a=w.Bind("AuraTools","Training");var local=w.Bind("Terrias","Second");
         try
@@ -128,11 +146,13 @@ internal static class GuiContractChecks
             var model=Ok(w.Views.Mount(homeView,w.Scopes.Root));
             Ok(w.Views.Input(model,"Setting/"+field));
             Expect(Ok(settings.GetEffectiveSetting(field,w.Scopes.Root)).EffectiveJson=="false","Standalone override missing");
-            var portal=new GuiEntry("Settings","设置",GuiArea.SettingsHome);
+            var portal=new GuiEntry("Settings","设置",GuiArea.SettingsHome)
+                .WithLocalizedTitle(new GuiText("妙妙工具","妙妙工具","AuraTools","AuraTools"));
             var hidden=Ok(reader.Register(portal,_=>Result<Unit>.Success(Unit.Value),_=>false));
             Expect(Ok(w.Views.Mount(homeView,w.Scopes.Root)).Components.ContainsKey("Setting/"+field),"Hidden provider suppressed settings");
             Ok(reader.Update(hidden,portal,_=>Result<Unit>.Success(Unit.Value)));
             Expect(home.Title=="AuraTools","Dual-provider settings were not unified");
+            Expect(home.TitleIn("zh-CN")=="妙妙工具"&&home.TitleIn("en")=="AuraTools","Settings tab must follow the active locale");
             a.Close();
             Expect(home.Title=="Terrias"&&!w.Views.Gui.Has(GuiArea.MapTopBar,"AuraTools")&&w.Views.Gui.Routes(GuiArea.MapTopBar).Count==0,"Unload did not restore standalone settings");
             Console.WriteLine("R3 GUI contracts passed: "+count);

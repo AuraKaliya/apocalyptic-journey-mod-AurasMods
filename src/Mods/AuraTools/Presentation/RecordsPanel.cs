@@ -148,7 +148,7 @@ namespace AuraTools.Presentation
             else if(historical!=null)
             {
                 foreach(var issue in historical.Issues)Label(issue);
-                if(historical.Items.Count==0)Label("未找到属于本人的 V17 旧回放。可将 .aurareplay 放入本人 ModData/ReplayImports。");
+                if(historical.Items.Count==0)Label("未找到属于本人的 V17 旧回放。可将 .aurareplay 放入本人 ModsData/AuraCore/ReplayImports。");
                 foreach(var item in historical.Items.Skip(page*PageSize).Take(PageSize))
                     Button("Legacy"+rows.Count,item.Title+"　"+item.Source+"　"+item.CreatedUtc,()=>ReadOriginal(item));
                 Pages(historical.Items.Count);Button("LegacyRefresh","重新读取旧记录",LoadHistory);

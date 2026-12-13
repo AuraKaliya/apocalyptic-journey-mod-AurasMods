@@ -22,7 +22,7 @@ internal sealed partial class LoneerMorning
         GrantOpeningBuff(turn, Clock, InitialClockCapacity, ReducedClockCap);
         ClockGranted(turn);
         GrantOpeningBuff(turn, Pouch, InitialBlackCapacity, PrayerPouchCap);
-        ChooseGuidance(turn, "选择本场指引牌");
+        QueueOpeningGuidance(turn);
     }
 
     private static void GrantOpeningBuff(ICareerBoardTurn turn, string buff, int amount, string retainedCap)
@@ -62,7 +62,7 @@ internal sealed partial class LoneerMorning
         Starlight(turn, black);
         int capacity = ((ICareerBuffLimits)turn).BuffCap(Pouch);
         if (capacity > 0) turn.SetBuffLevel(Pouch, capacity, true);
-        if (turn.HasCareer) NaturalMorning(turn);
+        if (turn.HasCareer) QueueNaturalMorning(turn);
     }
 
     private static void ReducePrayerPouch(ICareerBoardTurn turn)

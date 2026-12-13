@@ -1,0 +1,4 @@
+interface:
+  display_name: "MOD 玩法设计与专题讨论"
+  short_description: "按玩家场景还原游戏主体，厘清触发与等待，并维护 Terrias Wiki"
+  default_prompt: "用 $aura-design-gameplay 按本轮反馈整理玩法设计和待讨论的业务分支。"

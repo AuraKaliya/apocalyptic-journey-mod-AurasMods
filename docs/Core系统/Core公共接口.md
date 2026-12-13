@@ -653,7 +653,7 @@ sequenceDiagram
 
 自制卡发布成功后，Core 资源管理器登记其作品身份、发布版本、内容摘要、卡定义、效果和依赖，资源同步策略为“同步所有”。作品采用 Core 节点和已登记的具名方案，内嵌可执行脚本仍待独立的格式与权限设计。`RegisterResource` 可为其他受管资源登记“同步主机”或“同步所有”。预设采用各设置原有的确认和提交流程。换皮肤由本机保存，修改本局开放的队伍设置由主机处理，界面分别显示两组的实际结果。[类型与调用示例](#战后奖励商店与预设)
 
-**捕获成功以个人实收和主机退场共同确认。** `Companions.Capture` 对应 `ICompanionCaptureApi`。先通过 `Companions.Collection` 注册个人收藏，再用 `RegisterPolicy` 登记敌种、变体、目标收藏、概率和尝试点。`PreviewCapture(battle, qualifiedPolicy)` 返回带主机代次的 `CaptureOffer`。`RequestCapture(offer, expectedCollection, intentId, originalPlay)` 返回稳定 `CaptureId` 和初始受理票。通过 `GetCapture(captureId)` 查看原操作、所属收藏、原生目标、个体、掷骰、实际尝试成本、文件修订及退场分支。`ListCaptures()` 仅列当前玩家在该主机存档内的记录。原牌费用沿用原出牌回执。普通敌人的捕获不触发击杀收益，沿用原生续波与胜利条件。[捕获与个人收藏](伙伴投影与精灵收藏.md#core-在哪里接入)
+**捕获成功以个人实收和主机退场共同确认。** `Companions.Capture` 对应 `ICompanionCaptureApi`。先通过 `Companions.Collection` 注册个人收藏，再用 `RegisterPolicy` 登记敌种、变体、目标收藏、概率和尝试点。`PreviewCapture(battle, qualifiedPolicy)` 返回带主机代次的 `CaptureOffer`。`RequestCapture(offer, expectedCollection, intentId, originalPlay)` 返回稳定 `CaptureId` 和初始受理票。通过 `GetCapture(captureId)` 查看原操作、所属收藏、原生目标、个体、掷骰、实际尝试成本、文件修订及退场分支。`ListCaptures()` 仅列当前玩家在该主机存档内的记录。原牌费用沿用原出牌回执。`CaptureRetirementMode.Captured` 将原个体移出战斗，跳过死亡与击杀收益，沿用原生续波与胜利条件。[捕获与个人收藏](伙伴投影与精灵收藏.md#core-在哪里接入)
 
 主机保留目标后，所属玩家持久写入名额预留并重读文件，主机收到可写名额证明才固定一次骰点和尝试费用。通过检定后，玩家文件先写入 `AwaitingWorld` 个体，主机按原代次退场并重读原生存档中的操作凭据，所属文件随后转为 `Owned`。`GetCaptureEvidence` 可独立读取当前文件实值。已经封存的 `Captured` 表示原操作当时的两方实收历史。重连在同一捕获与文件步骤上恢复，未封存且缺少一方证据时显示待核对。
 
@@ -677,11 +677,13 @@ SDK 0.1.15 的能力 `Content.CareerBoard` 提供 `ICareerBoardApi`。模块可�
 
 原牌的行动完成点同时等待宿主已排入的时锁脚本和本牌追加的选牌、发牌、逐句重奏。原生出牌触发两份延迟脚本时，第一份返回只结束该步。原生脚本和业务续步都结束后，同一牌才结算一次行动后收益。[原牌完成点](../../src/Core/Combat/Cards/CardPlays.cs)
 
+只有显式依赖的后续步骤计入原操作的等待。独立监听者可共享出牌号追溯来源，拥有自己的等待和完成结果。参照[独立分支](../Core/架构/原生接入与规则调度.md)与[晨星的目标设计和现行接入差异](../Terrias内容/【Theme】晨星：众生祈愿/Core与Terrias的效果分工.md#现状与待讨论项)。
+
 主机经公共效果接口给其他玩家增加循环 BUFF 时，Core 将增量和原操作、效果步、受益人及身体身份一起送达。受益人结算阈值后回传。30 秒内无法确认时该步进入 `Uncertain` 并释放等待，后续收益停止。迟到的同单回执仅校正可证实的结果，查询原操作即可读取。[受益人配送](../../src/Core/Combat/Careers/RemoteStackGains.cs) · [原单对账](../../src/Core/Combat/Effects/OwnerStackSettlement.cs)
 
 `ICareerBoardTurn` 扩展原职业回调，可操作本人所在战斗的卡区、物理标签、报价、状态、祝福与遗物。延后选牌保留原发起模块、原玩家、战斗、选择和必要的原生目标，状态改变时给出具体拒绝。价格回调只读，分别为资格与实扣贡献固定值，保留其他来源的优先级、冲突规则和最后上下限。实际支付回调可读取本提供者胜出的费用声明。计次抽取使用已登记的随机流及操作回执。[费用与打出](../../src/Core/Public/Combat/Cards/CombatCardContracts.cs)
 
-伙伴进战快照、捕获结算、心变与百变的归属，以及召唤牌效果怎样消费退场回执，见[伙伴投影与精灵收藏](伙伴投影与精灵收藏.md)。
+伙伴进战快照、捕获结算、心变的归属及召唤牌怎样消费退场回执，见[伙伴投影与精灵收藏](伙伴投影与精灵收藏.md)。[百变](../Terrias内容/百变与战斗化身.md)属于玩家职业化身。
 
 | 公共操作 | 输入与返回 | 玩家可以依赖的结果 |
 | --- | --- | --- |
@@ -792,9 +794,9 @@ flowchart TD
 | 公共操作 | 输入 → 返回 | 失败与恢复 |
 | --- | --- | --- |
 | `CheckWorkshopUpdates(localInstalls) → UpdateCheck`、`RequestWorkshopUpdate(check, selection, consent) → Job`（拟名） | 单机按已定位的工坊条目对照远端与本机状态，逐项返回有更新、无更新或无法核实及原因。更新回应关联本次检查、玩家选择与同意。 | 查询只读。更新完成后复用作业结果查询并核对本机版本差异。分别返回磁盘版本、运行版本及受影响模块是否待重启。选择“退出游戏”结束本次启动，选择“重新检查”只重查工坊。 |
-| `GetSessionConfiguration(lobby) → Result<RoomConfiguration>`、`CompareSessionConfiguration(lobby) → Result<ConsistencyPlan>` | 快照返回成员身份、包 ID／名称／作者、版本、启停、工坊来源与 ID、可比资源指纹及其覆盖范围。包差异的 `PackageDifference.Id` 取包 ID，缺 ID 时回退名称。名称也缺失时不能据此提交。运行中 Core 的比较项没有关联包，按差异类型及 `Host`、`Local` 区分。房主自查保留待重启与缺证据项，版本和内容冲突用于比较不同成员。 | 大厅摘要可用于展示，安装计划须有可确认的房主目标。同名候选无法消歧时返回原因。本机安装路径只供定位，玩家 `ModData` 位于包清单之外。 |
+| `GetSessionConfiguration(lobby) → Result<RoomConfiguration>`、`CompareSessionConfiguration(lobby) → Result<ConsistencyPlan>` | 快照返回成员身份、包 ID／名称／作者、版本、启停、工坊来源与 ID、可比资源指纹及其覆盖范围。包差异的 `PackageDifference.Id` 取包 ID，缺 ID 时回退名称。名称也缺失时不能据此提交。运行中 Core 的比较项没有关联包，按差异类型及 `Host`、`Local` 区分。房主自查保留待重启与缺证据项，版本和内容冲突用于比较不同成员。 | 大厅摘要可用于展示，安装计划须有可确认的房主目标。同名候选无法消歧时返回原因。本机安装路径只供定位，玩家 `ModsData/AuraCore` 位于包清单之外。 |
 | `CompareCoreVersions(local, host) → Diff`、`GetReadiness(lobby) → Readiness` | 版本查询分列随包、磁盘及当前运行的 Core 和主机目标。准备查询只读宿主报告的成员、准备和开局状态。 | 文件已更新但旧程序集或数据仍在用时报告待重启。准备与重新准备由游戏驱动，查询和包作业均不发送准备命令。 |
-| `PlanPackageSync(hostSnapshot, localInstalls) → SyncPlan`、`RequestPackageSync(plan, selection, consent) → Job`、`GetJob(job) → JobState`、`CancelJob(job)` | 计划按包列出主机目标、来源、可核实的版本／摘要、需安装或替换的发布文件、待选的本机启停及手动项。各 MOD 及其随包 Core 共用此接口。按玩家选择执行，启停交由宿主管理。 | 来源不唯一、目标不可得、文件占用或部分失败时逐包返回。重试先核对实际安装，区分已写入与当前进程已生效。包作业的文件范围止于发布清单，个人 `ModData` 独立保存。 |
+| `PlanPackageSync(hostSnapshot, localInstalls) → SyncPlan`、`RequestPackageSync(plan, selection, consent) → Job`、`GetJob(job) → JobState`、`CancelJob(job)` | 计划按包列出主机目标、来源、可核实的版本／摘要、需安装或替换的发布文件、待选的本机启停及手动项。各 MOD 及其随包 Core 共用此接口。按玩家选择执行，启停交由宿主管理。 | 来源不唯一、目标不可得、文件占用或部分失败时逐包返回。重试先核对实际安装，区分已写入与当前进程已生效。包作业的文件范围止于发布清单，个人 `ModsData/AuraCore` 独立保存。 |
 | `GetHealth(scope, filter)`、`QueryDiagnostics(filter, cursor)`、`InspectView(view, scope)` | 按初始化、注册、资源解析、宿主接入、订阅及包状态查询，返回首个失败、关联操作与可观测范围；卡牌 UI 可查绑定对象、代次及源修订 | 区分未安装、未启用、来源暂缺、已拒绝和运行时错误。只读诊断按读者权限裁剪，普通日志不带私有作品内容或其他玩家隐藏的牌。 |
 
 包清单怎样取得、工坊安装会改写哪些文件、游戏何时设置准备，以及伙伴召唤和共享食物怎样共用行为回执，见[联机配置与共享数据](联机配置与共享数据.md)。
@@ -840,6 +842,24 @@ flowchart LR
     I --> A["候选评估及首个差异"]
 ```
 
+## 战斗时点、模板与自动战斗
+
+`0.1.152` 的 [CareerRule](../../src/Core/Public/Combat/Careers/CareerRules.cs) 使用 `WithCardUseAccepted()` 订阅成功使用。即使扣费为零也有此时点。按一次原行动派发，取消或拒绝没有该时点。付款、成功使用、牌面每段效果及动作返回分别保留自己的语义。独立响应等待自己的后续输入。需要原牌等待的步骤仍须显式声明依赖。
+
+[模板卡牌声明](../../src/Core/Public/Companions/Projection/CompanionBattleContracts.cs) 的 `WithRoleTitles` 规定各语言标题，`WithRoleVariants` 按职业选择提供者已登记的卡牌行。每张新牌拥有独立变量与编译函数表，类别、目标和使用、抽取、弃置函数随初始化行确定。原模板 ID 继续识别业务来源。没有对应行时沿用模板。来源换版或失效则停止本次生成。
+
+[IAutoBattleApi](../../src/Core/Public/Combat/AutoBattle.cs) 按提供者和本地 ID 注册策略。主机通过 `Select` 选择完整身份，默认使用 `Core/Heuristic`。策略读取当前行动者、合法候选和执行反馈，返回本次候选中的一个 ID。策略不得操作宿主。选用结果从下一次独立动作生效，提供者关闭后新动作回到默认策略。相同本地 ID 与委托重复注册保持原值，其他同名声明返回冲突。提供者只能注销自己的策略。
+
+| 0.1.154 接口 | 语义 |
+| --- | --- |
+| `AutoDecision.Previous` | 当前行动者本轮上一次尝试。包含候选、定义、目标、结果与原因。拒绝、正常结算、部分生效、主要效果跳过和中断分开记录。 |
+| `AutoCandidate` | 费用取本次实际扣付值。目标提供 `TargetUse`、`Friendly`、`Health`、`MaximumHealth`。同条件下已知效果跳过时可读取 `LastEffectSkipped`。 |
+| `AutoActionKind` | 选项、化身与完成多选分别用 `Option`、`FormChoice`、`FinishSelection`。完成多选保留已选项。 |
+| `ICardEffectFeedback.ReportSkippedEffect` | 职业处理器在当前牌效明确未生效时传入原因。多段按实际执行步骤汇总。提示文字独立显示，其他监听者的效果与支付记录照常保留。 |
+| [职业规则](../../src/Core/Public/Combat/Careers/CareerActorCard.cs) | `WithAutomaticTurns` 声明可在本人战斗记录上运行的职业回调。`WithSkillCondition` 添加 BUFF 最低层数。`WithOtherHandCard` 要求存在另一张可选手牌。`SeatRestored` 只重建持续效果。 |
+
+详见[动作循环与支持范围](../Core/架构/自动战斗.md)和[执行反馈](../Core/架构/自动战斗.md#执行反馈)。
+
 ## 共享场地与职业接口
 
 ### 0.1.22 的共享场地、原单位回合与个人入手
@@ -862,7 +882,7 @@ flowchart LR
 
 `ModeRoute` 的第三个参数 `ModeFinale` 声明相邻的常规首领和隐藏首领、关键卡、三段原生对白以及按局保存的计数器初值。旧版两参构造沿用已声明的原路线。操作者在敌方原行动开始时得到冻结的业务注册帧。模式提供者可向具名来源 `ModeEncounter.<提供者>.<模式本地名>` 的 `ModeEncounterPoints.Act` 提交作用于原生单位和本局计数器的变更。Core 核对单位、原操作、计数器边界以及所需卡与状态定义后执行。个人手牌的销毁由真实持有人在同一原生回合按实物身份完成。
 
-`Adventure.ModeSettlement` 提供 `IModeSettlementApi.GetSettlement(operation)`。回执包含原局、所属玩家、结局、实付基准、金币及真理的前后金额、游玩次数和处理状态。正常顺序为 `Prepared`、`AssetsSaved`、`Completed`。无法用原始凭据核实的中断进入 `NeedsReconciliation`。主机发布路线路径与对白确认，个人金额保存在玩家自己的 ModData。[终局契约](../../src/Core/Public/Adventure/Modes/ModeFinale.cs) · [原生结算记录](../../src/Core/Adventure/Modes/FinaleSettlement.cs)
+`Adventure.ModeSettlement` 提供 `IModeSettlementApi.GetSettlement(operation)`。回执包含原局、所属玩家、结局、实付基准、金币及真理的前后金额、游玩次数和处理状态。正常顺序为 `Prepared`、`AssetsSaved`、`Completed`。无法用原始凭据核实的中断进入 `NeedsReconciliation`。主机发布路线路径与对白确认，个人金额保存在玩家自己的 ModsData/AuraCore。[终局契约](../../src/Core/Public/Adventure/Modes/ModeFinale.cs) · [原生结算记录](../../src/Core/Adventure/Modes/FinaleSettlement.cs)
 
 ### Normal 模式的固定章节与敌方行动
 
@@ -898,9 +918,15 @@ Core API 0.1.25 的 `Adventure.CareerProgression` 按提供者、本地轨道 ID
 
 模式菜单、运行期派发与记录标题使用同一份模式身份。每项旧档声明可以指定自己的标记和文件名前缀。`ModePlan.IsExternal` 表示当前模式由原生或外部 MOD 接管准备与启程，房间成员读取同一判定。已标记的 Core 模式在提供者缺失时返回来源不可用，互相矛盾的证据返回归属待核实。
 
+### 随冒险恢复的内容
+
+同一内容会话的 `IAdventureContentApi.RegisterAdventureContent` 只接收本来源明确退役的卡牌和固定祝福 ID。受理中的整份角色事务完成后，Core 将退役实牌及附魔保存在原角色记录中，按身份补齐固定祝福。声明随会话释放。
+
 ## 世界推演自定义开局
 
 `IOrdinaryStartApi` 由能力 `Adventure.OrdinaryStart` 提供。`GetOwnStart` 返回普通大厅本人可用目录、已确认的方案、存档身份与修订。`Submit` 校验同一存档、槽位、本人准备状态及预期修订。房主提交直接落盘，客机取得可观察的具名动作回执，只有实际连接所属玩家可以设置自己的方案。`Observe` 通知本人投影变化。选项的空引用表示沿用原生，空列表表示显式清空；角色和使魔可独立选择随机。原方案的首次揭晓身份随原角色存档保留。
+
+`IConfiguredStartSupport.Inspect` 返回动态引用的名称、提供者、卡包与不可用原因。实际资格仍由当次目录决定。注册 `RegisterPreparation` 后，Core 在普通新角色准备时先允许个人迁移，再以只读方式取生效配置。受阻回调携带本次备战的本人例外。显式改变生效设置后，`InvalidateProfile` 请求本人重新准备，旧随机结果仍保留。
 
 `IConfiguredStartApi` 由同一会话的普通开局服务提供。`ReadCatalog()` 在局外读取本人已开放的角色、使魔、卡牌和遗物。`RegisterProfile(id, readOwnProfile)` 返回会话持有的注册句柄。准备或启程时读取启用的配置，多来源同时启用会返回冲突。`ConfiguredOpening` 提供个人配置修订、角色选择和按最终角色解析槽位的只读回调。Core 将本次选择随房间的具名指令提交，按新角色身份冻结并在原生开局完成时核对实物。所有者注销或会话结束会释放回调。Core 为新订单保存提供者、模块和配置 ID，手动订单的配置 ID 为空。只有同一注册来源可以撤回其已受理的自动订单。旧版无来源的订单按原摘要读取，关闭配置时保留。意图 ID 仅用于识别重发。[自定义开局](../AuraTools功能/业务与流程.md#自定义开局)
 
@@ -961,6 +987,8 @@ ICareerFormTurn.AvailableForms 按本地真实职业表与解锁状态返回可�
 `Rewards.CheckedCardPrizes` 提供 `ICheckedCardRewardApi`。注册和更新把原卡、阈值、遗物阶数、未获优先及具名排除固化到提供者的修订。Core 为一笔原付款使用第一个成功效果步及本人的原生检定，原冒险批准后才实际交付。可按本人冒险查询原出牌、骰点、遗物真实栏位与抽牌回执。原件矛盾时返回待核原因。[契约](../../src/Core/Public/Rewards/CheckedCardRewards.cs) · [原生流程与验收](../Terrias内容/幸运大奖B与检定奖励.md)
 
 ### 职业牌供伙伴投影执行
+
+下述接口适用于[现有伙伴载体](伙伴投影与精灵收藏.md#伙伴执行与玩家队友)。[魔女投影的队友设计](../Terrias内容/魔女投影与原生伙伴行动.md)尚未在该接口中实现，不能据此限定自动战斗的可用牌。
 
 提供者通过 `CareerRule.WithProjectionCards` 登记本职业允许投影的卡和具名版本的效果。原牌脚本通过原有 `Use`、`Prepare` 接点调用。Core 将原行动和场地结果交给 `CareerActorCard`，提供者可操作该行动体、其相对目标和当下手牌。真人牌和投影牌可共用同一份公式。本次已受理的动作按原版本完成；新的动作只采用当前有效的声明。全部等价提供者均已退出时返回原牌不可用。参见[投影流程](../Terrias内容/魔女投影与原生伙伴行动.md)。
 
@@ -1140,11 +1168,7 @@ Core 0.1.153 为本机备战界面保留一个动态模型。绑定页面、玩�
 
 ### 个人收藏的整批初始发放
 
-收藏提供者用 `ICompanionRosterBootstrapApi.Register` 声明自己的收藏、出战规则、整批版本、成长档案数、原生配置键与旧格式适配器版本。同一身份的等价声明复用。Core 在稳定的本人身份下，核对原敌、变体及提供者的出生档案后，将整批个体和发放版本写入同一份个人文件。管理前端可用 `GetStatus` 查询等待或迁入失败的原因，已有个体仍能查看和使用。玩家在原生包配置中关闭赠予后，已持有的旧个体仍可迁入。
-
-旧个人编号由原生本机及已验证的本地联机身份定位。迁入适配器可依据同一钱包的内存、磁盘扣费凭据恢复原装备。Core 保留旧原件，关联源账号与目的个人档，再核对个体、成长、默认队位、已经穿戴的装备、预设、材料和祈愿状态。本人已登记的异值与不支持的原件给出原因，原资产和原队位均保留。
-
-旧收藏适配器可通过 `RosterTransfer.PreparedDraw` 分别交付确认的仓库及尚待本人付款凭证的原抽取。Core 保存受益人、来源摘要、原十件和原保底，只有本人实时钱包和磁盘原档的同一原操作一致才补入并结清。恢复使用原件内的结果和参数。原提供者可声明撤单会清除的路径及单次递增的根修订字段。本人原件只发生这两项变化、实时和磁盘均无扣费凭据时，Core 记录撤单摘要并释放原池。
+收藏提供者用 `ICompanionRosterBootstrapApi.Register` 声明收藏、出战规则、整批版本、成长档案数、原生配置键和个体出生规则。同一身份的等价声明复用。Core 确认当前本机身份，核对原敌、变体、出生档案与剩余容量，将整批个体和发放版本写入同一份个人文件。管理界面可用 `GetStatus` 查询等待原因。关闭赠予时保留现有个体，未领过的档案可在开启后领取。接口保留已编译模块所需的构造签名，发放流程只访问当前收藏。
 
 ### 角色轨道特效
 

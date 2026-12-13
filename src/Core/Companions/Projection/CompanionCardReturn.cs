@@ -39,6 +39,8 @@ namespace Aura.Core.Companions
             var d=a.Data;if(d.Retired)return;
             a.Borrowed?.Restore(false);a.Borrowed=null;a.AppliedForm="";
             d.Retired=true;d.Exit=reason;d.ExitId=Hash(d.Token,"exit");d.Sequence++;
+            if(scopes.IsAuthority&&d.RoleMaximum>0&&reason!=CompanionExit.BattleEnded)
+                ReleaseSeatControls(battle,d.Native);
             RetireCarry(battle,d,reason);
             d.ReturnStatus=d.Return==null||d.Play.Length==0||!d.Return.Reasons.Contains(reason)?CompanionReturnStatus.Undeclared:
                 reason==CompanionExit.BattleEnded?CompanionReturnStatus.Skipped:CompanionReturnStatus.AwaitingOwner;

@@ -11,6 +11,7 @@ using Aura.Core.Api.Presentation;
 using Aura.Core.Api.Shop;
 using Aura.Core.Hosting.Modules;
 using Aura.Core.Networking.Commands;
+using Aura.Core.Presentation;
 using Aura.Foundation.Storage;
 using Data.Save;
 using Mirror;
@@ -65,7 +66,7 @@ internal sealed partial class PersonalMarketService : IDisposable
     private Visit? local,authority;
     private Offer? replica;
     private long revision;
-    private string detail="",dismissed="";
+    private string detail="",dismissed="",receiptIntent="";
     internal PersonalMarketService(ScopeCatalog scopes,NetworkActionService network,SessionAccess host,IViewApi views,IChoiceApi choices,Func<string> saveIdentity,Func<DataType,string,string> marketSource,OperationCoordinator operations,Action<string> log,string dataRoot)
     {
         this.scopes=scopes;this.network=network;this.host=host;this.views=views;this.choices=choices;this.saveIdentity=saveIdentity;this.marketSource=marketSource;this.log=log;
@@ -77,7 +78,7 @@ internal sealed partial class PersonalMarketService : IDisposable
     {
         route=new NativeMarketRoute(this);
         var registered=views.RegisterView(new ViewDefinition("PersonalMarket","1",ScopeKind.Adventure,
-            new MountSpec(ViewSurface.Overlay,new ViewRect(.12f,.09f,.88f,.91f)),capturesInput:true),Render,Click);
+            new MountSpec(ViewSurface.Overlay,ViewRect.Fill),capturesInput:true),Render,Click);
         if(!registered.IsSuccess)throw new InvalidOperationException(registered.Error.Message);
         panel=registered.Value;
     }
@@ -208,7 +209,7 @@ internal sealed partial class PersonalMarketService : IDisposable
         if(!save.GameVars.TryGetValue(probe.Storage,out var raw))
         {
             if(!create)throw new InvalidDataException("等待房主准备本人货架。");
-            var first=MarketShelf.First(catalog,role);Write(save,first.Storage,JsonConvert.SerializeObject(first));return first;
+            var first=MarketShelf.First(catalog,role,RetiredCard);Write(save,first.Storage,JsonConvert.SerializeObject(first));return first;
         }
         var shelf=JsonConvert.DeserializeObject<MarketShelf>(raw);
         if(shelf==null || shelf.Schema!=1 || shelf.Player!=role.Id || shelf.Save!=catalog.Save || shelf.Key!=catalog.Key ||
@@ -278,7 +279,7 @@ internal sealed partial class PersonalMarketService : IDisposable
         var next=NewVisit(manager,type,node);
         if(next==null){local=null;dismissed="";replica=null;Changed();return false;}
         if(Current(local) && local!.Key==next.Key && local.Level==next.Level && local.Membership==next.Membership)return true;
-        local=next;dismissed=detail="";
+        local=next;dismissed=detail=selectedSale=receiptIntent="";salePage=stockPage=0;
         curtain(()=>{
             if(!ReferenceEquals(next,local) || !Current(next))return;
             next.Map.CloseMapUI();Changed();
@@ -317,38 +318,80 @@ internal sealed partial class PersonalMarketService : IDisposable
     {
         if(local==null || !local.Scope.Equals(context.Scope) || !Current(local) || dismissed.Length>0 || choices.HasPendingInput)
             return new ViewComponent("Hidden",ComponentKind.Hidden);
-        var rows=new List<ViewComponent>();
-        void Label(string value)=>rows.Add(new ViewComponent("L"+rows.Count,ComponentKind.Text,value));
+        displayed.Clear();saleButtons.Clear();
+        var page=new MarketPage();
         try
         {
             var offer=Visible(local);
-            if(offer==null)Label("等待房主同步本人的货架。");
+            if(offer==null)page.Status="正在同步货架…";
             else
             {
-                var c=offer.Catalog;var shelf=offer.Shelf;
-                Label(Title(DataType.Map,c.Map));Label("真理 "+GameRuntimeData.Instance.Truth+"    金币 "+RoleTable.Instance.Money);
-                ShowTrades(local,offer,rows);ShowSales(local,offer,rows);
+                page.Title=Title(DataType.Map,offer.Catalog.Map);
+                page.Payment.Name="真理";page.Payment.Amount=GameRuntimeData.Instance.Truth;
+                page.Payment.Icon="Icon/UI_Icons/Native/Icon/真理之晶";page.Payment.Alternative="Icon/成就/真理之晶";
+                page.Proceeds.Name="金币";page.Proceeds.Amount=RoleTable.Instance.Money;
+                var pay=CurrentPayment(local.Player);
+                page.Busy=pay!=null&&pay.Order.State!="Observed"&&pay.Order.State!="Cancelled";
+                ShowSales(local,offer,page);
+                ShowTrades(local,offer,pay,page);
+                if(!page.Busy&&detail.Length!=0)page.Status=detail;
             }
         }
-        catch(Exception error){Label(error.GetBaseException().Message);}
-        if(detail.Length>0)Label(detail);
-        rows.Add(new ViewComponent("Leave"+local.Lease,ComponentKind.Button,"离开商店"));
-        return new ViewComponent("Market",ComponentKind.Scroll,children:rows);
+        catch(Exception error)
+        {
+            Log(error);displayed.Clear();saleButtons.Clear();
+            page=new MarketPage{Status="货架暂时不可用，请稍后再试。"};
+        }
+        if(page.Confirm==null)selectedSale="";
+        return page.Publish();
     }
     private static string Title(DataType type,string id)
     {
         if(string.IsNullOrEmpty(id))return "空";
         var row=GameConfigManager.Instance.GetTable(type).GetOneById(id);
-        if(row==null)return id+"（原件不可用）";
-        var title=row.Localize("Name");return string.IsNullOrEmpty(title)?id:title;
+        if(row==null)return "暂不可用";
+        var title=row.Localize("Name");return string.IsNullOrEmpty(title)?"未命名":title;
+    }
+    private MarketPage.Lot Lot(DataType type,string id,DataConfig? item=null)
+    {
+        var lot=new MarketPage.Lot{Name="空位"};
+        if(id.Length==0||type==DataType.Card&&RetiredCard(id))return lot;
+        var manager=GameConfigManager.Instance;
+        var row=item?.data??manager.GetTable(type).GetOneById(id);
+        if(row==null){lot.Name="已下架";return lot;}
+        lot.Name=row.Localize("Name")??"未命名";lot.Icon=MarketCatalog.Read(row,"Icon");
+        lot.Rarity=MarketCatalog.Read(row,"Rarity");lot.Cost=MarketCatalog.Read(row,"Expend");
+        // ICard.SetCardMsg executes InitScript. A price preview must never run a purchased card.
+        string localized=row.Localize("Description");
+        if(!string.IsNullOrEmpty(localized))
+        {
+            try
+            {
+                IDataConfig? data=item;
+                if(data==null&&manager.DataConfigCache.TryGetValue(id,out var cached)&&cached.Type==type&&
+                    !cached.isCompiling&&cached.data.Count==row.Count&&row.All(field=>
+                        cached.data.TryGetValue(field.Key,out var value)&&value==field.Value))data=cached;
+                lot.Description=data!=null&&row.ContainsKey("Description")?data.Description():localized.Description();
+            }
+            catch(Exception error){Log(error);lot.Description="暂时无法查看效果。";}
+        }
+        return lot;
     }
     private Result<Unit> Click(ViewContext context,ViewAction action)
     {
         if(local==null || !Current(local) || !local.Scope.Equals(context.Scope) || dismissed.Length!=0 || choices.HasPendingInput)
             return Result<Unit>.Failure(CoreErrorCode.ScopeClosed,"原玩家商店已经关闭。");
-        if(action.Key=="Leave"+local.Lease)
+        if(action.Key=="Close")
         {
+            if(selectedSale.Length>0){selectedSale="";Changed();return Result<Unit>.Success(Unit.Value);}
             dismissed=local.Node;local.Map.TryChange();Changed();return Result<Unit>.Success(Unit.Value);
+        }
+        if(selectedSale.Length>0&&!action.Key.StartsWith("SaleYes",StringComparison.Ordinal))
+            return Result<Unit>.Failure(CoreErrorCode.Conflict,"请先确认或取消当前交易。");
+        if(action.Key=="PrevStock"||action.Key=="NextStock")
+        {
+            stockPage=Math.Max(0,stockPage+(action.Key=="NextStock"?1:-1));Changed();
+            return Result<Unit>.Success(Unit.Value);
         }
         return action.Key.StartsWith("Sale",StringComparison.Ordinal)?ClickSale(local,action.Key):ClickTrade(local,action.Key);
     }

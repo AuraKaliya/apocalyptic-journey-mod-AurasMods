@@ -54,7 +54,7 @@ internal sealed class OrdinaryStartValidation
         var known=new Dictionary<StartSlot,HashSet<string>>();
         foreach(var slot in new[]{StartSlot.Career,StartSlot.Familiar,StartSlot.Deck,StartSlot.Relics})
             known[slot]=new HashSet<string>(Candidates(slot).Select(c=>c.Id),StringComparer.Ordinal);
-        bool Known(StartSlot slot,string id)=>known.TryGetValue(slot,out var ids)&&ids.Contains(id);
+        bool Known(StartSlot slot,string id)=>known.TryGetValue(slot,out var ids)&&ids.Contains(id)&&profile.Reason(slot,id,"")=="";
         void Add(StartIssueLevel level,string subject,string reason,StartSlot? slot=null,string? owner=null)=>
             issues.Add(new StartIssue(level,subject,reason,slot,owner));
 
@@ -72,7 +72,7 @@ internal sealed class OrdinaryStartValidation
                     Add(draftLevel,"随机职业","当前没有可随机的角色候选"+rejectHint+disabledNote,StartSlot.Career);
             }
             else if(!Known(StartSlot.Career,career))
-                Add(draftLevel,"角色「"+career+"」","不在当前角色候选"+rejectHint+disabledNote,StartSlot.Career);
+                Add(draftLevel,"角色「"+career+"」",profile.Reason(StartSlot.Career,career,"不在当前角色候选")+rejectHint+disabledNote,StartSlot.Career);
         }
         string familiar=profile.Familiar??"";
         if(familiar.Length>0)
@@ -83,25 +83,16 @@ internal sealed class OrdinaryStartValidation
                     Add(draftLevel,"随机使魔","当前没有可随机的使魔候选"+rejectHint+disabledNote,StartSlot.Familiar);
             }
             else if(!Known(StartSlot.Familiar,familiar))
-                Add(draftLevel,"使魔「"+familiar+"」","不在当前使魔候选"+rejectHint+disabledNote,StartSlot.Familiar);
+                Add(draftLevel,"使魔「"+familiar+"」",profile.Reason(StartSlot.Familiar,familiar,"不在当前使魔候选")+rejectHint+disabledNote,StartSlot.Familiar);
         }
 
-        // StartProfile.Resolve reads Global for a slot only when there is no per-career entry or that entry inherits it.
-        StartLoadout? FixedEntry()
-        {
-            if(!profile.PerRole||!careerKnown)return null;
-            var entries=profile.Roles;
-            if(entries==null)return null;
-            foreach(var entry in entries)
-                if(entry!=null&&string.Equals(entry.Role,career,StringComparison.Ordinal))return entry;
-            return null;
-        }
-        var fixedEntry=FixedEntry();
-        bool GlobalUsed(bool deck)
-        {
-            if(!profile.PerRole||!careerKnown)return true;
-            return fixedEntry==null||(fixedEntry.Mode(deck)??"")=="inherit";
-        }
+        // With a native or random career every currently eligible role is reachable. A
+        // role overrides only the slot it actually supplies. Dormant references stay editable.
+        var reachable=careerKnown?new HashSet<string>(new[]{career},StringComparer.Ordinal):known[StartSlot.Career];
+        if(!careerKnown&&reachable.Count==0&&profile.Enabled)
+            Add(draftLevel,"角色","当前没有可核实的备战角色",StartSlot.Career);
+        bool GlobalUsed(bool deck)=>!profile.PerRole||reachable.Any(id=>
+            profile.Roles?.FirstOrDefault(entry=>entry?.Role==id) is not {} load||load.Mode(deck)=="inherit");
 
         void Loadout(StartLoadout load,string? ownerId)
         {
@@ -131,26 +122,33 @@ internal sealed class OrdinaryStartValidation
                     Add(StartIssueLevel.Block,prefix,"清单缺失，保存后无法读取",slot,ownerId);
                     continue;
                 }
+                bool applied=global?GlobalUsed(deck):profile.PerRole&&reachable.Contains(ownerId!);
+                StartIssueLevel level=profile.Enabled&&equipment&&applied?StartIssueLevel.Block:StartIssueLevel.Warning;
                 if(global&&mode=="inherit")
                 {
                     // Global has nothing above it to inherit; treat it like an unreadable scheme for this slot.
-                    Add(StartIssueLevel.Block,prefix,"全局配置不能继承全局",slot,ownerId);
+                    Add(level,prefix,"全局配置不能继承全局",slot,ownerId);
                     continue;
                 }
-                // A per-career entry overrides Global for a slot unless it inherits; an unknown career may still land on Global.
-                bool applied=global?GlobalUsed(deck):profile.PerRole&&(!careerKnown||string.Equals(ownerId,career,StringComparison.Ordinal));
-                StartIssueLevel level=profile.Enabled&&equipment&&applied?StartIssueLevel.Block:StartIssueLevel.Warning;
                 string note=!profile.Enabled?"；当前方案未启用，启程不会使用":
                     !equipment?"；未开启开局编辑，启程不会使用":
                     global&&!applied?"；被角色配置覆盖，启程不会使用":
                     !global&&!profile.PerRole?"；按角色配置未启用，暂不生效":
                     !global&&!applied?"；当前角色不使用该条目":"";
-                if(mode!="replace")continue;
+                if(mode!="replace")
+                {
+                    foreach(var item in items.Distinct().Where(id=>!Known(slot,id)))
+                        Add(StartIssueLevel.Warning,prefix+"「"+item+"」","替换清单暂未使用，当前条目不可用",slot,ownerId);
+                    continue;
+                }
+                if(items.Count==0)Add(level,prefix,"替换清单为空，请选择明确清空、沿用备战或添加条目"+note,slot,ownerId);
+                if(!deck&&items.Distinct(StringComparer.Ordinal).Count()!=items.Count)
+                    Add(level,prefix,"同一遗物只能选择一次"+note,slot,ownerId);
                 if(items.Count>MaxItems)
                     Add(level,prefix,"已选 "+items.Count+" 项，超过 "+MaxItems+" 项上限"+note,slot,ownerId);
-                foreach(var raw in items)
+                foreach(var raw in items.Distinct())
                     if(string.IsNullOrEmpty(raw)||!Known(slot,raw))
-                        Add(level,prefix+"「"+(string.IsNullOrEmpty(raw)?"空":raw)+"」","不在当前"+kind+"候选"+note,slot,ownerId);
+                        Add(level,prefix+"「"+(string.IsNullOrEmpty(raw)?"空":raw)+"」",profile.Reason(slot,raw,"不在当前"+kind+"候选")+note,slot,ownerId);
             }
         }
         Loadout(profile.Global,null);
@@ -172,7 +170,9 @@ internal sealed class OrdinaryStartValidation
                 {
                     if(!seen.Add(owner))Add(StartIssueLevel.Block,"角色配置「"+owner+"」","重复，保存后无法读取");
                     if(!Known(StartSlot.Career,owner))
-                        Add(StartIssueLevel.Warning,"角色配置「"+owner+"」","不在当前角色候选，仅在启程匹配该角色时生效",StartSlot.Career,owner);
+                        Add(profile.Enabled&&equipment&&profile.PerRole&&reachable.Contains(owner)&&
+                            (entry.CardsMode!="inherit"||entry.RelicsMode!="inherit")?StartIssueLevel.Block:StartIssueLevel.Warning,
+                            "角色配置「"+owner+"」",profile.Reason(StartSlot.Career,owner,"该角色当前不可选，配置将保留"),StartSlot.Career,owner);
                 }
                 Loadout(entry,owner);
             }
@@ -185,7 +185,7 @@ internal sealed class OrdinaryStartValidation
         var blocks=Issues.Where(i=>i.Level==StartIssueLevel.Block).ToArray();
         var warnings=Issues.Where(i=>i.Level==StartIssueLevel.Warning).ToArray();
         var parts=new List<string>();
-        if(blocks.Length>0)parts.Add("暂不能启程："+Summarize(blocks,4));
+        if(blocks.Length>0)parts.Add("需修正后才能使用此方案　"+Summarize(blocks,4));
         if(warnings.Length>0)parts.Add((blocks.Length>0?"另有提示：":"提示：")+Summarize(warnings,3));
         return string.Join(" ",parts);
     }

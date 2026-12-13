@@ -68,14 +68,14 @@ namespace Aura.Core.Adventure.Modes
             reason="";if(!ordinaryPending.HasValue)return true;var pending=ordinaryPending.Value;
             if(!scopes.IsLive(pending.Scope)){ordinaryPending=null;return true;}
             var result=pending.Channel.GetNetworkResult(pending.Ticket);
-            if(!result.IsSuccess){ordinaryPending=null;reason=result.Error.Message;return false;}
+            if(!result.IsSuccess){reason=result.Error.Message;return false;}
             if(result.Value.Status==OperationStatus.Committed&&ordinaryReplica?.Intent==pending.Intent){ordinaryPending=null;return true;}
             if(result.IsSuccess&&result.Value.Status!=OperationStatus.Accepted&&result.Value.Status!=OperationStatus.Committed)
-            {ordinaryPending=null;reason=result.Value.Error?.Message??"房主拒绝了普通开局选择。";return false;}
+            {attempts.Finish(pending.Automatic,result.Value.Status);ordinaryPending=null;reason=result.Value.Error?.Message??"房主拒绝了普通开局选择。";return false;}
             reason="正在等待房主确认本人的开局选择。";return false;
         }
         private void ClearOrdinaryRoom()
-        {ordinaryReceipts.Clear();ordinaryParts.Clear();ordinaryRoom="";ordinaryReplica=null;ordinaryReplicaEditable=false;replicaWorld=null;ordinaryPending=null;ordinaryRoleRestored=false;}
+        {skipOpening=null;attempts.Clear();ordinaryReceipts.Clear();ordinaryParts.Clear();ordinaryRoom="";ordinaryReplica=null;ordinaryReplicaEditable=false;replicaWorld=null;ordinaryPending=null;ordinaryRoleRestored=false;}
         internal bool OrdinaryMode(ModePlan p)=>p.Provider=="Game"&&!p.IsExternal&&p.ModeId=="Normal";
         internal bool OwnsOrdinary(ModePlan p,string player)=>OrdinaryMode(p)&&OrdinaryFor(player)!=null;
         private ModePlan WithOrdinaryOrder(ModePlan plan,OwnerRef player)

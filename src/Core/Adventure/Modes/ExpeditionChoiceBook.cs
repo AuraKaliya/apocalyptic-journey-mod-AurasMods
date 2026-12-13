@@ -58,6 +58,39 @@ namespace Aura.Core.Adventure.Modes
             }
             result.Offers=choices.ToArray();return result;
         }
+        [JsonProperty(DefaultValueHandling=DefaultValueHandling.Ignore)] public bool Reselect;
+        // Reconcile only unchanged effects before any authorization. A signed
+        // draw or checkpoint belongs to its original order, even across a package update.
+        internal bool EmptyPersonalCompletion=>SharedApplied&&!Hazard&&Accepted&&Passive==0&&
+            Members.Length==1&&Members[0]==Owner&&Proofs.Count==0&&OriginalRoles.Count==0&&
+            Approvals.Count==0&&Checkpoints.Count==0&&Missing.Count==0&&ExpectedMissing.Count==0&&
+            Effects().All(term=>term.Kind is not (ExpeditionEffect.RaisePressure or ExpeditionEffect.EvolveEnemies));
+        internal bool CanComplete(IEnumerable<string> connected)=>Accepted&&!SharedApplied&&
+            (Hazard?Members.Where(connected.Contains).All(Proofs.ContainsKey):Proofs.ContainsKey(Owner));
+        internal bool RefreshUnapproved(string source,ExpeditionOffer[] current,Func<string,bool> present)
+        {
+            if(SharedApplied&&!EmptyPersonalCompletion||Proofs.Count!=0||OriginalRoles.Count!=0||
+                Approvals.Count!=0||Checkpoints.Count!=0||Missing.Count!=0||ExpectedMissing.Count!=0)return false;
+            bool Matches(ExpeditionOffer old)
+            {
+                var match=current.SingleOrDefault(option=>option.Id==old.Id);
+                return match!=null&&match.Terms.Length==old.Terms.Length&&old.Terms.Zip(match.Terms,(a,b)=>
+                    a.Kind==b.Kind&&a.Definition==b.Definition&&a.Count==b.Count&&a.MissingPressure==b.MissingPressure&&
+                    (a.Fallbacks.SequenceEqual(b.Fallbacks)||a.Kind==ExpeditionEffect.GivePackCard&&
+                        (a.OfferedCards!=null||a.Fallbacks.Where(present).All(b.Fallbacks.Contains)))).All(v=>v);
+            }
+            if(Source!=source&&!Pool.All(Matches))return false;
+            bool exhausted=!Hazard&&Required==1&&Effects().Any(t=>t.Kind==ExpeditionEffect.GivePackCard&&t.OfferedCards!=null&&
+                t.OfferedCards.Length!=0&&t.OfferedCards.All(id=>!present(id)));
+            if(!exhausted&&Source==source&&!SharedApplied)return false;
+            SharedApplied=false;
+            if(exhausted)
+            {
+                Reselect|=Accepted;
+                Picks.Clear();Members=Array.Empty<string>();Target=Chosen="";Accepted=false;
+            }
+            Source=source;Revision=checked(Revision+1);return true;
+        }
         internal bool VisibleTo(string player)=>Hazard||Owner==player;
         internal bool CanControl(string player,string host)=>Hazard?player==host:player==Owner;
         internal ExpeditionTerm[] Effects()=>Picks.SelectMany(id=>Pool.Single(o=>o.Id==id).Terms).ToArray();
@@ -75,7 +108,7 @@ namespace Aura.Core.Adventure.Modes
             {
                 if(Picks.Count!=Required||Picks.Any(id=>!enabled(id)))return "请选择当前可用的足量选项。";
                 if(members.Length==0)return "正在等待原生房间和认证成员一致。";
-                Target=target;Members=Hazard?members:new[]{Owner};
+                Reselect=false;Target=target;Members=Hazard?members:new[]{Owner};
                 Chosen=OpeningOrder.Hash(new object[]{Id,Picks,Target,Members});Accepted=true;
             }
             else

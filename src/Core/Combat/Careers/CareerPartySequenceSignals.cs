@@ -82,6 +82,7 @@ internal sealed partial class CareerRuleService
         {
             if(!seq.BeginDraw(p.Stage))return;
             if(seq.Members.Any(m=>!AliveMember(m))){EndPartySequence(scope,seq,"逐句效果的原受益人已失效。");return;}
+            DrawPlayerSeats?.Invoke(scope,seq.Draws[p.Stage]);
             foreach(string receiver in seq.Members)
             {
                 AddTeamOrder(scope,seq.Rule,seq.View.Payer,seq.Play,seq.Step,seq.Draws[p.Stage],receiver,p.Sequence,p.Stage);

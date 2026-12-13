@@ -80,7 +80,7 @@ namespace Aura.Stage03.Tests
                 CareerPortraitChecks.Run(round);
                 CheckMorningRules();
                 MoreDimensionsChecks.Run(session,scope,tables);
-                CheckPresetModules();
+                CheckPresetModules(root);
             }
             finally{round.Stop(Write);}
         }
@@ -116,11 +116,11 @@ namespace Aura.Stage03.Tests
             Check(!Allowed(CardZone.QueuedHand,true,"Terrias_terrias_star_map"),"card queued for the hand");
             Check(!Allowed(CardZone.Generated,true,"Terrias_terrias_star_map"),"generated card");
             Check(!Allowed(CardZone.Removed,true,"Terrias_terrias_star_map"),"removed card");
-            Check(!Allowed(CardZone.DrawPile,true,"Terrias_terrias_stellar_overture_start"),"overture in the draw pile");
-            Check(!Allowed(CardZone.Discard,true,"Terrias_terrias_witch_star_score"),"witch star score in the discard pile");
-            Check(!Allowed(CardZone.DrawPile,true,"Terrias_loneer_loneer_morning_star_prayer"),"morning star prayer in the draw pile");
-            Check(!Allowed(CardZone.Discard,true,"ordinary","指引牌"),"guidance tag in the discard pile");
-            Check(!Allowed(CardZone.DrawPile,true,"ordinary","衍生牌"),"derived tag in the draw pile");
+            Check(Allowed(CardZone.DrawPile,true,"Terrias_terrias_stellar_overture_start"),"overture in the draw pile");
+            Check(Allowed(CardZone.Discard,true,"Terrias_terrias_witch_star_score"),"witch star score in the discard pile");
+            Check(Allowed(CardZone.DrawPile,true,"Terrias_loneer_loneer_morning_star_prayer"),"morning star prayer in the draw pile");
+            Check(Allowed(CardZone.Discard,true,"ordinary","指引牌"),"guidance tag in the discard pile");
+            Check(Allowed(CardZone.DrawPile,true,"ordinary","衍生牌"),"derived tag in the draw pile");
             Check(Allowed(CardZone.DrawPile,true,"Terrias_terrias_star_map","Burnout"),"unrelated tag in the draw pile");
             var duplicateA=Card(CardZone.DrawPile,true,"Terrias_terrias_star_map","copy-a");
             var duplicateB=Card(CardZone.DrawPile,false,"Terrias_terrias_star_map","copy-b");
@@ -149,10 +149,11 @@ namespace Aura.Stage03.Tests
                 }
             }
         }
-        private static void CheckPresetModules()
+        private static void CheckPresetModules(string root)
         {
             var runtime=AppDomain.CurrentDomain.GetAssemblies().Single(a=>a.GetName().Name=="AuraTools.Runtime");
             StartDraftChecks.Run(runtime);
+            StartFileChecks.Run(runtime,Path.Combine(root,"personal-start"));
             var merge=runtime.GetType("AuraTools.Presentation.PresetFiles",true)!.GetMethod("MergeSettings",BindingFlags.Static|BindingFlags.NonPublic)!;
             var original=JObject.Parse("{'presetId':'sample','other':null,'modules':[{'moduleId':'Elsewhere','payload':{'future':null,'empty':[]}},"
                 +"{'moduleId':'AuraTools.Settings','payload':{'extension':{},'settings':[]}}]}");

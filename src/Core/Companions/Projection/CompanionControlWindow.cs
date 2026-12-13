@@ -9,6 +9,49 @@ namespace Aura.Core.Companions
 {
     internal sealed partial class CompanionProjectionService
     {
+        private Actor? LiveControllerSeat(ScopeRef battle,string id)=>
+            actors.TryGetValue((battle,id),out var actor)&&actor.Data.RoleMaximum>0&&actor.Seat!=null&&
+            !actor.Data.Retired&&ReferenceEquals(actor.Seat.Status,RoleBody(id))&&actor.Seat.Status is StatusManager body&&OwnsSeat(body)
+            ?actor:null;
+
+        private bool ApplySeatControl(RoleProgramFrame frame,CompanionCardEffect rule)
+        {
+            var source=LiveControllerSeat(frame.Battle,frame.Actor.InstanceId);
+            if(source==null||source.Data.Token!=frame.Deck.Token||!ReferenceEquals(source.Seat,frame.Deck.Body)||
+                frame.Selected.FirstOrDefault() is not {} selected||!ReferenceEquals(RoleBody(selected.InstanceId),selected))return false;
+            var target=EffectTarget(frame.Battle,selected.InstanceId);
+            if(!target.IsSuccess||target.Value.Data.Team!=CombatTeam.Enemies||
+                !ReferenceEquals(target.Value.Model?.Status,selected)||!ControlWindow(target.Value,rule).IsSuccess)return false;
+            var controller=new OwnerRef(OwnerKind.Player,source.Unit.InstanceId);
+            ApplyControlCard(target.Value,controller,rule,frame.Action+"/"+Invariant(frame.EffectStep));
+            // A marker may trigger a nested effect which removes its controller.
+            if(LiveControllerSeat(frame.Battle,controller.Id)!=source&&target.Value.Data.Controller==controller.Id)
+                ReleaseControl(target.Value);
+            return true;
+        }
+
+        private void ReleaseSeatControls(ScopeRef battle,string id)
+        {
+            foreach(var target in actors.Values.Where(x=>x.Unit.Battle.Equals(battle)&&!x.Data.Retired&&
+                x.Data.ControlSlots>0&&x.Data.Controller==id).ToArray())
+                if(target.Data.Controller==id)ReleaseControl(target);
+        }
+
+        private void ReleaseControl(Actor target)
+        {
+            target.Data.ControlSlots=0;
+            target.Data.ControlOrigin=target.Data.ControlLease="";
+            target.Data.Controller=target.Data.Owner;
+            target.Data.Side=target.Data.Team;
+            target.Data.Sequence++;
+            ClearControlMarker(target);
+            if(target.Data.ControlSlots!=0)return;
+            ObserveUnit(target,"Restored");
+            if(target.Model!=null)ReviewIntent(target.Model);
+            dirty=true;
+            network?.ProjectionsChanged();
+        }
+
         private Result<Unit> ControlWindow(Actor target,CompanionCardEffect rule)
         {
             if(rule.ControlStatus==null)return Ok();
@@ -99,6 +142,10 @@ namespace Aura.Core.Companions
         {Diag.For(log, "companion.control-cleanup-pending")?.Write(("unit", actor.Unit.InstanceId), ("marker", id), ("reason", error.GetBaseException()));}
         private void ObserveControlMarker(Actor actor)
         {
+            if(scopes.IsAuthority&&actor.Data.ControlSlots>0&&
+                actors.TryGetValue((actor.Unit.Battle,actor.Data.Controller),out var seat)&&seat.Data.RoleMaximum>0&&
+                LiveControllerSeat(actor.Unit.Battle,actor.Data.Controller)==null)
+            {ReleaseControl(actor);return;}
             if(!scopes.IsAuthority||actor.ControlMarker==null||actor.ControlMarkerId.Length==0)return;
             var actual=actor.Model?.Status?.GetBuff(actor.ControlMarkerId);
             if(ReferenceEquals(actor.ControlMarker,actual)&&(actual?.buffConfig?.Level??0)>0)return;

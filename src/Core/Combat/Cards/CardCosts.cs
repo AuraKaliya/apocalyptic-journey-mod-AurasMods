@@ -21,6 +21,13 @@ namespace Aura.Core.Combat.Cards
         internal string[] Tags=Array.Empty<string>();
         internal bool Usable=true, NeedsTarget, InBattleDeck;
         internal string[] Targets=Array.Empty<string>();
+        internal CardRecord Capture()
+        {
+            var copy=(CardRecord)MemberwiseClone();
+            if(Targets.Length>0)copy.Targets=(string[])Targets.Clone();
+            if(Tags.Length>0)copy.Tags=(string[])Tags.Clone();
+            return copy;
+        }
         internal int NativeThreshold => Math.Max(0,Baseline+Extra);
         internal int NativeDebit => Math.Max(0,Math.Min(Baseline,4)+Extra);
     }
@@ -35,8 +42,33 @@ namespace Aura.Core.Combat.Cards
         internal bool RosterComplete=true;
         internal int Vacancies => Math.Max(0,Capacity-Cards.Count(c=>c.Zone==CardZone.Hand || c.Zone==CardZone.QueuedHand));
         internal CardRecord? Find(string? instance) => Cards.FirstOrDefault(c=>c.Id==instance);
-        internal string Fingerprint() => AtomicFileStore.Key(JsonConvert.SerializeObject(new {Save,Turn,Capacity,Energy,Playable,
-            RosterComplete,Cards=Cards.Concat(BetweenZones).Select(c=>new {c.Id,c.Zone,c.InBattleDeck,c.Definition,c.Position,c.Baseline,c.Extra,c.Usable,c.Targets,c.Tags})}));
+        // Board revisions are local, not persisted identifiers. Compare the same
+        // observable values directly and retain a detached copy only on change.
+        internal bool Matches(CardBoard previous)
+        {
+            if(Save!=previous.Save||Turn!=previous.Turn||Capacity!=previous.Capacity||Energy!=previous.Energy||
+                Playable!=previous.Playable||RosterComplete!=previous.RosterComplete)return false;
+            return Equal(Cards,previous.Cards)&&Equal(BetweenZones,previous.BetweenZones);
+        }
+        private static bool Equal(List<CardRecord> left,List<CardRecord> right)
+        {
+            if(left.Count!=right.Count)return false;
+            for(int i=0;i<left.Count;i++)
+            {
+                var a=left[i];var b=right[i];
+                if(a.Id!=b.Id||a.Zone!=b.Zone||a.InBattleDeck!=b.InBattleDeck||a.Definition!=b.Definition||
+                    a.Position!=b.Position||a.Baseline!=b.Baseline||a.Extra!=b.Extra||a.Usable!=b.Usable||
+                    !a.Targets.AsSpan().SequenceEqual(b.Targets)||!a.Tags.AsSpan().SequenceEqual(b.Tags))return false;
+            }
+            return true;
+        }
+        internal CardBoard CaptureRevision()
+        {
+            var copy=new CardBoard{Save=Save,Turn=Turn,Capacity=Capacity,Energy=Energy,Playable=Playable,RosterComplete=RosterComplete};
+            foreach(var card in Cards)copy.Cards.Add(card.Capture());
+            foreach(var card in BetweenZones)copy.BetweenZones.Add(card.Capture());
+            return copy;
+        }
     }
 
     internal sealed class CostLedger
@@ -246,6 +278,23 @@ namespace Aura.Core.Combat.Cards
         private bool Matches(Declaration d,CardRecord card,string? intent)=>d.Matches(card,intent) ||
             (d.Spec.PlayIntentId==null||d.Spec.PlayIntentId==intent) && inherited.TryGetValue(card.Id,out var copy) && copy.TryGetValue(d.Key,out var rev) && rev==d.Revision;
 
+        // Copy ongoing changes by definition separately from fixed costs of physical cards.
+        // Never copy reservations for the original player's next action.
+        internal static bool IsBattleDefinitionAdd(CostModifierSpec spec)=>
+            spec.Lifetime==CostLifetime.Battle&&spec.Selector==CostSelector.Definition&&!string.IsNullOrEmpty(spec.Match)&&
+            spec.Target==CostTarget.Both&&spec.Multiplier==1&&spec.Fixed==null&&spec.Lower==null&&spec.Upper==null&&
+            !spec.CurrentMatchesOnly&&!spec.NextAcceptedPlay&&spec.PlayIntentId==null;
+        internal IEnumerable<(string Provider,CostModifierSpec Rule)> BattleDefinitionAdds()=>
+            active.Values.Where(d=>IsBattleDefinitionAdd(d.Spec)).Select(d=>(d.Provider,d.Spec));
+        internal int? SnapshotFixedCost(CardRecord card)
+        {
+            var rules=active.Values.Where(d=>d.Spec.Selector==CostSelector.BattleInstance&&d.Spec.Lifetime==CostLifetime.Battle&&
+                d.Spec.Target==CostTarget.Both&&d.Spec.Fixed.HasValue&&!d.Spec.NextAcceptedPlay&&d.Spec.PlayIntentId==null&&
+                !reservations.ContainsKey(d.Key)&&Matches(d,card,null)).ToArray();
+            if(rules.Length==0)return null;
+            if(Evaluate(0,rules,out int cost))return cost;
+            throw new InvalidOperationException("实牌固定费用冲突，无法确定队友快照。");
+        }
         internal Func<CardRecord,CardCostQuote,IReadOnlyList<CardCostContribution>>? CareerPrices;
         internal CardCostQuote Quote(ScopeRef battle,OwnerRef player,CardBoard board,CardRecord card,string? intent,Revision revision,IEnumerable<CardCostContribution>? temporary=null)
         {

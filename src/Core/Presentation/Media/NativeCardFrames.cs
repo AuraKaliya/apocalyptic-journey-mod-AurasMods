@@ -81,7 +81,7 @@ internal sealed partial class NativeMediaSignals
         }
         return target!=null&&data?.Type==DataType.Card&&data.data!=null;
     }
-    private void DiscoverVisibleCards()
+    private void DiscoverVisibleCards(int pass)
     {
         void Offer(MonoBehaviour item)
         {
@@ -95,10 +95,10 @@ internal sealed partial class NativeMediaSignals
                 BeforeVisual(frame,slot);Bind(frame,null,data,id,slot);
             }
         }
-        foreach(var item in UnityEngine.Object.FindObjectsByType<Item>(FindObjectsInactive.Exclude,FindObjectsSortMode.None))Offer(item);
-        foreach(var item in UnityEngine.Object.FindObjectsByType<CardItem>(FindObjectsInactive.Exclude,FindObjectsSortMode.None))Offer(item);
-        foreach(var item in UnityEngine.Object.FindObjectsByType<CardChoiceItem>(FindObjectsInactive.Exclude,FindObjectsSortMode.None))Offer(item);
-        foreach(var item in UnityEngine.Object.FindObjectsByType<Witch.SlotMachSlotItem>(FindObjectsInactive.Exclude,FindObjectsSortMode.None))Offer(item);
+        if(pass==0)foreach(var item in UnityEngine.Object.FindObjectsByType<Item>(FindObjectsInactive.Exclude,FindObjectsSortMode.None))Offer(item);
+        if(pass==1)foreach(var item in UnityEngine.Object.FindObjectsByType<CardItem>(FindObjectsInactive.Exclude,FindObjectsSortMode.None))Offer(item);
+        if(pass==2)foreach(var item in UnityEngine.Object.FindObjectsByType<CardChoiceItem>(FindObjectsInactive.Exclude,FindObjectsSortMode.None))Offer(item);
+        if(pass==3)foreach(var item in UnityEngine.Object.FindObjectsByType<Witch.SlotMachSlotItem>(FindObjectsInactive.Exclude,FindObjectsSortMode.None))Offer(item);
     }
     private void PrepareCardAppearance(Binding binding,MediaService.Asset chosen,string lease,Func<bool> originalSelection,Action<bool> finished)
     {

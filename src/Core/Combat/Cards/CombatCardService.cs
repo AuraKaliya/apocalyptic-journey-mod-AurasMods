@@ -35,7 +35,7 @@ namespace Aura.Core.Combat.Cards
             internal readonly ScopeRef Scope;
             internal readonly OwnerRef Owner;
             internal readonly CostLedger Costs;
-            internal string Fingerprint="";
+            private CardBoard? lastBoard;
             internal long Revision,Epoch;
             internal readonly Dictionary<OperationId,HandEntryReceipt> Entries=new Dictionary<OperationId,HandEntryReceipt>();
             internal readonly Dictionary<OperationId,OriginalGeneration> OriginalGenerations=new();
@@ -58,8 +58,10 @@ namespace Aura.Core.Combat.Cards
             internal Battle(ScopeRef scope,OwnerRef owner,CostLedger costs){Scope=scope;Owner=owner;Costs=costs;}
             internal Revision Version(CardBoard board)
             {
-                string fingerprint=board.Fingerprint(); if(fingerprint!=Fingerprint || Epoch!=Costs.Epoch || propertyRevision!=Properties.Revision)
-                { Revision++;propertyRevision=Properties.Revision;Epoch=Costs.Epoch;Fingerprint=fingerprint; }
+                bool changed=lastBoard==null||!board.Matches(lastBoard);
+                if(changed)lastBoard=board.CaptureRevision();
+                if(changed||Epoch!=Costs.Epoch||propertyRevision!=Properties.Revision)
+                { Revision++;propertyRevision=Properties.Revision;Epoch=Costs.Epoch; }
                 return new Revision(Revision);
             }
         }
@@ -102,6 +104,18 @@ namespace Aura.Core.Combat.Cards
         internal void Close(){closed=true;CloseNetwork();native?.Detach();foreach(var key in battles.Keys.ToArray())CloseScope(key);ledgers.Clear();Source=null;}
         internal ScopeRef? Current => scopes.OfKind(ScopeKind.Battle).Count==1?scopes.OfKind(ScopeKind.Battle)[0]:(ScopeRef?)null;
         internal OwnerRef Player => host.LocalPlayer;
+        internal IEnumerable<(string Provider,CostModifierSpec Rule)> BattleDefinitionAdds(OwnerRef owner)
+        {
+            if(Current is not ScopeRef scope||!battles.TryGetValue(scope,out var battle)||!battle.Owner.Equals(owner))
+                throw new InvalidOperationException("原玩家的战斗费用规则已经失效。");
+            return battle.Costs.BattleDefinitionAdds().ToArray();
+        }
+        internal int? SnapshotFixedCost(OwnerRef owner,CardRecord card)
+        {
+            if(Current is not ScopeRef scope||!battles.TryGetValue(scope,out var battle)||!battle.Owner.Equals(owner))
+                throw new InvalidOperationException("实牌费用的原战斗或持有者已失效。");
+            return battle.Costs.SnapshotFixedCost(card);
+        }
         internal string? GetBattleCardId(CardItem control)=>native?.KnownControl(control);
         private Result<Battle> Context(SessionAccess access,ScopeRef scope,OwnerRef owner)
         {
@@ -158,6 +172,24 @@ namespace Aura.Core.Combat.Cards
         {
             var card=board.Find(id); if(card==null)return Result<CardCostQuote>.Failure(CoreErrorCode.SourceUnavailable,"Physical card disappeared.");
             return Result<CardCostQuote>.Success(b.Costs.Quote(b.Scope,b.Owner,board,card,intent,new Revision(b.Revision)));
+        }
+        // One redraw uses one board revision. Actual plays and native payment
+        // still perform their own fresh checks and never consume this projection.
+        internal CardCostQuote?[]? HandPrices(string[] instances)
+        {
+            var scope=Current;
+            if(!scope.HasValue)return null;
+            var result=Query(host,scope.Value,Player,(b,board)=>
+            {
+                var quotes=new CardCostQuote?[instances.Length];
+                for(int i=0;i<instances.Length;i++)
+                {
+                    var quote=Quote(b,board,instances[i],null);
+                    if(quote.IsSuccess)quotes[i]=quote.Value;
+                }
+                return Result<CardCostQuote?[]>.Success(quotes);
+            });
+            return result.IsSuccess?result.Value:null;
         }
         internal CardCostQuote? NativeQuote(string instance,string? intent)
         {var scope=Current;if(!scope.HasValue)return null;var q=Query(host,scope.Value,Player,(b,d)=>Quote(b,d,instance,intent));return q.IsSuccess?q.Value:null;}

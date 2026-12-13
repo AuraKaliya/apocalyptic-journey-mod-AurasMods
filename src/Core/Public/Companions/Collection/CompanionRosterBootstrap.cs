@@ -4,8 +4,7 @@ using Aura.Core.Api.Operations;
 
 namespace Aura.Core.Api.Companions;
 
-/// <summary>A collection owner declares an atomic first grant, its native configuration switch and original personal data adapter.
-/// Legacy decoding is local to the provider. Core rechecks identities, ownership, capacity and the entire transfer before writing.</summary>
+/// <summary>Atomic initial grant to the local profile. The provider owns the switch and birth rules.</summary>
 public sealed class CompanionRosterBootstrap
 {
     public string Collection { get; }
@@ -13,18 +12,29 @@ public sealed class CompanionRosterBootstrap
     public int Version { get; }
     public int ProfileCount { get; }
     public string ConfigurationKey { get; }
-    public string AdapterId { get; }
-    public string LegacyDirectory { get; }
+    public Func<string,string,Result<CompanionBirthProfile>> CheckProfile { get; }
+
+    public CompanionRosterBootstrap(string collection,string deployment,int version,int profileCount,string configurationKey,
+        Func<string,string,Result<CompanionBirthProfile>> checkProfile)
+    {
+        Collection=collection;Deployment=deployment;Version=version;ProfileCount=profileCount;
+        ConfigurationKey=configurationKey;CheckProfile=checkProfile;
+    }
+
+    // Older modules can bind this signature when a newer Core is selected.
+    // The current grant service never invokes a decoder or opens these paths.
+    public string AdapterId { get; }="";
+    public string LegacyDirectory { get; }="";
     public string? LegacyDebitField { get; }
     public string? EquipmentCatalog { get; }
-    public Func<string,string,Result<CompanionBirthProfile>> CheckProfile { get; }
-    public Func<string,Func<string,bool>,Result<RosterTransfer>> DecodeLegacy { get; }
+    public Func<string,Func<string,bool>,Result<RosterTransfer>> DecodeLegacy { get; }=
+        (_,__)=>Result<RosterTransfer>.Failure(CoreErrorCode.SourceUnavailable,"未启用旧格式导入。");
 
     public CompanionRosterBootstrap(string collection,string deployment,int version,int profileCount,string configurationKey,
         string adapterId,string legacyDirectory,string? equipmentCatalog,string? legacyDebitField,Func<string,string,Result<CompanionBirthProfile>> checkProfile,Func<string,Func<string,bool>,Result<RosterTransfer>> decodeLegacy)
+        :this(collection,deployment,version,profileCount,configurationKey,checkProfile)
     {
-        Collection=collection;Deployment=deployment;Version=version;ProfileCount=profileCount;ConfigurationKey=configurationKey;
-        AdapterId=adapterId;LegacyDirectory=legacyDirectory;EquipmentCatalog=equipmentCatalog;LegacyDebitField=legacyDebitField;CheckProfile=checkProfile;DecodeLegacy=decodeLegacy;
+        AdapterId=adapterId;LegacyDirectory=legacyDirectory;EquipmentCatalog=equipmentCatalog;LegacyDebitField=legacyDebitField;DecodeLegacy=decodeLegacy;
     }
 }
 

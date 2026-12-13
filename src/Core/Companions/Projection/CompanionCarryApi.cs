@@ -28,7 +28,7 @@ namespace Aura.Core.Companions
             if(!exists.Value)
             {
                 var saved=own.Value.ChangeDevelopment(collection,"Core","Companions.Carry","carry-start/"+save,"carry-start",new JArray(save,capacity),d=>{
-                    CaptureCollectionFile.Roster(d.Body,capacity,save);
+                    CompanionRosters.Roster(d.Body,capacity,save);
                     return Result<(string,long,long)>.Success((save,d.Revision,checked(d.Revision+1)));
                 });
                 if(!saved.IsSuccess)return Result<Unit>.Failure(saved.Error);
@@ -61,7 +61,7 @@ namespace Aura.Core.Companions
                 var key=RosterKey(adventure);if(!key.IsSuccess)return Result<CompanionCarryRoster>.Failure(key.Error);
                 int cap=world.collections?.CarryCapacity(collection)??0;
                 if(cap==0)return Fail<CompanionCarryRoster>(CoreErrorCode.SourceUnavailable,"该收藏未注册携带队。");
-                return Read(collection,d=>Result<CompanionCarryRoster>.Success(new CompanionCarryRoster(collection,d.Revision,CaptureCollectionFile.Roster(d.Body,cap,key.Value).Values<string>())));
+                return Read(collection,d=>Result<CompanionCarryRoster>.Success(new CompanionCarryRoster(collection,d.Revision,CompanionRosters.Roster(d.Body,cap,key.Value).Values<string>())));
             }
             private Result<string?> RosterKey(ScopeRef? adventure)
             {
@@ -86,8 +86,8 @@ namespace Aura.Core.Companions
                 {
                     if(d.Revision!=expected.Value)return Fail<(string,long,long)>(CoreErrorCode.StaleRevision,"收藏或队伍已变化。");
                     foreach(string? id in distinct){var settled=d.Settled(id!);if(!settled.IsSuccess)return Result<(string,long,long)>.Failure(settled.Error);}
-                    if(liveDefault!=null)CaptureCollectionFile.Roster(d.Body,cap,liveDefault);
-                    var run=CaptureCollectionFile.Roster(d.Body,cap,key.Value);
+                    if(liveDefault!=null)CompanionRosters.Roster(d.Body,cap,liveDefault);
+                    var run=CompanionRosters.Roster(d.Body,cap,key.Value);
                     for(int i=0;i<cap;i++)run[i]=new JValue(cells[i]);
                     if(key.Value!=null&&(string?)d.Party[key.Value] is string selected&&!cells.Contains(selected,StringComparer.Ordinal))d.Party[key.Value]=JValue.CreateNull();
                     return Change(key.Value??"default",d.Revision,checked(d.Revision+1));

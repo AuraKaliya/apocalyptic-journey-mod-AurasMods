@@ -86,9 +86,19 @@ namespace Aura.Core.Combat.Careers
                 if(Moment!=CareerMoment.Skill||!HasCareer||!ValidId(localId)||!host.reactions.TryGetValue((source.Provider.Value,localId),out var rule)||
                     !rule.Sessions.Contains(source)||rule.Rule is not TargetedBuffSkill skill||skill.Skill!=Definition||skill.Career!=active.Rule.Spec.Career)
                     return Result<Unit>.Failure(CoreErrorCode.NotAuthorized,"Only the declared original skill can apply this mark.");
-                var fight=FightManager.Instance;var unit=executor.Target as StatusManager;
+                var fight=FightManager.Instance;var unit=(ActorFrame!=null?ActorFrame.Target:executor.Target) as StatusManager;
                 if(fight==null||fight.IsFake||unit==null||unit.fatherObject is not Enemy||!Living(fight,unit))
                     return Result<Unit>.Failure(CoreErrorCode.InvalidInput,"请选择仍在场的原敌人。");
+                if(ActorFrame!=null)
+                {
+                    if(!host.IsFieldAuthority||!ActorFrame.Live()||!ActorFrame.Enemies.Contains(unit)||Cooldown(Definition)!=0||
+                        !fight.statuses.TryGetValue(unit.InstanceId,out var original)||!ReferenceEquals(original,unit))
+                        return Result<Unit>.Failure(CoreErrorCode.StaleRevision,"当前投影或目标已经失效。");
+                    if(unit.AddBuff(skill.Buff,skill.Stacks)==null||(unit.GetBuff(skill.Buff)?.buffConfig?.Level??0)<1)
+                        return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"原敌人未接受该状态。");
+                    SetCooldown(Definition,skill.Cooldown);
+                    return Result<Unit>.Success(Unit.Value);
+                }
                 if(Cooldown(Definition)>0||host.awaitingMarks.ContainsKey((Battle,skill.Skill)))
                     return Result<Unit>.Failure(CoreErrorCode.Conflict,"该技能仍在冷却或等待主机确认。");
                 host.ObserveFieldBody(unit);var room=host.network.CurrentMembership;

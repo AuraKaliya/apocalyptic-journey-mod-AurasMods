@@ -59,7 +59,7 @@ internal sealed partial class CompanionProjectionService
     {
         var manager=GameConfigManager.Instance;var raw=manager?.GetOne(type,id);
         if(raw==null||manager==null||!manager.DataConfigCache.TryGetValue(id,out var cache)||cache.Type!=type||cache.isCompiling||
-            RowHash(raw)!=digest||RowHash(cache.data)!=digest||RowHash(card.data)!=digest)return false;
+            RowHash(raw)!=digest||RowHash(cache.data)!=digest||!SeatRowMatches(card,raw,digest))return false;
         var original=cache.scriptExecutor as ScriptExecutor;var live=card.scriptExecutor as ScriptExecutor;
         if(original==null||live==null)return false;
         foreach(string key in new[]{"InitScript","PreUseScript","UseScript","DrawScript","DropScript"})
@@ -77,12 +77,20 @@ internal sealed partial class CompanionProjectionService
     }
     private sealed class RoleProgramFrame
     {
+        internal Func<IEnumerable<Aura.Core.Api.Combat.AutoCandidate>,Aura.Core.Api.Combat.AutoCandidate?> Decide=null!;
         internal ScriptExecutor Executor=null!;
         internal IStatusManager Actor=null!;
         internal IStatusManager[] Allies=Array.Empty<IStatusManager>(),Opponents=Array.Empty<IStatusManager>(),Selected=Array.Empty<IStatusManager>();
         internal RoleDeck Deck=null!;
         internal Func<bool> Live=null!;
         internal System.Random Random=null!;
+        internal Aura.Core.Api.Combat.Cards.CardCostQuote? Price;
+        internal Func<string,Aura.Core.Api.Combat.Cards.CardCostQuote>? Quote;
+        internal Aura.Core.Combat.AutoEffectResult Results;
+        internal string? SkippedStep;
+        internal (int Gold,int Truth)[] Benefits=Array.Empty<(int,int)>();
+        internal SeatCardPlan? SeatCard;
+        internal Action<RoleDeckCard> Entered=null!;
         internal Action<int> Draw=null!;
         internal Func<string,bool,bool> Move=null!;
         internal Aura.Core.Api.Hosting.ScopeRef Battle;
@@ -219,13 +227,15 @@ internal sealed partial class CompanionProjectionService
     }
     internal static bool RolePower(ScriptExecutor executor,string value,string verb)
     {
+        if(executor.status is {} unit&&int.TryParse(value,out int actual)&&NativeCompanions.SeatResource(unit,verb,actual))return true;
         var f=roleProgram;if(f==null||!ReferenceEquals(f.Executor,executor))return false;
         if(!f.Live())throw new InvalidOperationException("原职业投影行动已结束。");
         if(!int.TryParse(value,out int amount))throw new InvalidOperationException("投影牌组操作的实值不是整数。");
         var selected=executor.Object.Distinct().ToArray();
         if(selected.Any(s=>!ReferenceEquals(RoleBody(s.InstanceId),s)))throw new RoleOwnerPending("原虚拟牌选中的身体已更换。",true);
-        var players=selected.Where(u=>u is StatusManager s&&s.fatherObject is FightPlayer or OtherPlayer).ToArray();
+        var players=selected.Where(u=>!ReferenceEquals(u,f.Actor)&&u is StatusManager s&&s.fatherObject is FightPlayer or OtherPlayer).ToArray();
         if(players.Any(p=>!NativeCanRoute(p)))throw new RoleOwnerPending("无法定位原友方玩家的抽牌或能量所有者。",true);
+        players=players.Where(u=>!NativeCompanions.SeatResource(u,verb,amount)).ToArray();
         if(selected.Contains(f.Actor))
         {
             if(verb=="draw")f.Draw(Math.Clamp(amount,0,64));

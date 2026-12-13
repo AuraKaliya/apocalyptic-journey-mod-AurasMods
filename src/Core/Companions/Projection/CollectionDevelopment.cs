@@ -14,17 +14,17 @@ namespace Aura.Core.Companions.Collection
 {
     internal sealed partial class CompanionCollectionService
     {
-        internal Result<CaptureCollectionFile> DevelopmentFile(SessionAccess actor,string collection,bool write)
+        internal Result<CompanionCollectionFile> DevelopmentFile(SessionAccess actor,string collection,bool write)
         {
             var allowed=write?actor.CheckControl():actor.CheckRead(actor.Runtime);
-            if(!allowed.IsSuccess)return Result<CaptureCollectionFile>.Failure(allowed.Error);
-            if(write&&!Declared(collection))return Result<CaptureCollectionFile>.Failure(CoreErrorCode.SourceUnavailable,"The collection provider is absent.");
+            if(!allowed.IsSuccess)return Result<CompanionCollectionFile>.Failure(allowed.Error);
+            if(write&&!Declared(collection))return Result<CompanionCollectionFile>.Failure(CoreErrorCode.SourceUnavailable,"The collection provider is absent.");
             PrepareRoster?.Invoke(collection);
             return Open(actor.LocalPlayer);
         }
     }
 
-    internal sealed partial class CaptureCollectionFile
+    internal sealed partial class CompanionCollectionFile
     {
         // Progression shares the atomic document with the original capture. Older capture-only files start with empty sections.
         internal sealed class Development

@@ -29,7 +29,7 @@ internal sealed partial class NativeModes
         patches.Patch(AccessTools.Method(typeof(ModeChoiceUI),"ReturnGame"),prefix:new HarmonyMethod(typeof(NativeModes),nameof(VerifyNativeContinue)));
         patches.Patch(AccessTools.Method(typeof(ModeChoiceUI),"DeleteExistingSavesForMode"),
             prefix:new HarmonyMethod(typeof(NativeModes),nameof(BeginDelete)),finalizer:new HarmonyMethod(typeof(NativeModes),nameof(EndDelete)));
-        patches.Patch(AccessTools.Method(typeof(ModeChoiceUI),"RefreshBeforeSaveCache"),prefix:new HarmonyMethod(typeof(NativeModes),nameof(BeginMenuRefresh)),finalizer:new HarmonyMethod(typeof(NativeModes),nameof(EndMenuRead)));
+        patches.Patch(AccessTools.Method(typeof(ModeChoiceUI),"RefreshBeforeSaveCache"),prefix:new HarmonyMethod(typeof(NativeModes),nameof(BeginMenuRefresh)),finalizer:new HarmonyMethod(typeof(NativeModes),nameof(EndMenuRefresh)));
         patches.Patch(AccessTools.Method(typeof(ModeChoiceUI),"TryGetCachedSave"),prefix:new HarmonyMethod(typeof(NativeModes),nameof(BeginMenuRead)),finalizer:new HarmonyMethod(typeof(NativeModes),nameof(EndMenuRead)));
         patches.Patch(AccessTools.Method(typeof(GameSaveManager),"LoadAll"),prefix:new HarmonyMethod(typeof(NativeModes),nameof(ReadMenuFiles)),postfix:new HarmonyMethod(typeof(NativeModes),nameof(DeletionCandidates)));
     }
@@ -43,11 +43,9 @@ internal sealed partial class NativeModes
         var original=saves[0].Stamp;
         if(h.replacementStamp!=null)return h.replacementStamp==original;
         var choices=h.World.MenuChoices;if(choices==null||choices.HasPendingInput)return false;
-        var prompt=choices.Request(new Aura.Core.Api.Presentation.ChoiceRequest("NativeReplace."+__0,h.World.HostAccess.Runtime,
-            "替换【"+DisplayMode(__0)+"】现有存档？",new[]{new Aura.Core.Api.Presentation.ChoiceOption("Keep","保留存档，返回"),
-            new Aura.Core.Api.Presentation.ChoiceOption("Replace","替换并新开")},allowReselect:false,allowInspection:false),selection=>
+        var prompt=choices.Request(h.SaveDialog("NativeReplace."+__0,__0,saves[0].Save,true),selection=>
         {
-            if(selection=="Keep")return Api.Operations.Result<Api.Operations.Unit>.Success(Api.Operations.Unit.Value);
+            if(selection!="Replace")return Api.Operations.Result<Api.Operations.Unit>.Success(Api.Operations.Unit.Value);
             var live=SavedModes(__0);
             if(!ReferenceEquals(current,h)||__instance==null||!__instance.isActiveAndEnabled||!__instance.canClick||h.IsRemote||
                 live.Count!=1||!live[0].Valid||live[0].Stamp!=original)
@@ -73,7 +71,20 @@ internal sealed partial class NativeModes
         host.ExplainStart("存档已经改变或有多份候选，请重新打开模式选择。");return false;
     }
     internal static bool OwnsMenuSlot(string id,IReadOnlyList<ModePlan> plans)=>IsMenuNative(id)||plans.Any(p=>p.ModeId==id);
-    private static void BeginMenuRefresh(out string? __state){__state=menuReadMode;menuReadMode="";}
+    // A single refresh has two consumers (native list and mode ownership).
+    // Keep failed reads and name mismatches so the second pass cannot lose
+    // an ambiguous save. Replacement/deletion never uses this snapshot.
+    private sealed class RefreshReads
+    {
+        internal readonly Dictionary<string,SaveInfo?> Files=new(StringComparer.Ordinal);
+        internal readonly string? Mode=menuReadMode;
+        internal readonly RefreshReads? Previous=refresh;
+    }
+    [ThreadStatic] private static RefreshReads? refresh;
+    private static void BeginMenuRefresh(out RefreshReads __state)
+    {__state=refresh=new RefreshReads();menuReadMode="";}
+    private static void EndMenuRefresh(RefreshReads __state)
+    {if(__state!=null){menuReadMode=__state.Mode;refresh=__state.Previous;}}
     private static void BeginMenuRead(string __0,out string? __state)
     {__state=menuReadMode;menuReadMode=OwnsMenuSlot(__0,RegisteredModes())?"":null;}
     private static void EndMenuRead(string? __state)=>menuReadMode=__state;
@@ -85,6 +96,7 @@ internal sealed partial class NativeModes
         {
             var name=Path.GetFileNameWithoutExtension(path);
             var save=ReadPhysical(name);
+            if(refresh!=null&&menuReadMode=="")refresh.Files[name]=save;
             if(save!=null&&save.Name==name)saves.Add(save);
         }
         __result=saves;return false;
@@ -218,14 +230,14 @@ internal sealed partial class NativeModes
             plan?.Expedition?.Legacy is {} expedition&&(OriginalName(name,expedition.HistoricalMode)||raw==expedition.HistoricalMode||
                 vars?.ContainsKey(expedition.Prefix+"Mode")==true||vars?.ContainsKey(expedition.Prefix+"RunId")==true);
     }
-    private static Dictionary<string,List<MenuSave>> ScanMenuSlots(IEnumerable<string> ids,IReadOnlyList<ModePlan> plans)
+    private static Dictionary<string,List<MenuSave>> ScanMenuSlots(IEnumerable<string> ids,IReadOnlyList<ModePlan> plans,RefreshReads? reads=null)
     {
         var slots=ids.Distinct(StringComparer.Ordinal).ToDictionary(id=>id,_=>new List<MenuSave>(),StringComparer.Ordinal);
         if(!Directory.Exists(SaveInfo.SavePath))return slots;
         foreach(string path in Directory.EnumerateFiles(SaveInfo.SavePath,"*.sav"))
         {
             var name=Path.GetFileNameWithoutExtension(path);
-            var save=ReadPhysical(name);
+            var save=reads!=null&&reads.Files.TryGetValue(name,out var initial)?initial:ReadPhysical(name);
             bool certain=false;
             string? mode=null;
             if(save!=null){var identity=Identify(save,plans);mode=identity.Mode;certain=identity.FitsSlot(mode);}

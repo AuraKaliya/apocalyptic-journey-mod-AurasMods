@@ -18,9 +18,11 @@ namespace Aura.Core.Combat.Cards
     internal sealed partial class NativeCombatCards:ICombatCardHost,IDrawBatchHost
     {
         private static readonly FieldInfo Selected=typeof(AttackCardItem).GetField("hitEnemy",BindingFlags.Instance|BindingFlags.NonPublic)!;
-        private static readonly MethodInfo AllowedTarget=typeof(AttackCardItem).GetMethod("IsSelectableTarget",BindingFlags.Static|BindingFlags.NonPublic)!;
-        private static readonly MethodInfo DisplayCost=typeof(ICard).GetMethod("SetCardCostVisual",BindingFlags.Static|BindingFlags.NonPublic)!;
-        internal static void PaintCost(UnityEngine.Transform face,string cost)=>DisplayCost.Invoke(null,new object[]{face,cost});
+        private static readonly Func<StatusManager,bool> AllowedTarget=(Func<StatusManager,bool>)typeof(AttackCardItem)
+            .GetMethod("IsSelectableTarget",BindingFlags.Static|BindingFlags.NonPublic)!.CreateDelegate(typeof(Func<StatusManager,bool>));
+        private static readonly Action<UnityEngine.Transform,string> DisplayCost=(Action<UnityEngine.Transform,string>)typeof(ICard)
+            .GetMethod("SetCardCostVisual",BindingFlags.Static|BindingFlags.NonPublic)!.CreateDelegate(typeof(Action<UnityEngine.Transform,string>));
+        internal static void PaintCost(UnityEngine.Transform face,string cost)=>DisplayCost(face,cost);
         private readonly CombatCardService world;
         private readonly Dictionary<string,DataConfig> known=new Dictionary<string,DataConfig>(StringComparer.Ordinal);
         private readonly Dictionary<DataConfig,string> identities=new Dictionary<DataConfig,string>();
@@ -92,7 +94,7 @@ namespace Aura.Core.Combat.Cards
             if(target.fatherObject is Enemy && item.Vars.TryGetValue("CanEnemy",out var enemy) && enemy=="False")return false;
             return true;
         }
-        internal static bool SelectableUnit(StatusManager target) => target != null && (bool)AllowedTarget.Invoke(null, new object[]{target})!;
+        internal static bool SelectableUnit(StatusManager target) => target != null && AllowedTarget(target);
         public CardBoard Read(OwnerRef player)
         {
             var fm=FightManager.Instance;var fp=FightPlayer.Instance;var ui=UI;var deck=FightCardManager.Instance;
@@ -251,14 +253,26 @@ namespace Aura.Core.Combat.Cards
             else item.TrueUse();
         }
         public void RefreshCosts()
-        {foreach(var item in FightUI.cardItemList.ToArray())if(item!=null)DrawCost(item,true);}
+        {
+            var hand=FightUI.cardItemList.Where(i=>i!=null&&i.dataConfig!=null).ToArray();
+            if(hand.Length==0)return;
+            var ids=Array.ConvertAll(hand,ControlId);
+            var quotes=world.HandPrices(ids);
+            if(quotes==null)return;
+            for(int i=0;i<hand.Length;i++)
+            {
+                var item=hand[i];
+                if(item==null||quotes[i]==null||!FightUI.cardItemList.Contains(item)||ControlId(item)!=ids[i])continue;
+                DisplayCost(item.transform,quotes[i]!.Debit.ToString(CultureInfo.InvariantCulture));
+            }
+        }
         private void DrawCost(CardItem item,bool restoreNative)
         {
             if(item.dataConfig==null || !FightUI.cardItemList.Contains(item))return;
             var q=world.NativeQuote(ControlId(item),null);
             if(q==null || !restoreNative && q.Contributions.Count==0)return;
             // Numeric text is converted by the game's native TMPNumberToSprite helper.
-            DisplayCost.Invoke(null,new object[]{item.transform,q.Debit.ToString(CultureInfo.InvariantCulture)});
+            DisplayCost(item.transform,q.Debit.ToString(CultureInfo.InvariantCulture));
         }
     }
 }

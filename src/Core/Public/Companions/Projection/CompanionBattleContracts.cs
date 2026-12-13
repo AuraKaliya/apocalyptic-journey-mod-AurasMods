@@ -29,6 +29,25 @@ namespace Aura.Core.Api.Companions
         public int MinimumUncontrolledEnemies { get; private set; }
         public string? ControlStatus { get; private set; }
         public string? RoleCardTemplate { get; private set; }
+        public IReadOnlyDictionary<string,string>? RoleTitles { get; private set; }
+        /// <summary>Career to provider-owned card row. The selected row supplies the
+        /// instance category, targeting, price, tags and compiled scripts without changing its template ID.</summary>
+        public IReadOnlyDictionary<string,string>? RoleVariants { get; private set; }
+        public CompanionCardEffect WithRoleVariants(IReadOnlyDictionary<string,string> definitions)
+        {
+            if(definitions==null)throw new ArgumentNullException(nameof(definitions));
+            var copy=(CompanionCardEffect)MemberwiseClone();
+            copy.RoleVariants=new System.Collections.ObjectModel.ReadOnlyDictionary<string,string>(
+                new SortedDictionary<string,string>(definitions.ToDictionary(p=>p.Key,p=>p.Value),StringComparer.Ordinal));
+            return copy;
+        }
+        public CompanionCardEffect WithRoleTitles(string chinese,string traditional,string english,string japanese)
+        {
+            var copy=(CompanionCardEffect)MemberwiseClone();
+            copy.RoleTitles=new System.Collections.ObjectModel.ReadOnlyDictionary<string,string>(
+                new Dictionary<string,string>{{"",chinese},{"_zh-Hant",traditional},{"_en",english},{"_ja",japanese}});
+            return copy;
+        }
         public string? BasicRoleAction { get; private set; }
         /// <summary>Companion card paired with this battle-entry card. Both must be declared by the same provider.</summary>
         public string? PairedCard { get; private set; }
@@ -36,6 +55,14 @@ namespace Aura.Core.Api.Companions
         public int ExchangeCost { get; private set; }
         /// <summary>Localized native Name and Description formats on the issued private copy. The individual's native name replaces {name}.</summary>
         public IReadOnlyDictionary<string,string>? EntryPresentation { get; private set; }
+        /// <summary>Only the owner's actual native FightStart blessing may issue this entry template.</summary>
+        public string? OpeningBlessing { get; private set; }
+        public CompanionCardEffect WithOpeningBlessing(string blessing)
+        {
+            var copy=(CompanionCardEffect)MemberwiseClone();
+            copy.OpeningBlessing=blessing??throw new ArgumentNullException(nameof(blessing));
+            return copy;
+        }
         /// <summary>A genuine battle opening issues the selected individual's deployment card to its owner.</summary>
         public static CompanionCardEffect EntryCard(string template,string recallCard,string deploymentRule,int exchangeCost=1,IReadOnlyDictionary<string,string>? presentation=null)
             =>new CompanionCardEffect(template,CompanionCardEffectKind.DeployEntryCard,deploymentRule:deploymentRule){PairedCard=recallCard,ExchangeCost=exchangeCost,
@@ -51,7 +78,7 @@ namespace Aura.Core.Api.Companions
         /// <summary>The payer receives a physical template bearing this player's original native career and the admission of the current battle.</summary>
         public static CompanionCardEffect GrantRoleCard(string sourceCard,string template)
             =>new CompanionCardEffect(sourceCard,CompanionCardEffectKind.GrantRoleCard){RoleCardTemplate=template};
-        /// <summary>An admitted template summons a native partner. The host reads the original player's adventure deck and verified fallback action.</summary>
+        /// <summary>An admitted template creates an independent player seat. Compatibility arguments do not grant an extra attack.</summary>
         public static CompanionCardEffect ProjectRole(string template,string nativePartner,string fallbackAction)
             =>new CompanionCardEffect(template,CompanionCardEffectKind.ProjectRole,nativePartner){BasicRoleAction=fallbackAction};
         /// <summary>Require this many living, uncontrolled native enemies and bind control to the exact status applied by this card. Count includes the selected target.</summary>

@@ -16,13 +16,19 @@ namespace Aura.Core.Combat.Careers
         {
             public int AdventureGold
             {
-                get{CheckRead();if(Moment==CareerMoment.CardPrepared)host.moneyPreviewCards.Add(Definition);return Math.Max(0,(int)RoleTable.Instance.Money);}
+                get
+                {
+                    CheckRead();
+                    if(ActorFrame!=null)return ActorFrame.ReadGold();
+                    if(Moment==CareerMoment.CardPrepared)host.moneyPreviewCards.Add(Definition);
+                    return Math.Max(0,(int)RoleTable.Instance.Money);
+                }
             }
-            public void RefreshTradePreviews(){Check();host.walletChanged=true;}
+            public void RefreshTradePreviews(){Check();if(ActorFrame==null)host.walletChanged=true;}
             private Func<bool>? originalPlayerTurn;
             public bool IsOriginalPlayerTurn {get{CheckRead();return originalPlayerTurn?.Invoke()??FightManager.Instance?.fightType==FightType.Player;}}
-            public string HandArrival(string instance){CheckRead();return host.cards.HandArrival(Battle,Player,instance);}
-            public int Energy {get{CheckRead();return Math.Max(0,FightPlayer.Instance.CurPowerCount);}}
+            public string HandArrival(string instance){CheckRead();return ActorFrame!=null?instance:host.cards.HandArrival(Battle,Player,instance);}
+            public int Energy {get{CheckRead();return Math.Max(0,ActorFrame!=null?ActorFrame.ReadEnergy():FightPlayer.Instance.CurPowerCount);}}
             public void ClearShield(){Check();executor.Self.Defend=0;}
             public void SetValueDisplay(int value){CheckRead();executor.AddDescription("1","Value",N(value));}
             public void DamageUnit(string unit,int amount,string damageType)

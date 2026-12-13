@@ -97,7 +97,7 @@ internal static class ArtifactBattleChecks
     {
         const string collection="Terrias/Spirits",catalog="Terrias/ArtifactWishes";
         var initial=new JObject{["individuals"]=new JObject()};
-        var d=new CaptureCollectionFile.Development(initial,4);
+        var d=new CompanionCollectionFile.Development(initial,4);
         string before=(string)Call(null,"DrawBefore",d,catalog);
         var order=New("DrawOrder");
         string id=(string)Call(null,"DrawOrderId",collection,"Terrias","Runtime","A","draw");
@@ -116,8 +116,8 @@ internal static class ArtifactBattleChecks
         try{Call(null,"RestoreReservation",altered,4L,order);}catch(InvalidOperationException e)when(e.InnerException is InvalidDataException){rejected=true;}
         Check(rejected,"orphan cannot be inserted into a different pre-image");
         Call(null,"RestoreReservation",initial,4L,order);
-        CaptureCollectionFile.Roster(initial,6,CaptureLedger.Key("adventure","run"));
-        var reloaded=new CaptureCollectionFile.Development(JObject.Parse(initial.ToString()),5);
+        CompanionRosters.Roster(initial,6,CaptureLedger.Key("adventure","run"));
+        var reloaded=new CompanionCollectionFile.Development(JObject.Parse(initial.ToString()),5);
         var stored=Call(null,"ReadOrder",((JObject)Call(null,"WishOrders",reloaded))[id]!);
         Check(Get<string>(stored,"State")=="Prepared"&&Get<string>(stored,"Proof")==Get<string>(order,"Proof")&&reloaded.Items.Count==0,
             "pinning a party preserves the signed pending order without crediting items");

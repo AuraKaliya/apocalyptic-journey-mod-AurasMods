@@ -154,26 +154,51 @@ namespace Aura.Core.Combat.Careers
             public void ChangeDamagePercent(int delta)=>Act(CareerTargets.Self,()=>executor.ChangeDynamicVarPercent("PercentDamage",N(delta)));
             public void Damage(int amount,CareerTargets targets=CareerTargets.Selected,string type="Normal"){if(amount>0)Act(targets,()=>executor.Damage(N(amount),type));}
             public void GainShield(int amount){if(amount>0)Act(CareerTargets.Self,()=>executor.ChangeDefence(N(amount)));}
-            public void ChangeEnergy(int amount)=>Act(CareerTargets.Self,()=>executor.ChangePower(N(amount)));
-            public void Draw(int count){if(count>0)Act(CareerTargets.Self,()=>executor.DrawCount(N(count)));}
+            public void ChangeEnergy(int amount){if(ActorFrame!=null){Check();ActorFrame.Energy(amount);return;}Act(CareerTargets.Self,()=>executor.ChangePower(N(amount)));}
+            public void Draw(int count){if(ActorFrame!=null){Check();ActorFrame.Draw(count);return;}if(count>0)Act(CareerTargets.Self,()=>executor.DrawCount(N(count)));}
             public void GrantCard(string definition,bool applyPartyTags=false)
             {
                 Check();
                 if(!active.Rule.Spec.Cards.Contains(definition)||GameConfigManager.Instance.GetOne(DataType.Card,definition)==null)
                     throw new InvalidOperationException("The declared native card is unavailable: "+definition);
+                if(ActorFrame!=null)
+                {
+                    ActorFrame.Grant(definition,null,applyPartyTags?active.Rule.Spec.PartyHandTags:null,null,
+                        applyPartyTags?active.Rule.Spec.OnceHandTags:null);
+                    return;
+                }
                 var ui=UIManager.Instance.GetUI<FightUI>("FightUI");
                 if(ui==null)throw new InvalidOperationException("The native hand is unavailable.");
                 var data=new DataConfig(definition,DataType.Card);
                 if(applyPartyTags)host.MarkCreated(active,data);
                 ui.CreateCardItem(data);
             }
-            public Result<Unit> MarkPartyHands(Action<ICareerTurn> committed){Check();return host.RequestMark(active,Moment,Definition,executor,source,committed);}
-            public void Notice(string message){Check();UIManager.Instance?.GetUI<CaptionUI>("CaptionUI")?.ShowCaption(message,CaptionStyle.Top,3f,1.5f,3);}
+            public Result<Unit> MarkPartyHands(Action<ICareerTurn> committed)
+            {
+                Check();
+                if(ActorFrame==null)return host.RequestMark(active,Moment,Definition,executor,source,committed);
+                if(!host.IsFieldAuthority||Moment!=CareerMoment.Skill||!HasCareer||active.Rule.Spec.PartyHandSkill!=Definition||
+                    Cooldown(Definition)!=0||committed==null||!ActorFrame.Live()||string.IsNullOrWhiteSpace(ActorFrame.Action))
+                    return Result<Unit>.Failure(CoreErrorCode.NotAuthorized,"当前行动者无法施放该队伍技能。");
+                host.MarkFromSeat(Battle,active.Rule,ActorFrame);
+                committed(this);
+                return Result<Unit>.Success(Unit.Value);
+            }
+            public void Notice(string message){Check();if(ActorFrame!=null)return;UIManager.Instance?.GetUI<CaptionUI>("CaptionUI")?.ShowCaption(message,CaptionStyle.Top,3f,1.5f,3);}
             public int Cooldown(string skill)
-            {CheckRead();return RoleTable.Instance.SkillTime.TryGetValue(skill,out var value)?value:0;}
+            {
+                CheckRead();
+                if(ActorFrame!=null)return ActorFrame.Clock!=null&&ActorFrame.Clock.TryGetValue(skill,out int n)?n:0;
+                return RoleTable.Instance.SkillTime.TryGetValue(skill,out var value)?value:0;
+            }
             public void SetCooldown(string skill,int turns)
             {
                 Check();if(!active.Rule.Spec.Skills.Contains(skill))throw new InvalidOperationException("This skill belongs to another career.");
+                if(ActorFrame!=null)
+                {
+                    if(ActorFrame.Clock==null||!HasCareer)throw new InvalidOperationException("当前投影的职业冷却不可用。");
+                    ActorFrame.Clock[skill]=Math.Max(0,turns);return;
+                }
                 RoleTable.Instance.SkillTime[skill]=Math.Max(0,turns);executor.UpdateSkillTime();
             }
             public int ReadBattleValue(string key){CheckRead();return active.Values.TryGetValue(key,out var v)?v:0;}
@@ -189,6 +214,7 @@ namespace Aura.Core.Combat.Careers
             // RoleTable.Career is serialized with its owning native player when GameServer.CollectRoleTables saves the adventure.
             public int ReadAdventureValue(string key)
             {
+                if(ActorFrame!=null)return ReadBattleValue("Seat/"+active.Rule.Spec.Career+"/"+key);
                 string field=PrivateField(key);var vars=RoleTable.Instance.Career.Vars;
                 if(!vars.TryGetValue(field,out string value))return 0;
                 if(!int.TryParse(value,NumberStyles.Integer,CultureInfo.InvariantCulture,out var parsed))
@@ -197,6 +223,7 @@ namespace Aura.Core.Combat.Careers
             }
             public void SetAdventureValue(string key,int value)
             {
+                if(ActorFrame!=null){SetBattleValue("Seat/"+active.Rule.Spec.Career+"/"+key,value);return;}
                 Check();string field=PrivateField(key);var vars=RoleTable.Instance.Career.Vars;vars[field]=N(value);
                 if(active.Battle.HasValue)vars[field+"/last-step"]=host.scopes.LocalPlayer.Id+"/"+active.Battle.Value.InstanceId+"/"+Moment;
             }

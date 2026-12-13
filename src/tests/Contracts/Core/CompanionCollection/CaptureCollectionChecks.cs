@@ -21,6 +21,7 @@ namespace Aura.Stage08.Tests
             var scopes=new ScopeCatalog("capture",1,Console.WriteLine){LocalPlayer=new OwnerRef(OwnerKind.Player,"A")};
             var ops=new OperationCoordinator(root,Console.WriteLine);var files=new SystemFileStore(root,ops);var service=new CompanionCollectionService(scopes,files,ops,Console.WriteLine);
             var a=new SessionAccess(scopes,"AtlasA","Collection",Console.WriteLine);var b=new SessionAccess(scopes,"AtlasB","Inspector",Console.WriteLine);var ca=service.Bind(a);var cb=service.Bind(b);
+            InventoryMigrationChecks.Run(a);
             scopes.ProfileReady=false;var registration=Take(ca.RegisterCollection(new CompanionCollectionDefinition("Creature",1,1)));string book=registration.Collection;
             Check(!ca.GetCollection(book).IsSuccess,"declarations can load before an identified player while private data waits for its owner");scopes.ProfileReady=true;var issued=Take(ca.GetCollection(book));
             var reserve=Take(service.Reserve(a.LocalPlayer,book,"op-1","first-room/e0/1","AtlasA/Fox",issued.Revision));Check(reserve.State==CaptureFileState.Reserved&&reserve.FileRevision.Value>0,"capacity preflight creates a verifiable on-disk reservation");
@@ -114,12 +115,16 @@ namespace Aura.Stage08.Tests
                 Take(dev.PreviewLoadout(book,a,deploy)).Equipment["flower"]==right&&Take(dev.PreviewLoadout(book,b,deploy)).Equipment["flower"]==left,
                 "swap commits both wearers once and rejects stale transfer");
             Check(Take(file.ReadDevelopment(book,d=>{
+                var defaults=CompanionRosters.Roster(d.Body,6,null);
+                if(defaults.Any(x=>x.Type!=JTokenType.Null)||!CompanionRosters.CanDeploy(d,6,save,a)||
+                    !CompanionRosters.CanDeploy(d,6,save,b)||CompanionRosters.Selected(d,6,save)!=null)return Result<bool>.Success(false);
+                defaults[0]=a;
                 string other=CaptureLedger.Key("legacy","save");d.Body["defaultActive"]=a;
-                bool inherited=CaptureCollectionFile.Selected(d,6,other)==a;
-                CaptureCollectionFile.Roster(d.Body,6,null)[0]=JValue.CreateNull();
+                bool inherited=CompanionRosters.Selected(d,6,other)==a;
+                CompanionRosters.Roster(d.Body,6,null)[0]=JValue.CreateNull();
                 d.Party[other]=JValue.CreateNull();
-                return Result<bool>.Success(inherited&&CaptureCollectionFile.Selected(d,6,other)==null&&
-                    (string?)CaptureCollectionFile.Roster(d.Body,6,other)[0]==a);
+                return Result<bool>.Success(inherited&&CompanionRosters.Selected(d,6,other)==null&&
+                    (string?)CompanionRosters.Roster(d.Body,6,other)[0]==a);
             })),"legacy lead, explicit clearing and independent run slots agree");
             actor.Close();
         }

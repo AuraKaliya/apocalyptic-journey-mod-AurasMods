@@ -5,6 +5,7 @@ using System.Linq;
 using Aura.Core.Adventure.Wallets;
 using Aura.Core.Api.Operations;
 using Aura.Core.Api.Presentation;
+using Aura.Core.Presentation;
 using Data.Save;
 using Mirror;
 
@@ -12,42 +13,45 @@ namespace Aura.Core.Shop;
 
 internal sealed partial class PersonalMarketService
 {
-    private bool inventoryOpen;
     private int salePage;
     private string selectedSale="";
-    private void ShowSales(Visit visit,Offer offer,List<ViewComponent> rows)
+    private void ShowSales(Visit visit,Offer offer,MarketPage page)
     {
-        var policy=Buyback(offer.Catalog.Key);saleButtons.Clear();
+        var policy=Buyback(offer.Catalog.Key);
         var view=NetworkServer.active&&WalletNative.CurrentSave() is SaveInfo save?LatestSale(save,visit.Player):receivedSale;
-        var status=view!=null && CurrentSale(view)?view.Sale:null;
+        var status=view!=null&&CurrentSale(view)?view.Sale:null;
         if(status!=null)
         {
-            string message=status.State switch{"Authorized"=>"等待本人核对原实物","Moved"=>"原实物已保存，等待本人的金币报价","Crediting"=>"金币报价已核准，等待本人的到账凭据",
-                "Completed"=>status.Unequip?"已卸下并收入遗物仓库":"已出售，原单金币 +"+(status.Primary-status.PriceBefore)+"，结算余额 "+status.Final,
-                "Cancelled"=>"报价或原物已经变化，本单取消",_=>"等待对账"};
-            rows.Add(new ViewComponent("SaleStatus",ComponentKind.Text,message));
+            bool pending=status.State!="Completed"&&status.State!="Cancelled";
+            page.Busy|=pending;
+            if(pending||status.Visit==offer.Visit&&status.Intent==receiptIntent)
+                page.Status=status.State switch
+                {
+                    "Authorized"=>"正在核对物品…","Moved" or "Crediting"=>"正在结算金币…",
+                    "Completed"=>status.Unequip?"已卸下并放入遗物仓库":"已出售，金币 +"+(status.Primary-status.PriceBefore),
+                    "Cancelled"=>"物品或价格已变动，交易取消",_=>"正在核对交易…"
+                };
         }
-        if(policy==null)return;
-        rows.Add(new ViewComponent("SaleOpen"+visit.Lease,ComponentKind.Button,inventoryOpen?"收起本人库存":"出售或卸下本人物品"));
-        if(!inventoryOpen||RoleTable.Instance is not RoleTable role||role.Id!=visit.Player)return;
-        var items=MarketSale.Collections.SelectMany(location=>MarketSale.Collection(role,location).Where(c=>c!=null).Select(c=>(Location:location,Item:c))).ToArray();
-        const int perPage=6;
-        int pages=Math.Max(1,(items.Length+perPage-1)/perPage);salePage=Math.Clamp(salePage,0,pages-1);
-        if(salePage>0)rows.Add(new ViewComponent("SalePrev"+visit.Lease,ComponentKind.Button,"上一页"));
-        if(salePage+1<pages)rows.Add(new ViewComponent("SaleNext"+visit.Lease,ComponentKind.Button,"下一页"));
-        var pay=CurrentPayment(visit.Player);
-        bool available=(status==null||status.State=="Completed"||status.State=="Cancelled")&&(pay==null||pay.Order.State=="Observed"||pay.Order.State=="Cancelled");
-        foreach(var item in items.Skip(salePage*perPage).Take(perPage))
+        if(policy==null||RoleTable.Instance is not RoleTable role||role.Id!=visit.Player)return;
+        page.HasBackpack=true;
+        var items=MarketSale.Collections.SelectMany(location=>MarketSale.Collection(role,location)
+            .Where(c=>c!=null&&(c.Type!=DataType.Card||!RetiredCard(MarketCatalog.Read(c.data,"Id"))))
+            .Select(c=>(Location:location,Item:c))).ToArray();
+        page.PackTotal=MarketPage.PageCount(items.Length,MarketPage.BackpackSize);
+        salePage=Math.Clamp(salePage,0,page.PackTotal-1);page.PackNumber=salePage+1;
+        if(salePage>0)page.PrevPack=page.Command("SalePrev"+visit.Lease,"上一页");
+        if(salePage+1<page.PackTotal)page.NextPack=page.Command("SaleNext"+visit.Lease,"下一页");
+        foreach(var item in items.Skip(salePage*MarketPage.BackpackSize).Take(MarketPage.BackpackSize))
         {
-            string zone=item.Location switch{"cardList"=>"主牌组","UnCardList"=>"备用牌","relicList"=>"已装备遗物",_=>"备用遗物"};
-            string name=Title(item.Item.Type,MarketCatalog.Read(item.Item.data,"Id"));
-            string en=role.enchasedDict.TryGetValue(item.Item.InstanceID,out var enchant)?" · "+Title(DataType.EnchTag,MarketCatalog.Read(enchant.data,"Id")):"";
-            var stub=item.Item.InstanceID;string brief=stub.Substring(0,Math.Min(stub.Length,8));
-            Add(item.Item.Type==DataType.Card?"sell-card":"sell-relic","出售");
-            if(policy.AllowUnequip&&item.Location=="relicList")Add("unequip","卸下");
-            void Add(string kind,string action)
+            var lot=Lot(item.Item.Type,MarketCatalog.Read(item.Item.data,"Id"),item.Item);
+            lot.Location=item.Location switch{"cardList"=>"主牌组","UnCardList"=>"备用牌","relicList"=>"已装备遗物",_=>"备用遗物"};
+            if(role.enchasedDict.TryGetValue(item.Item.InstanceID,out var enchant)&&enchant!=null)
+                lot.Name+=" · "+Title(DataType.EnchTag,MarketCatalog.Read(enchant.data,"Id"));
+            page.Backpack.Add(lot);
+            lot.Price=Quote(item.Item.Type==DataType.Card?"sell-card":"sell-relic");
+            if(policy.AllowUnequip&&item.Location=="relicList")lot.Unequip=Quote("unequip");
+            ViewComponent Quote(string kind)
             {
-                string title=action+"　"+zone+"　"+name+en+"　"+brief;
                 try
                 {
                     var quote=MarketSale.Quote(role,item.Item,item.Location,kind,policy);
@@ -55,23 +59,30 @@ internal sealed partial class PersonalMarketService
                     string key="SaleI"+MarketSale.Hash(visit.Lease,offer.Visit,offer.Shelf.Revision,kind,quote.Physical,signature,status?.Id??"");
                     var m=new SaleMessage{Action="offer",Intent=MarketSale.Hash(visit.Lease,key),Market=offer.Catalog.Key,Visit=offer.Visit,
                         Shelf=offer.Shelf.Revision,Kind=kind,Item=quote.Physical,PlayerProfile=GameRuntimeData.Instance.PlayerId,Quote=signature};
-                    if(available)saleButtons[key]=m;
-                    if(!quote.Unequip)title+="　+"+quote.QuotedGain+" 金币";
-                    rows.Add(new ViewComponent(key,available?ComponentKind.Button:ComponentKind.Text,title));
-                    if(available&&selectedSale==key)
+                    if(!page.Busy)saleButtons[key]=m;
+                    if(!page.Busy&&selectedSale==key)
                     {
                         string confirm="SaleYes"+key.Substring(5);saleButtons[confirm]=m;
-                        rows.Add(new ViewComponent(confirm,ComponentKind.Button,"确认"+title));
+                        string itemLabel="【"+lot.Name+"】（"+lot.Location+"）";
+                        page.Confirmation=quote.Unequip?"将"+itemLabel+"卸下并放回遗物仓库？":
+                            "出售"+itemLabel+"，获得 "+quote.QuotedGain+" 金币？";
+                        page.Confirm=page.Command(confirm,quote.Unequip?"确认卸下":"确认出售");
                     }
+                    if(!quote.Unequip)lot.HasPrice=true;
+                    return page.Command(key,quote.Unequip?"卸下":"+"+quote.QuotedGain,!page.Busy,
+                        quote.Unequip?"卸下"+lot.Name:"出售"+lot.Name+"，获得 "+quote.QuotedGain+" "+page.Proceeds.Name);
                 }
-                catch(InvalidDataException e){rows.Add(new ViewComponent("SaleNo"+MarketSale.Hash(kind,stub),ComponentKind.Text,title+"　"+e.Message));}
+                catch(InvalidDataException e)
+                {
+                    lot.Description+="\n"+e.Message;
+                    return page.Command("SaleNo"+MarketSale.Hash(kind,item.Item.InstanceID,page.Backpack.Count),
+                        kind=="unequip"?"不可卸下":"不可出售",false);
+                }
             }
         }
-        if(items.Length==0)rows.Add(new ViewComponent("SaleEmpty",ComponentKind.Text,"本人永久库存为空。"));
     }
     private Result<Unit> ClickSale(Visit visit,string key)
     {
-        if(key=="SaleOpen"+visit.Lease){inventoryOpen=!inventoryOpen;selectedSale="";Changed();return Result<Unit>.Success(Unit.Value);}
         if(key=="SalePrev"+visit.Lease||key=="SaleNext"+visit.Lease)
         {salePage=Math.Max(0,salePage+(key.StartsWith("SalePrev",StringComparison.Ordinal)?-1:1));selectedSale="";Changed();return Result<Unit>.Success(Unit.Value);}
         if(!saleButtons.TryGetValue(key,out var m)||!CurrentCustomer(visit,m.PlayerProfile)||
@@ -79,6 +90,7 @@ internal sealed partial class PersonalMarketService
             return Result<Unit>.Failure(CoreErrorCode.StaleRevision,"本人原报价已失效。");
         if(key.StartsWith("SaleI",StringComparison.Ordinal)){selectedSale=key;Changed();return Result<Unit>.Success(Unit.Value);}
         if(key!="SaleYes"+(selectedSale.Length>=5?selectedSale.Substring(5):""))return Result<Unit>.Failure(CoreErrorCode.StaleRevision,"原确认按钮已失效。");
-        selectedSale="";var r=SendSale(m);if(!r.IsSuccess)IssueTrade(visit.Player,r.Error.Message);return r;
+        selectedSale=detail="";receiptIntent=m.Intent;
+        var r=SendSale(m);if(!r.IsSuccess)IssueTrade(visit.Player,r.Error.Message);else Changed();return r;
     }
 }

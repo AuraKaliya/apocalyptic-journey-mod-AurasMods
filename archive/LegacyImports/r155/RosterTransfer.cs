@@ -10,7 +10,7 @@ namespace Aura.Core.Companions;
 
 internal sealed partial class CompanionProjectionService
 {
-    private void ApplyRosterTransfer(CaptureCollectionFile.Development d,CompanionRosterBootstrap r,CompanionRuleRegistration rule,string player,RosterTransfer x)
+    private void ApplyRosterTransfer(CompanionCollectionFile.Development d,CompanionRosterBootstrap r,CompanionRuleRegistration rule,string player,RosterTransfer x)
     {
         int capacity=collections!.CarryCapacity(r.Collection);
         if(x==null||x.GrantVersion<0||x.MaterialBalance<0||x.Pity<0||x.DefaultSlots.Count>capacity)
@@ -23,7 +23,7 @@ internal sealed partial class CompanionProjectionService
             var form=new JObject{["source"]=f.Source,["definition"]=f.Definition,["variant"]=f.Variant,["unit"]=f.OriginalUnit,["name"]=f.Name,
                 ["description"]=f.Description,["animation"]=f.Animation,["hp"]=f.BaseHp,["attack"]=f.BaseAttack,["defense"]=f.BaseDefense,
                 ["rarity"]=f.Rarity,["cards"]=new JArray(f.NativeCards)};
-            if(!CaptureCollectionFile.MatchesForm(form,f.Definition,f.Variant,f.OriginalUnit))throw new InvalidDataException("旧原敌快照损坏 "+member.Uid);
+            if(!CompanionCollectionFile.MatchesForm(form,f.Definition,f.Variant,f.OriginalUnit))throw new InvalidDataException("旧原敌快照损坏 "+member.Uid);
             string id=AddRosterMember(d,player,r.Collection,capture,form);members.Add(member.Uid,id);
             var row=(JObject)d.Individuals[id]!;
             var species=ReadGrowth(row,id,rule);if(!species.IsSuccess)throw new InvalidDataException(species.Error.Message);
@@ -43,7 +43,7 @@ internal sealed partial class CompanionProjectionService
             }
         if(x.DefaultSlots.Any(s=>s!=null))
         {
-            var original=CaptureCollectionFile.Roster(d.Body,capacity,null);
+            var original=CompanionRosters.Roster(d.Body,capacity,null);
             for(int i=0;i<x.DefaultSlots.Count;i++)if(x.DefaultSlots[i] is string uid)
             {
                 string who=members[uid];
@@ -61,7 +61,7 @@ internal sealed partial class CompanionProjectionService
         }
     }
 
-    private Dictionary<string,string> ImportRosterGear(CaptureCollectionFile.Development d,CompanionRosterBootstrap r,RosterTransfer x,string player,bool settleExisting=false)
+    private Dictionary<string,string> ImportRosterGear(CompanionCollectionFile.Development d,CompanionRosterBootstrap r,RosterTransfer x,string player,bool settleExisting=false)
     {
         var ids=new Dictionary<string,string>(StringComparer.Ordinal);
         if(x.Equipment.Count==0&&x.Presets.Count==0&&x.MaterialBalance==0&&x.Pool==null&&x.TargetSet==null&&x.Pity==0&&!x.Guarantee)return ids;

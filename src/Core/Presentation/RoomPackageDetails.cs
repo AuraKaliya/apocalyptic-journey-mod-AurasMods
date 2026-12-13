@@ -162,7 +162,7 @@ namespace Aura.Core.Presentation
                 if (item.DesiredNativeEnabled == true)
                     parts.Add("确认已安装目标版本后，请在游戏的 MOD 管理中启用");
                 else if (item.DesiredNativeEnabled == false)
-                    parts.Add("如仍需停用，请在游戏的 MOD 管理中操作。安装文件和 ModData 保留");
+                    parts.Add("如仍需停用，请在游戏的 MOD 管理中操作。安装文件和 ModsData/AuraCore 保留");
                 lines.Add(Label(keys.Next("JobItem"), string.Join(" · ", parts)));
             }
         }
@@ -359,7 +359,7 @@ namespace Aura.Core.Presentation
             if (entry.HostTarget == null || !entry.HostTarget.Enabled)
             {
                 if (entry.Has(PackageDifferenceKind.DisableLocally))
-                    return "本机待办 请在游戏原生 MOD 管理中停用此包（安装文件与 ModData 保留，不提供下载）";
+                    return "本机待办 请在游戏原生 MOD 管理中停用此包（安装文件与 ModsData/AuraCore 保留，不提供下载）";
                 return null;
             }
             if (room.Host == room.Local)
@@ -405,7 +405,7 @@ namespace Aura.Core.Presentation
                     ? "unverified（无发布清单指纹，不可证明整包一致）"
                     : "无有效指纹（" + evidence + "）";
             if (evidence == "release-v1")
-                return "release-v1（覆盖 CorePackage.json 声明程序集、发布资源与包元数据，不含原生启停、工坊标记与 ModData）";
+                return "release-v1（覆盖 CorePackage.json 声明程序集、发布资源与包元数据，不含原生启停、工坊标记与 ModsData/AuraCore）";
             if (evidence == "unverified")
                 return "unverified（不可作为整包比对指纹）";
             return "未知依据 " + evidence + "（不可与 release-v1 直接比较）";

@@ -17,11 +17,19 @@ namespace Aura.Core.Combat.Careers
         private sealed class PhysicalTags
         {
             internal readonly Dictionary<string,TagSource> Sources=new Dictionary<string,TagSource>(StringComparer.Ordinal);
+            internal readonly HashSet<string> Original=new(StringComparer.Ordinal);
             private readonly Aura.Core.Combat.Cards.PhysicalTagView view=new();
             internal HashSet<string> Merge(HashSet<string> native)
             {
+                Original.Clear();Original.UnionWith(native);
                 return view.Merge(native,Sources.Values.SelectMany(source=>source.Tags),Array.Empty<string>());
             }
+        }
+        internal string[] SeatSingleUseTags(ScopeRef scope,string id)
+        {
+            if(!physicalTags.TryGetValue((scope,id),out var tags))return Array.Empty<string>();
+            var permanent=tags.Sources.Values.SelectMany(s=>s.Tags.Except(s.Once)).Concat(tags.Original);
+            return tags.Sources.Values.SelectMany(s=>s.Once.Intersect(s.Tags)).Except(permanent,StringComparer.Ordinal).ToArray();
         }
         private const string PhysicalTagPatch="Aura.Core.Career.PhysicalHandTags";
         private Harmony? tagHarmony;
@@ -73,10 +81,11 @@ namespace Aura.Core.Combat.Careers
         }
         private void ReleasePhysicalTags(ScopeRef scope)
         {
+            ReleaseGuidance(scope);
             foreach(var key in physicalTags.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())physicalTags.Remove(key);
             foreach(var key in usedTagSources.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())usedTagSources.Remove(key);
             foreach(var key in taggedControls.Where(k=>k.Value.Scope.Equals(scope)).Select(k=>k.Key).ToArray())taggedControls.Remove(key);
         }
-        private void ClosePhysicalTags(){tagHarmony?.UnpatchAll(PhysicalTagPatch);tagHarmony=null;taggedControls.Clear();usedTagSources.Clear();physicalTags.Clear();}
+        private void ClosePhysicalTags(){CloseGuidance();tagHarmony?.UnpatchAll(PhysicalTagPatch);tagHarmony=null;taggedControls.Clear();usedTagSources.Clear();physicalTags.Clear();}
     }
 }

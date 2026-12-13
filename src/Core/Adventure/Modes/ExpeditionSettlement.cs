@@ -39,7 +39,7 @@ namespace Aura.Core.Adventure.Modes
             bool changed=false;int pressure=0,evolution=0;
             foreach(var row in book.Rows.Values.Where(r=>r.Accepted&&(!r.SharedApplied||r.Members.Any(id=>!r.Proofs.ContainsKey(id)))))
             {
-                if(!row.SharedApplied&&row.Members.Where(members.Contains).All(row.Proofs.ContainsKey))
+                if(row.CanComplete(members))
                 {
                     var terms=row.Effects();pressure=checked(pressure+row.Passive+terms.Where(e=>e.Kind==ExpeditionEffect.RaisePressure).Sum(e=>e.Count));
                     evolution=checked(evolution+terms.Where(e=>e.Kind==ExpeditionEffect.EvolveEnemies).Sum(e=>e.Count));row.SharedApplied=true;changed=true;

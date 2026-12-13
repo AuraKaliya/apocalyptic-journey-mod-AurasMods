@@ -1,5 +1,8 @@
 using System;
 using System.Runtime.CompilerServices;
+using System.Linq;
+using System.Collections.Generic;
+using Aura.Core.Adventure.Modes;
 using Aura.Core.Api.Hosting;
 using Data.Save;
 using Mirror;
@@ -8,7 +11,7 @@ using Witch.Core;
 namespace Aura.Core.Hosting.Modules
 {
     /// <summary>The game's hook registry de-duplicates static callbacks and clears them on a native reload.</summary>
-    internal sealed class NativeScopeHooks
+    internal sealed partial class NativeScopeHooks
     {
         private static NativeScopeHooks? current;
         private readonly RoundServices world;
@@ -39,8 +42,11 @@ namespace Aura.Core.Hosting.Modules
         internal void Attach()
         {
             current = this;
+            world.NetworkActions.Ticked+=ReconcileDeferred;
             ModHookRegistry.AddAfter("GameRuntimeData.Init", Profile);
             ModHookRegistry.AddAfter("PlayerManager.OnStartClient", Lobby);
+            ModHookRegistry.AddBefore("RoleTable.Listen", RestoreInventory);
+            ModHookRegistry.AddBefore("GameServer.ReceiveRoleTable", RestoreSubmittedInventory);
             ModHookRegistry.AddAfter("RoleTable.Listen", Adventure);
             ModHookRegistry.AddAfter("Fight_Start.Init", Battle);
             ModHookRegistry.AddBefore("Fight_Win.Init", RememberEnding);
@@ -55,7 +61,7 @@ namespace Aura.Core.Hosting.Modules
             ModHookRegistry.AddBefore("LobbyManager.OnApplicationQuit", Disconnect);
             Dispatch(h => h.RefreshProfile());
             if (NetworkClient.active && PlayerManager.Instance != null) Dispatch(h => h.OpenLobby());
-            if (RoleTable.Instance != null) Dispatch(h => h.OpenAdventure(false));
+            if (RoleTable.Instance != null) Dispatch(h => {h.OpenAdventure(false);h.ReconcileOrWait(RoleTable.Instance);});
             var fight = FightManager.Instance;
             if (fight != null && (fight.fightType == FightType.Start || fight.fightType == FightType.Player ||
                 fight.fightType == FightType.OtherTurn || fight.fightType == FightType.Partner || fight.fightType == FightType.Enemy))
@@ -64,6 +70,8 @@ namespace Aura.Core.Hosting.Modules
 
         internal void Detach()
         {
+            world.NetworkActions.Ticked-=ReconcileDeferred;
+            deferred.Clear();
             if (ReferenceEquals(current, this)) current = null;
         }
 
@@ -106,6 +114,36 @@ namespace Aura.Core.Hosting.Modules
                 "connection", "PlayerManager.OnStartClient");
         }
 
+        private readonly HashSet<RoleTable> deferred=new();
+        private void ReconcileOrWait(RoleTable role)
+        {
+            if(NativeModes.InventoryHeld(role.Id)){deferred.Add(role);return;}
+            world.Content.AdventureContent.Reconcile(role);
+            deferred.Remove(role);
+        }
+        private void ReconcileDeferred()
+        {
+            if(deferred.Count==0||current!=this)return;
+            Dispatch(h=>{
+                foreach(var role in h.deferred.ToArray())
+                {
+                    bool held=ReferenceEquals(role,RoleTable.Instance)||
+                        NetworkServer.active&&GameServer.Instance?.RoleTables?.TryGetValue(role.Id,out var submitted)==true&&ReferenceEquals(role,submitted);
+                    if(!held)h.deferred.Remove(role);
+                    else h.ReconcileOrWait(role);
+                }
+            });
+        }
+        private static void RestoreInventory(ModHookContext c)=>Dispatch(h=>
+        {
+            if(c.Target is RoleTable role&&ReferenceEquals(role,RoleTable.Instance))
+                h.ReconcileOrWait(role);
+        });
+        private static void RestoreSubmittedInventory(ModHookContext c)=>Dispatch(h=>
+        {
+            if(NetworkServer.active&&c.Arguments.Length>0&&c.Arguments[0] is RoleTable role)
+                h.ReconcileOrWait(role);
+        });
         private static void Adventure(ModHookContext context) => Dispatch(h =>
         {
             if (ReferenceEquals(context.Target, RoleTable.Instance)) h.OpenAdventure();
@@ -135,6 +173,7 @@ namespace Aura.Core.Hosting.Modules
             if (battle.HasValue && ReferenceEquals(manager, actual) && level == actual.level) return;
             CloseBattle();
             manager = actual;
+            if(atNativeEntry)WatchFirstHand();
             level = actual.level;
             var tags = world.BattleTags(adventure.Value, level);
             battle = world.Scopes.Open(ScopeKind.Battle, adventure.Value, OwnerRef.System, level, atNativeEntry?"Fight_Start.Init":"Hosting.AttachBattle", tags);
@@ -176,6 +215,7 @@ namespace Aura.Core.Hosting.Modules
                 world.Scopes.Close(battle.Value);
             }
             battle = null;
+            watchingHand=false;
             manager = null;
             level = null;
         }

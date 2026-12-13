@@ -21,6 +21,16 @@ namespace Aura.Core.Api.Presentation
         public bool AllowReselect { get; }
         public bool AllowInspection { get; }
         public IReadOnlyList<ChoiceOption> Options { get; }
+        public string? DialogMessage {get;private set;}
+        public bool Destructive {get;private set;}
+        /// <summary>Two actions, with focus initially on the first safe action. Dismissal never submits either option.</summary>
+        public ChoiceRequest AsDialog(string message,bool destructive=false)
+        {
+            if(Options.Count!=2||AllowInspection||string.IsNullOrWhiteSpace(message))
+                throw new ArgumentException("A confirmation needs two options, no inspectors and a message.");
+            var copy=(ChoiceRequest)MemberwiseClone();copy.DialogMessage=message;copy.Destructive=destructive;
+            return copy;
+        }
         public ChoiceRequest(string id,ScopeRef parent,string title,IEnumerable<ChoiceOption> options,bool canCancel=true,bool allowReselect=true,bool allowInspection=true)
         { Id=id; Parent=parent; Title=title; Options=Array.AsReadOnly(options.ToArray()); CanCancel=canCancel; AllowReselect=allowReselect; AllowInspection=allowInspection; }
     }

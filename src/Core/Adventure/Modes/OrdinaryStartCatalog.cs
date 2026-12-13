@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Aura.Core.Api.Adventure.Modes;
+using Aura.Core.Content.Catalog;
 
 namespace Aura.Core.Adventure.Modes
 {
@@ -13,7 +14,11 @@ namespace Aura.Core.Adventure.Modes
             var game=Singleton<GameConfigManager>.Instance;
             var profile=Singleton<GameRuntimeData>.Instance;
             if(game==null||personal&&profile==null)throw new InvalidOperationException("原生开局目录尚未就绪。");
+            if(personal&&(profile!.UseCardPack==null||profile.UnLockDataConfigs==null))
+                throw new InvalidOperationException("本人解锁和卡包信息尚未就绪。");
+            var packs=personal?GameContentBoundary.EffectivePacks(profile!):null;
             var jobs=game.GetTable(DataType.Career).Getlines();
+            if(jobs.Count==0)throw new InvalidOperationException("角色目录尚未载入。");
             var skills=new HashSet<string>(jobs.SelectMany(row=>row.Where(p=>p.Key.StartsWith("Skill",StringComparison.Ordinal)&&
                 int.TryParse(p.Key.Substring(5),out _)).SelectMany(p=>(p.Value??"").Split(new[]{',',';','|'},StringSplitOptions.RemoveEmptyEntries)))
                 .Select(s=>s.Trim().Replace("*","")),StringComparer.Ordinal);
@@ -28,7 +33,7 @@ namespace Aura.Core.Adventure.Modes
                 if(slot==StartSlot.Familiar)rows=rows.Where(r=>r.TryGetValue("Bless",out var bless)&&game.DataConfigCache.ContainsKey(bless));
                 if(slot==StartSlot.Deck)rows=rows.Where(r=>!skills.Contains(r["Id"])&&!r.Any(p=>(p.Key=="Type"||p.Key.StartsWith("Type_",StringComparison.Ordinal))&&
                     Derived.Contains(p.Value?.Trim(),StringComparer.OrdinalIgnoreCase)));
-                if(personal&&(slot==StartSlot.Deck||slot==StartSlot.Relics))rows=game.CardPackCheck(rows.ToList());
+                if(personal&&(slot==StartSlot.Deck||slot==StartSlot.Relics))rows=rows.Where(r=>packs!.Contains(game.GetPackBelong(r)));
                 result[slot]=rows.GroupBy(r=>r["Id"],StringComparer.Ordinal).Select(g=>{
                     var row=g.First();string name=row.Localize("Name");
                     return new OpeningCandidate(g.Key,string.IsNullOrWhiteSpace(name)?g.Key:name,0);

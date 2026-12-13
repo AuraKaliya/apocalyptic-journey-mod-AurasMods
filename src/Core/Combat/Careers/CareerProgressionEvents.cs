@@ -116,6 +116,7 @@ namespace Aura.Core.Combat.Careers
             public Result<CareerRankSnapshot> ReadRank(string track)
             {
                 Check();
+                if(Work.Seat!=null)return Result<CareerRankSnapshot>.Failure(CoreErrorCode.SourceUnavailable,"该队友没有独立的冒险成长记录。");
                 if(world.rankTracks.TryGetValue(Work.Owner.Provider.Value+"/"+track,out var d)&&d.Holders.Contains(Work.Owner)&&
                     world.GetRankMember(Work.Scope,d,Work.Member) is RankMember member)return Result<CareerRankSnapshot>.Success(member.Public());
                 return Result<CareerRankSnapshot>.Failure(CoreErrorCode.SourceUnavailable,"This original player's progression is unavailable.");
@@ -123,6 +124,7 @@ namespace Aura.Core.Combat.Careers
             public Result<Unit> PublishRankSignal(string track,string signal,string step)
             {
                 Check();
+                if(Work.Seat!=null)return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"该队友没有独立的冒险成长记录。");
                 if(!ValidId(signal)||!ValidId(step)||!world.rankTracks.TryGetValue(Work.Owner.Provider.Value+"/"+track,out var d)||!d.Holders.Contains(Work.Owner))
                     return Result<Unit>.Failure(CoreErrorCode.NotAuthorized,"The original provider does not own this track or signal.");
                 var m=world.GetRankMember(Work.Scope,d,Work.Member);

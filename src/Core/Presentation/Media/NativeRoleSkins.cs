@@ -38,7 +38,7 @@ internal sealed partial class NativeMediaSignals
     private static void StatusPortraitRefreshed(StatusUI __instance)=>StatusPortrait(__instance,__instance.statusUIData);
     private void DiscoverRoleSkins()
     {
-        foreach(var role in UnityEngine.Resources.FindObjectsOfTypeAll<AnimatorRole>())
+        foreach(var role in UnityEngine.Object.FindObjectsByType<AnimatorRole>(FindObjectsInactive.Exclude,FindObjectsSortMode.None))
         {
             if(role==null||!role.isActiveAndEnabled||!role.gameObject.scene.IsValid()||!role.gameObject.scene.isLoaded||
                 Frames?.GetValue(role) is not List<Sprite> original||original.Count==0)continue;

@@ -222,19 +222,20 @@ namespace Aura.Core.Combat.Careers
             }
             return outcome;
         }
-        private void ApplyField(ScopeRef scope,string actor,string action,int step,FieldRule rule,CareerFieldTrigger trigger,bool notify=true,bool handCondition=false)
+        private void ApplyField(ScopeRef scope,string actor,string action,int step,FieldRule rule,CareerFieldTrigger trigger,bool notify=true,bool handCondition=false,ActorCardFrame? seat=null)
         {
             var key=FieldKey(actor,action,step);
             if(appliedFields.ContainsKey((scope,key)))return;
             var slot=FieldSlot(scope);var before=slot.State;
             var outcome=FieldChange(before,rule,trigger,out var after);
-            var seat=(scope,slot.Room,slot.Membership,actor);fieldOffered.TryGetValue(seat,out long previous);
+            var recipient=(scope,slot.Room,slot.Membership,actor);fieldOffered.TryGetValue(recipient,out long previous);
             long sequence=checked(previous+1);
             slot.State=after;var application=new FieldApplication(action,step,trigger.Definition,before,after,outcome,sequence);
             var fact=new FieldFact{Actor=actor,Room=slot.Room,Membership=slot.Membership,Ordinal=sequence,Id=key,Career=rule.Spec.Career,Signature=rule.Signature,Application=application};
-            fieldOffered[seat]=fact.Ordinal;
+            fieldOffered[recipient]=fact.Ordinal;
             appliedFields[(scope,key)]=fact;if(actor==scopes.LocalPlayer.Id)fieldInbox[(scope,key)]=fact;
-            AdmitWorld(scope,actor,action,step,rule.Spec.Career,trigger.Definition,CareerAuthorityMoment.FieldSource,before,handCondition);
+            if(seat!=null)seat.Field=application;
+            AdmitWorld(scope,actor,action,step,rule.Spec.Career,trigger.Definition,CareerAuthorityMoment.FieldSource,before,handCondition,seat);
             fieldDirty.Add(scope);if(notify)network.ProjectionsChanged();
             Diag.For(log, "career.field-applied")?.Write(
                 ("source", trigger.Definition), ("player", actor), ("action", action),

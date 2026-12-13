@@ -33,9 +33,9 @@ namespace Aura.Core.Companions.Collection
         }
         private static bool ValidForms(CapturePolicy policy)=>policy.TerminalProfiles.Count<=512&&
             policy.TerminalProfiles.All(p=>p!=null&&Named(p.Enemy)&&Named(p.Variant)&&Enum.IsDefined(typeof(CaptureRetirementMode),p.Mode)&&
-                p.SuppressSuccessors.Count<=128&&p.SuppressSuccessors.All(x=>Named(x)&&x!="*"))&&
+                (p.DictionaryEntry==null||Named(p.DictionaryEntry)&&p.DictionaryEntry!="*")&&p.SuppressSuccessors.Count<=128&&p.SuppressSuccessors.All(x=>Named(x)&&x!="*"))&&
             policy.TerminalProfiles.GroupBy(p=>(p.Enemy,p.Variant)).All(g=>g.Count()==1);
-        private static CaptureTerminalProfile? Form(CapturePolicy policy,string enemy,string variant)
+        internal static CaptureTerminalProfile? Form(CapturePolicy policy,string enemy,string variant)
         {
             if(policy.TerminalProfiles.Count==0)return policy.Enemy==enemy&&policy.Variant==variant?
                 new CaptureTerminalProfile(enemy,variant,CaptureRetirementMode.RemoveOriginal):null;
@@ -52,8 +52,8 @@ namespace Aura.Core.Companions.Collection
         {
             var form=Form(spec,target.Definition,target.Variant);
             if(form==null||!target.Supports(form.Mode))return false;
-            return (!spec.RequireOriginalArtwork||target.HasOriginalArtwork())&&
-                (!localReader||!spec.RequireOwnerDictionaryUnlock||target.OwnerHasUnlocked());
+            return (!spec.RequireOriginalArtwork||target.HasOriginalArtwork(form.DictionaryEntry))&&
+                (!localReader||!spec.RequireOwnerDictionaryUnlock||target.OwnerHasUnlocked(form.DictionaryEntry??target.Definition));
         }
         private Result<Unit> CheckOwnForm(string policy,string target)
         {

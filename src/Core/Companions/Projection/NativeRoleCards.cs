@@ -2,6 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using Aura.Core.Api.Combat;
+using Aura.Core.Api.Combat.Careers;
+using Aura.Core.Combat.Careers;
+using System.Text.RegularExpressions;
 
 namespace Aura.Core.Companions;
 
@@ -11,7 +15,8 @@ internal sealed partial class CompanionProjectionService
         vars.TryGetValue(key,out var n)&&int.TryParse(n,NumberStyles.Integer,CultureInfo.InvariantCulture,out var result)?result:0;
     private static int RolePrice(RoleDeckCard card,IStatusManager actor)
     {
-        if(!card.NativeProgram||card.Config==null)return card.Price;
+        if(card.FixedCost.HasValue)return card.FixedCost.Value;
+        if(card.Config==null)return card.Price;
         float multiplier=actor.dynamicVariables.TryGetValue("CardCost",out float factor)?factor:1f;
         if(float.IsNaN(multiplier)||float.IsInfinity(multiplier))throw new InvalidOperationException("原投影费用倍率无效。");
         var vars=card.Config.Vars;
@@ -20,7 +25,7 @@ internal sealed partial class CompanionProjectionService
     }
     private static void RoleTags(RoleDeckCard card)
     {
-        var tags=card.Tags;tags.Clear();
+        var tags=card.Tags;tags.Clear();tags.UnionWith(card.InstanceTags);tags.UnionWith(card.OnceTags);
         foreach(var config in new[]{card.Config,card.Enchantment})
         {
             if(config==null)continue;
@@ -45,7 +50,7 @@ internal sealed partial class CompanionProjectionService
         if(card.Attachment.Length>0)card.Enchantment??=new DataConfig(card.Attachment,DataType.EnchTag);
         if(!SameRoleScript(card.Config,card.Id,card.Source,DataType.Card)||card.Enchantment!=null&&!SameRoleScript(card.Enchantment,card.Attachment,card.AttachmentSource,DataType.EnchTag))
         {card.Unavailable=true;return false;}
-        if(!card.Prepared||refresh&&card.InitializedAt!=frame.Deck.Revision)
+        if(!card.Prepared||(!card.Restored||card.CareerProgramVersion!=null)&&refresh&&card.InitializedAt!=frame.Deck.Revision)
         {
             var targets=frame.Selected;
             var original=frame.Card;
@@ -75,35 +80,111 @@ internal sealed partial class CompanionProjectionService
     private static bool NeedsRoleTarget(RoleDeckCard card)
     {
         string mode=ProjectionOption(card,"TargetMode").ToLowerInvariant();
-        if(mode.Length!=0)return mode is "singlefriendly" or "singleenemy" or "anysingleunit" or "declaredtargetset";
-        return RoleOption(card,"BaseScript").EndsWith("AttackCardItem",StringComparison.Ordinal)||
+        if(mode.Length!=0)return mode is "singlefriendly" or "singleenemy" or "anysingleunit" or "declaredtargetset"
+            or "randomenemyn" or "randomenemies" or "randomfriendlyn" or "randomfriendlies" or "randomfriends";
+        return AttacksSingle(card)||
             card.Use.Any(x=>x.Target==RoleTarget.Enemy);
     }
-    private static IStatusManager[] RoleTargets(RoleDeckCard c,RoleProgramFrame frame)
+    private static bool AttacksSingle(RoleDeckCard card)
+    {
+        string kind=RoleOption(card,"BaseScript");
+        if(kind.Length!=0)return kind.EndsWith("AttackCardItem",StringComparison.Ordinal);
+        return LiteralTargetOption(card,"BaseScript")=="AttackCardItem";
+    }
+    // A card in the draw pile may not have been initialized. Only read constant
+    // assignments to targeting options, never execute the initialization script here.
+    private static readonly Regex TargetAssignment=new(
+        @"^\s*(?:self[.:])?Vars\s*(?:\[\s*[""'](?<key>BaseScript|CanEnemy|CanSelf)[""']\s*\]\s*=|[.:]set_Item\(\s*[""'](?<key>BaseScript|CanEnemy|CanSelf)[""']\s*,)\s*[""'](?<value>AttackCardItem|CommonCardItem|True|False|0|1)[""']\s*\)?\s*$",
+        RegexOptions.CultureInvariant);
+    private static string LiteralTargetOption(RoleDeckCard card,string key)
+    {
+        string value=RoleOption(card,key);
+        if(value.Length!=0||card.Config==null)return value;
+        return TargetOption(card.Config.data.GetValueOrDefault("InitScript","")??"",key);
+    }
+    internal static string TargetOption(string init,string key)
+    {
+        foreach(string line in init.Split(';'))
+        {
+            var match=TargetAssignment.Match(line);
+            if(match.Success&&match.Groups["key"].Value==key)return match.Groups["value"].Value;
+        }
+        return "";
+    }
+    internal static AutoTargetUse TargetPurpose(string script,Func<string,CareerBuffPolarity> polarity)
+    {
+        if(script.Contains("Damage"))return AutoTargetUse.Offence;
+        if(script.Contains("Heal")||script.Contains("ChangeHp"))return AutoTargetUse.Healing;
+        if(script.Contains("ChangeDefence"))return AutoTargetUse.Support;
+        var result=AutoTargetUse.Ordered;
+        foreach(string statement in script.Split(';').Select(s=>s.Trim()).Where(s=>s.Length>0))
+        {
+            var tokens=ScriptLexemes.Matches(statement).Cast<Match>().Where(m=>!m.Groups["space"].Success&&!m.Groups["comment"].Success)
+                .Select(t=>t.Value).ToArray();
+            int i=tokens.Length>=2&&tokens[0]=="self"&&tokens[1] is "." or ":"?2:0;
+            if(tokens.Length<=i+3)return AutoTargetUse.Ordered;
+            if(tokens[i]=="SetStatus"&&tokens[i+2].Trim('"','\'')=="Target")continue;
+            if(tokens[i]!="AddBuff"||tokens[i+1]!="(")return AutoTargetUse.Ordered;
+            int offset=i+2;
+            if(tokens[offset]=="DataId"&&tokens[offset+1]==".")offset+=2;
+            else if(!tokens[offset].StartsWith("\"")&&!tokens[offset].StartsWith("'"))return AutoTargetUse.Ordered;
+            if(tokens.Length!=offset+4||tokens[offset+1]!=","||tokens[offset+3]!=")"||
+                !int.TryParse(tokens[offset+2].Trim('"','\''),out int amount)||amount<=0)return AutoTargetUse.Ordered;
+            var use=polarity(tokens[offset].Trim('"','\'')) switch
+            {
+                CareerBuffPolarity.Positive=>AutoTargetUse.Support,
+                CareerBuffPolarity.Negative=>AutoTargetUse.Offence,
+                _=>AutoTargetUse.Ordered
+            };
+            if(use==AutoTargetUse.Ordered||result!=AutoTargetUse.Ordered&&use!=result)return AutoTargetUse.Ordered;
+            result=use;
+        }
+        return result;
+    }
+    private static IStatusManager[] RoleTargets(RoleDeckCard c,RoleProgramFrame frame,bool preview=false)
     {
         var cfg=c.Config;string body=cfg?.data.GetValueOrDefault("UseScript","")??"";
-        string Option(string name)=>RoleOption(c,name);
+        string Option(string name)=>LiteralTargetOption(c,name);
         string explicitMode=ProjectionOption(c,"TargetMode").ToLowerInvariant();
-        bool support=body.Contains("ChangeHp")||body.Contains("ChangeDefence")||body.Contains("Heal");
-        bool attack=body.Contains("Damage")||cfg?.Vars.GetValueOrDefault("BaseScript","")?.EndsWith("AttackCardItem",StringComparison.Ordinal)==true||
-            c.Use.Any(e=>e.Target!=RoleTarget.Self);
-        IStatusManager[] One(IStatusManager[] units)=>units.Length==0?Array.Empty<IStatusManager>():new[]{units[frame.Random.Next(units.Length)]};
-        var friends=frame.Allies.Where(x=>!ReferenceEquals(x,frame.Actor))
-            .OrderBy(x=>x.MaxHp>0?x.CurHp/(double)x.MaxHp:1).ThenBy(x=>x.InstanceId,StringComparer.Ordinal).ToArray();
-        var enemies=frame.Opponents;
+        IStatusManager[] One(IStatusManager[] units)
+        {
+            units=units.Where(x=>frame.Deck.Decisions.Allows(c.VirtualId,x.InstanceId)).ToArray();
+            if(preview||units.Length==0)return units;
+            var purpose=ProjectionOption(c,"TargetUse").ToLowerInvariant() switch
+            {
+                "healing"=>AutoTargetUse.Healing,
+                "support"=>AutoTargetUse.Support,
+                "offence"=>AutoTargetUse.Offence,
+                _ when explicitMode=="singleenemy"=>AutoTargetUse.Offence,
+                _=>TargetPurpose(body,CareerRuleService.Polarity)
+            };
+            var decision=frame.Decide(units.Select(x=>new AutoCandidate(x.InstanceId,purpose,
+                frame.Allies.Contains(x),x.CurHp,x.MaxHp)));
+            return units.Where(u=>u.InstanceId==decision?.Id).Take(1).ToArray();
+        }
+        var friends=frame.Allies.Where(x=>!ReferenceEquals(x,frame.Actor)).ToArray();
+        var enemies=SeatCardTargets(c,frame);
         bool include=string.Equals(ProjectionOption(c,"IncludeSelf"),"True",StringComparison.OrdinalIgnoreCase);
         var friendSet=include?friends.Concat(new[]{frame.Actor}).ToArray():friends;
         int n=int.TryParse(ProjectionOption(c,"TargetCount"),out int actual)?Math.Clamp(actual,1,128):1;
-        if(explicitMode.Length==0&&Option("BaseScript").EndsWith("AttackCardItem",StringComparison.Ordinal))
-            explicitMode=string.Equals(Option("CanSelf"),"True",StringComparison.OrdinalIgnoreCase)?"anysingleunit":"singleenemy";
+        if(explicitMode.Length==0&&AttacksSingle(c))
+        {
+            bool self=string.Equals(Option("CanSelf"),"True",StringComparison.OrdinalIgnoreCase)||Option("CanSelf")=="1";
+            bool enemy=!string.Equals(Option("CanEnemy"),"False",StringComparison.OrdinalIgnoreCase)&&Option("CanEnemy")!="0";
+            if(frame.SeatCard?.Effect?.Kind==Aura.Core.Api.Companions.CompanionCardEffectKind.ControlTarget)
+                return One(enemies);
+            var allies=self?frame.Allies:friends;
+            if(!enemy)return One(allies);
+            return One(enemies.Concat(allies).ToArray());
+        }
         switch(explicitMode)
         {
             case "self":return new[]{frame.Actor};case "notarget":return Array.Empty<IStatusManager>();
-            case "singlefriendly":return friendSet.Take(1).ToArray();case "singleenemy":return One(enemies);
+            case "singlefriendly":return One(friendSet);case "singleenemy":return One(enemies);
             case "allenemies":return enemies;case "allfriends":case "allfriendlies":return friendSet;
-            case "randomenemyn":case "randomenemies":return enemies.OrderBy(_=>frame.Random.Next()).Take(n).ToArray();
-            case "randomfriendlyn":case "randomfriendlies":case "randomfriends":return friendSet.OrderBy(_=>frame.Random.Next()).Take(n).ToArray();
-            case "anysingleunit":return support?frame.Allies.OrderBy(x=>x.CurHp/(double)Math.Max(1,x.MaxHp)).Take(1).ToArray():One(enemies);
+            case "randomenemyn":case "randomenemies":return preview?enemies:enemies.OrderBy(_=>frame.Random.Next()).Take(n).ToArray();
+            case "randomfriendlyn":case "randomfriendlies":case "randomfriends":return preview?friendSet:friendSet.OrderBy(_=>frame.Random.Next()).Take(n).ToArray();
+            case "anysingleunit":return One(enemies.Concat(frame.Allies).ToArray());
             case "declaredtargetset":
                 var kinds=new HashSet<string>(ProjectionOption(c,"TargetSet").Split(new[]{',',';','|',' '},StringSplitOptions.RemoveEmptyEntries),StringComparer.OrdinalIgnoreCase);
                 return (kinds.Contains("Enemies")?enemies:Array.Empty<IStatusManager>()).Concat(kinds.Contains("Friendlies")?friends:Array.Empty<IStatusManager>())
@@ -111,7 +192,7 @@ internal sealed partial class CompanionProjectionService
         }
         if(body.Contains("AllTarget"))return enemies;
         if(body.Contains("AllFriends"))return frame.Allies;
-        if(attack)return One(enemies);
+        if(body.Contains("Damage")||c.Use.Any(e=>e.Target!=RoleTarget.Self))return One(enemies);
         return new[]{frame.Actor};
     }
     private static void RunRolePhase(RoleDeckCard card,string phase,RoleProgramFrame frame)
@@ -130,8 +211,16 @@ internal sealed partial class CompanionProjectionService
             for(int i=0;i<count&&frame.Live();i++)
             {
                 frame.EffectStep=i+1;
+                frame.SkippedStep=null;
                 if(card.Enchantment!=null)RunNativeRoleScript(card.Enchantment,"UseScript",frame);
-                RunNativeRoleScript(card.Config,"UseScript",frame);
+                if(!RunSeatCardEffect(card,frame))RunNativeRoleScript(card.Config,"UseScript",frame);
+                frame.Results.FinishStep(frame.SkippedStep);
+                foreach(var grant in frame.Benefits)
+                {
+                    if(!frame.Live())break;
+                    if(grant.Gold>0)NativeCompanions.TryCreditSeat(frame.Actor,grant.Gold);
+                    frame.Deck.EarnedTruth=(int)Math.Min(int.MaxValue,(long)frame.Deck.EarnedTruth+grant.Truth);
+                }
             }
             card.Config.Vars["OnceExCost"]="0";
         }

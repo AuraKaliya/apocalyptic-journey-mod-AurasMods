@@ -18,7 +18,7 @@ namespace Aura.Core.Combat.Effects
             var maps=TempDataManager.Instance?.RoleStatusMap;
             var owners=maps?.Where(p=>p.Value!=null&&p.Value.Contains(id)).Select(p=>p.Key).Distinct(StringComparer.Ordinal).ToArray();
             OwnerRef? owner=owners?.Length==1?new OwnerRef(OwnerKind.Player,owners[0]):(OwnerRef?)null;
-            var team=status.fatherObject is Enemy?CombatTeam.Enemies:status.fatherObject is FightPlayer||status.fatherObject is Partner||owner.HasValue?CombatTeam.Players:CombatTeam.Unknown;
+            var team=status.fatherObject is Enemy?CombatTeam.Enemies:status.fatherObject is FightPlayer or OtherPlayer or Partner||owner.HasValue?CombatTeam.Players:CombatTeam.Unknown;
             var buffs=new Dictionary<string,int>(StringComparer.Ordinal);
             if(Bar.GetValue(status) is BuffBarUI bar&&bar.BuffDic!=null)
                 foreach(var pair in bar.BuffDic)

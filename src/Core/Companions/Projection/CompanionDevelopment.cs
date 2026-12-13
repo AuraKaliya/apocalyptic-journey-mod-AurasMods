@@ -98,10 +98,10 @@ namespace Aura.Core.Companions
                 var ok=actor.CheckRead(actor.Runtime);return !ok.IsSuccess?Result<IReadOnlyList<CompanionRuleRegistration>>.Failure(ok.Error):
                     Result<IReadOnlyList<CompanionRuleRegistration>>.Success(world.developmentRules.Values.Select(r=>r.Registration).Where(r=>collection==null||r.Rule.Collection==collection).OrderBy(r=>r.Id,StringComparer.Ordinal).ToArray());
             }
-            private Result<CaptureCollectionFile> File(string collection,bool write)=>world.collections?.DevelopmentFile(actor,collection,write)??Fail<CaptureCollectionFile>(CoreErrorCode.CapabilityUnavailable,"Collection storage is not attached.");
-            private Result<T> Read<T>(string collection,Func<CaptureCollectionFile.Development,Result<T>> read)
+            private Result<CompanionCollectionFile> File(string collection,bool write)=>world.collections?.DevelopmentFile(actor,collection,write)??Fail<CompanionCollectionFile>(CoreErrorCode.CapabilityUnavailable,"Collection storage is not attached.");
+            private Result<T> Read<T>(string collection,Func<CompanionCollectionFile.Development,Result<T>> read)
             {var file=File(collection,false);return file.IsSuccess?file.Value.ReadDevelopment(collection,read):Result<T>.Failure(file.Error);}
-            private Result<CompanionDevelopmentReceipt> Edit(string collection,string intent,string action,JArray args,Func<CaptureCollectionFile.Development,Result<(string,long,long)>> apply)
+            private Result<CompanionDevelopmentReceipt> Edit(string collection,string intent,string action,JArray args,Func<CompanionCollectionFile.Development,Result<(string,long,long)>> apply)
             {
                 var file=File(collection,true);
                 var result=file.IsSuccess?file.Value.ChangeDevelopment(collection,actor.Provider.Value,actor.Module.Value,intent,action,args,apply):Result<CompanionDevelopmentReceipt>.Failure(file.Error);
@@ -111,7 +111,7 @@ namespace Aura.Core.Companions
                 return result;
             }
             private static Result<(string,long,long)> Change(string id,long before,long after)=>Result<(string,long,long)>.Success((id,before,after));
-            public Result<CompanionDevelopmentReceipt> GetReceipt(string c,string intent)=>Read(c,d=>CaptureCollectionFile.Original(d,actor.Provider.Value,actor.Module.Value,intent));
+            public Result<CompanionDevelopmentReceipt> GetReceipt(string c,string intent)=>Read(c,d=>CompanionCollectionFile.Original(d,actor.Provider.Value,actor.Module.Value,intent));
             public Result<IReadOnlyList<CompanionEquipment>> GetEquipment(string c)=>Read(c,d=>Result<IReadOnlyList<CompanionEquipment>>.Success(d.Equipment()));
             public Result<CompanionDevelopmentReceipt> Train(string c,string id,Revision expected,string rule,string intent)=>Edit(c,intent,"train",new JArray(id,expected.Value,rule),d=>
             {
@@ -173,7 +173,7 @@ namespace Aura.Core.Companions
                     {
                         var settled=d.Settled(id);if(!settled.IsSuccess)return Result<(string,long,long)>.Failure(settled.Error);
                         int cap=world.collections?.CarryCapacity(c)??0;
-                        if(!CaptureCollectionFile.CanDeploy(d,cap,save.Value,id))
+                        if(!CompanionRosters.CanDeploy(d,cap,save.Value,id))
                             return Fail<(string,long,long)>(CoreErrorCode.Conflict,"请先将该个体从仓库换入本局携带队。");
                     }
                     d.Party[save.Value]=id==null?JValue.CreateNull():new JValue(id);
@@ -185,15 +185,15 @@ namespace Aura.Core.Companions
                 var check=actor.CheckRead(adventure);if(!check.IsSuccess)return Result<string?>.Failure(check.Error);
                 var save=world.AdventureKey(adventure);return save.IsSuccess?Read(c,d=>
                 {
-                    string? prev=CaptureCollectionFile.Selected(d,world.collections?.CarryCapacity(c)??0,save.Value);
-                    return prev!=null&&!CaptureCollectionFile.CanDeploy(d,world.collections?.CarryCapacity(c)??0,save.Value,prev)?
+                    string? prev=CompanionRosters.Selected(d,world.collections?.CarryCapacity(c)??0,save.Value);
+                    return prev!=null&&!CompanionRosters.CanDeploy(d,world.collections?.CarryCapacity(c)??0,save.Value,prev)?
                         Fail<string?>(CoreErrorCode.NeedsReconciliation,"本局原出战个体仍在仓库，请选定一个携带位恢复。"):Result<string?>.Success(prev);
                 }):Result<string?>.Failure(save.Error);
             }
             public Result<CompanionLoadout> PreviewLoadout(string c,string id,string rule)=>Read(c,d=>world.Loadout(c,actor.LocalPlayer,id,rule,d));
         }
 
-        private Result<CompanionLoadout> Loadout(string c,OwnerRef owner,string id,string deploy,CaptureCollectionFile.Development d)
+        private Result<CompanionLoadout> Loadout(string c,OwnerRef owner,string id,string deploy,CompanionCollectionFile.Development d)
         {
             var settled=d.Settled(id);if(!settled.IsSuccess)return Result<CompanionLoadout>.Failure(settled.Error);
             var row=settled.Value;string species=(string)row["species"]!;

@@ -166,6 +166,7 @@ namespace Aura.Core.Companions
                 }
             }
         }
+        private readonly Dictionary<(ScopeRef Scope,string Token),DateTime> replicaRetries=new();
         private void ApplyReplica(ScopeRef scope,WireUnit d)
         {
             if(native is not NativeCompanions n)return;
@@ -176,9 +177,32 @@ namespace Aura.Core.Companions
                 var old=actor.Data;actor.Data=d;
                 if(!old.Retired&&d.Exit!=CompanionExit.BattleEnded&&n.TryUnit(d.Native,out var o)&&o is Partner&&ReferenceEquals(o,actor.Model))
                     n.Withdraw(o,d.Exit);
+                ReleaseSeat(actor);
                 actor.Borrowed?.Restore(false);actor.Borrowed=null;RememberExit(scope,actor);return;
             }
             if(actor?.LocalRetired==true&&actor.Data.Token==d.Token)return;
+            if(d.RoleMaximum>0&&d.RoleCareer.Length>0)
+            {
+                if(actor==null&&FightManager.Instance?.statuses.ContainsKey(d.Owner)==true&&Witch.UI.UIManager.Instance?.GetUI<Witch.UI.Window.FightUI>("FightUI")!=null)
+                {
+                    // One unavailable replica must not abort the other updates in this message.
+                    var key=(scope,d.Token);
+                    if(replicaRetries.TryGetValue(key,out var after)&&DateTime.UtcNow<after)return;
+                    try{InstallSeat(scope,d,null);replicaRetries.Remove(key);}
+                    catch(Exception error)
+                    {
+                        if(!replicaRetries.ContainsKey(key))
+                            Diag.For(log,"companion.seat-replica-pending")?.Write(("unit",d.Native),("reason",error.GetBaseException()));
+                        replicaRetries[key]=DateTime.UtcNow.AddSeconds(2);
+                    }
+                }
+                else if(actor!=null&&actor.Data.Token==d.Token&&actor.Data.Sequence<=d.Sequence)
+                {
+                    actor.Data=d;
+                    RefreshSeatAppearance(actor);
+                }
+                return;
+            }
             if(!n.TryUnit(d.Native,out var model)||model.Id!=d.Definition)return;
             var state=snapshot(scope);var live=state.IsSuccess?state.Value.Units.FirstOrDefault(u=>u.InstanceId==d.Native&&!u.Dead):null;
             if(live==null||actor!=null&&actor.Data.Token==d.Token&&actor.Data.Sequence>d.Sequence)return;
@@ -204,6 +228,7 @@ namespace Aura.Core.Companions
             nextScan=DateTime.UtcNow.AddMilliseconds(150).Ticks;
             try{PinAdventureTeams();TickGrowth();}catch(Exception error){GrowthIssue(error);}
             if(Battle is not ScopeRef b)return;
+            TickStopRequests(b);
             TickSetOwners(b);
             try{TickCarryCards(b);}catch(Exception error){Diag.For(log, "companion.entry-card-unavailable")?.Write(("reason", error.GetBaseException()));}
             RefreshCardTargets(b);
@@ -235,7 +260,7 @@ namespace Aura.Core.Companions
             }
             foreach(var unit in actors.Values.Where(a=>a.Unit.Battle.Equals(b)&&!a.Data.Retired&&a.Data.OpeningEffects.Count>0&&a.Model is Partner).ToArray())
                 try{ApplyEquipmentOpening((Partner)unit.Model!);}catch(Exception e){GearIssue("本人精灵原身体",e);}
-            AdvanceEffects(b);AdvanceReturns(b);
+            AdvanceEffects(b);TickSeats(b);AdvanceReturns(b);
             if(dirty){dirty=false;if(scopes.IsAuthority)network.ProjectionsChanged();}
         }
         private void CloseReport((ScopeRef,string) key)

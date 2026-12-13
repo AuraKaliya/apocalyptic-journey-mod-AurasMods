@@ -25,6 +25,7 @@ namespace Aura.Core.Presentation.Media
             if(replacement!=null&&(id!=replacement||prior==null||!prior.Holders.Contains(actor)))
                 return Fail<string>(CoreErrorCode.NotAuthorized,"本模块没有持有这项声明。");
             if(prior!=null&&prior.Signature!=next.Signature&&replacement==null)return Fail<string>(CoreErrorCode.Conflict,"已有同名的不同声明。");
+            declaredSubjects=null;
             if(prior==null)definitions.Add(id,prior=next);
             else if(prior.Signature!=next.Signature){foreach(var holder in prior.Holders)next.Holders.Add(holder);definitions[id]=prior=next;}
             if(prior.Holders.Add(actor))actor.OnClose(()=>Remove(actor,id));
@@ -34,7 +35,7 @@ namespace Aura.Core.Presentation.Media
         private void Remove(SessionAccess actor,string id)
         {
             if(definitions.TryGetValue(id,out var row)&&row.Holders.Remove(actor)&&row.Holders.Count==0)
-            {definitions.Remove(id);if(row.Spec.Slot==PresentationSlot.GuiEntryIcon)GuiIconsChanged();}
+            {definitions.Remove(id);declaredSubjects=null;if(row.Spec.Slot==PresentationSlot.GuiEntryIcon)GuiIconsChanged();}
             optionsCache.Clear();dirty=true;signals?.RefreshBindings();
         }
         private sealed partial class Api:IPresentationApi,IRegisteredPresentationSubjects,IRouteStoryPresentation,ICardMaterialApi

@@ -1,16 +1,11 @@
 using System;
+using System.Linq;
 using Aura.Core.Api.GUI;
 using System.Collections.Generic;
-using System.Linq;
 using Aura.Core.Api.Companions;
-using Aura.Core.Api.Combat.Effects;
-using Aura.Core.Api.Content;
 using Aura.Core.Api.Hosting;
-using Aura.Core.Api.Networking;
 using Aura.Core.Api.Operations;
 using Aura.Core.Api.Presentation;
-using Aura.Core.Api.Registration;
-using Aura.Core.Api.Rewards;
 
 namespace Terrias.Companions;
 
@@ -20,13 +15,11 @@ internal static partial class SpiritProgression
 
     internal static Result<Unit> Register(ICoreSession session)
     {
-        var dev=session.GetService<ICompanionDevelopmentApi>();var combat=session.GetService<ICompanionBattleApi>();
-        var content=session.GetService<IContentApi>();var views=session.GetService<IViewApi>();var owners=session.GetService<ICompanionCollectionApi>();
+        var dev=session.GetService<ICompanionDevelopmentApi>();
+        var views=session.GetService<IViewApi>();var owners=session.GetService<ICompanionCollectionApi>();
         var scope=session.GetService<IScopeLifecycle>();var choices=session.GetService<IChoiceApi>();
         var runtime=session.GetScope(ScopeKind.Runtime,null,OwnerRef.System);
         if(!dev.IsSuccess)return Result<Unit>.Failure(dev.Error);
-        if(!combat.IsSuccess)return Result<Unit>.Failure(combat.Error);
-        if(!content.IsSuccess)return Result<Unit>.Failure(content.Error);
         if(!views.IsSuccess)return Result<Unit>.Failure(views.Error);
         if(!owners.IsSuccess)return Result<Unit>.Failure(owners.Error);
         if(!scope.IsSuccess)return Result<Unit>.Failure(scope.Error);
@@ -54,48 +47,13 @@ internal static partial class SpiritProgression
         var growth=session.GetService<ICompanionGrowthApi>();if(!growth.IsSuccess)return Result<Unit>.Failure(growth.Error);
         var startup=session.GetService<ICompanionRosterBootstrapApi>();if(!startup.IsSuccess)return Result<Unit>.Failure(startup.Error);
         var training=session.GetService<ICompanionTrainingApi>();if(!training.IsSuccess)return Result<Unit>.Failure(training.Error);
-        var list=startup.Value.Register(new CompanionRosterBootstrap(Collection,Deployment,1,58,"GrantAllSpiritsOnFirstLoad","SpiritCollection.v13",
-            "SpiritCollectionProfiles","Terrias/ArtifactWishes","Terrias_SpiritArtifactTruthDebitTokens",(enemy,variant)=>training.Value.GetBirthProfile(Collection,enemy,variant),
-            Storage.LegacyCollections.DecodeRoster));
+        var list=startup.Value.Register(new CompanionRosterBootstrap(Collection,Deployment,1,58,"GrantAllSpiritsOnFirstLoad",
+            (enemy,variant)=>training.Value.GetBirthProfile(Collection,enemy,variant)));
         if(!list.IsSuccess)return list;
         var archive=SpiritArchive.Register(session,dev.Value,gear.Value,wishes.Value);
         if(!archive.IsSuccess)return archive;
         var school=new SpiritSchool(dev.Value,owners.Value,scope.Value,choices.Value,views.Value,runtime.Value,gear.Value,carry.Value,growth.Value,wishes.Value,startup.Value,training.Value);
-        var controls=school.Register();if(!controls.IsSuccess)return controls;
-        var ids=new List<string>();
-        foreach(string row in new[]{"Summon","Recall","Heart","Mimic"})
-        {
-            var registered=content.Value.RegisterContent(new ContentDefinition("SpiritArts."+row,ContentKind.Card,packageRow:new NativeTableRow("SpiritArts",row)));
-            if(!registered.IsSuccess)
-            {
-                var table=content.Value.GetCardTable(new ContentQuery(runtime.Value,ContentKind.Card));
-                if(registered.Error.Code==CoreErrorCode.SourceUnavailable&&table.IsSuccess&&table.Value.Rows.Count==0)return Result<Unit>.Success(Unit.Value);
-                return Result<Unit>.Failure(registered.Error);
-            }
-            var resolved=content.Value.ResolveContent(new DefinitionId(session.Provider,ContentKind.Card,"SpiritArts."+row),runtime.Value);
-            if(!resolved.IsSuccess)return Result<Unit>.Failure(resolved.Error);
-            string? id=resolved.Value.NativeId;if(string.IsNullOrEmpty(id))return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"无法定位精灵术原生卡 "+row);
-            var effect=row switch{
-                "Summon"=>new CompanionCardEffect(id!,CompanionCardEffectKind.Summon,Partner),
-                "Recall"=>new CompanionCardEffect(id!,CompanionCardEffectKind.Summon,Partner,returnRule:new CompanionReturnRule(id!,new[]{CompanionExit.Withdrawn})),
-                "Heart"=>new CompanionCardEffect(id!,CompanionCardEffectKind.ControlTarget,targetPolicy:CompanionTargetPolicy.Reselect),
-                _=>new CompanionCardEffect(id!,CompanionCardEffectKind.BorrowTarget)};
-            var installed=combat.Value.RegisterCardEffect(effect);if(!installed.IsSuccess)return Result<Unit>.Failure(installed.Error);
-            ids.Add(id!);
-        }
-        var rewards=session.GetService<IRewardApi>();var hooks=session.GetService<IRegistrationApi>();
-        if(!rewards.IsSuccess)return Result<Unit>.Failure(rewards.Error);if(!hooks.IsSuccess)return Result<Unit>.Failure(hooks.Error);
-        var pool=rewards.Value.RegisterRewardPool(runtime.Value,new RewardPoolSpec("SpiritArts",ids.Select(id=>new WeightedRewardCard(id,1))));
-        if(!pool.IsSuccess)return Result<Unit>.Failure(pool.Error);
-        var handler=hooks.Value.RegisterHandler(new HandlerSpec<string>("OfferSpiritArt",runtime.Value,"1"),ctx=>
-        {
-            var added=rewards.Value.AppendReward(ctx.Staging,"SpiritArts",new RewardEntrySpec(RewardEntryKind.CardChoice,poolId:"SpiritArts",label:"精灵术 · Terrias"));
-            return added.IsSuccess?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(added.Error);
-        });
-        if(!handler.IsSuccess)return Result<Unit>.Failure(handler.Error);
-        var grant=hooks.Value.RegisterHook(new HookDeclaration("VictorySpiritArts",runtime.Value,"OfferSpiritArt","1",new[]{RewardOrigin.Victory.ToString()}),BattleRewardPoints.EntriesReady,
-            ctx=>SpiritVictoryRewards.Offer(content.Value,ctx.Fact,"SpiritArts","OfferSpiritArt"));
-        return grant.IsSuccess?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(grant.Error);
+        return school.Register();
     }
 
     private sealed partial class SpiritSchool

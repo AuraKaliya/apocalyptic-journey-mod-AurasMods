@@ -66,7 +66,7 @@ internal sealed partial class CompanionProjectionService
         return live.Split('|').Contains(draw.Token,StringComparer.Ordinal)||disk.Split('|').Contains(draw.Token,StringComparer.Ordinal)?null:result;
     }
 
-    private Result<Unit> ReconcileLegacyDraw(CaptureCollectionFile file,RosterSource entry,CompanionRosterBootstrap rules,string provider,string owner,string source,JObject original)
+    private Result<Unit> ReconcileLegacyDraw(CompanionCollectionFile file,RosterSource entry,CompanionRosterBootstrap rules,string provider,string owner,string source,JObject original)
     {
         if(original["order"] is not JObject raw || (string?)original["origin"]!=source || rules.EquipmentCatalog==null ||
             (string?)original["catalog"]!=rules.EquipmentCatalog || (string?)original["hash"]!=Hash(source,owner,raw.ToString(Formatting.None)))

@@ -68,6 +68,8 @@ namespace Aura.Core.Combat.Careers
                     cooldowns[(context.Scope,context.Player.Id,rule.Spec.Career)]=DifficultyNextSkill(context.Scope,TurnNumber(context.Scope),rule.Spec.PartyHandCooldown);
                 },()=>
                 {
+                    var rule=declarations[context.Payload.Career].Spec;
+                    Aura.Core.Companions.NativeCompanions.TagSeatHands(rule.PartyHandTags,rule.OnceHandTags);
                     foreach(var m in group.Where(m=>m.Member==scopes.LocalPlayer.Id))ApplyMark(context.Scope,id,m);
                     network.ProjectionsChanged();
                 });
@@ -102,6 +104,17 @@ namespace Aura.Core.Combat.Careers
                     }
                 }
             });
+        }
+        private void MarkFromSeat(ScopeRef scope,Declaration rule,ActorCardFrame frame)
+        {
+            // Freeze real hands using their original revisions. A projection has neither a
+            // player connection nor a real player's skill permit to spend.
+            string id="seat/"+frame.Deployment+"/"+frame.Action;
+            var recipients=FreezeRecipients(scope,rule);
+            foreach(var member in recipients)marks[(scope,id,member.Member)]=member;
+            Aura.Core.Companions.NativeCompanions.TagSeatHands(rule.Spec.PartyHandTags,rule.Spec.OnceHandTags);
+            foreach(var member in recipients.Where(m=>m.Member==scopes.LocalPlayer.Id))ApplyMark(scope,id,member);
+            network.ProjectionsChanged();
         }
         private string? NativeCareer(string member)
         {

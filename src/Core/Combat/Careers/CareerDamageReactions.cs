@@ -18,6 +18,7 @@ namespace Aura.Core.Combat.Careers
             internal ReactionEntry Terms=null!;
             internal StatusManager Body=null!;
             internal string Member="";
+            internal bool Seat;
         }
 
         private readonly Dictionary<CombatSettlement,List<DividendRecipient>> pendingDividends=new Dictionary<CombatSettlement,List<DividendRecipient>>();
@@ -56,7 +57,12 @@ namespace Aura.Core.Combat.Careers
             try
             {
                 var recipients=new List<DividendRecipient>();
-                string? actor=AttackingMember(fact,fight);
+                // The companion's controller is a real player. A combat seat's earnings
+                // belong to that specific body and must never fall back to the controller.
+                var attackingSeat=fact.Source.Executor is CombatUnitRef executing&&
+                    fight.statuses.TryGetValue(executing.InstanceId,out var sourceBody)&&
+                    NativeCompanions.SeatCareer(sourceBody)!=null?sourceBody:null;
+                string? actor=attackingSeat==null?AttackingMember(fact,fight):null;
                 foreach(var entry in reactions.Values.Where(r=>r.Live&&r.Rule is DamageDividend)
                     .OrderBy(r=>r.Provider,StringComparer.Ordinal).ThenBy(r=>r.Rule.LocalId,StringComparer.Ordinal))
                 {
@@ -64,6 +70,11 @@ namespace Aura.Core.Combat.Careers
                     string? member;
                     if(rule.Receiver==DamageReceiver.InjuredCareer)
                     {
+                        if(IsFieldAuthority&&NativeCompanions.SeatCareer(original)==rule.Career)
+                        {
+                            recipients.Add(new DividendRecipient{Terms=entry,Member=original.InstanceId,Body=original,Seat=true});
+                            continue;
+                        }
                         if(original.fatherObject is not FightPlayer&&original.fatherObject is not OtherPlayer)continue;
                         if(!ReferenceEquals(original,FightPlayer.Instance?.Status)||!IsLocalBuffOwner(original))continue;
                         member=scopes.LocalPlayer.Id;
@@ -72,6 +83,11 @@ namespace Aura.Core.Combat.Careers
                     else
                     {
                         if(!IsFieldAuthority||target.Level(rule.TargetMark!)<=0)continue;
+                        if(attackingSeat!=null)
+                        {
+                            recipients.Add(new DividendRecipient{Terms=entry,Member=attackingSeat.InstanceId,Body=attackingSeat,Seat=true});
+                            continue;
+                        }
                         member=actor;
                         if(member==null&&fact.Source.Executor is CombatUnitRef source&&companionOrigins.RequiresOriginalAction(source))
                         {
@@ -106,6 +122,13 @@ namespace Aura.Core.Combat.Careers
                 {
                     if(rule.Benefit==DamageBenefit.AdventureGold)
                     {
+                        if(recipient.Seat)
+                        {
+                            if(!NativeCompanions.TryCreditSeat(recipient.Body,amount))
+                                Diag.For(log,"career.dividend-unresolved")?.Write(("operation",fact.Operation.Value),
+                                    ("step",fact.Step.Value),("member",recipient.Member),("reason","original-seat-retired"));
+                            continue;
+                        }
                         dividendWallet.AdmitSettlementGold(fact,recipient.Member,recipient.Terms.Provider,rule.LocalId,rule.Version,amount);
                     }
                     else if(Living(fight,recipient.Body)&&!recipient.Body.IsApplyingAuthoritativeStatus)

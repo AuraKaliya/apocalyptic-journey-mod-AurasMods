@@ -120,20 +120,14 @@ internal sealed partial class CompanionProjectionService
             if(notice.Physical!=CarryPhysical(notice)||CarrySource(DataType.Card,source)!=hash)
             {local.Closed=true;RoleIssue(notice.Token,"原生出战卡或收回卡已经换版。");continue;}
             // An emitted native card can enter a queue or another native zone. Never call CreateCardItem a second time.
-            local.Issued=notice.Physical;local.Refund="";local.Paying="";var raw=new DataConfig(source,DataType.Card);
+            local.Issued=notice.Physical;local.Refund="";local.Paying="";
+            var prepared=deploy&&notice.Exchanges==0?local.OpeningTemplate:null;
+            var raw=prepared??new DataConfig(source,DataType.Card);
+            local.OpeningTemplate=null;
             try
             {
-                var fields=new Dictionary<string,string>(raw.data,StringComparer.Ordinal);
-                var formats=IssuedEffect(battle,local.Offer.Template,local.Offer.DeploySignature)?.EntryPresentation;
-                var species=GameConfigManager.Instance?.GetOne(DataType.Enemy,local.Offer.Load.Species);
-                if(deploy&&species!=null)foreach(string language in new[]{"","_en","_zh-Hant","_ja"})
-                {
-                    string label=species.GetValueOrDefault("Name"+language,"")??"";
-                    if(string.IsNullOrWhiteSpace(label))label=species.GetValueOrDefault("Name",local.Offer.Load.Species);
-                    foreach(string prop in new[]{"Name"+language,"Description"+language})
-                        if(formats!=null&&formats.TryGetValue(prop,out var text))fields[prop]=text.Replace("{name}",label);
-                }
-                raw.data=fields;raw.Vars["Aura.Companion.Carry"]=notice.Token;raw.Vars["TotalExCost"]=deploy?Invariant(notice.Cost):"0";
+                if(deploy&&prepared==null)InitializePresentation(battle,local,raw);
+                raw.Vars["Aura.Companion.Carry"]=notice.Token;raw.Vars["TotalExCost"]=deploy?Invariant(notice.Cost):"0";
                 local.Physical=raw;n.RegisterIssuedOriginal(raw,notice.Physical);ui.CreateCardItem(raw);
                 var actual=n.Read(authority.LocalPlayer).Find(notice.Physical);
                 Diag.For(log, "companion.entry-card-delivered")?.Write(

@@ -40,7 +40,8 @@ internal static partial class OlimyaGold
             }
             return Result<Unit>.Failure(result.Error);
         }
-        var rules=career.Value.Register(new CareerRule(Career,"1",new[]{Touch},Deck.Select(s=>Row+s),statuses,Array.Empty<string>()),Handle);
+        var rules=career.Value.Register(new CareerRule(Career,"1",new[]{Touch},Deck.Select(s=>Row+s),statuses,Array.Empty<string>())
+            .WithAutomaticTurns(Handle),Handle);
         if(!rules.IsSuccess)return Result<Unit>.Failure(rules.Error);
         return RegisterRoleRules(session);
     }
@@ -163,6 +164,11 @@ internal static partial class OlimyaGold
         var id=turn.OriginalCard;
         return id==null?0:turn.ReadBattleValue("FortuneThrow/"+id);
     }
+    private static void TradeRejected(ICareerTradeTurn turn,string reason)
+    {
+        (turn as ICardEffectFeedback)?.ReportSkippedEffect("TradeRejected");
+        turn.Notice(reason);
+    }
     private static void Play(ICareerTradeTurn turn)
     {
         var debt=new Debt(turn);
@@ -179,11 +185,15 @@ internal static partial class OlimyaGold
                     current.Coins=Saturate((long)current.Coins+Interest(current.Coins));
                     current.Third=Saturate((long)current.Third+Interest(current.Total));current.Apply(original);
                 });
-                if(!wager.IsSuccess)turn.Notice(wager.Error.Message);
+                if(!wager.IsSuccess)TradeRejected(turn,wager.Error.Message);
                 break;
             case Row+"fortune_throw":
                 var target=turn.GetUnits(CareerTargets.Selected).FirstOrDefault();
-                if(target==null||turn.OriginalCard==null||(long)debt.Coins+turn.AdventureGold<1000)return;
+                if(target==null||turn.OriginalCard==null||(long)debt.Coins+turn.AdventureGold<1000)
+                {
+                    (turn as ICardEffectFeedback)?.ReportSkippedEffect("FortuneUnavailable");
+                    return;
+                }
 
                 var payment=turn.SettleGold("FortuneThrow",(original,paid)=>
                 {
@@ -199,7 +209,7 @@ internal static partial class OlimyaGold
                     }
                     original.SetBattleValue("FortuneThrow/"+original.OriginalCard,Saturate(ascension+1L));
                 });
-                if(!payment.IsSuccess)turn.Notice(payment.Error.Message);
+                if(!payment.IsSuccess)TradeRejected(turn,payment.Error.Message);
                 break;
             case Row+"display_wealth":
                 int discarded=DiscardOriginalHand(turn);
@@ -226,7 +236,7 @@ internal static partial class OlimyaGold
                     if(current.Coins<paid.StatusBalance)throw new InvalidOperationException("本次兑现所用的虚假金币已变化，保留待核。");
                     current.Coins-=paid.StatusBalance;current.First=current.Total;current.Second=0;current.Third=0;current.Apply(original);
                 });
-                if(!exchange.IsSuccess)turn.Notice(exchange.Error.Message);
+                if(!exchange.IsSuccess)TradeRejected(turn,exchange.Error.Message);
                 break;
         }
     }

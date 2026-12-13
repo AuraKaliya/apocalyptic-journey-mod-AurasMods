@@ -55,6 +55,7 @@ internal sealed partial class UnityViewHost
 
     private bool TryPatch(Mounted tree,ViewHost.Instance next)
     {
+        if(TryPatchMarket(tree,next))return true;
         if(tree.Root==null||tree.Instance.Owner!=next.Owner||tree.Definition!=next.View.Definition||
             !tree.Widgets.TryGetValue(next.Root.Key,out var root)||root.Object==null||
             root.Object.transform.parent!=tree.Root.transform||!Compatible(root,next.Root))return false;

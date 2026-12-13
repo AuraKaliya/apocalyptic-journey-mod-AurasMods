@@ -7,7 +7,8 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../..')).Path
-$verification = @{}
+$testPackage = Join-Path $root 'tools/Verification/Test-ModPackage.ps1'
+$verification = @{ ExpectedProduct=$Product; Quiet=$true }
 if ($GameManagedDir) { $verification.GameManagedDir = $GameManagedDir }
 if ($DotNet) { $verification.DotNet = $DotNet }
 $productDir = Join-Path $root "src/Mods/$Product/Package"
@@ -78,13 +79,62 @@ function Remove-PackageStage([string]$Work, [string]$WorkName) {
     [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory($cleanupDir,'OnlyErrorDialogs','SendToRecycleBin','ThrowException')
     if (Test-Path -LiteralPath $cleanupDir) { throw "Staging directory retained: $cleanupDir" }
 }
+function Update-PackageFiles([string]$Staged, [string]$Previous) {
+    # Explorer can keep child directories open even when it only shows dist.
+    # Recheck ownership and plan all changes before touching the existing files.
+    & $testPackage -PackageRoot $destination -AllowContentDrift @verification
+    $old = Get-Content -LiteralPath (Join-Path $destination 'CorePackage.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    $paths = [Collections.Generic.HashSet[string]]::new([string[]]$old.files.path, [StringComparer]::Ordinal)
+    if (-not $paths.SetEquals([string[]]$inputs.Keys)) { throw 'Package layout changed. A directory swap is required.' }
+
+    # Publish the manifest last. Check the actual bytes even if the old manifest matches.
+    $changes = foreach ($relative in @($inputs.Keys) + 'ModConfig.json' + 'CorePackage.json') {
+        $source = Resolve-Child $Staged $relative
+        $target = Resolve-Child $destination $relative
+        if (-not [IO.File]::Exists($target)) { throw "Missing '$target'. A directory swap is required." }
+        $hash = if ($inputs.Contains($relative)) { $inputs[$relative].Hash } else { (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash }
+        if ((Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash -ne $hash) {
+            [pscustomobject]@{ Source=$source; Target=$target; Backup=(Resolve-Child $Previous $relative) }
+        }
+    }
+    $undo = [Collections.Generic.Stack[object]]::new()
+    $verified = $false
+    $updateFailure = $null
+    try {
+        foreach ($change in $changes) {
+            [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($change.Backup))
+            $undo.Push($change)
+            try { [IO.File]::Replace($change.Source, $change.Target, $change.Backup) }
+            catch {
+                $cause = $_.Exception.GetBaseException()
+                throw [IO.IOException]::new("Cannot update '$($change.Target)'. $($cause.Message)", $cause)
+            }
+        }
+        & $testPackage -PackageRoot $destination @verification
+        $verified = $true
+    } catch {
+        $updateFailure = $_.Exception
+        throw
+    } finally {
+        if (-not $verified) {
+            $errors = foreach ($change in $undo) {
+                if (-not [IO.File]::Exists($change.Backup)) { continue }
+                try {
+                    if ([IO.File]::Exists($change.Target)) { [IO.File]::Replace($change.Backup, $change.Target, $change.Source) }
+                    else { [IO.File]::Move($change.Backup, $change.Target) }
+                } catch { "Cannot restore '$($change.Target)'. $($_.Exception.GetBaseException().Message)" }
+            }
+            if ($errors) { throw [IO.IOException]::new("$($updateFailure.Message) $($errors -join ' ')", $updateFailure) }
+        }
+    }
+}
 function Publish-Package {
     if (Test-Path -LiteralPath $destination) {
         # Only replace a previously generated, fully accounted-for package. An unrelated directory is preserved.
-        & (Join-Path $root 'tools/Verification/Test-ModPackage.ps1') -PackageRoot $destination -ExpectedProduct $Product -AllowContentDrift -Quiet @verification
+        & $testPackage -PackageRoot $destination -AllowContentDrift @verification
         if ([IO.File]::ReadAllText((Join-Path $destination 'CorePackage.json')) -ceq $manifestText -and [IO.File]::ReadAllText((Join-Path $destination 'ModConfig.json')) -ceq $nativeText) {
             try {
-                & (Join-Path $root 'tools/Verification/Test-ModPackage.ps1') -PackageRoot $destination -ExpectedProduct $Product -Quiet @verification
+                & $testPackage -PackageRoot $destination @verification
                 Write-Output "Up to date: $destination"
                 return
             } catch { Write-Verbose "Rebuilding previously generated files: $($_.Exception.Message)" }
@@ -105,7 +155,7 @@ function Publish-Package {
         $utf8 = [Text.UTF8Encoding]::new($false)
         [IO.File]::WriteAllText((Join-Path $staged 'ModConfig.json'), $nativeText, $utf8)
         [IO.File]::WriteAllText((Join-Path $staged 'CorePackage.json'), $manifestText, $utf8)
-        & (Join-Path $root 'tools/Verification/Test-ModPackage.ps1') -PackageRoot $staged -ExpectedProduct $Product -Quiet @verification
+        & $testPackage -PackageRoot $staged @verification
     } catch {
         # The previous package has not been moved. Only this attempt's candidate exists here.
         $failure = $_.Exception
@@ -117,11 +167,22 @@ function Publish-Package {
         try { [IO.Directory]::Move($destination, $previous) }
         catch {
             $cause = $_.Exception.GetBaseException()
-            # Only discard our candidate if the old package is still in place.
-            if ((Test-Path -LiteralPath $destination) -and -not (Test-Path -LiteralPath $previous)) {
+            if (-not (Test-Path -LiteralPath $destination) -or (Test-Path -LiteralPath $previous)) { throw }
+            try {
+                # Win32 access denied, sharing violation or lock violation.
+                if (($cause.HResult -band 0xffff) -notin 5,32,33) { throw $cause }
+                Update-PackageFiles $staged $previous
+            } catch {
+                $failure = $_.Exception
+                if ((Test-Path -LiteralPath $previous) -and (Get-ChildItem -LiteralPath $previous -File -Recurse -Force)) {
+                    throw [IO.IOException]::new("Rollback incomplete for '$destination'. Backups retained in '$previous'. $($failure.Message)", $failure)
+                }
                 Remove-PackageStage $work $workName
+                throw [IO.IOException]::new("Cannot replace '$destination'. Close Explorer windows on '$dist' or programs using the package and check write access. $($failure.Message)", $failure)
             }
-            throw [IO.IOException]::new("Cannot replace '$destination'. Close Explorer windows or programs using its subfolders and check write access. $($cause.Message)", $cause)
+            Remove-PackageStage $work $workName
+            Write-Output "Packed $Product -> $destination (updated files in place)"
+            return
         }
     }
     try { [IO.Directory]::Move($staged, $destination) }

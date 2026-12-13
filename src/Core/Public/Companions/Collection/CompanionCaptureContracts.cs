@@ -9,15 +9,18 @@ namespace Aura.Core.Api.Companions
 {
     public enum CaptureStatus { CheckingCollection, AwaitingIndividual, AwaitingRetirement, ReleasingSlot, RollFailed, Rejected, Captured, NeedsReconciliation }
 
-    public enum CaptureRetirementMode { RemoveOriginal, GuardedNativeDeath, AdaptedNativeDeath }
+    public enum CaptureRetirementMode { RemoveOriginal, GuardedNativeDeath, AdaptedNativeDeath, Captured }
 
-    /// <summary>Native death and encounter rewards belong to the original enemy. The original wheel is separate from replacements created inside that death.</summary>
+    /// <summary>Captured retires one living unit without invoking death or revival. The encounter owns the next wave and victory.</summary>
     public sealed class CaptureTerminalProfile
     {
         public string Enemy {get;}
         public string Variant {get;}
         public CaptureRetirementMode Mode {get;}
         public IReadOnlyList<string> SuppressSuccessors {get;}
+        public string? DictionaryEntry {get; private set;}
+        public CaptureTerminalProfile WithDictionaryEntry(string entry)=>
+            new CaptureTerminalProfile(Enemy,Variant,Mode,SuppressSuccessors){DictionaryEntry=entry};
         public CaptureTerminalProfile(string enemy,string variant,CaptureRetirementMode mode,IEnumerable<string>? suppressSuccessors=null)
         {Enemy=enemy;Variant=variant;Mode=mode;SuppressSuccessors=Array.AsReadOnly((suppressSuccessors??Array.Empty<string>()).Distinct(StringComparer.Ordinal).OrderBy(x=>x,StringComparer.Ordinal).ToArray());}
     }

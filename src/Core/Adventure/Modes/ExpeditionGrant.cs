@@ -48,12 +48,19 @@ namespace Aura.Core.Adventure.Modes
             return PhysicalCards(role).Where(c=>terms.Kind==ExpeditionEffect.RemoveCardTag?Tags(c).Contains(terms.Definition):
                 !role.enchasedDict.ContainsKey(c.InstanceID)).Select(c=>(c.InstanceID,c.data.Localize("Name")+" · "+c.InstanceID.Substring(0,Math.Min(8,c.InstanceID.Length)))).ToArray();
         }
+        internal static string[] FrozenCards(string[] ids,Func<string,bool> exists)=>ids.Where(exists).ToArray();
+        internal static bool PublishedCard(string id)
+        {
+            var game=Singleton<GameConfigManager>.Instance??throw new InvalidOperationException("原生内容表尚未就绪。");
+            var row=game.GetTable(DataType.Card).GetOneById(id);
+            return row!=null&&KindValue(row,"Id")==id&&KindValue(row,"Rarity")!="7"&&!id.StartsWith("*",StringComparison.Ordinal);
+        }
         internal static string[] PackCards(ExpeditionTerm term,bool personal)
         {
-            if(term.OfferedCards!=null)return term.OfferedCards;
+            if(term.OfferedCards!=null)return FrozenCards(term.OfferedCards,PublishedCard);
             var game=Singleton<GameConfigManager>.Instance;
             var ids=game.GetItemsByPack(DataType.Card,term.Definition,!personal).Where(r=>!KindValue(r,"Id").StartsWith("*",StringComparison.Ordinal)&&KindValue(r,"Rarity")!="7").Select(r=>r["Id"]).Distinct().OrderBy(id=>id,StringComparer.Ordinal).ToArray();
-            return ids.Length!=0?ids:term.Fallbacks.Where(id=>game.GetTable(DataType.Card).GetOneById(id)!=null).ToArray();
+            return ids.Length!=0?ids:FrozenCards(term.Fallbacks,PublishedCard);
         }
         internal static bool Available(ExpeditionOffer option,RoleTable role,bool personal)
         {

@@ -18,6 +18,7 @@ namespace Aura.Core.Content.Resources
     {
         private readonly IReadOnlyDictionary<string,ContentPackage> packages;
         private readonly string cache;
+        private readonly Dictionary<string,PublishedFile> verifiedBlobs=new(StringComparer.Ordinal);
         private readonly Action<string> log;
         private readonly Action changed;
         private readonly CatalogDeclarations<ResourceDescriptor> declarations;
@@ -160,8 +161,10 @@ namespace Aura.Core.Content.Resources
                 else
                 {
                     var pkg = packages[item.Identity.Id.Provider.Value];
-                    using var file = File.OpenRead(AtomicFileStore.Resolve(pkg.Root, item.Descriptor.PackagePath));
-                    pkg.Files[item.Descriptor.PackagePath].Verify(file);
+                    var file=pkg.Files[item.Descriptor.PackagePath];
+                    if(!StringComparer.OrdinalIgnoreCase.Equals(file.FullPath,AtomicFileStore.Resolve(pkg.Root,item.Descriptor.PackagePath)))
+                        return Missing(item.Identity.ToString(),"Resource path changed.");
+                    if(!file.VerifySource())started=0;
                 }
                 foreach (var dep in item.Descriptor.Dependencies)
                 {
@@ -195,7 +198,7 @@ namespace Aura.Core.Content.Resources
                 !Enum.IsDefined(typeof(ResourceSyncPolicy), d.Policy) || (d.Kind == ResourceKind.AuthoredCard && d.Policy != ResourceSyncPolicy.SyncFromAllMembers))
                 return Result<Unit>.Failure(CoreErrorCode.InvalidInput, "Invalid release version, digest, kind or synchronization policy.");
             if (string.IsNullOrWhiteSpace(d.PackagePath) || d.PackagePath.Split('/').Any(part =>
-                    part.Equals("ModData", StringComparison.OrdinalIgnoreCase) || part.Equals("Drafts", StringComparison.OrdinalIgnoreCase)) ||
+                    (part.Equals("ModData", StringComparison.OrdinalIgnoreCase) || part.Equals("ModsData", StringComparison.OrdinalIgnoreCase)) || part.Equals("Drafts", StringComparison.OrdinalIgnoreCase)) ||
                 !packages.TryGetValue(id.Provider.Value, out var pkg) || !pkg.Files.TryGetValue(d.PackagePath, out var file) || file.Role != "resource")
                 return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable, "The verified release contains no resource at " + d.PackagePath);
             if (!string.Equals(file.Digest, d.Sha256, StringComparison.OrdinalIgnoreCase))
@@ -212,8 +215,11 @@ namespace Aura.Core.Content.Resources
             {
                 var item = new PublishedResource(reference,d,file.Size,pkg.Version);
                 string source = AtomicFileStore.Resolve(pkg.Root,d.PackagePath);
-                byte[] bytes = File.ReadAllBytes(source);
-                var saved = StoreRelease(item, bytes);
+                file.VerifySource();
+                // On a warm start the content-addressed release is already
+                // present. Do not allocate a second copy of every texture,
+                // music track and model on the game thread.
+                var saved = BlobReady(item) ? RegisterMetadata(item) : StoreRelease(item, File.ReadAllBytes(source));
                 if (!saved.IsSuccess) return Result<Unit>.Failure(saved.Error);
                 active[id] = saved.Value; Changed(id,"published");
                 return Result<Unit>.Success(Unit.Value);
@@ -229,8 +235,30 @@ namespace Aura.Core.Content.Resources
                 if (!ValidReference(reference) || bytes.LongLength != item.ByteLength || AtomicFileStore.Digest(bytes) != reference.Sha256)
                     return Result<PublishedResource>.Failure(CoreErrorCode.Conflict, "Release bytes changed: " + reference);
                 string blob = BlobPath(item);
-                if (!File.Exists(blob)) InstallOnce(blob, bytes);
-                if (AtomicFileStore.Fingerprint(blob) != reference.Sha256) AtomicFileStore.Write(blob, bytes);
+                if (!File.Exists(blob)) InstallOnce(blob, bytes,reference.Sha256);
+                else if(!BlobReady(item))AtomicFileStore.Write(blob, bytes);
+                if(!BlobReady(item))return Missing(reference.ToString(),"Failed to verify the stored release.");
+                return RegisterMetadata(item);
+            }
+            catch (Exception ex) when (FileError(ex)) { return Missing(item.Identity.ToString(), ex.Message); }
+        }
+
+        private bool BlobReady(PublishedResource item)
+        {
+            string path=BlobPath(item);
+            if(!File.Exists(path))return false;
+            if(!verifiedBlobs.TryGetValue(path,out var proof))
+                verifiedBlobs.Add(path,proof=new PublishedFile(path,"resource",item.ByteLength,item.Identity.Sha256));
+            if(proof.Size!=item.ByteLength || proof.Digest!=item.Identity.Sha256)return false;
+            try { proof.VerifySource();return true; }
+            catch(InvalidDataException){verifiedBlobs.Remove(path);return false;}
+        }
+
+        private Result<PublishedResource> RegisterMetadata(PublishedResource item)
+        {
+            var reference=item.Identity;
+            try
+            {
                 string metadata = MetadataPath(reference);
                 if (InstallOnce(metadata, AtomicFileStore.Utf8(Encode(item).ToString(Formatting.None))))
                     return Result<PublishedResource>.Success(item);
@@ -267,8 +295,7 @@ namespace Aura.Core.Content.Resources
             {
                 var item = Decode(File.ReadAllText(MetadataPath(reference)));
                 if (!item.Identity.Equals(reference)) return Missing(reference.ToString(), "The requested release digest is absent.");
-                string blob=BlobPath(item);
-                if (new FileInfo(blob).Length != item.ByteLength || AtomicFileStore.Fingerprint(blob) != reference.Sha256)
+                if (!BlobReady(item))
                     return Missing(reference.ToString(), "Archived bytes are missing or damaged.");
                 return Result<PublishedResource>.Success(item);
             }
@@ -276,7 +303,7 @@ namespace Aura.Core.Content.Resources
         }
 
         private string MetadataPath(PublishedResourceRef r) => AtomicFileStore.Resolve(cache, "Manifests/" + AtomicFileStore.Key(r.Id + "@" + r.Version) + ".json");
-        internal static bool InstallOnce(string target,byte[] bytes)
+        internal static bool InstallOnce(string target,byte[] bytes,string? knownDigest=null)
         {
             if (File.Exists(target)) return false;
             string directory=Path.GetDirectoryName(target)!;
@@ -286,7 +313,7 @@ namespace Aura.Core.Content.Resources
             {
                 using (var output=new FileStream(candidate,FileMode.CreateNew,FileAccess.Write,FileShare.None))
                 { output.Write(bytes,0,bytes.Length); output.Flush(true); }
-                if (AtomicFileStore.Fingerprint(candidate) != AtomicFileStore.Digest(bytes))
+                if (AtomicFileStore.Fingerprint(candidate) != (knownDigest??AtomicFileStore.Digest(bytes)))
                     throw new IOException("Staged published bytes differed from their input.");
                 try { File.Move(candidate,target); return true; }
                 catch (IOException) when (File.Exists(target)) { return false; }
@@ -329,7 +356,7 @@ namespace Aura.Core.Content.Resources
             try
             {
                 string path=BlobPath(r);
-                return AtomicFileStore.Fingerprint(path)==r.Identity.Sha256 ? Result<string>.Success(path) :
+                return BlobReady(r) ? Result<string>.Success(path) :
                     Result<string>.Failure(CoreErrorCode.SourceUnavailable,"Verified presentation bytes are missing: " + r.Identity);
             }
             catch (Exception ex) when (FileError(ex)) { return Result<string>.Failure(CoreErrorCode.SourceUnavailable,ex.Message); }

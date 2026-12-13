@@ -80,6 +80,7 @@ namespace Aura.Stage05.Tests
 
         internal static void Run(string root)
         {
+            MapMealChecks.Run();
             var reserve=MapVaultItemRoute.Resolve(false,0,1,1,0,1,false);
             Require(reserve.Error==""&&!reserve.Equipped&&reserve.Original,"Returning an original in reserve must debit reserve and release the original flag.");
             var deck=MapVaultItemRoute.Resolve(false,1,0,1,0,1,false);

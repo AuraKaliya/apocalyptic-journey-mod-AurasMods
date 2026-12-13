@@ -9,6 +9,7 @@ namespace Aura.Core.Combat.Careers;
 internal sealed partial class CareerRuleService
 {
     private readonly Dictionary<string, Declaration> cyclingBuffs = new(StringComparer.Ordinal);
+    internal Func<StatusManager,string,CareerStackGain,Action?>? SeatStack;
     private Turn? grantingTurn;
     private long stackGrantNumber;
 
@@ -21,6 +22,13 @@ internal sealed partial class CareerRuleService
 
     internal StackGrant? CaptureStackGain(StatusManager? body, string buff, int before, int amount, BuffItemConfig? existing = null)
     {
+        if(body!=null&&body.fatherObject is OtherPlayer&&amount>0&&cyclingBuffs.TryGetValue(buff,out var seatRule)&&
+            !NativeCareerStatusImage.Restoring(body,buff)&&(existing==null||ReferenceEquals(body.GetBuff(buff)?.buffConfig,existing)))
+        {
+            var stack=new CareerStackGain(Math.Max(0,before),amount,seatRule.Spec.StackPeriod);
+            if(SeatStack?.Invoke(body,buff,stack) is {} complete)return new StackGrant(stack,complete);
+            return null;
+        }
         if (!cyclingBuffs.TryGetValue(buff, out var declaration) || amount <= 0 || body == null ||
             !ReferenceEquals(body, FightPlayer.Instance?.Status) || !IsLocalBuffOwner(body) || NativeCareerStatusImage.Restoring(body, buff) ||
             existing != null && !ReferenceEquals(body.GetBuff(buff)?.buffConfig, existing) ||

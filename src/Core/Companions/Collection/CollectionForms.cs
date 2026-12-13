@@ -7,7 +7,7 @@ using Newtonsoft.Json.Linq;
 
 namespace Aura.Core.Companions.Collection
 {
-    internal sealed partial class CaptureCollectionFile
+    internal sealed partial class CompanionCollectionFile
     {
         internal static bool MatchesForm(JObject f,string species,string variant,string original)=>
             (string?)f["definition"]==species&&(string?)f["variant"]==variant&&(string?)f["unit"]==original&&
@@ -46,39 +46,7 @@ namespace Aura.Core.Companions.Collection
             foreach(var save in saves.Properties())
                 if(!CaptureLedger.DigestId(save.Name)||save.Value is not JArray slots)throw new InvalidDataException("携带队缺少原局身份。");else Check(slots);
         }
-        internal static JArray Roster(JObject body,int capacity,string? save)
-        {
-            if(capacity<=0||capacity>128)throw new InvalidDataException("该收藏未声明可用的携带队容量。");
-            if(body["carry"]==null)
-                body["carry"]=new JObject{["capacity"]=capacity,["default"]=new JArray(Enumerable.Repeat<object?>(null,capacity)),["adventures"]=new JObject()};
-            var carry=(JObject)body["carry"]!;
-            if((int)carry["capacity"]! !=capacity)throw new InvalidDataException("原档的携带队容量与当前声明不同。");
-            var standard=(JArray)carry["default"]!;
-            if(save==null)return standard;
-            if(!CaptureLedger.DigestId(save))throw new InvalidDataException("缺少原冒险存档身份。");
-            var runs=(JObject)carry["adventures"]!;
-            if(runs[save]==null)
-            {
-                var initial=(JArray)standard.DeepClone();
-                if(body["development"]?["party"] is JObject selections&&selections.Property(save)==null&&
-                    (string?)body["defaultActive"] is string first&&initial.Values<string>().Contains(first,StringComparer.Ordinal))selections[save]=first;
-                if((string?)body["development"]?["party"]?[save] is string previous&&body["individuals"]?[previous] is JObject old&&((bool?)old["settled"]??true))
-                    Add(initial,previous);
-                runs[save]=initial;
-            }
-            return (JArray)runs[save]!;
-        }
-        internal static string? Selected(Development doc,int capacity,string save)
-        {if(capacity>0)Roster(doc.Body,capacity,save);return (string?)doc.Party[save];}
-        internal static bool CanDeploy(Development doc,int capacity,string save,string individual)
-            =>capacity<=0||Roster(doc.Body,capacity,save).Values<string>().Contains(individual,StringComparer.Ordinal);
-        private static int? Add(JArray slots,string individual)
-        {
-            for(int i=0;i<slots.Count;i++)if((string?)slots[i]==individual)return i;
-            for(int i=0;i<slots.Count;i++)if(slots[i]!.Type==JTokenType.Null){slots[i]=individual;return i;}
-            return null;
-        }
-        private static void StampCapture(JObject body,JObject individual,CaptureOrder order,CaptureFileState state)
+        private static void RecordOriginalForm(JObject individual,CaptureOrder order)
         {
             if(order.OriginalForm!=null)
             {
@@ -86,12 +54,6 @@ namespace Aura.Core.Companions.Collection
                     throw new InvalidDataException("原敌形态与同一捕获的已有记录不同。");
                 individual["originalForm"]=order.OriginalForm.DeepClone();
             }
-            if(state!=CaptureFileState.Owned||order.CarryCapacity==0||(bool?)individual["carryAwarded"]==true)return;
-            // The original run first inherits the pre-capture default. A full run can differ from the default for a new run.
-            var run=Roster(body,order.CarryCapacity,order.Save);
-            int? slot=Add(run,order.Individual);
-            Add(Roster(body,order.CarryCapacity,null),order.Individual);
-            individual["carryAwarded"]=true;if(slot.HasValue)individual["originalCarrySlot"]=slot.Value;
         }
     }
 }

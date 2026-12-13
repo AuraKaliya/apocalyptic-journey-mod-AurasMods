@@ -264,7 +264,7 @@ internal sealed partial class GuiCatalog
                 bool same=s!=null ? old.Spec!.Version==s.Version&&old.Spec.Visibility==s.Visibility&&old.Spec.Bundle==s.Bundle&&
                     old.Spec.Prefab==s.Prefab&&old.Spec.Slots.SequenceEqual(s.Slots):
                     FloatingEqual(old.Entry!,e!)&&
-                    (e is not (GuiMapEntry or GuiMapTool)||old.Open==open&&old.Visible==visible&&old.Entry!.LeaveFloating==e.LeaveFloating)&&old.Entry!.Title==e!.Title&&old.Entry.Area==e.Area&&old.Entry.Lifetime==e.Lifetime&&old.Entry.Order==e.Order&&
+                    (e is not (GuiMapEntry or GuiMapTool)||old.Open==open&&old.Visible==visible&&old.Entry!.LeaveFloating==e.LeaveFloating)&&old.Entry!.Title==e!.Title&&Equals(old.Entry.LocalizedTitle,e.LocalizedTitle)&&old.Entry.Area==e.Area&&old.Entry.Lifetime==e.Lifetime&&old.Entry.Order==e.Order&&
                     old.Entry.Group==e.Group&&old.Entry.InlineDetail==e.InlineDetail&&old.Entry.SettingsView==e.SettingsView&&(old.Entry.LeaveSettings==null)==(e.LeaveSettings==null)&&old.Entry.Theme?.Accent==e.Theme?.Accent&&old.Entry.Theme?.Foreground==e.Theme?.Foreground&&
                     old.Entry.Theme?.Background==e.Theme?.Background&&old.Entry.Theme?.FontSize==e.Theme?.FontSize;
                 return same&&old.Owner==owner?Result<GuiRegistration>.Success(old.Handle):

@@ -22,6 +22,7 @@ namespace Aura.Core.Companions.Collection
         private readonly Dictionary<string,PlayedCapture> pendingCards=new Dictionary<string,PlayedCapture>(StringComparer.Ordinal);
         private readonly Dictionary<string,string> notices=new Dictionary<string,string>(StringComparer.Ordinal);
         private readonly HashSet<string> playedEffects=new HashSet<string>(StringComparer.Ordinal);
+        internal bool RequiresCaptureOwner(string definition)=>rules.Values.Any(r=>r.Spec.RequiredCard==definition);
         internal string? IdentifyTarget(ScopeRef battle,string card,string target)
         {
             if(!enabled||!rules.Values.Any(r=>r.Spec.RequiredCard==card||r.Spec.RequiredCard==null)||!Prepare())return null;

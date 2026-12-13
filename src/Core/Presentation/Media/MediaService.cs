@@ -123,7 +123,7 @@ namespace Aura.Core.Presentation.Media
             foreach(var watch in watchers.ToArray())watch.Dispose();
             foreach(var watch in recentWatchers.ToArray())watch.Dispose();
             player?.Dispose();player=null;projection.Dispose();network.PresentationReceived-=Receive;network.MembershipChanged-=Membership;network.Ticked-=Tick;scopes.Released-=CloseScope;
-            routes.Clear();openRoutes.Clear();owner.Close();jobs.Clear();definitions.Clear();fields.Clear();
+            routes.Clear();openRoutes.Clear();owner.Close();jobs.Clear();definitions.Clear();declaredSubjects=null;fields.Clear();
         }
         private void CloseScope(ScopeRef scope)
         {
@@ -141,7 +141,7 @@ namespace Aura.Core.Presentation.Media
         internal Asset[] PersonalAssets(ScopeRef scope,PresentationSlot slot,string subject)
         {
             if(!owner.HasLocalPlayer||closed||!scopes.IsLive(scope)||!PersonalSlotEnabled(scope,slot))return Array.Empty<Asset>();
-            var choice=Choices(scope,slot,subject,null,slot is PresentationSlot.MapNodeArtwork or PresentationSlot.GuiEntryIcon);if(!choice.IsSuccess)return Array.Empty<Asset>();
+            var choice=Choices(scope,slot,subject,null,runtimeOnly:true);if(!choice.IsSuccess)return Array.Empty<Asset>();
             if(choice.Value.Selection==OriginalCardStyle)return Array.Empty<Asset>();
             var options=choice.Value.Options.Where(o=>o.Available).ToDictionary(o=>o.Id,StringComparer.Ordinal);
             var ids=new List<string>();if(choice.Value.Selection!=null&&options.ContainsKey(choice.Value.Selection))ids.Add(choice.Value.Selection);
@@ -175,7 +175,34 @@ namespace Aura.Core.Presentation.Media
         }
         internal Asset? Preferred(ScopeRef scope,PresentationSlot slot,string subject)
             =>PersonalAssets(scope,slot,subject).FirstOrDefault();
-        internal bool DeclaredSubject(PresentationSlot slot,string subject)=>definitions.Values.Any(d=>d.Spec.Slot==slot&&d.Spec.Subject==subject);
+        private HashSet<(PresentationSlot Slot,string Subject)>? declaredSubjects;
+        internal bool DeclaredSubject(PresentationSlot slot,string subject)
+        {
+            declaredSubjects??=new HashSet<(PresentationSlot,string)>(definitions.Values.Select(d=>(d.Spec.Slot,d.Spec.Subject)));
+            return declaredSubjects.Contains((slot,subject));
+        }
+        // A personal published resource may be selected even without a MOD default.
+        // Read the two settings only once for each active scope and slot.
+        private readonly Dictionary<(ScopeRef,PresentationSlot),HashSet<string>> selectedIcons=new();
+        internal void ForgetIconSelections()=>selectedIcons.Clear();
+        internal bool CanOverrideIcon(PresentationSlot slot,string subject)
+        {
+            if(DeclaredSubject(slot,subject)||DeclaredSubject(slot,"*"))return true;
+            if(!owner.HasLocalPlayer||closed)return false;
+            var scope=NativeScope();
+            if(!selectedIcons.TryGetValue((scope,slot),out var names))
+            {
+                var local=preferences.GetEffectiveSetting(fields[(slot,"")],scope);
+                var global=preferences.GetEffectiveSetting(fields[(slot,"*")],scope);
+                if(!local.IsSuccess||!global.IsSuccess)return true;
+                var rows=SubjectSelections(local.Value.PlayerJson);
+                if(!rows.IsSuccess)return true;
+                names=new HashSet<string>(rows.Value.Properties().Select(p=>p.Name),StringComparer.Ordinal);
+                if(!string.IsNullOrEmpty(global.Value.PlayerJson)&&global.Value.PlayerJson!="null")names.Add("*");
+                selectedIcons[(scope,slot)]=names;
+            }
+            return names.Contains("*")||names.Contains(subject);
+        }
         internal string? NativeSignal(ScopeRef scope,PresentationSlot slot,string subject,string operation,string step)
         {
             if(!owner.HasLocalPlayer||Preferred(scope,slot,subject)==null)return null;
@@ -272,7 +299,7 @@ namespace Aura.Core.Presentation.Media
             {
                 var prepared=new List<PresentationOption>();
                 if(slot is PresentationSlot.CardFrame or PresentationSlot.CardMaterial)prepared.Add(new PresentationOption(OriginalCardStyle,"原生外观",OriginalCardStyle,null,null,true,""));
-                // A runtime card needs its selected source and applicable defaults only.
+                // A live view needs its selected source and applicable defaults only.
                 // Keep the complete, independently selectable catalogue for the settings page.
                 foreach(var d in declared)
                 {

@@ -33,6 +33,7 @@ namespace Aura.Stage02.Tests
 
         internal static void Run(string path)
         {
+            RuntimeExperienceChecks.Run(path);
             var world = new RoundServices("suite", 1, path, Console.WriteLine);
             var source = world.Bind("Ledger", "Owner");
             var viewer = world.Bind("Study", "View");

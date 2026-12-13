@@ -196,10 +196,18 @@ internal sealed partial class CompanionProjectionService
         foreach(string id in s.Learned.Concat(s.Passives).Concat(s.Plan.Select(a=>a.Id)).Distinct(StringComparer.Ordinal))
         {
             if(s.Table.Passives.TryGetValue(id,out var passive))
-                list.Add(new CompanionAbilityDescription(id,passive.Name.Length>0?passive.Name:id,passive.Description,0,0,true));
+                list.Add(new CompanionAbilityDescription(id,passive.Name.Length>0?passive.Name:"被动能力",passive.Description,0,0,true));
             else if(FindDeclaredAction(s.Intent,id) is {Reserved:false,Wait:false} ability)
-                list.Add(new CompanionAbilityDescription(id,Field(ability.Card,"Name",id),Field(ability.Card,"Description",""),ability.Cost,ability.Cooldown,true));
-            else list.Add(new CompanionAbilityDescription(id,id,"原声明暂时不可用。",0,0,false));
+            {
+                // A companion's adaptation can have different targets and
+                // coefficients from the original enemy card. Its declared
+                // text describes that program, without native format tokens.
+                string name=string.IsNullOrWhiteSpace(ability.DisplayName)?Field(ability.Card,"Name","意图"):ability.DisplayName;
+                string description=string.IsNullOrWhiteSpace(ability.Description)?Field(ability.Card,"Description",""):ability.Description;
+                if(description.IndexOf('{')>=0)description="暂时无法预览该意图的效果。";
+                list.Add(new CompanionAbilityDescription(id,name,description,ability.Cost,ability.Cooldown,true));
+            }
+            else list.Add(new CompanionAbilityDescription(id,"未知能力","该能力暂时不可用。",0,0,false));
         }
         return new CompanionTrainingView(s.Individual,s.Revision,s.Row.Species,s.Row.Profile,Field(s.Row.Enemy,"Name",s.Row.Species),s.Level,
             s.Element,s.ElementAssignment,s.Passive,s.Speed,list,s.Table.Elements,s.Equipped,s.Learned,s.Passives,s.Plan.Select(n=>new CompanionAbilityNode(n.Stage,n.Level,n.Passive,n.Id,n.Level<=s.Level)),s.New);

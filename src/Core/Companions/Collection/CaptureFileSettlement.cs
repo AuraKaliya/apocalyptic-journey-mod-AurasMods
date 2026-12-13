@@ -28,17 +28,17 @@ namespace Aura.Core.Companions.Collection
         private Acknowledgment? PersonalStep(CaptureOrder row)
         {
             var actual=documents.GetCaptureEvidence(row.Collection,row.Id);
-            if(!actual.IsSuccess&&!CaptureCollectionFile.Absent(actual.Error))return Ack(row,"uncertain",0,actual.Error.Message);
+            if(!actual.IsSuccess&&!CompanionCollectionFile.Absent(actual.Error))return Ack(row,"uncertain",0,actual.Error.Message);
             if(actual.IsSuccess&&!Matches(row,actual.Value))return Ack(row,"uncertain",0,"The existing individual belongs to a different capture identity.");
             var current=actual.IsSuccess?(CaptureFileState?)actual.Value.State:null;
             if(current.HasValue&&Satisfies(row.Work,current.Value))return Ack(row,current.Value.ToString(),actual.Value.FileRevision.Value,"");
-            if(!actual.IsSuccess&&CaptureCollectionFile.Absent(actual.Error)&&row.Work=="release")return Ack(row,"absent",0,"");
+            if(!actual.IsSuccess&&CompanionCollectionFile.Absent(actual.Error)&&row.Work=="release")return Ack(row,"absent",0,"");
             string step=row.WorldEpoch==0?row.Work:row.Work+"/"+row.WorldEpoch.ToString(System.Globalization.CultureInfo.InvariantCulture);
             var retry=ledger.ReadAttempt(row,step);
             if(retry.Permanent||retry.Used>=3)
             {
                 string state=current==CaptureFileState.Reserved?"failed-reserved":"uncertain";
-                if(row.Work=="reserve"&&retry.Permanent&&!current.HasValue&&CaptureCollectionFile.Absent(actual.Error))state="refused";
+                if(row.Work=="reserve"&&retry.Permanent&&!current.HasValue&&CompanionCollectionFile.Absent(actual.Error))state="refused";
                 return Ack(row,state,actual.IsSuccess?actual.Value.FileRevision.Value:0,retry.Error.Length>0?retry.Error:"The persisted file-attempt allowance was exhausted.");
             }
             long now=DateTime.UtcNow.Ticks;if(now<retry.RetryAfter)return null;

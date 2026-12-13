@@ -23,11 +23,18 @@ internal sealed class NativeSlotButton : Button
     {currentTab=current;DoStateTransition(currentSelectionState,true);}
     private TMP_Text[] labels=Array.Empty<TMP_Text>();
     private string caption="";
+    private LayoutElement? tabSize;
     internal void Caption(string title)
     {
         if(title==caption)return;
         caption=title;
         foreach(var text in labels)text.text=title;
+        if(tabSize!=null)
+        {
+            float width=Mathf.Clamp(Mathf.Ceil(labels.Max(label=>label.GetPreferredValues(title).x))+32,150,202);
+            tabSize.minWidth=tabSize.preferredWidth=width;
+            ((RectTransform)transform).SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,width);
+        }
     }
     internal static NativeSlotButton Create(RectTransform? template,Transform parent,string id,string title,ViewTheme? theme,bool tab=false)
     {
@@ -62,6 +69,25 @@ internal sealed class NativeSlotButton : Button
             }
             slot.labels=root.GetComponentsInChildren<TMP_Text>(true);
             if(slot.labels.Length==0)slot.labels=new[]{AddLabel(rect,native?.normalText,theme)};
+            if(tab)
+            {
+                slot.tabSize=root.AddComponent<LayoutElement>();slot.tabSize.layoutPriority=4;
+                foreach(var label in slot.labels)
+                {
+                    label.fontSize=label.fontSizeMax;label.margin=new Vector4(10,3,10,4);
+                    label.overflowMode=TextOverflowModes.Ellipsis;
+                }
+                // The four built-in tabs have fixed-width 114px artwork inside each state.
+                // Resize those frames along with the hit target and leave the icon geometry alone.
+                foreach(var layer in new[]{slot.normal,slot.highlight,slot.active})
+                    if(layer!=null&&layer.transform.Find("Background") is RectTransform frame)
+                    {
+                        frame.anchorMin=new Vector2(0,frame.anchorMin.y);frame.anchorMax=new Vector2(1,frame.anchorMax.y);
+                        frame.offsetMin=new Vector2(0,frame.offsetMin.y);frame.offsetMax=new Vector2(0,frame.offsetMax.y);
+                        if(frame.GetComponent<Image>() is {} image&&image.sprite!=null&&image.sprite.border!=Vector4.zero)
+                            image.type=Image.Type.Sliced;
+                    }
+            }
             slot.Caption(title);
             root.SetActive(true);
             slot.DoStateTransition(SelectionState.Normal,true);

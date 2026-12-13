@@ -48,9 +48,9 @@ internal sealed partial class UnityViewHost
     }
     private static void SizeSettingsCell(GameObject cell,int index)
     {
-        var size=cell.GetComponent<LayoutElement>();
-        if(size==null)return;
-        size.layoutPriority=3;size.minWidth=0;size.preferredWidth=0;size.flexibleWidth=index==0?3:1;
+        if(!cell.activeSelf)return;
+        var size=cell.GetComponent<LayoutElement>()??cell.AddComponent<LayoutElement>();
+        size.layoutPriority=3;size.minWidth=index==0?0:68;size.preferredWidth=0;size.flexibleWidth=index==0?3:1;
     }
     private void ReleaseSettingsIcons()
     {
@@ -83,7 +83,7 @@ internal sealed partial class UnityViewHost
         void SetEditing(bool editing)
         {
             apply.SetActive(editing);cancel.SetActive(editing);
-            ((RectTransform)viewport.transform).offsetMax=new Vector2(editing?-66:0,0);
+            ((RectTransform)viewport.transform).offsetMax=new Vector2(editing?-70:-9,0);
         }
         void Reset(){input.SetTextWithoutNotify(widget.Data.Text);SetEditing(false);}
         void Submit(string value)

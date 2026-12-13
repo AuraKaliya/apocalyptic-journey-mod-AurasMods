@@ -71,6 +71,8 @@ namespace Aura.Core.Presentation.Media
             InstallOpeningDirector();
             InstallRoleSkins();
             InstallIconFrames();
+            Hook(typeof(Witch.UI.Window.DictEnchItem),"$Rougamo_Init",null,nameof(SealEntry));
+            Hook(typeof(Witch.UI.Window.ShopItem),"$Rougamo_DataUpdate",null,nameof(SealShop));
             InstallSkillEvidence();
             // The public wrapper's postfix restores the gameplay node after the native visual fallback.
             Hook(typeof(MapItem),nameof(MapItem.Init),nameof(LeaveMapArtwork),null,new[]{typeof(MapTree.Node)},nameof(EnterMapArtwork));
@@ -81,7 +83,9 @@ namespace Aura.Core.Presentation.Media
             Hook(typeof(AnimatorRole),"Init",nameof(BeforeRole),nameof(RoleStyled));
             Hook(typeof(AnimatorRole),"InitSprite",nameof(BeforeRole),nameof(StaticRole));
             Hook(typeof(SkillItem),"RunScript",nameof(BeforeSkill),null,finalizer:nameof(AfterSkill));
-            Hook(typeof(Witch.FoodItem),"$Rougamo_EatFood",null,nameof(Meal));
+            // The outer postfix follows Modifiable.OnSuccess, where the local
+            // inventory can accept a batch and defer the first bite's CG.
+            Hook(typeof(Witch.FoodItem),nameof(Witch.FoodItem.EatFood),null,nameof(Meal));
             Hook(typeof(AudioManager),"PlayVocal",nameof(Voice),nameof(VoicePlayed),new[]{typeof(string),typeof(AudioClip)},nameof(VoiceReturned));
             var active=scopes.OfKind(ScopeKind.Battle);if(active.Count==1){battle=active[0];if(!cards.HasPublicPayments(active[0]))pendingOriginalSnapshot=battle;CollectCards(false);}
         }
@@ -103,6 +107,7 @@ namespace Aura.Core.Presentation.Media
         }
         private static void CardStyled(Transform __0,DataConfig __1)=>Guard(h=>{
             if(__0==null||__1==null||!__1.data.TryGetValue("Id",out var id))return;
+            h.SealOnCard(__0,__1);
             h.Bind(__0.Find("Front/icon"),null,__1,id,PresentationSlot.CardArtwork);
             var front=__0.Find("Front/FrontBack");
             h.Bind(front,null,__1,id,PresentationSlot.CardFrame);
@@ -170,7 +175,8 @@ namespace Aura.Core.Presentation.Media
                 h.eatenFoods.TryGetValue(__instance,out _))return;
             h.eatenFoods.Add(__instance,new object());
             var batch=Inventory.InventoryService.Dining;
-            if(batch.HasValue&&batch.Value.Food==__instance.dataConfig.InstanceID)return;
+            if(batch.HasValue&&batch.Value.Food==__instance.dataConfig.InstanceID||
+                Inventory.NativeInventoryHost.DefersMeal(__instance))return;
             h.OriginalMeal(h.media.NativeScope(),h.owner.LocalPlayer,"native-meal/"+Guid.NewGuid().ToString("N"),id);
         });
         internal void OriginalMeal(ScopeRef scope,OwnerRef actor,string original,string food)
@@ -405,6 +411,21 @@ namespace Aura.Core.Presentation.Media
                 media.NativeSignal(scope,PresentationSlot.CardSound,definition,"card/"+key,"paid-card-sound");
             }
         }
+        // Direct init hooks own newly created controls. Discovery is the fallback
+        // for controls that predate a registration or survived a scope change.
+        private const string DiscoveryJob="presentation.discover";
+        private void DiscoverExisting()
+        {
+            int pass=-1;
+            var person=profile;
+            Aura.Core.Hosting.FrameWork.Cancel(DiscoveryJob);
+            Aura.Core.Hosting.FrameWork.Enqueue(DiscoveryJob,()=>
+            {
+                if(pass<0)DiscoverRoleSkins();
+                else DiscoverVisibleCards(pass);
+                return ++pass>=4;
+            },()=>current==this&&owner.HasLocalPlayer&&profile==person&&owner.LocalPlayer.Id==person);
+        }
         internal void Tick()
         {
             DrawIcons();
@@ -433,7 +454,7 @@ namespace Aura.Core.Presentation.Media
             bool redrawModeCovers=refresh;
             if(refresh)
             {
-                refresh=false;foreach(var b in bound.Values.ToArray())Apply(b);DiscoverRoleSkins();DiscoverVisibleCards();
+                refresh=false;foreach(var b in bound.Values.ToArray())Apply(b);DiscoverExisting();
                 foreach(string subject in voices.Keys.Concat(new[]{"*"}).Distinct().ToArray())WarmVoice(subject,media.NativeScope());
                 Music();
             }
@@ -443,9 +464,9 @@ namespace Aura.Core.Presentation.Media
         {
             CloseDirector();
             cardPayments.OriginalVisualCommitted-=HearOrbitPayment;cardPayments.NativeActionCommitted-=HearOriginalPayment;cardPayments.RecordPayment-=HearHostPayment;cardPayments.PublicPaymentsReceived-=HearPublicPayments;
-            if(ReferenceEquals(current,this)){current=null;patches.UnpatchAll(HookId);}
+            if(ReferenceEquals(current,this)){Aura.Core.Hosting.FrameWork.Cancel(DiscoveryJob);current=null;patches.UnpatchAll(HookId);}
             player.MaterialPreview=null;
-            ReleaseModeCovers();ReleaseScenery(null);ReleaseIcons(null);ReleaseBattleSkins(null);ReleaseOrbits(null);DetachNotation();effectBundles.Dispose();
+            RestoreSeals();ReleaseModeCovers();ReleaseScenery(null);ReleaseIcons(null);ReleaseBattleSkins(null);ReleaseOrbits(null);DetachNotation();effectBundles.Dispose();
             scopes.Changed-=Changed;events.PresentedChoice-=Event;careers.ConfirmedMediaSkill-=ConfirmedSkill;effects.RecordOutcome-=ObserveEffect;changed?.Dispose();
             foreach(var b in bound.Values.ToArray())Release(b,true);
             portraitCache.Dispose();

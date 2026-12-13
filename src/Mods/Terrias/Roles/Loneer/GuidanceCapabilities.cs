@@ -14,10 +14,12 @@ internal sealed partial class LoneerMorning
     internal static readonly CapabilityDescriptor Eligibility = new(Eligible,CapabilityDomain.Careers,
         "判断实牌能否指引",CapabilityLevel.Mechanism);
     internal static readonly CapabilityDescriptor CandidateQuery = new(Candidates,CapabilityDomain.Careers,
-        "获取可指引实牌",CapabilityLevel.Business,ImplementationKind.Composite,source:GameCapabilities.Cards.GetZones);
+        "获取可指引实牌（本人抽牌堆与弃牌堆的所有合法实牌）",CapabilityLevel.Business,ImplementationKind.Composite,source:GameCapabilities.Cards.GetZones);
 
-    // Both projections and the live choice router use CanGuide. Never replace the router's
-    // refreshable offer, cancellation policy or actor-specific snapshot with a precomputed list.
+    // Both projections and the live choice router use CanGuide. The legal pool is every real card in this
+    // player's draw pile and discard pile; derived, guidance, overture and witch star score cards are not
+    // excluded. Never replace the router's refreshable offer, cancellation policy or actor-specific snapshot
+    // with a precomputed list.
     private static Result<Unit> PublishGuidance(IBusinessCapabilities directory)
     {
         var condition=directory.RegisterRead<CombatCardView,bool>(Eligibility,c=>Result<bool>.Success(CanGuide(c)));

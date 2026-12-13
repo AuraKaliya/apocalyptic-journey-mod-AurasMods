@@ -440,7 +440,7 @@ namespace Aura.Core.Hosting.Bootstrap
                         CheckNativeTables(p.Product,p.Root,p);
                         foreach(var file in p.Files)
                         {
-                            if(file.Relative.Split('/').Any(s=>s.Equals("ModData",StringComparison.OrdinalIgnoreCase)||s.Equals("Drafts",StringComparison.OrdinalIgnoreCase)))
+                            if(file.Relative.Split('/').Any(s=>(s.Equals("ModData",StringComparison.OrdinalIgnoreCase) || s.Equals("ModsData",StringComparison.OrdinalIgnoreCase))||s.Equals("Drafts",StringComparison.OrdinalIgnoreCase)))
                                 throw new InvalidDataException("Private path in release manifest.");
                             using var verified=file.OpenVerified();
                         }

@@ -11,7 +11,7 @@ using AuraTools.Storage;
 
 namespace AuraTools.Presentation;
 
-internal sealed class OrdinaryStartPanel : IDisposable
+internal sealed partial class OrdinaryStartPanel : IDisposable
 {
     private const int PageSize=8;
     private readonly IConfiguredStartApi setup;
@@ -46,33 +46,47 @@ internal sealed class OrdinaryStartPanel : IDisposable
     {
         var source=setup.RegisterProfile("CustomStart",ReadOwnProfile);
         if(!source.IsSuccess)return Result<Unit>.Failure(source.Error);registered=source.Value;
+        support=(IConfiguredStartSupport)setup;
+        var overlay=views.RegisterView(new ViewDefinition("StartBlocked","1",ScopeKind.Runtime,
+            new MountSpec(ViewSurface.Overlay,new ViewRect(.13f,.12f,.87f,.88f)),GuiControls.SettingsTheme,GuiWindowKind.Modal,"Back"),RenderFallback,Click);
+        if(!overlay.IsSuccess)return Result<Unit>.Failure(overlay.Error);fallback=overlay.Value;
+        var watch=support.RegisterPreparation("CustomStart",PrepareProfile,Blocked);
+        if(!watch.IsSuccess)return Result<Unit>.Failure(watch.Error);alerts=watch.Value;
+        var observer=scopes.Observe(OnScope);
+        if(!observer.IsSuccess)return Result<Unit>.Failure(observer.Error);scopeEvents=observer.Value;
         var detail=views.RegisterView(new ViewDefinition("CustomStart","1",ScopeKind.Runtime,
             new MountSpec(ViewSurface.SettingsDetail,ViewRect.Fill),GuiControls.SettingsTheme,GuiWindowKind.Native,"Back"),Render,Click);
         if(!detail.IsSuccess)return Result<Unit>.Failure(detail.Error);panel=detail.Value;
-        var route=((IGuiSource)views).Gui.Register(new GuiEntry("OrdinaryStart","自定义开局",GuiArea.Settings,_=>Close(),true,order:10,group:"妙妙工具",settingsView:"CustomStart"),
+        var route=((IGuiSource)views).Gui.Register(new GuiEntry("OrdinaryStart","自定义开局",GuiArea.Settings,_=>LeaveTool(),true,order:10,group:"妙妙工具",settingsView:"CustomStart"),
             _=>Open(),_=>scopes.HasLocalPlayer);
         return route.IsSuccess?Ok():Result<Unit>.Failure(route.Error);
-    }
-    private Result<ConfiguredOpening?> ReadOwnProfile()
-    {
-        var data=active.Read();if(!data.IsSuccess)return Result<ConfiguredOpening?>.Failure(data.Error);
-        var model=data.Value;if(!model.Enabled)return Result<ConfiguredOpening?>.Success(null);
-        bool equipment=tools.On(runtime,"StarterDeck"),random=tools.On(runtime,"RandomRole");
-        string? career=model.Career==""||model.Career=="?"&&!random?null:model.Career;
-        return Result<ConfiguredOpening?>.Success(new ConfiguredOpening(model.Revision,career,r=>model.Resolve(r,equipment,random)));
     }
     private static Result<Unit> Ok()=>Result<Unit>.Success(Unit.Value);
     private Result<Unit> Open()
     {
-        var data=active.Read();if(!data.IsSuccess)return Result<Unit>.Failure(data.Error);
-        var choices=setup.ReadCatalog();
-        if(!choices.IsSuccess){catalogVerified=false;notice="";return Result<Unit>.Failure(choices.Error);}
-        draft=data.Value;catalog=choices.Value;catalogVerified=true;owner=scopes.LocalPlayer;role=search=notice="";editor=null;selectRole=false;page=0;
-        validation=CheckDraft();
-        return views.Refresh(panel);
+        var data=ReadWorkspace();if(!data.IsSuccess)return Result<Unit>.Failure(data.Error);
+        workspace=data.Value;draft=ConfiguredStartFile.Copy(workspace.Draft);
+        owner=scopes.LocalPlayer;role=search=notice="";editor=null;selectRole=false;page=0;afterDraft=overwrite=null;
+        RefreshCatalog();saved=ConfiguredStartFile.Encode(draft);ReconnectDraft();
+        return interruption==null?views.Refresh(panel):Ok();
     }
-    private void Close(){owner=null;draft=null;actions.Clear();if(panel!=null)views.Refresh(panel);}
-    public void Dispose(){registered?.Dispose();Close();}
+    private void Close()
+    {
+        owner=null;draft=null;afterDraft=overwrite=null;actions.Clear();
+        if(panel!=null)views.Refresh(panel);
+    }
+    private StartLoadout DisplayLoadout(StartProfile model)=>role==""?model.Global:
+        model.Roles.FirstOrDefault(r=>r.Role==role)??new StartLoadout{Role=role,CardsMode="inherit",RelicsMode="inherit"};
+    private static void KeepLoadout(StartProfile model,StartLoadout load)
+    {
+        if(load!=model.Global&&!model.Roles.Contains(load))model.Roles.Add(load);
+    }
+    private void Back()
+    {
+        if(editor.HasValue){selectRole=false;Edit(null);return;}
+        ProtectDraft(()=>{if(interruption!=null)HideFallback();else directory.ReturnFromTool();});
+    }
+    public void Dispose(){preferenceEvents?.Dispose();scopeEvents?.Dispose();alerts?.Dispose();registered?.Dispose();interruption=null;Close();}
     private static ViewComponent Text(string key,string label)=>new(key,ComponentKind.Text,label);
     private ViewComponent Button(string key,string title,Action work,bool enabled=true)
     {if(enabled)actions[key]=_=>work();return new ViewComponent(key,ComponentKind.Button,title,enabled:enabled);}
@@ -81,78 +95,85 @@ internal sealed class OrdinaryStartPanel : IDisposable
     private static ViewComponent Row(string key,params ViewComponent[] children)=>new(key,ComponentKind.Row,children:children);
     private Result<Unit> Click(ViewContext ctx,ViewAction action)
     {
-        if(draft==null||!scopes.HasLocalPlayer||!owner.Equals(scopes.LocalPlayer)||!actions.TryGetValue(action.Key,out var work))
+        if((draft==null&&interruption==null)||!scopes.HasLocalPlayer||!owner.Equals(scopes.LocalPlayer)||!actions.TryGetValue(action.Key,out var work))
             return Result<Unit>.Failure(CoreErrorCode.StaleRevision,"本人开局页面已经改变。");
-        work(action.Value??"");return views.Refresh(panel);
+        var view=interruption==null?panel:fallback;
+        work(action.Value??"");return views.Refresh(view);
     }
-    private string Title(StartSlot slot,string? id)=>string.IsNullOrEmpty(id)?"沿用备战":id=="?"?"随机揭晓":
-        catalog[slot].FirstOrDefault(c=>c.Id==id)?.Name??id!+"（无效）";
-    private static string SlotName(StartSlot slot)=>slot switch{StartSlot.Career=>"角色",StartSlot.Familiar=>"使魔",StartSlot.Deck=>"卡牌",_=>"遗物"};
-    private void Edit(StartSlot? slot){editor=slot;search="";page=0;notice="";}
-    private OrdinaryStartValidation CheckDraft()=>OrdinaryStartValidation.Check(draft!,catalog,tools.On(runtime,"StarterDeck"),tools.On(runtime,"RandomRole"));
-    private void Save()
+    private string Title(StartSlot slot,string? id)
     {
-        // Departure re-checks on the host, but the panel checks the candidates it actually read so problems surface before saving.
-        var choices=setup.ReadCatalog();
-        catalogVerified=choices.IsSuccess;
-        if(choices.IsSuccess)catalog=choices.Value;
-        validation=CheckDraft();
-        var result=active.Save(runtime,draft!);
-        // Render appends validation.Detail() and the unverified note, so the list stays current while the player keeps editing.
-        notice=result.IsSuccess?(catalogVerified?(validation.Blocked?"已保存草稿；请先修正下列不能启程的项目。":
-            validation.HasAdvisory?"已保存；有部分配置当前不会使用。":"已保存，新开世界推演时生效。"):
-            "已保存草稿；候选目录读取失败，本次未能验证，不能确认可启程，请重新打开核对。"):result.Error.Message;
+        if(string.IsNullOrEmpty(id))return "沿用备战";
+        if(id=="?")return "随机揭晓";
+        var candidate=catalog[slot].FirstOrDefault(c=>c.Id==id);
+        var fault=draft!.Reason(slot,id,"");
+        if(candidate!=null&&fault=="")return candidate.Name;
+        var item=draft.Label(slot,id);
+        string source=item?.Source is {Length:>0}?item.Source:item?.Pack??"";
+        string savedName=item?.Name is {Length:>0}?item.Name+" · ":"";
+        return savedName+id+(source==""?"":" · "+source)+"（"+(catalogVerified?(fault==""?"当前不可用":fault):"待核实")+"）";
     }
+    private static string SlotName(StartSlot slot)=>slot switch{StartSlot.Career=>"角色",StartSlot.Familiar=>"使魔",StartSlot.Deck=>"卡牌",_=>"遗物"};
+    private void Edit(StartSlot? slot){editor=slot;replaceAt=-1;search="";page=0;notice="";}
+    private OrdinaryStartValidation CheckDraft()=>catalogVerified?Validate(draft!,catalog):OrdinaryStartValidation.Empty;
     private ViewComponent Render(ViewContext ctx)
     {
+        if(interruption!=null||draft==null||!scopes.HasLocalPlayer||!owner.Equals(scopes.LocalPlayer))
+            return new ViewComponent("Hidden",ComponentKind.Hidden);
+        return RenderEditor();
+    }
+    private ViewComponent RenderEditor()
+    {
         actions.Clear();
-        if(draft==null||!scopes.HasLocalPlayer||!owner.Equals(scopes.LocalPlayer))return new ViewComponent("Hidden",ComponentKind.Hidden);
-        var model=draft;validation=CheckDraft();var rows=new List<ViewComponent>{Text("Title","自定义开局")};
+        if(afterDraft!=null||overwrite!=null)return Confirm();
+        var model=draft!;validation=CheckDraft();
+        string status=workspace.Pending?"旧方案待处理":workspace.Applied.Enabled?"生效版本 "+workspace.AppliedRevision:"未启用";
+        var rows=new List<ViewComponent>{Text("Title","自定义开局 · "+status+(Dirty?" · 草稿有修改":""))};
+        if(workspace.Pending)rows.Add(Text("Legacy","旧开局记录已保留。修正并应用，或停用方案后再准备。"));
         if(editor.HasValue)Editor(rows,model,editor.Value);
         else
         {
             rows.Add(Text("Range","配置范围"));
-            rows.Add(Row("Scope",Button("Enable",model.Enabled?"☑ 已启用":"☐ 启用开局方案",()=>model.Enabled=!model.Enabled),
+            rows.Add(Row("Scope",Button("Enable",model.Enabled?"☑ 应用时启用":"☐ 应用时启用",()=>model.Enabled=!model.Enabled),
                 Button("Global",model.PerRole?"全局配置":"● 全局配置",()=>{model.PerRole=false;role="";}),
                 Button("ByRole",model.PerRole?"● 按角色配置":"按角色配置",()=>{model.PerRole=true;role="";})));
             rows.Add(Text("Contents","开局内容"));
             rows.Add(Row("Characters",Button("Career","角色 · "+Title(StartSlot.Career,model.Career),()=>Edit(StartSlot.Career)),
                 Button("Familiar","使魔 · "+Title(StartSlot.Familiar,model.Familiar),()=>Edit(StartSlot.Familiar))));
             if(model.PerRole)rows.Add(Button("Role","编辑对象 · "+(role==""?"全局默认":Title(StartSlot.Career,role)),()=>{selectRole=true;Edit(StartSlot.Career);}));
-            var loadout=role==""?model.Global:model.Role(role);
+            var loadout=DisplayLoadout(model);
             bool equipment=tools.On(runtime,"StarterDeck");
             rows.Add(Row("Equipment",Button("Cards","卡牌 · "+Description(loadout,true),()=>Edit(StartSlot.Deck),equipment),
                 Button("Relics","遗物 · "+Description(loadout,false),()=>Edit(StartSlot.Relics),equipment)));
             rows.Add(Button("Import","载入原 MOD 开局配置",()=>{
-                var imported=ImportedStartChoices.Read(settings,runtime,catalog,role==""?model.Career:role,model.Familiar);
-                if(imported.IsSuccess){LoadEquipment(loadout,imported.Value);notice="已载入草稿。";validation=CheckDraft();}else notice=imported.Error.Message;
+                var imported=ImportedStartChoices.Read(settings,runtime,role==""?model.Career:role,model.Familiar);
+                if(!imported.IsSuccess){notice=imported.Error.Message;return;}
+                string targetRole=role;
+                ProtectDraft(()=>{LoadEquipment(targetRole==""?draft!.Global:draft!.Role(targetRole),imported.Value);RefreshCatalog();notice="已将原清单完整载入编辑区。";});
             },equipment));
             rows.Add(Input("PresetName","具名预设",name,s=>name=s.Trim()));
-            rows.Add(Row("Presets",Button("Load","载入具名预设",LoadNamed,name!=""),Button("Store","保存具名预设",()=>{
-                var saved=active.Save(runtime,model,name);notice=saved.IsSuccess?"已保存整份开局方案。":saved.Error.Message;},name!="")));
+            rows.Add(Row("Presets",Button("Load","载入具名预设",()=>ProtectDraft(LoadNamed),name!=""),
+                Button("Store","保存具名预设",StoreNamed,name!="")));
+            rows.Add(Row("Applied",Button("Restore","载入生效方案",()=>ProtectDraft(()=>ReplaceDraft(workspace.Applied)),workspace.AppliedRevision>0),
+                Button("Disable","停用方案",()=>WriteWorkspace(disable:true),workspace.Applied.Enabled||workspace.Pending)));
         }
         var detail=validation.Detail();
-        var stale=catalogVerified?"":"候选目录未刷新，清单可能过期。";
+        var stale=catalogVerified?"":"候选目录暂不可读。可以保存草稿或预设，请重新核对后应用。";
         var banner=string.Join(" ",new[]{notice,detail,stale}.Where(text=>text!=""));
         if(banner!="")rows.Add(Text("Notice",banner));
-        var footer=Row("Footer",Button("Back",editor.HasValue?"返回配置":"返回妙妙工具",()=>{if(editor.HasValue){selectRole=false;Edit(null);}else directory.ReturnFromTool();}),
-            Button("Save","保存开局方案",Save));
+        var footer=Row("Footer",Button("Back",editor.HasValue?"返回配置":interruption!=null?"返回备战":"返回妙妙工具",Back),
+            Button("Refresh","重新核对",()=>{RefreshCatalog();notice=catalogVerified?"已刷新备战候选。":"";page=0;}),
+            Button("Save","保存草稿",()=>WriteWorkspace()),Button("Apply","应用",()=>WriteWorkspace(apply:true)));
         return new ViewComponent("Window",ComponentKind.Column,children:new[]{new ViewComponent("Body",ComponentKind.Scroll,children:rows),footer});
     }
     private void LoadNamed()
     {
-        var next=active.Read(name);
-        var previous=draft!;
-        if(next.IsSuccess)draft=next.Value;
-        else
-        {
-            if(next.Error.FieldPath!="systemFile.missing"){notice=next.Error.Message;return;}
-            var old=presets.Load(name);
-            if(!old.IsSuccess){notice=old.Error.Message;return;}
-            draft=new StartProfile{Enabled=previous.Enabled,Career=old.Value.Career??"",Familiar=old.Value.Familiar??""};
-            LoadEquipment(draft.Global,old.Value);
-        }
-        draft.Revision=previous.Revision;role="";notice="已载入草稿，保存后生效。";validation=CheckDraft();
+        var next=active.ReadPreset(name);
+        if(next.IsSuccess){ReplaceDraft(next.Value);return;}
+        if(next.Error.FieldPath!="systemFile.missing"){notice=next.Error.Message;return;}
+        var old=presets.Load(name);
+        if(!old.IsSuccess){notice=old.Error.Message;return;}
+        var model=new StartProfile{Enabled=draft!.Enabled,Career=old.Value.Career??"",Familiar=old.Value.Familiar??""};
+        LoadEquipment(model.Global,old.Value);ReplaceDraft(model);
     }
     private static void LoadEquipment(StartLoadout target,OrdinaryStartChoice source)
     {
@@ -166,21 +187,33 @@ internal sealed class OrdinaryStartPanel : IDisposable
         return validation.HasBlocking(deck?StartSlot.Deck:StartSlot.Relics,role==""?null:role)?text+"（需修正）":text;
     }
     private bool selectRole;
+    private int replaceAt=-1;
     private void Editor(List<ViewComponent> rows,StartProfile model,StartSlot slot)
     {
         bool multiple=slot is StartSlot.Deck or StartSlot.Relics,deck=slot==StartSlot.Deck;
-        var load=role==""?model.Global:model.Role(role);var items=load.Items(deck);
+        var load=DisplayLoadout(model);var items=load.Items(deck);
         if(multiple)
         {
+            rows.Add(Text("Limits",deck?"最多 150 张，重复卡牌保留顺序。":"最多 150 件，不能重复。前 6 件装备，其余进入背包。"));
             rows.Add(Row("Tabs",Button("Deck","卡牌",()=>Edit(StartSlot.Deck)),Button("Relics","遗物",()=>Edit(StartSlot.Relics))));
             rows.Add(Text("SelectedSource",(role==""?"全局":Title(StartSlot.Career,role))+" · "+Description(load,deck)));
             var modes=new List<ViewComponent>();
-            void Mode(string key,string title)=>modes.Add(Button("Mode."+key,title,()=>load.SetMode(deck,key)));
+            void Mode(string key,string title)=>modes.Add(Button("Mode."+key,title,()=>{KeepLoadout(model,load);replaceAt=-1;load.SetMode(deck,key);}));
             Mode("native","沿用备战");if(role!="")Mode("inherit","继承全局");Mode("empty","明确清空");Mode("replace","替换");
             rows.Add(new ViewComponent("Source",ComponentKind.Row,children:modes));
         }
         else
         {
+            if(selectRole)
+            {
+                int index=0;
+                foreach(var missing in model.Roles.Where(r=>!catalog[slot].Any(c=>c.Id==r.Role)))
+                {
+                    var entry=missing;
+                    rows.Add(Row("Absent"+index,Button("EditAbsent"+index,Title(slot,entry.Role),()=>{role=entry.Role;selectRole=false;Edit(null);}),
+                        Button("RemoveAbsent"+index++,"移除该角色配置",()=>{model.Roles.Remove(entry);if(role==entry.Role)role="";})));
+                }
+            }
             rows.Add(Text("PickTitle",selectRole?"按角色编辑":SlotName(slot)));
             void Pick(string id){if(selectRole)role=id;else if(slot==StartSlot.Career)model.Career=id;else model.Familiar=id;selectRole=false;Edit(null);}
             rows.Add(Row("Defaults",Button("Native",selectRole?"全局默认":"沿用备战",()=>Pick("")),
@@ -192,21 +225,29 @@ internal sealed class OrdinaryStartPanel : IDisposable
         foreach(var candidate in found.Skip(page*PageSize).Take(PageSize))
         {
             string id=candidate.Id;
-            candidates.Add(Button("Pick."+id,candidate.Name,()=>{
-                if(multiple){load.SetMode(deck,"replace");items.Add(id);return;}
+            candidates.Add(Button("Pick."+id,candidate.Name,()=>AcceptSource(slot,id,()=>{
+                if(multiple)
+                {
+                    KeepLoadout(model,load);load.SetMode(deck,"replace");
+                    if(replaceAt>=0&&replaceAt<items.Count)items[replaceAt]=id;else items.Add(id);
+                    replaceAt=-1;notice="";return;
+                }
                 if(selectRole)role=id;else if(slot==StartSlot.Career)model.Career=id;else model.Familiar=id;
                 selectRole=false;Edit(null);
-            },!multiple||items.Count<150));
+            }),!multiple||((items.Count<OrdinaryStartValidation.MaxItems||replaceAt>=0)&&
+                (deck||!items.Contains(id)||replaceAt>=0&&items[replaceAt]==id))));
         }
         candidates.Add(Row("Pages",Button("Previous","上一页",()=>page--,page>0),Button("Next","下一页",()=>page++,(page+1)*PageSize<found.Length)));
         var left=new ViewComponent("Candidates",ComponentKind.Column,children:candidates);
         if(!multiple){rows.Add(left);return;}
         var held=new List<ViewComponent>{Text("HeldTitle","当前"+SlotName(slot)+" · "+(load.Mode(deck)=="replace"?items.Count.ToString():Description(load,deck)))};
         if(load.Mode(deck)=="replace")
-            foreach(var group in items.GroupBy(id=>id))
+            for(int index=0;index<items.Count;index++)
             {
-                string id=group.Key;
-                held.Add(Button("Remove."+id,Title(slot,id)+" ×"+group.Count()+"　−",()=>items.Remove(id)));
+                int at=index;
+                held.Add(Row("Line"+index,Button("Replace"+index,(index+1)+" · "+Title(slot,items[index]),()=>{
+                    replaceAt=replaceAt==at?-1:at;notice=replaceAt<0?"":"从候选中选择，替换第 "+(at+1)+" 项。";}),
+                    Button("Remove"+index,"移除",()=>{items.RemoveAt(at);replaceAt=-1;})));
             }
         rows.Add(Row("Lists",left,new ViewComponent("Current",ComponentKind.Column,children:held)));
     }

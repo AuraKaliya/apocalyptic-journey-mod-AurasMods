@@ -77,7 +77,7 @@ namespace Aura.Core.Adventure.Modes
             foreach(Action callback in ordinaryChanged.GetInvocationList())try{callback();}catch(Exception e){Diag.For(Log, "ordinary-start.observer-failed")?.Write(("reason", e.GetBaseException()));}
         }
         private bool ordinaryReplicaEditable;
-        private (ScopeRef Scope,NetworkTicket Ticket,INetworkActionApi Channel,string Intent)? ordinaryPending;
+        private (ScopeRef Scope,NetworkTicket Ticket,INetworkActionApi Channel,string Intent,string? Automatic)? ordinaryPending;
         internal IOrdinaryStartApi Ordinary(SessionAccess owner)=>new OrdinaryBound(this,owner);
         private OrdinaryOrder? OrdinaryFor(string player)
         {
@@ -102,6 +102,7 @@ namespace Aura.Core.Adventure.Modes
             {
                 if(values==null)return true;
                 var list=values.ToArray();if(list.Length>cap)return false;
+                if(slot==StartSlot.Relics&&list.Distinct(StringComparer.Ordinal).Count()!=list.Length)return false;
                 var ids=new HashSet<string>(table[slot].Select(v=>v.Id),StringComparer.Ordinal);
                 return list.All(id=>id!=null&&ids.Contains(id));
             }
@@ -111,7 +112,7 @@ namespace Aura.Core.Adventure.Modes
                 return roster!=null&&roster.Length>0&&roster.Distinct(StringComparer.Ordinal).Count()==roster.Length&&Contains(slot,roster,512);
             }
             return Pick(StartSlot.Career,q.Career,q.Careers)&&Pick(StartSlot.Familiar,q.Familiar,q.Partners)&&
-                Contains(StartSlot.Deck,q.Deck,150)&&Contains(StartSlot.Relics,q.Relics,150)?Ok():No(CoreErrorCode.InvalidInput,"开局目录内缺少指定条目，或随机池为空。");
+                Contains(StartSlot.Deck,q.Deck,150)&&Contains(StartSlot.Relics,q.Relics,150)?Ok():No(CoreErrorCode.InvalidInput,"开局条目不可选、超出 150 项、遗物重复或随机池为空。");
         }
         private Result<Unit> VerifyOrdinary(ScopeRef scope,string player,OrdinaryPacket q)
         {
@@ -126,12 +127,12 @@ namespace Aura.Core.Adventure.Modes
                 if(!NativeModes.ConfirmedWorld||!openingProfiles.Keys.Any(k=>k.Owner.IsActive&&k.Id==profile&&
                     k.Owner.Provider.Value==q.Source.Provider&&k.Owner.Module.Value==q.Source.Module))
                     return No(CoreErrorCode.SourceUnavailable,"当前世界推演没有此开局配置来源。");
-                if(q.Withdraw&&(old?.OwnedBy(q.Source)!=true||q.Career!=null||q.Familiar!=null||q.Deck!=null||q.Relics!=null))
+                if(q.Withdraw&&(old?.OwnedBy(q.Source)!=true||q.Career!=null||q.Familiar!=null||q.Deck!=null||q.Relics!=null||q.Careers!=null||q.Partners!=null))
                     return No(CoreErrorCode.NotAuthorized,"只能撤回此配置来源已提交的开局方案。");
                 if(q.Withdraw?q.Selection!=null:!NetworkCommandDigest(q.Selection))return No(CoreErrorCode.InvalidInput,"开局配置修订无效。");
             }
             else if(q.Withdraw||q.Selection!=null)return No(CoreErrorCode.InvalidInput,"手动开局指令不能撤回自动配置。");
-            return CheckSelections(q,OrdinaryStartCatalog.Read(false));
+            return q.Withdraw?Ok():CheckSelections(q,OrdinaryStartCatalog.Read(false));
         }
         private static bool NetworkCommandDigest(string? value)=>value?.Length==64&&value.All(c=>c>='0'&&c<='9'||c>='a'&&c<='f');
         private void AcceptOrdinary(ScopeRef scope,string player,OrdinaryPacket q)
@@ -176,7 +177,8 @@ namespace Aura.Core.Adventure.Modes
                 world.ordinaryChanged+=Relay;var sub=new Api.State.Subscription(()=>world.ordinaryChanged-=Relay);
                 access.OnClose(sub.Dispose);return Result<IDisposable>.Success(sub);
             }
-            public Result<OrdinaryStartForm> GetOwnStart(ScopeRef lobby)
+            public Result<OrdinaryStartForm> GetOwnStart(ScopeRef lobby)=>OwnStart(lobby,true);
+            private Result<OrdinaryStartForm> OwnStart(ScopeRef lobby,bool readCatalog)
             {
                 var check=access.CheckRead(lobby);if(!check.IsSuccess)return Result<OrdinaryStartForm>.Failure(check.Error);
                 if(!access.HasLocalPlayer||!world.OrdinaryLobby(lobby))return Result<OrdinaryStartForm>.Failure(CoreErrorCode.SourceUnavailable,"本入口用于普通冒险的新角色。");
@@ -185,14 +187,15 @@ namespace Aura.Core.Adventure.Modes
                     var order=world.OrdinaryFor(access.LocalPlayer.Id);
                     return Result<OrdinaryStartForm>.Success(new OrdinaryStartForm(world.Save,order?.Revision??0,
                         world.IsRemote?world.ordinaryReplicaEditable&&world.native?.OrdinaryEditingOpen(access.LocalPlayer.Id)==true:world.EditableOrdinary(access.LocalPlayer.Id),
-                        order?.View()??new OrdinaryStartChoice(),OrdinaryStartCatalog.Read(true)));
+                        order?.View()??new OrdinaryStartChoice(),readCatalog?OrdinaryStartCatalog.Read(true):
+                            new Dictionary<StartSlot,IReadOnlyList<OpeningCandidate>>()));
                 }
                 catch(Exception ex){return Result<OrdinaryStartForm>.Failure(CoreErrorCode.NeedsReconciliation,ex.GetBaseException().Message);}
             }
             public Result<NetworkTicket?> Submit(ScopeRef lobby,string save,long expected,OrdinaryStartChoice choice,string intent)=>
                 SubmitOwned(lobby,save,expected,choice,intent,null,null,false);
             internal Result<NetworkTicket?> SubmitOwned(ScopeRef lobby,string save,long expected,OrdinaryStartChoice choice,string intent,
-                string? profile,string? selection,bool withdraw)
+                string? profile,string? selection,bool withdraw,string? automatic=null)
             {
                 var control=access.CheckControl();if(!control.IsSuccess)return Result<NetworkTicket?>.Failure(control.Error);
                 var live=access.CheckRead(lobby);if(!live.IsSuccess)return Result<NetworkTicket?>.Failure(live.Error);
@@ -205,7 +208,7 @@ namespace Aura.Core.Adventure.Modes
                 // Identify the caller's selection before capturing a random roster that may change after acceptance.
                 string request=AtomicFileStore.Key(JsonConvert.SerializeObject(body));
                 if(world.ordinaryReceipts.Read(lobby,save,player,intent,request) is {} known)return known;
-                var form=GetOwnStart(lobby);if(!form.IsSuccess)return Result<NetworkTicket?>.Failure(form.Error);
+                var form=OwnStart(lobby,!withdraw);if(!form.IsSuccess)return Result<NetworkTicket?>.Failure(form.Error);
                 string[]? Roster(string? id,StartSlot slot)=>id==OrdinaryStartChoice.Random?form.Value.Catalog[slot].Select(c=>c.Id).ToArray():null;
                 body.Careers=Roster(choice.Career,StartSlot.Career);body.Partners=Roster(choice.Familiar,StartSlot.Familiar);
                 Result<NetworkTicket?> Accepted(NetworkTicket? ticket)
@@ -226,14 +229,14 @@ namespace Aura.Core.Adventure.Modes
                     {
                         if(!form.Value.Editable||form.Value.Revision!=expected)
                             return Result<NetworkTicket?>.Failure(CoreErrorCode.StaleRevision,"原战备、玩家或开局修订已变化。");
-                        var valid=CheckSelections(body,form.Value.Catalog);
+                        var valid=withdraw?Ok():CheckSelections(body,form.Value.Catalog);
                         if(!valid.IsSuccess)return Result<NetworkTicket?>.Failure(valid.Error);
                     }
                     if(!world.IsRemote){world.AcceptOrdinary(lobby,player,body);return Accepted(null);}
                     var channel=world.transport!.Bind(access);
                     var send=channel.SubmitNetworkAction(new NetworkActionRequest<OrdinaryPacket>("Core/"+OrdinaryCommand,1,lobby,intent,body));
                     if(!send.IsSuccess)return Result<NetworkTicket?>.Failure(send.Error);
-                    world.ordinaryPending=(lobby,send.Value,channel,intent);return Accepted(send.Value);
+                    world.ordinaryPending=(lobby,send.Value,channel,intent,automatic);return Accepted(send.Value);
                 }
                 catch(Exception ex){return Result<NetworkTicket?>.Failure(CoreErrorCode.NeedsReconciliation,ex.GetBaseException().Message);}
             }

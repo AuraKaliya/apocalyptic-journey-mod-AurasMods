@@ -26,6 +26,21 @@ namespace Aura.Core.Adventure.Modes
                 row.Members.Contains(player) && !row.Proofs.ContainsKey(player));
         }
 
+        internal static bool InventoryHeld(string player)
+        {
+            var h=current;
+            if(h==null)return false;
+            bool recorded=Data.Save.GameSaveManager.GetNowSave()?.GameVars?.ContainsKey(ChoiceColumn)==true;
+            if(recorded||h.installedPlan?.Expedition?.Choices!=null)
+            {
+                // Listen precedes ScopeOpened on the host as well. Never compare a pending
+                // original against a role that has already been enriched by this release.
+                if(h.installedPlan?.Expedition?.Choices==null||h.lifetime?.Adventure is not {} active||
+                    !h.GrantStateReady(active,h.installedPlan.ModeId))return true;
+            }
+            return HoldsRoleForOriginalOperation(player);
+        }
+
         internal static string? OriginalUploadOwner => reportedOwner;
 
         internal static bool MayDeliverOriginalThreshold(RoleTable role,string definition) =>

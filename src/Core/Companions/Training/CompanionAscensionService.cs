@@ -116,7 +116,7 @@ internal sealed partial class CompanionProjectionService
             var growth=ReadGrowth(row,id,rule);
             return growth.IsSuccess?Result<string>.Success(growth.Value.Profile):Result<string>.Failure(growth.Error);
         }
-        private Result<CompanionAscensionState> RankState(string collection,string ruleId,string id,CaptureCollectionFile.Development doc,string? save)
+        private Result<CompanionAscensionState> RankState(string collection,string ruleId,string id,CompanionCollectionFile.Development doc,string? save)
         {
             var declaration=world.Rule(collection,ruleId,CompanionRuleKind.Deployment);
             if(!declaration.IsSuccess)return Result<CompanionAscensionState>.Failure(declaration.Error);
@@ -127,8 +127,8 @@ internal sealed partial class CompanionProjectionService
             if(!species.IsSuccess)return Result<CompanionAscensionState>.Failure(species.Error);
             int cap=world.collections?.CarryCapacity(collection)??0;
             bool party=save!=null&&doc.Party[save]?.Value<string>()==id;
-            if(cap>0)party|=CaptureCollectionFile.Roster(doc.Body,cap,null).Values<string>().Contains(id,StringComparer.Ordinal)||
-                save!=null&&CaptureCollectionFile.Roster(doc.Body,cap,save).Values<string>().Contains(id,StringComparer.Ordinal);
+            if(cap>0)party|=CompanionRosters.Roster(doc.Body,cap,null).Values<string>().Contains(id,StringComparer.Ordinal)||
+                save!=null&&CompanionRosters.Roster(doc.Body,cap,save).Values<string>().Contains(id,StringComparer.Ordinal);
             party|=world.actors.Values.Any(a=>!a.Data.Retired&&a.Data.Owner==actor.LocalPlayer.Id&&a.Data.Collection==collection&&a.Data.Individual==id);
             return Result<CompanionAscensionState>.Success(new CompanionAscensionState(id,species.Value,ruleId,(long)row["revision"]!,doc.Revision,
                 st.Value,RankOf(rules,st.Value),Budget(rules,st.Value),rules.PerOriginLimit,OriginalLocked(row),party,st.Allocation));
@@ -153,7 +153,7 @@ internal sealed partial class CompanionProjectionService
                 return Result<IReadOnlyList<CompanionAscensionState>>.Success(donors.AsReadOnly());
             });
         }
-        private Result<CompanionAscensionQuote> RankQuote(string collection,string rule,string target,IReadOnlyList<string> donorIds,CaptureCollectionFile.Development d)
+        private Result<CompanionAscensionQuote> RankQuote(string collection,string rule,string target,IReadOnlyList<string> donorIds,CompanionCollectionFile.Development d)
         {
             if(donorIds==null||donorIds.Count is <1 or >128||donorIds.Any(i=>!Digest(i))||donorIds.Contains(target,StringComparer.Ordinal))
                 return Fail<CompanionAscensionQuote>(CoreErrorCode.InvalidInput,"请选择独立于目标的有效材料个体。");

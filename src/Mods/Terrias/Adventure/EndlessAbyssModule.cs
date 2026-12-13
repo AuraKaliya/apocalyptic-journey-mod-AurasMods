@@ -1,5 +1,6 @@
 using System;
 using Aura.Core.Api.Adventure.Modes;
+using Aura.Core.Api.GUI;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Operations;
 
@@ -23,10 +24,13 @@ public sealed class EndlessAbyssModule : ICoreModule
                 new ExpeditionChoiceEffect(ExpeditionEffect.EvolveEnemies),new ExpeditionChoiceEffect(ExpeditionEffect.GiveBlessing))},new[]{
             new ExpeditionOption("relic","选择一个已解锁的1至3阶遗物",new ExpeditionChoiceEffect(ExpeditionEffect.ChooseRelic)),
             new ExpeditionOption("other-dimension-card","获得一张随机次元卡",new ExpeditionChoiceEffect(ExpeditionEffect.GivePackCard,1,
-                "Terrias_terrias_cardpack_more_dimensions",fallbacks:new[]{"Terrias_terrias_polymorph","Terrias_terrias_witch_projection","Terrias_terrias_heart_change","Terrias_SpiritArts_Mimic","Terrias_SpiritArts_Heart"})),
+                "Terrias_terrias_cardpack_more_dimensions",fallbacks:new[]{"Terrias_terrias_polymorph","Terrias_terrias_witch_projection","Terrias_terrias_heart_change","Terrias_terrias_fate_star","Terrias_terrias_spirit_ball"})),
             new ExpeditionOption("remove-burnout","从一张原卡移除焚毁",new ExpeditionChoiceEffect(ExpeditionEffect.RemoveCardTag,1,"Burnout")),
             new ExpeditionOption("add-extinction","给一张未附魔的原卡附加绝灭",new ExpeditionChoiceEffect(ExpeditionEffect.EnchantCard,1,"enchtag_2"))}).WithLegacyPrefix("Terrias_EndlessAbyss");
         var registered=modes.Value.RegisterMode(runtime.Value,new ModeSpec("EndlessAbyss","无尽深渊","Normal",Array.Empty<ModeSectionSpec>(),new[]{EndlessExpedition.ThemeDeck()}).WithMapControls(new[]{Terrias.Presentation.MapIcons.FamiliarFeature},"Terrias/Map.evacuate")
+            .WithMenuText(new GuiText("无尽深渊","無盡深淵","Endless Abyss","無限の深淵"),
+                new GuiText("选择主题牌组\n挑战无尽轮回\n适时撤离","選擇主題牌組\n挑戰無盡輪迴\n適時撤離",
+                    "Pick a themed deck\nFight through endless cycles\nChoose when to withdraw","テーマデッキを選択\n終わりなき戦い\n撤退の時を見極めよう"))
             .WithExpedition(EndlessExpedition.Cycle.WithLegacy(legacy).WithChoices(options)));
         return registered.IsSuccess?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(registered.Error);
     }

@@ -23,7 +23,8 @@ internal static class Polymorph
             {var table=content.Value.GetCardTable(new ContentQuery(runtime,ContentKind.Card));if(table.IsSuccess&&table.Value.Rows.Count==0)break;}
             return Result<Unit>.Failure(bound.Error);
         }
-        var result=api.Value.Register(new CareerRule(Family,"1",Array.Empty<string>(),new[]{Family,Template},new[]{Marker},Array.Empty<string>()),Run);
+        var result=api.Value.Register(new CareerRule(Family,"2",Array.Empty<string>(),new[]{Family,Template},new[]{Marker},Array.Empty<string>())
+            .WithBattleForms(Family,Template,Marker),Run);
         return result.IsSuccess?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(result.Error);
     }
     private static void Run(ICareerTurn raw)

@@ -3,7 +3,6 @@ using Aura.Core.Api.Operations;
 using Aura.Core.Api.State;
 using Terrias.Storage;
 using Terrias.Presentation;
-using Terrias.Rewards;
 using Terrias.Companions;
 
 namespace Terrias;
@@ -19,10 +18,10 @@ public sealed class TerriasModule : ICoreModule
         if(!registered.IsSuccess)return registered;
         var runtime=session.GetScope(ScopeKind.Runtime,null,OwnerRef.System);
         if(!runtime.IsSuccess)return Result<Unit>.Failure(runtime.Error);
-        var rewards = FieldNotesReward.Register(session,runtime.Value);
-        if (!rewards.IsSuccess) return rewards;
-        var capture=SpiritCapture.Register(session,runtime.Value);
-        if(!capture.IsSuccess)return capture;
+        var collections=session.GetService<Aura.Core.Api.Companions.ICompanionCollectionApi>();
+        if(!collections.IsSuccess)return Result<Unit>.Failure(collections.Error);
+        var spirits=collections.Value.RegisterCollection(new Aura.Core.Api.Companions.CompanionCollectionDefinition("Spirits",int.MaxValue,6));
+        if(!spirits.IsSuccess)return Result<Unit>.Failure(spirits.Error);
         var intents=ProjectionIntents.Register(session,runtime.Value);
         if(!intents.IsSuccess)return intents;
         var progression=SpiritProgression.Register(session);

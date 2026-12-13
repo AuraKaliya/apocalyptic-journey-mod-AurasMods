@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Aura.Core.Api.Combat.Effects;
+using Aura.Core.Api.Companions;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Operations;
 
@@ -49,7 +50,9 @@ namespace Aura.Core.Companions.Collection
             if(seen.Unit!=null)return;
             var snap=effects.GetCombatSnapshot(scope);var unit=snap.IsSuccess?snap.Value.Units.FirstOrDefault(u=>u.Team==CombatTeam.Enemies&&u.InstanceId==row.Instance&&!u.Dead):null;
             if(unit!=null&&NativeCaptureTarget.Bind(effects,unit.Unit) is {IsSuccess:true} bound&&bound.Value.Definition==row.Species&&bound.Value.Variant==row.Variant)
-                seen.Unit=unit.Unit;
+            {
+                seen.Unit=unit.Unit;native[row.Target]=bound.Value;nativeScopes[row.Target]=scope;
+            }
         }
         private static bool Matches(OfferRow offer,ReplicaRetirement fact)=>offer.Target==fact.Target&&offer.Battle==fact.Battle&&
             offer.Save==fact.Save&&offer.Variant==fact.Variant&&offer.Instance==fact.Instance&&offer.Species==fact.Species;
@@ -125,9 +128,10 @@ namespace Aura.Core.Companions.Collection
                 }
                 if(held==null){Record(job,"AwaitingIdentity","No original local unit has proved this host target token.");continue;}
                 if(held.Partial){Record(job,"NeedsReconciliation","The original native cleanup returned after partial mutation.",held.Unit.Generation);continue;}
-                if(!held.CompletedFor(fact.Receipt)&&(current==null||!held.Matches(current.Unit)||!held.SameForm))
+                if(!held.CompletedFor(fact.Receipt)&&(current==null||!held.Matches(current.Unit)||!(fact.Captured?held.SameBody:held.SameForm)))
                 {Record(job,"OriginalGone","The correlated original unit or form is no longer present on this peer.",held.Unit.Generation);continue;}
-                var removed=held.RemoveForCapture(false,fact.Receipt);
+                var removed=held.RemoveForCapture(false,fact.Receipt,fact.Captured?CaptureRetirementMode.Captured:
+                    CaptureRetirementMode.RemoveOriginal,Array.Empty<string>());
                 if(removed.IsSuccess)Record(job,"Applied","",held.Unit.Generation);
                 else Record(job,removed.Error.Code==CoreErrorCode.NeedsReconciliation?"NeedsReconciliation":"AwaitingCleanup",removed.Error.Message,held.Unit.Generation);
             }

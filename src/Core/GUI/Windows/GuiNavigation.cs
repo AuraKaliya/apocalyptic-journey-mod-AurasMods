@@ -39,8 +39,14 @@ internal sealed class GuiNavigation
     private string notice="";
     private bool Managed=>catalog.Routes(GuiArea.SettingsHome).Count!=0;
     private GuiCatalog.Route? DirectoryHome=>catalog.Routes(GuiArea.SettingsHome).FirstOrDefault(r=>r.Entry.LeaveSettings!=null);
-    internal string Title=>DirectoryHome?.Entry.Title??catalog.Routes(GuiArea.SettingsHome).FirstOrDefault()?.Item.Handle.Provider??
-        (providers.Length==1?providers[0]:"MOD 设置");
+    internal string Title=>TitleIn(null);
+    internal string TitleIn(string? language)
+    {
+        var directory=DirectoryHome;
+        var home=directory??catalog.Routes(GuiArea.SettingsHome).FirstOrDefault();
+        if(language!=null&&home?.Entry.LocalizedTitle is {} title)return title.Resolve(language);
+        return directory?.Entry.Title??home?.Item.Handle.Provider??(providers.Length==1?providers[0]:"MOD 设置");
+    }
     internal bool Available=>providers.Length!=0||Managed||catalog.Routes(GuiArea.Settings).Count!=0;
 
     internal GuiNavigation(ViewHost viewHost,ScopeCatalog scopes,SessionAccess host,ISettingsApi settings,IResourceApi resources,IOperationApi operations,
@@ -167,7 +173,7 @@ internal sealed class GuiNavigation
             fields[key]=item;fields["Restore/"+item.Key]=item;
             bool enabled=host.HasLocalPlayer&&item.CanWrite&&item.DeclarationAvailable;
             var label=item.Title;
-            if(item.Kind==SettingValueKind.Boolean)rows.Add(Toggle(key,label,item.EffectiveJson=="true",enabled));
+            if(item.Kind==SettingValueKind.Boolean)rows.Add(SettingsRow("Row/"+item.Key,SettingsLabel("Label/"+item.Key,label),SettingsToggle(key,item.EffectiveJson=="true",enabled)));
             else
             {
                 string text=item.EffectiveJson??"";

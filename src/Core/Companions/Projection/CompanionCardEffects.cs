@@ -89,6 +89,11 @@ namespace Aura.Core.Companions
             string? current=Combat.Cards.CombatCardService.CurrentEffectStep;
             if(current==null||!current.StartsWith(play+"/",StringComparison.Ordinal)||!int.TryParse(current.Substring(play.Length+1),
                 System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out int step)||step<1)return;
+            if(localRoleInputs.TryGetValue((b,play),out var entry)&&entry.Input.Grant!=play)
+            {
+                try{entry.Input.State=CaptureBattle(b,player,entry);}
+                catch(Exception ex){entry.Finished=true;RoleIssue(play,ex.GetBaseException().Message);return;}
+            }
             cardEffects[(b,play)]=new PendingEffect{Player=player.Id,Card=card,Play=play,Target=target??"",Signature=source,Step=step};
         }
         private void AdvanceEffects(ScopeRef battle)

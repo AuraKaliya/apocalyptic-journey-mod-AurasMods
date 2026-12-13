@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Aura.Core.Api.Adventure.Modes;
+using Aura.Core.Api.GUI;
 using Aura.Core.Api.Content;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Operations;
@@ -47,6 +48,9 @@ public sealed partial class SolarMemoryModule:ICoreModule
         var route=new ModeRoute(nodes,new[]{MirrorArray(),SecondSun(),Saint()},Ending());
         var installed=mode.Value.RegisterMode(runtime.Value,new ModeSpec("SolarMemory","日耀回忆","Normal",
             Array.Empty<ModeSectionSpec>(),null,route).WithMenuOrder(10).WithMapControls(new[]{Terrias.Presentation.MapIcons.FamiliarFeature})
+            .WithMenuText(new GuiText("日耀回忆","日耀回憶","Solar Memory","日耀の記憶"),
+                new GuiText("乌娜的专属回忆\n首领连战\n探寻不同结局","烏娜的專屬回憶\n首領連戰\n探尋不同結局",
+                    "WuNa’s memories\nA series of boss battles\nDiscover different endings","ウナの記憶\n連続ボス戦\n異なる結末を探す"))
             .WithLegacySave(new LegacyModeSave("TerriasSolarMemory","Terrias_SolarMemoryMode")).WithPreparation(SolarPreparation.Rules)
             .WithBattleRules(new ModeBattleRules(300,new ModeRelicReward(1,new[]{4},
                 new[]{"ember_cloak_lining","Terrias_terrias_ember_cloak_lining","SunExp_sunexp_ember_cloak_lining"}))));

@@ -7,6 +7,8 @@ using Aura.Core.Api.Presentation;
 using HarmonyLib;
 using UnityEngine;
 using UnityEngine.UI;
+using Witch.Core;
+using Witch.UI;
 using Witch.UI.Window;
 
 namespace Aura.Core.Presentation.Media;
@@ -32,6 +34,7 @@ internal sealed partial class NativeMediaSignals
         internal float Start,Interval;
     }
     private readonly Dictionary<int,IconSite> icons=new();
+    private readonly List<KeyValuePair<int,IconSite>> visibleIcons=new();
     private readonly Dictionary<(ScopeRef Scope,PresentationSlot Slot,string Subject),MediaService.Asset[]> iconOptions=new();
     private static readonly FieldInfo? lastBlessing=AccessTools.Field(typeof(DictionaryUI),"NowBless");
     private long iconRevision,iconResourceRevision=-1;
@@ -41,7 +44,8 @@ internal sealed partial class NativeMediaSignals
     {
         Hook(typeof(BlessItem),"$Rougamo_Init",null,nameof(BlessIcon));
         Hook(typeof(BlessItem),"$Rougamo_BindDictionaryDescription",null,nameof(BlessDetailIcon));
-        Hook(typeof(EnemyItem),"$Rougamo_Init",null,nameof(EnemyIcon));
+        InstallEnemyPortraitRead();
+        ModHookRegistry.AddAfter("DictionaryUI.MoveItem",EnemyPage);
         Hook(typeof(StatusUI),"$Rougamo_ShowBless",null,nameof(StatusBlessIcons));
         InstallBuffFrames();InstallChoiceFrames();
     }
@@ -65,12 +69,26 @@ internal sealed partial class NativeMediaSignals
         h.BindIcon(target.transform,__0.gameObject,data,PresentationSlot.BlessingIcon,__instance.itemIcon,
             ()=>page!=null&&__instance!=null&&ReferenceEquals(lastBlessing?.GetValue(page),__instance)&&ReferenceEquals(__instance.dataConfig,data));
     });
-    private static void EnemyIcon(EnemyItem __instance,DataConfig __0)=>Guard(h=>h.BindEnemyItem(__instance,__0));
+    // Init runs for the entire dictionary in UnShowList. MoveItem is the native
+    // projection of the selected page, including search and filter changes.
+    private static void EnemyPage(ModHookContext context)
+    {
+        if(context.Target is DictionaryUI page&&page!=null&&context.Arguments is {Length:>1}&&
+            context.Arguments[1] is Transform list&&list!=null&&list==page.EnemyList)
+            Guard(h=>h.BindEnemyPage(list));
+    }
+    private void BindEnemyPage(Transform list)
+    {
+        foreach(var item in list.GetComponentsInChildren<EnemyItem>(true))
+            if(item!=null&&item.gameObject.activeSelf&&item.dataConfig!=null)BindEnemyItem(item,item.dataConfig);
+    }
     private void BindEnemyItem(EnemyItem item,DataConfig data)
     {
-        if(item==null||data==null||item.itemIcon==null)return;
+        if(item==null||data==null||item.itemIcon==null||!data.data.TryGetValue("Id",out var id)||
+           !media.CanOverrideIcon(PresentationSlot.EnemyDictionaryIcon,id))return;
+        var visibleParent=item.transform.parent;
         BindIcon(item.transform.Find("Rect/Rect/Role"),item.gameObject,data,PresentationSlot.EnemyDictionaryIcon,item.itemIcon,
-            ()=>item!=null&&ReferenceEquals(item.dataConfig,data));
+            ()=>item!=null&&item.transform.parent==visibleParent&&ReferenceEquals(item.dataConfig,data));
     }
     private static void StatusBlessIcons(StatusUI __instance)=>Guard(h=>h.BindStatusBlessings(__instance));
     private void BindStatusBlessings(StatusUI page)
@@ -90,7 +108,7 @@ internal sealed partial class NativeMediaSignals
     }
     private void AddIcon(UnityEngine.Component target,GameObject ownerObject,string subject,PresentationSlot slot,Sprite native,Func<bool> original,Func<Sprite?> read,Action<Sprite> write,Func<bool>? ready=null)
     {
-        if(!owner.HasLocalPlayer||native==null||string.IsNullOrWhiteSpace(subject))return;
+        if(!owner.HasLocalPlayer||native==null||string.IsNullOrWhiteSpace(subject)||!media.CanOverrideIcon(slot,subject))return;
         int key=target.GetInstanceID();DropIcon(key);
         icons[key]=new IconSite{Target=target,Owner=ownerObject,Subject=subject,Slot=slot,Native=native,Scope=media.NativeScope(),Original=original,Ready=ready,Read=read,Write=write};
     }
@@ -100,6 +118,7 @@ internal sealed partial class NativeMediaSignals
     }
     private void ReleaseIcons(ScopeRef? scope)
     {
+        media.ForgetIconSelections();
         foreach(var p in icons.Where(p=>!scope.HasValue||p.Value.Scope.Equals(scope.Value)).ToArray())DropIcon(p.Key);
         foreach(var k in iconOptions.Keys.Where(k=>!scope.HasValue||k.Scope.Equals(scope.Value)).ToArray())iconOptions.Remove(k);
         if(!scope.HasValue){choiceFrames=null;iconScan=true;}
@@ -117,11 +136,15 @@ internal sealed partial class NativeMediaSignals
         if(resources!=iconResourceRevision){iconResourceRevision=resources;InvalidateIconOptions();}
         if(!owner.HasLocalPlayer||profile!=owner.LocalPlayer.Id){if(icons.Count!=0)ReleaseIcons(null);return;}
         if(iconScan){iconScan=false;DiscoverOpenIcons();}
-        foreach(var pair in icons.ToArray())
+        if(icons.Count==0)return;
+        visibleIcons.Clear();
+        foreach(var entry in icons)visibleIcons.Add(entry);
+        foreach(var pair in visibleIcons)
         {
             try
             {
                 var b=pair.Value;
+                if(!icons.TryGetValue(pair.Key,out var binding)||binding!=b)continue;
                 if(!IconAlive(b)){DropIcon(pair.Key);continue;}
                 if(b.Slot==PresentationSlot.BuffIcon&&b.Scope.Kind!=ScopeKind.Battle)
                 {
@@ -141,6 +164,7 @@ internal sealed partial class NativeMediaSignals
             }
             catch(Exception e){DropIcon(pair.Key);Diag.For(log, "presentation.icon-unavailable")?.Write(("reason", e.GetType().Name));}
         }
+        visibleIcons.Clear();
     }
     private void PrepareIcon(IconSite b)
     {
@@ -175,15 +199,16 @@ internal sealed partial class NativeMediaSignals
         }
         Try(0);
     }
-    private void InvalidateIconOptions(){iconRevision++;iconOptions.Clear();iconScan=true;}
+    private void InvalidateIconOptions(){media.ForgetIconSelections();iconRevision++;iconOptions.Clear();iconScan=true;}
     private void DiscoverOpenIcons()
     {
         foreach(var item in UnityEngine.Object.FindObjectsByType<BlessItem>(FindObjectsSortMode.None))if(item.dataConfig!=null)BindBlessItem(item,item.dataConfig);
-        foreach(var item in UnityEngine.Object.FindObjectsByType<EnemyItem>(FindObjectsSortMode.None))if(item.dataConfig!=null)BindEnemyItem(item,item.dataConfig);
-        foreach(var page in UnityEngine.Object.FindObjectsByType<StatusUI>(FindObjectsSortMode.None))BindStatusBlessings(page);
+        foreach(var status in UnityEngine.Object.FindObjectsByType<StatusUI>(FindObjectsSortMode.None))BindStatusBlessings(status);
         DiscoverOpenBuffIcons();
-        foreach(var page in UnityEngine.Object.FindObjectsByType<DictionaryUI>(FindObjectsSortMode.None))
+        var page=UIManager.Instance?.GetUI<DictionaryUI>("DictionaryUI");
+        if(page!=null&&page.isActiveAndEnabled)
         {
+            if(page.EnemyList!=null)BindEnemyPage(page.EnemyList);
             var pane=page.transform.Find("Content/Window Manager/Windows/祝福/Content/Des");
             if(lastBlessing?.GetValue(page) is BlessItem currentItem&&pane!=null)BlessDetailIcon(currentItem,pane);
         }

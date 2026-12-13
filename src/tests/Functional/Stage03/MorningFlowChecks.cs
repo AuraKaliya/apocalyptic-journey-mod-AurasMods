@@ -28,6 +28,10 @@ internal static partial class MorningFlowChecks
         PrayerReduction(respond, OldGuide, 8, 7);
         PrayerReduction(respond, "", 4, 4);
         EmptyGuidance(respond);
+        OrderedGuidance(respond);
+        StrategyChoices();
+        SeatAutomation();
+        SeatCopyCosts();
         BlackStoneAndClock(respond);
         IndependentHolder(respond);
         ReplayChecks(role,respond);
@@ -45,16 +49,18 @@ internal static partial class MorningFlowChecks
         t.Seed(Clock, 5, 12);
         t.Seed(Bless, 1, 99);
         t.AppliedPrices = new[] { new CostModifierSpec("Morning.Pay.Bless", CostLifetime.Battle, CostTarget.Debit) };
-        t.WriteText("指引牌", OldGuide);
+        t.Guide(OldGuide);
         t.Send(CareerMoment.ActionStarted);
         Require(t.Buff(Bless) == 1 && t.Rolls.Count == 0, "starting the action consumed its discount or a stone");
         t.Send(CareerMoment.PaymentConfirmed);
         Require(t.Buff(Bless) == 0 && t.Rolls.Count == 0, "the accepted payment must consume the discount before the draw");
         t.Send(CareerMoment.BeforeCardEffects);
+        Require(t.Rolls.Count == 0, "the blocking prelude cannot trigger an independent draw");
+        t.Send(CareerMoment.CardUseAccepted);
         Require(t.Rolls.Count == 1 && t.Rolls[0].Select(c => (c.Id, c.Weight)).SequenceEqual(new[] { ("black", 4u), ("white", 1u) }),
             "white draw did not use 4 black and 1 white");
         t.InOrder(Light + "=6", Pouch + "=7", "give/" + OldGuide, "choose");
-        Require(t.Pending && t.ReadText("指引牌") == OldGuide && t.Grants.SequenceEqual(new[] { OldGuide }) &&
+        Require(t.Pending && t.ReadText("指引牌") == OldGuide && t.Grants.Count==2 && t.Grants[0].Contains("stellar_overture_") && t.Grants[1]==OldGuide &&
             t.Buff(Clock) == 5, "white must grant the old card, leave the clock alone and await the choice");
         t.FinishChoice("copy-b");
         Require(!t.Pending && t.ReadText("指引牌") == NewGuide && t.ReadText("指引原件") == "copy-b" &&
@@ -66,7 +72,7 @@ internal static partial class MorningFlowChecks
         var t = new Turn(respond);
         t.Seed(Pouch, black, 9);
         t.Seed(Clock, 3, 12);
-        t.WriteText("指引牌", oldGuide);
+        t.Guide(oldGuide);
         string expectedGrant = oldGuide.Length == 0 ? Score : oldGuide;
         t.Send(CareerMoment.Skill, Prayer);
         t.Send(CareerMoment.Skill, Prayer);
@@ -82,7 +88,7 @@ internal static partial class MorningFlowChecks
     {
         var t = new Turn(respond);
         t.Seed(Pouch, 4, 9);
-        t.WriteText("指引牌", OldGuide);
+        t.Guide(OldGuide);
         t.WriteText("指引原件", "previous-copy");
         t.WriteText("指引牌名", "previous-name");
         t.Piles.Clear();
@@ -91,7 +97,7 @@ internal static partial class MorningFlowChecks
             t.ReadText("指引原件") == "" && t.ReadText("指引牌名") == "" && t.Notices.Contains("响应星空的指引"),
             "a confirmed empty pool must write an empty guide after granting the old one");
         t.Piles.Add(t.Card("new-copy", NewGuide));
-        t.Send(CareerMoment.BeforeCardEffects);
+        t.Send(CareerMoment.CardUseAccepted);
         Require(t.Grants.SequenceEqual(new[] { OldGuide, Score }) && t.ReadText("指引牌") == "" && t.Pending,
             "an empty *old* guide must grant the score and wait for a fresh choice");
         t.FinishChoice("new-copy");
@@ -104,7 +110,7 @@ internal static partial class MorningFlowChecks
         t.Seed(Pouch, 1, 9);
         t.Seed(Clock, 1, 12);
         t.Send(CareerMoment.BuffApplied, Clock);
-        t.Send(CareerMoment.BeforeCardEffects);
+        t.Send(CareerMoment.CardUseAccepted);
         t.Send(CareerMoment.BuffChanged, Clock);
         t.Send(CareerMoment.ActionResolved);
         t.InOrder(Pouch + "=0", Light + "=1", Clock + "=0", "cap/" + Clock + "=11", Clock + "=11", Light + "=12");
@@ -119,10 +125,10 @@ internal static partial class MorningFlowChecks
         t.Seed(Pouch, 1, 9);
         t.Seed(Clock, 1, 12);
         t.Send(CareerMoment.BuffApplied, Clock);
-        t.Send(CareerMoment.BeforeCardEffects);
+        t.Send(CareerMoment.CardUseAccepted);
         Require(t.Buff(Pouch) == 0 && t.HasBuff(Pouch) && t.Buff(Clock) == 1 && t.Buff(Light) == 1, "standalone black stone ticked the clock");
         t.Stone = "white";
-        t.Send(CareerMoment.BeforeCardEffects);
+        t.Send(CareerMoment.CardUseAccepted);
         Require(t.Rolls.Last().Select(c => (c.Id, c.Weight)).SequenceEqual(new[] { ("white", 1u) }) &&
             t.Buff(Pouch) == 9 && t.Buff(Light) == 1 && t.Grants.Count == 0 && !t.Pending, "last white stone or independent holder ran Natural Morning");
         t.Send(CareerMoment.RoundStarted);
@@ -167,8 +173,11 @@ internal static partial class MorningFlowChecks
             int afterPayment=t.Buff(Bless);
             Require(t.Buff(resonance)==echo-spent&&afterPayment==stars-(card!="card"||stars==0?0:1),"payment used the wrong resource");
             // The random overture from a consumed blessing is independent of the seal refund.
-            t.WriteText("Bless/"+t.PlayId,"");
+            t.Send(CareerMoment.CardUseAccepted,card);
+            int bonus=stars>afterPayment?1:0;
+            Require(t.Grants.Count==bonus&&t.Buff(Bless)==afterPayment+debit,"accepted-use rewards depended on the original target");
             t.Send(CareerMoment.ActionResolved,card);
+            Require(t.Grants.Count==bonus,"action return duplicated the overture");
             Require(t.Buff(Bless)==afterPayment+debit,"seal did not refund the original actual debit");
         }
     }
@@ -192,7 +201,7 @@ internal static partial class MorningFlowChecks
         if (!test) throw new InvalidOperationException("Morning flow: " + message);
     }
 
-    private class Turn : ICareerBoardTurn, ICardSelectionTurn, ICareerBuffLimits, ICareerStackGainTurn
+    private partial class Turn : ICareerGuidanceTurn, ICareerEffectQueueTurn, ICardSelectionTurn, ICareerBuffLimits, ICareerStackGainTurn
     {
         private readonly Action<ICareerTurn> respond;
         private readonly Dictionary<string, (int Level, int Cap)> buffs = new();
@@ -280,6 +289,7 @@ internal static partial class MorningFlowChecks
         }
         public virtual string DrawRandom(string pool, IReadOnlyList<RandomCandidate> candidates)
         {
+            if(pool=="Overture")return candidates.First(c=>c.Weight>0).Id;
             Require((pool == "CareerStone" || pool == "RelicStone") && candidates.Any(c => c.Id == Stone && c.Weight > 0), "unexpected draw or impossible result");
             Rolls.Add(candidates.ToArray());
             return Stone;

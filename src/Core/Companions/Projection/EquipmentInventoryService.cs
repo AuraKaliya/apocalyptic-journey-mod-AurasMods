@@ -13,7 +13,7 @@ namespace Aura.Core.Companions
     {
         private sealed partial class DevelopmentApi
         {
-            private static Dictionary<string,IReadOnlyList<string>> Presets(CaptureCollectionFile.Development d)
+            private static Dictionary<string,IReadOnlyList<string>> Presets(CompanionCollectionFile.Development d)
             {
                 var result=new Dictionary<string,IReadOnlyList<string>>(StringComparer.Ordinal);
                 foreach(var p in d.Presets.Properties())
@@ -96,7 +96,7 @@ namespace Aura.Core.Companions
                         {var piece=(JObject)d.Items[slot.Value]!;piece["wearer"]=individual;piece["revision"]=checked((long)piece["revision"]!+1);worn[slot.Key]=slot.Value;changed=true;}
                     long next=changed?checked(old+1):old;creature.Value["revision"]=next;return Change(individual,old,next);
                 });
-            private Result<EquipmentBatch> Quote(string collection,IReadOnlyList<string> equipment,CaptureCollectionFile.Development d)
+            private Result<EquipmentBatch> Quote(string collection,IReadOnlyList<string> equipment,CompanionCollectionFile.Development d)
             {
                 if(equipment==null||equipment.Count==0||equipment.Any(id=>!Digest(id))||equipment.Count!=equipment.Distinct(StringComparer.Ordinal).Count())
                     return Fail<EquipmentBatch>(CoreErrorCode.InvalidInput,"请选择至少一件装备，同一件只能选择一次。");
@@ -172,7 +172,7 @@ namespace Aura.Core.Companions
                     (string?)stored["intent"]!=intent||stored["lines"] is not JArray rows||rows.Count==0||
                     stored["before"] is not JObject prior||stored["after"] is not JObject next||stored["revision"]?.Type!=JTokenType.Integer)
                     throw new InvalidDataException("分解回执缺少原身份、材料余额或逐件清单。");
-                var original=CaptureCollectionFile.Original(d,actor.Provider.Value,actor.Module.Value,intent);
+                var original=CompanionCollectionFile.Original(d,actor.Provider.Value,actor.Module.Value,intent);
                 long revision=(long)stored["revision"]!;
                 if(!original.IsSuccess||original.Value.Action!="dismantle"||original.Value.FileRevision.Value!=revision||
                     revision<=0||revision>d.Revision)throw new InvalidDataException("分解批次与原资产操作不一致。");

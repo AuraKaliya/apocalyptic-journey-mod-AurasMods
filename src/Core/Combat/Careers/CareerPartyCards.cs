@@ -24,6 +24,7 @@ namespace Aura.Core.Combat.Careers
             internal Declaration Rule=null!;internal string Version="";internal string? ResetOnBuffRemoved;internal HashSet<string> Ids=null!;
             internal readonly Dictionary<SessionAccess,Func<CareerPartyCard,CareerPartyResult>> Holders=new Dictionary<SessionAccess,Func<CareerPartyCard,CareerPartyResult>>();
         }
+        internal Action<ScopeRef,int>? DrawPlayerSeats;
         private sealed class TeamOrder
         {
             public string Id="",Room="",Receiver="",Play="",Payer="",Rule="",Sequence="";
@@ -117,8 +118,11 @@ namespace Aura.Core.Combat.Careers
                         var members=(room.Connected?room.Members:new[]{scopes.LocalPlayer.Id}).Where(AliveMember).Distinct().ToArray();
                         if(result.OrderedDraws!=null)
                             AddPartySequence(scope,id,card.Player.Id,card.PlayId,step,result,members);
-                        else foreach(string member in members)
-                            AddTeamOrder(scope,id,card.Player.Id,card.PlayId,step,result.DrawEach,member,"",0);
+                        else
+                        {
+                            foreach(string member in members)AddTeamOrder(scope,id,card.Player.Id,card.PlayId,step,result.DrawEach,member,"",0);
+                            DrawPlayerSeats?.Invoke(scope,result.DrawEach);
+                        }
                         network.ProjectionsChanged();
                     }
                     catch(Exception ex)

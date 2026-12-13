@@ -36,8 +36,12 @@ namespace Aura.Core.Networking.Consistency
         internal ConsistencyService(string dataRoot,IResourceApi localPublished,ScopeRef runtime,Action<string> log)
         { published=localPublished; this.runtime=runtime; this.log=log; archive=new RoomArchive(dataRoot); }
         internal IRoomConsistencyApi Bind(SessionAccess access)=>new Session(this,access);
+        private readonly Dictionary<string,PackageManifest> runningPackages=new(StringComparer.OrdinalIgnoreCase);
         internal void AddPackage(PackageManifest package)
-        { StoreInstalled(package.Root,ReleaseEvidence.FromPackage(package,package.Id,"","",true)); }
+        {
+            StoreInstalled(package.Root,ReleaseEvidence.FromPackage(package,package.Id,"","",true));
+            runningPackages[package.Root]=package;
+        }
         internal void ObservePackage(string sourceKey,string id,string name,string author,string workshop,bool enabled,string version,string core,string digest,string evidence)
         { StoreInstalled(sourceKey,new RoomPackage(id,name,author,workshop,enabled,version,core,digest,evidence)); }
         internal void ObserveNativeInventory(string modsRoot,IEnumerable<ModConfig> configs)
@@ -54,7 +58,8 @@ namespace Aura.Core.Networking.Consistency
                     // Inspect only the release descriptor before asking the native package reader to open any declared files.
                     string manifest=AtomicFileStore.Resolve(dir,"CorePackage.json");
                     if(!File.Exists(manifest)) throw new InvalidDataException("No verified Core package manifest.");
-                    var pkg=ReleaseEvidence.ReadCandidate(dir);
+                    runningPackages.TryGetValue(dir,out var active);
+                    var pkg=ReleaseEvidence.ReadCandidate(dir,active);
                     StoreInstalled(dir,ReleaseEvidence.FromPackage(pkg,mod.ModName??pkg.Id,mod.ModAuthor??"",workshop,mod.Enabled));
                 }
                 catch(Exception ex) when(RoomArchive.Recoverable(ex))

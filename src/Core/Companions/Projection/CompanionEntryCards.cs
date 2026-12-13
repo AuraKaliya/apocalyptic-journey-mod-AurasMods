@@ -53,7 +53,7 @@ internal sealed partial class CompanionProjectionService
         internal FightManager Fight=null!;internal RoleTable Role=null!;internal object Epoch=null!;
         internal IStatusManager? OriginalBody;
         internal NetworkTicket? Opening,Applied;
-        internal DataConfig? Physical;
+        internal DataConfig? Physical,OpeningTemplate;
         internal string Issued="",Applying="",RestoreResult="",Paying="",Refund="",LastIssue="";
         internal bool Closed;
         internal int OpenAttempts,ConfirmAttempts;
@@ -72,7 +72,9 @@ internal sealed partial class CompanionProjectionService
         return null;
     }
     private bool IsCarryRule(string? rule)=>cardRules.Values.Any(x=>x.Spec.Kind==CompanionCardEffectKind.DeployEntryCard&&x.Spec.DeploymentRule==rule);
-    private static bool ValidCarryRule(SessionAccess owner,CompanionCardEffect s)=>!IsCarryCard(s)?s.PairedCard==null&&s.ExchangeCost==0:
+    private static bool ValidCarryRule(SessionAccess owner,CompanionCardEffect s)=>!IsCarryCard(s)?s.PairedCard==null&&s.ExchangeCost==0&&s.OpeningBlessing==null:
+        (s.OpeningBlessing==null||s.Kind==CompanionCardEffectKind.DeployEntryCard&&Named(s.OpeningBlessing)&&
+            s.OpeningBlessing.StartsWith(owner.Provider.Value+"_",StringComparison.Ordinal))&&
         Named(s.PairedCard)&&s.PairedCard!=s.CardDefinition&&s.PairedCard!.StartsWith(owner.Provider.Value+"_",StringComparison.Ordinal)&&
         Named(s.DeploymentRule)&&s.DeploymentRule!.StartsWith(owner.Provider.Value+"/",StringComparison.Ordinal)&&s.ExchangeCost>=0&&s.ExchangeCost<=999&&s.Return==null&&
         (s.EntryPresentation==null||s.EntryPresentation.Count<=8&&s.EntryPresentation.All(x=>new[]{"Name","Name_en","Name_ja","Name_zh-Hant","Description","Description_en","Description_ja","Description_zh-Hant"}.Contains(x.Key)&&x.Value!=null&&x.Value.Length<=256));
@@ -88,9 +90,10 @@ internal sealed partial class CompanionProjectionService
             second.Spec.Kind!=CompanionCardEffectKind.RecallEntryCard||second.Spec.PairedCard!=candidates[0].Spec.CardDefinition||second.Spec.DeploymentRule!=rule)return false;
         summon=candidates[0];recall=second;return true;
     }
-    private void FreezeCarryEntry(ScopeRef battle,string save,OwnerRef who,CompanionLoadout selected,CaptureCollectionFile.Development doc)
+    private void FreezeCarryEntry(ScopeRef battle,string save,OwnerRef who,CompanionLoadout selected,DataConfig? opening=null)
     {
-        if(!CarryPair(selected.DeploymentRule,out var source,out var recall))return;
+        if(!CarryPair(selected.DeploymentRule,out var source,out var recall)||
+            (opening==null)!=(source.Spec.OpeningBlessing==null)||localCarries.ContainsKey((battle,selected.DeploymentRule)))return;
         try
         {
             var f=FightManager.Instance;var role=RoleTable.Instance;
@@ -99,7 +102,7 @@ internal sealed partial class CompanionProjectionService
             var offer=new CarryOffer{Save=save,Room=room,Membership=roomGeneration,Owner=who.Id,Load=load,Template=source.Spec.CardDefinition,
                 Recall=recall.Spec.CardDefinition,TemplateDigest=CarrySource(DataType.Card,source.Spec.CardDefinition),RecallDigest=CarrySource(DataType.Card,recall.Spec.CardDefinition),
                 DeploySignature=source.Signature,RecallSignature=recall.Signature};
-            localCarries[(battle,selected.DeploymentRule)]=new LocalCarry{Offer=offer,Fight=f,Epoch=f.TempVarsMap,Role=role};
+            localCarries[(battle,selected.DeploymentRule)]=new LocalCarry{OpeningTemplate=opening,Offer=offer,Fight=f,Epoch=f.TempVarsMap,Role=role};
             battleCardSources[(battle,source.Signature)]=source.Spec;battleCardSources[(battle,recall.Signature)]=recall.Spec;
         }catch(Exception ex){Diag.For(log, "companion.entry-card-unavailable")?.Write(("rule", selected.DeploymentRule), ("reason", ex.GetBaseException()));}
     }
@@ -119,6 +122,8 @@ internal sealed partial class CompanionProjectionService
             !AdventureKey(adventure).IsSuccess||AdventureKey(adventure).Value!=p.Save||!CarryPair(p.Load.Rule,out var a,out var r)||
             a.Signature!=p.DeploySignature||r.Signature!=p.RecallSignature||a.Spec.CardDefinition!=p.Template||r.Spec.CardDefinition!=p.Recall||
             CarrySource(DataType.Card,p.Template)!=p.TemplateDigest||CarrySource(DataType.Card,p.Recall)!=p.RecallDigest)return Fail<Unit>(CoreErrorCode.SourceUnavailable,"原冒险、成员、原进战卡或出战声明暂不可核对。");
+        if(a.Spec.OpeningBlessing is string grant&&!HasOpeningBlessing(c.Player.Id,grant))
+            return Fail<Unit>(CoreErrorCode.SourceUnavailable,"房主无法核对本次开战的原祝福。");
         if(carrySeats.ContainsKey((c.Scope,c.Player.Id,p.Load.Rule)))return Fail<Unit>(CoreErrorCode.Conflict,"本人的原进战席已经生成。");
         var source=ValidateLoadout(c.Scope,c.Player,p.Load,false);return source.IsSuccess?Ok():Result<Unit>.Failure(source.Error);
     }

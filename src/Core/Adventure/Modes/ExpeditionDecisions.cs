@@ -114,8 +114,18 @@ namespace Aura.Core.Adventure.Modes
                 f.PressureSeeded=true;
                 try{PersistDecisions(f,book,pressure,evolve);}catch{f.PressureSeeded=false;throw;}
             }
-            // The sixth native node can already have opened the next map while its original victory still needs the host's choice.
-            if(book.Rows.Values.Any(d=>d.Floor<f.Floor&&d.Hazard&&!d.SharedApplied))return;
+            // Process earlier unfinished hazards before the guard for a new floor. No existing
+            // player approval, physical original or grant receipt can change package identity.
+            string release=Stamp(plan!);
+            ExpeditionOffer[]? milestones=null,hazards=null;
+            foreach(var row in book.Rows.Values.Where(r=>(!r.SharedApplied||r.EmptyPersonalCompletion)&&(r.Hazard||r.Floor==f.Floor||r.Accepted)))
+            {
+                var current=row.Hazard?(hazards??=policy.Hazards.Select(ExpeditionOffer.Freeze).ToArray()):
+                    (milestones??=policy.Milestones.Select(ExpeditionOffer.Freeze).ToArray());
+                changed|=row.RefreshUnapproved(release,current,ExpeditionGrant.PublishedCard);
+            }
+            if(book.Rows.Values.Any(d=>d.Floor<f.Floor&&d.Hazard&&!d.SharedApplied))
+            {if(changed)PersistDecisions(f,book);return;}
             changed|=ImportPendingExpeditionVictory(book,f);
             if(changed&&book.Rows.Values.Any(d=>d.Floor<f.Floor&&d.Hazard&&!d.SharedApplied)){PersistDecisions(f,book);return;}
             if(f.Floor<plan!.Expedition!.EndlessFloor)changed|=AddDecision(book,f,"floor","",true);
@@ -150,7 +160,7 @@ namespace Aura.Core.Adventure.Modes
             return World.IsRemote?replicaChoices:ProjectExpeditionRows(ChoiceBook(f),f,World.LocalMember);
         }
         private static ExpeditionDecision[] ProjectExpeditionRows(ExpeditionChoiceBook book,ExpeditionFloor f,string member)=>
-            book.Rows.Values.Where(d=>d.VisibleTo(member)&&(d.Floor==f.Floor||d.Hazard&&!d.SharedApplied||d.Accepted&&d.Members.Contains(member)&&!d.Proofs.ContainsKey(member))&&
+            book.Rows.Values.Where(d=>d.VisibleTo(member)&&(d.Floor==f.Floor||d.Reselect||d.Hazard&&!d.SharedApplied||d.Accepted&&d.Members.Contains(member)&&!d.Proofs.ContainsKey(member))&&
                 (!d.SharedApplied||d.Members.Contains(member)&&!d.Proofs.ContainsKey(member))).OrderBy(d=>d.Floor).ThenBy(d=>d.Position)
                 .ThenByDescending(d=>d.Hazard).ThenBy(d=>d.Id,StringComparer.Ordinal).Select(d=>
             {
@@ -187,7 +197,7 @@ namespace Aura.Core.Adventure.Modes
                 if(row.AwaitingPackOffer)return AdventureModeService.No(CoreErrorCode.SourceUnavailable,"正在等候受益人生成本次卡包奖励。");
                 if(a.Action=="prepare"||a.Action=="checkpoint"||a.Action=="complete")return VerifyRecipient(f,book,row,actor,a,write);
                 if(!row.CanControl(actor,World.LocalMember)||
-                    row.Floor!=f.Floor&&!(row.Hazard&&!row.SharedApplied&&row.Floor<f.Floor))
+                    row.Floor!=f.Floor&&!((row.Hazard||row.Reselect)&&!row.SharedApplied&&row.Floor<f.Floor))
                     return AdventureModeService.No(CoreErrorCode.NotAuthorized,"该玩家无权改变原选项。");
                 if(row.Revision!=a.Revision||row.Accepted)return AdventureModeService.No(CoreErrorCode.StaleRevision,"原选择已变更，请重新读取。");
                 if(a.Intent!=OpeningOrder.Hash(new object[]{row.Id,a.Revision,a.Action,a.Slot,a.Target,actor}))

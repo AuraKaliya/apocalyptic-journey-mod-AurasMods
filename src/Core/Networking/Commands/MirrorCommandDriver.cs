@@ -41,6 +41,11 @@ namespace Aura.Core.Networking.Commands
         {
             Refresh();
             if(!closed)service?.FrameTick();
+            if(!closed)
+            {
+                try { Aura.Core.Hosting.Modules.NativeScopeHooks.TickTimings(); }
+                finally { Aura.Core.Hosting.FrameWork.Pump(); }
+            }
         }
 
         private void Refresh()

@@ -29,6 +29,7 @@ namespace Aura.Core.Companions.Collection
         public bool Passed,StartedRemoval,Retired,Wave,Victory,FileSettled,ReleaseRequired;
         public CaptureStatus Status;
         internal CaptureOrder Copy()=>(CaptureOrder)MemberwiseClone();
+        internal bool PinsIndividual=>Passed&&RetirementMode==CaptureRetirementMode.Captured&&HoldsTarget;
         internal bool HoldsTarget=>!Retired&&(Work=="reserve"||Status==CaptureStatus.AwaitingIndividual||Status==CaptureStatus.AwaitingRetirement||Passed&&(Status==CaptureStatus.NeedsReconciliation||Status==CaptureStatus.ReleasingSlot));
         internal CaptureReceipt Receipt()=>new CaptureReceipt(Id,Operation,Policy,Collection,Target,Individual,Status,Chance,Roll,Cost,Play,Admission,FileRevision,Wave,Victory,Reason,OriginalEffectStep,AdmissionHp,AdmissionMaxHp);
     }
@@ -49,7 +50,8 @@ namespace Aura.Core.Companions.Collection
     internal sealed class ReplicaRetirement
     {
         public string Save="",Host="",Target="",Battle="",Instance="",Species="",Variant="",Receipt="";
-        internal static ReplicaRetirement From(CaptureOrder order)=>new ReplicaRetirement{Save=order.Save,Host=order.Host,Target=order.Target,Battle=order.Battle,
+        [JsonProperty(DefaultValueHandling=DefaultValueHandling.Ignore)] public bool Captured;
+        internal static ReplicaRetirement From(CaptureOrder order)=>new ReplicaRetirement{Captured=order.RetirementMode==CaptureRetirementMode.Captured,Save=order.Save,Host=order.Host,Target=order.Target,Battle=order.Battle,
             Instance=order.Native,Species=order.Species,Variant=order.Variant,Receipt=CaptureLedger.Key("replica",order.Id,order.Target)};
     }
     internal sealed class ReplicaEvidence
@@ -92,7 +94,7 @@ namespace Aura.Core.Companions.Collection
                 p.Key!=Id(save,p.Value.Player,p.Value.Intent)||p.Value.Host!=host||p.Value.Save!=save||!DigestId(p.Value.Target)||!DigestId(p.Value.Signature)||
                 p.Value.Individual!=Key(p.Value.Player,p.Value.Collection,p.Key)||!Enum.IsDefined(typeof(CaptureStatus),p.Value.Status)||p.Value.Cost<0||
                 !Enum.IsDefined(typeof(CaptureRetirementMode),p.Value.RetirementMode)||p.Value.SuppressSuccessors==null||p.Value.SuppressSuccessors.Any(string.IsNullOrWhiteSpace)||
-                p.Value.CarryCapacity<0||p.Value.CarryCapacity>128||p.Value.OriginalForm!=null&&!CaptureCollectionFile.MatchesForm(p.Value.OriginalForm,p.Value.Species,p.Value.Variant,p.Value.Native)||
+                p.Value.CarryCapacity<0||p.Value.CarryCapacity>128||p.Value.OriginalForm!=null&&!CompanionCollectionFile.MatchesForm(p.Value.OriginalForm,p.Value.Species,p.Value.Variant,p.Value.Native)||
                 p.Value.AdmissionHp.HasValue!=p.Value.AdmissionMaxHp.HasValue||p.Value.AdmissionHp<=0||p.Value.AdmissionMaxHp<=0||p.Value.OriginalEffectStep<=0||p.Value.OriginalEffectStep>4096||
                 p.Value.Roll.HasValue&&(p.Value.Roll<0||p.Value.Roll>9999||p.Value.Passed!=(p.Value.Roll<p.Value.Chance))||p.Value.Retired&&(!p.Value.Passed||p.Value.FileRevision<1)))
                 throw new InvalidDataException("Capture journal identity or participant evidence differs.");

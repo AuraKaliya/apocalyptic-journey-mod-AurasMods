@@ -21,7 +21,7 @@ namespace Aura.Core.Networking.Consistency
         {
             if (string.IsNullOrEmpty(path) || path.Length>400 || path.IndexOfAny(new[]{'\\',':'})>=0 || Path.IsPathRooted(path)) return false;
             return path.Split('/').All(p=>p.Length!=0 && !p.EndsWith(".",StringComparison.Ordinal) && !p.EndsWith(" ",StringComparison.Ordinal) &&
-                p.IndexOfAny(Path.GetInvalidFileNameChars())<0 && !p.Equals("ModData",StringComparison.OrdinalIgnoreCase) &&
+                p.IndexOfAny(Path.GetInvalidFileNameChars())<0 && !(p.Equals("ModData",StringComparison.OrdinalIgnoreCase) || p.Equals("ModsData",StringComparison.OrdinalIgnoreCase)) &&
                 !p.Equals("Drafts",StringComparison.OrdinalIgnoreCase));
         }
         internal static RoomPackage FromPackage(PackageManifest p,string name,string author,string workshop,bool enabled)
@@ -31,10 +31,14 @@ namespace Aura.Core.Networking.Consistency
             {
                 if (!PublishPath(file.Key)) throw new InvalidDataException("Release manifest includes a private or invalid path.");
                 if (file.Key.Equals("ModConfig.json",StringComparison.OrdinalIgnoreCase)) continue;
-                using (var input=File.OpenRead(AtomicFileStore.Resolve(p.Root,file.Key))) file.Value.Verify(input);
+                var path=AtomicFileStore.Resolve(p.Root,file.Key);
+                if(!string.Equals(path,file.Value.FullPath,StringComparison.OrdinalIgnoreCase))throw new InvalidDataException("Release path changed.");
+                file.Value.VerifySource();
                 entries.Add(new JArray(file.Key,file.Value.Role,file.Value.Size,file.Value.Digest.ToLowerInvariant()));
             }
-            var native=JObject.Parse(File.ReadAllText(AtomicFileStore.Resolve(p.Root,"CorePackage.json")));
+            var descriptor=File.ReadAllText(AtomicFileStore.Resolve(p.Root,"CorePackage.json"));
+            if(descriptor!=p.Descriptor)throw new InvalidDataException("Release manifest changed during inspection.");
+            var native=JObject.Parse(descriptor);
             var cfg=JObject.Parse(File.ReadAllText(AtomicFileStore.Resolve(p.Root,"ModConfig.json")));
             var hostMetadata=new JArray((string?)cfg["ModName"]??"",(string?)cfg["ModVersion"]??"",(string?)cfg["ModAuthor"]??"",
                 (string?)cfg["ModDescription"]??"",(string?)cfg["IconPath"]??"",(bool?)cfg["MustSame"]??true,
@@ -48,9 +52,13 @@ namespace Aura.Core.Networking.Consistency
             return new RoomPackage(p.Id,name,author,workshop,enabled,p.ProductVersion.ToString(),p.BundledCore.ToString(),
                 AtomicFileStore.Digest(AtomicFileStore.Utf8(evidence.ToString(Formatting.None))),"release-v1");
         }
-        internal static PackageManifest ReadCandidate(string dir)
+        internal static PackageManifest ReadCandidate(string dir,PackageManifest? active=null)
         {
-            var descriptor=Parse(File.ReadAllText(AtomicFileStore.Resolve(dir,"CorePackage.json")));
+            var text=File.ReadAllText(AtomicFileStore.Resolve(dir,"CorePackage.json"));
+            // Only a running, already admitted provider may reuse its file proofs.
+            // Install and receive always call this with no active package.
+            if(active!=null&&string.Equals(active.Root,dir,StringComparison.OrdinalIgnoreCase)&&active.Descriptor==text)return active;
+            var descriptor=Parse(text);
             if(Array(descriptor,"files",8192).Any(f=>!PublishPath(Str(f,"path",400))))
                 throw new InvalidDataException("Private or invalid file in release manifest.");
             // Verifying bytes for a future startup does not require the presently loaded API to satisfy the acquired package.

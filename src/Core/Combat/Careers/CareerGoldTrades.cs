@@ -117,11 +117,26 @@ namespace Aura.Core.Combat.Careers
             {
                 Check();
                 ReactionEntry? entry=null;
-                if(Moment==CareerMoment.Card&&CombatCardService.CurrentPlayId is string paid)
+                if(ActorFrame==null&&Moment==CareerMoment.Card&&CombatCardService.CurrentPlayId is string paid)
                     host.paidTrades.TryGetValue((Battle,Player.Id,paid,source.Provider.Value,localId),out entry);
                 else if(host.reactions.TryGetValue((source.Provider.Value,localId),out var live)&&live.Sessions.Contains(source))entry=live;
                 if(after==null||!ValidId(localId)||entry?.Rule is not CareerGoldTrade rule||rule.Career!=active.Rule.Spec.Career||rule.Card!=null&&(Moment!=CareerMoment.Card||rule.Card!=Definition)||
                     rule.Card==null&&Moment!=CareerMoment.RoundDrawn)return Result<Unit>.Failure(CoreErrorCode.InvalidInput,"这个付款步骤不属于本次原牌或抽牌回合。");
+                if(ActorFrame!=null)
+                {
+                    var seat=ActorFrame;
+                    if(!host.IsFieldAuthority||!seat.Live()||string.IsNullOrEmpty(seat.Action)||seat.Effect?.Invoke() is not {} memory)
+                        return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"投影的原结算步骤不可用。");
+                    string key="seat-trade/"+TradeIdentity(localId);
+                    int before=seat.ReadGold(),balance=Stacks(rule.BalanceStatus),credit=Stacks(rule.CreditStatus);
+                    int requested=rule.Quote(before,balance,credit);
+                    if((long)before+requested<0)return Result<Unit>.Failure(CoreErrorCode.Conflict,"投影的战斗金币不足。");
+                    if(!host.originalTrades.Add((Battle,key)))return Result<Unit>.Success(Unit.Value);
+                    int final=host.SeatGoldAfter(memory.Career,memory.Values,before,requested);
+                    seat.WriteGold(final);
+                    after(this,new CareerGoldChange(key,requested,before,final,balance,credit));
+                    return Result<Unit>.Success(Unit.Value);
+                }
                 var room=host.network.CurrentMembership;
                 var slot=host.IsFieldAuthority?host.FieldSlot(Battle):(host.fieldSlots.TryGetValue(Battle,out var found)?found:null);
                 if(slot==null||slot.Room!=room.RoomId||slot.Membership!=room.Generation)return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"等待原战斗的钱包身份。");

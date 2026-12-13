@@ -91,7 +91,7 @@ namespace Aura.Core.Companions
             var plan=declared.Rule.Growth;
             if(plan==null)return Fail<CompanionGrowthSnapshot>(CoreErrorCode.SourceUnavailable,"该出战规则未登记个体成长。");
             var native=(string)row["species"]!;var form=row["originalForm"] as JObject;string variant=(string?)form?["variant"]??native;
-            CapturedForm? original=form==null?null:CaptureCollectionFile.PublicForm(form);
+            CapturedForm? original=form==null?null:CompanionCollectionFile.PublicForm(form);
             var species=FindSpecies(plan,native,variant)??(original==null?null:FromCapture(plan,native,variant,original.Source,original.Rarity,original.BaseHp,original.BaseAttack,original.BaseDefense));
             if(species==null)return Fail<CompanionGrowthSnapshot>(CoreErrorCode.SourceUnavailable,"缺少此原敌和具体形态的成长档案 "+native+"/"+variant);
             if(preview.HasValue&&(preview.Value<1||preview.Value>plan.MaximumLevel))return Fail<CompanionGrowthSnapshot>(CoreErrorCode.InvalidInput,"预览等级超出本曲线。");

@@ -28,7 +28,7 @@ namespace AuraTools.Presentation
         private ViewRegistration? panel;
         private ScopeRef? opened;
         private ViewSurface surface;
-        private IDisposable? readOnly, scopeWatch;
+        private IDisposable? readOnly, scopeWatch, mealBatch;
         private IDisposable? sharedViewWatch,sharedReceiptWatch;
         private NetworkTicket? sharedTicket;
         private OwnerRef? recipient;
@@ -78,6 +78,12 @@ namespace AuraTools.Presentation
             });
             if (!watch.IsSuccess) return Result<Unit>.Failure(watch.Error);
             scopeWatch = watch.Value;
+            if(inventory is ILocalMealBatchApi meals)
+            {
+                var batch=meals.RegisterLocalMealBatch(scope=>tools.On(scope,"Feast")?tools.MealLimit(scope):0);
+                if(!batch.IsSuccess)return Result<Unit>.Failure(batch.Error);
+                mealBatch=batch.Value;
+            }
             return Result<Unit>.Success(Unit.Value);
         }
         private Result<Unit> Open(ScopeRef scope, ViewSurface mount)
@@ -98,7 +104,7 @@ namespace AuraTools.Presentation
             return views.Refresh(panel!);
         }
         private void Close() { opened = null; readOnly?.Dispose(); readOnly = null;sharedViewWatch?.Dispose();sharedViewWatch=null;sharedReceiptWatch?.Dispose();sharedReceiptWatch=null;sharedTicket=null;recipient=null;actions.Clear(); notice = ""; }
-        public void Dispose() { Close(); scopeWatch?.Dispose(); scopeWatch = null; }
+        public void Dispose() { Close(); mealBatch?.Dispose();mealBatch=null;scopeWatch?.Dispose(); scopeWatch = null; }
 
         private ViewComponent Render(ViewContext context)
         {
@@ -206,7 +212,7 @@ namespace AuraTools.Presentation
                 foreach (var piece in food) rows.Add(Text("Food" + rows.Count, piece.Name));
                 string intent = Guid.NewGuid().ToString("N");
                 var batch=food.Take(tools.MealLimit(scope)).Select(i=>i.InstanceId).ToArray();
-                if(batch.Length>0 && tools.On(scope,"Feast"))Command(rows,"依次食用这 "+batch.Length+" 份",
+                if(batch.Length>0 && tools.On(scope,"Feast"))Command(rows,"一键美餐　食用 "+batch.Length+" 份",
                     ()=>tools.On(scope,"Feast") && batch.Length<=tools.MealLimit(scope)?Describe(inventory.ConsumeFood(snapshot,batch,intent)):"美餐设置已变更，请重新查看。");
                 RenderShared(rows,scope);
                 return;

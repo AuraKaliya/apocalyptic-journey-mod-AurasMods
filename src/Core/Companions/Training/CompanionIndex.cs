@@ -27,7 +27,7 @@ internal sealed partial class CompanionProjectionService
             return Read<IReadOnlyList<CompanionIndexEntry>>(collection, doc =>
             {
                 int capacity=world.collections?.CarryCapacity(collection) ?? 0;
-                var slots=capacity>0 ? CaptureCollectionFile.Roster(doc.Body,capacity,null).Values<string>().ToArray()
+                var slots=capacity>0 ? CompanionRosters.Roster(doc.Body,capacity,null).Values<string>().ToArray()
                     : Array.Empty<string?>();
                 var rows=new List<CompanionIndexEntry>();
                 var rule=string.IsNullOrEmpty(deployment)?null:world.Rule(collection,deployment,CompanionRuleKind.Deployment) is {IsSuccess:true} found?found.Value:null;

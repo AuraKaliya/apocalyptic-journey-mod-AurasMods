@@ -18,6 +18,8 @@ internal sealed partial class NativeMediaSignals
         internal MapSelectUI Page=null!;
         internal RectTransform Icon=null!;
         internal MeshRenderer Renderer=null!;
+        internal MeshRenderer? Background;
+        internal int NativeOrder;
         internal Material Material=null!;
         internal Texture Native=null!;
         internal Texture? Written;
@@ -201,8 +203,19 @@ internal sealed partial class NativeMediaSignals
                 var edges=TextureTransparencyAnalyzer.AnalyzeAllEdges(t);
                 left=edges.leftTransparentWidth;right=edges.rightTransparentWidth;top=edges.topTransparentHeight;bottom=edges.bottomTransparentHeight;
             }
-            float scale=Mathf.Min(1f,160f/Math.Max(1f,width-left-right),238f/Math.Max(1f,height-top-bottom));
             Vector2 origin=mapAnchors.TryGetValue(b.Item.GetInstanceID(),out var anchor)&&ReferenceEquals(b.Item,anchor.Item)?anchor.Origin:b.NativePosition;
+            bool building=b.Node.data.TryGetValue("Type",out var type)&&type=="Build";
+            float heightLimit=238f;
+            if(building)
+            {
+                // MapSelectUI/BuildPrefab puts the title ribbon inside the card. Opaque paper art
+                // fills its source rectangle, unlike the native drawings with transparent margins.
+                var name=b.Icon.parent.Find("字体/nameTxt") as RectTransform;
+                heightLimit=name==null?196f:MapArtworkBounds.BuildingHeight(origin.y,name.anchoredPosition.y,
+                    name.rect.height*name.pivot.y*Math.Abs(name.localScale.y));
+                OrderBuildingArtwork(b);
+            }
+            float scale=Mathf.Min(1f,160f/Math.Max(1f,width-left-right),heightLimit/Math.Max(1f,height-top-bottom));
             b.WrittenScale=new Vector3(width*scale,height*scale,b.NativeScale.z);
             b.WrittenPosition=origin+new Vector2(right-left,top-bottom)*(.5f*scale);
             b.WrittenTiling=new Vector2(width/t.width,height/t.height);b.WrittenOffset=new Vector2(rect.x/t.width,rect.y/t.height);
@@ -226,6 +239,19 @@ internal sealed partial class NativeMediaSignals
             if(!MapStillHere(b))b.Reveal();
         });
     }
+    private static void OrderBuildingArtwork(MapArtwork b)
+    {
+        // Keep the host SortingGroup (selection, hand order and drag animation) intact.
+        if(b.Background!=null)return;
+        var back=b.Icon.parent.Find("background")?.GetComponent<MeshRenderer>();
+        var frame=b.Icon.parent.Find("rarity")?.GetComponent<MeshRenderer>();
+        int order=b.Renderer.sortingOrder;
+        if(back==null||frame==null||order<short.MinValue+2||
+            back.sortingLayerID!=b.Renderer.sortingLayerID||frame.sortingLayerID!=b.Renderer.sortingLayerID||
+            back.sortingOrder!=order||frame.sortingOrder!=order)return;
+        b.Background=back;b.NativeOrder=order;
+        back.sortingOrder=order-2;b.Renderer.sortingOrder=order-1;
+    }
     private void DropMapArtwork(MapArtwork b)
     {
         Diag.For(log,"gui.map.released")?.Write(("scope",b.Scope.InstanceId),("id",b.Subject),("binding",b.Binding),("instance",b.Id),
@@ -238,6 +264,12 @@ internal sealed partial class NativeMediaSignals
     }
     private void RestoreMapArtwork(MapArtwork b)
     {
+        if(!ReferenceEquals(b.Background,null))
+        {
+            if(b.Background!=null&&b.Background.sortingOrder==b.NativeOrder-2)b.Background.sortingOrder=b.NativeOrder;
+            if(b.Renderer!=null&&b.Renderer.sortingOrder==b.NativeOrder-1)b.Renderer.sortingOrder=b.NativeOrder;
+            b.Background=null;
+        }
         if(b.Written!=null)
         {
             if(b.Material!=null)
@@ -270,6 +302,7 @@ internal sealed partial class NativeMediaSignals
     {
         bool written=b.Written!=null;
         return b.Icon!=null&&b.Renderer!=null&&b.Material!=null&&!OverridesArtwork(b.Renderer)&&ReferenceEquals(b.Renderer.sharedMaterial,b.Material)&&
+            (ReferenceEquals(b.Background,null)||(b.Background!=null&&b.Background.sortingOrder==b.NativeOrder-2&&b.Renderer.sortingOrder==b.NativeOrder-1))&&
             b.Material.mainTexture==(written?b.Written:b.Native)&&
             b.Material.mainTextureScale==(written?b.WrittenTiling:b.NativeTiling)&&
             b.Material.mainTextureOffset==(written?b.WrittenOffset:b.NativeOffset)&&
@@ -336,6 +369,15 @@ internal sealed partial class NativeMediaSignals
             },slot==PresentationSlot.MapNodeArtwork);
         }
         Next(0);
+    }
+}
+
+internal static class MapArtworkBounds
+{
+    internal static float BuildingHeight(float center,float labelCenter,float lowerExtent)
+    {
+        float space=labelCenter-lowerExtent-center-8f;
+        return space>0?Math.Min(238f,space*2f):196f;
     }
 }
 

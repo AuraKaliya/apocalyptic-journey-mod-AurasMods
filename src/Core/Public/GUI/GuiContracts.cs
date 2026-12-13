@@ -16,6 +16,9 @@ public class GuiEntry
 {
     public string Id { get; }
     public string Title { get; }
+    public GuiText? LocalizedTitle {get;private set;}
+    public GuiEntry WithLocalizedTitle(GuiText title)
+    {var copy=(GuiEntry)MemberwiseClone();copy.LocalizedTitle=title;return copy;}
     public GuiArea Area { get; }
     public ScopeKind Lifetime { get; }
     public int Order { get; }

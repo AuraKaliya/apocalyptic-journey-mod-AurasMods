@@ -146,12 +146,17 @@ namespace Aura.Core.Companions.Collection
         {
             if(Battle is not ScopeRef b||rules.Count==0&&history.Count==0&&(book?.Orders.Count??0)==0)return;
             var snap=effects.GetCombatSnapshot(b);if(!snap.IsSuccess)return;
+            // Once the roll has passed, the captured individual is reserved even if its
+            // current phase changes while the owner persists the original form.
             var seen=new HashSet<string>(StringComparer.Ordinal);
+            foreach(var order in book!.Orders.Values.Where(o=>o.PinsIndividual&&o.Battle==b.InstanceId))
+                if(native.TryGetValue(order.Target,out var held)&&held.SameBody)seen.Add(order.Target);
             foreach(var unit in snap.Value.Units.Where(u=>u.Team==CombatTeam.Enemies&&!u.Dead&&u.CurHp>0))
             {
                 string source=CaptureLedger.Key(save,b.InstanceId,unit.InstanceId,unit.Unit.Generation.ToString(System.Globalization.CultureInfo.InvariantCulture));
                 NativeCaptureTarget? bound=null;
                 if(liveForms.TryGetValue(source,out var form))native.TryGetValue(form.Token,out bound);
+                if(bound!=null&&seen.Contains(form.Token)&&bound.Matches(unit.Unit))continue;
                 if(bound==null||!bound.Live){var result=NativeCaptureTarget.Bind(effects,unit.Unit);if(!result.IsSuccess||!result.Value.Live)continue;bound=result.Value;}
                 string variant=bound.Variant;
                 if(form.Token==null||form.Variant!=variant||!ReferenceEquals(native[form.Token],bound))

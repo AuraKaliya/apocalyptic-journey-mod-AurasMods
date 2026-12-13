@@ -18,7 +18,7 @@ namespace Aura.Core.Companions;
 
 internal sealed partial class CompanionProjectionService
 {
-    private static string DrawBefore(CaptureCollectionFile.Development d,string catalog)
+    private static string DrawBefore(CompanionCollectionFile.Development d,string catalog)
     {
         WishState(d,catalog);WishOrders(d);
         return Hash(Invariant(d.Revision),OperationJournal.Canonical(d.Body).ToString(Formatting.None));
@@ -95,7 +95,7 @@ internal sealed partial class CompanionProjectionService
             if(!Named(profile))throw new InvalidDataException("需先取得本人资料以核对原祈愿。");
             var key=(actor.Provider.Value,actor.Module.Value,actor.LocalPlayer.Id,profile!,id);
             if(checkedDrawFolders.Contains(key))continue;
-            var copy=new CaptureCollectionFile.Development((JObject)body.DeepClone(),revision);
+            var copy=new CompanionCollectionFile.Development((JObject)body.DeepClone(),revision);
             var order=OrphanDraw(actor,collection,id,copy);
             if(order==null){checkedDrawFolders.Add(key);continue;}
             if(preparing=="wish-prepare/"+order.Id)continue;
@@ -104,13 +104,13 @@ internal sealed partial class CompanionProjectionService
     }
     private static void RestoreReservation(JObject body,long revision,DrawOrder order)
     {
-        var current=new CaptureCollectionFile.Development(body,revision);
+        var current=new CompanionCollectionFile.Development(body,revision);
         if(!order.Valid()||order.State!="Prepared"||order.Revision!=revision||
             order.BeforeInventory!=DrawBefore(current,order.Catalog)||WishOrders(current)[order.Id]!=null)
             throw new InvalidDataException("原祈愿与收藏前态不同，已保留原件等待核对。");
         WishOrders(current).Add(order.Id,JObject.FromObject(order));
     }
-    private DrawOrder? OrphanDraw(SessionAccess actor,string collection,string catalog,CaptureCollectionFile.Development d)
+    private DrawOrder? OrphanDraw(SessionAccess actor,string collection,string catalog,CompanionCollectionFile.Development d)
     {
         var folder=DrawFolder(actor,collection);string[] files;
         try{files=Directory.GetFiles(folder,"*.order");}catch(DirectoryNotFoundException){return null;}

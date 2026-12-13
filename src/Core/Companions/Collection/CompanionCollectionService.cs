@@ -18,23 +18,23 @@ namespace Aura.Core.Companions.Collection
         private readonly ISystemFileApi document;
         private readonly IOperationApi storageOperations;
         private readonly Dictionary<string,Definition> definitions=new Dictionary<string,Definition>(StringComparer.Ordinal);
-        private readonly SessionAccess storage;private CaptureCollectionFile? file;private OwnerRef? player;private bool closed;
+        private readonly SessionAccess storage;private CompanionCollectionFile? file;private OwnerRef? player;private bool closed;
         private sealed class Definition
         {internal readonly CompanionCollectionRegistration Handle;internal int Capacity=>Handle.Capacity;internal readonly HashSet<SessionAccess> Holders=new HashSet<SessionAccess>();internal Definition(string id,int capacity,int carry)=>Handle=new CompanionCollectionRegistration(id,capacity,carry);}
         internal CompanionCollectionService(ScopeCatalog scopes,SystemFileStore files,OperationCoordinator operations,Action<string> log)
         {
             this.scopes=scopes;this.operations=operations;storage=new SessionAccess(scopes,"Core/Companions","Collection",log);
-            document=files.Bind(storage);var schema=CaptureCollectionFile.Register(document);if(!schema.IsSuccess)throw new InvalidOperationException(schema.Error.Message);
+            document=files.Bind(storage);var schema=CompanionCollectionFile.Register(document);if(!schema.IsSuccess)throw new InvalidOperationException(schema.Error.Message);
             storageOperations=operations.Bind(storage);
         }
         internal ICompanionCollectionApi Bind(SessionAccess owner)=>new Api(this,owner);
-        private Result<CaptureCollectionFile> Open(OwnerRef expected)
+        private Result<CompanionCollectionFile> Open(OwnerRef expected)
         {
             if(closed||!scopes.ProfileReady||!scopes.LocalPlayer.Equals(expected)||expected.Kind!=OwnerKind.Player)
-                return Result<CaptureCollectionFile>.Failure(CoreErrorCode.NotAuthorized,"The active local player does not own this collection.");
-            if(!player.Equals(expected)||file==null){player=expected;file=new CaptureCollectionFile(expected,document,storageOperations);}
+                return Result<CompanionCollectionFile>.Failure(CoreErrorCode.NotAuthorized,"The active local player does not own this collection.");
+            if(!player.Equals(expected)||file==null){player=expected;file=new CompanionCollectionFile(expected,document,storageOperations);}
             file.BirthInventory=BirthInventory;file.RestorePending=RestorePending;
-            return Result<CaptureCollectionFile>.Success(file);
+            return Result<CompanionCollectionFile>.Success(file);
         }
         internal void RecoverProfile(){if(!closed)operations.RecoverAuthorized(storage);}
         internal void Close(){closed=true;storage.Close();file=null;definitions.Clear();}
@@ -53,7 +53,7 @@ namespace Aura.Core.Companions.Collection
         internal Func<string,string,string,Newtonsoft.Json.Linq.JObject?>? BirthInventory;
         internal Action<string,Newtonsoft.Json.Linq.JObject,long,string?>? RestorePending;
         internal Func<string,Result<Unit>>? PrepareRoster;
-        internal Result<CaptureCollectionFile> RosterFile(OwnerRef who)=>Open(who);
+        internal Result<CompanionCollectionFile> RosterFile(OwnerRef who)=>Open(who);
         internal int Capacity(string collection)=>definitions.TryGetValue(collection,out var d)?d.Capacity:0;
         internal bool Declared(string collection)=>definitions.ContainsKey(collection);
         internal int CarryCapacity(string collection)=>definitions.TryGetValue(collection,out var d)?d.Handle.CarryCapacity:0;

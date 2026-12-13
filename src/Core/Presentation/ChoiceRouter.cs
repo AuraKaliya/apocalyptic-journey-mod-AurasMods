@@ -39,6 +39,7 @@ namespace Aura.Core.Presentation
         internal long Revision { get; private set; }
         internal Action<ScopeRef,string,string>? RecordDecision;
         internal bool Pending=>queue.Count!=0;
+        internal bool HasBattleInput(ScopeRef battle)=>queue.Any(e=>e.Parent.Equals(battle));
         internal Entry? Active => queue.FirstOrDefault(e => e.State.Status==ChoiceStatus.Active);
         internal ChoiceRouter(ScopeCatalog scopes,Action<string> log)
         { this.scopes=scopes; this.log=log; scopes.Released+=OnScopeClosed; }
@@ -131,7 +132,8 @@ namespace Aura.Core.Presentation
                 if(router.entries.TryGetValue(scope.Value,out var existing))
                 {
                     var old=existing.Definition;
-                    if(old.Title!=request.Title || old.CanCancel!=request.CanCancel || old.AllowReselect!=request.AllowReselect || old.AllowInspection!=request.AllowInspection ||
+                    if(old.Title!=request.Title || old.DialogMessage!=request.DialogMessage || old.Destructive!=request.Destructive ||
+                        old.CanCancel!=request.CanCancel || old.AllowReselect!=request.AllowReselect || old.AllowInspection!=request.AllowInspection ||
                         !old.Options.Select(o=>(o.Id,o.Label)).SequenceEqual(request.Options.Select(o=>(o.Id,o.Label))))
                         return Result<ScopeRef>.Failure(CoreErrorCode.Conflict,"This open choice already has a different declaration.");
                     return scope;

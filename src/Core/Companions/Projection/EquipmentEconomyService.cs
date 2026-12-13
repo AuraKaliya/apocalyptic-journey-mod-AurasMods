@@ -73,7 +73,7 @@ namespace Aura.Core.Companions
             if(!spec.BaseReturn.ContainsKey(selected))return Fail<Unit>(CoreErrorCode.InvalidInput,"该品级未在装备规则中登记。");
             item["grade"]=selected;item["material"]=spec.Material;item["invested"]=0;return Ok();
         }
-        private Result<Unit> PayUpgrade(CaptureCollectionFile.Development d,JObject item,int level)
+        private Result<Unit> PayUpgrade(CompanionCollectionFile.Development d,JObject item,int level)
         {
             string rule=(string)item["rule"]!;
             var price=Price(rule,item);if(!price.IsSuccess)return Result<Unit>.Failure(price.Error);
@@ -86,7 +86,7 @@ namespace Aura.Core.Companions
             item["grade"]=(int?)item["grade"]??policy.DefaultGrade;item["material"]=policy.Material;
             item["invested"]=checked(Invested(item)+cost);d.Materials[policy.Material]=current-cost;return Ok();
         }
-        private static long Balance(CaptureCollectionFile.Development d,string material)=>Nonnegative(d.Materials[material],"材料余额");
+        private static long Balance(CompanionCollectionFile.Development d,string material)=>Nonnegative(d.Materials[material],"材料余额");
         private static long Invested(JObject item)=>Nonnegative(item["invested"],"已投入材料");
         private static long Nonnegative(JToken? value,string field)
         {
