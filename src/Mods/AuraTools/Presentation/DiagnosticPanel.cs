@@ -71,14 +71,17 @@ namespace AuraTools.Presentation
         {
             if(!opened.Equals(ctx.Scope))return new ViewComponent("Hidden",ComponentKind.Hidden);
             actions.Clear();
-            var rows=new List<ViewComponent>{Text("Title","运行诊断"),new ViewComponent("Tabs",ComponentKind.Row,children:new[]{
-                Button("health","模块与资源",()=>{tab=Tab.Health;filter=message="";ResetPage();}),
-                Button("log","本机日志",()=>{tab=Tab.Log;filter=message="";ResetPage();}),
-                Button("views","可见控件",()=>{tab=Tab.Views;filter=message="";ResetPage();})})};
+            var rows=new List<ViewComponent>();
+            ViewComponent SwitchTab(string key,string caption,Tab nextTab)=>
+                Button(key,caption,()=>{tab=nextTab;filter=message="";ResetPage();}).WithAction(GuiActionRole.Choice,tab==nextTab);
+            var header=new List<ViewComponent>{
+                GuiControls.Heading("Title","运行诊断"),
+                GuiControls.Segments("Tabs",SwitchTab("health","模块与资源",Tab.Health),
+                    SwitchTab("log","本机日志",Tab.Log),SwitchTab("views","可见控件",Tab.Views))};
             if(tab!=Tab.Views)
             {
                 actions["filter"]=v=>{filter=(v??"").Trim();ResetPage();};
-                rows.Add(new ViewComponent("filter",ComponentKind.Input,filter,accessibleName:tab==Tab.Health?"按提供者 ID 查询":"按类别、等级、系统、模块、事件、追踪或操作编号筛选"));
+                header.Add(GuiControls.Search("filter",filter,tab==Tab.Health?"按提供者 ID 查询":"按类别、等级、系统、模块、事件、追踪或操作编号筛选"));
             }
             message="";int index=0;
             if(tab==Tab.Health && !tools.On(ctx.Scope,"Health"))rows.Add(Text("Disabled","已关闭模块健康检查。"));
@@ -86,7 +89,7 @@ namespace AuraTools.Presentation
             {
                 var values=diagnostics.GetHealth(ctx.Scope,filter.Length==0?null:filter);
                 if(!values.IsSuccess)message=values.Error.Message;
-                else foreach(var v in values.Value)rows.Add(Text("item."+(++index),v.Provider+(v.Module.Length>0?"/"+v.Module:"")+"　"+Health(v.State)+"　"+v.Detail));
+                else foreach(var v in values.Value.OrderBy(v=>v.State==ModuleHealth.Available?2:v.State==ModuleHealth.Disabled?1:0))rows.Add(Text("item."+(++index),v.Provider+(v.Module.Length>0?"/"+v.Module:"")+"　"+Health(v.State)+"　"+v.Detail));
             }
             else if(tab==Tab.Views)
             {
@@ -110,8 +113,10 @@ namespace AuraTools.Presentation
                 }
             }
             if(index==0)rows.Add(Text("empty",message.Length>0?message:"当前范围没有匹配的记录。"));
-            rows.Add(new ViewComponent("bottom",ComponentKind.Row,children:new[]{Button("refresh","刷新",()=>{}),Button("close","返回分类",()=>((IGuiSettingsDirectory)((IGuiSource)views).Gui).ReturnFromTool())}));
-            return new ViewComponent("body",ComponentKind.Scroll,children:rows);
+            var footer=GuiControls.TableRow("bottom",Button("refresh","刷新",()=>{}),
+                Button("close","返回分类",()=>((IGuiSettingsDirectory)((IGuiSource)views).Gui).ReturnFromTool()));
+            return GuiControls.Workspace("Diagnostic",new ViewComponent("Header",ComponentKind.Column,children:header),
+                GuiControls.List("body",rows),footer);
         }
         private static string Health(ModuleHealth state)=>state switch
         {ModuleHealth.Available=>"可用",ModuleHealth.Disabled=>"玩家已停用",ModuleHealth.Missing=>"未安装",ModuleHealth.Rejected=>"加载被拒绝",ModuleHealth.Degraded=>"部分可用",_=>"状态待核实"};

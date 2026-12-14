@@ -228,6 +228,7 @@ internal static class GuiContractChecks
     }
     internal static void Run(string root)
     {
+        CheckWorkspace();
         GuiResourceChecks.Run();
         CheckControlFeedback();
         CheckSettingsLayout();
@@ -314,6 +315,12 @@ internal static class GuiContractChecks
             var launch=Ok(gui.Register(bar,_=>Result<Unit>.Success(Unit.Value)));
             var detail=new GuiEntry("Read","记录",20,"damage-statistics","Report",()=>closed++,"Terrias/Rail");
             var read=Ok(reader.Register(detail,_=>{opened++;return Result<Unit>.Success(Unit.Value);}));
+            var wide=detail.WithWideDetail();
+            Expect(!detail.WideDetail&&wide.WideDetail&&wide.Toolbar==detail.Toolbar&&
+                !reader.Register(wide,_=>Result<Unit>.Success(Unit.Value)).IsSuccess,
+                "Changing a registered detail size must require an explicit update.");
+            Expect(new GuiMapTool("Stats","统计",0,"Terrias/Icon","StatsDetail",()=>{}).WithWideDetail() is GuiMapTool,
+                "A wide map detail lost the adventure route.");
             var floating=(IGuiFloatingApi)gui;
             Expect(!((IGuiFloatingApi)reader).SetExpanded(launch,room,true).IsSuccess,"Another provider expanded a foreign launcher");
             Ok(floating.SetExpanded(launch,room,true));Ok(floating.SetExpanded(launch,room,true));
@@ -388,5 +395,31 @@ internal static class GuiContractChecks
             Console.WriteLine("R3 GUI contracts passed: "+count);
         }
         finally{t.Close();local.Close();a.Close();w.Close();}
+    }
+    private static void CheckWorkspace()
+    {
+        var cells=new[]{GuiControls.Label("Party","成员"),GuiControls.Label("Average","每回合伤害")};
+        var header=GuiControls.TableRow("Columns",cells);
+        cells[0]=GuiControls.Label("Replaced","其他");
+        var action=GuiControls.Choice("Player","爱丽丝",true);
+        var row=GuiControls.TableRow("Member",action,GuiControls.Progress("Damage","35%",.35));
+        var body=GuiControls.List("Results",new[]{row});
+        var footer=GuiControls.Action("Back","返回");
+        var panel=GuiControls.Workspace("History",header,body,footer);
+        Expect(panel.Kind==ComponentKind.Column&&panel.Children.SequenceEqual(new[]{header,body,footer})&&
+            panel.Children[1].Kind==ComponentKind.Scroll,"The scrolling region displaced the fixed actions.");
+        Expect(header.Children[0].Key=="Party"&&row.Children.Count==header.Children.Count&&row.Children[0]==action&&
+            row.Children[0].Selected&&row.Children[1].Fraction==.35,"Table cells lost identity, selection or values.");
+        bool refused=false;
+        try{GuiControls.TableRow("Empty");}catch(ArgumentException){refused=true;}
+        Expect(refused,"An empty table row cannot reserve columns.");
+        var portrait=new SelectionArtwork(ContentKind.Career,"Career_1");
+        var option=new ChoiceOption("OptionA","魔女",portrait,current:true);
+        var illustrated=action.WithArtwork(portrait).WithAction(GuiActionRole.Choice,true);
+        Expect(action.Artwork==null&&illustrated.Artwork==option.Artwork&&illustrated.Selected&&option.Current&&
+            option.Id=="OptionA"&&illustrated.Key==action.Key,"Artwork replaced an action or changed a submitted choice.");
+        refused=false;
+        try{new SelectionArtwork(ContentKind.Text,"Description");}catch(ArgumentException){refused=true;}
+        Expect(refused,"Selection accepted a non-visual content type.");
     }
 }

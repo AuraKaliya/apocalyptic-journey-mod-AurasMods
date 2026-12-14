@@ -110,22 +110,34 @@ namespace AuraTools.Presentation
                 var actual=resources.ResolveResource(id,scope);
                 return actual.IsSuccess?GuiControls.ResourceTitle(actual.Value,ctx.Language)+" · "+id.Provider.Value:unavailable;
             }
-            var rows=new List<ViewComponent>();actions.Clear();
-            void Label(string s)=>rows.Add(new ViewComponent("Line"+rows.Count,ComponentKind.Text,s));
-            void Button(string key,string s,Action fn,bool allowed=true){rows.Add(new ViewComponent(key,ComponentKind.Button,s,enabled:allowed));if(allowed)actions[key]=_=>fn();}
+            var list=new List<ViewComponent>();var preview=new List<ViewComponent>();
+            var header=new List<ViewComponent>();var footer=new List<ViewComponent>();
+            var rows=list;int serial=0;actions.Clear();
+            string subjectTitle=subject=="*"?T("通用","通用","General","共通"):unavailable;
+            bool PlayingHere()
+            {
+                if(active.Length==0)return false;
+                var playbackState=media.GetPlayback(active);
+                return playbackState.IsSuccess&&playbackState.Value.Status is PresentationStatus.Checking or PresentationStatus.Loading or PresentationStatus.Playing;
+            }
+            void Label(string s)=>rows.Add(GuiControls.Label("Line"+serial++,s));
+            void Button(string key,string s,Action fn,bool allowed=true){rows.Add(key=="Save"?GuiControls.Primary(key,s,allowed):GuiControls.Action(key,s,allowed));if(allowed)actions[key]=_=>fn();}
+            rows=slot.HasValue?preview:list;
             foreach(var room in roomShows.Where(r=>r.Id!=active&&(r.Status==PresentationStatus.Checking||r.Status==PresentationStatus.Loading||r.Status==PresentationStatus.Playing)))
             {
                 Label("房间演出　"+Name(room.Slot)+" · "+Status(room.Status));
                 Button("Room"+room.Id,"跳过本机演出",()=>media.StopPresentation(room.Id),readOnly==null);
             }
             if(!slot.HasValue)
-            {Label("音画与演出");foreach(PresentationSlot section in Enum.GetValues(typeof(PresentationSlot)))Button("Slot"+section,Name(section),()=>Select(section));}
+            {header.Add(GuiControls.Heading("MediaTitle","音画与演出"));foreach(PresentationSlot section in Enum.GetValues(typeof(PresentationSlot)))Button("Slot"+section,Name(section),()=>Select(section));}
             else
             {
                 var section=slot.Value;
-                Label(Name(section));
+                rows=list;
+                rows.Add(GuiControls.Section("Subjects","应用对象"));
                 void ChooseSubject(string key,string id,string title)
                 {
+                    if(subject==id)subjectTitle=title;
                     rows.Add(GuiControls.Choice(key,title,subject==id,true));
                     actions[key]=_=>{subject=id;pick=alternate="";page=0;};
                 }
@@ -142,6 +154,8 @@ namespace AuraTools.Presentation
                             repeat=i>0&&sorted[i-1].Value==item.Value?repeat+1:1;
                             return counts[item.Value]>1?item.Value+" · "+repeat:item.Value;
                         }).ToArray();
+                        int selected=Array.FindIndex(sorted,pair=>pair.Key==subject);
+                        if(selected>=0)subjectTitle=captions[selected];
                         subjectPage=Math.Min(subjectPage,Math.Max(0,(sorted.Length-1)/6));
                         for(int i=subjectPage*6;i<Math.Min(sorted.Length,(subjectPage+1)*6);i++)
                             ChooseSubject("Registered"+i,sorted[i].Key,captions[i]);
@@ -149,6 +163,9 @@ namespace AuraTools.Presentation
                         if((subjectPage+1)*6<sorted.Length)Button("SubjectNext","下一页对象",()=>subjectPage++);
                     }
                 }
+                header.Add(GuiControls.TableRow("MediaCaption",GuiControls.Heading("MediaTitle",Name(section)),
+                    GuiControls.Label("CurrentSubject",subjectTitle)));
+                rows=preview;
                 var state=media.GetPresentationChoices(open.Value,section,subject);
                 if(!state.IsSuccess)Label(state.Error.Message);
                 else
@@ -158,7 +175,8 @@ namespace AuraTools.Presentation
                         id=="native"?T("原版","原版","Original","標準"):
                         v.Options.FirstOrDefault(o=>o.Id==id) is {} option?Caption(option):unavailable;
                     string source=v.Source switch{PresentationSource.Player=>"个人选择",PresentationSource.Provider=>"提供者默认",PresentationSource.Native=>"原生",_=>"原生流程"};
-                    Label((v.Inherited?"沿用通用选择　":"当前选择　")+Option(v.Selection));Label("生效来源　"+source+(v.Effective==null?"":" · "+Option(v.Effective)));
+                    header.Add(GuiControls.Label("Effective","当前生效　"+(v.Effective==null?source:Option(v.Effective)+" · "+source)));
+                    if(v.Inherited||v.Effective!=v.Selection)Label((v.Inherited?"沿用通用选择　":"个人选择　")+Option(v.Selection));
                     if(v.Reason.Length>0)Label(v.Reason);
                     if(v.LastObserved is string observed)
                     {
@@ -169,6 +187,8 @@ namespace AuraTools.Presentation
                         if(caption!=null&&caption!=unavailable)
                             Label(T("最近一次实际呈现　","最近一次實際呈現　","Last shown · ","前回の表示　")+caption);
                     }
+                    rows=list;
+                    rows.Add(GuiControls.Section("Options","可选素材　"+v.Options.Count));
                     if(v.Options.Count==0)Label("尚无该类已发布素材。");
                     page=Math.Min(page,Math.Max(0,(v.Options.Count-1)/6));
                     foreach(var option in v.Options.Skip(page*6).Take(6))
@@ -179,11 +199,15 @@ namespace AuraTools.Presentation
                         if(option.Available)actions[control]=_=>pick=key;
                     }
                     if(page>0)Button("Prev","上一页",()=>page--);if((page+1)*6<v.Options.Count)Button("Next","下一页",()=>page++);
+                    rows=preview;
                     bool editAllowed=readOnly==null;
+                    if(v.Options.Count!=0&&!v.Options.Any(o=>o.Id==pick&&o.Available))Label("请选择左侧素材。");
                     if(v.Options.Any(o=>o.Id==pick&&o.Available))
                     {
-                        Label("已选素材　"+Option(pick));
-                        if(pick!="native:card")Button("Preview","在本机预览",()=>Play(section,true),editAllowed);
+                        rows.Add(GuiControls.Section("NowSelected",Option(pick)));
+                        bool sound=section is PresentationSlot.BattleMusic or PresentationSlot.CardSound or PresentationSlot.Voice;
+                        if(pick!="native:card"&&!PlayingHere())
+                            Button("Preview",sound?"试听":section==PresentationSlot.CardFrame?"预览卡框效果":"预览",()=>Play(section,true),editAllowed);
                         Button("Save","应用到个人设置",()=>Write(v,pick),editAllowed);
                         if(section==PresentationSlot.CardMaterial&&pick!="native:card"&&media is ICardMaterialApi controls)
                         {
@@ -212,17 +236,27 @@ namespace AuraTools.Presentation
                     }
                     Button("Reset",subject=="*"?"恢复提供者或原生默认":"移除本对象的选择",()=>Write(v,null),editAllowed&&v.Selection!=null&&!v.Inherited);
                 }
+                rows=preview;
                 if(active.Length>0)
                 {
                     var r=media.GetPlayback(active);
                     if(r.IsSuccess){var a=r.Value;Label(Status(a.Status)+"　"+(a.StoryReleased?"剧情已放行":"等待演出结束")+(a.Reason.Length>0?"　"+a.Reason:""));
                         if(a.Status==PresentationStatus.Checking||a.Status==PresentationStatus.Loading||a.Status==PresentationStatus.Playing)
-                            Button("Skip",a.Audience==PresentationAudience.Unified?"跳过本机演出":"停止预览",()=>media.StopPresentation(active),readOnly==null);}
+                        {
+                            rows=footer;
+                            Button("Skip",a.Audience==PresentationAudience.Unified?"跳过本机演出":
+                                a.Slot is PresentationSlot.BattleMusic or PresentationSlot.CardSound or PresentationSlot.Voice?"停止试听":"停止预览",
+                                ()=>media.StopPresentation(active),readOnly==null);
+                        }}
                 }
-                Button("Back","返回音画分类",()=>Select(null));
+                rows=footer;Button("Back","音画分类",()=>Select(null));
             }
-            if(message.Length>0)Label(message);Button("Close","返回分类",()=>((IGuiSettingsDirectory)((IGuiSource)views).Gui).ReturnFromTool());
-            return new ViewComponent("MediaRoot",ComponentKind.Column,children:new[]{new ViewComponent("MediaRows",ComponentKind.Scroll,children:rows)});
+            if(message.Length>0)header.Add(GuiControls.Label("Notice",message));
+            rows=footer;Button("Close","返回设置",()=>((IGuiSettingsDirectory)((IGuiSource)views).Gui).ReturnFromTool());
+            var body=slot.HasValue?GuiControls.SplitColumns("Compare",GuiControls.List("Candidates",list),
+                GuiControls.List("PreviewPane",preview)):GuiControls.List("MediaRows",list);
+            return GuiControls.Workspace("MediaRoot",new ViewComponent("MediaHeader",ComponentKind.Column,children:header),
+                body,GuiControls.TableRow("MediaActions",footer.ToArray()));
         }
         private void Write(PresentationChoices previous,string? option)
         {

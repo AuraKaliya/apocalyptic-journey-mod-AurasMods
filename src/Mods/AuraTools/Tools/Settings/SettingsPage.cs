@@ -123,10 +123,17 @@ internal sealed partial class SettingsPanel
                 var content=new List<ViewComponent>();
                 if(detailPages.TryGetValue(detailId,out var controller))controller.Draw(content);
                 else if(detailId=="page:shared")Presets(content);
+                if(detailId=="page:sources"&&content.Count>0&&content[0].Kind==ComponentKind.Search)
+                {right.Add(content[0]);content.RemoveAt(0);}
                 if(status.Length>0)content.Insert(0,Label("Notice",status));
                 if(!content.Any(row=>row.Key=="NameActions"))right.Add(backButton);
                 if(detailId=="page:presets")
+                {
+                    var commands=content.FirstOrDefault(c=>c.Key is "NameActions" or "PresetActions");
+                    if(commands!=null)content.Remove(commands);
                     right.Add(new ViewComponent("Detail/"+detailId+"/"+presetPage,ComponentKind.Scroll,children:content,resource:presetFocus));
+                    if(commands!=null)right.Add(commands);
+                }
                 else right.Add(GuiControls.List("Detail/"+detailId,content));
             }
         }

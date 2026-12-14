@@ -57,6 +57,10 @@ $filtered=Select-TestCases $cases -Paths 'src/Mods/Terrias/Roles/WunaSolar.cs' -
 Assert-Runner ($filtered.Unmatched.Count -eq 1 -and $filtered.Selected.Count -eq 1) 'Filtered cases cannot count as run'
 $direct=@(Get-ProductionTargets @('src/Core/Public/Adventure/Modes/OrdinaryStart.cs') @())
 Assert-Runner ($direct -contains 'src/Mods/AuraTools/AuraTools.Runtime.csproj') 'API consumer was not compiled'
+foreach($name in 'records','workshop','diagnostics'){
+    $consumer=Select-TestCases $cases -Names $name
+    Assert-Runner ((Get-ProductionTargets @() $consumer.Selected) -contains 'src/Mods/AuraTools/AuraTools.Runtime.csproj') "Missing UI consumer for $name"
+}
 $plan=Select-TestCases $cases -Names 'custom-start'
 $direct=@(Get-ProductionTargets @() $plan.Selected)
 Assert-Runner ($direct.Count -eq 1 -and $direct[0] -like '*/AuraTools.Runtime.csproj') 'Unrelated product included'

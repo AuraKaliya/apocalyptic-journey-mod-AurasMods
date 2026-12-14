@@ -1,4 +1,5 @@
 using Aura.Core.Api.GUI;
+using Aura.Core.Api.Content;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -16,6 +17,10 @@ namespace AuraTools.Presentation
     internal sealed class AdventurePanel : IDisposable
     {
         private readonly IInventoryApi inventory;
+        private readonly IContentApi? content;
+        private ScopeRef? claimScope;
+        private string sharedNotice="";
+        private readonly Dictionary<OwnerRef,string> members=new();
         private readonly ISharedInventoryApi? shared;
         private readonly INetworkActionApi? network;
         private readonly IRewardApi rewards;
@@ -38,6 +43,7 @@ namespace AuraTools.Presentation
         internal AdventurePanel(ICoreSession session,ToolPreferences tools)
         {
             this.tools=tools;
+            var catalog=session.GetService<IContentApi>();if(catalog.IsSuccess)content=catalog.Value;
             inventory = session.GetService<IInventoryApi>().Value; rewards = session.GetService<IRewardApi>().Value;
             shop = session.GetService<IShopApi>().Value; views = session.GetService<IViewApi>().Value;
             choices = session.GetService<IChoiceApi>().Value; scopes = session.GetService<IScopeLifecycle>().Value;
@@ -48,7 +54,7 @@ namespace AuraTools.Presentation
         internal Result<Unit> Register()
         {
             var definition = new ViewDefinition("AdventurePanel", "1", ScopeKind.Adventure,
-                new MountSpec(ViewSurface.Overlay, new ViewRect(.17f, .14f, .83f, .86f)), capturesInput: true);
+                new MountSpec(ViewSurface.Overlay, new ViewRect(.17f, .14f, .83f, .86f)),GuiControls.MapTheme,GuiWindowKind.Modal,"Close");
             var registered = views.RegisterView(definition, Render, Click);
             if (!registered.IsSuccess) return Result<Unit>.Failure(registered.Error);
             panel = registered.Value;
@@ -57,10 +63,16 @@ namespace AuraTools.Presentation
             foreach (var (mount, title) in launchers)
             {
                 var launcher = new ViewDefinition("Open" + mount, "1", ScopeKind.Adventure,
-                    new MountSpec(mount, new ViewRect(.77f, .015f, .97f, .072f)));
+                    new MountSpec(mount,mount switch
+                    {
+                        ViewSurface.RewardChoice=>new ViewRect(.39f,.085f,.61f,.15f),
+                        ViewSurface.BattleRewards=>new ViewRect(.70f,.11f,.86f,.17f),
+                        ViewSurface.Shop=>new ViewRect(.33f,.025f,.55f,.085f),
+                        _=>new ViewRect(.61f,.13f,.83f,.19f)
+                    }),GuiControls.MapTheme,GuiWindowKind.Native);
                 var result = views.RegisterView(launcher, ctx =>
                 {
-                    return new ViewComponent("Open", ComponentKind.Button, title);
+                    return Launcher(ctx.Scope,mount,title);
                 }, (ctx, _) => Open(ctx.Scope, mount));
                 if (!result.IsSuccess) return Result<Unit>.Failure(result.Error);
             }
@@ -74,7 +86,9 @@ namespace AuraTools.Presentation
             }
             var watch = scopes.Observe(change =>
             {
-                if (change.Kind == ScopeChangeKind.Closed && opened.HasValue && change.Scope.Equals(opened.Value)) Close();
+                if(change.Kind!=ScopeChangeKind.Closed)return;
+                if(opened.HasValue&&change.Scope.Equals(opened.Value))Close();
+                if(claimScope.HasValue&&change.Scope.Equals(claimScope.Value))ResetClaim();
             });
             if (!watch.IsSuccess) return Result<Unit>.Failure(watch.Error);
             scopeWatch = watch.Value;
@@ -86,6 +100,47 @@ namespace AuraTools.Presentation
             }
             return Result<Unit>.Success(Unit.Value);
         }
+        private ViewComponent Launcher(ScopeRef scope,ViewSurface mount,string title)
+        {
+            ViewComponent Hidden()=>new("Hidden",ComponentKind.Hidden);
+            if(mount is ViewSurface.RewardChoice or ViewSurface.BattleRewards)
+            {
+                var read=rewards.GetBattleRewardEntries(new RewardQuery(scope));
+                if(!read.IsSuccess||read.Value.Entries.Count==0)return Hidden();
+                if(mount==ViewSurface.RewardChoice)
+                {
+                    var current=read.Value.Entries.FirstOrDefault(e=>e.State==RewardEntryState.Choosing);
+                    if(current==null||current.RefreshesLeft<=0||!tools.On(scope,"CardRefresh"))return Hidden();
+                    title="刷新候选 · 剩余 "+current.RefreshesLeft+" 次";
+                }
+            }
+            if(mount==ViewSurface.Shop)
+            {
+                var open=shop.GetShops(scope);var due=shop.GetPendingChoices(scope);
+                if(open.IsSuccess&&open.Value.Count==0&&due.IsSuccess&&due.Value.Count==0)return Hidden();
+                if(due.IsSuccess&&due.Value.Count>0)title="待领取商品　"+due.Value.Count;
+            }
+            if(mount==ViewSurface.Rest&&!tools.On(scope,"Feast")&&sharedTicket==null)
+            {
+                if(shared==null)return Hidden();
+                var stock=shared.GetInventories(scope);var due=shared.GetMyClaims(scope);
+                if(stock.IsSuccess&&!stock.Value.Any(s=>s.Kind==SharedItemKind.NativeFood&&s.Items.Count>0)&&
+                    due.IsSuccess&&!due.Value.Any(c=>c.Stock==ISharedInventoryApi.NativeFood&&c.Items.Any(NeedsAttention)))return Hidden();
+            }
+            return GuiControls.Action("Open",title);
+        }
+        private static bool NeedsAttention(SharedClaimItem item)=>item.State is not (SharedClaimState.Delivered or SharedClaimState.Rejected);
+        private string Member(OwnerRef player)
+        {
+            if(player.Equals(scopes.LocalPlayer))return "自己";
+            if(!members.TryGetValue(player,out var name))members[player]=name="队友 "+(members.Count+1);
+            return name;
+        }
+        private void FinishRequest()
+        {
+            sharedReceiptWatch?.Dispose();sharedReceiptWatch=null;sharedTicket=null;
+        }
+        private void ResetClaim(){FinishRequest();claimScope=null;sharedNotice="";members.Clear();}
         private Result<Unit> Open(ScopeRef scope, ViewSurface mount)
         {
             Close();
@@ -98,13 +153,16 @@ namespace AuraTools.Presentation
             opened = scope; surface = mount;
             if(shared!=null&&mount==ViewSurface.Rest)
             {
+                if(!scope.Equals(claimScope))ResetClaim();
+                claimScope=scope;
                 var observation=shared.Observe(scope,()=>{if(opened.HasValue&&opened.Value.Equals(scope)&&panel!=null)views.Refresh(panel);});
                 if(observation.IsSuccess)sharedViewWatch=observation.Value;
+                ObserveRequest(scope);
             }
             return views.Refresh(panel!);
         }
-        private void Close() { opened = null; readOnly?.Dispose(); readOnly = null;sharedViewWatch?.Dispose();sharedViewWatch=null;sharedReceiptWatch?.Dispose();sharedReceiptWatch=null;sharedTicket=null;recipient=null;actions.Clear(); notice = ""; }
-        public void Dispose() { Close(); mealBatch?.Dispose();mealBatch=null;scopeWatch?.Dispose(); scopeWatch = null; }
+        private void Close() { opened = null; readOnly?.Dispose(); readOnly = null;sharedViewWatch?.Dispose();sharedViewWatch=null;sharedReceiptWatch?.Dispose();sharedReceiptWatch=null;recipient=null;actions.Clear(); notice = ""; }
+        public void Dispose() { Close(); ResetClaim(); mealBatch?.Dispose();mealBatch=null;scopeWatch?.Dispose(); scopeWatch = null; }
 
         private ViewComponent Render(ViewContext context)
         {
@@ -117,20 +175,28 @@ namespace AuraTools.Presentation
                 case ViewSurface.RewardChoice: RenderRewards(rows, context.Scope); break;
                 default: RenderInventory(rows, context.Scope); break;
             }
-            if (notice.Length > 0) rows.Add(Text("Status", notice));
-            return new ViewComponent("Panel", ComponentKind.Column, children: new[]
-            {
-                new ViewComponent("Details", ComponentKind.Scroll, children: rows),
-                new ViewComponent("Controls", ComponentKind.Row, children: new[]
-                { new ViewComponent("Reload", ComponentKind.Button, "重新读取"), new ViewComponent("Close", ComponentKind.Button, "返回") })
-            });
+            var title=surface switch{ViewSurface.Shop=>"货单与待领商品",ViewSurface.Rest=>"美餐与共享食物",
+                ViewSurface.RewardChoice=>"选牌与刷新",_=>"战斗奖励"};
+            if(rows.Count==0)rows.Add(Text("Empty","暂无待处理事项。"));
+            var header=new List<ViewComponent>{GuiControls.Heading("Title",title)};
+            if(readOnly!=null)header.Add(Text("ReadOnly","请先完成当前选择。"));
+            if(notice.Length!=0)header.Add(Text("Status",notice));
+            return GuiControls.Workspace("Panel",new ViewComponent("Header",ComponentKind.Column,children:header),
+                GuiControls.List("Details",rows),GuiControls.TableRow("Controls",
+                    GuiControls.Action("Reload","重新查看"),GuiControls.Primary("Close","返回")));
+        }
+        private string Name(ContentKind kind,string? id,ScopeRef scope,string fallback)
+        {
+            if(content==null||string.IsNullOrWhiteSpace(id))return fallback;
+            var found=content.ResolveNative(kind,id!,scope);
+            return found.IsSuccess&&found.Value.IsAvailable&&!string.IsNullOrWhiteSpace(found.Value.Name)&&found.Value.Name!=id?found.Value.Name:fallback;
         }
         private static ViewComponent Text(string id, string text) => new ViewComponent(id, ComponentKind.Text, text);
         private void Command(List<ViewComponent> rows, string label, Func<string> run)
         {
             string id = "Action" + actions.Count;
             actions.Add(id, run);
-            rows.Add(new ViewComponent(id, ComponentKind.Button, label, enabled: readOnly == null));
+            rows.Add(GuiControls.Action(id,label,readOnly==null));
         }
         private Result<Unit> Click(ViewContext context, ViewAction action)
         {
@@ -147,12 +213,22 @@ namespace AuraTools.Presentation
             if (!snapshot.IsSuccess) { rows.Add(Text("Unavailable", snapshot.Error.Message)); return; }
             foreach (var entry in snapshot.Value.Entries)
             {
-                string name = entry.Item.Label ?? entry.Item.NativeId ?? (entry.Item.Kind == RewardEntryKind.Money ? "金币" :
-                    entry.Item.Kind == RewardEntryKind.CardChoice ? "选牌" : entry.Item.Kind == RewardEntryKind.Relic ? "遗物" : "祝福");
-                rows.Add(Text("Reward" + rows.Count, entry.Provider + " · " + name +
-                    (entry.Item.Kind == RewardEntryKind.Money ? " × " + entry.Item.Amount : "")));
-                if (entry.State != RewardEntryState.Choosing) continue;
-                rows.Add(Text("Candidates" + rows.Count, "候选　" + string.Join("、", entry.Candidates)));
+                if(entry.State is RewardEntryState.Withdrawn or RewardEntryState.Abandoned)continue;
+                if(surface==ViewSurface.RewardChoice&&entry.State!=RewardEntryState.Choosing)continue;
+                var item=entry.Item;
+                string name=item.Kind switch{
+                    RewardEntryKind.Money=>"金币　"+(entry.DisplayedMoney??item.Amount),
+                    RewardEntryKind.CardChoice=>"选择卡牌",
+                    RewardEntryKind.Relic=>Name(ContentKind.Relic,item.NativeId,scope,"遗物"),
+                    _=>Name(ContentKind.Blessing,item.NativeId,scope,"祝福")
+                };
+                if(!string.IsNullOrWhiteSpace(item.Label)&&item.Label!=item.NativeId&&item.Kind!=RewardEntryKind.Money)name=item.Label!;
+                string state=entry.State switch{RewardEntryState.Choosing=>"选择中",RewardEntryState.Claimed=>"已领取",
+                    RewardEntryState.NeedsReconciliation=>"等待核对",RewardEntryState.Opened=>"已打开",_=>"待领取"};
+                rows.Add(GuiControls.TableRow("Reward"+rows.Count,Text("Name"+rows.Count,name),Text("State"+rows.Count,state)));
+                if(entry.State!=RewardEntryState.Choosing)continue;
+                if(entry.Candidates.Count>0)rows.Add(Text("Candidates"+rows.Count,"候选　"+string.Join("、",
+                    entry.Candidates.Select((id,i)=>Name(ContentKind.Card,id,scope,"卡牌 "+(i+1))))));
                 if (entry.RefreshesLeft <= 0 || !tools.On(scope,"CardRefresh")) continue;
                 Command(rows, "刷新候选（剩余 " + entry.RefreshesLeft + " 次）", () =>
                 {
@@ -178,7 +254,9 @@ namespace AuraTools.Presentation
                 {
                     var shelf = shop.GetShopEntries(window);
                     if (!shelf.IsSuccess) { rows.Add(Text("Shelf" + rows.Count, shelf.Error.Message)); continue; }
-                    foreach (var entry in shelf.Value.Entries) rows.Add(Text("Item" + rows.Count, entry.Title + "　" + entry.Price + " 金币"));
+                    rows.Add(GuiControls.Section("ShelfTitle"+rows.Count,"在售商品"));
+                    foreach(var entry in shelf.Value.Entries)rows.Add(GuiControls.TableRow("Item"+rows.Count,
+                        Text("Product"+rows.Count,entry.Title),Text("Price"+rows.Count,entry.Price+" 金币")));
                     var quote = shop.GetRefreshQuote(window, scopes.LocalPlayer);
                     if (!quote.IsSuccess) continue;
                     string intent = Guid.NewGuid().ToString("N");
@@ -192,6 +270,7 @@ namespace AuraTools.Presentation
             }
             var pending = shop.GetPendingChoices(scope);
             if (!pending.IsSuccess) { rows.Add(Text("PendingUnavailable",pending.Error.Message)); return; }
+            if(pending.Value.Count!=0)rows.Add(GuiControls.Section("Pending","待领商品　"+pending.Value.Count));
             foreach (var item in pending.Value)
                 Command(rows, item.Continuation switch {ShopContinuation.Choose=>"继续选择已付款的商品",ShopContinuation.ResumeDelivery=>"按原选择核对并续发",ShopContinuation.ReconcilePayment=>"核对付款进度",_=>"返回待确认商品"}, () =>
                 {
@@ -209,7 +288,9 @@ namespace AuraTools.Presentation
             {
                 var food = snapshot.Items.Where(i => i.Container == InventoryContainer.LocalFood).ToArray();
                 if (food.Length == 0) rows.Add(Text("Empty", "当前没有可食用的本机食物。"));
-                foreach (var piece in food) rows.Add(Text("Food" + rows.Count, piece.Name));
+                if(food.Length>0)rows.Add(GuiControls.Section("Mine","自己的食物　"+food.Length+" 份"));
+                foreach(var group in food.GroupBy(i=>i.Name))
+                    rows.Add(Text("Food"+rows.Count,group.Key+" ×"+group.Count()));
                 string intent = Guid.NewGuid().ToString("N");
                 var batch=food.Take(tools.MealLimit(scope)).Select(i=>i.InstanceId).ToArray();
                 if(batch.Length>0 && tools.On(scope,"Feast"))Command(rows,"一键美餐　食用 "+batch.Length+" 份",
@@ -221,54 +302,93 @@ namespace AuraTools.Presentation
         private void RenderShared(List<ViewComponent> rows,ScopeRef scope)
         {
             if(shared==null)return;
-            var offered=shared.GetInventories(scope);if(!offered.IsSuccess)return;
-            var eligible=shared.GetBeneficiaries(scope);if(!eligible.IsSuccess||eligible.Value.Count==0)return;
-            if(!recipient.HasValue||!eligible.Value.Contains(recipient.Value))recipient=scopes.LocalPlayer;
-            OwnerRef chosen=recipient.Value;
-            if(eligible.Value.Count>1)
-                Command(rows,"受益玩家　"+(chosen.Equals(scopes.LocalPlayer)?"自己":chosen.Id),()=>{
-                    var options=eligible.Value.ToList();recipient=options[(options.IndexOf(chosen)+1)%options.Count];return "";
-                });
-            foreach(var stock in offered.Value.Where(s=>s.Kind==SharedItemKind.NativeFood))
-            {
-                bool food=stock.Kind==SharedItemKind.NativeFood;
-                rows.Add(Text("Shared"+rows.Count,(food?"共享食物":stock.Stock)+"　剩余 "+stock.Items.Count+" 份"));
-                foreach(var item in stock.Items)
-                {
-                    string intent=Guid.NewGuid().ToString("N");
-                    Command(rows,(food?"共享进食　":"领取　")+item.Name,()=>RequestShared(stock,new[]{item.InstanceId},chosen,intent));
-                }
-                if(food&&stock.Items.Count>1)
-                {
-                    var ids=stock.Items.Take(64).Select(i=>i.InstanceId).ToArray();string intent=Guid.NewGuid().ToString("N");
-                    Command(rows,"依次申请 "+ids.Length+" 份共享食物",()=>RequestShared(stock,ids,chosen,intent));
-                }
-            }
             if(sharedTicket!=null)
             {
-                var decision=shared.GetResult(sharedTicket);
-                if(decision.IsSuccess)rows.Add(Text("SharedDecision",decision.Value.Status==OperationStatus.Accepted?"等候房主核验":
-                    decision.Value.Status==OperationStatus.Committed?"房主已受理　顺序 "+decision.Value.AdmissionSequence:"申请未通过　"+decision.Value.Error?.Message));
+                var receipt=shared.GetResult(sharedTicket);
+                if(!receipt.IsSuccess)
+                {
+                    if(receipt.Error.Code is CoreErrorCode.ScopeClosed or CoreErrorCode.NotAuthorized or CoreErrorCode.InvalidInput)
+                    {
+                        FinishRequest();
+                        sharedNotice="原申请已失效，请核对领取记录。";
+                    }
+                    else sharedNotice="暂时无法核对原申请，请稍后再查。";
+                }
+                else if(receipt.Value.Status!=OperationStatus.Accepted)
+                {
+                    sharedNotice=receipt.Value.Status==OperationStatus.Committed?"房主已受理，查看领取进度。":
+                        "申请未完成　"+receipt.Value.Error?.Message;
+                    FinishRequest();
+                }
+                else sharedNotice="已申请，等待房主确认。";
+                if(sharedTicket is NetworkTicket pending&&network!=null)
+                    Command(rows,"向房主查询原申请",()=>{
+                        if(!ReferenceEquals(pending,sharedTicket))return "";
+                        var check=network.RefreshNetworkResult(pending);
+                        return check.IsSuccess?"":"暂时无法联系房主，请稍后再查。";
+                    });
+            }
+            if(sharedNotice.Length!=0)rows.Add(Text("SharedDecision",sharedNotice));
+            var offered=shared.GetInventories(scope);
+            var eligible=shared.GetBeneficiaries(scope);
+            var names=new Dictionary<string,string>(StringComparer.Ordinal);
+            if(offered.IsSuccess&&eligible.IsSuccess&&eligible.Value.Count!=0)
+            {
+                foreach(var player in eligible.Value)Member(player);
+                if(!recipient.HasValue||!eligible.Value.Contains(recipient.Value))
+                    recipient=eligible.Value.Contains(scopes.LocalPlayer)?scopes.LocalPlayer:eligible.Value.First();
+                var chosen=recipient.Value;
+                foreach(var stock in offered.Value.Where(s=>s.Kind==SharedItemKind.NativeFood))
+                {
+                    rows.Add(GuiControls.Section("Shared"+rows.Count,"共享食物　剩余 "+stock.Items.Count+" 份"));
+                    if(eligible.Value.Count>1&&sharedTicket==null)
+                        Command(rows,"受益人　"+Member(chosen)+"　›",()=>{
+                            var people=eligible.Value.ToList();recipient=people[(people.IndexOf(chosen)+1)%people.Count];return "";
+                        });
+                    foreach(var item in stock.Items)
+                    {
+                        names[item.DefinitionId]=item.Name;
+                        if(sharedTicket!=null)continue;
+                        string intent=Guid.NewGuid().ToString("N");
+                        Command(rows,item.Name+"　给"+Member(chosen),()=>RequestShared(stock,new[]{item.InstanceId},chosen,intent));
+                    }
+                    if(stock.Items.Count>1&&sharedTicket==null)
+                    {
+                        var ids=stock.Items.Take(64).Select(i=>i.InstanceId).ToArray();string intent=Guid.NewGuid().ToString("N");
+                        Command(rows,"为"+Member(chosen)+"申请 "+ids.Length+" 份",()=>RequestShared(stock,ids,chosen,intent));
+                    }
+                }
             }
             var mine=shared.GetMyClaims(scope);if(!mine.IsSuccess)return;
-            foreach(var claim in mine.Value.Where(c=>c.Stock==ISharedInventoryApi.NativeFood).Reverse())foreach(var part in claim.Items)
+            foreach(var claim in mine.Value.Where(c=>c.Stock==ISharedInventoryApi.NativeFood).Reverse())
+            foreach(var part in claim.Items.Where(NeedsAttention))
             {
-                string status=part.State==SharedClaimState.Delivered?"已领取":part.State==SharedClaimState.AwaitingBeneficiary?"库存已扣，等待受益玩家确认":
-                    part.State==SharedClaimState.NeedsReconciliation?"需要对账":part.State==SharedClaimState.Rejected?"已拒绝":"等待结算";
-                string vitality=part.Before!=null&&part.After!=null?"　生命 "+part.Before.Health+"/"+part.Before.Maximum+" → "+part.After.Health+"/"+part.After.Maximum:"";
-                rows.Add(Text("SharedClaim"+rows.Count,status+"　"+part.DefinitionId+"　"+claim.Beneficiary.Id+vitality+(part.Reason.Length==0?"":"　"+part.Reason)));
+                string status=part.State switch{SharedClaimState.AwaitingBeneficiary=>"等待本人领取",
+                    SharedClaimState.NeedsReconciliation=>"等待核对",_=>"等待结算"};
+                rows.Add(GuiControls.TableRow("Claim"+rows.Count,
+                    Text("Meal"+rows.Count,names.TryGetValue(part.DefinitionId,out var name)?name:"共享食物"),
+                    Text("Beneficiary"+rows.Count,Member(claim.Beneficiary)),Text("ClaimState"+rows.Count,status)));
             }
         }
         private string RequestShared(SharedInventorySnapshot stock,string[] ids,OwnerRef beneficiary,string intent)
         {
+            if(sharedTicket!=null)return "正在等待房主确认。";
             var submitted=shared!.Claim(stock,ids,beneficiary,intent);if(!submitted.IsSuccess)return submitted.Error.Message;
-            sharedTicket=submitted.Value;sharedReceiptWatch?.Dispose();sharedReceiptWatch=null;
-            if(network!=null)
-            {
-                var observation=network.ObserveNetworkResult(submitted.Value,_=>{if(opened.HasValue&&opened.Value.Equals(stock.Adventure)&&panel!=null)views.Refresh(panel);});
-                if(observation.IsSuccess)sharedReceiptWatch=observation.Value;
-            }
+            sharedNotice="";sharedTicket=submitted.Value;ObserveRequest(stock.Adventure);
             return "";
+        }
+        private void ObserveRequest(ScopeRef scope)
+        {
+            sharedReceiptWatch?.Dispose();sharedReceiptWatch=null;
+            var ticket=sharedTicket;
+            if(network==null||ticket==null)return;
+            var observation=network.ObserveNetworkResult(ticket,_=>{
+                if(opened.Equals(scope)&&surface==ViewSurface.Rest&&panel!=null)views.Refresh(panel);
+            });
+            // ObserveNetworkResult publishes the current receipt synchronously during subscription.
+            if(!observation.IsSuccess)return;
+            if(ReferenceEquals(ticket,sharedTicket)&&opened.Equals(scope))sharedReceiptWatch=observation.Value;
+            else observation.Value.Dispose();
         }
         private static string Describe(Result<InventoryReceipt> result)
         {

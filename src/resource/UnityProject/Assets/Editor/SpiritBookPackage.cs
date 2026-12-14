@@ -28,7 +28,7 @@ namespace Aura.Gui.Editor
             var book=EnsurePrefab(Volume,()=>MakeBook(mark,pages));
             ValidateBook(book);
             CreateBookScene(book);
-            CreateProfileBooks(search,mark,grid);
+            CreateProfileBooks(search,mark);
             CreateComponentGallery(search,EnsurePrefab(SummaryPath,MakeSummary));
             AssetDatabase.SaveAssets();
             PackageVolumes(cache);
@@ -98,6 +98,24 @@ namespace Aura.Gui.Editor
                 var scroll=Need<ScrollRect>(prefix+"Left/Grid");
                 if(!scroll.content || !scroll.viewport || !scroll.verticalScrollbar || scroll.content.childCount!=cells)
                     throw new InvalidDataException("Invalid scrolling grid "+name);
+                if(chapters==CharacterSections)
+                {
+                    Need<Button>(prefix+"Left/PreviousEntry");
+                    Need<Button>(prefix+"Left/NextEntry");
+                }
+                if(chapters==FamiliarSections)
+                {
+                    var a=(RectTransform)scroll.content.Find("Cell0");
+                    var b=(RectTransform)scroll.content.Find("Cell1");
+                    var c=(RectTransform)scroll.content.Find("Cell2");
+                    var last=(RectTransform)scroll.content.Find("Cell5");
+                    if(a.anchoredPosition.y!=b.anchoredPosition.y||c.anchoredPosition.y>=a.anchoredPosition.y||
+                        b.anchoredPosition.x-a.anchoredPosition.x<a.sizeDelta.x||
+                        a.anchoredPosition.y-c.anchoredPosition.y<a.sizeDelta.y||
+                        last.anchoredPosition.x+last.sizeDelta.x>scroll.viewport.sizeDelta.x||
+                        last.sizeDelta.y-last.anchoredPosition.y>scroll.viewport.sizeDelta.y)
+                        throw new InvalidDataException("Familiar list must fit two columns and three rows: "+name);
+                }
                 for(int i=0;i<cells;i++)
                 {
                     string card=prefix+"Left/Grid/Viewport/Rows/Cell"+i;

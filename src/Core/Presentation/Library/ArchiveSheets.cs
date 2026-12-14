@@ -175,7 +175,10 @@ internal sealed partial class ArchiveBookView
                 if(item.Run!=null)
                 {
                     int index=controls.Count;
-                    var button=Ribbon(content,item.Text,10,top,w-16,62,()=>{state.Focus=index;item.Run();},item.Write,epoch);
+                    var button=Ribbon(content,(item.Selected?"◆　":"")+item.Text,10,top,w-16,62,()=>{state.Focus=index;item.Run();},item.Write,epoch);
+                    if(item.Role==Api.GUI.GuiActionRole.Danger)button.GetComponentInChildren<TMP_Text>(true).color=new Color(1f,.76f,.66f);
+                    else if(item.Selected||item.Role==Api.GUI.GuiActionRole.Primary)
+                        button.GetComponentInChildren<TMP_Text>(true).color=new Color(1f,.91f,.57f);
                     button.gameObject.AddComponent<BookReveal>();controls.Add(button);top+=72;
                 }
                 else if(item.Edit!=null)

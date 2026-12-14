@@ -30,7 +30,7 @@ internal sealed class ArtifactInventoryPanel:IArchiveOperations
     public void Sheet(Func<ArchiveSheet> render)=>pages.Push(render);
     public void Confirm(string title,string consequences,Action commit)=>Sheet(()=>{
         var page=new ArchiveSheet(title,"确认操作");page.Left.Text(consequences);
-        page.Right.Button("确认"+title,commit,true);return page;
+        page.Right.Danger("确认"+title,commit,true);return page;
     });
     public void Back(){if(Visible)pages.Pop();}
     public void ReturnToPage(bool origin=false)=>Close();
@@ -49,20 +49,43 @@ internal sealed class ArtifactInventoryPanel:IArchiveOperations
         catch(Exception e){sheet=new ArchiveSheet("来源暂不可用","");sheet.Left.Text(e.GetBaseException().Message);}
         ViewComponent Column(ArchiveColumn column,string side)
         {
-            var nodes=new List<ViewComponent>{GuiControls.Label(side+"Title",column.Title)};
+            var nodes=new List<ViewComponent>();
+            if(!string.IsNullOrWhiteSpace(column.Title))nodes.Add(GuiControls.Section(side+"Title",column.Title));
             foreach(var item in column.Items)
             {
                 string key=(item.Edit!=null?"Input":"Entry")+version+"_"+index++;
-                var kind=item.Run!=null?ComponentKind.Button:item.Edit!=null?ComponentKind.Input:item.Image!=null?ComponentKind.Image:ComponentKind.Text;
-                if(item.Run!=null)actions[key]=_=>item.Run();
-                if(item.Edit!=null)actions[key]=value=>item.Edit(value??"");
-                nodes.Add(new ViewComponent(key,kind,item.Text,resource:item.Image??""));
+                if(item.Run!=null)
+                {
+                    actions[key]=_=>item.Run();
+                    nodes.Add(GuiControls.Action(key,item.Text).WithAction(item.Role,item.Selected));
+                }
+                else if(item.Edit!=null)
+                {
+                    actions[key]=value=>item.Edit(value??"");
+                    nodes.Add(new ViewComponent(key,ComponentKind.Input,item.Text,resource:item.Image??""));
+                }
+                else if(item.Image!=null)
+                {
+                    nodes.Add(new ViewComponent(key,ComponentKind.Image,item.Text,resource:item.Image));
+                }
+                else
+                {
+                    nodes.Add(GuiControls.Label(key,item.Text));
+                }
             }
-            return new ViewComponent(side,ComponentKind.Scroll,children:nodes);
+            return GuiControls.List(side,nodes);
         }
         actions["Back"]=_=>Back();
-        return new ViewComponent("Equipment",ComponentKind.Column,children:new[]{
-            GuiControls.SplitColumns("Operation",Column(sheet.Left,"Left"),Column(sheet.Right,"Right")),
-            GuiControls.Label("Message",message),GuiControls.Action("Back","返回")});
+        string heading=string.IsNullOrWhiteSpace(sheet.Right.Title)?sheet.Left.Title:sheet.Left.Title+" · "+sheet.Right.Title;
+        var header=GuiControls.Row("Header",GuiControls.Heading("Title",heading));
+        var body=GuiControls.SplitColumns("Operation",Column(sheet.Left,"Left"),Column(sheet.Right,"Right"));
+        var footerButtons=new List<ViewComponent>{GuiControls.Label("Message",message),GuiControls.Action("Back",pages.Count>1?"返回上一页":"返回")};
+        if(pages.Count>1)
+        {
+            actions["Close"]=_=>Close();
+            footerButtons.Add(GuiControls.Action("Close","关闭"));
+        }
+        var footer=GuiControls.Row("Footer",footerButtons.ToArray());
+        return GuiControls.Workspace("Equipment",header,body,footer);
     }
 }

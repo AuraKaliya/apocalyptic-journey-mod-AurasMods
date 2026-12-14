@@ -36,7 +36,7 @@ internal sealed partial class WorkshopPanel
         if(workshop is not IWorkshopExchangeApi)return;
         rows.Add(Button("ChooseWorkFile","导入作品",!dirty));
         if(importFile==null)return;
-        rows.Add(Label("FileDigest","文件 SHA-256　"+importFile.Sha256));
+        rows.Add(Label("FileSummary","待导入作品　"+importFile.Rows.Count));
         rows.Add(Input("ImportAs",importAs,"另存草稿 ID（留空沿用原 ID）"));
         rows.Add(Button("ExportImportOriginal","导出所选完整原文件"));
         foreach(var e in importFile.Rows)
@@ -86,7 +86,7 @@ internal sealed partial class WorkshopPanel
         if(key.StartsWith("ExportRelease/",StringComparison.Ordinal))
         {
             string id=key.Substring("ExportRelease/".Length);
-            var match=browser.Where(b=>b.Sha256==id).ToArray();
+            var match=browser.Where(b=>ReleaseKey(b)==id).ToArray();
             return match.Length==1?PathResult(api.ExportRelease(match[0])):Message("原发布项已变化。");
         }
         if(!key.StartsWith("ImportWork/",StringComparison.Ordinal))return null;
@@ -97,6 +97,6 @@ internal sealed partial class WorkshopPanel
         var imported=api.ImportWork(importFile,i,importAs.Length>0?importAs:entry.SuggestedId);
         if(!imported.IsSuccess)return Fault(imported.Error);
         importAs = "";
-        return ActivateDraft(imported.Value, "已打开本机草稿 " + imported.Value.LocalId + "　修订 " + imported.Value.Revision);
+        return ActivateDraft(imported.Value, "已打开草稿　"+imported.Value.Content.Name);
     }
 }

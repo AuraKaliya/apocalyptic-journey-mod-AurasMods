@@ -113,6 +113,13 @@ namespace Aura.Core.Api.Presentation
             copy.StyledAction=true;copy.ActionRole=role;copy.Selected=selected;copy.Waiting=waiting;copy.ControlSize=size;
             return copy;
         }
+        public SelectionArtwork? Artwork {get;private set;}
+        public ViewComponent WithArtwork(SelectionArtwork artwork)
+        {
+            if(Kind!=ComponentKind.Button||PickupDeadline.HasValue)throw new ArgumentException("An ordinary selection is required.");
+            var copy=(ViewComponent)MemberwiseClone();
+            copy.Artwork=artwork??throw new ArgumentNullException(nameof(artwork));return copy;
+        }
         public GuiTemplate? Template { get; }
         public IReadOnlyList<string> Values { get; }=Array.Empty<string>();
         internal ViewComponent(string key,GuiTemplate template,string fallback,string[] values)

@@ -114,10 +114,10 @@ namespace Aura.Gui.Editor
             selected.gameObject.SetActive(false);
             return root.gameObject;
         }
-        static GameObject MakeGrid(GameObject card,bool paired=false)
+        static GameObject MakeGrid(GameObject card,bool paired=false,bool roster=false)
         {
             int height=paired?544:458, width=paired?736:692;
-            var grid=Root(paired?"PortraitGrid":"BookGrid",736,height);
+            var grid=Root(roster?"RosterGrid":paired?"PortraitGrid":"BookGrid",736,height);
             var scroll=grid.gameObject.AddComponent<ScrollRect>();
             scroll.horizontal=false;
             scroll.movementType=ScrollRect.MovementType.Clamped;
@@ -126,7 +126,9 @@ namespace Aura.Gui.Editor
             Fill(viewport,Color.clear).raycastTarget=true;
             viewport.gameObject.AddComponent<RectMask2D>();
             var rows=Box(viewport,"Rows",0,0,width,height);
-            if(paired)
+            if(roster)
+                for(int i=0;i<6;i++)Nested(card,rows,"Cell"+i,6+i%2*344,-6-i/2*152);
+            else if(paired)
                 for(int i=0;i<4;i++)Nested(card,rows,"Cell"+i,8+i%2*366,-7-i/2*269);
             else
                 for(int i=0;i<6;i++)Nested(card,rows,"Cell"+i,7+i%3*230,-8-i/3*228);

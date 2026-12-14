@@ -27,10 +27,16 @@ namespace AuraTools.Presentation
             }
             if (workshop is IWorkshopBlueprintApi) rows.Add(Button("Blueprint", "用完整节点库编辑"));
             var selected = content.Nodes.FirstOrDefault(n => n.Id == selectedNode);
+            string NodeTitle(string id)
+            {
+                var match=content.Nodes.FirstOrDefault(n=>n.Id==id);
+                return match==null?"失效节点":(content.Nodes.IndexOf(match)+1)+"　"+
+                    (match.Kind==WorkNodeKind.Start?TriggerName(match.Trigger):NodeName(match.Kind));
+            }
             foreach (var node in content.Nodes)
             {
-                string outgoing = string.Join("、", content.Edges.Where(e => e.From == node.Id).Select(e => e.To));
-                rows.Add(Button("Select/" + node.Id, node.Id + "　" + (node.Kind == WorkNodeKind.Start ? TriggerName(node.Trigger) : NodeName(node.Kind)) + (outgoing.Length == 0 ? "" : "　→　" + outgoing),
+                string outgoing = string.Join("、", content.Edges.Where(e => e.From == node.Id).Select(e => NodeTitle(e.To)));
+                rows.Add(Button("Select/" + node.Id, NodeTitle(node.Id) + (outgoing.Length == 0 ? "" : "　→　" + outgoing),
                     node.Id != selectedNode));
             }
             rows.Add(Row("Entries", Enum.GetValues(typeof(WorkTrigger)).Cast<WorkTrigger>().Select(t =>
@@ -50,17 +56,28 @@ namespace AuraTools.Presentation
                         Button("Selected", "选定单位", selected.Target != SimulationTarget.Selected),
                         Button("RandomEnemy", "随机敌人", selected.Target != SimulationTarget.RandomEnemy)));
                 }
-                rows.Add(Input("LinkTo", linkTo, "next 连到节点 ID"));
-                rows.Add(Row("Links", Button("Connect", "连接到 in"), Button("Disconnect", "断开 next"),
-                    Button("DeleteNode", "删除节点")));
+                rows.Add(Label("ToTitle","连接到"));
+                for(int i=0;i<content.Nodes.Count;i++)
+                {
+                    var candidate=content.Nodes[i];
+                    if(candidate.Id!=selected.Id)rows.Add(Aura.Core.Api.GUI.GuiControls.Choice("Wire/"+i,
+                        NodeTitle(candidate.Id),linkTo==candidate.Id));
+                }
+                rows.Add(Row("Links",Button("Connect","连接",linkTo.Length>0),Button("Disconnect","断开"),
+                    Aura.Core.Api.GUI.GuiControls.Danger("DeleteNode","删除节点")));
             }
             DrawPreview(rows);
         }
         private void DrawPreview(List<ViewComponent> rows)
         {
             var content = draft!.Content;
-            rows.Add(Input("PreviewTarget", previewTarget, "试算目标 ID"));
-            rows.Add(Input("KnownRandom", knownTargets, "已知随机目标 ID，依次用逗号隔开"));
+            string Subject(string id)=>previewUnits.FirstOrDefault(u=>u.InstanceId==id)?.Name??(id switch
+                {"target"=>"练习敌人","ally"=>"练习伙伴",""=>"未选择",_=>"目标已变化"});
+            rows.Add(Label("PreviewTarget","试算目标　"+Subject(previewTarget)));
+            string sequence=string.Join(" → ",knownTargets.Split(new[]{','},StringSplitOptions.RemoveEmptyEntries).Select(Subject));
+            rows.Add(Label("KnownRandom","随机目标顺序　"+(sequence.Length==0?"未指定":sequence)));
+            rows.Add(Row("ResetTargets",Button("ClearTarget","取消目标",previewTarget.Length>0),
+                Button("SampleRandom","加入练习敌人"),Button("ClearRandom","清空顺序",knownTargets.Length>0)));
             rows.Add(Row("TargetSource", Button("SampleEnemy", "练习敌人"), Button("SampleAlly", "练习伙伴"), Button("LoadTargets", "读取本场目标")));
             for (int i = 0; i < previewUnits.Count; i++)
                 rows.Add(Row("Target." + i, Button("Pick/" + i, "选定 " + previewUnits[i].Name),
@@ -104,8 +121,9 @@ namespace AuraTools.Presentation
                 if (selected != null) c.Edges.Add(new WorkEdge { From = selected.Id, To = node.Id });
                 c.Nodes.Add(node); selectedNode = node.Id; linkTo = old?.To ?? ""; return Edited();
             }
-            if (key == "PreviewTarget") { previewTarget = value.Trim(); return Refresh(); }
-            if (key == "KnownRandom") { knownTargets = value.Trim(); return Refresh(); }
+            if(key=="ClearTarget"){previewTarget="";return Refresh();}
+            if(key=="ClearRandom"){knownTargets="";return Refresh();}
+            if(key=="SampleRandom"){knownTargets+=(knownTargets.Length==0?"":",")+"target";return Refresh();}
             if (key == "SampleEnemy" || key == "SampleAlly") { previewTarget = key == "SampleEnemy" ? "target" : "ally"; return Refresh(); }
             if (Index(key, "Pick/", previewUnits.Count, out int pick)) { previewTarget = previewUnits[pick].InstanceId; return Refresh(); }
             if (Index(key, "Random/", previewUnits.Count, out int random))
@@ -137,13 +155,13 @@ namespace AuraTools.Presentation
                     graph.PreviewTrigger(draft, previewTrigger, snapshot, target, randomInputs) :
                     workshop.PreviewCard(draft, snapshot, target, randomInputs);
                 if (!step.IsSuccess) return Fault(step.Error);
-                if (step.Value.FirstGap != null) return Message("未覆盖的步骤 " + step.Value.FirstGap.Operation + "　" + step.Value.FirstGap.Reason);
+                if (step.Value.FirstGap != null) return Message("试算在此停止　" + step.Value.FirstGap.Reason);
                 var changes = step.Value.Changes.Where(d => d.Field == "Health" || d.Field == "Power" || d.Field == "Shield")
-                    .Select(d => d.ObjectId + "　" + (d.Field == "Health" ? "生命" : d.Field == "Power" ? "能量" : "护盾") + " " + d.Before + " → " + d.After);
+                    .Select(d => (step.Value.Snapshot.Units.FirstOrDefault(u=>u.InstanceId==d.ObjectId)?.Name??snapshot?.Units.FirstOrDefault(u=>u.InstanceId==d.ObjectId)?.Name??"战局") + "　" + (d.Field == "Health" ? "生命" : d.Field == "Power" ? "能量" : "护盾") + " " + d.Before + " → " + d.After);
                 return Message(TriggerName(previewTrigger) + "隔离试算　" + string.Join("，", changes));
             }
             if (selected == null) return Message("请先选择效果节点。");
-            if (key == "LinkTo") { linkTo = value.Trim(); return Refresh(); }
+            if(Index(key,"Wire/",c.Nodes.Count,out int nextNode)){linkTo=c.Nodes[nextNode].Id;return Refresh();}
             switch (key)
             {
                 case "Amount":

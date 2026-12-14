@@ -11,6 +11,30 @@ namespace Aura.Core.Presentation;
 
 internal sealed partial class UnityViewHost
 {
+    private static bool UsesPanelControls(ViewHost.Instance? binding)=>
+        binding?.Root.Resource==GuiControls.WorkspaceLayout||
+        binding?.View.Definition.Mount.Surface==ViewSurface.FloatingDetail||
+        binding?.View.Definition.WindowKind==GuiWindowKind.MapWindow;
+
+    // Applied on both initial mount and keyed replacement. Width is allocated before TMP measures wrapped heights.
+    private static void SizePanelChild(ViewComponent parent,GameObject item,ViewComponent child,int index)
+    {
+        if(IsSettingsRow(parent)){SizeSettingsCell(item,child,index);return;}
+        bool cell=parent.Kind==ComponentKind.Row&&parent.Resource==GuiControls.TableLayout;
+        if(!cell&&(parent.Kind!=ComponentKind.Column||parent.Resource!=GuiControls.WorkspaceLayout))return;
+        if(!item.TryGetComponent<LayoutElement>(out var size))size=item.AddComponent<LayoutElement>();
+        size.layoutPriority=Math.Max(size.layoutPriority,4);
+        if(cell)
+        {
+            size.minWidth=size.preferredWidth=0;
+            size.flexibleWidth=1;
+        }
+        else
+        {
+            size.flexibleHeight=index==1?1:0;
+            if(index==1&&child.Kind==ComponentKind.SplitColumns)size.minHeight=size.preferredHeight=48;
+        }
+    }
     private Transform? SettingsArt(string path)=>nativeSlots.SettingsSession.Template(path);
     private const string NativeCheck="Screen Setting/Back/窗口设置/togglegroup/窗口/Check";
     private const string NativeSlider="Volume Setting/Back/音乐音量/slider/";
@@ -190,7 +214,7 @@ internal sealed partial class UnityViewHost
         var obj=widget.Object;
         var binding=widget.Binding;
         var key=(binding.View.Id,binding.Context.Scope);
-        var tree=mounted[key];
+        var tree=mounted[key];tree.Illustrated=true;
         var picture=Node("Portrait",obj.transform);Stretch(picture);
         var image=picture.AddComponent<Image>();image.raycastTarget=false;image.preserveAspect=true;image.enabled=false;
         if(node.Appearance==null){Text(obj,node.Text,theme,true);return;}

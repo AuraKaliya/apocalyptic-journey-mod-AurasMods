@@ -77,7 +77,7 @@ internal sealed partial class WitchArchive
         var book=new ArchiveBook("spiritarchive.bundle",
             "Assets/Terrias/GUI/LibraryBook/Prefabs/Characters/CharacterArchive.prefab",
             new[]{"Profiles","Skills","Story"},order:1).WithPages(nav=>new Pages(this,nav),BookActions.OperationPrefab);
-        return archives.Value.Register(new LibraryArchive("Characters","角色档案","搜索角色",
+        return archives.Value.Register(new LibraryArchive("Characters","魔女档案","搜索魔女",
             new[]{"全部角色","双主动","双被动"},new[]{"默认顺序","按名称","按称号"},Open,book));
     }
 

@@ -39,7 +39,7 @@ internal static class SpiritArchive
             {
                 var read=collection.Value is ICompanionProfileIndexApi profiles?profiles.ReadProfiles(Collection,"Terrias/SpiritForm"):collection.Value.ReadIndex(Collection);
                 if(!read.IsSuccess)return Result<ArchiveQuery>.Failure(read.Error);
-                var rows=read.Value.Select(c=>new ArchiveLine(c.Id,c.Name,c.Name+"  "+Level(c.Level)+(c.Locked?" · 锁":""),c.Variant,c.DefaultSlot,null,
+                var rows=read.Value.Select(c=>new ArchiveLine(c.Id,c.Name,c.Name+"  "+Level(c.Level)+(c.Rank.HasValue?"  "+c.Rank+"★":"")+(c.DefaultSlot.HasValue?"  编队":"")+(c.Locked?" · 锁":""),c.Variant,c.DefaultSlot,null,
                     ()=>Profile(c,dev,pieces)).WithAppearance(
                         new CharacterAppearance(c.Species,ResourceUse.SpiritAvatar,form:c.Variant,animation:c.Animation),
                         new CharacterAppearance(c.Species,ResourceUse.SpiritPortrait,AppearanceMotion.Frames,c.Variant,c.Animation))

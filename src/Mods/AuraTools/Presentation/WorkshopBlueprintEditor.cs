@@ -36,6 +36,13 @@ internal sealed partial class WorkshopPanel
         if (!read.IsSuccess) { rows.Add(Label("BlueprintError", read.Error.Message)); return; }
         var catalog = read.Value.ToDictionary(d => d.TypeId, StringComparer.Ordinal);
         DrawDiagram(rows, graph, catalog);
+        string DisplayNode(string id,string? port=null)
+        {
+            var node=graph.Nodes.FirstOrDefault(n=>n.Id==id);
+            if(node==null||!catalog.TryGetValue(node.TypeId,out var model))return "节点不可用";
+            string title=(graph.Nodes.IndexOf(node)+1)+"　"+model.Title;
+            return port==null?title:title+" · "+(model.Ports.FirstOrDefault(p=>p.Id==port)?.Label??"失效端口");
+        }
         var palette = read.Value.Where(d => (d.Title + " " + d.TypeId + " " + d.Category).IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0).ToArray();
         rows.Add(Row("GraphTools", Button("B/Undo", "撤销", editing?.CanUndo ?? graphUndo.Count > 0), Button("B/Redo", "重做", editing?.CanRedo ?? graphRedo.Count > 0),
             Button("B/Targeted", graph.Targeted ? "使用时选择目标" : "使用时无需目标")));
@@ -51,13 +58,13 @@ internal sealed partial class WorkshopPanel
         nodePage = ClampPage(nodePage, graph.Nodes.Count);
         for (int i = nodePage * PageSize; i < Math.Min(graph.Nodes.Count, (nodePage + 1) * PageSize); i++)
         {
-            var node = graph.Nodes[i]; catalog.TryGetValue(node.TypeId, out var def);
-            rows.Add(Button("B/Node/" + node.Id, node.Id + "　" + (def?.Title ?? node.TypeId), node.Id != selectedNode));
+            var node = graph.Nodes[i];
+            rows.Add(Button("B/Node/" + node.Id, DisplayNode(node.Id), node.Id != selectedNode));
         }
         rows.Add(Pager("Nodes", nodePage, graph.Nodes.Count));
         var current = graph.Nodes.FirstOrDefault(n => n.Id == selectedNode);
         if (current == null || !catalog.TryGetValue(current.TypeId, out var spec)) return;
-        rows.Add(Label("NodeDescription", current.Id + "　" + spec.Title + "　" + spec.Description));
+        rows.Add(Label("NodeDescription", DisplayNode(current.Id) + "　" + spec.Description));
         if (spec.DefaultActors.Count > 0)
             rows.Add(Row("DefaultObject", spec.DefaultActors.Select(a => Button("B/Actor/" + a, ActorLabel(a), current.Actor != a)).ToArray()));
         if (spec.RequiresStatus) rows.Add(Input("B/Status", current.StatusId, "已发布的原生状态 ID"));
@@ -75,13 +82,13 @@ internal sealed partial class WorkshopPanel
         {
             if (port.Output)
             {
-                string ends = string.Join("、", graph.Edges.Where(e => e.From == current.Id && e.Output == port.Id).Select(e => e.To + "." + e.Input));
+                string ends = string.Join("、", graph.Edges.Where(e => e.From == current.Id && e.Output == port.Id).Select(e => DisplayNode(e.To,e.Input)));
                 rows.Add(Button("B/From/" + port.Id, port.Label + (ends.Length > 0 ? " → " + ends : "　选择出口"), fromNode != current.Id || chosenOutput != port.Id));
             }
             else
             {
                 var edge = graph.Edges.FirstOrDefault(e => e.To == current.Id && e.Input == port.Id);
-                string previous = edge == null ? (port.Required ? "（必接）" : "") : " ← " + edge.From + "." + edge.Output;
+                string previous = edge == null ? (port.Required ? "（必接）" : "") : " ← " + DisplayNode(edge.From,edge.Output);
                 var from = graph.Nodes.FirstOrDefault(n => n.Id == fromNode);
                 bool matches = from != null && from.Id != current.Id && catalog.TryGetValue(from.TypeId, out var source) &&
                     source.Ports.Any(p => p.Output && p.Id == chosenOutput && p.Kind == port.Kind);
@@ -89,7 +96,7 @@ internal sealed partial class WorkshopPanel
                     Button("B/Detach/" + port.Id, "断开", edge != null)));
             }
         }
-        if (fromNode.Length > 0) rows.Add(Label("WireOrigin", "待连接出口　" + fromNode + "." + chosenOutput));
+        if (fromNode.Length > 0) rows.Add(Label("WireOrigin", "待连接出口　" + DisplayNode(fromNode,chosenOutput)));
         rows.Add(Button("B/Delete", "删除此节点与相连边"));
     }
 

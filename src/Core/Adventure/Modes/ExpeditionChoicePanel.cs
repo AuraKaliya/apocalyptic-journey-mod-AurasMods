@@ -50,51 +50,122 @@ namespace Aura.Core.Adventure.Modes
         {
             buttons.Clear();
             if(!visible.Equals(c.Scope)||choices.HasPendingInput)return Hidden();
-            var all=Current();var rows=new List<ViewComponent>();
-            void Label(string t)=>rows.Add(new ViewComponent("L"+rows.Count,ComponentKind.Text,t));
-            void Button(string id,string title,Action click){buttons[id]=click;rows.Add(new ViewComponent(id,ComponentKind.Button,title));}
+            ViewComponent Button(string id,string title,Action click,bool enabled=true,GuiActionRole role=GuiActionRole.Standard,bool selected=false)
+            {
+                if(enabled)buttons[id]=click;
+                return role switch
+                {
+                    GuiActionRole.Primary=>GuiControls.Primary(id,title,enabled),
+                    GuiActionRole.Danger=>GuiControls.Danger(id,title,enabled),
+                    GuiActionRole.Choice=>GuiControls.Choice(id,title,selected,enabled),
+                    _=>GuiControls.Action(id,title,enabled)
+                };
+            }
+            var all=Current();
             var d=all.FirstOrDefault(a=>a.Id==order)??all.FirstOrDefault();
-            if(d==null)Label("本层的在途项目均已处理。");
+            var headerNodes=new List<ViewComponent>();
+            var footerNodes=new List<ViewComponent>{Button("Close","收起",()=>{visible=null;message="";})};
+            ViewComponent body;
+            if(d==null)
+            {
+                headerNodes.Add(GuiControls.Heading("Title","压力与个人奖励"));
+                if(message.Length!=0)headerNodes.Add(GuiControls.Label("Notice",message));
+                body=GuiControls.List("Body",new[]{GuiControls.Label("Empty","本层的在途项目均已处理。")});
+            }
             else
             {
                 if(order!=d.Id){order=d.Id;target=message="";page=0;}
-                foreach(var other in all.Where(x=>x.Id!=d.Id))
-                    Button("Tab"+rows.Count,(other.Hazard?"队伍震荡":"个人里程碑")+" · 第"+other.Floor+"层",()=>{order=other.Id;target=message="";page=0;});
-                Label(d.Hazard?"第 "+d.Floor+" 层 · 队伍震荡":"第 "+d.Floor+" 层 · "+d.Owner+" 的个人里程碑");
+                string scopeTag=d.Hazard?"队伍":"个人";
+                string actorTag=d.Hazard?(world.IsRemote?"房主":"房主 / 本人"):(d.Owner==world.LocalMember?"本人":"所属成员");
+                headerNodes.Add(GuiControls.Heading("Title","第 "+d.Floor+" 层 · "+(d.Hazard?"队伍震荡":"个人里程碑")));
+                headerNodes.Add(GuiControls.Label("Authority","归属："+scopeTag+"　·　操作方："+actorTag));
+                if(message.Length!=0)headerNodes.Add(GuiControls.Label("Notice",message));
+
+                var tabRows=new List<ViewComponent>();
+                for(int idx=0;idx<all.Length;idx++)
+                {
+                    var other=all[idx];
+                    string itemScope=other.Hazard?"队伍震荡":"个人里程碑";
+                    string itemActor=other.Hazard?(world.IsRemote?"房主":"房主/本人"):(other.Owner==world.LocalMember?"本人":"成员");
+                    string itemStatus=other.Accepted?"已受理":other.AwaitingPackOffer?"核对卡包":other.Picks.Count+"/"+other.Required;
+                    tabRows.Add(Button("Tab/"+idx,"第 "+other.Floor+" 层 · "+itemScope+" · "+itemActor+"（"+itemStatus+"）",
+                        ()=>{order=other.Id;target=message="";page=0;},role:GuiActionRole.Choice,selected:other.Id==d.Id));
+                }
+                var leftPane=new ViewComponent("DecisionsPane",ComponentKind.Column,children:new[]{
+                    GuiControls.Section("DecisionsTitle","本层项目（"+all.Length+"）"),
+                    GuiControls.List("DecisionsList",tabRows)});
+
+                var detailRows=new List<ViewComponent>();
                 bool mayPick=!d.Accepted&&(d.Hazard?!world.IsRemote:d.Owner==world.LocalMember);
-                if(d.Accepted)Label("已受理　"+string.Join("、",d.Picks.Select(id=>d.Pool.Single(o=>o.Id==id).Title))+"　正在核对原角色与原物。");
-                else if(d.AwaitingPackOffer)Label("正在核对本人启用的卡包。");
+                if(d.Accepted)
+                {
+                    detailRows.Add(GuiControls.Label("Accepted","已受理　"+string.Join("、",d.Picks.Select(id=>d.Pool.Single(o=>o.Id==id).Title))+"　正在发放。"));
+                }
+                else if(d.AwaitingPackOffer)
+                {
+                    detailRows.Add(GuiControls.Label("AwaitingPack","正在核对本人启用的卡包。"));
+                }
                 else
                 {
-                    Label((mayPick?"已选 ":"等待房主选择　")+d.Picks.Count+" / "+d.Required);
+                    detailRows.Add(GuiControls.Label("Progress",(mayPick?"已选 ":"等待房主选择　")+d.Picks.Count+" / "+d.Required));
+                    if(!d.Hazard&&RoleTable.Instance==null)
+                        detailRows.Add(GuiControls.Label("RoleMissing","原生角色资料尚未就绪，暂无法核对目标可用性。"));
                     for(int i=0;i<d.Offers.Length;i++)
                     {
                         int at=i;string option=d.Offers[i];var item=d.Pool.Single(p=>p.Id==option);
-                        string title=(d.Picks.Contains(option)?"✓ ":"")+item.Title;
-                        if(!mayPick){Label(title);continue;}
-                        if(!d.Hazard&&RoleTable.Instance!=null&&!ExpeditionGrant.Available(item,RoleTable.Instance,true))Label(title+"　当前没有可用目标");
-                        else Button("Pick"+i,title,()=>{Submit(d,"pick",at,"");page=0;target="";});
-                        if(!d.Refreshed[i])Button("Refresh"+i,"刷新这一项（剩余 1 次）",()=>{Submit(d,"refresh",at,"");target="";});
+                        bool picked=d.Picks.Contains(option);
+                        bool unavailable=!d.Hazard&&RoleTable.Instance!=null&&!ExpeditionGrant.Available(item,RoleTable.Instance,true);
+                        string title=item.Title+(unavailable?"（当前没有可用目标）":"");
+                        var pickButton=Button("Pick/"+i,title,()=>{Submit(d,"pick",at,"");page=0;target="";},
+                            enabled:mayPick&&(picked||!unavailable),role:GuiActionRole.Choice,selected:picked);
+                        var refreshButton=Button("Refresh/"+i,d.Refreshed[i]?"已刷新":"刷新（剩余 1 次）",
+                            ()=>{Submit(d,"refresh",at,"");target="";},enabled:mayPick&&!d.Refreshed[i]);
+                        detailRows.Add(GuiControls.Row("OfferRow/"+i,pickButton,refreshButton));
                     }
+                    bool canConfirm=false;
                     if(mayPick&&d.Picks.Count==d.Required)
                     {
-                        var choice=d.Pool.SingleOrDefault(p=>!d.Hazard&&d.Picks.Contains(p.Id));
-                        var targets=choice==null||RoleTable.Instance==null?Array.Empty<(string Id,string Name)>():ExpeditionGrant.Targets(choice,RoleTable.Instance,true).ToArray();
-                        if(targets.Length>0)
+                        // Only one personal milestone can have a secondary target. Party hazards can have several picks.
+                        var choice=!d.Hazard&&d.Picks.Count==1?d.Pool.FirstOrDefault(p=>p.Id==d.Picks[0]):null;
+                        bool needsTarget=choice!=null&&choice.Terms.Any(s=>s.Kind is Aura.Core.Api.Adventure.Modes.ExpeditionEffect.ChooseRelic or Aura.Core.Api.Adventure.Modes.ExpeditionEffect.RemoveCardTag or Aura.Core.Api.Adventure.Modes.ExpeditionEffect.EnchantCard);
+                        bool pickAvailable=d.Hazard||choice!=null&&RoleTable.Instance!=null&&ExpeditionGrant.Available(choice,RoleTable.Instance,true);
+                        if(!pickAvailable)
+                            detailRows.Add(GuiControls.Label("InvalidPick","当前所选项目已失去可用条件，请改选或刷新候选。"));
+                        var targets=choice==null||RoleTable.Instance==null?Array.Empty<(string Id,string Name,string Definition)>():ExpeditionGrant.Targets(choice,RoleTable.Instance,true).ToArray();
+                        if(needsTarget&&RoleTable.Instance==null)
+                            detailRows.Add(GuiControls.Label("TargetMissingRole","原生角色资料缺失，暂无法选择目标。"));
+                        else if(needsTarget&&targets.Length==0)
+                            detailRows.Add(GuiControls.Label("TargetEmpty","当前没有可用目标，请改选或刷新候选。"));
+                        else if(targets.Length>0)
                         {
+                            detailRows.Add(GuiControls.Section("TargetHeader","二级目标选择"+(targets.Any(t=>t.Id==target)?"（已选）":"（请选择一项）")));
                             page=Math.Min(page,(targets.Length-1)/8);
+                            int tIndex=0;
                             foreach(var item in targets.Skip(page*8).Take(8))
-                                Button("Target"+rows.Count,(target==item.Id?"✓ ":"")+item.Name,()=>target=item.Id);
-                            if(page>0)Button("Prev","上一页",()=>page--);
-                            if((page+1)*8<targets.Length)Button("Next","下一页",()=>page++);
+                            {
+                                var pick=Button("Target/"+(tIndex++),item.Name,()=>target=item.Id,role:GuiActionRole.Choice,selected:target==item.Id);
+                                var type=choice!.Terms.Any(t=>t.Kind==Api.Adventure.Modes.ExpeditionEffect.ChooseRelic)?Api.Content.ContentKind.Relic:Api.Content.ContentKind.Card;
+                                detailRows.Add(string.IsNullOrWhiteSpace(item.Definition)?pick:pick.WithArtwork(new SelectionArtwork(type,item.Definition)));
+                            }
+                            if(targets.Length>8)
+                                detailRows.Add(GuiControls.Row("TargetPages",
+                                    Button("Prev","上一页",()=>page--,enabled:page>0),
+                                    GuiControls.Label("TargetPageInfo",(page+1)+" / "+((targets.Length-1)/8+1)),
+                                    Button("Next","下一页",()=>page++,enabled:(page+1)*8<targets.Length)));
                         }
-                        if(targets.Length==0||targets.Any(t=>t.Id==target))Button("Confirm","确认本次选择",()=>Submit(d,"confirm",-1,target));
+                        canConfirm=pickAvailable&&(!needsTarget?targets.Length==0||targets.Any(t=>t.Id==target):RoleTable.Instance!=null&&targets.Any(t=>t.Id==target));
                     }
+                    footerNodes.Add(Button("Confirm",mayPick?"确认本次选择":"等待房主选择",()=>Submit(d,"confirm",-1,target),
+                        enabled:canConfirm,role:GuiActionRole.Primary));
                 }
+                var rightPane=new ViewComponent("DetailPane",ComponentKind.Column,children:new[]{
+                    GuiControls.Section("DetailTitle",d.Hazard?"队伍震荡（"+scopeTag+" · "+actorTag+"）":"个人里程碑（"+scopeTag+" · "+actorTag+"）"),
+                    GuiControls.List("DetailList",detailRows)});
+                body=GuiControls.SplitColumns("Split",leftPane,rightPane);
             }
-            if(message.Length!=0)Label(message);
-            Button("Close","收起",()=>{visible=null;message="";});
-            return new ViewComponent("Contents",ComponentKind.Scroll,children:rows);
+            var header=new ViewComponent("Header",ComponentKind.Column,children:headerNodes);
+            var footer=GuiControls.Row("Footer",footerNodes.ToArray());
+            return GuiControls.Workspace("Expedition",header,body,footer);
         }
         private void Submit(ExpeditionDecision d,string action,int slot,string targetId)
         {

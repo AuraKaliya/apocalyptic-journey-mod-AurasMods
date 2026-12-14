@@ -92,6 +92,13 @@ internal static class WorkshopChecks
             draft.Content.Art!.Frames[0].Rgba[0] = 190;
             var next = Take(author.Api.SaveDraft(draft));
             var conflict = author.Api.SaveDraft(draft);
+            Check(Take(author.Api.ListDrafts(WorkKind.Card)).Single(s=>s.LocalId=="alpha").Name==next.Content.Name,
+                "草稿改名和索引同时生效，过期写入不能改回旧标题");
+            var sameTitle=Take(author.Api.OpenDraft(WorkKind.Card,"otherTitle",true));
+            sameTitle.Content.Name=next.Content.Name;
+            Take(author.Api.SaveDraft(sameTitle));
+            Check(Take(author.Api.ListDrafts(WorkKind.Card)).Where(s=>s.Name==next.Content.Name)
+                .Select(s=>s.LocalId).SequenceEqual(new[]{"alpha","otherTitle"}),"同名草稿保持独立身份和稳定次序");
             Check(!conflict.IsSuccess && Take(author.Api.OpenDraft(WorkKind.Card, "alpha")).Content.Name == next.Content.Name,
                 "过期修订写入失败且保留新稿");
             var tx = Take(author.Operations.BeginOperation(new OperationRequest(author.Runtime, "stage", author.Author, "Publish"))).Transaction!;

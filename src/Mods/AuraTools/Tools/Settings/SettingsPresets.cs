@@ -141,7 +141,7 @@ internal sealed partial class SettingsPanel
             if(selected&&presetFocus.Length==0)presetFocus=key;
         }
         if(presetFocus=="ResumePreview"&&(previewPlan==null||retiredPreview))presetFocus="";
-        if(presetFocus.Length==0)presetFocus="PresetActions";
+        if(presetFocus.Length==0||presetFocus=="PresetActions")presetFocus="LibraryHeader";
     }
 
     private string UnreadableReason(string reason)

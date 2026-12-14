@@ -29,8 +29,9 @@ internal sealed class FloatingToolbar : MonoBehaviour
     private GuiCatalog.Item? showing,hinted;
     private readonly Dictionary<GuiCatalog.Item,(string Icon,string Caption)> appearance=new();
     private long iconRevision=-1;
-    private bool expanded,right;
+    private bool expanded,right,wide;
     private float height=.52f;
+    internal Action? DetailLayoutChanged;
     internal ViewSurface Host=>((GuiFloatingButtonSpec)launcher.Entry).Host;
     internal Transform? Detail=>showing!=null?detail:null;
     internal bool Matches(GuiCatalog.Route route)=>launcher.Item==route.Item&&launcher.Context.Scope.Equals(route.Context.Scope);
@@ -119,8 +120,10 @@ internal sealed class FloatingToolbar : MonoBehaviour
     {
         bool active=catalog.Expanded?.Item==launcher.Item;
         if(active&&!tools.Any()){catalog.CollapseFloating();active=false;}
-        var next=active?catalog.Detail?.Item:null;
-        if(next!=null&&(!tools.Any(t=>t.Item==next)||!catalog.CanSubmitDetail())){catalog.CloseFloatingDetail();next=null;}
+        var nextRoute=active?catalog.Detail:null;
+        var next=nextRoute?.Item;
+        if(next!=null&&(!tools.Any(t=>t.Item==next)||!catalog.CanSubmitDetail())){catalog.CloseFloatingDetail();next=null;nextRoute=null;}
+        bool nextWide=nextRoute?.Entry.WideDetail==true;
         bool rebuild=buttons.Count!=tools.Length||buttons.Where((b,i)=>b.Route.Item!=tools[i].Item).Any();
         var launcherState=catalog.State(launcher);
         if(iconRevision!=resources||!appearance.TryGetValue(launcher.Item,out var priorLauncher)||priorLauncher!=(launcherState.Icon,launcherState.Caption))
@@ -158,25 +161,38 @@ internal sealed class FloatingToolbar : MonoBehaviour
         }
         iconRevision=resources;
         EntryBadge.Set(main.transform,active?0:pending,true);
-        expanded=active;showing=next;rail.gameObject.SetActive(active);detail.gameObject.SetActive(next!=null);
-        if(rebuild||was!=active||prior!=next)Layout();
+        bool wasWide=wide;
+        expanded=active;showing=next;wide=nextWide;rail.gameObject.SetActive(active);detail.gameObject.SetActive(next!=null);
+        if(rebuild||was!=active||prior!=next||wasWide!=nextWide)Layout();
         if(was&&!active)main.Select();
         else if(active&&(!was||prior!=null&&next==null))
-            (buttons.FirstOrDefault(p=>p.Route.Item==prior).Button??buttons.FirstOrDefault().Button)?.Select();
+            (buttons.FirstOrDefault(p=>p.Route.Item==prior).Button??buttons.FirstOrDefault(p=>p.Button.interactable).Button??buttons.FirstOrDefault().Button)?.Select();
         else if(active&&selectedKey!=null&&buttons.Count!=0)
             (buttons.FirstOrDefault(pair=>pair.Route.Key==selectedKey).Button??buttons[Math.Min(selectedIndex,buttons.Count-1)].Button).Select();
         if(!active&&was)tip.gameObject.SetActive(false);
     }
-    private void OnRectTransformDimensionsChange(){if(tip!=null)Layout();}
+    private void OnRectTransformDimensionsChange()
+    {
+        if(tip==null)return;
+        Layout();
+        if(showing!=null&&detail.gameObject.activeInHierarchy)DetailLayoutChanged?.Invoke();
+    }
     private void Layout()
     {
         float w=host.rect.width,h=host.rect.height;if(w<=0||h<=0)return;
         float size=Mathf.Min(78,w*.14f,h*.15f),step=Mathf.Min(56,size);
-        float x=right?w-12-size:12,y=Mathf.Clamp(h*height-size/2,h*.13f,Mathf.Max(h*.13f,h*.87f-size));
-        Size((RectTransform)main.transform,x,y,size,size);
+        float x=right?w-12-size:12;
+        float minY=h*.13f,maxY=Mathf.Max(minY,h*.87f-size);
+        float y=Mathf.Clamp(h*height-size/2,minY,maxY);
+        bool wideLayout=wide&&catalog.Detail!=null;
+        float topEdge=Host==ViewSurface.Map?h*.88f:h*.96f,bottomEdge=h*.12f;
+        float aboveWide=topEdge-(minY+size+8),belowWide=maxY-8-bottomEdge;
+        bool wideAbove=Host==ViewSurface.Map||!(height>.5f&&(belowWide>=640f||belowWide>aboveWide));
+        float barY=wideLayout?(wideAbove?minY:maxY):y;
+        Size((RectTransform)main.transform,x,barY,size,size);
         float width=Mathf.Min(8+buttons.Count*step,Mathf.Max(step,w-size-36));
         float rx=right?x-width-6:x+size+6;
-        Size(rail,rx,y+(size-step)/2,width,step);
+        Size(rail,rx,barY+(size-step)/2,width,step);
         content.anchorMin=content.anchorMax=content.pivot=new Vector2(0,.5f);
         content.sizeDelta=new Vector2(buttons.Count*step,step-4);
         for(int i=0;i<buttons.Count;i++)
@@ -190,17 +206,37 @@ internal sealed class FloatingToolbar : MonoBehaviour
         var mainNav=new Navigation{mode=Navigation.Mode.Automatic};
         if(expanded&&buttons.Count>0){mainNav.mode=Navigation.Mode.Explicit;if(right)mainNav.selectOnLeft=buttons.Last().Button;else mainNav.selectOnRight=buttons[0].Button;}
         main.navigation=mainNav;
-        float pw=Mathf.Min(700,w-24),above=h*.96f-(y+size+8),below=y-8-h*.12f;
-        float ph=Mathf.Max(20,Mathf.Min(435,Mathf.Max(above,below)));
-        Size(detail,right?w-pw-12:12,above>=below?y+size+8:y-8-ph,pw,ph);
-        Size(tip.rectTransform,Mathf.Clamp(right?x-170:x+size,0,Mathf.Max(0,w-180)),above>=below?y-30:y+size,180,30);
+        bool detailAbove;
+        if(wideLayout)
+        {
+            detailAbove=wideAbove;
+            float marginX=Mathf.Clamp(w*.02f,12f,24f);
+            float pw=Mathf.Max(20,Mathf.Min(1240,w-marginX*2f));
+            float zoneBottom=detailAbove?barY+size+8:bottomEdge;
+            float zoneTop=detailAbove?topEdge:barY-8;
+            float availH=Mathf.Max(20,zoneTop-zoneBottom);
+            float ph=Mathf.Max(20,Mathf.Min(640,availH));
+            float dx=Mathf.Clamp((w-pw)*.5f,0,Mathf.Max(0,w-pw));
+            float dy=zoneBottom+(availH-ph)*.5f;
+            Size(detail,dx,dy,pw,ph);
+        }
+        else
+        {
+            float pw=Mathf.Min(700,w-24),above=h*.96f-(barY+size+8),below=barY-8-h*.12f;
+            float ph=Mathf.Max(20,Mathf.Min(435,Mathf.Max(above,below)));
+            detailAbove=above>=below;
+            Size(detail,right?w-pw-12:12,detailAbove?barY+size+8:barY-8-ph,pw,ph);
+        }
+        float tipY=detailAbove?Mathf.Max(0,barY-30):Mathf.Min(Mathf.Max(0,h-30),barY+size);
+        Size(tip.rectTransform,Mathf.Clamp(right?x-170:x+size,0,Mathf.Max(0,w-180)),tipY,180,30);
     }
     internal Button? ActiveTool=>buttons.FirstOrDefault(b=>b.Route.Item==showing).Button;
     internal bool DetailAbove=>detail.anchoredPosition.y>rail.anchoredPosition.y;
     internal void NavigateTo(Selectable first)
     {
+        bool above=DetailAbove;
         foreach(var pair in buttons)
-        {var nav=pair.Button.navigation;if(DetailAbove)nav.selectOnUp=first;else nav.selectOnDown=first;pair.Button.navigation=nav;}
+        {var nav=pair.Button.navigation;nav.selectOnUp=above?first:null;nav.selectOnDown=above?null:first;pair.Button.navigation=nav;}
     }
     internal void Drag(PointerEventData data,bool finish)
     {

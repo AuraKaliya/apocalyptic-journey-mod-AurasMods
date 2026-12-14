@@ -135,7 +135,7 @@ namespace AuraTools.Presentation
             if(readOnly!=null)return;
             var lease=choices.OpenReadOnly(request);
             if(!lease.IsSuccess)return;
-            readOnly=lease.Value;inspected=request;inspectorQuery="";
+            readOnly=lease.Value;inspected=request;inspectorQuery="";inspectionPage=0;
             var player=scopes.LocalPlayer;
             var observer=scopes.Observe(change=>{
                 if(change.Kind==ScopeChangeKind.Closed&&change.Scope.Equals(request)||!scopes.HasLocalPlayer||!player.Equals(scopes.LocalPlayer))
@@ -198,30 +198,45 @@ namespace AuraTools.Presentation
         private ViewComponent Render(ViewContext ctx)
         {
             if(readOnly==null||!inspected.HasValue)return new ViewComponent("Panel",ComponentKind.Hidden);
-            var rows=new List<ViewComponent>{GuiControls.Heading("Title","来源查询")};
             var items=new List<ViewComponent>();
-            Sources(items,inspected.Value,inspectorQuery);
-            rows.Add(new ViewComponent("Body",ComponentKind.Scroll,children:items));
-            rows.Add(Button("Close","返回选择"));
-            return new ViewComponent("Panel",ComponentKind.Column,children:rows);
+            Sources(items,inspected.Value,inspectorQuery,true);
+            var header=new ViewComponent("Heading",ComponentKind.Column,children:new[]{GuiControls.Heading("Title","来源查询"),items[0]});
+            return GuiControls.Workspace("Panel",header,GuiControls.List("Body",items.Skip(1)),GuiControls.Primary("Close","返回选择"));
         }
-        private void Sources(List<ViewComponent> items,ScopeRef sourceScope,string query)
+        private int sourcePage,inspectionPage;
+        private void Sources(List<ViewComponent> items,ScopeRef sourceScope,string query,bool inspecting=false)
         {
-            items.Add(new ViewComponent("Search",ComponentKind.Input,query,accessibleName:"按名称或原生 ID 查找卡牌"));
+            items.Add(GuiControls.Search("Search",query,"搜索卡牌或素材"));
+            var matches=new List<(string Key,string Name,string Provider)>();
+            if(query.Length>0)
+            {
+                var cards=content.GetCardTable(new ContentQuery(sourceScope,ContentKind.Card,visible:true));
+                if(!cards.IsSuccess)items.Add(Label("CardsError",cards.Error.Message));
+                else foreach(var card in cards.Value.Rows.Where(c=>c.Name.IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0||
+                    (c.NativeId??"").IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0))
+                    matches.Add(("Card/"+card.Id,card.Name,card.Id.Provider.Value=="Game"?"游戏本体":card.Id.Provider.Value));
+            }
             var visible=settings.GetEffectiveSetting("AuraTools/ListPublishedResources",sourceScope);
             if(visible.IsSuccess&&visible.Value.EffectiveJson=="true")
             {
                 var manifest=resources.GetPublishedManifest(sourceScope);
                 if(manifest.IsSuccess)foreach(var entry in manifest.Value.Entries)
-                    items.Add(Label("Resource/"+entry.Identity.Id,entry.Identity.Id+"   "+entry.Identity.Version+"   "+entry.Descriptor.Kind));
+                {
+                    string title=GuiControls.ResourceTitle(entry,language);var id=entry.Identity.Id;
+                    if(query.Length>0&&title.IndexOf(query,StringComparison.OrdinalIgnoreCase)<0&&
+                        id.ToString().IndexOf(query,StringComparison.OrdinalIgnoreCase)<0)continue;
+                    matches.Add(("Resource/"+id,title,id.Provider.Value+" · "+entry.Identity.Version));
+                }
             }
-            if(query.Length==0){items.Add(Label("FindCard","输入卡名或原生 ID 查看卡牌来源。"));return;}
-            var cards=content.GetCardTable(new ContentQuery(sourceScope,ContentKind.Card,visible:true));
-            if(!cards.IsSuccess){items.Add(Label("CardsError",cards.Error.Message));return;}
-            var found=cards.Value.Rows.Where(c=>c.Name.IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0 ||
-                (c.NativeId??"").IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0).ToArray();
-            if(found.Length==0)items.Add(Label("NoCards","没有匹配的可见卡牌。"));
-            foreach(var card in found)items.Add(Label("Card/"+card.Id,card.Name+"   "+card.NativeId+"   "+card.Id.Provider+" · "+card.Source));
+            if(matches.Count==0){items.Add(Label("FindCard",query.Length==0?"输入名称查看卡牌来源。":"没有匹配的内容。"));return;}
+            const int pageSize=14;
+            int count=(matches.Count+pageSize-1)/pageSize;
+            int at=Math.Clamp(inspecting?inspectionPage:sourcePage,0,count-1);
+            if(inspecting)inspectionPage=at;else sourcePage=at;
+            foreach(var item in matches.Skip(at*pageSize).Take(pageSize))
+                items.Add(GuiControls.TableRow(item.Key,Label("Title/"+item.Key,item.Name),Label("From/"+item.Key,item.Provider)));
+            if(count>1)items.Add(GuiControls.TableRow("SourcePages",Button("PrevSource","上页",at>0),
+                Label("SourcePage",(at+1)+" / "+count),Button("NextSource","下页",at+1<count)));
         }
         private Result<Unit> Click(ViewContext ctx,ViewAction action)
         {
@@ -229,7 +244,8 @@ namespace AuraTools.Presentation
             {
                 if(readOnly==null)return Result<Unit>.Failure(CoreErrorCode.ScopeClosed,"来源查询已关闭。");
                 if(action.Key=="Close")CloseInspection();
-                else if(action.Key=="Search")inspectorQuery=action.Value?.Trim()??"";
+                else if(action.Key=="Search"){inspectionPage=0;inspectorQuery=action.Value?.Trim()??"";}
+                else if(action.Key is "PrevSource" or "NextSource")inspectionPage+=action.Key=="PrevSource"?-1:1;
                 else return Result<Unit>.Failure(CoreErrorCode.NotAuthorized,"来源查询只读。");
                 return Refresh();
             }
@@ -244,7 +260,9 @@ namespace AuraTools.Presentation
                 if(target.Length!=1)return Result<Unit>.Failure(CoreErrorCode.ScopeClosed,"该作用域已经结束。");
                 chosenContext=target[0];var bound=BindContext(target[0]);return bound.IsSuccess?Refresh():bound;
             }
-            if(key=="Search"){query=value?.Trim()??"";return Refresh();}
+            if(key=="Search"){sourcePage=0;query=value?.Trim()??"";return Refresh();}
+            if(detailId=="page:sources"&&key is ("PrevSource" or "NextSource"))
+            {sourcePage+=key=="PrevSource"?-1:1;return Refresh();}
             if(readOnly!=null)return Result<Unit>.Failure(CoreErrorCode.NotAuthorized,"当前是只读浏览。");
             if(key.StartsWith("Pick/",StringComparison.Ordinal))
             {

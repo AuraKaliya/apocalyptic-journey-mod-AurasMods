@@ -37,7 +37,7 @@ internal static class Polymorph
         if(t.Definition!=Family)return;
         var choices=t.AvailableForms();
         if(choices.Count==0){t.Notice("当前没有可借用的已解锁角色。");return;}
-        t.Choose("百变 · 选择化身",choices.Select(x=>new ChoiceOption(x.Id,x.Name)).ToArray(),true,(current,id)=>{
+        t.Choose("百变 · 选择化身",choices.Select(x=>new ChoiceOption(x.Id,x.Name==x.Id?"未命名角色":x.Name,new SelectionArtwork(ContentKind.Career,x.Id))).ToArray(),true,(current,id)=>{
             if(current is ICareerFormTurn choice&&!string.IsNullOrEmpty(id)&&choices.Any(x=>x.Id==id))choice.GiveFormCard(Template,id);
         });
     }

@@ -6,11 +6,27 @@ using Aura.Core.Api.Operations;
 
 namespace Aura.Core.Api.Presentation
 {
+    /// <summary>A semantic reference to table artwork, never a file name, address or script instance.</summary>
+    public sealed class SelectionArtwork
+    {
+        public Content.ContentKind Kind {get;}
+        public string Definition {get;}
+        public SelectionArtwork(Content.ContentKind kind,string definition)
+        {
+            if(kind is not (Content.ContentKind.Card or Content.ContentKind.Relic or Content.ContentKind.Blessing or
+                Content.ContentKind.Career or Content.ContentKind.Partner)||string.IsNullOrWhiteSpace(definition))
+                throw new ArgumentException("A supported content definition is required.");
+            Kind=kind;Definition=definition;
+        }
+    }
     public sealed class ChoiceOption
     {
         public string Id { get; }
         public string Label { get; }
-        public ChoiceOption(string id,string label) { Id=id; Label=label; }
+        public SelectionArtwork? Artwork { get; }
+        public bool Current { get; }
+        public ChoiceOption(string id,string label,SelectionArtwork? artwork=null,bool current=false)
+        { Id=id; Label=label;Artwork=artwork;Current=current; }
     }
     public sealed class ChoiceRequest
     {

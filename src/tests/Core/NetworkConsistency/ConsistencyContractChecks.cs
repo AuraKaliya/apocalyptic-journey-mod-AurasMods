@@ -11,6 +11,7 @@ using Aura.Core.Content.Catalog;
 using Aura.Core.Hosting.Modules;
 using Aura.Core.Hosting.Bootstrap;
 using Aura.Core.Networking.Consistency;
+using Aura.Core.Presentation;
 using Aura.Foundation.Storage;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -123,6 +124,14 @@ namespace Aura.Networking.Tests
             link.Drain();
             var plan=Ok(guest.Api.CompareSessionConfiguration(guest.Lobby));
             Check(plan.Room.Received.Count==2 && plan.Unverified.Count==0,"authenticated host and guest manifests");
+            var matrix=RoomComparison.Build(new RoomPackageDetails(plan),new[]{host.Id,guest.Id});
+            RoomComparison.Cell Cell(string key,string member)=>matrix.Rows.Single(row=>row.Key==key).Cells.Single(c=>c.Member==member);
+            Check(Cell("Changed",host.Id).Version=="2" && Cell("Changed",guest.Id).Caption=="不同\n1" &&
+                Cell("Missing",guest.Id).Caption=="缺失" && Cell("Unknown",guest.Id).State=="未核实" &&
+                Cell("BothOff",guest.Id).State=="停用","comparison matrix preserves member versions, missing and unavailable evidence");
+            var waiting=RoomComparison.Build(new RoomPackageDetails(early),new[]{host.Id,guest.Id});
+            Check(waiting.Rows.Count>0&&waiting.Rows.All(row=>row.Cells.All(cell=>cell.State=="未核实")),
+                "no absent manifest is reported as a missing release");
             Check(plan.Packages.Any(d=>d.Id=="Missing" && d.Kind==PackageDifferenceKind.Missing && d.Host?.WorkshopId=="1234") &&
                 plan.Packages.Any(d=>d.Id=="Changed" && d.Kind==PackageDifferenceKind.Version) &&
                 plan.Packages.Any(d=>d.Id=="Changed" && d.Kind==PackageDifferenceKind.Content) &&

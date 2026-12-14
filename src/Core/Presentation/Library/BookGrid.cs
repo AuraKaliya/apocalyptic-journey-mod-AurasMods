@@ -10,7 +10,7 @@ using Object=UnityEngine.Object;
 
 namespace Aura.Core.Presentation.Library;
 
-/// <summary>A two-row viewport with one extra row for smooth scrolling. Only a change of
+/// <summary>A prefab-sized viewport with one extra row for smooth scrolling. Only a change of
 /// visible rows, filter, order or selection can touch card contents.</summary>
 internal sealed class BookGrid
 {
@@ -38,6 +38,7 @@ internal sealed class BookGrid
     private readonly ArchiveSearchBindings bar;
     private readonly GameObject options;
     private readonly ScrollRect scroll;
+    private readonly Button? previousEntry,nextEntry;
     private readonly TMP_Text empty;
     private readonly Card[] cards;
     private readonly int columns,visibleRows;
@@ -87,6 +88,10 @@ internal sealed class BookGrid
         scroll.onValueChanged.AddListener(_=>Draw());
         scroll.transform.Find("Up").GetComponent<Button>().onClick.AddListener(()=>Move(-1));
         scroll.transform.Find("Down").GetComponent<Button>().onClick.AddListener(()=>Move(1));
+        previousEntry=left.Find("PreviousEntry")?.GetComponent<Button>();
+        nextEntry=left.Find("NextEntry")?.GetComponent<Button>();
+        if(previousEntry!=null)previousEntry.onClick.AddListener(()=>Step(-1));
+        if(nextEntry!=null)nextEntry.onClick.AddListener(()=>Step(1));
         bar.Filter.interactable=bar.Sort.interactable=bar.Query.interactable=query!=null;
     }
 
@@ -148,6 +153,8 @@ internal sealed class BookGrid
         bool preserve=entering&&preferred==selection&&selected?.Key==selection;
         float previous=scroll.content.anchoredPosition.y;
         selection=selected?.Key??"";
+        if(previousEntry!=null)previousEntry.interactable=rows.Count>1;
+        if(nextEntry!=null)nextEntry.interactable=rows.Count>1;
         float height=initialHeight+Math.Max(0,(rows.Count+columns-1)/columns-visibleRows)*stride;
         updating=true;
         scroll.StopMovement();
@@ -167,6 +174,20 @@ internal sealed class BookGrid
         selection=row.Key;
         foreach(var card in cards)card.Selected.SetActive(card.Line?.Key==selection);
         changed(row);
+    }
+    private void Step(int direction)
+    {
+        if(updating||MenuOpen||rows.Count<2)return;
+        int index=0;
+        while(index<rows.Count&&rows[index].Key!=selection)index++;
+        if(index==rows.Count)return;
+        int target=(index+direction+rows.Count)%rows.Count;
+        float top=target/columns*stride;
+        float offset=Mathf.Clamp(scroll.content.anchoredPosition.y,top-(visibleRows-1)*stride,top);
+        scroll.StopMovement();
+        scroll.content.anchoredPosition=new Vector2(0,Mathf.Clamp(offset,0,Mathf.Max(0,scroll.content.rect.height-initialHeight)));
+        Draw();
+        Pick(rows[target]);
     }
     private void Move(int direction)
     {

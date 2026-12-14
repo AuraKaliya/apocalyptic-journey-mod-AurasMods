@@ -81,6 +81,10 @@ function Get-ProductionTargets($Paths,$Items) {
     }
     foreach($item in $Items){
         if($item.Name -eq 'unity-resources'){[void]$targets.Add($core)}
+        # Presentation consumers need compiling, even when a service runner has no module argument.
+        if($item.PSObject.Properties['Consumer'] -and $item.Consumer){
+            [void]$targets.Add("src/Mods/$($item.Consumer)/$($item.Consumer).Runtime.csproj")
+        }
         if($item.Module){ [void]$targets.Add("src/Mods/$($item.Module)/$($item.Module).Runtime.csproj") }
     }
     foreach($p in $Paths){

@@ -190,11 +190,20 @@ internal sealed class MapClaims : IDisposable
             string key="Claim."+render+"."+rows.Count;commands[key]=work;
             rows.Add(new ViewComponent(key,ComponentKind.Button,title));
         }
+        string Beneficiary(OwnerRef value)
+        {
+            if(value.Equals(player))return "自己";
+            int index=members.Where(m=>!m.Equals(player)).ToList().IndexOf(value);
+            return index>=0?"队友 "+(index+1):"已离队成员";
+        }
         if(blocked.Length!=0)Label(blocked);
+        if(paid.Count>0)rows.Add(GuiControls.Section("Purchases","待领商品"));
+        int number=0;
         foreach(var order in paid)
         {
             string title=(order.Continuation switch {ShopContinuation.Choose=>"已付款 · 继续选择　",
-                ShopContinuation.ResumeDelivery=>"已选定 · 核对并续发　",_=>"核对付款进度　"})+order.EntryId;
+                ShopContinuation.ResumeDelivery=>"已选定 · 核对并续发　",_=>"核对付款进度　"})+"商品 "+(++number)+"　"+(order.Continuation==ShopContinuation.ReconcilePayment?
+                "标价 "+order.SeenPrice:"实付 "+order.ActualAmount);
             if(blocked.Length!=0){Label(title);continue;}
             Action(title,()=>{
                 var reason=restriction(ctx.Scope,true);
@@ -206,12 +215,12 @@ internal sealed class MapClaims : IDisposable
         }
         if(offered.Count>0)
         {
-            Label("共享库存");
+            rows.Add(GuiControls.Section("Stock","共享库存　"+offered.Sum(s=>s.Items.Count)+" 件"));
             if(!recipient.HasValue)Label("等待确认可领取的玩家。");
             else
             {
                 var target=recipient.Value;
-                if(members.Count>1)Action("受益玩家　"+(target.Equals(player)?"自己":target.Id)+"　切换",()=>{
+                if(members.Count>1)Action("受益玩家　"+Beneficiary(target)+"　切换",()=>{
                     recipient=members[(members.ToList().IndexOf(target)+1)%members.Count];return Result<Unit>.Success(Unit.Value);
                 });
                 foreach(var source in offered)foreach(var item in source.Items)
@@ -224,7 +233,7 @@ internal sealed class MapClaims : IDisposable
         }
         foreach(var request in pending.Values)
         {
-            Label(request.Name+"　"+request.Recipient.Id+"　"+request.Message);
+            Label(request.Name+"　"+Beneficiary(request.Recipient)+"　"+request.Message);
             if(request.Accepted)continue;
             if(request.Ticket!=null)Action("向房主查询原回执",()=>{
                 var read=network.RefreshNetworkResult(request.Ticket);
@@ -242,12 +251,15 @@ internal sealed class MapClaims : IDisposable
         if(message.Length>0)Label(message);
         foreach(var c in claims.Reverse())foreach(var item in c.Items)
         {
-            string status=item.State switch {SharedClaimState.Delivered=>"已到账",SharedClaimState.Rejected=>"已拒绝",
+            if(item.State is SharedClaimState.Delivered or SharedClaimState.Rejected)continue;
+            string status=item.State switch {
                 SharedClaimState.NeedsReconciliation=>"需要对账",SharedClaimState.AwaitingBeneficiary=>"等待受益玩家确认",_=>"等待结算"};
-            Label(status+"　"+item.DefinitionId+"　"+c.Beneficiary.Id+" "+item.Reason);
+            var name=offered.Where(s=>s.Stock==c.Stock).SelectMany(s=>s.Items)
+                .FirstOrDefault(i=>i.DefinitionId==item.DefinitionId)?.Name??"共享物品";
+            Label(name+" · "+Beneficiary(c.Beneficiary)+"　"+status);
         }
         if(rows.Count==0)Label("当前没有待领取内容。");
-        return new ViewComponent("Claims",ComponentKind.Column,children:new[]{
-            new ViewComponent("Rows",ComponentKind.Scroll,children:rows),new ViewComponent("Close",ComponentKind.Button,"关闭")});
+        return GuiControls.Workspace("Claims",GuiControls.Heading("Title","领取"),
+            GuiControls.List("Rows",rows),GuiControls.Action("Close","关闭"));
     }
 }

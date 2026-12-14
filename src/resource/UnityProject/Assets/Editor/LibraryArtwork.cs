@@ -30,6 +30,19 @@ namespace Aura.Gui.Editor
         {
             if (File.Exists(path) && File.ReadAllBytes(path).SequenceEqual(data)) return;
             Directory.CreateDirectory(Path.GetDirectoryName(path));
+            // A preview or diff reader may still hold the previous bundle mapped. Replace the
+            // complete, validated file without truncating bytes underneath existing readers.
+            if(path.EndsWith(".bundle",StringComparison.OrdinalIgnoreCase)&&File.Exists(path))
+            {
+                string next=path+"."+Guid.NewGuid().ToString("N")+".tmp";
+                try
+                {
+                    File.WriteAllBytes(next,data);
+                    File.Replace(next,path,null);
+                }
+                finally { if(File.Exists(next))File.Delete(next); }
+                return;
+            }
             File.WriteAllBytes(path, data);
         }
 

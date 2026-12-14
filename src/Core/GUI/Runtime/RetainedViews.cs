@@ -23,6 +23,7 @@ internal sealed partial class UnityViewHost
         internal Action<bool>? Toggle;
         internal Action<string>? SearchState;
         internal ViewMedia? Media;
+        internal GUI.GuiResourceSet<string,Sprite>? SelectionArt;
         internal Widget(ViewComponent data,ViewHost.Instance binding,GameObject root)
         {Data=data;Binding=binding;Object=root;Content=root.transform;}
     }
@@ -46,7 +47,8 @@ internal sealed partial class UnityViewHost
         return next.Kind switch
         {
             ComponentKind.Row or ComponentKind.Column or ComponentKind.Text or ComponentKind.Search=>old.Resource==next.Resource,
-            ComponentKind.Button=>old.StyledAction==next.StyledAction&&old.ActionRole==next.ActionRole&&old.ControlSize==next.ControlSize&&old.Resource==next.Resource&&old.PickupDeadline==next.PickupDeadline&&(!old.PickupDeadline.HasValue||old.Text==next.Text),
+            ComponentKind.Button=>old.Artwork?.Kind==next.Artwork?.Kind&&old.Artwork?.Definition==next.Artwork?.Definition&&
+                old.StyledAction==next.StyledAction&&old.ActionRole==next.ActionRole&&old.ControlSize==next.ControlSize&&old.Resource==next.Resource&&old.PickupDeadline==next.PickupDeadline&&(!old.PickupDeadline.HasValue||old.Text==next.Text),
             ComponentKind.Prefab=>old.Template?.Registration==next.Template?.Registration&&old.Values.SequenceEqual(next.Values)&&old.Text==next.Text,
             ComponentKind.Image=>old.Resource==next.Resource&&old.Text==next.Text,
             ComponentKind.NativePortrait=>old.Text==next.Text && old.Appearance is {} a && next.Appearance is {} b &&
@@ -79,7 +81,7 @@ internal sealed partial class UnityViewHost
         {
             if(!previous.TryGetValue(node.Key,out var w)||!Compatible(w,node)||w.Object.transform.parent!=parent)
             {
-                var instance=Draw(node,parent,skin,next,_=>{});
+                var instance=Draw(node,parent,skin,next,_=>false);
                 instance.transform.SetSiblingIndex(index);
                 navigationChanged=true;
                 return;
@@ -100,7 +102,7 @@ internal sealed partial class UnityViewHost
                     Api.GUI.GuiActionRole.Primary or Api.GUI.GuiActionRole.Danger or Api.GUI.GuiActionRole.Choice)
                 {
                     var caption=go.GetComponentInChildren<TMP_Text>(true);
-                    if(caption!=null)caption.margin=new Vector4(12,3,node.Waiting?30:12,3);
+                    if(caption!=null)caption.margin=new Vector4(caption.margin.x,3,node.Waiting?30:12,3);
                 }
                 changed++;navigationChanged=true;
             }
@@ -145,7 +147,7 @@ internal sealed partial class UnityViewHost
                 var child=node.Children[i];Visit(child,w.Content,i);
                 if(node.Kind==ComponentKind.SplitColumns)PlaceSplitColumn(tree.Widgets[child.Key].Object,i);
                 else if(node.Kind==ComponentKind.SettingsColumns)PlaceSettingsColumn(tree.Widgets[child.Key].Object,i);
-                else if(IsSettingsRow(node))SizeSettingsCell(tree.Widgets[child.Key].Object,child,i);
+                else SizePanelChild(node,tree.Widgets[child.Key].Object,child,i);
             }
         }
         // Settings actions include a revision in their key. Preserve focus on the same field,

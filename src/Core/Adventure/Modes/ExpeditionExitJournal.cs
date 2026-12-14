@@ -47,16 +47,30 @@ namespace Aura.Core.Adventure.Modes
 
     internal sealed partial class AdventureModeService
     {
+        internal sealed class ExpeditionExitEntry
+        {
+            internal readonly bool Readable;
+            internal readonly string Floor,Member,Status,Steps;
+            internal ExpeditionExitEntry(bool readable,string floor="",string member="",string status="",string steps="")
+            {Readable=readable;Floor=floor;Member=member;Status=status;Steps=steps;}
+        }
         internal string ExpeditionExitDirectory()
         {
             if(!HostAccess.IsProfileReady||!HostAccess.HasLocalPlayer)throw new InvalidOperationException("请先载入原房主的本机资料。");
             return AtomicFileStore.Resolve(FinaleRoot,"exp/history/"+AtomicFileStore.Key(LocalMember).Substring(0,24));
         }
-        internal string[] RecentExpeditionExits()
+        internal ExpeditionExitEntry[] RecentExpeditionExitEntries()
         {
-            if(!HostAccess.IsProfileReady||!HostAccess.HasLocalPlayer)return Array.Empty<string>();
-            var result=new List<string>();var dir=ExpeditionExitDirectory();
-            string[] files;try{files=Directory.GetFiles(dir,"*.json");}catch(DirectoryNotFoundException){return Array.Empty<string>();}
+            if(!HostAccess.IsProfileReady||!HostAccess.HasLocalPlayer)return Array.Empty<ExpeditionExitEntry>();
+            var result=new List<ExpeditionExitEntry>();var dir=ExpeditionExitDirectory();
+            string[] files;try{files=Directory.GetFiles(dir,"*.json");}catch(DirectoryNotFoundException){return Array.Empty<ExpeditionExitEntry>();}
+            var members=new Dictionary<string,string>(StringComparer.Ordinal);
+            string Member(string? key)
+            {
+                if(string.IsNullOrWhiteSpace(key))return "离线成员";
+                if(!members.TryGetValue(key,out var name))members[key]=name="成员 "+(members.Count+1);
+                return name;
+            }
             foreach(string file in files.OrderByDescending(File.GetLastWriteTimeUtc))
             {
                 try
@@ -68,15 +82,16 @@ namespace Aura.Core.Adventure.Modes
                         throw new InvalidDataException();
                     foreach(var claim in claims)
                     {
-                        string status=(string?)claim["state"]=="CancelledBeforeGrant"?"撤离前未发出，已取消":"已发出，等待核验原资产";
-                        result.Add("第 "+claim["floor"]+" 层 · "+claim["member"]+" · "+status+" · 房主已核 "+claim["last"]+" 步 · 原操作 "+claim["operation"]);
+                        string status=(string?)claim["state"]=="CancelledBeforeGrant"?"撤离前未发出，已取消":"已发出，等待到账确认";
+                        result.Add(new ExpeditionExitEntry(true,claim["floor"]?.ToString()??"",Member((string?)claim["member"]),status,claim["last"]?.ToString()??"0"));
                     }
                 }
                 catch(Exception e) when(e is IOException||e is FormatException||e is JsonException||e is UnauthorizedAccessException)
-                {result.Add("一份本机撤离记录暂时无法读取。");}
+                {result.Add(new ExpeditionExitEntry(false));}
             }
             return result.ToArray();
         }
+
     }
 
     internal sealed partial class ExpeditionChoicePanel
@@ -86,13 +101,38 @@ namespace Aura.Core.Adventure.Modes
         private void RegisterHistory()
         {
             var view=views.RegisterView(new ViewDefinition("ExpeditionExitHistory","1",ScopeKind.Runtime,
-                new MountSpec(ViewSurface.Overlay,new ViewRect(.12f,.15f,.88f,.86f)),capturesInput:true),ctx=>
+                new MountSpec(ViewSurface.Overlay,new ViewRect(.12f,.15f,.88f,.86f)),GuiControls.SettingsTheme,GuiWindowKind.Modal,"Close"),ctx=>
             {
                 if(!historyOpen)return Hidden();
-                var lines=world.RecentExpeditionExits();var rows=lines.Select((x,i)=>new ViewComponent("L"+i,ComponentKind.Text,x)).ToList();
-                if(rows.Count==0)rows.Add(new ViewComponent("Empty",ComponentKind.Text,"这份本机房主资料没有离线成员的撤离记录。"));
-                rows.Add(new ViewComponent("Close",ComponentKind.Button,"关闭"));return new ViewComponent("Rows",ComponentKind.Scroll,children:rows);
-            },(ctx,action)=>{historyOpen=false;return views.Refresh(history!);});
+                var entries=world.RecentExpeditionExitEntries();
+                var headerNodes=new List<ViewComponent>
+                {
+                    GuiControls.Heading("Title","循环冒险撤离记录"),
+                    GuiControls.Label("Subtitle","查看离队成员的结算进度。")
+                };
+                if(entries.Any(e=>e.Readable))
+                    headerNodes.Add(GuiControls.TableRow("TableHeader",GuiControls.Section("ColFloor","楼层"),
+                        GuiControls.Section("ColMember","离线成员"),GuiControls.Section("ColStatus","结算状态"),GuiControls.Section("ColProgress","房主核对")));
+                var bodyNodes=new List<ViewComponent>();
+                if(entries.Length==0)bodyNodes.Add(GuiControls.Label("Empty","这份本机房主资料没有离线成员的撤离记录。"));
+                else for(int i=0;i<entries.Length;i++)
+                {
+                    var item=entries[i];
+                    bodyNodes.Add(item.Readable
+                        ?GuiControls.TableRow("Row/"+i,GuiControls.Label("Floor/"+i,"第 "+item.Floor+" 层"),
+                            GuiControls.Label("Member/"+i,item.Member),GuiControls.Label("Status/"+i,item.Status),
+                            GuiControls.Label("Steps/"+i,"已核 "+item.Steps+" 步"))
+                        :GuiControls.Label("Unreadable/"+i,"一份本机撤离记录暂时无法读取。"));
+                }
+                var header=new ViewComponent("Header",ComponentKind.Column,children:headerNodes);
+                var body=GuiControls.List("Body",bodyNodes);
+                var footer=GuiControls.Row("Footer",GuiControls.Action("Refresh","刷新"),GuiControls.Primary("Close","关闭"));
+                return GuiControls.Workspace("ExitHistory",header,body,footer);
+            },(ctx,action)=>
+            {
+                if(action.Key=="Refresh")return views.Refresh(history!);
+                historyOpen=false;return views.Refresh(history!);
+            });
             if(!view.IsSuccess)throw new InvalidOperationException(view.Error.Message);history=view.Value;
             var icon=((IGuiSource)views).Gui.Register(new GuiEntry("ExpeditionExitHistory","循环冒险撤离记录",GuiArea.Settings,_=>{historyOpen=false;views.Refresh(history!);},order:60,group:"记录与回放"),ctx=>
             {

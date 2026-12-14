@@ -94,6 +94,7 @@ namespace Aura.Core.Adventure.Modes
                 var row=JObject.Parse(item.Value!);string id=(string)row["owner"]!;
                 if(id!=host.LocalPlayer.Id)continue;
                 var state=State(host.LocalPlayer);state.Revision=(long)row["revision"]!;state.Locked=(bool)row["locked"]!;
+                if(pendingPanel!=null&&(state.Locked||pendingPanel.Revision.Value!=state.Revision))EndPanelWait();
                 state.Choices.Clear();foreach(var field in ((JObject)row["choices"]!).Properties())
                     if(Enum.TryParse<StartSlot>(field.Name,out var slot))state.Choices[slot]=(string)field.Value!;
             }

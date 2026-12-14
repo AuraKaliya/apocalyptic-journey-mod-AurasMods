@@ -18,18 +18,19 @@ namespace Aura.Core.Workshop
 {
     internal sealed partial class WorkshopService
     {
-        private Result<IReadOnlyList<string>> ListDrafts(SessionAccess access, WorkKind kind)
+        private Result<IReadOnlyList<DraftSummary>> ListDrafts(SessionAccess access, WorkKind kind)
         {
             if (!access.HasLocalPlayer || !Enum.IsDefined(typeof(WorkKind), kind))
-                return Result<IReadOnlyList<string>>.Failure(CoreErrorCode.InvalidInput, "请选定本机作者及作品种类。");
+                return Result<IReadOnlyList<DraftSummary>>.Failure(CoreErrorCode.InvalidInput, "请选定本机作者及作品种类。");
             var opened = files.Open(WorkshopFiles.Index, "library");
             if (!opened.IsSuccess) return WorkshopFiles.Missing(opened.Error) ?
-                Result<IReadOnlyList<string>>.Success(Array.Empty<string>()) : Result<IReadOnlyList<string>>.Failure(opened.Error);
+                Result<IReadOnlyList<DraftSummary>>.Success(Array.Empty<DraftSummary>()) : Result<IReadOnlyList<DraftSummary>>.Failure(opened.Error);
             using var index = opened.Value;
             var list = Entries(index, "drafts").Properties().Select(p => p.Value)
                 .Where(row => (string?)row["provider"] == access.Provider.Value && (string?)row["kind"] == kind.ToString())
-                .Select(row => WorkFormat.RequiredText(row, "local")).OrderBy(x => x, StringComparer.Ordinal).ToArray();
-            return Result<IReadOnlyList<string>>.Success(list);
+                .Select(row=>new DraftSummary(WorkFormat.RequiredText(row,"local"),(string?)row["name"]??""))
+                .OrderBy(x=>x.Name,StringComparer.Ordinal).ThenBy(x=>x.LocalId,StringComparer.Ordinal).ToArray();
+            return Result<IReadOnlyList<DraftSummary>>.Success(list);
         }
 
         private Result<WorkDraft> OpenDraft(SessionAccess access, WorkKind kind, string localId, bool create)
@@ -70,10 +71,12 @@ namespace Aura.Core.Workshop
             if (!opened.IsSuccess) return Result<WorkDraft>.Failure(opened.Error);
             using var document = opened.Value;
             if (!document.Revision.Equals(draft.Revision)) return Result<WorkDraft>.Failure(Stale(document.Revision));
+            bool titleChanged=false;
             if (draft.Revision.Value > 0)
             {
                 var prior = ReadDraft(document, draft.Resource, draft.Kind, draft.LocalId);
                 if (!prior.IsSuccess) return prior;
+                titleChanged=prior.Value.Content.Name!=parsed.Name;
                 if (editor != null && !new WorkEditorLedger(draft.Kind,editor.Data).MatchesSaved(prior.Value))
                     return Result<WorkDraft>.Failure(new CoreError(CoreErrorCode.Conflict,"正式草稿已换为另一份保存内容，已保留原工作区与当前正式稿。","editor.baseline",document.Revision.Value,null));
                 if (JToken.DeepEquals(document.Data["content"], content))
@@ -96,15 +99,16 @@ namespace Aura.Core.Workshop
             MarkEditorSaved(checked(draft.Revision.Value + 1));
             if (import != null) document.Data["import"] = import;
             Result<Unit> stored;
-            if (draft.Revision.Value > 0) stored = editor == null ? files.Commit("SaveDraft", document) : files.Commit("SaveEditor", document, editor);
+            if (draft.Revision.Value > 0 && !titleChanged) stored = editor == null ? files.Commit("SaveDraft", document) : files.Commit("SaveEditor", document, editor);
             else
             {
                 var indexOpen = files.Open(WorkshopFiles.Index, "library", true, WorkshopFiles.EmptyIndex());
                 if (!indexOpen.IsSuccess) return Result<WorkDraft>.Failure(indexOpen.Error);
                 using var index = indexOpen.Value;
                 Entries(index, "drafts")[draft.Resource.ToString()] = new JObject
-                { ["provider"] = access.Provider.Value, ["kind"] = draft.Kind.ToString(), ["local"] = draft.LocalId };
-                stored = editor == null ? files.Commit("CreateDraft", document, index) : files.Commit("CreateEditorDraft", document, index, editor);
+                { ["provider"] = access.Provider.Value, ["kind"] = draft.Kind.ToString(), ["local"] = draft.LocalId, ["name"] = parsed.Name };
+                stored = editor == null ? files.Commit(titleChanged?"SaveDraft":"CreateDraft", document, index) :
+                    files.Commit(titleChanged?"SaveEditor":"CreateEditorDraft", document, index, editor);
             }
             return stored.IsSuccess ? Result<WorkDraft>.Success(new WorkDraft(draft.Kind, draft.LocalId, draft.Resource,
                 new Revision(checked(draft.Revision.Value + 1)), parsed, document.Data["import"] is JObject)) : Result<WorkDraft>.Failure(stored.Error);

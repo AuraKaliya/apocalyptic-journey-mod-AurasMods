@@ -72,6 +72,14 @@ namespace Aura.Core.Api.Workshop
         public List<PublishedResourceRef> Dependencies { get; set; } = new List<PublishedResourceRef>();
     }
 
+    /// <summary>Stable draft identity and the author's latest saved title. Does not open any editor.</summary>
+    public sealed class DraftSummary
+    {
+        public string LocalId {get;}
+        public string Name {get;}
+        internal DraftSummary(string id,string name){LocalId=id;Name=name;}
+    }
+
     public sealed class WorkDraft
     {
         public WorkKind Kind { get; }
@@ -122,7 +130,7 @@ namespace Aura.Core.Api.Workshop
     public interface IWorkshopApi
     {
         Result<IDisposable> RegisterScheme(WorkScheme scheme);
-        Result<IReadOnlyList<string>> ListDrafts(WorkKind kind);
+        Result<IReadOnlyList<DraftSummary>> ListDrafts(WorkKind kind);
         Result<WorkDraft> OpenDraft(WorkKind kind, string localId, bool create = false);
         Result<WorkDraft> SaveDraft(WorkDraft draft);
         Result<IReadOnlyList<WorkDiagnostic>> ValidateDraft(WorkDraft draft);

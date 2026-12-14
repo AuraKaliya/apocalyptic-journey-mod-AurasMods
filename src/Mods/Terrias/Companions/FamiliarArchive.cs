@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using Aura.Core.Api.Companions;
 using Aura.Core.Api.Content;
@@ -67,9 +66,8 @@ internal static class FamiliarArchive
                     var portrait=subject=="10004"?face:
                         new CharacterAppearance(subject,ResourceUse.FamiliarPortrait,published:images.Portrait);
                     string note="已获 "+c.Blessings.Count+" 项祝福"+(c.Pending==null?"":"    ·    有待选祝福");
-                    var name=new StringInfo(c.Name);
-                    string shortName=name.LengthInTextElements>5?name.SubstringByTextElements(0,4)+"…":c.Name;
-                    var line=new ArchiveLine(c.Partner,c.Name,shortName+"   Lv. "+c.Level,note,null,null,
+                    string identity=c.Name+"\n等级 "+c.Level+"\n"+(c.Pending==null?"祝福 "+c.Blessings.Count+" 项":"待选祝福");
+                    var line=new ArchiveLine(c.Partner,c.Name,identity,note,null,null,
                         ()=>Describe(c,record,text)).WithAppearance(face,portrait);
                     return (Member:c,Line:line,Species:record?.Name??"");
                 }).ToArray();

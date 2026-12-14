@@ -264,7 +264,9 @@ internal sealed partial class UnityViewHost
                 stock[i].Set(n<lots.Count?lots[n]:null);
             }
             for(int i=0;i<pack.Length;i++)pack[i].Set(i<next.Backpack.Count?next.Backpack[i]:null);
-            Inspect(inspected?.Lot!=null?inspected:stock[0]);
+            var initial=inspected?.Lot!=null?inspected:Array.Find(stock,slot=>slot.Lot!=null)??
+                Array.Find(pack,slot=>slot.Lot!=null)??stock[0];
+            Inspect(initial);
             dialog.SetActive(asking);confirmText.text=next.Confirmation;
             cancel.Set(asking?next.Close:null);confirm.Set(next.Confirm);
             if(asking&&EventSystem.current!=null&&host.Live(widget))
@@ -273,7 +275,7 @@ internal sealed partial class UnityViewHost
         private void Inspect(Slot slot)
         {
             var lot=slot.Lot;
-            if(inspected!=slot||detailText.text!=lot?.Description)
+            if(inspected!=slot||detailName.text!=(lot?.Name??"")||detailText.text!=(lot?.Description??""))
             {
                 detailText.rectTransform.anchoredPosition=Vector2.zero;
                 detailScroll.StopMovement();
@@ -297,6 +299,7 @@ internal sealed class MarketFit : MonoBehaviour
     {
         if(board==null)return;
         var rect=((RectTransform)transform).rect;
+        if(rect.width<=0||rect.height<=0)return;
         board.localScale=Vector3.one*Mathf.Min(rect.width/1920f,rect.height/1080f);
     }
 }

@@ -15,6 +15,29 @@ namespace Aura.Gui.Editor
         static readonly string[] CharacterSections={"Profiles","Skills","Story"};
         static readonly string[] FamiliarSections={"Roster","Growth","Blessings","Rebirth"};
 
+        static GameObject MakeRosterCard()
+        {
+            var card=Root("RosterCard",334,140);
+            Mount(card);
+            card.GetComponent<Image>().raycastTarget=true;
+            ButtonAt(card);
+            var clip=Box(card,"Clip",10,12,116,116);
+            clip.gameObject.AddComponent<RectMask2D>();
+            Artwork(Box(clip,"Portrait",0,0,116,116));
+            Fill(Box(card,"Foot",131,12,191,116),Night);
+            L(card,"Caption","",139,15,175,110,24,Ivory,true);
+            L(card,"Fallback","",13,18,110,104,21,Ivory);
+            var selected=Box(card,"Selected",0,0,334,140);
+            Pic(Box(selected,"Top",-3,-4,57,57),"SelectedFold");
+            var fold=Box(selected,"Bottom",274,80,54,54);
+            Pic(fold,"SelectedFold");
+            fold.pivot=Vector2.one*.5f;
+            fold.anchoredPosition=new Vector2(314,-120);
+            fold.localEulerAngles=new Vector3(0,0,180);
+            selected.gameObject.SetActive(false);
+            return card.gameObject;
+        }
+
         static GameObject MakePortraitCard()
         {
             var card=Root("PortraitCard",346,255);
@@ -39,6 +62,12 @@ namespace Aura.Gui.Editor
             return card.gameObject;
         }
 
+        static void ProfileControls(Transform left)
+        {
+            PaperButton(Box(left,"PreviousEntry",35,748,126,61),"上一位",23);
+            PaperButton(Box(left,"NextEntry",597,748,126,61),"下一位",23);
+        }
+
         static void ProfileIndex(Transform root,string title,GameObject search,GameObject grid,bool familiar)
         {
             var left=Box(root,"Left",236,96,790,821);
@@ -56,9 +85,10 @@ namespace Aura.Gui.Editor
             else
             {
                 Rule(left,"Rule",34,744,712);
-                L(left,"Value.Note","",39,751,498,58,27,Wine,true);
+                L(left,"Value.Note","",173,751,254,58,27,Wine,true);
+                ProfileControls(left);
             }
-            L(left,"Value.Count","",536,familiar?733:751,207,58,23,Sepia);
+            L(left,"Value.Count","",familiar?536:431,familiar?733:751,familiar?207:150,58,23,Sepia);
             Menu(left);
         }
 
@@ -208,26 +238,28 @@ namespace Aura.Gui.Editor
             else CharacterDetail(right,id);
             return spread.gameObject;
         }
-        static void CreateProfileBooks(GameObject search,GameObject mark,GameObject grid)
+        static void CreateProfileBooks(GameObject search,GameObject mark)
         {
             Directory.CreateDirectory(Characters);
             Directory.CreateDirectory(Familiars);
             AssetDatabase.Refresh();
             var card=EnsurePrefab(Shared+"PortraitCard.prefab",MakePortraitCard);
             var pairs=EnsurePrefab(Shared+"PortraitGrid.prefab",()=>MakeGrid(card,true));
+            var member=EnsurePrefab(Shared+"RosterCard.prefab",MakeRosterCard);
+            var roster=EnsurePrefab(Shared+"RosterGrid.prefab",()=>MakeGrid(member,roster:true));
             void Create(bool familiar,string path,string[] ids,string[] captions,string[] titles)
             {
                 var name=Path.GetFileNameWithoutExtension(path);
                 var pages=new GameObject[ids.Length];
                 for(int i=0;i<ids.Length;i++)
                     pages[i]=EnsurePrefab((familiar?Familiars:Characters)+ids[i]+".prefab",
-                        ()=>MakeProfileSpread(ids[i],titles[i],familiar,search,familiar?grid:pairs));
+                        ()=>MakeProfileSpread(ids[i],titles[i],familiar,search,familiar?roster:pairs));
                 var volume=EnsurePrefab(path,()=>MakeBook(mark,pages,name,ids,captions));
                 ValidateBook(volume,ids,familiar?6:4);
                 CreateBookScene(volume,"Assets/Preview/"+name+".unity");
             }
             Create(false,CharacterVolume,CharacterSections,new[]{"角色","技能","生平"},
-                new[]{"角色档案","角色技能","角色生平"});
+                new[]{"魔女档案","角色技能","角色生平"});
             Create(true,FamiliarVolume,FamiliarSections,new[]{"名录","培养","祝福","重生"},
                 new[]{"使魔档案","使魔培养","使魔祝福","使魔重生"});
         }

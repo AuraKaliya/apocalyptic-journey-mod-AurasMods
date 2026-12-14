@@ -13,6 +13,23 @@ public enum GuiControlSize { Standard, Compact, Large }
 /// <summary>Composable controls. Item keys come from the business identity and survive reordering.</summary>
 public static class GuiControls
 {
+    internal const string WorkspaceLayout="gui.workspace";
+    internal const string TableLayout="gui.table-row";
+
+    /// <summary>Keep navigation and commands visible while the middle list or split view fills the remaining space.</summary>
+    public static ViewComponent Workspace(string key,ViewComponent header,ViewComponent body,ViewComponent footer)
+    {
+        if(header==null||body==null||footer==null)throw new ArgumentException("A workspace needs three regions.");
+        return new ViewComponent(key,ComponentKind.Column,resource:WorkspaceLayout,children:new[]{header,body,footer});
+    }
+
+    /// <summary>Same width for each cell, regardless of caption length. Use the same count for the header and data.</summary>
+    public static ViewComponent TableRow(string key,params ViewComponent[] cells)
+    {
+        if(cells==null||cells.Length==0||cells.Any(c=>c==null))throw new ArgumentException("A table row needs cells.",nameof(cells));
+        return new ViewComponent(key,ComponentKind.Row,resource:TableLayout,children:cells);
+    }
+
     /// <summary>Two independently laid out panes, with 40 percent reserved for the list.</summary>
     public static ViewComponent SplitColumns(string key,ViewComponent list,ViewComponent detail)=>
         new(key,ComponentKind.SplitColumns,children:new[]{list,detail});

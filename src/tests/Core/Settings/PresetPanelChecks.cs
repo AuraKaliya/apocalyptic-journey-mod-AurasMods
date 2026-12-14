@@ -276,6 +276,10 @@ internal static class PresetPanelChecks
         {
             Press(Field("Manage",key));
             var tool=Ok(world.Views.Mount(world.Views.Visible(ViewSurface.SettingsDetail).Single(v=>v.Id.LocalId=="MediaSettings"),world.Scopes.Root));
+            Require(tool.Components["Compare"].Kind==ComponentKind.SplitColumns&&
+                tool.Components["Candidates"].Kind==ComponentKind.Scroll&&tool.Components["PreviewPane"].Kind==ComponentKind.Scroll&&
+                tool.Components["CurrentSubject"].Text=="通用"&&tool.Components["Effective"].Text.Length>0,
+                "Media settings lost the subject or one of the two independent panes.");
             Require(tool.Components["Subject"].Text=="通用"&&tool.Components["Subject"].ActionRole==GuiActionRole.Choice&&
                 tool.Components.Values.All(c=>c.Text!="hero"&&!c.Text.Contains("对象标识"))&&tool.Components.Values.Any(c=>c.Text==title)&&
                 !tool.Components.Values.Any(c=>c.Text.Contains("PresetArt/")),"Media shortcut opened the wrong editor or exposed an address.");

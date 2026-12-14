@@ -58,7 +58,7 @@ namespace Aura.Core.Adventure.Modes
         {foreach(var k in results.Keys.Where(k=>k.scope.Equals(scope)).ToArray())results.Remove(k);
          if(scope.Kind==ScopeKind.Battle){native?.ReleaseEncounterListeners(scope);native?.ReleasePrivateCards(scope);native?.EndCardCracks(scope);native?.CloseCardHealth(scope);}
          ReleaseModeScope(scope);}
-        internal void Close(){scopes.Changed-=ObserveModeScope;DetachExpeditionCards();native?.Detach();CloseNetwork();starts.Clear();frozen.Clear();prepared.Clear();results.Clear();}
+        internal void Close(){EndPanelWait();scopes.Changed-=ObserveModeScope;DetachExpeditionCards();native?.Detach();CloseNetwork();starts.Clear();frozen.Clear();prepared.Clear();results.Clear();}
         internal ScopeRef ActiveScope=>scopes.OfKind(ScopeKind.Adventure).LastOrDefault() is {Kind:ScopeKind.Adventure} adventure?adventure:
             scopes.OfKind(ScopeKind.Lobby).LastOrDefault() is {Kind:ScopeKind.Lobby} lobby?lobby:scopes.Root;
         private string Save=>IsRemote?(HasRemoteMode?replicaSave:""):SaveIdentity?.Invoke()??"";
@@ -208,14 +208,41 @@ namespace Aura.Core.Adventure.Modes
                 ("mode", p.ModeId), ("source", source), ("reason", (result.IsSuccess?"no unique live handler":result.Error.Message)));return new ModeDecision(false);}
             return facts[0];
         }
+        // One player revision covers all start fields. A receipt may arrive before the member projection.
+        private StartOptionSnapshot? pendingPanel;
+        private IDisposable? panelWatch;
+        private StartSlot pendingSlot;
+        private void EndPanelWait()
+        {
+            pendingPanel=null;panelWatch?.Dispose();panelWatch=null;
+        }
+        internal StartSlot? PanelWait(StartOptionSnapshot snapshot)
+        {
+            if(pendingPanel==null)return null;
+            if(!host.IsAuthority&&!snapshot.Locked&&snapshot.Scope.Equals(pendingPanel.Scope)&&
+                snapshot.Player.Equals(pendingPanel.Player)&&snapshot.Mode.ModeId==pendingPanel.Mode.ModeId&&
+                snapshot.Mode.Revision.Equals(pendingPanel.Mode.Revision)&&snapshot.Revision.Equals(pendingPanel.Revision))
+                return pendingSlot;
+            EndPanelWait();return null;
+        }
         internal Result<Unit> SelectFromPanel(StartOptionSnapshot row,StartSlot slot,string id)
         {
             if(!row.Mode.Spec.StartFields.Any(f=>f.Slot==slot&&f.PlayerMayChoose))return No(CoreErrorCode.NotAuthorized,"This field belongs to the mode.");
             string intent="mode-choice-"+Guid.NewGuid().ToString("N");
             if(!host.IsAuthority)
             {
+                if(pendingPanel!=null)return No(CoreErrorCode.Conflict,"请等待房主确认上一次选择。");
+                if(transport==null)return No(CoreErrorCode.ScopeClosed,"房间已关闭。");
                 panelApi??=Bind(host);var sent=panelApi.RequestStartChoice(row.Scope,row.Revision,slot,id,intent);
-                return sent.IsSuccess?Ok():Result<Unit>.Failure(sent.Error);
+                if(!sent.IsSuccess)return Result<Unit>.Failure(sent.Error);
+                pendingPanel=row;pendingSlot=slot;
+                var observed=transport.Bind(host).ObserveNetworkResult(sent.Value,receipt=>{
+                    if(!ReferenceEquals(row,pendingPanel)||receipt.Status is OperationStatus.Accepted or OperationStatus.Committed)return;
+                    EndPanelWait();native?.PanelRejected();
+                });
+                if(!observed.IsSuccess){EndPanelWait();return Result<Unit>.Failure(observed.Error);}
+                if(ReferenceEquals(pendingPanel,row))panelWatch=observed.Value;else observed.Value.Dispose();
+                return Ok();
             }
             var begin=commands.BeginOperation(new OperationRequest(row.Scope,intent,row.Player,"Mode.StartChoice"));
             if(!begin.IsSuccess)return Result<Unit>.Failure(begin.Error);

@@ -208,7 +208,7 @@ namespace Aura.Core.Hosting.Modules
             var claims=new Aura.Core.Adventure.MapClaims(Scopes,host,Views.Bind(host),Shops,SharedInventory,NetworkActions.Bind(host),Modes.RoleSettlementRestriction);
             NetworkActions.Ticked+=claims.Tick;
             host.OnClose(()=>{NetworkActions.Ticked-=claims.Tick;claims.Dispose();});
-            var roomPanel=new RoomConsistencyPanel(Views.Bind(host),Consistency.Bind(host));
+            var roomPanel=new RoomConsistencyPanel(Views.Bind(host),Consistency.Bind(host),host);
             NetworkActions.Ticked+=roomPanel.Tick;
             NetworkActions.Ticked+=Diagnostics.Flush;
             Scopes.Released += scope =>

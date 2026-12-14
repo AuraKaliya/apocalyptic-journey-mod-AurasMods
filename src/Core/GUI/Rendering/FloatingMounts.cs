@@ -84,9 +84,10 @@ internal sealed partial class UnityViewHost
             if(floating.TryGetValue(route.Key,out var b)&&(b==null||b.transform.parent!=host||!b.Matches(route)))
             {if(b!=null)b.Retire();b=null;}
             if(b==null)b=floating[route.Key]=FloatingToolbar.Create(host,views.Gui,route,FloatingIcon,Result,keep.Count);
+            b.DetailLayoutChanged=SetFloatingFocus;
             keep.Add(route.Key);b.Sync(tools,iconGeneration);
             if(spec.Host==ViewSurface.BattleHud)battleToolbarMounted=true;
-            if(b.Detail!=null)floatingDetail=b.Detail;
+            if(b.Detail!=null){floatingDetail=b.Detail;if(b.transform.GetSiblingIndex()!=host.childCount-1)b.transform.SetAsLastSibling();}
         }
         if(views.Gui.Expanded is {} open&&(!keep.Contains(open.Key)||!buttons.Any(b=>b.Item==open.Item&&b.Context.Scope.Equals(open.Context.Scope))))
             views.Gui.CollapseFloating();

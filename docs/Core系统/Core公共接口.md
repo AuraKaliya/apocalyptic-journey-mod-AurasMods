@@ -1241,7 +1241,11 @@ Core 0.1.153 为本机备战界面保留一个动态模型。绑定页面、玩�
 
 ## GUI 组件与入口
 
-**Core 0.1.161**　[契约](../../src/Core/Public/GUI/GuiContracts.cs) · [组合控件](../../src/Core/Public/GUI/Components.cs) · [界面规划](../GUI/业务/游戏界面规划.md)
+**Core 0.1.162**　[契约](../../src/Core/Public/GUI/GuiContracts.cs) · [组合控件](../../src/Core/Public/GUI/Components.cs) · [界面规划](../GUI/业务/游戏界面规划.md)
+
+`GuiControls.Workspace` 的三项子内容依次为顶栏、可伸展的正文、底部操作。`SplitColumns` 的左右两侧可以各有独立滚动列表，`TableRow` 按子项数量分配等宽列。`WithWideDetail()` 声明工具箱使用宽详情。`ChoiceOption` 的 `Current` 和 `Artwork` 只影响显示，`ViewComponent.WithArtwork` 保留原操作键。图像请求见[选择契约](../../src/Core/Public/Presentation/ChoiceContracts.cs)。
+
+[工坊接口](../../src/Core/Public/Workshop/WorkshopContracts.cs)的 `ListDrafts` 返回 `DraftSummary`。`LocalId` 用于打开草稿，`Name` 用于显示。新建和改名时名称索引与草稿在同一事务中提交，列出目录不打开编辑器。
 
 页面通过 [GuiControls](../../src/Core/Public/GUI/Components.cs) 和 [ViewComponent](../../src/Core/Public/Presentation/ViewContracts.cs) 声明结构。`Primary`、`Danger`、`Choice`、`CheckBox`、`Switch`、`Segments` 和 `Category` 选择操作语义。`WithAction(role, selected, waiting, size)` 为常规按钮返回独立声明，`Standard`、`Compact`、`Large` 指定尺寸。选中项随业务状态更新，键盘焦点由宿主管理。禁用、等待或旧代次的动作在宿主入口被拒绝。`ViewContext.Language` 用于生成当前语言的控件文本。输入及反馈规则见[窗口与交互](../GUI/业务/窗口与交互.md)。
 

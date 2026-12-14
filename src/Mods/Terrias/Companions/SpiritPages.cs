@@ -30,6 +30,26 @@ internal sealed partial class SpiritPages:ArchivePages
         training=Read(session.GetService<ICompanionTrainingApi>());ranks=Read(session.GetService<ICompanionAscensionApi>());
         equipment=new EquipmentBook(nav,owners,dev,gear,pieces);
     }
+    private Dictionary<string,string> SpiritNames(IReadOnlyList<ArchiveLine>? fallback=null)
+    {
+        var read=owners.GetCollection(Collection);
+        if(read.IsSuccess)return EquipmentBook.SpiritLabels(read.Value.Individuals.Where(x=>x.IsSettled));
+        var map=new Dictionary<string,string>(StringComparer.Ordinal);
+        if(fallback==null)return map;
+        foreach(var group in fallback.GroupBy(x=>string.IsNullOrWhiteSpace(x.Name)?"未知精灵":x.Name,StringComparer.Ordinal))
+        {
+            var ordered=group.OrderBy(x=>x.Key,StringComparer.Ordinal).ToArray();
+            if(ordered.Length==1)map[ordered[0].Key]=group.Key;
+            else for(int i=0;i<ordered.Length;i++)map[ordered[i].Key]=group.Key+" #"+(i+1);
+        }
+        return map;
+    }
+    private string SpiritDisplay(ArchiveLine row,IReadOnlyList<ArchiveLine>? fallback=null)
+    {
+        if(SpiritNames(fallback).TryGetValue(row.Key,out var name)&&!name.StartsWith("未知精灵",StringComparison.Ordinal))
+            return name;
+        return string.IsNullOrWhiteSpace(row.Name)?"未知精灵":row.Name;
+    }
     public override LibraryArchive Source(string id,LibraryArchive primary)=>id=="Inventory"?inventory:primary;
     public override void Bind(ArchiveSpread page)
     {
@@ -38,12 +58,13 @@ internal sealed partial class SpiritPages:ArchivePages
         page.Tool(filters.Count==0?"组合筛选":"筛选 · "+filters.Count,()=>Filters(page.Records,filters));
         if(warehouse){equipment.Bind(page);return;}
         var row=page.Selected;
+        string displayName=row==null?"":SpiritDisplay(row,page.Records);
         string Field(string key)=>page.Details?.Fields.GetValueOrDefault(key,"—")??"—";
-        page.Text("Right/Name",row?.Name??"");
+        page.Text("Right/Name",displayName);
         page.Text("Right/Level",row==null?"":"Lv. "+row.Facets["等级"]+"　"+row.Facets["星级"]+" 星");
         if(page.Chapter!="Collection")
         {
-            page.Text("Left/Focus",row?.Name??"");page.Text("Left/Count","共 "+page.Records.Count+" 只");
+            page.Text("Left/Focus",displayName);page.Text("Left/Count","共 "+page.Records.Count+" 只");
         }
         if(page.Chapter!="Formation")page.Portrait("Right/Showcase/Body",row,true);
         if(page.Chapter=="Training")
@@ -52,7 +73,7 @@ internal sealed partial class SpiritPages:ArchivePages
                 page.Text("Right/"+field,Field(field));
             page.Button("Right/Manage",row==null?null:()=>Train(row),"成长与装配");
             page.Button("Right/Ascend",row==null?null:()=>Ascend(row,page.Records));
-            if(row!=null){page.Tool("本源分配",()=>Origins(row));page.Tool("意图与被动",()=>Abilities(nav,training,row.Key));}
+            if(row!=null){page.Tool("本源分配",()=>Origins(row));page.Tool("意图与被动",()=>Abilities(nav,training,row.Key,displayName,row.Facets.GetValueOrDefault("锁定","未锁定")));}
         }
         else
         {
@@ -74,7 +95,7 @@ internal sealed partial class SpiritPages:ArchivePages
                 {
                     page.Tool("详细属性",()=>Profile(row));
                     page.Tool("调整编队",()=>nav.Open("Formation",shortcut:true));
-                    var hint=new HoverTable(row.Name,new[]{"属性","未穿戴","装备影响","出战值"},
+                    var hint=new HoverTable(displayName,new[]{"属性","未穿戴","装备影响","出战值"},
                         new[]{"生命","攻击","护甲","速度","能量","魔力","精神","幸运","感知"}.Where(k=>Field(k+".total")!="—")
                             .Select(k=>new[]{k,Field(k+".base"),Field(k+".gear"),Field(k+".total")}));
                     foreach(string key in new[]{"Health","Attack","Armor"})page.Hint("Right/"+key,hint);
@@ -108,9 +129,11 @@ internal sealed partial class SpiritPages:ArchivePages
         bool formation=p.Chapter=="Formation";
         var result=carry.GetRoster(Collection,null);
         var roster=result.IsSuccess?result.Value:null;
-        var slots=roster?.Slots.ToArray()??new string?[6];
+        var rawSlots=roster?.Slots;
+        var slots=rawSlots?.ToArray()??Array.Empty<string?>();
         string? selected=p.Selected?.Key;
-        string Name(string? key)=>key==null?"空位":p.Records.FirstOrDefault(x=>x.Key==key)?.Name??"来源不可用";
+        var names=SpiritNames(p.Records);
+        string Name(string? key)=>key==null?"空位":names.GetValueOrDefault(key,"来源不可用");
         void Save(string?[] updated)=>nav.Finish(carry.SetRoster(Collection,null,roster!.Revision,updated,Intent()),"默认编队已保存，已有冒险的携带队保持不变。");
         void Place(string key,int to)
         {
@@ -130,7 +153,7 @@ internal sealed partial class SpiritPages:ArchivePages
                 p.Text("Right/Roster/Position"+i+"/Name",(i+1)+"　"+Name(id));
                 p.Drag(path,"default",id??"",key=>{if(key.Length!=0)Place(key,slot);});
             }
-            p.Button(path,id!=null?()=>nav.Select(id):formation&&selected!=null&&roster!=null?()=>Place(selected,slot):null,write:id==null);
+            p.Button(path,id!=null?()=>nav.Select(id):formation&&selected!=null&&roster!=null&&slot<slots.Length?()=>Place(selected,slot):null,write:id==null);
         }
         if(!formation)return;
         int pos=Array.IndexOf(slots,selected);

@@ -12,7 +12,21 @@ namespace Aura.Gui.Preview
     {
         [Tooltip("角色或使魔档案的书签序号，从 0 开始。")]
         [Range(0,3)] public int chapter;
-        static string Illustrations=>Path.GetFullPath(Path.Combine(Application.dataPath,"../../Terrias/ModResource/Images"));
+        [Serializable] sealed class ProductFiles { public ProductResource[] resources=null; }
+        [Serializable] sealed class ProductResource { public string source="",target=""; }
+        static Dictionary<string,string> IllustrationPaths()
+        {
+            // Editor previews resolve the package's display slots to authored files, even after source moves.
+            var root=Path.GetFullPath(Path.Combine(Application.dataPath,"../../../.."));
+            var file=Path.Combine(root,"src/Mods/Terrias/Package/Product.json");
+            var product=JsonUtility.FromJson<ProductFiles>(File.ReadAllText(file));
+            var paths=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+            const string prefix="ModResource/Images/";
+            foreach(var row in product.resources)
+                if(row.target.StartsWith(prefix,StringComparison.OrdinalIgnoreCase))
+                    paths[row.target.Substring(prefix.Length)]=Path.Combine(root,row.source);
+            return paths;
+        }
         [Serializable] sealed class ArchiveText { public Entry[] entries=null; }
         [Serializable] sealed class Entry { public EntryText fields=null; }
         [Serializable] sealed class EntryText { public string Background=""; }
@@ -34,27 +48,33 @@ namespace Aura.Gui.Preview
             }
             var left=page.Find("Left");
             var right=page.Find("Right");
-            captions[left.Find("Tools/SearchBar/Search/Viewport/Hint")]=familiar?"搜索使魔":"搜索角色";
+            captions[left.Find("Tools/SearchBar/Search/Viewport/Hint")]=familiar?"搜索使魔":"搜索魔女";
             var grid=left.Find("Grid");
             var rows=(RectTransform)grid.Find("Viewport/Rows");
             foreach(string id in new[]{"Up","Down","Bar"})grid.Find(id).gameObject.SetActive(familiar);
-            if(familiar)rows.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,686);
-            string partner=Path.Combine(Illustrations,"Partner/Terrias");
+            if(familiar)rows.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,610);
+            var files=IllustrationPaths();
+            string Required(string slot)
+            {
+                if(!files.TryGetValue(slot,out string path)||!File.Exists(path))throw new FileNotFoundException(slot);
+                return path;
+            }
             string native=Path.Combine(Native,"Resources/icon/ui_icons/native/战备/战备3.0/战备3.0/散件1");
             string[] faces=familiar?new[]{"dusk_choice","RenKui_choice","乌鸦","黑猫","噩梦原型","使魔猫猫"}:
                 new[]{"WuNa","Loneer","Columbina","Olimya"};
-            string[] labels=familiar?new[]{"黄昏   Lv. 6","星泥人傀   Lv. 4","报丧偈羽   Lv. 2","匣上黑猫   Lv. 1","噩梦原型   Lv. 1","使魔猫猫   Lv. 1"}:
+            string[] labels=familiar?new[]{"黄昏\n等级 6\n待选祝福","星泥人傀\n等级 4\n祝福 3 项","报丧偈羽\n等级 2\n祝福 1 项","匣上黑猫\n等级 1\n祝福 0 项","噩梦原型\n等级 1\n祝福 0 项","使魔猫猫\n等级 1\n祝福 0 项"}:
                 new[]{"乌娜","洛奈尔","哥伦比娅","奥莉米娅"};
             for(int i=0;i<faces.Length;i++)
             {
                 var cell=rows.Find("Cell"+i);
-                string icon=Path.Combine(familiar?(i<2?partner:native):Path.Combine(Illustrations,"Icon"),faces[i]+".png");
+                string icon=familiar&&i>=2?Path.Combine(native,faces[i]+".png"):
+                    Required((familiar?"Partner/Terrias/":"Icon/")+faces[i]+".png");
                 ImageAt(cell.Find("Clip/Portrait"),icon);
                 if(i==0)ImageAt(right.Find("Mount/Art.Avatar"),icon);
                 captions[cell.Find("Caption")]=labels[i];
                 cell.Find("Selected").gameObject.SetActive(i==0);
             }
-            ImageAt(right.Find("Showcase/Art.0"),familiar?Path.Combine(partner,"dusk.png"):Path.Combine(Illustrations,"Character/WuNa1.png"));
+            ImageAt(right.Find("Showcase/Art.0"),Required(familiar?"Partner/Terrias/dusk.png":"Character/WuNa1.png"));
             var values=new Dictionary<string,string>
             {
                 ["Name"]=familiar?"黄昏":"乌娜",["Note"]=familiar?"已获 2 项祝福    ·    有待选祝福":"曜日魔女",

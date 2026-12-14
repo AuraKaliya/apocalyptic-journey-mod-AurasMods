@@ -51,9 +51,13 @@ internal sealed partial class NativeSlots
         internal TMP_Text Tip=null!;
         internal long Generation=-1;
         internal string IconKey="";
+        internal string TipHint="",TipCaption="",TipReason="";
+        internal bool TipReady,TipInitialized;
     }
     private readonly Dictionary<string,MapSlot> mapSlots=new(StringComparer.Ordinal);
     private readonly GuiResourceSet<string,Sprite> mapIcons=new();
+    private readonly HashSet<string> mapKeep=new(StringComparer.Ordinal);
+    private readonly List<string> staleMapKeys=new();
     private void RemoveMap(string key)
     {
         mapIcons.Remove(key);
@@ -111,66 +115,102 @@ internal sealed partial class NativeSlots
     }
     private void SyncMap(Transform? host,Func<GuiCatalog.Route,string,ResourceLease<Sprite>?> load,long generation,Func<bool> blocked)
     {
-        var keep=new HashSet<string>(StringComparer.Ordinal);
+        mapKeep.Clear();
         if(host!=null&&host.Find("Content/Buttons/CardBack") is RectTransform original&&original.parent is RectTransform strip&&strip.gameObject.activeInHierarchy)
         {
-            // The native strip contains an ornament and an offset EndSlot as
-            // well as the buttons. Their bounds are not part of the button grid.
+            // Measure only visible native same-row buttons. Never include Aura slots, ornaments, or the offset EndSlot.
+            var originalCenter=(Vector2)strip.InverseTransformPoint(original.TransformPoint(original.rect.center));
+            float width=Mathf.Max(36,original.rect.width*Mathf.Abs(original.localScale.x)),height=Mathf.Max(36,original.rect.height*Mathf.Abs(original.localScale.y));
+            float spacing=strip.TryGetComponent<HorizontalLayoutGroup>(out var layout)?layout.spacing:0f;
+            float pitch=Mathf.Max(width*.75f,width+spacing);
+            bool hasRefRow=original.gameObject.activeInHierarchy;
             float left=float.PositiveInfinity,right=float.NegativeInfinity,bottom=float.PositiveInfinity;
-            foreach(Transform child in strip)
+            float leftY=originalCenter.y,leftWidth=width;
+            for(int i=0,count=strip.childCount;i<count;i++)
             {
-                if(child is not RectTransform native||!child.gameObject.activeInHierarchy||child.name=="EndSlot"||
-                    child.GetComponent<ButtonManager>()==null)continue;
-                var center=strip.InverseTransformPoint(native.TransformPoint(native.rect.center));
-                left=Mathf.Min(left,center.x);right=Mathf.Max(right,center.x);bottom=Mathf.Min(bottom,center.y);
+                if(strip.GetChild(i) is not RectTransform native||!native.gameObject.activeInHierarchy||
+                    native.name=="EndSlot"||native.name.StartsWith("Aura.",StringComparison.Ordinal)||
+                    native.TryGetComponent<NativeSlotButton>(out _)||!native.TryGetComponent<ButtonManager>(out _))continue;
+                var center=(Vector2)strip.InverseTransformPoint(native.TransformPoint(native.rect.center));
+                if(hasRefRow&&Mathf.Abs(center.y-originalCenter.y)>height*.5f)continue;
+                float nativeWidth=Mathf.Max(36,native.rect.width*Mathf.Abs(native.localScale.x));
+                if(center.x<left){left=center.x;leftY=center.y;leftWidth=nativeWidth;}
+                if(center.x>right)right=center.x;
+                if(center.y<bottom)bottom=center.y;
             }
             if(float.IsInfinity(left))
             {
-                var center=strip.InverseTransformPoint(original.TransformPoint(original.rect.center));
-                left=right=center.x;bottom=center.y;
+                left=right=originalCenter.x;leftY=bottom=originalCenter.y;leftWidth=width;
             }
-            float width=Mathf.Max(36,original.rect.width*Mathf.Abs(original.localScale.x)),height=Mathf.Max(36,original.rect.height*Mathf.Abs(original.localScale.y));
-            float pitch=Mathf.Max(width*.75f,width+(strip.GetComponent<HorizontalLayoutGroup>()?.spacing??0));
-            int columns=Mathf.Max(1,Mathf.RoundToInt((right-left)/pitch)+1),slotCount=0;
+            float firstStep=Mathf.Max((leftWidth+width)*.5f*.75f,(leftWidth+width)*.5f+spacing);
+            float firstX=left-firstStep;
+            int slotCount=0;
             float actionY=bottom-height*.5f-6;
-            foreach(var route in catalog.Routes(GuiArea.MapTopBar).Concat(catalog.Routes(GuiArea.MapAction)))
-            {
-                if(!mapSlots.TryGetValue(route.Key,out var slot)||slot.Button==null||slot.Template!=original||
-                   slot.Route.Item!=route.Item||!slot.Route.Context.Scope.Equals(route.Context.Scope))
-                {RemoveMap(route.Key);slot=mapSlots[route.Key]=MakeMap(original,route,blocked);}
-                keep.Add(route.Key);
-                var state=catalog.State(route);
-                bool action=route.Entry.Area==GuiArea.MapAction;
-                if(slot.Generation!=generation||slot.IconKey!=state.Icon)
-                {
-                    slot.Icon.sprite=mapIcons.Replace(route.Key,action?null:load(route,state.Icon));
-                    slot.IconKey=state.Icon;
-                    slot.Icon.enabled=slot.Icon.sprite!=null;slot.Generation=generation;
-                }
-                slot.Button.Caption(slot.Icon.enabled?"":state.Caption.Length==0?route.Entry.Title:state.Caption);
-                slot.Button.interactable=state.Enabled&&!blocked();
-                if(blocked())slot.Tip.transform.parent.gameObject.SetActive(false);
-                slot.Tip.text=EntryBadge.Hint(route,state);
-                EntryBadge.Set(slot.Button.transform,state.Count);
-                var rect=(RectTransform)slot.Button.transform;
-                rect.anchorMin=rect.anchorMax=strip.pivot;rect.localScale=Vector3.one;
-                rect.sizeDelta=action?new Vector2(238,44):new Vector2(width,height);
-                if(action)
-                {
-                    rect.pivot=Vector2.one;rect.anchoredPosition=new Vector2(right+pitch*.5f,actionY);actionY-=49;
-                }
-                else
-                {
-                    // A separate row below the native buttons keeps both title
-                    // and toolbar intact even when the host inserts another tab.
-                    float y=bottom-(slotCount/columns+1)*Mathf.Max(height*.87f,pitch);
-                    rect.pivot=new Vector2(.5f,.5f);rect.anchoredPosition=new Vector2(right-slotCount%columns*pitch,y);
-                    float inset=Mathf.Max(0,(width-pitch)*.5f);
-                    slot.Button.targetGraphic.raycastPadding=new Vector4(inset,inset,inset,inset);
-                    slotCount++;actionY=y-height*.5f-6;
-                }
-            }
+            SyncMapArea(GuiArea.MapTopBar,false,original,strip,load,generation,blocked,width,height,pitch,firstX,leftY,right,ref slotCount,ref actionY);
+            SyncMapArea(GuiArea.MapAction,true,original,strip,load,generation,blocked,width,height,pitch,firstX,leftY,right,ref slotCount,ref actionY);
         }
-        foreach(string key in mapSlots.Keys.Where(k=>!keep.Contains(k)).ToArray())RemoveMap(key);
+        if(mapSlots.Count>mapKeep.Count)
+        {
+            staleMapKeys.Clear();
+            foreach(string key in mapSlots.Keys)
+                if(!mapKeep.Contains(key))staleMapKeys.Add(key);
+            for(int i=0,count=staleMapKeys.Count;i<count;i++)RemoveMap(staleMapKeys[i]);
+            staleMapKeys.Clear();
+        }
+    }
+    private void SyncMapArea(GuiArea area,bool action,RectTransform original,RectTransform strip,
+        Func<GuiCatalog.Route,string,ResourceLease<Sprite>?> load,long generation,Func<bool> blocked,
+        float width,float height,float pitch,float firstX,float leftY,float right,ref int slotCount,ref float actionY)
+    {
+        var routes=catalog.Routes(area);
+        if(routes is IReadOnlyList<GuiCatalog.Route> list)
+        {
+            for(int i=0,count=list.Count;i<count;i++)
+                PlaceMapSlot(list[i],action,original,strip,load,generation,blocked,width,height,pitch,firstX,leftY,right,ref slotCount,ref actionY);
+            return;
+        }
+        foreach(var route in routes)
+            PlaceMapSlot(route,action,original,strip,load,generation,blocked,width,height,pitch,firstX,leftY,right,ref slotCount,ref actionY);
+    }
+    private void PlaceMapSlot(GuiCatalog.Route route,bool action,RectTransform original,RectTransform strip,
+        Func<GuiCatalog.Route,string,ResourceLease<Sprite>?> load,long generation,Func<bool> blocked,
+        float width,float height,float pitch,float firstX,float leftY,float right,ref int slotCount,ref float actionY)
+    {
+        if(!mapSlots.TryGetValue(route.Key,out var slot)||slot.Button==null||slot.Template!=original||
+           slot.Route.Item!=route.Item||!slot.Route.Context.Scope.Equals(route.Context.Scope))
+        {RemoveMap(route.Key);slot=mapSlots[route.Key]=MakeMap(original,route,blocked);}
+        mapKeep.Add(route.Key);
+        var state=catalog.State(route);
+        if(slot.Generation!=generation||slot.IconKey!=state.Icon)
+        {
+            slot.Icon.sprite=mapIcons.Replace(route.Key,action?null:load(route,state.Icon));
+            slot.IconKey=state.Icon;
+            slot.Icon.enabled=slot.Icon.sprite!=null;slot.Generation=generation;
+        }
+        slot.Button.Caption(slot.Icon.enabled?"":state.Caption.Length==0?route.Entry.Title:state.Caption);
+        slot.Button.interactable=state.Enabled&&!blocked();
+        if(blocked())slot.Tip.transform.parent.gameObject.SetActive(false);
+        if(!slot.TipInitialized||slot.TipHint!=state.Hint||slot.TipCaption!=state.Caption||
+            slot.TipReason!=state.DisabledReason||slot.TipReady!=state.Enabled)
+        {
+            slot.TipHint=state.Hint;slot.TipCaption=state.Caption;
+            slot.TipReason=state.DisabledReason;slot.TipReady=state.Enabled;slot.TipInitialized=true;
+            slot.Tip.text=EntryBadge.Hint(route,state);
+        }
+        EntryBadge.Set(slot.Button.transform,state.Count);
+        var rect=(RectTransform)slot.Button.transform;
+        rect.anchorMin=rect.anchorMax=strip.pivot;rect.localScale=Vector3.one;
+        rect.sizeDelta=action?new Vector2(238,44):new Vector2(width,height);
+        if(action)
+        {
+            rect.pivot=Vector2.one;rect.anchoredPosition=new Vector2(right+pitch*.5f,actionY);actionY-=49;
+        }
+        else
+        {
+            rect.pivot=new Vector2(.5f,.5f);rect.anchoredPosition=new Vector2(firstX-slotCount*pitch,leftY);
+            float inset=Mathf.Max(0,(width-pitch)*.5f);
+            slot.Button.targetGraphic.raycastPadding=new Vector4(inset,inset,inset,inset);
+            slotCount++;
+        }
     }
 }

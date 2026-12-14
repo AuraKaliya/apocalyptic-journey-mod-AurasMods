@@ -239,6 +239,10 @@ internal static partial class RecordsReplayChecks
         Require(overview.Mvp==null&&AuraTools.Presentation.DamageHistoryScore.Mvp(original)==null&&
             AuraTools.Presentation.DamageHistoryScore.Mvp(damage.Players)==Ally,"consumer ranking requires resolved attribution");
         ContributionRow Row(string id,long health,long shield)=>new ContributionRow(id,health,shield,2,true,new long[]{3});
+        var sharedSource=new ContributionRow("Shared",9,4,2,true,new long[]{3,6});
+        var parts=AuraTools.Presentation.DamageHistoryScore.SourceTotals(Row(Ally,6,4),new[]{sharedSource},damage.Hits).ToArray();
+        Require(parts.Length==1&&parts[0].Source=="Shared"&&parts[0].Amount==10,
+            "member source includes shield absorption and excludes another player's hit using that source");
         var empty=new ContributionRow("",0,0,2,true,Array.Empty<long>());
         var tie=new ContributionSummary(Row("Team",10,99),empty,empty,empty,
             new[]{Row("B",5,99),Row("A",5,0)},Array.Empty<RecordGap>());

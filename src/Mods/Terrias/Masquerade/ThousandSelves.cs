@@ -130,14 +130,27 @@ internal static class ThousandSelves
                 Store(owner,selected(owner,choice),draw);
             });
         }
+        string Compare(CareerStatusFields field,bool swap)
+        {
+            string Show(CareerStatusImage image)=>field switch
+            {
+                CareerStatusFields.Health=>image.Health?.ToString()??"—",
+                CareerStatusFields.Power=>image.Power?.ToString()??"—",
+                CareerStatusFields.Shield=>image.Shield?.ToString()??"—",
+                _=>image.BuffsRecorded?image.Buffs.Count+" 种":"—"
+            };
+            var current=Show(live);var saved=Show(state.Record);
+            return Label(field)+(swap?"　自身 "+current+" → "+saved+"　记录 "+saved+" → "+current:
+                "　记录 "+saved+" → "+current);
+        }
         switch(id)
         {
             case "initial":Store(t,state.Capture(live,CareerStatusFields.All));break;
-            case "trace":Pick(Single.Select(f=>new ChoiceOption(f.ToString(),Label(f))),(owner,s)=>state.Capture(owner.CaptureStatus(Excluded),Parse(s)));break;
+            case "trace":Pick(Single.Select(f=>new ChoiceOption(f.ToString(),Compare(f,false))),(owner,s)=>state.Capture(owner.CaptureStatus(Excluded),Parse(s)));break;
             case "smile":Store(t,state.CaptureVitals(live,MasqueradeCardRules.SmilePeakIncrease));break;
             case "faces":Store(t,state.CaptureBuffs(live,MasqueradeCardRules.BuffIncrease));break;
             case "sorrow":if(state.Capture(live,CareerStatusFields.Power))Store(t,true,state.Maximum.Power??0);break;
-            case "switch":Pick(Single.Where(f=>(f&Vitals)!=0&&state.Record.Has(f)).Select(f=>new ChoiceOption(f.ToString(),Label(f))),(owner,s)=>Exchange(owner,Parse(s)));break;
+            case "switch":Pick(Single.Where(f=>(f&Vitals)!=0&&state.Record.Has(f)).Select(f=>new ChoiceOption(f.ToString(),Compare(f,true))),(owner,s)=>Exchange(owner,Parse(s)));break;
             case "encore":Store(t,Exchange(t,CareerStatusFields.Power));break;
             case "borrow":Pick(Positive(live,state.Record).Select(b=>new ChoiceOption(b.Id,b.Name+"　当前 "+live.BuffLevel(b.Id)+"　记录 "+state.Record.BuffLevel(b.Id))),
                 (owner,s)=>Exchange(owner,CareerStatusFields.Buffs,s),2);break;

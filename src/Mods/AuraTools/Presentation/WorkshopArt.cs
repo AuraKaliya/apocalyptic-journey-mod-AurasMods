@@ -1,3 +1,4 @@
+using Aura.Core.Api.GUI;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -60,8 +61,9 @@ namespace AuraTools.Presentation
             var gesture = tool == ArtTool.Move ? PixelCanvasGesture.Move : tool == ArtTool.Fill ? PixelCanvasGesture.Point : PixelCanvasGesture.Brush;
             rows.Add(new ViewComponent("Paint", new PixelCanvas(art.Width, art.Height, pixels, brush, gesture), accessibleName: "像素画布"));
             rows.Add(Input("Brush", brush.ToString("X8"), "画笔 RGBA"));
-            rows.Add(Row("Palette", Button("Pencil", "铅笔", tool != ArtTool.Brush), Button("Flood", "填充", tool != ArtTool.Fill),
-                Button("White", "白色"), Button("Black", "黑色"), Button("Erase", "橡皮")));
+            rows.Add(GuiControls.Segments("Palette",GuiControls.Choice("Pencil","铅笔",tool==ArtTool.Brush),
+                GuiControls.Choice("Flood","填充",tool==ArtTool.Fill)));
+            rows.Add(GuiControls.TableRow("Ink",Button("White","白色"),Button("Black","黑色"),Button("Erase","橡皮")));
             if (workshop is IWorkshopImageFiles)
             {
                 rows.Add(Row("Files", Button("ChooseReference", "选择参考图"), Button("ExportPng", "导出 PNG 序列")));

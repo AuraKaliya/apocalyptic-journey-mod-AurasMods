@@ -55,6 +55,12 @@ internal sealed class OrdinaryStartValidation
         foreach(var slot in new[]{StartSlot.Career,StartSlot.Familiar,StartSlot.Deck,StartSlot.Relics})
             known[slot]=new HashSet<string>(Candidates(slot).Select(c=>c.Id),StringComparer.Ordinal);
         bool Known(StartSlot slot,string id)=>known.TryGetValue(slot,out var ids)&&ids.Contains(id)&&profile.Reason(slot,id,"")=="";
+        string Name(StartSlot slot,string? id)
+        {
+            if(string.IsNullOrWhiteSpace(id))return "空";
+            var name=Candidates(slot).FirstOrDefault(c=>c.Id==id)?.Name??profile.Label(slot,id!)?.Name;
+            return string.IsNullOrWhiteSpace(name)||name==id?"已失效条目":name!;
+        }
         void Add(StartIssueLevel level,string subject,string reason,StartSlot? slot=null,string? owner=null)=>
             issues.Add(new StartIssue(level,subject,reason,slot,owner));
 
@@ -72,7 +78,7 @@ internal sealed class OrdinaryStartValidation
                     Add(draftLevel,"随机职业","当前没有可随机的角色候选"+rejectHint+disabledNote,StartSlot.Career);
             }
             else if(!Known(StartSlot.Career,career))
-                Add(draftLevel,"角色「"+career+"」",profile.Reason(StartSlot.Career,career,"不在当前角色候选")+rejectHint+disabledNote,StartSlot.Career);
+                Add(draftLevel,"角色「"+Name(StartSlot.Career,career)+"」",profile.Reason(StartSlot.Career,career,"不在当前角色候选")+rejectHint+disabledNote,StartSlot.Career);
         }
         string familiar=profile.Familiar??"";
         if(familiar.Length>0)
@@ -83,7 +89,7 @@ internal sealed class OrdinaryStartValidation
                     Add(draftLevel,"随机使魔","当前没有可随机的使魔候选"+rejectHint+disabledNote,StartSlot.Familiar);
             }
             else if(!Known(StartSlot.Familiar,familiar))
-                Add(draftLevel,"使魔「"+familiar+"」",profile.Reason(StartSlot.Familiar,familiar,"不在当前使魔候选")+rejectHint+disabledNote,StartSlot.Familiar);
+                Add(draftLevel,"使魔「"+Name(StartSlot.Familiar,familiar)+"」",profile.Reason(StartSlot.Familiar,familiar,"不在当前使魔候选")+rejectHint+disabledNote,StartSlot.Familiar);
         }
 
         // With a native or random career every currently eligible role is reachable. A
@@ -106,12 +112,12 @@ internal sealed class OrdinaryStartValidation
                 StartSlot slot=deck?StartSlot.Deck:StartSlot.Relics;
                 string kind=deck?"卡牌":"遗物";
                 bool global=ownerId==null;
-                string prefix=global?kind:"按角色「"+ownerId+"」·"+kind;
+                string prefix=global?kind:"按角色「"+Name(StartSlot.Career,ownerId)+"」·"+kind;
                 string mode=load.Mode(deck)??"";
                 if(Array.IndexOf(Modes,mode)<0)
                 {
                     // The saved file itself becomes unreadable for any mode outside this set, even while disabled.
-                    Add(StartIssueLevel.Block,prefix,"来源「"+(mode.Length==0?"空":mode)+"」无效，应为沿用备战、继承全局、明确清空或替换",
+                    Add(StartIssueLevel.Block,prefix,"来源无效，应为沿用备战、继承全局、明确清空或替换",
                         slot,ownerId);
                     continue;
                 }
@@ -138,7 +144,7 @@ internal sealed class OrdinaryStartValidation
                 if(mode!="replace")
                 {
                     foreach(var item in items.Distinct().Where(id=>!Known(slot,id)))
-                        Add(StartIssueLevel.Warning,prefix+"「"+item+"」","替换清单暂未使用，当前条目不可用",slot,ownerId);
+                        Add(StartIssueLevel.Warning,prefix+"「"+Name(slot,item)+"」","替换清单暂未使用，当前条目不可用",slot,ownerId);
                     continue;
                 }
                 if(items.Count==0)Add(level,prefix,"替换清单为空，请选择明确清空、沿用备战或添加条目"+note,slot,ownerId);
@@ -148,7 +154,7 @@ internal sealed class OrdinaryStartValidation
                     Add(level,prefix,"已选 "+items.Count+" 项，超过 "+MaxItems+" 项上限"+note,slot,ownerId);
                 foreach(var raw in items.Distinct())
                     if(string.IsNullOrEmpty(raw)||!Known(slot,raw))
-                        Add(level,prefix+"「"+(string.IsNullOrEmpty(raw)?"空":raw)+"」",profile.Reason(slot,raw,"不在当前"+kind+"候选")+note,slot,ownerId);
+                        Add(level,prefix+"「"+Name(slot,raw)+"」",profile.Reason(slot,raw,"不在当前"+kind+"候选")+note,slot,ownerId);
             }
         }
         Loadout(profile.Global,null);
@@ -168,11 +174,11 @@ internal sealed class OrdinaryStartValidation
                 if(owner==null)Add(StartIssueLevel.Block,"按角色配置","缺少角色 ID，保存后无法读取");
                 else
                 {
-                    if(!seen.Add(owner))Add(StartIssueLevel.Block,"角色配置「"+owner+"」","重复，保存后无法读取");
+                    if(!seen.Add(owner))Add(StartIssueLevel.Block,"角色配置「"+Name(StartSlot.Career,owner)+"」","重复，保存后无法读取");
                     if(!Known(StartSlot.Career,owner))
                         Add(profile.Enabled&&equipment&&profile.PerRole&&reachable.Contains(owner)&&
                             (entry.CardsMode!="inherit"||entry.RelicsMode!="inherit")?StartIssueLevel.Block:StartIssueLevel.Warning,
-                            "角色配置「"+owner+"」",profile.Reason(StartSlot.Career,owner,"该角色当前不可选，配置将保留"),StartSlot.Career,owner);
+                            "角色配置「"+Name(StartSlot.Career,owner)+"」",profile.Reason(StartSlot.Career,owner,"该角色当前不可选，配置将保留"),StartSlot.Career,owner);
                 }
                 Loadout(entry,owner);
             }

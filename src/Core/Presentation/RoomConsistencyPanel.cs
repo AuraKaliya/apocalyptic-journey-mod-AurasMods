@@ -1,4 +1,5 @@
 using Aura.Core.Api.GUI;
+using Aura.Core.Api.Content;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -12,12 +13,19 @@ namespace Aura.Core.Presentation
     internal sealed class RoomConsistencyPanel
     {
         private readonly IViewApi views;
+        private readonly IScopeLifecycle scopes;
+        private OwnerRef? jobPlayer;
+        private bool SamePlayer=>scopes.HasLocalPlayer&&jobPlayer.Equals(scopes.LocalPlayer);
+        private int memberPage;
+        private bool resourceEvidence;
+        private const int MemberColumns=4;
         private readonly IRoomConsistencyApi service;
         private readonly ViewRegistration panel;
         private readonly IGuiFloatingApi floating;
         private readonly GuiRegistration tool;
         private ScopeRef? shown,jobRoom;
         private bool resources,confirm;
+        private bool environment;
         private ConsistencyPlan? preview;
         private RoomPackageDetails? packages;
         private string? job;
@@ -30,23 +38,31 @@ namespace Aura.Core.Presentation
         private bool pollResources,pollPackages;
         private string resourceProgress="",packageProgress="";
 
-        internal RoomConsistencyPanel(IViewApi views,IRoomConsistencyApi service)
+        internal RoomConsistencyPanel(IViewApi views,IRoomConsistencyApi service,IScopeLifecycle scopes)
         {
-            this.views=views;this.service=service;
+            this.views=views;this.service=service;this.scopes=scopes;
             panel=views.RegisterView(new ViewDefinition("RoomSync","1",ScopeKind.Lobby,
                 new MountSpec(ViewSurface.FloatingDetail,ViewRect.Fill)),Render,Click).Value;
             var gui=((IGuiSource)views).Gui;floating=(IGuiFloatingApi)gui;
-            var check=gui.Register(new GuiEntry("RoomSync","版本与资源检查",30,"settings","RoomSync",Close),ctx=>{
-                if(!jobRoom.Equals(ctx.Scope)){job=packageJob=null;jobRoom=ctx.Scope;}
-                shown=ctx.Scope;resources=confirm=false;selected.Clear();expandedKey=null;return Compare(ctx.Scope);});
+            var check=gui.Register(new GuiEntry("RoomSync","版本与资源检查",30,"settings","RoomSync",Close).WithWideDetail(),ctx=>{
+                if(!scopes.HasLocalPlayer)return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"请选择本机玩家后再核对。");
+                if(!jobRoom.Equals(ctx.Scope)||!SamePlayer)
+                {
+                    job=packageJob=null;jobRoom=ctx.Scope;jobPlayer=scopes.LocalPlayer;
+                }
+                shown=ctx.Scope;resources=confirm=false;selected.Clear();expandedKey=null;environment=false;return Compare(ctx.Scope);});
             if(!check.IsSuccess)throw new InvalidOperationException(check.Error.Message);
             tool=check.Value;
         }
-        private void Close(){shown=null;preview=null;packages=null;pollResources=pollPackages=false;selected.Clear();confirm=false;expandedKey=null;views.Refresh(panel);}
-        private static ViewComponent Button(string key,string text,bool enabled=true)=>new ViewComponent(key,ComponentKind.Button,text,enabled:enabled);
-        private static ViewComponent Label(string key,string text)=>new ViewComponent(key,ComponentKind.Text,text);
+        private void Close(){shown=null;preview=null;packages=null;pollResources=pollPackages=false;selected.Clear();confirm=false;expandedKey=null;environment=resourceEvidence=false;memberPage=0;seats.Clear();views.Refresh(panel);}
         internal void Tick()
         {
+            if(jobPlayer.HasValue&&!SamePlayer)
+            {
+                jobPlayer=null;jobRoom=null;job=packageJob=null;
+                if(shown.HasValue&&!floating.CloseDetail(tool,shown.Value).IsSuccess)Close();
+                return;
+            }
             if(!shown.HasValue || (!pollResources && !pollPackages) || System.Diagnostics.Stopwatch.GetTimestamp()<nextPoll)return;
             nextPoll=System.Diagnostics.Stopwatch.GetTimestamp()+System.Diagnostics.Stopwatch.Frequency/2;
             if(ReadProgress(false))views.Refresh(panel);
@@ -92,19 +108,19 @@ namespace Aura.Core.Presentation
                     var id=seat?.Find("RoleParent/role")?.GetComponent<AnimatorRole>()?.InstanceId;
                     if(id==null||!preview.Room.Members.Contains(id))continue;
                     var label=seat!.Find("Bottom/Name/text")?.GetComponent<TMPro.TMP_Text>()?.text;
-                    seats[id]=(i,string.IsNullOrWhiteSpace(label)?id:label!);
+                    seats[id]=(i,string.IsNullOrWhiteSpace(label)||label==id?"":label!);
                 }
             selected.Clear();
             confirm=false;
             expandedKey=null;
+            environment=resourceEvidence=false;memberPage=0;
             status=!plan.IsSuccess?plan.Error.Message:(notice??"");
             ReadProgress(true);
             return views.Refresh(panel);
         }
         private ViewComponent Render(ViewContext ctx)
         {
-            if(!shown.Equals(ctx.Scope))return new ViewComponent("Room",ComponentKind.Hidden);
-            var lines=new List<ViewComponent>();
+            if(!shown.Equals(ctx.Scope)||!SamePlayer)return new ViewComponent("Room",ComponentKind.Hidden);
             PackageSyncJob? currentPackageJob=null;
             string? packageJobError=null;
             if(!resources && packageJob!=null)
@@ -121,53 +137,189 @@ namespace Aura.Core.Presentation
                 if(resourceState.IsSuccess)currentResourceJob=resourceState.Value;
                 else resourceJobError=resourceState.Error.Message;
             }
+            var room=preview?.Room;
+            string[] pinned=room==null?Array.Empty<string>():new[]{room.Host,room.Local}.Distinct(StringComparer.Ordinal).ToArray();
+            string[] others=room==null?Array.Empty<string>():room.Members.Except(pinned,StringComparer.Ordinal)
+                .OrderBy(id=>seats.TryGetValue(id,out var seat)?seat.Slot:int.MaxValue).ThenBy(id=>id,StringComparer.Ordinal).ToArray();
+            string[] people=pinned.Concat(others).ToArray();
+            string Name(string id)
+            {
+                if(seats.TryGetValue(id,out var seat))return seat.Slot+"P"+(seat.Name.Length==0?"":" "+seat.Name);
+                int index=Array.IndexOf(people,id);
+                return index<0?"未记录":("成员 "+(index+1));
+            }
+            string Member(string id)=>Name(id)+(id==room?.Host?"（房主）":"")+(id==room?.Local?"（本机）":"");
+            var header=new List<ViewComponent>{GuiControls.Heading("Title","版本与资源检查")};
+            if(room!=null)
+            {
+                string identity=string.Join("　",pinned.Select(Member));
+                header.Add(GuiControls.Label("Members",identity));
+            }
+            header.Add(GuiControls.Segments("Tabs",
+                GuiControls.Choice("Packages","发布包",!resources),GuiControls.Choice("Resources","受管资源",resources)));
+            var body=new List<ViewComponent>();
+            var footer=new List<ViewComponent>();
             if(preview!=null)
             {
-                var room=preview.Room;
-                var people=room.Members.OrderBy(id=>seats.TryGetValue(id,out var seat)?seat.Slot:int.MaxValue).ThenBy(id=>id,StringComparer.Ordinal).ToArray();
-                string Member(string id)=>(seats.TryGetValue(id,out var seat)?seat.Slot+"P "+seat.Name:id)+(id==room.Host?"（房主）":"")+(id==room.Local?"（本机）":"");
-                lines.Add(Label("Members",string.Join("　",people.Select(Member))));
-                int i=0;
                 if(!resources)
                 {
-                    packages!.AppendPackageTab(lines,people,Member,selected,expandedKey,currentPackageJob?.State==PackageSyncState.Running);
+                    var details=packages!;
+                    // Matrix row/name keys follow package keys, cells pair package key tokens with member IDs; actions stay on package keys.
+                    var comparison=RoomComparison.Build(details,people);
+                    var headCells=new List<ViewComponent>{GuiControls.Label("PkgHead/Name","发布包")};
+                    int perPage=MemberColumns-pinned.Length;
+                    int pages=Math.Max(1,(others.Length+perPage-1)/perPage);
+                    memberPage=Math.Clamp(memberPage,0,pages-1);
+                    var visibleMembers=pinned.Concat(others.Skip(perPage*memberPage).Take(perPage)).ToArray();
+                    if(pages>1)
+                        header.Add(GuiControls.TableRow("MemberPages",
+                            GuiControls.Action("PrevMembers","上一组",memberPage>0),
+                            GuiControls.Label("MemberPage",(memberPage+1)+" / "+pages),
+                            GuiControls.Action("NextMembers","下一组",memberPage+1<pages)));
+                    foreach(var member in visibleMembers)
+                        headCells.Add(GuiControls.Label("PkgHead/Member/"+member,Member(member)));
+                    headCells.Add(GuiControls.Label("PkgHead/Detail","依据"));
+                    header.Add(GuiControls.TableRow("PkgHead",headCells.ToArray()));
+                    if(comparison.Rows.Count==0)
+                        body.Add(GuiControls.Label("NoPkg","当前成员清单中没有已上报的发布包"));
+                    foreach(var row in comparison.Rows)
+                    {
+                        var cells=new List<ViewComponent>();
+                        if(row.Entry.CanSelect)
+                            cells.Add(GuiControls.CheckBox("Pick/"+row.Key,row.Name,selected.Contains(row.Key)));
+                        else
+                            cells.Add(GuiControls.Label("PkgName/"+row.Key,row.Name));
+                        foreach(var cell in row.Cells.Where(c=>visibleMembers.Contains(c.Member)))
+                            cells.Add(GuiControls.Label("PkgCell/"+RoomPackageDetails.KeyToken(row.Key)+"/"+cell.Member,cell.Caption));
+                        cells.Add(GuiControls.Action("Detail/"+row.Key,expandedKey==row.Key?"收起依据":"查看依据"));
+                        body.Add(GuiControls.TableRow("PkgRow/"+row.Key,cells.ToArray()));
+                        if(expandedKey==row.Key)
+                            details.AppendDetail(body,row.Entry,people,Member);
+                    }
+                    if(!details.HostReady || !details.LocalReady)
+                        body.Add(GuiControls.Label("Wait","房主或本机清单尚未收齐，暂无法完成一致性核对"));
+                    int systemIndex=0;
+                    foreach(var difference in preview.Packages.Where(d=>d.Host==null&&d.Local==null))
+                        body.Add(GuiControls.Label("SystemDiff/"+(systemIndex++),RoomPackageDetails.DifferenceKindText(difference.Kind)));
+                    int unknownIndex=0;
+                    foreach(string reason in preview.Unverified)
+                        body.Add(GuiControls.Label("Unknown/"+(unknownIndex++),"待核实 · "+RoomPackageDetails.FormatUnverified(reason,Member)));
+                    body.Add(GuiControls.Action("EnvDetail",environment?"收起运行环境依据":"查看运行环境依据"));
+                    if(environment)
+                        details.AppendEnvironmentEvidence(body,people,Member);
+                    body.Add(GuiControls.Label("TargetScope","标为磁盘的版本只反映安装清单，进程版本未单独核实。若在游戏外换过包，请重启后重新核对。"));
                 }
                 else
                 {
-                    if(confirm)lines.Add(Label("Scope","本次仅处理下列已登记的发布资源。个人设置、存档与草稿保存在本机。"));
-                    foreach(var item in preview.Resources)
-                        lines.Add(Label("Resource"+i++,item.Release.Identity.Id+" · "+item.Release.Identity.Version+" · "+
-                            (item.Release.Descriptor.Policy==Api.Content.ResourceSyncPolicy.SyncFromHost?"同步主机":"同步所有")+" · "+ResourceState(item.State)+" "+item.Reason));
-                    if(preview.Resources.Count==0)lines.Add(Label("Empty","当前房间没有已登记的受管资源。"));
-                    else if(confirm){lines.Add(Button("Back","返回资源清单"));lines.Add(Button("Sync","确认同步已登记资源"));}
-                    else lines.Add(Button("Preview","查看同步范围"));
-                    foreach(string reason in preview.Unverified)lines.Add(Label("Unknown"+i++,RoomPackageDetails.FormatUnverified(reason,Member)));
+                    if(confirm)
+                    {
+                        int needed=preview.Resources.Count(item=>item.State==ResourceTransferState.Needed);
+                        int verified=preview.Resources.Count(item=>item.State==ResourceTransferState.Verified);
+                        body.Add(GuiControls.Label("Scope","本次待接收 "+needed+" 项，已核对 "+verified+" 项，暂不可同步 "+
+                            (preview.Resources.Count-needed-verified)+" 项。个人设置、存档与草稿保存在本机。"));
+                    }
+                    if(preview.Resources.Count==0)
+                        body.Add(GuiControls.Label("Empty","当前房间没有已登记的受管资源。"));
+                    else
+                    {
+                        header.Add(GuiControls.TableRow("ResourceHead",
+                            GuiControls.Label("ResourceHead/Source","来源"),GuiControls.Label("ResourceHead/Name","资源"),
+                            GuiControls.Label("ResourceHead/Use","用途"),GuiControls.Label("ResourceHead/Policy","同步策略"),
+                            GuiControls.Label("ResourceHead/State","本机状态")));
+                        var captions=preview.Resources.Select(r=>GuiControls.ResourceTitle(r.Release,ctx.Language)).ToArray();
+                        var duplicates=captions.GroupBy(c=>c,StringComparer.Ordinal).Where(group=>group.Count()>1)
+                            .Select(group=>group.Key).ToHashSet(StringComparer.Ordinal);
+                        for(int r=0;r<preview.Resources.Count;r++)
+                        {
+                            var item=preview.Resources[r];var release=item.Release;var identity=release.Identity;
+                            string key="ResourceCell/"+r;
+                            string name=captions[r]+(duplicates.Contains(captions[r])?" · "+identity.Version:"");
+                            body.Add(GuiControls.TableRow("ResourceRow/"+r,
+                                GuiControls.Label(key+"/Source",identity.Id.Provider.Value),
+                                GuiControls.Label(key+"/Name",name),
+                                GuiControls.Label(key+"/Use",Purpose(release.Descriptor)),
+                                GuiControls.Label(key+"/Policy",release.Descriptor.Policy==ResourceSyncPolicy.SyncFromHost?"同步房主":"同步全员"),
+                                GuiControls.Label(key+"/State",ResourceState(item.State))));
+                            if(resourceEvidence)
+                            {
+                                string from=string.Join("、",item.Sources.Select(Member));
+                                body.Add(GuiControls.Label(key+"/Evidence",identity.Id+" · "+identity.Version+
+                                    (from.Length==0?"":"　提供者 "+from)+"\n"+identity.Sha256+
+                                    (string.IsNullOrWhiteSpace(item.Reason)?"":"\n"+item.Reason)));
+                            }
+                        }
+                    }
+                    int unverifiedIndex=0;
+                    foreach(string reason in preview.Unverified)
+                        body.Add(GuiControls.Label("Unknown/"+(unverifiedIndex++),"待核实 · "+RoomPackageDetails.FormatUnverified(reason,Member)));
                 }
             }
             if(!resources)
-            {
-                RoomPackageDetails.AppendPackageJob(lines,currentPackageJob,packageJobError);
-                if(currentPackageJob?.State==PackageSyncState.NeedsAttention && currentPackageJob.Items.Any(item=>item.State==PackageItemState.Failed || item.State==PackageItemState.ManualInstallation))
-                    lines.Add(Button("RetryPackages","重试上次提交中失败或需手动处理的包"));
-            }
+                RoomPackageDetails.AppendPackageJob(body,currentPackageJob,packageJobError,key=>packages?.PackageName(key)??RoomPackageDetails.DisplayKey(key));
             else
             {
                 if(currentResourceJob!=null)
-                    lines.Add(Label("ResourceJob","资源 "+currentResourceJob.State+" · "+currentResourceJob.ReceivedBytes+"/"+currentResourceJob.ExpectedBytes+" 字节 · "+currentResourceJob.Reason));
+                {
+                    string progress="资源 "+ResourceJobStateText(currentResourceJob.State)+" · "+currentResourceJob.ReceivedBytes+"/"+currentResourceJob.ExpectedBytes+" 字节";
+                    if(resourceEvidence&&!string.IsNullOrWhiteSpace(currentResourceJob.Reason))progress+=" · "+currentResourceJob.Reason;
+                    body.Add(GuiControls.Label("ResourceJob",progress));
+                }
                 else if(resourceJobError!=null)
-                    lines.Add(Label("ResourceJobErr",resourceJobError));
-                if(currentResourceJob!=null && currentResourceJob.State==SyncJobState.Interrupted)
-                    lines.Add(Button("RetryResources","继续接收剩余资源"));
+                    body.Add(GuiControls.Label("ResourceJobErr",resourceJobError));
             }
-            if(status.Length!=0)lines.Add(Label("Status",status));
-            var toolbar=new ViewComponent("Buttons",ComponentKind.Row,children:new[]{
-                Button("Packages","发布包"),Button("Resources","受管资源"),Button("Recheck","重新核对"),Button("Close","关闭")});
-            return new ViewComponent("Room",ComponentKind.Column,children:new[]{Label("Title","版本与资源检查"),toolbar,new ViewComponent("Results",ComponentKind.Scroll,children:lines)});
+            var actions=new List<ViewComponent>();
+            bool receiving=currentResourceJob?.State==SyncJobState.Receiving;
+            bool installing=currentPackageJob?.State==PackageSyncState.Running;
+            if(!resources && packages!=null && packages.HasSelectable)
+                actions.Add(GuiControls.Primary("Install","确认同步所选发布包（已选 "+selected.Count+" 项）",!installing&&selected.Count>0));
+            if(resources && preview!=null && preview.Resources.Count!=0)
+            {
+                actions.Add(GuiControls.Action("ResourceEvidence",resourceEvidence?"收起依据":"查看依据"));
+                if(confirm)
+                {
+                    actions.Add(GuiControls.Action("Back","返回资源清单"));
+                    actions.Add(GuiControls.Primary("Sync","确认同步已登记资源",!receiving));
+                }
+                else actions.Add(GuiControls.Action("Preview",receiving?"接收中":"查看同步范围",!receiving));
+            }
+            if(!resources && currentPackageJob!=null && currentPackageJob.State==PackageSyncState.NeedsAttention &&
+                currentPackageJob.Items.Any(item=>item.State==PackageItemState.Failed || item.State==PackageItemState.ManualInstallation))
+                actions.Add(GuiControls.Action("RetryPackages","重试上次提交中失败或需手动处理的包"));
+            if(resources && currentResourceJob!=null && currentResourceJob.State==SyncJobState.Interrupted)
+                actions.Add(GuiControls.Action("RetryResources","继续接收剩余资源"));
+            actions.Add(GuiControls.Action("Recheck","重新核对"));
+            actions.Add(GuiControls.Action("Close","关闭"));
+            footer.Add(GuiControls.Row("Buttons",actions.ToArray()));
+            if(status.Length!=0)body.Insert(0,GuiControls.Label("Status",status));
+            return GuiControls.Workspace("Room",
+                new ViewComponent("Header",ComponentKind.Column,children:header),
+                GuiControls.List("Results",body),
+                new ViewComponent("Footer",ComponentKind.Column,children:footer));
         }
         private static string ResourceState(ResourceTransferState state)=>state switch{ResourceTransferState.Verified=>"已核对",ResourceTransferState.Needed=>"待接收",ResourceTransferState.Conflict=>"冲突",ResourceTransferState.MissingDependency=>"缺少依赖",_=>"待核实"};
+        private static string ResourceJobStateText(SyncJobState state)=>state switch{SyncJobState.Receiving=>"接收中",SyncJobState.Completed=>"已完成",SyncJobState.Interrupted=>"已中断",SyncJobState.Cancelled=>"已取消",SyncJobState.RoomChanged=>"房间已变更",_=>state.ToString()};
+        private static string Purpose(ResourceDescriptor data)
+        {
+            string[] uses=data.Usages.Select(u=>u.Use switch
+            {
+                ResourceUse.CardArtwork=>"卡面",ResourceUse.CardFrame=>"卡框",ResourceUse.CardSound=>"卡牌音效",
+                ResourceUse.CardMaterial=>"卡牌材质",ResourceUse.BattleMusic=>"战斗音乐",ResourceUse.Voice=>"语音",
+                ResourceUse.SkillScene or ResourceUse.CardScene or ResourceUse.MealScene or ResourceUse.EventScene=>"演出",
+                ResourceUse.ModeCover or ResourceUse.ModeHighlight=>"模式封面",ResourceUse.BattlefieldBackdrop=>"战场背景",
+                ResourceUse.MapNodeArtwork=>"地图图片",ResourceUse.Avatar or ResourceUse.SpiritAvatar or ResourceUse.FamiliarAvatar=>"头像",
+                ResourceUse.BlessingIcon or ResourceUse.BuffIcon or ResourceUse.EnemyDictionaryIcon or ResourceUse.GuiEntryIcon or ResourceUse.ChoiceIcon=>"图标",
+                ResourceUse.DynamicPortrait=>"动态立绘",ResourceUse.RoleSkin=>"角色外观",_=>"立绘"
+            }).Distinct().ToArray();
+            return uses.Length!=0?string.Join("、",uses):data.Kind switch
+            {
+                ResourceKind.CardDefinition or ResourceKind.CardEffect or ResourceKind.AuthoredCard=>"卡牌",
+                ResourceKind.PixelEmoji=>"表情",ResourceKind.Skin=>"外观",ResourceKind.Audio=>"音频",
+                ResourceKind.Image=>"图片",ResourceKind.Video=>"视频",ResourceKind.Text=>"文本",_=>"配套资源"
+            };
+        }
         private Result<Unit> Click(ViewContext ctx,ViewAction action)
         {
-            if(!shown.Equals(ctx.Scope))return Result<Unit>.Failure(CoreErrorCode.ScopeClosed,"房间已改变。");
+            if(!shown.Equals(ctx.Scope)||!SamePlayer)return Result<Unit>.Failure(CoreErrorCode.ScopeClosed,"房间已改变。");
             if(action.Key=="Close")return floating.CloseDetail(tool,ctx.Scope);
             if(action.Key=="Packages"||action.Key=="Resources"){resources=action.Key=="Resources";confirm=false;if(preview!=null)status="";return views.Refresh(panel);}
             if(action.Key=="Recheck")
@@ -177,6 +329,16 @@ namespace Aura.Core.Presentation
             }
             if(resources)
             {
+                if(action.Key=="ResourceEvidence"){resourceEvidence=!resourceEvidence;return views.Refresh(panel);}
+                if((action.Key=="Preview"||action.Key=="Sync"||action.Key=="RetryResources")&&job!=null)
+                {
+                    var current=service.GetJob(job);
+                    if(current.IsSuccess&&current.Value.State==SyncJobState.Receiving)
+                    {
+                        status="请等待本次资源接收结束。";
+                        return views.Refresh(panel);
+                    }
+                }
                 if(action.Key=="Back"||action.Key=="Preview"){confirm=action.Key=="Preview";return views.Refresh(panel);}
                 if(action.Key=="RetryResources" && job!=null)
                 {
@@ -184,7 +346,10 @@ namespace Aura.Core.Presentation
                     if(!retried.IsSuccess)
                     {
                         if(retried.Error.Code==CoreErrorCode.StaleRevision)
+                        {
+                            job=null;
                             return Compare(ctx.Scope,"资源清单已变化，请按新清单重新确认");
+                        }
                         status=retried.Error.Message;return views.Refresh(panel);
                     }
                     return Compare(ctx.Scope);
@@ -209,15 +374,30 @@ namespace Aura.Core.Presentation
                 if(!retried.IsSuccess)
                 {
                     if(retried.Error.Code==CoreErrorCode.StaleRevision)
-                        return Compare(ctx.Scope,"房间或清单已变化，请重新核对后选择（"+retried.Error.Message+"）");
+                    {
+                        packageJob=null;
+                        return Compare(ctx.Scope,"房间或清单已变化，请重新选择发布包。");
+                    }
                     status=retried.Error.Message;return views.Refresh(panel);
                 }
                 return Compare(ctx.Scope);
+            }
+            if(action.Key=="PrevMembers"||action.Key=="NextMembers")
+            {
+                memberPage+=action.Key=="NextMembers"?1:-1;
+                return views.Refresh(panel);
+            }
+            if(action.Key=="EnvDetail")
+            {
+                environment=!environment;
+                if(environment)expandedKey=null;
+                return views.Refresh(panel);
             }
             if(action.Key.StartsWith("Detail/",StringComparison.Ordinal))
             {
                 string key=action.Key.Substring(7);
                 expandedKey=expandedKey==key?null:key;
+                environment=false;
                 return views.Refresh(panel);
             }
             if(action.Key.StartsWith("Pick/",StringComparison.Ordinal))

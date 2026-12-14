@@ -140,8 +140,10 @@ internal static class FamiliarTraining
                 return new ViewComponent("Hidden",ComponentKind.Hidden);
             var body=snapshot;var rows=new List<ViewComponent>();
             void Label(string text)=>rows.Add(new ViewComponent("Line"+rows.Count,ComponentKind.Text,text));
-            Label("本局使魔　"+body.Name+"　等级 "+body.Level+"　资质 "+body.Aptitude);
-            Label("出发时的祝福");
+            var header=new ViewComponent("Header",ComponentKind.Column,children:new[]{
+                GuiControls.Heading("Name","本局使魔 · "+body.Name),
+                GuiControls.TableRow("Values",GuiControls.Label("Level","等级 "+body.Level),GuiControls.Label("Aptitude","资质 "+body.Aptitude))});
+            rows.Add(GuiControls.Section("Blessings","出发时的祝福"));
             foreach(var blessing in body.Blessings)Label(blessing.Name+"　"+blessing.Description);
             if(body.Blessings.Count==0)Label("出发时尚无祝福。");
             var effects=api.Value.GetRunEffects(ctx.Scope,plan);
@@ -154,8 +156,7 @@ internal static class FamiliarTraining
                 }
             }
             else Label(effects.Error.Message);
-            return new ViewComponent("Run",ComponentKind.Column,children:new[]{
-                new ViewComponent("Info",ComponentKind.Scroll,children:rows),new ViewComponent("Close",ComponentKind.Button,"关闭")});
+            return GuiControls.Workspace("Run",header,GuiControls.List("Info",rows),GuiControls.Action("Close","关闭"));
         },(ctx,_)=>((IGuiFloatingApi)gui).CloseDetail(tool!,ctx.Scope));
         if(!panel.IsSuccess)return Result<Unit>.Failure(panel.Error);
         var entry=gui.Register(new GuiMapTool("RunFamiliar","本局使魔",30,"Terrias/Map.familiar","RunFamiliar",

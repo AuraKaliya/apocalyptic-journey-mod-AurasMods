@@ -29,7 +29,7 @@ namespace Aura.Core.Adventure.Modes
         private bool HasRemoteMode=>!Leaving&&transport?.CurrentMembership.Connected==true&&replicaRoom==transport.CurrentMembership.RoomId&&
             !string.IsNullOrEmpty(replicaIdentity.Mode)&&((replicaLobby.HasValue&&scopes.IsLive(replicaLobby.Value))||
             (replicaAdventure.HasValue&&scopes.IsLive(replicaAdventure.Value)));
-        private void ClearReplica(){ClearOrdinaryRoom();replicaIdentity=default;replicaSave="";replicaRoom="";replicaLobby=null;replicaAdventure=null;}
+        private void ClearReplica(){EndPanelWait();ClearOrdinaryRoom();replicaIdentity=default;replicaSave="";replicaRoom="";replicaLobby=null;replicaAdventure=null;}
         internal void LeavingRoom()
         {
             leavingLobby=LiveScope(ScopeKind.Lobby);leavingAdventure=LiveScope(ScopeKind.Adventure);
@@ -60,7 +60,7 @@ namespace Aura.Core.Adventure.Modes
                 NewSelection();
             }
             if(!replicaIdentity.Equals(identity)||replicaSave!=save||replicaRoom!=membership.RoomId)
-            {modeEpoch++;native?.ReleaseDispatcher();replicaLobby=null;replicaAdventure=null;}
+            {EndPanelWait();modeEpoch++;native?.ReleaseDispatcher();replicaLobby=null;replicaAdventure=null;}
             replicaIdentity=identity;replicaSave=save;replicaRoom=membership.RoomId;
             if(scope.Kind==ScopeKind.Lobby)replicaLobby=scope;else replicaAdventure=scope;
             return true;

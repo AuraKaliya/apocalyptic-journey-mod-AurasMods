@@ -106,7 +106,7 @@ namespace Aura.Core.Workshop
                 catch (Exception ex) when (Recoverable(ex)) { return Result<T>.Failure(CoreErrorCode.InvalidInput, ex.GetBaseException().Message); }
             }
             public Result<IDisposable> RegisterScheme(WorkScheme scheme) => Run(true, () => owner.Register(access, scheme));
-            public Result<IReadOnlyList<string>> ListDrafts(WorkKind kind) => Run(false, () => owner.ListDrafts(access, kind));
+            public Result<IReadOnlyList<DraftSummary>> ListDrafts(WorkKind kind) => Run(false, () => owner.ListDrafts(access, kind));
             public Result<WorkDraft> OpenDraft(WorkKind kind, string localId, bool create = false) => Run(false, () => owner.OpenDraft(access, kind, localId, create));
             public Result<WorkDraft> SaveDraft(WorkDraft draft) => Run(true, () => owner.SaveDraft(access, draft));
             public Result<IReadOnlyList<WorkDiagnostic>> ValidateDraft(WorkDraft draft) => Run(false, () =>

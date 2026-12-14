@@ -38,15 +38,23 @@ namespace Aura.Core.Adventure.Modes
             return values.Where(x=>!string.IsNullOrWhiteSpace(KindValue(x,"Id"))&&!x["Id"].StartsWith("*",StringComparison.Ordinal)&&
                 KindValue(x,"Rarity")!="7"&&(!personal||Singleton<GameRuntimeData>.Instance?.IsLocked(x["Id"])==false)).ToList();
         }
-        internal static IEnumerable<(string Id,string Name)> Targets(ExpeditionOffer offer,RoleTable role,bool personal)
+        internal static IEnumerable<(string Id,string Name,string Definition)> Targets(ExpeditionOffer offer,RoleTable role,bool personal)
         {
             var terms=offer.Terms.SingleOrDefault(s=>s.Kind==ExpeditionEffect.ChooseRelic||s.Kind==ExpeditionEffect.RemoveCardTag||s.Kind==ExpeditionEffect.EnchantCard);
-            if(terms==null)return Array.Empty<(string,string)>();
+            if(terms==null)return Array.Empty<(string,string,string)>();
             if(terms.Kind==ExpeditionEffect.ChooseRelic)
             return Rows(DataType.Relic,personal).Where(r=>new[]{"1","2","3"}.Contains(KindValue(r,"Rarity")))
-                    .Select(r=>(Id:r["Id"],Name:r.Localize("Name"))).GroupBy(x=>x.Id,StringComparer.Ordinal).Select(x=>x.First()).OrderBy(x=>x.Name,StringComparer.Ordinal).ToArray();
+                    .Select(r=>(Id:r["Id"],Name:r.Localize("Name"),Definition:r["Id"])).GroupBy(x=>x.Id,StringComparer.Ordinal).Select(x=>x.First()).OrderBy(x=>x.Name,StringComparer.Ordinal).ToArray();
             return PhysicalCards(role).Where(c=>terms.Kind==ExpeditionEffect.RemoveCardTag?Tags(c).Contains(terms.Definition):
-                !role.enchasedDict.ContainsKey(c.InstanceID)).Select(c=>(c.InstanceID,c.data.Localize("Name")+" · "+c.InstanceID.Substring(0,Math.Min(8,c.InstanceID.Length)))).ToArray();
+                !role.enchasedDict.ContainsKey(c.InstanceID)).Select((c,index)=>{
+                    string name=c.data.Localize("Name");
+                    string location=role.cardList.Contains(c)?"牌组":"未装备";
+                    string cost=c.Vars.TryGetValue("Expend",out var current)?current:KindValue(c.data,"Expend");
+                    string fee=int.TryParse(cost,out int value)&&value>=0?"　"+value+" 费":"";
+                    var tags=Tags(c);var marks=tags.Select(DisplayName).Where((s,i)=>!string.IsNullOrWhiteSpace(s)&&s!=tags[i]);
+                    string note=string.Join("、",marks);
+                    return (c.InstanceID,(index+1)+"　"+name+fee+"　"+location+(note==""?"":"　"+note),KindValue(c.data,"Id"));
+                }).ToArray();
         }
         internal static string[] FrozenCards(string[] ids,Func<string,bool> exists)=>ids.Where(exists).ToArray();
         internal static bool PublishedCard(string id)

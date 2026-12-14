@@ -12,13 +12,13 @@ namespace Aura.Core.Presentation
     /// <summary>Read-only rows for one comparison. The planner owns differences and the installer owns package identity.</summary>
     internal sealed class RoomPackageDetails
     {
-        private sealed class PackageEntry
+        internal sealed class PackageEntry
         {
             internal readonly string Key;
             internal readonly IReadOnlyList<RoomPackage> HostItems, LocalItems;
             internal readonly RoomPackage? HostTarget;
             internal readonly IReadOnlyList<PackageDifference> Differences;
-            internal readonly string? IdentityIssue;
+            internal string? IdentityIssue;
             internal readonly string? ManualReason;
             internal readonly bool CanSelect;
 
@@ -84,10 +84,81 @@ namespace Aura.Core.Presentation
             entries = byMember.Keys.Select(k => k.Key).Distinct(StringComparer.Ordinal)
                 .OrderBy(key => key, StringComparer.Ordinal)
                 .Select(key => new PackageEntry(this, key, differences[key].ToArray())).ToArray();
+            FlagNameFallbackIdentity();
             selectable = new HashSet<string>(entries.Where(e => e.CanSelect).Select(e => e.Key), StringComparer.Ordinal);
         }
 
+        // A name-fallback pair can span two install keys without producing a Host+Local difference;
+        // mirror the planner's peer selection so those rows are still shown as needing manual verification.
+        private void FlagNameFallbackIdentity()
+        {
+            if (!hostReady || !localReady || room.Host == room.Local) return;
+            var localPackages = received[room.Local].Packages;
+            foreach (var hostItem in received[room.Host].Packages)
+            {
+                var target = ConsistencyService.HostTarget(hostItem);
+                var peers = localPackages.Where(p => p.Id.Length != 0 && p.Id == target.Id).ToArray();
+                if (peers.Length != 0) continue;
+                peers = localPackages.Where(p => NameFallbackMatch(target, p)).ToArray();
+                if (peers.Length == 0) continue;
+                if (peers.Length == 1 && string.Equals(PackageKey(peers[0]), PackageKey(target), StringComparison.Ordinal)) continue;
+                MarkNameFallbackIdentity(PackageKey(target));
+                foreach (var peer in peers) MarkNameFallbackIdentity(PackageKey(peer));
+            }
+        }
+
+        private void MarkNameFallbackIdentity(string key)
+        {
+            foreach (var entry in entries)
+            {
+                if (!string.Equals(entry.Key, key, StringComparison.Ordinal)) continue;
+                // Keep the existing selection rules: only entries that were already non-selectable gain the warning.
+                if (entry.IdentityIssue == null && !entry.CanSelect) entry.IdentityIssue = "名称匹配，但安装标识不同";
+                return;
+            }
+        }
+
+        private static bool NameFallbackMatch(RoomPackage host, RoomPackage local) =>
+            (host.Id.Length == 0 || local.Id.Length == 0) &&
+            host.Name == local.Name &&
+            (local.WorkshopId.Length == 0 || host.WorkshopId.Length == 0 || local.WorkshopId == host.WorkshopId) &&
+            (local.Author.Length == 0 || host.Author.Length == 0 || local.Author == host.Author);
+
         internal bool CanSelect(string key) => selectable.Contains(key);
+        internal bool HostReady => hostReady;
+        internal bool LocalReady => localReady;
+        internal RoomConfiguration Room => room;
+        internal IReadOnlyList<PackageEntry> Entries => entries;
+        internal bool HasSelectable => selectable.Count != 0;
+        internal IReadOnlyList<RoomPackage> Records(string member, PackageEntry entry) => Items(member, entry.Key);
+        internal bool HasManifest(string member) => received.ContainsKey(member);
+
+        internal string PackageDisplayName(PackageEntry entry)
+        {
+            string name = FirstName(entry.HostItems) ?? FirstName(entry.LocalItems) ?? AnyMemberName(entry.Key) ?? DisplayKey(entry.Key);
+            return entry.IdentityIssue == null ? name : name + "（未核实）";
+        }
+
+        internal string PackageName(string key)
+        {
+            foreach (var entry in entries)
+                if (string.Equals(entry.Key, key, StringComparison.Ordinal)) return PackageDisplayName(entry);
+            return AnyMemberName(key) ?? DisplayKey(key);
+        }
+
+        private static string? FirstName(IReadOnlyList<RoomPackage> items) =>
+            items.Select(item => item.Name).FirstOrDefault(name => !string.IsNullOrWhiteSpace(name));
+
+        private string? AnyMemberName(string key)
+        {
+            foreach (var manifest in room.Received)
+            {
+                if (!byMember.TryGetValue((manifest.Member, key), out var items)) continue;
+                string? name = FirstName(items);
+                if (name != null) return name;
+            }
+            return null;
+        }
 
         private IReadOnlyList<RoomPackage> Items(string member, string key) =>
             byMember.TryGetValue((member, key), out var items) ? items : Array.Empty<RoomPackage>();
@@ -101,190 +172,142 @@ namespace Aura.Core.Presentation
                 yield return PackageKey(difference.Local);
         }
 
-        private sealed class KeySeq
-        {
-            private int next;
-            internal string Next(string prefix) => prefix + next++;
-        }
-
-        internal void AppendPackageTab(
+        internal void AppendEnvironmentEvidence(
             List<ViewComponent> lines,
-            string[] people,
-            Func<string, string> memberDisplay,
-            HashSet<string> selected,
-            string? expandedKey,
-            bool installing)
+            IReadOnlyList<string> people,
+            Func<string, string> memberDisplay)
         {
-            var keys = new KeySeq();
-            AppendEnvironmentSummary(lines, keys, people, memberDisplay);
-
-            if (!hostReady || !localReady)
-                lines.Add(Label(keys.Next("Wait"), "房主或本机清单尚未收齐，暂无法完成一致性核对"));
-
-            if (entries.Length == 0)
+            lines.Add(Label("Environment/Head", "【成员与运行中 Core】"));
+            foreach (var member in people)
             {
-                lines.Add(Label(keys.Next("NoPkg"), "当前成员清单中没有已上报的发布包"));
-                return;
+                if (!received.TryGetValue(member, out var manifest))
+                {
+                    lines.Add(Label("Environment/Member/" + member, memberDisplay(member) + " · 成员标识 " + member + " · 清单待接收 · 运行中 Core 未核实"));
+                    continue;
+                }
+                string core = string.IsNullOrWhiteSpace(manifest.RunningCore) ? "未知" : manifest.RunningCore;
+                lines.Add(Label("Environment/Member/" + member,
+                    memberDisplay(member) + " · 成员标识 " + member + " · 清单 R" + manifest.Revision + " · 运行中 Core " + core));
             }
-
-            lines.Add(Label(keys.Next("ListHead"), "【上次核对的发布包与房主目标】"));
-            lines.Add(Label(keys.Next("TargetScope"), "标为磁盘的版本只反映安装清单，进程版本未单独核实。若在游戏外换过包，请重启后重新核对。"));
-            foreach (var entry in entries)
-            {
-                bool expanded = entry.Key == expandedKey;
-                AppendSummaryRow(lines, keys, entry, selected, expanded);
-                if (expanded)
-                    AppendExpandedDetail(lines, keys, people, entry, memberDisplay);
-            }
-
-            if (selectable.Count != 0)
-                lines.Add(Button("Install", "确认同步所选发布包（已选 " + selected.Count + " 项）", !installing && selected.Count > 0));
+            int differenceIndex = 0;
+            foreach (var systemDifference in plan.Packages.Where(d => d.Host == null && d.Local == null))
+                lines.Add(Label("Environment/Diff/" + differenceIndex++, DifferenceKindText(systemDifference.Kind) + " · " + systemDifference.Reason));
+            int unverifiedIndex = 0;
+            foreach (var reason in plan.Unverified)
+                lines.Add(Label("Environment/Unknown/" + unverifiedIndex++, "待核实 · " + FormatUnverified(reason, memberDisplay)));
         }
 
         internal static void AppendPackageJob(
             List<ViewComponent> lines,
             PackageSyncJob? job,
-            string? error)
+            string? error,
+            Func<string, string>? packageName = null)
         {
             if (job == null && string.IsNullOrWhiteSpace(error)) return;
-            var keys = new KeySeq();
-            lines.Add(Label(keys.Next("JobHead"), "【最近一次提交的发布包】完成后请重新核对清单"));
+            lines.Add(Label("PkgJob/Head", "【最近一次提交的发布包】完成后请重新核对清单"));
             if (!string.IsNullOrWhiteSpace(error))
             {
-                lines.Add(Label(keys.Next("JobErr"), error!));
+                lines.Add(Label("PkgJob/Error", error!));
                 return;
             }
-            lines.Add(Label(keys.Next("JobState"), "同步进度 " + JobStateText(job!.State)));
-            foreach (var item in job.Items)
+            lines.Add(Label("PkgJob/State", "同步进度 " + JobStateText(job!.State)));
+            for (int index = 0; index < job.Items.Count; index++)
             {
-                var parts = new List<string> { item.Id, ItemStateText(item.State) };
+                var item = job.Items[index];
+                string name = packageName == null ? DisplayKey(item.Id) : packageName(item.Id);
+                var parts = new List<string> { name, ItemStateText(item.State) };
                 if (!string.IsNullOrWhiteSpace(item.Reason)) parts.Add(item.Reason);
                 if (item.DesiredNativeEnabled == true)
                     parts.Add("确认已安装目标版本后，请在游戏的 MOD 管理中启用");
                 else if (item.DesiredNativeEnabled == false)
                     parts.Add("如仍需停用，请在游戏的 MOD 管理中操作。安装文件和 ModsData/AuraCore 保留");
-                lines.Add(Label(keys.Next("JobItem"), string.Join(" · ", parts)));
+                lines.Add(Label("PkgJob/Item/" + index, string.Join(" · ", parts)));
             }
         }
 
-        private void AppendEnvironmentSummary(
+        internal void AppendDetail(
             List<ViewComponent> lines,
-            KeySeq keys,
-            string[] people,
+            PackageEntry entry,
+            IReadOnlyList<string> people,
             Func<string, string> memberDisplay)
         {
-            lines.Add(Label(keys.Next("EnvHead"), "【成员与运行中 Core】"));
-            foreach (var member in people)
-            {
-                if (!received.TryGetValue(member, out var manifest))
-                {
-                    lines.Add(Label(keys.Next("EnvMember"), memberDisplay(member) + " · 清单待接收 · 运行中 Core 未核实"));
-                    continue;
-                }
-                string core = string.IsNullOrWhiteSpace(manifest.RunningCore) ? "未知" : manifest.RunningCore;
-                lines.Add(Label(keys.Next("EnvMember"),
-                    memberDisplay(member) + " · 清单 R" + manifest.Revision + " · 运行中 Core " + core));
-            }
-            foreach (var sysDiff in plan.Packages.Where(d => d.Host == null && d.Local == null))
-                lines.Add(Label(keys.Next("EnvDiff"), DifferenceKindText(sysDiff.Kind) + " · " + sysDiff.Reason));
-            foreach (var reason in plan.Unverified)
-                lines.Add(Label(keys.Next("EnvUnverified"), "待核实 · " + FormatUnverified(reason, memberDisplay)));
-        }
-
-        private void AppendSummaryRow(
-            List<ViewComponent> lines,
-            KeySeq keys,
-            PackageEntry entry,
-            HashSet<string> selected,
-            bool expanded)
-        {
-            string title = DisplayKey(entry.Key);
-            string hostSummary = FormatHostSummary(entry);
-            string localSummary = FormatLocalSummary(entry);
-
-            var rowItems = new List<ViewComponent>();
-            if (entry.CanSelect)
-                rowItems.Add(Button("Pick/" + entry.Key, (selected.Contains(entry.Key) ? "☑ " : "☐ ") + title));
-            else
-                rowItems.Add(Label(keys.Next("PkgTitle"), title));
-
-            rowItems.Add(Label(keys.Next("PkgStatus"), hostSummary + " · " + localSummary));
-            rowItems.Add(Button("Detail/" + entry.Key, expanded ? "收起依据" : "查看依据"));
-            lines.Add(new ViewComponent(keys.Next("PkgRow"), ComponentKind.Row, children: rowItems));
-        }
-
-        private void AppendExpandedDetail(
-            List<ViewComponent> lines,
-            KeySeq keys,
-            string[] people,
-            PackageEntry entry,
-            Func<string, string> memberDisplay)
-        {
-            lines.Add(Label(keys.Next("DetailHead"), "── " + DisplayKey(entry.Key) + " 逐端发布依据 ──"));
+            string prefix = "PkgDetail/" + KeyToken(entry.Key);
+            lines.Add(Label(prefix + "/Head", "── " + DisplayKey(entry.Key) + " 逐端发布依据 ──"));
+            string name = PackageDisplayName(entry);
+            if (!string.Equals(name, DisplayKey(entry.Key), StringComparison.Ordinal))
+                lines.Add(Label(prefix + "/Name", "名称 " + name));
+            lines.Add(Label(prefix + "/HostSummary", "房主摘要 " + memberDisplay(room.Host) + "：" + FormatHostSummary(entry)));
+            lines.Add(Label(prefix + "/LocalSummary", "本机摘要 " + memberDisplay(room.Local) + "：" + FormatLocalSummary(entry)));
 
             if (hostReady && entry.HostItems.Count == 1 && entry.HostItems[0].RequiresRestart)
             {
                 var target = entry.HostTarget!;
-                lines.Add(Label(keys.Next("HostTarget"),
+                lines.Add(Label(prefix + "/HostTarget",
                     "房主同步目标（待重启） " + EnabledText(target.Enabled) +
                     " · 运行版本 " + OrText(target.Version, "运行版本未知（需等房主重启后再核对）")));
-                lines.Add(Label(keys.Next("HostTargetSha"),
+                lines.Add(Label(prefix + "/HostTargetSha",
                     "目标运行指纹 " + FormatDigest(target.ReleaseDigest, "运行指纹缺失（暂无法自动校验）")));
-                lines.Add(Label(keys.Next("HostTargetEv"),
+                lines.Add(Label(prefix + "/HostTargetEv",
                     "目标指纹依据 " + EvidenceScopeText(target.Evidence, target.ReleaseDigest)));
             }
 
-            foreach (var member in people)
+            for (int peer = 0; peer < people.Count; peer++)
             {
+                string member = people[peer];
+                string peerPrefix = prefix + "/Peer/" + member;
                 string who = memberDisplay(member);
                 if (member == room.Host && entry.HostItems.Count == 1 && !entry.HostItems[0].RequiresRestart)
                     who += "（按磁盘清单核对）";
                 if (!received.ContainsKey(member))
                 {
-                    lines.Add(Label(keys.Next("PeerMiss"), who + " 清单待接收"));
+                    lines.Add(Label(peerPrefix + "/Missing", who + " 清单待接收"));
                     continue;
                 }
                 var items = Items(member, entry.Key);
                 if (items.Count == 0)
                 {
-                    lines.Add(Label(keys.Next("PeerNone"), who + " 无同标识记录（如有缺 ID 旧包请对照同名条目）"));
+                    lines.Add(Label(peerPrefix + "/None", who + " 无同标识记录（如有缺 ID 旧包请对照同名条目）"));
                     continue;
                 }
                 if (items.Count > 1)
-                    lines.Add(Label(keys.Next("PeerDup"), who + " 存在 " + items.Count + " 份重复记录"));
-                for (int idx = 0; idx < items.Count; idx++)
+                    lines.Add(Label(peerPrefix + "/Dup", who + " 存在 " + items.Count + " 份重复记录"));
+                for (int index = 0; index < items.Count; index++)
                 {
-                    var pkg = items[idx];
-                    string tag = items.Count > 1 ? who + " 第" + (idx + 1) + "项" : who;
-                    lines.Add(Label(keys.Next("PeerId"),
+                    var pkg = items[index];
+                    string itemPrefix = peerPrefix + "/Item/" + index;
+                    string tag = items.Count > 1 ? who + " 第" + (index + 1) + "项" : who;
+                    lines.Add(Label(itemPrefix + "/Id",
                         tag + " " + EnabledText(pkg.Enabled) +
                         " · 名称 " + OrText(pkg.Name, "未知") +
                         " · ID " + OrText(pkg.Id, "缺失") +
                         " · 作者 " + OrText(pkg.Author, "未知") +
                         " · 工坊号 " + OrText(pkg.WorkshopId, "无")));
-                    lines.Add(Label(keys.Next("PeerDisk"),
+                    lines.Add(Label(itemPrefix + "/Disk",
                         tag + " 磁盘版本 " + OrText(pkg.Version, "未知") +
                         " · 随包 Core " + OrText(pkg.BundledCore, "未知")));
-                    lines.Add(Label(keys.Next("PeerSha"),
+                    lines.Add(Label(itemPrefix + "/Sha",
                         tag + " 磁盘指纹 " + FormatDigest(pkg.ReleaseDigest, "缺失")));
-                    lines.Add(Label(keys.Next("PeerEv"),
+                    lines.Add(Label(itemPrefix + "/Ev",
                         tag + " 指纹依据 " + EvidenceScopeText(pkg.Evidence, pkg.ReleaseDigest)));
                     if (pkg.RequiresRestart && !(member == room.Host && entry.HostItems.Count == 1))
                     {
-                        lines.Add(Label(keys.Next("PeerRun"),
+                        lines.Add(Label(itemPrefix + "/Run",
                             tag + " 重启前运行版本 " + OrText(pkg.RunningProductVersion, "运行版本未知")));
-                        lines.Add(Label(keys.Next("PeerRunSha"),
+                        lines.Add(Label(itemPrefix + "/RunSha",
                             tag + " 重启前运行指纹 " + FormatDigest(pkg.RunningReleaseDigest, "运行指纹未知")));
                     }
                 }
             }
 
-            foreach (var diff in entry.Differences)
-                lines.Add(Label(keys.Next("Diff"), DifferenceKindText(diff.Kind) + " · " + diff.Reason));
+            for (int index = 0; index < entry.Differences.Count; index++)
+            {
+                var difference = entry.Differences[index];
+                lines.Add(Label(prefix + "/Diff/" + index, DifferenceKindText(difference.Kind) + " · " + difference.Reason));
+            }
 
             string? guidance = LocalGuidanceText(entry);
             if (!string.IsNullOrWhiteSpace(guidance))
-                lines.Add(Label(keys.Next("Guide"), guidance!));
+                lines.Add(Label(prefix + "/Guide", guidance!));
         }
 
         private string FormatHostSummary(PackageEntry entry)
@@ -411,7 +434,7 @@ namespace Aura.Core.Presentation
             return "未知依据 " + evidence + "（不可与 release-v1 直接比较）";
         }
 
-        private static string DifferenceKindText(PackageDifferenceKind kind) => kind switch
+        internal static string DifferenceKindText(PackageDifferenceKind kind) => kind switch
         {
             PackageDifferenceKind.Missing => "缺包",
             PackageDifferenceKind.EnableLocally => "需本机启用",
@@ -448,9 +471,10 @@ namespace Aura.Core.Presentation
         };
 
         private static ViewComponent Label(string key, string text) => new ViewComponent(key, ComponentKind.Text, text);
-        private static ViewComponent Button(string key, string text, bool enabled = true) => new ViewComponent(key, ComponentKind.Button, text, enabled: enabled);
         private static string EnabledText(bool enabled) => enabled ? "已启用" : "已停用";
-        private static string DisplayKey(string key) => string.IsNullOrWhiteSpace(key) ? "（空身份包）" : key;
+        internal static string DisplayKey(string key) => string.IsNullOrWhiteSpace(key) ? "（空身份包）" : key;
+        // Composite keys pair the length-tokenised package key with member data so "/" in either value stays unambiguous.
+        internal static string KeyToken(string value) => value.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":" + value;
         private static string OrText(string value, string fallback) => string.IsNullOrWhiteSpace(value) ? fallback : value;
     }
 }

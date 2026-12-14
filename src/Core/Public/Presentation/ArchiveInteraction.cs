@@ -79,6 +79,12 @@ public sealed class ArchiveColumn
     public void Text(string text)=>items.Add(new ArchiveControl(text));
     public void Image(string resource,string fallback)=>items.Add(new ArchiveControl(fallback){Image=resource});
     public void Button(string label,Action action,bool write=false)=>items.Add(new ArchiveControl(label){Run=action,Write=write});
+    public void Choice(bool selected,string label,Action action,bool write=false)=>
+        items.Add(new ArchiveControl(label){Run=action,Write=write,Role=GUI.GuiActionRole.Choice,Selected=selected});
+    public void Primary(string label,Action action,bool write=false)=>
+        items.Add(new ArchiveControl(label){Run=action,Write=write,Role=GUI.GuiActionRole.Primary});
+    public void Danger(string label,Action action,bool write=false)=>
+        items.Add(new ArchiveControl(label){Run=action,Write=write,Role=GUI.GuiActionRole.Danger});
     public void Input(string value,Action<string> edit)=>items.Add(new ArchiveControl(value){Edit=edit});
 }
 public sealed class ArchiveControl
@@ -87,6 +93,8 @@ public sealed class ArchiveControl
     public string? Image {get;internal set;}
     public Action? Run {get;internal set;}
     public bool Write {get;internal set;}
+    public GUI.GuiActionRole Role {get;internal set;}
+    public bool Selected {get;internal set;}
     public Action<string>? Edit {get;internal set;}
     internal ArchiveControl(string text)=>Text=text;
 }

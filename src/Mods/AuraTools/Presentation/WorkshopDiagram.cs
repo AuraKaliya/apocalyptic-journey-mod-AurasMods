@@ -78,13 +78,13 @@ internal sealed partial class WorkshopPanel
                     var address = (member.Id, port.Id, port.Output);
                     if (collapsed && !external.Contains(address)) continue;
                     string visible = collapsed ? member.Id + "/" + port.Id : port.Id;
-                    pins.Add(new DiagramPort(visible, collapsed ? member.Id + " · " + port.Label : port.Label, port.Output, PortColor(port.Kind)));
+                    pins.Add(new DiagramPort(visible, collapsed ? (graph.Nodes.IndexOf(member)+1) + " · " + port.Label : port.Label, port.Output, PortColor(port.Kind)));
                     diagramPorts[(item.Key,visible,port.Output)] = (member.Id,port.Id);
                     endpoints[address] = visible;
                 }
             }
-            string title = collapsed ? group!.Name : catalog.TryGetValue(first.TypeId, out var type) ? type.Title : first.TypeId;
-            string detail = collapsed ? members.Length + " 个节点" : first.TypeId == "node.Note" ? first.Label : first.Id;
+            string title = collapsed ? group!.Name : catalog.TryGetValue(first.TypeId, out var type) ? type.Title : "节点不可用";
+            string detail = collapsed ? members.Length + " 个节点" : first.TypeId == "node.Note" ? first.Label : "节点 "+(graph.Nodes.IndexOf(first)+1);
             int lines = Math.Max(pins.Count(p => p.Output), pins.Count(p => !p.Output));
             double width = first.TypeId == "node.Note" && !collapsed ? Math.Clamp(first.NoteWidth, 180, 1400) : 216;
             double height = Math.Max(68 + lines * 24, first.TypeId == "node.Note" && !collapsed ? Math.Clamp(first.NoteHeight, 96, 1400) : 80);

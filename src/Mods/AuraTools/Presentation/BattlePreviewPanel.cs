@@ -28,7 +28,7 @@ namespace AuraTools.Presentation
         private SimulationHandle? session;
         private BattleSnapshot? current;
         private ScopeRef? capturing;
-        private bool visible;
+        private bool visible, showTechnicalDetails;
         private string message = "";
 
         internal BattlePreviewPanel(ICoreSession session)
@@ -70,42 +70,104 @@ namespace AuraTools.Presentation
             if (!created.IsSuccess) return Result<Unit>.Failure(created.Error);
             if (session != null) simulations.CloseSimulation(session);
             current = snapshot; session = created.Value;
-            history.Clear(); random.Clear(); message = "";
+            history.Clear(); random.Clear(); message = ""; showTechnicalDetails = false;
             return Result<Unit>.Success(Unit.Value);
         }
 
         private ViewComponent Render(ViewContext ctx)
         {
             if (!visible || current == null || session == null || !current.Player.Equals(scopes.LocalPlayer) || ctx.Scope.Kind != ScopeKind.Runtime) return new ViewComponent("Hidden", ComponentKind.Hidden);
-            var rows = new List<ViewComponent>();
-            void Label(string text) => rows.Add(new ViewComponent("Line" + rows.Count, ComponentKind.Text, text));
-            Label("试算第 " + history.Count + " 步　能量 " + current.Power + "　手牌 " + current.Hand.Count + "　抽牌堆 " + current.DrawCount + "　弃牌堆 " + current.DiscardCount);
-            foreach (var unit in current.Units) Label(unit.Name + "　生命 " + unit.Health + "/" + unit.MaxHealth + "　护盾 " + unit.Shield +
-                (unit.Buffs.Count == 0 ? "" : "　" + string.Join("、", unit.Buffs.Select(b => b.Id + " × " + b.Stacks))));
-            foreach (string line in history) Label(line);
-            if (message.Length > 0) Label(message);
+            int keySeq = 0;
+            string NextKey(string prefix) => prefix + (keySeq++);
+            ViewComponent Text(string text) => GuiControls.Label(NextKey("Text"), text);
+
             actions.Clear();
             var options = simulations.ListCandidates(session);
-            if (options.IsSuccess) actions.AddRange(options.Value); else Label(options.Error.Message);
-            if (actions.Count == 0) Label("当前没有可试算的出牌动作。");
-            foreach (var card in current.Hand.Where(h => h.UnavailableReason != null)) Label(card.Name + "　" + card.UnavailableReason);
-            for (int i = 0; i < actions.Count; i++)
+            if (options.IsSuccess) actions.AddRange(options.Value);
+
+            string sampleTitle = SafeText(samples.FirstOrDefault(s => s.Id == selectedSample)?.Name, "实况试算");
+            var header = new ViewComponent("PreviewHeader", ComponentKind.Column, children: new[]
             {
-                var option = actions[i]; var card = current.Hand.Single(c => c.InstanceId == option.CardInstance);
-                string target = current.Units.FirstOrDefault(u => u.InstanceId == option.TargetInstance)?.Name ?? "随机目标";
-                rows.Add(new ViewComponent("Play" + i, ComponentKind.Button, card.Name + " → " + target + "　门槛 " + card.RequiredPower + "，实扣 " + card.ChargedPower));
+                GuiControls.Heading("PreviewTitle", sampleTitle),
+                GuiControls.Row("PreviewSummaryRow",
+                    Text("试算第 " + history.Count + " 步 · 能量 " + current.Power + " · 手牌 " + current.Hand.Count + " · 抽牌堆 " + current.DrawCount + " · 弃牌堆 " + current.DiscardCount),
+                    GuiControls.Switch("ToggleTech", showTechnicalDetails ? "收起技术详情" : "展开技术详情", showTechnicalDetails))
+            });
+
+            var leftItems = new List<ViewComponent>
+            {
+                GuiControls.Section("UnitsHeading", "场上单位"),
+                GuiControls.TableRow("PreviewUnitsHeader", Text("单位"), Text("阵营"), Text("生命"), Text("护盾"), Text("状态"))
+            };
+            foreach (var unit in current.Units)
+            {
+                string unitStatus = (unit.Active ? "存活" : "倒下") + (unit.Buffs.Count == 0 ? "" : " · " + (showTechnicalDetails?string.Join("、",unit.Buffs.Select(b=>b.Id+"×"+b.Stacks)):unit.Buffs.Count+" 种状态"));
+                leftItems.Add(GuiControls.TableRow(NextKey("UnitRow"),
+                    Text(SafeText(unit.Name, "未命名单位")),
+                    Text(unit.Side == VisibleSide.Enemy ? "敌方" : "我方"),
+                    Text(unit.Health + "/" + unit.MaxHealth),
+                    Text(unit.Shield.ToString()),
+                    Text(unitStatus)));
             }
+
             if (actions.Any(a => a.TargetInstance == null) || random.Count > 0)
             {
-                Label("已知随机目标　" + (random.Count == 0 ? "尚未指定" : string.Join("、", random.Select(id => current.Units.First(u => u.InstanceId == id).Name))));
+                leftItems.Add(GuiControls.Section("RandomHeading", "随机目标假设（按顺序点选）"));
+                if (random.Count == 0) leftItems.Add(Text("当前尚未指定随机目标。"));
+                else
+                {
+                    for (int i = 0; i < random.Count; i++)
+                    {
+                        string unitName = SafeText(current.Units.FirstOrDefault(u => u.InstanceId == random[i])?.Name, "未知单位");
+                        leftItems.Add(Text((i + 1) + ". " + unitName));
+                    }
+                }
                 for (int i = 0; i < current.Units.Count; i++)
                     if (current.Units[i].Active && current.Units[i].Side == VisibleSide.Enemy)
-                        rows.Add(new ViewComponent("Random" + i, ComponentKind.Button, "追加目标 · " + current.Units[i].Name));
-                rows.Add(new ViewComponent("ClearRandom", ComponentKind.Button, "清除随机输入",enabled:random.Count > 0));
+                        leftItems.Add(GuiControls.Action("Random" + i, "追加目标 · " + SafeText(current.Units[i].Name, "未命名单位")));
+                leftItems.Add(GuiControls.Action("ClearRandom", "清除随机输入", enabled: random.Count > 0));
             }
-            return new ViewComponent("Panel", ComponentKind.Column, children: new[] { new ViewComponent("Details", ComponentKind.Scroll, children: rows),
-                new ViewComponent("Controls", ComponentKind.Row, children: new[] { new ViewComponent("Reset", ComponentKind.Button, "从样本起点重算"),
-                    new ViewComponent("Close", ComponentKind.Button, "返回样本列表") }) });
+
+            leftItems.Add(GuiControls.Section("HistoryHeading", "试算结果记录"));
+            if (history.Count == 0) leftItems.Add(Text("尚未执行出牌试算。"));
+            else foreach (string line in history) leftItems.Add(Text(line));
+
+            var rightItems = new List<ViewComponent>
+            {
+                GuiControls.Section("ActionsHeading", "手牌与合法目标")
+            };
+            if (!options.IsSuccess) rightItems.Add(Text(options.Error.Message));
+            if (actions.Count == 0) rightItems.Add(Text("当前没有可试算的出牌动作。"));
+            for (int i = 0; i < actions.Count; i++)
+            {
+                var option = actions[i];
+                var card = current.Hand.Single(c => c.InstanceId == option.CardInstance);
+                string cardName = SafeText(card.Name, "未命名卡牌");
+                string target = option.TargetInstance == null ? "随机目标" : SafeText(current.Units.FirstOrDefault(u => u.InstanceId == option.TargetInstance)?.Name, "未命名单位");
+                rightItems.Add(GuiControls.Primary("Play" + i, cardName + " → " + target + "（门槛 " + card.RequiredPower + " · 实扣 " + card.ChargedPower + "）"));
+            }
+            foreach (var card in current.Hand.Where(h => h.UnavailableReason != null))
+                rightItems.Add(Text(SafeText(card.Name, "未命名卡牌") + "（门槛 " + card.RequiredPower + "）· " + card.UnavailableReason));
+
+            if (showTechnicalDetails)
+            {
+                rightItems.Add(GuiControls.Section("TechHeading", "技术详情"));
+                rightItems.Add(Text("样本 ID：" + selectedSample));
+                foreach (var unit in current.Units)
+                    rightItems.Add(Text("单位 ID：" + SafeText(unit.Name, "未命名单位") + " = " + unit.InstanceId));
+                foreach (var card in current.Hand)
+                    rightItems.Add(Text("手牌 ID：" + SafeText(card.Name, "未命名卡牌") + " = " + card.InstanceId + " (" + card.DefinitionId + ")"));
+                if (random.Count > 0) rightItems.Add(Text("随机目标队列 ID：" + string.Join(" → ", random)));
+            }
+
+            var footerItems = new List<ViewComponent>();
+            if (message.Length > 0) footerItems.Add(Text(message));
+            footerItems.Add(GuiControls.Action("Reset", "从样本起点重算"));
+            footerItems.Add(GuiControls.Action("Close", "返回样本列表"));
+
+            return GuiControls.Workspace("PreviewWorkspace", header,
+                GuiControls.SplitColumns("PreviewSplit", GuiControls.List("PreviewLeft", leftItems), GuiControls.List("PreviewRight", rightItems)),
+                GuiControls.Row("PreviewFooter", footerItems.ToArray()));
         }
 
         private Result<Unit> Click(ViewContext ctx, ViewAction action)
@@ -113,6 +175,7 @@ namespace AuraTools.Presentation
             if (!visible || current == null || session == null || !current.Player.Equals(scopes.LocalPlayer) || ctx.Scope.Kind != ScopeKind.Runtime) return Result<Unit>.Failure(CoreErrorCode.ScopeClosed, "战斗试算已关闭。");
             if(action.Key=="Close")return OpenLibrary();
             if(action.Key=="Reset"){var fresh=LoadSample(selectedSample);if(!fresh.IsSuccess)message=fresh.Error.Message;}
+            else if (action.Key == "ToggleTech") showTechnicalDetails = !showTechnicalDetails;
             else if (action.Key == "ClearRandom") random.Clear();
             else if (Index(action.Key, "Random", current.Units.Count, out int unit) && current.Units[unit].Active && current.Units[unit].Side == VisibleSide.Enemy)
                 random.Add(current.Units[unit].InstanceId);
@@ -124,11 +187,11 @@ namespace AuraTools.Presentation
                 else if (step.Value.FirstGap is SimulationGap gap) message = "试算停在 " + gap.Operation + "。" + gap.Reason;
                 else
                 {
-                    string title = current.Hand.Single(c => c.InstanceId == play.CardInstance).Name;
+                    string title = SafeText(current.Hand.Single(c => c.InstanceId == play.CardInstance).Name, "未命名卡牌");
                     var changes = step.Value.Changes.Where(d => d.Field == "Power" || d.Field == "Health" || d.Field == "Shield").Select(d =>
-                        (current.Units.FirstOrDefault(u => u.InstanceId == d.ObjectId)?.Name ?? "") + " " +
+                        SafeText(current.Units.FirstOrDefault(u => u.InstanceId == d.ObjectId)?.Name, "战局") + " " +
                         (d.Field == "Power" ? "能量" : d.Field == "Health" ? "生命" : "护盾") + " " + d.Before + "→" + d.After);
-                    history.Add(step.Value.Index + " · " + title + "　" + string.Join("，", changes));
+                    history.Add("第 " + step.Value.Index + " 步 · " + title + "　" + string.Join("，", changes));
                     current = step.Value.Snapshot; random.RemoveRange(0, step.Value.UsedRandomInputs.Count); message = "";
                 }
             }
@@ -148,23 +211,50 @@ namespace AuraTools.Presentation
         private ViewComponent RenderLibrary(ViewContext ctx)
         {
             if (!visible || !scopes.HasLocalPlayer || !sampleAuthor.Equals(scopes.LocalPlayer)) return new ViewComponent("Hidden", ComponentKind.Hidden);
-            if(capturing.HasValue)return new ViewComponent("Capture",ComponentKind.Column,children:new[]{
-                GuiControls.Label("Title","保存本人结构化战斗样本"),
-                new ViewComponent("SampleName",ComponentKind.Input,sampleName,accessibleName:"样本名称"),
-                GuiControls.Label("Result",message),GuiControls.Action("SaveSample","保存当前实况"),
-                GuiControls.Action("CloseLibrary","关闭")});
+            if (capturing.HasValue)
+            {
+                var capHeader = GuiControls.Heading("CaptureTitle", "保存本人结构化战斗样本");
+                var capBodyItems = new List<ViewComponent>
+                {
+                    GuiControls.SettingsLabel("SampleNameLabel", "样本名称\n用于在实况样本库中识别本次战局"),
+                    new ViewComponent("SampleName", ComponentKind.Input, sampleName, accessibleName: "样本名称")
+                };
+                if (message.Length > 0) capBodyItems.Add(GuiControls.Label("Result", message));
+                var capFooter = GuiControls.Row("CaptureFooter",
+                    GuiControls.Primary("SaveSample", "保存当前实况"),
+                    GuiControls.Action("CloseLibrary", "取消"));
+                return GuiControls.Workspace("CaptureWorkspace", capHeader, GuiControls.List("CaptureBody", capBodyItems), capFooter);
+            }
             if (selectedSample.Length > 0) return Render(ctx);
+            int keySeq = 0;
+            string NextKey(string prefix) => prefix + (keySeq++);
+            ViewComponent Text(string text) => GuiControls.Label(NextKey("Text"), text);
+
+            var libHeader = new ViewComponent("LibraryHeader", ComponentKind.Column, children: new[]
+            {
+                GuiControls.Heading("LibraryTitle", "实况样本库"),
+                Text("选择一个已保存的战斗实况样本以开始试算")
+            });
             var rows = new List<ViewComponent>();
             if (samples.Count == 0) rows.Add(new ViewComponent("Empty", ComponentKind.Text, "尚无样本。战斗中可从设置的记录与回放分类保存当前实况。"));
-            for (int i = 0; i < samples.Count; i++)
+            else
             {
-                var item = samples[i];
-                rows.Add(new ViewComponent("Open/" + i, ComponentKind.Button, item.Name + "　" +
-                    (item.Issue.Length == 0 ? item.CapturedUtc.ToLocalTime().ToString("g") : item.Issue), enabled: item.Issue.Length == 0));
+                rows.Add(GuiControls.TableRow("SampleTableHeader", Text("样本名称"), Text("采集时间 / 状态"), Text("操作")));
+                for (int i = 0; i < samples.Count; i++)
+                {
+                    var item = samples[i];
+                    string name = SafeText(item.Name, "未命名样本");
+                    string status = item.Issue.Length == 0 ? item.CapturedUtc.ToLocalTime().ToString("g") : item.Issue;
+                    rows.Add(GuiControls.TableRow(NextKey("SampleRow"),
+                        Text(name),
+                        Text(status),
+                        GuiControls.Primary("Open/" + i, "打开试算", enabled: item.Issue.Length == 0)));
+                }
             }
-            if (message.Length != 0) rows.Add(new ViewComponent("Message", ComponentKind.Text, message));
-            rows.Add(new ViewComponent("CloseLibrary", ComponentKind.Button, "关闭"));
-            return new ViewComponent("SampleLibrary", ComponentKind.Scroll, children: rows);
+            var libFooterItems = new List<ViewComponent>();
+            if (message.Length != 0) libFooterItems.Add(new ViewComponent("Message", ComponentKind.Text, message));
+            libFooterItems.Add(GuiControls.Action("CloseLibrary", "关闭"));
+            return GuiControls.Workspace("SampleLibraryWorkspace", libHeader, GuiControls.List("SampleLibrary", rows), GuiControls.Row("SampleLibraryFooter", libFooterItems.ToArray()));
         }
         private Result<Unit> ClickLibrary(ViewContext ctx, ViewAction action)
         {
@@ -177,7 +267,7 @@ namespace AuraTools.Presentation
                 if(action.Key=="SaveSample")
                 {
                     var saved=((ISimulationSamplesApi)simulations).CaptureSample(capturing.Value,sampleName);
-                    message=saved.IsSuccess?"已保存 · "+saved.Value.Name:saved.Error.Message;
+                    message=saved.IsSuccess?"已保存 · "+SafeText(saved.Value.Name,"未命名样本"):saved.Error.Message;
                 }
                 return views.Refresh(samplePanel!);
             }
@@ -195,12 +285,13 @@ namespace AuraTools.Presentation
             var ready = FromSnapshot(opened.Value); if (ready.IsSuccess) selectedSample = id;
             return ready;
         }
+        private static string SafeText(string? value, string fallback) => string.IsNullOrWhiteSpace(value) ? fallback : value!;
         private static bool Index(string key, string prefix, int count, out int value)
         { value = -1; return key.StartsWith(prefix, StringComparison.Ordinal) && int.TryParse(key.Substring(prefix.Length), out value) && value >= 0 && value < count; }
         private void Clear()
         {
             lifetime.Close();
-            visible = false; capturing = null; selectedSample = ""; samples = Array.Empty<SimulationSample>(); sampleAuthor = null;
+            visible = false; showTechnicalDetails = false; capturing = null; selectedSample = ""; samples = Array.Empty<SimulationSample>(); sampleAuthor = null;
             if (session != null) simulations.CloseSimulation(session);
             session = null; current = null; history.Clear(); random.Clear(); actions.Clear();
         }
