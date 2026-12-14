@@ -19,7 +19,6 @@ namespace Aura.Core.Settings
         private readonly ScopeCatalog scopes;
         private readonly OperationCoordinator operations;
         private readonly SystemFileStore files;
-        private readonly Func<SessionAccess,string,ScopeRef,bool> resourceAvailable;
         private readonly Func<long> resourceRevision;
         private readonly Func<SessionAccess,string,ScopeRef,PublishedResource?>? resolvePublished;
         private readonly Func<SessionAccess,string,ScopeRef,ResourceKind?>? resolveNativeKind;
@@ -34,18 +33,18 @@ namespace Aura.Core.Settings
         private CoreError? storageError;
         private bool refreshing,closed;
         private bool lastAuthority,lastTeam;
-        private event Action? Changed;
+        internal event Action? Changed;
         private event Action? ProfileChanged;
         private long nextDeclaration;
         private const string StorageKind="PersonalPreferences";
         private const string StorageDocument="Settings";
 
         internal SettingsService(ScopeCatalog scopes,OperationCoordinator operations,SystemFileStore files,
-            Func<SessionAccess,string,ScopeRef,bool> resourceAvailable,Action<string> log,Func<long>? resourceRevision=null,
+            Action<string> log,Func<long>? resourceRevision=null,
             Func<SessionAccess,string,ScopeRef,PublishedResource?>? resolvePublished=null,
             Func<SessionAccess,string,ScopeRef,ResourceKind?>? resolveNativeKind=null)
         {
-            this.scopes=scopes;this.operations=operations;this.files=files;this.resourceAvailable=resourceAvailable;
+            this.scopes=scopes;this.operations=operations;this.files=files;
             this.log=log;this.resourceRevision=resourceRevision??(()=>0);
             this.resolvePublished=resolvePublished;
             this.resolveNativeKind=resolveNativeKind;
@@ -55,21 +54,24 @@ namespace Aura.Core.Settings
         internal ISettingsApi Bind(SessionAccess access) => new Api(this,access);
 
         // A structured value stored as text must pass its owner's parser before a preview or write.
-        internal void BindTextValidator(SessionAccess owner,string key,Func<string,bool> accepts)
+        internal void BindTextValidator(SessionAccess owner,string key,Func<ScopeRef,string?,string,string?> accepts)
         {
             if(!declarations.TryGetValue(key,out var field)||!field.Holders.ContainsKey(owner)||
                 field.Spec.Kind!=SettingValueKind.Text||field.Spec.Writer!=SettingWriter.Personal)
                 throw new InvalidOperationException("Expected an owned personal text field.");
-            field.Accepts=accepts;
+            field.AcceptedRevision=accepts;
         }
         private sealed class Declaration
         {
-            internal Func<string,bool>? Accepts;
-            internal Result<string> Proposed(string json)
+            internal Func<ScopeRef,string?,string,string?>? AcceptedRevision;
+            // Structured text can carry resource IDs. Freeze only the edited references, not unrelated old choices.
+            internal Result<string> Proposed(ScopeRef scope,string? previous,string json,out string? release)
             {
+                release=null;
                 var normalized=Value(Spec,json);
-                return normalized.IsSuccess&&Accepts?.Invoke(normalized.Value)==false?
-                    Result<string>.Failure(CoreErrorCode.InvalidInput,"设置内容格式不正确。"):normalized;
+                if(!normalized.IsSuccess||AcceptedRevision==null)return normalized;
+                release=AcceptedRevision(scope,previous,normalized.Value);
+                return release==null?Result<string>.Failure(CoreErrorCode.InvalidInput,"设置格式或所选素材已失效。"):normalized;
             }
             internal readonly string Signature;
             internal readonly Revision Revision;
@@ -183,7 +185,8 @@ namespace Aura.Core.Settings
         }
         private static string Signature(SettingSpec spec,string normalized) => new JArray(spec.Title,(int)spec.Kind,normalized,(int)spec.Writer,
             spec.Manageable,new JValue(spec.NativeResource),new JValue(spec.Minimum),new JValue(spec.Maximum),new JArray(spec.Choices.OrderBy(x=>x,StringComparer.Ordinal)),
-            new JValue((int?)spec.RequiredScope),spec.VisibleToOtherProviders,new JArray(spec.ResourceKinds.OrderBy(k=>k).Select(k=>(int)k))).ToString(Formatting.None);
+            new JValue((int?)spec.RequiredScope),spec.VisibleToOtherProviders,new JArray(spec.ResourceKinds.OrderBy(k=>k).Select(k=>(int)k)),
+            new JValue((int?)spec.ResourceTarget?.Use),new JValue(spec.ResourceTarget?.Subject)).ToString(Formatting.None);
         private static long Version(JObject body,string key) => (long?)body["versions"]![key]??0;
         private static bool MatchesHistory(JObject saved,SettingSpec spec) =>
             (SettingValueKind)(int)saved["kind"]! == spec.Kind && ((SettingWriter?)((int?)saved["writer"])??SettingWriter.Personal)==spec.Writer &&
@@ -208,21 +211,31 @@ namespace Aura.Core.Settings
         private Result<Unit> CheckResource(SessionAccess access,SettingSpec spec,string id,ScopeRef scope)
         {
             ResourceKind? actual;
-            if(GameMedia.TryResolveAddress(id,out _,out _))
+            bool game=GameMedia.TryResolveAddress(id,out _,out _);
+            if((game||spec.ResourceTarget==null)&&!spec.Choices.Contains(id,StringComparer.Ordinal)&&spec.NativeResource!=id&&DefaultResource(spec)!=id)
+                return Result<Unit>.Failure(CoreErrorCode.InvalidInput,"Resource is outside the declared choices.");
+            if(game)
             {
                 actual=resolveNativeKind?.Invoke(access,id,scope);
                 if(!actual.HasValue)return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"The game resource is unavailable: "+id);
+                if(spec.ResourceTarget?.Accepts(actual.Value)==false)
+                    return Result<Unit>.Failure(CoreErrorCode.InvalidInput,"Game resource format is incompatible with the setting.");
             }
             else
             {
                 var published=resolvePublished?.Invoke(access,id,scope);
-                if(published==null && !resourceAvailable(access,id,scope))return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"Resource is unavailable: "+id);
-                actual=published?.Descriptor.Kind;
+                if(published==null)
+                    return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"Resource is unavailable: "+id);
+                if(!SettingSnapshot.MatchesPublished(spec.ResourceTarget,published.Descriptor))
+                    return Result<Unit>.Failure(CoreErrorCode.InvalidInput,"Resource is not selectable for this purpose and subject.");
+                actual=published.Descriptor.Kind;
             }
             if(spec.ResourceKinds.Count!=0 && (!actual.HasValue || !spec.ResourceKinds.Contains(actual.Value)))
                 return Result<Unit>.Failure(CoreErrorCode.InvalidInput,"Resource does not have any of the declared kinds: "+id);
             return Result<Unit>.Success(Unit.Value);
         }
+        private static string? DefaultResource(SettingSpec? spec)=>spec?.Kind==SettingValueKind.Resource?
+            (string?)OperationJournal.Parse(spec.DefaultJson):null;
         private ResourceKind? MediaKind(SessionAccess access,string id,ScopeRef scope) => GameMedia.TryResolveAddress(id,out _,out _)
             ?resolveNativeKind?.Invoke(access,id,scope):resolvePublished?.Invoke(access,id,scope)?.Descriptor.Kind;
         private string Fingerprint(SessionAccess access,string id,ScopeRef scope)
@@ -260,8 +273,8 @@ namespace Aura.Core.Settings
             return Result<SettingSnapshot>.Success(new SettingSnapshot(key,spec?.Title??(string)saved!["title"]!,spec?.Kind??(SettingValueKind)(int)saved!["kind"]!,
                 writer,new Revision(Version(body,key)),chosen,spec?.DefaultJson,effective,source,spec!=null,usable,canEdit&&authority&&access.IsProfileReady,
                 spec?.Choices,spec?.Minimum,spec?.Maximum,spec?.NativeResource,SettingTargets.For(key,writer,scope,access.LocalPlayer),declaration?.Revision??default,spec?.ResourceKinds,
-                effective!=null&&spec?.Kind==SettingValueKind.Resource?MediaKind(access,(string)OperationJournal.Parse(effective)!,scope):null)
-                {CanRequestHostChange=access.IsProfileReady&&GuestMayRequest(spec,scope)});
+                effective!=null&&spec?.Kind==SettingValueKind.Resource?MediaKind(access,(string)OperationJournal.Parse(effective)!,scope):null,spec?.ResourceTarget)
+                {CanRequestHostChange=access.IsProfileReady&&GuestMayRequest(spec,scope),DefaultResource=DefaultResource(spec)});
         }
         private static CoreError Stale(string key,long actual) => new CoreError(CoreErrorCode.StaleRevision,"The setting changed after it was displayed.","revision",actual,new[]{key});
     }

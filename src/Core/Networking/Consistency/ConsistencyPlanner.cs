@@ -39,7 +39,9 @@ namespace Aura.Core.Networking.Consistency
                 foreach(var observation in group.Where(o=>o.Resource.Identity.Equals(identity) &&
                     (o.Resource.Descriptor.Policy==ResourceSyncPolicy.SyncFromAllMembers || o.Member==room.Host))) c.Sources.Add(observation.Member);
                 bool conflict=group.Any(o=>!o.Resource.Identity.Equals(identity) || o.Resource.ByteLength!=release.ByteLength ||
-                    !CatalogRules.Equal(o.Resource.Descriptor,release.Descriptor));
+                    !CatalogRules.Equal(o.Resource.Descriptor,release.Descriptor)||
+                    release.Descriptor.Policy==ResourceSyncPolicy.SyncFromAllMembers&&
+                        !o.Resource.Descriptor.Usages.SequenceEqual(release.Descriptor.Usages));
                 if(conflict)
                 {
                     c.State=ResourceTransferState.Conflict;

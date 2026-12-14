@@ -40,6 +40,8 @@ internal sealed class ContentTableFixture : INativeContentBoundary, INativeCardP
     }
 
     private readonly bool readPublishedTables;
+    private readonly HashSet<(ContentKind Kind,string Id)> publishedRows=new();
+    internal readonly Dictionary<string,string> Careers=new(StringComparer.Ordinal);
     internal ContentTableFixture(bool readPublishedTables = false) => this.readPublishedTables = readPublishedTables;
     internal readonly Dictionary<string,IReadOnlyDictionary<string,string>> Live = new Dictionary<string,IReadOnlyDictionary<string,string>>();
     internal bool RejectNext { get; set; }
@@ -48,6 +50,12 @@ internal sealed class ContentTableFixture : INativeContentBoundary, INativeCardP
     public string Locale=>"zh-CN";
     public IEnumerable<NativeDefinition> Read(IEnumerable<ContentPackage> packages)
     {
+        publishedRows.Clear();
+        foreach(var role in Careers)
+        {
+            publishedRows.Add((ContentKind.Career,role.Key));
+            yield return new NativeDefinition(ContentKind.Career,role.Key,ContentSource.Game,"Game",Fields("Id",role.Key,"Name",role.Value));
+        }
         var baseFields=Fields("Id","card_3","Name","原名","Name_en","Original","Name_ja","","Description","第一行\\n第二行","Rarity","1","Type","技能牌","Icon","OldArt");
         Live["card_3"]=baseFields; yield return new NativeDefinition(ContentKind.Card,"card_3",ContentSource.Game,"Game",baseFields);
         foreach (var pkg in packages)
@@ -57,6 +65,7 @@ internal sealed class ContentTableFixture : INativeContentBoundary, INativeCardP
                 foreach (var row in ReadPublishedTables(pkg))
                 {
                     if (row.Kind == ContentKind.Card) Live[row.Id] = row.Fields;
+                    else publishedRows.Add((row.Kind,row.Id));
                     yield return row;
                 }
                 continue;
@@ -90,13 +99,17 @@ internal sealed class ContentTableFixture : INativeContentBoundary, INativeCardP
             foreach (var row in rows) yield return new NativeDefinition(kind, row.Key, ContentSource.Package, package.Provider, row.Value);
         }
     }
-    public bool Cached(ContentKind kind,string id)=>Live.ContainsKey(id);
+    public bool Cached(ContentKind kind,string id)=>kind==ContentKind.Card?Live.ContainsKey(id):publishedRows.Contains((kind,id));
     public (bool?,bool?) Admission(ContentKind kind,string id,IReadOnlyDictionary<string,string> fields)=>(true,true);
     public Result<Unit> Apply(ContentKind kind,string id,IReadOnlyDictionary<string,string>? original,
         IReadOnlyDictionary<string,string>? before,IReadOnlyDictionary<string,string>? after)
     {
         if (RejectNext) { RejectNext=false; return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"Fixture native row is unavailable."); }
-        if (after==null) Live.Remove(id); else Live[id]=after;
+        if(kind!=ContentKind.Card)
+        {
+            if(after==null)publishedRows.Remove((kind,id));else publishedRows.Add((kind,id));
+        }
+        else if(after==null)Live.Remove(id);else Live[id]=after;
         return Result<Unit>.Success(Unit.Value);
     }
     public void Close() { }

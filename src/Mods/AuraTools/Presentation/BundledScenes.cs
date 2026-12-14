@@ -23,7 +23,10 @@ public sealed partial class BundledScenes : ICoreModule
         if(!Assets.TryGetValue(id,out var entry))return Result<Unit>.Failure(CoreErrorCode.InvalidInput,"缺少随包演出声明。");
         var resources=session.GetService<IResourceApi>();if(!resources.IsSuccess)return Result<Unit>.Failure(resources.Error);
         var media=session.GetService<IPresentationApi>();if(!media.IsSuccess)return Result<Unit>.Failure(media.Error);
-        var registered=resources.Value.RegisterResource(new ResourceDescriptor(id,ResourceKind.Image,new Version(1,0,0),entry.Path,entry.Digest,ResourceSyncPolicy.SyncFromHost).WithDisplayName(entry.Title));
+        var asset=new ResourceDescriptor(id,ResourceKind.Image,new Version(1,0,0),entry.Path,entry.Digest,ResourceSyncPolicy.SyncFromHost).WithDisplayName(entry.Title);
+        foreach(var subject in entry.Subjects)
+            asset=asset.WithUsage(ResourceTarget.ForSlot(entry.Slot,subject),ResourceVisibility.Creator);
+        var registered=resources.Value.RegisterResource(asset);
         if(!registered.IsSuccess)return Result<Unit>.Failure(registered.Error);
         for(int index=0;index<entry.Subjects.Length;index++)
         {

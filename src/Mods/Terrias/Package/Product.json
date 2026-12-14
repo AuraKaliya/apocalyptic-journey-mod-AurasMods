@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "productId": "Terrias",
-  "productVersion": "0.1.159",
+  "productVersion": "0.1.160",
   "requiredApi": {
-    "minInclusive": "0.1.159",
+    "minInclusive": "0.1.160",
     "maxExclusive": "0.2.0"
   },
   "modules": [
@@ -20,7 +20,6 @@
         "Content.CareerRules",
         "Content.CareerBoard",
         "Content.Resources",
-        "Settings.Personal",
         "Rewards.Battle",
         "Companions.Collection",
         "Companions.Capture",
@@ -462,7 +461,6 @@
     {"source": "src/resource/Terrias/Resources/Characters/Wuna/RoleIcon.png", "target": "ModResource/Images/Icon/WuNa2.png"},
     {"source": "src/resource/Terrias/ModResource/Images/Skill/GraveSong.png", "target": "ModResource/Images/Skill/GraveSong.png"},
     {"source": "src/resource/Terrias/ModResource/Images/Skill/WhiteSunPrayer.png", "target": "ModResource/Images/Skill/WhiteSunPrayer.png"},
-    { "source": "src/resource/Terrias/Resources/Characters/Wuna/HudIcon.png", "target": "Resources/Images/WunaPortrait.png" },
     { "source": "src/resource/Terrias/audio/WunaSelection.wav", "target": "Resources/Audio/WunaSelection.wav" },
     {"source": "src/resource/Terrias/Data/Map/terrias.csv", "target": "Data/Map/terrias.csv"},
     {"source": "src/resource/Terrias/Text/Map/terrias.csv", "target": "Text/Map/terrias.csv"},

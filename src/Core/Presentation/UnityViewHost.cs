@@ -28,6 +28,7 @@ namespace Aura.Core.Presentation
         private ChoiceRouter choices=null!;
         private Func<SessionAccess,string,ScopeRef,Result<string>> resource=null!;
         private Func<long> resourceRevision=null!;
+        private Media.MediaService appearances=null!;
         private Action<string> log=null!;
         private readonly Dictionary<(ViewId,ScopeRef),Mounted> mounted=new Dictionary<(ViewId,ScopeRef),Mounted>();
         private readonly Dictionary<ViewSurface,Transform?> containers=new Dictionary<ViewSurface,Transform?>();
@@ -61,7 +62,7 @@ namespace Aura.Core.Presentation
             internal readonly GameObject Root;
             internal readonly Transform Container;
             internal readonly Dictionary<string,string?> ResourceFiles=new Dictionary<string,string?>(StringComparer.Ordinal);
-            internal readonly Dictionary<string,Sprite> Portraits=new(StringComparer.Ordinal);
+            internal readonly Media.AppearanceSprites Portraits=new();
             internal Mounted(ViewHost.Instance instance,GameObject root,Transform container)
             { Instance=instance;Definition=instance.View.Definition;Root=root; Container=container; }
         }
@@ -69,13 +70,14 @@ namespace Aura.Core.Presentation
         internal static UnityViewHost Attach(ScopeCatalog scopes,ViewHost views,ChoiceRouter choices,
             Func<SessionAccess,string,ScopeRef,Result<string>> resource,Func<long> resourceRevision,Action<string> log,
             Func<string,byte[]> libraryBundle,Func<byte[]> readCommon,Func<string,string,byte[]> archiveAsset,
-            Func<ScopeRef,string,string?> guiEntryArtwork,Func<long> guiIconRevision)
+            Func<ScopeRef,string,string?> guiEntryArtwork,Func<long> guiIconRevision,Media.MediaService appearances)
         {
             var owner=new GameObject("Aura.Core.Views");
             DontDestroyOnLoad(owner);
             var host=owner.AddComponent<UnityViewHost>();
             host.scopes=scopes; host.views=views; host.choices=choices; host.resource=resource;
             host.guiEntryArtwork=guiEntryArtwork;host.guiIconRevision=guiIconRevision;
+            host.appearances=appearances;
             host.resourceRevision=resourceRevision; host.log=log; current=host;
             host.prefabs=new PrefabPool(archiveAsset,log);
             host.common=new CommonControls(readCommon,log);
@@ -86,7 +88,7 @@ namespace Aura.Core.Presentation
             {
                 var file=resource(owner,key,owner.Runtime);
                 return file.IsSuccess?file.Value:null;
-            });
+            },appearances);
             host.library.Attach(UnityEngine.Object.FindAnyObjectByType<HouseManager>());
             foreach(string key in new[]{"MainMenuUI.Awake","MainMenuUI.DataUpdate","MainMenuUI.OnDisable","SettingUI.OnEnable","SettingUI.Start","SettingUI.DataUpdate","SettingUI.Load","SettingUI.OnDestroy","SettingUI.Close",
                 "GameEntryUI.Init","GameEntryUI.Close","GameEntryUI.OnDisable","GameEntryUI.OpenWindow","GameEntryUI.CloseWindow","GameEntryUI.OpenSelectHard",

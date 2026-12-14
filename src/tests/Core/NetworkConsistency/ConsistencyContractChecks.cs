@@ -196,24 +196,26 @@ namespace Aura.Networking.Tests
                 var pkg=Path.Combine(peer.Root,"ModeAsset");var path=Path.Combine(pkg,file);byte[] bytes=AtomicFileStore.Utf8(value);
                 AtomicFileStore.Write(path,bytes);string sha=AtomicFileStore.Digest(bytes);
                 peer.Content.AddPackage("ModeAsset",version,pkg,new Dictionary<string,PublishedFile>{{file,new PublishedFile(path,"resource",bytes.Length,sha)}});
-                var d=new ResourceDescriptor("Backdrop",ResourceKind.Image,version,file,sha,ResourceSyncPolicy.SyncFromHost);
+                var d=new ResourceDescriptor("Backdrop",ResourceKind.Image,version,file,sha,ResourceSyncPolicy.SyncFromHost)
+                    .WithUsage(ResourceUse.BattlefieldBackdrop,version.Major==2?"host":"guest");
                 Ok(peer.Content.BindResources(owner).RegisterResource(d));
                 return new PublishedResourceRef(new ResourceId(owner.Provider,"Backdrop"),version,sha);
             }
             var v2=Install(host,new Version(2,0,0),"host-frame-two");
             var v1=Install(guest,new Version(1,0,0),"guest-frame-one");
-            Check(Ok(guest.Published.ResolveResource(v2.Id,guest.Lobby)).Identity.Equals(v1),"before joining the guest uses its own v1");
+            bool Offered(string subject)=>Ok(guest.Published.GetCandidates(new ResourceTarget(ResourceUse.BattlefieldBackdrop,subject),guest.Lobby)).Entries.Any();
+            Check(Offered("guest")&&!Offered("host")&&Ok(guest.Published.ResolveResource(v2.Id,guest.Lobby)).Identity.Equals(v1),"before joining the guest uses its own v1");
             var link=new Link(host,guest);link.Join(1);link.Drain();
-            Check(!guest.Published.ResolveResource(v2.Id,guest.Lobby).IsSuccess,"before transfer the target version is unavailable");
+            Check(!Offered("guest")&&!Offered("host")&&!guest.Published.ResolveResource(v2.Id,guest.Lobby).IsSuccess,"before transfer the target version is unavailable");
             var plan=Ok(guest.Api.CompareSessionConfiguration(guest.Lobby));
             Check(plan.Resources.Count==1 && plan.Resources.Single().Release.Identity.Equals(v2),"room picks only host's declared version");
             var job=Ok(guest.Api.RequestResourceSync(plan));link.Drain();
-            Check(Ok(guest.Api.GetJob(job.Id)).State==SyncJobState.Completed && Ok(guest.Published.ResolveResource(v2.Id,guest.Lobby)).Identity.Equals(v2) &&
+            Check(!Offered("guest")&&Offered("host")&&Ok(guest.Api.GetJob(job.Id)).State==SyncJobState.Completed && Ok(guest.Published.ResolveResource(v2.Id,guest.Lobby)).Identity.Equals(v2) &&
                 File.ReadAllText(Ok(guest.Content.ResolveFile(guest.Access,"ModeAsset/Backdrop",guest.Lobby)))=="host-frame-two" &&
                 Ok(guest.Published.GetActiveResources(guest.Lobby)).Entries.Single().Identity.Equals(v2) &&
                 Ok(guest.Published.GetPublishedManifest(guest.Lobby)).Entries.Single().Identity.Equals(v1),"read-only settings and loaders see host v2 while the local published manifest continues to describe v1");
             guest.Service.LeaveRoom();
-            Check(Ok(guest.Published.ResolveResource(v2.Id,guest.Lobby)).Identity.Equals(v1) &&
+            Check(Offered("guest")&&!Offered("host")&&Ok(guest.Published.ResolveResource(v2.Id,guest.Lobby)).Identity.Equals(v1) &&
                 Ok(guest.Published.GetActiveResources(guest.Lobby)).Entries.Single().Identity.Equals(v1) &&
                 AtomicFileStore.ReadUtf8(Ok(guest.Published.ReadPublished(v2,guest.Lobby)))=="host-frame-two","after leaving v1 is active again and the exact v2 bytes survive");
         }

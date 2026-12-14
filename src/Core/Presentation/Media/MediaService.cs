@@ -35,6 +35,7 @@ namespace Aura.Core.Presentation.Media
             public string Id="",Resource="",Version="",Digest="",Kind="";
             public double Seconds;
             [JsonIgnore] internal string Path="";
+            [JsonIgnore] internal bool OrderedFallbacks;
             internal string Identity=>Key(Resource,Version,Digest,Kind);
         }
         private sealed class Playback
@@ -105,6 +106,7 @@ namespace Aura.Core.Presentation.Media
             owner=new SessionAccess(scopes,"Core","PresentationSignals",log);preferences=settings.Bind(owner);
             foreach(PresentationSlot slot in Enum.GetValues(typeof(PresentationSlot))){EnsureField(slot,"*");EnsureField(slot,"");}
             RegisterScenerySettings();RegisterIconSettings();RegisterAudioSwitches();RegisterMaterialSettings();
+            settings.Changed+=ForgetSelections;
             projection=network.RegisterMemberProjection("Presentation.Signals",Project,Accept);
             network.PresentationReceived+=Receive;network.MembershipChanged+=Membership;network.Ticked+=Tick;scopes.Released+=CloseScope;
         }
@@ -118,6 +120,7 @@ namespace Aura.Core.Presentation.Media
         internal void Close()
         {
             if(closed)return;closed=true;
+            settings.Changed-=ForgetSelections;
             signals?.Dispose();signals=null;
             foreach(var job in jobs.Values.ToArray())Stop(job,"运行时结束。");
             foreach(var watch in watchers.ToArray())watch.Dispose();
@@ -128,6 +131,7 @@ namespace Aura.Core.Presentation.Media
         private void CloseScope(ScopeRef scope)
         {
             CloseRoutes(scope);
+            foreach(var key in selectedSubjects.Keys.Where(k=>k.Item1.Equals(scope)).ToArray())selectedSubjects.Remove(key);
             foreach(var job in jobs.Values.Where(j=>j.Scope.Equals(scope)).ToArray()){Stop(job,"原演出作用域已结束。");jobs.Remove(job.Id);}
             foreach(var watch in watchers.Where(w=>w.InScope(scope)).ToArray())watch.Dispose();
             foreach(var watch in recentWatchers.Where(w=>w.Scope.Equals(scope)).ToArray())watch.Dispose();
@@ -137,7 +141,7 @@ namespace Aura.Core.Presentation.Media
         }
         internal void Actual(ScopeRef scope,PresentationSlot slot,string subject,string value)
         {if(owner.HasLocalPlayer)lastActual[(scope,slot,subject,owner.LocalPlayer.Id)]=value;}
-        internal void ProfileChanged(){GuiIconsChanged();lastActual.Clear();lastDefault.Clear();optionsCache.Clear();}
+        internal void ProfileChanged(){ForgetSelections();GuiIconsChanged();lastActual.Clear();lastDefault.Clear();optionsCache.Clear();}
         internal Asset[] PersonalAssets(ScopeRef scope,PresentationSlot slot,string subject)
         {
             if(!owner.HasLocalPlayer||closed||!scopes.IsLive(scope)||!PersonalSlotEnabled(scope,slot))return Array.Empty<Asset>();
@@ -151,15 +155,15 @@ namespace Aura.Core.Presentation.Media
             {
                 if(definitions.TryGetValue(id,out var declaration))
                 {
-                    foreach(var resource in Takes(declaration.Spec,options[id],true))
+                    foreach(var resource in new[]{declaration.Spec.Resource}.Concat(declaration.Spec.AlternativeResources))
                     {
-                        var option=Resolve(slot,id,resource,declaration.Spec.Seconds,scope);
+                        var option=Resolve(slot,id,resource,declaration.Spec.Seconds,scope,subject);
                         if(option.IsSuccess)list.Add(option.Value);
                     }
                 }
                 else
                 {
-                    var item=Resolve(slot,id,options[id].Resource,3,scope);
+                    var item=Resolve(slot,id,options[id].Resource,3,scope,subject);
                     if(item.IsSuccess)list.Add(item.Value);
                 }
             }
@@ -170,27 +174,27 @@ namespace Aura.Core.Presentation.Media
         internal string? GuiEntryArtwork(ScopeRef scope,string entry)
         {
             const PresentationSlot slot=PresentationSlot.GuiEntryIcon;
-            if(!Entries(slot,entry).Any())return null;
+            if(!HasPresentation(slot,entry,scope))return null;
             return Preferred(scope,slot,entry)?.Path;
         }
         internal Asset? Preferred(ScopeRef scope,PresentationSlot slot,string subject)
             =>PersonalAssets(scope,slot,subject).FirstOrDefault();
         private HashSet<(PresentationSlot Slot,string Subject)>? declaredSubjects;
-        internal bool DeclaredSubject(PresentationSlot slot,string subject)
+        private bool DeclaredSubject(PresentationSlot slot,string subject)
         {
             declaredSubjects??=new HashSet<(PresentationSlot,string)>(definitions.Values.Select(d=>(d.Spec.Slot,d.Spec.Subject)));
             return declaredSubjects.Contains((slot,subject));
         }
         // A personal published resource may be selected even without a MOD default.
         // Read the two settings only once for each active scope and slot.
-        private readonly Dictionary<(ScopeRef,PresentationSlot),HashSet<string>> selectedIcons=new();
-        internal void ForgetIconSelections()=>selectedIcons.Clear();
-        internal bool CanOverrideIcon(PresentationSlot slot,string subject)
+        private readonly Dictionary<(ScopeRef,PresentationSlot),HashSet<string>> selectedSubjects=new();
+        internal void ForgetSelections()=>selectedSubjects.Clear();
+        internal bool HasPresentation(PresentationSlot slot,string subject,ScopeRef? context=null,bool exact=false)
         {
-            if(DeclaredSubject(slot,subject)||DeclaredSubject(slot,"*"))return true;
+            if(DeclaredSubject(slot,subject)||!exact&&DeclaredSubject(slot,"*"))return true;
             if(!owner.HasLocalPlayer||closed)return false;
-            var scope=NativeScope();
-            if(!selectedIcons.TryGetValue((scope,slot),out var names))
+            var scope=context??NativeScope();
+            if(!selectedSubjects.TryGetValue((scope,slot),out var names))
             {
                 var local=preferences.GetEffectiveSetting(fields[(slot,"")],scope);
                 var global=preferences.GetEffectiveSetting(fields[(slot,"*")],scope);
@@ -199,9 +203,9 @@ namespace Aura.Core.Presentation.Media
                 if(!rows.IsSuccess)return true;
                 names=new HashSet<string>(rows.Value.Properties().Select(p=>p.Name),StringComparer.Ordinal);
                 if(!string.IsNullOrEmpty(global.Value.PlayerJson)&&global.Value.PlayerJson!="null")names.Add("*");
-                selectedIcons[(scope,slot)]=names;
+                selectedSubjects[(scope,slot)]=names;
             }
-            return names.Contains("*")||names.Contains(subject);
+            return names.Contains(subject)||!exact&&names.Contains("*");
         }
         internal string? NativeSignal(ScopeRef scope,PresentationSlot slot,string subject,string operation,string step)
         {
@@ -216,8 +220,33 @@ namespace Aura.Core.Presentation.Media
             bool perSubject=subject.Length==0;string local=perSubject?"Media.Subjects."+slot:"Media."+slot;
             var added=preferences.RegisterSetting(new SettingSpec(local,Title(slot)+(perSubject?" · 指定对象":""),SettingValueKind.Text,JsonConvert.SerializeObject(perSubject?"{}":"")));
             if(!added.IsSuccess)throw new InvalidOperationException(added.Error.Message);
-            if(perSubject)settings.BindTextValidator(owner,added.Value,json=>SubjectSelections(json).IsSuccess);
+            settings.BindTextValidator(owner,added.Value,(scope,previous,json)=>SelectionRevision(scope,slot,perSubject,previous,json));
             fields[(slot,subject)]=added.Value;return added.Value;
+        }
+        private const string RawPrefix="resource:";
+        private static bool Subject(string? value)=>Name(value)&&(value=="*"||!value!.Contains("*"));
+        private string? SelectionRevision(ScopeRef scope,PresentationSlot slot,bool perSubject,string? previous,string json)
+        {
+            var stamps=new List<string>();
+            bool Freeze(string subject,string? choice)
+            {
+                if(string.IsNullOrEmpty(choice))return true;
+                var picked=OptionsFor(scope,slot,subject,choice,true,true,out _).FirstOrDefault(o=>o.Id==choice&&o.Available);
+                if(picked==null)return false;
+                stamps.Add(Key(subject,picked.Id,picked.Resource,picked.Version??"",picked.Sha256??"",
+                    definitions.TryGetValue(picked.Id,out var source)?source.Signature:""));
+                return true;
+            }
+            if(!perSubject)return Freeze("*",(string?)JToken.Parse(json))?Key(stamps.ToArray()):null;
+            var before=SubjectSelections(previous);
+            var map=SubjectSelections(json);
+            if(!map.IsSuccess)return null;
+            foreach(var row in map.Value.Properties().OrderBy(p=>p.Name,StringComparer.Ordinal))
+            {
+                if(before.IsSuccess&&JToken.DeepEquals(row.Value,before.Value[row.Name]))continue;
+                if(!Freeze(row.Name,(string?)row.Value))return null;
+            }
+            return Key(stamps.ToArray());
         }
         private static Result<JObject> SubjectSelections(string? stored)
         {
@@ -225,7 +254,7 @@ namespace Aura.Core.Presentation.Media
             try
             {
                 if(JToken.Parse(stored) is JValue value&&value.Type==JTokenType.String&&JToken.Parse((string)value!) is JObject rows&&
-                    rows.Properties().All(p=>Name(p.Name)&&p.Value.Type==JTokenType.String&&Name((string?)p.Value)))
+                    rows.Properties().All(p=>Subject(p.Name)&&p.Name!="*"&&p.Value.Type==JTokenType.String&&Name((string?)p.Value)))
                     return Result<JObject>.Success(rows);
             }
             catch(JsonException){}
@@ -237,13 +266,15 @@ namespace Aura.Core.Presentation.Media
             PresentationSlot.MealScene=>"美餐 CG",PresentationSlot.ModeCover=>"模式封面",PresentationSlot.ModeHighlight=>"模式选中封面",
             PresentationSlot.BattlefieldBackdrop=>"战斗场地",PresentationSlot.MapNodeArtwork=>"地图节点图",PresentationSlot.BlessingIcon=>"祝福图标",
             PresentationSlot.BuffIcon=>"状态图标",PresentationSlot.EnemyDictionaryIcon=>"敌人图鉴头像",PresentationSlot.CardMaterial=>"卡牌动态材质",PresentationSlot.GuiEntryIcon=>"工具栏图标",_=>"事件 CG"};
-        private static bool IsAudio(PresentationSlot slot)=>slot==PresentationSlot.BattleMusic||slot==PresentationSlot.CardSound||slot==PresentationSlot.Voice;
-        private static bool IsScene(PresentationSlot slot)=>slot>=PresentationSlot.SkillScene&&slot<=PresentationSlot.EventScene;
-        private static bool Matches(PresentationSlot slot,ResourceKind kind)=>IsAudio(slot)?kind==ResourceKind.Audio:
-            kind==ResourceKind.Image||slot==PresentationSlot.RoleSkin&&kind==ResourceKind.Skin||IsScene(slot)&&kind==ResourceKind.Video;
-        private static bool Address(string? key)=>key!=null&&(GameMedia.TryResolveAddress(key,out _,out _)||NativeMediaPlayer.MusicKey(key,out _,out _)||ResourceId.TryParse(key,out _));
-        private Result<Asset> Resolve(PresentationSlot slot,string id,string resource,double seconds,ScopeRef scope)
+        private static bool Matches(PresentationSlot slot,ResourceKind kind)=>ResourceTarget.Accepts(ResourceTarget.UseFor(slot),kind);
+        private static bool NativeAddress(string? key)=>key!=null&&(GameMedia.TryResolveAddress(key,out _,out _)||NativeMediaPlayer.MusicKey(key,out _,out _));
+        private static bool Address(string? key)=>key!=null&&(NativeAddress(key)||ResourceId.TryParse(key,out _));
+        private Result<Asset> Resolve(PresentationSlot slot,string id,string resource,double seconds,ScopeRef scope,string? subject=null)
         {
+            if(id=="native"&&!NativeAddress(resource))return Fail<Asset>(CoreErrorCode.InvalidInput,"该来源不属于游戏原生素材。");
+            bool raw=id.StartsWith(RawPrefix,StringComparison.Ordinal);
+            if(raw&&(slot==PresentationSlot.CardMaterial||!Subject(subject)||id!=RawPrefix+resource||!ResourceId.TryParse(resource,out _)))
+                return Fail<Asset>(CoreErrorCode.SourceUnavailable,"素材不适用于此对象。");
             if(NativeMediaPlayer.MusicKey(resource,out var path,out int index))
                 return slot==PresentationSlot.BattleMusic&&NativeMediaPlayer.MusicClip(path,index)!=null?
                     Result<Asset>.Success(new Asset{Id=id,Resource=resource,Path=resource,Kind=nameof(ResourceKind.Audio),Seconds=seconds,Version=typeof(ResourceLoader).Module.ModuleVersionId.ToString("N")}):
@@ -256,40 +287,12 @@ namespace Aura.Core.Presentation.Media
                     Path=resource,Seconds=seconds});
             }
             var item=content.GetPublishedResource(owner,resource,scope);
-            if(item==null||!Matches(slot,item.Descriptor.Kind))return Fail<Asset>(CoreErrorCode.SourceUnavailable,"当前没有类型匹配的已发布原件。");
+            // Internal parts are private to the declaring provider. A foreign wrapper cannot turn them into a player option.
+            bool own=!raw&&item!=null&&ResourceId.TryParse(id,out var declared)&&declared.Provider.Equals(item.Identity.Id.Provider);
+            if(item==null||!Matches(slot,item.Descriptor.Kind)||!own&&
+                (!Subject(subject)||!item.Descriptor.Supports(ResourceTarget.ForSlot(slot,subject!))))return Fail<Asset>(CoreErrorCode.SourceUnavailable,"当前没有类型匹配的已发布原件。");
             var file=content.ResourceStore.PresentationFile(item);if(!file.IsSuccess)return Result<Asset>.Failure(file.Error);
             return Result<Asset>.Success(new Asset{Id=id,Resource=resource,Version=item.Identity.Version.ToString(),Digest=item.Identity.Sha256,Kind=item.Descriptor.Kind.ToString(),Seconds=seconds,Path=file.Value});
-        }
-        // Only the explicitly bound local voice changes. Unified requests still freeze the published take.
-        private static IEnumerable<string> Takes(PresentationDefinition spec,PresentationOption option,bool personal)
-        {
-            if(personal&&spec.PersonalVoiceSetting!=null&&option.Resource!=spec.Resource)yield return option.Resource;
-            yield return spec.Resource;
-            foreach(var alternate in spec.AlternativeResources)yield return alternate;
-        }
-        private IReadOnlyList<PresentationOption> PersonalVoices(ScopeRef scope,IReadOnlyList<PresentationOption> original,Declaration[] declared)
-        {
-            PresentationOption[]? changed=null;
-            foreach(var source in declared)
-            {
-                if(source.Spec.PersonalVoiceSetting is not {} local)continue;
-                var key=source.Id.Substring(0,source.Id.IndexOf('/')+1)+local;
-                var field=preferences.GetEffectiveSetting(key,scope);
-                if(!field.IsSuccess||field.Value.Kind!=SettingValueKind.Resource||field.Value.Writer!=SettingWriter.Personal||
-                    field.Value.EffectiveResourceKind!=ResourceKind.Audio||field.Value.EffectiveJson is not {} json||
-                    (string?)JToken.Parse(json) is not {} address||address==source.Spec.Resource)continue;
-                var found=Resolve(PresentationSlot.Voice,source.Id,address,source.Spec.Seconds,scope);
-                if(!found.IsSuccess)continue;
-                for(int index=0;index<original.Count;index++)
-                {
-                    if(original[index].Id!=source.Id)continue;
-                    var asset=found.Value;
-                    (changed??=original.ToArray())[index]=new PresentationOption(source.Id,source.Spec.Title,address,
-                        asset.Version,asset.Digest.Length==0?null:asset.Digest,true,"");
-                    break;
-                }
-            }
-            return changed??original;
         }
         private IEnumerable<Declaration> Entries(PresentationSlot slot,string subject)=>definitions.Values.Where(d=>d.Spec.Slot==slot&&(d.Spec.Subject=="*"||d.Spec.Subject==subject));
         private IEnumerable<string> DefaultIds(PresentationSlot slot,string subject,IEnumerable<string> available)
@@ -305,29 +308,13 @@ namespace Aura.Core.Presentation.Media
                 yield break;
             }
         }
-        private Result<PresentationChoices> Choices(ScopeRef scope,PresentationSlot slot,string subject,string? native,bool runtimeOnly=false,bool personal=true)
+        // This also runs during reconciliation. Do not re-enter the personal settings file to verify a release.
+        private IReadOnlyList<PresentationOption> OptionsFor(ScopeRef scope,PresentationSlot slot,string subject,string? selected,
+            bool runtimeOnly,bool checking,out Declaration[] applicable)
         {
-            if(!Enum.IsDefined(typeof(PresentationSlot),slot)||!Name(subject)||native!=null&&!Address(native))return Fail<PresentationChoices>(CoreErrorCode.InvalidInput,"无效的信号、对象或宿主素材。");
-            string globalField=fields[(slot,"*")],field=fields[(slot,subject=="*"?"*":"")];
-            var pref=preferences.GetEffectiveSetting(field,scope);
-            if(!pref.IsSuccess)return Result<PresentationChoices>.Failure(pref.Error);
-            string? selected=null;bool inherited=false;long? defaultRevision=null;
-            if(field==globalField)selected=pref.Value.PlayerJson==null?null:(string?)JToken.Parse(pref.Value.PlayerJson);
-            else
-            {
-                var rows=SubjectSelections(pref.Value.PlayerJson);if(!rows.IsSuccess)return Result<PresentationChoices>.Failure(rows.Error);
-                selected=(string?)rows.Value[subject];
-                if(selected==null)
-                {
-                    var global=preferences.GetEffectiveSetting(globalField,scope);
-                    if(!global.IsSuccess)return Result<PresentationChoices>.Failure(global.Error);
-                    defaultRevision=global.Value.Revision.Value;
-                    if(global.Value.PlayerJson!=null){selected=(string?)JToken.Parse(global.Value.PlayerJson);inherited=!string.IsNullOrEmpty(selected);}
-                }
-            }
             var declared=Entries(slot,subject).OrderByDescending(d=>d.Spec.Subject==subject).ThenByDescending(d=>d.Spec.Priority).ThenBy(d=>d.Id,StringComparer.Ordinal).ToArray();
             if(optionsRevision!=content.ResourceRevision.Value){optionsCache.Clear();optionsRevision=content.ResourceRevision.Value;}
-            if(!optionsCache.TryGetValue((scope,slot,subject),out var options))
+            if(checking||!optionsCache.TryGetValue((scope,slot,subject),out var options))
             {
                 var prepared=new List<PresentationOption>();
                 if(slot is PresentationSlot.CardFrame or PresentationSlot.CardMaterial)prepared.Add(new PresentationOption(OriginalCardStyle,"原生外观",OriginalCardStyle,null,null,true,""));
@@ -335,8 +322,8 @@ namespace Aura.Core.Presentation.Media
                 // Keep the complete, independently selectable catalogue for the settings page.
                 foreach(var d in declared)
                 {
-                    if(runtimeOnly&&d.Id!=selected&&!SuggestedFor(d,subject))continue;
-                    var found=Resolve(slot,d.Id,d.Spec.Resource,d.Spec.Seconds,scope);
+                    if(runtimeOnly&&d.Id!=selected&&(checking||!SuggestedFor(d,subject)))continue;
+                    var found=Resolve(slot,d.Id,d.Spec.Resource,d.Spec.Seconds,scope,subject);
                     if(found.IsSuccess&&d.Spec.CardMaterial!=null)
                     {
                         var bundle=CardMaterialFile(scope,found.Value,d.Spec.CardMaterial);
@@ -355,24 +342,56 @@ namespace Aura.Core.Presentation.Media
                     foreach(var alternate in d.Spec.AlternativeResources)
                     {
                         if(found.IsSuccess)break;
-                        found=Resolve(slot,d.Id,alternate,d.Spec.Seconds,scope);
+                        found=Resolve(slot,d.Id,alternate,d.Spec.Seconds,scope,subject);
                     }
                     prepared.Add(new PresentationOption(d.Id,d.Spec.Title,found.IsSuccess?found.Value.Resource:d.Spec.Resource,found.IsSuccess?found.Value.Version:null,
                         found.IsSuccess&&found.Value.Digest.Length>0?found.Value.Digest:null,found.IsSuccess,found.IsSuccess?"":found.Error.Message));
                 }
-                if(!runtimeOnly||selected?.StartsWith("resource:",StringComparison.Ordinal)==true)
-                foreach(var published in content.ResourceStore.MediaRoots().Where(r=>slot!=PresentationSlot.CardMaterial&&Matches(slot,r.Descriptor.Kind)&&
-                    (!runtimeOnly||"resource:"+r.Identity.Id==selected)).OrderBy(r=>r.Identity.Id.ToString(),StringComparer.Ordinal))
+                if(slot!=PresentationSlot.CardMaterial&&(!runtimeOnly||selected?.StartsWith(RawPrefix,StringComparison.Ordinal)==true))
                 {
-                    string resource=published.Identity.Id.ToString(),id="resource:"+resource;
-                    var actual=Resolve(slot,id,resource,3,scope);
-                    prepared.Add(new PresentationOption(id,resource,resource,published.Identity.Version.ToString(),published.Identity.Sha256,actual.IsSuccess,
-                        actual.IsSuccess?"":actual.Error.Message));
+                    var target=ResourceTarget.ForSlot(slot,subject);
+                    if(runtimeOnly)
+                    {
+                        var item=content.GetPublishedResource(owner,selected!.Substring(RawPrefix.Length),scope);
+                        if(item?.Descriptor.Supports(target)==true)AddRaw(item);
+                    }
+                    else foreach(var item in content.ResourceStore.Candidates(target).OrderBy(r=>r.Identity.Id.ToString(),StringComparer.Ordinal))
+                        AddRaw(item);
+                    void AddRaw(PublishedResource published)
+                    {
+                        string resource=published.Identity.Id.ToString(),id=RawPrefix+resource;
+                        if(declared.Any(d=>d.Spec.Resource==resource))return;
+                        var actual=Resolve(slot,id,resource,3,scope,subject);
+                        prepared.Add(new PresentationOption(id,resource,resource,published.Identity.Version.ToString(),published.Identity.Sha256,
+                            actual.IsSuccess,actual.IsSuccess?"":actual.Error.Message));
+                    }
                 }
                 options=prepared.AsReadOnly();if(!runtimeOnly&&options.All(o=>o.Available))optionsCache[(scope,slot,subject)]=options;
             }
-            // Cache the published choices only. A profile, setting or room change can replace this one take.
-            if(personal&&slot==PresentationSlot.Voice)options=PersonalVoices(scope,options,declared);
+            applicable=declared;
+            return options;
+        }
+        private Result<PresentationChoices> Choices(ScopeRef scope,PresentationSlot slot,string subject,string? native,bool runtimeOnly=false)
+        {
+            if(!Enum.IsDefined(typeof(PresentationSlot),slot)||!Subject(subject)||native!=null&&!NativeAddress(native))return Fail<PresentationChoices>(CoreErrorCode.InvalidInput,"无效的信号、对象或宿主素材。");
+            string globalField=fields[(slot,"*")],field=fields[(slot,subject=="*"?"*":"")];
+            var pref=preferences.GetEffectiveSetting(field,scope);
+            if(!pref.IsSuccess)return Result<PresentationChoices>.Failure(pref.Error);
+            string? selected=null;bool inherited=false;long? defaultRevision=null;
+            if(field==globalField)selected=pref.Value.PlayerJson==null?null:(string?)JToken.Parse(pref.Value.PlayerJson);
+            else
+            {
+                var rows=SubjectSelections(pref.Value.PlayerJson);if(!rows.IsSuccess)return Result<PresentationChoices>.Failure(rows.Error);
+                selected=(string?)rows.Value[subject];
+                if(selected==null)
+                {
+                    var global=preferences.GetEffectiveSetting(globalField,scope);
+                    if(!global.IsSuccess)return Result<PresentationChoices>.Failure(global.Error);
+                    defaultRevision=global.Value.Revision.Value;
+                    if(global.Value.PlayerJson!=null){selected=(string?)JToken.Parse(global.Value.PlayerJson);inherited=!string.IsNullOrEmpty(selected);}
+                }
+            }
+            var options=OptionsFor(scope,slot,subject,selected,runtimeOnly,false,out var declared);
             var visible=new HashSet<string>(options.Where(o=>o.Available).Select(o=>o.Id),StringComparer.Ordinal);
             string? effective=null;string reason="";var source=PresentationSource.Unavailable;
             if(!string.IsNullOrEmpty(selected))

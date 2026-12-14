@@ -26,7 +26,8 @@ internal sealed class ArchivePage : MonoBehaviour
     }
 
     private readonly Tile[] tiles=new Tile[PageSize];
-    private readonly Dictionary<string,Sprite?> portraits=new(StringComparer.Ordinal);
+    private BookArtwork art=null!;
+    private readonly List<(Image Image,TMP_Text Fallback,ArchiveLine Row)> stripFaces=new();
     private readonly List<Button> choices=new();
     private TMP_Text heading=null!,status=null!,counter=null!,empty=null!;
     private string nativeHeading="";
@@ -45,9 +46,9 @@ internal sealed class ArchivePage : MonoBehaviour
     private Sprite? pocket;
 
     internal void Show(LibraryArchive definition,Func<string,byte[]> readImage,TMP_Text title,GameObject scroll,
-        ArchiveRibbon entry,Action<string> write,Action finish)
+        ArchiveRibbon entry,BookArtwork artwork,Action<string> write,Action finish)
     {
-        onClose=finish; log=write; archive=definition;
+        onClose=finish; log=write; archive=definition; art=artwork;
         heading=title; nativeHeading=title.text; dialogue=scroll; restoreDialogue=scroll.activeSelf; ribbon=entry;
         foreach(var node in GetComponentsInChildren<Transform>(true)) node.gameObject.layer=title.gameObject.layer;
         foreach(var text in GetComponentsInChildren<TMP_Text>(true))
@@ -97,30 +98,19 @@ internal sealed class ArchivePage : MonoBehaviour
         gameObject.SetActive(true);
     }
 
-    // Mirror EnemyItem.Init in the game dictionary. These sprites remain owned by the game.
-    private Sprite? Portrait(string? id)
+    private void Update()
     {
-        if(string.IsNullOrEmpty(id))return null;
-        if(portraits.TryGetValue(id!,out var cached))return cached;
-        Sprite? sprite=null;
-        try
-        {
-            var config=GameConfigManager.Instance;
-            if(config!=null && config.DataConfigCache.TryGetValue(id!,out var row) && row?.data!=null &&
-                row.data.TryGetValue("Animation",out var animation) && !string.IsNullOrWhiteSpace(animation))
-            {
-                var sprites=ResourceLoader.LoadAll<Sprite>(animation.TrimEnd('/')+"/Dict");
-                if(sprites!=null && sprites.Length>0)sprite=sprites[0];
-            }
-        }
-        catch(Exception ex) { Diag.For(log, "gui.library.portrait-unavailable")?.Write(("id", id), ("reason", ex.GetBaseException())); }
-        portraits[id!]=sprite;
-        return sprite;
+        if(closed||!art.Changed())return;
+        ShowRows();
+        foreach(var item in stripFaces)ShowFace(item.Image,item.Row,item.Fallback);
     }
-    private static void SetImage(Image image,Sprite? sprite)
+    private void ShowFace(Image image,ArchiveLine row,TMP_Text? fallback=null)
     {
+        var sprite=art.Card(row);
+        Media.AppearanceSprites.Fit(image,row.Avatar);
         image.sprite=sprite;
         image.enabled=sprite!=null;
+        if(fallback!=null)fallback.text=sprite==null?row.Name:"";
     }
     private void BindStrip(Func<string,byte[]> readImage,IReadOnlyList<ArchiveLine> all)
     {
@@ -145,13 +135,16 @@ internal sealed class ArchivePage : MonoBehaviour
         {
             var slot=strip.Find("Slot"+i);
             var row=occupants[i];
-            SetImage(slot.Find("Empty").GetComponent<Image>(),row==null?pocket:null);
+            var emptySlot=slot.Find("Empty").GetComponent<Image>();
+            emptySlot.sprite=row==null?pocket:null;
+            emptySlot.enabled=emptySlot.sprite!=null;
             var filled=slot.Find("Filled");
             filled.gameObject.SetActive(row!=null);
             if(row==null)continue;
-            var face=Portrait(row.PortraitKey);
-            SetImage(filled.Find("Portrait").GetComponent<Image>(),face);
-            filled.Find("Fallback").GetComponent<TMP_Text>().text=face==null?row.Name:"";
+            var image=filled.Find("Portrait").GetComponent<Image>();
+            var fallback=filled.Find("Fallback").GetComponent<TMP_Text>();
+            stripFaces.Add((image,fallback,row));
+            ShowFace(image,row,fallback);
         }
     }
 
@@ -188,7 +181,7 @@ internal sealed class ArchivePage : MonoBehaviour
             var row=filtered[index];
             tile.Name.text=row.Name;
             tile.Detail.text=string.IsNullOrEmpty(row.Note)?row.Detail:row.Detail+"   ·   "+row.Note;
-            SetImage(tile.Portrait,Portrait(row.PortraitKey));
+            ShowFace(tile.Portrait,row);
         }
         empty.gameObject.SetActive(filtered.Count==0);
         int pages=(filtered.Count+PageSize-1)/PageSize;
@@ -249,6 +242,7 @@ internal sealed class ArchivePage : MonoBehaviour
         if(gameObject.activeInHierarchy)gameObject.SetActive(false);
         if(pocket!=null)Destroy(pocket);
         if(pocketTexture!=null)Destroy(pocketTexture);
+        art?.Dispose();
         Destroy(gameObject);
     }
 }

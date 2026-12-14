@@ -68,7 +68,7 @@ internal sealed partial class NativeMediaSignals
         string? Subject(OriginalSkillCompletion evidence)
         {
             var subject=PresentationSubjects.CareerSkill(id,action.Definition,evidence);
-            return media.DeclaredSubject(PresentationSlot.SkillScene,subject)?subject:null;
+            return media.HasPresentation(PresentationSlot.SkillScene,subject)?subject:null;
         }
         string? draw=Subject(OriginalSkillCompletion.SelectedDeckCardEnteredHand),transform=Subject(OriginalSkillCompletion.HandCardTransformed);
         return draw==null&&transform==null?null:new OriginalSkillMedia{Page=page,Fight=native,Body=body,Career=career,Source=source,DrawSubject=draw,

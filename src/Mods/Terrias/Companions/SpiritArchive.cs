@@ -3,6 +3,7 @@ using Aura.Core.Api.GUI;
 using System.Collections.Generic;
 using System.Linq;
 using Aura.Core.Api.Companions;
+using Aura.Core.Api.Content;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Operations;
 using Aura.Core.Api.Presentation;
@@ -38,8 +39,11 @@ internal static class SpiritArchive
             {
                 var read=collection.Value is ICompanionProfileIndexApi profiles?profiles.ReadProfiles(Collection,"Terrias/SpiritForm"):collection.Value.ReadIndex(Collection);
                 if(!read.IsSuccess)return Result<ArchiveQuery>.Failure(read.Error);
-                var rows=read.Value.Select(c=>new ArchiveLine(c.Id,c.Name,c.Name+"  "+Level(c.Level)+(c.Locked?" · 锁":""),c.Variant,c.Species,c.DefaultSlot,null,
-                    ()=>Profile(c,dev,pieces)).WithFacets(new Dictionary<string,string>{
+                var rows=read.Value.Select(c=>new ArchiveLine(c.Id,c.Name,c.Name+"  "+Level(c.Level)+(c.Locked?" · 锁":""),c.Variant,c.DefaultSlot,null,
+                    ()=>Profile(c,dev,pieces)).WithAppearance(
+                        new CharacterAppearance(c.Species,ResourceUse.SpiritAvatar,form:c.Variant,animation:c.Animation),
+                        new CharacterAppearance(c.Species,ResourceUse.SpiritPortrait,AppearanceMotion.Frames,c.Variant,c.Animation))
+                    .WithFacets(new Dictionary<string,string>{
                         ["种族"]=c.Species,["变体"]=c.Variant,["元素"]=Element(c.Element),["星级"]=c.Rank?.ToString()??"—",
                         ["等级"]=c.Level?.ToString()??"—",["资质"]=c.Aptitude?.ToString()??"—",["锁定"]=c.Locked?"已锁定":"未锁定",
                         ["装备"]=c.Equipped?"已穿戴":"未穿戴",["编队"]=c.DefaultSlot.HasValue?"已编队":"未编队"})).ToDictionary(row=>row.Key,StringComparer.Ordinal);
@@ -160,7 +164,7 @@ internal static class SpiritArchive
                 return new ArchiveDetails(values);
             }
             var line=new ArchiveLine(e.Id,name,item.Grade+"★  +"+e.Level+(item.Locked?" · 锁":"")+(e.EquippedBy==null?"":" · "+ownerName),
-                part>=0?Parts[part]:"",null,null,piece?.IconPath,Describe).WithFacets(new Dictionary<string,string>{
+                part>=0?Parts[part]:"",null,piece?.IconPath,Describe).WithFacets(new Dictionary<string,string>{
                     ["套装"]=set,["部位"]=part>=0?Parts[part]:"—",["品质"]=item.Grade.ToString(),["等级"]=e.Level.ToString(),
                     ["锁定"]=item.Locked?"已锁定":"未锁定",["穿戴"]=e.EquippedBy==null?"未穿戴":"已穿戴",["穿戴者"]=ownerName});
             return (line,part,e.Level,item.Grade,set);

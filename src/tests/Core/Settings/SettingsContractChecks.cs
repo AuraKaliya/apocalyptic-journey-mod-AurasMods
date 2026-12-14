@@ -2,10 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Aura.Core.Api.Content;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Operations;
 using Aura.Core.Api.Settings;
 using Aura.Core.Api.State;
+using Aura.Core.Content.Catalog;
 using Aura.Core.Hosting.Modules;
 using Aura.Core.Settings;
 using Aura.Core.State.Files;
@@ -20,6 +22,8 @@ namespace Aura.Content.Tests
         private static void Fail<T>(Result<T> result,CoreErrorCode code)
         { if(result.IsSuccess||result.Error.Code!=code)throw new InvalidOperationException("Expected "+code+", got "+(result.IsSuccess?"success":result.Error.Code+": "+result.Error.Message)); }
         private static void Assert(bool success,string message){if(!success)throw new InvalidOperationException(message);}
+        private static readonly string Native=GameMedia.Sprite("Game/Original");
+        private static readonly ResourceTarget SkinTarget=new ResourceTarget(ResourceUse.RoleSkin,"Hero");
         private sealed class World : IDisposable
         {
             internal readonly ScopeCatalog Scopes;
@@ -29,24 +33,53 @@ namespace Aura.Content.Tests
             internal readonly SessionAccess Creator,Player;
             internal readonly ISettingsApi Settings,UI;
             internal readonly IOperationApi Operations;
-            internal readonly HashSet<string> Resources=new HashSet<string>(new[]{"Art/Blue","Art/Gold","Game/Original"},StringComparer.Ordinal);
-            internal long CatalogRevision=1;
+            private readonly ContentCatalog content;
+            private readonly SessionAccess publisher;
+            private readonly IResourceApi resources;
+            private readonly Dictionary<string,PublishedFile> files;
+            private readonly Dictionary<string,CatalogHandle> handles=new(StringComparer.Ordinal);
             internal bool Authority=true;
             internal World(string root,string player="A")
             {
                 Directory.CreateDirectory(root);
                 Scopes=new ScopeCatalog("settings-test",15,_=>{}){LocalPlayer=new OwnerRef(OwnerKind.Player,player),Authority=()=>Authority};
                 Coordinator=new OperationCoordinator(root,_=>{});Files=new SystemFileStore(root,Coordinator);
-                Service=new SettingsService(Scopes,Coordinator,Files,(_,id,__)=>Resources.Contains(id),_=>{},()=>CatalogRevision);
+                string package=Path.Combine(root,"Media-"+Guid.NewGuid().ToString("N"));
+                content=new ContentCatalog(package,_=>{});
+                files=ResourcePanelChecks.InstallFiles(content,package,"Art","Blue","Gold","Updated");
+                publisher=new SessionAccess(Scopes,"Art","Skin",_=>{});
+                resources=content.BindResources(publisher);
+                Install("Blue");Install("Gold");
+                Service=new SettingsService(Scopes,Coordinator,Files,_=>{},()=>content.ResourceRevision.Value,content.GetPublishedResource,
+                    (_,id,__)=>id==Native?ResourceKind.Image:(ResourceKind?)null);
+                content.ResourcesChanged+=Service.ResourcesChanged;
                 Creator=new SessionAccess(Scopes,"Artist","Primary",_=>{}); Player=new SessionAccess(Scopes,"Tools","Menu",_=>{});
                 Settings=Service.Bind(Creator);UI=Service.Bind(Player);Operations=Coordinator.Bind(Player);
             }
             internal IWriteTransaction Begin(string intent,ScopeRef? scope=null) =>
                 Ok(Operations.BeginOperation(new OperationRequest(scope??Scopes.Root,intent,Player.LocalPlayer,"SettingsChange"))).Transaction!;
-            internal void ContentChanged(){CatalogRevision++;Service.ResourcesChanged();}
-            public void Dispose(){Player.Close();Creator.Close();Service.Close();Scopes.Close(Scopes.Root);}
+            private ResourceDescriptor Asset(string id,int version=0)
+            {
+                string path="Resources/"+(version==0?id:"Updated")+".bin";
+                return new ResourceDescriptor(id,ResourceKind.Skin,new Version(1,version,0),path,files[path].Digest,ResourceSyncPolicy.SyncFromHost)
+                    .WithUsage(SkinTarget);
+            }
+            internal void Install(string id)=>handles.Add(id,Ok(resources.RegisterResource(Asset(id))));
+            internal void Remove(string id)
+            {
+                var old=handles[id];Ok(resources.Unregister(old,old.Revision));handles.Remove(id);
+            }
+            internal void UpdateGold(int version)
+            {
+                var old=handles["Gold"];handles["Gold"]=Ok(resources.UpdateResource(old,old.Revision,Asset("Gold",version)));
+            }
+            public void Dispose()
+            {
+                content.ResourcesChanged-=Service.ResourcesChanged;
+                Player.Close();Creator.Close();publisher.Close();content.Close();Service.Close();Scopes.Close(Scopes.Root);
+            }
         }
-        private static SettingSpec Skin() => new SettingSpec("Skin","Skin",SettingValueKind.Resource,"\"Art/Blue\"",nativeResource:"Game/Original");
+        private static SettingSpec Skin() => new SettingSpec("Skin","Skin",SettingValueKind.Resource,"\"Art/Blue\"",nativeResource:Native,resourceTarget:SkinTarget);
         private static SettingSpec Volume() => new SettingSpec("Volume","Volume",SettingValueKind.Integer,"6",minimum:0,maximum:10);
         public static void Run(string root)
         {
@@ -56,7 +89,7 @@ namespace Aura.Content.Tests
                 string skin=Ok(f.Settings.RegisterSetting(Skin())),volume=Ok(f.Settings.RegisterSetting(Volume()));
                 Ok(f.Settings.RegisterSetting(new SettingSpec("Internal","Internal",SettingValueKind.Boolean,"true",manageable:false)));
                 string hidden=Ok(f.Settings.RegisterSetting(new SettingSpec("Hidden","Hidden",SettingValueKind.Text,"\"private\"",visibleToOtherProviders:false)));
-                Ok(f.Settings.RegisterSetting(new SettingSpec("Native","Native",SettingValueKind.Resource,"null",nativeResource:"Game/Original")));
+                Ok(f.Settings.RegisterSetting(new SettingSpec("Native","Native",SettingValueKind.Resource,"null",nativeResource:Native)));
                 var scope=f.Scopes.Root;
                 Assert(Ok(f.UI.GetEffectiveSetting("Artist/Native",scope)).Source==SettingSource.Native,"Missing provider default failed to resolve native content.");
                 var first=Ok(f.UI.GetEffectiveSetting(skin,scope));
@@ -103,24 +136,24 @@ namespace Aura.Content.Tests
                     var readOnly=Ok(reader.UI.GetEffectiveSetting(volume,reader.Scopes.Root));
                     Assert(readOnly.PlayerJson=="9" && !readOnly.CanWrite,"A concurrent reader became a second preference writer.");
                 }
-                f.Resources.Remove("Art/Gold");f.ContentChanged();
+                f.Remove("Gold");
                 Assert(observed!.PlayerJson=="\"Art/Gold\"" && !observed.SelectedSourceAvailable && observed.Source==SettingSource.ProviderDefault,
                     "Missing media destroyed the user's choice instead of falling back.");
-                f.Resources.Remove("Art/Blue");f.ContentChanged();
-                Assert(observed!.Source==SettingSource.Native && observed.EffectiveJson=="\"Game/Original\"","Native fallback was not applied.");
-                f.Resources.Add("Art/Gold");f.ContentChanged();
+                f.Remove("Blue");
+                Assert(observed!.Source==SettingSource.Native && observed.EffectiveJson=="\""+Native+"\"","Native fallback was not applied.");
+                f.Install("Gold");
                 Assert(observed!.Source==SettingSource.PlayerOverride,"Reinstalled resource did not resume its saved choice.");
                 var page=f.Scopes.Open(ScopeKind.Interaction,scope,f.Player.LocalPlayer,"preview");
                 var slow=Ok(f.UI.BeginPreview("portrait",skin,"Art/Gold",page,new Revision(1)));
-                var fresh=Ok(f.UI.BeginPreview("portrait",skin,"Game/Original",page,new Revision(1)));
-                Fail(f.UI.CompletePreview(slow),CoreErrorCode.ScopeClosed);Assert(Ok(f.UI.CompletePreview(fresh))=="Game/Original","Late result replaced a rebound view.");
-                var versioned=Ok(f.UI.BeginPreview("portrait",skin,"Art/Gold",page,new Revision(1)));f.ContentChanged();
+                var fresh=Ok(f.UI.BeginPreview("portrait",skin,Native,page,new Revision(1)));
+                Fail(f.UI.CompletePreview(slow),CoreErrorCode.ScopeClosed);Assert(Ok(f.UI.CompletePreview(fresh))==Native,"Late result replaced a rebound view.");
+                var versioned=Ok(f.UI.BeginPreview("portrait",skin,"Art/Gold",page,new Revision(1)));f.UpdateGold(1);
                 Fail(f.UI.CompletePreview(versioned),CoreErrorCode.StaleRevision);
                 var closing=Ok(f.UI.BeginPreview("portrait",skin,"Art/Gold",page,new Revision(1)));
                 int seen=0;var pageWatch=Ok(f.UI.ObserveSettings(page,_=>seen++));
-                f.Scopes.Close(page);f.ContentChanged();Fail(f.UI.CompletePreview(closing),CoreErrorCode.ScopeClosed);
+                f.Scopes.Close(page);f.UpdateGold(2);Fail(f.UI.CompletePreview(closing),CoreErrorCode.ScopeClosed);
                 Assert(seen==1,"Closed view retained its setting subscription.");pageWatch.Dispose();
-                watch.Dispose();int before=signals;f.ContentChanged();Assert(signals==before,"Disposed observer still received refreshes.");
+                watch.Dispose();int before=signals;f.UpdateGold(3);Assert(signals==before,"Disposed observer still received refreshes.");
                 using var holder=new AccessLease(new SessionAccess(f.Scopes,"Artist","Secondary",_=>{}));
                 var second=f.Service.Bind(holder.Access);
                 Assert(Ok(second.RegisterSetting(Skin()))==skin,"Equivalent provider holder did not share its setting.");

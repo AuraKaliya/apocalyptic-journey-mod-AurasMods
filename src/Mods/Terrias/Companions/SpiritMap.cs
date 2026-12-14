@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using Aura.Core.Api.Companions;
+using Aura.Core.Api.Content;
 using Aura.Core.Api.GUI;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Operations;
@@ -166,8 +167,9 @@ internal static partial class SpiritProgression
                     Button("Abilities","意图与被动",()=>{SpiritPages.Abilities(artifacts,training,active.Id);return Done();})}));
                 if(!showGear)
                 {
-                    if(active.OriginalForm is {} form&&!string.IsNullOrWhiteSpace(form.Animation))
-                        right.Add(new ViewComponent("Portrait",ComponentKind.NativePortrait,"暂无立绘",resource:form.Animation,accessibleName:names[active.Id]));
+                    if(active.OriginalForm is {} form)
+                        right.Add(ViewComponent.NativePortrait("Portrait",new CharacterAppearance(active.Definition,
+                            ResourceUse.SpiritPortrait,form:form.Variant,animation:form.Animation),"暂无立绘",names[active.Id]));
                     var preview=dev.PreviewLoadout(Collection,active.Id,Deployment);
                     var progress=preview.IsSuccess?preview.Value.Growth:null;
                     bool baseOnly=progress==null;

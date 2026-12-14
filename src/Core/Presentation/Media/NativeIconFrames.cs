@@ -85,7 +85,7 @@ internal sealed partial class NativeMediaSignals
     private void BindEnemyItem(EnemyItem item,DataConfig data)
     {
         if(item==null||data==null||item.itemIcon==null||!data.data.TryGetValue("Id",out var id)||
-           !media.CanOverrideIcon(PresentationSlot.EnemyDictionaryIcon,id))return;
+           !media.HasPresentation(PresentationSlot.EnemyDictionaryIcon,id))return;
         var visibleParent=item.transform.parent;
         BindIcon(item.transform.Find("Rect/Rect/Role"),item.gameObject,data,PresentationSlot.EnemyDictionaryIcon,item.itemIcon,
             ()=>item!=null&&item.transform.parent==visibleParent&&ReferenceEquals(item.dataConfig,data));
@@ -108,7 +108,7 @@ internal sealed partial class NativeMediaSignals
     }
     private void AddIcon(UnityEngine.Component target,GameObject ownerObject,string subject,PresentationSlot slot,Sprite native,Func<bool> original,Func<Sprite?> read,Action<Sprite> write,Func<bool>? ready=null)
     {
-        if(!owner.HasLocalPlayer||native==null||string.IsNullOrWhiteSpace(subject)||!media.CanOverrideIcon(slot,subject))return;
+        if(!owner.HasLocalPlayer||native==null||string.IsNullOrWhiteSpace(subject)||!media.HasPresentation(slot,subject))return;
         int key=target.GetInstanceID();DropIcon(key);
         icons[key]=new IconSite{Target=target,Owner=ownerObject,Subject=subject,Slot=slot,Native=native,Scope=media.NativeScope(),Original=original,Ready=ready,Read=read,Write=write};
     }
@@ -118,7 +118,7 @@ internal sealed partial class NativeMediaSignals
     }
     private void ReleaseIcons(ScopeRef? scope)
     {
-        media.ForgetIconSelections();
+        media.ForgetSelections();
         foreach(var p in icons.Where(p=>!scope.HasValue||p.Value.Scope.Equals(scope.Value)).ToArray())DropIcon(p.Key);
         foreach(var k in iconOptions.Keys.Where(k=>!scope.HasValue||k.Scope.Equals(scope.Value)).ToArray())iconOptions.Remove(k);
         if(!scope.HasValue){choiceFrames=null;iconScan=true;}
@@ -199,7 +199,7 @@ internal sealed partial class NativeMediaSignals
         }
         Try(0);
     }
-    private void InvalidateIconOptions(){media.ForgetIconSelections();iconRevision++;iconOptions.Clear();iconScan=true;}
+    private void InvalidateIconOptions(){media.ForgetSelections();iconRevision++;iconOptions.Clear();iconScan=true;}
     private void DiscoverOpenIcons()
     {
         foreach(var item in UnityEngine.Object.FindObjectsByType<BlessItem>(FindObjectsSortMode.None))if(item.dataConfig!=null)BindBlessItem(item,item.dataConfig);

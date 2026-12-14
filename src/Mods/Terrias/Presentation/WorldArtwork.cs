@@ -18,7 +18,8 @@ public sealed class WorldArtwork:ICoreModule
             ("moon_domain","月域","7693f38d516efa9cb3edab3574b3d8254902e1913d5fcb8e02491401b1f21586",new BattlefieldAtmosphere(BattlefieldMotif.Stars,"#9BAEEF","#E5D8FF",28))};
         Result<Unit> Register(string id,string name,PresentationSlot slot,string subject,string path,string hash,BattlefieldAtmosphere? style=null,int patch=0)
         {
-            var resource=assets.Value.RegisterResource(new ResourceDescriptor(id,ResourceKind.Image,new Version(1,0,patch),path,hash,ResourceSyncPolicy.SyncFromHost));
+            var resource=assets.Value.RegisterResource(new ResourceDescriptor(id,ResourceKind.Image,new Version(1,0,patch),path,hash,ResourceSyncPolicy.SyncFromHost)
+                .WithDisplayName(name).WithUsage(ResourceTarget.ForSlot(slot,subject),ResourceVisibility.Creator));
             if(!resource.IsSuccess)return Result<Unit>.Failure(resource.Error);
             var definition=new PresentationDefinition(id,name,slot,subject,"Terrias/"+id,true,100);
             var registered=media.Value.RegisterPresentation(style==null?definition:definition.WithAtmosphere(style));

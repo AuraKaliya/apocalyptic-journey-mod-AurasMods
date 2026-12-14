@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Aura.Core.Api.Content;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Presentation;
 using HarmonyLib;
@@ -152,7 +153,7 @@ internal sealed partial class NativeMediaSignals
                 FightSkinCareer(fight,body) is not DataConfig career||!career.data.TryGetValue("Id",out string subject)||actor.AnimatedStateSprites==null)continue;
             if(!fightSkinChoices.TryGetValue((scope,subject),out var picked))
             {
-                var items=media.PersonalAssets(scope,PresentationSlot.RoleSkin,subject);
+                var items=media.ResolveOutfit(scope,new CharacterAppearance(subject,ResourceUse.BattlePortrait,AppearanceMotion.Frames)).Choices;
                 fightSkinChoices[(scope,subject)]=picked=(fightSkinResource+"/"+string.Join("\n",items.Select(media.ScenerySignature)),items);
             }
             var options=picked.Options;
@@ -168,7 +169,7 @@ internal sealed partial class NativeMediaSignals
                 var option=options[index];if(!media.HasRoleAnimations(option)){Prepare(index+1);return;}
                 LoadSkin(scope,option,hold.Lease,()=>fightSkins.TryGetValue(body,out var active)&&ReferenceEquals(active,hold)&&SameFightSkin(hold)&&
                     ReferenceEquals(actor.AnimatedStateSprites,hold.Originals),set=>{
-                        var now=media.PersonalAssets(scope,PresentationSlot.RoleSkin,subject);
+                        var now=media.ResolveOutfit(scope,new CharacterAppearance(subject,ResourceUse.BattlePortrait,AppearanceMotion.Frames)).Choices;
                         string actual=media.SceneryResourceRevision+"/"+string.Join("\n",now.Select(media.ScenerySignature));
                         if(!string.Equals(actual,hold.Key,StringComparison.Ordinal)){refresh=true;return;}
                         if(set==null){Prepare(index+1);return;}

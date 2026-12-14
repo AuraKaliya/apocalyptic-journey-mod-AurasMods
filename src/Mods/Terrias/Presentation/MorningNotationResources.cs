@@ -6,8 +6,8 @@ namespace Terrias.Presentation;
 public sealed partial class MorningNotation
 {
     private static readonly ResourceDescriptor[] Files={
-        new ResourceDescriptor("Original.RoleEffects",ResourceKind.Other,new Version(1,0,0),"Resources/Media/RoleVisuals/terrias_visuals","b1c5fd8eef331874793c910298e238d6f8a483c736cf8ce53b47207be2a8abdc",ResourceSyncPolicy.SyncFromHost),
-        new ResourceDescriptor("Orbit.Noise",ResourceKind.Image,new Version(1,0,0),"Resources/Media/RoleVisuals/WunaOrbitTrailNoise.png","17602c577e39579b1d833704a49506f03cf117ab25835017c8f1a1c50f9da10e",ResourceSyncPolicy.SyncFromHost),
+        RoleVisualResources.Effects,
+        RoleVisualResources.Noise,
         new ResourceDescriptor("Notation.Back",ResourceKind.Image,new Version(1,0,0),"Resources/Media/Notation/Back.png","a415955ff282b6c15e818e336087630e7ee7a2d22d0bb162639fb4fa4b2d7f92",ResourceSyncPolicy.SyncFromHost),
         new ResourceDescriptor("Notation.Frame",ResourceKind.Image,new Version(1,0,0),"Resources/Media/Notation/Frame.png","7a003025667522fc1cf541badcda31eb281d68d395a2d46697d63990ff8388d4",ResourceSyncPolicy.SyncFromHost),
         new ResourceDescriptor("Notation.Opening",ResourceKind.Image,new Version(1,0,0),"Resources/Media/Notation/Opening.png","0612ff6f8e75acc13c727637eb288b95dda305de2f344903d4d28a606f4745d7",ResourceSyncPolicy.SyncFromHost),

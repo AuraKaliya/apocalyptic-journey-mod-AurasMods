@@ -39,8 +39,19 @@ internal sealed partial class ArchiveBookView
         {
             if(!image.name.StartsWith("Art.",StringComparison.Ordinal))continue;
             Sprite? sprite=null;
-            if(data!=null&&int.TryParse(image.name.Substring(4),out int i)&&i>=0&&i<data.Icons.Count)sprite=art.Icon(data.Icons[i]);
-            if(sprite==null&&row!=null&&image.name is "Art.Avatar" or "Art.0")sprite=art.Card(row);
+            CharacterAppearance? request=null;
+            if(row!=null && image.name=="Art.Avatar")
+            {
+                request=row.Avatar;
+                sprite=art.Card(row);
+            }
+            else if(row?.Portrait!=null && image.name=="Art.0" && data?.Icons.Count==0)
+            {
+                request=row.Portrait;
+                sprite=art.Body(row).FirstOrDefault();
+            }
+            else if(data!=null&&int.TryParse(image.name.Substring(4),out int i)&&i>=0&&i<data.Icons.Count)sprite=art.Icon(data.Icons[i]);
+            Media.AppearanceSprites.Fit(image,request);
             image.sprite=sprite;image.enabled=sprite!=null;
         }
         foreach(var b in right.GetComponentsInChildren<Button>(true))
@@ -56,7 +67,8 @@ internal sealed partial class ArchiveBookView
         {
             var image=At(item.Key).GetComponent<Image>();
             var value=item.Value;
-            if(value.Animate)PresentActor(image,value.Row==null?Array.Empty<Sprite>():art.Idle(value.Row));
+            Media.AppearanceSprites.Fit(image,value.Animate?value.Row?.Portrait:value.Row?.Avatar);
+            if(value.Animate)PresentActor(image,value.Row==null?Array.Empty<Sprite>():art.Body(value.Row));
             else{var sprite=value.Row!=null?art.Card(value.Row):art.Icon(value.Icon);image.sprite=sprite;image.enabled=sprite!=null;}
         }
         foreach(var item in page.Fallbacks)At(item.Value).gameObject.SetActive(At(item.Key).GetComponent<Image>().sprite==null);

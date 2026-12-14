@@ -38,6 +38,8 @@ public sealed class WunaPortrait : ICoreModule
     internal const string Layout = Root + "Layouts/GameEntry.json";
     internal const string LayoutHash = "557f8d2b3ce82e802364bbdbb02c16a6aae4547bc958bdfb859dd44441b5d6a4";
     private static readonly Version ModelVersion = new(1, 1, 0);
+    // The poster is now an image release. Its prior Other declaration cannot share the same immutable version.
+    private static readonly Version PosterVersion = new(1, 1, 1);
     private static readonly Version LayoutVersion = new(1, 1, 0);
 
     public Result<Unit> Activate(ICoreSession session)
@@ -57,10 +59,15 @@ public sealed class WunaPortrait : ICoreModule
         {
             // Keep the atlas and poster private to this portrait, outside the general skin picker.
             string id = "Portrait.Wuna." + name;
-            var version = path == Layout ? LayoutVersion : ModelVersion;
-            var asset = resources.Value.RegisterResource(new ResourceDescriptor(id, ResourceKind.Other, version,
+            var version = path == Layout ? LayoutVersion : path == Poster ? PosterVersion : ModelVersion;
+            var descriptor = new ResourceDescriptor(id, path == Poster ? ResourceKind.Image : ResourceKind.Other, version,
                 path, hash, ResourceSyncPolicy.SyncFromHost, path == Model
-                    ? new[] { files[Moc], files[Atlas], files[SecondAtlas], files[Info], files[Idle] } : null));
+                    ? new[] { files[Moc], files[Atlas], files[SecondAtlas], files[Info], files[Idle] } : null);
+            if (path == Model)
+                descriptor = descriptor.WithUsage(ResourceUse.DynamicPortrait, "Terrias_wuna_wuna", ResourceVisibility.Internal);
+            if (path == Poster)
+                descriptor = descriptor.WithUsage(ResourceUse.CareerPortrait, "Terrias_wuna_wuna", ResourceVisibility.Internal);
+            var asset = resources.Value.RegisterResource(descriptor);
             if (!asset.IsSuccess) return Result<Unit>.Failure(asset.Error);
             files.Add(path, new PublishedResourceRef(new ResourceId(session.Provider, id), version, hash));
         }

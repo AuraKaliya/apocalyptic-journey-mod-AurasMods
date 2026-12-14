@@ -1,4 +1,5 @@
 using System;
+using Aura.Core.Content.Catalog;
 using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
@@ -114,10 +115,7 @@ internal sealed class ReplayCaptureCatalog
             Subtitle = First(Read(config?.Vars, "Tag"), Read(config?.data, "Tag"), EntityContentKind(archetype)),
             NativePrefabResourcePath = First(Read(config?.Vars, "Model"), Read(config?.data, "Model")),
             IdleResourcePath = string.IsNullOrWhiteSpace(animationRoot) ? AnimationResource(config,"Idle") : animationRoot.TrimEnd('/')+"/Idle",
-            PortraitResourcePath = First(
-                Read(config?.Vars, "CareerImage"), Read(config?.data, "CareerImage"),
-                Read(config?.Vars, "Avatar"), Read(config?.data, "Avatar"),
-                Read(config?.Vars, "ChoiceIcon"), Read(config?.data, "ChoiceIcon"))
+            PortraitResourcePath = RoleArtwork.Snapshot(config?.Vars,config?.data)
         };
         CaptureAnimationCatalog(status, config, descriptor);
         if (descriptor.Animations.Count == 0)

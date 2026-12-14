@@ -6,6 +6,7 @@ using Aura.Core.Api.Content;
 using Aura.Core.Api.Combat.Cards;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Operations;
+using Aura.Core.Api.Presentation;
 using Aura.Core.Api.Settings;
 using Aura.Core.Hosting.Modules;
 using Newtonsoft.Json.Linq;
@@ -68,9 +69,11 @@ namespace Aura.Content.Tests
                 var scope=session.GetScope(ScopeKind.Runtime,null,OwnerRef.System).Value;
                 if(feature=="portrait"){CareerPortraitChecks.Run(round);return;}
                 if(feature=="dimensions"){MoreDimensionsChecks.Run(session,scope,tables);return;}
-                var manifest=session.GetService<IResourceApi>().Value.GetPublishedManifest(scope).Value;
-                foreach(string id in new[]{"Terrias/WunaPortrait","Terrias/WunaSelection","Terrias/Battle.MoonCrystal","AtlasA/SampleSkin","AtlasB/SampleSkin"})
+                var resources=session.GetService<IResourceApi>().Value;
+                var manifest=resources.GetPublishedManifest(scope).Value;
+                foreach(string id in new[]{"Terrias/WunaSelection","Terrias/Battle.MoonCrystal","AtlasA/SampleSkin","AtlasB/SampleSkin"})
                     if(!manifest.Entries.Any(e=>e.Identity.Id.ToString()==id))throw new Exception("Missing published resource "+id);
+                CheckTerriasMedia(root,session,scope,resources,manifest);
                 string[] art={"adventure-archive","damage-statistics","extensions","file-logging","gameplay","mod-sync","presentation","records","starter-deck"};
                 var shared=typeof(ModuleRound).Assembly.GetManifestResourceNames();
                 if(!shared.Contains("Aura.Core.GUI.Icons.toolbox.png"))throw new Exception("Missing shared toolbox icon.");
@@ -83,10 +86,57 @@ namespace Aura.Content.Tests
                         File.Exists(Path.Combine(root,"Terrias",relative))||shared.Contains("Aura.Core.GUI.Icons."+name+".png"))
                         throw new Exception("Provider artwork escaped the product boundary: "+key);
                 }
-                var settings=session.GetService<ISettingsApi>().Value.GetEffectiveSetting("Terrias/Portrait",scope).Value;
-                if(settings.EffectiveJson!="\"Terrias/WunaPortrait\"" || settings.Source!=SettingSource.ProviderDefault)throw new Exception("Incorrect initial effective portrait.");
             }
             finally{round.Stop(Write);}
+        }
+        private static void CheckTerriasMedia(string root,ICoreSession session,ScopeRef scope,IResourceApi resources,PublishedResourceManifest manifest)
+        {
+            var settings=session.GetService<ISettingsApi>().Value.ListSettings(scope).Value;
+            if(settings.Any(s=>s.DeclarationAvailable && (s.Key is "Terrias/Portrait" or "Terrias/ShowPortrait" or "Terrias/Voice")) ||
+                manifest.Entries.Any(e=>e.Identity.Id.ToString()=="Terrias/WunaPortrait") ||
+                File.Exists(Path.Combine(root,"Terrias","Resources","Images","WunaPortrait.png")))
+                throw new Exception("The retired avatar HUD or its personal media settings are still published.");
+            foreach(var (key,value) in new[]{("Terrias/Battle.OpeningDirector","true"),("Terrias/Visual.SolarOrbit","false")})
+            {
+                var setting=settings.Single(s=>s.Key==key);
+                if(!setting.DeclarationAvailable||setting.Source!=SettingSource.ProviderDefault||setting.EffectiveJson!=value)
+                    throw new Exception("Incorrect default for battle presentation "+key);
+            }
+
+            const string selection="Terrias/WunaSelection";
+            string subject=PresentationSubjects.Selection("Terrias_wuna_wuna");
+            var voice=new ResourceTarget(ResourceUse.Voice,subject);
+            var clips=resources.GetCreativeResources(ResourceKind.Audio,scope).Value.Entries;
+            var selected=clips.Single(r=>r.Identity.Id.ToString()==selection).Descriptor;
+            if(!selected.Usages.Any(u=>u.Target.Equals(voice)&&u.Visibility==ResourceVisibility.Creator)||
+                selected.HasUsage(ResourceUse.BattleMusic,subject)||
+                resources.GetCandidates(voice,scope).Value.Entries.Any(r=>r.Identity.Id.ToString()==selection))
+                throw new Exception("The selection recording must belong to the event without duplicating its player choice.");
+            var presentation=session.GetService<IPresentationApi>().Value;
+            var options=presentation.GetPresentationChoices(scope,PresentationSlot.Voice,subject).Value.Options;
+            if(options.Count(o=>o.Resource==selection)!=1||
+                !options.Any(o=>o.Id=="Terrias/Performance.Wuna.CareerSelected"&&o.Resource==selection&&o.Available))
+                throw new Exception("Missing or duplicated WuNa selection performance.");
+
+            const string collapse="Terrias_terrias_blazing_crown_collapse";
+            var scenes=presentation.GetPresentationChoices(scope,PresentationSlot.CardScene,collapse).Value.Options;
+            if(!scenes.Any(o=>o.Id=="Terrias/Scene.BlazingCrown"&&o.Resource=="Terrias/Media.BlazingCrown"&&o.Available)||
+                scenes.Any(o=>o.Resource=="Terrias/Media.BlazingCrown.Still"))
+                throw new Exception("The video and its fallback frame must form one card performance.");
+            var images=resources.GetCreativeResources(ResourceKind.Image,scope).Value.Entries;
+            if(!images.Any(r=>r.Identity.Id.ToString()=="Terrias/World.DimensionMarket"&&
+                r.Descriptor.HasUsage(ResourceUse.MapNodeArtwork,"Terrias_terrias_dimension_shop")))
+                throw new Exception("Dimension Market artwork lost its map node binding.");
+            foreach(var (name,entry) in new[]{("spirit","Terrias/OpenSpiritSchool"),("familiar","Terrias/RunFamiliar"),("evacuate","Core/ExpeditionExit")})
+            {
+                var icon=manifest.Entries.Single(r=>r.Identity.Id.ToString()=="Terrias/Map."+name).Descriptor;
+                if(!icon.HasUsage(ResourceUse.GuiEntryIcon,entry)||icon.Creative)
+                    throw new Exception("Map icon must be private to its toolbar entry "+entry);
+            }
+            foreach(string id in new[]{"Terrias/Voice.Columbina.CareerSelected.2","Terrias/Media.BlazingCrown.Still",
+                "Terrias/Orbit.Noise","Terrias/Frames.Dusk.0"})
+                if(!manifest.Entries.Any(r=>r.Identity.Id.ToString()==id)||clips.Concat(images).Any(r=>r.Identity.Id.ToString()==id))
+                    throw new Exception("Missing or exposed internal performance asset "+id);
         }
         private static void CheckMorningRules()
         {

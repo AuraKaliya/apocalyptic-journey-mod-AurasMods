@@ -134,8 +134,6 @@ namespace Aura.Core.Content.Catalog
             var result=resources.Active(id);
             return result.IsSuccess ? result.Value : null;
         }
-        internal bool IsResourceAvailable(SessionAccess reader, string stableKey, ScopeRef scope) =>
-            GetPublishedResource(reader,stableKey,scope)!=null || GetNativeResourceKind(reader,stableKey,scope).HasValue;
         internal ResourceKind? GetNativeResourceKind(SessionAccess reader,string stableKey,ScopeRef scope)
         {
             if(!(native is GameContentBoundary) || !reader.CheckRead(scope).IsSuccess || !GameMedia.TryResolveAddress(stableKey,out var kind,out var path))return null;

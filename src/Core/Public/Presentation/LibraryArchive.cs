@@ -1,11 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Aura.Core.Api.Content;
 using Aura.Core.Api.Operations;
 
 namespace Aura.Core.Api.Presentation;
 
-/// <summary>Read-only card. PortraitKey is an optional host dictionary enemy ID.
+/// <summary>Read-only card. Character art and ordinary item icons are separate slots.
 /// Slot is one-based in the optional six-place strip and is independent of search order.</summary>
 public sealed class ArchiveLine
 {
@@ -23,14 +24,30 @@ public sealed class ArchiveLine
     public string Name { get; }
     public string Detail { get; }
     public string Note { get; }
-    public string? PortraitKey { get; }
+    public CharacterAppearance? Avatar { get; private set; }
+    public CharacterAppearance? Portrait { get; private set; }
     public int? Slot { get; }
-    public ArchiveLine(string name, string detail, string note) : this(name,detail,note,null,null) { }
-    public ArchiveLine(string name, string detail, string note, string? portraitKey, int? slot)
-    { Name=name; Detail=detail; Note=note; PortraitKey=portraitKey; Slot=slot; }
-    public ArchiveLine(string key,string name,string detail,string note,string? portraitKey,int? slot,
-        string? icon,Func<ArchiveDetails> describe) : this(name,detail,note,portraitKey,slot)
-    { Key=key; Icon=icon; Describe=describe; }
+    public ArchiveLine(string name,string detail,string note)
+    { Name=name; Detail=detail; Note=note; }
+    public ArchiveLine(string key,string name,string detail,string note,int? slot,
+        string? icon,Func<ArchiveDetails> describe) : this(name,detail,note)
+    { Key=key; Icon=icon; Slot=slot; Describe=describe; }
+
+    /// <summary>Archive details never follow a personal outfit. A familiar may deliberately reuse its own face.</summary>
+    public ArchiveLine WithAppearance(CharacterAppearance avatar,CharacterAppearance portrait)
+    {
+        if(avatar==null || portrait==null || avatar.Subject!=portrait.Subject || avatar.Form!=portrait.Form ||
+           avatar.Motion!=AppearanceMotion.Still || !(avatar.Use switch
+           {
+               ResourceUse.Avatar or ResourceUse.ChoiceIcon=>portrait.Use==ResourceUse.ArchivePortrait && portrait.Motion==AppearanceMotion.Still,
+               ResourceUse.FamiliarAvatar=>portrait.Use is ResourceUse.FamiliarPortrait or ResourceUse.FamiliarAvatar && portrait.Motion==AppearanceMotion.Still,
+               ResourceUse.SpiritAvatar=>portrait.Use==ResourceUse.SpiritPortrait && portrait.Motion is AppearanceMotion.Still or AppearanceMotion.Frames,
+               _=>false
+           }))throw new ArgumentException("Archive avatar and portrait must describe the same subject and form.");
+        var copy=(ArchiveLine)MemberwiseClone();
+        copy.Avatar=avatar; copy.Portrait=portrait;
+        return copy;
+    }
 }
 
 /// <summary>Read-only Value.* text slots and zero-based Art.* slots. Use published image IDs or

@@ -24,19 +24,23 @@ internal sealed partial class SettingsPanel
         {Published=entry;Address=entry.Identity.Id.ToString();Kind=entry.Descriptor.Kind;}
         internal ResourceOption(string address,ResourceKind kind){Address=address;Kind=kind;}
     }
-    private sealed class ResourceEditor
+    private class ResourceList
     {
         internal const int PageSize=16;
-        internal readonly SettingSnapshot Field;
         internal readonly ResourceOption[] Options;
         internal readonly Dictionary<string,ResourceOption> Visible=new(StringComparer.Ordinal);
         internal string Query="",Language="";
         internal int Page=-1;
         internal (ResourceOption Option,string Key,string Caption)[] Labels=Array.Empty<(ResourceOption,string,string)>();
         internal ResourceOption? Selection;
+        internal ResourceList(ResourceOption[] options){Options=options;}
+    }
+    private sealed class ResourceEditor : ResourceList
+    {
+        internal readonly SettingSnapshot Field;
         internal bool Reset;
-        internal ResourceEditor(SettingSnapshot field,ResourceOption[] options)
-        {Field=field;Options=options;Selection=options.FirstOrDefault(o=>o.Address==Display(field.EffectiveJson));}
+        internal ResourceEditor(SettingSnapshot field,ResourceOption[] options):base(options)
+        {Field=field;Selection=options.FirstOrDefault(o=>o.Address==Display(field.EffectiveJson));}
     }
     private ResourceEditor? resourceEditor;
     private readonly Dictionary<string,ResourceOption> displayedResources=new(StringComparer.Ordinal);
@@ -61,11 +65,12 @@ internal sealed partial class SettingsPanel
     }
     private static bool SameField(SettingSnapshot a,SettingSnapshot b)=>a.Key==b.Key&&a.TargetId==b.TargetId&&
         a.Revision.Equals(b.Revision)&&a.DeclarationRevision.Equals(b.DeclarationRevision);
-    private bool IsCurrent(ResourceOption option)
+    private bool IsCurrent(ResourceOption option,SettingSnapshot? field)
     {
         if(option.Published==null)return true;
         var active=resources.ResolveResource(option.Published.Identity.Id,context);
-        return active.IsSuccess&&active.Value.Identity.Equals(option.Published.Identity)&&active.Value.Descriptor.Kind==option.Kind;
+        if(!active.IsSuccess||!active.Value.Identity.Equals(option.Published.Identity)||active.Value.Descriptor.Kind!=option.Kind)return false;
+        return field?.AllowsResource(active.Value)??active.Value.Descriptor.Creative;
     }
     private bool IsPlaying(SettingSnapshot field,ResourceOption? option)
     {
@@ -107,7 +112,7 @@ internal sealed partial class SettingsPanel
     private bool ValidateOption(SettingSnapshot field,ResourceOption option)
     {
         var fresh=settings.GetEffectiveSetting(field.Key,context);
-        if(!fresh.IsSuccess||!SameField(field,fresh.Value)||!IsCurrent(option))return false;
+        if(!fresh.IsSuccess||!SameField(field,fresh.Value)||!IsCurrent(option,field))return false;
         var token=settings.BeginPreview("AuraTools.Settings",field.Key,option.Address,context,field.Revision);
         return token.IsSuccess&&settings.CompletePreview(token.Value).IsSuccess;
     }
@@ -125,16 +130,11 @@ internal sealed partial class SettingsPanel
     }
     private Result<Unit> OpenResources(SettingSnapshot field)
     {
-        var manifest=resources.GetActiveResources(context);
+        var manifest=field.GetResourceCandidates(resources,context);
         if(!manifest.IsSuccess)return ResourceError(manifest.Error.Code);
-        var kind=field.EffectiveResourceKind;
-        bool Accept(ResourceKind k)=>field.ResourceKinds.Count>0?field.ResourceKinds.Contains(k):
-            kind==null||kind==k||(kind==ResourceKind.Skin&&k==ResourceKind.Image);
-        bool Allowed(string address)=>field.Choices.Count==0||field.Choices.Contains(address);
-        var options=manifest.Value.Entries.Where(e=>Accept(e.Descriptor.Kind)&&Allowed(e.Identity.Id.ToString()))
-            .Select(e=>new ResourceOption(e)).OrderBy(o=>o.Address,StringComparer.Ordinal).ToList();
-        if(field.NativeResource is string native&&Allowed(native)&&!options.Any(o=>o.Address==native)
-            &&ResolveOption(native) is {} original&&ValidateOption(field,original))options.Add(original);
+        var options=manifest.Value.Select(e=>new ResourceOption(e)).OrderBy(o=>o.Address,StringComparer.Ordinal).ToList();
+        foreach(var native in field.NativeChoices)
+            if(ResolveOption(native) is {} original&&ValidateOption(field,original))options.Add(original);
         StopMedia();editGeneration++;status="";detailId="page:resource";focusItem=resourceReturnField="field:"+field.Key;
         var editor=resourceEditor=new ResourceEditor(field,options.ToArray());
         if(editor.Selection is {CanPreview:true,Audio:false} current)return Play(field,current);
@@ -142,7 +142,7 @@ internal sealed partial class SettingsPanel
     }
 
     // Keep names and tie-breakers stable while filtering. Construct controls only for the current page.
-    private void ResourceLabels(ResourceEditor editor)
+    private void ResourceLabels(ResourceList editor)
     {
         if(editor.Language==language&&editor.Labels.Length==editor.Options.Length)return;
         editor.Language=language;editor.Page=-1;
@@ -163,18 +163,25 @@ internal sealed partial class SettingsPanel
             GuiControls.Search("ResourceSearch",editor.Query,T("搜索名称或来源","搜尋名稱或來源","Search by name or source","名前または提供元を検索"),editGeneration)};
         bool live=menuItems.TryGetValue("field:"+field.Key,out var item)&&item.Field!=null&&SameField(field,item.Field)&&
             item.Field.DeclarationAvailable&&(item.Field.CanWrite||item.Field.CanRequestHostChange);
-        bool valid=live&&(editor.Selection==null||IsCurrent(editor.Selection));
+        bool valid=live&&(editor.Selection==null||IsCurrent(editor.Selection,field));
         if(!valid)StopMedia();
         if(!valid||status.Length!=0)right.Add(Label("Notice",valid?status:ResourceChanged));
+        string selectedName=ResourceChoices(right,editor,live);
+        ResourceActions(right,editor,selectedName,live,valid);
+        return GuiControls.SettingsColumns(new ViewComponent("Rail",ComponentKind.Column,children:rail),
+            new ViewComponent("Content",ComponentKind.Column,children:right),editor.Query.Length==0?"Back":"ResourceSearch");
+    }
+    private string ResourceChoices(List<ViewComponent> right,ResourceList editor,bool live)
+    {
         var rows=new List<ViewComponent>();
         editor.Visible.Clear();
         ResourceLabels(editor);
         var matches=editor.Query.Length==0?editor.Labels:editor.Labels.Where(o=>SettingsDirectory.Matches(editor.Query,o.Caption)).ToArray();
-        if(editor.Page<0)editor.Page=Math.Max(0,Array.FindIndex(matches,p=>p.Option==editor.Selection))/ResourceEditor.PageSize;
-        int last=Math.Max(0,matches.Length-1)/ResourceEditor.PageSize;
+        if(editor.Page<0)editor.Page=Math.Max(0,Array.FindIndex(matches,p=>p.Option==editor.Selection))/ResourceList.PageSize;
+        int last=Math.Max(0,matches.Length-1)/ResourceList.PageSize;
         editor.Page=Math.Min(last,editor.Page);
         string focus="",selectedName=editor.Labels.FirstOrDefault(p=>p.Option==editor.Selection).Caption??NoResource;
-        foreach(var row in matches.Skip(editor.Page*ResourceEditor.PageSize).Take(ResourceEditor.PageSize))
+        foreach(var row in matches.Skip(editor.Page*ResourceList.PageSize).Take(ResourceList.PageSize))
         {
             bool selected=editor.Selection==row.Option;
             rows.Add(GuiControls.Choice(row.Key,row.Caption,selected,live));
@@ -188,6 +195,11 @@ internal sealed partial class SettingsPanel
             Button("ResourcePrev",T("上一页","上一頁","Previous","前へ"),editor.Page>0),
             Label("ResourcePage",(editor.Page+1)+" / "+(last+1)),
             Button("ResourceNext",T("下一页","下一頁","Next","次へ"),editor.Page<last)));
+        return selectedName;
+    }
+    private void ResourceActions(List<ViewComponent> right,ResourceEditor editor,string selectedName,bool live,bool valid)
+    {
+        var field=editor.Field;
         bool active=IsPlaying(field,editor.Selection);
         bool ready=valid&&editor.Selection!=null;
         if(editor.Reset)selectedName=ResetText+" · "+selectedName;
@@ -204,8 +216,6 @@ internal sealed partial class SettingsPanel
         actions.Add(GuiControls.Primary("ResourceConfirm",field.CanRequestHostChange?MenuText("向主机申请"):
             T("确认更换","確認更換","Confirm","変更を確定"),changed&&valid));
         right.Add(Row("ResourceActions",actions.ToArray()));
-        return GuiControls.SettingsColumns(new ViewComponent("Rail",ComponentKind.Column,children:rail),
-            new ViewComponent("Content",ComponentKind.Column,children:right),editor.Query.Length==0?"Back":"ResourceSearch");
     }
 
     private Result<Unit> ResourceInput(ResourceEditor editor,ViewAction action)
@@ -224,7 +234,7 @@ internal sealed partial class SettingsPanel
         {
             StopMedia();status="";editor.Reset=key=="ResourceReset";
             if(editor.Reset){editor.Page=-1;editor.Query="";}
-            editor.Selection=editor.Reset?editor.Options.FirstOrDefault(o=>o.Address==Display(field.DefaultJson))
+            editor.Selection=editor.Reset?editor.Options.FirstOrDefault(o=>o.Address==field.DefaultResource)
                 ??editor.Options.FirstOrDefault(o=>o.Address==field.NativeResource):editor.Visible[key];
             if(editor.Selection is {CanPreview:true,Audio:false} image)return Play(field,image);
             return Refresh();

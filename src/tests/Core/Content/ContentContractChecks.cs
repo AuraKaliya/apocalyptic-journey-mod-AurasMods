@@ -133,6 +133,13 @@ namespace Aura.Content.Tests
             Check(host.Live["card_3"]["Name"]=="原名" && host.Live["card_3"]["Icon"]=="after-return","later independent write retries pending native withdrawal");
             Ok(other.Unregister(isolated,isolated.Revision));
             CheckResources(world,scopes,a,a2,b,fixtureRoot);
+            MediaCandidateChecks.Run(Path.Combine(fixtureRoot,"Presentation"));
+            var role=new Dictionary<string,string>{{"Avatar","face"},{"ChoiceIcon","choice"}};
+            var profile=new Dictionary<string,string>{{"CharacterImage","profile"}};
+            Check(RoleArtwork.Card(role,profile)=="profile"&&RoleArtwork.Snapshot(role,profile)=="face",
+                "A role card must honor the profile image before the face. A replay preserves the captured portrait.");
+            role["Character"]="character";Check(RoleArtwork.Card(role,profile)=="character","Missing character fallback.");
+            role["CareerImage"]="career";Check(RoleArtwork.Card(role,profile)=="career","Career image must win on transformed cards.");
             a2.Close(); a.Close(); b.Close(); world.Close();
             Reject(api.ListContributions(new ContentQuery(scopes.Root)),CoreErrorCode.ScopeClosed);
             Check(log.Any(x=>x.Contains("event=content.applied")) && log.Any(x=>x.Contains("event=resource.published")),"observable ownership logs");
@@ -145,7 +152,20 @@ namespace Aura.Content.Tests
             var v1=new Version(1,0,0); var v2=new Version(1,1,0);
             var original=D("Skin",v1,"Resources/skin.bin","blue",ResourceSyncPolicy.SyncFromHost);
             var name=new GuiText("青空","青空","Sky","あおぞら");
-            var blue=original.WithDisplayName(name);
+            var general=new ResourceTarget(ResourceUse.RoleSkin);
+            var hero=new ResourceTarget(ResourceUse.RoleSkin,"hero");
+            var blocked=new ResourceTarget(ResourceUse.RoleSkin,"other");
+            var blue=original.WithUsage(general).WithUsage(blocked,ResourceVisibility.Internal)
+                .WithUsage(ResourceUse.ArchivePortrait,"hero",ResourceVisibility.Creator).WithDisplayName(name);
+            Check(!original.Supports(hero)&&blue.Supports(hero)&&blue.Supports(general)&&!blue.Supports(blocked)&&
+                !blue.Supports(new ResourceTarget(ResourceUse.ArchivePortrait,"hero"))&&blue.Usages.Count==3&&
+                ReferenceEquals(blue,blue.WithUsage(general)),"purpose declarations must be independent, specific and idempotent");
+            foreach(Action bad in new Action[]{()=>blue.WithUsage(ResourceUse.Voice),()=>blue.WithUsage(blocked),
+                ()=>blue.WithUsage(ResourceUse.RoleSkin,"hero*"),()=>blue.WithUsage((ResourceUse)99)})
+            {
+                try{bad();throw new InvalidOperationException("Accepted invalid usage or format.");}
+                catch(ArgumentException){}
+            }
             Check(original.DisplayName==null&&CatalogRules.Equal(original,blue),"captions may not mutate the declaration or alter byte identity");
             foreach(string invalid in new[]{" ",new string('a',161),"A\nB"})
             {
@@ -164,6 +184,12 @@ namespace Aura.Content.Tests
             var manifest=Ok(other.GetPublishedManifest(scopes.Root));
             var active=manifest.Entries.Single(e=>e.Identity.Equals(blueRef));
             var copy=ResourceCatalog.Decode(ResourceCatalog.Encode(active).ToString());
+            Check(copy.Descriptor.Usages.SequenceEqual(blue.Usages)&&copy.Descriptor.Supports(hero)&&!copy.Descriptor.Supports(blocked)&&
+                Ok(other.GetCandidates(hero,scopes.Root)).Entries.Single().Identity.Equals(blueRef)&&
+                !Ok(other.GetCandidates(blocked,scopes.Root)).Entries.Any()&&
+                !Ok(other.GetCandidates(new ResourceTarget(ResourceUse.ArchivePortrait,"hero"),scopes.Root)).Entries.Any()&&
+                Ok(other.GetCreativeResources(ResourceKind.Skin,scopes.Root)).Entries.Single().Identity.Equals(blueRef),
+                "candidates must preserve release purposes, with no implicit access by storage format alone");
             Check(copy.Identity.Equals(blueRef)&&name.Equals(copy.Descriptor.DisplayName)&&GuiControls.ResourceTitle(copy,"ja")=="あおぞら"&&
                 GuiControls.ResourceTitle(copy,"en")=="Sky","localized resource caption roundtrip");
             foreach(var plain in new[]{original,original.WithDisplayName(aId.ToString()),original.WithDisplayName(blue.Sha256),original.WithDisplayName(blue.PackagePath)})
@@ -174,7 +200,7 @@ namespace Aura.Content.Tests
                 Check(GuiControls.ResourceTitle(ResourceCatalog.Decode(encoded.ToString()),"zh")=="立绘","fallback printed a storage identifier");
             }
             Check(manifest.Entries.Count==3 && manifest.Entries.Count(x=>x.Descriptor.Policy==ResourceSyncPolicy.SyncFromAllMembers)==2,"only explicit published entries in both policies");
-            Check(world.IsResourceAvailable(b,"AtlasA/Skin",scopes.Root) && !world.IsResourceAvailable(b,"AtlasA/Draft",scopes.Root) &&
+            Check(world.GetPublishedResource(b,"AtlasA/Draft",scopes.Root)==null &&
                 Ok(world.ResolveFile(b,"AtlasA/Skin",scopes.Root)).EndsWith(blue.Sha256+".bin",StringComparison.Ordinal) &&
                 world.GetPublishedResource(b,"AtlasA/Skin",scopes.Root)?.Descriptor.Kind==ResourceKind.Skin,"verified typed presentation source");
             var bytes=Ok(api.ReadPublished(blueRef,scopes.Root)); bytes[0]=0;
@@ -213,7 +239,10 @@ namespace Aura.Content.Tests
                 Ok(reopened.BindResources(a).GetPublishedManifest(scopes.Root)).Entries.Count==0,"archived exact bytes survive restart without inventing a publishing source");
             AddPackage(reopened,root,"AtlasA","Installed_A_Upgraded","blue","green",new Version(2,0,0));
             var reissued=reopened.BindResources(a);
-            Ok(reissued.RegisterResource(blue.WithDisplayName("深空")));
+            Ok(reissued.RegisterResource(original.WithDisplayName("深空").WithUsage(ResourceUse.RoleSkin,"hero",ResourceVisibility.Creator)));
+            Check(!Ok(reissued.GetCandidates(hero,scopes.Root)).Entries.Any()&&
+                Ok(reissued.GetCreativeResources(ResourceKind.Skin,scopes.Root)).Entries.Single().Identity.Equals(blueRef),
+                "reissue of identical bytes uses current visibility without losing creative access");
             Check(GuiControls.ResourceTitle(Ok(reissued.ResolveResource(aId,scopes.Root)),"zh")=="深空",
                 "reissue must use the current caption even when it reuses archived bytes");
             var archived=Ok(reissued.ResolveResource(blueRef,scopes.Root));
@@ -222,9 +251,12 @@ namespace Aura.Content.Tests
                 Ok(reissued.GetPublishedManifest(scopes.Root)).Entries.Single().ProviderVersion.Equals(archived.ProviderVersion),
                 "reissued identical release retains its original publisher version in active, historical and synchronization views");
             reopened.SetRoomResources(new[]{archived});
+            Check(Ok(reissued.GetCandidates(hero,scopes.Root)).Entries.Single().Identity.Equals(blueRef),
+                "room choices must reflect the room release rather than local visibility");
             Check(GuiControls.ResourceTitle(Ok(reissued.GetActiveResources(scopes.Root)).Entries.Single(),"zh")=="青空",
                 "the room uses the name on its active release");
             reopened.SetRoomResources(Ok(reissued.GetPublishedManifest(scopes.Root)).Entries);
+            Check(!Ok(reissued.GetCandidates(hero,scopes.Root)).Entries.Any(),"same bytes with withdrawn eligibility leaked from the prior room");
             Check(GuiControls.ResourceTitle(Ok(reissued.GetActiveResources(scopes.Root)).Entries.Single(),"zh")=="深空",
                 "a new room caption should refresh even when pre-existing bytes match");
             reopened.SetRoomResources(null);

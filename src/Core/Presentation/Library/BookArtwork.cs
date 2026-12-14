@@ -4,6 +4,8 @@ using System.IO;
 using System.Linq;
 using Aura.Core.Api.Content;
 using Aura.Core.Api.Presentation;
+using Aura.Core.Hosting.Modules;
+using Aura.Core.Presentation.Media;
 using UnityEngine;
 using Object=UnityEngine.Object;
 
@@ -13,18 +15,31 @@ namespace Aura.Core.Presentation.Library;
 internal sealed class BookArtwork : IDisposable
 {
     private readonly Dictionary<string,Sprite?> icons=new(StringComparer.Ordinal);
-    private readonly Dictionary<string,Sprite?> portraits=new(StringComparer.Ordinal);
     private readonly Dictionary<string,Sprite?> borrowed=new(StringComparer.Ordinal);
-    private string? lastActor;
-    private Sprite[] lastFrames=Array.Empty<Sprite>();
+    private readonly AppearanceSprites frames=new();
+    private readonly MediaService media;
+    private readonly SessionAccess owner;
+    private long revision;
     private readonly Func<string,string?> resolve;
     private readonly Action<string> log;
-    internal BookArtwork(Func<string,string?> resolve,Action<string> log){this.resolve=resolve;this.log=log;}
+    internal BookArtwork(Func<string,string?> resolve,MediaService media,SessionAccess owner,Action<string> log)
+    {
+        this.resolve=resolve;this.media=media;this.owner=owner;this.log=log;
+        revision=media.SceneryResourceRevision;
+    }
+
+    internal bool Changed()
+    {
+        if(revision==media.SceneryResourceRevision)return false;
+        revision=media.SceneryResourceRevision;
+        ClearIcons();
+        return true;
+    }
 
     internal Sprite? Icon(string? key)
     {
         if(string.IsNullOrEmpty(key))return null;
-        if(borrowed.TryGetValue(key!,out var native))return native;
+        if(borrowed.TryGetValue(key!,out var native)&&native!=null)return native;
         if(icons.TryGetValue(key!,out var existing))return existing;
         Texture2D? texture=null;
         try
@@ -44,37 +59,26 @@ internal sealed class BookArtwork : IDisposable
         if(texture!=null)Object.Destroy(texture);
         return icons[key!]=null;
     }
-    private Sprite[] Frames(string? id,string folder)
+    private Sprite[] Frames(CharacterAppearance? request)
     {
-        if(string.IsNullOrEmpty(id))return Array.Empty<Sprite>();
-        try
+        if(request==null)return Array.Empty<Sprite>();
+        var found=media.ResolveAppearance(owner,owner.Runtime,request);
+        if(!found.IsSuccess)return Array.Empty<Sprite>();
+        if(found.Value.Image is {} image)
+            return Icon(image) is Sprite sprite ? new[]{sprite}:Array.Empty<Sprite>();
+        foreach(var folder in found.Value.FrameFolders)
         {
-            var game=GameConfigManager.Instance;
-            if(game!=null && game.DataConfigCache.TryGetValue(id!,out var row) && row?.data!=null &&
-                row.data.TryGetValue("Animation",out var path) && !string.IsNullOrWhiteSpace(path))
-                return ResourceLoader.LoadAll<Sprite>(path.TrimEnd('/')+"/"+folder)??Array.Empty<Sprite>();
+            var source=frames.Borrow(folder,revision,log);
+            if(source.Length!=0)
+                return request.Motion==AppearanceMotion.Frames && folder.EndsWith("/Idle",StringComparison.Ordinal)
+                    ?source:new[]{source[0]};
         }
-        catch(Exception ex){Diag.For(log, "gui.library.sprite-unavailable")?.Write(("id", id), ("reason", ex.GetBaseException()));}
         return Array.Empty<Sprite>();
     }
-    internal Sprite? Card(ArchiveLine line)
-    {
-        if(line.Icon!=null)return Icon(line.Icon);
-        if(line.PortraitKey==null)return null;
-        if(!portraits.TryGetValue(line.PortraitKey,out var image))
-            portraits[line.PortraitKey]=image=Frames(line.PortraitKey,"Dict").FirstOrDefault();
-        return image;
-    }
-    internal Sprite[] Idle(ArchiveLine row)
-    {
-        if(row.PortraitKey!=null && row.PortraitKey==lastActor)return lastFrames;
-        var frames=Frames(row.PortraitKey,"Idle").Where(s=>s!=null).OrderBy(s=>s.name.Length)
-            .ThenBy(s=>s.name,StringComparer.Ordinal).ToArray();
-        lastActor=row.PortraitKey;
-        if(frames.Length==0 && Card(row) is Sprite face)frames=new[]{face};
-        return lastFrames=frames;
-    }
-    public void Dispose()
+    internal Sprite? Card(ArchiveLine line)=>line.Avatar==null?Icon(line.Icon):Frames(line.Avatar).FirstOrDefault();
+    internal Sprite[] Body(ArchiveLine row)=>Frames(row.Portrait);
+    public void Dispose()=>ClearIcons();
+    private void ClearIcons()
     {
         foreach(var sprite in icons.Values)if(sprite!=null)
         {
@@ -82,6 +86,6 @@ internal sealed class BookArtwork : IDisposable
             Object.Destroy(sprite);
             Object.Destroy(texture);
         }
-        icons.Clear();portraits.Clear();borrowed.Clear();lastFrames=Array.Empty<Sprite>();
+        icons.Clear();borrowed.Clear();
     }
 }

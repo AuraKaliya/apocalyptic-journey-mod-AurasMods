@@ -21,6 +21,7 @@ internal sealed class LibraryArchiveHost : IDisposable
     private readonly Func<string,byte[]> readBundle;
     private readonly Func<string,string,byte[]> readAsset;
     private readonly Func<SessionAccess,string,string?> resolveIcon;
+    private readonly Media.MediaService appearances;
     private readonly PrefabPool prefabs;
     private readonly GuiCatalog gui;
     private readonly Action<Result<Unit>> report;
@@ -38,9 +39,10 @@ internal sealed class LibraryArchiveHost : IDisposable
     private string? currentId;
 
     internal LibraryArchiveHost(ArchiveCatalog catalog,ChoiceRouter choices,PrefabPool prefabs,GuiCatalog gui,Action<Result<Unit>> report,Func<string,byte[]> readBundle,Func<string,string,byte[]> readAsset,
-        Action<string> log,Func<SessionAccess,string,string?> resolveIcon)
+        Action<string> log,Func<SessionAccess,string,string?> resolveIcon,Media.MediaService appearances)
     {
         this.prefabs=prefabs;this.gui=gui;this.report=report;this.catalog=catalog;this.choices=choices;this.readBundle=readBundle;this.readAsset=readAsset;this.log=log;this.resolveIcon=resolveIcon;
+        this.appearances=appearances;
         catalog.Changed+=Rebuild;
     }
     internal void Attach(HouseManager? house)
@@ -121,6 +123,7 @@ internal sealed class LibraryArchiveHost : IDisposable
                 return;
             }
             inspection=reader.Value;
+            BookArtwork Artwork()=>new(k=>resolveIcon(owner,k),appearances,owner,log);
             if(archive.Book is ArchiveBook volume)
             {
                 if(house==null)throw new InvalidOperationException("Missing library owner");
@@ -132,7 +135,7 @@ internal sealed class LibraryArchiveHost : IDisposable
                 close=view.Close;back=view.Back;currentId=id;
                 var player=owner.LocalPlayer;bool ready=owner.HasLocalPlayer;
                 bool Live()=>owner.IsActive&&ready==owner.HasLocalPlayer&&(!ready||player.Equals(owner.LocalPlayer))&&catalog.Pages.TryGetValue(id,out var current)&&ReferenceEquals(current,archive);
-                view.Show(archive,house,book,button,k=>resolveIcon(owner,k),log,Released,Live,
+                view.Show(archive,house,book,button,Artwork(),log,Released,Live,
                     ()=>Live()&&!choices.Pending&&owner.CheckControl().IsSuccess);
                 if(currentId!=id)return;
                 Diag.Owner(log)?.ViewChanged("library/"+id,true);
@@ -153,7 +156,7 @@ internal sealed class LibraryArchiveHost : IDisposable
             currentId=id;
             current.Show(archive,name=>readAsset(provider,name),
                 left.Find("Title").GetComponent<TMP_Text>(),left.Find("Scroll View").gameObject,
-                button,log,Released);
+                button,Artwork(),log,Released);
             Diag.Owner(log)?.ViewChanged("library/"+id,true);
             Diag.For(log, "gui.library.open")?.Write(("provider",provider),("page", id));
         }

@@ -219,7 +219,8 @@ internal static class PresetPanelChecks
         var tx=Ok(operations.BeginOperation(new OperationRequest(scope,Guid.NewGuid().ToString("N"),owner,"PresetSettings"))).Transaction!;
         foreach(var pair in changes)
             Ok(api.SetPlayerOverride(tx,pair.Key,Ok(api.GetEffectiveSetting(pair.Key,scope)).Revision,pair.Json));
-        Require(Ok(operations.Commit(tx)).Status==OperationStatus.Committed,"Fixture settings did not commit.");
+        var receipt=Ok(operations.Commit(tx));
+        Require(receipt.Status==OperationStatus.Committed,"Fixture settings did not commit. "+receipt.Reason);
     }
 
     private static void CheckMedia(RoundServices world,ICoreSession ui,string root,Func<ViewHost.Instance> current)
@@ -242,11 +243,13 @@ internal static class PresetPanelChecks
         foreach(var pair in new[]{("First","初雪"),("Second","春日")})
         {
             string path="Resources/"+pair.Item1+".bin";
-            Ok(resources.RegisterResource(new ResourceDescriptor(pair.Item1,ResourceKind.Skin,version,path,files[path].Digest,ResourceSyncPolicy.SyncFromHost)));
+            Ok(resources.RegisterResource(new ResourceDescriptor(pair.Item1,ResourceKind.Skin,version,path,files[path].Digest,ResourceSyncPolicy.SyncFromHost)
+                .WithUsage(ResourceUse.RoleSkin)));
             Ok(presentation.RegisterPresentation(new PresentationDefinition(pair.Item1,pair.Item2,PresentationSlot.RoleSkin,"hero","PresetArt/"+pair.Item1)));
         }
         string Quote(string text)=>new JValue(text).ToString(Formatting.None);
-        string art=Ok(api.RegisterSetting(new SettingSpec("Portrait","立绘",SettingValueKind.Resource,Quote("PresetArt/First"),resourceKinds:new[]{ResourceKind.Skin})));
+        string art=Ok(api.RegisterSetting(new SettingSpec("Portrait","立绘",SettingValueKind.Resource,Quote("PresetArt/First"),
+            resourceKinds:new[]{ResourceKind.Skin},resourceTarget:new ResourceTarget(ResourceUse.RoleSkin,"hero"))));
         string note=Ok(api.RegisterSetting(new SettingSpec("Note","留言",SettingValueKind.Text,Quote(""))));
         const string subjects="Core/Media.Subjects.RoleSkin",parameters="Core/Media.CardMaterial.Parameters";
         using(var malformed=Ok(api.PlanPresetImport(new PresetData(new[]{
@@ -273,7 +276,8 @@ internal static class PresetPanelChecks
         {
             Press(Field("Manage",key));
             var tool=Ok(world.Views.Mount(world.Views.Visible(ViewSurface.SettingsDetail).Single(v=>v.Id.LocalId=="MediaSettings"),world.Scopes.Root));
-            Require(tool.Components.ContainsKey("Subject")&&tool.Components.Values.Any(c=>c.Text==title)&&
+            Require(tool.Components["Subject"].Text=="通用"&&tool.Components["Subject"].ActionRole==GuiActionRole.Choice&&
+                tool.Components.Values.All(c=>c.Text!="hero"&&!c.Text.Contains("对象标识"))&&tool.Components.Values.Any(c=>c.Text==title)&&
                 !tool.Components.Values.Any(c=>c.Text.Contains("PresetArt/")),"Media shortcut opened the wrong editor or exposed an address.");
             if(key==subjects)Require(tool.Components.Values.Any(c=>c.Text.StartsWith("最近一次实际呈现")&&c.Text.Contains("PresetArt")),
                 "Known recent resource did not map to its display caption.");

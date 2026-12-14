@@ -8,6 +8,7 @@
         {"key":"page:import","title":"导入预设","hint":"预览差异，选择要应用的设置。","terms":"预设 文件 导入"},
         {"key":"field:AuraTools/Tools.Presets","title":"启用工具预设库"}]},
       {"id":"sources","title":"内容来源","items":[
+        {"key":"page:unavailable","title":"失效的设置"},
         {"key":"page:sources","title":"来源查询","hint":"查询卡牌与资源的来源。"},
         {"key":"field:AuraTools/ListPublishedResources","title":"列出已发布资源","hint":"在来源页显示资源清单。"}]}
     ]},
@@ -38,7 +39,7 @@
       {"id":"preferences","title":"表现偏好","items":[{"key":"field:Core/Media.*"}]}
     ]},
     {"id":"workshop","title":"创作工坊","icon":"AuraTools/Gui.extensions","groups":[
-      {"id":"works","title":"作品管理","items":[{"key":"tool:AuraTools/Workshop","title":"我的草稿","terms":"工坊 编辑器 自制卡 表情"},{"key":"tool:AuraTools/PublishedWorks","title":"已发布与收藏"},{"key":"field:Core/ShowWorkshopEmoji"}]}
+      {"id":"works","title":"作品管理","items":[{"key":"tool:AuraTools/Workshop","title":"我的草稿","terms":"工坊 编辑器 自制卡 表情"},{"key":"tool:AuraTools/PublishedWorks","title":"已发布与收藏"},{"key":"page:materials","terms":"素材 图片 声音 音频 预览 试听"},{"key":"field:Core/ShowWorkshopEmoji"}]}
     ]},
     {"id":"content","title":"MOD 内容设置","icon":"all","groups":[]},
     {"id":"advanced","title":"高级设置与诊断","icon":"AuraTools/Gui.file-logging","groups":[

@@ -1,4 +1,5 @@
 using System;
+using Aura.Core.Content.Catalog;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
@@ -54,7 +55,7 @@ internal sealed partial class CareerRuleService
         if(!ValidId(id)||config?.GetTable(DataType.Career)?.GetOneById(id) is not IDictionary<string,string> row||
             !config.DataConfigCache.ContainsKey(id)||GameRuntimeData.Instance==null||GameRuntimeData.Instance.IsLocked(id))return null;
         var name=row.Localize("Name");
-        string image=new[]{"CareerImage","Character","Avatar","ChoiceIcon"}.Select(f=>FormField(row,f)).FirstOrDefault(f=>!string.IsNullOrWhiteSpace(f))??"";
+        string image=RoleArtwork.Card(row,config.GetOne(DataType.RoleData,id));
         return new CareerFormOption(id,string.IsNullOrEmpty(name)?id:name,image);
     }
     private sealed partial class Turn:ICareerFormTurn

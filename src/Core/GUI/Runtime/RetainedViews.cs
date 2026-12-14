@@ -48,7 +48,9 @@ internal sealed partial class UnityViewHost
             ComponentKind.Row or ComponentKind.Column or ComponentKind.Text or ComponentKind.Search=>old.Resource==next.Resource,
             ComponentKind.Button=>old.StyledAction==next.StyledAction&&old.ActionRole==next.ActionRole&&old.ControlSize==next.ControlSize&&old.Resource==next.Resource&&old.PickupDeadline==next.PickupDeadline&&(!old.PickupDeadline.HasValue||old.Text==next.Text),
             ComponentKind.Prefab=>old.Template?.Registration==next.Template?.Registration&&old.Values.SequenceEqual(next.Values)&&old.Text==next.Text,
-            ComponentKind.Image or ComponentKind.NativePortrait=>old.Resource==next.Resource&&old.Text==next.Text,
+            ComponentKind.Image=>old.Resource==next.Resource&&old.Text==next.Text,
+            ComponentKind.NativePortrait=>old.Text==next.Text && old.Appearance is {} a && next.Appearance is {} b &&
+                a.Subject==b.Subject && a.Use==b.Use && a.Form==b.Form && a.Animation==b.Animation && a.Framing==b.Framing,
             ComponentKind.Audio=>old.Resource==next.Resource&&old.Text==next.Text&&old.PreviewSession==next.PreviewSession&&
                 (old.PreviewEnded==null)==(next.PreviewEnded==null),
             // Retire an edited field before it can submit yesterday's value against a newer snapshot.

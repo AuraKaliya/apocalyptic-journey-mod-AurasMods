@@ -40,20 +40,23 @@ namespace Aura.Core.Api.Settings
         public decimal? Maximum { get; }
         public IReadOnlyList<string> Choices { get; }
         public IReadOnlyList<ResourceKind> ResourceKinds { get; }
+        /// <summary>Limits published choices by purpose and subject. Without a target only named choices and defaults are eligible.</summary>
+        public ResourceTarget? ResourceTarget { get; }
         public ScopeKind? RequiredScope { get; }
         public SettingSpec(string localId,string title,SettingValueKind kind,string defaultJson,
             SettingWriter writer=SettingWriter.Personal,bool manageable=true,string? nativeResource=null,
             decimal? minimum=null,decimal? maximum=null,IEnumerable<string>? choices=null,ScopeKind? requiredScope=null,
-            bool visibleToOtherProviders=true,IEnumerable<ResourceKind>? resourceKinds=null)
+            bool visibleToOtherProviders=true,IEnumerable<ResourceKind>? resourceKinds=null,ResourceTarget? resourceTarget=null)
         {
             LocalId=localId; Title=title; Kind=kind; DefaultJson=defaultJson; Writer=writer; Manageable=manageable; NativeResource=nativeResource;
             Minimum=minimum; Maximum=maximum; Choices=Array.AsReadOnly((choices??Array.Empty<string>()).ToArray()); RequiredScope=requiredScope;
             VisibleToOtherProviders=visibleToOtherProviders;
             ResourceKinds=Array.AsReadOnly((resourceKinds??Array.Empty<ResourceKind>()).Distinct().ToArray());
+            ResourceTarget=resourceTarget;
         }
     }
 
-    public sealed class SettingSnapshot
+    public sealed partial class SettingSnapshot
     {
         public string Key { get; }
         public string Title { get; }
@@ -76,14 +79,17 @@ namespace Aura.Core.Api.Settings
         public string TargetId { get; }
         public Revision DeclarationRevision { get; }
         public ResourceKind? EffectiveResourceKind { get; }
+        public ResourceTarget? ResourceTarget { get; }
+        public string? DefaultResource { get; internal set; }
         public SettingSnapshot(string key,string title,SettingValueKind kind,SettingWriter writer,Revision revision,
             string? playerJson,string? defaultJson,string? effectiveJson,SettingSource source,bool declarationAvailable,bool selectedSourceAvailable,bool canWrite,
             IEnumerable<string>? choices=null,decimal? minimum=null,decimal? maximum=null,string? nativeResource=null,string targetId="",Revision declarationRevision=default,
-            IEnumerable<ResourceKind>? resourceKinds=null,ResourceKind? effectiveResourceKind=null)
+            IEnumerable<ResourceKind>? resourceKinds=null,ResourceKind? effectiveResourceKind=null,ResourceTarget? resourceTarget=null)
         { Key=key;Title=title;Kind=kind;Writer=writer;Revision=revision;PlayerJson=playerJson;DefaultJson=defaultJson;EffectiveJson=effectiveJson;
           Source=source;DeclarationAvailable=declarationAvailable;SelectedSourceAvailable=selectedSourceAvailable;CanWrite=canWrite;
           Choices=Array.AsReadOnly((choices??Array.Empty<string>()).ToArray());Minimum=minimum;Maximum=maximum;NativeResource=nativeResource;
-          TargetId=targetId;DeclarationRevision=declarationRevision;ResourceKinds=Array.AsReadOnly((resourceKinds??Array.Empty<ResourceKind>()).ToArray());EffectiveResourceKind=effectiveResourceKind; }
+          TargetId=targetId;DeclarationRevision=declarationRevision;ResourceKinds=Array.AsReadOnly((resourceKinds??Array.Empty<ResourceKind>()).ToArray());EffectiveResourceKind=effectiveResourceKind;
+          ResourceTarget=resourceTarget; }
     }
 
     public sealed class PresetChange

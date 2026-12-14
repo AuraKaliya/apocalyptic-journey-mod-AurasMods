@@ -35,15 +35,17 @@ internal static class FamiliarArchive
         if(!archives.IsSuccess)return Result<Unit>.Failure(archives.Error);
         var catalog=session.GetService<IContentApi>();
         if(!catalog.IsSuccess)return Result<Unit>.Failure(catalog.Error);
-        string? Publish(string id,string file,string digest)
+        PublishedResourceRef? Publish(string partner,ResourceUse use,string id,string file,string digest)
         {
-            var registration=resources.RegisterResource(new ResourceDescriptor(id,ResourceKind.Image,new Version(1,0,0),
-                Folder+file+".png",digest,ResourceSyncPolicy.SyncFromHost));
-            return registration.IsSuccess?new ResourceId(session.Provider,id).ToString():null;
+            var descriptor=new ResourceDescriptor(id,ResourceKind.Image,new Version(1,0,0),
+                Folder+file+".png",digest,ResourceSyncPolicy.SyncFromHost).WithUsage(use,partner,ResourceVisibility.Internal);
+            var pin=new PublishedResourceRef(new ResourceId(session.Provider,id),descriptor.Version,digest);
+            resources.RegisterResource(descriptor);
+            return pin;
         }
         var art=Illustrations.ToDictionary(i=>i.Partner,i=>(
-            Avatar:Publish("Archive."+i.Key+"Avatar",i.File+"_choice",i.Face),
-            Portrait:Publish("Archive."+i.Key+"Portrait",i.File,i.Portrait)),StringComparer.Ordinal);
+            Avatar:Publish(i.Partner,ResourceUse.FamiliarAvatar,"Archive."+i.Key+"Avatar",i.File+"_choice",i.Face),
+            Portrait:Publish(i.Partner,ResourceUse.FamiliarPortrait,"Archive."+i.Key+"Portrait",i.File,i.Portrait)),StringComparer.Ordinal);
         var book=new ArchiveBook("spiritarchive.bundle",
             "Assets/Terrias/GUI/LibraryBook/Prefabs/Familiars/FamiliarArchive.prefab",
             new[]{"Roster","Growth","Blessings","Rebirth"},order:2)
@@ -59,14 +61,16 @@ internal static class FamiliarArchive
                     var native=catalog.Value.ResolveNative(ContentKind.Partner,c.Partner,scope);
                     var record=native.IsSuccess?native.Value:null;
                     // The native kitty borrows the black cat's combat model. Its choice icon is species-specific.
-                    var images=art.TryGetValue(c.Partner,out var custom)?custom:
-                        (Avatar:NativeImage(record,"ChoiceIcon"),Portrait:NativeImage(record,
-                            c.Partner.TrimStart('*')=="10004"?"ChoiceIcon":"Model"));
+                    string subject=c.Partner.TrimStart('*');
+                    art.TryGetValue(subject,out var images);
+                    var face=new CharacterAppearance(subject,ResourceUse.FamiliarAvatar,published:images.Avatar);
+                    var portrait=subject=="10004"?face:
+                        new CharacterAppearance(subject,ResourceUse.FamiliarPortrait,published:images.Portrait);
                     string note="已获 "+c.Blessings.Count+" 项祝福"+(c.Pending==null?"":"    ·    有待选祝福");
                     var name=new StringInfo(c.Name);
                     string shortName=name.LengthInTextElements>5?name.SubstringByTextElements(0,4)+"…":c.Name;
-                    var line=new ArchiveLine(c.Partner,c.Name,shortName+"   Lv. "+c.Level,note,null,null,images.Avatar,
-                        ()=>Describe(c,record,images.Portrait,text));
+                    var line=new ArchiveLine(c.Partner,c.Name,shortName+"   Lv. "+c.Level,note,null,null,
+                        ()=>Describe(c,record,text)).WithAppearance(face,portrait);
                     return (Member:c,Line:line,Species:record?.Name??"");
                 }).ToArray();
                 return Result<ArchiveQuery>.Success((query,filter,sort)=>
@@ -83,13 +87,7 @@ internal static class FamiliarArchive
             },book));
         return archive;
     }
-    private static string? NativeImage(ContentSnapshot? record,string field)
-    {
-        if(record==null || !record.Effective.TryGetValue(field,out string path))return null;
-        string address="game:sprite/"+path;
-        return GameMedia.TryResolveAddress(address,out _,out _)?address:null;
-    }
-    private static ArchiveDetails Describe(TrainedFamiliar c,ContentSnapshot? record,string? portrait,ArchiveText text)
+    private static ArchiveDetails Describe(TrainedFamiliar c,ContentSnapshot? record,ArchiveText text)
     {
         string description=text.Plain(record?.Description??"");
         string trait=text.Skill(record?.Localize("Passive1")??"","被动");
@@ -118,6 +116,6 @@ internal static class FamiliarArchive
         for(int i=0;i<4;i++)
             values["Stage"+i]=c.Pending?.AtLevel==(i+1)*2?"待选择":
                 i<c.Blessings.Count?"已获得":i==3?"最终祝福":"成长祝福";
-        return new ArchiveDetails(values,portrait);
+        return new ArchiveDetails(values);
     }
 }

@@ -269,7 +269,7 @@ namespace Aura.Networking.Tests
             (SettingsService Store,ISettingsApi Settings) Install(Peer peer)
             {
                 var files=new SystemFileStore(Path.Combine(root,peer.Scopes.LocalPlayer.Id),peer.Operations);
-                var service=new SettingsService(peer.Scopes,peer.Operations,files,(_,__,___)=>false,Console.WriteLine);
+                var service=new SettingsService(peer.Scopes,peer.Operations,files,Console.WriteLine);
                 service.AttachNetwork(peer.Service);
                 var settings=service.Bind(peer.Module);
                 foreach(var spec in new[] {

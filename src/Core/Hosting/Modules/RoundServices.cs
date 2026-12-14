@@ -176,7 +176,7 @@ namespace Aura.Core.Hosting.Modules
             Content.ResourcesChanged += Consistency.RefreshLocal;
             Consistency.ProjectedResourcesChanged += list => Content.SetRoomResources(list, Consistency.SelectedRoots);
             Workshop = new Workshop.WorkshopService(dataRoot, Scopes, Content, Files, Operations, Simulation, log);
-            Settings = new SettingsService(Scopes,Operations,Files,Content.IsResourceAvailable,log,()=>Content.ResourceRevision.Value,Content.GetPublishedResource,Content.GetNativeResourceKind);
+            Settings = new SettingsService(Scopes,Operations,Files,log,()=>Content.ResourceRevision.Value,Content.GetPublishedResource,Content.GetNativeResourceKind);
             Settings.AttachNetwork(NetworkActions);
             Diagnostics.ConfigurePreferences(host, Settings.Bind(host));
             MediaSignals=new Presentation.Media.MediaService(Scopes,Content,Settings,NetworkActions,Cards,Effects,Careers,Events,Operations,log);

@@ -26,7 +26,8 @@ public sealed partial class BundledCardMaterials : ICoreModule
         var shared=resources.Value.RegisterResource(new ResourceDescriptor(bundle,ResourceKind.Other,Release,BundleFile.Path,BundleFile.Hash,ResourceSyncPolicy.SyncFromHost));
         if(!shared.IsSuccess)return Result<Unit>.Failure(shared.Error);
         var original=new PublishedResourceRef(new ResourceId(session.Provider,bundle),Release,BundleFile.Hash);
-        var texture=resources.Value.RegisterResource(new ResourceDescriptor(id,ResourceKind.Image,Release,preset.Path,preset.Hash,ResourceSyncPolicy.SyncFromHost,new[]{original}).WithDisplayName(preset.Title));
+        var texture=resources.Value.RegisterResource(new ResourceDescriptor(id,ResourceKind.Image,Release,preset.Path,preset.Hash,ResourceSyncPolicy.SyncFromHost,new[]{original}).WithDisplayName(preset.Title)
+            .WithUsage(ResourceUse.CardMaterial,"*",ResourceVisibility.Internal));
         if(!texture.IsSuccess)return Result<Unit>.Failure(texture.Error);
         var registered=media.Value.RegisterPresentation(new PresentationDefinition(id,preset.Title,PresentationSlot.CardMaterial,"*",session.Provider.Value+"/"+id,true)
             .WithCardMaterial(preset.Create(original)));

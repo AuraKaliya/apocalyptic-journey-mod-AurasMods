@@ -193,28 +193,20 @@ internal sealed partial class UnityViewHost
         var tree=mounted[key];
         var picture=Node("Portrait",obj.transform);Stretch(picture);
         var image=picture.AddComponent<Image>();image.raycastTarget=false;image.preserveAspect=true;image.enabled=false;
-        void Apply(Sprite sprite)
-        {
-            tree.Portraits[node.Resource]=sprite;
-            image.sprite=sprite;image.enabled=true;
-        }
-        if(tree.Portraits.TryGetValue(node.Resource,out var existing)&&existing!=null){Apply(existing);return;}
-        if(!Api.Content.GameMedia.TryResolveAddress("game:sprite/"+node.Resource,out _,out string folder))
+        if(node.Appearance==null){Text(obj,node.Text,theme,true);return;}
+        var result=appearances.ResolveAppearance(binding.Owner,binding.Context.Scope,node.Appearance);
+        if(!result.IsSuccess||result.Value.FrameFolders.Count==0)
         {Text(obj,node.Text,theme,true);return;}
-        var poses=new[]{"Dict","Map","Idle"};
+        Media.AppearanceSprites.Fit(image,node.Appearance);
+        var poses=result.Value.FrameFolders;
         int index=0;
         bool LivePortrait()=>obj!=null&&!widget.Retired&&mounted.TryGetValue(key,out var live)&&live==tree&&
             live.Widgets.TryGetValue(node.Key,out var current)&&current==widget;
         bool Load()
         {
-            string pose=poses[index++];
-            try
-            {
-                var sprite=ResourceLoader.LoadAll<Sprite>(folder.TrimEnd('/')+"/"+pose)?.FirstOrDefault(s=>s!=null);
-                if(sprite!=null){Apply(sprite);return true;}
-            }
-            catch(Exception ex){Diag.For(log,"view.media-unavailable")?.Write(("resource",node.Resource),("pose",pose),("reason",ex.GetBaseException()));}
-            if(index<poses.Length)return false;
+            var sprite=tree.Portraits.Borrow(poses[index++],resourceRevision(),log).FirstOrDefault();
+            if(sprite!=null){image.sprite=sprite;image.enabled=true;return true;}
+            if(index<poses.Count)return false;
             Text(obj,node.Text,theme,true);return true;
         }
         if(!FrameWork.Enqueue("view.portrait/"+obj.GetInstanceID(),Load,LivePortrait))Text(obj,node.Text,theme,true);

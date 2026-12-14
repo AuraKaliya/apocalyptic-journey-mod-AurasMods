@@ -192,7 +192,7 @@ namespace Aura.Core.Presentation.Media
                 video.audioOutputMode=VideoAudioOutputMode.AudioSource;video.controlledAudioTrackCount=1;video.SetTargetAudioSource(0,output);
                 video.source=VideoSource.Url;video.url=source.Video;video.isLooping=false;
                 video.errorReceived+=(_,__)=>CompleteLive(instance,false);video.loopPointReached+=_=>CompleteLive(instance,instance.Started);
-                image.color=Color.clear;video.prepareCompleted+=v=>{if(!live.ContainsKey(id))return;image.color=Color.white;image.texture=v.texture;
+                image.color=Color.clear;video.prepareCompleted+=v=>{if(!live.TryGetValue(id,out var active)||active!=instance)return;image.color=Color.white;image.texture=v.texture;
                     fit.aspectRatio=v.height==0?1f:(float)v.width/v.height;instance.Duration=v.length;if(!instance.Paused)v.Play();};
                 video.Prepare();return true;
             }
@@ -201,7 +201,7 @@ namespace Aura.Core.Presentation.Media
             if(slot==PresentationSlot.CardMaterial)
             {
                 instance.ReleaseMaterial=MaterialPreview?.Invoke(scope,subject,asset,picture,s);
-                if(instance.ReleaseMaterial==null){Stop(id);return false;}
+                if(instance.ReleaseMaterial==null){StopSurface(id);return false;}
                 s=picture.sprite;
             }
             fit.aspectRatio=s.rect.width/s.rect.height;Started(instance);return true;
@@ -252,7 +252,13 @@ namespace Aura.Core.Presentation.Media
             stack.Add(actor);
         }
         private void CompleteLive(Live item,bool ok)
-        {if(!live.TryGetValue(item.Id,out var current)||current!=item)return;var done=item.End;Stop(item.Id);done(ok);}
+        {
+            if(!live.TryGetValue(item.Id,out var current)||current!=item)return;
+            var done=item.End;
+            // An ordered fallback still holds this lease until the playback owner closes it.
+            if(!ok&&!item.Started)StopSurface(item.Id);else Stop(item.Id);
+            done(ok);
+        }
         private void Update()
         {
             foreach(var item in live.Values.ToArray())
@@ -279,7 +285,7 @@ namespace Aura.Core.Presentation.Media
                 item.Remaining-=Time.unscaledDeltaTime;if(item.Remaining<=0)CompleteLive(item,true);
             }
         }
-        internal void Stop(string id)
+        internal void StopSurface(string id)
         {
             if(live.TryGetValue(id,out var instance))
             {
@@ -297,6 +303,10 @@ namespace Aura.Core.Presentation.Media
                 instance.ReleaseMaterial?.Invoke();instance.ReleaseMaterial=null;
                 if(instance.Object!=null)Destroy(instance.Object);
             }
+        }
+        internal void Stop(string id)
+        {
+            StopSurface(id);
             foreach(var pair in cache.ToArray())
             {
                 var e=pair.Value;if(!e.Users.Remove(id)||e.Users.Count!=0)continue;

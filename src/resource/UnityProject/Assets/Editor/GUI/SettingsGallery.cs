@@ -61,24 +61,6 @@ namespace Aura.Gui.Editor
                 field.Find("Clear").gameObject.SetActive(true);
                 field.Find("Frame").GetComponent<CanvasGroup>().alpha = 1;
             }
-            void Media(Transform parent, string name, string title, string source, string action)
-            {
-                var row = Row(parent, name, 82);
-                var labels = Add(row, "Column", "Caption", 68);
-                labels.GetComponent<Image>().color = Color.clear;
-                var layout = labels.GetComponent<VerticalLayoutGroup>();
-                layout.padding = new RectOffset(2, 4, 1, 1);
-                layout.spacing = 3;
-                var label = Caption(labels, "Label", "Name", title, 32).GetComponent<TextMeshProUGUI>();
-                label.color = Gold;
-                label.fontSize = 23;
-                var value = Caption(labels, "Label", "Value", source, 29).GetComponent<TextMeshProUGUI>();
-                value.color = new Color(.8f, .78f, .82f);
-                value.fontSize = 19;
-                labels.GetComponent<LayoutElement>().flexibleWidth = 3;
-                Caption(row, "TextButton", "Preview", action, 50, 80).GetComponent<LayoutElement>().flexibleWidth = 1;
-                Caption(row, "TextButton", "Replace", "更换", 50, 80).GetComponent<LayoutElement>().flexibleWidth = 1;
-            }
             void Switch(Transform parent, string name, string title, bool enabled)
             {
                 var row = Row(parent, name, 64);
@@ -125,10 +107,7 @@ namespace Aura.Gui.Editor
             stack.spacing = 8;
             Caption(list, "Section", "Section", "Terrias", 48);
             Switch(list, "OpeningDirector", "战斗开场演出", true);
-            Media(list, "Portrait", "乌娜立绘", "乌娜 · 默认立绘 · Terrias", "预览");
-            Switch(list, "ShowPortrait", "在战斗中显示乌娜立绘", false);
             Switch(list, "SolarOrbit", "乌娜的战斗轨道火", false);
-            Media(list, "Voice", "乌娜语音", "乌娜 · 选择角色 · Terrias", "试听");
             Caption(body, "Label", "Escape", "Esc  关闭设置", 32);
 
             // A separately editable right-hand column for the component gallery.

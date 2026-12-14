@@ -41,7 +41,7 @@ internal sealed partial class MediaService
         {
             if(!known.TryGetValue(address,out var frame))
             {
-                var result=Resolve(slot,primary.Id,address,spec.Seconds,scope);
+                var result=Resolve(slot,primary.Id,address,spec.Seconds,scope,spec.Subject);
                 if(!result.IsSuccess)return Result<Asset[]>.Failure(result.Error);
                 known.Add(address,frame=result.Value);
             }

@@ -191,6 +191,7 @@ internal sealed class BookGrid
             if(card.Line==null)continue;
             card.Root.anchoredPosition=new Vector2(card.Root.anchoredPosition.x,firstY-(first+i/columns)*stride);
             var sprite=image(card.Line);
+            Media.AppearanceSprites.Fit(card.Image,card.Line.Avatar);
             card.Image.sprite=sprite;
             card.Image.enabled=sprite!=null;
             card.Fallback.text=sprite!=null?"":card.Line.Name;

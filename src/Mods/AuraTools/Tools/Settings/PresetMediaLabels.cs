@@ -54,11 +54,11 @@ internal sealed partial class SettingsPanel
         if(IsMediaMap(key))return MapSummary(key,value);
         if(value.Length==0)return SettingValue(key,null);
         if(value=="native:card")return NativeText;
-        if(ResolveOption(value) is {Published.Descriptor.DisplayName:not null} named)return ResourceTitle(named);
         var choices=presentation.GetPresentationChoices(context,slot,"*");
         if(!choices.IsSuccess)return SourceUnavailable;
         var option=choices.Value.Options.FirstOrDefault(o=>o.Id==value||o.Resource==value);
         if(option==null)return SourceUnavailable;
+        if(ResolveOption(option.Resource) is {Published.Descriptor.DisplayName:not null} named)return ResourceTitle(named);
         if(option.Title!=option.Id&&option.Title!=option.Resource)return option.Title;
         return ResolveOption(option.Resource) is {} media?ResourceTitle(media):SourceUnavailable;
     }
@@ -144,7 +144,7 @@ internal sealed partial class SettingsPanel
             var resource=ResolveOption(address)?.Published;
             return resource?.Descriptor.DisplayName==null?null:Localize(locale=>GuiControls.ResourceTitle(resource,locale));
         }
-        var names=new Dictionary<(PresentationSlot Slot,string Value),string>();
+        var names=new Dictionary<(PresentationSlot Slot,string Subject,string Value),string>();
         var read=new HashSet<(PresentationSlot Slot,string Subject)>();
         void Collect(PresentationSlot slot,string subject)
         {
@@ -154,35 +154,31 @@ internal sealed partial class SettingsPanel
             foreach(var option in choices.Value.Options)
             {
                 if(option.Id==option.Title||option.Resource==option.Title)continue;
-                names.TryAdd((slot,option.Id),option.Title);
-                names.TryAdd((slot,option.Resource),option.Title);
+                names.TryAdd((slot,subject,option.Id),option.Title);
+                names.TryAdd((slot,subject,option.Resource),option.Title);
             }
         }
         foreach(var row in plan.Rows)
         {
             if(!previewChanges.Contains(row.Key)||row.Blocked!=null||!current.TryGetValue(row.Key,out var field))continue;
-            if(!IsMediaOption(row.Key,out var slot))
+            string subject="*";
+            bool hasSlot=IsMediaOption(row.Key,out var slot);
+            if(!hasSlot)
             {
                 if(field.Kind!=SettingValueKind.Resource)continue;
-                slot=field.ResourceKinds.Contains(ResourceKind.Audio)||field.EffectiveResourceKind==ResourceKind.Audio
-                    ?PresentationSlot.Voice:PresentationSlot.RoleSkin;
+                if(field.ResourceTarget is {} target)
+                {
+                    subject=target.Subject;
+                    foreach(PresentationSlot candidate in Enum.GetValues(typeof(PresentationSlot)))
+                        if(ResourceTarget.UseFor(candidate)==target.Use){slot=candidate;hasSlot=true;break;}
+                }
             }
             var values=new[]{row.CurrentJson,row.ProposedJson}.Where(v=>v!=null&&v!="null").Select(Display)
                 .Where(v=>v.Length!=0&&v!="native:card"&&v!=field.NativeResource).Distinct(StringComparer.Ordinal).ToArray();
             if(values.Length==0)continue;
             var registered=values.Select(RegisteredName).ToArray();
-            if(registered.Any(label=>label==null))Collect(slot,"*");
-            if(slot==PresentationSlot.RoleSkin&&presentation is IRegisteredPresentationSubjects index&&
-                values.Where((v,i)=>registered[i]==null).Any(v=>!names.ContainsKey((slot,v))))
-            {
-                var subjects=index.ListSubjects(context,slot);
-                if(subjects.IsSuccess)foreach(var subject in subjects.Value.Keys)
-                {
-                    Collect(slot,subject);
-                    if(values.Where((v,i)=>registered[i]==null).All(v=>names.ContainsKey((slot,v))))break;
-                }
-            }
-            var titles=values.Select((v,i)=>registered[i]??(names.TryGetValue((slot,v),out var title)?
+            if(hasSlot&&registered.Any(label=>label==null))Collect(slot,subject);
+            var titles=values.Select((v,i)=>registered[i]??(hasSlot&&names.TryGetValue((slot,subject,v),out var title)?
                 new GuiText(title,title,title,title):null)).ToArray();
             for(int i=0;i<values.Length;i++)
             {
@@ -190,7 +186,7 @@ internal sealed partial class SettingsPanel
                 {
                     string? label=titles[i]?.Resolve(locale);
                     if(string.IsNullOrEmpty(label)||label==values[i])
-                        return (slot==PresentationSlot.RoleSkin?new GuiText("立绘","立繪","Portrait","立ち絵"):
+                        return (hasSlot&&slot==PresentationSlot.RoleSkin?new GuiText("立绘","立繪","Portrait","立ち絵"):
                             new GuiText("素材","素材","Asset","素材")).Resolve(locale)+" "+(i+1);
                     return titles.Count(t=>t?.Resolve(locale)==label)>1?label+" · "+(i+1):label!;
                 }

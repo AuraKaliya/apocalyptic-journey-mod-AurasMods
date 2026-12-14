@@ -23,9 +23,8 @@ internal sealed class PortraitCache<T> : IDisposable where T : class, IDisposabl
     internal void Invalidate(MediaService media, string player)
     {
         if (Value == null) return;
-        var spec = key.Rule.Spec;
         if (key.Player != player || key.Resources != media.SceneryResourceRevision ||
-            media.PortraitFor(spec.Career, spec.Skin) != key.Rule) Dispose();
+            !media.Registered(key.Rule)) Dispose();
     }
 
     internal void CloseScope(ScopeRef scope)

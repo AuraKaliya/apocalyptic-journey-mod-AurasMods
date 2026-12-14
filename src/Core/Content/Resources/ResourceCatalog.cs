@@ -35,11 +35,64 @@ namespace Aura.Core.Content.Resources
             cache = AtomicFileStore.Resolve(dataRoot, "Cache/Resources");
             this.packages = packages; this.log = log; this.changed=changed;
             declarations = new CatalogDeclarations<ResourceDescriptor>(CatalogDeclarationKind.Resource,
-                (a,b)=>CatalogRules.Equal(a,b)&&Equals(a.DisplayName,b.DisplayName), next, Publish, log, changed);
+                (a,b)=>CatalogRules.Equal(a,b)&&SamePresentation(a,b), next, Publish, log, changed);
         }
 
         internal IResourceApi Bind(SessionAccess access) => new Session(this, access);
-        internal IEnumerable<PublishedResource> MediaRoots()=>roomCurrent==null?active.Values.Concat(authored.Values.Where(r=>!active.ContainsKey(r.Identity.Id))):roomCurrent.Values;
+        private IEnumerable<PublishedResource> ActiveRoots()=>roomCurrent==null?active.Values.Concat(authored.Values.Where(r=>!active.ContainsKey(r.Identity.Id))):roomCurrent.Values;
+        private long spriteRevision=-1;
+        private readonly Dictionary<(ProviderId Owner,string Address),List<PublishedResource>> packageSprites=new();
+
+        internal bool PackageFrames(ProviderId provider,string folder)=>
+            packages.TryGetValue(provider.Value,out var package)&&package.HasFrameFolder(folder);
+
+        // Resolve a native CSV field only against its own verified package. A room can withdraw an image or
+        // change its role, but cannot redirect that package's field to a different file or publication.
+        internal PublishedResource? PackageSprite(ProviderId provider,string address,ResourceUse use,string subject)
+        {
+            if(spriteRevision!=Revision.Value)
+            {
+                packageSprites.Clear();
+                foreach(var item in active.Values)
+                {
+                    if(item.Descriptor.Kind is not (ResourceKind.Image or ResourceKind.Skin) ||
+                        !packages.TryGetValue(item.Identity.Id.Provider.Value,out var package))continue;
+                    var path=item.Descriptor.PackagePath;
+                    int extension=path.LastIndexOf('.');
+                    if(extension>path.LastIndexOf('/'))path=path.Substring(0,extension);
+                    var key=(item.Identity.Id.Provider,"Mods/"+package.Folder+"/"+path);
+                    if(!packageSprites.TryGetValue(key,out var entries))packageSprites[key]=entries=new();
+                    entries.Add(item);
+                }
+                spriteRevision=Revision.Value;
+            }
+            if(!packageSprites.TryGetValue((provider,address),out var candidates))return null;
+            PublishedResource? found=null;
+            foreach(var entry in candidates)
+            {
+                if(!entry.Descriptor.HasUsage(use,subject))continue;
+                var current=Active(entry.Identity.Id);
+                if(!current.IsSuccess || !current.Value.Identity.Equals(entry.Identity) ||
+                    current.Value.Descriptor.PackagePath!=entry.Descriptor.PackagePath ||
+                    !current.Value.Descriptor.HasUsage(use,subject))continue;
+                if(found!=null)return null;
+                found=current.Value;
+            }
+            return found;
+        }
+        // Filter active roots before file checks. A dependency, stored hash or display name is not a candidate.
+        internal IEnumerable<PublishedResource> Candidates(ResourceTarget target)=>
+            ActiveRoots().Where(r=>r.Descriptor.Supports(target));
+        // Only explicit, selectable targets appear in the ordinary subject index. A wildcard is not a new subject.
+        internal IEnumerable<(string Subject,PublishedResource Resource)> Subjects(ResourceUse use)
+        {
+            foreach(var item in ActiveRoots().OrderBy(r=>r.Identity.Id.ToString(),StringComparer.Ordinal))
+            foreach(var usage in item.Descriptor.Usages)
+                if(usage.Use==use&&usage.Visibility==ResourceVisibility.Player&&usage.Subject!="*")
+                    yield return (usage.Subject,item);
+        }
+        private static bool SamePresentation(ResourceDescriptor a,ResourceDescriptor b)=>
+            Equals(a.DisplayName,b.DisplayName)&&a.Usages.SequenceEqual(b.Usages);
         // Recording a match describes its effective catalogue, including exact dependency versions selected by the room.
         // The outbound consistency manifest below remains a list of this peer's own publications.
         internal PublishedResourceManifest EffectiveManifest()
@@ -104,7 +157,7 @@ namespace Aura.Core.Content.Resources
             var next=resources?.GroupBy(r=>r.Identity).ToDictionary(g=>g.Key,g=>g.First());
             var activeRoots = next == null ? null : (roots == null ? next.Values.AsEnumerable() :
                 roots.Where(next.ContainsKey).Select(r => next[r])).GroupBy(r => r.Identity.Id).ToDictionary(g => g.Key, g => g.OrderByDescending(r => r.Identity.Version).First());
-            if(next!=null && roomReleases!=null && next.Count==roomReleases.Count && next.All(p=>roomReleases.TryGetValue(p.Key,out var prior)&&Equals(prior.Descriptor.DisplayName,p.Value.Descriptor.DisplayName)) &&
+            if(next!=null && roomReleases!=null && next.Count==roomReleases.Count && next.All(p=>roomReleases.TryGetValue(p.Key,out var prior)&&SamePresentation(prior.Descriptor,p.Value.Descriptor)) &&
                 roomCurrent!=null && roomCurrent.Count==activeRoots!.Count && activeRoots.All(p=>roomCurrent.TryGetValue(p.Key,out var old) && old.Identity.Equals(p.Value.Identity)))return;
             if ((roomReleases == null) != (next == null)) RoomEpoch++;
             roomReleases=next;
@@ -127,7 +180,7 @@ namespace Aura.Core.Content.Resources
                 var found=Stored(reference);
                 if(!found.IsSuccess)return found;
                 foreach(var dep in release.Descriptor.Dependencies){var child=RoomRelease(dep,visited);if(!child.IsSuccess)return child;}
-                return CurrentCaption(found.Value,release);
+                return CurrentDeclaration(found.Value,release);
             }
             finally{visited.Remove(reference);}
         }
@@ -268,15 +321,15 @@ namespace Aura.Core.Content.Resources
                 if (!existing.Identity.Equals(reference) || existing.ByteLength != item.ByteLength ||
                     !CatalogRules.Equal(existing.Descriptor, item.Descriptor))
                     return Result<PublishedResource>.Failure(CoreErrorCode.Conflict, "Release identity/version already has another descriptor: " + reference.Id + "@" + reference.Version);
-                return CurrentCaption(existing,item);
+                return CurrentDeclaration(existing,item);
             }
             catch (Exception ex) when (FileError(ex)) { return Missing(item.Identity.ToString(), ex.Message); }
         }
 
-        // Display names belong to the active declaration. Preserve the first publisher and exact stored bytes.
-        private static Result<PublishedResource> CurrentCaption(PublishedResource stored,PublishedResource current)
+        // Names and uses belong to the active declaration. Preserve the first publisher and exact stored bytes.
+        private static Result<PublishedResource> CurrentDeclaration(PublishedResource stored,PublishedResource current)
         {
-            if(Equals(stored.Descriptor.DisplayName,current.Descriptor.DisplayName))return Result<PublishedResource>.Success(stored);
+            if(SamePresentation(stored.Descriptor,current.Descriptor))return Result<PublishedResource>.Success(stored);
             return Result<PublishedResource>.Success(new PublishedResource(stored.Identity,current.Descriptor,stored.ByteLength,stored.ProviderVersion));
         }
 
@@ -392,6 +445,9 @@ namespace Aura.Core.Content.Resources
             json["policy"]=r.Descriptor.Policy.ToString(); json["providerVersion"]=r.ProviderVersion.ToString();
             if(r.Descriptor.DisplayName is {} label)
                 json["displayName"]=new JObject{["zh"]=label.Chinese,["zhHant"]=label.Traditional,["en"]=label.English,["ja"]=label.Japanese};
+            if(r.Descriptor.Usages.Count!=0)
+                json["uses"]=new JArray(r.Descriptor.Usages.Select(u=>new JObject
+                    {["use"]=u.Use.ToString(),["subject"]=u.Subject,["visibility"]=u.Visibility.ToString()}));
             json["size"]=r.ByteLength; json["dependencies"]=new JArray(r.Descriptor.Dependencies.Select(ReferenceJson));
             return json;
         }
@@ -406,6 +462,20 @@ namespace Aura.Core.Content.Resources
             {
                 if(name is not JObject)throw new InvalidDataException("Invalid resource display name.");
                 d=d.WithDisplayName(new GuiText(Text(name,"zh"),Text(name,"zhHant"),Text(name,"en"),Text(name,"ja")));
+            }
+            if(j["uses"] is {} uses)
+            {
+                if(uses is not JArray entries||entries.Count>ResourceDescriptor.MaximumUsages)
+                    throw new InvalidDataException("Invalid resource uses.");
+                foreach(var item in entries)
+                {
+                    if(item is not JObject||!Enum.TryParse<ResourceUse>(Text(item,"use"),out var use)||use.ToString()!=Text(item,"use")||
+                        !Enum.TryParse<ResourceVisibility>(Text(item,"visibility"),out var visibility)||visibility.ToString()!=Text(item,"visibility"))
+                        throw new InvalidDataException("Invalid resource purpose or visibility.");
+                    try{d=d.WithUsage(use,Text(item,"subject"),visibility);}
+                    catch(ArgumentException ex){throw new InvalidDataException("Incompatible resource purpose.",ex);}
+                }
+                if(d.Usages.Count!=entries.Count)throw new InvalidDataException("Duplicate resource use.");
             }
             if (!ValidReference(r) || j["size"]?.Type != JTokenType.Integer || (long)j["size"]! < 0)
                 throw new InvalidDataException("Invalid archived identity or byte length.");
@@ -445,15 +515,21 @@ namespace Aura.Core.Content.Resources
                 }
                 catch (Exception ex) when (FileError(ex)) { return Result<byte[]>.Failure(CoreErrorCode.SourceUnavailable,ex.Message); }
             }
-            public Result<PublishedResourceManifest> GetPublishedManifest(ScopeRef scope)=>Manifest(scope,false);
-            public Result<PublishedResourceManifest> GetActiveResources(ScopeRef scope)=>Manifest(scope,true);
-            private Result<PublishedResourceManifest> Manifest(ScopeRef scope,bool effective)
+            public Result<PublishedResourceManifest> GetPublishedManifest(ScopeRef scope)=>
+                Manifest(scope,owner.active.Values.Concat(owner.authored.Values),false);
+            public Result<PublishedResourceManifest> GetActiveResources(ScopeRef scope)=>Manifest(scope,owner.ActiveRoots());
+            public Result<PublishedResourceManifest> GetCandidates(ResourceTarget target,ScopeRef scope)=>
+                target==null?Result<PublishedResourceManifest>.Failure(CoreErrorCode.InvalidInput,"Missing resource usage."):
+                    Manifest(scope,owner.Candidates(target));
+            public Result<PublishedResourceManifest> GetCreativeResources(ResourceKind kind,ScopeRef scope)=>
+                !Enum.IsDefined(typeof(ResourceKind),kind)?Result<PublishedResourceManifest>.Failure(CoreErrorCode.InvalidInput,"Invalid asset kind."):
+                    Manifest(scope,owner.ActiveRoots().Where(r=>r.Descriptor.Kind==kind&&r.Descriptor.Creative));
+            private Result<PublishedResourceManifest> Manifest(ScopeRef scope,IEnumerable<PublishedResource> roots,bool effective=true)
             {
                 var guard = access.CheckRead(scope);
                 if (!guard.IsSuccess) return Result<PublishedResourceManifest>.Failure(guard.Error);
                 var items = new List<PublishedResource>();
                 var missing = new Dictionary<ResourceId,CoreError>();
-                var roots=effective?owner.MediaRoots():owner.active.Values.Concat(owner.authored.Values);
                 foreach (var resource in roots.OrderBy(r=>r.Identity.Id.ToString(),StringComparer.Ordinal))
                 {
                     var found=effective?owner.Active(resource.Identity.Id):owner.Local(resource.Identity.Id);

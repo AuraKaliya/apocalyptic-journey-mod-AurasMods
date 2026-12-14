@@ -7,7 +7,6 @@ namespace Terrias;
 
 public sealed class TerriasModule : ICoreModule
 {
-    private TerriasViews? presentation;
     public Result<Unit> Activate(ICoreSession session)
     {
         var runtime=session.GetScope(ScopeKind.Runtime,null,OwnerRef.System);
@@ -44,10 +43,8 @@ public sealed class TerriasModule : ICoreModule
         if(!jackpot.IsSuccess)return jackpot;
         var gold=Roles.OlimyaGold.Register(session,runtime.Value);
         if(!gold.IsSuccess)return gold;
-        presentation=new TerriasViews(session);
-        var views=presentation.Register(runtime.Value);
-        return views.IsSuccess?PublishedTerriasMedia.Register(session):views;
+        return PublishedTerriasMedia.Register(session);
     }
 
-    public void Deactivate(ModuleStopReason reason) => presentation?.Dispose();
+    public void Deactivate(ModuleStopReason reason) { }
 }

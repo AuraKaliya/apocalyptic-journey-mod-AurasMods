@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using Aura.Core.Api.Content;
+using Aura.Core.Api.GUI;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Operations;
 using Aura.Core.Api.Presentation;
@@ -9,9 +10,11 @@ namespace Terrias.Presentation;
 
 internal static class PublishedTerriasMedia
 {
-    // Each digest identifies the published asset used by both the selection UI and the native consumer.
     private static readonly ResourceDescriptor[] Assets=
     {
+        new ResourceDescriptor("WunaSelection",ResourceKind.Audio,new Version(1,0,0),"Resources/Audio/WunaSelection.wav",
+            "56ae60029258a60a37c10c509e3cd9e3385b740840d40f651cb0d72d1b590b00",ResourceSyncPolicy.SyncFromHost)
+            .WithDisplayName(new GuiText("乌娜 · 选择角色","烏娜 · 選擇角色","WuNa · Character selection","ウナ・キャラクター選択")),
         new ResourceDescriptor("Voice.Wuna.LowHealth.1",ResourceKind.Audio,new Version(1,0,0),"Resources/Media/Voice/wuna_low_health.wav","a8f76b1af9395621162e355a1b73c4a009af2df0f7ba8977ad247ec60bbb0358",ResourceSyncPolicy.SyncFromHost),
         new ResourceDescriptor("Voice.Wuna.WhiteSunPrayer.1",ResourceKind.Audio,new Version(1,0,0),"Resources/Media/Voice/wuna_white_sun_prayer.wav","12e0a251f3d4ee49143e3dd56989d6188d7ab4a97d85838330d02559ea2defa1",ResourceSyncPolicy.SyncFromHost),
         new ResourceDescriptor("Voice.Wuna.GraveSong.1",ResourceKind.Audio,new Version(1,0,0),"Resources/Media/Voice/wuna_grave_song.wav","7557d1189ff93ff04f59befc83cd9048bc9f01189683ea20601de7e912a2be0f",ResourceSyncPolicy.SyncFromHost),
@@ -44,24 +47,24 @@ internal static class PublishedTerriasMedia
     };
     private static readonly PresentationDefinition[] Performances=
     {
-        new PresentationDefinition("Performance.Wuna.CareerSelected","乌娜·选择角色",PresentationSlot.Voice,"role-event/Terrias_wuna_wuna/selection","Terrias/WunaSelection",true,100,3,personalVoiceSetting:"Voice"),
-        new PresentationDefinition("Performance.Wuna.LowHealth","乌娜·生命值过低",PresentationSlot.Voice,"role-event/Terrias_wuna_wuna/low-health","Terrias/Voice.Wuna.LowHealth.1",true,200,3),
-        new PresentationDefinition("Performance.Wuna.WhiteSunPrayer","乌娜·白曜圣祷",PresentationSlot.Voice,"role-event/skill/Terrias_wuna_wuna_white_sun_prayer","Terrias/Voice.Wuna.WhiteSunPrayer.1",true,120,3),
-        new PresentationDefinition("Performance.Wuna.GraveSong","乌娜·墓歌",PresentationSlot.Voice,"role-event/skill/Terrias_wuna_wuna_grave_song","Terrias/Voice.Wuna.GraveSong.1",true,120,3),
-        new PresentationDefinition("Performance.Wuna.BattleWin","乌娜·战斗胜利",PresentationSlot.Voice,"role-event/Terrias_wuna_wuna/victory","Terrias/Voice.Wuna.BattleWin.1",true,100,3),
-        new PresentationDefinition("Performance.Columbina.CareerSelected","哥伦比娅·选择角色",PresentationSlot.Voice,"role-event/Terrias_columbina_columbina/selection","Terrias/Voice.Columbina.CareerSelected.1",true,100,3).WithAlternatives("Terrias/Voice.Columbina.CareerSelected.2","Terrias/Voice.Columbina.CareerSelected.3","Terrias/Voice.Columbina.CareerSelected.4"),
-        new PresentationDefinition("Performance.Columbina.LowHealth","哥伦比娅·生命值过低",PresentationSlot.Voice,"role-event/Terrias_columbina_columbina/low-health","Terrias/Voice.Columbina.LowHealth.1",true,200,3).WithAlternatives("Terrias/Voice.Columbina.LowHealth.2"),
-        new PresentationDefinition("Performance.Columbina.EternalTide","哥伦比娅·永恒潮汐",PresentationSlot.Voice,"role-event/skill/Terrias_columbina_columbina_eternal_tide","Terrias/Voice.Columbina.EternalTide.1",true,120,3).WithAlternatives("Terrias/Voice.Columbina.EternalTide.2","Terrias/Voice.Columbina.EternalTide.3"),
-        new PresentationDefinition("Performance.Columbina.Homesickness","哥伦比娅·她的乡愁",PresentationSlot.Voice,"role-event/skill/Terrias_columbina_columbina_homesickness","Terrias/Voice.Columbina.Homesickness.1",true,120,3).WithAlternatives("Terrias/Voice.Columbina.Homesickness.2","Terrias/Voice.Columbina.Homesickness.3"),
-        new PresentationDefinition("Scene.Loneer.morningstarprayer","Loneer - 晨星祈愿",PresentationSlot.SkillScene,"Terrias_loneer_loneer_morning_star_prayer","Terrias/Media.Scene.Loneer.morningstarprayer",true,20,1),
-        new PresentationDefinition("Scene.WuNa.whitesunprayer","WuNa - 白曜圣祷",PresentationSlot.SkillScene,"Terrias_wuna_wuna_white_sun_prayer","Terrias/Media.Scene.WuNa.whitesunprayer",true,20,1.4),
-        new PresentationDefinition("Scene.Columbina.homesickness","Columbina - 她的乡愁",PresentationSlot.SkillScene,"Terrias_columbina_columbina_homesickness","Terrias/Media.Scene.Columbina.homesickness",true,20,2.1),
-        new PresentationDefinition("Scene.BlazingCrown","炽冕崩落",PresentationSlot.CardScene,"Terrias_terrias_blazing_crown_collapse","Terrias/Media.BlazingCrown",true,30,2),
-        new PresentationDefinition("Scene.BlazingCrown.Still","炽冕崩落 · 原画",PresentationSlot.CardScene,"Terrias_terrias_blazing_crown_collapse","Terrias/Media.BlazingCrown.Still",true,10,2),
-        new PresentationDefinition("Scene.Loneer.Feast","Loneer - 美餐",PresentationSlot.MealScene,"role-meal/Terrias_loneer_loneer","Terrias/Media.Scene.Loneer.Feast",true,20,1.5),
-        new PresentationDefinition("Scene.WuNa.Feast","WuNa - 美餐",PresentationSlot.MealScene,"role-meal/Terrias_wuna_wuna","Terrias/Media.Scene.WuNa.Feast",true,20,1.5),
-        new PresentationDefinition("Scene.Columbina.Feast","Columbina - 美餐",PresentationSlot.MealScene,"role-meal/Terrias_columbina_columbina","Terrias/Media.Scene.Columbina.Feast",true,20,1.5),
-        new PresentationDefinition("Scene.Olimya.Feast","奥莉米娅 - 美餐",PresentationSlot.MealScene,"role-meal/Terrias_olimya_olimya","Terrias/Media.Scene.Olimya.Feast",true,20,1.5),
+        new PresentationDefinition("Performance.Wuna.CareerSelected","乌娜·选择角色",PresentationSlot.Voice,PresentationSubjects.Selection("Terrias_wuna_wuna"),"Terrias/WunaSelection",true,100,3),
+        new PresentationDefinition("Performance.Wuna.LowHealth","乌娜·生命值过低",PresentationSlot.Voice,PresentationSubjects.LowHealth("Terrias_wuna_wuna"),"Terrias/Voice.Wuna.LowHealth.1",true,200,3),
+        new PresentationDefinition("Performance.Wuna.WhiteSunPrayer","乌娜·白曜圣祷",PresentationSlot.Voice,PresentationSubjects.SkillVoice("Terrias_wuna_wuna_white_sun_prayer"),"Terrias/Voice.Wuna.WhiteSunPrayer.1",true,120,3),
+        new PresentationDefinition("Performance.Wuna.GraveSong","乌娜·墓歌",PresentationSlot.Voice,PresentationSubjects.SkillVoice("Terrias_wuna_wuna_grave_song"),"Terrias/Voice.Wuna.GraveSong.1",true,120,3),
+        new PresentationDefinition("Performance.Wuna.BattleWin","乌娜·战斗胜利",PresentationSlot.Voice,PresentationSubjects.Victory("Terrias_wuna_wuna"),"Terrias/Voice.Wuna.BattleWin.1",true,100,3),
+        new PresentationDefinition("Performance.Columbina.CareerSelected","哥伦比娅·选择角色",PresentationSlot.Voice,PresentationSubjects.Selection("Terrias_columbina_columbina"),"Terrias/Voice.Columbina.CareerSelected.1",true,100,3).WithAlternatives("Terrias/Voice.Columbina.CareerSelected.2","Terrias/Voice.Columbina.CareerSelected.3","Terrias/Voice.Columbina.CareerSelected.4"),
+        new PresentationDefinition("Performance.Columbina.LowHealth","哥伦比娅·生命值过低",PresentationSlot.Voice,PresentationSubjects.LowHealth("Terrias_columbina_columbina"),"Terrias/Voice.Columbina.LowHealth.1",true,200,3).WithAlternatives("Terrias/Voice.Columbina.LowHealth.2"),
+        new PresentationDefinition("Performance.Columbina.EternalTide","哥伦比娅·永恒潮汐",PresentationSlot.Voice,PresentationSubjects.SkillVoice("Terrias_columbina_columbina_eternal_tide"),"Terrias/Voice.Columbina.EternalTide.1",true,120,3).WithAlternatives("Terrias/Voice.Columbina.EternalTide.2","Terrias/Voice.Columbina.EternalTide.3"),
+        new PresentationDefinition("Performance.Columbina.Homesickness","哥伦比娅·她的乡愁",PresentationSlot.Voice,PresentationSubjects.SkillVoice("Terrias_columbina_columbina_homesickness"),"Terrias/Voice.Columbina.Homesickness.1",true,120,3).WithAlternatives("Terrias/Voice.Columbina.Homesickness.2","Terrias/Voice.Columbina.Homesickness.3"),
+        new PresentationDefinition("Scene.Loneer.morningstarprayer","洛奈尔·晨星祈愿",PresentationSlot.SkillScene,"Terrias_loneer_loneer_morning_star_prayer","Terrias/Media.Scene.Loneer.morningstarprayer",true,20,1),
+        new PresentationDefinition("Scene.WuNa.whitesunprayer","乌娜·白曜圣祷",PresentationSlot.SkillScene,"Terrias_wuna_wuna_white_sun_prayer","Terrias/Media.Scene.WuNa.whitesunprayer",true,20,1.4),
+        new PresentationDefinition("Scene.Columbina.homesickness","哥伦比娅·她的乡愁",PresentationSlot.SkillScene,"Terrias_columbina_columbina_homesickness","Terrias/Media.Scene.Columbina.homesickness",true,20,2.1),
+        new PresentationDefinition("Scene.BlazingCrown","炽冕崩落",PresentationSlot.CardScene,"Terrias_terrias_blazing_crown_collapse","Terrias/Media.BlazingCrown",true,30,2)
+            .WithFallbacks("Terrias/Media.BlazingCrown.Still"),
+        new PresentationDefinition("Scene.Loneer.Feast","洛奈尔·美餐",PresentationSlot.MealScene,PresentationSubjects.Meal("Terrias_loneer_loneer"),"Terrias/Media.Scene.Loneer.Feast",true,20,1.5),
+        new PresentationDefinition("Scene.WuNa.Feast","乌娜·美餐",PresentationSlot.MealScene,PresentationSubjects.Meal("Terrias_wuna_wuna"),"Terrias/Media.Scene.WuNa.Feast",true,20,1.5),
+        new PresentationDefinition("Scene.Columbina.Feast","哥伦比娅·美餐",PresentationSlot.MealScene,PresentationSubjects.Meal("Terrias_columbina_columbina"),"Terrias/Media.Scene.Columbina.Feast",true,20,1.5),
+        new PresentationDefinition("Scene.Olimya.Feast","奥莉米娅·美餐",PresentationSlot.MealScene,PresentationSubjects.Meal("Terrias_olimya_olimya"),"Terrias/Media.Scene.Olimya.Feast",true,20,1.5),
         new PresentationDefinition("Mode.SolarMemory.ModeCover","日耀回忆 · 封面",PresentationSlot.ModeCover,"AuraMode.Terrias.SolarMemory","Terrias/Media.Mode.SolarMemory.ModeCover",true,20,3),
         new PresentationDefinition("Mode.SolarMemory.ModeHighlight","日耀回忆 · 选中封面",PresentationSlot.ModeHighlight,"AuraMode.Terrias.SolarMemory","Terrias/Media.Mode.SolarMemory.ModeHighlight",true,20,3),
         new PresentationDefinition("Mode.EndlessAbyss.ModeCover","无尽深渊 · 封面",PresentationSlot.ModeCover,"AuraMode.Terrias.EndlessAbyss","Terrias/Media.Mode.EndlessAbyss.ModeCover",true,20,3),
@@ -71,13 +74,17 @@ internal static class PublishedTerriasMedia
     {
         var resources=session.GetService<IResourceApi>();if(!resources.IsSuccess)return Result<Unit>.Failure(resources.Error);
         var presentations=session.GetService<IPresentationApi>();if(!presentations.IsSuccess)return Result<Unit>.Failure(presentations.Error);
-        var names=Performances.SelectMany(p=>new[]{p.Resource}.Concat(p.AlternativeResources)
-                .Select((address,index)=>(address,title:p.AlternativeResources.Count==0?p.Title:p.Title+" · "+(index+1))))
-            .ToLookup(p=>p.address,p=>p.title,StringComparer.Ordinal);
+        // Only the main asset is browsable for authoring. Players select the whole performance.
+        var primary=Performances.ToLookup(p=>p.Resource,StringComparer.Ordinal);
         foreach(var asset in Assets)
         {
-            var name=names[session.Provider.Value+"/"+asset.LocalId].FirstOrDefault();
-            var saved=resources.Value.RegisterResource(name==null?asset:asset.WithDisplayName(name));
+            var descriptor=asset;
+            foreach(var performance in primary[session.Provider.Value+"/"+asset.LocalId])
+            {
+                if(descriptor.DisplayName==null)descriptor=descriptor.WithDisplayName(performance.Title);
+                descriptor=descriptor.WithUsage(ResourceTarget.ForSlot(performance.Slot,performance.Subject),ResourceVisibility.Creator);
+            }
+            var saved=resources.Value.RegisterResource(descriptor);
             if(!saved.IsSuccess)return Result<Unit>.Failure(saved.Error);
         }
         foreach(var scene in Performances){var saved=presentations.Value.RegisterPresentation(scene);if(!saved.IsSuccess)return Result<Unit>.Failure(saved.Error);}

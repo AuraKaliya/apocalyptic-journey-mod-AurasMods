@@ -76,15 +76,23 @@ namespace Aura.Core.Presentation.Media
             {var found=scopes.OfKind(kind);if(found.Count==1)return found[0];}
             return scopes.Root;
         }
+        internal static string[] PlaybackOrder(PresentationDefinition spec,string playback,string candidate)
+        {
+            if(spec.AlternativeResources.Count==0)return new[]{spec.Resource};
+            var takes=new[]{spec.Resource}.Concat(spec.AlternativeResources).ToArray();
+            if(spec.OrderedFallbacks)return takes;
+            int first=(int)(Convert.ToUInt32(Key(playback,candidate).Substring(0,8),16)%(uint)takes.Length);
+            return takes.Skip(first).Concat(takes.Take(first)).ToArray();
+        }
         private Result<PresentationReceipt> Begin(SessionAccess actor,PresentationRequest request,bool observed=false,bool loopMusic=false)
         {
             if(request==null)return Fail<PresentationReceipt>(CoreErrorCode.InvalidInput,"缺少演出请求。");
             var guard=observed?actor.CheckRead(request.Scope):actor.CheckWrite(request.Scope);if(!guard.IsSuccess)return Result<PresentationReceipt>.Failure(guard.Error);
-            if(!actor.HasLocalPlayer||!Name(request.Operation)||!Name(request.Step)||!Name(request.Subject)||
+            if(!actor.HasLocalPlayer||!Name(request.Operation)||!Name(request.Step)||!Subject(request.Subject)||
                 !Enum.IsDefined(typeof(PresentationSlot),request.Slot)||!Enum.IsDefined(typeof(StoryRelease),request.Release)||
                 !Enum.IsDefined(typeof(PresentationAudience),request.Audience)||request.Candidates.Count>12||request.Candidates.Any(s=>!Name(s))||
                 request.Candidates.Distinct(StringComparer.Ordinal).Count()!=request.Candidates.Count||
-                request.NativeResource!=null&&!Address(request.NativeResource)||request.Preview&&(request.Audience!=PresentationAudience.Personal||request.Release!=StoryRelease.Immediate||request.Candidates.Count!=1))return Fail<PresentationReceipt>(CoreErrorCode.InvalidInput,"演出请求包含无效的范围、来源、候选或重复选项。");
+                request.NativeResource!=null&&!NativeAddress(request.NativeResource)||request.Preview&&(request.Audience!=PresentationAudience.Personal||request.Release!=StoryRelease.Immediate||request.Candidates.Count!=1))return Fail<PresentationReceipt>(CoreErrorCode.InvalidInput,"演出请求包含无效的范围、来源、候选或重复选项。");
             var room=network.CurrentMembership;
             if(request.Audience==PresentationAudience.Unified&&(room.Connected?!room.IsHost:!actor.IsAuthority))return Fail<PresentationReceipt>(CoreErrorCode.NotAuthorized,"统一演出由当前主机提交。");
             string holder=actor.Provider.Value+"/"+actor.Module.Value;
@@ -93,7 +101,7 @@ namespace Aura.Core.Presentation.Media
             string signature=Signature(request);
             if(jobs.TryGetValue(id,out var previous))return previous.Signature==signature?Result<PresentationReceipt>.Success(previous.Read()):
                 Fail<PresentationReceipt>(CoreErrorCode.Conflict,"相同原操作和步骤已提交不同的演出。");
-            var selected=Choices(request.Scope,request.Slot,request.Subject,request.NativeResource,personal:request.Audience==PresentationAudience.Personal);if(!selected.IsSuccess)return Result<PresentationReceipt>.Failure(selected.Error);
+            var selected=Choices(request.Scope,request.Slot,request.Subject,request.NativeResource);if(!selected.IsSuccess)return Result<PresentationReceipt>.Failure(selected.Error);
             var options=selected.Value.Options.ToDictionary(o=>o.Id,StringComparer.Ordinal);var order=new List<string>();
             if(!request.Preview&&request.Audience==PresentationAudience.Personal&&selected.Value.Source==PresentationSource.Player)order.Add(selected.Value.Effective!);
             order.AddRange(request.Candidates);
@@ -110,16 +118,11 @@ namespace Aura.Core.Presentation.Media
                 else if(options.TryGetValue(candidate,out var opt)&&opt.Available)
                 {
                     definitions.TryGetValue(candidate,out var spec);
-                    var resources=spec==null?new[]{opt.Resource}:Takes(spec.Spec,opt,request.Audience==PresentationAudience.Personal).ToArray();
-                    if(spec!=null&&spec.Spec.AlternativeResources.Count>0)
-                    {
-                        int slot=(int)(Convert.ToUInt32(Key(id,candidate).Substring(0,8),16)%(uint)resources.Length);
-                        resources=resources.Skip(slot).Concat(resources.Take(slot)).ToArray();
-                    }
+                    var resources=spec==null?new[]{opt.Resource}:PlaybackOrder(spec.Spec,id,candidate);
                     foreach(string resource in resources)
                     {
-                        var found=Resolve(request.Slot,candidate,resource,spec?.Spec.Seconds??3,request.Scope);
-                        if(found.IsSuccess)candidates.Add(found.Value);
+                        var found=Resolve(request.Slot,candidate,resource,spec?.Spec.Seconds??3,request.Scope,request.Subject);
+                        if(found.IsSuccess){found.Value.OrderedFallbacks=spec?.Spec.OrderedFallbacks==true;candidates.Add(found.Value);}
                     }
                 }
             }
@@ -149,9 +152,9 @@ namespace Aura.Core.Presentation.Media
                 int index=i;var offered=j.Candidates[index];
                 if(j.Replica&&offered.Id!="native"&&offered.Id!="resource:"+offered.Resource&&
                     (!definitions.TryGetValue(offered.Id,out var declaration)||declaration.Spec.Slot!=j.Request.Slot||
-                    declaration.Spec.Subject!="*"&&declaration.Spec.Subject!=j.Request.Subject||declaration.Spec.Resource!=offered.Resource))
+                    declaration.Spec.Subject!="*"&&declaration.Spec.Subject!=j.Request.Subject||declaration.Spec.Resource!=offered.Resource&&!declaration.Spec.AlternativeResources.Contains(offered.Resource)))
                 {Done(false);continue;}
-                var local=Resolve(j.Request.Slot,offered.Id,offered.Resource,offered.Seconds,j.Scope);
+                var local=Resolve(j.Request.Slot,offered.Id,offered.Resource,offered.Seconds,j.Scope,j.Request.Subject);
                 if(!local.IsSuccess||local.Value.Identity!=offered.Identity){Done(false);continue;}
                 offered.Path=local.Value.Path;
                 player.Probe(offered,j.Id,(ready)=>Done(ready));
@@ -190,9 +193,25 @@ namespace Aura.Core.Presentation.Media
             }
             catch(Exception ex){Diag.For(log, "presentation.play-failed")?.Write(("id", j.Id), ("reason", ex.GetBaseException()));Ended(j,false);}
         }
+        internal static int NextFallback(Asset[] choices,bool[] ready,int current,PresentationAudience audience,bool started)
+        {
+            if(started||audience!=PresentationAudience.Personal||current<0||current>=choices.Length||!choices[current].OrderedFallbacks)return -1;
+            for(int i=current+1;i<choices.Length&&i<ready.Length&&choices[i].Id==choices[current].Id;i++)
+                if(ready[i])return i;
+            return -1;
+        }
         private void Ended(Playback j,bool ok)
         {
             if(j.LocalFinished||Terminal(j.Status))return;
+            if(!ok&&player!=null&&j.Votes.TryGetValue(j.Player,out var ready))
+            {
+                int next=NextFallback(j.Candidates,ready,j.Selected,j.Request.Audience,j.LocalStartedUtc.HasValue);
+                if(next>=0)
+                {
+                    player.StopSurface(j.Id);
+                    j.Selected=next;j.Running=false;Trace(j,"fallback");TryPlay(j);return;
+                }
+            }
             j.LocalFinished=true;j.LocalResult=ok?"ended":"failed";
             if(j.Replica){ReplyToHost(j,j.LocalResult,null);return;}
             if(!ok){Finish(j,PresentationStatus.Interrupted,"播放源未能完成此次演出。");return;}
@@ -271,7 +290,7 @@ namespace Aura.Core.Presentation.Media
                     w.Candidates.Length>12||w.Candidates.Any(a=>a==null||!Name(a.Id)||!Address(a.Resource)||!Name(a.Version,128)||
                         !Enum.TryParse<ResourceKind>(a.Kind,out _)||double.IsNaN(a.Seconds)||a.Seconds<=0||a.Seconds>300)||
                     !Enum.IsDefined(typeof(PresentationSlot),w.Slot)||!Enum.IsDefined(typeof(PresentationStatus),w.Status)||!Enum.IsDefined(typeof(StoryRelease),w.Release)||
-                    w.Selected< -1||w.Selected>=w.Candidates.Length||!Name(w.Subject)||!Name(w.Operation)||!Name(w.Step))continue;
+                    w.Selected< -1||w.Selected>=w.Candidates.Length||!Subject(w.Subject)||!Name(w.Operation)||!Name(w.Step))continue;
                 if(!jobs.TryGetValue(w.Id,out var j))
                 {
                     j=new Playback(w.Id,w.Owner,new PresentationRequest(scope,w.Slot,w.Subject,w.Operation,w.Step,PresentationAudience.Unified,release:w.Release),

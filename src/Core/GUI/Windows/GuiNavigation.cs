@@ -253,13 +253,16 @@ internal sealed class GuiNavigation
             var candidates=new Dictionary<string,PublishedResource>(StringComparer.Ordinal);
             if(field.Kind==SettingValueKind.Resource)
             {
-                var manifest=resources.GetActiveResources(ctx.Scope);
+                var manifest=field.GetResourceCandidates(resources,ctx.Scope);
                 if(!manifest.IsSuccess)return Result<Unit>.Failure(manifest.Error);
-                foreach(var entry in manifest.Value.Entries.Where(e=>field.ResourceKinds.Count==0||field.ResourceKinds.Contains(e.Descriptor.Kind)))
+                foreach(var entry in manifest.Value)
                     candidates.Add(entry.Identity.Id.ToString(),entry);
                 values=candidates.Keys.OrderBy(k=>candidates[k].Descriptor.DisplayName==null).ThenBy(k=>ResourceCaption(candidates[k],ctx),StringComparer.Ordinal);
-                if(field.NativeResource!=null)values=values.Append(field.NativeResource);
-                if(field.Choices.Count!=0)values=values.Where(v=>field.Choices.Contains(v));
+                foreach(var native in field.NativeChoices)
+                {
+                    var check=settings.BeginPreview("Core.NativeOption",field.Key,native,ctx.Scope,field.Revision);
+                    if(check.IsSuccess&&settings.CompletePreview(check.Value).IsSuccess)values=values.Append(native);
+                }
             }
             var counts=new Dictionary<string,int>(StringComparer.Ordinal);
             ChoiceOption Describe(string value)

@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Aura.Core.Api.Hosting;
+using Aura.Core.Api.Content;
+using Aura.Core.Api.GUI;
 using Aura.Core.Api.Operations;
 using Aura.Core.Api.Presentation;
 using Aura.Core.Hosting.Modules;
@@ -15,8 +17,7 @@ namespace Aura.Core.Presentation.Media
         private Result<string> Save(SessionAccess actor,PresentationDefinition spec,string? replacement)
         {
             var guard=actor.CheckControl();if(!guard.IsSuccess)return Result<string>.Failure(guard.Error);
-            if(spec==null||!Id(spec.LocalId)||!Name(spec.Title,160)||!Name(spec.Subject)||!Address(spec.Resource)||!ValidScenery(spec)||!ValidIconFrames(spec)||!ValidRoleAnimations(spec)||!ValidCardFrame(spec)||!ValidCardMaterial(spec)||
-                spec.PersonalVoiceSetting is {} field&&(!Id(field)||spec.Subject=="*"||spec.Slot!=PresentationSlot.Voice||spec.AlternativeResources.Count!=0)||
+            if(spec==null||!Id(spec.LocalId)||!Name(spec.Title,160)||!Subject(spec.Subject)||!Address(spec.Resource)||!ValidScenery(spec)||!ValidIconFrames(spec)||!ValidRoleAnimations(spec)||!ValidCardFrame(spec)||!ValidCardMaterial(spec)||
                 spec.AlternativeResources.Count>7||spec.AlternativeResources.Any(v=>!Address(v)||v==spec.Resource)||
                 spec.AlternativeResources.Distinct(StringComparer.Ordinal).Count()!=spec.AlternativeResources.Count||
                 !Enum.IsDefined(typeof(PresentationSlot),spec.Slot)||double.IsNaN(spec.Seconds)||spec.Seconds<=0||spec.Seconds>300)
@@ -44,7 +45,7 @@ namespace Aura.Core.Presentation.Media
             private readonly MediaService world;private readonly SessionAccess actor;
             internal Api(MediaService world,SessionAccess actor){this.world=world;this.actor=actor;}
             public Result<Unit> RegisterRouteStory(string modeLocalId,string nativeEvent)=>world.RegisterRouteStory(actor,modeLocalId,nativeEvent);
-            public Result<IReadOnlyDictionary<string,string>> ListSubjects(ScopeRef scope,PresentationSlot slot)
+            public Result<IReadOnlyDictionary<string,string>> ListSubjects(ScopeRef scope,PresentationSlot slot,string? language=null)
             {
                 var ok=actor.CheckRead(scope);if(!ok.IsSuccess)return Result<IReadOnlyDictionary<string,string>>.Failure(ok.Error);
                 if(!Enum.IsDefined(typeof(PresentationSlot),slot))return Fail<IReadOnlyDictionary<string,string>>(CoreErrorCode.InvalidInput,"演出槽位无效。");
@@ -52,6 +53,30 @@ namespace Aura.Core.Presentation.Media
                     .ThenByDescending(d=>d.Spec.Priority).ThenBy(d=>d.Id,StringComparer.Ordinal).GroupBy(d=>d.Spec.Subject,StringComparer.Ordinal)
                     .ToDictionary(g=>g.Key,g=>g.First().Spec.Title,StringComparer.Ordinal);
                 if(slot is PresentationSlot.CardFrame or PresentationSlot.CardMaterial)world.signals?.AddVisibleCardSubjects(map);
+                if(slot!=PresentationSlot.CardMaterial)
+                    foreach(var pair in world.content.ResourceStore.Subjects(ResourceTarget.UseFor(slot)))
+                        if(!map.ContainsKey(pair.Subject))map.Add(pair.Subject,GuiControls.ResourceTitle(pair.Resource,language));
+                // Multiple roles may intentionally share one picture. The subject name belongs to the role.
+                if(slot is PresentationSlot.MealScene or PresentationSlot.RoleSkin)
+                {
+                    var catalog=world.content.Bind(actor);
+                    foreach(var subject in map.Keys.ToArray())
+                    {
+                        string? career=PresentationSubjects.CareerFor(slot,subject);
+                        if(career==null)continue;
+                        var row=catalog.ResolveNative(ContentKind.Career,career,scope,language);
+                        if(row.IsSuccess&&row.Value.IsAvailable&&!string.IsNullOrWhiteSpace(row.Value.Name))
+                            map[subject]=row.Value.Name;
+                    }
+                }
+                // Keep a way back to a personal override even after its provider leaves the room.
+                var prior=world.preferences.GetEffectiveSetting(world.fields[(slot,"")],scope);
+                if(prior.IsSuccess)
+                {
+                    var rows=SubjectSelections(prior.Value.PlayerJson);
+                    if(rows.IsSuccess)foreach(var row in rows.Value.Properties())
+                        if(!map.ContainsKey(row.Name))map.Add(row.Name,"已保存的选择");
+                }
                 return Result<IReadOnlyDictionary<string,string>>.Success(new System.Collections.ObjectModel.ReadOnlyDictionary<string,string>(map));
             }
             public Result<string> RegisterPresentation(PresentationDefinition definition)=>world.Save(actor,definition,null);
@@ -76,7 +101,14 @@ namespace Aura.Core.Presentation.Media
                 if(!now.IsSuccess)return Result<StepId>.Failure(now.Error);
                 if(now.Value.Setting!=original.Setting||now.Value.Revision.Value!=original.Revision.Value||now.Value.DefaultRevision!=original.DefaultRevision)
                     return Fail<StepId>(CoreErrorCode.StaleRevision,"个人设置在预览后已变化。");
-                if(option!=null&&!now.Value.Options.Any(o=>o.Id==option&&o.Available))return Fail<StepId>(CoreErrorCode.SourceUnavailable,"该选项的原件已不可用。");
+                if(option!=null)
+                {
+                    var before=original.Options.FirstOrDefault(o=>o.Id==option&&o.Available);
+                    var current=now.Value.Options.FirstOrDefault(o=>o.Id==option&&o.Available);
+                    if(current==null||before==null)return Fail<StepId>(CoreErrorCode.SourceUnavailable,"该选项的原件已不可用。");
+                    if(before.Resource!=current.Resource||before.Version!=current.Version||before.Sha256!=current.Sha256)
+                        return Fail<StepId>(CoreErrorCode.StaleRevision,"素材已更新，请重新预览。");
+                }
                 var settings=world.settings.Bind(actor);
                 if(original.Subject!="*")
                 {

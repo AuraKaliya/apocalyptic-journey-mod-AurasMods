@@ -36,7 +36,8 @@ public sealed partial class BundledCardFrames : ICoreModule
             background=new PublishedResourceRef(new ResourceId(session.Provider,name),Release,image.Sha);
         }
         var release=resources.Value.RegisterResource(new ResourceDescriptor(id,ResourceKind.Image,Release,frame.Layer.Path,frame.Layer.Sha,ResourceSyncPolicy.SyncFromHost,
-            background.HasValue?new[]{background.Value}:null));
+            background.HasValue?new[]{background.Value}:null).WithDisplayName(frame.Title)
+            .WithUsage(ResourceUse.CardFrame,"*",ResourceVisibility.Creator));
         if(!release.IsSuccess)return Result<Unit>.Failure(release.Error);
         var installed=media.Value.RegisterPresentation(new PresentationDefinition(id,frame.Title,PresentationSlot.CardFrame,"*",session.Provider.Value+"/"+id,frame.Map!=null)
             .WithCardFrame(new CardFrameTheme(background,frame.Map)));

@@ -37,19 +37,19 @@ internal sealed partial class WitchArchive
     {
         runtime=scope;
         RegisterLinkedImages();
+        foreach(var asset in WitchAppearanceResources.All)
+            resources.RegisterResource(asset);
         foreach(var asset in WitchArchiveResources.All)
         {
-            var add=resources.RegisterResource(asset);
-            if(!add.IsSuccess)
-            {
-                if(asset.Kind==ResourceKind.Text)return Result<Unit>.Failure(add.Error);
-                continue;
-            }
+            // A failed registration still pins the intended image. The reader must never use a different
+            // release, the career screen, or a personal outfit for an unavailable archive illustration.
             if(asset.Kind==ResourceKind.Image)
             {
                 var id=new ResourceId(session.Provider,asset.LocalId);
                 originalArt[id]=new PublishedResourceRef(id,asset.Version,asset.Sha256);
             }
+            var add=resources.RegisterResource(asset);
+            if(!add.IsSuccess && asset.Kind==ResourceKind.Text)return Result<Unit>.Failure(add.Error);
         }
         var text=resources.ResolveResource(new ResourceId(session.Provider,"WitchArchiveText"),scope);
         if(!text.IsSuccess)return Result<Unit>.Failure(text.Error);
@@ -98,10 +98,11 @@ internal sealed partial class WitchArchive
                     return string.IsNullOrWhiteSpace(current)?Localized(row,field):current;
                 }
                 string name=Read("Name"),title=Read("Title");
-                string? Art(string field)
+                CharacterAppearance Art(string field,ResourceUse use)
                 {
                     string key=Field(row,field);
-                    return AvailableArt(key)?key:null;
+                    return new CharacterAppearance(Field(row,"Career"),use,published:
+                        ResourceId.TryParse(key,out var id)&&originalArt.TryGetValue(id,out var expected)?expected:null);
                 }
                 string action2=Read("Action2"),passive2=Read("Passive2");
                 ArchiveDetails Describe()
@@ -115,9 +116,10 @@ internal sealed partial class WitchArchive
                         ["Description"]=(job.IsSuccess&&Field(job.Value,"SanMax").Length!=0?"初始 SAN 上限　"+Field(job.Value,"SanMax")+"\n":"")+text.Plain(Read("Description")),
                         ["Story"]=Localized(row,"Background"),
                         ["Skills"]=body.Length==0?"技能资料暂不可用":body
-                    },Art("Portrait"));
+                    });
                 }
-                var line=new ArchiveLine(row.Id.LocalId,name,name,title,null,null,Art("Avatar"),Describe);
+                var line=new ArchiveLine(row.Id.LocalId,name,name,title,null,null,Describe)
+                    .WithAppearance(Art("Avatar",ResourceUse.ChoiceIcon),Art("Portrait",ResourceUse.ArchivePortrait));
                 return (Line:line,TwoActions:!string.IsNullOrWhiteSpace(action2),TwoPassives:!string.IsNullOrWhiteSpace(passive2));
             }).ToArray();
         return Result<ArchiveQuery>.Success((query,filter,sort)=>
@@ -132,11 +134,6 @@ internal sealed partial class WitchArchive
     }
 
     private static string Field(ContentSnapshot row,string name)=>row.Effective.TryGetValue(name,out var value)?value:"";
-    private bool AvailableArt(string value)
-    {
-        if(!ResourceId.TryParse(value,out var id)||!originalArt.TryGetValue(id,out var expected))return false;
-        var now=resources.ResolveResource(id,runtime);return now.IsSuccess&&now.Value.Identity.Equals(expected);
-    }
     private static string Localized(ContentSnapshot row,string field)
     {
         string locale=row.Locale.Replace('_','-').ToLowerInvariant();

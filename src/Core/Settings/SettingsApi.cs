@@ -55,6 +55,8 @@ namespace Aura.Core.Settings
                     spec.Minimum>spec.Maximum || (spec.Choices.Count>0 && spec.Kind!=SettingValueKind.Text && spec.Kind!=SettingValueKind.Resource) ||
                     spec.Choices.Any(x=>x==null) || spec.Choices.Distinct(StringComparer.Ordinal).Count()!=spec.Choices.Count ||
                     (spec.ResourceKinds.Count!=0 && (spec.Kind!=SettingValueKind.Resource || spec.ResourceKinds.Any(k=>!Enum.IsDefined(typeof(ResourceKind),k)))) ||
+                    (spec.ResourceTarget!=null&&(spec.Kind!=SettingValueKind.Resource||spec.ResourceKinds.Any(k=>!spec.ResourceTarget.Accepts(k)))) ||
+                    (spec.Kind==SettingValueKind.Resource&&spec.Choices.Any(c=>!ResourceAddress(c))) ||
                     (spec.NativeResource!=null&&(spec.Kind!=SettingValueKind.Resource||!ResourceAddress(spec.NativeResource))))
                     return Result<string>.Failure(CoreErrorCode.InvalidInput,"Invalid setting declaration.");
                 var valid=spec.Kind==SettingValueKind.Resource && spec.DefaultJson?.Trim()=="null"
@@ -142,7 +144,8 @@ namespace Aura.Core.Settings
                 if(!initial.IsSuccess)return Result<IDisposable>.Failure(initial.Error);
                 if(listener==null)return Result<IDisposable>.Failure(CoreErrorCode.InvalidInput,"Missing setting observer.");
                 bool active=true;
-                string Fingerprint(IReadOnlyList<SettingSnapshot> values) => access.LocalPlayer.Id+"/"+new JArray(values.Select(v=>new JArray(v.Key,v.TargetId,v.Revision.Value,
+                string Fingerprint(IReadOnlyList<SettingSnapshot> values) => access.LocalPlayer.Id+"/"+(values.Any(v=>v.Kind==SettingValueKind.Resource)?service.resourceRevision():0)+"/"+
+                    new JArray(values.Select(v=>new JArray(v.Key,v.TargetId,v.Revision.Value,
                     v.DeclarationRevision.Value,new JValue(v.EffectiveJson),new JValue(v.PlayerJson),(int)v.Source,v.CanWrite,v.CanRequestHostChange,v.SelectedSourceAvailable))).ToString(Formatting.None);
                 string previous=Fingerprint(initial.Value);
                 void Send(IReadOnlyList<SettingSnapshot> values)
@@ -177,7 +180,8 @@ namespace Aura.Core.Settings
                 internal readonly string Key;
                 internal readonly Revision Expected;
                 internal readonly string? Json;
-                internal Change(string key,Revision expected,string? json){Key=key;Expected=expected;Json=json;}
+                internal readonly string? Release;
+                internal Change(string key,Revision expected,string? json,string? release=null){Key=key;Expected=expected;Json=json;Release=release;}
             }
             private Result<StepId> Stage(IStagingContext write,IReadOnlyList<Change> changes)
             {
@@ -201,15 +205,21 @@ namespace Aura.Core.Settings
                     if(!snap.Value.Revision.Equals(change.Expected) && !(draft.Preconditions.ContainsKey(change.Key)&&baseline==change.Expected.Value))
                         return Result<StepId>.Failure(Stale(change.Key,snap.Value.Revision.Value));
                     service.declarations.TryGetValue(change.Key,out var declared);
+                    string? release=null;
+                    string? previous=draft.Baseline["values"]?[change.Key]?["value"]?.ToString(Formatting.None);
                     if(change.Json!=null)
                     {
                         if(declared==null||!snap.Value.DeclarationAvailable)return Result<StepId>.Failure(CoreErrorCode.SourceUnavailable,"Setting provider is unavailable: "+change.Key);
-                        var normalized=declared.Proposed(change.Json);if(!normalized.IsSuccess)return Result<StepId>.Failure(normalized.Error);
+                        var normalized=declared.Proposed(scope,previous,change.Json,out release);if(!normalized.IsSuccess)return Result<StepId>.Failure(normalized.Error);
                         if(declared.Spec.Kind==SettingValueKind.Resource)
                         {
-                            var check=service.CheckResource(access,declared.Spec,(string)OperationJournal.Parse(normalized.Value)!,scope);
+                            var resource=(string)OperationJournal.Parse(normalized.Value)!;
+                            var check=service.CheckResource(access,declared.Spec,resource,scope);
                             if(!check.IsSuccess)return Result<StepId>.Failure(check.Error);
+                            release=service.Fingerprint(access,resource,scope);
                         }
+                        if(change.Release!=null&&release!=change.Release)
+                            return Result<StepId>.Failure(CoreErrorCode.StaleRevision,"The resource has changed since the preset preview.");
                         proposed["values"]![change.Key]=new JObject {["title"]=declared.Spec.Title,["kind"]=(int)declared.Spec.Kind,
                             ["manageable"]=declared.Spec.Manageable,["visible"]=declared.Spec.VisibleToOtherProviders,
                             ["writer"]=(int)declared.Spec.Writer,["requiredScope"]=new JValue((int?)declared.Spec.RequiredScope),["value"]=OperationJournal.Parse(normalized.Value)};
@@ -229,6 +239,14 @@ namespace Aura.Core.Settings
                         if(!ReferenceEquals(current,declared))return Result<Unit>.Failure(CoreErrorCode.Conflict,"Setting provider changed: "+change.Key);
                         if(change.Json!=null && !service.Available(access,declared!.Spec,change.Json,scope))
                             return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"The selected resource disappeared.");
+                        if(release!=null && change.Json!=null)
+                        {
+                            var currentRelease=declared!.Spec.Kind==SettingValueKind.Resource
+                                ? service.Fingerprint(access,(string)OperationJournal.Parse(change.Json)!,scope)
+                                : declared.AcceptedRevision?.Invoke(scope,previous,change.Json);
+                            if(release!=currentRelease)
+                                return Result<Unit>.Failure(CoreErrorCode.StaleRevision,"The resource changed before commit.");
+                        }
                         return Result<Unit>.Success(Unit.Value);
                     });
                 }

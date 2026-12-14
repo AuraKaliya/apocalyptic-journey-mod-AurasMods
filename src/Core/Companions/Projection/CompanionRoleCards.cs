@@ -1,4 +1,5 @@
 using System;
+using Aura.Core.Content.Catalog;
 using System.Collections.Generic;
 using System.Linq;
 using Aura.Core.Api.Combat.Cards;
@@ -107,7 +108,7 @@ namespace Aura.Core.Companions
             string Field(IDictionary<string,string>? row,string key)=>row!=null&&row.TryGetValue(key,out var value)?value:"";
             return new RoleFace{Career=id,Source=Hash(id,RowHash(schema),profile==null?"":RowHash(profile)),
                 Name=First(Field(schema,"Name"),Field(profile,"Name"),id),
-                Image=First(Field(schema,"CareerImage"),Field(schema,"Character"),Field(profile,"CharacterImage"),Field(schema,"Avatar"),Field(schema,"ChoiceIcon")),
+                Image=RoleArtwork.Card(schema,profile),
                 Model=First(Field(schema,"Animation"),Field(profile,"Animation"))};
         }
         private RoleTable? NativeRole(string player)

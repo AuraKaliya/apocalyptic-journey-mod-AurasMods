@@ -131,6 +131,9 @@ namespace Aura.Core.Settings
         private sealed partial class Api
         {
             private INetworkActionApi? networkApi;
+            // Bind an explicit resource choice to the release shown on the guest. A retry keeps the original digest.
+            private static string DefinitionKey(Declaration declaration,string? release)=>
+                AtomicFileStore.Key(release==null?declaration.Signature:declaration.Signature+"\n"+release);
             internal Result<Unit> ValidateRemote(NetworkActionContext<SharedPatch> action)
             {
                 var fields=action.Payload.Fields;
@@ -144,8 +147,15 @@ namespace Aura.Core.Settings
                         return Result<Unit>.Failure(CoreErrorCode.NotAuthorized,"This field is not open to shared management.");
                     if(declared.Spec.RequiredScope.HasValue&&declared.Spec.RequiredScope!=action.Scope.Kind)
                         return Result<Unit>.Failure(CoreErrorCode.ScopeClosed,"The selected setting is outside the original scope.");
-                    if(AtomicFileStore.Key(declared.Signature)!=field.Definition)
-                        return Result<Unit>.Failure(CoreErrorCode.Conflict,"The host's setting declaration differs: "+field.Key);
+                    string? release=null;
+                    if(declared.Spec.Kind==SettingValueKind.Resource&&field.Json!=null)
+                    {
+                        var valid=declared.Proposed(action.Scope,null,field.Json,out _);
+                        if(!valid.IsSuccess)return Result<Unit>.Failure(valid.Error);
+                        release=service.Fingerprint(access,(string)OperationJournal.Parse(valid.Value)!,action.Scope);
+                    }
+                    if(DefinitionKey(declared,release)!=field.Definition)
+                        return Result<Unit>.Failure(CoreErrorCode.Conflict,"The host's setting declaration or selected resource differs: "+field.Key);
                     var current=GetEffectiveSetting(field.Key,action.Scope);
                     if(!current.IsSuccess)return Result<Unit>.Failure(current.Error);
                     if(current.Value.Revision.Value!=field.Revision)return Result<Unit>.Failure(Stale(field.Key,current.Value.Revision.Value));
@@ -183,7 +193,7 @@ namespace Aura.Core.Settings
                     if(!frozen.Values.TryGetValue(key,out var item)||!item.Row.RequiresHostRequest||item.Row.Blocked!=null||
                         item.Definition==null||!service.declarations.TryGetValue(key,out var current)||!ReferenceEquals(current,item.Definition))
                         return Result<NetworkTicket>.Failure(CoreErrorCode.NotAuthorized,"Preview this shared field again: "+key);
-                    patch.Add(new SharedField{Key=key,Revision=item.Row.Revision.Value,Definition=AtomicFileStore.Key(current.Signature),Json=item.Row.ProposedJson});
+                    patch.Add(new SharedField{Key=key,Revision=item.Row.Revision.Value,Definition=DefinitionKey(current,item.Release),Json=item.Row.ProposedJson});
                 }
                 var commands=networkApi??=service.network.Bind(access);
                 string room=service.network.CurrentMembership.RoomId;

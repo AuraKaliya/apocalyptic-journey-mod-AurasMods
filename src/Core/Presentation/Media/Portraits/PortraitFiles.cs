@@ -92,10 +92,13 @@ internal sealed partial class MediaService
         private readonly Exception? unavailable;
         internal readonly PortraitLayout Layout;
         internal readonly byte[] Poster;
+        internal bool Animated { get; }
         internal const string ModelPath = "Portrait/Model.model3.json";
 
         internal PortraitFiles(ResourceCatalog catalog, CareerPortraitDefinition spec, Action<Exception> warn)
         {
+            var source = SourceFor(catalog, spec);
+            if (source == PortraitSource.Missing) throw new InvalidDataException("此职业的备战海报不可用。");
             Layout = new PortraitLayout();
             if (spec.Layout is {} layout)
             {
@@ -103,6 +106,8 @@ internal sealed partial class MediaService
                 catch (Exception e) { warn(e); }
             }
             Poster = catalog.CapturePresentation(spec.Poster).Read();
+            if (source == PortraitSource.Poster) return;
+            Animated = true;
             try { CaptureModel(catalog, spec); }
             catch (Exception error) { unavailable = error; }
         }
@@ -126,6 +131,7 @@ internal sealed partial class MediaService
 
         internal Task<Dictionary<string, byte[]>> ReadModel(CancellationToken cancel)
         {
+            if (!Animated) return Task.FromException<Dictionary<string,byte[]>>(new InvalidDataException("当前仅有静态海报。"));
             if (unavailable != null) return Task.FromException<Dictionary<string, byte[]>>(unavailable);
             // Do not open paths supplied by a model. Resolve only captured, pinned sidecars.
             return Aura.Core.Hosting.FrameWork.Read(token =>

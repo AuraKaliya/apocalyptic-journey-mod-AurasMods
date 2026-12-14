@@ -50,7 +50,7 @@ internal sealed class PortraitView : MonoBehaviour, IDisposable
             view.surface = node.GetComponent<RawImage>();
             view.surface.enabled = false;
             view.surface.raycastTarget = false;
-            view.loading = files.ReadModel(view.cancellation.Token);
+            if (files.Animated) view.loading = files.ReadModel(view.cancellation.Token);
             view.poster = new Texture2D(2, 2, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
             if (!view.poster.LoadImage(files.Poster, true)) throw new InvalidDataException("立绘首帧无法解码。");
             var rect = view.surface.rectTransform;

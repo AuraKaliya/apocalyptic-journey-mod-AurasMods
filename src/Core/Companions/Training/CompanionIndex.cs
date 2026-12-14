@@ -55,6 +55,7 @@ internal sealed partial class CompanionProjectionService
                     { /* Preserve the archived name when a training definition is unavailable. */ }
                     var position=Array.IndexOf(slots,entry.Name);
                     rows.Add(new CompanionIndexEntry(entry.Name,species,name,level,position<0 ? null : position+1){
+                        Animation=(string?)item["originalForm"]?["animation"],
                         Element=element,Rank=rank,Aptitude=aptitude,Locked=OriginalLocked(item),Equipped=(item["equipment"] as JObject)?.Count>0,
                         Variant=(string?)item["birth"]?["variant"]??(string?)item["originalForm"]?["variant"]??species});
                 }

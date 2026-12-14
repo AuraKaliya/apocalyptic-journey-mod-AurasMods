@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using Aura.Core.Api.Content;
 using Aura.Core.Api.Presentation;
 using UnityEngine;
 using UnityEngine.UI;
@@ -60,8 +61,9 @@ internal sealed partial class NativeMediaSignals
             if (current != this || !owner.HasLocalPlayer || profile != owner.LocalPlayer.Id ||
                 !scopes.IsLive(binding.Scope) || revision != media.SceneryResourceRevision ||
                 !bound.TryGetValue(binding.Key, out var active) || active != binding ||
-                media.PortraitFor(binding.Subject, spec.Skin) != rule) return false;
-            if (!handover || media.PersonalAssets(binding.Scope, binding.Slot, binding.Subject)
+                !media.Registered(rule)) return false;
+            if (!handover || media.ResolveOutfit(binding.Scope, new CharacterAppearance(binding.Subject,
+                ResourceUse.CareerPortrait, AppearanceMotion.Live2D)).Choices
                 .FirstOrDefault()?.Id == (fallbackFrom ?? spec.Skin)) return true;
             RefreshBindings();
             return false;

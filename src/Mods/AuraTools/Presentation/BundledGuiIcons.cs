@@ -28,7 +28,8 @@ public sealed class BundledGuiIcons : ICoreModule
         foreach(var icon in Icons)
         {
             var registered=resources.Value.RegisterResource(new ResourceDescriptor("Gui."+icon.Name,ResourceKind.Image,
-                new Version(1,0,0),"Resources/GUI/Icons/"+icon.Name+".png",icon.Sha256,ResourceSyncPolicy.SyncFromHost));
+                new Version(1,0,0),"Resources/GUI/Icons/"+icon.Name+".png",icon.Sha256,ResourceSyncPolicy.SyncFromHost)
+                .WithUsage(ResourceUse.GuiEntryIcon,icon.Name=="mod-sync"?"Core/RoomSync":"AuraTools/Gui."+icon.Name,ResourceVisibility.Internal));
             if(!registered.IsSuccess)return Result<Unit>.Failure(registered.Error);
         }
         var media=session.GetService<IPresentationApi>();

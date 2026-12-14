@@ -91,7 +91,7 @@ internal sealed partial class NativeMediaSignals
         foreach(var item in UnityEngine.Object.FindObjectsByType<BuffItem>(FindObjectsSortMode.None))
         {
             if(item.buffConfig is not BuffItemConfig config||item.status is not StatusManager status||item.buffBarUI==null||
-                !media.DeclaredSubject(PresentationSlot.BuffIcon,config.BuffId)||
+                !media.HasPresentation(PresentationSlot.BuffIcon,config.BuffId)||
                 item.transform.Find("Content/Image")?.GetComponent<SpriteRenderer>() is not SpriteRenderer renderer||renderer.sprite==null||
                 icons.ContainsKey(renderer.GetInstanceID())||string.IsNullOrWhiteSpace(config.Icon))continue;
             // This original load may predate the hooks. Compare its real sprite or complete pixels to the exact active source.

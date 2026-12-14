@@ -32,7 +32,7 @@ internal sealed partial class NativeMediaSignals
     });
     private void RoleVoice(ScopeRef scope,string subject,string op)
     {
-        if(media.DeclaredSubject(PresentationSlot.Voice,subject))media.NativeSignal(scope,PresentationSlot.Voice,subject,op,"original-role-vocal");
+        if(media.HasPresentation(PresentationSlot.Voice,subject,scope))media.NativeSignal(scope,PresentationSlot.Voice,subject,op,"original-role-vocal");
     }
     private void ObserveLowHealth(CombatSettlement fact,CombatHostUnit target)
     {

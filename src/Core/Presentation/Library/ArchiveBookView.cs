@@ -49,11 +49,11 @@ internal sealed partial class ArchiveBookView : MonoBehaviour, IArchiveNavigatio
     private float nextFrame;
 
     internal void Show(LibraryArchive definition,HouseManager house,Transform content,ArchiveRibbon ribbon,
-        Func<string,string?> resolve,Action<string> write,Action finish,Func<bool> live,Func<bool> writable)
+        BookArtwork artwork,Action<string> write,Action finish,Func<bool> live,Func<bool> writable)
     {
         this.live=live;this.writable=writable;
         onClose=finish; archive=definition; log=write; entry=ribbon;
-        art=new BookArtwork(resolve,write);
+        art=artwork;
         pages=transform.Find("Pages");marks=transform.Find("Bookmarks");
         var window=house.WindowItemParent.parent.parent;
         var left=content.Find("Left");
@@ -283,6 +283,11 @@ internal sealed partial class ArchiveBookView : MonoBehaviour, IArchiveNavigatio
     {
         if(closed)return;
         if(!live()){Close();return;}
+        if(art.Changed())
+        {
+            actor=null;frames=Array.Empty<Sprite>();
+            Guard(Refresh);
+        }
         KeepBookFocus();
         if(notice!=null&&Time.unscaledTime>=hideNotice)Remove(ref notice);
         if(actor==null || frames.Length<2 || Time.unscaledTime<nextFrame)return;

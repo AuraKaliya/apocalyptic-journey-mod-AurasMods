@@ -31,6 +31,8 @@ internal sealed partial class SettingsPanel
         detailPages.Add("page:presets",("预设库",true,Presets,ReadLibrary));
         detailPages.Add("page:import",("导入预设",true,Presets,()=>PresetAction("ChoosePreset")));
         detailPages.Add("page:sources",("来源查询",false,rows=>Sources(rows,context,query),null));
+        detailPages.Add("page:unavailable",("失效的设置",false,UnavailableFields,null));
+        detailPages.Add("page:materials",("创作素材",false,DrawMaterials,()=>LoadMaterials(false)));
     }
     private IGuiSettingsDirectory directory=null!;
     private ViewRegistration? inspectorPanel;
@@ -69,7 +71,7 @@ internal sealed partial class SettingsPanel
         }
         LeavePresets();
         directory?.ReturnFromTool();
-        detailId="";resourceEditor=null;StopMedia();ResetPlan();
+        detailId="";resourceEditor=null;materials=null;StopMedia();ResetPlan();
     }
     private ViewComponent RenderDirectory(ViewContext ctx)
     {
@@ -77,8 +79,10 @@ internal sealed partial class SettingsPanel
         language=ctx.Language;
         menuItems.Clear();displayedFields.Clear();displayedResources.Clear();
         void Add(MenuItem row)=>menuItems.Add(row.Key,row);
-        foreach(var p in detailPages)Add(new MenuItem(layout,p.Key,p.Value.Title));
-        foreach(var field in settingsSnapshot)Add(new MenuItem(layout,"field:"+field.Key,field.Title,field));
+        foreach(var p in detailPages)
+            if(p.Key!="page:unavailable"||detailId==p.Key||settingsSnapshot.Any(Orphan))
+                Add(new MenuItem(layout,p.Key,p.Value.Title));
+        foreach(var field in settingsSnapshot.Where(field=>field.DeclarationAvailable))Add(new MenuItem(layout,"field:"+field.Key,field.Title,field));
         foreach(var tool in directory.SettingsTools())Add(new MenuItem(layout,"tool:"+tool.Key,tool.Title,tool:tool));
         var categories=layout.Categories.Where(c=>c.Id!=layout.Fallback||menuItems.Values.Any(i=>i.Position.Category==c)).ToArray();
         var active=categories.FirstOrDefault(c=>c.Id==category)??categories.First(c=>c.Id==layout.Initial);
@@ -90,6 +94,12 @@ internal sealed partial class SettingsPanel
         var external=directory.CurrentTool is string route && menuItems.TryGetValue("tool:"+route,out var launched)&&launched.Tool?.Inline==true?launched:null;
         menuItems.TryGetValue(detailId,out var detail);
         if(resourceEditor!=null)return ResourcePage(rail,resourceEditor);
+        if(materials!=null)
+        {
+            DrawMaterials(right);
+            return GuiControls.SettingsColumns(new ViewComponent("Rail",ComponentKind.Column,children:rail),
+                new ViewComponent("Content",ComponentKind.Column,children:right),materials.Query.Length==0?"Back":"ResourceSearch");
+        }
         bool detailOpen=external!=null||detail!=null||detailId=="page:shared";
         string title=external?.Title??detail?.Title??(detailId=="page:shared"?"向主机申请":searchText.Length!=0?"搜索结果":active.Title);
         title=MenuText(title);
@@ -168,6 +178,18 @@ internal sealed partial class SettingsPanel
         ScopeKind.Lobby=>T("当前房间","目前房間","This room","このルーム"),
         _=>T("本次运行","本次執行","This session","今回の起動中")
     };
+    private static bool Orphan(SettingSnapshot field)=>!field.DeclarationAvailable&&field.PlayerJson!=null;
+    private void UnavailableFields(List<ViewComponent> rows)
+    {
+        foreach(var field in settingsSnapshot.Where(Orphan))
+        {
+            string key="Reset/"+field.Key+"@"+editGeneration+"/"+field.Revision.Value+"/"+field.DeclarationRevision.Value;
+            displayedFields.Add(key,field);
+            rows.Add(GuiControls.SettingsRow("Row/"+field.Key,GuiControls.SettingsLabel("Name/"+field.Key,field.Title),
+                Button(key,T("清除选择","清除選擇","Clear choice","選択を解除"),field.CanWrite)));
+        }
+        if(rows.Count==0)rows.Add(Label("EmptyUnavailable",T("没有失效的设置","沒有失效的設定","No unavailable settings","利用できない設定はありません")));
+    }
     private void FieldRow(List<ViewComponent> rows,MenuItem item)
     {
         var field=item.Field!;
@@ -226,6 +248,7 @@ internal sealed partial class SettingsPanel
             searchSession++;LeaveDetail();category=key.Substring(9);focusItem=searchText=returnQuery=status="";return Refresh();
         }
         if(resourceEditor!=null)return ResourceInput(resourceEditor,action);
+        if(materials!=null&&key!="Back")return MaterialsInput(materials,action);
         if(key=="DirectorySearch")
         {StopMedia();if(detailId.Length>0)LeaveDetail();searchText=action.Value??"";focusItem=returnQuery=status="";return Refresh();}
         if(key=="Results"){searchSession++;StopMedia();searchText=returnQuery;returnQuery=focusItem="";return Refresh();}

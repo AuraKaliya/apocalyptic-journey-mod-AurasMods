@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Aura.Core.Api.Content;
 using Aura.Core.Api.Operations;
 using Aura.Core.Api.Presentation;
+using Aura.Core.Content.Resources;
 using Aura.Core.Hosting.Modules;
 
 namespace Aura.Core.Presentation.Media;
@@ -30,16 +31,44 @@ internal sealed partial class MediaService
     private readonly Dictionary<(string Career, string? Skin), PortraitRule> portraits = new();
     private long portraitRevision;
 
-    internal PortraitRule? PortraitFor(string career, string? skin)
-        => portraits.TryGetValue((career, skin), out var rule) && rule.Owner.IsActive
-            && rule.Spec.Mode == PortraitMode.Live2D ? rule : null;
+    private enum PortraitSource { Missing, Poster, Model }
+
+    // The poster supplies the reference canvas for the live model. A missing model may fall back to the
+    // poster alone. A missing poster must leave the native image in place, even if the model is available.
+    private static PortraitSource SourceFor(ResourceCatalog catalog, CareerPortraitDefinition spec)
+    {
+        bool Active(PublishedResourceRef file, ResourceKind kind, ResourceUse use)
+        {
+            var release = catalog.Active(file.Id);
+            return release.IsSuccess && release.Value.Identity.Equals(file) && release.Value.Descriptor.Kind == kind &&
+                release.Value.Descriptor.HasUsage(use, spec.Career);
+        }
+        if (!Active(spec.Poster, ResourceKind.Image, ResourceUse.CareerPortrait)) return PortraitSource.Missing;
+        return Active(spec.Model, ResourceKind.Other, ResourceUse.DynamicPortrait) ? PortraitSource.Model : PortraitSource.Poster;
+    }
+
+    // Per-frame guards already compare the resource revision. Do not open or hash files on each frame.
+    internal bool Registered(PortraitRule rule) => rule.Owner.IsActive &&
+        portraits.TryGetValue((rule.Spec.Career, rule.Spec.Skin), out var current) && current == rule;
+
+    internal PortraitRule? PortraitFor(string career, string? skin) => PortraitFor(career,skin,out _);
+
+    private PortraitRule? PortraitFor(string career, string? skin, out bool animated)
+    {
+        animated = false;
+        if (!portraits.TryGetValue((career, skin), out var rule) || !rule.Owner.IsActive ||
+            rule.Spec.Mode != PortraitMode.Live2D) return null;
+        var source = SourceFor(content.ResourceStore, rule.Spec);
+        animated = source == PortraitSource.Model;
+        return source == PortraitSource.Missing ? null : rule;
+    }
 
     private Result<Revision> RegisterPortrait(SessionAccess who, CareerPortraitDefinition spec, Revision? expected)
     {
         var permission = who.CheckControl();
         if (!permission.IsSuccess) return Result<Revision>.Failure(permission.Error);
         bool Own(PublishedResourceRef file) => Pinned(file) && file.Id.Provider.Equals(who.Provider);
-        if (spec == null || !Name(spec.Career, 160) || spec.Career == "*" ||
+        if (spec == null || !Name(spec.Career, 160) || spec.Career.Contains("*") ||
             spec.Skin == null && !spec.Career.StartsWith(who.Provider.Value + "_", StringComparison.OrdinalIgnoreCase) ||
             spec.Skin != null && (!Name(spec.Skin) || !ResourceId.TryParse(spec.Skin, out var skin) || !skin.Provider.Equals(who.Provider)) ||
             spec.Mode switch
@@ -50,6 +79,8 @@ internal sealed partial class MediaService
             })
             return Fail<Revision>(CoreErrorCode.InvalidInput, "备战立绘的职业、皮肤或本模块资源身份无效。");
 
+        if (spec.Mode == PortraitMode.Live2D && SourceFor(content.ResourceStore, spec) != PortraitSource.Model)
+            return Fail<Revision>(CoreErrorCode.SourceUnavailable, "动态立绘的模型或海报未登记给此职业，或版本已变更。");
         var key = (spec.Career, spec.Skin);
         portraits.TryGetValue(key, out var old);
         if (expected.HasValue && (old == null || old.Owner != who))

@@ -259,9 +259,13 @@ internal static class GuiContractChecks
                 new Dictionary<string,PublishedFile>{{relative,new PublishedFile(path,"resource",bytes.Length,sha)}});
             var publishedAudio=Ok(t.GetService<IResourceApi>());
             Ok(publishedAudio.RegisterResource(new ResourceDescriptor("Example",ResourceKind.Audio,new Version(1,0,0),
-                relative,sha,ResourceSyncPolicy.SyncFromHost).WithDisplayName("序幕")));
+                relative,sha,ResourceSyncPolicy.SyncFromHost).WithDisplayName("序幕").WithUsage(ResourceUse.Voice,"Example")));
+            Ok(publishedAudio.RegisterResource(new ResourceDescriptor("OtherVoice",ResourceKind.Audio,new Version(1,0,0),
+                relative,sha,ResourceSyncPolicy.SyncFromHost).WithDisplayName("旁白").WithUsage(ResourceUse.Voice,"Other")));
+            Ok(publishedAudio.RegisterResource(new ResourceDescriptor("Background",ResourceKind.Audio,new Version(1,0,0),
+                relative,sha,ResourceSyncPolicy.SyncFromHost).WithDisplayName("配乐").WithUsage(ResourceUse.BattleMusic)));
             string voice=Ok(settings.RegisterSetting(new SettingSpec("Voice","试听示例",SettingValueKind.Resource,
-                Newtonsoft.Json.JsonConvert.SerializeObject(address),resourceKinds:new[]{ResourceKind.Audio})));
+                Newtonsoft.Json.JsonConvert.SerializeObject(address),resourceKinds:new[]{ResourceKind.Audio},resourceTarget:new ResourceTarget(ResourceUse.Voice,"Example"))));
             var home=w.Views.Navigation!;
             Expect(home.Available&&home.Title=="Terrias","Standalone content settings unavailable");
             Ok(home.Settings());
@@ -277,6 +281,12 @@ internal static class GuiContractChecks
             w.Views.PreviewEnded(model,"Media",true);
             model=Ok(w.Views.Mount(homeView,w.Scopes.Root));
             Expect(!model.Components.ContainsKey("Media"),"Standalone audition did not return to the idle state.");
+            Ok(w.Views.Input(model,"Setting/"+voice));
+            var voiceChoice=w.Choices.Active!;
+            Expect(voiceChoice.Definition.Options.Select(o=>o.Id).SequenceEqual(new[]{address}),
+                "Standalone resource picker offered audio from another speaker or use.");
+            Ok(w.Choices.Input(voiceChoice,null));
+            model=Ok(w.Views.Mount(homeView,w.Scopes.Root));
             Ok(w.Views.Input(model,"Setting/"+field));
             Expect(Ok(settings.GetEffectiveSetting(field,w.Scopes.Root)).EffectiveJson=="false","Standalone override missing");
             var portal=new GuiEntry("Settings","设置",GuiArea.SettingsHome)

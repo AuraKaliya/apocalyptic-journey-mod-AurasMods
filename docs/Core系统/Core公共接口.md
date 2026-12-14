@@ -1241,13 +1241,15 @@ Core 0.1.153 为本机备战界面保留一个动态模型。绑定页面、玩�
 
 ## GUI 组件与入口
 
-**Core 0.1.159**　[契约](../../src/Core/Public/GUI/GuiContracts.cs) · [组合控件](../../src/Core/Public/GUI/Components.cs) · [界面规划](../GUI/业务/游戏界面规划.md)
+**Core 0.1.160**　[契约](../../src/Core/Public/GUI/GuiContracts.cs) · [组合控件](../../src/Core/Public/GUI/Components.cs) · [界面规划](../GUI/业务/游戏界面规划.md)
 
 页面通过 [GuiControls](../../src/Core/Public/GUI/Components.cs) 和 [ViewComponent](../../src/Core/Public/Presentation/ViewContracts.cs) 声明结构。`Primary`、`Danger`、`Choice`、`CheckBox`、`Switch`、`Segments` 和 `Category` 选择操作语义。`WithAction(role, selected, waiting, size)` 为常规按钮返回独立声明，`Standard`、`Compact`、`Large` 指定尺寸。选中项随业务状态更新，键盘焦点由宿主管理。禁用、等待或旧代次的动作在宿主入口被拒绝。`ViewContext.Language` 用于生成当前语言的控件文本。输入及反馈规则见[窗口与交互](../GUI/业务/窗口与交互.md)。
 
 `Search` 的 `editSession` 标记当前编辑会话，`Heading`、`Section` 和 `Label` 分别声明页标题、分组标题与正文。`ResourceSelector` 组合当前值、预览和更换。`ViewComponent.AudioPreview` 使用独立的播放序号，结束通知只可更新本地展示。
 
-[资源契约](../../src/Core/Public/Content/ResourceContracts.cs)中的 `GetActiveResources` 与按 ID 读取使用相同作用域，列出可选根资源。`GetPublishedManifest` 供本机登记和同步使用。`WithDisplayName` 只提供显示名，身份仍由发布方、稳定 ID、版本和摘要决定。`PresentationDefinition.PersonalVoiceSetting` 可绑定同一提供者的个人资源字段，限定单一对象和单段语音，统一演出沿用发布声明。
+[资源契约](../../src/Core/Public/Content/ResourceContracts.cs)中 `GetPublishedManifest` 列本机发布，`GetActiveResources` 列当前作用域的全部有效根。普通候选使用 `GetCandidates(ResourceTarget, scope)`，专业浏览使用 `GetCreativeResources(kind, scope)`。`WithUsage` 绑定用途、对象与可见范围，`WithDisplayName` 仅提供显示名称。详见[业务用途与候选](../GUI/架构/主题与资源管理.md#业务用途与候选)。
+
+`IPresentationApi` 提供 [`ICharacterAppearanceApi.ResolveAppearance`](../../src/Core/Public/Presentation/CharacterAppearance.cs)。传入作用域和 `CharacterAppearance`，取得当前可用的静图、原生帧目录、装扮或模型身份。Core 校验对象、用途、发布身份和页面能力。档案可固定原件，备战和原生装扮消费当前个人选择。[解析](../../src/Core/Presentation/Media/Portraits/AppearanceResolver.cs) · [角色卡与回放的静态取图](../../src/Core/Content/Catalog/RoleArtwork.cs)
 
 需要两个动作的确认时，`ChoiceRequest.AsDialog(message, destructive)` 要求两个选项、正文非空、关闭查看入口。第一项为安全动作，第二项为提交动作。取消和选择分别回到原有业务流程。通用组件由 Core 解析，外部调用者无须提供 Unity 路径或脚本。
 

@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using Aura.Core.Content.Catalog;
 using System.Collections.Generic;
 using System.Linq;
 using Aura.Core.Api.Combat;
@@ -177,9 +178,8 @@ internal sealed partial class CompanionProjectionService
             fields["Name"+suffix]=summon?.RoleTitles?.TryGetValue(suffix,out var pattern)==true
                 ?pattern.Replace("{role}",name):name;
         }
-        var image=new[]{"CareerImage","Character","Avatar","ChoiceIcon"}.Select(key=>role.GetValueOrDefault(key))
-            .FirstOrDefault(v=>!string.IsNullOrEmpty(v));
-        if(image!=null)fields["Icon"]=image;
+        var image=RoleArtwork.Card(role,GameConfigManager.Instance.GetOne(DataType.RoleData,career));
+        if(image.Length!=0)fields["Icon"]=image;
         config.data=fields;
         foreach(string label in SeatLabels)
             if(fields.TryGetValue(label,out var text))config.Vars[SeatLabelPrefix+label]=text;

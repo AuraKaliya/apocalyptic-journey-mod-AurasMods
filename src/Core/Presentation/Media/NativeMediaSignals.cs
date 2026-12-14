@@ -5,6 +5,7 @@ using System.Reflection;
 using Aura.Core.Adventure.Events;
 using Aura.Core.Api.Combat.Cards;
 using Aura.Core.Api.Combat.Effects;
+using Aura.Core.Api.Content;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Presentation;
 using Aura.Core.Api.Settings;
@@ -183,7 +184,7 @@ namespace Aura.Core.Presentation.Media
         {
             if(!owner.HasLocalPlayer||!owner.LocalPlayer.Equals(actor)||!scopes.IsLive(scope)||RoleTable.Instance?.Id!=actor.Id)return;
             var career=LocalCareer();string subject=career==null?food:PresentationSubjects.Meal(career);
-            if(!media.DeclaredSubject(PresentationSlot.MealScene,subject))subject=food;
+            if(!media.HasPresentation(PresentationSlot.MealScene,subject,scope,exact:true))subject=food;
             media.NativeSignal(scope,PresentationSlot.MealScene,subject,original,"eaten");
         }
         private void Event(ScopeRef scope,string definition,string op)=>media.NativeSignal(scope,PresentationSlot.EventScene,definition,op,"event-selected");
@@ -284,9 +285,13 @@ namespace Aura.Core.Presentation.Media
         private void Apply(Binding b)
         {
             if(b.Node==null||!b.Node.gameObject.activeInHierarchy){ClearVisual(b,true);return;}
-            var candidates=media.PersonalAssets(b.Scope,b.Slot,b.Subject);
+            var appearance=b.Slot!=PresentationSlot.RoleSkin?null:new CharacterAppearance(b.Subject,
+                b.CareerDetail?ResourceUse.CareerPortrait:ResourceUse.CharacterPortrait,
+                b.CareerDetail?AppearanceMotion.Live2D:AppearanceMotion.Frames);
+            var outfit=appearance==null?default:media.ResolveOutfit(b.Scope,appearance);
+            var candidates=appearance==null?media.PersonalAssets(b.Scope,b.Slot,b.Subject):outfit.Choices;
             long revision=media.SceneryResourceRevision;
-            var portrait=b.CareerDetail?media.PortraitFor(b.Subject,candidates.FirstOrDefault()?.Id):null;
+            var portrait=b.CareerDetail?outfit.Portrait(0,out _):null;
             if(portrait!=null&&b.Portrait!=null&&b.Portrait.Matches(portrait,revision))return;
             ClearVisual(b,true);
             if(portrait!=null&&ShowPortrait(b,portrait))return;
@@ -301,7 +306,7 @@ namespace Aura.Core.Presentation.Media
                 if(originalChoices==null)return true;
                 if(b.Lease!=lease)return false;
                 if(owner.HasLocalPlayer&&profile==owner.LocalPlayer.Id&&scopes.IsLive(b.Scope)&&revision==media.SceneryResourceRevision&&
-                    originalChoices.SequenceEqual(media.PersonalAssets(b.Scope,b.Slot,b.Subject).Select(media.ScenerySignature),StringComparer.Ordinal))return true;
+                    originalChoices.SequenceEqual(media.ResolveOutfit(b.Scope,appearance!).Choices.Select(media.ScenerySignature),StringComparer.Ordinal))return true;
                 refresh=true;return false;
             }
             bool OriginalSelection()
@@ -316,7 +321,7 @@ namespace Aura.Core.Presentation.Media
                 if(b.Lease!=lease)return;
                 if(b.CareerDetail&&index>0)
                 {
-                    var fallback=media.PortraitFor(b.Subject,index==candidates.Length?null:candidates[index].Id);
+                    var fallback=outfit.Portrait(index,out _);
                     if(fallback!=null&&fallback!=portrait&&ShowPortrait(b,fallback,candidates[0].Id))
                     {
                         b.Lease="";player.Stop(lease);return;

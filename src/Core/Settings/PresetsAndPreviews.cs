@@ -21,8 +21,8 @@ namespace Aura.Core.Settings
                 internal readonly PresetPlanRef Ref;
                 internal readonly OwnerRef Owner;
                 internal readonly ScopeRef Scope;
-                internal readonly Dictionary<string,(PresetRow Row,Declaration? Definition)> Values;
-                internal PlanState(PresetPlanRef reference,OwnerRef owner,ScopeRef scope,Dictionary<string,(PresetRow,Declaration?)> values)
+                internal readonly Dictionary<string,(PresetRow Row,Declaration? Definition,string? Release)> Values;
+                internal PlanState(PresetPlanRef reference,OwnerRef owner,ScopeRef scope,Dictionary<string,(PresetRow,Declaration?,string?)> values)
                 {Ref=reference;Owner=owner;Scope=scope;Values=values;}
             }
             private sealed class PreviewState
@@ -53,7 +53,7 @@ namespace Aura.Core.Settings
                 if(data==null || data.Items.Any(i=>i==null||!Qualified(i.Key)) || data.Items.Select(i=>i.Key).Distinct(StringComparer.Ordinal).Count()!=data.Items.Count)
                     return Result<PresetPlan>.Failure(CoreErrorCode.InvalidInput,"Preset keys must be distinct provider-qualified IDs.");
                 var rows=new List<PresetRow>();
-                var frozen=new Dictionary<string,(PresetRow,Declaration?)>(StringComparer.Ordinal);
+                var frozen=new Dictionary<string,(PresetRow,Declaration?,string?)>(StringComparer.Ordinal);
                 foreach(var item in data.Items)
                 {
                     var current=GetEffectiveSetting(item.Key,scope);
@@ -63,21 +63,25 @@ namespace Aura.Core.Settings
                     CoreError? error=current.IsSuccess?null:current.Error;
                     if(error?.Code==CoreErrorCode.NotAuthorized){spec=null;declaration=null;}
                     string? proposed=item.ValueJson;
+                    string? release=null;
                     bool available=spec!=null;
                     if(error==null && proposed!=null)
                     {
                         if(spec==null)error=new CoreError(CoreErrorCode.SourceUnavailable,"The setting provider is unavailable.");
                         else
                         {
-                            var value=declaration!.Proposed(proposed);
+                            var value=declaration!.Proposed(scope,view?.PlayerJson,proposed,out release);
                             if(!value.IsSuccess) error=value.Error;
                             else
                             {
                                 proposed=value.Value;
                                 if(spec.Kind==SettingValueKind.Resource)
                                 {
-                                    var actual=service.CheckResource(access,spec,(string)OperationJournal.Parse(proposed)!,scope);
-                                    available=actual.IsSuccess;if(!actual.IsSuccess)error=actual.Error;
+                                    string resource=(string)OperationJournal.Parse(proposed)!;
+                                    var actual=service.CheckResource(access,spec,resource,scope);
+                                    available=actual.IsSuccess;
+                                    if(!actual.IsSuccess)error=actual.Error;
+                                    else release=service.Fingerprint(access,resource,scope);
                                 }
                             }
                         }
@@ -85,7 +89,7 @@ namespace Aura.Core.Settings
                     bool request=error==null && view?.CanWrite==false && service.GuestMayRequest(spec,scope);
                     if(error==null && view?.CanWrite==false && !request)error=new CoreError(CoreErrorCode.NotAuthorized,"This group requires its declared writer.");
                     var row=new PresetRow(item.Key,view?.Writer??spec?.Writer,view?.EffectiveJson,proposed,view?.Revision??new Revision(0),available,error,request);
-                    rows.Add(row);frozen.Add(item.Key,(row,declaration));
+                    rows.Add(row);frozen.Add(item.Key,(row,declaration,release));
                 }
                 var reference=new PresetPlanRef(Guid.NewGuid().ToString("N"));
                 plans.Add(reference.Value,new PlanState(reference,access.LocalPlayer,scope,frozen));
@@ -107,7 +111,7 @@ namespace Aura.Core.Settings
                     if(frozen.Row.Blocked!=null)return Result<StepId>.Failure(frozen.Row.Blocked);
                     service.declarations.TryGetValue(key,out var current);
                     if(!ReferenceEquals(current,frozen.Definition))return Result<StepId>.Failure(CoreErrorCode.Conflict,"The setting declaration changed; re-preview this group.");
-                    changes.Add(new Change(key,frozen.Row.Revision,frozen.Row.ProposedJson));
+                    changes.Add(new Change(key,frozen.Row.Revision,frozen.Row.ProposedJson,frozen.Release));
                 }
                 return Stage(write,changes);
             }

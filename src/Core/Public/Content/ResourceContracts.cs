@@ -45,7 +45,7 @@ namespace Aura.Core.Api.Content
     }
 
     /// <summary>PackagePath must identify an immutable resource entry of the calling provider's verified package.</summary>
-    public sealed class ResourceDescriptor
+    public sealed partial class ResourceDescriptor
     {
         public string LocalId { get; }
         public ResourceKind Kind { get; }
@@ -103,7 +103,11 @@ namespace Aura.Core.Api.Content
         Result<byte[]> ReadPublished(PublishedResourceRef reference, ScopeRef scope);
         /// <summary>Local outgoing publications, even while viewing another peer's room.</summary>
         Result<PublishedResourceManifest> GetPublishedManifest(ScopeRef scope);
-        /// <summary>Selectable roots resolved by ID in this scope. Excludes archived and dependency-only versions.</summary>
+        /// <summary>Active roots for diagnostics, including private entries. Use GetCandidates for a player selector.</summary>
         Result<PublishedResourceManifest> GetActiveResources(ScopeRef scope);
+        /// <summary>Player-facing choices. Exact references and dependencies are never automatically selectable.</summary>
+        Result<PublishedResourceManifest> GetCandidates(ResourceTarget target,ScopeRef scope);
+        /// <summary>Explicit authoring browser. No implied rights to apply the asset to a setting or event.</summary>
+        Result<PublishedResourceManifest> GetCreativeResources(ResourceKind kind,ScopeRef scope);
     }
 }

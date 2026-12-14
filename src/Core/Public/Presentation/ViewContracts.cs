@@ -122,6 +122,15 @@ namespace Aura.Core.Api.Presentation
         public ComponentKind Kind { get; }
         public string Text { get; }
         public string AccessibleName { get; }
+        public CharacterAppearance? Appearance { get; private set; }
+        /// <summary>A still native pose. The host loads the preferred or fallback frame at its normal work budget.</summary>
+        public static ViewComponent NativePortrait(string key,CharacterAppearance request,string fallback,string accessibleName)
+        {
+            if(request==null || request.Motion!=AppearanceMotion.Still || request.Published!=null ||
+                request.Use is not (Content.ResourceUse.SpiritPortrait or Content.ResourceUse.SpiritAvatar))
+                throw new ArgumentException("A native pose requires a static spirit appearance.",nameof(request));
+            return new ViewComponent(key,ComponentKind.NativePortrait,fallback,accessibleName:accessibleName){Appearance=request};
+        }
         internal Action<bool>? PreviewEnded { get; private set; }
         internal long PreviewSession { get; private set; }
         /// <summary>One local audition. End/failure is a read-only notification. A retired view gets no callback.</summary>

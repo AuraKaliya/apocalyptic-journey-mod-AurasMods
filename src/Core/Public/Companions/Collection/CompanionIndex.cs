@@ -11,6 +11,8 @@ public sealed class CompanionIndexEntry
     public string Name { get; }
     public int? Level { get; }
     public string Variant {get;internal set;}="";
+    /// <summary>Original captured pose, even when its training definition is unavailable.</summary>
+    public string? Animation {get;internal set;}
     public string Element {get;internal set;}="";
     public int? Rank {get;internal set;}
     public int? Aptitude {get;internal set;}
