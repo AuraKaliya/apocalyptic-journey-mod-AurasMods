@@ -35,6 +35,11 @@ description: 为《魔女：终末旅途》的 Core、Terrias、AuraTools 或第
 3. 控件更新先读业务已提交状态，在变化通知中刷新。原控件与新模型绑定代次分开。核对按下和释放之间的刷新、焦点输入期间的外部改值、列表重排、迟到的图像和窗口退出。对照[刷新规则](../../../docs/GUI/架构/数据绑定与刷新.md)和[窗口输入](../../../docs/GUI/业务/窗口与交互.md)。
 4. 保留本人权限、原业务修订及在途操作。请求期间的只读查看不能成为管理入口。相同意图重发使用原回执。日志接入参考[诊断技能](../aura-instrument-diagnostics/SKILL.md)，按 GUI 类别检查绑定、释放与局部更新情况，避免记录表单内容。
 
+### 图像和声音的使用期
+
+- 用[加载与释放](../../../docs/GUI/架构/主题与资源管理.md#加载与释放)确定谁持有原件。窗口、控件、图鉴页和预览使用现有 Core 入口。换绑、翻页、异常重绘与关闭均清退旧绑定，临时隐藏仍要区分保留的画面和应取消的等候。
+- 观察两个消费者共用一张图或一段声音时的先后退出。检查冷缓存与热缓存、临时覆盖与真实原件、切换玩家、迟到结果、原生控件复用和错帧。改资源持有时按需加 `resource-lifetime` 和显式 `unity-resources`。
+
 ## 样张与验证
 
 - 通用组件用 [CoreCommon](../../../src/resource/UnityProject/Assets/Preview/Components/CoreCommon.unity) 和 [CoreSettings](../../../src/resource/UnityProject/Assets/Preview/Components/CoreSettings.unity)，书卷用 [GuiComponents](../../../src/resource/UnityProject/Assets/Preview/GuiComponents.unity)。样例数据仅留在编辑器。改动预制体或清单后按[构建入口](../../../docs/构建发布/开发环境.md#通用界面组件)重建生成件与包。

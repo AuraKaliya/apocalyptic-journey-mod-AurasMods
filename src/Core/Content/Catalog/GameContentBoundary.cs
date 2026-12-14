@@ -10,6 +10,7 @@ using System.Text.RegularExpressions;
 using HarmonyLib;
 using Aura.Core.Api.Content;
 using Aura.Core.Api.Operations;
+using Aura.Core.Presentation.Media;
 using Witch.Core;
 using XLua;
 
@@ -41,10 +42,10 @@ namespace Aura.Core.Content.Catalog
         private bool compiled;
         public string Locale => Globals.Language ?? "zh-CN";
 
-        internal GameContentBoundary(Action<string> log, Action changed,Func<string,string?> source)
+        internal GameContentBoundary(Action<string> log, Action changed,Func<string,string?> source,MediaResourcePool resources)
         {
             this.log = log; this.changed = changed;
-            views = new NativeCardViews(source,log,historicalCards.Contains);
+            views = new NativeCardViews(source,log,resources,historicalCards.Contains);
             current = this;
             // The game's registry clears on the next load. Static callbacks consult only the current runtime.
             ModHookRegistry.AddAfter("GameConfigManager.PreCompileScripts",AfterCompile);

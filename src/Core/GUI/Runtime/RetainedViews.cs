@@ -155,34 +155,42 @@ internal sealed partial class UnityViewHost
             selected!=null&&selected.transform.IsChildOf(tree.Root.transform)&&
             previous.TryGetValue(selected.name,out var active)&&active.Object==selected&&active.Data.Kind==ComponentKind.Button
             ?active:null;
-        Visit(next.Root,tree.Root.transform,0);
         GameObject? restore=null;
-        foreach(var lost in previous.Values)
+        try
         {
-            if(lost.Object==null||lost.Data.Kind!=ComponentKind.Button||lost.Object.transform.parent is not {} row||
-                !row.TryGetComponent<AdaptiveSettingsRow>(out _)||
-                (lost!=focused&&lost.Data.ActionRole!=Api.GUI.GuiActionRole.Switch))continue;
-            foreach(Transform cell in row)
+            Visit(next.Root,tree.Root.transform,0);
+            foreach(var lost in previous.Values)
             {
-                if(cell.gameObject==lost.Object||!SettingsLayout.SameFieldAction(lost.Data.Key,cell.name)||
-                    !tree.Widgets.TryGetValue(cell.name,out var current)||current.Object!=cell.gameObject||
-                    current.Data.ActionRole!=lost.Data.ActionRole||!cell.TryGetComponent<Selectable>(out var choice))continue;
-                if(lost.Data.ActionRole==Api.GUI.GuiActionRole.Switch&&
-                    lost.Object.TryGetComponent<ControlFeedback>(out var prior)&&cell.TryGetComponent<ControlFeedback>(out var replacement))
-                    replacement.ContinueFrom(prior);
-                if(lost==focused&&choice.IsInteractable())restore=cell.gameObject;
-                break;
+                if(lost.Object==null||lost.Data.Kind!=ComponentKind.Button||lost.Object.transform.parent is not {} row||
+                    !row.TryGetComponent<AdaptiveSettingsRow>(out _)||
+                    (lost!=focused&&lost.Data.ActionRole!=Api.GUI.GuiActionRole.Switch))continue;
+                foreach(Transform cell in row)
+                {
+                    if(cell.gameObject==lost.Object||!SettingsLayout.SameFieldAction(lost.Data.Key,cell.name)||
+                        !tree.Widgets.TryGetValue(cell.name,out var current)||current.Object!=cell.gameObject||
+                        current.Data.ActionRole!=lost.Data.ActionRole||!cell.TryGetComponent<Selectable>(out var choice))continue;
+                    if(lost.Data.ActionRole==Api.GUI.GuiActionRole.Switch&&
+                        lost.Object.TryGetComponent<ControlFeedback>(out var prior)&&cell.TryGetComponent<ControlFeedback>(out var replacement))
+                        replacement.ContinueFrom(prior);
+                    if(lost==focused&&choice.IsInteractable())restore=cell.gameObject;
+                    break;
+                }
+            }
+            created=tree.Widgets.Count-reused;
+            foreach(var lost in previous.Values)
+            {
+                if(lost.Data.Kind==ComponentKind.ConfirmedInput&&lost.Object!=null&&lost.Object.GetComponent<TMP_InputField>() is {} edit&&
+                    edit.text!=lost.Data.Text&&lost.Data.Key.LastIndexOf('@') is int at&&at>0&&
+                    next.Components.Keys.Any(key=>key.StartsWith(lost.Data.Key.Substring(0,at+1),StringComparison.Ordinal)))
+                    ShowNotice(new Api.GUI.GuiText("设置或作用域已更新，请重新确认。","設定或範圍已更新，請重新確認。",
+                        "Settings changed. Please confirm again.","設定が変わりました。もう一度確認してください。").Resolve(next.Context.Language));
             }
         }
-        created=tree.Widgets.Count-reused;
-        foreach(var lost in previous.Values)
+        finally
         {
-            lost.Retired=true;
-            if(lost.Data.Kind==ComponentKind.ConfirmedInput&&lost.Object!=null&&lost.Object.GetComponent<TMP_InputField>() is {} edit&&
-                edit.text!=lost.Data.Text&&lost.Data.Key.LastIndexOf('@') is int at&&at>0&&
-                next.Components.Keys.Any(key=>key.StartsWith(lost.Data.Key.Substring(0,at+1),StringComparison.Ordinal)))
-                ShowNotice(new Api.GUI.GuiText("设置或作用域已更新，请重新确认。","設定或範圍已更新，請重新確認。",
-                    "Settings changed. Please confirm again.","設定が変わりました。もう一度確認してください。").Resolve(next.Context.Language));
+            // Only already visited widgets moved to the new dictionary. An interrupted patch
+            // must release the untouched part before the host closes the new tree.
+            foreach(var lost in previous.Values)RetireWidget(lost);
         }
         foreach(var lost in previous.Values)
         {

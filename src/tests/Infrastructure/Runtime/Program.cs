@@ -14,6 +14,7 @@ namespace Aura.Runtime.Tests
                 switch (args[0])
                 {
                     case "state-and-scopes": StateContractChecks.Run(root); break;
+                    case "resource-lifetime": ResourceLifetimeChecks.Run(); break;
                     case "scheduler": RuntimeExperienceChecks.Run(root); break;
                     case "random": StateContractChecks.Random(root); break;
                     case "registration": RegistrationContractChecks.Run(root); break;

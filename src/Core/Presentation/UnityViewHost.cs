@@ -276,7 +276,7 @@ namespace Aura.Core.Presentation
                             catch(Exception ex)
                             {
                                 Diag.For(log,"gui.view.refresh-loop")?.Write(("view",view.Id.LocalId),("reason",ex.GetBaseException()));
-                                mounted.Remove(key);old.Root.SetActive(false);Destroy(old.Root);old=null;
+                                mounted.Remove(key);RetireVisuals(old);old=null;
                             }
                         }
                         var scrollPositions=old?.Root==null ? null : old.Root.GetComponentsInChildren<ScrollRect>()
@@ -429,12 +429,25 @@ namespace Aura.Core.Presentation
             return (input?.submit?.action?.IsPressed()??false)||(input?.cancel?.action?.IsPressed()??false);
         }
 
+        private void RetireWidget(Widget widget)
+        {
+            if(widget.Retired)return;
+            widget.Retired=true;
+            if(widget.Media!=null)widget.Media.Retire();
+            settingsIcons.Remove(widget);
+            if(marketViews.TryGetValue(widget,out var market))market.Dispose();
+        }
+        private void RetireVisuals(Mounted old)
+        {
+            foreach(var widget in old.Widgets.Values)RetireWidget(widget);
+            if(old.Root!=null){old.Root.SetActive(false);Destroy(old.Root);}
+            old.Portraits.Dispose();
+        }
         private void Remove(Mounted old)
         {
-            foreach(var w in old.Widgets.Values)w.Retired=true;
             Diag.Owner(log)?.Measure("gui.disposed",old.Widgets.Count,0);
+            RetireVisuals(old);
             views.Unmount(old.Instance);
-            if(old.Root!=null){old.Root.SetActive(false);Destroy(old.Root);}
         }
         private void Result(Result<Unit> outcome)
         {
@@ -535,7 +548,7 @@ namespace Aura.Core.Presentation
             if(!path.IsSuccess&&!audition)return path.Error.Message;
             long epoch=resourceRevision();
             var media=widget.Media=target.AddComponent<ViewMedia>();
-            media.Begin(path.IsSuccess?path.Value:null,kind,()=>target!=null&&!widget.Retired&&views.IsCurrent(widget.Binding)&&
+            media.Begin(appearances.Resources,path.IsSuccess?path.Value:null,kind,()=>target!=null&&!widget.Retired&&views.IsCurrent(widget.Binding)&&
                 (!path.IsSuccess||resourceRevision()==epoch||CurrentFile(widget.Binding,key)==path.Value)&&
                 mounted.TryGetValue(mount,out var active)&&ReferenceEquals(active.Instance,widget.Binding),log,
                 audition?played=>views.PreviewEnded(widget.Binding,widget.Data.Key,played):null);

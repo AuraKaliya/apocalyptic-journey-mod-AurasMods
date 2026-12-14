@@ -48,11 +48,12 @@ namespace Aura.Core.Companions.Collection
             }
             return best;
         }
-        private static bool Eligible(CapturePolicy spec,NativeCaptureTarget target,bool localReader=false)
+        internal Func<string,bool> HasOriginalFrames=_=>false;
+        private bool Eligible(CapturePolicy spec,NativeCaptureTarget target,bool localReader=false)
         {
             var form=Form(spec,target.Definition,target.Variant);
             if(form==null||!target.Supports(form.Mode))return false;
-            return (!spec.RequireOriginalArtwork||target.HasOriginalArtwork(form.DictionaryEntry))&&
+            return (!spec.RequireOriginalArtwork||target.HasOriginalArtwork(form.DictionaryEntry,HasOriginalFrames))&&
                 (!localReader||!spec.RequireOwnerDictionaryUnlock||target.OwnerHasUnlocked(form.DictionaryEntry??target.Definition));
         }
         private Result<Unit> CheckOwnForm(string policy,string target)

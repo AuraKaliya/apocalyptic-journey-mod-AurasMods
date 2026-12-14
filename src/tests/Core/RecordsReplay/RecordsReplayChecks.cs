@@ -3,12 +3,15 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using Aura.Core.Api.Combat.Effects;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Operations;
+using Aura.Core.Api.Presentation;
 using Aura.Core.Api.Records;
 using Aura.Core.Api.Simulation;
 using Aura.Core.Hosting.Modules;
+using Aura.Core.Presentation.Media;
 using Aura.Core.Records;
 using Newtonsoft.Json.Linq;
 
@@ -22,6 +25,7 @@ internal static partial class RecordsReplayChecks
 
     internal static void Run(string root)
     {
+        CheckNativeMediaKeys();
         string folder = root;
         var store = new RecordStore(folder, Console.WriteLine);
         var book = store.Open(Header(Adventure), true);
@@ -50,6 +54,39 @@ internal static partial class RecordsReplayChecks
         CheckDamageIsolation(folder);
         CheckJournal(Path.Combine(folder,"r1"));
         CheckRecordWindows(Path.Combine(folder,"windows"));
+    }
+
+    private static void CheckNativeMediaKeys()
+    {
+        string address=PresentationAssets.NativeMusic("BOSSBGM",2);
+        Require(NativeMediaSource.MusicKey(address,out var path,out int index)&&path=="Configs/Musics/BOSSBGM"&&
+            path==NativeMediaSource.MusicPath("BOSSBGM")&&index==2,"recorded and selected music must use the same list and track");
+        foreach(string malformed in new[]{"game:music/BOSSBGM/-1","game:music/BOSSBGM/+2","game:music/BOSSBGM/02",
+            "game:music/../2","game:music/BOSSBGM.ogg/2","game:music/BOSSBGM/2/0","game:audio/BOSSBGM/2"})
+            Require(!NativeMediaSource.MusicKey(malformed,out _,out _),"accepted a noncanonical music address");
+
+        foreach(string pathPrefix in new[]{"","Assets/Resources/","Assets/GameResources/"})
+        {
+            Require(NativeMediaSource.TryCanonical(pathPrefix+"Icon/Card/卡面占位",out string normalized)&&normalized=="Icon/Card/卡面占位",
+                "valid native portrait was lost during alias normalization");
+            foreach(string invalid in new[]{"Mods/Foreign/Portrait","Raw:icon","../Voice","Sound/../Test","Sounds/extra.wav",
+                "Sound\\Effect","Sounds//Hit"," Sounds/Hit","Sounds/ Hit","Sounds/\u0001"})
+                Require(!NativeMediaSource.Canonical(pathPrefix+invalid),"accepted a non-native or invalid key");
+        }
+
+        // Exercise the current host redirect table without starting Unity or touching the filesystem.
+        var loader=Assembly.Load("Witch.Core").GetType("ResourceLoader",true)!;
+        var redirects=(IDictionary<string,string>)loader.GetField("redirectedPaths",BindingFlags.NonPublic|BindingFlags.Static)!.GetValue(null)!;
+        string key="Sounds/Test-"+Guid.NewGuid().ToString("N");
+        Require(NativeMediaSource.Canonical(key),"logical audio key unavailable before redirect");
+        redirects.Add(key,"Mods/Foreign/Alias");
+        try
+        {
+            Require(!NativeMediaSource.Canonical(key)&&!NativeMediaSource.Canonical("Assets/Resources/"+key),
+                "an old canonical result or prefixed alias bypassed a live redirect");
+        }
+        finally{redirects.Remove(key);}
+        Require(NativeMediaSource.Canonical(key),"restored native source retained the old redirect");
     }
 
     private static ArchiveHeader Header(string id) => new()

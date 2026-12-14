@@ -1,10 +1,8 @@
 using System;
 using System.Collections;
-using System.IO;
 using Aura.Core.Api.Presentation;
-using Aura.Core.Api.Content;
+using Aura.Core.Presentation.Media;
 using UnityEngine;
-using UnityEngine.Networking;
 using UnityEngine.UI;
 
 namespace Aura.Core.Presentation
@@ -23,19 +21,19 @@ namespace Aura.Core.Presentation
 
     internal sealed class ViewMedia : MonoBehaviour
     {
-        private UnityWebRequest? request;
-        private UnityEngine.Object? asset;
+        private ResourceLease<MediaFile>? lease;
+        private bool loading;
         private readonly MediaActivation activation=new();
         private Func<bool>? bound;
         private Func<IEnumerator>? load;
         private Action<bool>? completed;
         private bool? pendingEnd;
-        internal void Begin(string? verifiedFile,ComponentKind kind,Func<bool> stillBound,Action<string> log,Action<bool>? ended=null)
+        internal void Begin(MediaResourcePool resources,string? verifiedFile,ComponentKind kind,Func<bool> stillBound,Action<string> log,Action<bool>? ended=null)
         {
             completed=ended;
             bound=stillBound;
             if(verifiedFile==null)pendingEnd=false;
-            else load=()=>Load(verifiedFile,kind,stillBound,log);
+            else load=()=>Load(resources,verifiedFile,kind,stillBound,log);
             TryBegin();
         }
         private void OnEnable()=>TryBegin();
@@ -70,65 +68,46 @@ namespace Aura.Core.Presentation
             yield return Complete(true);
         }
 
-        private IEnumerator Load(string path,ComponentKind kind,Func<bool> stillBound,Action<string> log)
+        private IEnumerator Load(MediaResourcePool resources,string path,ComponentKind kind,Func<bool> stillBound,Action<string> log)
         {
-            if(GameMedia.TryResolveAddress(path,out var media,out var key))
+            bool audio=kind==ComponentKind.Audio;
+            loading=true;
+            AudioClip? clip=null;
+            while(stillBound())
             {
-                if(!stillBound()){activation.Interrupted();yield break;}
-                if(kind==ComponentKind.Image && media==ResourceKind.Image)
+                try
                 {
-                    var sprite=ResourceLoader.Load<Sprite>(key);
-                    if(sprite!=null){var display=gameObject.AddComponent<Image>();display.raycastTarget=false;display.preserveAspect=true;display.sprite=sprite;}
-                }
-                else if(kind==ComponentKind.Audio && media==ResourceKind.Audio)
-                {
-                    var clip=ResourceLoader.Load<AudioClip>(key);
-                    yield return Play(clip);
-                }
-                yield break;
-            }
-            var uri=new Uri(Path.GetFullPath(path));
-            if(!uri.IsFile)yield break;
-            var loading=kind==ComponentKind.Image?UnityWebRequestTexture.GetTexture(uri.AbsoluteUri,true):
-                UnityWebRequestMultimedia.GetAudioClip(uri.AbsoluteUri,AudioTypeFor(path));
-            request=loading;
-            yield return loading.SendWebRequest();
-            if(request!=loading)yield break;
-            AudioClip? audio=null;
-            bool live=stillBound();
-            if(!live)activation.Interrupted();
-            else if(loading.result!=UnityWebRequest.Result.Success)Diag.For(log, "view.media-unavailable")?.Write(("reason", loading.error));
-            else
-            {
-                if(kind==ComponentKind.Image)
-                {
-                    var texture=DownloadHandlerTexture.GetContent(loading);
-                    var image=gameObject.AddComponent<RawImage>();image.raycastTarget=false;image.texture=texture;asset=texture;
-                    if(texture!=null && texture.height>0)
+                    lease??=resources.Request(path,audio);
+                    var file=lease.Value;
+                    if(file.Poll())
                     {
-                        var fit=gameObject.AddComponent<AspectRatioFitter>();fit.aspectMode=AspectRatioFitter.AspectMode.FitInParent;
-                        fit.aspectRatio=(float)texture.width/texture.height;
+                        if(audio)clip=file.Clip;
+                        else
+                        {
+                            var sprite=file.Picture();
+                            var display=gameObject.AddComponent<Image>();
+                            display.raycastTarget=false;display.preserveAspect=true;display.sprite=sprite;
+                        }
+                        loading=false;
+                        break;
                     }
                 }
-                else
+                catch(Exception ex)
                 {
-                    audio=DownloadHandlerAudioClip.GetContent(loading);asset=audio;
+                    Diag.For(log,"view.media-unavailable")?.Write(("reason",ex.GetBaseException()));
+                    Release();loading=false;
+                    break;
                 }
+                yield return null;
             }
-            loading.Dispose();request=null;
-            if(live&&kind==ComponentKind.Audio)yield return Play(audio);
+            if(loading){Release();activation.Interrupted();yield break;}
+            if(audio)yield return Play(clip);
         }
 
-        private static AudioType AudioTypeFor(string path)
+        private void Release()
         {
-            switch(Path.GetExtension(path).ToLowerInvariant())
-            {
-                case ".wav":return AudioType.WAV;
-                case ".ogg":return AudioType.OGGVORBIS;
-                case ".mp3":return AudioType.MPEG;
-                case ".aiff":case ".aif":return AudioType.AIFF;
-                default:return AudioType.UNKNOWN;
-            }
+            loading=false;
+            lease?.Dispose();lease=null;
         }
         private void OnDisable()
         {
@@ -138,13 +117,17 @@ namespace Aura.Core.Presentation
                 player.Stop();
                 if(completed!=null)pendingEnd=true;
             }
-            if(request!=null){request.Abort();request.Dispose();request=null;activation.Interrupted();}
+            if(loading){Release();activation.Interrupted();}
         }
-        private void OnDestroy()
+        // Retiring a widget is final. Hiding a live one keeps an already displayed image.
+        internal void Retire()
         {
-            // Temporarily hiding the parent can interrupt a download. Completed graphics remain bound until disposal.
-            if(asset!=null){Destroy(asset);asset=null;}
+            if(bound==null)return;
             bound=null;load=null;completed=null;pendingEnd=null;
+            StopAllCoroutines();
+            if(TryGetComponent<AudioSource>(out var player)){player.Stop();player.clip=null;}
+            Release();
         }
+        private void OnDestroy()=>Retire();
     }
 }

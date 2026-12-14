@@ -31,6 +31,8 @@ description: 为《魔女：终末旅途》MOD 盘点游戏原生流程、定位
 - 从每个实际显示或播放点反查原件，再从登记点正查展示、确认和应用。搜索 `GetPublishedManifest`、`GetActiveResources`、`ResolveResource`、`ResourceLoader`、`LoadImage` 及表字段。相同决策归一个 Core 入口。不同的宿主对象、释放时点和冻结快照可保留各自适配，注明理由。
 - 形象使用 `CharacterAppearance`，核对形态、固定版本、静图、帧序列与 Live2D 支持。用异角色、同格式异用途、同名换版、未同步、撤回再恢复测试。检查原生参数、其他提供者的具名包装和预设都无法扩大玩家范围。
 
+先画清来源资格、解码、持有和归还。核对[资源池](../../../src/Core/Presentation/Media/Resources/MediaResourcePool.cs)与[原生地址](../../../src/Core/Presentation/Media/Resources/NativeMediaSource.cs)。命中已有对象之前，仍要检查本次请求的来源、作用域、发布身份与用途。检查同摘要不同路径、原生重定向、换版旧持有者、失败重试和关闭重入。识别宿主借用、Core 自建、回放冻结及创作输入各自的所有者。共享原件时保留采样差异和使用者的可变状态。
+
 ## 选择合适的扩展点
 
 - 先问当前消费者需要观察一条事实、修改尚未消费的输入、在自己的流程追加步骤，还是阻塞原操作直到返回。事件发生在脚本之前不代表脚本依赖事件的处理结果。读取事实时保持只读。需要写入时由受管动作独立提交，写明依赖、身份与结束条件。

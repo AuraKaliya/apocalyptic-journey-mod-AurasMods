@@ -17,6 +17,9 @@ internal sealed class PortraitView : MonoBehaviour, IDisposable
     private GameEntryUI entry = null!;
     private RawImage surface = null!;
     private Texture2D poster = null!;
+    private ResourceLease<Texture2D>? posterLease;
+    private MediaResourcePool resources=null!;
+    private IReadOnlyDictionary<string,string> atlasDigests=null!;
     private Rect posterUv;
     private PortraitFrame frame;
     private Func<bool, bool> current = null!;
@@ -51,8 +54,10 @@ internal sealed class PortraitView : MonoBehaviour, IDisposable
             view.surface.enabled = false;
             view.surface.raycastTarget = false;
             if (files.Animated) view.loading = files.ReadModel(view.cancellation.Token);
-            view.poster = new Texture2D(2, 2, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
-            if (!view.poster.LoadImage(files.Poster, true)) throw new InvalidDataException("立绘首帧无法解码。");
+            view.resources=files.Resources;
+            view.atlasDigests=files.Digests;
+            view.posterLease=files.Resources.VerifiedTexture(rule.Spec.Poster.Sha256,files.Poster);
+            view.poster=view.posterLease.Value;
             var rect = view.surface.rectTransform;
             rect.SetParent(original.rectTransform, false);
             rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one * .5f;
@@ -124,7 +129,7 @@ internal sealed class PortraitView : MonoBehaviour, IDisposable
                 loading = null;
                 var bytes = task.GetAwaiter().GetResult();
                 model = new PortraitModel();
-                opening = model.Open(bytes, rule.Spec, frame);
+                opening = model.Open(bytes, rule.Spec, frame,resources,atlasDigests);
             }
             if (model == null) return;
             if (opening != null)
@@ -184,7 +189,7 @@ internal sealed class PortraitView : MonoBehaviour, IDisposable
             _ = loading.ContinueWith(t => { _ = t.Exception; }, TaskContinuationOptions.OnlyOnFaulted);
         loading = null;
         ReleaseModel();
-        if (poster != null) Destroy(poster);
+        posterLease?.Dispose();posterLease=null;
     }
 
     public void Dispose()

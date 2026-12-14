@@ -10,7 +10,6 @@ using Aura.Core.Api.Presentation;
 using HarmonyLib;
 using UnityEngine;
 using UnityEngine.Audio;
-using UnityEngine.Networking;
 using UnityEngine.UI;
 using UnityEngine.Video;
 
@@ -21,9 +20,13 @@ namespace Aura.Core.Presentation.Media
         private sealed class Loaded
         {
             internal readonly HashSet<string> Users=new HashSet<string>(StringComparer.Ordinal);
-            internal readonly List<Action<bool>> Waiting=new List<Action<bool>>();
-            internal bool Complete,Good,Owned;internal AudioClip? Clip;internal Texture2D? Texture;internal Sprite? Sprite;
-            internal string? Video;internal double VideoLength;internal UnityWebRequest? Request;internal GameObject? ProbeVideo;
+            internal readonly List<(string User,Action<bool> Notify)> Waiting=new();
+            internal bool Complete,Good;
+            internal bool Available=>!Complete||Good&&(Clip!=null||Sprite!=null||Video!=null);
+            internal AudioClip? Clip;
+            internal Sprite? Sprite;
+            internal ResourceLease<MediaFile>? Lease;
+            internal string? Video;internal double VideoLength;internal GameObject? ProbeVideo;
         }
         private sealed class Live
         {
@@ -35,81 +38,41 @@ namespace Aura.Core.Presentation.Media
         private readonly Dictionary<string,Loaded> cache=new Dictionary<string,Loaded>(StringComparer.Ordinal);
         private readonly Dictionary<string,Live> live=new Dictionary<string,Live>(StringComparer.Ordinal);
         private readonly Dictionary<string,List<Live>> stacks=new Dictionary<string,List<Live>>(StringComparer.Ordinal);
-        private static readonly MethodInfo? Redirect=AccessTools.Method(typeof(ResourceLoader),"GetRedirectedPath",new[]{typeof(string)});
         private Action<string> log=_=>{};
-        internal static bool Canonical(string path)
-        {
-            if(string.IsNullOrEmpty(path)||Path.HasExtension(path))return false;
-            try{return Redirect?.Invoke(null,new object[]{path}) is string actual&&path==actual;}
-            catch{return false;}
-        }
-        internal static bool MusicKey(string value,out string path,out int index)
-        {
-            path="";index=-1;if(value==null||!value.StartsWith("game:music/",StringComparison.Ordinal))return false;
-            string[] parts=value.Substring(11).Split('/');if(parts.Length!=2||!int.TryParse(parts[1],out index)||index<0)return false;
-            try{if(PresentationAssets.NativeMusic(parts[0],index)!=value)return false;}catch(ArgumentException){return false;}
-            path="Configs/Musics/"+parts[0];return true;
-        }
-        internal static AudioClip? MusicClip(string path,int index)
-        {
-            var list=Canonical(path)?ResourceLoader.Load<BGMList>(path):null;
-            return list!=null&&list.list!=null&&index>=0&&index<list.list.Count?list.list[index]:null;
-        }
-        internal static NativeMediaPlayer Create(Action<string> log)
+        private MediaResourcePool resources=null!;
+
+        internal static NativeMediaPlayer Create(MediaResourcePool resources,Action<string> log)
         {
             var go=new GameObject("Aura.Core.Presentation.Media");DontDestroyOnLoad(go);
-            var player=go.AddComponent<NativeMediaPlayer>();player.log=log;return player;
+            var player=go.AddComponent<NativeMediaPlayer>();
+            player.resources=resources;player.log=log;
+            return player;
         }
+        internal bool Holds(MediaService.Asset asset,string user)=>cache.TryGetValue(asset.Identity,out var entry)&&
+            entry.Available&&entry.Users.Contains(user);
         internal void Probe(MediaService.Asset asset,string user,Action<bool> ready,bool mapCard=false)
         {
             string identity=asset.Identity;
             if(cache.TryGetValue(identity,out var existing))
             {
-                existing.Users.Add(user);if(existing.Complete)ready(existing.Good);else existing.Waiting.Add(ready);return;
-            }
-            var entry=new Loaded();entry.Users.Add(user);entry.Waiting.Add(ready);cache.Add(identity,entry);
-            // Small published node PNGs can be resident before the first visible frame. Larger
-            // assets and host addresses use the normal asynchronous loader. Both share one lease cache.
-            if(mapCard&&TrySmallPng(entry,asset.Path)){Complete(entry,true);return;}
-            StartCoroutine(Load(entry,asset));
-        }
-        private static bool TrySmallPng(Loaded item,string path)
-        {
-            if(!path.EndsWith(".png",StringComparison.OrdinalIgnoreCase))return false;
-            Texture2D? texture=null;
-            try
-            {
-                using var stream=File.OpenRead(path);
-                if(stream.Length<24||stream.Length>384*1024)return false;
-                using var reader=new BinaryReader(stream);
-                var bytes=reader.ReadBytes((int)stream.Length);
-                int Side(int i)=>(bytes[i]<<24)|(bytes[i+1]<<16)|(bytes[i+2]<<8)|bytes[i+3];
-                if(bytes.Length<24||Side(0)!=unchecked((int)0x89504e47)||Side(16) is <1 or >512||Side(20) is <1 or >512)return false;
-                texture=new Texture2D(2,2,TextureFormat.RGBA32,false);
-                if(!texture.LoadImage(bytes,false))return false;
-                item.Sprite=Sprite.Create(texture,new Rect(0,0,texture.width,texture.height),Vector2.one*.5f);
-                if(item.Sprite==null)return false;
-                item.Texture=texture;item.Owned=true;return true;
-            }
-            catch(Exception e) when(e is IOException or UnauthorizedAccessException or ArgumentException or UnityException){return false;}
-            finally{if(texture!=null&&item.Sprite==null)Destroy(texture);}
-        }
-        private IEnumerator Load(Loaded item,MediaService.Asset asset)
-        {
-            if(MusicKey(asset.Path,out var music,out int index)){item.Clip=MusicClip(music,index);Complete(item,item.Clip!=null);yield break;}
-            if(GameMedia.TryResolveAddress(asset.Path,out var gameKind,out var key))
-            {
-                if(Canonical(key))
+                if(existing.Available)
                 {
-                    if(gameKind==ResourceKind.Image){item.Sprite=ResourceLoader.Load<Sprite>(key);item.Texture=item.Sprite?.texture;}
-                    if(gameKind==ResourceKind.Audio)item.Clip=ResourceLoader.Load<AudioClip>(key);
+                    existing.Users.Add(user);if(existing.Complete)ready(true);else existing.Waiting.Add((user,ready));return;
                 }
-                Complete(item,item.Sprite!=null||item.Clip!=null);yield break;
+                // A failed probe or a borrowed object destroyed by the host cannot serve a new request.
+                cache.Remove(identity);
+                existing.Lease?.Dispose();existing.Lease=null;
             }
-            if(!File.Exists(asset.Path)){Complete(item,false);yield break;}
-            string uri=new Uri(Path.GetFullPath(asset.Path)).AbsoluteUri;
+            var entry=new Loaded();entry.Users.Add(user);entry.Waiting.Add((user,ready));cache.Add(identity,entry);
+            StartCoroutine(Load(entry,asset,mapCard));
+        }
+        private IEnumerator Load(Loaded item,MediaService.Asset asset,bool mapCard)
+        {
+            // Video surfaces are tied to playback. Only the immutable image and clip are pooled.
             if(asset.Kind==nameof(ResourceKind.Video))
             {
+                if(!File.Exists(asset.Path)){Complete(item,false);yield break;}
+                string uri=new Uri(Path.GetFullPath(asset.Path)).AbsoluteUri;
                 var go=new GameObject("Aura.Core.Video.Prepare");go.transform.SetParent(transform,false);item.ProbeVideo=go;
                 var video=go.AddComponent<VideoPlayer>();video.playOnAwake=false;video.renderMode=VideoRenderMode.APIOnly;
                 video.audioOutputMode=VideoAudioOutputMode.None;video.source=VideoSource.Url;video.url=uri;
@@ -119,29 +82,43 @@ namespace Aura.Core.Presentation.Media
                 if(good){item.Video=uri;item.VideoLength=video!.length;}
                 if(go!=null)Destroy(go);item.ProbeVideo=null;Complete(item,good);yield break;
             }
-            UnityWebRequest loading=asset.Kind==nameof(ResourceKind.Audio)?
-                UnityWebRequestMultimedia.GetAudioClip(uri,TypeFor(asset.Path)):UnityWebRequestTexture.GetTexture(uri);
-            item.Owned=true;item.Request=loading;yield return loading.SendWebRequest();
-            if(item.Request!=loading)yield break;
-            if(loading.result==UnityWebRequest.Result.Success)
+            bool audio=asset.Kind==nameof(ResourceKind.Audio);
+            while(item.Users.Count>0)
             {
-                if(asset.Kind==nameof(ResourceKind.Audio))item.Clip=DownloadHandlerAudioClip.GetContent(loading);
-                else
+                try
                 {
-                    item.Texture=DownloadHandlerTexture.GetContent(loading);
-                    if(item.Texture!=null&&item.Texture.width>0&&item.Texture.height>0)
-                        item.Sprite=Sprite.Create(item.Texture,new Rect(0,0,item.Texture.width,item.Texture.height),Vector2.one*.5f);
+                    // Map edges and role feet need CPU alpha access.
+                    item.Lease??=resources.Request(asset.Path,audio,!audio,mapCard);
+                    var file=item.Lease.Value;
+                    if(file.Poll())
+                    {
+                        if(audio)item.Clip=file.Clip;
+                        else item.Sprite=file.Picture();
+                        break;
+                    }
                 }
+                catch(Exception ex)
+                {
+                    Diag.For(log,"presentation.decode-failed")?.Write(("id",asset.Id),("reason",ex.GetBaseException()));
+                    break;
+                }
+                yield return null;
             }
-            loading.Dispose();item.Request=null;Complete(item,item.Sprite!=null||item.Clip!=null);
+            if(item.Users.Count!=0)Complete(item,item.Sprite!=null||item.Clip!=null);
         }
-        private static AudioType TypeFor(string file)=>Path.GetExtension(file).ToLowerInvariant() switch
-        {".wav"=>AudioType.WAV,".ogg"=>AudioType.OGGVORBIS,".mp3"=>AudioType.MPEG,".aif"=>AudioType.AIFF,".aiff"=>AudioType.AIFF,_=>AudioType.UNKNOWN};
+
         private void Complete(Loaded item,bool good)
         {
             item.Complete=true;item.Good=good;
-            foreach(var pending in item.Waiting.ToArray())try{pending(good);}catch(Exception ex){Diag.For(log, "presentation.prepare-callback-failed")?.Write(("reason", ex.GetBaseException()));}
+            if(!good){item.Lease?.Dispose();item.Lease=null;}
+            var waiting=item.Waiting.ToArray();
             item.Waiting.Clear();
+            foreach(var pending in waiting)
+            {
+                if(!item.Users.Contains(pending.User))continue;
+                try{pending.Notify(good);}
+                catch(Exception ex){Diag.For(log,"presentation.prepare-callback-failed")?.Write(("reason",ex.GetBaseException()));}
+            }
         }
         internal Sprite? SpriteFor(MediaService.Asset asset)=>cache.TryGetValue(asset.Identity,out var c)&&c.Good?c.Sprite:null;
         internal AudioClip? ClipFor(MediaService.Asset asset)=>cache.TryGetValue(asset.Identity,out var c)&&c.Good?c.Clip:null;
@@ -309,11 +286,13 @@ namespace Aura.Core.Presentation.Media
             StopSurface(id);
             foreach(var pair in cache.ToArray())
             {
-                var e=pair.Value;if(!e.Users.Remove(id)||e.Users.Count!=0)continue;
-                cache.Remove(pair.Key);e.Waiting.Clear();
-                if(e.Request!=null){e.Request.Abort();e.Request.Dispose();e.Request=null;}
+                var e=pair.Value;
+                if(!e.Users.Remove(id))continue;
+                e.Waiting.RemoveAll(w=>w.User==id);
+                if(e.Users.Count!=0)continue;
+                cache.Remove(pair.Key);
                 if(e.ProbeVideo!=null)Destroy(e.ProbeVideo);
-                if(e.Owned){if(e.Clip!=null)Destroy(e.Clip);if(e.Sprite!=null)Destroy(e.Sprite);if(e.Texture!=null)Destroy(e.Texture);}
+                e.Lease?.Dispose();e.Lease=null;
             }
         }
         public void Dispose()

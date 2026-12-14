@@ -41,7 +41,7 @@ internal sealed class NotationGraphic:MonoBehaviour,IPointerEnterHandler,IPointe
         (hint??=new HoverTableView(screen)).Show(board,table);
     }
     private readonly Dictionary<string,Sprite> sprites=new(StringComparer.Ordinal);
-    private readonly Dictionary<string,Texture2D> textures=new(StringComparer.Ordinal);
+    private readonly Dictionary<string,ResourceLease<Texture2D>> textures=new(StringComparer.Ordinal);
     private readonly List<Material> ownedMaterials=new();
     private readonly List<Flight> flights=new();
     private Image[] lit=null!,icons=null!;
@@ -70,15 +70,13 @@ internal sealed class NotationGraphic:MonoBehaviour,IPointerEnterHandler,IPointe
         canvas=GetComponentInParent<Canvas>()?.rootCanvas??throw new InvalidDataException("缺少原战斗 HUD 的 Canvas。");
         Texture2D Load(PublishedResourceRef reference)
         {
-            if(textures.TryGetValue(reference.Sha256,out var ready))return ready;
-            var bytes=EffectBundleLibrary.Read(media.OrbitFile(scope,reference,ResourceKind.Image),reference.Sha256);
-            var texture=new Texture2D(2,2,TextureFormat.RGBA32,false){name="Aura.Notation."+reference.Id.LocalId};
-            try
+            var path=media.OrbitFile(scope,reference,ResourceKind.Image);
+            if(!textures.TryGetValue(reference.Sha256,out var ready))
             {
-                if(!texture.LoadImage(bytes,true))throw new InvalidDataException("原始谱面贴图无法解码。");
-                texture.filterMode=FilterMode.Bilinear;texture.wrapMode=TextureWrapMode.Clamp;textures.Add(reference.Sha256,texture);return texture;
+                ready=media.Resources.FileTexture(path,reference.Sha256,TextureWrapMode.Clamp);
+                textures.Add(reference.Sha256,ready);
             }
-            catch{Object.Destroy(texture);throw;}
+            return ready.Value;
         }
         Sprite Make(string key,PublishedResourceRef file)
         {
@@ -251,7 +249,7 @@ internal sealed class NotationGraphic:MonoBehaviour,IPointerEnterHandler,IPointe
         hint?.Release();hint=null;hovering=false;
         foreach(var m in ownedMaterials)if(m!=null)Object.Destroy(m);ownedMaterials.Clear();
         foreach(var s in sprites.Values)if(s!=null)Object.Destroy(s);sprites.Clear();
-        foreach(var t in textures.Values)if(t!=null)Object.Destroy(t);textures.Clear();releaseBundle?.Invoke();releaseBundle=null;
+        foreach(var t in textures.Values)t.Dispose();textures.Clear();releaseBundle?.Invoke();releaseBundle=null;
     }
     private void OnDestroy()=>Release();
 }

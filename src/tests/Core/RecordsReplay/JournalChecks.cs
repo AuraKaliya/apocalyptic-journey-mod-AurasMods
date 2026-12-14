@@ -3,6 +3,8 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using Aura.Core.Api.Records;
+using Aura.Core.Api.Content;
+using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Combat.Effects;
 using Aura.Core.Records;
 using Aura.Core.Content.Catalog;
@@ -160,6 +162,12 @@ internal static partial class RecordsReplayChecks
             {[path]=new PublishedFile(file,"resource",bytes.Length,AtomicFileStore.Digest(bytes))});
         const string request="Mods/Terrias/"+animation;
         var asset=catalog.PublishedSprites(request).Single();
+        var refId=new ResourceId(new ProviderId("Terrias"),"Pickup");
+        var pickup=new PickupFrame{Resource=refId.ToString(),Version="1.0",Hash=asset.Digest};
+        Require(pickup.Matches(new PublishedResourceRef(refId,new Version(1,0),asset.Digest))&&
+            !pickup.Matches(new PublishedResourceRef(refId,new Version(2,0),asset.Digest))&&
+            !pickup.Matches(new PublishedResourceRef(new ResourceId(refId.Provider,"Other"),new Version(1,0),asset.Digest)),
+            "An identical image cannot substitute for the recorded pickup or its version.");
         Require(catalog.ReadPublishedSprite(request,asset).SequenceEqual(bytes)&&catalog.PublishedSprites(request+"/Idle-01").Count==1,
             "registered animation directory and card-style single sprite lookup");
         Require(catalog.PublishedSprites(request+"/../Idle").Count==0,"archive cannot grant a relative file path");

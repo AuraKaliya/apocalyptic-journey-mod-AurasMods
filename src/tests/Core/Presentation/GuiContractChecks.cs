@@ -2,6 +2,8 @@ using System;
 using System.Linq;
 using System.IO;
 using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
 using Aura.Foundation.Storage;
 using Aura.Core.Api.GUI;
 using Aura.Core.Api.Content;
@@ -10,6 +12,8 @@ using Aura.Core.Api.Operations;
 using Aura.Core.Api.Presentation;
 using Aura.Core.Api.Settings;
 using Aura.Core.Hosting.Modules;
+using Aura.Core.Content.Catalog;
+using Aura.Core.Presentation.Media;
 using Feedback=Aura.Core.Presentation.ControlFeedbackState;
 using FeedbackKind=Aura.Core.Presentation.FeedbackKind;
 using FeedbackTint=Aura.Core.Presentation.FeedbackTint;
@@ -141,11 +145,94 @@ internal static class GuiContractChecks
         var updated=signals.GetMethod("ReusePortraitRead",flags)!.Invoke(null,new[]{code,args[1]});
         Expect(count(updated!)==0,"Enemy portrait reads were not shared");
     }
+
+    private static void CheckOriginalIcons(string root)
+    {
+        string folder=Path.Combine(root,"Origin","Gallery");
+        var package=new Dictionary<string,PublishedFile>();
+        PublishedFile Image(string path,byte value,string role="resource")
+        {
+            var bytes=new[]{value,(byte)42};
+            string file=AtomicFileStore.Resolve(folder,path);
+            AtomicFileStore.Write(file,bytes);
+            return package[path]=new PublishedFile(file,role,bytes.Length,AtomicFileStore.Digest(bytes));
+        }
+        Image("Buff/Flame.jpg",1);
+        var reference=Image("Buff/Flame.png",2);
+        var alias=Image("Buff/Alias.png",2);
+        Image("Buff/Walk/Run.jpg",1);
+        Image("Buff/Jump/Run.jpeg",1);
+        Image("Buff/Hidden.png",3,"entry");
+        Image("Buff/Idle/Idle_2.png",4);
+        Image("Buff/Idle/Idle_10.png",5);
+        Image("Buff/Idle/Sub/Idle_1.png",6);
+        var catalog=new ContentCatalog(Path.Combine(root,"Origin","Data"),_=>{});
+        catalog.AddPackage("Art",new Version(1,0),folder,package);
+        const string source="Mods/Gallery/Buff/";
+        Expect(catalog.ManagedFolder("gallery")&&!catalog.ManagedFolder("Unmanaged"),
+            "Managed package failure must not fall through to the host mod path.");
+        int probes=0,failedFrames=0;
+        bool TryFrame(byte[] data)
+        {
+            if(++probes==1)throw new InvalidDataException("Bad frame");
+            return data.Length==2;
+        }
+        Expect(NativeSpriteFrames.ProbeFrames(Path.Combine(folder,"Buff","Idle"),TryFrame,_=>failedFrames++)&&
+            failedFrames==1&&probes==2&&!NativeSpriteFrames.ProbeFrames(Path.Combine(folder,"Buff","Jump"),TryFrame,_=>{})&&probes==2,
+            "Capture must skip invalid frames, exclude jpeg and stop at the first usable direct frame.");
+        var file=catalog.OriginalSprite(source+"Flame");
+        Expect(file!=null&&file.Digest==reference.Digest&&file.Read()[0]==2&&
+            catalog.OriginalSprite(source+"Flame.jpg")?.Read()[0]==1,
+            "An extensionless icon did not follow the host's png-first lookup.");
+        Expect(catalog.OriginalSprite(source+"Idle")==null&&catalog.OriginalSprite(source+"Hidden")==null&&
+            catalog.OriginalSprite(source+"../Buff/Flame")==null&&catalog.OriginalSprite(source+"Flame",1)==null&&
+            catalog.OriginalSprite("Mods/Art/Buff/Flame")==null,
+            "An unlisted path, folder, wrong package or oversized file became a single icon.");
+        Expect(catalog.OriginalFrames(source+"Idle").Select(f=>f.Name).OrderBy(n=>n.Length)
+            .SequenceEqual(new[]{"Idle_2","Idle_10"})&&!catalog.OriginalFrames(source+"Flame").Any(),
+            "A frame directory absorbed a nested object or a single image.");
+        Expect(catalog.ResourceStore.PackageFrames(new ProviderId("Art"),source+"Walk")&&
+            !catalog.ResourceStore.PackageFrames(new ProviderId("Other"),source+"Walk")&&
+            !catalog.ResourceStore.PackageFrames(new ProviderId("Art"),source+"Jump")&&
+            catalog.OriginalFrames(source+"Walk").Count()==1&&!catalog.OriginalFrames(source+"Jump").Any(),
+            "Host frame extensions or package ownership differ across archive and capture.");
+        var twin=catalog.OriginalSprite(source+"Alias")!;
+        twin.Verify();
+        AtomicFileStore.Write(alias.FullPath,new byte[]{2});
+        bool rejected=false;
+        try{twin.Verify();}catch(InvalidDataException){rejected=true;}
+        Expect(rejected&&twin.Digest==file!.Digest&&file.Read()[0]==2,"A warm duplicate bypassed the source file check.");
+        AtomicFileStore.Write(reference.FullPath,new byte[]{7,42});
+        bool refused=false;
+        try{file!.Read();}catch(InvalidDataException){refused=true;}
+        Expect(refused,"A pending icon read accepted a same-size replacement under the old identity.");
+
+        // A revision, a changed renderer sprite and a closed scope all retire the same owning check.
+        var read=new TaskCompletionSource<byte[]>();
+        int revision=1,reads=0,applied=0;
+        CancellationToken token=default;
+        using(var old=new OriginalIconReview(()=>revision==1,cancel=>{reads++;token=cancel;return read.Task;},_=>applied++))
+        {
+            Expect(!old.Step()&&!old.Step()&&reads==1,"A pending file started more than one read.");
+            revision++;read.SetResult(new byte[]{1});
+            Expect(old.Step()&&token.IsCancellationRequested&&applied==0,"A retired renderer consumed a late original.");
+        }
+        using(var active=new OriginalIconReview(()=>true,_=>Task.FromResult(new byte[]{2}),bytes=>applied+=bytes![0]))
+            Expect(!active.Step()&&active.Step()&&active.Step()&&applied==2,
+                "An original was published before the decode slice or consumed twice.");
+        using(var closed=new OriginalIconReview(()=>true,null,_=>applied++))
+        {
+            closed.Dispose();closed.Dispose();
+            Expect(closed.Step()&&applied==2,"A closed discovery still mutated the view.");
+        }
+    }
     internal static void Run(string root)
     {
+        GuiResourceChecks.Run();
         CheckControlFeedback();
         CheckSettingsLayout();
         CheckEnemyPortraitRead();
+        CheckOriginalIcons(root);
         var w=new RoundServices("gui-api",1,root,_=>{});
         var t=w.Bind("Terrias","Archive");var a=w.Bind("AuraTools","Training");var local=w.Bind("Terrias","Second");
         try

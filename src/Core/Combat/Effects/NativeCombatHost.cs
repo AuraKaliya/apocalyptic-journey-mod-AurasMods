@@ -30,7 +30,8 @@ namespace Aura.Core.Combat.Effects
             var fight=FightManager.Instance;if(fight?.statuses==null)return Array.Empty<CombatHostUnit>();
             return fight.statuses.Values.Where(u=>u!=null&&!string.IsNullOrEmpty(u.InstanceId)).Distinct().Select(Read).ToArray();
         }
-        public CombatDamageType? DamageType(string id)
+        public CombatDamageType? DamageType(string id)=>ReadDamageType(id);
+        internal static CombatDamageType? ReadDamageType(string id)
         {
             if(string.IsNullOrWhiteSpace(id)||id.IndexOfAny(new[]{'/','\\',':'})>=0||id=="."||id=="..")return null;
             string path="Configs/DamageType/"+id;var type=ResourceLoader.Load<CustomDamageType>(path);

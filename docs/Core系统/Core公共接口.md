@@ -1241,13 +1241,15 @@ Core 0.1.153 为本机备战界面保留一个动态模型。绑定页面、玩�
 
 ## GUI 组件与入口
 
-**Core 0.1.160**　[契约](../../src/Core/Public/GUI/GuiContracts.cs) · [组合控件](../../src/Core/Public/GUI/Components.cs) · [界面规划](../GUI/业务/游戏界面规划.md)
+**Core 0.1.161**　[契约](../../src/Core/Public/GUI/GuiContracts.cs) · [组合控件](../../src/Core/Public/GUI/Components.cs) · [界面规划](../GUI/业务/游戏界面规划.md)
 
 页面通过 [GuiControls](../../src/Core/Public/GUI/Components.cs) 和 [ViewComponent](../../src/Core/Public/Presentation/ViewContracts.cs) 声明结构。`Primary`、`Danger`、`Choice`、`CheckBox`、`Switch`、`Segments` 和 `Category` 选择操作语义。`WithAction(role, selected, waiting, size)` 为常规按钮返回独立声明，`Standard`、`Compact`、`Large` 指定尺寸。选中项随业务状态更新，键盘焦点由宿主管理。禁用、等待或旧代次的动作在宿主入口被拒绝。`ViewContext.Language` 用于生成当前语言的控件文本。输入及反馈规则见[窗口与交互](../GUI/业务/窗口与交互.md)。
 
 `Search` 的 `editSession` 标记当前编辑会话，`Heading`、`Section` 和 `Label` 分别声明页标题、分组标题与正文。`ResourceSelector` 组合当前值、预览和更换。`ViewComponent.AudioPreview` 使用独立的播放序号，结束通知只可更新本地展示。
 
 [资源契约](../../src/Core/Public/Content/ResourceContracts.cs)中 `GetPublishedManifest` 列本机发布，`GetActiveResources` 列当前作用域的全部有效根。普通候选使用 `GetCandidates(ResourceTarget, scope)`，专业浏览使用 `GetCreativeResources(kind, scope)`。`WithUsage` 绑定用途、对象与可见范围，`WithDisplayName` 仅提供显示名称。详见[业务用途与候选](../GUI/架构/主题与资源管理.md#业务用途与候选)。
+
+对象选择与原件持有分开。业务只传稳定身份和页面能力。宿主按当前作用域解析并管理使用期，消费方不保留 Unity 对象，也不另建路径缓存。原生句柄、自建纹理、已发布图像与历史图像的处理见[加载与释放](../GUI/架构/主题与资源管理.md#加载与释放)。
 
 `IPresentationApi` 提供 [`ICharacterAppearanceApi.ResolveAppearance`](../../src/Core/Public/Presentation/CharacterAppearance.cs)。传入作用域和 `CharacterAppearance`，取得当前可用的静图、原生帧目录、装扮或模型身份。Core 校验对象、用途、发布身份和页面能力。档案可固定原件，备战和原生装扮消费当前个人选择。[解析](../../src/Core/Presentation/Media/Portraits/AppearanceResolver.cs) · [角色卡与回放的静态取图](../../src/Core/Content/Catalog/RoleArtwork.cs)
 

@@ -26,6 +26,8 @@ internal static class WorkshopChecks
             content.Description = "使用造成六点伤害，抽到获得三点护盾，丢弃恢复一点生命。";
             content.Burnout = content.Retain = true;
             content.Note = "原生标签";
+            content.Art = new PixelArt { Width = 1, Height = 1,
+                Frames = { new PixelFrame { Rgba = new byte[] { 24, 78, 126, 255 } } } };
             content.ImportReview.Add("private-marker");
             content.Nodes.Add(new WorkNode { Id = "hit", Kind = WorkNodeKind.Damage, Amount = 6 });
             content.Edges.Add(new WorkEdge { From = "start", To = "hit" });
@@ -41,6 +43,7 @@ internal static class WorkshopChecks
         }
 
         PublishedResourceRef first, second;
+        static string Image(PublishedResourceRef item) => "AuraWorkshop/" + item.Sha256 + ".png";
         WorkImportFile selected;
         using (var author = new WorkshopContext(root))
         {
@@ -61,6 +64,15 @@ internal static class WorkshopChecks
                 Take(author.Resources.ResolveResource(first, author.Runtime)).Descriptor.Policy == ResourceSyncPolicy.SyncFromAllMembers,
                 "重复发布复用同一原件，资源按同步所有登记");
             var fields = Take(author.Content.ResolveNative(ContentKind.Card, release.NativeCardId!, author.Runtime)).Effective;
+            var recorded=author.RecordWorkImage(fields["Icon"],release.NativeCardId!)!;
+            Check(author.MatchesWorkImage(fields["Icon"],recorded)&&author.RecordWorkImage(fields["Icon"],"card_1")==null,
+                "创作卡录制只接受该实牌身份对应的作品图");
+            recorded.Version="0.0";
+            Check(!author.MatchesWorkImage(fields["Icon"],recorded),"回放不能凭相同路径借用不同版本的创作卡图");
+            Check(fields["Icon"] == Image(first) && author.HasWorkshopImage(fields["Icon"]) &&
+                !author.HasWorkshopImage("Raw:" + fields["Icon"]) && !author.HasWorkshopImage("Mods/AuraTools/" + fields["Icon"]) &&
+                !author.HasWorkshopImage("AuraWorkshop/" + first.Sha256 + ".jpg"),
+                "只有正式发布的投影图像可按原身份加载，拒绝路径替换");
             Check(fields["Tag"] == "Burnout,Retain," && fields["Note"] == "原生标签" &&
                 new[] { "UseScript", "DrawScript", "DropScript" }.All(key => fields[key].Length > 0),
                 "原生卡表获得三个脚本、焚毁、保留和作者备注");
@@ -77,16 +89,20 @@ internal static class WorkshopChecks
             draft.Content.Edges.Clear();
             Preview(author.Api, draft);
             draft.Content.Name = "三次触发第二版";
+            draft.Content.Art!.Frames[0].Rgba[0] = 190;
             var next = Take(author.Api.SaveDraft(draft));
             var conflict = author.Api.SaveDraft(draft);
             Check(!conflict.IsSuccess && Take(author.Api.OpenDraft(WorkKind.Card, "alpha")).Content.Name == next.Content.Name,
                 "过期修订写入失败且保留新稿");
             var tx = Take(author.Operations.BeginOperation(new OperationRequest(author.Runtime, "stage", author.Author, "Publish"))).Transaction!;
             var staged = Take(author.Api.PublishDraft(tx, next, Second));
+            Check(!author.HasWorkshopImage(Image(staged)), "暂存作品没有发放可见卡图");
             Take(author.Operations.Cancel(tx, CancelReason.PrerequisiteLost));
             Check(!author.Api.ReadRelease(staged).IsSuccess && Take(author.Api.ListAvailable(WorkKind.Card)).Single().Equals(first),
                 "撤回暂存发布后仍只有旧版可见");
             second = Take(author.Api.PublishDraft(next, Second)).Reference;
+            Check(author.HasWorkshopImage(Image(first)) && author.HasWorkshopImage(Image(second)) && Image(first) != Image(second),
+                "切换版本保留历史实牌与当前实牌的独立图像");
             Check(Take(author.Api.ListAvailable(WorkKind.Card)).Single().Equals(second) &&
                 Take(author.Api.ReadRelease(first)).Content.Name == "三次触发", "目录切到新版，旧引用仍解析原件");
             selected = Take(author.Exchange.InspectWorkFile(File.ReadAllBytes(Take(author.Exchange.ExportDraft(next)))));
@@ -103,14 +119,18 @@ internal static class WorkshopChecks
             CheckBlueprintBranches(author.Api);
             CheckEmoji(author);
         }
-        using (var owner = new WorkshopContext(root))
+        var owner = new WorkshopContext(root);
+        using (owner)
         {
+            Check(owner.HasWorkshopImage(Image(first)) && owner.HasWorkshopImage(Image(second)),
+                "重新打开时历史卡图与当前卡图均可按原件回放");
             Check(Take(owner.Api.ReadRelease(first)).Content.Name == "三次触发" &&
                 Take(owner.Api.ReadRelease(second)).Content.Blueprint != null &&
                 Take(owner.Api.ListAvailable(WorkKind.Card)).Single().Equals(second), "重开保留历史原件和当前蓝图版本");
             var editor = Take(owner.History.ResumeLastEditor(WorkKind.Card))!;
             Check(editor.SavedChanged && !owner.History.SaveEditor(editor, editor.View).IsSuccess, "独立写入的新稿与旧工作区相互保护");
         }
+        Check(!owner.HasWorkshopImage(Image(first)) && !owner.HasWorkshopImage(Image(second)), "结束时释放整批作品图像索引");
         using var other = new WorkshopContext(root, "B");
         Check(!other.Exchange.ImportWork(selected, 0, "copied").IsSuccess && Take(other.Api.ListDrafts(WorkKind.Card)).Count == 0 &&
             Take(other.Api.ListFavoriteEmojis()).Count == 0, "换档后文件选择、草稿和表情收藏按作者隔离");
@@ -262,6 +282,7 @@ internal static class WorkshopChecks
         art.Frames.Add(new PixelFrame { DurationMs = 300, Rgba = new byte[art.Width * art.Height * 4] });
         var saved = Take(context.Api.SaveDraft(draft));
         var emoji = Take(context.Api.PublishDraft(saved, First));
+        Check(!context.HasWorkshopImage("AuraWorkshop/" + emoji.Reference.Sha256 + ".png"), "表情原件不得冒用卡图身份");
         Take(context.Api.SetFavoriteEmoji(emoji.Reference, true));
         var exported = Take(context.Exchange.ExportDraft(saved));
         var selected = Take(context.Exchange.InspectWorkFile(File.ReadAllBytes(exported)));

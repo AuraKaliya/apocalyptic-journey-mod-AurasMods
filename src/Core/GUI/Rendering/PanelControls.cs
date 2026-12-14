@@ -204,7 +204,7 @@ internal sealed partial class UnityViewHost
             live.Widgets.TryGetValue(node.Key,out var current)&&current==widget;
         bool Load()
         {
-            var sprite=tree.Portraits.Borrow(poses[index++],resourceRevision(),log).FirstOrDefault();
+            var sprite=tree.Portraits.Borrow(appearances,poses[index++],resourceRevision(),log,still:true).FirstOrDefault();
             if(sprite!=null){image.sprite=sprite;image.enabled=true;return true;}
             if(index<poses.Count)return false;
             Text(obj,node.Text,theme,true);return true;

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Aura.Core.Api.Presentation;
+using Aura.Core.Presentation.Media;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -42,8 +43,7 @@ internal sealed class ArchivePage : MonoBehaviour
     private ArchiveQuery? query;
     private IReadOnlyList<ArchiveLine> filtered=Array.Empty<ArchiveLine>();
     private int filter,sort,page;
-    private Texture2D? pocketTexture;
-    private Sprite? pocket;
+    private ResourceLease<Sprite>? pocket;
 
     internal void Show(LibraryArchive definition,Func<string,byte[]> readImage,TMP_Text title,GameObject scroll,
         ArchiveRibbon entry,BookArtwork artwork,Action<string> write,Action finish)
@@ -120,12 +120,7 @@ internal sealed class ArchivePage : MonoBehaviour
         strip.Find("Heading").GetComponent<TMP_Text>().text=archive.StripTitle;
         try
         {
-            var bytes=readImage(archive.EmptySlotImage);
-            pocketTexture=new Texture2D(2,2,TextureFormat.RGBA32,false);
-            if(!pocketTexture.LoadImage(bytes,true))throw new InvalidOperationException("Invalid strip image");
-            pocketTexture.wrapMode=TextureWrapMode.Clamp;
-            pocket=Sprite.Create(pocketTexture,new Rect(0,0,pocketTexture.width,pocketTexture.height),
-                new Vector2(.5f,.5f),200,0,SpriteMeshType.FullRect);
+            pocket=art.EmptySlot(readImage(archive.EmptySlotImage));
         }
         catch(Exception ex) { Diag.For(log, "gui.library.strip-image-unavailable")?.Write(("id", archive.Id), ("reason", ex.GetBaseException())); }
         var occupants=new ArchiveLine?[SlotCount];
@@ -136,7 +131,7 @@ internal sealed class ArchivePage : MonoBehaviour
             var slot=strip.Find("Slot"+i);
             var row=occupants[i];
             var emptySlot=slot.Find("Empty").GetComponent<Image>();
-            emptySlot.sprite=row==null?pocket:null;
+            emptySlot.sprite=row==null?pocket?.Value:null;
             emptySlot.enabled=emptySlot.sprite!=null;
             var filled=slot.Find("Filled");
             filled.gameObject.SetActive(row!=null);
@@ -233,16 +228,21 @@ internal sealed class ArchivePage : MonoBehaviour
     {
         if(closed)return;
         closed=true;
-        if(UnityViewHost.SelectedObject is GameObject selected && selected.transform.IsChildOf(transform))
-            EventSystem.current?.SetSelectedGameObject(null);
-        if(heading!=null && heading.text==archive.Title)heading.text=nativeHeading;
-        if(dialogue!=null && restoreDialogue)dialogue.SetActive(true);
-        if(ribbon!=null)ribbon.SetText(archive.Title);
-        onClose?.Invoke();
-        if(gameObject.activeInHierarchy)gameObject.SetActive(false);
-        if(pocket!=null)Destroy(pocket);
-        if(pocketTexture!=null)Destroy(pocketTexture);
-        art?.Dispose();
-        Destroy(gameObject);
+        try
+        {
+            if(UnityViewHost.SelectedObject is GameObject selected && selected.transform.IsChildOf(transform))
+                EventSystem.current?.SetSelectedGameObject(null);
+            if(heading!=null && heading.text==archive.Title)heading.text=nativeHeading;
+            if(dialogue!=null && restoreDialogue)dialogue.SetActive(true);
+            if(ribbon!=null)ribbon.SetText(archive.Title);
+            onClose?.Invoke();
+            if(gameObject.activeInHierarchy)gameObject.SetActive(false);
+        }
+        finally
+        {
+            pocket?.Dispose();pocket=null;
+            art?.Dispose();
+            Destroy(gameObject);
+        }
     }
 }

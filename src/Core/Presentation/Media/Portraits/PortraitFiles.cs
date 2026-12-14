@@ -92,11 +92,14 @@ internal sealed partial class MediaService
         private readonly Exception? unavailable;
         internal readonly PortraitLayout Layout;
         internal readonly byte[] Poster;
+        internal readonly MediaResourcePool Resources;
+        internal readonly Dictionary<string,string> Digests = new(StringComparer.Ordinal);
         internal bool Animated { get; }
         internal const string ModelPath = "Portrait/Model.model3.json";
 
-        internal PortraitFiles(ResourceCatalog catalog, CareerPortraitDefinition spec, Action<Exception> warn)
+        internal PortraitFiles(ResourceCatalog catalog, MediaResourcePool resources, CareerPortraitDefinition spec, Action<Exception> warn)
         {
+            Resources=resources;
             var source = SourceFor(catalog, spec);
             if (source == PortraitSource.Missing) throw new InvalidDataException("此职业的备战海报不可用。");
             Layout = new PortraitLayout();
@@ -125,7 +128,9 @@ internal sealed partial class MediaService
                 if (!reference.Id.Provider.Equals(spec.Model.Id.Provider) || !name.StartsWith(prefix, StringComparison.Ordinal)
                     || name.Contains("..") || name.Contains('\\') || file.Item.Descriptor.Dependencies.Count != 0)
                     throw new InvalidDataException("立绘依赖应在模型目录内并直接登记。");
-                files.Add("Portrait/" + name.Substring(prefix.Length), file.Read);
+                string key="Portrait/" + name.Substring(prefix.Length);
+                files.Add(key, file.Read);
+                Digests.Add(key,reference.Sha256);
             }
         }
 
@@ -148,5 +153,5 @@ internal sealed partial class MediaService
     }
 
     internal PortraitFiles LoadPortrait(CareerPortraitDefinition spec, Action<Exception> warn)
-        => new PortraitFiles(content.ResourceStore, spec, warn);
+        => new PortraitFiles(content.ResourceStore, Resources, spec, warn);
 }

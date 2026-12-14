@@ -17,6 +17,10 @@ $one=Select-TestCases $cases -Paths 'src/Mods/Terrias/Roles/WunaSolar.cs' -ByCha
 Assert-Runner ($one.Selected.Count -eq 1 -and $one.Selected[0].Name -eq 'wuna') 'A single role leaked to unrelated tests'
 $api=Select-TestCases $cases -Paths 'src/Core/Public/Combat/Careers/CareerRules.cs' -ByChange
 Assert-Runner ($api.Selected.Name -contains 'wuna' -and $api.Selected.Name -contains 'projection' -and $api.Selected.Name -notcontains 'shop') 'Career consumer selection'
+$media=Select-TestCases $cases -Paths 'src/Core/Presentation/Media/Resources/MediaFile.cs' -ByChange
+Assert-Runner ($media.Selected.Name -contains 'unity-resources' -and $media.Selected.Name -contains 'resource-lifetime') 'Resource lifetime must include the Editor probe in the plan'
+$media=Select-TestCases $cases -Names 'unity-resources'
+Assert-Runner ((Get-ProductionTargets @() $media.Selected) -contains 'src/Core/Aura.Core.csproj') 'The Editor probe must test the current Core build'
 $common=Select-TestCases $cases -Paths 'src/resource/UnityProject/Assets/Editor/GUI/PresetGuide.cs' -ByChange
 Assert-Runner ($common.Selected.Name -contains 'components' -and $common.Selected.Name -contains 'unity-components' -and
     $common.Selected.Name -notcontains 'unity') 'Component changes must select the correct Editor suite'

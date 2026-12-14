@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using Aura.Core.Api.Adventure.Modes;
 using Aura.Core.Api.Operations;
+using Aura.Core.Presentation.Media;
 using Aura.Foundation.Storage;
 using Data.Save;
 using HarmonyLib;
@@ -35,6 +36,12 @@ namespace Aura.Core.Adventure.Modes
             internal ChapterView(AdventureModeService.ModeLifetime life,MapManager map,MapTree tree){Life=life;Map=map;Tree=tree;}
         }
         private readonly ConditionalWeakTable<MapSelectUI,ChapterView> chapterViews=new ConditionalWeakTable<MapSelectUI,ChapterView>();
+        private readonly HashSet<ChapterCard> chapterArt=new();
+        private void ReleaseChapterArt()
+        {
+            foreach(var card in chapterArt.ToArray())if(card!=null)card.Retire();
+            chapterArt.Clear();
+        }
         private void AttachChapters()
         {
             void Hook(Type type,string method,string handler,bool after=false)
@@ -154,7 +161,7 @@ namespace Aura.Core.Adventure.Modes
             {
                 var node=nodes[p.Key];if(node==null)continue;
                 bool matched=Matches(node,p.Value.Slot);
-                SetNode(host!,node,p.Value.Slot,p.Value.Row);FixedVisual(__instance,p.Value.Slot,node,matched);
+                SetNode(host!,node,p.Value.Slot,p.Value.Row);host!.FixedVisual(__instance,p.Value.Slot,node,matched);
             }
         }
         private static void ShowChapter(MapSelectUI __instance)
@@ -170,12 +177,12 @@ namespace Aura.Core.Adventure.Modes
                 if(grid==null||grid.childCount<=slot.Position)continue;
                 var visible=grid.GetChild(slot.Position).Find("Content")?.GetComponentsInChildren<MapItem>()
                     .LastOrDefault(i=>i!=null&&i.gameObject.activeSelf&&Matches(i.node,slot));
-                if(visible!=null)FixedVisual(__instance,slot,visible.node,true);
+                if(visible!=null)host.FixedVisual(__instance,slot,visible.node,true);
             }
         }
         private static bool Matches(MapTree.Node? node,FixedRouteNode slot)=>node?.data!=null&&
             node.data.TryGetValue("Id",out var id)&&id==slot.Map&&node.data.TryGetValue("NodeId",out var target)&&target==slot.Content;
-        private static void FixedVisual(MapSelectUI ui,FixedRouteNode slot,MapTree.Node node,bool reuseNative)
+        private void FixedVisual(MapSelectUI ui,FixedRouteNode slot,MapTree.Node node,bool reuseNative)
         {
             int position=slot.Position;
             var grid=ui.transform.Find("Map/NodeContent");
@@ -183,26 +190,29 @@ namespace Aura.Core.Adventure.Modes
             var cell=grid.GetChild(position);var content=cell.Find("Content");if(content==null)return;
             string kind=node.data["Type"]+"Prefab",id=node.data["Id"]+"/"+node.data["NodeId"]+"/"+slot.MapArt;
             var blank=content.Find("Null");
-            var same=content.GetComponentsInChildren<ChapterCard>(true).FirstOrDefault(b=>b.gameObject.activeSelf&&b.Source==id);
             var prefab=ui.transform.Find("MapSelect/"+kind);if(prefab==null)return;
-            if(same==null)
+            // ShowMap schedules the previous objects for destruction before adding the current row.
+            // Match the newest live MapItem, not the old marker that still exists until end of frame.
+            var candidates=content.GetComponentsInChildren<MapItem>(true)
+                .Where(i=>blank==null||i.transform!=blank&&!i.transform.IsChildOf(blank)).ToArray();
+            var reusable=reuseNative?candidates.LastOrDefault(i=>i.gameObject.activeSelf&&i.name.StartsWith(kind,StringComparison.Ordinal)&&Matches(i.node,slot)):null;
+            var same=reusable!=null?reusable.GetComponent<ChapterCard>():null;
+            if(same==null||same.Source!=id)
             {
-                var candidates=content.GetComponentsInChildren<MapItem>(true)
-                    .Where(i=>blank==null||i.transform!=blank&&!i.transform.IsChildOf(blank)).ToArray();
-                var reusable=reuseNative?candidates.LastOrDefault(i=>i.gameObject.activeSelf&&i.name.StartsWith(kind,StringComparison.Ordinal)&&Matches(i.node,slot)):null;
                 foreach(var prior in candidates)if(!ReferenceEquals(prior,reusable))
-                {prior.gameObject.SetActive(false);UnityEngine.Object.Destroy(prior.gameObject);}
-                var obj=reusable!=null?reusable.gameObject:UnityEngine.Object.Instantiate(prefab.gameObject,content);obj.name=kind;
+                {
+                    prior.GetComponent<ChapterCard>()?.Retire();
+                    prior.gameObject.SetActive(false);UnityEngine.Object.Destroy(prior.gameObject);
+                }
+                var obj=reusable!=null?reusable.gameObject:UnityEngine.Object.Instantiate(prefab.gameObject,content);
                 obj.transform.localScale=Vector3.one;obj.SetActive(true);
                 if(reusable==null){var item=obj.GetComponent<MapItem>()??obj.AddComponent<MapItem>();item.Init(node);}
+                // ShowMap and SpecialShow assume an exact Start/EventPrefab always has a matching
+                // End/FightPrefab. A fixed route may have two events. Use the normal MapItem cleanup.
+                obj.name=kind+"(AuraChapter)";
                 if(obj.GetComponent<ObjectGroup>() is ObjectGroup input)input.blocksRaycasts=false;
-                if(slot.MapArt!=null&&ResourceLoader.Load<Texture2D>(slot.MapArt,false) is Texture2D art&&
-                    obj.transform.Find("Front/background")?.GetComponent<Renderer>() is Renderer surface)
-                {
-                    var block=new MaterialPropertyBlock();surface.GetPropertyBlock(block);block.SetTexture("_MainTex",art);surface.SetPropertyBlock(block);
-                    obj.transform.Find("Front/icon")?.gameObject.SetActive(false);
-                }
-                same=obj.AddComponent<ChapterCard>();same.Source=id;
+                same=obj.GetComponent<ChapterCard>()??obj.AddComponent<ChapterCard>();
+                same.Bind(id,slot.MapArt,World.RouteMedia,World.Log,chapterArt);
             }
             // SetNodes reads the displayed control. Keep the correct saved node and its cursor after native view reconstruction.
             var card=same.GetComponent<MapItem>();if(card!=null)card.node=node;
@@ -256,5 +266,63 @@ namespace Aura.Core.Adventure.Modes
             __instance.ShowMapSelect();return false;
         }
     }
-    internal sealed class ChapterCard:MonoBehaviour { internal string Source=""; }
+    internal sealed class ChapterCard:MonoBehaviour
+    {
+        internal string Source {get;private set;}="";
+        private ResourceLease<Sprite>? image;
+        private Renderer? surface;
+        private GameObject? hidden;
+        private MaterialPropertyBlock? before;
+        private Texture? applied;
+        private HashSet<ChapterCard>? mounted;
+        private Action<string>? log;
+
+        internal void Bind(string id,string? path,MediaService? media,Action<string> write,HashSet<ChapterCard> cards)
+        {
+            Retire();
+            Source=id;
+            if(path==null||media==null||transform.Find("Front/background")?.GetComponent<Renderer>() is not Renderer renderer)return;
+            log=write;
+            try
+            {
+                image=media.Resources.TableSprite(path);
+                applied=image.Value.texture;
+                surface=renderer;
+                before=new MaterialPropertyBlock();surface.GetPropertyBlock(before);
+                var block=new MaterialPropertyBlock();surface.GetPropertyBlock(block);
+                block.SetTexture("_MainTex",applied);surface.SetPropertyBlock(block);
+                if(transform.Find("Front/icon") is Transform icon&&icon.gameObject.activeSelf)
+                {hidden=icon.gameObject;hidden.SetActive(false);}
+                mounted=cards;cards.Add(this);
+            }
+            catch(Exception error)
+            {
+                Retire();
+                Diag.For(write,"mode.chapter-art-unavailable")?.Write(("node",id),("reason",error.GetBaseException()));
+            }
+        }
+
+        internal void Retire()
+        {
+            mounted?.Remove(this);mounted=null;
+            var held=image;image=null;
+            try
+            {
+                if(surface!=null&&before!=null)
+                {
+                    var current=new MaterialPropertyBlock();surface.GetPropertyBlock(current);
+                    if(current.GetTexture("_MainTex")==applied)surface.SetPropertyBlock(before.isEmpty?null:before);
+                }
+                if(hidden!=null&&!hidden.activeSelf)hidden.SetActive(true);
+            }
+            catch(Exception error)
+            {if(log!=null)Diag.For(log,"mode.chapter-art-restore-failed")?.Write(("node",Source),("reason",error.GetBaseException()));}
+            finally
+            {
+                Source="";surface=null;before=null;applied=null;hidden=null;log=null;
+                held?.Dispose();
+            }
+        }
+        private void OnDestroy()=>Retire();
+    }
 }

@@ -18,7 +18,7 @@ namespace Aura.Core.Presentation.Media;
 /// <summary>One isolated camera and one Cubism model. All methods run on the Unity thread.</summary>
 internal sealed class PortraitModel : IDisposable
 {
-    private readonly Dictionary<string, Texture2D> textures = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ResourceLease<Texture2D>> textures = new(StringComparer.Ordinal);
     private readonly Dictionary<MeshRenderer, Material> sharedMaterials = new();
     private readonly HashSet<Material> instances = new();
     private CubismModel? model;
@@ -35,7 +35,8 @@ internal sealed class PortraitModel : IDisposable
     internal RenderTexture Surface { get; private set; } = null!;
     internal bool Ready => rendered >= 2;
 
-    internal IEnumerator<int> Open(Dictionary<string, byte[]> files, CareerPortraitDefinition spec, PortraitFrame framing)
+    internal IEnumerator<int> Open(Dictionary<string, byte[]> files, CareerPortraitDefinition spec, PortraitFrame framing,
+        MediaResourcePool resources,IReadOnlyDictionary<string,string> atlasDigests)
     {
         frame = framing;
         int width = frame.CanvasWidth, height = frame.CanvasHeight;
@@ -45,11 +46,11 @@ internal sealed class PortraitModel : IDisposable
             if (type == typeof(byte[])) return bytes;
             if (type == typeof(string)) return AtomicFileStore.ReadUtf8(bytes);
             if (type != typeof(Texture2D)) throw new InvalidDataException("不支持的立绘文件类型 " + type);
-            if (textures.TryGetValue(path, out var loaded)) return loaded;
-            var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            if (textures.TryGetValue(path, out var loaded)) return loaded.Value;
+            if (!atlasDigests.TryGetValue(path,out var digest)) throw new InvalidDataException("立绘图集缺少登记 " + path);
+            var texture=resources.VerifiedTexture(digest,bytes);
             textures.Add(path, texture);
-            if (!texture.LoadImage(bytes, true)) throw new InvalidDataException("立绘图集解码失败 " + path);
-            return texture;
+            return texture.Value;
         }
 
         var description = CubismModel3Json.LoadAtPath(MediaService.PortraitFiles.ModelPath, Resolve);
@@ -293,7 +294,7 @@ internal sealed class PortraitModel : IDisposable
         if (Surface != null) { Surface.Release(); Object.Destroy(Surface); }
         foreach (var instance in instances) Object.Destroy(instance);
         instances.Clear();
-        foreach (var texture in textures.Values) Object.Destroy(texture);
+        foreach (var texture in textures.Values) texture.Dispose();
         textures.Clear();
     }
 }

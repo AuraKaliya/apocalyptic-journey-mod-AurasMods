@@ -133,6 +133,7 @@ namespace Aura.Core.Adventure.Modes
         internal void ReleaseSelection(){CancelReady();preparingOrdinaryRole=null;priorBlessings=null;readyOrders.Clear();needsSelection=true;creatingSlot=null;opening=null;nativeOpening=null;collectingForLaunch=false;restored.Clear();freshlyCreated.Clear();ReleaseDispatcher();}
         internal void ReleaseDispatcher()
         {
+            ReleaseChapterArt();
             UnbindCardCollections();EndCardCracks();confirmedCards.Clear();cacheEvidence.Clear();receivedCardReceipt=null;
             ClearExpedition();
             ReleaseEncounterListeners();

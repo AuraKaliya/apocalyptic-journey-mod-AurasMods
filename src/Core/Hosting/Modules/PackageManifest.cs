@@ -26,6 +26,23 @@ namespace Aura.Core.Hosting.Modules
             Digest = digest;
         }
 
+        internal byte[] ReadVerified()
+        {
+            using var input=File.OpenRead(FullPath);
+            if(input.Length!=Size||Size>int.MaxValue)
+                throw new InvalidDataException("Published file size differs: "+FullPath);
+            var bytes=new byte[(int)Size];
+            for(int offset=0;offset<bytes.Length;)
+            {
+                int count=input.Read(bytes,offset,bytes.Length-offset);
+                if(count==0)throw new EndOfStreamException(FullPath);
+                offset+=count;
+            }
+            using var stream=new MemoryStream(bytes,false);
+            Verify(stream);
+            return bytes;
+        }
+
         internal void Verify(Stream contents)
         {
             if (contents.Length != Size || !string.Equals(FileFingerprint.Sha256(contents), Digest, StringComparison.OrdinalIgnoreCase))

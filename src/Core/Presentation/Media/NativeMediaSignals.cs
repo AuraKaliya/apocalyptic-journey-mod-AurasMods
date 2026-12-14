@@ -25,6 +25,7 @@ namespace Aura.Core.Presentation.Media
         {
             internal string Subject="",Lease="";internal ScopeRef Scope;internal PresentationSlot Slot;internal (int,PresentationSlot) Key;
             internal Transform Node=null!;internal AnimatorRole? Role;internal DataConfig Definition=null!;internal Action? Restore;
+            internal Sprite? OriginalCardIcon,AppliedCardIcon;
             internal List<Sprite>? LastIdle;
             internal bool CareerDetail;
             internal PortraitView? Portrait;
@@ -233,7 +234,13 @@ namespace Aura.Core.Presentation.Media
             var found=media.PersonalAssets(scope,PresentationSlot.Voice,subject);
             if(voices.TryGetValue(subject,out var old))
             {
-                if(found.Select(x=>x.Identity).SequenceEqual(old.Assets.Select(x=>x.Identity)))return old.Assets;
+                if(found.Select(x=>x.Identity).SequenceEqual(old.Assets.Select(x=>x.Identity)))
+                {
+                    // Retry a missed voice only on a new speech request or an explicit refresh.
+                    foreach(var asset in old.Assets)
+                        if(!player.Holds(asset,old.Lease))player.Probe(asset,old.Lease,_=>{});
+                    return old.Assets;
+                }
                 player.Stop(old.Lease);voices.Remove(subject);
             }
             if(found.Length==0)return found;
@@ -279,8 +286,9 @@ namespace Aura.Core.Presentation.Media
         {
             var lease=b.Lease;b.Lease="";
             var reset=b.Restore;b.Restore=null;b.Portrait=null;
-            if(restore)reset?.Invoke();
-            if(lease.Length>0)player.Stop(lease);
+            b.OriginalCardIcon=b.AppliedCardIcon=null;
+            try {if(restore)reset?.Invoke();}
+            finally {if(lease.Length>0)player.Stop(lease);}
         }
         private void Apply(Binding b)
         {
@@ -358,7 +366,9 @@ namespace Aura.Core.Presentation.Media
                     if(b.Node.parent.Find("background")?.GetComponent<MeshRenderer>()!=null){image=null;renderer=null;}else{mesh=null;renderer=null;}
                 }
                 Action? visual=null;
-                if(image!=null){var original=image.sprite;var originalSize=image.rectTransform.sizeDelta;image.sprite=sprite;
+                if(image!=null){var original=image.sprite;var originalSize=image.rectTransform.sizeDelta;
+                    if(b.Slot==PresentationSlot.CardArtwork){b.OriginalCardIcon=original;b.AppliedCardIcon=sprite;}
+                    image.sprite=sprite;
                     bool portrait=b.Slot==PresentationSlot.RoleSkin&&b.Role==null;
                     if(portrait)image.SetNativeSize();var appliedSize=image.rectTransform.sizeDelta;
                     visual=()=>{if(image==null)return;if(image.sprite==sprite)image.sprite=original;
@@ -471,9 +481,11 @@ namespace Aura.Core.Presentation.Media
             cardPayments.OriginalVisualCommitted-=HearOrbitPayment;cardPayments.NativeActionCommitted-=HearOriginalPayment;cardPayments.RecordPayment-=HearHostPayment;cardPayments.PublicPaymentsReceived-=HearPublicPayments;
             if(ReferenceEquals(current,this)){Aura.Core.Hosting.FrameWork.Cancel(DiscoveryJob);current=null;patches.UnpatchAll(HookId);}
             player.MaterialPreview=null;
-            RestoreSeals();ReleaseModeCovers();ReleaseScenery(null);ReleaseIcons(null);ReleaseBattleSkins(null);ReleaseOrbits(null);DetachNotation();effectBundles.Dispose();
+            RestoreSeals();ReleaseModeCovers();ReleaseScenery(null);ReleaseIcons(null);ReleaseBattleSkins(null);ReleaseOrbits(null);DetachNotation();
             scopes.Changed-=Changed;events.PresentedChoice-=Event;careers.ConfirmedMediaSkill-=ConfirmedSkill;effects.RecordOutcome-=ObserveEffect;changed?.Dispose();
             foreach(var b in bound.Values.ToArray())Release(b,true);
+            foreach(var use in previewMaterials.ToArray())ReleaseCardMaterial(use);
+            effectBundles.Dispose();
             portraitCache.Dispose();
             foreach(var held in speaking.ToArray())EndVoice(held.Key,held.Value,true);
             foreach(var voice in voices.Values)player.Stop(voice.Lease);voices.Clear();

@@ -4,6 +4,7 @@ using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using Aura.Core.Api.Records;
+using Aura.Core.Presentation.Media;
 using HarmonyLib;
 using UnityEngine;
 
@@ -77,7 +78,7 @@ namespace Aura.Core.Records
         private static void EffectPath(string __0,out Context __state)=>Push(string.IsNullOrEmpty(__0)?null:__0.StartsWith("Sounds/",StringComparison.Ordinal)?__0:"Sounds/"+__0,null,out __state);
         private static void EffectClip(AudioClip __0,out Context __state)=>Push(context?.Path,__0,out __state);
         private static void VocalPath(string __1,out Context __state)=>Push(__1,null,out __state);
-        private static void MusicPath(string __0,out Context __state)=>Push("Configs/Musics/"+__0,null,out __state);
+        private static void MusicPath(string __0,out Context __state)=>Push(NativeMediaSource.MusicPath(__0),null,out __state);
         private static void Pop(Context? __state){if(__state!=null&&ReferenceEquals(context,__state))context=__state.Before;}
         private static void EffectSource(AudioSource __result){if(context?.Clip!=null)context.Source=__result;}
         private static void EffectPlayed(AudioManager __instance,Context __state)=>current?.Observe(()=>
@@ -97,8 +98,8 @@ namespace Aura.Core.Records
         });
         private static void MusicList(List<AudioClip> __0)=>current?.Observe(()=>
         {
-            var world=current!;string? key=NativeRecordedAudio.Canonical(context?.Path);
-            if(key==null||__0==null||ResourceLoader.Load<BGMList>(key)?.list is not List<AudioClip> source||!ReferenceEquals(source,__0))return;
+            var world=current!;string? key=context?.Path;
+            if(key==null||__0==null||NativeMediaSource.MusicList(key) is not {} source||!ReferenceEquals(source,__0))return;
             for(int i=0;i<source.Count;i++)
             {
                 var clip=source[i];if(clip!=null&&!world.clips.TryGetValue(clip,out _))

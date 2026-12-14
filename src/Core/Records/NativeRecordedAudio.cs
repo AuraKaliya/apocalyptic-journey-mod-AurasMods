@@ -1,13 +1,9 @@
 using System;
-using System.IO;
-using System.Linq;
-using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
-using System.Text;
 using Aura.Core.Api.Operations;
 using Aura.Core.Api.Records;
-using HarmonyLib;
+using Aura.Core.Presentation.Media;
 using UnityEngine;
 
 namespace Aura.Core.Records
@@ -18,17 +14,6 @@ namespace Aura.Core.Records
         private const int MaximumSamples=524288;
         private sealed class Fingerprint {internal string? Hash;}
         private static readonly ConditionalWeakTable<AudioClip,Fingerprint> digests=new ConditionalWeakTable<AudioClip,Fingerprint>();
-        private static readonly MethodInfo? redirected=AccessTools.Method(typeof(ResourceLoader),"GetRedirectedPath",new[]{typeof(string)});
-
-        // Save only logical game resource keys. Raw files, user paths and redirected MOD paths do not identify a static game build.
-        internal static string? Canonical(string? path)
-        {
-            if(string.IsNullOrWhiteSpace(path)||path.Length>400||path.IndexOfAny(new[]{'\\',':','\0'})>=0||Path.IsPathRooted(path)||
-                path.Split('/').Any(p=>p.Length==0||p=="."||p==".."||p.Any(char.IsControl)))return null;
-            if(redirected?.Invoke(null,new object[]{path}) is not string resolved)return null;
-            if(resolved!=path||resolved.StartsWith("Mods/",StringComparison.OrdinalIgnoreCase)||Path.HasExtension(resolved))return null;
-            return path;
-        }
         private static string? FingerprintOf(AudioClip clip)
         {
             if(digests.TryGetValue(clip,out var existing))return existing.Hash;
@@ -45,20 +30,21 @@ namespace Aura.Core.Records
         }
         private static AudioClip? Find(string resolver,string key,int index)
         {
-            if(Canonical(key)!=key)return null;
-            if(resolver==ClipResolver)return ResourceLoader.Load<AudioClip>(key);
-            if(resolver!=ListResolver||index<0)return null;
-            var list=ResourceLoader.Load<BGMList>(key)?.list;
-            return list!=null&&index<list.Count?list[index]:null;
+            if(string.IsNullOrEmpty(key)||key.Length>400)return null;
+            return resolver switch
+            {
+                ClipResolver=>NativeMediaSource.Clip(key),
+                ListResolver=>NativeMediaSource.MusicClip(key,index),
+                _=>null
+            };
         }
         internal static RecordedMediaCue Describe(AudioClip clip,string? resolver,string? path,int index,string build)
         {
             var cue=new RecordedMediaCue{Version=build,ClipIndex=index,Samples=clip.samples,Channels=clip.channels,Frequency=clip.frequency,
                 DurationSeconds=clip.frequency>0?(double)clip.samples/clip.frequency:0};
-            string? key=Canonical(path);
-            if(key==null||resolver==null||!ReferenceEquals(Find(resolver,key,index),clip))
+            if(path==null||resolver==null||!ReferenceEquals(Find(resolver,path,index),clip))
             {cue.Reason="当前音频实例没有可按游戏构建复核的原生资源键。";return cue;}
-            cue.Resolver=resolver;cue.ResourceKey=key;cue.Sha256=FingerprintOf(clip);cue.DigestKind=cue.Sha256==null?null:PcmDigest;
+            cue.Resolver=resolver;cue.ResourceKey=path;cue.Sha256=FingerprintOf(clip);cue.DigestKind=cue.Sha256==null?null:PcmDigest;
             cue.Resolvable=build.Length>0&&cue.Samples>0&&cue.Channels>0&&cue.Frequency>0;
             if(!cue.Resolvable)cue.Reason="音频缺少原构建或采样格式。";
             return cue;

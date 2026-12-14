@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Aura.Core.Api.Shop;
+using Aura.Core.Presentation.Media;
 using Data.Save;
 using HarmonyLib;
 using Witch;
@@ -16,13 +17,14 @@ internal sealed class NativeMarketRoute : IDisposable
     private readonly Harmony patches=new Harmony(PatchId);
     private static PersonalMarketService? service;
     private static UnityEngine.Texture2D? nativeTexture;
-    private static string visualId="";
+    private static string visualId="",visualKey="";
     private static string? Picture()
     {
-        if(nativeTexture!=null)return visualId;
+        if(nativeTexture!=null&&NativeMediaSource.Canonical(visualKey))return visualId;
         foreach(var art in new[]{("shop","旅行商人"),("tree","天界赐福"),("ench","血脉铭刻"),("Breaks","建筑  一息安隅")})
         {
-            nativeTexture=ResourceLoader.Load<UnityEngine.Texture2D>("Icon/Map/"+art.Item2);
+            visualKey="Icon/Map/"+art.Item2;
+            nativeTexture=NativeMediaSource.Texture(visualKey);
             if(nativeTexture!=null){visualId=art.Item1;return visualId;}
         }
         return null;
@@ -127,5 +129,5 @@ internal sealed class NativeMarketRoute : IDisposable
     private static bool CheckRole(RoleTable __0)=>service?.AcceptRole(__0,uploader)!=false;
     private static bool CheckLocalSale(RoleTable __0)=>__0==null||service?.AcceptLocalSaleRole(__0)!=false;
     private static bool AllowReturn()=>service?.Waiting!=true;
-    public void Dispose(){patches.UnpatchAll(PatchId);service=null;nativeTexture=null;visualId="";}
+    public void Dispose(){patches.UnpatchAll(PatchId);service=null;nativeTexture=null;visualId=visualKey="";}
 }

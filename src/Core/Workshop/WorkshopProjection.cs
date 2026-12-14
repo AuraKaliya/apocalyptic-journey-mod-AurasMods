@@ -7,6 +7,7 @@ using Aura.Core.Api.Content;
 using Aura.Core.Api.Operations;
 using Aura.Core.Api.Workshop;
 using Aura.Core.Content.Resources;
+using Aura.Core.Presentation.Media;
 using Aura.Foundation.Storage;
 using Newtonsoft.Json;
 using UnityEngine;
@@ -179,7 +180,7 @@ namespace Aura.Core.Workshop
         {
             var value = publication.Release;
             if (catalog.NativeGame && value.Kind == WorkKind.Card && value.Content.Art == null &&
-                ResourceLoader.Load<Sprite>(value.Content.GameIcon) == null)
+                NativeMediaSource.Sprite(value.Content.GameIcon) == null)
                 return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable, "游戏未找到卡图 " + value.Content.GameIcon);
             return Result<Unit>.Success(Unit.Value);
         }
@@ -189,10 +190,8 @@ namespace Aura.Core.Workshop
             if (publication.Release.Kind != WorkKind.Card) return Result<Unit>.Success(Unit.Value);
             var valid = ValidateGameIcon(publication);
             if (!valid.IsSuccess) return valid;
-            string icon = publication.Release.Content.GameIcon;
             if (publication.Release.Content.Art is PixelArt art)
             {
-                icon = "AuraWorkshop/" + publication.Item.Identity.Sha256 + ".png";
                 if (catalog.NativeGame)
                 {
                     try
@@ -204,13 +203,13 @@ namespace Aura.Core.Workshop
                             try { AtomicFileStore.Write(image, texture.EncodeToPNG()); }
                             finally { UnityEngine.Object.Destroy(texture); }
                         }
-                        ResourceLoader.RedirectPath(icon, "Raw:" + image);
+                        ResourceLoader.RedirectPath(WorkFormat.CardIcon(publication.Release), "Raw:" + image);
                     }
                     catch (Exception ex) when (Recoverable(ex))
                     { return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable, "卡图无法载入 " + ex.GetBaseException().Message); }
                 }
             }
-            var ready = catalog.ProjectCard(publication.Release, publication.Program, icon, current);
+            var ready = catalog.ProjectCard(publication, current);
             if (ready.IsSuccess)
             {
                 projected.Add(publication.Item.Identity);

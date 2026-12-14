@@ -52,6 +52,7 @@ internal static class EventCatalog
         Define("Core.Adventure.Mode", LogCategory.Business, Severity.Info,
             "mode.settlement", "mode.start-committed");
         Define("Core.Adventure.Mode", LogCategory.Business, Severity.Warning,
+            "mode.chapter-art-unavailable", "mode.chapter-art-restore-failed",
             "mode.encounter-card-unverified", "mode.ending-unverified", "mode.enemy-health-unavailable",
             "mode.expedition-buff-unavailable", "mode.expedition-map-unavailable",
             "mode.expedition-program-unavailable", "mode.expedition-reinforcement-unavailable",
@@ -165,7 +166,7 @@ internal static class EventCatalog
             "companion.entry-card-unavailable", "companion.entry-unavailable", "companion.entry-unconfirmed",
             "companion.growth-record-unavailable", "companion.growth-unavailable",
             "companion.intent-candidate-unavailable", "companion.intent-deck-unavailable",
-            "companion.intent-source-unavailable", "companion.intent-unavailable",
+            "companion.intent-icon-unavailable", "companion.intent-source-unavailable", "companion.intent-unavailable",
             "companion.passive-source-unavailable", "companion.role-card-unavailable", "companion.role-card-unverified",
             "companion.role-completion-unconfirmed", "companion.role-turn-unverified",
             "companion.training-contact-lost", "companion.training-observation-unavailable",
@@ -204,11 +205,11 @@ internal static class EventCatalog
         Define("Core.Content", LogCategory.Registration, Severity.Error,
             "content.observer-failed");
         Define("Core.Content", LogCategory.Registration, Severity.Warning,
-            "content.origin-unavailable", "content.view-unavailable");
+            "content.card-icon-unavailable", "content.origin-unavailable", "content.view-unavailable");
         Define("Core.Content.Resource", LogCategory.Resource, Severity.Debug,
             "resource.published", "resource.removed");
         Define("Core.Content.Resource", LogCategory.Resource, Severity.Warning,
-            "resource.manifest-unreadable");
+            "resource.manifest-unreadable", "resource.release-failed");
         Define("Core.GUI", LogCategory.GUI, Severity.Debug,
             "gui.choice.cancelled", "gui.choice.completed", "gui.choice.requested", "gui.choice.status", "gui.cards.selection",
             "gui.library.action", "gui.library.attached", "gui.library.bound", "gui.library.closed", "gui.map.released", "gui.library.open",
@@ -221,7 +222,7 @@ internal static class EventCatalog
         Define("Core.GUI", LogCategory.GUI, Severity.Trace,
             "gui.map.binding", "gui.tree.updated", "gui.sprite.changed", "gui.sprite.loaded", "gui.view.rebuilt", "gui.view.refreshed");
         Define("Core.GUI", LogCategory.GUI, Severity.Warning,
-            "gui.entry.unavailable", "gui.template.unavailable", "gui.native.unavailable",
+            "gui.settings.icon-unavailable", "gui.market.art-unavailable", "gui.entry.unavailable", "gui.template.unavailable", "gui.native.unavailable",
             "gui.library.bundle-unavailable", "gui.library.detail-unavailable", "gui.library.icon-unavailable",
             "gui.library.portrait-unavailable", "gui.library.search-unavailable", "gui.library.sprite-unavailable",
             "gui.library.strip-image-unavailable", "gui.library.unavailable", "gui.view.refresh-loop");
@@ -288,7 +289,7 @@ internal static class EventCatalog
             "presentation.battle-opening-conflict", "presentation.battle-opening-unavailable",
             "presentation.card-material-preview-unavailable", "presentation.card-material-unavailable",
             "presentation.character-orbit-conflict", "presentation.character-orbit-unavailable",
-            "presentation.child-unavailable", "presentation.icon-original-unavailable", "presentation.icon-unavailable",
+            "presentation.decode-failed", "presentation.pose-unavailable", "presentation.child-unavailable", "presentation.icon-original-unavailable", "presentation.icon-unavailable",
             "presentation.notation-flight-ink-unavailable", "presentation.notation-glyph-unavailable",
             "presentation.notation-hud-ink-unavailable", "presentation.notation-icon-unavailable",
             "presentation.notation-shaders-unavailable", "presentation.notation-unavailable",

@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using Aura.Core.Api.Presentation;
 using Aura.Core.Api.GUI;
 using Aura.Core.GUI;
+using Aura.Core.Presentation.Media;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -16,26 +16,24 @@ namespace Aura.Core.Presentation;
 internal sealed partial class UnityViewHost
 {
     private Mounted? settingsDirectory,settingsDetail;
-    private readonly Dictionary<string,Sprite?> settingsIcons=new(StringComparer.Ordinal);
-    private Sprite? SettingsIcon(string name)
+    private readonly GuiResourceSet<Widget,Sprite> settingsIcons=new();
+    private ResourceLease<Sprite>? OpenSettingsIcon(string name)
     {
         if(name.Length==0)return null;
-        if(settingsIcons.TryGetValue(name,out var sprite))return sprite;
-        using var stream=typeof(UnityViewHost).Assembly.GetManifestResourceStream("Aura.Core.GUI.Icons."+name+".png");
-        if(stream==null)return null;
-        using var bytes=new MemoryStream();stream.CopyTo(bytes);
-        var texture=new Texture2D(2,2,TextureFormat.RGBA32,false);
-        if(texture.LoadImage(bytes.ToArray(),true))
-            sprite=Sprite.Create(texture,new Rect(0,0,texture.width,texture.height),new Vector2(.5f,.5f),100,0,SpriteMeshType.FullRect);
-        else Destroy(texture);
-        settingsIcons[name]=sprite;return sprite;
+        try{return appearances.Resources.EmbeddedSprite(name);}
+        catch(Exception error)
+        {
+            Diag.For(log,"gui.settings.icon-unavailable")?.Write(("icon",name),("reason",error.GetBaseException()));
+            return null;
+        }
     }
     private const string CategoryIconPrefix="settings.category/";
-    private void AddSettingsIcon(GameObject parent,string key,Widget? widget=null,Image? slot=null)
+    private void AddSettingsIcon(GameObject parent,string key,Widget? widget,Image? slot=null)
     {
+        if(widget==null)return;
         var icon=slot?.gameObject??Node("Icon",parent.transform);
         Rect(icon,new ViewRect(0,.5f,0,.5f,9,-12,33,12));
-        if(key.Contains("/")&&widget!=null)
+        if(key.Contains("/"))
         {
             icon.SetActive(true);
             if(slot!=null)slot.enabled=false;
@@ -44,7 +42,7 @@ internal sealed partial class UnityViewHost
             BindMedia(artwork,widget,key,ComponentKind.Image);
             return;
         }
-        var sprite=SettingsIcon(key);
+        var sprite=settingsIcons.Replace(widget,OpenSettingsIcon(key));
         if(sprite==null)return;
         icon.SetActive(true);
         var graphic=slot??icon.AddComponent<Image>();graphic.sprite=sprite;graphic.preserveAspect=true;graphic.raycastTarget=false;
@@ -61,11 +59,7 @@ internal sealed partial class UnityViewHost
         size.preferredWidth=size.minWidth;
         size.flexibleWidth=index==0?3:1;
     }
-    private void ReleaseSettingsIcons()
-    {
-        foreach(var sprite in settingsIcons.Values)if(sprite!=null){var texture=sprite.texture;Destroy(sprite);Destroy(texture);}
-        settingsIcons.Clear();
-    }
+    private void ReleaseSettingsIcons()=>settingsIcons.Dispose();
     private void SetSettingsFocus()
     {
         var active=mounted.Values.FirstOrDefault(m=>m.Definition.Mount.Surface==ViewSurface.SettingsPage&&m.Root!=null&&m.Root.activeInHierarchy);
@@ -88,7 +82,7 @@ internal sealed partial class UnityViewHost
         (node.Resource=="settings.category"||node.Resource.StartsWith("settings.category/",StringComparison.Ordinal));
     private void BindSearch(Widget widget,TMP_InputField input,GameObject viewport,ViewTheme theme,CommonControls.Parts? parts)
     {
-        AddSettingsIcon(input.gameObject,"search",slot:parts?.Icon);
+        AddSettingsIcon(input.gameObject,"search",widget,parts?.Icon);
         var hint=parts?.Hint?.gameObject??Node("Placeholder",viewport.transform);
         Stretch(hint);Text(hint,widget.Data.AccessibleName,theme,false);
         input.placeholder=hint.GetComponent<TMP_Text>();

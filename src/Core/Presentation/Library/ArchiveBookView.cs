@@ -300,15 +300,21 @@ internal sealed partial class ArchiveBookView : MonoBehaviour, IArchiveNavigatio
     {
         if(closed)return;
         closed=true;
-        if(UnityViewHost.SelectedObject is GameObject selected && selected.transform.IsChildOf(transform))
-            EventSystem.current?.SetSelectedGameObject(null);
-        if(gameObject.activeInHierarchy)gameObject.SetActive(false);
-        foreach(var native in suspended)if(native!=null)native.SetActive(true);
-        suspended.Clear();
-        if(entry!=null && entry.gameObject.activeInHierarchy)EventSystem.current?.SetSelectedGameObject(entry.gameObject);
-        try{controller?.Dispose();}catch(Exception e){Diag.For(log,"gui.library.chapter-failed")?.Write(("reason",e.GetBaseException()));}
-        art?.Dispose();
-        onClose?.Invoke();
-        Destroy(gameObject);
+        try
+        {
+            if(UnityViewHost.SelectedObject is GameObject selected && selected.transform.IsChildOf(transform))
+                EventSystem.current?.SetSelectedGameObject(null);
+            if(gameObject.activeInHierarchy)gameObject.SetActive(false);
+            foreach(var native in suspended)if(native!=null)native.SetActive(true);
+            suspended.Clear();
+            if(entry!=null && entry.gameObject.activeInHierarchy)EventSystem.current?.SetSelectedGameObject(entry.gameObject);
+        }
+        finally
+        {
+            try{controller?.Dispose();}catch(Exception e){Diag.For(log,"gui.library.chapter-failed")?.Write(("reason",e.GetBaseException()));}
+            art?.Dispose();
+            try{onClose?.Invoke();}
+            finally{Destroy(gameObject);}
+        }
     }
 }

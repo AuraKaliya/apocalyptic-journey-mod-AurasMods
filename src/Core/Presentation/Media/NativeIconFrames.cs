@@ -118,6 +118,7 @@ internal sealed partial class NativeMediaSignals
     }
     private void ReleaseIcons(ScopeRef? scope)
     {
+        if(!scope.HasValue||scope.Value.Kind==ScopeKind.Battle)CancelBuffReview();
         media.ForgetSelections();
         foreach(var p in icons.Where(p=>!scope.HasValue||p.Value.Scope.Equals(scope.Value)).ToArray())DropIcon(p.Key);
         foreach(var k in iconOptions.Keys.Where(k=>!scope.HasValue||k.Scope.Equals(scope.Value)).ToArray())iconOptions.Remove(k);
@@ -199,7 +200,7 @@ internal sealed partial class NativeMediaSignals
         }
         Try(0);
     }
-    private void InvalidateIconOptions(){media.ForgetSelections();iconRevision++;iconOptions.Clear();iconScan=true;}
+    private void InvalidateIconOptions(){CancelBuffReview();media.ForgetSelections();iconRevision++;iconOptions.Clear();iconScan=true;}
     private void DiscoverOpenIcons()
     {
         foreach(var item in UnityEngine.Object.FindObjectsByType<BlessItem>(FindObjectsSortMode.None))if(item.dataConfig!=null)BindBlessItem(item,item.dataConfig);

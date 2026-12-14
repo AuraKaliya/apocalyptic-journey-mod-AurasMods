@@ -7,6 +7,7 @@ using Aura.Core.Api.Combat.Cards;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Operations;
 using Aura.Core.Api.Simulation;
+using Aura.Core.Combat.Effects;
 using Witch.UI.Window;
 
 namespace Aura.Core.Simulation
@@ -35,7 +36,7 @@ namespace Aura.Core.Simulation
             var unitRules = new Dictionary<string, UnitRule>(StringComparer.Ordinal);
             var units = new List<VisibleUnit>();
             var hand = new List<VisibleHandCard>();
-            var trueType = ResourceLoader.Load<CustomDamageType>("Configs/DamageType/True");
+            var trueType = NativeCombatHost.ReadDamageType("True");
             foreach (var unit in fight.statuses.Values.Where(s => s != null))
             {
                 var side = unit.InstanceId == actor.Status.InstanceId ? VisibleSide.LocalPlayer :
@@ -53,7 +54,7 @@ namespace Aura.Core.Simulation
                     {
                         var match = AttackDone.Match(script);
                         if (trueType != null && match.Success && int.TryParse(match.Groups["amount"].Value, out int amount))
-                        { reactions.Add(new AttackCompletion(buff.BuffId, amount, trueType.ignoreDefend)); continue; }
+                        { reactions.Add(new AttackCompletion(buff.BuffId, amount, trueType.IgnoresShield)); continue; }
                     }
                     gap ??= "Native buff continuation: " + buff.BuffId;
                 }
@@ -110,7 +111,7 @@ namespace Aura.Core.Simulation
             foreach (var partner in fight.patternManager?.PatternList ?? Enumerable.Empty<Partner>())
                 if (partner?.Status != null && partner.Status.state != IStatusManager.State.Dead && !friends.Contains(partner.Status.InstanceId))
                     friends.Add(partner.Status.InstanceId);
-            var work = new BlueprintBattleFacts(actor.MaxPowerCount, trueType == null ? null : trueType.ignoreDefend,
+            var work = new BlueprintBattleFacts(actor.MaxPowerCount, trueType == null ? null : trueType.IgnoresShield,
                 Commands.DebugPlayerMaxHpGainMultiplier, Commands.DebugPlayerHealMultiplier, enemies, friends,
                 !customGate&&!callbacks&&!transforms&&basePrices?.Invoke(battle)==true&&cards.GetCostModifiers(battle,player) is {IsSuccess:true} mods&&mods.Value.Count==0);
             var rules = new BattleRules(issuer, fight.TempVarsMap["Strength"], fight.TempVarsMap["Perceive"], Commands.DebugPlayerDefendGainMultiplier,

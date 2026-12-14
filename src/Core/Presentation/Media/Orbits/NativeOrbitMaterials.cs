@@ -15,7 +15,7 @@ internal sealed class EffectBundleLibrary:IDisposable
 {
     private sealed class Entry {internal AssetBundle Bundle=null!;internal int Users;}
     private readonly Dictionary<string,Entry> entries=new(StringComparer.Ordinal);
-    internal static byte[] Read(string path,string digest)
+    private static byte[] Read(string path,string digest)
     {
         byte[] data=File.ReadAllBytes(path);
         if(AtomicFileStore.Digest(data)!=digest)throw new InvalidDataException("已发布的表现资源摘要不符。");
@@ -41,7 +41,7 @@ internal sealed class EffectBundleLibrary:IDisposable
 internal sealed class NativeOrbitMaterials:IDisposable
 {
     private readonly Material[] layers=new Material[4];
-    private readonly List<Texture2D> textures=new();
+    private readonly List<ResourceLease<Texture2D>> textures=new();
     private readonly CharacterOrbitDefinition spec;
     private Action? release;
     internal readonly int Time,Intensity,Layer;
@@ -69,10 +69,8 @@ internal sealed class NativeOrbitMaterials:IDisposable
             }
             foreach(var reference in new[]{spec.Mask,spec.Noise})
             {
-                var data=EffectBundleLibrary.Read(media.OrbitFile(scope,reference,ResourceKind.Image),reference.Sha256);
-                var image=new Texture2D(2,2,TextureFormat.RGBA32,false);textures.Add(image);
-                if(!image.LoadImage(data,true)||image.width<1||image.height<1)throw new InvalidDataException("无法解码轨道贴图。");
-                image.filterMode=FilterMode.Bilinear;image.wrapMode=TextureWrapMode.Repeat;
+                var path=media.OrbitFile(scope,reference,ResourceKind.Image);
+                textures.Add(media.Resources.FileTexture(path,reference.Sha256,TextureWrapMode.Repeat));
             }
         }
         catch{Dispose();throw;}
@@ -83,10 +81,10 @@ internal sealed class NativeOrbitMaterials:IDisposable
         var copy=new Material(layers[n]){hideFlags=HideFlags.HideAndDontSave};
         foreach(var pair in definition.Floats)copy.SetFloat(pair.Key,pair.Value);
         foreach(var pair in definition.Colors){ColorUtility.TryParseHtmlString(pair.Value,out var color);copy.SetColor(pair.Key,color);}
-        copy.SetTexture(spec.Bindings[0],textures[0]);copy.SetTexture(spec.Bindings[1],textures[1]);
+        copy.SetTexture(spec.Bindings[0],textures[0].Value);copy.SetTexture(spec.Bindings[1],textures[1].Value);
         copy.SetFloat(spec.Bindings[4],front?1f:-1f);copy.SetFloat(spec.Bindings[5],core?1f:0f);
         return copy;
     }
     internal static void DestroyAll(IEnumerable<Material?> materials){foreach(var m in materials)if(m!=null)Object.Destroy(m);}
-    public void Dispose(){foreach(var t in textures)if(t!=null)Object.Destroy(t);textures.Clear();release?.Invoke();release=null;}
+    public void Dispose(){foreach(var t in textures)t.Dispose();textures.Clear();release?.Invoke();release=null;}
 }

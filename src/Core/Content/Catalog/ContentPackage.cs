@@ -14,6 +14,9 @@ namespace Aura.Core.Content.Catalog
         internal Version Version { get; }
         internal IReadOnlyDictionary<string, PublishedFile> Files { get; }
         private HashSet<string>? frameFolders;
+        internal static bool FrameExtension(string path)=>Path.GetExtension(path).ToLowerInvariant() is ".png" or ".jpg";
+        internal static bool FrameFile(string path,PublishedFile source)=>source.Role=="resource"&&
+            source.Size is >0 and <=32*1024*1024&&FrameExtension(path);
         // The package file list was verified by the module loader. Never probe arbitrary Mods/ directories.
         internal bool HasFrameFolder(string address)
         {
@@ -23,7 +26,7 @@ namespace Aura.Core.Content.Catalog
                 frameFolders=new HashSet<string>(StringComparer.Ordinal);
                 foreach(var file in Files)
                 {
-                    if(file.Value.Role!="resource"||!file.Key.EndsWith(".png",StringComparison.OrdinalIgnoreCase))continue;
+                    if(!FrameFile(file.Key,file.Value))continue;
                     int slash=file.Key.LastIndexOf('/');
                     if(slash>0)frameFolders.Add("Mods/"+Folder+"/"+file.Key.Substring(0,slash));
                 }

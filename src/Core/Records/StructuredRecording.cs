@@ -218,7 +218,20 @@ internal sealed partial class AdventureRecordService
                     Add(e.PortraitResourcePath);Add(e.IdleResourcePath);
                     foreach(var a in e.Animations)Add(a.ResourcePath);
                 }
-                foreach(var c in set.Cards){Add(c.IconResourcePath);Add(c.FrameResourcePath);}
+                foreach(var c in set.Cards)
+                {
+                    var icon=c.IconResourcePath;
+                    if(icon!=null&&icon.StartsWith("AuraWorkshop/",StringComparison.Ordinal))
+                    {
+                        if(!indexed.Contains(icon)&&owner.RecordContent.RecordWorkImage(icon,c.Provenance.StableContentId) is {} work)
+                        {
+                            indexed.Add(icon);
+                            (data.Art??=new Dictionary<string,PublishedSprite[]>())[icon]=new[]{work};
+                        }
+                    }
+                    else Add(icon);
+                    Add(c.FrameResourcePath);
+                }
                 foreach(var b in set.Buffs)Add(b.IconResourcePath);
                 foreach(var i in set.Intents){Add(i.IconResourcePath);Add(i.BackIconResourcePath);}
             }

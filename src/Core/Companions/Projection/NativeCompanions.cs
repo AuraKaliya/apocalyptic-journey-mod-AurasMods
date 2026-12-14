@@ -39,6 +39,7 @@ namespace Aura.Core.Companions
             Hook(typeof(ObjectCard),"SetStatus",post:nameof(CardTargeted));
             Hook(typeof(ScriptExecutor),"SetStatus",nameof(RelativeSelector),args:new[]{typeof(string)});
             Hook(typeof(Witch.UI.Window.FightUI),"CallActionAnimation",nameof(RenderAction));
+            Hook(typeof(OtherObj),"ResetActionObj",post:nameof(IntentSlotsReset));
             Hook(typeof(OtherObj),"SetAction",nameof(SelectingIntent),nameof(IntentSelected));
             Hook(typeof(OtherObj),"ApplyActionIntent",post:nameof(IntentReceived));
             Hook(typeof(PatternManager),"RemovePartner",nameof(BeforeRemove),nameof(AfterRemove));
@@ -86,8 +87,8 @@ namespace Aura.Core.Companions
             active.world.ObserveCarryBirth(__instance);
         }
         internal static bool CarryCardAllowed(CommonCardItem item)=>active==null||active.world.GateCarryCard(item)==null;
-        public void Dispose(){CommonCardItem.UseChecker.Remove(AllowCarry);if(ReferenceEquals(active,this)){active=null;observe=null;}hooks.UnpatchAll(PatchId);skins.Clear();captureDecks.Clear();}
-        internal void EndBattle(){skins.Clear();captureDecks.Clear();}
+        public void Dispose(){CommonCardItem.UseChecker.Remove(AllowCarry);if(ReferenceEquals(active,this)){active=null;observe=null;}hooks.UnpatchAll(PatchId);EndBattle();}
+        internal void EndBattle(){skins.Clear();captureDecks.Clear();foreach(var icon in intentImages.ToArray())icon.Release();}
         public IReadOnlyDictionary<string,string> Active()
         {
             var ids=new Dictionary<string,string>(StringComparer.Ordinal);
@@ -323,7 +324,8 @@ namespace Aura.Core.Companions
                     if(refresh&&FightManager.Instance!=null&&unit.gameObject.activeInHierarchy)DrawExistingIntent(unit);
                 }
             }
-            private static void DrawExistingIntent(OtherObj actor)
+            // The host's UpdataActionShow executes InitScript. Restoring an existing plan must only redraw it.
+            private void DrawExistingIntent(OtherObj actor)
             {
                 actor.ResetActionObj();var status=(StatusManager)actor.Status;
                 for(int i=0;i<actor.ActionCards.Count&&i<status.actionObj.Length&&i<status.actionText.Length;i++)
@@ -333,8 +335,8 @@ namespace Aura.Core.Companions
                     display.keyWords=card.keyWords;display.type="Action";
                     var visual=status.actionObj[i];if(visual==null)continue;
                     var labels=card.dataConfig.data;
-                    visual.transform.Find("Icon").GetComponent<UnityEngine.UI.Image>().sprite=ResourceLoader.Load<UnityEngine.Sprite>(labels["BackIcon"])??ResourceLoader.Load<UnityEngine.Sprite>("Icon/ActionIcon/攻击底");
-                    visual.transform.Find("Icon/child").GetComponent<UnityEngine.UI.Image>().sprite=ResourceLoader.Load<UnityEngine.Sprite>(labels["Icon"])??ResourceLoader.Load<UnityEngine.Sprite>("Icon/ActionIcon/蓄力");
+                    bridge.DrawIntentIcon(visual.transform.Find("Icon"),display,labels["BackIcon"],"Icon/ActionIcon/攻击底");
+                    bridge.DrawIntentIcon(visual.transform.Find("Icon/child"),display,labels["Icon"],"Icon/ActionIcon/蓄力");
                     string value=card.dataConfig.Vars.GetValueOrDefault("DesVal1","");
                     actor.UpdateText(visual.transform.Find("Icon/val"),System.Text.RegularExpressions.Regex.Replace(value,"</?color[^>]*>",""));
                 }

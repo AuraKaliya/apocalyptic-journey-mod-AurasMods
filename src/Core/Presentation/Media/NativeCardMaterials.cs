@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Presentation;
-using Aura.Foundation.Storage;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -12,11 +11,9 @@ namespace Aura.Core.Presentation.Media;
 
 internal sealed partial class NativeMediaSignals
 {
-    private sealed class BundleEntry { internal AssetBundle Bundle=null!;internal int Users; }
     private sealed class MaterialUse
     {
-        internal BundleEntry Entry=null!;
-        internal string Digest="";
+        internal Action? ReturnBundle;
         internal Material? Owned,Original;
         internal int TargetId;
         internal MeshRenderer? Mesh;
@@ -24,7 +21,7 @@ internal sealed partial class NativeMediaSignals
         internal Texture? LastTexture;
         internal Vector2 BaseScale,BaseOffset;
     }
-    private readonly Dictionary<string,BundleEntry> cardBundles=new(StringComparer.Ordinal);
+    private readonly HashSet<MaterialUse> previewMaterials=new();
     private readonly Dictionary<int,MaterialUse> activeMaterials=new();
     private static Material? CardBaseMaterial(MeshRenderer target)
     {
@@ -42,22 +39,15 @@ internal sealed partial class NativeMediaSignals
     private bool MakeCardMaterial(Aura.Core.Api.Hosting.ScopeRef scope,string subject,MediaService.Asset option,CardMaterialStyle style,
         bool mesh,Texture underlying,Texture effect,out MaterialUse use,out string reason)
     {
-        use=new MaterialUse{Digest=style.Bundle.Sha256};reason="";
+        use=new MaterialUse();reason="";
         try
         {
             var file=media.CardMaterialFile(scope,option,style);
             if(!file.IsSuccess){reason=file.Error.Message;return false;}
             var values=media.MaterialValueMap(scope,subject,option.Id);
             if(!values.IsSuccess){reason=values.Error.Message;return false;}
-            if(!cardBundles.TryGetValue(use.Digest,out var entry))
-            {
-                var data=File.ReadAllBytes(file.Value);
-                if(!string.Equals(AtomicFileStore.Digest(data),use.Digest,StringComparison.Ordinal))throw new InvalidDataException("材质包的实际摘要已变化。");
-                var bundle=AssetBundle.LoadFromMemory(data);
-                if(bundle==null)throw new InvalidDataException("当前 Unity 无法载入该材质包。");
-                cardBundles.Add(use.Digest,entry=new BundleEntry{Bundle=bundle});
-            }
-            use.Entry=entry;entry.Users++;
+            var entry=effectBundles.Open(file.Value,style.Bundle.Sha256);
+            use.ReturnBundle=entry.Release;
             string name=mesh?style.MeshMaterial:style.UiMaterial;
             var source=entry.Bundle.LoadAsset<Material>(name);
             if(source==null)
@@ -105,9 +95,9 @@ internal sealed partial class NativeMediaSignals
             if(use.Graphic.material==use.Owned)use.Graphic.material=use.Original==use.Graphic.defaultMaterial?null:use.Original;
         }
         if(use.Owned!=null){UnityEngine.Object.Destroy(use.Owned);use.Owned=null;}
-        var entry=use.Entry;
-        if(entry!=null&&--entry.Users==0){cardBundles.Remove(use.Digest);entry.Bundle.Unload(true);}
-        use.Entry=null!;
+        previewMaterials.Remove(use);
+        var release=use.ReturnBundle;use.ReturnBundle=null;
+        release?.Invoke();
     }
     private Action? PreviewCardMaterial(ScopeRef scope,string subject,MediaService.Asset asset,Image picture,Sprite effect)
     {
@@ -117,10 +107,11 @@ internal sealed partial class NativeMediaSignals
         Sprite? image=node?.GetComponent<Image>()?.overrideSprite;Sprite? owned=null;
         if(node?.GetComponent<MeshRenderer>() is MeshRenderer renderer&&CardBaseMaterial(renderer)?.mainTexture is Texture2D real)
             image=owned=Sprite.Create(real,new Rect(0,0,real.width,real.height),Vector2.one*.5f);
-        if(image==null&&style.Layer==CardMaterialLayer.Frame)image=ResourceLoader.Load<Sprite>("Icon/CardTemplate/NewTemplate/铜卡");
+        if(image==null&&style.Layer==CardMaterialLayer.Frame)image=NativeMediaSource.Sprite("Icon/CardTemplate/NewTemplate/铜卡");
         if(image==null)return null;
         if(!MakeCardMaterial(scope,subject,asset,style,false,image.texture,effect.texture,out var use,out var reason))
         {if(owned!=null)UnityEngine.Object.Destroy(owned);Diag.For(log, "presentation.card-material-preview-unavailable")?.Write(("reason", reason));return null;}
+        previewMaterials.Add(use);
         use.Graphic=picture;use.Original=picture.material;picture.sprite=image;picture.material=use.Owned;
         return ()=>{ReleaseCardMaterial(use);if(owned!=null)UnityEngine.Object.Destroy(owned);};
     }

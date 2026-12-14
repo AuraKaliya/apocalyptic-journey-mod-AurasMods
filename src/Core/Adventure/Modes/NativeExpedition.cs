@@ -196,7 +196,7 @@ namespace Aura.Core.Adventure.Modes
                     {
                         var raw=h.SlotNode(fixedNode,h.boundMap!.ModeMapManager.MapTree.treedice);nodes[i].data=raw.data;nodes[i].NodeDice=raw.NodeDice;
                     }
-                    if(nodes[i].data!=null)FixedVisual(view,spec,nodes[i],true);
+                    if(nodes[i].data!=null)h.FixedVisual(view,spec,nodes[i],true);
                 }
             }
             catch(Exception error){h.ExpeditionProblem(error);}

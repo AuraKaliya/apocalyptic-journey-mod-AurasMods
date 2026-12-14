@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Reflection;
+using Aura.Core.Presentation.Media;
 using TMPro;
 using UnityEngine;
 using Witch.UI;
@@ -24,33 +25,70 @@ namespace Aura.Core.Content.Catalog
             internal readonly Action? Decorate;
             internal string Suffix = "";
             internal bool ProjectTooltip;
-            private readonly Func<string,string?> source;
-            internal Binding(MonoBehaviour target,string id,KeywordDisplay? tip,Func<string,string?> source,bool project)
+            private readonly NativeCardViews owner;
+            private ResourceLease<Sprite>? image;
+            private WeakReference<NativeCardIconLifetime>? attached;
+            internal Binding(MonoBehaviour target,string id,KeywordDisplay? tip,NativeCardViews owner,bool project)
             {
-                Target=new WeakReference<MonoBehaviour>(target); Id=id; this.source=source; ProjectTooltip=project;
+                Target=new WeakReference<MonoBehaviour>(target); Id=id; this.owner=owner; ProjectTooltip=project;
                 if (tip == null) return;
                 Tip=new WeakReference<KeywordDisplay>(tip);
                 Decorate=()=>
                 {
                     if (!Target.TryGetTarget(out var current) || current == null || !Tip.TryGetTarget(out var display) || display == null ||
-                        !TryBinding(current,out var data,out _) || !data.data.TryGetValue("Id",out var now) || now != Id) return;
+                        !TryBinding(current,out var data,out var face) || !data.data.TryGetValue("Id",out var now) || now != Id) return;
                     // Native dictionary hover rebuilds a generic Item tooltip from its cache just before showing it.
-                    if (ProjectTooltip) new CardMessage(current,data).Apply(display);
+                    if (ProjectTooltip) new CardMessage(current,data,Icon(current,face,data)).Apply(display);
                     ApplySource(display);
                 };
                 tip.OnShow += Decorate;
+            }
+            // Mesh cards have no Image to borrow. Their tooltip reopens on show after pool reuse.
+            internal Sprite? Icon(MonoBehaviour target,Transform face,DataConfig data)
+            {
+                var visible=NativeMediaSignals.OriginalCardIcon(face);
+                if (visible!=null||!target.gameObject.activeInHierarchy) { ReleaseImage();return visible; }
+                data.data.TryGetValue("Icon",out var key);
+                ResourceLease<Sprite>? next=null;
+                if (!string.IsNullOrWhiteSpace(key))
+                {
+                    try
+                    {
+                        if (attached==null||!attached.TryGetTarget(out var lifetime)||lifetime==null)
+                        {
+                            lifetime=target.GetComponent<NativeCardIconLifetime>()??target.gameObject.AddComponent<NativeCardIconLifetime>();
+                            attached=new WeakReference<NativeCardIconLifetime>(lifetime);
+                            lifetime.Release+=ReleaseImage;
+                        }
+                        next=owner.resources.TableSprite(key!);
+                    }
+                    catch (Exception e)
+                    { Diag.For(owner.log,"content.card-icon-unavailable")?.Write(("id",Id),("reason",e.GetBaseException())); }
+                }
+                ReleaseImage();
+                image=next;
+                return image?.Value;
+            }
+            private void ReleaseImage()
+            {
+                image?.Dispose();
+                image=null;
             }
             internal void ApplySource(KeywordDisplay display)
             {
                 string message=display.msg ?? "";
                 if (Suffix.Length!=0 && message.EndsWith(Suffix,StringComparison.Ordinal))
                     message=message.Substring(0,message.Length-Suffix.Length);
-                string? provider=source(Id);
+                string? provider=owner.source(Id);
                 Suffix=provider==null?"":"\n"+SourceLabel(Globals.Language)+" "+provider+" · "+Id;
                 display.msg=message+Suffix;
             }
             internal void Remove()
             {
+                ReleaseImage();
+                if (attached!=null && attached.TryGetTarget(out var lifetime) && lifetime!=null)
+                    lifetime.Release-=ReleaseImage;
+                attached=null;
                 if (Tip == null || !Tip.TryGetTarget(out var tip) || tip == null) return;
                 tip.OnShow -= Decorate;
                 if (Suffix.Length != 0 && tip.msg != null && tip.msg.EndsWith(Suffix,StringComparison.Ordinal))
@@ -65,8 +103,9 @@ namespace Aura.Core.Content.Catalog
         private readonly HashSet<int> pendingDictionaryPages = new HashSet<int>();
         private readonly HashSet<string> projectedCards = new HashSet<string>(StringComparer.Ordinal);
         private readonly Func<string,bool> retainedDetail;
-        internal NativeCardViews(Func<string,string?> source,Action<string> log,Func<string,bool>? retainedDetail=null)
-        { this.source=source; this.log=log; this.retainedDetail=retainedDetail??(_=>false); }
+        private readonly MediaResourcePool resources;
+        internal NativeCardViews(Func<string,string?> source,Action<string> log,MediaResourcePool resources,Func<string,bool>? retainedDetail=null)
+        { this.source=source; this.log=log; this.resources=resources; this.retainedDetail=retainedDetail??(_=>false); }
         internal void AttachExisting()
         {
             foreach (var item in UnityEngine.Resources.FindObjectsOfTypeAll<Item>()) Bind(item);
@@ -79,7 +118,7 @@ namespace Aura.Core.Content.Catalog
             if (bindings.TryGetValue(key,out var previous)) { previous.Remove(); bindings.Remove(key); }
             if (!TryBinding(obj,out var data,out var face) || !data.data.TryGetValue("Id",out var id)) return;
             var tip = face.GetComponent<KeywordDisplay>() ?? obj.GetComponent<KeywordDisplay>();
-            bindings[key] = new Binding(obj,id,tip,source,projectedCards.Contains(id)){Generation=++generation};
+            bindings[key] = new Binding(obj,id,tip,this,projectedCards.Contains(id)){Generation=++generation};
         }
         private static bool OnScreen(Transform face)
         {
@@ -251,7 +290,7 @@ namespace Aura.Core.Content.Catalog
             internal readonly string Name, Description, Cost, Rarity, RarityName, RarityColor, Text;
             internal readonly List<string> Keywords=new List<string>();
             internal readonly Sprite Icon;
-            internal CardMessage(MonoBehaviour target,DataConfig data,int? quoted=null)
+            internal CardMessage(MonoBehaviour target,DataConfig data,Sprite? icon,int? quoted=null)
             {
                 Name=data.data.Localize("Name");
                 Description=data.Description().Highlight(Keywords);
@@ -273,8 +312,7 @@ namespace Aura.Core.Content.Catalog
                 Text="<color="+RarityColor+">"+"rarity".Localize("Glossary")+": "+RarityName+"</color>\n";
                 if (data.data.ContainsKey("Expend")) Text+="<color=white>"+"power".Localize("Glossary")+": "+Cost+"</color>\n";
                 Text+="<color=white>"+"effect".Localize("Glossary")+": "+Description+"</color>\n";
-                Icon=(data.data.TryGetValue("Icon",out var path)?ResourceLoader.Load<Sprite>(path):null) ??
-                    ResourceLoader.Load<Sprite>("Icon/Card/卡面占位");
+                Icon=icon!=null?icon:NativeMediaSource.Sprite("Icon/Card/卡面占位")!;
             }
             internal void Apply(KeywordDisplay display)
             { display.SetText(Name,Text,Keywords,display.msg,Icon,"card".Localize("Glossary")); }
@@ -287,8 +325,8 @@ namespace Aura.Core.Content.Catalog
         private static readonly FieldInfo? TooltipOwner=typeof(Tooltip).GetField("obj",BindingFlags.NonPublic|BindingFlags.Instance);
         private static void Redraw(MonoBehaviour target,DataConfig data,Transform face,Binding binding,string[] fields)
         {
-            var message=new CardMessage(target,data);
             if (fields.Contains("Icon") || fields.Contains("Rarity")) ICard.SetCardStyle(face,data);
+            var message=new CardMessage(target,data,binding.Icon(target,face,data));
             SetCost(face,message.Cost);
             Write(face,"Front/字体/nameTxt",message.Name);
             Write(face,"Front/字体/msgTxt",message.Description);
@@ -321,9 +359,9 @@ namespace Aura.Core.Content.Catalog
                 copy.Vars["Tag"]=string.Join(",",tags);
                 data=copy;
             }
-            var message=new CardMessage(tip,data,cost);
             face.Find("Front/Icons/Ench")?.gameObject.SetActive(false);
             ICard.SetCardStyle(face,data);
+            var message=new CardMessage(tip,data,NativeMediaSignals.OriginalCardIcon(face),cost);
             Write(face,"Front/字体/nameTxt",message.Name);
             Write(face,"Front/字体/msgTxt",message.Description);
             Aura.Core.Combat.Cards.NativeCombatCards.PaintCost(face,message.Cost);
@@ -336,5 +374,12 @@ namespace Aura.Core.Content.Catalog
             locale=="ja" ? "出典" : locale=="ko" ? "출처" : "Source";
         internal void Close()
         { foreach (var view in bindings.Values) view.Remove(); bindings.Clear(); pendingDictionaryPages.Clear(); ownedDictionaryItems.Clear(); projectedCards.Clear(); }
+    }
+
+    internal sealed class NativeCardIconLifetime : MonoBehaviour
+    {
+        internal event Action? Release;
+        private void OnDisable()=>Release?.Invoke();
+        private void OnDestroy(){Release?.Invoke();Release=null;}
     }
 }

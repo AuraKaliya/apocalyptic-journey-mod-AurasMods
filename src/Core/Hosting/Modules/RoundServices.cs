@@ -180,8 +180,10 @@ namespace Aura.Core.Hosting.Modules
             Settings.AttachNetwork(NetworkActions);
             Diagnostics.ConfigurePreferences(host, Settings.Bind(host));
             MediaSignals=new Presentation.Media.MediaService(Scopes,Content,Settings,NetworkActions,Cards,Effects,Careers,Events,Operations,log);
+            Captures.HasOriginalFrames=MediaSignals.HasOriginalFrames;
             Modes.RouteMedia=MediaSignals;
             Projections.NeedsVisualBodies=()=>MediaSignals.HasOrbitRules;
+            Projections.LeaseIntentIcon=Content.MediaResources.TableSprite;
             Cards.VisualBodyStamp=Projections.OriginalVisualBodyStamp;
             Inventory.CompletedMeal+=MediaSignals.OriginalMeal;
             Records.ConfigurePersonalRecords(Settings.Bind(host));

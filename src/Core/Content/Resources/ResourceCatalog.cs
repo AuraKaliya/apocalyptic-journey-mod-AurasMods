@@ -404,13 +404,8 @@ namespace Aura.Core.Content.Resources
                 throw new InvalidDataException("Missing active presentation file: " + id);
             string path = archived ? BlobPath(item) :
                 AtomicFileStore.Resolve(packages[id.Id.Provider.Value].Root, item.Descriptor.PackagePath);
-            return (item, () =>
-            {
-                byte[] bytes = File.ReadAllBytes(path);
-                if (bytes.LongLength != item.ByteLength || AtomicFileStore.Digest(bytes) != id.Sha256)
-                    throw new InvalidDataException("Presentation file changed: " + id);
-                return bytes;
-            });
+            var file=new PublishedFile(path,"resource",item.ByteLength,id.Sha256);
+            return (item,file.ReadVerified);
         }
 
         internal Result<string> PresentationFile(PublishedResource r)

@@ -5,6 +5,7 @@ using Aura.Core.Api.GUI;
 using Aura.Core.Api.Operations;
 using Aura.Core.Api.Presentation;
 using Aura.Core.Presentation;
+using Aura.Core.Presentation.Media;
 using Michsky.MUIP;
 using TMPro;
 using UnityEngine;
@@ -52,8 +53,10 @@ internal sealed partial class NativeSlots
         internal string IconKey="";
     }
     private readonly Dictionary<string,MapSlot> mapSlots=new(StringComparer.Ordinal);
+    private readonly GuiResourceSet<string,Sprite> mapIcons=new();
     private void RemoveMap(string key)
     {
+        mapIcons.Remove(key);
         if(!mapSlots.Remove(key,out var slot)||slot.Button==null)return;
         slot.Button.gameObject.SetActive(false);UnityEngine.Object.Destroy(slot.Button.gameObject);
     }
@@ -106,7 +109,7 @@ internal sealed partial class NativeSlots
         });
         return slot;
     }
-    private void SyncMap(Transform? host,Func<GuiCatalog.Route,string,Sprite?> load,long generation,Func<bool> blocked)
+    private void SyncMap(Transform? host,Func<GuiCatalog.Route,string,ResourceLease<Sprite>?> load,long generation,Func<bool> blocked)
     {
         var keep=new HashSet<string>(StringComparer.Ordinal);
         if(host!=null&&host.Find("Content/Buttons/CardBack") is RectTransform original&&original.parent is RectTransform strip&&strip.gameObject.activeInHierarchy)
@@ -140,8 +143,8 @@ internal sealed partial class NativeSlots
                 bool action=route.Entry.Area==GuiArea.MapAction;
                 if(slot.Generation!=generation||slot.IconKey!=state.Icon)
                 {
+                    slot.Icon.sprite=mapIcons.Replace(route.Key,action?null:load(route,state.Icon));
                     slot.IconKey=state.Icon;
-                    slot.Icon.sprite=action?null:load(route,state.Icon);
                     slot.Icon.enabled=slot.Icon.sprite!=null;slot.Generation=generation;
                 }
                 slot.Button.Caption(slot.Icon.enabled?"":state.Caption.Length==0?route.Entry.Title:state.Caption);

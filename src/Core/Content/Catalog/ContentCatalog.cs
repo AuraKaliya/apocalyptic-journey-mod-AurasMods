@@ -57,9 +57,13 @@ namespace Aura.Core.Content.Catalog
         private bool batchChanged;
         internal event Action? ResourcesChanged;
 
+        internal Presentation.Media.MediaResourcePool MediaResources {get;}
         internal ContentCatalog(string dataRoot, Action<string> log)
         {
             this.log = log;
+            MediaResources=new Presentation.Media.MediaResourcePool(this,
+                ex=>Diag.For(log,"resource.release-failed")?.Write(("reason",ex.GetBaseException())),
+                (hit,start)=>Diag.Owner(log)?.Measure(hit?"media.reuse":"media.open",1,Hosting.FrameWork.Elapsed(start)));
             resources = new ResourceCatalog(dataRoot, packages, Next, log, () => { Changed(); ResourcesChanged?.Invoke(); });
             definitions = new CatalogDeclarations<ContentDefinition>(CatalogDeclarationKind.Definition,CatalogRules.Equal,Next,PublishDefinition,log,Changed);
             overrides = new CatalogDeclarations<CardTableOverride>(CatalogDeclarationKind.CardOverride,CatalogRules.Equal,Next,PublishOverride,log,Changed);
@@ -67,13 +71,6 @@ namespace Aura.Core.Content.Catalog
         internal void AddPackage(string provider, Version productVersion, string root, IReadOnlyDictionary<string,PublishedFile> files) =>
             packages.Add(provider,new ContentPackage(provider,productVersion,root,files));
         internal string? PackageRoot(string provider) => packages.TryGetValue(provider, out var package) ? package.Root : null;
-        private static byte[] ReadPublished(PublishedFile file)
-        {
-            var bytes=File.ReadAllBytes(file.FullPath);
-            using var stream=new MemoryStream(bytes,false);
-            file.Verify(stream);
-            return bytes;
-        }
         internal byte[] ReadLibrarySearch(string digest)=>ReadSharedGui("librarysearch.bundle",digest);
         internal byte[] ReadCommonControls()=>ReadSharedGui(Aura.Core.Presentation.CommonBindings.BundleName,
             Aura.Core.Presentation.CommonBindings.BundleSha256);
@@ -85,7 +82,7 @@ namespace Aura.Core.Content.Catalog
                 if(package.Provider!="Terrias" && package.Provider!="AuraTools")continue;
                 if(!package.Files.TryGetValue(path,out var file) || file.Role!="resource" ||
                    !string.Equals(file.Digest,digest,StringComparison.OrdinalIgnoreCase))continue;
-                try { return ReadPublished(file); }
+                try { return file.ReadVerified(); }
                 catch(Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
                 { Diag.For(log, "gui.library.bundle-unavailable")?.Write(("provider", package.Provider), ("reason", ex)); }
             }
@@ -96,10 +93,10 @@ namespace Aura.Core.Content.Catalog
             string path="Resources/GUI/"+name;
             if(!packages.TryGetValue(provider,out var package) || !package.Files.TryGetValue(path,out var file) ||
                 file.Role!="resource")throw new InvalidDataException("缺少已登记的档案资源 "+provider+"/"+path);
-            return ReadPublished(file);
+            return file.ReadVerified();
         }
         internal void AttachNative() => AttachNative(new GameContentBoundary(log, Changed, id =>
-            rows.TryGetValue((ContentKind.Card,id),out var row) ? row.Id.Provider.Value : null));
+            rows.TryGetValue((ContentKind.Card,id),out var row) ? row.Id.Provider.Value : null, MediaResources));
         internal void AttachNative(INativeContentBoundary boundary)
         {
             native = boundary;
@@ -137,8 +134,8 @@ namespace Aura.Core.Content.Catalog
         internal ResourceKind? GetNativeResourceKind(SessionAccess reader,string stableKey,ScopeRef scope)
         {
             if(!(native is GameContentBoundary) || !reader.CheckRead(scope).IsSuccess || !GameMedia.TryResolveAddress(stableKey,out var kind,out var path))return null;
-            return (kind==ResourceKind.Image ? (UnityEngine.Object?)ResourceLoader.Load<UnityEngine.Sprite>(path) :
-                ResourceLoader.Load<UnityEngine.AudioClip>(path))!=null ? kind : (ResourceKind?)null;
+            return (kind==ResourceKind.Image ? (UnityEngine.Object?)Presentation.Media.NativeMediaSource.Sprite(path) :
+                Presentation.Media.NativeMediaSource.Clip(path))!=null ? kind : (ResourceKind?)null;
         }
         internal Result<string> ResolveFile(SessionAccess reader, string stableKey, ScopeRef scope)
         {
@@ -155,7 +152,17 @@ namespace Aura.Core.Content.Catalog
         internal void CloseScope(ScopeRef scope)
         { foreach (var watch in observers.Where(x=>x.Query.Scope.Equals(scope)).ToArray()) watch.Release(); }
         internal void Close()
-        { closed=true; foreach (var watch in observers.ToArray()) watch.Release(); ResourcesChanged=null; native?.Close(); }
+        {
+            if(closed)return;
+            closed=true;
+            try
+            {
+                foreach(var watch in observers.ToArray())watch.Release();
+                ResourcesChanged=null;
+                native?.Close();
+            }
+            finally { workImages.Clear();MediaResources.Dispose(); }
+        }
         private Revision Next() => new Revision(++sequence);
         private void Changed()
         {

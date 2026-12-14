@@ -26,7 +26,7 @@ internal sealed class ReplayPickups:IDisposable
     private readonly StructuredTrack.Take take;
     private readonly Canvas canvas;
     private readonly Dictionary<string,Tile> tiles=new(StringComparer.Ordinal);
-    private readonly Dictionary<string,Texture2D> images=new(StringComparer.Ordinal);
+    private readonly Dictionary<PublishedResourceRef,ResourceLease<Texture2D>> images=new();
     private int cursor;
     private long prior=-1,sequence=-1,first=-1;
     internal ReplayPickups(StructuredTrack source,StructuredTrack.Take take,Canvas canvas)
@@ -34,15 +34,15 @@ internal sealed class ReplayPickups:IDisposable
     private Texture2D? Image(PickupFrame item)
     {
         if(source.Content==null||string.IsNullOrEmpty(item.Hash)||!ResourceId.TryParse(item.Resource,out var id))return null;
-        if(images.TryGetValue(item.Hash,out var priorImage))return priorImage;
         var resources=source.Content.ResourceStore;
         var active=resources.Active(id);
-        if(!active.IsSuccess||active.Value.Identity.Sha256!=item.Hash||active.Value.Identity.Version.ToString()!=item.Version)return null;
+        if(!active.IsSuccess||active.Value.Descriptor.Kind!=ResourceKind.Image||!item.Matches(active.Value.Identity))return null;
         var file=resources.PresentationFile(active.Value);if(!file.IsSuccess)return null;
-        var bytes=EffectBundleLibrary.Read(file.Value,item.Hash);
-        var texture=new Texture2D(2,2,TextureFormat.RGBA32,false);
-        if(!texture.LoadImage(bytes,true)){UnityEngine.Object.Destroy(texture);return null;}
-        return images[item.Hash]=texture;
+        var key=active.Value.Identity;
+        if(images.TryGetValue(key,out var priorImage))return priorImage.Value;
+        var lease=source.Content.MediaResources.FileTexture(file.Value,item.Hash,TextureWrapMode.Clamp);
+        images.Add(key,lease);
+        return lease.Value;
     }
     private void Apply(PickupFrame item,long when)
     {
@@ -91,5 +91,5 @@ internal sealed class ReplayPickups:IDisposable
     }
     private static void Drop(Tile tile){tile.Root.gameObject.SetActive(false);UnityEngine.Object.Destroy(tile.Root.gameObject);}
     private void Clear(){foreach(var tile in tiles.Values)Drop(tile);tiles.Clear();cursor=0;}
-    public void Dispose(){Clear();foreach(var image in images.Values)UnityEngine.Object.Destroy(image);images.Clear();}
+    public void Dispose(){Clear();foreach(var image in images.Values)image.Dispose();images.Clear();}
 }

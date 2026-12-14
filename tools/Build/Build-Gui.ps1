@@ -1,7 +1,8 @@
 [CmdletBinding()]
 param(
     [string]$Unity='D:/Unity/6000.0.46f1/Editor/Unity.exe',
-    [ValidateSet('Import','Build','Operations','Verify','Preview','SettingsPreview','Components','PreviewComponents','VerifyComponents')][string]$Task='Build',
+    [ValidateSet('Import','Build','Operations','Verify','Preview','SettingsPreview','Components','PreviewComponents','VerifyComponents','VerifyMedia')][string]$Task='Build',
+    [ValidateSet('Release','Debug')][string]$Configuration='Release',
     [switch]$DesktopSession
 )
 $ErrorActionPreference='Stop'
@@ -17,12 +18,14 @@ $method=switch($Task){
     Preview {'LibrarySearchBuilder.ExportLayout'}
     SettingsPreview {'LibrarySearchBuilder.PreviewGameSettings'}
     Components {'CoreCommonBuilder.Build'}
+    VerifyMedia {'MediaResourceChecks.Verify'}
     VerifyComponents {'CoreCommonBuilder.Verify'}
     PreviewComponents {'CoreCommonBuilder.Preview'}
     default {"LibrarySearchBuilder.$Task"}
 }
 $graphics=if($Task -in 'Preview','SettingsPreview','PreviewComponents'){'-force-d3d11'}else{'-nographics'}
 $cmdline='-batchmode '+$graphics+' -quit -buildTarget Win64 -projectPath "'+$project+'" -executeMethod Aura.Gui.Editor.'+$method+' -logFile "'+$log+'"'
+if($Task -eq 'VerifyMedia'){$cmdline+=' -auraConfiguration '+$Configuration}
 # Unity arbitrates project access. A previous failed batch can leave an unowned lock file.
 Write-Output "Unity $version / $Task / $log"
 if($DesktopSession){
@@ -50,6 +53,7 @@ if($DesktopSession){
         if($process.ExitCode){throw "Unity returned $($process.ExitCode). Inspect $log"}
     } finally { $env:TEMP=$savedTemp; $env:TMP=$savedTmp }
 }
-$summary=Select-String -LiteralPath $log -Pattern '\[CoreCommon\]|\[LibraryArt\]|\[LibraryGUI\]|error CS[0-9]+|Exception:|error:|Aborting batchmode|Exiting batchmode successfully'
+$summary=Select-String -LiteralPath $log -Pattern '\[CoreMedia\]|\[CoreCommon\]|\[LibraryArt\]|\[LibraryGUI\]|error CS[0-9]+|Exception:|error:|Aborting batchmode|Exiting batchmode successfully'
 $summary.Line | Select-Object -Last 24
-if(-not ($summary.Line -match 'Exiting batchmode successfully') -or -not ($summary.Line -match '\[(Library(Art|GUI)|CoreCommon)\]')){throw "Unity $Task failed. Inspect $log"}
+if($Task -eq 'VerifyMedia' -and -not ($summary.Line -match "\[CoreMedia\] PASS $Configuration ")){throw "Unity $Task did not validate Core. Inspect $log"}
+if(-not ($summary.Line -match 'Exiting batchmode successfully') -or -not ($summary.Line -match '\[(Library(Art|GUI)|CoreCommon|CoreMedia)\]')){throw "Unity $Task failed. Inspect $log"}

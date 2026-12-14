@@ -1,7 +1,7 @@
 using System;
-using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using Aura.Core.Api.Presentation;
+using Aura.Core.GUI;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -34,13 +34,14 @@ internal sealed partial class UnityViewHost
 
     // Only borrow art and type from the host prefab. Instantiating ShopUI, ShopItem or their
     // listeners would also open the native stock, deduct gold and write the native shop save.
-    private sealed partial class MarketRenderer
+    private sealed partial class MarketRenderer : IDisposable
     {
         private readonly UnityViewHost host;
         private readonly Widget widget;
         private readonly Transform? source,template;
         private readonly TMP_FontAsset? font;
-        private readonly Dictionary<string,Sprite?> artwork=new(StringComparer.Ordinal);
+        private readonly GuiResourceSet<(string Path,long Revision),Sprite> artwork=new();
+        private long revision;
         private readonly Sprite? nativeGold,buttonSkin,buttonHighlight;
         private readonly Image payment,proceeds;
         private readonly Transform board;
@@ -86,8 +87,7 @@ internal sealed partial class UnityViewHost
         private Sprite? Art(string path)
         {
             if(string.IsNullOrWhiteSpace(path))return null;
-            if(artwork.TryGetValue(path,out var prior)&&prior!=null)return prior;
-            try{return artwork[path]=ResourceLoader.Load<Sprite>(path);}
+            try{return artwork.Get((path,revision),key=>host.appearances.Resources.TableSprite(key.Path));}
             catch(Exception error){Unavailable(path,error);return null;}
         }
         private void Unavailable(string key,Exception error)=>Diag.For(host.log,"gui.market.art-unavailable")?
@@ -185,7 +185,7 @@ internal sealed partial class UnityViewHost
             var rect=(RectTransform)frame.transform;
             rect.anchorMin=rect.anchorMax=rect.pivot=Vector2.one*.5f;
             rect.sizeDelta=new Vector2(1920,1080);rect.anchoredPosition=Vector2.zero;
-            widget.Object.AddComponent<MarketFit>().Bind(rect);
+            widget.Object.AddComponent<MarketFit>().Bind(rect,artwork);
             var content=Node("Content",rect);Stretch(content);main=content.AddComponent<CanvasGroup>();board=content.transform;
             Tile(board,"BackGround",0,0,1920,1080,Pic(source,"BackGround"),Ink);
             Tile(board,"Merchant",0,0,1920,1080,Pic(source,"Content/Charactor"),Color.clear);
@@ -235,8 +235,11 @@ internal sealed partial class UnityViewHost
             confirm=new Control(this,dialog.transform,"Confirm",984,570,179,80);
         }
 
-        internal void Bind(MarketPage next)
+        public void Dispose()=>artwork.Dispose();
+        internal void Bind(MarketPage next)=>artwork.Rebind(()=>BindPage(next));
+        private void BindPage(MarketPage next)
         {
+            revision=host.resourceRevision();
             page=next;
             bool asking=next.Confirm!=null;
             main.interactable=main.blocksRaycasts=!asking;
@@ -287,7 +290,9 @@ internal sealed partial class UnityViewHost
 internal sealed class MarketFit : MonoBehaviour
 {
     private RectTransform? board;
-    internal void Bind(RectTransform target){board=target;OnRectTransformDimensionsChange();}
+    private IDisposable? artwork;
+    internal void Bind(RectTransform target,IDisposable images){board=target;artwork=images;OnRectTransformDimensionsChange();}
+    private void OnDestroy(){artwork?.Dispose();artwork=null;}
     private void OnRectTransformDimensionsChange()
     {
         if(board==null)return;

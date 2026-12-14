@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Aura.Core.Content.Catalog;
+using Aura.Core.Presentation.Media;
 using UnityEngine;
 
 namespace Aura.Core.Replay;
@@ -14,30 +15,46 @@ internal sealed class StructuredArt : IDisposable
     private readonly ContentCatalog? content;
     private readonly IReadOnlyDictionary<string,PublishedSprite[]> references;
     private readonly Dictionary<string,Sprite[]> cache=new(StringComparer.OrdinalIgnoreCase);
-    private readonly List<UnityEngine.Object> owned=new();
+    private readonly List<ResourceLease<Sprite>> owned=new();
     internal StructuredArt(ContentCatalog? content,IReadOnlyDictionary<string,PublishedSprite[]> references)
     {this.content=content;this.references=references;}
+    internal static bool IsRecorded(string path)=>path.StartsWith("Mods/",StringComparison.OrdinalIgnoreCase)||
+        path.StartsWith("AuraWorkshop/",StringComparison.Ordinal);
     internal Sprite[] Resolve(string request)
     {
         if(cache.TryGetValue(request,out var existing))return existing;
         if(content==null||!references.TryGetValue(request,out var images)||images.Length is <1 or >2048)
             throw new InvalidDataException("这场战斗没有可核对的发布图像 "+request);
-        var sprites=new List<Sprite>();
-        foreach(var entry in images)
+        if(request.StartsWith("AuraWorkshop/",StringComparison.Ordinal))
         {
-            var bytes=content.ReadPublishedSprite(request,entry);
-            var texture=new Texture2D(2,2,TextureFormat.RGBA32,false){hideFlags=HideFlags.HideAndDontSave};
-            owned.Add(texture);
-            if(!texture.LoadImage(bytes,true))throw new InvalidDataException("发布图像无法解码 "+entry.File);
-            var sprite=Sprite.Create(texture,new Rect(0,0,texture.width,texture.height),new Vector2(.5f,.5f),100f);
-            owned.Add(sprite);sprite.name=Path.GetFileNameWithoutExtension(entry.File);
-            sprites.Add(sprite);
+            if(images.Length!=1||!content.MatchesWorkImage(request,images[0]))
+                throw new InvalidDataException("缺少录制时的创作卡原画 "+request);
+            var lease=content.MediaResources.TableSprite(request);
+            owned.Add(lease);
+            return cache[request]=new[]{lease.Value};
         }
-        return cache[request]=sprites.ToArray();
+        // A frame name belongs to this take. Never rename a shared sprite or a borrowed host frame.
+        var batch=new List<ResourceLease<Sprite>>();
+        try
+        {
+            foreach(var entry in images)
+            {
+                var bytes=content.ReadPublishedSprite(request,entry);
+                batch.Add(content.MediaResources.NamedFrame(entry.Digest,bytes,Path.GetFileNameWithoutExtension(entry.File)));
+            }
+            var sprites=batch.Select(lease=>lease.Value).ToArray();
+            owned.AddRange(batch);
+            return cache[request]=sprites;
+        }
+        catch
+        {
+            foreach(var lease in batch)lease.Dispose();
+            throw;
+        }
     }
     public void Dispose()
     {
-        for(int i=owned.Count-1;i>=0;i--)if(owned[i]!=null)UnityEngine.Object.Destroy(owned[i]);
+        foreach(var lease in owned)lease.Dispose();
         owned.Clear();cache.Clear();
     }
 }

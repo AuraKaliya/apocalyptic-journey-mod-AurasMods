@@ -26,6 +26,9 @@ internal sealed class WorkshopContext : IDisposable
     internal IContentApi Content { get; }
     internal IResourceApi Resources { get; }
     internal ScopeRef Runtime => access.Runtime;
+    internal PublishedSprite? RecordWorkImage(string address,string card)=>catalog.RecordWorkImage(address,card);
+    internal bool MatchesWorkImage(string address,PublishedSprite recorded)=>catalog.MatchesWorkImage(address,recorded);
+    internal bool HasWorkshopImage(string address) => catalog.HasWorkshopImage(address);
 
     internal WorkshopContext(string root, string author = "A")
     {

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
@@ -86,41 +85,6 @@ internal sealed partial class NativeMediaSignals
             bar.BuffDic.TryGetValue(id,out var live)&&ReferenceEquals(live,item),()=>renderer.sprite,s=>renderer.sprite=s,
             ()=>fight.statuses.TryGetValue(status.InstanceId,out var enrolled)&&ReferenceEquals(status,enrolled));
     }
-    private void DiscoverOpenBuffIcons()
-    {
-        foreach(var item in UnityEngine.Object.FindObjectsByType<BuffItem>(FindObjectsSortMode.None))
-        {
-            if(item.buffConfig is not BuffItemConfig config||item.status is not StatusManager status||item.buffBarUI==null||
-                !media.HasPresentation(PresentationSlot.BuffIcon,config.BuffId)||
-                item.transform.Find("Content/Image")?.GetComponent<SpriteRenderer>() is not SpriteRenderer renderer||renderer.sprite==null||
-                icons.ContainsKey(renderer.GetInstanceID())||string.IsNullOrWhiteSpace(config.Icon))continue;
-            // This original load may predate the hooks. Compare its real sprite or complete pixels to the exact active source.
-            Texture2D? sample=null;
-            try
-            {
-                var visible=renderer.sprite;bool same;
-                if(config.Icon.StartsWith("Mods/",StringComparison.Ordinal))
-                {
-                    string root=Path.GetFullPath(Globals.ModsPath).TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar)+Path.DirectorySeparatorChar;
-                    string path=Path.GetFullPath(ResourceLoader.ResolveModPath(config.Icon));
-                    if(!path.StartsWith(root,StringComparison.OrdinalIgnoreCase))continue;
-                    if(!Path.HasExtension(path))path=new[]{".png",".jpg",".jpeg"}.Select(ext=>path+ext).FirstOrDefault(File.Exists)??"";
-                    if(!File.Exists(path)||new FileInfo(path).Length>16*1024*1024||!visible.texture.isReadable)continue;
-                    sample=new Texture2D(2,2);
-                    same=ImageConversion.LoadImage(sample,File.ReadAllBytes(path))&&visible.rect==new Rect(0,0,sample.width,sample.height)&&
-                        visible.texture.width==sample.width&&visible.texture.height==sample.height&&visible.texture.GetPixels32().SequenceEqual(sample.GetPixels32());
-                }
-                else same=!Path.HasExtension(config.Icon)&&Resources.Load<Sprite>(config.Icon)==visible;
-                if(same)BindBuffSprite(item,config,status,item.buffBarUI,visible);
-            }
-            catch(Exception error){Diag.For(log, "presentation.icon-original-unavailable")?.Write(("buff", config.BuffId), ("reason", error.GetType().Name));}
-            finally
-            {
-                if(sample!=null)UnityEngine.Object.Destroy(sample);
-            }
-        }
-    }
-
     private sealed class ChoiceIcons
     {
         internal ChoiceIcons? Parent;

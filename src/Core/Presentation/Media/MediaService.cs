@@ -99,6 +99,7 @@ namespace Aura.Core.Presentation.Media
         private static bool Name(string? s,int max=200)=>!string.IsNullOrWhiteSpace(s)&&s!.Length<=max&&s==s.Trim()&&!s.Any(char.IsControl);
         private static Result<T> Fail<T>(CoreErrorCode code,string why)=>Result<T>.Failure(code,why);
         private static Result<Unit> Ok()=>Result<Unit>.Success(Unit.Value);
+        internal MediaResourcePool Resources=>content.MediaResources;
         internal MediaService(ScopeCatalog scopes,ContentCatalog content,SettingsService settings,NetworkActionService network,CombatCardService cards,CombatEffectsService effects,
             CareerRuleService careers,AdventureEventService events,OperationCoordinator operations,Action<string> log)
         {
@@ -115,7 +116,7 @@ namespace Aura.Core.Presentation.Media
         internal void AttachNative(GUI.ModeCards modeCards)
         {
             if(player!=null||closed)return;
-            player=NativeMediaPlayer.Create(log);signals=new NativeMediaSignals(this,player,cards,effects,careers,events,preferences,owner,scopes,log,modeCards);
+            player=NativeMediaPlayer.Create(Resources,log);signals=new NativeMediaSignals(this,player,cards,effects,careers,events,preferences,owner,scopes,log,modeCards);
         }
         internal void Close()
         {
@@ -267,7 +268,7 @@ namespace Aura.Core.Presentation.Media
             PresentationSlot.BattlefieldBackdrop=>"战斗场地",PresentationSlot.MapNodeArtwork=>"地图节点图",PresentationSlot.BlessingIcon=>"祝福图标",
             PresentationSlot.BuffIcon=>"状态图标",PresentationSlot.EnemyDictionaryIcon=>"敌人图鉴头像",PresentationSlot.CardMaterial=>"卡牌动态材质",PresentationSlot.GuiEntryIcon=>"工具栏图标",_=>"事件 CG"};
         private static bool Matches(PresentationSlot slot,ResourceKind kind)=>ResourceTarget.Accepts(ResourceTarget.UseFor(slot),kind);
-        private static bool NativeAddress(string? key)=>key!=null&&(GameMedia.TryResolveAddress(key,out _,out _)||NativeMediaPlayer.MusicKey(key,out _,out _));
+        private static bool NativeAddress(string? key)=>key!=null&&(GameMedia.TryResolveAddress(key,out _,out _)||NativeMediaSource.MusicKey(key,out _,out _));
         private static bool Address(string? key)=>key!=null&&(NativeAddress(key)||ResourceId.TryParse(key,out _));
         private Result<Asset> Resolve(PresentationSlot slot,string id,string resource,double seconds,ScopeRef scope,string? subject=null)
         {
@@ -275,13 +276,13 @@ namespace Aura.Core.Presentation.Media
             bool raw=id.StartsWith(RawPrefix,StringComparison.Ordinal);
             if(raw&&(slot==PresentationSlot.CardMaterial||!Subject(subject)||id!=RawPrefix+resource||!ResourceId.TryParse(resource,out _)))
                 return Fail<Asset>(CoreErrorCode.SourceUnavailable,"素材不适用于此对象。");
-            if(NativeMediaPlayer.MusicKey(resource,out var path,out int index))
-                return slot==PresentationSlot.BattleMusic&&NativeMediaPlayer.MusicClip(path,index)!=null?
+            if(NativeMediaSource.MusicKey(resource,out var path,out int index))
+                return slot==PresentationSlot.BattleMusic&&NativeMediaSource.MusicClip(path,index)!=null?
                     Result<Asset>.Success(new Asset{Id=id,Resource=resource,Path=resource,Kind=nameof(ResourceKind.Audio),Seconds=seconds,Version=typeof(ResourceLoader).Module.ModuleVersionId.ToString("N")}):
                     Fail<Asset>(CoreErrorCode.SourceUnavailable,"此原生曲目在当前游戏版本不可用。");
-            if(GameMedia.TryResolveAddress(resource,out var kind,out var key))
+            if(GameMedia.TryResolveAddress(resource,out var kind,out _))
             {
-                if(!Matches(slot,kind)||!NativeMediaPlayer.Canonical(key)||!content.GetNativeResourceKind(owner,resource,scope).HasValue)
+                if(!Matches(slot,kind)||!content.GetNativeResourceKind(owner,resource,scope).HasValue)
                     return Fail<Asset>(CoreErrorCode.SourceUnavailable,"游戏中没有可用于此信号的原生素材。");
                 return Result<Asset>.Success(new Asset{Id=id,Resource=resource,Kind=kind.ToString(),Version=typeof(ResourceLoader).Module.ModuleVersionId.ToString("N"),
                     Path=resource,Seconds=seconds});

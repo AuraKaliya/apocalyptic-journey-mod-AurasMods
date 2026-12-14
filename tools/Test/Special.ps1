@@ -1,4 +1,4 @@
-param([string]$Name,[string]$Sandbox,[string]$GameManagedDir,[string]$DotNet,[string]$InstalledMods,[switch]$DesktopSession)
+param([string]$Name,[string]$Sandbox,[string]$GameManagedDir,[string]$DotNet,[string]$InstalledMods,[switch]$DesktopSession,[string]$Configuration='Release')
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path -LiteralPath "$PSScriptRoot/../..").Path
 Set-Location -LiteralPath $root
@@ -17,6 +17,7 @@ switch ($Name) {
         if($LASTEXITCODE){throw 'Portrait check failed'}
     }
     'components' {& ./src/tests/Core/Presentation/ComponentPackage.ps1}
+    'unity-resources' {& ./tools/Build/Build-Gui.ps1 -Task VerifyMedia -Configuration $Configuration -DesktopSession:$DesktopSession}
     'unity-components' {& ./tools/Build/Build-Gui.ps1 -Task VerifyComponents -DesktopSession:$DesktopSession}
     'unity' {& ./tools/Build/Build-Gui.ps1 -Task Verify -DesktopSession:$DesktopSession}
     default {throw "No special check $Name"}

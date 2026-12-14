@@ -80,6 +80,7 @@ function Get-ProductionTargets($Paths,$Items) {
         [void]$targets.Add("src/Mods/$p/$p.Runtime.csproj")
     }
     foreach($item in $Items){
+        if($item.Name -eq 'unity-resources'){[void]$targets.Add($core)}
         if($item.Module){ [void]$targets.Add("src/Mods/$($item.Module)/$($item.Module).Runtime.csproj") }
     }
     foreach($p in $Paths){

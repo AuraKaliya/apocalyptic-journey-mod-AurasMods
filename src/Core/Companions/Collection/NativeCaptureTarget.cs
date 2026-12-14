@@ -71,7 +71,7 @@ namespace Aura.Core.Companions.Collection
         internal static bool ArtworkReady(string dictionary,string form,Func<string,bool> hasSprites)=>
             !string.IsNullOrWhiteSpace(dictionary)&&!string.IsNullOrWhiteSpace(form)&&
             hasSprites(dictionary.TrimEnd('/')+"/Dict")&&hasSprites(form.TrimEnd('/')+"/Idle");
-        internal bool HasOriginalArtwork(string? dictionaryEntry)
+        internal bool HasOriginalArtwork(string? dictionaryEntry,Func<string,bool> hasFrames)
         {
             if(enemy==null||enemy.dataConfig?.data==null||!enemy.dataConfig.data.TryGetValue("Animation",out var path)||string.IsNullOrWhiteSpace(path))return false;
             path=path.TrimEnd('/');
@@ -84,7 +84,7 @@ namespace Aura.Core.Companions.Collection
             string key=dictionary+"|"+path;
             if(artPath==key&&(artReady||DateTime.UtcNow.Ticks<retryArt))return artReady;
             artPath=key;artReady=false;retryArt=DateTime.UtcNow.AddSeconds(2).Ticks;
-            try{artReady=ArtworkReady(dictionary,path,folder=>ResourceLoader.LoadAll<UnityEngine.Sprite>(folder)?.Length>0);}
+            try{artReady=ArtworkReady(dictionary,path,hasFrames);}
             catch(Exception){artReady=false;}
             return artReady;
         }

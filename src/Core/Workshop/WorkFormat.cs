@@ -34,6 +34,9 @@ namespace Aura.Core.Workshop
         internal static string NativeCardId(PublishedResourceRef reference) =>
             reference.Id.Provider + "_Workshop_" + AtomicFileStore.Key(reference.ToString());
 
+        internal static string CardIcon(WorkRelease release) => release.Content.Art == null
+            ? release.Content.GameIcon : "AuraWorkshop/" + release.Reference.Sha256 + ".png";
+
         internal static JObject Reference(PublishedResourceRef value) => new JObject
         {
             ["provider"] = value.Id.Provider.Value, ["id"] = value.Id.LocalId,

@@ -5,6 +5,7 @@ using Aura.Core.Api.GUI;
 using Aura.Core.Api.Operations;
 using Aura.Core.Api.Presentation;
 using Aura.Core.Presentation;
+using Aura.Core.Presentation.Media;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -18,7 +19,8 @@ internal sealed class FloatingToolbar : MonoBehaviour
     private GuiCatalog catalog=null!;
     private GuiCatalog.Route launcher=null!;
     private Action<Result<Unit>> submit=null!;
-    private Func<GuiCatalog.Route,Sprite?> icon=null!;
+    private Func<GuiCatalog.Route,string,ResourceLease<Sprite>?> icon=null!;
+    private readonly GuiResourceSet<GuiCatalog.Item,Sprite> icons=new();
     private RectTransform host=null!,root=null!,rail=null!,content=null!,detail=null!;
     private TMP_Text tip=null!;
     private ScrollRect scroll=null!;
@@ -33,7 +35,7 @@ internal sealed class FloatingToolbar : MonoBehaviour
     internal Transform? Detail=>showing!=null?detail:null;
     internal bool Matches(GuiCatalog.Route route)=>launcher.Item==route.Item&&launcher.Context.Scope.Equals(route.Context.Scope);
     internal static FloatingToolbar Create(RectTransform parent,GuiCatalog catalog,GuiCatalog.Route route,
-        Func<GuiCatalog.Route,Sprite?> icon,Action<Result<Unit>> submit,int index)
+        Func<GuiCatalog.Route,string,ResourceLease<Sprite>?> icon,Action<Result<Unit>> submit,int index)
     {
         var mount=Child(parent,"Aura.Floating."+route.Key);
         mount.anchorMin=Vector2.zero;mount.anchorMax=Vector2.one;mount.offsetMin=mount.offsetMax=Vector2.zero;
@@ -42,8 +44,11 @@ internal sealed class FloatingToolbar : MonoBehaviour
         var spec=(GuiFloatingButtonSpec)route.Entry;
         bar.right=spec.Dock==GuiDockEdge.Right;bar.height=Mathf.Clamp(.52f-index*.12f,.2f,.8f);
         if(route.Item.Dock is {} dock&&dock.Scope.Equals(route.Context.Scope)){bar.right=dock.Right;bar.height=dock.Height;}
-        bar.Initialize(spec);return bar;
+        try{bar.Initialize(spec);return bar;}
+        catch{bar.Retire();throw;}
     }
+    internal void Retire(){gameObject.SetActive(false);icons.Dispose();Destroy(gameObject);}
+    private void OnDestroy()=>icons.Dispose();
     private static RectTransform Child(Transform parent,string name)
     {
         var rect=(RectTransform)new GameObject(name,typeof(RectTransform)).transform;
@@ -78,17 +83,16 @@ internal sealed class FloatingToolbar : MonoBehaviour
         var art=Child(rect,"Icon");art.anchorMin=Vector2.zero;art.anchorMax=Vector2.one;
         float inset=primary?1:7;art.offsetMin=new Vector2(inset,inset);art.offsetMax=-art.offsetMin;
         var image=art.gameObject.AddComponent<Image>();image.preserveAspect=true;image.raycastTarget=false;
-        SetButtonIcon(b,route,primary);
         var hint=rect.gameObject.AddComponent<FloatingHint>();
         hint.Show=()=>{if(tip==null)return;hinted=route.Item;tip.text=EntryBadge.Hint(route,catalog.State(route));tip.gameObject.SetActive(true);Reveal(b);};
         hint.Hide=()=>{if(tip!=null&&hinted==route.Item){hinted=null;tip.gameObject.SetActive(false);}};
         return b;
     }
-    private void SetButtonIcon(Button button,GuiCatalog.Route route,bool primary)
+    private void SetButtonIcon(Button button,GuiCatalog.Route route,GuiEntryState state,bool primary)
     {
         var art=(RectTransform)button.transform.Find("Icon");
         var image=art.GetComponent<Image>();
-        image.sprite=icon(route);image.enabled=image.sprite!=null;
+        image.sprite=icons.Replace(route.Item,icon(route,state.Icon));image.enabled=image.sprite!=null;
         if(primary)button.targetGraphic=image.enabled?image:button.GetComponent<Image>();
         var fallback=art.Find("Fallback");
         if(!image.enabled&&fallback==null)
@@ -98,7 +102,6 @@ internal sealed class FloatingToolbar : MonoBehaviour
             var text=rect.gameObject.AddComponent<TextMeshProUGUI>();text.text=route.Entry.Title.Substring(0,1);
             text.alignment=TextAlignmentOptions.Center;text.raycastTarget=false;
         }
-        var state=catalog.State(route);
         string caption=state.Caption.Length==0?route.Entry.Title:state.Caption;
         appearance[route.Item]=(state.Icon,state.Caption);
         if(fallback!=null){fallback.GetComponent<TMP_Text>().text=caption.Substring(0,1);fallback.gameObject.SetActive(!image.enabled);}
@@ -119,12 +122,9 @@ internal sealed class FloatingToolbar : MonoBehaviour
         var next=active?catalog.Detail?.Item:null;
         if(next!=null&&(!tools.Any(t=>t.Item==next)||!catalog.CanSubmitDetail())){catalog.CloseFloatingDetail();next=null;}
         bool rebuild=buttons.Count!=tools.Length||buttons.Where((b,i)=>b.Route.Item!=tools[i].Item).Any();
-        if(iconRevision!=resources)
-        {
-            SetButtonIcon(main,launcher,true);
-            if(!rebuild)foreach(var pair in buttons)SetButtonIcon(pair.Button,pair.Route,false);
-        }
-        iconRevision=resources;
+        var launcherState=catalog.State(launcher);
+        if(iconRevision!=resources||!appearance.TryGetValue(launcher.Item,out var priorLauncher)||priorLauncher!=(launcherState.Icon,launcherState.Caption))
+            SetButtonIcon(main,launcher,launcherState,true);
         var prior=showing;bool was=expanded;
         int selectedIndex=-1;string? selectedKey=null;
         if(active&&rebuild&&EventSystem.current?.currentSelectedGameObject is {} selected)
@@ -134,7 +134,14 @@ internal sealed class FloatingToolbar : MonoBehaviour
         }
         if(rebuild)
         {
-            foreach(var b in buttons){appearance.Remove(b.Route.Item);b.Button.gameObject.SetActive(false);Destroy(b.Button.gameObject);}buttons.Clear();
+            foreach(var b in buttons)
+            {
+                appearance.Remove(b.Route.Item);
+                b.Button.gameObject.SetActive(false);
+                if(!tools.Any(t=>t.Item==b.Route.Item))icons.Remove(b.Route.Item);
+                Destroy(b.Button.gameObject);
+            }
+            buttons.Clear();
             foreach(var tool in tools)
                 buttons.Add((tool,MakeButton(content,tool,()=>submit(catalog.ToggleTool(tool)))));
         }
@@ -142,13 +149,14 @@ internal sealed class FloatingToolbar : MonoBehaviour
         foreach(var pair in buttons)
         {
             var state=catalog.State(pair.Route);
-            if(!appearance.TryGetValue(pair.Route.Item,out var priorArt)||priorArt!=(state.Icon,state.Caption))
-                SetButtonIcon(pair.Button,pair.Route,false);
+            if(iconRevision!=resources||!appearance.TryGetValue(pair.Route.Item,out var priorArt)||priorArt!=(state.Icon,state.Caption))
+                SetButtonIcon(pair.Button,pair.Route,state,false);
             if(hinted==pair.Route.Item)tip.text=EntryBadge.Hint(pair.Route,state);
             pair.Button.interactable=state.Enabled;
             EntryBadge.Set(pair.Button.transform,state.Count);
             if(state.Count>0)pending=1;
         }
+        iconRevision=resources;
         EntryBadge.Set(main.transform,active?0:pending,true);
         expanded=active;showing=next;rail.gameObject.SetActive(active);detail.gameObject.SetActive(next!=null);
         if(rebuild||was!=active||prior!=next)Layout();

@@ -5,6 +5,7 @@ using Aura.Core.Api.GUI;
 using Aura.Core.Api.Operations;
 using Aura.Core.Api.Presentation;
 using Aura.Core.Presentation;
+using Aura.Core.Presentation.Media;
 using Michsky.MUIP;
 using TMPro;
 using UnityEngine;
@@ -166,7 +167,7 @@ internal sealed partial class NativeSlots : IDisposable
         if(!slots.Remove(key,out var pair)||pair.Button==null)return;
         pair.Button.gameObject.SetActive(false);Object.Destroy(pair.Button.gameObject);
     }
-    internal void Sync(IReadOnlyDictionary<ViewSurface,Transform?> hosts,Func<GuiCatalog.Route,string,Sprite?> load,long generation,Func<bool> blocked)
+    internal void Sync(IReadOnlyDictionary<ViewSurface,Transform?> hosts,Func<GuiCatalog.Route,string,ResourceLease<Sprite>?> load,long generation,Func<bool> blocked)
     {
         catalog.CheckOpenTool();
         var keep=new HashSet<string>(StringComparer.Ordinal);
@@ -214,5 +215,5 @@ internal sealed partial class NativeSlots : IDisposable
         slots[key]=(button,route);
         return button;
     }
-    public void Dispose(){foreach(string k in mapSlots.Keys.ToArray())RemoveMap(k);tab.Dispose();foreach(var key in slots.Keys.ToArray())Remove(key);}
+    public void Dispose(){foreach(string k in mapSlots.Keys.ToArray())RemoveMap(k);mapIcons.Dispose();tab.Dispose();foreach(var key in slots.Keys.ToArray())Remove(key);}
 }

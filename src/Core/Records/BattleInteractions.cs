@@ -15,6 +15,9 @@ internal sealed class PickupFrame
 {
     public string Key="",Label="",Resource="",Version="",Hash="";
     public long Remaining;
+
+    internal bool Matches(PublishedResourceRef available)=>Resource==available.Id.ToString()&&
+        Version==available.Version.ToString()&&Hash==available.Sha256;
 }
 
 internal sealed partial class AdventureRecordService

@@ -54,7 +54,7 @@ internal sealed partial class NativeMediaSignals
         if(frames==null||path!=key)
         {
             key=path;
-            frames=ResourceLoader.LoadAll<Sprite>(path);
+            frames=NativeSpriteFrames.Host(path);
         }
         return frames;
     }
