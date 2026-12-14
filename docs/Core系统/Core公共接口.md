@@ -166,7 +166,7 @@ public interface IOperationApi
 | `Operations.Transactions` | `IOperationApi` | 本地具名动作声明负载类型和版本、作用域、可选目标及处理器。调用方通过返回的 `Kind` 提交并按操作 ID 查询。预期修订使用 `OperationTargets.Table / File / RandomPool` 生成稳定键。提交前重核参与对象，未知目标或陈旧修订以具体错误退回。网络行为指令接入主机解析和连接身份核实。 |
 | `State.Tables` | `IStateApi` | `DefineTable` 声明字段可见性、写权限和主机／个人权威。`WriteTable` 按行身份暂存修改。`ReadTable` 指定同一操作句柄时可读取自己的草稿。`Observe` 在提交后按投影返回变化的行，续订错过修订时得到 `Rebased` 和完整基线。 |
 | `State.SystemFiles` | `ISystemFileApi` | 按提供者、文件种类、文档和所有者识别文件。登记 schema 和字段默认值后，可打开、读快照、编辑草稿及暂存保存。多个读写句柄共享同一文件作用域，同时只发放一份写权。带新正文的 `SaveSystemFile(staging,file,expected,json)` 允许具名续步在自己的事务中写入，取消时保留进入操作前的草稿。 |
-| `State.SystemFileManagement` | `ISystemFileManagementApi` | 本人预设库按文件种类列出可读项及不可读原因。另存、改名和删除提交列表中的修订与原件摘要，Core 在写锁内复核。已有目标返回冲突；中断的改名只有在原改名意图、源和目标均可证实时才继续。新封装带写入标识，同名同内容重建后的旧确认会过期。[文件管理契约](../../src/Core/Public/Files/SystemFileManagementContracts.cs) |
+| `State.SystemFileManagement` | `ISystemFileManagementApi` | 本人预设库按文件种类列出可读项及不可读原因。`InspectSystemFile` 在相同读取权限下只核对指定原件，返回当前身份、修订、可读状态与摘要。另存、改名和删除提交列表中的修订与原件摘要，Core 在写锁内复核。已有目标返回冲突；中断的改名只有在原改名意图、源和目标均可证实时才继续。新封装带写入标识，同名同内容重建后的旧确认会过期。[文件管理契约](../../src/Core/Public/Files/SystemFileManagementContracts.cs) |
 | `Operations.Random` | `IRandomApi` | `OpenStream` 定位作用域中的提供者随机流。`SetPool` 登记带权候选。`Preview` 不推进游标。`Draw` 为事务预约一次正式抽取，提交后可用 `GetReceipt` 查所选身份、前后游标、次数和失败原因。 |
 
 同一随机流有未结束的抽取时，改池和另一笔抽取返回 `Conflict`。完成或取消之后可重试。正式受理的有限次抽取遇到空池、数量不合法或池修订过期，提交后消耗一次，游标停在原处。同一意图重发依原操作查回执。纯预览、权限拒绝和主动取消均保持次数。公共随机流只服务主动接入的机制。各玩法何时使用原生抽样点由对应业务阶段核实。
@@ -1241,7 +1241,15 @@ Core 0.1.153 为本机备战界面保留一个动态模型。绑定页面、玩�
 
 ## GUI 组件与入口
 
-**已确认 · 0.1.146**　[契约](../../src/Core/Public/GUI/GuiContracts.cs) · [组合控件](../../src/Core/Public/GUI/Components.cs) · [界面规划](../GUI/业务/游戏界面规划.md)
+**Core 0.1.159**　[契约](../../src/Core/Public/GUI/GuiContracts.cs) · [组合控件](../../src/Core/Public/GUI/Components.cs) · [界面规划](../GUI/业务/游戏界面规划.md)
+
+页面通过 [GuiControls](../../src/Core/Public/GUI/Components.cs) 和 [ViewComponent](../../src/Core/Public/Presentation/ViewContracts.cs) 声明结构。`Primary`、`Danger`、`Choice`、`CheckBox`、`Switch`、`Segments` 和 `Category` 选择操作语义。`WithAction(role, selected, waiting, size)` 为常规按钮返回独立声明，`Standard`、`Compact`、`Large` 指定尺寸。选中项随业务状态更新，键盘焦点由宿主管理。禁用、等待或旧代次的动作在宿主入口被拒绝。`ViewContext.Language` 用于生成当前语言的控件文本。输入及反馈规则见[窗口与交互](../GUI/业务/窗口与交互.md)。
+
+`Search` 的 `editSession` 标记当前编辑会话，`Heading`、`Section` 和 `Label` 分别声明页标题、分组标题与正文。`ResourceSelector` 组合当前值、预览和更换。`ViewComponent.AudioPreview` 使用独立的播放序号，结束通知只可更新本地展示。
+
+[资源契约](../../src/Core/Public/Content/ResourceContracts.cs)中的 `GetActiveResources` 与按 ID 读取使用相同作用域，列出可选根资源。`GetPublishedManifest` 供本机登记和同步使用。`WithDisplayName` 只提供显示名，身份仍由发布方、稳定 ID、版本和摘要决定。`PresentationDefinition.PersonalVoiceSetting` 可绑定同一提供者的个人资源字段，限定单一对象和单段语音，统一演出沿用发布声明。
+
+需要两个动作的确认时，`ChoiceRequest.AsDialog(message, destructive)` 要求两个选项、正文非空、关闭查看入口。第一项为安全动作，第二项为提交动作。取消和选择分别回到原有业务流程。通用组件由 Core 解析，外部调用者无须提供 Unity 路径或脚本。
 
 在发布声明的必需或可选能力中列出 `GUI.Components`，通过 `session.GetService<IGuiApi>()` 获取。现有 `IViewApi` 在此版本也实现 `IGuiSource`。自定义 HUD 继续通过 `ViewDefinition` 选择锚点、组合、主题和替换对象。
 

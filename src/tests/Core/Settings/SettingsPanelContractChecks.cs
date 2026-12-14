@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using Aura.Core.Api.GUI;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Operations;
 using Aura.Core.Api.Presentation;
@@ -24,7 +25,8 @@ namespace Aura.Content.Tests
             foreach(var kind in new[]{ScopeKind.Runtime,ScopeKind.Adventure,ScopeKind.Battle})
                 Ok(live.RegisterSetting(new SettingSpec(kind.ToString(),kind.ToString(),SettingValueKind.Integer,"0",
                     writer:SettingWriter.Host,requiredScope:kind)));
-            Ok(live.RegisterSetting(new SettingSpec("Mode","选择类型",SettingValueKind.Text,"\"a\"",choices:new[]{"a","b"})));
+            Ok(live.RegisterSetting(new SettingSpec("Mode","选择类型",SettingValueKind.Text,"\"a\"",choices:new[]{"a","b","c"})));
+            Ok(live.RegisterSetting(new SettingSpec("Tone","色调",SettingValueKind.Text,"\"暖色\"",choices:new[]{"暖色","冷色"})));
             var type = AppDomain.CurrentDomain.GetAssemblies().Single(a=>a.GetName().Name=="AuraTools.Runtime")
                 .GetType("AuraTools.AuraToolsModule",true)!;
             var module = (ICoreModule)Activator.CreateInstance(type)!;
@@ -36,7 +38,13 @@ namespace Aura.Content.Tests
                 ViewHost.Instance At(ViewSurface surface,string name) => Ok(world.Views.Mount(world.Views.Visible(surface).Single(v=>v.Id.LocalId==name),runtime));
                 ViewHost.Instance Current()=>At(ViewSurface.SettingsPage,"SettingsPanel");
                 string Editor(ViewHost.Instance page,string id)=>page.Components.Keys.Single(k=>k.StartsWith("Edit/Scopes/"+id+"@",StringComparison.Ordinal));
-                void Scope(string kind){Ok(world.Views.Input(Current(),"ShowScopes"));Ok(world.Views.Input(Current(),"Scope/"+kind));}
+                void Scope(string kind)
+                {
+                    Ok(world.Views.Input(Current(),"ShowScopes"));
+                    var choices=Current().Components["ScopeOptions"].Children;
+                    Require(choices.Count(c=>c.Selected)==1&&choices.All(c=>c.ActionRole==GuiActionRole.Segment),"Scope selector lost its active segment.");
+                    Ok(world.Views.Input(Current(),"Scope/"+kind));
+                }
                 void Category(string id)=>Ok(world.Views.Input(Current(),"Category/"+id));
                 Require(!world.Views.Visible(ViewSurface.Menu).Any(v=>v.Id.Provider.Value=="AuraTools"),"Unexpected main-menu launcher.");
                 Ok(world.Views.Navigation!.Settings());
@@ -54,6 +62,11 @@ namespace Aura.Content.Tests
                 world.Views.Navigation.LeaveSettings(false);Ok(world.Views.Navigation.Settings());
                 Require(Current().Components["PageTitle"].Text=="冒险工具","Switching native tabs lost the category.");
                 Category("content");
+                var tones=Current().Components["Options/field:Scopes/Tone"].Children;
+                Require(tones.Count==2&&tones[0].Selected&&tones.All(c=>c.ActionRole==GuiActionRole.Segment),"Named pair did not use independent segments.");
+                Ok(world.Views.Input(Current(),tones[1].Key));
+                Require(Ok(live.GetEffectiveSetting("Scopes/Tone",fight)).PlayerJson=="\"冷色\""&&
+                    !world.Views.Input(Current(),tones[0].Key).IsSuccess,"Segment change used the wrong value or accepted an old binding.");
                 void ChooseMode()
                 {
                     var current=Current();
@@ -103,6 +116,8 @@ namespace Aura.Content.Tests
                 Require(Current().Root.Kind==ComponentKind.Hidden,"Actual settings close did not release its visible model.");
                 Ok(world.Views.Navigation.Settings());
                 Require(Current().Components["PageTitle"].Text=="通用设置","New window retained the previous category.");
+                PresetPanelChecks.Run(world,ui,root,Current);
+                ResourcePanelChecks.Run(world,root,Current);
                 Category("content");ChooseMode();
                 var newJourney=world.Scopes.Open(ScopeKind.Adventure,runtime,OwnerRef.System,"second-adventure");
                 world.Choices.Tick();Require(!world.Choices.Pending,"Changing scenes retained the previous scope's pending choice.");

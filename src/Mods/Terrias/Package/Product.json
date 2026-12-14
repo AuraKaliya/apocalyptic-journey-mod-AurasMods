@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "productId": "Terrias",
-  "productVersion": "0.1.157",
+  "productVersion": "0.1.159",
   "requiredApi": {
-    "minInclusive": "0.1.157",
+    "minInclusive": "0.1.159",
     "maxExclusive": "0.2.0"
   },
   "modules": [
@@ -321,6 +321,7 @@
     {"source": "src/resource/Terrias/Resources/Characters/Wuna/Live2D/Default/Motions/FloatIdle.motion3.json", "target": "Resources/Characters/Wuna/Live2D/Default/Motions/FloatIdle.motion3.json", "registeredBy": "Visual.WunaPortrait"},
     {"source": "src/resource/Terrias/Resources/Characters/Wuna/Live2D/Default/Poster.png", "target": "Resources/Characters/Wuna/Live2D/Default/Poster.png", "registeredBy": "Visual.WunaPortrait"},
     {"source": "src/resource/Terrias/Resources/Characters/Wuna/Live2D/Default/Layouts/GameEntry.json", "target": "Resources/Characters/Wuna/Live2D/Default/Layouts/GameEntry.json", "registeredBy": "Visual.WunaPortrait"},
+    {"source": "src/resource/Core/GUI/Bundles/core-common.bundle", "target": "Resources/GUI/core-common.bundle"},
     {"source": "src/resource/Core/GUI/Bundles/librarysearch.bundle", "target": "Resources/GUI/librarysearch.bundle"},
     {"source": "src/resource/Terrias/GUI/Bundles/spiritarchive.bundle", "target": "Resources/GUI/spiritarchive.bundle"},
     {"source": "src/resource/UnityProject/Assets/Terrias/GUI/LibraryBook/Sprites/SpiritPocket.png", "target": "Resources/GUI/SpiritPocket.png"},

@@ -24,6 +24,7 @@ internal sealed partial class MediaService
             JsonConvert.SerializeObject("{}")));
         if(!r.IsSuccess)throw new InvalidOperationException(r.Error.Message);
         cardMaterialField=r.Value;
+        settings.BindTextValidator(owner,cardMaterialField,json=>MaterialSettings(json).IsSuccess);
     }
     private static bool Finite(float f)=>!float.IsNaN(f)&&!float.IsInfinity(f);
     private static bool ValidCardMaterial(PresentationDefinition definition)

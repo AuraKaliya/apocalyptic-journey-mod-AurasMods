@@ -1,3 +1,4 @@
+using Aura.Core.Api.GUI;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -31,10 +32,12 @@ namespace Terrias.Presentation
         {
             var version=new Version(1,0,0);
             var art=resources.RegisterResource(new ResourceDescriptor(PortraitId,ResourceKind.Skin,version,"Resources/Images/WunaPortrait.png",
-                "10a76faf7f5bd841cb8b68a87a8a0b891c8ac08bd5a73ce778a2263dd35a180b",ResourceSyncPolicy.SyncFromHost));
+                "10a76faf7f5bd841cb8b68a87a8a0b891c8ac08bd5a73ce778a2263dd35a180b",ResourceSyncPolicy.SyncFromHost)
+                .WithDisplayName(new GuiText("乌娜 · 默认立绘","烏娜 · 預設立繪","WuNa · Default portrait","ウナ・標準立ち絵")));
             if(!art.IsSuccess)return Result<Unit>.Failure(art.Error);
             var voice=resources.RegisterResource(new ResourceDescriptor(VoiceId,ResourceKind.Audio,version,"Resources/Audio/WunaSelection.wav",
-                "56ae60029258a60a37c10c509e3cd9e3385b740840d40f651cb0d72d1b590b00",ResourceSyncPolicy.SyncFromHost));
+                "56ae60029258a60a37c10c509e3cd9e3385b740840d40f651cb0d72d1b590b00",ResourceSyncPolicy.SyncFromHost)
+                .WithDisplayName(new GuiText("乌娜 · 选择角色","烏娜 · 選擇角色","WuNa · Character selection","ウナ・キャラクター選択")));
             if(!voice.IsSuccess)return Result<Unit>.Failure(voice.Error);
             foreach(var spec in new[]{
                 new SettingSpec("ShowPortrait","在战斗中显示乌娜立绘",SettingValueKind.Boolean,"false"),

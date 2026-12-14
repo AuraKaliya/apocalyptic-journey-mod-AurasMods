@@ -10,6 +10,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using Aura.Core.Api.Content;
 using Aura.Core.Api.Hosting;
+using Aura.Core.Api.GUI;
+using Aura.Core.Content.Resources;
 using Aura.Core.Api.Operations;
 using Aura.Core.Content.Catalog;
 using Aura.Core.Hosting.Modules;
@@ -141,7 +143,15 @@ namespace Aura.Content.Tests
         {
             var api=world.BindResources(a); var other=world.BindResources(b); var extra=world.BindResources(a2);
             var v1=new Version(1,0,0); var v2=new Version(1,1,0);
-            var blue=D("Skin",v1,"Resources/skin.bin","blue",ResourceSyncPolicy.SyncFromHost);
+            var original=D("Skin",v1,"Resources/skin.bin","blue",ResourceSyncPolicy.SyncFromHost);
+            var name=new GuiText("青空","青空","Sky","あおぞら");
+            var blue=original.WithDisplayName(name);
+            Check(original.DisplayName==null&&CatalogRules.Equal(original,blue),"captions may not mutate the declaration or alter byte identity");
+            foreach(string invalid in new[]{" ",new string('a',161),"A\nB"})
+            {
+                try{blue.WithDisplayName(new GuiText("甲","甲",invalid,"甲"));throw new InvalidOperationException("Invalid caption was accepted.");}
+                catch(ArgumentException){}
+            }
             var gold=D("Skin",v1,"Resources/skin.bin","amber",ResourceSyncPolicy.SyncFromAllMembers);
             var aId=new ResourceId(a.Provider,"Skin"); var bId=new ResourceId(b.Provider,"Skin");
             var blueRef=new PublishedResourceRef(aId,v1,blue.Sha256);
@@ -152,6 +162,17 @@ namespace Aura.Content.Tests
             var needs=D("Dependent",v1,"Resources/second.bin","gold",ResourceSyncPolicy.SyncFromAllMembers,blueRef);
             var hd=Ok(other.RegisterResource(needs));
             var manifest=Ok(other.GetPublishedManifest(scopes.Root));
+            var active=manifest.Entries.Single(e=>e.Identity.Equals(blueRef));
+            var copy=ResourceCatalog.Decode(ResourceCatalog.Encode(active).ToString());
+            Check(copy.Identity.Equals(blueRef)&&name.Equals(copy.Descriptor.DisplayName)&&GuiControls.ResourceTitle(copy,"ja")=="あおぞら"&&
+                GuiControls.ResourceTitle(copy,"en")=="Sky","localized resource caption roundtrip");
+            foreach(var plain in new[]{original,original.WithDisplayName(aId.ToString()),original.WithDisplayName(blue.Sha256),original.WithDisplayName(blue.PackagePath)})
+            {
+                var encoded=ResourceCatalog.Encode(active);
+                if(plain.DisplayName==null)encoded.Remove("displayName");
+                else encoded["displayName"]!["zh"]=plain.DisplayName.Chinese;
+                Check(GuiControls.ResourceTitle(ResourceCatalog.Decode(encoded.ToString()),"zh")=="立绘","fallback printed a storage identifier");
+            }
             Check(manifest.Entries.Count==3 && manifest.Entries.Count(x=>x.Descriptor.Policy==ResourceSyncPolicy.SyncFromAllMembers)==2,"only explicit published entries in both policies");
             Check(world.IsResourceAvailable(b,"AtlasA/Skin",scopes.Root) && !world.IsResourceAvailable(b,"AtlasA/Draft",scopes.Root) &&
                 Ok(world.ResolveFile(b,"AtlasA/Skin",scopes.Root)).EndsWith(blue.Sha256+".bin",StringComparison.Ordinal) &&
@@ -192,12 +213,21 @@ namespace Aura.Content.Tests
                 Ok(reopened.BindResources(a).GetPublishedManifest(scopes.Root)).Entries.Count==0,"archived exact bytes survive restart without inventing a publishing source");
             AddPackage(reopened,root,"AtlasA","Installed_A_Upgraded","blue","green",new Version(2,0,0));
             var reissued=reopened.BindResources(a);
-            Ok(reissued.RegisterResource(blue));
+            Ok(reissued.RegisterResource(blue.WithDisplayName("深空")));
+            Check(GuiControls.ResourceTitle(Ok(reissued.ResolveResource(aId,scopes.Root)),"zh")=="深空",
+                "reissue must use the current caption even when it reuses archived bytes");
             var archived=Ok(reissued.ResolveResource(blueRef,scopes.Root));
             Check(archived.ProviderVersion.Equals(new Version(1,0,0)) &&
                 Ok(reissued.ResolveResource(aId,scopes.Root)).ProviderVersion.Equals(archived.ProviderVersion) &&
                 Ok(reissued.GetPublishedManifest(scopes.Root)).Entries.Single().ProviderVersion.Equals(archived.ProviderVersion),
                 "reissued identical release retains its original publisher version in active, historical and synchronization views");
+            reopened.SetRoomResources(new[]{archived});
+            Check(GuiControls.ResourceTitle(Ok(reissued.GetActiveResources(scopes.Root)).Entries.Single(),"zh")=="青空",
+                "the room uses the name on its active release");
+            reopened.SetRoomResources(Ok(reissued.GetPublishedManifest(scopes.Root)).Entries);
+            Check(GuiControls.ResourceTitle(Ok(reissued.GetActiveResources(scopes.Root)).Entries.Single(),"zh")=="深空",
+                "a new room caption should refresh even when pre-existing bytes match");
+            reopened.SetRoomResources(null);
             reopened.Close();
         }
 

@@ -138,9 +138,11 @@ internal static partial class SpiritProgression
                 }));
                 left.Add(Row("Team",actions));
             }
-            left.Add(Row("Filter",new[]{GuiControls.Search("Search",query,"搜索精灵名称"),Button("Warehouse",warehouseOnly?"显示全部":"仅看仓库",()=>{
-                warehouseOnly=!warehouseOnly;page=0;return Done();
-            })}));
+            ViewComponent Filter(string key,string title,bool onlyWarehouse)=>
+                Button(key,title,()=>{warehouseOnly=onlyWarehouse;page=0;return Done();})
+                    .WithAction(GuiActionRole.Choice,warehouseOnly==onlyWarehouse);
+            left.Add(GuiControls.Search("Search",query,"搜索精灵名称"));
+            left.Add(GuiControls.Segments("Filter",Filter("AllSpirits","全部",false),Filter("Warehouse","仅仓库",true)));
             var matches=index.Values.Where(c=>(!warehouseOnly||!slots.Contains(c.Id))&&SpiritArchive.Match(names[c.Id],query))
                 .OrderByDescending(c=>c.Id==next).ThenBy(c=>Name(c),StringComparer.CurrentCulture).ThenBy(c=>c.Id,StringComparer.Ordinal).ToArray();
             int last=Math.Max(0,(matches.Length-1)/PageSize);page=Math.Clamp(page,0,last);

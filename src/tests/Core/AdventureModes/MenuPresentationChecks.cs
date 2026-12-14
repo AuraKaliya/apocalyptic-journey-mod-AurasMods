@@ -36,10 +36,27 @@ internal static class MenuPresentationChecks
             localized.LocalizedTitle.Resolve("en")=="AuraTools"&&localized.Id==entry.Id,"Localization changed the registered settings identity.");
         var label=GuiControls.SettingsLabel("Label","通用设置\n管理本人的预设");
         var action=GuiControls.SettingsToggle("Enable",true,false);
+        var off=GuiControls.SettingsToggle("Enable",false);
         var row=GuiControls.SettingsRow("Field",label,action);
         Require(row.Children.Count==2&&label.Children.Select(n=>n.Text).SequenceEqual(new[]{"通用设置","管理本人的预设"})&&
-            label.Text=="通用设置\n管理本人的预设"&&!action.Enabled&&action.Resource!=GuiControls.SettingsToggle("Enable",false).Resource,
+            label.Text=="通用设置\n管理本人的预设"&&!action.Enabled&&off.Enabled&&
+            action.Resource==off.Resource&&action.ActionRole==GuiActionRole.Switch&&off.ActionRole==action.ActionRole&&
+            action.Selected&&!off.Selected&&action.Text=="开启"&&off.Text=="关闭",
             "The settings row lost its description or failed to distinguish the two toggle states.");
+        var all=GuiControls.Choice("All","全部",true);
+        var store=GuiControls.Choice("Stored","仅仓库",false,false);
+        var filter=GuiControls.Segments("Filter",all,store);
+        Require(filter.Children.All(c=>c.ActionRole==GuiActionRole.Segment)&&filter.Children[0].Selected&&
+            !filter.Children[1].Enabled&&all.ActionRole==GuiActionRole.Choice,"Segments lost scope or mutated the source controls.");
+        foreach(var group in new[]{new[]{all},new[]{store,store},new[]{all,GuiControls.Choice("Other","其它",true)},new[]{all,off}})
+        {
+            try{GuiControls.Segments("Bad",group);throw new InvalidOperationException("Invalid segment group accepted.");}
+            catch(ArgumentException){}
+        }
+        var check=GuiControls.CheckBox("Include","保留",true);
+        var media=GuiControls.ResourceSelector("Portrait",label,GuiControls.Action("Show","预览"),GuiControls.Action("Change","更换"));
+        Require(check.ActionRole==GuiActionRole.CheckBox&&check.Selected&&media.Children.Select(n=>n.Key)
+            .SequenceEqual(new[]{"Label","Show","Change"}),"Checkbox inclusion or separate preview/change action was lost.");
         var request=new ChoiceRequest("Replace",default,"替换存档",
             new[]{new ChoiceOption("Keep","保留存档"),new ChoiceOption("Replace","替换并新开")},allowReselect:false,allowInspection:false);
         var dialog=request.AsDialog("无法撤销。",true);

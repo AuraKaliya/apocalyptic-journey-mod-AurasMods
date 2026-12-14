@@ -46,6 +46,9 @@ namespace Aura.Core.Api.State
     /// </summary>
     public interface ISystemFileManagementApi
     {
+        /// <summary>Read one persisted identity and digest without enumerating siblings or opening a writer.</summary>
+        Result<SystemFileEntry> InspectSystemFile(ScopeRef scope, SystemFileId file);
+
         /// <summary>Lists the readable and unreadable documents of one kind for one owner the caller may read.</summary>
         Result<IReadOnlyList<SystemFileEntry>> ListSystemFiles(ScopeRef scope, string kind, OwnerRef owner);
 

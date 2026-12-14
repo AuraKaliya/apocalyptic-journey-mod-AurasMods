@@ -71,6 +71,28 @@ internal static class CareerPortraitChecks
         {
             var presentation = media.Bind(access);
             var operations = world.Operations.Bind(access);
+            var settings=world.Settings.Bind(access);
+            string Take(string subject)=>media.PersonalAssets(access.Runtime,PresentationSlot.Voice,subject).First().Resource;
+            void SetVoice(string? value)
+            {
+                const string field="Terrias/Voice";
+                var current=settings.GetEffectiveSetting(field,access.Runtime).Value;
+                var tx=operations.BeginOperation(new OperationRequest(access.Runtime,Guid.NewGuid().ToString("N"),
+                    access.LocalPlayer,"PortraitChecks.Voice")).Value.Transaction!;
+                _=(value==null?settings.ClearPlayerOverride(tx,field,current.Revision):
+                    settings.SetPlayerOverride(tx,field,current.Revision,new JValue(value).ToString(Newtonsoft.Json.Formatting.None))).Value;
+                Check(operations.Commit(tx).Value.Status==OperationStatus.Committed,"voice preference commit");
+            }
+            string selection=PresentationSubjects.Selection(Career);
+            var others=new[]{PresentationSubjects.LowHealth(Career),PresentationSubjects.SkillVoice(Career+"_grave_song"),
+                PresentationSubjects.Victory(Career),PresentationSubjects.Selection("Terrias_columbina_columbina")};
+            var unchanged=others.Select(Take).ToArray();
+            Check(Take(selection)=="Terrias/WunaSelection","original selection voice");
+            SetVoice("Terrias/Voice.Wuna.LowHealth.1");
+            Check(Take(selection)=="Terrias/Voice.Wuna.LowHealth.1"&&others.Select(Take).SequenceEqual(unchanged),
+                "a personal voice should only change the bound event");
+            SetVoice(null);
+            Check(Take(selection)=="Terrias/WunaSelection","voice reset");
             void Change(string? option)
             {
                 var choices = presentation.GetPresentationChoices(access.Runtime, PresentationSlot.RoleSkin, Career).Value;

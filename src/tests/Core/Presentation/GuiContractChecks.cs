@@ -1,11 +1,19 @@
 using System;
 using System.Linq;
+using System.IO;
+using System.Collections.Generic;
+using Aura.Foundation.Storage;
 using Aura.Core.Api.GUI;
+using Aura.Core.Api.Content;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Operations;
 using Aura.Core.Api.Presentation;
 using Aura.Core.Api.Settings;
 using Aura.Core.Hosting.Modules;
+using Feedback=Aura.Core.Presentation.ControlFeedbackState;
+using FeedbackKind=Aura.Core.Presentation.FeedbackKind;
+using FeedbackTint=Aura.Core.Presentation.FeedbackTint;
+using SettingsLayout=Aura.Core.Presentation.SettingsLayout;
 
 namespace Aura.Content.Tests;
 
@@ -15,6 +23,107 @@ internal static class GuiContractChecks
     private static void Expect(bool ok,string reason)
     {if(!ok)throw new InvalidOperationException(reason);count++;}
     private static T Ok<T>(Result<T> r)=>r.IsSuccess?r.Value:throw new InvalidOperationException(r.Error.Message);
+    private static void CheckControlFeedback()
+    {
+        var media=new Aura.Core.Presentation.MediaActivation();
+        Expect(!media.Start(false,()=>true)&&!media.Start(true,null)&&media.Start(true,()=>true)&&!media.Start(true,()=>true),
+            "An inactive parent started media, or re-enabling duplicated it.");
+        media.Interrupted();
+        Expect(!media.Start(true,()=>false)&&media.Start(true,()=>true),"A retired or interrupted media request was not checked.");
+        var draft=new Aura.Core.Presentation.DraftInput("A");
+        Expect(draft.Changed("B"),"The new preset name was ignored.");
+        draft.Accept("B");
+        Expect(!draft.Changed("B")&&draft.Changed("A")&&draft.Changed(""),"Restoring the original name left a stale draft.");
+        var control=new Feedback{Hovered=true};
+        control.Select(false);
+        Expect(control.Current(true).Surface==FeedbackTint.Hover&&!control.Current(true).Corners,
+            "Pointer entry was not highlighted or acquired navigation corners");
+        control.Select(true);
+        Expect(control.Current(true).Corners&&!control.Selected,"Keyboard focus changed the committed selection");
+        Expect(control.Press(true)&&control.Current(true).Surface==FeedbackTint.Press&&!control.Current(true).Corners
+            &&control.Current(false).Surface==FeedbackTint.Disabled
+            &&!control.TryActivate(false,0),"Disabled control retained input or press feedback");
+        Expect(!control.TryActivate(true,0),"Keyboard submit overtook a held pointer");
+        control.Select(true);
+        control.Refresh(true,true);
+        Expect(control.Selected&&!control.Pressed&&control.Current(true).Selection&&!control.Current(true).Corners&&!control.TryActivate(true,0),
+            "Waiting must retain selection and suppress interaction");
+        control.Refresh(true,false);
+        Expect(control.TryActivate(true,0)&&!control.TryActivate(true,0)&&control.Complete(false)&&!control.Complete(true)
+            &&control.Current(true).Surface==FeedbackTint.Failure,"A repeated submit or reply replaced the first result");
+        control.ClearResult();
+        Expect(control.Current(true).Corners&&control.Selected,"Result feedback lost focus or selection");
+        control.Refresh(false,false);
+        Expect(!control.TryActivate(true,.04)&&control.TryActivate(true,.12)&&control.Complete(true)
+            &&control.Current(true).Surface==FeedbackTint.Success,"Rebinding bypassed the repeat guard or blocked a later action");
+        Expect(control.TryActivate(true,.3),"A completed action blocked a new one");
+        control.Refresh(true,true);
+        Expect(!control.Complete(false),"A late response changed the new binding");
+        control.Refresh(true,false);
+        Expect(control.TryActivate(true,.5),"Waiting did not release input");
+        control.Leave();
+        Expect(!control.Complete(true)&&!control.Current(true).Corners&&control.Current(true).Surface==FeedbackTint.Normal&&control.Selected,
+            "A hidden control retained transient input or cleared committed selection");
+        var input=new Feedback{Kind=FeedbackKind.Input};
+        var rest=input.Current(true);
+        input.Hovered=true;
+        var hover=input.Current(true);
+        input.Select(false);
+        var edit=input.Current(true);
+        Expect(rest.Frame<hover.Frame&&hover.Frame<edit.Frame&&edit.Frame==1&&!edit.Corners&&edit.Surface==FeedbackTint.Plain
+            &&!input.Responds(true)&&!input.Press(true)&&!input.TryActivate(true,0),
+            "Text editing should brighten the complete frame without button press, tint or sound");
+        foreach(var kind in new[]{FeedbackKind.Tab,FeedbackKind.Segment})
+        {
+            var tab=new Feedback{Kind=kind};
+            var frame=tab.Current(true).Frame;
+            tab.Hovered=true;
+            var over=tab.Current(true);
+            tab.Refresh(true,false);
+            tab.Hovered=false;tab.Select(true);
+            var focused=tab.Current(true);
+            tab.Select(false);
+            Expect(over.Frame>frame&&over.Surface==FeedbackTint.Plain&&!over.Selection&&!over.Corners&&
+                focused.Corners&&focused.Selection&&tab.Current(true).Selection&&!tab.Current(true).Corners,
+                "A tab or segment mixed hover, navigation and committed selection");
+        }
+        foreach(var kind in new[]{FeedbackKind.Checkbox,FeedbackKind.Switch})
+        {
+            var toggle=new Feedback{Kind=kind,Hovered=true};
+            toggle.Refresh(true,false);
+            var over=toggle.Current(true);
+            Expect(over.Detail==FeedbackTint.Hover&&over.Surface==FeedbackTint.Plain&&!over.Selection&&
+                toggle.Press(true)&&toggle.Current(true).Detail==FeedbackTint.Press&&toggle.Selected,
+                "A toggle tinted the whole hit area or changed the model before the reply");
+            toggle.Pressed=false;
+            Expect(toggle.TryActivate(true,1),"Live toggle ignored a click");
+            var replacement=new Feedback{Kind=kind};
+            replacement.ContinueFrom(toggle);
+            Expect(!replacement.Complete(false)&&!replacement.TryActivate(true,1.04)&&!replacement.Selected&&replacement.TryActivate(true,1.12),
+                "A revised toggle inherited old input rights or bypassed the repeat guard");
+        }
+    }
+    private static void CheckSettingsLayout()
+    {
+        Expect(SettingsLayout.SameFieldAction("Toggle/Field@1/2/1","Toggle/Field@1/3/1")&&
+            !SettingsLayout.SameFieldAction("Toggle/Field@1/2/1","Toggle/Field@2/2/1")&&
+            !SettingsLayout.SameFieldAction("Toggle/Field@1/2","Toggle/Other@2/3")&&
+            !SettingsLayout.SameFieldAction("Toggle/Field@1/2","Revert/Field@2/3")&&
+            !SettingsLayout.SameFieldAction("Save","Save"),"Focus can only follow the same revised field action.");
+        Expect(!SettingsLayout.Stack(270,1)&&SettingsLayout.Stack(419,2)&&!SettingsLayout.Stack(420,2)
+            &&SettingsLayout.Stack(500,3)&&!SettingsLayout.Stack(530,3),"Settings rows did not adapt to available width and visible cells");
+        Expect(SettingsLayout.Stack(599,3,true)&&!SettingsLayout.Stack(600,3,true)&&!SettingsLayout.Stack(635,3,true),
+            "The resource selector must fit the native settings pane and stack below 600 units");
+        Expect(SettingsLayout.Stack(479,2,true)&&!SettingsLayout.Stack(480,2,true)&&!SettingsLayout.Stack(300,1,true),
+            "A resource selector counted a hidden preview or squeezed the current value");
+        // The viewport extends from -50 to 50 and the list can scroll 200 units.
+        float Position(float bottom,float top)=>SettingsLayout.Reveal(.5f,300,-50,50,bottom,top);
+        Expect(Position(-50,30)==.5f&&Position(-80,80)==.5f,"Visible or oversized controls shifted the list");
+        Expect(Position(-75,-45)==.375f&&Position(45,75)==.625f,"Moving focus did not expose the nearest clipped edge");
+        Expect(Position(-250,-125)==0&&Position(125,250)==1,"A large navigation step scrolled beyond the list");
+        Expect(SettingsLayout.Reveal(.25f,100,-50,50,80,95)==.25f&&SettingsLayout.Reveal(.25f,300,0,0,50,60)==.25f,
+            "An unmeasured or non-scrollable viewport changed the saved position");
+    }
     private static void CheckEnemyPortraitRead()
     {
         // The packaged Harmony is compiled against Mono mscorlib. Resolve its
@@ -34,6 +143,8 @@ internal static class GuiContractChecks
     }
     internal static void Run(string root)
     {
+        CheckControlFeedback();
+        CheckSettingsLayout();
         CheckEnemyPortraitRead();
         var w=new RoundServices("gui-api",1,root,_=>{});
         var t=w.Bind("Terrias","Archive");var a=w.Bind("AuraTools","Training");var local=w.Bind("Terrias","Second");
@@ -139,11 +250,33 @@ internal static class GuiContractChecks
             Expect(!floating.SetExpanded(launch,room,true).IsSuccess&&w.Views.Gui.Expanded==null,"Closed room retained a toolbar");
             var settings=Ok(t.GetService<ISettingsApi>());
             var field=Ok(settings.RegisterSetting(new SettingSpec("Intro","开场",SettingValueKind.Boolean,"true")));
+            const string address="Terrias/Example",relative="Resources/Voice.wav";
+            var folder=Path.Combine(root,"Standalone");
+            var bytes=AtomicFileStore.Utf8("voice");
+            string path=Path.Combine(folder,relative),sha=AtomicFileStore.Digest(bytes);
+            AtomicFileStore.Write(path,bytes);
+            w.Content.AddPackage("Terrias",new Version(1,0,0),folder,
+                new Dictionary<string,PublishedFile>{{relative,new PublishedFile(path,"resource",bytes.Length,sha)}});
+            var publishedAudio=Ok(t.GetService<IResourceApi>());
+            Ok(publishedAudio.RegisterResource(new ResourceDescriptor("Example",ResourceKind.Audio,new Version(1,0,0),
+                relative,sha,ResourceSyncPolicy.SyncFromHost).WithDisplayName("序幕")));
+            string voice=Ok(settings.RegisterSetting(new SettingSpec("Voice","试听示例",SettingValueKind.Resource,
+                Newtonsoft.Json.JsonConvert.SerializeObject(address),resourceKinds:new[]{ResourceKind.Audio})));
             var home=w.Views.Navigation!;
             Expect(home.Available&&home.Title=="Terrias","Standalone content settings unavailable");
             Ok(home.Settings());
             var homeView=w.Views.Visible(ViewSurface.SettingsPage).Single(v=>v.Id.LocalId=="NativeSettings");
             var model=Ok(w.Views.Mount(homeView,w.Scopes.Root));
+            Expect(model.Components["Setting/"+field].ActionRole==GuiActionRole.Switch&&
+                model.Components["Row/"+voice].Resource=="settings.resource"&&model.Components["Preview/"+voice].Text=="试听"&&
+                model.Components["Label/"+voice+"/Hint"].Text=="序幕 · Terrias"&&
+                !model.Components.Values.Any(n=>n.Text.Contains(address)),"Standalone settings leaked a media key or lost a typed control.");
+            Ok(w.Views.Input(model,"Preview/"+voice));
+            model=Ok(w.Views.Mount(homeView,w.Scopes.Root));
+            Expect(model.Components["Media"].Resource==address,"Standalone preview was consumed by an intermediate refresh.");
+            w.Views.PreviewEnded(model,"Media",true);
+            model=Ok(w.Views.Mount(homeView,w.Scopes.Root));
+            Expect(!model.Components.ContainsKey("Media"),"Standalone audition did not return to the idle state.");
             Ok(w.Views.Input(model,"Setting/"+field));
             Expect(Ok(settings.GetEffectiveSetting(field,w.Scopes.Root)).EffectiveJson=="false","Standalone override missing");
             var portal=new GuiEntry("Settings","设置",GuiArea.SettingsHome)

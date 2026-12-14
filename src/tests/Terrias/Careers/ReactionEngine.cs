@@ -63,6 +63,7 @@ internal sealed class ReactionEngine : IResourceApi, IDisposable
     public Result<CatalogHandle> UpdateResource(CatalogHandle handle,Revision expected,ResourceDescriptor descriptor)=>throw new NotSupportedException();
     public Result<Unit> Unregister(CatalogHandle handle,Revision expected)=>throw new NotSupportedException();
     public Result<PublishedResource> ResolveResource(ResourceId id,ScopeRef scope)=>throw new NotSupportedException();
+    public Result<PublishedResourceManifest> GetActiveResources(ScopeRef scope)=>throw new NotSupportedException();
     public Result<PublishedResourceManifest> GetPublishedManifest(ScopeRef scope)=>throw new NotSupportedException();
     public void Dispose()=>service.Close();
 }

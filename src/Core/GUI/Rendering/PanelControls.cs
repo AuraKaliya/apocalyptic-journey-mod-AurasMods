@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using Aura.Core.Api.Presentation;
+using Aura.Core.Api.GUI;
 using Aura.Core.Hosting;
 using TMPro;
 using UnityEngine;
@@ -25,42 +26,46 @@ internal sealed partial class UnityViewHost
         if(node.Kind==ComponentKind.Column)
         {
             NativeImage(background,settings?SettingsArt("Screen Setting/Back"):DialogTemplate()?.Find("Content/Background"),PanelInk);
-            layout.padding=new RectOffset(13,13,11,11);layout.spacing=6;
+            layout.padding=settings?new RectOffset(16,16,16,16):new RectOffset(13,13,11,11);
+            layout.spacing=settings?8:6;
         }
         else if(node.Kind==ComponentKind.Scroll)
         {
-            layout.padding=new RectOffset(4,4,4,6);layout.spacing=settings?6:5;
+            layout.padding=new RectOffset(4,4,4,6);layout.spacing=settings?8:5;
             background.color=new Color(.023f,.02f,.105f,.57f);
         }
         else
         {
-            bool field=node.Resource=="settings.row";
-            background.color=field?new Color(.18f,.15f,.29f,.56f):Color.clear;
-            layout.padding=field?new RectOffset(11,9,7,7):new RectOffset(0,0,1,1);
-            layout.spacing=8;
+            bool field=node.Resource is "settings.row" or "settings.resource";
+            background.color=Color.clear;
+            layout.padding=field?new RectOffset(12,12,6,6):new RectOffset(0,0,1,1);
+            layout.spacing=node.Resource=="settings.segments"?2:8;
+            if(layout is AdaptiveSettingsRow adaptive)adaptive.ResourceSelector=node.Resource=="settings.resource";
             layout.childAlignment=TextAnchor.MiddleLeft;
             layout.childForceExpandHeight=false;
         }
     }
-    private void DrawSection(GameObject obj,ViewComponent node,ViewTheme theme,LayoutElement size,bool settings)
+    private void DrawSection(GameObject obj,ViewComponent node,ViewTheme theme,LayoutElement size,CommonControls.Parts? parts)
     {
         bool heading=node.Resource=="settings.heading";
-        size.minWidth=0;size.preferredWidth=0;
-        size.minHeight=size.preferredHeight=heading?54:43;
-        var plate=obj.AddComponent<Image>();plate.raycastTarget=false;
-        NativeImage(plate,settings?SettingsArt("Screen Setting/description"):null,
-            heading?new Color(.17f,.12f,.24f,.85f):Color.clear);
-        var label=Node("Label",obj.transform);
-        Rect(label,new ViewRect(0,0,1,1,15,3,-10,-2));Text(label,node.Text,theme,false);
-        var text=label.GetComponent<TMP_Text>();
-        NativeType(text,null,heading?29:23,17);text.fontStyle=FontStyles.Bold;
-        text.color=PanelGold;text.textWrappingMode=TextWrappingModes.NoWrap;
-        text.overflowMode=TextOverflowModes.Ellipsis;
-        if(plate.sprite==null)
+        size.minWidth=size.preferredWidth=0;
+        size.minHeight=size.preferredHeight=heading?56:48;
+        var plate=parts?.Background??obj.AddComponent<Image>();plate.raycastTarget=false;
+        if(heading)
         {
-            Decoration(obj,"Marker",new ViewRect(0,.19f,0,.81f,2,0,6,0),PanelGold);
-            Decoration(obj,"Underline",new ViewRect(0,0,1,0,2,0,-2,1),new Color(.75f,.61f,.37f,.64f));
+            NativeImage(plate,DialogTemplate()?.Find("Content/Background"),PanelInk);
+            if(plate.sprite!=null)plate.color*=new Color(.74f,.71f,.80f);
         }
+        else plate.color=Color.clear;
+        var label=parts?.Caption?.gameObject??Node("Label",obj.transform);
+        if(parts==null)Rect(label,new ViewRect(0,0,1,1,16,4,-12,-4));
+        Text(label,node.Text,theme,false);
+        var text=label.GetComponent<TMP_Text>();
+        NativeType(text,null,heading?32:26,heading?26:22);
+        text.fontStyle=heading?FontStyles.Bold:FontStyles.Normal;
+        text.color=heading?PanelGold:new Color32(215,194,158,255);
+        text.textWrappingMode=TextWrappingModes.Normal;text.overflowMode=TextOverflowModes.Overflow;
+        obj.AddComponent<FloatingCaptionLayout>().Caption=text;
     }
     private static void StyleBody(TMP_Text label,ViewComponent node,LayoutElement size,bool settings)
     {
@@ -69,63 +74,98 @@ internal sealed partial class UnityViewHost
         size.minWidth=0;size.preferredWidth=0;
         size.minHeight=hint?22:name?27:settings?31:32;
         label.textWrappingMode=TextWrappingModes.Normal;
-        label.fontSize=hint?18:name?23:21;
+        label.fontSize=hint?19:name?23:22;
         label.color=hint?new Color(.8f,.78f,.82f):name?PanelGold:new Color(.94f,.903f,.81f);
         label.margin=new Vector4(3,0,3,0);
         // Keep TMP's measured preferred height. The enclosing list fits wrapped lines, even after an in-place edit.
         label.gameObject.AddComponent<FloatingCaptionLayout>().Caption=label;
     }
-    private void StyleAction(ViewComponent node,Button button,Image fill,TMP_Text label,LayoutElement size)
+    private ControlFeedback StyleAction(ViewComponent node,Button button,Image fill,TMP_Text label,
+        LayoutElement size,CommonControls.Parts? parts,Widget? widget)
     {
-        size.minWidth=0;size.preferredWidth=0;size.preferredHeight=size.minHeight;
-        FocusTint(button);
-        if(IsCategory(node))
+        size.minWidth=size.preferredWidth=0;
+        size.minHeight=size.preferredHeight=node.ControlSize switch
         {
-            size.minHeight=size.preferredHeight=52;
-            NativeType(label,null,22,17);label.textWrappingMode=TextWrappingModes.NoWrap;
-            Decoration(button.gameObject,"Selection",new ViewRect(0,.11f,0,.89f,1,0,5,0),PanelGold);
-            return;
-        }
-        bool toggle=node.Resource is "settings.toggle.on" or "settings.toggle.off";
-        if(toggle)
-        {
-            fill.color=new Color(.23f,.19f,.33f);
-            var box=Decoration(button.gameObject,"Check",new ViewRect(0,.5f,0,.5f,12,-13,38,13),PanelGold);
-            NativeImage(box,SettingsArt(NativeCheck),PanelGold);
-            if(node.Resource=="settings.toggle.on")
-            {
-                var mark=Decoration(button.gameObject,"Checkmark",new ViewRect(0,.5f,0,.5f,4,-12,49,25),new Color(.44f,.29f,.21f));
-                NativeImage(mark,SettingsArt(NativeCheck+"/Checkmark"),new Color(.46f,.27f,.17f));
-                if(mark.sprite==null)Rect(mark.gameObject,new ViewRect(0,.5f,0,.5f,16,-9,34,9));
-            }
-            else if(box.sprite==null)
-                Decoration(button.gameObject,"Empty",new ViewRect(0,.5f,0,.5f,15,-10,35,10),PanelInk);
-            label.margin=new Vector4(42,0,5,0);
-        }
-        else
-        {
-            NativeImage(fill,DialogTemplate()?.Find("Buttons/Confirm/Normal/Background"),new Color(.31f,.245f,.37f));
-            label.margin=new Vector4(9,2,9,2);
-        }
-        label.color=PanelGold;label.fontSize=21;
+            GuiControlSize.Compact=>40,GuiControlSize.Large=>60,_=>Mathf.Max(50,size.minHeight)
+        };
         label.textWrappingMode=TextWrappingModes.Normal;
-        button.gameObject.AddComponent<FloatingCaptionLayout>().Caption=label;
-    }
-    private void StyleInput(TMP_InputField field,Image background,LayoutElement size,GameObject viewport)
-    {
-        size.minWidth=0;size.preferredWidth=0;size.preferredHeight=size.minHeight;
-        background.color=new Color(.048f,.038f,.145f);
-        var frame=Decoration(field.gameObject,"Frame",new ViewRect(0,0,1,0,0,0,0,2),PanelGold);
-        var slider=SettingsArt(NativeSlider+"frame");
-        if(slider!=null)
+        label.overflowMode=TextOverflowModes.Overflow;
+        label.fontSize=node.ControlSize switch {GuiControlSize.Compact=>20,GuiControlSize.Large=>26,_=>22};
+        label.color=PanelGold;
+        bool standalone=node.ActionRole==GuiActionRole.Switch&&!button.transform.parent.TryGetComponent<AdaptiveSettingsRow>(out _);
+        if(node.ActionRole!=GuiActionRole.Switch||standalone)
+            button.gameObject.AddComponent<FloatingCaptionLayout>().Caption=label;
+        var kind=FeedbackKind.Button;
+        var frame=parts?.Frame;
+        switch(node.ActionRole)
         {
-            Stretch(frame.gameObject);NativeImage(frame,slider,Color.clear);
+            case GuiActionRole.Category:
+            case GuiActionRole.Segment:
+                bool category=node.ActionRole==GuiActionRole.Category;
+                kind=category?FeedbackKind.Tab:FeedbackKind.Segment;
+                size.minHeight=size.preferredHeight=category?52:48;
+                if(parts==null)NativeImage(fill,DialogTemplate()?.Find("Content/Background"),PanelInk);
+                else fill.color=category?new Color(.085f,.072f,.18f,.88f):new Color(.065f,.053f,.14f,.95f);
+                label.margin=new Vector4(10,4,10,4);
+                break;
+            case GuiActionRole.Switch:
+                kind=FeedbackKind.Switch;
+                fill.color=Color.clear;
+                label.gameObject.SetActive(standalone);
+                if(standalone)
+                {
+                    label.alignment=TextAlignmentOptions.MidlineLeft;
+                    label.margin=new Vector4(10,4,120,4);
+                }
+                size.minWidth=size.preferredWidth=standalone?180:108;
+                break;
+            case GuiActionRole.CheckBox:
+                kind=FeedbackKind.Checkbox;
+                fill.color=Color.clear;
+                frame=StyleCheckBox(node,button,label,parts?.Toggle,widget);
+                break;
+            default:
+                FocusTint(button);
+                bool primary=node.ActionRole is GuiActionRole.Primary or GuiActionRole.Danger;
+                ButtonSurface(fill,primary,node.ActionRole==GuiActionRole.Danger,parts?.Focus);
+                if(primary)label.fontStyle=FontStyles.Bold;
+                if(node.ActionRole==GuiActionRole.Danger)label.color=new Color(1,.73f,.64f);
+                label.margin=new Vector4(12,3,node.Waiting?32:12,3);
+                break;
         }
-        Rect(viewport,new ViewRect(0,0,1,1,10,0,-9,0));
+        var feedback=ControlFeedback.Mount(button,parts?.Focus,parts?.Selection,parts?.Busy,log,
+            kind:kind,frame:frame,label:label,handle:parts?.Switch?.Handle,track:parts?.Switch?.Track,gem:parts?.Switch?.Gem);
+        if(standalone)feedback.AlignSwitchRight();
+        feedback.Refresh(node.Selected,node.Waiting);
+        return feedback;
+    }
+    private Image StyleCheckBox(ViewComponent node,Button button,TMP_Text label,CommonBindings.ToggleButton? part,Widget? widget)
+    {
+        var box=part?.Check??Decoration(button.gameObject,"Check",new ViewRect(0,.5f,0,.5f,12,-13,38,13),PanelGold);
+        NativeImage(box,SettingsArt(NativeCheck),PanelGold);
+        var mark=part?.Checkmark??Decoration(button.gameObject,"Checkmark",new ViewRect(0,.5f,0,.5f,4,-12,49,25),PanelGold);
+        NativeImage(mark,SettingsArt(NativeCheck+"/Checkmark"),new Color(.46f,.27f,.17f));
+        if(mark.sprite==null)Rect(mark.gameObject,new ViewRect(0,.5f,0,.5f,16,-9,34,9));
+        var empty=part?.Empty??Decoration(button.gameObject,"Empty",new ViewRect(0,.5f,0,.5f,15,-10,35,10),PanelInk);
+        void Select(bool selected)
+        {
+            mark.gameObject.SetActive(selected);
+            empty.gameObject.SetActive(!selected&&box.sprite==null);
+        }
+        Select(node.Selected);
+        if(widget!=null)widget.Toggle=Select;
+        label.margin=new Vector4(50,4,32,4);label.alignment=TextAlignmentOptions.MidlineLeft;
+        return box;
+    }
+    private static void StyleInput(TMP_InputField field,Image background,LayoutElement size,GameObject viewport,bool search)
+    {
+        size.minWidth=size.preferredWidth=0;size.preferredHeight=size.minHeight=Mathf.Max(52,size.minHeight);
+        background.color=new Color(.048f,.038f,.145f);
+        field.transition=Selectable.Transition.None;
+        Rect(viewport,search?new ViewRect(0,0,1,1,44,0,-48,0):new ViewRect(0,0,1,1,12,0,-12,0));
         field.textComponent.textWrappingMode=TextWrappingModes.NoWrap;
-        field.customCaretColor=true;field.caretColor=PanelGold;
+        field.customCaretColor=true;field.caretColor=PanelGold;field.caretWidth=2;
         field.selectionColor=new Color(.63f,.45f,.26f,.61f);
-        FocusTint(field);
     }
     private void StyleSlider(ViewSlider slider,Image area,Image rail,Image handle,GameObject travel)
     {

@@ -21,7 +21,7 @@ public sealed class BundledAudio : ICoreModule
         if(selection.Item1==null)return Result<Unit>.Failure(CoreErrorCode.InvalidInput,"未知的工具包音频类型。");
         string id=session.Module.Value;
         var root=resources.Value.RegisterResource(new ResourceDescriptor(id,ResourceKind.Audio,new Version(1,0,0),
-            "Resources/Media/Audio/"+selection.Item1+".mp3",selection.Item4,ResourceSyncPolicy.SyncFromHost));
+            "Resources/Media/Audio/"+selection.Item1+".mp3",selection.Item4,ResourceSyncPolicy.SyncFromHost).WithDisplayName(selection.Item2));
         if(!root.IsSuccess)return Result<Unit>.Failure(root.Error);
         var bound=media.Value.RegisterPresentation(new PresentationDefinition(id,selection.Item2,selection.Item3,"*",session.Provider.Value+"/"+id,true,-1000));
         return bound.IsSuccess?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(bound.Error);

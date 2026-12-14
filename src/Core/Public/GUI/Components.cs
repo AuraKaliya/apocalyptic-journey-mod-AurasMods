@@ -2,8 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Aura.Core.Api.Presentation;
+using Aura.Core.Api.Content;
 
 namespace Aura.Core.Api.GUI;
+
+/// <summary>Action emphasis is independent from interaction state and the local skin.</summary>
+public enum GuiActionRole { Standard, Primary, Danger, Choice, Switch, Category, CheckBox, Segment }
+public enum GuiControlSize { Standard, Compact, Large }
 
 /// <summary>Composable controls. Item keys come from the business identity and survive reordering.</summary>
 public static class GuiControls
@@ -19,15 +24,17 @@ public static class GuiControls
         new("SettingsColumns",ComponentKind.SettingsColumns,children:new[]{categories,content});
     public static ViewComponent SettingsColumns(ViewComponent categories,ViewComponent content,string? backAction)=>
         new("SettingsColumns",ComponentKind.SettingsColumns,children:new[]{categories,content},resource:backAction??"");
-    public static ViewComponent Search(string key,string query,string prompt)=>new(key,ComponentKind.Search,query,accessibleName:prompt);
-    public static ViewComponent Category(string key,string title,bool active)=>new(key,ComponentKind.Button,title,
-        resource:"settings.category",fraction:active?1:0);
-    public static ViewComponent Category(string key,string title,bool active,string icon)=>new(key,ComponentKind.Button,title,
-        resource:"settings.category/"+icon,fraction:active?1:0);
+    /// <summary>Advance the edit session when the owner, scope or search target changes, not for each keystroke.</summary>
+    public static ViewComponent Search(string key,string query,string prompt,long editSession=0)=>
+        new(key,ComponentKind.Search,query,resource:editSession==0?"":editSession.ToString(System.Globalization.CultureInfo.InvariantCulture),accessibleName:prompt);
+    public static ViewComponent Category(string key,string title,bool active)=>new ViewComponent(key,ComponentKind.Button,title,
+        resource:"settings.category",fraction:active?1:0).WithAction(GuiActionRole.Category,active);
+    public static ViewComponent Category(string key,string title,bool active,string icon)=>new ViewComponent(key,ComponentKind.Button,title,
+        resource:"settings.category/"+icon,fraction:active?1:0).WithAction(GuiActionRole.Category,active);
     public static ViewComponent SettingsRow(string key,params ViewComponent[] controls)=>new(key,ComponentKind.Row,
         children:controls,resource:"settings.row");
     public static ViewComponent SettingsToggle(string key,bool on,bool enabled=true)=>
-        new(key,ComponentKind.Button,on?"开启":"关闭",resource:on?"settings.toggle.on":"settings.toggle.off",enabled:enabled);
+        Switch(key,on?"开启":"关闭",on,enabled);
     public static ViewComponent SettingsLabel(string key,string caption)
     {
         int split=caption.IndexOf('\n');
@@ -41,8 +48,51 @@ public static class GuiControls
     public static ViewComponent Section(string key,string text)=>new(key,ComponentKind.Text,text,resource:"settings.section");
     public static ViewComponent Label(string key,string text)=>new(key,ComponentKind.Text,text);
     public static ViewComponent Action(string key,string label,bool enabled=true)=>new(key,ComponentKind.Button,label,enabled:enabled);
-    public static ViewComponent Toggle(string key,string label,bool on,bool enabled=true)=>
-        Action(key,label+"　"+(on?"已开启":"已关闭"),enabled);
+    public static ViewComponent Primary(string key,string text,bool enabled=true)=>
+        Action(key,text,enabled).WithAction(GuiActionRole.Primary);
+    public static ViewComponent Danger(string key,string text,bool enabled=true)=>
+        Action(key,text,enabled).WithAction(GuiActionRole.Danger);
+    public static ViewComponent Choice(string key,string text,bool selected,bool enabled=true)=>
+        Action(key,text,enabled).WithAction(GuiActionRole.Choice,selected);
+    /// <summary>A binary setting. The owner commits the change before sending the next state.</summary>
+    public static ViewComponent Switch(string key,string label,bool on,bool enabled=true)=>
+        Action(key,label,enabled).WithAction(GuiActionRole.Switch,on);
+    /// <summary>An independent inclusion choice, for example a row in an application preview.</summary>
+    public static ViewComponent CheckBox(string key,string label,bool selected,bool enabled=true)=>
+        Action(key,label,enabled).WithAction(GuiActionRole.CheckBox,selected);
+    /// <summary>Mutually exclusive named alternatives. No implicit selection when the old value is missing.</summary>
+    public static ViewComponent Segments(string key,params ViewComponent[] options)
+    {
+        if(options==null||options.Length<2||options.Any(o=>o==null||o.Kind!=ComponentKind.Button||
+            o.PickupDeadline.HasValue||o.ActionRole is not (GuiActionRole.Standard or GuiActionRole.Choice or GuiActionRole.Segment))||
+            options.Count(o=>o.Selected)>1||options.Select(o=>o.Key).Distinct(StringComparer.Ordinal).Count()!=options.Length)
+            throw new ArgumentException("Expected distinct actions with at most one selection.",nameof(options));
+        return new ViewComponent(key,ComponentKind.Row,resource:"settings.segments",children:options.Select(o=>
+            o.WithAction(GuiActionRole.Segment,o.Selected,o.Waiting,o.ControlSize)));
+    }
+    /// <summary>Player-facing label only. Never render the resource address or hash in a setting.</summary>
+    public static string ResourceTitle(PublishedResource resource,string? language)
+    {
+        var data=resource.Descriptor;
+        string? caption=data.DisplayName?.Resolve(language);
+        if(!string.IsNullOrWhiteSpace(caption)&&caption!=data.LocalId&&caption!=resource.Identity.Id.ToString()&&
+            caption!=data.PackagePath&&caption!=data.Sha256)return caption!;
+        return (data.Kind switch
+        {
+            ResourceKind.Skin=>new GuiText("立绘","立繪","Portrait","立ち絵"),
+            ResourceKind.Image=>new GuiText("图片","圖片","Image","画像"),
+            ResourceKind.Audio=>new GuiText("音频","音訊","Audio","音声"),
+            _=>new GuiText("素材","素材","Asset","素材")
+        }).Resolve(language);
+    }
+    /// <summary>Keep the resource's player-facing name, preview and replacement on one responsive row.</summary>
+    public static ViewComponent ResourceSelector(string key,ViewComponent caption,ViewComponent preview,ViewComponent change)
+    {
+        if(caption?.Kind is not (ComponentKind.Column or ComponentKind.Text)||
+            preview?.Kind is not (ComponentKind.Button or ComponentKind.Hidden)||change?.Kind!=ComponentKind.Button)
+            throw new ArgumentException("Invalid resource selector fields.");
+        return new ViewComponent(key,ComponentKind.Row,resource:"settings.resource",children:new[]{caption,preview,change});
+    }
     public static ViewComponent Row(string key,params ViewComponent[] children)=>new(key,ComponentKind.Row,children:children);
     public static ViewComponent List(string key,IEnumerable<ViewComponent> items)=>new(key,ComponentKind.Scroll,children:items);
     public static ViewComponent Page<T>(string key,IReadOnlyList<T> items,int page,int size,Func<T,ViewComponent> draw)

@@ -220,12 +220,17 @@ namespace Aura.Core.Presentation.Media
             VocalGroup=AccessTools.Field(typeof(AudioManager),"vocalGroup"),EffectsGroup=AccessTools.Field(typeof(AudioManager),"effectGroup");
         private static void Route(Live item)
         {
-            var source=item.Output;var game=AudioManager.Instance;if(source==null||game==null)return;
-            var native=NativeSource(item.Slot,item.Subject);bool music=item.Slot==PresentationSlot.BattleMusic,voice=item.Slot==PresentationSlot.Voice;
+            if(item.Output!=null&&AudioManager.Instance!=null)RouteAudio(item.Output,NativeSource(item.Slot,item.Subject),
+                item.Slot==PresentationSlot.BattleMusic,item.Slot==PresentationSlot.Voice);
+        }
+        internal static void RoutePreview(AudioSource player)=>RouteAudio(player,null,false,true);
+        private static void RouteAudio(AudioSource? source,AudioSource? native,bool music,bool voice)
+        {
+            var game=AudioManager.Instance;if(source==null||game==null)return;
             var group=native!=null?native.outputAudioMixerGroup:null;
             if(group==null)group=(music?BgmGroup:voice?VocalGroup:EffectsGroup)?.GetValue(game) as AudioMixerGroup;
             source.outputAudioMixerGroup=group;
-            bool mixer=Mixer?.GetValue(game) is AudioMixer;
+            bool mixer=group!=null&&Mixer?.GetValue(game) is AudioMixer;
             if(music)
             {
                 var background=Source("_backgroundBgmSource");

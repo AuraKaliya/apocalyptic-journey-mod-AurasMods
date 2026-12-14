@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [string]$Unity='D:/Unity/6000.0.46f1/Editor/Unity.exe',
-    [ValidateSet('Import','Build','Operations','Verify','Preview','SettingsPreview')][string]$Task='Build',
+    [ValidateSet('Import','Build','Operations','Verify','Preview','SettingsPreview','Components','PreviewComponents','VerifyComponents')][string]$Task='Build',
     [switch]$DesktopSession
 )
 $ErrorActionPreference='Stop'
@@ -12,8 +12,16 @@ $version=((Get-Content "$project/ProjectSettings/ProjectVersion.txt" -First 1) -
 if(-not $editor.VersionInfo.ProductVersion.StartsWith($version)){throw "Expected Unity $version"}
 $work=[IO.Directory]::CreateDirectory("$root/build/gui").FullName
 $log=Join-Path $work ("Unity-$Task-" + (Get-Date -Format 'yyyyMMdd-HHmmssfff') + '.log')
-$method=if($Task -eq 'Import'){'LibraryArtwork.Import'}elseif($Task -eq 'Preview'){'LibrarySearchBuilder.ExportLayout'}elseif($Task -eq 'SettingsPreview'){'LibrarySearchBuilder.PreviewGameSettings'}else{"LibrarySearchBuilder.$Task"}
-$graphics=if($Task -in 'Preview','SettingsPreview'){'-force-d3d11'}else{'-nographics'}
+$method=switch($Task){
+    Import {'LibraryArtwork.Import'}
+    Preview {'LibrarySearchBuilder.ExportLayout'}
+    SettingsPreview {'LibrarySearchBuilder.PreviewGameSettings'}
+    Components {'CoreCommonBuilder.Build'}
+    VerifyComponents {'CoreCommonBuilder.Verify'}
+    PreviewComponents {'CoreCommonBuilder.Preview'}
+    default {"LibrarySearchBuilder.$Task"}
+}
+$graphics=if($Task -in 'Preview','SettingsPreview','PreviewComponents'){'-force-d3d11'}else{'-nographics'}
 $cmdline='-batchmode '+$graphics+' -quit -buildTarget Win64 -projectPath "'+$project+'" -executeMethod Aura.Gui.Editor.'+$method+' -logFile "'+$log+'"'
 # Unity arbitrates project access. A previous failed batch can leave an unowned lock file.
 Write-Output "Unity $version / $Task / $log"
@@ -42,6 +50,6 @@ if($DesktopSession){
         if($process.ExitCode){throw "Unity returned $($process.ExitCode). Inspect $log"}
     } finally { $env:TEMP=$savedTemp; $env:TMP=$savedTmp }
 }
-$summary=Select-String -LiteralPath $log -Pattern '\[LibraryArt\]|\[LibraryGUI\]|error CS[0-9]+|Exception:|error:|Aborting batchmode|Exiting batchmode successfully'
+$summary=Select-String -LiteralPath $log -Pattern '\[CoreCommon\]|\[LibraryArt\]|\[LibraryGUI\]|error CS[0-9]+|Exception:|error:|Aborting batchmode|Exiting batchmode successfully'
 $summary.Line | Select-Object -Last 24
-if(-not ($summary.Line -match 'Exiting batchmode successfully') -or -not ($summary.Line -match '\[Library(Art|GUI)\]')){throw "Unity $Task failed. Inspect $log"}
+if(-not ($summary.Line -match 'Exiting batchmode successfully') -or -not ($summary.Line -match '\[(Library(Art|GUI)|CoreCommon)\]')){throw "Unity $Task failed. Inspect $log"}

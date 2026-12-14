@@ -35,6 +35,21 @@ namespace Aura.Core.State.Files
                 internal long SourceRevision, TargetRevision;
             }
 
+            public Result<SystemFileEntry> InspectSystemFile(ScopeRef scope, SystemFileId file) => Checked(() =>
+            {
+                var live = access.CheckRead(scope);
+                if (!live.IsSuccess) return Result<SystemFileEntry>.Failure(live.Error);
+                if (!ValidSource(file)) return Result<SystemFileEntry>.Failure(CoreErrorCode.InvalidInput, "文档身份无效。");
+                if (!access.CanRead(file.Owner)) return Result<SystemFileEntry>.Failure(CoreErrorCode.NotAuthorized, "不能查看其他所有者的文档。");
+                if (!store.codecs.TryGetValue((access.Provider.Value, file.Kind), out var codec))
+                    return Result<SystemFileEntry>.Failure(CoreErrorCode.SourceUnavailable, "没有登记的文档类型。");
+                string path = AtomicFileStore.Resolve(store.root, Relative(access.Provider.Value, file));
+                var entry = InspectOwnerFile(codec, file.Kind, file.Owner, OwnerDirectory(file.Owner), path);
+                return entry != null && entry.Document == file.Document
+                    ? Result<SystemFileEntry>.Success(entry)
+                    : Result<SystemFileEntry>.Failure(CoreErrorCode.SourceUnavailable, "没有找到对应的文档。");
+            });
+
             public Result<IReadOnlyList<SystemFileEntry>> ListSystemFiles(ScopeRef scope, string kind, OwnerRef owner) => Checked(() =>
             {
                 var live = access.CheckRead(scope);

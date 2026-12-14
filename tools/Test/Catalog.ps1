@@ -65,11 +65,11 @@ function Get-TestCatalog {
         New-TestCase Runtime Integration.Providers $order Integration 'src/tests/Fixtures/Providers/* src/tests/Integration/* src/Core/Hosting/Modules/* src/Core/Public/Hosting/*' '双提供者的实际注册和跨模块协作' $both Providers
     }
     New-TestCase Content Core.Content content Contract 'src/Core/Content/* src/Core/Public/Content/* src/tests/Core/Content/*' '内容、候选、资源发布与冲突'
-    New-TestCase Content Core.Settings settings Contract 'src/Core/Settings/* src/Core/Public/Settings/* src/Mods/AuraTools/*Settings* src/Mods/AuraTools/Presentation/ToolPreferences.cs src/tests/Core/Settings/*' '设置覆盖、玩家档案及修订'
-    New-TestCase Content Core.GUI views-and-input Contract 'src/Core/Presentation/*Choice* src/Core/Presentation/Library/* src/Core/Public/Presentation/* src/tests/Core/Presentation/PresentationContractChecks.cs' '窗口、选择、焦点和释放'
-    New-TestCase Content Core.GUI gui GUI 'src/Core/GUI/* src/Core/Public/GUI/* src/Core/Presentation/Media/* src/tests/Core/Presentation/GuiContractChecks.cs' '控件操作、敌人头像接入和窗口释放'
+    New-TestCase Content Core.Settings settings Contract 'src/Core/Settings/* src/Core/Public/Settings/* src/Mods/AuraTools/*Settings* src/Mods/AuraTools/Presentation/ToolPreferences.cs src/Mods/AuraTools/Presentation/PresetFiles.cs src/Mods/AuraTools/Presentation/MediaPanel.cs src/tests/Core/Settings/*' '设置覆盖、玩家档案及修订'
+    New-TestCase Content Core.GUI views-and-input Contract 'src/Core/Presentation/ViewHost.cs src/Core/Presentation/UnityViewHost.cs src/Core/Presentation/*Choice* src/Core/Presentation/Library/* src/Core/Public/Presentation/* src/tests/Core/Presentation/PresentationContractChecks.cs' '窗口、选择、焦点和释放'
+    New-TestCase Content Core.GUI gui GUI 'src/Core/GUI/* src/Core/Presentation/UnityViewHost.cs src/Core/Presentation/ViewMedia.cs src/Core/Public/GUI/* src/Core/Presentation/Media/* src/Mods/Terrias/Companions/SpiritMap.cs src/tests/Core/Presentation/GuiContractChecks.cs' '控件操作、敌人头像接入和窗口释放'
     foreach ($order in 'packages','packages-reverse') {
-        New-TestCase Content Integration.Content $order Integration 'src/tests/Fixtures/Atlas/* src/Core/Content/Resources/* src/Mods/*/Package/Product.json src/tests/Core/Content/ContentTableFixture.cs' '真实模块与两个提供者的内容发布' $both Atlas
+        New-TestCase Content Integration.Content $order Integration 'src/tests/Fixtures/Atlas/* src/Core/Content/Resources/* src/Mods/*/Package/Product.json src/Mods/AuraTools/Presentation/Bundled* src/Mods/Terrias/Presentation/PublishedTerriasMedia.cs src/Mods/Terrias/Presentation/TerriasViews.cs src/tests/Core/Content/ContentTableFixture.cs' '真实模块与两个提供者的内容发布' $both Atlas
     }
     foreach ($product in 'Terrias','AuraTools') {
         New-TestCase Content "$product.Hosting" $product Integration "src/Mods/$product/$($product)Module.cs src/Mods/$product/Package/*" '单独加载正式模块，使用离线原生表边界' $product Original
@@ -79,7 +79,7 @@ function Get-TestCatalog {
     New-TestCase Content Core.Combat.Automation automation Business 'src/Core/Combat/Auto* src/Core/Public/Combat/Auto* src/tests/Terrias/Careers/Morning/GuidanceAndStrategy.cs' '自动战斗选择、失败反馈与重选'
     New-TestCase Content AuraTools.Settings custom-start Flow 'src/Core/Public/Adventure/Modes/OrdinaryStart* src/Mods/AuraTools/*Start* src/Mods/AuraTools/*Preset* src/tests/AuraTools/Settings/* src/Core/Adventure/Modes/Configured*' '草稿、具名预设、生效版本与启程校验'
     New-TestCase Content Terrias.CardPacks.MoreDimensions dimensions Business 'src/Mods/Terrias/Companions/Dimension* src/Core/Adventure/Modes/Expedition* src/Core/Companions/*Capture* src/tests/Terrias/CardPacks/* src/resource/Terrias/*/Card/*.csv' '五张正式牌、模板隔离、捕获形态及冻结奖励' $both Atlas
-    New-TestCase Content Terrias.GUI portrait GUI 'src/Core/Presentation/*Portrait* src/Mods/*/*Portrait* src/tests/Terrias/GUI/*' '角色立绘、皮肤切换与降级' $both Atlas
+    New-TestCase Content Terrias.GUI portrait GUI 'src/Core/Presentation/*Portrait* src/Mods/*/*Portrait* src/Mods/Terrias/Presentation/PublishedTerriasMedia.cs src/Mods/Terrias/Presentation/TerriasViews.cs src/Core/Presentation/Media/MediaService.cs src/tests/Terrias/GUI/*' '角色立绘、皮肤切换、选角语音与降级' $both Atlas
     New-TestCase Networking Core.Installation workshop-install Flow 'src/Core/*VerifiedPackage* src/Core/*WorkshopStartupWindow*' '更新、中断、重开与保护个人资料' Terrias
     New-TestCase Networking Core.Networking actions Contract 'src/Core/Networking/* src/Core/Public/Networking/* src/tests/Core/Networking/*' '主机裁决、重复消息、断线与恢复'
     New-TestCase Networking Core.Networking consistency Integration 'src/Core/*Consistency* src/Core/*WorkshopStartupDecision.cs src/Core/*Package* src/Core/*Room* src/tests/Core/NetworkConsistency/*' '多人版本、发布物与房间一致性' Terrias
@@ -118,8 +118,11 @@ function Get-TestCatalog {
     New-TestCase Special Packaging release Packaging 'tools/Packaging/* tools/Build/Build.ps1 tools/Verification/Test-ModPackage.ps1 src/tests/Packaging/* src/Mods/*/Package/*' '包修复、异常与发布资源原件' $both
     New-TestCase Special Packaging experience Resources 'tools/Verification/Test-ExperiencePackage.ps1 src/resource/Terrias/*/Card/*.csv src/resource/Terrias/*/EnchTag/*' '卡包、文本、火漆、立绘及共用程序集' $both
     New-TestCase Special Terrias.Resources live2d Resources 'src/resource/Terrias/*Live2D/* tools/Build/WunaPortrait/* tools/Verification/Test-WunaPortrait.py' 'Cubism 动画曲线、网格与视线' Terrias
-    New-TestCase Special Core.GUI unity GUI 'src/resource/UnityProject/* tools/Build/Build-Gui.ps1' 'Unity 编辑器重新加载组件和资源' '' Editor
-    New-TestCase Manual Integration.GUI game-ui GUI 'src/Core/Presentation/* src/Mods/*/Presentation/*' '实机首屏、遮挡、焦点与返回' '' '' '需游戏实机确认'
+    $common='src/resource/UnityProject/Assets/Core/GUI/Common* src/resource/UnityProject/Assets/Editor/GUI* src/resource/UnityProject/Assets/Preview/Components* src/resource/Core/GUI/Manifests/Common.json src/resource/Core/GUI/Bundles/core-common.bundle src/Core/GUI/Rendering/CommonBindings.g.cs'
+    New-TestCase Special Core.GUI components Resources "$common src/Core/Content/Catalog/ContentCatalog.cs src/Mods/*/Package/Product.json src/tests/Core/Presentation/ComponentPackage.ps1" '通用组件命名、槽位、绑定与双包原件' $both
+    New-TestCase Special Core.GUI unity-components GUI "$common tools/Build/Build-Gui.ps1 src/resource/UnityProject/ProjectSettings/* src/resource/UnityProject/Packages/*" 'Unity 重载通用组件并检查展示场景与生成件' '' Editor
+    New-TestCase Special Core.GUI unity GUI 'src/resource/UnityProject/Assets/*Library* src/resource/UnityProject/Assets/Editor/Archive* src/resource/UnityProject/Assets/Editor/ComponentGallery* src/resource/UnityProject/Assets/Editor/*Book* src/resource/UnityProject/Assets/Preview/GuiComponents* src/resource/UnityProject/ProjectSettings/* src/resource/UnityProject/Packages/* src/resource/Core/GUI/Bundles/librarysearch.bundle tools/Build/Build-Gui.ps1' 'Unity 编辑器重新加载书卷组件和资源' '' Editor
+    New-TestCase Manual Integration.GUI game-ui GUI 'src/Core/Presentation/* src/Core/GUI/* src/Mods/*/Presentation/* src/Mods/AuraTools/Tools/Settings/* src/Mods/Terrias/Companions/SpiritMap.cs' '实机首屏、遮挡、焦点与返回' '' '' '需游戏实机确认'
     New-TestCase Manual Integration.Performance frame-time Performance 'src/Core/Hosting/* src/Core/Presentation/* src/Core/Combat/*Native* src/tests/Performance/*' '原生、单装、双装的冷启动与反复进入' '' '' '需同场景帧耗时记录'
     New-TestCase Manual Integration.Networking game-room Integration 'src/Core/Networking/* src/Core/Combat/Careers/*Trade*' '真实房间内掉线、重连、双方实值' '' '' '需双端实机确认'
 }

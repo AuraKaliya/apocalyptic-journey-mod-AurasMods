@@ -1,198 +1,287 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using Aura.Core.Api.GUI;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Operations;
 using Aura.Core.Api.Presentation;
+using Aura.Core.Api.Settings;
 using Aura.Core.Api.State;
 
 namespace AuraTools.Presentation;
 
-// 预设库列表与文件管理操作。只经 Core 的系统文件管理契约读写本人 "Preset" 文档，自身不接触磁盘。
 internal sealed partial class SettingsPanel
 {
+    private enum PresetPage { Library, Selected, Save, Rename, Copy, Preview }
+    private PresetPage presetPage;
     private IReadOnlyList<SystemFileEntry> presetEntries=Array.Empty<SystemFileEntry>();
-    private ScopeRef? presetDeleteChoice;
-    private IDisposable? presetDeleteLifetime;
+    private CoreErrorCode? listError;
+    private bool retiredPreview;
+    private SystemFileEntry? presetTarget,previewSource;
+    private string lastPreset="",presetDraft="",presetFocus="";
+    private ScopeRef? presetChoice;
+    private IDisposable? presetLifetime;
+    private bool NamingPreset=>presetPage is PresetPage.Save or PresetPage.Rename or PresetPage.Copy;
+    private string NameInput=>presetPage+"Name";
 
-    private void RenderPresetLibrary(List<ViewComponent> items)
+    private void LeavePresets()
     {
-        if(!presets.CanManagePresets){items.Add(Label("PresetManagementUnsupported",PresetFiles.UnsupportedMessage));return;}
-        if(!scopes.HasLocalPlayer){items.Add(Label("PresetLibraryNoPlayer","需要本人档案后才能列出预设。"));return;}
+        presetChoice=null;presetLifetime?.Dispose();presetLifetime=null;
+        presetPage=PresetPage.Library;presetTarget=null;presetDraft=lastPreset=presetFocus="";
+        presetEntries=Array.Empty<SystemFileEntry>();listError=null;
+    }
+
+    // Core 没有目录变更通知。进入、返回列表和明确刷新时读取，文字与焦点重绑复用同一份列表。
+    private Result<Unit> ReadLibrary()
+    {
         var listed=presets.List(context);
-        if(!listed.IsSuccess)
-        {
-            presetEntries=Array.Empty<SystemFileEntry>();
-            items.Add(Label("PresetLibraryUnavailable","预设列表不可用："+PresetError(listed.Error)));
-            return;
-        }
-        // 本次列出的条目同时冻结 Revision 与原件 Digest；后续操作只认这份快照，不重新读取替换凭据。
-        presetEntries=listed.Value;
-        items.Add(GuiControls.Section("PresetLibraryTitle","本人预设（"+presetEntries.Count.ToString(CultureInfo.InvariantCulture)+"）"));
-        if(presetEntries.Count==0){items.Add(Label("PresetLibraryEmpty","还没有保存过预设。填写名称后保存当前设置。"));return;}
-        items.Add(Label("PresetLibraryHint","列表中的“改名”和“另存”使用上方预设名称。"));
-        foreach(var entry in presetEntries)
-        {
-            string name=entry.Document;
-            string caption=(string.Equals(name,presetName,StringComparison.Ordinal)?"● ":"")+name+
-                "　修订 "+entry.Revision.Value.ToString(CultureInfo.InvariantCulture);
-            if(!entry.IsReadable)caption+="\n不可读："+Short(entry.Reason);
-            var controls=new List<ViewComponent>
-            {
-                Label("PresetItem/"+name,caption),
-                Button("PresetLoad/"+name,"载入",entry.IsReadable),
-                Button("PresetRename/"+name,"改名",entry.IsReadable),
-                Button("PresetCopy/"+name,"另存",entry.IsReadable),
-                Button("PresetDelete/"+name,"删除")
-            };
-            items.Add(GuiControls.SettingsRow("PresetRow/"+name,controls.ToArray()));
-        }
-    }
-
-    private Result<Unit> PresetLibraryAction(string key)
-    {
-        if(detailId!="page:presets")return Result<Unit>.Failure(CoreErrorCode.ScopeClosed,"预设库已关闭。");
-        if(!tools.On(context,"Presets"))return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"预设库已停用。");
-        string prefix=key.StartsWith("PresetLoad/",StringComparison.Ordinal)?"PresetLoad/":
-            key.StartsWith("PresetRename/",StringComparison.Ordinal)?"PresetRename/":
-            key.StartsWith("PresetCopy/",StringComparison.Ordinal)?"PresetCopy/":
-            key.StartsWith("PresetDelete/",StringComparison.Ordinal)?"PresetDelete/":"";
-        if(prefix.Length==0)return Result<Unit>.Failure(CoreErrorCode.InvalidInput,"未知预设操作。");
-        string document=key.Substring(prefix.Length);
-        // 列表被重新渲染后旧按钮会在这里失效；条目自带的 Revision+Digest 就是玩家看到的冻结凭据。
-        var entry=presetEntries.FirstOrDefault(item=>string.Equals(item.Document,document,StringComparison.Ordinal));
-        if(entry==null){status="预设列表已更新，请重试。";Refresh();return Result<Unit>.Failure(CoreErrorCode.StaleRevision,status);}
-        if(!presets.CanManagePresets)return Result<Unit>.Failure(CoreErrorCode.CapabilityUnavailable,PresetFiles.UnsupportedMessage);
-        if(prefix=="PresetLoad/")return LoadPresetEntry(entry);
-        string? digest=entry.Digest;
-        if(string.IsNullOrEmpty(digest))
-        {
-            // 管理契约只接受带原件摘要的调用；缺少摘要时只能刷新列表重新取证，不能降级成无摘要操作。
-            status="此预设缺少原件摘要，请刷新列表后重试。";
-            Refresh();
-            return Result<Unit>.Failure(CoreErrorCode.StaleRevision,status);
-        }
-        return prefix=="PresetDelete/"?RequestPresetDelete(entry,digest):CopyOrRenamePreset(entry,digest,prefix=="PresetCopy/");
-    }
-
-    private Result<Unit> LoadPresetEntry(SystemFileEntry entry)
-    {
-        if(!entry.IsReadable){status="此预设不可读："+Short(entry.Reason);Refresh();return Result<Unit>.Failure(CoreErrorCode.UnsupportedVersion,status);}
-        var saved=presets.Load(entry.Document);
-        if(!saved.IsSuccess){status="载入失败："+PresetError(saved.Error);Refresh();return Result<Unit>.Failure(saved.Error);}
-        var shown=PresentPreset(saved.Value,entry.Document);
-        if(!shown.IsSuccess){status="预览失败："+PresetError(shown.Error);Refresh();return Result<Unit>.Failure(shown.Error);}
-        presetName=entry.Document;
-        status="已载入预设 "+entry.Document+"，请勾选要应用的字段。";
-        return Refresh();
-    }
-
-    private Result<Unit> CopyOrRenamePreset(SystemFileEntry entry,string sourceDigest,bool copy)
-    {
-        string target=presetName.Trim();
-        if(target.Length==0){status="请先填写预设名称。";Refresh();return Result<Unit>.Failure(CoreErrorCode.InvalidInput,status);}
-        if(string.Equals(target,entry.Document,StringComparison.Ordinal))
-        {status=copy?"另存名称不能与原名相同。":"新名称不能与原名相同。";Refresh();return Result<Unit>.Failure(CoreErrorCode.InvalidInput,status);}
-        // 改名不在这里拦截同名：目标可能是上次中断留下的目标档，交给 Core 判定续作或冲突。
-        if(copy&&presetEntries.Any(item=>string.Equals(item.Document,target,StringComparison.Ordinal)))
-        {status="已有同名预设，请换一个名称。";Refresh();return Result<Unit>.Failure(CoreErrorCode.Conflict,status);}
-        // 只提交列出的 Revision+Digest：原件被重建或改写时 Core 必须拒绝，页面不得改动资产。
-        Revision expectedRevision=entry.Revision;
-        var changed=copy?presets.Duplicate(context,entry.Document,expectedRevision,sourceDigest,target):
-            presets.Rename(context,entry.Document,expectedRevision,sourceDigest,target);
-        if(!changed.IsSuccess)
-        {
-            if(changed.Error.Code==CoreErrorCode.StaleRevision)presetEntries=Array.Empty<SystemFileEntry>();
-            status=(copy?"另存":"改名")+"失败："+PresetError(changed.Error);
-            Refresh();
-            return Result<Unit>.Failure(changed.Error);
-        }
-        if(!copy)presetName=target;
-        status=(copy?"已另存为 ":"已改名为 ")+target;
-        return Refresh();
-    }
-
-    // 删除必须经选择请求二次确认；取消或页面关闭都不产生副作用。
-    private Result<Unit> RequestPresetDelete(SystemFileEntry entry,string sourceDigest)
-    {
-        if(presetDeleteChoice.HasValue)return Result<Unit>.Failure(CoreErrorCode.Conflict,"请先完成当前删除确认。");
-        if(!scopes.HasLocalPlayer)return Result<Unit>.Failure(CoreErrorCode.NotAuthorized,"需要本人档案后才能删除预设。");
-        // 凭据在弹出确认前冻结；确认回调只用这三个值，不重新列出或查找条目替换它们。
-        string document=entry.Document;
-        Revision expectedRevision=entry.Revision;
-        string expectedDigest=sourceDigest;
-        var origin=context;long editor=editGeneration;var player=scopes.LocalPlayer;
-        var options=new[]{new ChoiceOption("delete","删除"),new ChoiceOption("cancel","取消")};
-        var requested=choices.Request(new ChoiceRequest("AuraTools.PresetDelete/"+document,origin,
-            "删除预设「"+document+"」？删除后无法恢复。",options),
-            selected=>
-            {
-                EndPresetDeleteChoice();
-                if(selected=="cancel"){status="已取消删除";Refresh();return Result<Unit>.Success(Unit.Value);}
-                if(selected!="delete")return Result<Unit>.Failure(CoreErrorCode.InvalidInput,"未知选择。");
-                if(!open||!homeVisible||editGeneration!=editor||!context.Equals(origin)||!scopes.HasLocalPlayer||!scopes.LocalPlayer.Equals(player))
-                    return Result<Unit>.Failure(CoreErrorCode.ScopeClosed,"设置页已关闭。");
-                var deleted=presets.Delete(origin,document,expectedRevision,expectedDigest);
-                if(!deleted.IsSuccess)
-                {
-                    // 确认请求已经消费；失败原因留在页面状态里，重新列表后可再次确认。
-                    if(deleted.Error.Code==CoreErrorCode.StaleRevision)presetEntries=Array.Empty<SystemFileEntry>();
-                    status="删除失败："+PresetError(deleted.Error);
-                    Refresh();
-                    return Result<Unit>.Success(Unit.Value);
-                }
-                status="已删除预设 "+document;
-                Refresh();
-                return Result<Unit>.Success(Unit.Value);
-            },
-            state=>
-            {
-                // 选择被取消或作用域关闭时 Core 不会回调提交，这里清除待确认状态。
-                if(state.Status!=ChoiceStatus.Cancelled&&state.Status!=ChoiceStatus.Invalidated)return;
-                presetDeleteChoice=null;
-                if(detailId!="page:presets")return;
-                status=state.Status==ChoiceStatus.Cancelled?"已取消删除":"删除确认已失效，请重试。";
-                if(open&&homeVisible)Refresh();
-            });
-        if(!requested.IsSuccess)return Result<Unit>.Failure(requested.Error);
-        var lease=((IChoiceViewLifetime)choices).TrackChoice(requested.Value);
-        if(!lease.IsSuccess){choices.Cancel(requested.Value);return Result<Unit>.Failure(lease.Error);}
-        presetDeleteLifetime?.Dispose();
-        presetDeleteChoice=requested.Value;
-        presetDeleteLifetime=lease.Value;
-        status="请确认是否删除预设 "+document;
-        Refresh();
+        listError=listed.IsSuccess?null:listed.Error.Code;
+        presetEntries=listed.IsSuccess?listed.Value:Array.Empty<SystemFileEntry>();
+        if(previewSource!=null&&listed.IsSuccess&&!PresetFiles.Matches(presetEntries,previewSource))
+            RetirePreview();
         return Result<Unit>.Success(Unit.Value);
     }
 
-    private void EndPresetDeleteChoice()=>presetDeleteChoice=null;
-    private void CancelPresetDelete()
+    private void RetirePreview()
     {
-        presetDeleteChoice=null;
-        presetDeleteLifetime?.Dispose();
-        presetDeleteLifetime=null;
+        // 已受理的申请仍按原计划取回执。撤下旧文件的预览与新提交入口。
+        if(sharedTicket!=null)retiredPreview=true;
+        else if(!retiredPreview)ResetPlan();
     }
 
-    private static string Short(string reason)
+    private Result<Unit> ShowPresetPage(PresetPage next,string focus="",string notice="")
     {
-        string text=reason.Replace('\r',' ').Replace('\n',' ').Trim();
-        return text.Length<=90?text:text.Substring(0,90)+"…";
+        presetPage=next;presetFocus=focus;status=notice;
+        if(!NamingPreset)presetDraft="";
+        if(next==PresetPage.Library){presetTarget=null;ReadLibrary();}
+        return Refresh();
     }
 
-    private static string PresetError(CoreError error)=>error.Code switch
+    private Result<Unit> PresetBack()
     {
-        CoreErrorCode.CapabilityUnavailable=>PresetFiles.UnsupportedMessage,
-        CoreErrorCode.Conflict=>"目标名称已存在，或预设正被占用。",
-        // 摘要含写入代次：同内容重建也是过期凭据；这里只提示并刷新列表，页面不按内容相等放行。
-        CoreErrorCode.StaleRevision=>"预设已被修改，原列表已过期，请刷新后重试。",
-        CoreErrorCode.NeedsReconciliation=>"上一个预设操作尚未完成，请稍后重试。",
-        CoreErrorCode.NotAuthorized=>"没有权限修改此预设。",
-        CoreErrorCode.SourceUnavailable=>"预设不存在或存储暂时不可用。",
-        CoreErrorCode.UnsupportedVersion=>"预设版本高于当前读取器。",
-        CoreErrorCode.ScopeClosed=>"设置页面已关闭。",
-        CoreErrorCode.InvalidInput=>"预设名称无效：不能为空、带首尾空格或控制字符，且需与原名称不同。",
-        _=>Short(error.Message)
-    };
+        if(presetPage==PresetPage.Preview)
+        {
+            if(presetTarget==null)return ShowPresetPage(PresetPage.Library,"ResumePreview");
+            var check=presets.Verify(context,presetTarget);
+            if(!check.IsSuccess)return ShowPresetPage(PresetPage.Library,notice:PresetError(check.Error.Code));
+            return ShowPresetPage(PresetPage.Selected,"PresetLoad");
+        }
+        if(presetPage is PresetPage.Rename or PresetPage.Copy)
+            return ShowPresetPage(PresetPage.Selected,"Preset"+presetPage);
+        return ShowPresetPage(PresetPage.Library,presetPage==PresetPage.Save?"PresetActions":"");
+    }
+
+    private void RenderPresetLibrary(List<ViewComponent> items)
+    {
+        if(!scopes.HasLocalPlayer){items.Add(Label("PresetLibraryNoPlayer",MissingProfile));return;}
+        if(NamingPreset)
+        {
+            var caption=presetPage switch
+            {
+                PresetPage.Rename=>T("改名","改名","Rename","名前を変更"),
+                PresetPage.Copy=>T("另存为","另存為","Save a copy","別名で保存"),
+                _=>T("保存当前设置","儲存目前設定","Save current settings","現在の設定を保存")
+            };
+            items.Add(GuiControls.Section("NameTitle",caption));
+            if(presetTarget!=null)items.Add(Label("SourceName",presetTarget.Document));
+            var prompt=presetPage==PresetPage.Save?T("预设名称","預設名稱","Preset name","プリセット名"):
+                T("新名称","新名稱","New name","新しい名前");
+            items.Add(Label("NamePrompt",prompt));
+            items.Add(new ViewComponent(NameInput,ComponentKind.Input,presetDraft,accessibleName:prompt));
+            items.Add(Row("NameActions",Button("Back",CancelText),GuiControls.Primary("ConfirmName",T("确认","確認","Confirm","決定"))));
+            return;
+        }
+        if(presetPage==PresetPage.Selected&&presetTarget is {} entry)
+        {
+            items.Add(GuiControls.Section("SelectedTitle",T("所选预设","所選預設","Selected preset","選択中のプリセット")));
+            items.Add(Label("SelectedName",entry.Document));
+            if(entry.IsReadable)
+            {
+                items.Add(GuiControls.Primary("PresetLoad",T("载入并预览","載入並預覽","Load preview","変更点を確認"),sharedTicket==null));
+                // 返回时由设置滚动列表按直接子项恢复焦点。
+                items.Add(Button("PresetRename",T("改名","改名","Rename","名前を変更")));
+                items.Add(Button("PresetCopy",T("另存为","另存為","Save a copy","別名で保存")));
+            }
+            else items.Add(Label("Unreadable",UnreadableReason(entry.Reason)));
+            items.Add(GuiControls.Danger("PresetDelete",T("删除预设","刪除預設","Delete preset","プリセットを削除")));
+            return;
+        }
+
+        items.Add(Row("PresetActions",GuiControls.Primary("SavePreset",T("保存当前设置","儲存目前設定","Save current settings","現在の設定を保存")),
+            Button("ChoosePreset",ChooseFileText,picker!=null&&fileChoice==null&&sharedTicket==null)));
+        if(retiredPreview)
+        {
+            if(groupResults.TryGetValue(SettingWriter.Personal,out var personal))items.Add(Label("Result/Personal",personal));
+            if(groupResults.TryGetValue(SettingWriter.Host,out var result))items.Add(Label("Result/Host",frozenSourceName+" · "+result));
+            if(sharedTicket!=null)items.Add(Button("RetryShared",RetryText));
+        }
+        else if(previewPlan!=null)
+            items.Add(Button("ResumePreview",T("继续预览","繼續預覽","Resume preview","変更点の確認に戻る")+" · "+frozenSourceName));
+        if(presets.CanManagePresets)
+            items.Add(GuiControls.SettingsRow("LibraryHeader",GuiControls.Section("PresetLibraryTitle",T("我的预设","我的預設","My presets","マイプリセット")+" · "+presetEntries.Count),
+                Button("RefreshPresets",T("刷新","重新整理","Refresh","更新"))));
+        if(listError.HasValue)
+        {
+            items.Add(Label("PresetLibraryUnavailable",PresetError(listError.Value)));
+            if(!presets.CanManagePresets)
+            {
+                var name=T("预设名称","預設名稱","Preset name","プリセット名");
+                items.Add(Label("NamePrompt",name));
+                items.Add(new ViewComponent("PresetName",ComponentKind.Input,presetDraft,accessibleName:name));
+                items.Add(Button("LoadPreset",T("按名称预览","按名稱預覽","Preview by name","名前で検索"),sharedTicket==null));
+            }
+            return;
+        }
+        if(presetEntries.Count==0)items.Add(Label("PresetLibraryEmpty",T("还没有保存的预设。","還沒有儲存的預設。","No saved presets yet.","保存したプリセットはありません。")));
+        foreach(var item in presetEntries)
+        {
+            string key="PresetSelect/"+item.Digest;
+            bool selected=item.Document==lastPreset;
+            items.Add(GuiControls.Choice(key,item.Document+(item.IsReadable?"":" · "+UnreadableText),selected));
+            if(selected&&presetFocus.Length==0)presetFocus=key;
+        }
+        if(presetFocus=="ResumePreview"&&(previewPlan==null||retiredPreview))presetFocus="";
+        if(presetFocus.Length==0)presetFocus="PresetActions";
+    }
+
+    private string UnreadableReason(string reason)
+    {
+        if(reason.Contains("版本")||reason.IndexOf("version",StringComparison.OrdinalIgnoreCase)>=0||
+           reason.IndexOf("schema",StringComparison.OrdinalIgnoreCase)>=0)return PresetError(CoreErrorCode.UnsupportedVersion);
+        if(reason.Contains("未完成"))return PresetError(CoreErrorCode.NeedsReconciliation);
+        return T("预设内容不完整或格式不受支持。","預設內容不完整或格式不受支援。","Incomplete or unsupported preset.","データが不完全か、未対応の形式です。");
+    }
+
+    private Result<Unit> PresetFailure(CoreErrorCode code,string? message=null)
+    {
+        status=message??PresetError(code);Refresh();
+        return Result<Unit>.Failure(code,status);
+    }
+
+    private Result<Unit> PresetLibraryAction(string key,string? value)
+    {
+        if(!scopes.HasLocalPlayer)return PresetFailure(CoreErrorCode.NotAuthorized,MissingProfile);
+        if(!tools.On(context,"Presets"))return PresetFailure(CoreErrorCode.SourceUnavailable,DisabledPresets);
+        if(fileChoice!=null)return PresetFailure(CoreErrorCode.Conflict,T("请选择文件或取消。","請選擇檔案或取消。","Choose a file or cancel.","ファイルを選ぶか、キャンセルしてください。"));
+        if(key=="PresetName"||NamingPreset&&key==NameInput)
+        {
+            // 输入结束时只更新草稿。立即重绑会让同一次鼠标按下后的确认或取消失效。
+            presetDraft=value??"";return Result<Unit>.Success(Unit.Value);
+        }
+        if(key=="SavePreset")return ShowPresetPage(PresetPage.Save,"SaveName");
+        if(key=="RefreshPresets")return ShowPresetPage(PresetPage.Library,"LibraryHeader");
+        if(key=="ConfirmName"&&NamingPreset)return ConfirmPresetName();
+        if(key=="ResumePreview"&&previewPlan!=null&&!retiredPreview)
+        {
+            ReadLibrary();
+            if(previewPlan==null||retiredPreview||previewSource!=null&&listError.HasValue)
+                return PresetFailure(listError??CoreErrorCode.StaleRevision);
+            return ShowPresetPage(PresetPage.Preview);
+        }
+        if(key=="LoadPreset"&&!presets.CanManagePresets)return LoadPresetEntry(presetDraft.Trim(),null);
+        if(key.StartsWith("PresetSelect/",StringComparison.Ordinal))
+        {
+            presetTarget=presetEntries.FirstOrDefault(e=>"PresetSelect/"+e.Digest==key);
+            if(presetTarget==null||presetTarget.Digest.Length==0)return PresetFailure(CoreErrorCode.StaleRevision);
+            lastPreset=presetTarget.Document;
+            return ShowPresetPage(PresetPage.Selected,presetTarget.IsReadable?"PresetLoad":"");
+        }
+        if(presetPage!=PresetPage.Selected||presetTarget==null)return PresetFailure(CoreErrorCode.ScopeClosed);
+        if(key=="PresetDelete")return RequestPresetConfirmation(presetTarget,true);
+        if(!presetTarget.IsReadable)return PresetFailure(CoreErrorCode.UnsupportedVersion);
+        if(key=="PresetLoad")return LoadPresetEntry(presetTarget.Document,presetTarget);
+        if(key=="PresetRename"||key=="PresetCopy")
+        {
+            bool rename=key=="PresetRename";presetDraft=rename?presetTarget.Document:"";
+            return ShowPresetPage(rename?PresetPage.Rename:PresetPage.Copy,rename?"RenameName":"CopyName");
+        }
+        return PresetFailure(CoreErrorCode.InvalidInput);
+    }
+
+    private Result<Unit> LoadPresetEntry(string name,SystemFileEntry? entry)
+    {
+        var saved=presets.Load(name);
+        if(!saved.IsSuccess)return PresetFailure(saved.Error.Code);
+        if(entry!=null)
+        {
+            var check=presets.Verify(context,entry);
+            if(!check.IsSuccess)return PresetFailure(check.Error.Code);
+        }
+        var shown=PresentPreset(saved.Value,name,entry);
+        return shown.IsSuccess?shown:PresetFailure(shown.Error.Code);
+    }
+
+    private Result<Unit> ConfirmPresetName()
+    {
+        var name=presetDraft.Trim();
+        if(name.Length==0||name.Any(char.IsControl))return PresetFailure(CoreErrorCode.InvalidInput,InvalidName);
+        if(presetPage==PresetPage.Save)
+        {
+            var existing=presetEntries.FirstOrDefault(e=>e.Document==name);
+            if(existing==null)return SaveCurrentPreset(name,null);
+            if(!existing.IsReadable)return PresetFailure(CoreErrorCode.UnsupportedVersion,UnreadableReason(existing.Reason));
+            return RequestPresetConfirmation(existing,false);
+        }
+        var entry=presetTarget!;
+        if(name==entry.Document)return PresetFailure(CoreErrorCode.InvalidInput,T("请换一个名称。","請換一個名稱。","Choose a different name.","別の名前を入力してください。"));
+        // 目标已存在时由 Core 区分改名续作和冲突，绝不替换原件凭据。
+        bool copy=presetPage==PresetPage.Copy;
+        var result=copy?presets.Duplicate(context,entry.Document,entry.Revision,entry.Digest,name):
+            presets.Rename(context,entry.Document,entry.Revision,entry.Digest,name);
+        if(!result.IsSuccess)return PresetFailure(result.Error.Code);
+        if(!copy&&previewSource?.Document==entry.Document)RetirePreview();
+        lastPreset=name;
+        return ShowPresetPage(PresetPage.Library,notice:(copy?T("已另存","已另存","Copy saved","コピーを保存しました"):
+            T("已改名","已改名","Renamed","名前を変更しました"))+" · "+name);
+    }
+
+    private Result<Unit> SaveCurrentPreset(string name,SystemFileEntry? existing)
+    {
+        var list=settings.ListSettings(context);
+        if(!list.IsSuccess)return PresetFailure(list.Error.Code);
+        var data=settings.ExportPreset(list.Value.Where(s=>s.DeclarationAvailable).Select(s=>s.Key),context);
+        if(!data.IsSuccess)return PresetFailure(data.Error.Code);
+        var result=presets.Save(name,data.Value,context,existing);
+        if(!result.IsSuccess)return PresetFailure(result.Error.Code);
+        if(previewSource?.Document==name)RetirePreview();
+        lastPreset=name;
+        return ShowPresetPage(PresetPage.Library,notice:T("已保存","已儲存","Saved","保存しました")+" · "+name);
+    }
+
+    private Result<Unit> RequestPresetConfirmation(SystemFileEntry entry,bool delete)
+    {
+        if(presetChoice.HasValue)return PresetFailure(CoreErrorCode.Conflict);
+        var origin=context;var player=scopes.LocalPlayer;long editor=editGeneration;
+        string name=entry.Document;
+        string title=delete?T("删除预设","刪除預設","Delete preset","プリセットを削除"):
+            T("更新预设","更新預設","Update preset","プリセットを更新");
+        string message=delete?T($"删除「{name}」？删除后无法恢复。",$"刪除「{name}」？刪除後無法復原。",$"Delete “{name}”? This can’t be undone.",$"「{name}」を削除しますか？元には戻せません。"):
+            T($"用当前设置更新「{name}」？",$"用目前設定更新「{name}」？",$"Update “{name}” with your current settings?",$"現在の設定で「{name}」を更新しますか？");
+        var action=delete?new ChoiceOption("delete",T("删除","刪除","Delete","削除")):new ChoiceOption("update",T("更新","更新","Update","更新"));
+        var request=new ChoiceRequest(delete?"AuraTools.PresetDelete":"AuraTools.PresetUpdate",origin,title,
+            new[]{new ChoiceOption("cancel",CancelText),action},allowInspection:false,allowReselect:false).AsDialog(message,true);
+        var requested=choices.Request(request,chosen=>
+        {
+            if(chosen=="cancel")return Result<Unit>.Success(Unit.Value);
+            if(chosen!=action.Id||!presetChoice.HasValue||!open||!homeVisible||editGeneration!=editor||detailId!="page:presets"||
+                !context.Equals(origin)||!scopes.HasLocalPlayer||!player.Equals(scopes.LocalPlayer)||!tools.On(origin,"Presets")||
+                (delete?!ReferenceEquals(presetTarget,entry):presetPage!=PresetPage.Save||presetDraft.Trim()!=name))
+                return Result<Unit>.Failure(CoreErrorCode.ScopeClosed,ChangedPreset);
+            if(!delete)return SaveCurrentPreset(name,entry);
+            var deleted=presets.Delete(origin,name,entry.Revision,entry.Digest);
+            if(!deleted.IsSuccess)return PresetFailure(deleted.Error.Code);
+            if(previewSource?.Document==name)RetirePreview();
+            lastPreset="";
+            return ShowPresetPage(PresetPage.Library,notice:T("已删除","已刪除","Deleted","削除しました")+" · "+name);
+        },state=>
+        {
+            if(!presetChoice.Equals(state.Request)||state.Status is not (ChoiceStatus.Submitted or ChoiceStatus.Cancelled or ChoiceStatus.Invalidated))return;
+            presetChoice=null;presetLifetime?.Dispose();presetLifetime=null;
+        });
+        if(!requested.IsSuccess)return PresetFailure(requested.Error.Code);
+        var lease=((IChoiceViewLifetime)choices).TrackChoice(requested.Value);
+        if(!lease.IsSuccess){choices.Cancel(requested.Value);return PresetFailure(lease.Error.Code);}
+        presetChoice=requested.Value;presetLifetime=lease.Value;
+        return Result<Unit>.Success(Unit.Value);
+    }
 }

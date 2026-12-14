@@ -54,8 +54,23 @@ namespace Aura.Core.Settings
         }
         internal ISettingsApi Bind(SessionAccess access) => new Api(this,access);
 
+        // A structured value stored as text must pass its owner's parser before a preview or write.
+        internal void BindTextValidator(SessionAccess owner,string key,Func<string,bool> accepts)
+        {
+            if(!declarations.TryGetValue(key,out var field)||!field.Holders.ContainsKey(owner)||
+                field.Spec.Kind!=SettingValueKind.Text||field.Spec.Writer!=SettingWriter.Personal)
+                throw new InvalidOperationException("Expected an owned personal text field.");
+            field.Accepts=accepts;
+        }
         private sealed class Declaration
         {
+            internal Func<string,bool>? Accepts;
+            internal Result<string> Proposed(string json)
+            {
+                var normalized=Value(Spec,json);
+                return normalized.IsSuccess&&Accepts?.Invoke(normalized.Value)==false?
+                    Result<string>.Failure(CoreErrorCode.InvalidInput,"设置内容格式不正确。"):normalized;
+            }
             internal readonly string Signature;
             internal readonly Revision Revision;
             internal readonly Dictionary<SessionAccess,SettingSpec> Holders=new Dictionary<SessionAccess,SettingSpec>();

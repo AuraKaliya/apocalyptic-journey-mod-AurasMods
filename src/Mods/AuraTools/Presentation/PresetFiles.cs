@@ -92,18 +92,38 @@ namespace AuraTools.Presentation
             }
             finally{files.CloseSystemFile(opened.Value,DirtyFilePolicy.RequireClean);}
         }
-        internal Result<Unit> Save(string name,PresetData preset,ScopeRef scope)
+        private static bool SameOriginal(SystemFileEntry actual,SystemFileEntry expected)=>
+            expected.Digest.Length!=0&&actual.Document==expected.Document&&actual.IsReadable&&
+            actual.Revision.Equals(expected.Revision)&&actual.Digest==expected.Digest;
+        internal static bool Matches(IReadOnlyList<SystemFileEntry> listed,SystemFileEntry expected)=>
+            listed.Any(item=>SameOriginal(item,expected));
+        internal Result<Unit> Verify(ScopeRef scope,SystemFileEntry expected)
+        {
+            var actual=Managed(api=>api.InspectSystemFile(scope,Id(expected.Document)));
+            if(!actual.IsSuccess&&actual.Error.Code!=CoreErrorCode.SourceUnavailable)return Result<Unit>.Failure(actual.Error);
+            return actual.IsSuccess&&SameOriginal(actual.Value,expected)
+                ?Result<Unit>.Success(Unit.Value)
+                :Result<Unit>.Failure(CoreErrorCode.StaleRevision,"预设已更改。");
+        }
+        internal Result<Unit> Save(string name,PresetData preset,ScopeRef scope,SystemFileEntry? existing)
         {
             if(string.IsNullOrWhiteSpace(name))return Result<Unit>.Failure(CoreErrorCode.InvalidInput,"请填写预设名。");
             using var buffer=new MemoryStream();
             var payload=new Data{Settings=preset.Items.Select(i=>new Item{Key=i.Key,Value=i.ValueJson}).ToArray()};
             new DataContractJsonSerializer(typeof(Document)).WriteObject(buffer,new Document{Id=name,Modules=new[]{new Module{Payload=payload}}});
             string json=Encoding.UTF8.GetString(buffer.ToArray());
-            var file=files.OpenSystemFile(Id(name));
-            if(!file.IsSuccess && file.Error.Code==CoreErrorCode.SourceUnavailable)file=files.CreateSystemFile(Id(name),json);
+            // 新建绝不覆盖后来出现的同名文件。更新只接受玩家确认过的原件，在取得写权后核对。
+            if(existing!=null&&existing.Document!=name)return Result<Unit>.Failure(CoreErrorCode.StaleRevision,"预设已更改。");
+            var file=existing==null?files.CreateSystemFile(Id(name),json):files.OpenSystemFile(Id(name));
             if(!file.IsSuccess)return Result<Unit>.Failure(file.Error);
             try
             {
+                if(file.Value.IsReadOnly)return Result<Unit>.Failure(CoreErrorCode.Conflict,"预设正在使用中。");
+                if(existing!=null)
+                {
+                    var verified=Verify(scope,existing);
+                    if(!verified.IsSuccess)return verified;
+                }
                 var snapshot=files.ReadSystemFile(file.Value);
                 if(!snapshot.IsSuccess)return Result<Unit>.Failure(snapshot.Error);
                 string merged;

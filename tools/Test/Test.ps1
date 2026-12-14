@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
     [switch]$List,[switch]$Plan,[switch]$Changed,[string]$Base,[switch]$Snapshot,[string]$Since,
-    [string]$FrameData,[string]$InstalledMods,
+    [string]$FrameData,[string]$InstalledMods,[switch]$DesktopSession,
     [string]$Product,[string]$Scope,[string]$Type,[string[]]$Case,[string[]]$IncludeCase,
     [switch]$All,[switch]$Failed,[string]$Report,[switch]$Json,[switch]$Keep,
     [ValidateSet('Release','Debug')][string]$Configuration='Release',
@@ -107,8 +107,13 @@ try {
     $selection | Add-Member -NotePropertyName Configuration -NotePropertyValue $Configuration
     $selection | Add-Member -NotePropertyName InstalledMods -NotePropertyValue $InstalledMods
     $selection | Add-Member -NotePropertyName BuildTargets -NotePropertyValue $targets
-    if(!$List -and ($selected.Fixture -contains 'Editor') -and 'unity' -notin $Case -and 'Core.GUI.unity' -notin $Case -and 'unity' -notin $IncludeCase -and 'Core.GUI.unity' -notin $IncludeCase){
-        foreach($c in $selected){if($c.Fixture -eq 'Editor'){$c.Manual='显式指定 -Case unity 后运行编辑器验证'}}
+    if(!$List){
+        $explicit=@($Case)+@($IncludeCase)
+        foreach($c in $selected){
+            if($c.Fixture -eq 'Editor' -and $c.Name -notin $explicit -and $c.Id -notin $explicit){
+                $c.Manual="显式指定 -Case $($c.Name) 后运行编辑器验证"
+            }
+        }
     }
     $projects=@(Get-RunnerProjects $selected)
     $selection | Add-Member -NotePropertyName RunnerProjects -NotePropertyValue $projects

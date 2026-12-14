@@ -151,7 +151,7 @@ namespace Aura.Core.Presentation.Media
             {
                 if(definitions.TryGetValue(id,out var declaration))
                 {
-                    foreach(var resource in new[]{declaration.Spec.Resource}.Concat(declaration.Spec.AlternativeResources))
+                    foreach(var resource in Takes(declaration.Spec,options[id],true))
                     {
                         var option=Resolve(slot,id,resource,declaration.Spec.Seconds,scope);
                         if(option.IsSuccess)list.Add(option.Value);
@@ -216,6 +216,7 @@ namespace Aura.Core.Presentation.Media
             bool perSubject=subject.Length==0;string local=perSubject?"Media.Subjects."+slot:"Media."+slot;
             var added=preferences.RegisterSetting(new SettingSpec(local,Title(slot)+(perSubject?" · 指定对象":""),SettingValueKind.Text,JsonConvert.SerializeObject(perSubject?"{}":"")));
             if(!added.IsSuccess)throw new InvalidOperationException(added.Error.Message);
+            if(perSubject)settings.BindTextValidator(owner,added.Value,json=>SubjectSelections(json).IsSuccess);
             fields[(slot,subject)]=added.Value;return added.Value;
         }
         private static Result<JObject> SubjectSelections(string? stored)
@@ -259,6 +260,37 @@ namespace Aura.Core.Presentation.Media
             var file=content.ResourceStore.PresentationFile(item);if(!file.IsSuccess)return Result<Asset>.Failure(file.Error);
             return Result<Asset>.Success(new Asset{Id=id,Resource=resource,Version=item.Identity.Version.ToString(),Digest=item.Identity.Sha256,Kind=item.Descriptor.Kind.ToString(),Seconds=seconds,Path=file.Value});
         }
+        // Only the explicitly bound local voice changes. Unified requests still freeze the published take.
+        private static IEnumerable<string> Takes(PresentationDefinition spec,PresentationOption option,bool personal)
+        {
+            if(personal&&spec.PersonalVoiceSetting!=null&&option.Resource!=spec.Resource)yield return option.Resource;
+            yield return spec.Resource;
+            foreach(var alternate in spec.AlternativeResources)yield return alternate;
+        }
+        private IReadOnlyList<PresentationOption> PersonalVoices(ScopeRef scope,IReadOnlyList<PresentationOption> original,Declaration[] declared)
+        {
+            PresentationOption[]? changed=null;
+            foreach(var source in declared)
+            {
+                if(source.Spec.PersonalVoiceSetting is not {} local)continue;
+                var key=source.Id.Substring(0,source.Id.IndexOf('/')+1)+local;
+                var field=preferences.GetEffectiveSetting(key,scope);
+                if(!field.IsSuccess||field.Value.Kind!=SettingValueKind.Resource||field.Value.Writer!=SettingWriter.Personal||
+                    field.Value.EffectiveResourceKind!=ResourceKind.Audio||field.Value.EffectiveJson is not {} json||
+                    (string?)JToken.Parse(json) is not {} address||address==source.Spec.Resource)continue;
+                var found=Resolve(PresentationSlot.Voice,source.Id,address,source.Spec.Seconds,scope);
+                if(!found.IsSuccess)continue;
+                for(int index=0;index<original.Count;index++)
+                {
+                    if(original[index].Id!=source.Id)continue;
+                    var asset=found.Value;
+                    (changed??=original.ToArray())[index]=new PresentationOption(source.Id,source.Spec.Title,address,
+                        asset.Version,asset.Digest.Length==0?null:asset.Digest,true,"");
+                    break;
+                }
+            }
+            return changed??original;
+        }
         private IEnumerable<Declaration> Entries(PresentationSlot slot,string subject)=>definitions.Values.Where(d=>d.Spec.Slot==slot&&(d.Spec.Subject=="*"||d.Spec.Subject==subject));
         private IEnumerable<string> DefaultIds(PresentationSlot slot,string subject,IEnumerable<string> available)
         {
@@ -273,7 +305,7 @@ namespace Aura.Core.Presentation.Media
                 yield break;
             }
         }
-        private Result<PresentationChoices> Choices(ScopeRef scope,PresentationSlot slot,string subject,string? native,bool runtimeOnly=false)
+        private Result<PresentationChoices> Choices(ScopeRef scope,PresentationSlot slot,string subject,string? native,bool runtimeOnly=false,bool personal=true)
         {
             if(!Enum.IsDefined(typeof(PresentationSlot),slot)||!Name(subject)||native!=null&&!Address(native))return Fail<PresentationChoices>(CoreErrorCode.InvalidInput,"无效的信号、对象或宿主素材。");
             string globalField=fields[(slot,"*")],field=fields[(slot,subject=="*"?"*":"")];
@@ -339,6 +371,8 @@ namespace Aura.Core.Presentation.Media
                 }
                 options=prepared.AsReadOnly();if(!runtimeOnly&&options.All(o=>o.Available))optionsCache[(scope,slot,subject)]=options;
             }
+            // Cache the published choices only. A profile, setting or room change can replace this one take.
+            if(personal&&slot==PresentationSlot.Voice)options=PersonalVoices(scope,options,declared);
             var visible=new HashSet<string>(options.Where(o=>o.Available).Select(o=>o.Id),StringComparer.Ordinal);
             string? effective=null;string reason="";var source=PresentationSource.Unavailable;
             if(!string.IsNullOrEmpty(selected))

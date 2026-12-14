@@ -204,7 +204,7 @@ namespace Aura.Core.Settings
                     if(change.Json!=null)
                     {
                         if(declared==null||!snap.Value.DeclarationAvailable)return Result<StepId>.Failure(CoreErrorCode.SourceUnavailable,"Setting provider is unavailable: "+change.Key);
-                        var normalized=Value(declared.Spec,change.Json);if(!normalized.IsSuccess)return Result<StepId>.Failure(normalized.Error);
+                        var normalized=declared.Proposed(change.Json);if(!normalized.IsSuccess)return Result<StepId>.Failure(normalized.Error);
                         if(declared.Spec.Kind==SettingValueKind.Resource)
                         {
                             var check=service.CheckResource(access,declared.Spec,(string)OperationJournal.Parse(normalized.Value)!,scope);

@@ -53,6 +53,17 @@ namespace Aura.Core.Presentation
         private readonly Dictionary<ViewId,string> conflicts=new Dictionary<ViewId,string>();
         private long nextGeneration;
         internal long Revision { get; private set; }
+        private string language="zh-CN";
+        internal string Language
+        {
+            get=>language;
+            set
+            {
+                if(string.IsNullOrWhiteSpace(value)||language==value)return;
+                language=value;
+                foreach(var view in mounted.Values.Select(m=>m.View).Distinct().ToArray())Refresh(view,true);
+            }
+        }
         internal readonly GuiCatalog Gui;
         internal Func<Instance,bool>? MapInteractive;
         internal GuiNavigation? Navigation;
@@ -150,7 +161,7 @@ namespace Aura.Core.Presentation
             var selected=view.Owners.Where(p=>Equivalent(p.Value.Definition,view.Definition)).OrderBy(p=>p.Key.Module.Value,StringComparer.Ordinal).First();
             var readable=selected.Key.CheckRead(scope);
             if(!readable.IsSuccess)return Result<Instance>.Failure(readable.Error);
-            var ctx=new ViewContext(scope,view.Id,++nextGeneration);
+            var ctx=new ViewContext(scope,view.Id,++nextGeneration,Language);
             var diagnostics=Diag.Owner(log);
             long started=diagnostics?.MetricsEnabled==true?System.Diagnostics.Stopwatch.GetTimestamp():0;
             try
@@ -209,6 +220,15 @@ namespace Aura.Core.Presentation
         }
         internal bool IsCurrent(Instance instance) => scopes.IsLive(instance.Context.Scope) &&
             mounted.TryGetValue((instance.View.Id,instance.Context.Scope),out var actual) && ReferenceEquals(actual,instance);
+        internal void PreviewEnded(Instance source,string key,bool played)
+        {
+            if(!IsCurrent(source)||!source.Owner.CheckRead(source.Context.Scope).IsSuccess||
+                !source.Components.TryGetValue(key,out var component)||component.Kind!=ComponentKind.Audio||
+                component.PreviewEnded is not {} notify)return;
+            try{using var guard=ExecutionGuard.Restrict(source.Owner);notify(played);}
+            catch(Exception ex){source.Owner.ReportCallback("gui.preview.ended",ex);}
+        }
+
         internal Result<Unit> Input(Instance source,string key,string? value=null,DiagramGesture? diagram=null)
         {
             var valid=source.Owner.CheckWrite(source.Context.Scope);
@@ -222,7 +242,7 @@ namespace Aura.Core.Presentation
                 return Result<Unit>.Failure(CoreErrorCode.ScopeClosed,"工具小窗已经关闭。");
             if(!mounted.TryGetValue((source.View.Id,source.Context.Scope),out var live)||source!=live)
                 return Result<Unit>.Failure(CoreErrorCode.ScopeClosed,"The component was rebound.");
-            if(!source.Components.TryGetValue(key,out var component)||!component.Enabled||
+            if(!source.Components.TryGetValue(key,out var component)||!component.Enabled||component.Waiting||
                 (diagram!=null ? component.Kind!=ComponentKind.Diagram : value==null ? component.Kind!=ComponentKind.Button : component.Kind is not (ComponentKind.Input or ComponentKind.ConfirmedInput or ComponentKind.Search or ComponentKind.PixelCanvas or ComponentKind.Slider)))
                 return Result<Unit>.Failure(CoreErrorCode.NotAuthorized,"This component cannot be activated.");
             var action=source.View.Owners[source.Owner].Activate;

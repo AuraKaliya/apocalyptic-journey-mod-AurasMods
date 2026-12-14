@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using Aura.Core.Api.Hosting;
+using Aura.Core.Api.GUI;
 using Aura.Core.Api.Operations;
 using Aura.Core.Api.Presentation;
 using Aura.Core.Hosting.Modules;
@@ -54,19 +55,42 @@ namespace Aura.Content.Tests
             var va=Ok(a.GetService<IViewApi>());var vb=Ok(b.GetService<IViewApi>());
             var first=new MountSpec(ViewSurface.BattleHud,new ViewRect(.1f,.2f,.4f,.9f),"Left");
             var second=new MountSpec(ViewSurface.BattleHud,new ViewRect(1,1,1,1,-200,-82,16,-4),"ClockBoard");
+            var ordinary=GuiControls.Action("regular","应用").WithAction(GuiActionRole.Standard,true,true,GuiControlSize.Large);
+            Check(Aura.Core.Presentation.CommonControls.UsesTemplate(ordinary,false,false)&&
+                !Aura.Core.Presentation.CommonControls.UsesTemplate(GuiControls.Action("regular","应用"),false,false)&&ordinary.Waiting&&ordinary.Selected&&ordinary.ControlSize==GuiControlSize.Large,
+                "A standard button ignored explicit feedback or sizing.");
+            Check(GuiControls.SettingsToggle("switch",true).Resource==GuiControls.SettingsToggle("switch",false).Resource,
+                "Toggle state invalidated the control's visual identity.");
             var clicks=0;
+            var source=GuiControls.Choice("Submit","应用",true);
+            var waiting=source.WithAction(GuiActionRole.Primary,waiting:true,size:GuiControlSize.Large);
+            Check(!source.Waiting&&source.Selected&&source.ActionRole==GuiActionRole.Choice&&
+                waiting.ControlSize==GuiControlSize.Large&&waiting.Waiting&&!waiting.Selected,
+                "Changing action state mutated the previous snapshot.");
+            try{anchor.WithAction(GuiActionRole.Primary);throw new InvalidOperationException("Text accepted a button role.");}
+            catch(ArgumentException){}
+            try{source.WithAction((GuiActionRole)300);throw new InvalidOperationException("Unknown role accepted.");}
+            catch(ArgumentException){}
             ViewComponent Render(ViewContext ctx)=>new ViewComponent("Root",ComponentKind.Row,children:new[]{
-                new ViewComponent("Count",ComponentKind.Text,ctx.Scope.InstanceId),new ViewComponent("Change",ComponentKind.Button,"变更")});
+                new ViewComponent("Count",ComponentKind.Text,ctx.Scope.InstanceId),new ViewComponent("Change",ComponentKind.Button,"变更"),waiting});
             var alpha=Ok(va.RegisterView(new ViewDefinition("Count","1",ScopeKind.Battle,first),Render,(ctx,action)=>{clicks++;return Result<Unit>.Success(Unit.Value);}));
             var beta=Ok(vb.RegisterView(new ViewDefinition("Count","1",ScopeKind.Battle,second,new ViewTheme("#FFFFFF","#000000","#227799",18)),Render));
             var both=world.Views.Visible(ViewSurface.BattleHud);
             Check(both.Count==2 && both[0].Definition.Mount.Container!=both[1].Definition.Mount.Container,"Independent HUD positions collapsed");
             var old=Ok(world.Views.Mount(both[0],fight));Ok(world.Views.Input(old,"Change"));
+            Error(world.Views.Input(old,"Submit"),CoreErrorCode.NotAuthorized);
             Ok(va.Refresh(alpha));
             Check(!world.Views.IsCurrent(old),"A late texture/audio callback could target a refreshed binding.");
             Error(world.Views.Input(old,"Change"),CoreErrorCode.ScopeClosed);
             var rebound=Ok(world.Views.Mount(both[0],fight));
             Check(rebound.Context.Generation!=old.Context.Generation&&clicks==1,"Recycled binding accepted stale input.");
+            world.Views.Language="en";
+            Error(world.Views.Input(rebound,"Change"),CoreErrorCode.ScopeClosed);
+            var localized=Ok(world.Views.Mount(both[0],fight));
+            world.Views.Language="en";
+            Check(localized.Context.Language=="en"&&world.Views.IsCurrent(localized)&&clicks==1,
+                "Language changes must expire old callbacks exactly once.");
+            world.Views.Language="zh-CN";
             beta=Ok(vb.UpdateView(beta,new ViewDefinition("Count","2",ScopeKind.Battle,second,replaces:alpha.Id,priority:1),Render));
             Check(world.Views.Visible(ViewSurface.BattleHud).Single().Id.Equals(beta.Id),"Provider replacement did not win");
             Check(world.Views.Visible(ViewSurface.BattleHud,v=>!v.Id.Equals(beta.Id)).Single().Id.Equals(alpha.Id),"A replacement with no live mount hid its original.");

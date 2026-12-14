@@ -4,11 +4,11 @@
   "categories": [
     {"id":"general","title":"通用设置","icon":"settings","groups":[
       {"id":"presets","title":"配置预设","items":[
-        {"key":"page:presets","title":"预设库","hint":"管理本人预设：载入、改名、另存和删除。","terms":"导出 配置方案 列表 改名 复制 删除"},
+        {"key":"page:presets","title":"预设库","hint":"保存当前设置，或管理自己的预设。","terms":"导出 配置方案 列表 载入 改名 另存 复制 删除"},
         {"key":"page:import","title":"导入预设","hint":"预览差异，选择要应用的设置。","terms":"预设 文件 导入"},
         {"key":"field:AuraTools/Tools.Presets","title":"启用工具预设库"}]},
       {"id":"sources","title":"内容来源","items":[
-        {"key":"page:sources","title":"来源查询","hint":"按名称或原生 ID 查看卡牌与资源来源。"},
+        {"key":"page:sources","title":"来源查询","hint":"查询卡牌与资源的来源。"},
         {"key":"field:AuraTools/ListPublishedResources","title":"列出已发布资源","hint":"在来源页显示资源清单。"}]}
     ]},
     {"id":"adventure","title":"冒险工具","icon":"AuraTools/Gui.gameplay","groups":[

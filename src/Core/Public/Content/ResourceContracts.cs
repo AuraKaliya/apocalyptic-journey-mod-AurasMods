@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Aura.Core.Api.Hosting;
+using Aura.Core.Api.GUI;
 using Aura.Core.Api.Operations;
 
 namespace Aura.Core.Api.Content
@@ -53,6 +54,18 @@ namespace Aura.Core.Api.Content
         public string Sha256 { get; }
         public ResourceSyncPolicy Policy { get; }
         public IReadOnlyList<PublishedResourceRef> Dependencies { get; }
+        /// <summary>Optional localized caption. It never participates in byte or dependency identity.</summary>
+        public GuiText? DisplayName { get; private set; }
+        public ResourceDescriptor WithDisplayName(string title)=>WithDisplayName(new GuiText(title,title,title,title));
+        public ResourceDescriptor WithDisplayName(GuiText text)
+        {
+            if(text==null||new[]{text.Chinese,text.Traditional,text.English,text.Japanese}.Any(
+                s=>string.IsNullOrWhiteSpace(s)||s.Length>160||s.Any(char.IsControl)))
+                throw new ArgumentException("A resource display name requires four short, single-line labels.",nameof(text));
+            var copy=(ResourceDescriptor)MemberwiseClone();
+            copy.DisplayName=text;
+            return copy;
+        }
         public ResourceDescriptor(string localId, ResourceKind kind, Version version, string packagePath, string sha256,
             ResourceSyncPolicy policy, IEnumerable<PublishedResourceRef>? dependencies = null)
         { LocalId = localId; Kind = kind; Version = version; PackagePath = packagePath; Sha256 = sha256?.ToLowerInvariant() ?? string.Empty;
@@ -88,6 +101,9 @@ namespace Aura.Core.Api.Content
         Result<PublishedResource> ResolveResource(ResourceId id, ScopeRef scope);
         Result<PublishedResource> ResolveResource(PublishedResourceRef reference, ScopeRef scope);
         Result<byte[]> ReadPublished(PublishedResourceRef reference, ScopeRef scope);
+        /// <summary>Local outgoing publications, even while viewing another peer's room.</summary>
         Result<PublishedResourceManifest> GetPublishedManifest(ScopeRef scope);
+        /// <summary>Selectable roots resolved by ID in this scope. Excludes archived and dependency-only versions.</summary>
+        Result<PublishedResourceManifest> GetActiveResources(ScopeRef scope);
     }
 }

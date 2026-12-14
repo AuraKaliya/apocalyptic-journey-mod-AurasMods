@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Aura.Core.Api.Content;
+using Aura.Core.Api.GUI;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Operations;
 using Aura.Core.Content.Catalog;
@@ -33,7 +34,8 @@ namespace Aura.Core.Content.Resources
         {
             cache = AtomicFileStore.Resolve(dataRoot, "Cache/Resources");
             this.packages = packages; this.log = log; this.changed=changed;
-            declarations = new CatalogDeclarations<ResourceDescriptor>(CatalogDeclarationKind.Resource, CatalogRules.Equal, next, Publish, log, changed);
+            declarations = new CatalogDeclarations<ResourceDescriptor>(CatalogDeclarationKind.Resource,
+                (a,b)=>CatalogRules.Equal(a,b)&&Equals(a.DisplayName,b.DisplayName), next, Publish, log, changed);
         }
 
         internal IResourceApi Bind(SessionAccess access) => new Session(this, access);
@@ -102,7 +104,7 @@ namespace Aura.Core.Content.Resources
             var next=resources?.GroupBy(r=>r.Identity).ToDictionary(g=>g.Key,g=>g.First());
             var activeRoots = next == null ? null : (roots == null ? next.Values.AsEnumerable() :
                 roots.Where(next.ContainsKey).Select(r => next[r])).GroupBy(r => r.Identity.Id).ToDictionary(g => g.Key, g => g.OrderByDescending(r => r.Identity.Version).First());
-            if(next!=null && roomReleases!=null && next.Count==roomReleases.Count && next.Keys.All(roomReleases.ContainsKey) &&
+            if(next!=null && roomReleases!=null && next.Count==roomReleases.Count && next.All(p=>roomReleases.TryGetValue(p.Key,out var prior)&&Equals(prior.Descriptor.DisplayName,p.Value.Descriptor.DisplayName)) &&
                 roomCurrent!=null && roomCurrent.Count==activeRoots!.Count && activeRoots.All(p=>roomCurrent.TryGetValue(p.Key,out var old) && old.Identity.Equals(p.Value.Identity)))return;
             if ((roomReleases == null) != (next == null)) RoomEpoch++;
             roomReleases=next;
@@ -125,7 +127,7 @@ namespace Aura.Core.Content.Resources
                 var found=Stored(reference);
                 if(!found.IsSuccess)return found;
                 foreach(var dep in release.Descriptor.Dependencies){var child=RoomRelease(dep,visited);if(!child.IsSuccess)return child;}
-                return found;
+                return CurrentCaption(found.Value,release);
             }
             finally{visited.Remove(reference);}
         }
@@ -266,9 +268,16 @@ namespace Aura.Core.Content.Resources
                 if (!existing.Identity.Equals(reference) || existing.ByteLength != item.ByteLength ||
                     !CatalogRules.Equal(existing.Descriptor, item.Descriptor))
                     return Result<PublishedResource>.Failure(CoreErrorCode.Conflict, "Release identity/version already has another descriptor: " + reference.Id + "@" + reference.Version);
-                return Result<PublishedResource>.Success(existing);
+                return CurrentCaption(existing,item);
             }
             catch (Exception ex) when (FileError(ex)) { return Missing(item.Identity.ToString(), ex.Message); }
+        }
+
+        // Display names belong to the active declaration. Preserve the first publisher and exact stored bytes.
+        private static Result<PublishedResource> CurrentCaption(PublishedResource stored,PublishedResource current)
+        {
+            if(Equals(stored.Descriptor.DisplayName,current.Descriptor.DisplayName))return Result<PublishedResource>.Success(stored);
+            return Result<PublishedResource>.Success(new PublishedResource(stored.Identity,current.Descriptor,stored.ByteLength,stored.ProviderVersion));
         }
 
         internal Result<Unit> CheckSlot(PublishedResource item)
@@ -381,6 +390,8 @@ namespace Aura.Core.Content.Resources
             var json = ReferenceJson(r.Identity);
             json["schema"]=1; json["kind"]=r.Descriptor.Kind.ToString(); json["path"]=r.Descriptor.PackagePath;
             json["policy"]=r.Descriptor.Policy.ToString(); json["providerVersion"]=r.ProviderVersion.ToString();
+            if(r.Descriptor.DisplayName is {} label)
+                json["displayName"]=new JObject{["zh"]=label.Chinese,["zhHant"]=label.Traditional,["en"]=label.English,["ja"]=label.Japanese};
             json["size"]=r.ByteLength; json["dependencies"]=new JArray(r.Descriptor.Dependencies.Select(ReferenceJson));
             return json;
         }
@@ -391,6 +402,11 @@ namespace Aura.Core.Content.Resources
             var r = ReferenceFrom(j);
             var d = new ResourceDescriptor(r.Id.LocalId,Enum.Parse<ResourceKind>(Text(j,"kind")),r.Version,Text(j,"path"),
                 r.Sha256,Enum.Parse<ResourceSyncPolicy>(Text(j,"policy")),deps.Select(ReferenceFrom));
+            if(j["displayName"] is {} name)
+            {
+                if(name is not JObject)throw new InvalidDataException("Invalid resource display name.");
+                d=d.WithDisplayName(new GuiText(Text(name,"zh"),Text(name,"zhHant"),Text(name,"en"),Text(name,"ja")));
+            }
             if (!ValidReference(r) || j["size"]?.Type != JTokenType.Integer || (long)j["size"]! < 0)
                 throw new InvalidDataException("Invalid archived identity or byte length.");
             return new PublishedResource(r,d,(long)j["size"]!,Version.Parse(Text(j,"providerVersion")));
@@ -429,16 +445,19 @@ namespace Aura.Core.Content.Resources
                 }
                 catch (Exception ex) when (FileError(ex)) { return Result<byte[]>.Failure(CoreErrorCode.SourceUnavailable,ex.Message); }
             }
-            public Result<PublishedResourceManifest> GetPublishedManifest(ScopeRef scope)
+            public Result<PublishedResourceManifest> GetPublishedManifest(ScopeRef scope)=>Manifest(scope,false);
+            public Result<PublishedResourceManifest> GetActiveResources(ScopeRef scope)=>Manifest(scope,true);
+            private Result<PublishedResourceManifest> Manifest(ScopeRef scope,bool effective)
             {
                 var guard = access.CheckRead(scope);
                 if (!guard.IsSuccess) return Result<PublishedResourceManifest>.Failure(guard.Error);
                 var items = new List<PublishedResource>();
                 var missing = new Dictionary<ResourceId,CoreError>();
-                foreach (var resource in owner.active.Values.Concat(owner.authored.Values).OrderBy(r=>r.Identity.Id.ToString(),StringComparer.Ordinal))
+                var roots=effective?owner.MediaRoots():owner.active.Values.Concat(owner.authored.Values);
+                foreach (var resource in roots.OrderBy(r=>r.Identity.Id.ToString(),StringComparer.Ordinal))
                 {
-                    var found=owner.Local(resource.Identity.Id);
-                    if (found.IsSuccess) items.Add(resource);
+                    var found=effective?owner.Active(resource.Identity.Id):owner.Local(resource.Identity.Id);
+                    if (found.IsSuccess) items.Add(found.Value);
                     else missing.Add(resource.Identity.Id,found.Error);
                 }
                 return Result<PublishedResourceManifest>.Success(new PublishedResourceManifest(owner.Revision,items,missing));

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Aura.Core.Api.Presentation;
+using Aura.Core.Api.GUI;
 using Aura.Core.GUI;
 using TMPro;
 using UnityEngine;
@@ -30,12 +31,14 @@ internal sealed partial class UnityViewHost
         settingsIcons[name]=sprite;return sprite;
     }
     private const string CategoryIconPrefix="settings.category/";
-    private void AddSettingsIcon(GameObject parent,string key,Widget? widget=null)
+    private void AddSettingsIcon(GameObject parent,string key,Widget? widget=null,Image? slot=null)
     {
-        var icon=Node("Icon",parent.transform);
+        var icon=slot?.gameObject??Node("Icon",parent.transform);
         Rect(icon,new ViewRect(0,.5f,0,.5f,9,-12,33,12));
         if(key.Contains("/")&&widget!=null)
         {
+            icon.SetActive(true);
+            if(slot!=null)slot.enabled=false;
             var artwork=Node("Artwork",icon.transform);
             Stretch(artwork);
             BindMedia(artwork,widget,key,ComponentKind.Image);
@@ -43,14 +46,20 @@ internal sealed partial class UnityViewHost
         }
         var sprite=SettingsIcon(key);
         if(sprite==null)return;
-        var graphic=icon.AddComponent<Image>();graphic.sprite=sprite;graphic.preserveAspect=true;graphic.raycastTarget=false;
+        icon.SetActive(true);
+        var graphic=slot??icon.AddComponent<Image>();graphic.sprite=sprite;graphic.preserveAspect=true;graphic.raycastTarget=false;
         graphic.color=new Color(.87f,.78f,.59f);
     }
-    private static void SizeSettingsCell(GameObject cell,int index)
+    private static bool IsSettingsRow(ViewComponent node)=>node.Kind==ComponentKind.Row&&
+        node.Resource is "settings.row" or "settings.resource";
+    private static void SizeSettingsCell(GameObject cell,ViewComponent data,int index)
     {
         if(!cell.activeSelf)return;
         var size=cell.GetComponent<LayoutElement>()??cell.AddComponent<LayoutElement>();
-        size.layoutPriority=3;size.minWidth=index==0?0:68;size.preferredWidth=0;size.flexibleWidth=index==0?3:1;
+        size.layoutPriority=3;
+        size.minWidth=index==0?0:data.ActionRole==GuiActionRole.Switch?108:80;
+        size.preferredWidth=size.minWidth;
+        size.flexibleWidth=index==0?3:1;
     }
     private void ReleaseSettingsIcons()
     {
@@ -77,13 +86,59 @@ internal sealed partial class UnityViewHost
     }
     private static bool IsCategory(ViewComponent node)=>node.Kind==ComponentKind.Button&&
         (node.Resource=="settings.category"||node.Resource.StartsWith("settings.category/",StringComparison.Ordinal));
+    private void BindSearch(Widget widget,TMP_InputField input,GameObject viewport,ViewTheme theme,CommonControls.Parts? parts)
+    {
+        AddSettingsIcon(input.gameObject,"search",slot:parts?.Icon);
+        var hint=parts?.Hint?.gameObject??Node("Placeholder",viewport.transform);
+        Stretch(hint);Text(hint,widget.Data.AccessibleName,theme,false);
+        input.placeholder=hint.GetComponent<TMP_Text>();
+        input.placeholder.color=new Color(.72f,.68f,.72f);
+        var clear=parts?.Clear;
+        var button=clear?.Root.gameObject??Node("Clear",input.transform);
+        Rect(button,new ViewRect(1,.5f,1,.5f,-46,-21,-4,21));
+        var caption=clear?.Label.gameObject??Node("Label",button.transform);Stretch(caption);
+        Text(caption,"×",theme,true);
+        var text=caption.GetComponent<TMP_Text>();text.fontSize=28;text.margin=Vector4.zero;
+        var hit=clear?.Background??button.AddComponent<Image>();hit.color=Color.clear;
+        var action=button.AddComponent<BoundButton>();action.targetGraphic=text;action.Generation=()=>widget.Binding.Context.Generation;
+        FocusTint(action);
+        var feedback=ControlFeedback.Mount(action,clear?.Focus,log:log);
+        feedback.Refresh();
+        var search=input.gameObject.AddComponent<PendingSearch>();
+        search.Submit=value=>
+        {
+            if(!Live(widget)||!widget.Data.Enabled)return false;
+            if(widget.Data.Text!=value)Result(views.Input(widget.Binding,widget.Data.Key,value));
+            return true;
+        };
+        void ShowClear(string value)
+        {
+            action.interactable=widget.Data.Enabled;
+            button.SetActive(value.Length!=0&&widget.Data.Enabled);
+        }
+        widget.SearchState=ShowClear;
+        ShowClear(input.text);
+        input.onValueChanged.AddListener(value=>{ShowClear(value);search.Queue(value);});
+        action.onClick.AddListener(()=>
+        {
+            if(!Live(widget)||!widget.Data.Enabled||!feedback.TryActivate())return;
+            search.Cancel();
+            input.SetTextWithoutNotify("");
+            ShowClear("");
+            if(widget.Data.Text.Length!=0)Result(views.Input(widget.Binding,widget.Data.Key,""));
+            if(input!=null&&input.isActiveAndEnabled){input.Select();input.ActivateInputField();}
+        });
+    }
     private void BindConfirmedInput(Widget widget,TMP_InputField input,GameObject viewport,ViewTheme theme)
     {
-        var apply=Node("确认",input.transform);var cancel=Node("取消",input.transform);
+        var accept=common.Create(CommonBindings.TextButton.Asset,input.transform,t=>new CommonBindings.TextButton(t));
+        var reset=common.Create(CommonBindings.TextButton.Asset,input.transform,t=>new CommonBindings.TextButton(t));
+        var apply=accept?.Root.gameObject??Node("Confirm",input.transform);
+        var cancel=reset?.Root.gameObject??Node("Cancel",input.transform);
         void SetEditing(bool editing)
         {
             apply.SetActive(editing);cancel.SetActive(editing);
-            ((RectTransform)viewport.transform).offsetMax=new Vector2(editing?-70:-9,0);
+            ((RectTransform)viewport.transform).offsetMax=new Vector2(editing?-84:-9,0);
         }
         void Reset(){input.SetTextWithoutNotify(widget.Data.Text);SetEditing(false);}
         void Submit(string value)
@@ -96,13 +151,22 @@ internal sealed partial class UnityViewHost
             }
             SetEditing(false);
         }
-        void SmallButton(GameObject obj,int right,string caption,UnityEngine.Events.UnityAction click)
+        void SmallButton(GameObject obj,CommonBindings.TextButton? slot,int right,string caption,Action click)
         {
-            Rect(obj,new ViewRect(1,0,1,1,right-31,2,right,-2));var graphic=obj.AddComponent<Image>();
-            graphic.color=ColorOf(theme.Accent,Color.gray);var b=obj.AddComponent<Button>();b.targetGraphic=graphic;
-            var label=Node("Label",obj.transform);Stretch(label);Text(label,caption,theme,true);b.onClick.AddListener(click);
+            Rect(obj,new ViewRect(1,0,1,1,right-40,2,right,-2));
+            var graphic=slot?.Background??obj.AddComponent<Image>();
+            ButtonSurface(graphic,slot==accept,false,slot?.Focus);
+            var button=obj.AddComponent<BoundButton>();button.targetGraphic=graphic;
+            button.Generation=()=>widget.Binding.Context.Generation;
+            FocusTint(button);
+            var label=slot?.Label.gameObject??Node("Label",obj.transform);
+            Stretch(label);Text(label,caption,theme,true);
+            label.GetComponent<TMP_Text>().margin=Vector4.zero;
+            var feedback=ControlFeedback.Mount(button,slot?.Focus,slot?.Selection,slot?.Busy,log);
+            feedback.Refresh();
+            button.onClick.AddListener(()=>{if(Live(widget)&&widget.Data.Enabled&&feedback.TryActivate())click();});
         }
-        SmallButton(apply,-33,"✓",()=>Submit(input.text));SmallButton(cancel,-1,"×",Reset);
+        SmallButton(apply,accept,-42,"✓",()=>Submit(input.text));SmallButton(cancel,reset,-1,"×",Reset);
         input.onValueChanged.AddListener(value=>SetEditing(value!=widget.Data.Text));
         input.onSubmit.AddListener(Submit);
         input.onEndEdit.AddListener(_=>{if(input.wasCanceled)Reset();});
@@ -119,7 +183,7 @@ internal sealed partial class UnityViewHost
             if(window==null||!views.IsCurrent(window.Instance))return null;
             var root=window.Instance.Root;
             string? key=root.Kind==ComponentKind.SettingsColumns&&root.Resource.Length!=0?root.Resource:window.Definition.BackKey;
-            return key!=null&&window.Instance.Components.TryGetValue(key,out var button)&&button.Kind==ComponentKind.Button&&button.Enabled?(window,key):null;
+            return key!=null&&window.Instance.Components.TryGetValue(key,out var button)&&(button.Kind==ComponentKind.Button||button.Kind==ComponentKind.Search&&button.Text.Length>0)&&button.Enabled&&!button.Waiting?(window,key):null;
         }
         return Target(settingsDetail)??Target(settingsDirectory);
     }
@@ -163,7 +227,19 @@ internal sealed class SettingsListPosition : MonoBehaviour
         if(target.Length!=0)
         {
             RectTransform? row=null;
-            foreach(RectTransform child in scroll.content)if(child.name==target&&child.gameObject.activeSelf){row=child;break;}
+            Selectable? exact=null;
+            foreach(RectTransform child in scroll.content)
+            {
+                if(!child.gameObject.activeSelf)continue;
+                if(child.name==target){row=child;break;}
+                if(!child.TryGetComponent<AdaptiveSettingsRow>(out _))continue;
+                foreach(RectTransform cell in child)
+                {
+                    if(cell.name!=target||!cell.gameObject.activeSelf||!cell.TryGetComponent<Selectable>(out var match))continue;
+                    row=child;exact=match;break;
+                }
+                if(row!=null)break;
+            }
             if(row!=null)
             {
                 var viewport=scroll.viewport;
@@ -171,8 +247,11 @@ internal sealed class SettingsListPosition : MonoBehaviour
                 var center=viewport.InverseTransformPoint(row.TransformPoint(row.rect.center));
                 if(height>0&&(center.y-row.rect.height*.5f<viewport.rect.yMin||center.y+row.rect.height*.5f>viewport.rect.yMax))
                     scroll.verticalNormalizedPosition=Mathf.Clamp01(restore+(center.y-viewport.rect.center.y)/height);
-                var control=row.GetComponentsInChildren<Selectable>().FirstOrDefault(c=>c.IsInteractable());
-                if(control!=null&&CanFocus?.Invoke()==true)EventSystem.current?.SetSelectedGameObject(control.gameObject);
+                var control=exact!=null&&exact.IsInteractable()?exact:row.GetComponentsInChildren<Selectable>().FirstOrDefault(c=>c.IsInteractable());
+                // A result list may scroll back to the current item after ×. Keep editing in the live field.
+                var selected=EventSystem.current?.currentSelectedGameObject;
+                bool editing=selected!=null&&selected.activeInHierarchy&&selected.TryGetComponent<TMP_InputField>(out var input)&&input.IsInteractable();
+                if(!editing&&control!=null&&CanFocus?.Invoke()==true)EventSystem.current?.SetSelectedGameObject(control.gameObject);
             }
         }
         enabled=false;session.ScrollPositions[key]=scroll.verticalNormalizedPosition;

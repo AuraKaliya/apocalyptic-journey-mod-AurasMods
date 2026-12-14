@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "productId": "AuraTools",
-  "productVersion": "0.1.157",
+  "productVersion": "0.1.159",
   "requiredApi": {
-    "minInclusive": "0.1.157",
+    "minInclusive": "0.1.159",
     "maxExclusive": "0.2.0"
   },
   "modules": [
@@ -468,6 +468,7 @@
     {"source": "src/resource/UnityProject/Assets/AuraTools/GUI/Icons/presentation.png", "target": "Resources/GUI/Icons/presentation.png"},
     {"source": "src/resource/UnityProject/Assets/AuraTools/GUI/Icons/records.png", "target": "Resources/GUI/Icons/records.png"},
     {"source": "src/resource/UnityProject/Assets/AuraTools/GUI/Icons/starter-deck.png", "target": "Resources/GUI/Icons/starter-deck.png"},
+    {"source": "src/resource/Core/GUI/Bundles/core-common.bundle", "target": "Resources/GUI/core-common.bundle"},
     {"source": "src/resource/Core/GUI/Bundles/librarysearch.bundle", "target": "Resources/GUI/librarysearch.bundle"},
     {
       "source": "src/resource/AuraTools/Resources/Media/Audio/battle_bgm.mp3",

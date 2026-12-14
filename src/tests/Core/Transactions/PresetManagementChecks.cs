@@ -84,6 +84,10 @@ public static partial class TransactionContractChecks
         Create("确认目标","same");var oldConfirmation=Listed("确认目标");
         Ok(Delete(Id("确认目标"),oldConfirmation));Create("确认目标","same");
         var recreated=Listed("确认目标");
+        var single=Ok(manager.InspectSystemFile(scope,Id("确认目标")));
+        Check(single.IsReadable&&single.Digest==recreated.Digest&&single.Digest!=oldConfirmation.Digest&&
+            single.Revision.Equals(recreated.Revision),"A single-file check lost its generation or differed from the directory.");
+        Error(manager.InspectSystemFile(scope,Id("missing")),CoreErrorCode.SourceUnavailable);
         Check(recreated.Revision.Value==oldConfirmation.Revision.Value,"The ABA fixture must reuse the initial revision.");
         var fail=Delete(Id("确认目标"),oldConfirmation);
         Check(!fail.IsSuccess&&(fail.Error.Code==CoreErrorCode.StaleRevision||fail.Error.Code==CoreErrorCode.Conflict)&&
@@ -96,6 +100,7 @@ public static partial class TransactionContractChecks
         Seed(otherId,Payload("A","other-player"));
         string theirFile=Disk(otherId);
         Error(manager.ListSystemFiles(scope,"Preset",other),CoreErrorCode.NotAuthorized);
+        Error(manager.InspectSystemFile(scope,otherId),CoreErrorCode.NotAuthorized);
         Error(Copy(otherId,original,"B"),CoreErrorCode.NotAuthorized);
         Error(Rename(otherId,original,"B"),CoreErrorCode.NotAuthorized);
         Error(Delete(otherId,original),CoreErrorCode.NotAuthorized);

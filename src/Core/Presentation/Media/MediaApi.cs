@@ -16,6 +16,7 @@ namespace Aura.Core.Presentation.Media
         {
             var guard=actor.CheckControl();if(!guard.IsSuccess)return Result<string>.Failure(guard.Error);
             if(spec==null||!Id(spec.LocalId)||!Name(spec.Title,160)||!Name(spec.Subject)||!Address(spec.Resource)||!ValidScenery(spec)||!ValidIconFrames(spec)||!ValidRoleAnimations(spec)||!ValidCardFrame(spec)||!ValidCardMaterial(spec)||
+                spec.PersonalVoiceSetting is {} field&&(!Id(field)||spec.Subject=="*"||spec.Slot!=PresentationSlot.Voice||spec.AlternativeResources.Count!=0)||
                 spec.AlternativeResources.Count>7||spec.AlternativeResources.Any(v=>!Address(v)||v==spec.Resource)||
                 spec.AlternativeResources.Distinct(StringComparer.Ordinal).Count()!=spec.AlternativeResources.Count||
                 !Enum.IsDefined(typeof(PresentationSlot),spec.Slot)||double.IsNaN(spec.Seconds)||spec.Seconds<=0||spec.Seconds>300)

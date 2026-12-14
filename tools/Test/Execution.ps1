@@ -126,6 +126,7 @@ function Invoke-CaseStep([string]$Step,[string]$Directory,[int]$Expected=0) {
 function Invoke-TestSteps($item,[string]$sandbox,[string]$log) {
     if($item.Runner -eq 'Special'){
         $parameters=@('-NoProfile','-File',"$root/tools/Test/Special.ps1",$item.Name,$sandbox,$GameManagedDir,$DotNet)
+        if($item.Fixture -eq 'Editor' -and $DesktopSession){$parameters+='-DesktopSession'}
         if($item.Name -eq 'experience' -and $InstalledMods){$parameters+=@('-InstalledMods',$InstalledMods)}
         $result=Invoke-TestProcess $pwsh $parameters $log $Timeout
         Assert-TestResult $result $item.Name

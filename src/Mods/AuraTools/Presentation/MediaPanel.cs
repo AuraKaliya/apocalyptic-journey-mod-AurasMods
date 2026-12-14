@@ -12,6 +12,7 @@ namespace AuraTools.Presentation
     internal sealed class MediaPanel:IDisposable
     {
         private readonly IPresentationApi media;private readonly IViewApi views;private readonly IChoiceApi choices;
+        private readonly IResourceApi resources;
         private readonly IOperationApi ops;private readonly IScopeLifecycle scopes;private readonly ScopeRef runtime;
         private readonly Dictionary<string,Action<string?>> actions=new Dictionary<string,Action<string?>>(StringComparer.Ordinal);
         private readonly List<ViewRegistration> registrations=new List<ViewRegistration>();
@@ -19,9 +20,11 @@ namespace AuraTools.Presentation
         private IReadOnlyList<PresentationReceipt> roomShows=Array.Empty<PresentationReceipt>();
         private OwnerRef? viewer;private PresentationSlot? slot;private string subject="*",edit="*",message="",pick="",alternate="",active="";
         private int page;private bool wait=true;
+        private (ScopeRef Scope,PresentationSlot Slot)? fromSetting;
         internal MediaPanel(ICoreSession session)
         {
             media=session.GetService<IPresentationApi>().Value;views=session.GetService<IViewApi>().Value;choices=session.GetService<IChoiceApi>().Value;
+            resources=session.GetService<IResourceApi>().Value;
             ops=session.GetService<IOperationApi>().Value;scopes=session.GetService<IScopeLifecycle>().Value;runtime=session.GetScope(ScopeKind.Runtime,null,OwnerRef.System).Value;
         }
         internal Result<Unit> Register()
@@ -62,7 +65,7 @@ namespace AuraTools.Presentation
         private Result<Unit> Open(PresentationSlot? initial)
         {
             Clear();if(!scopes.HasLocalPlayer)return Result<Unit>.Failure(CoreErrorCode.NotAuthorized,"请先选择本机玩家档案。");
-            open=Context();viewer=scopes.LocalPlayer;Select(initial);
+            open=fromSetting?.Scope??Context();viewer=scopes.LocalPlayer;Select(fromSetting?.Slot??initial);
             if(choices.HasPendingInput){var read=choices.OpenReadOnly(open.Value);if(!read.IsSuccess){Clear();return Result<Unit>.Failure(read.Error);}readOnly=read.Value;}
             var changes=media.ObserveRecent(open.Value,items=>{
                 roomShows=items.Where(item=>item.Audience==PresentationAudience.Unified).ToArray();
@@ -70,6 +73,13 @@ namespace AuraTools.Presentation
             });
             if(changes.IsSuccess)recent=changes.Value;
             return views.Refresh(panel!);
+        }
+        internal Result<Unit> OpenFromSetting(IGuiSettingsDirectory directory,GuiSettingsTool tool,ScopeRef scope,PresentationSlot target)
+        {
+            // OpenTool checks the live registration, owner and availability, and owns the return route.
+            fromSetting=(scope,target);
+            try{return directory.OpenTool(tool);}
+            finally{fromSetting=null;}
         }
         private void Clear()
         {
@@ -82,13 +92,24 @@ namespace AuraTools.Presentation
             PresentationSlot.CardSound=>"出牌音效",PresentationSlot.Voice=>"角色语音",PresentationSlot.SkillScene=>"技能 CG",PresentationSlot.CardScene=>"出牌 CG",
             PresentationSlot.MealScene=>"美餐 CG",PresentationSlot.ModeCover=>"模式封面",PresentationSlot.ModeHighlight=>"模式选中封面",
             PresentationSlot.BattlefieldBackdrop=>"战斗场地",PresentationSlot.MapNodeArtwork=>"地图节点图",PresentationSlot.BlessingIcon=>"祝福图标",
-            PresentationSlot.BuffIcon=>"状态图标",PresentationSlot.EnemyDictionaryIcon=>"敌人图鉴头像",PresentationSlot.CardMaterial=>"卡牌动态材质",_=>"事件 CG"};
+            PresentationSlot.BuffIcon=>"状态图标",PresentationSlot.EnemyDictionaryIcon=>"敌人图鉴头像",PresentationSlot.CardMaterial=>"卡牌动态材质",
+            PresentationSlot.GuiEntryIcon=>"工具栏图标",_=>"事件 CG"};
         private static string Status(PresentationStatus value)=>value switch{PresentationStatus.Checking=>"核对参与端",PresentationStatus.Loading=>"载入",PresentationStatus.Playing=>"播放中",
             PresentationStatus.Completed=>"已完成",PresentationStatus.Skipped=>"已跳过",_=>"已中断"};
         private void Select(PresentationSlot? next){slot=next;page=0;pick=alternate=message="";subject=edit="*";}
-        private ViewComponent Render(ViewContext _)
+        private ViewComponent Render(ViewContext ctx)
         {
             if(!open.HasValue||!scopes.HasLocalPlayer||!viewer.Equals(scopes.LocalPlayer))return new ViewComponent("Hidden",ComponentKind.Hidden);
+            var scope=open.Value;
+            string T(string zh,string tw,string en,string ja)=>new GuiText(zh,tw,en,ja).Resolve(ctx.Language);
+            string unavailable=T("来源不可用","來源無法使用","Source unavailable","提供元が見つかりません");
+            string Caption(PresentationOption option)
+            {
+                if(option.Title!=option.Resource&&option.Title!=option.Id)return option.Title;
+                if(!ResourceId.TryParse(option.Resource,out var id))return unavailable;
+                var actual=resources.ResolveResource(id,scope);
+                return actual.IsSuccess?GuiControls.ResourceTitle(actual.Value,ctx.Language)+" · "+id.Provider.Value:unavailable;
+            }
             var rows=new List<ViewComponent>();actions.Clear();
             void Label(string s)=>rows.Add(new ViewComponent("Line"+rows.Count,ComponentKind.Text,s));
             void Button(string key,string s,Action fn,bool allowed=true){rows.Add(new ViewComponent(key,ComponentKind.Button,s,enabled:allowed));if(allowed)actions[key]=_=>fn();}
@@ -116,15 +137,30 @@ namespace AuraTools.Presentation
                 if(!state.IsSuccess)Label(state.Error.Message);
                 else
                 {
-                    var v=state.Value;string Option(string? id)=>id==null?"未指定":v.Options.FirstOrDefault(o=>o.Id==id)?.Title??id;
+                    var v=state.Value;
+                    string Option(string? id)=>id==null?T("未指定","未指定","Not set","未設定"):
+                        id=="native"?T("原版","原版","Original","標準"):
+                        v.Options.FirstOrDefault(o=>o.Id==id) is {} option?Caption(option):unavailable;
                     string source=v.Source switch{PresentationSource.Player=>"个人选择",PresentationSource.Provider=>"提供者默认",PresentationSource.Native=>"原生",_=>"原生流程"};
                     Label((v.Inherited?"沿用通用选择　":"当前选择　")+Option(v.Selection));Label("生效来源　"+source+(v.Effective==null?"":" · "+Option(v.Effective)));
-                    if(v.Reason.Length>0)Label(v.Reason);if(v.LastObserved!=null)Label("最近一次实际呈现　"+v.LastObserved);
+                    if(v.Reason.Length>0)Label(v.Reason);
+                    if(v.LastObserved is string observed)
+                    {
+                        var shown=v.Options.FirstOrDefault(o=>o.Id==observed||o.Resource==observed||
+                            o.Version!=null&&o.Id+" · "+o.Version==observed);
+                        string? caption=shown!=null?Caption(shown):
+                            observed is "原生图标" or "原生外观" or "当前原地图外观"?T("原版","原版","Original","標準"):null;
+                        if(caption!=null&&caption!=unavailable)
+                            Label(T("最近一次实际呈现　","最近一次實際呈現　","Last shown · ","前回の表示　")+caption);
+                    }
                     if(v.Options.Count==0)Label("尚无该类已发布素材。");
                     page=Math.Min(page,Math.Max(0,(v.Options.Count-1)/6));
                     foreach(var option in v.Options.Skip(page*6).Take(6))
                     {
-                        string key=option.Id;Button("Pick"+rows.Count,(pick==key?"● ":"")+option.Title+(option.Available?"":" · "+option.Reason),()=>pick=key,option.Available);
+                        string key=option.Id,control="Pick"+rows.Count;
+                        string caption=Caption(option);
+                        rows.Add(GuiControls.Choice(control,option.Available||caption==unavailable?caption:caption+" · "+unavailable,pick==key,option.Available));
+                        if(option.Available)actions[control]=_=>pick=key;
                     }
                     if(page>0)Button("Prev","上一页",()=>page--);if((page+1)*6<v.Options.Count)Button("Next","下一页",()=>page++);
                     bool editAllowed=readOnly==null;
@@ -150,7 +186,11 @@ namespace AuraTools.Presentation
                         if(alternate.Length>0)Label("备用素材　"+Option(alternate));
                         if(scopes.IsAuthority&&section!=PresentationSlot.CardMaterial&&pick!="native:card")
                         {
-                            Button("Wait","剧情放行　"+(wait?"参与者看完或共同跳过":"无需等待"),()=>wait=!wait,editAllowed);
+                            rows.Add(GuiControls.SettingsRow("WaitRow",
+                                GuiControls.SettingsLabel("WaitLabel",T("等待参与者看完或共同跳过","等待參與者看完或共同跳過",
+                                    "Wait for everyone to finish or skip","全員の視聴終了またはスキップを待つ")),
+                                GuiControls.Switch("Wait",wait?T("开启","開啟","On","オン"):T("关闭","關閉","Off","オフ"),wait,editAllowed)));
+                            if(editAllowed)actions["Wait"]=_=>wait=!wait;
                             Button("United","试演已选素材与备用项",()=>Play(section,false),editAllowed);
                         }
                     }

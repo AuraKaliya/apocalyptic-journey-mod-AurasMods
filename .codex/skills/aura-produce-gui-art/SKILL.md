@@ -1,6 +1,6 @@
 ---
 name: aura-produce-gui-art
-description: 为《魔女：终末旅途》的 Core、Terrias 或 AuraTools 制作书卷主题 GUI 素材和可编辑的 Unity uGUI 组件。用于从已确认的美术母版拆出透明素材、处理切片与留白、制作嵌套预制体、接入图书馆档案或构建 Windows AssetBundle。适合复用精灵档案检索栏的生产流程。
+description: 为《魔女：终末旅途》的 Core、Terrias 或 AuraTools 制作通用组件、书卷主题 GUI 素材和可编辑的 Unity uGUI 组件。用于从已确认的美术母版拆出透明素材、处理切片与留白、制作嵌套预制体、接入图书馆档案或构建 Windows AssetBundle。适合复用精灵档案检索栏的生产流程。
 ---
 
 # 从母版到游戏界面
@@ -13,6 +13,15 @@ description: 为《魔女：终末旅途》的 Core、Terrias 或 AuraTools 制�
 - 延续游戏同类控件的字体、材质和操作位置。优先复用原生显示层。新增红绸按钮应独立创建交互根，避免复制带原生业务脚本的根对象。
 - 用 [图书馆母版](../../../src/resource/Core/GUI/Masters/LibraryBook/Reference.png) 判断绘制精度和材质。用 [制作清单](../../../src/resource/Core/GUI/LibraryBook.json) 核对色板、原稿摘要、提示词、画布、有效图像尺寸和切片边界。[完整双页母版](../../../src/resource/Terrias/GUI/Masters/LibraryBook/SpiritBook.png) 决定双页构图，宿主实测容器决定布局。
 - 例子使用游戏构建 25641160 的图书馆。参考画布为 1920 × 1080。原生左页为 786 × 827，检索栏为 736 × 66。图书馆入口保留两项原生操作。进入精灵档案时在原有书本上切换整套内容，临时隐藏原生建筑书签、左右页、前景人偶和关闭按钮，退出时仅恢复此前可见的对象。换宿主或版本后重新量取。
+
+## 通用组件和命名
+
+- 按[资源身份和命名](../../../docs/GUI/架构/主题与资源管理.md#资源身份和命名)确定所有者、主题、组件族和稳定英文 ID。新预制体及槽位用 PascalCase，包名用小写连字符。母版、分层原稿、Unity 源件、清单、展示场景和导出包分开。保留原件来源、许可、有效区域、透明边界、九宫格和摘要。
+- 对照[设置与弹窗样式](../../../docs/GUI/业务/GUI美术规范.md)。可直接使用宿主视觉时只借字体、贴图、边界等显示信息，游戏解包件不入库、不入包。先用代表样张确认方向，新增绘制与批量生产分开。
+- 同级页标题用深色九宫格、金框和菱形，分组标题弱化。标签留间隔并逐个描框，当前项使用完整描框与浅填充。键盘和手柄用四角指示焦点，移除通用底边亮条。搜索保留内凹底色，聚焦提亮整框。复选框热区透明，开关分轨道、滑块、宝石，分段选项各有文字。
+- 对照[完整设置页](../../../src/resource/UnityProject/Assets/Preview/Components/CoreSettings.unity)核对 16 的栏边距、12 的行内边距与 8 的行距。检查标题、图标、页内清空、未勾选、开关两端、长名称与多操作折行。照实际业务顺序排列样例，编辑器和运行时共用样式依据。
+- 编辑 [Common](../../../src/resource/UnityProject/Assets/Core/GUI/Common) 的已有源件，保留 `.meta` 和嵌套覆盖。预制体根初始关闭，不携带业务监听。同步[清单](../../../src/resource/Core/GUI/Manifests/Common.json)中的类型槽位，生成件由构建器写入。变更展示内容时核对当前示例与真实业务流程。
+- 执行 `pwsh -NoProfile -File tools/Build/Build-Gui.ps1 -Task Components`，再按[构建与验证顺序](../../../docs/构建发布/开发环境.md#通用界面组件)重读资源。`-Task PreviewComponents` 输出控件、完整设置页、预设库、确认与选择样张。检查原生参考纹理实际可用数、短按钮透明区、长按钮边框、图标、换行与裁切。真实字体和输入留待实机确认。
 
 ## 逐件绘制与导出
 

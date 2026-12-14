@@ -40,6 +40,7 @@ namespace Aura.Core.Presentation
         private GameObject? previousWindowFocus;
         private readonly List<InputAction> muted=new List<InputAction>();
         private bool modalArmed;
+        private bool verticalChoice;
         private bool overlayOwnsInput;
         private ScopeRef? modalScope;
         private long lastView=-1, lastChoices=-1, lastResources=-1;
@@ -47,6 +48,7 @@ namespace Aura.Core.Presentation
         private bool nativeChanged=true;
         private Library.LibraryArchiveHost library=null!;
         private PrefabPool prefabs=null!;
+        private CommonControls common=null!;
         private NativeSlots nativeSlots=null!;
 
         private sealed class Mounted
@@ -66,7 +68,7 @@ namespace Aura.Core.Presentation
 
         internal static UnityViewHost Attach(ScopeCatalog scopes,ViewHost views,ChoiceRouter choices,
             Func<SessionAccess,string,ScopeRef,Result<string>> resource,Func<long> resourceRevision,Action<string> log,
-            Func<string,byte[]> libraryBundle,Func<string,string,byte[]> archiveAsset,
+            Func<string,byte[]> libraryBundle,Func<byte[]> readCommon,Func<string,string,byte[]> archiveAsset,
             Func<ScopeRef,string,string?> guiEntryArtwork,Func<long> guiIconRevision)
         {
             var owner=new GameObject("Aura.Core.Views");
@@ -76,6 +78,8 @@ namespace Aura.Core.Presentation
             host.guiEntryArtwork=guiEntryArtwork;host.guiIconRevision=guiIconRevision;
             host.resourceRevision=resourceRevision; host.log=log; current=host;
             host.prefabs=new PrefabPool(archiveAsset,log);
+            host.common=new CommonControls(readCommon,log);
+            views.Language=Globals.Language??"zh-CN";
             views.MapInteractive=host.MapInteractive;
             host.nativeSlots=new NativeSlots(views.Gui,views.Navigation!,host.Result,log);
             host.library=new Library.LibraryArchiveHost(views.Archives,choices,host.prefabs,views.Gui,host.Result,libraryBundle,archiveAsset,log,(owner,key)=>
@@ -113,7 +117,7 @@ namespace Aura.Core.Presentation
             InputSystem.onBeforeUpdate-=BeforeFloatingInput;
             ClearFloating();nativeSlots.Dispose();library.Dispose();
             foreach(var item in mounted.Values.ToArray())Remove(item);
-            mounted.Clear(); CloseModal();prefabs.Dispose();ReleaseSettingsIcons();
+            mounted.Clear(); CloseModal();prefabs.Dispose();common.Dispose();ReleaseSettingsIcons();
             RestoreGameplayInput();
             enabled=false; Destroy(gameObject);
         }
@@ -121,6 +125,7 @@ namespace Aura.Core.Presentation
         private void Update()
         {
             if(!ReferenceEquals(this,current))return;
+            views.Language=Globals.Language??"zh-CN";
             choices.Tick();
             if(lastChoices!=choices.Revision||choices.Active?.Cards!=null){lastChoices=choices.Revision;DrawChoice();}
             if(!modalArmed && !UIHeld())modalArmed=true;
@@ -326,8 +331,14 @@ namespace Aura.Core.Presentation
                 navigationRoot=top;
                 Canvas.ForceUpdateCanvases();
                 var options=top.GetComponentsInChildren<Selectable>().Where(s=>s.isActiveAndEnabled && s.IsInteractable()).ToArray();
-                // Automatic navigation searches every Canvas in the game. Build all edges inside this window.
-                foreach(var option in options)
+                // A long picker is a single ordered list. Its links need no pairwise transform search.
+                if(verticalChoice&&top==modal)
+                {
+                    for(int i=0;i<options.Length;i++)
+                        options[i].navigation=new Navigation{mode=Navigation.Mode.Explicit,
+                            selectOnUp=options[Math.Max(i-1,0)],selectOnDown=options[Math.Min(i+1,options.Length-1)]};
+                }
+                else foreach(var option in options)
                 {
                     Vector2 Center(Selectable s)
                     {
@@ -450,27 +461,50 @@ namespace Aura.Core.Presentation
             var shade=modal.AddComponent<Image>();shade.color=new Color(0,0,0,0.52f);shade.raycastTarget=true;
             if(entry.Cards!=null){cardRevision=entry.Cards.Revision;DrawCardPicker(entry,entry.Cards);return;}
             if(entry.Definition.DialogMessage!=null){DrawDialog(entry.Definition,Submit);return;}
-            var panel=Node("Choices",modal.transform);
-            Rect(panel,new ViewRect(.31f,.24f,.69f,.76f));
-            var children=new List<ViewComponent>{new ViewComponent("Title",ComponentKind.Text,entry.Definition.Title)};
+            verticalChoice=true;
+            var choice=common.Create(CommonBindings.ChoiceDialog.Asset,modal.transform,t=>new CommonBindings.ChoiceDialog(t));
+            var panel=choice?.Root.gameObject??Node("Choices",modal.transform);
+            var children=new List<ViewComponent>();
+            if(choice==null)
+            {
+                Rect(panel,new ViewRect(.31f,.24f,.69f,.76f));
+                children.Add(new ViewComponent("Title",ComponentKind.Text,entry.Definition.Title));
+            }
+            else
+            {
+                StyleDialog(choice.Background,choice.Emblem,choice.Title,entry.Definition.Title);
+                var available=((RectTransform)modal.transform).rect.size;
+                choice.Root.anchorMin=choice.Root.anchorMax=choice.Root.pivot=Vector2.one*.5f;
+                choice.Root.anchoredPosition=Vector2.zero;
+                choice.Root.sizeDelta=new Vector2(available.x>0?Mathf.Min(826,available.x*.89f):826,
+                    available.y>0?Mathf.Min(620,available.y*.86f):620);
+            }
             children.AddRange(entry.Definition.Options.Select(o=>new ViewComponent("Option/"+o.Id,ComponentKind.Button,o.Label)));
             if(entry.Definition.AllowInspection)
                 foreach(var inspector in choices.Inspectors)children.Add(new ViewComponent("Inspect/"+inspector.Key,ComponentKind.Button,inspector.Value.Label));
             if(entry.Definition.CanCancel)children.Add(new ViewComponent("Cancel",ComponentKind.Button,LocalCancel()));
-            void Submit(string key)
+            bool Submit(string key)
             {
-                if(!modalArmed || choices.Active!=entry)return;
+                if(!modalArmed||choices.Active!=entry)return false;
                 if(key.StartsWith("Inspect/",StringComparison.Ordinal))
                 {
-                    if(choices.Active==entry && choices.Inspectors.TryGetValue(key.Substring(8),out var inspector))
-                    { try {inspector.Open(entry.State.Request);} catch(Exception ex){ShowNotice(ex.GetBaseException().Message);} }
-                    return;
+                    if(!choices.Inspectors.TryGetValue(key.Substring(8),out var inspector))return false;
+                    try{inspector.Open(entry.State.Request);return true;}
+                    catch(Exception error)
+                    {
+                        Diag.For(log,"view.input-rejected")?.Write(("reason",error.GetBaseException()));
+                        ShowNotice(new GuiText("暂时无法查看详情。","暫時無法查看詳情。","Details are unavailable.","詳細を表示できません。").Resolve(views.Language));
+                        return false;
+                    }
                 }
                 var applied=choices.Input(entry,key=="Cancel"?null:key.Substring("Option/".Length));
                 if(!applied.IsSuccess)ShowNotice(applied.Error.Message);
+                return applied.IsSuccess;
             }
-            var body=Draw(new ViewComponent("Body",ComponentKind.Column,children:children),panel.transform,theme,null,Submit);
+            var body=Draw(GuiControls.List("Body",children),choice?.Body??panel.transform,theme,null,key=>Submit(key));
             Stretch(body);
+            ControlFeedback.Open((RectTransform)panel.transform);
+            panel.SetActive(true);
             foreach(var button in body.GetComponentsInChildren<Button>())
             {
                 var cancel=button.gameObject.AddComponent<ViewCancel>();
@@ -482,11 +516,12 @@ namespace Aura.Core.Presentation
         private void CloseModal()
         {
             if(modal==null)return;
+            verticalChoice=false;
             modal.SetActive(false);Destroy(modal);modal=null;modalScope=null;
             if(priorSelection!=null && priorSelection.activeInHierarchy)EventSystem.current?.SetSelectedGameObject(priorSelection);
             priorSelection=null;
         }
-        private static string LocalCancel()=>Globals.Language!=null && Globals.Language.StartsWith("en",StringComparison.OrdinalIgnoreCase)?"Cancel":"取消";
+        private static string LocalCancel()=>new GuiText("取消","取消","Cancel","キャンセル").Resolve(Globals.Language);
 
         private string? BindMedia(GameObject target,Widget widget,string key,ComponentKind kind)
         {
@@ -494,17 +529,33 @@ namespace Aura.Core.Presentation
             var mount=(binding.View.Id,binding.Context.Scope);
             var path=resource(binding.Owner,key,binding.Context.Scope);
             mounted[mount].ResourceFiles[key]=path.IsSuccess?path.Value:null;
-            if(!path.IsSuccess)return path.Error.Message;
+            bool audition=kind==ComponentKind.Audio&&widget.Data.PreviewEnded!=null;
+            if(!path.IsSuccess&&!audition)return path.Error.Message;
             long epoch=resourceRevision();
-            target.AddComponent<ViewMedia>().Begin(path.Value,kind,()=>target!=null&&!widget.Retired&&views.IsCurrent(widget.Binding)&&
-                (resourceRevision()==epoch||CurrentFile(binding,key)==path.Value)&&
-                mounted.TryGetValue(mount,out var active)&&ReferenceEquals(active.Instance,widget.Binding),log);
+            var media=widget.Media=target.AddComponent<ViewMedia>();
+            media.Begin(path.IsSuccess?path.Value:null,kind,()=>target!=null&&!widget.Retired&&views.IsCurrent(widget.Binding)&&
+                (!path.IsSuccess||resourceRevision()==epoch||CurrentFile(widget.Binding,key)==path.Value)&&
+                mounted.TryGetValue(mount,out var active)&&ReferenceEquals(active.Instance,widget.Binding),log,
+                audition?played=>views.PreviewEnded(widget.Binding,widget.Data.Key,played):null);
             return null;
         }
         private GameObject Draw(ViewComponent node,Transform parent,ViewTheme theme,ViewHost.Instance? binding,Action<string> pressed)
         {
             Records.RecordPerformance.Active?.Count("guiComponents");
-            var obj=Node(node.Key,parent);
+            bool settings=binding?.View.Definition.Style?.Id==GuiControls.SettingsTheme.Id||
+                binding?.View.Definition.Mount.Surface is ViewSurface.SettingsPage or ViewSurface.SettingsDetail;
+            bool component=CommonControls.UsesTemplate(node,settings,binding==null);
+            // Settings rows need a single layout group that can switch axes after the actual width is known.
+            var parts=component&&!IsSettingsRow(node)?common.Create(node,parent):null;
+            var obj=parts?.Size.gameObject??Node(node.Key,parent);
+            obj.name=node.Key;
+            DrawContent(node,theme,binding,pressed,settings,obj,parts);
+            if(parts!=null)obj.SetActive(true);
+            return obj;
+        }
+        private GameObject DrawContent(ViewComponent node,ViewTheme theme,ViewHost.Instance? binding,
+            Action<string> pressed,bool settings,GameObject obj,CommonControls.Parts? parts)
+        {
             Widget? widget=null;
             if(binding!=null)
             {
@@ -512,7 +563,6 @@ namespace Aura.Core.Presentation
                 widget=new Widget(node,binding,obj);tree.Widgets.Add(node.Key,widget);
             }
             var style=binding?.View.Definition.Style;
-            bool settings=style?.Id==GuiControls.SettingsTheme.Id||binding?.View.Definition.Mount.Surface is ViewSurface.SettingsPage or ViewSurface.SettingsDetail;
             bool roster=binding?.Root.Resource=="roster.panel";
             if(node.Kind==ComponentKind.Hidden){obj.SetActive(false);return obj;}
             if(widget!=null&&DrawMarket(widget))return obj;
@@ -532,21 +582,24 @@ namespace Aura.Core.Presentation
             }
             if(node.Kind==ComponentKind.Column || node.Kind==ComponentKind.Row || node.Kind==ComponentKind.Scroll)
             {
-                var background=obj.AddComponent<Image>();background.color=ColorOf(theme.Background,new Color(.13f,.13f,.15f));background.raycastTarget=false;
+                var background=parts?.Background??obj.AddComponent<Image>();background.color=ColorOf(theme.Background,new Color(.13f,.13f,.15f));background.raycastTarget=false;
                 Transform body=obj.transform;
                 bool scroll=node.Kind==ComponentKind.Scroll;
                 if(scroll)
                 {
-                    if(binding?.View.Definition.WindowKind==GuiWindowKind.MapWindow||binding?.View.Definition.Mount.Surface is ViewSurface.SettingsPage or ViewSurface.SettingsDetail or ViewSurface.FloatingDetail)background.raycastTarget=true;
-                    var allocation=obj.AddComponent<LayoutElement>();allocation.flexibleHeight=1;allocation.minHeight=theme.FontSize*2;
+                    if(binding==null||binding.View.Definition.WindowKind==GuiWindowKind.MapWindow||binding?.View.Definition.Mount.Surface is ViewSurface.SettingsPage or ViewSurface.SettingsDetail or ViewSurface.FloatingDetail)background.raycastTarget=true;
+                    var allocation=parts?.Size??obj.AddComponent<LayoutElement>();allocation.flexibleHeight=1;allocation.minHeight=theme.FontSize*2;
                     // ScrollRect must not request the height of its content or a frame sprite.
                     allocation.layoutPriority=4;allocation.preferredHeight=allocation.minHeight;
-                    var viewport=Node("Viewport",obj.transform);Stretch(viewport);viewport.AddComponent<RectMask2D>();
-                    var content=Node("Content",viewport.transform);
+                    var scrollParts=parts?.Scroll;
+                    var viewport=scrollParts?.Viewport.gameObject??Node("Viewport",obj.transform);
+                    if(scrollParts==null){Stretch(viewport);viewport.AddComponent<RectMask2D>();}
+                    var content=scrollParts?.Content.gameObject??Node("Content",viewport.transform);
                     var rect=(RectTransform)content.transform;rect.anchorMin=new Vector2(0,1);rect.anchorMax=Vector2.one;rect.pivot=new Vector2(.5f,1);rect.anchoredPosition=Vector2.zero;rect.sizeDelta=Vector2.zero;
-                    var fitter=content.AddComponent<ContentSizeFitter>();fitter.verticalFit=ContentSizeFitter.FitMode.PreferredSize;
-                    var scroller=obj.AddComponent<ScrollRect>();scroller.viewport=(RectTransform)viewport.transform;scroller.content=rect;scroller.horizontal=false;
-                    if(settings||roster){scroller.movementType=ScrollRect.MovementType.Clamped;scroller.scrollSensitivity=46;}
+                    var fitter=scrollParts?.Fitter??content.AddComponent<ContentSizeFitter>();fitter.verticalFit=ContentSizeFitter.FitMode.PreferredSize;
+                    var scroller=scrollParts?.Scroller??obj.AddComponent<ScrollRect>();scroller.viewport=(RectTransform)viewport.transform;scroller.content=rect;scroller.horizontal=false;
+                    if(settings||binding==null)AdaptiveSettingsRow.TrackFocus(scroller);
+                    if(settings||roster||binding==null){scroller.movementType=ScrollRect.MovementType.Clamped;scroller.scrollSensitivity=46;}
                     if(binding?.View.Definition.Mount.Surface==ViewSurface.SettingsPage)
                     {
                         var position=obj.AddComponent<SettingsListPosition>();
@@ -556,10 +609,12 @@ namespace Aura.Core.Presentation
                     }
                     body=content.transform;
                 }
-                HorizontalOrVerticalLayoutGroup layout=node.Kind==ComponentKind.Row?body.gameObject.AddComponent<HorizontalLayoutGroup>():body.gameObject.AddComponent<VerticalLayoutGroup>();
+                HorizontalOrVerticalLayoutGroup layout=parts?.Layout??(node.Kind!=ComponentKind.Row
+                    ?body.gameObject.AddComponent<VerticalLayoutGroup>()
+                    :IsSettingsRow(node)?body.gameObject.AddComponent<AdaptiveSettingsRow>():body.gameObject.AddComponent<HorizontalLayoutGroup>());
                 if(node.Kind==ComponentKind.Row)
                 {
-                    var rowHeight=obj.AddComponent<LayoutElement>();
+                    var rowHeight=parts?.Size??obj.AddComponent<LayoutElement>();
                     rowHeight.layoutPriority=2;
                     rowHeight.flexibleHeight=0;
                 }
@@ -567,16 +622,16 @@ namespace Aura.Core.Presentation
                 int padding=style?.Padding??6;
                 layout.spacing=style?.Gap??5;layout.padding=new RectOffset(padding,padding,padding,padding);layout.childControlWidth=true;layout.childControlHeight=true;
                 layout.childForceExpandWidth=true;layout.childForceExpandHeight=node.Kind==ComponentKind.Row;
-                if(settings||roster)StylePanel(node,layout,background,settings);
+                if(settings||roster||binding==null||node.Resource=="settings.segments"||IsSettingsRow(node))StylePanel(node,layout,background,settings);
                 int cell=0;
                 foreach(var child in node.Children)
                 {
                     var drawn=Draw(child,body,theme,binding,pressed);
-                    if(node.Resource=="settings.row")SizeSettingsCell(drawn,cell++);
+                    if(IsSettingsRow(node))SizeSettingsCell(drawn,child,cell++);
                 }
                 return obj;
             }
-            var size=obj.AddComponent<LayoutElement>();size.minHeight=Math.Max(style?.ControlHeight??24,theme.FontSize+6);size.flexibleWidth=1;
+            var size=parts?.Size??obj.AddComponent<LayoutElement>();size.minHeight=Math.Max(style?.ControlHeight??24,theme.FontSize+6);size.flexibleWidth=1;
             if(node.Kind==ComponentKind.NativePortrait)
             {
                 size.minHeight=165;size.preferredHeight=190;
@@ -588,29 +643,39 @@ namespace Aura.Core.Presentation
             }
             else if(node.Kind==ComponentKind.Button)
             {
-                var fill=obj.AddComponent<Image>();fill.color=ColorOf(theme.Accent,new Color(.4f,.32f,.28f));
-                var button=obj.AddComponent<BoundButton>();button.targetGraphic=fill;button.interactable=node.Enabled;
+                var fill=parts?.Background??obj.AddComponent<Image>();fill.color=ColorOf(theme.Accent,new Color(.4f,.32f,.28f));
+                var button=obj.AddComponent<BoundButton>();button.targetGraphic=fill;button.interactable=node.Enabled&&!node.Waiting;
                 if(style!=null)
                 {
                     var colors=button.colors;colors.highlightedColor=ColorOf(style.Highlight,Color.white);
                     colors.disabledColor=ColorOf(style.Disabled,Color.gray);button.colors=colors;
                 }
-                if(widget==null)button.onClick.AddListener(()=>pressed(node.Key));
+                var label=parts?.Caption?.gameObject??Node("Label",obj.transform);
+                if(parts==null)Stretch(label);
+                Text(label,node.Text,theme,true);
+                bool styled=CommonControls.UsesTemplate(node,settings,binding==null);
+                var feedback=styled||roster?StyleAction(node,button,fill,label.GetComponent<TMP_Text>(),size,parts,widget):null;
+                if(widget==null)
+                    button.onClick.AddListener(()=>{if(modalArmed&&feedback?.TryActivate()!=false)pressed(node.Key);});
                 else
                 {
                     button.Generation=()=>widget.Binding.Context.Generation;
-                    button.onClick.AddListener(()=>{if(Live(widget))Result(views.Input(widget.Binding,widget.Data.Key));});
+                    button.onClick.AddListener(()=>
+                    {
+                        if(!Live(widget)||feedback?.TryActivate()==false)return;
+                        var result=views.Input(widget.Binding,widget.Data.Key);
+                        if(feedback!=null)feedback.Complete(result.IsSuccess);
+                        Result(result);
+                    });
                 }
-                var label=Node("Label",obj.transform);Stretch(label);Text(label,node.Text,theme,true);
-                if(settings||roster)StyleAction(node,button,fill,label.GetComponent<TMP_Text>(),size);
-                else if(binding?.View.Definition.Mount.Surface==ViewSurface.FloatingDetail)
+                if(!styled&&!roster&&binding?.View.Definition.Mount.Surface==ViewSurface.FloatingDetail)
                 {
                     var caption=label.GetComponent<TMP_Text>();caption.textWrappingMode=TextWrappingModes.Normal;
                     obj.AddComponent<FloatingCaptionLayout>().Caption=caption;
                 }
                 if(IsCategory(node))
                 {
-                    if(node.Resource.StartsWith(CategoryIconPrefix,StringComparison.Ordinal))AddSettingsIcon(obj,node.Resource.Substring(CategoryIconPrefix.Length),widget);
+                    if(node.Resource.StartsWith(CategoryIconPrefix,StringComparison.Ordinal))AddSettingsIcon(obj,node.Resource.Substring(CategoryIconPrefix.Length),widget,parts?.Icon);
                     StyleCategory(obj,node);
                 }
             }
@@ -648,30 +713,36 @@ namespace Aura.Core.Presentation
             }
             else if(node.Kind is ComponentKind.Input or ComponentKind.Search or ComponentKind.ConfirmedInput && binding!=null)
             {
-                var background=obj.AddComponent<Image>();background.color=ColorOf(theme.Background,new Color(.12f,.12f,.15f));
-                var input=obj.AddComponent<TMP_InputField>();input.targetGraphic=background;
-                var viewport=Node("Viewport",obj.transform);Stretch(viewport);viewport.AddComponent<RectMask2D>();
-                var label=Node("Value",viewport.transform);Stretch(label);Text(label,node.Text,theme,false);
+                var background=parts?.Background??obj.AddComponent<Image>();
+                background.color=ColorOf(theme.Background,new Color(.12f,.12f,.15f));
+                var input=parts?.Field??obj.AddComponent<TMP_InputField>();input.targetGraphic=background;
+                var viewport=parts?.Viewport?.gameObject??Node("Viewport",obj.transform);
+                if(parts==null){Stretch(viewport);viewport.AddComponent<RectMask2D>();}
+                var label=parts?.Value?.gameObject??Node("Value",viewport.transform);
+                Stretch(label);Text(label,node.Text,theme,false);
                 input.textViewport=(RectTransform)viewport.transform;input.textComponent=label.GetComponent<TextMeshProUGUI>();
-                input.lineType=TMP_InputField.LineType.SingleLine;input.text=node.Text;input.interactable=node.Enabled;
-                if(settings||roster)StyleInput(input,background,size,viewport);
-                if(node.Kind==ComponentKind.Search)
+                input.richText=false;input.lineType=TMP_InputField.LineType.SingleLine;
+                input.SetTextWithoutNotify(node.Text);input.interactable=node.Enabled;
+                bool search=node.Kind==ComponentKind.Search;
+                if(settings||roster||search)
                 {
-                    AddSettingsIcon(obj,"search");((RectTransform)viewport.transform).offsetMin=new Vector2(40,0);
-                    var hint=Node("Placeholder",viewport.transform);Stretch(hint);Text(hint,node.AccessibleName,theme,false);
-                    input.placeholder=hint.GetComponent<TMP_Text>();input.placeholder.color=new Color(.72f,.68f,.72f);
-                    var search=obj.AddComponent<PendingSearch>();
-                    search.Submit=value=>{
-                        if(!Live(widget!))return false;
-                        if(widget!.Data.Text!=value)Result(views.Input(widget.Binding,widget.Data.Key,value));
-                        return true;
-                    };
-                    input.onValueChanged.AddListener(search.Queue);
+                    StyleInput(input,background,size,viewport,search);
+                    ControlFeedback.Mount(input,parts?.Focus,log:log,kind:FeedbackKind.Input,frame:parts?.Frame).Refresh();
                 }
+                if(search)BindSearch(widget!,input,viewport,theme,parts);
+                else if(parts?.Hint!=null)parts.Hint.text="";
                 if(node.Kind==ComponentKind.ConfirmedInput)BindConfirmedInput(widget!,input,viewport,theme);
-                else input.onEndEdit.AddListener(value=>{
-                    if(!input.wasCanceled&&Live(widget!)&&widget!.Data.Enabled&&value!=widget.Data.Text)Result(views.Input(widget.Binding,widget.Data.Key,value));
-                });
+                else if(node.Kind==ComponentKind.Input)
+                {
+                    var draft=widget!.Draft=new DraftInput(node.Text);
+                    input.onEndEdit.AddListener(value=>
+                    {
+                        if(input.wasCanceled||!Live(widget)||!widget.Data.Enabled||!draft.Changed(value))return;
+                        var result=views.Input(widget.Binding,widget.Data.Key,value);
+                        if(result.IsSuccess)draft.Accept(value);
+                        Result(result);
+                    });
+                }
             }
             else if(node.Kind==ComponentKind.Slider && binding!=null)
             {
@@ -684,6 +755,7 @@ namespace Aura.Core.Presentation
                 var slider=obj.AddComponent<ViewSlider>();slider.targetGraphic=handleImage;slider.handleRect=handle;
                 if(settings)StyleSlider(slider,area,railImage,handleImage,travel);
                 slider.SetValueWithoutNotify(Mathf.Clamp01((float)node.Fraction));slider.interactable=node.Enabled;
+                if(settings)ControlFeedback.Mount(slider,log:log).Refresh();
                 slider.Begin=()=>views.BeginGesture(widget!.Binding);
                 slider.Changed=value=>{if(Live(widget!))Result(views.Input(widget!.Binding,widget.Data.Key,value));};
             }
@@ -697,23 +769,34 @@ namespace Aura.Core.Presentation
             }
             else if(node.Kind==ComponentKind.Image || node.Kind==ComponentKind.Audio)
             {
-                if(widget!=null&&BindMedia(obj,widget,node.Resource,node.Kind) is {} error)
-                    Text(obj,string.IsNullOrEmpty(node.Text)?error:node.Text,theme,false);
+                var surface=obj;
+                if(settings)
+                {
+                    // Keep media aspect fitting off the parent layout element. Audio has no visual footprint.
+                    if(node.Kind==ComponentKind.Image)
+                    {
+                        size.minHeight=size.preferredHeight=180;
+                        surface=Node("Preview",obj.transform);Stretch(surface);
+                    }
+                    else size.ignoreLayout=true;
+                }
+                if(widget!=null&&BindMedia(surface,widget,node.Resource,node.Kind) is {} error)
+                {
+                    if(settings)
+                    {
+                        size.ignoreLayout=false;
+                        size.minHeight=size.preferredHeight=48;
+                        Text(obj,new GuiText("预览暂不可用","預覽暫不可用","Preview unavailable","プレビューできません").Resolve(views.Language),theme,true);
+                    }
+                    else Text(obj,string.IsNullOrEmpty(node.Text)?error:node.Text,theme,false);
+                }
             }
+            else if(node.Resource is "settings.heading" or "settings.section")
+                DrawSection(obj,node,theme,size,parts);
             else
             {
-                if((settings||roster)&&node.Resource is "settings.heading" or "settings.section")
-                    DrawSection(obj,node,theme,size,settings);
-                else
-                {
-                    Text(obj,node.Text,theme,false);
-                    if(settings||roster)StyleBody(obj.GetComponent<TMP_Text>(),node,size,settings);
-                    else if(node.Resource is "settings.heading" or "settings.section")
-                    {
-                        var label=obj.GetComponent<TMP_Text>();label.fontStyle=FontStyles.Bold;
-                        label.fontSize=node.Resource=="settings.heading"?34:22;label.color=new Color(.91f,.83f,.61f);
-                    }
-                }
+                Text(obj,node.Text,theme,false);
+                if(settings||roster)StyleBody(obj.GetComponent<TMP_Text>(),node,size,settings);
             }
             if(node.Hover!=null)
             {
@@ -736,17 +819,28 @@ namespace Aura.Core.Presentation
             Rect(column,index==0?new ViewRect(.018f,.02f,.265f,.975f):new ViewRect(.28f,.02f,.982f,.975f));
         private static void StyleCategory(GameObject obj,ViewComponent node)
         {
-            obj.GetComponent<Image>().color=node.Fraction>0?new Color(.48f,.37f,.48f):new Color(.13f,.12f,.26f);
-            var marker=obj.transform.Find("Selection");if(marker!=null)marker.gameObject.SetActive(node.Fraction>0);
-            var label=obj.GetComponentInChildren<TMP_Text>();label.alignment=TextAlignmentOptions.MidlineLeft;
-            label.margin=new Vector4(obj.transform.Find("Icon")!=null?41:10,0,6,0);label.color=node.Fraction>0?new Color(1,.91f,.65f):new Color(.865f,.82f,.85f);
+            var label=obj.GetComponentInChildren<TMP_Text>(true);
+            label.alignment=TextAlignmentOptions.MidlineLeft;
+            label.margin=new Vector4(obj.transform.Find("Icon")?.gameObject.activeSelf==true?41:12,4,6,4);
+            label.color=node.Selected?new Color(1,.91f,.65f):new Color(.865f,.82f,.85f);
         }
 
         internal void ShowNotice(string message)
         {
-            var obj=Node("Aura.Core.Notice",Overlay());Rect(obj,new ViewRect(.23f,.07f,.77f,.14f));
-            obj.AddComponent<Image>().color=new Color(.14f,.13f,.16f,.94f);
-            var label=Node("Message",obj.transform);Stretch(label);Text(label,message,new ViewTheme(),true);
+            var obj=Node("Aura.Core.Notice",Overlay());
+            var frame=obj.AddComponent<Image>();frame.raycastTarget=false;
+            NativeImage(frame,DialogTemplate()?.Find("Content/Background"),PanelInk);
+            var parts=common.Create(CommonBindings.Label.Asset,obj.transform,t=>new CommonBindings.Label(t));
+            var label=parts?.Root.gameObject??Node("Message",obj.transform);
+            Rect(label,new ViewRect(0,0,1,1,20,8,-20,-8));
+            Text(label,message,new ViewTheme(),true);
+            var text=label.GetComponent<TMP_Text>();
+            NativeType(text,DialogTemplate()?.Find("Content/Content/Text"),23,18);
+            text.textWrappingMode=TextWrappingModes.Normal;
+            label.SetActive(true);
+            float width=((RectTransform)obj.transform.parent).rect.width*.54f;
+            float height=width>40&&text.font!=null?Mathf.Clamp(text.GetPreferredValues(message,width-40,Mathf.Infinity).y+28,64,240):74;
+            Rect(obj,new ViewRect(.23f,.07f,.77f,.07f,0,0,0,height));
             Destroy(obj,3.5f);
         }
         private static GameObject Node(string key,Transform parent)
@@ -761,9 +855,11 @@ namespace Aura.Core.Presentation
         private static Color ColorOf(string value,Color fallback)=>ColorUtility.TryParseHtmlString(value,out var parsed)?parsed:fallback;
         private static void Text(GameObject obj,string value,ViewTheme theme,bool center)
         {
-            var text=obj.AddComponent<TextMeshProUGUI>();text.text=value;text.fontSize=theme.FontSize;
-            var native=obj.transform.parent?.GetComponentInParent<Canvas>()?.GetComponentInChildren<TMP_Text>(true);
+            var text=obj.GetComponent<TextMeshProUGUI>()??obj.AddComponent<TextMeshProUGUI>();text.text=value;text.fontSize=theme.FontSize;
+            var native=obj.transform.parent?.GetComponentInParent<Canvas>(true)?.GetComponentInChildren<TMP_Text>(true);
             if(native!=null && native.font!=null)text.font=native.font;
+            else if(text.font==null&&TMP_Settings.defaultFontAsset!=null)text.font=TMP_Settings.defaultFontAsset;
+            text.isOrthographic=true;
             text.color=ColorOf(theme.Foreground,Color.white);text.raycastTarget=false;text.richText=false;
             text.alignment=center?TextAlignmentOptions.Center:TextAlignmentOptions.MidlineLeft;
         }
@@ -773,7 +869,7 @@ namespace Aura.Core.Presentation
     internal sealed class FloatingCaptionLayout:MonoBehaviour,ILayoutElement
     {
         internal TMP_Text? Caption;
-        public int layoutPriority=>2;
+        public int layoutPriority=>5;
         public float minWidth=>-1;
         public float preferredWidth=>-1;
         public float flexibleWidth=>-1;
@@ -784,7 +880,12 @@ namespace Aura.Core.Presentation
         public void CalculateLayoutInputVertical()
         {
             float width=((RectTransform)transform).rect.width;
-            preferredHeight=Caption!=null&&width>0?Mathf.Ceil(Caption.GetPreferredValues(Caption.text,width,Mathf.Infinity).y)+6:-1;
+            if(Caption==null||Caption.font==null||width<=0){preferredHeight=-1;return;}
+            if(Caption.transform!=transform&&Caption.rectTransform.rect.width>0)
+                width=Mathf.Min(width,Caption.rectTransform.rect.width);
+            var inset=Caption.margin;
+            float usable=Mathf.Max(1,width-inset.x-inset.z);
+            preferredHeight=Mathf.Ceil(Caption.GetPreferredValues(Caption.text,usable,Mathf.Infinity).y+inset.y+inset.w)+8;
         }
     }
 
@@ -798,6 +899,8 @@ namespace Aura.Core.Presentation
         internal Func<string,bool>? Submit;
         private string? pending;
         internal void Queue(string value){pending=value;enabled=true;}
+        internal void Cancel(){pending=null;enabled=false;}
+        private void OnDisable(){pending=null;}
         private void LateUpdate()
         {
             if(pending!=null&&Submit?.Invoke(pending)!=true)return;

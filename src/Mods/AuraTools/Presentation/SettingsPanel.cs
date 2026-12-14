@@ -26,6 +26,7 @@ namespace AuraTools.Presentation
         private readonly IChoiceApi choices;
         private readonly IContentApi content;
         private readonly IResourceApi resources;
+        private readonly IPresentationApi presentation;
         private readonly IScopeLifecycle scopes;
         private readonly IOperationApi operations;
         private readonly INetworkActionApi? network;
@@ -52,13 +53,8 @@ namespace AuraTools.Presentation
         private string? sharedIntent;
         private string[] submittedFields=Array.Empty<string>();
         private string[] rejectedFields=Array.Empty<string>();
-        private SettingPreview? media;
-        private PublishedResourceRef? playing;
-        private string? playingNative;
-        private ResourceKind mediaKind;
         private OwnerRef? displayedPlayer;
         private bool open;
-        private string presetName="Default";
         private string status="";
         private string query="";
 
@@ -77,6 +73,7 @@ namespace AuraTools.Presentation
             settings=session.GetService<ISettingsApi>().Value;views=session.GetService<IViewApi>().Value;
             choices=session.GetService<IChoiceApi>().Value;content=session.GetService<IContentApi>().Value;
             resources=session.GetService<IResourceApi>().Value;scopes=session.GetService<IScopeLifecycle>().Value;
+            presentation=session.GetService<IPresentationApi>().Value;
             operations=session.GetService<IOperationApi>().Value;runtime=session.GetScope(ScopeKind.Runtime,null,OwnerRef.System).Value;
             var commands=session.GetService<INetworkActionApi>();network=commands.IsSuccess?commands.Value:null;
             context=runtime;
@@ -167,7 +164,7 @@ namespace AuraTools.Presentation
         private Result<Unit> BindContext(ScopeRef next)
         {
             if(subscription!=null&&context.Equals(next))return Result<Unit>.Success(Unit.Value);
-            subscription?.Dispose();subscription=null;editGeneration++;LeaveDetail();status="";
+            subscription?.Dispose();subscription=null;editGeneration++;searchSession++;LeaveDetail();status="";
             context=next;displayedPlayer=scopes.HasLocalPlayer?scopes.LocalPlayer:(OwnerRef?)null;
             var watch=settings.ObserveSettings(context,rows=>{settingsSnapshot=rows;OnSettingsChanged();});
             if(!watch.IsSuccess)return Result<Unit>.Failure(watch.Error);
@@ -226,69 +223,6 @@ namespace AuraTools.Presentation
             if(found.Length==0)items.Add(Label("NoCards","没有匹配的可见卡牌。"));
             foreach(var card in found)items.Add(Label("Card/"+card.Id,card.Name+"   "+card.NativeId+"   "+card.Id.Provider+" · "+card.Source));
         }
-        private void AddPreview(List<ViewComponent> items)
-        {
-            if(media!=null)
-            {
-                if(playing==null&&playingNative==null)
-                {
-                    var ready=settings.CompletePreview(media);
-                    if(ready.IsSuccess && GameMedia.TryResolveAddress(ready.Value,out _,out _))playingNative=ready.Value;
-                    else if(ready.IsSuccess && ResourceId.TryParse(ready.Value,out var id))
-                    {
-                        var published=resources.ResolveResource(id,context);
-                        if(published.IsSuccess)playing=published.Value.Identity;
-                    }
-                }
-                var current=settings.GetEffectiveSetting(media.Key,context);
-                var active=playing.HasValue?resources.ResolveResource(playing.Value.Id,context):null;
-                bool sourceMatches=playingNative!=null ? current.IsSuccess && current.Value.EffectiveResourceKind==mediaKind && Display(current.Value.EffectiveJson)==playingNative :
-                    playing.HasValue && active!=null && active.IsSuccess && active.Value.Identity.Equals(playing.Value);
-                if(current.IsSuccess && current.Value.Revision.Equals(media.Revision) && sourceMatches && Display(current.Value.EffectiveJson)==media.Resource)
-                {
-                    items.Add(new ViewComponent("Media",mediaKind==ResourceKind.Audio?ComponentKind.Audio:ComponentKind.Image,
-                        "资源预览",resource:media.Resource));
-                    items.Add(Button("StopPreview","结束预览"));
-                }
-                else StopMedia();
-            }
-        }
-        private void Presets(List<ViewComponent> items)
-        {
-            if(detailId!="page:shared")
-            {
-                if(!tools.On(context,"Presets")){items.Add(Label("DisabledPresets","预设库已停用。"));return;}
-                if(detailId=="page:presets")
-                {
-                    items.Add(new ViewComponent("PresetName",ComponentKind.Input,presetName,accessibleName:"预设名称"));
-                    items.Add(Label("PresetNameHint","上方名称用于保存、改名和另存。"));
-                    items.Add(Row("PresetActions",Button("SavePreset","保存当前设置"),Button("LoadPreset","按名称预览")));
-                    RenderPresetLibrary(items);
-                }
-                items.Add(Button("ChoosePreset","从文件预览预设"));
-            }
-            if(previewPlan==null)return;
-            if(frozenSourceName.Length>0)items.Add(Label("File","所选原件　"+frozenSourceName));
-            if(imported!=null)
-                for(int i=0;i<imported.Notices.Count;i++)items.Add(Label("ModuleNote"+i,imported.Notices[i]));
-            foreach(var group in previewPlan.Rows.GroupBy(r=>r.Writer))
-            {
-                var label=group.Key==SettingWriter.Personal?"个人设置":group.Key==SettingWriter.Host?"主机共享设置":"来源不可用";
-                items.Add(Label("Group/"+label,label));
-                if(group.Key.HasValue&&groupResults.TryGetValue(group.Key.Value,out var outcome))items.Add(Label("Result/"+group.Key,outcome));
-                foreach(var item in group)
-                {
-                    string change=item.Key+"   "+Display(item.CurrentJson)+" → "+Display(item.ProposedJson);
-                    if(item.Blocked!=null)items.Add(Label("Change/"+item.Key,change+"   "+item.Blocked.Message));
-                    else items.Add(Button("Pick/"+item.Key,(selectedPreset.Contains(item.Key)?"☑  ":"☐  ")+change,
-                        !(item.Writer==SettingWriter.Host&&sharedTicket!=null)));
-                }
-                if(group.Key==SettingWriter.Host&&sharedTicket!=null)items.Add(Button("RetryShared","重发原申请"));
-                else if(group.Key==SettingWriter.Host&&rejectedFields.Length>0)items.Add(Button("ReplanShared","重新预览共享组"));
-                else if(group.Key.HasValue)items.Add(Button("Apply/"+group.Key,group.Any(i=>i.RequiresHostRequest)?"向主机申请应用":"应用"+label,
-                    group.Any(item=>selectedPreset.Contains(item.Key))));
-            }
-        }
         private Result<Unit> Click(ViewContext ctx,ViewAction action)
         {
             if(ctx.View.LocalId=="SourceInspector")
@@ -312,7 +246,6 @@ namespace AuraTools.Presentation
             }
             if(key=="Search"){query=value?.Trim()??"";return Refresh();}
             if(readOnly!=null)return Result<Unit>.Failure(CoreErrorCode.NotAuthorized,"当前是只读浏览。");
-            if(key=="PresetName"){presetName=value?.Trim()??"";ResetPlan();return Refresh();}
             if(key.StartsWith("Pick/",StringComparison.Ordinal))
             {
                 string id=key.Substring(5);
@@ -321,10 +254,8 @@ namespace AuraTools.Presentation
                 if(!selectedPreset.Remove(id))selectedPreset.Add(id);
                 return Refresh();
             }
-            if(key=="ChoosePreset"||key=="SavePreset"||key=="LoadPreset"||key=="RetryShared"||key=="ReplanShared"||key.StartsWith("Apply/",StringComparison.Ordinal))return PresetAction(key);
-            if(key.StartsWith("PresetLoad/",StringComparison.Ordinal)||key.StartsWith("PresetRename/",StringComparison.Ordinal)||
-                key.StartsWith("PresetCopy/",StringComparison.Ordinal)||key.StartsWith("PresetDelete/",StringComparison.Ordinal))return PresetLibraryAction(key);
-            if(key=="StopPreview"){StopMedia();return Refresh();}
+            if(key=="ChoosePreset"||key=="RetryShared"||key=="ReplanShared"||key.StartsWith("Apply/",StringComparison.Ordinal))return PresetAction(key);
+            if(detailId=="page:presets")return PresetLibraryAction(key,value);
             return Result<Unit>.Failure(CoreErrorCode.InvalidInput,"未知设置操作。");
         }
         private Result<Unit> EditField(string command,SettingSnapshot setting,string? value)
@@ -333,33 +264,24 @@ namespace AuraTools.Presentation
             {
                 case "Reset":return Save(setting,null);
                 case "Toggle":return Save(setting,setting.EffectiveJson=="true"?"false":"true");
-                case "Select":return Choose(setting);
-                case "Preview":return Preview(setting);
+                case "Option0":
+                case "Option1":
+                    string choice=setting.Choices[command=="Option0"?0:1];
+                    return Save(setting,setting.Kind==SettingValueKind.Text?Quote(choice):choice);
+                case "Select":return setting.Kind==SettingValueKind.Resource?OpenResources(setting):Choose(setting);
+                case "Preview":return PreviewCurrent(setting);
                 case "Edit":return Save(setting,setting.Kind==SettingValueKind.Text?Quote(value??""):value);
                 default:return Result<Unit>.Failure(CoreErrorCode.InvalidInput,"未知设置操作。");
             }
         }
         private Result<Unit> Choose(SettingSnapshot item)
         {
-            IEnumerable<string> values=item.Choices;
-            if(item.Kind==SettingValueKind.Resource)
-            {
-                var published=resources.GetPublishedManifest(context);
-                if(!published.IsSuccess)return Result<Unit>.Failure(published.Error);
-                var fallback=Display(item.EffectiveJson??item.DefaultJson);
-                var identity=published.Value.Entries.FirstOrDefault(e=>e.Identity.Id.ToString()==fallback);
-                values=published.Value.Entries.Where(e=>(item.ResourceKinds.Count>0?item.ResourceKinds.Contains(e.Descriptor.Kind):
-                    identity==null || e.Descriptor.Kind==identity.Descriptor.Kind || (identity.Descriptor.Kind==ResourceKind.Skin && e.Descriptor.Kind==ResourceKind.Image)))
-                    .Select(e=>e.Identity.Id.ToString());
-                if(item.NativeResource!=null)values=values.Append(item.NativeResource);
-                values=values.Distinct(StringComparer.Ordinal).Where(id=>item.Choices.Count==0||item.Choices.Contains(id));
-            }
-            var options=values.Select(v=>new ChoiceOption(v,v)).ToArray();
+            var options=item.Choices.Select(v=>new ChoiceOption(v,v)).ToArray();
             if(options.Length==0)return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"没有可用的选项。");
             var origin=context;long editor=editGeneration;
-            var result=choices.Request(new ChoiceRequest("Select/"+item.Key,origin,item.Title,options),choice=>
+            var result=choices.Request(new ChoiceRequest("Select/"+item.Key,origin,MenuText(item.Title),options),choice=>
                 open&&homeVisible&&editGeneration==editor&&context.Equals(origin)&&displayedPlayer.Equals(scopes.LocalPlayer)?
-                    Save(item,item.Kind==SettingValueKind.Text || item.Kind==SettingValueKind.Resource?Quote(choice):choice,origin):
+                    Save(item,item.Kind==SettingValueKind.Text?Quote(choice):choice,origin):
                     Result<Unit>.Failure(CoreErrorCode.ScopeClosed,"设置页面已关闭。"));
             if(result.IsSuccess)
             {
@@ -369,23 +291,6 @@ namespace AuraTools.Presentation
             }
             return result.IsSuccess ? Result<Unit>.Success(Unit.Value) : Result<Unit>.Failure(result.Error);
         }
-        private Result<Unit> Preview(SettingSnapshot item)
-        {
-            StopMedia();
-            string resource=Display(item.EffectiveJson);
-            var kind=item.EffectiveResourceKind;
-            if(!kind.HasValue && ResourceId.TryParse(resource,out var id))
-            {
-                var asset=resources.ResolveResource(id,context);
-                if(!asset.IsSuccess)return Result<Unit>.Failure(asset.Error);
-                kind=asset.Value.Descriptor.Kind;
-            }
-            if(!kind.HasValue)return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"缺少可预览的图像或音频资源。");
-            var preview=settings.BeginPreview("AuraTools.Settings",item.Key,resource,context,item.Revision);
-            if(!preview.IsSuccess)return Result<Unit>.Failure(preview.Error);
-            media=preview.Value;mediaKind=kind.Value;return Refresh();
-        }
-        private void StopMedia(){if(media!=null){settings.CancelPreview(media.Binding);media=null;}playing=null;playingNative=null;}
         private Result<Unit> Save(SettingSnapshot setting,string? json,ScopeRef? origin=null)
         {
             var current=settings.GetEffectiveSetting(setting.Key,origin??context);
@@ -409,91 +314,120 @@ namespace AuraTools.Presentation
             if(committed.Value.Status!=OperationStatus.Committed)return Result<Unit>.Failure(CoreErrorCode.NeedsReconciliation,
                 "操作"+committed.Value.Operation+"尚未提交，状态 "+committed.Value.Status+"。"+committed.Value.Reason);
             diagnostics?.Emit("settings.saved",new LogContext(tx.Scope,tx.Operation),("preset",kind=="Preset"));
-            status="已保存";return Refresh();
+            status=T("已保存","已儲存","Saved","保存しました");return Refresh();
         }
         private Result<Unit> PresetAction(string key)
         {
-            if(detailId!="page:shared"&&!tools.On(context,"Presets"))return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"预设库已停用。");
+            if(detailId!="page:shared"&&!tools.On(context,"Presets"))return PresetFailure(CoreErrorCode.SourceUnavailable,DisabledPresets);
             if(key=="ChoosePreset")
             {
-                if(picker==null)return Result<Unit>.Failure(CoreErrorCode.CapabilityUnavailable,"当前不能选择本机文档。");
-                if(fileChoice!=null)return Result<Unit>.Failure(CoreErrorCode.Conflict,"请完成当前选择。");
+                if(picker==null)return PresetFailure(CoreErrorCode.CapabilityUnavailable);
+                if(fileChoice!=null||sharedTicket!=null)return PresetFailure(CoreErrorCode.Conflict);
+                var origin=context;var owner=displayedPlayer;long editor=editGeneration;var detail=detailId;
                 var request=picker.ChooseJson(context,selection=>{
                     fileChoice=null;
-                    if(!selection.IsSuccess)status=selection.Error.Message;
-                    else {var shown=PresentPreset(selection.Value.Json,selection.Value.Name);if(!shown.IsSuccess)status=shown.Error.Message;}
+                    if(!open||!homeVisible||detailId!=detail||!context.Equals(origin)||editor!=editGeneration||
+                        !scopes.HasLocalPlayer||!owner.Equals(scopes.LocalPlayer)||!tools.On(origin,"Presets"))return;
+                    if(!selection.IsSuccess)status=selection.Error.Message=="已取消选择。"?"":PresetError(selection.Error.Code);
+                    else
+                    {
+                        var shown=PresentPreset(selection.Value.Json,selection.Value.Name);
+                        if(!shown.IsSuccess)status=PresetError(shown.Error.Code);
+                    }
                     Refresh();
                 });
-                if(!request.IsSuccess)return Result<Unit>.Failure(request.Error);
-                fileChoice=request.Value;return Result<Unit>.Success(Unit.Value);
-            }
-            if(key=="SavePreset")
-            {
-                var list=settings.ListSettings(context);if(!list.IsSuccess)return Result<Unit>.Failure(list.Error);
-                var data=settings.ExportPreset(list.Value.Where(s=>s.DeclarationAvailable).Select(s=>s.Key),context);
-                if(!data.IsSuccess)return Result<Unit>.Failure(data.Error);
-                var result=presets.Save(presetName,data.Value,context);if(!result.IsSuccess)return result;
-                status="已保存预设 "+presetName;return Refresh();
-            }
-            if(key=="LoadPreset")
-            {
-                var saved=presets.Load(presetName);if(!saved.IsSuccess)return Result<Unit>.Failure(saved.Error);
-                return PresentPreset(saved.Value,presetName);
+                if(!request.IsSuccess)return PresetFailure(request.Error.Code);
+                fileChoice=request.Value;return Refresh();
             }
             if(key=="RetryShared"&&previewPlan!=null&&sharedIntent!=null&&sharedTicket!=null)return SendShared(previewPlan,submittedFields,sharedIntent);
+            // 重发沿用原申请。新的提交和重新预览只认载入时选定的文件。
+            if(previewSource!=null)
+            {
+                var check=presets.Verify(context,previewSource);
+                if(!check.IsSuccess)return PresetFailure(check.Error.Code);
+            }
             if(key=="ReplanShared"&&previewPlan!=null&&rejectedFields.Length>0)
             {
                 var original=requestedField;
                 if(original==null)
                 {
                     if(frozenSource==null)return Result<Unit>.Failure(CoreErrorCode.ScopeClosed,"原预设已关闭。");
-                    var parsed=PresetReader.Read(frozenSource);if(!parsed.IsSuccess)return Result<Unit>.Failure(parsed.Error);
+                    var parsed=PresetReader.Read(frozenSource);if(!parsed.IsSuccess)return PresetFailure(parsed.Error.Code);
                     imported=parsed.Value;original=parsed.Value.Data;
                 }
-                var fresh=settings.PlanPresetImport(original,context);if(!fresh.IsSuccess)return Result<Unit>.Failure(fresh.Error);
-                foreach(var row in previewPlan.Rows.Where(r=>r.Writer==SettingWriter.Host))selectedPreset.Remove(row.Key);
+                var fresh=settings.PlanPresetImport(original,context);if(!fresh.IsSuccess)return PresetFailure(fresh.Error.Code,ApplyError(fresh.Error.Code));
                 previewPlan.Dispose();previewPlan=fresh.Value;
-                foreach(var row in previewPlan.Rows.Where(r=>r.RequiresHostRequest&&r.Blocked==null&&rejectedFields.Contains(r.Key)))selectedPreset.Add(row.Key);
-                rejectedFields=Array.Empty<string>();groupResults[SettingWriter.Host]="已重新预览共享组";return Refresh();
+                RefreshPreviewChanges(fresh.Value,true);
+                rejectedFields=Array.Empty<string>();groupResults[SettingWriter.Host]=T("已更新预览","已更新預覽","Preview updated","プレビューを更新しました");return Refresh();
             }
             if(previewPlan==null || !key.StartsWith("Apply/",StringComparison.Ordinal)||!Enum.TryParse<SettingWriter>(key.Substring("Apply/".Length),out var writer))
                 return Result<Unit>.Failure(CoreErrorCode.ScopeClosed,"请先预览预设。");
             var selected=previewPlan.Rows.Where(r=>r.Writer==writer&&r.Blocked==null&&selectedPreset.Contains(r.Key)).Select(r=>r.Key).ToArray();
+            if(!PreviewResourcesCurrent(selected))return PresetFailure(CoreErrorCode.StaleRevision,
+                T("选中的资源有变动，请重新预览。","選取的資源有變動，請重新預覽。","Selected assets changed. Review the preset again.","選んだ素材が変更されました。もう一度確認してください。"));
             if(writer==SettingWriter.Host&&previewPlan.Rows.Any(r=>r.RequiresHostRequest&&selected.Contains(r.Key)))
                 return SendShared(previewPlan,selected,Guid.NewGuid().ToString("N"));
             var apply=Write("Preset",tx=>settings.ApplyPreset(tx,previewPlan.Ref,new PresetGroupSelection(writer,selected)));
-            if(apply.IsSuccess){foreach(var id in selected)selectedPreset.Remove(id);status=writer==SettingWriter.Personal?"个人设置已应用":"主机共享设置已应用";}
-            groupResults[writer]=apply.IsSuccess?status:apply.Error.Message;
+            if(apply.IsSuccess)
+            {
+                foreach(var id in selected){selectedPreset.Remove(id);appliedPreset.Add(id);}
+                status="";
+                groupResults[writer]=T("已应用","已套用","Applied","適用しました")+" · "+previewPlan.Rows.Count(r=>r.Writer==writer&&appliedPreset.Contains(r.Key));
+            }
+            else groupResults[writer]=ApplyError(apply.Error.Code);
             Refresh();
-            return apply;
+            return apply.IsSuccess?apply:Result<Unit>.Failure(apply.Error.Code,groupResults[writer]);
         }
-        private Result<Unit> PresentPreset(string json,string displayName)
+        private Result<Unit> PresentPreset(string json,string displayName,SystemFileEntry? source=null)
         {
             var parsed=PresetReader.Read(json);if(!parsed.IsSuccess)return Result<Unit>.Failure(parsed.Error);
             var candidate=settings.PlanPresetImport(parsed.Value.Data,context);if(!candidate.IsSuccess)return Result<Unit>.Failure(candidate.Error);
             ResetPlan();previewPlan=candidate.Value;frozenSource=json;frozenSourceName=displayName;imported=parsed.Value;
-            foreach(var row in previewPlan.Rows.Where(r=>r.Writer.HasValue&&r.Blocked==null))selectedPreset.Add(row.Key);
-            status="";return Refresh();
+            previewSource=source;
+            RefreshPreviewChanges(candidate.Value);
+            return ShowPresetPage(PresetPage.Preview);
+        }
+        private void RefreshPreviewChanges(PresetPlan plan,bool replan=false)
+        {
+            // 重新预览时，主机已采纳的值退出差异；新出现的差异留给玩家选择。
+            var prior=replan?new HashSet<string>(selectedPreset,StringComparer.Ordinal):null;
+            selectedPreset.Clear();previewChanges.Clear();presetFocus="";
+            var current=settingsSnapshot.ToDictionary(s=>s.Key,StringComparer.Ordinal);
+            foreach(var row in plan.Rows)
+            {
+                if(appliedPreset.Contains(row.Key))continue;
+                if(row.Blocked==null&&current.TryGetValue(row.Key,out var field)&&field.PlayerJson==row.ProposedJson)continue;
+                previewChanges.Add(row.Key);
+                if(!row.Writer.HasValue||row.Blocked!=null)continue;
+                if(prior==null||(row.Writer==SettingWriter.Host?rejectedFields.Contains(row.Key):prior.Contains(row.Key)))
+                    selectedPreset.Add(row.Key);
+            }
+            CollectPreviewNames(plan,current);
+            FreezePreviewResources(plan,current,replan);
         }
         private Result<Unit> SendShared(PresetPlan plan,string[] keys,string intent)
         {
-            if(network==null)return Result<Unit>.Failure(CoreErrorCode.CapabilityUnavailable,"联机指令服务未启用。");
+            if(network==null)return PresetFailure(CoreErrorCode.CapabilityUnavailable,T("无法连接主机。","無法連線至主機。","Host unavailable.","ホストに接続できません。"));
             var result=settings.RequestSharedPreset(plan.Ref,new PresetGroupSelection(SettingWriter.Host,keys),intent);
-            if(!result.IsSuccess){groupResults[SettingWriter.Host]=result.Error.Message;Refresh();return Result<Unit>.Failure(result.Error);}
+            if(!result.IsSuccess)
+            {
+                var message=ApplyError(result.Error.Code);groupResults[SettingWriter.Host]=message;Refresh();
+                return Result<Unit>.Failure(result.Error.Code,message);
+            }
             sharedWatch?.Dispose();sharedWatch=null;sharedTicket=result.Value;sharedIntent=intent;submittedFields=keys;
             var observer=network.ObserveNetworkResult(result.Value,receipt=>{
-                if(!ReferenceEquals(previewPlan,plan))return;
-                if(receipt.Status==OperationStatus.Accepted)groupResults[SettingWriter.Host]="等待主机核验";
+                if(!ReferenceEquals(previewPlan,plan)||!ReferenceEquals(sharedTicket,result.Value))return;
+                if(receipt.Status==OperationStatus.Accepted)groupResults[SettingWriter.Host]=T("等待主机确认","等待主機確認","Waiting for host","ホストの確認待ち");
                 else
                 {
                     groupResults[SettingWriter.Host]=DescribeShared(receipt);
-                    if(receipt.Status==OperationStatus.Committed)foreach(string id in keys)selectedPreset.Remove(id);
+                    if(receipt.Status==OperationStatus.Committed)foreach(string id in keys){selectedPreset.Remove(id);appliedPreset.Add(id);}
                     rejectedFields=receipt.Status==OperationStatus.Committed?Array.Empty<string>():keys;
                     sharedTicket=null;sharedIntent=null;submittedFields=Array.Empty<string>();sharedWatch?.Dispose();sharedWatch=null;
                 }
                 if(open)Refresh();
             });
-            if(!observer.IsSuccess)return Result<Unit>.Failure(observer.Error);
+            if(!observer.IsSuccess)return PresetFailure(observer.Error.Code,ApplyError(observer.Error.Code));
             if(sharedTicket==null)observer.Value.Dispose();else sharedWatch=observer.Value;
             return Result<Unit>.Success(Unit.Value);
         }
@@ -504,27 +438,28 @@ namespace AuraTools.Presentation
         [DataContract] private sealed class HostField
         {
             [DataMember(Name="key")] internal string? Key { get; set; }
-            [DataMember(Name="revision")] internal long Revision { get; set; }
             [DataMember(Name="effectiveJson")] internal string? Effective { get; set; }
         }
-        private static string DescribeShared(NetworkActionReceipt receipt)
+        private string DescribeShared(NetworkActionReceipt receipt)
         {
-            if(receipt.Status!=OperationStatus.Committed)
-                return (receipt.Error?.Message??receipt.Status.ToString())+
-                    (receipt.Error?.CurrentRevision is long rev?"　主机当前修订 "+rev+"，请重新预览。":"");
+            if(receipt.Status!=OperationStatus.Committed)return ApplyError(receipt.Error?.Code??CoreErrorCode.Conflict);
+            string applied=T("主机已应用","主機已套用","Applied by host","ホストが適用しました");
             try
             {
                 using var buffer=new MemoryStream(Encoding.UTF8.GetBytes(receipt.ResultJson??"{}"));
                 var read=(HostResult?)new DataContractJsonSerializer(typeof(HostResult)).ReadObject(buffer);
-                return "主机已应用　"+string.Join("，",read?.Rows?.Select(r=>r.Key+" = "+Display(r.Effective)+"（修订 "+r.Revision+"）")??Array.Empty<string>());
+                if(read?.Rows==null)return applied;
+                return applied+"  "+string.Join(" · ",read.Rows.Where(r=>r.Key!=null&&submittedFields.Contains(r.Key))
+                    .Select(r=>SettingTitle(r.Key!)+" "+SettingValue(r.Key!,r.Effective)));
             }
-            catch(SerializationException){return "主机已应用　"+receipt.Operation?.Value;}
+            catch(SerializationException){return applied;}
         }
         private void ResetPlan()
         {
             sharedWatch?.Dispose();sharedWatch=null;sharedTicket=null;sharedIntent=null;submittedFields=Array.Empty<string>();rejectedFields=Array.Empty<string>();
             fileChoice?.Dispose();fileChoice=null;imported=null;frozenSource=null;requestedField=null;frozenSourceName="";
-            groupResults.Clear();previewPlan?.Dispose();previewPlan=null;selectedPreset.Clear();
+            previewResources.Clear();
+            retiredPreview=false;previewSource=null;previewNames.Clear();previewChanges.Clear();appliedPreset.Clear();groupResults.Clear();previewPlan?.Dispose();previewPlan=null;selectedPreset.Clear();
         }
         private static string Quote(string text)
         {

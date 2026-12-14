@@ -69,7 +69,7 @@ namespace Aura.Core.Settings
                         if(spec==null)error=new CoreError(CoreErrorCode.SourceUnavailable,"The setting provider is unavailable.");
                         else
                         {
-                            var value=Value(spec,proposed);
+                            var value=declaration!.Proposed(proposed);
                             if(!value.IsSuccess) error=value.Error;
                             else
                             {

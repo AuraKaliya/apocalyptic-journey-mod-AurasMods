@@ -1,4 +1,4 @@
-param([string]$Name,[string]$Sandbox,[string]$GameManagedDir,[string]$DotNet,[string]$InstalledMods)
+param([string]$Name,[string]$Sandbox,[string]$GameManagedDir,[string]$DotNet,[string]$InstalledMods,[switch]$DesktopSession)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path -LiteralPath "$PSScriptRoot/../..").Path
 Set-Location -LiteralPath $root
@@ -16,7 +16,9 @@ switch ($Name) {
         & 'D:/ThirdLibrary/Python/cpython-3.11.14-windows-x86_64-none/python.exe' -B tools/Verification/Test-WunaPortrait.py --core $core
         if($LASTEXITCODE){throw 'Portrait check failed'}
     }
-    'unity' {& ./tools/Build/Build-Gui.ps1 -Task Verify}
+    'components' {& ./src/tests/Core/Presentation/ComponentPackage.ps1}
+    'unity-components' {& ./tools/Build/Build-Gui.ps1 -Task VerifyComponents -DesktopSession:$DesktopSession}
+    'unity' {& ./tools/Build/Build-Gui.ps1 -Task Verify -DesktopSession:$DesktopSession}
     default {throw "No special check $Name"}
 }
 Write-Output "PASS $Name"

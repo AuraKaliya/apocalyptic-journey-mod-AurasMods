@@ -74,9 +74,12 @@ namespace Aura.Core.Content.Catalog
             file.Verify(stream);
             return bytes;
         }
-        internal byte[] ReadLibrarySearch(string digest)
+        internal byte[] ReadLibrarySearch(string digest)=>ReadSharedGui("librarysearch.bundle",digest);
+        internal byte[] ReadCommonControls()=>ReadSharedGui(Aura.Core.Presentation.CommonBindings.BundleName,
+            Aura.Core.Presentation.CommonBindings.BundleSha256);
+        private byte[] ReadSharedGui(string name,string digest)
         {
-            const string path="Resources/GUI/librarysearch.bundle";
+            string path="Resources/GUI/"+name;
             foreach(var package in packages.Values.OrderBy(p=>p.Provider,StringComparer.Ordinal))
             {
                 if(package.Provider!="Terrias" && package.Provider!="AuraTools")continue;
@@ -86,7 +89,7 @@ namespace Aura.Core.Content.Catalog
                 catch(Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
                 { Diag.For(log, "gui.library.bundle-unavailable")?.Write(("provider", package.Provider), ("reason", ex)); }
             }
-            throw new FileNotFoundException("缺少与当前 Core 匹配的图书馆检索组件",path);
+            throw new FileNotFoundException("缺少与当前 Core 匹配的共享界面资源",path);
         }
         internal byte[] ReadArchiveAsset(string provider,string name)
         {

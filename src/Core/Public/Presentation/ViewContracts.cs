@@ -97,6 +97,22 @@ namespace Aura.Core.Api.Presentation
             if(dueUnixMilliseconds<=0||string.IsNullOrWhiteSpace(label))throw new ArgumentException("Invalid pickup.");
             return new ViewComponent(key,ComponentKind.Button,label,resource:resource){PickupDeadline=dueUnixMilliseconds};
         }
+        internal bool StyledAction { get; private set; }
+        public GuiActionRole ActionRole { get; private set; }
+        public GuiControlSize ControlSize { get; private set; }
+        public bool Selected { get; private set; }
+        public bool Waiting { get; private set; }
+        /// <summary>A new presentation of this action. A waiting control never acquires a second submit right.</summary>
+        public ViewComponent WithAction(GuiActionRole role,bool selected=false,bool waiting=false,
+            GuiControlSize size=GuiControlSize.Standard)
+        {
+            if(Kind!=ComponentKind.Button || PickupDeadline.HasValue ||
+                !Enum.IsDefined(typeof(GuiActionRole),role) || !Enum.IsDefined(typeof(GuiControlSize),size))
+                throw new ArgumentException("An ordinary action and a defined style are required.");
+            var copy=(ViewComponent)MemberwiseClone();
+            copy.StyledAction=true;copy.ActionRole=role;copy.Selected=selected;copy.Waiting=waiting;copy.ControlSize=size;
+            return copy;
+        }
         public GuiTemplate? Template { get; }
         public IReadOnlyList<string> Values { get; }=Array.Empty<string>();
         internal ViewComponent(string key,GuiTemplate template,string fallback,string[] values)
@@ -106,6 +122,12 @@ namespace Aura.Core.Api.Presentation
         public ComponentKind Kind { get; }
         public string Text { get; }
         public string AccessibleName { get; }
+        internal Action<bool>? PreviewEnded { get; private set; }
+        internal long PreviewSession { get; private set; }
+        /// <summary>One local audition. End/failure is a read-only notification. A retired view gets no callback.</summary>
+        public static ViewComponent AudioPreview(string key,string resource,string accessibleName,long session,Action<bool> ended)=>
+            new ViewComponent(key,ComponentKind.Audio,resource:resource,accessibleName:accessibleName)
+                {PreviewSession=session,PreviewEnded=ended??throw new ArgumentNullException(nameof(ended))};
         public bool Enabled { get; }
         public double Fraction { get; }
         public string Resource { get; }
@@ -154,7 +176,10 @@ namespace Aura.Core.Api.Presentation
         public ScopeRef Scope { get; }
         public ViewId View { get; }
         public long Generation { get; }
-        internal ViewContext(ScopeRef scope,ViewId view,long generation) { Scope=scope; View=view; Generation=generation; }
+        /// <summary>Language snapshot for this binding. Display text is never used as an object key.</summary>
+        public string Language { get; }
+        internal ViewContext(ScopeRef scope,ViewId view,long generation,string language="zh-CN")
+        { Scope=scope; View=view; Generation=generation; Language=language; }
     }
     public sealed class ViewRegistration
     {

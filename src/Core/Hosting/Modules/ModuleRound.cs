@@ -119,7 +119,7 @@ namespace Aura.Core.Hosting.Modules
             if (isPlayer && active.Count != 0) services.NetworkActions.AttachMirror();
             if (isPlayer && active.Count != 0)
                 views = UnityViewHost.Attach(services.Scopes,services.Views,services.Choices,services.Content.ResolveFile,
-                    () => services.Content.ResourceRevision.Value,log,services.Content.ReadLibrarySearch,services.Content.ReadArchiveAsset,
+                    () => services.Content.ResourceRevision.Value,log,services.Content.ReadLibrarySearch,services.Content.ReadCommonControls,services.Content.ReadArchiveAsset,
                     services.MediaSignals.GuiEntryArtwork,()=>services.MediaSignals.GuiIconRevision);
             if(isPlayer&&active.Count!=0)NativeScopeHooks.InstallTimings();
             Diag.For(log, "runtime.activated")?.Write(

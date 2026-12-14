@@ -1,0 +1,211 @@
+{
+  "schema": 1,
+  "owner": "Core",
+  "bundle": "core-common.bundle",
+  "components": [
+    {
+      "id": "Label",
+      "asset": "Assets/Core/GUI/Common/Display/Prefabs/Label.prefab",
+      "slots": [
+        { "name": "Root", "path": "", "type": "RectTransform" },
+        { "name": "Size", "path": "", "type": "LayoutElement" },
+        { "name": "Text", "path": "", "type": "TextMeshProUGUI" }
+      ]
+    },
+    {
+      "id": "TextButton",
+      "asset": "Assets/Core/GUI/Common/Buttons/Prefabs/TextButton.prefab",
+      "slots": [
+        { "name": "Root", "path": "", "type": "RectTransform" },
+        { "name": "Size", "path": "", "type": "LayoutElement" },
+        { "name": "Background", "path": "", "type": "Image" },
+        { "name": "Label", "path": "Label", "type": "TextMeshProUGUI" },
+        { "name": "Icon", "path": "Icon", "type": "Image" },
+        { "name": "Focus", "path": "Focus", "type": "Image" },
+        { "name": "Selection", "path": "Selection", "type": "Image" },
+        { "name": "Busy", "path": "Busy", "type": "Image" }
+      ]
+    },
+    {
+      "id": "ToggleButton",
+      "asset": "Assets/Core/GUI/Common/Buttons/Prefabs/ToggleButton.prefab",
+      "slots": [
+        { "name": "Root", "path": "", "type": "RectTransform" },
+        { "name": "Size", "path": "", "type": "LayoutElement" },
+        { "name": "Background", "path": "", "type": "Image" },
+        { "name": "Label", "path": "Label", "type": "TextMeshProUGUI" },
+        { "name": "Icon", "path": "Icon", "type": "Image" },
+        { "name": "Focus", "path": "Focus", "type": "Image" },
+        { "name": "Selection", "path": "Selection", "type": "Image" },
+        { "name": "Busy", "path": "Busy", "type": "Image" },
+        { "name": "Check", "path": "Check", "type": "Image" },
+        { "name": "Checkmark", "path": "Checkmark", "type": "Image" },
+        { "name": "Empty", "path": "Empty", "type": "Image" }
+      ]
+    },
+    {
+      "id": "InputField",
+      "asset": "Assets/Core/GUI/Common/Inputs/Prefabs/InputField.prefab",
+      "slots": [
+        { "name": "Root", "path": "", "type": "RectTransform" },
+        { "name": "Size", "path": "", "type": "LayoutElement" },
+        { "name": "Background", "path": "", "type": "Image" },
+        { "name": "Field", "path": "", "type": "TMP_InputField" },
+        { "name": "Frame", "path": "Frame", "type": "Image" },
+        { "name": "Focus", "path": "Focus", "type": "Image" },
+        { "name": "Viewport", "path": "Viewport", "type": "RectTransform" },
+        { "name": "Value", "path": "Viewport/Value", "type": "TextMeshProUGUI" },
+        { "name": "Hint", "path": "Viewport/Hint", "type": "TextMeshProUGUI" }
+      ]
+    },
+    {
+      "id": "Switch",
+      "asset": "Assets/Core/GUI/Common/Buttons/Prefabs/Switch.prefab",
+      "slots": [
+        { "name": "Root", "path": "", "type": "RectTransform" },
+        { "name": "Size", "path": "", "type": "LayoutElement" },
+        { "name": "Background", "path": "", "type": "Image" },
+        { "name": "Label", "path": "Label", "type": "TextMeshProUGUI" },
+        { "name": "Icon", "path": "Icon", "type": "Image" },
+        { "name": "Focus", "path": "Focus", "type": "Image" },
+        { "name": "Selection", "path": "Selection", "type": "Image" },
+        { "name": "Busy", "path": "Busy", "type": "Image" },
+        { "name": "Track", "path": "Track", "type": "Image" },
+        { "name": "Travel", "path": "Track/Travel", "type": "RectTransform" },
+        { "name": "Handle", "path": "Track/Travel/Handle", "type": "Image" },
+        { "name": "Gem", "path": "Track/Travel/Handle/Gem", "type": "Image" }
+      ]
+    },
+    {
+      "id": "Tab",
+      "asset": "Assets/Core/GUI/Common/Buttons/Prefabs/Tab.prefab",
+      "slots": [
+        { "name": "Root", "path": "", "type": "RectTransform" },
+        { "name": "Size", "path": "", "type": "LayoutElement" },
+        { "name": "Background", "path": "", "type": "Image" },
+        { "name": "Label", "path": "Label", "type": "TextMeshProUGUI" },
+        { "name": "Icon", "path": "Icon", "type": "Image" },
+        { "name": "Focus", "path": "Focus", "type": "Image" },
+        { "name": "Selection", "path": "Selection", "type": "Image" },
+        { "name": "Busy", "path": "Busy", "type": "Image" },
+        { "name": "Frame", "path": "Frame", "type": "Image" }
+      ]
+    },
+    {
+      "id": "Segment",
+      "asset": "Assets/Core/GUI/Common/Buttons/Prefabs/Segment.prefab",
+      "slots": [
+        { "name": "Root", "path": "", "type": "RectTransform" },
+        { "name": "Size", "path": "", "type": "LayoutElement" },
+        { "name": "Background", "path": "", "type": "Image" },
+        { "name": "Label", "path": "Label", "type": "TextMeshProUGUI" },
+        { "name": "Icon", "path": "Icon", "type": "Image" },
+        { "name": "Focus", "path": "Focus", "type": "Image" },
+        { "name": "Selection", "path": "Selection", "type": "Image" },
+        { "name": "Busy", "path": "Busy", "type": "Image" },
+        { "name": "Frame", "path": "Frame", "type": "Image" }
+      ]
+    },
+    {
+      "id": "SearchBox",
+      "asset": "Assets/Core/GUI/Common/Inputs/Prefabs/SearchBox.prefab",
+      "slots": [
+        { "name": "Root", "path": "", "type": "RectTransform" },
+        { "name": "Size", "path": "", "type": "LayoutElement" },
+        { "name": "Background", "path": "", "type": "Image" },
+        { "name": "Field", "path": "", "type": "TMP_InputField" },
+        { "name": "Frame", "path": "Frame", "type": "Image" },
+        { "name": "Focus", "path": "Focus", "type": "Image" },
+        { "name": "Viewport", "path": "Viewport", "type": "RectTransform" },
+        { "name": "Value", "path": "Viewport/Value", "type": "TextMeshProUGUI" },
+        { "name": "Hint", "path": "Viewport/Hint", "type": "TextMeshProUGUI" },
+        { "name": "Icon", "path": "Icon", "type": "Image" },
+        { "name": "Clear", "path": "Clear", "type": "TextButton" }
+      ]
+    },
+    {
+      "id": "Heading",
+      "asset": "Assets/Core/GUI/Common/Display/Prefabs/Heading.prefab",
+      "slots": [
+        { "name": "Root", "path": "", "type": "RectTransform" },
+        { "name": "Size", "path": "", "type": "LayoutElement" },
+        { "name": "Background", "path": "", "type": "Image" },
+        { "name": "Label", "path": "Label", "type": "TextMeshProUGUI" },
+        { "name": "Emblem", "path": "Emblem", "type": "Image" }
+      ]
+    },
+    {
+      "id": "Section",
+      "asset": "Assets/Core/GUI/Common/Display/Prefabs/Section.prefab",
+      "slots": [
+        { "name": "Root", "path": "", "type": "RectTransform" },
+        { "name": "Size", "path": "", "type": "LayoutElement" },
+        { "name": "Background", "path": "", "type": "Image" },
+        { "name": "Label", "path": "Label", "type": "TextMeshProUGUI" },
+        { "name": "Emblem", "path": "Emblem", "type": "Image" }
+      ]
+    },
+    {
+      "id": "Row",
+      "asset": "Assets/Core/GUI/Common/Layout/Prefabs/Row.prefab",
+      "slots": [
+        { "name": "Root", "path": "", "type": "RectTransform" },
+        { "name": "Size", "path": "", "type": "LayoutElement" },
+        { "name": "Background", "path": "", "type": "Image" },
+        { "name": "Layout", "path": "", "type": "HorizontalLayoutGroup" }
+      ]
+    },
+    {
+      "id": "Column",
+      "asset": "Assets/Core/GUI/Common/Layout/Prefabs/Column.prefab",
+      "slots": [
+        { "name": "Root", "path": "", "type": "RectTransform" },
+        { "name": "Size", "path": "", "type": "LayoutElement" },
+        { "name": "Background", "path": "", "type": "Image" },
+        { "name": "Layout", "path": "", "type": "VerticalLayoutGroup" }
+      ]
+    },
+    {
+      "id": "Scroll",
+      "asset": "Assets/Core/GUI/Common/Layout/Prefabs/Scroll.prefab",
+      "slots": [
+        { "name": "Root", "path": "", "type": "RectTransform" },
+        { "name": "Size", "path": "", "type": "LayoutElement" },
+        { "name": "Background", "path": "", "type": "Image" },
+        { "name": "Scroller", "path": "", "type": "ScrollRect" },
+        { "name": "Viewport", "path": "Viewport", "type": "RectTransform" },
+        { "name": "Content", "path": "Viewport/Content", "type": "RectTransform" },
+        { "name": "Layout", "path": "Viewport/Content", "type": "VerticalLayoutGroup" },
+        { "name": "Fitter", "path": "Viewport/Content", "type": "ContentSizeFitter" }
+      ]
+    },
+    {
+      "id": "ConfirmDialog",
+      "asset": "Assets/Core/GUI/Common/Dialogs/Prefabs/ConfirmDialog.prefab",
+      "slots": [
+        { "name": "Root", "path": "", "type": "RectTransform" },
+        { "name": "Size", "path": "", "type": "LayoutElement" },
+        { "name": "Background", "path": "", "type": "Image" },
+        { "name": "Emblem", "path": "Emblem", "type": "Image" },
+        { "name": "Divider", "path": "Divider", "type": "Image" },
+        { "name": "Title", "path": "Title", "type": "TextMeshProUGUI" },
+        { "name": "Message", "path": "Message", "type": "TextMeshProUGUI" },
+        { "name": "Cancel", "path": "Cancel", "type": "TextButton" },
+        { "name": "Confirm", "path": "Confirm", "type": "TextButton" }
+      ]
+    },
+    {
+      "id": "ChoiceDialog",
+      "asset": "Assets/Core/GUI/Common/Dialogs/Prefabs/ChoiceDialog.prefab",
+      "slots": [
+        { "name": "Root", "path": "", "type": "RectTransform" },
+        { "name": "Size", "path": "", "type": "LayoutElement" },
+        { "name": "Background", "path": "", "type": "Image" },
+        { "name": "Emblem", "path": "Emblem", "type": "Image" },
+        { "name": "Divider", "path": "Divider", "type": "Image" },
+        { "name": "Title", "path": "Title", "type": "TextMeshProUGUI" },
+        { "name": "Body", "path": "Body", "type": "RectTransform" }
+      ]
+    }
+  ]
+}

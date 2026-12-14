@@ -93,7 +93,7 @@ namespace Aura.Core.Presentation.Media
             string signature=Signature(request);
             if(jobs.TryGetValue(id,out var previous))return previous.Signature==signature?Result<PresentationReceipt>.Success(previous.Read()):
                 Fail<PresentationReceipt>(CoreErrorCode.Conflict,"相同原操作和步骤已提交不同的演出。");
-            var selected=Choices(request.Scope,request.Slot,request.Subject,request.NativeResource);if(!selected.IsSuccess)return Result<PresentationReceipt>.Failure(selected.Error);
+            var selected=Choices(request.Scope,request.Slot,request.Subject,request.NativeResource,personal:request.Audience==PresentationAudience.Personal);if(!selected.IsSuccess)return Result<PresentationReceipt>.Failure(selected.Error);
             var options=selected.Value.Options.ToDictionary(o=>o.Id,StringComparer.Ordinal);var order=new List<string>();
             if(!request.Preview&&request.Audience==PresentationAudience.Personal&&selected.Value.Source==PresentationSource.Player)order.Add(selected.Value.Effective!);
             order.AddRange(request.Candidates);
@@ -110,10 +110,9 @@ namespace Aura.Core.Presentation.Media
                 else if(options.TryGetValue(candidate,out var opt)&&opt.Available)
                 {
                     definitions.TryGetValue(candidate,out var spec);
-                    var resources=new[]{spec?.Spec.Resource??opt.Resource};
+                    var resources=spec==null?new[]{opt.Resource}:Takes(spec.Spec,opt,request.Audience==PresentationAudience.Personal).ToArray();
                     if(spec!=null&&spec.Spec.AlternativeResources.Count>0)
                     {
-                        resources=resources.Concat(spec.Spec.AlternativeResources).ToArray();
                         int slot=(int)(Convert.ToUInt32(Key(id,candidate).Substring(0,8),16)%(uint)resources.Length);
                         resources=resources.Skip(slot).Concat(resources.Take(slot)).ToArray();
                     }

@@ -17,6 +17,11 @@ $one=Select-TestCases $cases -Paths 'src/Mods/Terrias/Roles/WunaSolar.cs' -ByCha
 Assert-Runner ($one.Selected.Count -eq 1 -and $one.Selected[0].Name -eq 'wuna') 'A single role leaked to unrelated tests'
 $api=Select-TestCases $cases -Paths 'src/Core/Public/Combat/Careers/CareerRules.cs' -ByChange
 Assert-Runner ($api.Selected.Name -contains 'wuna' -and $api.Selected.Name -contains 'projection' -and $api.Selected.Name -notcontains 'shop') 'Career consumer selection'
+$common=Select-TestCases $cases -Paths 'src/resource/UnityProject/Assets/Editor/GUI/PresetGuide.cs' -ByChange
+Assert-Runner ($common.Selected.Name -contains 'components' -and $common.Selected.Name -contains 'unity-components' -and
+    $common.Selected.Name -notcontains 'unity') 'Component changes must select the correct Editor suite'
+$offline=Select-TestCases $cases -Paths 'src/resource/Core/GUI/Manifests/Common.json' -ByChange -Offline
+Assert-Runner ($offline.Selected.Name -contains 'components' -and $offline.Selected.Name -notcontains 'unity-components') 'Offline component selection launched the Editor'
 $none=Select-TestCases $cases -Paths 'src/UnknownFuture.cs' -ByChange
 Assert-Runner (!$none.Selected.Count -and $none.Unmatched.Count -eq 1) 'No coverage must be visible'
 $added=Select-TestCases $cases -Paths 'src/UnknownFuture.cs' -ByChange -Extra 'wallets'

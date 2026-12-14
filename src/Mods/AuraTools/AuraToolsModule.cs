@@ -34,6 +34,7 @@ public sealed class AuraToolsModule : ICoreModule
         mediaPanel=new MediaPanel(session);
         var mediaRegistration=mediaPanel.Register();
         if(!mediaRegistration.IsSuccess)return mediaRegistration;
+        panel.MediaEditor=mediaPanel;
         workshop = new WorkshopPanel(session);
         var editor = workshop.Register();
         if (!editor.IsSuccess) return editor;

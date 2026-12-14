@@ -14,6 +14,19 @@ description: 为《魔女：终末旅途》的 Core、Terrias、AuraTools 或第
 - 先确认旧按钮是否承担额外操作。例子是实况样本只能从有效的本人战斗采集，历史样本分析不能补采；迁移时保留独立的主动保存路径。单装、双装和提供者停用后分别检查可达性。
 - 复制原生外观时只保留需要的图像、字号、布局及状态层。原生预制体可能含持久化事件。参考 [NativeSlots](../../../src/Core/GUI/Extensions/NativeSlots.cs) 的新交互根和 [ArchiveRibbon](../../../src/Core/Presentation/Library/ArchiveRibbon.cs) 的红绸。设置窗口启动时会预先显示再隐藏，OnEnable 不能触发实际业务动作。
 
+## 从页面到组件
+
+1. 用一个实际操作列出入口、主任务、可选动作、危险动作、等待、失败和返回焦点。参考原生同类窗口及原 MOD，记录容器尺寸、字号、最长译文和空数据。玩家页面保留必要后果与可执行的恢复方法，诊断和校验身份留给日志。
+2. 依次核对主题、基础控件、组合布局、窗口模板和业务页。[通用组件清单](../../../src/resource/Core/GUI/Manifests/Common.json)已有的结构优先复用。相同结构共享预制体，结构差异使用嵌套或变体，主题只改变视觉。避免在业务代码里逐页创建色块、文字和监听器。
+3. 从 [GuiControls](../../../src/Core/Public/GUI/Components.cs) 声明操作类型、尺寸、可用、选中和等待。用 `ViewContext.Language` 生成译文。删除和替换用 `ChoiceRequest.AsDialog`，安全操作排首位，业务复核原件。参考[预设库](../../../src/Mods/AuraTools/Tools/Settings/SettingsPresets.cs)。
+4. 排版先分配宽度再测正文。覆盖窄宽、长译文、滚动首尾和重新定位。反馈分别验证悬停、按压、焦点、选中、禁用、等待和结果。音效沿用宿主音量，退出时终止动画和媒体请求。输入失焦改回原值、弹窗关闭同帧、重绑后释放按键都要单独检查。
+
+### 选控件和检查操作
+
+- 先判断生效时点。即时开关用 `Switch` 配标题，预设勾选用透明 `CheckBox`，命名选项互斥用 `Segments`。分开页标题、分组标题、正文和分类标签。参照[组件选型](../../../docs/GUI/业务/组件库.md#按玩家操作选择控件)。
+- 搜索用 `Search`。固定图标、光标和框内清空位置。切人、切分类或切场景更新编辑会话，验证清空后继续输入和返回时的列表定位。选中、键盘焦点、鼠标悬停分别检验。
+- 资源字段用 `ResourceSelector`。从 `GetActiveResources` 列候选，用本地化显示名，按真实身份复核。预览前后核对同地址换版、原件撤回、返回取消和同一音频再次试听。每次新试听递增播放序号，结束或失败只刷新当前视图。预设仅复核已勾选目标，重发保持原意图。
+
 ## 编写与复用
 
 1. 先看已有控件和样式。动态列表用 GuiControls 和 ViewComponent 组合。用稳定业务身份做键。必要时提供 ViewDefinition 的返回键。作用域使用真实的房间、冒险或战斗；重算可见条件不得提交事务。
@@ -21,4 +34,8 @@ description: 为《魔女：终末旅途》的 Core、Terrias、AuraTools 或第
 3. 控件更新先读业务已提交状态，在变化通知中刷新。原控件与新模型绑定代次分开。核对按下和释放之间的刷新、焦点输入期间的外部改值、列表重排、迟到的图像和窗口退出。对照[刷新规则](../../../docs/GUI/架构/数据绑定与刷新.md)和[窗口输入](../../../docs/GUI/业务/窗口与交互.md)。
 4. 保留本人权限、原业务修订及在途操作。请求期间的只读查看不能成为管理入口。相同意图重发使用原回执。日志接入参考[诊断技能](../aura-instrument-diagnostics/SKILL.md)，按 GUI 类别检查绑定、释放与局部更新情况，避免记录表单内容。
 
-新增样例放进编辑器 [GuiComponents](../../../src/resource/UnityProject/Assets/Preview/GuiComponents.unity)。按变化范围构建 GUI 和 Release 包。使用 [Test.ps1](../../../tools/Test/Test.ps1) 按影响选择 gui、menu、settings、views-and-input 或具体业务。资源改动再显式选择 unity。分别记录首次及重复打开的等待、长帧、焦点和画面，离线逻辑结果不能代替实机验收。核对控件复用、降级、失效句柄和窗口关闭。分别陈述构建结果、安装状态与实机观察。
+## 样张与验证
+
+- 通用组件用 [CoreCommon](../../../src/resource/UnityProject/Assets/Preview/Components/CoreCommon.unity) 和 [CoreSettings](../../../src/resource/UnityProject/Assets/Preview/Components/CoreSettings.unity)，书卷用 [GuiComponents](../../../src/resource/UnityProject/Assets/Preview/GuiComponents.unity)。样例数据仅留在编辑器。改动预制体或清单后按[构建入口](../../../docs/构建发布/开发环境.md#通用界面组件)重建生成件与包。
+- 用 [Test.ps1](../../../tools/Test/Test.ps1) 按影响选 `gui`、`menu`、`settings`、`views-and-input`、`components` 及直接业务。资源和音画联动另核对 `content`、`consistency`、`portrait`，检查真实单装与双装入口。通用资源显式指定 `-Case unity-components`，书卷指定 `-Case unity`。查看 `build/gui/` 的编辑器日志和样张，区分本机样字与游戏实际字形。
+- 实机分别核对首次和再次打开、键鼠与手柄、分辨率、语言、焦点、音量和长帧。验证资源缺失、旧绑定、跨页返回和关闭释放。分开列出已构建、已安装、编辑器结果和实机结果。

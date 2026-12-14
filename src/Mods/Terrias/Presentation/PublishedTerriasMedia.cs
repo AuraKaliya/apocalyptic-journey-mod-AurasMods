@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Aura.Core.Api.Content;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Operations;
@@ -43,7 +44,7 @@ internal static class PublishedTerriasMedia
     };
     private static readonly PresentationDefinition[] Performances=
     {
-        new PresentationDefinition("Performance.Wuna.CareerSelected","乌娜·选择角色",PresentationSlot.Voice,"role-event/Terrias_wuna_wuna/selection","Terrias/WunaSelection",true,100,3),
+        new PresentationDefinition("Performance.Wuna.CareerSelected","乌娜·选择角色",PresentationSlot.Voice,"role-event/Terrias_wuna_wuna/selection","Terrias/WunaSelection",true,100,3,personalVoiceSetting:"Voice"),
         new PresentationDefinition("Performance.Wuna.LowHealth","乌娜·生命值过低",PresentationSlot.Voice,"role-event/Terrias_wuna_wuna/low-health","Terrias/Voice.Wuna.LowHealth.1",true,200,3),
         new PresentationDefinition("Performance.Wuna.WhiteSunPrayer","乌娜·白曜圣祷",PresentationSlot.Voice,"role-event/skill/Terrias_wuna_wuna_white_sun_prayer","Terrias/Voice.Wuna.WhiteSunPrayer.1",true,120,3),
         new PresentationDefinition("Performance.Wuna.GraveSong","乌娜·墓歌",PresentationSlot.Voice,"role-event/skill/Terrias_wuna_wuna_grave_song","Terrias/Voice.Wuna.GraveSong.1",true,120,3),
@@ -70,7 +71,15 @@ internal static class PublishedTerriasMedia
     {
         var resources=session.GetService<IResourceApi>();if(!resources.IsSuccess)return Result<Unit>.Failure(resources.Error);
         var presentations=session.GetService<IPresentationApi>();if(!presentations.IsSuccess)return Result<Unit>.Failure(presentations.Error);
-        foreach(var asset in Assets){var saved=resources.Value.RegisterResource(asset);if(!saved.IsSuccess)return Result<Unit>.Failure(saved.Error);}
+        var names=Performances.SelectMany(p=>new[]{p.Resource}.Concat(p.AlternativeResources)
+                .Select((address,index)=>(address,title:p.AlternativeResources.Count==0?p.Title:p.Title+" · "+(index+1))))
+            .ToLookup(p=>p.address,p=>p.title,StringComparer.Ordinal);
+        foreach(var asset in Assets)
+        {
+            var name=names[session.Provider.Value+"/"+asset.LocalId].FirstOrDefault();
+            var saved=resources.Value.RegisterResource(name==null?asset:asset.WithDisplayName(name));
+            if(!saved.IsSuccess)return Result<Unit>.Failure(saved.Error);
+        }
         foreach(var scene in Performances){var saved=presentations.Value.RegisterPresentation(scene);if(!saved.IsSuccess)return Result<Unit>.Failure(saved.Error);}
         return Result<Unit>.Success(Unit.Value);
     }

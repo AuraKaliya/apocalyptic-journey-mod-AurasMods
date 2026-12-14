@@ -210,9 +210,11 @@ namespace Aura.Networking.Tests
             var job=Ok(guest.Api.RequestResourceSync(plan));link.Drain();
             Check(Ok(guest.Api.GetJob(job.Id)).State==SyncJobState.Completed && Ok(guest.Published.ResolveResource(v2.Id,guest.Lobby)).Identity.Equals(v2) &&
                 File.ReadAllText(Ok(guest.Content.ResolveFile(guest.Access,"ModeAsset/Backdrop",guest.Lobby)))=="host-frame-two" &&
+                Ok(guest.Published.GetActiveResources(guest.Lobby)).Entries.Single().Identity.Equals(v2) &&
                 Ok(guest.Published.GetPublishedManifest(guest.Lobby)).Entries.Single().Identity.Equals(v1),"read-only settings and loaders see host v2 while the local published manifest continues to describe v1");
             guest.Service.LeaveRoom();
             Check(Ok(guest.Published.ResolveResource(v2.Id,guest.Lobby)).Identity.Equals(v1) &&
+                Ok(guest.Published.GetActiveResources(guest.Lobby)).Entries.Single().Identity.Equals(v1) &&
                 AtomicFileStore.ReadUtf8(Ok(guest.Published.ReadPublished(v2,guest.Lobby)))=="host-frame-two","after leaving v1 is active again and the exact v2 bytes survive");
         }
         private static void PackageJobs(string root)

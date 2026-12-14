@@ -44,7 +44,7 @@ public sealed partial class BundledRoleSkins : ICoreModule
             }
             actions.Add(new RoleAnimationTrack(track.State,track.Seconds,track.Loop,track.Right,ordered));
         }
-        var portrait=resources.Value.RegisterResource(new ResourceDescriptor(id,ResourceKind.Skin,Release,pack.Portrait.Path,pack.Portrait.Digest,ResourceSyncPolicy.SyncFromHost,frames));
+        var portrait=resources.Value.RegisterResource(new ResourceDescriptor(id,ResourceKind.Skin,Release,pack.Portrait.Path,pack.Portrait.Digest,ResourceSyncPolicy.SyncFromHost,frames).WithDisplayName(pack.Title));
         if(!portrait.IsSuccess)return Result<Unit>.Failure(portrait.Error);
         var registered=media.Value.RegisterPresentation(new PresentationDefinition(id,pack.Title,PresentationSlot.RoleSkin,pack.Career,session.Provider.Value+"/"+id)
             .WithRoleAnimations(actions.ToArray()));
