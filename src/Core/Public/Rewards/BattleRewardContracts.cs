@@ -44,14 +44,15 @@ namespace Aura.Core.Api.Rewards
         public int? ExpectedWalletIncrease { get; }
         public IReadOnlyList<string> Candidates { get; }
         public int RefreshesLeft { get; }
+        public bool ToolOffer { get; }
         /// <summary>The reason a counted draw failed. A successful draw clears it.</summary>
         public string? LastDrawFailure { get; }
         public OperationId? GrantOperation { get; }
         internal RewardEntry(string id, string provider, long revision, RewardEntrySpec item, RewardEntryState state,
             IEnumerable<string> candidates, int refreshes,string? lastDrawFailure,OperationId? grantOperation,
-            string? nativeInstanceId,int? displayedMoney,int? expectedWalletIncrease)
+            string? nativeInstanceId,int? displayedMoney,int? expectedWalletIncrease,bool toolOffer=false)
         { Id = id; Provider = provider; Revision = new Revision(revision); Item = item; State = state;
-          Candidates = Array.AsReadOnly(candidates.ToArray()); RefreshesLeft = refreshes; LastDrawFailure = lastDrawFailure; GrantOperation=grantOperation;
+          Candidates = Array.AsReadOnly(candidates.ToArray()); RefreshesLeft = refreshes; ToolOffer=toolOffer; LastDrawFailure = lastDrawFailure; GrantOperation=grantOperation;
           NativeInstanceId=nativeInstanceId; DisplayedMoney=displayedMoney; ExpectedWalletIncrease=expectedWalletIncrease; }
     }
 
@@ -175,6 +176,13 @@ namespace Aura.Core.Api.Rewards
         public static readonly AppendPoint<RewardClaimed> Claimed = new AppendPoint<RewardClaimed>("BattleRewards.Claimed");
         internal static readonly ListPoint<RewardPoolRegistration> Pools = new ListPoint<RewardPoolRegistration>("BattleRewards.Pools");
         internal static RegistrationPoint[] All => new RegistrationPoint[] { EditEntries, EntriesReady, BeforeCardDraw, Claimed, Pools };
+    }
+
+    /// <summary>Optional on IRewardApi. Only an ordinary victory using the game's own pool is eligible.
+    /// Zero disables the offer. Int32.MaxValue allows repeated rerolls until the choice closes.</summary>
+    public interface IRewardRefreshPolicy
+    {
+        Result<IDisposable> RegisterRefreshLimit(Func<ScopeRef,int> limit);
     }
 
     public interface IRewardApi

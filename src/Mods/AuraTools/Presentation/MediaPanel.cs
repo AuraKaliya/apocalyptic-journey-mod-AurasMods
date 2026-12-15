@@ -6,25 +6,26 @@ using Aura.Core.Api.Content;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Operations;
 using Aura.Core.Api.Presentation;
+using Aura.Core.Api.Settings;
 
 namespace AuraTools.Presentation
 {
     internal sealed class MediaPanel:IDisposable
     {
         private readonly IPresentationApi media;private readonly IViewApi views;private readonly IChoiceApi choices;
-        private readonly IResourceApi resources;
+        private readonly IResourceApi resources;private readonly ISettingsApi settings;
         private readonly IOperationApi ops;private readonly IScopeLifecycle scopes;private readonly ScopeRef runtime;
         private readonly Dictionary<string,Action<string?>> actions=new Dictionary<string,Action<string?>>(StringComparer.Ordinal);
         private readonly List<ViewRegistration> registrations=new List<ViewRegistration>();
         private ViewRegistration? panel;private ScopeRef? open;private IDisposable? watch,readOnly,playback,recent;
         private IReadOnlyList<PresentationReceipt> roomShows=Array.Empty<PresentationReceipt>();
-        private OwnerRef? viewer;private PresentationSlot? slot;private string subject="*",message="",pick="",alternate="",active="";
-        private int page,subjectPage;private bool wait=true;
+        private OwnerRef? viewer;private PresentationSlot? slot;private string subject="*",subjectQuery="",message="",pick="",alternate="",active="";
+        private int page,subjectPage,subjectGeneration;private bool wait=true;
         private (ScopeRef Scope,PresentationSlot Slot)? fromSetting;
         internal MediaPanel(ICoreSession session)
         {
             media=session.GetService<IPresentationApi>().Value;views=session.GetService<IViewApi>().Value;choices=session.GetService<IChoiceApi>().Value;
-            resources=session.GetService<IResourceApi>().Value;
+            resources=session.GetService<IResourceApi>().Value;settings=session.GetService<ISettingsApi>().Value;
             ops=session.GetService<IOperationApi>().Value;scopes=session.GetService<IScopeLifecycle>().Value;runtime=session.GetScope(ScopeKind.Runtime,null,OwnerRef.System).Value;
         }
         internal Result<Unit> Register()
@@ -44,14 +45,24 @@ namespace AuraTools.Presentation
             if(!window.IsSuccess)return Result<Unit>.Failure(window.Error);panel=window.Value;registrations.Add(panel);
             var gui=((IGuiSource)views).Gui;
             foreach(var item in new (string Id,string Title,PresentationSlot? Slot)[]{
-                ("Media","全部音画资源",null),("Media.Frame","卡框与牌底",PresentationSlot.CardFrame),("Media.Skin","立绘与皮肤",PresentationSlot.RoleSkin),
-                ("Media.Sound","音乐与音效",PresentationSlot.BattleMusic),("Media.Scene","演出资源",PresentationSlot.SkillScene)})
+                ("Media","全部音画资源",null),
+                ("Media.Skin","角色皮肤",PresentationSlot.RoleSkin),
+                ("Media.Frame","卡牌视觉",PresentationSlot.CardFrame),
+                ("Media.Sound","战斗背景音乐",PresentationSlot.BattleMusic),
+                ("Media.CardSound","出牌音效",PresentationSlot.CardSound),
+                ("Media.Voice","角色语音",PresentationSlot.Voice),
+                ("Media.Scene","角色 CG",PresentationSlot.SkillScene),
+                ("Media.CardScene","卡牌 CG",PresentationSlot.CardScene)})
             {
                 var entry=gui.Register(new GuiEntry(item.Id,item.Title,GuiArea.Settings,_=>{Clear();views.Refresh(panel);},inlineDetail:true,settingsView:"MediaSettings"),
                     _=>Open(item.Slot));
                 if(!entry.IsSuccess)return Result<Unit>.Failure(entry.Error);
             }
-            var observing=scopes.Observe(c=>{if(open.HasValue&&c.Kind==ScopeChangeKind.Closed&&open.Value.Equals(c.Scope)){Clear();if(panel!=null)views.Refresh(panel);}});
+            var observing=scopes.Observe(c=>{
+                bool ownerLost=open.HasValue&&(!scopes.HasLocalPlayer||!viewer.Equals(scopes.LocalPlayer));
+                if(open.HasValue&&(ownerLost||c.Kind==ScopeChangeKind.Closed&&open.Value.Equals(c.Scope)))
+                {Clear();if(panel!=null)views.Refresh(panel);}
+            });
             if(!observing.IsSuccess)return Result<Unit>.Failure(observing.Error);watch=observing.Value;return Result<Unit>.Success(Unit.Value);
         }
         private ScopeRef Context()
@@ -85,18 +96,36 @@ namespace AuraTools.Presentation
         {
             readOnly?.Dispose();readOnly=null;playback?.Dispose();playback=null;recent?.Dispose();recent=null;roomShows=Array.Empty<PresentationReceipt>();
             if(active.Length>0&&open.HasValue&&viewer.Equals(scopes.LocalPlayer))media.StopPresentation(active);
-            active="";open=null;viewer=null;slot=null;subjectPage=page=0;pick=alternate=message="";subject="*";actions.Clear();
+            active="";open=null;viewer=null;slot=null;subjectPage=page=0;subjectGeneration++;pick=alternate=message="";subject="*";subjectQuery="";actions.Clear();
         }
         private static string Name(PresentationSlot value)=>value switch
         {PresentationSlot.RoleSkin=>"角色皮肤",PresentationSlot.CardArtwork=>"卡面",PresentationSlot.CardFrame=>"卡框",PresentationSlot.BattleMusic=>"战斗音乐",
             PresentationSlot.CardSound=>"出牌音效",PresentationSlot.Voice=>"角色语音",PresentationSlot.SkillScene=>"技能 CG",PresentationSlot.CardScene=>"出牌 CG",
-            PresentationSlot.MealScene=>"美餐 CG",PresentationSlot.ModeCover=>"模式封面",PresentationSlot.ModeHighlight=>"模式选中封面",
+            PresentationSlot.MealScene=>"美餐 CG",PresentationSlot.LowHealthScene=>"低血量 CG",PresentationSlot.ModeCover=>"模式封面",PresentationSlot.ModeHighlight=>"模式选中封面",
             PresentationSlot.BattlefieldBackdrop=>"战斗场地",PresentationSlot.MapNodeArtwork=>"地图节点图",PresentationSlot.BlessingIcon=>"祝福图标",
             PresentationSlot.BuffIcon=>"状态图标",PresentationSlot.EnemyDictionaryIcon=>"敌人图鉴头像",PresentationSlot.CardMaterial=>"卡牌动态材质",
-            PresentationSlot.GuiEntryIcon=>"工具栏图标",_=>"事件 CG"};
+            PresentationSlot.GuiEntryIcon=>"工具栏图标",_=>value.ToString()};
+        private static PresentationSlot MasterSwitchSlot(PresentationSlot value)=>value switch
+        {
+            PresentationSlot.CardFrame or PresentationSlot.CardMaterial or PresentationSlot.CardArtwork=>PresentationSlot.CardFrame,
+            PresentationSlot.SkillScene or PresentationSlot.MealScene or PresentationSlot.LowHealthScene=>PresentationSlot.SkillScene,
+            _=>value
+        };
+        private static PresentationSlot[] GroupSlots(PresentationSlot value)=>value switch
+        {
+            PresentationSlot.CardFrame or PresentationSlot.CardMaterial or PresentationSlot.CardArtwork=>
+                new[]{PresentationSlot.CardFrame,PresentationSlot.CardMaterial,PresentationSlot.CardArtwork},
+            PresentationSlot.SkillScene or PresentationSlot.MealScene or PresentationSlot.LowHealthScene=>
+                new[]{PresentationSlot.SkillScene,PresentationSlot.MealScene,PresentationSlot.LowHealthScene},
+            _=>Array.Empty<PresentationSlot>()
+        };
         private static string Status(PresentationStatus value)=>value switch{PresentationStatus.Checking=>"核对参与端",PresentationStatus.Loading=>"载入",PresentationStatus.Playing=>"播放中",
             PresentationStatus.Completed=>"已完成",PresentationStatus.Skipped=>"已跳过",_=>"已中断"};
-        private void Select(PresentationSlot? next){slot=next;subjectPage=page=0;pick=alternate=message="";subject="*";}
+        private void Select(PresentationSlot? next)
+        {
+            slot=next==PresentationSlot.RouteStory?null:next;
+            subjectPage=page=0;subjectGeneration++;pick=alternate=message="";subject="*";subjectQuery="";
+        }
         private ViewComponent Render(ViewContext ctx)
         {
             if(!open.HasValue||!scopes.HasLocalPlayer||!viewer.Equals(scopes.LocalPlayer))return new ViewComponent("Hidden",ComponentKind.Hidden);
@@ -129,12 +158,19 @@ namespace AuraTools.Presentation
                 Button("Room"+room.Id,"跳过本机演出",()=>media.StopPresentation(room.Id),readOnly==null);
             }
             if(!slot.HasValue)
-            {header.Add(GuiControls.Heading("MediaTitle","音画与演出"));foreach(PresentationSlot section in Enum.GetValues(typeof(PresentationSlot)))Button("Slot"+section,Name(section),()=>Select(section));}
+            {
+                header.Add(GuiControls.Heading("MediaTitle","音画与演出"));
+                foreach(PresentationSlot section in Enum.GetValues(typeof(PresentationSlot)))
+                    if(section!=PresentationSlot.RouteStory)Button("Slot"+section,Name(section),()=>Select(section));
+            }
             else
             {
                 var section=slot.Value;
                 rows=list;
                 rows.Add(GuiControls.Section("Subjects","应用对象"));
+                rows.Add(GuiControls.Search("SubjectSearch",subjectQuery,
+                    T("搜索对象或名称","搜尋對象或名稱","Search subject or name","対象または名前を検索"),subjectGeneration));
+                actions["SubjectSearch"]=value=>{subjectQuery=(value??"").Trim();subjectPage=0;};
                 void ChooseSubject(string key,string id,string title)
                 {
                     if(subject==id)subjectTitle=title;
@@ -156,16 +192,98 @@ namespace AuraTools.Presentation
                         }).ToArray();
                         int selected=Array.FindIndex(sorted,pair=>pair.Key==subject);
                         if(selected>=0)subjectTitle=captions[selected];
-                        subjectPage=Math.Min(subjectPage,Math.Max(0,(sorted.Length-1)/6));
-                        for(int i=subjectPage*6;i<Math.Min(sorted.Length,(subjectPage+1)*6);i++)
-                            ChooseSubject("Registered"+i,sorted[i].Key,captions[i]);
+                        var filtered=Enumerable.Range(0,sorted.Length).Where(i=>
+                            subjectQuery.Length==0||captions[i].IndexOf(subjectQuery,StringComparison.OrdinalIgnoreCase)>=0||
+                            sorted[i].Key.IndexOf(subjectQuery,StringComparison.OrdinalIgnoreCase)>=0).ToArray();
+                        subjectPage=Math.Min(subjectPage,Math.Max(0,(filtered.Length-1)/6));
+                        for(int i=subjectPage*6;i<Math.Min(filtered.Length,(subjectPage+1)*6);i++)
+                        {
+                            int idx=filtered[i];
+                            ChooseSubject("Registered"+idx,sorted[idx].Key,captions[idx]);
+                        }
                         if(subjectPage>0)Button("SubjectPrev","上一页对象",()=>subjectPage--);
-                        if((subjectPage+1)*6<sorted.Length)Button("SubjectNext","下一页对象",()=>subjectPage++);
+                        if((subjectPage+1)*6<filtered.Length)Button("SubjectNext","下一页对象",()=>subjectPage++);
                     }
                 }
-                header.Add(GuiControls.TableRow("MediaCaption",GuiControls.Heading("MediaTitle",Name(section)),
+                string routeTitle=section switch
+                {
+                    PresentationSlot.CardFrame or PresentationSlot.CardMaterial or PresentationSlot.CardArtwork=>T("卡牌视觉","卡牌視覺","Card Visuals","カード見た目"),
+                    PresentationSlot.SkillScene or PresentationSlot.MealScene or PresentationSlot.LowHealthScene=>T("角色 CG","角色 CG","Role CG","キャラクター CG"),
+                    _=>Name(section)
+                };
+                header.Add(GuiControls.TableRow("MediaCaption",GuiControls.Heading("MediaTitle",routeTitle),
                     GuiControls.Label("CurrentSubject",subjectTitle)));
                 rows=preview;
+                bool editAllowed=readOnly==null;
+                var group=GroupSlots(section);
+                if(group.Length>1)
+                {
+                    rows.Add(GuiControls.Segments("SubSlots",group.Select(sub=>
+                    {
+                        string key="SubSlot."+sub;
+                        if(editAllowed&&section!=sub)actions[key]=_=>Select(sub);
+                        return GuiControls.Choice(key,Name(sub),section==sub,section!=sub);
+                    }).ToArray()));
+                }
+                var masterSlot=MasterSwitchSlot(section);
+                var masterSetting=settings.GetEffectiveSetting("Core/Media."+masterSlot+".Enabled",scope);
+                if(masterSetting.IsSuccess)
+                {
+                    bool enabled=masterSetting.Value.EffectiveJson!="false";
+                    string enableLabel=masterSlot==PresentationSlot.CardFrame?T("启用个人卡牌视觉","啟用個人卡牌視覺","Enable card visuals","カード見た目を切替"):
+                        masterSlot==PresentationSlot.SkillScene?T("启用角色 CG","啟用角色 CG","Enable role CG","キャラCGを有効化"):
+                        T("启用"+Name(masterSlot),"啟用"+Name(masterSlot),"Enable "+Name(masterSlot),Name(masterSlot)+"を有効化");
+                    rows.Add(GuiControls.SettingsRow("EnableRow",GuiControls.SettingsLabel("EnableLabel",enableLabel),
+                        GuiControls.Switch("ToggleEnabled",enabled?T("开启","開啟","On","オン"):T("关闭","關閉","Off","オフ"),enabled,editAllowed)));
+                    if(editAllowed)actions["ToggleEnabled"]=_=>WriteSetting(masterSetting.Value.Key,enabled?"false":"true");
+                }
+                if(section is PresentationSlot.SkillScene or PresentationSlot.MealScene or PresentationSlot.LowHealthScene)
+                {
+                    var triggerSetting=settings.GetEffectiveSetting("Core/Media."+section+(section==PresentationSlot.SkillScene?".Trigger":".Enabled"),scope);
+                    if(triggerSetting.IsSuccess)
+                    {
+                        bool triggerOn=triggerSetting.Value.EffectiveJson!="false";
+                        rows.Add(GuiControls.SettingsRow("TriggerEnableRow",
+                            GuiControls.SettingsLabel("TriggerEnableLabel",Name(section)+T("独立触发","獨立觸發"," trigger","トリガー")),
+                            GuiControls.Switch("ToggleTriggerEnabled",triggerOn?T("开启","開啟","On","オン"):T("关闭","關閉","Off","オフ"),triggerOn,editAllowed)));
+                        if(editAllowed)actions["ToggleTriggerEnabled"]=_=>WriteSetting(triggerSetting.Value.Key,triggerOn?"false":"true");
+                    }
+                }
+                var syncSetting=settings.GetEffectiveSetting("Core/Media."+masterSlot+".Sync",scope);
+                var subSyncSetting=section!=masterSlot&&(section is PresentationSlot.MealScene or PresentationSlot.LowHealthScene)
+                    ?settings.GetEffectiveSetting("Core/Media."+section+".Sync",scope):syncSetting;
+                if(subSyncSetting.IsSuccess)
+                {
+                    var syncField=subSyncSetting.Value;
+                    string SyncLabel(string mode)=>mode switch
+                    {
+                        "Local"=>T("仅本地","僅本機","Local","ローカル"),
+                        "Shareable"=>T("可共享","可共享","Shareable","共有可"),
+                        _=>T("按声明","按聲明","Per declaration","宣言に従う")
+                    };
+                    string currentSync=syncField.EffectiveJson is {} rawJson?rawJson.Trim('"'):"Local";
+                    bool localOnly=section!=masterSlot&&masterSlot==PresentationSlot.SkillScene&&
+                        (!syncSetting.IsSuccess||syncSetting.Value.EffectiveJson=="\"Local\"");
+                    if(localOnly)
+                        Label(T("角色 CG 仅在本机播放，以下偏好在恢复同步后生效。","角色 CG 僅在本機播放，以下偏好在恢復同步後生效。",
+                            "Role scenes are local. These preferences apply when sharing resumes.","キャラCGはローカルのみです。同期再開後に次の設定が適用されます。"));
+                    if(syncField.Choices.Count<=1)
+                        Label(T("联机同步　仅本地","連線同步　僅本機","Sync policy · Local only","マルチ同期　ローカルのみ"));
+                    else
+                    {
+                        rows.Add(GuiControls.SettingsLabel("SyncLabel",section==PresentationSlot.SkillScene?
+                            T("角色 CG 联机同步","角色 CG 連線同步","Role scene sync","キャラCG同期"):
+                            T("联机同步策略","連線同步策略","Sync policy","マルチ同期方針")));
+                        rows.Add(GuiControls.Segments("SyncPolicy",syncField.Choices.Select(choice=>
+                        {
+                            string key="Sync."+choice;
+                            if(editAllowed&&currentSync!=choice)actions[key]=_=>WriteSetting(syncField.Key, "\""+choice+"\"");
+                            return GuiControls.Choice(key,SyncLabel(choice),currentSync==choice,editAllowed&&currentSync!=choice);
+                        }).ToArray()));
+                        if(syncField.PlayerJson!=null)
+                            Button("ResetSync",T("恢复默认同步","恢復預設同步","Reset sync policy","同期設定をリセット"),()=>WriteSetting(syncField.Key,null),editAllowed);
+                    }
+                }
                 var state=media.GetPresentationChoices(open.Value,section,subject);
                 if(!state.IsSuccess)Label(state.Error.Message);
                 else
@@ -200,11 +318,14 @@ namespace AuraTools.Presentation
                     }
                     if(page>0)Button("Prev","上一页",()=>page--);if((page+1)*6<v.Options.Count)Button("Next","下一页",()=>page++);
                     rows=preview;
-                    bool editAllowed=readOnly==null;
                     if(v.Options.Count!=0&&!v.Options.Any(o=>o.Id==pick&&o.Available))Label("请选择左侧素材。");
-                    if(v.Options.Any(o=>o.Id==pick&&o.Available))
+                    if(v.Options.FirstOrDefault(o=>o.Id==pick&&o.Available) is {} pickedOption)
                     {
                         rows.Add(GuiControls.Section("NowSelected",Option(pick)));
+                        if(pickedOption.SyncPolicy!=PresentationSyncPolicy.Inherit)
+                            Label(pickedOption.SyncPolicy==PresentationSyncPolicy.Shareable?
+                                T("声明同步　可共享","聲明同步　可共享","Declared sync · Shareable","宣言同期 · 共有可"):
+                                T("声明同步　仅本地","聲明同步　僅本機","Declared sync · Local","宣言同期 · ローカル"));
                         bool sound=section is PresentationSlot.BattleMusic or PresentationSlot.CardSound or PresentationSlot.Voice;
                         if(pick!="native:card"&&!PlayingHere())
                             Button("Preview",sound?"试听":section==PresentationSlot.CardFrame?"预览卡框效果":"预览",()=>Play(section,true),editAllowed);
@@ -265,6 +386,17 @@ namespace AuraTools.Presentation
             var stage=media.SetPreference(tx,previous,option);
             if(!stage.IsSuccess){ops.Cancel(tx,CancelReason.Requested);message=stage.Error.Message;return;}
             var done=ops.Commit(tx);message=!done.IsSuccess?done.Error.Message:done.Value.Status==OperationStatus.Committed?"个人音画设置已保存。":done.Value.Reason;
+        }
+        private void WriteSetting(string key,string? valueJson)
+        {
+            var current=settings.GetEffectiveSetting(key,open!.Value);
+            if(!current.IsSuccess){message=current.Error.Message;return;}
+            var start=ops.BeginOperation(new OperationRequest(open!.Value,Guid.NewGuid().ToString("N"),scopes.LocalPlayer,"AuraTools.MediaSetting"));
+            if(!start.IsSuccess){message=start.Error.Message;return;}
+            var tx=start.Value.Transaction!;
+            var stage=valueJson==null?settings.ClearPlayerOverride(tx,key,current.Value.Revision):settings.SetPlayerOverride(tx,key,current.Value.Revision,valueJson);
+            if(!stage.IsSuccess){ops.Cancel(tx,CancelReason.Requested);message=stage.Error.Message;return;}
+            var done=ops.Commit(tx);message=!done.IsSuccess?done.Error.Message:done.Value.Status==OperationStatus.Committed?"音画开关与同步设置已保存。":done.Value.Reason;
         }
         private void AdjustMaterial(ICardMaterialApi api,CardMaterialValues original,string property,float? value)
         {

@@ -33,7 +33,7 @@ namespace AuraTools.Presentation
         private ViewRegistration? panel;
         private ScopeRef? opened;
         private ViewSurface surface;
-        private IDisposable? readOnly, scopeWatch, mealBatch;
+        private IDisposable? readOnly, scopeWatch, mealBatch, refreshRule;
         private IDisposable? sharedViewWatch,sharedReceiptWatch;
         private NetworkTicket? sharedTicket;
         private OwnerRef? recipient;
@@ -92,6 +92,12 @@ namespace AuraTools.Presentation
             });
             if (!watch.IsSuccess) return Result<Unit>.Failure(watch.Error);
             scopeWatch = watch.Value;
+            if(rewards is IRewardRefreshPolicy rules)
+            {
+                var rule=rules.RegisterRefreshLimit(tools.RefreshLimit);
+                if(!rule.IsSuccess)return Result<Unit>.Failure(rule.Error);
+                refreshRule=rule.Value;
+            }
             if(inventory is ILocalMealBatchApi meals)
             {
                 var batch=meals.RegisterLocalMealBatch(scope=>tools.On(scope,"Feast")?tools.MealLimit(scope):0);
@@ -110,8 +116,8 @@ namespace AuraTools.Presentation
                 if(mount==ViewSurface.RewardChoice)
                 {
                     var current=read.Value.Entries.FirstOrDefault(e=>e.State==RewardEntryState.Choosing);
-                    if(current==null||current.RefreshesLeft<=0||!tools.On(scope,"CardRefresh"))return Hidden();
-                    title="刷新候选 · 剩余 "+current.RefreshesLeft+" 次";
+                    if(current==null||!current.ToolOffer||current.RefreshesLeft<=0||!tools.On(scope,"CardRefresh"))return Hidden();
+                    title=current.RefreshesLeft==int.MaxValue?"刷新候选 · 不限次数":"刷新候选 · 剩余 "+current.RefreshesLeft+" 次";
                 }
             }
             if(mount==ViewSurface.Shop)
@@ -141,8 +147,33 @@ namespace AuraTools.Presentation
             sharedReceiptWatch?.Dispose();sharedReceiptWatch=null;sharedTicket=null;
         }
         private void ResetClaim(){FinishRequest();claimScope=null;sharedNotice="";members.Clear();}
+        private Result<Unit> RefreshCards(ScopeRef scope,RewardSnapshot snapshot,RewardEntry entry)
+        {
+            var request = operations.BeginOperation(new OperationRequest(snapshot.Scope, Guid.NewGuid().ToString("N"),
+                snapshot.Receiver, "AuraTools.RewardRefresh"));
+            if (!request.IsSuccess) return Result<Unit>.Failure(request.Error);
+            var tx = request.Value.Transaction!;
+            var staged = rewards.RefreshChoice(tx, new ChoiceRefresh(entry.Id, entry.Revision));
+            if (!staged.IsSuccess) { operations.Cancel(tx, CancelReason.PrerequisiteLost); return Result<Unit>.Failure(staged.Error); }
+            var result = operations.Commit(tx);
+            var after=rewards.GetBattleRewardEntries(new RewardQuery(scope));
+            if(after.IsSuccess&&after.Value.Entries.FirstOrDefault(i=>i.Id==entry.Id)?.LastDrawFailure!=null)
+                return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"刷新失败，已保留原候选。");
+            if(!result.IsSuccess)return Result<Unit>.Failure(result.Error);
+            return result.Value.Status==OperationStatus.Committed?Result<Unit>.Success(Unit.Value):
+                Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,result.Value.Reason);
+        }
         private Result<Unit> Open(ScopeRef scope, ViewSurface mount)
         {
+            if(mount==ViewSurface.RewardChoice)
+            {
+                var snapshot=rewards.GetBattleRewardEntries(new RewardQuery(scope));
+                if(!snapshot.IsSuccess)return Result<Unit>.Failure(snapshot.Error);
+                var current=snapshot.Value.Entries.FirstOrDefault(e=>e.State==RewardEntryState.Choosing&&e.ToolOffer);
+                if(current==null||current.RefreshesLeft<=0||!tools.On(scope,"CardRefresh"))
+                    return Result<Unit>.Failure(CoreErrorCode.StaleRevision,"这次选牌已无法刷新。");
+                return RefreshCards(scope,snapshot.Value,current);
+            }
             Close();
             if (choices.HasPendingInput)
             {
@@ -162,7 +193,7 @@ namespace AuraTools.Presentation
             return views.Refresh(panel!);
         }
         private void Close() { opened = null; readOnly?.Dispose(); readOnly = null;sharedViewWatch?.Dispose();sharedViewWatch=null;sharedReceiptWatch?.Dispose();sharedReceiptWatch=null;recipient=null;actions.Clear(); notice = ""; }
-        public void Dispose() { Close(); ResetClaim(); mealBatch?.Dispose();mealBatch=null;scopeWatch?.Dispose(); scopeWatch = null; }
+        public void Dispose() { Close(); ResetClaim(); refreshRule?.Dispose();refreshRule=null;mealBatch?.Dispose();mealBatch=null;scopeWatch?.Dispose(); scopeWatch = null; }
 
         private ViewComponent Render(ViewContext context)
         {
@@ -229,18 +260,11 @@ namespace AuraTools.Presentation
                 if(entry.State!=RewardEntryState.Choosing)continue;
                 if(entry.Candidates.Count>0)rows.Add(Text("Candidates"+rows.Count,"候选　"+string.Join("、",
                     entry.Candidates.Select((id,i)=>Name(ContentKind.Card,id,scope,"卡牌 "+(i+1))))));
-                if (entry.RefreshesLeft <= 0 || !tools.On(scope,"CardRefresh")) continue;
-                Command(rows, "刷新候选（剩余 " + entry.RefreshesLeft + " 次）", () =>
+                if (!entry.ToolOffer || entry.RefreshesLeft <= 0 || !tools.On(scope,"CardRefresh")) continue;
+                Command(rows, entry.RefreshesLeft==int.MaxValue?"刷新候选（不限次数）":"刷新候选（剩余 " + entry.RefreshesLeft + " 次）", () =>
                 {
-                    var request = operations.BeginOperation(new OperationRequest(snapshot.Value.Scope, Guid.NewGuid().ToString("N"),
-                        snapshot.Value.Receiver, "AuraTools.RewardRefresh"));
-                    if (!request.IsSuccess) return request.Error.Message;
-                    var tx = request.Value.Transaction!;
-                    var staged = rewards.RefreshChoice(tx, new ChoiceRefresh(entry.Id, entry.Revision));
-                    if (!staged.IsSuccess) { operations.Cancel(tx, CancelReason.PrerequisiteLost); return staged.Error.Message; }
-                    var result = operations.Commit(tx);
-                    return result.IsSuccess && result.Value.Status == OperationStatus.Committed ? "候选已刷新。" :
-                        result.IsSuccess ? result.Value.Reason : result.Error.Message;
+                    var result=RefreshCards(scope,snapshot.Value,entry);
+                    return result.IsSuccess?"候选已刷新。":result.Error.Message;
                 });
             }
         }

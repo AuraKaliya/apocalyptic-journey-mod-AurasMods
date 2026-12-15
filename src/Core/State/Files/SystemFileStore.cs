@@ -16,6 +16,7 @@ namespace Aura.Core.State.Files
     internal sealed partial class SystemFileStore
     {
         private readonly string root;
+        internal string DataRoot => root;
         private readonly OperationCoordinator operations;
         private readonly Dictionary<(string Provider, string Kind), SystemFileCodec> codecs = new Dictionary<(string, string), SystemFileCodec>();
         private readonly Dictionary<string, FileSession> writers = new Dictionary<string, FileSession>(StringComparer.Ordinal);

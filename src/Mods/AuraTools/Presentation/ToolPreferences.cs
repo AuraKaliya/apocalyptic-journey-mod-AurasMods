@@ -13,32 +13,30 @@ internal sealed class ToolPreferences
     internal Result<Unit> Register()
     {
         var toggles = new[] {
-            ("StarterDeck","在普通开局编辑卡组和遗物"),("RandomRole","在普通开局提供随机职业"),("CardRefresh","提供原生奖励的候选刷新"),
-            ("Feast","提供本机批量美餐"),("SafeBox","显示地图保险箱和工具存取入口"),("Health","显示模块健康检查"),
-            ("Statistics","显示本机战斗贡献面板"),("LobbyHealth","显示大厅诊断入口"),("Presets","显示工具预设库") };
+            ("StarterDeck","自定义开局",false),("RandomRole","天选模式",true),("CardRefresh","卡牌刷新",false),
+            ("Feast","一键美餐",true),("SafeBox","随身保险箱",false),("Health","MOD 健康检查",true),
+            ("LobbyHealth","大厅状态面板",true),("Presets","妙妙方案库",true) };
         foreach (var pair in toggles)
         {
-            var registered=settings.RegisterSetting(new SettingSpec("Tools."+pair.Item1,pair.Item2,SettingValueKind.Boolean,"true"));
+            var registered=settings.RegisterSetting(new SettingSpec("Tools."+pair.Item1,pair.Item2,SettingValueKind.Boolean,pair.Item3?"true":"false"));
             if(!registered.IsSuccess)return Result<Unit>.Failure(registered.Error);
         }
+        var refresh=settings.RegisterSetting(new SettingSpec("Tools.RefreshLimit","每次战斗奖励可刷新次数（0 为不限）",SettingValueKind.Integer,"1",minimum:0,maximum:999));
+        if(!refresh.IsSuccess)return Result<Unit>.Failure(refresh.Error);
         var limit=settings.RegisterSetting(new SettingSpec("Tools.FeastLimit","一批最多食用的本机食物",SettingValueKind.Integer,"64",minimum:1,maximum:128));
         return limit.IsSuccess?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(limit.Error);
-    }
-    internal Result<(bool Equipment,bool Random)> StartOptions(ScopeRef scope)
-    {
-        var cards=settings.GetEffectiveSetting("AuraTools/Tools.StarterDeck",scope);
-        var roles=settings.GetEffectiveSetting("AuraTools/Tools.RandomRole",scope);
-        if(!cards.IsSuccess)return Result<(bool,bool)>.Failure(cards.Error);
-        if(!roles.IsSuccess)return Result<(bool,bool)>.Failure(roles.Error);
-        bool Known(SettingSnapshot row)=>row.DeclarationAvailable&&row.SelectedSourceAvailable&&row.EffectiveJson is "true" or "false";
-        if(!Known(cards.Value)||!Known(roles.Value))
-            return Result<(bool,bool)>.Failure(CoreErrorCode.SourceUnavailable,"无法核实开局编辑和随机职业开关，请稍后重试。");
-        return Result<(bool,bool)>.Success((cards.Value.EffectiveJson=="true",roles.Value.EffectiveJson=="true"));
     }
     internal bool On(ScopeRef scope,string name)
     {
         var result=settings.GetEffectiveSetting("AuraTools/Tools."+name,scope);
         return result.IsSuccess && result.Value.EffectiveJson=="true";
+    }
+    internal int RefreshLimit(ScopeRef scope)
+    {
+        if(!On(scope,"CardRefresh"))return 0;
+        var row=settings.GetEffectiveSetting("AuraTools/Tools.RefreshLimit",scope);
+        if(!row.IsSuccess||!int.TryParse(row.Value.EffectiveJson,NumberStyles.None,CultureInfo.InvariantCulture,out int limit))return 0;
+        return limit==0?int.MaxValue:limit;
     }
     internal int MealLimit(ScopeRef scope)
     {

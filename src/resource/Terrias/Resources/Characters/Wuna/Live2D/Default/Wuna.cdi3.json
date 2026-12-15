@@ -742,6 +742,11 @@
 			"Name": "呼吸"
 		},
 		{
+			"Id": "ParamWaistBlend",
+			"GroupId": "",
+			"Name": "腰椎"
+		},
+		{
 			"Id": "ParamChestBlend",
 			"GroupId": "",
 			"Name": "胸腔"
@@ -770,6 +775,21 @@
 			"Id": "ParamLForeBlend",
 			"GroupId": "",
 			"Name": "托火侧前臂"
+		},
+		{
+			"Id": "ParamRShoulderBlend",
+			"GroupId": "",
+			"Name": "胸前侧肩带"
+		},
+		{
+			"Id": "ParamRUpperBlend",
+			"GroupId": "",
+			"Name": "胸前侧上臂"
+		},
+		{
+			"Id": "ParamRForeBlend",
+			"GroupId": "",
+			"Name": "胸前侧前臂"
 		},
 		{
 			"Id": "ParamHairRootBlend",
@@ -865,6 +885,11 @@
 			"Id": "ParamWispLBlend",
 			"GroupId": "",
 			"Name": "托莲侧发梢"
+		},
+		{
+			"Id": "ParamFallLBlend",
+			"GroupId": "",
+			"Name": "腰侧发绺"
 		},
 		{
 			"Id": "ParamEdgeRBlend",

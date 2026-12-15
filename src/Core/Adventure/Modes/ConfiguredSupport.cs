@@ -84,7 +84,7 @@ internal sealed partial class AdventureModeService
             {
                 var game=Singleton<GameConfigManager>.Instance;
                 var user=Singleton<GameRuntimeData>.Instance;
-                if(game==null||user?.UnLockDataConfigs==null||user.UseCardPack==null)
+                if(game==null||user?.UnLockDataConfigs==null)
                     return Result<StartReference>.Failure(CoreErrorCode.SourceUnavailable,"目录暂不可读，请稍后核对。");
                 var type=slot switch{StartSlot.Career=>DataType.Career,StartSlot.Familiar=>DataType.Partner,
                     StartSlot.Deck=>DataType.Card,StartSlot.Relics=>DataType.Relic,_=>throw new ArgumentOutOfRangeException(nameof(slot))};
@@ -94,8 +94,7 @@ internal sealed partial class AdventureModeService
                     return Result<StartReference>.Success(new StartReference("",source,"",
                         "来源未加载或条目已移除，请检查模组"));
                 string pack=slot is StartSlot.Deck or StartSlot.Relics?game.GetPackBelong(row):"";
-                string reason=user.IsLocked(id)?"尚未解锁":pack!=""&&!GameContentBoundary.EffectivePacks(user).Contains(pack)?
-                    "备战未启用卡包 "+pack:"";
+                string reason=slot is StartSlot.Career or StartSlot.Familiar&&user.IsLocked(id)?"尚未解锁":"";
                 return Result<StartReference>.Success(new StartReference(row.Localize("Name")??id,source,pack,reason));
             }
             catch(Exception ex){return Result<StartReference>.Failure(CoreErrorCode.SourceUnavailable,ex.GetBaseException().Message);}

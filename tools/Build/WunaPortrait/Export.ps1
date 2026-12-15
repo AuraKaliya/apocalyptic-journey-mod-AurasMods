@@ -7,7 +7,8 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../../..')).Path
-$source = (Resolve-Path -LiteralPath (Join-Path $repo '相关资源工程/live2D制作/Wuna/model/Wuna-Scene-P05.psd2live')).Path
+$art = Join-Path $repo '相关资源工程/live2D制作/Wuna'
+$source = (Resolve-Path -LiteralPath (Join-Path $art 'model/Wuna-Scene-P06.psd2live')).Path
 $work = [IO.Directory]::CreateDirectory((Join-Path $repo 'build/WunaPortrait')).FullName
 $classes = [IO.Directory]::CreateDirectory((Join-Path $work 'export-classes')).FullName
 $output = Join-Path $work 'publish'
@@ -31,7 +32,11 @@ try {
     if ($Reference) { $run += '--reference' }
     & $java @opts @run
     if ($LASTEXITCODE) { throw 'Wuna scene export failed.' }
-    Write-Output "Staged model, textures, idle and poster in $output/Default"
+    # Include the exact entry and layout so the staged directory can be checked before packaging.
+    [void][IO.Directory]::CreateDirectory((Join-Path $output 'Default/Layouts'))
+    Copy-Item -LiteralPath (Join-Path $art 'authoring/Runtime/Wuna.model3.json') -Destination (Join-Path $output 'Default')
+    Copy-Item -LiteralPath (Join-Path $art 'authoring/Runtime/GameEntry.json') -Destination (Join-Path $output 'Default/Layouts')
+    Write-Output "Staged complete Wuna P06 portrait in $output/Default"
 } finally {
     $env:TEMP = $priorTemp
     $env:TMP = $priorTmp

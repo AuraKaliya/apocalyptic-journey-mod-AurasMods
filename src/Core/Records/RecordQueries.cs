@@ -66,28 +66,36 @@ namespace Aura.Core.Records
                 return Result<Unit>.Success(Unit.Value);
             }
             public Result<IReadOnlyList<RecordInfo>> ListRecords()=>Query(owner=>service.store.List(owner));
-            public Result<RecordInfo> StartRecording(ScopeRef scope,OwnerRef perspective)
+            public Result<RecordInfo> ReadCurrentRecord(ScopeRef scope,OwnerRef perspective)
             {
                 var health=Perspective(scope,perspective);if(!health.IsSuccess)return Result<RecordInfo>.Failure(health.Error);
-                if(!scope.Equals(service.adventure)&&!scope.Equals(service.battle))return Result<RecordInfo>.Failure(CoreErrorCode.ScopeClosed,"The selected adventure or battle is not active.");
-                return Query(owner=>
-                {
-                    if(service.active==null&&service.adventure.HasValue&&service.Authority)service.OpenAdventure(service.adventure.Value);
-                    if(service.active?.Header.Perspective!=owner)throw new FileNotFoundException("Waiting for the original save or the host's record projection.");
-                    return service.active.Info(null);
-                },true);
+                return Query(owner=>service.ReadCurrentRecordCore(scope,owner));
+            }
+            public Result<RecordInfo> BeginTemporaryDpt(ScopeRef battle,OwnerRef perspective)
+            {
+                var health=Perspective(battle,perspective);if(!health.IsSuccess)return Result<RecordInfo>.Failure(health.Error);
+                return Query(owner=>service.BeginTemporaryDptCore(battle,owner),true);
+            }
+            public Result<Unit> EndTemporaryDpt(ScopeRef battle,OwnerRef perspective)
+            {
+                var health=Perspective(battle,perspective);if(!health.IsSuccess)return Result<Unit>.Failure(health.Error);
+                return Query(owner=>service.EndTemporaryDptCore(battle,owner),true);
             }
             public Result<RecordInfo> SealRecording(string recordId)=>Query(owner=>
             {
                 var view=service.store.Resolve(owner,recordId);
                 if(view.Info.Sealed)return view.Info;
+                if(service.IsTemporaryRecord(view.Book)||!view.Book.HasArchive)throw new InvalidOperationException("临时或尚未写入本机的记录不能封存。");
+                if(view.Book.HasPendingWrites||!view.Book.PersistWrites)throw new InvalidOperationException("记录仍有未写入内容，暂时不能封存。");
                 service.FreezeJourneyClock(view.Book);
-                return service.store.Seal(view.Book,view.Info.LastSequence);
+                var sealedInfo=service.store.Seal(view.Book,view.Info.LastSequence);
+                service.retentionDirty=true;
+                return sealedInfo;
             },true);
             public Result<IReadOnlyList<RecordFact>> QueryRecords(string recordId,long afterSequence,int limit=128)=>Query<IReadOnlyList<RecordFact>>(owner=>
             {
                 if(afterSequence<0||limit<1||limit>512)throw new ArgumentException("A nonnegative cursor and a page of 1 to 512 facts are required.");
-                var view=service.store.Resolve(owner,recordId);
+                var view=ResolveRead(owner,recordId);
                 return Array.AsReadOnly(view.Book.Facts.Where(p=>p.Key>afterSequence&&p.Key<=view.Info.LastSequence).Take(limit).Select(p=>p.Value.Fact).ToArray());
             });
             public Result<RecordCheckpoint> CaptureSnapshot(ScopeRef battle,OwnerRef perspective)
@@ -98,7 +106,7 @@ namespace Aura.Core.Records
                 {
                     var book=service.active;
                     if(book==null||book.Header.Perspective!=owner||service.battleId.Length==0)throw new FileNotFoundException("No authorized battle record has arrived.");
-                    var cp=service.Capture(book,battle,decision:true);
+                    var cp=service.Capture(book,battle,decision:true,force:true);
                     if(cp==null)throw new FileNotFoundException("The public state has not reached the local battle yet.");
                     return service.Materialize(book,book.Header.Adventure,cp);
                 },true);
@@ -107,7 +115,7 @@ namespace Aura.Core.Records
                 =>Query<IReadOnlyList<RecordObservation>>(owner=>
                 {
                     if(string.IsNullOrWhiteSpace(battleId)||throughSequence<0)throw new ArgumentException("Invalid battle or record position.");
-                    var view=service.store.Resolve(owner,recordId);long end=Math.Min(throughSequence,view.Info.LastSequence);
+                    var view=ResolveRead(owner,recordId);long end=Math.Min(throughSequence,view.Info.LastSequence);
                     return Array.AsReadOnly(view.Book.Observations.Values.Where(o=>o.Player==owner&&o.BattleId==battleId&&o.AfterSequence<=end&&
                         o.Kind is RecordObservationKind.CompanionChange or RecordObservationKind.ShieldClaim or RecordObservationKind.CardSelection)
                         .OrderByDescending(o=>o.AfterSequence).ThenByDescending(o=>o.ObservedUtc,StringComparer.Ordinal).ToArray());
@@ -115,38 +123,42 @@ namespace Aura.Core.Records
             public Result<IReadOnlyList<RecordObservation>> GetLocalObservations(string recordId,long fromSequence,long throughSequence)=>Query<IReadOnlyList<RecordObservation>>(owner=>
             {
                 if(fromSequence<0||throughSequence<fromSequence)throw new ArgumentException("Invalid local observation interval.");
-                var view=service.store.Resolve(owner,recordId);long end=Math.Min(throughSequence,view.Info.LastSequence);
+                var view=ResolveRead(owner,recordId);long end=Math.Min(throughSequence,view.Info.LastSequence);
                 return Array.AsReadOnly(view.Book.Observations.Values.Where(o=>o.Player==owner&&o.AfterSequence>=fromSequence&&o.AfterSequence<=end)
                     .OrderBy(o=>o.AfterSequence).ThenBy(o=>o.ObservedUtc,StringComparer.Ordinal).ToArray());
             });
             public Result<RecordCheckpoint> GetCheckpoint(string recordId,long atOrBeforeSequence)=>Query(owner=>
             {
                 if(atOrBeforeSequence<1)throw new ArgumentException("A positive checkpoint position is required.");
-                var view=service.store.Resolve(owner,recordId);
+                var view=ResolveRead(owner,recordId);
                 var cp=view.Book.Checkpoints.Values.LastOrDefault(c=>c.Sequence<=atOrBeforeSequence&&c.Sequence<=view.Info.LastSequence);
                 if(cp==null)throw new FileNotFoundException("There is no checkpoint at or before this sequence.");
                 return service.Materialize(view.Book,recordId,cp);
             });
             public Result<RecordCoverage> GetCoverage(string recordId)=>Query(owner=>
-            {var view=service.store.Resolve(owner,recordId);return ContributionStatistics.Coverage(view.Book,view.Info.LastSequence);});
+            {var view=ResolveRead(owner,recordId);return ContributionStatistics.Coverage(view.Book,view.Info.LastSequence);});
             public Result<RecordResources> GetResources(string recordId,long sequence)=>Query(owner=>
             {
-                var view=service.store.Resolve(owner,recordId);
+                var view=ResolveRead(owner,recordId);
                 if(sequence<1||sequence>view.Info.LastSequence||!view.Book.Facts.TryGetValue(sequence,out var entry))throw new FileNotFoundException("The requested resource position has no accessible original fact.");
                 return view.Book.ReadResources(entry.Fact.Resources);
             });
             public Result<ContributionSummary> QueryContributions(string recordId,ContributionRange range,ContributionGroup group=ContributionGroup.Player)=>Query(owner=>
-            {var view=service.store.Resolve(owner,recordId);return ContributionStatistics.Query(view.Book,view.Info.LastSequence,range,group);});
+            {var view=ResolveRead(owner,recordId);return ContributionStatistics.Query(view.Book,view.Info.LastSequence,range,group);});
             public Result<IDisposable> SubscribeEvents(string recordId,long afterSequence,Action<RecordFact> listener)=>Query<IDisposable>(owner=>
             {
                 if(afterSequence<0||listener==null)throw new ArgumentException("A nonnegative cursor and callback are required.");
-                var view=service.store.Resolve(owner,recordId);
+                var view=ResolveRead(owner,recordId);
                 var observer=new Observer(service,access,view.Book.Header.Adventure,owner,afterSequence,view.Info.Sealed?view.Info.LastSequence:long.MaxValue,listener);
                 if(!view.Info.Sealed){service.observers.Add(observer);access.OnClose(observer.Dispose);}
                 foreach(var value in view.Book.Facts.Values.ToArray())observer.Deliver(value.Fact);
                 if(view.Info.Sealed)observer.Dispose();
                 return observer;
             });
+            private (RecordBook Book,RecordInfo Info) ResolveRead(string owner,string recordId)
+            {
+                return service.ResolveForRead(owner,recordId);
+            }
         }
         private RecordCheckpoint Materialize(RecordBook book,string id,ArchivedCheckpoint cp)
         {

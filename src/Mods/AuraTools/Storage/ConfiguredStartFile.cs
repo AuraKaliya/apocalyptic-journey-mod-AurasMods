@@ -38,8 +38,8 @@ internal sealed class StartProfile
 {
     [DataMember(Name="enabled")] public bool Enabled;
     [DataMember(Name="perRole")] public bool PerRole;
-    [DataMember(Name="career")] public string Career="";
-    [DataMember(Name="familiar")] public string Familiar="";
+
+
     [DataMember(Name="global")] public StartLoadout Global=new();
     [DataMember(Name="roles")] public List<StartLoadout> Roles=new();
     [DataMember(Name="labels")] public List<StartLabel> Labels=new();
@@ -49,8 +49,8 @@ internal sealed class StartProfile
     internal StartLabel? Label(StartSlot slot,string id)=>Labels.FirstOrDefault(item=>item.Kind==slot.ToString()&&item.Id==id);
     internal IEnumerable<(StartSlot Slot,string Id)> References()
     {
-        if(Career!=""&&Career!="?")yield return(StartSlot.Career,Career);
-        if(Familiar!=""&&Familiar!="?")yield return(StartSlot.Familiar,Familiar);
+
+
         foreach(var load in Roles.Prepend(Global))
         {
             if(load!=Global)yield return(StartSlot.Career,load.Role);
@@ -64,19 +64,21 @@ internal sealed class StartProfile
         if(role!=null)return role;
         role=new StartLoadout{Role=id,CardsMode="inherit",RelicsMode="inherit"};Roles.Add(role);return role;
     }
-    internal OrdinaryStartChoice Resolve(string role,bool equipment,bool randomCareer)
+    internal OrdinaryStartChoice Resolve(string role,Func<StartSlot,string,bool> available)
     {
         var local=PerRole?Roles.FirstOrDefault(r=>r.Role==role):null;
         List<string>? Items(bool deck)
         {
             var source=local==null||local.Mode(deck)=="inherit"?Global:local;
-            if(!equipment||source.Mode(deck)=="native")return null;
+            if(source.Mode(deck)=="native")return null;
             if(source.Mode(deck)=="empty")return new List<string>();
             if(source.Mode(deck)!="replace"||source.Items(deck).Count==0)
                 throw new InvalidOperationException("替换清单为空，请明确选择清空或沿用备战。");
-            return source.Items(deck);
+            var ids=source.Items(deck).Where(id=>available(deck?StartSlot.Deck:StartSlot.Relics,id)).ToList();
+            // Losing all references must never turn Replace into the explicit Empty command.
+            return ids.Count==0?null:ids;
         }
-        return new OrdinaryStartChoice(Career==""||Career=="?"&&!randomCareer?null:Career,Familiar==""?null:Familiar,Items(true),Items(false));
+        return new OrdinaryStartChoice(null,null,Items(true),Items(false));
     }
 }
 // One transaction protects the two snapshots. A draft write never advances AppliedRevision.
@@ -127,7 +129,7 @@ internal sealed class ConfiguredStartFile
         if(model==null||model.Global==null||model.Roles==null||model.Roles.Any(r=>r==null||string.IsNullOrWhiteSpace(r.Role))||
             model.Roles.Select(r=>r.Role).Distinct(StringComparer.Ordinal).Count()!=model.Roles.Count)
             throw new SerializationException("角色开局配置损坏，原件已保留。");
-        model.Labels??=new();model.Career??="";model.Familiar??="";
+        model.Labels??=new();
         if(model.Labels.Any(v=>v==null||v.Id==null||v.Name==null||v.Source==null||v.Pack==null))
             throw new SerializationException("开局条目来源记录无法读取。");
         foreach(var slot in model.Roles.Prepend(model.Global))

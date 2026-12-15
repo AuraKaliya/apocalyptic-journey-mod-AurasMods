@@ -106,12 +106,10 @@ namespace Aura.Core.Api.Inventory
         Result<Unit> OpenMapVault(ScopeRef adventure);
     }
 
-    /// <summary>Optional on IInventoryApi. After a native local bite, return the maximum
-    /// number of additional portions to eat in this rest, or zero to leave them untouched.
-    /// The provider's policy is rechecked before each slice. Shared stock has its own authority.</summary>
+    /// <summary>Maximum portions including the original bite, fixed at click time. Zero disables batching.</summary>
     public interface ILocalMealBatchApi
     {
-        Result<IDisposable> RegisterLocalMealBatch(Func<ScopeRef,int> remainingLimit);
+        Result<IDisposable> RegisterLocalMealBatch(Func<ScopeRef,int> portionLimit);
     }
 
     public interface IInventoryApi

@@ -10,7 +10,7 @@ using Aura.Core.Api.Presentation;
 
 namespace Aura.Core.Presentation
 {
-    internal sealed class RoomConsistencyPanel
+    internal sealed partial class RoomConsistencyPanel
     {
         private readonly IViewApi views;
         private readonly IScopeLifecycle scopes;
@@ -20,12 +20,13 @@ namespace Aura.Core.Presentation
         private bool resourceEvidence;
         private const int MemberColumns=4;
         private readonly IRoomConsistencyApi service;
-        private readonly ViewRegistration panel;
+        private ViewRegistration panel;
         private readonly IGuiFloatingApi floating;
         private readonly GuiRegistration tool;
         private ScopeRef? shown,jobRoom;
         private bool resources,confirm;
         private bool environment;
+        private readonly Func<bool>? nativeUi;
         private ConsistencyPlan? preview;
         private RoomPackageDetails? packages;
         private string? job;
@@ -38,13 +39,15 @@ namespace Aura.Core.Presentation
         private bool pollResources,pollPackages;
         private string resourceProgress="",packageProgress="";
 
-        internal RoomConsistencyPanel(IViewApi views,IRoomConsistencyApi service,IScopeLifecycle scopes)
+        internal RoomConsistencyPanel(IViewApi views,IRoomConsistencyApi service,IScopeLifecycle scopes,Aura.Core.Networking.Consistency.ConsistencyService? local=null,Aura.Core.Api.Settings.ISettingsApi? settings=null,Func<bool>? nativeUi=null)
         {
-            this.views=views;this.service=service;this.scopes=scopes;
+            this.views=views;this.service=service;this.scopes=scopes;this.nativeUi=nativeUi;
             panel=views.RegisterView(new ViewDefinition("RoomSync","1",ScopeKind.Lobby,
-                new MountSpec(ViewSurface.FloatingDetail,ViewRect.Fill)),Render,Click).Value;
+                new MountSpec(ViewSurface.FloatingDetail,ViewRect.Fill)),ctx=>!inline&&mode=="RoomComparison"?Render(ctx):new ViewComponent("Hidden",ComponentKind.Hidden),Click).Value;
             var gui=((IGuiSource)views).Gui;floating=(IGuiFloatingApi)gui;
+            var original=panel;
             var check=gui.Register(new GuiEntry("RoomSync","版本与资源检查",30,"settings","RoomSync",Close).WithWideDetail(),ctx=>{
+                panel=original;inline=false;mode="RoomComparison";
                 if(!scopes.HasLocalPlayer)return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"请选择本机玩家后再核对。");
                 if(!jobRoom.Equals(ctx.Scope)||!SamePlayer)
                 {
@@ -53,6 +56,7 @@ namespace Aura.Core.Presentation
                 shown=ctx.Scope;resources=confirm=false;selected.Clear();expandedKey=null;environment=false;return Compare(ctx.Scope);});
             if(!check.IsSuccess)throw new InvalidOperationException(check.Error.Message);
             tool=check.Value;
+            if(local!=null&&settings!=null)RegisterRoomTools(gui,local,settings);
         }
         private void Close(){shown=null;preview=null;packages=null;pollResources=pollPackages=false;selected.Clear();confirm=false;expandedKey=null;environment=resourceEvidence=false;memberPage=0;seats.Clear();views.Refresh(panel);}
         internal void Tick()
@@ -60,7 +64,7 @@ namespace Aura.Core.Presentation
             if(jobPlayer.HasValue&&!SamePlayer)
             {
                 jobPlayer=null;jobRoom=null;job=packageJob=null;
-                if(shown.HasValue&&!floating.CloseDetail(tool,shown.Value).IsSuccess)Close();
+                if(shown.HasValue&&(inline||!floating.CloseDetail(mode=="LobbyStatus"?statusRoute!:tool,shown.Value).IsSuccess))Close();
                 return;
             }
             if(!shown.HasValue || (!pollResources && !pollPackages) || System.Diagnostics.Stopwatch.GetTimestamp()<nextPoll)return;
@@ -100,8 +104,8 @@ namespace Aura.Core.Presentation
             preview=plan.IsSuccess?plan.Value:null;
             packages=preview==null?null:new RoomPackageDetails(preview);
             seats.Clear();
-            var window=Witch.UI.UIManager.Instance?.GetUI<Witch.UI.Window.GameEntryUI>("GameEntryUI");
-            if(preview!=null&&window!=null&&window.isActiveAndEnabled)
+            var window=nativeUi?.Invoke()==true?Witch.UI.UIManager.Instance?.GetUI<Witch.UI.Window.GameEntryUI>("GameEntryUI"):null;
+            if(preview!=null&&window is not null&&window!=null&&window.isActiveAndEnabled)
                 for(int i=1;i<=4;i++)
                 {
                     var seat=window.transform.Find("Content/"+i+"P");
@@ -121,6 +125,7 @@ namespace Aura.Core.Presentation
         private ViewComponent Render(ViewContext ctx)
         {
             if(!shown.Equals(ctx.Scope)||!SamePlayer)return new ViewComponent("Room",ComponentKind.Hidden);
+            if(mode!="RoomComparison")return RenderTools();
             PackageSyncJob? currentPackageJob=null;
             string? packageJobError=null;
             if(!resources && packageJob!=null)
@@ -304,7 +309,7 @@ namespace Aura.Core.Presentation
             {
                 ResourceUse.CardArtwork=>"卡面",ResourceUse.CardFrame=>"卡框",ResourceUse.CardSound=>"卡牌音效",
                 ResourceUse.CardMaterial=>"卡牌材质",ResourceUse.BattleMusic=>"战斗音乐",ResourceUse.Voice=>"语音",
-                ResourceUse.SkillScene or ResourceUse.CardScene or ResourceUse.MealScene or ResourceUse.EventScene=>"演出",
+                ResourceUse.SkillScene or ResourceUse.CardScene or ResourceUse.MealScene or ResourceUse.LowHealthScene or ResourceUse.RouteStory=>"演出",
                 ResourceUse.ModeCover or ResourceUse.ModeHighlight=>"模式封面",ResourceUse.BattlefieldBackdrop=>"战场背景",
                 ResourceUse.MapNodeArtwork=>"地图图片",ResourceUse.Avatar or ResourceUse.SpiritAvatar or ResourceUse.FamiliarAvatar=>"头像",
                 ResourceUse.BlessingIcon or ResourceUse.BuffIcon or ResourceUse.EnemyDictionaryIcon or ResourceUse.GuiEntryIcon or ResourceUse.ChoiceIcon=>"图标",
@@ -320,7 +325,13 @@ namespace Aura.Core.Presentation
         private Result<Unit> Click(ViewContext ctx,ViewAction action)
         {
             if(!shown.Equals(ctx.Scope)||!SamePlayer)return Result<Unit>.Failure(CoreErrorCode.ScopeClosed,"房间已改变。");
-            if(action.Key=="Close")return floating.CloseDetail(tool,ctx.Scope);
+            if(action.Key=="Close")
+            {
+                if(!inline)return floating.CloseDetail(mode=="LobbyStatus"?statusRoute!:tool,ctx.Scope);
+                ((IGuiSettingsDirectory)((IGuiSource)views).Gui).ReturnFromTool();
+                return Result<Unit>.Success(Unit.Value);
+            }
+            if(mode!="RoomComparison")return ToolInput(ctx.Scope,action.Key);
             if(action.Key=="Packages"||action.Key=="Resources"){resources=action.Key=="Resources";confirm=false;if(preview!=null)status="";return views.Refresh(panel);}
             if(action.Key=="Recheck")
             {

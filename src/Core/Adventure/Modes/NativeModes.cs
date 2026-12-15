@@ -83,6 +83,9 @@ namespace Aura.Core.Adventure.Modes
             ModHookRegistry.AddBefore("GameServer.ReceiveRoleTable",ServerCollect);
             ModHookRegistry.AddBefore("GameEntryUI.NormalGame",BeforeLocalOpening);
             ModHookRegistry.AddAfter("GameEntryUI.NormalGame",AfterLocalOpening);
+            ModHookRegistry.AddAfter("GameEntryUI.OpenWindow",c=>Call(h=>h.InstallRandomOptions(c.Target as GameEntryUI)));
+            ModHookRegistry.AddAfter("GameEntryUI.ShowCareer",c=>Call(h=>h.InstallRandomOptions(c.Target as GameEntryUI)));
+            ModHookRegistry.AddAfter("GameEntryUI.ShowDetail",c=>Call(h=>h.SpecificChoice(c)));
             AttachOpeningGates();
             ModHookRegistry.AddAfter("MapManager.MapUIStart",AdventureSeen);
             ModHookRegistry.AddAfter("ModeChoiceUI.DataUpdate",Buttons);
@@ -91,7 +94,7 @@ namespace Aura.Core.Adventure.Modes
             ModHookRegistry.AddAfter("GameEntryUI.Init",LobbyChoices);
             ModHookRegistry.AddAfter("GameEntryUI.UpdateLobby",LobbyChoices);
         }
-        internal void Detach(){CloseModePrompt(promptOwner);cards.Dispose();if(ReferenceEquals(current,this))current=null;ReleaseSelection();patches.UnpatchAll(PatchId);
+        internal void Detach(){ClearRandomTiles();CloseModePrompt(promptOwner);cards.Dispose();if(ReferenceEquals(current,this))current=null;ReleaseSelection();patches.UnpatchAll(PatchId);
             foreach(var pair in serializing)pair.Key.modeType=pair.Value;serializing.Clear();}
         private static void Call(Action<NativeModes> f){var n=current;if(n==null)return;try{f(n);}catch(Exception e){Diag.For(n.World.Log, "mode.native-rejected")?.Write(("reason", e.GetBaseException()));}}
         internal static string? Attr(SaveInfo? save)=>save==null?null:Identify(save).CustomMode;
@@ -268,6 +271,8 @@ namespace Aura.Core.Adventure.Modes
                     .Select(member=>new OwnerRef(OwnerKind.Player,member.Id)).ToArray();
                 if(owners.Length==0)return true;
                 foreach(var owner in owners)if(!h.OrdinaryLaunchApproved(owner.Id))return h.RejectLaunch("原玩家需对最新开局选择重新准备。");
+                foreach(var owner in owners)
+                    if(!h.World.RevealAtDeparture(owner.Id,out var failure))return h.RejectLaunch(failure);
                 var accepted=h.World.AuthorizeStart(owners);
                 if(!accepted.IsSuccess)return h.RejectLaunch(accepted.Error.Message);
                 h.collectingForLaunch=true;return true;
@@ -321,11 +326,13 @@ namespace Aura.Core.Adventure.Modes
         });
         private static void AfterLocalOpening(ModHookContext c)=>Call(h=>
         {
-            var saved=h.nativeOpening;h.nativeOpening=null;if(saved==null||!ReferenceEquals(saved.Role,RoleTable.Instance))return;
+            var saved=h.nativeOpening;h.nativeOpening=null;
+            if(saved==null){h.ApplyLoadout(RoleTable.Instance);return;}
+            if(!ReferenceEquals(saved.Role,RoleTable.Instance))return;
             // NormalGame appends cards for each chosen stat after the authoritative role arrives. Keep every other native effect.
             RestoreCollection(saved.Role.cardList,saved.Deck);
             RestoreCollection(saved.Role.relicList,saved.Relics);
-            if(saved.Personal)CompletePersonalGrants(saved.Role);
+            if(saved.Personal){CompletePersonalGrants(saved.Role);h.ApplyLoadout(saved.Role);}
             Diag.For(h.World.Log, "mode.local-opening-confirmed")?.Write(
                 ("player", saved.Role.Id), ("cards", saved.Role.cardList.Count), ("relics", saved.Role.relicList.Count));
         });

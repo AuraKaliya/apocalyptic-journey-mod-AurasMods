@@ -82,14 +82,13 @@ internal sealed partial class NativeModes
 internal sealed partial class AdventureModeService
 {
     internal ScopeRef? ConfigurationLobby=>LiveScope(ScopeKind.Lobby);
-    internal bool OrdinaryPreparationActive()=>openingProfiles.Count!=0&&ConfigurationLobby is {} room&&OrdinaryLobby(room)&&
+    internal bool OrdinaryPreparationActive()=> (openingProfiles.Count!=0||randomOption!=null)&&ConfigurationLobby is {} room&&OrdinaryLobby(room)&&
         !ordinaryRoleRestored&&replicaWorld!=false;
     private void TickConfiguredReady(){CheckChangedProfiles();native?.ContinueConfiguredReady();}
     internal Result<bool> ConfigureReadyNow(ScopeRef room,RoleTable role)
     {
         if(ordinaryPending.HasValue&&!OrdinaryReady(out var reason))
             return ordinaryPending.HasValue?Result<bool>.Success(false):Result<bool>.Failure(CoreErrorCode.Conflict,reason);
-        string career=role.Career?.data?["Id"]??GameEntryUI.career?.data?["Id"]??"";
-        return SubmitConfigured(room,career);
+        return SubmitConfigured(room);
     }
 }

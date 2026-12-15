@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "productId": "AuraTools",
-  "productVersion": "0.1.162",
+  "productVersion": "0.1.164",
   "requiredApi": {
-    "minInclusive": "0.1.162",
+    "minInclusive": "0.1.164",
     "maxExclusive": "0.2.0"
   },
   "modules": [
@@ -813,6 +813,50 @@
     {
       "source": "src/resource/AuraTools/Resources/Media/Cards/Effects/stardust/noise.png",
       "target": "Resources/Media/Cards/Effects/stardust/noise.png"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Encoder/win-x64/avcodec-63.dll",
+      "target": "Resources/Encoder/win-x64/avcodec-63.dll"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Encoder/win-x64/avfilter-12.dll",
+      "target": "Resources/Encoder/win-x64/avfilter-12.dll"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Encoder/win-x64/avformat-63.dll",
+      "target": "Resources/Encoder/win-x64/avformat-63.dll"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Encoder/win-x64/avutil-61.dll",
+      "target": "Resources/Encoder/win-x64/avutil-61.dll"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Encoder/win-x64/ffmpeg.exe",
+      "target": "Resources/Encoder/win-x64/ffmpeg.exe"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Encoder/win-x64/ffprobe.exe",
+      "target": "Resources/Encoder/win-x64/ffprobe.exe"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Encoder/win-x64/LICENSE.txt",
+      "target": "Resources/Encoder/win-x64/LICENSE.txt"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Encoder/win-x64/manifest.json",
+      "target": "Resources/Encoder/win-x64/manifest.json"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Encoder/win-x64/NOTICE.md",
+      "target": "Resources/Encoder/win-x64/NOTICE.md"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Encoder/win-x64/swresample-7.dll",
+      "target": "Resources/Encoder/win-x64/swresample-7.dll"
+    },
+    {
+      "source": "src/resource/AuraTools/Resources/Encoder/win-x64/swscale-10.dll",
+      "target": "Resources/Encoder/win-x64/swscale-10.dll"
     }
   ]
 }

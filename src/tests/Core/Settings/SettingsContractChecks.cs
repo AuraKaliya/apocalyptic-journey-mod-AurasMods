@@ -184,6 +184,7 @@ namespace Aura.Content.Tests
                 Assert(Ok(f.UI.GetEffectiveSetting("Artist/Skin",f.Scopes.Root)).PlayerJson==null,"Cleared preference reappeared after restarting.");
             }
             SettingsPanelContractChecks.Run(Path.Combine(root,"production-panel"));
+            LayeredConfigContractChecks.Run(Path.Combine(root,"layered-config"));
             Console.WriteLine("Settings verified durable local overrides, fallback, preview binding, mixed presets, old source ownership and lifecycle.");
         }
         private sealed class AccessLease : IDisposable

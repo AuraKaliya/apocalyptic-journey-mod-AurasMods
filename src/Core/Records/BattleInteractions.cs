@@ -41,7 +41,7 @@ internal sealed partial class AdventureRecordService
     private readonly Dictionary<string,(ScopeRef Scope,string Label,string Image,long Due)> visiblePickups=new(StringComparer.Ordinal);
     private void ObserveInteraction(ScopeRef scope,RecordObservation value,bool ending=false)
     {
-        if(closed||!core.HasLocalPlayer||(!scopes.IsLive(scope)&&!(ending&&battle.Equals(scope))))return;
+        if(closed||!captureEnabled||!Detailed||temporaryCapture||!core.HasLocalPlayer||(!scopes.IsLive(scope)&&!(ending&&battle.Equals(scope))))return;
         value.Player=core.LocalPlayer.Id;
         value.ObservedUtc=RecordJson.Stamp();
         value.PresentationMilliseconds=checked(originMilliseconds+Math.Max(0,clock.ElapsedMilliseconds-originTick));
@@ -111,7 +111,7 @@ internal sealed partial class AdventureRecordService
             visiblePickups.Remove(key);
         }
         else if(scopes.IsLive(scope))visiblePickups[key]=(scope,label,image,due);
-        if(!battle.Equals(scope)||!Detailed)return;
+        if(!battle.Equals(scope)||!PrivateComplete)return;
         ObserveMotion(session=>WritePickup(session,key,label,image,due));
     }
     private void RestorePickups(PresentationSession session)

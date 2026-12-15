@@ -211,6 +211,7 @@ namespace Aura.Core.Hosting.Modules
                 if (type.Assembly != assembly || !type.IsVisible || type.IsAbstract || !typeof(ICoreModule).IsAssignableFrom(type))
                     throw new InvalidDataException("Expected a public, concrete ICoreModule: " + module.EntryType);
                 instance = (ICoreModule)Activator.CreateInstance(type)!;
+                using var configBatch=services!.Settings.BatchConfiguration();
                 var result = instance.Activate(session);
                 if (result == null) throw new InvalidDataException("Module returned no activation result.");
                 if (!result.IsSuccess) throw new InvalidOperationException(result.Error.Code + " " + result.Error.Message);

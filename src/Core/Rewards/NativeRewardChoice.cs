@@ -118,8 +118,9 @@ namespace Aura.Core.Rewards
                 return;
             }
             AttachCandidateClicks(active,slots);
+            if(VictoryMode==null)world.OfferReroll(Ledger,active);
             world.ChoiceBound(Ledger,active,slots.Select(c => c.Id).ToArray());
-            if (active.Refreshes > 0) ShowRefresh(source,active);
+            if (!active.ToolOffer && active.Refreshes > 0) ShowRefresh(source,active);
         }
         private static bool FrozenSlotsAvailable(RewardRow row,IEnumerable<Candidate> slots)
         {
@@ -266,7 +267,7 @@ namespace Aura.Core.Rewards
             catch (Exception e)
             {
                 foreach (var view in staged) if (view != null) { view.SetActive(false); Object.Destroy(view); }
-                Notice("刷新失败，本次次数已消耗。");
+                Notice(row.ToolOffer?"刷新失败，已保留原候选和刷新次数。":"刷新失败，本次次数已消耗。");
                 return Result<string[]>.Failure(CoreErrorCode.InvalidInput,e.GetBaseException().Message);
             }
             finally { refreshPool = null; RefreshLabel(row); }

@@ -46,7 +46,7 @@ namespace Aura.Core.Networking.Consistency
                     package=new RoomPackage(package.Id,package.Name,package.Author,package.WorkshopId,package.Enabled,package.Version,package.BundledCore,
                         package.ReleaseDigest,package.Evidence,true,old.Version,old.Digest);
             }
-            installed[directory]=package;
+            installed[directory]=WithSelection(directory,package);
         }
         internal static RoomPackage HostTarget(RoomPackage p)=>!p.RequiresRestart?p:new RoomPackage(p.Id,p.Name,p.Author,p.WorkshopId,p.Enabled,
             p.RunningProductVersion,"",p.RunningReleaseDigest,p.RunningReleaseDigest.Length==0?"unverified":"release-v1");

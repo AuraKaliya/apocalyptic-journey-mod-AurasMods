@@ -1,3 +1,4 @@
+using Cysharp.Threading.Tasks;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -7,6 +8,7 @@ using Aura.Core.Api.Operations;
 using Data.Save;
 using UnityEngine;
 using Witch;
+using HarmonyLib;
 using Witch.Core;
 using Witch.UI;
 using Witch.UI.Window;
@@ -24,13 +26,24 @@ namespace Aura.Core.Inventory
         private readonly FieldInfo incomingRelics = VaultList("InRelicList"), outgoingRelics = VaultList("OutRelicList");
 
         private Func<FoodItem,bool>? localBite;
+        private Func<bool>? hasMealPolicy;
         private Action<string>? log;
-        internal static NativeInventoryHost Attach(Func<FoodItem,bool> localBite,Action<string> log)
+        internal static NativeInventoryHost Attach(Func<FoodItem,bool> localBite,Func<bool> hasMealPolicy,Action<string> log)
         {
-            var host = new NativeInventoryHost { localBite=localBite,log=log };
-            ModHookRegistry.AddAfter("FoodItem.EatFood", OnEaten);
+            var host = new NativeInventoryHost { localBite=localBite,hasMealPolicy=hasMealPolicy,log=log };
             ModHookRegistry.AddAfter("DataConfig.ReSetVars", OnIdentityReset);
             host.AttachMapVault();
+            host.mealAudio=new Harmony(MealAudioPatch);
+            // A Rougamo after-hook cannot start another EatFood without suppressing observers.
+            host.mealAudio.Patch(AccessTools.Method(typeof(FoodItem),nameof(FoodItem.EatFood)),
+                prefix:new HarmonyMethod(typeof(NativeInventoryHost),nameof(BeginBite)),
+                postfix:new HarmonyMethod(typeof(NativeInventoryHost),nameof(OnEaten)){priority=Priority.First},
+                finalizer:new HarmonyMethod(typeof(NativeInventoryHost),nameof(EndBite)));
+            host.mealAudio.Patch(AccessTools.Method(typeof(UIManager),nameof(UIManager.ShowPopUpText),
+                new[]{typeof(string),typeof(string),typeof(Vector2)}),
+                prefix:new HarmonyMethod(typeof(NativeInventoryHost),nameof(CollectHealing)));
+            host.mealAudio.Patch(AccessTools.Method(typeof(AudioManager),nameof(AudioManager.PlayEffect),new[]{typeof(string)}),
+                prefix:new HarmonyMethod(typeof(NativeInventoryHost),nameof(AllowEffect)));
             active = host;
             return host;
         }
@@ -40,6 +53,7 @@ namespace Aura.Core.Inventory
             localBite=null;
             if(!ReferenceEquals(active,this))return;
             Hosting.FrameWork.Cancel(MapVaultPatchId);
+            mealAudio?.UnpatchAll(MealAudioPatch);mealAudio=null;
             active=null;vaultPatches?.UnpatchAll(MapVaultPatchId);vaultPatches=null;
         }
         private static FieldInfo VaultList(string name) => typeof(SafeBoxUI).GetField(name, BindingFlags.NonPublic | BindingFlags.Static)
@@ -50,13 +64,39 @@ namespace Aura.Core.Inventory
             var ui = UIManager.Instance?.GetUI<SafeBoxUI>("SafeBoxUI");
             return ui != null && ui.isActiveAndEnabled ? ui : null;
         }
-        private static void OnEaten(ModHookContext context)
+        private sealed class MealFeedback
         {
-            if (active is {} host && context.Target is FoodItem item && item != null && item.dataConfig != null)
-            {
-                bool deferred=!InventoryService.Dining.HasValue&&host.localBite?.Invoke(item)==true;
-                host.MarkEaten(item,deferred);
-            }
+            internal int Healing;
+            internal Vector2 Position;
+            internal UIManager? Screen;
+        }
+        [ThreadStatic] private static MealFeedback? feedback;
+        private static void BeginBite(FoodItem __instance,out MealFeedback? __state)
+        {
+            __state=null;
+            if(feedback!=null||InventoryService.Dining.HasValue||active?.hasMealPolicy?.Invoke()!=true)return;
+            var rest=GameApp.Instance?.breakObj;
+            if(rest!=null&&rest.activeInHierarchy&&__instance!=null&&__instance.transform.IsChildOf(rest.transform))
+                __state=feedback=new MealFeedback();
+        }
+        private static bool CollectHealing(UIManager __instance,string __0,string __1,Vector2 __2)
+        {
+            if(feedback is not {} batch||__0!="HealDamageText"||!int.TryParse(__1,out int amount)||amount<=0)return true;
+            batch.Screen=__instance;batch.Healing+=amount;batch.Position=__2;
+            return false;
+        }
+        private static void OnEaten(FoodItem __instance)
+        {
+            if(active is not {} host||__instance==null||__instance.dataConfig==null)return;
+            bool deferred=!InventoryService.Dining.HasValue&&host.localBite?.Invoke(__instance)==true;
+            host.MarkEaten(__instance,deferred);
+        }
+        private static void EndBite(MealFeedback? __state)
+        {
+            if(__state==null||!ReferenceEquals(__state,feedback))return;
+            feedback=null;
+            if(__state.Screen!=null&&__state.Healing>0)
+                __state.Screen.ShowPopUpText("HealDamageText",__state.Healing.ToString(),__state.Position).Forget();
         }
         private static void OnIdentityReset(ModHookContext context)
         {
@@ -69,15 +109,22 @@ namespace Aura.Core.Inventory
             if (foodFrame == Time.frameCount) return;
             foodFrame = Time.frameCount; eatenThisFrame.Clear();
         }
-        internal static void Consume(FoodItem food)
+        private const string MealAudioPatch="Aura.Core.Inventory.Meal";
+        private Harmony? mealAudio;
+        [ThreadStatic] private static bool suppressBite;
+        private static bool AllowEffect(string __0)=>!suppressBite||__0!="Sounds/NewSounds/7月/点击吃食物声(回血)";
+        internal static void Consume(FoodItem food,bool quiet=false)
         {
             // Destroy is deferred until end of frame. Stop a second event reaching
             // the food during that window, including a click queued before this slice.
             var button=food.button;
             bool clickable=button!=null&&button.interactable;
             if(clickable)button!.interactable=false;
+            bool prior=suppressBite;
+            suppressBite=quiet||InventoryService.ContinuingMeal;
             try { food.EatFood(); }
             catch { if(clickable&&button!=null)button.interactable=true;throw; }
+            finally { suppressBite=prior; }
         }
         private void MarkEaten(FoodItem food,bool deferred=false)
         {

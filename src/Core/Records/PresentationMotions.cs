@@ -14,7 +14,7 @@ internal sealed partial class AdventureRecordService
     private void ObserveMotion(Action<PresentationSession> observe)
     {
         var state=presentation;
-        if(state==null||!Current(state)||!Ready(state.Fight)||!ReferenceEquals(state.Fight,FightManager.Instance))return;
+        if(state==null||!Current(state)||!PresentationReady(state.Fight)||!ReferenceEquals(state.Fight,FightManager.Instance))return;
         ObserveSafe(()=>observe(state));
     }
     internal void CardMotion(CardItem item,string kind)=>ObserveMotion(s=>s.Card(item,kind,Ticks));

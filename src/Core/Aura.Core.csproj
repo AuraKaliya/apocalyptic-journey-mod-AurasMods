@@ -11,6 +11,7 @@
     <Reference Include="Newtonsoft.Json" HintPath="$(GameManagedDir)/Newtonsoft.Json.dll" Private="false" />
     <Reference Include="System.Reflection.Metadata" HintPath="$(GameManagedDir)/System.Reflection.Metadata.dll" Private="false" />
     <Reference Include="System.Collections.Immutable" HintPath="$(GameManagedDir)/System.Collections.Immutable.dll" Private="false" />
+    <Reference Include="UniTask" HintPath="$(GameManagedDir)/UniTask.dll" Private="false" />
     <Reference Include="Witch" HintPath="$(GameManagedDir)/Witch.dll" Private="false" />
     <Reference Include="Witch.Core" HintPath="$(GameManagedDir)/Witch.Core.dll" Private="false" />
     <Reference Include="Live2D.Cubism" HintPath="$(GameManagedDir)/Live2D.Cubism.dll" Private="false" />

@@ -285,6 +285,7 @@ internal static class WorkshopChecks
     {
         var draft = Take(context.Api.OpenDraft(WorkKind.PixelEmoji, "hello", true));
         var art = draft.Content.Art!;
+        Check(art.Width==24&&art.Height==24&&art.Frames.Count==1,"新建表情从单帧 24×24 透明画布开始");
         art.Frames[0].Rgba[3] = 255;
         art.Frames.Add(new PixelFrame { DurationMs = 300, Rgba = new byte[art.Width * art.Height * 4] });
         var saved = Take(context.Api.SaveDraft(draft));

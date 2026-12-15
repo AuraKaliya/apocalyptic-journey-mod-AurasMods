@@ -154,7 +154,7 @@ namespace Aura.Economy.Tests
             Fixture New() => new Fixture(Path.Combine(root,"rewards-" + ++i));
             foreach (bool reverse in new[]{false,true}) Edits(New(),reverse);
             foreach (bool weight in new[]{false,true}) foreach (bool append in new[]{false,true}) DrawMatrix(New(),weight,append);
-            ChoiceLifecycle(New()); Recovery(New()); Sources(New()); Competing(New());
+            PersonalRefresh(New()); ChoiceLifecycle(New()); Recovery(New()); Sources(New()); Competing(New());
             foreach (bool reverse in new[]{false,true}) foreach(string failure in new[]{"missing","cannotBind","throws","malformed"})
                 IndependentRejection(New(),reverse,failure);
             PreviousWeights(New());
@@ -239,6 +239,21 @@ namespace Aura.Economy.Tests
                 (weight ? row.Candidates.All(id => id == "two") : row.Candidates.Distinct().Count() == 3),"only authorized weights affect this draw");
             Assert(f.Surface.Native[1].Weight == 5,"global rows untouched");
         }
+        private static void PersonalRefresh(Fixture f)
+        {
+            using var policy=Take(((IRewardRefreshPolicy)f.ApiA).RegisterRefreshLimit(_=>1));
+            f.Open(RewardOrigin.Event);var other=f.Native("other",RewardEntryKind.CardChoice);
+            f.Service.OfferReroll(f.Ledger,other);
+            Assert(!other.ToolOffer,"special card rewards are not ordinary rerolls");
+            f.Open();var row=f.Native("normal",RewardEntryKind.CardChoice);
+            f.Service.EntriesReady(f.Ledger);f.Claim(row,"choose");f.Service.OfferReroll(f.Ledger,row);
+            Assert(row.ToolOffer&&row.Snapshot(null).ToolOffer&&!other.Snapshot(null).ToolOffer&&row.Refreshes==1,"an enabled ordinary offer starts with its own allowance");
+            var before=row.Candidates.ToArray();f.Surface.Empty=true;f.Refresh(row,"failure");
+            Assert(row.Refreshes==1&&row.Candidates.SequenceEqual(before),"a failed tool refresh keeps the old offer and allowance");
+            f.Surface.Empty=false;f.Refresh(row,"success");f.Service.OfferReroll(f.Ledger,row);
+            Assert(row.Refreshes==0,"rebinding never replenishes an offer");
+        }
+
         private static void ChoiceLifecycle(Fixture f)
         {
             f.Open(); f.Native("coin",RewardEntryKind.Money,3);

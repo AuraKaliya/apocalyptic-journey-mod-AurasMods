@@ -88,6 +88,29 @@ namespace Aura.Core.Content.Catalog
             }
             throw new FileNotFoundException("缺少与当前 Core 匹配的共享界面资源",path);
         }
+        internal string ReplayEncoder()
+        {
+            const string folder="Resources/Encoder/win-x64/";
+            if(!packages.TryGetValue("AuraTools",out var package))
+                throw new FileNotFoundException("当前未安装视频导出组件。");
+            // Only the shipped executable and matching shared libraries may be started.
+            void Verify(string name,string digest)
+            {
+                if(!package.Files.TryGetValue(folder+name,out var file)||file.Role!="resource"||
+                   !string.Equals(file.Digest,digest,StringComparison.OrdinalIgnoreCase))
+                    throw new IOException("回放编码组件不完整，请检查妙妙工具安装。");
+                file.ReadVerified();
+            }
+            Verify("avcodec-63.dll","07fff4c7644cb1eddb4b5a3aaad888d68f9651ebbd50ed13cd69adaf1330bb2a");
+            Verify("avfilter-12.dll","91cda04dc01327b1221fe1c047efdfa74e045dcaddc4ad86b25ba7293bb1a43f");
+            Verify("avformat-63.dll","c0fba5110f10529ff07fb107960acc3b43ca315ebb93eb49972b02d1f737d152");
+            Verify("avutil-61.dll","8ae8f4c8c5975a3d9b3423ca0492268ea4df3be2be5649e2abeb49e7c401aadc");
+            Verify("ffmpeg.exe","ce91fcd107e3bf234dd7c895bbe1ae4b275a077299d6cb4b5219f434bb4051a5");
+            Verify("ffprobe.exe","0c9a3fa0b5b893d3a6de087b7bd3e738523462e1c3af3571f4e79e6aa2aa6358");
+            Verify("swresample-7.dll","1730e8a5b54b33ce0205bbb9c8588ec81e89b6dce44bc305178e957dcdafdef2");
+            Verify("swscale-10.dll","2c6cac81912ed847eb52c73a3d329292b7ab3f3a50eb30e6f41d34bf2b29255b");
+            return package.Files[folder+"ffmpeg.exe"].FullPath;
+        }
         internal byte[] ReadArchiveAsset(string provider,string name)
         {
             string path="Resources/GUI/"+name;

@@ -24,22 +24,21 @@ public sealed class WunaPortrait : ICoreModule
     internal const string Model = Root + "Wuna.model3.json";
     internal const string ModelHash = "76fb12656bf2441e557f7fd3e12e43e8ca23e69bc045f47da1d1ef5f5cc06fec";
     internal const string Moc = Root + "Wuna.moc3";
-    internal const string MocHash = "c4bfe4adb1d3a3e02ff0ff5bce3475e657936e3c0090cc928d6db5859c407159";
+    internal const string MocHash = "9e68793b0f4d53138ca993b6eeb41bb4065e3495bb83b858c918977328053581";
     internal const string Atlas = Root + "Textures/Texture00.png";
-    internal const string AtlasHash = "1b9ea09e386020b22685330f71c8aa5e83e259a984c09a89bd0f8254e349bb42";
+    internal const string AtlasHash = "ccc3b3c5518582122a772bff1e2c7c97ea3a224a0dc62c06abd4b7af86078457";
     internal const string SecondAtlas = Root + "Textures/Texture01.png";
-    internal const string SecondAtlasHash = "1e8161ac9570f128da404f5db585107ac498d8da2c5853dcbd38461afbbfb6f6";
+    internal const string SecondAtlasHash = "75b53302af265a56063971e182937c90b675ccc0a9c1370b44d07adbf8dec6cf";
     internal const string Info = Root + "Wuna.cdi3.json";
-    internal const string InfoHash = "a2e4fe6f10290845720fc99327dd79c59084c428ed217fe5245d15dc6baa8961";
+    internal const string InfoHash = "cffed94b20574ccac22341c588d83750edf14847e22c28e9a34186f5596190f4";
     internal const string Idle = Root + "Motions/FloatIdle.motion3.json";
-    internal const string IdleHash = "5016436bc1592fd54b7494bb75733a5225ad7b5244476ab133fe63e8791acb9e";
+    internal const string IdleHash = "5e32ff47ed501a9959c7e4f169e052dfc5a70764a1e4a902e7bddce2789e9f4d";
     internal const string Poster = Root + "Poster.png";
-    internal const string PosterHash = "62a010112fc9dc1bfb395fc67d9af5ee198b3ed16e0234342e183f65140544c6";
+    internal const string PosterHash = "8737c6a02edbfd791e6c88228cfa4e2498bdaa4e13e2c30b40e8e74c410f8eee";
     internal const string Layout = Root + "Layouts/GameEntry.json";
     internal const string LayoutHash = "557f8d2b3ce82e802364bbdbb02c16a6aae4547bc958bdfb859dd44441b5d6a4";
-    private static readonly Version ModelVersion = new(1, 1, 0);
-    // The poster is now an image release. Its prior Other declaration cannot share the same immutable version.
-    private static readonly Version PosterVersion = new(1, 1, 1);
+    private static readonly Version ModelVersion = new(1, 2, 0);
+    private static readonly Version PosterVersion = new(1, 2, 0);
     private static readonly Version LayoutVersion = new(1, 1, 0);
 
     public Result<Unit> Activate(ICoreSession session)
@@ -84,7 +83,7 @@ public sealed class WunaPortrait : ICoreModule
 
 internal sealed class WunaPortraitInteraction : IPortraitGaze
 {
-    // P05 EyeWhiteL/R follow the face independently of the gaze applied to the irises.
+    // P06 EyeWhiteL/R follow the face independently of the gaze applied to the irises.
     public string LeftEyeDrawable => "ArtMeshLayer41";
     public string RightEyeDrawable => "ArtMeshLayer45";
     private float x, y, attention;

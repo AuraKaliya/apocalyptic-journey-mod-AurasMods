@@ -139,6 +139,7 @@ namespace Aura.Content.Tests
             Error(ca.Read(a1),CoreErrorCode.ScopeClosed);
             Check(!ca.HasPendingInput&&statuses.SequenceEqual(new[]{ChoiceStatus.Active,ChoiceStatus.Suspended,ChoiceStatus.Active,ChoiceStatus.Submitted}),"Focus or old observer leaked.");
             a.Close();b.Close();world.Close();
+            MediaRestorationChecks.Run(root);
         }
     }
 }

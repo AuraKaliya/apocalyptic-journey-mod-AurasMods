@@ -23,7 +23,7 @@ internal sealed partial class SettingsPanel
         const string prefix="Core/Media.";
         slot=default;
         return key.StartsWith(prefix,StringComparison.Ordinal)&&Enum.TryParse(key.Substring(prefix.Length),out slot)&&
-            Enum.IsDefined(typeof(PresentationSlot),slot);
+            Enum.IsDefined(typeof(PresentationSlot),slot)&&slot!=PresentationSlot.RouteStory;
     }
 
     internal MediaPanel? MediaEditor;

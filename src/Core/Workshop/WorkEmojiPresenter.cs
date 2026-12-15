@@ -9,6 +9,8 @@ using Witch.Core;
 using HarmonyLib;
 using System.Runtime.CompilerServices;
 using Witch.UI;
+using Witch.UI.Window;
+using UnityEngine.UI;
 
 namespace Aura.Core.Workshop
 {
@@ -31,6 +33,51 @@ namespace Aura.Core.Workshop
         private readonly Func<bool> allowed;
         private readonly Func<PublishedResourceRef, PixelArt?> load;
         private static WorkEmojiPresenter? current;
+        internal Func<IEnumerable<PublishedResourceRef>>? Favorites;
+        internal Action<PublishedResourceRef>? Send;
+        private readonly List<(Transform Node,GifAsset Image)> added=new();
+
+        private EmojiPanelUI? panel;
+        private bool tilesShown;
+        private void ReleaseTiles(bool all)
+        {
+            for(int i=added.Count-1;i>=0;i--)
+            {
+                var (node,image)=added[i];
+                if(!all&&node!=null)continue;
+                if(node!=null){node.gameObject.SetActive(false);UnityEngine.Object.Destroy(node.gameObject);}
+                Release(image);added.RemoveAt(i);
+            }
+        }
+
+        private static void AppendFavorites(EmojiPanelUI __instance)
+        {
+            var owner=current;
+            if(owner==null||__instance.EmojiPrefab==null)return;
+            owner.panel=__instance;
+            owner.ReleaseTiles(true);
+            owner.tilesShown=__instance.isActiveAndEnabled&&__instance.EmojiPrefab.parent.gameObject.activeInHierarchy&&owner.allowed();
+            if(!owner.tilesShown||owner.Favorites==null)return;
+            var prefab=__instance.EmojiPrefab;
+            foreach(var id in owner.Favorites().Take(64))
+            {
+                var art=owner.load(id);
+                if(art==null)continue;
+                var clone=UnityEngine.Object.Instantiate(prefab,prefab.parent,false);
+                var animation=clone.Find("Icon")?.GetComponent<UIAnimation>();
+                if(animation==null){UnityEngine.Object.Destroy(clone.gameObject);continue;}
+                var image=Build(art);
+                owner.added.Add((clone,image));
+                // Preserve the host prefab's navigation, but never invoke its built-in GIF RPC for personal works.
+                foreach(var native in clone.GetComponentsInChildren<Button>(true))native.enabled=false;
+                var button=clone.GetComponent<Button>()??clone.gameObject.AddComponent<Button>();
+                button.onClick=new Button.ButtonClickedEvent();
+                button.onClick.AddListener(()=>{if(current==owner&&owner.allowed())owner.Send?.Invoke(id);});
+                button.enabled=true;
+                clone.gameObject.SetActive(true);
+                animation.SetGif(image);animation.Loop=!art.PlayOnce;animation.AutoPlay=true;animation.Play();
+            }
+        }
 
         private const string PatchId = "Aura.Core.Workshop.OriginalEmojiSlot";
         private readonly Harmony harmony = new Harmony(PatchId);
@@ -47,6 +94,8 @@ namespace Aura.Core.Workshop
                     prefix: new HarmonyMethod(typeof(WorkEmojiPresenter), nameof(BeginNative)));
                 harmony.Patch(AccessTools.Method(typeof(DialogueBox), "$Rougamo_ShowEmoji"),
                     prefix: new HarmonyMethod(typeof(WorkEmojiPresenter), nameof(OldBoxMayShow)));
+                harmony.Patch(AccessTools.Method(typeof(EmojiPanelUI),"$Rougamo_GenerateEmojiButtons"),
+                    postfix:new HarmonyMethod(typeof(WorkEmojiPresenter),nameof(AppendFavorites)));
                 current = this;
             }
             catch { harmony.UnpatchAll(PatchId); throw; }
@@ -55,7 +104,7 @@ namespace Aura.Core.Workshop
         private static bool BeginNative(DialogueManager __instance, string __0, GifAsset __1)
         {
             var owner = current;
-            return owner == null || __1 == null || string.IsNullOrEmpty(__0) ||
+            return owner == null || !owner.allowed() || __1 == null || string.IsNullOrEmpty(__0) ||
                 !owner.Begin(__instance, __0, default, __1, owner.membership());
         }
         private static bool OldBoxMayShow(DialogueBox __instance)
@@ -88,6 +137,12 @@ namespace Aura.Core.Workshop
         }
         internal void Tick(NetworkMembership room)
         {
+            if(panel!=null&&panel.EmojiPrefab!=null&&panel.isActiveAndEnabled&&panel.EmojiPrefab.parent.gameObject.activeInHierarchy&&allowed())
+            {
+                if(!tilesShown)AppendFavorites(panel);
+                else if(added.Count!=0)ReleaseTiles(false);
+            }
+            else if(tilesShown){ReleaseTiles(true);tilesShown=false;}
             if (boxes.Count == 0 && animations.Count == 0) return;
             float now = Time.time;
             var dialogue = Singleton<DialogueManager>.Instance;
@@ -96,6 +151,8 @@ namespace Aura.Core.Workshop
                 if (slot.Box == null || slot.Room != room.RoomId || slot.Generation != room.Generation || dialogue == null ||
                     !dialogue.Identity.TryGetValue(slot.Player, out var anchor) || anchor == null || anchor != slot.Anchor)
                 { Remove(slot.Player); continue; }
+                if(slot.Shown&&(!slot.Box.gameObject.activeInHierarchy||slot.Native==null&&!allowed()))
+                {Remove(slot.Player);continue;}
                 if (slot.Shown || now < slot.Due) continue;
                 if (slot.Native != null)
                 {
@@ -118,7 +175,7 @@ namespace Aura.Core.Workshop
                 if (animation != null) animation.Loop = cached.Loop;
                 slot.Box.ShowEmoji(slot.Player, cached.Asset);
             }
-            foreach (var asset in animations.Where(p => p.Value.Until < now).ToArray())
+            foreach (var asset in animations.Where(p => p.Value.Until < now&&!boxes.Values.Any(slot=>slot.Native==null&&slot.Shown&&slot.Release.Equals(p.Key))).ToArray())
             { Release(asset.Value.Asset); animations.Remove(asset.Key); }
         }
         private static GifAsset Build(PixelArt art)
@@ -153,11 +210,13 @@ namespace Aura.Core.Workshop
             slot.Box.gameObject.SetActive(false);
             UnityEngine.Object.Destroy(slot.Box.gameObject);
         }
-        internal void RoomChanged() { foreach (var player in boxes.Keys.ToArray()) Remove(player); }
+        internal void InvalidateTiles() { tilesShown=false;ReleaseTiles(true); }
+        internal void RoomChanged() { InvalidateTiles();foreach (var player in boxes.Keys.ToArray()) Remove(player); }
         public void Dispose()
         {
             if (ReferenceEquals(current, this)) current = null;
             harmony.UnpatchAll(PatchId);
+            panel=null;
             RoomChanged();
             foreach (var value in animations.Values) Release(value.Asset);
             animations.Clear();

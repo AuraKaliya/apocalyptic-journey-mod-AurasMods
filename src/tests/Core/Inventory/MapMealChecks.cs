@@ -30,12 +30,10 @@ internal static class MapMealChecks
         var batch=new LocalMealCursor(13,9);
         var seen=new List<int>();
         bool Eat(int index){seen.Add(index);return index!=0&&index!=2;}
-        Require(!batch.Advance(9,Eat)&&seen.SequenceEqual(Enumerable.Range(0,10)),"A frame must skip unavailable food and take up to eight portions.");
-        Require(batch.Advance(128,Eat)&&seen.SequenceEqual(Enumerable.Range(0,11)),"A changed setting expanded the original batch.");
+        Require(batch.Advance(9,Eat)&&seen.SequenceEqual(Enumerable.Range(0,11)),"The whole batch must complete on the click, skipping missing portions.");
         Require(batch.Advance(128,Eat)&&seen.Count==11,"A completed meal was replayed.");
         var interrupted=new LocalMealCursor(12,12);
-        Require(!interrupted.Advance(12,_=>true)&&interrupted.Advance(0,Eat)&&interrupted.Advance(12,Eat)&&seen.Count==11,
-            "A disabled meal resumed when the toggle was switched back on.");
+        Require(interrupted.Advance(0,Eat)&&interrupted.Advance(12,Eat)&&seen.Count==11,"A disabled batch resumed.");
         var failed=new LocalMealCursor(2,2);
         try{failed.Advance(2,_=>throw new ApplicationException("Native action failed."));}
         catch(ApplicationException){}

@@ -7,7 +7,11 @@ using Aura.Core.Api.Operations;
 
 namespace Aura.Core.Api.Presentation
 {
-    public enum PresentationSlot { RoleSkin, CardArtwork, CardFrame, BattleMusic, CardSound, Voice, SkillScene, CardScene, MealScene, EventScene, ModeCover, ModeHighlight, BattlefieldBackdrop, MapNodeArtwork, BlessingIcon, BuffIcon, EnemyDictionaryIcon, CardMaterial, GuiEntryIcon }
+    public enum PresentationSlot { RoleSkin, CardArtwork, CardFrame, BattleMusic, CardSound, Voice, SkillScene, CardScene, MealScene, RouteStory, ModeCover, ModeHighlight, BattlefieldBackdrop, MapNodeArtwork, BlessingIcon, BuffIcon, EnemyDictionaryIcon, CardMaterial, GuiEntryIcon, LowHealthScene }
+    /// <summary>Declaration-level multiplayer sync policy on a presentation asset or definition.</summary>
+    public enum PresentationSyncPolicy { Inherit, Local, Shareable }
+    /// <summary>Slot-level sync configuration policy controlled by Core defaults and AuraTools field overrides.</summary>
+    public enum PresentationSlotSyncPolicy { Local, Shareable, FollowDeclaration }
     public enum BattlefieldMotif { None, Embers, Petals, Stars }
     /// <summary>Optional colors, geometry and particle limit attached to an individual published battlefield image.</summary>
     public sealed class BattlefieldAtmosphere
@@ -53,12 +57,13 @@ namespace Aura.Core.Api.Presentation
         public IReadOnlyList<string> FollowingFrames {get;private set;}=Array.Empty<string>();
         public double FrameSeconds {get;private set;}
         public IReadOnlyList<RoleAnimationTrack> RoleAnimations {get;private set;}=Array.Empty<RoleAnimationTrack>();
+        public PresentationSyncPolicy SyncPolicy {get;private set;}
         public PresentationDefinition(string localId,string title,PresentationSlot slot,string subject,string resource,
             bool isDefault=false,int priority=0,double seconds=3)
         {LocalId=localId;Title=title;Slot=slot;Subject=subject;Resource=resource;IsDefault=isDefault;Priority=priority;Seconds=seconds;}
         /// <summary>Equally eligible released takes for the same selection. A personal occurrence freezes one take and falls back to the others if unavailable.</summary>
         public PresentationDefinition WithAlternatives(params string[] alternatives)=>new PresentationDefinition(LocalId,Title,Slot,Subject,Resource,IsDefault,Priority,Seconds)
-            {AlternativeResources=Array.AsReadOnly((alternatives??Array.Empty<string>()).ToArray()),Atmosphere=Atmosphere,FollowingFrames=FollowingFrames,FrameSeconds=FrameSeconds,CardFrame=CardFrame,CardMaterial=CardMaterial,RoleAnimations=RoleAnimations};
+            {AlternativeResources=Array.AsReadOnly((alternatives??Array.Empty<string>()).ToArray()),Atmosphere=Atmosphere,FollowingFrames=FollowingFrames,FrameSeconds=FrameSeconds,CardFrame=CardFrame,CardMaterial=CardMaterial,RoleAnimations=RoleAnimations,SyncPolicy=SyncPolicy};
         /// <summary>Use the primary first. Subsequent resources are recovery steps, never independent choices.</summary>
         public PresentationDefinition WithFallbacks(params string[] fallbacks)
         {
@@ -67,16 +72,28 @@ namespace Aura.Core.Api.Presentation
             return copy;
         }
         public PresentationDefinition WithAtmosphere(BattlefieldAtmosphere atmosphere)=>new PresentationDefinition(LocalId,Title,Slot,Subject,Resource,IsDefault,Priority,Seconds)
-            {OrderedFallbacks=OrderedFallbacks,AlternativeResources=AlternativeResources,Atmosphere=atmosphere,FollowingFrames=FollowingFrames,FrameSeconds=FrameSeconds,CardFrame=CardFrame,CardMaterial=CardMaterial,RoleAnimations=RoleAnimations};
+            {OrderedFallbacks=OrderedFallbacks,AlternativeResources=AlternativeResources,Atmosphere=atmosphere,FollowingFrames=FollowingFrames,FrameSeconds=FrameSeconds,CardFrame=CardFrame,CardMaterial=CardMaterial,RoleAnimations=RoleAnimations,SyncPolicy=SyncPolicy};
         /// <summary>The original Resource is frame zero. Following frames are ordered image addresses, including intentional repetitions. An incomplete sequence falls back as a unit.</summary>
         public PresentationDefinition WithIconFrames(double frameSeconds,params string[] followingFrames)=>new PresentationDefinition(LocalId,Title,Slot,Subject,Resource,IsDefault,Priority,Seconds)
-            {OrderedFallbacks=OrderedFallbacks,AlternativeResources=AlternativeResources,Atmosphere=Atmosphere,FrameSeconds=frameSeconds,FollowingFrames=Array.AsReadOnly((followingFrames??Array.Empty<string>()).ToArray()),CardFrame=CardFrame,CardMaterial=CardMaterial,RoleAnimations=RoleAnimations};
+            {OrderedFallbacks=OrderedFallbacks,AlternativeResources=AlternativeResources,Atmosphere=Atmosphere,FrameSeconds=frameSeconds,FollowingFrames=Array.AsReadOnly((followingFrames??Array.Empty<string>()).ToArray()),CardFrame=CardFrame,CardMaterial=CardMaterial,RoleAnimations=RoleAnimations,SyncPolicy=SyncPolicy};
         public PresentationDefinition WithRoleAnimations(params RoleAnimationTrack[] tracks)=>new PresentationDefinition(LocalId,Title,Slot,Subject,Resource,IsDefault,Priority,Seconds)
-            {OrderedFallbacks=OrderedFallbacks,AlternativeResources=AlternativeResources,Atmosphere=Atmosphere,FrameSeconds=FrameSeconds,FollowingFrames=FollowingFrames,RoleAnimations=Array.AsReadOnly((tracks??Array.Empty<RoleAnimationTrack>()).ToArray()),CardFrame=CardFrame,CardMaterial=CardMaterial};
+            {OrderedFallbacks=OrderedFallbacks,AlternativeResources=AlternativeResources,Atmosphere=Atmosphere,FrameSeconds=FrameSeconds,FollowingFrames=FollowingFrames,RoleAnimations=Array.AsReadOnly((tracks??Array.Empty<RoleAnimationTrack>()).ToArray()),CardFrame=CardFrame,CardMaterial=CardMaterial,SyncPolicy=SyncPolicy};
         public PresentationDefinition WithCardFrame(CardFrameTheme theme)=>new PresentationDefinition(LocalId,Title,Slot,Subject,Resource,IsDefault,Priority,Seconds)
-            {OrderedFallbacks=OrderedFallbacks,AlternativeResources=AlternativeResources,Atmosphere=Atmosphere,FrameSeconds=FrameSeconds,FollowingFrames=FollowingFrames,CardFrame=theme,CardMaterial=CardMaterial,RoleAnimations=RoleAnimations};
+            {OrderedFallbacks=OrderedFallbacks,AlternativeResources=AlternativeResources,Atmosphere=Atmosphere,FrameSeconds=FrameSeconds,FollowingFrames=FollowingFrames,CardFrame=theme,CardMaterial=CardMaterial,RoleAnimations=RoleAnimations,SyncPolicy=SyncPolicy};
         public PresentationDefinition WithCardMaterial(CardMaterialStyle style)=>new PresentationDefinition(LocalId,Title,Slot,Subject,Resource,IsDefault,Priority,Seconds)
-            {OrderedFallbacks=OrderedFallbacks,AlternativeResources=AlternativeResources,Atmosphere=Atmosphere,FrameSeconds=FrameSeconds,FollowingFrames=FollowingFrames,CardFrame=CardFrame,CardMaterial=style,RoleAnimations=RoleAnimations};
+            {OrderedFallbacks=OrderedFallbacks,AlternativeResources=AlternativeResources,Atmosphere=Atmosphere,FrameSeconds=FrameSeconds,FollowingFrames=FollowingFrames,CardFrame=CardFrame,CardMaterial=style,RoleAnimations=RoleAnimations,SyncPolicy=SyncPolicy};
+        /// <summary>Declare whether this presentation may be shared with other players in a room or stays local.</summary>
+        public PresentationDefinition WithSyncPolicy(PresentationSyncPolicy policy)
+        {
+            if(!Enum.IsDefined(typeof(PresentationSyncPolicy),policy))
+                throw new ArgumentException("Invalid presentation sync policy.",nameof(policy));
+            return new PresentationDefinition(LocalId,Title,Slot,Subject,Resource,IsDefault,Priority,Seconds)
+            {
+                OrderedFallbacks=OrderedFallbacks,AlternativeResources=AlternativeResources,Atmosphere=Atmosphere,
+                FrameSeconds=FrameSeconds,FollowingFrames=FollowingFrames,CardFrame=CardFrame,CardMaterial=CardMaterial,
+                RoleAnimations=RoleAnimations,SyncPolicy=policy
+            };
+        }
     }
     public enum OriginalSkillCompletion { SelectedDeckCardEnteredHand, HandCardTransformed }
     public static class PresentationSubjects
@@ -91,10 +108,13 @@ namespace Aura.Core.Api.Presentation
             =>"role-skill/"+career+"/"+skill+"/"+completed;
         private const string MealPrefix="role-meal/";
         public static string Meal(string career)=>MealPrefix+career;
+        private const string LowHealthScenePrefix="role-low-health/";
+        public static string LowHealthScene(string career)=>LowHealthScenePrefix+career;
         internal static string? CareerFor(PresentationSlot slot,string subject)=>slot switch
         {
             PresentationSlot.RoleSkin=>subject,
             PresentationSlot.MealScene when subject.StartsWith(MealPrefix,StringComparison.Ordinal)=>subject.Substring(MealPrefix.Length),
+            PresentationSlot.LowHealthScene=>subject.StartsWith(LowHealthScenePrefix,StringComparison.Ordinal)?subject.Substring(LowHealthScenePrefix.Length):subject,
             _=>null
         };
         internal static bool LocalVocal(string subject)=>subject.StartsWith(Prefix,StringComparison.Ordinal);
@@ -108,8 +128,9 @@ namespace Aura.Core.Api.Presentation
         public string? Sha256 {get;}
         public bool Available {get;}
         public string Reason {get;}
-        internal PresentationOption(string id,string title,string resource,string? version,string? hash,bool available,string why)
-        {Id=id;Title=title;Resource=resource;Version=version;Sha256=hash;Available=available;Reason=why;}
+        public PresentationSyncPolicy SyncPolicy {get;}
+        internal PresentationOption(string id,string title,string resource,string? version,string? hash,bool available,string why,PresentationSyncPolicy syncPolicy=PresentationSyncPolicy.Inherit)
+        {Id=id;Title=title;Resource=resource;Version=version;Sha256=hash;Available=available;Reason=why;SyncPolicy=syncPolicy;}
     }
     public sealed class PresentationChoices
     {
@@ -127,9 +148,11 @@ namespace Aura.Core.Api.Presentation
         public string Reason {get;}
         public string? LastObserved {get;}
         public bool Inherited {get;}
+        public PresentationSlotSyncPolicy SyncPolicy {get;}
+        public string? SyncSetting {get;}
         internal PresentationChoices(ScopeRef scope,PresentationSlot slot,string player,string subject,string? selection,string? effective,PresentationSource source,string setting,Revision revision,
-            IEnumerable<PresentationOption> options,string why,string? lastObserved,bool inherited,long? defaultRevision)
-        {Scope=scope;Slot=slot;Player=player;Subject=subject;Selection=selection;Effective=effective;Source=source;Setting=setting;Revision=revision;Options=Array.AsReadOnly(options.ToArray());Reason=why;LastObserved=lastObserved;Inherited=inherited;DefaultRevision=defaultRevision;}
+            IEnumerable<PresentationOption> options,string why,string? lastObserved,bool inherited,long? defaultRevision,PresentationSlotSyncPolicy syncPolicy=PresentationSlotSyncPolicy.Local,string? syncSetting=null)
+        {Scope=scope;Slot=slot;Player=player;Subject=subject;Selection=selection;Effective=effective;Source=source;Setting=setting;Revision=revision;Options=Array.AsReadOnly(options.ToArray());Reason=why;LastObserved=lastObserved;Inherited=inherited;DefaultRevision=defaultRevision;SyncPolicy=syncPolicy;SyncSetting=syncSetting;}
     }
     /// <summary>Operation and step identify one completed gameplay signal. A unified request freezes its ordered declared choices before asking the room.</summary>
     public sealed class PresentationRequest
@@ -184,7 +207,23 @@ namespace Aura.Core.Api.Presentation
     {
         Result<IReadOnlyDictionary<string,string>> ListSubjects(ScopeRef scope,PresentationSlot slot,string? language=null);
     }
-    /// <summary>Authorizes the providing mode's real story page to wait for the room's published EventScene candidates.</summary>
+    /// <summary>Effective switch and multiplayer sync policy state for a presentation slot.</summary>
+    public sealed class PresentationSyncState
+    {
+        public PresentationSlot Slot {get;}
+        public string Setting {get;}
+        public PresentationSlotSyncPolicy EffectivePolicy {get;}
+        public bool Enabled {get;}
+        public bool AllowOverriding {get;}
+        internal PresentationSyncState(PresentationSlot slot,string setting,PresentationSlotSyncPolicy policy,bool enabled,bool allowOverriding)
+        {Slot=slot;Setting=setting;EffectivePolicy=policy;Enabled=enabled;AllowOverriding=allowOverriding;}
+    }
+    public interface IPresentationSyncApi
+    {
+        Result<PresentationSyncState> GetSyncState(ScopeRef scope,PresentationSlot slot);
+        Result<bool> CanShare(ScopeRef scope,PresentationSlot slot,string? optionId=null);
+    }
+    /// <summary>Authorizes the providing mode's real story page to wait for the room's published RouteStory candidates.</summary>
     public interface IRouteStoryPresentation
     {
         Result<Unit> RegisterRouteStory(string modeLocalId,string nativeEvent);

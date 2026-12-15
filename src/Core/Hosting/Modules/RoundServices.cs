@@ -151,7 +151,7 @@ namespace Aura.Core.Hosting.Modules
             Projections.CarryPublishedSource=Content.OpeningSource;
             Projections.EquipmentResources=Content.BindResources;
             Records = new Records.AdventureRecordService(Scopes,host,Effects,Cards,Projections,Simulation,NetworkActions,Random,Content.ResourceStore.EffectiveManifest,dataRoot,()=>Content.ResourceRevision.Value,log);
-            Replay = new Replay.ReplayService(Records,NetworkActions,dataRoot,log);
+            Replay = new Replay.ReplayService(Records,NetworkActions,dataRoot,log){Encoder=Content.ReplayEncoder};
             Consistency = new ConsistencyService(dataRoot, Content.BindResources(host), Scopes.Root, log);
             NetworkActions.Ticked += Consistency.Tick;
             Consistency.InstallVerifiedPackage=VerifiedPackageUpdate.Apply;
@@ -177,6 +177,7 @@ namespace Aura.Core.Hosting.Modules
             Consistency.ProjectedResourcesChanged += list => Content.SetRoomResources(list, Consistency.SelectedRoots);
             Workshop = new Workshop.WorkshopService(dataRoot, Scopes, Content, Files, Operations, Simulation, log);
             Settings = new SettingsService(Scopes,Operations,Files,log,()=>Content.ResourceRevision.Value,Content.GetPublishedResource,Content.GetNativeResourceKind);
+            using var configBatch=Settings.BatchConfiguration();
             Settings.AttachNetwork(NetworkActions);
             Diagnostics.ConfigurePreferences(host, Settings.Bind(host));
             MediaSignals=new Presentation.Media.MediaService(Scopes,Content,Settings,NetworkActions,Cards,Effects,Careers,Events,Operations,log);
@@ -187,7 +188,6 @@ namespace Aura.Core.Hosting.Modules
             Cards.VisualBodyStamp=Projections.OriginalVisualBodyStamp;
             Inventory.CompletedMeal+=MediaSignals.OriginalMeal;
             Records.ConfigurePersonalRecords(Settings.Bind(host));
-            Records.ConfigureJourney(Settings.Bind(host));
             Workshop.AttachEmoji(NetworkActions, Settings.Bind(host));
             Content.ResourcesChanged += Settings.ResourcesChanged;
             Choices = new ChoiceRouter(Scopes,log){Cards=Cards};
@@ -199,7 +199,8 @@ namespace Aura.Core.Hosting.Modules
             Shops = new ShopService(Scopes, Operations, Registrations, Choices, dataRoot, log){ChoiceRestriction=Modes.RoleSettlementRestriction};
             Records.BindJourneySettlements(Shops,Rewards);
             Views = new ViewHost(Scopes,log);
-            Views.Navigation = new Aura.Core.GUI.GuiNavigation(Views,Scopes,host,Settings.Bind(host),Content.BindResources(host),hostOperations,Choices.Bind(host),log);
+            Rewards.ChoiceChanged=()=>Views.RefreshSurface(Aura.Core.Api.Presentation.ViewSurface.RewardChoice);
+            Views.Navigation = new Aura.Core.GUI.GuiNavigation(Views,Scopes,host,Choices.Bind(host));
             CheckedPrizes=new Aura.Core.Rewards.CheckedCardRewardService(Scopes,Cards,NetworkActions,Operations,dataRoot,()=>Modes.CurrentSave,Content.OpeningSource,log);
             Familiars.ConfigureVictoryPrizes(CheckedPrizes);
             Familiars.ConfigureTrainingView(Views.Bind(host));
@@ -208,7 +209,7 @@ namespace Aura.Core.Hosting.Modules
             var claims=new Aura.Core.Adventure.MapClaims(Scopes,host,Views.Bind(host),Shops,SharedInventory,NetworkActions.Bind(host),Modes.RoleSettlementRestriction);
             NetworkActions.Ticked+=claims.Tick;
             host.OnClose(()=>{NetworkActions.Ticked-=claims.Tick;claims.Dispose();});
-            var roomPanel=new RoomConsistencyPanel(Views.Bind(host),Consistency.Bind(host),host);
+            var roomPanel=new RoomConsistencyPanel(Views.Bind(host),Consistency.Bind(host),host,Consistency,Settings.Bind(host),()=>Content.NativeGame);
             NetworkActions.Ticked+=roomPanel.Tick;
             NetworkActions.Ticked+=Diagnostics.Flush;
             Scopes.Released += scope =>
@@ -324,6 +325,7 @@ namespace Aura.Core.Hosting.Modules
             Inventory.Close();
             Markets.Dispose();
             Shops.Close();
+            Rewards.ChoiceChanged=null;
             Rewards.Close();
             NetworkActions.Ticked-=Diagnostics.Flush;
             NetworkActions.Close();

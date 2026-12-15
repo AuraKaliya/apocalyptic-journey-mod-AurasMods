@@ -147,14 +147,28 @@ internal sealed partial class NativeMediaSignals
         if(changed||fightSkinResource!=media.SceneryResourceRevision){fightSkinChoices.Clear();fightSkinResource=media.SceneryResourceRevision;}
         foreach(var s in fightSkins.Values.ToArray())if(!SameFightSkin(s))DropFightSkin(s.Body);
         if(battle is not ScopeRef scope||!scopes.IsLive(scope)||FightUI.IsReset||FightManager.Instance is not FightManager fight||fight.IsFake||fight.statuses==null)return;
+        if(!media.PersonalSlotEnabled(scope,PresentationSlot.RoleSkin))
+        {
+            foreach(var body in fightSkins.Keys.ToArray())DropFightSkin(body);
+            media.SyncLocalRoleSkin(scope,"");
+            return;
+        }
+        bool syncedSelf=false;
         foreach(var body in fight.statuses.Values.ToArray())
         {
             if(body==null||!body.gameObject.activeInHierarchy||body.fatherObject is not FightObject actor||!ReferenceEquals(actor.Status,body)||
                 FightSkinCareer(fight,body) is not DataConfig career||!career.data.TryGetValue("Id",out string subject)||actor.AnimatedStateSprites==null)continue;
-            if(!fightSkinChoices.TryGetValue((scope,subject),out var picked))
+            bool isLocal=body.fatherObject is FightPlayer&&ReferenceEquals(FightPlayer.Instance?.Status,body)&&RoleTable.Instance?.Id==body.InstanceId;
+            if(!isLocal)media.SetKnownMemberCareer(body.InstanceId,subject);
+            else{syncedSelf=true;media.SyncLocalRoleSkin(scope,subject);}
+            MediaService.Asset[] ResolveForUnit()=>isLocal||!media.IsConnectedRoom
+                ?media.ResolveOutfit(scope,new CharacterAppearance(subject,ResourceUse.BattlePortrait,AppearanceMotion.Frames)).Choices
+                :media.RemoteRoleSkin(scope,body.InstanceId,subject);
+            string cacheSubject=(isLocal?"self:":"peer:"+body.InstanceId+":")+subject;
+            if(!fightSkinChoices.TryGetValue((scope,cacheSubject),out var picked))
             {
-                var items=media.ResolveOutfit(scope,new CharacterAppearance(subject,ResourceUse.BattlePortrait,AppearanceMotion.Frames)).Choices;
-                fightSkinChoices[(scope,subject)]=picked=(fightSkinResource+"/"+string.Join("\n",items.Select(media.ScenerySignature)),items);
+                var items=ResolveForUnit();
+                fightSkinChoices[(scope,cacheSubject)]=picked=(fightSkinResource+"/"+string.Join("\n",items.Select(media.ScenerySignature)),items);
             }
             var options=picked.Options;
             if(options.Length==0||!media.HasRoleAnimations(options[0])){DropFightSkin(body);continue;}
@@ -162,17 +176,18 @@ internal sealed partial class NativeMediaSignals
             if(fightSkins.TryGetValue(body,out var currentSkin)&&currentSkin.Key==key)continue;
             DropFightSkin(body);
             var hold=new FightSkin{Scope=scope,Fight=fight,Body=body,Actor=actor,Career=career,Subject=subject,Originals=actor.AnimatedStateSprites,
-                Lease="role-skin/"+Guid.NewGuid().ToString("N"),Key=key};fightSkins.Add(body,hold);
+                Key=key};fightSkins.Add(body,hold);
             void Prepare(int index)
             {
-                if(index==options.Length){media.Actual(scope,PresentationSlot.RoleSkin,subject,"动作帧不可用，使用原生动作。");return;}
+                if(index==options.Length){DropFightSkin(body);media.Actual(scope,PresentationSlot.RoleSkin,subject,"动作帧不可用，使用原生动作。");return;}
                 var option=options[index];if(!media.HasRoleAnimations(option)){Prepare(index+1);return;}
-                LoadSkin(scope,option,hold.Lease,()=>fightSkins.TryGetValue(body,out var active)&&ReferenceEquals(active,hold)&&SameFightSkin(hold)&&
+                string attempt=hold.Lease="role-skin/"+Guid.NewGuid().ToString("N");
+                LoadSkin(scope,option,attempt,()=>hold.Lease==attempt&&fightSkins.TryGetValue(body,out var active)&&ReferenceEquals(active,hold)&&SameFightSkin(hold)&&
                     ReferenceEquals(actor.AnimatedStateSprites,hold.Originals),set=>{
-                        var now=media.ResolveOutfit(scope,new CharacterAppearance(subject,ResourceUse.BattlePortrait,AppearanceMotion.Frames)).Choices;
+                        var now=ResolveForUnit();
                         string actual=media.SceneryResourceRevision+"/"+string.Join("\n",now.Select(media.ScenerySignature));
-                        if(!string.Equals(actual,hold.Key,StringComparison.Ordinal)){refresh=true;return;}
-                        if(set==null){Prepare(index+1);return;}
+                        if(!string.Equals(actual,hold.Key,StringComparison.Ordinal)){DropFightSkin(body);refresh=true;return;}
+                        if(set==null){hold.Lease="";player.Stop(attempt);Prepare(index+1);return;}
                         var next=new Dictionary<IStatusManager.AnimatedState,Sprite[]>(hold.Originals);
                         foreach(var track in set.Tracks)
                         {
@@ -180,7 +195,7 @@ internal sealed partial class NativeMediaSignals
                             next[state]=hold.Written[state]=set.Sprites[track.State];hold.Settings[state]=new IRole.AnimationConfig{AnimationPerFrame=(float)track.FrameSeconds,
                                 isLoop=track.Loop,Direction=track.FacesRight?"Right":"Left"};
                         }
-                        var renderer=body.transform.Find("body")?.GetComponent<SpriteRenderer>();if(renderer==null)return;
+                        var renderer=body.transform.Find("body")?.GetComponent<SpriteRenderer>();if(renderer==null){DropFightSkin(body);return;}
                         hold.Initial=renderer.sprite;hold.Applied=next;actor.AnimatedStateSprites=next;
                         if(next.TryGetValue(body.animatedState,out var activeFrames)&&activeFrames.Length>0)
                             actor.InitBound(activeFrames[Math.Min(Math.Max(0,actor.AnimationData.index),activeFrames.Length-1)],true);
@@ -189,6 +204,7 @@ internal sealed partial class NativeMediaSignals
             }
             Prepare(0);
         }
+        if(!syncedSelf)media.SyncLocalRoleSkin(scope,"");
     }
     private void DropFightSkin(StatusManager body)
     {
@@ -206,7 +222,7 @@ internal sealed partial class NativeMediaSignals
                 if(basis!=null)s.Actor.InitBound(basis,true);
             }
         }
-        player.Stop(s.Lease);
+        if(s.Lease.Length!=0)player.Stop(s.Lease);
     }
     private void ReleaseBattleSkins(ScopeRef? scope)
     {

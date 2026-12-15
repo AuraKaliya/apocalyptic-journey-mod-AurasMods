@@ -11,7 +11,22 @@ namespace Aura.Core.Api.Settings
 {
     public enum SettingValueKind { Boolean, Integer, Number, Text, Resource }
     public enum SettingWriter { Personal, Host }
-    public enum SettingSource { PlayerOverride, ProviderDefault, Native, Unavailable }
+    public enum SettingSource { PlayerOverride, DefaultOverride, ProviderDefault, Native, Unavailable }
+
+    public sealed class DefaultOverrideDeclaration
+    {
+        public string Key { get; }
+        public string ValueJson { get; }
+        public Revision Revision { get; }
+        public ProviderId Declarer { get; }
+        public DefaultOverrideDeclaration(string key,string valueJson,Revision revision,ProviderId declarer)
+        {
+            Key=key ?? throw new ArgumentNullException(nameof(key));
+            ValueJson=valueJson ?? throw new ArgumentNullException(nameof(valueJson));
+            Revision=revision;
+            Declarer=declarer;
+        }
+    }
 
     public static class SettingTargets
     {
@@ -81,6 +96,7 @@ namespace Aura.Core.Api.Settings
         public ResourceKind? EffectiveResourceKind { get; }
         public ResourceTarget? ResourceTarget { get; }
         public string? DefaultResource { get; internal set; }
+        public string? DefaultOverrideJson { get; internal set; }
         public SettingSnapshot(string key,string title,SettingValueKind kind,SettingWriter writer,Revision revision,
             string? playerJson,string? defaultJson,string? effectiveJson,SettingSource source,bool declarationAvailable,bool selectedSourceAvailable,bool canWrite,
             IEnumerable<string>? choices=null,decimal? minimum=null,decimal? maximum=null,string? nativeResource=null,string targetId="",Revision declarationRevision=default,
@@ -165,5 +181,11 @@ namespace Aura.Core.Api.Settings
         Result<SettingPreview> BeginPreview(string binding,string key,string resource,ScopeRef scope,Revision expected);
         Result<string> CompletePreview(SettingPreview preview);
         Result<Unit> CancelPreview(string binding);
+        Result<DefaultOverrideDeclaration> DeclareDefaultOverride(string key,string valueJson);
+        Result<Unit> WithdrawDefaultOverride(string key);
+        Result<DefaultOverrideDeclaration?> GetDefaultOverride(string key);
+        Result<IReadOnlyList<DefaultOverrideDeclaration>> ListDefaultOverrides();
+        Result<IDisposable> ObserveDefaultOverrides(Action<IReadOnlyList<DefaultOverrideDeclaration>> listener);
+        Result<Unit> ReloadConfig(string? provider=null);
     }
 }

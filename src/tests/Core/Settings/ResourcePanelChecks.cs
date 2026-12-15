@@ -94,7 +94,13 @@ internal static class ResourcePanelChecks
             string intro=Ok(api.RegisterSetting(new SettingSpec("Intro","战斗开场演出",SettingValueKind.Boolean,"true")));
             string orbit=Ok(api.RegisterSetting(new SettingSpec("Orbit","乌娜的战斗轨道火",SettingValueKind.Boolean,"false")));
             CheckRestrictions(world,source,api,resources,extraImages);
-            void Press(string key,string? value=null)=>Ok(world.Views.Input(current(),key,value));
+            void Press(string key,string? value=null)
+        {
+            Ok(world.Views.Input(current(),key,value));
+            if(key.StartsWith("Category/",StringComparison.Ordinal))
+                foreach(var k in current().Components.Keys.Where(k=>k.StartsWith("Fold/",StringComparison.Ordinal)).ToArray())
+                    if(!current().Components[k].Selected)Ok(world.Views.Input(current(),k));
+        }
             ViewComponent Node(string key)=>current().Components[key];
             bool Has(string key)=>current().Components.ContainsKey(key);
             string Key(string command,string field)=>current().Components.Keys.Single(k=>k.StartsWith(command+"/"+field+"@",StringComparison.Ordinal));
@@ -102,7 +108,7 @@ internal static class ResourcePanelChecks
             ViewComponent Option(string label)=>Node("ResourceOptions").Children.Single(c=>c.Text.StartsWith(label,StringComparison.Ordinal));
             void NoIds()=>Require(current().Components.Values.All(c=>!c.Text.Contains("PanelArt/")&&!c.AccessibleName.Contains("PanelArt/")),
                 "A setting exposed a resource address as player-facing text.");
-            Press("Category/workshop");Press("Open/page:materials");
+            Press("Category/gameplay");Press("Open/page:materials");
             Press("ResourceSearch","插图");
             Require(Node("ResourceOptions").Children.Count==1&&!Has("ResourceConfirm")&&!Has("Media"),
                 "The workshop included an internal dependency, allowed a save, or started a preview automatically.");
@@ -112,13 +118,13 @@ internal static class ResourcePanelChecks
             Press(Option("铃声").Key);Require(!Has("Media"),"The creative browser auto-played a sound.");
             Press("MaterialPlay");Require(Node("Media").Resource=="PanelArt/Bell","The selected sound did not play.");
             Press("Back");Require(!Has("Media")&&Value(voice)==null,"Leaving the browser kept media or changed a setting.");
-            Press("Category/content");
+            Press("Category/extensions");
             var searchSession=Node("DirectorySearch").Resource;
             Press("DirectorySearch","插图");
             Require(Node("DirectorySearch").Resource==searchSession,"Typing remounted a live search field.");
-            Press("Category/general");
+            Press("Category/system");
             Require(Node("DirectorySearch").Resource!=searchSession&&Node("DirectorySearch").Text=="","Switching categories kept the old text input session.");
-            Press("Category/content");
+            Press("Category/extensions");
             foreach(var (language,preview,listen) in new[]{("zh-Hant","預覽","試聽"),("en","Preview","Listen"),
                 ("ja","プレビュー","試聴"),("zh-CN","预览","试听")})
             {
@@ -139,8 +145,8 @@ internal static class ResourcePanelChecks
             string retired=Ok(api.RegisterSetting(new SettingSpec("Retired","曾用设置",SettingValueKind.Boolean,"false")));
             Press(Key("Toggle",retired));Ok(api.UnregisterSetting(retired));
             Require(!Has("Row/field:"+retired),"A withdrawn setting still appeared in a normal category.");
-            Press("Category/general");Press("Open/page:unavailable");
-            Press(Key("Reset",retired));Press("Back");Press("Category/content");
+            Press("Category/system");Press("Open/page:unavailable");
+            Press(Key("Reset",retired));Press("Back");Press("Category/extensions");
             Require(!Has("Row/field:"+retired),"Clearing an orphan resurrected a withdrawn field.");
             Press(Key("Toggle",show));Require(Node(Key("Toggle",show)).Selected&&Value(show)=="true","Switch was not committed through settings.");
             Press(Key("Select",extraImages));
@@ -169,12 +175,12 @@ internal static class ResourcePanelChecks
             Press("ResourceSearch","");
             Require(current().Root.Resource=="Back"&&Option("Nightfall").Selected&&Node("Media").Resource=="PanelArt/Dusk","Clearing search discarded a draft.");
             NoIds();Press("Back");world.Views.Language="zh-CN";
-            Require(Value(portrait)==null&&!Has("Media")&&Node("CategoryItems/content").Resource==Key("Select",portrait)&&
+            Require(Value(portrait)==null&&!Has("Media")&&Node("CategoryItems/extensions").Resource==Key("Select",portrait)&&
                 !world.Views.Input(obsolete,"ResourceConfirm").IsSuccess&&!world.Views.Input(current(),previous).IsSuccess,"Cancel lost focus or accepted stale input.");
             Press("Results");Require(Node("DirectorySearch").Text=="角色插图","Nested picker discarded the directory query.");
             Press("DirectorySearch","");
             Press(Key("Select",portrait));Press(Option("夜幕").Key);Press("ResourceConfirm");
-            Require(Value(portrait)=="\"PanelArt/Dusk\""&&!Has("Media")&&Node("CategoryItems/content").Resource==Key("Select",portrait),"Confirmed portrait did not apply and return.");
+            Require(Value(portrait)=="\"PanelArt/Dusk\""&&!Has("Media")&&Node("CategoryItems/extensions").Resource==Key("Select",portrait),"Confirmed portrait did not apply and return.");
             Press(Key("Select",portrait));Press("ResourceReset");
             Require(Node("Media").Resource=="PanelArt/Dawn"&&Value(portrait)=="\"PanelArt/Dusk\"","Reset changed the overlay before confirming.");
             Press("Back");Require(Value(portrait)=="\"PanelArt/Dusk\"","Cancelled reset changed the overlay.");
@@ -213,9 +219,9 @@ internal static class ResourcePanelChecks
                 "Replaced bytes under an existing ID were silently committed.");
             NoIds();Press("Back");
             Press(Key("Select",portrait));Press(Option("夜幕").Key);Press("ResourceConfirm");
-            Press("Category/general");Press("Open/page:presets");Press("SavePreset");Press("SaveName","暮色");Press("ConfirmName");Press("Back");
-            Press("Category/content");Press(Key("Select",portrait));Press("ResourceReset");Press("ResourceConfirm");Press(Key("Toggle",show));
-            Press("Category/general");Press("Open/page:presets");
+            Press("Category/system");Press("Open/page:presets");Press("SavePreset");Press("SaveName","暮色");Press("ConfirmName");Press("Back");
+            Press("Category/extensions");Press(Key("Select",portrait));Press("ResourceReset");Press("ResourceConfirm");Press(Key("Toggle",show));
+            Press("Category/system");Press("Open/page:presets");
             Press(current().Components.Values.Single(c=>c.ActionRole==GuiActionRole.Choice&&c.Text=="暮色").Key);Press("PresetLoad");
             Require(Node("Pick/"+portrait).Selected&&Node("Pick/"+show).Selected,"Preset did not include the two pending changes.");
             world.Views.Language="en";

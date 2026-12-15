@@ -32,30 +32,8 @@ internal sealed partial class AdventureRecordService
         }
     }
     private JourneySession? journey;
-    private ISettingsApi? journeySettings;
-    private IDisposable? journeyWatch;
-    private string journeyKey="",journeyOwner="";
-    private bool journeyEnabled;
-    internal void ConfigureJourney(ISettingsApi api)
-    {
-        var added=api.RegisterSetting(new SettingSpec("Records.PersonalJournal","记录本人冒险历程",SettingValueKind.Boolean,"true"));
-        if(!added.IsSuccess)throw new InvalidOperationException(added.Error.Message);
-        journeyKey=added.Value;journeySettings=api;
-    }
-    private bool JourneyEnabled()
-    {
-        if(!core.HasLocalPlayer||journeySettings==null)return false;
-        string player=core.LocalPlayer.Id;
-        if(journeyOwner!=player||journeyWatch==null)
-        {
-            journeyWatch?.Dispose();journeyWatch=null;journeyEnabled=false;journeyOwner=player;
-            var obs=journeySettings.ObserveSettings(core.Runtime,rows=>{
-                if(core.HasLocalPlayer&&core.LocalPlayer.Id==player)journeyEnabled=rows.FirstOrDefault(r=>r.Key==journeyKey)?.EffectiveJson=="true";
-            });
-            if(obs.IsSuccess)journeyWatch=obs.Value;
-        }
-        return journeyEnabled;
-    }
+    // The independent Records.PersonalJournal switch is gone: journey follows the fixed battle detail level.
+    private bool JourneyEnabled()=>captureEnabled&&Detailed&&!temporaryCapture;
     private void JourneyProperty(object? sender,PropertyChangedEventArgs e)
     { if(journey!=null && ReferenceEquals(sender,journey.Role) && e.PropertyName=="Money")journey.Dirty=true; }
     private void JourneyInventory(object? sender,NotifyCollectionChangedEventArgs _)
@@ -127,7 +105,7 @@ internal sealed partial class AdventureRecordService
         CheckpointJourney(session,"Assets","","封存前资产变化");
         EmitJourney(session,"SealClock","","","",Array.Empty<AdventureAssetChange>());
     }
-    private void CloseJourney(){UnbindJourneySettlements();StopJourney(true);journeyWatch?.Dispose();journeyWatch=null;}
+    private void CloseJourney(){UnbindJourneySettlements();StopJourney(true);}
     private void CheckpointJourney(JourneySession session,string kind,string source,string title)
     {
         var delta=ReadJourneyChanges(session);
@@ -189,31 +167,80 @@ internal sealed partial class AdventureRecordService
             return result.ToArray();
         }
     }
+    /// <summary>Recorded duration: journey sessions for detailed/complete records, fact clock for basic records.</summary>
+    internal (long? Milliseconds,bool Partial) ReadDuration(RecordBook book,RecordInfo info)
+    {
+        long head=info.LastSequence;
+        var facts=book.Facts.Values.Select(x=>x.Fact).Where(f=>f.Sequence<=head).ToArray();
+        var all=book.Observations.Values.Where(o=>o.Player==book.Header.Perspective&&o.Kind==RecordObservationKind.AdventureJournal&&o.Journey!=null&&o.AfterSequence<=head)
+            .Select(o=>o.Journey!).OrderByDescending(o=>o.Order).ThenByDescending(o=>o.Session,StringComparer.Ordinal).ToArray();
+        if(all.Length>0)
+        {
+            var groups=all.GroupBy(e=>e.Session).ToArray();
+            long total=groups.Sum(g=>g.Max(e=>e.ActiveMilliseconds));
+            var live=journey;
+            if(!info.Sealed&&live!=null&&ReferenceEquals(live.Book,book)&&OriginalJournalBody(live.Book,live.Role)&&JourneyEnabled())
+            {var same=all.FirstOrDefault(e=>e.Session==live.Session);if(same!=null)total=checked(total+Math.Max(0,clock.ElapsedMilliseconds-live.Start-same.ActiveMilliseconds));}
+            bool partial=groups.Any(g=>!g.Any(e=>e.Event=="SessionClosed")&&(info.Sealed?g.First().Event!="SealClock":live?.Session!=g.Key));
+            if(facts.Any(f=>f.Kind==RecordEventKind.AdventureClosed&&string.CompareOrdinal(f.RecordedUtc,all[all.Length-1].TimeUtc)<0))partial=true;
+            return(total,partial);
+        }
+        if(facts.Length==0)return(null,false);
+        long milliseconds=facts.Max(f=>f.PresentationMilliseconds);
+        if(ReferenceEquals(book,active)&&active!=null)milliseconds=Math.Max(milliseconds,PresentationTime);
+        bool closed=facts.Any(f=>f.Kind==RecordEventKind.AdventureClosed);
+        return(milliseconds,!closed);
+    }
+    private static string OutcomeLabel(string value)=>value switch{"Win"=>"胜利","Loss"=>"失败","Escape"=>"撤退",_=>"已结束"};
     private sealed partial class Api : IAdventureJournalApi
     {
         public Result<AdventureJournalPage> ReadJournal(string recordId,int skip=0,int count=16)=>JournalPage(recordId,skip,count,false);
         public Result<AdventureJournalPage> ReadTimeline(string recordId,int skip,int count)=>JournalPage(recordId,skip,count,true);
         private Result<AdventureJournalPage> JournalPage(string recordId,int skip,int count,bool includeBattles)=>Query(owner=>{
             if(skip<0||count<1||count>100)throw new ArgumentException("历程页大小或位置无效。");
-            var result=service.store.Resolve(owner,recordId);
+            var result=service.ResolveForRead(owner,recordId);
             var all=result.Book.Observations.Values.Where(o=>o.Player==owner&&o.Kind==RecordObservationKind.AdventureJournal&&o.Journey!=null)
                 .Select(o=>o.Journey!).OrderByDescending(o=>o.Order).ThenByDescending(o=>o.Session,StringComparer.Ordinal).ToArray();
+            long? played;bool partial;
             var groups=all.GroupBy(e=>e.Session).ToArray();
-            long total=groups.Sum(g=>g.Max(e=>e.ActiveMilliseconds));
             var live=service.journey;
-            if(!result.Info.Sealed&&live!=null&&ReferenceEquals(live.Book,result.Book)&&service.OriginalJournalBody(live.Book,live.Role)&&service.JourneyEnabled())
-            {var same=all.FirstOrDefault(e=>e.Session==live.Session);if(same!=null)total=checked(total+Math.Max(0,service.clock.ElapsedMilliseconds-live.Start-same.ActiveMilliseconds));}
+            if(all.Length==0)
+            {
+                var duration=service.ReadDuration(result.Book,result.Info);played=duration.Milliseconds;partial=duration.Partial;
+            }
+            else
+            {
+                long total=groups.Sum(g=>g.Max(e=>e.ActiveMilliseconds));
+                if(!result.Info.Sealed&&live!=null&&ReferenceEquals(live.Book,result.Book)&&service.OriginalJournalBody(live.Book,live.Role)&&service.JourneyEnabled())
+                {var same=all.FirstOrDefault(e=>e.Session==live.Session);if(same!=null)total=checked(total+Math.Max(0,service.clock.ElapsedMilliseconds-live.Start-same.ActiveMilliseconds));}
+                partial=groups.Any(g=>!g.Any(e=>e.Event=="SessionClosed")&&(result.Info.Sealed?g.First().Event!="SealClock":live?.Session!=g.Key));
+                if(result.Book.Facts.Values.Any(f=>f.Fact.Kind==RecordEventKind.AdventureClosed&&string.CompareOrdinal(f.Fact.RecordedUtc,all[all.Length-1].TimeUtc)<0))partial=true;
+                played=total;
+            }
             var entries=all.Where(e=>e.Event is not ("Clock" or "SealClock" or "ReceiptOpened" or "ReceiptClosed"));
             if(includeBattles)
             {
-                var battles=result.Book.Facts.Values.Select(f=>f.Fact).Where(f=>f.Sequence<=result.Info.LastSequence&&f.Kind==RecordEventKind.BattleOpened&&f.BattleId.Length>0)
-                    .GroupBy(f=>f.BattleId,StringComparer.Ordinal).Select(g=>g.First()).Select(f=>new AdventureJournalEntry{Event="BattleOpened",Title="进入战斗",BattleId=f.BattleId,TimeUtc=f.RecordedUtc});
-                entries=entries.Concat(battles).OrderByDescending(e=>e.TimeUtc,StringComparer.Ordinal).ThenByDescending(e=>e.Order);
+                var facts=result.Book.Facts.Values.Select(f=>f.Fact).Where(f=>f.Sequence<=result.Info.LastSequence).ToArray();
+                var extra=new List<AdventureJournalEntry>();
+                foreach(var f in facts)
+                {
+                    if(f.Kind==RecordEventKind.BattleOpened&&f.BattleId.Length>0)
+                        extra.Add(new AdventureJournalEntry{Event="BattleOpened",Title="进入战斗",BattleId=f.BattleId,TimeUtc=f.RecordedUtc});
+                    else if(f.Kind==RecordEventKind.BattleResult&&f.BattleId.Length>0)
+                        extra.Add(new AdventureJournalEntry{Event="BattleResult",Title="战斗结果",BattleId=f.BattleId,TimeUtc=f.RecordedUtc,Choice=OutcomeLabel(f.Detail)});
+                    else if(f.Kind==RecordEventKind.MapAdvanced)
+                        extra.Add(new AdventureJournalEntry{Event="MapAdvanced",Title="地图推进",TimeUtc=f.RecordedUtc,Choice=f.Detail});
+                    else if(f.Kind==RecordEventKind.AdventureOpened)
+                        extra.Add(new AdventureJournalEntry{Event="AdventureOpened",Title="开始冒险",TimeUtc=f.RecordedUtc});
+                    else if(f.Kind==RecordEventKind.AdventureResumed)
+                        extra.Add(new AdventureJournalEntry{Event="AdventureResumed",Title="继续冒险",TimeUtc=f.RecordedUtc});
+                    else if(f.Kind==RecordEventKind.AdventureClosed)
+                        extra.Add(new AdventureJournalEntry{Event="AdventureClosed",Title="结束冒险",TimeUtc=f.RecordedUtc});
+                }
+                entries=entries.Concat(extra).OrderByDescending(e=>e.TimeUtc,StringComparer.Ordinal).ThenByDescending(e=>e.Order);
             }
             var page=entries.Skip(skip).Take(count+1).ToArray();
-            bool partial=groups.Any(g=>!g.Any(e=>e.Event=="SessionClosed") && (result.Info.Sealed?g.First().Event!="SealClock":live?.Session!=g.Key));
-            if(all.Length>0&&result.Book.Facts.Values.Any(f=>f.Fact.Kind==RecordEventKind.AdventureClosed&&string.CompareOrdinal(f.Fact.RecordedUtc,all[all.Length-1].TimeUtc)<0))partial=true;
-            return new AdventureJournalPage{Entries=page.Take(count).ToArray(),HasMore=page.Length>count,PlayedMilliseconds=all.Length==0?(long?)null:total,PartialDuration=partial};
+            return new AdventureJournalPage{Entries=page.Take(count).ToArray(),HasMore=page.Length>count,PlayedMilliseconds=played,PartialDuration=partial};
         });
     }
 }

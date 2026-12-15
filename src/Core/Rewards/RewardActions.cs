@@ -108,6 +108,8 @@ namespace Aura.Core.Rewards
                 if (!current.IsSuccess) return current;
                 if (!ReferenceEquals(row,latest) || row.State != RewardEntryState.Choosing || row.Candidates.Length == 0)
                     return RewardRules.Reject(CoreErrorCode.Conflict,"No open card selection at this revision.");
+                if(refresh&&row.ToolOffer&&(!ReferenceEquals(row.RefreshSource,refreshOption)||refreshOption!.Limit(reward.Adventure)==0))
+                    return RewardRules.Reject(CoreErrorCode.SourceUnavailable,"刷新工具已停用。");
                 return refresh && row.Refreshes == 0 ? RewardRules.Reject(CoreErrorCode.Conflict,"No refreshes remain.") : RewardRules.Ok();
             }
             check = Validate();
@@ -115,14 +117,21 @@ namespace Aura.Core.Rewards
             return operations.StageNativeStep(access,stage,"reward/" + reward.Scope.InstanceId + "/" + row.Id,Validate,() =>
             {
                 if (!refresh) { reward.Surface.Abandon(row); ChoiceClosed(reward,row); return; }
-                row.Refreshes--; reward.Changed(row);
+                // Pool quotas follow their owner's rules. A tool reroll spends its use only on replacement.
+                if(!row.ToolOffer)row.Refreshes--;
+                reward.Changed(row);
                 var next = reward.Surface.Refresh(row);
-                if (next.IsSuccess) ChoiceBound(reward,row,next.Value);
+                if (next.IsSuccess)
+                {
+                    if(row.ToolOffer&&row.Refreshes!=int.MaxValue)row.Refreshes--;
+                    ChoiceBound(reward,row,next.Value);
+                }
                 else
                 {
                     row.LastDrawFailure = next.Error.Message;
+                    ChoiceChanged?.Invoke();
                     Failure(reward,"refresh",next.Error);
-                    Diag.For(Log, "reward.refresh-consumed")?.Write(
+                    Diag.For(Log, row.ToolOffer?"reward.refresh-retained":"reward.refresh-consumed")?.Write(
                         ("scope", reward.Scope.InstanceId), ("entry", row.Id), ("remaining", row.Refreshes),
                         ("operation", stage.Operation));
                 }

@@ -24,10 +24,13 @@ namespace Aura.Core.Rewards
         internal string? NativeInstanceId;
         internal int? DisplayedMoney;
         internal int Refreshes;
+        internal object? RefreshSource;
+        internal bool ToolOffer=>RefreshSource!=null;
+
         internal RewardRow(string id, string provider, RewardEntrySpec item, RewardPoolSpec? pool = null)
         { Id = id; Provider = provider; Item = item; Pool = pool; Refreshes = pool?.Refreshes ?? 0; }
         internal RewardEntry Snapshot(int? predicted) => new RewardEntry(Id, Provider, Version, Item, State, Candidates, Refreshes,LastDrawFailure,GrantOperation,
-            NativeInstanceId,DisplayedMoney,predicted);
+            NativeInstanceId,DisplayedMoney,predicted,ToolOffer);
     }
 
     internal sealed class RowMutation

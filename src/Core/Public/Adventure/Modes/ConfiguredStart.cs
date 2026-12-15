@@ -5,14 +5,18 @@ using Aura.Core.Api.Hosting;
 
 namespace Aura.Core.Api.Adventure.Modes;
 
-/// <summary>Personal configuration is read when this player readies a new ordinary role. The resolver receives the effective career, including a stable random reveal.</summary>
+/// <summary>Frozen equipment resolver. Core calls it with the real role after native opening grants.</summary>
 public sealed class ConfiguredOpening
 {
     public long Revision {get;}
-    public string? Career {get;}
     public Func<string,OrdinaryStartChoice> ForCareer {get;}
-    public ConfiguredOpening(long revision,string? career,Func<string,OrdinaryStartChoice> forCareer)
-    {Revision=revision;Career=career;ForCareer=forCareer??throw new ArgumentNullException(nameof(forCareer));}
+    public ConfiguredOpening(long revision,Func<string,OrdinaryStartChoice> forCareer)
+    {Revision=revision;ForCareer=forCareer??throw new ArgumentNullException(nameof(forCareer));}
+}
+/// <summary>Optional extension to the game's career and partner selectors.</summary>
+public interface IStartSelectionApi
+{
+    Result<IDisposable> RegisterRandomOption(Func<ScopeRef,bool> enabled);
 }
 public interface IConfiguredStartApi
 {

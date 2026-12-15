@@ -92,8 +92,42 @@ namespace Aura.Networking.Tests
                 }
             }
         }
+        private static void LocalSelection(string root)
+        {
+            var host=new Peer(root,"Host");var guest=new Peer(root,"Guest");var link=new Link(host,guest);
+            var folder=Path.Combine(guest.Root,"Mods");var item=Path.Combine(folder,"Ink");
+            Directory.CreateDirectory(item);
+            var mod=new Witch.Mod.ModConfig{ModName="Ink",ModAuthor="Author",ModVersion="1",DirectoryName=item,WorkshopPublishedFileId=21,Enabled=false};
+            string file=Path.Combine(item,"ModConfig.json");
+            var config=new JObject{["ModName"]="Ink",["ModVersion"]="1",["Enabled"]=false,["Keep"]=42};
+            File.WriteAllText(file,config.ToString());
+            guest.Service.ObserveNativeInventory(folder,new[]{mod});
+            var record=guest.Service.InstalledForDiagnostics().Single();
+            host.Service.ObservePackage("host",record.Id,record.Name,record.Author,"21",true,"1","","","unverified");
+            link.Join(1);link.Drain();
+            var plan=Ok(guest.Api.CompareSessionConfiguration(guest.Lobby));
+            Check(plan.Packages.Any(ConsistencyService.IsLocalSwitch)&&!guest.Service.ApplyLocalSelection(plan,false).IsSuccess&&!mod.Enabled,
+                "only an explicit local confirmation may change enabled modules");
+            link.Join(2);link.Drain();
+            Check(!guest.Service.ApplyLocalSelection(plan,true).IsSuccess&&!mod.Enabled,"old lobby preview cannot be reused");
+            var fresh=Ok(guest.Api.CompareSessionConfiguration(guest.Lobby));
+            var applied=Ok(guest.Service.ApplyLocalSelection(fresh,true));
+            var doc=JObject.Parse(File.ReadAllText(file));
+            Check(applied==1&&mod.Enabled&&(bool)doc["Enabled"]!&&(int)doc["Keep"]! ==42&&
+                (bool)JObject.Parse(File.ReadAllText(Path.Combine(folder,"WorkshopModStates.json")))["EnabledByPublishedFileId"]!["21"]!,
+                "one confirmed switch preserves unrelated fields and updates the workshop flag");
+            Check(!guest.Service.ApplyLocalSelection(fresh,true).IsSuccess,"confirmed plan is single-use");
+            var switched=guest.Service.InstalledForDiagnostics().Single();
+            Check(switched.RequiresRestart&&switched.RunningProductVersion.Length==0,"the inactive mod was never loaded");
+            host.Service.ObservePackage("host",record.Id,record.Name,record.Author,"21",false,"1","","","unverified");
+            host.Service.RefreshLocal();link.Join(3);link.Drain();
+            var back=Ok(guest.Api.CompareSessionConfiguration(guest.Lobby));
+            Check(Ok(guest.Service.ApplyLocalSelection(back,true))==1&&!mod.Enabled&&
+                !guest.Service.InstalledForDiagnostics().Single().RequiresRestart,"return to startup selection removes a switch-only restart");
+        }
         public static void Run(string root)
         {
+            LocalSelection(Path.Combine(root,"switch"));
             string nativeRoot=Path.GetFullPath(Path.Combine(root,"Game","Mods"));
             string install=Path.Combine(nativeRoot,"Terrias");
             Check(ConsistencyService.DirectInstallation(nativeRoot,install)==install && ConsistencyService.DirectInstallation(nativeRoot,"Terrias")==install,

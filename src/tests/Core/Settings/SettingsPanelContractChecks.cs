@@ -45,23 +45,42 @@ namespace Aura.Content.Tests
                     Require(choices.Count(c=>c.Selected)==1&&choices.All(c=>c.ActionRole==GuiActionRole.Segment),"Scope selector lost its active segment.");
                     Ok(world.Views.Input(Current(),"Scope/"+kind));
                 }
-                void Category(string id)=>Ok(world.Views.Input(Current(),"Category/"+id));
+                void Category(string id)
+                {
+                    Ok(world.Views.Input(Current(),"Category/"+id));
+                    if(id=="extensions"||id=="records")
+                        foreach(var k in Current().Components.Keys.Where(k=>k.StartsWith("Fold/"+id+"/",StringComparison.Ordinal)).ToArray())
+                            if(!Current().Components[k].Selected)Ok(world.Views.Input(Current(),k));
+                }
                 Require(!world.Views.Visible(ViewSurface.Menu).Any(v=>v.Id.Provider.Value=="AuraTools"),"Unexpected main-menu launcher.");
                 Ok(world.Views.Navigation!.Settings());
-                Require(Current().Components["PageTitle"].Text=="通用设置","The fifth tab did not open its default directory.");
-                Category("wonder");
+                Require(Current().Components["PageTitle"].Text=="全部","The fifth tab did not open its default directory.");
+                var cards=Current().Components;
+                var expected=new[]{"gameplay/start","gameplay/random","gameplay/cards","gameplay/refresh","gameplay/meal","gameplay/vault",
+                    "media/skin","media/visual","media/music","media/sfx","media/emoji","media/voice","media/rolecg","media/cardcg",
+                    "records/data","records/dpt","records/history","records/replays","records/export",
+                    "online/sync","online/lobby","online/version","system/logs","system/presets","system/health"};
+                var missing=expected.Where(key=>!cards.ContainsKey("Module/"+key)).ToArray();
+                Require(missing.Length==0&&cards.Keys.Count(k=>k.StartsWith("Module/",StringComparison.Ordinal)&&
+                    !k.StartsWith("Module/extensions/",StringComparison.Ordinal))==25,"Unexpected fixed tool cards: "+string.Join(",",missing));
+                Require(cards["Fold/gameplay/meal"].Text.Contains("64")&&cards["Fold/gameplay/refresh"].Text.Contains("1 次")&&
+                    cards["Fold/records/data"].Text.Contains("详细"),"module summaries lost the live configuration");
+                Require(cards.ContainsKey("Open/tool:Core/ModSync")&&cards.ContainsKey("Open/tool:AuraTools/PixelEmoji")&&
+                    cards.ContainsKey("Open/tool:AuraTools/OrdinaryStart")&&cards.Keys.Count(k=>k.StartsWith("Category/",StringComparison.Ordinal))==7,
+                    "Settings omitted a disabled module entry, an on-demand sync action or a category.");
+                Category("gameplay");
                 var wonder=Current();
-                Require(wonder.Components["Open/tool:AuraTools/OrdinaryStart"].Enabled&&wonder.Components["Name/tool:AuraTools/OrdinaryStart"].Text.Split('\n')[0]=="自定义开局","The pre-departure setup is missing from Wonder Tools");
+                Require(wonder.Components["Open/tool:AuraTools/OrdinaryStart"].Enabled&&wonder.Components.ContainsKey("Module/gameplay/start")&&wonder.Components.ContainsKey("Module/gameplay/random"),"The pre-departure setup is missing from Wonder Tools");
                 var lobby=world.Scopes.Open(ScopeKind.Lobby,runtime,OwnerRef.System,"setup-room");
                 var toolbar=world.Views.Gui.Routes(Aura.Core.Api.GUI.GuiArea.Toolbox).Select(r=>r.Entry.Id).ToArray();
                 Require(toolbar.Contains("LobbyDpt")&&toolbar.Contains("LobbyJourney")&&!toolbar.Contains("OrdinaryStart"),"The lobby did not expose the two record readers independently of pre-departure setup");
                 world.Scopes.Close(lobby);
                 Ok(world.Views.Input(Current(),"DirectorySearch","保险箱"));
                 Ok(world.Views.Input(Current(),"Find/field:AuraTools/Tools.SafeBox"));
-                Require(Current().Components["PageTitle"].Text=="冒险工具","Search failed to navigate across categories.");
+                Require(Current().Components["PageTitle"].Text=="游戏体验","Search failed to navigate across categories.");
                 world.Views.Navigation.LeaveSettings(false);Ok(world.Views.Navigation.Settings());
-                Require(Current().Components["PageTitle"].Text=="冒险工具","Switching native tabs lost the category.");
-                Category("content");
+                Require(Current().Components["PageTitle"].Text=="游戏体验","Switching native tabs lost the category.");
+                Category("extensions");
                 var tones=Current().Components["Options/field:Scopes/Tone"].Children;
                 Require(tones.Count==2&&tones[0].Selected&&tones.All(c=>c.ActionRole==GuiActionRole.Segment),"Named pair did not use independent segments.");
                 Ok(world.Views.Input(Current(),tones[1].Key));
@@ -91,7 +110,12 @@ namespace Aura.Content.Tests
                 Ok(world.Views.Input(adventurePage,Editor(adventurePage,"Adventure"),"9"));
                 Require(Ok(live.GetEffectiveSetting("Scopes/Adventure",journey)).PlayerJson=="9","The actual adventure editor wrote to a battle or runtime scope.");
                 Scope("Runtime");Editor(Current(),"Runtime");Scope("Battle");Category("records");
-                void Launch(string id)=>Ok(world.Views.Input(Current(),"Open/tool:AuraTools/"+id));
+                void Launch(string id)
+                {
+                    string key="Open/tool:AuraTools/"+id;
+                    Require(Current().Components.TryGetValue(key,out var action)&&action.Enabled,"Missing launch "+id+" "+action?.Text+" / "+string.Join(",",Current().Components.Keys.Where(k=>k.StartsWith("Open/")||k.StartsWith("Fold/"))));
+                    Ok(world.Views.Input(Current(),key));
+                }
                 Launch("CaptureSample");
                 var sample=At(ViewSurface.Overlay,"SimulationSamples");
                 Require(sample.Components.ContainsKey("SaveSample"),"No manual capture in the current battle.");
@@ -104,7 +128,7 @@ namespace Aura.Content.Tests
                     At(ViewSurface.Overlay,"AdventureRecords").Root.Kind==ComponentKind.Hidden,
                     "Battle closure left an input-capturing window behind.");
                 Require(!world.Views.Input(sample,"SaveSample").IsSuccess,"A closed battle accepted a sample request.");
-                Category("content");Editor(Current(),"Adventure");
+                Category("extensions");Editor(Current(),"Adventure");
                 world.Scopes.Close(journey);
                 Require(Editor(Current(),"Runtime").Length!=0 && !Current().Components.ContainsKey("ShowScopes"),
                     "Closed scopes remained selectable after the adventure ended.");
@@ -115,10 +139,10 @@ namespace Aura.Content.Tests
                     "Session closure retained a suspended editor choice or its source inspector.");
                 Require(Current().Root.Kind==ComponentKind.Hidden,"Actual settings close did not release its visible model.");
                 Ok(world.Views.Navigation.Settings());
-                Require(Current().Components["PageTitle"].Text=="通用设置","New window retained the previous category.");
+                Require(Current().Components["PageTitle"].Text=="全部","New window retained the previous category.");
                 PresetPanelChecks.Run(world,ui,root,Current);
                 ResourcePanelChecks.Run(world,root,Current);
-                Category("content");ChooseMode();
+                Category("extensions");ChooseMode();
                 var newJourney=world.Scopes.Open(ScopeKind.Adventure,runtime,OwnerRef.System,"second-adventure");
                 world.Choices.Tick();Require(!world.Choices.Pending,"Changing scenes retained the previous scope's pending choice.");
                 world.Scopes.Close(newJourney);

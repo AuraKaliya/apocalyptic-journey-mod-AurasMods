@@ -42,12 +42,14 @@ namespace Aura.Core.Settings
         internal SettingsService(ScopeCatalog scopes,OperationCoordinator operations,SystemFileStore files,
             Action<string> log,Func<long>? resourceRevision=null,
             Func<SessionAccess,string,ScopeRef,PublishedResource?>? resolvePublished=null,
-            Func<SessionAccess,string,ScopeRef,ResourceKind?>? resolveNativeKind=null)
+            Func<SessionAccess,string,ScopeRef,ResourceKind?>? resolveNativeKind=null,
+            string? dataRoot=null)
         {
             this.scopes=scopes;this.operations=operations;this.files=files;
             this.log=log;this.resourceRevision=resourceRevision??(()=>0);
             this.resolvePublished=resolvePublished;
             this.resolveNativeKind=resolveNativeKind;
+            InitializeConfigRoot(dataRoot,files);
             scopes.Released+=ReleaseScope;
             RefreshProfile();
         }
@@ -101,6 +103,7 @@ namespace Aura.Core.Settings
             refreshing=true;
             try
             {
+                ReloadProviderConfigs(null);
                 bool changedOwner=storage!=null && (!scopes.ProfileReady || !player.Equals(scopes.LocalPlayer));
                 if(changedOwner){ProfileChanged?.Invoke();shared.Clear();}
                 storage?.Close();storage=null;personal=null;storageApi=null;storageError=null;
@@ -128,7 +131,7 @@ namespace Aura.Core.Settings
             if(closed)return;
             closed=true;scopes.Released-=ReleaseScope;
             CloseNetwork();
-            storage?.Close(); storage=null;personal=null;storageApi=null;shared.Clear();declarations.Clear();drafts.Clear();Changed=null;ProfileChanged=null;
+            storage?.Close(); storage=null;personal=null;storageApi=null;shared.Clear();declarations.Clear();drafts.Clear();defaultOverrides.Clear();providerConfigs.Clear();Changed=null;ProfileChanged=null;DefaultOverridesChanged=null;
         }
         private static JObject Empty() => new JObject {["values"]=new JObject(),["versions"]=new JObject()};
 
@@ -260,9 +263,13 @@ namespace Aura.Core.Settings
             if(required.HasValue && scope.Kind!=required.Value) return Result<SettingSnapshot>.Failure(CoreErrorCode.ScopeClosed,"Setting is unavailable in this scope.");
             string? chosen=saved?["value"]?.ToString(Formatting.None);
             bool usable=spec!=null && (chosen==null||Value(spec,chosen).IsSuccess && Available(access,spec,chosen,scope));
+            string? declaredOverride=null;
+            TryResolveDefaultOverride(access,key,spec,scope,out declaredOverride,out string? effectiveOverride);
             string? effective=null;
             var source=SettingSource.Unavailable;
             if(chosen!=null && usable){effective=chosen;source=SettingSource.PlayerOverride;}
+            else if(effectiveOverride!=null){effective=effectiveOverride;source=SettingSource.DefaultOverride;}
+            else if(TryResolveConfigDefault(access,spec,Provider(key),scope,false,out string? configEffective)){effective=configEffective;source=SettingSource.ProviderDefault;}
             else if(spec!=null && Available(access,spec,spec.DefaultJson,scope)){effective=spec.DefaultJson;source=SettingSource.ProviderDefault;}
             else if(spec?.NativeResource!=null && CheckResource(access,spec,spec.NativeResource,scope).IsSuccess)
             {effective=new JValue(spec.NativeResource).ToString(Formatting.None);source=SettingSource.Native;}
@@ -274,7 +281,7 @@ namespace Aura.Core.Settings
                 writer,new Revision(Version(body,key)),chosen,spec?.DefaultJson,effective,source,spec!=null,usable,canEdit&&authority&&access.IsProfileReady,
                 spec?.Choices,spec?.Minimum,spec?.Maximum,spec?.NativeResource,SettingTargets.For(key,writer,scope,access.LocalPlayer),declaration?.Revision??default,spec?.ResourceKinds,
                 effective!=null&&spec?.Kind==SettingValueKind.Resource?MediaKind(access,(string)OperationJournal.Parse(effective)!,scope):null,spec?.ResourceTarget)
-                {CanRequestHostChange=access.IsProfileReady&&GuestMayRequest(spec,scope),DefaultResource=DefaultResource(spec)});
+                {CanRequestHostChange=access.IsProfileReady&&GuestMayRequest(spec,scope),DefaultResource=DefaultResource(spec),DefaultOverrideJson=declaredOverride});
         }
         private static CoreError Stale(string key,long actual) => new CoreError(CoreErrorCode.StaleRevision,"The setting changed after it was displayed.","revision",actual,new[]{key});
     }

@@ -29,9 +29,14 @@ namespace Aura.Core.Records
         }
         private void ObserveRandom(DrawReceipt receipt)=>Safe(()=>
         {
-            if(!Detailed&&battle.HasValue&&receipt.Stream.Owner.Kind==OwnerKind.Player)return;
+            if(!ShouldCapture||!adventure.HasValue||!core.HasLocalPlayer)return;
+            if(receipt.Stream.Owner.Kind==OwnerKind.Player)
+            {
+                if(!PrivateDetailed)return;
+            }
+            else if(!PublicDetailed&&!PrivateDetailed)return;
             var book=active;
-            if(book==null||!receipt.Operation.HasValue||!adventure.HasValue||!core.HasLocalPlayer||
+            if(book==null||!receipt.Operation.HasValue||
                 !scopes.Contains(adventure.Value,receipt.Stream.Scope)||book.Header.Perspective!=core.LocalPlayer.Id)return;
             string operation=receipt.Operation.Value.Value;
             string stream=receipt.Stream.Provider.Value+"/"+receipt.Stream.Id;
@@ -50,12 +55,12 @@ namespace Aura.Core.Records
         });
         private void ObserveReplica(CombatSettlement item)
         {
-            if(!Detailed||!battle.Equals(item.Target.Battle)||!replicaBattle.Equals(item.Target.Battle)||battleId.Length==0)return;
+            if(!PrivateDetailed||!battle.Equals(item.Target.Battle)||!replicaBattle.Equals(item.Target.Battle)||battleId.Length==0)return;
             Local(RecordObservationKind.ReplicaEffect,item.Operation.Value,item.Step.Value,item.Target.InstanceId,item.HealthAfter,item.ShieldAfter);
         }
         private void ObservePhysicalPlay(ScopeRef scope,OwnerRef player,string play,string instance,string definition,string? target)=>Safe(()=>
         {
-            if(!Detailed||!scope.Equals(battle)||active==null||!core.HasLocalPlayer||!player.Equals(core.LocalPlayer)||active.Header.Perspective!=player.Id)return;
+            if(!PrivateDetailed||!scope.Equals(battle)||active==null||!core.HasLocalPlayer||!player.Equals(core.LocalPlayer)||active.Header.Perspective!=player.Id)return;
             string operation="card/"+player.Id+"/"+play;
             string id=RecordJson.Key(player.Id,battleId,operation,"physical",RecordObservationKind.PhysicalCardPlay.ToString());
             if(active.Observations.ContainsKey(id))return;
@@ -63,7 +68,7 @@ namespace Aura.Core.Records
         });
         private void ObservePayment(ScopeRef scope,PublicCardPlay card)=>Safe(()=>
         {
-            if(!nativeOrigin||!Authority||active==null||!scope.Equals(battle))return;
+            if(!ShouldCapture||!nativeOrigin||!Authority||active==null||!scope.Equals(battle))return;
             string operation="card/"+card.Player.Id+"/"+card.PlayId;
             var f=Fact(RecordEventKind.CardPaid,operation,"paid");f.ActionId=card.PlayId;f.Source=card.Definition;f.OwnerId=card.Player.Id;
             f.TargetId=card.TargetInstance;f.Paid=card.Paid;f.CardDelayed=card.Delayed;Append(f);
@@ -76,11 +81,11 @@ namespace Aura.Core.Records
         });
         private void ObserveDenial(ScopeRef scope,OwnerRef player,string play,string card,string reason)=>Safe(()=>
         {
-            if(Detailed&&scope.Equals(battle)&&player.Equals(core.LocalPlayer))Local(RecordObservationKind.CardRejected,"card/"+play,"denied",source:card,reason:reason);
+            if(PrivateDetailed&&scope.Equals(battle)&&player.Equals(core.LocalPlayer))Local(RecordObservationKind.CardRejected,"card/"+play,"denied",source:card,reason:reason);
         });
         private void ObserveAction(ScopeRef scope,CombatActionReceipt action)=>Safe(()=>
         {
-            if(!nativeOrigin||!Authority||active==null||!scope.Equals(battle))return;
+            if(!ShouldCapture||!nativeOrigin||!Authority||active==null||!scope.Equals(battle))return;
             var f=Fact(RecordEventKind.ActionSettled,action.Operation.Value,action.Complete?"action/complete":"action/partial/"+action.Segments.Count.ToString(CultureInfo.InvariantCulture));
             var first=action.Segments.FirstOrDefault();
             if(first!=null&&active.ByStep(battleId,action.Operation.Value,first.Step.Value) is RecordFact original)
@@ -92,7 +97,7 @@ namespace Aura.Core.Records
             if(!action.Complete){f.Gap=RecordGapKind.State;f.Detail="原行动仍缺少可确认的结算段。";}
             Append(f);
         });
-        internal string MediaArchive=>Detailed&&!closed&&active!=null&&adventure.HasValue&&core.HasLocalPlayer&&active.Header.Perspective==core.LocalPlayer.Id?active.Header.Adventure:"";
+        internal string MediaArchive=>PrivateComplete&&!closed&&active!=null&&adventure.HasValue&&core.HasLocalPlayer&&active.Header.Perspective==core.LocalPlayer.Id?active.Header.Adventure:"";
         internal void Media(RecordedMediaCue cue)=>Safe(()=>
         {
             if(MediaArchive.Length==0)return;

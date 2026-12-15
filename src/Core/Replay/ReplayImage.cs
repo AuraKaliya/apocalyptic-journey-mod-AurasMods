@@ -9,7 +9,7 @@ using UnityEngine;
 
 namespace Aura.Core.Replay
 {
-    // Both the preview and AVI use exactly the same archive, drawing and fallback.
+    // Both the preview and MP4 use exactly the same archive, drawing and fallback.
     internal sealed class ReplayImage : IDisposable
     {
         private readonly int width, height, size;
@@ -37,7 +37,7 @@ namespace Aura.Core.Replay
         internal ReplayImage(VideoProfile profile,ReplaySceneTrack? original=null)
         {
             this.original=original;
-            if(original!=null)structured=new StructuredFrameRenderer(original.Structured,profile.Width,profile.Height);
+            if(original!=null)structured=new StructuredFrameRenderer(original.Structured,profile.Width,profile.Height,profile.IncludeHud);
             width=profile.Width;height=profile.Height;size=Math.Max(11,Math.Min(24,height/24));
             font=Font.CreateDynamicFontFromOSFont(new[]{"Microsoft YaHei UI","Microsoft YaHei","Noto Sans CJK SC","Arial"},size);
             if(font==null)throw new InvalidOperationException("未能打开回放画面的中文字体。");
@@ -170,9 +170,9 @@ namespace Aura.Core.Replay
             var state=Compose(picture,span);
             if(!state.Structured&&!allowFallback)throw new InvalidOperationException("原画面无法输出，须确认降级："+string.Join("，",state.Reasons));
             if(!state.Structured)foreach(var reason in state.Reasons)FallbackReasons.Add(reason);
-            return frame.EncodeToJPG(82);
+            return frame.GetRawTextureData();
         }
-        internal byte[] Encode(ReplayFrame picture){Summary(picture,"缺少原画面");return frame.EncodeToJPG(82);}
+        internal byte[] Encode(ReplayFrame picture){Summary(picture,"缺少原画面");return frame.GetRawTextureData();}
         public void Dispose(){structured?.Dispose();Font.textureRebuilt-=Rebuilt;UnityEngine.Object.Destroy(frame);UnityEngine.Object.Destroy(font);}
     }
 }

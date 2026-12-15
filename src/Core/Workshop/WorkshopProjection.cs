@@ -170,7 +170,11 @@ namespace Aura.Core.Workshop
                         available[reference] = parsed.Value.Release.Kind;
                         localFailures.Remove(reference);
                     }
-                    if (previous.Count != available.Count || previous.Values.Any(r => !available.ContainsKey(r))) availabilityChanged?.Invoke();
+                    if (previous.Count != available.Count || previous.Values.Any(r => !available.ContainsKey(r)))
+                    {
+                        presenter?.InvalidateTiles();
+                        availabilityChanged?.Invoke();
+                    }
                 } while (projectAgain);
             }
             finally { projecting = false; }

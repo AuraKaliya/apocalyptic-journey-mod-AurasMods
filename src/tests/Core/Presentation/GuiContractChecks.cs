@@ -361,37 +361,19 @@ internal static class GuiContractChecks
             string voice=Ok(settings.RegisterSetting(new SettingSpec("Voice","试听示例",SettingValueKind.Resource,
                 Newtonsoft.Json.JsonConvert.SerializeObject(address),resourceKinds:new[]{ResourceKind.Audio},resourceTarget:new ResourceTarget(ResourceUse.Voice,"Example"))));
             var home=w.Views.Navigation!;
-            Expect(home.Available&&home.Title=="Terrias","Standalone content settings unavailable");
-            Ok(home.Settings());
-            var homeView=w.Views.Visible(ViewSurface.SettingsPage).Single(v=>v.Id.LocalId=="NativeSettings");
-            var model=Ok(w.Views.Mount(homeView,w.Scopes.Root));
-            Expect(model.Components["Setting/"+field].ActionRole==GuiActionRole.Switch&&
-                model.Components["Row/"+voice].Resource=="settings.resource"&&model.Components["Preview/"+voice].Text=="试听"&&
-                model.Components["Label/"+voice+"/Hint"].Text=="序幕 · Terrias"&&
-                !model.Components.Values.Any(n=>n.Text.Contains(address)),"Standalone settings leaked a media key or lost a typed control.");
-            Ok(w.Views.Input(model,"Preview/"+voice));
-            model=Ok(w.Views.Mount(homeView,w.Scopes.Root));
-            Expect(model.Components["Media"].Resource==address,"Standalone preview was consumed by an intermediate refresh.");
-            w.Views.PreviewEnded(model,"Media",true);
-            model=Ok(w.Views.Mount(homeView,w.Scopes.Root));
-            Expect(!model.Components.ContainsKey("Media"),"Standalone audition did not return to the idle state.");
-            Ok(w.Views.Input(model,"Setting/"+voice));
-            var voiceChoice=w.Choices.Active!;
-            Expect(voiceChoice.Definition.Options.Select(o=>o.Id).SequenceEqual(new[]{address}),
-                "Standalone resource picker offered audio from another speaker or use.");
-            Ok(w.Choices.Input(voiceChoice,null));
-            model=Ok(w.Views.Mount(homeView,w.Scopes.Root));
-            Ok(w.Views.Input(model,"Setting/"+field));
-            Expect(Ok(settings.GetEffectiveSetting(field,w.Scopes.Root)).EffectiveJson=="false","Standalone override missing");
-            var portal=new GuiEntry("Settings","设置",GuiArea.SettingsHome)
+            Expect(!home.Available&&!home.Settings().IsSuccess&&w.Views.Visible(ViewSurface.SettingsPage).Count()==0,
+                "A content provider must not create a fallback settings tab.");
+            Expect(Ok(settings.GetEffectiveSetting(voice,w.Scopes.Root)).EffectiveJson!.Contains(address)&&
+                Ok(settings.GetEffectiveSetting(field,w.Scopes.Root)).EffectiveJson=="true","Standalone content defaults must remain available.");
+            var portal=new GuiEntry("Settings","设置",GuiArea.SettingsHome,_=>{},settingsView:"TestHome")
                 .WithLocalizedTitle(new GuiText("妙妙工具","妙妙工具","AuraTools","AuraTools"));
             var hidden=Ok(reader.Register(portal,_=>Result<Unit>.Success(Unit.Value),_=>false));
-            Expect(Ok(w.Views.Mount(homeView,w.Scopes.Root)).Components.ContainsKey("Setting/"+field),"Hidden provider suppressed settings");
+            Expect(!home.Available,"An unavailable manager must not own the settings tab.");
             Ok(reader.Update(hidden,portal,_=>Result<Unit>.Success(Unit.Value)));
-            Expect(home.Title=="AuraTools","Dual-provider settings were not unified");
+            Expect(home.Available&&home.Title=="设置","The active manager owns the tab.");
             Expect(home.TitleIn("zh-CN")=="妙妙工具"&&home.TitleIn("en")=="AuraTools","Settings tab must follow the active locale");
             a.Close();
-            Expect(home.Title=="Terrias"&&!w.Views.Gui.Has(GuiArea.MapTopBar,"AuraTools")&&w.Views.Gui.Routes(GuiArea.MapTopBar).Count==0,"Unload did not restore standalone settings");
+            Expect(!home.Available&&!w.Views.Gui.Has(GuiArea.MapTopBar,"AuraTools")&&w.Views.Gui.Routes(GuiArea.MapTopBar).Count==0,"Unload did not remove the manager");
             Console.WriteLine("R3 GUI contracts passed: "+count);
         }
         finally{t.Close();local.Close();a.Close();w.Close();}

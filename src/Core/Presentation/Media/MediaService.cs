@@ -105,9 +105,11 @@ namespace Aura.Core.Presentation.Media
         {
             this.scopes=scopes;this.content=content;this.settings=settings;this.network=network;this.cards=cards;this.effects=effects;this.careers=careers;this.events=events;this.operations=operations;this.log=log;
             owner=new SessionAccess(scopes,"Core","PresentationSignals",log);preferences=settings.Bind(owner);
-            foreach(PresentationSlot slot in Enum.GetValues(typeof(PresentationSlot))){EnsureField(slot,"*");EnsureField(slot,"");}
+            foreach(PresentationSlot slot in Enum.GetValues(typeof(PresentationSlot)))
+                if(slot!=PresentationSlot.RouteStory){EnsureField(slot,"*");EnsureField(slot,"");}
             RegisterScenerySettings();RegisterIconSettings();RegisterAudioSwitches();RegisterMaterialSettings();
             settings.Changed+=ForgetSelections;
+            settings.Changed+=ResyncRoleSkin;
             projection=network.RegisterMemberProjection("Presentation.Signals",Project,Accept);
             network.PresentationReceived+=Receive;network.MembershipChanged+=Membership;network.Ticked+=Tick;scopes.Released+=CloseScope;
         }
@@ -122,16 +124,18 @@ namespace Aura.Core.Presentation.Media
         {
             if(closed)return;closed=true;
             settings.Changed-=ForgetSelections;
+            settings.Changed-=ResyncRoleSkin;
             signals?.Dispose();signals=null;
             foreach(var job in jobs.Values.ToArray())Stop(job,"运行时结束。");
             foreach(var watch in watchers.ToArray())watch.Dispose();
             foreach(var watch in recentWatchers.ToArray())watch.Dispose();
             player?.Dispose();player=null;projection.Dispose();network.PresentationReceived-=Receive;network.MembershipChanged-=Membership;network.Ticked-=Tick;scopes.Released-=CloseScope;
-            routes.Clear();openRoutes.Clear();owner.Close();jobs.Clear();definitions.Clear();declaredSubjects=null;fields.Clear();
+            routes.Clear();openRoutes.Clear();ClearRemoteSyncState();owner.Close();jobs.Clear();definitions.Clear();declaredSubjects=null;fields.Clear();
         }
         private void CloseScope(ScopeRef scope)
         {
             CloseRoutes(scope);
+            CloseRemoteSyncScope(scope);
             foreach(var key in selectedSubjects.Keys.Where(k=>k.Item1.Equals(scope)).ToArray())selectedSubjects.Remove(key);
             foreach(var job in jobs.Values.Where(j=>j.Scope.Equals(scope)).ToArray()){Stop(job,"原演出作用域已结束。");jobs.Remove(job.Id);}
             foreach(var watch in watchers.Where(w=>w.InScope(scope)).ToArray())watch.Dispose();
@@ -142,7 +146,7 @@ namespace Aura.Core.Presentation.Media
         }
         internal void Actual(ScopeRef scope,PresentationSlot slot,string subject,string value)
         {if(owner.HasLocalPlayer)lastActual[(scope,slot,subject,owner.LocalPlayer.Id)]=value;}
-        internal void ProfileChanged(){ForgetSelections();GuiIconsChanged();lastActual.Clear();lastDefault.Clear();optionsCache.Clear();}
+        internal void ProfileChanged(){ForgetSelections();ClearRemoteSyncState();GuiIconsChanged();lastActual.Clear();lastDefault.Clear();optionsCache.Clear();}
         internal Asset[] PersonalAssets(ScopeRef scope,PresentationSlot slot,string subject)
         {
             if(!owner.HasLocalPlayer||closed||!scopes.IsLive(scope)||!PersonalSlotEnabled(scope,slot))return Array.Empty<Asset>();
@@ -192,8 +196,9 @@ namespace Aura.Core.Presentation.Media
         internal void ForgetSelections()=>selectedSubjects.Clear();
         internal bool HasPresentation(PresentationSlot slot,string subject,ScopeRef? context=null,bool exact=false)
         {
+            if(slot==PresentationSlot.RouteStory)return false;
             if(DeclaredSubject(slot,subject)||!exact&&DeclaredSubject(slot,"*"))return true;
-            if(!owner.HasLocalPlayer||closed)return false;
+            if(!owner.HasLocalPlayer||closed||!fields.ContainsKey((slot,"")))return false;
             var scope=context??NativeScope();
             if(!selectedSubjects.TryGetValue((scope,slot),out var names))
             {
@@ -208,11 +213,15 @@ namespace Aura.Core.Presentation.Media
             }
             return names.Contains(subject)||!exact&&names.Contains("*");
         }
-        internal string? NativeSignal(ScopeRef scope,PresentationSlot slot,string subject,string operation,string step)
+        internal string? NativeSignal(ScopeRef scope,PresentationSlot slot,string subject,string operation,string step,string? career=null)
         {
-            if(!owner.HasLocalPlayer||Preferred(scope,slot,subject)==null)return null;
+            if(slot==PresentationSlot.RouteStory||!owner.HasLocalPlayer)return null;
+            var selected=PersonalAssets(scope,slot,subject);
+            if(selected.Length==0)return null;
             var input=new PresentationRequest(scope,slot,subject,operation,step);
-            var result=Begin(owner,input,true,slot==PresentationSlot.BattleMusic);return result.IsSuccess?result.Value.Id:null;
+            var result=Begin(owner,input,true,slot==PresentationSlot.BattleMusic);
+            if(result.IsSuccess)TryBroadcastTrigger(scope,slot,subject,operation,step,selected,career??PresentationSubjects.CareerFor(slot,subject)??"");
+            return result.IsSuccess?result.Value.Id:null;
         }
         internal void EndSignal(string id){if(jobs.TryGetValue(id,out var previous))Stop(previous,"原生播放身份已切换。");}
         private string EnsureField(PresentationSlot slot,string subject)
@@ -264,9 +273,9 @@ namespace Aura.Core.Presentation.Media
         internal static string Title(PresentationSlot slot)=>slot switch{
             PresentationSlot.RoleSkin=>"角色皮肤",PresentationSlot.CardArtwork=>"卡面",PresentationSlot.CardFrame=>"卡框",PresentationSlot.BattleMusic=>"战斗背景音乐",
             PresentationSlot.CardSound=>"出牌音效",PresentationSlot.Voice=>"角色语音",PresentationSlot.SkillScene=>"技能 CG",PresentationSlot.CardScene=>"出牌 CG",
-            PresentationSlot.MealScene=>"美餐 CG",PresentationSlot.ModeCover=>"模式封面",PresentationSlot.ModeHighlight=>"模式选中封面",
+            PresentationSlot.MealScene=>"美餐 CG",PresentationSlot.LowHealthScene=>"低血量 CG",PresentationSlot.ModeCover=>"模式封面",PresentationSlot.ModeHighlight=>"模式选中封面",
             PresentationSlot.BattlefieldBackdrop=>"战斗场地",PresentationSlot.MapNodeArtwork=>"地图节点图",PresentationSlot.BlessingIcon=>"祝福图标",
-            PresentationSlot.BuffIcon=>"状态图标",PresentationSlot.EnemyDictionaryIcon=>"敌人图鉴头像",PresentationSlot.CardMaterial=>"卡牌动态材质",PresentationSlot.GuiEntryIcon=>"工具栏图标",_=>"事件 CG"};
+            PresentationSlot.BuffIcon=>"状态图标",PresentationSlot.EnemyDictionaryIcon=>"敌人图鉴头像",PresentationSlot.CardMaterial=>"卡牌动态材质",PresentationSlot.GuiEntryIcon=>"工具栏图标",PresentationSlot.RouteStory=>"模式剧情",_=>"演出"};
         private static bool Matches(PresentationSlot slot,ResourceKind kind)=>ResourceTarget.Accepts(ResourceTarget.UseFor(slot),kind);
         private static bool NativeAddress(string? key)=>key!=null&&(GameMedia.TryResolveAddress(key,out _,out _)||NativeMediaSource.MusicKey(key,out _,out _));
         private static bool Address(string? key)=>key!=null&&(NativeAddress(key)||ResourceId.TryParse(key,out _));
@@ -346,7 +355,7 @@ namespace Aura.Core.Presentation.Media
                         found=Resolve(slot,d.Id,alternate,d.Spec.Seconds,scope,subject);
                     }
                     prepared.Add(new PresentationOption(d.Id,d.Spec.Title,found.IsSuccess?found.Value.Resource:d.Spec.Resource,found.IsSuccess?found.Value.Version:null,
-                        found.IsSuccess&&found.Value.Digest.Length>0?found.Value.Digest:null,found.IsSuccess,found.IsSuccess?"":found.Error.Message));
+                        found.IsSuccess&&found.Value.Digest.Length>0?found.Value.Digest:null,found.IsSuccess,found.IsSuccess?"":found.Error.Message,d.Spec.SyncPolicy));
                 }
                 if(slot!=PresentationSlot.CardMaterial&&(!runtimeOnly||selected?.StartsWith(RawPrefix,StringComparison.Ordinal)==true))
                 {
@@ -374,7 +383,7 @@ namespace Aura.Core.Presentation.Media
         }
         private Result<PresentationChoices> Choices(ScopeRef scope,PresentationSlot slot,string subject,string? native,bool runtimeOnly=false)
         {
-            if(!Enum.IsDefined(typeof(PresentationSlot),slot)||!Subject(subject)||native!=null&&!NativeAddress(native))return Fail<PresentationChoices>(CoreErrorCode.InvalidInput,"无效的信号、对象或宿主素材。");
+            if(!Enum.IsDefined(typeof(PresentationSlot),slot)||slot==PresentationSlot.RouteStory||!fields.ContainsKey((slot,"*"))||!Subject(subject)||native!=null&&!NativeAddress(native))return Fail<PresentationChoices>(CoreErrorCode.InvalidInput,"无效的信号、对象或宿主素材。");
             string globalField=fields[(slot,"*")],field=fields[(slot,subject=="*"?"*":"")];
             var pref=preferences.GetEffectiveSetting(field,scope);
             if(!pref.IsSuccess)return Result<PresentationChoices>.Failure(pref.Error);
@@ -420,7 +429,8 @@ namespace Aura.Core.Presentation.Media
             }
             if(!PersonalSlotEnabled(scope,slot)){effective=null;source=PresentationSource.Native;reason="玩家已关闭本类个人表现。";}
             lastActual.TryGetValue((scope,slot,subject,owner.LocalPlayer.Id),out var actualValue);
-            return Result<PresentationChoices>.Success(new PresentationChoices(scope,slot,owner.LocalPlayer.Id,subject,selected,effective,source,field,pref.Value.Revision,options,reason.Trim(),actualValue,inherited,defaultRevision));
+            var syncPolicy=ResolveSlotSyncPolicy(scope,slot,out _,out var syncKey);
+            return Result<PresentationChoices>.Success(new PresentationChoices(scope,slot,owner.LocalPlayer.Id,subject,selected,effective,source,field,pref.Value.Revision,options,reason.Trim(),actualValue,inherited,defaultRevision,syncPolicy,syncKey.Length>0?syncKey:null));
         }
     }
 }

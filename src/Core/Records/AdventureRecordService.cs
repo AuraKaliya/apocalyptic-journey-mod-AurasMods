@@ -77,15 +77,18 @@ namespace Aura.Core.Records
             if(native!=null||closed)return;
             store.BeginRecording();
             native=new NativeRecordHooks(this,log);
-            journeyHooks=new JourneyHooks(this);
-            media=new NativeRecordMedia(this,log);
-            transfers=new NativeRecordTransfers(this,log);
-            Safe(()=>{var a=Single(ScopeKind.Adventure);if(a.HasValue)OpenAdventure(a.Value);var b=Single(ScopeKind.Battle);if(b.HasValue)OpenBattle(b.Value,false);});
+            ObservePreferences();captureChangeDue=false;captureApplied=captureEnabled;
+            EnsureHeavyHooks();
+            Safe(()=>{
+                var a=Single(ScopeKind.Adventure);if(a.HasValue)OpenAdventure(a.Value);
+                var b=Single(ScopeKind.Battle);if(b.HasValue)OpenBattle(b.Value,false);
+            });
         }
         internal void Close()
         {
             if(closed)return;
             Safe(()=>{if(battle.HasValue)CloseBattle(battle.Value);if(adventure.HasValue)CloseAdventure(adventure.Value);});
+            EndTemporaryInternal(null);
             ReleaseScene();
             recordPreferences?.Dispose();recordPreferences=null;
             journeyHooks?.Dispose();journeyHooks=null;CloseJourney();
@@ -111,51 +114,114 @@ namespace Aura.Core.Records
         {
             if(native==null)return;
             if(change.Scope.Kind==ScopeKind.Adventure)
-            {if(change.Kind==ScopeChangeKind.Opened)OpenAdventure(change.Scope);else CloseAdventure(change.Scope);}
+            {
+                if(change.Kind==ScopeChangeKind.Opened){if(!adventure.HasValue||!adventure.Value.Equals(change.Scope))adventureCaptureAtOpen=ShouldCapture;OpenAdventure(change.Scope);}
+                else CloseAdventure(change.Scope);
+            }
             if(change.Scope.Kind==ScopeKind.Battle)
-            {if(change.Kind==ScopeChangeKind.Opened)OpenBattle(change.Scope,native.StartWasObserved);else CloseBattle(change.Scope);}
+            {
+                if(change.Kind==ScopeChangeKind.Opened){if(!battle.HasValue||!battle.Value.Equals(change.Scope))battleCaptureAtOpen=ShouldCapture;OpenBattle(change.Scope,native.StartWasObserved);}
+                else CloseBattle(change.Scope);
+            }
         });
         private void OpenAdventure(ScopeRef scope)
         {
-            if(adventure.HasValue&&adventure.Value.Equals(scope)&&active!=null)return;
+            if(adventure.HasValue&&adventure.Value.Equals(scope)&&active!=null&&active.Header.Perspective==core.LocalPlayer.Id)return;
+            bool freshScope=!adventure.HasValue||!adventure.Value.Equals(scope);
+            if(freshScope)adventureCaptureAtOpen=ShouldCapture;
             adventure=scope;
             if(!Authority){if(currentPage?.Terminal!=true&&replicaArchive?.Header.Perspective==core.LocalPlayer.Id){active=replicaArchive;nativeOrigin=false;
                 if(battle.HasValue&&battle.Equals(replicaBattle)&&active.Header.Adventure==projectedArchive){battleId=projectedBattle;FlushInteractions();}}return;}
+            if(IsolatedPreview)return;
             if(!core.HasLocalPlayer||native==null)return;
+            if(!ShouldCapture){nativeOrigin=false;return;}
             var save=native.SaveIdentity(core.LocalPlayer.Id);if(save==null)return;
-            if(active!=null&&active.Header.Adventure==save.Value.Id&&active.Header.Perspective==core.LocalPlayer.Id)return;
-            active=store.Open(new ArchiveHeader{Adventure=save.Value.Id,Perspective=core.LocalPlayer.Id,Name=save.Value.Name,
+            if(active!=null&&active.Header.Adventure==save.Value.Id&&active.Header.Perspective==core.LocalPlayer.Id)
+            {
+                nativeOrigin=true;
+                if(captureEnabled&&!active.PersistWrites)
+                {
+                    store.Attach(active);
+                    if(!battleCaptureAtOpen)detail=CurrentDetail();
+                    AppendSwitchGap(RecordGapKind.State,"记录已开启；此前区间仅按联机需要采集公共事实，未采集私人视角。");
+                }
+                return;
+            }
+            if(active!=null)
+            {
+                if(!active.HasArchive)active=null;
+                else{store.Writer?.Flush();active=null;}
+            }
+            var header=new ArchiveHeader{Adventure=save.Value.Id,Perspective=core.LocalPlayer.Id,Name=save.Value.Name,
                 Mode=NativeRecordHooks.ModeTitle(),Role=NativeRecordHooks.OwnCareer,
                 GameBuild=native.GameBuild,CoreVersion=typeof(AdventureRecordService).Assembly.GetName().Version!.ToString(),RulesVersion=native.RulesVersion,
-                ContentRevision=contentRevision(),UpdatedUtc=RecordJson.Stamp()},true);
-            nativeOrigin=true;originMilliseconds=active.LastMilliseconds;originTick=clock.ElapsedMilliseconds;lastMapLevel=null;manifestRevision=-1;manifest="";
+                ContentRevision=contentRevision(),UpdatedUtc=RecordJson.Stamp()};
+            RecordBook book;
+            if(captureEnabled)book=store.Open(header,true);
+            else
+            {
+                book=store.TryOpen(header)??store.OpenMemory(header);
+                book.BeginRelay();
+                long requestedHead=RequestedHead(header.Adventure);
+                if(requestedHead>book.Head)book.Advertise(requestedHead);
+            }
+            active=book;nativeOrigin=true;originMilliseconds=active.LastMilliseconds;originTick=clock.ElapsedMilliseconds;lastMapLevel=null;manifestRevision=-1;manifest="";
+            detail=captureEnabled&&!temporaryCapture?CurrentDetail():RecordDetailLevel.Basic;
             var last=active.Facts.Values.LastOrDefault()?.Fact;
             var entry=Fact(last==null?RecordEventKind.AdventureOpened:RecordEventKind.AdventureResumed,"adventure/"+scope.InstanceId,"open");
-            if(last!=null&&last.Kind!=RecordEventKind.AdventureClosed){entry.Gap=RecordGapKind.State;entry.Detail="Previous process ended without an observed adventure closure.";}
+            bool late=!adventureCaptureAtOpen;
+            if(last!=null&&last.Kind!=RecordEventKind.AdventureClosed)
+            {entry.Gap=RecordGapKind.State;entry.Detail="Previous process ended without an observed adventure closure.";}
+            else if(late)
+            {entry.Gap=RecordGapKind.State;entry.Detail="记录在冒险中途开启，之前区间未采集。";}
             Append(entry);
+            EnsureHeavyHooks();
         }
         private void CloseAdventure(ScopeRef scope)
         {
             if(!adventure.HasValue||!adventure.Value.Equals(scope))return;
             ReleaseScene();
             StopJourney(true);
-            if(Authority&&nativeOrigin&&active!=null){Append(Fact(RecordEventKind.AdventureClosed,"adventure/"+scope.InstanceId,"close"));DeliverClosure(active);FlushProjection();}
+            if(temporaryCapture)EndTemporaryInternal(null);
+            if(Authority&&nativeOrigin&&active!=null)
+            {
+                // Finish an existing archive even when the user paused recording. A relay alone never creates one.
+                if(active.HasArchive&&!active.PersistWrites)store.Attach(active);
+                Append(Fact(RecordEventKind.AdventureClosed,"adventure/"+scope.InstanceId,"close"));
+                DeliverClosure(active);FlushProjection();
+                if(active.HasRelayFacts&&active.HasArchive){active.Fence();store.Evict(active);}
+            }
             store.Writer?.Flush();active?.CheckStorage(log);
+            if(active!=null&&!active.PersistWrites)
+            {
+                if(active.HasArchive&&active.HasPendingWrites)store.Evict(active);
+                if(!active.HasArchive)active=null;
+            }
             active=null;adventure=null;battle=null;battleId="";currentRound="";lastMapLevel=null;begun.Clear();actionOrigins.Clear();wireCache.Clear();nativeOrigin=false;
+            adventureCaptureAtOpen=false;battleCaptureAtOpen=false;retentionDirty=true;
+            EnsureHeavyHooks();
         }
         private void OpenBattle(ScopeRef scope,bool observedStart)
         {
+            bool freshScope=!battle.HasValue||!battle.Value.Equals(scope);
+            if(freshScope)battleCaptureAtOpen=ShouldCapture;
             if(battle.HasValue&&battle.Value.Equals(scope)&&battleId.Length>0)return;
             BeginScene();battle=scope;currentRound="";openingKnown=observedStart;checkpointDue=true;
             Diag.For(log,"records.battle-started")?.Write(("scope",scope.InstanceId),("scopeKind",ScopeKind.Battle),
                 ("battle",scope.InstanceId),("observedStart",observedStart),("detailLevel",detail),("authority",Authority));
+            if(IsolatedPreview)return;
             if(!Authority){if(active?.Header.Adventure==projectedArchive&&scope.Equals(replicaBattle))battleId=projectedBattle;FlushInteractions();return;}
-            if(active==null&&Single(ScopeKind.Adventure) is ScopeRef a)OpenAdventure(a);
-            if(active==null)return;
+            if(active==null&&adventure.HasValue&&ShouldCapture)OpenAdventure(adventure.Value);
+            if(active==null||!ShouldCapture)return;
             battleId=scope.InstanceId;
             var fact=Fact(RecordEventKind.BattleOpened,"battle/"+battleId,"open");
             fact.Detail=native?.Level??"";
-            if(!observedStart){fact.Gap=RecordGapKind.RoundStart;fact.Detail="Initial round evidence unavailable. "+fact.Detail;}
+            bool late=!battleCaptureAtOpen;
+            if(!observedStart||late)
+            {
+                fact.Gap=RecordGapKind.RoundStart;
+                fact.Detail=(late?"记录在战斗中途开启，之前区间未采集。":"Initial round evidence unavailable.")+" "+fact.Detail;
+            }
             Append(fact);
             FlushInteractions();
         }
@@ -165,35 +231,39 @@ namespace Aura.Core.Records
             ReleaseScene();
             ResolveTransfers();ClearTransfers();
             foreach(var key in localBatches.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())localBatches.Remove(key);
+            bool wasTemporary=temporaryCapture;
             if(Authority&&nativeOrigin&&active!=null&&battleId.Length>0){Append(Fact(RecordEventKind.BattleClosed,"battle/"+battleId,"close"));FlushProjection();}
             store.Writer?.Flush();active?.CheckStorage(log);
             Diag.For(log,"records.battle-ended")?.Write(("scope",scope.InstanceId),("scopeKind",ScopeKind.Battle),
                 ("battle",scope.InstanceId),("head",active?.Head),("completeStart",openingKnown),("backlog",store.Writer?.Backlog));
-            ForgetInteractions(scope);begun.Clear();actionOrigins.Clear();battle=null;battleId="";currentRound="";openingKnown=false;checkpointDue=false;
+            ForgetInteractions(scope);begun.Clear();actionOrigins.Clear();battle=null;battleId="";currentRound="";openingKnown=false;checkpointDue=false;battleCaptureAtOpen=false;
+            if(wasTemporary)EndTemporaryInternal(scope);
+            retentionDirty=true;
+            EnsureHeavyHooks();
         }
         internal static string BatchKey(int revision,string json)=>RecordJson.Key("native-round",revision.ToString(CultureInfo.InvariantCulture),json);
         internal void RoundBatch(int revision,string json)=>Safe(()=>
         {
-            if(!Authority||active==null||!battle.HasValue||battleId.Length==0||revision<0)return;
+            if(!ShouldCapture||!Authority||active==null||!battle.HasValue||battleId.Length==0||revision<0)return;
             var id=revision.ToString(CultureInfo.InvariantCulture);var f=Fact(RecordEventKind.RoundOpened,"round/"+battleId,id);
             if(active.Contains(f))return;
             currentRound=id;f.RoundId=id;f.HostRoundRevision=revision;f.Opening=false;
             f.Party=Array.AsReadOnly(network.CurrentMembership.Connected?network.CurrentMembership.Members.ToArray():new[]{core.LocalPlayer.Id});
-            Append(f);Capture(active,battle.Value,BatchKey(revision,json));checkpointDue=false;
+            Append(f);if(NeedsCheckpoints)Capture(active,battle.Value,BatchKey(revision,json));checkpointDue=false;
         });
         internal void ObserveNativeMap(MapManager manager)=>Safe(()=>
         {
             if(manager.ModeMapManager==null)return;
             int level=manager.Level;
-            if(!Authority||active==null||level<0||lastMapLevel==level)return;
-            lastMapLevel=level;var f=Fact(RecordEventKind.MapAdvanced,"map/"+adventure!.Value.InstanceId,"level/"+level.ToString(CultureInfo.InvariantCulture));
+            if(!ShouldCapture||!Authority||active==null||adventure==null||level<0||lastMapLevel==level)return;
+            lastMapLevel=level;var f=Fact(RecordEventKind.MapAdvanced,"map/"+adventure.Value.InstanceId,"level/"+level.ToString(CultureInfo.InvariantCulture));
             f.Detail=level.ToString(CultureInfo.InvariantCulture);Append(f);
         });
         private RecordFact Fact(RecordEventKind kind,string operation,string step)=>new RecordFact{Kind=kind,AdventureId=active!.Header.Adventure,
             OperationId=operation,StepId=step,BattleId=battleId,RoundId=currentRound.Length==0?null:currentRound,Opening=battleId.Length>0&&openingKnown&&currentRound.Length==0};
         private void EffectStarted(CombatSettlement receipt,CombatTeam actor,CombatHostUnit target)=>Safe(()=>
         {
-            if(!Authority||active==null||!battle.HasValue||!receipt.Target.Battle.Equals(battle.Value)||battleId.Length==0)return;
+            if(!ShouldCapture||!Authority||active==null||!battle.HasValue||!receipt.Target.Battle.Equals(battle.Value)||battleId.Length==0)return;
             if(openingKnown&&currentRound.Length==0&&native?.UnitTurnHasStarted==true)
             {
                 openingKnown=false;
@@ -237,6 +307,7 @@ namespace Aura.Core.Records
         private void EffectFinished(CombatSettlement receipt,CombatHostUnit after)=>Safe(()=>
         {
             if(!Authority){ObserveReplica(receipt);return;}
+            if(!ShouldCapture){begun.Remove(receipt);return;}
             if(!begun.TryGetValue(receipt,out var f))return;begun.Remove(receipt);
             if(active==null||!Authority||!battle.HasValue||!receipt.Target.Battle.Equals(battle.Value)||f.BattleId!=battleId)return;
             f.Outcome=receipt.Outcome;f.Evidence=receipt.Confirmed;f.ActualType=receipt.ActualType;f.Requested=receipt.Requested;f.Applied=receipt.Applied;
@@ -279,6 +350,10 @@ namespace Aura.Core.Records
         private void Tick()=>Safe(()=>
         {
             if(native==null)return;
+            SyncPreferences();
+            SyncRelay();
+            SendRecordRequests();
+            EnsureHeavyHooks();
             store.Writer?.ReportFailures(log);
             SendPageAck();
             RetryPages();
@@ -286,9 +361,9 @@ namespace Aura.Core.Records
             if(active!=null&&(!core.HasLocalPlayer||active.Header.Perspective!=core.LocalPlayer.Id))
             {active=null;nativeOrigin=false;battleId="";currentRound="";begun.Clear();actionOrigins.Clear();wireCache.Clear();}
             if(clock.ElapsedMilliseconds>=nextAudioPoll){nextAudioPoll=clock.ElapsedMilliseconds+100;media?.Poll();}
-            if(active==null&&adventure.HasValue&&Authority)OpenAdventure(adventure.Value);
-            if(Authority&&active!=null&&battle.HasValue&&battleId.Length==0)OpenBattle(battle.Value,native.StartWasObserved);
-            if(checkpointDue&&active!=null&&battle.HasValue&&battleId.Length>0&&FightManager.Instance?.statuses?.Count>0)
+            if(active==null&&adventure.HasValue&&Authority&&ShouldCapture)OpenAdventure(adventure.Value);
+            if(Authority&&active!=null&&battle.HasValue&&battleId.Length==0&&ShouldCapture)OpenBattle(battle.Value,native.StartWasObserved);
+            if(checkpointDue&&active!=null&&battle.HasValue&&battleId.Length>0&&NeedsCheckpoints&&FightManager.Instance?.statuses?.Count>0)
             {checkpointDue=false;Capture(active,battle.Value);}
             PollJourney();
             PollPresentation();

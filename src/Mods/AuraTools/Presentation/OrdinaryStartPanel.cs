@@ -203,15 +203,12 @@ internal sealed partial class OrdinaryStartPanel : IDisposable
         if(model.PerRole)
             rows.Add(ActionBtn("Role","编辑对象 · "+(role==""?"全局默认":Title(StartSlot.Career,role)),()=>{selectRole=true;Edit(StartSlot.Career);}));
         rows.Add(GuiControls.Section("Contents","开局内容"));
-        rows.Add(GuiControls.TableRow("Characters",
-            ActionBtn("Career","角色 · "+Title(StartSlot.Career,model.Career),()=>Edit(StartSlot.Career)),
-            ActionBtn("Familiar","使魔 · "+Title(StartSlot.Familiar,model.Familiar),()=>Edit(StartSlot.Familiar))));
         var loadout=DisplayLoadout(model);
         bool equipment=tools.On(runtime,"StarterDeck");
         rows.Add(GuiControls.TableRow("Equipment",
-            ActionBtn("Cards","卡牌 · "+Description(loadout,true),()=>Edit(StartSlot.Deck),equipment),
-            ActionBtn("Relics","遗物 · "+Description(loadout,false),()=>Edit(StartSlot.Relics),equipment)));
-        if(!equipment)rows.Add(GuiControls.Label("EquipmentDisabled","开局卡牌与遗物编辑已在工具设置中关闭。"));
+            ActionBtn("Cards","卡牌 · "+Description(loadout,true),()=>Edit(StartSlot.Deck)),
+            ActionBtn("Relics","遗物 · "+Description(loadout,false),()=>Edit(StartSlot.Relics))));
+        if(!equipment)rows.Add(GuiControls.Label("EquipmentDisabled","当前可编辑，开启自定义开局后生效。"));
         rows.Add(GuiControls.Section("PresetSection","预设与生效方案"));
         rows.Add(Input("PresetName","具名预设",name,s=>name=s.Trim()));
         rows.Add(GuiControls.TableRow("Presets",
@@ -267,14 +264,7 @@ internal sealed partial class OrdinaryStartPanel : IDisposable
         }
         else
         {
-            string currentValue=selectRole?role:(slot==StartSlot.Career?model.Career:model.Familiar);
-            headerChildren.Add(GuiControls.Label("PickTitle",(selectRole?"按角色编辑：":"当前"+SlotName(slot)+"：")+
-                (selectRole&&role==""?"全局默认":Title(slot,currentValue))));
-            void Pick(string id){if(selectRole)role=id;else if(slot==StartSlot.Career)model.Career=id;else model.Familiar=id;selectRole=false;Edit(null);}
-            headerChildren.Add(GuiControls.TableRow("Defaults",
-                ChoiceBtn("Native",selectRole?"全局默认":"沿用备战",currentValue=="",()=>Pick("")),
-                ChoiceBtn("Random","随机揭晓",!selectRole&&currentValue==OrdinaryStartChoice.Random,()=>Pick(OrdinaryStartChoice.Random),
-                    !selectRole&&(slot!=StartSlot.Career||tools.On(runtime,"RandomRole")))));
+            headerChildren.Add(ChoiceBtn("Native","全局默认",role=="",()=>{role="";selectRole=false;Edit(null);}));
         }
         headerChildren.Add(SearchBox("Search",search,"搜索"+SlotName(slot)+"名称",s=>{search=s;page=0;}));
         var banner=BuildBanner();
@@ -287,7 +277,7 @@ internal sealed partial class OrdinaryStartPanel : IDisposable
         if(page>=totalPages)page=totalPages-1;
         if(page<0)page=0;
 
-        string currentTarget=selectRole?role:(slot==StartSlot.Career?model.Career:model.Familiar);
+        string currentTarget=role;
         var seenCandidateKeys=new HashSet<string>(StringComparer.Ordinal);
         ViewComponent candidateList;
         if(found.Length==0)
@@ -311,7 +301,7 @@ internal sealed partial class OrdinaryStartPanel : IDisposable
                         if(replaceAt>=0&&replaceAt<items.Count)items[replaceAt]=id;else items.Add(id);
                         replaceAt=-1;notice="";return;
                     }
-                    if(selectRole)role=id;else if(slot==StartSlot.Career)model.Career=id;else model.Familiar=id;
+                    role=id;
                     selectRole=false;Edit(null);
                 });
                 var button=multiple&&!selected
@@ -441,23 +431,6 @@ internal sealed partial class OrdinaryStartPanel : IDisposable
             paneChildren.Add(GuiControls.List("Current",roleRows));
             return new ViewComponent("RightPane",ComponentKind.Column,children:paneChildren);
         }
-        var singleChildren=new List<ViewComponent>{
-            GuiControls.Section("CurrentTitle","当前"+SlotName(slot)+"（"+(string.IsNullOrEmpty(currentTarget)||currentTarget==OrdinaryStartChoice.Random?"0":"1")+"/1）")};
-        var singleRows=new List<ViewComponent>();
-        var currentBtn=ChoiceBtn("CurrentSelection",Title(slot,currentTarget),true,()=>{});
-        if(FindCandidate(slot,currentTarget)!=null)
-            currentBtn=currentBtn.WithArtwork(new SelectionArtwork(SlotContentKind(slot),currentTarget));
-        singleRows.Add(currentBtn);
-        if(!string.IsNullOrEmpty(currentTarget)&&currentTarget!=OrdinaryStartChoice.Random&&IsItemInvalid(slot,currentTarget))
-        {
-            if(FindCandidate(slot,currentTarget)!=null&&draft!.Reason(slot,currentTarget,"").StartsWith("来源已从",StringComparison.Ordinal))
-                singleRows.Add(PrimaryBtn("AcceptCurrentSource","改为当前来源",()=>AcceptSource(slot,currentTarget,()=>{RefreshCatalog();notice="已更新为当前来源。";})));
-            singleRows.Add(DangerBtn("ClearCurrentInvalid","重置为沿用备战",()=>{
-                if(slot==StartSlot.Career)model.Career="";else model.Familiar="";
-                notice="已重置为沿用备战。";
-            }));
-        }
-        singleChildren.Add(GuiControls.List("Current",singleRows));
-        return new ViewComponent("RightPane",ComponentKind.Column,children:singleChildren);
+        throw new InvalidOperationException("开局物品编辑范围无效。");
     }
 }

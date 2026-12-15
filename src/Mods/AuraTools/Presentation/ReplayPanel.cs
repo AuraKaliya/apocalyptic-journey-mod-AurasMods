@@ -14,6 +14,7 @@ namespace AuraTools.Presentation
     internal sealed class ReplayPanel : IDisposable
     {
         private readonly IReplayApi replay;
+        private readonly ISimulationSamplesApi? samples;
         private readonly ReplayAnalysis analysis;
         private readonly Action refresh;
         private readonly Dictionary<string,Action<string?>> actions=new Dictionary<string,Action<string?>>();
@@ -24,6 +25,8 @@ namespace AuraTools.Presentation
         private VideoExport? export;
         private IDisposable? watch,progress;
         private string message="",filename="";
+        private bool fullHd,withAudio=true,withHud=true;
+        private VideoProfile Profile()=>new VideoProfile(fullHd?1920:1280,fullHd?1080:720,30,withAudio,withHud);
         private string? rememberedRecordId;
         private long? rememberedSequence;
         private long from,to;
@@ -35,6 +38,7 @@ namespace AuraTools.Presentation
         {
             replay=module.GetService<IReplayApi>().Value;this.refresh=refresh;
             analysis=new ReplayAnalysis(replay,module.GetService<ISimulationApi>().Value);
+            samples=module.GetService<ISimulationApi>().Value as ISimulationSamplesApi;
         }
         internal void ResetHistory(){rememberedRecordId=null;rememberedSequence=null;}
         internal string Open(RecordInfo record,OwnerRef owner,long? near)
@@ -146,7 +150,7 @@ namespace AuraTools.Presentation
             {
                 var header=new ViewComponent("ExportHeader",ComponentKind.Column,children:new[]{
                     GuiControls.Heading("ExportTitle","导出战斗视频"),
-                    Text("当前播放位置："+Time(picture.PresentationMilliseconds)+" · 640×360 · 15 fps · AVI")});
+                    Text("当前播放位置："+Time(picture.PresentationMilliseconds)+" · "+(fullHd?"1080p":"720p")+" · 30 fps · MP4")});
 
                 var exportItems=new List<ViewComponent>{
                     GuiControls.Section("ExportRangeHeading","第一步：选定导出范围与文件名"),
@@ -157,10 +161,14 @@ namespace AuraTools.Presentation
                         Btn("ResetRange","恢复整段区间",()=>{from=span.FirstSequence;to=span.LastSequence;plan=null;})),
                     Text("导出文件名"),
                     Input("Filename",filename,"导出文件名",v=>filename=v),
+                    GuiControls.Row("VideoOptions",
+                        Btn("FullHd","1080p",()=>{fullHd=!fullHd;plan=null;},GuiActionRole.Switch,fullHd,!exportActive),
+                        Btn("Audio","保留声音",()=>{withAudio=!withAudio;plan=null;},GuiActionRole.Switch,withAudio,!exportActive),
+                        Btn("Hud","战斗界面",()=>{withHud=!withHud;plan=null;},GuiActionRole.Switch,withHud,!exportActive)),
                     GuiControls.Section("ExportPlanHeading","第二步：检查范围与音画素材")};
 
                 if(!exportActive&&plan==null)
-                    exportItems.Add(Btn("Plan","检查选段与音画素材",()=>{var prepared=replay.PlanVideo(playback,from,to,new VideoProfile());
+                    exportItems.Add(Btn("Plan","检查选段与音画素材",()=>{var prepared=replay.PlanVideo(playback,from,to,Profile());
                         if(prepared.IsSuccess){plan=prepared.Value;message="";}else message=prepared.Error.Message;},GuiActionRole.Primary));
                 if(!exportActive&&plan!=null)
                 {
@@ -198,7 +206,13 @@ namespace AuraTools.Presentation
                 Btn("ToggleTech",showTech?"收起技术详情":"展开技术详情",()=>showTech=!showTech,GuiActionRole.Switch,showTech),
                 Btn("Segments","查看区间与缺段",()=>{DisplayResult(replay.SetPlayback(playback,PlaybackState.Paused));selecting=true;}),
                 Btn("OpenExport","导出视频",()=>{DisplayResult(replay.SetPlayback(playback,PlaybackState.Paused));exporting=true;}),
-                Btn("Analyze","从获准的历史检查点试算",()=>{DisplayResult(replay.SetPlayback(playback,PlaybackState.Paused));message=analysis.Open(playback,picture);},GuiActionRole.Primary));
+                Btn("ExportPoint","导出检查点",()=>{
+                    var found=replay.GetAnalysisPoint(playback,picture.Sequence);
+                    if(!found.IsSuccess){message=found.Error.Message;return;}
+                    var saved=samples!.ExportBattleState(found.Value.Checkpoint.Simulation!);
+                    message=saved.IsSuccess?"已导出到 Exports/States":saved.Error.Message;
+                },enabled:samples!=null),
+                Btn("Analyze","检查点试算",()=>{DisplayResult(replay.SetPlayback(playback,PlaybackState.Paused));message=analysis.Open(playback,picture);},GuiActionRole.Primary));
 
             var replayHeader=new ViewComponent("ReplayHeader",ComponentKind.Column,children:new[]{
                 GuiControls.Heading("ReplayTitle","战斗回放 · "+Time(picture.PresentationMilliseconds)),

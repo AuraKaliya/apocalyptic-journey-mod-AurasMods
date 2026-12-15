@@ -52,6 +52,14 @@ namespace AuraTools.Presentation
             void Leave(bool end){Clear();views.Refresh(samplePanel!);}
             var load=gui.Register(new GuiEntry("SimulationSamples","实况样本与试算",GuiArea.Settings,Leave,order:40,group:"记录与回放"),_=>OpenLibrary());
             if(!load.IsSuccess)return Result<Unit>.Failure(load.Error);
+            var export=gui.Register(new GuiEntry("ExportState","导出本局冒险状态",GuiArea.Settings,Leave,lifetime:ScopeKind.Adventure,order:42,group:"记录与回放"),ctx=>
+            {
+                var opened=OpenLibrary();if(!opened.IsSuccess)return opened;
+                var saved=((ISimulationSamplesApi)simulations).ExportAdventureState(ctx.Scope);
+                message=saved.IsSuccess?"已导出到 Exports/States":saved.Error.Message;
+                return views.Refresh(samplePanel!);
+            });
+            if(!export.IsSuccess)return Result<Unit>.Failure(export.Error);
             var capture=gui.Register(new GuiEntry("CaptureSample","保存当前实况",GuiArea.Settings,Leave,lifetime:ScopeKind.Battle,order:41,group:"记录与回放"),ctx=>
             {
                 if(!scopes.HasLocalPlayer||choices.HasPendingInput)return Result<Unit>.Failure(CoreErrorCode.Conflict,"当前无法取样。");
@@ -236,7 +244,7 @@ namespace AuraTools.Presentation
                 Text("选择一个已保存的战斗实况样本以开始试算")
             });
             var rows = new List<ViewComponent>();
-            if (samples.Count == 0) rows.Add(new ViewComponent("Empty", ComponentKind.Text, "尚无样本。战斗中可从设置的记录与回放分类保存当前实况。"));
+            if (samples.Count == 0) rows.Add(new ViewComponent("Empty", ComponentKind.Text, "暂时没有保存的战斗样本。"));
             else
             {
                 rows.Add(GuiControls.TableRow("SampleTableHeader", Text("样本名称"), Text("采集时间 / 状态"), Text("操作")));
@@ -248,7 +256,8 @@ namespace AuraTools.Presentation
                     rows.Add(GuiControls.TableRow(NextKey("SampleRow"),
                         Text(name),
                         Text(status),
-                        GuiControls.Primary("Open/" + i, "打开试算", enabled: item.Issue.Length == 0)));
+                        GuiControls.Row("SampleActions/"+i,GuiControls.Primary("Open/" + i, "打开试算", enabled: item.Issue.Length == 0),
+                            GuiControls.Action("Export/"+i,"导出状态与规则",item.Issue.Length==0))));
                 }
             }
             var libFooterItems = new List<ViewComponent>();
@@ -272,6 +281,14 @@ namespace AuraTools.Presentation
                 return views.Refresh(samplePanel!);
             }
             if (selectedSample.Length != 0) return Click(ctx, action);
+            if(Index(action.Key,"Export/",samples.Count,out int at))
+            {
+                var api=(ISimulationSamplesApi)simulations;
+                var source=api.OpenSample(samples[at].Id);
+                var saved=source.IsSuccess?api.ExportBattleState(source.Value):Result<string>.Failure(source.Error);
+                message=saved.IsSuccess?"已导出到 Exports/States":saved.Error.Message;
+                return views.Refresh(samplePanel!);
+            }
             if (Index(action.Key, "Open/", samples.Count, out int index))
             {
                 var loaded = LoadSample(samples[index].Id); if (!loaded.IsSuccess) message = loaded.Error.Message;

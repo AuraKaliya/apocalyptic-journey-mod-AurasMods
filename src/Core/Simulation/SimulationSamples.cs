@@ -45,7 +45,12 @@ namespace Aura.Core.Simulation
                 sampleScenes[change.Scope] = new SampleScene { Fight = fight, Epoch = fight.TempVarsMap, Level = fight.level };
         }
         private string? sampleRoot;
-        internal void SetSampleRoot(string dataRoot) => sampleRoot = AtomicFileStore.Resolve(dataRoot, "Simulation/Samples");
+        private string? exportRoot;
+        internal void SetSampleRoot(string dataRoot)
+        {
+            sampleRoot=AtomicFileStore.Resolve(dataRoot,"Simulation/Samples");
+            exportRoot=AtomicFileStore.Resolve(dataRoot,"Exports/States");
+        }
         private sealed partial class Api : ISimulationSamplesApi
         {
             private const int MaxSampleBytes = 32 * 1024 * 1024;

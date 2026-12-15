@@ -17,7 +17,7 @@ import javax.imageio.ImageIO
 import kotlinx.serialization.json.Json
 
 // Cubism needs distinct normal and blend-shape parameters, even when the author drives both
-// from one curve. Keep the P05 document untouched. Duplicate only axes used in both spaces.
+// from one curve. Keep the native document untouched. Duplicate only axes used in both spaces.
 private fun separateBindings(ir: RigIR): RigIR {
     val regular = mutableSetOf<String>()
     val shapes = mutableSetOf<String>()
@@ -44,7 +44,7 @@ private fun separateBindings(ir: RigIR): RigIR {
         check(extra.size == mirrors.size)
         clip.copy(curves = clip.curves + extra)
     }
-    println("P05 parameters ${original.size}, shared axes ${mirrors.size}, meshes ${ir.meshes.size}")
+    println("Parameters ${original.size}, shared axes ${mirrors.size}, meshes ${ir.meshes.size}")
     return ir.copy(parameters = original + mirrors, clips = clips,
         meshes = ir.meshes.map { it.copy(shapes = remap(it.shapes)) },
         parts = ir.parts.map { it.copy(shapes = remap(it.shapes)) },
@@ -80,7 +80,11 @@ suspend fun main(args: Array<String>) {
         val height = ir.canvas.height.toInt()
         val spec = FrameSpec(0f, 0f, ir.canvas.width, ir.canvas.height, width, height)
         val renderer = IrFrameRenderer.open(ir, false)
-        val frame = renderer.render(MotionClips.sampleAll(idle, 0.0).mapKeys { it.key.raw }, 0f, spec, null)
+        val frame = try {
+            renderer.render(MotionClips.sampleAll(idle, 0.0).mapKeys { it.key.raw }, 0f, spec, null)
+        } finally {
+            renderer.close()
+        }
         val poster = BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB)
         poster.setRGB(0, 0, width, height, frame.argb, 0, width)
         ImageIO.write(poster, "png", out.resolve("Poster.png").toFile())

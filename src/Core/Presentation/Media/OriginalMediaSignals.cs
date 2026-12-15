@@ -1,4 +1,7 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
 using Aura.Core.Api.Combat.Effects;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Presentation;
@@ -11,6 +14,7 @@ namespace Aura.Core.Presentation.Media;
 internal sealed partial class NativeMediaSignals
 {
     private ScopeRef? lowScope;private object? lowBody;private float lowVocalUntil;
+    private readonly HashSet<ScopeRef> dyingSceneBattles=new();
     private sealed class Victory
     {
         internal Fight_Win Action=null!;internal FightManager Fight=null!;internal RoleTable Role=null!;
@@ -23,6 +27,32 @@ internal sealed partial class NativeMediaSignals
         Hook(typeof(GameEntryUI),"ShowDetail",nameof(BeforeSelection),nameof(SelectionConfirmed),new[]{typeof(ShowCareer),typeof(string),typeof(bool)});
         Hook(typeof(Fight_Win),"$Rougamo_Init",nameof(EnterVictory),null,Type.EmptyTypes);
         Hook(typeof(Fight_Win),"$Rougamo_WinLogic",nameof(OriginalVictory),null,Type.EmptyTypes);
+        var playVocal=AccessTools.Method(typeof(StatusManager),nameof(StatusManager.PlayVocal),new[]{typeof(IStatusManager.VocalState)});
+        if(playVocal!=null)
+            patches.Patch(playVocal,postfix:new HarmonyMethod(typeof(NativeMediaSignals),nameof(DyingVocal)){priority=Priority.Last});
+        else
+            Diag.For(log,"presentation.signal-unavailable")?.Write(("point","StatusManager.PlayVocal"),("reason","Method not found"));
+    }
+    private static void DyingVocal(StatusManager __instance,IStatusManager.VocalState __0)=>Guard(h=>{
+        if(__0!=IStatusManager.VocalState.Dying||__instance==null||
+            h.battle is not ScopeRef scope||!h.scopes.IsLive(scope)||
+            FightManager.Instance==null||FightManager.Instance.IsFake||FightUI.IsReset||
+            !ReferenceEquals(__instance,FightPlayer.Instance?.Status)||
+            RoleTable.Instance==null||RoleTable.Instance.Id!=h.owner.LocalPlayer.Id||
+            __instance.InstanceId!=RoleTable.Instance.Id)return;
+        h.TriggerDyingScene(scope);
+    });
+    internal void TriggerDyingScene(ScopeRef scope)
+    {
+        if(!scopes.IsLive(scope)||!owner.HasLocalPlayer||LocalCareer() is not string career)return;
+        if(!media.PersonalSlotEnabled(scope,PresentationSlot.LowHealthScene))return;
+        string subject=PresentationSubjects.LowHealthScene(career);
+        if(!media.HasPresentation(PresentationSlot.LowHealthScene,subject,scope,exact:true)&&
+            media.HasPresentation(PresentationSlot.LowHealthScene,career,scope,exact:true))
+            subject=career;
+        if(media.Preferred(scope,PresentationSlot.LowHealthScene,subject)==null)return;
+        if(!dyingSceneBattles.Add(scope))return;
+        media.NativeSignal(scope,PresentationSlot.LowHealthScene,subject,"dying-scene/"+scope.InstanceId,"dying",career);
     }
     private static void BeforeSelection(out string? __state)=>__state=LocalCareer();
     private static void SelectionConfirmed(ShowCareer __0,string __1,bool __2,string? __state)=>Guard(h=>{
@@ -32,7 +62,7 @@ internal sealed partial class NativeMediaSignals
     });
     private void RoleVoice(ScopeRef scope,string subject,string op)
     {
-        if(media.HasPresentation(PresentationSlot.Voice,subject,scope))media.NativeSignal(scope,PresentationSlot.Voice,subject,op,"original-role-vocal");
+        if(media.HasPresentation(PresentationSlot.Voice,subject,scope))media.NativeSignal(scope,PresentationSlot.Voice,subject,op,"original-role-vocal",LocalCareer());
     }
     private void ObserveLowHealth(CombatSettlement fact,CombatHostUnit target)
     {

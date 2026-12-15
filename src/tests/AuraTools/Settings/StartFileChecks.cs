@@ -47,7 +47,7 @@ internal sealed class StartFileChecks:ICoreSession,IDisposable
     {if(!condition)throw new InvalidOperationException("Start workspace: "+reason);}
     internal static void Run(Assembly runtime,string root)
     {
-        const string original="{\"enabled\":true,\"career\":\"first\",\"global\":{\"cardsMode\":\"replace\",\"cards\":[\"a\",\"b\",\"a\"],\"relicsMode\":\"native\",\"relics\":[]},\"roles\":[]}";
+        const string original="{\"enabled\":true,\"global\":{\"cardsMode\":\"replace\",\"cards\":[\"a\",\"b\",\"a\"],\"relicsMode\":\"native\",\"relics\":[]},\"roles\":[]}";
         using(var file=new StartFileChecks(runtime,root,"p1"))
         {
             var empty=file.Load();
@@ -63,7 +63,8 @@ internal sealed class StartFileChecks:ICoreSession,IDisposable
             _=((Result<Unit>)file.Call("Save",file.access.Runtime,next)).Value;
             var current=file.Load();var stale=file.Load();
             var profile=draft.GetValue(current)!;
-            profile.GetType().GetField("Career")!.SetValue(profile,"missing");
+            var deck=profile.GetType().GetField("Global")!.GetValue(profile)!;
+            ((System.Collections.IList)deck.GetType().GetField("Cards")!.GetValue(deck)!)[1]="missing";
             _=((Result<Unit>)file.Call("SavePreset",file.access.Runtime,profile,"named",0L)).Value;
             Check(!((Result<Unit>)file.Call("SavePreset",file.access.Runtime,profile,"named",0L)).IsSuccess,"preset overwrite requires the observed revision");
             _=((Result<Unit>)file.Call("Save",file.access.Runtime,current)).Value;
@@ -73,11 +74,11 @@ internal sealed class StartFileChecks:ICoreSession,IDisposable
         using(var file=new StartFileChecks(runtime,root,"p1"))
         {
             var stored=JObject.FromObject(file.Load());
-            Check((long)stored["appliedRevision"]! ==1&&(string?)stored["applied"]!["career"]=="first"&&
-                (string?)stored["draft"]!["career"]=="missing"&&stored["draft"]!["global"]!["cards"]!.Values<string>().SequenceEqual(new[]{"a","b","a"}),
+            Check((long)stored["appliedRevision"]! ==1&&(string?)stored["applied"]!["global"]!["cards"]![1]=="b"&&
+                (string?)stored["draft"]!["global"]!["cards"]![1]=="missing"&&stored["draft"]!["global"]!["cards"]!.Values<string>().SequenceEqual(new[]{"a","missing","a"}),
                 "reopen the original active revision and independent draft including order and duplicates");
             var preset=file.Call("ReadPreset","named");
-            Check((string?)JObject.FromObject(preset.GetType().GetProperty("Value")!.GetValue(preset)!)["career"]=="missing","named preset restored");
+            Check((string?)JObject.FromObject(preset.GetType().GetProperty("Value")!.GetValue(preset)!)["global"]!["cards"]![1]=="missing","named preset restored");
         }
         using(var other=new StartFileChecks(runtime,root,"p2"))
             Check((long)JObject.FromObject(other.Load())["appliedRevision"]! ==0,"another player cannot inherit the first player's revision");

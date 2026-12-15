@@ -13,13 +13,47 @@ namespace Aura.Core.Rewards
 {
     internal sealed partial class RewardService
     {
-        private sealed class Bound : IRewardApi
+        private sealed class RefreshOption
+        {
+            internal readonly SessionAccess Access;
+            internal readonly Func<ScopeRef,int> Read;
+            internal RefreshOption(SessionAccess access,Func<ScopeRef,int> read){Access=access;Read=read;}
+            internal int Limit(ScopeRef scope)
+            {
+                if(!Access.IsActive)return 0;
+                try{using(ExecutionGuard.Restrict(Access))return Math.Max(0,Read(scope));}
+                catch(Exception ex){Access.ReportCallback("rewards.refresh-policy",ex);return 0;}
+            }
+        }
+        private RefreshOption? refreshOption;
+        internal void OfferReroll(RewardLedger reward,RewardRow row)
+        {
+            if(row.RefreshSource!=null||row.Provider!="Game"||row.Pool!=null||row.FrozenPoolCards!=null||
+                reward.Origin!=RewardOrigin.Victory||reward.Mode!="Normal"||refreshOption is not {} option)return;
+            row.Refreshes=option.Limit(reward.Adventure);
+            row.RefreshSource=option;
+        }
+        private sealed class Bound : IRewardApi,IRewardRefreshPolicy
         {
             private readonly RewardService world;
             private readonly SessionAccess access;
             private readonly IRegistrationApi registrations;
             internal Bound(RewardService world,SessionAccess access,IRegistrationApi registrations)
             { this.world = world; this.access = access; this.registrations = registrations; }
+            public Result<IDisposable> RegisterRefreshLimit(Func<ScopeRef,int> limit)
+            {
+                var check=access.CheckControl();if(!check.IsSuccess)return Result<IDisposable>.Failure(check.Error);
+                if(limit==null)return Result<IDisposable>.Failure(CoreErrorCode.InvalidInput,"缺少刷新策略。");
+                if(world.refreshOption!=null)return Result<IDisposable>.Failure(CoreErrorCode.Conflict,"已有生效的刷新策略。");
+                var policy=world.refreshOption=new RefreshOption(access,limit);
+                void Release()
+                {
+                    if(ReferenceEquals(world.refreshOption,policy))world.refreshOption=null;
+                    access.RemoveCleanup(Release);
+                }
+                access.OnClose(Release);
+                return Result<IDisposable>.Success(new ReleaseAction(Release));
+            }
             public Result<RegistrationHandle> RegisterRewardPool(ScopeRef scope,RewardPoolSpec pool) => SavePool(scope,pool,null,default);
             public Result<RegistrationHandle> UpdateRewardPool(RegistrationHandle handle,Revision expected,RewardPoolSpec pool) =>
                 handle == null ? Result<RegistrationHandle>.Failure(CoreErrorCode.InvalidInput,"Missing pool handle.") : SavePool(handle.Scope,pool,handle,expected);

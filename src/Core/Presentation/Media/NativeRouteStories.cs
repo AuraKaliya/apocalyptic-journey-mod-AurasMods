@@ -11,6 +11,7 @@ namespace Aura.Core.Presentation.Media;
 internal sealed partial class MediaService
 {
     private readonly Dictionary<(string Provider,string Mode,string Event),HashSet<SessionAccess>> routes=new();
+    internal bool HasRouteStorySubject(string subject)=>routes.Keys.Any(k=>k.Event==subject);
     private readonly List<RoutePlayback> openRoutes=new();
     private readonly Dictionary<(ScopeRef Scope,string Room,long Epoch,string Operation),HashSet<string>> routeReleases=new();
     private readonly HashSet<(ScopeRef Scope,string Room,long Epoch,string Operation)> originalRouteReleases=new();
@@ -53,14 +54,35 @@ internal sealed partial class MediaService
         gate.Save=save;gate.Operation="mode-page/"+Key(save,gate.Page);gate.Started=true;
         if(!room.Connected||room.IsHost)
         {
-            var options=Choices(gate.Scope,PresentationSlot.EventScene,gate.Subject,null);
-            if(!options.IsSuccess){ReleaseRoute(gate,options.Error.Code.ToString());return;}
-            var names=DefaultIds(PresentationSlot.EventScene,gate.Subject,options.Value.Options.Where(d=>d.Available).Select(d=>d.Id)).Take(12).ToArray();
-            var started=Begin(owner,new PresentationRequest(gate.Scope,PresentationSlot.EventScene,gate.Subject,gate.Operation,"route-story",PresentationAudience.Unified,
+            var names=RouteStoryAssets(gate.Scope,gate.Subject).Select(a=>a.Id).Distinct(StringComparer.Ordinal).Take(12).ToArray();
+            var started=Begin(owner,new PresentationRequest(gate.Scope,PresentationSlot.RouteStory,gate.Subject,gate.Operation,"route-story",PresentationAudience.Unified,
                 names,StoryRelease.AfterAudienceFinishes),true);
             if(!started.IsSuccess){ReleaseRoute(gate,started.Error.Code.ToString());return;}
             gate.Released=started.Value.StoryReleased;
         }
+    }
+    private Asset[] RouteStoryAssets(ScopeRef scope,string subject,IReadOnlyList<string>? requested=null)
+    {
+        var eligible=Entries(PresentationSlot.RouteStory,subject)
+            .Where(d=>SuggestedFor(d,subject))
+            .OrderByDescending(d=>d.Spec.Subject==subject)
+            .ThenByDescending(d=>d.Spec.Priority)
+            .ThenBy(d=>d.Id,StringComparer.Ordinal)
+            .ToArray();
+        var ids=requested!=null&&requested.Count>0
+            ?requested.Where(id=>eligible.Any(d=>d.Id==id))
+            :DefaultIds(PresentationSlot.RouteStory,subject,eligible.Select(d=>d.Id));
+        var list=new List<Asset>();
+        foreach(string id in ids.Distinct(StringComparer.Ordinal))
+        {
+            if(!definitions.TryGetValue(id,out var spec))continue;
+            foreach(string resource in PlaybackOrder(spec.Spec,"route-story",id))
+            {
+                var found=Resolve(PresentationSlot.RouteStory,id,resource,spec.Spec.Seconds,scope,subject);
+                if(found.IsSuccess){found.Value.OrderedFallbacks=spec.Spec.OrderedFallbacks;list.Add(found.Value);}
+            }
+        }
+        return list.Take(12).ToArray();
     }
     private void ReleaseRoute(RoutePlayback gate,string reason)
     {

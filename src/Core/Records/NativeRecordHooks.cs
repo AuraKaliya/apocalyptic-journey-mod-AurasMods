@@ -64,6 +64,9 @@ namespace Aura.Core.Records
                 RoundSourceReady=true;
             }
             catch(Exception ex){Diag.For(log, "records.round-source-unavailable")?.Write(("reason", ex.GetBaseException()));}
+            Optional(typeof(Fight_Win),"Init",nameof(Win));
+            Optional(typeof(Fight_Escape),"Init",nameof(Escape));
+            Optional(typeof(Fight_Loss),"Init",nameof(Loss));
             void Optional(Type type,string method,string hook,bool after=false)
             {
                 try{Patch(type,method,after?null:hook,after?hook:null);}
@@ -137,6 +140,9 @@ namespace Aura.Core.Records
         {
             if(__result&&__state!=null)current?.records.ObserveLocalBatch(__state);
         }
+        private static void Win()=>current?.records.BattleEnded("Win");
+        private static void Escape()=>current?.records.BattleEnded("Escape");
+        private static void Loss()=>current?.records.BattleEnded("Loss");
         private static void Map(MapManager __instance)
         {
             if(__instance!=null&&ReferenceEquals(__instance,MapManager.Instance))current?.records.ObserveNativeMap(__instance);

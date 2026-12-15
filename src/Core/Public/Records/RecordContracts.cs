@@ -11,12 +11,27 @@ namespace Aura.Core.Api.Records
     {
         AdventureOpened, AdventureResumed, AdventureClosed, BattleOpened, RoundOpened,
         EffectSettled, UnitRetired, BattleClosed, MapAdvanced, RandomDraw, CoverageGap, MediaCue, CardPaid, ActionSettled, CardEffectProgress,
-        AttributionResolved
+        AttributionResolved, BattleResult
     }
 
-    public enum RecordGapKind { State, RoundStart, Attribution, Random, Rules, Audio, Visual, Storage }
+    public enum RecordGapKind { State, RoundStart, Attribution, Random, Rules, Audio, Visual, Storage, Recording }
     public enum ContributionGroup { Player, Executor, Source, DamageType, Round, Battle }
-    public enum RecordObservationKind { PersonalDraw, ReplicaEffect, MediaCue, CardRejected, PhysicalCardPlay, AdventureJournal = 6, BattlePresentation, Decision, RecordingPolicy, CompanionChange, ShieldClaim, CardSelection }
+    public enum RecordObservationKind { PersonalDraw, ReplicaEffect, MediaCue, CardRejected, PhysicalCardPlay, AdventureJournal = 6, BattlePresentation, Decision, RecordingPolicy, CompanionChange, ShieldClaim, CardSelection, Retention, RecordingGap }
+    /// <summary>Capture tier of a battle. Basic keeps results and contributions; Detailed adds personal journey, orders, actions and checkpoints; Complete adds scenes, sound and a restorable replay.</summary>
+    public enum RecordDetailLevel { Basic, Detailed, Complete }
+    /// <summary>Effective local capture policy plus the retention counts this profile currently observes.</summary>
+    public sealed class RecordRetentionInfo
+    {
+        public bool Enabled { get; internal set; }
+        public RecordDetailLevel Detail { get; internal set; }
+        public int MaxAdventures { get; internal set; }
+        public int MaxReplays { get; internal set; }
+        public int Adventures { get; internal set; }
+        public int CompleteReplays { get; internal set; }
+        public int FavoriteAdventures { get; internal set; }
+        public int FavoriteBattles { get; internal set; }
+        internal RecordRetentionInfo() { }
+    }
 
     /// <summary>A local perspective of one adventure, including its separate battle instances across saves.</summary>
     public sealed class RecordInfo
@@ -36,6 +51,12 @@ namespace Aura.Core.Api.Records
         public bool Readable { get; internal set; } = true;
         public string StatusReason { get; internal set; } = "";
         public string UpdatedUtc { get; internal set; } = "";
+        /// <summary>The whole adventure record is marked by the local player.</summary>
+        public bool Favorite { get; internal set; }
+        /// <summary>The record itself or at least one of its battles is marked.</summary>
+        public bool HasFavorites { get; internal set; }
+        /// <summary>An active in-memory DPT view that is not part of the persisted history.</summary>
+        public bool Temporary { get; internal set; }
         internal RecordInfo() { }
     }
 
@@ -239,15 +260,17 @@ namespace Aura.Core.Api.Records
 
     /// <summary>Null selects all battles or rounds. Inclusive sequence bounds select original settlement sequences.
     /// The denominator counts witnessed team round openings inside the interval. Damage from an earlier opening is
-    /// reported with an unknown DPT for the partial interval. RoundId uses the original action's team round.</summary>
+    /// reported with an unknown DPT for the partial interval. RoundId uses the original action's team round.
+    /// Team selects which side's outgoing damage is summarized; the default keeps the player team's DPT.</summary>
     public sealed class ContributionRange
     {
         public string? BattleId { get; }
         public string? RoundId { get; }
         public long FromSequence { get; }
         public long ThroughSequence { get; }
-        public ContributionRange(string? battleId=null,string? roundId=null,long fromSequence=1,long throughSequence=long.MaxValue)
-        {BattleId=battleId;RoundId=roundId;FromSequence=fromSequence;ThroughSequence=throughSequence;}
+        public CombatTeam Team { get; }
+        public ContributionRange(string? battleId=null,string? roundId=null,long fromSequence=1,long throughSequence=long.MaxValue,CombatTeam team=CombatTeam.Players)
+        {BattleId=battleId;RoundId=roundId;FromSequence=fromSequence;ThroughSequence=throughSequence;Team=team;}
     }
 
     public sealed class ContributionRow
@@ -285,7 +308,18 @@ namespace Aura.Core.Api.Records
     public interface IRecordApi
     {
         Result<IReadOnlyList<RecordInfo>> ListRecords();
-        Result<RecordInfo> StartRecording(ScopeRef scope,OwnerRef perspective);
+        /// <summary>Read the record for the current adventure or battle without creating, sealing or pruning anything.</summary>
+        Result<RecordInfo> ReadCurrentRecord(ScopeRef scope,OwnerRef perspective);
+        /// <summary>Open an active per-battle DPT capture that lives only in this battle's memory. Closing the battle or calling EndTemporaryDpt releases it.</summary>
+        Result<RecordInfo> BeginTemporaryDpt(ScopeRef battle,OwnerRef perspective);
+        Result<Unit> EndTemporaryDpt(ScopeRef battle,OwnerRef perspective);
+        Result<RecordRetentionInfo> ReadRetention();
+        Result<RecordInfo> SetRecordFavorite(string recordId,bool favorite);
+        Result<RecordInfo> SetBattleFavorite(string recordId,string battleId,bool favorite);
+        /// <summary>Delete one sealed or inactive record. Favorites stay protected unless deleteFavorites is explicitly true.</summary>
+        Result<Unit> DeleteRecord(string recordId,bool deleteFavorites=false);
+        /// <summary>Apply the current profile's retention limits now. Favorites, in-progress records and pending seals are protected.</summary>
+        Result<Unit> EnforceRetention();
         Result<RecordInfo> SealRecording(string recordId);
         Result<IReadOnlyList<RecordFact>> QueryRecords(string recordId,long afterSequence,int limit=128);
         Result<IReadOnlyList<RecordObservation>> GetLocalObservations(string recordId,long fromSequence,long throughSequence);

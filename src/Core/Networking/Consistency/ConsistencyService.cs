@@ -46,6 +46,7 @@ namespace Aura.Core.Networking.Consistency
         { StoreInstalled(sourceKey,new RoomPackage(id,name,author,workshop,enabled,version,core,digest,evidence)); }
         internal void ObserveNativeInventory(string modsRoot,IEnumerable<ModConfig> configs)
         {
+            nativeConfigs.Clear();nativeRoot=Path.GetFullPath(modsRoot);
             var seen=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach(var mod in configs)
             {
@@ -67,6 +68,7 @@ namespace Aura.Core.Networking.Consistency
                     ObservePackage(dir,mod.ModId??"",mod.ModName??"",mod.ModAuthor??"",workshop,mod.Enabled,mod.ModVersion??"","","","unverified");
                     Diag.For(log, "sync.package-unverified")?.Write(("provider", (mod.ModName??"")), ("reason", ex.GetType().Name));
                 }
+                if(Path.IsPathRooted(dir))nativeConfigs[dir]=mod;
                 seen.Add(dir);
             }
             foreach(var key in installed.Keys.Where(k=>!seen.Contains(k)).ToArray()) installed.Remove(key);

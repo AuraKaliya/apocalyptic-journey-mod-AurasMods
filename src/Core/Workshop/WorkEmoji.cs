@@ -18,7 +18,7 @@ namespace Aura.Core.Workshop
     {
         private NetworkActionService? emojiNetwork;
         private ISettingsApi? emojiSettings;
-        private string preference = "";
+        private string preference = "",sharePreference="";
         private readonly Dictionary<string, long> lastSequence = new Dictionary<string, long>(StringComparer.Ordinal);
         private readonly Dictionary<string, double> lastRendered = new Dictionary<string, double>(StringComparer.Ordinal);
         private WorkEmojiPresenter? presenter;
@@ -27,9 +27,12 @@ namespace Aura.Core.Workshop
 
         internal void AttachEmoji(NetworkActionService network, ISettingsApi settings)
         {
-            var registered = settings.RegisterSetting(new SettingSpec("ShowWorkshopEmoji", "显示玩家自制表情", SettingValueKind.Boolean, "true"));
+            var registered = settings.RegisterSetting(new SettingSpec("ShowWorkshopEmoji", "启用像素表情", SettingValueKind.Boolean, "false"));
             if (!registered.IsSuccess) { Diag.For(log, "work.emoji-unavailable")?.Write(("reason", registered.Error.Message)); return; }
             preference = registered.Value;
+            var share=settings.RegisterSetting(new SettingSpec("Emoji.Share","在房间中同步像素表情",SettingValueKind.Boolean,"true"));
+            if(!share.IsSuccess)throw new InvalidOperationException(share.Error.Message);
+            sharePreference=share.Value;
             emojiNetwork = network; emojiSettings = settings;
             network.PresentationReceived += ReceiveEmoji;
             network.MembershipChanged += EmojiRoomChanged;
@@ -41,6 +44,17 @@ namespace Aura.Core.Workshop
                 Diag.For(log, "work.emoji-skipped")?.Write(("release", exact), ("reason", original.Error.Message));
                 return null;
             });
+            if(presenter!=null)
+            {
+                presenter.Favorites=()=>{
+                    var items=Favorites(storage);
+                    return items.IsSuccess?items.Value.Where(id=>available.ContainsKey(id)):Array.Empty<PublishedResourceRef>();
+                };
+                presenter.Send=reference=>{
+                    var result=SendEmoji(storage,reference);
+                    if(!result.IsSuccess)Witch.UI.UIManager.Instance?.ShowTip(result.Error.Message);
+                };
+            }
         }
 
         private void EmojiRoomChanged(NetworkMembership room)
@@ -56,7 +70,7 @@ namespace Aura.Core.Workshop
             using var index = opened.Value;
             var values = index.Data["favorites"] as JObject;
             return Result<IReadOnlyList<PublishedResourceRef>>.Success(values?.Properties().Select(p => WorkFormat.Reference(p.Value))
-                .OrderBy(r => r.ToString(), StringComparer.Ordinal).ToArray() ?? Array.Empty<PublishedResourceRef>());
+                .ToArray() ?? Array.Empty<PublishedResourceRef>());
         }
 
         private Result<Unit> SetFavorite(SessionAccess access, PublishedResourceRef reference, bool favorite)
@@ -75,26 +89,30 @@ namespace Aura.Core.Workshop
             if (values == null) index.Data["favorites"] = values = new JObject();
             string key = reference.ToString();
             if ((values.Property(key) != null) == favorite) return Result<Unit>.Success(Unit.Value);
+            if(favorite&&values.Count>=64)return Result<Unit>.Failure(CoreErrorCode.InvalidInput,"最多收藏 64 个表情，请先移除一个。");
             if (favorite) values[key] = WorkFormat.Reference(reference);
             else values.Remove(key);
-            return files.Commit("FavoriteEmoji", index);
+            var result=files.Commit("FavoriteEmoji", index);
+            if(result.IsSuccess)presenter?.InvalidateTiles();
+            return result;
         }
 
         private Result<EmojiDelivery> SendEmoji(SessionAccess access, PublishedResourceRef reference)
         {
             if (emojiNetwork == null || !access.HasLocalPlayer) return Result<EmojiDelivery>.Failure(CoreErrorCode.CapabilityUnavailable, "表情传递或玩家档案尚未就绪。");
+            if(!EmojiAllowed())return Result<EmojiDelivery>.Failure(CoreErrorCode.NotAuthorized,"开启像素表情后即可发送。");
             if (!available.TryGetValue(reference, out var kind) || kind != WorkKind.PixelEmoji)
                 return Result<EmojiDelivery>.Failure(CoreErrorCode.SourceUnavailable, "当前房间还没有核实这份表情原件。");
             var room = emojiNetwork.CurrentMembership;
             double now = room.Connected ? Mirror.NetworkTime.time : Time.realtimeSinceStartup;
             if (now < nextSend) return Result<EmojiDelivery>.Failure(CoreErrorCode.Conflict, "请间隔一秒再发送表情。");
-            if (!room.Connected && (!catalog.NativeGame || !Singleton<DialogueManager>.Instance.Identity.ContainsKey(access.LocalPlayer.Id)))
+            if (!room.Connected && (!catalog.NativeGame || Singleton<DialogueManager>.Instance?.Identity?.ContainsKey(access.LocalPlayer.Id)!=true))
                 return Result<EmojiDelivery>.Failure(CoreErrorCode.ScopeClosed, "当前场景没有玩家的表情挂载位置。");
             nextSend = now + 1;
             var sent = new List<string>(); var failed = new List<string>();
             var message = new JObject { ["type"] = "work.emoji.v1", ["sequence"] = ++emojiSequence,
                 ["time"] = now, ["release"] = WorkFormat.Reference(reference) }.ToString(Formatting.None);
-            if (room.Connected)
+            if (room.Connected&&ShareEmoji())
             {
                 foreach (string target in room.Members)
                 {
@@ -106,7 +124,22 @@ namespace Aura.Core.Workshop
             return Result<EmojiDelivery>.Success(new EmojiDelivery(sent, failed));
         }
 
+        private bool ShareEmoji()
+        {
+            var setting=emojiSettings!.GetEffectiveSetting(sharePreference,storage.Runtime);
+            return setting.IsSuccess&&setting.Value.EffectiveJson=="true";
+        }
+
         private void ReceiveEmoji(NetworkPeerMessage message)
+        {
+            if(!EmojiAllowed()||!ShareEmoji())return;
+            try{DecodeEmoji(message);}
+            catch(Exception e) when(e is JsonException or FormatException or InvalidCastException or OverflowException
+                or ArgumentException or System.IO.InvalidDataException or InvalidOperationException)
+            {Diag.For(log,"work.emoji-skipped")?.Write(("sender",message.PlayerId),("reason",e.Message));}
+        }
+
+        private void DecodeEmoji(NetworkPeerMessage message)
         {
             var json = JObject.Parse(message.Payload);
             if ((string?)json["type"] != "work.emoji.v1" || json["sequence"]?.Type != JTokenType.Integer ||

@@ -15,13 +15,20 @@ internal sealed partial class SettingsPanel
     private readonly HashSet<string> appliedPreset=new(StringComparer.Ordinal);
     private string RetryText=>T("重发原申请","重送原申請","Resend request","再送信");
     private string SettingTitle(string key)=>menuItems.TryGetValue("field:"+key,out var item)&&item.Field!=null
-        &&item.Title!=key?MenuText(item.Title):T("未识别的设置","無法識別的設定","Unknown setting","不明な設定");
+        &&item.Title!=key?MenuText(item.Title):settingsSnapshot.FirstOrDefault(f=>f.Key==key&&f.DeclarationAvailable) is {} known?
+            MenuText(known.Title):T("未识别的设置","無法識別的設定","Unknown setting","不明な設定");
     private string SettingValue(string key,string? json)
     {
         if(json==null||json=="null")return T("默认","預設","Default","既定値");
         if(json=="true")return T("开启","開啟","On","オン");
         if(json=="false")return T("关闭","關閉","Off","オフ");
         var value=Display(json);
+        if(key.StartsWith("Core/Media.",StringComparison.Ordinal)&&key.EndsWith(".Sync",StringComparison.Ordinal))
+            return value switch{
+                "Local"=>T("仅本地","僅本機","Local","ローカル"),
+                "Shareable"=>T("可共享","可共享","Shareable","共有可"),
+                "FollowDeclaration"=>T("按声明","按聲明","Per declaration","宣言に従う"),
+                _=>SourceUnavailable};
         if(IsMediaMap(key))return MapSummary(key,value);
         if(menuItems.TryGetValue("field:"+key,out var item)&&item.Field?.Kind==SettingValueKind.Resource||IsMediaOption(key,out _))
         {
@@ -36,7 +43,17 @@ internal sealed partial class SettingsPanel
     {
         if(detailId!="page:shared")
         {
-            if(!tools.On(context,"Presets")){items.Add(Label("DisabledPresets",DisabledPresets));return;}
+            if(!tools.On(context,"Presets"))
+            {
+                items.Add(Label("DisabledPresets",DisabledPresets));
+                if(detailId=="page:presets")
+                {
+                    if(listError.HasValue)items.Add(Label("PresetLibraryUnavailable",PresetError(listError.Value)));
+                    else foreach(var entry in presetEntries)
+                        items.Add(GuiControls.SettingsLabel("SavedPreset/"+items.Count,entry.Document+(entry.IsReadable?"":" · "+UnreadableText)));
+                }
+                return;
+            }
             if(detailId=="page:presets"&&presetPage!=PresetPage.Preview){RenderPresetLibrary(items);return;}
             if(detailId=="page:import")items.Add(Button("ChoosePreset",ChooseFileText,picker!=null&&fileChoice==null&&sharedTicket==null));
         }

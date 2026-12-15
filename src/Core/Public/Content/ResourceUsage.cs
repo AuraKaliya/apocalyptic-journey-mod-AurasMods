@@ -9,10 +9,10 @@ namespace Aura.Core.Api.Content;
 /// <summary>What an asset represents, independently of its storage format, provider or display name.</summary>
 public enum ResourceUse
 {
-    RoleSkin, CardArtwork, CardFrame, BattleMusic, CardSound, Voice, SkillScene, CardScene, MealScene, EventScene,
+    RoleSkin, CardArtwork, CardFrame, BattleMusic, CardSound, Voice, SkillScene, CardScene, MealScene, RouteStory,
     ModeCover, ModeHighlight, BattlefieldBackdrop, MapNodeArtwork, BlessingIcon, BuffIcon, EnemyDictionaryIcon,
     CardMaterial, GuiEntryIcon, Avatar, ChoiceIcon, CharacterPortrait, CareerPortrait, ArchivePortrait, BattlePortrait,
-    DialoguePortrait, DynamicPortrait, SpiritAvatar, SpiritPortrait, FamiliarAvatar, FamiliarPortrait
+    DialoguePortrait, DynamicPortrait, SpiritAvatar, SpiritPortrait, FamiliarAvatar, FamiliarPortrait, LowHealthScene
 }
 
 /// <summary>Internal dependencies are accessed only by their owning flow. Creator is an opt-in for browsing.</summary>
@@ -47,7 +47,7 @@ public sealed class ResourceTarget : IEquatable<ResourceTarget>
         PresentationSlot.SkillScene=>ResourceUse.SkillScene,
         PresentationSlot.CardScene=>ResourceUse.CardScene,
         PresentationSlot.MealScene=>ResourceUse.MealScene,
-        PresentationSlot.EventScene=>ResourceUse.EventScene,
+        PresentationSlot.RouteStory=>ResourceUse.RouteStory,
         PresentationSlot.ModeCover=>ResourceUse.ModeCover,
         PresentationSlot.ModeHighlight=>ResourceUse.ModeHighlight,
         PresentationSlot.BattlefieldBackdrop=>ResourceUse.BattlefieldBackdrop,
@@ -57,6 +57,7 @@ public sealed class ResourceTarget : IEquatable<ResourceTarget>
         PresentationSlot.EnemyDictionaryIcon=>ResourceUse.EnemyDictionaryIcon,
         PresentationSlot.CardMaterial=>ResourceUse.CardMaterial,
         PresentationSlot.GuiEntryIcon=>ResourceUse.GuiEntryIcon,
+        PresentationSlot.LowHealthScene=>ResourceUse.LowHealthScene,
         _=>throw new ArgumentOutOfRangeException(nameof(slot))
     };
 
@@ -64,7 +65,7 @@ public sealed class ResourceTarget : IEquatable<ResourceTarget>
     internal static bool Accepts(ResourceUse use,ResourceKind kind)=>use switch
     {
         ResourceUse.BattleMusic or ResourceUse.CardSound or ResourceUse.Voice=>kind==ResourceKind.Audio,
-        ResourceUse.SkillScene or ResourceUse.CardScene or ResourceUse.MealScene or ResourceUse.EventScene=>
+        ResourceUse.SkillScene or ResourceUse.CardScene or ResourceUse.MealScene or ResourceUse.RouteStory or ResourceUse.LowHealthScene=>
             kind is ResourceKind.Image or ResourceKind.Video,
         ResourceUse.DynamicPortrait=>kind==ResourceKind.Other,
         ResourceUse.RoleSkin or ResourceUse.CharacterPortrait or ResourceUse.CareerPortrait or ResourceUse.ArchivePortrait or

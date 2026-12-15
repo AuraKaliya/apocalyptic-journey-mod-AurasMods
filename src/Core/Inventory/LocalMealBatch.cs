@@ -15,7 +15,6 @@ namespace Aura.Core.Inventory;
 // cursor before the native call also prevents a failed attempt being replayed.
 internal sealed class LocalMealCursor
 {
-    private const int PortionsPerFrame=8;
     private readonly int portions,limit;
     private int position,eaten;
     private bool done;
@@ -24,8 +23,8 @@ internal sealed class LocalMealCursor
     {
         if(done)return true;
         done=true;
-        int maximum=Math.Min(limit,currentLimit),end=Math.Min(maximum,eaten+PortionsPerFrame);
-        while(position<portions&&eaten<end)
+        int maximum=Math.Min(limit,currentLimit);
+        while(position<portions&&eaten<maximum)
         {
             if(!eat(position++))continue;
             eaten++;
@@ -49,13 +48,13 @@ internal sealed partial class InventoryService
 
     private MealPolicy? mealPolicy;
     private object? currentBatch;
-    private Result<IDisposable> RegisterMealBatch(SessionAccess access,Func<ScopeRef,int> remainingLimit)
+    private Result<IDisposable> RegisterMealBatch(SessionAccess access,Func<ScopeRef,int> portionLimit)
     {
         var check=access.CheckControl();
         if(!check.IsSuccess)return Result<IDisposable>.Failure(check.Error);
-        if(remainingLimit==null)return Result<IDisposable>.Failure(CoreErrorCode.InvalidInput,"缺少美餐策略。");
+        if(portionLimit==null)return Result<IDisposable>.Failure(CoreErrorCode.InvalidInput,"缺少美餐策略。");
         if(mealPolicy!=null)return Result<IDisposable>.Failure(CoreErrorCode.Conflict,"已有本机美餐策略。");
-        var policy=mealPolicy=new MealPolicy(access,remainingLimit);
+        var policy=mealPolicy=new MealPolicy(access,portionLimit);
         void Release()
         {
             if(ReferenceEquals(mealPolicy,policy)){mealPolicy=null;currentBatch=null;}
@@ -82,17 +81,17 @@ internal sealed partial class InventoryService
             var scope=active.Value;
             if(currentBatch!=null)return true;
             int limit=policy.Read(scope);
-            if(limit<=0||first.dataConfig.data==null||!first.dataConfig.data.TryGetValue("Id",out var firstId))return false;
+            if(limit<=1||first.dataConfig.data==null||!first.dataConfig.data.TryGetValue("Id",out var firstId))return false;
             var player=access.LocalPlayer;
-            // Freeze this rest's actual remaining objects. Start next frame, after
-            // Destroy has retired the manual bite. No future spawn joins this batch.
+            // The native click has settled the first portion, including its audio.
+            // Capture this rest once and finish before Unity renders another frame.
             var portions=rest.GetComponentsInChildren<FoodItem>(false)
                 .Where(f=>!ReferenceEquals(f,first)&&host.Edible(f))
                 .OrderBy(f=>f.GetInstanceID()).Select(f=>(Item:f,Data:f.dataConfig,Id:f.dataConfig.InstanceID)).ToArray();
             if(portions.Length==0)return false;
             var operation="local-meal/"+Guid.NewGuid().ToString("N");
             var token=currentBatch=new object();
-            var cursor=new LocalMealCursor(portions.Length,limit);
+            var cursor=new LocalMealCursor(portions.Length,limit-1);
             bool Live()=>ReferenceEquals(currentBatch,token)&&ReferenceEquals(mealPolicy,policy)&&ReferenceEquals(native,host)&&
                 rest!=null&&rest.activeInHierarchy&&ReferenceEquals(GameApp.Instance?.breakObj,rest)&&
                 access.HasLocalPlayer&&access.CheckWrite(scope).IsSuccess&&ReferenceEquals(role,RoleTable.Instance)&&
@@ -111,37 +110,23 @@ internal sealed partial class InventoryService
                 // after its last slice. Native health and revive rules still run.
                 var previous=Dining;
                 Dining=(operation,part.Id);
-                try{NativeInventoryHost.Consume(food);}
+                try{NativeInventoryHost.Consume(food,quiet:true);}
                 finally{Dining=previous;}
                 Diag.For(log,"inventory.item")?.Write(("operation",operation),("provider",access.Provider.Value),
                     ("player",role.Id),("instance",part.Id),("status","applied"),("hp",role.San+"/"+role.MaxSan));
                 return true;
             }
-            bool Slice()
+            try
             {
-                bool finished=true;
-                try
-                {
-                    if(!Live())return true;
-                    finished=cursor.Advance(policy.Read(scope),TryEat);
-                    return finished;
-                }
-                catch(Exception ex){access.ReportCallback("inventory.meal-batch-failed",ex);return true;}
-                finally
-                {
-                    if(finished&&ReferenceEquals(currentBatch,token))
-                    {
-                        currentBatch=null;
-                        if(ReferenceEquals(role,RoleTable.Instance)&&access.HasLocalPlayer&&access.LocalPlayer.Equals(player)&&
-                            access.CheckRead(scope).IsSuccess&&rest!=null&&rest.activeInHierarchy&&ReferenceEquals(GameApp.Instance?.breakObj,rest))
-                            try{CompletedMeal?.Invoke(scope,player,operation,firstId);}
-                            catch(Exception ex){access.ReportCallback("inventory.meal-presentation-failed",ex);}
-                    }
-                }
+                cursor.Advance(limit-1,TryEat);
             }
-            if(FrameWork.Enqueue(operation,Slice))return true;
-            currentBatch=null;
-            return false;
+            catch(Exception ex){access.ReportCallback("inventory.meal-batch-failed",ex);}
+            finally{currentBatch=null;}
+            if(ReferenceEquals(role,RoleTable.Instance)&&access.HasLocalPlayer&&access.LocalPlayer.Equals(player)&&
+                access.CheckRead(scope).IsSuccess&&rest!=null&&rest.activeInHierarchy&&ReferenceEquals(GameApp.Instance?.breakObj,rest))
+                try{CompletedMeal?.Invoke(scope,player,operation,firstId);}
+                catch(Exception ex){access.ReportCallback("inventory.meal-presentation-failed",ex);}
+            return true;
         }
         catch(Exception ex){currentBatch=null;access.ReportCallback("inventory.meal-batch-failed",ex);return false;}
     }

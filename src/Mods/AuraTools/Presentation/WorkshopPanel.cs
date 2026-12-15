@@ -44,14 +44,24 @@ namespace AuraTools.Presentation
             if (!window.IsSuccess) return Result<Unit>.Failure(window.Error);
             panel = window.Value;
             var gui=((IGuiSource)views).Gui;
-            foreach(var route in new[]{("Workshop","我的草稿",Page.Library),("PublishedWorks","已发布与收藏",Page.Releases)})
+            foreach(var route in new[]{("Workshop","卡牌工坊",Page.Library),("PixelEmoji","像素表情",Page.Library),("PublishedWorks","已发布与收藏",Page.Releases)})
             {
                 var button=gui.Register(new GuiEntry(route.Item1,route.Item2,GuiArea.Settings,_=>CloseWorkspace(true),order:70,group:"创作"),ctx=>
                 {
                     if(!scopes.HasLocalPlayer||choices.HasPendingInput)
                         return Result<Unit>.Failure(CoreErrorCode.NotAuthorized,"请先完成当前选择并载入本机档案。");
                     if(!author.Equals(scopes.LocalPlayer)){ClearEditor();author=scopes.LocalPlayer;}
-                    if(editing==null||!dirty)page=route.Item3;
+                    var target=route.Item1=="PixelEmoji"?WorkKind.PixelEmoji:WorkKind.Card;
+                    if(kind!=target)
+                    {
+                        if(dirty&&draft!=null&&editing==null)
+                        {
+                            var preserved=workshop.SaveDraft(draft);
+                            if(!preserved.IsSuccess)return Result<Unit>.Failure(preserved.Error);
+                        }
+                        ClearEditor();author=scopes.LocalPlayer;kind=target;newId="";
+                    }
+                    if(!dirty)page=route.Item3;
                     visible=true;return Refresh();
                 });
                 if(!button.IsSuccess)return Result<Unit>.Failure(button.Error);
@@ -80,8 +90,7 @@ namespace AuraTools.Presentation
                 rows.Add(WorkKinds());
                 if (kind == WorkKind.Card && workshop is IWorkshopEditHistoryApi)
                     rows.Add(Button("ResumeEditor", "继续上次卡牌编辑", !dirty));
-                rows.Add(Label("WorkKeyHelp","新作品标识用于保存和引用。创建后可另设展示名称。"));
-                rows.Add(Input("WorkId",newId,"作品标识"));rows.Add(GuiControls.Primary("New","新建草稿",newId.Trim().Length!=0));
+                rows.Add(Input("WorkId",newId,kind==WorkKind.PixelEmoji?"表情名称":"卡牌名称"));rows.Add(GuiControls.Primary("New","新建草稿",newId.Trim().Length!=0));
                 DrawExchange(rows);
                 var list = workshop.ListDrafts(kind);
                 if (list.IsSuccess)
@@ -122,8 +131,13 @@ namespace AuraTools.Presentation
             {
                 top.Add(GuiControls.Section("Identity",(string.IsNullOrWhiteSpace(draft!.Content.Name)?"未命名作品":draft.Content.Name)+(dirty?"　·　未保存":"")));
                 primary.Add(GuiControls.Primary("Save","保存草稿"));
-                primary.Add(Button("Validate","检查作品"));
-                primary.Add(Button("Publish","发布 "+version,!dirty&&draft.Revision.Value>0));
+                if(draft.Kind==WorkKind.PixelEmoji)
+                    primary.Add(Button("SaveFavorite","保存并收藏"));
+                else
+                {
+                    primary.Add(Button("Validate","检查作品"));
+                    primary.Add(Button("Publish","发布 "+version,!dirty&&draft.Revision.Value>0));
+                }
             }
             if(editing!=null&&page==Page.Card)
             {
@@ -136,9 +150,7 @@ namespace AuraTools.Presentation
             return GuiControls.Workspace("Window",new ViewComponent("WorkHeader",ComponentKind.Column,children:top),
                 WorkArea(rows,editor),new ViewComponent("WorkFooter",ComponentKind.Column,children:commands));
         }
-        private ViewComponent WorkKinds()=>GuiControls.Segments("Kinds",
-            GuiControls.Choice("KindCard","卡牌",kind==WorkKind.Card),GuiControls.Choice("KindEmoji","像素表情",kind==WorkKind.PixelEmoji));
-
+        private ViewComponent WorkKinds()=>GuiControls.Heading("Kinds",kind==WorkKind.Card?"卡牌工坊":"像素表情");
         private ViewComponent WorkArea(List<ViewComponent> rows,bool editor)
         {
             if(!editor)
@@ -188,7 +200,7 @@ namespace AuraTools.Presentation
                 rows.Add(Button("ExportWork","导出当前草稿文件"));
                 if(draft.HasImportOriginal)rows.Add(Button("ExportDraftOriginal","导出导入时的完整原文件"));
             }
-            rows.Add(Input("Version", version, "发布版本"));
+            if(draft.Kind==WorkKind.Card)rows.Add(Input("Version", version, "发布版本"));
             if (dirty) rows.Add(GuiControls.Danger("Discard", "放弃本次未保存编辑"));
             if (draft.Kind != WorkKind.Card) return;
             rows.Add(Input("Description", c.Description, "卡面说明"));
@@ -213,14 +225,14 @@ namespace AuraTools.Presentation
             var available = workshop.ListAvailable(kind);
             var fav = kind == WorkKind.PixelEmoji ? workshop.ListFavoriteEmojis() : Result<IReadOnlyList<PublishedResourceRef>>.Success(Array.Empty<PublishedResourceRef>());
             if (!available.IsSuccess || !fav.IsSuccess) { rows.Add(Label("Failure", !available.IsSuccess ? available.Error.Message : fav.Error.Message)); return; }
-            browser = available.Value.Union(fav.Value).ToList();
+            browser = fav.Value.Union(available.Value).ToList();
             var names=new Dictionary<string,int>(StringComparer.Ordinal);
             for (int i = 0; i < browser.Count; i++)
             {
                 var id = browser[i];string key=ReleaseKey(id);
                 var read = workshop.ReadRelease(id);
                 string title = read.IsSuccess ? read.Value.Content.Name : "来源不可用";
-                string caption=title+"　"+id.Id.Provider+"　"+id.Version;
+                string caption=kind==WorkKind.PixelEmoji?title:title+"　"+id.Id.Provider+"　"+id.Version;
                 names.TryGetValue(caption,out int previous);names[caption]=previous+1;
                 rows.Add(GuiControls.Section("Release/"+key,caption+(previous==0?"":"（"+(previous+1)+"）")));
                 if(workshop is IWorkshopExchangeApi)rows.Add(Button("ExportRelease/"+key,"导出此发布原件"));
@@ -242,13 +254,13 @@ namespace AuraTools.Presentation
             if (key.StartsWith("D/", StringComparison.Ordinal)) return DiagramButton(key.Substring(2), value);
             var exchange=ExchangeAction(key,value);if(exchange!=null)return exchange;
             if (Enum.TryParse<Page>(key, out var selectedPage)) { page = selectedPage; status = ""; return Refresh(); }
-            if (key == "KindCard" || key == "KindEmoji") { kind = key == "KindCard" ? WorkKind.Card : WorkKind.PixelEmoji; return Refresh(); }
             if (key == "WorkId") { newId = value.Trim(); return Refresh(); }
             if (key == "New" || key.StartsWith("Open/", StringComparison.Ordinal))
             {
                 if (dirty) return Message("请先保存当前草稿，或在作品信息中放弃编辑。");
-                var opened = workshop.OpenDraft(kind, key == "New" ? newId : key.Substring(5), key == "New");
+                var opened = workshop.OpenDraft(kind, key == "New" ? "w"+Guid.NewGuid().ToString("N") : key.Substring(5), key == "New");
                 if (!opened.IsSuccess) return Fault(opened.Error);
+                if(key=="New"){opened.Value.Content.Name=newId.Trim();newId="";}
                 return ActivateDraft(opened.Value);
             }
             if (key.StartsWith("Send/", StringComparison.Ordinal) || key.StartsWith("Favorite/", StringComparison.Ordinal) || key.StartsWith("Unfavorite/", StringComparison.Ordinal))
@@ -269,6 +281,18 @@ namespace AuraTools.Presentation
             var c = draft.Content;
             switch (key)
             {
+                case "SaveFavorite":
+                    if(draft.Kind!=WorkKind.PixelEmoji)return Message("请先选择一个表情。");
+                    if(dirty||draft.Revision.Value==0)
+                    {
+                        var stored=workshop.SaveDraft(draft);
+                        if(!stored.IsSuccess)return Fault(stored.Error);
+                        draft=stored.Value;dirty=false;
+                    }
+                    var original=workshop.PublishDraft(draft,new Version(1,0,checked((int)draft.Revision.Value)));
+                    if(!original.IsSuccess)return Fault(original.Error);
+                    var liked=workshop.SetFavoriteEmoji(original.Value.Reference,true);
+                    return liked.IsSuccess?Message("已保存并收藏「"+draft.Content.Name+"」。"):Fault(liked.Error);
                 case "Save":
                     if (editing != null && workshop is IWorkshopEditHistoryApi saveApi)
                     {
@@ -329,6 +353,7 @@ namespace AuraTools.Presentation
                 return resumed.IsSuccess ? RestoreWorkEditor(resumed.Value) : Fault(resumed.Error);
             }
             editing = null; recoveredView = null; ResetArtEditor(); ResetGraphEditor(); draft = opened; kind = draft.Kind; page = Page.Card; dirty = draft.Revision.Value == 0; frame = 0;
+            if(kind==WorkKind.PixelEmoji){page=Page.Art;advanced=draft.Content.Art is {} art&&(art.Width!=24||art.Height!=24||art.Frames.Count>8);brush=palette[1];}
             width = draft.Content.Art?.Width ?? 16; height = draft.Content.Art?.Height ?? 16;
             selectedNode = draft.Content.Nodes.FirstOrDefault()?.Id ?? "";
             previewTrigger = draft.Content.Nodes.FirstOrDefault(n => n.Kind == WorkNodeKind.Start)?.Trigger ?? WorkTrigger.Use;

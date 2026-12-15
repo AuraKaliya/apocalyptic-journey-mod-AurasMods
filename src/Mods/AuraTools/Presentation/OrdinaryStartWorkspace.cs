@@ -22,7 +22,7 @@ internal sealed partial class OrdinaryStartPanel
     {
         preferenceEvents?.Dispose();featureState=null;
         var watch=settings.ObserveSettings(runtime,rows=>{
-            string current=string.Join("|",rows.Where(r=>r.Key is "AuraTools/Tools.StarterDeck" or "AuraTools/Tools.RandomRole")
+            string current=string.Join("|",rows.Where(r=>r.Key=="AuraTools/Tools.StarterDeck")
                 .OrderBy(r=>r.Key,StringComparer.Ordinal).Select(r=>r.Key+"="+r.EffectiveJson));
             if(featureState!=null&&featureState!=current)support.InvalidateProfile("CustomStart");
             featureState=current;
@@ -30,7 +30,6 @@ internal sealed partial class OrdinaryStartPanel
         preferenceEvents=watch.IsSuccess?watch.Value:null;
     }
     private bool fixing;
-    private (bool Equipment,bool Random) options;
     private readonly Dictionary<string,StartProfile> interruptedDrafts=new(StringComparer.Ordinal);
     private Action? afterDraft,overwrite;
     private string confirmTitle="覆盖预设";
@@ -105,10 +104,7 @@ internal sealed partial class OrdinaryStartPanel
     private bool RefreshCatalog()
     {
         var next=setup.ReadCatalog();
-        var features=tools.StartOptions(runtime);
-        catalogVerified=next.IsSuccess&&features.IsSuccess;catalog=next.IsSuccess?next.Value:EmptyCatalog();
-        if(features.IsSuccess)options=features.Value;
-        if(!features.IsSuccess)notice=SafeText(features.Error.Message,"未能读取工具选项。");
+        catalogVerified=next.IsSuccess;catalog=next.IsSuccess?next.Value:EmptyCatalog();
         if(draft!=null)
         {
             if(catalogVerified)RefreshLabels(draft,catalog);
@@ -117,7 +113,7 @@ internal sealed partial class OrdinaryStartPanel
         return catalogVerified;
     }
     private OrdinaryStartValidation Validate(StartProfile model,IReadOnlyDictionary<StartSlot,IReadOnlyList<OpeningCandidate>> choices)=>
-        OrdinaryStartValidation.Check(model,choices,options.Equipment,options.Random);
+        OrdinaryStartValidation.Check(model,choices,true);
 
     private Result<Unit> PrepareProfile()
     {
@@ -130,17 +126,15 @@ internal sealed partial class OrdinaryStartPanel
         if(!data.IsSuccess)return Result<ConfiguredOpening?>.Failure(data.Error);
         var state=data.Value;
         var model=state.Applied;
-        if(!model.Enabled)return Result<ConfiguredOpening?>.Success(null);
+        if(!model.Enabled||!tools.On(runtime,"StarterDeck"))return Result<ConfiguredOpening?>.Success(null);
         var choices=setup.ReadCatalog();
         if(!choices.IsSuccess)return Result<ConfiguredOpening?>.Failure(choices.Error);
         RefreshLabels(model,choices.Value);
-        var features=tools.StartOptions(runtime);
-        if(!features.IsSuccess)return Result<ConfiguredOpening?>.Failure(features.Error);
-        var (equipment,random)=features.Value;
-        var issues=OrdinaryStartValidation.Check(model,choices.Value,equipment,random);
+        var issues=OrdinaryStartValidation.Check(model,choices.Value,true);
         if(issues.Blocked)return Result<ConfiguredOpening?>.Failure(CoreErrorCode.InvalidInput,issues.Detail());
-        string? career=model.Career==""||model.Career=="?"&&!random?null:model.Career;
-        return Result<ConfiguredOpening?>.Success(new ConfiguredOpening(state.AppliedRevision,career,r=>model.Resolve(r,equipment,random)));
+        var items=choices.Value.ToDictionary(pair=>pair.Key,pair=>pair.Value.Select(i=>i.Id).ToHashSet(StringComparer.Ordinal));
+        return Result<ConfiguredOpening?>.Success(new ConfiguredOpening(state.AppliedRevision,
+            role=>model.Resolve(role,(slot,id)=>items[slot].Contains(id)&&model.Reason(slot,id,"")=="")));
     }
     private void OnScope(ScopeChange change)
     {

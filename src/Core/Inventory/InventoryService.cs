@@ -17,6 +17,7 @@ namespace Aura.Core.Inventory
         private readonly Action<string> log;
         private readonly OperationCoordinator operations;
         private IInventoryHost? native;
+        [ThreadStatic] internal static bool ContinuingMeal;
         [ThreadStatic] internal static (string Operation,string Food)? Dining;
         internal event Action<ScopeRef,OwnerRef,string,string>? CompletedMeal;
         private readonly Dictionary<ScopeRef, (string Hash, long Revision)> observations = new Dictionary<ScopeRef, (string, long)>();
@@ -24,7 +25,7 @@ namespace Aura.Core.Inventory
         internal InventoryService(string dataRoot, OperationCoordinator operations, Action<string> log, IInventoryHost? host = null)
         { journal = new InventoryJournal(dataRoot); this.operations = operations; this.log = log; native = host; }
         internal Func<ScopeRef,bool,string> MapRestriction=(_,_)=>"";
-        internal void AttachNative() => native = NativeInventoryHost.Attach(OnLocalBite,log);
+        internal void AttachNative() => native = NativeInventoryHost.Attach(OnLocalBite,()=>mealPolicy!=null,log);
         internal void CloseScope(ScopeRef scope) { observations.Remove(scope);(native as NativeInventoryHost)?.CloseMapVault(scope); }
         internal void Close() { currentBatch=null;mealPolicy=null;(native as IDisposable)?.Dispose(); native = null; observations.Clear(); }
         internal IInventoryApi Bind(SessionAccess access) => new Api(this, access);
@@ -113,15 +114,15 @@ namespace Aura.Core.Inventory
                 var live = Read(access, scope, owner, true);
                 if (!live.IsSuccess) return Result<InventoryReceipt>.Failure(live.Error);
                 if (record.Save != live.Value.Save) return Result<InventoryReceipt>.Failure(CoreErrorCode.ScopeClosed, "The save changed during the operation.");
-                var previous=Dining;
+                var previous=Dining;var continuing=ContinuingMeal;
                 try
                 {
-                    if(record.Action==InventoryAction.Eat)Dining=(record.Operation,entry.Item);
+                    if(record.Action==InventoryAction.Eat){Dining=(record.Operation,entry.Item);ContinuingMeal=!originalMeal||firstFood.Length!=0;}
                     Settle(record, entry, live.Value);
                     if(originalMeal&&firstFood.Length==0&&entry.Result?.Status==InventoryChangeStatus.Applied)
                         firstFood=live.Value.Find(entry.Item).FirstOrDefault()?.DefinitionId??"";
                 }
-                finally{Dining=previous;}
+                finally{Dining=previous;ContinuingMeal=continuing;}
             }
             return ReceiptOf(record, owner);
             }
@@ -271,8 +272,8 @@ namespace Aura.Core.Inventory
             private readonly InventoryService service;
             private readonly SessionAccess access;
             internal Api(InventoryService service, SessionAccess access) { this.service = service; this.access = access; }
-            public Result<IDisposable> RegisterLocalMealBatch(Func<ScopeRef,int> remainingLimit) =>
-                service.RegisterMealBatch(access,remainingLimit);
+            public Result<IDisposable> RegisterLocalMealBatch(Func<ScopeRef,int> portionLimit) =>
+                service.RegisterMealBatch(access,portionLimit);
             public string MapVaultDisabledReason(ScopeRef adventure)
             {
                 var check=access.CheckRead(adventure);

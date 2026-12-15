@@ -191,8 +191,10 @@ internal static class CareerPortraitChecks
         var motion = JObject.Parse(AtomicFileStore.ReadUtf8(FileFor(root["Motions"]!["Idle"]![0]!["File"]!)));
         var ids = motion["Curves"]!.Select(c => (string)c["Id"]!).ToArray();
         Check((bool)motion["Meta"]!["Loop"]! && (float)motion["Meta"]!["Duration"]! == 12 &&
-            ids.Length == 179 && ids.Contains("ParamEyeBallX") && ids.Contains("ParamEyeBallY") &&
-            ids.Contains("ParamGlass20") && ids.Contains("ParamFog") && ids.Count(i => i.EndsWith("Blend", StringComparison.Ordinal)) == 32,
+            ids.Length == 184 && ids.Contains("ParamEyeBallX") && ids.Contains("ParamEyeBallY") &&
+            ids.Contains("ParamGlass20") && ids.Contains("ParamFog") && ids.Count(i => i.EndsWith("Blend", StringComparison.Ordinal)) == 37 &&
+            new[] { "ParamRUpperBlend", "ParamRForeBlend", "ParamRShoulderBlend", "ParamFallLBlend", "ParamWaistBlend" }
+                .All(axis => ids.Contains(axis)),
             "idle motion, background and separated blend parameters");
         Check(bundle.Layout.Scale > 0 && bundle.Layout.ReferenceWidth == 1920, "layout");
         var frame = new PortraitFrame(bundle.Layout, 2400, 1350);

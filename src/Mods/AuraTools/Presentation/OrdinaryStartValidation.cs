@@ -47,7 +47,7 @@ internal sealed class OrdinaryStartValidation
     internal bool HasBlocking(StartSlot slot,string? owner)=>
         Issues.Any(i=>i.Level==StartIssueLevel.Block&&i.Slot==slot&&string.Equals(i.Owner,owner,StringComparison.Ordinal));
     internal static OrdinaryStartValidation Check(StartProfile profile,IReadOnlyDictionary<StartSlot,IReadOnlyList<OpeningCandidate>> catalog,
-        bool equipment,bool randomCareer)
+        bool equipment)
     {
         var issues=new List<StartIssue>();
         IReadOnlyList<OpeningCandidate> Candidates(StartSlot slot)=>catalog.TryGetValue(slot,out var list)?list:Array.Empty<OpeningCandidate>();
@@ -64,39 +64,7 @@ internal sealed class OrdinaryStartValidation
         void Add(StartIssueLevel level,string subject,string reason,StartSlot? slot=null,string? owner=null)=>
             issues.Add(new StartIssue(level,subject,reason,slot,owner));
 
-        string career=profile.Career??"";
-        string disabledNote=profile.Enabled?"":"；当前方案未启用，启程不会使用";
-        string rejectHint=profile.Enabled?"，启程会被拒绝":"";
-        StartIssueLevel draftLevel=profile.Enabled?StartIssueLevel.Block:StartIssueLevel.Warning;
-        bool careerKnown=career.Length>0&&career!=OrdinaryStartChoice.Random&&Known(StartSlot.Career,career);
-        if(career.Length>0)
-        {
-            if(career==OrdinaryStartChoice.Random)
-            {
-                if(!randomCareer)Add(StartIssueLevel.Warning,"随机职业","随机职业未开启，启程会沿用原生角色",StartSlot.Career);
-                else if(Candidates(StartSlot.Career).Count==0)
-                    Add(draftLevel,"随机职业","当前没有可随机的角色候选"+rejectHint+disabledNote,StartSlot.Career);
-            }
-            else if(!Known(StartSlot.Career,career))
-                Add(draftLevel,"角色「"+Name(StartSlot.Career,career)+"」",profile.Reason(StartSlot.Career,career,"不在当前角色候选")+rejectHint+disabledNote,StartSlot.Career);
-        }
-        string familiar=profile.Familiar??"";
-        if(familiar.Length>0)
-        {
-            if(familiar==OrdinaryStartChoice.Random)
-            {
-                if(Candidates(StartSlot.Familiar).Count==0)
-                    Add(draftLevel,"随机使魔","当前没有可随机的使魔候选"+rejectHint+disabledNote,StartSlot.Familiar);
-            }
-            else if(!Known(StartSlot.Familiar,familiar))
-                Add(draftLevel,"使魔「"+Name(StartSlot.Familiar,familiar)+"」",profile.Reason(StartSlot.Familiar,familiar,"不在当前使魔候选")+rejectHint+disabledNote,StartSlot.Familiar);
-        }
-
-        // With a native or random career every currently eligible role is reachable. A
-        // role overrides only the slot it actually supplies. Dormant references stay editable.
-        var reachable=careerKnown?new HashSet<string>(new[]{career},StringComparer.Ordinal):known[StartSlot.Career];
-        if(!careerKnown&&reachable.Count==0&&profile.Enabled)
-            Add(draftLevel,"角色","当前没有可核实的备战角色",StartSlot.Career);
+        var reachable=known[StartSlot.Career];
         bool GlobalUsed(bool deck)=>!profile.PerRole||reachable.Any(id=>
             profile.Roles?.FirstOrDefault(entry=>entry?.Role==id) is not {} load||load.Mode(deck)=="inherit");
 
@@ -154,7 +122,7 @@ internal sealed class OrdinaryStartValidation
                     Add(level,prefix,"已选 "+items.Count+" 项，超过 "+MaxItems+" 项上限"+note,slot,ownerId);
                 foreach(var raw in items.Distinct())
                     if(string.IsNullOrEmpty(raw)||!Known(slot,raw))
-                        Add(level,prefix+"「"+Name(slot,raw)+"」",profile.Reason(slot,raw,"不在当前"+kind+"候选")+note,slot,ownerId);
+                        Add(StartIssueLevel.Warning,prefix+"「"+Name(slot,raw)+"」","启程时将忽略该条目",slot,ownerId);
             }
         }
         Loadout(profile.Global,null);

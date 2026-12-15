@@ -9,6 +9,7 @@ using Aura.Core.Api.Presentation;
 using Aura.Core.Hosting.Modules;
 using Aura.Core.Networking.Commands;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 namespace Aura.Core.Presentation.Media
 {
@@ -21,6 +22,25 @@ namespace Aura.Core.Presentation.Media
             public PresentationSlot Slot;public StoryRelease Release;public PresentationStatus Status;
             public Asset[] Candidates=Array.Empty<Asset>();
         }
+        private sealed class ShareWire
+        {
+            public string Type="media.share.1",Kind="",Room="",Sender="",Career="",Operation="",Step="",Subject="";
+            public long Generation;
+            public ScopeKind ScopeKind;
+            public PresentationSlot Slot;
+            public Asset[] Candidates=Array.Empty<Asset>();
+        }
+        private sealed class RemoteSkin
+        {
+            internal string Room="",Career="";
+            internal long Generation;
+            internal Asset[] Candidates=Array.Empty<Asset>();
+        }
+        private readonly Dictionary<string,RemoteSkin> remoteSkins=new(StringComparer.Ordinal);
+        private readonly Dictionary<string,string> knownMemberCareers=new(StringComparer.Ordinal);
+        private readonly HashSet<string> seenRemoteTriggers=new(StringComparer.Ordinal);
+        private (ScopeRef Scope,string Career,string Signature)? lastBroadcastSkin;
+        internal event Action<string,string>? RemoteFallbackObserved;
         private sealed class Reply
         {
             public string Type="",Id="",Room="",State="";
@@ -93,6 +113,10 @@ namespace Aura.Core.Presentation.Media
                 !Enum.IsDefined(typeof(PresentationAudience),request.Audience)||request.Candidates.Count>12||request.Candidates.Any(s=>!Name(s))||
                 request.Candidates.Distinct(StringComparer.Ordinal).Count()!=request.Candidates.Count||
                 request.NativeResource!=null&&!NativeAddress(request.NativeResource)||request.Preview&&(request.Audience!=PresentationAudience.Personal||request.Release!=StoryRelease.Immediate||request.Candidates.Count!=1))return Fail<PresentationReceipt>(CoreErrorCode.InvalidInput,"演出请求包含无效的范围、来源、候选或重复选项。");
+            bool internalRouteStory=ReferenceEquals(actor,owner)&&request.Slot==PresentationSlot.RouteStory&&request.Step=="route-story"&&
+                request.Audience==PresentationAudience.Unified&&request.Release==StoryRelease.AfterAudienceFinishes;
+            if(request.Slot==PresentationSlot.RouteStory&&!internalRouteStory)
+                return Fail<PresentationReceipt>(CoreErrorCode.InvalidInput,"模式剧情只由原剧情页面触发。");
             var room=network.CurrentMembership;
             if(request.Audience==PresentationAudience.Unified&&(room.Connected?!room.IsHost:!actor.IsAuthority))return Fail<PresentationReceipt>(CoreErrorCode.NotAuthorized,"统一演出由当前主机提交。");
             string holder=actor.Provider.Value+"/"+actor.Module.Value;
@@ -101,28 +125,35 @@ namespace Aura.Core.Presentation.Media
             string signature=Signature(request);
             if(jobs.TryGetValue(id,out var previous))return previous.Signature==signature?Result<PresentationReceipt>.Success(previous.Read()):
                 Fail<PresentationReceipt>(CoreErrorCode.Conflict,"相同原操作和步骤已提交不同的演出。");
-            var selected=Choices(request.Scope,request.Slot,request.Subject,request.NativeResource);if(!selected.IsSuccess)return Result<PresentationReceipt>.Failure(selected.Error);
-            var options=selected.Value.Options.ToDictionary(o=>o.Id,StringComparer.Ordinal);var order=new List<string>();
-            if(!request.Preview&&request.Audience==PresentationAudience.Personal&&selected.Value.Source==PresentationSource.Player)order.Add(selected.Value.Effective!);
-            order.AddRange(request.Candidates);
-            if(!request.Preview&&request.Audience==PresentationAudience.Personal)order.AddRange(DefaultIds(request.Slot,request.Subject,
-                options.Values.Where(v=>v.Available).Select(v=>v.Id)));
-            if(request.NativeResource!=null)order.Add("native");
             var candidates=new List<Asset>();
-            foreach(var candidate in order.Distinct(StringComparer.Ordinal))
+            if(internalRouteStory)
             {
-                if(candidate=="native"&&request.NativeResource!=null)
+                candidates.AddRange(RouteStoryAssets(request.Scope,request.Subject,request.Candidates));
+            }
+            else
+            {
+                var selected=Choices(request.Scope,request.Slot,request.Subject,request.NativeResource);if(!selected.IsSuccess)return Result<PresentationReceipt>.Failure(selected.Error);
+                var options=selected.Value.Options.ToDictionary(o=>o.Id,StringComparer.Ordinal);var order=new List<string>();
+                if(!request.Preview&&request.Audience==PresentationAudience.Personal&&selected.Value.Source==PresentationSource.Player)order.Add(selected.Value.Effective!);
+                order.AddRange(request.Candidates);
+                if(!request.Preview&&request.Audience==PresentationAudience.Personal)order.AddRange(DefaultIds(request.Slot,request.Subject,
+                    options.Values.Where(v=>v.Available).Select(v=>v.Id)));
+                if(request.NativeResource!=null)order.Add("native");
+                foreach(var candidate in order.Distinct(StringComparer.Ordinal))
                 {
-                    var native=Resolve(request.Slot,"native",request.NativeResource,3,request.Scope);if(native.IsSuccess)candidates.Add(native.Value);
-                }
-                else if(options.TryGetValue(candidate,out var opt)&&opt.Available)
-                {
-                    definitions.TryGetValue(candidate,out var spec);
-                    var resources=spec==null?new[]{opt.Resource}:PlaybackOrder(spec.Spec,id,candidate);
-                    foreach(string resource in resources)
+                    if(candidate=="native"&&request.NativeResource!=null)
                     {
-                        var found=Resolve(request.Slot,candidate,resource,spec?.Spec.Seconds??3,request.Scope,request.Subject);
-                        if(found.IsSuccess){found.Value.OrderedFallbacks=spec?.Spec.OrderedFallbacks==true;candidates.Add(found.Value);}
+                        var native=Resolve(request.Slot,"native",request.NativeResource,3,request.Scope);if(native.IsSuccess)candidates.Add(native.Value);
+                    }
+                    else if(options.TryGetValue(candidate,out var opt)&&opt.Available)
+                    {
+                        definitions.TryGetValue(candidate,out var spec);
+                        var resources=spec==null?new[]{opt.Resource}:PlaybackOrder(spec.Spec,id,candidate);
+                        foreach(string resource in resources)
+                        {
+                            var found=Resolve(request.Slot,candidate,resource,spec?.Spec.Seconds??3,request.Scope,request.Subject);
+                            if(found.IsSuccess){found.Value.OrderedFallbacks=spec?.Spec.OrderedFallbacks==true;candidates.Add(found.Value);}
+                        }
                     }
                 }
             }
@@ -143,9 +174,9 @@ namespace Aura.Core.Presentation.Media
         private bool Local(Playback j)=>owner.HasLocalPlayer&&owner.LocalPlayer.Id==j.Player&&scopes.IsLive(j.Scope);
         private void Preflight(Playback j)
         {
-            if(player==null){if(j.Replica)Ready(j,new bool[j.Candidates.Length]);else Finish(j,PresentationStatus.Skipped,"原生播放设备尚未就绪。");return;}
+            if(ReferenceEquals(player,null)||player==null){if(j.Replica)Ready(j,new bool[j.Candidates.Length]);else Finish(j,PresentationStatus.Skipped,"原生播放设备尚未就绪。");return;}
             var flags=new bool[j.Candidates.Length];
-            if (!j.Request.Preview && !PersonalSlotEnabled(j.Scope,j.Request.Slot)) { Ready(j,flags);return; }
+            if (!j.Request.Preview && j.Request.Step != "route-story" && !PersonalSlotEnabled(j.Scope,j.Request.Slot)) { Ready(j,flags);return; }
             int pending=flags.Length;
             for(int i=0;i<flags.Length;i++)
             {
@@ -307,7 +338,10 @@ namespace Aura.Core.Presentation.Media
         private void Receive(NetworkPeerMessage packet)
         {
             var room=network.CurrentMembership;if(!room.Connected||packet.RoomId!=room.RoomId||packet.Generation!=room.Generation)return;
-            Reply? reply;try{reply=JsonConvert.DeserializeObject<Reply>(packet.Payload);}catch(JsonException){return;}
+            JObject root;try{root=JObject.Parse(packet.Payload);}catch(JsonException){return;}
+            string? packetType=(string?)root["Type"];
+            if(packetType=="media.share.1"){ReceiveShare(packet,room,root.ToObject<ShareWire>());return;}
+            Reply? reply;try{reply=root.ToObject<Reply>();}catch(JsonException){return;}
             if(reply==null||reply.Type!="media.signal.1"||reply.Room!=room.RoomId||reply.Generation!=room.Generation||
                 !jobs.TryGetValue(reply.Id,out var job)||job.Room!=room.RoomId||job.RoomGeneration!=room.Generation)return;
             if(!room.IsHost)
@@ -365,6 +399,181 @@ namespace Aura.Core.Presentation.Media
         {
             foreach(var job in jobs.Values.Where(j=>j.Room.Length>0&&!Terminal(j.Status)).ToArray())
                 if(!room.Connected||job.Room!=room.RoomId||job.RoomGeneration!=room.Generation)Stop(job,"房间或成员代次已更换。");
+            foreach(var key in remoteSkins.Keys.Where(id=>!room.Connected||!room.Members.Contains(id)||remoteSkins[id].Room!=room.RoomId||remoteSkins[id].Generation!=room.Generation).ToArray())
+                remoteSkins.Remove(key);
+            if(!room.Connected){knownMemberCareers.Clear();seenRemoteTriggers.Clear();lastBroadcastSkin=null;}
+            else if(lastBroadcastSkin is {} prior&&scopes.IsLive(prior.Scope)&&prior.Career.Length>0)
+            {
+                lastBroadcastSkin=null;
+                SyncLocalRoleSkin(prior.Scope,prior.Career);
+            }
+            signals?.RefreshBindings();
+        }
+        internal void ClearRemoteSyncState()
+        {
+            remoteSkins.Clear();knownMemberCareers.Clear();seenRemoteTriggers.Clear();lastBroadcastSkin=null;
+        }
+        private void CloseRemoteSyncScope(ScopeRef scope)
+        {
+            seenRemoteTriggers.Clear();
+            if(lastBroadcastSkin is {} prior&&prior.Scope.Equals(scope))
+            {
+                lastBroadcastSkin=null;
+                BroadcastSkinPacket(scope,"skin-clear",prior.Career,Array.Empty<Asset>());
+            }
+            if(scope.Kind==ScopeKind.Battle){remoteSkins.Clear();knownMemberCareers.Clear();}
+        }
+        private void ResyncRoleSkin()
+        {
+            if(lastBroadcastSkin is {} prior&&scopes.IsLive(prior.Scope))SyncLocalRoleSkin(prior.Scope,prior.Career);
+        }
+        internal void SetKnownMemberCareer(string playerId,string career)
+        {
+            if(string.IsNullOrEmpty(playerId))return;
+            if(knownMemberCareers.TryGetValue(playerId,out var prior)&&prior==career)return;
+            knownMemberCareers[playerId]=career;
+            if(remoteSkins.TryGetValue(playerId,out var skin)&&skin.Career!=career)
+            {
+                remoteSkins.Remove(playerId);
+                RemoteFallbackObserved?.Invoke(playerId,"character-changed");
+            }
+        }
+        internal void SyncLocalRoleSkin(ScopeRef scope,string career)
+        {
+            if(!owner.HasLocalPlayer||!scopes.IsLive(scope))return;
+            var room=network.CurrentMembership;
+            if(!room.Connected||string.IsNullOrEmpty(career))
+            {
+                if(lastBroadcastSkin is {} prev&&prev.Career.Length>0&&room.Connected)
+                    BroadcastSkinPacket(scope,"skin-clear",prev.Career,Array.Empty<Asset>());
+                lastBroadcastSkin=null;
+                return;
+            }
+            var shareable=PersonalAssets(scope,PresentationSlot.RoleSkin,career)
+                .Where(a=>CanShareOption(scope,PresentationSlot.RoleSkin,a.Id)).Take(12).ToArray();
+            if(shareable.Length==0)
+            {
+                var prior=lastBroadcastSkin;
+                lastBroadcastSkin=(scope,career,"");
+                if(prior is {} prev&&prev.Signature.Length>0)
+                    BroadcastSkinPacket(scope,"skin-clear",prev.Career,Array.Empty<Asset>());
+                return;
+            }
+            string sig=room.RoomId+"/"+room.Generation+"/"+career+"/"+string.Join("|",shareable.Select(a=>a.Identity));
+            if(lastBroadcastSkin is {} existing&&existing.Signature==sig&&existing.Scope.Equals(scope))return;
+            lastBroadcastSkin=(scope,career,sig);
+            BroadcastSkinPacket(scope,"skin",career,shareable);
+        }
+        private void BroadcastSkinPacket(ScopeRef scope,string kind,string career,Asset[] candidates)
+        {
+            var room=network.CurrentMembership;if(!room.Connected)return;
+            string payload=JsonConvert.SerializeObject(new ShareWire{Kind=kind,Room=room.RoomId,Generation=room.Generation,
+                ScopeKind=scope.Kind,Sender=room.LocalMember,Career=career,Slot=PresentationSlot.RoleSkin,Subject=career,Candidates=candidates});
+            foreach(string member in room.Members)if(member!=room.LocalMember)network.SendPresentation(member,payload);
+        }
+        internal Asset[] RemoteRoleSkin(ScopeRef scope,string playerId,string career)
+        {
+            var room=network.CurrentMembership;
+            if(!room.Connected||!owner.HasLocalPlayer||!scopes.IsLive(scope)||string.IsNullOrEmpty(playerId)||string.IsNullOrEmpty(career))
+                return Array.Empty<Asset>();
+            if(!remoteSkins.TryGetValue(playerId,out var skin)||skin.Room!=room.RoomId||skin.Generation!=room.Generation)
+                return Array.Empty<Asset>();
+            if(skin.Career!=career)
+            {
+                RemoteFallbackObserved?.Invoke(playerId,"character-changed");
+                return Array.Empty<Asset>();
+            }
+            if(!PersonalSlotEnabled(scope,PresentationSlot.RoleSkin))
+            {
+                RemoteFallbackObserved?.Invoke(playerId,"disabled");
+                return Array.Empty<Asset>();
+            }
+            var verified=VerifyRemoteCandidates(scope,PresentationSlot.RoleSkin,career,skin.Candidates);
+            if(verified.Length==0)RemoteFallbackObserved?.Invoke(playerId,"sync-or-source-unavailable");
+            return verified;
+        }
+        internal void TryBroadcastTrigger(ScopeRef scope,PresentationSlot slot,string subject,string operation,string step,Asset[] selected,string career="")
+        {
+            var room=network.CurrentMembership;
+            if(!room.Connected||!owner.HasLocalPlayer||selected.Length==0)return;
+            var primary=selected[0];
+            if(!CanShareOption(scope,slot,primary.Id))return;
+            var shareable=selected.Where(a=>a.Id==primary.Id&&CanShareOption(scope,slot,a.Id)).Take(12).ToArray();
+            if(shareable.Length==0)return;
+            string payload=JsonConvert.SerializeObject(new ShareWire{Kind="trigger",Room=room.RoomId,Generation=room.Generation,
+                ScopeKind=scope.Kind,Sender=room.LocalMember,Career=career,Slot=slot,Subject=subject,Operation=operation,Step=step,Candidates=shareable});
+            foreach(string member in room.Members)if(member!=room.LocalMember)network.SendPresentation(member,payload);
+        }
+        private ScopeRef? ResolveIncomingScope(ScopeKind kind)
+        {
+            if(kind==ScopeKind.Runtime)return scopes.Root;
+            var matches=scopes.OfKind(kind);
+            return matches.Count>0?matches[0]:null;
+        }
+        private Asset[] VerifyRemoteCandidates(ScopeRef scope,PresentationSlot slot,string subject,Asset[] offered)
+        {
+            var verified=new List<Asset>();
+            foreach(var candidate in offered)
+            {
+                if(!CanShareOption(scope,slot,candidate.Id))continue;
+                var local=Resolve(slot,candidate.Id,candidate.Resource,candidate.Seconds,scope,subject);
+                if(!local.IsSuccess||local.Value.Identity!=candidate.Identity)continue;
+                local.Value.OrderedFallbacks=true;
+                verified.Add(local.Value);
+            }
+            return verified.ToArray();
+        }
+        private void ReceiveShare(NetworkPeerMessage packet,NetworkMembership room,ShareWire? wire)
+        {
+            if(wire==null||!owner.HasLocalPlayer||wire.Room!=room.RoomId||wire.Generation!=room.Generation||
+                string.IsNullOrEmpty(packet.PlayerId)||packet.PlayerId==room.LocalMember||!room.Members.Contains(packet.PlayerId)||
+                wire.Sender!=packet.PlayerId||wire.Candidates==null||wire.Candidates.Length>12||
+                wire.Candidates.Any(a=>a==null||!Name(a.Id)||!Address(a.Resource)||!Name(a.Version,128)||
+                    !Enum.TryParse<ResourceKind>(a.Kind,out _)||double.IsNaN(a.Seconds)||a.Seconds<=0||a.Seconds>300))
+                return;
+            if(wire.Kind=="skin-clear")
+            {
+                remoteSkins.Remove(packet.PlayerId);
+                signals?.RefreshBindings();
+                return;
+            }
+            if(wire.Kind=="skin")
+            {
+                if(wire.Slot!=PresentationSlot.RoleSkin||!Subject(wire.Career)||wire.Career=="*"||wire.Candidates.Length==0)return;
+                remoteSkins[packet.PlayerId]=new RemoteSkin{Room=wire.Room,Generation=wire.Generation,Career=wire.Career,Candidates=wire.Candidates};
+                signals?.RefreshBindings();
+                return;
+            }
+            if(wire.Kind!="trigger"||wire.Slot is not (PresentationSlot.SkillScene or PresentationSlot.MealScene or
+                PresentationSlot.LowHealthScene or PresentationSlot.CardSound or PresentationSlot.Voice or PresentationSlot.CardScene))return;
+            if(!Subject(wire.Subject)||!Name(wire.Operation)||!Name(wire.Step)||wire.Candidates.Length==0)return;
+            var targetScope=ResolveIncomingScope(wire.ScopeKind);
+            if(targetScope is not ScopeRef scope||!scopes.IsLive(scope))return;
+            if(wire.ScopeKind==ScopeKind.Battle&&wire.Career.Length>0&&
+                knownMemberCareers.TryGetValue(packet.PlayerId,out var liveCareer)&&liveCareer!=wire.Career)
+            {
+                RemoteFallbackObserved?.Invoke(packet.PlayerId,"character-changed");
+                Diag.For(log,"presentation.share-skipped")?.Write(("sender",packet.PlayerId),("slot",wire.Slot),("reason","character-changed"));
+                return;
+            }
+            var verified=VerifyRemoteCandidates(scope,wire.Slot,wire.Subject,wire.Candidates);
+            if(verified.Length==0)
+            {
+                RemoteFallbackObserved?.Invoke(packet.PlayerId,"sync-or-source-unavailable");
+                Diag.For(log,"presentation.share-skipped")?.Write(("sender",packet.PlayerId),("slot",wire.Slot),("reason","sync-or-source-unavailable"));
+                return;
+            }
+            string dedup=Key(scope.InstanceId,packet.PlayerId,wire.Slot.ToString(),wire.Operation,wire.Step);
+            if(!seenRemoteTriggers.Add(dedup))return;
+            string remoteOp="remote/"+packet.PlayerId+"/"+wire.Operation;
+            if(remoteOp.Length>200)remoteOp="remote/"+Key(packet.PlayerId,wire.Operation);
+            var req=new PresentationRequest(scope,wire.Slot,wire.Subject,remoteOp,wire.Step);
+            string jobId=Key(scope.InstanceId,owner.LocalPlayer.Id,"Core/RemoteShare",req.Operation,req.Step,room.RoomId+"/"+room.Generation);
+            if(jobs.ContainsKey(jobId))return;
+            var job=new Playback(jobId,"Core/RemoteShare",req,verified,Signature(req)){Player=owner.LocalPlayer.Id,Deadline=After(12),Order=++nextPlayback};
+            job.Members.Add(job.Player);
+            jobs[jobId]=job;Trace(job,"admitted");
+            Preflight(job);dirty=true;
         }
         private void Tick()
         {

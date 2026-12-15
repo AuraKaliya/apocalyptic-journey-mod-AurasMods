@@ -40,6 +40,7 @@ namespace Aura.Core.Settings
                         pair.Value.Holders.Remove(access);
                         if(pair.Value.Holders.Count==0) {service.declarations.Remove(pair.Key);removed=true;}
                     }
+                    service.ReleaseDefaultOverrides(access);
                     if(removed)service.ResourcesChanged();
                 });
             }
@@ -69,13 +70,20 @@ namespace Aura.Core.Settings
                     if(key!=updating||!exists||!resident!.Holders.ContainsKey(access))
                         return Result<string>.Failure(CoreErrorCode.NotAuthorized,"The caller does not own this declaration.");
                     if(!resident.Revision.Equals(expected.Value))return Result<string>.Failure(Stale(key,resident.Revision.Value));
-                    if(resident.Signature==signature)return Result<string>.Success(key);
+                    if(resident.Signature==signature)
+                    {
+                        if(service.EnsureProviderSetting(access.Provider.Value,spec,valid.Value))
+                            service.ResourcesChanged();
+                        return Result<string>.Success(key);
+                    }
                     if(resident.Holders.Count!=1)return Result<string>.Failure(CoreErrorCode.Conflict,"Other modules still hold the previous declaration.");
                     if(resident.Spec.Writer!=spec.Writer || resident.Spec.Kind!=spec.Kind || resident.Spec.VisibleToOtherProviders!=spec.VisibleToOtherProviders ||
                         resident.Spec.Manageable!=spec.Manageable || resident.Spec.RequiredScope!=spec.RequiredScope)
                         return Result<string>.Failure(CoreErrorCode.Conflict,"An existing setting keeps its type, ownership and visibility.");
                     var updated=new Declaration(signature,new Revision(++service.nextDeclaration));
-                    updated.Holders.Add(access,spec);service.declarations[key]=updated;service.ResourcesChanged();
+                    updated.Holders.Add(access,spec);service.declarations[key]=updated;
+                    service.EnsureProviderSetting(access.Provider.Value,spec,valid.Value);
+                    service.ResourcesChanged();
                     return Result<string>.Success(key);
                 }
                 if(exists)
@@ -88,7 +96,8 @@ namespace Aura.Core.Settings
                     resident=new Declaration(signature,new Revision(++service.nextDeclaration));service.declarations.Add(key,resident);
                 }
                 resident.Holders.TryAdd(access,spec);
-                if(!exists)service.ResourcesChanged();
+                bool configChanged=service.EnsureProviderSetting(access.Provider.Value,spec,valid.Value);
+                if(!exists || configChanged)service.ResourcesChanged();
                 return Result<string>.Success(key);
             }
             public Result<Unit> UnregisterSetting(string key)
@@ -130,7 +139,8 @@ namespace Aura.Core.Settings
                 var host=service.ReadBody(SettingWriter.Host,scope).Value;
                 var rows=new List<SettingSnapshot>();
                 var retained=((JObject)local.Value["values"]!).Properties().Concat(((JObject)host["values"]!).Properties()).Select(p=>p.Name);
-                foreach(string key in service.declarations.Keys.Concat(retained).Distinct(StringComparer.Ordinal).OrderBy(k=>k,StringComparer.Ordinal))
+                var keys=service.declarations.Keys.Concat(retained).Distinct(StringComparer.Ordinal).OrderBy(k=>k,StringComparer.Ordinal).ToArray();
+                foreach(string key in keys)
                 {
                     var row=service.Snapshot(access,key,scope,Writer(key,scope,local.Value)==SettingWriter.Personal?local.Value:host);
                     if(row.IsSuccess) rows.Add(row.Value);
@@ -146,7 +156,7 @@ namespace Aura.Core.Settings
                 bool active=true;
                 string Fingerprint(IReadOnlyList<SettingSnapshot> values) => access.LocalPlayer.Id+"/"+(values.Any(v=>v.Kind==SettingValueKind.Resource)?service.resourceRevision():0)+"/"+
                     new JArray(values.Select(v=>new JArray(v.Key,v.TargetId,v.Revision.Value,
-                    v.DeclarationRevision.Value,new JValue(v.EffectiveJson),new JValue(v.PlayerJson),(int)v.Source,v.CanWrite,v.CanRequestHostChange,v.SelectedSourceAvailable))).ToString(Formatting.None);
+                    v.DeclarationRevision.Value,new JValue(v.EffectiveJson),new JValue(v.PlayerJson),new JValue(v.DefaultOverrideJson),(int)v.Source,v.CanWrite,v.CanRequestHostChange,v.SelectedSourceAvailable))).ToString(Formatting.None);
                 string previous=Fingerprint(initial.Value);
                 void Send(IReadOnlyList<SettingSnapshot> values)
                 {
@@ -285,6 +295,30 @@ namespace Aura.Core.Settings
                     service.operations.TrackSettingRevision(access,write,target,()=>Version(service.ReadBody(writer,scope).Value,change.Key));
                 }
                 return step;
+            }
+            public Result<DefaultOverrideDeclaration> DeclareDefaultOverride(string key,string valueJson) =>
+                service.DeclareDefaultOverride(access,key,valueJson);
+            public Result<Unit> WithdrawDefaultOverride(string key) =>
+                service.WithdrawDefaultOverride(access,key);
+            public Result<DefaultOverrideDeclaration?> GetDefaultOverride(string key) =>
+                service.GetDefaultOverride(access,key);
+            public Result<IReadOnlyList<DefaultOverrideDeclaration>> ListDefaultOverrides() =>
+                service.ListDefaultOverrides(access);
+            public Result<IDisposable> ObserveDefaultOverrides(Action<IReadOnlyList<DefaultOverrideDeclaration>> listener) =>
+                service.ObserveDefaultOverrides(access,listener);
+            public Result<Unit> ReloadConfig(string? provider=null)
+            {
+                var allowed=access.CheckControl();
+                if(!allowed.IsSuccess)return allowed;
+                if(provider!=null)
+                {
+                    if(!Segment(provider))return Result<Unit>.Failure(CoreErrorCode.InvalidInput,"Invalid provider ID.");
+                    if(!string.Equals(provider,access.Provider.Value,StringComparison.Ordinal) && !IsDefaultOverrideManager(access))
+                        return Result<Unit>.Failure(CoreErrorCode.NotAuthorized,"Caller cannot reload another provider's config.");
+                }
+                if(service.ReloadProviderConfigs(provider))
+                    service.ResourcesChanged();
+                return Result<Unit>.Success(Unit.Value);
             }
         }
     }

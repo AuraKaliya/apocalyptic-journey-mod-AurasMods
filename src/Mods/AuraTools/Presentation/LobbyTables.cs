@@ -5,6 +5,7 @@ using System.Linq;
 using Aura.Core.Api.Content;
 using Aura.Core.Api.GUI;
 using Aura.Core.Api.Hosting;
+using Aura.Core.Api.Operations;
 using Aura.Core.Api.Presentation;
 using Aura.Core.Api.Records;
 
@@ -12,7 +13,7 @@ namespace AuraTools.Presentation;
 
 internal sealed partial class RecordsPanel
 {
-    private static readonly string[] JourneyTabs={"时间线","当前状态","关联战斗"};
+    private static readonly string[] JourneyTabs={"概览","时间线","战斗","成长"};
 
     // Old observations do not include a trustworthy nickname. Keep aliases stable for this open view.
     private string viewedRun="";
@@ -69,36 +70,40 @@ internal sealed partial class RecordsPanel
 
     private static string PageText(int page)=>"第 "+(page+1)+" 页";
     private static string CountText(int? count,string unit)=>count.HasValue?"已记录 "+count.Value+unit:"未记录";
+    private static string ShareText(long total,long team)=>team<=0?"—":((double)total/team).ToString("P1");
+    private ViewComponent LobbyButton(string id,string title,Action work)
+    {lobbyActions[id]=work;return GuiControls.Action(id,title);}
+    private ViewComponent LobbyChoice(string id,string title,bool selected,Action work)
+    {lobbyActions[id]=work;return GuiControls.Choice(id,title,selected);}
 
     private ViewComponent LobbyRender(ViewContext ctx)
     {
         if(!room.Equals(ctx.Scope)||!scopes.HasLocalPlayer||!lobbyPlayer.Equals(scopes.LocalPlayer))
             return new ViewComponent("Hidden",ComponentKind.Hidden);
         bool live=ctx.Scope.Kind==ScopeKind.Adventure;
-        if(live&&run==null)return new ViewComponent("Hidden",ComponentKind.Hidden);
         lobbyActions.Clear();
-        var overview=run==null?null:Overview(run);
         var body=new List<ViewComponent>();
         var pageNav=new List<ViewComponent>();
         string footInfo="本局记录",pageInfo="";
 
         var titleBar=new List<ViewComponent>{GuiControls.Heading("Title",journeyView?"冒险历程":"DPT 记录")};
-        if(live)titleBar.Add(LobbyButton("Refresh","刷新",()=>RefreshLive(ctx.Scope)));
+        if(live)titleBar.Add(LobbyButton("Refresh","刷新",()=>RefreshLobbyView(ctx.Scope,live)));
         titleBar.Add(LobbyButton("Close","关闭",()=>floating.CloseDetail(live?(journeyView?mapJourney:mapDpt):(journeyView?journeyTool:dptTool),ctx.Scope)));
         var head=new List<ViewComponent>{GuiControls.Row("TitleBar",titleBar.ToArray())};
-        if(overview!=null&&overview.IsSuccess&&journeyView&&lobbyBattle=="")
+        if(journeyView&&lobbyBattle==""&&run!=null)
         {
             var tabs=new List<ViewComponent>();
             for(int i=0;i<JourneyTabs.Length;i++)
             {
                 string tab=JourneyTabs[i],key="Tab."+i;
-                tabs.Add(LobbyChoice(key,tab,journalTab==tab,()=>{journalTab=tab;detailPage=0;}));
+                tabs.Add(LobbyChoice(key,tab,journalTab==tab,()=>{journalTab=tab;detailPage=0;member="";interactionPage=0;interactionKey=null;interactions=Array.Empty<RecordObservation>();lobbyNotice="";}));
             }
             head.Add(GuiControls.Segments("Tabs",tabs.ToArray()));
         }
+        if(lobbyNotice.Length>0)body.Add(GuiControls.Label("Notice",lobbyNotice));
 
-        if(live&&mapNotice.Length>0)body.Add(GuiControls.Label("Notice",mapNotice));
-        if(run==null)
+        var record=run;
+        if(record==null)
         {
             footInfo="共 "+library.Count+" 份记录";
             if(library.Count>LobbyPageSize)pageInfo=PageText(listPage);
@@ -107,58 +112,72 @@ internal sealed partial class RecordsPanel
         }
         else
         {
-            var result=overview;
-            if(result==null||!result.IsSuccess)
+            var overview=Overview(record);
+            var data=overview.IsSuccess?overview.Value:null;
+            if(lobbyBattle!=""||!journeyView||journalTab!="概览")
+                body.Add(GuiControls.Label("Identity",Known(record.Mode)+" · "+Known(record.Role)+"　"+(data==null?"状态未读取":Known(data.Status))));
+            if(lobbyBattle!="")
             {
-                body.Add(GuiControls.Label("Detail/Error",result==null?"记录未读取。":result.Error.Message));
-                footInfo="本局记录";
+                RenderBattle(body,pageNav);
+                footInfo="本场战斗";
+                if(interactions.Count!=0)pageInfo=PageText(interactionPage);
             }
-            else
+            else if(journeyView)
             {
-                var data=result.Value;
-                body.Add(GuiControls.Label("Identity",Known(run.Mode)+" · "+Known(run.Role)+"　"+data.Status));
-                if(lobbyBattle!="")
+                if(journalTab=="战斗")
                 {
-                    RenderBattle(body,pageNav);
-                    footInfo="本场战斗";
-                    if(interactions.Count!=0)pageInfo=PageText(interactionPage);
-                }
-                else if(journeyView)
-                {
-                    if(journalTab=="关联战斗")
+                    if(data==null)body.Add(GuiControls.Label("Battle/Error",overview.Error.Message));
+                    else
                     {
                         RenderBattles(body,data);
                         footInfo="共 "+data.Battles.Count+" 场战斗";
                         if(data.Battles.Count>LobbyPageSize)pageInfo=PageText(detailPage);
-                        AddPages(pageNav,detailPage,(detailPage+1)*LobbyPageSize<data.Battles.Count,n=>detailPage=n);
+                        AddPages(pageNav,detailPage,(detailPage+1)*LobbyPageSize<data.Battles.Count,n=>{detailPage=n;});
                     }
-                    else if(journalTab=="当前状态")
-                    {
-                        RenderCurrentState(body,data,run.UpdatedUtc);
-                        footInfo="共 "+data.Battles.Count+" 场战斗";
-                    }
-                    else
-                    {
-                        RenderTimeline(body,pageNav,run.Id);
-                        footInfo="时间线";
-                        pageInfo=PageText(detailPage);
-                    }
+                }
+                else if(journalTab=="成长")
+                {
+                    RenderGrowth(body,pageNav,record.Id,ctx.Scope);
+                    footInfo="资产成长";
+                    pageInfo=PageText(detailPage);
+                }
+                else if(journalTab=="时间线")
+                {
+                    RenderTimeline(body,pageNav,record.Id);
+                    footInfo="时间线";
+                    pageInfo=PageText(detailPage);
                 }
                 else
                 {
-                    RenderDptSummary(body,run.Id);
+                    RenderOverview(body,record,overview);
+                    footInfo="概览";
+                }
+            }
+            else
+            {
+                RenderDptSummary(body,record.Id);
+                if(data==null)body.Add(GuiControls.Label("Battle/Error",overview.Error.Message));
+                else
+                {
                     RenderBattles(body,data);
                     footInfo="共 "+data.Battles.Count+" 场战斗";
                     if(data.Battles.Count>LobbyPageSize)pageInfo=PageText(detailPage);
-                    AddPages(pageNav,detailPage,(detailPage+1)*LobbyPageSize<data.Battles.Count,n=>detailPage=n);
+                    AddPages(pageNav,detailPage,(detailPage+1)*LobbyPageSize<data.Battles.Count,n=>{detailPage=n;});
                 }
             }
         }
 
-        bool showBack=live?(member!=""||lobbyBattle!=""):run!=null;
+        bool showBack=live?(member!=""||lobbyBattle!=""||(record!=null&&!viewingCurrent)):record!=null;
         var footBar=new List<ViewComponent>();
-        if(showBack)footBar.Add(LobbyButton("Back","‹ 返回",()=>{
-            if(member!="")member="";else if(lobbyBattle!="")lobbyBattle="";else run=null;
+        if(showBack)footBar.Add(LobbyButton("Back","‹ 返回",()=>
+        {
+            if(member!=""){member="";}
+            else if(lobbyBattle!=""){lobbyBattle="";interactionPage=0;interactionKey=null;interactions=Array.Empty<RecordObservation>();}
+            else
+            {
+                run=null;lobbyBattle="";member="";detailPage=0;interactionPage=0;interactionKey=null;interactions=Array.Empty<RecordObservation>();
+                lobbyNotice=live&&!mapHasCurrent?MapNoRecordNotice:"";
+            }
         }));
         footBar.Add(GuiControls.Label("FootInfo",footInfo));
         if(pageInfo.Length>0)footBar.Add(GuiControls.Label("PageInfo",pageInfo));
@@ -178,9 +197,10 @@ internal sealed partial class RecordsPanel
 
     private void RenderLibrary(List<ViewComponent> head,List<ViewComponent> body)
     {
+        if(libraryError.Length>0)body.Add(GuiControls.Label("Library/Error",libraryError));
         if(library.Count==0)
         {
-            body.Add(GuiControls.Label("Library/Empty",journeyView?"尚无本人的冒险历程。":"尚无本人的战斗记录。"));
+            if(libraryError.Length==0)body.Add(GuiControls.Label("Library/Empty",journeyView?"尚无本人的冒险历程。":"尚无本人的战斗记录。"));
             return;
         }
         var page=library.Skip(listPage*LobbyPageSize).Take(LobbyPageSize).ToArray();
@@ -192,9 +212,9 @@ internal sealed partial class RecordsPanel
         if(journeyView)
         {
             head.Add(GuiControls.TableRow("Journey/Header",
-                GuiControls.Label("Journey/Header/Role","角色"),
-                GuiControls.Label("Journey/Header/Mode","模式"),
-                GuiControls.Label("Journey/Header/Status","状态"),
+                GuiControls.Label("Journey/Header/Favorite","收藏"),
+                GuiControls.Label("Journey/Header/Role","角色与模式"),
+                GuiControls.Label("Journey/Header/Status","状态与战果"),
                 GuiControls.Label("Journey/Header/Started","起始时间"),
                 GuiControls.Label("Journey/Header/Duration","时长"),
                 GuiControls.Label("Journey/Header/Stage","层数"),
@@ -204,26 +224,28 @@ internal sealed partial class RecordsPanel
             {
                 if(!item.Readable){body.Add(GuiControls.Label("Journey/Unreadable/"+item.Id,item.Name+"　"+item.StatusReason));continue;}
                 var query=Overview(item);
-                if(!query.IsSuccess){body.Add(GuiControls.Label("Journey/Error/"+item.Id,item.Name+"　"+query.Error.Message));continue;}
-                var data=query.Value;
-                var journal=((IAdventureJournalApi)records).ReadJournal(item.Id,0,1);
-                string duration=journal.IsSuccess?Duration(journal.Value.PlayedMilliseconds,journal.Value.PartialDuration):"时长未记录";
+                var data=query.IsSuccess?query.Value:null;
+                bool favorite=IsFavorite(item);
+                bool hasFavorites=HasFavoriteContent(item);
                 string row="Journey/Row/"+item.Id;
                 body.Add(GuiControls.TableRow(row,
-                    GuiControls.Label(row+"/Role",Known(item.Role)),
-                    GuiControls.Label(row+"/Mode",Known(item.Mode)),
-                    GuiControls.Label(row+"/Status",Known(data.Status)),
-                    GuiControls.Label(row+"/Started",TimeLabel(data.StartedUtc)),
-                    GuiControls.Label(row+"/Duration",duration),
-                    GuiControls.Label(row+"/Stage",Known(data.Stage)),
-                    GuiControls.Label(row+"/Battles",data.Battles.Count.ToString()),
-                    LobbyChoice("Run."+item.Id,"查看",viewedRun==item.Id,()=>{viewedRun=item.Id;run=item;detailPage=0;journalTab="时间线";})));
+                    GuiControls.Label(row+"/Favorite",FavoriteMark(favorite,hasFavorites)),
+                    GuiControls.Label(row+"/Role",Known(item.Role)+"\n"+Known(item.Mode)),
+                    GuiControls.Label(row+"/Status",data==null?"读取失败":Known(data.Status)+" · "+BattleResultLabel(LatestResult(data))),
+                    GuiControls.Label(row+"/Started",data==null?"—":TimeLabel(data.StartedUtc)),
+                    GuiControls.Label(row+"/Duration",DurationFor(item,data)),
+                    GuiControls.Label(row+"/Stage",data==null?"—":Known(data.Stage)),
+                    GuiControls.Label(row+"/Battles",data==null?"—":data.Battles.Count.ToString()),
+                    LobbyChoice("Run."+item.Id,"查看",viewedRun==item.Id,()=>SelectLibraryRecord(item))));
+                if(!query.IsSuccess)body.Add(GuiControls.Label(row+"/Error","摘要读取失败："+query.Error.Message));
             }
             return;
         }
         head.Add(GuiControls.TableRow("Dpt/Header",
-            GuiControls.Label("Dpt/Header/Mode","模式"),
-            GuiControls.Label("Dpt/Header/Status","状态"),
+            GuiControls.Label("Dpt/Header/Favorite","收藏"),
+            GuiControls.Label("Dpt/Header/Role","角色与模式"),
+            GuiControls.Label("Dpt/Header/Status","状态与战果"),
+            GuiControls.Label("Dpt/Header/Duration","时长"),
             GuiControls.Label("Dpt/Header/Members","队伍成员"),
             GuiControls.Label("Dpt/Header/Best","最强一击"),
             GuiControls.Label("Dpt/Header/Dpt","队伍 DPT"),
@@ -233,20 +255,89 @@ internal sealed partial class RecordsPanel
         {
             if(!item.Readable){body.Add(GuiControls.Label("Dpt/Unreadable/"+item.Id,item.Name+"　"+item.StatusReason));continue;}
             var query=Overview(item);
-            if(!query.IsSuccess){body.Add(GuiControls.Label("Dpt/Error/"+item.Id,item.Name+"　"+query.Error.Message));continue;}
-            var data=query.Value;
+            var data=query.IsSuccess?query.Value:null;
+            bool favorite=IsFavorite(item);
+            bool hasFavorites=HasFavoriteContent(item);
             var damage=DamageFields(item.Id);
             string row="Dpt/Row/"+item.Id;
             body.Add(GuiControls.TableRow(row,
-                GuiControls.Label(row+"/Mode",Known(item.Mode)+"\n"+TimeLabel(data.StartedUtc)),
-                GuiControls.Label(row+"/Status",Known(data.Status)),
+                GuiControls.Label(row+"/Favorite",FavoriteMark(favorite,hasFavorites)),
+                GuiControls.Label(row+"/Role",Known(item.Role)+" · "+Known(item.Mode)+"\n"+(data==null?"":TimeLabel(data.StartedUtc))),
+                GuiControls.Label(row+"/Status",data==null?"读取失败":Known(data.Status)+" · "+BattleResultLabel(LatestResult(data))),
+                GuiControls.Label(row+"/Duration",DurationFor(item,data)),
                 GuiControls.Label(row+"/Members",damage.Members),
                 GuiControls.Label(row+"/Best",damage.Best),
                 GuiControls.Label(row+"/Dpt",damage.Dpt),
                 GuiControls.Label(row+"/Mvp",damage.Mvp),
-                LobbyChoice("Run."+item.Id,"查看",viewedRun==item.Id,()=>{viewedRun=item.Id;run=item;detailPage=0;journalTab="时间线";})));
+                LobbyChoice("Run."+item.Id,"查看",viewedRun==item.Id,()=>SelectLibraryRecord(item))));
+            if(!query.IsSuccess)body.Add(GuiControls.Label(row+"/SummaryError","摘要读取失败："+query.Error.Message));
             if(damage.Error.Length>0)body.Add(GuiControls.Label("Dpt/Evidence/"+item.Id,damage.Error));
         }
+    }
+
+    private void RenderOverview(List<ViewComponent> body,RecordInfo item,Result<AdventureRunSummary> summary)
+    {
+        body.Add(GuiControls.Section("Overview/Title","冒险概览"));
+        if(!summary.IsSuccess){body.Add(GuiControls.Label("Overview/Error",summary.Error.Message));return;}
+        var data=summary.Value;
+        var damage=DamageFields(item.Id);
+        bool favorite=IsFavorite(item);
+        bool hasFavorites=HasFavoriteContent(item);
+        int favoriteBattles=data.Battles.Count(b=>b.Favorite);
+        body.Add(GuiControls.TableRow("Overview/Identity/Header",
+            GuiControls.Label("Overview/Identity/Header/Mode","模式与角色"),
+            GuiControls.Label("Overview/Identity/Header/Status","状态与战果"),
+            GuiControls.Label("Overview/Identity/Header/Started","开始时间"),
+            GuiControls.Label("Overview/Identity/Header/Updated","更新时间")));
+        body.Add(GuiControls.TableRow("Overview/Identity/Row",
+            GuiControls.Label("Overview/Identity/Row/Mode",Known(item.Mode)+" · "+Known(item.Role)),
+            GuiControls.Label("Overview/Identity/Row/Status",Known(data.Status)+" · "+BattleResultLabel(LatestResult(data))),
+            GuiControls.Label("Overview/Identity/Row/Started",TimeLabel(data.StartedUtc)),
+            GuiControls.Label("Overview/Identity/Row/Updated",TimeLabel(item.UpdatedUtc))));
+        body.Add(GuiControls.TableRow("Overview/Progress/Header",
+            GuiControls.Label("Overview/Progress/Header/Duration","时长"),
+            GuiControls.Label("Overview/Progress/Header/Stage","层数"),
+            GuiControls.Label("Overview/Progress/Header/Battles","战斗数"),
+            GuiControls.Label("Overview/Progress/Header/Result","最近战果")));
+        body.Add(GuiControls.TableRow("Overview/Progress/Row",
+            GuiControls.Label("Overview/Progress/Row/Duration",DurationFor(item,data)),
+            GuiControls.Label("Overview/Progress/Row/Stage",Known(data.Stage)),
+            GuiControls.Label("Overview/Progress/Row/Battles",data.Battles.Count.ToString()),
+            GuiControls.Label("Overview/Progress/Row/Result",BattleResultLabel(LatestResult(data)))));
+        body.Add(GuiControls.TableRow("Overview/Favorite/Header",
+            GuiControls.Label("Overview/Favorite/Header/State","收藏与保护"),
+            GuiControls.Label("Overview/Favorite/Header/Battles","收藏战斗"),
+            GuiControls.Label("Overview/Favorite/Header/Level","记录级别与回放")));
+        body.Add(GuiControls.TableRow("Overview/Favorite/Row",
+            GuiControls.Label("Overview/Favorite/Row/State",FavoriteMark(favorite,hasFavorites)+"；收藏与进行中记录不参与保留清理"),
+            GuiControls.Label("Overview/Favorite/Row/Battles",favoriteBattles+" 场"),
+            GuiControls.Label("Overview/Favorite/Row/Level",RecordLevelText(data)+" · "+ReplayText(data))));
+        body.Add(LobbyChoice("FavoriteRecord",favorite?"取消收藏本记录":"收藏本记录",favorite,ToggleRecordFavorite));
+        body.Add(GuiControls.TableRow("Overview/Damage/Header",
+            GuiControls.Label("Overview/Damage/Header/Dpt","队伍 DPT"),
+            GuiControls.Label("Overview/Damage/Header/Best","最强一击"),
+            GuiControls.Label("Overview/Damage/Header/Mvp","MVP")));
+        body.Add(GuiControls.TableRow("Overview/Damage/Row",
+            GuiControls.Label("Overview/Damage/Row/Dpt",damage.Dpt),
+            GuiControls.Label("Overview/Damage/Row/Best",damage.Best),
+            GuiControls.Label("Overview/Damage/Row/Mvp",damage.Mvp)));
+        if(damage.Error.Length>0)body.Add(GuiControls.Label("Overview/Damage/Error",damage.Error));
+        body.Add(GuiControls.Section("Overview/Assets/Title","最近资产"));
+        if(data.Wallet.HasValue||data.DeckSize.HasValue||data.EquippedRelics.HasValue)
+        {
+            body.Add(GuiControls.TableRow("Overview/Assets/Header",
+                GuiControls.Label("Overview/Assets/Header/Wallet","金币"),
+                GuiControls.Label("Overview/Assets/Header/Deck","牌组"),
+                GuiControls.Label("Overview/Assets/Header/Relics","遗物")));
+            body.Add(GuiControls.TableRow("Overview/Assets/Row",
+                GuiControls.Label("Overview/Assets/Row/Wallet",CountText(data.Wallet," 金币")),
+                GuiControls.Label("Overview/Assets/Row/Deck",CountText(data.DeckSize," 张")),
+                GuiControls.Label("Overview/Assets/Row/Relics",CountText(data.EquippedRelics," 件"))));
+        }
+        else body.Add(GuiControls.Label("Overview/Assets/Missing","基础记录未采集当前资产，或尚未记录资产快照。"));
+        var coverage=records.GetCoverage(item.Id);
+        if(coverage.IsSuccess)body.Add(GuiControls.Label("Overview/Coverage","记录完整性　"+(coverage.Value.Gaps.Count==0?"未发现已知缺口":"已知缺口　"+GapSummary(coverage.Value.Gaps))));
+        else body.Add(GuiControls.Label("Overview/Coverage/Error","记录完整性不可读："+coverage.Error.Message));
     }
 
     private void RenderDptSummary(List<ViewComponent> body,string recordId)
@@ -281,22 +372,37 @@ internal sealed partial class RecordsPanel
             GuiControls.Label("Battle/Header/Number","场次"),
             GuiControls.Label("Battle/Header/Started","开始时间"),
             GuiControls.Label("Battle/Header/Stage","阶段"),
+            GuiControls.Label("Battle/Header/Result","战果"),
+            GuiControls.Label("Battle/Header/Rounds","回合"),
+            GuiControls.Label("Battle/Header/Detail","记录级别"),
+            GuiControls.Label("Battle/Header/Replay","回放"),
             GuiControls.Label("Battle/Header/Action","操作")));
         for(int i=0;i<page.Length;i++)
         {
             var battle=page[i];
             string row="Battle/Row/"+battle.Id;
             body.Add(GuiControls.TableRow(row,
-                GuiControls.Label(row+"/Number","第 "+(start+i+1)+" 场"),
+                GuiControls.Label(row+"/Number","第 "+(start+i+1)+" 场"+(battle.Favorite?" ★":"")),
                 GuiControls.Label(row+"/Started",TimeLabel(battle.StartedUtc)),
                 GuiControls.Label(row+"/Stage",Known(battle.Stage)),
-                LobbyButton("Battle."+battle.Id,"查看 DPT",()=>lobbyBattle=battle.Id)));
+                GuiControls.Label(row+"/Result",BattleResultLabel(battle.Result)),
+                GuiControls.Label(row+"/Rounds",battle.Rounds>0?battle.Rounds+" 回合":"未记录"),
+                GuiControls.Label(row+"/Detail",DetailTitle(battle.Detail)),
+                GuiControls.Label(row+"/Replay",battle.ReplayRetained?"可回放":"无完整回放"),
+                GuiControls.Row(row+"/Actions",
+                    LobbyButton("Battle."+battle.Id,"查看 DPT",()=>{lobbyBattle=battle.Id;member="";interactionPage=0;interactionKey=null;interactions=Array.Empty<RecordObservation>();}),
+                    LobbyChoice("BattleFavorite."+battle.Id,battle.Favorite?"取消收藏":"收藏",battle.Favorite,()=>ToggleBattleFavorite(battle)))));
         }
     }
 
     private void RenderTimeline(List<ViewComponent> body,List<ViewComponent> pageNav,string recordId)
     {
-        var journal=((IAdventureOverviewApi)records).ReadTimeline(recordId,detailPage*LobbyPageSize,LobbyPageSize);
+        if(records is not IAdventureOverviewApi overview)
+        {
+            body.Add(GuiControls.Label("Timeline/Error","当前记录不支持冒险时间线。"));
+            return;
+        }
+        var journal=overview.ReadTimeline(recordId,detailPage*LobbyPageSize,LobbyPageSize);
         if(!journal.IsSuccess)
         {
             body.Add(GuiControls.Label("Timeline/Error",journal.Error.Message));
@@ -337,40 +443,72 @@ internal sealed partial class RecordsPanel
                 GuiControls.Label(row+"/Time",TimeLabel(entry.TimeUtc)),
                 GuiControls.Label(row+"/Event",Known(entry.Title)),
                 GuiControls.Label(row+"/Detail",string.IsNullOrWhiteSpace(entry.Choice)&&changes.Length>0?"物品变动":Known(entry.Choice)),
-                battleId!=""?LobbyButton("Event."+suffix,"查看 DPT",()=>lobbyBattle=battleId):GuiControls.Label(row+"/Action","—")));
+                battleId!=""?LobbyButton("Event."+suffix,"查看 DPT",()=>{lobbyBattle=battleId;member="";interactionPage=0;interactionKey=null;interactions=Array.Empty<RecordObservation>();}):GuiControls.Label(row+"/Action","—")));
             if(changes.Length>0)body.Add(GuiControls.Label(row+"/Changes",changes));
         }
         AddPages(pageNav,detailPage,journal.Value.HasMore,n=>detailPage=n);
     }
 
-    private void RenderCurrentState(List<ViewComponent> body,AdventureRunSummary overview,string updatedUtc)
+    private void RenderGrowth(List<ViewComponent> body,List<ViewComponent> pageNav,string recordId,ScopeRef scope)
     {
-        body.Add(GuiControls.TableRow("State/Progress/Header",
-            GuiControls.Label("State/Progress/Header/Stage","最近记录的层数"),
-            GuiControls.Label("State/Progress/Header/Battles","已记录战斗"),
-            GuiControls.Label("State/Progress/Header/Updated","更新时间")));
-        body.Add(GuiControls.TableRow("State/Progress/Row",
-            GuiControls.Label("State/Progress/Row/Stage",Known(overview.Stage)),
-            GuiControls.Label("State/Progress/Row/Battles",overview.Battles.Count.ToString()),
-            GuiControls.Label("State/Progress/Row/Updated",TimeLabel(updatedUtc))));
-        body.Add(GuiControls.TableRow("State/Assets/Header",
-            GuiControls.Label("State/Assets/Header/Deck","牌组"),
-            GuiControls.Label("State/Assets/Header/Relics","遗物"),
-            GuiControls.Label("State/Assets/Header/Blessings","祝福"),
-            GuiControls.Label("State/Assets/Header/Wallet","金币")));
-        // The current run snapshot has Wallet, DeckSize and EquippedRelics only. Blessings stay
-        // unrecorded; do not invent a count or a content list.
-        body.Add(GuiControls.TableRow("State/Assets/Row",
-            GuiControls.Label("State/Assets/Row/Deck",CountText(overview.DeckSize," 张")),
-            GuiControls.Label("State/Assets/Row/Relics",CountText(overview.EquippedRelics," 件")),
-            GuiControls.Label("State/Assets/Row/Blessings","未记录"),
-            GuiControls.Label("State/Assets/Row/Wallet",CountText(overview.Wallet,""))));
+        if(records is not IAdventureOverviewApi overview)
+        {
+            body.Add(GuiControls.Label("Growth/Unavailable","当前记录不支持资产成长。"));
+            return;
+        }
+        var grown=overview.ReadGrowth(recordId,detailPage*LobbyPageSize,LobbyPageSize);
+        if(!grown.IsSuccess)
+        {
+            body.Add(GuiControls.Label("Growth/Error",grown.Error.Message));
+            AddPages(pageNav,detailPage,false,n=>detailPage=n);
+            return;
+        }
+        var model=grown.Value;
+        bool basic=run!=null&&IsBasicRecord(run);
+        body.Add(GuiControls.Section("Growth/Title","资产成长"));
+        body.Add(GuiControls.TableRow("Growth/Assets/Header",
+            GuiControls.Label("Growth/Assets/Header/Wallet","金币"),
+            GuiControls.Label("Growth/Assets/Header/Deck","牌组"),
+            GuiControls.Label("Growth/Assets/Header/Relics","遗物")));
+        body.Add(GuiControls.TableRow("Growth/Assets/Row",
+            GuiControls.Label("Growth/Assets/Row/Wallet",CountText(model.Wallet," 金币")),
+            GuiControls.Label("Growth/Assets/Row/Deck",CountText(model.DeckSize," 张")),
+            GuiControls.Label("Growth/Assets/Row/Relics",CountText(model.EquippedRelics," 件"))));
+        if(model.PlayedMilliseconds.HasValue)body.Add(GuiControls.Label("Growth/Duration",Duration(model.PlayedMilliseconds,model.PartialDuration)));
+        body.Add(GuiControls.Section("Growth/ChangesTitle","资产变化"));
+        if(model.Changes.Count==0)
+        {
+            body.Add(GuiControls.Label("Growth/Empty",basic?"基础记录未采集个人历程与资产变化。":"尚无资产变化。"));
+            AddPages(pageNav,detailPage,false,n=>detailPage=n);
+            return;
+        }
+        body.Add(GuiControls.TableRow("Growth/Header",
+            GuiControls.Label("Growth/Header/Time","时间"),
+            GuiControls.Label("Growth/Header/Title","变化"),
+            GuiControls.Label("Growth/Header/Asset","资产"),
+            GuiControls.Label("Growth/Header/Amount","数量")));
+        int index=detailPage*LobbyPageSize;
+        foreach(var change in model.Changes)
+        {
+            string row="Growth/Row/"+(index++);
+            string title=SafeText(change.Title,SafeText(change.Event,"资产变化"));
+            bool noAsset=string.IsNullOrWhiteSpace(change.Container)&&string.IsNullOrWhiteSpace(change.Definition);
+            string asset=noAsset?"—":AssetTitle(change.Container,change.Definition,scope);
+            string amount=noAsset?"—":change.Before+" → "+change.After;
+            body.Add(GuiControls.TableRow(row,
+                GuiControls.Label(row+"/Time",TimeLabel(change.TimeUtc)),
+                GuiControls.Label(row+"/Title",title),
+                GuiControls.Label(row+"/Asset",asset),
+                GuiControls.Label(row+"/Amount",amount)));
+        }
+        AddPages(pageNav,detailPage,model.HasMore,n=>detailPage=n);
     }
 
     private void RenderBattle(List<ViewComponent> body,List<ViewComponent> pageNav)
     {
         if(run==null)return;
-        var stats=records.QueryContributions(run.Id,new ContributionRange(lobbyBattle),ContributionGroup.Player);
+        var record=run;
+        var stats=records.QueryContributions(record.Id,new ContributionRange(lobbyBattle),ContributionGroup.Player);
         if(!stats.IsSuccess)body.Add(GuiControls.Label("Battle/Error",stats.Error.Message));
         else
         {
@@ -386,6 +524,8 @@ internal sealed partial class RecordsPanel
                 body.Add(GuiControls.Label("Battle/Note/Unattributed","队内未归属　损血 "+data.Unattributed.HealthLost+"　破盾 "+data.Unattributed.ShieldAbsorbed));
             if(data.Unverified.Sequences.Count>0)
                 body.Add(GuiControls.Label("Battle/Note/Unverified","阵营、结算或原轮次待核对　"+data.Unverified.Sequences.Count+" 步"));
+            if(data.Gaps.Count>0)
+                body.Add(GuiControls.Label("Battle/Note/Gaps","记录缺口　"+GapSummary(data.Gaps)));
             if(member!="")
             {
                 var row=data.Rows.FirstOrDefault(r=>r.Id==member);
@@ -393,12 +533,18 @@ internal sealed partial class RecordsPanel
                 else RenderMemberDetail(body,row,team);
             }
             else if(data.Rows.Count==0)body.Add(GuiControls.Label("Members/Empty","本场没有成员伤害记录。"));
-            else RenderMembers(body,data,team);
+            else
+            {
+                body.Add(GuiControls.Segments("MemberModes",new[]{
+                    LobbyChoice("MemberTable","表格",!lobbyBars,()=>lobbyBars=false),
+                    LobbyChoice("MemberBars","进度条",lobbyBars,()=>lobbyBars=true)}));
+                if(lobbyBars)RenderMemberBars(body,data,team);else RenderMembers(body,data,team);
+            }
         }
-        var key=(run.Id,lobbyBattle,run.LastSequence);
+        var key=(record.Id,lobbyBattle,record.LastSequence);
         if(interactionKey!=key&&records is IBattleInteractionHistory history)
         {
-            var read=history.ReadBattleInteractions(run.Id,lobbyBattle,run.LastSequence);
+            var read=history.ReadBattleInteractions(record.Id,lobbyBattle,record.LastSequence);
             interactionPage=0;interactions=read.IsSuccess?read.Value:Array.Empty<RecordObservation>();
             if(read.IsSuccess)interactionKey=key;else body.Add(GuiControls.Label("Interactions/Error",read.Error.Message));
         }
@@ -431,7 +577,7 @@ internal sealed partial class RecordsPanel
     }
 
     private static ViewComponent Share(string key,long total,long team)=>team<=0?GuiControls.Label(key,"—")
-        :GuiControls.Progress(key,((double)total/team).ToString("P1"),(double)total/team);
+        :GuiControls.Progress(key,ShareText(total,team),(double)total/team);
 
     private void RenderMembers(List<ViewComponent> body,ContributionSummary data,long team)
     {
@@ -450,7 +596,20 @@ internal sealed partial class RecordsPanel
                 GuiControls.Label(key+"/Total",total.ToString()),
                 GuiControls.Label(key+"/Dpt",Rate(row.OutputDpt)),
                 Share(key+"/Share",total,team),
-                LobbyButton("Member."+row.Id,"查看",()=>member=row.Id)));
+                LobbyChoice("Member."+row.Id,member==row.Id?"已选":"查看",member==row.Id,()=>member=row.Id)));
+        }
+    }
+
+    private void RenderMemberBars(List<ViewComponent> body,ContributionSummary data,long team)
+    {
+        foreach(var row in data.Rows)
+        {
+            long total=row.HealthLost+row.ShieldAbsorbed;
+            string key="MemberBars/"+row.Id;
+            string label=MemberName(row.Id)+"　总伤害 "+total+"　DPT "+Rate(row.OutputDpt)+"　占比 "+ShareText(total,team);
+            body.Add(GuiControls.Row(key,
+                GuiControls.Progress(key+"/Bar",label,team>0?(double)total/team:0),
+                LobbyChoice("Member."+row.Id,member==row.Id?"已选":"查看",member==row.Id,()=>member=row.Id)));
         }
     }
 

@@ -17,6 +17,7 @@ namespace Aura.Core.Replay
         private readonly AdventureRecordService records;
         private readonly NetworkActionService network;
         private readonly string dataRoot;
+        internal Func<string>? Encoder;
         private readonly Action<string> log;
         private readonly List<Api> clients=new List<Api>();
         private readonly Stopwatch clock=Stopwatch.StartNew();
@@ -180,14 +181,14 @@ namespace Aura.Core.Replay
                 if(plan.MissingMedia.Count>0&&!acceptMissingMedia)return Result<VideoExport>.Failure(CoreErrorCode.Conflict,"请先核对音画缺项并确认降级。");
                 try
                 {
-                    var job=new VideoExportJob(service.dataRoot,request,destinationName,acceptMissingMedia);
+                    var job=new VideoExportJob(service.dataRoot,request,destinationName,service.Encoder,acceptMissingMedia);
                     found.Value.Jobs.Add(job.Status,job);found.Value.Progress.Add(job.Status,new List<Action<VideoExport>>());
                     Diag.For(service.log, "replay.export-start")?.Write(
                         ("record", session.RecordId), ("job", job.Status.Id), ("first", request.First),
                         ("last", request.Last));
                     return Result<VideoExport>.Success(job.Status);
                 }
-                catch(Exception ex) when(ex is IOException||ex is ArgumentException||ex is UnauthorizedAccessException)
+                catch(Exception ex) when(ex is IOException||ex is InvalidDataException||ex is ArgumentException||ex is UnauthorizedAccessException)
                 {return Result<VideoExport>.Failure(CoreErrorCode.InvalidInput,ex.GetBaseException().Message);}
             }
             private Result<Player> JobOwner(VideoExport job,bool change)

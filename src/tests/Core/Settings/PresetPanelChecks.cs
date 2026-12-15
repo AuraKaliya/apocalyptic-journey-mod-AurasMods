@@ -39,7 +39,13 @@ internal static class PresetPanelChecks
         string PathFor(string name)=>Path.Combine(root,SystemFileStore.Relative("AuraTools",Id(name)));
         string? Value(string key)=>Ok(settings.GetEffectiveSetting(key,runtime)).PlayerJson;
         ViewComponent Node(string key)=>current().Components[key];
-        void Press(string key,string? value=null)=>Ok(world.Views.Input(current(),key,value));
+        void Press(string key,string? value=null)
+        {
+            Ok(world.Views.Input(current(),key,value));
+            if(key.StartsWith("Category/",StringComparison.Ordinal))
+                foreach(var k in current().Components.Keys.Where(k=>k.StartsWith("Fold/",StringComparison.Ordinal)).ToArray())
+                    if(!current().Components[k].Selected)Ok(world.Views.Input(current(),k));
+        }
         void Back(){Require(current().Root.Resource=="Back","Preset page lost its native back target.");Press("Back");}
         void Open()=>Press("Open/page:presets");
         ViewComponent Row(string name)=>current().Components.Values.Single(c=>c.ActionRole==GuiActionRole.Choice&&c.Text==name);
@@ -52,11 +58,12 @@ internal static class PresetPanelChecks
             Ok(manager.DuplicateSystemFile(runtime,Id(from),source.Revision,source.Digest,name));
             Require(Entry(name).Revision.Equals(old.Revision)&&Entry(name).Digest!=old.Digest,"Recreation did not replace the original at the same revision.");
         }
+        Press("Category/all");
         foreach(var (language,title,hint,prompt,empty) in new[]{
-            ("en","General","Show the resource list on the sources page.","Search all categories","No matching settings."),
-            ("ja","一般設定","提供元のページに素材一覧を表示します。","すべてのカテゴリを検索","該当する設定はありません。"),
-            ("zh-Hant","通用設定","在來源頁顯示資源清單。","搜尋全部分類","所有分類都沒有相符項目。"),
-            ("zh-CN","通用设置","在来源页显示资源清单。","搜索全部分类","全部分类中没有匹配项。")})
+            ("en","All","Show the resource list on the sources page.","Search all categories","No matching settings."),
+            ("ja","すべて","提供元のページに素材一覧を表示します。","すべてのカテゴリを検索","該当する設定はありません。"),
+            ("zh-Hant","全部","在來源頁顯示資源清單。","搜尋全部分類","所有分類都沒有相符項目。"),
+            ("zh-CN","全部","在来源页显示资源清单。","搜索全部分类","全部分类中没有匹配项。")})
         {
             world.Views.Language=language;
             Require(Node("PageTitle").Text==title&&Node("Name/field:"+personal+"/Hint").Text==hint&&Node("DirectorySearch").AccessibleName==prompt,
@@ -107,9 +114,9 @@ internal static class PresetPanelChecks
 
         Back();
         Press(current().Components.Keys.Single(k=>k.StartsWith("Toggle/"+personal+"@",StringComparison.Ordinal)));
-        Press("Category/content");
+        Press("Category/extensions");
         Press(current().Components.Keys.Single(k=>k.StartsWith("Edit/"+shared+"@",StringComparison.Ordinal)),"7");
-        Press("Category/general");Open();Select("轻装");Press("PresetLoad");
+        Press("Category/system");Open();Select("轻装");Press("PresetLoad");
         Require(Value(personal)=="false"&&Value(shared)=="7"&&Node("Pick/"+personal).Selected&&Node("Pick/"+shared).Selected&&
             Node("Pick/"+personal).ActionRole==GuiActionRole.CheckBox&&Node("Pick/"+shared).ActionRole==GuiActionRole.CheckBox,
             "Loading mutated live settings before confirmation or skipped a change.");
@@ -205,8 +212,12 @@ internal static class PresetPanelChecks
         Back();
         void ToggleLibrary()=>Press(current().Components.Keys.Single(k=>k.StartsWith("Toggle/AuraTools/Tools.Presets@",StringComparison.Ordinal)));
         ToggleLibrary();
-        Require(!Node("Open/page:presets").Enabled&&!Node("Open/page:import").Enabled&&!world.Views.Input(current(),"Open/page:presets").IsSuccess,
-            "Disabled presets remained writable through a directory action.");
+        Require(Node("Open/page:presets").Enabled,"Disabling a module should retain its settings route.");
+        Open();
+        Require(current().Components.ContainsKey("DisabledPresets")&&!current().Components.ContainsKey("SavePreset"),"An inactive library cannot apply a preset.");
+        Require(current().Components.Values.Any(row=>row.Key.StartsWith("SavedPreset/",StringComparison.Ordinal)&&row.Text=="轻装"),
+            "disabling the library hid existing personal presets");
+        Back();
         ToggleLibrary();
         CheckMedia(world,ui,root,current);
         CheckShared(world,ui,root,current);
@@ -261,9 +272,15 @@ internal static class PresetPanelChecks
         Write(ui,world.Scopes.Root,world.Scopes.LocalPlayer,(art,Quote("PresetArt/Second")),(note,Quote(message)),
             (subjects,Quote(new JObject{["hero"]="PresetArt/Second"}.ToString(Formatting.None))),
             (parameters,Quote(new JObject{["internal-style"]=new JObject{["hero"]=new JObject{["_Glow"]=3}}}.ToString(Formatting.None))));
-        void Press(string key,string? value=null)=>Ok(world.Views.Input(current(),key,value));
+        void Press(string key,string? value=null)
+        {
+            Ok(world.Views.Input(current(),key,value));
+            if(key.StartsWith("Category/",StringComparison.Ordinal))
+                foreach(var k in current().Components.Keys.Where(k=>k.StartsWith("Fold/",StringComparison.Ordinal)).ToArray())
+                    if(!current().Components[k].Selected)Ok(world.Views.Input(current(),k));
+        }
         string Field(string command,string id)=>current().Components.Keys.Single(k=>k.StartsWith(command+"/"+id+"@",StringComparison.Ordinal));
-        Press("Category/content");
+        Press("Category/extensions");
         Require(current().Components[Field("Edit",note)].Text==message,"An ordinary text setting that resembles JSON lost its editor.");
         Press("Category/media");
         Require(current().Components["Name/field:"+subjects+"/Hint"].Text=="1 个对象"&&
@@ -274,6 +291,8 @@ internal static class PresetPanelChecks
         world.MediaSignals.Actual(world.Scopes.Root,PresentationSlot.Voice,"*","resource:PresetArt/Unknown · 4.0.0");
         foreach(var (key,title) in new[]{(subjects,"角色皮肤"),(parameters,"卡牌动态材质"),("Core/Media.Voice","角色语音"),("Core/Media.GuiEntryIcon","工具栏图标")})
         {
+            string category=key=="Core/Media.GuiEntryIcon"?"extensions":"media";
+            Press("Category/"+category);
             Press(Field("Manage",key));
             var tool=Ok(world.Views.Mount(world.Views.Visible(ViewSurface.SettingsDetail).Single(v=>v.Id.LocalId=="MediaSettings"),world.Scopes.Root));
             Require(tool.Components["Compare"].Kind==ComponentKind.SplitColumns&&
@@ -286,9 +305,9 @@ internal static class PresetPanelChecks
             if(key==subjects)Require(tool.Components.Values.Any(c=>c.Text.StartsWith("最近一次实际呈现")&&c.Text.Contains("PresetArt")),
                 "Known recent resource did not map to its display caption.");
             Ok(world.Views.Input(tool,"Close"));
-            Require(current().Components["CategoryItems/media"].Resource=="Row/field:"+key,"Closing the media editor lost its directory entry.");
+            Require(current().Components["CategoryItems/"+category].Resource=="Row/field:"+key,"Closing the media editor lost its directory entry.");
         }
-        Press("Category/general");
+        Press("Category/system");
         Press("Open/page:presets");Press("SavePreset");Press("SaveName","角色外观");Press("ConfirmName");
         Write(ui,world.Scopes.Root,world.Scopes.LocalPlayer,(art,Quote("PresetArt/First")),(note,Quote("旧留言")),
             (subjects,Quote("{}")),(parameters,Quote("{}")));
@@ -358,7 +377,9 @@ internal static class PresetPanelChecks
                 Ok(Ok(server.GetService<ISettingsApi>()).GetEffectiveSetting(second,origin)).PlayerJson=="2",
                 "The original host receipt did not reach the library after deleting its source.");
             Press("Back");
-            Press("Category/content");
+            Press("Category/extensions");
+            foreach(var k in current().Components.Keys.Where(k=>k.StartsWith("Fold/extensions/",StringComparison.Ordinal)).ToArray())
+                if(!current().Components[k].Selected)Press(k);
             string SceneField()=>current().Components.Keys.Single(k=>k.StartsWith("Select/"+scene+"@",StringComparison.Ordinal));
             string? HostScene()=>Ok(Ok(server.GetService<ISettingsApi>()).GetEffectiveSetting(scene,origin)).PlayerJson;
             void SelectScene()
@@ -378,8 +399,8 @@ internal static class PresetPanelChecks
                 !guest.Views.Input(current(),waiting.Key).IsSuccess&&HostScene()==null,"Pending shared resource remained editable.");
             Deliver(commands[3]);Require(HostScene()=="\"PresetRoom/Dusk\""&&!Has("RetryShared")&&
                 current().Components["Result/Host"].Text.Contains("夜幕"),"Shared asset receipt did not show the committed resource.");
-            Press("Back");Require(current().Components["CategoryItems/content"].Resource==SceneField(),"Shared resource lost its return focus.");
-            Press("Category/general");
+            Press("Back");Require(current().Components["CategoryItems/extensions"].Resource==SceneField(),"Shared resource lost its return focus.");
+            Press("Category/system");
         }
         finally
         {

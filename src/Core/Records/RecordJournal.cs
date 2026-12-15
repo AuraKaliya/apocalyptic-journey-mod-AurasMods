@@ -175,6 +175,16 @@ internal sealed class RecordJournal : IDisposable
         }
         return null;
     }
+    internal static long LastNumber(string directory)
+    {
+        long number=0;
+        foreach(var file in Files(directory))
+        {
+            try{number=Math.Max(number,Identity(file).Number);}
+            catch(InvalidDataException){continue;}
+        }
+        return number;
+    }
     internal static long Load(string directory,ArchiveHeader header,Action<JournalRow[],long> apply,Action<long,string> gap)
     {
         long previous=0;
@@ -217,11 +227,14 @@ internal sealed partial class RecordBook
 {
     private readonly Dictionary<string,RecordResources> resourceCache=new(StringComparer.Ordinal);
     internal readonly Dictionary<string,SceneCommit> Performances=new(StringComparer.Ordinal);
-    private readonly RecordJournal? journal;
-    private readonly RecordJournal.StreamState? stream;
     internal long Submitted=>stream?.Ticket??0;
-    internal bool Persisted(long ticket)=>stream==null||journal!.Completed>=ticket&&Volatile.Read(ref stream.Failure)==null;
-    internal void Fence(){if(stream!=null)journal!.Fence(stream);}
+    internal bool Persisted(long ticket)=>stream==null?HasArchive&&PersistWrites&&!HasPendingWrites:
+        journal!=null&&journal.Completed>=ticket&&Volatile.Read(ref stream.Failure)==null;
+    internal void Fence()
+    {
+        if(HasPendingWrites)throw new IOException("记录仍有尚未持久化的内容，暂时不能封存。");
+        if(stream!=null&&journal!=null)journal.Fence(stream);
+    }
     internal void CheckStorage(Action<string> log)
     {
         if(stream==null||Volatile.Read(ref stream.Failure) is not string error||failed)return;
@@ -232,7 +245,28 @@ internal sealed partial class RecordBook
             ("adventure", Header.Adventure), ("after", Interlocked.Read(ref stream.DurableHead)), ("reason", error));
     }
     private bool failed;
-    private void Queue(JournalRow row)=>journal!.Submit(stream!,row,Head);
+    internal void Queue(JournalRow row)
+    {
+        if(journal!=null&&stream!=null)journal.Submit(stream,row,Head);
+        else Pending(row);
+    }
+    private bool relayOnly;
+    internal bool HasRelayFacts { get; private set; }
+    internal void BeginRelay(){PersistWrites=false;relayOnly=true;}
+    internal void ResumeArchive(){PersistWrites=true;relayOnly=false;}
+    internal void Pending(JournalRow row)
+    {
+        if(row==null)throw new ArgumentNullException(nameof(row));
+        // Rows applied while loading a journal are already durable; only new writes wait for Attach.
+        if(loading)return;
+        // Keep the host sequence available to guests while retaining only structural gaps locally.
+        if(relayOnly&&row.Resources==null&&row.Fact?.Fact.Kind!=RecordEventKind.CoverageGap)
+        {
+            HasRelayFacts=true;
+            return;
+        }
+        pending.Add(row);
+    }
     // Stage at most one batch. If the final row is malformed, no earlier row in that batch becomes visible.
     private void ApplyBatch(JournalRow[] rows,long head)
     {

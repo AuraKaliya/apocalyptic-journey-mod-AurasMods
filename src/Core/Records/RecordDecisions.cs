@@ -39,6 +39,7 @@ internal sealed partial class RecordBook
         if(Decisions.ContainsKey(point.Sequence))return;
         point.Units=parent.Units;
         Decisions.Add(point.Sequence,point);
-        if(journal!=null)Queue(new JournalRow{Decision=point});
+        var row=new JournalRow{Decision=point};
+        if(CanQueue)Queue(row);else Pending(row);
     }
 }

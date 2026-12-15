@@ -78,6 +78,21 @@ namespace Aura.Adventure.Tests
             reload.Source!.Profile=null;
             Check(!reload.Valid("save","me")&&!reload.OwnedBy(source),"mutating the source must invalidate the accepted order");
 
+            var randomSource=new AdventureModeService.OrdinaryOrderSource{Provider="Tools",Module="Setup",Profile="RandomOption"};
+            var priorOrder=new AdventureModeService.OrdinaryOrder{Schema=2,Save="save",Player="me",Revision=1,Source=randomSource,
+                Selection=new string('a',32)+new string('b',32),RandomCareer="hero",RandomFamiliar="pet"};
+            var changed=new AdventureModeService.OrdinaryOrder{Save="save",Player="me",Source=randomSource,
+                Selection=new string('a',32)+new string('c',32),CareerPool=new[]{"hero"},PartnerPool=new[]{"pet"}};
+            changed.KeepRevealed(priorOrder);
+            Check(changed.Career=="hero"&&changed.Familiar==null,"changing the familiar rerolled the revealed career");
+            changed.Career=changed.RandomCareer=null;
+            changed.Selection=new string('d',32)+new string('b',32);
+            changed.KeepRevealed(priorOrder);
+            Check(changed.Career==null&&changed.Familiar=="pet","changing the career rerolled the revealed familiar");
+            changed.Player="other";changed.Familiar=changed.RandomFamiliar=null;
+            changed.KeepRevealed(priorOrder);
+            Check(changed.Familiar==null,"a different owner inherited a revealed familiar");
+
             var effect = new EncounterEffect(EncounterEffectKind.AddBuff,EncounterTarget.Actor,2,"AtlasA_Sun");
             var encounter = new ModeEncounter("AtlasA_Boss","AtlasA_Trait",new[]{effect},new[]{
                 new EncounterAction("AtlasA_Action",EncounterTarget.Selected,1,3,"hurt",5,new[]{effect})});

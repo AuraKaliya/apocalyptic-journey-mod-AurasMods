@@ -55,7 +55,8 @@ namespace Aura.Core.Adventure.Modes
             {
                 if(known.TryGetValue(member.Id,out var role)&&role!=null)
                 {
-                    if(role.IsStarted||!freshlyCreated.Contains(member.Id))restored.Add(member.Id);
+                    if(role.IsStarted){restored.Add(member.Id);freshlyCreated.Remove(member.Id);}
+                    else{restored.Remove(member.Id);freshlyCreated.Add(member.Id);}
                 }
                 else{restored.Remove(member.Id);freshlyCreated.Add(member.Id);}
             }

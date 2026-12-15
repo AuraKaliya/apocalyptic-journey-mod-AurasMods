@@ -26,38 +26,38 @@ internal static class StartDraftChecks
             [StartSlot.Career]=new[]{Known("chosen-career")},[StartSlot.Deck]=new[]{Known("owned-card")},
             [StartSlot.Relics]=new[]{Known("owned-relic")}
         };
-        var saved=JObject.Parse(@"{'enabled':true,'perRole':true,'career':'chosen-career',
+        var saved=JObject.Parse(@"{'enabled':true,'perRole':true,
             'global':{'cardsMode':'replace','cards':['missing-card'],'relicsMode':'replace','relics':['owned-relic']},
             'roles':[{'role':'chosen-career','cardsMode':'replace','cards':['owned-card'],'relicsMode':'inherit','relics':[]}] }");
-        void Verify(bool shouldBlock,string expectedCard)
+        void Verify(bool shouldBlock,string? expectedCard)
         {
             var profile=saved.ToObject(profileType)!;
             var before=JToken.FromObject(profile);
-            var checkedDraft=check.Invoke(null,new object[]{profile,catalog,true,false})!;
-            var choice=(OrdinaryStartChoice)resolve.Invoke(profile,new object[]{"chosen-career",true,false})!;
+            var checkedDraft=check.Invoke(null,new object[]{profile,catalog,true})!;
+            var choice=(OrdinaryStartChoice)resolve.Invoke(profile,new object[]{"chosen-career",new Func<StartSlot,string,bool>((slot,id)=>catalog[slot].Any(c=>c.Id==id))})!;
             if((bool)blocked.GetValue(checkedDraft)! != shouldBlock||choice.Deck?.Single()!=expectedCard||
                 choice.Relics?.Single()!="owned-relic"||!JToken.DeepEquals(before,JToken.FromObject(profile)))
                 throw new InvalidOperationException("Custom start must diagnose the selected career's effective slots and preserve the original draft.");
         }
         Verify(false,"owned-card");
         saved["roles"]![0]!["cardsMode"]="inherit";
-        Verify(true,"missing-card");
+        Verify(false,null);
         saved["roles"]![0]!["cardsMode"]="replace";
         saved["perRole"]=false;
-        Verify(true,"missing-card");
+        Verify(false,null);
 
-        bool Blocks(bool equipment=true,bool random=true)
+        bool Blocks(bool equipment=true)
         {
             var model=saved.ToObject(profileType)!;
-            return (bool)blocked.GetValue(check.Invoke(null,new object[]{model,catalog,equipment,random}))!;
+            return (bool)blocked.GetValue(check.Invoke(null,new object[]{model,catalog,equipment}))!;
         }
         void Assert(bool ok,string why){if(!ok)throw new InvalidOperationException(why);}
         Assert(!Blocks(false),"disabled equipment only warns");
-        saved["perRole"]=true;saved["career"]="?";
+        saved["perRole"]=true;
         ((JArray)saved["roles"]!).Add(JObject.Parse(@"{'role':'retired','cardsMode':'replace','cards':['lost'],'relicsMode':'inherit','relics':[]}"));
-        Assert(!Blocks()&&!Blocks(true,false),"a dormant career and fully overridden global defaults never block");
+        Assert(!Blocks(),"a dormant career and fully overridden global defaults never block");
         catalog[StartSlot.Career]=new[]{Known("chosen-career"),Known("second")};
-        Assert(Blocks()&&Blocks(true,false),"random and native careers must cover all reachable defaults");
+        Assert(!Blocks(),"missing entries must not block departure");
         var global=saved["global"]!;
         global["cards"]=new JArray();Assert(Blocks(),"replace cannot silently mean empty");
         global["cardsMode"]="empty";Assert(!Blocks(),"explicit empty");
@@ -65,7 +65,7 @@ internal static class StartDraftChecks
         Assert(!Blocks(),"150 repeated cards");
         ((JArray)global["cards"]!).Add("owned-card");
         Assert(Blocks(),"151 cards rejected without truncation");
-        saved["career"]="chosen-career";
+        global["cards"]=new JArray("missing","owned-card");Verify(false,"owned-card");
         global["relics"]=new JArray("owned-relic","owned-relic");
         Assert(Blocks(),"duplicate relic blocks the effective inherited slot");
         saved["enabled"]=false;Assert(!Blocks(),"a disabled plan is only diagnostic");
@@ -77,14 +77,14 @@ internal static class StartDraftChecks
         object Change(object state,object? model,bool apply=false,bool disable=false)=>
             method.Invoke(state,new object?[]{model,apply,disable})!;
         var applied=Change(Activator.CreateInstance(workspace)!,saved.ToObject(profileType),apply:true);
-        saved["career"]="new-missing";
+        global["cards"]=new JArray("new-missing");
         var draft=Change(applied,saved.ToObject(profileType));
         var current=JObject.FromObject(draft);
-        Assert((long)current["appliedRevision"]! ==1&&(string?)current["applied"]!["career"]=="chosen-career"&&
-            (string?)current["draft"]!["career"]=="new-missing","a draft cannot publish or alias active state");
+        Assert((long)current["appliedRevision"]! ==1&&(string?)current["applied"]!["global"]!["cards"]![1]=="owned-card"&&
+            (string?)current["draft"]!["global"]!["cards"]![0]=="new-missing","a draft cannot publish or alias active state");
         var off=JObject.FromObject(Change(draft,null,disable:true));
         Assert(!(bool)off["applied"]!["enabled"]!&&(long)off["appliedRevision"]! ==2&&
-            JToken.DeepEquals(current["draft"],off["draft"])&&(string?)off["applied"]!["career"]=="chosen-career","disable retains both snapshots");
+            JToken.DeepEquals(current["draft"],off["draft"])&&(string?)off["applied"]!["global"]!["cards"]![1]=="owned-card","disable retains both snapshots");
         var attempts=new AdventureModeService.OpeningAttempts();
         string original=attempts.Intent("job");
         attempts.Finish("job",OperationStatus.NeedsReconciliation);

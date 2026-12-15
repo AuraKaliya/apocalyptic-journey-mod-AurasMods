@@ -805,7 +805,7 @@ flowchart TD
 
 ## 战斗记录、回放、视频与 AI 的输入输出
 
-从 0.1.138 起，`Records.Detail` 以个人设置提供基础、完整和开发三级。默认完整，下一场战斗生效。新战斗的 `BattlePresentation` 与 `Decision` 是本机观测，绑定已知的权威序号。私有表现数据由 Core 按视角和封存清单解析。未获准的视角、未引用的原件和封存后到达的内容均不可用。[记录机制](战斗记录与场景重建.md)
+`Records.Enabled` 控制个人记录，默认关闭。`Records.Detail` 提供基础、详细和完整三级，默认详细。`BattlePresentation` 与 `Decision` 属于本机观测，绑定已知的权威序号。私有表现数据按视角和封存清单解析。`Records.MaxAdventures` 与 `Records.MaxReplays` 分别限制冒险和回放，见[记录机制](战斗记录与场景重建.md)。
 
 已有的 `IReplayApi` 服务可通过 `IReplayPictureApi.GetCurrentPicture(session,width,height)` 读取当前已授权时间点。结果包括原观测身份、结构化重建（`StructuredBattle`）或战况面板、降级原因和可直接嵌入 Core 视图的 `ViewBitmap`。尺寸范围为 320×180 至 1920×1080。战斗录像前端和离线 AVI 使用同一取帧与渲染实现。独立面板可用 `new ViewComponent(key,bitmap,accessibleName)` 显示只读图像。[画面契约](../../src/Core/Public/Records/RenderedReplay.cs) · [预览与导出](战斗记录与场景重建.md#玩家预览和离线输出)
 
@@ -927,9 +927,9 @@ Core API 0.1.25 的 `Adventure.CareerProgression` 按提供者、本地轨道 ID
 
 `IOrdinaryStartApi` 由能力 `Adventure.OrdinaryStart` 提供。`GetOwnStart` 返回普通大厅本人可用目录、已确认的方案、存档身份与修订。`Submit` 校验同一存档、槽位、本人准备状态及预期修订。房主提交直接落盘，客机取得可观察的具名动作回执，只有实际连接所属玩家可以设置自己的方案。`Observe` 通知本人投影变化。选项的空引用表示沿用原生，空列表表示显式清空；角色和使魔可独立选择随机。原方案的首次揭晓身份随原角色存档保留。
 
-`IConfiguredStartSupport.Inspect` 返回动态引用的名称、提供者、卡包与不可用原因。实际资格仍由当次目录决定。注册 `RegisterPreparation` 后，Core 在普通新角色准备时先检查本人准备状态，再以只读方式取生效配置。受阻回调携带本次备战的本人例外。显式改变生效设置后，`InvalidateProfile` 请求本人重新准备，旧随机结果仍保留。
+`IConfiguredStartSupport.Inspect` 提供名称和来源说明，`RegisterPreparation` 在准备时读取本人已应用版本。`IStartSelectionApi.RegisterRandomOption` 单独注册天选入口。房主分别确认职业和使魔范围，启程才揭晓，重试保留未修改项的揭晓结果。
 
-`IConfiguredStartApi` 由同一会话的普通开局服务提供。`ReadCatalog()` 在局外读取本人已开放的角色、使魔、卡牌和遗物。`RegisterProfile(id, readOwnProfile)` 返回会话持有的注册句柄。准备或启程时读取启用的配置，多来源同时启用会返回冲突。`ConfiguredOpening` 提供个人配置修订、角色选择和按最终角色解析槽位的只读回调。Core 将本次选择随房间的具名指令提交，按新角色身份冻结并在原生开局完成时核对实物。所有者注销或会话结束会释放回调。Core 为新订单保存提供者、模块和配置 ID，手动订单的配置 ID 为空。只有同一注册来源可以撤回其已受理的自动订单。意图 ID 仅用于识别重发。[自定义开局](../AuraTools功能/业务与流程.md#自定义开局)
+`IConfiguredStartApi.ReadCatalog()` 按用途返回候选。职业和使魔遵守本人资格，卡牌和遗物允许未启用包和未解锁内容。`RegisterProfile` 按会话注册，多个来源同时启用返回冲突。`ConfiguredOpening` 按最终职业提供卡组和遗物，本机只对新角色应用一次。解析不到的条目跳过。见[自定义开局](../AuraTools功能/业务与流程.md#自定义开局)。
 
 ## 运行诊断
 

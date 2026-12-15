@@ -38,7 +38,7 @@ namespace Aura.Core.Records
         private void ClearTransfers(){pendingTransfers.Clear();transferClaims.Clear();spentTransfers.Clear();originalSlots.Clear();}
         private void CaptureSlot(ScopeRef scope,string action)=>Safe(()=>
         {
-            if(!Authority||!battle.Equals(scope)||originalSlots.ContainsKey((scope,action)))return;
+            if(!ShouldCapture||!Authority||!battle.Equals(scope)||originalSlots.ContainsKey((scope,action)))return;
             var state=combat.GetCombatSnapshot(scope);if(!state.IsSuccess)return;
             var slot=new SlotEvidence{Round=currentRound.Length>0?currentRound:null,Opening=openingKnown&&currentRound.Length==0};
             foreach(var unit in state.Value.Units)slot.Targets[unit.InstanceId]=(unit.Unit.Generation,companions.RecordTargetSide(unit.Unit,unit.Team));
@@ -47,7 +47,7 @@ namespace Aura.Core.Records
         internal static string DamageInputs(string[] fields)=>RecordJson.Key(fields);
         internal string? ClaimTransfer(CompanionActionFact action,string target,string[] inputs)
         {
-            if(!battle.Equals(action.Unit.Battle)||action.Skipped||!core.HasLocalPlayer)return null;
+            if(!ShouldCapture||!battle.Equals(action.Unit.Battle)||action.Skipped||!core.HasLocalPlayer)return null;
             var room=network.CurrentMembership;
             if(!room.Connected||room.LocalMember!=action.Executor||action.CardDefinition!=inputs[1]||action.Unit.InstanceId!=inputs[2])return null;
             string nonce=Guid.NewGuid().ToString("N");
@@ -94,7 +94,7 @@ namespace Aura.Core.Records
         }
         private void ResolveTransfers()
         {
-            var room=network.CurrentMembership;if(!room.Connected||!room.IsHost||active==null||!nativeOrigin)return;
+            var room=network.CurrentMembership;if(!ShouldCapture||!room.Connected||!room.IsHost||active==null||!nativeOrigin)return;
             foreach(var pair in pendingTransfers.ToArray())
             {
                 var payment=pair.Value;var tag=payment.Native;var original=payment.Fact;

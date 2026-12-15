@@ -20,8 +20,11 @@ namespace Aura.Core.Presentation.Media
             if(spec==null||!Id(spec.LocalId)||!Name(spec.Title,160)||!Subject(spec.Subject)||!Address(spec.Resource)||!ValidScenery(spec)||!ValidIconFrames(spec)||!ValidRoleAnimations(spec)||!ValidCardFrame(spec)||!ValidCardMaterial(spec)||
                 spec.AlternativeResources.Count>7||spec.AlternativeResources.Any(v=>!Address(v)||v==spec.Resource)||
                 spec.AlternativeResources.Distinct(StringComparer.Ordinal).Count()!=spec.AlternativeResources.Count||
-                !Enum.IsDefined(typeof(PresentationSlot),spec.Slot)||double.IsNaN(spec.Seconds)||spec.Seconds<=0||spec.Seconds>300)
+                !Enum.IsDefined(typeof(PresentationSlot),spec.Slot)||!Enum.IsDefined(typeof(PresentationSyncPolicy),spec.SyncPolicy)||
+                double.IsNaN(spec.Seconds)||spec.Seconds<=0||spec.Seconds>300)
                 return Fail<string>(CoreErrorCode.InvalidInput,"演出声明需要有效的身份、题目、素材及持续时间。");
+            if(spec.Slot==PresentationSlot.RouteStory&&!HasRouteStorySubject(spec.Subject))
+                return Fail<string>(CoreErrorCode.InvalidInput,"请先为该对象登记模式剧情。");
             string id=actor.Provider.Value+"/"+spec.LocalId;var next=new Declaration(id,spec);
             definitions.TryGetValue(id,out var prior);
             if(replacement!=null&&(id!=replacement||prior==null||!prior.Holders.Contains(actor)))
@@ -40,15 +43,31 @@ namespace Aura.Core.Presentation.Media
             {definitions.Remove(id);declaredSubjects=null;if(row.Spec.Slot==PresentationSlot.GuiEntryIcon)GuiIconsChanged();}
             optionsCache.Clear();dirty=true;signals?.RefreshBindings();
         }
-        private sealed partial class Api:IPresentationApi,IRegisteredPresentationSubjects,IRouteStoryPresentation,ICardMaterialApi
+        private sealed partial class Api:IPresentationApi,IRegisteredPresentationSubjects,IRouteStoryPresentation,ICardMaterialApi,IPresentationSyncApi
         {
             private readonly MediaService world;private readonly SessionAccess actor;
             internal Api(MediaService world,SessionAccess actor){this.world=world;this.actor=actor;}
             public Result<Unit> RegisterRouteStory(string modeLocalId,string nativeEvent)=>world.RegisterRouteStory(actor,modeLocalId,nativeEvent);
+            public Result<PresentationSyncState> GetSyncState(ScopeRef scope,PresentationSlot slot)
+            {
+                var ok=actor.CheckRead(scope);if(!ok.IsSuccess)return Result<PresentationSyncState>.Failure(ok.Error);
+                if(!Enum.IsDefined(typeof(PresentationSlot),slot)||slot==PresentationSlot.RouteStory)
+                    return Fail<PresentationSyncState>(CoreErrorCode.InvalidInput,"仅支持可配置的个人演出。");
+                var policy=world.ResolveSlotSyncPolicy(scope,slot,out _,out var syncKey);
+                return Result<PresentationSyncState>.Success(new PresentationSyncState(slot,syncKey,policy,world.PersonalSlotEnabled(scope,slot),
+                    !IsFixedLocalSyncSlot(CanonicalSyncSlot(slot))));
+            }
+            public Result<bool> CanShare(ScopeRef scope,PresentationSlot slot,string? optionId=null)
+            {
+                var ok=actor.CheckRead(scope);if(!ok.IsSuccess)return Result<bool>.Failure(ok.Error);
+                if(!Enum.IsDefined(typeof(PresentationSlot),slot)||slot==PresentationSlot.RouteStory)
+                    return Fail<bool>(CoreErrorCode.InvalidInput,"仅支持可配置的个人演出。");
+                return Result<bool>.Success(world.CanShareOption(scope,slot,optionId,allowWildcardWhenNull:true));
+            }
             public Result<IReadOnlyDictionary<string,string>> ListSubjects(ScopeRef scope,PresentationSlot slot,string? language=null)
             {
                 var ok=actor.CheckRead(scope);if(!ok.IsSuccess)return Result<IReadOnlyDictionary<string,string>>.Failure(ok.Error);
-                if(!Enum.IsDefined(typeof(PresentationSlot),slot))return Fail<IReadOnlyDictionary<string,string>>(CoreErrorCode.InvalidInput,"演出槽位无效。");
+                if(!Enum.IsDefined(typeof(PresentationSlot),slot)||slot==PresentationSlot.RouteStory)return Fail<IReadOnlyDictionary<string,string>>(CoreErrorCode.InvalidInput,"此槽位无法管理个人偏好。");
                 var map=world.definitions.Values.Where(d=>d.Spec.Slot==slot&&d.Spec.Subject!="*").OrderByDescending(d=>d.Spec.IsDefault)
                     .ThenByDescending(d=>d.Spec.Priority).ThenBy(d=>d.Id,StringComparer.Ordinal).GroupBy(d=>d.Spec.Subject,StringComparer.Ordinal)
                     .ToDictionary(g=>g.Key,g=>g.First().Spec.Title,StringComparer.Ordinal);
@@ -57,7 +76,7 @@ namespace Aura.Core.Presentation.Media
                     foreach(var pair in world.content.ResourceStore.Subjects(ResourceTarget.UseFor(slot)))
                         if(!map.ContainsKey(pair.Subject))map.Add(pair.Subject,GuiControls.ResourceTitle(pair.Resource,language));
                 // Multiple roles may intentionally share one picture. The subject name belongs to the role.
-                if(slot is PresentationSlot.MealScene or PresentationSlot.RoleSkin)
+                if(slot is PresentationSlot.MealScene or PresentationSlot.RoleSkin or PresentationSlot.LowHealthScene)
                 {
                     var catalog=world.content.Bind(actor);
                     foreach(var subject in map.Keys.ToArray())
@@ -89,8 +108,11 @@ namespace Aura.Core.Presentation.Media
                 world.Remove(actor,qualifiedId);return Ok();
             }
             public Result<PresentationChoices> GetPresentationChoices(ScopeRef scope,PresentationSlot slot,string subject,string? nativeResource=null)
-            {var h=actor.CheckRead(scope);world.optionsCache.Remove((scope,slot,subject));return h.IsSuccess&&actor.HasLocalPlayer?world.Choices(scope,slot,subject,nativeResource):
-                h.IsSuccess?Fail<PresentationChoices>(CoreErrorCode.NotAuthorized,"当前没有本机玩家视角。"):Result<PresentationChoices>.Failure(h.Error);}
+            {
+                if(slot==PresentationSlot.RouteStory)return Fail<PresentationChoices>(CoreErrorCode.InvalidInput,"模式剧情只由原剧情页面触发。");
+                var h=actor.CheckRead(scope);world.optionsCache.Remove((scope,slot,subject));return h.IsSuccess&&actor.HasLocalPlayer?world.Choices(scope,slot,subject,nativeResource):
+                h.IsSuccess?Fail<PresentationChoices>(CoreErrorCode.NotAuthorized,"当前没有本机玩家视角。"):Result<PresentationChoices>.Failure(h.Error);
+            }
             public Result<StepId> SetPreference(IStagingContext transaction,PresentationChoices original,string? option)
             {
                 if(transaction==null||original==null||!transaction.Scope.Equals(original.Scope)||!actor.HasLocalPlayer||original.Player!=actor.LocalPlayer.Id)

@@ -43,6 +43,7 @@ namespace Aura.Core.Hosting.Modules
         {
             current = this;
             world.NetworkActions.Ticked+=ReconcileDeferred;
+            UnityEngine.Application.quitting+=world.Replay.Dispose;
             ModHookRegistry.AddAfter("GameRuntimeData.Init", Profile);
             ModHookRegistry.AddAfter("PlayerManager.OnStartClient", Lobby);
             ModHookRegistry.AddBefore("RoleTable.Listen", RestoreInventory);
@@ -71,6 +72,7 @@ namespace Aura.Core.Hosting.Modules
         internal void Detach()
         {
             world.NetworkActions.Ticked-=ReconcileDeferred;
+            UnityEngine.Application.quitting-=world.Replay.Dispose;
             deferred.Clear();
             if (ReferenceEquals(current, this)) current = null;
         }

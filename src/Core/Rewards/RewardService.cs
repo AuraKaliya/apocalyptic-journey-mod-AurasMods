@@ -255,10 +255,11 @@ namespace Aura.Core.Rewards
             var result = commands.Commit(tx);
             if (!result.IsSuccess) Failure(reward,"refresh",result.Error);
         }
+        internal Action? ChoiceChanged;
         internal void ChoiceBound(RewardLedger reward, RewardRow row, string[] ids)
         {
             if (reward.Closing || !ReferenceEquals(reward.Find(row.Id),row) || row.State != RewardEntryState.Choosing) return;
-            row.Candidates = (string[])ids.Clone(); row.LastDrawFailure = null; reward.Changed(row);
+            row.Candidates = (string[])ids.Clone(); row.LastDrawFailure = null; reward.Changed(row); ChoiceChanged?.Invoke();
             Diag.For(Log, "reward.candidates")?.Write(
                 ("scope", reward.Scope.InstanceId), ("entry", row.Id), ("revision", row.Version),
                 ("remaining", row.Refreshes), ("ids", string.Join(",",ids)));
@@ -266,13 +267,13 @@ namespace Aura.Core.Rewards
         internal void ObserveNativeSelect(RewardLedger reward,RewardRow row,string id)
         {
             if (reward.InFlight != null || row.State != RewardEntryState.Choosing || reward.Closing) return;
-            row.State = RewardEntryState.Claimed; reward.Changed(row);
+            row.State = RewardEntryState.Claimed; reward.Changed(row); ChoiceChanged?.Invoke();
             PublishClaim(reward,row,id);
         }
         internal void ChoiceClosed(RewardLedger reward,RewardRow row)
         {
             if (row.State != RewardEntryState.Choosing || reward.Closing) return;
-            row.State = RewardEntryState.Abandoned; reward.Changed(row);
+            row.State = RewardEntryState.Abandoned; reward.Changed(row); ChoiceChanged?.Invoke();
             Diag.For(Log, "reward.abandoned")?.Write(("scope", reward.Scope.InstanceId), ("entry", row.Id), ("revision", row.Version));
         }
         private void PublishClaim(RewardLedger reward,RewardRow row,string? nativeId)

@@ -11,7 +11,21 @@ namespace AuraTools.Presentation
 {
     internal sealed partial class WorkshopPanel
     {
-        private enum ArtTool { Brush, Fill, Move }
+        private enum ArtTool { Brush, Fill, Move, Pick }
+        private static readonly uint[] palette={
+            0x00000000, 0x171820FF, 0xFFFFFFFF, 0xD9D6CFFF,
+        0x9B9A94FF, 0x606168FF, 0xB82E35FF, 0xE85A44FF,
+        0xF38B3BFF, 0xF2B544FF, 0xF6DD6AFF, 0x9B5A37FF,
+        0x6A3C2AFF, 0xD6A06FFF, 0xECE0C5FF, 0x66762CFF,
+        0x8FAA45FF, 0xBBD273FF, 0x2F6A50FF, 0x47A878FF,
+        0x78CFB1FF, 0x28506FFF, 0x3579A8FF, 0x62A9D1FF,
+        0x9DD7E8FF, 0x313C87FF, 0x4D57B7FF, 0x777DDAFF,
+        0x59347CFF, 0x8652A1FF, 0xB879B4FF, 0xE7A9C5FF
+        };
+        private bool advanced;
+        private int FrameLimit => advanced?24:8;
+        private static byte[] PaletteColors()=>palette.SelectMany(color=>new[]{
+            (byte)(color>>24),(byte)(color>>16),(byte)(color>>8),(byte)color}).ToArray();
         private readonly WorkshopArtHistory history = new WorkshopArtHistory();
         private int frame, width = 16, height = 16;
         private uint brush = 0xDDA04EFF;
@@ -44,7 +58,9 @@ namespace AuraTools.Presentation
         {
             var art = draft!.Content.Art;
             rows.Add(Row("History", Button("UndoArt", "撤销", editing?.CanUndo ?? history.CanUndo), Button("RedoArt", "重做", editing?.CanRedo ?? history.CanRedo)));
-            rows.Add(Row("Dimensions", Input("Width", width.ToString(), "宽"), Input("Height", height.ToString(), "高"),
+            if(draft.Kind==WorkKind.PixelEmoji)
+                rows.Add(GuiControls.Switch("Advanced","高级制作",advanced,art==null||art.Width==24&&art.Height==24&&art.Frames.Count<=8));
+            if(advanced||draft.Kind==WorkKind.Card)rows.Add(Row("Dimensions", Input("Width", width.ToString(), "宽"), Input("Height", height.ToString(), "高"),
                 Button("Resize", art == null ? "新建画布" : "调整尺寸")));
             if (art == null) return;
             if (!Editable(art, draft.Kind))
@@ -58,11 +74,13 @@ namespace AuraTools.Presentation
                 if (layer.IsSuccess) pixels = Composite(pixels, layer.Value, opacity);
                 else rows.Add(Label("ReferenceError", layer.Error.Message));
             }
-            var gesture = tool == ArtTool.Move ? PixelCanvasGesture.Move : tool == ArtTool.Fill ? PixelCanvasGesture.Point : PixelCanvasGesture.Brush;
+            var gesture = tool == ArtTool.Move ? PixelCanvasGesture.Move : tool is ArtTool.Fill or ArtTool.Pick ? PixelCanvasGesture.Point : PixelCanvasGesture.Brush;
             rows.Add(new ViewComponent("Paint", new PixelCanvas(art.Width, art.Height, pixels, brush, gesture), accessibleName: "像素画布"));
-            rows.Add(Input("Brush", brush.ToString("X8"), "画笔 RGBA"));
+            if(draft.Kind==WorkKind.PixelEmoji)
+                rows.Add(new ViewComponent("Swatches",new PixelCanvas(8,4,PaletteColors(),brush,PixelCanvasGesture.Point),accessibleName:"选择画笔颜色"));
+            if(advanced||draft.Kind==WorkKind.Card)rows.Add(Input("Brush", brush.ToString("X8"), "画笔 RGBA"));
             rows.Add(GuiControls.Segments("Palette",GuiControls.Choice("Pencil","铅笔",tool==ArtTool.Brush),
-                GuiControls.Choice("Flood","填充",tool==ArtTool.Fill)));
+                GuiControls.Choice("Flood","填充",tool==ArtTool.Fill),GuiControls.Choice("Picker","吸色",tool==ArtTool.Pick)));
             rows.Add(GuiControls.TableRow("Ink",Button("White","白色"),Button("Black","黑色"),Button("Erase","橡皮")));
             if (workshop is IWorkshopImageFiles)
             {
@@ -77,8 +95,8 @@ namespace AuraTools.Presentation
             {
                 rows.Add(Row("FrameSelect", Button("PreviousFrame", "上一帧", frame > 0), Button("NextFrame", "下一帧", frame + 1 < art.Frames.Count),
                     Button("EarlierFrame", "向前移动", frame > 0), Button("LaterFrame", "向后移动", frame + 1 < art.Frames.Count)));
-                rows.Add(Row("FrameEdit", Button("BlankFrame", "插入空白帧", art.Frames.Count < 24),
-                    Button("CopyFrame", "复制帧", art.Frames.Count < 24), Button("RemoveFrame", "移除帧", art.Frames.Count > 1)));
+                rows.Add(Row("FrameEdit", Button("BlankFrame", "插入空白帧", art.Frames.Count < FrameLimit),
+                    Button("CopyFrame", "复制帧", art.Frames.Count < FrameLimit), Button("RemoveFrame", "移除帧", art.Frames.Count > 1)));
                 rows.Add(Row("Timing", Input("Duration", art.Frames[frame].DurationMs.ToString(), "帧时长（毫秒）"),
                     Button("Playback", art.PlayOnce ? "播放一次" : "循环播放")));
             }
@@ -106,6 +124,10 @@ namespace AuraTools.Presentation
             var work = draft!;
             var art = work.Content.Art;
             int limit = work.Kind == WorkKind.Card ? 128 : 64;
+            if(key=="Advanced"){advanced=!advanced;return Refresh();}
+            if(key=="Swatches"&&int.TryParse(value,out int index)&&index>=0&&index<palette.Length)
+            {brush=palette[index];tool=ArtTool.Brush;return Refresh();}
+            if(key=="Picker"){tool=ArtTool.Pick;return Refresh();}
             if (key == "UndoArt" || key == "RedoArt")
             {
                 if (editing != null) return MoveWorkHistory(key == "RedoArt");
@@ -155,7 +177,7 @@ namespace AuraTools.Presentation
                     if (dest < 0 || dest >= art.Frames.Count) return Refresh();
                     RememberArt(art); art.Frames.RemoveAt(frame); art.Frames.Insert(dest, current); frame = dest; break;
                 case "BlankFrame": case "CopyFrame":
-                    if (art.Frames.Count >= 24 || work.Kind != WorkKind.PixelEmoji) return Message("已达到帧数上限。");
+                    if (art.Frames.Count >= FrameLimit || work.Kind != WorkKind.PixelEmoji) return Message("已达到帧数上限。");
                     RememberArt(art);
                     art.Frames.Insert(++frame, new PixelFrame { Rgba = key == "BlankFrame" ? new byte[current.Rgba.Length] :
                         (byte[])current.Rgba.Clone(), DurationMs = current.DurationMs }); break;
@@ -220,6 +242,7 @@ namespace AuraTools.Presentation
                 int i = n * 4;
                 return ((uint)rgba[i] << 24) | ((uint)rgba[i + 1] << 16) | ((uint)rgba[i + 2] << 8) | rgba[i + 3];
             }
+            if(tool==ArtTool.Pick){brush=ColorAt(positions.First());tool=ArtTool.Brush;return Refresh();}
             if (tool == ArtTool.Fill)
             {
                 if (positions.Count != 1) return Message("请选择一个填充起点。");

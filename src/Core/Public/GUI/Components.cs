@@ -50,6 +50,17 @@ public static class GuiControls
         resource:"settings.category/"+icon,fraction:active?1:0).WithAction(GuiActionRole.Category,active);
     public static ViewComponent SettingsRow(string key,params ViewComponent[] controls)=>new(key,ComponentKind.Row,
         children:controls,resource:"settings.row");
+    /// <summary>Compose an independent module header. Expanding a summary never toggles or launches its feature.</summary>
+    public static ViewComponent ToolCard(string id,string title,string icon,bool? expanded,ViewComponent? toggle,ViewComponent? action)
+    {
+        var controls=new List<ViewComponent>();
+        if(expanded.HasValue)
+            controls.Add(Category("Fold/"+id,(expanded.Value?"▾  ":"▸  ")+title,expanded.Value,icon));
+        else controls.Add(SettingsLabel("ModuleTitle/"+id,title));
+        if(toggle!=null)controls.Add(toggle);
+        if(action!=null)controls.Add(action);
+        return SettingsRow("Module/"+id,controls.ToArray());
+    }
     public static ViewComponent SettingsToggle(string key,bool on,bool enabled=true)=>
         Switch(key,on?"开启":"关闭",on,enabled);
     public static ViewComponent SettingsLabel(string key,string caption)

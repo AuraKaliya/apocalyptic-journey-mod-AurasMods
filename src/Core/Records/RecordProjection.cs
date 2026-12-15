@@ -46,6 +46,14 @@ namespace Aura.Core.Records
         private ScopeRef? replicaBattle;
         private bool nativeOrigin;
         private const int WindowSize=32;
+        // A transient DPT reader has its own cursor. Its acknowledgement never advances a durable reader.
+        internal static string ReaderWindow(string room,long generation,string adventure,string player,string preview)
+        {
+            string key=RecordJson.Key(room,generation.ToString(CultureInfo.InvariantCulture),adventure,player);
+            return preview.Length==0?key:RecordJson.Key(key,preview);
+        }
+        private string ReaderToken(string recipient)=>requested.TryGetValue(recipient,out var reader)?reader.Preview:"";
+        private string previewReader="";
         private readonly Dictionary<string,long> acknowledged=new Dictionary<string,long>(StringComparer.Ordinal);
         private readonly Dictionary<string,Queue<(RecordBook Book,long Head)>> closingDelivery=new Dictionary<string,Queue<(RecordBook,long)>>(StringComparer.Ordinal);
         private long windowGeneration;
@@ -69,8 +77,10 @@ namespace Aura.Core.Records
                 if(!current.Connected||!current.IsHost||current.RoomId!=windowRoom||current.HostMember!=windowHost)closingDelivery.Clear();
                 else foreach(string member in closingDelivery.Keys.Where(id=>!current.Members.Contains(id)).ToArray())closingDelivery.Remove(member);
                 acknowledged.Clear();sent.Clear();localBatches.Clear();ClearTransfers();currentPage=null;pendingAck=null;
+                requested.Clear();
                 windowRoom=current.RoomId;windowHost=current.HostMember;windowGeneration=current.Generation;
             }
+            foreach(string member in requested.Keys.Where(id=>!current.Members.Contains(id)).ToArray())requested.Remove(member);
             bool wasRemote=replicaRoom.Length!=0;
             if(current.Connected&&!current.IsHost&&current.RoomId==replicaRoom&&current.HostMember==replicaHost)return;
             if(!wasRemote&&!current.Connected)return;
@@ -87,7 +97,9 @@ namespace Aura.Core.Records
         private void DeliverClosure(RecordBook book)
         {
             var room=network.CurrentMembership;if(!room.Connected||!room.IsHost)return;
-            foreach(var id in room.Members.Where(id=>id!=room.LocalMember))
+            bool relayOnly=!captureEnabled&&active!=null&&!IsolatedPreview;
+            var targets=relayOnly?(IEnumerable<string>)requested.Keys.Where(id=>id!=room.LocalMember&&room.Members.Contains(id)):room.Members.Where(id=>id!=room.LocalMember);
+            foreach(var id in targets)
             {
                 if(!closingDelivery.TryGetValue(id,out var queue))closingDelivery[id]=queue=new Queue<(RecordBook,long)>();
                 if(!queue.Contains((book,book.Head)))queue.Enqueue((book,book.Head));
@@ -99,6 +111,8 @@ namespace Aura.Core.Records
             var membership=network.CurrentMembership;
             if(windowRoom!=membership.RoomId||windowGeneration!=membership.Generation)MemberChanged(membership);
             var result=new Dictionary<string,string>(StringComparer.Ordinal);
+            if(IsolatedPreview)return result;
+            if(!captureEnabled&&active!=null&&!requested.ContainsKey(recipient))return result;
             bool terminal=scope.Kind==ScopeKind.Runtime&&closingDelivery.TryGetValue(recipient,out var queue)&&queue.Count>0;
             var book=terminal?closingDelivery[recipient].Peek().Book:active;
             if(book==null||!Authority||(!terminal&&!nativeOrigin)||!core.HasLocalPlayer||book.Header.Perspective!=core.LocalPlayer.Id)return result;
@@ -109,7 +123,7 @@ namespace Aura.Core.Records
             }
             if(scope.Kind!=ScopeKind.Runtime)return result;
             var h=book.Header;
-            string window=RecordJson.Key(windowRoom,windowGeneration.ToString(CultureInfo.InvariantCulture),h.Adventure,recipient);
+            string window=ReaderWindow(windowRoom,windowGeneration,h.Adventure,recipient,ReaderToken(recipient));
             long first=acknowledged.TryGetValue(window,out long done)?done+1:1;
             long head=terminal?closingDelivery[recipient].Peek().Head:book.Head;
             long through=Math.Min(head,first+WindowSize-1);
@@ -173,6 +187,7 @@ namespace Aura.Core.Records
             var m=network.CurrentMembership;
             if(!m.Connected||m.IsHost||!core.HasLocalPlayer||m.LocalMember!=core.LocalPlayer.Id)return;
             MemberChanged(m);
+            if(!captureEnabled&&!temporaryCapture)return;
             if(scope.Kind==ScopeKind.Battle)
             {
                 if(fields.TryGetValue("battle",out var owner)&&owner!=null)
@@ -193,7 +208,7 @@ namespace Aura.Core.Records
                 var h=RecordJson.Decode<ProjectedHeader>(json);
                 if(!Digest(h.Adventure)||h.Head<0||string.IsNullOrEmpty(h.GameBuild)||string.IsNullOrEmpty(h.RulesVersion)||
                     h.First<1||h.Through<h.First-1||h.Through>h.Head||h.Through-h.First>=WindowSize||
-                    h.Window!=RecordJson.Key(m.RoomId,m.Generation.ToString(CultureInfo.InvariantCulture),h.Adventure,m.LocalMember))return;
+                    h.Window!=ReaderWindow(m.RoomId,m.Generation,h.Adventure,m.LocalMember,previewReader))return;
                 if(replicaArchive?.Header.Adventure!=h.Adventure||currentPage==null||h.Head>currentPage.Head)
                 {
                     if(replicaArchive?.Header.Adventure!=h.Adventure)publicPoints.Clear();
@@ -201,7 +216,16 @@ namespace Aura.Core.Records
                 }
                 var proposal=new ArchiveHeader{Adventure=h.Adventure,Perspective=m.LocalMember,Mode=h.Mode,Role=adventure.HasValue?NativeRecordHooks.OwnCareer:"",Name="联机冒险 "+h.Adventure.Substring(0,8),
                     GameBuild=h.GameBuild,CoreVersion=h.CoreVersion,RulesVersion=h.RulesVersion,ContentRevision=h.ContentRevision,UpdatedUtc=h.UpdatedUtc};
-                replicaArchive=store.Open(proposal,true);head=h.Head;currentPage=h;pendingAck=null;
+                if(temporaryCapture&&temporaryGuest)
+                {
+                    if(temporaryBook==null||temporaryBook.Header.Adventure!=h.Adventure||temporaryBook.Header.Perspective!=m.LocalMember)
+                    {
+                        var opened=store.OpenMemory(proposal);opened.PersistWrites=false;temporaryBook=opened;
+                    }
+                    replicaArchive=temporaryBook;active=temporaryBook;
+                }
+                else replicaArchive=store.Open(proposal,true);
+                head=h.Head;currentPage=h;pendingAck=null;
             }
             var book=replicaArchive;if(book==null)return;
             if(currentPage?.Terminal==true){if(ReferenceEquals(active,book))active=null;}
@@ -218,6 +242,8 @@ namespace Aura.Core.Records
             {
                 var f=RecordJson.Decode<RecordFact>(pair.Body);
                 if(!long.TryParse(pair.Id,NumberStyles.None,CultureInfo.InvariantCulture,out var seq)||f.Sequence!=seq||f.AdventureId!=book.Header.Adventure||f.Sequence>head)continue;
+                // Head advertises the total range. Later pages and retries fill holes below that number.
+                if(book.Facts.ContainsKey(seq))continue;
                 if(book.Put(new ArchivedFact{Fact=f,Audience=new[]{m.LocalMember}})){Changed(f);Notify(book,f);}
             }
             book.Advertise(head);
@@ -229,7 +255,7 @@ namespace Aura.Core.Records
                 publicPoints[cp.Sequence]=cp;
                 if(book.Checkpoints.ContainsKey(cp.Sequence))continue;
                 var local=FromPublic(book,cp);
-                if(Detailed&&active==book&&battle.HasValue&&battle.Equals(replicaBattle)&&battleId==cp.Battle)
+                if(PrivateDetailed&&active==book&&battle.HasValue&&battle.Equals(replicaBattle)&&battleId==cp.Battle)
                     AttachObservedBatch(local,battle.Value);
                 book.PutCheckpoint(local);
             }
@@ -260,7 +286,8 @@ namespace Aura.Core.Records
         }
         private void SendPageAck()
         {
-            if(pendingAck==null||clock.ElapsedMilliseconds<nextAck||replicaArchive==null||!replicaArchive.Persisted(ackTicket))return;
+            bool memory=temporaryCapture&&temporaryGuest;
+            if(pendingAck==null||clock.ElapsedMilliseconds<nextAck||replicaArchive==null||(!memory&&!replicaArchive.Persisted(ackTicket)))return;
             var room=network.CurrentMembership;if(!room.Connected||room.IsHost)return;
             nextAck=clock.ElapsedMilliseconds+1000;
             var page=pendingAck;
@@ -280,12 +307,22 @@ namespace Aura.Core.Records
             if(!room.Connected||!room.IsHost||message.IsFromHost||room.RoomId!=message.RoomId||room.Generation!=message.Generation)return;
             var fields=RecordJson.Decode<string[]>(message.Payload);
             if(fields.Length>0&&fields[0]=="role-proof.v1"){AcceptClaim(fields,message.PlayerId);return;}
+            if(fields.Length>0&&fields[0]=="records.request.v1")
+            {
+                long requestedHead=0;
+                if(fields.Length>2)long.TryParse(fields[2],NumberStyles.None,CultureInfo.InvariantCulture,out requestedHead);
+                string preview=fields.Length>3?fields[3]:"";
+                if(preview==null||preview.Length>0&&!Guid.TryParseExact(preview,"N",out _))return;
+                string adventureId=fields.Length>4?fields[4]??"":"";
+                if(adventureId.Length!=0&&!Digest(adventureId))return;
+                AcceptRecordRequest(message.PlayerId,fields.Length>1?fields[1]:"",requestedHead,preview,adventureId);return;
+            }
             bool terminal=closingDelivery.TryGetValue(message.PlayerId,out var queue)&&queue.Count>0;
             var book=terminal?queue!.Peek().Book:active;if(book==null||(!terminal&&!nativeOrigin))return;
             long head=terminal?queue!.Peek().Head:book.Head;
             if(fields.Length!=5||fields[0]!=book.Header.Adventure||!long.TryParse(fields[2],NumberStyles.None,CultureInfo.InvariantCulture,out var first)||
                 !long.TryParse(fields[3],NumberStyles.None,CultureInfo.InvariantCulture,out var through))return;
-            string key=RecordJson.Key(room.RoomId,room.Generation.ToString(CultureInfo.InvariantCulture),fields[0],message.PlayerId);
+            string key=ReaderWindow(room.RoomId,room.Generation,fields[0],message.PlayerId,ReaderToken(message.PlayerId));
             if(fields[1]!=key||through<first||through>head||through!=Math.Min(head,first+WindowSize-1)||
                 first!=(acknowledged.TryGetValue(key,out var prior)?prior+1:1))return;
             if(!sent.TryGetValue(message.PlayerId,out var pending)||pending.Window!=key||pending.First!=first||pending.Through!=through||
@@ -317,13 +354,13 @@ namespace Aura.Core.Records
         private static ArchivedCheckpoint FromPublic(RecordBook book,PublicCheckpoint cp)=>new ArchivedCheckpoint{Adventure=cp.Adventure,Battle=cp.Battle,
             Perspective=book.Header.Perspective,Sequence=cp.Sequence,Milliseconds=cp.Milliseconds,Units=cp.Units,NativeBatch=cp.NativeBatch,
             Gaps=cp.MissingState?new[]{RecordGapKind.State,RecordGapKind.Rules}:new[]{RecordGapKind.Rules}};
-        private ArchivedCheckpoint? Capture(RecordBook book,ScopeRef scope,string batch="",bool decision=false)
+        private ArchivedCheckpoint? Capture(RecordBook book,ScopeRef scope,string batch="",bool decision=false,bool force=false)
         {
-            if(book.Head<1||battleId.Length==0)return null;
+            if(book.Head<1||battleId.Length==0||(!NeedsCheckpoints&&!force))return null;
             if(book.Checkpoints.TryGetValue(book.Head,out var existing))
             {
                 if(existing.Battle!=battleId)return null;
-                if(decision&&Detailed&&Authority)CaptureDecision(book,scope,existing);
+                if(decision&&PrivateDetailed&&Authority)CaptureDecision(book,scope,existing);
                 return existing;
             }
             long start=performance==null?0:System.Diagnostics.Stopwatch.GetTimestamp();
@@ -341,16 +378,16 @@ namespace Aura.Core.Records
                     Health=u.CurHp,MaximumHealth=u.MaxHp,Shield=u.Defend,Dead=u.Dead,Buffs=Array.AsReadOnly(u.Buffs.Select(b=>new RecordedBuff{Id=b.Id,Level=b.Level}).ToArray())}).ToArray();
                 else cp.Gaps=new[]{RecordGapKind.State};
             }
-            if(!Authority&&Detailed)AttachObservedBatch(cp,scope);
+            if(!Authority&&PrivateDetailed)AttachObservedBatch(cp,scope);
             else if(Authority)SetSimulation(cp,null);
             book.PutCheckpoint(cp);projectionDirty|=Authority;
             performance?.Measured("checkpoints",start);
-            if(Authority&&Detailed&&decision)CaptureDecision(book,scope,cp);
+            if(Authority&&PrivateDetailed&&decision)CaptureDecision(book,scope,cp);
             return cp;
         }
         internal void ObserveLocalBatch(string batch)=>Safe(()=>
         {
-            if(!Detailed||Authority||!core.HasLocalPlayer||!battle.HasValue||network.CurrentMembership.LocalMember!=core.LocalPlayer.Id)return;
+            if(!PrivateDetailed||Authority||!core.HasLocalPlayer||!battle.HasValue||network.CurrentMembership.LocalMember!=core.LocalPlayer.Id)return;
             var key=(battle.Value,core.LocalPlayer.Id,batch);
             if(localBatches.ContainsKey(key))return;
             var state=snapshots.CaptureBattle(battle.Value,core.LocalPlayer);

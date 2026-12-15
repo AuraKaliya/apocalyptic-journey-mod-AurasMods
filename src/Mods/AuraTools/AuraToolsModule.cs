@@ -1,4 +1,5 @@
 using Aura.Core.Api.Hosting;
+using Aura.Core.Api.Adventure.Modes;
 using Aura.Core.Api.Operations;
 using Aura.Core.Api.State;
 using AuraTools.Storage;
@@ -26,6 +27,11 @@ public sealed class AuraToolsModule : ICoreModule
         var preferencesReady=preferences.Register();if(!preferencesReady.IsSuccess)return preferencesReady;
         diagnostics=new DiagnosticPanel(session,preferences);
         var observed=diagnostics.Register();if(!observed.IsSuccess)return observed;
+        if(session.GetService<IOrdinaryStartApi>().Value is IStartSelectionApi selector)
+        {
+            var option=selector.RegisterRandomOption(room=>preferences.On(room,"RandomRole"));
+            if(!option.IsSuccess)return Result<Unit>.Failure(option.Error);
+        }
         ordinary=new OrdinaryStartPanel(session,preferences);
         var opening=ordinary.Register();if(!opening.IsSuccess)return opening;
         panel=new SettingsPanel(session,preferences){GuardDetailExit=ordinary.GuardExit};

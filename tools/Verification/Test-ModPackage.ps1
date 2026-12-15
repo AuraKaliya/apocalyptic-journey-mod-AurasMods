@@ -23,6 +23,13 @@ $paths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgn
 [void]$paths.Add('CorePackage.json')
 [void]$paths.Add('ModConfig.json')
 $binaryPaths = @{}
+$encoderFiles = @{}
+if ($ExpectedProduct -ceq 'AuraTools') {
+    $encoder = Join-Path $PSScriptRoot '../../src/resource/AuraTools/Resources/Encoder/win-x64/manifest.json'
+    foreach ($file in (Get-Content -LiteralPath $encoder -Raw | ConvertFrom-Json).files) {
+        $encoderFiles['Resources/Encoder/win-x64/'+$file.path] = $file.sha256
+    }
+}
 $resourceHashes = [Collections.Generic.Dictionary[string,string]]::new([StringComparer]::OrdinalIgnoreCase)
 foreach ($entry in $manifest.files) {
     $relative = [string]$entry.path
@@ -33,7 +40,7 @@ foreach ($entry in $manifest.files) {
     if ($required.Contains([string]$entry.role)) {
         if ($required[$entry.role] -cne $relative -or $binaryPaths.ContainsKey($entry.role)) { throw "Incorrect DLL mapping for $relative" }
         $binaryPaths[$entry.role] = $path
-    } elseif ($entry.role -cne 'resource' -or $relative -match '\.(dll|exe)$') { throw "Unexpected release file: $relative" }
+    } elseif ($entry.role -cne 'resource' -or ($relative -match '\.(dll|exe)$' -and (!$encoderFiles.ContainsKey($relative) -or $encoderFiles[$relative] -ne $entry.sha256))) { throw "Unexpected release file: $relative" }
     if ($entry.sha256 -notmatch '^[0-9a-fA-F]{64}$' -or $null -eq $entry.size -or [long]$entry.size -lt 0) { throw "Invalid manifest entry: $relative" }
     # Old generated output may be incomplete. Identity, ownership and link checks still apply.
     if ($AllowContentDrift -and -not (Test-Path -LiteralPath $path)) { continue }

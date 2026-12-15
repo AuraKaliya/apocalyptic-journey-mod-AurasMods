@@ -22,6 +22,8 @@ namespace AuraTools.Tools.Settings;
     {
         [DataMember(Name="id",IsRequired=true)] public string Id="";
         [DataMember(Name="title",IsRequired=true)] public string Title="";
+        [DataMember(Name="toggle")] public string? Toggle {get;set;}
+        [DataMember(Name="entry")] public string? Entry {get;set;}
         [DataMember(Name="items",IsRequired=true)] public Placement[] Items=Array.Empty<Placement>();
     }
     [DataContract] internal sealed class Placement
@@ -62,7 +64,13 @@ namespace AuraTools.Tools.Settings;
         foreach(var c in Categories)
         {
             if(c.Groups.Select(g=>g.Id).Distinct(StringComparer.Ordinal).Count()!=c.Groups.Length)throw new InvalidDataException("二级分类 ID 重复："+c.Id);
-            foreach(var g in c.Groups)foreach(var p in g.Items)exact.Add(p.Key,new Position(c,g,p,order++));
+            foreach(var g in c.Groups)
+            {
+                if(g.Items.Length==0 || g.Toggle!=null&&!g.Items.Any(i=>i.Key==g.Toggle&&i.Key.StartsWith("field:",StringComparison.Ordinal)) ||
+                    g.Entry!=null&&!g.Items.Any(i=>i.Key==g.Entry&&!i.Key.StartsWith("field:",StringComparison.Ordinal)))
+                    throw new InvalidDataException("工具定义无效："+g.Id);
+                foreach(var p in g.Items)exact.Add(p.Key,new Position(c,g,p,order++));
+            }
         }
         prefixes=exact.Values.Where(p=>p.Item.Key.EndsWith("*",StringComparison.Ordinal)).OrderByDescending(p=>p.Item.Key.Length).ToArray();
     }

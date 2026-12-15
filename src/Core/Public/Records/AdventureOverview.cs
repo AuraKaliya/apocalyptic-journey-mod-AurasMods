@@ -9,6 +9,13 @@ public sealed class RecordedBattleLink
     public string Id {get;internal set;}="";
     public string StartedUtc {get;internal set;}="";
     public string Stage {get;internal set;}="";
+    /// <summary>Observed native outcome: Win, Loss or Escape. Empty when no result was captured.</summary>
+    public string Result {get;internal set;}="";
+    public string Detail {get;internal set;}="";
+    public bool Favorite {get;internal set;}
+    /// <summary>Complete replay evidence is still present for this battle.</summary>
+    public bool ReplayRetained {get;internal set;}
+    public int Rounds {get;internal set;}
     internal RecordedBattleLink(){}
 }
 public class AdventureRunSummary
@@ -16,6 +23,12 @@ public class AdventureRunSummary
     public string StartedUtc {get;internal set;}="";
     public string Stage {get;internal set;}="";
     public string Status {get;internal set;}="";
+    /// <summary>Latest observed battle result for this adventure, or empty.</summary>
+    public string Result {get;internal set;}="";
+    public long? DurationMilliseconds {get;internal set;}
+    public bool DurationPartial {get;internal set;}
+    public bool Favorite {get;internal set;}
+    public bool HasFavorites {get;internal set;}
     public int? Wallet {get;internal set;}
     public int? DeckSize {get;internal set;}
     public int? EquippedRelics {get;internal set;}
@@ -48,9 +61,33 @@ public interface IAdventureEvidenceApi
     Result<AdventureRunSummary> ReadRunSummary(string recordId);
     Result<AdventureDamageEvidence> ReadDamageEvidence(string recordId);
 }
+public sealed class AdventureGrowthChange
+{
+    public string TimeUtc {get;internal set;}="";
+    public string Event {get;internal set;}="";
+    public string Title {get;internal set;}="";
+    public string Container {get;internal set;}="";
+    public string Definition {get;internal set;}="";
+    public string Instance {get;internal set;}="";
+    public int Before {get;internal set;}
+    public int After {get;internal set;}
+    internal AdventureGrowthChange(){}
+}
+public sealed class AdventureGrowth
+{
+    public IReadOnlyList<AdventureGrowthChange> Changes {get;internal set;}=Array.Empty<AdventureGrowthChange>();
+    public bool HasMore {get;internal set;}
+    public long? PlayedMilliseconds {get;internal set;}
+    public bool PartialDuration {get;internal set;}
+    public int? Wallet {get;internal set;}
+    public int? DeckSize {get;internal set;}
+    public int? EquippedRelics {get;internal set;}
+    internal AdventureGrowth(){}
+}
 /// <summary>Read an original local perspective or sealed snapshot. Missing evidence remains unknown.</summary>
 public interface IAdventureOverviewApi
 {
     Result<AdventureOverview> ReadOverview(string recordId);
     Result<AdventureJournalPage> ReadTimeline(string recordId,int skip,int count);
+    Result<AdventureGrowth> ReadGrowth(string recordId,int skip=0,int count=32);
 }

@@ -83,11 +83,11 @@ namespace Aura.Core.Replay
         internal byte[] Mix(long firstSample,int count,long startMs)
         {
             var pcm=new byte[checked(count*4)];
-            double begin=startMs/1000d+(double)firstSample/AviMovie.SampleRate, end=begin+(double)count/AviMovie.SampleRate;
+            double begin=startMs/1000d+(double)firstSample/Mp4Movie.SampleRate, end=begin+(double)count/Mp4Movie.SampleRate;
             var playing=Voices.Where(v=>v.Start<end && v.End>begin).ToArray();
             for(int i=0;i<count;i++)
             {
-                double time=begin+(double)i/AviMovie.SampleRate,left=0,right=0;
+                double time=begin+(double)i/Mp4Movie.SampleRate,left=0,right=0;
                 foreach(var v in playing)if(time>=v.Start && time<v.End)v.Mix(time,ref left,ref right);
                 void Write(int at,double value)
                 { short sample=(short)Math.Round(Math.Max(-1,Math.Min(1,value))*(value<0?32768:32767));pcm[at]=(byte)sample;pcm[at+1]=(byte)(sample>>8); }

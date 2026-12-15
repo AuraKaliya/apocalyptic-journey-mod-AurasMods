@@ -29,7 +29,7 @@ internal sealed partial class AdventureRecordService
     private void Note(ScopeRef scope,MediaService.NoteRule rule,string notes,string play,string token,string phrase,
         int slot,int order,Vector2 origin,Vector2 size,float rotation,bool visible)
     {
-        if(!battle.Equals(scope)||!Detailed||Screen.width<=0||Screen.height<=0)return;
+        if(!battle.Equals(scope)||!PrivateComplete||Screen.width<=0||Screen.height<=0)return;
         ObserveMotion(s=>s.Note(new NoteFrame{Id=rule.Id,Signature=rule.Signature,Text=notes,Play=play,Token=token,Phrase=phrase,
             Slot=slot,Order=order,X=origin.x/Screen.width,Y=origin.y/Screen.height,Width=size.x/Screen.width,
             Height=size.y/Screen.height,Rotation=rotation,Visible=visible}));

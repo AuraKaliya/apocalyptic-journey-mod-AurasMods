@@ -37,11 +37,11 @@ internal sealed partial class AdventureModeService
         long roll=Convert.ToInt64(AtomicFileStore.Key(JsonConvert.SerializeObject(new[]{save,player,slot.ToString()})).Substring(0,15),16);
         return options[roll%options.Length];
     }
-    internal Result<bool> SubmitConfigured(ScopeRef lobby,string nativeCareer)
+    internal Result<bool> SubmitConfigured(ScopeRef lobby)
     {
         try
         {
-            if(openingProfiles.Count==0||IsRemote&&(ordinaryRoleRestored||replicaWorld==false)||!IsRemote&&(!NativeModes.ConfirmedWorld||native?.OrdinaryRestored(host.LocalPlayer.Id)==true))return Result<bool>.Success(true);
+            if(openingProfiles.Count==0&&randomOption==null||IsRemote&&(ordinaryRoleRestored||replicaWorld==false)||!IsRemote&&(!NativeModes.ConfirmedWorld||native?.OrdinaryRestored(host.LocalPlayer.Id)==true))return Result<bool>.Success(true);
             if(!host.HasLocalPlayer)return Result<bool>.Failure(CoreErrorCode.SourceUnavailable,"尚未取得本人身份。");
             if(!OrdinaryLobby(lobby)||IsRemote&&(!replicaWorld.HasValue||transport==null||
                 ordinaryRoom!=transport.CurrentMembership.RoomId+"/"+transport.CurrentMembership.Generation+"/"+Save))
@@ -66,33 +66,21 @@ internal sealed partial class AdventureModeService
             if(enabled.Length>1)return Result<bool>.Failure(CoreErrorCode.Conflict,"多个模块提供了启用的本人开局方案。");
 
             string player=host.LocalPlayer.Id;
+            pendingLoadout=enabled.Length==0?null:(enabled[0].Owner,enabled[0].Profile!,player,Save);
+            if(randomOption==null||!randomOption.Owner.IsActive)return Result<bool>.Success(true);
             var old=OrdinaryFor(player);
-            bool withdraw=enabled.Length==0;
-            var source=withdraw?profiles.FirstOrDefault(p=>old?.OwnedBy(p.Source)==true):enabled[0];
-            if(source.Owner==null)return Result<bool>.Success(true);
+            randomOption.Resume(old);
+            var source=OrdinaryOrderSource.From(randomOption.Owner,RandomProfile);
+            var choice=randomOption.Enabled(lobby)?randomOption.Choice():new OrdinaryStartChoice();
+            bool withdraw=choice.Career==null&&choice.Familiar==null;
+            if(withdraw&&old?.OwnedBy(source)!=true)return Result<bool>.Success(true);
             if(IsRemote&&!ordinaryReplicaEditable)return Result<bool>.Success(false);
-            string career=source.Profile?.Career??nativeCareer;
-            if(career==OrdinaryStartChoice.Random)career=old?.RandomCareer??RandomOpeningSlot(Save,player,StartSlot.Career,OrdinaryStartCatalog.Read(true)[StartSlot.Career].Select(c=>c.Id));
-            OrdinaryStartChoice choice;
-            using(ExecutionGuard.Restrict(source.Owner))
-                choice=source.Profile?.ForCareer(career)??new OrdinaryStartChoice();
-            if(choice.Career!=source.Profile?.Career)return Result<bool>.Failure(CoreErrorCode.InvalidInput,"当前角色与方案不符。");
-            string? selection=withdraw?null:AtomicFileStore.Key(JsonConvert.SerializeObject(new object?[]{
-                source.Profile!.Revision,choice.Career,choice.Familiar,choice.Deck,choice.Relics}));
-            if(!withdraw)
-            {
-                var catalog=OrdinaryStartCatalog.Read(true);
-                bool Missing(StartSlot slot,string? item)=>item!=null&&item!=OrdinaryStartChoice.Random&&!catalog[slot].Any(c=>c.Id==item);
-                if(Missing(StartSlot.Career,choice.Career==OrdinaryStartChoice.Random?old?.RandomCareer:choice.Career)||
-                    Missing(StartSlot.Familiar,choice.Familiar==OrdinaryStartChoice.Random?old?.RandomFamiliar:choice.Familiar)||
-                    choice.Deck?.Any(id=>Missing(StartSlot.Deck,id))==true||choice.Relics?.Any(id=>Missing(StartSlot.Relics,id))==true)
-                    throw new ProfileFailure((source.Owner,source.Id),"原开局选项或已揭晓的结果已不可用，请调整方案或本次沿用备战。");
-                if(old?.OwnedBy(source.Source)==true&&old.Selection==selection)return Result<bool>.Success(true);
-            }
-            string intent=AtomicFileStore.Key(JsonConvert.SerializeObject(new object?[]{Save,player,source.Source.Provider,
-                source.Source.Module,source.Id,selection,withdraw,old?.Revision??0}));
+            string? selection=withdraw?null:randomOption.Identity;
+            if(old?.OwnedBy(source)==true&&old.Selection==selection)return Result<bool>.Success(true);
+            string intent=AtomicFileStore.Key(JsonConvert.SerializeObject(new object?[]{Save,player,source.Provider,
+                source.Module,RandomProfile,selection,withdraw,old?.Revision??0}));
             if(ordinaryPending.HasValue)return Result<bool>.Success(false);
-            var result=new OrdinaryBound(this,source.Owner).SubmitOwned(lobby,Save,old?.Revision??0,choice,attempts.Intent(intent),source.Id,selection,withdraw,intent);
+            var result=new OrdinaryBound(this,randomOption.Owner).SubmitOwned(lobby,Save,old?.Revision??0,choice,attempts.Intent(intent),RandomProfile,selection,withdraw,intent);
             return result.IsSuccess?Result<bool>.Success(result.Value==null):Result<bool>.Failure(result.Error);
         }
         catch(ProfileFailure failure)

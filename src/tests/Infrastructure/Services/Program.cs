@@ -16,7 +16,7 @@ internal static class Program
                 case "workshop": WorkshopChecks.Run(root); break;
                 case "wallets": WalletChecks.Run(root); break;
                 case "diagnostics": DiagnosticChecks.Run(root); break;
-                case "records": RecordsReplayChecks.Run(root); break;
+                case "records": ReplayEncoderChecks.Run(root); RecordsReplayChecks.Run(root); RecordPolicyChecks.Run(System.IO.Path.Combine(root,"p")); RecordsHistoryChecks.Run(System.IO.Path.Combine(root,"h")); break;
                 default: throw new ArgumentException("未知的产品场景 " + args[0]);
             }
             Console.WriteLine("PASS " + args[0]);

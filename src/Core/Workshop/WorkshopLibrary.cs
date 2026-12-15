@@ -44,7 +44,7 @@ namespace Aura.Core.Workshop
                 if (!create || !WorkshopFiles.Missing(opened.Error)) return Result<WorkDraft>.Failure(opened.Error);
                 var content = new WorkContent { Name = localId };
                 if (kind == WorkKind.Card) content.Nodes.Add(new WorkNode { Kind = WorkNodeKind.Start, Id = "start" });
-                else content.Art = new PixelArt { Width = 8, Height = 8, Frames = new List<PixelFrame> { new PixelFrame { Rgba = new byte[8 * 8 * 4] } } };
+                else content.Art = new PixelArt { Width = 24, Height = 24, Frames = new List<PixelFrame> { new PixelFrame { Rgba = new byte[24 * 24 * 4] } } };
                 return Result<WorkDraft>.Success(new WorkDraft(kind, localId, id, new Revision(0), content));
             }
             using var document = opened.Value;

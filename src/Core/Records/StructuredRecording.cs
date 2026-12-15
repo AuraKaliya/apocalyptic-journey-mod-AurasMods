@@ -42,8 +42,8 @@ internal sealed partial class AdventureRecordService
     {
         ReleaseScene();
         policyRecorded=false;
-        detail=CurrentDetail();
-        if(detail==Detail.Development || Diag.Owner(log)?.MetricsEnabled==true)performance=new RecordPerformance();
+        detail=temporaryCapture||!captureEnabled?RecordDetailLevel.Basic:CurrentDetail();
+        if(Diag.Owner(log)?.MetricsEnabled==true)performance=new RecordPerformance();
     }
     private void ReleaseScene()
     {
@@ -66,26 +66,28 @@ internal sealed partial class AdventureRecordService
         retryPresentation=clock.ElapsedMilliseconds+1500;
         presentation=null;
     }
-    private bool Ready(FightManager? fight)=>Detailed&&battle.HasValue&&active!=null&&battleId.Length>0&&!closed&&
+    private bool BaseReady(FightManager? fight)=>battle.HasValue&&active!=null&&battleId.Length>0&&!closed&&
         core.HasLocalPlayer&&active.Header.Perspective==core.LocalPlayer.Id&&RoleTable.Instance?.Id==core.LocalPlayer.Id&&
         fight!=null&&!fight.IsFake&&!FightUI.IsReset&&FightPlayer.Instance?.Status!=null&&fight.statuses?.Count>0;
+    private bool PrivateReady(FightManager? fight)=>captureEnabled&&Detailed&&BaseReady(fight);
+    private bool PresentationReady(FightManager? fight)=>PrivateComplete&&BaseReady(fight);
     private void PollPresentation()
     {
         performance?.Frame(store.Writer);
-        if(!policyRecorded&&battle.HasValue&&battleId.Length!=0&&active!=null&&core.HasLocalPlayer&&
+        if(!policyRecorded&&captureEnabled&&battle.HasValue&&battleId.Length!=0&&active!=null&&core.HasLocalPlayer&&
             active.Header.Perspective==core.LocalPlayer.Id&&active.Facts.TryGetValue(active.Head,out var row)&&row.Fact.BattleId==battleId)
         {
             Local(RecordObservationKind.RecordingPolicy,"recording","detail",source:detail.ToString());
             policyRecorded=true;
         }
-        if(!Detailed||clock.ElapsedMilliseconds<retryPresentation||!battle.HasValue)return;
+        if(!PrivateComplete||clock.ElapsedMilliseconds<retryPresentation||!battle.HasValue)return;
         try{ReadPresentation();}
         catch(Exception e){StopPresentation(e);}
     }
     private void ReadPresentation()
     {
         var fight=FightManager.Instance;
-        if(!Ready(fight))return;
+        if(!PresentationReady(fight))return;
         var state=presentation;
         if(state==null||!Current(state)||!ReferenceEquals(state.Fight,fight)||state.Page==null)
         {
@@ -110,7 +112,7 @@ internal sealed partial class AdventureRecordService
     }
     internal void Decision(string kind,string source="")
     {
-        if(!Ready(FightManager.Instance)||!battle.HasValue||active==null||!scopes.IsLive(battle.Value))return;
+        if(!PrivateReady(FightManager.Instance)||!battle.HasValue||active==null||!scopes.IsLive(battle.Value))return;
         var book=active;
         if(book.Head<1||!book.Facts.TryGetValue(book.Head,out var row)||row.Fact.BattleId!=battleId)return;
         string step=book.Head.ToString(CultureInfo.InvariantCulture)+"/"+kind+"/"+source;
@@ -119,7 +121,7 @@ internal sealed partial class AdventureRecordService
         Safe(()=>
         {
             Local(RecordObservationKind.Decision,"decision",step,source:source,reason:kind);
-            if(Authority&&kind!="selected")Capture(book,battle!.Value,decision:true);
+            if(Authority&&PrivateDetailed&&kind!="selected")Capture(book,battle!.Value,decision:true);
             if(presentation!=null)presentation.Dirty=true;
         });
     }

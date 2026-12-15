@@ -20,5 +20,7 @@ namespace Aura.Core.Api.Simulation
         Result<SimulationSample> CaptureSample(ScopeRef liveBattle, string name);
         Result<IReadOnlyList<SimulationSample>> ListSamples();
         Result<BattleSnapshot> OpenSample(string id);
+        Result<string> ExportBattleState(BattleSnapshot snapshot);
+        Result<string> ExportAdventureState(ScopeRef adventure);
     }
 }

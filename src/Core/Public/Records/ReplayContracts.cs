@@ -79,8 +79,10 @@ namespace Aura.Core.Api.Records
         public int Width { get; }
         public int Height { get; }
         public int FramesPerSecond { get; }
-        public VideoProfile(int width = 640, int height = 360, int framesPerSecond = 15)
-        { Width = width; Height = height; FramesPerSecond = framesPerSecond; }
+        public bool IncludeAudio { get; }
+        public bool IncludeHud { get; }
+        public VideoProfile(int width = 1280, int height = 720, int framesPerSecond = 30,bool includeAudio=true,bool includeHud=true)
+        { Width = width; Height = height; FramesPerSecond = framesPerSecond; IncludeAudio=includeAudio; IncludeHud=includeHud; }
     }
 
     public sealed class VideoPlan

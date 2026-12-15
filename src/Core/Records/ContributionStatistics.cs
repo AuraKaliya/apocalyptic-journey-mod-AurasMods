@@ -10,6 +10,8 @@ namespace Aura.Core.Records
     internal static class ContributionStatistics
     {
         internal const string BasicReason = "本场采用基础记录，仅提供战况摘要。";
+        internal const string DetailedReason = "本场采用详细记录，未采集战场画面与声音。";
+        internal const string RetentionReason = "本场的完整回放已按保留策略移除，仅保留详细记录。";
         internal const string NoSceneReason = "这场战斗没有本视角的战场表现记录。";
         private sealed class Total
         {
@@ -44,11 +46,26 @@ namespace Aura.Core.Records
                 // Only a battle with no local presentation state has a sequence-wide visual gap.
                 var unobserved=new HashSet<string>(battles.Keys,StringComparer.Ordinal);
                 var basic=new HashSet<string>(StringComparer.Ordinal);
+                var detailed=new HashSet<string>(StringComparer.Ordinal);
+                var complete=new HashSet<string>(StringComparer.Ordinal);
+                var trimmed=new HashSet<string>(StringComparer.Ordinal);
                 foreach(var row in book.Observations.Values)
                 {
-                    if(unobserved.Count==0)break;
-                    if(row.Kind==RecordObservationKind.RecordingPolicy&&row.Source=="Basic"&&row.AfterSequence<=head)
-                        basic.Add(row.BattleId);
+                    if(row.AfterSequence>head)continue;
+                    if(row.Kind==RecordObservationKind.RecordingPolicy)
+                    {
+                        if(row.Source=="Basic")basic.Add(row.BattleId);
+                        else if(row.Source=="Detailed")detailed.Add(row.BattleId);
+                        else if(row.Source=="Complete")complete.Add(row.BattleId);
+                    }
+                    else if(row.Kind==RecordObservationKind.Retention&&!string.IsNullOrEmpty(row.BattleId))trimmed.Add(row.BattleId);
+                    else if(row.Kind==RecordObservationKind.RecordingGap)
+                    {
+                        long at=Math.Max(1,row.AfterSequence);
+                        string reason=string.IsNullOrWhiteSpace(row.Detail)?"记录已关闭，关闭期间未采集。":row.Detail;
+                        if(!gaps.Any(g=>g.Kind==RecordGapKind.Recording&&g.FromSequence==at&&g.Reason==reason))
+                            gaps.Add(RecordBook.Gap(at,at,RecordGapKind.Recording,reason,false));
+                    }
                     if(row.Kind==RecordObservationKind.BattlePresentation&&book.Performances.TryGetValue(row.Id,out var pose)&&
                         pose.State!=null&&row.Player==book.Header.Perspective&&
                         row.AdventureId==book.Header.Adventure&&!string.IsNullOrEmpty(row.BattleId)&&
@@ -58,10 +75,14 @@ namespace Aura.Core.Records
                 foreach(var id in unobserved)
                 {
                     var range=battles[id];
-                    gaps.Add(RecordBook.Gap(range.First,range.Last,RecordGapKind.Visual,basic.Contains(id)
-                        ?BasicReason:NoSceneReason));
+                    gaps.Add(RecordBook.Gap(range.First,range.Last,RecordGapKind.Visual,
+                        trimmed.Contains(id)?RetentionReason:
+                        basic.Contains(id)?BasicReason:
+                        detailed.Contains(id)?DetailedReason:NoSceneReason));
                 }
-                gaps.Add(RecordBook.Gap(1,head,RecordGapKind.Audio,"原生 AudioManager 的实际播放线索可查，完整输出混音及其他播放源未采集。"));
+                gaps.Add(RecordBook.Gap(1,head,RecordGapKind.Audio,complete.Count==0
+                    ?"本记录未采集声音；完整记录才包含音轨。"
+                    :"原生 AudioManager 的实际播放线索可查，完整输出混音及其他播放源未采集。"));
                 gaps.Add(RecordBook.Gap(1,head,RecordGapKind.Random,"有回执的 Core 随机流可查，未暴露的宿主随机输入不可重建。"));
                 foreach(var cue in book.Observations.Values.Where(o=>o.AfterSequence<=head&&o.Media!=null&&!o.Media.Resolvable))
                     gaps.Add(RecordBook.Gap(Math.Max(1,cue.AfterSequence),Math.Max(1,cue.AfterSequence),RecordGapKind.Audio,cue.Media!.Reason));
@@ -72,7 +93,8 @@ namespace Aura.Core.Records
 
         internal static ContributionSummary Query(RecordBook book,long head,ContributionRange range,ContributionGroup group)
         {
-            if(range==null||range.FromSequence<1||range.ThroughSequence<range.FromSequence||!Enum.IsDefined(typeof(ContributionGroup),group))
+            if(range==null||range.FromSequence<1||range.ThroughSequence<range.FromSequence||!Enum.IsDefined(typeof(ContributionGroup),group)||
+                range.Team is not (CombatTeam.Players or CombatTeam.Enemies))
                 throw new ArgumentException("Invalid contribution range or grouping.");
             var counter=book.Contributions.Get(book,head,range,group);
             return counter.Snapshot(Coverage(book,head),head);
@@ -82,7 +104,7 @@ namespace Aura.Core.Records
         // cached sums. The next read folds the original facts once, including all known corrections.
         internal sealed class Index
         {
-            private readonly Dictionary<(string? Battle,ContributionGroup Group),Rollup> hot=new();
+            private readonly Dictionary<(string? Battle,CombatTeam Team,ContributionGroup Group),Rollup> hot=new();
             private long through;
             internal void Added(RecordFact fact)
             {
@@ -93,7 +115,7 @@ namespace Aura.Core.Records
             }
             internal Rollup Get(RecordBook book,long head,ContributionRange range,ContributionGroup group)
             {
-                var key=(range.BattleId,group);
+                var key=(range.BattleId,range.Team,group);
                 bool live=head==book.Head&&range.FromSequence==1&&range.ThroughSequence==long.MaxValue&&range.RoundId==null;
                 if(live&&hot.TryGetValue(key,out var cached))return cached;
                 var value=new Rollup(range,group);
@@ -147,7 +169,11 @@ namespace Aura.Core.Records
                 }
                 var target=origin.TargetEffectiveTeam??f.Before.Team;
                 if(origin.ExecutorTeam==CombatTeam.Unknown||target==CombatTeam.Unknown){unknown.Add(f);return;}
-                if(origin.ExecutorTeam!=CombatTeam.Players||target!=CombatTeam.Enemies||f.ExecutorId==f.Before.Id)return;
+                if(range.Team==CombatTeam.Players)
+                {
+                    if(origin.ExecutorTeam!=CombatTeam.Players||target!=CombatTeam.Enemies||f.ExecutorId==f.Before.Id)return;
+                }
+                else if(origin.ExecutorTeam!=CombatTeam.Enemies||target!=CombatTeam.Players)return;
                 if(!hasRound)
                 {
                     if(origin.Opening)opening.Add(f);

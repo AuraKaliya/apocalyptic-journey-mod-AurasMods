@@ -42,12 +42,20 @@ namespace Aura.Core.Adventure.Modes
             public string Save="",Player="",Intent="",Request="",Digest="";
             public long Revision;
             public string? Career,Familiar,RandomCareer,RandomFamiliar;
-            public string[]? Deck,Relics;
+            public string[]? Deck,Relics,CareerPool,PartnerPool;
+
+            internal void KeepRevealed(OrdinaryOrder? prior)
+            {
+                if(prior==null||Player!=prior.Player||Save!=prior.Save||Source?.Profile!=RandomProfile||!Source.Matches(prior.Source))return;
+                bool Retained(int index)=>RandomOption.Token(Selection,index) is {Length:32} token&&token==RandomOption.Token(prior.Selection,index);
+                if(CareerPool!=null&&Retained(0))Career=RandomCareer=prior.RandomCareer;
+                if(PartnerPool!=null&&Retained(1))Familiar=RandomFamiliar=prior.RandomFamiliar;
+            }
             internal OrdinaryStartChoice View()=>new OrdinaryStartChoice(Career,Familiar,Deck,Relics);
             internal string Identity()
             {
                 var fields=new List<object?>{Schema,Save,Player,Intent,Revision,Request,Career,Familiar,RandomCareer,RandomFamiliar,Deck,Relics};
-                fields.AddRange(new object?[]{Source?.Provider,Source?.Module,Source?.Profile,Selection});
+                fields.AddRange(new object?[]{Source?.Provider,Source?.Module,Source?.Profile,Selection,CareerPool,PartnerPool});
                 return AtomicFileStore.Key(JsonConvert.SerializeObject(fields));
             }
             internal bool Valid(string save,string player)=>Schema==2&&Save==save&&Player==player&&Revision>0&&Digest==Identity();
@@ -93,7 +101,7 @@ namespace Aura.Core.Adventure.Modes
             if(scope.Kind!=ScopeKind.Lobby||!scopes.IsLive(scope)||Leaving||string.IsNullOrEmpty(Save))return false;
             var plan=Plan(host,scope);return plan.IsSuccess&&OrdinaryMode(plan.Value);
         }
-        internal string OrdinaryStamp(string player)=>OrdinaryFor(player)?.Digest??"";
+        internal string OrdinaryStamp(string player)=>OrdinaryFor(player)?.Request??"";
         internal void NotifyOrdinaryView()=>NotifyOrdinary();
         private bool EditableOrdinary(string player)=>native?.OrdinaryEditable(player)==true;
         private static Result<Unit> CheckSelections(OrdinaryPacket q,IReadOnlyDictionary<StartSlot,IReadOnlyList<OpeningCandidate>> table)
@@ -124,12 +132,16 @@ namespace Aura.Core.Adventure.Modes
             if((old?.Revision??0)!=q.Revision)return No(CoreErrorCode.StaleRevision,"房主已受理更新的开局选择。");
             if(q.Source?.Profile is {} profile)
             {
-                if(!NativeModes.ConfirmedWorld||!openingProfiles.Keys.Any(k=>k.Owner.IsActive&&k.Id==profile&&
-                    k.Owner.Provider.Value==q.Source.Provider&&k.Owner.Module.Value==q.Source.Module))
+                if(!NativeModes.ConfirmedWorld||profile!=RandomProfile||randomOption==null||!randomOption.Owner.IsActive||
+                    randomOption.Owner.Provider.Value!=q.Source.Provider||randomOption.Owner.Module.Value!=q.Source.Module||
+                    q.Deck!=null||q.Relics!=null||q.Career!=null&&q.Career!=OrdinaryStartChoice.Random||
+                    q.Familiar!=null&&q.Familiar!=OrdinaryStartChoice.Random)
                     return No(CoreErrorCode.SourceUnavailable,"当前世界推演没有此开局配置来源。");
                 if(q.Withdraw&&(old?.OwnedBy(q.Source)!=true||q.Career!=null||q.Familiar!=null||q.Deck!=null||q.Relics!=null||q.Careers!=null||q.Partners!=null))
                     return No(CoreErrorCode.NotAuthorized,"只能撤回此配置来源已提交的开局方案。");
-                if(q.Withdraw?q.Selection!=null:!NetworkCommandDigest(q.Selection))return No(CoreErrorCode.InvalidInput,"开局配置修订无效。");
+                if(q.Withdraw?q.Selection!=null:!NetworkCommandDigest(q.Selection)||
+                    (RandomOption.Token(q.Selection,0)!="")!=(q.Career!=null)||(RandomOption.Token(q.Selection,1)!="")!=(q.Familiar!=null)||
+                    q.Career==null&&q.Familiar==null)return No(CoreErrorCode.InvalidInput,"开局配置修订无效。");
             }
             else if(q.Withdraw||q.Selection!=null)return No(CoreErrorCode.InvalidInput,"手动开局指令不能撤回自动配置。");
             return q.Withdraw?Ok():CheckSelections(q,OrdinaryStartCatalog.Read(false));
@@ -141,19 +153,13 @@ namespace Aura.Core.Adventure.Modes
             var prior=OrdinaryFor(player);if(prior?.Intent==q.Intent)return;
             var order=new OrdinaryOrder{Schema=2,Save=Save,Player=player,Intent=q.Intent,Request=AtomicFileStore.Key(JsonConvert.SerializeObject(q)),
                 Source=q.Withdraw?null:q.Source,Selection=q.Selection,
-                Revision=q.Revision+1,Deck=q.Deck,Relics=q.Relics,RandomCareer=prior?.RandomCareer,RandomFamiliar=prior?.RandomFamiliar};
-            string? Reveal(string? choice,StartSlot slot,string[]? ids,ref string? first)
-            {
-                if(choice!=OrdinaryStartChoice.Random)return choice;
-                if(first==null)
-                {
-                    first=RandomOpeningSlot(Save,player,slot,ids!);
-                }
-                if(!ids!.Contains(first,StringComparer.Ordinal))throw new InvalidOperationException("此前揭晓的原选项现已不可用。");
-                return first;
-            }
-            order.Career=Reveal(q.Career,StartSlot.Career,q.Careers,ref order.RandomCareer);
-            order.Familiar=Reveal(q.Familiar,StartSlot.Familiar,q.Partners,ref order.RandomFamiliar);order.Digest=order.Identity();
+                Revision=q.Revision+1,Deck=q.Deck,Relics=q.Relics};
+            // During preparation only freeze the sender's eligible roster. Never roll on Ready.
+            order.CareerPool=q.Careers;order.PartnerPool=q.Partners;
+            order.Career=q.Career==OrdinaryStartChoice.Random?null:q.Career;
+            order.Familiar=q.Familiar==OrdinaryStartChoice.Random?null:q.Familiar;
+            order.KeepRevealed(prior);
+            order.Digest=order.Identity();
             var save=GameSaveManager.GetNowSave();string key=OrdinaryKey(player);
             bool existing=save.GameVars.TryGetValue(key,out var raw);save.GameVars[key]=JsonConvert.SerializeObject(order);
             try{NativeAdventureSave.Write(save);}catch{if(existing)save.GameVars[key]=raw;else save.GameVars.Remove(key);throw;}
